@@ -167,7 +167,7 @@ ${a.ladder || !canBuyCredits ? "" : html`<section class="card stack" data-bundle
 </section>`}
 ${a.ladder || !manager ? "" : html`<form method="post" action="/app/plan/credit-request" class="card stack" data-credit-request>
   <h2>${L(lang, "اطلب رصيد زيادة", "Ask for more credits")}</h2>
-  <p class="muted">${L(lang, "بتوصل لصاحب التطبيق على تليجرام، وبيرد عليك هنا.", "The app owner gets it on Telegram and answers here.")}</p>
+  <p class="muted">${L(lang, "بتوصل لصاحب التطبيق على تيليجرام، وبيرد عليك هنا.", "The app owner gets it on Telegram and answers here.")}</p>
   <label>${L(lang, "كام رصيد؟", "How many credits?")} <input name="credits" type="number" min="1" max="100000" required></label>
   <label>${L(lang, "ملاحظة (اختياري)", "Note (optional)")} <input name="note" maxlength="300"></label>
   <button type="submit" class="secondary">${L(lang, "ابعت الطلب", "Send request")}</button>

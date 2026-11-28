@@ -708,15 +708,13 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
         areaQuery: areaKey || routeInfo.areaQuery || null,
         brokerQuery: brokerName || null,
         closedOnly: routeInfo.closedOnly === true,
-        window: windowInfo
-          ? {
-              key: windowInfo.key || "explicit",
-              from: range.since.toISOString(),
-              to: range.until.toISOString(),
-              labelEn: range.labelEn,
-              labelAr: range.labelAr
-            }
-          : null
+        window: {
+          key: windowInfo?.key || "explicit",
+          from: range.since.toISOString(),
+          to: range.until.toISOString(),
+          labelEn: range.labelEn,
+          labelAr: range.labelAr
+        }
       },
       aiUsed: false
     };
@@ -1088,18 +1086,18 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     const wl = await WinLoss.report(pool, actor, windowInfo ? { since: range.since, until: range.until, now } : { days: 90, now });
     return {
       intent: "crm_win_loss",
-      headline: en ? `Win rate: ${wl?.rate != null ? `${wl.rate}%` : "—"} (${wl?.won || 0} won · ${wl?.lost || 0} lost)` : `نسبة القفل: ${wl?.rate != null ? `${wl.rate}%` : "—"} (${wl?.won || 0} صفقة · ${wl?.lost || 0} ضاعت)`,
+      headline: en ? `Win rate: ${wl?.rate != null ? `${wl.rate}%` : "—"} (${wl?.won || 0} won · ${wl?.lost || 0} lost)` : `نسبة القفل: ${wl?.rate != null ? `${wl.rate}%` : "—"} (${wl?.won || 0} صفقة · ${wl?.lost || 0} ما تمّتش)`,
       windowLabel: en ? range.labelEn : range.labelAr,
       cards: [
         {
           kind: "metric_row",
           items: [
             { label: en ? "Won" : "اتقفلت", value: wl?.won || 0, tone: "ok" },
-            { label: en ? "Lost" : "ضاعت", value: wl?.lost || 0, tone: wl?.lost ? "warn" : "neutral" },
+            { label: en ? "Lost" : "ما تمّتش", value: wl?.lost || 0, tone: wl?.lost ? "warn" : "neutral" },
             { label: en ? "Win rate" : "نسبة النجاح", value: wl?.rate != null ? `${wl.rate}%` : "—", tone: "neutral" }
           ]
         },
-        ...[Charts.shareCard({ title: en ? "Won vs lost" : "اتقفلت وضاعت", parts: [{ key: "won", label: en ? "Won" : "اتقفلت", value: wl?.won }, { key: "lost", label: en ? "Lost" : "ضاعت", value: wl?.lost }], en, link: { screen: "WinLoss", params: {} } })].filter(Boolean),
+        ...[Charts.shareCard({ title: en ? "Won vs lost" : "صفقات اتقفلت وصفقات ما تمّتش", parts: [{ key: "won", label: en ? "Won" : "اتقفلت", value: wl?.won }, { key: "lost", label: en ? "Lost" : "ما تمّتش", value: wl?.lost }], en, link: { screen: "WinLoss", params: {} } })].filter(Boolean),
         ...(wl?.reasons?.length
           ? [{
               kind: "bar_breakdown",
@@ -2058,10 +2056,21 @@ async function query(pool, params) {
     solo: !hasMultiBrokerScope(actor),
     context: r.nextContext
   });
+  const en = langOf(actor) === "en";
+  const dealsContext = r.nextContext?.job === "deals_report" ? r.nextContext : null;
+  if (dealsContext && r.intent === "crm_deals") {
+    const followups = [];
+    if (dealsContext.window?.key !== "last_month") {
+      followups.push({ label: en ? "Last month" : "الشهر اللي فات", q: en ? "Last month" : "الشهر اللي فات" });
+    }
+    if (role === "manager" && hasMultiBrokerScope(actor) && !dealsContext.market && !dealsContext.areaQuery && !dealsContext.brokerQuery) {
+      followups.push({ label: en ? "Closed deals by broker" : "الصفقات المقفولة لكل بروكر", q: en ? "Closed deals by broker" : "الصفقات المقفولة لكل بروكر" });
+    }
+    suggestions.splice(0, 1, ...followups);
+  }
   if (r.intent === "crm_team" && isManagerOrOwner(actor) &&
       Router.classifyAssistantQuery({ text: params.text, mode: params.mode }).rankDeals &&
       Router.extractTimeWindow(params.text)?.key === "this_month") {
-    const en = langOf(actor) === "en";
     suggestions.unshift({
       label: en ? "Compare with last month" : "قارن بالشهر اللي فات",
       q: en ? "Compare agency performance this month vs last month" : "قارن أداء الشركة الشهر ده بالشهر اللي فات"

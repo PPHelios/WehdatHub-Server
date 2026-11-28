@@ -104,7 +104,7 @@ describe("Relaxed pass, then 'more' from an id snapshot (B1)", () => {
     await sevenAt9M();
     h.AI.respond(() => ({ intent: "search", filters: { compound: "Hyde Park", price_max: 8e6 } }));
     const first = await h.text("broker", "هايد بارك تحت 8 مليون");
-    expect(textOf(first)).toMatch(/أقرب النتائج/);
+    expect(textOf(first)).toMatch(/دي أقرب اختيارات/);
     expect(codesIn(textOf(first))).toEqual(["R-7", "R-6", "R-5", "R-4", "R-3"]);
     expect(first[0].buttons.map((b) => b.id)).toEqual(["MORE_SEARCH"]);
 

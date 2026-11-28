@@ -44,7 +44,7 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
   ${error ? html`<p class="card notice bad" role="alert">${error}</p>` : ""}
   <section class="card stack">
     <h2>✨ ${L(lang, "املأ من الرسالة", "Fill from the message")}</h2>
-    <label>${L(lang, "رسالة الليد (الصقها هنا)", "The client's message (paste it here)")}<textarea name="message" rows="4">${v.message || ""}</textarea></label>
+    <label>${L(lang, "رسالة الليد (انسخها وحطّها هنا)", "The client's message (paste it here)")}<textarea name="message" rows="4">${v.message || ""}</textarea></label>
     <div class="row">
       <button type="button" class="secondary" data-ai="clients_text" hx-post="/app/leads/extract" hx-encoding="multipart/form-data" hx-include="#lead-form" hx-target="#lead-form" hx-swap="outerHTML">✨ ${L(lang, "املأ من الرسالة", "Fill from message")}</button>
       <button type="button" class="secondary" data-ai="voice_clients" data-voice-target="#lead-form" data-voice-url="/app/leads/extract" data-stop="■ ${L(lang, "إيقاف وإرسال", "Stop and send")}" data-unsupported="${L(lang, "المتصفح ده مش بيدعم التسجيل", "Recording is not supported here")}">🎙️ ${L(lang, "سجّل فويس", "Record voice")} <span class="muted">(${L(lang, `${Credits.costOf("voice")} رصيد`, `${Credits.costOf("voice")} credits`)})</span></button>

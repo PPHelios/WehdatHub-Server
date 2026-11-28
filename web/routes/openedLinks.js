@@ -1,4 +1,4 @@
-// web/routes/openedLinks.js — "Opened links" (/app/links): one page for every unit link sent to a client, with filters,
+// web/routes/openedLinks.js — "Sent links" (/app/links): one page for every unit link sent to a client, with filters,
 // search by number or lead, and 20 a page. Scope and rules: services/openedLinks.js. Data entry is not offered this page
 // (web/html.js and web/index.js keep it out of their menu and paths).
 "use strict";
@@ -55,11 +55,27 @@ function linkRow(r, lang) {
   <p class="muted small">${L(lang, "اتبعت بواسطة", "Sent by")} ${r.sent_by || "—"} · ${CHANNEL_LABEL[r.channel] ? L(lang, ...CHANNEL_LABEL[r.channel]) : r.channel}${r.source ? ` · ${SOURCE_LABEL[r.source] ? L(lang, ...SOURCE_LABEL[r.source]) : r.source}` : ""} · ${when(r.created_at, lang)}</p>
   ${r.devices > 1 ? html`<p class="small" data-devices="${r.devices}">📱 ${L(lang, `اتفتح من ${r.devices} أجهزة: ممكن اتبعت تاني`, `opened from ${r.devices} devices: it may have been forwarded`)}</p>` : ""}
   ${r.note ? html`<p class="muted small">📝 ${r.note}</p>` : ""}
-  <p class="small"><b>${L(lang, `اتفتح ${r.open_count} مرة`, `Opened ${r.open_count} time(s)`)}</b>${r.last_opened_at ? html` · ${L(lang, "آخر فتحة", "last")} <span dir="ltr">${when(r.last_opened_at, lang)}</span>` : ""}</p>
+  <p class="small"><b>${L(lang, `اتفتح ${r.open_count} مرة`, `Opened ${r.open_count} time(s)`)}</b>${r.last_opened_at ? html` · ${L(lang, "آخر مرة اتفتح", "last")} <span dir="ltr">${when(r.last_opened_at, lang)}</span>` : ""}</p>
+  ${r.open_count > 0 ? html`<details class="small" data-opens-detail hx-get="/app/links/${r.token_hash}/opens" hx-trigger="toggle once" hx-target="this" hx-swap="beforeend"><summary>${L(lang, "كل مرة اتفتح فيها", "Every open")}</summary></details>` : ""}
 </li>`;
 }
 
+const DEVICE_LABEL = { iphone: ["آيفون", "iPhone"], android: ["أندرويد", "Android"], mac: ["ماك", "Mac"], windows: ["ويندوز", "Windows"], linux: ["لينكس", "Linux"], other: ["جهاز تاني", "Other device"] };
+
+/** The list of opens for one link: time, device class, and which phone (1, 2, …) when more than one opened it. */
+function opensList(out, lang) {
+  if (!out.opens.length) return html`<p class="muted">${L(lang, "مفيش تفاصيل للمرات دي (اتبعت قبل ما نبدأ نسجّلها).", "No details for these opens (sent before they were recorded).")}</p>`;
+  const many = new Set(out.opens.map((o) => o.visitor)).size > 1;
+  return html`<ol class="stack" data-opens-list>${out.opens.map((o) => html`<li data-open><span dir="ltr">${when(o.at, lang)}</span> · ${L(lang, ...(DEVICE_LABEL[o.device] || DEVICE_LABEL.other))}${many ? L(lang, ` · جهاز ${o.visitor}`, ` · device ${o.visitor}`) : ""}</li>`)}</ol>`;
+}
+
 function register(web, { pool, page }) {
+  web.get("/links/:hash/opens", async (req, res) => {
+    const out = await OpenedLinks.opens(pool, req.session.broker, String(req.params.hash));
+    if (!out) return res.status(404).send("");
+    return res.type("html").send(String(opensList(out, langOf(req))));
+  });
+
   web.get("/links", async (req, res) => {
     const lang = langOf(req);
     const { broker } = req.session;
@@ -81,7 +97,7 @@ function register(web, { pool, page }) {
       for (const [k, v] of [...qs.entries()]) if (v === "" || v === "all" || v === "0") qs.delete(k);
       return `/app/links?${qs.toString()}`;
     };
-    const body = html`<h1>🔗 ${L(lang, "الروابط المفتوحة", "Opened links")}</h1>
+    const body = html`<h1>🔗 ${L(lang, "اللينكات المرسلة", "Sent links")}</h1>
 <p class="muted">${L(lang, "كل رابط وحدة اتبعت للعميل، مين بعته، لمين، وإمتى اتفتح. ", "Every unit link sent to a client: who sent it, to whom, and when it was opened. ")}</p>
 ${filtersForm({ f, lang, brokers, teamLeads, manager })}
 <p class="muted small" data-total="${out.total}">${L(lang, `${out.total} رابط`, `${out.total} link(s)`)}${out.pages > 1 ? L(lang, ` · صفحة ${out.page + 1} من ${out.pages}`, ` · page ${out.page + 1} of ${out.pages}`) : ""}</p>
@@ -89,7 +105,7 @@ ${out.rows.length
   ? html`<ol class="results">${out.rows.map((r) => linkRow(r, lang))}</ol>
 <nav class="row" aria-label="${L(lang, "الصفحات", "Pages")}">${out.page > 0 ? html`<a class="btn secondary" href="${pageLink(out.page - 1)}">${L(lang, "→ السابق", "← Previous")}</a>` : html`<span></span>`}${out.page + 1 < out.pages ? html`<a class="btn secondary" href="${pageLink(out.page + 1)}">${L(lang, "التالي ←", "Next →")}</a>` : ""}</nav>`
   : html`<div class="card empty"><p data-total="0">${L(lang, "مفيش روابط بالشروط دي.", "No links match.")}</p></div>`}`;
-    return page(req, res, { title: L(lang, "الروابط المفتوحة", "Opened links"), nav: "links", body });
+    return page(req, res, { title: L(lang, "اللينكات المرسلة", "Sent links"), nav: "links", body });
   });
 }
 

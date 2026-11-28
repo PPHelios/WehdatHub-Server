@@ -141,7 +141,11 @@ function register(api, { pool }) {
       canCollaborate: !Authz.canEditLead(broker, t.lead) && Authz.canCollaborateLead(broker, t.lead),
       canWork: Authz.canEditLead(broker, t.lead),
       canAssign: (!broker.workspace || require("../domain/segments").allows(broker.workspace, "assignLeads")) && (Authz.isManager(broker) || (Authz.isTeamLead(broker) && Authz.canEditLead(broker, t.lead))),
-      timeline: t.rows.filter((e) => !e.undone_at).map((e) => ({ id: String(e.id), kind: e.kind, at: new Date(e.created_at).toISOString(), by: e.broker_name || null, text: e.data?.text || e.data?.note || null, stage: e.data?.stage || null }))
+      timeline: t.rows.filter((e) => !e.undone_at).map((e) => ({
+        id: String(e.id), kind: e.kind, at: new Date(e.created_at).toISOString(), by: e.broker_name || null,
+        text: e.data?.text || e.data?.note || null, stage: e.data?.stage || null,
+        ...(e.kind === "assigned" && e.data?.routing_reason ? { explanation: Card.routingExplanation(e.data, broker.preferred_lang) } : {})
+      }))
     });
   });
 

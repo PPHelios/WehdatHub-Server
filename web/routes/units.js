@@ -503,7 +503,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
     return html`<section class="card private stack" id="private">
   <h2>${icon("lock", 20)} ${L(lang, "اللوكيشن والعنوان (للشركة بس)", "Location and address (agency only)")}</h2>
   ${notice && notes[notice] ? html`<p class="notice ${notice.startsWith("bad") ? "bad" : "ok"}">${notes[notice]}</p>` : ""}
-  <p class="muted small">${L(lang, "مش بيظهر في البحث ولا في روابط العملاء.", "Never shown in search or client links.")}</p>
+  <p class="muted small">${L(lang, "مش بيظهر في البحث ولا في لينكات الوحدات للعملا.", "Never shown in search or client links.")}</p>
   ${pin ? html`<p><a class="btn secondary" href="${Privacy.mapsUrl(pin)}" target="_blank" rel="noopener" data-pin>${icon("pin", 18)} ${L(lang, "افتح على الخريطة", "Open the map")}</a>${pin.from === "project" ? html` <span class="muted small">${L(lang, "(لوكيشن المشروع)", "(the project's pin)")}</span>` : ""}</p>` : ""}
   ${d.unit_no || d.address ? html`<p>${d.unit_no ? html`${L(lang, "رقم الوحدة", "Unit no.")}: <strong>${d.unit_no}</strong>` : ""}${d.unit_no && d.address ? " · " : ""}${d.address || ""}</p>` : ""}
   ${editable
@@ -614,7 +614,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
       <details class="status-menu"><summary class="btn secondary">🔄 ${L(lang, "غيّر الحالة", "Change status")}</summary>
         <div class="status-options">${[["active", L(lang, "نشطة", "Active")], ["sold", L(lang, "مباعة", "Sold")], ["archived", L(lang, "مؤرشفة", "Archived")]].filter(([v]) => v !== listing.status).map(([v, t]) => html`<button type="submit" name="status" value="${v}" class="secondary">${t}</button>`)}</div></details></form>` : ""}
     ${listing.status === "active" && !Authz.isDataEntry(broker) ? html`<a class="btn secondary" href="/app/compare?codes=${encodeURIComponent(listing.code)}" data-compare-start>⚖️ ${L(lang, "قارن", "Compare")}</a>` : ""}
-          ${listing.status === "active" ? html`<a class="btn secondary" href="#share">🔗 ${L(lang, "لينك للعميل", "Link for a client")}</a>` : ""}
+          ${listing.status === "active" ? html`<a class="btn secondary" href="#share">🔗 ${L(lang, "لينك الوحدة للعميل", "Link for a client")}</a>` : ""}
       ${listing.status === "active" && !Authz.isDataEntry(broker) ? html`<a class="btn secondary" href="/app/units/${encodeURIComponent(listing.code)}/flyer">🖼 ${L(lang, "الفلاير", "Flyer")}</a>` : ""}
       ${images.length && listing.status === "active" ? html`<a class="btn secondary" href="/app/units/${encodeURIComponent(listing.code)}/share-media">📤 ${L(lang, "ابعت الصور للعميل", "Send photos to a client")}</a>` : ""}
       ${Authz.isAgencyOwner(broker) ? html`<form method="post" action="/app/units/${encodeURIComponent(listing.code)}/portfolio" data-portfolio><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="value" value="${listing.is_private ? "0" : "1"}"><button type="submit" class="secondary">${listing.is_private ? L(lang, "⭐ شيل الـ VIP", "Remove VIP") : L(lang, "⭐ خليها VIP", "Make VIP")}</button></form>` : ""}

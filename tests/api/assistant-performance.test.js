@@ -24,9 +24,9 @@ test("owner compares signed deals by agency, broker and team through the mobile 
     const owner = await bearer(h.BROKERS.owner.id);
     const broker = await bearer(h.BROKERS.broker.id);
 
-    const ask = async (q, token = owner) => {
+    const ask = async (q, token = owner, previousContext) => {
       const res = await request(h.app.app).post("/api/v1/assistant/query")
-        .set("Authorization", `Bearer ${token}`).send({ q, lang: "ar" }).expect(200);
+        .set("Authorization", `Bearer ${token}`).send({ q, lang: "ar", previousContext }).expect(200);
       return res.body;
     };
     const evidence = (filter, offset = 0, token = owner, status = 200) =>
@@ -49,6 +49,8 @@ test("owner compares signed deals by agency, broker and team through the mobile 
     expect(dealRows).toHaveLength(expected(current)[0]);
     expect(dealRows.map((row) => row.status)).not.toContain("pending");
     expect(dealRows.reduce((sum, row) => sum + Number(row.value), 0)).toBe(expected(current)[1]);
+    const opened = await request(h.app.app).get(`/api/v1/deals/${dealRows[0].ref}`).set("Authorization", `Bearer ${owner}`).expect(200);
+    expect(opened.body.deal.id).toBe(dealRows[0].id);
 
     const individual = await ask("أداء خالد الشهر ده مقارنة بالشهر اللي فات");
     expect(numbers(individual)).toEqual([expected(previous, ["broker"]), expected(current, ["broker"])]);
@@ -73,10 +75,17 @@ test("owner compares signed deals by agency, broker and team through the mobile 
     const ranking = await ask("مين قفل أكتر صفقات الشهر ده؟");
     expect(ranking.cards.find((card) => card.kind === "trend").points.reduce((n, point) => n + point.value, 0)).toBe(expected(current)[0]);
     expect((await ask(ranking.suggestions[0].q)).intent).toBe("crm_performance_compare");
+    const closed = await ask("قفلنا كام صفقة الشهر ده؟");
+    const byBroker = closed.suggestions.find((s) => s.label === "الصفقات المقفولة لكل بروكر");
+    const breakdown = await ask(byBroker.q, owner, closed.nextContext);
+    expect(breakdown.intent).toBe("crm_team");
+    expect(breakdown.cards.find((card) => card.kind === "trend").points.reduce((n, point) => n + point.value, 0)).toBe(expected(current)[0]);
 
     const namedClose = await ask("خالد قفل كام صفقة الشهر ده؟");
     expect(namedClose.headline).toContain("خالد منصور");
     expect(numbers(namedClose)[0][0]).toBe(expected(current, ["broker"])[0]);
+    const lastMonth = namedClose.suggestions.find((s) => s.label === "الشهر اللي فات");
+    expect(numbers(await ask(lastMonth.q, owner, namedClose.nextContext))[0][0]).toBe(expected(previous, ["broker"])[0]);
     const { from, to, brokerId, closedOnly } = metricCards(namedClose)[0].link.params;
     const register = await request(h.app.app).get("/api/v1/deals").set("Authorization", `Bearer ${owner}`)
       .query({ from, to, broker: brokerId, closedOnly: closedOnly ? "1" : undefined }).expect(200);

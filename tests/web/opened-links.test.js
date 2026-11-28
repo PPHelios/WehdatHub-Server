@@ -103,6 +103,31 @@ test("20 a page, with the total shown and Next", async () => {
   expect(rowsOn(p2)).toHaveLength(3);
 });
 
+test("each open shows its time and device, phones are numbered, and only whoever may see the link gets them", async () => {
+  const { listing } = await linkFor("OD-1", h.BROKERS.broker, { opens: 3 });
+  const [{ token_hash: hash }] = await h.query("SELECT token_hash FROM share_links WHERE listing_id = $1", [listing.id]);
+  await h.query(
+    `INSERT INTO share_link_opens (token_hash, device, visitor, opened_at) VALUES
+       ($1, 'iphone', 'secret-a', now() - interval '2 hours'), ($1, 'android', 'secret-b', now() - interval '1 hour'), ($1, 'iphone', 'secret-a', now())`,
+    [hash]
+  );
+  const out = await OpenedLinks.opens(h.pool, await brokerRow("broker"), hash);
+  expect(out.opens.map((o) => [o.device, o.visitor])).toEqual([["iphone", 1], ["android", 2], ["iphone", 1]]);
+  expect(JSON.stringify(out)).not.toMatch(/secret-/);
+  expect(await OpenedLinks.opens(h.pool, await brokerRow("colleague"), hash)).toBeNull();
+  expect(await OpenedLinks.opens(h.pool, await brokerRow("broker"), "not-a-hash")).toBeNull();
+
+  const b = await signIn(h, "broker");
+  expect((await b.agent.get("/app/links?lang=en")).text).toMatch(new RegExp(`hx-get="/app/links/${hash}/opens"`));
+  const list = await b.agent.get(`/app/links/${hash}/opens?lang=en`);
+  expect(list.status).toBe(200);
+  expect(list.text.match(/data-open>/g)).toHaveLength(3);
+  expect(list.text).toMatch(/iPhone · device 1/);
+  expect(list.text).toMatch(/Android · device 2/);
+  const c = await signIn(h, "colleague");
+  expect((await c.agent.get(`/app/links/${hash}/opens`)).status).toBe(404);
+});
+
 test("a manager filters by broker and by team lead", async () => {
   await linkFor("TM-1", h.BROKERS.broker);
   await linkFor("TM-2", h.BROKERS.colleague);

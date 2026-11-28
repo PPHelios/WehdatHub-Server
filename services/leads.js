@@ -171,7 +171,7 @@ async function alertManagersReturned(pool, actor, lead, now) {
  *   claimed: a broker re-captured an unassigned lead, which is now theirs.
  *   colleague: the number is a colleague's lead; it is not returned, its broker is not messaged, the managers are.
  */
-async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = false } = {}) {
+async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = false, routedBroker = null } = {}) {
   const parsed = normalizePhones(input.phones ?? input.phone);
   if (parsed.error) return { outcome: "invalid", error: parsed.error, notified: [] };
   const kind = input.kind || "buyer";
@@ -268,6 +268,11 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
     );
     if (assignee && assignee !== actor.id) await client.query("UPDATE brokers SET last_lead_at = $2 WHERE id = $1", [assignee, now.toISOString()]);
     await addEvent(client, rows[0], actor.id, "created", { source: cleanText(input.source, 60), assigned_to: assignee }, now);
+    if (routedBroker && routedBroker.id === assignee) {
+      await addEvent(client, rows[0], actor.id, "assigned", {
+        from: null, to: assignee, to_name: routedBroker.name, routing_reason: routedBroker.routing_reason, open_leads: routedBroker.open_leads
+      }, now);
+    }
     return { outcome: "created", lead: rows[0] };
   });
 

@@ -83,6 +83,20 @@ function card(lead, { lang = "ar", assigneeName = null, request = null } = {}) {
   return lines.join("\n");
 }
 
+function routingExplanation(d, lang) {
+  if (!d?.to_name) return null;
+  if (d.routing_reason === "team_lead_fallback") {
+    return L(lang, `اتسلم لـ ${d.to_name}، قائد الفريق، عشان مفيش بروكر متاح في الفريق`, `Assigned to ${d.to_name}, the team lead, because no team broker was available`);
+  }
+  if (!Number.isInteger(d.open_leads)) return null;
+  if (d.routing_reason === "fewest_open_team") {
+    return L(lang, `اتسلم لـ ${d.to_name} عشان عنده أقل عدد ليدز مفتوحة بين المتاحين في الفريق (${d.open_leads})`, `Assigned to ${d.to_name}: fewest open leads among available team brokers (${d.open_leads})`);
+  }
+  return d.routing_reason === "fewest_open"
+    ? L(lang, `اتسلم لـ ${d.to_name} عشان عنده أقل عدد ليدز مفتوحة بين المتاحين (${d.open_leads})`, `Assigned to ${d.to_name}: fewest open leads among available brokers (${d.open_leads})`)
+    : null;
+}
+
 /** One timeline line for an event row ({ kind, data, broker_name, created_at, undone_at }). */
 function timelineLine(ev, lang) {
   const d = ev.data || {};
@@ -93,8 +107,11 @@ function timelineLine(ev, lang) {
         return L(lang, "🆕 اتسجل", "🆕 Added");
       case "inquiry":
         return d.colleague ? L(lang, "📨 زميل حاول يسجله تاني", "📨 A colleague tried to add them again") : L(lang, "📨 سأل تاني", "📨 Asked again");
-      case "assigned":
+      case "assigned": {
+        const explanation = routingExplanation(d, lang);
+        if (explanation) return `🧑‍💼 ${explanation}`;
         return d.to_name ? L(lang, `🧑‍💼 اتسلم لـ ${d.to_name}`, `🧑‍💼 Assigned to ${d.to_name}`) : L(lang, "🧑‍💼 رجع للمجموعة", "🧑‍💼 Back to the unassigned pool");
+      }
       case "stage":
         return `➡️ ${Stages.stageLabel(d.to, lang)}${d.lost_reason ? ` (${d.lost_reason})` : ""}`;
       case "note":
@@ -148,4 +165,4 @@ function whoHint(lead, lang = "ar", now = new Date()) {
   return parts.join(" · ");
 }
 
-module.exports = { refLabel, parseRef, displayName, listLine, requestSummary, card, timelineLine, whoHint };
+module.exports = { refLabel, parseRef, displayName, listLine, requestSummary, card, timelineLine, routingExplanation, whoHint };

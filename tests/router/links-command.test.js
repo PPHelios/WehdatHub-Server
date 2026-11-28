@@ -22,7 +22,7 @@ const brokerRow = async (who) => (await h.query("SELECT * FROM brokers WHERE id 
 
 test("links with nothing sent yet says so, in one line", async () => {
   const out = await h.text("broker", "روابط");
-  expect(textOf(out)).toMatch(/مفيش روابط للعملاء لسه/);
+  expect(textOf(out)).toMatch(/لسه مفيش لينكات وحدات مبعوتة/);
 });
 
 test("links shows counts for the broker's own links and the page link", async () => {
@@ -35,7 +35,9 @@ test("links shows counts for the broker's own links and the page link", async ()
   await Share.createShareLink(h.pool, broker, l3, { channel: "whatsapp", lang: "ar", source: "bot" });
   await h.query("UPDATE share_links SET open_count = 3, last_opened_at = now() WHERE listing_id = $1", [l2.id]);
   await h.query("UPDATE share_links SET created_at = now() - interval '10 days' WHERE listing_id = $1", [l3.id]);
-  const text = textOf(await h.text("broker", "روابط"));
+  await h.tgLink("broker");
+  const text = textOf(await h.tgText("broker", "روابط"));
+  expect(text).toContain('لينكات الوحدات المرسلة');
   expect(text).toMatch(/اتبعتت في آخر ٧ أيام: 2/);
   expect(text).toMatch(/اتفتحت في آخر ٤٨ ساعة: 1/);
   expect(text).toMatch(/اتفتحت أكتر من مرة: 1/);
@@ -45,5 +47,5 @@ test("links shows counts for the broker's own links and the page link", async ()
 test("data entry gets no link summary", async () => {
   await h.pool.query("UPDATE brokers SET role = 'data_entry' WHERE id = $1", [h.BROKERS.colleague.id]);
   const text = textOf(await h.text("colleague", "links"));
-  expect(text).not.toMatch(/Client links|روابط العملاء/);
+  expect(text).not.toMatch(/Sent unit links|لينكات الوحدات المرسلة/);
 });

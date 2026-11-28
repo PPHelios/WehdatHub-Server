@@ -40,7 +40,7 @@ const when = (d, lang) => (d ? new Date(d).toLocaleString(lang === "en" ? "en-GB
 function pasteBox(brokers, lang) {
   return html`<form method="post" action="/app/portal-enquiries/paste" class="card stack" data-portal-paste>
   <label for="portal-msg">${L(lang, "الزق رسالة البوابة هنا", "Paste the portal message here")}</label>
-  <textarea id="portal-msg" name="message" rows="5" maxlength="4000" required placeholder="${L(lang, "الصق رسالة الاستفسار اللي جتلك على واتساب", "Paste the enquiry message you got on WhatsApp")}"></textarea>
+  <textarea id="portal-msg" name="message" rows="5" maxlength="4000" required placeholder="${L(lang, "انسخ رسالة الاستفسار من واتساب وحطّها هنا", "Paste the enquiry message you got on WhatsApp")}"></textarea>
   <input name="phone" dir="ltr" inputmode="tel" placeholder="${L(lang, "رقم الليد (اختياري)", "Client phone (optional)")}" aria-label="${L(lang, "الرقم", "Phone")}">
   <select name="broker_id" aria-label="${L(lang, "البروكر", "Broker")}">
     <option value="">${L(lang, "البروكر (اختياري)", "Broker (optional)")}</option>

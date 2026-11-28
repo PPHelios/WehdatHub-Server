@@ -193,6 +193,11 @@ function register(api, { pool }) {
     }
     res.json(await OpenedLinks.list(pool, b, f));
   });
+
+  api.get("/opened-links/:hash/opens", async (req, res) => {
+    const out = await OpenedLinks.opens(pool, req.session.broker, String(req.params.hash));
+    return out ? res.json(out) : res.status(404).json({ error: "not_found" });
+  });
 }
 
 module.exports = { register };

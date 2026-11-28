@@ -28,12 +28,12 @@ const FEATURES = [
   ["🔍", ["دوّر بكلامك", "Search in your own words"], ["«شقة في التجمع ٣ غرف تحت ١٠ مليون» وتجيلك النتايج بالصور.", "\"3-bed apartment in New Cairo under 10M\" and the results come with photos."]],
   ["👤", ["عملاءك ومتابعاتك", "Your clients and follow-ups"], ["كارت لكل عميل، مراحل، متابعات، وعملاء إعلانات فيسبوك من ملف CSV.", "A card per client, stages, follow-ups, and Facebook ad leads from a CSV file."]],
   ["🔔", ["تنبيه لما وحدة تناسب عميل", "Alerts when a unit fits a client"], ["أول ما تنزل وحدة تناسب طلب عميل أو سعرها ينزل، بتتبلغ.", "As soon as a unit fits a client's request or drops its price, you hear about it."]],
-  ["🔗", ["لينك للعميل", "A link for your client"], ["صفحة للوحدة بالصور، والعميل يقدر يقول «مهتم» من عليها.", "A unit page with photos where the client can say \"I'm interested\"."]],
+  ["🔗", ["لينك الوحدة للعميل", "A link for your client"], ["صفحة للوحدة بالصور، والعميل يقدر يقول «مهتم» من عليها.", "A unit page with photos where the client can say \"I'm interested\"."]],
   ["📈", ["لوحة للمدير", "A dashboard for managers"], ["العملاء والصفقات والعمولة وترتيب البروكرز.", "Leads, deals, commission and the broker leaderboard."]]
 ];
 
 const STEPS = [
-  ["mic", ["ابعت فويس أو شيت", "Send a voice note or sheet"], ["تليجرام، واتساب أو إكسيل — الكارت والكود بيتعملوا لوحدهم.", "Telegram, WhatsApp or Excel — the unit card and code are built automatically."]],
+  ["mic", ["ابعت فويس أو شيت", "Send a voice note or sheet"], ["تيليجرام، واتساب أو إكسيل — الكارت والكود بيتعملوا لوحدهم.", "Telegram, WhatsApp or Excel — the unit card and code are built automatically."]],
   ["search", ["دوّر ووصّل للعميل", "Search and match instantly"], ["بحث بكلام السوق المصري وتنبيه فوري لأي وحدة تناسب عميل.", "Search in natural Egyptian phrasing with instant client match alerts."]],
   ["link", ["ابعت لينك واقفل الصفقة", "Share a link and close"], ["صفحة شيك للعميل، متابعة واضحة، وحسبة العمولة جاهزة.", "A clean client page, clear follow-ups, and commission tracking ready."]]
 ];

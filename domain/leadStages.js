@@ -9,7 +9,7 @@ const STAGE_LABELS = {
   viewing: ["🏠 معاينة", "🏠 Viewing"],
   negotiation: ["🤝 تفاوض", "🤝 Negotiation"],
   won: ["✅ اتقفلت", "✅ Won"],
-  lost: ["❌ ضاعت", "❌ Lost"]
+  lost: ["❌ ما تمّتش", "❌ Lost"]
 };
 const CLOSED = ["won", "lost"];
 

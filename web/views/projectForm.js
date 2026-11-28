@@ -50,7 +50,7 @@ function projectForm({ values: v = {}, mode = "new", action, lang = "ar", areas 
   ${mode === "edit" ? html`<nav class="uf-jump" aria-label="${L(lang, "أقسام الفورم", "Form sections")}">${steps.map((s, i) => html`<a href="#pf-${i + 1}" data-step-link="${i + 1}">${s}</a>`)}</nav>` : ""}
 
   <section class="card uf-card stack" data-step="1" id="pf-1">
-    ${head(1, steps[0], L(lang, "الصق رسالة المطور (إعلان واتساب)، ونقرا منها الاسم والمكان والأرقام. مجاني، من غير رصيد.", "Paste the developer's message (a WhatsApp ad) and we read the name, place and numbers from it. Free, no credits."))}
+    ${head(1, steps[0], L(lang, "انسخ إعلان المطوّر من واتساب وحطّه هنا، وهنقرا منه الاسم والمكان والأرقام. مجاني، من غير رصيد.", "Paste the developer's message (a WhatsApp ad) and we read the name, place and numbers from it. Free, no credits."))}
     <label>${L(lang, "رسالة المطور", "The developer's message")}${opt(lang)}<textarea name="paste_text" rows="4" data-ubox-source data-project-source maxlength="8000">${sourceText}</textarea></label>
     <div class="row uf-fill">
       <button type="button" data-project-read>${ICON.spark} ${L(lang, "اقرا الرسالة", "Read the message")}</button>

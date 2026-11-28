@@ -161,6 +161,10 @@ describe("webhook", () => {
     expect(lead.assigned_broker_id).toBeTruthy();
     expect((await hook([change("111")])).status).toBe(200);
     expect(await h.query("SELECT 1 FROM leads")).toHaveLength(1);
+    const assignments = await h.query("SELECT data FROM lead_events WHERE lead_id = $1 AND kind = 'assigned'", [lead.id]);
+    expect(assignments).toEqual([{ data: expect.objectContaining({
+      to: lead.assigned_broker_id, to_name: expect.any(String), routing_reason: "fewest_open", open_leads: 0
+    }) }]);
     const log = await Intake.log(h.pool, h.AGENCY_A);
     expect(log.map((g) => g.outcome)).toEqual(["repeat", "created"]);
     expect(log[1].phone_tail).toBe("2222");

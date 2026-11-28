@@ -197,7 +197,7 @@ ${moved ? html`<p class="card notice ok" role="status">✅ ${L(lang, `${moved} �
 ${manager
   ? html`<form method="get" action="/app/leads/board"><select name="broker" data-autosubmit aria-label="${L(lang, "البروكر", "Broker")}"><option value="">${L(lang, "كل الفريق", "Whole team")}</option>${isAgencyOwner(broker) ? html`<option value="me"${req.query.broker === "me" ? html` selected` : ""}>${L(lang, "الليدز بتوعي", "Assigned to me")}</option>` : ""}<option value="none"${brokerId === "none" ? html` selected` : ""}>${L(lang, "مش متسلم", "Unassigned")}</option>${brokers.map((b) => html`<option value="${b.id}"${b.id === brokerId && req.query.broker !== "me" ? html` selected` : ""}>${b.name}</option>`)}</select><noscript><button type="submit">${L(lang, "تطبيق", "Apply")}</button></noscript></form>`
   : ""}
-<p class="muted small">${L(lang, "اسحب الليد لعمود تاني، أو اختار المرحلة واضغط «انقل». «ضاع» من صفحة الليد عشان سبب الضياع.", "Drag a lead to another column, or pick a stage and tap Move. Mark Lost from the lead page (it needs a reason).")}</p>
+<p class="muted small">${L(lang, "اسحب الليد لعمود تاني، أو اختار المرحلة واضغط «انقل». اختار «ما تمّتش» من صفحة الليد واكتب السبب.", "Drag a lead to another column, or pick a stage and tap Move. Mark Lost from the lead page (it needs a reason).")}</p>
 <nav class="chipbar pipeline-summary" aria-label="${L(lang, "ملخص المراحل", "Stage summary")}">${cols.map(([stage, result]) => html`<a href="#col-${stage}">${Stages.stageLabel(stage, lang)} <b>${result.rows.length}${result.more ? "+" : ""}</b></a>`)}</nav>
 <div class="board-wrap"><button type="button" class="board-nav" data-board-step="-1" aria-label="${L(lang, "العمود اللي قبله", "Previous column")}">‹</button><div class="board-cols" data-board>${cols.map(([s, r]) => html`<section class="bcol" id="col-${s}" data-stage="${s}"><h2>${Stages.stageLabel(s, lang)} <b>${r.rows.length}${r.more ? "+" : ""}</b></h2><ol>${r.rows.map(card)}</ol></section>`)}</div><button type="button" class="board-nav" data-board-step="1" aria-label="${L(lang, "العمود اللي بعده", "Next column")}">›</button></div>`
     });
@@ -295,7 +295,7 @@ ${rows.length
       return `/app/leads${s ? `?${s}` : ""}`;
     };
     const tabLabel = (t) =>
-      t === "all" ? L(lang, "الكل", "All") : t === "due_today" ? L(lang, "النهارده", "Due today") : t === "overdue" ? L(lang, "متأخرة", "Overdue") : t === "no_next_step" ? L(lang, "من غير خطوة", "No next step") : t === "private" ? L(lang, "⭐ VIP", "⭐ VIP") : t === "portal" ? L(lang, "📩 ليدز جدد", "📩 New Leads") : Stages.stageLabel(t, lang);
+      t === "all" ? L(lang, "الكل", "All") : t === "due_today" ? L(lang, "النهارده", "Due today") : t === "overdue" ? L(lang, "متأخرة", "Overdue") : t === "no_next_step" ? L(lang, "من غير خطوة جاية", "No next step") : t === "private" ? L(lang, "⭐ VIP", "⭐ VIP") : t === "portal" ? L(lang, "📩 ليدز جدد", "📩 New Leads") : Stages.stageLabel(t, lang);
     return page(req, res, {
       title: L(lang, "الليدز", "Leads"),
       nav: "leads",
@@ -383,7 +383,7 @@ ${bulk ? html`<form method="post" action="/app/leads/bulk-assign" id="lead-bulk"
     const send = (opts) => res.type("html").send(String(V.leadForm({ lang, csrf: req.session.csrf, brokers, values, ...opts })));
     const text = String(req.body.message || "").trim();
     const voice = ((req.files && req.files.voice) || []).map((f) => ({ base64: f.buffer.toString("base64"), mimeType: f.mimetype.split(";")[0] }))[0] || null;
-    if (!text && !voice) return send({ error: L(lang, "الصق رسالة الليد أو سجّل فويس الأول.", "Paste the client's message or record a voice note first.") });
+    if (!text && !voice) return send({ error: L(lang, "حط رسالة الليد هنا أو سجّل فويس الأول.", "Paste the client's message or record a voice note first.") });
     const gate = await RateLimit.hit(pool, `lead_extract:broker:${broker.id}`, RateLimit.LIMITS.extractBroker);
     if (!gate.allowed) return send({ error: L(lang, "⏳ استخدمت الملء التلقائي كتير. حاول بعد شوية.", "⏳ Too many fills; try again in a few minutes.") });
     try {
@@ -494,7 +494,7 @@ ${draft
 <section class="card stageform" id="stage"><h2>${L(lang, "المرحلة", "Stage")}</h2>
   <form method="post" action="${path}/stage" class="stack">${hidden}
     <div class="pills" role="radiogroup" aria-label="${L(lang, "المرحلة", "Stage")}">${Stages.STAGES.map((s) => html`<label class="pill"><input type="radio" name="stage" value="${s}"${s === lead.stage ? html` checked` : ""}><span>${Stages.stageLabel(s, lang)}</span></label>`)}</div>
-    <label class="lost-reason">${L(lang, "سبب الضياع", "Why lost")}<input name="lost_reason" maxlength="200" placeholder="${L(lang, "سبب الضياع (لو ضاع)", "Why lost (if lost)")}" value="${lead.lost_reason || ""}"></label>
+    <label class="lost-reason">${L(lang, "سبب عدم إتمام الصفقة", "Why lost")}<input name="lost_reason" maxlength="200" placeholder="${L(lang, "لو الصفقة ما تمّتش، اكتب السبب", "Why lost (if lost)")}" value="${lead.lost_reason || ""}"></label>
     <button type="submit">${L(lang, "حفظ", "Save")}</button>
   </form>
 </section>
@@ -684,7 +684,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       }
       if (r.error === "forbidden") return res.status(403).send(L(lang, "مش مسموح.", "Not allowed."));
       const why = {
-        lost_reason_required: L(lang, "اكتب سبب الضياع.", "Type why it was lost."),
+        lost_reason_required: L(lang, "اكتب سبب عدم إتمام الصفقة.", "Type why it was lost."),
         follow_up_time: L(lang, "اختار تاريخ ووقت.", "Choose a date and time."),
         past: L(lang, "الميعاد ده عدّى؛ اختار ميعاد جاي.", "That time has passed; choose a future one."),
         follow_up_past: L(lang, "الميعاد ده عدّى؛ اختار ميعاد جاي.", "That time has passed; choose a future one."),
