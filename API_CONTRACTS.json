@@ -793,7 +793,8 @@
     "domain/urgency.js": {
       "URGENCY": "Object",
       "roleGroup": ["role"],
-      "buildPriorities": ["params"]
+      "buildPriorities": ["params"],
+      "mineItems": ["params"]
     },
     "domain/vocabulary.js": {
       "TYPE_TERMS": "Object",
@@ -2316,6 +2317,7 @@
       "findByPhone": ["pool", "actor", "raw"],
       "listLeads": ["pool", "actor", "f", "params"],
       "countTabs": ["pool", "actor", "f", "tabs", "params"],
+      "queueByBroker": ["pool", "actor", "f", "params"],
       "timeline": ["pool", "actor", "key", "params"],
       "releaseBrokerLeads": ["pool", "agencyId", "brokerId", "params"]
     },

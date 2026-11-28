@@ -94,15 +94,10 @@ async function approvalsCard(pool, v) {
   return access || names.length ? { access, names: names.length } : null;
 }
 
-async function dataEntrySwitches(pool, agencyId) {
-  const { rows } = await pool.query(
-    "SELECT data_entry_missing_photos, data_entry_overdue_units FROM agencies WHERE id = $1",
-    [agencyId]
-  );
-  return {
-    missingPhotos: rows[0]?.data_entry_missing_photos !== false,
-    overdueUnits: rows[0]?.data_entry_overdue_units !== false
-  };
+/** The agency's "still available?" check (notify policy unit_check, services/unitChecks.js): the data entry units card follows it. */
+async function unitCheckOn(pool, agencyId) {
+  const { rows } = await pool.query("SELECT notify_policy FROM agencies WHERE id = $1", [agencyId]);
+  return rows[0]?.notify_policy?.unit_check?.on !== false;
 }
 
 /** Today for one person: { counts, tasks, moreTasks, cards }. The app (api/today.js) and the website (web/routes/home.js) both use it. */
@@ -113,9 +108,8 @@ async function build(pool, viewer, now = new Date()) {
     : await Digest.briefData(pool, viewer, now);
   const tasks = tasksOf(d);
   const ids = await scopeIds(pool, viewer);
-  const deSwitches = dataEntry ? await dataEntrySwitches(pool, viewer.agency_id) : null;
   const [old, ops, approvals, leases] = await Promise.all([
-    dataEntry && deSwitches.overdueUnits ? oldUnits(pool, viewer, ids, now) : null,
+    dataEntry && (await unitCheckOn(pool, viewer.agency_id)) ? oldUnits(pool, viewer, ids, now) : null,
     opsCard(pool, viewer, now),
     approvalsCard(pool, viewer),
     dataEntry ? [] : Leases.list(pool, viewer, { soon: true, now })
@@ -140,6 +134,7 @@ async function build(pool, viewer, now = new Date()) {
 
 /** Just the old units card (a data entry person's Units page shows it above the list). */
 async function oldUnitsFor(pool, viewer, now = new Date()) {
+  if (!(await unitCheckOn(pool, viewer.agency_id))) return null;
   return oldUnits(pool, viewer, await scopeIds(pool, viewer), now);
 }
 
@@ -156,34 +151,21 @@ async function leadSlaCounts(pool, viewer, ids, now) {
   return { waitingOver1h: rows[0].waiting_over_1h, uncontacted: rows[0].uncontacted };
 }
 
-async function missingPhotosCount(pool, viewer, ids) {
-  const args = [viewer.agency_id];
-  if (ids) args.push(ids);
-  const { rows } = await pool.query(
-    `SELECT count(*)::int AS n FROM listings l
-      WHERE ${Vis.units("l")} AND l.agency_id = $1 AND l.status = 'active'
-        AND l.inventory_type IS DISTINCT FROM 'developer_model'
-        AND NOT EXISTS (SELECT 1 FROM listing_images i WHERE i.listing_id = l.id AND i.agency_id = l.agency_id AND (i.role IS NULL OR i.role NOT IN ('document', 'unrelated')))${ids ? " AND l.broker_id = ANY($2::uuid[])" : ""}`,
-    args
-  );
-  return rows[0].n;
-}
-
-const STALE_UNIT_DAYS = 30;
 const STUCK_LEAD_DAYS = 14;
 
-/** Active units nobody updated for 30+ days, in the viewer's scope (their own units for a broker). */
-async function staleUnitsCount(pool, viewer, ids, now) {
-  const args = [viewer.agency_id, new Date(now.getTime() - STALE_UNIT_DAYS * DAY).toISOString()];
-  if (ids) args.push(ids);
-  const { rows } = await pool.query(
-    `SELECT count(*)::int AS n FROM listings l
-      WHERE ${Vis.units("l")} AND l.agency_id = $1 AND l.status = 'active' AND l.inventory_type IS DISTINCT FROM 'developer_model'
-        AND ${VOUCHED} < $2${ids ? " AND l.broker_id = ANY($3::uuid[])" : ""}`,
-    args
-  );
-  return rows[0].n;
+/** The manager's agency lead queues (the home's agency items): each count and its split by broker (services/leads.js queueByBroker). */
+async function agencyQueues(pool, viewer, now) {
+  const Leads = require("./leads");
+  const queues = { waiting: "waiting-over-1h", uncontactedOld: "delayed-first-contact", overdue: "overdue", newUnder1h: "new-under-1h" };
+  const entries = await Promise.all(Object.entries(queues).map(async ([k, queue]) => [k, await Leads.queueByBroker(pool, viewer, { queue }, { now })]));
+  return Object.fromEntries(entries);
 }
+
+/** One queue's count and split, only for the given brokers (a team lead's team section: their own leads are left out). */
+const ofBrokers = (q, brokerIds) => {
+  const byBroker = q.byBroker.filter((b) => brokerIds.includes(b.id));
+  return { total: byBroker.reduce((n, b) => n + b.count, 0), byBroker };
+};
 
 /** Open, already-contacted leads with no activity for 14+ days (brokers and team leads: theirs / their team's). */
 async function stuckLeadsCount(pool, viewer, ids, now) {
@@ -209,10 +191,10 @@ function summarizeIntake(channels = []) {
 const decisionsOf = (priorities) => priorities.filter((p) => p.urgency !== "low").length;
 
 // Home cards that are one lead queue: the list that card opens, so the top lead is the first one of that list.
-const QUEUE_OF = { unassigned: { queue: "unassigned" }, "waiting-over-1h": { queue: "waiting-over-1h" }, "uncontacted-old": { queue: "delayed-first-contact" }, overdue: { queue: "overdue" }, "new-leads": { queue: "uncontacted" } };
+const QUEUE_OF = { unassigned: { queue: "unassigned" }, "waiting-over-1h": { queue: "waiting-over-1h" }, "uncontacted-old": { queue: "delayed-first-contact" }, overdue: { queue: "overdue" }, "new-leads": { queue: "new-under-1h" } };
 
 /** Adds canNudge / canAssign (same rules as the assistant cards) and the top lead to the home cards that are a lead queue. */
-async function withLeadActions(pool, viewer, priorities, now) {
+async function withLeadActions(pool, viewer, priorities, now, memberIds = null) {
   const Leads = require("./leads");
   const LeadRules = require("./leadRules");
   const lead = Authz.isManager(viewer) || Authz.isTeamLead(viewer);
@@ -232,14 +214,15 @@ async function withLeadActions(pool, viewer, priorities, now) {
   return Promise.all(priorities.map(async (p) => {
     const q = QUEUE_OF[p.id];
     if (!q) return p;
-    const { rows } = await Leads.listLeads(pool, viewer, { ...q, limit: 1 }, { now });
-    const l = rows?.[0];
+    // A team lead's team item samples a member's lead (listLeads also returns the lead's own), so skip the rest.
+    const { rows } = await Leads.listLeads(pool, viewer, { ...q, limit: 100 }, { now });
+    const l = rows?.find((r) => !memberIds || memberIds.includes(r.assigned_broker_id));
     const times = l ? stamps.map((k) => l[k]).filter(Boolean).map((d) => new Date(d).getTime()) : [];
     return {
       ...p,
       canNudge,
       canAssign,
-      ...(l ? { lead: { ref: refLabel(l.ref), version: Number(l.version || 1), assigneeId: l.assigned_broker_id || null, lastAutoReminderAt: times.length ? new Date(Math.max(...times)).toISOString() : null, recommendedBroker: await recommend(l.assigned_broker_id) } } : {})
+      ...(l ? { lead: { ref: refLabel(l.ref), version: Number(l.version || 1), assigneeId: l.assigned_broker_id || null, dueAt: l.next_follow_up_at ? new Date(l.next_follow_up_at).toISOString() : null, lastAutoReminderAt: times.length ? new Date(Math.max(...times)).toISOString() : null, recommendedBroker: await recommend(l.assigned_broker_id) } } : {})
     };
   }));
 }
@@ -253,10 +236,8 @@ async function home(pool, viewer, now = new Date()) {
   const ids = await scopeIds(pool, viewer);
   const lang = viewer.preferred_lang === "en" ? "en" : "ar";
   if (Authz.isDataEntry(viewer)) {
-    const deSwitches = await dataEntrySwitches(pool, viewer.agency_id);
-    const [units, missingPhotos, recent] = await Promise.all([
-      deSwitches.overdueUnits ? oldUnits(pool, viewer, ids, now, 3) : { total: 0, items: [] },
-      deSwitches.missingPhotos ? missingPhotosCount(pool, viewer, ids) : 0,
+    const [units, recent] = await Promise.all([
+      (await unitCheckOn(pool, viewer.agency_id)) ? oldUnits(pool, viewer, ids, now, 3) : null,
       evening ? pool.query(
         `SELECT count(DISTINCT listing_code)::int AS n FROM operation_logs
           WHERE agency_id = $1 AND broker_id = $2 AND created_at >= $3 AND created_at < $4
@@ -264,24 +245,25 @@ async function home(pool, viewer, now = new Date()) {
         [viewer.agency_id, viewer.id, since, tomorrow]
       ) : null
     ]);
-    const priorities = Urgency.buildPriorities({
-      role: viewer.role,
-      lang,
-      overdueUnitsTotal: units?.total || 0,
-      missingPhotos
-    });
-    return { hour, units, missingPhotos, priorities, summary: { decisions: decisionsOf(priorities) }, completed: recent?.rows[0].n };
+    const priorities = Urgency.buildPriorities({ role: viewer.role, lang, overdueUnitsTotal: units?.total || 0 });
+    return { hour, units, priorities, summary: { decisions: decisionsOf(priorities) }, completed: recent?.rows[0].n };
   }
 
   const manager = Authz.isManager(viewer);
+  const teamLead = Authz.isTeamLead(viewer);
+  // The lone owner (lib/workspace.js mode "solo") gets one list. A team lead's team section is the members' leads: their own are in mine.
+  const solo = viewer.workspace?.mode === "solo";
+  const memberIds = teamLead ? ids.filter((x) => x !== viewer.id) : null;
+  const sectionIds = teamLead ? memberIds : ids;
+  // A broker may take an unassigned lead where the agency lets brokers work shared leads (the claim rule: POST /leads/:ref/claim).
+  const shared = !manager && viewer.workspace?.brokersWorkSharedLeads === true
+    && Authz.canClaimLead(viewer, { agency_id: viewer.agency_id, assigned_broker_id: null, stage: "new", is_private: false });
   const sourcesAllowed = manager && (!viewer.workspace || Segments.allows(viewer.workspace, "sources"));
-  // The agency's two unit-housekeeping switches cover managers and owners too, not only data entry.
-  const sw = manager ? await dataEntrySwitches(pool, viewer.agency_id) : { missingPhotos: true, overdueUnits: true };
-  const [personal, ops, sla, missingPhotos, approvals, leasesSoonList, intakeChannels, progress, nextDay, staleUnits, stuckLeads] = await Promise.all([
+  const Leads = require("./leads");
+  const [personal, ops, sla, approvals, leasesSoonList, intakeChannels, progress, nextDay, stuckLeads, lists, sharedQueue] = await Promise.all([
     Digest.briefData(pool, viewer, now),
     opsCard(pool, viewer, now),
-    leadSlaCounts(pool, viewer, ids, now),
-    sw.missingPhotos ? missingPhotosCount(pool, viewer, ids) : 0,
+    leadSlaCounts(pool, viewer, sectionIds, now),
     approvalsCard(pool, viewer),
     Leases.list(pool, viewer, { soon: true, now }).catch(() => []),
     sourcesAllowed ? Intake.listForAgency(pool, viewer.agency_id).catch(() => []) : [],
@@ -304,10 +286,11 @@ async function home(pool, viewer, now = new Date()) {
           AND ($2::uuid[] IS NULL OR l.assigned_broker_id = ANY($2::uuid[]))
           AND l.stage NOT IN ('won', 'lost') AND l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing'
           AND l.next_follow_up_at >= $3 AND l.next_follow_up_at < $4`,
-      [viewer.agency_id, ids, tomorrow, Stages.cairoDayAt(now, 2, 0).toISOString()]
+      [viewer.agency_id, sectionIds, tomorrow, Stages.cairoDayAt(now, 2, 0).toISOString()]
     ) : null,
-    sw.overdueUnits ? staleUnitsCount(pool, viewer, ids, now) : 0,
-    manager ? 0 : stuckLeadsCount(pool, viewer, ids, now)
+    solo ? stuckLeadsCount(pool, viewer, [viewer.id], now) : manager ? 0 : stuckLeadsCount(pool, viewer, sectionIds, now),
+    manager || teamLead ? agencyQueues(pool, viewer, now) : null,
+    shared ? Leads.queueByBroker(pool, viewer, { queue: "unassigned" }, { now }) : null
   ]);
   const nextViewing = tasksOf({ ...personal, overdue: [] }).find((task) => task.kind === "viewing" && task.at && new Date(task.at) >= now) || null;
   const overdue = personal.overdue.length;
@@ -321,35 +304,50 @@ async function home(pool, viewer, now = new Date()) {
     ? { overdue: com.overdue.length, registrations: com.registrations.length }
     : null;
   const leasesSoon = leasesSoonList.length;
+  // The lead queues: the agency's for managers (and the solo owner), the team members' for a team lead; each carries its split by broker.
+  const queues = teamLead && lists ? Object.fromEntries(Object.entries(lists).map(([k, q]) => [k, ofBrokers(q, memberIds)])) : lists;
+  const agencyItems = queues && !solo ? {
+    "waiting-over-1h": queues.waiting,
+    "uncontacted-old": queues.uncontactedOld,
+    overdue: queues.overdue,
+    "new-leads": queues.newUnder1h
+  } : {};
+  const leadOps = teamLead ? { overdue: queues.overdue.total }
+    : manager ? { unassigned: ops?.unassigned || 0, uncontactedOld: queues.uncontactedOld.total, overdue: queues.overdue.total } : ops;
   const priorities = Urgency.buildPriorities({
     role: viewer.role,
-    ops,
+    ops: leadOps,
     overdue,
     calls,
     newLeads: sla.uncontacted,
     tomorrowViewings,
     nextViewing,
-    waitingOver1h,
+    waitingOver1h: manager ? queues.waiting.total : waitingOver1h,
+    newUnder1h: manager ? queues.newUnder1h.total : 0,
     intake,
     approvals,
     commissions,
     leasesSoon,
-    missingPhotos,
-    staleUnits,
     stuckLeads,
+    sharedUnassigned: sharedQueue?.total || 0,
+    solo,
     lang
-  });
-  const richPriorities = await withLeadActions(pool, viewer, priorities, now);
+  }).map((p) => (agencyItems[p.id] ? { ...p, byBroker: agencyItems[p.id].byBroker } : p));
+  const richPriorities = await withLeadActions(pool, viewer, priorities, now, memberIds);
   return {
     summary: { decisions: decisionsOf(priorities) },
     hour, ops, tomorrowViewings, completed: progress?.rows[0].n,
     overdue, calls, newLeads, nextViewing,
-    waitingOver1h, missingPhotos, intake, approvals, commissions, leasesSoon,
-    priorities: richPriorities
+    waitingOver1h, intake, approvals, commissions, leasesSoon,
+    priorities: richPriorities,
+    // The viewer's own items: the manager's and a team lead's (their follow-ups, calls, next viewing, uncontacted leads).
+    // Brokers see theirs in priorities; the solo owner has one list.
+    mine: !solo && (manager || teamLead) ? Urgency.mineItems({ overdue, calls, newLeads: personal.uncontacted, nextViewing, lang }) : []
   };
 }
 
 async function overduePage(pool, viewer, offset) {
+  if (!(await unitCheckOn(pool, viewer.agency_id))) return { total: 0, items: [] };
   return await oldUnits(pool, viewer, await scopeIds(pool, viewer), new Date(), 20, offset) || { total: 0, items: [] };
 }
 

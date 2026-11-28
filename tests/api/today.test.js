@@ -8,7 +8,10 @@ jest.mock("../../lib/supabase", () => require("../harness/fake-supabase"));
 const request = require("supertest");
 const { createHarness, closeHarness } = require("../harness/app");
 const WebAuth = require("../../lib/webAuth");
+const PlanGuard = require("../../lib/planGuard");
+const Workspace = require("../../lib/workspace");
 const Leads = require("../../services/leads");
+const { refLabel } = require("../../domain/leadCard");
 
 jest.setTimeout(90000);
 
@@ -25,6 +28,7 @@ async function token(who) {
   return (await request(h.app.app).post("/api/v1/auth/code/verify").send({ phone: b.phone, code })).body.token;
 }
 const get = async (who) => request(h.app.app).get("/api/v1/today").set("Authorization", `Bearer ${await token(who)}`);
+const home = async (who) => request(h.app.app).get("/api/v1/today/home").set({ Authorization: `Bearer ${await token(who)}` });
 
 test("Today needs a sign-in", async () => {
   expect((await request(h.app.app).get("/api/v1/today")).status).toBe(401);
@@ -75,26 +79,21 @@ test("old units: only data entry sees them on today, private units stay hidden, 
   expect((await h.query("SELECT status FROM listings WHERE code = 'O-1'"))[0].status).toBe("active");
 });
 
-test("owner and manager can toggle dataEntryMissingPhotos and dataEntryOverdueUnits switches", async () => {
+test("data entry sees the overdue units only while the agency's unit check is on", async () => {
   await h.insertListing({ code: "O-1", confirmed_at: old(30) });
   await h.query("UPDATE brokers SET role = 'data_entry' WHERE id = $1", [h.BROKERS.colleague.id]);
-  await h.seedBroker("manager");
-  const mgrAuth = { Authorization: `Bearer ${await token("manager")}` };
   const deAuth = { Authorization: `Bearer ${await token("colleague")}` };
+  const on = (await request(h.app.app).get("/api/v1/today/home").set(deAuth)).body;
+  expect(on.units.total).toBe(1);
+  expect(on.priorities.map((p) => p.id)).toEqual(["overdue-units"]);
+  expect(on.missingPhotos).toBeUndefined();
 
-  const settingsRes = await request(h.app.app).get("/api/v1/settings").set(mgrAuth);
-  expect(settingsRes.status).toBe(200);
-  expect(settingsRes.body.switches).toEqual({ dataEntryMissingPhotos: true, dataEntryOverdueUnits: true });
-
-  const saveRes = await request(h.app.app).post("/api/v1/settings").set(mgrAuth)
-    .send({ switches: { dataEntryMissingPhotos: false, dataEntryOverdueUnits: false } });
-  expect(saveRes.status).toBe(200);
-
-  const homeDe = await request(h.app.app).get("/api/v1/today/home").set(deAuth);
-  expect(homeDe.status).toBe(200);
-  expect(homeDe.body.missingPhotos).toBe(0);
-  expect(homeDe.body.units.total).toBe(0);
-  expect(homeDe.body.priorities).toEqual([]);
+  await h.query(`UPDATE agencies SET notify_policy = '{"unit_check":{"on":false}}'::jsonb WHERE id = $1`, [h.AGENCY_A]);
+  const off = (await request(h.app.app).get("/api/v1/today/home").set(deAuth)).body;
+  expect(off.units).toBeNull();
+  expect(off.priorities).toEqual([]);
+  expect((await request(h.app.app).get("/api/v1/today/overdue-units").set(deAuth)).body).toEqual({ total: 0, items: [] });
+  expect((await request(h.app.app).get("/api/v1/today").set(deAuth)).body.cards.oldUnits).toBeNull();
 });
 
 test("a card with nothing in it is null", async () => {
@@ -140,36 +139,35 @@ test("the evening brief shows recorded agency deals, and personal counts for a b
   expect(manager).toMatchObject({ hour: 20, completed: 0, tomorrowViewings: 0 });
 });
 
-test("home priorities rank Waiting > 1h, intake alerts, and missing photos without duplicating old fields", async () => {
+test("home priorities rank Waiting > 1h and intake alerts, with the waiting item split by broker", async () => {
   const twoHoursAgo = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
   const broker = await row("broker");
   const admin = await row("admin");
   const lead = await Leads.captureLead(h.pool, broker, { phones: "01055551111", name: "Waiting 2h" });
   await h.query("UPDATE leads SET created_at = $2 WHERE id = $1", [lead.lead.id, twoHoursAgo]);
-  await h.insertListing({ code: "NO-PIC-1", broker_id: broker.id });
   await h.query(
     "INSERT INTO lead_intakes (agency_id, source, name, token_hash, token_hint, status) VALUES ($1, 'facebook', 'FB Page 1', 'hash1', 'hint1', 'disconnected')",
     [h.AGENCY_A]
   );
 
-  const authMgr = { Authorization: `Bearer ${await token("admin")}` };
-  const mgrRes = await request(h.app.app).get("/api/v1/today/home").set(authMgr);
+  const mgrRes = await home("admin");
   expect(mgrRes.status).toBe(200);
-  expect(mgrRes.body).toMatchObject({ waitingOver1h: 1, missingPhotos: 1, intake: { disconnected: 1, failed: 0 } });
+  expect(mgrRes.body).toMatchObject({ waitingOver1h: 1, intake: { disconnected: 1, failed: 0 } });
   expect(mgrRes.body.priorities.map((p) => p.id)).toEqual(["waiting-over-1h", "intake"]);
   const [mgrWaiting, mgrIntake] = mgrRes.body.priorities;
-  expect(mgrWaiting).toMatchObject({ canNudge: true, canAssign: true, lead: { ref: lead.lead.ref ? expect.any(String) : expect.any(String), version: expect.any(Number), assigneeId: broker.id, lastAutoReminderAt: null } });
+  expect(mgrWaiting).toMatchObject({ canNudge: true, canAssign: true, byBroker: [{ id: broker.id, name: expect.any(String), count: 1 }], lead: { ref: expect.any(String), version: expect.any(Number), assigneeId: broker.id, lastAutoReminderAt: null } });
   expect(JSON.stringify(mgrWaiting.lead)).not.toContain("0105555");
   expect(mgrIntake).not.toHaveProperty("lead");
+  expect(mgrIntake).not.toHaveProperty("byBroker");
+  expect(mgrRes.body.mine).toEqual([]);
+  expect(admin.role).toBe("admin");
 
-  const authBroker = { Authorization: `Bearer ${await token("broker")}` };
-  const brokerRes = await request(h.app.app).get("/api/v1/today/home").set(authBroker);
+  const brokerRes = await home("broker");
   expect(brokerRes.status).toBe(200);
   expect(brokerRes.body.priorities.map((p) => p.id)).toEqual(["waiting-over-1h"]);
   expect(brokerRes.body.priorities[0]).toMatchObject({ canNudge: false, canAssign: false });
   // Uncontacted leads under 1h are distinct from waiting-over-1h; with 0 fresh remaining, new-leads is omitted.
   expect(brokerRes.body.newLeads).toBe(1);
-  expect(admin.role).toBe("admin");
 });
 
 test("team_lead new-leads priority keeps scoped uncontacted leads under 1h and excludes intake alerts when sources are gated", async () => {
@@ -187,12 +185,12 @@ test("team_lead new-leads priority keeps scoped uncontacted leads under 1h and e
   await h.query("UPDATE leads SET created_at = $2 WHERE id = $1", [teamWait.lead.id, twoHoursAgo]);
   await Leads.captureLead(h.pool, tl, { phones: "01066662222", name: "TL Fresh" });
 
-  const tlRes = await request(h.app.app).get("/api/v1/today/home").set({ Authorization: `Bearer ${await token("colleague")}` });
+  const tlRes = await home("colleague");
   expect(tlRes.status).toBe(200);
-  expect(tlRes.body.priorities.map((p) => [p.id, p.count])).toEqual([
-    ["waiting-over-1h", 1],
-    ["new-leads", 1]
-  ]);
+  // The team section is the member's lead; the team lead's own fresh lead is only in mine.
+  expect(tlRes.body.priorities.map((p) => [p.id, p.count])).toEqual([["waiting-over-1h", 1]]);
+  expect(tlRes.body.priorities[0].byBroker).toEqual([{ id: broker.id, name: "Broker One", count: 1 }]);
+  expect(tlRes.body.mine.map((p) => [p.id, p.count])).toEqual([["new-leads", 1]]);
 
   const Today = require("../../services/today");
   const teamTierViewer = { ...(await row("admin")), workspace: { tier: "team", mode: "team", members: 3, keep: [] } };
@@ -201,38 +199,155 @@ test("team_lead new-leads priority keeps scoped uncontacted leads under 1h and e
   expect(gatedHome.priorities.map((p) => p.id)).not.toContain("intake");
 });
 
-test("the two unit switches hide missing photos and stale units from managers and owners too, never from brokers", async () => {
+test("team lead: the team section counts the members' leads with their split; the lead's own leads are only in mine", async () => {
+  await h.query("UPDATE brokers SET role = 'team_lead' WHERE id = $1", [h.BROKERS.colleague.id]);
+  await h.query("UPDATE brokers SET team_lead_id = $2 WHERE id = $1", [h.BROKERS.broker.id, h.BROKERS.colleague.id]);
   const broker = await row("broker");
-  const old = new Date(Date.now() - 40 * 24 * 3600 * 1000).toISOString();
-  await h.insertListing({ code: "SW-STALE", broker_id: broker.id });
-  await h.query("UPDATE listings SET confirmed_at = $2, updated_at = $2 WHERE agency_id = $1 AND code = 'SW-STALE'", [h.AGENCY_A, old]);
-  const home = async (who) => (await request(h.app.app).get("/api/v1/today/home").set({ Authorization: `Bearer ${await token(who)}` })).body;
-  const ids = (b) => b.priorities.map((p) => p.id);
-  const on = await home("admin");
-  expect(on.missingPhotos).toBeGreaterThan(0);
-  expect(ids(on)).toContain("stale-units");
-  await h.query("UPDATE agencies SET data_entry_missing_photos = false, data_entry_overdue_units = false WHERE id = $1", [h.AGENCY_A]);
-  try {
-    const off = await home("admin");
-    expect(off.missingPhotos).toBe(0);
-    expect(ids(off)).not.toContain("stale-units");
-    expect(ids(off)).not.toContain("missing-photos");
-    expect(ids(await home("broker"))).toContain("stale-units");
-  } finally {
-    await h.query("UPDATE agencies SET data_entry_missing_photos = true, data_entry_overdue_units = true WHERE id = $1", [h.AGENCY_A]);
+  const tl = await row("colleague");
+  const wait = (await Leads.captureLead(h.pool, broker, { phones: "01088880001", name: "Member Wait" })).lead;
+  await h.query("UPDATE leads SET created_at = $2 WHERE id = $1", [wait.id, new Date(Date.now() - 2 * 3600 * 1000).toISOString()]);
+  await Leads.captureLead(h.pool, broker, { phones: "01088880002", name: "Member Fresh" });
+  await Leads.captureLead(h.pool, tl, { phones: "01088880003", name: "Lead Own" });
+
+  const res = await home("colleague");
+  expect(res.body.priorities.map((p) => [p.id, p.count])).toEqual([["waiting-over-1h", 1], ["new-leads", 1]]);
+  const [waiting, fresh] = res.body.priorities;
+  expect(waiting).toMatchObject({ byBroker: [{ id: broker.id, count: 1 }], lead: { ref: refLabel(wait.ref) } });
+  expect(fresh.byBroker).toEqual([{ id: broker.id, name: "Broker One", count: 1 }]);
+  expect(res.body.priorities.map((p) => p.id)).not.toContain("calls");
+  expect(res.body.mine.map((p) => [p.id, p.count])).toEqual([["new-leads", 1]]);
+  expect(res.body.mine.every((p) => p.action.mine === true)).toBe(true);
+});
+
+test("solo owner: one list with no agency split and nothing in mine; no unassigned item", async () => {
+  await h.seedBroker("owner");
+  await h.query("UPDATE brokers SET is_active = false WHERE agency_id = $1 AND id <> $2", [h.AGENCY_A, h.BROKERS.owner.id]);
+  await h.query("UPDATE agencies SET pilot = false, plan = 'solo', paid_until = now() + interval '30 days' WHERE id = $1", [h.AGENCY_A]);
+  PlanGuard.forget(h.AGENCY_A);
+  Workspace.forgetAll();
+  expect((await Workspace.stateOf(h.pool, h.AGENCY_A, { role: "owner" })).mode).toBe("solo");
+
+  const owner = await row("owner");
+  const late = (await Leads.captureLead(h.pool, owner, { phones: "01099990001", name: "Solo Late", assignTo: owner.id })).lead;
+  await h.query("UPDATE leads SET stage = 'contacted', follow_up_status = 'open', next_follow_up_at = $2, follow_up_kind = 'call' WHERE id = $1", [late.id, old(3)]);
+  const call = (await Leads.captureLead(h.pool, owner, { phones: "01099990002", name: "Solo Call", assignTo: owner.id })).lead;
+  await h.query("UPDATE leads SET stage = 'contacted', follow_up_status = 'open', next_follow_up_at = $2, follow_up_kind = 'call' WHERE id = $1", [call.id, new Date(Date.now() + 60 * 1000).toISOString()]);
+  await Leads.captureLead(h.pool, owner, { phones: "01099990003", name: "Solo New", assignTo: owner.id });
+  const loose = (await Leads.captureLead(h.pool, owner, { phones: "01099990004", name: "Solo Loose", assignTo: owner.id })).lead;
+  await h.query("UPDATE leads SET assigned_broker_id = NULL WHERE id = $1", [loose.id]);
+
+  const res = await home("owner");
+  expect(res.status).toBe(200);
+  expect(res.body.priorities.map((p) => [p.id, p.count])).toEqual([["overdue", 1], ["calls", 1], ["new-leads", 1]]);
+  expect(res.body.priorities.some((p) => p.byBroker || p.id === "unassigned")).toBe(false);
+  expect(res.body.mine).toEqual([]);
+});
+
+test("shared-unassigned: a broker sees and lists the unassigned leads only while the agency shares leads", async () => {
+  const admin = await row("admin");
+  const loose = (await Leads.captureLead(h.pool, admin, { phones: "01077770001", name: "Loose Lead" })).lead;
+  await h.query("UPDATE leads SET assigned_broker_id = NULL WHERE id = $1", [loose.id]);
+  await h.query("UPDATE agencies SET pilot = false, plan = 'team', paid_until = now() + interval '30 days' WHERE id = $1", [h.AGENCY_A]);
+  const share = async (on) => {
+    await h.query("UPDATE agencies SET crm_settings = $2::jsonb WHERE id = $1", [h.AGENCY_A, JSON.stringify({ brokers_see_all_leads: on, brokers_work_shared_leads: on, team_workflow_configured: on })]);
+    PlanGuard.forget(h.AGENCY_A);
+    Workspace.forgetAll();
+  };
+  const queueList = async () => (await request(h.app.app).get("/api/v1/leads?queue=unassigned").set("Authorization", `Bearer ${await token("broker")}`)).body.items;
+
+  await share(true);
+  const on = await home("broker");
+  expect(on.body.priorities).toContainEqual(expect.objectContaining({
+    id: "shared-unassigned", count: 1, urgency: "medium", action: { kind: "queue", queue: "unassigned" }, why: "1 عميل من غير وسيط تقدر تاخده"
+  }));
+  expect((await queueList()).map((l) => l.name)).toEqual(["Loose Lead"]);
+
+  await share(false);
+  const off = await home("broker");
+  expect(off.body.priorities.map((p) => p.id)).not.toContain("shared-unassigned");
+  expect(await queueList()).toEqual([]);
+});
+
+test("home adds stuck leads with why and a decisions summary; stale units and missing photos are on no home", async () => {
+  const broker = await row("broker");
+  const old40 = new Date(Date.now() - 40 * 24 * 3600 * 1000).toISOString();
+  await h.insertListing({ code: "STALE-1", broker_id: broker.id });
+  await h.query("UPDATE listings SET confirmed_at = $2, updated_at = $2 WHERE agency_id = $1 AND code = 'STALE-1'", [h.AGENCY_A, old40]);
+  const { lead } = await Leads.captureLead(h.pool, broker, { phones: "01077771111", name: "Stuck" });
+  await h.query("UPDATE leads SET stage = 'contacted', last_activity_at = $2 WHERE id = $1", [lead.id, old40]);
+  const res = await home("broker");
+  expect(res.body.priorities.map((p) => p.id)).toEqual(["stuck-leads"]);
+  expect(res.body.priorities.every((p) => p.why)).toBe(true);
+  expect(res.body.summary.decisions).toBeGreaterThanOrEqual(1);
+  const admin = await home("admin");
+  expect(admin.body.priorities.map((p) => p.id)).not.toContain("stale-units");
+  expect(admin.body.missingPhotos).toBeUndefined();
+});
+
+test("owner home: agency lead items with byBroker, personal items only in mine, zero items absent", async () => {
+  await h.seedBroker("owner");
+  const broker = await row("broker");
+  const owner = await row("owner");
+  const twoHoursAgo = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
+  const threeDaysAgo = new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString(); // past due on any hour of the day
+  const soon = new Date(Date.now() + 60 * 1000).toISOString();
+  const waiting = (await Leads.captureLead(h.pool, broker, { phones: "01030000001", name: "Owner Wait" })).lead;
+  await h.query("UPDATE leads SET created_at = $2 WHERE id = $1", [waiting.id, twoHoursAgo]);
+  const late = (await Leads.captureLead(h.pool, broker, { phones: "01030000002", name: "Owner Late" })).lead;
+  await h.query(
+    "UPDATE leads SET stage = 'negotiation', created_at = $2, follow_up_status = 'open', next_follow_up_at = $2, follow_up_kind = 'call' WHERE id = $1",
+    [late.id, threeDaysAgo]
+  );
+  const mineLate = (await Leads.captureLead(h.pool, owner, { phones: "01030000003", name: "Mine Late", assignTo: owner.id })).lead;
+  await h.query("UPDATE leads SET stage = 'contacted', follow_up_status = 'open', next_follow_up_at = $2, follow_up_kind = 'call' WHERE id = $1", [mineLate.id, threeDaysAgo]);
+  const mineCall = (await Leads.captureLead(h.pool, owner, { phones: "01030000004", name: "Mine Call", assignTo: owner.id })).lead;
+  await h.query("UPDATE leads SET stage = 'contacted', follow_up_status = 'open', next_follow_up_at = $2, follow_up_kind = 'call' WHERE id = $1", [mineCall.id, soon]);
+
+  const res = await home("owner");
+  expect(res.status).toBe(200);
+  expect(res.body.priorities.map((p) => p.id)).toEqual(["waiting-over-1h", "overdue"]);
+  const [wait, overdue] = res.body.priorities;
+  expect(wait).toMatchObject({ count: 1, byBroker: [{ id: broker.id, name: "Broker One", count: 1 }] });
+  expect(overdue).toMatchObject({
+    count: 2,
+    byBroker: [{ id: owner.id, name: "Agency Owner", count: 1 }, { id: broker.id, name: "Broker One", count: 1 }]
+  });
+  expect(overdue.lead.dueAt).toEqual(expect.any(String));
+  expect(res.body.priorities.map((p) => p.id)).not.toEqual(expect.arrayContaining(["calls", "next-viewing"]));
+  expect(res.body.mine.map((p) => [p.id, p.count])).toEqual([["overdue", 1], ["calls", 1]]);
+  expect(res.body.mine.every((p) => p.why)).toBe(true);
+});
+
+test("new-leads counts an assigned broker's lead under an hour old for owner and manager, with its broker split", async () => {
+  await h.seedBroker("owner");
+  const broker = await row("broker");
+  await Leads.captureLead(h.pool, broker, { phones: "01040000001", name: "Fresh For Owner" });
+  for (const who of ["owner", "admin"]) {
+    const res = await home(who);
+    expect(res.body.priorities.map((p) => p.id)).toEqual(["new-leads"]);
+    expect(res.body.priorities[0]).toMatchObject({ count: 1, action: { kind: "queue", queue: "new-under-1h" }, byBroker: [{ id: broker.id, name: "Broker One", count: 1 }] });
   }
 });
 
-test("home adds stale units and stuck leads with why and a decisions summary", async () => {
+test("a broker's new-leads card and its sample lead are the under-1h lead, not the one waiting over an hour", async () => {
   const broker = await row("broker");
-  const old = new Date(Date.now() - 40 * 24 * 3600 * 1000).toISOString();
-  await h.insertListing({ code: "STALE-1", broker_id: broker.id });
-  await h.query("UPDATE listings SET confirmed_at = $2, updated_at = $2 WHERE agency_id = $1 AND code = 'STALE-1'", [h.AGENCY_A, old]);
-  const { lead } = await Leads.captureLead(h.pool, broker, { phones: "01077771111", name: "Stuck" });
-  await h.query("UPDATE leads SET stage = 'contacted', last_activity_at = $2 WHERE id = $1", [lead.id, old]);
-  const res = await request(h.app.app).get("/api/v1/today/home").set({ Authorization: `Bearer ${await token("broker")}` });
-  const ids = res.body.priorities.map((p) => p.id);
-  expect(ids).toEqual(expect.arrayContaining(["stuck-leads", "stale-units"]));
-  expect(res.body.priorities.every((p) => p.why)).toBe(true);
-  expect(res.body.summary.decisions).toBeGreaterThanOrEqual(1);
+  const stale = await Leads.captureLead(h.pool, broker, { phones: "01050000001", name: "Sample Old" });
+  await h.query("UPDATE leads SET created_at = $2 WHERE id = $1", [stale.lead.id, new Date(Date.now() - 2 * 3600 * 1000).toISOString()]);
+  const fresh = await Leads.captureLead(h.pool, broker, { phones: "01050000002", name: "Sample Fresh" });
+  const res = await home("broker");
+  const byId = Object.fromEntries(res.body.priorities.map((p) => [p.id, p]));
+  expect(byId["waiting-over-1h"]).toMatchObject({ count: 1, lead: { ref: refLabel(stale.lead.ref) } });
+  expect(byId["new-leads"]).toMatchObject({ count: 1, lead: { ref: refLabel(fresh.lead.ref) } });
+});
+
+test("a negotiation lead with a past-due follow-up counts only under overdue, never as waiting or uncontacted", async () => {
+  await h.seedBroker("owner");
+  const broker = await row("broker");
+  const late = (await Leads.captureLead(h.pool, broker, { phones: "01060000001", name: "Negotiating" })).lead;
+  await h.query(
+    "UPDATE leads SET stage = 'negotiation', created_at = $2, follow_up_status = 'open', next_follow_up_at = $3, follow_up_kind = 'call' WHERE id = $1",
+    [late.id, new Date(Date.now() - 3 * 3600 * 1000).toISOString(), new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString()]
+  );
+  const res = await home("owner");
+  expect(res.body.priorities.map((p) => [p.id, p.count])).toEqual([["overdue", 1]]);
 });

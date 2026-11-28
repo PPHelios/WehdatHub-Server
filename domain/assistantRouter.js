@@ -148,7 +148,7 @@ function extractTimeWindow(raw, now = new Date()) {
 
   if (/\b(?:last|past)\s+2\s+weeks?\b|(?:اخر\s+اسبوعين|اسبوعين)/.test(q)) {
     const startYmd = addCairoDaysYmd(todayYmd, -13);
-    return resolveRangeFromYmds("last_14d", startYmd, todayYmd, "Last 14 days", "آخر ١٤ يوم", "rolling");
+    return resolveRangeFromYmds("last_14d", startYmd, todayYmd, "Last 14 days", "آخر 14 يوم", "rolling");
   }
   const weeksMatch = q.match(/(?:\b(?:last|past)\s+(\d+)\s+weeks?\b|(?:اخر)\s+(\d+)\s*(?:اسبوع|اسابيع))/);
   if (weeksMatch) {
@@ -316,6 +316,10 @@ const GREETING_RE = /^(?:hi|hello|hey|hola|good (?:morning|evening)|how are you|
 const CRM_VOCAB_RE = /\b(?:clients?|leads?|follow[ -]?ups?|brokers?|agents?|sales(?:people)?|team|reports?|summary|deals?|commissions?|sources?|kpi|pipeline|performance|viewings?)\b|عميل|عملاء|ليدز|ليد|متابع|بروكر|وسيط|وسطاء|سيلز|فريق|تيم|تقرير|ملخص|صفقه|صفقات|عموله|عمولات|مصدر|مصادر|معاين|ادا[ءي]/;
 const PROPERTY_EXTRA_RE = /\b(?:house|land|shop|office|building|room|rooms|flat|property|properties|unit|units|million)\b|\d(?:\.?\d*)?\s?(?:m|k)\b|بيت|ارض|محل|مكتب|عماره|اوض|اوضه|وحده|وحدات/;
 const DEALS_RE = /\bdeals?\b|صفقات|صفقه/;
+// "who closed the most deals" is a broker ranking by closed deals (crm_team), not a deal total.
+const DEAL_RANK_RE = /\b(?:closed|closes|close|sold) (?:the )?(?:most|more|top|best)\b|\btop closers?\b|\bbest closers?\b|\bmost deals\b|مين (?:قفل|قفلت|قفلوا) (?:اكتر|اعلي)|(?:اكتر|اعلي) (?:واحد |حد |بروكر )?(?:قفل|قفلت)|اكتر صفقات/;
+// Profit / income = developer commissions plus resale and rental commission (crm_commissions, job profit).
+const PROFIT_RE = /\b(?:profits?|profitable|revenues?|income|earnings?|earned|earn|make money)\b|how much (?:did )?(?:we|i) (?:make|made)\b|ربح|ارباح|كسبنا|كسبت|(?:^|\s)(?:دخل|دخلنا|ايراد|ايرادات)(?=\s|$|[؟?!.,])|عملنا كام/;
 
 function parseMarketSignals(q) {
   const exclusions = [];
@@ -423,7 +427,8 @@ function crmRoute(q, raw, now = new Date()) {
   if (RESPONSE_TIME_RE.test(q)) return { route: "crm_response_time", windowInfo };
   if (WIN_LOSS_RE.test(q)) return { route: "crm_win_loss", windowInfo };
   if (SOURCES_RE.test(q)) return { route: "crm_sources", sourceFilter: extractSourceFilter(q), windowInfo };
-  if (RANKING_RE.test(q)) return { route: "crm_team", teamQuery: "", windowInfo };
+  if (RANKING_RE.test(q) || DEAL_RANK_RE.test(q)) return { route: "crm_team", teamQuery: "", windowInfo };
+  if (PROFIT_RE.test(q)) return { route: "crm_commissions", job: "profit", windowInfo };
   if (HOW_ARE_WE_RE.test(q)) return { route: "crm_brief", windowInfo };
   if (DEALS_RE.test(q)) return parseDealQuery(q, raw, now);
   if (LEASES_RE.test(q)) return { route: "crm_leases", windowInfo };

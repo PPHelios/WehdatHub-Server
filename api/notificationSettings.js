@@ -21,7 +21,7 @@ async function read(pool, broker) {
   }
   return {
     kinds: items, reminderMinutes: prefs.reminderMinutes, quiet: prefs.quiet, telegramLinked: Boolean(me.telegram_chat_id),
-    ...(Authz.isManager(broker) ? { agencyUnitChecks: { enabled: policy.unit_check?.on !== false, locked: !Policy.mayChange(broker, policy.unit_check) } } : {})
+    ...(Authz.isDataEntry(broker) ? { agencyUnitChecks: { enabled: policy.unit_check?.on !== false, locked: !Policy.mayChange(broker, policy.unit_check) } } : {})
   };
 }
 
@@ -35,7 +35,7 @@ function register(api, { pool }) {
     const body = req.body || {};
     const agencyUnitChecks = body.agencyUnitChecks;
     if (agencyUnitChecks !== undefined) {
-      if (!Authz.isManager(broker)) return res.status(403).json({ error: "forbidden" });
+      if (!Authz.isDataEntry(broker)) return res.status(403).json({ error: "forbidden" });
       if (typeof agencyUnitChecks !== "boolean") return res.status(400).json({ error: "invalid_setting" });
     }
     const kinds = Notifications.kindsFor(broker);

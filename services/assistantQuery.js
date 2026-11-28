@@ -253,7 +253,7 @@ async function runPrices(pool, actor, routeInfo, en, budget = null) {
   const card = Charts.priceRangeCard({ title: en ? `Prices in ${place}` : `الأسعار في ${place}`, place, prices: rows.map((r) => r.price_value), budget, en, link: { screen: "Prices", params: {} } });
   return {
     intent: "crm_prices",
-    headline: card ? card.summary : (en ? `Not enough units in ${place} to draw a price range (need 3+).` : `مفيش وحدات كفاية في ${place} نرسم منها نطاق الأسعار (محتاج ٣ على الأقل).`),
+    headline: card ? card.summary : (en ? `Not enough units in ${place} to draw a price range (need 3+).` : `مفيش وحدات كفاية في ${place} نرسم منها نطاق الأسعار (محتاج 3 على الأقل).`),
     windowLabel: en ? "Active resale sale units" : "وحدات البيع المتاحة",
     cards: card ? [card] : [],
     actions: [],
@@ -407,7 +407,14 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
           ? [{
               kind: "bar_breakdown",
               title: en ? "Deals by broker" : "الصفقات لكل بروكر",
-              rows: [...board].sort((a, b) => Number(b.deals || 0) - Number(a.deals || 0)).slice(0, 6).map((b) => ({ key: String(b.id), label: b.name, count: Number(b.deals || 0), ...(b.avatarUrl ? { avatarUrl: b.avatarUrl } : {}) })),
+              rows: [...board].sort((a, b) => Number(b.deals || 0) - Number(a.deals || 0) || Number(b.value || 0) - Number(a.value || 0)).slice(0, 6).map((b) => ({
+                key: String(b.id),
+                label: b.name,
+                count: Number(b.deals || 0),
+                value: Number(b.value || 0),
+                valueLabel: `${Number(b.deals || 0)} · ${Number(b.value || 0).toLocaleString("en-US")} ${en ? "EGP" : "ج.م"}`,
+                ...(b.avatarUrl ? { avatarUrl: b.avatarUrl } : {})
+              })),
               link: { screen: "Team", params: {} }
             }]
           : []),
@@ -469,7 +476,7 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
     headline: summary.silent
       ? (en ? `${summary.silent} silent broker(s) · ${summary.lagging} lagging` : `${summary.silent} بروكر بدون تحديثات · ${summary.lagging} متأخر`)
       : (en ? `App updates: ${summary.consistent} consistent · ${summary.lagging} lagging` : `التزام التحديث: ${summary.consistent} منتظم · ${summary.lagging} متأخر`),
-    windowLabel: en ? `${range.labelEn} · 48h silence check` : `${range.labelAr} · فحص ٤٨ ساعة`,
+    windowLabel: en ? `${range.labelEn} · 48h silence check` : `${range.labelAr} · فحص 48 ساعة`,
     cards: [{ kind: "broker_discipline", summary, rows: await withNudgeFlags(pool, actor, sorted.slice(0, 8)) }],
     actions: [],
     links: isManagerOrOwner(actor) ? [{ label: en ? "Open Dashboard" : "افتح لوحة الأداء", screen: "Dashboard", params: {} }] : [],
@@ -696,7 +703,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     }
     const showBrokers = hasMultiBrokerScope(actor);
     const canNudge = (isManagerOrOwner(actor) || isTeamLead(actor)) && hasMultiBrokerScope(actor);
-    const locale = en ? "en-GB" : "ar-EG";
+    const locale = en ? "en-GB" : "ar-EG-u-nu-latn";
     const lbl = en ? range.labelEn : range.labelAr;
     const headline = en
       ? `${rows.length} viewing(s) ${lbl} — ${split.booked} on the calendar${split.confirmed ? ` (${split.confirmed} confirmed by the client)` : ""} · ${split.planned} noted as follow-up only`
@@ -846,7 +853,8 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     };
   }
 
-  if (!isManagerOrOwner(actor) && route !== "crm_stale_units") {
+  const ownProfit = route === "crm_commissions" && routeInfo.job === "profit"; // brokers get their own share only (below)
+  if (!isManagerOrOwner(actor) && route !== "crm_stale_units" && !ownProfit) {
     return {
       intent: "clarify",
       notForRole: true,
@@ -855,6 +863,46 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       cards: [],
       actions: [],
       links: [{ label: en ? "My leads" : "عملائي", screen: "LeadsList", params: {} }],
+      aiUsed: false
+    };
+  }
+  if (route === "crm_commissions" && routeInfo.job === "profit") {
+    // Primary = developer commission tracker (collected + still due; primary-market deals are not counted again here).
+    // Resale sales and rentals = commission_total of the other deals. A line with no data is hidden; amounts are EGP.
+    // A broker sees only their own split of each deal (dealsSummary scopes brokerShareTotal to the actor).
+    const manager = isManagerOrOwner(actor);
+    const range = resolveRange(windowInfo, now, 30);
+    const win = { from: range.since, to: range.until };
+    const dev = manager ? ((await Commissions.pageCommissions(pool, actor, { ...win, limit: 1, now })).totals || {}) : {};
+    const primary = manager ? null : await Deals.dealsSummary(pool, actor, { ...win, market: "primary" });
+    const sales = await Deals.dealsSummary(pool, actor, { ...win, dealType: "sale", market: "not_primary" });
+    const rentals = await Deals.dealsSummary(pool, actor, { ...win, dealType: "rent", market: "not_primary" });
+    const dealAmount = (s) => s.brokerShareTotal ?? s.commissionTotal;
+    const lines = [
+      manager
+        ? { label: en ? "Primary" : "برايمري", value: Number(dev.paid || 0) + Number(dev.outstanding || 0), has: Number(dev.count || 0) > 0 }
+        : { label: en ? "Primary" : "برايمري", value: dealAmount(primary), has: primary.deals > 0 },
+      { label: en ? "Resale sales" : "ريسيل بيع", value: dealAmount(sales), has: sales.deals > 0 },
+      { label: en ? "Rentals" : "إيجار", value: dealAmount(rentals), has: rentals.deals > 0 }
+    ].filter((l) => l.has);
+    const total = lines.reduce((n, l) => n + l.value, 0);
+    const money = (n) => `${Number(n).toLocaleString("en-US")} ${en ? "EGP" : "ج.م"}`;
+    return {
+      intent: "crm_commissions",
+      headline: en ? `Profit · ${money(total)}` : `الأرباح · ${money(total)}`,
+      windowLabel: en ? range.labelEn : range.labelAr,
+      understood: { job: "profit_report", market: null, appliedFilters: [], exclusions: [], unsupportedFilters: [] },
+      cards: [
+        {
+          kind: "metric_row",
+          items: [
+            ...lines.map((l) => ({ label: l.label, value: l.value, tone: "ok", unit: "EGP" })),
+            { label: en ? "Total" : "الإجمالي", value: total, tone: "ok", unit: "EGP" }
+          ]
+        }
+      ],
+      actions: [],
+      links: manager ? [{ label: en ? "Open Commissions" : "افتح العمولات", screen: "Commissions", params: { kind: "developers" } }] : [],
       aiUsed: false
     };
   }
@@ -1055,8 +1103,8 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     const soon = await Leases.list(pool, actor, { soon: true, now }).catch(() => []);
     return {
       intent: "crm_leases",
-      headline: en ? `${soon.length} lease(s) ending within 90 days` : `${soon.length} عقد إيجار قرب يخلص (٩٠ يوم)`,
-      windowLabel: en ? "Next 90 days" : "الـ٩٠ يوم الجاية",
+      headline: en ? `${soon.length} lease(s) ending within 90 days` : `${soon.length} عقد إيجار قرب يخلص (90 يوم)`,
+      windowLabel: en ? "Next 90 days" : "الـ90 يوم الجاية",
       cards: [
         {
           kind: "metric_row",
@@ -1112,7 +1160,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     headline: personal
       ? (en ? `Your stats · ${d.deals.n} deals · ${d.overdue || 0} overdue` : `ملخصك · ${d.deals.n} صفقة · ${d.overdue || 0} متأخرة`)
       : (en ? `Agency brief · ${d.deals.n} deals · ${d.waitingOver1h || 0} waiting > 1h` : `ملخص الشركة · ${d.deals.n} صفقة · ${d.waitingOver1h || 0} مستني > ساعة`),
-    windowLabel: en ? "Last 30 days" : "آخر ٣٠ يوم",
+    windowLabel: en ? "Last 30 days" : "آخر 30 يوم",
     cards: [
       {
         kind: "metric_row",
@@ -1192,8 +1240,8 @@ async function runApproachingSla(pool, actor, now, en) {
     intent: "crm_approaching_sla",
     headline: rules.enabled
       ? (en ? `${total} lead(s) approaching SLA deadline` : `${total} عميل قربوا على حد الـSLA`)
-      : (en ? `${total} lead(s) waiting 40–59 min (agency SLA off)` : `${total} عميل مستنيين ٤٠–٥٩ دقيقة (SLA مقفول)`),
-    windowLabel: rules.enabled ? (en ? "Agency SLA deadline" : "حسب قاعدة SLA") : (en ? "Waiting 40–59 min" : "انتظار ٤٠–٥٩ دقيقة"),
+      : (en ? `${total} lead(s) waiting 40–59 min (agency SLA off)` : `${total} عميل مستنيين 40–59 دقيقة (SLA مقفول)`),
+    windowLabel: rules.enabled ? (en ? "Agency SLA deadline" : "حسب قاعدة SLA") : (en ? "Waiting 40–59 min" : "انتظار 40–59 دقيقة"),
     cards: [
       {
         kind: "stuck_leads",
@@ -1604,7 +1652,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
         modeUsed: safeMode,
         headline: en
           ? "Your previous search did not set a maximum budget — include the full budget (e.g. \"under 6 million\")."
-          : "البحث اللي فات مكانش فيه حد أقصى للميزانية — اكتب الميزانية الجديدة كاملة (مثلاً: \"بحد أقصى ٦ مليون\").",
+          : "البحث اللي فات مكانش فيه حد أقصى للميزانية — اكتب الميزانية الجديدة كاملة (مثلاً: \"بحد أقصى 6 مليون\").",
         windowLabel: en ? "Missing budget baseline" : "مفيش ميزانية سابقة",
         cards: [],
         actions: searchText ? [{ kind: "change_search", label: en ? "Edit search" : "تعديل البحث", query: searchText }] : [],

@@ -22,6 +22,7 @@ const Privacy = require("../services/privacy");
 const Store = require("../lib/listingStore");
 
 const PAGE = 20;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TABS = ["all", ...Stages.STAGES, "due_today", "overdue", "no_next_step"];
 
 function leadView(l) {
@@ -169,6 +170,9 @@ function register(api, { pool }) {
   api.post("/leads", async (req, res) => {
     if (!(await writeGate(req, res))) return;
     const b = req.body || {};
+    // A manager may give the lead to a broker (the broker's id from GET /team/rules); captureLead checks the broker.
+    const assignTo = b.assignTo ? String(b.assignTo) : undefined;
+    if (assignTo && !UUID.test(assignTo)) return res.status(422).json({ error: "assignee" });
     const r = await Leads.captureLead(pool, req.session.broker, {
       phones: [b.phone1, b.phone2, b.phone3].map((p) => String(p || "").trim()).filter(Boolean),
       name: b.name,
@@ -176,7 +180,8 @@ function register(api, { pool }) {
       source: String(b.source || "").trim() || "App",
       // Either spelling: the app sends lawfulBasis, the website form lawful_basis (QA round 3, finding 91).
       lawfulBasis: b.lawfulBasis ?? b.lawful_basis,
-      notes: b.notes
+      notes: b.notes,
+      assignTo
     });
     if (r.outcome === "created") return res.status(201).json({ outcome: "created", lead: leadView(r.lead) });
     if (r.outcome === "merged") return res.json({ outcome: "merged", lead: leadView(r.lead) });

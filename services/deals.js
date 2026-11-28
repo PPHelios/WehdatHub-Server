@@ -252,7 +252,7 @@ async function getDeal(pool, actor, key) {
   return deal;
 }
 
-function buildDealWhere(actor, { status = null, from = null, to = null, brokerId = null, brokerRole = "closer", market = null, area = null, excludeCancelled = false } = {}) {
+function buildDealWhere(actor, { status = null, from = null, to = null, brokerId = null, brokerRole = "closer", market = null, area = null, dealType = null, excludeCancelled = false } = {}) {
   const manager = Authz.isManager(actor);
   const params = [actor.agency_id, actor.id];
   const baseWhere = ["d.agency_id = $1", "$2::uuid IS NOT NULL"];
@@ -278,8 +278,14 @@ function buildDealWhere(actor, { status = null, from = null, to = null, brokerId
   }
   const baseParams = [...params];
   const where = [...baseWhere];
+  if (dealType === "sale" || dealType === "rent") {
+    params.push(dealType);
+    where.push(`d.deal_type = $${params.length}`);
+  }
   if (market === "unknown") {
     where.push("d.market IS NULL");
+  } else if (market === "not_primary") {
+    where.push("d.market IS DISTINCT FROM 'primary'");
   } else if (market === "primary" || market === "resale") {
     params.push(market);
     where.push(`d.market = $${params.length}`);

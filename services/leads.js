@@ -139,8 +139,27 @@ async function sendCard(pool, actor, lead, assigneeId, now) {
   return [{ broker_id: b.id, kind: "assignment" }];
 }
 
+/** A team lead (or broker) sent a lead back to the pool: every manager (owner included) hears it, the actor does not. */
+async function alertManagersReturned(pool, actor, lead, now) {
+  const out = [];
+  const ref = Card.refLabel(lead.ref);
+  for (const m of await Notifications.managersOf(pool, actor.agency_id)) {
+    await Notifications.notifyBroker(pool, m, {
+      kind: "assignment",
+      dedupeKey: `lead_returned:${lead.id}:${m.id}:${lead.version}`,
+      title: L(m, `↩️ عميل رجع من ${actor.name}: ${Card.displayName(lead, "ar")} · ${ref}`, `↩️ Lead sent back by ${actor.name}: ${Card.displayName(lead, "en")} · ${ref}`),
+      body: Card.card(lead, { lang: en(m) ? "en" : "ar" }),
+      url: leadUrl(lead),
+      leadId: lead.id,
+      now
+    });
+    out.push({ broker_id: m.id, kind: "assignment" });
+  }
+  return out;
+}
+
 /* ---------------------------------------------------------------------- */
-/* Capture                                                                 */
+/* Capture                                                               */
 /* ---------------------------------------------------------------------- */
 
 /**
@@ -468,6 +487,7 @@ async function assignLead(pool, actor, key, toBrokerId, { version = null, now = 
   );
   if (r.ok && target && target.id !== actor.id) await pool.query("UPDATE brokers SET last_lead_at = $2 WHERE id = $1", [target.id, now.toISOString()]);
   if (r.ok) r.notified = await sendCard(pool, actor, r.lead, target?.id, now);
+  if (r.ok && !target && !Authz.isManager(actor)) r.notified = r.notified.concat(await alertManagersReturned(pool, actor, r.lead, now));
   return r;
 }
 
@@ -829,6 +849,10 @@ function searchWhere(f, where, add, now, slaOn = false) {
   if (f.queue === "waiting-over-1h") {
     add("l.assigned_broker_id IS NOT NULL AND l.stage = 'new' AND l.last_contact_at IS NULL AND l.created_at < ?", new Date(now.getTime() - 3_600_000).toISOString());
   }
+  // The other side of waiting-over-1h: assigned new leads under an hour old (the home's agency "new leads" card).
+  if (f.queue === "new-under-1h") {
+    add("l.assigned_broker_id IS NOT NULL AND l.stage = 'new' AND l.last_contact_at IS NULL AND l.created_at >= ?", new Date(now.getTime() - 3_600_000).toISOString());
+  }
   if (f.queue === "late-response") add("l.stage = 'new' AND l.last_contact_at IS NULL AND l.response_due_at <= ?", now.toISOString());
   if (f.queue === "viewings-tomorrow") {
     add("l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing' AND l.next_follow_up_at >= ?", Stages.cairoDayAt(now, 1, 0).toISOString());
@@ -872,6 +896,25 @@ function searchWhere(f, where, add, now, slaOn = false) {
 /** Whether the agency's response SLA is on (only the "approaching-sla" queue needs it). */
 async function slaOn(pool, actor, f) {
   return f.queue === "approaching-sla" && (await require("./leadRules").getRules(pool, actor.agency_id)).enabled;
+}
+
+/**
+ * One lead queue's count and its split by broker: the same filters as listLeads (scope, tab, search), grouped by the
+ * assigned broker. Unassigned leads count in `total` only.
+ * @returns {Promise<{ total: number, byBroker: Array<{ id, name, count }> }>} byBroker: count > 0, most first, then by name
+ */
+async function queueByBroker(pool, actor, f, { now = new Date() } = {}) {
+  const { where, args, add } = scopeWhere(actor, await LeadScope.open(pool, actor), f);
+  tabWhere(f, now, where, add);
+  searchWhere(f, where, add, now, false);
+  const { rows } = await pool.query(
+    `SELECT l.assigned_broker_id AS id, a.name, count(*)::int AS count ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")}
+      GROUP BY l.assigned_broker_id, a.name`,
+    args
+  );
+  const byBroker = rows.filter((r) => r.id && r.count > 0).sort((x, y) => y.count - x.count || String(x.name).localeCompare(String(y.name)))
+    .map((r) => ({ id: r.id, name: r.name, count: r.count }));
+  return { total: rows.reduce((n, r) => n + r.count, 0), byBroker };
 }
 
 /**
@@ -1225,6 +1268,7 @@ module.exports = {
   findByPhone,
   listLeads,
   countTabs,
+  queueByBroker,
   timeline,
   releaseBrokerLeads
 };

@@ -47,6 +47,7 @@ async function brokerActivity(pool, agencyId, { since, until = new Date() }) {
         forward: 0,
         viewings: 0,
         deals: 0,
+        value: 0,
         commission: 0,
         units: 0,
         responseMin: null,
@@ -138,6 +139,21 @@ async function brokerActivity(pool, agencyId, { since, until = new Date() }) {
       )
     ).rows,
     "deals"
+  );
+  // Deal value (EGP): the price of each deal the broker is on, once per deal, over the same deals as the count.
+  put(
+    (
+      await pool.query(
+        `SELECT broker_id, coalesce(sum(price), 0)::bigint AS value
+           FROM (SELECT DISTINCT s.broker_id, d.id, d.price
+                   FROM deals d JOIN deal_splits s ON s.deal_id = d.id AND s.agency_id = d.agency_id
+                  WHERE d.agency_id = $1 AND d.closed_at >= $2 AND d.closed_at < $3 AND d.status <> 'cancelled') x
+          GROUP BY 1`,
+        args
+      )
+    ).rows,
+    "value",
+    "value"
   );
   put(
     (

@@ -16,14 +16,9 @@ function register(api, { pool }) {
     const { rows } = await pool.query("SELECT quiet_line FROM brokers WHERE id = $1 AND agency_id = $2", [b.id, b.agency_id]);
     const owner = Authz.isAgencyOwner(b);
     const manager = Authz.isManager(b);
-    const agencyFlags = manager
-      ? (await pool.query("SELECT data_entry_missing_photos, data_entry_overdue_units FROM agencies WHERE id = $1", [b.agency_id])).rows[0]
-      : null;
     res.json({
       quietLine: rows[0]?.quiet_line !== false,
       switches: manager ? {
-        dataEntryMissingPhotos: agencyFlags?.data_entry_missing_photos !== false,
-        dataEntryOverdueUnits: agencyFlags?.data_entry_overdue_units !== false,
         ...(owner ? {
           brokersMayWrite: await Rights.brokersMayWrite(pool, b.agency_id),
           dataEntryOwners: await UnitOwners.dataEntryOwnersOn(pool, b.agency_id),
@@ -44,16 +39,7 @@ function register(api, { pool }) {
       const s = body.switches;
       const hasOwnerSwitch = ["brokersSeeAllLeads", "brokersWorkSharedLeads", "brokersEditColleagueUnits", "brokersMayWrite", "dataEntryOwners"].some((k) => typeof s[k] === "boolean");
       if (!Authz.isManager(b) || (hasOwnerSwitch && !Authz.isAgencyOwner(b))) return res.status(403).json({ error: "forbidden" });
-      const { brokersSeeAllLeads, brokersWorkSharedLeads, brokersEditColleagueUnits, dataEntryMissingPhotos, dataEntryOverdueUnits } = s;
-      if (typeof dataEntryMissingPhotos === "boolean" || typeof dataEntryOverdueUnits === "boolean") {
-        await pool.query(
-          `UPDATE agencies SET
-             data_entry_missing_photos = COALESCE($2, data_entry_missing_photos),
-             data_entry_overdue_units = COALESCE($3, data_entry_overdue_units)
-           WHERE id = $1`,
-          [b.agency_id, typeof dataEntryMissingPhotos === "boolean" ? dataEntryMissingPhotos : null, typeof dataEntryOverdueUnits === "boolean" ? dataEntryOverdueUnits : null]
-        );
-      }
+      const { brokersSeeAllLeads, brokersWorkSharedLeads, brokersEditColleagueUnits } = s;
       if (typeof brokersWorkSharedLeads === "boolean" || typeof brokersEditColleagueUnits === "boolean") {
         const result = await Team.setCollaboration(pool, b, { brokersWorkSharedLeads, brokersEditColleagueUnits });
         if (result.error) return res.status(403).json({ error: result.error });

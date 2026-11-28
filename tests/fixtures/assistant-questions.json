@@ -149,7 +149,28 @@
     "a7san broker el shahr da",
     "مين اشطر بروكر",
     "احسن سيلز عندنا",
-    "بقولك ايه هو انا عايز اعرف مين احسن بروكر عندنا الشهر ده"
+    "بقولك ايه هو انا عايز اعرف مين احسن بروكر عندنا الشهر ده",
+    "who closed the most deals",
+    "مين قفل أكتر صفقات؟",
+    "top closer",
+    "أكتر واحد قفل"
+   ]
+  },
+  {
+   "id": "profit",
+   "expect": {
+    "route": "crm_commissions"
+   },
+   "questions": [
+    "how much profit this month?",
+    "what was our profit last month",
+    "our revenue this month",
+    "how much did we make this month",
+    "كسبنا كام الشهر ده؟",
+    "ربحنا كام الشهر اللي فات؟",
+    "الأرباح الشهر ده",
+    "دخلنا كام الشهر ده",
+    "عملنا كام الشهر ده؟"
    ]
   },
   {
