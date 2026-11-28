@@ -293,12 +293,12 @@ describe("settings list only the kinds a role receives", () => {
 
   test("kindsFor: brokers, team leads, managers and data entry", () => {
     const N = require("../../lib/notifications");
-    expect(N.kindsFor({ role: "broker" })).toEqual(["assignment", "follow_up", "match", "share_opened", "hot_client"]);
+    expect(N.kindsFor({ role: "broker" })).toEqual(["assignment", "follow_up", "match", "share_opened", "hot_client", "cold_call_assignment", "cold_call_callback"]);
     expect(N.kindsFor({ role: "team_lead" })).toContain("team_activity");
     expect(N.kindsFor({ role: "team_lead" })).not.toContain("manager_alert");
     expect(N.kindsFor({ role: "manager" })).toContain("manager_alert");
     expect(N.kindsFor({ role: "manager" })).not.toContain("team_activity");
-    expect(N.kindsFor({ role: "data_entry" })).toEqual([]);
+    expect(N.kindsFor({ role: "data_entry" })).toEqual(["cold_call_assignment", "cold_call_callback"]);
     expect(N.dailyKindsFor({ role: "data_entry" })).toEqual(["onboarding"]);
   });
 
