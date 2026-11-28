@@ -138,6 +138,7 @@
   | `152_assistant_feedback.sql` | `assistant_feedback`: scrubbed questions the Ask assistant missed (thumbs-down via `POST /api/v1/assistant/feedback`, or automatic `clarify`); RLS on; 90-day retention in the daily `assistant_feedback_sweep` job (`lib/jobs.js`); read with `scripts/assistant-misses.js`. |
   | `153_compound_ads.sql` | Ad Studio (`docs/plans/ad-studio.md`): `compound_ad_texts` (WehdatHub compound ad library, owner-edited, `version`), `agency_compound_ad_texts` (one agency version per compound, `review` queue), `agencies.ad_settings`; RLS on. |
   | `154_compound_ads_seed.js` | Loads `db/data/compound-ads-2026-11-28.json` (cleaned by `scripts/clean-compound-ads.js`) into `compound_ad_texts`, matched by `map_places` id then name; existing rows kept; unmatched compounds logged. |
+  | `155_cold_calling.sql` | Cold Calling module: `cold_call_sheets`, `cold_call_rows` (with `callback_reminded_at`, `version`, indexes), and owner-only `agencies.data_entry_cold_call_manage`; RLS on. |
 
 * **Non-Blocking Port Binding:** The HTTP server (`app.listen`) must bind immediately to `process.env.PORT` to satisfy Render health probes within the platform's timeout window. Heavy initialization tasks (font loading, recovery routines) must run asynchronously in the background.
 * **Graceful Termination & Drain Protocol:** On `SIGTERM` or `SIGINT`, the service enters a draining state:

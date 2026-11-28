@@ -46,6 +46,7 @@ const SOURCES = [
   ["Referral", "ترشيح"],
   ["Walk-in", "زيارة المكتب"],
   ["Call", "مكالمة"],
+  ["Cold Call", "مكالمة باردة"],
   ["Unit link", "لينك وحدة"]
 ];
 const sourceLabel = (source, lang) => {
