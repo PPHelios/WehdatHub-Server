@@ -246,3 +246,17 @@ describe("isolation and limits", () => {
     expect(wb.worksheets[0].getRow(1).getCell(2).text).toBe("Phone / الموبايل");
   });
 });
+
+test("import preview balances existing open leads and advances projected loads between rows", async () => {
+  const admin = await row("admin");
+  for (const phone of ["01044444430", "01044444431"]) {
+    await Leads.captureLead(h.pool, admin, { phones: phone, name: "Existing", assignTo: h.BROKERS.broker.id });
+  }
+  const { agent, csrf } = await signIn(h, "admin");
+  const csv = "Name,Phone\nNew A,01044444432\nNew B,01044444433\nNew C,01044444434\n";
+  const id = idOf(await send(agent, csrf, csv, { roundRobin: true }));
+  expect(await leadCount()).toBe(2);
+  await apply(agent, csrf, id);
+  const assignments = await h.query("SELECT assigned_broker_id AS id FROM leads WHERE name LIKE 'New %' ORDER BY ref");
+  expect(assignments.map((r) => r.id)).toEqual([h.BROKERS.colleague.id, h.BROKERS.colleague.id, h.BROKERS.broker.id]);
+});

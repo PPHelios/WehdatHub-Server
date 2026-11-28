@@ -3,11 +3,13 @@
 "use strict";
 
 const Router = require("../domain/assistantRouter");
+const { cairoDay, toCairoLocal } = require("../domain/leadStages");
 const Authz = require("../lib/authz");
 const Segments = require("../domain/segments");
 const Vis = require("../lib/visibility");
 const Dash = require("./dashboards");
 const Deals = require("./deals");
+const Evidence = require("./assistantEvidence");
 const Leads = require("./leads");
 const LeadRules = require("./leadRules");
 const Commissions = require("./commissions");
@@ -81,9 +83,9 @@ async function withNudgeFlags(pool, actor, rows) {
   return rows.map((b) => ({ ...b, brokerId: b.id, canNudgeBroker: b.id !== actor.id && (mgr || mine.has(b.id)) }));
 }
 
-async function runCrmLeads(pool, actor, queueHint, en) {
+async function runCrmLeads(pool, actor, queueHint, en, urgencyNow = null) {
   const queue = queueHint || "waiting-over-1h";
-  const { rows, total } = await Leads.listLeads(pool, actor, { queue, limit: 5, offset: 0 });
+  const { rows, total } = await Leads.listLeads(pool, actor, { queue, limit: 5, oldestFirst: Boolean(urgencyNow) }, urgencyNow ? { now: urgencyNow } : undefined);
   const canAssign = (isManagerOrOwner(actor) || isTeamLead(actor)) && allowsFeature(actor, "assignLeads");
   const canNudge = (isManagerOrOwner(actor) || isTeamLead(actor)) && hasMultiBrokerScope(actor);
   const stuckHolders = new Set(rows.map((r) => r.assigned_broker_id).filter(Boolean));
@@ -92,6 +94,7 @@ async function runCrmLeads(pool, actor, queueHint, en) {
     "waiting-over-1h": en ? "Leads waiting > 1h" : "عملاء مستنين أكتر من ساعة",
     unassigned: en ? "Unassigned leads" : "عملاء من غير وسيط",
     overdue: en ? "Overdue follow-ups" : "متابعات متأخرة",
+    "delayed-first-contact": en ? "Waiting over 24h for first contact" : "محدش كلمهم من أكتر من 24 ساعة",
     uncontacted: en ? "Uncontacted leads" : "عملاء محدش كلمهم"
   };
   return {
@@ -101,6 +104,7 @@ async function runCrmLeads(pool, actor, queueHint, en) {
     cards: [
       {
         kind: "stuck_leads",
+        ...(urgencyNow ? { title: labelMap[queue] } : {}),
         queue,
         total,
         recommendedBrokers,
@@ -114,6 +118,7 @@ async function runCrmLeads(pool, actor, queueHint, en) {
           assignee: l.assignee_name || null,
           assigneeId: l.assigned_broker_id || null,
           createdAt: l.created_at ? new Date(l.created_at).toISOString() : null,
+          ...(urgencyNow ? { attentionSince: queue === "overdue" ? l.next_follow_up_at : l.created_at } : {}),
           lastAutoReminderAt: lastAutoReminderAt(l)
         }))
       }
@@ -226,6 +231,14 @@ function buildDisambiguateResponse({ queryText, rawBroker, matches, en }) {
 function prevRange(range) {
   const span = range.until.getTime() - range.since.getTime();
   return { since: new Date(range.since.getTime() - span), until: new Date(range.since.getTime()) };
+}
+function comparisonDates(period, en) {
+  const from = toCairoLocal(period.since);
+  const to = toCairoLocal(period.until);
+  const dates = from.endsWith("T00:00") && to.endsWith("T00:00")
+    ? `${cairoDay(period.since)} – ${cairoDay(new Date(period.until.getTime() - 1))}`
+    : `${from.replace("T", " ")} – ${to.replace("T", " ")}`;
+  return `${en ? "Compared with" : "مقارنة بـ"} ${dates}`;
 }
 /** Adds `delta` (now - before) and `deltaGood` (false when it moved the wrong way; `lowerBetter` flips it). */
 function withDelta(item, now, before, lowerBetter = false) {
@@ -373,11 +386,51 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
 
   // When a specific calendar window is asked (today / yesterday / this week / this month), compute exact Cairo range.
   const allRows = await Dash.brokerActivity(pool, actor.agency_id, { since: range.since, until: range.until });
-  const board = allRows.filter((b) => b.active !== false && (!scopedBrokerIds || scopedBrokerIds.has(b.id)));
+  const board = allRows.filter((b) => (routeInfo.rankDeals || b.active !== false) && (!scopedBrokerIds || scopedBrokerIds.has(b.id)));
   const Discipline = require("../domain/discipline");
   const summary = Discipline.summarizeBoard(board);
 
   if (route === "crm_team") {
+    let weekly = null;
+    let signedDeals = null;
+    if (routeInfo.rankDeals) {
+      const firstWeek = cairoDay(Dash.weekStart(range.since));
+      const lastWeek = cairoDay(Dash.weekStart(new Date(range.until.getTime() - 1)));
+      const weeks = new Map();
+      for (let week = firstWeek; week <= lastWeek; week = Router.addCairoDaysYmd(week, 7)) weeks.set(week, 0);
+      const { rows } = await pool.query(
+        `SELECT closing_broker_id, to_char(date_trunc('week', closed_at AT TIME ZONE 'Africa/Cairo'), 'YYYY-MM-DD') AS week,
+                count(*)::int AS deals, coalesce(sum(price), 0) AS value, coalesce(sum(commission_total), 0) AS commission
+           FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
+          WHERE d.agency_id = $1 AND ${Vis.leads("l")} AND d.closed_at >= $2 AND d.closed_at < $3 AND d.status IN ('signed', 'paid')
+            AND ($4::uuid[] IS NULL OR closing_broker_id = ANY($4::uuid[]))
+          GROUP BY 1, 2`,
+        [actor.agency_id, range.since.toISOString(), range.until.toISOString(), scopedBrokerIds ? [...scopedBrokerIds] : null]
+      );
+      signedDeals = { count: 0, commission: 0 };
+      const totals = new Map();
+      for (const row of rows) {
+        const total = totals.get(row.closing_broker_id) || { deals: 0, value: 0 };
+        total.deals += row.deals;
+        total.value += Number(row.value);
+        totals.set(row.closing_broker_id, total);
+        signedDeals.count += row.deals;
+        signedDeals.commission += Number(row.commission);
+        weeks.set(row.week, (weeks.get(row.week) || 0) + row.deals);
+      }
+      for (const broker of board) Object.assign(broker, totals.get(broker.id) || { deals: 0, value: 0 });
+      weekly = Charts.trendCard({
+        title: en ? "Closed deals by week" : "الصفقات المقفولة كل أسبوع",
+        points: [...weeks].map(([label, value]) => ({ label, value })),
+        en,
+        link: { screen: "Dashboard", params: {} }
+      });
+      if (weekly) {
+        weekly.directionLabel = "";
+        weekly.changePct = null;
+        weekly.summary = `${weekly.title} · ${[...weeks.values()].join(" · ")}`;
+      }
+    }
     const agg = board.reduce(
       (s, b) => ({
         calls: s.calls + Number(b.calls || 0),
@@ -388,10 +441,17 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
       }),
       { calls: 0, viewings: 0, updates: 0, deals: 0, leads: 0 }
     );
+    const ranked = board.filter((b) => b.active !== false || b.deals > 0).sort((a, b) => b.deals - a.deals || b.value - a.value);
+    const leader = routeInfo.rankDeals && ranked[0];
+    const dealCount = signedDeals?.count ?? agg.deals;
     const titlePrefix = teamLabel ? (en ? `${teamLabel}'s team` : `فريق ${teamLabel}`) : (en ? "Your team" : "فريقك");
     return {
       intent: "crm_team",
-      headline: `${titlePrefix} · ${agg.calls} ${en ? "calls" : "مكالمة"} · ${agg.viewings} ${en ? "viewings" : "معاينة"} · ${agg.deals} ${en ? "deals" : "صفقة"}`,
+      headline: leader?.deals > 0
+        ? (en ? `${leader.name} leads with ${leader.deals} closed deals · ${dealCount} total` : `${leader.name} في المقدمة بـ ${leader.deals} صفقة · ${dealCount} إجمالي الصفقات`)
+        : routeInfo.rankDeals
+          ? (dealCount ? (en ? "No closing broker recorded for these deals" : "الصفقات دي من غير بروكر إغلاق مسجل") : (en ? "No closed deals in this period" : "مفيش صفقات مقفولة في الفترة دي"))
+          : `${titlePrefix} · ${agg.calls} ${en ? "calls" : "مكالمة"} · ${agg.viewings} ${en ? "viewings" : "معاينة"} · ${dealCount} ${en ? "deals" : "صفقة"}`,
       windowLabel: en ? range.labelEn : range.labelAr,
       cards: [
         {
@@ -400,14 +460,15 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
             { label: en ? "Calls" : "مكالمات", value: agg.calls, tone: "neutral" },
             { label: en ? "Viewings" : "معاينات", value: agg.viewings, tone: "neutral" },
             { label: en ? "App updates" : "تحديثات", value: agg.updates, tone: "ok" },
-            { label: en ? "Deals" : "صفقات", value: agg.deals, tone: agg.deals ? "ok" : "neutral" }
+            { label: en ? "Deals" : "صفقات", value: dealCount, tone: dealCount ? "ok" : "neutral" },
+            ...(signedDeals ? [{ label: en ? "Recorded commission" : "العمولة المسجلة", value: signedDeals.commission, unit: "EGP" }] : [])
           ]
         },
         ...(board.some((b) => Number(b.deals) > 0)
           ? [{
               kind: "bar_breakdown",
               title: en ? "Deals by broker" : "الصفقات لكل بروكر",
-              rows: [...board].sort((a, b) => Number(b.deals || 0) - Number(a.deals || 0) || Number(b.value || 0) - Number(a.value || 0)).slice(0, 6).map((b) => ({
+              rows: ranked.slice(0, 6).map((b) => ({
                 key: String(b.id),
                 label: b.name,
                 count: Number(b.deals || 0),
@@ -418,6 +479,7 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
               link: { screen: "Team", params: {} }
             }]
           : []),
+        ...(weekly ? [weekly] : []),
         { kind: "broker_discipline", summary, rows: await withNudgeFlags(pool, actor, board.slice(0, 8)) }
       ],
       actions: [],
@@ -455,7 +517,8 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
             { label: en ? "Calls" : "مكالمات", value: Number(match.calls || 0), tone: "neutral" },
             { label: en ? "Viewings" : "معاينات", value: Number(match.viewings || 0), tone: "neutral" },
             { label: en ? "Updates" : "تحديثات", value: Number(match.updates || 0), tone: "ok" },
-            { label: en ? "Deals" : "صفقات", value: Number(match.deals || 0), tone: match.deals ? "ok" : "neutral" }
+            { label: en ? "Deals" : "صفقات", value: Number(match.deals || 0), tone: match.deals ? "ok" : "neutral" },
+            { label: en ? "Deal value" : "قيمة الصفقات", value: Number(match.value || 0), unit: "EGP", tone: "neutral" }
           ]
         }
       ],
@@ -562,7 +625,8 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       brokerId,
       brokerRole,
       market: marketFilter,
-      area: areaKey
+      area: areaKey,
+      closedOnly: routeInfo.closedOnly
     });
 
     const prevDeals = await Deals.dealsSummary(pool, actor, {
@@ -571,7 +635,8 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       brokerId,
       brokerRole,
       market: marketFilter,
-      area: areaKey
+      area: areaKey,
+      closedOnly: routeInfo.closedOnly
     });
     const appliedFilters = [
       en ? `Window: ${range.labelEn}` : `الفترة: ${range.labelAr}`,
@@ -590,6 +655,18 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     if (summary.unknownMarketCount > 0) noteParts.push(en ? `${summary.unknownMarketCount} with unknown market` : `${summary.unknownMarketCount} بدون تحديد السوق`);
     if (summary.unknownAreaCount > 0) noteParts.push(en ? `${summary.unknownAreaCount} with unknown area` : `${summary.unknownAreaCount} بدون تحديد المنطقة`);
 
+    const dealLink = {
+      label: en ? "Open Deals" : "افتح الصفقات",
+      screen: "Deals",
+      params: {
+        from: range.since.toISOString(),
+        to: range.until.toISOString(),
+        ...(routeInfo.closedOnly ? { closedOnly: true } : {}),
+        ...(brokerId ? { brokerId, brokerRole } : {}),
+        ...(marketFilter ? { market: marketFilter } : {}),
+        ...(areaKey ? { area: areaKey } : {})
+      }
+      };
     return {
       intent: "crm_deals",
       headline,
@@ -605,6 +682,8 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       cards: [
         {
           kind: "metric_row",
+          link: dealLink,
+          comparisonLabel: comparisonDates(prevRange(range), en),
           items: [
             withDelta({ label: en ? "Deals" : "الصفقات", value: summary.deals, tone: summary.deals ? "ok" : "neutral" }, summary.deals, prevDeals.deals),
             withDelta({ label: en ? "Recorded commission" : "عمولة الصفقة المسجلة", value: summary.commissionTotal, tone: "ok", unit: "EGP" }, summary.commissionTotal, prevDeals.commissionTotal),
@@ -621,22 +700,14 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
           : [])
       ],
       actions: [],
-      links: [{
-        label: en ? "Open Deals" : "افتح الصفقات",
-        screen: "Deals",
-        params: {
-          from: range.since.toISOString(),
-          to: range.until.toISOString(),
-          ...(brokerId ? { brokerId, brokerRole } : {}),
-          ...(marketFilter ? { market: marketFilter } : {}),
-          ...(areaKey ? { area: areaKey } : {})
-        }
-      }],
+      links: [dealLink],
       nextContext: {
         job: "deals_report",
         market: marketFilter,
         brokerRole,
         areaQuery: areaKey || routeInfo.areaQuery || null,
+        brokerQuery: brokerName || null,
+        closedOnly: routeInfo.closedOnly === true,
         window: windowInfo
           ? {
               key: windowInfo.key || "explicit",
@@ -786,18 +857,34 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       params.push(actor.id);
       teamSql = ` AND (l.assigned_broker_id = $${params.length} OR l.assigned_broker_id IN (SELECT id FROM brokers WHERE agency_id = $1 AND team_lead_id = $${params.length}))`;
     }
+    let responseName = null;
+    let responseIds = null;
+    if (routeInfo.responseSubject) {
+      const subject = routeInfo.responseSubject;
+      const isTeam = /^(?:تيم|فريق|team)\s/.test(subject);
+      const name = subject.replace(/^(?:تيم|فريق|team|broker|بروكر)\s+/, "");
+      const { rows: roster } = await pool.query("SELECT id, name, role, team_lead_id FROM brokers WHERE agency_id = $1", [actor.agency_id]);
+      const available = roster.filter((b) => (isManagerOrOwner(actor) || b.id === actor.id || b.team_lead_id === actor.id) && (!isTeam || String(b.role).toLowerCase() === "team_lead"));
+      const matches = Router.findMatchingBrokers(available, name);
+      if (matches.length !== 1 || (isTeam && !isManagerOrOwner(actor) && matches[0].id !== actor.id)) {
+        return { intent: "clarify", headline: en ? `Which broker or team named "${name}"?` : `تقصد أنهي بروكر أو فريق باسم "${name}"؟`, windowLabel: en ? range.labelEn : range.labelAr, cards: [], actions: [], links: [], aiUsed: false };
+      }
+      const [match] = matches;
+      const ids = isTeam ? roster.filter((b) => b.id === match.id || b.team_lead_id === match.id).map((b) => b.id) : [match.id];
+      responseIds = ids;
+      responseName = isTeam ? (en ? `${match.name}'s team` : `فريق ${match.name}`) : match.name;
+      teamSql += ` AND coalesce(fc.broker_id, l.assigned_broker_id) = ANY($${params.push(ids)}::uuid[])`;
+    }
+    const { RESPONSE_FROM, RESPONSE_AT, RESPONSE_BROKER, RESPONSE_MINS, RESPONSE_COHORT } = Evidence;
     const windowPred = activityMode
-      ? `coalesce(fc.at, l.last_contact_at) >= $2 AND coalesce(fc.at, l.last_contact_at) < $3`
-      : `l.created_at >= $2 AND l.created_at < $3 AND coalesce(fc.at, l.last_contact_at) >= l.created_at`;
+      ? `${RESPONSE_AT} >= $2 AND ${RESPONSE_AT} < $3`
+      : `l.created_at >= $2 AND l.created_at < $3 AND ${RESPONSE_COHORT}`;
     const respSql = (
       `WITH base AS (
-         SELECT l.assigned_broker_id AS broker_id, coalesce(b.name, '—') AS broker_name,
-                GREATEST(0, extract(epoch FROM (coalesce(fc.at, l.last_contact_at) - l.created_at)) / 60) AS mins
-           FROM leads l
-           JOIN LATERAL (SELECT min(e.created_at) AS at FROM lead_events e
-                          WHERE e.lead_id = l.id AND e.agency_id = l.agency_id AND e.kind = 'contacted' AND e.undone_at IS NULL) fc ON true
-           LEFT JOIN brokers b ON b.id = l.assigned_broker_id
-          WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.assigned_broker_id IS NOT NULL
+         SELECT ${RESPONSE_BROKER} AS broker_id, coalesce(b.name, '—') AS broker_name, ${RESPONSE_MINS} AS mins
+           FROM ${RESPONSE_FROM}
+           LEFT JOIN brokers b ON b.id = ${RESPONSE_BROKER} AND b.agency_id = l.agency_id
+          WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND ${RESPONSE_BROKER} IS NOT NULL
             AND ${windowPred}${teamSql}
        )
        SELECT 0 AS sort_grp, NULL::uuid AS broker_id, '__overall__' AS broker_name,
@@ -821,28 +908,33 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     const overallRow = rawRows.find((r) => r.broker_id === null && r.broker_name === "__overall__");
     const rows = rawRows.filter((r) => !(r.broker_id === null && r.broker_name === "__overall__"));
     const totalResp = Number(overallRow?.responded || 0);
+    const evidence = isManagerOrOwner(actor) && hasMultiBrokerScope(actor) ? {
+      kind: activityMode ? "response_activity" : "response", ids: responseIds,
+      from: range.since.toISOString(), to: range.until.toISOString()
+    } : undefined;
     const weightedAvg = overallRow?.avg_min == null ? null : Number(overallRow.avg_min);
     const overallMed = overallRow?.med_min == null ? null : Number(overallRow.med_min);
     const showPerBroker = hasMultiBrokerScope(actor);
     return {
       intent: "crm_response_time",
-      headline: weightedAvg != null
+      headline: (responseName ? `${responseName} · ` : "") + (weightedAvg != null
         ? (en ? `Average first response: ${weightedAvg} min` : `متوسط أول رد: ${weightedAvg} دقيقة`)
-        : (en ? "No contacted leads in this window" : "مفيش عملاء اترد عليهم في الفترة دي"),
+        : (en ? "No contacted leads in this window" : "مفيش عملاء اترد عليهم في الفترة دي")),
       windowLabel: en ? range.labelEn : range.labelAr,
       cards: [
         {
           kind: "metric_row",
+          comparisonLabel: comparisonDates(prevRange(range), en),
           items: [
-            withDelta({ label: en ? "Average (min)" : "المتوسط (د)", value: weightedAvg ?? "—", tone: weightedAvg != null && weightedAvg <= 30 ? "ok" : "warn" }, weightedAvg, prevAvg == null ? null : Number(prevAvg), true),
-            { label: en ? "Median (min)" : "الوسيط (د)", value: overallMed ?? "—", tone: "neutral" },
-            { label: en ? "Contacted" : "اتكلموا", value: totalResp, tone: "neutral" }
+            withDelta({ label: en ? "Average (min)" : "المتوسط (د)", value: weightedAvg ?? "—", evidence, tone: weightedAvg != null && weightedAvg <= 30 ? "ok" : "warn" }, weightedAvg, prevAvg == null ? null : Number(prevAvg), true),
+            { label: en ? "Median (min)" : "الوسيط (د)", value: overallMed ?? "—", evidence, tone: "neutral" },
+            { label: en ? "Contacted" : "اتكلموا", value: totalResp, evidence, tone: "neutral" }
           ]
         },
         ...(showPerBroker && rows.length
           ? [{
               kind: "bar_breakdown",
-              title: en ? "Per person (average min)" : "لكل بروكر (متوسط الدقايق)",
+              title: en ? "First contact by broker (average minutes)" : "أول تواصل لكل بروكر (متوسط الدقايق)",
               rows: rows.map((r) => ({ key: String(r.broker_id), label: r.broker_name, count: Number(r.avg_min || 0), valueLabel: `${r.avg_min}m avg · ${r.med_min}m med` }))
             }]
           : [])
@@ -867,12 +959,20 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     };
   }
   if (route === "crm_commissions" && routeInfo.job === "profit") {
+    const q = Router.normalize(cleanText);
+    if (/صافي\s+(?:ال)?(?:ربح|ارباح)|\bnet profit\b/.test(q)) {
+      return { intent: "clarify", headline: en ? "I can report recorded commissions. Net profit requires expenses." : "أقدر أقولك العمولات المسجلة. صافي الربح محتاج المصاريف.", windowLabel: "", cards: [], actions: [], links: [], aiUsed: false };
+    }
+    const requested = new Set();
+    if (/ايجار|\brent(?:al|s|als)?\b/.test(q)) requested.add("rent");
+    if (/برايمري|مطوري?ن|\bprimary\b/.test(q)) requested.add("primary");
+    if (/ريسيل\s+بيع|(?:من|في)\s+(?:ال)?بيع|\bresale sales?\b|\bfrom sales\b/.test(q)) requested.add("sale");
     // Primary = developer commission tracker (collected + still due; primary-market deals are not counted again here).
     // Resale sales and rentals = commission_total of the other deals. A line with no data is hidden; amounts are EGP.
     // A broker sees only their own split of each deal (dealsSummary scopes brokerShareTotal to the actor).
     const manager = isManagerOrOwner(actor);
     const range = resolveRange(windowInfo, now, 30);
-    const win = { from: range.since, to: range.until };
+    const win = { from: range.since, to: range.until, closedOnly: true };
     const dev = manager ? ((await Commissions.pageCommissions(pool, actor, { ...win, limit: 1, now })).totals || {}) : {};
     const primary = manager ? null : await Deals.dealsSummary(pool, actor, { ...win, market: "primary" });
     const sales = await Deals.dealsSummary(pool, actor, { ...win, dealType: "sale", market: "not_primary" });
@@ -884,12 +984,12 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
         : { label: en ? "Primary" : "برايمري", value: dealAmount(primary), has: primary.deals > 0 },
       { label: en ? "Resale sales" : "ريسيل بيع", value: dealAmount(sales), has: sales.deals > 0 },
       { label: en ? "Rentals" : "إيجار", value: dealAmount(rentals), has: rentals.deals > 0 }
-    ].filter((l) => l.has);
+    ].filter((line, index) => requested.size ? requested.has(["primary", "sale", "rent"][index]) : line.has);
     const total = lines.reduce((n, l) => n + l.value, 0);
     const money = (n) => `${Number(n).toLocaleString("en-US")} ${en ? "EGP" : "ج.م"}`;
     return {
       intent: "crm_commissions",
-      headline: en ? `Profit · ${money(total)}` : `الأرباح · ${money(total)}`,
+      headline: en ? `Gross commissions · ${money(total)}` : `إجمالي العمولات · ${money(total)}`,
       windowLabel: en ? range.labelEn : range.labelAr,
       understood: { job: "profit_report", market: null, appliedFilters: [], exclusions: [], unsupportedFilters: [] },
       cards: [
@@ -908,14 +1008,19 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
   }
   if (route === "crm_commissions") {
     const overdueOnly = /\boverdue\b|متاخر/i.test(cleanText || "");
-    const page = await Commissions.pageCommissions(pool, actor, { ...(overdueOnly ? { overdue: true } : {}), limit: 5, now });
+    const selected = windowInfo ? resolveRange(windowInfo, now) : null;
+    const page = await Commissions.pageCommissions(pool, actor, {
+      ...(overdueOnly ? { overdue: true } : {}),
+      ...(selected ? { from: selected.since, to: selected.until } : {}),
+      limit: 5, now
+    });
     const t = page?.totals || { count: 0, expected: 0, claimed: 0, paid: 0, outstanding: 0, overdue: 0, overdueAmount: 0 };
     return {
       intent: "crm_commissions",
       headline: overdueOnly
         ? (en ? `Overdue developer commissions · ${Number(t.overdue || 0)} (${Number(t.overdueAmount || t.outstanding || 0).toLocaleString("en-US")} EGP)` : `عمولات مطورين متأخرة · ${Number(t.overdue || 0)} (${Number(t.overdueAmount || t.outstanding || 0).toLocaleString("en-US")} ج.م)`)
         : (en ? `Developer commissions · ${Number(t.outstanding || 0).toLocaleString("en-US")} EGP outstanding` : `عمولات المطورين · ${Number(t.outstanding || 0).toLocaleString("en-US")} ج.م مستحق`),
-      windowLabel: overdueOnly ? (en ? "Overdue developer claims" : "مطالبات متأخرة") : (en ? "All active commissions" : "كل العمولات القائمة"),
+      windowLabel: selected ? (en ? selected.labelEn : selected.labelAr) : overdueOnly ? (en ? "Overdue developer claims" : "مطالبات متأخرة") : (en ? "All active commissions" : "كل العمولات القائمة"),
       understood: {
         job: "commissions_report",
         market: "primary",
@@ -1139,6 +1244,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       cards: [
         {
           kind: "metric_row",
+          comparisonLabel: comparisonDates(prevRange(range), en),
           items: [
             withDelta({ label: en ? "Calls" : "مكالمات", value: agg.calls, tone: "neutral" }, agg.calls, prevAgg.calls),
             withDelta({ label: en ? "Viewings" : "معاينات", value: agg.viewings, tone: "neutral" }, agg.viewings, prevAgg.viewings),
@@ -1401,6 +1507,126 @@ async function runClientMatches(pool, actor, routeInfo, text, en) {
   };
 }
 
+async function runOwnerPerformance(pool, actor, { route, rosterKind, subjects, windows, leadActivity }, en) {
+  const answer = (headline, windowLabel, cards = [], intent = route) => ({
+    intent, headline, windowLabel, cards, actions: [], links: [], aiUsed: false
+  });
+  const clarify = (enText, arText) => answer(en ? enText : arText, "", [], "clarify");
+  if (!isManagerOrOwner(actor)) {
+    return {
+      ...clarify("Agency performance comparisons are available to agency owners and managers.", "مقارنات أداء الشركة متاحة لصاحب الشركة والمديرين."),
+      notForRole: true
+    };
+  }
+  if (route === "crm_performance_compare" && !windows.length) {
+    return clarify("Which periods or people should I compare? Try this month vs last month, or the last 3 months.", "تحب تقارن مين أو أنهي فترة؟ جرب الشهر ده مقابل الشهر اللي فات، أو آخر ٣ شهور.");
+  }
+
+  const { rows: roster } = await pool.query(
+    "SELECT id, name, lower(role) AS role, team_lead_id, is_active FROM brokers WHERE agency_id = $1 ORDER BY name",
+    [actor.agency_id]
+  );
+  const teams = roster.filter((b) => b.role === "team_lead");
+  if (route === "crm_roster_count") {
+    const brokers = roster.filter((b) => b.role === "broker" || b.role === "agent");
+    const members = rosterKind === "teams" ? teams : brokers;
+    const label = rosterKind === "teams" ? (en ? "Active teams" : "الفرق النشطة") : (en ? "Active brokers" : "البروكرز النشطين");
+    const active = members.filter((b) => b.is_active).length;
+    return answer(`${label} · ${active}`, en ? "Current roster" : "الفريق الحالي", [
+      { kind: "metric_row", items: [{ label, value: active }, { label: en ? "Total on roster" : "الإجمالي المسجل", value: members.length }] }
+    ]);
+  }
+
+  const scopes = [];
+  for (const subject of subjects) {
+    if (!subject || /^(?:(?:our |the )?agency(?: performance)?|company|الشركه|المكتب|شركتنا|مكتبنا)$/.test(subject)) {
+      scopes.push(hasMultiBrokerScope(actor) ? { label: en ? "Agency" : "الشركة", ids: null } : { label: actor.name, ids: [actor.id] });
+      continue;
+    }
+    if (!hasMultiBrokerScope(actor)) return clarify("Named scopes require a team workspace.", "اختيار بروكر أو فريق محتاج مساحة عمل فيها فريق.");
+    const team = /^(?:team|فريق|تيم)\s+/.test(subject);
+    const name = subject.replace(/^(?:team|فريق|تيم|broker|بروكر|وسيط)\s+/, "");
+    const matches = Router.findMatchingBrokers(team ? teams : roster.filter((b) => b.role !== "data_entry"), name);
+    if (matches.length !== 1) {
+      const choices = matches.map((b) => b.name).join(en ? ", " : "، ");
+      return choices
+        ? clarify(`Which "${name}" do you mean? ${choices}`, `تقصد أنهي "${name}"؟ ${choices}`)
+        : clarify(`I couldn't find "${name}". Use their roster name.`, `ملقتش "${name}". اكتب الاسم المسجل في الفريق.`);
+    }
+    const [match] = matches;
+    scopes.push({
+      label: team ? (en ? `${match.name}'s team` : `فريق ${match.name}`) : match.name,
+      ids: team ? roster.filter((b) => b.id === match.id || b.team_lead_id === match.id).map((b) => b.id) : [match.id]
+    });
+  }
+
+  if (leadActivity) {
+    const [scope] = scopes;
+    const [window] = windows;
+    const filter = leadActivity === "assigned"
+      ? { kind: leadActivity, ids: scope.ids }
+      : { kind: leadActivity, ids: scope.ids, from: window.from.toISOString(), to: window.to.toISOString() };
+    const counts = await Evidence.totals(pool, actor, filter);
+    if (leadActivity === "assigned") {
+      return answer(`${scope.label} · ${counts.total} ${en ? "assigned leads" : "ليد متسجل باسمه"}`, en ? "Current assignments" : "التوزيع الحالي", [{
+        kind: "metric_row",
+        items: [
+          { label: en ? "Assigned leads" : "الليدز المتوزعة", value: counts.total, evidence: filter },
+          { label: en ? "Open leads" : "الليدز المفتوحة", value: counts.open, evidence: { ...filter, kind: "open" } }
+        ]
+      }]);
+    }
+    const created = leadActivity === "created";
+    const label = created ? (en ? "Leads added" : "الليدز اللي اتضافت") : (en ? "Completed follow-ups" : "المتابعات اللي خلصت");
+    return answer(`${scope.label} · ${counts.n} ${label}`, en ? window.labelEn : window.labelAr, [{
+      kind: "metric_row",
+      items: [
+        { label, value: counts.n, evidence: filter },
+        ...(!created ? [{ label: en ? "Distinct leads" : "عدد الليدز", value: counts.clients, evidence: { ...filter, kind: "followed_up_leads" } }] : [])
+      ]
+    }]);
+  }
+
+  const periods = [...windows].sort((a, b) => a.from - b.from);
+  const cards = [];
+  const metrics = [
+    ["deals", en ? "Closed deals" : "الصفقات المقفولة"],
+    ["value", en ? "Deal value" : "قيمة الصفقات", "EGP"],
+    ["commission", en ? "Recorded commission" : "العمولة المسجلة", "EGP"]
+  ];
+  const dates = (period) => `${cairoDay(period.from)} – ${period.inclusiveEndCairoDate}`;
+  for (const scope of scopes) {
+    let previous;
+    let previousPeriod;
+    const points = [];
+    for (const period of periods) {
+      const filter = { kind: "deals", ids: scope.ids, from: period.from.toISOString(), to: period.to.toISOString() };
+      const total = await Evidence.totals(pool, actor, filter);
+      const title = `${scope.label} · ${dates(period)}`;
+      cards.push({
+        kind: "metric_row", title,
+        ...(previousPeriod && { comparisonLabel: comparisonDates(previousPeriod, en) }),
+        items: metrics.map(([key, label, unit]) => withDelta({ label, value: Number(total[key]), evidence: filter, ...(unit && { unit }) }, Number(total[key]), previous && Number(previous[key])))
+      });
+      points.push({ label: period.labelEn === period.labelAr ? period.labelEn : dates(period), value: total.deals });
+      previous = total;
+      previousPeriod = period;
+    }
+    if (points.length >= 3) {
+      const chart = Charts.trendCard({ title: `${scope.label} · ${en ? "Closed deals" : "الصفقات المقفولة"}`, points, en });
+      chart.direction = "flat";
+      chart.directionLabel = "";
+      chart.changePct = null;
+      chart.summary = `${chart.title} · ${points.map(({ label, value }) => `${label}: ${value}`).join(" · ")}`;
+      cards.push(chart);
+    }
+  }
+  return {
+    ...answer(en ? "Closed deal performance" : "أداء الصفقات المقفولة", en ? "Cairo dates" : "التواريخ بتوقيت القاهرة", cards),
+    links: [{ label: en ? "Open dashboard" : "افتح لوحة الأداء", screen: "Dashboard", params: {} }]
+  };
+}
+
 async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto", previousContext = null, now = new Date() }) {
   const en = langOf(actor) === "en";
   const lang = en ? "en" : "ar";
@@ -1424,6 +1650,9 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   }
 
   if (routeInfo.route === "clarify") {
+    if (routeInfo.clarifyKind === "owner_date") {
+      return { intent: "clarify", headline: en ? "Which dates should I use?" : "تحب أحسب الصفقات من أنهي يوم لحد أنهي يوم؟", windowLabel: "", cards: [], actions: [], links: [], aiUsed: false };
+    }
     if (routeInfo.clarifyKind === "unknown_question") {
       return {
         intent: "clarify",
@@ -1514,9 +1743,36 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     };
   }
 
+  if (routeInfo.route === "crm_owner_priorities" && isManagerOrOwner(actor)) {
+    const home = await require("./today").home(pool, actor, now);
+    const queueById = { unassigned: "unassigned", "waiting-over-1h": "waiting-over-1h", overdue: "overdue", "uncontacted-old": "delayed-first-contact" };
+    const priorities = home.priorities.filter((item) => item.count > 0 && Object.hasOwn(queueById, item.id)).slice(0, 3);
+    const queues = await Promise.all(priorities.map((item) => runCrmLeads(pool, actor, queueById[item.id], en, now)));
+    const active = queues.filter((result) => result.cards[0].total > 0);
+    return {
+      modeUsed: safeMode, intent: "crm_owner_priorities", aiUsed: false,
+      headline: active.length ? (en ? "Lead queues that need attention" : "ليدز محتاجة تدخلك") : (en ? "No urgent lead queues right now" : "مفيش قوائم ليدز عاجلة دلوقتي"),
+      windowLabel: en ? "Current queues" : "القوائم الحالية",
+      cards: active.flatMap((result) => result.cards),
+      actions: [], links: active[0]?.links || []
+    };
+  }
+  if (routeInfo.route === "crm_performance_compare" || routeInfo.route === "crm_roster_count" || routeInfo.route === "crm_owner_lead_activity") {
+    return { modeUsed: safeMode, ...(await runOwnerPerformance(pool, actor, routeInfo, en)) };
+  }
   if (routeInfo.route === "crm_leads") {
     const r = await runCrmLeads(pool, actor, routeInfo.queueHint, en);
-    return { modeUsed: safeMode, ...r };
+    if (routeInfo.groupWaiting) {
+      const waiting = await Leads.queueByBroker(pool, actor, { queue: routeInfo.queueHint }, { now });
+      if (waiting.byBroker.length) {
+        r.cards.unshift({
+          kind: "bar_breakdown",
+          title: en ? "First contact overdue by broker" : "ليدز مستنية أول تواصل لكل بروكر",
+          rows: waiting.byBroker.map((item) => ({ key: item.id, label: item.name, count: item.count }))
+        });
+      }
+    }
+    return { modeUsed: safeMode, ...withSummaries(r, en) };
   }
   if (routeInfo.route === "crm_opened_no_followup") {
     const r = await runOpenedNoFollowup(pool, actor, en);
@@ -1801,7 +2057,16 @@ async function query(pool, params) {
     solo: !hasMultiBrokerScope(actor),
     context: r.nextContext
   });
-  return { ...r, suggestions: r.clarifyKind === "units_or_clients" ? r.suggestions : suggestions };
+  if (r.intent === "crm_team" && isManagerOrOwner(actor) &&
+      Router.classifyAssistantQuery({ text: params.text, mode: params.mode }).rankDeals &&
+      Router.extractTimeWindow(params.text)?.key === "this_month") {
+    const en = langOf(actor) === "en";
+    suggestions.unshift({
+      label: en ? "Compare with last month" : "قارن بالشهر اللي فات",
+      q: en ? "Compare agency performance this month vs last month" : "قارن أداء الشركة الشهر ده بالشهر اللي فات"
+    });
+  }
+  return { ...r, suggestions: r.clarifyKind === "units_or_clients" ? r.suggestions : [...(r.suggestions || []), ...suggestions].slice(0, 3) };
 }
 
 module.exports = { query, withAvatars };

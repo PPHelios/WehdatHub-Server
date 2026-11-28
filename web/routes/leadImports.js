@@ -66,7 +66,7 @@ ${error ? html`<p class="card notice bad" role="alert">⚠️ ${error}</p>` : ""
   <p class="muted">${L(lang, "ملف CSV أو إكسيل (.xlsx)، لحد 5 ميجا و2000 صف. لازم عمود الموبايل؛ الباقي اختياري. هنوريك كل صف هيعمل إيه قبل أي حفظ. استخدم", "A CSV or Excel (.xlsx) file, up to 5 MB and 2,000 rows. The phone column is required; the rest is optional. You see what each row will do before anything is saved. Use")} <a href="/app/leads/import/template.xlsx">${L(lang, "النموذج ده", "this template")}</a>.</p>
   <input type="file" name="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
   ${manager
-    ? html`<label class="check"><input type="checkbox" name="round_robin" value="1"> ${L(lang, "وزّع العملاء الجداد اللي مالهمش بروكر في الملف على البروكرز بالدور", "Share new clients with no broker in the file among the brokers, in turn")}</label>`
+    ? html`<label class="check"><input type="checkbox" name="round_robin" value="1"> ${L(lang, "وزّع الليدز اللي مالهمش بروكر على الأقل في عدد الليدز المفتوحة، وبالدور لو العدد متساوي", "Assign new clients without a broker to the least-loaded brokers, rotating when loads are equal")}</label>`
     : ""}
   <button type="submit">${L(lang, "راجع الملف", "Review the file")}</button>
 </form>`;

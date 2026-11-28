@@ -954,8 +954,11 @@ async function listLeads(pool, actor, f = {}, { now = new Date() } = {}) {
   }
   const limit = Math.min(Math.max(parseInt(f.limit, 10) || PAGE, 1), 100);
   const offset = Math.max(parseInt(f.offset, 10) || 0, 0);
+  const order = f.oldestFirst
+    ? (f.queue === "overdue" ? "l.next_follow_up_at, l.ref" : "l.created_at, l.ref")
+    : "l.last_activity_at DESC, l.ref DESC";
   const { rows } = await pool.query(
-    `SELECT ${LEAD_COLS} ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")} ORDER BY l.last_activity_at DESC, l.ref DESC LIMIT ${limit + 1} OFFSET ${offset}`,
+    `SELECT ${LEAD_COLS} ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")} ORDER BY ${order} LIMIT ${limit + 1} OFFSET ${offset}`,
     args
   );
   const total = (await pool.query(`SELECT count(*)::int AS n ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")}`, args)).rows[0].n;

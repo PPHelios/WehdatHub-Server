@@ -125,7 +125,7 @@ function routingCard({ routing, brokers }, lang) {
   <h2>🔁 ${L(lang, "مين ياخد العملاء الجداد", "Who gets new leads")}</h2>
   <label class="row"><input type="checkbox" name="round_robin" value="on"${routing.round_robin ? html` checked` : ""}> ${L(lang, "توزيع بالدور على البروكرز", "Round robin between brokers")}</label>
   <p class="muted">${L(lang, "لو مقفول، العملاء اللي جايين من الإعلانات والفورمز بيفضلوا مع المديرين يوزعوهم بإيدهم، ومفيش تحويل تلقائي.", "When off, leads from ads and forms stay with the managers to hand out themselves, and nothing moves on its own.")}</p>
-  <p class="muted">${L(lang, "اسحب الأسماء (أو استخدم الأسهم) لترتيب الدور: الأول ياخد العميل الجاي، وبعده اللي تحته. اللي في إجازة بيتعدّى.", "Drag the names (or use the arrows) to set the order: the first gets the next lead, then the one below. Anyone away is skipped.")}</p>
+  <p class="muted">${L(lang, "اللي عنده أقل عدد ليدز مفتوحة بياخد الليد الجاي. لو العدد متساوي، التوزيع بيمشي بالدور حسب ترتيب الأسماء. اللي في إجازة بيتعدّى.", "The eligible broker with the fewest open leads gets the next lead. Drag the names or use the arrows to set the rotation for ties. Anyone away is skipped.")}</p>
   <ol data-sortable>${brokers.map(
     (b) => html`<li draggable="true" data-routing-broker="${b.id}"><input type="hidden" name="order" value="${b.id}">
     <span class="grow">${b.name} <span class="muted">(${b.role})</span>${routing.last === b.id ? html` <span class="badge">${L(lang, "خد آخر عميل", "got the last lead")}</span>` : ""}</span>

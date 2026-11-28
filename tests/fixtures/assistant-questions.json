@@ -67,6 +67,7 @@
     "queueHint": "waiting-over-1h"
    },
    "questions": [
+    "الوسطاء مش بيردوا",
     "leads waiting over 1 hour",
     "clients waiting for a reply",
     "leads waiting over an hour for first contact",
@@ -294,7 +295,6 @@
     "مين مش بيحدث",
     "الالتزام بالتحديث",
     "مين نايم في الشغل",
-    "الوسطاء مش بيردوا",
     "مفيش تحديث من الفريق"
    ]
   },

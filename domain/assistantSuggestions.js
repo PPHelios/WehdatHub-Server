@@ -20,7 +20,7 @@ const POOL = {
   slowest: ["مين أبطأ بروكر؟", "مين أبطأ واحد بيرد", "Slowest broker?", "slowest response time", "t"],
   discipline: ["مين مش بيحدّث؟", "مين مش بيحدث", "Who isn't updating?", "who is not updating", "t"],
   deals: ["صفقات الشهر ده", "صفقات الشهر ده", "Deals this month", "deals this month", ""],
-  lastMonth: ["قارن بالشهر اللي فات", "صفقات الشهر اللي فات", "Compare with last month", "deals last month", ""],
+  lastMonth: ["صفقات الشهر اللي فات", "صفقات الشهر اللي فات", "Deals last month", "deals last month", ""],
   sources: ["أحسن مصدر للعملاء", "أحسن مصدر للعملاء", "Best lead source", "best lead source", ""],
   winloss: ["ليه بنخسر؟", "ليه بنخسر الصفقات", "Why do we lose?", "win rate", ""],
   commissions: ["العمولات", "عمولات المطورين", "Commissions", "developer commissions", ""],
