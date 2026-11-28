@@ -1244,8 +1244,8 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     return {
       intent: "crm_brief",
       headline: personal
-        ? (en ? `Your activity · ${agg.calls} calls · ${booked} viewings booked · ${agg.viewings} done · ${agg.deals} deals` : `نشاطك · ${agg.calls} مكالمة · ${booked} معاينة متحجزة · ${agg.viewings} تمت · ${agg.deals} صفقة`)
-        : (en ? `Agency activity · ${agg.calls} calls · ${booked} viewings booked · ${agg.viewings} done · ${agg.deals} deals` : `نشاط الشركة · ${agg.calls} مكالمة · ${booked} معاينة متحجزة · ${agg.viewings} تمت · ${agg.deals} صفقة`),
+        ? (en ? `Your activity · ${agg.calls} calls · ${booked} viewings booked · ${agg.viewings} done · ${agg.deals} deals` : `نشاطك · ${agg.calls} مكالمة · ${booked} معاينة محجوزة · ${agg.viewings} تمت · ${agg.deals} صفقة`)
+        : (en ? `Agency activity · ${agg.calls} calls · ${booked} viewings booked · ${agg.viewings} done · ${agg.deals} deals` : `نشاط الشركة · ${agg.calls} مكالمة · ${booked} معاينة محجوزة · ${agg.viewings} تمت · ${agg.deals} صفقة`),
       windowLabel: en ? range.labelEn : range.labelAr,
       cards: [
         {
@@ -1254,7 +1254,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
           items: [
             withDelta({ label: en ? "Calls" : "مكالمات", value: agg.calls, tone: "neutral" }, agg.calls, prevAgg.calls),
             // No delta: last window's bookings have since turned done/cancelled, so a comparison would mislead.
-            { label: en ? "Viewings booked" : "معاينات متحجزة", value: booked, tone: "neutral" },
+            { label: en ? "Viewings booked" : "معاينات محجوزة", value: booked, tone: "neutral" },
             withDelta({ label: en ? "Viewings done" : "معاينات تمت", value: agg.viewings, tone: "neutral" }, agg.viewings, prevAgg.viewings),
             withDelta({ label: en ? "Updates" : "تحديثات", value: agg.updates, tone: "ok" }, agg.updates, prevAgg.updates),
             withDelta({ label: en ? "New leads" : "ليدز جديدة", value: agg.leads, tone: "neutral" }, agg.leads, prevAgg.leads),

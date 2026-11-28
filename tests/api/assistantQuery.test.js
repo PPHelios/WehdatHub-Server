@@ -562,8 +562,8 @@ test("chart gaps: compare from unitCodes, deltas, budget marker, broker avatar k
   const brief = await post({ q: "my activity today", mode: "reports" });
   // "Viewings booked" has no delta on purpose: last window's bookings have since turned done/cancelled.
   const briefItems = brief.body.cards.find((c) => c.kind === "metric_row").items;
-  expect(briefItems.filter((i) => !/booked|متحجزة/.test(i.label)).every((i) => typeof i.delta === "number")).toBe(true);
-  expect(briefItems.some((i) => /booked|متحجزة/.test(i.label))).toBe(true);
+  expect(briefItems.filter((i) => !/booked|محجوزة/.test(i.label)).every((i) => typeof i.delta === "number")).toBe(true);
+  expect(briefItems.some((i) => /booked|محجوزة/.test(i.label))).toBe(true);
   const rt = await post({ q: "response time this month" });
   if (rt.body.intent === "crm_response_time") {
     const avg = rt.body.cards.find((c) => c.kind === "metric_row").items[0];
