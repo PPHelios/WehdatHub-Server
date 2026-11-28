@@ -650,6 +650,11 @@ function classifyAssistantQuery({ text = "", mode = "auto", now = new Date(), pr
 
   const periodQuestion = q.replace(/^(?:طب|طيب|and|what about)\s+/, "").replace(/[؟?!.,]+$/, "").trim();
   if ((safeMode === "auto" || safeMode === "reports") && previousContext?.job === "deals_report" &&
+      !previousContext.market && !previousContext.areaQuery && !previousContext.brokerQuery &&
+      /^(?:closed deals by broker|الصفقات المقفوله لكل بروكر)$/.test(periodQuestion)) {
+    return { route: "crm_team", teamQuery: "", windowInfo: previousContext.window || null, rankDeals: true };
+  }
+  if ((safeMode === "auto" || safeMode === "reports") && previousContext?.job === "deals_report" &&
       /^(?:الشهر (?:ده|اللي فات)|الاسبوع (?:ده|اللي فات)|(?:this|last) (?:month|week)|(?:اخر|last)\s+\d+\s+(?:ايام|يوم|days?))$/.test(periodQuestion)) {
     return {
       route: "crm_deals", job: "deals_report", windowInfo: extractTimeWindow(periodQuestion, now),

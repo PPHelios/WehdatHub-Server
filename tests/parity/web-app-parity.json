@@ -59,6 +59,7 @@
  "/leases": "api:/leases",
  "/library": "api:/library",
  "/links": "api:/links",
+ "/links/:hash/opens": "api:/opened-links/:hash/opens",
  "/login": "app-only: the app has its own sign-in",
  "/login/confirm": "app-only: the app has its own sign-in",
  "/map": "api:/map",

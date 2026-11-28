@@ -176,7 +176,7 @@ ${d.sources && d.sources.length
     <div><dt>${L(lang, "ليدز مفتوحين", "Open leads")}</dt><dd>${b.open}</dd></div>
   </dl></details></li>`
       )}</ol>
-  <p class="muted small">${L(lang, "الترتيب: الصفقات، بعدين العمولة، بعدين التحريك للأمام. وقت الرد = البروكر من وصول الليد لأول مكالمة.", "Ranked by deals, then commission, then moves forward. Response time = median from a lead arriving to its first contact.")}</p>`
+  <p class="muted small">${L(lang, "الترتيب: الصفقات، بعدين العمولة، بعدين التحريك للأمام. بنحسب الوقت من وصول الليد لأول تواصل. الوسيط يعني نص الأوقات أقصر منه ونصها أطول.", "Ranked by deals, then commission, then moves forward. Response time = median from a lead arriving to its first contact.")}</p>`
     : html`<p class="muted">${L(lang, "مفيش نشاط في الفترة دي.", "No activity in this period.")}</p>`}
 </section>${team}`]]),
   [L(lang, "الذكاء الاصطناعي", "AI use"), html`${ai}`],
@@ -290,14 +290,14 @@ function billingSections(b, lang) {
 <section class="card" id="payments">
   <form method="post" action="/app/owner/payment-channels" class="stack">
     <label><input type="checkbox" name="sms" value="1"${b.channels?.sms ? html` checked` : ""}> ${L(lang, "تفعيل التحقق برسائل البنك", "Enable bank SMS verification")}</label>
-    <label><input type="checkbox" name="telegram" value="1"${b.channels?.telegram ? html` checked` : ""}> ${L(lang, "تفعيل الموافقة اليدوية في تليجرام", "Enable manual Telegram approval")}</label>
+    <label><input type="checkbox" name="telegram" value="1"${b.channels?.telegram ? html` checked` : ""}> ${L(lang, "تفعيل الموافقة اليدوية في تيليجرام", "Enable manual Telegram approval")}</label>
     <button type="submit">${L(lang, "حفظ", "Save")}</button>
   </form>
   <h2>💳 ${L(lang, "مدفوعات مستنية التأكيد", "Payments to confirm")}</h2>
   ${b.payments.length
     ? html`<div class="scroll"><table><tbody>${b.payments.map(
         (p) => html`<tr data-payment="${p.reference}"><td dir="ltr">${p.reference}</td><td>${p.agency_name}</td><td>${p.kind === "credit_bundle" ? L(lang, `رصيد زيادة ${Plans.bundleById(p.bundle_id)?.credits ?? ""}`, `Extra credits ${Plans.bundleById(p.bundle_id)?.credits ?? ""}`) : p.kind === "voice_pack" ? L(lang, "باقة فويس", "Voice pack") : p.kind === "upgrade" ? L(lang, `ترقية لـ ${Plans.planName(Plans.planById(p.plan), lang)}`, `Upgrade to ${Plans.planName(Plans.planById(p.plan), lang)}`) : `${Plans.planName(Plans.planById(p.plan), lang)} × ${p.months}`}</td><td>${p.amount_egp} ${L(lang, "ج.م", "EGP")}</td><td dir="ltr">${day(p.created_at)}</td>
-  <td class="row"><form method="post" action="/app/owner/payments/${p.id}/confirm" data-confirm="${L(lang, `وصلك ${p.amount_egp} ج.م بالمرجع ${p.reference}؟`, `Did ${p.amount_egp} EGP with reference ${p.reference} arrive?`)}"><button type="submit">✅ ${L(lang, "وصل", "Received")}</button></form>
+  <td class="row"><form method="post" action="/app/owner/payments/${p.id}/confirm" data-confirm="${L(lang, `وصلك ${p.amount_egp} ج.م بالرقم المرجعي ${p.reference}؟`, `Did ${p.amount_egp} EGP with reference ${p.reference} arrive?`)}"><button type="submit">✅ ${L(lang, "وصل", "Received")}</button></form>
   <form method="post" action="/app/owner/payments/${p.id}/cancel" data-confirm="${L(lang, `تلغي الدفعة ${p.reference}؟ مش هينفع ترجع.`, `Cancel payment ${p.reference}? This can't be undone.`)}"><button type="submit" class="secondary">✖ ${L(lang, "الغِ", "Cancel")}</button></form></td></tr>`
       )}</tbody></table></div>`
     : html`<p class="muted">${L(lang, "مفيش.", "None.")}</p>`}

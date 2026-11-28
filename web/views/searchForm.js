@@ -69,7 +69,7 @@ function refineForm(filters, lang = "ar", { open = false, action = "/app/search"
   <div class="pills" role="group" aria-label="${L(lang, "بيع / إيجار", "Sale / rent")}">
     ${pill("radio", "listing_type", "", !v.listing_type, L(lang, "الكل", "Any"))}${pill("radio", "listing_type", "sale", v.listing_type === "sale", L(lang, "بيع", "Sale"))}${pill("radio", "listing_type", "rent", v.listing_type === "rent", L(lang, "إيجار", "Rent"))}
     <span class="sep"></span>
-    ${pill("radio", "market", "", !v.market, L(lang, "الكل", "Any"))}${pill("radio", "market", "resale", v.market === "resale", L(lang, "ريسيل", "Resale"))}${pill("radio", "market", "primary", v.market === "primary", L(lang, "برايمري", "Primary"))}
+    ${pill("radio", "market", "", !v.market, L(lang, "الكل", "Any"))}${pill("radio", "market", "resale", v.market === "resale", L(lang, "ريسيل", "Resale"))}${pill("radio", "market", "primary", v.market === "primary", L(lang, "من المطوّر", "Primary"))}
   </div>
   <label>${L(lang, "المكان (كمبوند، مطور أو منطقة)", "Place (compound, developer or area)")}<input name="place" value="${v.place}" list="places" autocomplete="off" data-place-suggest></label>
   <div class="pills" role="group" aria-label="${L(lang, "النوع", "Type")}">

@@ -153,7 +153,7 @@ async function nextBroker(db, agencyId, { exclude = [], now = new Date(), advanc
     }
   }
   if (pick && advance) await db.query("UPDATE agencies SET lead_routing = lead_routing || jsonb_build_object('last', $2::text) WHERE id = $1", [agencyId, pick.id]);
-  return pick;
+  return pick && { ...pick, routing_reason: "fewest_open" };
 }
 
 /** A broker's own rotation pointer: moved only when a lead really went to them (intake and ad leads). */
@@ -173,18 +173,18 @@ async function nextStep(db, lead, { exclude = [], now = new Date() } = {}) {
   const free = `is_active AND NOT (id = ANY($2::uuid[])) AND (away_until IS NULL OR away_until <= $3)`;
   if (!holder.team_lead_id) return nextBroker(db, lead.agency_id, { exclude, now, advance: true });
   const { rows } = await db.query(
-    `SELECT ${BROKER_COLS} FROM brokers b WHERE agency_id = $1 AND team_lead_id = $4 AND lower(role) = 'broker' AND ${free}
+    `SELECT ${BROKER_COLS}, ${OPEN_LOAD} AS open_leads FROM brokers b WHERE agency_id = $1 AND team_lead_id = $4 AND lower(role) = 'broker' AND ${free}
       ORDER BY ${OPEN_LOAD}, last_lead_at NULLS FIRST, name, id LIMIT 1`,
     [lead.agency_id, exclude, now.toISOString(), holder.team_lead_id]
   );
-  if (rows[0]) return rows[0];
+  if (rows[0]) return { ...rows[0], routing_reason: "fewest_open_team" };
   const { rows: tl } = await db.query(`SELECT ${BROKER_COLS} FROM brokers WHERE agency_id = $1 AND id = $4 AND lower(role) = 'team_lead' AND ${free}`, [
     lead.agency_id,
     exclude,
     now.toISOString(),
     holder.team_lead_id
   ]);
-  return tl[0] || null;
+  return tl[0] ? { ...tl[0], routing_reason: "team_lead_fallback" } : null;
 }
 
 const isTeamLeadRole = (b) => String(b?.role || "").toLowerCase() === "team_lead";
@@ -232,7 +232,7 @@ async function moveOverdue(pool, { now = new Date(), limit = BATCH } = {}) {
       await client.query(
         `INSERT INTO lead_events (agency_id, lead_id, broker_id, kind, data, created_at)
          VALUES ($1, $2, NULL, 'assigned', $3, $4)`,
-        [lead.agency_id, lead.id, JSON.stringify({ from: lead.assigned_broker_id, to: next?.id || null, to_name: next?.name || null, reason: "no_response", wait_minutes: rules.wait_minutes }), now.toISOString()]
+        [lead.agency_id, lead.id, JSON.stringify({ from: lead.assigned_broker_id, to: next?.id || null, to_name: next?.name || null, reason: "no_response", wait_minutes: rules.wait_minutes, routing_reason: next?.routing_reason, open_leads: next?.open_leads }), now.toISOString()]
       );
       if (next) moved.push({ lead: upd[0], from: lead.assigned_broker_id, to: next, rules });
       else stopped.push({ lead: upd[0], reason: "back", from: lead.assigned_broker_id });

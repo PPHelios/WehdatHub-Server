@@ -62,8 +62,8 @@ ${sections.length ? html`<section class="card list"><ul class="rows">${sections.
       title: en ? "Add" : "إضافة",
       body: html`<h1>${en ? "Add" : "إضافة"}</h1>
 <div class="tiles">
-  ${tile("/app/units/new", "mic", en ? "Add a unit" : "إضافة وحدة", en ? "Speak, paste a description, or fill the form" : "سجّل فويس، الصق الوصف، أو املأ الفورم")}
-  ${tile("/app/leads/new", "leads", en ? "New lead" : "ليد جديد", en ? "Paste the client's message or type it" : "الصق رسالة الليد أو اكتبها")}
+  ${tile("/app/units/new", "mic", en ? "Add a unit" : "إضافة وحدة", en ? "Speak, paste a description, or fill the form" : "سجّل فويس، حط الوصف هنا، أو اكتب البيانات")}
+  ${tile("/app/leads/new", "leads", en ? "New lead" : "ليد جديد", en ? "Paste the client's message or type it" : "انسخ رسالة الليد وحطّها هنا أو اكتبها")}
   ${tile("/app/deals/new", "deal", en ? "Record a deal" : "سجّل صفقة", en ? "Unit, client and commission" : "الوحدة والليد والعمولة")}
   ${tile("/app/import", "import", en ? "Import units" : "تحميل وحدات", en ? "Excel sheet, group posts or chat export" : "شيت إكسيل، بوستات الجروبات أو تصدير الشات", "desktop-only")}
   ${tile("/app/leads/import", "import", en ? "Import leads" : "تحميل ليدز", en ? "CSV or Excel from Facebook or your sheet" : "ملف من فيسبوك أو شيتك", "desktop-only")}

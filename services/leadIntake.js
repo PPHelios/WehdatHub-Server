@@ -357,7 +357,7 @@ async function receiveFor(pool, intake, body, { now = new Date(), test = false }
       pool,
       actor,
       { phones: lead.phones, name: lead.name, kind: lead.kind || undefined, source: lead.source || intake.source, notes, lawfulBasis: "client_request", assignTo: next?.id || null },
-      { now }
+      { now, routedBroker: next }
     );
     const outcome = ["created", "merged", "colleague", "erased_before"].includes(res.outcome) ? res.outcome : "invalid";
     await logRow(pool, intake, { outcome, externalId, leadId: res.lead?.id || null, phoneTail, detail: res.error || null });

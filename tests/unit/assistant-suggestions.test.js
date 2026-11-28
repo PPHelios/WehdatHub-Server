@@ -8,6 +8,12 @@ const route = (text, extra = {}) => Router.classifyAssistantQuery({ text, mode: 
 const INTENTS = [...Object.keys(S.NEXT), "clarify", "disambiguate", "unknown_intent"];
 
 describe("suggestionsFor", () => {
+  test.each(["Closed deals by broker", "الصفقات المقفولة لكل بروكر"])("deal breakdown keeps the answer window: %s", (q) => {
+    const window = Router.extractTimeWindow("last month");
+    expect(route(q, { previousContext: { job: "deals_report", window } })).toMatchObject({
+      route: "crm_team", rankDeals: true, windowInfo: window
+    });
+  });
   test.each(INTENTS.flatMap((i) => S.ROLES.flatMap((r) => ["ar", "en"].flatMap((l) => [false, true].map((solo) => [i, r, l, solo])))))(
     "%s / %s / %s / solo=%s gives 1-3 routable, role-safe chips",
     (intent, role, lang, solo) => {

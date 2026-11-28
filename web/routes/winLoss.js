@@ -14,7 +14,7 @@ const rate = (r) => (r === null ? "—" : `${r}%`);
 
 function table(rows, head, name, lang) {
   if (!rows.length) return html`<p class="muted">${L(lang, "مفيش.", "None.")}</p>`;
-  return html`<div class="scroll"><table><thead><tr><th>${head}</th><th>${L(lang, "اتقفلت", "Won")}</th><th>${L(lang, "ضاعت", "Lost")}</th><th>${L(lang, "نسبة النجاح", "Win rate")}</th><th>${L(lang, "أكتر سبب للضياع", "Top loss reason")}</th></tr></thead>
+  return html`<div class="scroll"><table><thead><tr><th>${head}</th><th>${L(lang, "اتقفلت", "Won")}</th><th>${L(lang, "ما تمّتش", "Lost")}</th><th>${L(lang, "نسبة النجاح", "Win rate")}</th><th>${L(lang, "أكتر سبب لعدم إتمام الصفقة", "Top loss reason")}</th></tr></thead>
   <tbody>${rows.map((g) => html`<tr data-group="${g.key}"><td>${name(g)}</td><td>${g.won}</td><td>${g.lost}</td><td>${rate(g.rate)}</td><td>${g.top ? W.label(g.top, lang) : "—"}</td></tr>`)}</tbody></table></div>`;
 }
 
@@ -25,7 +25,7 @@ function winLossPage(r, lang) {
   )}</nav>
 <div class="grid">
   <div class="card tile" data-kpi="won"><div class="muted">${L(lang, "اتقفلت", "Won")}</div><strong>${r.won}</strong></div>
-  <div class="card tile" data-kpi="lost"><div class="muted">${L(lang, "ضاعت", "Lost")}</div><strong>${r.lost}</strong></div>
+  <div class="card tile" data-kpi="lost"><div class="muted">${L(lang, "ما تمّتش", "Lost")}</div><strong>${r.lost}</strong></div>
   <div class="card tile" data-kpi="rate"><div class="muted">${L(lang, "نسبة النجاح", "Win rate")}</div><strong>${rate(r.rate)}</strong></div>
 </div>
 <section class="card" id="reasons"><h2>${L(lang, "ليه الليدز ضاعوا", "Why leads were lost")}</h2>

@@ -94,6 +94,30 @@ async function list(pool, viewer, f = {}, { now = new Date() } = {}) {
   return { rows: shown, total, pages: Math.max(1, Math.ceil(total / PAGE)), page: pageNo };
 }
 
+/**
+ * Every counted open of one link the viewer may see (same scope as the list), newest first: time and device class. The
+ * visitor hash never leaves the server; repeat opens by one phone share a small device number (1 = first phone seen).
+ * @returns {Promise<{ opens: { at, device, visitor }[] } | null>} null when the link is not visible to the viewer.
+ */
+async function opens(pool, viewer, tokenHash, { now = new Date() } = {}) {
+  if (Authz.isDataEntry(viewer) || !/^[0-9a-f]{64}$/.test(String(tokenHash))) return null;
+  const { where, args } = conditions(viewer, {}, now);
+  where.push(`s.token_hash = $${args.push(tokenHash)}`);
+  const { rows: seen } = await pool.query(
+    `SELECT 1 FROM share_links s
+       JOIN listings l ON l.id = s.listing_id AND l.agency_id = s.agency_id
+       LEFT JOIN brokers sb ON sb.id = s.broker_id
+       LEFT JOIN leads ld ON ld.id = s.lead_id AND ${Vis.leads("ld")}
+      WHERE ${Vis.units("l")} AND ${where.join(" AND ")}`,
+    args
+  );
+  if (!seen.length) return null;
+  // shortcut: newest 200 opens only, enough for one client link; page it if a link ever passes that.
+  const { rows } = await pool.query("SELECT opened_at, device, visitor FROM share_link_opens WHERE token_hash = $1 ORDER BY opened_at DESC LIMIT 200", [tokenHash]);
+  const order = [...new Set([...rows].reverse().map((r) => r.visitor))];
+  return { opens: rows.map((r) => ({ at: new Date(r.opened_at).toISOString(), device: r.device, visitor: order.indexOf(r.visitor) + 1 })) };
+}
+
 /** A lead's name and number are shown only to whoever may see that lead (lib/authz.js canViewLead). */
 async function withLeadRights(pool, viewer, r) {
   if (!r.lead_id) return { ...r, lead: null };
@@ -133,4 +157,4 @@ async function summary(pool, viewer, { now = new Date() } = {}) {
   return rows[0];
 }
 
-module.exports = { PAGE, STATUSES, CHANNELS, SOURCES, conditions, list, withLeadRights, summary };
+module.exports = { PAGE, STATUSES, CHANNELS, SOURCES, conditions, list, opens, withLeadRights, summary };

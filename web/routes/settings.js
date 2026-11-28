@@ -81,7 +81,7 @@ function ownerAlertsCard(lang, settings, { signupOpen = false } = {}) {
   ];
   return html`<form method="post" action="/app/settings/owner-alerts" class="card stack" id="owner-alerts" data-owner-alerts>
   <h2>📣 ${L(lang, "تنبيهات ليا", "Alerts to me")}</h2>
-  <p class="muted">${L(lang, "اختار التنبيهات اللي توصلك عن التطبيق نفسه (تليجرام والإشعارات).", "Choose which alerts about the app itself reach you (Telegram and notifications).")}</p>
+  <p class="muted">${L(lang, "اختار التنبيهات اللي توصلك عن التطبيق نفسه (تيليجرام والإشعارات).", "Choose which alerts about the app itself reach you (Telegram and notifications).")}</p>
   ${allOff ? html`<p class="notice bad" role="alert" data-owner-alerts-warning>⚠️ ${L(lang, "كل التنبيهات مقفولة. مش هيوصلك أي حاجة، حتى لو التطبيق وقع.", "Every alert is off. You will hear nothing, even if the app breaks.")}</p>` : ""}
   <label>${L(lang, "ابعتلي", "Send me")} <select name="minSeverity">${minOpts.map(([v, text]) => html`<option value="${v}"${settings.minSeverity === v ? html` selected` : ""}>${text}</option>`)}</select></label>
   ${OwnerAlerts.CATEGORIES.map((c) => switchField({ name: `on_${c.id}`, value: "1", send0: true, on: !settings.off.includes(c.id), lang, id: `oa-${c.id}`, label: html`${c[lang === "en" ? "en" : "ar"]} <span class="sev sev-${c.severity}">${OwnerAlerts.SEVERITY_LABELS[c.severity][en]}</span>` }))}
@@ -227,7 +227,7 @@ ${!dataEntry ? html`<form class="card row" id="client-language" method="post" ac
   <div class="fbody">
   <p class="muted">${L(
     lang,
-    "التنبيه بيوصل على القناة اللي اخترتها. لو تليجرام مش متوصل أو فشل، بيوصل على الموقع أو التطبيق. وكله بيتسجل في 🔔.",
+    "التنبيه بيوصل على القناة اللي اخترتها. لو تيليجرام مش متوصل أو فشل، بيوصل على الموقع أو التطبيق. وكله بيتسجل في 🔔.",
     "Each alert comes on the channel you choose. When Telegram is not linked or fails, it comes on the website or the app. All of them are kept in 🔔."
   )}</p>
   ${kinds.map((k) => notifyRow(k, policy, broker, lang, tgOn))}

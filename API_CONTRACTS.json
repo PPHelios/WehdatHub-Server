@@ -385,6 +385,7 @@
       "requestSummary": ["f", "lang"],
       "card": ["lead", "params"],
       "timelineLine": ["ev", "lang"],
+      "routingExplanation": ["d", "lang"],
       "whoHint": ["lead", "lang", "now"]
     },
     "domain/leadImport.js": {
@@ -2414,6 +2415,7 @@
       "SOURCES": "Array",
       "conditions": ["viewer", "f", "now"],
       "list": ["pool", "viewer", "f", "params"],
+      "opens": ["pool", "viewer", "tokenHash", "params"],
       "withLeadRights": ["pool", "viewer", "r"],
       "summary": ["pool", "viewer", "params"]
     },
