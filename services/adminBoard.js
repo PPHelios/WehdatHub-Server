@@ -57,7 +57,7 @@ async function computeAdoption(pool, since, now) {
       AND created_at >= $3 AND created_at < $2
     UNION ALL
     SELECT broker_id, agency_id, created_at, 'ad_studio' AS feature
-    FROM usage_events WHERE channel = 'web' AND event IN ('ad_copy', 'ad_share', 'ad_download') AND ok
+    FROM usage_events WHERE channel IN ('web', 'app') AND event IN ('ad_copy', 'ad_share', 'ad_download', 'ad_save_photos') AND ok
       AND created_at >= $3 AND created_at < $2
   ), usage AS (
     SELECT e.feature, e.broker_id, e.agency_id, bool_or(e.created_at >= $1) AS current_period,

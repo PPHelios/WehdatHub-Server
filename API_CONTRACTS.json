@@ -3336,6 +3336,19 @@
       "saveLogo": ["pool", "broker", "input"],
       "saveStyle": ["pool", "broker", "input"]
     },
+    "services/adPrepare.js": {
+      "agencyOf": ["pool", "id"],
+      "unitFor": ["pool", "broker", "code"],
+      "signalsFor": ["pool", "listing"],
+      "contextFor": ["pool", "listing", "broker"],
+      "allowedPhones": ["broker", "agency"],
+      "warningsFor": ["text", "listing", "broker", "agency"],
+      "prepare": ["pool", "listing", "broker", "input"],
+      "photo": ["pool", "broker", "params", "params"],
+      "styleWarnings": ["settings", "agency"],
+      "sampleUnit": ["pool", "agencyId", "placeId"],
+      "logoPreview": ["pool", "broker", "query", "params"]
+    },
     "web/routes/adsPage.js": {
       "register": ["web", "params"]
     }

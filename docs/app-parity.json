@@ -43,10 +43,10 @@
     "web": "client-facing page"
   },
   "ads.js": {
-    "web": "planned: Prepare ad in the app (Ad Studio phase 5)"
+    "app": "PrepareAd (api/ads.js)"
   },
   "adsPage.js": {
-    "web": "planned: the Ads page in the app (Ad Studio phase 5)"
+    "app": "Ads (api/ads.js)"
   },
   "compoundAds.js": {
     "web": "platform owner tools"
