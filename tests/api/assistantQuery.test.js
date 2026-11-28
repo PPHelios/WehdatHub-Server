@@ -188,6 +188,31 @@ test("owner Q&A answers windowed broker/team/agency activity, today viewings, fa
   expect(rt.body.cards[0].items.find((x) => /Median/i.test(x.label))?.value).toBe(5);
 });
 
+test("brief for last week counts viewings booked then, even after they were done; a replaced booking is not counted", async () => {
+  const brokerRow = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]))[0];
+  const lastWeek = new Date(Date.now() - 7 * 24 * 3600 * 1000); // same weekday last week: always inside "last week"
+  const doneAt = new Date(lastWeek.getTime() + 3600 * 1000).toISOString();
+  const mk = async (phone, name) => (await Leads.captureLead(h.pool, brokerRow, { phones: phone, name })).lead;
+  const booking = async (lead, status, token) => h.query(
+    "INSERT INTO viewings (agency_id, lead_id, broker_id, starts_at, token_hash, status) VALUES ($1, $2, $3, $4, $5, $6)",
+    [h.AGENCY_A, lead.id, brokerRow.id, lastWeek.toISOString(), token, status]);
+  // A: calendar booking last week, never marked done (bookings have no done status).
+  await booking(await mk("01055550001", "Cal Client"), "confirmed", "tok-a");
+  // B: follow-up-only viewing due last week, then completed.
+  const b = await mk("01055550002", "FU Client");
+  await h.query("UPDATE leads SET follow_up_kind = 'viewing', follow_up_status = 'done', next_follow_up_at = $2 WHERE id = $1", [b.id, lastWeek.toISOString()]);
+  await h.query("INSERT INTO lead_events (agency_id, lead_id, broker_id, kind, data, created_at) VALUES ($1, $2, $3, 'follow_up_done', $4, $5)",
+    [h.AGENCY_A, b.id, brokerRow.id, JSON.stringify({ kind: "viewing", at: lastWeek.toISOString() }), doneAt]);
+  // C: only a replaced (cancelled) booking last week.
+  await booking(await mk("01055550003", "Replaced Client"), "cancelled", "tok-c");
+
+  const res = await api().post("/api/v1/assistant/query").set(await auth("admin")).send({ q: "what did the agency do last week?", mode: "auto" });
+  expect(res.body).toMatchObject({ intent: "crm_brief" });
+  const item = (label) => res.body.cards[0].items.find((x) => x.label === label)?.value;
+  expect(item("Viewings booked")).toBe(2);
+  expect(item("Viewings done")).toBeGreaterThanOrEqual(1);
+});
+
 test("testRole NCH read-only view allows POST /api/v1/assistant/query", () => {
   const TestRole = require("../../lib/testRole");
   expect(TestRole.viewPostAllowed("POST", "/assistant/query")).toBe(true);

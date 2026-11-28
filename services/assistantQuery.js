@@ -547,21 +547,20 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
   };
 }
 
-// Viewings scheduled in a window, each lead once, role-scoped (crm_viewings and the brief's "booked" count share it):
+// Viewings scheduled in a window, each lead once, role-scoped (crm_viewings lists these):
 // booked = an open row in viewings (the calendar), confirmed = a booked one the client confirmed,
 // planned = an open viewing follow-up with no open booking at all.
+function viewingScope(actor, params) {
+  if (isManagerOrOwner(actor)) return "";
+  params.push(actor.id);
+  return isTeamLead(actor)
+    ? ` AND (l.assigned_broker_id = $${params.length} OR l.assigned_broker_id IN (SELECT id FROM brokers WHERE agency_id = $1 AND team_lead_id = $${params.length}))`
+    : ` AND l.assigned_broker_id = $${params.length}`;
+}
+
 async function scheduledViewings(pool, actor, range) {
   const params = [actor.agency_id, range.since.toISOString(), range.until.toISOString(), require("./viewings").OPEN];
-  let scopeSql = "";
-  if (!isManagerOrOwner(actor)) {
-    if (isTeamLead(actor)) {
-      params.push(actor.id);
-      scopeSql = ` AND (l.assigned_broker_id = $${params.length} OR l.assigned_broker_id IN (SELECT id FROM brokers WHERE agency_id = $1 AND team_lead_id = $${params.length}))`;
-    } else {
-      params.push(actor.id);
-      scopeSql = ` AND l.assigned_broker_id = $${params.length}`;
-    }
-  }
+  const scopeSql = viewingScope(actor, params);
   const { rows } = await pool.query(
     `SELECT l.ref, l.name, l.stage, l.version, l.assigned_broker_id, b.name AS broker_name, u.code AS unit_code,
             l.follow_up_reminded_at, l.nudged_at, l.interest_nudged_at, l.post_viewing_nudged_at, l.link_silence_nudged_at, l.sla_warning_sent_at,
@@ -584,6 +583,27 @@ async function scheduledViewings(pool, actor, range) {
     params
   );
   return rows;
+}
+
+// The brief's "booked" count: distinct leads with a viewing that was due in the window, still open or done since,
+// so a past period keeps what was booked then. A calendar booking counts unless a newer one replaced it ('cancelled');
+// a follow-up-only viewing counts while open, or once completed via its follow_up_done event (data.at = the due time).
+async function bookedViewingsCount(pool, actor, range) {
+  const params = [actor.agency_id, range.since.toISOString(), range.until.toISOString()];
+  const scopeSql = viewingScope(actor, params);
+  const { rows } = await pool.query(
+    `SELECT count(*)::int AS n FROM leads l
+      WHERE ${Vis.leads("l")} AND l.agency_id = $1
+        AND (EXISTS (SELECT 1 FROM viewings v WHERE v.agency_id = l.agency_id AND v.lead_id = l.id AND v.status <> 'cancelled'
+                      AND v.starts_at >= $2 AND v.starts_at < $3)
+             OR (l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing' AND l.stage NOT IN ('won', 'lost')
+                 AND l.next_follow_up_at >= $2 AND l.next_follow_up_at < $3)
+             OR EXISTS (SELECT 1 FROM lead_events e WHERE e.agency_id = l.agency_id AND e.lead_id = l.id AND e.kind = 'follow_up_done'
+                         AND e.undone_at IS NULL AND e.data->>'kind' = 'viewing'
+                         AND (e.data->>'at')::timestamptz >= $2 AND (e.data->>'at')::timestamptz < $3))${scopeSql}`,
+    params
+  );
+  return rows[0].n;
 }
 
 async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "") {
@@ -1239,8 +1259,8 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
         );
     const prevAgg = await sumActivity(prevRange(range));
     const agg = await sumActivity(range);
-    // Booked = scheduled in the window (same count as crm_viewings); done = brokerActivity's completed viewings.
-    const booked = (await scheduledViewings(pool, actor, range)).length;
+    // Booked = viewings due in the window, open or completed since; done = brokerActivity's completed viewings.
+    const booked = await bookedViewingsCount(pool, actor, range);
     return {
       intent: "crm_brief",
       headline: personal
