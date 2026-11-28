@@ -149,16 +149,21 @@ test("owner Q&A answers windowed broker/team/agency activity, today viewings, fa
   expect(tAct.status).toBe(200);
   expect(tAct.body).toMatchObject({ intent: "crm_team", aiUsed: false });
 
-  // 3) "what did the agency do today?" -> windowed crm_brief
+  // 3) "what did the agency do today?" -> windowed crm_brief: booked (scheduled today) and done (completed) shown apart.
+  await h.query(`INSERT INTO lead_events (agency_id, lead_id, broker_id, kind, data, created_at) VALUES ($1, $2, $3, 'follow_up_done', '{"kind":"viewing"}', now())`,
+    [h.AGENCY_A, fbLead.id, h.BROKERS.broker.id]);
   const aAct = await api().post("/api/v1/assistant/query").set(adminHdr).send({ q: "what did the agency do today?", mode: "auto" });
   expect(aAct.status).toBe(200);
   expect(aAct.body).toMatchObject({ intent: "crm_brief", aiUsed: false });
+  const briefItem = (label) => aAct.body.cards[0].items.find((x) => x.label === label)?.value;
+  expect(briefItem("Viewings booked")).toBe(1);
+  expect(briefItem("Viewings done")).toBe(1);
 
-  // 4) "how many viewings we have today?" -> crm_viewings
+  // 4) "how many viewings we have today?" -> crm_viewings, same booked count as the brief
   const vw = await api().post("/api/v1/assistant/query").set(adminHdr).send({ q: "how many viewings we have today?", mode: "auto" });
   expect(vw.status).toBe(200);
   expect(vw.body).toMatchObject({ intent: "crm_viewings", aiUsed: false });
-  expect(vw.body.cards[0].items[0].value).toBeGreaterThanOrEqual(1);
+  expect(vw.body.cards[0].items[0].value).toBe(1);
 
   // 5) "how many leads came from facebook?" -> crm_sources highlighting Facebook
   const fb = await api().post("/api/v1/assistant/query").set(adminHdr).send({ q: "how many leads came from facebook?", mode: "auto" });
@@ -555,7 +560,10 @@ test("chart gaps: compare from unitCodes, deltas, budget marker, broker avatar k
   const di = deals.body.cards.find((c) => c.kind === "metric_row").items[0];
   expect(di).toMatchObject({ delta: expect.any(Number), deltaGood: expect.any(Boolean) });
   const brief = await post({ q: "my activity today", mode: "reports" });
-  expect(brief.body.cards.find((c) => c.kind === "metric_row").items.every((i) => typeof i.delta === "number")).toBe(true);
+  // "Viewings booked" has no delta on purpose: last window's bookings have since turned done/cancelled.
+  const briefItems = brief.body.cards.find((c) => c.kind === "metric_row").items;
+  expect(briefItems.filter((i) => !/booked|متحجزة/.test(i.label)).every((i) => typeof i.delta === "number")).toBe(true);
+  expect(briefItems.some((i) => /booked|متحجزة/.test(i.label))).toBe(true);
   const rt = await post({ q: "response time this month" });
   if (rt.body.intent === "crm_response_time") {
     const avg = rt.body.cards.find((c) => c.kind === "metric_row").items[0];
