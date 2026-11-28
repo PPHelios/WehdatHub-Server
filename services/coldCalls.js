@@ -813,12 +813,56 @@ async function convertRowToLead(pool, actor, rowId, { name = undefined, notes = 
   return { outcome: "converted", row: rowView, lead: { id: lead.id, ref } };
 }
 
+/** Lists active brokers for sheet/row assignment dropdowns (scoped cleanly to role). */
+async function assignableBrokers(pool, actor) {
+  const rows = await activeBrokers(pool, actor.agency_id);
+  if (Authz.isTeamLead(actor) && !Authz.isManager(actor)) {
+    return rows.filter((b) => b.id === actor.id || b.team_lead_id === actor.id);
+  }
+  return rows;
+}
+
+/** Saves a Cold Call import preview plan in web_imports (expires automatically). */
+async function savePlan(pool, actor, plan, { filename = null } = {}) {
+  await pool.query("DELETE FROM web_imports WHERE agency_id = $1 AND broker_id = $2 AND kind = 'cold_calls' AND expires_at < NOW()", [actor.agency_id, actor.id]);
+  return require("./imports").savePlan(pool, actor, "cold_calls", plan, { filename });
+}
+
+async function loadPlan(pool, actor, id) {
+  const imp = await require("./imports").loadImport(pool, actor, id);
+  return imp && imp.kind === "cold_calls" ? imp : null;
+}
+
+async function updatePlan(pool, actor, id, payload) {
+  const { rowCount } = await pool.query(
+    "UPDATE web_imports SET payload = $3::jsonb WHERE id = $1 AND agency_id = $2 AND broker_id = $4 AND kind = 'cold_calls' AND status = 'ready'",
+    [id, actor.agency_id, JSON.stringify(payload), actor.id]
+  );
+  return rowCount > 0;
+}
+
+async function claimPlan(pool, actor, id) {
+  const { rows } = await pool.query(
+    `UPDATE web_imports SET status = 'applied', applied_at = NOW()
+      WHERE id = $1 AND agency_id = $2 AND broker_id = $3 AND kind = 'cold_calls' AND status = 'ready' AND expires_at > NOW()
+      RETURNING *`,
+    [id, actor.agency_id, actor.id]
+  );
+  return rows[0] || null;
+}
+
 module.exports = {
   STATUSES,
   WORKABLE_STATUSES,
   TERMINAL_STATUSES,
+  canManageImport,
+  assignableBrokers,
   planSheet,
   createSheet,
+  savePlan,
+  loadPlan,
+  updatePlan,
+  claimPlan,
   listSheets,
   getSheet,
   getRow,

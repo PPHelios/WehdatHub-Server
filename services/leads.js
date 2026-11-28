@@ -339,6 +339,11 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
     });
   }
   await logOperation(pool, { agency_id: actor.agency_id, broker_id: actor.id, operation_type: "lead_capture", metadata: { outcome: res.outcome, ref } });
+  try {
+    if (res.outcome === "created" || res.outcome === "merged") {
+      require("../lib/liveEvents").publish(pool, { agencyId: actor.agency_id, topic: "lead", id: lead.id }).catch(() => {});
+    }
+  } catch {}
   return res.outcome === "colleague" ? { outcome: "colleague", notified } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), notified };
 }
 

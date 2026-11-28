@@ -340,6 +340,25 @@ ${bulk ? html`<form method="post" action="/app/leads/bulk-assign" id="lead-bulk"
     });
   });
 
+  web.get("/leads/stream", (req, res) => {
+    const { broker } = req.session;
+    const LiveEvents = require("../../lib/liveEvents");
+    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
+    res.write("event: connected\ndata: {}\n\n");
+    if (typeof res.flushHeaders === "function") res.flushHeaders();
+    const unsub = LiveEvents.subscribe(pool, broker.agency_id, "lead", async (evt) => {
+      try {
+        if (!evt.id) return;
+        const lead = await Leads.getLead(pool, broker, evt.id);
+        if (!lead) return;
+        res.write(`event: lead\ndata: ${JSON.stringify({ id: lead.id, ref: Card.refLabel(lead.ref), stage: lead.stage, version: lead.version })}\n\n`);
+      } catch {}
+    });
+    const ping = setInterval(() => { if (!res.writableEnded) res.write(": keepalive\n\n"); }, 25000);
+    if (typeof ping.unref === "function") ping.unref();
+    req.on("close", () => { clearInterval(ping); unsub(); });
+  });
+
   /* ------------------------------------------------------------------ */
   /* Add                                                                 */
   /* ------------------------------------------------------------------ */
