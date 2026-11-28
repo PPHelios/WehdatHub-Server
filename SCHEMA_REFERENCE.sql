@@ -459,7 +459,8 @@ CREATE TABLE IF NOT EXISTS public.agencies (
   manager_can_buy_credits boolean DEFAULT false NOT NULL,
   trial_ai_credits integer,
   data_entry_missing_photos boolean DEFAULT true NOT NULL,
-  data_entry_overdue_units boolean DEFAULT true NOT NULL
+  data_entry_overdue_units boolean DEFAULT true NOT NULL,
+  ad_settings jsonb DEFAULT '{}'::jsonb NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.brokers (
@@ -2063,9 +2064,42 @@ CREATE TABLE IF NOT EXISTS public.assistant_feedback (
   created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.compound_ad_texts (
+  place_id uuid NOT NULL,
+  short_en text,
+  short_ar text,
+  long_en text,
+  long_ar text,
+  developer_ar text,
+  district_en text,
+  district_ar text,
+  hashtags text[] DEFAULT '{}'::text[] NOT NULL,
+  ad_ready boolean DEFAULT false NOT NULL,
+  version integer DEFAULT 1 NOT NULL,
+  source jsonb DEFAULT '{}'::jsonb NOT NULL,
+  updated_by uuid,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.agency_compound_ad_texts (
+  agency_id uuid NOT NULL,
+  place_id uuid NOT NULL,
+  short_en text,
+  short_ar text,
+  long_en text,
+  long_ar text,
+  hashtags text[] DEFAULT '{}'::text[] NOT NULL,
+  based_on_version integer,
+  updated_by uuid,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  review text DEFAULT 'pending'::text NOT NULL,
+  reviewed_at timestamp with time zone
+);
+
 ALTER TABLE ad_spend ADD CONSTRAINT ad_spend_pkey PRIMARY KEY (agency_id, month, source);
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_pkey PRIMARY KEY (tab, period_days);
 ALTER TABLE agencies ADD CONSTRAINT agencies_pkey PRIMARY KEY (id);
+ALTER TABLE agency_compound_ad_texts ADD CONSTRAINT agency_compound_ad_texts_pkey PRIMARY KEY (agency_id, place_id);
 ALTER TABLE analytics_meta ADD CONSTRAINT analytics_meta_pkey PRIMARY KEY (key);
 ALTER TABLE app_settings ADD CONSTRAINT app_settings_pkey PRIMARY KEY (key);
 ALTER TABLE areas ADD CONSTRAINT areas_pkey PRIMARY KEY (id);
@@ -2080,6 +2114,7 @@ ALTER TABLE catalogue_updates ADD CONSTRAINT catalogue_updates_pkey PRIMARY KEY 
 ALTER TABLE commission_terms ADD CONSTRAINT commission_terms_pkey PRIMARY KEY (project_id);
 ALTER TABLE commissions ADD CONSTRAINT commissions_pkey PRIMARY KEY (id);
 ALTER TABLE compare_links ADD CONSTRAINT compare_links_pkey PRIMARY KEY (token_hash);
+ALTER TABLE compound_ad_texts ADD CONSTRAINT compound_ad_texts_pkey PRIMARY KEY (place_id);
 ALTER TABLE compound_synonyms ADD CONSTRAINT compound_synonyms_pkey PRIMARY KEY (kind, key, synonym);
 ALTER TABLE credit_actions ADD CONSTRAINT credit_actions_pkey PRIMARY KEY (action);
 ALTER TABLE credit_bundles ADD CONSTRAINT credit_bundles_pkey PRIMARY KEY (id);
@@ -2206,6 +2241,7 @@ ALTER TABLE agencies ADD CONSTRAINT agencies_trial_ai_credits_check CHECK ((tria
 ALTER TABLE agencies ADD CONSTRAINT agencies_wa_broker_daily_cap_check CHECK (((wa_broker_daily_cap IS NULL) OR (wa_broker_daily_cap > 0)));
 ALTER TABLE agencies ADD CONSTRAINT agencies_wa_broker_weekly_cap_check CHECK (((wa_broker_weekly_cap IS NULL) OR (wa_broker_weekly_cap > 0)));
 ALTER TABLE agencies ADD CONSTRAINT agencies_wa_credits_monthly_check CHECK (((wa_credits_monthly IS NULL) OR (wa_credits_monthly >= 0)));
+ALTER TABLE agency_compound_ad_texts ADD CONSTRAINT agency_compound_ad_texts_review_check CHECK ((review = ANY (ARRAY['pending'::text, 'adopted'::text, 'dismissed'::text])));
 ALTER TABLE analytics_search_daily ADD CONSTRAINT analytics_search_daily_searches_check CHECK ((searches >= 0));
 ALTER TABLE analytics_search_daily ADD CONSTRAINT analytics_search_daily_zero_result_check CHECK ((zero_result >= 0));
 ALTER TABLE areas ADD CONSTRAINT areas_check CHECK (((name_en IS NOT NULL) OR (name_ar IS NOT NULL)));
@@ -2450,6 +2486,9 @@ ALTER TABLE web_login_tokens ADD CONSTRAINT web_login_tokens_channel_check CHECK
 ALTER TABLE ad_spend ADD CONSTRAINT ad_spend_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE ad_spend ADD CONSTRAINT ad_spend_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE agencies ADD CONSTRAINT agencies_referred_by_fkey FOREIGN KEY (referred_by) REFERENCES agencies(id) ON DELETE SET NULL;
+ALTER TABLE agency_compound_ad_texts ADD CONSTRAINT agency_compound_ad_texts_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
+ALTER TABLE agency_compound_ad_texts ADD CONSTRAINT agency_compound_ad_texts_place_id_fkey FOREIGN KEY (place_id) REFERENCES map_places(id) ON DELETE CASCADE;
+ALTER TABLE agency_compound_ad_texts ADD CONSTRAINT agency_compound_ad_texts_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE analytics_funnel_monthly ADD CONSTRAINT analytics_funnel_monthly_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE areas ADD CONSTRAINT areas_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES areas(id) ON DELETE RESTRICT;
 ALTER TABLE assistant_feedback ADD CONSTRAINT assistant_feedback_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
@@ -2479,6 +2518,8 @@ ALTER TABLE commissions ADD CONSTRAINT commissions_developer_id_fkey FOREIGN KEY
 ALTER TABLE commissions ADD CONSTRAINT commissions_project_id_fkey FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL;
 ALTER TABLE compare_links ADD CONSTRAINT compare_links_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE compare_links ADD CONSTRAINT compare_links_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
+ALTER TABLE compound_ad_texts ADD CONSTRAINT compound_ad_texts_place_id_fkey FOREIGN KEY (place_id) REFERENCES map_places(id) ON DELETE CASCADE;
+ALTER TABLE compound_ad_texts ADD CONSTRAINT compound_ad_texts_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE credit_grants ADD CONSTRAINT credit_grants_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE credit_requests ADD CONSTRAINT credit_requests_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE credit_requests ADD CONSTRAINT credit_requests_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
@@ -2647,6 +2688,7 @@ ALTER TABLE web_sessions ADD CONSTRAINT web_sessions_broker_id_fkey FOREIGN KEY 
 CREATE UNIQUE INDEX agencies_referral_code_idx ON public.agencies USING btree (referral_code) WHERE (referral_code IS NOT NULL);
 CREATE INDEX agencies_referred_by_idx ON public.agencies USING btree (referred_by) WHERE (referred_by IS NOT NULL);
 CREATE UNIQUE INDEX uq_agencies_slug ON public.agencies USING btree (slug);
+CREATE INDEX agency_compound_ad_texts_pending_idx ON public.agency_compound_ad_texts USING btree (updated_at DESC) WHERE (review = 'pending'::text);
 CREATE UNIQUE INDEX analytics_funnel_monthly_cell ON public.analytics_funnel_monthly USING btree (month, COALESCE(agency_id, '00000000-0000-0000-0000-000000000000'::uuid));
 CREATE UNIQUE INDEX analytics_market_daily_cell ON public.analytics_market_daily USING btree (day, COALESCE(area_id, '00000000-0000-0000-0000-000000000000'::uuid), property_type, listing_type, bedroom_band);
 CREATE UNIQUE INDEX analytics_search_daily_cell ON public.analytics_search_daily USING btree (day, COALESCE(area_id, '00000000-0000-0000-0000-000000000000'::uuid), property_type, listing_type, bedroom_band, budget_band);

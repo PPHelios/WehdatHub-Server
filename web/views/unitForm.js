@@ -140,7 +140,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
   <nav class="uf-jump" aria-label="${L(lang, "أقسام الفورم", "Form sections")}">${steps.map((s, i) => html`<a href="#uf-${i + 1}" data-step-link="${i + 1}">${s}</a>`)}</nav>` : ""}
 
   <section class="card uf-card stack" data-step="1" id="uf-1">
-    ${head(1, steps[0], L(lang, "الصق إعلان الواتساب أو سجّل فويس، وبعدين راجع المكان والمميزات.", "Paste the WhatsApp ad or record a voice note, then check the place and features."))}
+    ${head(1, steps[0], L(lang, "انسخ الإعلان من واتساب وحطّه هنا أو سجّل فويس، وبعدين راجع المكان والمميزات.", "Paste the WhatsApp ad or record a voice note, then check the place and features."))}
     <label>${L(lang, "الرسالة (زي ما بتبعتها للبوت)", "The message (as you would send it to the bot)")}<textarea name="describe" rows="3" data-ubox-source></textarea></label>
     <div class="row uf-fill">
       <button type="button" data-ai="unit_fill" hx-post="/app/units/extract" hx-encoding="multipart/form-data" hx-include="#unit-form" hx-target="#unit-form" hx-swap="outerHTML">${ICON.spark} ${L(lang, "املأ باقي الفورم من الرسالة", "Fill the rest from the message")}</button>
@@ -153,7 +153,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
     ${mode === "new" ? input("code", L(lang, "الكود (اختياري)", "Code (optional)"), v.code, { dir: "ltr" }) : ""}
     ${select("listing_type", L(lang, "بيع أو إيجار *", "Sale or rent *"), v.listing_type, [["", "—"], ["sale", L(lang, "بيع", "Sale")], ["rent", L(lang, "إيجار", "Rent")]])}
     ${select("property_type", L(lang, "النوع *", "Type *"), v.property_type, [["", "—"], ...Rules.PROPERTY_TYPES.map((t) => [t, pick(Describe.TYPE_LABELS[t], lang)])])}
-    ${v.market === "primary" ? select("market", L(lang, "ريسيل أو برايمري", "Resale or primary"), v.market, [["resale", L(lang, "ريسيل", "Resale")], ["primary", L(lang, "برايمري (من المطور)", "Primary (developer)")]]) : ""}
+    ${v.market === "primary" ? select("market", L(lang, "نوع البيع", "Resale or primary"), v.market, [["resale", L(lang, "ريسيل", "Resale")], ["primary", L(lang, "من المطوّر", "Primary (developer)")]]) : ""}
     </div>
   </section>
 
@@ -181,7 +181,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
   <section class="card uf-card${isPrimary ? " tabs" : ""}"${isPrimary ? raw(' data-tabs="pay"') : ""} data-step="3" data-hide-if="listing_type=rent"><h3 class="uf-sub">${L(lang, "الدفع", "Payment")}</h3>
     ${isPrimary ? html`<input type="radio" name="pay_tab" id="pay-tab-resale" class="tab-radio" value="resale">
     <input type="radio" name="pay_tab" id="pay-tab-primary" class="tab-radio" value="primary" checked>
-    <div class="tab-bar" role="tablist"><label for="pay-tab-resale" role="tab">${L(lang, "ريسيل بالتقسيط", "Resale with installments")}</label><label for="pay-tab-primary" role="tab">${L(lang, "برايمري", "Primary")}</label></div>` : ""}
+    <div class="tab-bar" role="tablist"><label for="pay-tab-resale" role="tab">${L(lang, "ريسيل بالتقسيط", "Resale with installments")}</label><label for="pay-tab-primary" role="tab">${L(lang, "من المطوّر", "Primary")}</label></div>` : ""}
     <div class="${isPrimary ? "tab-panel panel-resale" : ""}" role="tabpanel">
       <div class="grid">
       ${input("down_payment_value", L(lang, "المدفوع (الكاش المطلوب)", "Paid (cash required)"), v.down_payment_value, { extra: ' inputmode="decimal" data-money' })}
@@ -215,7 +215,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
     ${input("owner_name", L(lang, "المالك *", "Owner *"), v.owner_name, { dir: "auto" })}
     ${input("owner_phone", L(lang, "تليفون المالك *", "Owner phone *"), v.owner_phone, { type: "tel", dir: "ltr" })}
     <label class="check"><input type="checkbox" name="owner_name_from_phone" value="1"${chk(v.owner_name_from_phone)}>${L(lang, "مفيش اسم: استخدم التليفون كاسم", "No name: use the phone as the name")}</label>
-    ${input("owner_lead", L(lang, "كود العميل لو المالك عميل عندك (L-0042)", "Lead code if the owner is your client (L-0042)"), v.owner_lead, { dir: "ltr", extra: ' placeholder="L-0042" list="lead-codes"' })}
+    ${input("owner_lead", L(lang, "كود الليد لو المالك ليد عندك (L-0042)", "Lead code if the owner is your client (L-0042)"), v.owner_lead, { dir: "ltr", extra: ' placeholder="L-0042" list="lead-codes"' })}
     <details class="more"${[v.commission, v.co_broker, v.unit_no, v.address, v.pin].some(Boolean) ? raw(" open") : ""}><summary>${L(lang, "تفاصيل أكتر (عمولة، بروكر، عنوان، لوكيشن)", "More details (commission, co-broker, address, location)")}</summary><div class="grid">
     ${input("commission", L(lang, "العمولة", "Commission"), v.commission)}
     ${input("co_broker", L(lang, "بروكر مشارك", "Co-broker"), v.co_broker)}

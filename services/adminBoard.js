@@ -55,6 +55,10 @@ async function computeAdoption(pool, since, now) {
     SELECT broker_id, agency_id, created_at, 'app_import' AS feature
     FROM usage_events WHERE channel = 'app' AND event = 'wa_import_add' AND ok AND meta->>'outcome' = 'saved'
       AND created_at >= $3 AND created_at < $2
+    UNION ALL
+    SELECT broker_id, agency_id, created_at, 'ad_studio' AS feature
+    FROM usage_events WHERE channel = 'web' AND event IN ('ad_copy', 'ad_share', 'ad_download') AND ok
+      AND created_at >= $3 AND created_at < $2
   ), usage AS (
     SELECT e.feature, e.broker_id, e.agency_id, bool_or(e.created_at >= $1) AS current_period,
       bool_or(e.created_at < $1) AS prior_period
@@ -64,7 +68,7 @@ async function computeAdoption(pool, since, now) {
   SELECT f.feature, count(DISTINCT u.broker_id) FILTER (WHERE u.current_period)::int AS brokers,
     count(DISTINCT u.agency_id) FILTER (WHERE u.current_period)::int AS agencies,
     count(DISTINCT u.broker_id) FILTER (WHERE u.current_period AND u.prior_period)::int AS returned
-  FROM (VALUES ('search'), ('unit_saved'), ('web_import'), ('app_import'), ('lead_created')) AS f(feature)
+  FROM (VALUES ('search'), ('unit_saved'), ('web_import'), ('app_import'), ('lead_created'), ('ad_studio')) AS f(feature)
   LEFT JOIN usage u ON u.feature = f.feature GROUP BY f.feature ORDER BY f.feature`, [since, now.toISOString(), previous]);
   return { enabled: seats.enabled, features };
 }

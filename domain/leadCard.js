@@ -19,11 +19,11 @@ function parseRef(text) {
   return m && Number(m[1]) > 0 ? Number(m[1]) : null;
 }
 
-/** The lead's name, or "Client ••5678" / "عميل ••5678". */
+/** The lead's name, or "Client ••5678" / "ليد ••5678". */
 function displayName(lead, lang) {
   const name = String(lead?.name || "").trim();
   if (name) return name;
-  return L(lang, `عميل ••${Phone.last4(lead?.phone_e164)}`, `Client ••${Phone.last4(lead?.phone_e164)}`);
+  return L(lang, `ليد ••${Phone.last4(lead?.phone_e164)}`, `Client ••${Phone.last4(lead?.phone_e164)}`);
 }
 
 /** One line for lists: "L-0042 · Ahmed · 🆕 New". */
@@ -69,7 +69,7 @@ function card(lead, { lang = "ar", assigneeName = null, request = null } = {}) {
   const lines = [`👤 ${displayName(lead, lang)} · ${refLabel(lead.ref)}`];
   lines.push(`📱 ${(lead.phones?.length ? lead.phones : [lead.phone_e164]).map((p) => Phone.displayPhone(p)).join(" · ")}`);
   lines.push(`${Stages.kindLabel(lead.kind, lang)} · ${Stages.stageLabel(lead.stage, lang)}${lead.stage === "lost" && lead.lost_reason ? ` (${lead.lost_reason})` : ""}`);
-  if (lead.hot_at) lines.push(L(lang, "🔥 عميل مهتم جداً", "🔥 Hot client"));
+  if (lead.hot_at) lines.push(L(lang, "🔥 ليد مهتم جداً", "🔥 Hot client"));
   if (request) lines.push(`🔎 ${request}`);
   if (lead.follow_up_status === "open" && lead.next_follow_up_at) {
     const what = lead.follow_up_kind === "viewing" ? L(lang, "معاينة", "Viewing") : L(lang, "متابعة", "Follow-up");
@@ -83,6 +83,20 @@ function card(lead, { lang = "ar", assigneeName = null, request = null } = {}) {
   return lines.join("\n");
 }
 
+function routingExplanation(d, lang) {
+  if (!d?.to_name) return null;
+  if (d.routing_reason === "team_lead_fallback") {
+    return L(lang, `اتسلم لـ ${d.to_name}، قائد الفريق، عشان مفيش بروكر متاح في الفريق`, `Assigned to ${d.to_name}, the team lead, because no team broker was available`);
+  }
+  if (!Number.isInteger(d.open_leads)) return null;
+  if (d.routing_reason === "fewest_open_team") {
+    return L(lang, `اتسلم لـ ${d.to_name} عشان عنده أقل عدد ليدز مفتوحة بين المتاحين في الفريق (${d.open_leads})`, `Assigned to ${d.to_name}: fewest open leads among available team brokers (${d.open_leads})`);
+  }
+  return d.routing_reason === "fewest_open"
+    ? L(lang, `اتسلم لـ ${d.to_name} عشان عنده أقل عدد ليدز مفتوحة بين المتاحين (${d.open_leads})`, `Assigned to ${d.to_name}: fewest open leads among available brokers (${d.open_leads})`)
+    : null;
+}
+
 /** One timeline line for an event row ({ kind, data, broker_name, created_at, undone_at }). */
 function timelineLine(ev, lang) {
   const d = ev.data || {};
@@ -93,8 +107,11 @@ function timelineLine(ev, lang) {
         return L(lang, "🆕 اتسجل", "🆕 Added");
       case "inquiry":
         return d.colleague ? L(lang, "📨 زميل حاول يسجله تاني", "📨 A colleague tried to add them again") : L(lang, "📨 سأل تاني", "📨 Asked again");
-      case "assigned":
+      case "assigned": {
+        const explanation = routingExplanation(d, lang);
+        if (explanation) return `🧑‍💼 ${explanation}`;
         return d.to_name ? L(lang, `🧑‍💼 اتسلم لـ ${d.to_name}`, `🧑‍💼 Assigned to ${d.to_name}`) : L(lang, "🧑‍💼 رجع للمجموعة", "🧑‍💼 Back to the unassigned pool");
+      }
       case "stage":
         return `➡️ ${Stages.stageLabel(d.to, lang)}${d.lost_reason ? ` (${d.lost_reason})` : ""}`;
       case "note":
@@ -148,4 +165,4 @@ function whoHint(lead, lang = "ar", now = new Date()) {
   return parts.join(" · ");
 }
 
-module.exports = { refLabel, parseRef, displayName, listLine, requestSummary, card, timelineLine, whoHint };
+module.exports = { refLabel, parseRef, displayName, listLine, requestSummary, card, timelineLine, routingExplanation, whoHint };

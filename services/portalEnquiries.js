@@ -98,7 +98,7 @@ async function assign(pool, actor, id, { phone, brokerId, roundRobin = false }) 
     notes,
     assignTo: next?.id || brokerId || null,
     lawfulBasis: "client_request"
-  });
+  }, { routedBroker: next });
   if (!["created", "merged", "colleague"].includes(res.outcome)) return { error: res.outcome === "erased_before" ? "erased_before" : res.error || res.outcome };
   await pool.query(
     `UPDATE portal_enquiries SET status = 'assigned', phone_e164 = $3, lead_id = $4, assigned_broker_id = $5,

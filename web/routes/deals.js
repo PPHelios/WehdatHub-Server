@@ -21,7 +21,7 @@ const money = (n, lang) => Commission.money(n, lang);
 const when = (d) => new Date(d).toISOString().slice(0, 10);
 
 const ERRORS = {
-  lead_not_found: ["العميل مش موجود أو مش معاك.", "Lead not found or not yours."],
+  lead_not_found: ["الليد مش موجود أو مش معاك.", "Lead not found or not yours."],
   forbidden: ["مش مسموح.", "Not allowed."],
   unit_not_found: ["كود الوحدة مش موجود.", "Unit code not found."],
   unit_not_active: ["الوحدة مش متاحة.", "The unit isn't active."],
@@ -81,7 +81,7 @@ ${rows.length
     )}</ul>
 <p class="row">${n > 0 ? html`<a href="/app/deals?page=${n - 1}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} ${more ? html`<a href="/app/deals?page=${n + 1}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p>`
   : ""}
-<p class="muted">${L(lang, "تسجل الصفقة من صفحة العميل (🤝 سجل صفقة) أو للبوت: صفقة L-0042 VIL-08 8.5 مليون عمولة 2%", "Record a deal from the lead's page (🤝 Record deal) or to the bot: deal L-0042 VIL-08 8.5M commission 2%")}</p>`
+<p class="muted">${L(lang, "تسجل الصفقة من صفحة الليد (🤝 سجل صفقة) أو للبوت: صفقة L-0042 VIL-08 8.5 مليون عمولة 2%", "Record a deal from the lead's page (🤝 Record deal) or to the bot: deal L-0042 VIL-08 8.5M commission 2%")}</p>`
     });
   });
 
@@ -115,7 +115,7 @@ ${rows.length
 ${notice ? html`<div class="card notice bad" role="alert">⚠️ ${notice}</div>` : ""}
 <form method="post" action="/app/deals/new" class="card stack">
   <input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="idem" value="${v.idem || crypto.randomBytes(8).toString("hex")}">
-  <label>${L(lang, "العميل (L-…)", "Client (L-…)")}<input name="lead" required dir="ltr" value="${v.lead}" list="deal-leads" autocomplete="off" placeholder="${L(lang, "اكتب الاسم أو L-…", "Type a name or L-…")}"></label>
+  <label>${L(lang, "الليد (L-…)", "Client (L-…)")}<input name="lead" required dir="ltr" value="${v.lead}" list="deal-leads" autocomplete="off" placeholder="${L(lang, "اكتب الاسم أو L-…", "Type a name or L-…")}"></label>
   <datalist id="deal-leads">${picks.leads.map((x) => html`<option value="${Card.refLabel(x.ref)}">${Card.displayName(x, lang)}</option>`)}</datalist>
   ${lead ? html`<p class="muted">👤 ${Card.displayName(lead, lang)}</p>` : ""}
   <label>${L(lang, "كود الوحدة", "Unit code")}<input name="unit" dir="ltr" value="${v.unit}" list="deal-units" autocomplete="off"></label>
@@ -139,7 +139,7 @@ ${notice ? html`<div class="card notice bad" role="alert">⚠️ ${notice}</div>
   <label>${L(lang, "الحالة", "Status")}<select name="status">${["pending", "signed", "paid"].map((s) => html`<option value="${s}"${v.status === s ? html` selected` : ""}>${Deals.statusLabel(s, lang)}</option>`)}</select></label>
   <label class="check"><input type="checkbox" name="mark_sold" value="1"${v.mark_sold === "1" ? html` checked` : ""}> ${L(lang, "علّم الوحدة اتباعت (لو بتاعتك)", "Mark the unit sold (if it's yours)")}</label>
   <label>${L(lang, "ملاحظات", "Notes")}<textarea name="notes" maxlength="1000">${v.notes || ""}</textarea></label>
-  <p class="muted">${L(lang, "العميل هيتعلم «اتقفلت ✅». الصفقة مش بتتلغي من هنا؛ المدير يقدر يصححها.", "The lead becomes Won ✅. A deal can't be undone here; a manager can correct it.")}</p>
+  <p class="muted">${L(lang, "الليد هيتعلم «اتقفلت ✅». الصفقة مش بتتلغي من هنا؛ المدير يقدر يصححها.", "The lead becomes Won ✅. A deal can't be undone here; a manager can correct it.")}</p>
   <button type="submit" data-tg-main>💾 ${L(lang, "سجل الصفقة", "Save the deal")}</button>
 </form>`
     }, status);

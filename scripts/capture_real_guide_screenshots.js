@@ -16,7 +16,7 @@ async function sanitize(page) {
       if (!node.nodeValue) continue;
       node.nodeValue = node.nodeValue.replace(phoneRe, '01012345678');
       node.nodeValue = node.nodeValue
-        .replace(/\bMazen Wael\b/gi, 'عميل مهتم')
+        .replace(/\bMazen Wael\b/gi, 'ليد مهتم')
         .replace(/\bTamer Fathy\b/gi, 'أحمد محمود')
         .replace(/\bDalia Fouad\b/gi, 'سارة علي')
         .replace(/\bOmar Lotfy\b/gi, 'محمد كريم')
@@ -25,7 +25,7 @@ async function sanitize(page) {
         .replace(/\bOla Mahdy\b/gi, 'ياسمين أحمد')
         .replace(/\bHala Mostafa\b/gi, 'مريم إبراهيم')
         .replace(/\bKarim Adel\b/gi, 'كريم عادل')
-        .replace(/\bNour Ibrahim\b/gi, 'عميل محتمل');
+        .replace(/\bNour Ibrahim\b/gi, 'ليد محتمل');
     }
 
     // 2. Sanitize input/textarea values

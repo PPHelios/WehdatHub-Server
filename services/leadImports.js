@@ -25,7 +25,10 @@ const L = (b, ar, eng) => (en(b) ? eng : ar);
 
 async function activeBrokers(pool, agencyId) {
   const { rows } = await pool.query(
-    "SELECT id, name, role, phone_number, phone_normalized, away_until FROM brokers WHERE agency_id = $1 AND is_active ORDER BY name, id",
+    `SELECT b.id, b.name, b.role, b.phone_number, b.phone_normalized, b.away_until,
+            (SELECT count(*)::int FROM leads l WHERE ${Vis.leads("l")} AND l.agency_id = b.agency_id
+              AND l.assigned_broker_id = b.id AND l.stage NOT IN ('won', 'lost')) AS open_leads
+       FROM brokers b WHERE b.agency_id = $1 AND b.is_active ORDER BY b.name, b.id`,
     [agencyId]
   );
   return rows;
@@ -116,7 +119,13 @@ async function planLeads(pool, broker, table, { basis = "client_request", roundR
           assignee = null;
         }
       }
-      if (!assignee && roundRobin && rotation.length) assignee = rotation[turn++ % rotation.length];
+      if (!assignee && roundRobin && rotation.length) {
+        const leastOpen = rotation.reduce((min, b) => Math.min(min, b.open_leads), Infinity);
+        while (rotation[turn].open_leads !== leastOpen) turn = (turn + 1) % rotation.length;
+        assignee = rotation[turn];
+        turn = (turn + 1) % rotation.length;
+      }
+      if (assignee && roundRobin && !["won", "lost"].includes(fields.stage)) assignee.open_leads += 1;
     }
     items.push({ ...base, kind: "new", fields, warnings, assignee_id: assignee?.id || null, assignee_name: assignee?.name || null });
   }
@@ -150,7 +159,7 @@ async function notifyOnce(pool, broker, id, result, assigned, now) {
     await Notifications.notifyBroker(pool, m, {
       kind: "manager_alert",
       dedupeKey: `lead_import:${id}`,
-      title: L(m, `📥 ${broker.name || "—"} حمّل ${result.created} عميل جديد`, `📥 ${broker.name || "—"} imported ${result.created} new leads`),
+      title: L(m, `📥 ${broker.name || "—"} حمّل ${result.created} ليد جديد`, `📥 ${broker.name || "—"} imported ${result.created} new leads`),
       body: L(m, `اتحدّث: ${result.merged} · مع زملاء: ${result.colleague}`, `Updated: ${result.merged} · With colleagues: ${result.colleague}`),
       url: "/app/leads",
       now
@@ -163,8 +172,8 @@ async function notifyOnce(pool, broker, id, result, assigned, now) {
     await Notifications.notifyBroker(pool, b, {
       kind: "assignment",
       dedupeKey: `lead_import:${id}:${b.id}`,
-      title: L(b, `🧑‍💼 اتسلملك ${n} عميل جديد من ملف`, `🧑‍💼 ${n} new leads assigned to you from a file`),
-      body: L(b, "افتح عملائي عشان تبدأ تكلمهم.", "Open your leads to start calling them."),
+      title: L(b, `🧑‍💼 اتسلملك ${n} ليد جديد من ملف`, `🧑‍💼 ${n} new leads assigned to you from a file`),
+      body: L(b, "افتح الليدز بتوعك عشان تبدأ تكلمهم.", "Open your leads to start calling them."),
       url: "/app/leads",
       now
     });

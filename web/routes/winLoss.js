@@ -14,7 +14,7 @@ const rate = (r) => (r === null ? "—" : `${r}%`);
 
 function table(rows, head, name, lang) {
   if (!rows.length) return html`<p class="muted">${L(lang, "مفيش.", "None.")}</p>`;
-  return html`<div class="scroll"><table><thead><tr><th>${head}</th><th>${L(lang, "اتقفلت", "Won")}</th><th>${L(lang, "ضاعت", "Lost")}</th><th>${L(lang, "نسبة النجاح", "Win rate")}</th><th>${L(lang, "أكتر سبب للضياع", "Top loss reason")}</th></tr></thead>
+  return html`<div class="scroll"><table><thead><tr><th>${head}</th><th>${L(lang, "اتقفلت", "Won")}</th><th>${L(lang, "ما تمّتش", "Lost")}</th><th>${L(lang, "نسبة النجاح", "Win rate")}</th><th>${L(lang, "أكتر سبب لعدم إتمام الصفقة", "Top loss reason")}</th></tr></thead>
   <tbody>${rows.map((g) => html`<tr data-group="${g.key}"><td>${name(g)}</td><td>${g.won}</td><td>${g.lost}</td><td>${rate(g.rate)}</td><td>${g.top ? W.label(g.top, lang) : "—"}</td></tr>`)}</tbody></table></div>`;
 }
 
@@ -25,13 +25,13 @@ function winLossPage(r, lang) {
   )}</nav>
 <div class="grid">
   <div class="card tile" data-kpi="won"><div class="muted">${L(lang, "اتقفلت", "Won")}</div><strong>${r.won}</strong></div>
-  <div class="card tile" data-kpi="lost"><div class="muted">${L(lang, "ضاعت", "Lost")}</div><strong>${r.lost}</strong></div>
+  <div class="card tile" data-kpi="lost"><div class="muted">${L(lang, "ما تمّتش", "Lost")}</div><strong>${r.lost}</strong></div>
   <div class="card tile" data-kpi="rate"><div class="muted">${L(lang, "نسبة النجاح", "Win rate")}</div><strong>${rate(r.rate)}</strong></div>
 </div>
-<section class="card" id="reasons"><h2>${L(lang, "ليه العملاء ضاعوا", "Why leads were lost")}</h2>
+<section class="card" id="reasons"><h2>${L(lang, "ليه الليدز ضاعوا", "Why leads were lost")}</h2>
   ${r.reasons.length
     ? html`<table><tbody>${r.reasons.map((x) => html`<tr data-reason="${x.key}"><td>${W.label(x.key, lang)}</td><td>${x.n}</td><td><progress max="100" value="${x.pct}"></progress> ${x.pct}%</td><td class="muted">${x.examples.join(" · ")}</td></tr>`)}</tbody></table>`
-    : html`<p class="muted">${L(lang, "مفيش عملاء ضاعوا في الفترة دي.", "No lost leads in this period.")}</p>`}
+    : html`<p class="muted">${L(lang, "مفيش ليدز ضاعوا في الفترة دي.", "No lost leads in this period.")}</p>`}
   <p class="muted">${L(lang, "الأسباب بتتجمع من اختيار البوت ومن الكلام المكتوب (مثلاً «غالي» = السعر).", "Reasons are grouped from the bot's choices and from typed words (e.g. \"too expensive\" = Price).")}</p>
 </section>
 <section class="card" id="by-broker"><h2>${L(lang, "لكل بروكر", "Per broker")}</h2>

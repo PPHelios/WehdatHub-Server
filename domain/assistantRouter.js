@@ -89,6 +89,12 @@ function extractTimeWindow(raw, now = new Date()) {
   const tomorrowYmd = addCairoDaysYmd(todayYmd, 1);
   const tomorrowStart = cairoMidnight(tomorrowYmd);
   const [curY, curM] = todayYmd.split("-").map(Number);
+  const currentMonthRange = q.match(/من\s+(\d{1,2})\s*(?:لـ|ل|الي|حتي)\s*(\d{1,2})\s+(?:من\s+)?الشهر ده/);
+  if (currentMonthRange) {
+    const start = `${todayYmd.slice(0, 8)}${pad2(currentMonthRange[1])}`;
+    const end = `${todayYmd.slice(0, 8)}${pad2(currentMonthRange[2])}`;
+    return resolveRangeFromYmds("custom_range", start, end, `${start} – ${end}`, `${start} – ${end}`);
+  }
 
   // 1. Explicit ISO range: 2026-11-01 to 2026-11-15 / من 2026-11-01 لـ 2026-11-15
   const isoRange = q.match(/\b(\d{4}-\d{2}-\d{2})\s*(?:-|–|—|to|through|لـ|ل|الي|حتي)\s*(\d{4}-\d{2}-\d{2})\b/);
@@ -148,7 +154,7 @@ function extractTimeWindow(raw, now = new Date()) {
 
   if (/\b(?:last|past)\s+2\s+weeks?\b|(?:اخر\s+اسبوعين|اسبوعين)/.test(q)) {
     const startYmd = addCairoDaysYmd(todayYmd, -13);
-    return resolveRangeFromYmds("last_14d", startYmd, todayYmd, "Last 14 days", "آخر ١٤ يوم", "rolling");
+    return resolveRangeFromYmds("last_14d", startYmd, todayYmd, "Last 14 days", "آخر 14 يوم", "rolling");
   }
   const weeksMatch = q.match(/(?:\b(?:last|past)\s+(\d+)\s+weeks?\b|(?:اخر)\s+(\d+)\s*(?:اسبوع|اسابيع))/);
   if (weeksMatch) {
@@ -157,11 +163,18 @@ function extractTimeWindow(raw, now = new Date()) {
     return resolveRangeFromYmds(`last_${w * 7}d`, startYmd, todayYmd, `Last ${w} weeks`, `آخر ${w} أسابيع`, "rolling");
   }
 
-  const daysMatch = q.match(/(?:\b(?:last|past)\s+(\d+)\s+days?\b|(?:اخر)\s+(\d+)\s*(?:يوم|ايام))/);
+  const daysMatch = q.replace(/(?:اخر|خلال)\s+(?:تلات|ثلاث)(?=\s+(?:يوم|ايام))/, "اخر 3").match(/(?:\b(?:last|past)\s+(\d+)\s+days?\b|(?:اخر)\s+(\d+)\s*(?:يوم|ايام))/);
   if (daysMatch) {
     const d = Math.min(MAX_RANGE_DAYS, Math.max(1, Number(daysMatch[1] || daysMatch[2])));
     const startYmd = addCairoDaysYmd(todayYmd, -(d - 1));
     return resolveRangeFromYmds(`last_${d}d`, startYmd, todayYmd, d === 7 ? "Last 7 days" : `Last ${d} days`, `آخر ${d} أيام`, "rolling");
+  }
+
+  const monthsMatch = q.match(PERFORMANCE_MONTHS_RE);
+  if (monthsMatch) {
+    const n = performanceMonthCount(monthsMatch);
+    const start = performanceMonthDates(todayYmd, 1 - n).from;
+    return resolveRangeFromYmds(`last_${n}mo`, Stages.cairoDay(start), todayYmd, `Last ${n} calendar months`, `آخر ${n} شهور`);
   }
 
   // 5. Calendar named presets (check multi-word week/month phrases before single-day words; keep Arabic امس word-bounded so it never matches الخامس).
@@ -256,6 +269,7 @@ function extractSourceFilter(q) {
 
 function stripWindowWords(raw) {
   return String(raw || "")
+    .replace(PERFORMANCE_MONTHS_RE, "")
     .replace(new RegExp(`(?:من\\s+)?\\d{1,2}\\s*(?:-|–|—|to|through|لـ|ل|الي|حتي)\\s*\\d{1,2}\\s+(?:${MONTH_PATTERN})(?:\\s+\\d{4})?`, "gi"), "")
     .replace(new RegExp(`\\b(?:${MONTH_PATTERN})\\s+\\d{1,2}\\s*(?:-|–|—|to|through)\\s*(?:(?:${MONTH_PATTERN})\\s+)?\\d{1,2}(?:\\s*,?\\s*\\d{4})?\\b`, "gi"), "")
     .replace(/\b\d{4}-\d{2}-\d{2}\s*(?:-|–|—|to|through|لـ|ل|الي|حتي)\s*\d{4}-\d{2}-\d{2}\b/gi, "")
@@ -271,19 +285,19 @@ function stripWindowWords(raw) {
     .trim();
 }
 
-const DISCIPLINE_RE = /\b(silent|discipline|updating|not updating|update rate|no updates|ghost|inactive brokers?|quiet brokers?|who isn'?t updating|who is not updating)\b|مش بيحدث|مبيحدثش|مبيحدثوش|تحديث التطبيق|الالتزام بالتحديث|التزام الفريق|تحديثات الوسطاء|(?:الوسطاء|البروكرز) (?:اللي مش بيردوا|الصامتين)|اللي مش بيردوا|مش بيردوا|مبيردوش|مش بيتابعوا|مبيتابعوش|مين مش (?:شغال|بيرد|بيتابع)|مين ساحب|مين نايم|مفيش تحديث/;
+const DISCIPLINE_RE = /\b(silent|discipline|updating|not updating|update rate|no updates|ghost|inactive brokers?|quiet brokers?|who isn'?t updating|who is not updating)\b|مش بيحدث|مبيحدثش|مبيحدثوش|تحديث التطبيق|الالتزام بالتحديث|التزام الفريق|تحديثات (?:الوسطاء|البروكرز)|(?:الوسطاء|البروكرز) (?:اللي مش بيردوا|الصامتين)|اللي مش بيردوا|مش بيردوا|مبيردوش|مش بيتابعوا|مبيتابعوش|مين مش (?:شغال|بيرد|بيتابع)|مين ساحب|مين نايم|مفيش تحديث/;
 const COMMISSIONS_RE = /\b(commissions?|claimable|developer commission|collected|pending commissions?)\b|عمولات|العموله|عمولاتي|عموله المطور|مستحقات المطورين|فلوس المطورين|مستحقه/;
 const STALE_UNITS_RE = /\b(?:stale|outdated|old) (?:units?|listings?|inventory)\b|\b(?:units?|listings?) (?:not|never|haven'?t been) (?:updated|refreshed|confirmed)\b|\b(?:units?|listings?) (?:that )?need(?:s)? (?:an? )?(?:update|refresh)\b|(?:الوحدات|وحدات|الشقق) (?:اللي )?(?:متحدثتش|مت?حدثتش|مش متحدثه|محتاجه تحديث|قديمه)|وحدات قديمه|(?:الوحدات|وحدات) (?:القديمه )?(?:محتاجه|لازم) (?:تحديث|تتحدث)/;
 const WAITING_RE = /waiting.*(?:1\s*h|hour|contact|called)|over (?:an |1 )?hour|delayed (?:first|reply)|late first contact|no first contact|haven'?t been called|waiting\s*(?:for\s*)?(?:a\s*)?reply|مستن(?:ي|يين).*(?:ساعه|تواصل|حد يكلمهم)|مستن(?:ي|يين)\s*رد|اكتر من ساعه|عدي ساعه|تاخر اول تواصل|تاخير اول تواصل|ات[اأ]خر(?:وا)? في اول تواصل|ات[اأ]خرنا عليهم|ت?اخرنا (?:في )?اول|محدش رد عليهم/;
 const UNASSIGNED_RE = /\bunassigned\b|\bunallocated\b|not assigned|no broker|without (?:a )?(?:broker|agent|owner)|need(?:s)? (?:a )?broker|(?:من غير|بدون) (?:وسيط|بروكر|سيلز|حد)|مش متوزع|لسه متوزعوش|مش متسلم|لسه متسلموش|مفيش حد مسكهم|محدش استلمهم|محدش مسكهم|ملهمش (?:وسيط|بروكر|broker|حد|سيلز)|محدش (?:ماسك|مسك|متسلم)(?:هم|ها|ه)?|ماسكهم|مفيش (?:حد )?(?:ماسك|مسك)|غير (?:ال)?موزع(?:ين|ه)|مش موزع(?:ين|ه)/;
-const OVERDUE_RE = /\boverdue\b|(?:missed|late|pending) follow[ -]?ups?|(?:عملاء|العملاء|متابعات|المتابعات)\s*(?:ال)?متاخر(?:ين|ه)|متابعات (?:متاخره|فايته|عدت)|المتابعات اللي اتاخرت|عملاء عد[ىي] ميعادهم|مين (?:ال)?متاخر في (?:ال)?متابع|مين اتاخر في (?:ال)?متابع|(?:ال)?متابعات (?:اللي )?(?:فاتت|فاتتني|اتاخرت|عدت)|follow[ -]?ups? (?:i|we) (?:missed|forgot)|(?:late|behind) on follow[ -]?ups?|(?:late|missed) follow|follow[ -]?ups?.*(?:اتاخر|فاتت|متاخر)/;
+const OVERDUE_RE = /\boverdue\b|(?:missed|late|pending) follow[ -]?ups?|(?:عملاء|العملاء|ليدز|الليدز|متابعات|المتابعات)\s*(?:ال)?متاخر(?:ين|ه)|متابعات (?:متاخره|فايته|عدت)|المتابعات اللي اتاخرت|عملاء عد[ىي] ميعادهم|مين (?:ال)?متاخر في (?:ال)?متابع|مين اتاخر في (?:ال)?متابع|(?:ال)?متابعات (?:اللي )?(?:فاتت|فاتتني|اتاخرت|عدت)|follow[ -]?ups? (?:i|we) (?:missed|forgot)|(?:late|behind) on follow[ -]?ups?|(?:late|missed) follow|follow[ -]?ups?.*(?:اتاخر|فاتت|متاخر)/;
 const UNCONTACTED_RE = /\buncontacted\b|not contacted|never contacted|no contact yet|not called yet|nobody called|haven'?t called|محدش كلم|لسه متكلموش|لسه محدش تواصل|محدش اتصل بيهم|لسه مفيش مكالمه/;
 const OPENED_NO_FU_RE = /(?:offer\s*links?|links?).*(?:opened|clicked|viewed).*(?:without|no)\s*follow|(?:opened|clicked|viewed)\s*(?:offer\s*)?links?.*(?:without|no)\s*follow|فتح(?:وا)?\s*(?:ال)?(?:لينك|الرابط|العرض).*(?:مفيش|بدون|محدش)\s*(?:متابع|كلم)|شافوا العرض ومحدش تابع|(?:viewed|opened|saw|seen) (?:the )?offers?.*(?:without|no)\s*follow/;
 const APPROACHING_SLA_RE = /\bapproaching\s*sla\b|close\s*to\s*sla|near\s*sla|sla\s*soon|about\s*to\s*breach|almost\s*overdue|قربوا\s*(?:علي|يكسروا|يعدوا|يخلصوا|يتاخروا)\s*(?:sla|وقت\s*الرد|المهله)?/;
 const STUCK_BROKERS_RE = /\b(?:brokers?|agents?|leads?)\b.*(?:no|missing)\s*next\s*step|ranked\s*by\s*no\s*next\s*step|no\s*follow[ -]?up\s*scheduled|بدون\s*(?:خطوه\s*جايه|متابعه\s*جايه)|من\s*غير\s*خطوه|مفيش\s*خطوه\s*جايه/;
 const RESPONSE_TIME_RE = /\b(response time|first response|reply time|avg response|average response|median response|fastest|slowest|who replied|who responded|speed to lead)\b|how fast.*(?:respond|reply)|وقت الرد|متوسط الرد|اول رد|اسرع (?:رد|واحد بيرد)|ابط[اأ] (?:رد|واحد بيرد)|سرعه الرد|بنرد.*قد ايه|مين رد/;
-const WIN_LOSS_RE = /\b(win\s*\/?\s*loss|win rate|conversion rate|closing rate|lost reasons?|why.*los(?:e|ing|t))\b|اسباب الخسار|ليه بنخسر|ليه (?:ال)?عملاء (?:بتروح|بيروحوا|بيمشوا)|الصفقات اللي ضاعت|معدل القفل|نسبه القفل|نسبه النجاح|الخساير/;
-const SOURCES_RE = /\b(sources?|facebook|fb|meta|instagram|tiktok|google|olx|dubizzle|bayut|property finder|nawy|marketing|ad spend|cpl|cpd|campaigns?|best lead source|marketing roi)\b|where are leads coming from|مصادر|مصدر|احسن مصدر|افضل مصدر|العملاء جايين منين|فيسبوك|فيس بوك|انستجرام|تيك توك|جوجل|اوليكس|دوبيزل|بروبرتي|بيوت|نوي|تسويق|اعلانات/;
+const WIN_LOSS_RE = /\b(win\s*\/?\s*loss|win rate|conversion rate|closing rate|lost reasons?|why.*los(?:e|ing|t))\b|اسباب الخسار|ليه بنخسر|ليه (?:ال)?(?:عملاء|ليدز) (?:بتروح|بيروحوا|بيمشوا)|الصفقات اللي ضاعت|معدل القفل|نسبه القفل|نسبه النجاح|الخساير/;
+const SOURCES_RE = /\b(sources?|facebook|fb|meta|instagram|tiktok|google|olx|dubizzle|bayut|property finder|nawy|marketing|ad spend|cpl|cpd|campaigns?|best lead source|marketing roi)\b|where are leads coming from|مصادر|مصدر|احسن مصدر|افضل مصدر|العملاء جايين منين|ليدز جايين منين|فيسبوك|فيس بوك|انستجرام|تيك توك|جوجل|اوليكس|دوبيزل|بروبرتي|بيوت|نوي|تسويق|اعلانات/;
 const LEASES_RE = /\b(leases?|expiring|rent ending|renewals?)\b|عقود (?:ال)?ايجار|ايجارات (?:قربت|هت)تخلص|ايجارات|تجديد الايجار/;
 const BRIEF_RE = /\b(dashboard|executive brief|agency brief|daily brief|my stats|my summary|my performance|my activity|summary|overview|performance|stuck|activity|how are we doing|today'?s summary|what happened today)\b|ملخص(?:ي)?|احصائياتي|ادائي|شغلي|تقرير(?: اليوم)?|لوحه الشركه|اداء الشركه|حاله الشركه|وضع الشركه|اخبار الشركه|الوضع ايه/;
 
@@ -315,7 +329,11 @@ const OFF_TOPIC_RE = /\b(?:weather|forecast|temperature outside|football|soccer|
 const GREETING_RE = /^(?:hi|hello|hey|hola|good (?:morning|evening)|how are you|thanks|thank you|ازيك|ازايك|اخبارك|عامل ايه|عامله ايه|صباح الخير|مساء الخير|السلام عليكم|اهلا|اهلا وسهلا|مرحبا|هاي|شكرا|تسلم)(?:\s+(?:ايه|there|bot|assistant|team|all|everyone|باشا|ورحمه الله|يا\s+\S+))*$/;
 const CRM_VOCAB_RE = /\b(?:clients?|leads?|follow[ -]?ups?|brokers?|agents?|sales(?:people)?|team|reports?|summary|deals?|commissions?|sources?|kpi|pipeline|performance|viewings?)\b|عميل|عملاء|ليدز|ليد|متابع|بروكر|وسيط|وسطاء|سيلز|فريق|تيم|تقرير|ملخص|صفقه|صفقات|عموله|عمولات|مصدر|مصادر|معاين|ادا[ءي]/;
 const PROPERTY_EXTRA_RE = /\b(?:house|land|shop|office|building|room|rooms|flat|property|properties|unit|units|million)\b|\d(?:\.?\d*)?\s?(?:m|k)\b|بيت|ارض|محل|مكتب|عماره|اوض|اوضه|وحده|وحدات/;
-const DEALS_RE = /\bdeals?\b|صفقات|صفقه/;
+const DEALS_RE = /\bdeals?\b|صفقات|صفقه|(?:كام|كم)\s+ديل/;
+// "who closed the most deals" is a broker ranking by closed deals (crm_team), not a deal total.
+const DEAL_RANK_RE = /\b(?:closed|closes|close|sold) (?:the )?(?:most|more|top|best)\b|\btop closers?\b|\bbest closers?\b|\bmost deals\b|مين (?:قفل|قفلت|قفلوا) (?:اكتر|اعلي)|(?:اكتر|اعلي) (?:واحد |حد |بروكر )?(?:قفل|قفلت)|اكتر صفقات/;
+// Profit / income = developer commissions plus resale and rental commission (crm_commissions, job profit).
+const PROFIT_RE = /\b(?:profits?|profitable|revenues?|income|earnings?|earned|earn|make money)\b|how much (?:did )?(?:we|i) (?:make|made)\b|ربح|ارباح|كسبنا|كسبت|(?:^|\s)(?:دخل|دخلنا|ايراد|ايرادات)(?=\s|$|[؟?!.,])|عملنا كام/;
 
 function parseMarketSignals(q) {
   const exclusions = [];
@@ -346,8 +364,9 @@ function parseDealQuery(q, raw, now) {
     || stripped.match(/\bdeals?\s+([a-z\u0621-\u064a]+?(?:\s+[a-z\u0621-\u064a]+?)?)\s+(?:involved|closed|made)\b/i);
   const brEn3 = stripped.match(/\bdeals?\s+(?:for|by)\s+([a-z\u0621-\u064a]+(?:\s+[a-z\u0621-\u064a]+)?)(?:\s+(?:in|on|during)\b|$)/i);
   const brAr = stripped.match(/(?:^|\s)(?:قفلها|شارك فيها|لـ|ل)\s+([a-z\u0621-\u064a]+)(?:\s+(?:في|خلال)\b|$)/i);
-  const rawBroker = brEn1?.[1] || brEn2?.[1] || brEn3?.[1] || brAr?.[1] || null;
-  if (rawBroker && !isGenericAgencySubject(rawBroker)) brokerQuery = rawBroker.trim();
+  const namedCloser = stripped.match(/^(.+?)\s+(?:قفل|قفلت)\s+(?:كام|كم)\s+(?:صفقه|صفقات|ديل)/);
+  const rawBroker = namedCloser?.[1] || brEn1?.[1] || brEn2?.[1] || brEn3?.[1] || brAr?.[1] || null;
+  if (rawBroker && !isGenericAgencySubject(rawBroker) && !/^(?:كام|كم|مين|who)\b|^(?:كام|كم|مين)\s/.test(rawBroker)) brokerQuery = rawBroker.trim();
 
   let areaQuery = null;
   const arEn = stripped.match(/\bin\s+([a-z\u0621-\u064a]+(?:\s+[a-z\u0621-\u064a]+)?)$/i);
@@ -360,6 +379,7 @@ function parseDealQuery(q, raw, now) {
   return {
     route: "crm_deals",
     job: "deals_report",
+    closedOnly: /\b(?:closed|close)\b|قفل|مقفول/.test(q),
     market,
     exclusions,
     brokerQuery,
@@ -377,19 +397,19 @@ function isGenericAgencySubject(s) {
 const PRICES_IN_RE = /^(?:(?:what(?:s| is| are)? )?(?:the )?(?:average )?prices? (?:in|of|for)|اسعار(?: الوحدات| الشقق)? (?:في|ب)) ([a-zء-ي]+(?: [a-zء-ي]+)?)$/;
 
 // "Which clients want X" (crm_client_matches) vs "my client wants X" (unit_search). Plural client words only; typos tolerated.
-const CLIENTS_PL_RE = /\b(?:cl(?:ie|ei|e)nts|leads|buyers|customers)\b|عملاء/;
+const CLIENTS_PL_RE = /\b(?:cl(?:ie|ei|e)nts|leads|buyers|customers)\b|عملاء|ليدز/;
 const WHO_WANTS_RE = new RegExp([
   /\b(?:wh?ich|what|who(?:'s| is| are)?|show|list|any|find)\b.{0,25}\b(?:cl(?:ie|ei|e)nts?|leads?|buyers?|customers?)\b.{0,40}\b(?:wants?|needs?|looking|searching|interested|requests?|asked|waiting for|match(?:es|ing)?|fits?|suits?)\b/,
   /\b(?:clients?|leads?|buyers?) (?:looking|searching|who (?:want|need|looking)|interested)\b/,
   /\bclient requests?\b|\bmatching (?:clients?|leads?)\b|\bwho (?:wants?|needs?|is looking|looks?|is interested)\b/,
-  /مين من (?:ال)?عملاء|(?:ال)?عملاء (?:اللي |الي |ال)?(?:عايزين|عاوزين|محتاجين|بيدورو?ا?|طالبين|مهتمين)|طلبات (?:ال)?عملاء|مين (?:عايز|عاوز|محتاج|بيدور|مهتم)/
+  /مين من (?:ال)?(?:عملاء|ليدز)|(?:ال)?(?:عملاء|ليدز) (?:اللي |الي |ال)?(?:عايزين|عاوزين|محتاجين|بيدورو?ا?|طالبين|مهتمين)|طلبات (?:ال)?(?:عملاء|ليدز)|مين (?:عايز|عاوز|محتاج|بيدور|مهتم)/
 ].map((r) => r.source).join("|"));
-const MY_CLIENT_RE = /\bmy clients?\b|\b(?:a |one |the )?client (?:wants?|needs?|is looking|looking|budget|has a budget|asks?)\b|عندي عميل|عميلي|(?:عميل|زبون) (?:عايز|عاوز|محتاج|بيدور|ميزانيته|معاه|طالب)/;
+const MY_CLIENT_RE = /\bmy clients?\b|\b(?:a |one |the )?client (?:wants?|needs?|is looking|looking|budget|has a budget|asks?)\b|عندي (?:عميل|ليد)|عميلي|ليدي|(?:عميل|ليد|زبون) (?:عايز|عاوز|محتاج|بيدور|ميزانيته|معاه|طالب)/;
 const READY_RE = /\bready(?: to)? move|move[- ]in\b|\bimmediate (?:delivery|handover)\b|استلام فوري|جاهز/;
 const FORCE_UNITS_RE = /^\s*(?:وحدات|units?)\s*[:：]\s*/i;
-const FORCE_CLIENTS_RE = /^\s*(?:عملاء|clients?|leads?)\s*[:：]\s*/i;
+const FORCE_CLIENTS_RE = /^\s*(?:عملاء|ليدز|clients?|leads?)\s*[:：]\s*/i;
 
-/** "وحدات: ..." / "units: ..." and "عملاء: ..." / "clients: ..." force a route; the prefix is cut off. → { force: "units"|"clients"|null, text } */
+/** "وحدات: ..." / "units: ..." and "ليدز: ..." / "clients: ..." force a route; the prefix is cut off. → { force: "units"|"clients"|null, text } */
 function splitForcePrefix(text) {
   const t = String(text || "");
   if (FORCE_UNITS_RE.test(t)) return { force: "units", text: t.replace(FORCE_UNITS_RE, "").trim() };
@@ -408,6 +428,7 @@ function crmRoute(q, raw, now = new Date()) {
   const pricesIn = q.replace(/[؟?!.,،]+/g, " ").replace(/\s+/g, " ").trim().match(PRICES_IN_RE);
   if (pricesIn) return { route: "crm_prices", job: "prices", areaQuery: pricesIn[1], windowInfo: null };
 
+  if (/مش بيردوا|مبيردوش|مين مش بيرد/.test(q)) return { route: "crm_leads", queueHint: "waiting-over-1h", groupWaiting: true, windowInfo };
   if (DISCIPLINE_RE.test(q)) return { route: "crm_discipline", windowInfo };
   if (OPENED_NO_FU_RE.test(q)) return { route: "crm_opened_no_followup", windowInfo };
   if (APPROACHING_SLA_RE.test(q)) return { route: "crm_approaching_sla", windowInfo };
@@ -420,12 +441,24 @@ function crmRoute(q, raw, now = new Date()) {
   if (UNCONTACTED_RE.test(q)) return { route: "crm_leads", queueHint: "uncontacted", windowInfo };
   if (WHO_WANTS_RE.test(q)) return clientMatchesRoute(q);
   if (CLIENTS_PL_RE.test(q) && UNIT_CODE_RE.test(q) && !MY_CLIENT_RE.test(q)) return clientMatchesRoute(q);
-  if (RESPONSE_TIME_RE.test(q)) return { route: "crm_response_time", windowInfo };
+  if (RESPONSE_TIME_RE.test(q)) {
+    const subject = stripWindowWords(q).match(/(?:وقت الرد|متوسط الرد|response time)\s+(?:ل(?:ـ)?|(?:for|of)\s+)(.+)$/);
+    const target = subject?.[1]?.trim();
+    const named = target && !/^(?:الشركه|المكتب|العملاء|agency|the agency|leads)$/.test(target);
+    return { route: "crm_response_time", windowInfo, responseSubject: named ? target : null };
+  }
   if (WIN_LOSS_RE.test(q)) return { route: "crm_win_loss", windowInfo };
   if (SOURCES_RE.test(q)) return { route: "crm_sources", sourceFilter: extractSourceFilter(q), windowInfo };
-  if (RANKING_RE.test(q)) return { route: "crm_team", teamQuery: "", windowInfo };
+  if (RANKING_RE.test(q) || DEAL_RANK_RE.test(q) || /مين التوب سيلز/.test(q)) return { route: "crm_team", teamQuery: "", windowInfo, rankDeals: true };
+  if (PROFIT_RE.test(q)) return { route: "crm_commissions", job: "profit", windowInfo };
+  if (/ايه اللي محتاج تدخلي|what needs my attention/.test(q)) return { route: "crm_owner_priorities" };
   if (HOW_ARE_WE_RE.test(q)) return { route: "crm_brief", windowInfo };
-  if (DEALS_RE.test(q)) return parseDealQuery(q, raw, now);
+  if (DEALS_RE.test(q)) {
+    if (!windowInfo && /من يوم|(?:من\s+)\d{1,2}\s*(?:لـ|ل|الي|حتي)|(?:اخر|خلال)\s+(?:\d+|تلات|سته)\b/.test(q)) {
+      return { route: "clarify", clarifyKind: "owner_date" };
+    }
+    return parseDealQuery(q, raw, now);
+  }
   if (LEASES_RE.test(q)) return { route: "crm_leases", windowInfo };
 
   // Strip time words before extracting broker or team subject so "what did Sara do today" -> "Sara".
@@ -444,7 +477,7 @@ function crmRoute(q, raw, now = new Date()) {
 
   // Scheduled viewings today / tomorrow (only when NOT naming a specific broker and not a past-week activity summary).
   const isTodayOrTomorrow = ["today", "tomorrow", "next_week"].includes(windowInfo?.key);
-  if (/\b(?:viewings?|showings?)\b|معاين/.test(q) && !/\b(?:did|does)\b|\bdo(?! we have)\b|\bby\b|عملها|عملت/.test(q) && !(/عنده|عندها/.test(q) && !/^(?:مين|من)\s+(?:عنده|عندها)/.test(q)) && (isTodayOrTomorrow || (SCHEDULED_VIEWINGS_RE.test(q) && (!windowInfo || !/\bhow many\b|كام|كم/.test(q))))) {
+  if (/\b(?:viewings?|showings?)\b|معاين|شوينج/.test(q) && !/\b(?:did|does)\b|\bdo(?! we have)\b|\bby\b|عملها|عملت/.test(q) && !(/عنده|عندها/.test(q) && !/^(?:مين|من)\s+(?:عنده|عندها)/.test(q)) && (isTodayOrTomorrow || (SCHEDULED_VIEWINGS_RE.test(q) && (!windowInfo || !/\bhow many\b|كام|كم/.test(q))))) {
     return { route: "crm_viewings", windowInfo: windowInfo || extractTimeWindow("today", now) };
   }
 
@@ -509,6 +542,96 @@ function detectFollowup(q) {
  * Classifies one assistant query into an execution route.
  * Explicit modes (`resale`, `primary`, `reports`) lock routing strictly without cross-contamination.
  */
+const PERIOD_COMPARISON_RE = /مقارنه|مقابل|^قارن\s|\b(?:compare|compared|versus|vs\.?)(?:\s|$)/;
+const PERFORMANCE_RE = /اداء|احصائيات|انتاجيه|عمل ايه|شغل|صفقات|بروكر|تيم|فريق|الشركه|المكتب|\b(?:performance|stats|deals?|brokers?|teams?|agency|how did)\b/;
+const ROSTER_RE = /^(?:(?:عندنا\s+)?(?:كام|كم|عدد)\s+(?:(?:ال)?بروكر(?:ز)?|(?:ال)?وسطاء|(?:ال)?تيم(?:ات)?|(?:ال)?فرق|فريق)|how many (?:active )?(?:brokers|teams)|(?:broker|team) count)(?:\s+(?:عندنا|نشط(?:ين)?|في الشركه|in (?:our|the) agency|do we have))*$/;
+const PERFORMANCE_MONTHS_RE = /(?:اخر|خلال)\s+([1-6]|تلات|ثلاث|سته)\s*(?:شهور|اشهر|شهر)|\b(?:last|past|over)\s+([1-6]|three|six)\s+months?\b/;
+const performanceMonthCount = (match) =>
+  Number(match[1] || match[2]) || (/سته|six/.test(match[0]) ? 6 : 3);
+
+function performanceMonthDates(today, offset, toDate = false) {
+  const [year, month, day] = today.split("-").map(Number);
+  const start = new Date(Date.UTC(year, month - 1 + offset, 1)).toISOString().slice(0, 10);
+  const last = new Date(Date.UTC(year, month + offset, 0)).toISOString().slice(0, 10);
+  const end = toDate ? start.slice(0, 8) + pad2(Math.min(day, Number(last.slice(-2)))) : last;
+  return resolveRangeFromYmds("performance_month", start, end, start.slice(0, 7), start.slice(0, 7));
+}
+
+const PERFORMANCE_PERIODS = [
+  [/(?:نفس\s+الشهر\s+السنه\s+(?:اللي فاتت|الماضيه)|same month last year)/g, "year"],
+  [/(?:(?:ب)?الشهر اللي فات|(?:ب)?الشهر الماضي|\blast month\b)/g, "last_month"],
+  [/(?:الشهر ده|هذا الشهر|\bthis month\b)/g, "this_month"],
+  [/(?:الاسبوع اللي فات|الاسبوع الماضي|\blast week\b)/g, "last_week"],
+  [/(?:الاسبوع ده|هذا الاسبوع|\bthis week\b)/g, "this_week"]
+];
+
+function ownerLeadActivity(q, now) {
+  const windowInfo = extractTimeWindow(q, now);
+  const plain = stripWindowWords(q).replace(/[؟?!،.]+/g, " ").replace(/\s+/g, " ").trim();
+  const assigned = plain.match(/^how many leads does (.+?) have$/)
+    || plain.match(/^(.+?)\s+عنده\s+(?:كام|كم)\s+(?:ليد|عميل)$/)
+    || plain.match(/^(?:كام|كم)\s+(?:ليد|عميل)\s+(?:عند|مع)\s+(.+)$/);
+  const added = plain.match(/^how many leads did (.+?) (?:add|create|capture)$/)
+    || plain.match(/^(?:كام|كم)\s+(?:ليد|عميل)\s+(?:ضاف|سجل|دخل)\s+(.+)$/)
+    || plain.match(/^(?:كام|كم)\s+(?:ليد|عميل)\s+(.+?)\s+(?:ضاف|سجل|دخل)(?:هم)?$/)
+    || plain.match(/^(.+?)\s+(?:ضاف|سجل|دخل)\s+(?:كام|كم)\s+(?:ليد|عميل)$/);
+  const followUps = plain.match(/^how many follow[ -]?ups did (.+?) (?:do|complete|finish)(?:\s+.*)?$/)
+    || plain.match(/^(?:كام|كم)\s+(?:متابعه|فولو اب)\s+(?:خلص|عمل|كمل)\s+(.+?)(?:\s+(?:وعلي|علي)\s+كام.+)?$/)
+    || plain.match(/^(?:كام|كم)\s+(?:متابعه|فولو اب)\s+(.+?)\s+(?:خلص|عمل|كمل)(?:ها|هم)?$/)
+    || plain.match(/^(.+?)\s+(?:خلص|عمل|كمل)\s+(?:كام|كم)\s+(?:متابعه|فولو اب)(?:\s+(?:وعلي|علي)\s+كام.+)?$/);
+  const name = (assigned || added || followUps)?.[1];
+  if (!name) return null;
+  const subject = /^(?:we|احنا|الشركه|المكتب)$/.test(name) ? "" : name;
+  return {
+    route: "crm_owner_lead_activity",
+    subjects: [subject],
+    leadActivity: assigned ? "assigned" : added ? "created" : "followed_up",
+    windows: [windowInfo || extractTimeWindow("today", now)]
+  };
+}
+function ownerPerformance(q, now) {
+  q = q.replace(/[؟?!،.]+/g, " ").trim();
+  if (ROSTER_RE.test(q)) {
+    return { route: "crm_roster_count", rosterKind: /تيم|فرق|فريق|\bteams?\b/.test(q) ? "teams" : "brokers" };
+  }
+  const compare = PERIOD_COMPARISON_RE.test(q);
+  const months = q.match(PERFORMANCE_MONTHS_RE);
+  if (!PERFORMANCE_RE.test(q) || (!compare && !(months && /^(?:اداء|احصائيات|شغل|performance|stats|how did)|عمل ايه/.test(q)))) return null;
+
+  const today = Stages.cairoDay(now);
+  const windows = [];
+  const explicitRanges = /(?:من\s+|from\s+)?\b\d{4}-\d{2}-\d{2}\s*(?:to|through|لـ|ل|الي|حتي|–|—)\s*\d{4}-\d{2}-\d{2}\b/g;
+  q = q.replace(explicitRanges, (text) => {
+    windows.push(extractTimeWindow(text, now));
+    return " ";
+  });
+  if (months) {
+    const n = performanceMonthCount(months);
+    for (let offset = 1 - n; offset <= 0; offset++) windows.push(performanceMonthDates(today, offset, offset === 0));
+    q = q.replace(months[0], " ");
+  }
+  for (const [pattern, key] of PERFORMANCE_PERIODS) {
+    const match = q.match(pattern);
+    if (!match) continue;
+    windows.push(key === "year" ? performanceMonthDates(today, -12, true) : key === "this_month" ? performanceMonthDates(today, 0, true) : extractTimeWindow(match[0], now));
+    q = q.replace(pattern, " ");
+  }
+
+  const subject = q
+    .replace(/^(?:قارن|compare)\s+/, "")
+    .replace(/^(?:how did\s+|(?:the\s+)?(?:performance|stats|deals)\s+(?:of\s+|for\s+)?|(?:اداء|احصائيات|شغل|صفقات)\s*)/, "")
+    .replace(/(?:مقارنه\s*(?:ب|مع)?(?=\s|$)|مقابل|\b(?:compared(?: to| with)?|versus|vs)\b|\b(?:do|perform)\b|عمل ايه)\s*/g, " ")
+    .replace(/\s+/g, " ").trim();
+  const separator = windows.length === 1
+    ? /\s+(?:and|with|مع|و)\s+|\s+و(?=\S)/
+    : /\s+(?:and|with|مع|و)\s+|\s+و(?=تيم\s|فريق\s|بروكر\s)/;
+  const names = subject.split(separator).map((s) => s.trim()).filter(Boolean);
+  const subjects = names.length ? names : [""];
+  const valid = subjects.length <= 2 && windows.every(Boolean) && new Set(windows.map((w) => w.from.getTime())).size === windows.length &&
+    (windows.length >= 2 || (windows.length === 1 && (subjects.length === 2 || Boolean(months))));
+  return { route: "crm_performance_compare", subjects, windows: valid ? windows : [] };
+}
+
 function classifyAssistantQuery({ text = "", mode = "auto", now = new Date(), previousContext = null } = {}) {
   const safeMode = MODES.includes(mode) ? mode : "auto";
   const pf = splitForcePrefix(text);
@@ -520,6 +643,25 @@ function classifyAssistantQuery({ text = "", mode = "auto", now = new Date(), pr
     return { route: "unit_search", job: "find_units", market: forced.market, exclusions: forced.exclusions };
   }
 
+  if (safeMode === "auto" || safeMode === "reports") {
+    const performance = ownerLeadActivity(q, now) || ownerPerformance(q, now);
+    if (performance) return performance;
+  }
+
+  const periodQuestion = q.replace(/^(?:طب|طيب|and|what about)\s+/, "").replace(/[؟?!.,]+$/, "").trim();
+  if ((safeMode === "auto" || safeMode === "reports") && previousContext?.job === "deals_report" &&
+      !previousContext.market && !previousContext.areaQuery && !previousContext.brokerQuery &&
+      /^(?:closed deals by broker|الصفقات المقفوله لكل بروكر)$/.test(periodQuestion)) {
+    return { route: "crm_team", teamQuery: "", windowInfo: previousContext.window || null, rankDeals: true };
+  }
+  if ((safeMode === "auto" || safeMode === "reports") && previousContext?.job === "deals_report" &&
+      /^(?:الشهر (?:ده|اللي فات)|الاسبوع (?:ده|اللي فات)|(?:this|last) (?:month|week)|(?:اخر|last)\s+\d+\s+(?:ايام|يوم|days?))$/.test(periodQuestion)) {
+    return {
+      route: "crm_deals", job: "deals_report", windowInfo: extractTimeWindow(periodQuestion, now),
+      market: previousContext.market, brokerRole: previousContext.brokerRole, brokerQuery: previousContext.brokerQuery,
+      areaQuery: previousContext.areaQuery, closedOnly: previousContext.closedOnly === true
+    };
+  }
   const followup = detectFollowup(q);
   if (followup) {
     if (!previousContext || typeof previousContext !== "object" || !previousContext.job) {

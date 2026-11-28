@@ -267,6 +267,7 @@
       "planCopy": ["l", "broker", "planIdOrYears", "params"],
       "flyerModel": ["l", "params"],
       "cleanSummary": ["text"],
+      "contactLines": ["broker", "lang"],
       "TYPE_LABELS": "Object",
       "FINISHING_LABELS": "Object",
       "FURNISHING_LABELS": "Object",
@@ -385,6 +386,7 @@
       "requestSummary": ["f", "lang"],
       "card": ["lead", "params"],
       "timelineLine": ["ev", "lang"],
+      "routingExplanation": ["d", "lang"],
       "whoHint": ["lead", "lang", "now"]
     },
     "domain/leadImport.js": {
@@ -793,7 +795,8 @@
     "domain/urgency.js": {
       "URGENCY": "Object",
       "roleGroup": ["role"],
-      "buildPriorities": ["params"]
+      "buildPriorities": ["params"],
+      "mineItems": ["params"]
     },
     "domain/vocabulary.js": {
       "TYPE_TERMS": "Object",
@@ -1852,6 +1855,15 @@
       "datesLine": ["dates", "lang"],
       "unanswered": ["pool", "manager", "params"]
     },
+    "services/assistantEvidence.js": {
+      "totals": ["pool", "actor", "filter"],
+      "page": ["pool", "actor", "filter", "offset"],
+      "RESPONSE_FROM": "String",
+      "RESPONSE_BROKER": "String",
+      "RESPONSE_AT": "String",
+      "RESPONSE_MINS": "String",
+      "RESPONSE_COHORT": "String"
+    },
     "services/assistantQuery.js": {
       "query": ["pool", "params"],
       "withAvatars": ["pool", "actor", "answer"]
@@ -2316,6 +2328,7 @@
       "findByPhone": ["pool", "actor", "raw"],
       "listLeads": ["pool", "actor", "f", "params"],
       "countTabs": ["pool", "actor", "f", "tabs", "params"],
+      "queueByBroker": ["pool", "actor", "f", "params"],
       "timeline": ["pool", "actor", "key", "params"],
       "releaseBrokerLeads": ["pool", "agencyId", "brokerId", "params"]
     },
@@ -2403,6 +2416,7 @@
       "SOURCES": "Array",
       "conditions": ["viewer", "f", "now"],
       "list": ["pool", "viewer", "f", "params"],
+      "opens": ["pool", "viewer", "tokenHash", "params"],
       "withLeadRights": ["pool", "viewer", "r"],
       "summary": ["pool", "viewer", "params"]
     },
@@ -3248,6 +3262,82 @@
       "resultItem": ["l", "lang", "params"],
       "factList": ["l", "lang", "params"],
       "statusForm": ["code", "en", "csrf", "back"]
+    },
+    "domain/adWarnings.js": {
+      "scan": ["text", "params"],
+      "segments": ["text", "warnings"],
+      "label": ["kind", "lang"],
+      "hint": ["kind", "lang"],
+      "latinDigits": ["s"],
+      "KINDS": "Array"
+    },
+    "services/compoundAds.js": {
+      "FIELDS": "Array",
+      "MAX": "Object",
+      "FILTERS": "Array",
+      "AGENCY_FILTERS": "Array",
+      "parseHashtags": ["input"],
+      "readInput": ["input"],
+      "warningsFor": ["text"],
+      "list": ["pool", "params"],
+      "agencyList": ["pool", "agencyId", "params"],
+      "libraryText": ["pool", "placeId"],
+      "saveLibrary": ["pool", "broker", "placeId", "input"],
+      "agencyText": ["pool", "agencyId", "placeId"],
+      "resolve": ["pool", "agencyId", "placeId"],
+      "saveAgency": ["pool", "broker", "placeId", "input"],
+      "resetAgency": ["pool", "broker", "placeId"],
+      "pendingFor": ["pool", "placeId"],
+      "adopt": ["pool", "broker", "placeId", "agencyId"],
+      "adoptedAfterEdit": ["pool", "broker", "placeId", "agencyId", "version"],
+      "dismiss": ["pool", "broker", "placeId", "agencyId"],
+      "pendingCount": ["pool"]
+    },
+    "web/routes/compoundAds.js": {
+      "register": ["web", "params"]
+    },
+    "web/views/adWarnings.js": {
+      "marked": ["text", "warnings"],
+      "warningsBox": ["lang", "byField", "texts", "names", "params"]
+    },
+    "domain/adText.js": {
+      "PLATFORMS": "Object",
+      "PLATFORM_KEYS": "Array",
+      "LANGS": "Array",
+      "PRICE_MODES": "Array",
+      "CONTACTS": "Array",
+      "DEFAULT_BLOCKS": "Array",
+      "TITLE_MAX": "Number",
+      "hooksFor": ["l", "signals"],
+      "buildAd": ["l", "ctx", "input"],
+      "normalizeOptions": ["input"],
+      "privateValues": ["l"]
+    },
+    "lib/watermark.js": {
+      "POSITIONS": "Array",
+      "SIZES": "Object",
+      "FITS": "Object",
+      "logoStyle": ["settings"],
+      "adPhoto": ["photo", "params"],
+      "logoFor": ["url", "params"],
+      "clearLogos": []
+    },
+    "web/routes/ads.js": {
+      "register": ["web", "params"],
+      "WEB_EVENTS": "Set"
+    },
+    "services/adSettings.js": {
+      "TEXTS": "Object",
+      "FIXED_BLOCKS": "Array",
+      "get": ["pool", "agencyId"],
+      "blocksOf": ["settings"],
+      "readLogo": ["input"],
+      "readStyle": ["input"],
+      "saveLogo": ["pool", "broker", "input"],
+      "saveStyle": ["pool", "broker", "input"]
+    },
+    "web/routes/adsPage.js": {
+      "register": ["web", "params"]
     }
   },
   "invariant_variable_names": {

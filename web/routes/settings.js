@@ -81,7 +81,7 @@ function ownerAlertsCard(lang, settings, { signupOpen = false } = {}) {
   ];
   return html`<form method="post" action="/app/settings/owner-alerts" class="card stack" id="owner-alerts" data-owner-alerts>
   <h2>📣 ${L(lang, "تنبيهات ليا", "Alerts to me")}</h2>
-  <p class="muted">${L(lang, "اختار التنبيهات اللي توصلك عن التطبيق نفسه (تليجرام والإشعارات).", "Choose which alerts about the app itself reach you (Telegram and notifications).")}</p>
+  <p class="muted">${L(lang, "اختار التنبيهات اللي توصلك عن التطبيق نفسه (تيليجرام والإشعارات).", "Choose which alerts about the app itself reach you (Telegram and notifications).")}</p>
   ${allOff ? html`<p class="notice bad" role="alert" data-owner-alerts-warning>⚠️ ${L(lang, "كل التنبيهات مقفولة. مش هيوصلك أي حاجة، حتى لو التطبيق وقع.", "Every alert is off. You will hear nothing, even if the app breaks.")}</p>` : ""}
   <label>${L(lang, "ابعتلي", "Send me")} <select name="minSeverity">${minOpts.map(([v, text]) => html`<option value="${v}"${settings.minSeverity === v ? html` selected` : ""}>${text}</option>`)}</select></label>
   ${OwnerAlerts.CATEGORIES.map((c) => switchField({ name: `on_${c.id}`, value: "1", send0: true, on: !settings.off.includes(c.id), lang, id: `oa-${c.id}`, label: html`${c[lang === "en" ? "en" : "ar"]} <span class="sev sev-${c.severity}">${OwnerAlerts.SEVERITY_LABELS[c.severity][en]}</span>` }))}
@@ -227,7 +227,7 @@ ${!dataEntry ? html`<form class="card row" id="client-language" method="post" ac
   <div class="fbody">
   <p class="muted">${L(
     lang,
-    "التنبيه بيوصل على القناة اللي اخترتها. لو تليجرام مش متوصل أو فشل، بيوصل على الموقع أو التطبيق. وكله بيتسجل في 🔔.",
+    "التنبيه بيوصل على القناة اللي اخترتها. لو تيليجرام مش متوصل أو فشل، بيوصل على الموقع أو التطبيق. وكله بيتسجل في 🔔.",
     "Each alert comes on the channel you choose. When Telegram is not linked or fails, it comes on the website or the app. All of them are kept in 🔔."
   )}</p>
   ${kinds.map((k) => notifyRow(k, policy, broker, lang, tgOn))}
@@ -248,7 +248,7 @@ ${crm ? ownerAlertsCard(lang, await OwnerAlerts.get(pool), { signupOpen: await r
 ${appearanceCard(lang)}
 ${dataEntry ? "" : html`<form method="post" action="/app/settings/quiet-line" class="card stack" id="quiet-line" data-savebar data-savebar-text="${L(lang, "في تغييرات لسه ما اتحفظتش", "Unsaved changes")}" data-savebar-save="${L(lang, "حفظ", "Save")}" data-savebar-discard="${L(lang, "تراجع", "Discard")}" data-savebar-leave="${L(lang, "في تغييرات ما اتحفظتش. تسيب الصفحة وتضيعها؟", "You have unsaved changes. Leave and lose them?")}" data-savebar-name="${L(lang, "سطر الـ 60 يوم", "60-day line")}">
   <h2>⏳ ${L(lang, "سطر «بقالك 60 يوم مكلمتوش»", "The \"60 days since you spoke\" line")}</h2>
-  <label class="check"><input type="checkbox" name="on" value="1"${broker.quiet_line !== false ? html` checked` : ""}> ${L(lang, "في تنبيه الوحدات المناسبة، قولي لو العميل بقاله 60 يوم أو أكتر من غير مكالمة", "In match alerts, tell me when I haven't spoken to the client for 60 days or more")}</label>
+  <label class="check"><input type="checkbox" name="on" value="1"${broker.quiet_line !== false ? html` checked` : ""}> ${L(lang, "في تنبيه الوحدات المناسبة، قولي لو الليد بقاله 60 يوم أو أكتر من غير مكالمة", "In match alerts, tell me when I haven't spoken to the client for 60 days or more")}</label>
   <button type="submit" class="secondary">${L(lang, "حفظ", "Save")}</button>
 </form>`}
 ${passkeySection({ enabled: await Passkeys.isEnabled(pool, broker), keys: await Passkeys.list(pool, broker), lang, notice: passkeyNotice ? L(lang, ...passkeyNotice) : null })}

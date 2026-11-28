@@ -123,7 +123,7 @@ function register(web, { pool, page, assets }) {
     if (!raw) return null;
     const ref = Card.parseRef(raw);
     const lead = ref ? await Leads.getLead(pool, broker, ref) : null;
-    if (!lead) return L10n(lang, `⛔ كود العميل ${raw} مش موجود عندك. اكتبه زي L-0042 أو سيبه فاضي.`, `⛔ Lead code ${raw} wasn't found in your clients. Write it like L-0042 or leave it empty.`);
+    if (!lead) return L10n(lang, `⛔ كود الليد ${raw} مش موجود عندك. اكتبه زي L-0042 أو سيبه فاضي.`, `⛔ Lead code ${raw} wasn't found in your clients. Write it like L-0042 or leave it empty.`);
     listing.details.owner_lead = Card.refLabel(ref);
     return null;
   };

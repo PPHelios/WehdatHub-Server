@@ -292,7 +292,7 @@ function internalLines(l, lang = "ar") {
   return [
     d.owner_name && `👤 ${en ? "Owner" : "المالك"}: ${d.owner_name}`,
     d.owner_phone && `📞 ${en ? "Owner phone" : "تليفون المالك"}: ${d.owner_phone}`,
-    d.owner_lead && `🔗 ${en ? "Owner is client" : "المالك عميل"} ${d.owner_lead}`,
+    d.owner_lead && `🔗 ${en ? "Owner is client" : "المالك ليد"} ${d.owner_lead}`,
     d.commission && `💼 ${en ? "Commission" : "العمولة"}: ${d.commission}`,
     d.co_broker && `🤝 ${en ? "Co-broker" : "بروكر مشارك"}: ${d.co_broker}`,
     d.unit_no && `🔢 ${en ? "Unit no." : "رقم الوحدة"}: ${d.unit_no}`,
@@ -586,6 +586,7 @@ module.exports = {
   planCopy,
   flyerModel,
   cleanSummary,
+  contactLines,
   TYPE_LABELS,
   FINISHING_LABELS,
   FURNISHING_LABELS,

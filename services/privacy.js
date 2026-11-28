@@ -186,8 +186,8 @@ async function retentionSweep(pool, { now = new Date(), batch = BATCH } = {}) {
       const r = await Notifications.notifyBroker(pool, m, {
         kind: "manager_alert",
         dedupeKey: `retention:${day}`,
-        title: en ? `🔒 ${n} clients will be erased within 30 days (no activity for 18 months)` : `🔒 ${n} عميل هيتمسحوا خلال 30 يوم (مفيش نشاط من 18 شهر)`,
-        body: en ? "Any activity (a call, a note, a follow-up) keeps a client." : "أي نشاط (مكالمة، ملاحظة، متابعة) بيحافظ على العميل.",
+        title: en ? `🔒 ${n} clients will be erased within 30 days (no activity for 18 months)` : `🔒 ${n} ليد هيتمسحوا خلال 30 يوم (مفيش نشاط من 18 شهر)`,
+        body: en ? "Any activity (a call, a note, a follow-up) keeps a client." : "أي نشاط (مكالمة، ملاحظة، متابعة) بيحافظ على الليد.",
         url: "/app/leads?tab=all",
         now
       });

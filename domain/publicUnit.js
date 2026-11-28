@@ -52,7 +52,7 @@ function toPublicUnit(listing, { agency = {}, broker = null, images = [], lang =
     plans: listing.status === "active" ? ClientPlans.clientPlans(listing, lang) : [],
     project: project ? publicProject(project, materials, lang) : null,
     og: {
-      title: [headline.replace(/^🏠\s*/, ""), price].filter(Boolean).join(" · "),
+      title: [headline.replace(/^🏠\s*/, ""), price, String(agency.name || "").trim()].filter(Boolean).join(" · "),
       description: compact,
       image: imgs[0] || null
     }

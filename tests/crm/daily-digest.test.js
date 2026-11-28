@@ -62,8 +62,8 @@ test("the brief lists today's viewings and calls, overdue, hot and uncontacted c
   expect(n.body).toMatch(/معاينات النهارده \(1\)[\s\S]*L-0001 Sara · HP-9/);
   expect(n.body).toMatch(/مكالمات النهارده \(1\)[\s\S]*L-0002 Omar/);
   expect(n.body).toMatch(/متأخرة \(1\)[\s\S]*L-0003 Mona/);
-  expect(n.body).toMatch(/عملاء مهتمين جداً[\s\S]*Mona/);
-  expect(n.body).toMatch(/1 عملاء جداد لسه محدش كلمهم/);
+  expect(n.body).toMatch(/ليدز مهتمين جداً[\s\S]*Mona/);
+  expect(n.body).toMatch(/1 ليد جديد لسه محدش كلمهم/);
   expect(n.body).not.toMatch(/Colleague Client/);
   const tg = h.TG.outbox.filter((m) => m.method === "sendMessage" && m.chatId === String(h.TG_IDS.broker)).pop();
   expect(JSON.stringify(tg.keyboard)).toContain("ld:fulist");

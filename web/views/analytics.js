@@ -66,11 +66,11 @@ function funnelSection(market, own, lang, { title = null, picker = "" } = {}) {
   const months = [...new Set([...own.map((o) => o.month), ...market.map((m) => m.month)])].sort().slice(-6);
   const ownBy = new Map(own.map((o) => [o.month, o]));
   const rateCell = (row, k) => (row && row.rates && row.rates[k] !== null && row.rates[k] !== undefined ? `${num(row.rates[k], 1)}%` : "—");
-  return html`<section class="card" id="an-funnel"><h2>${L(lang, "مقارنة مسار العملاء", "Lead funnel benchmark")}</h2>
+  return html`<section class="card" id="an-funnel"><h2>${L(lang, "مقارنة مسار الليدز", "Lead funnel benchmark")}</h2>
   <p class="muted">${L(lang, "الشركة قصاد وسيط السوق. الوسيط مش بيظهر غير لما يكون فيه شركات كفاية.", "The agency against the market median. The median shows only when enough agencies stand behind it.")}</p>
   ${picker}
   <h3>${title || L(lang, "شركتك", "Your agency")}</h3>
-  ${wrap(months.length ? html`<div class="scroll"><table><thead><tr><th>${L(lang, "الشهر", "Month")}</th><th></th><th>${L(lang, "عملاء", "Leads")}</th>${RATES.map(([, ar, en]) => html`<th>${L(lang, ar, en)}</th>`)}<th>${L(lang, "دقايق لأول رد", "Minutes to first reply")}</th></tr></thead>
+  ${wrap(months.length ? html`<div class="scroll"><table><thead><tr><th>${L(lang, "الشهر", "Month")}</th><th></th><th>${L(lang, "ليدز", "Leads")}</th>${RATES.map(([, ar, en]) => html`<th>${L(lang, ar, en)}</th>`)}<th>${L(lang, "دقايق لأول رد", "Minutes to first reply")}</th></tr></thead>
   <tbody>${months.map((mo) => {
     const o = ownBy.get(mo);
     const m = byMonth.get(mo);
@@ -95,7 +95,7 @@ function ownerTab(data, st, lang, csrf) {
   <p class="row">${["market_daily", "funnel_monthly", "search_daily"].map((k) => html`<a class="btn secondary small" href="/app/owner/analytics/${k}.csv" data-csv="${k}">⬇ CSV · ${k}</a>`)}</p>
 </section>
 <section class="card" id="an-switches"><h2>${L(lang, "مين يشوف التحليلات", "Who sees analytics")}</h2>
-  <p class="muted">${L(lang, "لما تفتحها لشركة، مديرينها بس (مش البروكرز) بيشوفوا صفحة «السوق» بمسار عملائهم جنب وسيط السوق.", "When on for an agency, only its managers (not brokers) see the Market page with their own funnel next to the market median.")}</p>
+  <p class="muted">${L(lang, "لما تفتحها لشركة، مديرينها بس (مش البروكرز) بيشوفوا صفحة «السوق» بمسار الليدز بتوعهم جنب وسيط السوق.", "When on for an agency, only its managers (not brokers) see the Market page with their own funnel next to the market median.")}</p>
   <table><tbody>${data.agencies.map((a) => html`<tr data-agency-switch="${a.id}"><td>${a.name}</td><td>${a.analytics_enabled ? "✅" : "—"}</td><td><form method="post" action="/app/owner/agencies/${a.id}/analytics"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="from" value="tab"><input type="hidden" name="on" value="${a.analytics_enabled ? "0" : "1"}"><button type="submit" class="secondary small">${a.analytics_enabled ? L(lang, "اقفل", "Turn off") : L(lang, "افتح", "Turn on")}</button></form></td></tr>`)}</tbody></table>
 </section>
 ${funnelSection(data.marketFunnel, data.agencyFunnel, lang, { title: picked ? picked.name : null, picker })}
@@ -105,7 +105,7 @@ ${reports(data.reports, lang)}`;
 /** The agency's page (/app/market): own funnel beside the market median, then the market reports for its places. */
 function agencyPage(data, lang) {
   return html`<h1>📈 ${L(lang, "السوق", "Market")}</h1>
-<p class="muted">${L(lang, "أرقام مجمّعة ومجهولة من السوق، ومسار عملاء شركتك جنب الوسيط. بتتحدث كل ليلة.", "Anonymous aggregate market numbers, and your own lead funnel next to the median. Updated every night.")}</p>
+<p class="muted">${L(lang, "أرقام مجمّعة ومجهولة من السوق، ومسار ليدز شركتك جنب الوسيط. بتتحدث كل ليلة.", "Anonymous aggregate market numbers, and your own lead funnel next to the median. Updated every night.")}</p>
 ${funnelSection(data.marketFunnel, data.agencyFunnel, lang)}
 ${data.placesN ? reports(data.reports, lang) : html`<section class="card"><p class="muted">${L(lang, "هتظهر تقارير السوق للمناطق اللي عندك فيها وحدات لما تضيف وحدات بمنطقة معروفة.", "Market reports appear for the places where you have units, once you add units in a known place.")}</p></section>`}`;
 }

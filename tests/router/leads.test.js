@@ -21,7 +21,7 @@ afterAll(closeHarness);
 const to = (who, replies) => replies.filter((r) => r.to === h.BROKERS[who].phone);
 const ids = (r) => (r.buttons || []).map((b) => b.id).concat((r.sections || []).flatMap((s) => s.rows.map((x) => x.id)));
 // A lead card is followed by its own "Add update" prompt (one button); the card is the message under test.
-const ADD_UPDATE_PROMPT = /^📝 (تحديث للعميل|Add an update)[?؟]$/;
+const ADD_UPDATE_PROMPT = /^📝 (تحديث للليد|Add an update)[?؟]$/;
 const one = (who, replies) => {
   const mine = to(who, replies).filter((m) => !ADD_UPDATE_PROMPT.test(m.text || ""));
   expect(mine).toHaveLength(1);
@@ -131,7 +131,7 @@ describe("«ليد» / lead intake (rules only for text, confirm before saving)"
     expect(pick.text).not.toContain("0101 234 5678");
 
     const ask = one("colleague", await h.text("colleague", "ليد أحمد عايز شقة"));
-    expect(ask.text).toMatch(/رقم العميل/);
+    expect(ask.text).toMatch(/رقم الليد/);
     const confirm = one("colleague", await h.text("colleague", "رقمه 01212345678"));
     expect(confirm.text).toContain("0121 234 5678");
     expect(h.AI.calls).toHaveLength(0);

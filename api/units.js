@@ -26,7 +26,7 @@ const STATUSES = ["active", "sold", "archived"];
 const MAX_LIMIT = 50;
 const COLS = `listings.id, listings.code, listings.status, listings.title, listings.property_type, listings.listing_type, listings.price_value,
   listings.price_display, listings.details, listings.area_value, listings.bedrooms, listings.bathrooms, listings.compound, listings.district, listings.city,
-  listings.finishing, listings.furnishing, listings.floor_level, listings.is_ready, listings.delivery_year, listings.delivery_quarter,
+  listings.finishing, listings.furnishing, listings.floor_level, listings.feature_keys, listings.is_ready, listings.delivery_year, listings.delivery_quarter,
   listings.down_payment_value, listings.installment_years, listings.installment_value, listings.confirmed_at, listings.updated_at, listings.created_at,
   listings.broker_id, ${PHASE_NAME_COLS}`;
 
@@ -59,6 +59,7 @@ function unitView(r) {
     finishing: r.finishing,
     furnishing: r.furnishing,
     floor: r.floor_level,
+    features: r.feature_keys || [],
     isReady: r.is_ready,
     delivery: r.delivery_year ? { year: r.delivery_year, quarter: r.delivery_quarter } : null,
     downPayment: r.down_payment_value === null ? null : Number(r.down_payment_value),

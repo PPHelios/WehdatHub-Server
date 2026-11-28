@@ -117,7 +117,7 @@ async function opsFor(pool, person, now) {
 function opsSection(person, ops) {
   if (!ops) return [];
   const lines = [];
-  if (ops.unassigned) lines.push(L(person, `📥 عملاء مفيش بروكر ماسكهم: ${ops.unassigned}`, `📥 Leads with no broker: ${ops.unassigned}`));
+  if (ops.unassigned) lines.push(L(person, `📥 ليدز مفيش بروكر ماسكهم: ${ops.unassigned}`, `📥 Leads with no broker: ${ops.unassigned}`));
   if (ops.uncontactedOld) lines.push(L(person, `⏰ محدش كلمهم من أكتر من 24 ساعة: ${ops.uncontactedOld}`, `⏰ Not contacted for over 24 hours: ${ops.uncontactedOld}`));
   if (ops.overdue) lines.push(L(person, `⚠️ متابعات متأخرة: ${ops.overdue}`, `⚠️ Overdue follow-ups: ${ops.overdue}`));
   if (!lines.length) return [];
@@ -136,9 +136,9 @@ function briefMessage(broker, data) {
     section(L(broker, `🏠 معاينات النهارده (${data.viewings.length})`, `🏠 Viewings today (${data.viewings.length})`), data.viewings, (l) => `• ${time(l.next_follow_up_at, broker)} · ${who(l)}${l.unit_code ? ` · ${l.unit_code}` : ""}`),
     section(L(broker, `📞 مكالمات النهارده (${data.calls.length})`, `📞 Calls today (${data.calls.length})`), data.calls, (l) => `• ${time(l.next_follow_up_at, broker)} · ${who(l)}`),
     section(L(broker, `⚠️ متأخرة (${data.overdue.length})`, `⚠️ Overdue (${data.overdue.length})`), data.overdue, (l) => `• ${who(l)}`),
-    section(L(broker, `✨ وحدات جديدة مناسبة لعملائك`, `✨ New matches for your clients`), data.matches, (m) => `• ${who(m)}: ${m.n} ${L(broker, m.n === 1 ? "وحدة" : "وحدات", m.n === 1 ? "unit" : "units")}`),
-    section(L(broker, `🔥 عملاء مهتمين جداً`, `🔥 Hot clients`), data.hot, (l) => `• ${who(l)}`),
-    data.uncontacted ? [L(broker, `🆕 ${data.uncontacted} عملاء جداد لسه محدش كلمهم`, `🆕 ${data.uncontacted} new clients not contacted yet`)] : [],
+    section(L(broker, `✨ وحدات جديدة مناسبة لليدز بتوعك`, `✨ New matches for your clients`), data.matches, (m) => `• ${who(m)}: ${m.n} ${L(broker, m.n === 1 ? "وحدة" : "وحدات", m.n === 1 ? "unit" : "units")}`),
+    section(L(broker, `🔥 ليدز مهتمين جداً`, `🔥 Hot clients`), data.hot, (l) => `• ${who(l)}`),
+    data.uncontacted ? [L(broker, `🆕 ${data.uncontacted} ليد جديد لسه محدش كلمهم`, `🆕 ${data.uncontacted} new clients not contacted yet`)] : [],
     section(L(broker, `💸 عمولات متأخرة عند المطورين`, `💸 Overdue developer commissions`), data.commissions?.overdue || [], (c) => `• D-${String(c.deal_ref).padStart(4, "0")} ${c.unit_code || ""} · ${c.developer_name || "—"} · ${money(c.outstanding, broker)} · ${L(broker, `متأخرة ${c.days} يوم`, `${c.days} days late`)}`),
     section(L(broker, `📝 تسجيل عملاء هيخلص`, `📝 Client registrations about to lapse`), data.commissions?.registrations || [], (c) => `• D-${String(c.deal_ref).padStart(4, "0")} ${c.unit_code || ""} · ${c.developer_name || "—"} · ${L(broker, `فاضل ${c.days_left} يوم`, `${c.days_left} days left`)}`)
   ].filter((p) => p.length);
@@ -151,7 +151,7 @@ function briefMessage(broker, data) {
   const followUps = data.viewings.length + data.calls.length + data.overdue.length;
   const buttons = [];
   if (followUps) buttons.push({ id: "ld:fulist", title: L(broker, "📅 متابعاتي", "📅 My follow-ups") });
-  buttons.push({ id: "ld:mylist", title: L(broker, "👥 عملائي", "👥 My clients") });
+  buttons.push({ id: "ld:mylist", title: L(broker, "👥 الليدز بتوعي", "👥 My clients") });
   return {
     title: L(broker, `☀️ صباح الخير${first ? ` يا ${first}` : ""}! يومك:`, `☀️ Good morning${first ? `, ${first}` : ""}! Your day:`),
     body: parts.map((p) => p.join("\n")).join("\n\n"),
@@ -258,7 +258,7 @@ function digestMessage(manager, d) {
   if (!d.newLeads && !d.uncontacted && !d.flagged && !Object.keys(d.stageMoves).length && !d.deals) return null;
   const lines = [];
   const src = d.sources.slice(0, 3).map(([s, n]) => `${s === "—" ? L(manager, "بدون مصدر", "no source") : Stages.sourceLabel(s, lg) || s} ${n}`).join(" · ");
-  lines.push(L(manager, `🆕 عملاء جداد النهارده: ${d.newLeads}`, `🆕 New leads today: ${d.newLeads}`) + (d.newLeads && src ? ` (${src})` : ""));
+  lines.push(L(manager, `🆕 ليدز جديدة النهارده: ${d.newLeads}`, `🆕 New leads today: ${d.newLeads}`) + (d.newLeads && src ? ` (${src})` : ""));
   const owner = String(manager.role || "").toLowerCase() === "owner";
   if (d.unassigned && !owner) lines.push(L(manager, `   منهم ${d.unassigned} من غير بروكر`, `   ${d.unassigned} not assigned yet`));
   if (d.uncontacted) {

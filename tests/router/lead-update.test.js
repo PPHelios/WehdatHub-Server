@@ -66,7 +66,7 @@ test("two clients with the name → a list; picking one asks to confirm", async 
   const second = await lead("broker", "01112345678", "أحمد علي");
   h.AI.respond((c) => (c.operation === "lead_update" ? UPDATE({ follow_up: null, stage: null, note: null }) : null));
   const list = one("broker", await h.text("broker", "كلمت أحمد النهارده"));
-  expect(list.text).toMatch(/أنهي عميل/);
+  expect(list.text).toMatch(/أنهي ليد/);
   const rows = list.sections[0].rows;
   expect(rows).toHaveLength(2);
   // F16: phone last 4 and last contact tell them apart, on the list and on the confirm card.

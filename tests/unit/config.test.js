@@ -65,3 +65,11 @@ test("WHATSAPP_ENABLED: on when unset or empty, off for false/0/off/no; off, the
   expect(() => loadConfig(noWa)).toThrow(/WHATSAPP_APP_SECRET/);
   expect(loadConfig({ ...noWa, WHATSAPP_ENABLED: "false" }).whatsapp.enabled).toBe(false);
 });
+
+test("app push: a bad FIREBASE_SERVICE_ACCOUNT is flagged, and an escaped private key is normalised", () => {
+  expect(loadConfig({}).appPush).toEqual({ serviceAccount: null, unreadable: false });
+  expect(loadConfig({ FIREBASE_SERVICE_ACCOUNT: "{not json" }).appPush).toEqual({ serviceAccount: null, unreadable: true });
+  expect(loadConfig({ FIREBASE_SERVICE_ACCOUNT: JSON.stringify({ project_id: "p" }) }).appPush.unreadable).toBe(true);
+  const sa = loadConfig({ FIREBASE_SERVICE_ACCOUNT: JSON.stringify({ project_id: "p", client_email: "e@x", private_key: "-----A\\nB-----" }) }).appPush;
+  expect(sa).toEqual({ serviceAccount: { projectId: "p", clientEmail: "e@x", privateKey: "-----A\nB-----" }, unreadable: false });
+});

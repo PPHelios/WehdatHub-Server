@@ -42,8 +42,9 @@ function register(api, { pool }) {
     const brokerRole = req.query.brokerRole === "participant" ? "participant" : "closer";
     const market = ["resale", "primary", "unknown"].includes(req.query.market) ? req.query.market : null;
     const area = typeof req.query.area === "string" && req.query.area.trim() ? req.query.area.trim().slice(0, 80) : null;
-    const filterOpts = { status: req.query.status, from, to, brokerId, brokerRole, market, area };
-    const wantSummary = req.query.summary === "1" || Boolean(from || brokerId || market || area);
+    const closedOnly = req.query.closedOnly === "1";
+    const filterOpts = { status: req.query.status, closedOnly, from, to, brokerId, brokerRole, market, area };
+    const wantSummary = req.query.summary === "1" || Boolean(from || brokerId || market || area || closedOnly);
     const excludeCancelled = wantSummary && req.query.status !== "cancelled";
     const [list, totals, dealSummary] = await Promise.all([
       Deals.listDeals(pool, b, { ...filterOpts, excludeCancelled, offset: n * PAGE, report, week }),
@@ -191,6 +192,11 @@ function register(api, { pool }) {
       f.mine = true;
     }
     res.json(await OpenedLinks.list(pool, b, f));
+  });
+
+  api.get("/opened-links/:hash/opens", async (req, res) => {
+    const out = await OpenedLinks.opens(pool, req.session.broker, String(req.params.hash));
+    return out ? res.json(out) : res.status(404).json({ error: "not_found" });
   });
 }
 
