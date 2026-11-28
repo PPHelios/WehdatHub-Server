@@ -1853,6 +1853,15 @@
       "datesLine": ["dates", "lang"],
       "unanswered": ["pool", "manager", "params"]
     },
+    "services/assistantEvidence.js": {
+      "totals": ["pool", "actor", "filter"],
+      "page": ["pool", "actor", "filter", "offset"],
+      "RESPONSE_FROM": "String",
+      "RESPONSE_BROKER": "String",
+      "RESPONSE_AT": "String",
+      "RESPONSE_MINS": "String",
+      "RESPONSE_COHORT": "String"
+    },
     "services/assistantQuery.js": {
       "query": ["pool", "params"],
       "withAvatars": ["pool", "actor", "answer"]

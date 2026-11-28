@@ -25,7 +25,7 @@ const SOURCES = {
   response: { ...RESPONSE_ROWS, at: "l.created_at", where: `${RESPONSE_BROKER} IS NOT NULL AND ${RESPONSE_COHORT}` },
   response_activity: { ...RESPONSE_ROWS, at: RESPONSE_AT, where: `${RESPONSE_BROKER} IS NOT NULL` },
   deals: {
-    from: "deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id",
+    from: "deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id", // vis:exempt: queryParts adds Vis.leads("l")
     agency: "d.agency_id", broker: "d.closing_broker_id", at: "d.closed_at",
     where: "d.status IN ('signed', 'paid')",
     columns: "d.id, d.ref, d.unit_code AS name, d.closed_at AS at, d.status, d.price AS value, d.commission_total AS commission",
@@ -45,7 +45,7 @@ const SOURCES = {
     columns: "l.id, l.ref, l.name, l.created_at AS at", order: "at DESC, id DESC"
   },
   followed_up: {
-    from: "lead_events e JOIN leads l ON l.agency_id = e.agency_id AND l.id = e.lead_id",
+    from: "lead_events e JOIN leads l ON l.agency_id = e.agency_id AND l.id = e.lead_id", // vis:exempt: queryParts adds Vis.leads("l")
     agency: "e.agency_id", broker: "e.broker_id", at: "e.created_at",
     where: "e.kind = 'follow_up_done' AND e.undone_at IS NULL",
     columns: "e.id, l.ref, l.name, e.created_at AS at", order: "at DESC, id DESC"
