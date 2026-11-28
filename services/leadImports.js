@@ -159,7 +159,7 @@ async function notifyOnce(pool, broker, id, result, assigned, now) {
     await Notifications.notifyBroker(pool, m, {
       kind: "manager_alert",
       dedupeKey: `lead_import:${id}`,
-      title: L(m, `📥 ${broker.name || "—"} حمّل ${result.created} عميل جديد`, `📥 ${broker.name || "—"} imported ${result.created} new leads`),
+      title: L(m, `📥 ${broker.name || "—"} حمّل ${result.created} ليد جديد`, `📥 ${broker.name || "—"} imported ${result.created} new leads`),
       body: L(m, `اتحدّث: ${result.merged} · مع زملاء: ${result.colleague}`, `Updated: ${result.merged} · With colleagues: ${result.colleague}`),
       url: "/app/leads",
       now
@@ -172,8 +172,8 @@ async function notifyOnce(pool, broker, id, result, assigned, now) {
     await Notifications.notifyBroker(pool, b, {
       kind: "assignment",
       dedupeKey: `lead_import:${id}:${b.id}`,
-      title: L(b, `🧑‍💼 اتسلملك ${n} عميل جديد من ملف`, `🧑‍💼 ${n} new leads assigned to you from a file`),
-      body: L(b, "افتح عملائي عشان تبدأ تكلمهم.", "Open your leads to start calling them."),
+      title: L(b, `🧑‍💼 اتسلملك ${n} ليد جديد من ملف`, `🧑‍💼 ${n} new leads assigned to you from a file`),
+      body: L(b, "افتح الليدز بتوعك عشان تبدأ تكلمهم.", "Open your leads to start calling them."),
       url: "/app/leads",
       now
     });

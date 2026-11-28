@@ -58,7 +58,7 @@ function describe(row, lang) {
     case "team_role_change":
       return L(`غيّر دور لـ ${m.role || ""}`, `Changed a role to ${m.role || ""}`);
     case "portfolio_private":
-      return m.private ? L(`خلّى ${row.target_type === "lead" ? "عميل" : "وحدة"} خاص`, `Made a ${row.target_type} private`) : L(`رجّع ${row.target_type === "lead" ? "عميل" : "وحدة"} للفريق`, `Made a ${row.target_type} visible again`);
+      return m.private ? L(`خلّى ${row.target_type === "lead" ? "ليد" : "وحدة"} خاص`, `Made a ${row.target_type} private`) : L(`رجّع ${row.target_type === "lead" ? "ليد" : "وحدة"} للفريق`, `Made a ${row.target_type} visible again`);
     case "ai_usage_settings":
       return L(`غيّر حدود الذكاء: ${m.mode === "per_user" ? "حد لكل شخص" : "رصيد مشترك"}`, `Changed the AI limits: ${m.mode === "per_user" ? "a limit per person" : "one shared pool"}`);
     case "manager_can_edit_ai_settings":
@@ -66,7 +66,7 @@ function describe(row, lang) {
     case "brokers_edit_units":
       return m.allowed ? L("سمح للبروكرز يضيفوا ويعدلوا وحدات", "Let brokers add and edit units") : L("منع البروكرز من إضافة وتعديل الوحدات", "Stopped brokers adding and editing units");
     case "brokers_see_all_leads":
-      return m.allowed ? L("خلّى البروكرز يشوفوا كل العملاء", "Let brokers see all leads") : L("خلّى كل بروكر يشوف عملائه بس", "Made each broker see only their own leads");
+      return m.allowed ? L("خلّى البروكرز يشوفوا كل الليدز", "Let brokers see all leads") : L("خلّى كل بروكر يشوف الليدز بتاعته بس", "Made each broker see only their own leads");
     default:
       return readableAction(row.operation_type, lang);
   }
@@ -93,7 +93,7 @@ const WEB_POSTS = [
   [/^\/owner\/searches/, "راجع طلبات البحث", "Reviewed the search queue"],
   [/^\/catalogue\//, "غيّر في كتالوج المطورين", "Changed the developer catalogue"],
   [/^\/deals\//, "غيّر صفقة", "Changed a deal"],
-  [/^\/leads\//, "غيّر عميل", "Changed a lead"],
+  [/^\/leads\//, "غيّر ليد", "Changed a lead"],
   [/^\/units\//, "غيّر وحدة", "Changed a unit"],
   [/^\/import/, "حمّل بيانات", "Imported data"]
 ];

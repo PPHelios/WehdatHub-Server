@@ -43,7 +43,7 @@ const SECTIONS = [
     items: [
       ["ابعت «إضافة»، بعدين الصور، بعدين فويس أو رسالة بالتفاصيل (الكمبوند، المساحة، السعر، الغرف)، واكتب «تم». البوت يوريك فهم إيه وتأكد.", "Send \"add\", then the photos, then a voice note or a message with the details (compound, area, price, bedrooms), and send \"done\". The bot shows what it understood for you to confirm."],
       ["كل وحدة بتاخد كود قصير زي NH-V12 (حروف الشركة + نوع الوحدة + رقم). ابعت الكود في أي وقت يطلعلك الكارت.", "Every unit gets a short code like NH-V12 (agency letters + unit type + number). Send the code any time to get its card."],
-      ["وانت بتضيف وحدة، ابعت جهة اتصال المالك (Share contact) وهتتحط كاسم ورقم المالك في المراجعة، من غير ما يتعمل عميل. المالك بيتسجل كبروفايل مالك لما تحفظ.", "While adding a unit, share the owner's contact: it fills the owner's name and phone on the review, and no lead is created. The owner is saved as an owner profile when you save the unit."],
+      ["وانت بتضيف وحدة، ابعت جهة اتصال المالك (Share contact) وهتتحط كاسم ورقم المالك في المراجعة، من غير ما يتعمل ليد. المالك بيتسجل كبروفايل مالك لما تحفظ.", "While adding a unit, share the owner's contact: it fills the owner's name and phone on the review, and no lead is created. The owner is saved as an owner profile when you save the unit."],
       ["من الكارت: تعديل، تم البيع، أرشفة، لينك للعميل، بروشور.", "From the card: edit, mark sold, archive, a client link, a flyer."],
       ["لو وحدة متعدلتش ٢١ يوم، البوت يسألك «لسه متاحة؟». لو محدش رد لحد ٣٠ يوم بتتخفى من البحث (مش بتتمسح).", "If a unit hasn't changed for 21 days the bot asks \"still available?\". With no answer by day 30 it is hidden from search (never deleted)."],
       ["التحميل (شيت إكسيل، جروب، أو شات متصدّر بالصور) للمديرين بس، من الموقع: «الوحدات ← تحميل». قبل الحفظ بتشوف كل صف هيعمل إيه. القالب فيه أمثلة، والأعمدة الحمرا مطلوبة والرمادي اختياري.", "Importing (an Excel sheet, a group post, or an exported chat with photos) is for managers only, on the website under Units → Import. You see what every row will do before anything is saved. The template has samples: red columns are mandatory, grey ones optional."],
@@ -64,16 +64,16 @@ const SECTIONS = [
   {
     id: "clients",
     who: "leads",
-    title: ["👤 العملاء", "👤 Clients"],
+    title: ["👤 الليدز", "👤 Clients"],
     items: [
-      ["ابعت «ليد» ومعاه رسالة العميل أو فويس، أو حوّل رسالته، أو ابعت رقمه. البوت يعمل كارت العميل بعد ما تأكد.", "Send \"lead\" with the client's message or a voice note, forward their message, or send their number. The bot makes the client's card once you confirm."],
-      ["عملاء إعلانات فيسبوك: المدير يحمل ملف CSV من Meta Leads Center في «العملاء ← تحميل».", "Facebook ad leads: a manager uploads the Meta Leads Center CSV under \"Leads → Import\"."],
+      ["ابعت «ليد» ومعاه رسالة الليد أو فويس، أو حوّل رسالته، أو ابعت رقمه. البوت يعمل كارت الليد بعد ما تأكد.", "Send \"lead\" with the client's message or a voice note, forward their message, or send their number. The bot makes the client's card once you confirm."],
+      ["ليدز إعلانات فيسبوك: المدير يحمل ملف CSV من Meta Leads Center في «الليدز ← تحميل».", "Facebook ad leads: a manager uploads the Meta Leads Center CSV under \"Leads → Import\"."],
       ["أزرار الكارت: 📞 كلمته، 📅 متابعة، 🔄 المرحلة. كل مرحلة بتتسجل في التقارير.", "Card buttons: 📞 Called, 📅 Follow-up, 🔄 Stage. Every stage counts in the reports."],
-      ["محتاج مدير في عميل؟ من الكارت دوس 🔄 المرحلة واختار «🙋 محتاج مدير»، واكتب للمدير محتاج إيه (اختياري، أو ابعت من غير ملاحظة). المديرين بيتبلغوا فوراً.", "Need a manager on a client? From the card tap 🔄 Stage and choose \"🙋 Needs manager\", then write what you need (optional, or send it without a note). The managers are alerted straight away."],
+      ["محتاج مدير في ليد؟ من الكارت دوس 🔄 المرحلة واختار «🙋 محتاج مدير»، واكتب للمدير محتاج إيه (اختياري، أو ابعت من غير ملاحظة). المديرين بيتبلغوا فوراً.", "Need a manager on a client? From the card tap 🔄 Stage and choose \"🙋 Needs manager\", then write what you need (optional, or send it without a note). The managers are alerted straight away."],
       ["أو قول في فويس أو اكتب «محتاج المدير في ليد أحمد»، والبوت يعرضلك التأكيد قبل ما يحفظ.", "Or say or type \"I need my manager on Ahmed's lead\"; the bot shows you a confirmation before it saves."],
-      ["المدير بيشوف العميل في «محتاجين مدير»، وبيقدر يكتب رد اختياري ويعلّمه «اتعالج»، والبروكر بيوصله الرد.", "The manager sees it under \"Needs manager\", can write an optional reply and mark it handled; the broker gets the reply."],
-      ["عميل واحد ليه طلب مفتوح واحد بس؛ لو محتاج تاني، المدير الأول يعلّم اللي قبله اتعالج.", "A client has one open flag at a time; once the manager marks it handled, you can flag again."],
-      ["احفظ طلب العميل («طلب» + اللي عايزه) وأول ما تنزل وحدة تناسبه أو سعرها ينزل هتتبلغ.", "Save the client's request (\"request\" + what they want) and you hear as soon as a unit fits or drops its price."],
+      ["المدير بيشوف الليد في «محتاجين مدير»، وبيقدر يكتب رد اختياري ويعلّمه «اتعالج»، والبروكر بيوصله الرد.", "The manager sees it under \"Needs manager\", can write an optional reply and mark it handled; the broker gets the reply."],
+      ["ليد واحد ليه طلب مفتوح واحد بس؛ لو محتاج تاني، المدير الأول يعلّم اللي قبله اتعالج.", "A client has one open flag at a time; once the manager marks it handled, you can flag again."],
+      ["احفظ طلب الليد («طلب» + اللي عايزه) وأول ما تنزل وحدة تناسبه أو سعرها ينزل هتتبلغ.", "Save the client's request (\"request\" + what they want) and you hear as soon as a unit fits or drops its price."],
       ["«عملائي» و«متابعات» بيجيبولك قوايمك في أي وقت.", "\"leads\" and \"followups\" bring up your lists any time."]
     ]
   },
@@ -82,7 +82,7 @@ const SECTIONS = [
     who: "leads",
     title: ["⏰ رسايل اليوم", "⏰ Daily messages"],
     items: [
-      ["الصبح (٩–١٢): ملخص متابعاتك وعملائك الجداد.", "Morning (9–12): your follow-ups and new clients."],
+      ["الصبح (٩–١٢): ملخص متابعاتك والليدز بتوعك الجديدة.", "Morning (9–12): your follow-ups and new clients."],
       ["المسا (٧–١٠) للمديرين: ملخص يوم الشركة.", "Evening (7–10), managers: the agency's day."],
       ["من «الإعدادات» تختار القناة لكل نوع تنبيه وساعات الهدوء؛ التنبيهات اللي بتيجي وقت الهدوء بتتجمع في رسالة واحدة بعده.", "In Settings you pick the channel for each alert and your quiet hours; alerts during quiet hours arrive together in one message afterwards."]
     ]
@@ -92,7 +92,7 @@ const SECTIONS = [
     who: "crm",
     title: ["🛠️ لمالك التطبيق", "🛠️ For the app owner"],
     items: [
-      ["«متابعة التطبيق» و«اللوحة»: أرقام التطبيق كله (الشركات، الفلوس، الذكاء الاصطناعي، الأداء، جودة البحث، التشغيل). أرقام بس، من غير أسماء عملاء أو تليفونات.", "\"Tracking\" and \"Board\": numbers for the whole app (agencies, money, AI, performance, search quality, operations). Numbers only, no client names or phones."],
+      ["«متابعة التطبيق» و«اللوحة»: أرقام التطبيق كله (الشركات، الفلوس، الذكاء الاصطناعي، الأداء، جودة البحث، التشغيل). أرقام بس، من غير أسماء ليدز أو تليفونات.", "\"Tracking\" and \"Board\": numbers for the whole app (agencies, money, AI, performance, search quality, operations). Numbers only, no client names or phones."],
       ["تنبيهات التطبيق بتوصلك لو الأخطاء زادت فجأة، أو مكالمات الذكاء الاصطناعي بتفشل، أو شركة قربت تخلص رصيدها، أو دفعة مستنية أكتر من يوم. التنبيه الواحد مش بيتكرر قبل ٦ ساعات.", "App alerts reach you when errors jump, AI calls start failing, an agency nears the end of its credits, or a payment waits over a day. The same alert is not repeated within 6 hours."],
       ["الأرقام دي بتتظبط من إعدادات السيرفر: SYSTEM_ALERT_ERRORS_PER_HOUR وSYSTEM_ALERT_AI_FAIL_PCT وSYSTEM_ALERT_QUOTA_PCT وSYSTEM_ALERT_PAYMENT_HOURS وSYSTEM_ALERT_COOLDOWN_HOURS.", "The numbers are server settings: SYSTEM_ALERT_ERRORS_PER_HOUR, SYSTEM_ALERT_AI_FAIL_PCT, SYSTEM_ALERT_QUOTA_PCT, SYSTEM_ALERT_PAYMENT_HOURS and SYSTEM_ALERT_COOLDOWN_HOURS."]
     ]
@@ -103,8 +103,8 @@ const SECTIONS = [
     title: ["👥 للمديرين", "👥 For managers"],
     items: [
       ["«فريقي»: ضيف بروكر، اعمله لينك تيليجرام، أو أوقفه (عملاؤه بيرجعوا للمديرين).", "\"My team\": add a broker, make their Telegram link, or deactivate them (their clients come back to the managers)."],
-      ["«لوحة الشركة»: العملاء والصفقات والعمولة وترتيب البروكرز لآخر ٧ أو ٣٠ أو ٩٠ يوم.", "\"Agency dashboard\": leads, deals, commission and the broker leaderboard for the last 7, 30 or 90 days."],
-      ["حوّل عميل لبروكر: «حول L-0042 لـ سارة».", "Hand a client to a broker: \"assign L-0042 to Sara\"."],
+      ["«لوحة الشركة»: الليدز والصفقات والعمولة وترتيب البروكرز لآخر ٧ أو ٣٠ أو ٩٠ يوم.", "\"Agency dashboard\": leads, deals, commission and the broker leaderboard for the last 7, 30 or 90 days."],
+      ["حوّل ليد لبروكر: «حول L-0042 لـ سارة».", "Hand a client to a broker: \"assign L-0042 to Sara\"."],
       ["«سجل النشاط» (من القايمة): كل اللي اتعمل في الشركة لآخر ٩٠ يوم؛ طلبات البيانات الخاصة والتعديلات بتتسجل هنا.", "\"Activity log\" (in the menu): everything done in the agency for the last 90 days; requests for private details and edits are recorded there."],
       ["طلبات البيانات الخاصة بيرد عليها أي مدير؛ ولو مفيش مدير غير مالك الشركة، المالك هو اللي بيرد.", "Any manager can answer a private-details request; if the agency has no manager other than its owner, the owner answers."],
       ["مالك الشركة (أول حساب اتسجل للشركة): بيدير الخطة والدفع، وبيضيف أو بيشيل المديرين، وبيحدد هل البيانات الخاصة مفتوحة للكل أو للمديرين بس، وبيعلّم الوحدات الخاصة. وبيشوف كل اللي المديرين بيشوفوه.", "The agency owner (the first account of the agency): manages the plan and payments, adds or removes managers, chooses whether secret details are open to all brokers or to managers only, and marks units private. Sees everything the managers see."]
@@ -126,9 +126,9 @@ const SECTIONS = [
 const FAQ = [
   [["البحث بالصوت بيوقف لوحده؟", "Does voice search stop by itself?"], ["صوت التليفون بيوقف بعد سكتة. الذكاء بيسجّل لحد ما تضغط المايك تاني، فاضغط عشان يبدأ يدور.", "The phone's voice stops after a pause. The AI records until you tap the mic again, so tap it to start the search."]],
   [["إيه اللي بيحصل لو الرصيد خلص؟", "What happens when credits run out?"], ["المايك بيرجع يستخدم صوت التليفون، والبحث بالكتابة شغال زي ما هو.", "The mic falls back to your phone's voice, and typed search keeps working."]],
-  [["هل بياناتي بيشوفها حد من شركة تانية؟", "Can another agency see my data?"], ["لأ. كل شركة شايفة وحداتها وعملاءها بس.", "No. Every agency sees only its own units and clients."]],
+  [["هل بياناتي بيشوفها حد من شركة تانية؟", "Can another agency see my data?"], ["لأ. كل شركة شايفة وحداتها وليدزها بس.", "No. Every agency sees only its own units and clients."]],
   [["العميل بيشوف إيه لما أبعتله لينك وحدة؟", "What does a client see when I send a unit link?"], ["صفحة فيها الصور والتفاصيل ورقم تواصل الشركة، من غير أي بيانات داخلية. لو الوحدة اتباعت اللينك بيقول إنها مبقتش متاحة.", "A page with the photos, the details and the agency's contact number, with no internal data. If the unit is sold the link says it's no longer available."]],
-  [["العميل طلب يمسح بياناته؛ أعمل إيه؟", "A client asked us to delete their data. What do I do?"], ["المدير يفتح العميل على الموقع ويختار «مسح نهائي» ويكتب آخر ٤ أرقام من رقمه. وتقدر تصدّر بياناته الأول لو طلبها.", "A manager opens the client on the website, chooses \"Erase for good\" and types the last 4 digits of their number. You can export their data first if they ask for it."]],
+  [["الليد طلب يمسح بياناته؛ أعمل إيه؟", "A client asked us to delete their data. What do I do?"], ["المدير يفتح الليد على الموقع ويختار «مسح نهائي» ويكتب آخر ٤ أرقام من رقمه. وتقدر تصدّر بياناته الأول لو طلبها.", "A manager opens the client on the website, chooses \"Erase for good\" and types the last 4 digits of their number. You can export their data first if they ask for it."]],
   [["مين بيشوف البيانات الخاصة للوحدة؟", "Who sees a unit's private details?"], ["البروكر بتاع الوحدة والمديرين. أي بروكر تاني بيطلبها، والمدير بيرد، وكل طلب بيتسجل.", "The unit's broker and the managers. Any other broker asks, a manager answers, and every request is logged."]],
   [["المدير بيشوف الوحدات الخاصة بمالك الشركة؟", "Can managers see units the agency owner marked private?"], ["لأ. الوحدة الخاصة مخفية عن أي حد غير مالك الشركة، حتى المديرين.", "No. A private unit is hidden from everyone except the agency owner, managers included."]],
   [["البوت فهم غلط؛ أصلّحه إزاي؟", "The bot got something wrong. How do I fix it?"], ["قبل الحفظ دوس «✏️ تعديل». بعد الحفظ: «تعديل الكود السعر ٩٫٥ مليون» أو من الموقع.", "Before saving tap \"✏️ Edit\". After saving: \"edit CODE price 9.5M\" or use the website."]],
@@ -159,10 +159,10 @@ const CHAT_FAQ = [
 ];
 
 const LEADS_FAQ = [
-  [["ماذا يحدث لو سجلت رقم عميل موجود مسبقاً مع زميلي في الشركة؟", "What happens if I enter a client already with a colleague?"], ["يظهر لك تنبيه أصفر فوري بأن الرقم مسجل مع زميل. للحفاظ على سرية العمل وخصوصية الزملاء، لن تظهر لك بيانات العميل أو اسم زميلك، ويتم إخطار المدير للتنسيق بينكما.", "You get an immediate yellow alert that the client is already with a colleague. To protect teamwork and privacy, you won't see your colleague's name or client details, and the manager is notified to coordinate."]],
-  [["كم مدة التراجع المتاحة لو عدلت مرحلة عميل أو بياناته بالخطأ؟", "How long do I have to undo a change on a client?"], ["يمكنك التراجع الفوري عن أي إجراء (تغيير المرحلة، تسجيل مكالمة، موعد متابعة) خلال 10 دقائق كاملة عبر زر «↩️ تراجع» الأخضر في أعلى الصفحة.", "You can immediately undo any action (stage change, call log, follow-up date) within 10 full minutes using the green '↩️ Undo' button at the top of the page."]],
-  [["كيف يتم حساب وقت الرد على العميل خارج مواعيد العمل؟", "How is response time calculated outside working hours?"], ["عداد مهلة الرد يعمل فقط أثناء ساعات العمل الرسمية بتوقيت القاهرة (مثلاً من 9 صباحاً إلى 9 مساءً). لو ورد عميل في منتصف الليل، يبدأ العداد في التاسعة صباحاً.", "The response timer runs strictly during official working hours in Cairo time (e.g. 9:00 AM to 9:00 PM). If a lead arrives overnight, the timer begins at 9:00 AM."]],
-  [["إذا طلب العميل مسح بياناته نهائياً، كيف نتصرف؟", "What if a client asks us to delete their data?"] , ["يفتح المدير صفحة العميل ويختار «مسح نهائي» ويؤكد العملية. يتم حذف السجل بالكامل، وينبهك النظام تلقائياً إذا حاول أي زميل تسجيل نفس الرقم مستقبلاً.", "A manager opens the client page, chooses 'Erase for good', and confirms. The record is permanently deleted, and the system alerts your team if anyone tries to re-enter the same number later."]]
+  [["ماذا يحدث لو سجلت رقم ليد موجود مسبقاً مع زميلي في الشركة؟", "What happens if I enter a client already with a colleague?"], ["يظهر لك تنبيه أصفر فوري بأن الرقم مسجل مع زميل. للحفاظ على سرية العمل وخصوصية الزملاء، لن تظهر لك بيانات الليد أو اسم زميلك، ويتم إخطار المدير للتنسيق بينكما.", "You get an immediate yellow alert that the client is already with a colleague. To protect teamwork and privacy, you won't see your colleague's name or client details, and the manager is notified to coordinate."]],
+  [["كم مدة التراجع المتاحة لو عدلت مرحلة ليد أو بياناته بالخطأ؟", "How long do I have to undo a change on a client?"], ["يمكنك التراجع الفوري عن أي إجراء (تغيير المرحلة، تسجيل مكالمة، موعد متابعة) خلال 10 دقائق كاملة عبر زر «↩️ تراجع» الأخضر في أعلى الصفحة.", "You can immediately undo any action (stage change, call log, follow-up date) within 10 full minutes using the green '↩️ Undo' button at the top of the page."]],
+  [["كيف يتم حساب وقت الرد على الليد خارج مواعيد العمل؟", "How is response time calculated outside working hours?"], ["عداد مهلة الرد يعمل فقط أثناء ساعات العمل الرسمية بتوقيت القاهرة (مثلاً من 9 صباحاً إلى 9 مساءً). لو ورد ليد في منتصف الليل، يبدأ العداد في التاسعة صباحاً.", "The response timer runs strictly during official working hours in Cairo time (e.g. 9:00 AM to 9:00 PM). If a lead arrives overnight, the timer begins at 9:00 AM."]],
+  [["إذا طلب الليد مسح بياناته نهائياً، كيف نتصرف؟", "What if a client asks us to delete their data?"] , ["يفتح المدير صفحة الليد ويختار «مسح نهائي» ويؤكد العملية. يتم حذف السجل بالكامل، وينبهك النظام تلقائياً إذا حاول أي زميل تسجيل نفس الرقم مستقبلاً.", "A manager opens the client page, chooses 'Erase for good', and confirms. The record is permanently deleted, and the system alerts your team if anyone tries to re-enter the same number later."]]
 ];
 
 /** A command's words as <code> chips. */
@@ -351,7 +351,7 @@ function webGuideContent(lang, assets) {
 
   <h3>${T(lang, ["1. البحث باللغة الطبيعية والذكاء الاصطناعي", "1. Natural Language & AI Search"])}</h3>
   <ul>
-    <li>${T(lang, ["اكتب طلب العميل بأسلوبك الطبيعي (مثال: «شقة في التجمع تحت 9 مليون»).", "Type naturally like \"apartment in New Cairo under 9M\"."])}</li>
+    <li>${T(lang, ["اكتب طلب الليد بأسلوبك الطبيعي (مثال: «شقة في التجمع تحت 9 مليون»).", "Type naturally like \"apartment in New Cairo under 9M\"."])}</li>
     <li>${T(lang, ["يقوم الذكاء الاصطناعي بتحليل النص وعرض الشارة: «🤖 قرأها الذكاء الاصطناعي».", "AI parses query filters and displays the verified AI badge."])}</li>
   </ul>
   ${shot("guide/search-01-results.png", T(lang, ["شاشة نتائج البحث بالذكاء الاصطناعي وكروت الوحدات", "Search results screen with AI query parsing and unit cards"]))}
@@ -591,8 +591,8 @@ function leadsGuideContent(lang, assets) {
 </figure>`;
 
   return html`
-<nav class="card row" aria-label="${T(lang, ["محتويات دليل العملاء", "Lead Management Contents"])}">
-  <a href="#lead-create">➕ ${T(lang, ["تسجيل العميل", "Add Lead"])}</a>
+<nav class="card row" aria-label="${T(lang, ["محتويات دليل الليدز", "Lead Management Contents"])}">
+  <a href="#lead-create">➕ ${T(lang, ["تسجيل الليد", "Add Lead"])}</a>
   <a href="#lead-guard">🛡️ ${T(lang, ["تنبيه تعارض الزملاء", "Colleague Alert"])}</a>
   <a href="#lead-undo">↩️ ${T(lang, ["تراجع 10 دقائق", "10-Min Undo"])}</a>
   <a href="#lead-pod">👥 ${T(lang, ["متابعة فريق العمل", "Team Follow-Up"])}</a>
@@ -605,9 +605,9 @@ function leadsGuideContent(lang, assets) {
 
 <!-- القسم الأول: منظور البروكر ورئيس الفريق -->
 <section class="card" id="lead-create">
-  <h2>➕ ${T(lang, ["الجزء 1: تسجيل العميل الجديد وضبط رقم الهاتف تلقائياً", "Part 1: New Lead Registration & Automatic Phone Formatting"])}</h2>
+  <h2>➕ ${T(lang, ["الجزء 1: تسجيل الليد الجديد وضبط رقم الهاتف تلقائياً", "Part 1: New Lead Registration & Automatic Phone Formatting"])}</h2>
   <p>${T(lang, [
-    "يوفر WehdatHub طرقاً مرنة وسريعة لتسجيل العملاء الجدد: عبر استمارة الموقع، أو بمشاركة جهة الاتصال من تليفونك، أو بإرسال رسالة أو فويس نوت لبوت تيليجرام ليقوم بفهم طلب العميل وتفاصيله فوراً.",
+    "يوفر WehdatHub طرقاً مرنة وسريعة لتسجيل الليدز الجديدة: عبر استمارة الموقع، أو بمشاركة جهة الاتصال من تليفونك، أو بإرسال رسالة أو فويس نوت لبوت تيليجرام ليقوم بفهم طلب الليد وتفاصيله فوراً.",
     "WehdatHub supports flexible ways to register new clients: via the web form, sharing a contact from your phone, or sending a voice note or message to the Telegram bot."
   ])}</p>
 
@@ -615,39 +615,39 @@ function leadsGuideContent(lang, assets) {
     <strong>${T(lang, ["قواعد أرقام الهواتف وحماية البيانات:", "Phone Number & Data Rules:"])}</strong>
     <ul>
       <li>${T(lang, ["التعرف التلقائي على الأرقام: سواء كتبت الرقم بالأرقام العربية (٠١٠١٢٣٤٥٦٧٨) أو الإنجليزية (01012345678)، يضبطه النظام تلقائياً ليكون جاهزاً للاتصال المباشر ورسائل واتساب بنقرة واحدة.", "Automatic Digit Formatting: whether entered in Arabic or English digits, the phone number is formatted ready for instant calling and WhatsApp messaging."])}</li>
-      <li>${T(lang, ["حماية سرية العملاء: حسابات إدخال البيانات في الشركة مخصصة لإدخال الوحدات فقط، وممنوعة تماماً من رؤية قائمة العملاء للحفاظ على سرية بياناتك.", "Client Data Confidentiality: data entry accounts are restricted to property inventory and cannot view client contacts, keeping your customer data secure."])}</li>
+      <li>${T(lang, ["حماية سرية الليدز: حسابات إدخال البيانات في الشركة مخصصة لإدخال الوحدات فقط، وممنوعة تماماً من رؤية قائمة الليدز للحفاظ على سرية بياناتك.", "Client Data Confidentiality: data entry accounts are restricted to property inventory and cannot view client contacts, keeping your customer data secure."])}</li>
     </ul>
   </div>
-  ${shot("guide/lead-intake-01-create-normalize.png", T(lang, ["شاشة تسجيل العميل الجديد والضبط التلقائي لرقم الهاتف", "New lead registration and automatic phone formatting"]))}
+  ${shot("guide/lead-intake-01-create-normalize.png", T(lang, ["شاشة تسجيل الليد الجديد والضبط التلقائي لرقم الهاتف", "New lead registration and automatic phone formatting"]))}
 </section>
 
 <section class="card" id="lead-guard">
-  <h2>🛡️ ${T(lang, ["تنبيه تعارض الزملاء الذكي عند إدخال عميل مسجل مسبقاً", "Smart Colleague Duplicate Alert When Entering Existing Leads"])}</h2>
+  <h2>🛡️ ${T(lang, ["تنبيه تعارض الزملاء الذكي عند إدخال ليد مسجل مسبقاً", "Smart Colleague Duplicate Alert When Entering Existing Leads"])}</h2>
   <p>${T(lang, [
     "عندما تحاول إدخال رقم هاتف مسجل بالفعل مع زميل آخر في نفس الوكالة، ينبهك النظام فوراً لمنع التضارب وحماية خصوصية الجميع:",
     "When you enter a phone number already assigned to a colleague in your agency, the system alerts you immediately to keep work organized:"
   ])}</p>
 
   <ul>
-    <li>${T(lang, ["تنبيه فوري أثناء الكتابة: بمجرد كتابة الرقم يظهر تنبيه أصفر واضح: «👥 الرقم ده عميل مع زميل. لو حفظت، مديرك هيتبلّغ».", "Instant Alert While Typing: as soon as you type the number, a clear yellow notice warns: '👥 This client is with a colleague. If you save, your manager is alerted.'"])}</li>
-    <li>${T(lang, ["سرية تامة لبيانات الزميل والعميل: لحماية الخصوصية، لا يظهر لك اسم الزميل الآخر ولا تفاصيل العميل لمنع أي تضارب بين أعضاء الفريق.", "Full Privacy Protection: conceals colleague identity and client history to prevent conflict."])}</li>
+    <li>${T(lang, ["تنبيه فوري أثناء الكتابة: بمجرد كتابة الرقم يظهر تنبيه أصفر واضح: «👥 الرقم ده ليد مع زميل. لو حفظت، مديرك هيتبلّغ».", "Instant Alert While Typing: as soon as you type the number, a clear yellow notice warns: '👥 This client is with a colleague. If you save, your manager is alerted.'"])}</li>
+    <li>${T(lang, ["سرية تامة لبيانات الزميل والليد: لحماية الخصوصية، لا يظهر لك اسم الزميل الآخر ولا تفاصيل الليد لمنع أي تضارب بين أعضاء الفريق.", "Full Privacy Protection: conceals colleague identity and client history to prevent conflict."])}</li>
     <li>${T(lang, ["إخطار المدير للتنسيق: يتلقى مدير الوكالة تنبيهاً فورياً بالتفاصيل الكاملة ليتخذ القرار المناسب والتنسيق بينكما.", "Instant Manager Notification: agency managers receive an alert with full context to coordinate between colleagues."])}</li>
   </ul>
-  ${shot("guide/lead-intake-02-duplicate-guard.png", T(lang, ["تنبيه حماية تعارض الزملاء الذكي وإخطار الإدارة دون كشف بيانات العميل", "Smart colleague duplicate collision guard and manager notification"]))}
+  ${shot("guide/lead-intake-02-duplicate-guard.png", T(lang, ["تنبيه حماية تعارض الزملاء الذكي وإخطار الإدارة دون كشف بيانات الليد", "Smart colleague duplicate collision guard and manager notification"]))}
 </section>
 
 <section class="card" id="lead-undo">
-  <h2>↩️ ${T(lang, ["إمكانية التراجع الفوري عن تعديلات العميل لمدة 10 دقائق", "10-Minute Instant Undo for Any Lead Changes"])}</h2>
+  <h2>↩️ ${T(lang, ["إمكانية التراجع الفوري عن تعديلات الليد لمدة 10 دقائق", "10-Minute Instant Undo for Any Lead Changes"])}</h2>
   <p>${T(lang, [
-    "كل إجراء يتخذه البروكر على العميل (تغيير المرحلة، تسجيل اتصال، تحديد موعد متابعة، أو كتابة ملاحظة) محمي بإمكانية التراجع الفوري لمدة 10 دقائق كاملة:",
+    "كل إجراء يتخذه البروكر على الليد (تغيير المرحلة، تسجيل اتصال، تحديد موعد متابعة، أو كتابة ملاحظة) محمي بإمكانية التراجع الفوري لمدة 10 دقائق كاملة:",
     "Every lead action (stage transition, call logging, follow-up scheduling, notes) is protected by a 10-minute undo option:"
   ])}</p>
 
   <ul>
-    <li>${T(lang, ["زر تراجع فوري: يظهر شريط أخضر أعلى صفحة العميل يحتوي على زر «↩️ تراجع» مع عداد تنازلي للـ 10 دقائق.", "One-Click Rollback: a prominent green banner at the top of the client page offers an '↩️ Undo' button with a 10-minute timer."])}</li>
-    <li>${T(lang, ["ما يشمله التراجع: يشمل التراجع تغيير مرحلة العميل، وتعديل موعد المتابعة، وتسجيل المكالمة، والملاحظات الأخيرة.", "Covered Actions: stage shifts, follow-ups, call logs, and notes."])}</li>
+    <li>${T(lang, ["زر تراجع فوري: يظهر شريط أخضر أعلى صفحة الليد يحتوي على زر «↩️ تراجع» مع عداد تنازلي للـ 10 دقائق.", "One-Click Rollback: a prominent green banner at the top of the client page offers an '↩️ Undo' button with a 10-minute timer."])}</li>
+    <li>${T(lang, ["ما يشمله التراجع: يشمل التراجع تغيير مرحلة الليد، وتعديل موعد المتابعة، وتسجيل المكالمة، والملاحظات الأخيرة.", "Covered Actions: stage shifts, follow-ups, call logs, and notes."])}</li>
   </ul>
-  ${shot("guide/lead-intake-03-undo-stack.png", T(lang, ["شريط التراجع الفوري عن تعديلات العميل المتاح لمدة 10 دقائق", "10-minute reversible mutation undo banner"]))}
+  ${shot("guide/lead-intake-03-undo-stack.png", T(lang, ["شريط التراجع الفوري عن تعديلات الليد المتاح لمدة 10 دقائق", "10-minute reversible mutation undo banner"]))}
 </section>
 
 <section class="card" id="lead-pod">
@@ -658,8 +658,8 @@ function leadsGuideContent(lang, assets) {
   ])}</p>
 
   <ul>
-    <li>${T(lang, ["متابعة عملاء الفريق: يرى رئيس الفريق كل عملاء البروكرز التابعين لفريقه، ويتلقى تنبيهات بالمتابعات المتأخرة لمساعدتهم على سرعة الإنجاز.", "Team Oversight: team leads oversee leads assigned to their team members and receive reminders for overdue follow-ups."])}</li>
-    <li>${T(lang, ["إعادة توزيع العملاء داخل الفريق: يحق لرئيس الفريق إعادة توزيع الليدات بين أعضاء فريقه أو تحويل العميل لنفسه مباشرة لمساندة العميل دون الحاجة لانتظار مدير الوكالة.", "Reassigning Within Team: team leads can reassign leads among team members or take them over directly without waiting for senior managers."])}</li>
+    <li>${T(lang, ["متابعة ليدز الفريق: يرى رئيس الفريق كل ليدز البروكرز التابعين لفريقه، ويتلقى تنبيهات بالمتابعات المتأخرة لمساعدتهم على سرعة الإنجاز.", "Team Oversight: team leads oversee leads assigned to their team members and receive reminders for overdue follow-ups."])}</li>
+    <li>${T(lang, ["إعادة توزيع الليدز داخل الفريق: يحق لرئيس الفريق إعادة توزيع الليدات بين أعضاء فريقه أو تحويل الليد لنفسه مباشرة لمساندة الليد دون الحاجة لانتظار مدير الوكالة.", "Reassigning Within Team: team leads can reassign leads among team members or take them over directly without waiting for senior managers."])}</li>
   </ul>
   ${shot("guide/lead-intake-04-team-lead-pod.png", T(lang, ["شاشة إدارة فريق العمل المصغر وصلاحيات رئيس الفريق لإعادة التوزيع", "Sub-team pod management and team lead reassignment controls"]))}
 </section>
@@ -668,15 +668,15 @@ function leadsGuideContent(lang, assets) {
 <section class="card" id="lead-pipeline">
   <h2>📊 ${T(lang, ["الجزء 2: لوحة مسار المبيعات الشاملة ومتابعة الصفقات والكانبان", "Part 2: Sales Pipeline Overview, Deal Stages & Kanban Board"])}</h2>
   <p>${T(lang, [
-    "يمتلك مديرو الوكالة رؤية شاملة لكافة عملاء وصفقات الشركة من خلال لوحة تحكم تفاعلية وقائمة صفقات منظمة:",
+    "يمتلك مديرو الوكالة رؤية شاملة لكافة ليدز وصفقات الشركة من خلال لوحة تحكم تفاعلية وقائمة صفقات منظمة:",
     "Agency managers maintain complete oversight through the pipeline dashboard and interactive Kanban board:"
   ])}</p>
 
   <ul>
     <li>${T(lang, ["مراحل مسار المبيعات المعتمدة: (جديد ➡ تم التواصل ➡ مهتم ➡ معاينة ➡ تفاوض ➡ تم البيع بنجاح / صفقة ضائعة).", "Standard Pipeline Stages: (New ➡ Contacted ➡ Interested ➡ Viewing ➡ Negotiation ➡ Won / Lost)."])}</li>
-    <li>${T(lang, ["تحديد سبب ضياع الصفقة: عند تحويل العميل إلى «صفقة ضائعة»، يطلب النظام تحديد سبب الخسارة (مثل: السعر، الموقع، المنافسين) لتحليل أسباب الفقد وتحسين أداء الفريق.", "Specifying Lost Reason: marking a deal as Lost prompts for the reason (price, location, competitor) to help the agency improve performance."])}</li>
-    <li>${T(lang, ["دمج العملاء المكررين: إذا سُجل نفس العميل مرتين، يمكنك دمجهما في ملف واحد لنقل جميع المكالمات والمتابعات والعروض وحذف السجل المكرر.", "Merging Duplicate Leads: consolidates duplicate records into one profile, migrating all notes, calls, and sent listings."])}</li>
-    <li>${T(lang, ["عملاء مالك الشركة الخاصين: يمتلك مالك الوكالة وحده حق تعليم أي عميل أو وحدة كـ «خاصة»، لتختفي تماماً عن باقي الفريق وتبقى للمالك وحده.", "Private VIP Clients: agency owners can mark specific leads or units as private, keeping them visible strictly to the owner."])}</li>
+    <li>${T(lang, ["تحديد سبب ضياع الصفقة: عند تحويل الليد إلى «صفقة ضائعة»، يطلب النظام تحديد سبب الخسارة (مثل: السعر، الموقع، المنافسين) لتحليل أسباب الفقد وتحسين أداء الفريق.", "Specifying Lost Reason: marking a deal as Lost prompts for the reason (price, location, competitor) to help the agency improve performance."])}</li>
+    <li>${T(lang, ["دمج الليدز المكررين: إذا سُجل نفس الليد مرتين، يمكنك دمجهما في ملف واحد لنقل جميع المكالمات والمتابعات والعروض وحذف السجل المكرر.", "Merging Duplicate Leads: consolidates duplicate records into one profile, migrating all notes, calls, and sent listings."])}</li>
+    <li>${T(lang, ["ليدز مالك الشركة الخاصين: يمتلك مالك الوكالة وحده حق تعليم أي ليد أو وحدة كـ «خاصة»، لتختفي تماماً عن باقي الفريق وتبقى للمالك وحده.", "Private VIP Clients: agency owners can mark specific leads or units as private, keeping them visible strictly to the owner."])}</li>
   </ul>
   ${shot("guide/lead-manager-01-pipeline-board.png", T(lang, ["لوحة مسار المبيعات الشاملة للوكالة وتتبع مراحل الصفقات والكانبان", "Agency sales pipeline funnel and interactive Kanban board"]))}
 </section>
@@ -684,7 +684,7 @@ function leadsGuideContent(lang, assets) {
 <section class="card" id="lead-rules">
   <h2>⏰ ${T(lang, ["مواعيد العمل وحساب مهل الرد بتوقيت القاهرة والتحويل التلقائي", "Working Hours, Cairo Response Timers & Auto-Reassignment"])}</h2>
   <p>${T(lang, [
-    "لضمان سرعة الاستجابة للعملاء الجدد وعدم إهمال أي ليد، يتيح النظام ضبط مواعيد العمل وقواعد التحويل التلقائي:",
+    "لضمان سرعة الاستجابة للليدز الجديدة وعدم إهمال أي ليد، يتيح النظام ضبط مواعيد العمل وقواعد التحويل التلقائي:",
     "To maximize speed-to-lead and prevent forgotten inquiries, the system provides working hours and smart reassignment rules:"
   ])}</p>
 
@@ -692,30 +692,30 @@ function leadsGuideContent(lang, assets) {
     <strong>${T(lang, ["آلية مواعيد الاستجابة والتحويل التلقائي:", "Working Hour Timers & Auto-Reassignment:"])}</strong>
     <ul>
       <li>${T(lang, ["حساب المواعيد بتوقيت القاهرة: تُحسب ساعات العمل ومواعيد الاستجابة وفقاً للتوقيت المحلي للشركة في القاهرة.", "Cairo Timezone Calculations: response deadlines accrue strictly during agency active hours in Cairo time."])}</li>
-      <li>${T(lang, ["إيقاف العداد خارج مواعيد العمل: إذا ورد عميل جديد في وقت متأخر من الليل ومواعيد العمل تبدأ 9:00 ص، يتوقف العداد ولا تبدأ مهلة الرد إلا في تمام التاسعة صباحاً.", "After-Hours Pause: a lead arriving late at night pauses until 9:00 AM opening before the response countdown begins."])}</li>
-      <li>${T(lang, ["التحويل التلقائي لو لم يتم التواصل: إذا لم يتواصل البروكر مع العميل خلال المهلة المحددة، يحول النظام العميل تلقائياً إلى زميل آخر متاح أو لرئيس الفريق لضمان عدم ضياع الفرصة.", "Auto-Reassignment if Uncontacted: if an agent does not contact a lead within the deadline, the system automatically routes the lead to an available teammate or team lead."])}</li>
+      <li>${T(lang, ["إيقاف العداد خارج مواعيد العمل: إذا ورد ليد جديد في وقت متأخر من الليل ومواعيد العمل تبدأ 9:00 ص، يتوقف العداد ولا تبدأ مهلة الرد إلا في تمام التاسعة صباحاً.", "After-Hours Pause: a lead arriving late at night pauses until 9:00 AM opening before the response countdown begins."])}</li>
+      <li>${T(lang, ["التحويل التلقائي لو لم يتم التواصل: إذا لم يتواصل البروكر مع الليد خلال المهلة المحددة، يحول النظام الليد تلقائياً إلى زميل آخر متاح أو لرئيس الفريق لضمان عدم ضياع الفرصة.", "Auto-Reassignment if Uncontacted: if an agent does not contact a lead within the deadline, the system automatically routes the lead to an available teammate or team lead."])}</li>
     </ul>
   </div>
-  ${shot("guide/lead-manager-02-rules-schedule.png", T(lang, ["قواعد توزيع العملاء المتقدمة ومواعيد العمل وحساب مهل الاستجابة بتوقيت القاهرة", "Advanced lead routing, Cairo working hours, and response deadlines"]))}
+  ${shot("guide/lead-manager-02-rules-schedule.png", T(lang, ["قواعد توزيع الليدز المتقدمة ومواعيد العمل وحساب مهل الاستجابة بتوقيت القاهرة", "Advanced lead routing, Cairo working hours, and response deadlines"]))}
 </section>
 
 <section class="card" id="lead-away">
   <h2>🌴 ${T(lang, ["تسجيل إجازات البروكرز وتخطي التوزيع أثناء الغياب", "Broker Availability & Vacation Mode Management"])}</h2>
   <p>${T(lang, [
-    "عند قيام بروكر بأخذ إجازة، تتيح لوحة الإدارة تسجيل حالته كـ «في إجازة» لضمان عدم ضياع العملاء الجدد:",
+    "عند قيام بروكر بأخذ إجازة، تتيح لوحة الإدارة تسجيل حالته كـ «في إجازة» لضمان عدم ضياع الليدز الجديدة:",
     "When an agent takes leave, managers set their status to 'On leave' to keep customer service uninterrupted:"
   ])}</p>
 
   <ul>
-    <li>${T(lang, ["التخطي التلقائي من دور التوزيع: يتم استبعاد البروكر في إجازته تلقائياً من استقبال العملاء الجدد حتى يعود لمباشرة عمله.", "Skipping During Leave: away brokers are automatically skipped in new lead rotation until they return."])}</li>
-    <li>${T(lang, ["تحويل تنبيهات المتابعة للمديرين مؤقتاً: تنبيهات المتابعات الدورية لعملاء البروكر أثناء إجازته يتم توجيهها لمدير الوكالة للمتابعة المؤقتة.", "Alert Redirection: follow-up reminders on active leads route to managers for temporary handling."])}</li>
-    <li>${T(lang, ["العودة الفورية للعمل: يمكن للمدير أو البروكر إنهاء حالة الإجازة بنقرة واحدة ليعود فوراً إلى دور التوزيع واستقبال العملاء.", "Instant Return: status can be restored to Active anytime to re-enter lead rotation immediately."])}</li>
+    <li>${T(lang, ["التخطي التلقائي من دور التوزيع: يتم استبعاد البروكر في إجازته تلقائياً من استقبال الليدز الجديدة حتى يعود لمباشرة عمله.", "Skipping During Leave: away brokers are automatically skipped in new lead rotation until they return."])}</li>
+    <li>${T(lang, ["تحويل تنبيهات المتابعة للمديرين مؤقتاً: تنبيهات المتابعات الدورية لليدز البروكر أثناء إجازته يتم توجيهها لمدير الوكالة للمتابعة المؤقتة.", "Alert Redirection: follow-up reminders on active leads route to managers for temporary handling."])}</li>
+    <li>${T(lang, ["العودة الفورية للعمل: يمكن للمدير أو البروكر إنهاء حالة الإجازة بنقرة واحدة ليعود فوراً إلى دور التوزيع واستقبال الليدز.", "Instant Return: status can be restored to Active anytime to re-enter lead rotation immediately."])}</li>
   </ul>
   ${shot("guide/lead-manager-03-broker-away.png", T(lang, ["جدول توفر البروكرز وتسجيل الإجازات واستبعاد البروكر غير المتاح من التوزيع", "Broker availability, Away status, and round-robin bypass"]))}
 </section>
 
 <section class="card" id="lead-privacy">
-  <h2>🔒 ${T(lang, ["إدارة خصوصية العملاء وتصدير أو مسح البيانات عند الطلب", "Client Privacy, Data Export & Erasing Upon Request"])}</h2>
+  <h2>🔒 ${T(lang, ["إدارة خصوصية الليدز وتصدير أو مسح البيانات عند الطلب", "Client Privacy, Data Export & Erasing Upon Request"])}</h2>
   <p>${T(lang, [
     "يلتزم WehdatHub بأعلى معايير حماية البيانات الشخصية، ويوفر لإدارة الوكالة أدوات واضحة وسهلة لحماية بيانات العملاء:",
     "WehdatHub adheres to personal data protection standards, providing managers with clear tools to govern customer privacy:"
@@ -729,20 +729,20 @@ function leadsGuideContent(lang, assets) {
 
   <h3>${T(lang, ["2. مسح بيانات العميل نهائياً عند الطلب", "2. Permanent Client Data Erasure Upon Request"])}</h3>
   <p>${T(lang, [
-    "عند رغبة العميل في حذف بياناته، يفتح المدير صفحة العميل ويختار «مسح نهائي» مع إدخال آخر 4 أرقام من موبايل العميل لتأكيد العملية. يتم حذف السجل بالكامل، ويتذكر النظام هذا الرقم المحذوف لتنبيه أي بروكر لو حاول إدخاله مستقبلاً بالخطأ.",
+    "عند رغبة العميل في حذف بياناته، يفتح المدير صفحة الليد ويختار «مسح نهائي» مع إدخال آخر 4 أرقام من موبايل العميل لتأكيد العملية. يتم حذف السجل بالكامل، ويتذكر النظام هذا الرقم المحذوف لتنبيه أي بروكر لو حاول إدخاله مستقبلاً بالخطأ.",
     "When a client requests erasure, the manager chooses 'Erase for good' and confirms by entering the last 4 digits of the client's phone. The record is permanently deleted, and the system remembers the deletion to alert your team if anyone tries to re-enter it later."
   ])}</p>
 
   <h3>${T(lang, ["3. تنظيف السجلات القديمة غير النشطة", "3. Cleaning Up Inactive Records"])}</h3>
   <p>${T(lang, [
-    "ينبه النظام مدير الوكالة بالعملاء الذين لم يُسجل عليهم أي اتصال أو تفاعل منذ 18 شهراً كاملاً، لإتاحة تنظيف السجلات القديمة وإبقاء قاعدة البيانات منظمة وحديثة.",
+    "ينبه النظام مدير الوكالة بالليدز الذين لم يُسجل عليهم أي اتصال أو تفاعل منذ 18 شهراً كاملاً، لإتاحة تنظيف السجلات القديمة وإبقاء قاعدة البيانات منظمة وحديثة.",
     "The system alerts managers about dormant leads with zero activity for 18 months, allowing them to clean up old records and keep the database relevant."
   ])}</p>
   ${shot("guide/lead-manager-04-pdpl-governance.png", T(lang, ["إدارة الخصوصية وحماية بيانات العملاء والمسح النهائي الآمن", "Privacy governance, client data protection, and permanent erasure"]))}
 </section>
 
 <section class="card" id="lead-faq">
-  <h2>❓ ${T(lang, ["أسئلة شائعة عن إدارة العملاء ومسار المبيعات", "Lead Management FAQ"])}</h2>
+  <h2>❓ ${T(lang, ["أسئلة شائعة عن إدارة الليدز ومسار المبيعات", "Lead Management FAQ"])}</h2>
   ${LEADS_FAQ.map(([q, a]) => html`<div class="faq-item" style="margin-bottom: 14px;"><strong>❓ ${T(lang, q)}</strong><p style="margin: 4px 0 0;">${T(lang, a)}</p></div>`)}
 </section>`;
 }
@@ -766,7 +766,7 @@ function guidePage(lang, broker, assets, activeTab = 0) {
       chatGuideContent(lang, assets)
     ],
     [
-      T(lang, ["👥 إدارة العملاء (CRM)", "👥 Lead Intake & Management"]),
+      T(lang, ["👥 إدارة الليدز (CRM)", "👥 Lead Intake & Management"]),
       leadsGuideContent(lang, assets)
     ]
   ];
@@ -774,7 +774,7 @@ function guidePage(lang, broker, assets, activeTab = 0) {
   return html`
 <h1>📘 ${T(lang, ["دليل سريع", "Quick guide"])}</h1>
 <p class="muted">${T(lang, [
-  "اختر القسم الذي تريد استعراضه: دليل الموقع والوحدات، استيراد شيتات الإكسيل، سحب شات واتساب، إدارة العملاء ومسار المبيعات، أو بوت تيليجرام.",
+  "اختر القسم الذي تريد استعراضه: دليل الموقع والوحدات، استيراد شيتات الإكسيل، سحب شات واتساب، إدارة الليدز ومسار المبيعات، أو بوت تيليجرام.",
   "Choose your guide: Website & Units, Excel Import, WhatsApp Chat Intake, CRM & Lead Management, or Telegram Bot Commands."
 ])}</p>
 ${tabs("guide_platform_tab", platformTabs, { open: activeTab, cls: "guide-tabs" })}`;

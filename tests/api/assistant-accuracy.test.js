@@ -241,7 +241,7 @@ test("1. Truth: every count in an answer equals the seeded count and what the sc
   const brief = await ask("manager", "agency brief");
   expect(brief.intent).toBe("crm_brief");
   const byLabel = (re) => metrics(brief).find((i) => re.test(i.label))?.value;
-  expect(byLabel(/New leads|عملاء جدد/)).toBe(dash.leads);
+  expect(byLabel(/New leads|ليدز جديدة/)).toBe(dash.leads);
   expect(byLabel(/Waiting|مستني/)).toBe(dash.waitingOver1h);
   expect(byLabel(/Overdue|متأخرة/)).toBe(dash.overdue);
   expect(byLabel(/Deals|صفقات/)).toBe(dash.deals.n);

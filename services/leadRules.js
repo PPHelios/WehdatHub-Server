@@ -256,7 +256,7 @@ async function tellMove(pool, { lead, from, to, rules }, now) {
   await Notifications.notifyBroker(pool, to, {
     kind: "assignment",
     dedupeKey: `lead_assigned:${lead.id}:${to.id}:${lead.version}`,
-    title: L(to, `🧑‍💼 عميل جديد ليك: ${Card.displayName(lead, "ar")} · ${ref}`, `🧑‍💼 New lead for you: ${Card.displayName(lead, "en")} · ${ref}`),
+    title: L(to, `🧑‍💼 ليد جديد ليك: ${Card.displayName(lead, "ar")} · ${ref}`, `🧑‍💼 New lead for you: ${Card.displayName(lead, "en")} · ${ref}`),
     body: [Card.card(lead, { lang: en(to) ? "en" : "ar" }), L(to, `⏱️ كلّمه في خلال ${mins} دقيقة شغل، وإلا هيتحول لزميل.`, `⏱️ Contact them within ${mins} working minutes, or they move to a colleague.`)].join("\n"),
     url: leadUrl(lead),
     leadId: lead.id,
@@ -426,7 +426,7 @@ async function unassignedDigest(pool, { now = new Date() } = {}) {
       await Notifications.notifyBroker(pool, m, {
         kind: "manager_alert",
         dedupeKey: `unassigned_digest:${r.agency_id}:${hour}`,
-        title: L(m, `📥 عملاء مفيش حد مسكهم: ${unassigned} · لسه محدش كلّمهم: ${r.uncontacted}`, `📥 Unassigned leads: ${unassigned} · not contacted yet: ${r.uncontacted}`),
+        title: L(m, `📥 ليدز مفيش حد مسكهم: ${unassigned} · لسه محدش كلّمهم: ${r.uncontacted}`, `📥 Unassigned leads: ${unassigned} · not contacted yet: ${r.uncontacted}`),
         body: oldest ? L(m, `الأقدم من ${oldest}.`, `Oldest from ${oldest}.`) : "",
         url: "/app/leads?tab=overdue",
         now

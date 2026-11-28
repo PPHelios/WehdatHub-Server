@@ -216,7 +216,7 @@ function inviteText(broker, url, agencyName) {
   const en = broker.preferred_lang === "en";
   return en
     ? `Hi ${broker.name}! ${agencyName} added you to WehdatHub, our units and clients assistant on Telegram.\n1. Install Telegram if you don't have it.\n2. Tap this link (works once, for 7 days): ${url}`
-    : `أهلاً ${broker.name}! ${agencyName} ضافك على WehdatHub، مساعد الوحدات والعملاء بتاعنا على تيليجرام.\n١. نزّل تيليجرام لو مش عندك.\n٢. دوس على اللينك ده (يشتغل مرة واحدة، لمدة ٧ أيام): ${url}`;
+    : `أهلاً ${broker.name}! ${agencyName} ضافك على WehdatHub، مساعد الوحدات والليدز بتاعنا على تيليجرام.\n1. نزّل تيليجرام لو مش عندك.\n2. دوس على اللينك ده (يشتغل مرة واحدة، لمدة 7 أيام): ${url}`;
 }
 
 /**

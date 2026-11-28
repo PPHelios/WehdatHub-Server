@@ -699,7 +699,7 @@ describe("clients who want X (crm_client_matches)", () => {
     expect(mixed.body).toMatchObject({ intent: "clarify", clarifyKind: "units_or_clients" });
     expect(mixed.body.suggestions).toEqual([
       { label: "Find units", q: "وحدات: clients apartment new cairo" },
-      { label: "Show clients", q: "عملاء: clients apartment new cairo" }
+      { label: "Show clients", q: "ليدز: clients apartment new cairo" }
     ]);
     expect((await ask(hdr, mixed.body.suggestions[0].q)).body.intent).toBe("unit_search");
     expect((await ask(hdr, mixed.body.suggestions[1].q)).body.intent).toBe("crm_client_matches");

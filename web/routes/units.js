@@ -67,7 +67,7 @@ function section(node, open = false) {
 async function wantedSection(pool, broker, listing, lang, csrf) {
   const w = await LeadRequests.whoWants(pool, broker, listing);
   if (!w.total) return "";
-  return html`<section class="card" id="wanted"><h2>🔥 ${L(lang, `${w.total} عملاء عايزين الوحدة دي`, `${w.total} clients want this unit`)}</h2>
+  return html`<section class="card" id="wanted"><h2>🔥 ${L(lang, `${w.total} ليد عايزين الوحدة دي`, `${w.total} clients want this unit`)}</h2>
   <ul>${w.leads.map(
     (l) => html`<li data-lead="${Card.refLabel(l.ref)}"><a href="/app/leads/${Card.refLabel(l.ref)}">${Card.refLabel(l.ref)} · ${Card.displayName(l, lang)}</a>
     <form method="post" action="/app/leads/${Card.refLabel(l.ref)}/send" class="inline" target="_blank"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="code" value="${listing.code}"><button type="submit" class="link">💬 ${L(lang, "ابعت للعميل", "Send to client")}</button></form></li>`
@@ -111,7 +111,7 @@ function leaseActions(listing, lease, lang, csrf, contacts) {
 /** N4: the lease card on a rent unit (who may edit it). */
 function leaseSection(listing, lease, lang, csrf, notice, tenants = [], contacts = { tenant: null, owner: null }, prefill = {}) {
   const end = lease ? LeaseRules.ymd(LeaseRules.endDate(lease)) : null;
-  const notes = { saved: L(lang, "✅ الإيجار اتحفظ.", "✅ Lease saved."), removed: L(lang, "الإيجار اتمسح.", "Lease removed."), bad_start_date: L(lang, "اختار تاريخ بداية.", "Choose a start date."), bad_months: L(lang, "المدة بالشهور من 1 لـ 120.", "Length in months, 1 to 120."), bad_rent: L(lang, "الإيجار مش مفهوم.", "The rent isn't valid."), bad_increase_pct: L(lang, "الزيادة من 0 لـ 100%.", "Increase from 0 to 100%."), bad_not_rent: L(lang, "الوحدة دي مش إيجار.", "This unit isn't for rent."), bad_bad_tenant: L(lang, "رقم العميل (L-…) مش موجود.", "That lead reference (L-…) doesn't exist.") };
+  const notes = { saved: L(lang, "✅ الإيجار اتحفظ.", "✅ Lease saved."), removed: L(lang, "الإيجار اتمسح.", "Lease removed."), bad_start_date: L(lang, "اختار تاريخ بداية.", "Choose a start date."), bad_months: L(lang, "المدة بالشهور من 1 لـ 120.", "Length in months, 1 to 120."), bad_rent: L(lang, "الإيجار مش مفهوم.", "The rent isn't valid."), bad_increase_pct: L(lang, "الزيادة من 0 لـ 100%.", "Increase from 0 to 100%."), bad_not_rent: L(lang, "الوحدة دي مش إيجار.", "This unit isn't for rent."), bad_bad_tenant: L(lang, "رقم الليد (L-…) مش موجود.", "That lead reference (L-…) doesn't exist.") };
   return html`<section class="card stack" id="lease" data-lease="${lease ? "yes" : "no"}">
   <h2>🔑 ${L(lang, "عقد الإيجار والتذكير بالتجديد", "Lease and renewal reminders")}</h2>
   ${notice && notes[notice] ? html`<p class="notice" data-lease-notice="${notice}">${notes[notice]}</p>` : ""}
@@ -120,7 +120,7 @@ function leaseSection(listing, lease, lang, csrf, notice, tenants = [], contacts
   ${lease ? leaseActions(listing, lease, lang, csrf, contacts) : ""}
   <form method="post" action="/app/units/${encodeURIComponent(listing.code)}/lease" class="grid">
     <input type="hidden" name="_csrf" value="${csrf}">
-    <label>${L(lang, "المستأجر: رقم العميل (L-0042) أو الاسم (اختياري)", "Tenant: lead ref (L-0042) or name (optional)")}<input name="tenant_name" maxlength="120" list="tenant-leads" autocomplete="off" value="${lease?.tenant_name || prefill.tenant || ""}"></label>
+    <label>${L(lang, "المستأجر: رقم الليد (L-0042) أو الاسم (اختياري)", "Tenant: lead ref (L-0042) or name (optional)")}<input name="tenant_name" maxlength="120" list="tenant-leads" autocomplete="off" value="${lease?.tenant_name || prefill.tenant || ""}"></label>
     <datalist id="tenant-leads">${tenants.map((t) => html`<option value="${t.label}"></option>`)}</datalist>
     <label>${L(lang, "بداية العقد", "Lease start")}<input type="date" name="start_date" required value="${lease ? LeaseRules.ymd(lease.start_date) : prefill.start || Stages.cairoDay()}"></label>
     <label>${L(lang, "المدة (شهور)", "Length (months)")}<input type="number" name="months" min="1" max="120" required value="${lease?.months || 12}"></label>
@@ -364,7 +364,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
     const linkLang = req.body.lang === "en" ? "en" : "ar";
     const recipient = await Recipients.resolveRecipient(pool, broker, req.body.to);
     if (recipient.error) {
-      const msg = recipient.error === "lead_not_found" ? L(lang, "العميل ده مش موجود عندك.", "No lead with that reference.") : L(lang, "رقم مش مظبوط (01xxxxxxxxx أو L-0042).", "That number isn't valid (01xxxxxxxxx or L-0042).");
+      const msg = recipient.error === "lead_not_found" ? L(lang, "الليد ده مش موجود عندك.", "No lead with that reference.") : L(lang, "رقم مش مظبوط (01xxxxxxxxx أو L-0042).", "That number isn't valid (01xxxxxxxxx or L-0042).");
       return page(req, res, { title: listing.code, nav: "units", body: html`<h1>${listing.code}</h1><p class="card notice bad" role="alert">❌ ${msg}</p>${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}` }, 400);
     }
     const fresh = await Share.createShareLink(pool, broker, listing, { channel: "web", lang: linkLang, recipient, source: "web", note: String(req.body.note || "").trim() || null });
@@ -595,7 +595,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
     <div class="unit-overview-facts">${factList(view.listing, lang)}</div>
   </div>
   ${project ? projectLine(project, lang, { catalogue: Boolean(listing.details?.catalogue) }) : ""}
-  ${listing.details?.owner_lead && Authz.canEdit(broker, listing) && !Authz.isDataEntry(broker) ? html`<p class="muted" data-owner-lead>🔗 ${L(lang, "المالك عميل عندك", "The owner is your client")}: <a href="/app/leads/${encodeURIComponent(listing.details.owner_lead)}">${listing.details.owner_lead}</a></p>` : ""}
+  ${listing.details?.owner_lead && Authz.canEdit(broker, listing) && !Authz.isDataEntry(broker) ? html`<p class="muted" data-owner-lead>🔗 ${L(lang, "المالك ليد عندك", "The owner is your client")}: <a href="/app/leads/${encodeURIComponent(listing.details.owner_lead)}">${listing.details.owner_lead}</a></p>` : ""}
   ${!view.hidden && (!Authz.isDataEntry(broker) || (await Owners.dataEntryOwnersOn(pool, broker.agency_id))) ? await unitOwnerBlock(pool, broker, listing, lang, req.session.csrf) : ""}
   ${Authz.canEditSharedUnit(broker, listing) && await require("../../services/unitRights").mayWrite(pool, broker) ? html`<details class="card"><summary>${L(lang, "عدّل الوحدة", "Edit shared unit")}</summary>
   <form method="post" action="/app/units/${encodeURIComponent(listing.code)}/colleague" class="stack">

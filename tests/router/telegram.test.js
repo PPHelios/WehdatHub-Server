@@ -110,7 +110,7 @@ describe("turns on Telegram", () => {
     const out = await h.tg("broker", { contact: { phone_number: "+201012345678", first_name: "Sara" } });
     const msg = out.find((e) => e.keyboard);
     const save = msg.keyboard.flat().find((b) => b.callback_data.startsWith("ld:save:"));
-    expect(save.text).toMatch(/حفظ كعميل/);
+    expect(save.text).toMatch(/حفظ كليد/);
     await h.tgTap("broker", save.callback_data);
     const [lead] = await h.query("SELECT name, phones FROM leads");
     expect(lead.name).toBe("Sara");

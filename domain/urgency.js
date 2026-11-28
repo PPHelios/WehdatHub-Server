@@ -14,22 +14,22 @@ function roleGroup(role) {
 
 // One short reason per item, built from counts (no AI). [ar, en] templates; {n} is the count.
 const WHY = {
-  unassigned: ["{n} عميل مفيش حد ماسكه", "{n} lead(s) nobody owns"],
-  "waiting-over-1h": ["{n} عميل مستني ردك من أكتر من ساعة", "{n} lead(s) waiting over an hour for a first reply"],
-  "uncontacted-old": ["{n} عميل ماتكلمش من أكتر من يوم", "{n} lead(s) not contacted for a day"],
+  unassigned: ["{n} ليد مفيش حد ماسكه", "{n} lead(s) nobody owns"],
+  "waiting-over-1h": ["{n} ليد مستني ردك من أكتر من ساعة", "{n} lead(s) waiting over an hour for a first reply"],
+  "uncontacted-old": ["{n} ليد ماتكلمش من أكتر من يوم", "{n} lead(s) not contacted for a day"],
   overdue: ["{n} متابعة فاتت ميعادها", "{n} follow-up(s) past due"],
-  intake: ["{n} مشكلة في مصادر العملاء", "{n} problem(s) with lead sources"],
+  intake: ["{n} مشكلة في مصادر الليدز", "{n} problem(s) with lead sources"],
   approvals: ["{n} طلب مستني موافقتك", "{n} request(s) waiting for your approval"],
   "owner-names": ["{n} تغيير اسم مالك مستني موافقة", "{n} owner name change(s) to approve"],
   commissions: ["{n} عمولة محتاجة متابعة", "{n} commission(s) need attention"],
   "next-viewing": ["معاينة جاية قريب", "A viewing is coming up"],
   calls: ["{n} مكالمة مطلوبة النهارده", "{n} call(s) due today"],
-  "new-leads": ["{n} عميل جديد لسه ماتكلمش", "{n} new lead(s) not contacted yet"],
+  "new-leads": ["{n} ليد جديد لسه ماتكلمش", "{n} new lead(s) not contacted yet"],
   "leases-soon": ["{n} عقد إيجار قرب ينتهي", "{n} lease(s) ending soon"],
   "tomorrow-viewings": ["{n} معاينة بكرة", "{n} viewing(s) tomorrow"],
   "overdue-units": ["{n} وحدة محتاجة تأكيد", "{n} unit(s) need confirming"],
-  "stuck-leads": ["{n} عميل واقف من أكتر من 14 يوم", "{n} lead(s) stuck for over 14 days"],
-  "shared-unassigned": ["{n} عميل من غير وسيط تقدر تاخده", "{n} unassigned lead(s) you can take"]
+  "stuck-leads": ["{n} ليد واقف من أكتر من 14 يوم", "{n} lead(s) stuck for over 14 days"],
+  "shared-unassigned": ["{n} ليد من غير بروكر تقدر تاخده", "{n} unassigned lead(s) you can take"]
 };
 
 function why(id, count, lang) {

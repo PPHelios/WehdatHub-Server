@@ -11,7 +11,7 @@ function welcome({ manager = false, telegram = false } = {}, lang = "ar") {
     !telegram && { text: pick(["اربط تيليجرام عشان تضيف وتدور من موبايلك وتوصلك التنبيهات.", "Link Telegram to add and search from your phone and get alerts."], lang), href: "/app/onboarding/telegram" },
     { text: pick(["ضيف أول وحدة: اكتب التفاصيل أو ابعت فويس، والصور.", "Add your first unit: type the details or send a voice note, plus photos."], lang), href: "/app/units/new" },
     { text: pick(["دوّر زي ما بتتكلم: «شقة 3 غرف في زايد تحت 5 مليون».", "Search the way you talk: \"3-bed apartment in Zayed under 5M\"."], lang), href: "/app/search" },
-    { text: pick(["سجّل عميل برقمه، والبرنامج يفكرك تتابعه ويقولك لما تنزل وحدة تناسبه.", "Save a client by phone; you get follow-up reminders and units that fit them."], lang), href: "/app/leads" },
+    { text: pick(["سجّل ليد برقمه، والبرنامج يفكرك تتابعه ويقولك لما تنزل وحدة تناسبه.", "Save a client by phone; you get follow-up reminders and units that fit them."], lang), href: "/app/leads" },
     { text: pick(["اعرف حدود باقتك: رسايل الذكاء الاصطناعي والفويس وقراية قوايم الأسعار والوحدات.", "Know your plan's limits: AI messages, voice notes, price-list reading and units."], lang), href: manager ? "/app/dashboard#limits" : "/app/plan" },
     manager && { text: pick(["حدد سعر الدولار واليورو من «الاستخدام» عشان أسعار الوحدات بالعملة دي تتطابق في البحث.", "Set the dollar and euro rates under Usage so dollar and euro unit prices match in search."], lang), href: "/app/usage" },
     manager && { text: pick(["ضيف فريقك من «الفريق والقواعد».", "Invite your team from \"Team and rules\"."], lang), href: "/app/team" }
@@ -22,13 +22,13 @@ function welcome({ manager = false, telegram = false } = {}, lang = "ar") {
 /** The "?" tip of each main screen (by its nav key). */
 const TIPS = {
   search: [
-    ["اكتب طلب العميل بكلامك، أو اضغط المايك واتكلم: النوع، المكان، الغرف، السعر.", "Type the client's request in your own words, or tap the mic and speak: type, place, bedrooms, price."],
+    ["اكتب طلب الليد بكلامك، أو اضغط المايك واتكلم: النوع، المكان، الغرف، السعر.", "Type the client's request in your own words, or tap the mic and speak: type, place, bedrooms, price."],
     ["النتايج من وحدات شركتك والكتالوج بس.", "Results come from your agency's units and the catalogue only."],
     ["افتح الوحدة وابعت رابطها أو صورها للعميل.", "Open a unit to send its link or photos to the client."],
-    ["مفيش نتيجة؟ احفظه طلب عميل ويوصلك تنبيه لما تنزل وحدة مناسبة.", "Nothing found? Save it as a client request and get alerted when a unit fits."]
+    ["مفيش نتيجة؟ احفظه طلب ليد ويوصلك تنبيه لما تنزل وحدة مناسبة.", "Nothing found? Save it as a client request and get alerted when a unit fits."]
   ],
   ask: [
-    ["اسأل عن مشروع أو عملائك أو وحداتك.", "Ask about a project, your clients or your units."],
+    ["اسأل عن مشروع أو الليدز بتوعك أو وحداتك.", "Ask about a project, your clients or your units."],
     ["الإجابة من بيانات شركتك بس، ومعاها تاريخ البيانات.", "Answers come from your agency's data only, with the data's date."],
     ["لو الإجابة مش عندنا هتقولك كده بوضوح، والمدير يضيف المعلومة من نفس الصفحة.", "If we don't have it, it says so plainly, and a manager can add the information on this page."],
     ["الرد من الإنترنت اختياري وليه حد شهري ومكتوب عليه غير مؤكد.", "A web answer is optional, has a monthly limit and is labelled unverified."]
@@ -45,13 +45,13 @@ const TIPS = {
     ["بعد الحفظ هتشوف سعر المتر مقارنة بوحدات شبهها.", "After saving you see the price per m² against similar units."]
   ],
   leads: [
-    ["سجّل العميل برقمه وطلبه (نوع، مكان، ميزانية).", "Save a client with their phone and request (type, place, budget)."],
-    ["كل عميل ليه مرحلة ومتابعة جاية.", "Each client has a stage and a next follow-up."],
+    ["سجّل الليد برقمه وطلبه (نوع، مكان، ميزانية).", "Save a client with their phone and request (type, place, budget)."],
+    ["كل ليد ليه مرحلة ومتابعة جاية.", "Each client has a stage and a next follow-up."],
     ["لما تنزل وحدة تناسب طلبه بيوصلك تنبيه.", "When a unit fits their request, you get an alert."],
     ["حدّث المرحلة بعد كل مكالمة أو معاينة.", "Update the stage after every call or viewing."]
   ],
   deals: [
-    ["سجّل الصفقة لما العميل يوافق.", "Record a deal once the client agrees."],
+    ["سجّل الصفقة لما الليد يوافق.", "Record a deal once the client agrees."],
     ["تابع العمولة لحد ما تتحصّل.", "Track the commission until it's collected."],
     ["المديرين بيشوفوا صفقات الفريق كله.", "Managers see the whole team's deals."]
   ],
@@ -72,8 +72,8 @@ const TIPS = {
     ["المدير يشوف الإجمالي للفريق.", "Managers see the team's total."]
   ],
   dashboard: [
-    ["أرقام شركتك: وحدات، عملاء، صفقات.", "Your agency's numbers: units, clients, deals."],
-    ["مين بيرد على العملاء أسرع ومين متأخر.", "Who answers clients fastest and who is late."],
+    ["أرقام شركتك: وحدات، ليدز، صفقات.", "Your agency's numbers: units, clients, deals."],
+    ["مين بيرد على الليدز أسرع ومين متأخر.", "Who answers clients fastest and who is late."],
     ["اضغط على أي رقم تشوف تفاصيله.", "Tap any number for its details."]
   ]
 };
@@ -90,11 +90,11 @@ const HINTS = {
     "💡 First unit saved! Try: \"flyer CODE\" for a flyer, \"edit CODE\" to change it, or \"sold CODE\" once it sells."
   ],
   search: [
-    "💡 تقدر تدوّر بأي كلام: «فيلا في الشيخ زايد تحت 20 مليون». ولو مفيش نتيجة احفظه طلب عميل ويوصلك تنبيه.",
+    "💡 تقدر تدوّر بأي كلام: «فيلا في الشيخ زايد تحت 20 مليون». ولو مفيش نتيجة احفظه طلب ليد ويوصلك تنبيه.",
     "💡 Search any way you talk: \"villa in Zayed under 20M\". No result? Save it as a client request and get an alert."
   ],
   lead: [
-    "💡 أول عميل اتسجل! «عملائي» تشوف كل عملائك، و«متابعات» تشوف مين محتاج مكالمة النهارده.",
+    "💡 أول ليد اتسجل! «عملائي» تشوف كل الليدز بتوعك، و«متابعات» تشوف مين محتاج مكالمة النهارده.",
     "💡 First client saved! \"leads\" lists your clients, and \"followups\" shows who needs a call today."
   ]
 };
@@ -117,19 +117,19 @@ function nudge(day, progress, lang = "ar") {
       url: "/app/units/new"
     },
     !progress.leads && {
-      title: ["👤 سجّل أول عميل", "👤 Save your first client"],
-      body: ["اكتب «ليد» واسم العميل ورقمه، والبرنامج يفكرك بالمتابعة.", "Type \"lead\" with the client's name and phone; you get follow-up reminders."],
+      title: ["👤 سجّل أول ليد", "👤 Save your first client"],
+      body: ["اكتب «ليد» واسم الليد ورقمه، والبرنامج يفكرك بالمتابعة.", "Type \"lead\" with the client's name and phone; you get follow-up reminders."],
       url: "/app/leads"
     },
     !progress.searches && {
       title: ["🔍 جرّب البحث", "🔍 Try a search"],
-      body: ["اكتب طلب عميل زي ما بتقوله، والنتايج تطلع من وحدات شركتك.", "Type a client's request the way you'd say it; results come from your agency's units."],
+      body: ["اكتب طلب ليد زي ما بتقوله، والنتايج تطلع من وحدات شركتك.", "Type a client's request the way you'd say it; results come from your agency's units."],
       url: "/app/search"
     }
   ].filter(Boolean);
   const next = steps[0] || (day === 7 && {
     title: ["⭐ نصيحة الأسبوع", "⭐ Tip of the week"],
-    body: ["اكتب «اسأل» وسؤالك عن أي مشروع أو عميل، والإجابة من بيانات شركتك.", "Type \"ask\" and your question about any project or client; the answer comes from your agency's data."],
+    body: ["اكتب «اسأل» وسؤالك عن أي مشروع أو ليد، والإجابة من بيانات شركتك.", "Type \"ask\" and your question about any project or client; the answer comes from your agency's data."],
     url: "/app/ask"
   });
   if (!next) return null;

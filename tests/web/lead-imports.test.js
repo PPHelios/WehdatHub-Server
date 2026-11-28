@@ -99,7 +99,7 @@ describe("apply", () => {
     expect(r.status).toBe(303);
     const done = await agent.get(`/app/leads/import/${id}`);
     expect(done.text).toContain("data-result");
-    expect(done.text).toMatch(/عملاء جداد: 2/);
+    expect(done.text).toMatch(/ليدز جديدة: 2/);
     expect(done.text).toMatch(/اتحدّثوا: 1/);
 
     const sara = (await h.query("SELECT * FROM leads WHERE phone_e164 = '+201012345678'"))[0];

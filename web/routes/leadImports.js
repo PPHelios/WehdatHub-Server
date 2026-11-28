@@ -30,7 +30,7 @@ const TEMPLATE_HEADERS = [
   "Name / الاسم",
   "Phone / الموبايل",
   "Second phone / رقم تاني",
-  "Lead type / نوع العميل",
+  "Lead type / نوع الليد",
   "Source / المصدر",
   "Budget / الميزانية",
   "Area or compound / المنطقة او الكمبوند",
@@ -44,9 +44,9 @@ const TEMPLATE_HEADERS = [
 ];
 
 const KIND_LABEL = {
-  new: ["🆕 عملاء جداد", "🆕 New leads"],
+  new: ["🆕 ليدز جديدة", "🆕 New leads"],
   merge: ["🔄 متسجلين بالفعل (هنكمّل الناقص بس)", "🔄 Already saved (only blanks are filled)"],
-  colleague: ["👥 عملاء مع زملاء (مش هيتحولوا)", "👥 A colleague's clients (not reassigned)"],
+  colleague: ["👥 ليدز مع زملاء (مش هيتحولوا)", "👥 A colleague's clients (not reassigned)"],
   erased_before: ["🔒 طلبوا يتمسحوا قبل كده (مش هيتضافوا)", "🔒 Asked to be deleted before (not added)"],
   repeated: ["♻️ مكررين في الملف", "♻️ Repeated in the file"],
   invalid: ["⛔ صفوف فيها مشكلة", "⛔ Rows with a problem"]
@@ -59,7 +59,7 @@ const who = (i, lang) => html`${i.name || L(lang, "بدون اسم", "No name")}
 function formBody(req, { error = null } = {}) {
   const lang = langOf(req);
   const manager = isManager(req.session.broker);
-  return html`<h1>📥 ${L(lang, "تحميل عملاء من ملف", "Import clients from a file")}</h1>
+  return html`<h1>📥 ${L(lang, "تحميل ليدز من ملف", "Import clients from a file")}</h1>
 ${error ? html`<p class="card notice bad" role="alert">⚠️ ${error}</p>` : ""}
 <form method="post" action="/app/leads/import" enctype="multipart/form-data" class="card stack" data-progress>
   <input type="hidden" name="_csrf" value="${req.session.csrf}">
@@ -97,7 +97,7 @@ ${section(imp, "invalid", lang, (i) => html`${i.name || ""} ${i.reasons.map((r) 
 ${n
   ? html`<form method="post" action="/app/leads/import/${imp.id}/apply" class="card stack">
   <input type="hidden" name="_csrf" value="${req.session.csrf}">
-  <p>${L(lang, `هيتضاف ${counts.new || 0} عميل جديد ويتحدّث ${counts.merge || 0}. الباقي مش هيتلمس.`, `${counts.new || 0} new leads will be added and ${counts.merge || 0} updated. The rest is left alone.`)}</p>
+  <p>${L(lang, `هيتضاف ${counts.new || 0} ليد جديد ويتحدّث ${counts.merge || 0}. الباقي مش هيتلمس.`, `${counts.new || 0} new leads will be added and ${counts.merge || 0} updated. The rest is left alone.`)}</p>
   <button type="submit">✅ ${L(lang, "حمّل", "Import")}</button>
 </form>`
   : html`<p class="card">${L(lang, "مفيش صفوف ينفع تتضاف.", "No rows can be imported.")} <a href="/app/leads/import">${L(lang, "ملف تاني", "Another file")}</a></p>`}`;
@@ -118,19 +118,19 @@ function resultBody(imp, lang) {
   return html`<div id="lead-import" class="card notice" data-result>
   <h1>${imp.status === "failed" ? `❌ ${L(lang, "التحميل وقف", "The import stopped")}` : `✅ ${L(lang, "اتحمّل", "Imported")}`}</h1>
   <ul>
-    ${line(L(lang, "عملاء جداد", "New leads"), r.created)}
+    ${line(L(lang, "ليدز جديدة", "New leads"), r.created)}
     ${line(L(lang, "اتحدّثوا", "Updated"), r.merged)}
     ${line(L(lang, "بقوا مع زملاء من ساعة المراجعة (متحولوش)", "Now a colleague's clients (not reassigned)"), r.colleague)}
     ${line(L(lang, "طلبوا يتمسحوا قبل كده", "Asked to be deleted before"), r.erased_before)}
     ${line(L(lang, "متضافوش", "Not added"), r.failed)}
   </ul>
   ${imp.status === "failed" ? html`<p>${L(lang, `اتعمل ${r.done || 0} من ${r.total || 0}.`, `${r.done || 0} of ${r.total || 0} were done.`)}</p>` : ""}
-  <a class="btn" href="/app/leads">👤 ${L(lang, "العملاء", "Leads")}</a>
+  <a class="btn" href="/app/leads">👤 ${L(lang, "الليدز", "Leads")}</a>
 </div>`;
 }
 
 function register(web, { pool, page }) {
-  const importPage = (req, res, body, status = 200) => page(req, res, { title: L(langOf(req), "تحميل عملاء", "Import clients"), nav: "leads", body }, status);
+  const importPage = (req, res, body, status = 200) => page(req, res, { title: L(langOf(req), "تحميل ليدز", "Import clients"), nav: "leads", body }, status);
 
   web.get("/leads/import", (req, res) => importPage(req, res, formBody(req)));
 

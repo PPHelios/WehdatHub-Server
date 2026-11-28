@@ -39,7 +39,7 @@ function trialFunnel(trials, lang) {
   const withRate = (n, denominator) => denominator ? `${num(n)} / ${num(denominator)} (${num(100 * n / denominator)}%)` : "—";
   return html`<section class="card" id="trial-funnel">
     <h3>${L(lang, "متابعة التجارب", "Trial funnel")}</h3>
-    <p class="muted">${L(lang, "الأرقام حسب تاريخ قبول كل محاولة تسجيل على الموقع. أول استخدام يعني بحث أو إضافة وحدة أو عميل أو استخدام ميزة مسجّلة. نشاط اليوم السابع بيتحسب للتجارب اللي عدى عليها ٧ أيام قبل ما تخلص أو تتحول لاشتراك مدفوع.", "Grouped by the date of each accepted website sign-up attempt. First use means a search, a unit or lead created, or a successful tracked feature action. Day 7 includes agencies that stayed on trial for seven full days.")}</p>
+    <p class="muted">${L(lang, "الأرقام حسب تاريخ قبول كل محاولة تسجيل على الموقع. أول استخدام يعني بحث أو إضافة وحدة أو ليد أو استخدام ميزة مسجّلة. نشاط اليوم السابع بيتحسب للتجارب اللي عدى عليها ٧ أيام قبل ما تخلص أو تتحول لاشتراك مدفوع.", "Grouped by the date of each accepted website sign-up attempt. First use means a search, a unit or lead created, or a successful tracked feature action. Day 7 includes agencies that stayed on trial for seven full days.")}</p>
     ${table([
       L(lang, "التجربة", "Trial"), L(lang, "الأيام", "Days offered"), L(lang, "الرصيد", "Credits offered"),
       L(lang, "التسجيلات", "Sign-ups"), L(lang, "بدأوا على تيليجرام", "Started on Telegram"), L(lang, "أكدوا الرقم", "Verified"),
@@ -65,7 +65,7 @@ function tabBody(tab, data, lang, { agency = "", days = 7 } = {}) {
     const pc = (v) => (v === null || v === undefined ? "—" : `${v}%`);
     return html`${data.trials ? trialFunnel(data.trials, lang) : ""}<div class="charts">${Charts.bars(data.series, "active_brokers", { title: L(lang, "بروكرز نشطين كل يوم", "Active brokers per day"), lang })}
 ${Charts.bars(data.series, "units", { title: L(lang, "وحدات جديدة", "New units"), lang })}
-${Charts.bars(data.series, "leads", { title: L(lang, "عملاء جدد", "New leads"), lang })}
+${Charts.bars(data.series, "leads", { title: L(lang, "ليدز جديدة", "New leads"), lang })}
 ${Charts.bars(data.series, "ai_calls", { title: L(lang, "مكالمات الذكاء", "AI calls"), lang })}
 ${Charts.bars(data.series, "errors", { title: L(lang, "أخطاء", "Errors"), lang })}</div>
 <h3>${L(lang, "الأخطاء حسب المصدر", "Errors by source")}</h3>
@@ -99,9 +99,9 @@ ${table([L(lang, "الحدث", "Event"), L(lang, "مرات", "Times"), L(lang, "
       unit_saved: L(lang, "حفظ وحدة", "Unit saved (web or app)"),
       app_import: L(lang, "استيراد من واتساب", "Unit saved from WhatsApp import (app)"),
       web_import: L(lang, "الاستيراد", "Import applied (web)"),
-      lead_created: L(lang, "تسجيل عميل", "Lead created")
+      lead_created: L(lang, "تسجيل ليد", "Lead created")
     };
-    return html`${kv([[L(lang, "المدفوع (ج.م)", "Paid in (EGP)"), data.paidInEgp], [L(lang, "تكلفة الذكاء (ج.م تقريبًا)", "AI cost (EGP, est.)"), data.aiEgp], [L(lang, "مكالمات الذكاء", "AI calls"), data.aiCalls], [L(lang, "شركات نشطة", "Active agencies"), data.agencies], [L(lang, "بروكرز نشطين", "Active brokers"), data.brokers], [L(lang, "وحدات جديدة", "New units"), data.units], [L(lang, "عملاء جدد", "New leads"), data.leads], [L(lang, "أخطاء", "Errors"), data.errors]], lang)}
+    return html`${kv([[L(lang, "المدفوع (ج.م)", "Paid in (EGP)"), data.paidInEgp], [L(lang, "تكلفة الذكاء (ج.م تقريبًا)", "AI cost (EGP, est.)"), data.aiEgp], [L(lang, "مكالمات الذكاء", "AI calls"), data.aiCalls], [L(lang, "شركات نشطة", "Active agencies"), data.agencies], [L(lang, "بروكرز نشطين", "Active brokers"), data.brokers], [L(lang, "وحدات جديدة", "New units"), data.units], [L(lang, "ليدز جديدة", "New leads"), data.leads], [L(lang, "أخطاء", "Errors"), data.errors]], lang)}
 ${adoption ? html`<h3>${L(lang, "استخدام المميزات", "Feature adoption")}</h3>
 <p class="muted small">${L(lang, "الحسابات المفعّلة", "Enabled broker accounts")} ${num(adoption.enabled)}. ${L(lang, "الاستخدام المتكرر يغطي الفترة دي واللي قبلها.", "Repeat use means use in this period and the preceding period of the same length.")}</p>
 ${table([L(lang, "المميزة", "Feature"), L(lang, "بروكرز", "Brokers"), L(lang, "شركات", "Agencies"), L(lang, "استخدام متكرر", "Repeat brokers")],
@@ -136,7 +136,7 @@ ${table([L(lang, "الفلتر", "Filter"), L(lang, "مرات", "Times")], data.
 ${table([L(lang, "المكتوب", "Typed"), L(lang, "اتقرى على إنه", "Read as"), L(lang, "مرات", "Times")], data.guessedSpellings.map((x) => [x.typed, x.as, num(x.n)]), lang)}`;
   }
   if (tab === "agencies") {
-    return table([L(lang, "الشركة", "Agency"), L(lang, "الباقة", "Plan"), L(lang, "بروكرز", "Brokers"), L(lang, "نشطين", "Active"), L(lang, "وحدات", "Units"), L(lang, "عملاء", "Leads"), L(lang, "ذكاء (ج.م)", "AI (EGP)"), L(lang, "آخر نشاط", "Last active"), ""],
+    return table([L(lang, "الشركة", "Agency"), L(lang, "الباقة", "Plan"), L(lang, "بروكرز", "Brokers"), L(lang, "نشطين", "Active"), L(lang, "وحدات", "Units"), L(lang, "ليدز", "Leads"), L(lang, "ذكاء (ج.م)", "AI (EGP)"), L(lang, "آخر نشاط", "Last active"), ""],
       data.filter((a) => !agency || a.id === agency).map((a) => [a.name, a.plan, num(a.brokers), num(a.activeBrokers), num(a.units), num(a.leads), num(a.aiEgp), when(a.lastActive), html`<a class="secondary button small" href="${link("ai", days, a.id)}">${L(lang, "استخدام الذكاء", "AI use")}</a>`]), lang);
   }
   return kv([[L(lang, "أخطاء مفتوحة", "Open errors"), data.openErrors], [L(lang, "بلاغات مفتوحة", "Open reports"), data.openReports], [L(lang, "مدفوعات مستنية", "Payments waiting"), data.pendingPayments], [L(lang, "طلبات رصيد مستنية", "Credit requests waiting"), data.pendingCreditRequests], [L(lang, "تسجيلات مستنية", "Sign-ups waiting"), data.pendingSignups]], lang);

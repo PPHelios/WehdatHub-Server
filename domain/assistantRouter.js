@@ -285,19 +285,19 @@ function stripWindowWords(raw) {
     .trim();
 }
 
-const DISCIPLINE_RE = /\b(silent|discipline|updating|not updating|update rate|no updates|ghost|inactive brokers?|quiet brokers?|who isn'?t updating|who is not updating)\b|مش بيحدث|مبيحدثش|مبيحدثوش|تحديث التطبيق|الالتزام بالتحديث|التزام الفريق|تحديثات الوسطاء|(?:الوسطاء|البروكرز) (?:اللي مش بيردوا|الصامتين)|اللي مش بيردوا|مش بيردوا|مبيردوش|مش بيتابعوا|مبيتابعوش|مين مش (?:شغال|بيرد|بيتابع)|مين ساحب|مين نايم|مفيش تحديث/;
+const DISCIPLINE_RE = /\b(silent|discipline|updating|not updating|update rate|no updates|ghost|inactive brokers?|quiet brokers?|who isn'?t updating|who is not updating)\b|مش بيحدث|مبيحدثش|مبيحدثوش|تحديث التطبيق|الالتزام بالتحديث|التزام الفريق|تحديثات (?:الوسطاء|البروكرز)|(?:الوسطاء|البروكرز) (?:اللي مش بيردوا|الصامتين)|اللي مش بيردوا|مش بيردوا|مبيردوش|مش بيتابعوا|مبيتابعوش|مين مش (?:شغال|بيرد|بيتابع)|مين ساحب|مين نايم|مفيش تحديث/;
 const COMMISSIONS_RE = /\b(commissions?|claimable|developer commission|collected|pending commissions?)\b|عمولات|العموله|عمولاتي|عموله المطور|مستحقات المطورين|فلوس المطورين|مستحقه/;
 const STALE_UNITS_RE = /\b(?:stale|outdated|old) (?:units?|listings?|inventory)\b|\b(?:units?|listings?) (?:not|never|haven'?t been) (?:updated|refreshed|confirmed)\b|\b(?:units?|listings?) (?:that )?need(?:s)? (?:an? )?(?:update|refresh)\b|(?:الوحدات|وحدات|الشقق) (?:اللي )?(?:متحدثتش|مت?حدثتش|مش متحدثه|محتاجه تحديث|قديمه)|وحدات قديمه|(?:الوحدات|وحدات) (?:القديمه )?(?:محتاجه|لازم) (?:تحديث|تتحدث)/;
 const WAITING_RE = /waiting.*(?:1\s*h|hour|contact|called)|over (?:an |1 )?hour|delayed (?:first|reply)|late first contact|no first contact|haven'?t been called|waiting\s*(?:for\s*)?(?:a\s*)?reply|مستن(?:ي|يين).*(?:ساعه|تواصل|حد يكلمهم)|مستن(?:ي|يين)\s*رد|اكتر من ساعه|عدي ساعه|تاخر اول تواصل|تاخير اول تواصل|ات[اأ]خر(?:وا)? في اول تواصل|ات[اأ]خرنا عليهم|ت?اخرنا (?:في )?اول|محدش رد عليهم/;
 const UNASSIGNED_RE = /\bunassigned\b|\bunallocated\b|not assigned|no broker|without (?:a )?(?:broker|agent|owner)|need(?:s)? (?:a )?broker|(?:من غير|بدون) (?:وسيط|بروكر|سيلز|حد)|مش متوزع|لسه متوزعوش|مش متسلم|لسه متسلموش|مفيش حد مسكهم|محدش استلمهم|محدش مسكهم|ملهمش (?:وسيط|بروكر|broker|حد|سيلز)|محدش (?:ماسك|مسك|متسلم)(?:هم|ها|ه)?|ماسكهم|مفيش (?:حد )?(?:ماسك|مسك)|غير (?:ال)?موزع(?:ين|ه)|مش موزع(?:ين|ه)/;
-const OVERDUE_RE = /\boverdue\b|(?:missed|late|pending) follow[ -]?ups?|(?:عملاء|العملاء|متابعات|المتابعات)\s*(?:ال)?متاخر(?:ين|ه)|متابعات (?:متاخره|فايته|عدت)|المتابعات اللي اتاخرت|عملاء عد[ىي] ميعادهم|مين (?:ال)?متاخر في (?:ال)?متابع|مين اتاخر في (?:ال)?متابع|(?:ال)?متابعات (?:اللي )?(?:فاتت|فاتتني|اتاخرت|عدت)|follow[ -]?ups? (?:i|we) (?:missed|forgot)|(?:late|behind) on follow[ -]?ups?|(?:late|missed) follow|follow[ -]?ups?.*(?:اتاخر|فاتت|متاخر)/;
+const OVERDUE_RE = /\boverdue\b|(?:missed|late|pending) follow[ -]?ups?|(?:عملاء|العملاء|ليدز|الليدز|متابعات|المتابعات)\s*(?:ال)?متاخر(?:ين|ه)|متابعات (?:متاخره|فايته|عدت)|المتابعات اللي اتاخرت|عملاء عد[ىي] ميعادهم|مين (?:ال)?متاخر في (?:ال)?متابع|مين اتاخر في (?:ال)?متابع|(?:ال)?متابعات (?:اللي )?(?:فاتت|فاتتني|اتاخرت|عدت)|follow[ -]?ups? (?:i|we) (?:missed|forgot)|(?:late|behind) on follow[ -]?ups?|(?:late|missed) follow|follow[ -]?ups?.*(?:اتاخر|فاتت|متاخر)/;
 const UNCONTACTED_RE = /\buncontacted\b|not contacted|never contacted|no contact yet|not called yet|nobody called|haven'?t called|محدش كلم|لسه متكلموش|لسه محدش تواصل|محدش اتصل بيهم|لسه مفيش مكالمه/;
 const OPENED_NO_FU_RE = /(?:offer\s*links?|links?).*(?:opened|clicked|viewed).*(?:without|no)\s*follow|(?:opened|clicked|viewed)\s*(?:offer\s*)?links?.*(?:without|no)\s*follow|فتح(?:وا)?\s*(?:ال)?(?:لينك|الرابط|العرض).*(?:مفيش|بدون|محدش)\s*(?:متابع|كلم)|شافوا العرض ومحدش تابع|(?:viewed|opened|saw|seen) (?:the )?offers?.*(?:without|no)\s*follow/;
 const APPROACHING_SLA_RE = /\bapproaching\s*sla\b|close\s*to\s*sla|near\s*sla|sla\s*soon|about\s*to\s*breach|almost\s*overdue|قربوا\s*(?:علي|يكسروا|يعدوا|يخلصوا|يتاخروا)\s*(?:sla|وقت\s*الرد|المهله)?/;
 const STUCK_BROKERS_RE = /\b(?:brokers?|agents?|leads?)\b.*(?:no|missing)\s*next\s*step|ranked\s*by\s*no\s*next\s*step|no\s*follow[ -]?up\s*scheduled|بدون\s*(?:خطوه\s*جايه|متابعه\s*جايه)|من\s*غير\s*خطوه|مفيش\s*خطوه\s*جايه/;
 const RESPONSE_TIME_RE = /\b(response time|first response|reply time|avg response|average response|median response|fastest|slowest|who replied|who responded|speed to lead)\b|how fast.*(?:respond|reply)|وقت الرد|متوسط الرد|اول رد|اسرع (?:رد|واحد بيرد)|ابط[اأ] (?:رد|واحد بيرد)|سرعه الرد|بنرد.*قد ايه|مين رد/;
-const WIN_LOSS_RE = /\b(win\s*\/?\s*loss|win rate|conversion rate|closing rate|lost reasons?|why.*los(?:e|ing|t))\b|اسباب الخسار|ليه بنخسر|ليه (?:ال)?عملاء (?:بتروح|بيروحوا|بيمشوا)|الصفقات اللي ضاعت|معدل القفل|نسبه القفل|نسبه النجاح|الخساير/;
-const SOURCES_RE = /\b(sources?|facebook|fb|meta|instagram|tiktok|google|olx|dubizzle|bayut|property finder|nawy|marketing|ad spend|cpl|cpd|campaigns?|best lead source|marketing roi)\b|where are leads coming from|مصادر|مصدر|احسن مصدر|افضل مصدر|العملاء جايين منين|فيسبوك|فيس بوك|انستجرام|تيك توك|جوجل|اوليكس|دوبيزل|بروبرتي|بيوت|نوي|تسويق|اعلانات/;
+const WIN_LOSS_RE = /\b(win\s*\/?\s*loss|win rate|conversion rate|closing rate|lost reasons?|why.*los(?:e|ing|t))\b|اسباب الخسار|ليه بنخسر|ليه (?:ال)?(?:عملاء|ليدز) (?:بتروح|بيروحوا|بيمشوا)|الصفقات اللي ضاعت|معدل القفل|نسبه القفل|نسبه النجاح|الخساير/;
+const SOURCES_RE = /\b(sources?|facebook|fb|meta|instagram|tiktok|google|olx|dubizzle|bayut|property finder|nawy|marketing|ad spend|cpl|cpd|campaigns?|best lead source|marketing roi)\b|where are leads coming from|مصادر|مصدر|احسن مصدر|افضل مصدر|العملاء جايين منين|ليدز جايين منين|فيسبوك|فيس بوك|انستجرام|تيك توك|جوجل|اوليكس|دوبيزل|بروبرتي|بيوت|نوي|تسويق|اعلانات/;
 const LEASES_RE = /\b(leases?|expiring|rent ending|renewals?)\b|عقود (?:ال)?ايجار|ايجارات (?:قربت|هت)تخلص|ايجارات|تجديد الايجار/;
 const BRIEF_RE = /\b(dashboard|executive brief|agency brief|daily brief|my stats|my summary|my performance|my activity|summary|overview|performance|stuck|activity|how are we doing|today'?s summary|what happened today)\b|ملخص(?:ي)?|احصائياتي|ادائي|شغلي|تقرير(?: اليوم)?|لوحه الشركه|اداء الشركه|حاله الشركه|وضع الشركه|اخبار الشركه|الوضع ايه/;
 
@@ -397,19 +397,19 @@ function isGenericAgencySubject(s) {
 const PRICES_IN_RE = /^(?:(?:what(?:s| is| are)? )?(?:the )?(?:average )?prices? (?:in|of|for)|اسعار(?: الوحدات| الشقق)? (?:في|ب)) ([a-zء-ي]+(?: [a-zء-ي]+)?)$/;
 
 // "Which clients want X" (crm_client_matches) vs "my client wants X" (unit_search). Plural client words only; typos tolerated.
-const CLIENTS_PL_RE = /\b(?:cl(?:ie|ei|e)nts|leads|buyers|customers)\b|عملاء/;
+const CLIENTS_PL_RE = /\b(?:cl(?:ie|ei|e)nts|leads|buyers|customers)\b|عملاء|ليدز/;
 const WHO_WANTS_RE = new RegExp([
   /\b(?:wh?ich|what|who(?:'s| is| are)?|show|list|any|find)\b.{0,25}\b(?:cl(?:ie|ei|e)nts?|leads?|buyers?|customers?)\b.{0,40}\b(?:wants?|needs?|looking|searching|interested|requests?|asked|waiting for|match(?:es|ing)?|fits?|suits?)\b/,
   /\b(?:clients?|leads?|buyers?) (?:looking|searching|who (?:want|need|looking)|interested)\b/,
   /\bclient requests?\b|\bmatching (?:clients?|leads?)\b|\bwho (?:wants?|needs?|is looking|looks?|is interested)\b/,
-  /مين من (?:ال)?عملاء|(?:ال)?عملاء (?:اللي |الي |ال)?(?:عايزين|عاوزين|محتاجين|بيدورو?ا?|طالبين|مهتمين)|طلبات (?:ال)?عملاء|مين (?:عايز|عاوز|محتاج|بيدور|مهتم)/
+  /مين من (?:ال)?(?:عملاء|ليدز)|(?:ال)?(?:عملاء|ليدز) (?:اللي |الي |ال)?(?:عايزين|عاوزين|محتاجين|بيدورو?ا?|طالبين|مهتمين)|طلبات (?:ال)?(?:عملاء|ليدز)|مين (?:عايز|عاوز|محتاج|بيدور|مهتم)/
 ].map((r) => r.source).join("|"));
-const MY_CLIENT_RE = /\bmy clients?\b|\b(?:a |one |the )?client (?:wants?|needs?|is looking|looking|budget|has a budget|asks?)\b|عندي عميل|عميلي|(?:عميل|زبون) (?:عايز|عاوز|محتاج|بيدور|ميزانيته|معاه|طالب)/;
+const MY_CLIENT_RE = /\bmy clients?\b|\b(?:a |one |the )?client (?:wants?|needs?|is looking|looking|budget|has a budget|asks?)\b|عندي (?:عميل|ليد)|عميلي|ليدي|(?:عميل|ليد|زبون) (?:عايز|عاوز|محتاج|بيدور|ميزانيته|معاه|طالب)/;
 const READY_RE = /\bready(?: to)? move|move[- ]in\b|\bimmediate (?:delivery|handover)\b|استلام فوري|جاهز/;
 const FORCE_UNITS_RE = /^\s*(?:وحدات|units?)\s*[:：]\s*/i;
-const FORCE_CLIENTS_RE = /^\s*(?:عملاء|clients?|leads?)\s*[:：]\s*/i;
+const FORCE_CLIENTS_RE = /^\s*(?:عملاء|ليدز|clients?|leads?)\s*[:：]\s*/i;
 
-/** "وحدات: ..." / "units: ..." and "عملاء: ..." / "clients: ..." force a route; the prefix is cut off. → { force: "units"|"clients"|null, text } */
+/** "وحدات: ..." / "units: ..." and "ليدز: ..." / "clients: ..." force a route; the prefix is cut off. → { force: "units"|"clients"|null, text } */
 function splitForcePrefix(text) {
   const t = String(text || "");
   if (FORCE_UNITS_RE.test(t)) return { force: "units", text: t.replace(FORCE_UNITS_RE, "").trim() };

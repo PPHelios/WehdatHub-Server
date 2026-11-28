@@ -27,7 +27,7 @@ const TERMS = {
     },
     {
       h: ["٣. الحسابات والأمان", "3. Accounts and Security"],
-      ar: ["التسجيل: يجب تقديم بيانات صحيحة ومحدثة عن الشركة وأرقام التواصل والمسؤولين.", "مسؤولية الحساب: تتحمل الشركة مسؤولية كل ما يتم عبر حسابات فريقها (المالك، المديرين، الوسطاء).", "الاستخدام المصرح به: يُحظر مشاركة بيانات الدخول مع أطراف خارج الفريق، أو تجاوز صلاحيات الحساب."],
+      ar: ["التسجيل: يجب تقديم بيانات صحيحة ومحدثة عن الشركة وأرقام التواصل والمسؤولين.", "مسؤولية الحساب: تتحمل الشركة مسؤولية كل ما يتم عبر حسابات فريقها (المالك، المديرين، البروكرز).", "الاستخدام المصرح به: يُحظر مشاركة بيانات الدخول مع أطراف خارج الفريق، أو تجاوز صلاحيات الحساب."],
       en: ["Registration: you must provide accurate, current and complete details about the Agency, contact numbers and administrators.", "Account responsibility: each Agency is responsible for all activity under its staff accounts (owners, managers, brokers).", "Authorised use: sharing sign-in details outside the authorised team, or bypassing access permissions, is prohibited."]
     },
     {
@@ -85,17 +85,17 @@ const PRIVACY = {
   sections: [
     {
       h: ["١. المقدمة ونطاق التطبيق", "1. Introduction and Scope"],
-      ar: ["«وحدات هَب» منصة سحابية لإدارة علاقات العملاء وإدارة مخزون الوحدات وأدوات الأتمتة للشركات والوسطاء العقاريين في مصر.", "توضح هذه السياسة كيف نجمع البيانات ونعالجها ونحميها عند استخدام تطبيق الهاتف ولوحة التحكم وبوتات تيليجرام المرتبطة («المنصة»)."],
+      ar: ["«وحدات هَب» منصة سحابية لإدارة علاقات العملاء وإدارة مخزون الوحدات وأدوات الأتمتة للشركات والبروكرز العقاريين في مصر.", "توضح هذه السياسة كيف نجمع البيانات ونعالجها ونحميها عند استخدام تطبيق الهاتف ولوحة التحكم وبوتات تيليجرام المرتبطة («المنصة»)."],
       en: ["WehdatHub is a cloud CRM, unit inventory and automation platform for real estate agencies, brokers and consultants in Egypt.", "This Privacy Policy explains how we collect, process and protect information when you use the mobile app, the web dashboard and the linked Telegram bots (together, the \"Platform\")."]
     },
     {
       h: ["٢. المتحكم والمعالج", "2. Controller and Processor"],
-      ar: ["«وحدات هَب» متحكم في بيانات الحسابات المسجلة للمستخدمين (الوسطاء، المديرين، مسؤولي الشركات) لإدارة الاشتراكات والحماية وتقديم الدعم.", "عندما ترفع الشركة بيانات العملاء وأرقام المشترين المحتملين وتفاصيل الوحدات وأرقام الملاك («محتوى الشركة»)، تكون الشركة هي المتحكم في هذه البيانات، و«وحدات هَب» تعالجها وفق تعليماتها فقط. الشركة مسؤولة عن الحصول على الموافقات اللازمة من الملاك والعملاء."],
+      ar: ["«وحدات هَب» متحكم في بيانات الحسابات المسجلة للمستخدمين (البروكرز، المديرين، مسؤولي الشركات) لإدارة الاشتراكات والحماية وتقديم الدعم.", "عندما ترفع الشركة بيانات العملاء وأرقام المشترين المحتملين وتفاصيل الوحدات وأرقام الملاك («محتوى الشركة»)، تكون الشركة هي المتحكم في هذه البيانات، و«وحدات هَب» تعالجها وفق تعليماتها فقط. الشركة مسؤولة عن الحصول على الموافقات اللازمة من الملاك والعملاء."],
       en: ["WehdatHub is the controller of the account data of its users (brokers, team leads, agency managers), used to manage subscriptions, keep the Platform secure and provide support.", "When an Agency uploads client records, prospective buyers' details, unit listings and owner contact details (\"Agency Content\"), the Agency is the controller of that data. WehdatHub processes it only on the Agency's instructions. The Agency is responsible for obtaining the consents required from owners and clients."]
     },
     {
       h: ["٣. البيانات التي نجمعها", "3. Information We Collect"],
-      ar: ["بيانات الحساب: الاسم الكامل، البريد الإلكتروني للعمل، رقم الهاتف، معرّف حساب تيليجرام، الشركة، والدور (مالك، مدير، قائد فريق، وسيط).", "الوحدات والملاك: مواصفات الوحدات والصور وخطط السداد والأسعار وأرقام الملاك التي يدخلها فريق الشركة.", "العملاء وإدارة العلاقات: أسماء المشترين المحتملين وأرقامهم وميزانياتهم ومتطلباتهم وحالة الصفقات، وتأتي عن طريق الإدخال المباشر أو ملفات إكسل وCSV أو تصدير محادثات واتساب أو نماذج إعلانات Meta أو Make.com.", "الرسائل الصوتية والنصوص: الرسائل المرسلة عبر بوت تيليجرام أو التطبيق لتحويلها تلقائيًا إلى بيانات منظمة.", "بيانات الجهاز والتشخيص: طراز الجهاز، وإصدار نظام التشغيل، ورموز الإشعارات (FCM)، وعنوان IP، وتقارير الأعطال.", "الموقع: يُجمع فقط عندما تشاركه بنفسك، مثل تحديد نقطة لقاء أو موقع وحدة على الخريطة. لا نتتبع الموقع في الخلفية."],
+      ar: ["بيانات الحساب: الاسم الكامل، البريد الإلكتروني للعمل، رقم الهاتف، معرّف حساب تيليجرام، الشركة، والدور (مالك، مدير، قائد فريق، بروكر).", "الوحدات والملاك: مواصفات الوحدات والصور وخطط السداد والأسعار وأرقام الملاك التي يدخلها فريق الشركة.", "العملاء وإدارة العلاقات: أسماء المشترين المحتملين وأرقامهم وميزانياتهم ومتطلباتهم وحالة الصفقات، وتأتي عن طريق الإدخال المباشر أو ملفات إكسل وCSV أو تصدير محادثات واتساب أو نماذج إعلانات Meta أو Make.com.", "الرسائل الصوتية والنصوص: الرسائل المرسلة عبر بوت تيليجرام أو التطبيق لتحويلها تلقائيًا إلى بيانات منظمة.", "بيانات الجهاز والتشخيص: طراز الجهاز، وإصدار نظام التشغيل، ورموز الإشعارات (FCM)، وعنوان IP، وتقارير الأعطال.", "الموقع: يُجمع فقط عندما تشاركه بنفسك، مثل تحديد نقطة لقاء أو موقع وحدة على الخريطة. لا نتتبع الموقع في الخلفية."],
       en: ["Account details: full name, work email, phone number, Telegram user ID, agency and role (owner, manager, team lead, broker).", "Units and owners: unit details, photos, payment plans, prices and owner contact details entered by your team.", "Clients and CRM: prospective buyers' names, phone numbers, budgets, requirements and deal stages, entered directly, imported from Excel or CSV files, WhatsApp chat exports, Meta lead forms or Make.com.", "Voice notes and text: messages sent through the Telegram bot or the app, converted automatically into structured records.", "Device and diagnostics: device model, OS version, notification tokens (FCM), IP address and crash reports.", "Location: collected only when you share it yourself, for example to set a meeting point or place a unit on the map. We do not track location in the background."]
     },
     {
@@ -105,7 +105,7 @@ const PRIVACY = {
     },
     {
       h: ["٥. الذكاء الاصطناعي", "5. Artificial Intelligence"],
-      ar: ["تستخدم المنصة نماذج Google Gemini لتحويل النصوص والرسائل الصوتية إلى بطاقات عملاء ووحدات منظمة.", "تبقى كل بيانات يستخرجها الذكاء الاصطناعي مسودة يراجعها الوسيط ويوافق عليها قبل حفظها نهائيًا."],
+      ar: ["تستخدم المنصة نماذج Google Gemini لتحويل النصوص والرسائل الصوتية إلى بطاقات عملاء ووحدات منظمة.", "تبقى كل بيانات يستخرجها الذكاء الاصطناعي مسودة يراجعها البروكر ويوافق عليها قبل حفظها نهائيًا."],
       en: ["The Platform uses Google Gemini models to turn text and voice notes into structured client and unit records.", "Everything the AI extracts stays a draft that the broker reviews and approves before it is saved."]
     },
     {

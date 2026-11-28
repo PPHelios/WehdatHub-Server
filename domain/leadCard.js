@@ -19,11 +19,11 @@ function parseRef(text) {
   return m && Number(m[1]) > 0 ? Number(m[1]) : null;
 }
 
-/** The lead's name, or "Client ••5678" / "عميل ••5678". */
+/** The lead's name, or "Client ••5678" / "ليد ••5678". */
 function displayName(lead, lang) {
   const name = String(lead?.name || "").trim();
   if (name) return name;
-  return L(lang, `عميل ••${Phone.last4(lead?.phone_e164)}`, `Client ••${Phone.last4(lead?.phone_e164)}`);
+  return L(lang, `ليد ••${Phone.last4(lead?.phone_e164)}`, `Client ••${Phone.last4(lead?.phone_e164)}`);
 }
 
 /** One line for lists: "L-0042 · Ahmed · 🆕 New". */
@@ -69,7 +69,7 @@ function card(lead, { lang = "ar", assigneeName = null, request = null } = {}) {
   const lines = [`👤 ${displayName(lead, lang)} · ${refLabel(lead.ref)}`];
   lines.push(`📱 ${(lead.phones?.length ? lead.phones : [lead.phone_e164]).map((p) => Phone.displayPhone(p)).join(" · ")}`);
   lines.push(`${Stages.kindLabel(lead.kind, lang)} · ${Stages.stageLabel(lead.stage, lang)}${lead.stage === "lost" && lead.lost_reason ? ` (${lead.lost_reason})` : ""}`);
-  if (lead.hot_at) lines.push(L(lang, "🔥 عميل مهتم جداً", "🔥 Hot client"));
+  if (lead.hot_at) lines.push(L(lang, "🔥 ليد مهتم جداً", "🔥 Hot client"));
   if (request) lines.push(`🔎 ${request}`);
   if (lead.follow_up_status === "open" && lead.next_follow_up_at) {
     const what = lead.follow_up_kind === "viewing" ? L(lang, "معاينة", "Viewing") : L(lang, "متابعة", "Follow-up");

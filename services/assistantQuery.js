@@ -91,11 +91,11 @@ async function runCrmLeads(pool, actor, queueHint, en, urgencyNow = null) {
   const stuckHolders = new Set(rows.map((r) => r.assigned_broker_id).filter(Boolean));
   const recommendedBrokers = canAssign ? await recommendedForAgency(pool, actor, stuckHolders) : [];
   const labelMap = {
-    "waiting-over-1h": en ? "Leads waiting > 1h" : "عملاء مستنين أكتر من ساعة",
-    unassigned: en ? "Unassigned leads" : "عملاء من غير وسيط",
+    "waiting-over-1h": en ? "Leads waiting > 1h" : "ليدز مستنيين أكتر من ساعة",
+    unassigned: en ? "Unassigned leads" : "ليدز من غير بروكر",
     overdue: en ? "Overdue follow-ups" : "متابعات متأخرة",
     "delayed-first-contact": en ? "Waiting over 24h for first contact" : "محدش كلمهم من أكتر من 24 ساعة",
-    uncontacted: en ? "Uncontacted leads" : "عملاء محدش كلمهم"
+    uncontacted: en ? "Uncontacted leads" : "ليدز محدش كلمهم"
   };
   return {
     intent: "crm_leads",
@@ -124,7 +124,7 @@ async function runCrmLeads(pool, actor, queueHint, en, urgencyNow = null) {
       }
     ],
     actions: canAssign ? [{ kind: "open_queue", label: en ? "Open lead queue" : "افتح القائمة", queue }] : [],
-    links: [{ label: en ? "Open Leads" : "صفحة العملاء", screen: "LeadsList", params: {} }],
+    links: [{ label: en ? "Open Leads" : "صفحة الليدز", screen: "LeadsList", params: {} }],
     aiUsed: false
   };
 }
@@ -316,7 +316,7 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
       windowLabel: en ? "Access scope" : "الصلاحيات",
       cards: [],
       actions: [],
-      links: [{ label: en ? "My leads" : "عملائي", screen: "LeadsList", params: {} }],
+      links: [{ label: en ? "My leads" : "الليدز بتوعي", screen: "LeadsList", params: {} }],
       aiUsed: false
     };
   }
@@ -767,7 +767,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     }
     const byBroker = new Map();
     for (const r of rows) {
-      const k = r.broker_name || (en ? "Unassigned" : "بدون وسيط");
+      const k = r.broker_name || (en ? "Unassigned" : "بدون بروكر");
       const e = byBroker.get(k) || { id: r.assigned_broker_id || k, n: 0 };
       e.n += 1;
       byBroker.set(k, e);
@@ -778,7 +778,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     const lbl = en ? range.labelEn : range.labelAr;
     const headline = en
       ? `${rows.length} viewing(s) ${lbl} — ${split.booked} on the calendar${split.confirmed ? ` (${split.confirmed} confirmed by the client)` : ""} · ${split.planned} noted as follow-up only`
-      : `${rows.length} معاينة ${lbl} — ${split.booked} في الكالندر${split.confirmed ? ` (${split.confirmed} العميل أكّد)` : ""} · ${split.planned} متسجلة كمتابعة بس`;
+      : `${rows.length} معاينة ${lbl} — ${split.booked} في الكالندر${split.confirmed ? ` (${split.confirmed} الليد أكّد)` : ""} · ${split.planned} متسجلة كمتابعة بس`;
     return {
       intent: "crm_viewings",
       headline,
@@ -788,7 +788,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
           kind: "metric_row",
           items: [
             { label: en ? "Viewings" : "المعاينات", value: rows.length, tone: rows.length ? "ok" : "neutral" },
-            ...(showBrokers ? [{ label: en ? "Brokers active" : "وسطاء عندهم معاينات", value: byBroker.size, tone: "neutral" }] : [])
+            ...(showBrokers ? [{ label: en ? "Brokers active" : "بروكرز عندهم معاينات", value: byBroker.size, tone: "neutral" }] : [])
           ]
         },
         ...(showBrokers && byBroker.size
@@ -845,7 +845,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
         windowLabel: en ? "Role scope" : "الصلاحيات",
         cards: [],
         actions: [],
-        links: [{ label: en ? "My leads" : "عملائي", screen: "LeadsList", params: {} }],
+        links: [{ label: en ? "My leads" : "الليدز بتوعي", screen: "LeadsList", params: {} }],
         aiUsed: false
       };
     }
@@ -919,7 +919,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       intent: "crm_response_time",
       headline: (responseName ? `${responseName} · ` : "") + (weightedAvg != null
         ? (en ? `Average first response: ${weightedAvg} min` : `متوسط أول رد: ${weightedAvg} دقيقة`)
-        : (en ? "No contacted leads in this window" : "مفيش عملاء اترد عليهم في الفترة دي")),
+        : (en ? "No contacted leads in this window" : "مفيش ليدز اترد عليهم في الفترة دي")),
       windowLabel: en ? range.labelEn : range.labelAr,
       cards: [
         {
@@ -940,7 +940,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
           : [])
       ],
       actions: [],
-      links: isManagerOrOwner(actor) ? [{ label: showPerBroker ? (en ? "Broker rankings" : "ترتيب الوسطاء") : (en ? "My Stats" : "إحصائياتي"), screen: "Dashboard", params: {} }] : [],
+      links: isManagerOrOwner(actor) ? [{ label: showPerBroker ? (en ? "Broker rankings" : "ترتيب البروكرز") : (en ? "My Stats" : "إحصائياتي"), screen: "Dashboard", params: {} }] : [],
       aiUsed: false
     };
   }
@@ -954,7 +954,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       windowLabel: en ? "Role scope" : "الصلاحيات",
       cards: [],
       actions: [],
-      links: [{ label: en ? "My leads" : "عملائي", screen: "LeadsList", params: {} }],
+      links: [{ label: en ? "My leads" : "الليدز بتوعي", screen: "LeadsList", params: {} }],
       aiUsed: false
     };
   }
@@ -1129,8 +1129,8 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       return {
         intent: "crm_sources",
         headline: sourceFilter
-          ? (en ? `${focusN} lead(s) from ${sourceFilter} · ${range.labelEn}` : `${focusN} عميل من ${sourceFilter} · ${range.labelAr}`)
-          : (en ? `${total} lead(s) by source · ${range.labelEn}` : `${total} عميل حسب المصدر · ${range.labelAr}`),
+          ? (en ? `${focusN} lead(s) from ${sourceFilter} · ${range.labelEn}` : `${focusN} ليد من ${sourceFilter} · ${range.labelAr}`)
+          : (en ? `${total} lead(s) by source · ${range.labelEn}` : `${total} ليد حسب المصدر · ${range.labelAr}`),
         windowLabel: en ? range.labelEn : range.labelAr,
         cards: [
           {
@@ -1140,13 +1140,13 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
                   { label: sourceFilter, value: focusN, tone: focusN ? "ok" : "neutral" },
                   { label: en ? "All sources" : "كل المصادر", value: total, tone: "neutral" }
                 ]
-              : [{ label: en ? "Total leads" : "إجمالي العملاء", value: total, tone: "ok" }]
+              : [{ label: en ? "Total leads" : "إجمالي الليدز", value: total, tone: "ok" }]
           },
           ...[Charts.shareCard({ title: en ? "Source mix" : "توزيع المصادر", parts: cntRows.slice(0, 6).map((r) => ({ key: r.source, label: r.source, value: r.leads })), en })].filter(Boolean),
           ...(cntRows.length
             ? [{
                 kind: "bar_breakdown",
-                title: en ? "Leads by source" : "العملاء حسب المصدر",
+                title: en ? "Leads by source" : "الليدز حسب المصدر",
                 rows: cntRows.slice(0, 6).map((r) => ({ key: String(r.source), label: r.source, count: Number(r.leads || 0) }))
               }]
             : [])
@@ -1159,7 +1159,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     if (!allowsFeature(actor, "sources")) {
       return {
         intent: "clarify",
-        headline: en ? "Marketing source analytics require the Agency plan." : "تحليل مصادر العملاء متاح في باقة الشركات.",
+        headline: en ? "Marketing source analytics require the Agency plan." : "تحليل مصادر الليدز متاح في باقة الشركات.",
         windowLabel: en ? "Plan feature" : "الباقة",
         cards: [],
         actions: [],
@@ -1175,10 +1175,10 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     const rows = rep?.rows || [];
     const hit = sourceFilter ? rows.find((r) => r.source.toLowerCase() === sourceFilter.toLowerCase()) : null;
     const headline = hit
-      ? (en ? `${hit.leads} lead(s) from ${hit.source} this month (${hit.deals} deals)` : `${hit.leads} عميل من ${hit.source} الشهر ده (${hit.deals} صفقة)`)
+      ? (en ? `${hit.leads} lead(s) from ${hit.source} this month (${hit.deals} deals)` : `${hit.leads} ليد من ${hit.source} الشهر ده (${hit.deals} صفقة)`)
       : disconnected
-        ? (en ? `${disconnected} lead intake disconnected · ${rep?.totals?.leads || 0} leads this month` : `${disconnected} قناة استقبال مفصولة · ${rep?.totals?.leads || 0} عميل الشهر ده`)
-        : (en ? `Lead sources · ${rep?.totals?.leads || 0} leads (${rep?.totals?.deals || 0} deals)` : `مصادر العملاء · ${rep?.totals?.leads || 0} عميل (${rep?.totals?.deals || 0} صفقة)`);
+        ? (en ? `${disconnected} lead intake disconnected · ${rep?.totals?.leads || 0} leads this month` : `${disconnected} قناة استقبال مفصولة · ${rep?.totals?.leads || 0} ليد الشهر ده`)
+        : (en ? `Lead sources · ${rep?.totals?.leads || 0} leads (${rep?.totals?.deals || 0} deals)` : `مصادر الليدز · ${rep?.totals?.leads || 0} ليد (${rep?.totals?.deals || 0} صفقة)`);
     return {
       intent: "crm_sources",
       headline,
@@ -1249,8 +1249,9 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
             withDelta({ label: en ? "Calls" : "مكالمات", value: agg.calls, tone: "neutral" }, agg.calls, prevAgg.calls),
             withDelta({ label: en ? "Viewings" : "معاينات", value: agg.viewings, tone: "neutral" }, agg.viewings, prevAgg.viewings),
             withDelta({ label: en ? "Updates" : "تحديثات", value: agg.updates, tone: "ok" }, agg.updates, prevAgg.updates),
-            withDelta({ label: en ? "New leads" : "عملاء جدد", value: agg.leads, tone: "neutral" }, agg.leads, prevAgg.leads),
+            withDelta({ label: en ? "New leads" : "ليدز جديدة", value: agg.leads, tone: "neutral" }, agg.leads, prevAgg.leads),
             withDelta({ label: en ? "Deals" : "صفقات", value: agg.deals, tone: agg.deals ? "ok" : "neutral" }, agg.deals, prevAgg.deals)
+
           ]
         }
       ],
@@ -1271,13 +1272,13 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       {
         kind: "metric_row",
         items: [
-          { label: en ? "New leads" : "عملاء جدد", value: Number(d.leads || 0), tone: "neutral" },
+          { label: en ? "New leads" : "ليدز جديدة", value: Number(d.leads || 0), tone: "neutral" },
           ...(personal ? [] : [{ label: en ? "Waiting > 1h" : "مستني > ساعة", value: Number(d.waitingOver1h || 0), tone: d.waitingOver1h ? "critical" : "ok" }]),
           { label: en ? "Overdue" : "متأخرة", value: Number(d.overdue || 0), tone: d.overdue ? "critical" : "ok" },
           { label: en ? "Deals" : "صفقات", value: Number(d.deals?.n || 0), tone: d.deals?.n ? "ok" : "neutral" }
         ]
       },
-      ...[Charts.trendCard({ title: en ? "New leads per week" : "العملاء الجدد كل أسبوع", points: (d.weekly || []).map((value, i) => ({ label: d.weeklyRanges?.[i]?.label || "", value })), en, link: { screen: "Dashboard", params: {} } })].filter(Boolean)
+      ...[Charts.trendCard({ title: en ? "New leads per week" : "الليدز الجديدة كل أسبوع", points: (d.weekly || []).map((value, i) => ({ label: d.weeklyRanges?.[i]?.label || "", value })), en, link: { screen: "Dashboard", params: {} } })].filter(Boolean)
     ],
     actions: [],
     links: [{ label: personal ? (en ? "Open My Stats" : "افتح إحصائياتي") : (en ? "Open Dashboard" : "افتح لوحة الأداء"), screen: "Dashboard", params: {} }],
@@ -1308,7 +1309,7 @@ async function runOpenedNoFollowup(pool, actor, en) {
   return {
     intent: "crm_opened_no_followup",
     headline: en ? `Offer link opened · ${total} without follow-up` : `اتفتح رابط العرض · ${total} بدون متابعة`,
-    windowLabel: en ? "Offer link opened (grouped by client)" : "فتح رابط العرض (مجمّع حسب العميل)",
+    windowLabel: en ? "Offer link opened (grouped by client)" : "فتح رابط العرض (مجمّع حسب الليد)",
     cards: [
       {
         kind: "stuck_leads",
@@ -1345,8 +1346,8 @@ async function runApproachingSla(pool, actor, now, en) {
   return {
     intent: "crm_approaching_sla",
     headline: rules.enabled
-      ? (en ? `${total} lead(s) approaching SLA deadline` : `${total} عميل قربوا على حد الـSLA`)
-      : (en ? `${total} lead(s) waiting 40–59 min (agency SLA off)` : `${total} عميل مستنيين 40–59 دقيقة (SLA مقفول)`),
+      ? (en ? `${total} lead(s) approaching SLA deadline` : `${total} ليد قربوا على حد الـSLA`)
+      : (en ? `${total} lead(s) waiting 40–59 min (agency SLA off)` : `${total} ليد مستنيين 40–59 دقيقة (SLA مقفول)`),
     windowLabel: rules.enabled ? (en ? "Agency SLA deadline" : "حسب قاعدة SLA") : (en ? "Waiting 40–59 min" : "انتظار 40–59 دقيقة"),
     cards: [
       {
@@ -1372,7 +1373,7 @@ async function runApproachingSla(pool, actor, now, en) {
       }
     ],
     actions: [],
-    links: [{ label: en ? "Open Leads" : "صفحة العملاء", screen: "LeadsList", params: { queue: "approaching-sla" } }],
+    links: [{ label: en ? "Open Leads" : "صفحة الليدز", screen: "LeadsList", params: { queue: "approaching-sla" } }],
     aiUsed: false
   };
 }
@@ -1382,18 +1383,18 @@ async function runStuckBrokers(pool, actor, routeInfo, now, en) {
     return {
       intent: "clarify",
       notForRole: true,
-      headline: en ? "Team next-step rankings are limited to managers and team leads." : "ترتيب الوسطاء متاح للمديرين وقادة الفرق بس.",
+      headline: en ? "Team next-step rankings are limited to managers and team leads." : "ترتيب البروكرز متاح للمديرين وقادة الفرق بس.",
       windowLabel: en ? "Access scope" : "الصلاحيات",
       cards: [],
       actions: [],
-      links: [{ label: en ? "My leads" : "عملائي", screen: "LeadsList", params: {} }],
+      links: [{ label: en ? "My leads" : "الليدز بتوعي", screen: "LeadsList", params: {} }],
       aiUsed: false
     };
   }
   if (!hasMultiBrokerScope(actor)) {
     return {
       intent: "clarify",
-      headline: en ? "Team next-step rankings require adding teammates to your workspace." : "ترتيب الوسطاء متاح لما تضيف أعضاء للفريق.",
+      headline: en ? "Team next-step rankings require adding teammates to your workspace." : "ترتيب البروكرز متاح لما تضيف أعضاء للفريق.",
       windowLabel: en ? "Personal workspace" : "مساحة عمل فردية",
       cards: [],
       actions: [],
@@ -1418,7 +1419,7 @@ async function runStuckBrokers(pool, actor, routeInfo, now, en) {
   const summary = Discipline.summarizeBoard(active);
   return {
     intent: "crm_stuck_brokers",
-    headline: en ? `${summary.totalNoNextStep} open lead(s) without next step` : `${summary.totalNoNextStep} عميل مفتوح بدون خطوة جاية`,
+    headline: en ? `${summary.totalNoNextStep} open lead(s) without next step` : `${summary.totalNoNextStep} ليد مفتوح بدون خطوة جاية`,
     windowLabel: en ? "Ranked by no-next-step count" : "مرتب حسب بدون خطوة جاية",
     cards: [{ kind: "broker_discipline", summary, rows: active.slice(0, 8) }],
     actions: [],
@@ -1496,13 +1497,13 @@ async function runClientMatches(pool, actor, routeInfo, text, en) {
     headline: routeInfo.unitCode && !unit
       ? (en ? `No unit with code ${routeInfo.unitCode}.` : `مفيش وحدة بالكود ${routeInfo.unitCode}.`)
       : total
-        ? (routeInfo.unitCode ? (en ? `${total} client(s) whose request fits ${subject}` : `${total} عميل طلبهم يناسب ${subject}`) : (en ? `${total} client(s) want ${subject || "this"}` : `${total} عميل طالبين ${subject || "ده"}`))
-        : (en ? "No client has a saved request like that." : "مفيش عميل عنده طلب زي كده."),
-    windowLabel: en ? "Open client requests" : "طلبات العملاء المفتوحة",
+        ? (routeInfo.unitCode ? (en ? `${total} client(s) whose request fits ${subject}` : `${total} ليد طلبه يناسب ${subject}`) : (en ? `${total} client(s) want ${subject || "this"}` : `${total} ليد طالب ${subject || "ده"}`))
+        : (en ? "No client has a saved request like that." : "مفيش ليد عنده طلب زي كده."),
+    windowLabel: en ? "Open client requests" : "طلبات الليدز المفتوحة",
     understood: { job: "client_matches", market: null, appliedFilters: label ? [label] : [], exclusions: [], unsupportedFilters: [] },
-    cards: [{ kind: "client_matches", title: en ? "Clients who want this" : "العملاء اللي طالبين ده", total, queue: null, items }],
+    cards: [{ kind: "client_matches", title: en ? "Clients who want this" : "الليدز اللي طالبين ده", total, queue: null, items }],
     actions: [],
-    links: [{ label: en ? "Client requests" : "طلبات العملاء", screen: "ClientRequests", params: {} }],
+    links: [{ label: en ? "Client requests" : "طلبات الليدز", screen: "ClientRequests", params: {} }],
     aiUsed: false
   };
 }
@@ -1632,7 +1633,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   const lang = en ? "en" : "ar";
   const safeMode = Router.MODES.includes(mode) ? mode : "auto";
   const askedText = String(text || "").trim().slice(0, 500);
-  const cleanText = Router.splitForcePrefix(askedText).text; // "وحدات:" / "عملاء:" prefix cut off
+  const cleanText = Router.splitForcePrefix(askedText).text; // "وحدات:" / "ليدز:" prefix cut off
   if (!cleanText) return { error: "empty" };
 
   const routeInfo = Router.classifyAssistantQuery({ text: askedText, mode: safeMode, now, previousContext });
@@ -1671,7 +1672,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
         intent: "clarify",
         clarifyKind: "units_or_clients",
         modeUsed: safeMode,
-        headline: en ? "Do you want to find units, or see which clients want this?" : "تحب أدوّر على وحدات، ولا أعرض العملاء اللي طالبين ده؟",
+        headline: en ? "Do you want to find units, or see which clients want this?" : "تحب أدوّر على وحدات، ولا أعرض الليدز اللي طالبين ده؟",
         windowLabel: en ? "Clarification needed" : "وضّح طلبك",
         understood: { job: "clarify_units_or_clients", market: null, appliedFilters: [], exclusions: [], unsupportedFilters: [] },
         cards: [],
@@ -1679,7 +1680,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
         links: [],
         suggestions: [
           { label: en ? "Find units" : "دوّر على وحدات", q: `وحدات: ${cleanText}` },
-          { label: en ? "Show clients" : "اعرض العملاء", q: `عملاء: ${cleanText}` }
+          { label: en ? "Show clients" : "اعرض الليدز", q: `ليدز: ${cleanText}` }
         ],
         aiUsed: false
       };
@@ -1688,7 +1689,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       return {
         intent: "clarify",
         modeUsed: safeMode,
-        headline: en ? "That's outside what I do. I help with units, clients and numbers — try one of these:" : "دي مش من شغلي للأسف. أنا بساعدك في الوحدات والعملاء والأرقام — جرّب واحدة من دول:",
+        headline: en ? "That's outside what I do. I help with units, clients and numbers — try one of these:" : "دي مش من شغلي للأسف. أنا بساعدك في الوحدات والليدز والأرقام — جرّب واحدة من دول:",
         windowLabel: "",
         understood: { job: "off_topic", market: null, appliedFilters: [], exclusions: [], unsupportedFilters: [] },
         cards: [],
@@ -1715,7 +1716,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       return {
         intent: "clarify",
         modeUsed: safeMode,
-        headline: en ? "This looks like a CRM / team question — switch to Reports or Auto." : "ده سؤال تقارير / عملاء — حوّل لوضع التقارير أو التلقائي.",
+        headline: en ? "This looks like a CRM / team question — switch to Reports or Auto." : "ده سؤال تقارير / ليدز — حوّل لوضع التقارير أو التلقائي.",
         windowLabel: en ? "Mode mismatch" : "تغيير الوضع",
         understood: { job: "clarify_mode", market: "primary", appliedFilters: [], exclusions: [], unsupportedFilters: [] },
         cards: [],

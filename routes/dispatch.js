@@ -197,7 +197,7 @@ async function routeMessage(broker, message, ctx) {
         if (r.outcome === "created") {
           const who = r.enquiry.client_name ? ` (${r.enquiry.client_name})` : "";
           await PortalPicker.offer(ctx.pool, broker, r.enquiry.id);
-          await reply(broker, en ? `📩 Saved the ${r.enquiry.portal} enquiry${who}. Send the client's phone to make it a lead, or type *skip*.${r.unit ? ` Unit: ${r.unit.code}.` : ""}` : `📩 اتسجل استفسار ${r.enquiry.portal}${who}. ابعت رقم العميل عشان يبقى عميل، أو اكتب *تخطي*.${r.unit ? ` الوحدة: ${r.unit.code}.` : ""}`);
+          await reply(broker, en ? `📩 Saved the ${r.enquiry.portal} enquiry${who}. Send the client's phone to make it a lead, or type *skip*.${r.unit ? ` Unit: ${r.unit.code}.` : ""}` : `📩 اتسجل استفسار ${r.enquiry.portal}${who}. ابعت رقم الليد عشان يتسجل، أو اكتب *تخطي*.${r.unit ? ` الوحدة: ${r.unit.code}.` : ""}`);
         } else if (r.outcome === "repeat") {
           await reply(broker, en ? "This enquiry was already saved in the last 24 hours." : "الاستفسار ده اتسجل قبل كده في آخر 24 ساعة.");
         }

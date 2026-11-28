@@ -85,7 +85,7 @@ const REASONS = {
   removed: ["الشخص اللي رابط الصفحة اتشال من الصفحة أو فقد صلاحيته عليها.", "The person who connected the Page was removed from it or lost access."],
   checkpoint: ["فيسبوك عايز الشخص اللي رابط الصفحة يأكد هويته.", "Facebook needs the person who connected the Page to confirm their identity."],
   token_invalid: ["ربط الصفحة بفيسبوك بقى مش شغال (التوكن خلص أو اتلغى).", "The Page connection to Facebook stopped working (the token expired or was cancelled)."],
-  permission: ["صلاحية العملاء على الصفحة ناقصة.", "The Page's leads permission is missing."]
+  permission: ["صلاحية الليدز على الصفحة ناقصة.", "The Page's leads permission is missing."]
 };
 const reasonOf = (reason, i) => REASONS[reason]?.[i] || REASONS.token_invalid[i];
 
@@ -121,7 +121,7 @@ async function disconnect(pool, intake, reason, r, now = new Date()) {
         kind: "manager_alert",
         dedupeKey: `intake_disconnected:${intake.id}:${now.toISOString()}`,
         title: L(m, `⚠️ ربط «${intake.name}» مع فيسبوك وقف`, `⚠️ The "${intake.name}" Facebook connection stopped`),
-        body: L(m, `${reasonOf(reason, 0)} العملاء الجداد من الصفحة مش هيوصلوا. ابعت لدعم WehdatHub توصّل الصفحة تاني.`, `${reasonOf(reason, 1)} New leads from the Page will not arrive. Ask WehdatHub support to reconnect the Page.`),
+        body: L(m, `${reasonOf(reason, 0)} الليدز الجديدة من الصفحة مش هيوصلوا. ابعت لدعم WehdatHub توصّل الصفحة تاني.`, `${reasonOf(reason, 1)} New leads from the Page will not arrive. Ask WehdatHub support to reconnect the Page.`),
         url: "/app/sources",
         now
       });
@@ -473,7 +473,7 @@ async function quietCheck(pool, { now = new Date() } = {}) {
       await Notifications.notifyBroker(pool, m, {
         kind: "manager_alert",
         dedupeKey: `intake_quiet:${i.id}:${now.toISOString().slice(0, 10)}`,
-        title: L(m, `🔕 مفيش عملاء من «${i.name}» من ${i.quiet_days} يوم أو أكتر`, `🔕 No leads from "${i.name}" for ${i.quiet_days}+ days`),
+        title: L(m, `🔕 مفيش ليدز من «${i.name}» من ${i.quiet_days} يوم أو أكتر`, `🔕 No leads from "${i.name}" for ${i.quiet_days}+ days`),
         body: L(m, "لو الإعلانات شغالة، كلّم دعم WehdatHub نتأكد من الربط.", "If your ads are running, tell WehdatHub support so we check the connection."),
         url: "/app/sources",
         now

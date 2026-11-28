@@ -929,7 +929,7 @@
       var select = form && form.querySelector("select[name=stage]");
       var stage = col.getAttribute("data-stage");
       if (!select || select.value === stage) return;
-      if (!select.querySelector('option[value="' + stage + '"]')) { toast(EN ? "Mark Lost from the lead page." : "«ضاع» من صفحة العميل.", true); return; }
+      if (!select.querySelector('option[value="' + stage + '"]')) { toast(EN ? "Mark Lost from the lead page." : "«ضاع» من صفحة الليد.", true); return; }
       select.value = stage;
       form.requestSubmit ? form.requestSubmit() : form.submit();
     });

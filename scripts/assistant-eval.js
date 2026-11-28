@@ -129,7 +129,7 @@ async function run({ pool, actors, fixture, AI, only = null }) {
         if (expect.route === "crm_leads" && intent !== "crm_leads") bad.push(`intent ${intent}`);
         if (expect.clarifyKind) {
           if (a?.clarifyKind !== expect.clarifyKind) bad.push(`clarifyKind ${a?.clarifyKind} != ${expect.clarifyKind}`);
-          if (a?.suggestions?.length !== 2 || !/^وحدات: /.test(a.suggestions[0]?.q || "") || !/^عملاء: /.test(a.suggestions[1]?.q || "")) bad.push("clarify chips are not the two prefixed choices");
+          if (a?.suggestions?.length !== 2 || !/^وحدات: /.test(a.suggestions[0]?.q || "") || !/^ليدز: /.test(a.suggestions[1]?.q || "")) bad.push("clarify chips are not the two prefixed choices");
         }
         if (expect.route === "crm_client_matches") {
           const cm = a?.cards?.find((c) => c.kind === "client_matches");

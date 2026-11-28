@@ -258,7 +258,7 @@ test("shared-unassigned: a broker sees and lists the unassigned leads only while
   await share(true);
   const on = await home("broker");
   expect(on.body.priorities).toContainEqual(expect.objectContaining({
-    id: "shared-unassigned", count: 1, urgency: "medium", action: { kind: "queue", queue: "unassigned" }, why: "1 عميل من غير وسيط تقدر تاخده"
+    id: "shared-unassigned", count: 1, urgency: "medium", action: { kind: "queue", queue: "unassigned" }, why: "1 ليد من غير بروكر تقدر تاخده"
   }));
   expect((await queueList()).map((l) => l.name)).toEqual(["Loose Lead"]);
 

@@ -13,10 +13,10 @@ const day = (d) => new Date(d).toISOString().slice(0, 10);
 
 const ERRORS = {
   invalid: ["اكتب وصف الطلب (مثلاً: شقة ٣ غرف في التجمع لحد ٥ مليون).", "Describe the request (for example: 3-bedroom apartment in New Cairo up to 5 million)."],
-  lead_not_found: ["مفيش عميل بالكود أو الرقم ده.", "No client with that code or number."],
-  too_many_requests: ["العميل ده عنده ٣ طلبات مفتوحة، الحد الأقصى.", "This client already has 3 open requests, the maximum."],
+  lead_not_found: ["مفيش ليد بالكود أو الرقم ده.", "No client with that code or number."],
+  too_many_requests: ["الليد ده عنده ٣ طلبات مفتوحة، الحد الأقصى.", "This client already has 3 open requests, the maximum."],
   too_many_requests_broker: ["عندك ٣٠ طلب مفتوح، الحد الأقصى. امسح طلب قديم الأول.", "You have 30 open requests, the maximum. Remove an old one first."],
-  forbidden: ["مش مسموح لك تضيف طلب للعميل ده.", "You can't add a request to this client."]
+  forbidden: ["مش مسموح لك تضيف طلب لليد ده.", "You can't add a request to this client."]
 };
 
 function register(web, { pool, page }) {
@@ -30,16 +30,16 @@ function register(web, { pool, page }) {
     const link = (t, p = 1) => `/app/requests?tab=${t}${p > 1 ? `&page=${p}` : ""}`;
     const summary = (it) => Card.requestSummary(it.filters, lang) || "—";
     return page(req, res, {
-      title: L(lang, "طلبات العملاء", "Client requests"),
+      title: L(lang, "طلبات الليدز", "Client requests"),
       nav: "requests",
-      body: html`<h1>🔎 ${L(lang, "طلبات العملاء", "Client requests")}</h1>
+      body: html`<h1>🔎 ${L(lang, "طلبات الليدز", "Client requests")}</h1>
 ${err ? html`<p class="notice" role="alert" data-error>${err[lang === "en" ? 1 : 0]}</p>` : ""}
 <details class="card sheet"${req.query.error ? " open" : ""}>
   <summary>➕ ${L(lang, "طلب جديد", "New request")}</summary>
   <form method="post" action="/app/requests" class="stack" data-add-request>
     <input type="hidden" name="_csrf" value="${csrf}">
-    <label>${L(lang, "العميل عايز إيه؟", "What does the client want?")} <input name="q" required maxlength="300" placeholder="${L(lang, "شقة ٣ غرف في التجمع لحد ٥ مليون", "3-bedroom apartment in New Cairo up to 5 million")}"></label>
-    <label>${L(lang, "اربطه بعميل (اختياري): الكود أو رقم التليفون", "Link to a client (optional): code or phone number")} <input name="lead" maxlength="40" dir="ltr" placeholder="L-0042 / 01012345678"></label>
+    <label>${L(lang, "الليد عايز إيه؟", "What does the client want?")} <input name="q" required maxlength="300" placeholder="${L(lang, "شقة ٣ غرف في التجمع لحد ٥ مليون", "3-bedroom apartment in New Cairo up to 5 million")}"></label>
+    <label>${L(lang, "اربطه بليد (اختياري): الكود أو رقم التليفون", "Link to a client (optional): code or phone number")} <input name="lead" maxlength="40" dir="ltr" placeholder="L-0042 / 01012345678"></label>
     <button type="submit">${L(lang, "حفظ الطلب", "Save the request")}</button>
   </form>
 </details>
@@ -51,7 +51,7 @@ ${out.items.length
   ? html`<ul class="results">${out.items.map(
       (it) => html`<li class="card" data-request="${it.id}">
   <p><strong>${summary(it)}</strong>${it.alerts ? " 🔔" : ""}</p>
-  <p class="muted small">${it.lead ? html`<a class="btn secondary small" href="/app/leads/${it.lead.ref}" data-lead-link>👤 ${it.lead.ref} · ${Card.displayName({ name: it.lead.name, phone_e164: it.lead.phone_e164 }, lang)}</a>` : L(lang, "من غير عميل", "No client linked")}${broker.id && it.broker_name && req.query.all !== "0" ? ` · ${it.broker_name}` : ""} · ${day(it.fulfilled_at || it.created_at)}</p>
+  <p class="muted small">${it.lead ? html`<a class="btn secondary small" href="/app/leads/${it.lead.ref}" data-lead-link>👤 ${it.lead.ref} · ${Card.displayName({ name: it.lead.name, phone_e164: it.lead.phone_e164 }, lang)}</a>` : L(lang, "من غير ليد", "No client linked")}${broker.id && it.broker_name && req.query.all !== "0" ? ` · ${it.broker_name}` : ""} · ${day(it.fulfilled_at || it.created_at)}</p>
   <div class="row">
     ${tab === "pending" ? html`<a class="btn secondary" href="/app/search?f=${it.token}">🏠 ${it.matches} ${L(lang, "وحدة مناسبة", "fit now")}</a>` : html`<a class="btn secondary" href="/app/search?f=${it.token}">${L(lang, "ابحث تاني", "Search again")}</a>`}
     ${tab === "pending" ? html`<form method="post" action="/app/requests/${it.id}/fulfil" class="inline"><input type="hidden" name="_csrf" value="${csrf}"><button type="submit" class="secondary">✅ ${L(lang, "اتنفذ", "Mark fulfilled")}</button></form>` : ""}

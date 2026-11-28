@@ -44,7 +44,7 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
   ${error ? html`<p class="card notice bad" role="alert">${error}</p>` : ""}
   <section class="card stack">
     <h2>✨ ${L(lang, "املأ من الرسالة", "Fill from the message")}</h2>
-    <label>${L(lang, "رسالة العميل (الصقها هنا)", "The client's message (paste it here)")}<textarea name="message" rows="4">${v.message || ""}</textarea></label>
+    <label>${L(lang, "رسالة الليد (الصقها هنا)", "The client's message (paste it here)")}<textarea name="message" rows="4">${v.message || ""}</textarea></label>
     <div class="row">
       <button type="button" class="secondary" data-ai="clients_text" hx-post="/app/leads/extract" hx-encoding="multipart/form-data" hx-include="#lead-form" hx-target="#lead-form" hx-swap="outerHTML">✨ ${L(lang, "املأ من الرسالة", "Fill from message")}</button>
       <button type="button" class="secondary" data-ai="voice_clients" data-voice-target="#lead-form" data-voice-url="/app/leads/extract" data-stop="■ ${L(lang, "إيقاف وإرسال", "Stop and send")}" data-unsupported="${L(lang, "المتصفح ده مش بيدعم التسجيل", "Recording is not supported here")}">🎙️ ${L(lang, "سجّل فويس", "Record voice")} <span class="muted">(${L(lang, `${Credits.costOf("voice")} رصيد`, `${Credits.costOf("voice")} credits`)})</span></button>
@@ -52,7 +52,7 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
     </div>
     <p class="muted">${L(lang, "اللي الذكاء الاصطناعي يفهمه بيتملى في الخانات تحت؛ راجعه قبل الحفظ.", "What the AI understands fills the fields below; check it before saving.")}</p>
   </section>
-  <section class="card"><h2>👤 ${L(lang, "العميل", "Client")}</h2>
+  <section class="card"><h2>👤 ${L(lang, "الليد", "Client")}</h2>
   <div class="pills" role="group" aria-label="${L(lang, "النوع", "Type")}">${Stages.KINDS.map((k) => html`<label class="pill"><input type="radio" name="kind" value="${k}"${chk((v.kind || "buyer") === k)}><span>${Stages.kindLabel(k, lang)}</span></label>`)}</div>
   <div class="grid">
     <label>${L(lang, "الاسم", "Name")}<input name="name" value="${v.name || ""}" maxlength="60"></label>
@@ -75,10 +75,10 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
   <details class="card fgroup lawful"${erased || (v.lawful_basis && v.lawful_basis !== "client_request") ? raw(" open") : ""}><summary>${L(lang, "الأساس القانوني", "Lawful basis")}: <b>${Stages.basisLabel(v.lawful_basis || "client_request", lang)}</b></summary>
   <fieldset class="stack"><legend class="sr-only">${L(lang, "الأساس القانوني *", "Lawful basis *")}</legend>
     ${Stages.LAWFUL_BASES.map((b) => html`<label class="check"><input type="radio" name="lawful_basis" value="${b}"${chk((v.lawful_basis || "client_request") === b)} required> ${Stages.basisLabel(b, lang)}</label>`)}
-    ${erased ? html`<label class="check"><input type="checkbox" name="allow_erased" value="1"> ${L(lang, "العميل طلب يتمسح قبل كده، وهو اللي كلمنا تاني", "The client asked to be deleted before, and contacted us again")}</label>` : ""}
+    ${erased ? html`<label class="check"><input type="checkbox" name="allow_erased" value="1"> ${L(lang, "الليد طلب يتمسح قبل كده، وهو اللي كلمنا تاني", "The client asked to be deleted before, and contacted us again")}</label>` : ""}
   </fieldset>
   </details>
-  <button type="submit" data-tg-main>💾 ${L(lang, "حفظ العميل", "Save the client")}</button>
+  <button type="submit" data-tg-main>💾 ${L(lang, "حفظ الليد", "Save the client")}</button>
 </form>`;
 }
 

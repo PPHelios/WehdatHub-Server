@@ -66,7 +66,7 @@ describe("the list", () => {
 
   test("an empty list offers the first action", async () => {
     const { agent } = await signIn(h, "broker");
-    expect((await agent.get("/app/leads")).text).toMatch(/حوّل رسالة عميل للبوت/);
+    expect((await agent.get("/app/leads")).text).toMatch(/حوّل رسالة ليد للبوت/);
   });
 });
 

@@ -20,7 +20,7 @@ describe("suggestionsFor", () => {
         expect(r.route).not.toBe("clarify");
         if (role === "data_entry") expect(r.route).toBe("unit_search");
         if (solo) expect(["crm_stuck_brokers", "crm_response_time", "crm_discipline"]).not.toContain(r.route);
-        if (solo) expect(s.q).not.toMatch(/unassigned|من غير وسيط/);
+        if (solo) expect(s.q).not.toMatch(/unassigned|من غير وسيط|من غير بروكر/);
       }
     }
   );

@@ -14,9 +14,9 @@ const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar
 const NOTICES = {
   saved: ["✅ اتحفظ.", "✅ Saved."],
   linked: ["✅ الاستفسار اتربط بالوحدة.", "✅ The enquiry is linked to the unit."],
-  assigned: ["✅ اتحول لعميل.", "✅ Now a lead."],
-  colleague: ["✅ الرقم ده لعميل عند زميل: اتسجل الاستفسار عنده ومفيش تفاصيل ظاهرة.", "✅ The phone belongs to a colleague's lead: the enquiry was noted there, no details shown."],
-  merged: ["✅ الرقم كان لعميل موجود: اتضاف للعميل، والبروكر بتاعه لسه معاه.", "✅ The phone was already a lead: merged into it, and its broker stays."],
+  assigned: ["✅ اتحول لليد.", "✅ Now a lead."],
+  colleague: ["✅ الرقم ده لليد عند زميل: اتسجل الاستفسار عنده ومفيش تفاصيل ظاهرة.", "✅ The phone belongs to a colleague's lead: the enquiry was noted there, no details shown."],
+  merged: ["✅ الرقم كان لليد موجود: اتضاف لليد، والبروكر بتاعه لسه معاه.", "✅ The phone was already a lead: merged into it, and its broker stays."],
   repeat: ["ℹ️ الاستفسار ده اتسجل قبل كده (آخر يوم). مش هيتسجل تاني.", "ℹ️ This enquiry was already kept in the last day. It was not kept twice."],
   error: ["❌ حصلت مشكلة. اتأكد من البيانات وحاول تاني.", "❌ Something went wrong. Check the details and try again."]
 };
@@ -25,7 +25,7 @@ const ERRORS = {
   not_enquiry: ["الرسالة دي مش رسالة استفسار من بوابة (Bayut أو Dubizzle أو Nawy).", "That is not a portal enquiry message (Bayut, Dubizzle or Nawy)."],
   phone_invalid: ["الرقم مش مظبوط.", "The phone number isn't valid."],
   already_assigned: ["الاستفسار ده اتحول قبل كده.", "This enquiry was already assigned."],
-  erased_before: ["الرقم ده اتمسح قبل كده بطلب العميل.", "This number was erased at the client's request."],
+  erased_before: ["الرقم ده اتمسح قبل كده بطلب الليد.", "This number was erased at the client's request."],
   unit_not_found: ["الكود ده مش موجود عندك.", "No unit with that code."],
   already_linked: ["رقم الإعلان ده متربط بوحدة تانية.", "That listing number is already linked to another unit."],
   unit_changed: ["الوحدة اتعدلت وإنت بتربط. جرب تاني.", "The unit changed while you were linking. Try again."],
@@ -41,7 +41,7 @@ function pasteBox(brokers, lang) {
   return html`<form method="post" action="/app/portal-enquiries/paste" class="card stack" data-portal-paste>
   <label for="portal-msg">${L(lang, "الزق رسالة البوابة هنا", "Paste the portal message here")}</label>
   <textarea id="portal-msg" name="message" rows="5" maxlength="4000" required placeholder="${L(lang, "الصق رسالة الاستفسار اللي جتلك على واتساب", "Paste the enquiry message you got on WhatsApp")}"></textarea>
-  <input name="phone" dir="ltr" inputmode="tel" placeholder="${L(lang, "رقم العميل (اختياري)", "Client phone (optional)")}" aria-label="${L(lang, "الرقم", "Phone")}">
+  <input name="phone" dir="ltr" inputmode="tel" placeholder="${L(lang, "رقم الليد (اختياري)", "Client phone (optional)")}" aria-label="${L(lang, "الرقم", "Phone")}">
   <select name="broker_id" aria-label="${L(lang, "البروكر", "Broker")}">
     <option value="">${L(lang, "البروكر (اختياري)", "Broker (optional)")}</option>
     <option value="round_robin">${L(lang, "وزّع بالدور", "Assign by round robin")}</option>
@@ -59,7 +59,7 @@ function enquiryRow(e, brokers, lang) {
       : html`<span class="muted">—</span>`;
   const action =
     e.status === "assigned"
-      ? html`<span>${e.lead_ref ? e.lead_ref : ""} ${e.assignee_name || ""}${e.merged ? html` <span class="muted">(${L(lang, "اتضاف لعميل موجود", "merged into a lead")})</span>` : ""}</span>`
+      ? html`<span>${e.lead_ref ? e.lead_ref : ""} ${e.assignee_name || ""}${e.merged ? html` <span class="muted">(${L(lang, "اتضاف لليد موجود", "merged into a lead")})</span>` : ""}</span>`
       : html`<form method="post" action="/app/portal-enquiries/${e.id}/assign" class="stack">
           <input name="phone" dir="ltr" inputmode="tel" placeholder="+20 1xx xxx xxxx" required aria-label="${L(lang, "الرقم", "Phone")}">
           <select name="broker_id" required aria-label="${L(lang, "البروكر", "Broker")}">
@@ -77,7 +77,7 @@ function enquiryRow(e, brokers, lang) {
 /** The tab's content (inside the Leads page): the intro, the owner's mute and the table. */
 function enquiriesPanel({ rows, brokers, lang, owner, alertsOn, notice }) {
   return html`${notice || ""}
-<p class="muted">${L(lang, "استفسارات Bayut وDubizzle وNawy. الاسم والرابط بس. لما تضيف الرقم وتحوّل للبروكر، الاستفسار بيبقى عميل.", "Enquiries from Bayut, Dubizzle and Nawy: name and link only. Add the phone and assign a broker, and it becomes a lead.")}</p>
+<p class="muted">${L(lang, "استفسارات Bayut وDubizzle وNawy. الاسم والرابط بس. لما تضيف الرقم وتحوّل للبروكر، الاستفسار بيبقى ليد.", "Enquiries from Bayut, Dubizzle and Nawy: name and link only. Add the phone and assign a broker, and it becomes a lead.")}</p>
 ${pasteBox(brokers, lang)}
 ${owner ? html`<form method="post" action="/app/portal-enquiries/alerts" class="card stack"><label><input type="checkbox" name="on" value="1" ${alertsOn ? "checked" : ""}> ${L(lang, "تنبيهات الاستفسارات ليا (إنت المالك بس)", "Enquiry alerts for me (the owner only)")}</label><button type="submit">${L(lang, "حفظ", "Save")}</button></form>` : ""}
 ${rows.length

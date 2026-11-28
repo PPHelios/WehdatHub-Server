@@ -82,10 +82,10 @@ async function handleInput(pool, broker, message, { reply, lang }) {
   const res = await PortalEnquiries.assign(pool, broker, s.enquiryId, { phone: s.phone, brokerId: target.id });
   await clearSession(pool, broker.id);
   if (res.error) {
-    await reply(broker, en ? `⚠️ Could not make it a lead (${res.error}). Try again on the website.` : `⚠️ ما اتحولش لعميل (${res.error}). جرب من الموقع.`);
+    await reply(broker, en ? `⚠️ Could not make it a lead (${res.error}). Try again on the website.` : `⚠️ ما اتحولش لليد (${res.error}). جرب من الموقع.`);
     return true;
   }
-  await reply(broker, en ? `✅ Lead ${res.leadRef} created for ${target.name}.` : `✅ اتسجل العميل ${res.leadRef} لـ ${target.name}.`);
+  await reply(broker, en ? `✅ Lead ${res.leadRef} created for ${target.name}.` : `✅ اتسجل الليد ${res.leadRef} لـ ${target.name}.`);
   return true;
 }
 

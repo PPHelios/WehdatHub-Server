@@ -19,7 +19,7 @@ const STATUS_LABEL = {
   recent: ["اتفتحت آخر ٤٨ ساعة", "Opened in the last 48 hours"]
 };
 const CHANNEL_LABEL = { all: ["الكل", "All"], whatsapp: ["واتساب", "WhatsApp"], web: ["الموقع", "Website"] };
-const SOURCE_LABEL = { bot: ["من البوت", "From the bot"], web: ["من الموقع", "From the website"], lead: ["من عميل", "From a lead"] };
+const SOURCE_LABEL = { bot: ["من البوت", "From the bot"], web: ["من الموقع", "From the website"], lead: ["من ليد", "From a lead"] };
 
 const when = (d, lang) => (d ? new Date(d).toLocaleString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", dateStyle: "short", timeStyle: "short" }) : "—");
 
@@ -27,7 +27,7 @@ function filtersForm({ f, lang, brokers, teamLeads, manager }) {
   const sel = (name, value, options, label) =>
     html`<label>${label}<select name="${name}">${options.map(([v, text]) => html`<option value="${v}"${v === value ? html` selected` : ""}>${text}</option>`)}</select></label>`;
   return html`<form method="get" action="/app/links" class="stack" data-links-filters>
-  <div class="searchbox">${icon("search", 20)}<input name="q" value="${f.q}" dir="auto" aria-label="${L(lang, "بحث برقم أو اسم العميل أو كود الوحدة", "Search by number, lead name or unit code")}" placeholder="${L(lang, "رقم العميل، اسمه، أو كود الوحدة", "Client number, name or unit code")}"><button type="submit" class="sr-only">${L(lang, "بحث", "Search")}</button></div>
+  <div class="searchbox">${icon("search", 20)}<input name="q" value="${f.q}" dir="auto" aria-label="${L(lang, "بحث برقم أو اسم الليد أو كود الوحدة", "Search by number, lead name or unit code")}" placeholder="${L(lang, "رقم الليد، اسمه، أو كود الوحدة", "Client number, name or unit code")}"><button type="submit" class="sr-only">${L(lang, "بحث", "Search")}</button></div>
   <details class="card sheet"${f.status !== "all" || f.channel !== "all" || f.broker || f.team ? html` open` : ""}><summary>${L(lang, "الفلاتر", "Filters")}</summary>
     <div class="grid two">
       ${sel("status", f.status, Object.keys(STATUS_LABEL).map((k) => [k, L(lang, ...STATUS_LABEL[k])]), L(lang, "الحالة", "Status"))}
@@ -44,9 +44,9 @@ function filtersForm({ f, lang, brokers, teamLeads, manager }) {
 function linkRow(r, lang) {
   const lead = r.lead
     ? r.lead.hidden
-      ? html`<span class="muted">${L(lang, "عميل", "Lead")} ${Card.refLabel(r.lead.ref)} · ${L(lang, "مش ظاهر ليك", "not visible to you")}</span>`
+      ? html`<span class="muted">${L(lang, "ليد", "Lead")} ${Card.refLabel(r.lead.ref)} · ${L(lang, "مش ظاهر ليك", "not visible to you")}</span>`
       : html`<span>${Card.refLabel(r.lead.ref)} ${r.lead.name || ""}${r.lead.phone ? html` <bdi dir="ltr" class="muted">${r.lead.phone}</bdi>` : ""}</span>`
-    : html`<span class="muted">${L(lang, "من غير عميل محدد", "No lead named")}</span>`;
+    : html`<span class="muted">${L(lang, "من غير ليد محدد", "No lead named")}</span>`;
   const recent = r.last_opened_at && Date.now() - new Date(r.last_opened_at).getTime() < 48 * 3600 * 1000;
   return html`<li class="card result" data-opened-link data-opens="${r.open_count}">
   <div class="row between"><a href="/app/units/${encodeURIComponent(r.unit_code)}"><b dir="ltr">${r.unit_code}</b> <span class="muted">${r.property_type || ""}${r.compound ? ` · ${r.compound}` : ""}</span></a>

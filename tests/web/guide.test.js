@@ -63,7 +63,7 @@ test("R1-R4: GET /app/guide returns HTTP 200 across all 5 tabs in Arabic and Eng
     { key: "units", arTerm: "إضافة وحدة جديدة", enTerm: "How to Add a New Unit" },
     { key: "excel", arTerm: "رفع ملف الإكسيل", enTerm: "Excel Workbooks" },
     { key: "chat", arTerm: "أرشيف الشات", enTerm: "WhatsApp Export Archives" },
-    { key: "leads", arTerm: "تسجيل العميل الجديد", enTerm: "New Lead Registration" }
+    { key: "leads", arTerm: "تسجيل الليد الجديد", enTerm: "New Lead Registration" }
   ];
 
   for (const { key, arTerm, enTerm } of tabs) {

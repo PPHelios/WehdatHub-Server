@@ -21,7 +21,7 @@ test("share: percentages, drops zero parts, needs two parts", () => {
 test("price_range: histogram counts, median, budget pill", () => {
   const c = C.priceRangeCard({ title: "Prices", place: "X", prices: [1e6, 2e6, 2e6, 3e6, 4e6, 5e6], budget: 4e6, en: false });
   expect(c.bins.reduce((s, b) => s + b.count, 0)).toBe(6);
-  expect(c).toMatchObject({ min: 1e6, max: 5e6, median: 2e6, budget: { value: 4e6, label: "ميزانية العميل 4م" } });
+  expect(c).toMatchObject({ min: 1e6, max: 5e6, median: 2e6, budget: { value: 4e6, label: "ميزانية الليد 4م" } });
   expect(C.priceRangeCard({ title: "p", prices: [1, 2], en: true })).toBeNull();
 });
 

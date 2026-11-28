@@ -221,7 +221,7 @@ describe("opened alerts", () => {
     await open(path);
     await hit(path); // the same phone loading the page again within a second is one open, not two
     expect((await h.query("SELECT open_count FROM share_links"))[0].open_count).toBe(1);
-    expect(alerts()).toEqual([expect.objectContaining({ chatId: String(h.TG_IDS.broker), text: expect.stringMatching(/العميل فتح رابط الوحدة #PUB-1/) })]);
+    expect(alerts()).toEqual([expect.objectContaining({ chatId: String(h.TG_IDS.broker), text: expect.stringMatching(/الليد فتح رابط الوحدة #PUB-1/) })]);
     await open(path);
     expect(alerts()).toHaveLength(1);
 

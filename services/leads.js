@@ -130,7 +130,7 @@ async function sendCard(pool, actor, lead, assigneeId, now) {
   await Notifications.notifyBroker(pool, b, {
     kind: "assignment",
     dedupeKey: `lead_assigned:${lead.id}:${b.id}:${lead.version}`,
-    title: L(b, `🧑‍💼 عميل جديد ليك: ${Card.displayName(lead, "ar")} · ${Card.refLabel(lead.ref)}`, `🧑‍💼 New lead for you: ${Card.displayName(lead, "en")} · ${Card.refLabel(lead.ref)}`),
+    title: L(b, `🧑‍💼 ليد جديد ليك: ${Card.displayName(lead, "ar")} · ${Card.refLabel(lead.ref)}`, `🧑‍💼 New lead for you: ${Card.displayName(lead, "en")} · ${Card.refLabel(lead.ref)}`),
     body: Card.card(lead, { lang: en(b) ? "en" : "ar" }),
     url: leadUrl(lead),
     leadId: lead.id,
@@ -147,7 +147,7 @@ async function alertManagersReturned(pool, actor, lead, now) {
     await Notifications.notifyBroker(pool, m, {
       kind: "assignment",
       dedupeKey: `lead_returned:${lead.id}:${m.id}:${lead.version}`,
-      title: L(m, `↩️ عميل رجع من ${actor.name}: ${Card.displayName(lead, "ar")} · ${ref}`, `↩️ Lead sent back by ${actor.name}: ${Card.displayName(lead, "en")} · ${ref}`),
+      title: L(m, `↩️ ليد رجع من ${actor.name}: ${Card.displayName(lead, "ar")} · ${ref}`, `↩️ Lead sent back by ${actor.name}: ${Card.displayName(lead, "en")} · ${ref}`),
       body: Card.card(lead, { lang: en(m) ? "en" : "ar" }),
       url: leadUrl(lead),
       leadId: lead.id,
@@ -279,7 +279,7 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
     const assigneeName = assignee && assignee !== actor.id ? (await brokerById(pool, actor.agency_id, assignee))?.name : null;
     notified = await alertManagers(pool, actor, {
       dedupeKey: `lead_new:${lead.id}`,
-      title: (m) => L(m, `🆕 عميل جديد: ${Card.displayName(lead, "ar")} · ${ref}`, `🆕 New lead: ${Card.displayName(lead, "en")} · ${ref}`),
+      title: (m) => L(m, `🆕 ليد جديد: ${Card.displayName(lead, "ar")} · ${ref}`, `🆕 New lead: ${Card.displayName(lead, "en")} · ${ref}`),
       body: (m) =>
         [L(m, `سجّله: ${actor.name || "—"}`, `Added by: ${actor.name || "—"}`), assigneeName ? L(m, `اتسلم لـ: ${assigneeName}`, `Assigned to: ${assigneeName}`) : lead.assigned_broker_id ? "" : L(m, "مش متسلم لحد لسه", "Not assigned yet")]
           .filter(Boolean)
@@ -293,7 +293,7 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
     const owner = await brokerById(pool, actor.agency_id, lead.assigned_broker_id);
     notified = await alertManagers(pool, actor, {
       dedupeKey: `lead_dup:${lead.id}:${actor.id}:${now.toISOString().slice(0, 10)}`,
-      title: (m) => L(m, `👥 عميل متسجل مع زميل: ${ref}`, `👥 Lead already with a colleague: ${ref}`),
+      title: (m) => L(m, `👥 ليد متسجل مع زميل: ${ref}`, `👥 Lead already with a colleague: ${ref}`),
       body: (m) =>
         L(
           m,
@@ -1109,7 +1109,7 @@ async function releaseBrokerLeads(pool, agencyId, brokerId, { actorId = null, no
       await Notifications.notifyBroker(pool, m, {
         kind: "manager_alert",
         dedupeKey: `leads_released:${brokerId}:${now.toISOString()}`,
-        title: L(m, `🧑‍💼 ${released} عميل محتاجين يتسلموا`, `🧑‍💼 ${released} lead(s) to reassign`),
+        title: L(m, `🧑‍💼 ${released} ليد محتاجين يتسلموا`, `🧑‍💼 ${released} lead(s) to reassign`),
         body: L(m, `كانوا مع ${gone?.name || "—"} (اتوقف حسابه).`, `They were with ${gone?.name || "—"} (deactivated).`),
         url: "/app/leads?broker=none",
         now
@@ -1182,7 +1182,7 @@ async function nudgeLead(pool, actor, refOrId, { now = new Date() } = {}) {
     kind: "follow_up",
     dedupeKey: `lead_nudge:${lead.id}:${Math.floor(now.getTime() / 60000)}`,
     title: en ? `🔔 Update requested on ${who}` : `🔔 مطلوب تحديث بخصوص ${who}`,
-    body: en ? `${actorName} asked for a quick status update.` : `${actorName} بيسألك على آخر تحديث للعميل.`,
+    body: en ? `${actorName} asked for a quick status update.` : `${actorName} بيسألك على آخر تحديث لليد.`,
     url: `/app/leads/${ref}`,
     leadId: lead.id,
     buttons: [
@@ -1221,7 +1221,7 @@ async function nudgeBroker(pool, actor, brokerId, { now = new Date() } = {}) {
   const outcome = await Notifications.notifyBroker(pool, target, {
     kind: "follow_up",
     dedupeKey: `broker_nudge:${target.id}:${Math.floor(now.getTime() / 60000)}`,
-    title: en ? "🔔 Your leads need attention" : "🔔 عملاءك محتاجين اهتمام",
+    title: en ? "🔔 Your leads need attention" : "🔔 الليدز بتوعك محتاجين اهتمام",
     body: en
       ? `${actorName} asks you to catch up: ${waiting} waiting for a first reply, ${overdue} overdue follow-ups, ${noNext} with no next step.`
       : `${actorName} بيطلب منك تلحقهم: ${waiting} مستنيين أول رد، ${overdue} متابعات متأخرة، ${noNext} من غير خطوة جاية.`,
