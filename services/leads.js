@@ -171,7 +171,8 @@ async function alertManagersReturned(pool, actor, lead, now) {
  *   claimed: a broker re-captured an unassigned lead, which is now theirs.
  *   colleague: the number is a colleague's lead; it is not returned, its broker is not messaged, the managers are.
  */
-async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = false, routedBroker = null } = {}) {
+async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = false, routedBroker = null, client: txClient = null, allowAssign = false, treatAssignedColleagueAsColleague = false } = {}) {
+  const db = txClient || pool;
   const parsed = normalizePhones(input.phones ?? input.phone);
   if (parsed.error) return { outcome: "invalid", error: parsed.error, notified: [] };
   const kind = input.kind || "buyer";
@@ -185,24 +186,27 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
   const lostReason = stage === "lost" ? cleanText(input.lostReason, 200) || "—" : null;
   if (Stages.stageError(stage, lostReason)) return { outcome: "invalid", error: "stage", notified: [] };
   const manager = Authz.isManager(actor);
-  const workspace = await require("../lib/workspace").stateOf(pool, actor.agency_id, { role: actor.role });
+  const workspace = await require("../lib/workspace").stateOf(db, actor.agency_id, { role: actor.role });
   const personal = Authz.isAgencyOwner(actor) && workspace.mode === "solo";
-  const assignee = manager ? input.assignTo || (personal ? actor.id : null) : actor.id;
+  const canPickAssignee = manager || allowAssign;
+  const assignee = canPickAssignee
+    ? (input.assignTo !== undefined ? input.assignTo : (personal ? actor.id : null))
+    : actor.id;
   if (assignee && assignee !== actor.id) {
-    const b = await brokerById(pool, actor.agency_id, assignee);
+    const b = await brokerById(db, actor.agency_id, assignee);
     if (!b || !b.is_active) return { outcome: "invalid", error: "assignee", notified: [] };
     if (Rules.awayNow(b, now)) return { outcome: "invalid", error: "assignee_away", notified: [] };
   }
   // R3: a lead someone else gives a broker must be contacted in time (when the agency's rule is on).
-  const due = assignee && assignee !== actor.id && stage === "new" ? await LeadRules.deadlineFor(pool, actor.agency_id, now) : null;
+  const due = assignee && assignee !== actor.id && stage === "new" ? await LeadRules.deadlineFor(db, actor.agency_id, now) : null;
 
   const hashes = parsed.phones.map(phoneHash);
   if (!input.allowErased) {
-    const erased = await pool.query("SELECT 1 FROM lead_erasures WHERE agency_id = $1 AND phone_hash = ANY($2::text[]) LIMIT 1", [actor.agency_id, hashes]);
+    const erased = await db.query("SELECT 1 FROM lead_erasures WHERE agency_id = $1 AND phone_hash = ANY($2::text[]) LIMIT 1", [actor.agency_id, hashes]);
     if (erased.rows.length) return { outcome: "erased_before", notified: [] };
   }
 
-  const res = await withTransaction(pool, async (client) => {
+  const runInTx = async (client) => {
     // One capture at a time per agency, so two brokers adding the same number can't both create it.
     await client.query("SELECT pg_advisory_xact_lock(hashtext('leads'), hashtext($1))", [actor.agency_id]);
     if (input.allowErased) await client.query("DELETE FROM lead_erasures WHERE agency_id = $1 AND phone_hash = ANY($2::text[])", [actor.agency_id, hashes]);
@@ -213,11 +217,25 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
     const existing = found.rows[0];
 
     if (existing) {
-      const claim = !existing.assigned_broker_id && !manager && (!workspace.teamWorkflowConfigured || workspace.teamStyle === "shared");
-      if (!claim && !Authz.canViewLead(actor, existing)) {
+      if (treatAssignedColleagueAsColleague && existing.assigned_broker_id && existing.assigned_broker_id !== actor.id) {
         await addEvent(client, existing, actor.id, "inquiry", { colleague: true }, now);
         return { outcome: "colleague", lead: existing };
       }
+      const routeUnassigned = !existing.assigned_broker_id && allowAssign;
+      const claim = !existing.assigned_broker_id && !manager && (!workspace.teamWorkflowConfigured || workspace.teamStyle === "shared");
+      if (!routeUnassigned && !claim && !Authz.canViewLead(actor, existing)) {
+        await addEvent(client, existing, actor.id, "inquiry", { colleague: true }, now);
+        return { outcome: "colleague", lead: existing };
+      }
+      const nextAssignee = routeUnassigned
+        ? (assignee || null)
+        : claim
+          ? actor.id
+          : existing.assigned_broker_id;
+      const becameAssigned = Boolean(!existing.assigned_broker_id && nextAssignee);
+      const claimDue = becameAssigned && nextAssignee !== actor.id && existing.stage === "new"
+        ? await LeadRules.deadlineFor(client, actor.agency_id, now)
+        : existing.response_due_at;
       // Numbers not on this lead (and not on another lead) are added, up to three.
       const fresh = parsed.phones.filter((p) => !existing.phones.includes(p));
       const taken = fresh.length
@@ -228,14 +246,23 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
         `UPDATE leads SET phones = phones || $3::text[], name = COALESCE(name, $4), assigned_broker_id = $5,
                 source = COALESCE(source, $7), notes = COALESCE(notes, $8),
                 assigned_at = CASE WHEN $9 THEN $6 ELSE assigned_at END,
+                response_due_at = COALESCE(response_due_at, $10),
                 last_activity_at = $6, updated_at = $6, version = version + 1
           WHERE id = $1 AND agency_id = $2 RETURNING *`,
-        [existing.id, actor.agency_id, added, cleanText(input.name, NAME_MAX), claim ? actor.id : existing.assigned_broker_id, now.toISOString(), cleanText(input.source, 60), cleanText(input.notes, NOTE_MAX), claim]
+        [existing.id, actor.agency_id, added, cleanText(input.name, NAME_MAX), nextAssignee, now.toISOString(), cleanText(input.source, 60), cleanText(input.notes, NOTE_MAX), becameAssigned, claimDue ? new Date(claimDue).toISOString() : null]
       );
       await addEvent(client, existing, actor.id, "inquiry", { source: cleanText(input.source, 60) }, now);
       if (added.length) await addEvent(client, existing, actor.id, "merged", { added: added.length }, now);
-      if (claim) await addEvent(client, existing, actor.id, "assigned", { from: null, to: actor.id, to_name: actor.name || null }, now);
-      return { outcome: "merged", lead: rows[0], claimed: claim };
+      if (becameAssigned) {
+        const toName = routedBroker && routedBroker.id === nextAssignee ? routedBroker.name : (nextAssignee === actor.id ? actor.name || null : null);
+        await addEvent(client, existing, actor.id, "assigned", {
+          from: null,
+          to: nextAssignee,
+          to_name: toName,
+          ...(routedBroker && routedBroker.id === nextAssignee ? { routing_reason: routedBroker.routing_reason, open_leads: routedBroker.open_leads } : {})
+        }, now);
+      }
+      return { outcome: "merged", lead: rows[0], claimed: becameAssigned };
     }
 
     const seq = await client.query("UPDATE agencies SET lead_ref_seq = GREATEST(lead_ref_seq, COALESCE((SELECT max(ref) FROM leads WHERE agency_id = $1 /* vis:exempt */), 0)) + 1 WHERE id = $1 RETURNING lead_ref_seq", [actor.agency_id]);
@@ -274,12 +301,13 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
       }, now);
     }
     return { outcome: "created", lead: rows[0] };
-  });
+  };
+  const res = txClient ? await runInTx(txClient) : await withTransaction(pool, runInTx);
 
   const { lead } = res;
   const ref = Card.refLabel(lead.ref);
   let notified = [];
-  if (quiet) return res.outcome === "colleague" ? { outcome: "colleague", lead: { id: lead.id, ref: lead.ref }, notified } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), notified };
+  if (quiet || txClient) return res.outcome === "colleague" ? { outcome: "colleague", lead: { id: lead.id, ref: lead.ref, assigned_broker_id: lead.assigned_broker_id }, notified } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), notified };
   if (res.outcome === "created" || res.claimed) {
     const assigneeName = assignee && assignee !== actor.id ? (await brokerById(pool, actor.agency_id, assignee))?.name : null;
     notified = await alertManagers(pool, actor, {
