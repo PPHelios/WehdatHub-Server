@@ -13,12 +13,12 @@ const marked = (text, warnings) => Warnings.segments(text, warnings).map((s) => 
  * One box for several fields: byField = { field: warnings[] }, texts = { field: text }, names = { field: label }.
  * Empty string when nothing was flagged.
  */
-function warningsBox(lang, byField, texts, names = {}) {
+function warningsBox(lang, byField, texts, names = {}, { title = null } = {}) {
   const fields = Object.keys(byField || {}).filter((f) => byField[f]?.length);
   if (!fields.length) return "";
   const kinds = [...new Set(fields.flatMap((f) => byField[f].map((w) => w.kind)))];
   return html`<section class="card notice stack" role="status" data-ad-warnings>
-  <strong>⚠️ ${L(lang, "اتحفظ. راجع الأجزاء المعلّمة (مجرد تنبيه):", "Saved. Check the marked parts (a warning only):")}</strong>
+  <strong>⚠️ ${title || L(lang, "اتحفظ. راجع الأجزاء المعلّمة (مجرد تنبيه):", "Saved. Check the marked parts (a warning only):")}</strong>
   <ul>${kinds.map((k) => html`<li><strong>${Warnings.label(k, lang)}</strong>: ${Warnings.hint(k, lang)}</li>`)}</ul>
   ${fields.map((f) => html`<div><span class="muted small">${names[f] || f}</span><p dir="auto">${marked(texts[f], byField[f])}</p></div>`)}
 </section>`;

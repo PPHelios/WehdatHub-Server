@@ -267,6 +267,7 @@
       "planCopy": ["l", "broker", "planIdOrYears", "params"],
       "flyerModel": ["l", "params"],
       "cleanSummary": ["text"],
+      "contactLines": ["broker", "lang"],
       "TYPE_LABELS": "Object",
       "FINISHING_LABELS": "Object",
       "FURNISHING_LABELS": "Object",
@@ -3290,7 +3291,32 @@
     },
     "web/views/adWarnings.js": {
       "marked": ["text", "warnings"],
-      "warningsBox": ["lang", "byField", "texts", "names"]
+      "warningsBox": ["lang", "byField", "texts", "names", "params"]
+    },
+    "domain/adText.js": {
+      "PLATFORMS": "Object",
+      "PLATFORM_KEYS": "Array",
+      "LANGS": "Array",
+      "PRICE_MODES": "Array",
+      "CONTACTS": "Array",
+      "DEFAULT_BLOCKS": "Array",
+      "hooksFor": ["l"],
+      "buildAd": ["l", "ctx", "input"],
+      "normalizeOptions": ["input"],
+      "privateValues": ["l"]
+    },
+    "lib/watermark.js": {
+      "POSITIONS": "Array",
+      "SIZES": "Object",
+      "FITS": "Object",
+      "logoStyle": ["settings"],
+      "adPhoto": ["photo", "params"],
+      "logoFor": ["url", "params"],
+      "clearLogos": []
+    },
+    "web/routes/ads.js": {
+      "register": ["web", "params"],
+      "WEB_EVENTS": "Set"
     }
   },
   "invariant_variable_names": {

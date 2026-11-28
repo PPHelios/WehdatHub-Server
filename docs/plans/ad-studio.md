@@ -1,7 +1,7 @@
 # Ad Studio — Prepare ad + Ads page + compound ad library
 
-Status: phase 1 built on `feat/ad-studio` (2026-11-28): migrations 153/154, `services/compoundAds.js`, `domain/adWarnings.js`,
-owner editor `/app/owner/compound-ads`. Phases 2–5 next. Web first; the mobile app follows in phase 5.
+Status (2026-11-28): phase 1 (library, owner editor, warnings) in PR #276; phase 2 (Prepare ad, ad photos with the logo,
+logo switch on Send photos, usage events, Adoption tab row) built on `feat/ad-studio`. Phases 3–5 next. Web first; the mobile app follows in phase 5.
 
 ## 1. What the broker gets
 
