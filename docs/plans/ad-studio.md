@@ -1,7 +1,7 @@
 # Ad Studio — Prepare ad + Ads page + compound ad library
 
 Status (2026-11-28): phase 1 (library, owner editor, warnings) in PR #276; phase 2 (Prepare ad, ad photos with the logo,
-logo switch on Send photos, usage events, Adoption tab row) built on `feat/ad-studio`; phase 3 (Ads page: Compounds, Ad style, Logo tabs; owner and managers only) and 2b (post and listing formats from real Facebook, Dubizzle, Bayut, Property Finder and Nawy ads) built too. Phases 4–5 next. Web first; the mobile app follows in phase 5.
+logo switch on Send photos, usage events, Adoption tab row) built on `feat/ad-studio`; phase 3 (Ads page: Compounds, Ad style, Logo tabs; owner and managers only) and 2b (post and listing formats from real Facebook, Dubizzle, Bayut, Property Finder and Nawy ads) built too; phase 4 (owner review queue: adopt, edit then adopt, dismiss) built. Phase 5 (the app) next. Web first; the mobile app follows in phase 5.
 
 ## 1. What the broker gets
 

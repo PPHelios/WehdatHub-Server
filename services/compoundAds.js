@@ -85,7 +85,8 @@ async function list(pool, { q = "", filter = "all", page = 1 } = {}) {
   const pageNo = Math.min(Math.max(1, Number(page) || 1), pages);
   const { rows } = await pool.query(
     `${SELECT}, (SELECT count(*)::int FROM agency_compound_ad_texts a WHERE a.place_id = p.id AND a.review = 'pending') AS pending
-     ${from} ORDER BY lower(p.name_en) NULLS LAST, p.id LIMIT ${PAGE} OFFSET ${(pageNo - 1) * PAGE}`,
+     ${from} ORDER BY ${f === "pending" ? "(SELECT max(a.updated_at) FROM agency_compound_ad_texts a WHERE a.place_id = p.id AND a.review = 'pending') DESC, " : ""}lower(p.name_en) NULLS LAST, p.id
+     LIMIT ${PAGE} OFFSET ${(pageNo - 1) * PAGE}`,
     args
   );
   return { items: rows, page: pageNo, pages, total, filter: f };
@@ -209,4 +210,72 @@ async function resetAgency(pool, broker, placeId) {
   return { ok: true, removed: r.rowCount };
 }
 
-module.exports = { FIELDS, MAX, FILTERS, AGENCY_FILTERS, parseHashtags, readInput, warningsFor, list, agencyList, libraryText, saveLibrary, agencyText, resolve, saveAgency, resetAgency };
+// ---- The platform owner's review queue (callers check the owner first) ----------------------------------------------------
+
+/**
+ * One compound's agency versions waiting for review, newest first, without the agency's name (only an opaque key to act on):
+ * { pending: [{ key, short_en, …, hashtags, updated_at, based_on_version, warnings }], agencies } — agencies = how many keep a version.
+ */
+async function pendingFor(pool, placeId) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(placeId))) return { pending: [], agencies: 0 };
+  const { rows } = await pool.query(
+    `SELECT agency_id AS key, short_en, short_ar, long_en, long_ar, hashtags, updated_at, based_on_version, review
+       FROM agency_compound_ad_texts WHERE place_id = $1 ORDER BY updated_at DESC`,
+    [placeId]
+  );
+  return { pending: rows.filter((r) => r.review === "pending").map((r) => ({ ...r, warnings: warningsFor(r) })), agencies: rows.length };
+}
+
+/** Marks a version reviewed; an adopted one is also marked as based on the library's new version (no false "WehdatHub updated"). */
+async function markReviewed(pool, placeId, agencyId, review, version = null) {
+  const r = await pool.query(
+    `UPDATE agency_compound_ad_texts SET review = $3, reviewed_at = NOW(), based_on_version = COALESCE($4, based_on_version)
+      WHERE place_id = $1 AND agency_id = $2 AND review = 'pending'`,
+    [placeId, agencyId, review, version]
+  );
+  return r.rowCount;
+}
+
+/**
+ * Adopt an agency's version into the WehdatHub library as it is: each text it has replaces the library's (empty ones keep the
+ * library's), its hashtags when it has any; the compound becomes ready for ads. { ok, version } | { error }.
+ */
+async function adopt(pool, broker, placeId, agencyId) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(agencyId))) return { error: "not_found" };
+  const [own, library] = await Promise.all([agencyText(pool, agencyId, placeId), libraryText(pool, placeId)]);
+  if (!own || !library || own.review !== "pending") return { error: "not_found" };
+  const input = Object.fromEntries(FIELDS.map((f) => [f, own[f] || library[f]]));
+  input.hashtags = own.hashtags?.length ? own.hashtags : library.hashtags;
+  input.ad_ready = true;
+  const saved = await saveLibrary(pool, broker, placeId, input);
+  if (!saved.ok) return saved;
+  await markReviewed(pool, placeId, agencyId, "adopted", saved.version);
+  await track(pool, broker, "compound_ad_adopt", { edited: false });
+  return { ok: true, version: saved.version };
+}
+
+/** After the owner edited an agency's version in the library editor and saved: mark it adopted. */
+async function adoptedAfterEdit(pool, broker, placeId, agencyId, version) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(agencyId))) return 0;
+  const n = await markReviewed(pool, placeId, agencyId, "adopted", version);
+  if (n) await track(pool, broker, "compound_ad_adopt", { edited: true });
+  return n;
+}
+
+async function dismiss(pool, broker, placeId, agencyId) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(agencyId))) return { error: "not_found" };
+  const n = await markReviewed(pool, placeId, agencyId, "dismissed");
+  if (!n) return { error: "not_found" };
+  await track(pool, broker, "compound_ad_dismiss", null);
+  return { ok: true };
+}
+
+/** How many agency versions wait for review (all compounds). */
+async function pendingCount(pool) {
+  return (await pool.query("SELECT count(*)::int AS n FROM agency_compound_ad_texts WHERE review = 'pending'")).rows[0].n;
+}
+
+module.exports = {
+  FIELDS, MAX, FILTERS, AGENCY_FILTERS, parseHashtags, readInput, warningsFor, list, agencyList, libraryText, saveLibrary, agencyText, resolve,
+  saveAgency, resetAgency, pendingFor, adopt, adoptedAfterEdit, dismiss, pendingCount
+};

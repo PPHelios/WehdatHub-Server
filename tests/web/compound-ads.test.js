@@ -121,3 +121,61 @@ test("a compound not ready for ads gives no text to the agency until it writes i
   expect((await Ads.resolve(h.pool, manager.agency_id, held)).source).toBe("agency");
   expect(await Ads.resolve(h.pool, manager.agency_id, "not-a-uuid")).toBeNull();
 });
+
+// Two compounds no other test touches.
+const freshPlaces = async () => (await h.pool.query("SELECT t.place_id FROM compound_ad_texts t JOIN map_places p ON p.id = t.place_id WHERE t.ad_ready ORDER BY p.name_en OFFSET 20 LIMIT 2")).rows.map((r) => r.place_id);
+const managerOf = (who) => ({ ...h.BROKERS[who], role: "manager" });
+
+test("review queue: agency versions wait without the agency's name; adopt as is, edit then adopt, dismiss", async () => {
+  const [one, two] = await freshPlaces();
+  await Ads.saveAgency(h.pool, managerOf("admin"), one, { short_ar: "نسخة ألفا للكمبوند.", short_en: "Alpha's text.", hashtags: "#AlphaTag" });
+  await Ads.saveAgency(h.pool, managerOf("rival"), one, { short_ar: "نسخة بيتا، كلمنا 01009998887" });
+  await Ads.saveAgency(h.pool, managerOf("rival"), two, { long_en: "Beta's long text for the second compound." });
+
+  const owner = await signIn(h, "admin");
+  const list = await owner.agent.get("/app/owner/compound-ads");
+  expect(list.text).toContain("data-review-waiting");
+  const queue = await owner.agent.get("/app/owner/compound-ads?filter=pending");
+  expect(queue.text).toContain(`/app/owner/compound-ads/${one}#review`);
+
+  const page = await owner.agent.get(`/app/owner/compound-ads/${one}`);
+  expect((page.text.match(/data-review-item/g) || []).length).toBe(2);
+  expect(page.text).not.toMatch(/Agency Alpha|Agency Beta/); // names hidden
+  expect(page.text).toContain('<mark data-warn="phone"'); // Beta's phone flagged in the queue
+  expect(page.text).toContain("2 agencies keep their own version");
+
+  // Adopt Alpha's as it is: the library takes its texts and hashtags, and Alpha does not see "WehdatHub updated".
+  const before = await Ads.libraryText(h.pool, one);
+  const adopt = await owner.agent.post(`/app/owner/compound-ads/${one}/review`).type("form").send({ key: h.AGENCY_A, action: "adopt", _csrf: owner.csrf });
+  expect(adopt.status).toBe(303);
+  const after = await Ads.libraryText(h.pool, one);
+  expect(after).toMatchObject({ short_ar: "نسخة ألفا للكمبوند.", short_en: "Alpha's text.", hashtags: ["#AlphaTag"], ad_ready: true, version: before.version + 1 });
+  expect(after.long_ar).toBe(before.long_ar); // Alpha left it empty: the library keeps its own
+  expect((await Ads.resolve(h.pool, h.AGENCY_A, one)).libraryUpdated).toBe(false);
+  expect((await Ads.resolve(h.pool, h.AGENCY_B, one)).libraryUpdated).toBe(true);
+
+  // Dismiss Beta's: it leaves the queue, Beta keeps using it.
+  expect((await owner.agent.post(`/app/owner/compound-ads/${one}/review`).type("form").send({ key: h.AGENCY_B, action: "dismiss", _csrf: owner.csrf })).status).toBe(303);
+  expect((await owner.agent.get(`/app/owner/compound-ads/${one}`)).text).not.toContain("data-review-item");
+  expect((await Ads.resolve(h.pool, h.AGENCY_B, one)).source).toBe("agency");
+  // Already reviewed: nothing to act on.
+  expect((await owner.agent.post(`/app/owner/compound-ads/${one}/review`).type("form").send({ key: h.AGENCY_B, action: "adopt", _csrf: owner.csrf })).status).toBe(404);
+
+  // Edit then adopt: the editor opens with Beta's text; saving adopts it.
+  const edit = await owner.agent.get(`/app/owner/compound-ads/${two}?from=${h.AGENCY_B}`);
+  expect(edit.text).toContain("data-adopting");
+  expect(edit.text).toContain("Beta&#39;s long text") ;
+  const saved = await owner.agent.post(`/app/owner/compound-ads/${two}`).type("form")
+    .send({ long_en: "Beta's long text, tidied by the owner.", short_ar: "وصف قصير.", ad_ready: "1", adopt_from: h.AGENCY_B, _csrf: owner.csrf });
+  expect(saved.headers.location).toContain("reviewed=adopted");
+  expect((await h.pool.query("SELECT review FROM agency_compound_ad_texts WHERE agency_id = $1 AND place_id = $2", [h.AGENCY_B, two])).rows[0].review).toBe("adopted");
+  expect((await Ads.libraryText(h.pool, two)).long_en).toBe("Beta's long text, tidied by the owner.");
+
+  const events = (await h.pool.query("SELECT meta FROM usage_events WHERE event = 'compound_ad_adopt' ORDER BY created_at")).rows.map((r) => r.meta.edited);
+  expect(events).toEqual([false, true]);
+  expect((await h.pool.query("SELECT 1 FROM usage_events WHERE event = 'compound_ad_dismiss'")).rows).toHaveLength(1);
+
+  // Nobody else reaches the queue.
+  const broker = await signIn(h, "broker");
+  expect((await broker.agent.post(`/app/owner/compound-ads/${two}/review`).type("form").send({ key: h.AGENCY_B, action: "dismiss", _csrf: broker.csrf })).status).toBe(404);
+});
