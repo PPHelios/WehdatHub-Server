@@ -213,6 +213,15 @@ This registry documents every user-facing capability, command, interactive callb
 | **MKT-05** | Per-agency switch (`agencies.analytics_enabled`, `POST /app/owner/agencies/:id/analytics`) | - Product owner only; default off. | - Logged as `owner_analytics`; turning off removes access at once. | Agency page / tab notice. |
 | **MKT-06** | Agency Market page (`/app/market`) | - Switch on; manager, admin or agency owner (not brokers, team leads, data entry). | - Own funnel beside the market median; market reports only for places where the agency has units; the agency id comes from the session; 404 and no menu item when off. | HTML. |
 
+### 10e. Ad Studio (`ADS`) — plan: `docs/plans/ad-studio.md`
+
+| Feature ID | Event / Trigger | Pre-Conditions & Constraints | System Execution & Safeguards | Symmetrical Response Contract |
+| :--- | :--- | :--- | :--- | :--- |
+| **ADS-01** | Compound ad library (`compound_ad_texts`, migrations 153/154) | - One row per compound (`map_places`); seed `db/data/compound-ads-2026-11-28.json` (176 ready, 90 held). | - Owner edits bump `version`; only `ad_ready` rows reach agencies; seed re-run never overwrites edits. | The WehdatHub short/long description (AR/EN) and hashtags of a compound. |
+| **ADS-02** | Owner editor (`/app/owner/compound-ads`, `/:placeId`) | - Platform owner only (404 otherwise). | - Search by Arabic/English name; filters all / ready / needs text / agency versions to review; short ≤ 600, long ≤ 1,500, ≤ 20 hashtags; `compound_ad_library_save` usage event (counts only). | Saved, with the warnings box when something was flagged. |
+| **ADS-03** | Agency version (`agency_compound_ad_texts`, `services/compoundAds.js`) | - Agency owner or manager; at most one per compound. | - Wins over the library; saved as `review = 'pending'` for the owner; `libraryUpdated` when the library version moved on; reset removes it. | The agency's text in its ads; "WehdatHub updated" when the library changed. |
+| **ADS-04** | Ad text warnings (`domain/adWarnings.js`) | - Any compound text (mode `compound`) or ad text (mode `ad`). | - Phones, prices, payment terms, delivery dates, "ready to move", emails/links; in ads only phones not the broker's/agency's and the unit's private details. Tight rules, zero flags on the seed. **Never blocks.** | The text again with each flagged part in `<mark>`, plus one hint per kind. |
+
 ## 11. QA Test Verification & Traceability Baseline
 
 * `TC-ING-01`: 1–15 photos processed into in-memory buffer; sharp resized to 1600x1600 Q82; no message per photo (P11); the next reply counts them; zero text bubbles dispatched.

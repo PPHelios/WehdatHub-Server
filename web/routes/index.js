@@ -42,6 +42,7 @@ const PRIVATE = [
   require("./brochure"),
   require("./gallery"),
   require("./globalProjects"),
+  require("./compoundAds"),
   require("./catalogue"),
   require("./priceSheets"),
   require("./testRole"),

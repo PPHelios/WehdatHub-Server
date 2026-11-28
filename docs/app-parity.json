@@ -42,6 +42,9 @@
   "gallery.js": {
     "web": "client-facing page"
   },
+  "compoundAds.js": {
+    "web": "platform owner tools"
+  },
   "globalProjects.js": {
     "app": "Library"
   },

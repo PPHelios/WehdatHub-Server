@@ -3261,6 +3261,36 @@
       "resultItem": ["l", "lang", "params"],
       "factList": ["l", "lang", "params"],
       "statusForm": ["code", "en", "csrf", "back"]
+    },
+    "domain/adWarnings.js": {
+      "scan": ["text", "params"],
+      "segments": ["text", "warnings"],
+      "label": ["kind", "lang"],
+      "hint": ["kind", "lang"],
+      "latinDigits": ["s"],
+      "KINDS": "Array"
+    },
+    "services/compoundAds.js": {
+      "FIELDS": "Array",
+      "MAX": "Object",
+      "FILTERS": "Array",
+      "parseHashtags": ["input"],
+      "readInput": ["input"],
+      "warningsFor": ["text"],
+      "list": ["pool", "params"],
+      "libraryText": ["pool", "placeId"],
+      "saveLibrary": ["pool", "broker", "placeId", "input"],
+      "agencyText": ["pool", "agencyId", "placeId"],
+      "resolve": ["pool", "agencyId", "placeId"],
+      "saveAgency": ["pool", "broker", "placeId", "input"],
+      "resetAgency": ["pool", "broker", "placeId"]
+    },
+    "web/routes/compoundAds.js": {
+      "register": ["web", "params"]
+    },
+    "web/views/adWarnings.js": {
+      "marked": ["text", "warnings"],
+      "warningsBox": ["lang", "byField", "texts", "names"]
     }
   },
   "invariant_variable_names": {
