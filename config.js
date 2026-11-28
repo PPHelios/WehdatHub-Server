@@ -147,6 +147,8 @@ function loadConfig(env = process.env) {
     leads: {
       hashKey: env.LEAD_HASH_KEY || (isProd ? "" : "dev-only-lead-hash-key")
     },
+    // The public support address (legal pages); kept here so no route hardcodes the site's host (tests/unit/slug-links.test.js).
+    supportEmail: "support@wehdathub.com",
     webPush: {
       publicKey: env.WEB_PUSH_PUBLIC_KEY || "",
       privateKey: env.WEB_PUSH_PRIVATE_KEY || "",

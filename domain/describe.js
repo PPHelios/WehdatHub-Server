@@ -586,6 +586,7 @@ module.exports = {
   planCopy,
   flyerModel,
   cleanSummary,
+  contactLines,
   TYPE_LABELS,
   FINISHING_LABELS,
   FURNISHING_LABELS,

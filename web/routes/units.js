@@ -419,13 +419,16 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
     const messageLang = req.cookies.aq_client_lang === "en" || req.cookies.aq_client_lang === "ar" ? req.cookies.aq_client_lang : lang;
     const text = Describe.clientCopy(listing, broker, { lang: messageLang });
     const copies = { ar: Describe.clientCopy(listing, broker, { lang: "ar" }), en: Describe.clientCopy(listing, broker, { lang: "en" }) };
+    const hasLogo = Boolean((await pool.query("SELECT logo_url FROM agencies WHERE id = $1", [listing.agency_id])).rows[0]?.logo_url);
+    const plainSrc = (i) => `/app/units/${code}/photos/${i.id}`;
     return page(req, res, {
       title: listing.code,
       nav: "units",
       body: html`<h1>📤 ${L(lang, `صور ${listing.code} للعميل`, `${listing.code} photos for a client`)}</h1>
 <section class="card stack" id="share-media" data-share-text="${text}">
   ${images.length
-    ? html`<div class="photos">${images.map((i) => html`<img src="/app/units/${code}/photos/${i.id}" alt="" loading="lazy" data-share-photo>`)}</div>
+    ? html`${hasLogo ? html`<label><input type="checkbox" data-photo-logo> ${L(lang, "لوجو الشركة على الصور", "Agency logo on photos")}</label>` : ""}
+  <div class="photos">${images.map((i) => html`<img src="${plainSrc(i)}" alt="" loading="lazy" data-share-photo data-plain="${plainSrc(i)}" data-branded="/app/units/${code}/ad/photos/${i.id}?logo=1">`)}</div>
   <label class="stack">${L(lang, "وصف الوحدة (بيتبعت مع الصور، وبيتنسخ لو التطبيق شال النص)", "Unit description (sent with the photos, and copied in case the app drops the text)")}<textarea rows="8" data-share-copy data-ar="${copies.ar}" data-en="${copies.en}">${text}</textarea></label>
   <label>${L(lang, "لغة الرسالة", "Message language")} <select data-msg-lang><option value="ar"${messageLang === "en" ? "" : raw(" selected")}>العربية</option><option value="en"${messageLang === "en" ? raw(" selected") : ""}>English</option></select></label>
   <button type="button" data-share-media>📤 ${L(lang, `ابعت ${images.length} صور (واتساب أو أي تطبيق)`, `Send ${images.length} photos (WhatsApp or any app)`)}</button>
@@ -615,7 +618,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
         <div class="status-options">${[["active", L(lang, "نشطة", "Active")], ["sold", L(lang, "مباعة", "Sold")], ["archived", L(lang, "مؤرشفة", "Archived")]].filter(([v]) => v !== listing.status).map(([v, t]) => html`<button type="submit" name="status" value="${v}" class="secondary">${t}</button>`)}</div></details></form>` : ""}
     ${listing.status === "active" && !Authz.isDataEntry(broker) ? html`<a class="btn secondary" href="/app/compare?codes=${encodeURIComponent(listing.code)}" data-compare-start>⚖️ ${L(lang, "قارن", "Compare")}</a>` : ""}
           ${listing.status === "active" ? html`<a class="btn secondary" href="#share">🔗 ${L(lang, "لينك الوحدة للعميل", "Link for a client")}</a>` : ""}
-      ${listing.status === "active" && !Authz.isDataEntry(broker) ? html`<a class="btn secondary" href="/app/units/${encodeURIComponent(listing.code)}/flyer">🖼 ${L(lang, "الفلاير", "Flyer")}</a>` : ""}
+      ${listing.status === "active" && !Authz.isDataEntry(broker) ? html`<a class="btn secondary" href="/app/units/${encodeURIComponent(listing.code)}/flyer">🖼 ${L(lang, "الفلاير", "Flyer")}</a> <a class="btn secondary" href="/app/units/${encodeURIComponent(listing.code)}/ad" data-prepare-ad>📣 ${L(lang, "جهّز إعلان", "Prepare ad")}</a>` : ""}
       ${images.length && listing.status === "active" ? html`<a class="btn secondary" href="/app/units/${encodeURIComponent(listing.code)}/share-media">📤 ${L(lang, "ابعت الصور للعميل", "Send photos to a client")}</a>` : ""}
       ${Authz.isAgencyOwner(broker) ? html`<form method="post" action="/app/units/${encodeURIComponent(listing.code)}/portfolio" data-portfolio><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="value" value="${listing.is_private ? "0" : "1"}"><button type="submit" class="secondary">${listing.is_private ? L(lang, "⭐ شيل الـ VIP", "Remove VIP") : L(lang, "⭐ خليها VIP", "Make VIP")}</button></form>` : ""}
       ${Authz.canDeleteUnit(broker, listing) ? html`<form method="post" action="/app/units/${encodeURIComponent(listing.code)}/delete" class="inline" data-confirm="${L(lang, "تحذف الوحدة؟ المدير يقدر يرجعها لمدة 10 أيام.", "Delete this unit? A manager can restore it for 10 days.")}"><button type="submit" class="secondary">🗑️ ${L(lang, "احذف", "Delete")}</button></form>` : ""}
