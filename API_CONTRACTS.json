@@ -3275,10 +3275,12 @@
       "FIELDS": "Array",
       "MAX": "Object",
       "FILTERS": "Array",
+      "AGENCY_FILTERS": "Array",
       "parseHashtags": ["input"],
       "readInput": ["input"],
       "warningsFor": ["text"],
       "list": ["pool", "params"],
+      "agencyList": ["pool", "agencyId", "params"],
       "libraryText": ["pool", "placeId"],
       "saveLibrary": ["pool", "broker", "placeId", "input"],
       "agencyText": ["pool", "agencyId", "placeId"],
@@ -3317,6 +3319,19 @@
     "web/routes/ads.js": {
       "register": ["web", "params"],
       "WEB_EVENTS": "Set"
+    },
+    "services/adSettings.js": {
+      "TEXTS": "Object",
+      "FIXED_BLOCKS": "Array",
+      "get": ["pool", "agencyId"],
+      "blocksOf": ["settings"],
+      "readLogo": ["input"],
+      "readStyle": ["input"],
+      "saveLogo": ["pool", "broker", "input"],
+      "saveStyle": ["pool", "broker", "input"]
+    },
+    "web/routes/adsPage.js": {
+      "register": ["web", "params"]
     }
   },
   "invariant_variable_names": {

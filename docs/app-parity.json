@@ -45,6 +45,9 @@
   "ads.js": {
     "web": "planned: Prepare ad in the app (Ad Studio phase 5)"
   },
+  "adsPage.js": {
+    "web": "planned: the Ads page in the app (Ad Studio phase 5)"
+  },
   "compoundAds.js": {
     "web": "platform owner tools"
   },

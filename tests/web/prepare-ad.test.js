@@ -69,14 +69,14 @@ test("the Facebook ad: unit facts, data-backed hooks, the compound description, 
   expect(ops[0].metadata).toMatchObject({ platform: "facebook" });
 });
 
-test("Dubizzle: no number by default, a warning when the logo is on; choices are remembered per platform", async () => {
+test("Dubizzle: no number by default, the logo allowed; choices are remembered per platform", async () => {
   const b = await signIn(h, "broker");
   const r = await b.agent.get("/app/units/AD-1/ad?platform=dubizzle&lang=en&price=request&contact=none&logo=1");
   const text = r.text.match(/<textarea name="text"[^>]*>([\s\S]*?)<\/textarea>/)[1];
   expect(text).toContain("Price on request");
   expect(text).not.toContain("8.5M");
   expect(text).not.toContain("+20100");
-  expect(r.text).toContain("data-ad-dubizzle");
+  expect(r.text).not.toContain("data-ad-dubizzle"); // Dubizzle takes watermarked photos: no warning
   expect(r.text).toContain("data-ad-no-logo"); // the agency has no logo yet: photos go without it, said plainly
 
   const again = await b.agent.get("/app/units/AD-1/ad?platform=dubizzle");

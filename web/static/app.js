@@ -343,6 +343,17 @@
     document.addEventListener("change", function (e) {
       var form = e.target.closest && e.target.closest("[data-ad-options]");
       if (form) form.submit();
+      // Ads page, Logo tab: the sample photo follows the choices before saving.
+      var logoForm = e.target.closest && e.target.closest("[data-ad-logo-form]");
+      var img = logoForm && logoForm.querySelector("[data-logo-preview]");
+      if (img) {
+        var q = new URLSearchParams();
+        ["position", "size", "opacity"].forEach(function (k) {
+          var el = logoForm.querySelector("[name=" + k + "]:checked") || logoForm.querySelector("input[type=range][name=" + k + "]");
+          if (el) q.set(k, el.value);
+        });
+        img.src = logoForm.getAttribute("data-preview") + "?" + q.toString();
+      }
     });
     function box() { return document.getElementById("ad-box"); }
     function adFields(b, extra) {

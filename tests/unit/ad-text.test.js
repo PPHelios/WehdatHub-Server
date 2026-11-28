@@ -88,6 +88,7 @@ test("agency settings: intro, outro and block order", () => {
 
 test("unknown options fall back to the platform defaults", () => {
   expect(A.normalizeOptions({ platform: "tiktok", lang: "fr", price: "free", contact: "x" })).toEqual({ platform: "facebook", lang: "ar", price: "show", contact: "me", logo: true, hooks: [] });
-  expect(A.normalizeOptions({ platform: "dubizzle" })).toMatchObject({ logo: false, contact: "none" });
-  expect(A.normalizeOptions({ platform: "dubizzle", logo: "1" }).logo).toBe(true);
+  expect(A.normalizeOptions({ platform: "dubizzle" })).toMatchObject({ logo: true, contact: "none" }); // Dubizzle takes watermarked photos
+  expect(A.normalizeOptions({ platform: "portal" }).logo).toBe(false);
+  expect(A.normalizeOptions({ platform: "portal", logo: "1" }).logo).toBe(true);
 });

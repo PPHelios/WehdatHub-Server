@@ -1,7 +1,7 @@
 # Ad Studio — Prepare ad + Ads page + compound ad library
 
 Status (2026-11-28): phase 1 (library, owner editor, warnings) in PR #276; phase 2 (Prepare ad, ad photos with the logo,
-logo switch on Send photos, usage events, Adoption tab row) built on `feat/ad-studio`. Phases 3–5 next. Web first; the mobile app follows in phase 5.
+logo switch on Send photos, usage events, Adoption tab row) built on `feat/ad-studio`; phase 3 (Ads page: Compounds, Ad style, Logo tabs) built too. Phases 4–5 next. Web first; the mobile app follows in phase 5.
 
 ## 1. What the broker gets
 
@@ -14,7 +14,7 @@ Decisions already taken with the owner:
 |---|---|
 | Surface | Web (`/app`) first, app later |
 | Language (AR / EN / both) | Broker's choice per ad, remembered per platform |
-| Logo on photos | Broker's choice per ad, remembered per platform; Dubizzle shows a warning, never blocks |
+| Logo on photos | Broker's choice per ad, remembered per platform; on by default everywhere except portals (Dubizzle accepts watermarked photos) |
 | Hide price | Broker's choice per ad (show / "on request" / down payment only) |
 | Compound text | One paragraph per compound (short + long, AR + EN), not phrase lists |
 | Library | WehdatHub default; each agency may keep **one** own version per compound |
@@ -34,7 +34,6 @@ Hook:  [استلام فوري] [متشطب] [تقسيط]  ← only hooks the uni
 ┌ photos: tap to pick, drag to order, first = cover ┐   (preview shows the logo when on)
 ┌ text (editable textarea, live from the choices)   ┐
 [📋 Copy text]  [📤 Share photos + text]  [⬇️ Download photos]
-⚠️ Dubizzle may reject photos with a logo.          (only Dubizzle + logo on)
 ✏️ Edit agency version of <compound>                (owner/manager/solo only → Ads page)
 ```
 
@@ -46,7 +45,7 @@ Hook:  [استلام فوري] [متشطب] [تقسيط]  ← only hooks the uni
 | Facebook | AR | on | my number | short | 3 | original | 10 |
 | Instagram | both | on | my number | one-liner | all (≤ 15) | 4:5 | 10 |
 | WhatsApp status | AR | on | my number | one-liner | none | original | 4 |
-| Dubizzle | AR | off | none (own field) | long | none | landscape | 10 |
+| Dubizzle | AR | on | none (own field) | long | none | landscape | 10 |
 | Property portal | both | off | none | long | none | landscape | 10 |
 
 - The broker's last choice per platform is remembered (cookie `aq_ad_prefs`, same style as `aq_client_lang`).
@@ -187,7 +186,6 @@ multi-unit posts, repost reminder, enriching the 90 held compounds.
 | Bold claims rejected by portals | Softened in the seed; the review queue is the gate for new text |
 | Agency text leaking another agency's identity | Queue hides the agency; the phone/price filter runs on save |
 | Ad text exposing private unit data | Built only from `Describe` client-safe lines; privacy test on every platform |
-| Dubizzle rejecting logos | Warning on Dubizzle + logo on; default off |
 
 ## 10. Seed file notes (from the 2026-11-28 cleaning)
 

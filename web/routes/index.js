@@ -12,6 +12,7 @@ const PRIVATE = [
   require("./matchPhotos"),
   require("./unitForm"),
   require("./ads"),
+  require("./adsPage"),
   require("./units"),
   require("./compare"),
   require("./leadImports"),

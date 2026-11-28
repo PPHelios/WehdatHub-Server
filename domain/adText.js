@@ -12,7 +12,7 @@ const PLATFORMS = Object.freeze({
   facebook: { lang: "ar", logo: true, contact: "me", compound: "short", tags: 3, fit: "original", photos: 10, facts: "full", summary: true, agency: true },
   instagram: { lang: "both", logo: true, contact: "me", compound: "line", tags: 15, fit: "portrait", photos: 10, facts: "short", summary: false, agency: true },
   whatsapp: { lang: "ar", logo: true, contact: "me", compound: "line", tags: 0, fit: "original", photos: 4, facts: "short", summary: false, agency: false },
-  dubizzle: { lang: "ar", logo: false, contact: "none", compound: "long", tags: 0, fit: "landscape", photos: 10, facts: "full", summary: true, agency: false },
+  dubizzle: { lang: "ar", logo: true, contact: "none", compound: "long", tags: 0, fit: "landscape", photos: 10, facts: "full", summary: true, agency: false },
   portal: { lang: "both", logo: false, contact: "none", compound: "long", tags: 0, fit: "landscape", photos: 10, facts: "full", summary: true, agency: false }
 });
 const PLATFORM_KEYS = Object.keys(PLATFORMS);

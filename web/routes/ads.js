@@ -116,7 +116,6 @@ function register(web, { pool, page }) {
   <button type="submit" class="secondary small" data-ad-apply>${L(lang, "طبّق", "Apply")}</button>
 </form>
 <section class="card stack" id="ad-box" data-ad-platform="${platform}" data-ad-lang="${opts.lang}" data-ad-logo="${opts.logo && hasLogo ? "1" : "0"}" data-ad-price="${opts.price}" data-ad-name="${listing.code}">
-  ${platform === "dubizzle" && opts.logo ? html`<p class="notice" role="status" data-ad-dubizzle>⚠️ ${L(lang, "دوبيزل ممكن يرفض الصور اللي عليها لوجو أو رقم.", "Dubizzle may reject photos with a logo or a phone number.")}</p>` : ""}
   ${opts.logo && !hasLogo ? html`<p class="muted" data-ad-no-logo>${L(lang, "لسه مفيش لوجو للشركة: الصور هتطلع من غيره. صاحب الشركة يقدر يضيفه من الإعدادات.", "No agency logo yet: photos go without it. The agency owner can add it in Settings.")}</p>` : ""}
   ${images.length
     ? html`<p class="muted small">${L(lang, `اختار الصور (أول صورة هي الغلاف، الحد ${p.photos})`, `Pick the photos (the first is the cover, up to ${p.photos})`)}</p>
@@ -131,7 +130,8 @@ function register(web, { pool, page }) {
   </div>
   <p class="muted" data-ad-status aria-live="polite"></p>
 </section>
-<p><a class="btn secondary small" href="/app/units/${code}">${L(lang, "رجوع للوحدة", "Back to the unit")}</a></p>`
+<p class="row"><a class="btn secondary small" href="/app/units/${code}">${L(lang, "رجوع للوحدة", "Back to the unit")}</a>
+${Authz.isManager(broker) ? html`<a class="btn secondary small" href="${listing.place_id ? `/app/ads/compounds/${listing.place_id}` : "/app/ads?tab=style"}" data-edit-ad-settings>✏️ ${listing.place_id ? L(lang, "عدّل وصف الكمبوند لشركتك", "Edit the compound text for your agency") : L(lang, "شكل الإعلان", "Ad style")}</a>` : ""}</p>`
     });
   });
 

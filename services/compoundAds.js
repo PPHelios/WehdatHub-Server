@@ -8,6 +8,7 @@ const Warnings = require("../domain/adWarnings");
 const { placeKey } = require("../domain/mapPlaces");
 const { isManager } = require("../lib/authz");
 const UsageLog = require("../lib/usageLog");
+const Vis = require("../lib/visibility");
 
 const FIELDS = ["short_en", "short_ar", "long_en", "long_ar"];
 const MAX = { short_en: 600, short_ar: 600, long_en: 1500, long_ar: 1500 };
@@ -85,6 +86,42 @@ async function list(pool, { q = "", filter = "all", page = 1 } = {}) {
   const { rows } = await pool.query(
     `${SELECT}, (SELECT count(*)::int FROM agency_compound_ad_texts a WHERE a.place_id = p.id AND a.review = 'pending') AS pending
      ${from} ORDER BY lower(p.name_en) NULLS LAST, p.id LIMIT ${PAGE} OFFSET ${(pageNo - 1) * PAGE}`,
+    args
+  );
+  return { items: rows, page: pageNo, pages, total, filter: f };
+}
+
+const AGENCY_FILTERS = ["ours", "custom", "missing", "all"];
+
+/**
+ * An agency's list (Ads page, Compounds tab): { items, page, pages, total, filter }. Each item has `units` (our active units
+ * there), `own` (we keep our version), `ad_ready` and `updated` (WehdatHub changed its text after we saved ours).
+ * filter: ours (compounds with our units, the default) | custom (our versions) | missing (our units, no usable text) | all.
+ */
+async function agencyList(pool, agencyId, { q = "", filter = "ours", page = 1 } = {}) {
+  const f = AGENCY_FILTERS.includes(filter) ? filter : "ours";
+  const args = [agencyId];
+  const units = `(SELECT count(*)::int FROM listings l WHERE l.agency_id = $1 AND l.place_id = p.id AND l.status = 'active' AND ${Vis.units("l")})`;
+  const where = [];
+  const term = String(q || "").trim().slice(0, 80);
+  if (term) {
+    args.push(`%${placeKey(term) || term.toLowerCase()}%`, `%${term}%`);
+    where.push(`(p.name_key LIKE $${args.length - 1} OR p.name_ar ILIKE $${args.length} OR p.name_en ILIKE $${args.length} OR array_to_string(p.aliases, ' ') ILIKE $${args.length})`);
+  }
+  if (f === "ours") where.push(`${units} > 0`);
+  if (f === "custom") where.push("a.place_id IS NOT NULL");
+  if (f === "missing") where.push(`${units} > 0 AND a.place_id IS NULL AND NOT COALESCE(t.ad_ready, false)`);
+  // All: the library and our own versions; a search also reaches any compound on the map (to write the first text for it).
+  if (f === "all" && !term) where.push("(t.place_id IS NOT NULL OR a.place_id IS NOT NULL)");
+  const from = `FROM map_places p LEFT JOIN compound_ad_texts t ON t.place_id = p.id
+    LEFT JOIN agency_compound_ad_texts a ON a.agency_id = $1 AND a.place_id = p.id ${where.length ? `WHERE ${where.join(" AND ")}` : ""}`;
+  const total = (await pool.query(`SELECT count(*)::int AS n ${from}`, args)).rows[0].n;
+  const pages = Math.max(1, Math.ceil(total / PAGE));
+  const pageNo = Math.min(Math.max(1, Number(page) || 1), pages);
+  const { rows } = await pool.query(
+    `SELECT p.id AS place_id, p.name_en, p.name_ar, t.district_en, t.district_ar, COALESCE(t.ad_ready, false) AS ad_ready, ${units} AS units,
+       (a.place_id IS NOT NULL) AS own, (a.place_id IS NOT NULL AND t.version IS NOT NULL AND a.based_on_version IS NOT NULL AND t.version > a.based_on_version) AS updated
+     ${from} ORDER BY ${units} DESC, lower(p.name_en) NULLS LAST, p.id LIMIT ${PAGE} OFFSET ${(pageNo - 1) * PAGE}`,
     args
   );
   return { items: rows, page: pageNo, pages, total, filter: f };
@@ -172,4 +209,4 @@ async function resetAgency(pool, broker, placeId) {
   return { ok: true, removed: r.rowCount };
 }
 
-module.exports = { FIELDS, MAX, FILTERS, parseHashtags, readInput, warningsFor, list, libraryText, saveLibrary, agencyText, resolve, saveAgency, resetAgency };
+module.exports = { FIELDS, MAX, FILTERS, AGENCY_FILTERS, parseHashtags, readInput, warningsFor, list, agencyList, libraryText, saveLibrary, agencyText, resolve, saveAgency, resetAgency };
