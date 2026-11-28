@@ -134,7 +134,7 @@ async function build(pool, viewer, now = new Date()) {
 
 /** Just the old units card (a data entry person's Units page shows it above the list). */
 async function oldUnitsFor(pool, viewer, now = new Date()) {
-  if (!(await unitCheckOn(pool, viewer.agency_id))) return null;
+  // Muting unit-check reminders hides the Home card, not the review list on the Units page.
   return oldUnits(pool, viewer, await scopeIds(pool, viewer), now);
 }
 
