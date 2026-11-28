@@ -2,7 +2,7 @@
 //   Logo — corner, size and opacity of the logo on ad photos, with a sample photo of our own units.
 //   Ad style — which blocks the ad has and in what order, an intro, a closing line, a one-line bio and extra hashtags.
 //   Compounds — the compounds of our units: the WehdatHub description, our own version (edit, copy, back to WehdatHub's).
-// The agency's owner and managers edit; team leads read; everyone else gets the ordinary 404. Prepare ad uses all of it.
+// The agency's owner and managers only (owner, 2026-11-28: not team leads); everyone else gets the ordinary 404. Prepare ad uses all of it.
 "use strict";
 
 const Authz = require("../../lib/authz");
@@ -25,12 +25,12 @@ const TAB_NAMES = { compounds: ["الكمبوندات", "Compounds"], style: ["�
 const BLOCK_NAMES = {
   hook: ["جملة الجذب", "Hook"], intro: ["المقدمة", "Intro"], unit: ["بيانات الوحدة", "Unit facts"], price: ["السعر والدفع", "Price and payment"],
   compound: ["وصف الكمبوند", "Compound description"], summary: ["ملخص الوحدة", "Unit summary"], agency: ["سطر الشركة", "Agency line"],
-  contact: ["رقم التواصل", "Contact number"], outro: ["الخاتمة", "Closing line"]
+  code: ["كود الوحدة", "Unit code"], contact: ["رقم التواصل", "Contact number"], outro: ["الخاتمة", "Closing line"]
 };
 const POSITION_NAMES = { tl: ["فوق شمال", "Top left"], tr: ["فوق يمين", "Top right"], bl: ["تحت شمال", "Bottom left"], br: ["تحت يمين", "Bottom right"], center: ["في النص", "Centre"] };
 const SIZE_NAMES = { s: ["صغير", "Small"], m: ["وسط", "Medium"], l: ["كبير", "Large"] };
 const FILTER_NAMES = { ours: ["فيها وحدات لينا", "Our units"], custom: ["نسختنا", "Customized"], missing: ["مفيش وصف", "No description"], all: ["الكل", "All"] };
-const STYLE_TEXTS = { intro_ar: ["مقدمة (عربي)", "Intro (Arabic)"], intro_en: ["مقدمة (إنجليزي)", "Intro (English)"], outro_ar: ["خاتمة (عربي)", "Closing line (Arabic)"], outro_en: ["خاتمة (إنجليزي)", "Closing line (English)"], bio_ar: ["سطر عن الشركة (عربي)", "Agency bio (Arabic)"], bio_en: ["سطر عن الشركة (إنجليزي)", "Agency bio (English)"] };
+const STYLE_TEXTS = { intro_ar: ["مقدمة (عربي)", "Intro (Arabic)"], intro_en: ["مقدمة (إنجليزي)", "Intro (English)"], outro_ar: ["خاتمة (عربي)", "Closing line (Arabic)"], outro_en: ["خاتمة (إنجليزي)", "Closing line (English)"], bio_ar: ["سطر عن الشركة (عربي)", "Agency bio (Arabic)"], bio_en: ["سطر عن الشركة (إنجليزي)", "Agency bio (English)"], about_ar: ["«عن الشركة» لدوبيزل والبوابات (عربي)", "About us for Dubizzle and portals (Arabic)"], about_en: ["«عن الشركة» لدوبيزل والبوابات (إنجليزي)", "About us for Dubizzle and portals (English)"] };
 const FIELD_NAMES = { short_ar: ["وصف قصير (عربي)", "Short (Arabic)"], short_en: ["وصف قصير (إنجليزي)", "Short (English)"], long_ar: ["وصف كامل (عربي)", "Long (Arabic)"], long_en: ["وصف كامل (إنجليزي)", "Long (English)"] };
 const ERRORS = { too_long: ["فيه نص أطول من المسموح.", "A text is longer than allowed."], empty: ["اكتب وصف واحد على الأقل.", "Write at least one description."] };
 const pick = (pair, lang) => (lang === "en" ? pair[1] : pair[0]);
@@ -39,8 +39,8 @@ const placeName = (c, lang) => (lang === "en" ? c.name_en || c.name_ar : c.name_
 const PREVIEW_LIMIT = { limit: 300, windowSec: 600 };
 
 function register(web, { pool, page }) {
-  /** Owner and managers edit, team leads read; null = the ordinary 404. */
-  const access = (broker) => (Authz.isManager(broker) ? "edit" : Authz.isTeamLead(broker) ? "read" : null);
+  /** Owner and managers edit; null = the ordinary 404. (The read-only views below stay for a future read role.) */
+  const access = (broker) => (Authz.isManager(broker) ? "edit" : null);
   const guarded = (fn) => async (req, res, next) => {
     try {
       const mode = access(req.session.broker);
@@ -101,7 +101,7 @@ ${r.pages > 1 ? html`<nav class="row" aria-label="${L(lang, "صفحات", "Pages
       }
     }
     const field = (f) => html`<label class="stack">${textNames[f]} <span class="muted small">(${AdSettings.TEXTS[f]})</span>${AdSettings.TEXTS[f] > 150
-      ? html`<textarea name="${f}" rows="2" maxlength="${AdSettings.TEXTS[f]}" dir="${f.endsWith("_ar") ? "rtl" : "ltr"}"${edit ? "" : raw(" readonly")}>${s[f] || ""}</textarea>`
+      ? html`<textarea name="${f}" rows="${AdSettings.TEXTS[f] > 300 ? 5 : 2}" maxlength="${AdSettings.TEXTS[f]}" dir="${f.endsWith("_ar") ? "rtl" : "ltr"}"${edit ? "" : raw(" readonly")}>${s[f] || ""}</textarea>`
       : html`<input name="${f}" maxlength="${AdSettings.TEXTS[f]}" dir="${f.endsWith("_ar") ? "rtl" : "ltr"}" value="${s[f] || ""}"${edit ? "" : raw(" readonly")}>`}</label>`;
     return shell(req, res, lang, "style", html`
 ${errorNote(lang, error)}${saved && !Object.keys(warnings).length ? savedNote(req, lang) : ""}
@@ -112,7 +112,7 @@ ${Object.keys(warnings).length ? warningsBox(lang, warnings, s, textNames) : ""}
   ${blocks.map((b, i) => html`<div class="row" data-block="${b.key}"><label><input type="checkbox" name="on_${b.key}" value="1"${b.on ? raw(" checked") : ""}${!edit || AdSettings.FIXED_BLOCKS.includes(b.key) ? raw(" disabled") : ""}> ${pick(BLOCK_NAMES[b.key], lang)}</label>
     <input type="number" name="pos_${b.key}" value="${i + 1}" min="1" max="20" class="narrow" aria-label="${L(lang, `ترتيب ${pick(BLOCK_NAMES[b.key], "ar")}`, `Order of ${pick(BLOCK_NAMES[b.key], "en")}`)}"${edit ? "" : raw(" readonly")}></div>`)}
   </fieldset>
-  ${field("intro_ar")}${field("intro_en")}${field("outro_ar")}${field("outro_en")}${field("bio_ar")}${field("bio_en")}
+  ${field("intro_ar")}${field("intro_en")}${field("outro_ar")}${field("outro_en")}${field("bio_ar")}${field("bio_en")}${field("about_ar")}${field("about_en")}
   <label class="stack">${L(lang, "هاشتاجات إضافية (مسافة بين كل واحد)", "Extra hashtags (space between each)")}<input name="hashtags" maxlength="1200" dir="auto" value="${(s.hashtags || []).join(" ")}"${edit ? "" : raw(" readonly")}></label>
   ${edit ? html`<button type="submit">${L(lang, "احفظ", "Save")}</button>` : html`<p class="muted" data-read-only>${L(lang, "المدير أو صاحب الشركة بس يقدر يغيّر.", "Only a manager or the agency owner can change this.")}</p>`}
 </form>`, status);

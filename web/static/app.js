@@ -385,6 +385,18 @@
     document.addEventListener("click", function (e) {
       var b = box();
       if (!b || !e.target.closest) return;
+      // Portals: the title and each language's description are copied one by one (they go in separate fields).
+      var one = e.target.closest("[data-ad-copy-el]");
+      if (one) {
+        var el = document.getElementById(one.getAttribute("data-ad-copy-el"));
+        var value = el ? el.value : "";
+        var done = navigator.clipboard && value ? navigator.clipboard.writeText(value).then(function () { return true; }, function () { return false; }) : Promise.resolve(false);
+        done.then(function (ok) {
+          say(b, ok ? (en ? "Copied. Paste it in the matching field." : "اتنسخ. الصقه في الخانة بتاعته.") : (en ? "Copy did not work: select the text and copy it." : "النسخ ماشتغلش: علّم النص وانسخه."));
+          usage("ad_copy", adFields(b, { ok: ok, part: /title/.test(one.getAttribute("data-ad-copy-el")) ? "title" : "text" }));
+        });
+        return;
+      }
       if (e.target.closest("[data-ad-copy]")) {
         copyText(b).then(function (ok) {
           say(b, ok ? (en ? "Text copied. Paste it in your post." : "النص اتنسخ. الصقه في البوست.") : (en ? "Copy did not work: select the text and copy it." : "النسخ ماشتغلش: علّم النص وانسخه."));

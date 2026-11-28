@@ -31,7 +31,7 @@ afterEach(() => {
 });
 afterAll(closeHarness);
 
-test("brokers get the ordinary 404; a team lead reads without forms; a manager edits", async () => {
+test("brokers and team leads get the ordinary 404; a manager edits", async () => {
   const broker = await signIn(h, "broker");
   expect((await broker.agent.get("/app/ads")).status).toBe(404);
   expect((await broker.agent.get(`/app/ads/compounds/${place.place_id}`)).status).toBe(404);
@@ -39,11 +39,10 @@ test("brokers get the ordinary 404; a team lead reads without forms; a manager e
 
   await h.query("UPDATE brokers SET role = 'team_lead' WHERE id = $1", [h.BROKERS.colleague.id]);
   const lead = await signIn(h, "colleague");
-  const style = await lead.agent.get("/app/ads?tab=style");
-  expect(style.status).toBe(200);
-  expect(style.text).toContain("data-read-only");
+  expect((await lead.agent.get("/app/ads?tab=style")).status).toBe(404);
   expect((await lead.agent.post("/app/ads/style").type("form").send({ intro_ar: "x", _csrf: lead.csrf })).status).toBe(404);
-  expect((await lead.agent.get(`/app/ads/compounds/${place.place_id}`)).text).not.toContain("data-own-form");
+  expect((await lead.agent.get(`/app/ads/compounds/${place.place_id}`)).status).toBe(404);
+  expect((await lead.agent.get("/app/")).text).not.toContain('href="/app/ads"');
   await h.query("UPDATE brokers SET role = 'broker' WHERE id = $1", [h.BROKERS.colleague.id]);
 
   const admin = await signIn(h, "admin");
@@ -72,7 +71,7 @@ test("our compound text: saved with warnings (never blocked), used by Prepare ad
   const row = (await h.query("SELECT review FROM agency_compound_ad_texts WHERE agency_id = $1 AND place_id = $2", [h.AGENCY_A, place.place_id]))[0];
   expect(row.review).toBe("pending"); // waits in the platform owner's queue
 
-  expect(adText(await admin.agent.get("/app/units/ADS-1/ad?platform=facebook&lang=ar&price=show&contact=me&logo=0"))).toContain("نسختنا لإيستاون");
+  expect(adText(await admin.agent.get("/app/units/ADS-1/ad?platform=instagram&lang=ar&price=show&contact=me&logo=0"))).toContain("نسختنا لإيستاون");
   expect((await admin.agent.get("/app/ads?filter=custom")).text).toContain('data-status="ours"');
 
   await h.query("UPDATE compound_ad_texts SET version = version + 1 WHERE place_id = $1", [place.place_id]);
@@ -82,7 +81,7 @@ test("our compound text: saved with warnings (never blocked), used by Prepare ad
   const reset = await admin.agent.post(`/app/ads/compounds/${place.place_id}/reset`).type("form").send({ _csrf: admin.csrf });
   expect(reset.status).toBe(303);
   expect(await h.query("SELECT 1 FROM agency_compound_ad_texts WHERE agency_id = $1", [h.AGENCY_A])).toEqual([]);
-  expect(adText(await admin.agent.get("/app/units/ADS-1/ad?platform=facebook&lang=ar&price=show&contact=me&logo=0"))).not.toContain("نسختنا");
+  expect(adText(await admin.agent.get("/app/units/ADS-1/ad?platform=instagram&lang=ar&price=show&contact=me&logo=0"))).not.toContain("نسختنا");
 });
 
 test("ad style: block order and on/off (the unit's facts stay on), intro and hashtags reach Prepare ad", async () => {

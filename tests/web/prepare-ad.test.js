@@ -50,7 +50,7 @@ test("the Facebook ad: unit facts, data-backed hooks, the compound description, 
   const r = await b.agent.get("/app/units/AD-1/ad?platform=facebook&lang=ar&price=show&contact=me&logo=0&hooks=ready&hooks=made-up");
   expect(r.status).toBe(200);
   const text = r.text.match(/<textarea name="text"[^>]*>([\s\S]*?)<\/textarea>/)[1];
-  expect(text).toContain("🔥 استلام فوري");
+  expect(text.split("\n")[0]).toBe("📌 للبيع شقة #استلام_فوري في #ميفيدا");
   expect(text).toContain("ميفيدا");
   expect(text).toContain("+201000000001");
   expect(text).toContain("#Mivida");
@@ -58,12 +58,10 @@ test("the Facebook ad: unit facts, data-backed hooks, the compound description, 
   expect(r.text).toContain('value="finished"'); // offered: the unit is finished
   expect(r.text).not.toContain('value="furnished"'); // not offered: no data for it
 
-  // The summary repeats the private address: a warning with the part marked, the text still there to copy.
-  expect(r.text).toContain('<mark data-warn="private"');
   expect(r.text).toContain("data-ad-copy");
 
   const [open] = await events("ad_open");
-  expect(open.meta).toMatchObject({ platform: "facebook", lang: "ar", logo: false, price: "show", warnings: 1, source: "library", photos: 1 });
+  expect(open.meta).toMatchObject({ platform: "facebook", lang: "ar", logo: false, price: "show", warnings: 0, source: "library", photos: 1 });
   expect(JSON.stringify(open.meta)).not.toMatch(/Villa|0111/);
   const ops = await h.query("SELECT metadata FROM operation_logs WHERE operation_type = 'ad_prepared' AND listing_code = 'AD-1'");
   expect(ops[0].metadata).toMatchObject({ platform: "facebook" });
@@ -72,7 +70,7 @@ test("the Facebook ad: unit facts, data-backed hooks, the compound description, 
 test("Dubizzle: no number by default, the logo allowed; choices are remembered per platform", async () => {
   const b = await signIn(h, "broker");
   const r = await b.agent.get("/app/units/AD-1/ad?platform=dubizzle&lang=en&price=request&contact=none&logo=1");
-  const text = r.text.match(/<textarea name="text"[^>]*>([\s\S]*?)<\/textarea>/)[1];
+  const text = r.text.match(/<textarea[^>]*name="text"[^>]*>([\s\S]*?)<\/textarea>/)[1];
   expect(text).toContain("Price on request");
   expect(text).not.toContain("8.5M");
   expect(text).not.toContain("+20100");
@@ -84,6 +82,28 @@ test("Dubizzle: no number by default, the logo allowed; choices are remembered p
   expect(again.text).toMatch(/name="price" value="request" checked/);
   const last = await b.agent.get("/app/units/AD-1/ad");
   expect(last.text).toMatch(/name="platform" value="dubizzle" checked/);
+
+  // The summary (Dubizzle and portals) repeats the private address: a warning with the part marked, the text still there to copy.
+  expect((await b.agent.get("/app/units/AD-1/ad?platform=dubizzle&lang=ar&price=request&contact=none&logo=1")).text).toContain('<mark data-warn="private"');
+});
+
+test("portals: a title and a description per language, each with its own copy button; a price cut is offered as a hook", async () => {
+  const b = await signIn(h, "broker");
+  const r = await b.agent.get("/app/units/AD-1/ad?platform=portal&lang=both&price=show&contact=none&logo=0");
+  expect(r.text).toContain('data-ad-part="ar"');
+  expect(r.text).toContain('data-ad-part="en"');
+  expect(r.text).toContain('data-ad-copy-el="ad-title-en"');
+  expect(r.text).toContain('data-ad-copy-el="ad-text-ar"');
+  expect(r.text).not.toContain("data-ad-copy>"); // no single "copy all" on portals
+  expect(r.text).toMatch(/<input id="ad-title-ar" value="شقة [^"]*ميفيدا/);
+  expect(r.text).toContain('name="contact" value="whatsapp"');
+  expect(r.text).not.toContain('value="price_drop"');
+
+  await h.query("INSERT INTO listing_prices (agency_id, listing_id, price, source) VALUES ($1, $2, 9900000, 'edit')", [h.AGENCY_A, unit.id]);
+  const cut = await b.agent.get("/app/units/AD-1/ad?platform=facebook&lang=ar&price=show&contact=me&logo=0&hooks=price_drop");
+  expect(cut.text).toContain('value="price_drop"');
+  expect(cut.text.match(/<textarea name="text"[^>]*>([\s\S]*?)<\/textarea>/)[1].split("\n")[0]).toContain("#نزل_سعرها");
+  await h.query("DELETE FROM listing_prices WHERE listing_id = $1", [unit.id]);
 });
 
 test("live check: another phone in the edited text is flagged, the broker's own and the agency's are not", async () => {
@@ -142,10 +162,12 @@ test("browser usage events: allowlisted names and fields only", async () => {
   for (const body of [
     { event: "ad_copy", platform: "facebook", lang: "ar", logo: "true", edited: "true", text: "secret text 01112223334" },
     { event: "ad_share", platform: "instagram", photos: "4", result: "shared" },
+    { event: "ad_copy", platform: "portal", part: "title" },
     { event: "drop_table", platform: "x" }
   ]) expect((await b.agent.post("/app/usage-events").type("form").send({ ...body, _csrf: b.csrf })).status).toBe(204);
-  const [copy] = await events("ad_copy");
+  const [copy, title] = await events("ad_copy");
   expect(copy.meta).toEqual({ platform: "facebook", lang: "ar", logo: true, edited: true });
+  expect(title.meta).toEqual({ platform: "portal", part: "title" });
   const [share] = await events("ad_share");
   expect(share.meta).toEqual({ platform: "instagram", photos: 4, result: "shared" });
   expect(await events("drop_table")).toEqual([]);

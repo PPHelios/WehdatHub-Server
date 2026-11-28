@@ -9,7 +9,8 @@ const { parseHashtags } = require("./compoundAds");
 const { isManager } = require("../lib/authz");
 const UsageLog = require("../lib/usageLog");
 
-const TEXTS = { intro_ar: 300, intro_en: 300, outro_ar: 300, outro_en: 300, bio_ar: 120, bio_en: 120 };
+// bio: one line on Facebook/Instagram; about: the longer "About us" paragraph on Dubizzle and portals.
+const TEXTS = { intro_ar: 300, intro_en: 300, outro_ar: 300, outro_en: 300, bio_ar: 120, bio_en: 120, about_ar: 600, about_en: 600 };
 // The unit's facts are the ad: always on.
 const FIXED_BLOCKS = ["unit"];
 

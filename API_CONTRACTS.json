@@ -3302,7 +3302,8 @@
       "PRICE_MODES": "Array",
       "CONTACTS": "Array",
       "DEFAULT_BLOCKS": "Array",
-      "hooksFor": ["l"],
+      "TITLE_MAX": "Number",
+      "hooksFor": ["l", "signals"],
       "buildAd": ["l", "ctx", "input"],
       "normalizeOptions": ["input"],
       "privateValues": ["l"]

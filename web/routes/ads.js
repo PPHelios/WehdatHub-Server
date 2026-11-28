@@ -14,6 +14,7 @@ const Watermark = require("../../lib/watermark");
 const AdText = require("../../domain/adText");
 const Warnings = require("../../domain/adWarnings");
 const CompoundAds = require("../../services/compoundAds");
+const PriceInsights = require("../../services/priceInsights");
 const { logOperation } = require("../../lib/db");
 const { getConfig } = require("../../config");
 const { warningsBox } = require("../views/adWarnings");
@@ -26,12 +27,12 @@ const PHOTO_LIMIT = { limit: 300, windowSec: 600 };
 const EVENT_LIMIT = { limit: 120, windowSec: 600 };
 // Browser-side events this page sends (POST /app/usage-events): names and meta keys allowlisted, never text.
 const WEB_EVENTS = new Set(["ad_copy", "ad_share", "ad_download", "share_media_logo"]);
-const META_KEYS = ["platform", "lang", "logo", "price", "photos", "edited", "result"];
+const META_KEYS = ["platform", "lang", "logo", "price", "photos", "edited", "result", "part"];
 
 const PLATFORM_NAMES = { facebook: ["فيسبوك", "Facebook"], instagram: ["إنستجرام", "Instagram"], whatsapp: ["حالة واتساب", "WhatsApp status"], dubizzle: ["دوبيزل", "Dubizzle"], portal: ["بوابات العقارات", "Property portals"] };
 const LANG_NAMES = { ar: ["عربي", "Arabic"], en: ["إنجليزي", "English"], both: ["الاتنين", "Both"] };
 const PRICE_NAMES = { show: ["اظهر السعر", "Show price"], request: ["السعر عند التواصل", "On request"], down: ["المقدم بس", "Down payment only"] };
-const CONTACT_NAMES = { me: ["رقمي", "My number"], agency: ["رقم الشركة", "Agency number"], none: ["من غير رقم", "No number"] };
+const CONTACT_NAMES = { me: ["رقمي", "My number"], whatsapp: ["لينك واتساب بتاعي", "My WhatsApp link"], agency: ["رقم الشركة", "Agency number"], none: ["من غير رقم", "No number"] };
 const pick = (pair, lang) => (lang === "en" ? pair[1] : pair[0]);
 
 function readPrefs(req) {
@@ -69,7 +70,17 @@ function register(web, { pool, page }) {
         source = r.source || "none";
       }
     }
-    return { ctx: { compound, agency: { name: agency.name, phone: agency.phone, settings: agency.ad_settings || {} }, broker }, agency, source };
+    return { ctx: { compound, agency: { name: agency.name, phone: agency.phone, settings: agency.ad_settings || {} }, broker, signals: await signalsFor(listing) }, agency, source };
+  }
+
+  /** What the price data proves: below the median per m² of our units in the compound (5 % or more), or lowered in the last 90 days. */
+  async function signalsFor(listing) {
+    const [m, top] = await Promise.all([
+      PriceInsights.forUnit(pool, listing).catch(() => null),
+      pool.query("SELECT max(price) AS top FROM listing_prices WHERE listing_id = $1 AND agency_id = $2 AND changed_at > now() - interval '90 days'", [listing.id, listing.agency_id]).then((r) => r.rows[0]?.top).catch(() => null)
+    ]);
+    const price = Number(listing.price_value);
+    return { belowMarket: Boolean(m && m.diffPct !== null && m.diffPct <= -5), priceDrop: price > 0 && Number(top) > price };
   }
 
   const allowedPhones = (broker, agency) => [broker.contact_phone, broker.phone_normalized, broker.phone_number, agency.phone].filter(Boolean);
@@ -95,7 +106,7 @@ function register(web, { pool, page }) {
     const code = encodeURIComponent(listing.code);
     const hasLogo = Boolean(agency.logo_url);
     const photoSrc = (id) => `/app/units/${code}/ad/photos/${id}?fit=${p.fit}${opts.logo && hasLogo ? "&logo=1" : ""}`;
-    const hooks = AdText.hooksFor(listing);
+    const hooks = AdText.hooksFor(listing, ctx.signals);
     const radios = (name, values, names, current) =>
       html`<fieldset class="row"><legend class="muted small">${{ lang: L(lang, "اللغة", "Language"), price: L(lang, "السعر", "Price"), contact: L(lang, "التواصل", "Contact") }[name]}</legend>${values.map((v) => html`<label class="chip"><input type="radio" name="${name}" value="${v}"${v === current ? raw(" checked") : ""}> ${pick(names[v], lang)}</label>`)}</fieldset>`;
 
@@ -121,10 +132,17 @@ function register(web, { pool, page }) {
     ? html`<p class="muted small">${L(lang, `اختار الصور (أول صورة هي الغلاف، الحد ${p.photos})`, `Pick the photos (the first is the cover, up to ${p.photos})`)}</p>
   <div class="photos" data-ad-photos>${images.map((i, n) => html`<label><input type="checkbox" value="${i.id}" data-ad-photo${n < p.photos ? raw(" checked") : ""}><img src="${photoSrc(i.id)}" alt="" loading="lazy" data-src="${photoSrc(i.id)}"></label>`)}</div>`
     : html`<p class="muted">${L(lang, "مفيش صور للوحدة دي.", "This unit has no photos.")}</p>`}
-  <label class="stack">${L(lang, "نص الإعلان (عدّل براحتك)", "Ad text (edit freely)")}<textarea name="text" rows="16" dir="auto" data-ad-text hx-post="/app/units/${code}/ad/check" hx-trigger="keyup changed delay:800ms" hx-target="#ad-warnings" hx-swap="innerHTML">${ad.text}</textarea></label>
+  ${ad.format === "listing" ? ad.parts.map((part, i) => html`<div class="stack" data-ad-part="${part.lang}">
+    ${ad.parts.length > 1 ? html`<h2>${pick(LANG_NAMES[part.lang], lang)}</h2>` : ""}
+    <label class="stack">${L(lang, "العنوان", "Title")} <span class="muted small">(${AdText.TITLE_MAX})</span><input id="ad-title-${part.lang}" value="${part.title}" maxlength="120" dir="${part.lang === "ar" ? "rtl" : "ltr"}" data-ad-title></label>
+    <button type="button" class="secondary small" data-ad-copy-el="ad-title-${part.lang}">📋 ${L(lang, "انسخ العنوان", "Copy title")}</button>
+    <label class="stack">${L(lang, "الوصف (عدّل براحتك)", "Description (edit freely)")}<textarea id="ad-text-${part.lang}" name="text" rows="16" dir="${part.lang === "ar" ? "rtl" : "ltr"}"${i === 0 ? raw(" data-ad-text") : ""} hx-post="/app/units/${code}/ad/check" hx-trigger="keyup changed delay:800ms" hx-target="#ad-warnings" hx-swap="innerHTML">${part.text}</textarea></label>
+    <button type="button" class="secondary small" data-ad-copy-el="ad-text-${part.lang}">📋 ${L(lang, "انسخ الوصف", "Copy description")}</button>
+  </div>`)
+    : html`<label class="stack">${L(lang, "نص الإعلان (عدّل براحتك)", "Ad text (edit freely)")}<textarea name="text" rows="16" dir="auto" data-ad-text hx-post="/app/units/${code}/ad/check" hx-trigger="keyup changed delay:800ms" hx-target="#ad-warnings" hx-swap="innerHTML">${ad.text}</textarea></label>`}
   <div id="ad-warnings" aria-live="polite">${warningsBox(lang, { text: warnings }, { text: ad.text }, { text: L(lang, "نص الإعلان", "Ad text") }, { title: L(lang, "راجع الأجزاء المعلّمة قبل النشر (مجرد تنبيه):", "Check the marked parts before posting (a warning only):") })}</div>
   <div class="row">
-    <button type="button" data-ad-copy>📋 ${L(lang, "انسخ النص", "Copy text")}</button>
+    ${ad.format === "listing" ? "" : html`<button type="button" data-ad-copy>📋 ${L(lang, "انسخ النص", "Copy text")}</button>`}
     ${images.length ? html`<button type="button" class="secondary" data-ad-share>📤 ${L(lang, "شارك الصور والنص", "Share photos and text")}</button>
     <button type="button" class="secondary" data-ad-download>⬇️ ${L(lang, "نزّل الصور", "Download photos")}</button>` : ""}
   </div>
