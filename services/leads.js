@@ -25,8 +25,8 @@ const PAGE = 20;
 const DAY_MS = 24 * 3600 * 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BROKER_COLS = "id, agency_id, name, role, is_active, preferred_lang, phone_number, phone_normalized, notify_prefs, away_until, team_lead_id";
-const LEAD_COLS = "l.*, a.name AS assignee_name, a.avatar_path AS assignee_avatar_path, a.team_lead_id AS assignee_team_lead_id";
-const FROM_LEADS = "FROM leads l LEFT JOIN brokers a ON a.id = l.assigned_broker_id AND a.agency_id = l.agency_id"; // vis:exempt: every use adds Vis.leads("l") to its WHERE
+const LEAD_COLS = "l.*, a.name AS assignee_name, a.avatar_path AS assignee_avatar_path, a.team_lead_id AS assignee_team_lead_id, c.name AS creator_name";
+const FROM_LEADS = "FROM leads l LEFT JOIN brokers a ON a.id = l.assigned_broker_id AND a.agency_id = l.agency_id LEFT JOIN brokers c ON c.id = l.created_by_broker_id AND c.agency_id = l.agency_id"; // vis:exempt: every use adds Vis.leads("l") to its WHERE
 
 // The fields each reversible event changes; undo puts them back.
 const FOLLOW_UP_FIELDS = ["next_follow_up_at", "follow_up_kind", "follow_up_listing_id", "follow_up_note", "follow_up_status", "follow_up_reminded_at"];
@@ -958,6 +958,9 @@ async function queueByBroker(pool, actor, f, { now = new Date() } = {}) {
  */
 async function countTabs(pool, actor, f, tabs, { now = new Date() } = {}) {
   const { where, args, add } = scopeWhere(actor, await LeadScope.open(pool, actor), f);
+  if (f.kind && Stages.KINDS.includes(f.kind)) add("l.kind = ?", f.kind);
+  if (f.source) add("l.source = ?", String(f.source));
+  if (f.createdBy && UUID.test(String(f.createdBy))) add("l.created_by_broker_id = ?", String(f.createdBy));
   searchWhere(f, where, add, now, await slaOn(pool, actor, f));
   const names = Object.keys(tabs);
   const cols = names.map((t, i) => {
@@ -977,6 +980,7 @@ async function listLeads(pool, actor, f = {}, { now = new Date() } = {}) {
   const { where, args, add } = scopeWhere(actor, await LeadScope.open(pool, actor), f);
   if (f.kind && Stages.KINDS.includes(f.kind)) add("l.kind = ?", f.kind);
   if (f.source) add("l.source = ?", String(f.source));
+  if (f.createdBy && UUID.test(String(f.createdBy))) add("l.created_by_broker_id = ?", String(f.createdBy));
   if (f.private && Authz.isAgencyOwner(actor)) where.push("l.is_private");
   tabWhere(f, now, where, add);
   searchWhere(f, where, add, now, await slaOn(pool, actor, f));
@@ -1265,6 +1269,22 @@ async function nudgeBroker(pool, actor, brokerId, { now = new Date() } = {}) {
   return { ok: true, delivered: Boolean(outcome) };
 }
 
+/** Distinct lead sources for filter dropdowns (built-in + intake + cold call sheets). */
+async function distinctSources(pool, agencyId) {
+  const builtIn = Stages.SOURCES.map(([enName]) => enName);
+  const [intakeSources, sheetSources] = await Promise.all([
+    require("./leadIntake").sourcesFor(pool, agencyId).catch(() => []),
+    pool.query("SELECT DISTINCT source_label FROM cold_call_sheets WHERE agency_id = $1 AND source_label IS NOT NULL ORDER BY source_label", [agencyId]).then((r) => r.rows.map((x) => x.source_label)).catch(() => [])
+  ]);
+  return [...new Set([...builtIn, ...intakeSources, ...sheetSources].filter(Boolean))];
+}
+
+/** Active agency members who can be selected in the "Added by" filter. */
+async function creatorsFor(pool, agencyId) {
+  const { rows } = await pool.query("SELECT id, name, role FROM brokers WHERE agency_id = $1 AND is_active ORDER BY name, id", [agencyId]);
+  return rows;
+}
+
 module.exports = {
   nudgeLead,
   nudgeBroker,
@@ -1305,6 +1325,8 @@ module.exports = {
   listLeads,
   countTabs,
   queueByBroker,
+  distinctSources,
+  creatorsFor,
   timeline,
   releaseBrokerLeads
 };

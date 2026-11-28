@@ -153,6 +153,12 @@ ${d.weekly && d.weekly.some(Boolean)
   <ol class="bars" aria-label="${L(lang, "آخر 8 أسابيع", "Last 8 weeks")}">${d.weekly.map((n, i) => html`<li title="${n}"><span class="bar" data-h="${Math.round((n * 10) / maxWeek)}"></span><span class="small">${n}</span><span class="muted small">${i === 7 ? L(lang, "ده", "now") : `-${7 - i}`}</span></li>`)}</ol>
 </section>`
   : ""}
+${d.coldCalls && (d.coldCalls.worked || d.coldCalls.converted || d.coldCalls.callbacks)
+  ? html`<section class="card" id="cold-calls-dash"><h2>📞 ${L(lang, "المكالمات الباردة", "Cold calling")}</h2>
+  <p class="muted">${L(lang, "متصلة", "Worked")}: <b>${d.coldCalls.worked}</b> · ${L(lang, "معاودة اتصال", "Callbacks")}: <b>${d.coldCalls.callbacks}</b> · ${L(lang, "تحولت لليدز", "Converted")}: <b>${d.coldCalls.converted}</b> (${d.coldCalls.conversionPct}%)</p>
+  ${(d.coldCalls.byCaller || []).length ? html`<ul class="rows">${d.coldCalls.byCaller.map((c) => html`<li class="listrow"><span>${c.name}</span><span>${c.worked} · ✅ ${c.converted}</span></li>`)}</ul>` : ""}
+</section>`
+  : ""}
 ${d.sources && d.sources.length
   ? html`<section class="card" id="top-sources"><h2>${L(lang, "أكتر مصادر الليدز", "Top lead sources")}</h2>
   <ul class="rows">${d.sources.map((x) => html`<li class="listrow">${x.source === "-" ? L(lang, "من غير مصدر", "No source") : Stages.sourceLabel(x.source, lang)}<b>${x.n}</b></li>`)}</ul>
@@ -205,6 +211,17 @@ function brokerEditSection(allowed, lang, csrf, canSwitch, ret = null) {
   <h2>${L(lang, "إضافة وتعديل الوحدات للبروكرز", "Brokers adding and editing units")}</h2>
   <form method="post" action="/app/dashboard/brokers-edit-units" class="stack"><input type="hidden" name="_csrf" value="${csrf}">${ret ? html`<input type="hidden" name="return" value="${ret}">` : ""}
     ${switchField({ name: "allowed", on: allowed, disabled: !canSwitch, lang, label: L(lang, "البروكرز يقدروا يضيفوا ويعدّلوا وحدات", "Brokers may add and edit units"), sentence: L(lang, "البروكرز ومسؤولو الفرق يقدروا يضيفوا ويعدّلوا الوحدات. اقفلها عشان تبقى للقراءة بس عندهم. المديرين وإدخال البيانات مش متأثرين.", "Brokers and team leads can add and edit units. Turn off to make units read-only for them. Managers and data entry are not affected.") })}
+    ${canSwitch ? html`<button type="submit" class="secondary">${L(lang, "حفظ", "Save")}</button>` : html`<p class="muted small">${L(lang, "مالك الشركة بس يغيّر ده.", "Only the agency owner changes this.")}</p>`}
+  </form>
+</section>`;
+}
+
+/** The agency owner's switch for data_entry uploading & managing their own Cold Call sheets (off by default). */
+function dataEntryColdCallSection(allowed, lang, csrf, canSwitch, ret = null) {
+  return html`<section class="card stack" id="data-entry-cold-call">
+  <h2>📞 ${L(lang, "المكالمات الباردة لإدخال البيانات", "Cold Call sheets for data entry")}</h2>
+  <form method="post" action="/app/dashboard/data-entry-cold-call" class="stack"><input type="hidden" name="_csrf" value="${csrf}">${ret ? html`<input type="hidden" name="return" value="${ret}">` : ""}
+    ${switchField({ name: "allowed", on: allowed, disabled: !canSwitch, lang, label: L(lang, "إدخال البيانات يقدر يرفع ويوزع شيتاته", "Data entry can upload & assign own Cold Call sheets"), sentence: L(lang, "مقفولة: إدخال البيانات بيتصل بالصفوف اللي اتوزعت له بس. شغّالة: يقدر يرفع شيتات مكالمات باردة ويوزعها، من غير ما يشوف ليدز الـ CRM.", "Off: data entry works only rows assigned to them. On: they can upload and assign their own Cold Call sheets without seeing CRM leads.") })}
     ${canSwitch ? html`<button type="submit" class="secondary">${L(lang, "حفظ", "Save")}</button>` : html`<p class="muted small">${L(lang, "مالك الشركة بس يغيّر ده.", "Only the agency owner changes this.")}</p>`}
   </form>
 </section>`;
@@ -757,7 +774,7 @@ function register(web, { pool, page }) {
     return page(req, res, { title: dashboardTitle(d, lang), nav: "dashboard", body: html`${agencyPage(d, lang, {
       team: html`${targetsSection([...targets.values()], lang)}${leaseEnds(leases || [], lang)}`,
       ai: html`${aiPeopleSection(aiPeople, lang) || html`<p class="muted">${L(lang, "مفيش استخدام.", "No AI use yet.")}</p>`}${importSection(importReport, lang)}`,
-      settings: html`${privacySection(scope, lang, req.session.csrf, req.query.privacy, isAgencyOwner(req.session.broker))}${brokerEditSection(brokersWrite, lang, req.session.csrf, isAgencyOwner(req.session.broker))}${leadScopeSection(await require("../../services/leadScope").brokersSeeAll(pool, req.session.broker.agency_id), lang, req.session.csrf, isAgencyOwner(req.session.broker))}${quotaSection(quotas, lang)}`,
+      settings: html`${privacySection(scope, lang, req.session.csrf, req.query.privacy, isAgencyOwner(req.session.broker))}${brokerEditSection(brokersWrite, lang, req.session.csrf, isAgencyOwner(req.session.broker))}${leadScopeSection(await require("../../services/leadScope").brokersSeeAll(pool, req.session.broker.agency_id), lang, req.session.csrf, isAgencyOwner(req.session.broker))}${dataEntryColdCallSection(await require("../../services/coldCallScope").dataEntryManageOn(pool, req.session.broker.agency_id), lang, req.session.csrf, isAgencyOwner(req.session.broker))}${quotaSection(quotas, lang)}`,
       open: req.query.privacy ? 3 : 0,
       planWarning: preEndBanner(allowance, lang),
       unitWarning: require("./plan").unitBanner(await Billing.unitStatus(pool, req.session.broker.agency_id), lang)
@@ -786,6 +803,14 @@ function register(web, { pool, page }) {
     if (!out.ok) return res.status(403).type("text/plain").send(L(langOf(req), "لمالك الشركة بس", "Agency owner only"));
     if (req.body.return === "settings") return res.redirect(303, "/app/settings?saved=1#lead-scope");
     return res.redirect(303, "/app/dashboard?privacy=saved#lead-scope");
+  });
+
+  // Whether data_entry can upload and manage their own Cold Call sheets (services/coldCallScope.js); agency owner only.
+  web.post("/dashboard/data-entry-cold-call", async (req, res) => {
+    const out = await require("../../services/coldCallScope").setDataEntryManage(pool, req.session.broker, req.body.allowed === "on");
+    if (!out.ok) return res.status(403).type("text/plain").send(L(langOf(req), "لمالك الشركة بس", "Agency owner only"));
+    if (req.body.return === "settings") return res.redirect(303, "/app/settings?saved=1#data-entry-cold-call");
+    return res.redirect(303, "/app/dashboard?privacy=saved#data-entry-cold-call");
   });
 
   // The whole inventory as Excel: managers only, and every download is logged.
@@ -1143,4 +1168,4 @@ ${wa ? html`<p><a class="btn" href="${wa}" target="_blank" rel="noopener norefer
   }));
 }
 
-module.exports = { register, privacySection, brokerEditSection, leadScopeSection };
+module.exports = { register, privacySection, brokerEditSection, leadScopeSection, dataEntryColdCallSection };

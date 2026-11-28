@@ -267,6 +267,7 @@ ${rows.length
       q: String(req.query.q || "").slice(0, 80),
       kind: req.query.kind,
       source: req.query.source ? String(req.query.source).slice(0, 60) : null,
+      createdBy: UUID.test(String(req.query.createdBy || "")) ? String(req.query.createdBy) : null,
       brokerId: manager ? (req.query.broker === "me" && isAgencyOwner(broker) ? broker.id : req.query.broker) : null,
       mine: req.query.mine === "1",
       stage: Stages.STAGES.includes(tab) ? tab : null,
@@ -286,10 +287,13 @@ ${rows.length
     const targets = bulk ? (manager ? brokers : (await activeBrokers(pool, broker.agency_id))
       .filter((person) => person.id === broker.id || person.team_lead_id === broker.id)) : [];
     const outcome = /^(\d{1,2}),(\d{1,2})$/.exec(String(req.query.bulk || ""));
-    const extraSources = await IntakeUrls.sourcesFor(pool, broker.agency_id);
+    const allSources = await Leads.distinctSources(pool, broker.agency_id);
+    const builtInSources = new Set(Stages.SOURCES.map(([enName]) => enName));
+    const extraSources = allSources.filter((s) => !builtInSources.has(s));
+    const creators = await Leads.creatorsFor(pool, broker.agency_id);
     const qs = (over) => {
       const p = new URLSearchParams();
-      const all = { tab, q: f.q, kind: req.query.kind || "", source: f.source || "", broker: manager ? req.query.broker || "" : "", mine: f.mine ? "1" : "", ...over };
+      const all = { tab, q: f.q, kind: req.query.kind || "", source: f.source || "", createdBy: f.createdBy || "", broker: manager ? req.query.broker || "" : "", mine: f.mine ? "1" : "", ...over };
       for (const [k, v] of Object.entries(all)) if (v !== "" && v !== null && v !== undefined && !(k === "tab" && v === "all")) p.set(k, v);
       const s = p.toString();
       return `/app/leads${s ? `?${s}` : ""}`;
@@ -305,10 +309,11 @@ ${outcome ? html`<p class="notice ${outcome[2] === "0" ? "ok" : "warn"}" role="s
 ${tab === "portal" ? "" : html`<form method="get" action="/app/leads" class="stack">
   <input type="hidden" name="tab" value="${tab}">
   <div class="searchbox">${icon("search", 20)}<input id="lead-q" hx-preserve="true" hx-get="/app/leads" hx-include="closest form" hx-select="main" hx-target="main" hx-swap="outerHTML" hx-trigger="input changed delay:300ms" hx-push-url="true" name="q" value="${f.q}" aria-label="${L(lang, "بحث في الليدز", "Search leads")}" placeholder="${L(lang, "اسم، رقم أو L-0042", "Name, phone or L-0042")}"><button type="submit" class="sr-only">${L(lang, "بحث", "Search")}</button></div>
-  <details class="card sheet"${req.query.kind || f.source || f.mine || (manager && req.query.broker) ? html` open` : ""}><summary>${L(lang, "الفلاتر", "Filters")}${[req.query.kind, f.source, manager ? req.query.broker : ""].filter(Boolean).length ? html` <span class="chip">${[req.query.kind, f.source, manager ? req.query.broker : ""].filter(Boolean).length}</span>` : ""}</summary>
+  <details class="card sheet"${req.query.kind || f.source || f.createdBy || f.mine || (manager && req.query.broker) ? html` open` : ""}><summary>${L(lang, "الفلاتر", "Filters")}${[req.query.kind, f.source, f.createdBy, manager ? req.query.broker : ""].filter(Boolean).length ? html` <span class="chip">${[req.query.kind, f.source, f.createdBy, manager ? req.query.broker : ""].filter(Boolean).length}</span>` : ""}</summary>
   <div class="grid two">
   <select name="kind" aria-label="${L(lang, "النوع", "Type")}"><option value="">${L(lang, "كل الأنواع", "All types")}</option>${Stages.KINDS.map((k) => html`<option value="${k}"${req.query.kind === k ? html` selected` : ""}>${Stages.kindLabel(k, lang)}</option>`)}</select>
   <select name="source" aria-label="${L(lang, "المصدر", "Source")}"><option value="">${L(lang, "كل المصادر", "All sources")}</option>${Stages.SOURCES.map(([en, ar]) => html`<option value="${en}"${f.source === en ? html` selected` : ""}>${lang === "en" ? en : ar}</option>`)}${extraSources.map((x) => html`<option value="${x}"${f.source === x ? html` selected` : ""}>${x}</option>`)}</select>
+  <select name="createdBy" aria-label="${L(lang, "أضافه", "Added by")}"><option value="">${L(lang, "كل المُرسلين", "Added by anyone")}</option>${creators.map((c) => html`<option value="${c.id}"${f.createdBy === c.id ? html` selected` : ""}>${c.name}</option>`)}</select>
   ${manager
     ? html`<select name="broker" aria-label="${L(lang, "البروكر", "Broker")}"><option value="">${L(lang, "كل البروكرز", "All brokers")}</option>${isAgencyOwner(broker) ? html`<option value="me"${req.query.broker === "me" ? html` selected` : ""}>${L(lang, "الليدز بتوعي", "Assigned to me")}</option>` : ""}<option value="none"${req.query.broker === "none" ? html` selected` : ""}>${L(lang, "مش متسلم", "Unassigned")}</option>${brokers.map((b) => html`<option value="${b.id}"${req.query.broker === b.id ? html` selected` : ""}>${b.name}</option>`)}</select>`
     : seeAll

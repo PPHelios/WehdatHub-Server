@@ -25,7 +25,7 @@ function leadRow(lead, lang, { manager = false, now = new Date(), selectable = f
   <span class="more-avatar lead-avatar" aria-hidden="true">${[...Card.displayName(lead, lang)][0]}</span>
   <a class="lc-main" href="${leadPath(lead)}">
     <span class="lc-top"><strong>${phoneOrText(Card.displayName(lead, lang))}</strong><span class="muted small" dir="ltr">${Card.refLabel(lead.ref)}</span></span>
-    <span class="tags"><span class="chip">${Stages.stageLabel(lead.stage, lang)}</span>${lead.hot_at ? html`<span class="chip hot">${L(lang, "مهتم جداً", "Very interested")}</span>` : ""}<span class="muted small">${Stages.kindLabel(lead.kind, lang)}${lead.source ? ` · ${Stages.sourceLabel(lead.source, lang)}` : ""}</span></span>
+    <span class="tags"><span class="chip">${Stages.stageLabel(lead.stage, lang)}</span>${lead.hot_at ? html`<span class="chip hot">${L(lang, "مهتم جداً", "Very interested")}</span>` : ""}<span class="muted small">${Stages.kindLabel(lead.kind, lang)}${lead.source ? ` · ${Stages.sourceLabel(lead.source, lang)}` : ""}${lead.creator_name ? ` · ${L(lang, `أضافه ${lead.creator_name}`, `Added by ${lead.creator_name}`)}` : ""}</span></span>
     <span class="${overdue ? "bad-text" : "muted"} small">${lead.follow_up_status === "open"
       ? `⏰ ${when(lead.next_follow_up_at, lang)}${overdue ? L(lang, " (متأخرة)", " (overdue)") : ""}`
       : Stages.isClosed(lead.stage) ? "" : L(lang, "⏰ مفيش خطوة جاية", "⏰ No next step")}${manager ? ` · ${lead.assignee_name || L(lang, "مش متسلم", "Unassigned")}` : ""}</span>
@@ -91,7 +91,7 @@ function leadHeader(lead, lang) {
   <p class="${lead.follow_up_status === "open" && new Date(lead.next_follow_up_at) < new Date() ? "bad-text" : ""}">${lead.follow_up_status === "open"
     ? `⏰ ${lead.follow_up_kind === "viewing" ? L(lang, "معاينة", "Viewing") : L(lang, "متابعة", "Follow-up")}: ${when(lead.next_follow_up_at, lang)}${lead.follow_up_note ? ` · ${lead.follow_up_note}` : ""}`
     : Stages.isClosed(lead.stage) ? "" : L(lang, "⏰ مفيش خطوة جاية", "⏰ No next step")}</p>
-  <p class="muted small">${lead.assignee_name || L(lang, "مش متسلم لحد", "Unassigned")} · ${Stages.basisLabel(lead.lawful_basis, lang)}</p>
+  <p class="muted small">${lead.assignee_name || L(lang, "مش متسلم لحد", "Unassigned")} · ${Stages.basisLabel(lead.lawful_basis, lang)}${lead.creator_name ? ` · ${L(lang, `أضافه: ${lead.creator_name}`, `Added by: ${lead.creator_name}`)}` : ""}</p>
   ${lead.notes ? html`<p class="pre">📝 ${lead.notes}</p>` : ""}
 </article>`;
 }
