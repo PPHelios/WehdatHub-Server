@@ -547,6 +547,65 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
   };
 }
 
+// Viewings scheduled in a window, each lead once, role-scoped (crm_viewings lists these):
+// booked = an open row in viewings (the calendar), confirmed = a booked one the client confirmed,
+// planned = an open viewing follow-up with no open booking at all.
+function viewingScope(actor, params) {
+  if (isManagerOrOwner(actor)) return "";
+  params.push(actor.id);
+  return isTeamLead(actor)
+    ? ` AND (l.assigned_broker_id = $${params.length} OR l.assigned_broker_id IN (SELECT id FROM brokers WHERE agency_id = $1 AND team_lead_id = $${params.length}))`
+    : ` AND l.assigned_broker_id = $${params.length}`;
+}
+
+async function scheduledViewings(pool, actor, range) {
+  const params = [actor.agency_id, range.since.toISOString(), range.until.toISOString(), require("./viewings").OPEN];
+  const scopeSql = viewingScope(actor, params);
+  const { rows } = await pool.query(
+    `SELECT l.ref, l.name, l.stage, l.version, l.assigned_broker_id, b.name AS broker_name, u.code AS unit_code,
+            l.follow_up_reminded_at, l.nudged_at, l.interest_nudged_at, l.post_viewing_nudged_at, l.link_silence_nudged_at, l.sla_warning_sent_at,
+            CASE WHEN v.id IS NULL THEN 'planned' WHEN v.status = 'confirmed' THEN 'confirmed' ELSE 'booked' END AS viewing_state,
+            COALESCE(v.starts_at, l.next_follow_up_at) AS at
+       FROM leads l
+       LEFT JOIN brokers b ON b.id = l.assigned_broker_id
+       LEFT JOIN LATERAL (
+         SELECT v.id, v.status, v.starts_at, v.listing_id FROM viewings v
+          WHERE v.agency_id = l.agency_id AND v.lead_id = l.id AND v.status = ANY($4)
+            AND v.starts_at >= $2 AND v.starts_at < $3
+          ORDER BY v.starts_at LIMIT 1) v ON TRUE
+       LEFT JOIN listings u ON u.id = COALESCE(v.listing_id, l.follow_up_listing_id) AND u.agency_id = l.agency_id AND ${Vis.units("u")}
+      WHERE ${Vis.leads("l")} AND l.agency_id = $1
+        AND (v.id IS NOT NULL
+             OR (l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing' AND l.stage NOT IN ('won', 'lost')
+                 AND l.next_follow_up_at >= $2 AND l.next_follow_up_at < $3
+                 AND NOT EXISTS (SELECT 1 FROM viewings o WHERE o.agency_id = l.agency_id AND o.lead_id = l.id AND o.status = ANY($4))))${scopeSql}
+      ORDER BY at`,
+    params
+  );
+  return rows;
+}
+
+// The brief's "booked" count: distinct leads with a viewing that was due in the window, still open or done since,
+// so a past period keeps what was booked then. A calendar booking counts unless a newer one replaced it ('cancelled');
+// a follow-up-only viewing counts while open, or once completed via its follow_up_done event (data.at = the due time).
+async function bookedViewingsCount(pool, actor, range) {
+  const params = [actor.agency_id, range.since.toISOString(), range.until.toISOString()];
+  const scopeSql = viewingScope(actor, params);
+  const { rows } = await pool.query(
+    `SELECT count(*)::int AS n FROM leads l
+      WHERE ${Vis.leads("l")} AND l.agency_id = $1
+        AND (EXISTS (SELECT 1 FROM viewings v WHERE v.agency_id = l.agency_id AND v.lead_id = l.id AND v.status <> 'cancelled'
+                      AND v.starts_at >= $2 AND v.starts_at < $3)
+             OR (l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing' AND l.stage NOT IN ('won', 'lost')
+                 AND l.next_follow_up_at >= $2 AND l.next_follow_up_at < $3)
+             OR EXISTS (SELECT 1 FROM lead_events e WHERE e.agency_id = l.agency_id AND e.lead_id = l.id AND e.kind = 'follow_up_done'
+                         AND e.undone_at IS NULL AND e.data->>'kind' = 'viewing'
+                         AND (e.data->>'at')::timestamptz >= $2 AND (e.data->>'at')::timestamptz < $3))${scopeSql}`,
+    params
+  );
+  return rows[0].n;
+}
+
 async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "") {
   const { route, windowInfo, sourceFilter } = routeInfo;
   if (route === "crm_deals") {
@@ -721,40 +780,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
   }
   if (route === "crm_viewings") {
     const range = resolveRange(windowInfo, now, 1);
-    const params = [actor.agency_id, range.since.toISOString(), range.until.toISOString(), require("./viewings").OPEN];
-    let scopeSql = "";
-    if (!isManagerOrOwner(actor)) {
-      if (isTeamLead(actor)) {
-        params.push(actor.id);
-        scopeSql = ` AND (l.assigned_broker_id = $${params.length} OR l.assigned_broker_id IN (SELECT id FROM brokers WHERE agency_id = $1 AND team_lead_id = $${params.length}))`;
-      } else {
-        params.push(actor.id);
-        scopeSql = ` AND l.assigned_broker_id = $${params.length}`;
-      }
-    }
-    // Each lead once: booked = an open row in viewings (the calendar), confirmed = a booked one the client confirmed,
-    // planned = an open viewing follow-up with no open booking at all.
-    const { rows } = await pool.query(
-      `SELECT l.ref, l.name, l.stage, l.version, l.assigned_broker_id, b.name AS broker_name, u.code AS unit_code,
-              l.follow_up_reminded_at, l.nudged_at, l.interest_nudged_at, l.post_viewing_nudged_at, l.link_silence_nudged_at, l.sla_warning_sent_at,
-              CASE WHEN v.id IS NULL THEN 'planned' WHEN v.status = 'confirmed' THEN 'confirmed' ELSE 'booked' END AS viewing_state,
-              COALESCE(v.starts_at, l.next_follow_up_at) AS at
-         FROM leads l
-         LEFT JOIN brokers b ON b.id = l.assigned_broker_id
-         LEFT JOIN LATERAL (
-           SELECT v.id, v.status, v.starts_at, v.listing_id FROM viewings v
-            WHERE v.agency_id = l.agency_id AND v.lead_id = l.id AND v.status = ANY($4)
-              AND v.starts_at >= $2 AND v.starts_at < $3
-            ORDER BY v.starts_at LIMIT 1) v ON TRUE
-         LEFT JOIN listings u ON u.id = COALESCE(v.listing_id, l.follow_up_listing_id) AND u.agency_id = l.agency_id AND ${Vis.units("u")}
-        WHERE ${Vis.leads("l")} AND l.agency_id = $1
-          AND (v.id IS NOT NULL
-               OR (l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing' AND l.stage NOT IN ('won', 'lost')
-                   AND l.next_follow_up_at >= $2 AND l.next_follow_up_at < $3
-                   AND NOT EXISTS (SELECT 1 FROM viewings o WHERE o.agency_id = l.agency_id AND o.lead_id = l.id AND o.status = ANY($4))))${scopeSql}
-        ORDER BY at`,
-      params
-    );
+    const rows = await scheduledViewings(pool, actor, range);
     const split = { booked: 0, confirmed: 0, planned: 0 };
     for (const r of rows) {
       if (r.viewing_state === "planned") split.planned += 1;
@@ -1233,11 +1259,13 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
         );
     const prevAgg = await sumActivity(prevRange(range));
     const agg = await sumActivity(range);
+    // Booked = viewings due in the window, open or completed since; done = brokerActivity's completed viewings.
+    const booked = await bookedViewingsCount(pool, actor, range);
     return {
       intent: "crm_brief",
       headline: personal
-        ? (en ? `Your activity · ${agg.calls} calls · ${agg.viewings} viewings · ${agg.deals} deals` : `نشاطك · ${agg.calls} مكالمة · ${agg.viewings} معاينة · ${agg.deals} صفقة`)
-        : (en ? `Agency activity · ${agg.calls} calls · ${agg.viewings} viewings · ${agg.deals} deals` : `نشاط الشركة · ${agg.calls} مكالمة · ${agg.viewings} معاينة · ${agg.deals} صفقة`),
+        ? (en ? `Your activity · ${agg.calls} calls · ${booked} viewings booked · ${agg.viewings} done · ${agg.deals} deals` : `نشاطك · ${agg.calls} مكالمة · ${booked} معاينة محجوزة · ${agg.viewings} تمت · ${agg.deals} صفقة`)
+        : (en ? `Agency activity · ${agg.calls} calls · ${booked} viewings booked · ${agg.viewings} done · ${agg.deals} deals` : `نشاط الشركة · ${agg.calls} مكالمة · ${booked} معاينة محجوزة · ${agg.viewings} تمت · ${agg.deals} صفقة`),
       windowLabel: en ? range.labelEn : range.labelAr,
       cards: [
         {
@@ -1245,7 +1273,9 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
           comparisonLabel: comparisonDates(prevRange(range), en),
           items: [
             withDelta({ label: en ? "Calls" : "مكالمات", value: agg.calls, tone: "neutral" }, agg.calls, prevAgg.calls),
-            withDelta({ label: en ? "Viewings" : "معاينات", value: agg.viewings, tone: "neutral" }, agg.viewings, prevAgg.viewings),
+            // No delta: last window's bookings have since turned done/cancelled, so a comparison would mislead.
+            { label: en ? "Viewings booked" : "معاينات محجوزة", value: booked, tone: "neutral" },
+            withDelta({ label: en ? "Viewings done" : "معاينات تمت", value: agg.viewings, tone: "neutral" }, agg.viewings, prevAgg.viewings),
             withDelta({ label: en ? "Updates" : "تحديثات", value: agg.updates, tone: "ok" }, agg.updates, prevAgg.updates),
             withDelta({ label: en ? "New leads" : "ليدز جديدة", value: agg.leads, tone: "neutral" }, agg.leads, prevAgg.leads),
             withDelta({ label: en ? "Deals" : "صفقات", value: agg.deals, tone: agg.deals ? "ok" : "neutral" }, agg.deals, prevAgg.deals)
@@ -1254,7 +1284,10 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
         }
       ],
       actions: [],
-      links: [{ label: personal ? (en ? "Open My Stats" : "افتح إحصائياتي") : (en ? "Open Dashboard" : "افتح لوحة الأداء"), screen: "Dashboard", params: {} }],
+      links: [
+        { label: personal ? (en ? "Open My Stats" : "افتح إحصائياتي") : (en ? "Open Dashboard" : "افتح لوحة الأداء"), screen: "Dashboard", params: {} },
+        ...(booked ? [{ label: en ? "Open Calendar" : "افتح التقويم", screen: "Calendar", params: windowInfo?.key === "tomorrow" ? { tomorrow: true } : {} }] : [])
+      ],
       nextContext: { job: "brief", window: windowInfo || null },
       aiUsed: false
     };

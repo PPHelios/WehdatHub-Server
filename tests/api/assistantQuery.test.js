@@ -149,16 +149,21 @@ test("owner Q&A answers windowed broker/team/agency activity, today viewings, fa
   expect(tAct.status).toBe(200);
   expect(tAct.body).toMatchObject({ intent: "crm_team", aiUsed: false });
 
-  // 3) "what did the agency do today?" -> windowed crm_brief
+  // 3) "what did the agency do today?" -> windowed crm_brief: booked (scheduled today) and done (completed) shown apart.
+  await h.query(`INSERT INTO lead_events (agency_id, lead_id, broker_id, kind, data, created_at) VALUES ($1, $2, $3, 'follow_up_done', '{"kind":"viewing"}', now())`,
+    [h.AGENCY_A, fbLead.id, h.BROKERS.broker.id]);
   const aAct = await api().post("/api/v1/assistant/query").set(adminHdr).send({ q: "what did the agency do today?", mode: "auto" });
   expect(aAct.status).toBe(200);
   expect(aAct.body).toMatchObject({ intent: "crm_brief", aiUsed: false });
+  const briefItem = (label) => aAct.body.cards[0].items.find((x) => x.label === label)?.value;
+  expect(briefItem("Viewings booked")).toBe(1);
+  expect(briefItem("Viewings done")).toBe(1);
 
-  // 4) "how many viewings we have today?" -> crm_viewings
+  // 4) "how many viewings we have today?" -> crm_viewings, same booked count as the brief
   const vw = await api().post("/api/v1/assistant/query").set(adminHdr).send({ q: "how many viewings we have today?", mode: "auto" });
   expect(vw.status).toBe(200);
   expect(vw.body).toMatchObject({ intent: "crm_viewings", aiUsed: false });
-  expect(vw.body.cards[0].items[0].value).toBeGreaterThanOrEqual(1);
+  expect(vw.body.cards[0].items[0].value).toBe(1);
 
   // 5) "how many leads came from facebook?" -> crm_sources highlighting Facebook
   const fb = await api().post("/api/v1/assistant/query").set(adminHdr).send({ q: "how many leads came from facebook?", mode: "auto" });
@@ -181,6 +186,31 @@ test("owner Q&A answers windowed broker/team/agency activity, today viewings, fa
   expect(rt.body.cards.some((c) => c.kind === "bar_breakdown")).toBe(true);
   // 4 leads at 5m vs 1 lead at 15m -> true overall median is 5, not unweighted average of per-broker medians (10).
   expect(rt.body.cards[0].items.find((x) => /Median/i.test(x.label))?.value).toBe(5);
+});
+
+test("brief for last week counts viewings booked then, even after they were done; a replaced booking is not counted", async () => {
+  const brokerRow = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]))[0];
+  const lastWeek = new Date(Date.now() - 7 * 24 * 3600 * 1000); // same weekday last week: always inside "last week"
+  const doneAt = new Date(lastWeek.getTime() + 3600 * 1000).toISOString();
+  const mk = async (phone, name) => (await Leads.captureLead(h.pool, brokerRow, { phones: phone, name })).lead;
+  const booking = async (lead, status, token) => h.query(
+    "INSERT INTO viewings (agency_id, lead_id, broker_id, starts_at, token_hash, status) VALUES ($1, $2, $3, $4, $5, $6)",
+    [h.AGENCY_A, lead.id, brokerRow.id, lastWeek.toISOString(), token, status]);
+  // A: calendar booking last week, never marked done (bookings have no done status).
+  await booking(await mk("01055550001", "Cal Client"), "confirmed", "tok-a");
+  // B: follow-up-only viewing due last week, then completed.
+  const b = await mk("01055550002", "FU Client");
+  await h.query("UPDATE leads SET follow_up_kind = 'viewing', follow_up_status = 'done', next_follow_up_at = $2 WHERE id = $1", [b.id, lastWeek.toISOString()]);
+  await h.query("INSERT INTO lead_events (agency_id, lead_id, broker_id, kind, data, created_at) VALUES ($1, $2, $3, 'follow_up_done', $4, $5)",
+    [h.AGENCY_A, b.id, brokerRow.id, JSON.stringify({ kind: "viewing", at: lastWeek.toISOString() }), doneAt]);
+  // C: only a replaced (cancelled) booking last week.
+  await booking(await mk("01055550003", "Replaced Client"), "cancelled", "tok-c");
+
+  const res = await api().post("/api/v1/assistant/query").set(await auth("admin")).send({ q: "what did the agency do last week?", mode: "auto" });
+  expect(res.body).toMatchObject({ intent: "crm_brief" });
+  const item = (label) => res.body.cards[0].items.find((x) => x.label === label)?.value;
+  expect(item("Viewings booked")).toBe(2);
+  expect(item("Viewings done")).toBeGreaterThanOrEqual(1);
 });
 
 test("testRole NCH read-only view allows POST /api/v1/assistant/query", () => {
@@ -555,7 +585,10 @@ test("chart gaps: compare from unitCodes, deltas, budget marker, broker avatar k
   const di = deals.body.cards.find((c) => c.kind === "metric_row").items[0];
   expect(di).toMatchObject({ delta: expect.any(Number), deltaGood: expect.any(Boolean) });
   const brief = await post({ q: "my activity today", mode: "reports" });
-  expect(brief.body.cards.find((c) => c.kind === "metric_row").items.every((i) => typeof i.delta === "number")).toBe(true);
+  // "Viewings booked" has no delta on purpose: last window's bookings have since turned done/cancelled.
+  const briefItems = brief.body.cards.find((c) => c.kind === "metric_row").items;
+  expect(briefItems.filter((i) => !/booked|محجوزة/.test(i.label)).every((i) => typeof i.delta === "number")).toBe(true);
+  expect(briefItems.some((i) => /booked|محجوزة/.test(i.label))).toBe(true);
   const rt = await post({ q: "response time this month" });
   if (rt.body.intent === "crm_response_time") {
     const avg = rt.body.cards.find((c) => c.kind === "metric_row").items[0];
