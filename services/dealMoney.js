@@ -97,7 +97,7 @@ async function financeDefaults(db, actor, input) {
 
 async function lockDeal(db, actor, dealId) {
   const { rows } = await db.query(
-    "SELECT id, ref, status, closing_broker_id, commission_total::text, external_share::text FROM deals WHERE id = $1 AND agency_id = $2 FOR UPDATE",
+    "SELECT id, ref, status, closing_broker_id, commission_total::text, external_share::text, finance_reference_rates FROM deals WHERE id = $1 AND agency_id = $2 FOR UPDATE",
     [dealId, actor.agency_id]
   );
   return rows[0];
@@ -181,7 +181,7 @@ async function addBalance(pool, actor, dealId, { payer, currency, amount, idem, 
     for (const allocation of allocations) {
       const rate = parseMinor(allocation.rate, "EGP");
       const earnings = allocation.credit * rate / 10000n;
-      const reference = estimateEgp({ [currency]: allocation.credit }, allocation.reference_rates);
+      const reference = estimateEgp({ [currency]: allocation.credit }, deal.finance_reference_rates ?? allocation.reference_rates);
       const creditEgp = reference.missing.length || BigInt(reference.totalMinor) > 9223372036854775807n ? null : reference.totalMinor;
       await db.query(
         `INSERT INTO deal_money_allocations (balance_id, agency_id, broker_id, credit_minor, rate_pct, earn_minor, credit_egp_minor, credit_egp_rate)
@@ -631,6 +631,12 @@ async function monthlySummary(db, actor, now = new Date()) {
          SELECT 'EGP', (p.value->>'amount')::numeric * 100, (p.value->>'on')::date, 'received'
            FROM commissions c CROSS JOIN LATERAL jsonb_array_elements(c.payments) p
           WHERE $4 AND c.agency_id = $1 AND p.value ? 'amount' AND p.value ? 'on'
+         UNION ALL
+         SELECT b.currency, e.amount_minor - COALESCE(h.received, 0), e.on_date, 'with_brokers'
+           FROM deal_money_entries e JOIN deal_money_balances b ON b.id = e.balance_id AND b.agency_id = e.agency_id
+           LEFT JOIN LATERAL (SELECT sum(amount_minor) AS received FROM deal_money_handovers WHERE entry_id = e.id) h ON true
+          WHERE e.agency_id = $1 AND e.kind = 'collection' AND e.confirmed_at IS NULL AND e.voided_at IS NULL
+            AND ($4 OR e.created_by = $5) AND e.amount_minor > COALESCE(h.received, 0)
        )
        SELECT metric, currency, CASE WHEN GROUPING(floor((m.day - $2::date) / 7.0)) = 0
               THEN floor((m.day - $2::date) / 7.0)::int END AS week,
@@ -644,7 +650,7 @@ async function monthlySummary(db, actor, now = new Date()) {
     db.query("SELECT crm_settings->'fx' AS rates FROM agencies WHERE id = $1", [actor.agency_id])
   ]);
   const figures = {};
-  for (const metric of manager ? ["received", "paid"] : ["paid"]) {
+  for (const metric of manager ? ["received", "paid", "with_brokers"] : ["paid", "with_brokers"]) {
     const amounts = Object.fromEntries(rows.filter((row) => row.metric === metric && row.week === null).map((row) => [row.currency, row.amount]));
     const egp = estimateEgp(amounts, agency?.rates);
     figures[metric] = {

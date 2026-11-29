@@ -193,6 +193,8 @@ test("Phase 5 commissions return claimable vs overdue split & byDeveloper, and s
   const alerts = await h.query("SELECT broker_id, status FROM notifications WHERE dedupe_key = $1", [`money:handover_pending:${entry.id}`]);
   expect(alerts.filter((row) => row.broker_id === adminRow.id)).toEqual([{ broker_id: adminRow.id, status: "held" }]);
   expect(alerts.some((row) => row.broker_id === brokerRow.id)).toBe(false);
+  const cashHeld = await api().get("/api/v1/deals/money-summary").set(mg);
+  expect(cashHeld.body.with_brokers.amounts).toEqual({ USD: "7525" });
   expect(await Money.recordCollection(h.pool, adminRow, resaleDeal.id, balance.id, {
     amount: "25.26", idem: "test-payment-2"
   })).toEqual({ error: "over_balance" });
@@ -327,4 +329,15 @@ test("workspace commission defaults are editable only by the owner and suggested
   expect((await api().get(path).set(broker)).body).toMatchObject({ presets: { resale: "2.5%", rental: "15000" } });
   expect((await api().get(path).set(broker)).body).not.toHaveProperty("defaultRate");
   expect((await api().get(path).set(owner)).body.defaultRate).toBe("40.00");
+  const brokerRow = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]))[0];
+  const ownerRow = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.owner.id]))[0];
+  const Fx = require("../../services/fx");
+  await Fx.saveRates(h.pool, ownerRow, { USD: "50" });
+  const lead = (await require("../../services/leads").captureLead(h.pool, brokerRow, { phones: "01099887772", name: "FX snapshot" })).lead;
+  const { deal } = await require("../../services/deals").createDeal(h.pool, brokerRow, { leadKey: lead.ref, price: 1000000, mode: "pct", pct: 2, status: "signed" });
+  await Fx.saveRates(h.pool, ownerRow, { USD: "60" });
+  await require("../../services/dealMoney").brokerRate(h.pool, ownerRow, brokerRow.id, { rate: "70" });
+  const { balance } = await require("../../services/dealMoney").addBalance(h.pool, ownerRow, deal.id, { payer: "seller", currency: "USD", amount: "100" });
+  const [allocation] = await h.query("SELECT rate_pct::text, credit_egp_minor::text, credit_egp_rate FROM deal_money_allocations WHERE balance_id = $1", [balance.id]);
+  expect(allocation).toEqual({ rate_pct: "40.00", credit_egp_minor: "500000", credit_egp_rate: "50" });
 });

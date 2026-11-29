@@ -241,6 +241,13 @@
       "overdueDays": ["c", "today"],
       "num": ["v"]
     },
+    "domain/dealMoney.js": {
+      "currencyDigits": ["currency"],
+      "decimalAmount": ["minor", "currency"],
+      "parseMinor": ["amount", "currency"],
+      "payoutOwed": ["earnMinor", "collectedMinor", "agreedMinor", "paidMinor"],
+      "estimateEgp": ["balances", "rates"]
+    },
     "domain/dealType.js": {
       "DEALS": "Array",
       "LABELS": "Object",
@@ -2122,6 +2129,26 @@
       "ownerDashboard": ["pool", "broker", "params"],
       "weekStart": ["at"]
     },
+    "services/dealMoney.js": {
+      "addBalance": ["pool", "actor", "dealId", "params"],
+      "recordCollection": ["pool", "actor", "dealId", "balanceId", "input", "now"],
+      "confirmCollection": ["pool", "actor", "dealId", "entryId", "input", "now"],
+      "listBalances": ["db", "actor", "dealId"],
+      "listPersonalBalances": ["db", "actor", "dealId"],
+      "recordPayout": ["pool", "actor", "dealId", "balanceId", "input", "now"],
+      "postponeCollection": ["pool", "actor", "dealId", "balanceId", "input", "now"],
+      "command": ["pool", "actor", "dealId", "input"],
+      "monthlySummary": ["db", "actor", "now"],
+      "dueFollowUps": ["db", "actor", "now"],
+      "upcomingPayouts": ["db", "actor"],
+      "duePayouts": ["db", "actor", "now"],
+      "pendingHandovers": ["db", "actor"],
+      "brokerRate": ["db", "actor", "brokerId", "input"],
+      "canRecordMoney": ["db", "actor"],
+      "setMoneyPermission": ["db", "actor", "brokerId", "enabled"],
+      "moneyDeal": ["db", "actor", "ref"],
+      "financeDefaults": ["db", "actor", "input"]
+    },
     "services/deals.js": {
       "STATUSES": "Array",
       "statusMoveError": ["actor", "from", "to", "params"],
@@ -2786,7 +2813,8 @@
       "setTarget": ["db", "manager", "brokerId", "params"],
       "progress": ["db", "agencyId", "params"],
       "briefLine": ["p", "lang", "money"],
-      "pct": ["n", "of"]
+      "pct": ["n", "of"],
+      "summary": ["db", "actor", "params"]
     },
     "services/team.js": {
       "setTeamStyle": ["pool", "owner", "style"],

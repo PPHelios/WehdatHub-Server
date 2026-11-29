@@ -5,6 +5,7 @@ ALTER TABLE brokers ADD COLUMN IF NOT EXISTS commission_rate_pct numeric(5,2)
 ALTER TABLE brokers ADD COLUMN IF NOT EXISTS can_record_money boolean NOT NULL DEFAULT false;
 ALTER TABLE commissions ADD COLUMN IF NOT EXISTS remind_on date;
 ALTER TABLE deals ADD COLUMN IF NOT EXISTS finance_draft boolean NOT NULL DEFAULT false;
+ALTER TABLE deals ADD COLUMN IF NOT EXISTS finance_reference_rates jsonb;
 ALTER TABLE deal_splits ADD COLUMN IF NOT EXISTS finance_rate_pct numeric(5,2) CHECK (finance_rate_pct BETWEEN 0 AND 100);
 
 CREATE TABLE IF NOT EXISTS deal_money_balances (

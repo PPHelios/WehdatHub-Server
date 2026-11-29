@@ -241,6 +241,11 @@ async function snapshotFinanceRates(db, deal) {
         AND s.finance_rate_pct IS NULL`,
     [deal.id, deal.agency_id]
   );
+  await db.query(
+    `UPDATE deals d SET finance_reference_rates = COALESCE(a.crm_settings->'fx', '{}'::jsonb)
+       FROM agencies a WHERE d.id = $1 AND d.agency_id = $2 AND a.id = d.agency_id AND d.finance_reference_rates IS NULL`,
+    [deal.id, deal.agency_id]
+  );
 }
 
 /** A deal with its shares, if the broker may see it; a broker sees only their own share. */

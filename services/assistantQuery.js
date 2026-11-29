@@ -1682,7 +1682,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   }
 
   if (safeMode !== "unit" && !Authz.isDataEntry(actor) &&
-      /^(?:how much (?:was i paid|did (?:i|we) collect) this month|اتدفع لي كام الشهر ده|حصلنا كام الشهر ده)[؟?]?$/.test(Router.normalize(cleanText))) {
+      /^(?:how much (?:was i paid|did (?:i|we) collect) this month|(?:how much )?cash (?:is )?with (?:the )?brokers|اتدفع لي كام الشهر ده|حصلنا كام الشهر ده|كام فلوس مع الوسطاء)[؟?]?$/.test(Router.normalize(cleanText))) {
     const summary = await require("./dealMoney").monthlySummary(pool, actor, now);
     const items = [];
     const charts = [];
@@ -1707,6 +1707,11 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
             count: Number(row.amount), valueLabel: `${row.amount} ${currency}` }))
         });
       }
+    }
+    const held = summary.with_brokers;
+    if (held.original.length || /with (?:the )?brokers|مع الوسطاء/.test(Router.normalize(cleanText))) {
+      items.push({ label: summary.scope === "agency" ? (en ? "Collections still with brokers" : "تحصيل لسه مع الوسطاء") :
+        (en ? "Collections still with you" : "تحصيل لسه معاك"), value: held.original.join(" + ") || "0 EGP" });
     }
     const headline = en ? "Money this month" : "فلوس الشهر ده";
     return { intent: "crm_commissions", modeUsed: safeMode, headline, windowLabel: summary.from.slice(0, 7),

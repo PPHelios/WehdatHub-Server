@@ -151,7 +151,8 @@ function moneyOverview(lang, summary, goal, ownTarget, defaults) {
         <button type="submit">${l("احفظ الإعدادات", "Save defaults")}</button>
       </form></details>` : ""}
     ${[[summary.received, l("تحصيل الشركة", "Agency collections")],
-       [summary.paid, summary.scope === "agency" ? l("مدفوعات الشركة", "Agency payouts") : l("اتدفع لك", "Paid to you")]]
+       [summary.paid, summary.scope === "agency" ? l("مدفوعات الشركة", "Agency payouts") : l("اتدفع لك", "Paid to you")],
+       [summary.with_brokers, summary.scope === "agency" ? l("تحصيل الشهر لسه مع الوسطاء", "This month's collections still with brokers") : l("تحصيل الشهر لسه معاك", "This month's collections still with you")]]
       .filter(([figure]) => figure).map(([figure, label]) => html`<div class="stack">
         <h3>${label}</h3><p dir="ltr">${figure.original.join(" + ") || "0 EGP"}
           ${figure.egp.missing.length ? l("· تقدير الجنيه ناقص", "· EGP estimate incomplete")

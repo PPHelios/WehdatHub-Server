@@ -1010,7 +1010,8 @@ CREATE TABLE IF NOT EXISTS public.deals (
   market text,
   area_key text,
   area_label text,
-  finance_draft boolean DEFAULT false NOT NULL
+  finance_draft boolean DEFAULT false NOT NULL,
+  finance_reference_rates jsonb
 );
 
 CREATE TABLE IF NOT EXISTS public.deal_splits (
