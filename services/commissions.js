@@ -55,7 +55,7 @@ async function saveTerms(db, actor, projectId, input) {
  * developer pays nothing on it). Call inside the deal's transaction or after it.
  */
 async function ensureForDeal(db, deal) {
-  if (!deal?.listing_id || deal.status === "cancelled") return null;
+  if (!deal?.listing_id || deal.status === "cancelled" || deal.finance_draft) return null;
   const { rows } = await db.query(
     `SELECT l.project_id, p.developer_id, (l.details->>'catalogue' = 'true' OR l.market = 'primary') AS developer_unit
        FROM listings l JOIN projects p ON p.id = l.project_id WHERE ${Vis.units("l")} AND l.id = $1 AND l.agency_id = $2`,
@@ -104,7 +104,7 @@ async function onDealChanged(db, deal) {
 async function syncAgency(db, agencyId) {
   const { rows } = await db.query(
     `SELECT d.* FROM deals d JOIN listings l ON l.id = d.listing_id
-      WHERE ${Vis.units("l")} AND d.agency_id = $1 AND l.project_id IS NOT NULL AND d.status <> 'cancelled'
+      WHERE ${Vis.units("l")} AND d.agency_id = $1 AND l.project_id IS NOT NULL AND d.status <> 'cancelled' AND NOT d.finance_draft
         AND NOT EXISTS (SELECT 1 FROM commissions c WHERE c.deal_id = d.id) ORDER BY d.closed_at LIMIT 200`,
     [agencyId]
   );

@@ -1008,7 +1008,8 @@ CREATE TABLE IF NOT EXISTS public.deals (
   updated_at timestamp with time zone DEFAULT now() NOT NULL,
   market text,
   area_key text,
-  area_label text
+  area_label text,
+  finance_draft boolean DEFAULT false NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.deal_splits (
@@ -2230,6 +2231,7 @@ CREATE TABLE IF NOT EXISTS public.deal_money_allocations (
   credit_egp_minor bigint,
   credit_egp_rate text,
   rate_pct numeric(5,2) NOT NULL,
+  exception_reason text,
   earn_minor bigint NOT NULL,
   scheduled_on date
 );
@@ -2482,6 +2484,7 @@ ALTER TABLE crm_jobs ADD CONSTRAINT crm_jobs_last_status_check CHECK ((last_stat
 ALTER TABLE deal_money_allocations ADD CONSTRAINT deal_money_allocations_check CHECK (((earn_minor >= 0) AND (earn_minor <= credit_minor)));
 ALTER TABLE deal_money_allocations ADD CONSTRAINT deal_money_allocations_credit_egp_minor_check CHECK ((credit_egp_minor >= 0));
 ALTER TABLE deal_money_allocations ADD CONSTRAINT deal_money_allocations_credit_minor_check CHECK ((credit_minor >= 0));
+ALTER TABLE deal_money_allocations ADD CONSTRAINT deal_money_allocations_exception_reason_check CHECK (((length(exception_reason) >= 1) AND (length(exception_reason) <= 300)));
 ALTER TABLE deal_money_allocations ADD CONSTRAINT deal_money_allocations_rate_pct_check CHECK (((rate_pct >= (0)::numeric) AND (rate_pct <= (100)::numeric)));
 ALTER TABLE deal_money_balances ADD CONSTRAINT deal_money_balances_agreed_minor_check CHECK ((agreed_minor > 0));
 ALTER TABLE deal_money_balances ADD CONSTRAINT deal_money_balances_check CHECK (((external_minor >= 0) AND (external_minor <= agreed_minor)));

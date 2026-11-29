@@ -12,6 +12,22 @@ const COLLECTED = `COALESCE(sum(CASE WHEN e.confirmed_at IS NOT NULL THEN e.amou
   ELSE (SELECT COALESCE(sum(h.amount_minor), 0) FROM deal_money_handovers h WHERE h.entry_id = e.id) END), 0)`;
 const DEVELOPER_COLLECTED = "CASE WHEN c.id IS NOT NULL THEN LEAST(b.agreed_minor::numeric, c.paid_amount::numeric * 100) END";
 
+async function brokerRate(db, actor, brokerId, input) {
+  if (!isManager(actor)) return { error: "forbidden" };
+  if (!isId(brokerId)) return { error: "not_found" };
+  let sql = "SELECT commission_rate_pct::text, target_deals, target_commission::text FROM brokers WHERE agency_id = $1 AND id = $2 AND is_active";
+  const params = [actor.agency_id, brokerId];
+  if (input !== undefined) {
+    const rate = String(input.rate ?? "").trim();
+    const minor = rate ? parseMinor(rate, "EGP") : null;
+    if (rate && (minor === null || minor > 10000n)) return { error: "invalid_rate" };
+    sql = "UPDATE brokers SET commission_rate_pct = $3 WHERE agency_id = $1 AND id = $2 AND is_active RETURNING commission_rate_pct::text, target_deals, target_commission::text";
+    params.push(rate || null);
+  }
+  const { rows: [row] } = await db.query(sql, params);
+  return row ? { ok: true, rate: row.commission_rate_pct, deals: row.target_deals, commission: row.target_commission } : { error: "not_found" };
+}
+
 async function lockDeal(db, actor, dealId) {
   const { rows } = await db.query(
     "SELECT id, status, closing_broker_id, commission_total::text, external_share::text FROM deals WHERE id = $1 AND agency_id = $2 FOR UPDATE",
@@ -236,7 +252,7 @@ async function listBalances(db, actor, dealId) {
     [actor.agency_id, rows.map((row) => row.id)]
   );
   const { rows: allocations } = await db.query(
-    `SELECT a.balance_id, a.broker_id, b.name, a.earn_minor::text, a.scheduled_on::text,
+    `SELECT a.balance_id, a.broker_id, b.name, a.earn_minor::text, a.rate_pct::text, a.exception_reason, a.scheduled_on::text,
             COALESCE(p.paid, 0)::text AS paid_minor
        FROM deal_money_allocations a JOIN brokers b ON b.id = a.broker_id AND b.agency_id = a.agency_id
        LEFT JOIN LATERAL (
@@ -394,8 +410,39 @@ function command(pool, actor, dealId, input) {
     case "postpone": return postponeCollection(pool, actor, dealId, input.balanceId, input);
     case "set_due_date": return setDueDate(pool, actor, dealId, input);
     case "schedule_payout": return schedulePayout(pool, actor, dealId, input);
+    case "override_rate": return overrideRate(pool, actor, dealId, input);
     default: return { error: "invalid", field: "action" };
   }
+}
+
+async function overrideRate(pool, actor, dealId, { balanceId, brokerId, rate, reason }) {
+  if (!isManager(actor)) return { error: "forbidden" };
+  const minor = parseMinor(rate, "EGP");
+  const explanation = String(reason ?? "").trim();
+  if (!isId(dealId) || !isId(balanceId) || !isId(brokerId) || minor === null || minor > 10000n ||
+      !explanation || explanation.length > 300) return { error: "invalid" };
+  return withTransaction(pool, async (db) => {
+    const deal = await lockDeal(db, actor, dealId);
+    if (!deal) return { error: "not_found" };
+    if (!["signed", "paid"].includes(deal.status)) return { error: "state" };
+    const { rows: [updated] } = await db.query(
+      `UPDATE deal_money_allocations a
+          SET rate_pct = $5, earn_minor = floor(a.credit_minor::numeric * $5::numeric / 100), exception_reason = $6
+        FROM deal_money_balances b
+        WHERE b.id = a.balance_id AND b.agency_id = a.agency_id AND b.agency_id = $1
+          AND b.deal_id = $2 AND b.id = $3 AND a.broker_id = $4
+          AND NOT EXISTS (SELECT 1 FROM deal_money_entries e WHERE e.balance_id = b.id
+            AND e.broker_id = a.broker_id AND e.kind = 'broker_payout' AND e.voided_at IS NULL)
+        RETURNING a.broker_id`,
+      [actor.agency_id, dealId, balanceId, brokerId, String(rate).trim(), explanation]
+    );
+    if (!updated) return { error: "state" };
+    await require("./audit").record(db, {
+      agencyId: actor.agency_id, brokerId: actor.id, action: "deal_rate_override", severity: "info",
+      targetType: "deal", targetId: dealId, payload: { balanceId, brokerId, rate: String(rate).trim() }
+    });
+    return { ok: true };
+  });
 }
 
 async function schedulePayout(pool, actor, dealId, { balanceId, brokerId, scheduledOn }, now = new Date()) {
@@ -555,4 +602,4 @@ async function pendingHandovers(db, actor) {
   return rows.map((row) => `D-${String(row.ref).padStart(4, "0")}`);
 }
 
-module.exports = { addBalance, recordCollection, confirmCollection, listBalances, listPersonalBalances, recordPayout, postponeCollection, command, monthlySummary, dueFollowUps, upcomingPayouts, duePayouts, pendingHandovers };
+module.exports = { addBalance, recordCollection, confirmCollection, listBalances, listPersonalBalances, recordPayout, postponeCollection, command, monthlySummary, dueFollowUps, upcomingPayouts, duePayouts, pendingHandovers, brokerRate };

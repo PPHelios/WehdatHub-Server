@@ -29,6 +29,24 @@ async function newDeal(status = "pending") {
 }
 const statusOf = async (id) => (await h.query("SELECT status FROM deals WHERE id = $1", [id]))[0].status;
 
+test("new draft leaves the lead and listing alone until signing", async () => {
+  const broker = await row("broker");
+  const lead = (await Leads.captureLead(h.pool, broker, { phones: "01012345678", name: "Draft Client" })).lead;
+  const listing = await h.insertListing({ broker_id: broker.id, code: "DRAFT-1", price_value: 3000000 });
+  const created = await Deals.createDeal(h.pool, broker, { leadKey: lead.ref, unitCode: "DRAFT-1", financeDraft: true, markSold: true });
+  expect(created).toMatchObject({ ok: true, deal: { finance_draft: true, status: "pending" } });
+  const leadStage = async () => (await h.query("SELECT stage FROM leads WHERE id = $1", [lead.id]))[0].stage;
+  const listingStatus = async () => (await h.query("SELECT status FROM listings WHERE id = $1", [listing.id]))[0].status;
+  expect(await leadStage()).toBe("new");
+  expect(await listingStatus()).toBe("active");
+  expect(await Deals.updateDeal(h.pool, broker, created.deal.id, { status: "signed" })).toEqual({ error: "commission_missing" });
+  const now = new Date("2026-11-29T12:00:00Z");
+  const signed = await Deals.updateDeal(h.pool, broker, created.deal.id, { status: "signed", mode: "pct", pct: 2, markSold: true }, { now });
+  expect(signed).toMatchObject({ ok: true, deal: { finance_draft: false, status: "signed", closed_at: now } });
+  expect(await leadStage()).toBe("won");
+  expect(await listingStatus()).toBe("sold");
+});
+
 test("web deal collects and pays in its agreed currency through shared money commands", async () => {
   const deal = await newDeal("signed");
   const manager = await signIn(h, "admin");
@@ -38,9 +56,14 @@ test("web deal collects and pays in its agreed currency through shared money com
   expect((await send({ moneyAction: "add_balance", payer: "seller", currency: "USD", amount: "100.25" })).status).toBe(303);
   const [balance] = await h.query("SELECT id FROM deal_money_balances WHERE deal_id = $1", [deal.id]);
   expect((await send({ moneyAction: "collect", balanceId: balance.id, amount: "60.25", idem: "web-receipt-1" })).status).toBe(303);
+  const override = { moneyAction: "override_rate", balanceId: balance.id, brokerId: h.BROKERS.broker.id, rate: "50", reason: "Special agreement" };
+  expect((await send(override)).status).toBe(303);
+  expect((await manager.agent.get(path)).text).toContain("30.12 USD");
+  expect((await send({ ...override, rate: "100" })).status).toBe(303);
   expect((await send({ moneyAction: "schedule_payout", balanceId: balance.id, brokerId: h.BROKERS.broker.id, scheduledOn: "2099-01-03" })).status).toBe(303);
   expect((await send({ moneyAction: "pay", balanceId: balance.id, brokerId: h.BROKERS.broker.id, amount: "60.26", idem: "web-payout-1" })).status).toBe(422);
   expect((await send({ moneyAction: "pay", balanceId: balance.id, brokerId: h.BROKERS.broker.id, amount: "60.25", idem: "web-payout-1" })).status).toBe(303);
+  expect((await send(override)).status).toBe(422);
   expect((await manager.agent.get(path)).text).toContain("60.25 USD");
   const personal = (await broker.agent.get(path)).text;
   expect(personal).toContain('id="deal-money"');

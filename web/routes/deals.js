@@ -6,6 +6,7 @@
 
 const crypto = require("crypto");
 const Deals = require("../../services/deals");
+const { parseCommission } = require("../../lib/deals");
 const DealMoney = require("../../services/dealMoney");
 const { decimalAmount } = require("../../domain/dealMoney");
 const Leases = require("../../services/leases");
@@ -75,6 +76,12 @@ function dealMoneySection({ lang, endpoint, hidden, data, writable, manager }) {
           </select></label>${amountField()}`, t("سجل الدفع", "Mark paid"))}
           ${allocations.map((allocation) => form("schedule_payout", html`${balance}<input type="hidden" name="brokerId" value="${allocation.broker_id}">
             <label>${allocation.name} · ${t("ميعاد الصرف", "Payout date")} <input type="date" name="scheduledOn" value="${allocation.scheduled_on || ""}" required></label>`, t("حدد ميعاد الصرف", "Schedule payout")))}
+          ${allocations.filter((allocation) => allocation.paid_minor === "0").map((allocation) => html`<details>
+            <summary>${allocation.name} · ${t("تعديل النسبة للصفقة", "Override earnings rate")}${allocation.exception_reason ? ` · ${t("استثناء", "Exception")}` : ""}</summary>
+            ${form("override_rate", html`${balance}<input type="hidden" name="brokerId" value="${allocation.broker_id}">
+              <label>${t("النسبة (%)", "Rate (%)")} <input name="rate" inputmode="decimal" value="${allocation.rate_pct}" required></label>
+              <label>${t("السبب", "Reason")} <input name="reason" value="${allocation.exception_reason || ""}" maxlength="300" required></label>`, t("احفظ الاستثناء", "Save exception"))}
+          </details>`)}
         </details>` : ""}
       </div>`;
     })}
@@ -108,6 +115,7 @@ const ERRORS = {
   split_duplicate: ["الزميل متكرر.", "The colleague is listed twice."],
   broker_not_found: ["البروكر مش موجود.", "Broker not found."],
   status: ["حالة غير معروفة.", "Unknown status."],
+  money_balance_locked: ["في عمولات مسجلة للصفقة. راجع التحصيل والصرف قبل التعديل.", "This deal has recorded commission. Review collections and payouts before changing it."],
   not_found: ["مش موجود.", "Not found."]
 };
 const errorText = (code, lang) => (ERRORS[code] ? ERRORS[code][lang === "en" ? 1 : 0] : require("../../lib/errorText").ofOrGeneric(code, lang));
@@ -172,7 +180,7 @@ ${rows.length
     const { broker } = req.session;
     const manager = isManager(broker);
     const team = await colleagues(pool, broker);
-    const v = { lead: req.query.lead || "", unit: req.query.unit || "", mark_sold: "1", ...values };
+    const v = { lead: req.query.lead || "", unit: req.query.unit || "", mark_sold: "0", status: "signed", ...values };
     const lead = v.lead ? await Leads.getLead(pool, broker, v.lead) : null;
     const picks = await pickers(pool, broker);
     return page(req, res, {
@@ -189,7 +197,7 @@ ${notice ? html`<div class="card notice bad" role="alert">⚠️ ${notice}</div>
   <datalist id="deal-units">${picks.units.map((u) => html`<option value="${u.code}">${[u.title || u.compound || u.location, u.price_display].filter(Boolean).join(" · ")}</option>`)}</datalist>
   <label>${L(lang, "النوع", "Type")}<select name="deal_type"><option value="">${L(lang, "زي الوحدة", "As the unit")}</option><option value="sale"${v.deal_type === "sale" ? html` selected` : ""}>${L(lang, "بيع", "Sale")}</option><option value="rent"${v.deal_type === "rent" ? html` selected` : ""}>${L(lang, "إيجار", "Rent")}</option></select></label>
   <label>${L(lang, "السعر (فاضي = سعر الوحدة)", "Price (empty = the unit's price)")}<input name="price" inputmode="decimal" data-money value="${v.price || ""}" placeholder="${L(lang, "8.5 مليون", "8.5M")}"></label>
-  <label>${L(lang, "العمولة: نسبة أو مبلغ", "Commission: a % or an amount")}<input name="commission" required value="${v.commission || ""}" placeholder="2% / 170000"></label>
+  <label>${L(lang, "العمولة: نسبة أو مبلغ", "Commission: a % or an amount")}<input name="commission" value="${v.commission || ""}" placeholder="2% / 170000"></label>
   <fieldset><legend>${L(lang, "بروكر خارجي (اختياري)", "External co-broker (optional)")}</legend>
     <label>${L(lang, "نصيبه: نسبة من العمولة أو مبلغ", "Their share: a % of the commission or an amount")}<input name="external" value="${v.external || ""}" placeholder="10% / 20000"></label>
     <label>${L(lang, "اسمه", "Name")}<input name="external_name" maxlength="120" value="${v.external_name || ""}"></label>
@@ -203,10 +211,11 @@ ${notice ? html`<div class="card notice bad" role="alert">⚠️ ${notice}</div>
   ${manager
     ? html`<label>${L(lang, "اللي قفل الصفقة", "Closing broker")}<select name="closing_broker">${team.map((b) => html`<option value="${b.id}"${(v.closing_broker || broker.id) === b.id ? html` selected` : ""}>${b.name}</option>`)}</select></label>`
     : ""}
-  <label>${L(lang, "الحالة", "Status")}<select name="status">${["pending", "signed", "paid"].map((s) => html`<option value="${s}"${v.status === s ? html` selected` : ""}>${Deals.statusLabel(s, lang)}</option>`)}</select></label>
+  <input type="hidden" name="finance_draft" value="1">
+  <label>${L(lang, "الحالة", "Status")}<select name="status">${["pending", "signed"].map((s) => html`<option value="${s}"${v.status === s ? html` selected` : ""}>${s === "pending" ? L(lang, "مسودة", "Draft") : Deals.statusLabel(s, lang)}</option>`)}</select></label>
   <label class="check"><input type="checkbox" name="mark_sold" value="1"${v.mark_sold === "1" ? html` checked` : ""}> ${L(lang, "علّم الوحدة اتباعت (لو بتاعتك)", "Mark the unit sold (if it's yours)")}</label>
   <label>${L(lang, "ملاحظات", "Notes")}<textarea name="notes" maxlength="1000">${v.notes || ""}</textarea></label>
-  <p class="muted">${L(lang, "الليد هيتعلم «اتقفلت ✅». الصفقة مش بتتلغي من هنا؛ المدير يقدر يصححها.", "The lead becomes Won ✅. A deal can't be undone here; a manager can correct it.")}</p>
+  <p class="muted">${L(lang, "المسودة بتسيب العميل والوحدة زي ما هما. بعد تأكيد التوقيع العميل بيتعلم إن الصفقة اتقفلت.", "A draft leaves the client and unit as they are. Confirming the signing marks the client Won.")}</p>
   <button type="submit" data-tg-main>💾 ${L(lang, "سجل الصفقة", "Save the deal")}</button>
 </form>`
     }, status);
@@ -218,7 +227,7 @@ ${notice ? html`<div class="card notice bad" role="alert">⚠️ ${notice}</div>
     const lang = langOf(req);
     const { broker } = req.session;
     const input = inputOf(req.body, broker);
-    if (!input.mode) return form(req, res, { values: req.body, notice: errorText("commission_missing", lang), status: 422 });
+    if (!input.mode && !input.financeDraft) return form(req, res, { values: req.body, notice: errorText("commission_missing", lang), status: 422 });
     const idem = /^[0-9a-f]{16}$/.test(String(req.body.idem || "")) ? `web:${broker.id}:${req.body.idem}` : null;
     const r = await Deals.createDeal(pool, broker, input, { idemKey: idem });
     if (r.ok) return res.redirect(303, `/app/deals/${Deals.refLabel(r.deal.ref)}?saved=1`);
@@ -263,7 +272,10 @@ ${dealMoney}
 ${editable
   ? html`<section class="card" id="status"><h2>${L(lang, "الحالة", "Status")}</h2>
   <form method="post" action="/app/deals/${Deals.refLabel(deal.ref)}" class="row">${hidden}
-    <select name="status">${Deals.allowedStatuses(broker, deal.status).map((s) => html`<option value="${s}"${s === deal.status ? html` selected` : ""}>${Deals.statusLabel(s, lang)}</option>`)}</select>
+    <select name="status">${Deals.allowedStatuses(broker, deal.status).filter((s) => !deal.finance_draft || s !== "paid").map((s) => html`<option value="${s}"${s === deal.status ? html` selected` : ""}>${Deals.statusLabel(s, lang)}</option>`)}</select>
+    ${deal.finance_draft && deal.status === "pending" ? html`
+      ${Number(deal.commission_total) === 0 ? html`<label>${L(lang, "العمولة", "Commission")}<input name="draft_commission" inputmode="decimal"></label>` : ""}
+      ${deal.listing_id && deal.deal_type === "sale" ? html`<label><input type="checkbox" name="draft_mark_sold" value="1">${L(lang, "علّم الوحدة اتباعت", "Mark the unit sold")}</label>` : ""}` : ""}
     ${manager ? html`<label class="row"><input type="checkbox" name="confirm_reopen" value="1"> ${L(lang, "أأكد (لو الصفقة هترجع لورا)", "I confirm (if the deal goes back)")}</label>` : ""}
     <button type="submit">${L(lang, "حفظ", "Save")}</button>
   </form></section>`
@@ -307,6 +319,14 @@ ${manager
     }
     const change = {};
     if (req.body.status !== undefined) change.status = req.body.status;
+    if (deal.finance_draft && change.status === "signed") {
+      if (req.body.draft_commission) {
+        const commission = parseCommission(String(req.body.draft_commission));
+        if (!commission) return dealPage(req, res, deal, { notice: errorText("commission_missing", lang), status: 422 });
+        Object.assign(change, commission);
+      }
+      change.markSold = req.body.draft_mark_sold === "1";
+    }
     if (req.body.confirm_reopen === "1") change.confirmReopen = true;
     if (req.body.commission !== undefined) {
       const c = correctionFrom(req.body);

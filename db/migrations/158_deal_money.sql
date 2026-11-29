@@ -3,6 +3,7 @@ ALTER TABLE agencies ADD COLUMN IF NOT EXISTS default_broker_rate_pct numeric(5,
 ALTER TABLE brokers ADD COLUMN IF NOT EXISTS commission_rate_pct numeric(5,2)
   CHECK (commission_rate_pct BETWEEN 0 AND 100);
 ALTER TABLE commissions ADD COLUMN IF NOT EXISTS remind_on date;
+ALTER TABLE deals ADD COLUMN IF NOT EXISTS finance_draft boolean NOT NULL DEFAULT false;
 
 CREATE TABLE IF NOT EXISTS deal_money_balances (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -29,6 +30,7 @@ CREATE TABLE IF NOT EXISTS deal_money_allocations (
   credit_egp_minor bigint CHECK (credit_egp_minor >= 0),
   credit_egp_rate text,
   rate_pct numeric(5,2) NOT NULL CHECK (rate_pct BETWEEN 0 AND 100),
+  exception_reason text CHECK (length(exception_reason) BETWEEN 1 AND 300),
   earn_minor bigint NOT NULL CHECK (earn_minor BETWEEN 0 AND credit_minor),
   scheduled_on date,
   PRIMARY KEY (balance_id, broker_id),

@@ -280,3 +280,15 @@ test("Phase 5 commissions return claimable vs overdue split & byDeveloper, and s
   expect(srcRes.status).toBe(200);
   expect(srcRes.body.rows.find((r) => r.source === "TikTok")?.adBurn).toBe(true);
 });
+
+test("manager mobile finance settings share the broker rate and target rules", async () => {
+  const manager = await as("manager");
+  const broker = await as("broker");
+  const path = `/api/v1/team/${h.BROKERS.broker.id}`;
+  expect((await api().get(path + "/commission-rate").set(broker)).status).toBe(403);
+  expect((await api().post(path + "/commission-rate").set(manager).send({ rate: "100.01" })).status).toBe(422);
+  expect((await api().post(path + "/commission-rate").set(manager).send({ rate: "37.25" })).status).toBe(200);
+  expect((await api().post(path + "/target").set(manager).send({ deals: "4", commission: "20000" })).status).toBe(200);
+  expect((await api().get(path + "/commission-rate").set(manager)).body)
+    .toMatchObject({ rate: "37.25", deals: 4, commission: "20000" });
+});

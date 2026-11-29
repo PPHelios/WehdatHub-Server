@@ -7,6 +7,8 @@ const Authz = require("../lib/authz");
 const LeadRules = require("../services/leadRules");
 const Leads = require("../services/leads");
 const Team = require("../services/team");
+const DealMoney = require("../services/dealMoney");
+const Targets = require("../services/targets");
 
 function register(api, { pool }) {
   api.get("/team", async (req, res) => {
@@ -18,6 +20,19 @@ function register(api, { pool }) {
 
   // Managers: the lead rules, the round-robin order and the brokers in it (same services as the website's Team page).
   const fail = (res, r) => res.status(r.error === "forbidden" ? 403 : r.error === "not_found" ? 404 : 422).json({ error: r.error, field: r.field || null });
+  api.get("/team/:id/commission-rate", async (req, res) => {
+    const result = await DealMoney.brokerRate(pool, req.session.broker, req.params.id);
+    return result.ok ? res.json(result) : fail(res, result);
+  });
+  api.post("/team/:id/commission-rate", async (req, res) => {
+    const result = await DealMoney.brokerRate(pool, req.session.broker, req.params.id, req.body || {});
+    return result.ok ? res.json(result) : fail(res, result);
+  });
+  api.post("/team/:id/target", async (req, res) => {
+    if (!require("../lib/dealScope").isId(req.params.id)) return fail(res, { error: "not_found" });
+    const result = await Targets.setTarget(pool, req.session.broker, req.params.id, req.body || {});
+    return result.ok ? res.json(result) : fail(res, result);
+  });
   api.get("/team/rules", async (req, res) => {
     const { broker } = req.session;
     if (!Authz.isManager(broker)) return res.status(403).json({ error: "forbidden" });
