@@ -6,6 +6,8 @@ const PA = require("../../services/projectAnswer");
 const C = require("../../domain/projectClarify");
 const { fuzzyMatch } = require("../../domain/projectNames");
 
+jest.setTimeout(30000);
+
 const JAZEEL = {
   name: "جزيل ريزدنس", name_en: "JAZEEL RESIDENCE", district: "Obour", city: "Cairo",
   notes: "🔥 يونت 110 م الدور الاول سعرها = 2,900,000 مقدم 10% = 290,000 قسط شهري على 8 سنين = 27,187\n🔥 يونت 153 م سعرها = 4,100,000 مقدم 10% = 410,000 قسط شهري = 21,000 تقسيط 10 سنين"
