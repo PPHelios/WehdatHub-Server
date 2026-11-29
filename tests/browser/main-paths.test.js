@@ -295,6 +295,7 @@ test("search: a typed search finds a unit of this agency and never another agenc
   expect(pg.url()).toBe(resultUrl);
   expect(await result.isVisible()).toBe(true);
   await result.click();
+  await pg.locator('.car-slide[id] img[loading="eager"]').nth(4).waitFor({ state: "attached" });
   expect(await pg.locator('.car-slide[id] img[loading="eager"]').count()).toBe(5);
   await pg.goto(pg.url().split("#")[0] + "#share");
   await pg.locator("[data-share-form] button[type=submit]").click();
@@ -303,6 +304,7 @@ test("search: a typed search finds a unit of this agency and never another agenc
   try {
     await guest.route("https://storage.test/**", photo);
     expect((await guest.goto(link)).ok()).toBe(true);
+    await guest.locator('.car-slide[id] img[loading="eager"]').nth(4).waitFor({ state: "attached" });
     expect(await guest.locator('.car-slide[id] img[loading="eager"]').count()).toBe(5);
     expect(await guest.locator("body").innerText()).toMatch(/Hyde Park/i);
   } finally {
