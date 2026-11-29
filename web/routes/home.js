@@ -167,6 +167,10 @@ ${welcome ? welcomeCard(welcome, en) : ""}
 </section>
 <div class="today-overview">
 ${TodayCards.render(d.cards || {}, en)}
+${(d.coldCallCallbacks || []).length
+  ? html`<section class="stack" data-today-cold-callbacks><div class="row between"><h2>📞 ${en ? "Cold call callbacks" : "معاودة اتصال (مكالمات باردة)"}</h2><a href="/app/cold-calls">${en ? "All" : "الكل"}</a></div>
+  ${(d.coldCallCallbacks || []).slice(0, 5).map((c) => html`<article class="card task" data-cold-callback="${c.id}"><div class="row between"><a class="grow" href="/app/cold-calls/${c.sheetId}"><b>${c.name || c.sheetTitle}</b><span class="muted">${c.callbackAt ? fmtTime(c.callbackAt, en) : ""}</span></a><span class="chip ${c.overdue ? "late" : "new"}">${c.overdue ? (en ? "Late" : "متأخرة") : (en ? "Call back" : "اتصال")}</span></div><div class="row actions">${c.phone ? html`<a class="btn call" href="tel:+${c.phone}">${icon("phone", 16)} ${en ? "Call" : "اتصال"}</a>` : ""}<a class="btn secondary" href="/app/cold-calls/${c.sheetId}" aria-label="${en ? "Open" : "افتح"}">${icon("back", 20)}</a></div></article>`)}</section>`
+  : ""}
 ${(d.leases || []).length
   ? html`<section class="stack" data-today-leases><div class="row between"><h2>🔑 ${en ? "Leases ending soon" : "عقود قربت تخلص"}</h2><a href="/app/leases">${en ? "All" : "الكل"}</a></div>
   ${(d.leases || []).slice(0, 5).map((z) => html`<a class="card task" href="/app/units/${encodeURIComponent(z.code)}#lease" data-lease-soon="${z.code}"><div class="row between"><span><b>${z.code}</b> <span class="muted">${z.tenant_name || ""}</span></span><span class="chip ${z.daysLeft <= 60 ? "late" : "new"}">${en ? `${z.daysLeft} days` : `${z.daysLeft} يوم`}</span></div></a>`)}</section>`

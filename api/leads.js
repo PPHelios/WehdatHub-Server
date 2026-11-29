@@ -43,6 +43,8 @@ function leadView(l) {
     assignee: l.assignee_name || null,
     assigneeId: l.assigned_broker_id || null,
     assigneeAvatarUrl: l.assignee_avatar_path ? require("../lib/supabase").photoUrl(l.assignee_avatar_path) : null,
+    createdById: l.created_by_broker_id || null,
+    createdByName: l.creator_name || null,
     version: l.version
   };
 }
@@ -69,6 +71,8 @@ function register(api, { pool }) {
   const tabFilter = (tab) => ({ stage: Stages.STAGES.includes(tab) ? tab : null, dueToday: tab === "due_today", overdue: tab === "overdue", noNextStep: tab === "no_next_step" });
   const readFilters = (query) => ({
     q: String(query.q || "").slice(0, 80),
+    source: query.source ? String(query.source).slice(0, 60) : null,
+    createdBy: UUID.test(String(query.createdBy || "")) ? String(query.createdBy) : null,
     brokerId: String(query.broker || ""),
     teamLeadId: String(query.team || ""),
     assignedLastMonth: query.assigned === "last",
@@ -92,6 +96,15 @@ function register(api, { pool }) {
     const { broker } = req.session;
     const counts = await Leads.countTabs(pool, broker, readFilters(req.query), Object.fromEntries(TABS.map((t) => [t, tabFilter(t)])));
     res.json({ counts });
+  });
+
+  api.get("/leads/filters", async (req, res) => {
+    const { broker } = req.session;
+    const [sources, creators] = await Promise.all([
+      Leads.distinctSources(pool, broker.agency_id),
+      Leads.creatorsFor(pool, broker.agency_id)
+    ]);
+    res.json({ sources, creators: creators.map((c) => ({ id: c.id, name: c.name, role: c.role })) });
   });
 
   api.get("/leads/:ref/matches", async (req, res) => {

@@ -16,6 +16,7 @@ const PRIVATE = [
   require("./units"),
   require("./compare"),
   require("./leadImports"),
+  require("./coldCalls"),
   require("./leads"),
   require("./deals"),
   require("./commissions"),

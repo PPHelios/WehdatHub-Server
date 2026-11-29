@@ -114,13 +114,14 @@ async function agencySection({ pool, req, broker, lang, brandHtml }) {
   const Rights = require("../../services/unitRights");
   const UnitCode = require("../../domain/unitCode");
   const FxDomain = require("../../domain/fx");
-  const { privacySection, brokerEditSection, leadScopeSection } = require("./dashboard");
+  const { privacySection, brokerEditSection, leadScopeSection, dataEntryColdCallSection } = require("./dashboard");
   const owner = isAgencyOwner(broker);
-  const [ag, scope, brokersWrite, seeAllLeads] = await Promise.all([
+  const [ag, scope, brokersWrite, seeAllLeads, deColdCall] = await Promise.all([
     pool.query("SELECT name, code_prefix, crm_settings, manager_can_renew_plan, manager_can_buy_credits FROM agencies WHERE id = $1", [broker.agency_id]).then((r) => r.rows[0] || {}),
     Privacy.scopeOf(pool, broker.agency_id),
     Rights.brokersMayWrite(pool, broker.agency_id),
-    require("../../services/leadScope").brokersSeeAll(pool, broker.agency_id)
+    require("../../services/leadScope").brokersSeeAll(pool, broker.agency_id),
+    require("../../services/coldCallScope").dataEntryManageOn(pool, broker.agency_id)
   ]);
   const rates = FxDomain.ratesFrom(ag.crm_settings?.fx);
   const codeBad = req.query.codebad === "1";
@@ -147,7 +148,8 @@ async function agencySection({ pool, req, broker, lang, brandHtml }) {
   </form>
   ${privacySection(scope, lang, csrf, req.query.saved === "1" ? "saved" : null, owner, "settings")}
   ${brokerEditSection(brokersWrite, lang, csrf, owner, "settings")}
-  ${leadScopeSection(seeAllLeads, lang, csrf, owner, "settings")}` : ""}
+  ${leadScopeSection(seeAllLeads, lang, csrf, owner, "settings")}
+  ${dataEntryColdCallSection(deColdCall, lang, csrf, owner, "settings")}` : ""}
   <section class="card stack" id="agency-links">
     <h2>${L(lang, "أماكن تانية", "More agency settings")}</h2>
     <p><a class="btn secondary" href="/app/team#notify-policy">🔔 ${L(lang, "تنبيهات الفريق (قناة وتكرار لكل تنبيه)", "Team notifications (channel and frequency for each alert)")}</a></p>
