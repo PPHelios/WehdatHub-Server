@@ -24,7 +24,6 @@
   // Each photo goes straight to storage as soon as it is picked (state queued > working > done); one that cannot (a type the browser
   // cannot reduce, storage unreachable, or a failure) stays with the form and goes the old way when the unit is saved.
   var direct = true;
-  var pumping = false;
   var nameOf = function (it) { return it.name || (it.file && it.file.name) || ""; };
 
   function chosen() { return tray.items.filter(function (it) { return it.keep; }); }
@@ -259,8 +258,7 @@
     });
   }
 
-  // The next photo is reduced (two at a time at most) while the current one uploads; the uploads themselves stay one at a time.
-  // shortcut: uploads serial because Render + Supabase are on free plans, parallelize when upgraded to paid
+  // The next photos are reduced (two at a time at most) while others upload.
   var MAX_SHRINK = 2, shrinking = 0;
   function precompress(it) {
     if (!it || it.pre || !it.file || shrinking >= MAX_SHRINK) return;
@@ -286,19 +284,20 @@
     }).catch(function () { it.state = "failed"; }).then(function () { showState(it); });
   }
 
-  // One photo uploads at a time (phones run out of memory with many); the next starts as soon as one is done.
+  // Up to LANES photos upload at once (shrinking stays at MAX_SHRINK for phone memory); a free lane takes the next queued photo.
+  var LANES = 3, active = 0;
   function pump() {
-    if (pumping) return;
-    pumping = true;
-    (function next() {
-      var queued = tray ? tray.items.filter(function (x) { return x.state === "queued" && x.keep; }) : [];
+    while (tray && active < LANES) {
+      var queued = tray.items.filter(function (x) { return x.state === "queued" && x.keep; });
       var it = queued[0];
-      if (!it) { pumping = false; if (tray) sync(); return; }
-      if (!direct) { it.state = "local"; showState(it); return next(); }
+      if (!it) break;
+      if (!direct) { it.state = "local"; showState(it); continue; }
       precompress(it);
       precompress(queued[1]);
-      processItem(it).then(function () { sync(); next(); });
-    })();
+      active++;
+      processItem(it).then(function () { active--; sync(); pump(); });
+    }
+    if (!active && tray) sync();
   }
 
   // The save waits for photos still on their way; onFraction(0..1) feeds the Save button's percent.
@@ -347,7 +346,6 @@
   }
 
   // The photos in the tray; onStep(done, total) feeds the percent. They are shrunk two at a time at most (the upload of the form itself is one request).
-  // shortcut: uploads serial because Render + Supabase are on free plans, parallelize when upgraded to paid
   function prepare(form, onStep) {
     var items = chosen(), at = 0, done = 0;
     var step = function () {

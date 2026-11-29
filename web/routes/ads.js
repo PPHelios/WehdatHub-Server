@@ -4,17 +4,11 @@
 // are warned about (domain/adWarnings.js), never blocked. Usage: usage_events (counts only), errors: lib/errorReports.
 "use strict";
 
-const Store = require("../../lib/listingStore");
 const Authz = require("../../lib/authz");
-const Storage = require("../../lib/supabase");
 const RateLimit = require("../../lib/rateLimit");
-const ErrorReports = require("../../lib/errorReports");
 const UsageLog = require("../../lib/usageLog");
-const Watermark = require("../../lib/watermark");
 const AdText = require("../../domain/adText");
-const Warnings = require("../../domain/adWarnings");
-const CompoundAds = require("../../services/compoundAds");
-const PriceInsights = require("../../services/priceInsights");
+const AdPrepare = require("../../services/adPrepare");
 const { logOperation } = require("../../lib/db");
 const { getConfig } = require("../../config");
 const { warningsBox } = require("../views/adWarnings");
@@ -23,7 +17,6 @@ const { L } = require("../../lib/copy");
 
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const PREFS_COOKIE = "aq_ad_prefs";
-const PHOTO_LIMIT = { limit: 300, windowSec: 600 };
 const EVENT_LIMIT = { limit: 120, windowSec: 600 };
 // Browser-side events this page sends (POST /app/usage-events): names and meta keys allowlisted, never text.
 const WEB_EVENTS = new Set(["ad_copy", "ad_share", "ad_download", "share_media_logo"]);
@@ -44,46 +37,10 @@ function readPrefs(req) {
   }
 }
 
-const isUuid = (s) => /^[0-9a-f-]{36}$/i.test(String(s || ""));
-
 function register(web, { pool, page }) {
-  async function unitFor(req) {
-    const { broker } = req.session;
-    const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
-    if (!listing || !Authz.canView(broker, listing) || listing.status !== "active" || Authz.isDataEntry(broker)) return null;
-    return listing;
-  }
-  const agencyOf = async (id) => (await pool.query("SELECT name, phone, logo_url, ad_settings FROM agencies WHERE id = $1", [id])).rows[0] || {};
+  const unitFor = (req) => AdPrepare.unitFor(pool, req.session.broker, req.params.code);
   const track = (req, event, { ok = true, ms = null, meta = null } = {}) =>
     UsageLog.record(pool, { agencyId: req.session.broker.agency_id, brokerId: req.session.broker.id, channel: "web", events: [{ event, ok, ms, meta }] }).catch(() => 0);
-
-  /** Everything the text needs: the compound's ad text (agency version first), the agency, the broker. */
-  async function contextFor(listing, broker) {
-    const agency = await agencyOf(listing.agency_id);
-    let compound = null;
-    let source = "none";
-    if (listing.place_id) {
-      const r = await CompoundAds.resolve(pool, broker.agency_id, listing.place_id);
-      if (r?.library) {
-        const lib = r.library;
-        compound = { name_en: lib.name_en, name_ar: lib.name_ar, developer_en: lib.developer, developer_ar: lib.developer_ar, district_en: lib.district_en, district_ar: lib.district_ar, hashtags: lib.hashtags || [], text: r.text };
-        source = r.source || "none";
-      }
-    }
-    return { ctx: { compound, agency: { name: agency.name, phone: agency.phone, settings: agency.ad_settings || {} }, broker, signals: await signalsFor(listing) }, agency, source };
-  }
-
-  /** What the price data proves: below the median per m² of our units in the compound (5 % or more), or lowered in the last 90 days. */
-  async function signalsFor(listing) {
-    const [m, top] = await Promise.all([
-      PriceInsights.forUnit(pool, listing).catch(() => null),
-      pool.query("SELECT max(price) AS top FROM listing_prices WHERE listing_id = $1 AND agency_id = $2 AND changed_at > now() - interval '90 days'", [listing.id, listing.agency_id]).then((r) => r.rows[0]?.top).catch(() => null)
-    ]);
-    const price = Number(listing.price_value);
-    return { belowMarket: Boolean(m && m.diffPct !== null && m.diffPct <= -5), priceDrop: price > 0 && Number(top) > price };
-  }
-
-  const allowedPhones = (broker, agency) => [broker.contact_phone, broker.phone_normalized, broker.phone_number, agency.phone].filter(Boolean);
 
   web.get("/units/:code/ad", async (req, res, next) => {
     const t0 = Date.now();
@@ -98,15 +55,9 @@ function register(web, { pool, page }) {
     const opts = AdText.normalizeOptions({ platform, ...(explicit ? req.query : saved), hooks: req.query.hooks !== undefined ? [].concat(req.query.hooks) : saved.hooks });
     res.cookie(PREFS_COOKIE, JSON.stringify({ ...prefs, last: platform, [platform]: { lang: opts.lang, price: opts.price, contact: opts.contact, logo: opts.logo ? "1" : "0", hooks: opts.hooks } }), { path: "/app", maxAge: 365 * 24 * 3600 * 1000, sameSite: "lax", secure: Boolean(getConfig().isProd), httpOnly: true });
 
-    const { ctx, agency, source } = await contextFor(listing, broker);
-    const ad = AdText.buildAd(listing, ctx, opts);
-    const warnings = Warnings.scan(ad.text, { mode: "ad", privateValues: AdText.privateValues(listing), allowedPhones: allowedPhones(broker, agency) });
-    const p = AdText.PLATFORMS[platform];
-    const { rows: images } = await pool.query("SELECT id FROM listing_images WHERE listing_id = $1 AND agency_id = $2 ORDER BY position", [listing.id, listing.agency_id]);
+    const { ad, warnings, hooks, images, hasLogo, platform: p, source } = await AdPrepare.prepare(pool, listing, broker, opts);
     const code = encodeURIComponent(listing.code);
-    const hasLogo = Boolean(agency.logo_url);
     const photoSrc = (id) => `/app/units/${code}/ad/photos/${id}?fit=${p.fit}${opts.logo && hasLogo ? "&logo=1" : ""}`;
-    const hooks = AdText.hooksFor(listing, ctx.signals);
     const radios = (name, values, names, current) =>
       html`<fieldset class="row"><legend class="muted small">${{ lang: L(lang, "اللغة", "Language"), price: L(lang, "السعر", "Price"), contact: L(lang, "التواصل", "Contact") }[name]}</legend>${values.map((v) => html`<label class="chip"><input type="radio" name="${name}" value="${v}"${v === current ? raw(" checked") : ""}> ${pick(names[v], lang)}</label>`)}</fieldset>`;
 
@@ -159,40 +110,15 @@ ${Authz.isManager(broker) ? html`<a class="btn secondary small" href="${listing.
     const listing = await unitFor(req);
     if (!listing) return next();
     const text = String(req.body?.text || "").slice(0, 6000);
-    const agency = await agencyOf(listing.agency_id);
-    const warnings = Warnings.scan(text, { mode: "ad", privateValues: AdText.privateValues(listing), allowedPhones: allowedPhones(req.session.broker, agency) });
+    const warnings = AdPrepare.warningsFor(text, listing, req.session.broker, await AdPrepare.agencyOf(pool, listing.agency_id));
     return res.type("html").send(String(warningsBox(lang, { text: warnings }, { text }, { text: L(lang, "نص الإعلان", "Ad text") }, { title: L(lang, "راجع الأجزاء المعلّمة قبل النشر (مجرد تنبيه):", "Check the marked parts before posting (a warning only):") })));
   });
 
   // A unit photo for an ad: shaped for the platform (?fit=) and with the agency logo (?logo=1). Same access as the unit's photos.
   web.get("/units/:code/ad/photos/:id", async (req, res, next) => {
-    const t0 = Date.now();
-    const { broker } = req.session;
-    if (!isUuid(req.params.id)) return next();
-    const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
-    if (!listing || !Authz.canView(broker, listing)) return next();
-    const { rows } = await pool.query("SELECT url FROM listing_images WHERE id = $1 AND listing_id = $2 AND agency_id = $3", [req.params.id, listing.id, listing.agency_id]);
-    const file = rows[0] ? await Storage.downloadListingImage(rows[0].url) : null;
-    if (!file) return next();
-    const fit = Object.hasOwn(Watermark.FITS, req.query.fit) ? req.query.fit : "original";
-    const wantsLogo = req.query.logo === "1";
-    const plain = () => res.set({ "Content-Type": /^image\/(jpeg|png|webp)$/.test(file.mimeType) ? file.mimeType : "image/jpeg", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" }).send(file.buffer);
-    if (fit === "original" && !wantsLogo) return plain();
-    // Busy broker: the photo as stored (no work on the server), never an error.
-    const gate = await RateLimit.hit(pool, `adphoto:${broker.id}`, PHOTO_LIMIT).catch(() => ({ allowed: true }));
-    if (!gate.allowed) return plain();
-    let out;
-    try {
-      const agency = wantsLogo ? await agencyOf(listing.agency_id) : {};
-      const logo = wantsLogo ? await Watermark.logoFor(agency.logo_url) : null;
-      out = await Watermark.adPhoto(file.buffer, { logo, fit, settings: agency.ad_settings || {} });
-    } catch (e) {
-      ErrorReports.capture(e, { pool, source: "ads", broker, path: "/app/units/:code/ad/photos/:id", metadata: { step: "watermark", fit } }).catch(() => {});
-      track(req, "ad_photo", { ok: false, ms: Date.now() - t0, meta: { fit, logo: wantsLogo } });
-      return plain();
-    }
-    track(req, "ad_photo", { ms: Date.now() - t0, meta: { fit, logo: out.branded } });
-    return res.set({ "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" }).send(out.buffer);
+    const out = await AdPrepare.photo(pool, req.session.broker, { code: req.params.code, id: req.params.id, fit: req.query.fit, logo: req.query.logo }, { channel: "web", path: "/app/units/:code/ad/photos/:id" });
+    if (!out) return next();
+    return res.set({ "Content-Type": out.type, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" }).send(out.buffer);
   });
 
   // Browser-side usage (copy, share, download): allowlisted names and meta, 120 per 10 minutes, nothing else stored.

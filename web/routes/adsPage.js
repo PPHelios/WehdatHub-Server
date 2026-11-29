@@ -6,14 +6,10 @@
 "use strict";
 
 const Authz = require("../../lib/authz");
-const Vis = require("../../lib/visibility");
-const Storage = require("../../lib/supabase");
-const RateLimit = require("../../lib/rateLimit");
-const ErrorReports = require("../../lib/errorReports");
 const Watermark = require("../../lib/watermark");
-const Warnings = require("../../domain/adWarnings");
 const CompoundAds = require("../../services/compoundAds");
 const AdSettings = require("../../services/adSettings");
+const AdPrepare = require("../../services/adPrepare");
 const { warningsBox } = require("../views/adWarnings");
 const { html, raw } = require("../html");
 const { L } = require("../../lib/copy");
@@ -36,7 +32,6 @@ const ERRORS = { too_long: ["فيه نص أطول من المسموح.", "A text
 const pick = (pair, lang) => (lang === "en" ? pair[1] : pair[0]);
 const names = (map, lang) => Object.fromEntries(Object.entries(map).map(([k, v]) => [k, pick(v, lang)]));
 const placeName = (c, lang) => (lang === "en" ? c.name_en || c.name_ar : c.name_ar || c.name_en) || "—";
-const PREVIEW_LIMIT = { limit: 300, windowSec: 600 };
 
 function register(web, { pool, page }) {
   /** Owner and managers edit; null = the ordinary 404. (The read-only views below stay for a future read role.) */
@@ -93,13 +88,7 @@ ${r.pages > 1 ? html`<nav class="row" aria-label="${L(lang, "صفحات", "Pages
     const edit = mode === "edit";
     const textNames = names(STYLE_TEXTS, lang);
     const saved = req.query.saved === "1";
-    const warnings = {};
-    if (saved) {
-      for (const f of Object.keys(AdSettings.TEXTS)) {
-        const w = Warnings.scan(s[f], { mode: "ad", allowedPhones: [agency.phone].filter(Boolean) });
-        if (w.length) warnings[f] = w;
-      }
-    }
+    const warnings = saved ? AdPrepare.styleWarnings(s, agency) : {};
     const field = (f) => html`<label class="stack">${textNames[f]} <span class="muted small">(${AdSettings.TEXTS[f]})</span>${AdSettings.TEXTS[f] > 150
       ? html`<textarea name="${f}" rows="${AdSettings.TEXTS[f] > 300 ? 5 : 2}" maxlength="${AdSettings.TEXTS[f]}" dir="${f.endsWith("_ar") ? "rtl" : "ltr"}"${edit ? "" : raw(" readonly")}>${s[f] || ""}</textarea>`
       : html`<input name="${f}" maxlength="${AdSettings.TEXTS[f]}" dir="${f.endsWith("_ar") ? "rtl" : "ltr"}" value="${s[f] || ""}"${edit ? "" : raw(" readonly")}>`}</label>`;
@@ -163,22 +152,9 @@ ${agency.logo_url ? "" : html`<p class="card notice" data-ads-no-logo>${L(lang, 
 
   // The logo on a sample photo (the agency's newest unit photo, or a plain grey square) with the chosen corner, size and opacity.
   web.get("/ads/logo-preview", guarded(async (req, res) => {
-    const { broker } = req.session;
-    const agency = await agencyOf(broker.agency_id);
-    const gate = await RateLimit.hit(pool, `adphoto:${broker.id}`, PREVIEW_LIMIT).catch(() => ({ allowed: true }));
-    if (!agency.logo_url || !gate.allowed) return res.status(404).send("Not found");
-    try {
-      const { rows } = await pool.query(`SELECT i.url FROM listing_images i JOIN listings l ON l.id = i.listing_id WHERE i.agency_id = $1 AND l.status = 'active' AND ${Vis.units("l")} ORDER BY l.updated_at DESC, i.position LIMIT 1`, [broker.agency_id]);
-      const file = rows[0] ? await Storage.downloadListingImage(rows[0].url).catch(() => null) : null;
-      const sharp = require("sharp");
-      const photo = file?.buffer || (await sharp({ create: { width: 1080, height: 1080, channels: 3, background: { r: 200, g: 205, b: 210 } } }).jpeg().toBuffer());
-      const logo = await Watermark.logoFor(agency.logo_url);
-      const out = await Watermark.adPhoto(photo, { logo, fit: "square", settings: { logo: AdSettings.readLogo(req.query) } });
-      return res.set({ "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=60", "X-Content-Type-Options": "nosniff" }).send(out.buffer);
-    } catch (e) {
-      ErrorReports.capture(e, { pool, source: "ads", broker, path: "/app/ads/logo-preview", metadata: { step: "preview" } }).catch(() => {});
-      return res.status(404).send("Not found");
-    }
+    const out = await AdPrepare.logoPreview(pool, req.session.broker, req.query, { path: "/app/ads/logo-preview" });
+    if (!out) return res.status(404).send("Not found");
+    return res.set({ "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=60", "X-Content-Type-Options": "nosniff" }).send(out);
   }));
 
   // ---- One compound --------------------------------------------------------------------------------------------------------
@@ -194,7 +170,7 @@ ${agency.logo_url ? "" : html`<p class="card notice" data-ads-no-logo>${L(lang, 
     const v = input || (copy ? { ...lib } : r.own) || {};
     const saved = req.query.saved === "1";
     const warnings = saved && r.own ? CompoundAds.warningsFor(r.own) : {};
-    const { rows: units } = await pool.query(`SELECT code FROM listings WHERE agency_id = $1 AND place_id = $2 AND status = 'active' AND ${Vis.units()} ORDER BY updated_at DESC NULLS LAST LIMIT 1`, [broker.agency_id, lib.place_id]);
+    const sample = await AdPrepare.sampleUnit(pool, broker.agency_id, lib.place_id);
     const area = (f, rows) => html`<label class="stack">${fieldNames[f]} <span class="muted small">(${CompoundAds.MAX[f]})</span><textarea name="${f}" rows="${rows}" maxlength="${CompoundAds.MAX[f]}" dir="${f.endsWith("_ar") ? "rtl" : "ltr"}"${edit ? "" : raw(" readonly")}>${v[f] || ""}</textarea></label>`;
     const readOnly = (t) => html`<dl class="stack">${CompoundAds.FIELDS.filter((f) => t[f]).map((f) => html`<dt class="muted small">${fieldNames[f]}</dt><dd dir="${f.endsWith("_ar") ? "rtl" : "ltr"}">${t[f]}</dd>`)}${t.hashtags?.length ? html`<dt class="muted small">${L(lang, "هاشتاجات", "Hashtags")}</dt><dd dir="auto">${t.hashtags.join(" ")}</dd>` : ""}</dl>`;
     return page(req, res, { title: placeName(lib, lang), nav: "ads", body: html`<h1>📣 ${placeName(lib, lang)}</h1>
@@ -219,7 +195,7 @@ ${r.libraryUpdated ? html`<p class="card notice" data-library-updated>🔄 ${L(l
   ${r.own ? html`<form method="post" action="${BASE}/compounds/${lib.place_id}/reset" data-confirm="${L(lang, "نرجع لوصف WehdatHub ونمسح نسختنا؟", "Go back to the WehdatHub text and delete our version?")}"><button type="submit" class="link" data-reset-own>${L(lang, "ارجع لوصف WehdatHub", "Back to the WehdatHub version")}</button></form>` : ""}`
     : r.own ? readOnly(r.own) : ""}
 </section>
-${units.length ? html`<p><a class="btn secondary small" href="/app/units/${encodeURIComponent(units[0].code)}/ad" data-try-ad>👀 ${L(lang, `شوفه في إعلان ${units[0].code}`, `See it in the ad for ${units[0].code}`)}</a></p>` : ""}
+${sample ? html`<p><a class="btn secondary small" href="/app/units/${encodeURIComponent(sample)}/ad" data-try-ad>👀 ${L(lang, `شوفه في إعلان ${sample}`, `See it in the ad for ${sample}`)}</a></p>` : ""}
 <p><a class="btn secondary small" href="${BASE}?tab=compounds">${L(lang, "رجوع للكمبوندات", "Back to compounds")}</a></p>` }, status);
   }
 

@@ -99,7 +99,7 @@ ${table([L(lang, "الحدث", "Event"), L(lang, "مرات", "Times"), L(lang, "
       unit_saved: L(lang, "حفظ وحدة", "Unit saved (web or app)"),
       app_import: L(lang, "استيراد من واتساب", "Unit saved from WhatsApp import (app)"),
       web_import: L(lang, "الاستيراد", "Import applied (web)"),
-      ad_studio: L(lang, "إعلانات اتنسخت أو اتشاركت", "Ads copied or shared (web)"),
+      ad_studio: L(lang, "إعلانات اتنسخت أو اتشاركت", "Ads copied or shared"),
       lead_created: L(lang, "تسجيل ليد", "Lead created")
     };
     return html`${kv([[L(lang, "المدفوع (ج.م)", "Paid in (EGP)"), data.paidInEgp], [L(lang, "تكلفة الذكاء (ج.م تقريبًا)", "AI cost (EGP, est.)"), data.aiEgp], [L(lang, "مكالمات الذكاء", "AI calls"), data.aiCalls], [L(lang, "شركات نشطة", "Active agencies"), data.agencies], [L(lang, "بروكرز نشطين", "Active brokers"), data.brokers], [L(lang, "وحدات جديدة", "New units"), data.units], [L(lang, "ليدز جديدة", "New leads"), data.leads], [L(lang, "أخطاء", "Errors"), data.errors]], lang)}

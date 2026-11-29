@@ -62,8 +62,8 @@ test("a broker cannot read or work a colleague's lead", async () => {
 
 test("a broker cannot change a colleague's unit", async () => {
   const before = await snapshot();
-  // Reading a unit of the agency is allowed (authz.canView); every write is not.
-  const ok = (await tryAll(await bearer("broker"), /^\/units\/:code/, (p) => p.replace(":code", CODE))).filter((x) => !x.includes(" GET ") && !/access-request|share-link|flyer/.test(x));
+  // Reading a unit of the agency is allowed (authz.canView); every write is not. ad/check only reads (warnings on a text).
+  const ok = (await tryAll(await bearer("broker"), /^\/units\/:code/, (p) => p.replace(":code", CODE))).filter((x) => !x.includes(" GET ") && !/access-request|share-link|flyer|ad\/check/.test(x));
   expect(ok).toEqual([]);
   expect((await snapshot()).unit).toBe(before.unit);
 });
