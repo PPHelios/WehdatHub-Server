@@ -34,6 +34,19 @@
     });
   }
 
+  // Sync "Include call notes when creating unit" toggle with Create Unit links.
+  var notesToggle = document.querySelector("[data-cc-include-notes]");
+  if (notesToggle) {
+    notesToggle.addEventListener("change", function () {
+      var val = notesToggle.checked ? "1" : "0";
+      var links = document.querySelectorAll("[data-cc-create-unit]");
+      for (var i = 0; i < links.length; i++) {
+        var rowId = links[i].getAttribute("data-row-id");
+        if (rowId) links[i].href = "/app/units/new?ccRow=" + encodeURIComponent(rowId) + "&ccNotes=" + val;
+      }
+    });
+  }
+
   // Intercept inline Cold Call AJAX forms for instant updates and 409 self-healing without full reload.
   document.addEventListener("submit", async function (ev) {
     var form = ev.target;

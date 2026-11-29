@@ -14,6 +14,7 @@ const ERRORS = {
   status: 422,
   assignee: 422,
   erased_before: 422,
+  cold_call_no_phones: 422,
   cold_call_invalid_callback: 422,
   cold_call_already_converted: 409,
   cold_call_existing_lead: 409
@@ -80,6 +81,34 @@ function register(api, { pool }) {
     if (out.conflict) return res.status(409).json({ error: out.error || "conflict", row: out.row });
     if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
     return res.json(out);
+  });
+
+  api.post("/cold-calls/rows/:id/convert-owner", async (req, res) => {
+    const out = await ColdCalls.convertRowToOwner(pool, req.session.broker, req.params.id, {
+      name: req.body?.name,
+      notes: req.body?.notes,
+      version: req.body?.version
+    });
+    if (out.conflict) return res.status(409).json({ error: out.error || "conflict", row: out.row });
+    if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
+    return res.json(out);
+  });
+
+  api.post("/cold-calls/rows/:id/notes", async (req, res) => {
+    const out = await ColdCalls.updateRowNotes(pool, req.session.broker, req.params.id, {
+      notes: req.body?.notes,
+      version: req.body?.version
+    });
+    if (out.conflict) return res.status(409).json({ error: out.error || "conflict", row: out.row });
+    if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
+    return res.json(out);
+  });
+
+  api.get("/cold-calls/rows/:id/unit-prefill", async (req, res) => {
+    const includeNotes = req.query.includeNotes !== "0";
+    const data = await ColdCalls.unitPrefillForRow(pool, req.session.broker, req.params.id, { includeNotes });
+    if (!data) return res.status(404).json({ error: "not_found" });
+    return res.json(data);
   });
 }
 

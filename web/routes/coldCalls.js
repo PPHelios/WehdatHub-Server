@@ -65,6 +65,7 @@ function register(web, { pool, page, assets = null }) {
     const plan = await ColdCalls.planSheet(pool, broker, table, {
       title: req.body.title,
       sourceLabel: req.body.source_label,
+      sheetKind: req.body.sheet_kind,
       defaultAssigneeId: req.body.default_assignee_id || null,
       skipExistingLeads: req.body.skip_existing_leads === "1",
       skipCrossSheetDupes: req.body.skip_cross_sheet_dupes === "1"
@@ -92,6 +93,7 @@ function register(web, { pool, page, assets = null }) {
     const plan = await ColdCalls.planSheet(pool, broker, sheet, {
       title: req.body?.title,
       sourceLabel: req.body?.source_label,
+      sheetKind: req.body?.sheet_kind,
       defaultAssigneeId: req.body?.default_assignee_id || null,
       skipExistingLeads: req.body?.skip_existing_leads !== false && req.body?.skip_existing_leads !== "0",
       skipCrossSheetDupes: req.body?.skip_cross_sheet_dupes === true || req.body?.skip_cross_sheet_dupes === "1"
@@ -129,6 +131,7 @@ function register(web, { pool, page, assets = null }) {
       const plan = await ColdCalls.planSheet(pool, broker, sheet, {
         title: imp.payload.title,
         sourceLabel: imp.payload.sourceLabel,
+        sheetKind: imp.payload.sheetKind,
         defaultAssigneeId: imp.payload.defaultAssigneeId,
         skipExistingLeads: imp.payload.skipExistingLeads,
         skipCrossSheetDupes: imp.payload.skipCrossSheetDupes
@@ -264,6 +267,38 @@ function register(web, { pool, page, assets = null }) {
     }
     const payload = { ...out, row: withStatusLabel(out.row, lang), ...(out.outcome === "existing_lead" ? { message: ErrorText.of("cold_call_existing_lead", lang) } : {}) };
     return req.is("json") ? res.json(payload) : res.redirect(303, `/app/cold-calls/${out.row.sheet_id}`);
+  });
+
+  web.post("/cold-calls/rows/:id/convert-owner", jsonBody, async (req, res) => {
+    const lang = langOf(req);
+    const { broker } = req.session;
+    const out = await ColdCalls.convertRowToOwner(pool, broker, req.params.id, {
+      name: req.body?.name,
+      notes: req.body?.notes,
+      version: req.body?.version
+    });
+    if (out.conflict) return jsonErr(res, 409, out.error || "conflict", lang, { row: withStatusLabel(out.row, lang) });
+    if (out.error) {
+      const code = out.error === "cold_call_row_forbidden" ? 403 : out.error === "not_found" ? 404 : 422;
+      return jsonErr(res, code, out.error, lang);
+    }
+    const payload = { ...out, row: withStatusLabel(out.row, lang) };
+    return req.is("json") ? res.json(payload) : res.redirect(303, `/app/cold-calls/${out.row.sheet_id}`);
+  });
+
+  web.post("/cold-calls/rows/:id/notes", jsonBody, async (req, res) => {
+    const lang = langOf(req);
+    const { broker } = req.session;
+    const out = await ColdCalls.updateRowNotes(pool, broker, req.params.id, {
+      notes: req.body?.notes,
+      version: req.body?.version
+    });
+    if (out.conflict) return jsonErr(res, 409, out.error || "conflict", lang, { row: withStatusLabel(out.row, lang) });
+    if (out.error) {
+      const code = out.error === "cold_call_row_forbidden" ? 403 : out.error === "not_found" ? 404 : 422;
+      return jsonErr(res, code, out.error, lang);
+    }
+    return req.is("json") ? res.json({ ...out, row: withStatusLabel(out.row, lang) }) : res.redirect(303, `/app/cold-calls/${out.row.sheet_id}`);
   });
 }
 

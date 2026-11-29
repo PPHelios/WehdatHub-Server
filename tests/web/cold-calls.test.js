@@ -167,3 +167,65 @@ test("web UI wires leads SSE, sheet controls (call_back/assign/pagination), subm
   expect(sheetHtml).toContain(`/rows/`);
   expect(sheetHtml).toContain("/assign");
 });
+
+test("web cold call owners: sheet_kind=owners, convert-owner, inline note, unit prefill, and owners unitless filter", async () => {
+  const mgr = await signIn(h, "manager");
+  const gridRes = await mgr.agent
+    .post("/app/cold-calls/import/grid")
+    .set("X-CSRF-Token", mgr.csrf)
+    .send({
+      title: "Owners Campaign",
+      sheet_kind: "owners",
+      default_assignee_id: broker.id,
+      tabs: [{ name: "S1", rows: [{ n: 1, v: ["Name", "Phone", "Area", "Notes"] }, { n: 2, v: ["Hossam Adel", "01099998888", "Madinaty", "01099998888 Hossam Adel 3BR Madinaty 7M"] }] }]
+    });
+  expect(gridRes.status).toBe(200);
+  const impId = gridRes.body.url.split("/").pop();
+  const applyRes = await mgr.agent.post(`/app/cold-calls/import/${impId}/apply`).set("X-CSRF-Token", mgr.csrf).type("form").send({});
+  expect(applyRes.status).toBe(303);
+  const sheetId = applyRes.headers.location.split("/").pop();
+
+  const br = await signIn(h, "broker");
+  const sheetPage = await br.agent.get(`/app/cold-calls/${sheetId}?lang=en`);
+  expect(sheetPage.status).toBe(200);
+  expect(sheetPage.text).toContain("Need to add unit");
+  expect(sheetPage.text).toContain("Unit collected");
+  expect(sheetPage.text).toContain("Add as owner");
+  expect(sheetPage.text).toContain("Include call notes");
+  expect(sheetPage.text).toContain('target="_blank"');
+
+  const row = (await ColdCalls.getSheet(h.pool, broker, sheetId)).rows[0];
+  const noteRes = await br.agent
+    .post(`/app/cold-calls/rows/${row.id}/notes`)
+    .set("X-CSRF-Token", br.csrf)
+    .set("Content-Type", "application/json")
+    .send({ notes: "01099998888 Hossam Adel 3BR Madinaty 7.5M", version: row.version });
+  expect(noteRes.status).toBe(200);
+  expect(noteRes.body.row.notes).toContain("7.5M");
+
+  const convRes = await br.agent
+    .post(`/app/cold-calls/rows/${row.id}/convert-owner`)
+    .set("X-CSRF-Token", br.csrf)
+    .set("Content-Type", "application/json")
+    .send({ version: noteRes.body.row.version });
+  expect(convRes.status).toBe(200);
+  expect(convRes.body.outcome).toBe("created");
+  expect(convRes.body.row.status).toBe("need_unit");
+
+  // Prefilled Add Unit with ccNotes=1 scrubs phone & name
+  const unitNewOn = await br.agent.get(`/app/units/new?ccRow=${row.id}&ccNotes=1&lang=en`);
+  expect(unitNewOn.status).toBe(200);
+  expect(unitNewOn.text).toContain("3BR Madinaty 7.5M");
+  expect(unitNewOn.text).not.toContain("01099998888 Hossam Adel 3BR");
+
+  // Prefilled Add Unit with ccNotes=0 omits notes
+  const unitNewOff = await br.agent.get(`/app/units/new?ccRow=${row.id}&ccNotes=0&lang=en`);
+  expect(unitNewOff.status).toBe(200);
+  expect(unitNewOff.text).not.toContain("3BR Madinaty 7.5M");
+
+  // Owners page with ?cold_call_unitless=1 shows the unitless Cold-Call owner to creator broker
+  const ownersRes = await br.agent.get("/app/owners?cold_call_unitless=1&lang=en");
+  expect(ownersRes.status).toBe(200);
+  expect(ownersRes.text).toContain("Hossam Adel");
+  expect(ownersRes.text).toContain("/app/units/new?ownerId=");
+});

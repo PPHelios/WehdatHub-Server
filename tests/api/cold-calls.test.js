@@ -110,3 +110,53 @@ test("data_entry accesses /api/v1/cold-calls while staying 403 on /api/v1/leads,
   expect(conv.body.lead).toBeUndefined();
   expect(conv.body.row.converted_lead_id).toBeUndefined();
 });
+
+test("API cold-calls owner conversion, unit-prefill (includeNotes 1/0), inline notes, and /api/v1/owners?coldCallUnitless=1", async () => {
+  const plan = await ColdCalls.planSheet(
+    h.pool,
+    manager,
+    { rows: [{ rowNumber: 1, cells: { name: "Nabil", phone: "01012340000", area_or_compound: "Palm Hills", notes: "01012340000 Nabil 4BR Palm Hills 12M" } }] },
+    { title: "API Owners", sheetKind: "owners", defaultAssigneeId: broker.id }
+  );
+  const { sheet } = await ColdCalls.createSheet(h.pool, manager, plan);
+  expect(sheet.sheet_kind).toBe("owners");
+
+  const brTok = await tokenFor(broker);
+  const rowsRes = await request(h.app.app).get(`/api/v1/cold-calls/sheets/${sheet.id}/rows`).set("Authorization", `Bearer ${brTok}`);
+  const row = rowsRes.body.rows[0];
+
+  const noteRes = await request(h.app.app)
+    .post(`/api/v1/cold-calls/rows/${row.id}/notes`)
+    .set("Authorization", `Bearer ${brTok}`)
+    .send({ notes: "01012340000 Nabil 4BR Palm Hills 13M", version: row.version });
+  expect(noteRes.status).toBe(200);
+  expect(noteRes.body.row.notes).toContain("13M");
+
+  const conv = await request(h.app.app)
+    .post(`/api/v1/cold-calls/rows/${row.id}/convert-owner`)
+    .set("Authorization", `Bearer ${brTok}`)
+    .send({ version: noteRes.body.row.version });
+  expect(conv.status).toBe(200);
+  expect(conv.body.outcome).toBe("created");
+  expect(conv.body.row.status).toBe("need_unit");
+  expect(conv.body.owner.id).toBeTruthy();
+
+  const prefillOn = await request(h.app.app)
+    .get(`/api/v1/cold-calls/rows/${row.id}/unit-prefill?includeNotes=1`)
+    .set("Authorization", `Bearer ${brTok}`);
+  expect(prefillOn.status).toBe(200);
+  expect(prefillOn.body.notes).toBe("4BR Palm Hills 13M");
+  expect(prefillOn.body.compound).toBe("Palm Hills");
+
+  const prefillOff = await request(h.app.app)
+    .get(`/api/v1/cold-calls/rows/${row.id}/unit-prefill?includeNotes=0`)
+    .set("Authorization", `Bearer ${brTok}`);
+  expect(prefillOff.status).toBe(200);
+  expect(prefillOff.body.notes).toBeNull();
+
+  const ownersRes = await request(h.app.app)
+    .get("/api/v1/owners?coldCallUnitless=1")
+    .set("Authorization", `Bearer ${brTok}`);
+  expect(ownersRes.status).toBe(200);
+  expect(ownersRes.body.items.map((o) => o.id)).toContain(conv.body.owner.id);
+});

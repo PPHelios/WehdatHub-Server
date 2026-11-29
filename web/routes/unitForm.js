@@ -196,7 +196,25 @@ function register(web, { pool, page, assets }) {
 
   web.get("/units/new", async (req, res) => {
     if (await writesOff(req, res)) return undefined;
-    return formPage(req, res, { mode: "new", values: Form.formFromUnit({ market: "resale" }) });
+    const values = Form.formFromUnit({ market: "resale" });
+    if (req.query.ccRow) {
+      const prefill = await require("../../services/coldCalls").unitPrefillForRow(pool, req.session.broker, String(req.query.ccRow), {
+        includeNotes: req.query.ccNotes !== "0"
+      });
+      if (prefill) {
+        if (prefill.ownerPhone) values.owner_phone = prefill.ownerPhone;
+        if (prefill.ownerName) values.owner_name = prefill.ownerName;
+        if (prefill.compound) values.compound = prefill.compound;
+        if (prefill.notes) values.describe = prefill.notes;
+      }
+    } else if (req.query.ownerId) {
+      const owner = await require("../../services/unitOwners").getFor(pool, req.session.broker, String(req.query.ownerId));
+      if (owner && (!owner.is_private || Authz.isAgencyOwner(req.session.broker))) {
+        if (owner.phones?.[0]) values.owner_phone = `+${owner.phones[0]}`;
+        if (owner.name) values.owner_name = owner.name;
+      }
+    }
+    return formPage(req, res, { mode: "new", values });
   });
 
   web.get("/units/:code/edit", async (req, res, next) => {
