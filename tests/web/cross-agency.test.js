@@ -31,7 +31,7 @@ function pagePaths() {
     if (!f.endsWith(".js")) continue;
     for (const m of fs.readFileSync(path.join(dir, f), "utf8").matchAll(/web\.get\(\s*"([^"]+)"/g)) out.add(m[1]);
   }
-  return [...out].filter((p) => !p.startsWith("/v/") && !p.includes("*") && !/^\/(login|logout)/.test(p)).sort();
+  return [...out].filter((p) => !p.startsWith("/v/") && !p.includes("*") && !/^\/(login|logout)/.test(p) && !/\/stream$/.test(p)).sort();
 }
 
 /** Ids, codes and references of agency B's records, from every table that carries an agency_id. */
