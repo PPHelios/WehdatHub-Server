@@ -133,6 +133,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
   return html`<form id="unit-form" method="post" action="${action}" enctype="multipart/form-data" class="stack uf${mode === "edit" ? " uf-edit" : ""}" data-progress${stepped ? html` data-steps="${steps.join("|")}" data-next="${L(lang, "التالي", "Next")}" data-prev="${L(lang, "رجوع", "Back")}" data-check="/app/units/step-check"` : ""}>
   <input type="hidden" name="_csrf" value="${csrf}">
   <input type="hidden" name="warn_gate" value="1">
+  ${v.cc_row ? html`<input type="hidden" name="cc_row" value="${v.cc_row}">` : ""}
   <input type="hidden" name="save_key" value="${require("crypto").randomBytes(12).toString("base64url")}">
   ${notice ? html`<p class="card notice">${notice}</p>` : ""}
   ${error ? html`<p class="card notice bad" role="alert">${error}</p>` : ""}

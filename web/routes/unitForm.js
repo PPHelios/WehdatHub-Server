@@ -202,6 +202,7 @@ function register(web, { pool, page, assets }) {
         includeNotes: req.query.ccNotes !== "0"
       });
       if (prefill) {
+        values.cc_row = prefill.rowId;
         if (prefill.ownerPhone) values.owner_phone = prefill.ownerPhone;
         if (prefill.ownerName) values.owner_name = prefill.ownerName;
         if (prefill.compound) values.compound = prefill.compound;
@@ -386,10 +387,11 @@ function register(web, { pool, page, assets }) {
     const files = filesOf(req, "photos").slice(0, MAX_PHOTOS);
     const keys = Uploads.keysOf(req.body).slice(0, Math.max(0, MAX_PHOTOS - files.length));
     const checkOnly = req.body.check_only === "1";
+    const ccRowId = /^[0-9a-f-]{36}$/i.test(String(req.body.cc_row || "")) ? String(req.body.cc_row) : null;
     const ev = evaluate({ existing: null, form, lang, photoCount: files.length + keys.length + (checkOnly ? pendingOf(req) : 0) });
     const again = (status, error, duplicate = null) => {
       traceRefusal(pool, req, { reason: `create_refused_${status}`, listingCode: form.code || null, blockers: ev.blockers.map((b) => b.field) });
-      return formPage(req, res, { mode: "new", values: Form.formFromUnit({ ...ev.listing, code: form.code }), review: reviewPanel({ ...ev, listing: { ...ev.listing, code: form.code } }, lang, { duplicate }), error, duplicate }, status);
+      return formPage(req, res, { mode: "new", values: { ...Form.formFromUnit({ ...ev.listing, code: form.code }), cc_row: ccRowId }, review: reviewPanel({ ...ev, listing: { ...ev.listing, code: form.code } }, lang, { duplicate }), error, duplicate }, status);
     };
     const tooLong = FormChecks.lengthBlockers(req.body, lang); if (tooLong.length) { ev.blockers.push(...tooLong); ev.ok = false; }
     if (!ev.ok) return again(422, L10n(lang, "⛔ في بيانات ناقصة. كملها واضغط حفظ.", "⛔ Some required details are missing."));
@@ -433,7 +435,7 @@ function register(web, { pool, page, assets }) {
       if (!key.first) {
         repeat = key;
         await client.query("ROLLBACK");
-      } else result = await Store.createListing(client, broker, { fields: ev.listing, code: form.code, lang });
+      } else result = await Store.createListing(client, broker, { fields: ev.listing, code: form.code, lang, ccRowId });
       if (result && result.listing) {
         await SaveKeys.attach(client, broker.agency_id, saveKey, result.listing.code);
         // The photos named by key are marked used in this same transaction (a second save cannot use them again).

@@ -217,6 +217,8 @@ test("web cold call owners: sheet_kind=owners, convert-owner, inline note, unit 
   expect(unitNewOn.status).toBe(200);
   expect(unitNewOn.text).toContain("3BR Madinaty 7.5M");
   expect(unitNewOn.text).not.toContain("01099998888 Hossam Adel 3BR");
+  // The row id rides along in the form so saving marks this row collected
+  expect(unitNewOn.text).toContain(`name="cc_row" value="${row.id}"`);
 
   // Prefilled Add Unit with ccNotes=0 omits notes
   const unitNewOff = await br.agent.get(`/app/units/new?ccRow=${row.id}&ccNotes=0&lang=en`);

@@ -299,6 +299,8 @@ describe("cold calling owners, dual-intent, VIP protection, and PII note scrubbe
     expect(conv.row.status).toBe("need_unit");
     expect(JSON.stringify(conv)).not.toContain("Secret VIP Name");
     expect(JSON.stringify(conv)).not.toContain(vip.code);
+    expect(conv.row.converted_owner_id).toBeNull();
+    expect(JSON.stringify(conv)).not.toContain(vip.id);
 
     // Agency owner was notified
     const ownerNotifs = await h.query("SELECT title FROM notifications WHERE broker_id = $1", [owner.id]);
@@ -438,5 +440,96 @@ describe("cold calling owners, dual-intent, VIP protection, and PII note scrubbe
     // Owner now has 1 unit, so coldCallUnitless filter excludes it
     const afterList = await UnitOwners.listFor(h.pool, broker, { coldCallUnitless: true });
     expect(afterList.rows.map((o) => o.id)).not.toContain(ownerId);
+  });
+
+  test("final review fixes: scrubs both owner.name and row.name, preserves need_unit on colleague lead, locks need_unit/unit_collected from assignSheet, and handles phone2_e164 match", async () => {
+    const UnitOwners = require("../../services/unitOwners");
+    const ListingStore = require("../../lib/listingStore");
+    const { withTransaction } = require("../../lib/db");
+
+    // 1. Existing owner matched by phone2_e164 with different name
+    const existing = await UnitOwners.findOrCreate(h.pool, h.AGENCY_A, {
+      phone: "01088881111",
+      name: "Mahmoud Ali",
+      brokerId: manager.id
+    });
+    await Leads.captureLead(h.pool, colleague, { phone: "01088882222", name: "Colleague Buyer" });
+
+    const plan = await ColdCalls.planSheet(
+      h.pool,
+      manager,
+      {
+        rows: [
+          { rowNumber: 1, cells: { name: "Eng. Mahmoud", phone: "01088882222", phone2: "01088881111", area_or_compound: "Rehab", notes: "01088882222 Eng. Mahmoud 3BR Rehab 6M" } }
+        ]
+      },
+      { title: "Review Fixes", sheetKind: "mixed", defaultAssigneeId: broker.id, skipExistingLeads: false }
+    );
+    const { sheet } = await ColdCalls.createSheet(h.pool, manager, plan);
+    const row0 = (await ColdCalls.getSheet(h.pool, broker, sheet.id)).rows[0];
+
+    const ownerRes = await ColdCalls.convertRowToOwner(h.pool, broker, row0.id, { version: row0.version });
+    expect(ownerRes.outcome).toBe("existing_owner");
+    expect(ownerRes.row.status).toBe("need_unit");
+
+    // Scrubs row.name ("Eng. Mahmoud") even when owner.name ("Mahmoud Ali") differs
+    const prefill = await ColdCalls.unitPrefillForRow(h.pool, broker, row0.id, { includeNotes: true });
+    expect(prefill.notes).toBe("3BR Rehab 6M");
+
+    // Colleague CRM lead collision preserves need_unit instead of overwriting with existing_lead
+    const leadRes = await ColdCalls.convertRowToLead(h.pool, broker, row0.id, { version: ownerRes.row.version });
+    expect(leadRes.outcome).toBe("existing_lead");
+    expect(leadRes.row.status).toBe("need_unit");
+
+    // assignSheet does not steal need_unit row
+    await ColdCalls.assignSheet(h.pool, manager, sheet.id, colleague.id, sheet.version);
+    const afterAssign = await ColdCalls.getRow(h.pool, broker, row0.id);
+    expect(afterAssign.assigned_broker_id).toBe(broker.id);
+
+    // Saving unit with prefill.ownerPhone links to existing owner and flips need_unit -> unit_collected
+    const { listing } = await withTransaction(h.pool, (tx) =>
+      ListingStore.createListing(tx, broker, {
+        fields: {
+          listing_type: "sale",
+          inventory_type: "resale_unit",
+          market: "resale",
+          property_type: "apartment",
+          compound: "Rehab",
+          location_keywords: ["Rehab"],
+          feature_keys: [],
+          features_other: [],
+          features: [],
+          collateral: {},
+          language: "en",
+          raw_text: "3BR Rehab 6M",
+          price_value: 6000000,
+          area_sqm: 160,
+          details: { owner_name: "Mahmoud Ali", owner_phone: prefill.ownerPhone }
+        }
+      })
+    );
+    const savedListing = (await h.query("SELECT owner_id FROM listings WHERE id = $1", [listing.id]))[0];
+    expect(savedListing.owner_id).toBe(existing.id);
+    const collectedRow = await ColdCalls.getRow(h.pool, broker, row0.id);
+    expect(collectedRow.status).toBe("unit_collected");
+
+    // A unit saved from a row whose owner phone was changed still marks that row collected (ccRowId),
+    // but only for a broker who may work the row.
+    const plan2 = await ColdCalls.planSheet(h.pool, manager, { rows: [{ rowNumber: 1, cells: { name: "Hany", phone: "01077770001" } }] },
+      { title: "ccRow", defaultAssigneeId: broker.id, skipExistingLeads: false });
+    const { sheet: sheet2 } = await ColdCalls.createSheet(h.pool, manager, plan2);
+    const r2 = (await ColdCalls.getSheet(h.pool, broker, sheet2.id)).rows[0];
+    const unitFields = (phone) => ({
+      listing_type: "sale", inventory_type: "resale_unit", market: "resale", property_type: "apartment",
+      compound: "Rehab", location_keywords: ["Rehab"], feature_keys: [], features_other: [], features: [], collateral: {},
+      language: "en", raw_text: "2BR Rehab", price_value: 3000000, area_sqm: 100,
+      details: { owner_name: "Hany", owner_phone: phone }
+    });
+    await withTransaction(h.pool, (tx) => ListingStore.createListing(tx, colleague, { fields: unitFields("01077770002"), ccRowId: r2.id }));
+    expect((await ColdCalls.getRow(h.pool, broker, r2.id)).status).toBe("unworked");
+    const { listing: l2 } = await withTransaction(h.pool, (tx) => ListingStore.createListing(tx, broker, { fields: unitFields("01077770003"), ccRowId: r2.id }));
+    const r2After = await ColdCalls.getRow(h.pool, broker, r2.id);
+    expect(r2After.status).toBe("unit_collected");
+    expect(r2After.collected_listing_id).toBe(l2.id);
   });
 });

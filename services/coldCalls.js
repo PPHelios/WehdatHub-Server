@@ -373,7 +373,7 @@ function sanitizeRowForViewer(actor, row, sheet, crossMap, ownerMap = null) {
     callback_at: row.callback_at,
     last_called_at: row.last_called_at,
     converted_at: row.converted_at,
-    converted_owner_id: row.converted_owner_id || null,
+    converted_owner_id: row.converted_owner_id && !(row.converted_owner_private && !Authz.isAgencyOwner(actor)) ? row.converted_owner_id : null,
     collected_listing_id: row.collected_listing_id || null,
     version: row.version,
     crossSheet,
@@ -483,9 +483,10 @@ async function getSheet(pool, actor, sheetId, { status = null, limit = 50, offse
   const leadJoin = Authz.isDataEntry(actor) ? "" : `LEFT JOIN leads l ON l.id = r.converted_lead_id AND l.agency_id = r.agency_id AND ${Vis.leads("l")}`;
   const leadSel = Authz.isDataEntry(actor) ? "" : ", l.ref AS converted_lead_ref";
   const { rows } = await pool.query(
-    `SELECT r.*, a.name AS assignee_name, a.team_lead_id AS assignee_team_lead_id${leadSel}
+    `SELECT r.*, a.name AS assignee_name, a.team_lead_id AS assignee_team_lead_id, uo.is_private AS converted_owner_private${leadSel}
        FROM cold_call_rows r
        LEFT JOIN brokers a ON a.id = r.assigned_broker_id AND a.agency_id = r.agency_id
+       LEFT JOIN unit_owners uo ON uo.id = r.converted_owner_id AND uo.agency_id = r.agency_id
        ${leadJoin}
       WHERE ${whereScope}${statusSql}
       ORDER BY r.row_num
@@ -521,9 +522,10 @@ async function getRow(pool, actor, rowId) {
   const leadJoin = Authz.isDataEntry(actor) ? "" : `LEFT JOIN leads l ON l.id = r.converted_lead_id AND l.agency_id = r.agency_id AND ${Vis.leads("l")}`;
   const leadSel = Authz.isDataEntry(actor) ? "" : ", l.ref AS converted_lead_ref";
   const { rows } = await pool.query(
-    `SELECT r.*, a.name AS assignee_name, a.team_lead_id AS assignee_team_lead_id${leadSel}
+    `SELECT r.*, a.name AS assignee_name, a.team_lead_id AS assignee_team_lead_id, uo.is_private AS converted_owner_private${leadSel}
        FROM cold_call_rows r
        LEFT JOIN brokers a ON a.id = r.assigned_broker_id AND a.agency_id = r.agency_id
+       LEFT JOIN unit_owners uo ON uo.id = r.converted_owner_id AND uo.agency_id = r.agency_id
        ${leadJoin}
       WHERE r.id = $1 AND r.agency_id = $2`,
     [rowId, actor.agency_id]
@@ -567,7 +569,7 @@ async function assignSheet(pool, actor, sheetId, assigneeId, expectedVersion = n
     );
     const rUpd = await client.query(
       `UPDATE cold_call_rows SET assigned_broker_id = $3, version = version + 1, updated_at = $4
-        WHERE agency_id = $1 AND sheet_id = $2 AND status NOT IN ('converted', 'existing_lead')`,
+        WHERE agency_id = $1 AND sheet_id = $2 AND status NOT IN ('converted', 'existing_lead', 'need_unit', 'unit_collected')`,
       [actor.agency_id, sheetId, targetId, now.toISOString()]
     );
     return { ok: true, sheet: upd.rows[0], count: rUpd.rowCount };
@@ -621,8 +623,7 @@ async function assignRow(pool, actor, rowId, assigneeId, expectedVersion, { now 
     if (Authz.isTeamLead(actor) && !Authz.isManager(actor) && targetId) {
       if (targetId !== actor.id && targetBroker.team_lead_id !== actor.id) return { error: "forbidden" };
     }
-    if (found.status === "converted") return { error: "cold_call_already_converted" };
-    if (found.status === "existing_lead") return { error: "cold_call_existing_lead" };
+    if (TERMINAL_STATUSES.includes(found.status)) return { error: found.status === "existing_lead" ? "cold_call_existing_lead" : "cold_call_already_converted" };
     if (Number(expectedVersion) !== found.version) return { conflict: true };
     const upd = await client.query(
       "UPDATE cold_call_rows SET assigned_broker_id = $3, version = version + 1, updated_at = $4 WHERE id = $1 AND agency_id = $2 RETURNING *",
@@ -793,9 +794,10 @@ async function convertRowToLead(pool, actor, rowId, { name = undefined, notes = 
       return { error: cap.error || "invalid" };
     }
     if (cap.outcome === "colleague") {
+      const colleagueStatus = found.status === "need_unit" || found.status === "unit_collected" ? found.status : "existing_lead";
       await client.query(
-        "UPDATE cold_call_rows SET status = 'existing_lead', version = version + 1, updated_at = $3 WHERE id = $1 AND agency_id = $2",
-        [rowId, actor.agency_id, now.toISOString()]
+        "UPDATE cold_call_rows SET status = $4, version = version + 1, updated_at = $3 WHERE id = $1 AND agency_id = $2",
+        [rowId, actor.agency_id, now.toISOString(), colleagueStatus]
       );
       return { outcome: "existing_lead", sheetId: found.sheet_id, colleagueLead: cap.lead };
     }
@@ -946,6 +948,10 @@ async function convertRowToOwner(pool, actor, rowId, { name = undefined, notes =
           const mergedOwnerNotes = clean([existing.notes, noteToAppend].filter(Boolean).join("\n"), 2000);
           await client.query("UPDATE unit_owners SET notes = $2, updated_at = now() WHERE id = $1", [existing.id, mergedOwnerNotes]);
         }
+        const mergedExistingPhones = [...new Set([...(existing.phones || []), ...normPhones])];
+        if (mergedExistingPhones.length > (existing.phones || []).length) {
+          await client.query("UPDATE unit_owners SET phones = $2::text[], updated_at = now() WHERE id = $1", [existing.id, mergedExistingPhones]);
+        }
         ownerSummary = { id: existing.id, code: existing.code, name: finalName || null };
       }
     } else {
@@ -1056,23 +1062,25 @@ async function unitPrefillForRow(pool, actor, rowId, { includeNotes = true } = {
   const normPhones = [row.phone_e164, row.phone2_e164].map(Phone.normalizePhone).filter(Boolean);
   let owner = null;
   if (row.converted_owner_id) {
-    owner = (await pool.query("SELECT id, name, code, is_private FROM unit_owners WHERE id = $1 AND agency_id = $2", [row.converted_owner_id, actor.agency_id])).rows[0] || null;
+    owner = (await pool.query("SELECT id, name, code, phones, is_private FROM unit_owners WHERE id = $1 AND agency_id = $2", [row.converted_owner_id, actor.agency_id])).rows[0] || null;
   } else if (normPhones.length) {
-    owner = (await pool.query("SELECT id, name, code, is_private FROM unit_owners WHERE agency_id = $1 AND phones && $2::text[] ORDER BY created_at LIMIT 1", [actor.agency_id, normPhones])).rows[0] || null;
+    owner = (await pool.query("SELECT id, name, code, phones, is_private FROM unit_owners WHERE agency_id = $1 AND phones && $2::text[] ORDER BY created_at LIMIT 1", [actor.agency_id, normPhones])).rows[0] || null;
   }
 
   const isVipMasked = Boolean(owner?.is_private && !Authz.isAgencyOwner(actor));
   const ownerName = isVipMasked ? null : (owner?.name || row.name || null);
+  const matchedNorm = owner ? (owner.phones || []).find((p) => normPhones.includes(p)) : null;
+  const ownerPhone = matchedNorm ? `+${matchedNorm}` : row.phone_e164;
   const scrubbedNotes = includeNotes && Authz.canViewColdCallNotes(actor, row, sheet)
-    ? ColdCallImport.scrubNotesForUnit(row.notes, { name: isVipMasked ? row.name : (owner?.name || row.name), phones: [row.phone_e164, row.phone2_e164] })
+    ? ColdCallImport.scrubNotesForUnit(row.notes, { names: isVipMasked ? [row.name] : [owner?.name, row.name], phones: [row.phone_e164, row.phone2_e164] })
     : null;
 
   return {
     rowId: row.id,
     sheetId: row.sheet_id,
-    ownerId: owner?.id || null,
+    ownerId: isVipMasked ? null : (owner?.id || null),
     ownerName,
-    ownerPhone: row.phone_e164,
+    ownerPhone,
     compound: row.area_or_compound || null,
     notes: scrubbedNotes,
     isVipMasked

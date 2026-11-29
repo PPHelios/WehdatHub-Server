@@ -27,7 +27,7 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * Strips mobile numbers (including Arabic-Indic digits) and the contact's name from call notes
  * before prefilling Add Unit's description box so PII never leaks into unit descriptions.
  */
-function scrubNotesForUnit(notes, { name = null, phones = [] } = {}) {
+function scrubNotesForUnit(notes, { name = null, names = [], phones = [] } = {}) {
   if (isEmpty(notes)) return null;
   let out = toAsciiDigits(String(notes));
 
@@ -46,10 +46,12 @@ function scrubNotesForUnit(notes, { name = null, phones = [] } = {}) {
     }
   }
 
-  // Strip contact name (whole phrase)
-  const cleanName = text(name, 120);
-  if (cleanName && cleanName.length >= 2) {
-    out = out.replace(new RegExp(escapeRe(cleanName), "gi"), " ");
+  // Strip contact names (whole phrase)
+  for (const rawName of [name, ...(names || [])]) {
+    const cleanName = text(rawName, 120);
+    if (cleanName && cleanName.length >= 2) {
+      out = out.replace(new RegExp(escapeRe(cleanName), "gi"), " ");
+    }
   }
 
   out = out.replace(/\s+/g, " ").trim();
