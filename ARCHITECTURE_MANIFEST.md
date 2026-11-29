@@ -142,7 +142,7 @@
   | `156_cold_call_import_kind.sql` | Extends `web_imports_kind_check` to include `'cold_calls'` for preview/column-remap plans. |
   | `157_cold_call_owners.sql` | Adds `cold_call_sheets.sheet_kind`, `cold_call_rows.converted_owner_id`/`collected_listing_id`, `need_unit`/`unit_collected` statuses, and `unit_owners.source`/`cold_call_row_id`. |
   | `158_deal_money.sql` | Adds currency-specific deal balances and protected collection and payout history. |
-  | `159_cold_call_runs.sql` | Adds independent data-entry upload permissions, agency-scoped campaigns, one open run per sheet, and run outcome history. |
+  | `159_cold_call_runs.sql` | Adds independent data-entry upload permissions, agency-scoped campaigns, one open run per sheet, run outcome history, per-number wrong flags with one-step undo, per-run no-answer retry counts, callback run carryover, property details read from the import (`unit_fields`), the `removed` row status (number detached, `phone_e164` nullable), the agency do-not-contact list (`cold_call_do_not_contact`, RLS), and per-sheet removal requests for owner/manager review (`cold_call_removal_requests`, RLS; stores a phone hash, never the number). |
 
 * **Non-Blocking Port Binding:** The HTTP server (`app.listen`) must bind immediately to `process.env.PORT` to satisfy Render health probes within the platform's timeout window. Heavy initialization tasks (font loading, recovery routines) must run asynchronously in the background.
 * **Graceful Termination & Drain Protocol:** On `SIGTERM` or `SIGINT`, the service enters a draining state:

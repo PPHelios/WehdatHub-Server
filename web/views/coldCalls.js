@@ -7,6 +7,10 @@ const Phone = require("../../domain/phone");
 const ColdCallImport = require("../../domain/coldCallImport");
 const { html, raw, phoneLtr } = require("../html");
 const { L } = require("../../lib/copy");
+const Sheets = require("../../lib/sheets");
+
+/** The import parsers refuse bigger files; the form says so up front. */
+const LIMITS = { rows: Sheets.MAX_ROWS, mb: Sheets.MAX_BYTES / (1024 * 1024) };
 
 const STATUS_LABELS = {
   unworked: ["جديد", "Unworked"],
@@ -17,7 +21,9 @@ const STATUS_LABELS = {
   existing_lead: ["ليد موجود", "Existing lead"],
   converted: ["اتحول لليد", "Converted"],
   need_unit: ["محتاج إضافة وحدة", "Need to add unit"],
-  unit_collected: ["تم جمع الوحدة", "Unit collected"]
+  unit_collected: ["تم جمع الوحدة", "Unit collected"],
+  do_not_contact: ["ممنوع الاتصال", "Do not contact"],
+  removed: ["الرقم اتشال", "Number removed"]
 };
 
 const SHEET_KIND_LABELS = {
@@ -31,10 +37,13 @@ const statusLabel = (st, lang) => {
   return p ? L(lang, p[0], p[1]) : st;
 };
 
-function sheetsPage({ sheets, canUpload, lang }) {
+function sheetsPage({ sheets, canUpload, canManageList = false, lang }) {
   return html`<div class="row between">
   <h1>📞 ${L(lang, "المكالمات الباردة", "Cold calls")}</h1>
+  <div class="row">
+  ${canManageList ? html`<a class="btn small secondary" href="/app/cold-calls/do-not-contact">⛔ ${L(lang, "ممنوع الاتصال", "Do not contact")}</a>` : ""}
   ${canUpload ? html`<a class="btn small" href="/app/cold-calls/import">📥 ${L(lang, "ارفع شيت", "Upload sheet")}</a>` : ""}
+  </div>
 </div>
 ${sheets.length
   ? html`<div class="stack">${sheets.map((s) => html`<a class="card task" href="/app/cold-calls/${s.id}" data-cc-sheet-item="${s.id}">
@@ -47,7 +56,7 @@ ${sheets.length
 function importForm({ brokers, lang, csrf, error = null, assets = null }) {
   return html`<h1>📥 ${L(lang, "رفع شيت مكالمات باردة", "Upload Cold Call sheet")}</h1>
 ${error ? html`<p class="card notice bad" role="alert">⚠️ ${error}</p>` : ""}
-<form method="post" action="/app/cold-calls/import" enctype="multipart/form-data" class="card stack" data-people-grid data-grid-url="/app/cold-calls/import/grid">
+<form method="post" action="/app/cold-calls/import" enctype="multipart/form-data" class="card stack" data-people-grid data-grid-url="/app/cold-calls/import/grid" data-max-mb="${LIMITS.mb}">
   <input type="hidden" name="_csrf" value="${csrf}">
   <label>${L(lang, "اسم الشيت / الحملة", "Sheet / campaign title")}<input name="title" maxlength="120" required placeholder="${L(lang, "مثال: ميفيدا أكتوبر", "e.g. Mivida October")}"></label>
   <label>${L(lang, "نوع الشيت", "Sheet type")}<select name="sheet_kind">
@@ -58,6 +67,7 @@ ${error ? html`<p class="card notice bad" role="alert">⚠️ ${error}</p>` : ""
   <label>${L(lang, "المصدر على الليدز المحوّلة", "Source label on converted leads")}<input name="source_label" maxlength="60" value="Cold Call"></label>
   <label>${L(lang, "توزيع افتراضي على", "Default assignee")}<select name="default_assignee_id"><option value="">${L(lang, "بدون توزيع (أو حسب عمود الملف)", "Unassigned (or from file column)")}</option>${brokers.map((b) => html`<option value="${b.id}">${b.name}</option>`)}</select></label>
   <input type="file" name="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+  <p class="muted small" data-cc-limits>${L(lang, `الحد: ${LIMITS.rows.toLocaleString("en")} صف و ${LIMITS.mb} ميجا للملف. الملف الأكبر قسّمه لأكتر من شيت.`, `Limit: ${LIMITS.rows.toLocaleString("en")} rows and ${LIMITS.mb} MB per file. Split a bigger file into several sheets.`)}</p>
   <label class="check"><input type="checkbox" name="skip_existing_leads" value="1" checked> ${L(lang, "تخطي الأرقام المسجلة كليدز في الـ CRM بالفعل", "Skip numbers already in CRM Leads")}</label>
   <label class="check"><input type="checkbox" name="skip_cross_sheet_dupes" value="1"> ${L(lang, "تخطي الأرقام الموجودة في شيتات مكالمات باردة تانية", "Skip numbers already in other active sheets")}</label>
   <div data-pg-status hidden></div>
@@ -83,7 +93,7 @@ function planPage({ imp, lang, csrf }) {
   const infos = (p.tabs || []).filter((t) => t.rows || (t.cols || []).length);
   const canApply = (c.ready || 0) + (c.existing_lead_flagged || 0) > 0;
   return html`<h1>📥 ${L(lang, "مراجعة شيت المكالمات الباردة", "Review Cold Call sheet")}: ${p.title}</h1>
-<p class="muted" data-counts>${L(lang, "جاهز", "Ready")}: ${c.ready || 0}${c.existing_owners ? ` · ${L(lang, "مسجل في المُلّاك", "Already in Owners")}: ${c.existing_owners}` : ""} · ${L(lang, "موجود في الـ CRM", "Existing CRM lead")}: ${c.existing_lead || 0} · ${L(lang, "مكرر في شيتات تانية", "In other sheets")}: ${c.cross_sheet_dupes || 0} · ${L(lang, "اتمسح (PDPL)", "Erased before")}: ${c.erased_before || 0} · ${L(lang, "مكرر في الملف", "Repeated")}: ${c.repeated || 0} · ${L(lang, "غير صالح", "Invalid")}: ${c.invalid || 0}</p>
+<p class="muted" data-counts>${L(lang, "جاهز", "Ready")}: ${c.ready || 0}${c.existing_owners ? ` · ${L(lang, "مسجل في المُلّاك", "Already in Owners")}: ${c.existing_owners}` : ""} · ${L(lang, "موجود في الـ CRM", "Existing CRM lead")}: ${c.existing_lead || 0} · ${L(lang, "مكرر في شيتات تانية", "In other sheets")}: ${c.cross_sheet_dupes || 0} · ${L(lang, "اتمسح (PDPL)", "Erased before")}: ${c.erased_before || 0} · ${L(lang, "مكرر في الملف", "Repeated")}: ${c.repeated || 0} · ${L(lang, "غير صالح", "Invalid")}: ${c.invalid || 0}${c.do_not_contact ? ` · ${L(lang, "ممنوع الاتصال", "Do not contact")}: ${c.do_not_contact}` : ""}${c.with_unit_details ? ` · ${L(lang, "فيها بيانات وحدة", "With unit details")}: ${c.with_unit_details}` : ""}</p>
 ${infos.length ? html`<details class="card stack" data-read-card><summary>🔎 ${L(lang, "إزاي قرينا الأعمدة", "How columns were read")}</summary>
   ${infos.map((t) => html`<form method="post" action="/app/cold-calls/import/${imp.id}/mapping" class="stack"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="tab" value="${t.name}">
     <h3>${t.name || "—"}</h3>
@@ -115,8 +125,8 @@ function runOutcomes(run, lang) {
   });
 }
 
-function sheetPage({ sheet, rows, counts, runs = null, queue = null, runError, status, offset = 0, more = false, brokers, canRoundRobin, isDataEntry, lang, csrf, assets, requestWarning }) {
-  const tabs = ["all", "unworked", "no_answer", "call_back", "not_interested", "wrong_number", "converted", "existing_lead", "need_unit", "unit_collected"];
+function sheetPage({ sheet, rows, counts, runs = null, queue = null, runError, status, offset = 0, more = false, brokers, canRoundRobin, isDataEntry, lang, csrf, assets, requestWarning, undo = null, canUnblock = false, unitPrompt = false }) {
+  const tabs = ["all", "unworked", "no_answer", "call_back", "not_interested", "wrong_number", "converted", "existing_lead", "need_unit", "unit_collected", "do_not_contact", "removed"];
   const totalCount = Object.values(counts || {}).reduce((acc, n) => acc + (Number(n) || 0), 0);
   const doneCount = totalCount - (Number(counts?.unworked) || 0);
   const pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
@@ -136,6 +146,7 @@ function sheetPage({ sheet, rows, counts, runs = null, queue = null, runError, s
     <a class="btn secondary small" href="/app/cold-calls">${L(lang, "كل الشيتات", "All sheets")}</a>
   </div>
   ${totalCount > 0 ? html`<div class="card stack"><div class="row between small"><span>${L(lang, "التقدم", "Progress")}</span><strong>${doneCount} / ${totalCount} (${pct}%)</strong></div><progress value="${doneCount}" max="${totalCount}"></progress></div>` : ""}
+  ${runs ? html`<p><a class="btn small secondary" href="/app/cold-calls/${sheet.id}/review">🧹 ${L(lang, "مراجعة الأرقام", "Review numbers")}</a></p>` : ""}
   ${runs ? html`<section class="card stack">
     <h2>${L(lang, "الحملات", "Campaigns")}</h2>
     ${runError ? html`<p role="alert">${require("../../lib/errorText").ofOrGeneric(runError, lang)}</p>` : ""}
@@ -154,8 +165,13 @@ function sheetPage({ sheet, rows, counts, runs = null, queue = null, runError, s
       <ul>${runs.filter((run) => run.closed_at).map((run) => html`<li>${run.campaign_name} · ${new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium" }).format(new Date(run.started_at))}${runOutcomes(run, lang)}</li>`)}</ul>
     </details>` : ""}
   </section>` : ""}
-  <label class="check small"><input type="checkbox" data-cc-include-notes checked> ${L(lang, "تضمين ملاحظات المكالمة عند إنشاء وحدة", "Include call notes when creating unit")}</label>
-  ${queue ? html`<div class="card row between"><span>${queue.worked} / ${queue.assigned} ${L(lang, "أرقام اتشتغلت", "assigned rows worked")} · ${queue.due} ${L(lang, "مستحقة دلوقتي", "due now")}</span><a class="btn secondary" href="/app/cold-calls/${sheet.id}">${L(lang, "كل الأرقام", "All rows")}</a></div>` : sheet.status === "active" ? html`<a class="btn" href="/app/cold-calls/${sheet.id}?calling=1">${L(lang, "ابدأ الاتصال", "Start calling")}</a>` : ""}
+  <label class="check small"><input type="checkbox" data-cc-include-notes checked> ${L(lang, "تضمين ملخص الوحدة عند إنشاء وحدة", "Include property summary when creating a unit")}</label>
+  ${queue ? html`<div class="card row between"><span>${queue.worked} / ${queue.assigned} ${L(lang, "أرقام اتشتغلت", "assigned rows worked")} · ${queue.due} ${L(lang, "مستحقة دلوقتي", "due now")}${queue.scheduled ? ` · ${queue.scheduled} ${L(lang, "متجدولة", "scheduled")}` : ""}</span><a class="btn secondary" href="/app/cold-calls/${sheet.id}">${L(lang, "كل الأرقام", "All rows")}</a></div>` : sheet.status === "active" ? html`<a class="btn" href="/app/cold-calls/${sheet.id}?calling=1">${L(lang, "ابدأ الاتصال", "Start calling")}</a>` : ""}
+  ${undo ? html`<form class="card row between" method="post" action="/app/cold-calls/rows/${undo.rowId}/undo" data-cc-undo>
+    <input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${undo.version}">${queue ? html`<input type="hidden" name="calling" value="1">` : ""}
+    <span>${undo.dnc ? L(lang, "اتسجل: ممنوع الاتصال على الرقم ده في كل الشيتات.", "Marked Do not contact on every sheet.") : L(lang, "اتسجل الرقم غلط.", "Marked as wrong number.")}${undo.callbackCancelled ? ` ${L(lang, "اتلغى ميعاد معاودة الاتصال.", "The callback was cancelled.")}` : ""}${undo.otherSheets ? ` ${L(lang, `واتعلّم غلط كمان في ${undo.otherSheets} شيت تاني، والمديرين اتبلغوا.`, `Also marked wrong on ${undo.otherSheets} other sheet(s); managers were told.`)}` : ""}</span>
+    <button type="submit" class="secondary small">↩️ ${L(lang, "تراجع", "Undo")}</button>
+  </form>` : ""}
   <p class="card notice warn" data-cc-notice${requestWarning ? "" : raw(" hidden")} role="status">${requestWarning ? L(lang, "الليد اتحفظ، لكن الطلب متحفظش.", "Lead saved, but the client request could not be saved.") : ""}</p>
   ${sheet.canManage ? html`<form method="post" action="/app/cold-calls/${sheet.id}/assign" class="card row" data-cc-ajax>
     <input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${sheet.version}">
@@ -166,31 +182,49 @@ function sheetPage({ sheet, rows, counts, runs = null, queue = null, runError, s
   ${rows.length
     ? html`<div class="stack">${rows.map((r) => {
       const statusLocked = ["converted", "existing_lead", "need_unit", "unit_collected"].includes(r.status);
-      const canConvertLead = r.canWork && !r.converted_lead_id && r.status !== "existing_lead";
-      const canConvertOwner = r.canWork && !r.converted_owner_id;
+      const dial = r.call_phone;
+      const blocked = r.status === "do_not_contact";
+      const canConvertLead = r.canWork && !blocked && !r.converted_lead_id && r.status !== "existing_lead";
+      const canConvertOwner = r.canWork && !blocked && !r.converted_owner_id;
       const canCreateUnit = r.canWork && r.status !== "unit_collected";
       return html`<article class="card stack" data-cc-row="${r.id}">
       <div class="row between">
-        <div><strong>${r.name || L(lang, "بدون اسم", "No name")}</strong> · ${phoneLtr(Phone.displayPhone(r.phone_e164))}${r.area_or_compound ? html` <span class="muted small">· ${r.area_or_compound}</span>` : ""}</div>
+        <div><strong>${r.name || L(lang, "بدون اسم", "No name")}</strong> · ${phoneLtr(Phone.displayPhone(dial || r.phone_e164))}${r.area_or_compound ? html` <span class="muted small">· ${r.area_or_compound}</span>` : ""}</div>
         <span class="chip" data-cc-status>${statusLabel(r.status, lang)}</span>
       </div>
       ${r.ownerMatch?.exists ? html`<p class="muted small" data-cc-owner-match>${r.ownerMatch.isVip ? `⭐ ${L(lang, "مالك VIP", "VIP Owner")}` : `🏠 ${L(lang, "مسجل في المُلّاك", "Already in Owners")}${r.ownerMatch.name ? `: ${r.ownerMatch.name}` : r.ownerMatch.code ? ` (${r.ownerMatch.code})` : ""}`}</p>` : ""}
       ${r.crossSheet ? html`<p class="muted small" data-cc-cross>⚠️ ${L(lang, `موجود في ${r.crossSheet.count} شيت تاني · آخر حالة: ${statusLabel(r.crossSheet.lastStatus, lang)}`, `In ${r.crossSheet.count} other sheet(s) · Last: ${statusLabel(r.crossSheet.lastStatus, lang)}`)}${r.crossSheet.sheets ? ` (${r.crossSheet.sheets.join("، ")})` : ""}</p>` : ""}
+      ${unitPrompt && queue ? html`<div class="card notice row between" data-cc-has-unit role="status">
+        <span>🏠 ${L(lang, "المالك اتسجل. عنده وحدة؟", "Owner saved. Does this owner have a unit?")}</span>
+        <span class="row"><a class="btn small" href="/app/units/new?ccRow=${r.id}&ccNotes=1">🏗️ ${L(lang, "اعمل الوحدة دلوقتي", "Create unit now")}</a>
+        <a class="btn small secondary" href="/app/cold-calls/${sheet.id}?calling=1">${L(lang, "بعدين", "Save for later")}</a></span>
+      </div>` : ""}
+      ${r.unit_fields ? html`<p class="muted small" data-cc-unit>🏠 ${L(lang, "من الشيت", "From the sheet")}: ${ColdCallImport.propertySummary(r.unit_fields, null, lang)}</p>` : ""}
       ${r.notes ? html`<p class="muted small">📝 ${r.notes}</p>` : ""}
       ${r.converted_lead_ref ? html`<p class="small"><a href="/app/leads/${r.converted_lead_ref}">✅ ${r.converted_lead_ref}</a></p>` : ""}
       <div class="row wrap">
-        <a class="btn small" href="${Phone.telUrl(r.phone_e164)}" title="${L(lang, "اتصال", "Call")}">📞 ${L(lang, "اتصال", "Call")}</a>
-        ${r.canWork && !statusLocked ? html`
+        ${dial ? html`<a class="btn small" href="${Phone.telUrl(dial)}" title="${L(lang, "اتصال", "Call")}" data-cc-call>📞 ${L(lang, "اتصال", "Call")}</a>` : ""}
+        ${r.canWork && !statusLocked && dial ? html`
+          ${queue ? raw(`<details class="card" data-cc-log><summary><strong>📝 ${L(lang, "سجّل نتيجة المكالمة", "Log outcome")}</strong></summary>`) : ""}
           <form method="post" action="/app/cold-calls/rows/${r.id}/status" class="row" data-cc-ajax>
             <input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${r.version}">
             <button type="submit" name="status" value="no_answer" class="secondary small" title="${statusLabel("no_answer", lang)}">📵 ${statusLabel("no_answer", lang)}</button>
             <button type="submit" name="status" value="not_interested" class="secondary small" title="${statusLabel("not_interested", lang)}">🚫 ${statusLabel("not_interested", lang)}</button>
+            <input type="hidden" name="phoneSlot" value="${r.call_slot || 1}">
             <button type="submit" name="status" value="wrong_number" class="secondary small" title="${statusLabel("wrong_number", lang)}">❌ ${statusLabel("wrong_number", lang)}</button>
+            <button type="submit" name="status" value="do_not_contact" class="small danger" title="${statusLabel("do_not_contact", lang)}" data-confirm="${L(lang, "الرقم ده هيتمنع الاتصال بيه في كل الشيتات. متأكد؟", "This number will be blocked on every sheet. Are you sure?")}">⛔ ${statusLabel("do_not_contact", lang)}</button>
+          </form>${queue ? raw("</details>") : ""}` : ""}
+        ${blocked && canUnblock ? html`
+          <form method="post" action="/app/cold-calls/rows/${r.id}/unblock" class="row" data-cc-ajax>
+            <input type="hidden" name="_csrf" value="${csrf}">
+            <button type="submit" class="secondary small" data-confirm="${L(lang, "هترجع الأرقام دي للاتصال في كل الشيتات. متأكد؟", "These numbers go back to calling on every sheet. Are you sure?")}">🔓 ${L(lang, "شيل المنع", "Lift block")}</button>
           </form>` : ""}
         ${canConvertOwner ? html`
           <form method="post" action="/app/cold-calls/rows/${r.id}/convert-owner" class="row" data-cc-ajax>
             <input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${r.version}">
-            <button type="submit" class="${sheetKind === "owners" ? "small" : "secondary small"}">🏠 ${L(lang, "أضف كمالك", "Add as owner")}</button>
+            ${queue ? html`<button type="submit" name="after" value="next" class="${sheetKind === "owners" ? "small" : "secondary small"}">🏠 ${L(lang, "أضف كمالك واللي بعده", "Add owner · Save and next")}</button>
+            <button type="submit" name="after" value="stay" class="secondary small">🏠 ${L(lang, "أضف كمالك وخليك هنا", "Add owner · Save and stay")}</button>`
+            : html`<button type="submit" class="${sheetKind === "owners" ? "small" : "secondary small"}">🏠 ${L(lang, "أضف كمالك", "Add as owner")}</button>`}
           </form>` : ""}
         ${canConvertLead ? html`
           <details class="fgroup"><summary>➕ ${L(lang, "أضف كليد", "Add as lead")}</summary>
@@ -201,7 +235,9 @@ function sheetPage({ sheet, rows, counts, runs = null, queue = null, runError, s
             <label>${L(lang, "ملاحظات (داخلية)", "Notes (internal)")}<textarea name="notes" maxlength="1000">${r.notes || ""}</textarea></label>
             ${requestFields(lang)}
             ${!isDataEntry && canRoundRobin ? html`<label class="small"><input type="checkbox" name="route" value="round_robin"> ${L(lang, "بالدور", "Round-robin")}</label>` : ""}
-            <button type="submit" class="small">➕ ${L(lang, "أضف كليد", "Add as lead")}</button>
+            ${queue ? html`<div class="row"><button type="submit" name="after" value="next" class="small">➕ ${L(lang, "احفظ واللي بعده", "Save and next")}</button>
+            <button type="submit" name="after" value="stay" class="secondary small">${L(lang, "احفظ وخليك هنا", "Save and stay")}</button></div>`
+            : html`<button type="submit" class="small">➕ ${L(lang, "أضف كليد", "Add as lead")}</button>`}
           </form></details>` : ""}
         ${canCreateUnit ? html`<a class="btn small secondary" target="_blank" rel="noopener" data-cc-create-unit data-row-id="${r.id}" href="/app/units/new?ccRow=${r.id}&ccNotes=1">🏗️ ${L(lang, "إنشاء وحدة", "Create unit")}</a>` : ""}
       </div>
@@ -211,6 +247,13 @@ function sheetPage({ sheet, rows, counts, runs = null, queue = null, runError, s
           <input type="datetime-local" name="callback_at" required aria-label="${L(lang, "ميعاد المعاودة", "Callback time")}">
           <input name="notes" maxlength="1000" value="${r.notes || ""}" placeholder="${L(lang, "ملاحظة (اختياري)", "Notes (optional)")}">
           <button type="submit" class="secondary small">${L(lang, "احفظ الميعاد", "Save callback")}</button>
+        </form>
+      </details>` : ""}
+      ${r.canWork && dial ? html`<details class="small"><summary>⋯ ${L(lang, "طلب شيل الرقم", "Request removal")}</summary>
+        <form method="post" action="/app/cold-calls/rows/${r.id}/removal" class="row" data-cc-ajax>
+          <input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="phoneSlot" value="${r.call_slot || 1}">
+          <input name="reason" maxlength="200" placeholder="${L(lang, "السبب (اختياري)", "Reason (optional)")}">
+          <button type="submit" class="secondary small">${L(lang, "ابعت للمراجعة", "Send for review")}</button>
         </form>
       </details>` : ""}
       ${r.canWork ? html`<details class="small"><summary>📝 ${L(lang, "ملاحظة سريعة", "Quick note")}</summary>
@@ -233,4 +276,48 @@ function sheetPage({ sheet, rows, counts, runs = null, queue = null, runError, s
 ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : ""}`;
 }
 
-module.exports = { sheetsPage, importForm, planPage, sheetPage, statusLabel };
+/** Owner/manager list of blocked numbers, each with Lift block. */
+function doNotContactPage({ numbers, more, q, offset, lang, csrf }) {
+  const when = (d) => new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium" }).format(new Date(d));
+  return html`<p><a href="/app/cold-calls">← ${L(lang, "المكالمات الباردة", "Cold calls")}</a></p>
+<h1>⛔ ${L(lang, "ممنوع الاتصال", "Do not contact")}</h1>
+<form method="get" class="row"><input name="q" value="${q}" inputmode="tel" dir="ltr" placeholder="${L(lang, "دور برقم", "Search a number")}" aria-label="${L(lang, "دور برقم", "Search a number")}"><button type="submit" class="secondary small">${L(lang, "دور", "Search")}</button></form>
+${numbers.length ? html`<ul class="stack">${numbers.map((n) => html`<li class="card row between" data-cc-dnc>
+  <span>${phoneLtr(Phone.displayPhone(n.phone_e164))} <span class="muted small">· ${n.created_by_name || "—"} · ${when(n.created_at)}</span></span>
+  <form method="post" action="/app/cold-calls/do-not-contact/remove"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="phone" value="${n.phone_e164}">
+    <button type="submit" class="secondary small" data-confirm="${L(lang, "الرقم ده هيرجع للاتصال في كل الشيتات. متأكد؟", "This number goes back to calling on every sheet. Are you sure?")}">🔓 ${L(lang, "شيل المنع", "Lift block")}</button></form>
+</li>`)}</ul>` : html`<p class="muted">${L(lang, "مفيش أرقام ممنوعة.", "No blocked numbers.")}</p>`}
+${more ? html`<p><a class="btn small secondary" href="/app/cold-calls/do-not-contact?offset=${offset + 100}${q ? `&q=${encodeURIComponent(q)}` : ""}">${L(lang, "اللي بعده", "More")}</a></p>` : ""}`;
+}
+
+/** Owner/manager Review: pending removal requests first, then history. */
+function reviewPage({ sheet, requests, runs, runId, lang, csrf }) {
+  const when = (d) => new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" }).format(new Date(d));
+  const STATE = { pending: ["مستني", "Pending"], approved: ["اتشال", "Removed"], rejected: ["اترفض", "Rejected"] };
+  return html`<p><a href="/app/cold-calls/${sheet.id}">← ${sheet.title}</a></p>
+<h1>${L(lang, "مراجعة الأرقام", "Review numbers")}</h1>
+${runs.length ? html`<form method="get" class="row"><label>${L(lang, "الحملة", "Campaign")} <select name="run" data-autosubmit><option value="">${L(lang, "كل الحملات", "All campaigns")}</option>${runs.map((run) => html`<option value="${run.id}"${run.id === runId ? raw(" selected") : ""}>${run.campaign_name}</option>`)}</select></label><noscript><button type="submit" class="secondary small">${L(lang, "عرض", "Show")}</button></noscript></form>` : ""}
+${requests.length ? html`<div class="stack">${requests.map((q) => html`<article class="card stack" data-cc-removal="${q.id}">
+  <div class="row between"><strong>${q.name || L(lang, "بدون اسم", "No name")}${q.phone ? html` · ${phoneLtr(Phone.displayPhone(q.phone))}` : ""}</strong><span class="chip">${L(lang, ...STATE[q.status])}</span></div>
+  <p class="muted small">${L(lang, "صف", "Row")} ${q.row_num} · ${q.requested_by_name || "—"} · ${when(q.created_at)}${q.reason ? html` · ${q.reason}` : ""}${q.decided_at ? html` · ${q.decided_by_name || "—"} ${when(q.decided_at)}` : ""}</p>
+  ${q.status === "pending" ? html`<p class="small">${q.has_alternate ? L(lang, "الرقم التاني هيفضل على الصف.", "The other number stays on the row.") : L(lang, "مفيش رقم تاني: الصف هيخرج من الاتصال.", "No other number: the row leaves calling.")}${q.cancelsCallback ? ` ${L(lang, "ميعاد معاودة الاتصال هيتلغي.", "Its callback will be cancelled.")}` : ""}${q.pendingUnit ? ` ${L(lang, "الوحدة المستنية هتفضل في المُلّاك.", "The pending unit stays in Owners.")}` : ""}</p>
+  <div class="row">
+    <form method="post" action="/app/cold-calls/removals/${q.id}/approve"><input type="hidden" name="_csrf" value="${csrf}"><button type="submit" class="small danger" data-confirm="${L(lang, `هتشيل ${q.phone ? Phone.displayPhone(q.phone) : "الرقم"} من الشيت ده بس. الشيتات التانية مش هتتغير. متأكد؟`, `Remove ${q.phone ? Phone.displayPhone(q.phone) : "this number"} from this sheet only? Other sheets are not changed.`)}">🗑️ ${L(lang, "شيل الرقم", "Remove number")}</button></form>
+    <form method="post" action="/app/cold-calls/removals/${q.id}/reject"><input type="hidden" name="_csrf" value="${csrf}"><button type="submit" class="secondary small">${L(lang, "ارفض", "Reject")}</button></form>
+  </div>` : ""}
+</article>`)}</div>` : html`<p class="muted">${L(lang, "مفيش طلبات.", "No requests.")}</p>`}`;
+}
+
+/** Shown when numbers were marked do-not-contact between the preview and the import. */
+function importChanged({ id, excluded, unassigned, lang, csrf }) {
+  return html`<section class="card stack">
+  <p role="alert">${L(lang, `${excluded} رقم اتعلّم عليهم "ممنوع الاتصال" بعد المعاينة وهيتشالوا من الشيت.`, `${excluded} number(s) were marked Do not contact after the preview and will be left out.`)}</p>
+  <form method="post" action="/app/cold-calls/import/${id}/apply" class="row wrap">
+    <input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="acceptChanges" value="1">${unassigned ? html`<input type="hidden" name="unassigned" value="1">` : ""}
+    <button type="submit">${L(lang, "أكّد الاستيراد", "Confirm import")}</button>
+    <a class="btn secondary" href="/app/cold-calls/import/${id}">${L(lang, "رجوع للمعاينة", "Back to preview")}</a>
+  </form>
+</section>`;
+}
+
+module.exports = { sheetsPage, importForm, planPage, sheetPage, importChanged, reviewPage, doNotContactPage, statusLabel };

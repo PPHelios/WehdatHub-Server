@@ -22,6 +22,8 @@
  "/catalogue/updates/:id": "web-only: smart catalogue updates",
  "/cold-calls": "api:/cold-calls/sheets",
  "/cold-calls/:id": "api:/cold-calls/sheets/:id/rows",
+ "/cold-calls/:id/review": "api:/cold-calls/sheets/:id/removals",
+ "/cold-calls/do-not-contact": "api:/cold-calls/do-not-contact",
  "/cold-calls/import": "api:/cold-calls/import",
  "/cold-calls/import/:id": "api:/cold-calls/import/:id/apply",
  "/cold-calls/stream": "web-only: live SSE stream",

@@ -63,6 +63,11 @@ async function startRun(pool, actor, sheetId, campaignName) {
        VALUES ($1, $2, $3, $4) RETURNING *`,
       [actor.agency_id, sheetId, campaign.id, actor.id]
     );
+    // No-answer retries count per run.
+    await db.query(
+      "UPDATE cold_call_rows SET no_answer_count = 0 WHERE agency_id = $1 AND sheet_id = $2 AND no_answer_count > 0",
+      [actor.agency_id, sheetId]
+    );
     await Audit.recordStrict(db, {
       agencyId: actor.agency_id, brokerId: actor.id, action: "cold_call_run_started",
       targetType: "cold_call_run", targetId: run.id, payload: { sheetId }
@@ -106,14 +111,15 @@ async function closeRun(pool, actor, sheetId, runId) {
   return run ? { run } : { error: "not_found" };
 }
 
-async function recordEvent(db, actor, row, kind, now, phoneSlot = null) {
+/** Records an outcome on the sheet's open run, or on `runId` (a callback's original run, even if closed). */
+async function recordEvent(db, actor, row, kind, now, phoneSlot = null, runId = null) {
   await db.query(
     `INSERT INTO cold_call_run_events (agency_id, run_id, row_id, broker_id, kind, occurred_at, phone_slot)
      SELECT agency_id, id, $3, $4, $5, $6, $7
        FROM cold_call_runs
-      WHERE agency_id = $1 AND sheet_id = $2 AND closed_at IS NULL
+      WHERE agency_id = $1 AND sheet_id = $2 AND (CASE WHEN $8::uuid IS NULL THEN closed_at IS NULL ELSE id = $8::uuid END)
       FOR SHARE`,
-    [actor.agency_id, row.sheet_id, row.id, actor.id, kind, now.toISOString(), phoneSlot]
+    [actor.agency_id, row.sheet_id, row.id, actor.id, kind, now.toISOString(), phoneSlot, runId]
   );
 }
 

@@ -201,11 +201,17 @@ function register(web, { pool, page, assets }) {
       const prefill = await require("../../services/coldCalls").unitPrefillForRow(pool, req.session.broker, String(req.query.ccRow), {
         includeNotes: req.query.ccNotes !== "0"
       });
+      // The row's unit was already saved (a lost answer, another device): open it instead of a second one.
+      if (prefill?.listingCode) return res.redirect(303, `/app/units/${encodeURIComponent(prefill.listingCode)}`);
       if (prefill) {
         values.cc_row = prefill.rowId;
         if (prefill.ownerPhone) values.owner_phone = prefill.ownerPhone;
         if (prefill.ownerName) values.owner_name = prefill.ownerName;
         if (prefill.compound) values.compound = prefill.compound;
+        // From the sheet; the normal unit form still validates every field.
+        for (const k of ["property_type", "area_value", "bedrooms", "price_value", "currency"]) {
+          if (prefill.unitFields?.[k] != null) values[k] = String(prefill.unitFields[k]);
+        }
         if (prefill.notes) values.describe = prefill.notes;
       }
     } else if (req.query.ownerId) {
@@ -459,6 +465,10 @@ function register(web, { pool, page, assets }) {
     if (repeat) {
       Supabase.deleteStorageFiles(photos.urls).catch(Swallow.logged(pool, "unitForm.cleanupPhotos"));
       return res.redirect(303, repeat.code ? `/app/units/${encodeURIComponent(repeat.code)}?saved=1` : "/app/units");
+    }
+    if (result.rowCollected) {
+      Supabase.deleteStorageFiles(photos.urls).catch(Swallow.logged(pool, "unitForm.cleanupPhotos"));
+      return res.redirect(303, `/app/units/${encodeURIComponent(result.rowCollected)}?saved=1`);
     }
     if (result.limit) {
       Supabase.deleteStorageFiles(photos.urls).catch(Swallow.logged(pool, "unitForm.cleanupPhotos"));

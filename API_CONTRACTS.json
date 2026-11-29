@@ -725,6 +725,7 @@
       "rowToDraft": ["input"],
       "emptyRequired": ["rows"],
       "money": ["v"],
+      "numberNote": ["v"],
       "propertyType": ["v"],
       "finishing": ["v"],
       "furnishing": ["v"],
@@ -2049,6 +2050,11 @@
       "add": ["pool", "actor", "params"],
       "remove": ["pool", "actor", "id"],
       "fulfil": ["pool", "actor", "id"]
+    },
+    "services/coldCallRemovals.js": {
+      "requestRemoval": ["pool", "actor", "rowId", "params"],
+      "listRemovals": ["pool", "actor", "sheetId", "params"],
+      "decideRemoval": ["pool", "actor", "requestId", "approve"]
     },
     "services/commissions.js": {
       "getTerms": ["db", "actor", "projectId"],
@@ -3398,9 +3404,11 @@
     "domain/coldCallImport.js": {
       "COLUMNS": "Array",
       "KEYS": "Array",
+      "UNIT_KEYS": "Array",
       "columnFor": ["header"],
       "rowToColdCall": ["cells"],
-      "scrubNotesForUnit": ["notes", "params"]
+      "unitFieldsOf": ["cells"],
+      "propertySummary": ["fields", "compound", "lang"]
     },
     "lib/liveEvents.js": {
       "CHANNEL": "String",
@@ -3421,7 +3429,7 @@
       "listRuns": ["pool", "actor", "sheetId"],
       "startRun": ["pool", "actor", "sheetId", "campaignName"],
       "closeRun": ["pool", "actor", "sheetId", "runId"],
-      "recordEvent": ["db", "actor", "row", "kind", "now", "phoneSlot"]
+      "recordEvent": ["db", "actor", "row", "kind", "now", "phoneSlot", "runId"]
     },
     "services/coldCallScope.js": {
       "dataEntryManageOn": ["db", "agencyId"],
@@ -3448,6 +3456,12 @@
       "assignSheet": ["pool", "actor", "sheetId", "assigneeId", "expectedVersion", "params"],
       "assignRow": ["pool", "actor", "rowId", "assigneeId", "expectedVersion", "params"],
       "updateRowStatus": ["pool", "actor", "rowId", "params", "params"],
+      "undoLastMark": ["pool", "actor", "rowId", "params"],
+      "unblockNumbers": ["pool", "actor", "rowId", "params"],
+      "listDoNotContact": ["pool", "actor", "params"],
+      "callSlotSql": ["r"],
+      "publishSheet": ["pool", "agencyId", "sheetId"],
+      "importErrorCode": ["err"],
       "updateRowNotes": ["pool", "actor", "rowId", "params", "params"],
       "convertRowToLead": ["pool", "actor", "rowId", "params", "params"],
       "convertRowToOwner": ["pool", "actor", "rowId", "params", "params"],
@@ -3461,6 +3475,9 @@
       "importForm": ["params"],
       "planPage": ["params"],
       "sheetPage": ["params"],
+      "importChanged": ["params"],
+      "reviewPage": ["params"],
+      "doNotContactPage": ["params"],
       "statusLabel": ["st", "lang"]
     }
   },

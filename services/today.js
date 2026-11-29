@@ -103,13 +103,17 @@ async function unitCheckOn(pool, agencyId) {
 /** Cold call rows with status = call_back due today or overdue, assigned to the viewer. */
 async function coldCallCallbacksFor(pool, viewer, now) {
   const dayEnd = Stages.cairoDayAt(now, 1, 0);
+  const { callSlotSql } = require("./coldCalls");
+  // Only callbacks with a number still worth dialling; show that number.
   const { rows } = await pool.query(
-    `SELECT r.id, r.sheet_id, s.title AS sheet_title, r.name, r.phone_e164, r.callback_at, r.version
+    `SELECT * FROM (SELECT r.id, r.sheet_id, s.title AS sheet_title, r.name, r.callback_at, r.version,
+            CASE ${callSlotSql("r")} WHEN 1 THEN r.phone_e164 WHEN 2 THEN r.phone2_e164 END AS phone_e164
        FROM cold_call_rows r
        JOIN cold_call_sheets s ON s.id = r.sheet_id AND s.agency_id = r.agency_id
       WHERE r.agency_id = $1 AND r.assigned_broker_id = $2 AND r.status = 'call_back'
-        AND r.callback_at IS NOT NULL AND r.callback_at < $3 AND s.status = 'active'
-      ORDER BY r.callback_at ASC
+        AND r.callback_at IS NOT NULL AND r.callback_at < $3 AND s.status = 'active') due
+      WHERE phone_e164 IS NOT NULL
+      ORDER BY callback_at ASC
       LIMIT 20`,
     [viewer.agency_id, viewer.id, dayEnd.toISOString()]
   );

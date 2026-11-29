@@ -476,6 +476,10 @@ function register(api, { pool }) {
       Supabase.deleteStorageFiles(photos.urls).catch(() => {});
       return res.status(201).json(await repeatBody(pool, broker, repeat.code));
     }
+    if (result.rowCollected) {
+      Supabase.deleteStorageFiles(photos.urls).catch(() => {});
+      return res.status(201).json(await repeatBody(pool, broker, result.rowCollected));
+    }
     if (!result.listing) {
       Supabase.deleteStorageFiles(photos.urls).catch(() => {});
       if (result.limit) return res.status(403).json({ error: "plan_limit", message: Plans.unitLimitText(result.limit, lang) });

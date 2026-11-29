@@ -6,8 +6,8 @@
   if (!form || typeof ZipRead === "undefined" || typeof XlsxRead === "undefined" || typeof DecompressionStream === "undefined") return;
   var ar = document.documentElement.lang === "ar";
   var TEXT = ar
-    ? { reading: "قراءة الملف", sending: "إرسال الصفوف", checking: "مراجعة الأرقام", tab: "تاب", of: "من", rows: "صف", fail: "مقدرناش نقرأ الملف. جرب تحفظه تاني كـ .xlsx.", net: "حصلت مشكلة في الاتصال. جرب تاني.", xls: "احفظ الملف كـ .xlsx أو .csv وارفعه تاني.", big: "الملف كبير: قلل الصفوف عن 5,000 صف في المرة." }
-    : { reading: "Reading the file", sending: "Sending the rows", checking: "Checking phone numbers", tab: "Tab", of: "of", rows: "rows", fail: "Could not read the file. Try saving it again as .xlsx.", net: "A connection problem. Try again.", xls: "Save the file as .xlsx or .csv and try again.", big: "File too large: keep under 5,000 rows per batch." };
+    ? { reading: "قراءة الملف", sending: "إرسال الصفوف", checking: "مراجعة الأرقام", tab: "تاب", of: "من", rows: "صف", fail: "مقدرناش نقرأ الملف. جرب تحفظه تاني كـ .xlsx.", net: "حصلت مشكلة في الاتصال. جرب تاني.", xls: "احفظ الملف كـ .xlsx أو .csv وارفعه تاني.", big: "الملف كبير: الحد 5,000 صف و 5 ميجا للملف. قسّمه لأكتر من ملف." }
+    : { reading: "Reading the file", sending: "Sending the rows", checking: "Checking phone numbers", tab: "Tab", of: "of", rows: "rows", fail: "Could not read the file. Try saving it again as .xlsx.", net: "A connection problem. Try again.", xls: "Save the file as .xlsx or .csv and try again.", big: "File too large: the limit is 5,000 rows and 5 MB per file. Split it into smaller files." };
 
   var status = form.querySelector("[data-pg-status]");
   var button = form.querySelector("button[type=submit]");
@@ -82,6 +82,13 @@
     if (file && /\.xls$/i.test(file.name)) {
       ev.preventDefault();
       say(TEXT.xls, true);
+      return;
+    }
+    // A form may cap the file size (cold-call sheets: the same 5 MB the app and the plain upload enforce).
+    var maxMb = Number(form.getAttribute("data-max-mb")) || 0;
+    if (file && maxMb && file.size > maxMb * 1024 * 1024) {
+      ev.preventDefault();
+      say(TEXT.big, true);
       return;
     }
     if (!file || !/\.xlsx$/i.test(file.name)) return;

@@ -234,7 +234,8 @@ async function syncFromListing(db, broker, listing, { ccRowId = null } = {}) {
               version = version + 1,
               updated_at = now()
         WHERE agency_id = $1
-          AND (($6::boolean AND status = 'need_unit' AND converted_owner_id = $2)
+          AND (($6::boolean AND status = 'need_unit' AND converted_owner_id = $2
+                AND (SELECT count(*) FROM cold_call_rows x WHERE x.agency_id = $1 AND x.converted_owner_id = $2 AND x.status = 'need_unit') = 1)
                OR ($5::uuid IS NOT NULL AND id = $5::uuid AND status <> 'unit_collected'))
         RETURNING id, sheet_id`,
       [listing.agency_id, owner.id, listing.id, broker?.id || null, validCcRow, !ccRowId]
@@ -345,6 +346,12 @@ async function getFor(pool, viewer, ownerId) {
 }
 
 /** Pages of profiles this person may see, newest first. */
+/** SQL (alias r, owner alias o): a call row of this owner still waiting for its unit, that the viewer may act on. */
+function pendingRowSql(viewer, me) {
+  const scope = seesAllOwners(viewer) ? "" : ` AND (r.assigned_broker_id = '${me}'::uuid OR r.converted_by = '${me}'::uuid)`;
+  return `r.agency_id = o.agency_id AND r.converted_owner_id = o.id AND r.status = 'need_unit'${scope}`;
+}
+
 async function listFor(pool, viewer, { q = "", limit = 50, offset = 0, onlyPrivate = false, coldCallUnitless = false } = {}) {
   if (isDataEntry(viewer) && !(await dataEntryOwnersOn(pool, viewer.agency_id))) return { rows: [], more: false };
   const term = String(q || "").trim();
@@ -356,8 +363,8 @@ async function listFor(pool, viewer, { q = "", limit = 50, offset = 0, onlyPriva
   let visibilityClause;
   if (coldCallUnitless) {
     const nonVipGuard = isAgencyOwner(viewer) ? "" : " AND o.is_private IS NOT TRUE";
-    const ownerScope = seesAllOwners(viewer) ? "" : ` AND o.created_by = '${me}'::uuid`;
-    visibilityClause = `o.source = 'cold_call'${nonVipGuard}${ownerScope} AND NOT EXISTS (SELECT 1 FROM listings u WHERE ${Vis.allUnits()} AND u.owner_id = o.id AND u.agency_id = o.agency_id)`;
+    // Owners with a call row still waiting for its unit: new or existing owners, with or without other listings.
+    visibilityClause = `EXISTS (SELECT 1 FROM cold_call_rows r WHERE ${pendingRowSql(viewer, me)})${nonVipGuard}`;
   } else {
     const unitlessClause = seesAllOwners(viewer)
       ? `OR NOT EXISTS (SELECT 1 FROM listings u WHERE ${Vis.allUnits()} AND u.owner_id = o.id AND u.agency_id = o.agency_id)`
@@ -365,8 +372,14 @@ async function listFor(pool, viewer, { q = "", limit = 50, offset = 0, onlyPriva
     visibilityClause = `((SELECT count(*) FROM listings u WHERE u.owner_id = o.id AND u.agency_id = o.agency_id AND ${Vis.units("u")}${brokerSees(viewer, scopeAll)}) > 0 ${unitlessClause})`;
   }
 
+  // Each pending row gets its own Create unit (one listing per row).
+  const pendingSel = coldCallUnitless
+    ? `, (SELECT json_agg(json_build_object('rowId', r.id, 'sheetId', r.sheet_id, 'sheetTitle', s.title, 'compound', r.area_or_compound, 'unitFields', r.unit_fields) ORDER BY r.converted_at)
+          FROM cold_call_rows r JOIN cold_call_sheets s ON s.agency_id = r.agency_id AND s.id = r.sheet_id
+         WHERE ${pendingRowSql(viewer, me)}) AS pending_rows`
+    : "";
   const { rows } = await pool.query(
-    `SELECT o.*, (SELECT count(*)::int FROM listings u WHERE u.owner_id = o.id AND u.agency_id = o.agency_id AND ${Vis.units("u")}${brokerSees(viewer, scopeAll)}) AS unit_count
+    `SELECT o.*, (SELECT count(*)::int FROM listings u WHERE u.owner_id = o.id AND u.agency_id = o.agency_id AND ${Vis.units("u")}${brokerSees(viewer, scopeAll)}) AS unit_count${pendingSel}
        FROM unit_owners o
       WHERE o.agency_id = $1 AND ${Vis.owners("o")}${privateOnly}
         AND (CASE WHEN $2::text = '' THEN true ELSE (o.name ILIKE '%' || $2 || '%' OR upper(o.code) = upper($2) OR ($3::text IS NOT NULL AND o.phones @> ARRAY[$3]::text[])) END)

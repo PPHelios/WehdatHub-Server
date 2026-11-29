@@ -398,12 +398,14 @@ async function nudgeLinkSilence(pool, { now = new Date(), limit = BATCH } = {}) 
 
 /** Scheduled pass for Cold Call callbacks due at or before `now` (FOR UPDATE SKIP LOCKED, away-broker escalation). */
 async function coldCallCallbackSweep(pool, { now = new Date(), limit = BATCH } = {}) {
+  const { callSlotSql } = require("./coldCalls");
   const claimed = await withTransaction(pool, async (client) => {
     const { rows } = await client.query(
       `SELECT r.id FROM cold_call_rows r
          JOIN cold_call_sheets s ON s.id = r.sheet_id AND s.agency_id = r.agency_id
         WHERE r.status = 'call_back' AND r.assigned_broker_id IS NOT NULL AND s.status = 'active'
           AND r.callback_at IS NOT NULL AND r.callback_at <= $1 AND r.callback_reminded_at IS NULL
+          AND ${callSlotSql("r")} IS NOT NULL
         ORDER BY r.callback_at, r.id LIMIT $2 FOR UPDATE OF r SKIP LOCKED`,
       [now.toISOString(), limit]
     );

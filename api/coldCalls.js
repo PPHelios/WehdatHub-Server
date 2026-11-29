@@ -3,6 +3,7 @@
 
 const ColdCalls = require("../services/coldCalls");
 const ColdCallRuns = require("../services/coldCallRuns");
+const Removals = require("../services/coldCallRemovals");
 const Authz = require("../lib/authz");
 const ErrorText = require("../lib/errorText");
 const Segments = require("../domain/segments");
@@ -27,7 +28,10 @@ const ERRORS = {
   cold_call_no_phones: 422,
   cold_call_invalid_callback: 422,
   cold_call_already_converted: 409,
-  cold_call_existing_lead: 409
+  cold_call_existing_lead: 409,
+  cold_call_not_callable: 409,
+  cold_call_import_changed: 409,
+  cold_call_do_not_contact: 409
 };
 
 function register(api, { pool }) {
@@ -57,8 +61,8 @@ function register(api, { pool }) {
     try {
       table = await Sheets.readTable(file?.buffer, { matcher: ColdCallImport.columnFor, minColumns: 1, noHeader: "No phone column" });
       if (!table.mapped.includes("phone") && !table.mapped.includes("phone2")) throw new Error("No phone column");
-    } catch {
-      const error = "cold_call_file_unreadable";
+    } catch (err) {
+      const error = ColdCalls.importErrorCode(err);
       return res.status(422).json({ error, message: ErrorText.ofOrGeneric(error, broker.preferred_lang) });
     }
     const plan = await ColdCalls.planSheet(pool, broker, table, { title: req.body?.title, sourceLabel: req.body?.sourceLabel });
@@ -70,9 +74,9 @@ function register(api, { pool }) {
 
   api.post("/cold-calls/import/:id/apply", async (req, res) => {
     const { broker } = req.session;
-    const out = await ColdCalls.createSheet(pool, broker, null, { importId: req.params.id, unassigned: req.body?.unassigned === true });
+    const out = await ColdCalls.createSheet(pool, broker, null, { importId: req.params.id, unassigned: req.body?.unassigned === true, acceptChanges: req.body?.acceptChanges === true });
     return out.error
-      ? res.status(ERRORS[out.error] || 422).json({ error: out.error, message: ErrorText.ofOrGeneric(out.error, broker.preferred_lang) })
+      ? res.status(ERRORS[out.error] || 422).json({ error: out.error, message: ErrorText.ofOrGeneric(out.error, broker.preferred_lang), ...(out.excluded ? { excluded: out.excluded } : {}) })
       : res.json({ sheet: out.sheet });
   });
 
@@ -124,9 +128,55 @@ function register(api, { pool }) {
       status: req.body?.status,
       notes: req.body?.notes,
       callbackAt: req.body?.callbackAt,
+      phoneSlot: req.body?.phoneSlot,
       version: req.body?.version
     });
     if (out.conflict) return res.status(409).json({ error: out.error || "conflict", row: out.row });
+    if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
+    return res.json(out);
+  });
+
+  api.post("/cold-calls/rows/:id/undo", async (req, res) => {
+    const out = await ColdCalls.undoLastMark(pool, req.session.broker, req.params.id, { version: req.body?.version });
+    if (out.conflict) return res.status(409).json({ error: "conflict", row: out.row });
+    if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
+    return res.json(out);
+  });
+
+  api.post("/cold-calls/rows/:id/removal", async (req, res) => {
+    const out = await Removals.requestRemoval(pool, req.session.broker, req.params.id, { phoneSlot: req.body?.phoneSlot, reason: req.body?.reason });
+    if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
+    return res.json(out);
+  });
+
+  api.get("/cold-calls/sheets/:id/removals", async (req, res) => {
+    const out = await Removals.listRemovals(pool, req.session.broker, req.params.id, { runId: req.query.runId || null });
+    if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
+    return res.json(out);
+  });
+
+  api.post("/cold-calls/removals/:id/:decision", async (req, res) => {
+    if (!["approve", "reject"].includes(req.params.decision)) return res.status(404).json({ error: "not_found" });
+    const out = await Removals.decideRemoval(pool, req.session.broker, req.params.id, req.params.decision === "approve");
+    if (out.conflict) return res.status(409).json({ error: "conflict" });
+    if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
+    return res.json(out);
+  });
+
+  api.get("/cold-calls/do-not-contact", async (req, res) => {
+    const out = await ColdCalls.listDoNotContact(pool, req.session.broker, { q: String(req.query.q || "").slice(0, 20), offset: req.query.offset });
+    if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
+    return res.json(out);
+  });
+
+  api.post("/cold-calls/do-not-contact/remove", async (req, res) => {
+    const out = await ColdCalls.unblockNumbers(pool, req.session.broker, null, { phone: String(req.body?.phone || "") });
+    if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
+    return res.json({ ok: true });
+  });
+
+  api.post("/cold-calls/rows/:id/unblock", async (req, res) => {
+    const out = await ColdCalls.unblockNumbers(pool, req.session.broker, req.params.id);
     if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
     return res.json(out);
   });

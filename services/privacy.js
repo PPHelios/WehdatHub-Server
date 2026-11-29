@@ -144,6 +144,8 @@ async function eraseInTx(client, agencyId, lead, { byBrokerId = null, now = new 
       "DELETE FROM cold_call_rows WHERE agency_id = $1 AND (phone_e164 = ANY($2::text[]) OR phone2_e164 = ANY($2::text[]))",
       [agencyId, phones]
     );
+    // Erased numbers stay blocked from imports by lead_erasures, so the plain-text entry can go.
+    await client.query("DELETE FROM cold_call_do_not_contact WHERE agency_id = $1 AND phone_e164 = ANY($2::text[])", [agencyId, phones]);
   }
   await client.query("DELETE FROM leads WHERE " + Vis.allLeads() + " AND id = $1 AND agency_id = $2", [lead.id, agencyId]);
 }

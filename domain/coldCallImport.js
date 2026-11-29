@@ -4,6 +4,10 @@
 const Phone = require("./phone");
 const LeadImport = require("./leadImport");
 const { normalizeSearch } = require("./searchText");
+const SheetImport = require("./sheetImport");
+
+/** Property columns a cold-call sheet may carry, read with the inventory import's own rules. */
+const UNIT_KEYS = ["property_type", "area_value", "bedrooms", "price_value"];
 
 const COLUMNS = [
   ["phone2", /^(phone 2|second phone|other phone|mobile 2|phone2|رقم تاني|رقم تان|رقم اخر|تليفون 2|موبايل 2|رقم 2|الرقم التاني)$/],
@@ -19,44 +23,6 @@ const EMPTY = new Set(["", "-", "—", "n/a", "na", "null", "none", "لا يوج
 const isEmpty = (v) => v === null || v === undefined || EMPTY.has(String(v).trim().toLowerCase());
 const text = (v, max) => (isEmpty(v) ? null : String(v).replace(/\s+/g, " ").trim().slice(0, max));
 
-const ARABIC_DIGITS = { "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4", "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9", "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4", "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9" };
-const toAsciiDigits = (s) => String(s || "").replace(/[٠-٩۰-۹]/g, (ch) => ARABIC_DIGITS[ch] || ch);
-const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/**
- * Strips mobile numbers (including Arabic-Indic digits) and the contact's name from call notes
- * before prefilling Add Unit's description box so PII never leaks into unit descriptions.
- */
-function scrubNotesForUnit(notes, { name = null, names = [], phones = [] } = {}) {
-  if (isEmpty(notes)) return null;
-  let out = toAsciiDigits(String(notes));
-
-  // Strip Egyptian mobile numbers (+201..., 201..., 01...) with optional spaces/dashes
-  out = out.replace(/(?:\+?20|0020)?[\s\-().]*0?1[0125](?:[\s\-().]*\d){8}/g, " ");
-
-  // Strip any other explicit phone numbers passed in (local or E.164)
-  for (const ph of phones || []) {
-    const d = toAsciiDigits(ph).replace(/\D/g, "");
-    if (d.length < 7) continue;
-    const variants = [d];
-    if (d.startsWith("20") && d.length >= 11) variants.push(`0${d.slice(2)}`);
-    for (const v of variants) {
-      const pattern = v.split("").map(escapeRe).join("[\\s\\-().]*");
-      out = out.replace(new RegExp(`\\+?${pattern}`, "g"), " ");
-    }
-  }
-
-  // Strip contact names (whole phrase)
-  for (const rawName of [name, ...(names || [])]) {
-    const cleanName = text(rawName, 120);
-    if (cleanName && cleanName.length >= 2) {
-      out = out.replace(new RegExp(escapeRe(cleanName), "gi"), " ");
-    }
-  }
-
-  out = out.replace(/\s+/g, " ").trim();
-  return out ? out.slice(0, 1000) : null;
-}
 
 /** Header text → cold call column key (or null). */
 function columnFor(header) {
@@ -65,7 +31,34 @@ function columnFor(header) {
   for (const [key, re] of COLUMNS) if (re.test(h)) return key;
   const fallback = LeadImport.columnFor(header);
   if (fallback === "location") return "area_or_compound";
-  return fallback && KEYS.includes(fallback) ? fallback : null;
+  if (fallback && KEYS.includes(fallback)) return fallback;
+  const unit = SheetImport.columnFor(header);
+  return UNIT_KEYS.includes(unit) ? unit : null;
+}
+
+/** A plain number from a cell, or null when missing or ambiguous (a range like "3-4"). */
+function sureNumber(v) {
+  const { n, note } = SheetImport.numberNote(v);
+  return n != null && !note ? n : null;
+}
+
+/** Property details from one row: only fields read with confidence; anything unclear stays out. */
+function unitFieldsOf(cells = {}) {
+  const out = {};
+  const type = SheetImport.propertyType(cells.property_type);
+  if (type) out.property_type = type;
+  const area = sureNumber(cells.area_value);
+  if (area > 0 && area < 100000) out.area_value = area;
+  const beds = sureNumber(cells.bedrooms);
+  if (Number.isInteger(beds) && beds >= 0 && beds <= 20) out.bedrooms = beds;
+  const raw = SheetImport.isEmpty(cells.price_value) ? "" : String(cells.price_value);
+  const currency = /(\$|usd|dollar|دولار)/i.test(raw) ? "USD" : /(€|\beur\b|euro|يورو)/i.test(raw) ? "EUR" : null;
+  const price = SheetImport.money(currency ? raw.replace(/\$|€|usd|eur(o)?|dollars?|دولار|يورو/gi, "").trim() : cells.price_value);
+  if (price) {
+    out.price_value = price;
+    if (currency) out.currency = currency;
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 /**
@@ -91,9 +84,28 @@ function rowToColdCall(cells = {}) {
     areaOrCompound: area,
     notes,
     assigned,
+    unitFields: unitFieldsOf(cells),
     errors,
     warnings
   };
 }
 
-module.exports = { COLUMNS, KEYS, columnFor, rowToColdCall, scrubNotesForUnit };
+/**
+ * A short property line for a new unit's description, from the structured fields and compound only.
+ * Never names, phones or call notes: those stay in the owner fields and on the call row.
+ */
+function propertySummary(fields, compound, lang = "ar") {
+  const f = fields || {};
+  const en = lang === "en";
+  const Describe = require("./describe");
+  const parts = [
+    f.property_type ? Describe.typeLabel(f, lang) : null,
+    f.area_value ? `${f.area_value} ${en ? "m²" : "م²"}` : null,
+    f.bedrooms != null ? (en ? `${f.bedrooms} bedrooms` : `${f.bedrooms} غرف`) : null,
+    f.price_value ? `${Number(f.price_value).toLocaleString("en")} ${f.currency || (en ? "EGP" : "جنيه")}` : null,
+    compound ? (en ? `in ${compound}` : `في ${compound}`) : null
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
+}
+
+module.exports = { COLUMNS, KEYS, UNIT_KEYS, columnFor, rowToColdCall, unitFieldsOf, propertySummary };
