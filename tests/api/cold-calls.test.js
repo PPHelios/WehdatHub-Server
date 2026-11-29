@@ -79,10 +79,15 @@ test("API cold-calls list, rows, status 409 conflict with bilingual message, and
   const conv = await request(h.app.app)
     .post(`/api/v1/cold-calls/rows/${row.id}/convert`)
     .set("Authorization", `Bearer ${brTok}`)
-    .send({ version: okSt.body.row.version });
+    .send({ version: okSt.body.row.version, kind: "tenant", requestCriteria: { type: "apartment", budget: "25000" } });
   expect(conv.status).toBe(200);
   expect(conv.body.outcome).toBe("converted");
   expect(conv.body.lead.ref).toMatch(/^L-\d{4,}$/);
+  const saved = await h.query("SELECT filters, broker_id FROM saved_searches WHERE lead_id = $1", [conv.body.lead.id]);
+  expect(saved).toEqual([expect.objectContaining({
+    broker_id: broker.id,
+    filters: expect.objectContaining({ listing_type: "rent", price_max: 25000, property_types: ["apartment"] })
+  })]);
 });
 
 test("data_entry accesses /api/v1/cold-calls while staying 403 on /api/v1/leads, and owner toggles switch via /api/v1/settings", async () => {

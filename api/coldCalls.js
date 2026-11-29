@@ -74,6 +74,8 @@ function register(api, { pool }) {
     const out = await ColdCalls.convertRowToLead(pool, req.session.broker, req.params.id, {
       name: req.body?.name,
       notes: req.body?.notes,
+      kind: req.body?.kind,
+      requestCriteria: req.body?.requestCriteria,
       route: req.body?.route,
       version: req.body?.version
     });

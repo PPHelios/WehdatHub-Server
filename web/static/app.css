@@ -2804,3 +2804,10 @@ main:has(.leadcard .pick:checked) { padding-block-end: 130px; }
   .calendar-time { flex: none; }
   .calendar-time ~ .chip { white-space: normal; }
 }
+
+.request-rent-budget { display: none; }
+#lead-form:has(input[name="kind"][value="tenant"]:checked) .request-sale-budget,
+[data-request-form]:has(option[value="tenant"]:checked) .request-sale-budget,
+#lead-form:has(input[name="kind"]:is([value="seller"], [value="landlord"]):checked) .lead-request-fields { display: none; }
+#lead-form:has(input[name="kind"][value="tenant"]:checked) .request-rent-budget,
+[data-request-form]:has(option[value="tenant"]:checked) .request-rent-budget { display: inline; }

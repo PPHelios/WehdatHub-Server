@@ -1,6 +1,8 @@
 // web/views/coldCalls.js — HTML views for Cold Calling sheets, browser-grid import preview, and 1-tap calling.
 "use strict";
 
+const { requestFields } = require("./leads");
+
 const Phone = require("../../domain/phone");
 const ColdCallImport = require("../../domain/coldCallImport");
 const { html, raw, phoneLtr } = require("../html");
@@ -83,7 +85,7 @@ ${canApply
   : html`<p class="card">${L(lang, "مفيش أرقام جاهزة للحفظ.", "No rows ready to import.")} <a href="/app/cold-calls/import">${L(lang, "رجوع", "Back")}</a></p>`}`;
 }
 
-function sheetPage({ sheet, rows, counts, status, offset = 0, more = false, brokers, canRoundRobin, isDataEntry, lang, csrf, assets }) {
+function sheetPage({ sheet, rows, counts, status, offset = 0, more = false, brokers, canRoundRobin, isDataEntry, lang, csrf, assets, requestWarning }) {
   const tabs = ["all", "unworked", "call_back", "no_answer", "not_interested", "wrong_number", "existing_lead", "converted"];
   const pageUrl = (nextOffset) => {
     const q = new URLSearchParams();
@@ -97,7 +99,7 @@ function sheetPage({ sheet, rows, counts, status, offset = 0, more = false, brok
     <div><h1>📞 ${sheet.title}</h1><p class="muted small">${sheet.source_label}</p></div>
     <a class="btn secondary small" href="/app/cold-calls">${L(lang, "كل الشيتات", "All sheets")}</a>
   </div>
-  <p class="card notice warn" data-cc-notice hidden role="status"></p>
+  <p class="card notice warn" data-cc-notice${requestWarning ? "" : raw(" hidden")} role="status">${requestWarning ? L(lang, "الليد اتحفظ، لكن الطلب متحفظش.", "Lead saved, but the client request could not be saved.") : ""}</p>
   ${sheet.canManage ? html`<form method="post" action="/app/cold-calls/${sheet.id}/assign" class="card row" data-cc-ajax>
     <input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${sheet.version}">
     <label class="grow">${L(lang, "توزيع الشيت على", "Assign sheet to")}<select name="assignee_id"><option value="">${L(lang, "بدون توزيع", "Unassigned")}</option>${brokers.map((b) => html`<option value="${b.id}">${b.name}</option>`)}</select></label>
@@ -124,11 +126,16 @@ function sheetPage({ sheet, rows, counts, status, offset = 0, more = false, brok
             <button type="submit" name="status" value="not_interested" class="secondary small">${statusLabel("not_interested", lang)}</button>
             <button type="submit" name="status" value="wrong_number" class="secondary small">${statusLabel("wrong_number", lang)}</button>
           </form>
-          <form method="post" action="/app/cold-calls/rows/${r.id}/convert" class="row" data-cc-ajax>
+          <details class="fgroup"><summary>➕ ${L(lang, "أضف كليد", "Add as lead")}</summary>
+          <form method="post" action="/app/cold-calls/rows/${r.id}/convert" class="stack" data-cc-ajax data-request-form>
             <input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${r.version}">
+            <label>${L(lang, "الاسم", "Name")}<input name="name" maxlength="60" value="${r.name || ""}"></label>
+            <label>${L(lang, "نوع الليد", "Lead type")}<select name="kind"><option value="buyer">${L(lang, "مشتري", "Buyer")}</option><option value="tenant">${L(lang, "مستأجر", "Tenant")}</option></select></label>
+            <label>${L(lang, "ملاحظات (داخلية)", "Notes (internal)")}<textarea name="notes" maxlength="1000">${r.notes || ""}</textarea></label>
+            ${requestFields(lang)}
             ${!isDataEntry && canRoundRobin ? html`<label class="small"><input type="checkbox" name="route" value="round_robin"> ${L(lang, "بالدور", "Round-robin")}</label>` : ""}
             <button type="submit" class="small">➕ ${L(lang, "أضف كليد", "Add as lead")}</button>
-          </form>` : ""}
+          </form></details>` : ""}
       </div>
       ${r.canWork && !terminal ? html`<details class="small"><summary>🗓️ ${statusLabel("call_back", lang)}</summary>
         <form method="post" action="/app/cold-calls/rows/${r.id}/status" class="row" data-cc-ajax>

@@ -9,6 +9,7 @@
 "use strict";
 
 const Search = require("./search");
+const Fx = require("./fx");
 const Notifications = require("../lib/notifications");
 const Card = require("../domain/leadCard");
 const Describe = require("../domain/describe");
@@ -134,9 +135,10 @@ async function sweep(pool, { now = new Date(), watermark = {}, dailyCap = DAILY_
       [agencyId]
     );
     counts.requests += requests.length;
+    const fx = requests.length ? await Fx.loadRates(pool, agencyId) : {};
     for (const r of requests) {
       const filters = SearchLink.sanitizeFilters(r.filters);
-      const { sql, params } = Search.buildSearchQuery(agencyId, { filters }, { onlyIds: ids, limit: BATCH });
+      const { sql, params } = Search.buildSearchQuery(agencyId, { filters }, { onlyIds: ids, limit: BATCH, fx });
       const { rows: fits } = await pool.query(sql, params);
       if (!fits.length) continue;
       const { rows: fresh } = await pool.query(
@@ -183,9 +185,10 @@ async function sweep(pool, { now = new Date(), watermark = {}, dailyCap = DAILY_
   for (const [agencyId, ids] of byAgency) {
     const { rows: own } = await pool.query("SELECT id, name, filters, broker_id FROM saved_searches WHERE agency_id = $1 AND alerts_enabled AND lead_id IS NULL", [agencyId]);
     counts.requests += own.length;
+    const fx = own.length ? await Fx.loadRates(pool, agencyId) : {};
     for (const r of own) {
       const filters = SearchLink.sanitizeFilters(r.filters);
-      const { sql, params } = Search.buildSearchQuery(agencyId, { filters }, { onlyIds: ids, limit: BATCH });
+      const { sql, params } = Search.buildSearchQuery(agencyId, { filters }, { onlyIds: ids, limit: BATCH, fx });
       const { rows: fits } = await pool.query(sql, params);
       if (!fits.length) continue;
       const { rows: fresh } = await pool.query(

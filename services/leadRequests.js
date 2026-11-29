@@ -15,6 +15,50 @@ const SearchLink = require("../domain/searchLink");
 const { withTransaction } = require("../lib/db");
 const Vis = require("../lib/visibility");
 
+const { PROPERTY_TYPES } = require("../domain/fieldRules");
+const Stages = require("../domain/leadStages");
+const { normalizeDigits } = require("../lib/text");
+
+function captureFilters(criteria, kind, token) {
+  if (!Stages.WANTS_UNIT.includes(kind)) return {};
+  if (token) {
+    const filters = SearchLink.decodeFilters(token);
+    if (!Q.hasAnyFilter({ filters }) || filters.code) return { error: "request_empty" };
+    return { filters: { ...filters, listing_type: kind === "tenant" ? "rent" : "sale" } };
+  }
+  if (criteria == null) return {};
+  if (typeof criteria !== "object" || Array.isArray(criteria)) return { error: "request_invalid" };
+  const { place: rawPlace = "", type = "", budget: rawBudget = "", currency = "EGP" } = criteria;
+  if (typeof rawPlace !== "string" || !["string", "number"].includes(typeof rawBudget)) return { error: "request_invalid" };
+  const place = rawPlace.trim();
+  const budget = normalizeDigits(String(rawBudget)).trim();
+  if (!place && !type && !budget) return {};
+  if (place.length > 120 ||
+      (type && !PROPERTY_TYPES.includes(type)) ||
+      !["EGP", "USD", "EUR"].includes(currency) ||
+      (budget !== "" && !/^[0-9]{1,12}$/.test(String(budget))) ||
+      (budget !== "" && Number(budget) <= 0)) return { error: "request_invalid" };
+  const filters = SearchLink.filtersFromForm({ place, type, price_max: budget || undefined });
+  if (!Q.hasAnyFilter({ filters })) return { error: "request_invalid" };
+  return { filters: SearchLink.sanitizeFilters({ ...filters, listing_type: kind === "tenant" ? "rent" : "sale", currency: budget ? currency : null }) };
+}
+
+// Prefill only when the compact form can represent the entire extracted search.
+function captureSuggestion(rawFilters, kind, lang) {
+  if (!rawFilters || !Stages.WANTS_UNIT.includes(kind)) return null;
+  const filters = SearchLink.sanitizeFilters(rawFilters);
+  const form = SearchLink.formFromFilters(filters, lang);
+  const criteria = { place: form.place, type: form.type[0] || "", budget: String(form.price_max), currency: filters.currency || "EGP" };
+  const rebuilt = captureFilters(criteria, kind).filters;
+  const expected = {
+    ...filters,
+    property_type_order: filters.property_types.length === 1 ? rebuilt?.property_type_order : filters.property_type_order,
+    listing_type: filters.listing_type || (kind === "tenant" ? "rent" : "sale"),
+    currency: filters.price_max === null ? null : filters.currency || "EGP"
+  };
+  return rebuilt && SearchLink.encodeFilters(rebuilt) === SearchLink.encodeFilters(expected) ? criteria : null;
+}
+
 const MAX_REQUESTS = 3;
 const SHOWN = 5;
 const RECORDED = 200; // matches recorded when a request is saved (more are simply never alerted)
@@ -52,49 +96,67 @@ async function saveRequest(pool, actor, leadKey, rawFilters, { requestId = null,
   const owner = lead.assigned_broker_id || actor.id;
   const found = await currentMatches(pool, actor.agency_id, filters);
 
-  const out = await withTransaction(pool, async (client) => {
-    // One writer per lead, so two taps can't make a fourth request.
-    await client.query("SELECT 1 FROM leads WHERE " + Vis.leads("leads") + " AND id = $1 AND agency_id = $2 FOR UPDATE", [lead.id, actor.agency_id]);
-    let request;
-    if (requestId) {
-      const { rows } = await client.query(
-        `UPDATE saved_searches SET filters = $4::jsonb, name = $5, broker_id = $6, updated_at = $7
-          WHERE id = $1 AND agency_id = $2 AND lead_id = $3 RETURNING id, filters, alerts_enabled, created_at`,
-        [requestId, actor.agency_id, lead.id, JSON.stringify(filters), name, owner, now.toISOString()]
-      );
-      if (!rows[0]) return { error: "not_found" };
-      request = rows[0];
-      // Units that fit the old request but not the new one may alert later if they come to fit; nothing else changes.
-      await client.query("DELETE FROM lead_matches WHERE agency_id = $1 AND search_id = $2 AND status = 'new' AND NOT (listing_id = ANY($3::uuid[]))", [
-        actor.agency_id,
-        request.id,
-        found.ids
-      ]);
-    } else {
-      const { rows: n } = await client.query("SELECT count(*)::int AS n FROM saved_searches WHERE agency_id = $1 AND lead_id = $2 AND fulfilled_at IS NULL", [actor.agency_id, lead.id]);
-      if (n[0].n >= MAX_REQUESTS) return { error: "too_many_requests" };
-      // A broker holds at most 30 open client requests (tied to a lead or not).
-      if ((await require("./savedSearches").alertingCount(client, { agency_id: actor.agency_id, id: owner })) >= require("./savedSearches").MAX_ALERTING) return { error: "too_many_requests_broker" };
-      const { rows } = await client.query(
-        `INSERT INTO saved_searches (agency_id, broker_id, lead_id, name, filters, alerts_enabled, last_run_at, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5::jsonb, true, $6, $6, $6) RETURNING id, filters, alerts_enabled, created_at`,
-        [actor.agency_id, owner, lead.id, name, JSON.stringify(filters), now.toISOString()]
-      );
-      request = rows[0];
-    }
-    if (found.ids.length) {
-      await client.query(
-        `INSERT INTO lead_matches (agency_id, lead_id, search_id, listing_id, status, created_at)
-         SELECT $1, $2, $3, unnest($4::uuid[]), 'new', $5 ON CONFLICT (search_id, listing_id) DO NOTHING`,
-        [actor.agency_id, lead.id, request.id, found.ids, now.toISOString()]
-      );
-    }
-    return { request };
-  });
+  const out = await withTransaction(pool, (client) => writeRequest(client, actor, lead, filters, { requestId, name, owner, found, now }));
   if (out.error) return out;
   // The timeline (and the 10-minute undo of the event itself; the request stays until removed).
   const ev = await Leads.noteRequest(pool, actor, lead.id, filters, { now, requestId: out.request.id });
   return { ok: true, request: { ...out.request, filters }, lead: ev.lead || lead, matches: { total: found.total, rows: found.rows } };
+}
+
+// Used by captureLead within the transaction that created or locked the lead.
+async function saveCapturedRequest(client, actor, lead, filters, now) {
+  const name = Card.requestSummary(filters, "ar").replace(/\s+/g, " ").trim().slice(0, 80) || "طلب";
+  const owner = lead.assigned_broker_id || (Authz.isDataEntry(actor) ? null : actor.id);
+  if (!owner) return { error: "request_forbidden" };
+  const found = await currentMatches(client, actor.agency_id, filters);
+  return writeRequest(client, actor, lead, filters, { name, owner, found, now, dedupe: true });
+}
+
+async function writeRequest(client, actor, lead, filters, { requestId, name, owner, found, now, dedupe }) {
+  // One writer per lead, so two taps can't make a fourth request.
+  await client.query("SELECT 1 FROM leads WHERE " + Vis.leads("leads") + " AND id = $1 AND agency_id = $2 FOR UPDATE", [lead.id, actor.agency_id]);
+  if (dedupe) {
+    const { rows } = await client.query(
+      "SELECT id FROM saved_searches WHERE agency_id = $1 AND lead_id = $2 AND fulfilled_at IS NULL AND filters = $3::jsonb",
+      [actor.agency_id, lead.id, JSON.stringify(filters)]
+    );
+    if (rows[0]) return { request: rows[0], duplicate: true };
+  }
+  let request;
+  if (requestId) {
+    const { rows } = await client.query(
+      `UPDATE saved_searches SET filters = $4::jsonb, name = $5, broker_id = $6, updated_at = $7
+        WHERE id = $1 AND agency_id = $2 AND lead_id = $3 RETURNING id, filters, alerts_enabled, created_at`,
+      [requestId, actor.agency_id, lead.id, JSON.stringify(filters), name, owner, now.toISOString()]
+    );
+    if (!rows[0]) return { error: "not_found" };
+    request = rows[0];
+    // Units that fit the old request but not the new one may alert later if they come to fit; nothing else changes.
+    await client.query("DELETE FROM lead_matches WHERE agency_id = $1 AND search_id = $2 AND status = 'new' AND NOT (listing_id = ANY($3::uuid[]))", [
+      actor.agency_id,
+      request.id,
+      found.ids
+    ]);
+  } else {
+    const { rows: n } = await client.query("SELECT count(*)::int AS n FROM saved_searches WHERE agency_id = $1 AND lead_id = $2 AND fulfilled_at IS NULL", [actor.agency_id, lead.id]);
+    if (n[0].n >= MAX_REQUESTS) return { error: "too_many_requests" };
+    // A broker holds at most 30 open client requests (tied to a lead or not).
+    if ((await require("./savedSearches").alertingCount(client, { agency_id: actor.agency_id, id: owner })) >= require("./savedSearches").MAX_ALERTING) return { error: "too_many_requests_broker" };
+    const { rows } = await client.query(
+      `INSERT INTO saved_searches (agency_id, broker_id, lead_id, name, filters, alerts_enabled, last_run_at, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5::jsonb, true, $6, $6, $6) RETURNING id, filters, alerts_enabled, created_at`,
+      [actor.agency_id, owner, lead.id, name, JSON.stringify(filters), now.toISOString()]
+    );
+    request = rows[0];
+  }
+  if (found.ids.length) {
+    await client.query(
+      `INSERT INTO lead_matches (agency_id, lead_id, search_id, listing_id, status, created_at)
+       SELECT $1, $2, $3, unnest($4::uuid[]), 'new', $5 ON CONFLICT (search_id, listing_id) DO NOTHING`,
+      [actor.agency_id, lead.id, request.id, found.ids, now.toISOString()]
+    );
+  }
+  return { request };
 }
 
 /** Removes a request (and its recorded matches). */
@@ -156,4 +218,4 @@ async function sendToClient(pool, actor, leadKey, listing, { lang = "ar", now = 
   return { ok: true, url: wa, lead: ev.lead || lead };
 }
 
-module.exports = { MAX_REQUESTS, listRequests, currentMatches, saveRequest, removeRequest, whoWants, sendToClient };
+module.exports = { captureFilters, captureSuggestion, saveCapturedRequest, MAX_REQUESTS, listRequests, currentMatches, saveRequest, removeRequest, whoWants, sendToClient };
