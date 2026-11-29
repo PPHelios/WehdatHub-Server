@@ -59,4 +59,52 @@ describe("cold calling schema, source, and error copy", () => {
       { relname: "cold_call_sheets", relrowsecurity: true }
     ]);
   });
+
+  test("adds sheet_kind, owner conversion columns, unit_owners source/cold_call_row_id, and need_unit/unit_collected statuses", async () => {
+    const { rows: sheetCols } = await db.pool.query(
+      `SELECT column_name FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'cold_call_sheets' AND column_name = 'sheet_kind'`
+    );
+    expect(sheetCols).toHaveLength(1);
+
+    const { rows: rowCols } = await db.pool.query(
+      `SELECT column_name FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'cold_call_rows'
+          AND column_name IN ('converted_owner_id', 'collected_listing_id')
+        ORDER BY column_name`
+    );
+    expect(rowCols.map((r) => r.column_name)).toEqual(["collected_listing_id", "converted_owner_id"]);
+
+    const { rows: ownerCols } = await db.pool.query(
+      `SELECT column_name FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'unit_owners'
+          AND column_name IN ('source', 'cold_call_row_id')
+        ORDER BY column_name`
+    );
+    expect(ownerCols.map((r) => r.column_name)).toEqual(["cold_call_row_id", "source"]);
+
+    const { rows: [agency] } = await db.pool.query(
+      `INSERT INTO agencies (name) VALUES ('Schema Test Agency') RETURNING id`
+    );
+    const { rows: [sheet] } = await db.pool.query(
+      `INSERT INTO cold_call_sheets (agency_id, title, sheet_kind)
+       VALUES ($1, 'Owners Sheet', 'owners') RETURNING id, sheet_kind`,
+      [agency.id]
+    );
+    expect(sheet.sheet_kind).toBe("owners");
+
+    const { rows: [row1] } = await db.pool.query(
+      `INSERT INTO cold_call_rows (agency_id, sheet_id, row_num, phone_e164, status)
+       VALUES ($1, $2, 1, '201012345678', 'need_unit') RETURNING status`,
+      [agency.id, sheet.id]
+    );
+    expect(row1.status).toBe("need_unit");
+
+    const { rows: [row2] } = await db.pool.query(
+      `INSERT INTO cold_call_rows (agency_id, sheet_id, row_num, phone_e164, status)
+       VALUES ($1, $2, 2, '201012345679', 'unit_collected') RETURNING status`,
+      [agency.id, sheet.id]
+    );
+    expect(row2.status).toBe("unit_collected");
+  });
 });

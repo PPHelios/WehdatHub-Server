@@ -1428,7 +1428,9 @@ CREATE TABLE IF NOT EXISTS public.unit_owners (
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   updated_at timestamp with time zone DEFAULT now() NOT NULL,
   is_private boolean DEFAULT false NOT NULL,
-  code text
+  code text,
+  source text,
+  cold_call_row_id uuid
 );
 
 CREATE TABLE IF NOT EXISTS public.unit_owner_events (
@@ -2108,7 +2110,8 @@ CREATE TABLE IF NOT EXISTS public.cold_call_sheets (
   total_rows integer DEFAULT 0 NOT NULL,
   version integer DEFAULT 1 NOT NULL,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
-  updated_at timestamp with time zone DEFAULT now() NOT NULL
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  sheet_kind text DEFAULT 'leads'::text NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.cold_call_rows (
@@ -2132,7 +2135,9 @@ CREATE TABLE IF NOT EXISTS public.cold_call_rows (
   converted_by uuid,
   version integer DEFAULT 1 NOT NULL,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
-  updated_at timestamp with time zone DEFAULT now() NOT NULL
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  converted_owner_id uuid,
+  collected_listing_id uuid
 );
 
 ALTER TABLE ad_spend ADD CONSTRAINT ad_spend_pkey PRIMARY KEY (agency_id, month, source);
@@ -2311,7 +2316,8 @@ ALTER TABLE catalogue_updates ADD CONSTRAINT catalogue_updates_status_check CHEC
 ALTER TABLE chat_import_decisions ADD CONSTRAINT chat_import_decisions_chat_fp_check CHECK (((length(chat_fp) >= 8) AND (length(chat_fp) <= 64)));
 ALTER TABLE chat_import_decisions ADD CONSTRAINT chat_import_decisions_outcome_check CHECK ((outcome = ANY (ARRAY['saved'::text, 'discarded'::text, 'unchanged'::text])));
 ALTER TABLE chat_import_decisions ADD CONSTRAINT chat_import_decisions_post_fp_check CHECK (((length(post_fp) >= 2) AND (length(post_fp) <= 64)));
-ALTER TABLE cold_call_rows ADD CONSTRAINT cold_call_rows_status_check CHECK ((status = ANY (ARRAY['unworked'::text, 'no_answer'::text, 'call_back'::text, 'not_interested'::text, 'wrong_number'::text, 'existing_lead'::text, 'converted'::text])));
+ALTER TABLE cold_call_rows ADD CONSTRAINT cold_call_rows_status_check CHECK ((status = ANY (ARRAY['unworked'::text, 'no_answer'::text, 'call_back'::text, 'not_interested'::text, 'wrong_number'::text, 'existing_lead'::text, 'converted'::text, 'need_unit'::text, 'unit_collected'::text])));
+ALTER TABLE cold_call_sheets ADD CONSTRAINT cold_call_sheets_sheet_kind_check CHECK ((sheet_kind = ANY (ARRAY['leads'::text, 'owners'::text, 'mixed'::text])));
 ALTER TABLE cold_call_sheets ADD CONSTRAINT cold_call_sheets_status_check CHECK ((status = ANY (ARRAY['active'::text, 'archived'::text])));
 ALTER TABLE commission_terms ADD CONSTRAINT commission_terms_amount_check CHECK (((amount IS NULL) OR (amount > 0)));
 ALTER TABLE commission_terms ADD CONSTRAINT commission_terms_claim_paid_pct_check CHECK (((claim_paid_pct IS NULL) OR ((claim_paid_pct > (0)::numeric) AND (claim_paid_pct <= (100)::numeric))));
@@ -2555,8 +2561,10 @@ ALTER TABLE chat_import_decisions ADD CONSTRAINT chat_import_decisions_agency_id
 ALTER TABLE chat_import_decisions ADD CONSTRAINT chat_import_decisions_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE cold_call_rows ADD CONSTRAINT cold_call_rows_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE cold_call_rows ADD CONSTRAINT cold_call_rows_assigned_broker_id_fkey FOREIGN KEY (assigned_broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
+ALTER TABLE cold_call_rows ADD CONSTRAINT cold_call_rows_collected_listing_id_fkey FOREIGN KEY (collected_listing_id) REFERENCES listings(id) ON DELETE SET NULL;
 ALTER TABLE cold_call_rows ADD CONSTRAINT cold_call_rows_converted_by_fkey FOREIGN KEY (converted_by) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE cold_call_rows ADD CONSTRAINT cold_call_rows_converted_lead_id_fkey FOREIGN KEY (converted_lead_id) REFERENCES leads(id) ON DELETE SET NULL;
+ALTER TABLE cold_call_rows ADD CONSTRAINT cold_call_rows_converted_owner_id_fkey FOREIGN KEY (converted_owner_id) REFERENCES unit_owners(id) ON DELETE SET NULL;
 ALTER TABLE cold_call_rows ADD CONSTRAINT cold_call_rows_last_called_by_fkey FOREIGN KEY (last_called_by) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE cold_call_rows ADD CONSTRAINT cold_call_rows_sheet_id_fkey FOREIGN KEY (sheet_id) REFERENCES cold_call_sheets(id) ON DELETE CASCADE;
 ALTER TABLE cold_call_sheets ADD CONSTRAINT cold_call_sheets_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
@@ -2722,6 +2730,7 @@ ALTER TABLE unit_owner_events ADD CONSTRAINT unit_owner_events_agency_id_fkey FO
 ALTER TABLE unit_owner_events ADD CONSTRAINT unit_owner_events_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE unit_owner_events ADD CONSTRAINT unit_owner_events_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES unit_owners(id) ON DELETE CASCADE;
 ALTER TABLE unit_owners ADD CONSTRAINT unit_owners_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
+ALTER TABLE unit_owners ADD CONSTRAINT unit_owners_cold_call_row_id_fkey FOREIGN KEY (cold_call_row_id) REFERENCES cold_call_rows(id) ON DELETE SET NULL;
 ALTER TABLE unit_owners ADD CONSTRAINT unit_owners_created_by_fkey FOREIGN KEY (created_by) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE unit_photo_uploads ADD CONSTRAINT unit_photo_uploads_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE unit_photo_uploads ADD CONSTRAINT unit_photo_uploads_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
@@ -2763,6 +2772,7 @@ CREATE INDEX idx_catalogue_updates_agency ON public.catalogue_updates USING btre
 CREATE INDEX chat_import_decisions_chat_idx ON public.chat_import_decisions USING btree (agency_id, chat_fp, updated_at DESC);
 CREATE INDEX cold_call_rows_assignee_idx ON public.cold_call_rows USING btree (agency_id, assigned_broker_id, status);
 CREATE INDEX cold_call_rows_callback_idx ON public.cold_call_rows USING btree (agency_id, status, callback_at) WHERE ((status = 'call_back'::text) AND (callback_at IS NOT NULL));
+CREATE INDEX cold_call_rows_owner_idx ON public.cold_call_rows USING btree (agency_id, converted_owner_id) WHERE (converted_owner_id IS NOT NULL);
 CREATE INDEX cold_call_rows_phone_idx ON public.cold_call_rows USING btree (agency_id, phone_e164);
 CREATE INDEX cold_call_rows_sheet_idx ON public.cold_call_rows USING btree (agency_id, sheet_id, status, row_num);
 CREATE INDEX cold_call_sheets_agency_idx ON public.cold_call_sheets USING btree (agency_id, status, created_at DESC);
@@ -2913,6 +2923,7 @@ CREATE INDEX unit_access_requests_listing ON public.unit_access_requests USING b
 CREATE INDEX unit_owner_events_owner ON public.unit_owner_events USING btree (owner_id, created_at DESC, id DESC);
 CREATE INDEX unit_owners_agency ON public.unit_owners USING btree (agency_id, created_at DESC);
 CREATE UNIQUE INDEX unit_owners_code ON public.unit_owners USING btree (agency_id, code);
+CREATE INDEX unit_owners_cold_call_row_idx ON public.unit_owners USING btree (agency_id, cold_call_row_id) WHERE (cold_call_row_id IS NOT NULL);
 CREATE INDEX unit_owners_phones ON public.unit_owners USING gin (phones);
 CREATE INDEX idx_unit_photo_uploads_broker ON public.unit_photo_uploads USING btree (broker_id, created_at DESC);
 CREATE INDEX idx_unit_photo_uploads_state ON public.unit_photo_uploads USING btree (attached_at, created_at);
