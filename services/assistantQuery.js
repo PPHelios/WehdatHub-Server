@@ -1747,6 +1747,12 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       ] }], links: [{ label: en ? "Open deals" : "افتح الصفقات", screen: "Deals", params: {} }] };
   }
 
+  // Cold-call campaigns: answered from the Results data (no AI), before the general CRM routes.
+  if (safeMode === "auto" || safeMode === "reports") {
+    const campaign = await require("./coldCallResults").askCampaign(pool, actor, cleanText, { en, now });
+    if (campaign) return campaign;
+  }
+
   if (routeInfo.route === "clarify") {
     if (routeInfo.clarifyKind === "owner_date") {
       return { intent: "clarify", headline: en ? "Which dates should I use?" : "تحب أحسب الصفقات من أنهي يوم لحد أنهي يوم؟", windowLabel: "", cards: [], actions: [], links: [], aiUsed: false };

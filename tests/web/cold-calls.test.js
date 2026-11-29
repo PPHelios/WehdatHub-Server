@@ -379,3 +379,38 @@ test("calling queue offers Log outcome, Save and next / stay, and asks about the
   expect(stay.text).toContain("data-cc-has-unit");
   expect(stay.text).toContain(`/app/units/new?ccRow=${first.id}`);
 });
+
+test("results page shows totals with drill-down for managers, Home shows campaign and due-call cards, and a saved unit credits the run", async () => {
+  const Runs = require("../../services/coldCallRuns");
+  const ListingStore = require("../../lib/listingStore");
+  const { withTransaction } = require("../../lib/db");
+  const plan = await ColdCalls.planSheet(h.pool, manager, { rows: [
+    { rowNumber: 1, cells: { name: "Res One", phone: "01070707211" } },
+    { rowNumber: 2, cells: { name: "Res Two", phone: "01070707212" } }
+  ] }, { title: "Results Sheet", defaultAssigneeId: broker.id, sheetKind: "owners" });
+  const { sheet } = await ColdCalls.createSheet(h.pool, manager, plan);
+  const { run } = await Runs.startRun(h.pool, manager, sheet.id, "Web Run");
+  const [one] = await h.query("SELECT id, version FROM cold_call_rows WHERE sheet_id = $1 AND row_num = 1", [sheet.id]);
+  const owner = await ColdCalls.convertRowToOwner(h.pool, broker, one.id, { version: one.version });
+  const fields = { listing_type: "sale", inventory_type: "resale_unit", market: "resale", property_type: "apartment", compound: "Rehab",
+    location_keywords: ["Rehab"], feature_keys: [], features_other: [], features: [], collateral: {}, language: "en", raw_text: "unit",
+    price_value: 6000000, area_sqm: 160, details: { owner_name: "Res One", owner_phone: "+201070707211" } };
+  await withTransaction(h.pool, (tx) => ListingStore.createListing(tx, broker, { fields, ccRowId: owner.row.id }));
+  const [unitEvent] = await h.query("SELECT run_id FROM cold_call_run_events WHERE row_id = $1 AND kind = 'unit_created'", [one.id]);
+  expect(unitEvent.run_id).toBe(run.id);
+
+  const mgr = await signIn(h, "manager");
+  const page = await mgr.agent.get(`/app/cold-calls/${sheet.id}/results?run=${run.id}`);
+  expect(page.status).toBe(200);
+  expect(page.text).toContain("data-cc-results");
+  expect(page.text).toContain('data-cc-outcome="owner_created"');
+  const drill = await mgr.agent.get(`/app/cold-calls/${sheet.id}/results?run=${run.id}&kind=owner_created`);
+  expect(drill.text).toContain('data-cc-drill="owner_created"');
+  expect(drill.text).toContain("Res One");
+  const brk = await signIn(h, "broker");
+  expect((await brk.agent.get(`/app/cold-calls/${sheet.id}/results`)).status).toBe(404);
+
+  const home = await mgr.agent.get("/app/");
+  expect(home.text).toContain(`data-today-campaign="${run.id}"`);
+  expect((await brk.agent.get("/app/")).text).toContain("data-today-cold-due");
+});

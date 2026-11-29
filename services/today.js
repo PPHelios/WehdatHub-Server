@@ -137,13 +137,16 @@ async function build(pool, viewer, now = new Date()) {
     : await Digest.briefData(pool, viewer, now);
   const tasks = tasksOf(d);
   const ids = await scopeIds(pool, viewer);
-  const [old, ops, approvals, leases, coldCallCallbacks, money] = await Promise.all([
+  const Results = require("./coldCallResults");
+  const [old, ops, approvals, leases, coldCallCallbacks, money, coldCallDue, coldCallCampaigns] = await Promise.all([
     dataEntry && (await unitCheckOn(pool, viewer.agency_id)) ? oldUnits(pool, viewer, ids, now) : null,
     opsCard(pool, viewer, now),
     approvalsCard(pool, viewer),
     dataEntry ? [] : Leases.list(pool, viewer, { soon: true, now }),
     coldCallCallbacksFor(pool, viewer, now).catch(() => []),
-    dataEntry ? null : require("./dealMoney").monthlySummary(pool, viewer, now)
+    dataEntry ? null : require("./dealMoney").monthlySummary(pool, viewer, now),
+    Results.dueCallsFor(pool, viewer, now).catch(() => null),
+    Results.campaignCards(pool, viewer, now).catch(() => null)
   ]);
   const t = d.target;
   const com = d.commissions;
@@ -151,6 +154,9 @@ async function build(pool, viewer, now = new Date()) {
     counts: { followUpsToday: d.calls.length + d.viewings.length, viewings: d.viewings.length, newLeads: d.uncontacted, coldCallCallbacks: coldCallCallbacks.length },
     tasks: tasks.slice(0, MAX_TASKS),
     coldCallCallbacks,
+    // Counts and campaign names only: no client names or phones.
+    coldCallDue,
+    coldCallCampaigns,
     // Leases ending within 3 months and not yet handled (services/leases.js list); the Leases page has the rest.
     leases: leases.slice(0, 5).map((r) => ({ code: r.code, tenant: r.tenant_name, end: r.end.toISOString().slice(0, 10), daysLeft: r.daysLeft })),
     moreTasks: Math.max(0, tasks.length - MAX_TASKS),

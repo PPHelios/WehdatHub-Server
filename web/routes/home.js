@@ -167,6 +167,11 @@ ${welcome ? welcomeCard(welcome, en) : ""}
 </section>
 <div class="today-overview">
 ${TodayCards.render(d.cards || {}, en)}
+${d.coldCallDue ? html`<a class="card task" href="/app/cold-calls/${d.coldCallDue.sheetId}?calling=1" data-today-cold-due><div class="row between"><b>📞 ${en ? "Calls due now" : "مكالمات مستحقة دلوقتي"}</b><span class="chip new">${d.coldCallDue.due}</span></div><span class="muted">${en ? "Start calling" : "ابدأ الاتصال"}</span></a>` : ""}
+${(d.coldCallCampaigns || []).length
+  ? html`<section class="stack" data-today-campaigns><div class="row between"><h2>📊 ${en ? "Campaigns" : "الحملات"}</h2><a href="/app/cold-calls">${en ? "All" : "الكل"}</a></div>
+  ${d.coldCallCampaigns.map((c) => html`<a class="card task" href="/app/cold-calls/${c.sheetId}/results?run=${c.runId}" data-today-campaign="${c.runId}"><div class="row between"><b>${c.campaign}</b><span class="muted">${c.sheet}</span></div><span class="small">${c.attempted}${c.eligible != null ? ` / ${c.eligible}` : ""} ${en ? "called" : "اتكلموا"} · ${c.newLeads} ${en ? "leads" : "ليد"} · ${c.ownersAdded} ${en ? "owners" : "مالك"} · ${c.unitsCreated} ${en ? "units" : "وحدة"}</span>${c.overdue ? html` <span class="chip late">${c.overdue} ${en ? "overdue" : "متأخرة"}</span>` : ""}${c.stalled ? html` <span class="chip late">${en ? "Stalled" : "واقفة"}</span>` : ""}</a>`)}</section>`
+  : ""}
 ${(d.coldCallCallbacks || []).length
   ? html`<section class="stack" data-today-cold-callbacks><div class="row between"><h2>📞 ${en ? "Cold call callbacks" : "معاودة اتصال (مكالمات باردة)"}</h2><a href="/app/cold-calls">${en ? "All" : "الكل"}</a></div>
   ${(d.coldCallCallbacks || []).slice(0, 5).map((c) => html`<article class="card task" data-cold-callback="${c.id}"><div class="row between"><a class="grow" href="/app/cold-calls/${c.sheetId}"><b>${c.name || c.sheetTitle}</b><span class="muted">${c.callbackAt ? fmtTime(c.callbackAt, en) : ""}</span></a><span class="chip ${c.overdue ? "late" : "new"}">${c.overdue ? (en ? "Late" : "متأخرة") : (en ? "Call back" : "اتصال")}</span></div><div class="row actions">${c.phone ? html`<a class="btn call" href="tel:+${c.phone}">${icon("phone", 16)} ${en ? "Call" : "اتصال"}</a>` : ""}<a class="btn secondary" href="/app/cold-calls/${c.sheetId}" aria-label="${en ? "Open" : "افتح"}">${icon("back", 20)}</a></div></article>`)}</section>`

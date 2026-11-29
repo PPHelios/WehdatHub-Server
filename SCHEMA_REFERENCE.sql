@@ -2292,7 +2292,9 @@ CREATE TABLE IF NOT EXISTS public.cold_call_runs (
   campaign_id uuid NOT NULL,
   started_by uuid,
   started_at timestamp with time zone DEFAULT now() NOT NULL,
-  closed_at timestamp with time zone
+  closed_at timestamp with time zone,
+  eligible_rows integer,
+  results_at_close jsonb
 );
 
 CREATE TABLE IF NOT EXISTS public.cold_call_run_events (

@@ -2056,6 +2056,19 @@
       "listRemovals": ["pool", "actor", "sheetId", "params"],
       "decideRemoval": ["pool", "actor", "requestId", "approve"]
     },
+    "services/coldCallResults.js": {
+      "askCampaign": ["pool", "actor", "text", "params"],
+      "CALL_KINDS": "Array",
+      "REACHED_KINDS": "Array",
+      "OUTCOME_KINDS": "Array",
+      "results": ["pool", "actor", "sheetId", "params"],
+      "snapshot": ["db", "agencyId", "runId"],
+      "eligibleCount": ["db", "agencyId", "sheetId"],
+      "compareRuns": ["pool", "actor", "sheetId", "params"],
+      "outcomeRows": ["pool", "actor", "sheetId", "params"],
+      "dueCallsFor": ["pool", "viewer", "now"],
+      "campaignCards": ["pool", "viewer", "now"]
+    },
     "services/commissions.js": {
       "getTerms": ["db", "actor", "projectId"],
       "saveTerms": ["db", "actor", "projectId", "input"],
@@ -3478,6 +3491,7 @@
       "importChanged": ["params"],
       "reviewPage": ["params"],
       "doNotContactPage": ["params"],
+      "resultsPage": ["params"],
       "statusLabel": ["st", "lang"]
     }
   },

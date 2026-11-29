@@ -4,6 +4,14 @@
 const ColdCalls = require("../services/coldCalls");
 const ColdCallRuns = require("../services/coldCallRuns");
 const Removals = require("../services/coldCallRemovals");
+const Results = require("../services/coldCallResults");
+/** "2026-11-29" → the start of that day (plus `plusDays`) in Cairo, daylight saving included; null if not a date. */
+function dateParam(v, plusDays = 0) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || ""));
+  if (!m) return null;
+  const day = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + plusDays)).toISOString().slice(0, 10);
+  return require("../domain/leadStages").fromCairoLocal(`${day}T00:00`).toISOString();
+}
 const Authz = require("../lib/authz");
 const ErrorText = require("../lib/errorText");
 const Segments = require("../domain/segments");
@@ -145,6 +153,24 @@ function register(api, { pool }) {
 
   api.post("/cold-calls/rows/:id/removal", async (req, res) => {
     const out = await Removals.requestRemoval(pool, req.session.broker, req.params.id, { phoneSlot: req.body?.phoneSlot, reason: req.body?.reason });
+    if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
+    return res.json(out);
+  });
+
+  api.get("/cold-calls/sheets/:id/results", async (req, res) => {
+    const out = await Results.results(pool, req.session.broker, req.params.id, { runId: req.query.runId || null, from: dateParam(req.query.from), to: dateParam(req.query.to, 1) });
+    if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
+    return res.json(out);
+  });
+
+  api.get("/cold-calls/sheets/:id/results/compare", async (req, res) => {
+    const out = await Results.compareRuns(pool, req.session.broker, req.params.id);
+    if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
+    return res.json(out);
+  });
+
+  api.get("/cold-calls/sheets/:id/results/rows", async (req, res) => {
+    const out = await Results.outcomeRows(pool, req.session.broker, req.params.id, { kind: String(req.query.kind || ""), runId: req.query.runId || null, from: dateParam(req.query.from), to: dateParam(req.query.to, 1) });
     if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
     return res.json(out);
   });

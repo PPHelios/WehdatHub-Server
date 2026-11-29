@@ -58,10 +58,11 @@ async function startRun(pool, actor, sheetId, campaignName) {
        RETURNING id, name`,
       [actor.agency_id, name]
     );
+    const eligible = await require("./coldCallResults").eligibleCount(db, actor.agency_id, sheetId);
     const { rows: [run] } = await db.query(
-      `INSERT INTO cold_call_runs (agency_id, sheet_id, campaign_id, started_by)
-       VALUES ($1, $2, $3, $4) RETURNING *`,
-      [actor.agency_id, sheetId, campaign.id, actor.id]
+      `INSERT INTO cold_call_runs (agency_id, sheet_id, campaign_id, started_by, eligible_rows)
+       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [actor.agency_id, sheetId, campaign.id, actor.id, eligible]
     );
     // No-answer retries count per run.
     await db.query(
@@ -91,7 +92,11 @@ async function closeRun(pool, actor, sheetId, runId) {
         WHERE agency_id = $1 AND sheet_id = $2 AND id = $3 AND closed_at IS NULL RETURNING *`,
       args
     );
-    if (run) await Audit.recordStrict(db, {
+    if (!run) return run;
+    // Results at close stay as they were; outcomes logged later are reported as late.
+    const atClose = await require("./coldCallResults").snapshot(db, actor.agency_id, runId);
+    await db.query("UPDATE cold_call_runs SET results_at_close = $2 WHERE id = $1", [runId, atClose]);
+    await Audit.recordStrict(db, {
       agencyId: actor.agency_id, brokerId: actor.id, action: "cold_call_run_closed",
       targetType: "cold_call_run", targetId: runId, payload: { sheetId }
     });

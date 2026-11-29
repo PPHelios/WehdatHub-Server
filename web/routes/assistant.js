@@ -99,6 +99,7 @@ ${report ? html`<section class="card" data-assistant-report aria-live="polite"><
       const lead = /^L-\d+$/.test(item.ref || "") ? html`<a href="/app/leads/${item.ref}">${label}</a>` : label;
       return html`<li>${lead}${item.value != null ? html` · ${item.value}` : ""}</li>`;
     })}</ul>` : ""}`)}
+  ${(report.links || []).some((l) => l.url) ? html`<p class="row wrap">${report.links.filter((l) => l.url).map((l) => html`<a class="btn small secondary" href="${l.url}">${l.label}</a>`)}</p>` : ""}
   ${report.units?.items?.length ? html`<ul class="rows">${report.units.items.map((unit) => html`<li><a class="listrow" href="/app/units/${encodeURIComponent(unit.code)}">${unit.title || unit.code}</a></li>`)}</ul>` : ""}
   ${report.units?.status === "results" && report.units.f ? html`<a class="btn secondary" href="/app/search?f=${encodeURIComponent(report.units.f)}">${L(lang, "كل النتائج", "All results")}</a>` : ""}
   ${report.projects ? resultsView(lang, report.projects, { q: question, sort: report.projects.sort, base: "/app/ask/results", trackSrc: assets.url("askTrack.js") }) : ""}

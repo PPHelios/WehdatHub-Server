@@ -9,6 +9,7 @@ const ColdCallImport = require("../../domain/coldCallImport");
 const ColdCalls = require("../../services/coldCalls");
 const ColdCallRuns = require("../../services/coldCallRuns");
 const Removals = require("../../services/coldCallRemovals");
+const Results = require("../../services/coldCallResults");
 const ColdCallScope = require("../../services/coldCallScope");
 const Segments = require("../../domain/segments");
 const Authz = require("../../lib/authz");
@@ -313,6 +314,30 @@ function register(web, { pool, page, assets = null }) {
     const out = await Removals.requestRemoval(pool, req.session.broker, req.params.id, { phoneSlot: req.body?.phoneSlot, reason: req.body?.reason });
     if (out.error) return jsonErr(res, out.error === "cold_call_row_forbidden" ? 403 : out.error === "not_found" ? 404 : 422, out.error, lang);
     return req.is("json") ? res.json({ ...out, row: withStatusLabel(out.row, lang) }) : res.redirect(303, `/app/cold-calls/${out.row.sheet_id}`);
+  });
+
+  web.get("/cold-calls/:id/results", async (req, res, next) => {
+    const lang = langOf(req);
+    const { broker } = req.session;
+    const runId = /^[0-9a-f-]{36}$/i.test(String(req.query.run || "")) ? String(req.query.run) : null;
+    const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : null);
+    const from = day(req.query.from);
+    const to = day(req.query.to);
+    const kind = Results.OUTCOME_KINDS.includes(String(req.query.kind || "")) ? String(req.query.kind) : null;
+    const cairo = (d, plus = 0) => {
+      if (!d) return null;
+      const [y, m, n] = d.split("-").map(Number);
+      return require("../../domain/leadStages").fromCairoLocal(`${new Date(Date.UTC(y, m - 1, n + plus)).toISOString().slice(0, 10)}T00:00`).toISOString();
+    };
+    // "To" includes that whole day.
+    const range = { runId, from: cairo(from), to: cairo(to, 1) };
+    const out = await Results.results(pool, broker, req.params.id, range);
+    if (out.error) return next();
+    const [compare, drill] = await Promise.all([
+      runId ? null : Results.compareRuns(pool, broker, req.params.id),
+      kind ? Results.outcomeRows(pool, broker, req.params.id, { kind, ...range }) : null
+    ]);
+    return ccPage(req, res, L(lang, "النتايج", "Results"), V.resultsPage({ out, compare, drill, runId, from, to, lang }));
   });
 
   web.get("/cold-calls/:id/review", async (req, res, next) => {

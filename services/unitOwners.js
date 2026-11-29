@@ -241,6 +241,21 @@ async function syncFromListing(db, broker, listing, { ccRowId = null } = {}) {
       [listing.agency_id, owner.id, listing.id, broker?.id || null, validCcRow, !ccRowId]
     );
     if (ccRows.length) {
+      await db.query(
+        `INSERT INTO cold_call_run_events (agency_id, run_id, row_id, broker_id, kind, occurred_at)
+         SELECT $1, run.id, x.id, $3, 'unit_created', now()
+           FROM unnest($2::uuid[]) AS x(id)
+           JOIN cold_call_rows r ON r.agency_id = $1 AND r.id = x.id
+           JOIN LATERAL (
+             SELECT id FROM (
+               SELECT e.run_id AS id, 0 AS pick, e.occurred_at FROM cold_call_run_events e
+                WHERE e.agency_id = $1 AND e.row_id = x.id AND e.kind IN ('owner_created', 'owner_linked')
+               UNION ALL
+               SELECT o.id, 1, o.started_at FROM cold_call_runs o WHERE o.agency_id = $1 AND o.sheet_id = r.sheet_id AND o.closed_at IS NULL
+             ) c ORDER BY pick, occurred_at DESC LIMIT 1
+           ) run ON true`,
+        [listing.agency_id, ccRows.map((r) => r.id), broker?.id || null]
+      );
       const emitAll = () => {
         try {
           const LiveEvents = require("../lib/liveEvents");

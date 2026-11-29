@@ -146,7 +146,7 @@ function sheetPage({ sheet, rows, counts, runs = null, queue = null, runError, s
     <a class="btn secondary small" href="/app/cold-calls">${L(lang, "كل الشيتات", "All sheets")}</a>
   </div>
   ${totalCount > 0 ? html`<div class="card stack"><div class="row between small"><span>${L(lang, "التقدم", "Progress")}</span><strong>${doneCount} / ${totalCount} (${pct}%)</strong></div><progress value="${doneCount}" max="${totalCount}"></progress></div>` : ""}
-  ${runs ? html`<p><a class="btn small secondary" href="/app/cold-calls/${sheet.id}/review">🧹 ${L(lang, "مراجعة الأرقام", "Review numbers")}</a></p>` : ""}
+  ${runs ? html`<p class="row"><a class="btn small secondary" href="/app/cold-calls/${sheet.id}/results">📊 ${L(lang, "النتايج", "Results")}</a> <a class="btn small secondary" href="/app/cold-calls/${sheet.id}/review">🧹 ${L(lang, "مراجعة الأرقام", "Review numbers")}</a></p>` : ""}
   ${runs ? html`<section class="card stack">
     <h2>${L(lang, "الحملات", "Campaigns")}</h2>
     ${runError ? html`<p role="alert">${require("../../lib/errorText").ofOrGeneric(runError, lang)}</p>` : ""}
@@ -276,6 +276,78 @@ function sheetPage({ sheet, rows, counts, runs = null, queue = null, runError, s
 ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : ""}`;
 }
 
+const OUTCOME_LABELS = {
+  no_answer: ["مردش", "No answer"], call_back: ["معاودة اتصال", "Call back"], not_interested: ["مش مهتم", "Not interested"],
+  wrong_number: ["رقم غلط", "Wrong number"], do_not_contact: ["ممنوع الاتصال", "Do not contact"],
+  lead_created: ["ليد جديد", "New lead"], lead_linked: ["ليد موجود", "Existing lead"],
+  owner_created: ["مالك جديد", "New owner"], owner_linked: ["مالك موجود", "Existing owner"], unit_created: ["وحدة اتعملت", "Unit created"]
+};
+// What each total counts, so repeat attempts and dual conversions read right.
+const OUTCOME_UNIT = { lead_created: ["سجل", "records"], lead_linked: ["سجل", "records"], owner_created: ["سجل", "records"], owner_linked: ["سجل", "records"], unit_created: ["سجل", "records"] };
+
+/** Results for a sheet or one run: totals, outcome bar with drill-down, callers, trend, run comparison. */
+function resultsPage({ out, compare, drill, runId, from, to, lang }) {
+  const base = `/app/cold-calls/${out.sheet.id}/results`;
+  const q = (extra) => {
+    const p = new URLSearchParams();
+    if (runId) p.set("run", runId);
+    if (from) p.set("from", from);
+    if (to) p.set("to", to);
+    for (const [k, v] of Object.entries(extra || {})) if (v) p.set(k, v);
+    const s = p.toString();
+    return `${base}${s ? `?${s}` : ""}`;
+  };
+  const when = (d) => (d ? new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium" }).format(new Date(d)) : "—");
+  const rate = (v) => (v == null ? "—" : `${v}%`);
+  const metric = (label, value, note = "") => html`<div class="card stack"><span class="muted small">${label}</span><strong>${value}</strong>${note ? html`<span class="muted small">${note}</span>` : ""}</div>`;
+  const kinds = Object.keys(OUTCOME_LABELS).filter((k) => out.outcomes[k]);
+  const total = kinds.reduce((n, k) => n + out.outcomes[k], 0);
+  const maxDay = Math.max(1, ...out.trend.map((d) => d.attempts));
+  return html`<p><a href="/app/cold-calls/${out.sheet.id}">← ${out.sheet.title}</a></p>
+<h1>📊 ${L(lang, "النتايج", "Results")}${out.run ? html` · ${out.run.campaign_name}` : ""}</h1>
+<form method="get" class="row wrap" data-cc-results-filter>
+  <label>${L(lang, "الحملة", "Campaign")} <select name="run" data-autosubmit><option value="">${L(lang, "كل الحملات", "All campaigns")}</option>${out.runs.map((r) => html`<option value="${r.id}"${r.id === runId ? raw(" selected") : ""}>${r.campaign_name} · ${when(r.started_at)}</option>`)}</select></label>
+  <label>${L(lang, "من", "From")} <input type="date" name="from" value="${from || ""}"></label>
+  <label>${L(lang, "لحد", "To")} <input type="date" name="to" value="${to || ""}"></label>
+  <button type="submit" class="secondary small">${L(lang, "عرض", "Show")}</button>
+</form>
+${out.run?.closed_at ? html`<p class="muted small">${L(lang, `الحملة اتقفلت ${when(out.run.closed_at)}.`, `Run closed ${when(out.run.closed_at)}.`)}${out.atClose ? ` ${L(lang, `وقت القفل: ${out.atClose.attempted} اتكلموا · ${out.atClose.reached} ردوا.`, `At close: ${out.atClose.attempted} attempted · ${out.atClose.reached} reached.`)}` : ""}${out.late?.attempts || out.late?.newLeads || out.late?.unitsCreated ? ` ${L(lang, `بعد القفل: ${out.late.attempts} مكالمة · ${out.late.newLeads} ليد · ${out.late.unitsCreated} وحدة.`, `Late: ${out.late.attempts} calls · ${out.late.newLeads} leads · ${out.late.unitsCreated} units.`)}` : ""}</p>` : ""}
+<div class="grid" data-cc-results>
+  ${metric(L(lang, "اتكلموا", "Contacts attempted"), `${out.attempted}${out.eligible != null ? ` / ${out.eligible}` : ""}`, out.coverage == null ? "" : `${out.coverage}% ${L(lang, "تغطية", "coverage")}`)}
+  ${metric(L(lang, "مكالمات", "Attempts"), out.attempts, L(lang, "كل محاولة", "every logged attempt"))}
+  ${metric(L(lang, "ردوا", "Reached"), out.reached, `${rate(out.reachRate)} ${L(lang, "من اللي اتكلموا", "of attempted")}`)}
+  ${metric(L(lang, "ليدز جديدة", "New leads"), out.newLeads, out.existingLeads ? `+${out.existingLeads} ${L(lang, "موجودين", "existing")}` : "")}
+  ${metric(L(lang, "مُلّاك جدد", "Owners added"), out.ownersAdded, out.existingOwners ? `+${out.existingOwners} ${L(lang, "موجودين", "existing")}` : "")}
+  ${metric(L(lang, "وحدات", "Units created"), out.unitsCreated, out.pendingUnits ? `${out.pendingUnits} ${L(lang, "مستنية", "pending")}` : "")}
+  ${metric(L(lang, "معاودة اتصال", "Callbacks"), out.activeCallbacks, out.overdueCallbacks ? `${out.overdueCallbacks} ${L(lang, "متأخرة", "overdue")}` : "")}
+  ${metric(L(lang, "من غير توزيع", "Unassigned rows"), out.unassigned)}
+  ${metric(L(lang, "آخر مكالمة", "Last call"), when(out.lastCall))}
+</div>
+${out.downstream?.leads ? html`<section class="card stack" data-cc-downstream><h2>${L(lang, "بعد المكالمة", "After the call")}</h2>
+  <p class="small">${L(lang, `${out.downstream.leads} ليد · ${out.downstream.leadsWithViewing} عندهم معاينة (${out.downstream.viewings} معاينة) · ${out.downstream.deals} صفقة · عمولة الشركة ${out.downstream.commission.toLocaleString("en")} جنيه`, `${out.downstream.leads} leads · ${out.downstream.leadsWithViewing} with a viewing (${out.downstream.viewings} viewings) · ${out.downstream.deals} deals signed · agency commission ${out.downstream.commission.toLocaleString("en")} EGP`)}</p>
+  <p class="muted small">${L(lang, "الصفقة بتتحسب مرة واحدة حتى لو فيه أكتر من معاينة.", "Each deal counts once, however many viewings it had.")}</p>
+</section>` : ""}
+${total ? html`<section class="card stack"><h2>${L(lang, "النتايج", "Outcomes")}</h2>
+  <div class="row" style="height:14px;border-radius:7px;overflow:hidden" role="img" aria-label="${L(lang, "توزيع النتايج", "Outcome split")}">${kinds.map((k, i) => html`<span style="flex:${out.outcomes[k]};background:var(--chart-${(i % 6) + 1}, hsl(${i * 47} 55% 50%))" title="${L(lang, ...OUTCOME_LABELS[k])}: ${out.outcomes[k]}"></span>`)}</div>
+  <ul class="stack">${kinds.map((k) => html`<li><a href="${q({ kind: k })}" data-cc-outcome="${k}">${L(lang, ...OUTCOME_LABELS[k])}: <b>${out.outcomes[k]}</b> <span class="muted small">(${Math.round((out.outcomes[k] / total) * 100)}% · ${L(lang, ...(OUTCOME_UNIT[k] || ["مكالمة", "calls"]))})</span></a></li>`)}</ul>
+</section>` : html`<p class="muted">${L(lang, "لسه مفيش مكالمات.", "No calls yet.")}</p>`}
+${drill ? html`<section class="card stack" data-cc-drill="${drill.kind}"><div class="row between"><h2>${L(lang, ...OUTCOME_LABELS[drill.kind])}</h2><a href="${q({})}">✕</a></div>
+  <p class="muted small">${drill.callers.map((c) => `${c.name}: ${c.count}`).join(" · ")}</p>
+  <ul class="stack">${drill.rows.map((r) => html`<li class="row between"><span>${r.name || L(lang, "بدون اسم", "No name")}${r.phone_e164 ? html` · ${phoneLtr(Phone.displayPhone(r.phone_e164))}` : ""}</span><span class="muted small">${r.logged_by || "—"} · ${when(r.occurred_at)}${r.assignee_name && r.assignee_name !== r.logged_by ? ` · ${L(lang, "متسلم لـ", "now with")} ${r.assignee_name}` : ""}</span></li>`)}</ul>
+</section>` : ""}
+${out.callers.length ? html`<section class="card stack"><h2>${L(lang, "مين اتصل", "Who called")}</h2>
+  <table><thead><tr><th>${L(lang, "الاسم", "Name")}</th><th>${L(lang, "مكالمات", "Attempts")}</th><th>${L(lang, "ردوا", "Reached")}</th><th>${L(lang, "ليدز", "Leads")}</th><th>${L(lang, "مُلّاك", "Owners")}</th><th>${L(lang, "وحدات", "Units")}</th></tr></thead>
+  <tbody>${out.callers.map((c) => html`<tr><td>${c.name || "—"}</td><td>${c.attempts}</td><td>${c.reached}</td><td>${c.leads}</td><td>${c.owners}</td><td>${c.units}</td></tr>`)}</tbody></table>
+</section>` : ""}
+${out.trend.length ? html`<section class="card stack"><h2>${L(lang, "المكالمات كل يوم", "Calls per day")}</h2>
+  <ul class="stack">${out.trend.map((d) => html`<li class="row"><span class="small" style="min-width:7em">${d.day}</span><span style="display:inline-block;height:10px;width:${Math.round((d.attempts / maxDay) * 100)}%;background:var(--accent, #1a5647);border-radius:5px"></span><span class="small">${d.attempts}</span></li>`)}</ul>
+</section>` : ""}
+${compare && compare.runs.length > 1 ? html`<section class="card stack"><h2>${L(lang, `مقارنة الحملات (أول ${compare.days} يوم من كل حملة)`, `Runs compared (first ${compare.days} day(s) of each)`)}</h2>
+  <table><thead><tr><th>${L(lang, "الحملة", "Run")}</th><th>${L(lang, "اتكلموا", "Attempted")}</th><th>${L(lang, "ردوا", "Reached")}</th><th>${L(lang, "تغطية", "Coverage")}</th><th>${L(lang, "ليدز", "Leads")}</th><th>${L(lang, "مُلّاك", "Owners")}</th><th>${L(lang, "وحدات", "Units")}</th></tr></thead>
+  <tbody>${compare.runs.map((r) => html`<tr><td><a href="${base}?run=${r.id}">${r.campaign_name} · ${when(r.started_at)}</a></td><td>${r.attempted}${r.eligible != null ? ` / ${r.eligible}` : ""}</td><td>${r.reached} (${rate(r.reachRate)})</td><td>${rate(r.coverage)}</td><td>${r.newLeads}</td><td>${r.ownersAdded}</td><td>${r.unitsCreated}</td></tr>`)}</tbody></table>
+</section>` : ""}`;
+}
+
 /** Owner/manager list of blocked numbers, each with Lift block. */
 function doNotContactPage({ numbers, more, q, offset, lang, csrf }) {
   const when = (d) => new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium" }).format(new Date(d));
@@ -320,4 +392,4 @@ function importChanged({ id, excluded, unassigned, lang, csrf }) {
 </section>`;
 }
 
-module.exports = { sheetsPage, importForm, planPage, sheetPage, importChanged, reviewPage, doNotContactPage, statusLabel };
+module.exports = { sheetsPage, importForm, planPage, sheetPage, importChanged, reviewPage, doNotContactPage, resultsPage, statusLabel };

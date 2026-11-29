@@ -24,6 +24,9 @@ CREATE TABLE cold_call_runs (
   started_by uuid REFERENCES brokers(id) ON DELETE SET NULL,
   started_at timestamptz NOT NULL DEFAULT now(),
   closed_at timestamptz CHECK (closed_at >= started_at),
+  -- Rows still worth dialling when the run started (coverage denominator) and the figures frozen at close.
+  eligible_rows integer,
+  results_at_close jsonb,
   UNIQUE (agency_id, id),
   FOREIGN KEY (agency_id, sheet_id) REFERENCES cold_call_sheets(agency_id, id) ON DELETE CASCADE,
   FOREIGN KEY (agency_id, campaign_id) REFERENCES cold_call_campaigns(agency_id, id)
