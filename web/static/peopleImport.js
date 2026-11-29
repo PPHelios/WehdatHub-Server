@@ -46,7 +46,9 @@
     for (var i = 0; i < inputs.length; i++) {
       var el = inputs[i];
       if (!el.name || el.name === "_csrf" || el.type === "file") continue;
-      if (el.type === "checkbox" || el.type === "radio") {
+      if (el.type === "checkbox") {
+        out[el.name] = el.checked ? (el.value || "1") : "0";
+      } else if (el.type === "radio") {
         if (el.checked) out[el.name] = el.value || "1";
       } else {
         out[el.name] = el.value;

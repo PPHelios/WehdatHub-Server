@@ -120,3 +120,50 @@ test("SSE stream delivers live updates and strips converted_lead_id and broker n
   expect(full).not.toContain("Top secret note");
   expect(full).not.toContain("converted_lead_id");
 });
+
+test("web UI wires leads SSE, sheet controls (call_back/assign/pagination), submitter script, and scrubs web_imports PII", async () => {
+  const fs = require("fs");
+  const path = require("path");
+  const Leads = require("../../services/leads");
+  const ccJs = fs.readFileSync(path.join(__dirname, "../../web/static/coldcalls.js"), "utf8");
+  const piJs = fs.readFileSync(path.join(__dirname, "../../web/static/peopleImport.js"), "utf8");
+  expect(ccJs).toContain("ev.submitter");
+  expect(piJs).toContain('out[el.name] = el.checked ? (el.value || "1") : "0"');
+
+  await Leads.captureLead(h.pool, broker, { phones: "01033334444", name: "Existing CRM" });
+  const mgr = await signIn(h, "manager");
+
+  // /app/leads mounts live SSE banner and script
+  const leadsHtml = (await mgr.agent.get("/app/leads")).text;
+  expect(leadsHtml).toContain("data-leads-live");
+  expect(leadsHtml).toContain("data-leads-live-note");
+  expect(leadsHtml).toContain("coldcalls");
+
+  // Unchecking skip_existing_leads ("0") keeps CRM match as flagged existing_lead; applying scrubs PII from web_imports
+  const gridRes = await mgr.agent
+    .post("/app/cold-calls/import/grid")
+    .set("X-CSRF-Token", mgr.csrf)
+    .send({
+      title: "PII Scrub Sheet",
+      skip_existing_leads: "0",
+      tabs: [{ name: "T1", rows: [{ n: 1, v: ["Name", "Phone"] }, { n: 2, v: ["CRM Twin", "01033334444"] }, { n: 3, v: ["Fresh Lead", "01033334445"] }] }]
+    });
+  expect(gridRes.status).toBe(200);
+  const impId = gridRes.body.url.split("/").pop();
+  const planRes = await mgr.agent.get(`/app/cold-calls/import/${impId}?lang=en`);
+  expect(planRes.text).toContain("Save sheet");
+
+  const applyRes = await mgr.agent.post(`/app/cold-calls/import/${impId}/apply`).set("X-CSRF-Token", mgr.csrf).type("form").send({});
+  expect(applyRes.status).toBe(303);
+  const sheetId = applyRes.headers.location.split("/").pop();
+
+  const stored = (await h.query("SELECT payload FROM web_imports WHERE id = $1", [impId]))[0];
+  expect(stored.payload.items).toBeUndefined();
+  expect(stored.payload.grid).toBeUndefined();
+
+  // Sheet view has call_back form & per-row assign select
+  const sheetHtml = (await mgr.agent.get(`/app/cold-calls/${sheetId}`)).text;
+  expect(sheetHtml).toContain('value="call_back"');
+  expect(sheetHtml).toContain(`/rows/`);
+  expect(sheetHtml).toContain("/assign");
+});

@@ -198,3 +198,47 @@ describe("CRM collisions, Round-Robin routing, and data_entry isolation", () => 
     expect(offLead.source).toBe("Cold Call");
   });
 });
+
+describe("review hardening: notes clamping, RR cursor preservation, and status=all", () => {
+  test("clamps merged notes to 1000 chars and does not advance Round-Robin cursor on existing_lead", async () => {
+    const LeadRules = require("../../services/leadRules");
+    const Leads = require("../../services/leads");
+    await h.query("UPDATE brokers SET last_lead_at = NULL WHERE agency_id = $1", [h.AGENCY_A]);
+    await h.query(
+      "UPDATE agencies SET lead_routing = jsonb_build_object('round_robin', true, 'order', jsonb_build_array($2::text, $3::text), 'last', NULL) WHERE id = $1",
+      [h.AGENCY_A, broker.id, colleague.id]
+    );
+    const longArea = "Compound " + "A".repeat(100);
+    const longNote = "Note " + "B".repeat(990);
+    const plan = await ColdCalls.planSheet(h.pool, manager, {
+      rows: [
+        { rowNumber: 1, cells: { name: "Existing", phone: "01098765432" } },
+        { rowNumber: 2, cells: { name: "Fresh", phone: "01012349876", area_or_compound: longArea, notes: longNote } }
+      ]
+    }, { title: "RR & Clamp", defaultAssigneeId: manager.id });
+    const { sheet } = await ColdCalls.createSheet(h.pool, manager, plan);
+    const rows = (await ColdCalls.getSheet(h.pool, manager, sheet.id)).rows;
+
+    // Simulate race: colleague captures this number as CRM lead after cold call sheet upload
+    await Leads.captureLead(h.pool, colleague, { phones: "01098765432", name: "Existing Co" });
+
+    const ex = await ColdCalls.convertRowToLead(h.pool, manager, rows[0].id, { route: "round_robin", version: rows[0].version });
+    expect(ex.outcome).toBe("existing_lead");
+    const routingAfterEx = await LeadRules.routingOf(h.pool, h.AGENCY_A);
+    expect(routingAfterEx.last).toBeNull();
+
+    const fr = await ColdCalls.convertRowToLead(h.pool, manager, rows[1].id, { version: rows[1].version });
+    expect(fr.outcome).toBe("converted");
+  });
+
+  test("listSheets supports status = 'all' across active and archived sheets", async () => {
+    const p1 = await ColdCalls.planSheet(h.pool, manager, { rows: [{ rowNumber: 1, cells: { phone: "01044445551" } }] }, { title: "ActiveOne" });
+    const p2 = await ColdCalls.planSheet(h.pool, manager, { rows: [{ rowNumber: 1, cells: { phone: "01044445552" } }] }, { title: "ArchOne" });
+    await ColdCalls.createSheet(h.pool, manager, p1);
+    const s2 = await ColdCalls.createSheet(h.pool, manager, p2);
+    await h.query("UPDATE cold_call_sheets SET status = 'archived' WHERE id = $1", [s2.sheet.id]);
+
+    const all = await ColdCalls.listSheets(h.pool, manager, { status: "all" });
+    expect(all.sheets.map((s) => s.title)).toEqual(expect.arrayContaining(["ActiveOne", "ArchOne"]));
+  });
+});

@@ -22,7 +22,7 @@ const ERRORS = {
 function register(api, { pool }) {
   api.get("/cold-calls/sheets", async (req, res) => {
     const { broker } = req.session;
-    const status = req.query.status === "archived" ? "archived" : "active";
+    const status = req.query.status === "all" ? "all" : req.query.status === "archived" ? "archived" : "active";
     const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
     const { sheets, manageEnabled } = await ColdCalls.listSheets(pool, broker, { status, offset, limit: 30 });
     return res.json({ sheets, manageEnabled });

@@ -54,4 +54,60 @@ describe("peopleGrid shared browser-grid mapper", () => {
     const bigRows = Array.from({ length: 5001 }, (_, i) => ({ n: i + 1, v: ["Name", `010${String(10000000 + i).slice(0, 8)}`] }));
     expect(() => PeopleGrid.buildSheet([{ name: "Big", rows: bigRows }], { mode: "cold_calls" })).toThrow();
   });
+
+  test("preserves auto-detected phone and name on headerless tab when partial override is provided", () => {
+    const tabs = [
+      {
+        name: "NoHdr",
+        rows: [
+          { n: 1, v: ["كريم", "٠١٠٠١١١٢٢٢٣", "التجمع الخامس"] },
+          { n: 2, v: ["سلمى", "01112223334", "الشيخ زايد"] }
+        ]
+      }
+    ];
+    const sheet = PeopleGrid.buildSheet(tabs, {
+      mode: "cold_calls",
+      overrides: { NoHdr: { "3": "notes" } }
+    });
+    expect(sheet.rows).toHaveLength(2);
+    expect(sheet.rows[0].cells.phone).toBe("٠١٠٠١١١٢٢٢٣");
+    expect(sheet.rows[0].cells.name).toBe("كريم");
+    expect(sheet.rows[0].cells.notes).toBe("التجمع الخامس");
+  });
+});
+
+describe("liveEvents PG listener lifecycle and single delivery", () => {
+  test("does not double-emit reflected pg_notify and releases client on error", async () => {
+    const LiveEvents = require("../../lib/liveEvents");
+    const handlers = {};
+    const release = jest.fn();
+    const fakeClient = {
+      on: (ev, fn) => { handlers[ev] = fn; },
+      query: jest.fn(async () => ({ rows: [] })),
+      release
+    };
+    const queries = [];
+    const fakePool = {
+      connect: jest.fn(async () => fakeClient),
+      query: jest.fn(async (sql, params) => {
+        queries.push({ sql, params });
+        // Simulate Postgres delivering the NOTIFY back to the same process
+        if (String(sql).includes("pg_notify") && handlers.notification) {
+          handlers.notification({ channel: LiveEvents.CHANNEL, payload: params[1] });
+        }
+        return { rows: [] };
+      })
+    };
+
+    const received = [];
+    const unsub = LiveEvents.subscribe(fakePool, "agency-x", "cold_call", (e) => received.push(e));
+    await new Promise((r) => setTimeout(r, 20));
+    await LiveEvents.publish(fakePool, { agencyId: "agency-x", topic: "cold_call", id: "row-1", sheetId: "sheet-1" });
+    expect(received).toHaveLength(1);
+
+    // Triggering error on listener client must release(true) it cleanly
+    handlers.error(new Error("conn lost"));
+    expect(release).toHaveBeenCalledWith(true);
+    unsub();
+  });
 });

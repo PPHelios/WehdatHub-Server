@@ -49,6 +49,9 @@
       if ((el.type === "checkbox" || el.type === "radio") && !el.checked) continue;
       data[el.name] = el.value;
     }
+    if (ev.submitter && ev.submitter.name) {
+      data[ev.submitter.name] = ev.submitter.value;
+    }
     try {
       var resp = await fetch(form.action, {
         method: "POST",
@@ -62,7 +65,7 @@
         var rowEl = document.querySelector('[data-cc-row="' + body.row.id + '"]');
         if (rowEl) {
           var st = rowEl.querySelector("[data-cc-status]");
-          if (st) st.textContent = body.row.status;
+          if (st) st.textContent = body.row.statusLabel || body.row.status;
           var verInputs = rowEl.querySelectorAll('input[name="version"]');
           for (var j = 0; j < verInputs.length; j++) verInputs[j].value = String(body.row.version);
         }
@@ -77,6 +80,12 @@
           msgBox.textContent = body.message || "Error";
           msgBox.hidden = false;
         }
+        return;
+      }
+      if (body.outcome === "existing_lead" && msgBox) {
+        msgBox.textContent = body.message || "Already handled in CRM";
+        msgBox.hidden = false;
+        setTimeout(function () { window.location.reload(); }, 900);
         return;
       }
       window.location.reload();

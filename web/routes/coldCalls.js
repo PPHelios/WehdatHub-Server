@@ -146,6 +146,7 @@ function register(web, { pool, page, assets = null }) {
     const imp = await ColdCalls.claimPlan(pool, broker, req.params.id);
     if (!imp) return next();
     const created = await ColdCalls.createSheet(pool, broker, imp.payload);
+    await ColdCalls.scrubPlan(pool, imp.id);
     if (created.error) return res.status(422).type("text/plain").send(ErrorText.ofOrGeneric(created.error, lang));
     return res.redirect(303, `/app/cold-calls/${created.sheet.id}`);
   });
@@ -182,6 +183,8 @@ function register(web, { pool, page, assets = null }) {
     });
   });
 
+  const withStatusLabel = (row, lang) => (row ? { ...row, statusLabel: V.statusLabel(row.status, lang) } : row);
+
   web.get("/cold-calls/:id", async (req, res, next) => {
     const lang = langOf(req);
     const { broker } = req.session;
@@ -189,13 +192,13 @@ function register(web, { pool, page, assets = null }) {
     const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
     const data = await ColdCalls.getSheet(pool, broker, req.params.id, { status, offset, limit: 50 });
     if (!data) return next();
-    const brokers = data.sheet.canManage ? await ColdCalls.assignableBrokers(pool, broker) : [];
+    const brokers = (data.sheet.canManage || data.rows.some((r) => r.canAssign)) ? await ColdCalls.assignableBrokers(pool, broker) : [];
     const canRoundRobin = !broker.workspace || Segments.allows(broker.workspace, "assignLeads");
     return ccPage(
       req,
       res,
       data.sheet.title,
-      V.sheetPage({ ...data, status, brokers, canRoundRobin, isDataEntry: Authz.isDataEntry(broker), lang, csrf: req.session.csrf, assets })
+      V.sheetPage({ ...data, status, offset, brokers, canRoundRobin, isDataEntry: Authz.isDataEntry(broker), lang, csrf: req.session.csrf, assets })
     );
   });
 
@@ -207,7 +210,10 @@ function register(web, { pool, page, assets = null }) {
     const out = await ColdCalls.assignSheet(pool, broker, req.params.id, req.body?.assignee_id || null, req.body?.version ?? null);
     if (req.is("json") || req.accepts("json") === "json") {
       if (out.conflict) return jsonErr(res, 409, "conflict", lang, { sheet: out.sheet });
-      if (out.error) return jsonErr(res, out.error === "forbidden" ? 403 : 422, out.error, lang);
+      if (out.error) {
+        const code = out.error === "forbidden" || out.error === "plan_feature" ? 403 : out.error === "not_found" ? 404 : 422;
+        return jsonErr(res, code, out.error, lang);
+      }
       return res.json(out);
     }
     return res.redirect(303, `/app/cold-calls/${req.params.id}`);
@@ -217,9 +223,12 @@ function register(web, { pool, page, assets = null }) {
     const lang = langOf(req);
     const { broker } = req.session;
     const out = await ColdCalls.assignRow(pool, broker, req.params.id, req.body?.assignee_id || null, req.body?.version);
-    if (out.conflict) return jsonErr(res, 409, "conflict", lang, { row: out.row });
-    if (out.error) return jsonErr(res, out.error === "forbidden" ? 403 : 422, out.error, lang);
-    return req.is("json") ? res.json(out) : res.redirect(303, `/app/cold-calls/${out.row.sheet_id}`);
+    if (out.conflict) return jsonErr(res, 409, "conflict", lang, { row: withStatusLabel(out.row, lang) });
+    if (out.error) {
+      const code = out.error === "forbidden" ? 403 : out.error === "not_found" ? 404 : (out.error === "cold_call_already_converted" || out.error === "cold_call_existing_lead") ? 409 : 422;
+      return jsonErr(res, code, out.error, lang);
+    }
+    return req.is("json") ? res.json({ ...out, row: withStatusLabel(out.row, lang) }) : res.redirect(303, `/app/cold-calls/${out.row.sheet_id}`);
   });
 
   web.post("/cold-calls/rows/:id/status", jsonBody, async (req, res) => {
@@ -231,12 +240,12 @@ function register(web, { pool, page, assets = null }) {
       callbackAt: req.body?.callbackAt || req.body?.callback_at,
       version: req.body?.version
     });
-    if (out.conflict) return jsonErr(res, 409, out.error || "conflict", lang, { row: out.row });
+    if (out.conflict) return jsonErr(res, 409, out.error || "conflict", lang, { row: withStatusLabel(out.row, lang) });
     if (out.error) {
       const code = out.error === "cold_call_row_forbidden" ? 403 : out.error === "not_found" ? 404 : 422;
       return jsonErr(res, code, out.error, lang);
     }
-    return req.is("json") ? res.json(out) : res.redirect(303, `/app/cold-calls/${out.row.sheet_id}`);
+    return req.is("json") ? res.json({ ...out, row: withStatusLabel(out.row, lang) }) : res.redirect(303, `/app/cold-calls/${out.row.sheet_id}`);
   });
 
   web.post("/cold-calls/rows/:id/convert", jsonBody, async (req, res) => {
@@ -248,12 +257,13 @@ function register(web, { pool, page, assets = null }) {
       route: req.body?.route,
       version: req.body?.version
     });
-    if (out.conflict) return jsonErr(res, 409, out.error || "conflict", lang, { row: out.row });
+    if (out.conflict) return jsonErr(res, 409, out.error || "conflict", lang, { row: withStatusLabel(out.row, lang) });
     if (out.error) {
       const code = out.error === "cold_call_row_forbidden" ? 403 : out.error === "not_found" ? 404 : 422;
       return jsonErr(res, code, out.error, lang);
     }
-    return req.is("json") ? res.json(out) : res.redirect(303, `/app/cold-calls/${out.row.sheet_id}`);
+    const payload = { ...out, row: withStatusLabel(out.row, lang), ...(out.outcome === "existing_lead" ? { message: ErrorText.of("cold_call_existing_lead", lang) } : {}) };
+    return req.is("json") ? res.json(payload) : res.redirect(303, `/app/cold-calls/${out.row.sheet_id}`);
   });
 }
 

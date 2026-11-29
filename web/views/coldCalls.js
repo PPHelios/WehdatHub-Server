@@ -83,8 +83,15 @@ ${canApply
   : html`<p class="card">${L(lang, "مفيش أرقام جاهزة للحفظ.", "No rows ready to import.")} <a href="/app/cold-calls/import">${L(lang, "رجوع", "Back")}</a></p>`}`;
 }
 
-function sheetPage({ sheet, rows, counts, status, brokers, canRoundRobin, isDataEntry, lang, csrf, assets }) {
+function sheetPage({ sheet, rows, counts, status, offset = 0, more = false, brokers, canRoundRobin, isDataEntry, lang, csrf, assets }) {
   const tabs = ["all", "unworked", "call_back", "no_answer", "not_interested", "wrong_number", "existing_lead", "converted"];
+  const pageUrl = (nextOffset) => {
+    const q = new URLSearchParams();
+    if (status && status !== "all") q.set("status", status);
+    if (nextOffset > 0) q.set("offset", String(nextOffset));
+    const s = q.toString();
+    return `/app/cold-calls/${sheet.id}${s ? `?${s}` : ""}`;
+  };
   return html`<div class="stack" data-cc-sheet="${sheet.id}">
   <div class="row between">
     <div><h1>📞 ${sheet.title}</h1><p class="muted small">${sheet.source_label}</p></div>
@@ -98,7 +105,9 @@ function sheetPage({ sheet, rows, counts, status, brokers, canRoundRobin, isData
   </form>` : ""}
   <ul class="chipbar">${tabs.map((t) => html`<li><a href="/app/cold-calls/${sheet.id}${t === "all" ? "" : `?status=${t}`}"${(status || "all") === t ? html` aria-current="page"` : ""}>${t === "all" ? L(lang, "الكل", "All") : statusLabel(t, lang)}${t !== "all" && counts[t] ? ` (${counts[t]})` : ""}</a></li>`)}</ul>
   ${rows.length
-    ? html`<div class="stack">${rows.map((r) => html`<article class="card stack" data-cc-row="${r.id}">
+    ? html`<div class="stack">${rows.map((r) => {
+      const terminal = ["converted", "existing_lead"].includes(r.status);
+      return html`<article class="card stack" data-cc-row="${r.id}">
       <div class="row between">
         <div><strong>${r.name || L(lang, "بدون اسم", "No name")}</strong> · ${phoneLtr(Phone.displayPhone(r.phone_e164))}${r.area_or_compound ? html` <span class="muted small">· ${r.area_or_compound}</span>` : ""}</div>
         <span class="chip" data-cc-status>${statusLabel(r.status, lang)}</span>
@@ -108,7 +117,7 @@ function sheetPage({ sheet, rows, counts, status, brokers, canRoundRobin, isData
       ${r.converted_lead_ref ? html`<p class="small"><a href="/app/leads/${r.converted_lead_ref}">✅ ${r.converted_lead_ref}</a></p>` : ""}
       <div class="row">
         <a class="btn small" href="${Phone.telUrl(r.phone_e164)}">📞 ${L(lang, "اتصال", "Call")}</a>
-        ${r.canWork && !["converted", "existing_lead"].includes(r.status) ? html`
+        ${r.canWork && !terminal ? html`
           <form method="post" action="/app/cold-calls/rows/${r.id}/status" class="row" data-cc-ajax>
             <input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${r.version}">
             <button type="submit" name="status" value="no_answer" class="secondary small">${statusLabel("no_answer", lang)}</button>
@@ -121,7 +130,22 @@ function sheetPage({ sheet, rows, counts, status, brokers, canRoundRobin, isData
             <button type="submit" class="small">➕ ${L(lang, "أضف كليد", "Add as lead")}</button>
           </form>` : ""}
       </div>
-    </article>`)}</div>`
+      ${r.canWork && !terminal ? html`<details class="small"><summary>🗓️ ${statusLabel("call_back", lang)}</summary>
+        <form method="post" action="/app/cold-calls/rows/${r.id}/status" class="row" data-cc-ajax>
+          <input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${r.version}"><input type="hidden" name="status" value="call_back">
+          <input type="datetime-local" name="callback_at" required aria-label="${L(lang, "ميعاد المعاودة", "Callback time")}">
+          <input name="notes" maxlength="1000" value="${r.notes || ""}" placeholder="${L(lang, "ملاحظة (اختياري)", "Notes (optional)")}">
+          <button type="submit" class="secondary small">${L(lang, "احفظ الميعاد", "Save callback")}</button>
+        </form>
+      </details>` : ""}
+      ${r.canAssign && !terminal && brokers.length ? html`<form method="post" action="/app/cold-calls/rows/${r.id}/assign" class="row" data-cc-ajax>
+        <input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${r.version}">
+        <select name="assignee_id" aria-label="${L(lang, "تحويل لـ", "Assign to")}"><option value="">${L(lang, "بدون", "Unassigned")}</option>${brokers.map((b) => html`<option value="${b.id}"${r.assigned_broker_id === b.id ? raw(" selected") : ""}>${b.name}</option>`)}</select>
+        <button type="submit" class="secondary small">${L(lang, "سلّم", "Assign")}</button>
+      </form>` : ""}
+    </article>`;
+    })}</div>
+    ${offset > 0 || more ? html`<p class="row between">${offset > 0 ? html`<a class="btn secondary" href="${pageUrl(Math.max(0, offset - 50))}">${L(lang, "→ السابق", "← Previous")}</a>` : html`<span></span>`}${more ? html`<a class="btn secondary" href="${pageUrl(offset + 50)}">${L(lang, "التالي ←", "Next →")}</a>` : ""}</p>` : ""}`
     : html`<p class="card muted">${L(lang, "مفيش صفوف هنا.", "No rows here.")}</p>`}
 </div>
 ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : ""}`;

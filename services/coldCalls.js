@@ -267,7 +267,8 @@ async function createSheet(pool, actor, plan, { now = new Date() } = {}) {
 /** Lists sheets visible to the actor based on role + data_entry_cold_call_manage. */
 async function listSheets(pool, actor, { status = "active", limit = 30, offset = 0 } = {}) {
   const manageEnabled = Authz.isDataEntry(actor) ? await ColdCallScope.dataEntryManageOn(pool, actor.agency_id) : false;
-  const args = [actor.agency_id, status === "archived" ? "archived" : "active"];
+  const statusList = status === "all" ? ["active", "archived"] : [status === "archived" ? "archived" : "active"];
+  const args = [actor.agency_id, statusList];
   let scopeSql = "";
   if (Authz.isManager(actor)) {
     scopeSql = "";
@@ -308,7 +309,7 @@ async function listSheets(pool, actor, { status = "active", limit = 30, offset =
             (SELECT count(*)::int FROM cold_call_rows r LEFT JOIN brokers b ON b.id = r.assigned_broker_id AND b.agency_id = r.agency_id WHERE r.sheet_id = s.id AND r.agency_id = s.agency_id AND ${rowScope} AND r.status = 'converted') AS converted_count
        FROM cold_call_sheets s
        LEFT JOIN brokers c ON c.id = s.created_by_broker_id AND c.agency_id = s.agency_id
-      WHERE s.agency_id = $1 AND s.status = $2 ${scopeSql}
+      WHERE s.agency_id = $1 AND s.status = ANY($2::text[]) ${scopeSql}
       ORDER BY s.created_at DESC
       LIMIT $${args.length - 1} OFFSET $${args.length}`,
     args
@@ -425,7 +426,7 @@ async function getSheet(pool, actor, sheetId, { status = null, limit = 50, offse
   const off = Math.max(0, Number(offset) || 0);
   filterArgs.push(lim, off);
 
-  const leadJoin = Authz.isDataEntry(actor) ? "" : "LEFT JOIN leads l ON l.id = r.converted_lead_id AND l.agency_id = r.agency_id";
+  const leadJoin = Authz.isDataEntry(actor) ? "" : `LEFT JOIN leads l ON l.id = r.converted_lead_id AND l.agency_id = r.agency_id AND ${Vis.leads("l")}`;
   const leadSel = Authz.isDataEntry(actor) ? "" : ", l.ref AS converted_lead_ref";
   const { rows } = await pool.query(
     `SELECT r.*, a.name AS assignee_name, a.team_lead_id AS assignee_team_lead_id${leadSel}
@@ -458,7 +459,7 @@ async function getSheet(pool, actor, sheetId, { status = null, limit = 50, offse
 
 async function getRow(pool, actor, rowId) {
   if (!UUID_RE.test(String(rowId || ""))) return null;
-  const leadJoin = Authz.isDataEntry(actor) ? "" : "LEFT JOIN leads l ON l.id = r.converted_lead_id AND l.agency_id = r.agency_id";
+  const leadJoin = Authz.isDataEntry(actor) ? "" : `LEFT JOIN leads l ON l.id = r.converted_lead_id AND l.agency_id = r.agency_id AND ${Vis.leads("l")}`;
   const leadSel = Authz.isDataEntry(actor) ? "" : ", l.ref AS converted_lead_ref";
   const { rows } = await pool.query(
     `SELECT r.*, a.name AS assignee_name, a.team_lead_id AS assignee_team_lead_id${leadSel}
@@ -533,7 +534,7 @@ async function assignSheet(pool, actor, sheetId, assigneeId, expectedVersion = n
 async function assignRow(pool, actor, rowId, assigneeId, expectedVersion, { now = new Date() } = {}) {
   const t0 = Date.now();
   if (!UUID_RE.test(String(rowId || ""))) return { error: "not_found" };
-  if (expectedVersion == null || !Number.isFinite(Number(expectedVersion))) return { error: "version_required" };
+  if (expectedVersion == null || expectedVersion === "" || !Number.isFinite(Number(expectedVersion))) return { error: "version_required" };
   const targetId = assigneeId || null;
   let targetBroker = null;
   if (targetId) {
@@ -559,6 +560,7 @@ async function assignRow(pool, actor, rowId, assigneeId, expectedVersion, { now 
       if (targetId !== actor.id && targetBroker.team_lead_id !== actor.id) return { error: "forbidden" };
     }
     if (found.status === "converted") return { error: "cold_call_already_converted" };
+    if (found.status === "existing_lead") return { error: "cold_call_existing_lead" };
     if (Number(expectedVersion) !== found.version) return { conflict: true };
     const upd = await client.query(
       "UPDATE cold_call_rows SET assigned_broker_id = $3, version = version + 1, updated_at = $4 WHERE id = $1 AND agency_id = $2 RETURNING *",
@@ -589,12 +591,13 @@ async function assignRow(pool, actor, rowId, assigneeId, expectedVersion, { now 
 async function updateRowStatus(pool, actor, rowId, { status, notes = undefined, callbackAt = undefined, version }, { now = new Date() } = {}) {
   const t0 = Date.now();
   if (!UUID_RE.test(String(rowId || ""))) return { error: "not_found" };
-  if (version == null || !Number.isFinite(Number(version))) return { error: "version_required" };
+  if (version == null || version === "" || !Number.isFinite(Number(version))) return { error: "version_required" };
   if (!WORKABLE_STATUSES.includes(status)) return { error: "status" };
 
   let cbIso = null;
   if (status === "call_back") {
-    const dt = callbackAt ? new Date(callbackAt) : null;
+    const rawCb = String(callbackAt || "").trim();
+    const dt = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(rawCb) ? require("../domain/leadStages").fromCairoLocal(rawCb) : (rawCb ? new Date(rawCb) : null);
     if (!dt || Number.isNaN(dt.getTime()) || dt.getTime() <= now.getTime() - 60000) {
       return { error: "cold_call_invalid_callback" };
     }
@@ -664,7 +667,7 @@ async function updateRowStatus(pool, actor, rowId, { status, notes = undefined, 
 async function convertRowToLead(pool, actor, rowId, { name = undefined, notes = undefined, route = undefined, version } = {}, { now = new Date() } = {}) {
   const t0 = Date.now();
   if (!UUID_RE.test(String(rowId || ""))) return { error: "not_found" };
-  if (version == null || !Number.isFinite(Number(version))) return { error: "version_required" };
+  if (version == null || version === "" || !Number.isFinite(Number(version))) return { error: "version_required" };
 
   const de = Authz.isDataEntry(actor);
   const ws = await require("../lib/workspace").stateOf(pool, actor.agency_id, { role: actor.role }).catch(() => null);
@@ -693,12 +696,12 @@ async function convertRowToLead(pool, actor, rowId, { name = undefined, notes = 
     let routedBroker = null;
     let assignTo = actor.id;
     if (routeMode === "round_robin") {
-      routedBroker = await LeadRules.nextBroker(client, actor.agency_id, { advance: true, now });
+      routedBroker = await LeadRules.nextBroker(client, actor.agency_id, { advance: false, now });
       assignTo = routedBroker ? routedBroker.id : null;
     }
 
     const phones = [found.phone_e164, found.phone2_e164].filter(Boolean);
-    const mergedNotes = [found.area_or_compound, clean(notes, 1000) ?? found.notes].filter(Boolean).join(" · ") || null;
+    const mergedNotes = clean([found.area_or_compound, clean(notes, 1000) ?? found.notes].filter(Boolean).join(" · "), 1000);
 
     const cap = await Leads.captureLead(
       pool,
@@ -733,6 +736,9 @@ async function convertRowToLead(pool, actor, rowId, { name = undefined, notes = 
         [rowId, actor.agency_id, now.toISOString()]
       );
       return { outcome: "existing_lead", sheetId: found.sheet_id, colleagueLead: cap.lead };
+    }
+    if (routedBroker && (cap.outcome === "created" || cap.claimed)) {
+      await LeadRules.advanceRotation(client, actor.agency_id, routedBroker.id);
     }
 
     await client.query(
@@ -834,6 +840,7 @@ async function loadPlan(pool, actor, id) {
 }
 
 async function updatePlan(pool, actor, id, payload) {
+  if (!UUID_RE.test(String(id || ""))) return false;
   const { rowCount } = await pool.query(
     "UPDATE web_imports SET payload = $3::jsonb WHERE id = $1 AND agency_id = $2 AND broker_id = $4 AND kind = 'cold_calls' AND status = 'ready'",
     [id, actor.agency_id, JSON.stringify(payload), actor.id]
@@ -842,6 +849,7 @@ async function updatePlan(pool, actor, id, payload) {
 }
 
 async function claimPlan(pool, actor, id) {
+  if (!UUID_RE.test(String(id || ""))) return null;
   const { rows } = await pool.query(
     `UPDATE web_imports SET status = 'applied', applied_at = NOW()
       WHERE id = $1 AND agency_id = $2 AND broker_id = $3 AND kind = 'cold_calls' AND status = 'ready' AND expires_at > NOW()
@@ -849,6 +857,16 @@ async function claimPlan(pool, actor, id) {
     [id, actor.agency_id, actor.id]
   );
   return rows[0] || null;
+}
+
+async function scrubPlan(pool, id) {
+  if (!UUID_RE.test(String(id || ""))) return;
+  await pool.query(
+    `UPDATE web_imports
+        SET payload = jsonb_build_object('counts', payload->'counts', 'title', payload->'title')
+      WHERE id = $1 AND kind = 'cold_calls'`,
+    [id]
+  );
 }
 
 module.exports = {
@@ -863,6 +881,7 @@ module.exports = {
   loadPlan,
   updatePlan,
   claimPlan,
+  scrubPlan,
   listSheets,
   getSheet,
   getRow,
