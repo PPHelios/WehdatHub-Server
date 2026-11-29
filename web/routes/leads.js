@@ -426,6 +426,11 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
         const known = Stages.SOURCES.find(([en, ar]) => [en.toLowerCase(), ar].includes(ex.source.toLowerCase()));
         values.source = known ? known[0] : ex.source;
       }
+      const suggestion = !values.request && !values.request_place && !values.request_type && !values.request_budget
+        ? LeadRequests.captureSuggestion(ex.request, values.kind || "buyer", lang) : null;
+      if (suggestion) {
+        Object.assign(values, { request_place: suggestion.place, request_type: suggestion.type, request_budget: suggestion.budget, request_currency: suggestion.currency });
+      }
       if (ex.note && !values.notes) values.notes = [ex.note, ex.request ? `🔎 ${Card.requestSummary(ex.request, lang)}` : ""].filter(Boolean).join("\n");
       else if (ex.request && !values.notes) values.notes = `🔎 ${Card.requestSummary(ex.request, lang)}`;
       logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, operation_type: "web_lead_extract", metadata: { voice: Boolean(voice), text: Boolean(text) } });
@@ -441,13 +446,14 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     const lang = langOf(req);
     const { broker } = req.session;
     const values = { ...req.body };
-    const r = await Leads.captureLead(pool, broker, inputOf(req.body, isManager(broker)));
-    if ((r.outcome === "created" || r.outcome === "merged") && req.body.request) {
-      const filters = SearchLink.decodeFilters(String(req.body.request));
-      if (filters) await LeadRequests.saveRequest(pool, broker, r.lead.id, filters);
-    }
-    if (r.outcome === "created") return res.redirect(303, `${V.leadPath(r.lead)}?saved=1`);
-    if (r.outcome === "merged") return res.redirect(303, `${V.leadPath(r.lead)}?known=1`);
+    const r = await Leads.captureLead(pool, broker, {
+      ...inputOf(req.body, isManager(broker)),
+      requestToken: values.request,
+      requestCriteria: { place: values.request_place, type: values.request_type, budget: values.request_budget, currency: values.request_currency }
+    });
+    const warning = r.requestError ? "&requestWarning=1" : "";
+    if (r.outcome === "created") return res.redirect(303, `${V.leadPath(r.lead)}?saved=1${warning}`);
+    if (r.outcome === "merged") return res.redirect(303, `${V.leadPath(r.lead)}?known=1${warning}`);
     if (r.outcome === "colleague") {
       return formPage(req, res, { values: {}, notice: L(lang, "👥 الليد ده متسجل مع زميل. مديرك اتبلّغ وهو هيقرر.", "👥 This client is already registered with a colleague. Your manager has been told and will decide.") }, 409);
     }
@@ -455,6 +461,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
       return formPage(req, res, { values, erased: true, error: L(lang, "🔒 الليد ده طلب قبل كده إن بياناته تتمسح. احفظه بس لو هو اللي كلمك تاني (علّم تحت).", "🔒 This client asked earlier for their data to be deleted. Save only if they contacted you again (tick below).") }, 409);
     }
     const why = {
+      request_invalid: L(lang, "راجع مكان الوحدة ونوعها والميزانية. اكتب الميزانية بالأرقام.", "Check the location, unit type and budget. Enter the budget in digits."),
       phone_required: L(lang, "الموبايل مطلوب.", "A phone number is required."),
       phone_invalid: L(lang, "رقم مش مظبوط.", "A phone number isn't valid."),
       too_many_phones: L(lang, "3 أرقام بالكتير.", "At most 3 numbers."),
@@ -688,7 +695,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       viewing: L(lang, "✅ المعاينة اتحفظت. الرقم ده أرضي، ابعت اللينك بنفسك.", "✅ Viewing saved. This number is a landline; send the link yourself.")
     };
     const key = req.query.saved ? "saved" : req.query.known ? "known" : req.query.done;
-    return leadPage(req, res, lead, { notice: done[key] || null, undoEvent: /^\d+$/.test(String(req.query.undo || "")) ? req.query.undo : null });
+    return leadPage(req, res, lead, { notice: req.query.requestWarning ? L(lang, "الليد اتحفظ، لكن الطلب متحفظش. راجع تبويب الطلبات.", "Lead saved, but the client request could not be saved. Check the Requests tab.") : done[key] || null, undoEvent: /^\d+$/.test(String(req.query.undo || "")) ? req.query.undo : null });
   });
 
   /** One write: the service result → redirect with Undo, or the page again with a 409/422/403. */

@@ -2255,6 +2255,9 @@
       "merge": ["pool", "manager", "keepKey", "dropKey", "params"]
     },
     "services/leadRequests.js": {
+      "captureFilters": ["criteria", "kind", "token"],
+      "captureSuggestion": ["rawFilters", "kind", "lang"],
+      "saveCapturedRequest": ["client", "actor", "lead", "filters", "now"],
       "MAX_REQUESTS": "Number",
       "listRequests": ["pool", "actor", "lead"],
       "currentMatches": ["pool", "agencyId", "filters", "params"],
@@ -3213,6 +3216,7 @@
       "MANAGED": "Array"
     },
     "web/views/leads.js": {
+      "requestFields": ["lang", "v"],
       "leadRow": ["lead", "lang", "params"],
       "leadForm": ["params"],
       "leadHeader": ["lead", "lang"],

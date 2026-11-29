@@ -73,11 +73,13 @@ describe("the list", () => {
 describe("add a lead", () => {
   test("create → the lead page; the same number again merges; a colleague's number tells the manager", async () => {
     const { agent, csrf } = await signIn(h, "broker");
-    const r = await form(agent, "/app/leads/new", csrf, { name: "Sara", phone1: "0101 234 5678", kind: "tenant", source: "other", source_other: "Instagram", lawful_basis: "consent" });
+    const r = await form(agent, "/app/leads/new", csrf, { name: "Sara", phone1: "0101 234 5678", kind: "tenant", source: "other", source_other: "Instagram", lawful_basis: "consent", request_budget: "22000", request_type: "apartment" });
     expect(r.status).toBe(303);
     expect(r.headers.location).toBe("/app/leads/L-0001?saved=1");
     expect(await leadRow()).toMatchObject({ name: "Sara", kind: "tenant", source: "Instagram", lawful_basis: "consent", assigned_broker_id: h.BROKERS.broker.id });
     expect((await leadRow()).consent_at).toBeTruthy();
+    const requests = await h.query("SELECT filters FROM saved_searches WHERE lead_id = $1", [(await leadRow()).id]);
+    expect(requests).toEqual([{ filters: expect.objectContaining({ listing_type: "rent", price_max: 22000 }) }]);
     const again = await form(agent, "/app/leads/new", csrf, { phone1: "+201012345678", lawful_basis: "client_request" });
     expect(again.headers.location).toBe("/app/leads/L-0001?known=1");
     const c = await signIn(h, "colleague");

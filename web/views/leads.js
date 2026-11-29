@@ -5,6 +5,8 @@
 const Card = require("../../domain/leadCard");
 const Stages = require("../../domain/leadStages");
 const Phone = require("../../domain/phone");
+const { PROPERTY_TYPES } = require("../../domain/fieldRules");
+const { typeLabel } = require("../../domain/describe");
 const { phoneHelp } = require("./phoneHelp");
 const Credits = require("../../services/credits");
 const { html, raw, phoneOrText } = require("../html");
@@ -32,6 +34,18 @@ function leadRow(lead, lang, { manager = false, now = new Date(), selectable = f
   </a>
   ${digits ? html`<a class="lc-call" href="tel:+${digits}" aria-label="${L(lang, "اتصال", "Call")} ${Card.displayName(lead, lang)}">${raw('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>')}</a>` : ""}
 </li>`;
+}
+
+function requestFields(lang, v = {}) {
+  return html`<details class="fgroup lead-request-fields"${v.request_place || v.request_type || v.request_budget ? raw(" open") : ""}>
+    <summary>${L(lang, "العميل بيدور على إيه؟ (اختياري)", "What is the client looking for? (optional)")}</summary>
+    <div class="fbody grid">
+      <label>${L(lang, "المنطقة أو الكمبوند", "Area or compound")}<input name="request_place" maxlength="120" value="${v.request_place || ""}"></label>
+      <label>${L(lang, "نوع الوحدة", "Unit type")}<select name="request_type"><option value="">—</option>${PROPERTY_TYPES.map((type) => html`<option value="${type}"${sel(v.request_type === type)}>${typeLabel({ property_type: type }, lang)}</option>`)}</select></label>
+      <label><span class="request-sale-budget">${L(lang, "أقصى سعر شراء", "Maximum purchase price")}</span><span class="request-rent-budget">${L(lang, "أقصى إيجار شهري", "Maximum monthly rent")}</span><input name="request_budget" dir="ltr" inputmode="numeric" maxlength="12" value="${v.request_budget || ""}"></label>
+      <label>${L(lang, "العملة", "Currency")}<select name="request_currency">${["EGP", "USD", "EUR"].map((currency) => html`<option${sel(v.request_currency === currency)}>${currency}</option>`)}</select></label>
+    </div>
+  </details>`;
 }
 
 /** The add form. values: { message, name, phone1..3, kind, source, source_other, lawful_basis, notes, assign_to, request (a search token saved as the client's request) } */
@@ -72,6 +86,7 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
   <label>${L(lang, "ملاحظات (داخلية)", "Notes (internal)")}<textarea name="notes" rows="2" maxlength="1000">${v.notes || ""}</textarea></label>
   </details>
   </section>
+  ${v.request ? "" : requestFields(lang, v)}
   <details class="card fgroup lawful"${erased || (v.lawful_basis && v.lawful_basis !== "client_request") ? raw(" open") : ""}><summary>${L(lang, "الأساس القانوني", "Lawful basis")}: <b>${Stages.basisLabel(v.lawful_basis || "client_request", lang)}</b></summary>
   <fieldset class="stack"><legend class="sr-only">${L(lang, "الأساس القانوني *", "Lawful basis *")}</legend>
     ${Stages.LAWFUL_BASES.map((b) => html`<label class="check"><input type="radio" name="lawful_basis" value="${b}"${chk((v.lawful_basis || "client_request") === b)} required> ${Stages.basisLabel(b, lang)}</label>`)}
@@ -115,4 +130,4 @@ function timelineList(rows, lang, { more = false, lead }) {
 </section>`;
 }
 
-module.exports = { leadRow, leadForm, leadHeader, bottomBar, timelineList, leadPath, when };
+module.exports = { requestFields, leadRow, leadForm, leadHeader, bottomBar, timelineList, leadPath, when };
