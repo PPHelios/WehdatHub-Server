@@ -187,7 +187,7 @@ ${groups.size ? [...groups].map(([label, entries]) => html`<section class="card"
       <a href="${V.leadPath(l)}"><strong>${phoneOrText(Card.displayName(l, lang))}</strong> <span class="muted small" dir="ltr">${Card.refLabel(l.ref)}</span></a>
       <span class="muted small">${l.follow_up_status === "open" ? `⏰ ${V.when(l.next_follow_up_at, lang)}` : L(lang, "مفيش خطوة جاية", "No next step")}${manager ? ` · ${l.assignee_name || L(lang, "مش متسلم", "Unassigned")}` : ""}</span>
       <form method="post" action="${V.leadPath(l, "/stage")}" class="bmove"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="version" value="${l.version}"><input type="hidden" name="back" value="board">
-        <select name="stage" aria-label="${L(lang, "انقل لـ", "Move to")}">${open.concat("won").map((s) => html`<option value="${s}"${s === l.stage ? html` selected` : ""}>${Stages.stageLabel(s, lang)}</option>`)}</select><button type="submit" class="secondary small">${L(lang, "انقل", "Move")}</button></form>
+        <select name="stage" aria-label="${L(lang, `انقل ${Card.refLabel(l.ref)} لمرحلة`, `Move ${Card.refLabel(l.ref)} to stage`)}">${open.concat("won").map((s) => html`<option value="${s}"${s === l.stage ? html` selected` : ""}>${Stages.stageLabel(s, lang)}</option>`)}</select><button type="submit" class="secondary small">${L(lang, "انقل", "Move")}</button></form>
     </li>`;
     return page(req, res, {
       title: L(lang, "لوحة الليدز", "Lead board"),

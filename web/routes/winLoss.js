@@ -18,12 +18,19 @@ function table(rows, head, name, lang) {
   <tbody>${rows.map((g) => html`<tr data-group="${g.key}"><td>${name(g)}</td><td>${g.won}</td><td>${g.lost}</td><td>${rate(g.rate)}</td><td>${g.top ? W.label(g.top, lang) : "—"}</td></tr>`)}</tbody></table></div>`;
 }
 
-function winLossPage(r, lang) {
+function winLossPage(r, lang, { from, to }) {
   return html`<h1>📉 ${L(lang, "المكسب والخسارة", "Win and loss")}</h1>
 <nav class="row" aria-label="${L(lang, "الفترة", "Period")}">${WinLoss.PERIODS.map(
-    (p) => html`<a class="btn ${p === r.days ? "" : "secondary"}" href="/app/winloss?days=${p}"${p === r.days ? html` aria-current="page"` : ""}>${L(lang, `${p} يوم`, `${p} days`)}</a>`
+    (p) => html`<a class="btn ${p === r.days && !from && !to ? "" : "secondary"}" href="/app/winloss?days=${p}"${p === r.days && !from && !to ? html` aria-current="page"` : ""}>${L(lang, `${p} يوم`, `${p} days`)}</a>`
   )}</nav>
-<div class="grid">
+<form method="get" action="/app/winloss" class="row">
+  <label>${L(lang, "من تاريخ", "From date")} <input type="date" name="from" value="${from}" required></label>
+  <label>${L(lang, "لحد تاريخ", "To date")} <input type="date" name="to" value="${to}" required></label>
+  <button type="submit" class="secondary">${L(lang, "اعرض الفترة", "Apply date range")}</button>
+</form>
+${r.error ? html`<p class="card notice bad" role="alert">${r.error === "range_too_large"
+    ? L(lang, "اختار فترة ٣٦٦ يوم أو أقل.", "Choose a date range of 366 days or less.")
+    : L(lang, "اختار تاريخ بداية ونهاية بالترتيب.", "Choose a valid start and end date in order.")}</p>` : html`<div class="grid">
   <div class="card tile" data-kpi="won"><div class="muted">${L(lang, "اتقفلت", "Won")}</div><strong>${r.won}</strong></div>
   <div class="card tile" data-kpi="lost"><div class="muted">${L(lang, "ما تمّتش", "Lost")}</div><strong>${r.lost}</strong></div>
   <div class="card tile" data-kpi="rate"><div class="muted">${L(lang, "نسبة النجاح", "Win rate")}</div><strong>${rate(r.rate)}</strong></div>
@@ -39,15 +46,17 @@ function winLossPage(r, lang) {
 </section>
 <section class="card" id="by-source"><h2>${L(lang, "لكل مصدر", "Per source")}</h2>
   ${table(r.sources, L(lang, "المصدر", "Source"), (g) => (g.key === WinLoss.NONE ? L(lang, "من غير مصدر", "No source") : Stages.sourceLabel(g.key, lang)), lang)}
-</section>`;
+</section>`}`;
 }
 
 function register(web, { pool, page }) {
   web.get("/winloss", async (req, res) => {
     const lang = langOf(req);
-    const r = await WinLoss.report(pool, req.session.broker, { days: req.query.days });
+    const from = String(req.query.from || "");
+    const to = String(req.query.to || "");
+    const r = await WinLoss.report(pool, req.session.broker, { days: req.query.days, from, to, strictDates: true });
     if (!r) return res.status(403).type("text/plain").send(L(lang, "للمديرين بس", "Managers only"));
-    return page(req, res, { title: L(lang, "المكسب والخسارة", "Win and loss"), body: winLossPage(r, lang) });
+    return page(req, res, { title: L(lang, "المكسب والخسارة", "Win and loss"), body: winLossPage(r, lang, { from, to }) }, r.error ? 422 : 200);
   });
 }
 

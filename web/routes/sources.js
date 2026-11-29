@@ -48,8 +48,9 @@ function intakeSection(intakes, log, lang) {
 </section>`;
 }
 
-function sourcesPage(r, lang, { notice = null, intakes = [], log = [] } = {}) {
+function sourcesPage(r, lang, { notice = null, intakes = [], log = [], signedOnly = false } = {}) {
   const ym = r.month.slice(0, 7);
+  const signed = signedOnly ? "&signed=1" : "";
   const name = (s) => (s === Sources.NONE ? L(lang, "من غير مصدر", "No source") : Stages.sourceLabel(s, lang));
   const down = intakes.filter((i) => i.status === "disconnected" && !i.revoked_at);
   const why = (i) => (Intake.REASONS[i.disconnect_reason] || Intake.REASONS.token_invalid)[lang === "en" ? 1 : 0];
@@ -57,12 +58,18 @@ function sourcesPage(r, lang, { notice = null, intakes = [], log = [] } = {}) {
 ${notice || ""}
 ${down.map((i) => html`<p class="card notice bad" role="alert" data-intake-banner>🔌 ${L(lang, `ربط «${i.name}» مع فيسبوك وقف: الليدز الجديدة مش بيوصلوا.`, `The "${i.name}" Facebook connection stopped: new leads are not arriving.`)} ${why(i)} <strong>${L(lang, "ابعت لدعم WehdatHub توصّل الصفحة تاني.", "Ask WehdatHub support to reconnect the Page.")}</strong></p>`)}
 <nav class="row" aria-label="${L(lang, "الشهر", "Month")}">
-  <a class="btn secondary" href="/app/sources?month=${shift(r.month, -1)}">‹</a>
+  <a class="btn secondary" href="/app/sources?month=${shift(r.month, -1)}${signed}" aria-label="${L(lang, "الشهر اللي فات", "Previous month")}">‹</a>
   <strong dir="ltr">${ym}</strong>
-  <a class="btn secondary" href="/app/sources?month=${shift(r.month, 1)}">›</a>
+  <a class="btn secondary" href="/app/sources?month=${shift(r.month, 1)}${signed}" aria-label="${L(lang, "الشهر اللي بعده", "Next month")}">›</a>
 </nav>
+<form method="get" action="/app/sources" class="row">
+  <label>${L(lang, "الشهر", "Month")} <input type="month" name="month" value="${ym}" required></label>
+  <label>${L(lang, "الصفقات", "Deals")} <select name="signed"><option value="0">${L(lang, "كل الصفقات", "All deals")}</option><option value="1"${signedOnly ? html` selected` : ""}>${L(lang, "الموقعة بس", "Signed only")}</option></select></label>
+  <button type="submit" class="secondary">${L(lang, "اعرض", "Apply filters")}</button>
+</form>
 <form method="post" action="/app/sources" class="card stack">
   <input type="hidden" name="month" value="${ym}">
+  ${signedOnly ? html`<input type="hidden" name="signed" value="1">` : ""}
   <div class="scroll"><table>
     <thead><tr><th>${L(lang, "المصدر", "Source")}</th><th>${L(lang, "ليدز", "Leads")}</th><th>${L(lang, "صفقات", "Deals")}</th><th>${L(lang, "عمولة الشركة", "Agency commission")}</th><th>${L(lang, "مصروف الإعلانات (ج.م)", "Ad spend (EGP)")}</th><th>${L(lang, "تكلفة الليد", "Cost per lead")}</th><th>${L(lang, "تكلفة الصفقة", "Cost per deal")}</th></tr></thead>
     <tbody>${r.rows.map(
@@ -83,11 +90,12 @@ ${intakeSection(intakes, log, lang)}`;
 function register(web, { pool, page }) {
   const render = async (req, res, extra = {}, status = 200) => {
     const lang = langOf(req);
-    const r = await Sources.report(pool, req.session.broker, { month: req.body?.month || req.query.month });
+    const signedOnly = (req.body?.signed ?? req.query.signed) === "1";
+    const r = await Sources.report(pool, req.session.broker, { month: req.body?.month || req.query.month, signedOnly });
     if (!r) return res.status(403).type("text/plain").send(L(lang, "للمديرين بس", "Managers only"));
     const agencyId = req.session.broker.agency_id;
     const [intakes, log] = await Promise.all([Intake.listForAgency(pool, agencyId), Intake.log(pool, agencyId, { limit: 20 })]);
-    return page(req, res, { title: L(lang, "مصادر الليدز", "Lead sources"), body: sourcesPage(r, lang, { intakes, log, ...extra }) }, status);
+    return page(req, res, { title: L(lang, "مصادر الليدز", "Lead sources"), body: sourcesPage(r, lang, { intakes, log, signedOnly, ...extra }) }, status);
   };
 
   web.get("/sources", (req, res) =>
@@ -104,7 +112,7 @@ function register(web, { pool, page }) {
     const r = await Sources.saveSpend(pool, req.session.broker, { month: req.body.month, spend });
     if (r.error === "forbidden") return res.status(403).type("text/plain").send(L(lang, "للمديرين بس", "Managers only"));
     if (r.error) return render(req, res, { notice: html`<p class="card notice bad" role="alert">❌ ${L(lang, "اكتب المبلغ أرقام بس (جنيه).", "Type the amount in digits (EGP).")}</p>` }, 400);
-    return res.redirect(303, `/app/sources?month=${encodeURIComponent(req.body.month)}&saved=1`);
+    return res.redirect(303, `/app/sources?month=${encodeURIComponent(req.body.month)}&saved=1${req.body.signed === "1" ? "&signed=1" : ""}`);
   });
 }
 

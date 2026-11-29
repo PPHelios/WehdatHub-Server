@@ -792,7 +792,7 @@ function register(web, { page, assets }) {
     return page(req, res, {
       title: T(req.lang, ["دليل سريع", "Quick guide"]),
       langSwitch: true,
-      body: guidePage(req.lang, req.session?.broker || null, assets, activeTab)
+      body: html`<div class="reading-page">${guidePage(req.lang, req.session?.broker || null, assets, activeTab)}</div>`
     });
   });
 }

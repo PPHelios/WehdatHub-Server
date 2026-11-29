@@ -10,6 +10,7 @@ const { fxForm, capsForm } = require("../views/agencySettings");
 const Passkeys = require("../../services/passkeys");
 const { passkeySection } = require("./passkeys");
 const { isManager, isDataEntry, isCrmOwner, isAgencyOwner } = require("../../lib/authz");
+const { supportUrl } = require("../../services/onboarding");
 const AgencyLogo = require("../../services/agencyLogo");
 const Storage = require("../../lib/supabase");
 const Session = require("../session");
@@ -199,6 +200,7 @@ function register(web, { pool, page }) {
     const logoNotice = { saved: ["✅ الشعار اتحفظ.", "✅ Logo saved."], bad: ["❌ الصورة مش مفهومة. حمل PNG أو JPG أو WebP أقل من 2 ميجا.", "❌ Unreadable image. Upload a PNG, JPG or WebP under 2 MB."], removed: ["الشعار اتشال.", "Logo removed."], failed: ["❌ التحميل فشل، جرب تاني.", "❌ The upload failed; try again."] }[req.query.logo];
     const passkeyNotice = { on: ["✅ اتفتحت. ضيف Passkey على الجهاز ده.", "✅ On. Add a passkey on this device."], off: ["اتقفلت، والـ Passkeys اتمسحت.", "Off; your passkeys were removed."], removed: ["الـ Passkey اتمسحت.", "Passkey removed."] }[req.query.passkey];
     const owner = isAgencyOwner(broker) && !crm;
+    const support = supportUrl(broker, lang);
     const brandHtml = manager && agency ? brandSection(lang, agency, logoNotice ? html`<p class="notice" data-logo-notice="${req.query.logo}">${L(lang, ...logoNotice)}</p>` : "") : "";
     const agencyHtml = manager ? await agencySection({ pool, req, broker, lang, brandHtml }) : "";
     const planHtml = owner ? await planSection({ pool, broker, lang }) : "";
@@ -215,15 +217,21 @@ ${saved ? html`<p class="card notice ok" role="status">✅ ${L(lang, "اتحفظ
 ${pushed === "ok" ? html`<p class="card notice ok" role="status">🔔 ${L(lang, "اتبعت إشعار تجربة.", "Test notification sent.")}</p>` : ""}
 ${pushed === "none" ? html`<p class="card notice bad" role="status">${L(lang, "الإشعارات مش مفعلة على أي جهاز لسه.", "Notifications aren't on in any browser yet.")}</p>` : ""}
 <section id="me" class="sect stack" data-settings-section="me">
-<h1 class="sect-title">🙋 ${L(lang, "أنا", "Me")}</h1>
+<h2 class="sect-title">🙋 ${L(lang, "أنا", "Me")}</h2>
+<nav class="row" aria-label="${L(lang, "اختصارات الإعدادات", "Settings shortcuts")}">
+  <a class="btn secondary small" href="#alert-preferences">${L(lang, "قنوات التنبيه والتذكير", "Alert channels and reminders")}</a>
+  <a class="btn secondary small" href="#push">${L(lang, "إشعارات الجهاز ده", "Notifications on this device")}</a>
+  <a class="btn secondary small" href="/app/notifications">${L(lang, "افتح التنبيهات", "Open inbox")}</a>
+  <a class="btn secondary small" href="#support">${L(lang, "المساعدة", "Support")}</a>
+</nav>
 ${!dataEntry ? html`<form class="card row" id="client-language" method="post" action="/app/settings/client-language"><label>${L(lang, "لغة مشاركة الوحدات", "Default unit sharing language")} <select name="lang"><option value="ar">العربية</option><option value="en"${req.cookies.aq_client_lang === "en" ? html` selected` : ""}>English</option></select></label><button type="submit" class="secondary">${L(lang, "احفظ", "Save")}</button>${req.query.clientLanguageSaved === "1" ? html`<span role="status">${L(lang, "اتحفظت.", "Saved.")}</span>` : ""}</form>` : ""}
 <div class="fold" data-fold>
-<form method="post" action="/app/settings" class="card stack" data-savebar data-savebar-text="${L(lang, "في تغييرات لسه ما اتحفظتش", "Unsaved changes")}" data-savebar-save="${L(lang, "حفظ", "Save")}" data-savebar-discard="${L(lang, "تراجع", "Discard")}" data-savebar-leave="${L(lang, "في تغييرات ما اتحفظتش. تسيب الصفحة وتضيعها؟", "You have unsaved changes. Leave and lose them?")}">
+<form method="post" action="/app/settings"${kinds.length ? "" : html` id="alert-preferences"`} class="card stack" data-savebar data-savebar-text="${L(lang, "في تغييرات لسه ما اتحفظتش", "Unsaved changes")}" data-savebar-save="${L(lang, "حفظ", "Save")}" data-savebar-discard="${L(lang, "تراجع", "Discard")}" data-savebar-leave="${L(lang, "في تغييرات ما اتحفظتش. تسيب الصفحة وتضيعها؟", "You have unsaved changes. Leave and lose them?")}">
   <h2>🌐 ${L(lang, "اللغة", "Language")}</h2>
   <label>${L(lang, "لغة الموقع ورسايل البوت", "Website and bot language")}
     <select name="lang"><option value="ar"${lang === "ar" ? html` selected` : ""}>العربية</option><option value="en"${lang === "en" ? html` selected` : ""}>English</option></select>
   </label>
-  ${kinds.length ? html`  <details class="fgroup"><summary>🔔 ${L(lang, "التنبيهات توصلك فين؟", "Where do alerts reach you?")}</summary>
+  ${kinds.length ? html`  <details class="fgroup" id="alert-preferences"><summary>🔔 ${L(lang, "التنبيهات توصلك فين؟", "Where do alerts reach you?")}</summary>
   <div class="fbody">
   <p class="muted">${L(
     lang,
@@ -272,6 +280,14 @@ ${passkeySection({ enabled: await Passkeys.isEnabled(pool, broker), keys: await 
   )}</p>
 </section>
 </div>
+<section class="card stack" id="support">
+  <h2>${L(lang, "المساعدة", "Support")}</h2>
+  <div class="row">
+    <a class="btn secondary" href="/app/guide">${L(lang, "افتح الدليل", "Open guide")}</a>
+    ${!dataEntry && !crm ? html`<a class="btn secondary" href="/app/report">${L(lang, "بلّغ عن مشكلة", "Report a problem")}</a>` : ""}
+    ${support ? html`<a class="btn secondary" href="${support}" target="_blank" rel="noopener">${L(lang, "كلّم حد من فريقنا", "Talk to support")}</a>` : ""}
+  </div>
+</section>
 </section>
 ${agencyHtml}
 ${planHtml}`

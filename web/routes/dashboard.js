@@ -13,6 +13,7 @@ const Targets = require("../../services/targets");
 const Reading = require("../../domain/priceReading");
 const AiUserLimits = require("../../services/aiUserLimits");
 const ChatImportReport = require("../../services/chatImportReport");
+const { resolveInterval } = require("../../domain/assistantRouter");
 const Dash = require("../../services/dashboards");
 const Onboarding = require("../../services/onboarding");
 const Quotas = require("../../services/quotas");
@@ -102,7 +103,7 @@ function preEndBanner(allowance, lang) {
   return html`<p class="card notice warn" role="status" data-plan-pre-end><strong>${title}</strong> <a class="button small" href="/app/usage#plan">${L(lang, "صفحة الباقة", "Plan page")}</a></p>`;
 }
 
-function agencyPage(d, lang, { team = "", ai = "", settings = "", open = 0, unitWarning = "", planWarning = "" } = {}) {
+function agencyPage(d, lang, { team = "", ai = "", settings = "", open = 0, unitWarning = "", planWarning = "", from = "", to = "" } = {}) {
   const kpi = (label, value, attr) => html`<div class="kpi" data-kpi="${attr}"><span class="muted small">${label}</span><strong>${value}</strong></div>`;
   const q = d.brokerId ? `&broker=${d.brokerId}` : d.teamLeadId ? `&team=${d.teamLeadId}` : "";
   const todo = [
@@ -119,9 +120,14 @@ function agencyPage(d, lang, { team = "", ai = "", settings = "", open = 0, unit
 <h1>${dashboardTitle(d, lang)}</h1>
 <form method="get" action="/app/dashboard" class="stack" data-dash-filters>
   <nav class="seg" aria-label="${L(lang, "الفترة", "Period")}">${Dash.PERIODS.map(
-    (p) => html`<a href="/app/dashboard?days=${p}${q}"${p === d.days ? html` aria-current="page"` : ""}>${L(lang, `${p} يوم`, `${p} days`)}</a>`
+    (p) => html`<a href="/app/dashboard?days=${p}${q}"${p === d.days && !from && !to ? html` aria-current="page"` : ""}>${L(lang, `${p} يوم`, `${p} days`)}</a>`
   )}</nav>
   <input type="hidden" name="days" value="${d.days}">
+  <div class="row">
+    <label>${L(lang, "من تاريخ", "From date")} <input type="date" name="from" value="${from}"></label>
+    <label>${L(lang, "لحد تاريخ", "To date")} <input type="date" name="to" value="${to}"></label>
+    <button type="submit" class="secondary">${L(lang, "اعرض الفترة", "Apply date range")}</button>
+  </div>
   ${d.team.length ? html`<select name="broker" data-autosubmit aria-label="${L(lang, "البروكر", "Broker")}"><option value="">${L(lang, "كل الفريق", "Whole team")}</option>${d.team.map((b) => html`<option value="${b.id}"${b.id === d.brokerId ? html` selected` : ""}>${b.name}</option>`)}</select>` : ""}
   ${d.teamLeads.length ? html`<select name="team" data-autosubmit aria-label="${L(lang, "فريق تيم ليد", "Team lead's team")}"><option value="">${L(lang, "كل الشركة", "Whole agency")}</option>${d.teamLeads.map((t) => html`<option value="${t.id}"${t.id === d.teamLeadId ? html` selected` : ""}>${L(lang, `فريق ${t.name}`, `${t.name}'s team`)}</option>`)}</select>` : ""}
   <noscript><button type="submit">${L(lang, "تطبيق", "Apply")}</button></noscript>
@@ -749,12 +755,20 @@ function importSection(r, lang) {
 function register(web, { pool, page }) {
   web.get("/dashboard", async (req, res) => {
     const lang = langOf(req);
-    const d = await Dash.agencyDashboard(pool, req.session.broker, { days: req.query.days, brokerId: String(req.query.broker || "") || null, teamLeadId: String(req.query.team || "") || null });
+    const from = String(req.query.from || "");
+    const to = String(req.query.to || "");
+    const range = (from || to) ? resolveInterval({ from, to, maxDays: 366 }) : null;
+    if (range?.error && Dash.isManager(req.session.broker)) {
+      const title = L(lang, "فترة التقرير", "Report period");
+      return page(req, res, { title, nav: "dashboard", body: html`<h1>${title}</h1><p class="card notice bad" role="alert">${L(lang, "اختار فترة صحيحة ٣٦٦ يوم أو أقل.", "Choose a valid date range of 366 days or less.")}</p><a href="/app/dashboard">${L(lang, "ارجع للوحة", "Back to dashboard")}</a>` }, 422);
+    }
+    const d = await Dash.agencyDashboard(pool, req.session.broker, { days: req.query.days, from, to, brokerId: String(req.query.broker || "") || null, teamLeadId: String(req.query.team || "") || null });
     if (!d) return res.status(403).type("text/plain").send(L(lang, "للمديرين بس", "Managers only"));
     const [leases, targets, quotas, scope, allowance] = await Promise.all([Leases.upcoming(pool, req.session.broker), Targets.progress(pool, req.session.broker.agency_id), Quotas.forAgency(pool, req.session.broker.agency_id), Privacy.scopeOf(pool, req.session.broker.agency_id), Billing.allowance(pool, req.session.broker.agency_id)]);
     const brokersWrite = await Rights.brokersMayWrite(pool, req.session.broker.agency_id);
     const [aiPeople, importReport] = await Promise.all([AiUserLimits.people(pool, req.session.broker.agency_id), ChatImportReport.report(pool, { days: Number(d.days) || 30, agencyId: req.session.broker.agency_id })]);
     return page(req, res, { title: dashboardTitle(d, lang), nav: "dashboard", body: html`${agencyPage(d, lang, {
+      from, to,
       team: html`${targetsSection([...targets.values()], lang)}${leaseEnds(leases || [], lang)}`,
       ai: html`${aiPeopleSection(aiPeople, lang) || html`<p class="muted">${L(lang, "مفيش استخدام.", "No AI use yet.")}</p>`}${importSection(importReport, lang)}`,
       settings: html`${privacySection(scope, lang, req.session.csrf, req.query.privacy, isAgencyOwner(req.session.broker))}${brokerEditSection(brokersWrite, lang, req.session.csrf, isAgencyOwner(req.session.broker))}${leadScopeSection(await require("../../services/leadScope").brokersSeeAll(pool, req.session.broker.agency_id), lang, req.session.csrf, isAgencyOwner(req.session.broker))}${quotaSection(quotas, lang)}`,

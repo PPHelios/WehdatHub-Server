@@ -69,3 +69,24 @@ test("report: totals, reasons, per broker and source; managers only", async () =
   const b = await signIn(h, "broker");
   expect((await b.agent.get("/app/winloss")).status).toBe(403);
 });
+
+test("custom Cairo date range returns the same counts on web and mobile", async () => {
+  const included = await closed("broker", "won");
+  const excluded = await closed("broker", "lost", { reason: "Price" });
+  await h.query("UPDATE lead_events SET created_at = $2 WHERE lead_id = $1", [included.lead.id, "2026-10-14T21:30:00Z"]);
+  await h.query("UPDATE lead_events SET created_at = $2 WHERE lead_id = $1", [excluded.lead.id, "2026-10-15T21:30:00Z"]);
+  const range = { from: "2026-10-15", to: "2026-10-15" };
+  const { agent, broker } = await signIn(h, "admin");
+  const api = require("supertest")(h.app.app);
+  const code = await require("../../lib/webAuth").issueLoginCode(h.pool, { id: broker.id, agency_id: broker.agency_id });
+  const { body: { token } } = await api.post("/api/v1/auth/code/verify").send({ phone: broker.phone, code });
+  const [web, mobile] = await Promise.all([
+    agent.get("/app/winloss").query(range),
+    api.get("/api/v1/insights/winloss").query(range).set("Authorization", "Bearer " + token),
+  ]);
+  expect(web.status).toBe(200);
+  expect(mobile.status).toBe(200);
+  expect(mobile.body).toMatchObject({ won: 1, lost: 0 });
+  expect(web.text).toMatch(/data-kpi="won"[^]*?<strong>1<\/strong>/);
+  expect(web.text).toMatch(/data-kpi="lost"[^]*?<strong>0<\/strong>/);
+});

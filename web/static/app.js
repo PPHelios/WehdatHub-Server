@@ -1463,6 +1463,12 @@
     var closed = card.classList.toggle("folded");
     head.setAttribute("aria-expanded", closed ? "false" : "true");
   }
+  window.addEventListener("hashchange", function () {
+    var target = document.getElementById(location.hash.slice(1));
+    var card = target && target.closest("[data-fold] > .card.folded");
+    var head = card && card.querySelector(":scope > .foldhead");
+    if (head) toggleFold(head);
+  });
   var folds = document.querySelectorAll("[data-fold]");
   for (var f = 0; f < folds.length; f++) initFold(folds[f]);
   document.addEventListener("click", function (e) {
@@ -1546,6 +1552,12 @@
     busyBox(form, true);
     form.submit();
   }
+  function reviewVoice(btn, input, text) {
+    input.value = text;
+    labelAct(btn);
+    input.focus();
+    window.WHRail.announce(EN ? "Review the transcript, then search." : "راجع الكلام، وبعدين ابحث.");
+  }
   // Records a note and sends it to the server, which writes it down with the AI. Falls back to the phone's speech
   // when the server cannot (btn._phone is set, and the next tap uses the phone).
   function transcribe(btn, form, blob) {
@@ -1558,8 +1570,7 @@
       .then(function (out) {
         setMic(btn, "idle");
         if (out.ok && out.j.q) {
-          form.querySelector("input[name=q]").value = out.j.q;
-          return send(form);
+          return reviewVoice(btn, form.querySelector("input[name=q]"), out.j.q);
         }
         if (out.j.fallback) btn._phone = true;
         toast(out.j.error || (EN ? VOICE_ERRORS["no-speech"][0] : VOICE_ERRORS["no-speech"][1]), true);
@@ -1605,7 +1616,7 @@
         try { rec.abort(); } catch (_) {}
         btn._rec = null;
         setMic(btn, "idle");
-        if (heard) send(form);
+        if (heard) reviewVoice(btn, input, heard);
         else toast(EN ? "Voice didn't respond. Check the mic, or type your search." : "الصوت مردش. اتأكد من المايك، أو اكتب بحثك.", true);
       }, ms);
     };
@@ -1631,7 +1642,7 @@
       btn._rec = null;
       setMic(btn, "idle");
       if (failed) return;
-      if (heard) send(form);
+      if (heard) reviewVoice(btn, input, heard);
       else toast(EN ? VOICE_ERRORS["no-speech"][0] : VOICE_ERRORS["no-speech"][1], true);
     };
     try {
