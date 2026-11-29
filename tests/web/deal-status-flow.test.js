@@ -29,6 +29,25 @@ async function newDeal(status = "pending") {
 }
 const statusOf = async (id) => (await h.query("SELECT status FROM deals WHERE id = $1", [id]))[0].status;
 
+test("web deal collects and pays in its agreed currency through shared money commands", async () => {
+  const deal = await newDeal("signed");
+  const manager = await signIn(h, "admin");
+  const broker = await signIn(h, "broker");
+  const path = `/app/deals/${Deals.refLabel(deal.ref)}`;
+  const send = (body) => manager.agent.post(path).type("form").send({ _csrf: manager.csrf, ...body });
+  expect((await send({ moneyAction: "add_balance", payer: "seller", currency: "USD", amount: "100.25" })).status).toBe(303);
+  const [balance] = await h.query("SELECT id FROM deal_money_balances WHERE deal_id = $1", [deal.id]);
+  expect((await send({ moneyAction: "collect", balanceId: balance.id, amount: "60.25", idem: "web-receipt-1" })).status).toBe(303);
+  expect((await send({ moneyAction: "schedule_payout", balanceId: balance.id, brokerId: h.BROKERS.broker.id, scheduledOn: "2099-01-03" })).status).toBe(303);
+  expect((await send({ moneyAction: "pay", balanceId: balance.id, brokerId: h.BROKERS.broker.id, amount: "60.26", idem: "web-payout-1" })).status).toBe(422);
+  expect((await send({ moneyAction: "pay", balanceId: balance.id, brokerId: h.BROKERS.broker.id, amount: "60.25", idem: "web-payout-1" })).status).toBe(303);
+  expect((await manager.agent.get(path)).text).toContain("60.25 USD");
+  const personal = (await broker.agent.get(path)).text;
+  expect(personal).toContain('id="deal-money"');
+  expect(personal).toContain("2099-01-03");
+  expect(personal).not.toContain('name="moneyAction" value="pay"');
+});
+
 test("a broker moves their deal forward but cannot move it back", async () => {
   const deal = await newDeal();
   const broker = await row("broker");

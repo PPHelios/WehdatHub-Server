@@ -1,0 +1,59 @@
+"use strict";
+
+const currencies = new Set(Intl.supportedValuesOf("currency"));
+const maxBigint = 9223372036854775807n;
+
+function currencyDigits(currency) {
+  if (!currencies.has(currency)) return null;
+  return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
+}
+
+/** The DB and API exchange decimal strings so large amounts retain every minor unit. */
+function parseMinor(amount, currency) {
+  const digits = currencyDigits(currency);
+  const match = /^(\d{1,19})(?:\.(\d{1,3}))?$/.exec(String(amount ?? "").trim());
+  if (digits === null || !match || (match[2]?.length || 0) > digits) return null;
+  const units = BigInt(match[1] + (match[2] || "").padEnd(digits, "0"));
+  return units <= maxBigint ? units : null;
+}
+
+function payoutOwed(earnMinor, collectedMinor, agreedMinor, paidMinor) {
+  return (agreedMinor > 0n ? earnMinor * collectedMinor / agreedMinor : 0n) - paidMinor;
+}
+
+function decimalAmount(minor, currency) {
+  const digits = currencyDigits(currency);
+  const raw = String(minor).padStart(digits + 1, "0");
+  return digits ? `${raw.slice(0, -digits)}.${raw.slice(-digits)}` : raw;
+}
+
+/** EGP minor-unit estimate, rounded once per currency aggregate. Rates are EGP per unit. */
+function estimateEgp(balances, rates) {
+  let totalMinor = 0n;
+  const missing = [];
+  const appliedRates = {};
+  for (const [currency, minor] of Object.entries(balances)) {
+    if (currency === "EGP") {
+      totalMinor += BigInt(minor);
+      continue;
+    }
+    const rate = String(rates?.[currency] ?? "");
+    const digits = currencyDigits(currency);
+    const match = /^(\d{1,12})(?:\.(\d{1,12}))?$/.exec(rate);
+    const fraction = match?.[2] || "";
+    const numerator = match ? BigInt(match[1] + fraction) : 0n;
+    if (digits === null || numerator <= 0n) {
+      if (BigInt(minor) !== 0n) missing.push(currency);
+      continue;
+    }
+    const divisor = 10n ** BigInt(digits + fraction.length);
+    const scaled = BigInt(minor) * numerator * 100n;
+    const absolute = scaled < 0n ? -scaled : scaled;
+    const rounded = (absolute + divisor / 2n) / divisor;
+    totalMinor += scaled < 0n ? -rounded : rounded;
+    appliedRates[currency] = rate;
+  }
+  return { totalMinor: totalMinor.toString(), missing, appliedRates };
+}
+
+module.exports = { currencyDigits, decimalAmount, parseMinor, payoutOwed, estimateEgp };

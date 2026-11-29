@@ -76,9 +76,15 @@ async function briefData(pool, broker, now) {
     : null;
   // N6: the broker's progress against their monthly target.
   const target = (await require("./targets").progress(pool, broker.agency_id, { now, brokerId: broker.id }).catch(() => new Map())).get(broker.id) || null;
+  const DealMoney = require("./dealMoney");
+  const [moneyFollowUps, moneyPayouts] = await Promise.all([
+    DealMoney.dueFollowUps(pool, broker, now), DealMoney.duePayouts(pool, broker, now)
+  ]);
   return {
     commissions,
     target,
+    moneyFollowUps,
+    moneyPayouts,
     viewings: today.filter((r) => r.follow_up_kind === "viewing"),
     calls: today.filter((r) => r.follow_up_kind !== "viewing"),
     overdue,
@@ -144,6 +150,12 @@ function briefMessage(broker, data) {
   ].filter((p) => p.length);
   const ops = opsSection(broker, data.ops);
   if (ops.length) parts.push(ops);
+  if (data.moneyFollowUps?.length) {
+    parts.push([L(broker, "متابعة تحصيل العمولات", "Commission collection follow-up"), data.moneyFollowUps.join(" · ")]);
+  }
+  if (data.moneyPayouts?.length) {
+    parts.push([L(broker, "عمولات جاهزة للصرف", "Commissions ready to pay"), data.moneyPayouts.join(" · ")]);
+  }
   if (!parts.length) return null;
   const goal = require("./targets").briefLine(data.target, lg, (n) => money(n, broker));
   if (goal) parts.push([goal]);
@@ -155,7 +167,9 @@ function briefMessage(broker, data) {
   return {
     title: L(broker, `☀️ صباح الخير${first ? ` يا ${first}` : ""}! يومك:`, `☀️ Good morning${first ? `, ${first}` : ""}! Your day:`),
     body: parts.map((p) => p.join("\n")).join("\n\n"),
-    url: followUps ? "/app/leads?overdue=1" : "/app/leads",
+    url: data.moneyFollowUps?.length || data.moneyPayouts?.length
+      ? `/app/deals/${data.moneyFollowUps?.[0] ?? data.moneyPayouts[0]}#deal-money`
+      : followUps ? "/app/leads?overdue=1" : "/app/leads",
     buttons
   };
 }

@@ -234,7 +234,7 @@ async function pageCommissions(db, actor, opts = {}) {
     }));
   }
   const { rows } = await db.query(`${LIST_SQL} WHERE ${q.where} ORDER BY c.due_on NULLS LAST, d.closed_at DESC LIMIT ${size} OFFSET ${offset}`, q.params);
-  return { rows: rows.map((r) => shape(r, actor, q.day)), total: listedTotal, totals, byDeveloper };
+  return { rows: rows.map((r) => shape(r, actor, q.day)), total: listedTotal, totals: isManager(actor) ? totals : null, byDeveloper };
 }
 
 function shape(r, actor, day) {
@@ -327,7 +327,12 @@ async function move(db, actor, id, action, input = {}, { now = new Date() } = {}
   if (!c) return { error: "not_found" };
   if (input.version !== undefined && input.version !== "" && Number(input.version) !== c.version) return { error: "conflict" };
   const day = today(now);
-  const dateOf = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) && !Number.isNaN(Date.parse(v)) ? String(v) : null);
+  const dateOf = (value) => {
+    const v = String(value || "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+    const date = new Date(v + "T00:00:00Z");
+    return Number.isFinite(+date) && date.toISOString().slice(0, 10) === v ? v : null;
+  };
   const set = {};
   if (action === "claimable") {
     if (c.status !== "expected") return { error: "state" };
@@ -345,10 +350,16 @@ async function move(db, actor, id, action, input = {}, { now = new Date() } = {}
     const amount = C.num(input.amount);
     if (amount === null || Number.isNaN(amount) || amount <= 0 || amount > 1e10) return { error: "invalid", field: "amount" };
     const paidOn = dateOf(input.paid_on) || day;
+    if ((input.paid_on && !dateOf(input.paid_on)) || paidOn > day) return { error: "invalid", field: "paid_on" };
     const payments = [...(c.payments || []), { amount: Math.round(amount), on: paidOn, by: actor.id }];
     const paid = payments.reduce((s, p) => s + Number(p.amount), 0);
     const status = C.statusAfterPayment(c.expected_amount, paid);
     Object.assign(set, { payments: JSON.stringify(payments), paid_amount: paid, status, paid_at: status === "paid" ? `${paidOn}T09:00:00Z` : null });
+  } else if (action === "postpone") {
+    if (!C.OPEN.includes(c.status)) return { error: "state" };
+    const on = dateOf(input.remind_on);
+    if (!on || on <= day) return { error: "invalid", field: "remind_on" };
+    set.remind_on = on;
   } else if (action === "registration") {
     const on = dateOf(input.registered_on);
     if (!on) return { error: "invalid", field: "registered_on" };
@@ -357,6 +368,8 @@ async function move(db, actor, id, action, input = {}, { now = new Date() } = {}
   } else if (action === "expected") {
     const amount = C.num(input.amount);
     if (amount === null || Number.isNaN(amount) || amount < 0 || amount > 1e10) return { error: "invalid", field: "amount" };
+    const { rows: linked } = await db.query("SELECT 1 FROM deal_money_balances WHERE agency_id = $1 AND commission_id = $2", [actor.agency_id, c.id]);
+    if (linked.length) return { error: "state" };
     Object.assign(set, { expected_amount: Math.round(amount), rate_pct: null });
     if (["partly_paid", "paid"].includes(c.status)) set.status = C.statusAfterPayment(Math.round(amount), c.paid_amount);
   } else if (action === "cancel") {
@@ -373,7 +386,9 @@ async function move(db, actor, id, action, input = {}, { now = new Date() } = {}
   const cols = Object.keys(set);
   const { rows } = await db.query(
     `UPDATE commissions SET ${cols.map((k, i) => `${k} = $${i + 3}${k === "payments" ? "::jsonb" : ""}`).join(", ")}, updated_at = now(), version = version + 1
-      WHERE id = $1 AND agency_id = $2 AND version = $${cols.length + 3} RETURNING *`,
+      WHERE id = $1 AND agency_id = $2 AND version = $${cols.length + 3}
+      ${action === "expected" ? "AND NOT EXISTS (SELECT 1 FROM deal_money_balances WHERE agency_id = $2 AND commission_id = $1)" : ""}
+      RETURNING *`,
     [c.id, actor.agency_id, ...cols.map((k) => set[k]), c.version]
   );
   return rows[0] ? { ok: true, commission: rows[0] } : { error: "conflict" };
@@ -387,14 +402,15 @@ async function move(db, actor, id, action, input = {}, { now = new Date() } = {}
 async function briefItems(db, agencyId, { now = new Date() } = {}) {
   const day = today(now);
   const { rows } = await db.query(
-    `SELECT c.id, c.status, c.due_on, c.registration_expires_on, c.expected_amount, c.paid_amount, d.ref AS deal_ref, d.unit_code, v.name AS developer_name
+    `SELECT c.id, c.status, c.due_on, c.remind_on, c.registration_expires_on, c.expected_amount, c.paid_amount, d.ref AS deal_ref, d.unit_code, v.name AS developer_name
        FROM commissions c JOIN deals d ON d.id = c.deal_id LEFT JOIN developers v ON v.id = c.developer_id
       WHERE c.agency_id = $1 AND c.status IN ('expected', 'claimable', 'claimed', 'partly_paid')
-        AND (c.due_on < $2::date OR c.registration_expires_on BETWEEN $2::date AND $2::date + 7)`,
+        AND (c.due_on < $2::date OR c.remind_on = $2::date OR c.registration_expires_on BETWEEN $2::date AND $2::date + 7)`,
     [agencyId, day]
   );
   return {
-    overdue: rows.filter((r) => C.remindOverdue(r, day)).map((r) => ({ ...r, days: C.overdueDays(r, day), outstanding: Number(r.expected_amount) - Number(r.paid_amount) })),
+    overdue: rows.filter((r) => C.isoDay(r.remind_on) === day || ((!r.remind_on || C.isoDay(r.remind_on) < day) && C.remindOverdue(r, day)))
+      .map((r) => ({ ...r, days: C.overdueDays(r, day), outstanding: Math.max(0, Number(r.expected_amount) - Number(r.paid_amount)) })),
     registrations: rows.filter((r) => C.remindRegistration(r, day)).map((r) => ({ ...r, days_left: C.daysBetween(day, C.isoDay(r.registration_expires_on)) }))
   };
 }

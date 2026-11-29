@@ -6,6 +6,8 @@
 
 const crypto = require("crypto");
 const Deals = require("../../services/deals");
+const DealMoney = require("../../services/dealMoney");
+const { decimalAmount } = require("../../domain/dealMoney");
 const Leases = require("../../services/leases");
 const { inputFromForm: inputOf, correctionFrom } = require("../../lib/dealForm");
 const Leads = require("../../services/leads");
@@ -19,6 +21,71 @@ const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const money = (n, lang) => Commission.money(n, lang);
 const when = (d) => new Date(d).toISOString().slice(0, 10);
+
+function dealMoneySection({ lang, endpoint, hidden, data, writable, manager }) {
+  const t = (ar, en) => L(lang, ar, en);
+  const labels = { client: t("عميل", "Client"), buyer: t("مشتري", "Buyer"), seller: t("بائع", "Seller"), developer: t("مطور", "Developer"), other: t("جهة أخرى", "Other") };
+  const currencies = Intl.supportedValuesOf("currency");
+  const form = (action, fields, button) => html`<form action="${endpoint}" method="post" class="row">${hidden}
+    <input type="hidden" name="moneyAction" value="${action}">
+    <input type="hidden" name="idem" value="${crypto.randomUUID()}">
+    ${fields}<button type="submit">${button}</button></form>`;
+  const amountField = (value = "", required = true) => html`<label>${t("المبلغ", "Amount")} <input name="amount" inputmode="decimal" value="${value}" ${required ? "required" : ""}></label>`;
+  return html`<section class="card" id="deal-money"><h2>${t("التحصيل والصرف", "Collections and payouts")}</h2>
+    ${(data.personal || []).map((row) => {
+      const value = (minor) => `${decimalAmount(minor, row.currency)} ${row.currency}`;
+      return html`<div class="stack"><h3>${labels[row.payer]} · ${row.currency}</h3>
+        <div class="row">
+          <span>${t("نصيبك المتفق عليه", "Your agreed earnings")} <b dir="ltr">${value(row.earn_minor)}</b></span>
+          <span>${t("جاهز للصرف", "Eligible for payout")} <b dir="ltr">${value(row.eligible_minor)}</b></span>
+          <span>${t("اتدفع لك", "Paid to you")} <b dir="ltr">${value(row.paid_minor)}</b></span>
+          <span>${t("معاك من التحصيل", "With you")} <b dir="ltr">${value(row.with_broker_minor)}</b></span>
+          ${row.scheduled_on ? html`<span>${t("ميعاد الصرف", "Scheduled payout")} <time datetime="${row.scheduled_on}">${row.scheduled_on}</time></span>` : ""}
+        </div>
+        ${row.can_collect ? form("collect", html`<input type="hidden" name="balanceId" value="${row.id}">${amountField()}`, t("بلغ عن التحصيل", "Submit collection")) : ""}
+      </div>`;
+    })}
+    ${data.balances.map((row) => {
+      const moneyField = (minor) => `${decimalAmount(minor, row.currency)} ${row.currency}`;
+      const balance = html`<input type="hidden" name="balanceId" value="${row.id}">`;
+      const pending = (data.pending || []).filter((entry) => entry.balance_id === row.id);
+      const allocations = (data.allocations || []).filter((entry) => entry.balance_id === row.id);
+      return html`<div class="stack">
+        <h3>${labels[row.payer]} · ${row.currency}</h3>
+        <div class="row">
+          <span>${t("متفق عليه", "Agreed")} <b dir="ltr">${moneyField(row.agreed_minor)}</b></span>
+          <span>${t("اتحصل في المكتب", "Received by office")} <b dir="ltr">${moneyField(row.collected_minor)}</b></span>
+          <span>${t("مع الوسطاء", "With brokers")} <b dir="ltr">${moneyField(row.with_brokers_minor)}</b></span>
+          <span>${t("المتبقي", "Outstanding")} <b dir="ltr">${moneyField(row.outstanding_minor)}</b></span>
+          ${row.due_on ? html`<span>${t("ميعاد التحصيل", "Collection due")} <time datetime="${row.due_on}">${row.due_on}</time></span>` : ""}
+          ${row.remind_on ? html`<span>${t("المتابعة", "Follow-up")} <time datetime="${row.remind_on}">${row.remind_on}</time></span>` : ""}
+        </div>
+        ${writable ? html`${row.commission_id ? html`<a class="btn secondary" href="/app/commissions/${row.commission_id}">${t("تحصيل عمولة المطور", "Open developer collection")}</a>` : html`<details><summary>${t("التحصيل والمتابعة", "Collect or postpone")}</summary>
+          ${form("collect", html`${balance}${amountField()}`, t("سجل التحصيل", "Record collection"))}
+          ${form("postpone", html`${balance}<label>${t("تاريخ المتابعة", "Follow-up date")} <input type="date" name="remindOn" required></label>`, t("أجل المتابعة", "Postpone follow-up"))}
+          ${form("set_due_date", html`${balance}<label>${t("ميعاد التحصيل المتفق عليه", "Agreed due date")} <input type="date" name="dueOn" value="${row.due_on || ""}" required></label>`, t("حدد ميعاد التحصيل", "Set collection due date"))}
+        </details>`}
+        ${pending.map((entry) => html`<details><summary>${t("استلام من", "Confirm handover from")} ${entry.collector_name} · <b dir="ltr">${moneyField(entry.remaining_minor)}</b></summary>
+          ${form("confirm", html`<input type="hidden" name="entryId" value="${entry.id}">${amountField(decimalAmount(entry.remaining_minor, row.currency))}
+            <label>${t("تاريخ الاستلام", "Receipt date")} <input type="date" name="receivedOn"></label>`, t("أكد الاستلام", "Confirm handover"))}</details>`)}
+        <details><summary>${t("سجل دفعة", "Record payout")}</summary>
+          ${form("pay", html`${balance}<label>${t("المستلم", "Payee")} <select name="brokerId">
+            ${allocations.map((allocation) => html`<option value="${allocation.broker_id}">${allocation.name}</option>`)}
+            ${BigInt(row.external_minor) > 0n ? html`<option value="">${t("وسيط خارجي", "External broker")}</option>` : ""}
+          </select></label>${amountField()}`, t("سجل الدفع", "Mark paid"))}
+          ${allocations.map((allocation) => form("schedule_payout", html`${balance}<input type="hidden" name="brokerId" value="${allocation.broker_id}">
+            <label>${allocation.name} · ${t("ميعاد الصرف", "Payout date")} <input type="date" name="scheduledOn" value="${allocation.scheduled_on || ""}" required></label>`, t("حدد ميعاد الصرف", "Schedule payout")))}
+        </details>` : ""}
+      </div>`;
+    })}
+    ${writable && manager && data.developerCommissionId && !data.balances.some((row) => row.commission_id) ?
+      form("link_developer", "", t("اربط عمولة المطور بالصرف", "Enable developer commission payouts")) : ""}
+    ${writable && manager ? html`<details><summary>${t("أضف عمولة متفق عليها", "Add agreed commission")}</summary>
+      ${form("add_balance", html`<label>${t("جهة الدفع", "Payer")} <select name="payer">${Object.entries(labels).map(([key, label]) => html`<option value="${key}">${label}</option>`)}</select></label>
+        <label>${t("العملة", "Currency")} <input name="currency" value="EGP" list="deal-money-currencies" required></label>
+        <datalist id="deal-money-currencies">${currencies.map((currency) => html`<option value="${currency}"></option>`)}</datalist>${amountField()}`, t("أضف العمولة", "Add commission"))}</details>` : ""}
+  </section>`;
+}
 
 const ERRORS = {
   lead_not_found: ["الليد مش موجود أو مش معاك.", "Lead not found or not yours."],
@@ -166,6 +233,11 @@ ${notice ? html`<div class="card notice bad" role="alert">⚠️ ${notice}</div>
     const editable = canEditDeal(broker, deal);
     const leasePrompt = editable ? await Leases.promptFor(pool, broker, deal) : null;
     const hidden = html`<input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="version" value="${deal.version}">`;
+    const endpoint = `/app/deals/${Deals.refLabel(deal.ref)}`;
+    const balances = await (manager ? DealMoney.listBalances : DealMoney.listPersonalBalances)(pool, broker, deal.id);
+    const dealMoney = balances.ok && (manager || balances.personal?.length) ? dealMoneySection({
+      lang, endpoint, hidden, data: balances, manager, writable: ["signed", "paid"].includes(deal.status)
+    }) : "";
     return page(req, res, {
       title: `${Deals.refLabel(deal.ref)} · ${L(lang, "صفقة", "Deal")}`,
       nav: "deals",
@@ -187,6 +259,7 @@ ${leasePrompt
   <p class="muted">🧑‍💼 ${deal.closing_broker_name}</p>
   ${deal.notes ? html`<p>📝 ${deal.notes}</p>` : ""}
 </section>
+${dealMoney}
 ${editable
   ? html`<section class="card" id="status"><h2>${L(lang, "الحالة", "Status")}</h2>
   <form method="post" action="/app/deals/${Deals.refLabel(deal.ref)}" class="row">${hidden}
@@ -221,6 +294,17 @@ ${manager
     const { broker } = req.session;
     const deal = await Deals.getDeal(pool, broker, req.params.ref);
     if (!deal) return next();
+    if (req.body.moneyAction) {
+      const result = await DealMoney.command(pool, broker, deal.id, {
+        ...req.body, action: req.body.moneyAction, receivedOn: req.body.receivedOn || undefined
+      });
+      if (result.ok) return res.redirect(303, `/app/deals/${Deals.refLabel(deal.ref)}?done=1#deal-money`);
+      if (result.error === "forbidden") return res.status(403).send(errorText("forbidden", lang));
+      const notice = result.error === "over_balance"
+        ? L(lang, "المبلغ أكبر من الرصيد المتاح.", "The amount exceeds the available balance.")
+        : L(lang, "راجع المبلغ والتاريخ وحاول تاني.", "Check the amount and date, then try again.");
+      return dealPage(req, res, deal, { notice, status: result.error === "conflict" ? 409 : 422 });
+    }
     const change = {};
     if (req.body.status !== undefined) change.status = req.body.status;
     if (req.body.confirm_reopen === "1") change.confirmReopen = true;

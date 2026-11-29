@@ -416,7 +416,7 @@ async function dealsSummary(pool, actor, opts = {}) {
 async function resaleCommissions(pool, actor, { brokerId = null, teamLeadId = null, from = null, to = null, page = 0, size = PAGE } = {}) {
   const ids = await scopeIds(pool, actor, { brokerId, teamLeadId });
   const params = [actor.agency_id, ids];
-  const where = ["d.agency_id = $1", "d.status <> 'cancelled'", `($2::uuid[] IS NULL OR ${inScopeSql(2)})`];
+  const where = ["d.agency_id = $1", "d.status <> 'cancelled'", "d.market IS DISTINCT FROM 'primary'", `($2::uuid[] IS NULL OR ${inScopeSql(2)})`];
   if (from && to) {
     params.push(from, to);
     where.push(`d.closed_at >= $${params.length - 1} AND d.closed_at < $${params.length}`);
@@ -438,6 +438,12 @@ async function resaleCommissions(pool, actor, { brokerId = null, teamLeadId = nu
     params
   );
   const out = rows.map((r) => ({ ...r, price: Number(r.price), amount: Number(r.amount), commission_total: Number(r.commission_total), external_share: Number(r.external_share) }));
+  if (!Authz.isManager(actor)) {
+    for (const row of out) {
+      delete row.commission_total;
+      delete row.external_share;
+    }
+  }
   return { rows: out, total: totals.deals, totals };
 }
 

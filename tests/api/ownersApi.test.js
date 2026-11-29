@@ -128,6 +128,7 @@ test("Phase 5 commissions return claimable vs overdue split & byDeveloper, and s
   const brComm = await api().get("/api/v1/commissions?kind=developers").set(br);
   expect(brComm.status).toBe(200);
   expect(brComm.body.byDeveloper).toEqual([]);
+  expect(brComm.body.totals).toBeNull();
   expect(brComm.body.period).toBe("all");
 
   // Prior-month overdue developer commission still appears in default developer commissions + drill-through filters
@@ -153,6 +154,122 @@ test("Phase 5 commissions return claimable vs overdue split & byDeveloper, and s
   expect(overdueList.body.items.length).toBe(1);
   expect(overdueList.body.totals.overdueAmount).toBe(150000);
   expect(overdueList.body.byDeveloper.find((d) => d.developerId === devObj.id)?.overdueCount).toBe(1);
+  const Money = require("../../services/dealMoney");
+  const developerCommission = overdueList.body.items[0];
+  expect(await Money.addBalance(h.pool, adminRow, dealOld.id, { payer: "developer", currency: "EGP", amount: "150000" }))
+    .toEqual({ error: "use_developer_tracker" });
+  const postponed = await api().post(`/api/v1/commissions/${developerCommission.id}`).set(mg)
+    .send({ action: "postpone", remind_on: "2099-01-01", version: developerCommission.version });
+  expect(postponed.status).toBe(200);
+  const [reminder] = await h.query("SELECT due_on::text, remind_on::text FROM commissions WHERE id = $1", [developerCommission.id]);
+  expect(reminder).toEqual({ due_on: pastDue, remind_on: "2099-01-01" });
+  const developerReceipt = await api().post(`/api/v1/commissions/${developerCommission.id}`).set(mg)
+    .send({ action: "payment", amount: "5000", version: developerCommission.version + 1 });
+  expect(developerReceipt.status).toBe(200);
+
+  const brokerPrimary = await api().get("/api/v1/commissions?kind=developers").set(br);
+  expect(brokerPrimary.body.totals).toBeNull();
+  expect(brokerPrimary.body.items.find((row) => row.deal_id === dealOld.id)).toMatchObject({ my_share: 100000 });
+
+  const resaleDeal = (await DealsSvc.createDeal(h.pool, brokerRow, {
+    leadKey: leadOld.ref, price: 1000000, mode: "pct", pct: 2, status: "signed"
+  })).deal;
+  const brokerResale = await api().get("/api/v1/commissions?kind=resale&period=all").set(br);
+  expect(brokerResale.body.items.map((row) => row.id)).not.toContain(dealOld.id);
+  const resaleRow = brokerResale.body.items.find((row) => row.id === resaleDeal.id);
+  expect(resaleRow).toMatchObject({ amount: 20000 });
+  expect(resaleRow).not.toHaveProperty("commission_total");
+  expect(resaleRow).not.toHaveProperty("external_share");
+
+
+  const { balance } = await Money.addBalance(h.pool, adminRow, resaleDeal.id, { payer: "seller", currency: "USD", amount: "100.50" });
+  expect(balance.agreed_minor).toBe("10050");
+  const input = { amount: "75.25", idem: "test-payment-1" };
+  const entry = await Money.recordCollection(h.pool, brokerRow, resaleDeal.id, balance.id, input);
+  expect(entry).toMatchObject({ ok: true, duplicate: false });
+  expect(await Money.recordCollection(h.pool, brokerRow, resaleDeal.id, balance.id, input)).toEqual({ ...entry, duplicate: true });
+  expect(await Money.recordCollection(h.pool, adminRow, resaleDeal.id, balance.id, {
+    amount: "25.26", idem: "test-payment-2"
+  })).toEqual({ error: "over_balance" });
+  const [stored] = await h.query("SELECT confirmed_at, amount_minor::text FROM deal_money_entries WHERE id = $1", [entry.id]);
+  expect(stored).toEqual({ confirmed_at: null, amount_minor: "7525" });
+  expect(await Money.confirmCollection(h.pool, brokerRow, resaleDeal.id, entry.id)).toEqual({ error: "forbidden" });
+  expect(await Money.confirmCollection(h.pool, adminRow, dealOld.id, entry.id)).toEqual({ error: "not_found" });
+  const partial = { amount: "60.00", idem: "test-handover-1" };
+  expect(await Money.confirmCollection(h.pool, adminRow, resaleDeal.id, entry.id, partial)).toMatchObject({ ok: true, duplicate: false });
+  expect(await Money.confirmCollection(h.pool, adminRow, resaleDeal.id, entry.id, partial)).toMatchObject({ ok: true, duplicate: true });
+  expect((await Money.listBalances(h.pool, adminRow, resaleDeal.id)).balances).toMatchObject([
+    { currency: "USD", collected_minor: "6000", with_brokers_minor: "1525", outstanding_minor: "4050" }
+  ]);
+  expect(await Money.confirmCollection(h.pool, adminRow, resaleDeal.id, entry.id, {
+    amount: "15.26", idem: "test-handover-2"
+  })).toEqual({ error: "over_balance" });
+  expect(await Money.confirmCollection(h.pool, adminRow, resaleDeal.id, entry.id)).toEqual({ ok: true, id: entry.id, duplicate: false });
+  expect(await Money.confirmCollection(h.pool, adminRow, resaleDeal.id, entry.id)).toEqual({ ok: true, id: entry.id, duplicate: true });
+  const handovers = await h.query("SELECT amount_minor::text FROM deal_money_handovers WHERE entry_id = $1 ORDER BY amount_minor", [entry.id]);
+  expect(handovers.map((row) => row.amount_minor)).toEqual(["1525", "6000"]);
+  expect((await Money.listBalances(h.pool, adminRow, resaleDeal.id)).balances).toMatchObject([
+    { currency: "USD", collected_minor: "7525", with_brokers_minor: "0", outstanding_minor: "2525" }
+  ]);
+  const payout = { brokerId: brokerRow.id, amount: "75.25", idem: "test-payout-1" };
+  expect(await Money.recordPayout(h.pool, brokerRow, resaleDeal.id, balance.id, payout)).toEqual({ error: "forbidden" });
+  expect(await Money.recordPayout(h.pool, adminRow, resaleDeal.id, balance.id, {
+    ...payout, amount: "75.26"
+  })).toEqual({ error: "over_balance" });
+  const paid = await Money.recordPayout(h.pool, adminRow, resaleDeal.id, balance.id, payout);
+  expect(paid).toMatchObject({ ok: true, duplicate: false });
+  expect(await Money.recordPayout(h.pool, adminRow, resaleDeal.id, balance.id, payout)).toEqual({ ...paid, duplicate: true });
+  const moneyPath = `/api/v1/deals/${DealsSvc.refLabel(resaleDeal.ref)}/money`;
+  const managerBalances = await api().get(moneyPath).set(mg);
+  expect(managerBalances.status).toBe(200);
+  expect(managerBalances.body.balances).toMatchObject([{ id: balance.id, currency: "USD", collected_minor: "7525" }]);
+  const brokerBalances = await api().get(moneyPath).set(br);
+  expect(brokerBalances.status).toBe(200);
+  expect(brokerBalances.body.balances).toEqual([]);
+  expect(brokerBalances.body.personal).toMatchObject([{ id: balance.id, paid_minor: "7525", eligible_minor: "0" }]);
+  expect(brokerBalances.body.personal[0]).not.toHaveProperty("agreed_minor");
+  expect((await api().post(moneyPath).set(br).send({ action: "pay", balanceId: balance.id, ...payout })).status).toBe(403);
+  const postpone = { action: "postpone", balanceId: balance.id, remindOn: "2099-02-01" };
+  expect((await api().post(moneyPath).set(mg).send({ ...postpone, remindOn: "2099-02-30" })).status).toBe(422);
+  expect((await api().post(moneyPath).set(mg).send(postpone)).status).toBe(200);
+  expect((await api().get(moneyPath).set(mg)).body.balances).toMatchObject([{ due_on: null, remind_on: "2099-02-01" }]);
+  const Fx = require("../../services/fx");
+  expect(await Fx.saveRates(h.pool, adminRow, { USD: "50", referenceCurrency: "JPY", referenceRate: "0.305" })).toMatchObject({ ok: true });
+  expect(await Fx.saveRates(h.pool, adminRow, { USD: "50", EUR: "55" })).toMatchObject({ ok: true });
+  const [storedRates] = await h.query("SELECT crm_settings->'fx' AS rates FROM agencies WHERE id = $1", [h.AGENCY_A]);
+  expect(storedRates.rates).toMatchObject({ USD: 50, EUR: 55, JPY: "0.305" });
+  const summary = await api().get("/api/v1/deals/money-summary").set(mg);
+  expect(summary.body).toMatchObject({ scope: "agency", received: { amounts: { EGP: "500000", USD: "7525" }, egp: { display: "8762.50 EGP" } }, paid: { amounts: { USD: "7525" } } });
+  const personalSummary = await api().get("/api/v1/deals/money-summary").set(br);
+  expect(personalSummary.body).toMatchObject({ scope: "personal", paid: { amounts: { USD: "7525" } } });
+  expect(personalSummary.body).not.toHaveProperty("received");
+  const today = await api().get("/api/v1/today").set(br);
+  expect(today.body.cards.money).toMatchObject({ scope: "personal", paid: { original: ["75.25 USD"] } });
+  const answer = await require("../../services/assistantQuery").query(h.pool, {
+    actor: { ...brokerRow, preferred_lang: "en" }, text: "How much was I paid this month?"
+  });
+  expect(answer.cards[0].items).toMatchObject([{ label: "Paid to you", value: expect.stringContaining("75.25 USD") }]);
+  expect(answer.cards[1]).toMatchObject({ kind: "bar_breakdown", rows: [{ valueLabel: "75.25 USD" }] });
+  expect((await api().post(moneyPath).set(mg).send({
+    action: "schedule_payout", balanceId: balance.id, brokerId: brokerRow.id, scheduledOn: "2099-02-03"
+  })).status).toBe(200);
+  const upcoming = await require("../../services/assistantQuery").query(h.pool, {
+    actor: { ...brokerRow, preferred_lang: "en" }, text: "When will I get paid?"
+  });
+  expect(upcoming.cards[0].items).toMatchObject([{ value: "Eligible 0.00 USD · 2099-02-03" }]);
+  const developerDealMoney = `/api/v1/deals/${DealsSvc.refLabel(dealOld.ref)}/money`;
+  const linked = await api().post(developerDealMoney).set(mg).send({ action: "link_developer" });
+  expect(linked.status).toBe(200);
+  expect(linked.body.balance).toMatchObject({ currency: "EGP", commission_id: developerCommission.id, agreed_minor: "15000000" });
+  expect((await api().get(developerDealMoney).set(mg)).body.balances).toMatchObject([
+    { id: linked.body.balance.id, collected_minor: "500000", outstanding_minor: "14500000" }
+  ]);
+  const developerPayout = { action: "pay", brokerId: brokerRow.id, balanceId: linked.body.balance.id, idem: "developer-payout-1" };
+  expect((await api().get("/api/v1/today").set(mg)).body.cards.moneyPayouts).toContain(DealsSvc.refLabel(dealOld.ref));
+  expect((await api().post(developerDealMoney).set(mg).send({ ...developerPayout, amount: "5000.01" })).status).toBe(422);
+  expect((await api().post(developerDealMoney).set(mg).send({ ...developerPayout, amount: "5000" })).status).toBe(200);
+  expect((await api().get("/api/v1/today").set(mg)).body.cards.moneyPayouts).not.toContain(DealsSvc.refLabel(dealOld.ref));
+  expect((await api().get("/api/v1/deals/money-summary").set(mg)).body.received.amounts).toEqual({ EGP: "500000", USD: "7525" });
 
   const month = new Date().toISOString().slice(0, 7);
   await h.query("INSERT INTO ad_spend (agency_id, month, source, amount_egp) VALUES ($1, $2, 'TikTok', 5000) ON CONFLICT DO NOTHING", [h.AGENCY_A, `${month}-01`]);

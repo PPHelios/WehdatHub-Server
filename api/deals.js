@@ -4,6 +4,7 @@
 const Leases = require("../services/leases");
 const { inputFromForm, correctionFrom } = require("../lib/dealForm");
 const Deals = require("../services/deals");
+const Money = require("../services/dealMoney");
 const Commissions = require("../services/commissions");
 const Sources = require("../services/leadSources");
 const Enquiries = require("../services/portalEnquiries");
@@ -24,6 +25,10 @@ const fail = (res, r) => res.status(CODE[r.error] || 422).json({ error: r.error,
 
 function register(api, { pool }) {
   const managers = (req, res, next) => (Authz.isManager(req.session.broker) ? next() : res.status(403).json({ error: "forbidden" }));
+
+  api.get("/deals/money-summary", async (req, res) => {
+    return res.json(await Money.monthlySummary(pool, req.session.broker));
+  });
 
   api.get("/deals", async (req, res) => {
     const n = Math.max(0, parseInt(req.query.page, 10) || 0);
@@ -60,6 +65,22 @@ function register(api, { pool }) {
     if (!deal) return res.status(404).json({ error: "not_found" });
     const editable = Authz.canEditDeal(req.session.broker, deal);
     return res.json({ deal, editable, leasePrompt: editable ? await Leases.promptFor(pool, req.session.broker, deal) : null });
+  });
+
+  api.get("/deals/:ref/money", async (req, res) => {
+    const actor = req.session.broker;
+    const deal = await Deals.getDeal(pool, actor, req.params.ref);
+    if (!deal) return fail(res, { error: "not_found" });
+    const result = await (Authz.isManager(actor) ? Money.listBalances : Money.listPersonalBalances)(pool, actor, deal.id);
+    return result.ok ? res.json(result) : fail(res, result);
+  });
+
+  api.post("/deals/:ref/money", async (req, res) => {
+    const actor = req.session.broker;
+    const deal = await Deals.getDeal(pool, actor, req.params.ref);
+    if (!deal) return fail(res, { error: "not_found" });
+    const result = await Money.command(pool, actor, deal.id, req.body || {});
+    return result.ok ? res.json(result) : fail(res, result);
   });
 
   // Record a deal: the same form fields and the same service as the website (lib/dealForm.js, services/deals.js createDeal).

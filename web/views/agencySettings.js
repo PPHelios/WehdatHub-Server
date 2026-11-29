@@ -11,11 +11,15 @@ const back = (ret) => (ret ? html`<input type="hidden" name="return" value="${re
 /** The dollar and euro rates: { lang, rates: { USD, EUR }, bad, ret, id }. */
 function fxForm({ lang, rates = {}, bad = false, ret = null, id = null }) {
   return html`<form method="post" action="/app/usage/fx" class="card stack" data-fx-rates data-savebar data-savebar-text="${L(lang, "في تغييرات لسه ما اتحفظتش", "Unsaved changes")}" data-savebar-save="${L(lang, "حفظ", "Save")}" data-savebar-discard="${L(lang, "تراجع", "Discard")}" data-savebar-leave="${L(lang, "في تغييرات ما اتحفظتش. تسيب الصفحة وتضيعها؟", "You have unsaved changes. Leave and lose them?")}" data-savebar-name="${L(lang, "سعر العملات", "Currency rates")}"${id ? html` id="${id}"` : ""}>${back(ret)}
-  <h2>${L(lang, "سعر الدولار واليورو", "Dollar and euro rates")}</h2>
-  ${bad ? html`<p class="bad" role="alert">${L(lang, "السعر لازم يكون رقم بين 1 و 1000، أو فاضي.", "The rate must be a number from 1 to 1000, or blank.")}</p>` : ""}
+  <h2>${L(lang, "أسعار العملات", "Currency rates")}</h2>
+  ${bad ? html`<p class="bad" role="alert">${L(lang, "راجع رمز العملة وسعرها بالجنيه.", "Check the currency code and its rate in EGP.")}</p>` : ""}
   <p class="muted">${L(lang, "بالجنيه لكل وحدة. الوحدات والميزانيات بالدولار أو اليورو بتتحول بيه في البحث. لو فاضي، الوحدات دي مش هتتطابق مع الأسعار.", "In EGP per unit. Dollar and euro units and budgets convert at this rate in search. Blank means those units do not match prices.")}</p>
   <label>${L(lang, "الدولار (ج.م لكل دولار)", "USD (EGP per dollar)")} <input name="USD" inputmode="decimal" dir="ltr" value="${rates.USD ?? ""}" size="8"></label>
   <label>${L(lang, "اليورو (ج.م لكل يورو)", "EUR (EGP per euro)")} <input name="EUR" inputmode="decimal" dir="ltr" value="${rates.EUR ?? ""}" size="8"></label>
+  <details><summary>${L(lang, "اضبط سعر عملة تانية للعمولات", "Set another reference rate for commissions")}</summary>
+    <label>${L(lang, "رمز العملة", "Currency code")} <input name="referenceCurrency" maxlength="3" placeholder="SAR" dir="ltr"></label>
+    <label>${L(lang, "ج.م لكل وحدة", "EGP per unit")} <input name="referenceRate" inputmode="decimal" dir="ltr"></label>
+  </details>
   <button type="submit">${L(lang, "حفظ السعر", "Save rates")}</button>
 </form>`;
 }

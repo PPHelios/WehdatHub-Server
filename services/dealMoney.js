@@ -1,0 +1,527 @@
+"use strict";
+
+const { isManager } = require("../lib/authz");
+const { withTransaction } = require("../lib/db");
+const { isId } = require("../lib/dealScope");
+const { decimalAmount, estimateEgp, parseMinor, payoutOwed } = require("../domain/dealMoney");
+const { monthOf } = require("./targets");
+const { toCairoLocal } = require("../domain/leadStages");
+
+const PAYERS = new Set(["client", "buyer", "seller", "developer", "other"]);
+const COLLECTED = `COALESCE(sum(CASE WHEN e.confirmed_at IS NOT NULL THEN e.amount_minor
+  ELSE (SELECT COALESCE(sum(h.amount_minor), 0) FROM deal_money_handovers h WHERE h.entry_id = e.id) END), 0)`;
+const DEVELOPER_COLLECTED = "CASE WHEN c.id IS NOT NULL THEN LEAST(b.agreed_minor::numeric, c.paid_amount::numeric * 100) END";
+
+async function lockDeal(db, actor, dealId) {
+  const { rows } = await db.query(
+    "SELECT id, status, closing_broker_id, commission_total::text, external_share::text FROM deals WHERE id = $1 AND agency_id = $2 FOR UPDATE",
+    [dealId, actor.agency_id]
+  );
+  return rows[0];
+}
+
+async function addBalance(pool, actor, dealId, { payer, currency, amount, idem, linkDeveloper = false } = {}) {
+  if (!isManager(actor)) return { error: "forbidden" };
+  let minor = parseMinor(amount, currency);
+  if (!isId(dealId) || !PAYERS.has(payer) || (!linkDeveloper && (minor === null || minor <= 0n)) ||
+      (idem != null && !/^[\w-]{8,100}$/.test(idem))) return { error: "invalid" };
+  return withTransaction(pool, async (db) => {
+    const deal = await lockDeal(db, actor, dealId);
+    if (!deal) return { error: "not_found" };
+    if (idem != null) {
+      const { rows: [prior] } = await db.query(
+        "SELECT *, agreed_minor::text, external_minor::text FROM deal_money_balances WHERE deal_id = $1 AND agency_id = $2 AND idem_key = $3",
+        [dealId, actor.agency_id, idem]
+      );
+      if (prior) return prior.payer === payer && prior.currency === currency && prior.agreed_minor === minor.toString()
+        ? { ok: true, balance: prior, duplicate: true } : { error: "conflict" };
+    }
+    if (!["signed", "paid"].includes(deal.status)) return { error: "state" };
+    let commissionId = null;
+    if (payer === "developer") {
+      const { rows: [tracked] } = await db.query(
+        "SELECT id, expected_amount::text, status FROM commissions WHERE agency_id = $1 AND deal_id = $2 FOR UPDATE",
+        [actor.agency_id, dealId]
+      );
+      if (tracked && !linkDeveloper) return { error: "use_developer_tracker" };
+      if (linkDeveloper) {
+        if (!tracked || tracked.status === "cancelled" || BigInt(tracked.expected_amount) <= 0n) return { error: "state" };
+        const { rows: [prior] } = await db.query(
+          "SELECT *, agreed_minor::text, external_minor::text FROM deal_money_balances WHERE agency_id = $1 AND commission_id = $2",
+          [actor.agency_id, tracked.id]
+        );
+        if (prior) return { ok: true, balance: prior, duplicate: true };
+        commissionId = tracked.id;
+        minor = BigInt(tracked.expected_amount) * 100n;
+      }
+    }
+    const { rows: splits } = await db.query(
+      `SELECT s.broker_id, s.amount::text, COALESCE(b.commission_rate_pct, a.default_broker_rate_pct, 100)::text AS rate
+         FROM deal_splits s JOIN brokers b ON b.id = s.broker_id AND b.agency_id = s.agency_id
+         JOIN agencies a ON a.id = s.agency_id
+        WHERE s.deal_id = $1 AND s.agency_id = $2`,
+      [dealId, actor.agency_id]
+    );
+    if (!splits.some((split) => split.broker_id === deal.closing_broker_id)) return { error: "state" };
+    const original = BigInt(deal.commission_total);
+    if (original <= 0n) return { error: "state" };
+    const external = minor * BigInt(deal.external_share) / original;
+    const allocations = splits.map((split) => ({ ...split, credit: minor * BigInt(split.amount) / original }));
+    const closer = allocations.find((allocation) => allocation.broker_id === deal.closing_broker_id);
+    closer.credit += minor - external - allocations.reduce((total, allocation) => total + allocation.credit, 0n);
+    const { rows } = await db.query(
+      `INSERT INTO deal_money_balances (agency_id, deal_id, payer, currency, agreed_minor, external_minor, idem_key, commission_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *, agreed_minor::text, external_minor::text`,
+      [actor.agency_id, dealId, payer, currency, minor.toString(), external.toString(), idem ?? null, commissionId]
+    );
+    for (const allocation of allocations) {
+      const rate = parseMinor(allocation.rate, "EGP");
+      const earnings = allocation.credit * rate / 10000n;
+      await db.query(
+        `INSERT INTO deal_money_allocations (balance_id, agency_id, broker_id, credit_minor, rate_pct, earn_minor)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [rows[0].id, actor.agency_id, allocation.broker_id, allocation.credit.toString(), allocation.rate, earnings.toString()]
+      );
+    }
+    return { ok: true, balance: rows[0] };
+  });
+}
+
+async function recordCollection(pool, actor, dealId, balanceId, input = {}, now = new Date()) {
+  if (!isId(dealId) || !isId(balanceId) || !/^[\w-]{8,100}$/.test(input.idem || "")) return { error: "invalid" };
+  const today = toCairoLocal(now).slice(0, 10);
+  const date = input.onDate ?? today;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < "1900-01-01" || date > today) return { error: "invalid", field: "onDate" };
+  const instant = new Date(date + "T00:00:00Z");
+  if (!Number.isFinite(+instant) || instant.toISOString().slice(0, 10) !== date) return { error: "invalid", field: "onDate" };
+  return withTransaction(pool, async (db) => {
+    const deal = await lockDeal(db, actor, dealId);
+    if (!deal) return { error: "not_found" };
+    const manager = isManager(actor);
+    if (!manager && deal.closing_broker_id !== actor.id) {
+      const { rows: participants } = await db.query("SELECT 1 FROM deal_splits WHERE agency_id = $1 AND deal_id = $2 AND broker_id = $3", [actor.agency_id, dealId, actor.id]);
+      if (!participants.length) return { error: "forbidden" };
+    }
+    const { rows: balances } = await db.query(
+      `SELECT b.currency, b.payer, b.commission_id, b.agreed_minor::text,
+        (SELECT COALESCE(sum(e.amount_minor), 0)::text FROM deal_money_entries e
+         WHERE e.agency_id = b.agency_id AND e.balance_id = b.id AND e.kind = 'collection' AND e.voided_at IS NULL) AS recorded
+       FROM deal_money_balances b WHERE b.id = $1 AND b.agency_id = $2 AND b.deal_id = $3`,
+      [balanceId, actor.agency_id, dealId]
+    );
+    const balance = balances[0];
+    if (!balance) return { error: "not_found" };
+    if (balance.commission_id) return { error: "use_developer_tracker" };
+    if (!manager && balance.payer === "developer") return { error: "forbidden" };
+    const minor = parseMinor(input.amount, balance.currency);
+    if (minor === null || minor <= 0n) return { error: "invalid", field: "amount" };
+    const key = `collection:${actor.id}:${balanceId}:${input.idem}`;
+    const { rows: prior } = await db.query(
+      "SELECT id, amount_minor::text, on_date::text FROM deal_money_entries WHERE agency_id = $1 AND idem_key = $2",
+      [actor.agency_id, key]
+    );
+    if (prior[0]) {
+      return prior[0].amount_minor === minor.toString() && prior[0].on_date === date
+        ? { ok: true, id: prior[0].id, duplicate: true }
+        : { error: "conflict" };
+    }
+    if (!["signed", "paid"].includes(deal.status)) return { error: "state" };
+    if (BigInt(balance.recorded) + minor > BigInt(balance.agreed_minor)) return { error: "over_balance" };
+    const { rows } = await db.query(
+      `INSERT INTO deal_money_entries
+         (agency_id, balance_id, kind, amount_minor, on_date, created_by, idem_key, confirmed_at, confirmed_by)
+       VALUES ($1, $2, 'collection', $3, $4, $5, $6, CASE WHEN $7 THEN now() END, CASE WHEN $7 THEN $5::uuid END)
+       RETURNING id`,
+      [actor.agency_id, balanceId, minor.toString(), date, actor.id, key, manager]
+    );
+    return { ok: true, id: rows[0].id, duplicate: false };
+  });
+}
+
+async function confirmCollection(pool, actor, dealId, entryId, input = {}, now = new Date()) {
+  if (!isManager(actor)) return { error: "forbidden" };
+  if (!isId(dealId) || !isId(entryId)) return { error: "invalid" };
+  const all = input.amount == null;
+  if (!all && !/^[\w-]{8,100}$/.test(input.idem || "")) return { error: "invalid", field: "idem" };
+  const key = all ? "remaining" : `partial:${input.idem}`;
+  const today = toCairoLocal(now).slice(0, 10);
+  const date = input.receivedOn ?? today;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today) return { error: "invalid", field: "receivedOn" };
+  const instant = new Date(date + "T00:00:00Z");
+  if (!Number.isFinite(+instant) || instant.toISOString().slice(0, 10) !== date) return { error: "invalid", field: "receivedOn" };
+  return withTransaction(pool, async (db) => {
+    const deal = await lockDeal(db, actor, dealId);
+    if (!deal) return { error: "not_found" };
+    const { rows: [entry] } = await db.query(
+      `SELECT e.id, e.confirmed_at, e.voided_at, e.amount_minor::text, e.on_date::text, b.currency FROM deal_money_entries e
+        JOIN deal_money_balances b ON b.id = e.balance_id AND b.agency_id = e.agency_id
+       WHERE e.id = $1 AND e.agency_id = $2 AND b.deal_id = $3 AND e.kind = 'collection'`,
+      [entryId, actor.agency_id, dealId]
+    );
+    if (!entry) return { error: "not_found" };
+    if (entry.voided_at) return { error: "state" };
+    if (entry.confirmed_at) return all ? { ok: true, id: entry.id, duplicate: true } : { error: "state" };
+    const requested = all ? null : parseMinor(input.amount, entry.currency);
+    if (!all && (requested === null || requested <= 0n)) return { error: "invalid", field: "amount" };
+    const { rows: [handovers] } = await db.query(
+      `SELECT COALESCE(sum(amount_minor), 0)::text AS received,
+              max(amount_minor) FILTER (WHERE idem_key = $2)::text AS prior_amount,
+              max(received_on) FILTER (WHERE idem_key = $2)::text AS prior_date
+         FROM deal_money_handovers WHERE entry_id = $1`,
+      [entryId, key]
+    );
+    if (handovers.prior_amount !== null) {
+      if ((!all && handovers.prior_amount !== requested.toString()) ||
+          (input.receivedOn != null && handovers.prior_date !== date)) return { error: "conflict" };
+      return { ok: true, id: entry.id, duplicate: true };
+    }
+    if (!["signed", "paid"].includes(deal.status)) return { error: "state" };
+    if (date < entry.on_date) return { error: "invalid", field: "receivedOn" };
+    const remaining = BigInt(entry.amount_minor) - BigInt(handovers.received);
+    if (remaining === 0n && all) return { ok: true, id: entry.id, duplicate: true };
+    const amount = requested ?? remaining;
+    if (amount > remaining) return { error: "over_balance" };
+    await db.query(
+      `INSERT INTO deal_money_handovers (entry_id, amount_minor, received_on, received_by, idem_key)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [entryId, amount.toString(), date, actor.id, key]
+    );
+    return { ok: true, id: entry.id, duplicate: false };
+  });
+}
+
+async function listBalances(db, actor, dealId) {
+  if (!isManager(actor)) return { error: "forbidden" };
+  if (!isId(dealId)) return { error: "invalid" };
+  const { rows } = await db.query(
+    `SELECT b.id, b.currency, b.payer, b.commission_id, b.agreed_minor::text, b.external_minor::text,
+            COALESCE(c.due_on, b.due_on)::text AS due_on, COALESCE(c.remind_on, b.remind_on)::text AS remind_on,
+            COALESCE(${DEVELOPER_COLLECTED}, collected)::text AS collected_minor,
+            (recorded - collected)::text AS with_brokers_minor,
+            (b.agreed_minor - COALESCE(${DEVELOPER_COLLECTED}, collected))::text AS outstanding_minor
+       FROM deal_money_balances b
+       LEFT JOIN commissions c ON c.id = b.commission_id AND c.agency_id = b.agency_id
+       CROSS JOIN LATERAL (
+         SELECT COALESCE(sum(e.amount_minor), 0) AS recorded,
+                ${COLLECTED} AS collected
+           FROM deal_money_entries e
+          WHERE e.balance_id = b.id AND e.agency_id = b.agency_id
+            AND e.kind = 'collection' AND e.voided_at IS NULL
+       ) cash
+      WHERE b.agency_id = $1 AND b.deal_id = $2
+      ORDER BY b.created_at, b.id`,
+    [actor.agency_id, dealId]
+  );
+  const { rows: [developer] } = await db.query(
+    "SELECT id FROM commissions WHERE agency_id = $1 AND deal_id = $2 AND status <> 'cancelled' AND expected_amount > 0",
+    [actor.agency_id, dealId]
+  );
+  const developerCommissionId = developer?.id ?? null;
+  if (!rows.length) return { ok: true, balances: rows, developerCommissionId };
+  const { rows: pending } = await db.query(
+    `SELECT e.id, e.balance_id, e.on_date::text, b.name AS collector_name,
+            (e.amount_minor - COALESCE(h.received, 0))::text AS remaining_minor
+       FROM deal_money_entries e JOIN brokers b ON b.id = e.created_by AND b.agency_id = e.agency_id
+       LEFT JOIN LATERAL (
+         SELECT sum(amount_minor) AS received FROM deal_money_handovers WHERE entry_id = e.id
+       ) h ON true
+      WHERE e.agency_id = $1 AND e.balance_id = ANY($2::uuid[])
+        AND e.kind = 'collection' AND e.confirmed_at IS NULL AND e.voided_at IS NULL
+        AND e.amount_minor > COALESCE(h.received, 0)
+      ORDER BY e.on_date, e.id`,
+    [actor.agency_id, rows.map((row) => row.id)]
+  );
+  const { rows: allocations } = await db.query(
+    `SELECT a.balance_id, a.broker_id, b.name, a.earn_minor::text, a.scheduled_on::text
+       FROM deal_money_allocations a JOIN brokers b ON b.id = a.broker_id AND b.agency_id = a.agency_id
+      WHERE a.agency_id = $1 AND a.balance_id = ANY($2::uuid[])
+      ORDER BY b.name, b.id`,
+    [actor.agency_id, rows.map((row) => row.id)]
+  );
+  return { ok: true, balances: rows, pending, allocations, developerCommissionId };
+}
+
+async function listPersonalBalances(db, actor, dealId) {
+  if (!isId(dealId)) return { error: "invalid" };
+  const { rows } = await db.query(
+    `SELECT b.id, b.currency, b.payer, a.credit_minor::text, a.earn_minor::text, a.rate_pct::text,
+            CASE WHEN a.earn_minor > pay.paid THEN a.scheduled_on::text END AS scheduled_on,
+            pay.paid::text AS paid_minor,
+            (floor(a.earn_minor::numeric * COALESCE(${DEVELOPER_COLLECTED}, cash.collected) / b.agreed_minor) - pay.paid)::text AS eligible_minor,
+            own.with_broker::text AS with_broker_minor,
+            (b.payer <> 'developer' AND d.status IN ('signed', 'paid') AND cash.recorded < b.agreed_minor) AS can_collect
+       FROM deal_money_balances b
+       JOIN deals d ON d.id = b.deal_id AND d.agency_id = b.agency_id
+       JOIN deal_money_allocations a ON a.balance_id = b.id AND a.agency_id = b.agency_id
+       LEFT JOIN commissions c ON c.id = b.commission_id AND c.agency_id = b.agency_id
+       CROSS JOIN LATERAL (
+         SELECT ${COLLECTED} AS collected, COALESCE(sum(e.amount_minor), 0) AS recorded
+           FROM deal_money_entries e
+          WHERE e.balance_id = b.id AND e.kind = 'collection' AND e.voided_at IS NULL
+       ) cash
+       CROSS JOIN LATERAL (
+         SELECT COALESCE(sum(amount_minor), 0) AS paid
+           FROM deal_money_entries WHERE balance_id = b.id AND kind = 'broker_payout' AND broker_id = $3 AND voided_at IS NULL
+       ) pay
+       CROSS JOIN LATERAL (
+         SELECT COALESCE(sum(e.amount_minor - COALESCE(
+           (SELECT sum(h.amount_minor) FROM deal_money_handovers h WHERE h.entry_id = e.id), 0)), 0) AS with_broker
+           FROM deal_money_entries e
+          WHERE e.balance_id = b.id AND e.kind = 'collection' AND e.created_by = $3
+            AND e.confirmed_at IS NULL AND e.voided_at IS NULL
+       ) own
+      WHERE b.agency_id = $1 AND b.deal_id = $2 AND a.broker_id = $3
+      ORDER BY b.created_at, b.id`,
+    [actor.agency_id, dealId, actor.id]
+  );
+  return { ok: true, balances: [], personal: rows };
+}
+
+async function recordPayout(pool, actor, dealId, balanceId, input = {}, now = new Date()) {
+  if (!isManager(actor)) return { error: "forbidden" };
+  const brokerId = input.brokerId || null;
+  if (!isId(dealId) || !isId(balanceId) || (brokerId && !isId(brokerId)) ||
+      !/^[\w-]{8,100}$/.test(input.idem || "")) return { error: "invalid" };
+  const today = toCairoLocal(now).slice(0, 10);
+  const date = input.onDate ?? today;
+  const instant = new Date(date + "T00:00:00Z");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < "1900-01-01" || date > today ||
+      !Number.isFinite(+instant) || instant.toISOString().slice(0, 10) !== date) return { error: "invalid", field: "onDate" };
+  const kind = brokerId ? "broker_payout" : "external_payout";
+  const key = `payout:${actor.id}:${balanceId}:${input.idem}`;
+  return withTransaction(pool, async (db) => {
+    const deal = await lockDeal(db, actor, dealId);
+    if (!deal) return { error: "not_found" };
+    const { rows: [balance] } = await db.query(
+      `SELECT b.currency, b.agreed_minor::text,
+              (CASE WHEN $4::uuid IS NULL THEN b.external_minor ELSE a.earn_minor END)::text AS earnings,
+              COALESCE(${DEVELOPER_COLLECTED}, (SELECT ${COLLECTED} FROM deal_money_entries e
+                WHERE e.balance_id = b.id AND e.kind = 'collection' AND e.voided_at IS NULL))::text AS collected,
+              (SELECT COALESCE(sum(e.amount_minor), 0)::text FROM deal_money_entries e
+                WHERE e.balance_id = b.id AND e.kind = $5 AND e.broker_id IS NOT DISTINCT FROM $4::uuid
+                  AND e.voided_at IS NULL) AS paid
+         FROM deal_money_balances b LEFT JOIN deal_money_allocations a ON a.balance_id = b.id AND a.broker_id = $4
+         LEFT JOIN commissions c ON c.id = b.commission_id AND c.agency_id = b.agency_id
+        WHERE b.id = $1 AND b.agency_id = $2 AND b.deal_id = $3`,
+      [balanceId, actor.agency_id, dealId, brokerId, kind]
+    );
+    if (!balance || balance.earnings === null) return { error: "not_found" };
+    const minor = parseMinor(input.amount, balance.currency);
+    if (minor === null || minor <= 0n) return { error: "invalid", field: "amount" };
+    const { rows: [prior] } = await db.query(
+      "SELECT id, broker_id, amount_minor::text, on_date::text FROM deal_money_entries WHERE agency_id = $1 AND idem_key = $2",
+      [actor.agency_id, key]
+    );
+    if (prior) return prior.broker_id === brokerId && prior.amount_minor === minor.toString() && prior.on_date === date
+      ? { ok: true, id: prior.id, duplicate: true } : { error: "conflict" };
+    if (!["signed", "paid"].includes(deal.status)) return { error: "state" };
+    const owed = payoutOwed(BigInt(balance.earnings), BigInt(balance.collected), BigInt(balance.agreed_minor), BigInt(balance.paid));
+    if (minor > owed) return { error: "over_balance" };
+    const { rows: [entry] } = await db.query(
+      `INSERT INTO deal_money_entries
+         (agency_id, balance_id, kind, broker_id, amount_minor, on_date, created_by, idem_key, confirmed_at, confirmed_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), $7)
+       RETURNING id`,
+      [actor.agency_id, balanceId, kind, brokerId, minor.toString(), date, actor.id, key]
+    );
+    return { ok: true, id: entry.id, duplicate: false };
+  });
+}
+
+async function postponeCollection(pool, actor, dealId, balanceId, input = {}, now = new Date()) {
+  if (!isManager(actor)) return { error: "forbidden" };
+  const date = input.remindOn;
+  const today = toCairoLocal(now).slice(0, 10);
+  if (!isId(dealId) || !isId(balanceId) || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? "") || date <= today) {
+    return { error: "invalid", field: "remindOn" };
+  }
+  const instant = new Date(date + "T00:00:00Z");
+  if (!Number.isFinite(+instant) || instant.toISOString().slice(0, 10) !== date) {
+    return { error: "invalid", field: "remindOn" };
+  }
+  return withTransaction(pool, async (db) => {
+    const deal = await lockDeal(db, actor, dealId);
+    if (!deal) return { error: "not_found" };
+    if (!["signed", "paid"].includes(deal.status)) return { error: "state" };
+    const { rowCount } = await db.query(
+      "UPDATE deal_money_balances SET remind_on = $4 WHERE id = $1 AND agency_id = $2 AND deal_id = $3",
+      [balanceId, actor.agency_id, dealId, date]
+    );
+    return rowCount ? { ok: true } : { error: "not_found" };
+  });
+}
+
+async function setDueDate(pool, actor, dealId, { balanceId, dueOn } = {}) {
+  if (!isManager(actor)) return { error: "forbidden" };
+  if (!isId(dealId) || !isId(balanceId) || !/^\d{4}-\d{2}-\d{2}$/.test(dueOn ?? "") ||
+      dueOn < "1900-01-01") return { error: "invalid", field: "dueOn" };
+  const date = new Date(dueOn + "T00:00:00Z");
+  if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== dueOn) return { error: "invalid", field: "dueOn" };
+  return withTransaction(pool, async (db) => {
+    const deal = await lockDeal(db, actor, dealId);
+    if (!deal) return { error: "not_found" };
+    if (!["signed", "paid"].includes(deal.status)) return { error: "state" };
+    const { rowCount } = await db.query(
+      "UPDATE deal_money_balances SET due_on = $4, remind_on = NULL WHERE id = $1 AND agency_id = $2 AND deal_id = $3",
+      [balanceId, actor.agency_id, dealId, dueOn]
+    );
+    return rowCount ? { ok: true } : { error: "not_found" };
+  });
+}
+
+function command(pool, actor, dealId, input) {
+  switch (input.action) {
+    case "add_balance": return addBalance(pool, actor, dealId, input);
+    case "link_developer": return addBalance(pool, actor, dealId, { payer: "developer", currency: "EGP", linkDeveloper: true });
+    case "collect": return recordCollection(pool, actor, dealId, input.balanceId, input);
+    case "confirm": return confirmCollection(pool, actor, dealId, input.entryId, input);
+    case "pay": return recordPayout(pool, actor, dealId, input.balanceId, input);
+    case "postpone": return postponeCollection(pool, actor, dealId, input.balanceId, input);
+    case "set_due_date": return setDueDate(pool, actor, dealId, input);
+    case "schedule_payout": return schedulePayout(pool, actor, dealId, input);
+    default: return { error: "invalid", field: "action" };
+  }
+}
+
+async function schedulePayout(pool, actor, dealId, { balanceId, brokerId, scheduledOn }, now = new Date()) {
+  if (!isManager(actor)) return { error: "forbidden" };
+  const today = toCairoLocal(now).slice(0, 10);
+  if (!isId(dealId) || !isId(balanceId) || !isId(brokerId) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(scheduledOn ?? "") || scheduledOn < today) return { error: "invalid", field: "scheduledOn" };
+  const date = new Date(scheduledOn + "T00:00:00Z");
+  if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== scheduledOn) return { error: "invalid", field: "scheduledOn" };
+  return withTransaction(pool, async (db) => {
+    const deal = await lockDeal(db, actor, dealId);
+    if (!deal) return { error: "not_found" };
+    if (!["signed", "paid"].includes(deal.status)) return { error: "state" };
+    const { rowCount } = await db.query(
+      `UPDATE deal_money_allocations a SET scheduled_on = $5
+        FROM deal_money_balances b WHERE b.id = a.balance_id AND b.agency_id = a.agency_id
+          AND b.agency_id = $1 AND b.deal_id = $2 AND b.id = $3 AND a.broker_id = $4`,
+      [actor.agency_id, dealId, balanceId, brokerId, scheduledOn]
+    );
+    return rowCount ? { ok: true } : { error: "not_found" };
+  });
+}
+
+async function monthlySummary(db, actor, now = new Date()) {
+  const manager = isManager(actor);
+  const { start, end } = monthOf(now);
+  const from = toCairoLocal(start).slice(0, 10);
+  const to = toCairoLocal(end).slice(0, 10);
+  const [{ rows }, { rows: [agency] }] = await Promise.all([
+    db.query(
+      `WITH money_events AS (
+         SELECT b.currency, e.amount_minor, e.on_date AS day, 'received' AS metric
+           FROM deal_money_entries e JOIN deal_money_balances b ON b.id = e.balance_id AND b.agency_id = e.agency_id
+          WHERE $4 AND e.agency_id = $1 AND e.kind = 'collection' AND e.confirmed_at IS NOT NULL AND e.voided_at IS NULL
+         UNION ALL
+         SELECT b.currency, h.amount_minor, h.received_on, 'received'
+           FROM deal_money_handovers h JOIN deal_money_entries e ON e.id = h.entry_id
+           JOIN deal_money_balances b ON b.id = e.balance_id AND b.agency_id = e.agency_id
+          WHERE $4 AND e.agency_id = $1 AND e.voided_at IS NULL
+         UNION ALL
+         SELECT b.currency, e.amount_minor, e.on_date, 'paid'
+           FROM deal_money_entries e JOIN deal_money_balances b ON b.id = e.balance_id AND b.agency_id = e.agency_id
+          WHERE e.agency_id = $1 AND e.kind IN ('broker_payout', 'external_payout')
+            AND ($4 OR e.broker_id = $5) AND e.voided_at IS NULL
+         UNION ALL
+         SELECT 'EGP', (p.value->>'amount')::numeric * 100, (p.value->>'on')::date, 'received'
+           FROM commissions c CROSS JOIN LATERAL jsonb_array_elements(c.payments) p
+          WHERE $4 AND c.agency_id = $1 AND p.value ? 'amount' AND p.value ? 'on'
+       )
+       SELECT metric, currency, CASE WHEN GROUPING(floor((m.day - $2::date) / 7.0)) = 0
+              THEN floor((m.day - $2::date) / 7.0)::int END AS week,
+              sum(m.amount_minor)::text AS amount
+         FROM money_events m
+        WHERE m.day >= $2::date AND m.day < $3::date
+        GROUP BY GROUPING SETS ((metric, currency), (metric, currency, floor((m.day - $2::date) / 7.0)))
+        ORDER BY metric, currency, week NULLS FIRST`,
+      [actor.agency_id, from, to, manager, actor.id]
+    ),
+    db.query("SELECT crm_settings->'fx' AS rates FROM agencies WHERE id = $1", [actor.agency_id])
+  ]);
+  const figures = {};
+  for (const metric of manager ? ["received", "paid"] : ["paid"]) {
+    const amounts = Object.fromEntries(rows.filter((row) => row.metric === metric && row.week === null).map((row) => [row.currency, row.amount]));
+    const egp = estimateEgp(amounts, agency?.rates);
+    figures[metric] = {
+      amounts,
+      original: Object.entries(amounts).map(([currency, value]) => `${decimalAmount(value, currency)} ${currency}`),
+      egp: { ...egp, display: `${decimalAmount(egp.totalMinor, "EGP")} EGP` },
+      weekly: rows.filter((row) => row.metric === metric && row.week !== null)
+        .map(({ currency, week, amount }) => ({ currency, week, amount: decimalAmount(amount, currency) }))
+    };
+  }
+  return { scope: manager ? "agency" : "personal", from, to, ...figures };
+}
+
+async function dueFollowUps(db, actor, now = new Date()) {
+  if (!isManager(actor)) return [];
+  const today = toCairoLocal(now).slice(0, 10);
+  const { rows } = await db.query(
+    `SELECT DISTINCT d.ref
+       FROM deal_money_balances b JOIN deals d ON d.id = b.deal_id AND d.agency_id = b.agency_id
+      WHERE b.agency_id = $1 AND d.status IN ('signed', 'paid') AND b.commission_id IS NULL
+        AND COALESCE(b.remind_on, b.due_on) <= $2::date
+        AND b.agreed_minor > (SELECT ${COLLECTED} FROM deal_money_entries e
+          WHERE e.balance_id = b.id AND e.kind = 'collection' AND e.voided_at IS NULL)
+      ORDER BY d.ref LIMIT 5`,
+    [actor.agency_id, today]
+  );
+  return rows.map((row) => `D-${String(row.ref).padStart(4, "0")}`);
+}
+
+async function upcomingPayouts(db, actor) {
+  const { rows } = await db.query(
+    `SELECT d.ref, b.currency, a.scheduled_on::text,
+            (floor(a.earn_minor::numeric * COALESCE(${DEVELOPER_COLLECTED}, cash.collected) / b.agreed_minor) - paid.total)::text AS eligible
+       FROM deal_money_allocations a
+       JOIN deal_money_balances b ON b.id = a.balance_id AND b.agency_id = a.agency_id
+       JOIN deals d ON d.id = b.deal_id AND d.agency_id = b.agency_id
+       LEFT JOIN commissions c ON c.id = b.commission_id AND c.agency_id = b.agency_id
+       CROSS JOIN LATERAL (
+         SELECT ${COLLECTED} AS collected FROM deal_money_entries e
+          WHERE e.balance_id = b.id AND e.kind = 'collection' AND e.voided_at IS NULL
+       ) cash
+       CROSS JOIN LATERAL (
+         SELECT COALESCE(sum(amount_minor), 0) AS total FROM deal_money_entries
+          WHERE balance_id = b.id AND kind = 'broker_payout' AND broker_id = a.broker_id AND voided_at IS NULL
+       ) paid
+      WHERE a.agency_id = $1 AND a.broker_id = $2 AND a.earn_minor > paid.total
+        AND d.status IN ('signed', 'paid')
+      ORDER BY a.scheduled_on NULLS LAST, d.ref, b.id LIMIT 5`,
+    [actor.agency_id, actor.id]
+  );
+  return rows.map((row) => ({
+    ref: `D-${String(row.ref).padStart(4, "0")}`,
+    eligible: `${decimalAmount(row.eligible, row.currency)} ${row.currency}`,
+    scheduledOn: row.scheduled_on
+  }));
+}
+
+async function duePayouts(db, actor, now = new Date()) {
+  if (!isManager(actor)) return [];
+  const today = toCairoLocal(now).slice(0, 10);
+  const { rows } = await db.query(
+    `SELECT DISTINCT d.ref
+       FROM deal_money_allocations a
+       JOIN deal_money_balances b ON b.id = a.balance_id AND b.agency_id = a.agency_id
+       JOIN deals d ON d.id = b.deal_id AND d.agency_id = b.agency_id
+       LEFT JOIN commissions c ON c.id = b.commission_id AND c.agency_id = b.agency_id
+      WHERE a.agency_id = $1 AND d.status IN ('signed', 'paid')
+        AND (a.scheduled_on IS NULL OR a.scheduled_on <= $2::date)
+        AND floor(a.earn_minor::numeric * COALESCE(${DEVELOPER_COLLECTED}, (
+          SELECT ${COLLECTED} FROM deal_money_entries e
+          WHERE e.balance_id = b.id AND e.kind = 'collection' AND e.voided_at IS NULL
+        )) / b.agreed_minor) > (
+          SELECT COALESCE(sum(amount_minor), 0) FROM deal_money_entries
+          WHERE balance_id = b.id AND kind = 'broker_payout' AND broker_id = a.broker_id AND voided_at IS NULL
+        )
+      ORDER BY d.ref LIMIT 5`,
+    [actor.agency_id, today]
+  );
+  return rows.map((row) => `D-${String(row.ref).padStart(4, "0")}`);
+}
+
+module.exports = { addBalance, recordCollection, confirmCollection, listBalances, listPersonalBalances, recordPayout, postponeCollection, command, monthlySummary, dueFollowUps, upcomingPayouts, duePayouts };

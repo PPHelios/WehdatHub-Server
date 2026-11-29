@@ -1,7 +1,7 @@
 // services/targets.js — Monthly targets per broker (Release B, N6). Managers set a standing monthly target of deals
 // and/or commission for each broker (brokers.target_deals, target_commission). Progress counts the current Cairo
-// month's deals that aren't cancelled, by closed_at, with the broker's share from deal_splits (the same numbers as the
-// dashboard's leaderboard). Shown in the broker's morning brief, on the agency dashboard and the Team page.
+// month's signed deals by closed_at. Closers get the deal count and participants get their credited contribution.
+// Shown in the broker's morning brief, on the agency dashboard and the Team page.
 "use strict";
 
 const Stages = require("../domain/leadStages");
@@ -44,9 +44,9 @@ async function progress(db, agencyId, { now = new Date(), brokerId = null } = {}
     `SELECT b.id, b.name, b.target_deals, b.target_commission,
             coalesce(x.n, 0)::int AS deals, coalesce(x.commission, 0)::bigint AS commission
        FROM brokers b
-       LEFT JOIN (SELECT s.broker_id, count(DISTINCT d.id) AS n, sum(s.amount) AS commission
+       LEFT JOIN (SELECT s.broker_id, count(DISTINCT d.id) FILTER (WHERE d.closing_broker_id = s.broker_id) AS n, sum(s.amount) AS commission
                     FROM deals d JOIN deal_splits s ON s.deal_id = d.id AND s.agency_id = d.agency_id
-                   WHERE d.agency_id = $1 AND d.closed_at >= $2 AND d.closed_at < $3 AND d.status <> 'cancelled' GROUP BY 1) x ON x.broker_id = b.id
+                   WHERE d.agency_id = $1 AND d.closed_at >= $2 AND d.closed_at < $3 AND d.status IN ('signed', 'paid') GROUP BY 1) x ON x.broker_id = b.id
       WHERE b.agency_id = $1 AND b.is_active AND (b.target_deals IS NOT NULL OR b.target_commission IS NOT NULL) AND ($4::uuid IS NULL OR b.id = $4)
       ORDER BY b.name`,
     [agencyId, m.start.toISOString(), m.end.toISOString(), brokerId]
