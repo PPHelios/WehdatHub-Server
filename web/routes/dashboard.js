@@ -223,11 +223,12 @@ function brokerEditSection(allowed, lang, csrf, canSwitch, ret = null) {
 }
 
 /** The agency owner's switch for data_entry uploading & managing their own Cold Call sheets (off by default). */
-function dataEntryColdCallSection(allowed, lang, csrf, canSwitch, ret = null) {
+function dataEntryColdCallSection(grants, lang, csrf, canSwitch, ret = null) {
   return html`<section class="card stack" id="data-entry-cold-call">
   <h2>📞 ${L(lang, "المكالمات الباردة لإدخال البيانات", "Cold Call sheets for data entry")}</h2>
   <form method="post" action="/app/dashboard/data-entry-cold-call" class="stack"><input type="hidden" name="_csrf" value="${csrf}">${ret ? html`<input type="hidden" name="return" value="${ret}">` : ""}
-    ${switchField({ name: "allowed", on: allowed, disabled: !canSwitch, lang, label: L(lang, "إدخال البيانات يقدر يرفع ويوزع شيتاته", "Data entry can upload & assign own Cold Call sheets"), sentence: L(lang, "مقفولة: إدخال البيانات بيتصل بالصفوف اللي اتوزعت له بس. شغّالة: يقدر يرفع شيتات مكالمات باردة ويوزعها، من غير ما يشوف ليدز الـ CRM.", "Off: data entry works only rows assigned to them. On: they can upload and assign their own Cold Call sheets without seeing CRM leads.") })}
+    ${switchField({ name: "upload", on: grants.upload, disabled: !canSwitch, lang, label: L(lang, "إدخال البيانات يقدر يرفع شيتات", "Allow data entry to upload sheets"), sentence: L(lang, "يقدر يستورد شيت من غير توزيع.", "They can import a sheet unassigned.") })}
+    ${switchField({ name: "assign", on: grants.assign, disabled: !canSwitch, lang, label: L(lang, "إدخال البيانات يقدر يوزع الأرقام", "Allow data entry to assign rows to others"), sentence: L(lang, "التوزيع للشيتات اللي رفعها بس.", "Assignment is limited to sheets they uploaded.") })}
     ${canSwitch ? html`<button type="submit" class="secondary">${L(lang, "حفظ", "Save")}</button>` : html`<p class="muted small">${L(lang, "مالك الشركة بس يغيّر ده.", "Only the agency owner changes this.")}</p>`}
   </form>
 </section>`;
@@ -788,7 +789,7 @@ function register(web, { pool, page }) {
       from, to,
       team: html`${targetsSection([...targets.values()], lang)}${leaseEnds(leases || [], lang)}`,
       ai: html`${aiPeopleSection(aiPeople, lang) || html`<p class="muted">${L(lang, "مفيش استخدام.", "No AI use yet.")}</p>`}${importSection(importReport, lang)}`,
-      settings: html`${privacySection(scope, lang, req.session.csrf, req.query.privacy, isAgencyOwner(req.session.broker))}${brokerEditSection(brokersWrite, lang, req.session.csrf, isAgencyOwner(req.session.broker))}${leadScopeSection(await require("../../services/leadScope").brokersSeeAll(pool, req.session.broker.agency_id), lang, req.session.csrf, isAgencyOwner(req.session.broker))}${dataEntryColdCallSection(await require("../../services/coldCallScope").dataEntryManageOn(pool, req.session.broker.agency_id), lang, req.session.csrf, isAgencyOwner(req.session.broker))}${quotaSection(quotas, lang)}`,
+      settings: html`${privacySection(scope, lang, req.session.csrf, req.query.privacy, isAgencyOwner(req.session.broker))}${brokerEditSection(brokersWrite, lang, req.session.csrf, isAgencyOwner(req.session.broker))}${leadScopeSection(await require("../../services/leadScope").brokersSeeAll(pool, req.session.broker.agency_id), lang, req.session.csrf, isAgencyOwner(req.session.broker))}${dataEntryColdCallSection(await require("../../services/coldCallScope").permissions(pool, req.session.broker.agency_id), lang, req.session.csrf, isManager(req.session.broker))}${quotaSection(quotas, lang)}`,
       open: req.query.privacy ? 3 : 0,
       planWarning: preEndBanner(allowance, lang),
       unitWarning: require("./plan").unitBanner(await Billing.unitStatus(pool, req.session.broker.agency_id), lang)
@@ -819,9 +820,9 @@ function register(web, { pool, page }) {
     return res.redirect(303, "/app/dashboard?privacy=saved#lead-scope");
   });
 
-  // Whether data_entry can upload and manage their own Cold Call sheets (services/coldCallScope.js); agency owner only.
+  // Managers configure upload and row assignment for data entry independently.
   web.post("/dashboard/data-entry-cold-call", async (req, res) => {
-    const out = await require("../../services/coldCallScope").setDataEntryManage(pool, req.session.broker, req.body.allowed === "on");
+    const out = await require("../../services/coldCallScope").setPermissions(pool, req.session.broker, { upload: req.body.upload === "on", assign: req.body.assign === "on" });
     if (!out.ok) return res.status(403).type("text/plain").send(L(langOf(req), "لمالك الشركة بس", "Agency owner only"));
     if (req.body.return === "settings") return res.redirect(303, "/app/settings?saved=1#data-entry-cold-call");
     return res.redirect(303, "/app/dashboard?privacy=saved#data-entry-cold-call");

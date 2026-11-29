@@ -2,11 +2,21 @@
 "use strict";
 
 const ColdCalls = require("../services/coldCalls");
+const ColdCallRuns = require("../services/coldCallRuns");
 const Authz = require("../lib/authz");
+const ErrorText = require("../lib/errorText");
 const Segments = require("../domain/segments");
+const Sheets = require("../lib/sheets");
+const ColdCallImport = require("../domain/coldCallImport");
+const RateLimit = require("../lib/rateLimit");
+const { uploads } = require("../web/uploads");
+const sheetUpload = uploads([{ name: "file", maxCount: 1, accept: /^(text\/(csv|plain|comma-separated-values)|application\/(vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet|vnd\.ms-excel|csv|octet-stream|zip))$/ }], { maxMb: 5 });
 
 const ERRORS = {
   forbidden: 403,
+  cold_call_campaign_name: 422,
+  cold_call_run_open: 409,
+  cold_call_sheet_archived: 409,
   cold_call_row_forbidden: 403,
   plan_feature: 403,
   not_found: 404,
@@ -21,12 +31,62 @@ const ERRORS = {
 };
 
 function register(api, { pool }) {
+  api.get("/cold-calls/sheets/:id/runs", async (req, res) => {
+    const out = await ColdCallRuns.listRuns(pool, req.session.broker, req.params.id);
+    return out.error ? res.status(ERRORS[out.error]).json({ ...out, message: ErrorText.ofOrGeneric(out.error, req.session.broker.preferred_lang) }) : res.status(200).json(out);
+  });
+
+  api.post("/cold-calls/sheets/:id/runs", async (req, res) => {
+    const out = await ColdCallRuns.startRun(pool, req.session.broker, req.params.id, req.body?.campaignName);
+    return out.error ? res.status(ERRORS[out.error]).json({ ...out, message: ErrorText.ofOrGeneric(out.error, req.session.broker.preferred_lang) }) : res.status(201).json(out);
+  });
+
+  api.post("/cold-calls/sheets/:id/runs/:runId/close", async (req, res) => {
+    const out = await ColdCallRuns.closeRun(pool, req.session.broker, req.params.id, req.params.runId);
+    return out.error ? res.status(ERRORS[out.error]).json({ ...out, message: ErrorText.ofOrGeneric(out.error, req.session.broker.preferred_lang) }) : res.status(200).json(out);
+  });
+
+
+  api.post("/cold-calls/import", sheetUpload, async (req, res) => {
+    const { broker } = req.session;
+    if (!await ColdCalls.canManageImport(pool, broker)) return res.status(403).json({ error: "forbidden" });
+    const gate = await RateLimit.hit(pool, `upload:broker:${broker.id}`, RateLimit.LIMITS.uploadBroker);
+    if (!gate.allowed) return res.status(429).json({ error: "too_many" });
+    const file = req.files?.file?.[0];
+    let table;
+    try {
+      table = await Sheets.readTable(file?.buffer, { matcher: ColdCallImport.columnFor, minColumns: 1, noHeader: "No phone column" });
+      if (!table.mapped.includes("phone") && !table.mapped.includes("phone2")) throw new Error("No phone column");
+    } catch {
+      const error = "cold_call_file_unreadable";
+      return res.status(422).json({ error, message: ErrorText.ofOrGeneric(error, broker.preferred_lang) });
+    }
+    const plan = await ColdCalls.planSheet(pool, broker, table, { title: req.body?.title, sourceLabel: req.body?.sourceLabel });
+    if (plan.error) return res.status(403).json({ error: plan.error });
+    const id = await ColdCalls.savePlan(pool, broker, plan);
+    const assigned = plan.items.filter((item) => item.assigned_broker_id).length;
+    return res.json({ id, counts: plan.counts, assigned });
+  });
+
+  api.post("/cold-calls/import/:id/apply", async (req, res) => {
+    const { broker } = req.session;
+    const out = await ColdCalls.createSheet(pool, broker, null, { importId: req.params.id, unassigned: req.body?.unassigned === true });
+    return out.error
+      ? res.status(ERRORS[out.error] || 422).json({ error: out.error, message: ErrorText.ofOrGeneric(out.error, broker.preferred_lang) })
+      : res.json({ sheet: out.sheet });
+  });
+
   api.get("/cold-calls/sheets", async (req, res) => {
     const { broker } = req.session;
     const status = req.query.status === "all" ? "all" : req.query.status === "archived" ? "archived" : "active";
     const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
     const { sheets, manageEnabled } = await ColdCalls.listSheets(pool, broker, { status, offset, limit: 30 });
-    return res.json({ sheets, manageEnabled });
+    return res.json({ sheets, manageEnabled, canUpload: await ColdCalls.canManageImport(pool, broker) });
+  });
+
+  api.get("/cold-calls/sheets/:id/next", async (req, res) => {
+    const out = await ColdCalls.nextRow(pool, req.session.broker, req.params.id);
+    return res.json(out);
   });
 
   api.get("/cold-calls/sheets/:id/rows", async (req, res) => {

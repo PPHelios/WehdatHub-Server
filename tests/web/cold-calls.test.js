@@ -151,7 +151,7 @@ test("web UI wires leads SSE, sheet controls (call_back/assign/pagination), subm
   expect(gridRes.status).toBe(200);
   const impId = gridRes.body.url.split("/").pop();
   const planRes = await mgr.agent.get(`/app/cold-calls/import/${impId}?lang=en`);
-  expect(planRes.text).toContain("Save sheet");
+  expect(planRes.text).toContain("Import unassigned");
 
   const applyRes = await mgr.agent.post(`/app/cold-calls/import/${impId}/apply`).set("X-CSRF-Token", mgr.csrf).type("form").send({});
   expect(applyRes.status).toBe(303);
@@ -230,4 +230,24 @@ test("web cold call owners: sheet_kind=owners, convert-owner, inline note, unit 
   expect(ownersRes.status).toBe(200);
   expect(ownersRes.text).toContain("Hossam Adel");
   expect(ownersRes.text).toContain("/app/units/new?ownerId=");
+});
+
+test("the sheet shows campaign controls and completed run history to managers", async () => {
+  const mgr = await signIn(h, "manager");
+  const plan = await ColdCalls.planSheet(h.pool, manager, {
+    rows: [{ rowNumber: 1, cells: { name: "Web Run Contact", phone: "01070707072" } }]
+  });
+  const { sheet } = await ColdCalls.createSheet(h.pool, manager, plan);
+  const path = `/app/cold-calls/${sheet.id}`;
+  const apply = await mgr.agent.post(`${path}/runs`).type("form").send({ _csrf: mgr.csrf, campaignName: "West Campaign" });
+  expect(apply.status).toBe(303);
+  const page = await mgr.agent.get(path);
+  expect(page.text).toContain("West Campaign");
+  const { rows: [run] } = await h.pool.query("SELECT id FROM cold_call_runs WHERE sheet_id = $1", [sheet.id]);
+  expect((await mgr.agent.post(`${path}/runs/${run.id}/close`).type("form").send({ _csrf: mgr.csrf })).status).toBe(303);
+  const history = await mgr.agent.get(path);
+  expect(history.text).toContain("West Campaign");
+  expect(history.text).toContain("cc-campaign-names");
+  const { rows } = await h.pool.query("SELECT action FROM audit_logs WHERE target_type = 'cold_call_run' AND target_id = $1 ORDER BY created_at", [run.id]);
+  expect(rows.map(({ action }) => action)).toEqual(["cold_call_run_started", "cold_call_run_closed"]);
 });

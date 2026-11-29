@@ -121,7 +121,7 @@ async function agencySection({ pool, req, broker, lang, brandHtml }) {
     Privacy.scopeOf(pool, broker.agency_id),
     Rights.brokersMayWrite(pool, broker.agency_id),
     require("../../services/leadScope").brokersSeeAll(pool, broker.agency_id),
-    require("../../services/coldCallScope").dataEntryManageOn(pool, broker.agency_id)
+    require("../../services/coldCallScope").permissions(pool, broker.agency_id)
   ]);
   const rates = FxDomain.ratesFrom(ag.crm_settings?.fx);
   const codeBad = req.query.codebad === "1";
@@ -149,7 +149,8 @@ async function agencySection({ pool, req, broker, lang, brandHtml }) {
   ${privacySection(scope, lang, csrf, req.query.saved === "1" ? "saved" : null, owner, "settings")}
   ${brokerEditSection(brokersWrite, lang, csrf, owner, "settings")}
   ${leadScopeSection(seeAllLeads, lang, csrf, owner, "settings")}
-  ${dataEntryColdCallSection(deColdCall, lang, csrf, owner, "settings")}` : ""}
+` : ""}
+  ${dataEntryColdCallSection(deColdCall, lang, csrf, true, "settings")}
   <section class="card stack" id="agency-links">
     <h2>${L(lang, "أماكن تانية", "More agency settings")}</h2>
     <p><a class="btn secondary" href="/app/team#notify-policy">🔔 ${L(lang, "تنبيهات الفريق (قناة وتكرار لكل تنبيه)", "Team notifications (channel and frequency for each alert)")}</a></p>

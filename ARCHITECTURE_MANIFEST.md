@@ -141,6 +141,7 @@
   | `155_cold_calling.sql` | Cold Calling module: `cold_call_sheets`, `cold_call_rows` (with `callback_reminded_at`, `version`, indexes), and owner-only `agencies.data_entry_cold_call_manage`; RLS on. |
   | `156_cold_call_import_kind.sql` | Extends `web_imports_kind_check` to include `'cold_calls'` for preview/column-remap plans. |
   | `157_cold_call_owners.sql` | Adds `cold_call_sheets.sheet_kind`, `cold_call_rows.converted_owner_id`/`collected_listing_id`, `need_unit`/`unit_collected` statuses, and `unit_owners.source`/`cold_call_row_id`. |
+  | `159_cold_call_runs.sql` | Adds independent data-entry upload permissions, agency-scoped campaigns, one open run per sheet, and run outcome history. |
 
 * **Non-Blocking Port Binding:** The HTTP server (`app.listen`) must bind immediately to `process.env.PORT` to satisfy Render health probes within the platform's timeout window. Heavy initialization tasks (font loading, recovery routines) must run asynchronously in the background.
 * **Graceful Termination & Drain Protocol:** On `SIGTERM` or `SIGINT`, the service enters a draining state:

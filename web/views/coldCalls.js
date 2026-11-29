@@ -91,17 +91,36 @@ ${infos.length ? html`<details class="card stack" data-read-card><summary>🔎 $
 </details>` : ""}
 ${canApply
   ? html`<form method="post" action="/app/cold-calls/import/${imp.id}/apply" class="card stack"><input type="hidden" name="_csrf" value="${csrf}">
-    <button type="submit">✅ ${L(lang, "حفظ الشيت", "Save sheet")}</button>
+    <button type="submit" name="unassigned" value="1">${L(lang, "استورد من غير توزيع", "Import unassigned")}</button>
+    ${(p.items || []).some((item) => item.assigned_broker_id) ? html`<button type="submit">${L(lang, "استورد ووزّع", "Import & assign")}</button>` : ""}
   </form>`
   : html`<p class="card">${L(lang, "مفيش أرقام جاهزة للحفظ.", "No rows ready to import.")} <a href="/app/cold-calls/import">${L(lang, "رجوع", "Back")}</a></p>`}`;
 }
 
-function sheetPage({ sheet, rows, counts, status, offset = 0, more = false, brokers, canRoundRobin, isDataEntry, lang, csrf, assets }) {
+function runOutcomes(run, lang) {
+  const extraLabels = {
+    lead_created: ["ليد جديد", "Lead created"], lead_linked: ["ليد موجود", "Existing lead linked"],
+    owner_created: ["مالك جديد", "Owner added"], owner_linked: ["مالك موجود", "Existing owner linked"],
+    unit_created: ["وحدة جديدة", "Unit created"]
+  };
+  const outcomes = run.outcomes || [];
+  const kinds = [...new Set(outcomes.map((row) => row.kind))];
+  return kinds.map((kind) => {
+    const rows = outcomes.filter((row) => row.kind === kind);
+    const total = rows.reduce((sum, row) => sum + row.count, 0);
+    const label = extraLabels[kind] ? L(lang, ...extraLabels[kind]) : statusLabel(kind, lang);
+    return html`<details><summary>${label} · ${total}</summary><ul>${rows.map((row) => html`<li>${row.caller_name || "—"} · ${row.count}</li>`)}</ul></details>`;
+  });
+}
+
+function sheetPage({ sheet, rows, counts, runs = null, queue = null, runError, status, offset = 0, more = false, brokers, canRoundRobin, isDataEntry, lang, csrf, assets }) {
   const tabs = ["all", "unworked", "no_answer", "call_back", "not_interested", "wrong_number", "converted", "existing_lead", "need_unit", "unit_collected"];
   const totalCount = Object.values(counts || {}).reduce((acc, n) => acc + (Number(n) || 0), 0);
   const doneCount = totalCount - (Number(counts?.unworked) || 0);
   const pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
   const sheetKind = sheet.sheet_kind || "leads";
+  const openRun = runs?.find((run) => !run.closed_at);
+  if (queue) { rows = queue.row ? [queue.row] : []; more = false; }
   const pageUrl = (nextOffset) => {
     const q = new URLSearchParams();
     if (status && status !== "all") q.set("status", status);
@@ -115,7 +134,26 @@ function sheetPage({ sheet, rows, counts, status, offset = 0, more = false, brok
     <a class="btn secondary small" href="/app/cold-calls">${L(lang, "كل الشيتات", "All sheets")}</a>
   </div>
   ${totalCount > 0 ? html`<div class="card stack"><div class="row between small"><span>${L(lang, "التقدم", "Progress")}</span><strong>${doneCount} / ${totalCount} (${pct}%)</strong></div><progress value="${doneCount}" max="${totalCount}"></progress></div>` : ""}
+  ${runs ? html`<section class="card stack">
+    <h2>${L(lang, "الحملات", "Campaigns")}</h2>
+    ${runError ? html`<p role="alert">${require("../../lib/errorText").ofOrGeneric(runError, lang)}</p>` : ""}
+    ${openRun ? html`<form class="row between" method="post" action="/app/cold-calls/${sheet.id}/runs/${openRun.id}/close">
+      <input type="hidden" name="_csrf" value="${csrf}">
+      <strong>${openRun.campaign_name}</strong>
+      <button type="submit" class="secondary">${L(lang, "اقفل الحملة", "Close run")}</button>
+    </form>` : sheet.status === "active" ? html`<form class="row wrap" method="post" action="/app/cold-calls/${sheet.id}/runs">
+      <input type="hidden" name="_csrf" value="${csrf}">
+      <label>${L(lang, "اسم الحملة", "Campaign name")}<input name="campaignName" list="cc-campaign-names" maxlength="120" required></label>
+      <datalist id="cc-campaign-names">${[...new Set(runs.map((run) => run.campaign_name))].map((name) => html`<option value="${name}"></option>`)}</datalist>
+      <button type="submit">${L(lang, "ابدأ حملة", "Start campaign")}</button>
+    </form>` : ""}
+    ${openRun ? runOutcomes(openRun, lang) : ""}
+    ${runs.some((run) => run.closed_at) ? html`<details><summary>${L(lang, "الحملات السابقة", "Past runs")}</summary>
+      <ul>${runs.filter((run) => run.closed_at).map((run) => html`<li>${run.campaign_name} · ${new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium" }).format(new Date(run.started_at))}${runOutcomes(run, lang)}</li>`)}</ul>
+    </details>` : ""}
+  </section>` : ""}
   <label class="check small"><input type="checkbox" data-cc-include-notes checked> ${L(lang, "تضمين ملاحظات المكالمة عند إنشاء وحدة", "Include call notes when creating unit")}</label>
+  ${queue ? html`<div class="card row between"><span>${queue.worked} / ${queue.assigned} ${L(lang, "أرقام اتشتغلت", "assigned rows worked")} · ${queue.due} ${L(lang, "مستحقة دلوقتي", "due now")}</span><a class="btn secondary" href="/app/cold-calls/${sheet.id}">${L(lang, "كل الأرقام", "All rows")}</a></div>` : sheet.status === "active" ? html`<a class="btn" href="/app/cold-calls/${sheet.id}?calling=1">${L(lang, "ابدأ الاتصال", "Start calling")}</a>` : ""}
   <p class="card notice warn" data-cc-notice hidden role="status"></p>
   ${sheet.canManage ? html`<form method="post" action="/app/cold-calls/${sheet.id}/assign" class="card row" data-cc-ajax>
     <input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${sheet.version}">

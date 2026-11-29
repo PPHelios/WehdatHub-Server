@@ -204,12 +204,15 @@ async function syncFromListing(db, broker, listing, { ccRowId = null } = {}) {
     if (validCcRow) {
       // Only a row this broker may work is marked collected (the id comes from the form).
       const { rows: cc } = await db.query(
-        `SELECT r.agency_id, r.assigned_broker_id, a.team_lead_id AS assignee_team_lead_id
+        `SELECT r.agency_id, r.assigned_broker_id, r.converted_owner_id, a.team_lead_id AS assignee_team_lead_id
            FROM cold_call_rows r LEFT JOIN brokers a ON a.id = r.assigned_broker_id AND a.agency_id = r.agency_id
           WHERE r.id = $1 AND r.agency_id = $2`,
         [validCcRow, listing.agency_id]
       );
-      if (!cc[0] || !broker || !canWorkColdCallRow(broker, cc[0])) validCcRow = null;
+      // A corrected owner phone still links an unconverted row; a converted row only links its own owner.
+      const row = cc[0];
+      if (!row || !broker || !canWorkColdCallRow(broker, row)
+          || (row.converted_owner_id && row.converted_owner_id !== owner.id)) validCcRow = null;
     }
     if (validCcRow) {
       await db.query(
@@ -231,10 +234,10 @@ async function syncFromListing(db, broker, listing, { ccRowId = null } = {}) {
               version = version + 1,
               updated_at = now()
         WHERE agency_id = $1
-          AND ((status = 'need_unit' AND converted_owner_id = $2)
+          AND (($6::boolean AND status = 'need_unit' AND converted_owner_id = $2)
                OR ($5::uuid IS NOT NULL AND id = $5::uuid AND status <> 'unit_collected'))
         RETURNING id, sheet_id`,
-      [listing.agency_id, owner.id, listing.id, broker?.id || null, validCcRow]
+      [listing.agency_id, owner.id, listing.id, broker?.id || null, validCcRow, !ccRowId]
     );
     if (ccRows.length) {
       const emitAll = () => {

@@ -461,7 +461,8 @@ CREATE TABLE IF NOT EXISTS public.agencies (
   data_entry_missing_photos boolean DEFAULT true NOT NULL,
   data_entry_overdue_units boolean DEFAULT true NOT NULL,
   ad_settings jsonb DEFAULT '{}'::jsonb NOT NULL,
-  data_entry_cold_call_manage boolean DEFAULT false NOT NULL
+  data_entry_cold_call_manage boolean DEFAULT false NOT NULL,
+  data_entry_cold_call_upload boolean DEFAULT false NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.brokers (
@@ -2140,6 +2141,33 @@ CREATE TABLE IF NOT EXISTS public.cold_call_rows (
   collected_listing_id uuid
 );
 
+CREATE TABLE IF NOT EXISTS public.cold_call_campaigns (
+  id uuid DEFAULT gen_random_uuid() NOT NULL,
+  agency_id uuid NOT NULL,
+  name text NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.cold_call_runs (
+  id uuid DEFAULT gen_random_uuid() NOT NULL,
+  agency_id uuid NOT NULL,
+  sheet_id uuid NOT NULL,
+  campaign_id uuid NOT NULL,
+  started_by uuid,
+  started_at timestamp with time zone DEFAULT now() NOT NULL,
+  closed_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS public.cold_call_run_events (
+  id uuid DEFAULT gen_random_uuid() NOT NULL,
+  agency_id uuid NOT NULL,
+  run_id uuid NOT NULL,
+  row_id uuid NOT NULL,
+  broker_id uuid,
+  kind text NOT NULL,
+  occurred_at timestamp with time zone NOT NULL,
+  phone_slot smallint
+);
+
 ALTER TABLE ad_spend ADD CONSTRAINT ad_spend_pkey PRIMARY KEY (agency_id, month, source);
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_pkey PRIMARY KEY (tab, period_days);
 ALTER TABLE agencies ADD CONSTRAINT agencies_pkey PRIMARY KEY (id);
@@ -2155,7 +2183,10 @@ ALTER TABLE broker_sessions ADD CONSTRAINT broker_sessions_pkey PRIMARY KEY (bro
 ALTER TABLE broker_team_history ADD CONSTRAINT broker_team_history_pkey PRIMARY KEY (id);
 ALTER TABLE brokers ADD CONSTRAINT brokers_pkey PRIMARY KEY (id);
 ALTER TABLE catalogue_updates ADD CONSTRAINT catalogue_updates_pkey PRIMARY KEY (id);
+ALTER TABLE cold_call_campaigns ADD CONSTRAINT cold_call_campaigns_pkey PRIMARY KEY (id);
 ALTER TABLE cold_call_rows ADD CONSTRAINT cold_call_rows_pkey PRIMARY KEY (id);
+ALTER TABLE cold_call_run_events ADD CONSTRAINT cold_call_run_events_pkey PRIMARY KEY (id);
+ALTER TABLE cold_call_runs ADD CONSTRAINT cold_call_runs_pkey PRIMARY KEY (id);
 ALTER TABLE cold_call_sheets ADD CONSTRAINT cold_call_sheets_pkey PRIMARY KEY (id);
 ALTER TABLE commission_terms ADD CONSTRAINT commission_terms_pkey PRIMARY KEY (project_id);
 ALTER TABLE commissions ADD CONSTRAINT commissions_pkey PRIMARY KEY (id);
@@ -2246,6 +2277,10 @@ ALTER TABLE broker_passkeys ADD CONSTRAINT broker_passkeys_credential_id_key UNI
 ALTER TABLE brokers ADD CONSTRAINT brokers_phone_key UNIQUE (phone_number);
 ALTER TABLE brokers ADD CONSTRAINT uq_broker_phone UNIQUE (agency_id, phone_number);
 ALTER TABLE chat_import_decisions ADD CONSTRAINT chat_import_decisions_key UNIQUE (agency_id, chat_fp, post_fp);
+ALTER TABLE cold_call_campaigns ADD CONSTRAINT cold_call_campaigns_agency_id_id_key UNIQUE (agency_id, id);
+ALTER TABLE cold_call_rows ADD CONSTRAINT cold_call_rows_agency_id_key UNIQUE (agency_id, id);
+ALTER TABLE cold_call_runs ADD CONSTRAINT cold_call_runs_agency_id_id_key UNIQUE (agency_id, id);
+ALTER TABLE cold_call_sheets ADD CONSTRAINT cold_call_sheets_agency_id_key UNIQUE (agency_id, id);
 ALTER TABLE commissions ADD CONSTRAINT commissions_deal_id_key UNIQUE (deal_id);
 ALTER TABLE deals ADD CONSTRAINT deals_agency_id_idem_key_key UNIQUE (agency_id, idem_key);
 ALTER TABLE deals ADD CONSTRAINT deals_agency_id_ref_key UNIQUE (agency_id, ref);
@@ -2316,7 +2351,11 @@ ALTER TABLE catalogue_updates ADD CONSTRAINT catalogue_updates_status_check CHEC
 ALTER TABLE chat_import_decisions ADD CONSTRAINT chat_import_decisions_chat_fp_check CHECK (((length(chat_fp) >= 8) AND (length(chat_fp) <= 64)));
 ALTER TABLE chat_import_decisions ADD CONSTRAINT chat_import_decisions_outcome_check CHECK ((outcome = ANY (ARRAY['saved'::text, 'discarded'::text, 'unchanged'::text])));
 ALTER TABLE chat_import_decisions ADD CONSTRAINT chat_import_decisions_post_fp_check CHECK (((length(post_fp) >= 2) AND (length(post_fp) <= 64)));
+ALTER TABLE cold_call_campaigns ADD CONSTRAINT cold_call_campaigns_name_check CHECK (((char_length(btrim(name)) >= 1) AND (char_length(btrim(name)) <= 120)));
 ALTER TABLE cold_call_rows ADD CONSTRAINT cold_call_rows_status_check CHECK ((status = ANY (ARRAY['unworked'::text, 'no_answer'::text, 'call_back'::text, 'not_interested'::text, 'wrong_number'::text, 'existing_lead'::text, 'converted'::text, 'need_unit'::text, 'unit_collected'::text])));
+ALTER TABLE cold_call_run_events ADD CONSTRAINT cold_call_run_events_kind_check CHECK ((kind = ANY (ARRAY['unworked'::text, 'no_answer'::text, 'call_back'::text, 'not_interested'::text, 'wrong_number'::text, 'lead_created'::text, 'lead_linked'::text, 'owner_created'::text, 'owner_linked'::text, 'unit_created'::text])));
+ALTER TABLE cold_call_run_events ADD CONSTRAINT cold_call_run_events_phone_slot_check CHECK ((phone_slot = ANY (ARRAY[1, 2])));
+ALTER TABLE cold_call_runs ADD CONSTRAINT cold_call_runs_check CHECK ((closed_at >= started_at));
 ALTER TABLE cold_call_sheets ADD CONSTRAINT cold_call_sheets_sheet_kind_check CHECK ((sheet_kind = ANY (ARRAY['leads'::text, 'owners'::text, 'mixed'::text])));
 ALTER TABLE cold_call_sheets ADD CONSTRAINT cold_call_sheets_status_check CHECK ((status = ANY (ARRAY['active'::text, 'archived'::text])));
 ALTER TABLE commission_terms ADD CONSTRAINT commission_terms_amount_check CHECK (((amount IS NULL) OR (amount > 0)));
@@ -2559,6 +2598,7 @@ ALTER TABLE catalogue_updates ADD CONSTRAINT catalogue_updates_created_by_fkey F
 ALTER TABLE catalogue_updates ADD CONSTRAINT catalogue_updates_project_id_fkey FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE;
 ALTER TABLE chat_import_decisions ADD CONSTRAINT chat_import_decisions_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE chat_import_decisions ADD CONSTRAINT chat_import_decisions_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
+ALTER TABLE cold_call_campaigns ADD CONSTRAINT cold_call_campaigns_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE cold_call_rows ADD CONSTRAINT cold_call_rows_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE cold_call_rows ADD CONSTRAINT cold_call_rows_assigned_broker_id_fkey FOREIGN KEY (assigned_broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE cold_call_rows ADD CONSTRAINT cold_call_rows_collected_listing_id_fkey FOREIGN KEY (collected_listing_id) REFERENCES listings(id) ON DELETE SET NULL;
@@ -2567,6 +2607,14 @@ ALTER TABLE cold_call_rows ADD CONSTRAINT cold_call_rows_converted_lead_id_fkey 
 ALTER TABLE cold_call_rows ADD CONSTRAINT cold_call_rows_converted_owner_id_fkey FOREIGN KEY (converted_owner_id) REFERENCES unit_owners(id) ON DELETE SET NULL;
 ALTER TABLE cold_call_rows ADD CONSTRAINT cold_call_rows_last_called_by_fkey FOREIGN KEY (last_called_by) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE cold_call_rows ADD CONSTRAINT cold_call_rows_sheet_id_fkey FOREIGN KEY (sheet_id) REFERENCES cold_call_sheets(id) ON DELETE CASCADE;
+ALTER TABLE cold_call_run_events ADD CONSTRAINT cold_call_run_events_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
+ALTER TABLE cold_call_run_events ADD CONSTRAINT cold_call_run_events_agency_id_row_id_fkey FOREIGN KEY (agency_id, row_id) REFERENCES cold_call_rows(agency_id, id) ON DELETE CASCADE;
+ALTER TABLE cold_call_run_events ADD CONSTRAINT cold_call_run_events_agency_id_run_id_fkey FOREIGN KEY (agency_id, run_id) REFERENCES cold_call_runs(agency_id, id) ON DELETE CASCADE;
+ALTER TABLE cold_call_run_events ADD CONSTRAINT cold_call_run_events_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
+ALTER TABLE cold_call_runs ADD CONSTRAINT cold_call_runs_agency_id_campaign_id_fkey FOREIGN KEY (agency_id, campaign_id) REFERENCES cold_call_campaigns(agency_id, id);
+ALTER TABLE cold_call_runs ADD CONSTRAINT cold_call_runs_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
+ALTER TABLE cold_call_runs ADD CONSTRAINT cold_call_runs_agency_id_sheet_id_fkey FOREIGN KEY (agency_id, sheet_id) REFERENCES cold_call_sheets(agency_id, id) ON DELETE CASCADE;
+ALTER TABLE cold_call_runs ADD CONSTRAINT cold_call_runs_started_by_fkey FOREIGN KEY (started_by) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE cold_call_sheets ADD CONSTRAINT cold_call_sheets_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE cold_call_sheets ADD CONSTRAINT cold_call_sheets_created_by_broker_id_fkey FOREIGN KEY (created_by_broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE cold_call_sheets ADD CONSTRAINT cold_call_sheets_default_assignee_id_fkey FOREIGN KEY (default_assignee_id) REFERENCES brokers(id) ON DELETE SET NULL;
@@ -2770,11 +2818,16 @@ CREATE INDEX brokers_team_lead ON public.brokers USING btree (agency_id, team_le
 CREATE UNIQUE INDEX brokers_telegram_user_uidx ON public.brokers USING btree (telegram_user_id) WHERE (telegram_user_id IS NOT NULL);
 CREATE INDEX idx_catalogue_updates_agency ON public.catalogue_updates USING btree (agency_id, created_at DESC);
 CREATE INDEX chat_import_decisions_chat_idx ON public.chat_import_decisions USING btree (agency_id, chat_fp, updated_at DESC);
+CREATE UNIQUE INDEX cold_call_campaigns_agency_name_idx ON public.cold_call_campaigns USING btree (agency_id, lower(name));
 CREATE INDEX cold_call_rows_assignee_idx ON public.cold_call_rows USING btree (agency_id, assigned_broker_id, status);
 CREATE INDEX cold_call_rows_callback_idx ON public.cold_call_rows USING btree (agency_id, status, callback_at) WHERE ((status = 'call_back'::text) AND (callback_at IS NOT NULL));
 CREATE INDEX cold_call_rows_owner_idx ON public.cold_call_rows USING btree (agency_id, converted_owner_id) WHERE (converted_owner_id IS NOT NULL);
 CREATE INDEX cold_call_rows_phone_idx ON public.cold_call_rows USING btree (agency_id, phone_e164);
 CREATE INDEX cold_call_rows_sheet_idx ON public.cold_call_rows USING btree (agency_id, sheet_id, status, row_num);
+CREATE INDEX cold_call_run_events_history_idx ON public.cold_call_run_events USING btree (agency_id, run_id, occurred_at DESC, id DESC);
+CREATE INDEX cold_call_runs_campaign_history_idx ON public.cold_call_runs USING btree (agency_id, campaign_id, started_at DESC, id DESC);
+CREATE UNIQUE INDEX cold_call_runs_open_sheet_idx ON public.cold_call_runs USING btree (agency_id, sheet_id) WHERE (closed_at IS NULL);
+CREATE INDEX cold_call_runs_sheet_history_idx ON public.cold_call_runs USING btree (agency_id, sheet_id, started_at DESC, id DESC);
 CREATE INDEX cold_call_sheets_agency_idx ON public.cold_call_sheets USING btree (agency_id, status, created_at DESC);
 CREATE INDEX idx_commissions_agency_status ON public.commissions USING btree (agency_id, status);
 CREATE INDEX idx_compare_links_broker ON public.compare_links USING btree (broker_id, created_at DESC);

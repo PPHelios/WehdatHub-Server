@@ -2999,7 +2999,7 @@
       "privacySection": ["scope", "lang", "csrf", "notice", "canSwitch", "ret"],
       "brokerEditSection": ["allowed", "lang", "csrf", "canSwitch", "ret"],
       "leadScopeSection": ["seeAll", "lang", "csrf", "canSwitch", "ret"],
-      "dataEntryColdCallSection": ["allowed", "lang", "csrf", "canSwitch", "ret"]
+      "dataEntryColdCallSection": ["grants", "lang", "csrf", "canSwitch", "ret"]
     },
     "web/routes/deals.js": {
       "register": ["web", "params"]
@@ -3385,8 +3385,16 @@
       "MAX_RAW_ROWS": "Number",
       "MAX_TABS": "Number"
     },
+    "services/coldCallRuns.js": {
+      "listRuns": ["pool", "actor", "sheetId"],
+      "startRun": ["pool", "actor", "sheetId", "campaignName"],
+      "closeRun": ["pool", "actor", "sheetId", "runId"],
+      "recordEvent": ["db", "actor", "row", "kind", "now", "phoneSlot"]
+    },
     "services/coldCallScope.js": {
       "dataEntryManageOn": ["db", "agencyId"],
+      "permissions": ["db", "agencyId", "params"],
+      "setPermissions": ["pool", "actor", "params"],
       "setDataEntryManage": ["pool", "owner", "on"]
     },
     "services/coldCalls.js": {
@@ -3401,11 +3409,10 @@
       "savePlan": ["pool", "actor", "plan", "params"],
       "loadPlan": ["pool", "actor", "id"],
       "updatePlan": ["pool", "actor", "id", "payload"],
-      "claimPlan": ["pool", "actor", "id"],
-      "scrubPlan": ["pool", "id"],
       "listSheets": ["pool", "actor", "params"],
       "getSheet": ["pool", "actor", "sheetId", "params"],
       "getRow": ["pool", "actor", "rowId"],
+      "nextRow": ["pool", "actor", "sheetId", "params"],
       "assignSheet": ["pool", "actor", "sheetId", "assigneeId", "expectedVersion", "params"],
       "assignRow": ["pool", "actor", "rowId", "assigneeId", "expectedVersion", "params"],
       "updateRowStatus": ["pool", "actor", "rowId", "params", "params"],

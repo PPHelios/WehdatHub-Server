@@ -17,14 +17,17 @@ function register(api, { pool }) {
     const { rows } = await pool.query("SELECT quiet_line FROM brokers WHERE id = $1 AND agency_id = $2", [b.id, b.agency_id]);
     const owner = Authz.isAgencyOwner(b);
     const manager = Authz.isManager(b);
+    const coldCall = manager ? await ColdCallScope.permissions(pool, b.agency_id) : null;
     res.json({
       quietLine: rows[0]?.quiet_line !== false,
       switches: manager ? {
+        dataEntryColdCallUpload: coldCall.upload,
+        dataEntryColdCallAssign: coldCall.assign,
         ...(owner ? {
           brokersMayWrite: await Rights.brokersMayWrite(pool, b.agency_id),
           dataEntryOwners: await UnitOwners.dataEntryOwnersOn(pool, b.agency_id),
           brokersSeeAllLeads: await LeadScope.brokersSeeAll(pool, b.agency_id),
-          dataEntryColdCallManage: await ColdCallScope.dataEntryManageOn(pool, b.agency_id),
+          dataEntryColdCallManage: coldCall.upload && coldCall.assign,
           ...(b.workspace?.tier === "team" && b.workspace.members > 1 ? {
             brokersWorkSharedLeads: Boolean(b.workspace.brokersWorkSharedLeads),
             brokersEditColleagueUnits: Boolean(b.workspace.brokersEditColleagueUnits)
@@ -49,7 +52,11 @@ function register(api, { pool }) {
       if (typeof brokersSeeAllLeads === "boolean") await LeadScope.setBrokersSeeAll(pool, b, brokersSeeAllLeads);
       if (typeof s.brokersMayWrite === "boolean") await Rights.setBrokersMayWrite(pool, b, s.brokersMayWrite);
       if (typeof s.dataEntryOwners === "boolean") await UnitOwners.setDataEntryOwners(pool, b, s.dataEntryOwners);
-      if (typeof s.dataEntryColdCallManage === "boolean") await ColdCallScope.setDataEntryManage(pool, b, s.dataEntryColdCallManage);
+      if (typeof s.dataEntryColdCallUpload === "boolean" || typeof s.dataEntryColdCallAssign === "boolean") {
+        await ColdCallScope.setPermissions(pool, b, { upload: s.dataEntryColdCallUpload, assign: s.dataEntryColdCallAssign });
+      } else if (typeof s.dataEntryColdCallManage === "boolean") {
+        await ColdCallScope.setDataEntryManage(pool, b, s.dataEntryColdCallManage);
+      }
     }
     res.json({ ok: true });
   });
