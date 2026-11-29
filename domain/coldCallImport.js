@@ -19,6 +19,43 @@ const EMPTY = new Set(["", "-", "—", "n/a", "na", "null", "none", "لا يوج
 const isEmpty = (v) => v === null || v === undefined || EMPTY.has(String(v).trim().toLowerCase());
 const text = (v, max) => (isEmpty(v) ? null : String(v).replace(/\s+/g, " ").trim().slice(0, max));
 
+const ARABIC_DIGITS = { "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4", "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9", "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4", "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9" };
+const toAsciiDigits = (s) => String(s || "").replace(/[٠-٩۰-۹]/g, (ch) => ARABIC_DIGITS[ch] || ch);
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Strips mobile numbers (including Arabic-Indic digits) and the contact's name from call notes
+ * before prefilling Add Unit's description box so PII never leaks into unit descriptions.
+ */
+function scrubNotesForUnit(notes, { name = null, phones = [] } = {}) {
+  if (isEmpty(notes)) return null;
+  let out = toAsciiDigits(String(notes));
+
+  // Strip Egyptian mobile numbers (+201..., 201..., 01...) with optional spaces/dashes
+  out = out.replace(/(?:\+?20|0020)?[\s\-().]*0?1[0125](?:[\s\-().]*\d){8}/g, " ");
+
+  // Strip any other explicit phone numbers passed in (local or E.164)
+  for (const ph of phones || []) {
+    const d = toAsciiDigits(ph).replace(/\D/g, "");
+    if (d.length < 7) continue;
+    const variants = [d];
+    if (d.startsWith("20") && d.length >= 11) variants.push(`0${d.slice(2)}`);
+    for (const v of variants) {
+      const pattern = v.split("").map(escapeRe).join("[\\s\\-().]*");
+      out = out.replace(new RegExp(`\\+?${pattern}`, "g"), " ");
+    }
+  }
+
+  // Strip contact name (whole phrase)
+  const cleanName = text(name, 120);
+  if (cleanName && cleanName.length >= 2) {
+    out = out.replace(new RegExp(escapeRe(cleanName), "gi"), " ");
+  }
+
+  out = out.replace(/\s+/g, " ").trim();
+  return out ? out.slice(0, 1000) : null;
+}
+
 /** Header text → cold call column key (or null). */
 function columnFor(header) {
   const h = normalizeSearch(header);
@@ -57,4 +94,4 @@ function rowToColdCall(cells = {}) {
   };
 }
 
-module.exports = { COLUMNS, KEYS, columnFor, rowToColdCall };
+module.exports = { COLUMNS, KEYS, columnFor, rowToColdCall, scrubNotesForUnit };

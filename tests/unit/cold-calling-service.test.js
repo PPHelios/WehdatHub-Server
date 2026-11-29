@@ -242,3 +242,126 @@ describe("review hardening: notes clamping, RR cursor preservation, and status=a
     expect(all.sheets.map((s) => s.title)).toEqual(expect.arrayContaining(["ActiveOne", "ArchOne"]));
   });
 });
+
+describe("cold calling owners, dual-intent, VIP protection, and PII note scrubber", () => {
+  test("Review Focus #2: scrubNotesForUnit strips Egyptian phones, Arabic-Indic digits, and contact name", () => {
+    const ColdCallImport = require("../../domain/coldCallImport");
+    expect(
+      ColdCallImport.scrubNotesForUnit("01012345678 Ahmed Hassan 3BR Madinaty 8M", {
+        name: "Ahmed Hassan",
+        phones: ["+201012345678"]
+      })
+    ).toBe("3BR Madinaty 8M");
+
+    expect(
+      ColdCallImport.scrubNotesForUnit("اتصل على ٠١٠٩٨٧٦٥٤٣٢ - سارة علي - فيلا زايد 15M", {
+        name: "سارة علي",
+        phones: ["+201098765432"]
+      })
+    ).toBe("اتصل على - - فيلا زايد 15M");
+
+    expect(
+      ColdCallImport.scrubNotesForUnit("01012345678 Ahmed Hassan", {
+        name: "Ahmed Hassan",
+        phones: ["+201012345678"]
+      })
+    ).toBeNull();
+  });
+
+  test("Review Focus #1: VIP owner match hides details from broker/data_entry, notifies agency owner, and allows masked Create Unit prefill", async () => {
+    const UnitOwners = require("../../services/unitOwners");
+    const vip = await UnitOwners.findOrCreate(h.pool, h.AGENCY_A, {
+      phone: "01022223333",
+      name: "Secret VIP Name",
+      brokerId: owner.id
+    });
+    await h.query("UPDATE unit_owners SET is_private = true, notes = 'VIP private notes' WHERE id = $1", [vip.id]);
+
+    const plan = await ColdCalls.planSheet(
+      h.pool,
+      manager,
+      { rows: [{ rowNumber: 1, cells: { name: "Caller Label", phone: "01022223333", area_or_compound: "Mivida", notes: "01022223333 Caller Label 3BR Mivida 9M" } }] },
+      { title: "Owners VIP", sheetKind: "owners", defaultAssigneeId: broker.id }
+    );
+    const { sheet } = await ColdCalls.createSheet(h.pool, manager, plan);
+    expect(sheet.sheet_kind).toBe("owners");
+
+    const brokerView = await ColdCalls.getSheet(h.pool, broker, sheet.id);
+    const row = brokerView.rows[0];
+    expect(row.ownerMatch).toEqual({ exists: true, isVip: true });
+    expect(JSON.stringify(row)).not.toContain("Secret VIP Name");
+    expect(JSON.stringify(row)).not.toContain("VIP private notes");
+    expect(JSON.stringify(row)).not.toContain(vip.code);
+
+    const conv = await ColdCalls.convertRowToOwner(h.pool, broker, row.id, { version: row.version });
+    expect(conv.outcome).toBe("vip_protected");
+    expect(conv.owner).toBeUndefined();
+    expect(conv.row.status).toBe("need_unit");
+    expect(JSON.stringify(conv)).not.toContain("Secret VIP Name");
+    expect(JSON.stringify(conv)).not.toContain(vip.code);
+
+    // Agency owner was notified
+    const ownerNotifs = await h.query("SELECT title FROM notifications WHERE broker_id = $1", [owner.id]);
+    expect(ownerNotifs.some((n) => n.title.includes(vip.code))).toBe(true);
+
+    // Prefill for Create Unit masks VIP name/notes and scrubs row PII
+    const prefillOn = await ColdCalls.unitPrefillForRow(h.pool, broker, row.id, { includeNotes: true });
+    expect(prefillOn.isVipMasked).toBe(true);
+    expect(prefillOn.ownerName).toBeNull();
+    expect(prefillOn.notes).toBe("3BR Mivida 9M");
+    expect(prefillOn.compound).toBe("Mivida");
+
+    const prefillOff = await ColdCalls.unitPrefillForRow(h.pool, broker, row.id, { includeNotes: false });
+    expect(prefillOff.notes).toBeNull();
+  });
+
+  test("Review Focus #3: dual-intent Owner + Lead on same row preserves both links and keeps need_unit status", async () => {
+    const plan = await ColdCalls.planSheet(
+      h.pool,
+      manager,
+      { rows: [{ rowNumber: 1, cells: { name: "Dual Contact", phone: "01055551111", area_or_compound: "Hyde Park", notes: "Selling 2BR and buying 4BR" } }] },
+      { title: "Mixed Sheet", sheetKind: "mixed", defaultAssigneeId: broker.id }
+    );
+    const { sheet } = await ColdCalls.createSheet(h.pool, manager, plan);
+    const row0 = (await ColdCalls.getSheet(h.pool, broker, sheet.id)).rows[0];
+
+    const ownerRes = await ColdCalls.convertRowToOwner(h.pool, broker, row0.id, { version: row0.version });
+    expect(ownerRes.outcome).toBe("created");
+    expect(ownerRes.row.status).toBe("need_unit");
+    expect(ownerRes.row.converted_owner_id).toBeTruthy();
+
+    const leadRes = await ColdCalls.convertRowToLead(h.pool, broker, row0.id, { version: ownerRes.row.version });
+    expect(leadRes.outcome).toBe("converted");
+    expect(leadRes.row.converted_lead_id).toBeTruthy();
+    expect(leadRes.row.converted_owner_id).toBe(ownerRes.row.converted_owner_id);
+    expect(leadRes.row.status).toBe("need_unit");
+  });
+
+  test("Review Focus #4: different name on existing non-VIP Owner does not overwrite and queues rename request for broker", async () => {
+    const UnitOwners = require("../../services/unitOwners");
+    const existing = await UnitOwners.findOrCreate(h.pool, h.AGENCY_A, {
+      phone: "01066662222",
+      name: "Mahmoud Ali",
+      brokerId: manager.id
+    });
+
+    const plan = await ColdCalls.planSheet(
+      h.pool,
+      manager,
+      { rows: [{ rowNumber: 1, cells: { name: "Eng. Mahmoud", phone: "01066662222", notes: "Has 3BR" } }] },
+      { title: "Existing Owner", sheetKind: "owners", defaultAssigneeId: broker.id }
+    );
+    const { sheet } = await ColdCalls.createSheet(h.pool, manager, plan);
+    const row0 = (await ColdCalls.getSheet(h.pool, broker, sheet.id)).rows[0];
+
+    const conv = await ColdCalls.convertRowToOwner(h.pool, broker, row0.id, { name: "Eng. Mahmoud", version: row0.version });
+    expect(conv.outcome).toBe("existing_owner");
+    expect(conv.owner.name).toBe("Mahmoud Ali");
+
+    const saved = (await h.query("SELECT name FROM unit_owners WHERE id = $1", [existing.id]))[0];
+    expect(saved.name).toBe("Mahmoud Ali");
+
+    const reqs = await h.query("SELECT old_value, new_value, status FROM owner_change_requests WHERE owner_id = $1", [existing.id]);
+    expect(reqs).toEqual([{ old_value: "Mahmoud Ali", new_value: "Eng. Mahmoud", status: "pending" }]);
+  });
+});
