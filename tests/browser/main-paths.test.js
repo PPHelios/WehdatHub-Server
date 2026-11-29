@@ -80,6 +80,44 @@ async function openAs(who = "broker") {
   return { ctx, pg, errors };
 }
 
+test.each([["en", "01055501971"], ["ar", "01055501972"]])("commission handover and payout on a phone viewport in %s", async (lang, phone) => {
+  const Deals = require("../../services/deals");
+  const Leads = require("../../services/leads");
+  const Money = require("../../services/dealMoney");
+  const [closer] = await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]);
+  const [manager] = await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.admin.id]);
+  const lead = (await Leads.captureLead(h.pool, closer, { phones: phone, name: "Finance browser test" })).lead;
+  const { deal } = await Deals.createDeal(h.pool, closer, { leadKey: lead.ref, price: 2000000, mode: "pct", pct: 2, status: "signed" });
+  await Money.addBalance(h.pool, manager, deal.id, { payer: "seller", currency: "USD", amount: "100.25" });
+  const ref = Deals.refLabel(deal.ref);
+  const broker = await openAs("broker");
+  const office = await openAs("admin");
+  const form = (pg, action) => pg.locator(`#deal-money form:has(input[name=moneyAction][value="${action}"])`).first();
+  const submit = (pg, element) => Promise.all([pg.waitForNavigation(), element.locator("button[type=submit]").click()]);
+  try {
+    await broker.pg.goto(`${BASE}/app/deals/${ref}?lang=${lang}`);
+    const collect = form(broker.pg, "collect");
+    await collect.locator("[name=amount]").fill("75.25");
+    await submit(broker.pg, collect);
+    await office.pg.goto(`${BASE}/app/deals/${ref}?lang=${lang}`);
+    const confirm = form(office.pg, "confirm");
+    await confirm.evaluate((node) => { node.closest("details").open = true; });
+    await confirm.locator("[name=amount]").fill("60.25");
+    await submit(office.pg, confirm);
+    expect(await office.pg.locator("#deal-money").textContent()).toContain("15.00 USD");
+    const payout = form(office.pg, "pay");
+    await payout.evaluate((node) => { node.closest("details").open = true; });
+    await payout.locator("[name=amount]").fill("60.25");
+    await submit(office.pg, payout);
+    await broker.pg.reload();
+    expect(await broker.pg.locator("#deal-money").textContent()).toContain("60.25 USD");
+    expect(broker.errors.concat(office.errors)).toEqual([]);
+  } finally {
+    await broker.ctx.close();
+    await office.ctx.close();
+  }
+});
+
 /** What the page says right now (step error, refusal banner, save status, fields the browser refuses, a busy Next, the last
  * step checks and their answers), for failure messages. */
 const pageSays = (pg) => pg.evaluate(() => {

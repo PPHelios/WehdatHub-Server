@@ -204,7 +204,7 @@ function register(web, { pool, page, assets = null }) {
       req,
       res,
       data.sheet.title,
-      V.sheetPage({ ...data, queue, runs: Authz.isManager(broker) ? (await ColdCallRuns.listRuns(pool, broker, req.params.id)).runs : null, runError: req.query.runError, status, offset, brokers, canRoundRobin, isDataEntry: Authz.isDataEntry(broker), lang, csrf: req.session.csrf, assets })
+      V.sheetPage({ ...data, queue, runs: Authz.isManager(broker) ? (await ColdCallRuns.listRuns(pool, broker, req.params.id)).runs : null, runError: req.query.runError, status, offset, brokers, canRoundRobin, isDataEntry: Authz.isDataEntry(broker), requestWarning: req.query.requestWarning === "1", lang, csrf: req.session.csrf, assets })
     );
   });
 
@@ -274,6 +274,8 @@ function register(web, { pool, page, assets = null }) {
     const out = await ColdCalls.convertRowToLead(pool, broker, req.params.id, {
       name: req.body?.name,
       notes: req.body?.notes,
+      kind: req.body?.kind,
+      requestCriteria: { place: req.body?.request_place, type: req.body?.request_type, budget: req.body?.request_budget, currency: req.body?.request_currency },
       route: req.body?.route,
       version: req.body?.version
     });
@@ -283,7 +285,7 @@ function register(web, { pool, page, assets = null }) {
       return jsonErr(res, code, out.error, lang);
     }
     const payload = { ...out, row: withStatusLabel(out.row, lang), ...(out.outcome === "existing_lead" ? { message: ErrorText.of("cold_call_existing_lead", lang) } : {}) };
-    return req.is("json") ? res.json(payload) : res.redirect(303, `/app/cold-calls/${out.row.sheet_id}`);
+    return req.is("json") ? res.json(payload) : res.redirect(303, `/app/cold-calls/${out.row.sheet_id}${out.requestError ? "?requestWarning=1" : ""}`);
   });
 
   web.post("/cold-calls/rows/:id/convert-owner", jsonBody, async (req, res) => {

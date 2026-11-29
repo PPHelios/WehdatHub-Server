@@ -3,7 +3,9 @@
 
 const Leases = require("../services/leases");
 const { inputFromForm, correctionFrom } = require("../lib/dealForm");
+const { parseCommission } = require("../lib/deals");
 const Deals = require("../services/deals");
+const Money = require("../services/dealMoney");
 const Commissions = require("../services/commissions");
 const Sources = require("../services/leadSources");
 const Enquiries = require("../services/portalEnquiries");
@@ -19,11 +21,40 @@ const Router = require("../domain/assistantRouter");
 const { isId } = require("../lib/dealScope");
 
 const PAGE = 20;
-const CODE = { forbidden: 403, not_found: 404, conflict: 409, status_backwards: 403, confirm_reopen: 409 };
+const CODE = { forbidden: 403, not_found: 404, conflict: 409, unit_conflict: 409, status_backwards: 403, confirm_reopen: 409 };
 const fail = (res, r) => res.status(CODE[r.error] || 422).json({ error: r.error, ...(r.field ? { field: r.field } : {}) });
+
+function dealForViewer(deal, broker) {
+  const commission_pending = Boolean(deal.finance_draft && Number(deal.commission_total) === 0);
+  if (Authz.isManager(broker)) return { ...deal, commission_pending };
+  const safe = { ...deal, commission_pending };
+  for (const key of ["commission_total", "commission_mode", "commission_pct", "external_share", "external_name"]) delete safe[key];
+  return safe;
+}
 
 function register(api, { pool }) {
   const managers = (req, res, next) => (Authz.isManager(req.session.broker) ? next() : res.status(403).json({ error: "forbidden" }));
+
+  api.get("/deals/finance-defaults", async (req, res) => res.json(await Money.financeDefaults(pool, req.session.broker)));
+  api.post("/deals/finance-defaults", async (req, res) => {
+    const result = await Money.financeDefaults(pool, req.session.broker, req.body || {});
+    return result.ok ? res.json(result) : fail(res, result);
+  });
+  api.get("/deals/money-summary", async (req, res) => {
+    const actor = req.session.broker;
+    const Targets = require("../services/targets");
+    const [money, target, ownTarget] = await Promise.all([
+      Money.monthlySummary(pool, actor), Targets.summary(pool, actor, { group: req.query.scope === "group" }),
+      Authz.isAgencyOwner(actor) ? Targets.summary(pool, actor) : null
+    ]);
+    return res.json({ ...money, target, ownTarget });
+  });
+  api.post("/deals/money-summary/target", async (req, res) => {
+    const actor = req.session.broker;
+    if (!Authz.isAgencyOwner(actor)) return fail(res, { error: "forbidden" });
+    const result = await require("../services/targets").setTarget(pool, actor, actor.id, req.body || {});
+    return result.ok ? res.json(result) : fail(res, result);
+  });
 
   api.get("/deals", async (req, res) => {
     const n = Math.max(0, parseInt(req.query.page, 10) || 0);
@@ -52,14 +83,31 @@ function register(api, { pool }) {
       wantSummary ? Deals.dealsSummary(pool, b, filterOpts) : null
     ]);
     // `allowed`: the statuses this person may choose for each deal now (forward, or cancel before paid; managers may reopen with a confirmation).
-    return res.json({ items: list.rows.map((r) => ({ ...r, allowed: Deals.allowedStatuses(b, r.status) })), more: list.more, totals, summary: list.summary, ...(dealSummary ? { dealSummary } : {}), statuses: Deals.STATUSES });
+    return res.json({ items: list.rows.map((r) => ({ ...dealForViewer(r, b), allowed: Deals.allowedStatuses(b, r.status) })), more: list.more, totals, summary: list.summary, ...(dealSummary ? { dealSummary } : {}), statuses: Deals.STATUSES });
   });
 
   api.get("/deals/:ref", async (req, res) => {
     const deal = await Deals.getDeal(pool, req.session.broker, req.params.ref);
     if (!deal) return res.status(404).json({ error: "not_found" });
     const editable = Authz.canEditDeal(req.session.broker, deal);
-    return res.json({ deal, editable, leasePrompt: editable ? await Leases.promptFor(pool, req.session.broker, deal) : null });
+    return res.json({ deal: dealForViewer(deal, req.session.broker), editable, leasePrompt: editable ? await Leases.promptFor(pool, req.session.broker, deal) : null });
+  });
+
+  api.get("/deals/:ref/money", async (req, res) => {
+    const actor = req.session.broker;
+    const operatorDeal = await Money.moneyDeal(pool, actor, req.params.ref);
+    const deal = operatorDeal || await Deals.getDeal(pool, actor, req.params.ref);
+    if (!deal) return fail(res, { error: "not_found" });
+    const result = await (operatorDeal ? Money.listBalances : Money.listPersonalBalances)(pool, actor, deal.id);
+    return result.ok ? res.json(result) : fail(res, result);
+  });
+
+  api.post("/deals/:ref/money", async (req, res) => {
+    const actor = req.session.broker;
+    const deal = await Money.moneyDeal(pool, actor, req.params.ref) || await Deals.getDeal(pool, actor, req.params.ref);
+    if (!deal) return fail(res, { error: "not_found" });
+    const result = await Money.command(pool, actor, deal.id, req.body || {});
+    return result.ok ? res.json(result) : fail(res, result);
   });
 
   // Record a deal: the same form fields and the same service as the website (lib/dealForm.js, services/deals.js createDeal).
@@ -67,7 +115,7 @@ function register(api, { pool }) {
     const b = req.session.broker;
     const body = req.body || {};
     const input = inputFromForm(body, b);
-    if (!input.mode) return res.status(422).json({ error: "commission_missing" });
+    if (!input.mode && !input.financeDraft) return res.status(422).json({ error: "commission_missing" });
     const idem = /^[0-9a-f]{16}$/.test(String(body.idem || "")) ? `app:${b.id}:${body.idem}` : null;
     const r = await Deals.createDeal(pool, b, input, { idemKey: idem });
     if (r.ok) return res.json({ ok: true, ref: Deals.refLabel(r.deal.ref), duplicate: !!r.duplicate });
@@ -91,7 +139,14 @@ function register(api, { pool }) {
     const b = req.session.broker;
     const deal = await Deals.getDeal(pool, b, req.params.ref);
     if (!deal) return res.status(404).json({ error: "not_found" });
-    const r = await Deals.updateDeal(pool, b, deal.id, { status: req.body?.status, confirmReopen: req.body?.confirm === true || req.body?.confirm === "1" }, { version: req.body?.version ?? deal.version });
+    const body = req.body || {};
+    const signing = deal.finance_draft && body.status === "signed";
+    const commission = signing && String(body.commission || "").trim() ? parseCommission(String(body.commission)) : null;
+    if (signing && body.commission && !commission) return fail(res, { error: "commission_missing" });
+    const r = await Deals.updateDeal(pool, b, deal.id, {
+      status: body.status, confirmReopen: body.confirm === true || body.confirm === "1",
+      markSold: signing && (body.markSold === true || body.markSold === "1"), ...commission
+    }, { version: body.version ?? deal.version });
     return r.ok || r.unchanged ? res.json({ ok: true }) : r.conflict ? res.status(409).json({ error: "conflict" }) : fail(res, r);
   });
 

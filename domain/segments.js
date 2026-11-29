@@ -41,6 +41,7 @@ const FEATURES = Object.freeze({
   seeAll: { minTier: "team", needsPeers: true, ...ALL_SURFACES },
   leadRules: { minTier: "agency", needsPeers: false, ...ALL_SURFACES },
   teamLead: { minTier: "agency", needsPeers: false, ...ALL_SURFACES },
+  financeDelegation: { minTier: "agency", needsPeers: false, ...ALL_SURFACES },
   dataEntry: { minTier: "agency", needsPeers: false, ...ALL_SURFACES },
   sources: { minTier: "agency", needsPeers: false, ...ALL_SURFACES },
   winLoss: { minTier: "agency", needsPeers: false, ...ALL_SURFACES },

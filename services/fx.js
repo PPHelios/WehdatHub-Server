@@ -3,6 +3,7 @@
 "use strict";
 
 const F = require("../domain/fx");
+const { currencyDigits } = require("../domain/dealMoney");
 const Vis = require("../lib/visibility");
 
 const LOG_MAX = 20;
@@ -35,13 +36,22 @@ async function saveRates(db, broker, input) {
     next[c] = v;
   }
   const { rows } = await db.query("SELECT crm_settings->'fx' AS fx, crm_settings->'fx_log' AS log FROM agencies WHERE id = $1 FOR UPDATE", [broker.agency_id]);
+  const referenceCurrency = String(input?.referenceCurrency || "").trim().toUpperCase();
+  if (referenceCurrency) {
+    const rate = String(input?.referenceRate ?? "").trim();
+    if (currencyDigits(referenceCurrency) === null || referenceCurrency === "EGP" || F.CURRENCIES.includes(referenceCurrency) ||
+        (rate && (!/^\d{1,12}(?:\.\d{1,12})?$/.test(rate) || Number(rate) <= 0))) return { error: "invalid_rate" };
+    next[referenceCurrency] = rate || null;
+  }
   const before = F.ratesFrom(rows[0]?.fx);
-  const changes = F.CURRENCIES.filter((c) => before[c] !== next[c]).map((c) => ({ currency: c, from: before[c], to: next[c] }));
+  const previousRate = (currency) => F.CURRENCIES.includes(currency) ? before[currency] : rows[0]?.fx?.[currency] ?? null;
+  const changes = Object.keys(next).filter((currency) => previousRate(currency) !== next[currency])
+    .map((currency) => ({ currency, from: previousRate(currency), to: next[currency] }));
   if (!changes.length) return { ok: true, rates: next, changed: false };
   const entry = { at: new Date().toISOString(), by: broker.name || broker.id, changes };
   const log = [...(Array.isArray(rows[0]?.log) ? rows[0].log : []), entry].slice(-LOG_MAX);
   await db.query(
-    "UPDATE agencies SET crm_settings = crm_settings || jsonb_build_object('fx', $2::jsonb, 'fx_log', $3::jsonb), updated_at = now() WHERE id = $1",
+    "UPDATE agencies SET crm_settings = crm_settings || jsonb_build_object('fx', COALESCE(crm_settings->'fx', '{}'::jsonb) || $2::jsonb, 'fx_log', $3::jsonb), updated_at = now() WHERE id = $1",
     [broker.agency_id, JSON.stringify(next), JSON.stringify(log)]
   );
   return { ok: true, rates: next, changed: true };

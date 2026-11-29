@@ -48,6 +48,18 @@ test("add a lead, list it, open it; a colleague never sees it", async () => {
   expect((await call("colleague", "post", `/leads/${ref}/note`, { text: "x" })).status).toBe(404);
 });
 
+test("the mobile lead form and lead detail add requests to the same lead", async () => {
+  const add = await call("broker", "post", "/leads", {
+    phone1: "01012345678", kind: "tenant", requestCriteria: { place: "Mivida", budget: "25000" }
+  });
+  expect(add.status).toBe(201);
+  const path = `/leads/${add.body.lead.ref}`;
+  const criteria = { requestCriteria: { type: "apartment", budget: "30000" } };
+  expect((await call("colleague", "post", path + "/client-requests", criteria)).status).toBe(404);
+  expect((await call("broker", "post", path + "/client-requests", criteria)).status).toBe(201);
+  expect((await call("broker", "get", path + "/matches")).body.requests.map((r) => r.criteria.price_max)).toEqual([25000, 30000]);
+});
+
 test("a bad phone is refused with a clear error", async () => {
   const r = await call("broker", "post", "/leads", { phone1: "12", name: "X" });
   expect(r.status).toBe(422);

@@ -81,6 +81,16 @@ test("manager uploads browser-grid Cold Call sheet, previews, applies, assigns, 
   expect(staleBody.error).toBe("conflict");
   expect(staleBody.message).toBeTruthy();
   expect(staleBody.row.version).toBe(row.version + 1);
+  expect(sheetPage.text).toContain('name="request_budget"');
+
+  const conv = await br.agent
+    .post(`/app/cold-calls/rows/${row.id}/convert`)
+    .set("X-CSRF-Token", br.csrf)
+    .send({ version: row.version + 1, kind: "buyer", request_place: "Mivida", request_budget: "8000000" });
+  expect(conv.status).toBe(200);
+  expect(conv.body.requestError).toBeUndefined();
+  const saved = await h.query("SELECT filters FROM saved_searches WHERE lead_id = $1", [conv.body.lead.id]);
+  expect(saved).toEqual([{ filters: expect.objectContaining({ listing_type: "sale", price_max: 8000000 }) }]);
 });
 
 test("SSE stream delivers live updates and strips converted_lead_id and broker notes for data_entry", async () => {

@@ -1,7 +1,7 @@
 // services/targets.js — Monthly targets per broker (Release B, N6). Managers set a standing monthly target of deals
 // and/or commission for each broker (brokers.target_deals, target_commission). Progress counts the current Cairo
-// month's deals that aren't cancelled, by closed_at, with the broker's share from deal_splits (the same numbers as the
-// dashboard's leaderboard). Shown in the broker's morning brief, on the agency dashboard and the Team page.
+// month's signed deals by closed_at. Closers get the deal count and participants get their credited contribution.
+// Shown in the broker's morning brief, on the agency dashboard and the Team page.
 "use strict";
 
 const Stages = require("../domain/leadStages");
@@ -38,20 +38,44 @@ async function setTarget(db, manager, brokerId, { deals, commission }) {
 }
 
 /** Progress for every active broker with a target (or one broker): Map id → { name, deals, commission, target_deals, target_commission }. */
-async function progress(db, agencyId, { now = new Date(), brokerId = null } = {}) {
+async function progress(db, agencyId, { now = new Date(), brokerId = null, includeAll = false } = {}) {
   const m = monthOf(now);
   const { rows } = await db.query(
     `SELECT b.id, b.name, b.target_deals, b.target_commission,
             coalesce(x.n, 0)::int AS deals, coalesce(x.commission, 0)::bigint AS commission
        FROM brokers b
-       LEFT JOIN (SELECT s.broker_id, count(DISTINCT d.id) AS n, sum(s.amount) AS commission
+       LEFT JOIN (SELECT s.broker_id, count(DISTINCT d.id) FILTER (WHERE d.closing_broker_id = s.broker_id) AS n,
+                        floor(sum(CASE WHEN configured.n > 0 THEN COALESCE(configured.credit_minor, 0) ELSE s.amount::numeric * 100 END) / 100) AS commission
                     FROM deals d JOIN deal_splits s ON s.deal_id = d.id AND s.agency_id = d.agency_id
-                   WHERE d.agency_id = $1 AND d.closed_at >= $2 AND d.closed_at < $3 AND d.status <> 'cancelled' GROUP BY 1) x ON x.broker_id = b.id
-      WHERE b.agency_id = $1 AND b.is_active AND (b.target_deals IS NOT NULL OR b.target_commission IS NOT NULL) AND ($4::uuid IS NULL OR b.id = $4)
+                    CROSS JOIN LATERAL (
+                      SELECT count(*) AS n, sum(a.credit_egp_minor) AS credit_minor
+                      FROM deal_money_balances m JOIN deal_money_allocations a ON a.balance_id = m.id AND a.agency_id = m.agency_id
+                      WHERE m.agency_id = d.agency_id AND m.deal_id = d.id AND a.broker_id = s.broker_id
+                    ) configured
+                   WHERE d.agency_id = $1 AND d.closed_at >= $2 AND d.closed_at < $3 AND d.status IN ('signed', 'paid') GROUP BY 1) x ON x.broker_id = b.id
+      WHERE b.agency_id = $1 AND b.is_active AND ($5 OR b.target_deals IS NOT NULL OR b.target_commission IS NOT NULL) AND ($4::uuid IS NULL OR b.id = $4)
       ORDER BY b.name`,
-    [agencyId, m.start.toISOString(), m.end.toISOString(), brokerId]
+    [agencyId, m.start.toISOString(), m.end.toISOString(), brokerId, includeAll]
   );
   return new Map(rows.map((r) => [r.id, { ...r, commission: Number(r.commission), target_commission: r.target_commission === null ? null : Number(r.target_commission), month: m }]));
+}
+
+async function summary(db, actor, { now = new Date(), group = false } = {}) {
+  const Authz = require("../lib/authz");
+  const aggregate = group && (Authz.isManager(actor) || Authz.isTeamLead(actor));
+  const ids = aggregate ? await require("../lib/dealScope").scopeIds(db, actor) : [actor.id];
+  const rows = await progress(db, actor.agency_id, { now, brokerId: aggregate ? null : actor.id, includeAll: true });
+  const combined = { deals: 0, commission: 0, target_deals: null, target_commission: null,
+    scope: aggregate ? (Authz.isManager(actor) ? "agency" : "team") : "personal" };
+  for (const [id, row] of rows) {
+    if (ids && !ids.includes(id)) continue;
+    combined.deals += row.deals;
+    combined.commission += row.commission;
+    if (row.target_deals != null) combined.target_deals = (combined.target_deals || 0) + row.target_deals;
+    if (row.target_commission != null) combined.target_commission = (combined.target_commission || 0) + row.target_commission;
+  }
+  const month = monthOf(now);
+  return { ...combined, daysLeft: month.days - month.dayOf + 1 };
 }
 
 const pct = (n, of) => (of ? Math.min(999, Math.round((n / of) * 100)) : null);
@@ -67,4 +91,4 @@ function briefLine(p, lang, money) {
   return `🎯 ${en ? "This month" : "هدف الشهر"}: ${parts.join(" · ")} · ${en ? `${left} days left` : `فاضل ${left} يوم`}`;
 }
 
-module.exports = { monthOf, setTarget, progress, briefLine, pct };
+module.exports = { monthOf, setTarget, progress, briefLine, pct, summary };

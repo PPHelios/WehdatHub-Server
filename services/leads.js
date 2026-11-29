@@ -185,6 +185,20 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
   const stage = input.stage || "new";
   const lostReason = stage === "lost" ? cleanText(input.lostReason, 200) || "—" : null;
   if (Stages.stageError(stage, lostReason)) return { outcome: "invalid", error: "stage", notified: [] };
+  const Requests = require("./leadRequests");
+  const request = Requests.captureFilters(input.requestCriteria, kind, input.requestToken);
+  if (request.error) return { outcome: "invalid", error: request.error, notified: [] };
+  const attachRequest = async (client, result) => {
+    if (!request.filters) return result;
+    const { lead } = result;
+    if (lead.kind !== kind || (result.outcome === "merged" && !Authz.canEditLead(actor, lead) && !result.claimed)) {
+      return { ...result, requestError: "request_forbidden" };
+    }
+    const saved = await Requests.saveCapturedRequest(client, actor, lead, request.filters, now);
+    if (saved.error) return { ...result, requestError: saved.error };
+    if (!saved.duplicate) await addEvent(client, lead, actor.id, "request_set", { filters: request.filters, request_id: saved.request.id }, now);
+    return result;
+  };
   const manager = Authz.isManager(actor);
   const workspace = await require("../lib/workspace").stateOf(db, actor.agency_id, { role: actor.role });
   const personal = Authz.isAgencyOwner(actor) && workspace.mode === "solo";
@@ -262,7 +276,7 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
           ...(routedBroker && routedBroker.id === nextAssignee ? { routing_reason: routedBroker.routing_reason, open_leads: routedBroker.open_leads } : {})
         }, now);
       }
-      return { outcome: "merged", lead: rows[0], claimed: becameAssigned };
+      return attachRequest(client, { outcome: "merged", lead: rows[0], claimed: becameAssigned });
     }
 
     const seq = await client.query("UPDATE agencies SET lead_ref_seq = GREATEST(lead_ref_seq, COALESCE((SELECT max(ref) FROM leads WHERE agency_id = $1 /* vis:exempt */), 0)) + 1 WHERE id = $1 RETURNING lead_ref_seq", [actor.agency_id]);
@@ -300,14 +314,14 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
         from: null, to: assignee, to_name: routedBroker.name, routing_reason: routedBroker.routing_reason, open_leads: routedBroker.open_leads
       }, now);
     }
-    return { outcome: "created", lead: rows[0] };
+    return attachRequest(client, { outcome: "created", lead: rows[0] });
   };
   const res = txClient ? await runInTx(txClient) : await withTransaction(pool, runInTx);
 
   const { lead } = res;
   const ref = Card.refLabel(lead.ref);
   let notified = [];
-  if (quiet || txClient) return res.outcome === "colleague" ? { outcome: "colleague", lead: { id: lead.id, ref: lead.ref, assigned_broker_id: lead.assigned_broker_id }, notified } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), notified };
+  if (quiet || txClient) return res.outcome === "colleague" ? { outcome: "colleague", lead: { id: lead.id, ref: lead.ref, assigned_broker_id: lead.assigned_broker_id }, notified } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), notified, ...(res.requestError ? { requestError: res.requestError } : {}) };
   if (res.outcome === "created" || res.claimed) {
     const assigneeName = assignee && assignee !== actor.id ? (await brokerById(pool, actor.agency_id, assignee))?.name : null;
     notified = await alertManagers(pool, actor, {
@@ -344,7 +358,7 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
       require("../lib/liveEvents").publish(pool, { agencyId: actor.agency_id, topic: "lead", id: lead.id }).catch(() => {});
     }
   } catch {}
-  return res.outcome === "colleague" ? { outcome: "colleague", notified } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), notified };
+  return res.outcome === "colleague" ? { outcome: "colleague", notified } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), notified, ...(res.requestError ? { requestError: res.requestError } : {}) };
 }
 
 /* ---------------------------------------------------------------------- */

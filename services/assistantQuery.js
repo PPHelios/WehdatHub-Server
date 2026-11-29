@@ -1681,6 +1681,72 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     };
   }
 
+  if (safeMode !== "unit" && !Authz.isDataEntry(actor) &&
+      /^(?:how much (?:was i paid|did (?:i|we) collect) this month|(?:how much )?cash (?:is )?with (?:the )?brokers|اتدفع لي كام الشهر ده|حصلنا كام الشهر ده|كام فلوس مع الوسطاء)[؟?]?$/.test(Router.normalize(cleanText))) {
+    const summary = await require("./dealMoney").monthlySummary(pool, actor, now);
+    const items = [];
+    const charts = [];
+    for (const [key, label] of [
+      ["received", en ? "Agency collections" : "تحصيل الشركة"],
+      ["paid", summary.scope === "personal" ? (en ? "Paid to you" : "اتدفع لك") : (en ? "Agency payouts" : "مدفوعات الشركة")]
+    ]) {
+      const figure = summary[key];
+      if (!figure) continue;
+      const amount = figure.original.join(" + ") || "0 EGP";
+      const value = figure.egp.missing.length
+        ? `${amount} · ${en ? "EGP estimate incomplete" : "تقدير الجنيه ناقص"}`
+        : amount === figure.egp.display ? amount : `${amount} ≈ ${figure.egp.display}`;
+      items.push({ label, value, tone: "neutral" });
+      for (const currency of Object.keys(figure.amounts).slice(0, 3)) {
+        const weeks = figure.weekly.filter((row) => row.currency === currency);
+        if (!weeks.length || weeks.some((row) => Number(row.amount) > Number.MAX_SAFE_INTEGER)) continue;
+        charts.push({
+          kind: "bar_breakdown", title: `${label} · ${currency}`,
+          rows: weeks.map((row) => ({ key: `${currency}-${row.week}`,
+            label: en ? `Week ${row.week + 1}` : `أسبوع ${row.week + 1}`,
+            count: Number(row.amount), valueLabel: `${row.amount} ${currency}` }))
+        });
+      }
+    }
+    const held = summary.with_brokers;
+    if (held.original.length || /with (?:the )?brokers|مع الوسطاء/.test(Router.normalize(cleanText))) {
+      items.push({ label: summary.scope === "agency" ? (en ? "Collections still with brokers" : "تحصيل لسه مع الوسطاء") :
+        (en ? "Collections still with you" : "تحصيل لسه معاك"), value: held.original.join(" + ") || "0 EGP" });
+    }
+    const headline = en ? "Money this month" : "فلوس الشهر ده";
+    return { intent: "crm_commissions", modeUsed: safeMode, headline, windowLabel: summary.from.slice(0, 7),
+      cards: [{ kind: "metric_row", items }, ...charts], actions: [],
+      links: [{ label: en ? "Open deals" : "افتح الصفقات", screen: "Deals", params: {} }], aiUsed: false };
+  }
+
+  if (safeMode === "auto" && !Authz.isDataEntry(actor) &&
+      /^(?:when (?:will i get paid|is my next payout)|عمولتي هتنزل امتي|هاقبض امتي)[؟?]?$/.test(Router.normalize(cleanText))) {
+    const payouts = await require("./dealMoney").upcomingPayouts(pool, actor);
+    const headline = payouts.length ? (en ? "Your upcoming payouts" : "عمولاتك اللي جاية") :
+      (en ? "You have no open payouts" : "مفيش عمولات مفتوحة ليك");
+    const items = payouts.map((row) => ({
+      label: row.ref,
+      value: `${en ? "Eligible" : "جاهز للصرف"} ${row.eligible} · ${row.scheduledOn || (en ? "No payout date set" : "ميعاد الصرف لسه متحددش")}`
+    }));
+    return { intent: "crm_commissions", modeUsed: safeMode, headline, windowLabel: "", cards: items.length ? [{ kind: "metric_row", items }] : [],
+      actions: [], links: [{ label: en ? "Open deals" : "افتح الصفقات", screen: "Deals", params: {} }], aiUsed: false };
+  }
+
+  const targetQuestion = /^(?:how far (?:am i|are we) from (?:my|our) target|(?:my|team|agency) target progress|فاضل(?:لي|نا) كام على التارجت)[؟?]?$/.exec(Router.normalize(cleanText));
+  if (safeMode === "auto" && targetQuestion && !Authz.isDataEntry(actor)) {
+    const group = /team|agency|are we|فاضلنا/.test(targetQuestion[0]);
+    const goal = await require("./targets").summary(pool, actor, { group, now });
+    const title = goal.scope === "agency" ? (en ? "Agency targets" : "أهداف الشركة")
+      : goal.scope === "team" ? (en ? "Team targets" : "أهداف الفريق") : (en ? "Your targets" : "أهدافك");
+    return { intent: "crm_commissions", modeUsed: safeMode, headline: title,
+      windowLabel: en ? "This month" : "الشهر ده", aiUsed: false, actions: [],
+      cards: [{ kind: "metric_row", items: [
+        { label: en ? "Deals signed" : "الصفقات الموقعة", value: goal.target_deals ? `${goal.deals} / ${goal.target_deals}` : goal.deals },
+        { label: en ? "Commission brought" : "العمولة اللي جبتها", value: goal.target_commission ? `${goal.commission} / ${goal.target_commission}` : goal.commission, unit: "EGP" },
+        { label: en ? "Days left" : "الأيام المتبقية", value: goal.daysLeft }
+      ] }], links: [{ label: en ? "Open deals" : "افتح الصفقات", screen: "Deals", params: {} }] };
+  }
+
   if (routeInfo.route === "clarify") {
     if (routeInfo.clarifyKind === "owner_date") {
       return { intent: "clarify", headline: en ? "Which dates should I use?" : "تحب أحسب الصفقات من أنهي يوم لحد أنهي يوم؟", windowLabel: "", cards: [], actions: [], links: [], aiUsed: false };

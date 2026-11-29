@@ -808,10 +808,12 @@ async function updateRowStatus(pool, actor, rowId, { status, notes = undefined, 
  * Enforces version lock, FOR UPDATE serialization, PDPL erasure check, colleague collision guard,
  * unassigned-lead claim/routing, and Round-Robin / Keep-for-me rules.
  */
-async function convertRowToLead(pool, actor, rowId, { name = undefined, notes = undefined, route = undefined, version } = {}, { now = new Date() } = {}) {
+async function convertRowToLead(pool, actor, rowId, { name = undefined, notes = undefined, kind = "buyer", requestCriteria, route = undefined, version } = {}, { now = new Date() } = {}) {
   const t0 = Date.now();
   if (!UUID_RE.test(String(rowId || ""))) return { error: "not_found" };
   if (version == null || version === "" || !Number.isFinite(Number(version))) return { error: "version_required" };
+
+  if (!["buyer", "tenant"].includes(kind)) return { error: "kind" };
 
   const de = Authz.isDataEntry(actor);
   const ws = await require("../lib/workspace").stateOf(pool, actor.agency_id, { role: actor.role }).catch(() => null);
@@ -855,6 +857,8 @@ async function convertRowToLead(pool, actor, rowId, { name = undefined, notes = 
         name: clean(name, 60) || found.name,
         source: sheet.source_label || "Cold Call",
         notes: mergedNotes,
+        kind,
+        requestCriteria,
         lawfulBasis: "client_request",
         assignTo
       },
@@ -901,7 +905,7 @@ async function convertRowToLead(pool, actor, rowId, { name = undefined, notes = 
       [rowId, actor.agency_id, cap.lead.id, now.toISOString(), actor.id, nextStatus]
     );
     await ColdCallRuns.recordEvent(client, actor, found, cap.outcome === "created" ? "lead_created" : "lead_linked", now);
-    return { outcome: "converted", lead: cap.lead, sheetId: found.sheet_id, assignTo, routedBroker };
+    return { outcome: "converted", lead: cap.lead, sheetId: found.sheet_id, assignTo, routedBroker, requestError: cap.requestError };
   });
   const dbMs = Date.now() - tDb;
 
@@ -962,8 +966,11 @@ async function convertRowToLead(pool, actor, rowId, { name = undefined, notes = 
   publishEvent(pool, { agencyId: actor.agency_id, topic: "lead", id: lead.id });
 
   const rowView = await getRow(pool, actor, rowId);
-  if (de) return { outcome: "converted", row: rowView };
-  return { outcome: "converted", row: rowView, lead: { id: lead.id, ref } };
+  return {
+    outcome: "converted", row: rowView,
+    ...(de ? {} : { lead: { id: lead.id, ref } }),
+    ...(tx.requestError ? { requestError: tx.requestError } : {})
+  };
 }
 
 /**

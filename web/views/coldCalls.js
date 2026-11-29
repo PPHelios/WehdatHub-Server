@@ -1,6 +1,8 @@
 // web/views/coldCalls.js — HTML views for Cold Calling sheets, browser-grid import preview, and 1-tap calling.
 "use strict";
 
+const { requestFields } = require("./leads");
+
 const Phone = require("../../domain/phone");
 const ColdCallImport = require("../../domain/coldCallImport");
 const { html, raw, phoneLtr } = require("../html");
@@ -113,7 +115,7 @@ function runOutcomes(run, lang) {
   });
 }
 
-function sheetPage({ sheet, rows, counts, runs = null, queue = null, runError, status, offset = 0, more = false, brokers, canRoundRobin, isDataEntry, lang, csrf, assets }) {
+function sheetPage({ sheet, rows, counts, runs = null, queue = null, runError, status, offset = 0, more = false, brokers, canRoundRobin, isDataEntry, lang, csrf, assets, requestWarning }) {
   const tabs = ["all", "unworked", "no_answer", "call_back", "not_interested", "wrong_number", "converted", "existing_lead", "need_unit", "unit_collected"];
   const totalCount = Object.values(counts || {}).reduce((acc, n) => acc + (Number(n) || 0), 0);
   const doneCount = totalCount - (Number(counts?.unworked) || 0);
@@ -154,7 +156,7 @@ function sheetPage({ sheet, rows, counts, runs = null, queue = null, runError, s
   </section>` : ""}
   <label class="check small"><input type="checkbox" data-cc-include-notes checked> ${L(lang, "تضمين ملاحظات المكالمة عند إنشاء وحدة", "Include call notes when creating unit")}</label>
   ${queue ? html`<div class="card row between"><span>${queue.worked} / ${queue.assigned} ${L(lang, "أرقام اتشتغلت", "assigned rows worked")} · ${queue.due} ${L(lang, "مستحقة دلوقتي", "due now")}</span><a class="btn secondary" href="/app/cold-calls/${sheet.id}">${L(lang, "كل الأرقام", "All rows")}</a></div>` : sheet.status === "active" ? html`<a class="btn" href="/app/cold-calls/${sheet.id}?calling=1">${L(lang, "ابدأ الاتصال", "Start calling")}</a>` : ""}
-  <p class="card notice warn" data-cc-notice hidden role="status"></p>
+  <p class="card notice warn" data-cc-notice${requestWarning ? "" : raw(" hidden")} role="status">${requestWarning ? L(lang, "الليد اتحفظ، لكن الطلب متحفظش.", "Lead saved, but the client request could not be saved.") : ""}</p>
   ${sheet.canManage ? html`<form method="post" action="/app/cold-calls/${sheet.id}/assign" class="card row" data-cc-ajax>
     <input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${sheet.version}">
     <label class="grow">${L(lang, "توزيع الشيت على", "Assign sheet to")}<select name="assignee_id"><option value="">${L(lang, "بدون توزيع", "Unassigned")}</option>${brokers.map((b) => html`<option value="${b.id}">${b.name}</option>`)}</select></label>
@@ -191,11 +193,16 @@ function sheetPage({ sheet, rows, counts, runs = null, queue = null, runError, s
             <button type="submit" class="${sheetKind === "owners" ? "small" : "secondary small"}">🏠 ${L(lang, "أضف كمالك", "Add as owner")}</button>
           </form>` : ""}
         ${canConvertLead ? html`
-          <form method="post" action="/app/cold-calls/rows/${r.id}/convert" class="row" data-cc-ajax>
+          <details class="fgroup"><summary>➕ ${L(lang, "أضف كليد", "Add as lead")}</summary>
+          <form method="post" action="/app/cold-calls/rows/${r.id}/convert" class="stack" data-cc-ajax data-request-form>
             <input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${r.version}">
+            <label>${L(lang, "الاسم", "Name")}<input name="name" maxlength="60" value="${r.name || ""}"></label>
+            <label>${L(lang, "نوع الليد", "Lead type")}<select name="kind"><option value="buyer">${L(lang, "مشتري", "Buyer")}</option><option value="tenant">${L(lang, "مستأجر", "Tenant")}</option></select></label>
+            <label>${L(lang, "ملاحظات (داخلية)", "Notes (internal)")}<textarea name="notes" maxlength="1000">${r.notes || ""}</textarea></label>
+            ${requestFields(lang)}
             ${!isDataEntry && canRoundRobin ? html`<label class="small"><input type="checkbox" name="route" value="round_robin"> ${L(lang, "بالدور", "Round-robin")}</label>` : ""}
-            <button type="submit" class="${sheetKind === "leads" ? "small" : "secondary small"}">➕ ${L(lang, "أضف كليد", "Add as lead")}</button>
-          </form>` : ""}
+            <button type="submit" class="small">➕ ${L(lang, "أضف كليد", "Add as lead")}</button>
+          </form></details>` : ""}
         ${canCreateUnit ? html`<a class="btn small secondary" target="_blank" rel="noopener" data-cc-create-unit data-row-id="${r.id}" href="/app/units/new?ccRow=${r.id}&ccNotes=1">🏗️ ${L(lang, "إنشاء وحدة", "Create unit")}</a>` : ""}
       </div>
       ${r.canWork && !statusLocked ? html`<details class="small"><summary>🗓️ ${statusLabel("call_back", lang)}</summary>

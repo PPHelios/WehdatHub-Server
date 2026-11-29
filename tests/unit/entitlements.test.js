@@ -16,6 +16,7 @@ const SAMPLE = {
   seeAll: { web: "/dashboard/brokers-see-all-leads", api: null },
   leadRules: { web: "/team/rules", api: "/team/rules" },
   teamLead: { web: `/team/${ID}/team-role`, api: `/team/${ID}/team-role` },
+  financeDelegation: { web: `/team/${ID}/money-permission`, api: `/team/${ID}/money-permission` },
   dataEntry: { web: null, api: null },
   sources: { web: "/sources", api: "/sources" },
   winLoss: { web: "/winloss", api: "/insights/winloss" },

@@ -101,7 +101,11 @@
         setTimeout(function () { window.location.reload(); }, 900);
         return;
       }
-      window.location.reload();
+      if (body.requestError) {
+        var url = new URL(window.location.href);
+        url.searchParams.set("requestWarning", "1");
+        window.location.assign(url);
+      } else window.location.reload();
     } catch (e) {
       // network error: fallback to standard navigation
       form.removeAttribute("data-cc-ajax");

@@ -73,6 +73,7 @@ describe("cold calling authz, scope switch, nav, notifications, and PDPL scrub",
       "match",
       "share_opened",
       "hot_client",
+      "money_activity",
       "cold_call_assignment",
       "cold_call_callback"
     ]);

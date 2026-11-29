@@ -75,3 +75,34 @@ test("lead requests never show among the broker's saved searches", async () => {
   expect(page.status).toBe(200);
   expect(page.text).not.toContain("/app/searches/" + (await h.query("SELECT id FROM saved_searches"))[0].id);
 });
+
+test("capture saves one tenant request on repeat and matches an annual asking price against the monthly ceiling", async () => {
+  const broker = await row("broker");
+  await h.insertListing({ code: "RENT-1", compound: "Hyde Park", listing_type: "rent", price_value: 240000, details: { rent_period: "yearly" } });
+  await h.insertListing({ code: "RENT-2", compound: "Hyde Park", listing_type: "rent", price_value: 22000 });
+  await h.insertListing({ code: "SALE-1", compound: "Hyde Park", listing_type: "sale", price_value: 18000 });
+  const input = { phones: "01012345678", kind: "tenant", requestCriteria: { place: "Hyde Park", budget: "٢٠٠٠٠", type: "apartment" } };
+  const first = await Leads.captureLead(h.pool, broker, input);
+  expect(first.outcome).toBe("created");
+  expect(first.requestError).toBeUndefined();
+  expect((await Leads.captureLead(h.pool, broker, input)).outcome).toBe("merged");
+  const saved = await Requests.listRequests(h.pool, broker, first.lead);
+  expect(saved).toHaveLength(1);
+  expect(saved[0].filters).toMatchObject({ listing_type: "rent", price_max: 20000, property_types: ["apartment"], currency: "EGP" });
+  expect((await Requests.currentMatches(h.pool, broker.agency_id, saved[0].filters)).rows.map((r) => r.code)).toEqual(["RENT-1"]);
+});
+
+test("invalid capture budget leaves the lead unsaved and blank criteria create no request", async () => {
+  const broker = await row("broker");
+  const input = { phones: "01012345678" };
+  expect(await Leads.captureLead(h.pool, broker, { ...input, requestCriteria: { budget: "-100" } })).toMatchObject({ outcome: "invalid", error: "request_invalid" });
+  const captured = await Leads.captureLead(h.pool, broker, { ...input, requestCriteria: { currency: "USD", place: " " } });
+  expect(captured.outcome).toBe("created");
+  expect(await Requests.listRequests(h.pool, broker, captured.lead)).toEqual([]);
+});
+
+test("paste suggestions prefill editable criteria only when no search restrictions would be lost", () => {
+  expect(Requests.captureSuggestion(HP, "buyer", "en")).toMatchObject({ type: "apartment", budget: "9000000", currency: "EGP" });
+  expect(Requests.captureSuggestion({ ...HP, bedrooms_min: 3 }, "buyer", "en")).toBeNull();
+  expect(Requests.captureSuggestion({ ...HP, listing_type: "rent" }, "buyer", "en")).toBeNull();
+});

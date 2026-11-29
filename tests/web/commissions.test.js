@@ -160,15 +160,15 @@ describe("the pages", () => {
 
     const { agent } = await signIn(h, "admin");
     const all = (await agent.get("/app/commissions")).text;
-    expect(all).toMatch(/data-deal-totals[\s\S]*?Deals: <strong>2<\/strong>/);
-    expect(all).toMatch(/Commission: <strong>220,000/);
+    expect(all).toMatch(/data-deal-totals[\s\S]*?Deals: <strong>1<\/strong>/);
+    expect(all).toMatch(/Commission: <strong>20,000/);
 
     const byBroker = (await agent.get(`/app/commissions?broker=${colleague.id}`)).text;
-    expect(byBroker).toMatch(/Share in view: <strong>100,000/); // 80,000 from BD-1 + 20,000 closed by the colleague
+    expect(byBroker).toMatch(/Share in view: <strong>20,000/); // the primary deal is excluded
 
     await h.query("UPDATE brokers SET team_lead_id = $2 WHERE id = $1", [colleague.id, broker.id]);
     const byTeam = (await agent.get(`/app/commissions?team=${broker.id}`)).text;
-    expect(byTeam).toMatch(/Share in view: <strong>220,000/); // the team lead's 120,000 + the colleague's 80,000 + 20,000
+    expect(byTeam).toMatch(/Share in view: <strong>20,000/);
 
     const oldMonth = (await agent.get("/app/commissions?period=month&at=2020-01-15")).text;
     expect(oldMonth).toMatch(/No deals in this period/);
@@ -179,14 +179,18 @@ describe("the pages", () => {
 
     const colleagueView = (await signIn(h, "colleague")).agent;
     const mine = (await colleagueView.get("/app/commissions")).text;
-    expect(mine).toMatch(/data-deal-totals[\s\S]*?<strong>100,000/); // the colleague's share, in their language (Arabic)
+    expect(mine).toMatch(/data-deal-totals[\s\S]*?<strong>20,000/);
     expect(mine).not.toMatch(/data-deal-amount>200,000/);
   });
 
   test("a team lead sees their team's shares, and can narrow to one of their brokers", async () => {
-    const { admin, broker, deal } = await seed();
+    const { admin, broker } = await seed();
     const colleague = await row("colleague");
-    await deal("BD-1", "01011111111"); // closed by the broker (60%), the colleague has 40%: 200,000 in total
+    const leadRecord = (await Leads.captureLead(h.pool, broker, { phones: "01011111111", name: "Resale client" })).lead;
+    expect((await Deals.createDeal(h.pool, admin, {
+      leadKey: leadRecord.ref, price: 10000000, mode: "pct", pct: 2, closingBrokerId: broker.id,
+      splits: [{ brokerId: colleague.id, pct: 40 }]
+    })).ok).toBe(true);
     await h.query("UPDATE brokers SET role = 'team_lead' WHERE id = $1", [broker.id]);
     await h.query("UPDATE brokers SET team_lead_id = $2 WHERE id = $1", [colleague.id, broker.id]);
 

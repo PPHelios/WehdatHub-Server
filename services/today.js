@@ -133,12 +133,13 @@ async function build(pool, viewer, now = new Date()) {
     : await Digest.briefData(pool, viewer, now);
   const tasks = tasksOf(d);
   const ids = await scopeIds(pool, viewer);
-  const [old, ops, approvals, leases, coldCallCallbacks] = await Promise.all([
+  const [old, ops, approvals, leases, coldCallCallbacks, money] = await Promise.all([
     dataEntry && (await unitCheckOn(pool, viewer.agency_id)) ? oldUnits(pool, viewer, ids, now) : null,
     opsCard(pool, viewer, now),
     approvalsCard(pool, viewer),
     dataEntry ? [] : Leases.list(pool, viewer, { soon: true, now }),
-    coldCallCallbacksFor(pool, viewer, now).catch(() => [])
+    coldCallCallbacksFor(pool, viewer, now).catch(() => []),
+    dataEntry ? null : require("./dealMoney").monthlySummary(pool, viewer, now)
   ]);
   const t = d.target;
   const com = d.commissions;
@@ -154,7 +155,11 @@ async function build(pool, viewer, now = new Date()) {
       target: t ? { deals: t.deals, commission: t.commission, targetDeals: t.target_deals, targetCommission: t.target_commission, daysLeft: t.month.days - t.month.dayOf + 1 } : null,
       ops,
       commissions: com && (com.overdue.length || com.registrations.length) ? { overdue: com.overdue.length, registrations: com.registrations.length } : null,
-      approvals
+      approvals,
+      money: money && (money.paid.original.length || money.received?.original.length) ? money : null,
+      moneyFollowUps: d.moneyFollowUps || [],
+      moneyPayouts: d.moneyPayouts || [],
+      moneyHandovers: d.moneyHandovers || []
     }
   };
 }

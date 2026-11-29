@@ -216,7 +216,9 @@ ${t.features.map((f) => switchField({ name: `f_${f.key}`, on: f.on, lang, label:
   web.post("/usage/fx", async (req, res) => {
     const { broker } = req.session;
     if (!isManager(broker)) return res.status(403).send("Managers only");
-    const out = await Fx.saveRates(pool, broker, { USD: req.body.USD, EUR: req.body.EUR });
+    const out = await Fx.saveRates(pool, broker, {
+      USD: req.body.USD, EUR: req.body.EUR, referenceCurrency: req.body.referenceCurrency, referenceRate: req.body.referenceRate
+    });
     if (req.body.return === "settings") return res.redirect(303, out.error ? "/app/settings?fx=bad#fx" : "/app/settings?saved=1#fx");
     return res.redirect(303, out.error ? "/app/usage?fx=bad" : "/app/usage?saved=1");
   });
