@@ -96,8 +96,8 @@ const hourOptions = (from, to, selected) => Array.from({ length: to - from + 1 }
 
 function rulesCard(rules, lang, ws = null) {
   return html`<form method="post" action="/app/team/rules" class="card stack" id="rules" data-lead-rules>
-  <h2>⏱️ ${L(lang, "قاعدة الرد على العملاء", "Lead response rule")}</h2>
-  <p class="muted">${L(lang, "لو البروكر مكلّمش عميل جديد اتسلمله في خلال الدقايق دي (بتتحسب في ساعات الشغل بس)، العميل بيتحول للبروكر اللي بعده والمديرين بيعرفوا.", "If a broker doesn't contact a new lead given to them within these minutes (counted in working hours only), the lead moves to the next broker and the managers are told.")}</p>
+  <h2>⏱️ ${L(lang, "قاعدة الرد على الليدز", "Lead response rule")}</h2>
+  <p class="muted">${L(lang, "لو البروكر مكلّمش ليد جديد اتسلمله في خلال الدقايق دي (بتتحسب في ساعات الشغل بس)، الليد بيتحول للبروكر اللي بعده والمديرين بيعرفوا.", "If a broker doesn't contact a new lead given to them within these minutes (counted in working hours only), the lead moves to the next broker and the managers are told.")}</p>
   <label class="row"><input type="checkbox" name="enabled" value="on"${rules.enabled ? html` checked` : ""}> ${L(lang, "شغّال", "On")}</label>
   <label>${L(lang, "دقايق الانتظار", "Waiting minutes")} <input name="wait_minutes" type="number" min="${Rules.MIN_WAIT}" max="${Rules.MAX_WAIT}" value="${rules.wait_minutes}" required></label>
   <div class="row">
@@ -107,13 +107,13 @@ function rulesCard(rules, lang, ws = null) {
   <fieldset><legend>${L(lang, "أيام الشغل", "Working days")}</legend>
     <div class="row">${DAYS.map((d, i) => html`<label><input type="checkbox" name="days" value="${i}"${rules.days.includes(i) ? html` checked` : ""}> ${d[lang === "en" ? 1 : 0]}</label>`)}</div>
   </fieldset>
-  <label>${L(lang, "أقصى عدد تحويلات للعميل", "Most moves per lead")} <input name="max_jumps" type="number" min="1" max="${Rules.MAX_JUMPS}" value="${rules.max_jumps}"></label>
-  <p class="muted">${L(lang, "العميل اللي بتسجله لنفسك مش بيتحول. البروكر اللي في إجازة مش بياخد عملاء جداد.", "A lead you add for yourself never moves. A broker who is away gets no new leads.")}</p>
+  <label>${L(lang, "أقصى عدد تحويلات لليد", "Most moves per lead")} <input name="max_jumps" type="number" min="1" max="${Rules.MAX_JUMPS}" value="${rules.max_jumps}"></label>
+  <p class="muted">${L(lang, "الليد اللي بتسجله لنفسك مش بيتحول. البروكر اللي في إجازة مش بياخد ليدز جديدة.", "A lead you add for yourself never moves. A broker who is away gets no new leads.")}</p>
   <button type="submit">${L(lang, "احفظ", "Save")}</button>
 </form>
 ${ws && ws.tier === "team" && ws.members > 1 ? html`<form method="post" action="/app/team/collaboration" class="card stack">
   <h2>${L(lang, "صلاحيات التعاون", "Collaboration permissions")}</h2>
-  <label><input type="checkbox" name="brokersWorkSharedLeads" value="1"${ws.brokersWorkSharedLeads ? html` checked` : ""}> ${L(lang, "البروكرز يقدروا يتابعوا العملاء المشتركين", "Brokers can work shared leads")}</label>
+  <label><input type="checkbox" name="brokersWorkSharedLeads" value="1"${ws.brokersWorkSharedLeads ? html` checked` : ""}> ${L(lang, "البروكرز يقدروا يتابعوا الليدز المشتركين", "Brokers can work shared leads")}</label>
   <label><input type="checkbox" name="brokersEditColleagueUnits" value="1"${ws.brokersEditColleagueUnits ? html` checked` : ""}> ${L(lang, "البروكرز يقدروا يعدّلوا وحدات زملائهم", "Brokers can edit colleagues’ units")}</label>
   <input type="hidden" name="complete" value="1">
   <button type="submit">${L(lang, "احفظ", "Save")}</button>
@@ -122,14 +122,14 @@ ${ws && ws.tier === "team" && ws.members > 1 ? html`<form method="post" action="
 
 function routingCard({ routing, brokers }, lang) {
   return html`<form method="post" action="/app/team/routing" class="card stack" data-lead-routing>
-  <h2>🔁 ${L(lang, "مين ياخد العملاء الجداد", "Who gets new leads")}</h2>
+  <h2>🔁 ${L(lang, "مين ياخد الليدز الجديدة", "Who gets new leads")}</h2>
   <label class="row"><input type="checkbox" name="round_robin" value="on"${routing.round_robin ? html` checked` : ""}> ${L(lang, "توزيع بالدور على البروكرز", "Round robin between brokers")}</label>
-  <p class="muted">${L(lang, "لو مقفول، العملاء اللي جايين من الإعلانات والفورمز بيفضلوا مع المديرين يوزعوهم بإيدهم، ومفيش تحويل تلقائي.", "When off, leads from ads and forms stay with the managers to hand out themselves, and nothing moves on its own.")}</p>
-  <p class="muted">${L(lang, "اسحب الأسماء (أو استخدم الأسهم) لترتيب الدور: الأول ياخد العميل الجاي، وبعده اللي تحته. اللي في إجازة بيتعدّى.", "Drag the names (or use the arrows) to set the order: the first gets the next lead, then the one below. Anyone away is skipped.")}</p>
+  <p class="muted">${L(lang, "لو مقفول، الليدز اللي جايين من الإعلانات والفورمز بيفضلوا مع المديرين يوزعوهم بإيدهم، ومفيش تحويل تلقائي.", "When off, leads from ads and forms stay with the managers to hand out themselves, and nothing moves on its own.")}</p>
+  <p class="muted">${L(lang, "اللي عنده أقل عدد ليدز مفتوحة بياخد الليد الجاي. لو العدد متساوي، التوزيع بيمشي بالدور حسب ترتيب الأسماء. اللي في إجازة بيتعدّى.", "The eligible broker with the fewest open leads gets the next lead. Drag the names or use the arrows to set the rotation for ties. Anyone away is skipped.")}</p>
   <ol data-sortable>${brokers.map(
     (b) => html`<li draggable="true" data-routing-broker="${b.id}"><input type="hidden" name="order" value="${b.id}">
-    <span class="grow">${b.name} <span class="muted">(${b.role})</span>${routing.last === b.id ? html` <span class="badge">${L(lang, "خد آخر عميل", "got the last lead")}</span>` : ""}</span>
-    <span data-open-leads>${L(lang, `${b.open_leads} عميل مفتوح`, `${b.open_leads} open leads`)}</span>
+    <span class="grow">${b.name} <span class="muted">(${b.role})</span>${routing.last === b.id ? html` <span class="badge">${L(lang, "خد آخر ليد", "got the last lead")}</span>` : ""}</span>
+    <span data-open-leads>${L(lang, `${b.open_leads} ليد مفتوح`, `${b.open_leads} open leads`)}</span>
     <button type="button" class="secondary" data-move="up" aria-label="${L(lang, "لفوق", "Up")}">↑</button><button type="button" class="secondary" data-move="down" aria-label="${L(lang, "لتحت", "Down")}">↓</button></li>`
   )}</ol>
   <button type="submit">${L(lang, "احفظ", "Save")}</button>
@@ -234,7 +234,7 @@ function styleCard(viewer, lang) {
   const on = (v) => (ws.teamStyle === v ? html` checked` : "");
   return html`<form method="post" action="/app/team/style" class="card stack" data-team-style>
   <h2>⚙️ ${L(lang, "طريقة شغل الفريق", "How the team works")}</h2>
-  <label class="row"><input type="radio" name="style" value="shared"${on("shared")}> ${L(lang, "الكل بروكرز: كله بيشوف كل الوحدات والعملاء", "Everyone is a broker: all units and leads are shared")}</label>
+  <label class="row"><input type="radio" name="style" value="shared"${on("shared")}> ${L(lang, "الكل بروكرز: كله بيشوف كل الوحدات والليدز", "Everyone is a broker: all units and leads are shared")}</label>
   <label class="row"><input type="radio" name="style" value="structured"${on("structured")}> ${L(lang, "أنا (المالك) والبروكرز: وأنا اللي بحدد مين يشوف إيه", "Me (the owner) and brokers: I choose what each one sees")}</label>
   <button type="submit">${L(lang, "احفظ", "Save")}</button>
 </form>`;
@@ -260,9 +260,9 @@ ${tabs("team_tab", [
   </form>
 </details>
 <ul class="members">${team.filter((b) => b.is_active).map((b) => memberCard(b, lang, speed, today, now, viewer, team.filter((t) => t.role === "team_lead" && t.is_active)))}</ul>
-<p class="muted">${L(lang, "الإيقاف بيقفل دخوله فوراً وبيرجّع عملاءه للمديرين. الموقوفين في تاب «الموقوفين»: تقدر ترجّعهم أو تمسحهم نهائي.", "Deactivating signs them out at once and returns their leads to the managers. Deactivated members are in the Deactivated tab, where you can bring them back or delete them for good.")}</p>
-<p class="muted">${L(lang, "سرعة الرد: متوسط الدقايق من ما العميل يتسلم لحد أول مكالمة، للعملاء اللي حد تاني سلّمهم.", "Speed to lead: median minutes from a lead being given to the first contact, for leads someone else gave them.")}</p>`],
-  [L(lang, "توزيع العملاء والقواعد", "Lead rules"), html`${can(viewer, "leadRules") ? html`${routingCard(routing, lang)}${rulesCard(rules, lang, viewer?.workspace)}` : ""}${policyCard({ policy, viewer, lang })}`],
+<p class="muted">${L(lang, "الإيقاف بيقفل دخوله فوراً وبيرجّع الليدز بتاعه للمديرين. الموقوفين في تاب «الموقوفين»: تقدر ترجّعهم أو تمسحهم نهائي.", "Deactivating signs them out at once and returns their leads to the managers. Deactivated members are in the Deactivated tab, where you can bring them back or delete them for good.")}</p>
+<p class="muted">${L(lang, "سرعة الرد: متوسط الدقايق من ما الليد يتسلم لحد أول مكالمة، للليدز اللي حد تاني سلّمهم.", "Speed to lead: median minutes from a lead being given to the first contact, for leads someone else gave them.")}</p>`],
+  [L(lang, "توزيع الليدز والقواعد", "Lead rules"), html`${can(viewer, "leadRules") ? html`${routingCard(routing, lang)}${rulesCard(rules, lang, viewer?.workspace)}` : ""}${policyCard({ policy, viewer, lang })}`],
   [L(lang, `الموقوفين (${team.length - active})`, `Deactivated (${team.length - active})`), html`<ul class="members">${team.filter((b) => !b.is_active).map((b) => memberCard(b, lang, speed, today, now, viewer, []))}</ul>${team.length === active ? html`<p class="muted">${L(lang, "مفيش حد موقوف.", "Nobody is deactivated.")}</p>` : ""}`]
 ], { open: tab })}`;
 }
@@ -272,7 +272,7 @@ function teamBoardPage(board, lang) {
   return html`<h1>${L(lang, "الفريق", "Team")}</h1>
 <ul class="members">${board.map((m) => html`<li class="card"><h3>${m.name}${m.me ? html` <span class="chip">${L(lang, "أنت", "You")}</span>` : ""}${m.away ? html` <span class="chip">${L(lang, "غايب", "Away")}</span>` : ""}</h3>
 <p class="muted">${L(lang, `مفتوح ${m.open} · متأخر ${m.overdue} · النهارده ${m.soon}`, `Open ${m.open} · Overdue ${m.overdue} · Due today ${m.soon}`)}</p></li>`)}</ul>
-<p class="muted">${L(lang, "العدد بيشمل العملاء اللي تقدر تشوفهم بس.", "Counts cover only the leads you may see.")}</p>`;
+<p class="muted">${L(lang, "العدد بيشمل الليدز اللي تقدر تشوفهم بس.", "Counts cover only the leads you may see.")}</p>`;
 }
 
 function register(web, { pool, page }) {
@@ -401,8 +401,8 @@ function register(web, { pool, page }) {
     const r = await LeadRules.saveRouting(pool, req.session.broker, { roundRobin: req.body.round_robin === "on", order: req.body.order });
     if (r.error) return render(req, res, { tab: 1, notice: bad(r.error, lang) }, r.error === "forbidden" ? 403 : 400);
     const msg = r.routing.round_robin
-      ? L(lang, "✅ اتحفظ: العملاء الجداد بيتوزعوا بالترتيب ده.", "✅ Saved: new leads go round in this order.")
-      : L(lang, "✅ اتحفظ: التوزيع بالدور مقفول؛ العملاء الجداد بيفضلوا مع المديرين.", "✅ Saved: round robin is off; new leads stay with the managers.");
+      ? L(lang, "✅ اتحفظ: الليدز الجديدة بيتوزعوا بالترتيب ده.", "✅ Saved: new leads go round in this order.")
+      : L(lang, "✅ اتحفظ: التوزيع بالدور مقفول؛ الليدز الجديدة بيفضلوا مع المديرين.", "✅ Saved: round robin is off; new leads stay with the managers.");
     return render(req, res, { tab: 1, notice: html`<p class="card notice ok" role="status">${msg}</p>` });
   });
 
@@ -412,7 +412,7 @@ function register(web, { pool, page }) {
     const r = await LeadRules.setAway(pool, req.session.broker, req.params.id, String(req.body.until || "").trim() || null);
     if (r.error) return render(req, res, { notice: bad(r.error, lang) }, r.error === "forbidden" ? 403 : 400);
     const msg = r.broker.away_until
-      ? L(lang, `✅ ${r.broker.name} في إجازة لحد ${cairoDay(r.broker.away_until)}: مفيش عملاء جداد، وتذكيراته بتروح للمديرين.`, `✅ ${r.broker.name} is away until ${cairoDay(r.broker.away_until)}: no new leads, and their reminders go to the managers.`)
+      ? L(lang, `✅ ${r.broker.name} في إجازة لحد ${cairoDay(r.broker.away_until)}: مفيش ليدز جديدة، وتذكيراته بتروح للمديرين.`, `✅ ${r.broker.name} is away until ${cairoDay(r.broker.away_until)}: no new leads, and their reminders go to the managers.`)
       : L(lang, `✅ ${r.broker.name} رجع.`, `✅ ${r.broker.name} is back.`);
     return render(req, res, { notice: html`<p class="card notice ok" role="status">${msg}</p>` });
   });
@@ -483,7 +483,7 @@ function register(web, { pool, page }) {
     const r = await Team.undoDeactivate(pool, req.session.broker, req.params.id);
     if (r.error) return render(req, res, { notice: bad(r.error, lang) }, ["forbidden", "rank"].includes(r.error) ? 403 : 400);
     return render(req, res, {
-      notice: html`<p class="card notice ok" role="status">↩️ ${L(lang, `${r.broker.name} رجع للفريق؛ ${r.restored} عميل اتسلموله تاني.`, `${r.broker.name} is back on the team; ${r.restored} lead(s) were given back.`)}</p>`
+      notice: html`<p class="card notice ok" role="status">↩️ ${L(lang, `${r.broker.name} رجع للفريق؛ ${r.restored} ليد اتسلموله تاني.`, `${r.broker.name} is back on the team; ${r.restored} lead(s) were given back.`)}</p>`
     });
   });
 
@@ -493,7 +493,7 @@ function register(web, { pool, page }) {
     const r = await Team.deactivate(pool, req.session.broker, req.params.id);
     if (r.error) return render(req, res, { notice: bad(r.error, lang) }, ["forbidden", "rank"].includes(r.error) ? 403 : 400);
     return render(req, res, {
-      notice: html`<div class="card notice ok" role="status">✅ ${L(lang, `${r.broker.name} اتوقف؛ ${r.released} عميل رجعوا للمديرين.`, `${r.broker.name} deactivated; ${r.released} leads went back to the managers.`)} <form method="post" action="/app/team/${r.broker.id}/undo-deactivate" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}"><button type="submit" class="link">↩️ ${L(lang, "تراجع", "Undo")}</button></form></div>`
+      notice: html`<div class="card notice ok" role="status">✅ ${L(lang, `${r.broker.name} اتوقف؛ ${r.released} ليد رجعوا للمديرين.`, `${r.broker.name} deactivated; ${r.released} leads went back to the managers.`)} <form method="post" action="/app/team/${r.broker.id}/undo-deactivate" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}"><button type="submit" class="link">↩️ ${L(lang, "تراجع", "Undo")}</button></form></div>`
     });
   });
 }

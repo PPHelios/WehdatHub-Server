@@ -94,12 +94,23 @@ describe("the public page", () => {
     expect(r.headers["cache-control"]).toBe("private, no-store");
     expect(r.headers["content-security-policy"]).toMatch(/script-src 'self'/);
     expect(r.text).toMatch(/<meta name="robots" content="noindex, nofollow">/);
-    expect(r.text).toMatch(/<meta property="og:title" content="شقة للبيع في Hyde Park · 8.5 مليون ج.م">/);
+    expect(r.text).toMatch(/<meta property="og:title" content="شقة للبيع في Hyde Park · 8.5 مليون ج.م · Agency Alpha">/);
     expect(r.text).toMatch(/<meta property="og:image" content="https:\/\/storage.test\/listing-images\/a.jpg">/);
     expect(r.text).toMatch(/<meta property="og:url" content="http:\/\/localhost:3000\/agency-alpha\/PUB-1\?s=/);
     expect(r.text).toMatch(/<meta property="og:description" content="[^"]*150م/);
     expect(r.text.match(/<script[^>]*>/g)).toEqual([expect.stringMatching(/carousel[^"]*\.js/)]); // the only script: swipe loops round at the ends
     expect(r.text).not.toMatch(/rel="manifest"/);
+  });
+
+  test("og:title (and the page title) ends with the agency name, escaped; the unit title alone when the agency has none", async () => {
+    await seedUnit();
+    await h.query("UPDATE agencies SET name = $1 WHERE id = $2", [`Alpha "<Best>" & Co`, h.AGENCY_A]);
+    const named = await open(await sharedLink(), PREVIEW);
+    expect(named.text).toMatch(/<meta property="og:title" content="شقة للبيع في Hyde Park · 8.5 مليون ج.م · Alpha &quot;&lt;Best&gt;&quot; &amp; Co">/);
+    expect(named.text).toMatch(/<title>شقة للبيع في Hyde Park · 8.5 مليون ج.م · Alpha &quot;&lt;Best&gt;&quot; &amp; Co · /);
+    await h.query("UPDATE agencies SET name = '' WHERE id = $1", [h.AGENCY_A]);
+    const unnamed = await open(await sharedLink(), PREVIEW);
+    expect(unnamed.text).toMatch(/<meta property="og:title" content="شقة للبيع في Hyde Park · 8.5 مليون ج.م">/);
   });
 
   test("the allowlist: no internal field, raw text, id or developer code ever appears", async () => {
@@ -210,7 +221,7 @@ describe("opened alerts", () => {
     await open(path);
     await hit(path); // the same phone loading the page again within a second is one open, not two
     expect((await h.query("SELECT open_count FROM share_links"))[0].open_count).toBe(1);
-    expect(alerts()).toEqual([expect.objectContaining({ chatId: String(h.TG_IDS.broker), text: expect.stringMatching(/العميل فتح رابط الوحدة #PUB-1/) })]);
+    expect(alerts()).toEqual([expect.objectContaining({ chatId: String(h.TG_IDS.broker), text: expect.stringMatching(/الليد فتح رابط الوحدة #PUB-1/) })]);
     await open(path);
     expect(alerts()).toHaveLength(1);
 

@@ -52,7 +52,7 @@ describe("wow 1: clients who want the unit", () => {
     await h.tap("broker", "draft_owner_keep");
     const saved = to("broker", await h.tap("broker", "draft_confirm"));
     expect(saved).toHaveLength(1);
-    expect(saved[0].text).toMatch(/🔥 2 عملاء عايزين الوحدة دي/);
+    expect(saved[0].text).toMatch(/🔥 2 ليد عايزين الوحدة دي/);
     const code = (await h.query("SELECT code FROM listings"))[0].code;
     expect(ids(saved[0])).toContain(`ld:wants:${code}`);
     const list = to("broker", await h.tap("broker", `ld:wants:${code}`))[0];
@@ -72,7 +72,7 @@ describe("wow 1: clients who want the unit", () => {
     await lead("rival", "01212345678", "Rival Client");
     const b = await signIn(h, "broker");
     const page = await b.agent.get("/app/units/HP-1");
-    expect(page.text).toMatch(/🔥 1 عملاء[\s\S]*id="wanted"/);
+    expect(page.text).toMatch(/🔥 1 ليد[\s\S]*id="wanted"/);
     expect(page.text).toContain('action="/app/leads/L-0001/send"');
     const send = await b.agent.post("/app/leads/L-0001/send").type("form").send({ _csrf: b.csrf, code: "HP-1" });
     expect(send.status).toBe(303);
@@ -93,7 +93,7 @@ describe("wow 2: a search with no results becomes a client's request", () => {
     const none = to("broker", await h.text("broker", "فيلا في هايد بارك تحت 5 مليون"))[0];
     const btn = ids(none).find((x) => x.startsWith("ld:reqsave:"));
     expect(btn).toBeTruthy();
-    expect(to("broker", await h.tap("broker", btn))[0].text).toMatch(/ابعت رقم العميل/);
+    expect(to("broker", await h.tap("broker", btn))[0].text).toMatch(/ابعت رقم الليد/);
     const understood = to("broker", await h.text("broker", "01012345678"))[0];
     const ok = ids(understood).find((x) => x.startsWith("ld:ok:"));
     await h.tap("broker", ok);

@@ -25,7 +25,10 @@ const L = (b, ar, eng) => (en(b) ? eng : ar);
 
 async function activeBrokers(pool, agencyId) {
   const { rows } = await pool.query(
-    "SELECT id, name, role, phone_number, phone_normalized, away_until FROM brokers WHERE agency_id = $1 AND is_active ORDER BY name, id",
+    `SELECT b.id, b.name, b.role, b.phone_number, b.phone_normalized, b.away_until,
+            (SELECT count(*)::int FROM leads l WHERE ${Vis.leads("l")} AND l.agency_id = b.agency_id
+              AND l.assigned_broker_id = b.id AND l.stage NOT IN ('won', 'lost')) AS open_leads
+       FROM brokers b WHERE b.agency_id = $1 AND b.is_active ORDER BY b.name, b.id`,
     [agencyId]
   );
   return rows;
@@ -116,18 +119,39 @@ async function planLeads(pool, broker, table, { basis = "client_request", roundR
           assignee = null;
         }
       }
-      if (!assignee && roundRobin && rotation.length) assignee = rotation[turn++ % rotation.length];
+      if (!assignee && roundRobin && rotation.length) {
+        const leastOpen = rotation.reduce((min, b) => Math.min(min, b.open_leads), Infinity);
+        while (rotation[turn].open_leads !== leastOpen) turn = (turn + 1) % rotation.length;
+        assignee = rotation[turn];
+        turn = (turn + 1) % rotation.length;
+      }
+      if (assignee && roundRobin && !["won", "lost"].includes(fields.stage)) assignee.open_leads += 1;
     }
     items.push({ ...base, kind: "new", fields, warnings, assignee_id: assignee?.id || null, assignee_name: assignee?.name || null });
   }
   const counts = items.reduce((acc, i) => ({ ...acc, [i.kind]: (acc[i.kind] || 0) + 1 }), {});
-  return { items, counts, basis, roundRobin: Boolean(roundRobin && manager) };
+  return {
+    items,
+    counts,
+    basis,
+    roundRobin: Boolean(roundRobin && manager),
+    ...(Array.isArray(table.tabs) ? { tabs: table.tabs } : {})
+  };
 }
 
 /** Saves a plan (and drops this broker's expired lead plans: they hold clients' names and phones). */
 async function savePlan(pool, broker, plan, { filename = null } = {}) {
   await pool.query("DELETE FROM web_imports WHERE agency_id = $1 AND broker_id = $2 AND kind = 'leads' AND expires_at < NOW()", [broker.agency_id, broker.id]);
   return Imports.savePlan(pool, broker, "leads", plan, { filename });
+}
+
+/** Replaces a ready lead plan's payload (used after interactive column re-mapping). */
+async function updatePlan(pool, broker, id, payload) {
+  const { rowCount } = await pool.query(
+    "UPDATE web_imports SET payload = $3::jsonb WHERE id = $1 AND agency_id = $2 AND broker_id = $4 AND kind = 'leads' AND status = 'ready'",
+    [id, broker.agency_id, JSON.stringify(payload), broker.id]
+  );
+  return rowCount > 0;
 }
 
 /** Claims a ready plan once and marks it running (a second apply, a stale tab or an expired plan gets null). */
@@ -150,7 +174,7 @@ async function notifyOnce(pool, broker, id, result, assigned, now) {
     await Notifications.notifyBroker(pool, m, {
       kind: "manager_alert",
       dedupeKey: `lead_import:${id}`,
-      title: L(m, `📥 ${broker.name || "—"} حمّل ${result.created} عميل جديد`, `📥 ${broker.name || "—"} imported ${result.created} new leads`),
+      title: L(m, `📥 ${broker.name || "—"} حمّل ${result.created} ليد جديد`, `📥 ${broker.name || "—"} imported ${result.created} new leads`),
       body: L(m, `اتحدّث: ${result.merged} · مع زملاء: ${result.colleague}`, `Updated: ${result.merged} · With colleagues: ${result.colleague}`),
       url: "/app/leads",
       now
@@ -163,8 +187,8 @@ async function notifyOnce(pool, broker, id, result, assigned, now) {
     await Notifications.notifyBroker(pool, b, {
       kind: "assignment",
       dedupeKey: `lead_import:${id}:${b.id}`,
-      title: L(b, `🧑‍💼 اتسلملك ${n} عميل جديد من ملف`, `🧑‍💼 ${n} new leads assigned to you from a file`),
-      body: L(b, "افتح عملائي عشان تبدأ تكلمهم.", "Open your leads to start calling them."),
+      title: L(b, `🧑‍💼 اتسلملك ${n} ليد جديد من ملف`, `🧑‍💼 ${n} new leads assigned to you from a file`),
+      body: L(b, "افتح الليدز بتوعك عشان تبدأ تكلمهم.", "Open your leads to start calling them."),
       url: "/app/leads",
       now
     });
@@ -172,6 +196,7 @@ async function notifyOnce(pool, broker, id, result, assigned, now) {
 }
 
 async function runApply(pool, broker, imp, { now = () => new Date() } = {}) {
+  const t0 = Date.now();
   const rows = importable(imp.payload.items);
   const result = { done: 0, total: rows.length, created: 0, merged: 0, colleague: 0, erased_before: 0, failed: 0, refs: [] };
   const assigned = new Map();
@@ -213,6 +238,13 @@ async function runApply(pool, broker, imp, { now = () => new Date() } = {}) {
     operation_type: "lead_import",
     metadata: { created: result.created, merged: result.merged, colleague: result.colleague, erased_before: result.erased_before, failed: result.failed }
   });
+  await logOperation(pool, {
+    agency_id: broker.agency_id,
+    broker_id: broker.id,
+    operation_type: "lead_import_apply",
+    total_duration_ms: Date.now() - t0,
+    metadata: { total: result.total, created: result.created, merged: result.merged, colleague: result.colleague, erased_before: result.erased_before, failed: result.failed }
+  });
   return result;
 }
 
@@ -241,4 +273,4 @@ function waitForApply(id) {
   return jobs.get(id) || Promise.resolve();
 }
 
-module.exports = { planLeads, savePlan, startApply, waitForApply };
+module.exports = { planLeads, savePlan, updatePlan, startApply, waitForApply };

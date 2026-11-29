@@ -47,6 +47,7 @@ async function brokerActivity(pool, agencyId, { since, until = new Date() }) {
         forward: 0,
         viewings: 0,
         deals: 0,
+        value: 0,
         commission: 0,
         units: 0,
         responseMin: null,
@@ -138,6 +139,21 @@ async function brokerActivity(pool, agencyId, { since, until = new Date() }) {
       )
     ).rows,
     "deals"
+  );
+  // Deal value (EGP): the price of each deal the broker is on, once per deal, over the same deals as the count.
+  put(
+    (
+      await pool.query(
+        `SELECT broker_id, coalesce(sum(price), 0)::bigint AS value
+           FROM (SELECT DISTINCT s.broker_id, d.id, d.price
+                   FROM deals d JOIN deal_splits s ON s.deal_id = d.id AND s.agency_id = d.agency_id
+                  WHERE d.agency_id = $1 AND d.closed_at >= $2 AND d.closed_at < $3 AND d.status <> 'cancelled') x
+          GROUP BY 1`,
+        args
+      )
+    ).rows,
+    "value",
+    "value"
   );
   put(
     (
@@ -291,11 +307,43 @@ async function agencyDashboard(pool, manager, { days = 30, from = null, to = nul
     return acc;
   }, { disconnected: 0, failed: 0 });
   const disciplineSummary = Discipline.summarizeBoard(mode === "solo" ? [] : board);
+  const ccArgs = [agencyId, since.toISOString(), until.toISOString()];
+  const ccScope = scope("last_called_by", ccArgs);
+  const [{ rows: ccAgg }, { rows: ccCallers }] = await Promise.all([
+    pool.query(
+      `SELECT count(*) FILTER (WHERE last_called_at >= $2 AND last_called_at < $3)::int AS worked,
+              count(*) FILTER (WHERE status = 'call_back' AND updated_at >= $2 AND updated_at < $3)::int AS callbacks,
+              count(*) FILTER (WHERE status = 'converted' AND converted_at >= $2 AND converted_at < $3)::int AS converted
+         FROM cold_call_rows WHERE agency_id = $1${ccScope}`,
+      ccArgs
+    ),
+    pool.query(
+      `SELECT b.id, b.name,
+              count(*) FILTER (WHERE r.last_called_at >= $2 AND r.last_called_at < $3)::int AS worked,
+              count(*) FILTER (WHERE r.converted_at >= $2 AND r.converted_at < $3 AND r.converted_by = b.id)::int AS converted
+         FROM brokers b
+         LEFT JOIN cold_call_rows r ON r.agency_id = b.agency_id AND (r.last_called_by = b.id OR r.converted_by = b.id)
+        WHERE b.agency_id = $1 AND b.is_active
+        GROUP BY b.id, b.name
+       HAVING count(*) FILTER (WHERE r.last_called_at >= $2 AND r.last_called_at < $3 OR (r.converted_at >= $2 AND r.converted_at < $3 AND r.converted_by = b.id)) > 0
+        ORDER BY converted DESC, worked DESC, b.name`,
+      [agencyId, since.toISOString(), until.toISOString()]
+    )
+  ]).catch(() => [{ rows: [{ worked: 0, callbacks: 0, converted: 0 }] }, { rows: [] }]);
+  const cc = ccAgg[0] || { worked: 0, callbacks: 0, converted: 0 };
+  const coldCalls = {
+    worked: Number(cc.worked) || 0,
+    callbacks: Number(cc.callbacks) || 0,
+    converted: Number(cc.converted) || 0,
+    conversionPct: cc.worked > 0 ? Math.round((Number(cc.converted) * 100) / Number(cc.worked)) : 0,
+    byCaller: ccCallers
+  };
   return {
     mode,
     reports,
     intake,
     disciplineSummary,
+    coldCalls,
     days: period,
     weekly,
     weeklyRanges,

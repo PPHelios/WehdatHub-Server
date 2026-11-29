@@ -62,7 +62,7 @@ function priceRangeCard({ title, place, prices, budget = null, en, bins = 6, lin
   const buckets = Array.from({ length: bins }, (_, i) => ({ from: Math.round(min + i * step), to: Math.round(min + (i + 1) * step), count: 0 }));
   for (const x of v) buckets[Math.min(bins - 1, Math.floor((x - min) / step))].count += 1;
   const median = v[Math.floor((v.length - 1) / 2)];
-  const b = Number(budget) > 0 ? { value: Number(budget), label: `${pick(en, "ميزانية العميل", "Client budget")} ${(Number(budget) / 1e6).toFixed(1).replace(/\.0$/, "")}${pick(en, "م", "M")}` } : null;
+  const b = Number(budget) > 0 ? { value: Number(budget), label: `${pick(en, "ميزانية الليد", "Client budget")} ${(Number(budget) / 1e6).toFixed(1).replace(/\.0$/, "")}${pick(en, "م", "M")}` } : null;
   return {
     kind: "price_range",
     title,

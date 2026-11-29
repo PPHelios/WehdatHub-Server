@@ -303,3 +303,13 @@ test("manager can filter waiting-over-1h, uncontacted, and overdue leads by team
   expect(uncontacted.body.items.some((x) => x.ref === teamLeadLead.ref)).toBe(true);
   expect(uncontacted.body.items.some((x) => x.ref === outsiderLead.ref)).toBe(false);
 });
+
+test("the app's lead create passes assignTo through for a manager, refuses a non-UUID, and a broker's assignTo is ignored", async () => {
+  const created = await call("admin", "post", "/leads", { phone1: "01088880001", name: "Assigned By App", assignTo: h.BROKERS.colleague.id });
+  expect(created.status).toBe(201);
+  expect(created.body.lead.assigneeId).toBe(h.BROKERS.colleague.id);
+  expect((await call("admin", "post", "/leads", { phone1: "01088880002", name: "Bad Id", assignTo: "not-a-uuid" })).status).toBe(422);
+  const byBroker = await call("broker", "post", "/leads", { phone1: "01088880003", name: "Broker Own", assignTo: h.BROKERS.colleague.id });
+  expect(byBroker.status).toBe(201);
+  expect(byBroker.body.lead.assigneeId).toBe(h.BROKERS.broker.id);
+});

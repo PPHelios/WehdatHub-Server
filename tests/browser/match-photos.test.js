@@ -56,6 +56,7 @@ async function makeZip() {
 
 beforeAll(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "match-photos-"));
+  await makeZip();
   h = await createHarness();
   await h.seedBroker("manager");
   h.AI.respond((c) => (c.operation === "listing_extraction" ? { listing_type: "sale", market: "resale", property_type: "villa", compound: "Hyde Park", area_value: 300, bedrooms: 4, price_value: 25e6 } : null));
@@ -99,7 +100,7 @@ async function openPage(mode = "codes") {
 test("with unit codes: the zip is read in the browser, photos are placed, the tray is filled by hand, then shrunk and sent", async () => {
   for (const code of ["NH-V1", "NH-V2", "NH-V3", "NH-V4"]) await h.insertListing({ code });
   const { ctx, pg, errors, zipUploads } = await openPage();
-  await pg.setInputFiles("[data-cp-file]", await makeZip());
+  await pg.setInputFiles("[data-cp-file]", path.join(dir, "export.zip"));
   await pg.selectOption("[data-cp-range]", "custom");
   await pg.fill("[data-cp-since]", "2026-01-01");
   await pg.click("[data-cp-read]");

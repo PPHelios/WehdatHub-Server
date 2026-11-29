@@ -47,7 +47,7 @@ const lead = (over = {}) => ({
 
 test("no name: 'Client ••5678', never invented", () => {
   expect(Card.displayName(lead(), "en")).toBe("Client ••5678");
-  expect(Card.displayName(lead(), "ar")).toBe("عميل ••5678");
+  expect(Card.displayName(lead(), "ar")).toBe("ليد ••5678");
   expect(Card.displayName(lead({ name: " Sara " }), "en")).toBe("Sara");
   expect(Card.listLine(lead({ name: "Sara" }), "en")).toBe("L-0007 · Sara · 🆕 New");
 });

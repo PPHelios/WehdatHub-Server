@@ -13,11 +13,11 @@ const { normalizeSearch } = require("./searchText");
 const COLUMNS = [
   ["phone2", /^(phone 2|second phone|other phone|mobile 2|phone2|رقم تاني|رقم تان|رقم اخر|تليفون 2|موبايل 2|رقم 2|الرقم التاني)$/],
   ["phone", /^(phone|mobile|phone number|mobile number|whatsapp|tel|telephone|رقم|الرقم|رقم التليفون|التليفون|تليفون|الموبايل|موبايل|رقم الموبايل|واتساب|رقم الواتساب)$/],
-  ["name", /^(name|client|client name|customer|customer name|lead name|full name|الاسم|اسم|اسم العميل|العميل)$/],
+  ["name", /^(name|client|client name|customer|customer name|lead name|full name|الاسم|اسم|اسم العميل|العميل|اسم الليد|الليد)$/],
   ["property_type", /^(property type|unit type|property|نوع العقار|نوع الوحده|العقار)$/],
-  ["kind", /^(type|lead type|client type|kind|type of lead|category|النوع|نوع|نوع العميل|تصنيف العميل)$/],
+  ["kind", /^(type|lead type|client type|kind|type of lead|category|النوع|نوع|نوع العميل|نوع الليد|تصنيف العميل)$/],
   ["listing_type", /^(sale or rent|sale rent|purpose|for|buy or rent|بيع او ايجار|بيع ايجار|شراء او ايجار|الغرض)$/],
-  ["source", /^(source|lead source|channel|المصدر|مصدر|مصدر العميل|جه منين)$/],
+  ["source", /^(source|lead source|channel|المصدر|مصدر|مصدر العميل|مصدر الليد|جه منين)$/],
   // F3: a Meta Leads Center export has "platform" (fb / ig) and "campaign_name": the platform is the source and the
   // campaign goes to the notes.
   ["platform", /^(platform|المنصه)$/],
@@ -92,7 +92,7 @@ function stage(v) {
 
 const BASIS_WORDS = [
   ["consent", /(consent|موافقه|وافق)/],
-  ["existing_client", /(existing|عميل حالي|عميل قديم)/],
+  ["existing_client", /(existing|عميل حالي|ليد حالي|عميل قديم)/],
   ["client_request", /(request|asked|inquiry|طلب|استفسار)/]
 ];
 function lawfulBasis(v) {
@@ -221,7 +221,7 @@ function matchBroker(value, brokers) {
 const WARNING_LABELS = {
   phone_skipped: ["رقم مش مظبوط اتساب", "An invalid number was skipped"],
   too_many_phones: ["أكتر من 3 أرقام، اتاخد أول 3", "More than 3 numbers; the first 3 are kept"],
-  kind: ["نوع العميل مش مفهوم (اتسجل مشتري)", "Unknown lead type (saved as buyer)"],
+  kind: ["نوع الليد مش مفهوم (اتسجل مشتري)", "Unknown lead type (saved as buyer)"],
   stage: ["المرحلة مش مفهومة (اتسجل جديد)", "Unknown stage (saved as new)"],
   lawful_basis: ["الأساس القانوني مش مفهوم (اتاخد اللي اخترته)", "Unknown lawful basis (the one you picked is used)"],
   property_type: ["نوع العقار مش مفهوم", "Unknown property type"],

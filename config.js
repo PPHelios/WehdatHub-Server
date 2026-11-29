@@ -39,6 +39,22 @@ const int = (v, fallback) => {
   return Number.isFinite(n) && v !== "" && v !== undefined ? Math.round(n) : fallback;
 };
 
+/** The Firebase service account for app pushes. `unreadable` is true when a value was set but is not usable (logged once by getConfig). */
+function parseServiceAccount(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return { account: null, unreadable: false };
+  try {
+    const j = JSON.parse(text);
+    if (j && j.project_id && j.client_email && j.private_key) {
+      // Some hosts store the key with its line breaks escaped as \n.
+      return { account: { projectId: j.project_id, clientEmail: j.client_email, privateKey: String(j.private_key).replace(/\\n/g, "\n") }, unreadable: false };
+    }
+  } catch {
+    // Reported as unreadable below.
+  }
+  return { account: null, unreadable: true };
+}
+
 function parsePrices(raw) {
   if (!raw) return { ...DEFAULT_AI_PRICES };
   try {
@@ -73,6 +89,8 @@ function loadConfig(env = process.env) {
     throw new Error("PUBLIC_BASE_URL must be an https:// URL in production");
   }
 
+  const appPushAccount = parseServiceAccount(env.FIREBASE_SERVICE_ACCOUNT);
+
   return {
     isProd,
     port: int(env.PORT, 3000),
@@ -101,7 +119,7 @@ function loadConfig(env = process.env) {
     },
     db: {
       url: env.DATABASE_URL || "",
-      poolMax: int(env.DB_POOL_MAX, 10),
+      poolMax: int(env.DB_POOL_MAX, 20),
       statementTimeoutMs: int(env.DB_STATEMENT_TIMEOUT_MS, 10000),
       ssl:
         env.DATABASE_SSL === "true" ||
@@ -111,7 +129,7 @@ function loadConfig(env = process.env) {
     flyer: {
       // Rendering runs in a worker thread so satori/sharp never block webhook handling.
       worker: env.FLYER_WORKER ? env.FLYER_WORKER !== "false" : env.NODE_ENV !== "test",
-      maxQueue: int(env.FLYER_MAX_QUEUE, 6),
+      maxQueue: int(env.FLYER_MAX_QUEUE, 12),
       timeoutMs: int(env.FLYER_TIMEOUT_MS, 45000)
     },
     // Message credits (1 credit = 1 WhatsApp message the bot sends) and their ceilings.
@@ -129,22 +147,15 @@ function loadConfig(env = process.env) {
     leads: {
       hashKey: env.LEAD_HASH_KEY || (isProd ? "" : "dev-only-lead-hash-key")
     },
+    // The public support address (legal pages); kept here so no route hardcodes the site's host (tests/unit/slug-links.test.js).
+    supportEmail: "support@wehdathub.com",
     webPush: {
       publicKey: env.WEB_PUSH_PUBLIC_KEY || "",
       privateKey: env.WEB_PUSH_PRIVATE_KEY || "",
       subject: env.WEB_PUSH_SUBJECT || "mailto:support@wehdathub.com"
     },
     // Alerts to the mobile app (lib/channels/apppush.js): the Firebase service account JSON (FIREBASE_SERVICE_ACCOUNT). Empty = off.
-    appPush: {
-      serviceAccount: (() => {
-        try {
-          const j = JSON.parse(String(env.FIREBASE_SERVICE_ACCOUNT || ""));
-          return j && j.project_id && j.client_email && j.private_key ? { projectId: j.project_id, clientEmail: j.client_email, privateKey: j.private_key } : null;
-        } catch {
-          return null;
-        }
-      })()
-    },
+    appPush: { serviceAccount: appPushAccount.account, unreadable: appPushAccount.unreadable },
     // Error alerts to the owner (lib/errorReports.js): a Telegram message through the bot, to the owner's chat.
     alerts: {
       telegramToken: env.TELEGRAM_BOT_TOKEN || "",
@@ -189,7 +200,10 @@ function loadConfig(env = process.env) {
 let cached = null;
 /** Process-wide configuration, loaded once. */
 function getConfig() {
-  if (!cached) cached = loadConfig();
+  if (!cached) {
+    cached = loadConfig();
+    if (cached.appPush.unreadable) console.warn("FIREBASE_SERVICE_ACCOUNT is set but unreadable: app push is off");
+  }
   return cached;
 }
 

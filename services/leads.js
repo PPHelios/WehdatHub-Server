@@ -25,8 +25,8 @@ const PAGE = 20;
 const DAY_MS = 24 * 3600 * 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BROKER_COLS = "id, agency_id, name, role, is_active, preferred_lang, phone_number, phone_normalized, notify_prefs, away_until, team_lead_id";
-const LEAD_COLS = "l.*, a.name AS assignee_name, a.avatar_path AS assignee_avatar_path, a.team_lead_id AS assignee_team_lead_id";
-const FROM_LEADS = "FROM leads l LEFT JOIN brokers a ON a.id = l.assigned_broker_id AND a.agency_id = l.agency_id"; // vis:exempt: every use adds Vis.leads("l") to its WHERE
+const LEAD_COLS = "l.*, a.name AS assignee_name, a.avatar_path AS assignee_avatar_path, a.team_lead_id AS assignee_team_lead_id, c.name AS creator_name";
+const FROM_LEADS = "FROM leads l LEFT JOIN brokers a ON a.id = l.assigned_broker_id AND a.agency_id = l.agency_id LEFT JOIN brokers c ON c.id = l.created_by_broker_id AND c.agency_id = l.agency_id"; // vis:exempt: every use adds Vis.leads("l") to its WHERE
 
 // The fields each reversible event changes; undo puts them back.
 const FOLLOW_UP_FIELDS = ["next_follow_up_at", "follow_up_kind", "follow_up_listing_id", "follow_up_note", "follow_up_status", "follow_up_reminded_at"];
@@ -130,7 +130,7 @@ async function sendCard(pool, actor, lead, assigneeId, now) {
   await Notifications.notifyBroker(pool, b, {
     kind: "assignment",
     dedupeKey: `lead_assigned:${lead.id}:${b.id}:${lead.version}`,
-    title: L(b, `🧑‍💼 عميل جديد ليك: ${Card.displayName(lead, "ar")} · ${Card.refLabel(lead.ref)}`, `🧑‍💼 New lead for you: ${Card.displayName(lead, "en")} · ${Card.refLabel(lead.ref)}`),
+    title: L(b, `🧑‍💼 ليد جديد ليك: ${Card.displayName(lead, "ar")} · ${Card.refLabel(lead.ref)}`, `🧑‍💼 New lead for you: ${Card.displayName(lead, "en")} · ${Card.refLabel(lead.ref)}`),
     body: Card.card(lead, { lang: en(b) ? "en" : "ar" }),
     url: leadUrl(lead),
     leadId: lead.id,
@@ -139,8 +139,27 @@ async function sendCard(pool, actor, lead, assigneeId, now) {
   return [{ broker_id: b.id, kind: "assignment" }];
 }
 
+/** A team lead (or broker) sent a lead back to the pool: every manager (owner included) hears it, the actor does not. */
+async function alertManagersReturned(pool, actor, lead, now) {
+  const out = [];
+  const ref = Card.refLabel(lead.ref);
+  for (const m of await Notifications.managersOf(pool, actor.agency_id)) {
+    await Notifications.notifyBroker(pool, m, {
+      kind: "assignment",
+      dedupeKey: `lead_returned:${lead.id}:${m.id}:${lead.version}`,
+      title: L(m, `↩️ ليد رجع من ${actor.name}: ${Card.displayName(lead, "ar")} · ${ref}`, `↩️ Lead sent back by ${actor.name}: ${Card.displayName(lead, "en")} · ${ref}`),
+      body: Card.card(lead, { lang: en(m) ? "en" : "ar" }),
+      url: leadUrl(lead),
+      leadId: lead.id,
+      now
+    });
+    out.push({ broker_id: m.id, kind: "assignment" });
+  }
+  return out;
+}
+
 /* ---------------------------------------------------------------------- */
-/* Capture                                                                 */
+/* Capture                                                               */
 /* ---------------------------------------------------------------------- */
 
 /**
@@ -152,7 +171,8 @@ async function sendCard(pool, actor, lead, assigneeId, now) {
  *   claimed: a broker re-captured an unassigned lead, which is now theirs.
  *   colleague: the number is a colleague's lead; it is not returned, its broker is not messaged, the managers are.
  */
-async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = false } = {}) {
+async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = false, routedBroker = null, client: txClient = null, allowAssign = false, treatAssignedColleagueAsColleague = false } = {}) {
+  const db = txClient || pool;
   const parsed = normalizePhones(input.phones ?? input.phone);
   if (parsed.error) return { outcome: "invalid", error: parsed.error, notified: [] };
   const kind = input.kind || "buyer";
@@ -166,24 +186,27 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
   const lostReason = stage === "lost" ? cleanText(input.lostReason, 200) || "—" : null;
   if (Stages.stageError(stage, lostReason)) return { outcome: "invalid", error: "stage", notified: [] };
   const manager = Authz.isManager(actor);
-  const workspace = await require("../lib/workspace").stateOf(pool, actor.agency_id, { role: actor.role });
+  const workspace = await require("../lib/workspace").stateOf(db, actor.agency_id, { role: actor.role });
   const personal = Authz.isAgencyOwner(actor) && workspace.mode === "solo";
-  const assignee = manager ? input.assignTo || (personal ? actor.id : null) : actor.id;
+  const canPickAssignee = manager || allowAssign;
+  const assignee = canPickAssignee
+    ? (input.assignTo !== undefined ? input.assignTo : (personal ? actor.id : null))
+    : actor.id;
   if (assignee && assignee !== actor.id) {
-    const b = await brokerById(pool, actor.agency_id, assignee);
+    const b = await brokerById(db, actor.agency_id, assignee);
     if (!b || !b.is_active) return { outcome: "invalid", error: "assignee", notified: [] };
     if (Rules.awayNow(b, now)) return { outcome: "invalid", error: "assignee_away", notified: [] };
   }
   // R3: a lead someone else gives a broker must be contacted in time (when the agency's rule is on).
-  const due = assignee && assignee !== actor.id && stage === "new" ? await LeadRules.deadlineFor(pool, actor.agency_id, now) : null;
+  const due = assignee && assignee !== actor.id && stage === "new" ? await LeadRules.deadlineFor(db, actor.agency_id, now) : null;
 
   const hashes = parsed.phones.map(phoneHash);
   if (!input.allowErased) {
-    const erased = await pool.query("SELECT 1 FROM lead_erasures WHERE agency_id = $1 AND phone_hash = ANY($2::text[]) LIMIT 1", [actor.agency_id, hashes]);
+    const erased = await db.query("SELECT 1 FROM lead_erasures WHERE agency_id = $1 AND phone_hash = ANY($2::text[]) LIMIT 1", [actor.agency_id, hashes]);
     if (erased.rows.length) return { outcome: "erased_before", notified: [] };
   }
 
-  const res = await withTransaction(pool, async (client) => {
+  const runInTx = async (client) => {
     // One capture at a time per agency, so two brokers adding the same number can't both create it.
     await client.query("SELECT pg_advisory_xact_lock(hashtext('leads'), hashtext($1))", [actor.agency_id]);
     if (input.allowErased) await client.query("DELETE FROM lead_erasures WHERE agency_id = $1 AND phone_hash = ANY($2::text[])", [actor.agency_id, hashes]);
@@ -194,11 +217,25 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
     const existing = found.rows[0];
 
     if (existing) {
-      const claim = !existing.assigned_broker_id && !manager && (!workspace.teamWorkflowConfigured || workspace.teamStyle === "shared");
-      if (!claim && !Authz.canViewLead(actor, existing)) {
+      if (treatAssignedColleagueAsColleague && existing.assigned_broker_id && existing.assigned_broker_id !== actor.id) {
         await addEvent(client, existing, actor.id, "inquiry", { colleague: true }, now);
         return { outcome: "colleague", lead: existing };
       }
+      const routeUnassigned = !existing.assigned_broker_id && allowAssign;
+      const claim = !existing.assigned_broker_id && !manager && (!workspace.teamWorkflowConfigured || workspace.teamStyle === "shared");
+      if (!routeUnassigned && !claim && !Authz.canViewLead(actor, existing)) {
+        await addEvent(client, existing, actor.id, "inquiry", { colleague: true }, now);
+        return { outcome: "colleague", lead: existing };
+      }
+      const nextAssignee = routeUnassigned
+        ? (assignee || null)
+        : claim
+          ? actor.id
+          : existing.assigned_broker_id;
+      const becameAssigned = Boolean(!existing.assigned_broker_id && nextAssignee);
+      const claimDue = becameAssigned && nextAssignee !== actor.id && existing.stage === "new"
+        ? await LeadRules.deadlineFor(client, actor.agency_id, now)
+        : existing.response_due_at;
       // Numbers not on this lead (and not on another lead) are added, up to three.
       const fresh = parsed.phones.filter((p) => !existing.phones.includes(p));
       const taken = fresh.length
@@ -209,14 +246,23 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
         `UPDATE leads SET phones = phones || $3::text[], name = COALESCE(name, $4), assigned_broker_id = $5,
                 source = COALESCE(source, $7), notes = COALESCE(notes, $8),
                 assigned_at = CASE WHEN $9 THEN $6 ELSE assigned_at END,
+                response_due_at = COALESCE(response_due_at, $10),
                 last_activity_at = $6, updated_at = $6, version = version + 1
           WHERE id = $1 AND agency_id = $2 RETURNING *`,
-        [existing.id, actor.agency_id, added, cleanText(input.name, NAME_MAX), claim ? actor.id : existing.assigned_broker_id, now.toISOString(), cleanText(input.source, 60), cleanText(input.notes, NOTE_MAX), claim]
+        [existing.id, actor.agency_id, added, cleanText(input.name, NAME_MAX), nextAssignee, now.toISOString(), cleanText(input.source, 60), cleanText(input.notes, NOTE_MAX), becameAssigned, claimDue ? new Date(claimDue).toISOString() : null]
       );
       await addEvent(client, existing, actor.id, "inquiry", { source: cleanText(input.source, 60) }, now);
       if (added.length) await addEvent(client, existing, actor.id, "merged", { added: added.length }, now);
-      if (claim) await addEvent(client, existing, actor.id, "assigned", { from: null, to: actor.id, to_name: actor.name || null }, now);
-      return { outcome: "merged", lead: rows[0], claimed: claim };
+      if (becameAssigned) {
+        const toName = routedBroker && routedBroker.id === nextAssignee ? routedBroker.name : (nextAssignee === actor.id ? actor.name || null : null);
+        await addEvent(client, existing, actor.id, "assigned", {
+          from: null,
+          to: nextAssignee,
+          to_name: toName,
+          ...(routedBroker && routedBroker.id === nextAssignee ? { routing_reason: routedBroker.routing_reason, open_leads: routedBroker.open_leads } : {})
+        }, now);
+      }
+      return { outcome: "merged", lead: rows[0], claimed: becameAssigned };
     }
 
     const seq = await client.query("UPDATE agencies SET lead_ref_seq = GREATEST(lead_ref_seq, COALESCE((SELECT max(ref) FROM leads WHERE agency_id = $1 /* vis:exempt */), 0)) + 1 WHERE id = $1 RETURNING lead_ref_seq", [actor.agency_id]);
@@ -249,18 +295,24 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
     );
     if (assignee && assignee !== actor.id) await client.query("UPDATE brokers SET last_lead_at = $2 WHERE id = $1", [assignee, now.toISOString()]);
     await addEvent(client, rows[0], actor.id, "created", { source: cleanText(input.source, 60), assigned_to: assignee }, now);
+    if (routedBroker && routedBroker.id === assignee) {
+      await addEvent(client, rows[0], actor.id, "assigned", {
+        from: null, to: assignee, to_name: routedBroker.name, routing_reason: routedBroker.routing_reason, open_leads: routedBroker.open_leads
+      }, now);
+    }
     return { outcome: "created", lead: rows[0] };
-  });
+  };
+  const res = txClient ? await runInTx(txClient) : await withTransaction(pool, runInTx);
 
   const { lead } = res;
   const ref = Card.refLabel(lead.ref);
   let notified = [];
-  if (quiet) return res.outcome === "colleague" ? { outcome: "colleague", lead: { id: lead.id, ref: lead.ref }, notified } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), notified };
+  if (quiet || txClient) return res.outcome === "colleague" ? { outcome: "colleague", lead: { id: lead.id, ref: lead.ref, assigned_broker_id: lead.assigned_broker_id }, notified } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), notified };
   if (res.outcome === "created" || res.claimed) {
     const assigneeName = assignee && assignee !== actor.id ? (await brokerById(pool, actor.agency_id, assignee))?.name : null;
     notified = await alertManagers(pool, actor, {
       dedupeKey: `lead_new:${lead.id}`,
-      title: (m) => L(m, `🆕 عميل جديد: ${Card.displayName(lead, "ar")} · ${ref}`, `🆕 New lead: ${Card.displayName(lead, "en")} · ${ref}`),
+      title: (m) => L(m, `🆕 ليد جديد: ${Card.displayName(lead, "ar")} · ${ref}`, `🆕 New lead: ${Card.displayName(lead, "en")} · ${ref}`),
       body: (m) =>
         [L(m, `سجّله: ${actor.name || "—"}`, `Added by: ${actor.name || "—"}`), assigneeName ? L(m, `اتسلم لـ: ${assigneeName}`, `Assigned to: ${assigneeName}`) : lead.assigned_broker_id ? "" : L(m, "مش متسلم لحد لسه", "Not assigned yet")]
           .filter(Boolean)
@@ -274,7 +326,7 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
     const owner = await brokerById(pool, actor.agency_id, lead.assigned_broker_id);
     notified = await alertManagers(pool, actor, {
       dedupeKey: `lead_dup:${lead.id}:${actor.id}:${now.toISOString().slice(0, 10)}`,
-      title: (m) => L(m, `👥 عميل متسجل مع زميل: ${ref}`, `👥 Lead already with a colleague: ${ref}`),
+      title: (m) => L(m, `👥 ليد متسجل مع زميل: ${ref}`, `👥 Lead already with a colleague: ${ref}`),
       body: (m) =>
         L(
           m,
@@ -287,6 +339,11 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
     });
   }
   await logOperation(pool, { agency_id: actor.agency_id, broker_id: actor.id, operation_type: "lead_capture", metadata: { outcome: res.outcome, ref } });
+  try {
+    if (res.outcome === "created" || res.outcome === "merged") {
+      require("../lib/liveEvents").publish(pool, { agencyId: actor.agency_id, topic: "lead", id: lead.id }).catch(() => {});
+    }
+  } catch {}
   return res.outcome === "colleague" ? { outcome: "colleague", notified } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), notified };
 }
 
@@ -468,6 +525,7 @@ async function assignLead(pool, actor, key, toBrokerId, { version = null, now = 
   );
   if (r.ok && target && target.id !== actor.id) await pool.query("UPDATE brokers SET last_lead_at = $2 WHERE id = $1", [target.id, now.toISOString()]);
   if (r.ok) r.notified = await sendCard(pool, actor, r.lead, target?.id, now);
+  if (r.ok && !target && !Authz.isManager(actor)) r.notified = r.notified.concat(await alertManagersReturned(pool, actor, r.lead, now));
   return r;
 }
 
@@ -589,6 +647,7 @@ async function openFlags(pool, actor) {
   const { rows } = await pool.query(
     `SELECT ${LEAD_COLS}, r.id AS request_id, r.note AS request_note, r.to_role, r.created_at AS requested_at, f.name AS flagged_by_name
        FROM lead_requests r JOIN leads l ON l.id = r.lead_id LEFT JOIN brokers a ON a.id = l.assigned_broker_id AND a.agency_id = l.agency_id
+       LEFT JOIN brokers c ON c.id = l.created_by_broker_id AND c.agency_id = l.agency_id
        LEFT JOIN brokers f ON f.id = r.broker_id
       WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND r.handled_at IS NULL AND r.to_role = ANY($2::text[])
       ORDER BY r.created_at, l.ref`,
@@ -829,6 +888,10 @@ function searchWhere(f, where, add, now, slaOn = false) {
   if (f.queue === "waiting-over-1h") {
     add("l.assigned_broker_id IS NOT NULL AND l.stage = 'new' AND l.last_contact_at IS NULL AND l.created_at < ?", new Date(now.getTime() - 3_600_000).toISOString());
   }
+  // The other side of waiting-over-1h: assigned new leads under an hour old (the home's agency "new leads" card).
+  if (f.queue === "new-under-1h") {
+    add("l.assigned_broker_id IS NOT NULL AND l.stage = 'new' AND l.last_contact_at IS NULL AND l.created_at >= ?", new Date(now.getTime() - 3_600_000).toISOString());
+  }
   if (f.queue === "late-response") add("l.stage = 'new' AND l.last_contact_at IS NULL AND l.response_due_at <= ?", now.toISOString());
   if (f.queue === "viewings-tomorrow") {
     add("l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing' AND l.next_follow_up_at >= ?", Stages.cairoDayAt(now, 1, 0).toISOString());
@@ -875,6 +938,25 @@ async function slaOn(pool, actor, f) {
 }
 
 /**
+ * One lead queue's count and its split by broker: the same filters as listLeads (scope, tab, search), grouped by the
+ * assigned broker. Unassigned leads count in `total` only.
+ * @returns {Promise<{ total: number, byBroker: Array<{ id, name, count }> }>} byBroker: count > 0, most first, then by name
+ */
+async function queueByBroker(pool, actor, f, { now = new Date() } = {}) {
+  const { where, args, add } = scopeWhere(actor, await LeadScope.open(pool, actor), f);
+  tabWhere(f, now, where, add);
+  searchWhere(f, where, add, now, false);
+  const { rows } = await pool.query(
+    `SELECT l.assigned_broker_id AS id, a.name, count(*)::int AS count ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")}
+      GROUP BY l.assigned_broker_id, a.name`,
+    args
+  );
+  const byBroker = rows.filter((r) => r.id && r.count > 0).sort((x, y) => y.count - x.count || String(x.name).localeCompare(String(y.name)))
+    .map((r) => ({ id: r.id, name: r.name, count: r.count }));
+  return { total: rows.reduce((n, r) => n + r.count, 0), byBroker };
+}
+
+/**
  * The number on every tab in one statement: the same filters as listLeads({ countOnly }) per tab.
  * @param {Object} f - { q, brokerId }
  * @param {Object} tabs - { [tab]: tab filter ({ stage, dueToday, overdue, noNextStep }) }
@@ -882,6 +964,9 @@ async function slaOn(pool, actor, f) {
  */
 async function countTabs(pool, actor, f, tabs, { now = new Date() } = {}) {
   const { where, args, add } = scopeWhere(actor, await LeadScope.open(pool, actor), f);
+  if (f.kind && Stages.KINDS.includes(f.kind)) add("l.kind = ?", f.kind);
+  if (f.source) add("l.source = ?", String(f.source));
+  if (f.createdBy && UUID.test(String(f.createdBy))) add("l.created_by_broker_id = ?", String(f.createdBy));
   searchWhere(f, where, add, now, await slaOn(pool, actor, f));
   const names = Object.keys(tabs);
   const cols = names.map((t, i) => {
@@ -901,6 +986,7 @@ async function listLeads(pool, actor, f = {}, { now = new Date() } = {}) {
   const { where, args, add } = scopeWhere(actor, await LeadScope.open(pool, actor), f);
   if (f.kind && Stages.KINDS.includes(f.kind)) add("l.kind = ?", f.kind);
   if (f.source) add("l.source = ?", String(f.source));
+  if (f.createdBy && UUID.test(String(f.createdBy))) add("l.created_by_broker_id = ?", String(f.createdBy));
   if (f.private && Authz.isAgencyOwner(actor)) where.push("l.is_private");
   tabWhere(f, now, where, add);
   searchWhere(f, where, add, now, await slaOn(pool, actor, f));
@@ -911,8 +997,11 @@ async function listLeads(pool, actor, f = {}, { now = new Date() } = {}) {
   }
   const limit = Math.min(Math.max(parseInt(f.limit, 10) || PAGE, 1), 100);
   const offset = Math.max(parseInt(f.offset, 10) || 0, 0);
+  const order = f.oldestFirst
+    ? (f.queue === "overdue" ? "l.next_follow_up_at, l.ref" : "l.created_at, l.ref")
+    : "l.last_activity_at DESC, l.ref DESC";
   const { rows } = await pool.query(
-    `SELECT ${LEAD_COLS} ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")} ORDER BY l.last_activity_at DESC, l.ref DESC LIMIT ${limit + 1} OFFSET ${offset}`,
+    `SELECT ${LEAD_COLS} ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")} ORDER BY ${order} LIMIT ${limit + 1} OFFSET ${offset}`,
     args
   );
   const total = (await pool.query(`SELECT count(*)::int AS n ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")}`, args)).rows[0].n;
@@ -1063,7 +1152,7 @@ async function releaseBrokerLeads(pool, agencyId, brokerId, { actorId = null, no
       await Notifications.notifyBroker(pool, m, {
         kind: "manager_alert",
         dedupeKey: `leads_released:${brokerId}:${now.toISOString()}`,
-        title: L(m, `🧑‍💼 ${released} عميل محتاجين يتسلموا`, `🧑‍💼 ${released} lead(s) to reassign`),
+        title: L(m, `🧑‍💼 ${released} ليد محتاجين يتسلموا`, `🧑‍💼 ${released} lead(s) to reassign`),
         body: L(m, `كانوا مع ${gone?.name || "—"} (اتوقف حسابه).`, `They were with ${gone?.name || "—"} (deactivated).`),
         url: "/app/leads?broker=none",
         now
@@ -1136,7 +1225,7 @@ async function nudgeLead(pool, actor, refOrId, { now = new Date() } = {}) {
     kind: "follow_up",
     dedupeKey: `lead_nudge:${lead.id}:${Math.floor(now.getTime() / 60000)}`,
     title: en ? `🔔 Update requested on ${who}` : `🔔 مطلوب تحديث بخصوص ${who}`,
-    body: en ? `${actorName} asked for a quick status update.` : `${actorName} بيسألك على آخر تحديث للعميل.`,
+    body: en ? `${actorName} asked for a quick status update.` : `${actorName} بيسألك على آخر تحديث لليد.`,
     url: `/app/leads/${ref}`,
     leadId: lead.id,
     buttons: [
@@ -1175,7 +1264,7 @@ async function nudgeBroker(pool, actor, brokerId, { now = new Date() } = {}) {
   const outcome = await Notifications.notifyBroker(pool, target, {
     kind: "follow_up",
     dedupeKey: `broker_nudge:${target.id}:${Math.floor(now.getTime() / 60000)}`,
-    title: en ? "🔔 Your leads need attention" : "🔔 عملاءك محتاجين اهتمام",
+    title: en ? "🔔 Your leads need attention" : "🔔 الليدز بتوعك محتاجين اهتمام",
     body: en
       ? `${actorName} asks you to catch up: ${waiting} waiting for a first reply, ${overdue} overdue follow-ups, ${noNext} with no next step.`
       : `${actorName} بيطلب منك تلحقهم: ${waiting} مستنيين أول رد، ${overdue} متابعات متأخرة، ${noNext} من غير خطوة جاية.`,
@@ -1184,6 +1273,22 @@ async function nudgeBroker(pool, actor, brokerId, { now = new Date() } = {}) {
   });
   logOperation(pool, { agency_id: actor.agency_id, broker_id: actor.id, operation_type: "broker_nudge", status: "success", metadata: { target_broker_id: target.id, waiting, overdue, no_next_step: noNext } });
   return { ok: true, delivered: Boolean(outcome) };
+}
+
+/** Distinct lead sources for filter dropdowns (built-in + intake + cold call sheets). */
+async function distinctSources(pool, agencyId) {
+  const builtIn = Stages.SOURCES.map(([enName]) => enName);
+  const [intakeSources, sheetSources] = await Promise.all([
+    require("./leadIntake").sourcesFor(pool, agencyId).catch(() => []),
+    pool.query("SELECT DISTINCT source_label FROM cold_call_sheets WHERE agency_id = $1 AND source_label IS NOT NULL ORDER BY source_label", [agencyId]).then((r) => r.rows.map((x) => x.source_label)).catch(() => [])
+  ]);
+  return [...new Set([...builtIn, ...intakeSources, ...sheetSources].filter(Boolean))];
+}
+
+/** Active agency members who can be selected in the "Added by" filter. */
+async function creatorsFor(pool, agencyId) {
+  const { rows } = await pool.query("SELECT id, name, role FROM brokers WHERE agency_id = $1 AND is_active ORDER BY name, id", [agencyId]);
+  return rows;
 }
 
 module.exports = {
@@ -1225,6 +1330,9 @@ module.exports = {
   findByPhone,
   listLeads,
   countTabs,
+  queueByBroker,
+  distinctSources,
+  creatorsFor,
   timeline,
   releaseBrokerLeads
 };

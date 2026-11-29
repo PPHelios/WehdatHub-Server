@@ -44,7 +44,7 @@ test("a lead reference attaches the lead and its number; the lead is visible onl
   const other = await signIn(h, "colleague");
   const bad = await other.agent.post("/app/units/RC-2/share").type("form").send({ _csrf: other.csrf, lang: "en", to: `L-${String(lead.ref).padStart(4, "0")}` });
   expect(bad.status).toBe(400);
-  expect(bad.text).toMatch(/No lead with that reference|العميل ده مش موجود/);
+  expect(bad.text).toMatch(/No lead with that reference|الليد ده مش موجود/);
 });
 
 test("invalid text is refused; an empty recipient is allowed (no recipient)", async () => {

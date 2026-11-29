@@ -138,6 +138,13 @@ async function eraseInTx(client, agencyId, lead, { byBrokerId = null, now = new 
     [agencyId, label, lead.name || null]
   );
   await client.query("DELETE FROM broker_sessions WHERE strpos(session_data::text, $1) > 0", [lead.id]);
+  const phones = (lead.phones && lead.phones.length ? lead.phones : [lead.phone_e164]).filter(Boolean);
+  if (phones.length) {
+    await client.query(
+      "DELETE FROM cold_call_rows WHERE agency_id = $1 AND (phone_e164 = ANY($2::text[]) OR phone2_e164 = ANY($2::text[]))",
+      [agencyId, phones]
+    );
+  }
   await client.query("DELETE FROM leads WHERE " + Vis.allLeads() + " AND id = $1 AND agency_id = $2", [lead.id, agencyId]);
 }
 
@@ -186,8 +193,8 @@ async function retentionSweep(pool, { now = new Date(), batch = BATCH } = {}) {
       const r = await Notifications.notifyBroker(pool, m, {
         kind: "manager_alert",
         dedupeKey: `retention:${day}`,
-        title: en ? `🔒 ${n} clients will be erased within 30 days (no activity for 18 months)` : `🔒 ${n} عميل هيتمسحوا خلال 30 يوم (مفيش نشاط من 18 شهر)`,
-        body: en ? "Any activity (a call, a note, a follow-up) keeps a client." : "أي نشاط (مكالمة، ملاحظة، متابعة) بيحافظ على العميل.",
+        title: en ? `🔒 ${n} clients will be erased within 30 days (no activity for 18 months)` : `🔒 ${n} ليد هيتمسحوا خلال 30 يوم (مفيش نشاط من 18 شهر)`,
+        body: en ? "Any activity (a call, a note, a follow-up) keeps a client." : "أي نشاط (مكالمة، ملاحظة، متابعة) بيحافظ على الليد.",
         url: "/app/leads?tab=all",
         now
       });
@@ -227,4 +234,4 @@ const privacyJob = () => ({
   })
 });
 
-module.exports = { RETENTION_MONTHS, exportLead, eraseLead, retentionSweep, purgeInboundPayloads, privacyJob };
+module.exports = { RETENTION_MONTHS, exportLead, eraseLead, eraseInTx, retentionSweep, purgeInboundPayloads, privacyJob };

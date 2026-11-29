@@ -97,13 +97,13 @@ function isBarePhone(text) {
 
 const clean = (text) => Phone.toAsciiDigits(String(text || "").replace(/[‎‏‪-‮]/g, "")).trim();
 
-/** «ليد» / «عميل جديد» / lead / new lead, alone or followed by the client's details. → { rest } */
+/** «ليد» / «ليد جديد» / lead / new lead, alone or followed by the client's details. → { rest } */
 function matchLeadCommand(text) {
-  const m = clean(text).match(/^(?:ليد|عميل جديد[ةه]?|lead|new lead|new client)(?:\s*[:\-–]\s*|\s+|$)([\s\S]*)$/i);
+  const m = clean(text).match(/^(?:ليد(?: جديد[ةه]?)?|عميل جديد[ةه]?|lead|new lead|new client)(?:\s*[:\-–]\s*|\s+|$)([\s\S]*)$/i);
   return m ? { rest: m[1].trim() } : null;
 }
 
-const matchMyLeads = (text) => /^(?:عملائي|عملاءي|العملاء|my leads|my clients|leads)$/i.test(clean(text));
+const matchMyLeads = (text) => /^(?:عملائي|عملاءي|العملاء|ليدز|الليدز|ليداتي|my leads|my clients|leads)$/i.test(clean(text));
 const matchFollowUps = (text) => /^(?:متابعات|المتابعات|متابعاتي|followups|follow-ups|follow ups)$/i.test(clean(text));
 
 /** «حول L-0042 لـ سارة» / "assign L-0042 to Sara" → { ref, name } */
@@ -213,7 +213,7 @@ const PORTALS = [
   [/instagram|انستجرام|إنستجرام/i, "Instagram"],
   [/facebook|فيسبوك|فيس بوك/i, "Facebook"]
 ];
-const ENQUIRY = /(new\s+(?:enquiry|inquiry|lead)|enquirer|inquirer|lead details|عميل جديد|استفسار جديد|طلب جديد|تفاصيل العميل)/i;
+const ENQUIRY = /(new\s+(?:enquiry|inquiry|lead)|enquirer|inquirer|lead details|عميل جديد|ليد جديد|استفسار جديد|طلب جديد|تفاصيل العميل|تفاصيل الليد)/i;
 
 /**
  * A message laid out as "Label: value" lines, read through the same header names the lead spreadsheet import knows
@@ -250,7 +250,7 @@ function looksLikePortalLead(raw) {
   return Boolean(f && (f.name || f.phones.length) && (f.portal || f.enquiry || f.source) && !UNIT_CODE.test(String(raw || "")));
 }
 
-const NAME_CUE =/(?:اسمه|اسمها|اسم العميل|الاسم|العميل|name|client)\s*[:\-]?\s*(\p{L}[\p{L}‌]*(?: \p{L}[\p{L}‌]*){0,2})/iu;
+const NAME_CUE =/(?:اسمه|اسمها|اسم العميل|اسم الليد|الاسم|العميل|الليد|name|client)\s*[:\-]?\s*(\p{L}[\p{L}‌]*(?: \p{L}[\p{L}‌]*){0,2})/iu;
 const NAME_STOP = new Set(["عايز", "عايزه", "عايزة", "محتاج", "محتاجه", "يدور", "بيدور", "عاوز", "عاوزه", "شقه", "شقة", "فيلا", "في", "على", "من", "ده", "دى", "دي", "for", "wants", "looking", "needs", "is"]);
 
 /**

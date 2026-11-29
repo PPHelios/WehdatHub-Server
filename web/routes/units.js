@@ -67,7 +67,7 @@ function section(node, open = false) {
 async function wantedSection(pool, broker, listing, lang, csrf) {
   const w = await LeadRequests.whoWants(pool, broker, listing);
   if (!w.total) return "";
-  return html`<section class="card" id="wanted"><h2>🔥 ${L(lang, `${w.total} عملاء عايزين الوحدة دي`, `${w.total} clients want this unit`)}</h2>
+  return html`<section class="card" id="wanted"><h2>🔥 ${L(lang, `${w.total} ليد عايزين الوحدة دي`, `${w.total} clients want this unit`)}</h2>
   <ul>${w.leads.map(
     (l) => html`<li data-lead="${Card.refLabel(l.ref)}"><a href="/app/leads/${Card.refLabel(l.ref)}">${Card.refLabel(l.ref)} · ${Card.displayName(l, lang)}</a>
     <form method="post" action="/app/leads/${Card.refLabel(l.ref)}/send" class="inline" target="_blank"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="code" value="${listing.code}"><button type="submit" class="link">💬 ${L(lang, "ابعت للعميل", "Send to client")}</button></form></li>`
@@ -111,7 +111,7 @@ function leaseActions(listing, lease, lang, csrf, contacts) {
 /** N4: the lease card on a rent unit (who may edit it). */
 function leaseSection(listing, lease, lang, csrf, notice, tenants = [], contacts = { tenant: null, owner: null }, prefill = {}) {
   const end = lease ? LeaseRules.ymd(LeaseRules.endDate(lease)) : null;
-  const notes = { saved: L(lang, "✅ الإيجار اتحفظ.", "✅ Lease saved."), removed: L(lang, "الإيجار اتمسح.", "Lease removed."), bad_start_date: L(lang, "اختار تاريخ بداية.", "Choose a start date."), bad_months: L(lang, "المدة بالشهور من 1 لـ 120.", "Length in months, 1 to 120."), bad_rent: L(lang, "الإيجار مش مفهوم.", "The rent isn't valid."), bad_increase_pct: L(lang, "الزيادة من 0 لـ 100%.", "Increase from 0 to 100%."), bad_not_rent: L(lang, "الوحدة دي مش إيجار.", "This unit isn't for rent."), bad_bad_tenant: L(lang, "رقم العميل (L-…) مش موجود.", "That lead reference (L-…) doesn't exist.") };
+  const notes = { saved: L(lang, "✅ الإيجار اتحفظ.", "✅ Lease saved."), removed: L(lang, "الإيجار اتمسح.", "Lease removed."), bad_start_date: L(lang, "اختار تاريخ بداية.", "Choose a start date."), bad_months: L(lang, "المدة بالشهور من 1 لـ 120.", "Length in months, 1 to 120."), bad_rent: L(lang, "الإيجار مش مفهوم.", "The rent isn't valid."), bad_increase_pct: L(lang, "الزيادة من 0 لـ 100%.", "Increase from 0 to 100%."), bad_not_rent: L(lang, "الوحدة دي مش إيجار.", "This unit isn't for rent."), bad_bad_tenant: L(lang, "رقم الليد (L-…) مش موجود.", "That lead reference (L-…) doesn't exist.") };
   return html`<section class="card stack" id="lease" data-lease="${lease ? "yes" : "no"}">
   <h2>🔑 ${L(lang, "عقد الإيجار والتذكير بالتجديد", "Lease and renewal reminders")}</h2>
   ${notice && notes[notice] ? html`<p class="notice" data-lease-notice="${notice}">${notes[notice]}</p>` : ""}
@@ -120,7 +120,7 @@ function leaseSection(listing, lease, lang, csrf, notice, tenants = [], contacts
   ${lease ? leaseActions(listing, lease, lang, csrf, contacts) : ""}
   <form method="post" action="/app/units/${encodeURIComponent(listing.code)}/lease" class="grid">
     <input type="hidden" name="_csrf" value="${csrf}">
-    <label>${L(lang, "المستأجر: رقم العميل (L-0042) أو الاسم (اختياري)", "Tenant: lead ref (L-0042) or name (optional)")}<input name="tenant_name" maxlength="120" list="tenant-leads" autocomplete="off" value="${lease?.tenant_name || prefill.tenant || ""}"></label>
+    <label>${L(lang, "المستأجر: رقم الليد (L-0042) أو الاسم (اختياري)", "Tenant: lead ref (L-0042) or name (optional)")}<input name="tenant_name" maxlength="120" list="tenant-leads" autocomplete="off" value="${lease?.tenant_name || prefill.tenant || ""}"></label>
     <datalist id="tenant-leads">${tenants.map((t) => html`<option value="${t.label}"></option>`)}</datalist>
     <label>${L(lang, "بداية العقد", "Lease start")}<input type="date" name="start_date" required value="${lease ? LeaseRules.ymd(lease.start_date) : prefill.start || Stages.cairoDay()}"></label>
     <label>${L(lang, "المدة (شهور)", "Length (months)")}<input type="number" name="months" min="1" max="120" required value="${lease?.months || 12}"></label>
@@ -364,7 +364,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
     const linkLang = req.body.lang === "en" ? "en" : "ar";
     const recipient = await Recipients.resolveRecipient(pool, broker, req.body.to);
     if (recipient.error) {
-      const msg = recipient.error === "lead_not_found" ? L(lang, "العميل ده مش موجود عندك.", "No lead with that reference.") : L(lang, "رقم مش مظبوط (01xxxxxxxxx أو L-0042).", "That number isn't valid (01xxxxxxxxx or L-0042).");
+      const msg = recipient.error === "lead_not_found" ? L(lang, "الليد ده مش موجود عندك.", "No lead with that reference.") : L(lang, "رقم مش مظبوط (01xxxxxxxxx أو L-0042).", "That number isn't valid (01xxxxxxxxx or L-0042).");
       return page(req, res, { title: listing.code, nav: "units", body: html`<h1>${listing.code}</h1><p class="card notice bad" role="alert">❌ ${msg}</p>${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}` }, 400);
     }
     const fresh = await Share.createShareLink(pool, broker, listing, { channel: "web", lang: linkLang, recipient, source: "web", note: String(req.body.note || "").trim() || null });
@@ -419,13 +419,16 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
     const messageLang = req.cookies.aq_client_lang === "en" || req.cookies.aq_client_lang === "ar" ? req.cookies.aq_client_lang : lang;
     const text = Describe.clientCopy(listing, broker, { lang: messageLang });
     const copies = { ar: Describe.clientCopy(listing, broker, { lang: "ar" }), en: Describe.clientCopy(listing, broker, { lang: "en" }) };
+    const hasLogo = Boolean((await pool.query("SELECT logo_url FROM agencies WHERE id = $1", [listing.agency_id])).rows[0]?.logo_url);
+    const plainSrc = (i) => `/app/units/${code}/photos/${i.id}`;
     return page(req, res, {
       title: listing.code,
       nav: "units",
       body: html`<h1>📤 ${L(lang, `صور ${listing.code} للعميل`, `${listing.code} photos for a client`)}</h1>
 <section class="card stack" id="share-media" data-share-text="${text}">
   ${images.length
-    ? html`<div class="photos">${images.map((i) => html`<img src="/app/units/${code}/photos/${i.id}" alt="" loading="lazy" data-share-photo>`)}</div>
+    ? html`${hasLogo ? html`<label><input type="checkbox" data-photo-logo> ${L(lang, "لوجو الشركة على الصور", "Agency logo on photos")}</label>` : ""}
+  <div class="photos">${images.map((i) => html`<img src="${plainSrc(i)}" alt="" loading="lazy" data-share-photo data-plain="${plainSrc(i)}" data-branded="/app/units/${code}/ad/photos/${i.id}?logo=1">`)}</div>
   <label class="stack">${L(lang, "وصف الوحدة (بيتبعت مع الصور، وبيتنسخ لو التطبيق شال النص)", "Unit description (sent with the photos, and copied in case the app drops the text)")}<textarea rows="8" data-share-copy data-ar="${copies.ar}" data-en="${copies.en}">${text}</textarea></label>
   <label>${L(lang, "لغة الرسالة", "Message language")} <select data-msg-lang><option value="ar"${messageLang === "en" ? "" : raw(" selected")}>العربية</option><option value="en"${messageLang === "en" ? raw(" selected") : ""}>English</option></select></label>
   <button type="button" data-share-media>📤 ${L(lang, `ابعت ${images.length} صور (واتساب أو أي تطبيق)`, `Send ${images.length} photos (WhatsApp or any app)`)}</button>
@@ -503,7 +506,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
     return html`<section class="card private stack" id="private">
   <h2>${icon("lock", 20)} ${L(lang, "اللوكيشن والعنوان (للشركة بس)", "Location and address (agency only)")}</h2>
   ${notice && notes[notice] ? html`<p class="notice ${notice.startsWith("bad") ? "bad" : "ok"}">${notes[notice]}</p>` : ""}
-  <p class="muted small">${L(lang, "مش بيظهر في البحث ولا في روابط العملاء.", "Never shown in search or client links.")}</p>
+  <p class="muted small">${L(lang, "مش بيظهر في البحث ولا في لينكات الوحدات للعملا.", "Never shown in search or client links.")}</p>
   ${pin ? html`<p><a class="btn secondary" href="${Privacy.mapsUrl(pin)}" target="_blank" rel="noopener" data-pin>${icon("pin", 18)} ${L(lang, "افتح على الخريطة", "Open the map")}</a>${pin.from === "project" ? html` <span class="muted small">${L(lang, "(لوكيشن المشروع)", "(the project's pin)")}</span>` : ""}</p>` : ""}
   ${d.unit_no || d.address ? html`<p>${d.unit_no ? html`${L(lang, "رقم الوحدة", "Unit no.")}: <strong>${d.unit_no}</strong>` : ""}${d.unit_no && d.address ? " · " : ""}${d.address || ""}</p>` : ""}
   ${editable
@@ -595,7 +598,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
     <div class="unit-overview-facts">${factList(view.listing, lang)}</div>
   </div>
   ${project ? projectLine(project, lang, { catalogue: Boolean(listing.details?.catalogue) }) : ""}
-  ${listing.details?.owner_lead && Authz.canEdit(broker, listing) && !Authz.isDataEntry(broker) ? html`<p class="muted" data-owner-lead>🔗 ${L(lang, "المالك عميل عندك", "The owner is your client")}: <a href="/app/leads/${encodeURIComponent(listing.details.owner_lead)}">${listing.details.owner_lead}</a></p>` : ""}
+  ${listing.details?.owner_lead && Authz.canEdit(broker, listing) && !Authz.isDataEntry(broker) ? html`<p class="muted" data-owner-lead>🔗 ${L(lang, "المالك ليد عندك", "The owner is your client")}: <a href="/app/leads/${encodeURIComponent(listing.details.owner_lead)}">${listing.details.owner_lead}</a></p>` : ""}
   ${!view.hidden && (!Authz.isDataEntry(broker) || (await Owners.dataEntryOwnersOn(pool, broker.agency_id))) ? await unitOwnerBlock(pool, broker, listing, lang, req.session.csrf) : ""}
   ${Authz.canEditSharedUnit(broker, listing) && await require("../../services/unitRights").mayWrite(pool, broker) ? html`<details class="card"><summary>${L(lang, "عدّل الوحدة", "Edit shared unit")}</summary>
   <form method="post" action="/app/units/${encodeURIComponent(listing.code)}/colleague" class="stack">
@@ -614,8 +617,8 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
       <details class="status-menu"><summary class="btn secondary">🔄 ${L(lang, "غيّر الحالة", "Change status")}</summary>
         <div class="status-options">${[["active", L(lang, "نشطة", "Active")], ["sold", L(lang, "مباعة", "Sold")], ["archived", L(lang, "مؤرشفة", "Archived")]].filter(([v]) => v !== listing.status).map(([v, t]) => html`<button type="submit" name="status" value="${v}" class="secondary">${t}</button>`)}</div></details></form>` : ""}
     ${listing.status === "active" && !Authz.isDataEntry(broker) ? html`<a class="btn secondary" href="/app/compare?codes=${encodeURIComponent(listing.code)}" data-compare-start>⚖️ ${L(lang, "قارن", "Compare")}</a>` : ""}
-          ${listing.status === "active" ? html`<a class="btn secondary" href="#share">🔗 ${L(lang, "لينك للعميل", "Link for a client")}</a>` : ""}
-      ${listing.status === "active" && !Authz.isDataEntry(broker) ? html`<a class="btn secondary" href="/app/units/${encodeURIComponent(listing.code)}/flyer">🖼 ${L(lang, "الفلاير", "Flyer")}</a>` : ""}
+          ${listing.status === "active" ? html`<a class="btn secondary" href="#share">🔗 ${L(lang, "لينك الوحدة للعميل", "Link for a client")}</a>` : ""}
+      ${listing.status === "active" && !Authz.isDataEntry(broker) ? html`<a class="btn secondary" href="/app/units/${encodeURIComponent(listing.code)}/flyer">🖼 ${L(lang, "الفلاير", "Flyer")}</a> <a class="btn secondary" href="/app/units/${encodeURIComponent(listing.code)}/ad" data-prepare-ad>📣 ${L(lang, "جهّز إعلان", "Prepare ad")}</a>` : ""}
       ${images.length && listing.status === "active" ? html`<a class="btn secondary" href="/app/units/${encodeURIComponent(listing.code)}/share-media">📤 ${L(lang, "ابعت الصور للعميل", "Send photos to a client")}</a>` : ""}
       ${Authz.isAgencyOwner(broker) ? html`<form method="post" action="/app/units/${encodeURIComponent(listing.code)}/portfolio" data-portfolio><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="value" value="${listing.is_private ? "0" : "1"}"><button type="submit" class="secondary">${listing.is_private ? L(lang, "⭐ شيل الـ VIP", "Remove VIP") : L(lang, "⭐ خليها VIP", "Make VIP")}</button></form>` : ""}
       ${Authz.canDeleteUnit(broker, listing) ? html`<form method="post" action="/app/units/${encodeURIComponent(listing.code)}/delete" class="inline" data-confirm="${L(lang, "تحذف الوحدة؟ المدير يقدر يرجعها لمدة 10 أيام.", "Delete this unit? A manager can restore it for 10 days.")}"><button type="submit" class="secondary">🗑️ ${L(lang, "احذف", "Delete")}</button></form>` : ""}

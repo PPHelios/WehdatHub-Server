@@ -62,11 +62,11 @@ ${sections.length ? html`<section class="card list"><ul class="rows">${sections.
       title: en ? "Add" : "إضافة",
       body: html`<h1>${en ? "Add" : "إضافة"}</h1>
 <div class="tiles">
-  ${tile("/app/units/new", "mic", en ? "Add a unit" : "إضافة وحدة", en ? "Speak, paste a description, or fill the form" : "سجّل فويس، الصق الوصف، أو املأ الفورم")}
-  ${tile("/app/leads/new", "leads", en ? "New lead" : "عميل جديد", en ? "Paste the client's message or type it" : "الصق رسالة العميل أو اكتبها")}
-  ${tile("/app/deals/new", "deal", en ? "Record a deal" : "سجّل صفقة", en ? "Unit, client and commission" : "الوحدة والعميل والعمولة")}
+  ${tile("/app/units/new", "mic", en ? "Add a unit" : "إضافة وحدة", en ? "Speak, paste a description, or fill the form" : "سجّل فويس، حط الوصف هنا، أو اكتب البيانات")}
+  ${tile("/app/leads/new", "leads", en ? "New lead" : "ليد جديد", en ? "Paste the client's message or type it" : "انسخ رسالة الليد وحطّها هنا أو اكتبها")}
+  ${tile("/app/deals/new", "deal", en ? "Record a deal" : "سجّل صفقة", en ? "Unit, client and commission" : "الوحدة والليد والعمولة")}
   ${tile("/app/import", "import", en ? "Import units" : "تحميل وحدات", en ? "Excel sheet, group posts or chat export" : "شيت إكسيل، بوستات الجروبات أو تصدير الشات", "desktop-only")}
-  ${tile("/app/leads/import", "import", en ? "Import leads" : "تحميل عملاء", en ? "CSV or Excel from Facebook or your sheet" : "ملف من فيسبوك أو شيتك", "desktop-only")}
+  ${tile("/app/leads/import", "import", en ? "Import leads" : "تحميل ليدز", en ? "CSV or Excel from Facebook or your sheet" : "ملف من فيسبوك أو شيتك", "desktop-only")}
 </div>`
     });
   });
@@ -128,7 +128,7 @@ function todayPage({ broker, agency, welcome, day, now, en, csrf }) {
     viewing: [en ? "Viewing" : "معاينة", "good", (t) => `${fmtTime(t.at, en)}${t.unitCode ? ` · ${t.unitCode}` : ""}`],
     hot: [en ? "Very interested" : "مهتم جداً", "hot", () => (en ? "Opened your link" : "فتح الرابط اللي بعته")],
     call: [en ? "Call" : "مكالمة", "new", (t) => fmtTime(t.at, en)],
-    matches: [null, "new", () => (en ? "New units fit this client" : "وحدات جديدة تناسب العميل")]
+    matches: [null, "new", () => (en ? "New units fit this client" : "وحدات جديدة تناسب الليد")]
   };
   const tasks = d.tasks.map((t) => {
     const [chip, cls, note] = chips[t.kind];
@@ -146,9 +146,10 @@ function todayPage({ broker, agency, welcome, day, now, en, csrf }) {
 <div class="counts">
   ${count(d.counts.followUpsToday, en ? "Follow-ups today" : "متابعات النهارده", "/app/leads?tab=due_today", "calendar")}
   ${count(d.counts.viewings, en ? "Viewings" : "معاينات", "/app/leads?tab=viewing", "pin")}
-  ${count(d.counts.newLeads, en ? "New leads" : "عملاء جداد", "/app/leads?tab=new", "leads", d.counts.newLeads ? "hot" : "")}
+  ${count(d.counts.newLeads, en ? "New leads" : "ليدز جديدة", "/app/leads?tab=new", "leads", d.counts.newLeads ? "hot" : "")}
 </div>
 ${welcome ? welcomeCard(welcome, en) : ""}
+<div class="today-workspace">
 <section class="stack" data-today>
   <div class="row between"><h2>${en ? "Needs you now" : "مطلوب منك دلوقتي"}</h2><a class="section-link" href="/app/leads?tab=overdue">${en ? "All" : "الكل"}</a></div>
   ${shown.length
@@ -161,14 +162,21 @@ ${welcome ? welcomeCard(welcome, en) : ""}
     </div>
   </article>`
       )
-    : html`<p class="card muted empty">${en ? "Nothing waiting. Add a unit or a lead with the + button." : "مفيش حاجة مستنياك. ضيف وحدة أو عميل من زرار +."}</p>`}
+    : html`<p class="card muted empty">${en ? "Nothing waiting. Add a unit or a lead with the + button." : "مفيش حاجة مستنياك. ضيف وحدة أو ليد من زرار +."}</p>`}
   ${total > shown.length ? html`<a class="btn secondary" href="/app/leads?tab=overdue">${en ? `${total - shown.length} more` : `${total - shown.length} كمان`}</a>` : ""}
 </section>
+<div class="today-overview">
 ${TodayCards.render(d.cards || {}, en)}
+${(d.coldCallCallbacks || []).length
+  ? html`<section class="stack" data-today-cold-callbacks><div class="row between"><h2>📞 ${en ? "Cold call callbacks" : "معاودة اتصال (مكالمات باردة)"}</h2><a href="/app/cold-calls">${en ? "All" : "الكل"}</a></div>
+  ${(d.coldCallCallbacks || []).slice(0, 5).map((c) => html`<article class="card task" data-cold-callback="${c.id}"><div class="row between"><a class="grow" href="/app/cold-calls/${c.sheetId}"><b>${c.name || c.sheetTitle}</b><span class="muted">${c.callbackAt ? fmtTime(c.callbackAt, en) : ""}</span></a><span class="chip ${c.overdue ? "late" : "new"}">${c.overdue ? (en ? "Late" : "متأخرة") : (en ? "Call back" : "اتصال")}</span></div><div class="row actions">${c.phone ? html`<a class="btn call" href="tel:+${c.phone}">${icon("phone", 16)} ${en ? "Call" : "اتصال"}</a>` : ""}<a class="btn secondary" href="/app/cold-calls/${c.sheetId}" aria-label="${en ? "Open" : "افتح"}">${icon("back", 20)}</a></div></article>`)}</section>`
+  : ""}
 ${(d.leases || []).length
   ? html`<section class="stack" data-today-leases><div class="row between"><h2>🔑 ${en ? "Leases ending soon" : "عقود قربت تخلص"}</h2><a href="/app/leases">${en ? "All" : "الكل"}</a></div>
   ${(d.leases || []).slice(0, 5).map((z) => html`<a class="card task" href="/app/units/${encodeURIComponent(z.code)}#lease" data-lease-soon="${z.code}"><div class="row between"><span><b>${z.code}</b> <span class="muted">${z.tenant_name || ""}</span></span><span class="chip ${z.daysLeft <= 60 ? "late" : "new"}">${en ? `${z.daysLeft} days` : `${z.daysLeft} يوم`}</span></div></a>`)}</section>`
   : ""}
+</div>
+</div>
 ${Dash.isManager(broker)
   ? html`<div class="row shortcuts"><a class="btn secondary" href="/app/dashboard">${icon("chart", 20)} ${en ? "Agency dashboard" : "لوحة الشركة"}</a>${Dash.isOwner(broker) ? html`<a class="btn secondary" href="/app/owner">${icon("tools", 20)} ${en ? "App tracking" : "متابعة التطبيق"}</a>` : ""}</div>`
   : ""}`;

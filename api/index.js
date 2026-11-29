@@ -119,9 +119,11 @@ function mountApi(app, { pool }) {
   priv.use((req, res, next) => (NOT_FOR_DATA_ENTRY.test(req.path) && require("../lib/authz").isDataEntry(req.session.broker) ? res.status(403).json({ error: "forbidden" }) : next()));
   require("./chatDecisions").register(priv, { pool });
   require("./units").register(priv, { pool });
+  require("./ads").register(priv, { pool });
   require("./today").register(priv, { pool });
   require("./search").register(priv, { pool });
   require("./leads").register(priv, { pool });
+  require("./coldCalls").register(priv, { pool });
   require("./unitsWrite").register(priv, { pool });
   require("./viewings").register(priv, { pool });
   require("./team").register(priv, { pool });

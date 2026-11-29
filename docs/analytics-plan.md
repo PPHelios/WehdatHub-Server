@@ -46,7 +46,7 @@ Limits worth knowing: `asking_vs_closed_pct` uses the price at the moment the un
 7. Access control and logs: owner-only reads, the per-agency switch is logged (`owner_analytics`), CSV export is owner-only. Confirm retention of those logs.
 8. Cross-border: aggregates stay in the same Supabase project as the rest of the data (Europe). Confirm nothing changes.
 9. Selling reports: if reports become a paid product, confirm invoicing, VAT and whether a data-licence clause is needed in the agency contract.
-10. Contact for questions: `wehdat.hub@gmail.com` (named in the clauses).
+10. Contact for questions: `support@wehdathub.com` (named in the clauses).
 
 ## 5. Finance note (estimates; assumptions stated)
 

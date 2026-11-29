@@ -19,8 +19,8 @@ function shift(month, by) {
 }
 
 const OUTCOMES = {
-  created: ["عميل جديد", "New lead"],
-  merged: ["اتضاف لعميل موجود", "Added to an existing lead"],
+  created: ["ليد جديد", "New lead"],
+  merged: ["اتضاف لليد موجود", "Added to an existing lead"],
   colleague: ["مع زميل", "With a colleague"],
   repeat: ["اتبعت تاني (اتجاهل)", "Sent again (ignored)"],
   erased_before: ["اتمسح قبل كده", "Erased before"],
@@ -36,35 +36,42 @@ function intakeSection(intakes, log, lang) {
   return html`<section class="card" id="intake">
   <h2>📨 ${L(lang, "مصادر أوتوماتيك", "Automatic sources")}</h2>
   <div class="scroll"><table>
-  <thead><tr><th>${L(lang, "الاسم", "Name")}</th><th>${L(lang, "المصدر", "Source")}</th><th>${L(lang, "آخر عميل", "Last lead")}</th><th>${L(lang, "30 يوم", "30 days")}</th></tr></thead>
+  <thead><tr><th>${L(lang, "الاسم", "Name")}</th><th>${L(lang, "المصدر", "Source")}</th><th>${L(lang, "آخر ليد", "Last lead")}</th><th>${L(lang, "30 يوم", "30 days")}</th></tr></thead>
   <tbody>${intakes.map((i) => html`<tr data-intake="${i.id}"><td>${i.name}${i.revoked_at ? html` <span class="muted">(${L(lang, "متوقف", "stopped")})</span>` : i.status === "disconnected" ? html` <span class="bad">(${L(lang, "واقف", "disconnected")})</span>` : ""}</td><td>${Stages.sourceLabel(i.source, lang)}</td><td dir="ltr">${at(i.last_lead_at)}</td><td>${i.created_30}${i.failed_30 ? html` · <span class="bad">${i.failed_30} ${L(lang, "فشل", "failed")}</span>` : ""}</td></tr>`)}</tbody></table></div>
   ${log.length
     ? html`<h3>${L(lang, "آخر الطلبات", "Latest requests")}</h3><div class="scroll"><table>
-  <thead><tr><th>${L(lang, "الوقت", "Time")}</th><th>${L(lang, "المصدر", "Source")}</th><th>${L(lang, "النتيجة", "Result")}</th><th>${L(lang, "العميل", "Lead")}</th></tr></thead>
+  <thead><tr><th>${L(lang, "الوقت", "Time")}</th><th>${L(lang, "المصدر", "Source")}</th><th>${L(lang, "النتيجة", "Result")}</th><th>${L(lang, "الليد", "Lead")}</th></tr></thead>
   <tbody>${log.map((g) => html`<tr data-intake-log="${g.id}"><td dir="ltr">${at(g.received_at)}</td><td>${g.intake_name}</td><td>${(OUTCOMES[g.outcome] || [g.outcome, g.outcome])[lang === "en" ? 1 : 0]}</td>
     <td>${g.lead_ref ? html`<a href="/app/leads/L-${String(g.lead_ref).padStart(4, "0")}">L-${String(g.lead_ref).padStart(4, "0")}</a>` : g.phone_tail ? html`<span dir="ltr">…${g.phone_tail}</span>` : "—"}</td></tr>`)}</tbody></table></div>`
     : html`<p class="muted">${L(lang, "لسه مفيش طلبات.", "No requests yet.")}</p>`}
-  <p class="muted">${L(lang, "لو مفيش عملاء من مصدر لعدد الأيام المحدد، بيوصلك تنبيه.", "If a source sends no leads for its set number of days, you get an alert.")}</p>
+  <p class="muted">${L(lang, "لو مفيش ليدز من مصدر لعدد الأيام المحدد، بيوصلك تنبيه.", "If a source sends no leads for its set number of days, you get an alert.")}</p>
 </section>`;
 }
 
-function sourcesPage(r, lang, { notice = null, intakes = [], log = [] } = {}) {
+function sourcesPage(r, lang, { notice = null, intakes = [], log = [], signedOnly = false } = {}) {
   const ym = r.month.slice(0, 7);
+  const signed = signedOnly ? "&signed=1" : "";
   const name = (s) => (s === Sources.NONE ? L(lang, "من غير مصدر", "No source") : Stages.sourceLabel(s, lang));
   const down = intakes.filter((i) => i.status === "disconnected" && !i.revoked_at);
   const why = (i) => (Intake.REASONS[i.disconnect_reason] || Intake.REASONS.token_invalid)[lang === "en" ? 1 : 0];
-  return html`<h1>📣 ${L(lang, "مصادر العملاء", "Lead sources")}</h1>
+  return html`<h1>📣 ${L(lang, "مصادر الليدز", "Lead sources")}</h1>
 ${notice || ""}
-${down.map((i) => html`<p class="card notice bad" role="alert" data-intake-banner>🔌 ${L(lang, `ربط «${i.name}» مع فيسبوك وقف: العملاء الجداد مش بيوصلوا.`, `The "${i.name}" Facebook connection stopped: new leads are not arriving.`)} ${why(i)} <strong>${L(lang, "ابعت لدعم WehdatHub توصّل الصفحة تاني.", "Ask WehdatHub support to reconnect the Page.")}</strong></p>`)}
+${down.map((i) => html`<p class="card notice bad" role="alert" data-intake-banner>🔌 ${L(lang, `ربط «${i.name}» مع فيسبوك وقف: الليدز الجديدة مش بيوصلوا.`, `The "${i.name}" Facebook connection stopped: new leads are not arriving.`)} ${why(i)} <strong>${L(lang, "ابعت لدعم WehdatHub توصّل الصفحة تاني.", "Ask WehdatHub support to reconnect the Page.")}</strong></p>`)}
 <nav class="row" aria-label="${L(lang, "الشهر", "Month")}">
-  <a class="btn secondary" href="/app/sources?month=${shift(r.month, -1)}">‹</a>
+  <a class="btn secondary" href="/app/sources?month=${shift(r.month, -1)}${signed}" aria-label="${L(lang, "الشهر اللي فات", "Previous month")}">‹</a>
   <strong dir="ltr">${ym}</strong>
-  <a class="btn secondary" href="/app/sources?month=${shift(r.month, 1)}">›</a>
+  <a class="btn secondary" href="/app/sources?month=${shift(r.month, 1)}${signed}" aria-label="${L(lang, "الشهر اللي بعده", "Next month")}">›</a>
 </nav>
+<form method="get" action="/app/sources" class="row">
+  <label>${L(lang, "الشهر", "Month")} <input type="month" name="month" value="${ym}" required></label>
+  <label>${L(lang, "الصفقات", "Deals")} <select name="signed"><option value="0">${L(lang, "كل الصفقات", "All deals")}</option><option value="1"${signedOnly ? html` selected` : ""}>${L(lang, "الموقعة بس", "Signed only")}</option></select></label>
+  <button type="submit" class="secondary">${L(lang, "اعرض", "Apply filters")}</button>
+</form>
 <form method="post" action="/app/sources" class="card stack">
   <input type="hidden" name="month" value="${ym}">
+  ${signedOnly ? html`<input type="hidden" name="signed" value="1">` : ""}
   <div class="scroll"><table>
-    <thead><tr><th>${L(lang, "المصدر", "Source")}</th><th>${L(lang, "عملاء", "Leads")}</th><th>${L(lang, "صفقات", "Deals")}</th><th>${L(lang, "عمولة الشركة", "Agency commission")}</th><th>${L(lang, "مصروف الإعلانات (ج.م)", "Ad spend (EGP)")}</th><th>${L(lang, "تكلفة العميل", "Cost per lead")}</th><th>${L(lang, "تكلفة الصفقة", "Cost per deal")}</th></tr></thead>
+    <thead><tr><th>${L(lang, "المصدر", "Source")}</th><th>${L(lang, "ليدز", "Leads")}</th><th>${L(lang, "صفقات", "Deals")}</th><th>${L(lang, "عمولة الشركة", "Agency commission")}</th><th>${L(lang, "مصروف الإعلانات (ج.م)", "Ad spend (EGP)")}</th><th>${L(lang, "تكلفة الليد", "Cost per lead")}</th><th>${L(lang, "تكلفة الصفقة", "Cost per deal")}</th></tr></thead>
     <tbody>${r.rows.map(
       (x) => html`<tr data-source="${x.source}"><td>${name(x.source)}</td><td>${x.leads}</td><td>${x.deals}</td><td>${money(x.commission, lang)}</td>
       <td>${x.source === Sources.NONE ? "—" : html`<input type="hidden" name="source" value="${x.source}"><input name="amount" inputmode="numeric" dir="ltr" size="9" value="${x.spend || ""}" aria-label="${name(x.source)}">`}</td>
@@ -75,7 +82,7 @@ ${down.map((i) => html`<p class="card notice bad" role="alert" data-intake-banne
   <label>${L(lang, "مصدر تاني (اسم حملة مثلاً)", "Another source (a campaign name, say)")} <input name="new_source" maxlength="60"></label>
   <label>${L(lang, "مصروفه", "Its spend")} <input name="new_amount" inputmode="numeric" dir="ltr"></label>
   <button type="submit">${L(lang, "حفظ المصروف", "Save spend")}</button>
-  <p class="muted">${L(lang, "العملاء: اللي اتسجلوا في الشهر الحالي. الصفقات: اللي اتقفلت في الشهر الحالي مع عميل من المصدر ده (غير الملغية). اسم المصدر لازم يطابق اللي على العميل (عملاء ملف Meta بياخدوا فيسبوك أو إنستجرام، واسم الحملة بيتكتب في الملاحظات).", "Leads: added this month. Deals: closed this month with a lead from that source (not cancelled). The source name must match the lead's (leads from a Meta file get Facebook or Instagram; the campaign goes to their notes).")}</p>
+  <p class="muted">${L(lang, "الليدز: اللي اتسجلوا في الشهر الحالي. الصفقات: اللي اتقفلت في الشهر الحالي مع ليد من المصدر ده (غير الملغية). اسم المصدر لازم يطابق اللي على الليد (ليدز ملف Meta بياخدوا فيسبوك أو إنستجرام، واسم الحملة بيتكتب في الملاحظات).", "Leads: added this month. Deals: closed this month with a lead from that source (not cancelled). The source name must match the lead's (leads from a Meta file get Facebook or Instagram; the campaign goes to their notes).")}</p>
 </form>
 ${intakeSection(intakes, log, lang)}`;
 }
@@ -83,11 +90,12 @@ ${intakeSection(intakes, log, lang)}`;
 function register(web, { pool, page }) {
   const render = async (req, res, extra = {}, status = 200) => {
     const lang = langOf(req);
-    const r = await Sources.report(pool, req.session.broker, { month: req.body?.month || req.query.month });
+    const signedOnly = (req.body?.signed ?? req.query.signed) === "1";
+    const r = await Sources.report(pool, req.session.broker, { month: req.body?.month || req.query.month, signedOnly });
     if (!r) return res.status(403).type("text/plain").send(L(lang, "للمديرين بس", "Managers only"));
     const agencyId = req.session.broker.agency_id;
     const [intakes, log] = await Promise.all([Intake.listForAgency(pool, agencyId), Intake.log(pool, agencyId, { limit: 20 })]);
-    return page(req, res, { title: L(lang, "مصادر العملاء", "Lead sources"), body: sourcesPage(r, lang, { intakes, log, ...extra }) }, status);
+    return page(req, res, { title: L(lang, "مصادر الليدز", "Lead sources"), body: sourcesPage(r, lang, { intakes, log, signedOnly, ...extra }) }, status);
   };
 
   web.get("/sources", (req, res) =>
@@ -104,7 +112,7 @@ function register(web, { pool, page }) {
     const r = await Sources.saveSpend(pool, req.session.broker, { month: req.body.month, spend });
     if (r.error === "forbidden") return res.status(403).type("text/plain").send(L(lang, "للمديرين بس", "Managers only"));
     if (r.error) return render(req, res, { notice: html`<p class="card notice bad" role="alert">❌ ${L(lang, "اكتب المبلغ أرقام بس (جنيه).", "Type the amount in digits (EGP).")}</p>` }, 400);
-    return res.redirect(303, `/app/sources?month=${encodeURIComponent(req.body.month)}&saved=1`);
+    return res.redirect(303, `/app/sources?month=${encodeURIComponent(req.body.month)}&saved=1${req.body.signed === "1" ? "&signed=1" : ""}`);
   });
 }
 

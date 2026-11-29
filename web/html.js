@@ -80,9 +80,10 @@ ${scripts ? html`<script src="${assets("htmx.min.js")}" defer></script>
 <script src="${assets("voice.js")}" defer></script>` : ""}
 </head>
 <body${broker ? raw(' class="has-tabbar"') : ""}${aiOff.length ? raw(` data-ai-off="${aiOff.join(",")}" data-ai-off-hint="${lang === "en" ? "Switched off by your agency owner" : "مقفول من مالك الشركة"}"`) : ""}>
+${broker ? html`<a class="skip-main" href="#main">${en ? "Skip to content" : "انتقل للمحتوى"}</a>` : ""}
 ${broker || nav || langSwitch ? topBar({ broker, nav, lang, unread, tab }) : ""}
 ${broker && planBanner ? html`<div class="plan-banner plan-${planBanner.phase}" role="alert" data-plan-banner="${planBanner.phase}">${planBanner.text}${planBanner.url ? html` <a href="${planBanner.url}">${planBanner.cta}</a>` : ""}</div>` : ""}
-<main id="main">${broker ? html`${pageBar({ nav, lang, tab, path, crm })}${crm ? "" : hubTabs(broker, lang, path)}` : ""}${body}</main>
+<main id="main"${broker ? raw(' tabindex="-1"') : ""}>${broker ? html`${pageBar({ nav, lang, tab, path, crm })}${crm ? "" : hubTabs(broker, lang, path)}` : ""}${body}</main>
 ${broker ? footer(broker, lang) : ""}
 ${broker ? (crm ? crmTabBar(tab, lang) : tabBar(broker, tab, lang)) : ""}
 ${broker ? sideMenu(broker, tab, lang, { crm, path }) : ""}
@@ -133,11 +134,12 @@ const WEB_TAB_LABELS = {
 };
 
 const WEB_SECTIONS = [
-  ["Clients", "العملاء", ["leads", "pipeline", "requests", "portal", "links", "leadimport", "leases"]],
-  ["Inventory", "المخزون العقاري", ["units", "owners", "catalogue", "library", "import"]],
-  ["Search", "البحث", ["search", "searches", "map", "compare", "insights", "ask"]],
+  ["Clients", "الليدز", ["leads", "calendar", "pipeline", "requests", "portal", "leadimport"]],
+  ["Inventory", "المخزون العقاري", ["units", "owners", "ads", "import"]],
+  ["Projects", "المشاريع", ["catalogue", "library"]],
+  ["Search", "البحث", ["search", "map", "compare", "insights", "ask"]],
+  ["Tracking", "المتابعة", ["links", "leases", "searches"]],
   ["Deals", "الصفقات", ["deals", "commissions"]],
-  ["Calendar", "التقويم", ["calendar"]],
   ["Team", "الفريق", ["team", "leadrules", "access", "addteammate"]],
   ["Agency Reports", "تقارير الشركة", ["dashboard", "sources", "winloss", "market", "activity"]],
   ["Notifications", "التنبيهات", ["notifications"]],
@@ -145,7 +147,7 @@ const WEB_SECTIONS = [
   ["Platform", "المنصة", ["owner", "ownermap", "ownerqueue", "ownerlibrary", "searchreview"]]
 ];
 
-const GROUP_OPEN = new Set(["clients", "inventory", "search", "agency-reports"]);
+const GROUP_OPEN = new Set(["clients", "inventory", "projects", "search", "agency-reports"]);
 const TAB_ITEM_KEY = { leads: "leads", units: "units", team: "team", search: "search", owners: "owners", settings: "settings", dashboard: "dashboard", owner: "owner", alerts: "notifications" };
 
 function webSections(nav) {
@@ -186,8 +188,20 @@ const navFor = (broker) => moreGroups(broker).flatMap((g) => g.items.map((i) => 
 function hubTabs(broker, lang, path) {
   const sections = webSections(forBroker(broker));
   const current = currentWebItem(sections, path);
-  const tabs = sections.find((section) => section.items.includes(current))?.items;
-  if (!tabs || tabs.length < 2) return "";
+  const group = sections.find((section) => section.items.includes(current));
+  const tabs = [...(group?.items || [])];
+  if (group?.key === "projects") {
+    const items = sections.flatMap((section) => section.items);
+    const prices = items.find((item) => item.key === "insights");
+    const ask = items.find((item) => item.key === "ask");
+    if (prices) tabs.push(prices);
+    if (ask) tabs.push({ ...ask, href: ask.href + "?mode=primary", en: "Ask about projects", ar: "اسأل عن المشاريع" });
+  }
+  if (group?.key === "clients") {
+    const compare = sections.find((section) => section.key === "search")?.items.find((item) => item.key === "compare");
+    if (compare) tabs.push(compare);
+  }
+  if (tabs.length < 2) return "";
   return html`<nav class="tabnav hub-tabs" aria-label="${lang === "en" ? "Related pages" : "صفحات مرتبطة"}">${tabs.map((item) =>
     html`<a href="${item.href}"${item === current ? html` aria-current="page"` : ""}>${item[lang]}</a>`
   )}</nav>`;

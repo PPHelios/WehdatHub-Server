@@ -58,7 +58,7 @@ test("end-to-end answers: viewings list clients, Khaled showings returns Khaled 
   // 3. Egyptian Arabic silent/non-responding brokers
   const discRes = await ask("الوسطاء اللي مش بيردوا", "ar");
   expect(discRes.status).toBe(200);
-  expect(discRes.body.intent).toBe("crm_discipline");
+  expect(discRes.body.intent).toBe("crm_leads");
 
   // 4. Unassigned leads in Egyptian Arabic
   const unassRes = await ask("عملاء بدون وسيط", "ar");

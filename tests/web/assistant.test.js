@@ -221,3 +221,72 @@ test("website: grouped results by project with chips, sort and pages; 'more than
   expect(noArea.text).not.toContain('data-chip="area"');
   expect(noArea.text).toContain("Obour P1");
 });
+
+test("website Reports uses the structured CRM assistant without calling AI", async () => {
+  const { lead } = await Leads.captureLead(h.pool, await row("broker"), { phones: ["01088881111"], name: "Waiting fixture" });
+  await h.query("UPDATE leads SET created_at = now() - interval '2 hours' WHERE id = $1", [lead.id]);
+  const { agent, csrf } = await signIn(h, "admin");
+  const page = await agent.post("/app/ask").type("form").send({ _csrf: csrf, q: "waiting over 1h", mode: "reports" });
+  expect(page.status).toBe(200);
+  expect(page.text).toContain("data-assistant-report");
+  expect(page.text).toContain("Leads waiting &gt; 1h");
+  expect(page.text).toContain(`href="/app/leads/L-${String(lead.ref).padStart(4, "0")}">Waiting fixture</a>`);
+  expect(FakeAI.calls).toHaveLength(0);
+});
+
+test("website Reports carries a deals report into a follow-up", async () => {
+  const { agent, csrf } = await signIn(h, "admin");
+  const first = await agent.post("/app/ask").type("form").send({ _csrf: csrf, q: "resale deals this month", mode: "reports" });
+  expect(first.status).toBe(200);
+  const context = first.text.match(/name="context" value="([^"]+)"/)?.[1]?.replaceAll("&quot;", '"');
+  expect(JSON.parse(context)).toMatchObject({ job: "deals_report", market: "resale" });
+  expect(first.text).toContain('name="q" value="Last month"');
+  const followUp = await agent.post("/app/ask").type("form").send({ _csrf: csrf, q: "Last month", mode: "reports", context });
+  expect(followUp.status).toBe(200);
+  const next = followUp.text.match(/name="context" value="([^"]+)"/)?.[1]?.replaceAll("&quot;", '"');
+  expect(JSON.parse(next)).toMatchObject({ job: "deals_report", market: "resale", window: { key: "last_month" } });
+});
+
+test("website Auto routes a CRM question using the mobile assistant", async () => {
+  const { agent, csrf } = await signIn(h, "admin");
+  const page = await agent.post("/app/ask").type("form").send({ _csrf: csrf, q: "waiting over 1h", mode: "auto" });
+  expect(page.status).toBe(200);
+  expect(page.text).toContain("Leads waiting &gt; 1h");
+  expect(FakeAI.calls).toHaveLength(0);
+});
+
+test("website Resale shows matching units and a link to all results", async () => {
+  await h.insertListing({ code: "WEB-RESALE", compound: "Hyde Park", property_type: "apartment", market: "resale", price_value: 7000000 });
+  await h.insertListing({ code: "WEB-PRIMARY", compound: "Hyde Park", property_type: "apartment", market: "primary", price_value: 7000000 });
+  const { agent, csrf } = await signIn(h, "admin");
+  const page = await agent.post("/app/ask").type("form").send({ _csrf: csrf, q: "apartment in Hyde Park", mode: "resale" });
+  expect(page.status).toBe(200);
+  expect(page.text).toContain('href="/app/units/WEB-RESALE"');
+  expect(page.text).not.toContain('href="/app/units/WEB-PRIMARY"');
+  expect(page.text).toContain('href="/app/search?f=');
+});
+
+test("website Primary shows the priced project and its catalogue link", async () => {
+  const project = (await h.query("INSERT INTO projects (agency_id, name, name_en, district, city, status, notes) VALUES ($1, 'ميڤيدا', 'Mivida', 'New Cairo', 'Cairo', 'selling', 'شقة 175 م سعرها = 6,200,000 مقدم 10% = 620,000 تقسيط 8 سنين') RETURNING id", [h.AGENCY_A]))[0];
+  await h.query("INSERT INTO project_offers (agency_id, project_id, area, bedrooms, price, down, years) VALUES ($1, $2, 175, 3, 6200000, 620000, 8)", [h.AGENCY_A, project.id]);
+  const { agent, csrf } = await signIn(h, "admin");
+  const page = await agent.post("/app/ask").type("form").send({ _csrf: csrf, q: "Mivida payment plan", mode: "primary" });
+  expect(page.status).toBe(200);
+  expect(page.text.match(/data-assistant-report[\s\S]*?<\/section>/)?.[0]).toContain("6,200,000");
+  expect(page.text).toContain("data-ask-project");
+  const detail = await agent.get(`/app/catalogue/projects/${project.id}`);
+  expect(detail.status).toBe(200);
+  expect(detail.text).toContain("project-overview");
+});
+
+test("web assistant can switch a CRM question from Primary to Reports", async () => {
+  const { agent, csrf } = await signIn(h, "admin");
+  const q = "waiting over 1h";
+  const clarification = await agent.post("/app/ask").type("form").send({ _csrf: csrf, q, mode: "primary" });
+  expect(clarification.status).toBe(200);
+  expect(clarification.text).toContain('name="mode" value="reports">Switch to Reports');
+  expect(clarification.text).toContain('name="q" value="waiting over 1h"');
+  const report = await agent.post("/app/ask").type("form").send({ _csrf: csrf, q, mode: "reports" });
+  expect(report.status).toBe(200);
+  expect(report.text).toContain("Leads waiting &gt; 1h");
+});

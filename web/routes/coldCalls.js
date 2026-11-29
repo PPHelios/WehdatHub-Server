@@ -1,0 +1,305 @@
+// web/routes/coldCalls.js — Web routes for Cold Calling sheets, browser-grid import, outcomes, conversion, and SSE stream.
+"use strict";
+
+const express = require("express");
+const RateLimit = require("../../lib/rateLimit");
+const Sheets = require("../../lib/sheets");
+const PeopleGrid = require("../../lib/peopleGrid");
+const ColdCallImport = require("../../domain/coldCallImport");
+const ColdCalls = require("../../services/coldCalls");
+const Segments = require("../../domain/segments");
+const Authz = require("../../lib/authz");
+const ErrorText = require("../../lib/errorText");
+const LiveEvents = require("../../lib/liveEvents");
+const { logOperation } = require("../../lib/db");
+const Session = require("../session");
+const { uploads } = require("../uploads");
+const V = require("../views/coldCalls");
+const { L } = require("../../lib/copy");
+
+const FILE = { name: "file", maxCount: 1, accept: /^(text\/(csv|plain|comma-separated-values)|application\/(vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet|vnd\.ms-excel|csv|octet-stream|zip))$/ };
+const upload = uploads([FILE], { maxMb: 5 });
+Session.allowMultipart(/^\/cold-calls\/import$/);
+
+const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
+
+function register(web, { pool, page, assets = null }) {
+  const ccPage = (req, res, title, body, status = 200) => page(req, res, { title, nav: "coldcalls", body }, status);
+  const jsonErr = (res, status, code, lang, extra = {}) => res.status(status).json({ error: code, message: ErrorText.ofOrGeneric(code, lang), ...extra });
+
+  web.get("/cold-calls", async (req, res) => {
+    const lang = langOf(req);
+    const { broker } = req.session;
+    const [{ sheets }, canUpload] = await Promise.all([
+      ColdCalls.listSheets(pool, broker),
+      ColdCalls.canManageImport(pool, broker)
+    ]);
+    return ccPage(req, res, L(lang, "المكالمات الباردة", "Cold calls"), V.sheetsPage({ sheets, canUpload, lang }));
+  });
+
+  web.get("/cold-calls/import", async (req, res) => {
+    const lang = langOf(req);
+    const { broker } = req.session;
+    if (!(await ColdCalls.canManageImport(pool, broker))) return res.status(403).type("text/plain").send(ErrorText.of("forbidden", lang));
+    const brokers = await ColdCalls.assignableBrokers(pool, broker);
+    return ccPage(req, res, L(lang, "رفع شيت مكالمات باردة", "Upload Cold Call sheet"), V.importForm({ brokers, lang, csrf: req.session.csrf, assets }));
+  });
+
+  web.post("/cold-calls/import", upload, async (req, res) => {
+    const lang = langOf(req);
+    const { broker } = req.session;
+    if (!(await ColdCalls.canManageImport(pool, broker))) return res.status(403).type("text/plain").send(ErrorText.of("forbidden", lang));
+    const gate = await RateLimit.hit(pool, `upload:broker:${broker.id}`, RateLimit.LIMITS.uploadBroker);
+    const brokers = await ColdCalls.assignableBrokers(pool, broker);
+    if (!gate.allowed) {
+      return ccPage(req, res, L(lang, "رفع شيت", "Upload sheet"), V.importForm({ brokers, lang, csrf: req.session.csrf, error: ErrorText.of("too_many", lang), assets }), 429);
+    }
+    const file = (req.files?.file || [])[0];
+    let table;
+    try {
+      table = await Sheets.readTable(file?.buffer, { matcher: ColdCallImport.columnFor, minColumns: 1, noHeader: "No phone column" });
+      if (!table.mapped.includes("phone") && !table.mapped.includes("phone2")) throw Object.assign(new Error("No phone column"), { code: "NO_HEADER" });
+    } catch {
+      return ccPage(req, res, L(lang, "رفع شيت", "Upload sheet"), V.importForm({ brokers, lang, csrf: req.session.csrf, error: ErrorText.of("cold_call_file_unreadable", lang), assets }), 422);
+    }
+    const plan = await ColdCalls.planSheet(pool, broker, table, {
+      title: req.body.title,
+      sourceLabel: req.body.source_label,
+      sheetKind: req.body.sheet_kind,
+      defaultAssigneeId: req.body.default_assignee_id || null,
+      skipExistingLeads: req.body.skip_existing_leads === "1",
+      skipCrossSheetDupes: req.body.skip_cross_sheet_dupes === "1"
+    });
+    if (plan.error) return res.status(403).type("text/plain").send(ErrorText.ofOrGeneric(plan.error, lang));
+    const id = await ColdCalls.savePlan(pool, broker, plan, { filename: String(file?.originalname || "").slice(0, 120) });
+    return res.redirect(303, `/app/cold-calls/import/${id}`);
+  });
+
+  web.post("/cold-calls/import/grid", express.json({ limit: "6mb" }), async (req, res) => {
+    const lang = langOf(req);
+    const { broker } = req.session;
+    if (!(await ColdCalls.canManageImport(pool, broker))) return jsonErr(res, 403, "forbidden", lang);
+    const gate = await RateLimit.hit(pool, `upload:broker:${broker.id}`, RateLimit.LIMITS.uploadBroker);
+    if (!gate.allowed) return jsonErr(res, 429, "too_many", lang);
+    let tabs;
+    let sheet;
+    try {
+      tabs = PeopleGrid.validateTabsPayload(req.body?.tabs);
+      sheet = PeopleGrid.buildSheet(tabs, { mode: "cold_calls", filename: String(req.body?.filename || "").slice(0, 120) });
+    } catch (err) {
+      const code = err.code === "NO_HEADER" ? "cold_call_no_phones" : "cold_call_file_unreadable";
+      return jsonErr(res, 422, code, lang);
+    }
+    const plan = await ColdCalls.planSheet(pool, broker, sheet, {
+      title: req.body?.title,
+      sourceLabel: req.body?.source_label,
+      sheetKind: req.body?.sheet_kind,
+      defaultAssigneeId: req.body?.default_assignee_id || null,
+      skipExistingLeads: req.body?.skip_existing_leads !== false && req.body?.skip_existing_leads !== "0",
+      skipCrossSheetDupes: req.body?.skip_cross_sheet_dupes === true || req.body?.skip_cross_sheet_dupes === "1"
+    });
+    if (plan.error) return jsonErr(res, 403, plan.error, lang);
+    const id = await ColdCalls.savePlan(pool, broker, { ...plan, grid: { tabs }, overrides: null }, { filename: String(req.body?.filename || "").slice(0, 120) });
+    return res.json({ url: `/app/cold-calls/import/${id}` });
+  });
+
+  web.get("/cold-calls/import/:id", async (req, res, next) => {
+    const lang = langOf(req);
+    const imp = await ColdCalls.loadPlan(pool, req.session.broker, req.params.id);
+    if (!imp) return next();
+    return ccPage(req, res, L(lang, "مراجعة الشيت", "Review sheet"), V.planPage({ imp, lang, csrf: req.session.csrf }));
+  });
+
+  web.post("/cold-calls/import/:id/mapping", async (req, res, next) => {
+    const { broker } = req.session;
+    const imp = await ColdCalls.loadPlan(pool, broker, req.params.id);
+    const grid = imp?.payload?.grid;
+    if (!imp || imp.status !== "ready" || !Array.isArray(grid?.tabs)) return next();
+    const info = (imp.payload.tabs || []).find((t) => t.name === String(req.body?.tab ?? ""));
+    if (!info) return next();
+    const allowed = new Set(ColdCallImport.KEYS);
+    const overrides = { ...(imp.payload.overrides || {}) };
+    const mine = { ...(overrides[info.name] || {}) };
+    for (const c of info.cols || []) {
+      const v = req.body?.[`map_${c.c}`];
+      if (typeof v !== "string" || (v !== "" && !allowed.has(v))) continue;
+      mine[c.c] = v;
+    }
+    overrides[info.name] = mine;
+    try {
+      const sheet = PeopleGrid.buildSheet(grid.tabs, { mode: "cold_calls", filename: String(imp.filename || ""), overrides });
+      const plan = await ColdCalls.planSheet(pool, broker, sheet, {
+        title: imp.payload.title,
+        sourceLabel: imp.payload.sourceLabel,
+        sheetKind: imp.payload.sheetKind,
+        defaultAssigneeId: imp.payload.defaultAssigneeId,
+        skipExistingLeads: imp.payload.skipExistingLeads,
+        skipCrossSheetDupes: imp.payload.skipCrossSheetDupes
+      });
+      await ColdCalls.updatePlan(pool, broker, imp.id, { ...plan, grid: { tabs: grid.tabs }, overrides });
+    } catch {
+      // keep existing mapping if invalid
+    }
+    return res.redirect(303, `/app/cold-calls/import/${imp.id}`);
+  });
+
+  web.post("/cold-calls/import/:id/apply", async (req, res, next) => {
+    const lang = langOf(req);
+    const { broker } = req.session;
+    const imp = await ColdCalls.claimPlan(pool, broker, req.params.id);
+    if (!imp) return next();
+    const created = await ColdCalls.createSheet(pool, broker, imp.payload);
+    await ColdCalls.scrubPlan(pool, imp.id);
+    if (created.error) return res.status(422).type("text/plain").send(ErrorText.ofOrGeneric(created.error, lang));
+    return res.redirect(303, `/app/cold-calls/${created.sheet.id}`);
+  });
+
+  web.get("/cold-calls/stream", (req, res) => {
+    const { broker } = req.session;
+    const sheetId = req.query.sheetId ? String(req.query.sheetId) : null;
+    res.writeHead(200, {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      Connection: "keep-alive"
+    });
+    res.write("event: connected\ndata: {}\n\n");
+    if (typeof res.flushHeaders === "function") res.flushHeaders();
+
+    const unsub = LiveEvents.subscribe(pool, broker.agency_id, "cold_call", async (evt) => {
+      if (sheetId && evt.sheetId && evt.sheetId !== sheetId) return;
+      try {
+        const row = evt.id && evt.id !== evt.sheetId ? await ColdCalls.getRow(pool, broker, evt.id) : null;
+        if (evt.id && evt.id !== evt.sheetId && !row) return;
+        const payload = row ? { row: { ...row, statusLabel: V.statusLabel(row.status, broker.preferred_lang === "en" ? "en" : "ar") } } : { sheetId: evt.sheetId };
+        res.write(`event: cold_call\ndata: ${JSON.stringify(payload)}\n\n`);
+      } catch (err) {
+        logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, operation_type: "cold_call_stream_error", status: "failed", error_code: String(err?.code || "stream_error").slice(0, 40) });
+      }
+    });
+    const ping = setInterval(() => {
+      if (!res.writableEnded) res.write(": keepalive\n\n");
+    }, 25000);
+    if (typeof ping.unref === "function") ping.unref();
+    req.on("close", () => {
+      clearInterval(ping);
+      unsub();
+    });
+  });
+
+  const withStatusLabel = (row, lang) => (row ? { ...row, statusLabel: V.statusLabel(row.status, lang) } : row);
+
+  web.get("/cold-calls/:id", async (req, res, next) => {
+    const lang = langOf(req);
+    const { broker } = req.session;
+    const status = req.query.status ? String(req.query.status) : null;
+    const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
+    const data = await ColdCalls.getSheet(pool, broker, req.params.id, { status, offset, limit: 50 });
+    if (!data) return next();
+    const brokers = (data.sheet.canManage || data.rows.some((r) => r.canAssign)) ? await ColdCalls.assignableBrokers(pool, broker) : [];
+    const canRoundRobin = !broker.workspace || Segments.allows(broker.workspace, "assignLeads");
+    return ccPage(
+      req,
+      res,
+      data.sheet.title,
+      V.sheetPage({ ...data, status, offset, brokers, canRoundRobin, isDataEntry: Authz.isDataEntry(broker), lang, csrf: req.session.csrf, assets })
+    );
+  });
+
+  const jsonBody = express.json({ limit: "256kb" });
+
+  web.post("/cold-calls/:id/assign", jsonBody, async (req, res) => {
+    const lang = langOf(req);
+    const { broker } = req.session;
+    const out = await ColdCalls.assignSheet(pool, broker, req.params.id, req.body?.assignee_id || null, req.body?.version ?? null);
+    if (req.is("json") || req.accepts("json") === "json") {
+      if (out.conflict) return jsonErr(res, 409, "conflict", lang, { sheet: out.sheet });
+      if (out.error) {
+        const code = out.error === "forbidden" || out.error === "plan_feature" ? 403 : out.error === "not_found" ? 404 : 422;
+        return jsonErr(res, code, out.error, lang);
+      }
+      return res.json(out);
+    }
+    return res.redirect(303, `/app/cold-calls/${req.params.id}`);
+  });
+
+  web.post("/cold-calls/rows/:id/assign", jsonBody, async (req, res) => {
+    const lang = langOf(req);
+    const { broker } = req.session;
+    const out = await ColdCalls.assignRow(pool, broker, req.params.id, req.body?.assignee_id || null, req.body?.version);
+    if (out.conflict) return jsonErr(res, 409, "conflict", lang, { row: withStatusLabel(out.row, lang) });
+    if (out.error) {
+      const code = out.error === "forbidden" ? 403 : out.error === "not_found" ? 404 : (out.error === "cold_call_already_converted" || out.error === "cold_call_existing_lead") ? 409 : 422;
+      return jsonErr(res, code, out.error, lang);
+    }
+    return req.is("json") ? res.json({ ...out, row: withStatusLabel(out.row, lang) }) : res.redirect(303, `/app/cold-calls/${out.row.sheet_id}`);
+  });
+
+  web.post("/cold-calls/rows/:id/status", jsonBody, async (req, res) => {
+    const lang = langOf(req);
+    const { broker } = req.session;
+    const out = await ColdCalls.updateRowStatus(pool, broker, req.params.id, {
+      status: req.body?.status,
+      notes: req.body?.notes,
+      callbackAt: req.body?.callbackAt || req.body?.callback_at,
+      version: req.body?.version
+    });
+    if (out.conflict) return jsonErr(res, 409, out.error || "conflict", lang, { row: withStatusLabel(out.row, lang) });
+    if (out.error) {
+      const code = out.error === "cold_call_row_forbidden" ? 403 : out.error === "not_found" ? 404 : 422;
+      return jsonErr(res, code, out.error, lang);
+    }
+    return req.is("json") ? res.json({ ...out, row: withStatusLabel(out.row, lang) }) : res.redirect(303, `/app/cold-calls/${out.row.sheet_id}`);
+  });
+
+  web.post("/cold-calls/rows/:id/convert", jsonBody, async (req, res) => {
+    const lang = langOf(req);
+    const { broker } = req.session;
+    const out = await ColdCalls.convertRowToLead(pool, broker, req.params.id, {
+      name: req.body?.name,
+      notes: req.body?.notes,
+      route: req.body?.route,
+      version: req.body?.version
+    });
+    if (out.conflict) return jsonErr(res, 409, out.error || "conflict", lang, { row: withStatusLabel(out.row, lang) });
+    if (out.error) {
+      const code = out.error === "cold_call_row_forbidden" ? 403 : out.error === "not_found" ? 404 : 422;
+      return jsonErr(res, code, out.error, lang);
+    }
+    const payload = { ...out, row: withStatusLabel(out.row, lang), ...(out.outcome === "existing_lead" ? { message: ErrorText.of("cold_call_existing_lead", lang) } : {}) };
+    return req.is("json") ? res.json(payload) : res.redirect(303, `/app/cold-calls/${out.row.sheet_id}`);
+  });
+
+  web.post("/cold-calls/rows/:id/convert-owner", jsonBody, async (req, res) => {
+    const lang = langOf(req);
+    const { broker } = req.session;
+    const out = await ColdCalls.convertRowToOwner(pool, broker, req.params.id, {
+      name: req.body?.name,
+      notes: req.body?.notes,
+      version: req.body?.version
+    });
+    if (out.conflict) return jsonErr(res, 409, out.error || "conflict", lang, { row: withStatusLabel(out.row, lang) });
+    if (out.error) {
+      const code = out.error === "cold_call_row_forbidden" ? 403 : out.error === "not_found" ? 404 : 422;
+      return jsonErr(res, code, out.error, lang);
+    }
+    const payload = { ...out, row: withStatusLabel(out.row, lang) };
+    return req.is("json") ? res.json(payload) : res.redirect(303, `/app/cold-calls/${out.row.sheet_id}`);
+  });
+
+  web.post("/cold-calls/rows/:id/notes", jsonBody, async (req, res) => {
+    const lang = langOf(req);
+    const { broker } = req.session;
+    const out = await ColdCalls.updateRowNotes(pool, broker, req.params.id, {
+      notes: req.body?.notes,
+      version: req.body?.version
+    });
+    if (out.conflict) return jsonErr(res, 409, out.error || "conflict", lang, { row: withStatusLabel(out.row, lang) });
+    if (out.error) {
+      const code = out.error === "cold_call_row_forbidden" ? 403 : out.error === "not_found" ? 404 : 422;
+      return jsonErr(res, code, out.error, lang);
+    }
+    return req.is("json") ? res.json({ ...out, row: withStatusLabel(out.row, lang) }) : res.redirect(303, `/app/cold-calls/${out.row.sheet_id}`);
+  });
+}
+
+module.exports = { register };

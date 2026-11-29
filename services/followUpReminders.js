@@ -183,7 +183,7 @@ function nudgeMessage(broker, leads) {
   const lines = leads.slice(0, LINES).map((l) => `• ${Card.refLabel(l.ref)} ${Card.displayName(l, lang)}`);
   if (leads.length > LINES) lines.push(L(broker, `…و${leads.length - LINES} كمان`, `…and ${leads.length - LINES} more`));
   return {
-    title: L(broker, `⏰ ${leads.length} عملاء جداد لسه محدش كلمهم`, `⏰ ${leads.length} new clients not contacted yet`),
+    title: L(broker, `⏰ ${leads.length} ليد جديد لسه محدش كلمهم`, `⏰ ${leads.length} new clients not contacted yet`),
     body: lines.join("\n"),
     url: "/app/leads?tab=new",
     buttons: null
@@ -240,7 +240,7 @@ function interestMessage(broker, leads) {
   const lines = leads.slice(0, LINES).map((l) => `• ${Card.refLabel(l.ref)} ${Card.displayName(l, lang)}`);
   if (leads.length > LINES) lines.push(L(broker, `…و${leads.length - LINES} كمان`, `…and ${leads.length - LINES} more`));
   return {
-    title: L(broker, `👍 ${leads.length} عملاء مهتمين ومفيش متابعة متحددة`, `👍 ${leads.length} interested clients with no follow-up`),
+    title: L(broker, `👍 ${leads.length} ليد مهتم ومفيش متابعة متحددة`, `👍 ${leads.length} interested clients with no follow-up`),
     body: lines.join("\n"),
     url: "/app/leads?stage=interested",
     buttons: null
@@ -355,7 +355,7 @@ function linkSilenceMessage(broker, leads) {
   const lines = leads.slice(0, LINES).map((l) => `• ${Card.refLabel(l.ref)} ${Card.displayName(l, lang)}`);
   if (leads.length > LINES) lines.push(L(broker, `…و${leads.length - LINES} كمان`, `…and ${leads.length - LINES} more`));
   return {
-    title: L(broker, `👀 ${leads.length} عملاء فتحوا عروضك ومفيش تحديث`, `👀 ${leads.length} clients opened links with no update`),
+    title: L(broker, `👀 ${leads.length} ليد فتح عروضك ومفيش تحديث`, `👀 ${leads.length} clients opened links with no update`),
     body: lines.join("\n"),
     url: "/app/leads",
     buttons: null
@@ -396,6 +396,69 @@ async function nudgeLinkSilence(pool, { now = new Date(), limit = BATCH } = {}) 
   return { nudged: claimed.length, brokers };
 }
 
+/** Scheduled pass for Cold Call callbacks due at or before `now` (FOR UPDATE SKIP LOCKED, away-broker escalation). */
+async function coldCallCallbackSweep(pool, { now = new Date(), limit = BATCH } = {}) {
+  const claimed = await withTransaction(pool, async (client) => {
+    const { rows } = await client.query(
+      `SELECT r.id FROM cold_call_rows r
+         JOIN cold_call_sheets s ON s.id = r.sheet_id AND s.agency_id = r.agency_id
+        WHERE r.status = 'call_back' AND r.assigned_broker_id IS NOT NULL AND s.status = 'active'
+          AND r.callback_at IS NOT NULL AND r.callback_at <= $1 AND r.callback_reminded_at IS NULL
+        ORDER BY r.callback_at, r.id LIMIT $2 FOR UPDATE OF r SKIP LOCKED`,
+      [now.toISOString(), limit]
+    );
+    if (!rows.length) return [];
+    const upd = await client.query(
+      `UPDATE cold_call_rows SET callback_reminded_at = $2 WHERE id = ANY($1::uuid[]) RETURNING *`,
+      [rows.map((r) => r.id), now.toISOString()]
+    );
+    return upd.rows;
+  });
+  if (!claimed.length) return { reminded: 0, brokers: 0 };
+
+  const byBroker = new Map();
+  for (const r of claimed) {
+    if (!byBroker.has(r.assigned_broker_id)) byBroker.set(r.assigned_broker_id, { agencyId: r.agency_id, rows: [] });
+    byBroker.get(r.assigned_broker_id).rows.push(r);
+  }
+  let brokers = 0;
+  for (const [brokerId, { agencyId, rows }] of byBroker) {
+    const b = (await pool.query(`SELECT ${BROKER_COLS} FROM brokers WHERE id = $1 AND agency_id = $2`, [brokerId, agencyId])).rows[0];
+    if (!b || !b.is_active) continue;
+    const first = rows[0];
+    const who = first.name || Phone.displayPhone(first.phone_e164);
+    if (Rules.awayNow(b, now)) {
+      for (const m of await Notifications.managersOf(pool, agencyId)) {
+        if (m.id === b.id) continue;
+        await Notifications.notifyBroker(pool, m, {
+          kind: "cold_call_callback",
+          dedupeKey: `cc_cb:${first.id}:${m.id}:${now.toISOString().slice(0, 16)}`,
+          title: L(m, `📞 معاودة اتصال (${rows.length}): ${who} · بدل ${b.name} (إجازة)`, `📞 Cold call callback (${rows.length}): ${who} · for ${b.name} (away)`),
+          body: L(m, `المكالمات الباردة في انتظار المتابعة.`, `Cold call callback due now.`),
+          url: `/app/cold-calls/${first.sheet_id}`,
+          now,
+          urgent: true
+        });
+      }
+      brokers++;
+      continue;
+    }
+    await Notifications.notifyBroker(pool, b, {
+      kind: "cold_call_callback",
+      dedupeKey: `cc_cb:${first.id}:${b.id}:${now.toISOString().slice(0, 16)}`,
+      title: rows.length === 1
+        ? L(b, `📞 ميعاد مكالمة باردة ${time(first.callback_at, b)}: ${who}`, `📞 Cold call callback at ${time(first.callback_at, b)}: ${who}`)
+        : L(b, `📞 ${rows.length} مكالمات باردة مستنية ردك`, `📞 ${rows.length} cold call callbacks due`),
+      body: rows.length === 1 ? `📞 ${Phone.displayPhone(first.phone_e164)}` : rows.slice(0, LINES).map((r) => `• ${r.name || Phone.displayPhone(r.phone_e164)}`).join("\n"),
+      url: `/app/cold-calls/${first.sheet_id}`,
+      now,
+      urgent: true
+    });
+    brokers++;
+  }
+  return { reminded: claimed.length, brokers };
+}
+
 /** The scheduler job entry (lib/jobs.js). */
 const reminderJob = () => ({
   name: "follow_up_reminders",
@@ -406,8 +469,9 @@ const reminderJob = () => ({
     const i = await nudgeInterested(pool, { now });
     const pv = await nudgePostViewing(pool, { now });
     const ls = await nudgeLinkSilence(pool, { now });
-    return { counts: { reminded: r.reminded, nudged: n.nudged, interest: i.nudged, postViewing: pv.nudged, linkSilence: ls.nudged, brokers: r.brokers + n.brokers + i.brokers + pv.brokers + ls.brokers } };
+    const cc = await coldCallCallbackSweep(pool, { now });
+    return { counts: { reminded: r.reminded, nudged: n.nudged, interest: i.nudged, postViewing: pv.nudged, linkSilence: ls.nudged, coldCallCallbacks: cc.reminded, brokers: r.brokers + n.brokers + i.brokers + pv.brokers + ls.brokers + cc.brokers } };
   }
 });
 
-module.exports = { remindDue, nudgeUntouched, nudgeInterested, nudgePostViewing, nudgeLinkSilence, reminderMessage, nudgeMessage, interestMessage, postViewingMessage, linkSilenceMessage, reminderJob };
+module.exports = { remindDue, nudgeUntouched, nudgeInterested, nudgePostViewing, nudgeLinkSilence, coldCallCallbackSweep, reminderMessage, nudgeMessage, interestMessage, postViewingMessage, linkSilenceMessage, reminderJob };

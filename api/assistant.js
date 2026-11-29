@@ -46,6 +46,14 @@ function register(api, { pool }) {
     return res.json(out);
   });
 
+  api.post("/assistant/evidence", async (req, res) => {
+    const { broker } = req.session;
+    if (!(await RateLimit.apiGate(pool, res, `search:broker:${broker.id}`, RateLimit.LIMITS.searchBroker))) return;
+    const result = await require("../services/assistantEvidence").page(pool, broker, req.body?.filter, req.body?.offset ?? 0);
+    if (result.error) return res.status(result.status).json({ error: result.error });
+    return res.json(result);
+  });
+
   api.post("/assistant/feedback", async (req, res) => {
     const { broker } = req.session;
     const body = req.body || {};

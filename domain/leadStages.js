@@ -9,7 +9,7 @@ const STAGE_LABELS = {
   viewing: ["🏠 معاينة", "🏠 Viewing"],
   negotiation: ["🤝 تفاوض", "🤝 Negotiation"],
   won: ["✅ اتقفلت", "✅ Won"],
-  lost: ["❌ ضاعت", "❌ Lost"]
+  lost: ["❌ ما تمّتش", "❌ Lost"]
 };
 const CLOSED = ["won", "lost"];
 
@@ -25,7 +25,7 @@ const WANTS_UNIT = ["buyer", "tenant"];
 
 const LAWFUL_BASES = ["client_request", "consent", "existing_client"];
 const BASIS_LABELS = {
-  client_request: ["العميل طلب التواصل", "The client asked to be contacted"],
+  client_request: ["الليد طلب التواصل", "The client asked to be contacted"],
   consent: ["موافقة العميل", "The client's consent"],
   existing_client: ["عميل حالي للشركة", "An existing client of the agency"]
 };
@@ -46,6 +46,7 @@ const SOURCES = [
   ["Referral", "ترشيح"],
   ["Walk-in", "زيارة المكتب"],
   ["Call", "مكالمة"],
+  ["Cold Call", "مكالمة باردة"],
   ["Unit link", "لينك وحدة"]
 ];
 const sourceLabel = (source, lang) => {

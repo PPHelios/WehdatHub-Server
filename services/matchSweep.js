@@ -84,9 +84,9 @@ async function alertBroker(pool, broker, hits, { now, sweepKey }) {
   } else if (hits.length === 1) {
     title = L(broker, `🏠 وحدة جديدة تناسب ${Card.displayName(single, "ar")} (${Card.refLabel(single.ref)})`, `🏠 A new unit fits ${Card.displayName(single, "en")} (${Card.refLabel(single.ref)})`);
   } else if (drops === hits.length) {
-    title = L(broker, `📉 ${hits.length} وحدات سعرها نزل وتناسب ${leads.size} من عملائك`, `📉 ${hits.length} units dropped their price for ${leads.size} of your clients`);
+    title = L(broker, `📉 ${hits.length} وحدات سعرها نزل وتناسب ${leads.size} من الليدز بتوعك`, `📉 ${hits.length} units dropped their price for ${leads.size} of your clients`);
   } else {
-    title = L(broker, `🏠 ${hits.length} وحدة جديدة تناسب ${leads.size} من عملائك`, `🏠 ${hits.length} new units fit ${leads.size} of your clients`);
+    title = L(broker, `🏠 ${hits.length} وحدة جديدة تناسب ${leads.size} من الليدز بتوعك`, `🏠 ${hits.length} new units fit ${leads.size} of your clients`);
   }
   return Notifications.notifyBroker(pool, broker, {
     kind: "match",

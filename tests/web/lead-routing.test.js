@@ -78,3 +78,21 @@ test("Team page: ordered list with open leads; saving the switch and order", asy
   const b = await signIn(h, "broker");
   expect((await b.agent.post("/app/team/routing").type("form").send({ _csrf: b.csrf, round_robin: "on" })).status).toBe(403);
 });
+
+test("load wins over the configured turn, and won or lost leads do not count", async () => {
+  const admin = await row("admin");
+  const agency = admin.agency_id;
+  await LeadRules.saveRouting(h.pool, admin, { roundRobin: true, order: [id("colleague"), id("broker")] });
+  const open = await Leads.captureLead(h.pool, admin, { phones: "01012345678", name: "Open", assignTo: id("colleague") });
+  const closed = await Leads.captureLead(h.pool, admin, { phones: "01012345679", name: "Closed", assignTo: id("broker") });
+  expect(open.outcome).toBe("created");
+  expect(closed.outcome).toBe("created");
+  await h.query("UPDATE leads SET stage = 'won' WHERE agency_id = $1 AND id = $2", [agency, closed.lead.id]);
+  expect((await LeadRules.nextBroker(h.pool, agency)).id).toBe(id("broker"));
+  expect((await LeadRules.nextBroker(h.pool, agency, { exclude: [id("broker")] })).id).toBe(id("colleague"));
+  await LeadRules.saveRouting(h.pool, admin, { roundRobin: true, order: [] });
+  expect((await LeadRules.nextBroker(h.pool, agency)).id).toBe(id("broker"));
+  await h.query("UPDATE leads SET stage = 'lost', lost_reason = 'Changed plans' WHERE agency_id = $1 AND id = $2", [agency, open.lead.id]);
+  await LeadRules.saveRouting(h.pool, admin, { roundRobin: true, order: [id("colleague"), id("broker")] });
+  expect((await LeadRules.nextBroker(h.pool, agency)).id).toBe(id("colleague"));
+});

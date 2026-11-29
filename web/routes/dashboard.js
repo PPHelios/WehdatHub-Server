@@ -13,6 +13,7 @@ const Targets = require("../../services/targets");
 const Reading = require("../../domain/priceReading");
 const AiUserLimits = require("../../services/aiUserLimits");
 const ChatImportReport = require("../../services/chatImportReport");
+const { resolveInterval } = require("../../domain/assistantRouter");
 const Dash = require("../../services/dashboards");
 const Onboarding = require("../../services/onboarding");
 const Quotas = require("../../services/quotas");
@@ -102,13 +103,13 @@ function preEndBanner(allowance, lang) {
   return html`<p class="card notice warn" role="status" data-plan-pre-end><strong>${title}</strong> <a class="button small" href="/app/usage#plan">${L(lang, "صفحة الباقة", "Plan page")}</a></p>`;
 }
 
-function agencyPage(d, lang, { team = "", ai = "", settings = "", open = 0, unitWarning = "", planWarning = "" } = {}) {
+function agencyPage(d, lang, { team = "", ai = "", settings = "", open = 0, unitWarning = "", planWarning = "", from = "", to = "" } = {}) {
   const kpi = (label, value, attr) => html`<div class="kpi" data-kpi="${attr}"><span class="muted small">${label}</span><strong>${value}</strong></div>`;
   const q = d.brokerId ? `&broker=${d.brokerId}` : d.teamLeadId ? `&team=${d.teamLeadId}` : "";
   const todo = [
-    ["uncontacted", d.uncontacted, L(lang, "عملاء جداد محدش كلمهم", "New leads nobody called"), "/app/leads?tab=new"],
+    ["uncontacted", d.uncontacted, L(lang, "ليدز جديدة محدش كلمهم", "New leads nobody called"), "/app/leads?tab=new"],
     ["overdue", d.overdue, L(lang, "متابعات متأخرة", "Overdue follow-ups"), "/app/leads?tab=overdue"],
-    ["unassigned", d.unassigned, L(lang, "عملاء من غير بروكر", "Leads with no broker"), "/app/leads?broker=none"],
+    ["unassigned", d.unassigned, L(lang, "ليدز من غير بروكر", "Leads with no broker"), "/app/leads?broker=none"],
     ["stale", d.units.stale, L(lang, "وحدات محتاجة تأكيد (21 يوم)", "Units to confirm (21 days)"), "/app/units"]
   ].filter(([key]) => key !== "unassigned" || d.mode !== "solo" || d.unassigned > 0);
   const reportLinks = html`${d.reports.sources ? html`<a class="btn secondary small" href="/app/sources">${L(lang, "المصادر وتكلفة الإعلانات", "Sources and ad cost")}</a>` : ""}${d.reports.winLoss ? html`<a class="btn secondary small" href="/app/winloss">${L(lang, "المكسب والخسارة", "Win and loss")}</a>` : ""}`;
@@ -119,9 +120,14 @@ function agencyPage(d, lang, { team = "", ai = "", settings = "", open = 0, unit
 <h1>${dashboardTitle(d, lang)}</h1>
 <form method="get" action="/app/dashboard" class="stack" data-dash-filters>
   <nav class="seg" aria-label="${L(lang, "الفترة", "Period")}">${Dash.PERIODS.map(
-    (p) => html`<a href="/app/dashboard?days=${p}${q}"${p === d.days ? html` aria-current="page"` : ""}>${L(lang, `${p} يوم`, `${p} days`)}</a>`
+    (p) => html`<a href="/app/dashboard?days=${p}${q}"${p === d.days && !from && !to ? html` aria-current="page"` : ""}>${L(lang, `${p} يوم`, `${p} days`)}</a>`
   )}</nav>
   <input type="hidden" name="days" value="${d.days}">
+  <div class="row">
+    <label>${L(lang, "من تاريخ", "From date")} <input type="date" name="from" value="${from}"></label>
+    <label>${L(lang, "لحد تاريخ", "To date")} <input type="date" name="to" value="${to}"></label>
+    <button type="submit" class="secondary">${L(lang, "اعرض الفترة", "Apply date range")}</button>
+  </div>
   ${d.team.length ? html`<select name="broker" data-autosubmit aria-label="${L(lang, "البروكر", "Broker")}"><option value="">${L(lang, "كل الفريق", "Whole team")}</option>${d.team.map((b) => html`<option value="${b.id}"${b.id === d.brokerId ? html` selected` : ""}>${b.name}</option>`)}</select>` : ""}
   ${d.teamLeads.length ? html`<select name="team" data-autosubmit aria-label="${L(lang, "فريق تيم ليد", "Team lead's team")}"><option value="">${L(lang, "كل الشركة", "Whole agency")}</option>${d.teamLeads.map((t) => html`<option value="${t.id}"${t.id === d.teamLeadId ? html` selected` : ""}>${L(lang, `فريق ${t.name}`, `${t.name}'s team`)}</option>`)}</select>` : ""}
   <noscript><button type="submit">${L(lang, "تطبيق", "Apply")}</button></noscript>
@@ -130,13 +136,13 @@ function agencyPage(d, lang, { team = "", ai = "", settings = "", open = 0, unit
 ${planWarning}
 ${unitWarning}
 <div class="kpis agency-dashboard-metrics">
-  ${kpi(L(lang, "عملاء جداد", "New leads"), d.leads, "leads")}
+  ${kpi(L(lang, "ليدز جديدة", "New leads"), d.leads, "leads")}
   ${kpi(L(lang, "صفقات", "Deals"), d.deals.n, "deals")}
   ${kpi(L(lang, "العمولة", "Commission"), money(d.deals.commission, lang), "commission")}
   ${kpi(L(lang, "وحدات متاحة", "Active units"), d.units.active, "units")}
 </div>
 ${tabs("dash_tab", [
-  [L(lang, "العملاء", "Leads"), html`<div class="agency-dashboard-overview">
+  [L(lang, "الليدز", "Leads"), html`<div class="agency-dashboard-overview">
 <section class="card list" id="needs-action"><h2>${L(lang, "محتاج تتصرف", "Needs action")}</h2>
 ${todo.some(([, n]) => n)
   ? html`<ul class="rows">${todo.filter(([, n]) => n).map(
@@ -149,12 +155,18 @@ ${todo.some(([, n]) => n)
   <ul class="funnel">${Stages.STAGES.map((s) => html`<li data-stage="${s}"><a href="/app/leads?tab=${s}">${Stages.stageLabel(s, lang)}</a><progress aria-label="${Stages.stageLabel(s, lang)}" max="${maxStage}" value="${d.pipeline[s]}"></progress><b>${d.pipeline[s]}</b></li>`)}</ul>
 </section>
 ${d.weekly && d.weekly.some(Boolean)
-  ? html`<section class="card" id="weekly"><h2>${L(lang, "عملاء جداد كل أسبوع", "New leads per week")}</h2>
+  ? html`<section class="card" id="weekly"><h2>${L(lang, "ليدز جديدة كل أسبوع", "New leads per week")}</h2>
   <ol class="bars" aria-label="${L(lang, "آخر 8 أسابيع", "Last 8 weeks")}">${d.weekly.map((n, i) => html`<li title="${n}"><span class="bar" data-h="${Math.round((n * 10) / maxWeek)}"></span><span class="small">${n}</span><span class="muted small">${i === 7 ? L(lang, "ده", "now") : `-${7 - i}`}</span></li>`)}</ol>
 </section>`
   : ""}
+${d.coldCalls && (d.coldCalls.worked || d.coldCalls.converted || d.coldCalls.callbacks)
+  ? html`<section class="card" id="cold-calls-dash"><h2>📞 ${L(lang, "المكالمات الباردة", "Cold calling")}</h2>
+  <p class="muted">${L(lang, "متصلة", "Worked")}: <b>${d.coldCalls.worked}</b> · ${L(lang, "معاودة اتصال", "Callbacks")}: <b>${d.coldCalls.callbacks}</b> · ${L(lang, "تحولت لليدز", "Converted")}: <b>${d.coldCalls.converted}</b> (${d.coldCalls.conversionPct}%)</p>
+  ${(d.coldCalls.byCaller || []).length ? html`<ul class="rows">${d.coldCalls.byCaller.map((c) => html`<li class="listrow"><span>${c.name}</span><span>${c.worked} · ✅ ${c.converted}</span></li>`)}</ul>` : ""}
+</section>`
+  : ""}
 ${d.sources && d.sources.length
-  ? html`<section class="card" id="top-sources"><h2>${L(lang, "أكتر مصادر العملاء", "Top lead sources")}</h2>
+  ? html`<section class="card" id="top-sources"><h2>${L(lang, "أكتر مصادر الليدز", "Top lead sources")}</h2>
   <ul class="rows">${d.sources.map((x) => html`<li class="listrow">${x.source === "-" ? L(lang, "من غير مصدر", "No source") : Stages.sourceLabel(x.source, lang)}<b>${x.n}</b></li>`)}</ul>
   <p class="row">${reportLinks}</p>
 </section>`
@@ -167,16 +179,16 @@ ${d.sources && d.sources.length
     ? html`<ol class="board">${d.board.map(
         (b, i) => html`<li data-broker="${b.id}"><details><summary><span class="medal">${medal(i)}</span><strong>${b.name}</strong><span class="muted small">${L(lang, `${b.deals} صفقة`, `${b.deals} deal(s)`)} · ${money(b.commission, lang)}</span></summary>
   <dl class="bfacts">
-    <div><dt>${L(lang, "عملاء جداد", "New leads")}</dt><dd>${b.leads}</dd></div>
+    <div><dt>${L(lang, "ليدز جديدة", "New leads")}</dt><dd>${b.leads}</dd></div>
     <div><dt>${L(lang, "مكالمات", "Contacted")}</dt><dd>${b.contacted}</dd></div>
     <div><dt>${L(lang, "تحريك للأمام", "Moved forward")}</dt><dd>${b.forward}</dd></div>
     <div><dt>${L(lang, "معاينات", "Viewings")}</dt><dd>${b.viewings}</dd></div>
     <div><dt>${L(lang, "وحدات أضافها", "Units added")}</dt><dd>${b.units}</dd></div>
     <div><dt>${L(lang, "وقت الرد", "Response time")}</dt><dd>${minutes(b.responseMin, lang)}</dd></div>
-    <div><dt>${L(lang, "عملاء مفتوحين", "Open leads")}</dt><dd>${b.open}</dd></div>
+    <div><dt>${L(lang, "ليدز مفتوحين", "Open leads")}</dt><dd>${b.open}</dd></div>
   </dl></details></li>`
       )}</ol>
-  <p class="muted small">${L(lang, "الترتيب: الصفقات، بعدين العمولة، بعدين التحريك للأمام. وقت الرد = البروكر من وصول العميل لأول مكالمة.", "Ranked by deals, then commission, then moves forward. Response time = median from a lead arriving to its first contact.")}</p>`
+  <p class="muted small">${L(lang, "الترتيب: الصفقات، بعدين العمولة، بعدين التحريك للأمام. بنحسب الوقت من وصول الليد لأول تواصل. الوسيط يعني نص الأوقات أقصر منه ونصها أطول.", "Ranked by deals, then commission, then moves forward. Response time = median from a lead arriving to its first contact.")}</p>`
     : html`<p class="muted">${L(lang, "مفيش نشاط في الفترة دي.", "No activity in this period.")}</p>`}
 </section>${team}`]]),
   [L(lang, "الذكاء الاصطناعي", "AI use"), html`${ai}`],
@@ -210,12 +222,23 @@ function brokerEditSection(allowed, lang, csrf, canSwitch, ret = null) {
 </section>`;
 }
 
+/** The agency owner's switch for data_entry uploading & managing their own Cold Call sheets (off by default). */
+function dataEntryColdCallSection(allowed, lang, csrf, canSwitch, ret = null) {
+  return html`<section class="card stack" id="data-entry-cold-call">
+  <h2>📞 ${L(lang, "المكالمات الباردة لإدخال البيانات", "Cold Call sheets for data entry")}</h2>
+  <form method="post" action="/app/dashboard/data-entry-cold-call" class="stack"><input type="hidden" name="_csrf" value="${csrf}">${ret ? html`<input type="hidden" name="return" value="${ret}">` : ""}
+    ${switchField({ name: "allowed", on: allowed, disabled: !canSwitch, lang, label: L(lang, "إدخال البيانات يقدر يرفع ويوزع شيتاته", "Data entry can upload & assign own Cold Call sheets"), sentence: L(lang, "مقفولة: إدخال البيانات بيتصل بالصفوف اللي اتوزعت له بس. شغّالة: يقدر يرفع شيتات مكالمات باردة ويوزعها، من غير ما يشوف ليدز الـ CRM.", "Off: data entry works only rows assigned to them. On: they can upload and assign their own Cold Call sheets without seeing CRM leads.") })}
+    ${canSwitch ? html`<button type="submit" class="secondary">${L(lang, "حفظ", "Save")}</button>` : html`<p class="muted small">${L(lang, "مالك الشركة بس يغيّر ده.", "Only the agency owner changes this.")}</p>`}
+  </form>
+</section>`;
+}
+
 /** The agency owner's switch for what brokers see of the agency's leads (on by default: all leads, read only). */
 function leadScopeSection(seeAll, lang, csrf, canSwitch, ret = null) {
   return html`<section class="card stack" id="lead-scope">
-  <h2>${L(lang, "العملاء قدّام البروكرز", "Leads brokers can see")}</h2>
+  <h2>${L(lang, "الليدز قدّام البروكرز", "Leads brokers can see")}</h2>
   <form method="post" action="/app/dashboard/brokers-see-all-leads" class="stack"><input type="hidden" name="_csrf" value="${csrf}">${ret ? html`<input type="hidden" name="return" value="${ret}">` : ""}
-    ${switchField({ name: "allowed", on: seeAll, disabled: !canSwitch, lang, label: L(lang, "البروكرز يشوفوا كل عملاء الشركة", "Brokers see all of the agency's leads"), sentence: L(lang, "شغّالة: البروكر يشوف كل العملاء (قراءة بس) ويشتغل على عملائه بس. اقفلها عشان كل بروكر يشوف عملائه بس. المديرين دايماً بيشوفوا الكل.", "On: a broker sees every lead (read only) and works only their own. Turn off so each broker sees only their own leads. Managers always see all.") })}
+    ${switchField({ name: "allowed", on: seeAll, disabled: !canSwitch, lang, label: L(lang, "البروكرز يشوفوا كل ليدز الشركة", "Brokers see all of the agency's leads"), sentence: L(lang, "شغّالة: البروكر يشوف كل الليدز (قراءة بس) ويشتغل على الليدز بتوعه بس. اقفلها عشان كل بروكر يشوف الليدز بتوعه بس. المديرين دايماً بيشوفوا الكل.", "On: a broker sees every lead (read only) and works only their own. Turn off so each broker sees only their own leads. Managers always see all.") })}
     ${canSwitch ? html`<button type="submit" class="secondary">${L(lang, "حفظ", "Save")}</button>` : html`<p class="muted small">${L(lang, "مالك الشركة بس يغيّر ده.", "Only the agency owner changes this.")}</p>`}
   </form>
 </section>`;
@@ -290,14 +313,14 @@ function billingSections(b, lang) {
 <section class="card" id="payments">
   <form method="post" action="/app/owner/payment-channels" class="stack">
     <label><input type="checkbox" name="sms" value="1"${b.channels?.sms ? html` checked` : ""}> ${L(lang, "تفعيل التحقق برسائل البنك", "Enable bank SMS verification")}</label>
-    <label><input type="checkbox" name="telegram" value="1"${b.channels?.telegram ? html` checked` : ""}> ${L(lang, "تفعيل الموافقة اليدوية في تليجرام", "Enable manual Telegram approval")}</label>
+    <label><input type="checkbox" name="telegram" value="1"${b.channels?.telegram ? html` checked` : ""}> ${L(lang, "تفعيل الموافقة اليدوية في تيليجرام", "Enable manual Telegram approval")}</label>
     <button type="submit">${L(lang, "حفظ", "Save")}</button>
   </form>
   <h2>💳 ${L(lang, "مدفوعات مستنية التأكيد", "Payments to confirm")}</h2>
   ${b.payments.length
     ? html`<div class="scroll"><table><tbody>${b.payments.map(
         (p) => html`<tr data-payment="${p.reference}"><td dir="ltr">${p.reference}</td><td>${p.agency_name}</td><td>${p.kind === "credit_bundle" ? L(lang, `رصيد زيادة ${Plans.bundleById(p.bundle_id)?.credits ?? ""}`, `Extra credits ${Plans.bundleById(p.bundle_id)?.credits ?? ""}`) : p.kind === "voice_pack" ? L(lang, "باقة فويس", "Voice pack") : p.kind === "upgrade" ? L(lang, `ترقية لـ ${Plans.planName(Plans.planById(p.plan), lang)}`, `Upgrade to ${Plans.planName(Plans.planById(p.plan), lang)}`) : `${Plans.planName(Plans.planById(p.plan), lang)} × ${p.months}`}</td><td>${p.amount_egp} ${L(lang, "ج.م", "EGP")}</td><td dir="ltr">${day(p.created_at)}</td>
-  <td class="row"><form method="post" action="/app/owner/payments/${p.id}/confirm" data-confirm="${L(lang, `وصلك ${p.amount_egp} ج.م بالمرجع ${p.reference}؟`, `Did ${p.amount_egp} EGP with reference ${p.reference} arrive?`)}"><button type="submit">✅ ${L(lang, "وصل", "Received")}</button></form>
+  <td class="row"><form method="post" action="/app/owner/payments/${p.id}/confirm" data-confirm="${L(lang, `وصلك ${p.amount_egp} ج.م بالرقم المرجعي ${p.reference}؟`, `Did ${p.amount_egp} EGP with reference ${p.reference} arrive?`)}"><button type="submit">✅ ${L(lang, "وصل", "Received")}</button></form>
   <form method="post" action="/app/owner/payments/${p.id}/cancel" data-confirm="${L(lang, `تلغي الدفعة ${p.reference}؟ مش هينفع ترجع.`, `Cancel payment ${p.reference}? This can't be undone.`)}"><button type="submit" class="secondary">✖ ${L(lang, "الغِ", "Cancel")}</button></form></td></tr>`
       )}</tbody></table></div>`
     : html`<p class="muted">${L(lang, "مفيش.", "None.")}</p>`}
@@ -331,7 +354,7 @@ function readingSection(rows, lang) {
 function intakeBanner(rows, lang) {
   const down = rows.filter((r) => r.status === "disconnected" && !r.revoked_at);
   if (!down.length) return "";
-  return html`<p class="card notice bad" role="alert" data-intake-banner>🔌 ${L(lang, `${down.length} ربط فيسبوك واقف: العملاء الجداد مش بيوصلوا. افتح تاب «ليدز فيسبوك» وحدّث التوكن.`, `${down.length} Facebook connection(s) stopped: new leads are not arriving. Open the "Facebook leads" tab and update the token.`)}</p>`;
+  return html`<p class="card notice bad" role="alert" data-intake-banner>🔌 ${L(lang, `${down.length} ربط فيسبوك واقف: الليدز الجديدة مش بيوصلوا. افتح تاب «ليدز فيسبوك» وحدّث التوكن.`, `${down.length} Facebook connection(s) stopped: new leads are not arriving. Open the "Facebook leads" tab and update the token.`)}</p>`;
 }
 
 /** L1/L2: the owner's Facebook leads tab: totals, one row per connected Page (health, counts, Test and Update token), the newest log rows and the connect form. */
@@ -340,20 +363,20 @@ function intakeSection(t, lang, { baseUrl = "" } = {}) {
   const time = (d) => (d ? new Date(d).toISOString().slice(0, 16).replace("T", " ") : "—");
   const { rows, summary, agencies, log } = t;
   const why = (r) => (Intake.REASONS[r] || Intake.REASONS.token_invalid)[lang === "en" ? 1 : 0];
-  const OUT = { created: ["عميل جديد", "New lead"], merged: ["اتضاف لعميل", "Merged"], colleague: ["مع زميل", "Colleague"], repeat: ["مكرر", "Repeat"], erased_before: ["اتمسح قبل كده", "Erased before"], invalid: ["رقم غلط", "Invalid"], test: ["تجربة", "Test"], error: ["خطأ", "Error"] };
+  const OUT = { created: ["ليد جديد", "New lead"], merged: ["اتضاف لليد", "Merged"], colleague: ["مع زميل", "Colleague"], repeat: ["مكرر", "Repeat"], erased_before: ["اتمسح قبل كده", "Erased before"], invalid: ["رقم غلط", "Invalid"], test: ["تجربة", "Test"], error: ["خطأ", "Error"] };
   return html`<section class="card" id="lead-intake">
   <h2>📨 ${L(lang, "ليدز فيسبوك (أوتوماتيك)", "Facebook leads (automatic)")}</h2>
-  <p class="muted">${L(lang, "كل شركة بتربط صفحتها هنا بالـ Page ID وتوكن الصفحة. أي عميل يملا فورم الإعلان بيوصل لوحده، ياخد المصدر، وبيروح للبروكر اللي عليه الدور. التوكن بيتحفظ مشفّر ومش بيظهر تاني.", "Connect an agency's Facebook Page here with its Page ID and Page access token. Every lead-ad form fill arrives by itself, gets the source and goes to the next broker in turn. The token is kept encrypted and never shown again.")}</p>
+  <p class="muted">${L(lang, "كل شركة بتربط صفحتها هنا بالـ Page ID وتوكن الصفحة. أي ليد يملا فورم الإعلان بيوصل لوحده، ياخد المصدر، وبيروح للبروكر اللي عليه الدور. التوكن بيتحفظ مشفّر ومش بيظهر تاني.", "Connect an agency's Facebook Page here with its Page ID and Page access token. Every lead-ad form fill arrives by itself, gets the source and goes to the next broker in turn. The token is kept encrypted and never shown again.")}</p>
   <div class="grid" data-intake-summary>
     <div class="card" data-figure><span class="muted">${L(lang, "شغالة", "Active")}</span><strong>${summary.active}</strong></div>
     <div class="card" data-figure><span class="muted">${L(lang, "واقفة", "Disconnected")}</span><strong${summary.disconnected ? html` class="bad"` : ""}>${summary.disconnected}</strong></div>
-    <div class="card" data-figure><span class="muted">${L(lang, "عملاء (30 يوم)", "Leads (30 days)")}</span><strong>${summary.leads30}</strong></div>
+    <div class="card" data-figure><span class="muted">${L(lang, "ليدز (30 يوم)", "Leads (30 days)")}</span><strong>${summary.leads30}</strong></div>
     <div class="card" data-figure><span class="muted">${L(lang, "فشل (30 يوم)", "Failed (30 days)")}</span><strong>${summary.failed30}</strong></div>
     <div class="card" data-figure><span class="muted">${L(lang, "طلبات لفيسبوك (30 يوم، تقريبي)", "Facebook calls (30 days, estimate)")}</span><strong>${summary.graphCalls30}</strong></div>
   </div>
   ${rows.length
     ? html`<div class="scroll"><table>
-  <thead><tr><th>${L(lang, "الشركة", "Agency")}</th><th>${L(lang, "الصفحة", "Page")}</th><th>${L(lang, "الحالة", "Status")}</th><th>${L(lang, "آخر عميل", "Last lead")}</th><th>${L(lang, "24س / 7 أيام / 30 يوم", "24h / 7d / 30d")}</th><th>${L(lang, "فشل 30 يوم", "Failed 30d")}</th><th>${L(lang, "مكرر", "Repeats")}</th><th>${L(lang, "آخر خطأ", "Last error")}</th><th>${L(lang, "التوكن", "Token")}</th><th></th></tr></thead>
+  <thead><tr><th>${L(lang, "الشركة", "Agency")}</th><th>${L(lang, "الصفحة", "Page")}</th><th>${L(lang, "الحالة", "Status")}</th><th>${L(lang, "آخر ليد", "Last lead")}</th><th>${L(lang, "24س / 7 أيام / 30 يوم", "24h / 7d / 30d")}</th><th>${L(lang, "فشل 30 يوم", "Failed 30d")}</th><th>${L(lang, "مكرر", "Repeats")}</th><th>${L(lang, "آخر خطأ", "Last error")}</th><th>${L(lang, "التوكن", "Token")}</th><th></th></tr></thead>
   <tbody>${rows.map(
     (i) => html`<tr data-intake="${i.id}"${i.status === "disconnected" ? html` class="bad"` : ""}><td>${i.agency_name}</td><td>${i.page_name || i.name} <span class="muted" dir="ltr">${i.page_id || ""}</span><br><span class="muted">${i.source}</span></td>
       <td>${i.status === "disconnected"
@@ -375,11 +398,11 @@ function intakeSection(t, lang, { baseUrl = "" } = {}) {
   <tbody>${log.map((g) => html`<tr data-intake-log="${g.id}"><td dir="ltr">${time(g.received_at)}</td><td>${g.agency_name}</td><td>${g.intake_name}</td><td>${(OUT[g.outcome] || [g.outcome, g.outcome])[lang === "en" ? 1 : 0]}</td><td dir="ltr">${g.phone_tail ? `…${g.phone_tail} ` : ""}${g.detail || ""}</td></tr>`)}</tbody></table></div>`
     : ""}
   <details><summary>${L(lang, "خطوات الربط", "Setup steps")}</summary><ol>
-    <li>${L(lang, "الشركة تدّيك صلاحية العملاء (Leads) على صفحتها في فيسبوك.", "The agency gives you Leads access on its Facebook Page.")}</li>
+    <li>${L(lang, "الشركة تدّيك صلاحية الليدز (Leads) على صفحتها في فيسبوك.", "The agency gives you Leads access on its Facebook Page.")}</li>
     <li>${L(lang, "اعمل توكن صفحة طويل المدة بالصلاحيات: pages_show_list, pages_manage_metadata, leads_retrieval, pages_read_engagement.", "Create a long-lived Page access token with: pages_show_list, pages_manage_metadata, leads_retrieval, pages_read_engagement.")}</li>
     <li>${L(lang, "مرة واحدة بس في تطبيق Meta: Webhooks ← Page ← Callback URL:", "Once in the Meta app: Webhooks → Page → Callback URL:")} <code dir="ltr">${baseUrl}/webhook/leadgen</code>, ${L(lang, "و Verify token = قيمة WHATSAPP_VERIFY_TOKEN، واشترك في الحقل", "Verify token = the WHATSAPP_VERIFY_TOKEN value, and subscribe to the field")} <code dir="ltr">leadgen</code>.</li>
     <li>${L(lang, "املا الفورم تحت (Page ID + التوكن) واضغط ربط. التطبيق بيتأكد من التوكن ويشترك في الصفحة لوحده.", "Fill the form below (Page ID + token) and press Connect. The app checks the token and subscribes the Page by itself.")}</li>
-    <li>${L(lang, "دوس 🧪 تجربة، وبعدها ابعت عميل تجربة من Meta Lead Ads Testing Tool واتأكد إنه وصل لبروكر. (صفحات برّه شركتك محتاجة Advanced access / App Review.)", "Press 🧪 Test, then send a test lead from Meta's Lead Ads Testing Tool and check it reaches a broker. (Pages outside your own business need Advanced access / App Review.)")}</li>
+    <li>${L(lang, "دوس 🧪 تجربة، وبعدها ابعت ليد تجربة من Meta Lead Ads Testing Tool واتأكد إنه وصل لبروكر. (صفحات برّه شركتك محتاجة Advanced access / App Review.)", "Press 🧪 Test, then send a test lead from Meta's Lead Ads Testing Tool and check it reaches a broker. (Pages outside your own business need Advanced access / App Review.)")}</li>
     <li>${L(lang, "لو الربط وقف (باسورد اتغير، حد اتشال من الصفحة): هات توكن جديد من الشركة واضغط 🔑 حدّث التوكن.", "If a connection stops (password changed, someone removed from the Page): get a new token from the agency and press 🔑 Update token.")}</li>
   </ol></details>
   <form method="post" action="/app/owner/intake" class="row" autocomplete="off">
@@ -388,7 +411,7 @@ function intakeSection(t, lang, { baseUrl = "" } = {}) {
     <label>${L(lang, "المصدر", "Source")} <input name="source" required maxlength="60" value="Facebook"></label>
     <label>Page ID <input name="page_id" required inputmode="numeric" pattern="[0-9]{5,30}" dir="ltr"></label>
     <label>${L(lang, "توكن الصفحة (Page access token)", "Page access token")} <input name="page_token" type="password" required autocomplete="off" dir="ltr"></label>
-    <label>${L(lang, "تنبيه لو مفيش عملاء (أيام)", "Alert after quiet days")} <input name="quiet_days" type="number" min="1" max="60" value="3" size="3"></label>
+    <label>${L(lang, "تنبيه لو مفيش ليدز (أيام)", "Alert after quiet days")} <input name="quiet_days" type="number" min="1" max="60" value="3" size="3"></label>
     <button type="submit">➕ ${L(lang, "ربط الصفحة", "Connect Page")}</button>
   </form>
 </section>`;
@@ -416,7 +439,7 @@ function referralsSection(r, lang) {
 }
 
 const STUCK = {
-  nothing_added: ["مضافش وحدة ولا عميل", "no unit or lead yet"],
+  nothing_added: ["مضافش وحدة ولا ليد", "no unit or lead yet"],
   no_telegram: ["مربطش تيليجرام", "Telegram not linked"],
   quiet: ["مختفي من 7 أيام+", "quiet 7+ days"]
 };
@@ -532,7 +555,7 @@ function agenciesSection(agencies, lang) {
   return html`<section class="card list" id="agencies"><h2>${L(lang, `الشركات (${agencies.length})`, `Agencies (${agencies.length})`)}</h2>
   <p class="muted small" data-founding-count="${founding}">⭐ ${L(lang, `شركاء مؤسسين: ${founding} من ${OwnerAgencies.FOUNDING_MAX}. بيتحدد من صفحة الشركة. المميزات التشغيلية (صفر رسوم تأسيس ومساعدة في نقل البيانات) بتتم يدوي، والكود بيثبّت سعر أول تجديد بس.`, `Founding Partners: ${founding} of ${OwnerAgencies.FOUNDING_MAX}. Set on the agency's page. The extras (no setup fee, migration help) are handled by hand; the code only locks the first renewal's price.`)}</p>
   <ul class="rows">${agencies.map(
-    (a) => html`<li data-agency-row="${a.id}"><a class="listrow" href="/app/owner/agencies/${a.id}"><span><strong>${a.name}</strong><br><span class="muted small">${Plans.planName(a.effective.plan, lang)} · ${src[a.effective.source]}${a.effective.until ? ` ${L(lang, "لحد", "until")} ${day(a.effective.until)}` : ""} · ${L(lang, `${a.brokers} بروكر · ${a.units} وحدة · ${a.leads30} عميل/30 يوم`, `${a.brokers} brokers · ${a.units} units · ${a.leads30} leads/30d`)}</span></span>${a.suspended_at ? html`<b class="chip late">${L(lang, "موقوفة", "Suspended")}</b>` : a.approval === "pending" ? html`<b class="chip new">${L(lang, "مستنية", "Pending")}</b>` : html`<b class="muted small">${day(a.last_seen)}</b>`}</a></li>`
+    (a) => html`<li data-agency-row="${a.id}"><a class="listrow" href="/app/owner/agencies/${a.id}"><span><strong>${a.name}</strong><br><span class="muted small">${Plans.planName(a.effective.plan, lang)} · ${src[a.effective.source]}${a.effective.until ? ` ${L(lang, "لحد", "until")} ${day(a.effective.until)}` : ""} · ${L(lang, `${a.brokers} بروكر · ${a.units} وحدة · ${a.leads30} ليد/30 يوم`, `${a.brokers} brokers · ${a.units} units · ${a.leads30} leads/30d`)}</span></span>${a.suspended_at ? html`<b class="chip late">${L(lang, "موقوفة", "Suspended")}</b>` : a.approval === "pending" ? html`<b class="chip new">${L(lang, "مستنية", "Pending")}</b>` : html`<b class="muted small">${day(a.last_seen)}</b>`}</a></li>`
   )}</ul></section>`;
 }
 
@@ -568,7 +591,7 @@ ${notice || ""}
   </form>
 </section>
 <section class="card stack" id="analytics" data-analytics-enabled="${a.analytics_enabled ? "1" : "0"}"><h2>📈 ${L(lang, "تحليلات السوق", "Market analytics")}</h2>
-  <p class="muted">${L(lang, "لو فتحتها، مديرين الشركة (مش البروكرز) بيشوفوا صفحة «السوق»: مسار عملائهم جنب وسيط السوق وتقارير المناطق اللي عندهم فيها وحدات. الأرقام مجمّعة ومجهولة.", "When on, the agency's managers (not brokers) see the Market page: their own lead funnel next to the market median and reports for the places where they have units. The numbers are anonymous aggregates.")}</p>
+  <p class="muted">${L(lang, "لو فتحتها، مديرين الشركة (مش البروكرز) بيشوفوا صفحة «السوق»: مسار الليدز بتوعهم جنب وسيط السوق وتقارير المناطق اللي عندهم فيها وحدات. الأرقام مجمّعة ومجهولة.", "When on, the agency's managers (not brokers) see the Market page: their own lead funnel next to the market median and reports for the places where they have units. The numbers are anonymous aggregates.")}</p>
   <form method="post" action="/app/owner/agencies/${a.id}/analytics" class="stack">${hidden}
     ${switchField({ name: "on", value: "1", on: a.analytics_enabled, lang, label: L(lang, "تحليلات السوق", "Market analytics"), sentence: L(lang, "الشركة تشوف صفحة السوق.", "The agency sees the Market page.") })}
     <button type="submit" class="secondary">${L(lang, "حفظ", "Save")}</button>
@@ -639,7 +662,7 @@ function healthSections(d, lang, usd) {
   return html`<section class="card">
   <h2>${L(lang, "كل أسبوع", "Weekly")}</h2>
   <div class="scroll"><table>
-  <thead><tr><th>${L(lang, "الأسبوع", "Week")}</th><th>${L(lang, "شركات نشطة", "Active agencies")}</th><th>${L(lang, "بروكرز نشطين", "Active brokers")}</th><th>${L(lang, "وحدات", "Units")}</th><th>${L(lang, "عملاء", "Leads")}</th><th>${L(lang, "صفقات", "Deals")}</th><th>${L(lang, "أخطاء", "Errors")}</th><th>${L(lang, "بلاغات", "Bug reports")}</th></tr></thead>
+  <thead><tr><th>${L(lang, "الأسبوع", "Week")}</th><th>${L(lang, "شركات نشطة", "Active agencies")}</th><th>${L(lang, "بروكرز نشطين", "Active brokers")}</th><th>${L(lang, "وحدات", "Units")}</th><th>${L(lang, "ليدز", "Leads")}</th><th>${L(lang, "صفقات", "Deals")}</th><th>${L(lang, "أخطاء", "Errors")}</th><th>${L(lang, "بلاغات", "Bug reports")}</th></tr></thead>
   <tbody>${d.weeks.map(
     (w) => html`<tr data-week="${w.week}"><td dir="ltr">${w.week}</td><td>${w.agencies}</td><td>${w.brokers}</td><td>${w.units}</td><td>${w.leads}</td><td>${w.deals}</td><td>${w.errors}</td><td>${w.reports}</td></tr>`
   )}</tbody></table></div>
@@ -749,15 +772,23 @@ function importSection(r, lang) {
 function register(web, { pool, page }) {
   web.get("/dashboard", async (req, res) => {
     const lang = langOf(req);
-    const d = await Dash.agencyDashboard(pool, req.session.broker, { days: req.query.days, brokerId: String(req.query.broker || "") || null, teamLeadId: String(req.query.team || "") || null });
+    const from = String(req.query.from || "");
+    const to = String(req.query.to || "");
+    const range = (from || to) ? resolveInterval({ from, to, maxDays: 366 }) : null;
+    if (range?.error && Dash.isManager(req.session.broker)) {
+      const title = L(lang, "فترة التقرير", "Report period");
+      return page(req, res, { title, nav: "dashboard", body: html`<h1>${title}</h1><p class="card notice bad" role="alert">${L(lang, "اختار فترة صحيحة ٣٦٦ يوم أو أقل.", "Choose a valid date range of 366 days or less.")}</p><a href="/app/dashboard">${L(lang, "ارجع للوحة", "Back to dashboard")}</a>` }, 422);
+    }
+    const d = await Dash.agencyDashboard(pool, req.session.broker, { days: req.query.days, from, to, brokerId: String(req.query.broker || "") || null, teamLeadId: String(req.query.team || "") || null });
     if (!d) return res.status(403).type("text/plain").send(L(lang, "للمديرين بس", "Managers only"));
     const [leases, targets, quotas, scope, allowance] = await Promise.all([Leases.upcoming(pool, req.session.broker), Targets.progress(pool, req.session.broker.agency_id), Quotas.forAgency(pool, req.session.broker.agency_id), Privacy.scopeOf(pool, req.session.broker.agency_id), Billing.allowance(pool, req.session.broker.agency_id)]);
     const brokersWrite = await Rights.brokersMayWrite(pool, req.session.broker.agency_id);
     const [aiPeople, importReport] = await Promise.all([AiUserLimits.people(pool, req.session.broker.agency_id), ChatImportReport.report(pool, { days: Number(d.days) || 30, agencyId: req.session.broker.agency_id })]);
     return page(req, res, { title: dashboardTitle(d, lang), nav: "dashboard", body: html`${agencyPage(d, lang, {
+      from, to,
       team: html`${targetsSection([...targets.values()], lang)}${leaseEnds(leases || [], lang)}`,
       ai: html`${aiPeopleSection(aiPeople, lang) || html`<p class="muted">${L(lang, "مفيش استخدام.", "No AI use yet.")}</p>`}${importSection(importReport, lang)}`,
-      settings: html`${privacySection(scope, lang, req.session.csrf, req.query.privacy, isAgencyOwner(req.session.broker))}${brokerEditSection(brokersWrite, lang, req.session.csrf, isAgencyOwner(req.session.broker))}${leadScopeSection(await require("../../services/leadScope").brokersSeeAll(pool, req.session.broker.agency_id), lang, req.session.csrf, isAgencyOwner(req.session.broker))}${quotaSection(quotas, lang)}`,
+      settings: html`${privacySection(scope, lang, req.session.csrf, req.query.privacy, isAgencyOwner(req.session.broker))}${brokerEditSection(brokersWrite, lang, req.session.csrf, isAgencyOwner(req.session.broker))}${leadScopeSection(await require("../../services/leadScope").brokersSeeAll(pool, req.session.broker.agency_id), lang, req.session.csrf, isAgencyOwner(req.session.broker))}${dataEntryColdCallSection(await require("../../services/coldCallScope").dataEntryManageOn(pool, req.session.broker.agency_id), lang, req.session.csrf, isAgencyOwner(req.session.broker))}${quotaSection(quotas, lang)}`,
       open: req.query.privacy ? 3 : 0,
       planWarning: preEndBanner(allowance, lang),
       unitWarning: require("./plan").unitBanner(await Billing.unitStatus(pool, req.session.broker.agency_id), lang)
@@ -788,6 +819,14 @@ function register(web, { pool, page }) {
     return res.redirect(303, "/app/dashboard?privacy=saved#lead-scope");
   });
 
+  // Whether data_entry can upload and manage their own Cold Call sheets (services/coldCallScope.js); agency owner only.
+  web.post("/dashboard/data-entry-cold-call", async (req, res) => {
+    const out = await require("../../services/coldCallScope").setDataEntryManage(pool, req.session.broker, req.body.allowed === "on");
+    if (!out.ok) return res.status(403).type("text/plain").send(L(langOf(req), "لمالك الشركة بس", "Agency owner only"));
+    if (req.body.return === "settings") return res.redirect(303, "/app/settings?saved=1#data-entry-cold-call");
+    return res.redirect(303, "/app/dashboard?privacy=saved#data-entry-cold-call");
+  });
+
   // The whole inventory as Excel: managers only, and every download is logged.
   web.get("/units-export.xlsx", async (req, res) => {
     const { broker } = req.session;
@@ -814,7 +853,7 @@ function register(web, { pool, page }) {
     const per = Period.parse(req.query.period);
     const pf = await Dash.ownerPeriod(pool, req.session.broker, per);
     const cell = (ar, en, k) => html`<div class="card" data-figure><span class="muted">${L(langOf(req), ar, en)}</span><strong>${pf.now[k]}</strong> <span class="muted small">${Period.change(pf.now[k], pf.before[k])}</span></div>`;
-    const strip = html`<section data-owner-period>${Period.tabs("/app/owner", { period: per.key }, per.key, langOf(req))}<div class="grid">${cell("شركات نشطة", "Active agencies", "agencies")}${cell("بروكرز نشطين", "Active brokers", "brokers")}${cell("وحدات جديدة", "New units", "units")}${cell("عملاء جداد", "New leads", "leads")}${cell("صفقات", "Deals", "deals")}${cell("أخطاء", "Errors", "errors")}${cell("بلاغات", "Reports", "reports")}</div></section>`;
+    const strip = html`<section data-owner-period>${Period.tabs("/app/owner", { period: per.key }, per.key, langOf(req))}<div class="grid">${cell("شركات نشطة", "Active agencies", "agencies")}${cell("بروكرز نشطين", "Active brokers", "brokers")}${cell("وحدات جديدة", "New units", "units")}${cell("ليدز جديدة", "New leads", "leads")}${cell("صفقات", "Deals", "deals")}${cell("أخطاء", "Errors", "errors")}${cell("بلاغات", "Reports", "reports")}</div></section>`;
     const [signup, signups, payments, payTo, trials, reading, referrals, intakes, stuck, credits, lapsed] = await Promise.all([Signup.trialSettings(pool), Signup.pending(pool), Billing.pendingPayments(pool), Billing.payTo(pool), Billing.trialAgencies(pool), PriceReading.overview(pool), Referrals.overview(pool), Intake.tracking(pool), Onboarding.stuckList(pool), Credits.ownerOverview(pool), Billing.lapsedAgencies(pool)]);
     const [agencies, log, places, channels] = await Promise.all([OwnerAgencies.list(pool), OwnerAgencies.auditLog(pool), PlaceReview.queue(pool), Billing.paymentChannels(pool)]);
     const anPick = /^[0-9a-f-]{36}$/i.test(String(req.query.an_agency || "")) ? String(req.query.an_agency) : null;
@@ -1106,7 +1145,7 @@ ${wa ? html`<p><a class="btn" href="${wa}" target="_blank" rel="noopener norefer
   web.post("/owner/intake/:id/test", ownerOnly(async (req, res, lang) => {
     const id = uuidParam(req);
     const r = id ? await Intake.testIntake(pool, id) : { ok: false, error: "not_found" };
-    if (r.ok) return ownerView(req, res, ok(L(lang, `التجربة نجحت: التوكن شغال والصفحة «${r.name || ""}» مشتركة في العملاء. مفيش عميل اتسجل.`, `Test passed: the token works and Page "${r.name || ""}" is subscribed to leads. No lead was saved.`)), 200, FB_TAB);
+    if (r.ok) return ownerView(req, res, ok(L(lang, `التجربة نجحت: التوكن شغال والصفحة «${r.name || ""}» مشتركة في الليدز. مفيش ليد اتسجل.`, `Test passed: the token works and Page "${r.name || ""}" is subscribed to leads. No lead was saved.`)), 200, FB_TAB);
     const msg = r.error === "not_subscribed"
       ? L(lang, "التوكن شغال بس الصفحة مش مشتركة في leadgen. دوس حدّث التوكن.", "The token works but the Page is not subscribed to leadgen. Press Update token.")
       : r.error === "page_token"
@@ -1143,4 +1182,4 @@ ${wa ? html`<p><a class="btn" href="${wa}" target="_blank" rel="noopener norefer
   }));
 }
 
-module.exports = { register, privacySection, brokerEditSection, leadScopeSection };
+module.exports = { register, privacySection, brokerEditSection, leadScopeSection, dataEntryColdCallSection };

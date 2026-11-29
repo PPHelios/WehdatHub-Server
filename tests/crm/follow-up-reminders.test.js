@@ -203,7 +203,7 @@ test("the 24-hour nudge: once, only for new leads nobody contacted, never for ol
 test("the reminder job runs all accountability checks, and the 'no next step' filter lists leads without an open follow-up", async () => {
   const job = Reminders.reminderJob();
   expect(job).toMatchObject({ name: "follow_up_reminders", everyMs: 60000 });
-  expect((await job.run({ pool: h.pool, now: new Date() })).counts).toEqual({ reminded: 0, nudged: 0, interest: 0, postViewing: 0, linkSilence: 0, brokers: 0 });
+  expect((await job.run({ pool: h.pool, now: new Date() })).counts).toEqual({ reminded: 0, nudged: 0, interest: 0, postViewing: 0, linkSilence: 0, coldCallCallbacks: 0, brokers: 0 });
   expect(require("../../lib/jobs").buildJobs().map((j) => j.name)).toContain("follow_up_reminders");
 
   const planned = await lead("broker", "01012345678", "Planned");

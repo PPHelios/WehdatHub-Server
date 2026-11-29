@@ -12,7 +12,7 @@
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const Phone = require("../domain/phone");
-const { isManager, isAgencyOwner, isDataEntry } = require("../lib/authz");
+const { isManager, isAgencyOwner, isDataEntry, canWorkColdCallRow } = require("../lib/authz");
 
 /** Managers and data entry see every owner (VIP owners stay hidden: Vis.owners); brokers see their own units' owners. */
 const seesAllOwners = (viewer) => isManager(viewer) || isDataEntry(viewer);
@@ -192,7 +192,7 @@ async function link(db, agencyId, listing, ownerId, brokerId, kind = "unit_linke
 }
 
 /** Called after a unit is saved: its owner phone (and name) make or find the profile and link it. Returns the owner or null. */
-async function syncFromListing(db, broker, listing) {
+async function syncFromListing(db, broker, listing, { ccRowId = null } = {}) {
   const d = listing?.details || {};
   if (!d.owner_phone) return null;
   const owner = await findOrCreate(db, listing.agency_id, { phone: d.owner_phone, name: d.owner_name, brokerId: broker?.id || null });
@@ -200,6 +200,56 @@ async function syncFromListing(db, broker, listing) {
     const wasLinked = listing.owner_id === owner.id;
     await link(db, listing.agency_id, listing, owner.id, broker?.id || null);
     if (!wasLinked) await warnVipLink(db, broker, owner, listing);
+    let validCcRow = ccRowId && UUID_RE.test(String(ccRowId)) ? String(ccRowId) : null;
+    if (validCcRow) {
+      // Only a row this broker may work is marked collected (the id comes from the form).
+      const { rows: cc } = await db.query(
+        `SELECT r.agency_id, r.assigned_broker_id, a.team_lead_id AS assignee_team_lead_id
+           FROM cold_call_rows r LEFT JOIN brokers a ON a.id = r.assigned_broker_id AND a.agency_id = r.agency_id
+          WHERE r.id = $1 AND r.agency_id = $2`,
+        [validCcRow, listing.agency_id]
+      );
+      if (!cc[0] || !broker || !canWorkColdCallRow(broker, cc[0])) validCcRow = null;
+    }
+    if (validCcRow) {
+      await db.query(
+        `UPDATE unit_owners
+            SET source = COALESCE(source, 'cold_call'),
+                cold_call_row_id = COALESCE(cold_call_row_id, $2),
+                updated_at = now()
+          WHERE id = $1 AND agency_id = $3`,
+        [owner.id, validCcRow, listing.agency_id]
+      );
+    }
+    const { rows: ccRows } = await db.query(
+      `UPDATE cold_call_rows
+          SET status = 'unit_collected',
+              collected_listing_id = $3,
+              converted_owner_id = COALESCE(converted_owner_id, $2),
+              converted_at = COALESCE(converted_at, now()),
+              converted_by = COALESCE(converted_by, $4),
+              version = version + 1,
+              updated_at = now()
+        WHERE agency_id = $1
+          AND ((status = 'need_unit' AND converted_owner_id = $2)
+               OR ($5::uuid IS NOT NULL AND id = $5::uuid AND status <> 'unit_collected'))
+        RETURNING id, sheet_id`,
+      [listing.agency_id, owner.id, listing.id, broker?.id || null, validCcRow]
+    );
+    if (ccRows.length) {
+      const emitAll = () => {
+        try {
+          const LiveEvents = require("../lib/liveEvents");
+          const { getPool } = require("../lib/db");
+          const pubDb = typeof getPool === "function" ? getPool() || db : db;
+          if (typeof LiveEvents.publish === "function") {
+            for (const r of ccRows) LiveEvents.publish(pubDb, { agencyId: listing.agency_id, topic: "cold_call", id: r.id, sheetId: r.sheet_id }).catch(() => {});
+          }
+        } catch { /* non-blocking */ }
+      };
+      if (Array.isArray(db._afterCommit)) db._afterCommit.push(emitAll);
+      else emitAll();
+    }
   }
   // A VIP owner's name and phone are not kept on the unit: the link stays, the details do not.
   if (owner?.is_private) await db.query("UPDATE listings SET details = details - 'owner_name' - 'owner_phone' WHERE id = $1 AND agency_id = $2", [listing.id, listing.agency_id]);
@@ -281,24 +331,43 @@ async function getFor(pool, viewer, ownerId) {
     [ownerId, viewer.agency_id]
   );
   const total = (await pool.query("SELECT count(*)::int AS n FROM listings WHERE " + Vis.allUnits() + " AND owner_id = $1 AND agency_id = $2", [ownerId, viewer.agency_id])).rows[0].n;
-  // Hidden when none of its units is visible to this viewer; a manager still sees a profile that has no units at all.
-  if (!units.length && !(isManager(viewer) && total === 0)) return null;
+  // Hidden when none of its units is visible to this viewer; managers, data_entry (when enabled), and the broker creator (non-VIP) still see a unitless profile.
+  const canSeeUnitless =
+    total === 0 &&
+    (isManager(viewer) ||
+      (isDataEntry(viewer) && !rows[0].is_private && (await dataEntryOwnersOn(pool, viewer.agency_id))) ||
+      (rows[0].created_by === viewer.id && !rows[0].is_private));
+  if (!units.length && !canSeeUnitless) return null;
   return { ...rows[0], units, canEdit: await canEditOwner(pool, viewer, ownerId) };
 }
 
 /** Pages of profiles this person may see, newest first. */
-async function listFor(pool, viewer, { q = "", limit = 50, offset = 0, onlyPrivate = false } = {}) {
+async function listFor(pool, viewer, { q = "", limit = 50, offset = 0, onlyPrivate = false, coldCallUnitless = false } = {}) {
+  if (isDataEntry(viewer) && !(await dataEntryOwnersOn(pool, viewer.agency_id))) return { rows: [], more: false };
   const term = String(q || "").trim();
   const digits = Phone.normalizePhone(term);
   const privateOnly = onlyPrivate && isAgencyOwner(viewer) ? " AND o.is_private" : "";
   const scopeAll = await scopeIsAll(pool, viewer.agency_id);
+  const me = String(viewer.id).replace(/[^0-9a-f-]/gi, "");
+
+  let visibilityClause;
+  if (coldCallUnitless) {
+    const nonVipGuard = isAgencyOwner(viewer) ? "" : " AND o.is_private IS NOT TRUE";
+    const ownerScope = seesAllOwners(viewer) ? "" : ` AND o.created_by = '${me}'::uuid`;
+    visibilityClause = `o.source = 'cold_call'${nonVipGuard}${ownerScope} AND NOT EXISTS (SELECT 1 FROM listings u WHERE ${Vis.allUnits()} AND u.owner_id = o.id AND u.agency_id = o.agency_id)`;
+  } else {
+    const unitlessClause = seesAllOwners(viewer)
+      ? `OR NOT EXISTS (SELECT 1 FROM listings u WHERE ${Vis.allUnits()} AND u.owner_id = o.id AND u.agency_id = o.agency_id)`
+      : `OR (o.source = 'cold_call' AND o.created_by = '${me}'::uuid AND o.is_private IS NOT TRUE AND NOT EXISTS (SELECT 1 FROM listings u WHERE ${Vis.allUnits()} AND u.owner_id = o.id AND u.agency_id = o.agency_id))`;
+    visibilityClause = `((SELECT count(*) FROM listings u WHERE u.owner_id = o.id AND u.agency_id = o.agency_id AND ${Vis.units("u")}${brokerSees(viewer, scopeAll)}) > 0 ${unitlessClause})`;
+  }
+
   const { rows } = await pool.query(
     `SELECT o.*, (SELECT count(*)::int FROM listings u WHERE u.owner_id = o.id AND u.agency_id = o.agency_id AND ${Vis.units("u")}${brokerSees(viewer, scopeAll)}) AS unit_count
        FROM unit_owners o
       WHERE o.agency_id = $1 AND ${Vis.owners("o")}${privateOnly}
         AND (CASE WHEN $2::text = '' THEN true ELSE (o.name ILIKE '%' || $2 || '%' OR upper(o.code) = upper($2) OR ($3::text IS NOT NULL AND o.phones @> ARRAY[$3]::text[])) END)
-        AND ((SELECT count(*) FROM listings u WHERE u.owner_id = o.id AND u.agency_id = o.agency_id AND ${Vis.units("u")}${brokerSees(viewer, scopeAll)}) > 0
-             ${seesAllOwners(viewer) ? `OR NOT EXISTS (SELECT 1 FROM listings u WHERE ${Vis.allUnits()} AND u.owner_id = o.id AND u.agency_id = o.agency_id)` : ""})
+        AND (${visibilityClause})
       ORDER BY o.created_at DESC LIMIT $4 OFFSET $5`,
     [viewer.agency_id, term.replace(/[%_\\]/g, (c) => `\\${c}`), digits, limit + 1, offset]
   );

@@ -87,6 +87,7 @@ ${pager(lang, "/app/library", q, pageNo, pages)}` });
     return page(req, res, { title: L(lang, "مكتبة المشاريع", "Project library"), nav: "ownerlibrary", body: html`<h1>📚 ${L(lang, "مكتبة المشاريع", "Project library")}</h1>
 ${msg ? html`<p class="${req.query.msg === "created" || req.query.msg === "saved" ? "ok" : "notice bad"} card" role="status">${msg}</p>` : ""}
 <p class="muted">${L(lang, "راجع كل مشروع وانشره. المنشور بس بيظهر للمكاتب. التعديل مابينشرش حاجة.", "Check each project, then publish it. Only published ones show to agencies. Editing never publishes.")}</p>
+<p><a class="btn secondary small" href="/app/owner/compound-ads">📣 ${L(lang, "وصف الكمبوندات للإعلانات", "Compound ad texts")}</a></p>
 <details class="card"><summary>➕ ${L(lang, "ضيف مشروع للمكتبة", "Add a project to the library")}</summary>${fieldsForm(lang, "/app/owner/library")}</details>
 ${searchBox(lang, "/app/owner/library", q, suggestions)}
 ${items.length ? html`<ul class="stack">${items.map((g) => html`<li class="card stack"><strong>${g.name}</strong> <span class="muted">${facts(g)}</span> <span class="muted">${g.published ? L(lang, "منشور", "Published") : L(lang, "مسودة", "Draft")}</span>

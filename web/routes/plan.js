@@ -126,7 +126,7 @@ ${created ? paymentCard(created, payTo, lang) : ""}
     ${meter([L(lang, "الوحدات (المتاحة والمؤرشفة والمباعة)", "Units (available, archived and sold)"), "units"], a.units.used, a.units.limit)}
   </div>
   <p class="muted" data-credit-split>${L(lang, `الرصيد: ${num(a.credits.plan)} من الباقة` + (a.credits.bundles ? ` + ${num(a.credits.bundles)} باقات زيادة` : "") + (a.credits.grants ? ` + ${num(a.credits.grants)} هدية من صاحب التطبيق` : ""), `Credits: ${num(a.credits.plan)} from the plan` + (a.credits.bundles ? ` + ${num(a.credits.bundles)} from bundles` : "") + (a.credits.grants ? ` + ${num(a.credits.grants)} granted by the app owner` : ""))}</p>
-  <p class="muted">${L(lang, "لو الرصيد خلص، البحث والعملاء والوحدات بيفضلوا شغالين يدوي؛ اللي بيقف هو قراءة الفويس والوصف بالذكاء الاصطناعي لحد أول الشهر. بياناتك مش بتتمسح أبداً.", "When an allowance runs out, search, clients and units keep working by hand; only AI reading of voice notes and descriptions stops until the month turns. Your data is never deleted.")}</p>
+  <p class="muted">${L(lang, "لو الرصيد خلص، البحث والليدز والوحدات بيفضلوا شغالين يدوي؛ اللي بيقف هو قراءة الفويس والوصف بالذكاء الاصطناعي لحد أول الشهر. بياناتك مش بتتمسح أبداً.", "When an allowance runs out, search, clients and units keep working by hand; only AI reading of voice notes and descriptions stops until the month turns. Your data is never deleted.")}</p>
 </section>
 ${canRenew
   ? html`<form method="post" action="/app/plan/pay" class="card stack">
@@ -167,7 +167,7 @@ ${a.ladder || !canBuyCredits ? "" : html`<section class="card stack" data-bundle
 </section>`}
 ${a.ladder || !manager ? "" : html`<form method="post" action="/app/plan/credit-request" class="card stack" data-credit-request>
   <h2>${L(lang, "اطلب رصيد زيادة", "Ask for more credits")}</h2>
-  <p class="muted">${L(lang, "بتوصل لصاحب التطبيق على تليجرام، وبيرد عليك هنا.", "The app owner gets it on Telegram and answers here.")}</p>
+  <p class="muted">${L(lang, "بتوصل لصاحب التطبيق على تيليجرام، وبيرد عليك هنا.", "The app owner gets it on Telegram and answers here.")}</p>
   <label>${L(lang, "كام رصيد؟", "How many credits?")} <input name="credits" type="number" min="1" max="100000" required></label>
   <label>${L(lang, "ملاحظة (اختياري)", "Note (optional)")} <input name="note" maxlength="300"></label>
   <button type="submit" class="secondary">${L(lang, "ابعت الطلب", "Send request")}</button>

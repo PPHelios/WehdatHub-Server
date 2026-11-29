@@ -22,6 +22,7 @@ const Privacy = require("../services/privacy");
 const Store = require("../lib/listingStore");
 
 const PAGE = 20;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TABS = ["all", ...Stages.STAGES, "due_today", "overdue", "no_next_step"];
 
 function leadView(l) {
@@ -42,6 +43,8 @@ function leadView(l) {
     assignee: l.assignee_name || null,
     assigneeId: l.assigned_broker_id || null,
     assigneeAvatarUrl: l.assignee_avatar_path ? require("../lib/supabase").photoUrl(l.assignee_avatar_path) : null,
+    createdById: l.created_by_broker_id || null,
+    createdByName: l.creator_name || null,
     version: l.version
   };
 }
@@ -68,6 +71,8 @@ function register(api, { pool }) {
   const tabFilter = (tab) => ({ stage: Stages.STAGES.includes(tab) ? tab : null, dueToday: tab === "due_today", overdue: tab === "overdue", noNextStep: tab === "no_next_step" });
   const readFilters = (query) => ({
     q: String(query.q || "").slice(0, 80),
+    source: query.source ? String(query.source).slice(0, 60) : null,
+    createdBy: UUID.test(String(query.createdBy || "")) ? String(query.createdBy) : null,
     brokerId: String(query.broker || ""),
     teamLeadId: String(query.team || ""),
     assignedLastMonth: query.assigned === "last",
@@ -91,6 +96,15 @@ function register(api, { pool }) {
     const { broker } = req.session;
     const counts = await Leads.countTabs(pool, broker, readFilters(req.query), Object.fromEntries(TABS.map((t) => [t, tabFilter(t)])));
     res.json({ counts });
+  });
+
+  api.get("/leads/filters", async (req, res) => {
+    const { broker } = req.session;
+    const [sources, creators] = await Promise.all([
+      Leads.distinctSources(pool, broker.agency_id),
+      Leads.creatorsFor(pool, broker.agency_id)
+    ]);
+    res.json({ sources, creators: creators.map((c) => ({ id: c.id, name: c.name, role: c.role })) });
   });
 
   api.get("/leads/:ref/matches", async (req, res) => {
@@ -140,7 +154,11 @@ function register(api, { pool }) {
       canCollaborate: !Authz.canEditLead(broker, t.lead) && Authz.canCollaborateLead(broker, t.lead),
       canWork: Authz.canEditLead(broker, t.lead),
       canAssign: (!broker.workspace || require("../domain/segments").allows(broker.workspace, "assignLeads")) && (Authz.isManager(broker) || (Authz.isTeamLead(broker) && Authz.canEditLead(broker, t.lead))),
-      timeline: t.rows.filter((e) => !e.undone_at).map((e) => ({ id: String(e.id), kind: e.kind, at: new Date(e.created_at).toISOString(), by: e.broker_name || null, text: e.data?.text || e.data?.note || null, stage: e.data?.stage || null }))
+      timeline: t.rows.filter((e) => !e.undone_at).map((e) => ({
+        id: String(e.id), kind: e.kind, at: new Date(e.created_at).toISOString(), by: e.broker_name || null,
+        text: e.data?.text || e.data?.note || null, stage: e.data?.stage || null,
+        ...(e.kind === "assigned" && e.data?.routing_reason ? { explanation: Card.routingExplanation(e.data, broker.preferred_lang) } : {})
+      }))
     });
   });
 
@@ -169,6 +187,9 @@ function register(api, { pool }) {
   api.post("/leads", async (req, res) => {
     if (!(await writeGate(req, res))) return;
     const b = req.body || {};
+    // A manager may give the lead to a broker (the broker's id from GET /team/rules); captureLead checks the broker.
+    const assignTo = b.assignTo ? String(b.assignTo) : undefined;
+    if (assignTo && !UUID.test(assignTo)) return res.status(422).json({ error: "assignee" });
     const r = await Leads.captureLead(pool, req.session.broker, {
       phones: [b.phone1, b.phone2, b.phone3].map((p) => String(p || "").trim()).filter(Boolean),
       name: b.name,
@@ -176,7 +197,8 @@ function register(api, { pool }) {
       source: String(b.source || "").trim() || "App",
       // Either spelling: the app sends lawfulBasis, the website form lawful_basis (QA round 3, finding 91).
       lawfulBasis: b.lawfulBasis ?? b.lawful_basis,
-      notes: b.notes
+      notes: b.notes,
+      assignTo
     });
     if (r.outcome === "created") return res.status(201).json({ outcome: "created", lead: leadView(r.lead) });
     if (r.outcome === "merged") return res.json({ outcome: "merged", lead: leadView(r.lead) });

@@ -164,6 +164,8 @@ describe("five views, health and content (Phase 5)", () => {
     expect(home.status).toBe(200);
     for (const v of ["today", "agencies", "money", "health", "content"]) expect(home.text).toContain(`data-view="${v}"`);
     expect(home.text).toContain('data-chart="active_brokers"');
+    expect(home.text).toContain('<details data-chart-values>');
+    expect(home.text).toMatch(/<th scope="row" dir="ltr">\d{4}-\d{2}-\d{2}<\/th>/);
     expect(home.text).toContain("WhatsApp import");
     const content = await crm.agent.get("/app/owner/board?view=content&days=30");
     expect(content.text).toContain('data-board="content"');

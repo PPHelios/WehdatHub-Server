@@ -33,7 +33,7 @@ function buttons(lang) {
   const en = lang === "en";
   return [
     { id: "lk:num", title: en ? "📱 By number" : "📱 برقم" },
-    { id: "lk:id", title: en ? "🆔 By lead ID" : "🆔 برقم العميل" },
+    { id: "lk:id", title: en ? "🆔 By lead ID" : "🆔 برقم الليد" },
     { id: "lk:contact", title: en ? "📇 From contact" : "📇 من جهة الاتصال" },
     { id: "lk:skip", title: en ? "⏭️ Skip" : "⏭️ تخطي" }
   ];
@@ -63,7 +63,7 @@ async function handleButton(pool, broker, id, { reply, lang }) {
   const step = id === "lk:num" ? "number" : id === "lk:id" ? "id" : "contact";
   await saveSession(pool, broker.id, { ...s, step });
   if (step === "number") return reply(broker, en ? "📱 Send the client's mobile number (01xxxxxxxxx), or type *skip*." : "📱 ابعت رقم العميل (01xxxxxxxxx)، أو اكتب *تخطي*.");
-  if (step === "id") return reply(broker, en ? "🆔 Send the lead ID (for example L-0042), or type *skip*." : "🆔 ابعت رقم العميل في النظام (مثلاً L-0042)، أو اكتب *تخطي*.");
+  if (step === "id") return reply(broker, en ? "🆔 Send the lead ID (for example L-0042), or type *skip*." : "🆔 ابعت رقم الليد في النظام (مثلاً L-0042)، أو اكتب *تخطي*.");
   return reply(broker, en ? "📇 Share a contact from Telegram (📎 → Contact), or type *skip*." : "📇 ابعت جهة اتصال من تيليجرام (📎 ← جهة اتصال)، أو اكتب *تخطي*.");
 }
 
@@ -108,7 +108,7 @@ async function attach(pool, broker, s, { text, name = undefined }, { reply, lang
   const en = lang === "en";
   const r = await Recipients.resolveRecipient(pool, broker, text);
   if (r.error) {
-    await reply(broker, r.error === "lead_not_found" ? (en ? "No lead with that ID. Send another, or type *skip*." : "مفيش عميل بالرقم ده. ابعت رقم تاني، أو اكتب *تخطي*.") : en ? "That isn't a valid mobile number. Send it again, or type *skip*." : "الرقم مش صحيح. ابعته تاني، أو اكتب *تخطي*.");
+    await reply(broker, r.error === "lead_not_found" ? (en ? "No lead with that ID. Send another, or type *skip*." : "مفيش ليد بالرقم ده. ابعت رقم تاني، أو اكتب *تخطي*.") : en ? "That isn't a valid mobile number. Send it again, or type *skip*." : "الرقم مش صحيح. ابعته تاني، أو اكتب *تخطي*.");
     return true;
   }
   let leadId = r.leadId;
@@ -122,7 +122,7 @@ async function attach(pool, broker, s, { text, name = undefined }, { reply, lang
     const out = await Leads.captureLead(pool, broker, { phones: `+${r.phone}`, name: name || `+${r.phone}`, kind: s.rent ? "tenant" : "buyer" }, { quiet: true });
     if (out.outcome === "erased_before") {
       await clearSession(pool, broker.id);
-      await reply(broker, en ? "This client asked not to be contacted, so the link was not attached." : "العميل ده طلب مايتكلمش معاه، فالرابط ماتسجلش.");
+      await reply(broker, en ? "This client asked not to be contacted, so the link was not attached." : "الليد ده طلب مايتكلمش معاه، فالرابط ماتسجلش.");
       return true;
     }
     if (out.lead && (out.outcome === "created" || out.outcome === "merged")) leadId = out.lead.id;

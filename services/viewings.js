@@ -143,7 +143,7 @@ async function alertBroker(pool, v, now) {
   const ref = `L-${String(b.ref).padStart(4, "0")}`;
   const who = b.lead_name ? `${ref} · ${b.lead_name}` : ref;
   const confirmed = v.status === "confirmed";
-  const title = confirmed ? L(lang, "✅ العميل أكّد المعاينة", "✅ The client confirmed the viewing") : L(lang, "🔁 العميل عايز ميعاد تاني للمعاينة", "🔁 The client asks for another viewing time");
+  const title = confirmed ? L(lang, "✅ الليد أكّد المعاينة", "✅ The client confirmed the viewing") : L(lang, "🔁 الليد عايز ميعاد تاني للمعاينة", "🔁 The client asks for another viewing time");
   const body = [
     who,
     whenLabel(v.starts_at, lang),

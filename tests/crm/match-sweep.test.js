@@ -82,7 +82,7 @@ test("several units for several leads: one grouped alert per broker", async () =
   const c = await run();
   expect(c).toMatchObject({ matches: 4, alerts: 1 });
   const [a] = await alerts();
-  expect(a.title).toMatch(/4 وحدة جديدة تناسب 2 من عملائك/);
+  expect(a.title).toMatch(/4 وحدة جديدة تناسب 2 من الليدز بتوعك/);
   expect(a.body.split("\n")).toHaveLength(4);
 });
 

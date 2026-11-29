@@ -15,20 +15,20 @@ const PAGE = 20;
 const when = (d) => new Date(d).toISOString().slice(0, 16).replace("T", " ");
 
 const CHANNEL = {
-  telegram: ["تليجرام", "Telegram"],
+  telegram: ["تيليجرام", "Telegram"],
   whatsapp: ["رسالة (قديم)", "Message (old)"], // rows from before WhatsApp stopped being a notification channel
   webpush: ["إشعار الموقع", "Web push"],
   inbox: ["الصندوق بس", "Inbox only"]
 };
 const REASON = {
   chosen: ["اختيارك", "your choice"],
-  fallback: ["تليجرام فشل", "Telegram failed"],
+  fallback: ["تيليجرام فشل", "Telegram failed"],
   no_credits: ["الرصيد خلص", "no credits"],
   window_closed: ["نافذة الـ24 ساعة مقفولة", "24-hour window closed"],
   quiet_hours: ["ساعات الهدوء", "quiet hours"],
   merged: ["متجمعة مع غيرها", "merged"],
   no_push: ["الإشعارات مش مفعلة", "push not enabled"],
-  not_linked: ["تليجرام مش متوصل", "Telegram not linked"],
+  not_linked: ["تيليجرام مش متوصل", "Telegram not linked"],
   switched_off: ["مقفولة من المدير", "switched off by a manager"]
 };
 const pick = (map, key, lang) => (map[key] ? map[key][lang === "en" ? 1 : 0] : key || "—");
@@ -48,7 +48,7 @@ function register(web, { pool, page }) {
 <div class="row">
   <form method="post" action="/app/notifications/read-all"><button type="submit" class="secondary">${L(lang, "✓ علّم الكل مقروء", "✓ Mark all read")}</button></form>
   ${rows.length ? html`<form method="post" action="/app/notifications/delete-all"><button type="submit" class="secondary danger" data-delete-all data-confirm="${L(lang, `تمسح كل التنبيهات (${rows.length})؟`, `Delete all ${rows.length} notifications?`)}">🗑 ${L(lang, "امسح الكل", "Delete all")}</button></form>` : ""}
-  <a class="btn secondary" href="/app/settings">${L(lang, "⚙️ اختار القناة لكل تنبيه", "⚙️ Choose the channel per alert")}</a>
+  <a class="btn secondary" href="/app/settings#alert-preferences">${L(lang, "⚙️ اختار القناة لكل تنبيه", "⚙️ Choose the channel per alert")}</a>
   ${isManager(broker) ? html`<a class="btn secondary" href="/app/notifications/log">${L(lang, "📋 سجل التنبيهات", "📋 Notification log")}</a> <a class="btn secondary" href="/app/activity-log">${L(lang, "🗂️ سجل النشاط", "🗂️ Activity log")}</a>` : ""}
 </div>
 ${rows.length
@@ -72,7 +72,7 @@ ${rows.length
 </li>`
     )}</ul>
 <p class="row">${n > 0 ? html`<a href="/app/notifications?page=${n - 1}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} ${more ? html`<a href="/app/notifications?page=${n + 1}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p>`
-  : html`<p class="card">${L(lang, "مفيش تنبيهات لسه. التنبيهات بتتجمع هنا دايماً، حتى اللي وصلتك على تليجرام.", "No notifications yet. Every alert lands here, even the ones you got on Telegram.")}</p>`}</section>`
+  : html`<p class="card">${L(lang, "مفيش تنبيهات لسه. التنبيهات بتتجمع هنا دايماً، حتى اللي وصلتك على تيليجرام.", "No notifications yet. Every alert lands here, even the ones you got on Telegram.")}</p>`}</section>`
     });
   });
 

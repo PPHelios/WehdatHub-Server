@@ -331,6 +331,140 @@
     }).catch(function () { say("Sharing didn't work here. Long-press a photo to save it."); })
       .then(function () { btn.disabled = false; });
   });
+  // Prepare ad (/app/units/<code>/ad): the options apply on change; copy, share and download use the picked photos (fetched one
+  // at a time, light on the server). Each action sends one usage event (names and counts only, POST /app/usage-events).
+  (function () {
+    var en = document.documentElement.lang === "en";
+    function usage(event, fields) {
+      if (!meta) return;
+      var body = new URLSearchParams(Object.assign({ event: event }, fields || {}));
+      try { fetch("/app/usage-events", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "X-CSRF-Token": meta.content }, body: body }).catch(function () {}); } catch (e) {}
+    }
+    document.addEventListener("change", function (e) {
+      var form = e.target.closest && e.target.closest("[data-ad-options]");
+      if (form) form.submit();
+      // Ads page, Logo tab: the sample photo follows the choices before saving.
+      var logoForm = e.target.closest && e.target.closest("[data-ad-logo-form]");
+      var img = logoForm && logoForm.querySelector("[data-logo-preview]");
+      if (img) {
+        var q = new URLSearchParams();
+        ["position", "size", "opacity"].forEach(function (k) {
+          var el = logoForm.querySelector("[name=" + k + "]:checked") || logoForm.querySelector("input[type=range][name=" + k + "]");
+          if (el) q.set(k, el.value);
+        });
+        img.src = logoForm.getAttribute("data-preview") + "?" + q.toString();
+      }
+    });
+    function box() { return document.getElementById("ad-box"); }
+    function adFields(b, extra) {
+      var ta = b.querySelector("[data-ad-text]");
+      return Object.assign({ platform: b.getAttribute("data-ad-platform"), lang: b.getAttribute("data-ad-lang"), logo: b.getAttribute("data-ad-logo") === "1", price: b.getAttribute("data-ad-price"), edited: ta ? ta.value !== ta.defaultValue : false }, extra || {});
+    }
+    function say(b, t) { var s = b.querySelector("[data-ad-status]"); if (s) s.textContent = t; }
+    function picked(b) {
+      return Array.prototype.filter.call(b.querySelectorAll("[data-ad-photo]"), function (c) { return c.checked; })
+        .map(function (c) { return c.parentNode.querySelector("img").getAttribute("data-src"); });
+    }
+    function fetchFiles(b, urls) {
+      var files = [];
+      var name = b.getAttribute("data-ad-name") || "unit";
+      return urls.reduce(function (p, url, i) {
+        return p.then(function () {
+          return fetch(url, { credentials: "same-origin" }).then(function (r) { return r.ok ? r.blob() : null; }).then(function (blob) {
+            if (blob) files.push(new File([blob], name + "-" + (i + 1) + ".jpg", { type: blob.type || "image/jpeg" }));
+          });
+        });
+      }, Promise.resolve()).then(function () { return files; });
+    }
+    function copyText(b) {
+      var ta = b.querySelector("[data-ad-text]");
+      var text = ta ? ta.value : "";
+      if (!navigator.clipboard || !text) return Promise.resolve(false);
+      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; });
+    }
+    document.addEventListener("click", function (e) {
+      var b = box();
+      if (!b || !e.target.closest) return;
+      // Portals: the title and each language's description are copied one by one (they go in separate fields).
+      var one = e.target.closest("[data-ad-copy-el]");
+      if (one) {
+        var el = document.getElementById(one.getAttribute("data-ad-copy-el"));
+        var value = el ? el.value : "";
+        var done = navigator.clipboard && value ? navigator.clipboard.writeText(value).then(function () { return true; }, function () { return false; }) : Promise.resolve(false);
+        done.then(function (ok) {
+          say(b, ok ? (en ? "Copied. Paste it in the matching field." : "اتنسخ. الصقه في الخانة بتاعته.") : (en ? "Copy did not work: select the text and copy it." : "النسخ ماشتغلش: علّم النص وانسخه."));
+          usage("ad_copy", adFields(b, { ok: ok, part: /title/.test(one.getAttribute("data-ad-copy-el")) ? "title" : "text" }));
+        });
+        return;
+      }
+      if (e.target.closest("[data-ad-copy]")) {
+        copyText(b).then(function (ok) {
+          say(b, ok ? (en ? "Text copied. Paste it in your post." : "النص اتنسخ. الصقه في البوست.") : (en ? "Copy did not work: select the text and copy it." : "النسخ ماشتغلش: علّم النص وانسخه."));
+          usage("ad_copy", adFields(b, { ok: ok }));
+        });
+        return;
+      }
+      var shareBtn = e.target.closest("[data-ad-share]");
+      var downBtn = e.target.closest("[data-ad-download]");
+      if (!shareBtn && !downBtn) return;
+      var urls = picked(b);
+      if (!urls.length) return say(b, en ? "Pick at least one photo." : "اختار صورة واحدة على الأقل.");
+      var btn = shareBtn || downBtn;
+      btn.disabled = true;
+      say(b, en ? "Preparing the photos…" : "بنجهز الصور…");
+      fetchFiles(b, urls).then(function (files) {
+        if (!files.length) { say(b, en ? "The photos could not be loaded." : "الصور ماتحملتش."); return false; }
+        if (downBtn) {
+          files.forEach(function (f) {
+            var a = document.createElement("a");
+            a.href = URL.createObjectURL(f);
+            a.download = f.name;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+          });
+          say(b, en ? "Photos downloaded." : "الصور اتنزلت.");
+          usage("ad_download", adFields(b, { photos: files.length }));
+          return true;
+        }
+        // Some apps drop the text sent with photos: it is copied first, so it can be pasted under them.
+        return copyText(b).then(function () {
+          if (!navigator.canShare || !navigator.canShare({ files: files })) {
+            say(b, en ? "This browser can't share photos: use Download, then post. The text is copied." : "المتصفح ده مابيشاركش صور: نزّلها وانشر. النص اتنسخ.");
+            usage("ad_share", adFields(b, { photos: files.length, ok: false, result: "unsupported" }));
+            return false;
+          }
+          var ta = b.querySelector("[data-ad-text]");
+          return navigator.share({ files: files, text: ta ? ta.value : "" }).catch(function (err) {
+            if (err && err.name === "AbortError") return "cancelled";
+            return navigator.share({ files: files });
+          }).then(function (r) {
+            say(b, r === "cancelled" ? "" : en ? "Shared. The text is also copied." : "اتشارك. والنص منسوخ كمان.");
+            usage("ad_share", adFields(b, { photos: files.length, result: r === "cancelled" ? "cancelled" : "shared" }));
+          });
+        });
+      }).catch(function () { say(b, en ? "Sharing didn't work here. Try Download." : "المشاركة ماشتغلتش هنا. جرب التنزيل."); })
+        .then(function () { btn.disabled = false; });
+    });
+    // Send photos to a client: the agency logo on the photos, the broker's choice, remembered on this device.
+    document.addEventListener("change", function (e) {
+      if (!e.target.matches || !e.target.matches("[data-photo-logo]")) return;
+      var on = e.target.checked;
+      try { localStorage.setItem("aq_photo_logo", on ? "1" : "0"); } catch (err) {}
+      Array.prototype.forEach.call(document.querySelectorAll("#share-media [data-share-photo]"), function (img) {
+        img.setAttribute("src", img.getAttribute(on ? "data-branded" : "data-plain"));
+      });
+      usage("share_media_logo", { logo: on });
+    });
+    document.addEventListener("DOMContentLoaded", function () {
+      var t = document.querySelector("[data-photo-logo]");
+      var on = false;
+      try { on = localStorage.getItem("aq_photo_logo") === "1"; } catch (err) {}
+      if (!t || !on) return;
+      t.checked = true;
+      Array.prototype.forEach.call(document.querySelectorAll("#share-media [data-share-photo]"), function (img) { img.setAttribute("src", img.getAttribute("data-branded")); });
+    });
+  })();
   // A search answered from ?q= becomes its ?f= link in the history, so Back from a unit returns to the same results
   // without asking the AI again.
   document.addEventListener("DOMContentLoaded", function () {
@@ -929,7 +1063,7 @@
       var select = form && form.querySelector("select[name=stage]");
       var stage = col.getAttribute("data-stage");
       if (!select || select.value === stage) return;
-      if (!select.querySelector('option[value="' + stage + '"]')) { toast(EN ? "Mark Lost from the lead page." : "«ضاع» من صفحة العميل.", true); return; }
+      if (!select.querySelector('option[value="' + stage + '"]')) { toast(EN ? "Mark Lost from the lead page." : "«ضاع» من صفحة الليد.", true); return; }
       select.value = stage;
       form.requestSubmit ? form.requestSubmit() : form.submit();
     });
@@ -1463,6 +1597,12 @@
     var closed = card.classList.toggle("folded");
     head.setAttribute("aria-expanded", closed ? "false" : "true");
   }
+  window.addEventListener("hashchange", function () {
+    var target = document.getElementById(location.hash.slice(1));
+    var card = target && target.closest("[data-fold] > .card.folded");
+    var head = card && card.querySelector(":scope > .foldhead");
+    if (head) toggleFold(head);
+  });
   var folds = document.querySelectorAll("[data-fold]");
   for (var f = 0; f < folds.length; f++) initFold(folds[f]);
   document.addEventListener("click", function (e) {
@@ -1546,6 +1686,12 @@
     busyBox(form, true);
     form.submit();
   }
+  function reviewVoice(btn, input, text) {
+    input.value = text;
+    labelAct(btn);
+    input.focus();
+    window.WHRail.announce(EN ? "Review the transcript, then search." : "راجع الكلام، وبعدين ابحث.");
+  }
   // Records a note and sends it to the server, which writes it down with the AI. Falls back to the phone's speech
   // when the server cannot (btn._phone is set, and the next tap uses the phone).
   function transcribe(btn, form, blob) {
@@ -1558,8 +1704,7 @@
       .then(function (out) {
         setMic(btn, "idle");
         if (out.ok && out.j.q) {
-          form.querySelector("input[name=q]").value = out.j.q;
-          return send(form);
+          return reviewVoice(btn, form.querySelector("input[name=q]"), out.j.q);
         }
         if (out.j.fallback) btn._phone = true;
         toast(out.j.error || (EN ? VOICE_ERRORS["no-speech"][0] : VOICE_ERRORS["no-speech"][1]), true);
@@ -1605,7 +1750,7 @@
         try { rec.abort(); } catch (_) {}
         btn._rec = null;
         setMic(btn, "idle");
-        if (heard) send(form);
+        if (heard) reviewVoice(btn, input, heard);
         else toast(EN ? "Voice didn't respond. Check the mic, or type your search." : "الصوت مردش. اتأكد من المايك، أو اكتب بحثك.", true);
       }, ms);
     };
@@ -1631,7 +1776,7 @@
       btn._rec = null;
       setMic(btn, "idle");
       if (failed) return;
-      if (heard) send(form);
+      if (heard) reviewVoice(btn, input, heard);
       else toast(EN ? VOICE_ERRORS["no-speech"][0] : VOICE_ERRORS["no-speech"][1], true);
     };
     try {

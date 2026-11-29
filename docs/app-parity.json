@@ -24,6 +24,9 @@
   "catalogueUpdates.js": {
     "app": "Projects"
   },
+  "coldCalls.js": {
+    "app": "ColdCalls"
+  },
   "commissions.js": {
     "app": "Commissions (PR 4)"
   },
@@ -41,6 +44,15 @@
   },
   "gallery.js": {
     "web": "client-facing page"
+  },
+  "ads.js": {
+    "app": "PrepareAd (api/ads.js)"
+  },
+  "adsPage.js": {
+    "app": "Ads (api/ads.js)"
+  },
+  "compoundAds.js": {
+    "web": "platform owner tools"
   },
   "globalProjects.js": {
     "app": "Library"

@@ -57,6 +57,19 @@ test("a team lead sends a lead back to the managers; then they can't see it", as
   expect((await Leads.listLeads(h.pool, teamLead)).rows).toEqual([]);
 });
 
+test("sending a lead back tells every manager (owner included), not the team lead or the broker", async () => {
+  const teamLead = await row("colleague");
+  await Leads.assignLead(h.pool, teamLead, "L-0001", null);
+  const told = await h.query("SELECT broker_id FROM notifications WHERE dedupe_key LIKE 'lead_returned:%' ORDER BY broker_id");
+  expect(told.map((r) => r.broker_id).sort()).toEqual([h.BROKERS.admin.id, h.BROKERS.manager.id, h.BROKERS.owner.id].sort());
+});
+
+test("a manager unassigning a lead tells no one about a return", async () => {
+  const r = await Leads.assignLead(h.pool, await row("manager"), "L-0001", null);
+  expect(r.ok).toBe(true);
+  expect((await h.query("SELECT 1 FROM notifications WHERE dedupe_key LIKE 'lead_returned:%'")).length).toBe(0);
+});
+
 test("a broker cannot reassign leads", async () => {
   const r = await Leads.assignLead(h.pool, await row("broker"), "L-0001", h.BROKERS.colleague.id);
   expect(r.error).toBe("forbidden");

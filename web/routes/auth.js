@@ -64,7 +64,7 @@ function loginForm({ pre, next, message = null, lang = "ar" }) {
     <p class="muted" data-passkey-status></p>
   </div>
   <div class="auth-tip">
-    <p>${lang === "en" ? html`Or send <strong>"login"</strong> to the WehdatHub bot. Inside Telegram, the WehdatHub button opens the website already signed in.` : html`أو ابعت <strong>«دخول»</strong> لبوت WehdatHub. ومن جوه تليجرام، زرار WehdatHub بيفتح الموقع وانت داخل على طول.`}</p>
+    <p>${lang === "en" ? html`Or send <strong>"login"</strong> to the WehdatHub bot. Inside Telegram, the WehdatHub button opens the website already signed in.` : html`أو ابعت <strong>«دخول»</strong> لبوت WehdatHub. ومن جوه تيليجرام، زرار WehdatHub بيفتح الموقع وانت داخل على طول.`}</p>
     ${botUrl ? html`<a class="btn secondary small" href="${botUrl}" rel="noopener">${icon("send", 16)} ${L(lang, "افتح البوت", "Open the bot")}</a>` : ""}
   </div>
 </div>`;
@@ -76,7 +76,7 @@ function codeForm({ pre, next, phone, message = null, lang = "ar" }) {
   <div class="auth-head">
     <span class="auth-mark" aria-hidden="true">${MARK}</span>
     <h1>${L(lang, "اكتب الكود", "Enter the code")}</h1>
-    <p class="muted">${L(lang, "الكود اتبعت على تليجرام (أو واتساب). صالح 5 دقايق.", "The code was sent on Telegram (or WhatsApp). Valid for 5 minutes.")}</p>
+    <p class="muted">${L(lang, "الكود اتبعت على تيليجرام (أو واتساب). صالح 5 دقايق.", "The code was sent on Telegram (or WhatsApp). Valid for 5 minutes.")}</p>
   </div>
   ${message ? html`<p class="notice card">${message}</p>` : ""}
   <form method="post" action="/app/login/code" class="stack">
@@ -141,7 +141,7 @@ function register(web, { pool, page }) {
       return page(req, res, {
         title: L(req.lang, "الكود", "Code"),
         langSwitch: true,
-        body: codeForm({ pre, next: S.safeNext(req.body.next), phone, lang: req.lang, message: L(req.lang, "📲 لو الرقم ده مسجل، الكود هيوصلك على تليجرام خلال دقيقة.", "📲 If this number is registered, the code reaches you on Telegram within a minute.") })
+        body: codeForm({ pre, next: S.safeNext(req.body.next), phone, lang: req.lang, message: L(req.lang, "📲 لو الرقم ده مسجل، الكود هيوصلك على تيليجرام خلال دقيقة.", "📲 If this number is registered, the code reaches you on Telegram within a minute.") })
       });
     }
     const pre = S.issuePreToken(req, res);
@@ -154,7 +154,7 @@ function register(web, { pool, page }) {
         lang: req.lang,
         message: L(
           req.lang,
-          "📲 لو الرقم ده مسجل، هيوصلك رابط الدخول على البوت (تليجرام أو واتساب) خلال دقيقة. لو موصلش، ابعت «دخول» للبوت مباشرة.",
+          "📲 لو الرقم ده مسجل، هيوصلك رابط الدخول على البوت (تيليجرام أو واتساب) خلال دقيقة. لو موصلش، ابعت «دخول» للبوت مباشرة.",
           "📲 If this number is registered, a sign-in link reaches you through the bot (Telegram or WhatsApp) within a minute. If not, send \"login\" to the bot directly."
         )
       })
@@ -170,7 +170,7 @@ function register(web, { pool, page }) {
   <h1>⏳ ${L(req.lang, "بنفتح WehdatHub…", "Opening WehdatHub…")}</h1>
   <p class="muted" data-tg-status hidden>${L(
     req.lang,
-    "افتح الموقع من زرار WehdatHub في بوت تليجرام، أو ادخل برابط «دخول».",
+    "افتح الموقع من زرار WehdatHub في بوت تيليجرام، أو ادخل برابط «دخول».",
     "Open the website from the WehdatHub button in the Telegram bot, or sign in with a \"login\" link."
   )} <a href="/app/login">${L(req.lang, "الدخول", "Sign in")}</a></p>
 </div>`
