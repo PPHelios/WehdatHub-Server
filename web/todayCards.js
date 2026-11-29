@@ -60,6 +60,10 @@ function infoCards(c, en) {
     rows.push(html`<li><a class="listrow" href="/app/deals/${encodeURIComponent(ref)}#deal-money">
       <span class="today-card-label">${icon("money", 18)} ${en ? "Collection follow-up" : "متابعة التحصيل"}</span><span dir="ltr">${ref}</span></a></li>`);
   }
+  for (const ref of c.moneyHandovers || []) {
+    rows.push(html`<li><a class="listrow" href="/app/deals/${encodeURIComponent(ref)}#deal-money">
+      <span class="today-card-label">${icon("money", 18)} ${en ? "Confirm handover" : "أكد الاستلام"}</span><span dir="ltr">${ref}</span></a></li>`);
+  }
   for (const ref of c.moneyPayouts || []) {
     rows.push(html`<li><a class="listrow" href="/app/deals/${encodeURIComponent(ref)}#deal-money">
       <span class="today-card-label">${icon("money", 18)} ${en ? "Payout ready" : "عمولة جاهزة للصرف"}</span><span dir="ltr">${ref}</span></a></li>`);

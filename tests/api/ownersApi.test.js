@@ -187,6 +187,8 @@ test("Phase 5 commissions return claimable vs overdue split & byDeveloper, and s
   const input = { amount: "75.25", idem: "test-payment-1" };
   const entry = await Money.recordCollection(h.pool, brokerRow, resaleDeal.id, balance.id, input);
   expect(entry).toMatchObject({ ok: true, duplicate: false });
+  expect((await api().get("/api/v1/today").set(mg)).body.cards.moneyHandovers).toContain(DealsSvc.refLabel(resaleDeal.ref));
+  expect((await api().get("/api/v1/today").set(br)).body.cards.moneyHandovers).toEqual([]);
   expect(await Money.recordCollection(h.pool, brokerRow, resaleDeal.id, balance.id, input)).toEqual({ ...entry, duplicate: true });
   expect(await Money.recordCollection(h.pool, adminRow, resaleDeal.id, balance.id, {
     amount: "25.26", idem: "test-payment-2"
@@ -208,6 +210,7 @@ test("Phase 5 commissions return claimable vs overdue split & byDeveloper, and s
   expect(await Money.confirmCollection(h.pool, adminRow, resaleDeal.id, entry.id)).toEqual({ ok: true, id: entry.id, duplicate: true });
   const handovers = await h.query("SELECT amount_minor::text FROM deal_money_handovers WHERE entry_id = $1 ORDER BY amount_minor", [entry.id]);
   expect(handovers.map((row) => row.amount_minor)).toEqual(["1525", "6000"]);
+  expect((await api().get("/api/v1/today").set(mg)).body.cards.moneyHandovers).not.toContain(DealsSvc.refLabel(resaleDeal.ref));
   expect((await Money.listBalances(h.pool, adminRow, resaleDeal.id)).balances).toMatchObject([
     { currency: "USD", collected_minor: "7525", with_brokers_minor: "0", outstanding_minor: "2525" }
   ]);

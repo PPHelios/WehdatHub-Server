@@ -236,12 +236,23 @@ async function listBalances(db, actor, dealId) {
     [actor.agency_id, rows.map((row) => row.id)]
   );
   const { rows: allocations } = await db.query(
-    `SELECT a.balance_id, a.broker_id, b.name, a.earn_minor::text, a.scheduled_on::text
+    `SELECT a.balance_id, a.broker_id, b.name, a.earn_minor::text, a.scheduled_on::text,
+            COALESCE(p.paid, 0)::text AS paid_minor
        FROM deal_money_allocations a JOIN brokers b ON b.id = a.broker_id AND b.agency_id = a.agency_id
+       LEFT JOIN LATERAL (
+         SELECT sum(e.amount_minor) AS paid FROM deal_money_entries e
+          WHERE e.balance_id = a.balance_id AND e.broker_id = a.broker_id AND e.kind = 'broker_payout' AND e.voided_at IS NULL
+       ) p ON true
       WHERE a.agency_id = $1 AND a.balance_id = ANY($2::uuid[])
       ORDER BY b.name, b.id`,
     [actor.agency_id, rows.map((row) => row.id)]
   );
+  const balances = new Map(rows.map((row) => [row.id, row]));
+  for (const allocation of allocations) {
+    const balance = balances.get(allocation.balance_id);
+    allocation.eligible_minor = payoutOwed(BigInt(allocation.earn_minor), BigInt(balance.collected_minor),
+      BigInt(balance.agreed_minor), BigInt(allocation.paid_minor)).toString();
+  }
   return { ok: true, balances: rows, pending, allocations, developerCommissionId };
 }
 
@@ -528,4 +539,20 @@ async function duePayouts(db, actor, now = new Date()) {
   return rows.map((row) => `D-${String(row.ref).padStart(4, "0")}`);
 }
 
-module.exports = { addBalance, recordCollection, confirmCollection, listBalances, listPersonalBalances, recordPayout, postponeCollection, command, monthlySummary, dueFollowUps, upcomingPayouts, duePayouts };
+async function pendingHandovers(db, actor) {
+  if (!isManager(actor)) return [];
+  const { rows } = await db.query(
+    `SELECT DISTINCT d.ref
+       FROM deal_money_entries e
+       JOIN deal_money_balances b ON b.id = e.balance_id AND b.agency_id = e.agency_id
+       JOIN deals d ON d.id = b.deal_id AND d.agency_id = b.agency_id
+      WHERE e.agency_id = $1 AND e.kind = 'collection' AND e.confirmed_at IS NULL AND e.voided_at IS NULL
+        AND d.status IN ('signed', 'paid')
+        AND e.amount_minor > (SELECT COALESCE(sum(h.amount_minor), 0) FROM deal_money_handovers h WHERE h.entry_id = e.id)
+      ORDER BY d.ref LIMIT 5`,
+    [actor.agency_id]
+  );
+  return rows.map((row) => `D-${String(row.ref).padStart(4, "0")}`);
+}
+
+module.exports = { addBalance, recordCollection, confirmCollection, listBalances, listPersonalBalances, recordPayout, postponeCollection, command, monthlySummary, dueFollowUps, upcomingPayouts, duePayouts, pendingHandovers };

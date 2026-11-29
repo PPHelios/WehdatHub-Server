@@ -23,8 +23,10 @@ function payoutOwed(earnMinor, collectedMinor, agreedMinor, paidMinor) {
 
 function decimalAmount(minor, currency) {
   const digits = currencyDigits(currency);
-  const raw = String(minor).padStart(digits + 1, "0");
-  return digits ? `${raw.slice(0, -digits)}.${raw.slice(-digits)}` : raw;
+  const value = String(minor);
+  const sign = value.startsWith("-") ? "-" : "";
+  const raw = (sign ? value.slice(1) : value).padStart(digits + 1, "0");
+  return sign + (digits ? `${raw.slice(0, -digits)}.${raw.slice(-digits)}` : raw);
 }
 
 /** EGP minor-unit estimate, rounded once per currency aggregate. Rates are EGP per unit. */

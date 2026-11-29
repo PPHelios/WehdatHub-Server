@@ -158,7 +158,8 @@ async function build(pool, viewer, now = new Date()) {
       approvals,
       money: money && (money.paid.original.length || money.received?.original.length) ? money : null,
       moneyFollowUps: d.moneyFollowUps || [],
-      moneyPayouts: d.moneyPayouts || []
+      moneyPayouts: d.moneyPayouts || [],
+      moneyHandovers: d.moneyHandovers || []
     }
   };
 }

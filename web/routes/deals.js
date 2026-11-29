@@ -70,7 +70,7 @@ function dealMoneySection({ lang, endpoint, hidden, data, writable, manager }) {
             <label>${t("تاريخ الاستلام", "Receipt date")} <input type="date" name="receivedOn"></label>`, t("أكد الاستلام", "Confirm handover"))}</details>`)}
         <details><summary>${t("سجل دفعة", "Record payout")}</summary>
           ${form("pay", html`${balance}<label>${t("المستلم", "Payee")} <select name="brokerId">
-            ${allocations.map((allocation) => html`<option value="${allocation.broker_id}">${allocation.name}</option>`)}
+            ${allocations.map((allocation) => html`<option value="${allocation.broker_id}">${allocation.name} · ${moneyField(allocation.eligible_minor)}</option>`)}
             ${BigInt(row.external_minor) > 0n ? html`<option value="">${t("وسيط خارجي", "External broker")}</option>` : ""}
           </select></label>${amountField()}`, t("سجل الدفع", "Mark paid"))}
           ${allocations.map((allocation) => form("schedule_payout", html`${balance}<input type="hidden" name="brokerId" value="${allocation.broker_id}">
