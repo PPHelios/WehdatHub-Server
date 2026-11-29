@@ -146,7 +146,7 @@ function speedCell(s, lang) {
   return parts.join(" · ");
 }
 
-function memberTools(b, lang, today) {
+function memberTools(b, lang, today, viewer) {
   if (!b.is_active) return "";
   const off = Array.isArray(b.notify_prefs?.off) ? b.notify_prefs.off : [];
   const label = (k) => (Notifications.KIND_LABELS[k] || Notifications.DAILY_LABELS?.[k] || [k, k])[lang === "en" ? 1 : 0];
@@ -161,6 +161,11 @@ function memberTools(b, lang, today) {
     <label>${L(lang, "نسبة نصيب البروكر (%)", "Broker earnings rate (%)")} <input name="rate" inputmode="decimal" value="${b.commission_rate_pct ?? ""}" size="6"></label>
     <button type="submit" class="secondary">${L(lang, "احفظ النسبة", "Save rate")}</button>
   </form>
+  ${isAgencyOwner(viewer) && can(viewer, "financeDelegation") && ["broker", "agent", "team_lead"].includes(b.role) ? html`
+  <form method="post" action="/app/team/${b.id}/money-permission" class="row">
+    <label><input name="enabled" type="checkbox" value="1"${b.can_record_money ? html` checked` : ""}> ${L(lang, "يقدر يسجل التحصيل والصرف", "Can record collections and payouts")}</label>
+    <button type="submit" class="secondary">${L(lang, "احفظ الصلاحية", "Save permission")}</button>
+  </form>` : ""}
   <form method="post" action="/app/team/${b.id}/away" class="row">
     <label>${L(lang, "في إجازة، راجع يوم", "Away, back on")} <input type="date" name="until" value="${awayDay}" min="${today}"></label>
     <button type="submit" class="secondary">${L(lang, "احفظ", "Save")}</button>
@@ -202,7 +207,7 @@ function memberCard(b, lang, speed, today, now, viewer = null, teamLeads = []) {
   ${b.is_active ? html`<form method="post" action="/app/team/${b.id}/deactivate" data-confirm="${L(lang, "متأكد؟ عملاؤه هيرجعوا للمدير.", "Sure? Their leads go back to the managers.")}"><button type="submit" class="secondary">⛔ ${L(lang, "إيقاف", "Deactivate")}</button></form>` : html`<form method="post" action="/app/team/${b.id}/reactivate"><button type="submit" class="secondary">↩️ ${L(lang, "رجّعه", "Reactivate")}</button></form><form method="post" action="/app/team/${b.id}/delete" data-confirm="${L(lang, "مسح نهائي ومينفعش يتراجع. متأكد؟", "Delete for good? This cannot be undone.")}"><button type="submit" class="secondary danger">🗑️ ${L(lang, "مسح نهائي", "Delete for good")}</button></form>`}</div>
   ${isAgencyOwner(viewer) && b.is_active && b.id !== viewer.id && ["broker", "manager", "data_entry"].includes(b.role) ? roleForm(b, lang, viewer) : ""}
   ${b.is_active && b.id !== viewer?.id && MANAGER_ROLES.includes(String(viewer?.role || "").toLowerCase()) && can(viewer, "teamLead") ? teamLeadForm(b, lang, teamLeads) : ""}
-  ${memberTools(b, lang, today)}
+  ${memberTools(b, lang, today, viewer)}
 </li>`;
 }
 
@@ -435,6 +440,11 @@ function register(web, { pool, page }) {
     const lang = langOf(req);
     const r = await DealMoney.brokerRate(pool, req.session.broker, req.params.id, req.body || {});
     if (r.error) return render(req, res, { notice: bad(r.error, lang) }, r.error === "forbidden" ? 403 : 400);
+    return res.redirect(303, "/app/team");
+  });
+  web.post("/team/:id/money-permission", async (req, res) => {
+    const result = await DealMoney.setMoneyPermission(pool, req.session.broker, req.params.id, req.body.enabled === "1");
+    if (result.error) return render(req, res, { notice: bad(result.error, langOf(req)) }, 403);
     return res.redirect(303, "/app/team");
   });
 

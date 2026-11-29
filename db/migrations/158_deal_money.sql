@@ -2,8 +2,10 @@ ALTER TABLE agencies ADD COLUMN IF NOT EXISTS default_broker_rate_pct numeric(5,
   CHECK (default_broker_rate_pct BETWEEN 0 AND 100);
 ALTER TABLE brokers ADD COLUMN IF NOT EXISTS commission_rate_pct numeric(5,2)
   CHECK (commission_rate_pct BETWEEN 0 AND 100);
+ALTER TABLE brokers ADD COLUMN IF NOT EXISTS can_record_money boolean NOT NULL DEFAULT false;
 ALTER TABLE commissions ADD COLUMN IF NOT EXISTS remind_on date;
 ALTER TABLE deals ADD COLUMN IF NOT EXISTS finance_draft boolean NOT NULL DEFAULT false;
+ALTER TABLE deal_splits ADD COLUMN IF NOT EXISTS finance_rate_pct numeric(5,2) CHECK (finance_rate_pct BETWEEN 0 AND 100);
 
 CREATE TABLE IF NOT EXISTS deal_money_balances (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -125,7 +127,7 @@ ALTER TABLE deal_money_handovers ENABLE ROW LEVEL SECURITY;
 
 CREATE OR REPLACE FUNCTION guard_deal_money_collection_state() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF (NEW.confirmed_at IS NOT NULL OR NEW.voided_at IS NOT NULL)
+  IF NEW.confirmed_at IS NOT NULL
      AND EXISTS (SELECT 1 FROM deal_money_handovers WHERE entry_id = NEW.id)
   THEN RAISE EXCEPTION 'Deal money collection has an office handover'; END IF;
   RETURN NEW;

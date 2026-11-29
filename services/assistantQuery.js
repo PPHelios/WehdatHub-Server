@@ -1727,6 +1727,21 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       actions: [], links: [{ label: en ? "Open deals" : "افتح الصفقات", screen: "Deals", params: {} }], aiUsed: false };
   }
 
+  const targetQuestion = /^(?:how far (?:am i|are we) from (?:my|our) target|(?:my|team|agency) target progress|فاضل(?:لي|نا) كام على التارجت)[؟?]?$/.exec(Router.normalize(cleanText));
+  if (safeMode === "auto" && targetQuestion && !Authz.isDataEntry(actor)) {
+    const group = /team|agency|are we|فاضلنا/.test(targetQuestion[0]);
+    const goal = await require("./targets").summary(pool, actor, { group, now });
+    const title = goal.scope === "agency" ? (en ? "Agency targets" : "أهداف الشركة")
+      : goal.scope === "team" ? (en ? "Team targets" : "أهداف الفريق") : (en ? "Your targets" : "أهدافك");
+    return { intent: "crm_commissions", modeUsed: safeMode, headline: title,
+      windowLabel: en ? "This month" : "الشهر ده", aiUsed: false, actions: [],
+      cards: [{ kind: "metric_row", items: [
+        { label: en ? "Deals signed" : "الصفقات الموقعة", value: goal.target_deals ? `${goal.deals} / ${goal.target_deals}` : goal.deals },
+        { label: en ? "Commission brought" : "العمولة اللي جبتها", value: goal.target_commission ? `${goal.commission} / ${goal.target_commission}` : goal.commission, unit: "EGP" },
+        { label: en ? "Days left" : "الأيام المتبقية", value: goal.daysLeft }
+      ] }], links: [{ label: en ? "Open deals" : "افتح الصفقات", screen: "Deals", params: {} }] };
+  }
+
   if (routeInfo.route === "clarify") {
     if (routeInfo.clarifyKind === "owner_date") {
       return { intent: "clarify", headline: en ? "Which dates should I use?" : "تحب أحسب الصفقات من أنهي يوم لحد أنهي يوم؟", windowLabel: "", cards: [], actions: [], links: [], aiUsed: false };

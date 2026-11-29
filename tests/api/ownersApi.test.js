@@ -190,6 +190,9 @@ test("Phase 5 commissions return claimable vs overdue split & byDeveloper, and s
   expect((await api().get("/api/v1/today").set(mg)).body.cards.moneyHandovers).toContain(DealsSvc.refLabel(resaleDeal.ref));
   expect((await api().get("/api/v1/today").set(br)).body.cards.moneyHandovers).toEqual([]);
   expect(await Money.recordCollection(h.pool, brokerRow, resaleDeal.id, balance.id, input)).toEqual({ ...entry, duplicate: true });
+  const alerts = await h.query("SELECT broker_id, status FROM notifications WHERE dedupe_key = $1", [`money:handover_pending:${entry.id}`]);
+  expect(alerts.filter((row) => row.broker_id === adminRow.id)).toEqual([{ broker_id: adminRow.id, status: "held" }]);
+  expect(alerts.some((row) => row.broker_id === brokerRow.id)).toBe(false);
   expect(await Money.recordCollection(h.pool, adminRow, resaleDeal.id, balance.id, {
     amount: "25.26", idem: "test-payment-2"
   })).toEqual({ error: "over_balance" });
@@ -273,6 +276,18 @@ test("Phase 5 commissions return claimable vs overdue split & byDeveloper, and s
   expect((await api().post(developerDealMoney).set(mg).send({ ...developerPayout, amount: "5000" })).status).toBe(200);
   expect((await api().get("/api/v1/today").set(mg)).body.cards.moneyPayouts).not.toContain(DealsSvc.refLabel(dealOld.ref));
   expect((await api().get("/api/v1/deals/money-summary").set(mg)).body.received.amounts).toEqual({ EGP: "500000", USD: "7525" });
+  const owner = await as("owner");
+  const accountant = await as("colleague");
+  const accessPath = `/api/v1/team/${h.BROKERS.colleague.id}/money-permission`;
+  expect((await api().post(accessPath).set(mg).send({ enabled: true })).status).toBe(403);
+  expect((await api().post(accessPath).set(owner).send({ enabled: true })).status).toBe(200);
+  expect((await api().get(developerDealMoney).set(accountant)).body).toMatchObject({
+    canConfigure: false, balances: [{ id: linked.body.balance.id }]
+  });
+  expect((await api().get(developerDealMoney.replace(/\/money$/, "")).set(accountant)).status).toBe(404);
+  expect((await api().post(developerDealMoney).set(accountant).send({ action: "link_developer" })).status).toBe(403);
+  expect((await api().post(accessPath).set(owner).send({ enabled: false })).status).toBe(200);
+  expect((await api().get(developerDealMoney).set(accountant)).status).toBe(404);
 
   const month = new Date().toISOString().slice(0, 7);
   await h.query("INSERT INTO ad_spend (agency_id, month, source, amount_egp) VALUES ($1, $2, 'TikTok', 5000) ON CONFLICT DO NOTHING", [h.AGENCY_A, `${month}-01`]);
@@ -291,4 +306,25 @@ test("manager mobile finance settings share the broker rate and target rules", a
   expect((await api().post(path + "/target").set(manager).send({ deals: "4", commission: "20000" })).status).toBe(200);
   expect((await api().get(path + "/commission-rate").set(manager)).body)
     .toMatchObject({ rate: "37.25", deals: 4, commission: "20000" });
+  const group = "/api/v1/deals/money-summary?scope=group";
+  expect((await api().get(group).set(manager)).body.target).toMatchObject({ scope: "agency", target_deals: 4 });
+  expect((await api().get(group).set(broker)).body.target).toMatchObject({ scope: "personal", target_deals: 4 });
+  const actor = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]))[0];
+  const reply = await require("../../services/assistantQuery").query(h.pool, {
+    actor: { ...actor, preferred_lang: "en" }, text: "How far am I from my target?"
+  });
+  expect(reply).toMatchObject({ headline: "Your targets", cards: [{ items: [expect.objectContaining({ value: "0 / 4" }), expect.any(Object), expect.any(Object)] }] });
+});
+
+test("workspace commission defaults are editable only by the owner and suggested to brokers", async () => {
+  const path = "/api/v1/deals/finance-defaults";
+  const owner = await as("owner");
+  const manager = await as("manager");
+  const broker = await as("broker");
+  expect((await api().post(path).set(manager).send({ resale: "2%" })).status).toBe(403);
+  expect((await api().post(path).set(owner).send({ resale: "200%" })).status).toBe(422);
+  expect((await api().post(path).set(owner).send({ resale: "2.5%", rental: "15000", defaultRate: "40" })).status).toBe(200);
+  expect((await api().get(path).set(broker)).body).toMatchObject({ presets: { resale: "2.5%", rental: "15000" } });
+  expect((await api().get(path).set(broker)).body).not.toHaveProperty("defaultRate");
+  expect((await api().get(path).set(owner)).body.defaultRate).toBe("40.00");
 });

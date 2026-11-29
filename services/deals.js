@@ -216,6 +216,7 @@ async function createDeal(pool, actor, input, { idemKey = null, unitVersion = nu
         await client.query("INSERT INTO deal_splits (deal_id, agency_id, broker_id, pct, amount) VALUES ($1, $2, $3, $4, $5)", [deal.id, actor.agency_id, s.brokerId, s.pct, s.amount]);
       }
       if (d.financeDraft) return { ok: true, deal };
+      if (["signed", "paid"].includes(deal.status)) await snapshotFinanceRates(client, deal);
       // C8: a deal on a catalogue unit gets its developer commission row.
       await require("./commissions").ensureForDeal(client, deal);
       await Leads.recordDeal(client, actor, d.leadId, { dealId: deal.id, ref: deal.ref, price: d.price, unitCode: d.unitCode }, now);
@@ -230,6 +231,16 @@ async function createDeal(pool, actor, input, { idemKey = null, unitVersion = nu
     if (err instanceof DealConflict) return { error: err.message, code: d.unitCode };
     throw err;
   }
+}
+
+async function snapshotFinanceRates(db, deal) {
+  await db.query(
+    `UPDATE deal_splits s SET finance_rate_pct = COALESCE(b.commission_rate_pct, a.default_broker_rate_pct, 100)
+       FROM brokers b JOIN agencies a ON a.id = b.agency_id
+      WHERE s.deal_id = $1 AND s.agency_id = $2 AND s.broker_id = b.id AND s.agency_id = a.id
+        AND s.finance_rate_pct IS NULL`,
+    [deal.id, deal.agency_id]
+  );
 }
 
 /** A deal with its shares, if the broker may see it; a broker sees only their own share. */
@@ -555,11 +566,14 @@ async function updateDeal(pool, actor, key, change = {}, { version = null, now =
     const upd = await client.query(`${sql} RETURNING *`, params);
     if (!upd.rows[0]) return { conflict: true, deal };
     if (computed) {
+      const { rows: prior } = await client.query("SELECT broker_id, finance_rate_pct FROM deal_splits WHERE deal_id = $1 AND agency_id = $2", [deal.id, actor.agency_id]);
+      const rates = new Map(prior.map((row) => [row.broker_id, row.finance_rate_pct]));
       await client.query("DELETE FROM deal_splits WHERE deal_id = $1", [deal.id]);
       for (const s of computed.shares) {
-        await client.query("INSERT INTO deal_splits (deal_id, agency_id, broker_id, pct, amount) VALUES ($1, $2, $3, $4, $5)", [deal.id, actor.agency_id, s.brokerId, s.pct, s.amount]);
+        await client.query("INSERT INTO deal_splits (deal_id, agency_id, broker_id, pct, amount, finance_rate_pct) VALUES ($1, $2, $3, $4, $5, $6)", [deal.id, actor.agency_id, s.brokerId, s.pct, s.amount, rates.get(s.brokerId) ?? null]);
       }
     }
+    if ((moved || computed) && ["signed", "paid"].includes(upd.rows[0].status)) await snapshotFinanceRates(client, upd.rows[0]);
     if (signingDraft) {
       const lead = await Leads.getLead(client, actor, deal.lead_id);
       if (!lead || !Authz.canEditLead(actor, lead)) throw new DealConflict("forbidden");

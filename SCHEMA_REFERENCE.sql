@@ -251,7 +251,7 @@ CREATE OR REPLACE FUNCTION public.guard_deal_money_collection_state()
  LANGUAGE plpgsql
 AS $function$
 BEGIN
-  IF (NEW.confirmed_at IS NOT NULL OR NEW.voided_at IS NOT NULL)
+  IF NEW.confirmed_at IS NOT NULL
      AND EXISTS (SELECT 1 FROM deal_money_handovers WHERE entry_id = NEW.id)
   THEN RAISE EXCEPTION 'Deal money collection has an office handover'; END IF;
   RETURN NEW;
@@ -563,7 +563,8 @@ CREATE TABLE IF NOT EXISTS public.brokers (
   ai_user_credits integer,
   avatar_path text,
   avatar_updated_at timestamp with time zone,
-  commission_rate_pct numeric(5,2)
+  commission_rate_pct numeric(5,2),
+  can_record_money boolean DEFAULT false NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.listings (
@@ -1017,7 +1018,8 @@ CREATE TABLE IF NOT EXISTS public.deal_splits (
   agency_id uuid NOT NULL,
   broker_id uuid NOT NULL,
   pct numeric(6,3) NOT NULL,
-  amount bigint NOT NULL
+  amount bigint NOT NULL,
+  finance_rate_pct numeric(5,2)
 );
 
 CREATE TABLE IF NOT EXISTS public.telegram_link_tokens (
@@ -2497,6 +2499,7 @@ ALTER TABLE deal_money_entries ADD CONSTRAINT deal_money_entries_check2 CHECK ((
 ALTER TABLE deal_money_entries ADD CONSTRAINT deal_money_entries_kind_check CHECK ((kind = ANY (ARRAY['collection'::text, 'broker_payout'::text, 'external_payout'::text])));
 ALTER TABLE deal_money_handovers ADD CONSTRAINT deal_money_handovers_amount_minor_check CHECK ((amount_minor > 0));
 ALTER TABLE deal_splits ADD CONSTRAINT deal_splits_amount_check CHECK ((amount >= 0));
+ALTER TABLE deal_splits ADD CONSTRAINT deal_splits_finance_rate_pct_check CHECK (((finance_rate_pct >= (0)::numeric) AND (finance_rate_pct <= (100)::numeric)));
 ALTER TABLE deal_splits ADD CONSTRAINT deal_splits_pct_check CHECK (((pct >= (0)::numeric) AND (pct <= (100)::numeric)));
 ALTER TABLE deals ADD CONSTRAINT deals_check CHECK (((external_share >= 0) AND (external_share <= commission_total)));
 ALTER TABLE deals ADD CONSTRAINT deals_client_name_check CHECK (((client_name IS NULL) OR (length(client_name) <= 120)));

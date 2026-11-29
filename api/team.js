@@ -28,6 +28,12 @@ function register(api, { pool }) {
     const result = await DealMoney.brokerRate(pool, req.session.broker, req.params.id, req.body || {});
     return result.ok ? res.json(result) : fail(res, result);
   });
+  api.post("/team/:id/money-permission", async (req, res) => {
+    if (typeof req.body?.enabled !== "boolean") return fail(res, { error: "invalid" });
+    const result = await DealMoney.setMoneyPermission(pool, req.session.broker, req.params.id, req.body.enabled);
+    if (result.error === "plan_feature") return res.status(403).json({ error: result.error });
+    return result.ok ? res.json(result) : fail(res, result);
+  });
   api.post("/team/:id/target", async (req, res) => {
     if (!require("../lib/dealScope").isId(req.params.id)) return fail(res, { error: "not_found" });
     const result = await Targets.setTarget(pool, req.session.broker, req.params.id, req.body || {});

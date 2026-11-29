@@ -35,8 +35,25 @@ function dealForViewer(deal, broker) {
 function register(api, { pool }) {
   const managers = (req, res, next) => (Authz.isManager(req.session.broker) ? next() : res.status(403).json({ error: "forbidden" }));
 
+  api.get("/deals/finance-defaults", async (req, res) => res.json(await Money.financeDefaults(pool, req.session.broker)));
+  api.post("/deals/finance-defaults", async (req, res) => {
+    const result = await Money.financeDefaults(pool, req.session.broker, req.body || {});
+    return result.ok ? res.json(result) : fail(res, result);
+  });
   api.get("/deals/money-summary", async (req, res) => {
-    return res.json(await Money.monthlySummary(pool, req.session.broker));
+    const actor = req.session.broker;
+    const Targets = require("../services/targets");
+    const [money, target, ownTarget] = await Promise.all([
+      Money.monthlySummary(pool, actor), Targets.summary(pool, actor, { group: req.query.scope === "group" }),
+      Authz.isAgencyOwner(actor) ? Targets.summary(pool, actor) : null
+    ]);
+    return res.json({ ...money, target, ownTarget });
+  });
+  api.post("/deals/money-summary/target", async (req, res) => {
+    const actor = req.session.broker;
+    if (!Authz.isAgencyOwner(actor)) return fail(res, { error: "forbidden" });
+    const result = await require("../services/targets").setTarget(pool, actor, actor.id, req.body || {});
+    return result.ok ? res.json(result) : fail(res, result);
   });
 
   api.get("/deals", async (req, res) => {
@@ -78,15 +95,16 @@ function register(api, { pool }) {
 
   api.get("/deals/:ref/money", async (req, res) => {
     const actor = req.session.broker;
-    const deal = await Deals.getDeal(pool, actor, req.params.ref);
+    const operatorDeal = await Money.moneyDeal(pool, actor, req.params.ref);
+    const deal = operatorDeal || await Deals.getDeal(pool, actor, req.params.ref);
     if (!deal) return fail(res, { error: "not_found" });
-    const result = await (Authz.isManager(actor) ? Money.listBalances : Money.listPersonalBalances)(pool, actor, deal.id);
+    const result = await (operatorDeal ? Money.listBalances : Money.listPersonalBalances)(pool, actor, deal.id);
     return result.ok ? res.json(result) : fail(res, result);
   });
 
   api.post("/deals/:ref/money", async (req, res) => {
     const actor = req.session.broker;
-    const deal = await Deals.getDeal(pool, actor, req.params.ref);
+    const deal = await Money.moneyDeal(pool, actor, req.params.ref) || await Deals.getDeal(pool, actor, req.params.ref);
     if (!deal) return fail(res, { error: "not_found" });
     const result = await Money.command(pool, actor, deal.id, req.body || {});
     return result.ok ? res.json(result) : fail(res, result);

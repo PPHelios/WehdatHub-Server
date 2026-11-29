@@ -65,10 +65,20 @@ test("web deal collects and pays in its agreed currency through shared money com
   expect((await send({ moneyAction: "pay", balanceId: balance.id, brokerId: h.BROKERS.broker.id, amount: "60.25", idem: "web-payout-1" })).status).toBe(303);
   expect((await send(override)).status).toBe(422);
   expect((await manager.agent.get(path)).text).toContain("60.25 USD");
+  expect((await manager.agent.get("/app/deals?money=1")).text).toContain('id="money-overview"');
   const personal = (await broker.agent.get(path)).text;
   expect(personal).toContain('id="deal-money"');
   expect(personal).toContain("2099-01-03");
   expect(personal).not.toContain('name="moneyAction" value="pay"');
+  const entries = await h.query("SELECT id, kind FROM deal_money_entries WHERE balance_id = $1", [balance.id]);
+  const receipt = entries.find((entry) => entry.kind === "collection");
+  const payout = entries.find((entry) => entry.kind === "broker_payout");
+  const remove = (entry) => send({ moneyAction: "void_entry", entryId: entry.id, reason: "Recorded in error" });
+  expect((await remove(receipt)).status).toBe(422);
+  expect((await remove(payout)).status).toBe(303);
+  expect((await remove(receipt)).status).toBe(303);
+  expect((await remove(receipt)).status).toBe(303);
+  expect((await h.query("SELECT count(*)::int AS n FROM deal_money_entries WHERE balance_id = $1 AND voided_at IS NOT NULL", [balance.id]))[0].n).toBe(2);
 });
 
 test("a broker moves their deal forward but cannot move it back", async () => {

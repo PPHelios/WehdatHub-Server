@@ -53,7 +53,7 @@ function infoCards(c, en) {
     const title = c.money.scope === "agency" ? (en ? "Agency collections this month" : "تحصيل الشركة الشهر ده") :
       (en ? "Paid to you this month" : "اتدفع لك الشهر ده");
     const estimate = figure.egp.missing.length ? (en ? "EGP estimate incomplete" : "تقدير الجنيه ناقص") : `≈ ${figure.egp.display}`;
-    rows.push(html`<li><a class="listrow" href="/app/deals"><span class="today-card-label">${icon("money", 18)} ${title}</span>
+    rows.push(html`<li><a class="listrow" href="/app/deals?money=1#money-overview"><span class="today-card-label">${icon("money", 18)} ${title}</span>
       <span class="muted">${figure.original.length ? `${figure.original.join(" + ")} · ${estimate}` : (en ? "No collections yet" : "لسه مفيش تحصيل")}</span></a></li>`);
   }
   for (const ref of c.moneyFollowUps || []) {
