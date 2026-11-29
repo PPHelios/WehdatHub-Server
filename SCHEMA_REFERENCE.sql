@@ -2227,6 +2227,8 @@ CREATE TABLE IF NOT EXISTS public.deal_money_allocations (
   agency_id uuid NOT NULL,
   broker_id uuid NOT NULL,
   credit_minor bigint NOT NULL,
+  credit_egp_minor bigint,
+  credit_egp_rate text,
   rate_pct numeric(5,2) NOT NULL,
   earn_minor bigint NOT NULL,
   scheduled_on date
@@ -2478,6 +2480,7 @@ ALTER TABLE credit_requests ADD CONSTRAINT credit_requests_credits_check CHECK (
 ALTER TABLE credit_requests ADD CONSTRAINT credit_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'declined'::text])));
 ALTER TABLE crm_jobs ADD CONSTRAINT crm_jobs_last_status_check CHECK ((last_status = ANY (ARRAY['running'::text, 'success'::text, 'failed'::text])));
 ALTER TABLE deal_money_allocations ADD CONSTRAINT deal_money_allocations_check CHECK (((earn_minor >= 0) AND (earn_minor <= credit_minor)));
+ALTER TABLE deal_money_allocations ADD CONSTRAINT deal_money_allocations_credit_egp_minor_check CHECK ((credit_egp_minor >= 0));
 ALTER TABLE deal_money_allocations ADD CONSTRAINT deal_money_allocations_credit_minor_check CHECK ((credit_minor >= 0));
 ALTER TABLE deal_money_allocations ADD CONSTRAINT deal_money_allocations_rate_pct_check CHECK (((rate_pct >= (0)::numeric) AND (rate_pct <= (100)::numeric)));
 ALTER TABLE deal_money_balances ADD CONSTRAINT deal_money_balances_agreed_minor_check CHECK ((agreed_minor > 0));

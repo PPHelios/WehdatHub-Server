@@ -44,8 +44,14 @@ async function progress(db, agencyId, { now = new Date(), brokerId = null } = {}
     `SELECT b.id, b.name, b.target_deals, b.target_commission,
             coalesce(x.n, 0)::int AS deals, coalesce(x.commission, 0)::bigint AS commission
        FROM brokers b
-       LEFT JOIN (SELECT s.broker_id, count(DISTINCT d.id) FILTER (WHERE d.closing_broker_id = s.broker_id) AS n, sum(s.amount) AS commission
+       LEFT JOIN (SELECT s.broker_id, count(DISTINCT d.id) FILTER (WHERE d.closing_broker_id = s.broker_id) AS n,
+                        floor(sum(CASE WHEN configured.n > 0 THEN COALESCE(configured.credit_minor, 0) ELSE s.amount::numeric * 100 END) / 100) AS commission
                     FROM deals d JOIN deal_splits s ON s.deal_id = d.id AND s.agency_id = d.agency_id
+                    CROSS JOIN LATERAL (
+                      SELECT count(*) AS n, sum(a.credit_egp_minor) AS credit_minor
+                      FROM deal_money_balances m JOIN deal_money_allocations a ON a.balance_id = m.id AND a.agency_id = m.agency_id
+                      WHERE m.agency_id = d.agency_id AND m.deal_id = d.id AND a.broker_id = s.broker_id
+                    ) configured
                    WHERE d.agency_id = $1 AND d.closed_at >= $2 AND d.closed_at < $3 AND d.status IN ('signed', 'paid') GROUP BY 1) x ON x.broker_id = b.id
       WHERE b.agency_id = $1 AND b.is_active AND (b.target_deals IS NOT NULL OR b.target_commission IS NOT NULL) AND ($4::uuid IS NULL OR b.id = $4)
       ORDER BY b.name`,

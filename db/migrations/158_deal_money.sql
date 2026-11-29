@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS deal_money_allocations (
   agency_id uuid NOT NULL,
   broker_id uuid NOT NULL REFERENCES brokers(id),
   credit_minor bigint NOT NULL CHECK (credit_minor >= 0),
+  credit_egp_minor bigint CHECK (credit_egp_minor >= 0),
+  credit_egp_rate text,
   rate_pct numeric(5,2) NOT NULL CHECK (rate_pct BETWEEN 0 AND 100),
   earn_minor bigint NOT NULL CHECK (earn_minor BETWEEN 0 AND credit_minor),
   scheduled_on date,

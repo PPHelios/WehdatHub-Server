@@ -56,7 +56,8 @@ async function addBalance(pool, actor, dealId, { payer, currency, amount, idem, 
       }
     }
     const { rows: splits } = await db.query(
-      `SELECT s.broker_id, s.amount::text, COALESCE(b.commission_rate_pct, a.default_broker_rate_pct, 100)::text AS rate
+      `SELECT s.broker_id, s.amount::text, COALESCE(b.commission_rate_pct, a.default_broker_rate_pct, 100)::text AS rate,
+              a.crm_settings->'fx' AS reference_rates
          FROM deal_splits s JOIN brokers b ON b.id = s.broker_id AND b.agency_id = s.agency_id
          JOIN agencies a ON a.id = s.agency_id
         WHERE s.deal_id = $1 AND s.agency_id = $2`,
@@ -77,10 +78,13 @@ async function addBalance(pool, actor, dealId, { payer, currency, amount, idem, 
     for (const allocation of allocations) {
       const rate = parseMinor(allocation.rate, "EGP");
       const earnings = allocation.credit * rate / 10000n;
+      const reference = estimateEgp({ [currency]: allocation.credit }, allocation.reference_rates);
+      const creditEgp = reference.missing.length || BigInt(reference.totalMinor) > 9223372036854775807n ? null : reference.totalMinor;
       await db.query(
-        `INSERT INTO deal_money_allocations (balance_id, agency_id, broker_id, credit_minor, rate_pct, earn_minor)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [rows[0].id, actor.agency_id, allocation.broker_id, allocation.credit.toString(), allocation.rate, earnings.toString()]
+        `INSERT INTO deal_money_allocations (balance_id, agency_id, broker_id, credit_minor, rate_pct, earn_minor, credit_egp_minor, credit_egp_rate)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [rows[0].id, actor.agency_id, allocation.broker_id, allocation.credit.toString(), allocation.rate, earnings.toString(),
+          creditEgp, creditEgp === null ? null : currency === "EGP" ? "1" : reference.appliedRates[currency]]
       );
     }
     return { ok: true, balance: rows[0] };
