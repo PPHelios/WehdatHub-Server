@@ -7,7 +7,7 @@ const { securityHeaders } = require("../security");
 const { html, layout } = require("../html");
 
 // DRAFT: the aggregated-statistics clauses (Terms 11, Privacy 12, added 19 Nov 2026) were drafted without a lawyer and need counsel's review (docs/analytics-plan.md).
-const CONTACT = "wehdat.hub@gmail.com";
+const CONTACT = require("../../config").getConfig().supportEmail;
 const T = (lang, pair) => pair[lang === "en" ? 1 : 0];
 
 const TERMS = {

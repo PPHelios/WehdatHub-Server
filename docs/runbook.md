@@ -85,12 +85,23 @@ Secrets are set in the Render dashboard (`render.yaml` lists them with `sync: fa
 
 ## 2. Render
 
-* **Blueprint:** `render.yaml` (web service `aqarchat`, Starter, Frankfurt, Node 22, `npm ci --omit=dev`, `npm start`, health check `/health`). Create the service from the blueprint, then fill the secrets.
+* **Blueprint:** `render.yaml` (web service `aqarchat`, Starter, Frankfurt, `npm ci --omit=dev`, `node scripts/render-forwarder.js`, health check `/health`). Since the move to OCI it only forwards `wehdathub.onrender.com` to `https://wehdathub.com`; keep its environment free of secrets (no `DATABASE_URL`, no `TELEGRAM_BOT_TOKEN`). **Resume restarts the last deploy unchanged:** after changing the start command, use Manual Deploy → Deploy latest commit.
 * **Deploys:** if auto-deploy is on for `main`, every merge to `main` goes live. A deploy is healthy when `/health` answers `{"status":"healthy"}`. During a deploy the old instance drains: webhooks get 503 (Meta retries) for up to 25 s.
 * **Sizing:** start on Starter. Move to Standard if the Metrics tab shows peak memory above about 400 MB for days.
 * **Logs:** Render → service → Logs. Lines are JSON (`level`, `msg`, `agencyId`, `brokerId`); phone numbers are masked and tokens redacted.
 * **Webhook URL in Meta:** `<PUBLIC_BASE_URL>/webhook`, verify token = `WHATSAPP_VERIFY_TOKEN`, field `messages`.
 * **Docker / Coolify (alternative to Render):** the root `Dockerfile` (`node:24-bookworm-slim`, multi-arch, so ARM64 servers work) runs `node server.js` as the `node` user on port 3000 with a `/health` check. Set the same env vars in Coolify, including `PUBLIC_BASE_URL` (there is no `RENDER_EXTERNAL_URL` fallback off Render). The disk is still treated as ephemeral: files go to Supabase or R2, never to the container.
+
+## 2a. Production on OCI + Coolify (setup as of 2026-11-28)
+
+* **Where:** one OCI server running Coolify v4 (`https://coolify.wehdathub.com`, server `localhost`). Project `My first project` → environment `production` holds two resources: `wehdathub-app` (this repo, Dockerfile build from `main`, domains `wehdathub.com` + `www.wehdathub.com`, port 3000) and `wehdathub-db` (`postgres:18-alpine`, no public port). The app's `DATABASE_URL` points at `wehdathub-db`, not Supabase.
+* **Network:** no Cloudflare proxy in front (DNS goes straight to the server), so `trust proxy` = 1 hop (Coolify's Traefik) is right. If Cloudflare's proxy is ever switched on, `req.ip` becomes Cloudflare's address and per-IP rate limits break: make the hop count configurable first. From the internet only 22, 80 and 443 answer; 5432 and 8000 are closed.
+* **App settings:** health check = the Dockerfile `HEALTHCHECK` on `/health` (Coolify's own check stays off). Memory limit `1g` (Resource Limits). Stop grace period empty = Coolify default 30 s, which covers the 25 s drain. Max restart count `0` = no limit. Rolling update drain 5 s. Auto deploy on push to `main`. Environment values hidden in logs.
+* **Database backups:** schedule `0 3 * * *` UTC (05:00 Cairo in winter, 06:00 in summer; Coolify's timezone field is fixed to UTC), all databases, timeout 3600 s. Uploaded to S3 storage `cloudflare-r2-backups` (Cloudflare R2 bucket `wehdathub-backups`, Western Europe location, standard non-EU endpoint `<account-id>.r2.cloudflarestorage.com`, region `auto`, path-style URLs). R2 credentials are an **account** API token with Object Read & Write on that bucket only, no expiry. Retention: R2 30 backups / 30 days / 8 GB max; local copy 3 backups / 3 days. Alert if no backup for 2 days. First run 2026-11-28 succeeded (8.2 MB). Restore: `wehdathub-db` → Backups → Import backup (test a restore into a scratch database before you need it).
+* **Monitoring:** server metrics (Sentinel) are on. Coolify notifications go to Telegram through the same bot (`TELEGRAM_BOT_TOKEN`) to the owner chat (`ALERT_TELEGRAM_CHAT_ID`): deploy failed, backup failed, container stopped, server unreachable, disk usage. App errors still alert separately from the app itself.
+* **Redis:** not used. Rate limits, job locks and caches live in Postgres, so they survive restarts and work across instances.
+* **Coolify updates:** auto-update is best off; update by hand about monthly, after a backup, at a quiet hour.
+* **Known noise:** Coolify's "Cannot connect to real-time service" banner affects only its own dashboard refresh, not the app.
 
 ## 2b. Storage on R2
 

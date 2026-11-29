@@ -135,7 +135,7 @@ const WEB_TAB_LABELS = {
 
 const WEB_SECTIONS = [
   ["Clients", "الليدز", ["leads", "calendar", "pipeline", "requests", "portal", "leadimport"]],
-  ["Inventory", "المخزون العقاري", ["units", "owners", "import"]],
+  ["Inventory", "المخزون العقاري", ["units", "owners", "ads", "import"]],
   ["Projects", "المشاريع", ["catalogue", "library"]],
   ["Search", "البحث", ["search", "map", "compare", "insights", "ask"]],
   ["Tracking", "المتابعة", ["links", "leases", "searches"]],
