@@ -364,4 +364,79 @@ describe("cold calling owners, dual-intent, VIP protection, and PII note scrubbe
     const reqs = await h.query("SELECT old_value, new_value, status FROM owner_change_requests WHERE owner_id = $1", [existing.id]);
     expect(reqs).toEqual([{ old_value: "Mahmoud Ali", new_value: "Eng. Mahmoud", status: "pending" }]);
   });
+
+  test("Review Focus #5: unitless Cold-Call owner visibility for creator & data_entry, and syncFromListing flips need_unit -> unit_collected", async () => {
+    const UnitOwners = require("../../services/unitOwners");
+    const ListingStore = require("../../lib/listingStore");
+
+    const plan = await ColdCalls.planSheet(
+      h.pool,
+      manager,
+      { rows: [{ rowNumber: 1, cells: { name: "Unitless Owner", phone: "01077771234", area_or_compound: "Mountain View" } }] },
+      { title: "Owners Unitless", sheetKind: "owners", defaultAssigneeId: broker.id }
+    );
+    const { sheet } = await ColdCalls.createSheet(h.pool, manager, plan);
+    const row0 = (await ColdCalls.getSheet(h.pool, broker, sheet.id)).rows[0];
+
+    const conv = await ColdCalls.convertRowToOwner(h.pool, broker, row0.id, { version: row0.version });
+    expect(conv.outcome).toBe("created");
+    const ownerId = conv.owner.id;
+
+    // Creator broker can list (coldCallUnitless) and getFor unitless non-VIP owner
+    const brokerList = await UnitOwners.listFor(h.pool, broker, { coldCallUnitless: true });
+    expect(brokerList.rows.map((o) => o.id)).toContain(ownerId);
+    const brokerGet = await UnitOwners.getFor(h.pool, broker, ownerId);
+    expect(brokerGet).toBeTruthy();
+    expect(brokerGet.id).toBe(ownerId);
+
+    // data_entry (with data_entry_owners ON by default) can list and getFor unitless non-VIP owner
+    const deList = await UnitOwners.listFor(h.pool, de, { coldCallUnitless: true });
+    expect(deList.rows.map((o) => o.id)).toContain(ownerId);
+    const deGet = await UnitOwners.getFor(h.pool, de, ownerId);
+    expect(deGet).toBeTruthy();
+    expect(deGet.id).toBe(ownerId);
+
+    // Other broker (colleague) cannot list or getFor this unitless owner
+    const colList = await UnitOwners.listFor(h.pool, colleague, { coldCallUnitless: true });
+    expect(colList.rows.map((o) => o.id)).not.toContain(ownerId);
+    const colGet = await UnitOwners.getFor(h.pool, colleague, ownerId);
+    expect(colGet).toBeNull();
+
+    // Creating a listing for this owner via ListingStore.createListing auto-flips need_unit -> unit_collected
+    const { withTransaction } = require("../../lib/db");
+    const { listing } = await withTransaction(h.pool, (tx) =>
+      ListingStore.createListing(tx, broker, {
+        fields: {
+          listing_type: "sale",
+          inventory_type: "resale_unit",
+          market: "resale",
+          property_type: "apartment",
+          compound: "Mountain View",
+          location_keywords: ["Mountain View"],
+          feature_keys: [],
+          features_other: [],
+          features: [],
+          collateral: {},
+          language: "en",
+          raw_text: "3BR Mountain View",
+          price_value: 5000000,
+          area_sqm: 150,
+          details: {
+            owner_name: "Unitless Owner",
+            owner_phone: "+201077771234"
+          }
+        }
+      })
+    );
+    const savedListing = (await h.query("SELECT owner_id FROM listings WHERE id = $1", [listing.id]))[0];
+    expect(savedListing.owner_id).toBe(ownerId);
+
+    const updatedRow = await ColdCalls.getRow(h.pool, broker, row0.id);
+    expect(updatedRow.status).toBe("unit_collected");
+    expect(updatedRow.collected_listing_id).toBe(listing.id);
+
+    // Owner now has 1 unit, so coldCallUnitless filter excludes it
+    const afterList = await UnitOwners.listFor(h.pool, broker, { coldCallUnitless: true });
+    expect(afterList.rows.map((o) => o.id)).not.toContain(ownerId);
+  });
 });
