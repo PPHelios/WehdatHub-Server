@@ -119,7 +119,7 @@ function loadConfig(env = process.env) {
     },
     db: {
       url: env.DATABASE_URL || "",
-      poolMax: int(env.DB_POOL_MAX, 10),
+      poolMax: int(env.DB_POOL_MAX, 20),
       statementTimeoutMs: int(env.DB_STATEMENT_TIMEOUT_MS, 10000),
       ssl:
         env.DATABASE_SSL === "true" ||
@@ -129,7 +129,7 @@ function loadConfig(env = process.env) {
     flyer: {
       // Rendering runs in a worker thread so satori/sharp never block webhook handling.
       worker: env.FLYER_WORKER ? env.FLYER_WORKER !== "false" : env.NODE_ENV !== "test",
-      maxQueue: int(env.FLYER_MAX_QUEUE, 6),
+      maxQueue: int(env.FLYER_MAX_QUEUE, 12),
       timeoutMs: int(env.FLYER_TIMEOUT_MS, 45000)
     },
     // Message credits (1 credit = 1 WhatsApp message the bot sends) and their ceilings.
