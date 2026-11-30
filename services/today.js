@@ -257,7 +257,8 @@ async function withLeadActions(pool, viewer, priorities, now, memberIds = null) 
     const q = QUEUE_OF[p.id];
     if (!q) return p;
     // A team lead's team item samples a member's lead (listLeads also returns the lead's own), so skip the rest.
-    const { rows } = await Leads.listLeads(pool, viewer, { ...q, limit: 100 }, { now });
+    // Oldest first, so the card's lead and "oldest" age are the real oldest, not the newest 100 by activity.
+    const { rows } = await Leads.listLeads(pool, viewer, { ...q, limit: 100, oldestFirst: true }, { now });
     const scopedRows = memberIds ? rows?.filter((r) => memberIds.includes(r.assigned_broker_id)) : rows;
     const l = scopedRows?.[0];
     const ageKey = p.id === "overdue" ? "next_follow_up_at" : "created_at";
@@ -398,32 +399,29 @@ async function home(pool, viewer, now = new Date()) {
 
 /** Time-series buckets of newly created leads (today = 6x4h, week = 7 days, month = 4 weeks) for the Home chart. */
 async function leadSeries(pool, viewer, scopeBrokerIds, now) {
+  const todayStart = new Date(Stages.cairoDayAt(now, 0, 0));
+  const weekStart = new Date(Stages.cairoDayAt(now, -6, 0));
   const monthStart = new Date(Stages.cairoDayAt(now, -27, 0));
-  const args = [viewer.agency_id, monthStart.toISOString(), now.toISOString()];
-  const scopeSql = scopeBrokerIds ? ` AND l.assigned_broker_id = ANY($${args.push(scopeBrokerIds)}::uuid[])` : "";
-  const { rows } = await pool.query(
-    `SELECT l.created_at FROM leads l WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.created_at >= $2 AND l.created_at < $3${scopeSql}`,
-    args
-  );
-  const times = rows.map((r) => new Date(r.created_at).getTime());
-  const todayStart = new Date(Stages.cairoDayAt(now, 0, 0)).getTime();
-  const todayBuckets = [0, 0, 0, 0, 0, 0];
-  const weekBuckets = [0, 0, 0, 0, 0, 0, 0];
-  const monthBuckets = [0, 0, 0, 0];
-  const weekStart = new Date(Stages.cairoDayAt(now, -6, 0)).getTime();
-  const monthStartMs = monthStart.getTime();
-  for (const t of times) {
-    if (t >= todayStart) {
-      const idx = Math.min(5, Math.max(0, Math.floor((t - todayStart) / (4 * 3600 * 1000))));
-      todayBuckets[idx] += 1;
-    }
-    if (t >= weekStart) {
-      const idx = Math.min(6, Math.max(0, Math.floor((t - weekStart) / DAY)));
-      weekBuckets[idx] += 1;
-    }
-    const wIdx = Math.min(3, Math.max(0, Math.floor((t - monthStartMs) / (7 * DAY))));
-    monthBuckets[wIdx] += 1;
-  }
+  const scopeSql = scopeBrokerIds ? " AND l.assigned_broker_id = ANY($6::uuid[])" : "";
+  // Counts per bucket are grouped in SQL: only the bucket counts come back, never every lead row.
+  const bucketCounts = async (from, widthSec, buckets) => {
+    const args = [viewer.agency_id, from.toISOString(), widthSec, buckets, now.toISOString(), ...(scopeBrokerIds ? [scopeBrokerIds] : [])];
+    const { rows } = await pool.query(
+      `SELECT least($4::int - 1, floor(extract(epoch FROM l.created_at - $2::timestamptz) / $3)::int) AS b, count(*)::int AS n
+         FROM leads l
+        WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.created_at >= $2 AND l.created_at < $5${scopeSql}
+        GROUP BY 1`,
+      args
+    );
+    const out = Array(buckets).fill(0);
+    for (const r of rows) out[r.b] += r.n;
+    return out;
+  };
+  const [todayBuckets, weekBuckets, monthBuckets] = await Promise.all([
+    bucketCounts(todayStart, 4 * 3600, 6),
+    bucketCounts(weekStart, 86400, 7),
+    bucketCounts(monthStart, 7 * 86400, 4)
+  ]);
   const dayNames = viewer.preferred_lang === "en"
     ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
     : ["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];

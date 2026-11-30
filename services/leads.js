@@ -509,7 +509,7 @@ async function undoMany(pool, actor, eventIds, { now = new Date() } = {}) {
 }
 
 /** Managers only: assign to a broker of the agency, or back to the unassigned pool (null). */
-async function assignLead(pool, actor, key, toBrokerId, { version = null, now = new Date() } = {}) {
+async function assignLead(pool, actor, key, toBrokerId, { version = null, now = new Date(), notify = true } = {}) {
   const denied = await require("../lib/entitlements").assertAllowed(pool, actor, "assignLeads");
   if (denied) return denied;
   let target = null;
@@ -538,7 +538,7 @@ async function assignLead(pool, actor, key, toBrokerId, { version = null, now = 
         }
   );
   if (r.ok && target && target.id !== actor.id) await pool.query("UPDATE brokers SET last_lead_at = $2 WHERE id = $1", [target.id, now.toISOString()]);
-  if (r.ok) r.notified = await sendCard(pool, actor, r.lead, target?.id, now);
+  if (r.ok && notify) r.notified = await sendCard(pool, actor, r.lead, target?.id, now);
   if (r.ok && !target && !Authz.isManager(actor)) r.notified = r.notified.concat(await alertManagersReturned(pool, actor, r.lead, now));
   return r;
 }
@@ -1305,17 +1305,32 @@ async function distributeUnassigned(pool, actor, { now = new Date() } = {}) {
   const { rows } = await listLeads(pool, actor, { queue: "unassigned", limit: 100, oldestFirst: true }, { now });
   if (!rows.length) return { assigned: 0 };
   const loads = eligible.map((b) => ({ id: b.id, open: Number(b.open_leads || 0), name: b.name }));
-  let assigned = 0;
+  const perBroker = new Map();
   for (const lead of rows) {
     loads.sort((a, b) => a.open - b.open || String(a.name || "").localeCompare(String(b.name || "")));
     const target = loads[0];
-    const r = await assignLead(pool, actor, lead.id, target.id, { version: lead.version });
+    const r = await assignLead(pool, actor, lead.id, target.id, { version: lead.version, now, notify: false });
     if (!r.error && !r.conflict) {
       target.open += 1;
-      assigned += 1;
+      const hit = perBroker.get(target.id) || { n: 0, first: lead };
+      hit.n += 1;
+      perBroker.set(target.id, hit);
     }
   }
-  return { assigned };
+  // One digest per broker instead of one card per lead, so a big distribute does not flood phones.
+  for (const [brokerId, { n, first }] of perBroker) {
+    const b = await brokerById(pool, actor.agency_id, brokerId);
+    if (!b) continue;
+    await Notifications.notifyBroker(pool, b, {
+      kind: "assignment",
+      dedupeKey: `bulk_assigned:${b.id}:${first.id}:${n}`,
+      title: L(b, `${n} ليد اتوزعت عليك`, `${n} new leads assigned to you`),
+      body: L(b, "افتح التطبيق تشوفهم", "Open the app to see them"),
+      url: leadUrl(first),
+      now
+    });
+  }
+  return { assigned: [...perBroker.values()].reduce((s, h) => s + h.n, 0) };
 }
 
 /** Sends one coaching nudge to every broker who currently has at least one overdue follow-up. */
@@ -1324,11 +1339,14 @@ async function nudgeOverdueBrokers(pool, actor, { now = new Date() } = {}) {
   const { rows } = await listLeads(pool, actor, { queue: "overdue", limit: 100 }, { now });
   const brokerIds = [...new Set(rows.map((r) => r.assigned_broker_id).filter(Boolean))];
   let nudged = 0;
+  let skipped = 0;
   for (const brokerId of brokerIds) {
     const r = await nudgeBroker(pool, actor, brokerId, { now });
     if (r.ok) nudged += 1;
+    else skipped += 1; // already nudged in the last 2h, or not reachable for this viewer
   }
-  return { nudged, totalBrokers: brokerIds.length };
+  // 100 overdue leads is the cap: brokers beyond it are not reached this time.
+  return { nudged, skipped, totalBrokers: brokerIds.length, capped: rows.length >= 100 };
 }
 
 /** Distinct lead sources for filter dropdowns (built-in + intake + cold call sheets). */

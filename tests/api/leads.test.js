@@ -282,7 +282,7 @@ test("bulk actions: distribute unassigned spreads leads evenly, nudge-overdue pi
   const brokers = new Set(counts.map((r) => r.assigned_broker_id));
   const nudge = await call("admin", "post", "/leads/nudge-overdue");
   expect(nudge.status).toBe(200);
-  expect(nudge.body).toEqual({ nudged: brokers.size, totalBrokers: brokers.size });
+  expect(nudge.body).toEqual({ nudged: brokers.size, skipped: 0, totalBrokers: brokers.size, capped: false });
   // Cooldown: a second press inside 2h nudges nobody.
   expect((await call("admin", "post", "/leads/nudge-overdue")).body.nudged).toBe(0);
 });

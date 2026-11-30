@@ -16,7 +16,7 @@ function roleGroup(role) {
 const WHY = {
   unassigned: ["{n} ليد جديد لسه ماتوزعوش على أي بروكر", "{n} new lead(s) not assigned to any broker yet"],
   "waiting-over-1h": ["{n} ليد متوزع ولسه ماتسجلش أول تواصل من أكتر من ساعة", "{n} assigned lead(s) with no first contact logged (>1h)"],
-  "uncontacted-old": ["{n} ليد متوزع ولسه ماتسجلش أول تواصل من أكتر من ٢٤ ساعة", "{n} assigned lead(s) with no first contact logged (>24h)"],
+  "uncontacted-old": ["{n} ليد متوزع ولسه ماتسجلش أول تواصل من أكتر من 24 ساعة", "{n} assigned lead(s) with no first contact logged (>24h)"],
   overdue: ["{n} متابعة معادها فات ولسه ماتسجّلش تحديث", "{n} follow-up(s) past due with no update logged"],
   intake: ["{n} مشكلة في استقبال الليدز من القنوات", "{n} issue(s) receiving leads from channels"],
   approvals: ["{n} طلب كشف تفاصيل مالك مستني موافقتك", "{n} owner-details access request(s) awaiting approval"],
@@ -27,8 +27,8 @@ const WHY = {
   "new-leads": ["{n} ليد جديد لسه ماتسجلش أول تواصل", "{n} new lead(s) with no first contact logged"],
   "leases-soon": ["{n} عقد إيجار قرب ينتهي", "{n} lease(s) ending soon"],
   "tomorrow-viewings": ["{n} معاينة مجدولة بكرة", "{n} viewing(s) scheduled tomorrow"],
-  "overdue-units": ["{n} وحدة ماتأكدتش بقالها ٢١ يوم", "{n} unit(s) unconfirmed for 21+ days"],
-  "stuck-leads": ["{n} ليد ماتحركش مرحلته من أكتر من ١٤ يوم", "{n} lead(s) with no stage move for 14+ days"],
+  "overdue-units": ["{n} وحدة ماتأكدتش بقالها 21 يوم", "{n} unit(s) unconfirmed for 21+ days"],
+  "stuck-leads": ["{n} ليد ماتحركش مرحلته من أكتر من 14 يوم", "{n} lead(s) with no stage move for 14+ days"],
   "shared-unassigned": ["{n} ليد من غير بروكر تقدر تاخده", "{n} unassigned lead(s) you can take"]
 };
 

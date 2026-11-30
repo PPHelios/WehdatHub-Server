@@ -89,7 +89,10 @@ function register(api, { pool }) {
     const tab = TABS.includes(req.query.tab) ? req.query.tab : "all";
     const offset = Math.max(0, Math.min(parseInt(req.query.offset, 10) || 0, 10000));
     if (offset > ReadCaps.maxOffset(broker, 10000)) return res.status(403).json({ error: "too_deep" });
-    const { rows, more, total } = await Leads.listLeads(pool, broker, { ...tabFilter(tab), ...readFilters(req.query), limit: PAGE, offset });
+    const filters = readFilters(req.query);
+    // A bad dashboard period must say so, not silently show every lead.
+    if (filters.created?.error) return res.status(422).json({ error: filters.created.error });
+    const { rows, more, total } = await Leads.listLeads(pool, broker, { ...tabFilter(tab), ...filters, limit: PAGE, offset });
     const cap = await ReadCaps.takeListRows(pool, broker, "leads", rows.length);
     if (!cap.allowed) return res.set("Retry-After", String(cap.retryAfterSec)).status(429).json({ error: "daily_cap" });
     res.json({ items: rows.map(leadView), more, total, offset, limit: PAGE });
