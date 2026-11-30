@@ -16,7 +16,7 @@ function fakeClient(behaviour) {
         const b = behaviour[model] ?? "ok";
         return new Promise((resolve, reject) => {
           const answer = () =>
-            resolve({ text: `from ${model}`, usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, thoughtsTokenCount: 3 } });
+            resolve({ text: `from ${model}`, usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, thoughtsTokenCount: 3, cachedContentTokenCount: 4 } });
           config.abortSignal.addEventListener("abort", () => {
             const e = new Error("The operation was aborted");
             e.name = "AbortError";
@@ -160,7 +160,7 @@ test("success telemetry records model, tokens (thinking billed as output) and at
   expect([tokIn, tokOut, model]).toEqual([10, 8, M1]);
   // Cost comes from config prices for the winning model.
   expect(cost).toBe(estimateCostUsd(M1, 10, 8));
-  expect(JSON.parse(meta)).toMatchObject({ thoughts_tokens: 3, attempts: [{ model: M1, outcome: "ok" }] });
+  expect(JSON.parse(meta)).toMatchObject({ thoughts_tokens: 3, cached_input_tokens: 4, attempts: [{ model: M1, outcome: "ok" }] });
 });
 
 test("the daily AI quota is checked before calling Gemini and blocks when exhausted", async () => {

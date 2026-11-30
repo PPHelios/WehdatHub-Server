@@ -58,7 +58,7 @@ async function client() {
   const { name, key } = EVAL_KEYS[keyIndex];
   if (!clients.has(name)) {
     const { GoogleGenAI } = await import("@google/genai");
-    clients.set(name, new GoogleGenAI({ apiKey: key }));
+    clients.set(name, new GoogleGenAI({ apiKey: key, apiVersion: "v1beta" }));
   }
   return clients.get(name);
 }

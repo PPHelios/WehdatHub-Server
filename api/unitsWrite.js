@@ -58,17 +58,19 @@ const warningsOf = (ev, lang) => ev.warnings.map((w) => ({ field: w.field, text:
 async function storePhotos(broker, files) {
   const urls = [];
   let failed = 0;
+  const timings = { imageMs: 0, uploadMs: 0 };
   for (let i = 0; i < files.length; i++) {
     try {
-      const jpeg = await normalizeImageBuffer(files[i].buffer);
-      const url = await Supabase.uploadListingImage(broker.agency_id, `listings/${broker.agency_id}/app/${broker.id}/${Date.now()}_${i}.jpg`, jpeg);
+      const start = Date.now();
+      const jpeg = await normalizeImageBuffer(files[i].buffer).finally(() => { timings.imageMs += Date.now() - start; });
+      const url = await Supabase.uploadListingImage(broker.agency_id, `listings/${broker.agency_id}/app/${broker.id}/${Date.now()}_${i}.jpg`, jpeg, timings);
       if (url) urls.push(url);
       else failed++;
     } catch {
       failed++;
     }
   }
-  return { urls, failed };
+  return { urls, failed, ...timings };
 }
 
 /** The body of a repeated create: the unit the first try saved, with its photo count. */
@@ -388,7 +390,7 @@ function register(api, { pool }) {
     if (out.photosUsed) return res.status(409).json({ error: "photos_used" });
     if (out.tooMany) return res.status(422).json({ error: "too_many_photos", max: MAX_PHOTOS });
     if (out.removed.length) Supabase.deleteStorageFiles(out.removed).catch(() => {});
-    logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, listing_code: out.listing.code, operation_type: "app_unit_photos", metadata: { added: photos.urls.length, removed: out.removed.length } });
+    logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, listing_code: out.listing.code, operation_type: "app_unit_photos", image_process_ms: photos.imageMs, storage_upload_ms: photos.uploadMs, metadata: { added: photos.urls.length, removed: out.removed.length } });
     return res.json({ images: out.images.map((i) => ({ id: i.id, url: Supabase.photoUrl(i.url), position: i.position })), failed: photos.failed });
   });
 
@@ -438,9 +440,7 @@ function register(api, { pool }) {
     }
     const staged = await Uploads.verify(pool, broker, keys);
     if (staged.missing.length) return res.status(422).json({ error: "photo_missing", keys: staged.missing });
-    const tPhotos = Date.now();
     const photos = await storePhotos(broker, files);
-    const photoMs = Date.now() - tPhotos;
     const tDb = Date.now();
     const client = await pool.connect();
     let result;
@@ -487,7 +487,7 @@ function register(api, { pool }) {
       if (result.conflict) return res.status(409).json({ error: "code_used", code: result.code });
       return res.status(422).json({ error: "not_saved" });
     }
-    logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, listing_code: result.listing.code, operation_type: "app_unit_create", total_duration_ms: Date.now() - t0, storage_upload_ms: photoMs, db_ms: Date.now() - tDb, metadata: { photos: photos.urls.length + staged.paths.length, direct: staged.paths.length, photo_failures: photos.failed, save_key: Boolean(saveKey) } });
+    logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, listing_code: result.listing.code, operation_type: "app_unit_create", total_duration_ms: Date.now() - t0, image_process_ms: photos.imageMs, storage_upload_ms: photos.uploadMs, db_ms: Date.now() - tDb, metadata: { photos: photos.urls.length + staged.paths.length, direct: staged.paths.length, photo_failures: photos.failed, save_key: Boolean(saveKey) } });
     return res.status(201).json({ code: result.listing.code, photos: photos.urls.length + staged.paths.length, photosFailed: photos.failed });
   });
 }

@@ -119,11 +119,15 @@ ${table([L(lang, "المميزة", "Feature"), L(lang, "بروكرز", "Brokers"
 ${table([L(lang, "الشركة", "Agency"), L(lang, "الباقة", "Plan"), L(lang, "مكالمات", "Calls"), L(lang, "فشل", "Failed"), L(lang, "ج.م", "EGP"), L(lang, "نسبة من الإجمالي", "Share %"), L(lang, "الباقة المستخدمة", "Quota used"), L(lang, "نسبة الباقة", "Quota %")],
     list.map((a) => [a.name, a.plan, num(a.calls), num(a.failed), num(a.egp), `${a.sharePct}%`, `${num(a.quotaUsed)} / ${num(a.quotaTotal)}`, `${a.quotaPct}%`]), lang)}
 <h3>${L(lang, "أكتر إجراءات بتكلف", "Most expensive actions")}</h3>
-${table([L(lang, "الإجراء", "Action"), L(lang, "مكالمات", "Calls"), L(lang, "ج.م", "EGP"), L(lang, "نسبة %", "Share %")], data.actions.map((x) => [x.action, num(x.calls), num(x.egp), `${x.sharePct}%`]), lang)}`;
+${table([L(lang, "الإجراء", "Action"), L(lang, "مكالمات", "Calls"), L(lang, "ج.م", "EGP"), L(lang, "نسبة %", "Share %"), L(lang, "نسبة التوكنز من الكاش", "Cached input %")], data.actions.map((x) => [x.action, num(x.calls), num(x.egp), `${x.sharePct}%`, x.cachedPct == null ? "—" : `${x.cachedPct}%`]), lang)}`;
   }
   if (tab === "performance") {
     return html`<h3>${L(lang, "متوسط الوقت لكل مرحلة (ms)", "Average time per stage (ms)")}</h3>
 ${kv(Object.entries(data.avgMs || {}).map(([k, v]) => [k, v]), lang)}
+<h3>${L(lang, "وقت تجهيز الصور والفلايرات (p95 ms)", "Image and flyer stages (p95 ms)")}</h3>
+${kv(Object.entries(data.mediaP95Ms || {}).map(([k, v]) => [k, v]), lang)}
+<h3>${L(lang, "مراحل البحث بالصوت", "Voice search stages")}</h3>
+${table([L(lang, "المرحلة", "Stage"), L(lang, "النتيجة", "Outcome"), L(lang, "العدد", "Count"), "p95 ms"], (data.voiceStages || []).map((x) => [x.stage, x.outcome, num(x.calls), x.p95_ms == null ? "—" : num(x.p95_ms)]), lang)}
 <h3>${L(lang, "الإجراءات", "Actions")}</h3>
 ${table([L(lang, "الإجراء", "Action"), L(lang, "مكالمات", "Calls"), L(lang, "فشل %", "Error %"), L(lang, "أخطاء", "Errors"), L(lang, "مرفوض", "Refusals"), "p50 ms", "p95 ms"], data.byAction.map((x) => [x.action, num(x.calls), x.errorPct == null ? "—" : `${x.errorPct}%`, num(x.failed), num(x.refused ?? 0), num(x.p50Ms), num(x.p95Ms)]), lang)}`;
   }

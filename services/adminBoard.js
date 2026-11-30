@@ -113,9 +113,12 @@ async function computeAi(pool, since, now) {
     const pool_ = await Credits.poolFor(pool, a.id, a.plan, { now });
     agencies.push({ id: a.id, name: a.name, plan: a.plan, calls: a.calls, failed: a.failed, usd: round(a.usd, 4), egp: round(a.usd * usdToEgp()), sharePct: pct(a.usd, total.usd), quotaUsed: used, quotaTotal: pool_.total, quotaPct: pct(used, pool_.total) });
   }
-  const actions = (await rows(pool, `SELECT operation_type AS action, count(*)::int AS calls, coalesce(sum(estimated_cost_usd), 0)::float AS usd
+  const actions = (await rows(pool, `SELECT operation_type AS action, count(*)::int AS calls, coalesce(sum(estimated_cost_usd), 0)::float AS usd,
+      coalesce(sum((metadata->>'cached_input_tokens')::bigint), 0)::float AS cached,
+      coalesce(sum(tokens_input) FILTER (WHERE metadata->>'cached_input_tokens' IS NOT NULL), 0)::float AS measured_input
     FROM operation_logs WHERE created_at >= $1 AND model_used IS NOT NULL GROUP BY 1 ORDER BY usd DESC, calls DESC LIMIT 20`, [since])).map((r) => ({
-    action: r.action, calls: r.calls, usd: round(r.usd, 4), egp: round(r.usd * usdToEgp()), sharePct: pct(r.usd, total.usd)
+    action: r.action, calls: r.calls, usd: round(r.usd, 4), egp: round(r.usd * usdToEgp()), sharePct: pct(r.usd, total.usd),
+    cachedPct: r.measured_input > 0 ? pct(r.cached, r.measured_input) : null
   }));
   return { totalUsd: total.usd, totalEgp: total.egp, totalCalls: total.calls, agencies, actions };
 }
@@ -128,7 +131,17 @@ async function computePerformance(pool, since) {
     FROM operation_logs WHERE created_at >= $1 GROUP BY 1 ORDER BY calls DESC LIMIT 25`, [since])).map((r) => ({ action: r.action, calls: r.calls, failed: r.failed, refused: r.refused, errorPct: ["app_failed", "web_failed", "unit_write_refused", "swallowed_error"].includes(r.action) ? null : pct(r.failed, r.calls), p50Ms: round(r.p50, 0), p95Ms: round(r.p95, 0) }));
   const [delays] = await rows(pool, `SELECT round(avg(gemini_ms))::int AS ai_ms, round(avg(db_ms))::int AS db_ms, round(avg(media_download_ms))::int AS media_ms,
       round(avg(flyer_render_ms))::int AS flyer_ms, round(avg(storage_upload_ms))::int AS storage_ms FROM operation_logs WHERE created_at >= $1`, [since]);
-  return { byAction, avgMs: delays };
+  const [mediaP95Ms] = await rows(pool, `SELECT
+    round(percentile_cont(0.95) WITHIN GROUP (ORDER BY image_process_ms) FILTER (WHERE image_process_ms > 0))::int AS image_ms,
+    round(percentile_cont(0.95) WITHIN GROUP (ORDER BY flyer_render_ms) FILTER (WHERE flyer_render_ms > 0))::int AS flyer_ms,
+    round(percentile_cont(0.95) WITHIN GROUP (ORDER BY storage_upload_ms) FILTER (WHERE storage_upload_ms > 0))::int AS storage_ms
+    FROM operation_logs WHERE created_at >= $1`, [since]);
+  const voiceStages = await rows(pool, `SELECT coalesce(meta->>'stage', event) AS stage,
+    coalesce(meta->>'outcome', CASE WHEN ok THEN 'success' ELSE 'failed' END) AS outcome,
+    count(*)::int AS calls, round(percentile_cont(0.95) WITHIN GROUP (ORDER BY ms))::int AS p95_ms
+    FROM usage_events WHERE created_at >= $1 AND event IN ('voice_transcript_outcome', 'server_voice_request', 'server_voice_upload', 'server_voice_transcription')
+    GROUP BY 1, 2 ORDER BY 1, 2`, [since]);
+  return { byAction, avgMs: delays, mediaP95Ms, voiceStages };
 }
 
 async function computeSearch(pool, since) {

@@ -6,6 +6,7 @@ const Search = require("../services/search");
 const SearchLog = require("../services/searchLog");
 const AI = require("../lib/ai");
 const RateLimit = require("../lib/rateLimit");
+const UsageLog = require("../lib/usageLog");
 const Q = require("../domain/searchQuery");
 const Storage = require("../lib/supabase");
 const AiBlock = require("../lib/aiBlock");
@@ -87,14 +88,25 @@ function register(api, { pool }) {
 
   // Voice search: the app sends a note; the AI writes it down (counted against the agency's voice allowance) and the app then
   // searches that text as if it were typed. `fallback: true` tells the app to offer typing instead.
-  api.post("/search/voice", uploads([VOICE]), async (req, res) => {
+  api.post("/search/voice", (_req, res, next) => {
+    res.locals.voiceUploadStarted = Date.now();
+    next();
+  }, uploads([VOICE]), async (req, res) => {
     const { broker } = req.session;
     const lang = broker.preferred_lang === "en" ? "en" : "ar";
     const voice = req.files && req.files.voice && req.files.voice[0];
     if (!voice) return res.status(400).json({ error: "no_audio" });
+    const uploadMs = Date.now() - res.locals.voiceUploadStarted;
     if (!(await RateLimit.apiGate(pool, res, `search:broker:${broker.id}`, RateLimit.LIMITS.searchBroker))) return;
     // Viewing another agency: no pool or broker in the AI context, so no usage is logged or charged there (same as Ask).
     const tctx = ViewGuard.active() ? { lang } : { pool, AI, broker, agency: req.session.agency, lang };
+    const started = Date.now();
+    res.once("finish", () => {
+      UsageLog.record(pool, { agencyId: broker.agency_id, brokerId: broker.id, channel: "server", events: [
+        { event: "server_voice_upload", ok: true, ms: uploadMs },
+        { event: "server_voice_transcription", ok: res.statusCode < 400, ms: Date.now() - started, meta: { result: res.statusCode } }
+      ] }).catch(() => {});
+    });
     try {
       const heard = String(await AI.transcribeAudio(voice.buffer, voice.mimetype.split(";")[0], tctx) || "").trim();
       // A search is a few words. A long transcript from silence is the model making up speech, so it is not used.

@@ -6,7 +6,7 @@ jest.mock("../../lib/whatsapp", () => require("../harness/fake-whatsapp"));
 jest.mock("../../lib/ai", () => require("../harness/fake-ai"));
 jest.mock("../../lib/supabase", () => require("../harness/fake-supabase"));
 
-const { createHarness, closeHarness, textOf, FALLBACK_AR } = require("../harness/app");
+const { createHarness, closeHarness, settle, textOf, FALLBACK_AR } = require("../harness/app");
 
 jest.setTimeout(30000);
 
@@ -239,8 +239,19 @@ describe("Help menu accuracy (U1)", () => {
   test("U1: the advertised 'اكسل' command exports inventory", async () => {
     await h.insertListing({ code: "HP-201" });
     h.AI.respond(() => searchAnswer());
-    const replies = await h.text("admin", "اكسل");
-    expect(replies.some((r) => r.type === "document") || /إكسيل|الإكسيل/.test(textOf(replies))).toBe(true);
+    await h.text("admin", "اكسل");
+    const deadline = Date.now() + 5000;
+    let completed;
+    do {
+      await settle(1);
+      const result = await h.pool.query(
+        "SELECT 1 FROM operation_logs WHERE broker_id = $1 AND operation_type = 'command_inventory_export' AND status = 'success'",
+        [h.BROKERS.admin.id]
+      );
+      completed = result.rows.length > 0;
+    } while (!completed && Date.now() < deadline);
+    expect(completed).toBe(true);
+    expect(h.WA.outbox.some((reply) => reply.type === "document")).toBe(true);
     expect(h.AI.calls).toHaveLength(0);
   });
 });

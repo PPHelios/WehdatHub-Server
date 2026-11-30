@@ -34,7 +34,7 @@ let ai = null;
 async function call(parts) {
   if (!ai) {
     const { GoogleGenAI } = await import("@google/genai");
-    ai = new GoogleGenAI({ apiKey: KEY });
+    ai = new GoogleGenAI({ apiKey: KEY, apiVersion: "v1beta" });
   }
   const config = { temperature: 0.1, responseMimeType: "application/json", thinkingConfig: { thinkingLevel: THINKING[MODEL] || "MINIMAL" } };
   for (let attempt = 0; ; attempt++) {

@@ -66,21 +66,23 @@ function traceRefusal(pool, req, { reason, listingCode = null, blockers = [] }) 
   });
 }
 
-/** Normalizes and uploads photos before any transaction; returns { urls, failed }. */
+/** Normalizes and uploads photos before any transaction; returns URLs, failure count and stage timings. */
 async function storePhotos(broker, files) {
   const urls = [];
   let failed = 0;
+  const timings = { imageMs: 0, uploadMs: 0 };
   for (let i = 0; i < files.length; i++) {
     try {
-      const jpeg = await normalizeImageBuffer(files[i].buffer);
-      const url = await Supabase.uploadListingImage(broker.agency_id, `listings/${broker.agency_id}/web/${broker.id}/${Date.now()}_${i}.jpg`, jpeg);
+      const start = Date.now();
+      const jpeg = await normalizeImageBuffer(files[i].buffer).finally(() => { timings.imageMs += Date.now() - start; });
+      const url = await Supabase.uploadListingImage(broker.agency_id, `listings/${broker.agency_id}/web/${broker.id}/${Date.now()}_${i}.jpg`, jpeg, timings);
       if (url) urls.push(url);
       else failed++;
     } catch {
       failed++;
     }
   }
-  return { urls, failed };
+  return { urls, failed, ...timings };
 }
 
 /** The listing the edit form is about (agency-scoped, editable by this broker), or null. */
@@ -426,9 +428,7 @@ function register(web, { pool, page, assets }) {
     // Already saved under this key (a repeat of a save whose answer was lost): no photo work, just the first result.
     const prior = await SaveKeys.lookup(pool, broker.agency_id, saveKey);
     if (prior) return res.redirect(303, `/app/units/${encodeURIComponent(prior)}?saved=1`);
-    const tPhotos = Date.now();
     const photos = await storePhotos(broker, files);
-    const photoMs = Date.now() - tPhotos;
     const tDb = Date.now();
     const client = await pool.connect();
     let result;
@@ -482,7 +482,7 @@ function register(web, { pool, page, assets }) {
       Supabase.deleteStorageFiles(photos.urls).catch(Swallow.logged(pool, "unitForm.cleanupPhotos"));
       return again(409, L10n(lang, `⚠️ الكود #${result.code} مستخدم لوحدة أخرى في الشركة. اكتب كود مختلف.`, `⚠️ Code #${result.code} is already used by another unit. Choose another code.`));
     }
-    logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, listing_code: result.listing.code, operation_type: "web_unit_create", total_duration_ms: Date.now() - t0, storage_upload_ms: photoMs, db_ms: Date.now() - tDb, metadata: { photos: photos.urls.length + staged.paths.length, direct: staged.paths.length, photo_failures: photos.failed, save_key: Boolean(saveKey) } });
+    logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, listing_code: result.listing.code, operation_type: "web_unit_create", total_duration_ms: Date.now() - t0, image_process_ms: photos.imageMs, storage_upload_ms: photos.uploadMs, db_ms: Date.now() - tDb, metadata: { photos: photos.urls.length + staged.paths.length, direct: staged.paths.length, photo_failures: photos.failed, save_key: Boolean(saveKey) } });
     await keepNewPlace(req.body);
     return res.redirect(303, `/app/units/${encodeURIComponent(result.listing.code)}?saved=1`);
   });
@@ -503,9 +503,7 @@ function register(web, { pool, page, assets }) {
     if (prior) return res.redirect(303, `/app/units/${encodeURIComponent(prior)}?saved=1`);
     const keys = Uploads.keysOf(req.body).slice(0, Math.max(0, MAX_PHOTOS - files.length));
     const staged = await Uploads.verify(pool, broker, keys);
-    const tPhotos = Date.now();
     const photos = await storePhotos(broker, files);
-    const photoMs = Date.now() - tPhotos;
     const tDb = Date.now();
 
     const out = await Edits.withCodeLock(pool, broker.agency_id, req.params.code, async (client) => {
@@ -592,7 +590,7 @@ function register(web, { pool, page, assets }) {
     }
     // Storage files are removed outside the transaction (SEC-04).
     if (out.removed.length) Supabase.deleteStorageFiles(out.removed).catch(Swallow.logged(pool, "unitForm.removePhotos"));
-    logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, listing_code: out.saved.code, operation_type: "web_unit_edit", total_duration_ms: Date.now() - t0, storage_upload_ms: photoMs, db_ms: Date.now() - tDb, metadata: { columns: out.columns, photos_added: photos.urls.length + staged.paths.length, direct: staged.paths.length, photos_removed: out.removed.length, photos_reordered: Boolean(out.reordered), save_key: Boolean(saveKey) } });
+    logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, listing_code: out.saved.code, operation_type: "web_unit_edit", total_duration_ms: Date.now() - t0, image_process_ms: photos.imageMs, storage_upload_ms: photos.uploadMs, db_ms: Date.now() - tDb, metadata: { columns: out.columns, photos_added: photos.urls.length + staged.paths.length, direct: staged.paths.length, photos_removed: out.removed.length, photos_reordered: Boolean(out.reordered), save_key: Boolean(saveKey) } });
     await keepNewPlace(req.body);
     return res.redirect(303, `/app/units/${encodeURIComponent(out.saved.code)}?saved=1`);
   });

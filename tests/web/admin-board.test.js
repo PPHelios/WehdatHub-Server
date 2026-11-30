@@ -84,9 +84,15 @@ test("performance counts error and failed statuses separately from HTTP refusals
   await h.query(`INSERT INTO operation_logs (operation_type, status, error_code) VALUES
     ('app_failed', 'error', 'http_500'), ('app_failed', 'failed', 'upstream'),
     ('app_failed', 'error', 'http_402')`);
+  await h.query(`INSERT INTO operation_logs (operation_type, status, image_process_ms, flyer_render_ms, storage_upload_ms)
+    VALUES ('app_unit_photos', 'success', 120, 400, 180)`);
+  await h.query(`INSERT INTO usage_events (channel, event, ok, ms, meta)
+    VALUES ('app', 'voice_transcript_outcome', false, 123, '{"stage":"response","outcome":"transport_error"}')`);
   await AdminBoard.computeTab(h.pool, "performance");
   const snapshot = await AdminBoard.readTab(h.pool, "performance", 7);
   expect(snapshot.data.byAction.find((x) => x.action === "app_failed")).toMatchObject({ calls: 3, failed: 2, refused: 1 });
+  expect(snapshot.data.mediaP95Ms).toEqual({ image_ms: 120, flyer_ms: 400, storage_ms: 180 });
+  expect(snapshot.data.voiceStages).toContainEqual({ stage: "response", outcome: "transport_error", calls: 1, p95_ms: 123 });
 });
 
 test("adoption counts a broker once and recognizes use in the preceding period", async () => {
