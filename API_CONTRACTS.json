@@ -2347,6 +2347,7 @@
       "saveSpend": ["pool", "actor", "params"]
     },
     "services/leads.js": {
+      "DISTRIBUTE_BATCH": "Number",
       "nudgeLead": ["pool", "actor", "refOrId", "params"],
       "nudgeBroker": ["pool", "actor", "brokerId", "params"],
       "distributeUnassigned": ["pool", "actor", "params"],
