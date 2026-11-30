@@ -92,7 +92,7 @@ function mountApi(app, { pool }) {
   // "firebase": the phone's public Firebase identifiers (not secrets), set once on Render as FIREBASE_CLIENT_CONFIG
   // ({"android":{apiKey,appId,projectId,messagingSenderId},"ios":{...}}) so alerts and crash reports switch on without a new app build.
   api.get("/config", (_req, res) =>
-    res.json({ minAppVersion: /^\d+\.\d+\.\d+$/.test(process.env.APP_MIN_VERSION || "") ? process.env.APP_MIN_VERSION : "0.0.0", storeUrl: { android: process.env.APP_STORE_URL_ANDROID || null, ios: process.env.APP_STORE_URL_IOS || null }, firebase: firebaseClientConfig() })
+    res.json({ distributeBatch: require("../services/leads").DISTRIBUTE_BATCH, minAppVersion: /^\d+\.\d+\.\d+$/.test(process.env.APP_MIN_VERSION || "") ? process.env.APP_MIN_VERSION : "0.0.0", storeUrl: { android: process.env.APP_STORE_URL_ANDROID || null, ios: process.env.APP_STORE_URL_IOS || null }, firebase: firebaseClientConfig() })
   );
   api.use(withMessages());
   api.use(loadBearer(pool));

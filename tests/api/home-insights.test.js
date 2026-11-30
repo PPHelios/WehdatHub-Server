@@ -122,3 +122,9 @@ test("Home's unassigned card points at the oldest unassigned lead", async () => 
   const card = home.body.priorities.find((p) => p.id === "unassigned");
   expect(card.lead.ref).toBe(older);
 });
+
+test("GET /config tells the app how many leads one distribute press moves", async () => {
+  const r = await request(h.app.app).get("/api/v1/config");
+  expect(r.status).toBe(200);
+  expect(r.body.distributeBatch).toBe(100);
+});

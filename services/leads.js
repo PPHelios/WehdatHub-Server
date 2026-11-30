@@ -1291,7 +1291,10 @@ async function nudgeBroker(pool, actor, brokerId, { now = new Date() } = {}) {
   return { ok: true, delivered: Boolean(outcome) };
 }
 
-/** Distributes up to 100 unassigned active leads (oldest first) evenly across eligible brokers (fewest open leads first). Press again for more. */
+/** Leads one press of "distribute" moves; the app reads it from GET /config (distributeBatch). */
+const DISTRIBUTE_BATCH = 100;
+
+/** Distributes up to DISTRIBUTE_BATCH unassigned active leads (oldest first) evenly across eligible brokers (fewest open leads first). Press again for more. */
 async function distributeUnassigned(pool, actor, { now = new Date() } = {}) {
   const Segments = require("../domain/segments");
   if (!Authz.isManager(actor) && !Authz.isTeamLead(actor)) return { error: "forbidden" };
@@ -1302,7 +1305,7 @@ async function distributeUnassigned(pool, actor, { now = new Date() } = {}) {
   const eligible = brokers.filter((b) => (!b.away_until || new Date(b.away_until).getTime() <= nowMs)
     && (Authz.isManager(actor) || b.id === actor.id || b.team_lead_id === actor.id));
   if (!eligible.length) return { error: "no_eligible_brokers" };
-  const { rows } = await listLeads(pool, actor, { queue: "unassigned", limit: 100, oldestFirst: true }, { now });
+  const { rows } = await listLeads(pool, actor, { queue: "unassigned", limit: DISTRIBUTE_BATCH, oldestFirst: true }, { now });
   if (!rows.length) return { assigned: 0 };
   const loads = eligible.map((b) => ({ id: b.id, open: Number(b.open_leads || 0), name: b.name }));
   const perBroker = new Map();
@@ -1366,6 +1369,7 @@ async function creatorsFor(pool, agencyId) {
 }
 
 module.exports = {
+  DISTRIBUTE_BATCH,
   nudgeLead,
   nudgeBroker,
   distributeUnassigned,
