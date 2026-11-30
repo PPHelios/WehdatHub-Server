@@ -1677,8 +1677,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   const liveTabs = {
     "today's calls": "calls_today", "today’s calls": "calls_today", "calls due today": "calls_today",
     "overdue calls": "overdue_calls", "what calls are overdue": "overdue_calls",
-    "today's viewings": "viewings_today", "today’s viewings": "viewings_today",
-    "overdue viewings": "overdue_viewings", "مكالمات النهارده": "calls_today", "معاينات النهارده": "viewings_today"
+    "overdue viewings": "overdue_viewings", "مكالمات النهارده": "calls_today"
   };
   if (safeMode !== "unit" && !Authz.isDataEntry(actor) && Object.hasOwn(liveTabs, queueText)) {
     const tab = liveTabs[queueText];

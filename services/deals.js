@@ -444,7 +444,7 @@ async function dealsSummary(pool, actor, opts = {}) {
  * @returns {Promise<{ rows, total, totals: { deals, volume, amount } }>}
  */
 async function resaleCommissions(pool, actor, { brokerId = null, teamLeadId = null, from = null, to = null, page = 0, size = PAGE } = {}) {
-  const ids = Authz.isTeamLead(actor) ? [actor.id] : await scopeIds(pool, actor, { brokerId, teamLeadId });
+  const ids = await scopeIds(pool, actor, { brokerId, teamLeadId });
   const params = [actor.agency_id, ids];
   const where = ["d.agency_id = $1", "d.status <> 'cancelled'", "NOT d.finance_draft", "d.market IS DISTINCT FROM 'primary'", `($2::uuid[] IS NULL OR ${inScopeSql(2)})`];
   if (from && to) {
