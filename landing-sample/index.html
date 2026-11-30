@@ -1,0 +1,2163 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const saved = localStorage.getItem("wh-color-scheme");
+      if (saved === "light" || saved === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch {}
+  </script>
+  <title>WehdatHub — Brokerage Command System for Real Estate Teams</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    /* ==========================================================================
+       WehdatHub Design System (domain/designTokens.js + Skyline Brass #C29741)
+       ========================================================================== */
+    :root {
+      color-scheme: light dark;
+
+      --brand: #0f3f34;
+      --brand-hi: #1a5647;
+      --brand-strong: #082921;
+      --on-brand: #ffffff;
+      --gold: #c29741;
+
+      --bg: light-dark(#f4f6fa, #09111f);
+      --card: light-dark(#ffffff, #111c30);
+      --soft: light-dark(#ecf0f6, #182742);
+      --field: light-dark(#ffffff, #15233b);
+      --ink: light-dark(#0d182b, #f8fafc);
+      --muted: light-dark(#4c596f, #9db0ca);
+      --line: light-dark(#dce2ee, #243656);
+      --line-strong: light-dark(#c2cce0, #344b73);
+
+      --brand-ink: light-dark(#082d25, #6ee7b7);
+      --brand-soft: light-dark(#ebf5f3, #13352c);
+      --brand-line: light-dark(#b7ded5, #1d584c);
+
+      --accent: light-dark(#122b4f, #4b83d4);
+      --accent-ink: light-dark(#122b4f, #c6dcfa);
+      --accent-soft: light-dark(#e6eef9, #162a4a);
+
+      --gold-ink: light-dark(#7d5a10, #e8c474);
+      --gold-soft: light-dark(#fbf5e6, #272010);
+      --gold-line: light-dark(#e6d2a2, #58461c);
+
+      --ok: light-dark(#0f766e, #10b981);
+      --ok-soft: light-dark(#ebf5f3, #13352c);
+      --warn: light-dark(#b45309, #f59e0b);
+      --warn-soft: light-dark(#fef3c7, #2a1f0b);
+      --bad: light-dark(#a62319, #e87166);
+      --bad-soft: light-dark(#fbece9, #361918);
+
+      --glass: light-dark(rgba(255, 255, 255, 0.88), rgba(17, 28, 48, 0.88));
+      --grid-line: light-dark(rgba(15, 63, 52, 0.055), rgba(110, 231, 183, 0.055));
+      --shadow-card: light-dark(0 1px 2px rgba(13, 24, 43, 0.05), 0 12px 32px rgba(0, 0, 0, 0.25));
+      --shadow-lift: light-dark(0 20px 48px -12px rgba(13, 24, 43, 0.14), 0 24px 52px -12px rgba(0, 0, 0, 0.52));
+
+      --radius: 22px;
+      --radius-md: 14px;
+      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+      font-family: "Cairo", "Segoe UI", Tahoma, system-ui, sans-serif;
+      accent-color: var(--brand-hi);
+      scrollbar-color: light-dark(#b2bdd1, #344b73) transparent;
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
+    :root:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
+
+    @supports not (color: light-dark(white, black)) {
+      :root {
+        --bg: #f4f6fa; --card: #ffffff; --soft: #ecf0f6; --field: #ffffff;
+        --ink: #0d182b; --muted: #4c596f; --line: #dce2ee; --line-strong: #c2cce0;
+        --brand-ink: #082d25; --brand-soft: #ebf5f3; --brand-line: #b7ded5;
+        --accent: #122b4f; --accent-ink: #122b4f; --accent-soft: #e6eef9;
+        --gold-ink: #7d5a10; --gold-soft: #fbf5e6; --gold-line: #e6d2a2;
+        --ok: #0f766e; --ok-soft: #ebf5f3; --bad: #a62319; --bad-soft: #fbece9;
+        --glass: rgba(255, 255, 255, 0.9); --grid-line: rgba(15, 63, 52, 0.055);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+          --bg: #09111f; --card: #111c30; --soft: #182742; --field: #15233b;
+          --ink: #f8fafc; --muted: #9db0ca; --line: #243656; --line-strong: #344b73;
+          --brand-ink: #6ee7b7; --brand-soft: #13352c; --brand-line: #1d584c;
+          --accent: #4b83d4; --accent-ink: #c6dcfa; --accent-soft: #162a4a;
+          --gold-ink: #e8c474; --gold-soft: #272010; --gold-line: #58461c;
+          --ok: #10b981; --ok-soft: #13352c; --bad: #e87166; --bad-soft: #361918;
+          --glass: rgba(17, 28, 48, 0.9); --grid-line: rgba(110, 231, 183, 0.055);
+        }
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-block-start: 88px; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 16px;
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      overflow-x: hidden;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+    .num { font-variant-numeric: tabular-nums; }
+
+    [hidden]:not([hidden="until-found"]) { display: none !important; }
+    [role="tabpanel"][hidden] { pointer-events: none; z-index: 0; }
+    [role="tabpanel"]:not([hidden]) { position: relative; z-index: 2; }
+
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1220px;
+      margin-inline: auto;
+      padding-inline: 20px;
+    }
+
+    /* ==========================================================================
+       Motion & Scroll-Driven Animations (Compositor-only, Reduced-motion safe)
+       ========================================================================== */
+    .scroll-meter {
+      position: fixed;
+      inset-block-start: 0;
+      inset-inline: 0;
+      height: 3px;
+      z-index: 60;
+      pointer-events: none;
+      background: linear-gradient(90deg, var(--brand), var(--gold));
+      transform-origin: start center;
+      transform: scaleX(0);
+      opacity: 0;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      @supports (animation-timeline: scroll()) {
+        @keyframes scroll-progress {
+          from { transform: scaleX(0); opacity: 0.9; }
+          to   { transform: scaleX(1); opacity: 1; }
+        }
+        .scroll-meter {
+          animation: scroll-progress auto linear both;
+          animation-timeline: scroll(root block);
+        }
+      }
+
+      @supports ((animation-timeline: view()) and (animation-range: entry)) {
+        @keyframes section-rise {
+          entry 0%   { opacity: 0.25; transform: translateY(20px); }
+          entry 100% { opacity: 1; transform: translateY(0); }
+        }
+        .reveal-section {
+          animation: section-rise auto cubic-bezier(0.2, 0.8, 0.2, 1) both;
+          animation-timeline: view(block);
+          animation-range: entry 0% entry 32%;
+        }
+      }
+
+      @keyframes radar-ping {
+        0%   { box-shadow: 0 0 0 0 rgba(194, 151, 65, 0.55); }
+        70%  { box-shadow: 0 0 0 8px rgba(194, 151, 65, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(194, 151, 65, 0); }
+      }
+      .pulse-dot {
+        animation: radar-ping 2.2s infinite;
+      }
+
+      @keyframes card-enter {
+        from { opacity: 0.35; transform: translateY(8px); }
+        to   { opacity: 1; transform: translateY(0); }
+      }
+      .animate-swap {
+        animation: card-enter 0.28s var(--ease);
+      }
+
+      ::view-transition-old(root),
+      ::view-transition-new(root) {
+        animation-duration: 0.22s;
+        animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+    }
+
+    /* ==========================================================================
+       Theme toggle icon branching (CSS-driven)
+       ========================================================================== */
+    .theme-btn .when-light { display: inline-flex; align-items: center; gap: 6px; }
+    .theme-btn .when-dark  { display: none; }
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-btn .when-light { display: none; }
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-btn .when-dark  { display: inline-flex; align-items: center; gap: 6px; }
+    @media (prefers-color-scheme: dark) {
+      :root:has(> head > meta[name="color-scheme"][content="light dark"]) .theme-btn .when-light { display: none; }
+      :root:has(> head > meta[name="color-scheme"][content="light dark"]) .theme-btn .when-dark  { display: inline-flex; align-items: center; gap: 6px; }
+    }
+
+    /* ==========================================================================
+       Header / Floating Glass Shell
+       ========================================================================== */
+    .site-header {
+      position: sticky;
+      inset-block-start: 12px;
+      z-index: 40;
+      padding-inline: 16px;
+      margin-block-start: 12px;
+    }
+
+    .nav-shell {
+      max-width: 1220px;
+      margin-inline: auto;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 8px 14px;
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 900;
+      font-size: 1.12rem;
+      letter-spacing: -0.02em;
+      padding-inline: 6px;
+      flex: none;
+    }
+
+    .brand-mark { width: 28px; height: 26px; color: var(--brand); flex: none; }
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) .brand-mark { color: #6ee7b7; }
+    @media (prefers-color-scheme: dark) {
+      :root:has(> head > meta[name="color-scheme"][content="light dark"]) .brand-mark { color: #6ee7b7; }
+    }
+    .brand-hub { color: var(--brand-ink); }
+
+    .nav-links {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      margin-inline-start: 10px;
+      margin-inline-end: auto;
+    }
+    .nav-links a {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--muted);
+      transition: color 0.16s var(--ease), background 0.16s var(--ease);
+    }
+    .nav-links a:hover { color: var(--ink); background: var(--soft); }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-inline-start: auto;
+    }
+
+    .chip-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 38px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--ink);
+      font-size: 0.88rem;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: background 0.16s var(--ease), border-color 0.16s var(--ease);
+    }
+    .chip-btn:hover { background: var(--soft); border-color: var(--line-strong); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 20px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      font-weight: 700;
+      font-size: 0.95rem;
+      transition: background 0.18s var(--ease), border-color 0.18s var(--ease), transform 0.16s var(--ease);
+      text-align: center;
+    }
+    .btn:active { transform: scale(0.985); }
+    .btn-sm { min-height: 38px; padding: 0 15px; border-radius: 999px; font-size: 0.88rem; }
+    .btn-primary {
+      background: linear-gradient(145deg, var(--brand-hi), var(--brand) 65%, var(--brand-strong));
+      color: var(--on-brand);
+      box-shadow: 0 6px 18px -4px color-mix(in srgb, var(--brand) 42%, transparent);
+    }
+    .btn-primary:hover { background: linear-gradient(145deg, #216755, var(--brand-hi) 70%, var(--brand)); }
+    .btn-secondary { background: var(--card); color: var(--ink); border-color: var(--line-strong); }
+    .btn-secondary:hover { background: var(--soft); }
+
+    .nav-signin, .nav-trial { display: none; white-space: nowrap; }
+    @media (max-width: 559px) {
+      .site-header { padding-inline: 10px; }
+      .nav-shell { gap: 8px; padding: 6px 10px; }
+      .theme-btn [data-i18n] { display: none; }
+      .theme-btn { padding-inline: 10px; }
+    }
+    @media (min-width: 560px) { .nav-trial { display: inline-flex; } }
+    @media (min-width: 900px) {
+      .nav-links { display: flex; }
+      .nav-actions { margin-inline-start: 0; }
+      .nav-signin { display: inline-flex; }
+    }
+
+    /* ==========================================================================
+       Hero — Architectural Command Canvas + Split View Switcher + SearchHome
+       ========================================================================== */
+    .hero {
+      padding-block: 36px 64px;
+      position: relative;
+      background-image:
+        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+      background-size: 48px 48px;
+      background-position: center top;
+      border-block-end: 1px solid var(--line);
+    }
+
+    .segment-rail {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .segment-switch {
+      display: inline-flex;
+      gap: 4px;
+      padding: 5px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--line-strong);
+      box-shadow: var(--shadow-card);
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .segment-switch::-webkit-scrollbar { display: none; }
+
+    .segment-switch button {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 800;
+      font-size: 0.88rem;
+      white-space: nowrap;
+      transition: background 0.18s var(--ease), color 0.18s var(--ease);
+    }
+    .segment-switch button[aria-pressed="true"] {
+      background: var(--brand);
+      color: var(--on-brand);
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--gold-soft);
+      border: 1px solid var(--gold-line);
+      color: var(--gold-ink);
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--gold);
+      flex: none;
+    }
+
+    .hero-layout {
+      display: grid;
+      gap: 32px;
+      align-items: start;
+    }
+
+    @media (min-width: 960px) {
+      .hero { padding-block: 44px 76px; }
+      .hero-layout {
+        grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.18fr);
+        gap: 40px;
+        align-items: center;
+      }
+    }
+
+    .hero h1 {
+      margin: 0 0 16px;
+      font-size: clamp(2rem, 3.85vw, 3.15rem);
+      font-weight: 900;
+      line-height: 1.14;
+      letter-spacing: -0.025em;
+    }
+
+    .hero-lead {
+      margin: 0 0 24px;
+      font-size: clamp(1rem, 1.25vw, 1.12rem);
+      color: var(--muted);
+      max-width: 52ch;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .hero-proof {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      padding-top: 18px;
+      border-block-start: 1px solid var(--line);
+    }
+
+    .proof-stat strong {
+      display: block;
+      font-size: 1.02rem;
+      font-weight: 900;
+      color: var(--ink);
+    }
+    .proof-stat span {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    /* ==========================================================================
+       Interactive SearchHome Command Stage (Proactive Insights & 1-Tap CTAs)
+       ========================================================================== */
+    .command-board {
+      background: var(--card);
+      border: 1px solid var(--line-strong);
+      border-radius: 24px;
+      box-shadow: var(--shadow-lift);
+      overflow: hidden;
+    }
+
+    .cb-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 18px;
+      background: var(--soft);
+      border-block-end: 1px solid var(--line);
+    }
+
+    .cb-greeting {
+      display: grid;
+      gap: 2px;
+    }
+    .cb-greeting small { font-size: 0.78rem; color: var(--muted); font-weight: 700; }
+    .cb-greeting strong { font-size: 1rem; font-weight: 900; }
+
+    .cb-counter {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      color: var(--brand-ink);
+      border: 1px solid var(--brand-line);
+      font-size: 0.8rem;
+      font-weight: 800;
+    }
+
+    .cb-body {
+      padding: 16px 18px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .priority-card {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+      background: var(--bg);
+      display: grid;
+      gap: 10px;
+      transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+    }
+
+    .priority-card.urgent {
+      border-inline-start: 4px solid var(--bad);
+    }
+    .priority-card.medium {
+      border-inline-start: 4px solid var(--gold);
+    }
+    .priority-card.resolved {
+      border-inline-start: 4px solid var(--ok);
+      background: color-mix(in srgb, var(--ok-soft) 45%, var(--card));
+    }
+
+    .prio-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .prio-title {
+      font-weight: 800;
+      font-size: 0.96rem;
+    }
+
+    .prio-chip {
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+    .prio-chip.urgent { background: var(--bad-soft); color: var(--bad); }
+    .prio-chip.medium { background: var(--gold-soft); color: var(--gold-ink); }
+    .prio-chip.ok     { background: var(--ok-soft); color: var(--ok); }
+
+    .prio-why {
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .prio-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .cta-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line-strong);
+      background: var(--card);
+      color: var(--ink);
+      font-size: 0.82rem;
+      font-weight: 800;
+      transition: background 0.16s var(--ease), border-color 0.16s var(--ease), color 0.16s var(--ease);
+    }
+    .cta-chip:hover {
+      background: var(--brand-soft);
+      border-color: var(--brand-line);
+      color: var(--brand-ink);
+    }
+    .cta-chip.primary-act {
+      background: var(--brand);
+      color: var(--on-brand);
+      border-color: var(--brand);
+    }
+    .cta-chip.primary-act:hover { background: var(--brand-hi); }
+
+    /* Interactive Smart Search inside SearchHome */
+    .smart-search-dock {
+      border-block-start: 1px solid var(--line);
+      background: var(--soft);
+      padding: 14px 18px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .ss-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .ss-prompts {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .ss-prompts::-webkit-scrollbar { display: none; }
+
+    .ss-prompt {
+      flex: none;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--line-strong);
+      background: var(--card);
+      color: var(--ink);
+      font-size: 0.8rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .ss-prompt[aria-pressed="true"] {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .ss-answer {
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      font-size: 0.86rem;
+      display: grid;
+      gap: 4px;
+    }
+    .ss-answer strong { color: var(--brand-ink); }
+
+    /* ==========================================================================
+       Section 2 — Owner Governance Simulator (Live Role Visibility Matrix)
+       ========================================================================== */
+    .section { padding-block: 68px; }
+    .section-head { max-width: 68ch; margin-bottom: 30px; }
+    .section-head h2 {
+      margin: 0 0 10px;
+      font-size: clamp(1.55rem, 2.75vw, 2.3rem);
+      font-weight: 900;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+    .section-head p { margin: 0; color: var(--muted); font-size: 1.02rem; }
+
+    .gov-shell {
+      display: grid;
+      gap: 22px;
+    }
+    @media (min-width: 900px) {
+      .gov-shell { grid-template-columns: 0.92fr 1.2fr; align-items: start; }
+    }
+
+    .gov-controls {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: grid;
+      gap: 12px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .gov-toggle {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 13px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      cursor: pointer;
+    }
+    .gov-toggle:hover { border-color: var(--line-strong); }
+
+    .gov-toggle-text strong { display: block; font-size: 0.93rem; font-weight: 800; }
+    .gov-toggle-text span   { display: block; font-size: 0.83rem; color: var(--muted); line-height: 1.45; margin-top: 2px; }
+
+    .switch-ui {
+      width: 46px;
+      height: 26px;
+      border-radius: 999px;
+      background: var(--line-strong);
+      position: relative;
+      flex: none;
+      margin-top: 2px;
+      border: 0;
+      transition: background 0.18s var(--ease);
+    }
+    .switch-ui::after {
+      content: "";
+      position: absolute;
+      inset-block-start: 3px;
+      inset-inline-start: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      transition: transform 0.18s var(--ease);
+    }
+    .switch-ui[aria-checked="true"] { background: var(--brand); }
+    .switch-ui[aria-checked="true"]::after { transform: translateX(20px); }
+    [dir="rtl"] .switch-ui[aria-checked="true"]::after { transform: translateX(-20px); }
+
+    .gov-preview {
+      display: grid;
+      gap: 14px;
+    }
+    @media (min-width: 620px) {
+      .gov-preview { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    .role-view {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 18px;
+      display: grid;
+      gap: 12px;
+      align-content: start;
+      box-shadow: var(--shadow-card);
+    }
+    .role-view.owner-col { border-top: 4px solid var(--gold); }
+    .role-view.broker-col { border-top: 4px solid var(--brand); }
+    .role-view.entry-col { border-top: 4px solid var(--accent); }
+
+    .role-view h3 { margin: 0; font-size: 1rem; font-weight: 900; }
+    .perm-row {
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--soft);
+      font-size: 0.83rem;
+      display: grid;
+      gap: 2px;
+    }
+    .perm-row small { color: var(--muted); font-weight: 700; }
+    .perm-row strong { font-weight: 800; }
+    .perm-row.locked { background: var(--gold-soft); color: var(--gold-ink); }
+    .perm-row.blocked { background: var(--bad-soft); color: var(--bad); }
+    .perm-row.open { background: var(--ok-soft); color: var(--brand-ink); }
+
+    /* ==========================================================================
+       Section 3 — Deep Emerald Capabilities Showcase (Zero Jargon, Live Calc)
+       ========================================================================== */
+    .observatory {
+      color-scheme: dark;
+      background:
+        radial-gradient(920px 440px at 88% 0%, rgba(194, 151, 65, 0.13), transparent 60%),
+        linear-gradient(160deg, #071d18 0%, #0a1728 100%);
+      color: #f8fafc;
+      padding-block: 76px;
+      border-block: 1px solid #1d3c34;
+    }
+    .observatory .section-head p { color: #b4c8c1; }
+
+    .obs-shell { display: grid; gap: 22px; }
+    @media (min-width: 920px) {
+      .obs-shell { grid-template-columns: 315px minmax(0, 1fr); align-items: start; }
+    }
+
+    .obs-tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 4px;
+    }
+    .obs-tabs::-webkit-scrollbar { display: none; }
+    @media (min-width: 920px) { .obs-tabs { flex-direction: column; overflow: visible; } }
+
+    .obs-tabs [role="tab"] {
+      position: relative;
+      flex: none;
+      text-align: start;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.03);
+      color: #a9bdb7;
+      font-weight: 700;
+      font-size: 0.93rem;
+      white-space: nowrap;
+      transition: background 0.16s var(--ease), color 0.16s var(--ease), border-color 0.16s var(--ease);
+    }
+    .obs-tabs [role="tab"]:hover { background: rgba(255, 255, 255, 0.07); color: #ffffff; }
+    .obs-tabs [role="tab"][aria-selected="true"] {
+      background: rgba(110, 231, 183, 0.12);
+      border-color: rgba(110, 231, 183, 0.45);
+      color: #ffffff;
+    }
+    .obs-tabs [role="tab"][aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset-inline-start: 0;
+      inset-block: 10px;
+      border-inline-start: 3px solid #c29741;
+    }
+
+    .obs-panels { display: grid; }
+    .obs-panels > [role="tabpanel"] { grid-area: 1 / 1; }
+
+    .obs-card {
+      background: #0d1b2c;
+      border: 1px solid #223b56;
+      border-radius: 20px;
+      padding: 24px;
+      display: grid;
+      gap: 20px;
+    }
+
+    .obs-card-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      border-block-end: 1px solid #1f334b;
+      padding-bottom: 14px;
+    }
+    .obs-card-top h3 { margin: 0; font-size: 1.24rem; font-weight: 800; color: #ffffff; }
+    .obs-metric { font-size: 0.86rem; font-weight: 700; color: #e8c474; }
+
+    .obs-features { display: grid; gap: 12px; }
+    @media (min-width: 640px) { .obs-features { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    .obs-tile {
+      padding: 14px;
+      border-radius: 14px;
+      background: #12243a;
+      border: 1px solid #243b57;
+    }
+    .obs-tile strong { display: block; margin-bottom: 4px; font-size: 0.94rem; color: #6ee7b7; }
+    .obs-tile span   { display: block; font-size: 0.88rem; color: #c7d6e6; line-height: 1.5; }
+
+    .obs-mock {
+      background: #08121e;
+      border: 1px solid #213750;
+      border-radius: 14px;
+      padding: 16px;
+      display: grid;
+      gap: 10px;
+    }
+    .obs-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 0.88rem;
+    }
+
+    .pill-ok   { padding: 2px 9px; border-radius: 999px; background: rgba(16, 185, 129, 0.16); color: #6ee7b7; font-weight: 700; font-size: 0.8rem; }
+    .pill-gold { padding: 2px 9px; border-radius: 999px; background: rgba(194, 151, 65, 0.18); color: #e8c474; font-weight: 700; font-size: 0.8rem; }
+
+    .calc-toggle {
+      display: inline-flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .calc-toggle button {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid #2d4c6e;
+      background: transparent;
+      color: #c7d6e6;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+    .calc-toggle button[aria-pressed="true"] {
+      background: #10b981;
+      border-color: #10b981;
+      color: #06260f;
+    }
+
+    /* ==========================================================================
+       Section 4 — Pricing (Split-Guided Tiers + Estimator)
+       ========================================================================== */
+    .pricing-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding: 16px 20px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .billing-switch {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      background: var(--soft);
+      border-radius: 12px;
+      border: 1px solid var(--line);
+    }
+    .billing-switch button {
+      padding: 7px 14px;
+      border-radius: 9px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.88rem;
+    }
+    .billing-switch button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: var(--shadow-card); }
+
+    .estimator {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      flex: 1 1 320px;
+      justify-content: flex-end;
+    }
+    .estimator label { font-size: 0.9rem; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    .estimator input[type="range"] { width: min(210px, 46vw); cursor: pointer; }
+    .est-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      color: var(--brand-ink);
+      border: 1px solid var(--brand-line);
+      font-size: 0.86rem;
+      font-weight: 800;
+    }
+
+    .plans-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); }
+    .plan-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: grid;
+      gap: 12px;
+      align-content: start;
+      box-shadow: var(--shadow-card);
+    }
+    .plan-card.recommended { border: 2px solid var(--brand); box-shadow: var(--shadow-lift); }
+    .plan-card.matched { border-color: var(--gold); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 28%, transparent), var(--shadow-card); }
+    .plan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .plan-name { font-size: 1.12rem; font-weight: 900; }
+    .plan-price { font-size: 1.75rem; font-weight: 900; line-height: 1.1; }
+    .plan-sub { font-size: 0.84rem; color: var(--muted); font-weight: 600; }
+    .plan-list { margin: 4px 0 8px; padding: 0; list-style: none; display: grid; gap: 7px; font-size: 0.89rem; }
+    .plan-list li { display: flex; align-items: center; gap: 7px; }
+    .plan-list svg { width: 16px; height: 16px; color: var(--brand-ink); flex: none; }
+
+    /* ==========================================================================
+       Section 5 — Demo Request Form
+       ========================================================================== */
+    .demo-box {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: var(--shadow-lift);
+      display: grid;
+      gap: 28px;
+    }
+    @media (min-width: 860px) { .demo-box { grid-template-columns: 1fr 1.05fr; padding: 36px; align-items: start; } }
+
+    .size-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+    .size-chip {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--line-strong);
+      background: var(--soft);
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 0.88rem;
+    }
+    .size-chip[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+
+    .form-grid { display: grid; gap: 14px; }
+    .field-row { display: grid; gap: 14px; }
+    @media (min-width: 560px) { .field-row { grid-template-columns: 1fr 1fr; } }
+    .field { display: grid; gap: 5px; }
+    .field label { font-weight: 700; font-size: 0.9rem; }
+    .hint { font-size: 0.82rem; color: var(--muted); }
+    .field input {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--line-strong);
+      background: var(--field);
+      color: var(--ink);
+    }
+    .field input:is(:user-invalid, .user-invalid-fallback) { border-color: var(--bad); background: color-mix(in srgb, var(--bad-soft) 55%, var(--field)); }
+    .field input:is(:user-valid, .user-valid-fallback) { border-color: var(--ok); }
+    .error-msg { display: none; color: var(--bad); font-size: 0.84rem; font-weight: 700; }
+    .field input:is(:user-invalid, .user-invalid-fallback) + .error-msg { display: block; }
+
+    .demo-confirm {
+      padding: 20px;
+      border-radius: 16px;
+      background: var(--ok-soft);
+      border: 1px solid var(--brand-line);
+      color: var(--brand-ink);
+      display: grid;
+      gap: 6px;
+    }
+
+    .footer { border-block-start: 1px solid var(--line); padding-block: 28px 40px; color: var(--muted); font-size: 0.9rem; }
+    .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 18px; font-weight: 600; }
+    .footer-links a:hover { color: var(--brand-ink); }
+  </style>
+</head>
+<body>
+  <div class="scroll-meter" aria-hidden="true"></div>
+
+  <!-- Floating Nav -->
+  <header class="site-header">
+    <nav class="nav-shell" aria-label="Main navigation">
+      <a href="#top" class="brand">
+        <svg class="brand-mark" viewBox="0 15 154 140" aria-hidden="true" focusable="false">
+          <polygon points="10,20 32,55 32,150 10,150" fill="currentColor"/>
+          <polygon points="38,95 60,70 60,150 38,150" fill="currentColor"/>
+          <polygon points="66,62 88,35 88,150 66,150" fill="#C29741"/>
+          <polygon points="94,70 116,95 116,150 94,150" fill="currentColor"/>
+          <polygon points="122,55 144,20 144,150 122,150" fill="currentColor"/>
+        </svg>
+        <span>Wehdat<span class="brand-hub">Hub</span></span>
+      </a>
+
+      <div class="nav-links">
+        <a href="#top" data-i18n="nav_home">Command Home</a>
+        <a href="#governance" data-i18n="nav_gov">Owner Control</a>
+        <a href="#capabilities" data-i18n="nav_caps">Capabilities</a>
+        <a href="#pricing" data-i18n="nav_pricing">Pricing</a>
+      </div>
+
+      <div class="nav-actions">
+        <button type="button" id="langToggle" class="chip-btn" aria-label="Switch language">العربية</button>
+        <button type="button" id="themeToggle" class="chip-btn theme-btn" aria-label="Toggle color theme">
+          <span class="when-light">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>
+            <span data-i18n="theme_dark">Dark</span>
+          </span>
+          <span class="when-dark">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+            <span data-i18n="theme_light">Light</span>
+          </span>
+        </button>
+        <a href="#try" class="chip-btn nav-signin" data-i18n="nav_signin">Sign in</a>
+        <a href="#pricing" class="btn btn-sm btn-primary nav-trial" data-i18n="nav_trial">Start free</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="top">
+    <!-- Hero Section with Live Segment Switcher + SearchHome Command Board -->
+    <section class="hero">
+      <div class="container">
+        <div class="segment-rail">
+          <div class="segment-switch" role="group" aria-label="Choose your team size perspective">
+            <button type="button" id="segOwnerBtn" data-seg="owner" aria-pressed="true" data-i18n="seg_owner">
+              Office &amp; Agency Owners (15+ seats)
+            </button>
+            <button type="button" id="segSoloBtn" data-seg="solo" aria-pressed="false" data-i18n="seg_solo">
+              Solo Brokers &amp; Small Teams (1–14)
+            </button>
+          </div>
+
+          <div class="live-pill">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span id="liveRailText">Proactive briefings · Web, Mobile App &amp; Telegram</span>
+          </div>
+        </div>
+
+        <div class="hero-layout">
+          <!-- Left Copy Column (adapts live between 15+ Owner and Solo/Team) -->
+          <div id="heroCopy">
+            <h1 id="heroH1">See what needs your decision today. Control every unit, lead, and pound.</h1>
+            <p class="hero-lead" id="heroLead">
+              Stop chasing brokers on WhatsApp to ask who called yesterday’s leads. WehdatHub opens with ranked urgent decisions, per-broker delays, one-tap reassign, and locked owner numbers—all from one place.
+            </p>
+            <div class="hero-actions">
+              <a href="#try" class="btn btn-primary" id="heroPrimaryCta">Book a 15+ seat guided pilot</a>
+              <a href="#governance" class="btn btn-secondary" id="heroSecondaryCta">Test owner privacy controls</a>
+            </div>
+            <div class="hero-proof">
+              <div class="proof-stat">
+                <strong id="st1H">1-Tap Actions</strong>
+                <span id="st1P">Reassign or nudge directly from Home</span>
+              </div>
+              <div class="proof-stat">
+                <strong id="st2H">Zero Leaks</strong>
+                <span id="st2P">Owner phones masked until approved</span>
+              </div>
+              <div class="proof-stat">
+                <strong id="st3H">09:00 &amp; 19:00</strong>
+                <span id="st3P">Cairo morning &amp; closing digests</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Interactive Command Board (Live SearchHome Simulator) -->
+          <div class="command-board" aria-label="Interactive Smart SearchHome preview">
+            <div class="cb-head">
+              <div class="cb-greeting">
+                <small id="cbMeta">SearchHome · Cairo Morning Brief</small>
+                <strong id="cbTitle">Agency Owner Command View</strong>
+              </div>
+              <span class="cb-counter num" id="cbBadge">3 decisions need you</span>
+            </div>
+
+            <div class="cb-body" id="cbCards"></div>
+
+            <div class="smart-search-dock">
+              <div class="ss-label">
+                <span id="ssLabelText">Smart Search — type or speak in Arabic or English:</span>
+                <span class="num" id="ssModeHint" style="color:var(--brand-ink);">Instant + AI ready</span>
+              </div>
+              <div class="ss-prompts" id="ssPrompts"></div>
+              <div class="ss-answer" id="ssAnswer"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2 — Owner Governance Simulator -->
+    <section class="section reveal-section" id="governance">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="gov_h2">Full owner visibility. Granular privacy per role.</h2>
+          <p data-i18n="gov_p">Toggle your real agency rules below to preview what the Owner, Field Brokers, and Data Entry actually see—nothing leaks outside its box.</p>
+        </div>
+
+        <div class="gov-shell">
+          <div class="gov-controls">
+            <div class="gov-toggle" data-switch="maskOwners">
+              <div class="gov-toggle-text">
+                <strong data-i18n="sw1_t">Hide owner numbers &amp; unit addresses</strong>
+                <span data-i18n="sw1_d">Only the unit’s broker and managers see private details unless an access request is approved.</span>
+              </div>
+              <button type="button" role="switch" class="switch-ui" id="swMask" aria-checked="true" aria-label="Hide owner numbers and unit addresses"></button>
+            </div>
+
+            <div class="gov-toggle" data-switch="lockBrokerEdits">
+              <div class="gov-toggle-text">
+                <strong data-i18n="sw2_t">Lock unit editing for brokers</strong>
+                <span data-i18n="sw2_d">Turn units read-only for sales brokers while Data Entry and managers keep updating sheets.</span>
+              </div>
+              <button type="button" role="switch" class="switch-ui" id="swEditLock" aria-checked="false" aria-label="Lock unit editing for brokers"></button>
+            </div>
+
+            <div class="gov-toggle" data-switch="personalLeads">
+              <div class="gov-toggle-text">
+                <strong data-i18n="sw3_t">Restrict brokers to their own leads</strong>
+                <span data-i18n="sw3_d">Hide colleagues’ lead lists completely instead of shared read-only visibility.</span>
+              </div>
+              <button type="button" role="switch" class="switch-ui" id="swLeadPrivate" aria-checked="true" aria-label="Restrict brokers to their own leads"></button>
+            </div>
+          </div>
+
+          <div class="gov-preview" id="govPreview"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3 — Deep Emerald Observatory (Owner + SearchHome + Catalogues + Finance) -->
+    <section class="observatory" id="capabilities">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="obs_h2">Smart briefings, instant search, and full financial clarity.</h2>
+          <p data-i18n="obs_p">Every daily bottleneck—from delayed lead response to developer installments and commission splits—lives inside one connected flow.</p>
+        </div>
+
+        <div class="obs-shell">
+          <div class="obs-tabs" role="tablist" focusgroup="tablist nomemory" aria-label="Core WehdatHub capabilities">
+            <button type="button" role="tab" id="obs-tab-1" aria-selected="true" focusgroupstart data-i18n="obs_t1">Smart Home &amp; Proactive CTAs</button>
+            <button type="button" role="tab" id="obs-tab-2" aria-selected="false" data-i18n="obs_t2">Natural Arabic &amp; English Search</button>
+            <button type="button" role="tab" id="obs-tab-3" aria-selected="false" data-i18n="obs_t3">Owner Dashboard &amp; Accountability</button>
+            <button type="button" role="tab" id="obs-tab-4" aria-selected="false" data-i18n="obs_t4">Catalogues, Links &amp; Payment PDFs</button>
+            <button type="button" role="tab" id="obs-tab-5" aria-selected="false" data-i18n="obs_t5">Leases, Splits &amp; Commissions</button>
+          </div>
+
+          <div class="obs-panels">
+            <!-- Tab 1 -->
+            <div role="tabpanel" id="obs-panel-1" aria-labelledby="obs-tab-1" tabindex="0">
+              <div class="obs-card">
+                <div class="obs-card-top">
+                  <h3 data-i18n="o1_h">SearchHome tells you what matters before you ask</h3>
+                  <span class="obs-metric" data-i18n="o1_m">Role-ranked priorities · 1-tap actions</span>
+                </div>
+                <div class="obs-features">
+                  <div class="obs-tile">
+                    <strong data-i18n="o1_f1_t">Delayed Lead Radar</strong>
+                    <span data-i18n="o1_f1_d">Flags unassigned leads, leads waiting over 1 hour, and buyers untouched for 24h broken down per broker.</span>
+                  </div>
+                  <div class="obs-tile">
+                    <strong data-i18n="o1_f2_t">Smart Broker Recommendation</strong>
+                    <span data-i18n="o1_f2_d">Suggests the lightest-loaded active broker so managers reassign stale leads in a single tap.</span>
+                  </div>
+                  <div class="obs-tile">
+                    <strong data-i18n="o1_f3_t">Hot Buyer &amp; Lease Signals</strong>
+                    <span data-i18n="o1_f3_d">Surfaces clients opening shared links repeatedly, expiring leases, and pending commission milestones.</span>
+                  </div>
+                </div>
+                <div class="obs-mock">
+                  <div class="obs-row"><span data-i18n="o1_r1">Action Ready: 4 leads waiting &gt; 1h (Tarek 3 · Nadia 1)</span><span class="pill-gold" data-i18n="o1_b1">→ Assign / Nudge</span></div>
+                  <div class="obs-row"><span data-i18n="o1_r2">Engagement: Omar S. opened Villa ZK-14 link 3× in 48h</span><span class="pill-ok" data-i18n="o1_b2">Call Recommended</span></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab 2 -->
+            <div role="tabpanel" id="obs-panel-2" aria-labelledby="obs-tab-2" hidden="until-found">
+              <div class="obs-card">
+                <div class="obs-card-top">
+                  <h3 data-i18n="o2_h">Speak or type like the Egyptian market—get instant proof</h3>
+                  <span class="obs-metric" data-i18n="o2_m">Web · Native Mobile App · Telegram</span>
+                </div>
+                <div class="obs-features">
+                  <div class="obs-tile">
+                    <strong data-i18n="o2_f1_t">Clear Interpretation Header</strong>
+                    <span data-i18n="o2_f1_d">Always shows exactly what filters were applied—area, beds, budget, finishing—with one tap to widen with AI.</span>
+                  </div>
+                  <div class="obs-tile">
+                    <strong data-i18n="o2_f2_t">More Than Just Units</strong>
+                    <span data-i18n="o2_f2_d">Managers can query leads by broker, deals by month, saved client searches, and compound medians per m².</span>
+                  </div>
+                  <div class="obs-tile">
+                    <strong data-i18n="o2_f3_t">Voice-to-Card Intake</strong>
+                    <span data-i18n="o2_f3_d">Record one voice note from a site visit and get a coded card matched immediately against saved client requests.</span>
+                  </div>
+                </div>
+                <div class="obs-mock">
+                  <div class="obs-row"><span data-i18n="o2_r1">Understood: Apartment · New Cairo · 3 Beds · Under 9M EGP</span><span class="pill-ok" data-i18n="o2_b1">14 Units · 3 Matches</span></div>
+                  <div class="obs-row"><span data-i18n="o2_r2">Compound Median Insight: Mivida 62,400 EGP/m² (your inventory)</span><span class="pill-gold" data-i18n="o2_b2">Instant Benchmark</span></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab 3 -->
+            <div role="tabpanel" id="obs-panel-3" aria-labelledby="obs-tab-3" hidden="until-found">
+              <div class="obs-card">
+                <div class="obs-card-top">
+                  <h3 data-i18n="o3_h">Owner Governance, Response Speed &amp; Audited Security</h3>
+                  <span class="obs-metric" data-i18n="o3_m">Built for 15–100+ seat brokerages</span>
+                </div>
+                <div class="obs-features">
+                  <div class="obs-tile">
+                    <strong data-i18n="o3_f1_t">Response-Time Medians</strong>
+                    <span data-i18n="o3_f1_d">Measures exact minutes from lead arrival to first contact alongside deals, viewings, and unit additions.</span>
+                  </div>
+                  <div class="obs-tile">
+                    <strong data-i18n="o3_f2_t">Audited Exports &amp; Access</strong>
+                    <span data-i18n="o3_f2_d">Every private-unit reveal request and Excel export is permanently logged in an append-only audit trail.</span>
+                  </div>
+                  <div class="obs-tile">
+                    <strong data-i18n="o3_f3_t">Working-Hour Lead Rules</strong>
+                    <span data-i18n="o3_f3_d">Automatically routes leads by Cairo business hours and rotates idle leads back to active team members.</span>
+                  </div>
+                </div>
+                <div class="obs-mock">
+                  <div class="obs-row"><span data-i18n="o3_r1">Leaderboard: Karim H. · 4 Deals · 11m median first reply</span><span class="pill-ok">Rank #1</span></div>
+                  <div class="obs-row"><span data-i18n="o3_r2">Security Log: Broker Rami requested NH-A42 owner details → Approved</span><span class="pill-gold">Audited</span></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab 4 -->
+            <div role="tabpanel" id="obs-panel-4" aria-labelledby="obs-tab-4" hidden="until-found">
+              <div class="obs-card">
+                <div class="obs-card-top">
+                  <h3 data-i18n="o4_h">Developer Catalogues, Unit Payment PDFs &amp; Compare Links</h3>
+                  <span class="obs-metric" data-i18n="o4_m">Multi-tab Excel import · Client-safe sharing</span>
+                </div>
+                <div class="obs-features">
+                  <div class="obs-tile">
+                    <strong data-i18n="o4_f1_t">Unit Pages &amp; Schedule PDF</strong>
+                    <span data-i18n="o4_f1_d">Each unit with payment plans offers a live installment breakdown and a branded client-safe Schedule PDF.</span>
+                  </div>
+                  <div class="obs-tile">
+                    <strong data-i18n="o4_f2_t">Side-by-Side Compare Links</strong>
+                    <span data-i18n="o4_f2_d">Bundle 2 or 3 active units into one clean link comparing price, price/m², first payment plan, and delivery.</span>
+                  </div>
+                  <div class="obs-tile">
+                    <strong data-i18n="o4_f3_t">Watermarked Ad Branding</strong>
+                    <span data-i18n="o4_f3_d">Stamp unit photos with your logo and prepare ready bilingual copy for social channels and portals.</span>
+                  </div>
+                </div>
+                <div class="obs-mock">
+                  <div class="obs-row">
+                    <div>
+                      <strong id="calcPlanLabel" style="display:block; color:#ffffff;">NH-A42 · 8,500,000 EGP · Interactive Payment Plan Preview</strong>
+                      <span class="num" id="calcPlanNumbers" style="color:#6ee7b7; font-size:0.84rem;">10% Down (850,000 EGP) · 32 Quarterly Installments: 239,063 EGP</span>
+                    </div>
+                    <div class="calc-toggle" role="group" aria-label="Payment term preview">
+                      <button type="button" data-years="8" aria-pressed="true">8 Years</button>
+                      <button type="button" data-years="6" aria-pressed="false">6 Years</button>
+                    </div>
+                  </div>
+                  <div class="obs-row"><span data-i18n="o4_r2">Compare Link /compare/k8r2 · 2 units · Arabic &amp; English toggle</span><span class="pill-ok" data-i18n="o4_b2">Client-Safe · No Internal Notes</span></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab 5 -->
+            <div role="tabpanel" id="obs-panel-5" aria-labelledby="obs-tab-5" hidden="until-found">
+              <div class="obs-card">
+                <div class="obs-card-top">
+                  <h3 data-i18n="o5_h">Ad Cost vs. Closed Deals, Leases &amp; Commission Stages</h3>
+                  <span class="obs-metric" data-i18n="o5_m">Whole-EGP Splits · EGP / USD / EUR</span>
+                </div>
+                <div class="obs-features">
+                  <div class="obs-tile">
+                    <strong data-i18n="o5_f1_t">Channel ROI &amp; Win/Loss</strong>
+                    <span data-i18n="o5_f1_d">Compare Cost-per-Lead and Cost-per-Deal across Meta, Portals, and Cold Calls alongside structured loss reasons.</span>
+                  </div>
+                  <div class="obs-tile">
+                    <strong data-i18n="o5_f2_t">Broker &amp; External Splits</strong>
+                    <span data-i18n="o5_f2_d">Settle whole-EGP commission splits cleanly while tracking developer payouts from expected to paid.</span>
+                  </div>
+                  <div class="obs-tile">
+                    <strong data-i18n="o5_f3_t">Rental Lease Renewals</strong>
+                    <span data-i18n="o5_f3_d">Track annual escalation rates and surface leases ending within 90 days right on Today and SearchHome.</span>
+                  </div>
+                </div>
+                <div class="obs-mock">
+                  <div class="obs-row"><span data-i18n="o5_r1">Deal D-0048 · Karim H. 123,250 EGP · Co-Broke 89,250 EGP</span><span class="pill-ok">Settled</span></div>
+                  <div class="obs-row"><span data-i18n="o5_r2">Lease ZK-08 · Renewal due in 45 days (+10% annual escalation)</span><span class="pill-gold">Home Reminder</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4 — Pricing & Seat Estimator -->
+    <section class="section reveal-section" id="pricing">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="price_h2">Clear EGP plans built for solo agents through 100-seat offices.</h2>
+          <p data-i18n="price_p">Pick Solo or Team to start immediately, or choose Office and Agency for 15+ seat governance and a guided team rollout.</p>
+        </div>
+
+        <div class="pricing-controls">
+          <div class="billing-switch" role="group" aria-label="Billing cycle">
+            <button type="button" data-cycle="1" aria-pressed="true" data-i18n="bill_1">Monthly</button>
+            <button type="button" data-cycle="6" aria-pressed="false" data-i18n="bill_6">6 Months (-10%)</button>
+            <button type="button" data-cycle="12" aria-pressed="false" data-i18n="bill_12">Annual (2 mos free)</button>
+          </div>
+
+          <div class="estimator">
+            <label for="seatSlider">
+              <span data-i18n="est_label">Your team size:</span>
+              <input type="range" id="seatSlider" min="1" max="40" value="15">
+              <strong class="num" id="seatCount">15</strong>
+            </label>
+            <span class="est-pill" id="estResult">Best fit: Office · ~119 EGP/seat/mo</span>
+          </div>
+        </div>
+
+        <div class="plans-grid">
+          <article class="plan-card" data-plan="free">
+            <div class="plan-head"><span class="plan-name" data-i18n="p_free">Free</span><span class="cb-counter" data-i18n="p_free_tag">0 EGP</span></div>
+            <div class="plan-price num"><span class="p-val" data-m="0" data-s6="0" data-a12="0">0</span> <small data-i18n="egp">EGP</small></div>
+            <div class="plan-sub" data-i18n="p_free_sub">1 seat · 50 units · 80 AI credits/mo</div>
+            <ul class="plan-list">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 5 5 9-10"/></svg><span data-i18n="pf_1">Web, App &amp; Telegram included</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 5 5 9-10"/></svg><span data-i18n="pf_2">Voice &amp; text unit cards</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 5 5 9-10"/></svg><span data-i18n="pf_3">Client share links</span></li>
+            </ul>
+            <a href="#try" class="btn btn-secondary" data-i18n="btn_start_free">Start free</a>
+          </article>
+
+          <article class="plan-card" data-plan="solo">
+            <div class="plan-head"><span class="plan-name">Solo</span></div>
+            <div class="plan-price num"><span class="p-val" data-m="199" data-s6="1075" data-a12="1990">199</span> <small class="p-unit" data-i18n="egp_mo">EGP/mo</small></div>
+            <div class="plan-sub" data-i18n="p_solo_sub">1 seat · 1,000 units · 400 AI credits/mo</div>
+            <ul class="plan-list">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 5 5 9-10"/></svg><span data-i18n="ps_1">Private units &amp; owner tracking</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 5 5 9-10"/></svg><span data-i18n="ps_2">Auto buyer matches &amp; alerts</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 5 5 9-10"/></svg><span data-i18n="ps_3">Payment schedule PDFs</span></li>
+            </ul>
+            <a href="#try" class="btn btn-secondary" data-i18n="btn_trial">Start 14-day trial</a>
+          </article>
+
+          <article class="plan-card" data-plan="team">
+            <div class="plan-head"><span class="plan-name">Team</span></div>
+            <div class="plan-price num"><span class="p-val" data-m="599" data-s6="3235" data-a12="5990">599</span> <small class="p-unit" data-i18n="egp_mo">EGP/mo</small></div>
+            <div class="plan-sub" data-i18n="p_team_sub">5 seats (~120 EGP/seat) · 5,000 units · 2,000 credits</div>
+            <ul class="plan-list">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 5 5 9-10"/></svg><span data-i18n="pt_1">Shared office pool &amp; VIP locks</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 5 5 9-10"/></svg><span data-i18n="pt_2">Deals, leases &amp; Win/Loss insights</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 5 5 9-10"/></svg><span data-i18n="pt_3">60-tab Excel &amp; chat imports</span></li>
+            </ul>
+            <a href="#try" class="btn btn-secondary" data-i18n="btn_trial">Start 14-day trial</a>
+          </article>
+
+          <article class="plan-card recommended matched" data-plan="office">
+            <div class="plan-head"><span class="plan-name">Office</span><span class="prio-chip medium" data-i18n="p_rec_owner">15+ Standard</span></div>
+            <div class="plan-price num"><span class="p-val" data-m="1790" data-s6="9666" data-a12="17900">1,790</span> <small class="p-unit" data-i18n="egp_mo">EGP/mo</small></div>
+            <div class="plan-sub" data-i18n="p_office_sub">15 seats (~119 EGP/seat) · Unlimited units · 6,000 credits</div>
+            <ul class="plan-list">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 5 5 9-10"/></svg><span data-i18n="po_1">Owner governance &amp; audit trail</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 5 5 9-10"/></svg><span data-i18n="po_2">Team Lead &amp; isolated Data Entry</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 5 5 9-10"/></svg><span data-i18n="po_3">CPL, Sources &amp; developer commissions</span></li>
+            </ul>
+            <a href="#try" class="btn btn-primary" data-i18n="btn_demo_sm">Book guided pilot</a>
+          </article>
+
+          <article class="plan-card" data-plan="agency">
+            <div class="plan-head"><span class="plan-name">Agency</span></div>
+            <div class="plan-price num"><span class="p-val" data-m="2990" data-s6="16146" data-a12="29900">2,990</span> <small class="p-unit" data-i18n="egp_mo">EGP/mo</small></div>
+            <div class="plan-sub" data-i18n="p_agency_sub">25 seats · Unlimited units · 10,000 credits</div>
+            <ul class="plan-list">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 5 5 9-10"/></svg><span data-i18n="pa_1">Multi-team structured hierarchy</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 5 5 9-10"/></svg><span data-i18n="pa_2">50+ seat Enterprise custom pools</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 5 5 9-10"/></svg><span data-i18n="pa_3">Dedicated onboarding &amp; migration</span></li>
+            </ul>
+            <a href="#try" class="btn btn-secondary" data-i18n="btn_demo_sm">Book guided pilot</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5 — Guided Demo Request -->
+    <section class="section" id="try">
+      <div class="container">
+        <div class="demo-box">
+          <div>
+            <div class="live-pill" style="margin-bottom:14px;">
+              <span class="pulse-dot" aria-hidden="true"></span>
+              <span data-i18n="try_tag">For offices &amp; agencies (15+ brokers)</span>
+            </div>
+            <h2 style="margin:0 0 10px; font-size: clamp(1.5rem, 2.5vw, 2.05rem); font-weight: 900;" data-i18n="try_h2">Walk through your real sheets and lead flow live.</h2>
+            <p class="muted" data-i18n="try_p">Leave your details for a live walkthrough tailored to your brokerage hierarchy, followed by a guided 14-day team pilot — no card required.</p>
+          </div>
+
+          <div>
+            <form id="demoForm" class="form-grid" novalidate>
+              <div class="field">
+                <label for="fName" data-i18n="f_name">Your name</label>
+                <input id="fName" name="name" required minlength="2" maxlength="80" autocomplete="name" data-error="errName">
+                <div id="errName" class="error-msg" data-i18n="err_name">Please enter your full name.</div>
+              </div>
+
+              <div class="field">
+                <label for="fAgency" data-i18n="f_agency">Agency name</label>
+                <input id="fAgency" name="agency" required minlength="2" maxlength="120" autocomplete="organization" data-error="errAgency">
+                <div id="errAgency" class="error-msg" data-i18n="err_agency">Please enter your agency or brokerage name.</div>
+              </div>
+
+              <div class="field-row">
+                <div class="field">
+                  <label for="fPhone" data-i18n="f_phone">Egyptian mobile</label>
+                  <span id="phoneHint" class="hint" data-i18n="phone_hint">Format: 010… or +2010…</span>
+                  <input id="fPhone" name="phone" type="tel" required pattern="^(?:\+?20|0)?1[0125]\d{8}$" autocomplete="tel" dir="ltr" aria-describedby="phoneHint" data-error="errPhone">
+                  <div id="errPhone" class="error-msg" data-i18n="err_phone">Enter a valid Egyptian mobile (e.g. 01012345678).</div>
+                </div>
+
+                <div class="field">
+                  <label for="fTeam" data-i18n="f_team">Team size</label>
+                  <span id="teamHint" class="hint" data-i18n="team_hint">Quick pick or exact count</span>
+                  <input id="fTeam" name="team" type="number" required min="1" max="1000" value="20" aria-describedby="teamHint" data-error="errTeam">
+                  <div id="errTeam" class="error-msg" data-i18n="err_team">Enter a number between 1 and 1000.</div>
+                </div>
+              </div>
+
+              <div>
+                <span class="hint" data-i18n="pick_size">Quick team size:</span>
+                <div class="size-chips" role="group" aria-label="Team size presets">
+                  <button type="button" class="size-chip" data-size="10">5–14</button>
+                  <button type="button" class="size-chip" data-size="20" aria-pressed="true">15–30</button>
+                  <button type="button" class="size-chip" data-size="45">31–60</button>
+                  <button type="button" class="size-chip" data-size="80">60+</button>
+                </div>
+              </div>
+
+              <button type="submit" class="btn btn-primary" data-i18n="f_submit">Request live demo</button>
+            </form>
+
+            <div id="demoConfirm" class="demo-confirm" hidden>
+              <strong data-i18n="ok_h">Demo request received</strong>
+              <span data-i18n="ok_p">Our team will reach out within one working day to schedule your walkthrough.</span>
+              <button type="button" id="resetDemoBtn" class="btn btn-secondary btn-sm" style="justify-self:start; margin-top:6px;" data-i18n="ok_again">Send another request</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 15 154 140" aria-hidden="true" focusable="false">
+          <polygon points="10,20 32,55 32,150 10,150" fill="currentColor"/>
+          <polygon points="38,95 60,70 60,150 38,150" fill="currentColor"/>
+          <polygon points="66,62 88,35 88,150 66,150" fill="#C29741"/>
+          <polygon points="94,70 116,95 116,150 94,150" fill="currentColor"/>
+          <polygon points="122,55 144,20 144,150 122,150" fill="currentColor"/>
+        </svg>
+        <span>Wehdat<span class="brand-hub">Hub</span></span>
+      </div>
+
+      <div class="footer-links">
+        <a href="#top" data-i18n="nav_home">Command Home</a>
+        <a href="#governance" data-i18n="nav_gov">Owner Control</a>
+        <a href="#capabilities" data-i18n="nav_caps">Capabilities</a>
+        <a href="#pricing" data-i18n="nav_pricing">Pricing</a>
+      </div>
+
+      <span data-i18n="foot_note">Built for Egyptian real-estate brokerages · Africa/Cairo</span>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const mqReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const withTransition = (fn) => {
+        if (document.startViewTransition && !mqReduced.matches) {
+          document.startViewTransition(fn);
+        } else {
+          fn();
+        }
+      };
+
+      /* ------------------------------------------------------------------------
+         1. Two-State Color Scheme Toggle
+         ------------------------------------------------------------------------ */
+      const metaScheme = document.querySelector('meta[name="color-scheme"]');
+      const mqDark = window.matchMedia('(prefers-color-scheme: dark)');
+      const currentRenderedScheme = () => {
+        const c = metaScheme.content;
+        return (c === 'dark' || c === 'light') ? c : (mqDark.matches ? 'dark' : 'light');
+      };
+
+      document.getElementById('themeToggle').addEventListener('click', () => {
+        const target = currentRenderedScheme() === 'dark' ? 'light' : 'dark';
+        const sys = mqDark.matches ? 'dark' : 'light';
+        try {
+          if (target === sys) localStorage.removeItem('wh-color-scheme');
+          else localStorage.setItem('wh-color-scheme', target);
+        } catch {}
+        withTransition(() => { metaScheme.content = target === sys ? 'light dark' : target; });
+      });
+
+      /* ------------------------------------------------------------------------
+         2. Live Hero Split View (15+ Owner vs Solo/Team) & SearchHome Simulator
+         ------------------------------------------------------------------------ */
+      let segment = 'owner';
+      let reassigned = false;
+      let nudged = false;
+      let accessApproved = false;
+      let promptIdx = 0;
+
+      const HERO_COPY = {
+        en: {
+          owner: {
+            rail: 'Proactive briefings · Web, Mobile App & Telegram',
+            h1: 'See what needs your decision today. Control every unit, lead, and pound.',
+            lead: 'Stop chasing brokers on WhatsApp to ask who called yesterday’s leads. WehdatHub opens with ranked urgent decisions, per-broker delays, one-tap reassign, and locked owner numbers.',
+            cta1: 'Book a 15+ seat guided pilot',
+            cta2: 'Test owner privacy controls',
+            s1h: '1-Tap Actions', s1p: 'Reassign or nudge directly from Home',
+            s2h: 'Zero Leaks', s2p: 'Owner phones masked until approved',
+            s3h: '09:00 & 19:00', s3p: 'Cairo morning & closing digests',
+            meta: 'SearchHome · Cairo Morning Brief',
+            title: 'Agency Owner Command View',
+            ssLabel: 'Smart Search — ask anything or jump right in:'
+          },
+          solo: {
+            rail: 'Fast daily cockpit · Telegram Voice, Mobile App & Web',
+            h1: 'Turn a 12-second voice note into a coded unit and a waiting buyer.',
+            lead: 'Speak or type in Egyptian Arabic between site visits. Get instant inventory search, client compare links, payment schedule PDFs, and personal follow-up alerts with zero setup.',
+            cta1: 'Start free · 14-day trial',
+            cta2: 'See calculator & compare links',
+            s1h: '12s Capture', s1p: 'Voice note to coded unit card',
+            s2h: 'Smart Match', s2p: 'Alerts when new units fit buyers',
+            s3h: '0 Setup', s3p: 'Ready on phone & web in 2 minutes',
+            meta: 'SearchHome · Solo & Team Brief',
+            title: 'Broker Morning Priorities',
+            ssLabel: 'Quick Search — find units or price per m²:'
+          }
+        },
+        ar: {
+          owner: {
+            rail: 'ملخصات استباقية · ويب وتطبيق موبايل وتيليجرام',
+            h1: 'اعرف مين محتاج قرارك النهارده. وتحكّم في كل وحدة، وكل عميل، وكل جنيه.',
+            lead: 'بدل ما تسأل البروكرز على واتساب مين كلم ليدز امبارح، وحدات هب يفتح لك بالأولويات العاجلة متقسمة بالبروكر، مع زرار تحويل بضغطة وحماية أرقام الملاك.',
+            cta1: 'احجز تجربة موجّهة (١٥+ مقعد)',
+            cta2: 'جرّب تحكم وصلاحيات المالك',
+            s1h: 'قرار بضغطة', s1p: 'تحويل أو تنبيه مباشر من الرئيسية',
+            s2h: 'حماية الملاك', s2p: 'أرقام الملاك مخفية إلا بموافقتك',
+            s3h: '٩ ص و ٧ م', s3p: 'تقرير الصباح وتقفيل اليوم',
+            meta: 'SearchHome · موجز الصباح بتوقيت القاهرة',
+            title: 'لوحة تحكم مالك الشركة',
+            ssLabel: 'البحث الذكي — اسأل بأي صيغة بالعربي أو الإنجليزي:'
+          },
+          solo: {
+            rail: 'شغل سريع من موبايلك · فويس تيليجرام، تطبيق وويب',
+            h1: 'حوّل فويس ١٢ ثانية لوحدة متكوّدة وعميل منتظر في نفس اللحظة.',
+            lead: 'سجّل فويس أو اكتب بكلام السوق بين المعاينات. دوّر في مخزونك فوراً، ابعت لينك مقارنة أو جدول سداد PDF، وخد تنبيهات المتابعة من غير تعقيد.',
+            cta1: 'ابدأ مجاناً · تجربة ١٤ يوم',
+            cta2: 'شوف الحاسبة ولينك المقارنة',
+            s1h: 'تسجيل ١٢ ثانية', s1p: 'فويس يتحول لكارت وحدة متكوّد',
+            s2h: 'مطابقة تلقائية', s2p: 'تنبيه أول ما وحدة تناسب عميل',
+            s3h: 'تجهيز فوري', s3p: 'جاهز على الموبايل والويب في دقيقتين',
+            meta: 'SearchHome · موجز الفردي والفريق',
+            title: 'أولوياتك المطلوبة دلوقتي',
+            ssLabel: 'البحث السريع — دوّر في الوحدات أو سعر المتر:'
+          }
+        }
+      };
+
+      const SMART_PROMPTS = {
+        en: {
+          owner: [
+            { q: 'Delayed leads by broker', understood: 'Owner Scope · Delayed First Contact (> 24h)', res: 'Tarek H. (2 leads) · Salma K. (1 lead) — 1-tap Nudge or Reassign ready.' },
+            { q: '3-bed New Cairo under 9M', understood: 'Units · Apartment · New Cairo · ≤ 9,000,000 EGP · 3+ Beds', res: '14 available units found · Median: 58,200 EGP/m² · 3 fit saved buyer requests.' },
+            { q: 'Commission pipeline this month', understood: 'Developer & Resale Commissions · Cairo Month', res: '345,000 EGP claimable across 4 deals · 1 registration expires in 4 days.' }
+          ],
+          solo: [
+            { q: '3-bed New Cairo under 9M', understood: 'Units · Apartment · New Cairo · ≤ 9,000,000 EGP · 3+ Beds', res: '14 available units found · Send side-by-side compare link or Unit PDF.' },
+            { q: 'Villa Mivida installment', understood: 'Catalogue + Payment Plan · Mivida', res: 'NH-V12 · 10% down · 8 yrs quarterly · Payment Schedule PDF ready to send.' },
+            { q: 'Overdue client follow-ups', understood: 'My Leads · Past Due Follow-ups', res: '2 buyers due today — 1-tap Call or WhatsApp directly from Home.' }
+          ]
+        },
+        ar: {
+          owner: [
+            { q: 'الليدز المتأخرة بالبروكر', understood: 'نطاق المالك · تأخير أول تواصل (> ٢٤ ساعة)', res: 'طارق ح. (٢ ليد) · سلمى ك. (١ ليد) — متاح تنبيه أو تحويل بضغطة.' },
+            { q: 'شقة التجمع ٣ غرف تحت ٩ مليون', understood: 'وحدات · شقة · التجمع · حتى ٩,٠٠٠,٠٠٠ ج.م · ٣ غرف', res: '١٤ وحدة متاحة · وسيط المتر: ٥٨,٢٠٠ ج.م · ٣ عملاء مطابقين.' },
+            { q: 'العمولات المستحقة الشهر ده', understood: 'عمولات المطورين والريسيل · الشهر الحالي', res: '٣٤٥,٠٠٠ ج.م مستحقة في ٤ صفقات · تسجيل عميل ينتهي خلال ٤ أيام.' }
+          ],
+          solo: [
+            { q: 'شقة التجمع ٣ غرف تحت ٩ مليون', understood: 'وحدات · شقة · التجمع · حتى ٩,٠٠٠,٠٠٠ ج.م · ٣ غرف', res: '١٤ وحدة متاحة · ابعت لينك مقارنة أو جدول سداد PDF.' },
+            { q: 'أقساط فيلا في ميفيدا', understood: 'الكتالوج وخطط السداد · ميفيدا', res: 'NH-V12 · مقدم ١٠٪ · ٨ سنين ربع سنوي · ملف PDF جاهز للإرسال.' },
+            { q: 'متابعات العملاء المتأخرة', understood: 'عملائي · متابعات فاتت ميعادها', res: 'عميلين محتاجين اتصال النهارده — اتصال أو واتساب بضغطة.' }
+          ]
+        }
+      };
+
+      const renderSmartSearch = () => {
+        const lang = document.documentElement.lang === 'ar' ? 'ar' : 'en';
+        const items = SMART_PROMPTS[lang][segment];
+        const cur = items[promptIdx % items.length];
+        const promptsEl = document.getElementById('ssPrompts');
+        promptsEl.innerHTML = '';
+        items.forEach((p, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'ss-prompt';
+          btn.textContent = p.q;
+          btn.setAttribute('aria-pressed', String(idx === (promptIdx % items.length)));
+          btn.addEventListener('click', () => {
+            promptIdx = idx;
+            renderSmartSearch();
+          });
+          promptsEl.append(btn);
+        });
+        document.getElementById('ssAnswer').innerHTML =
+          `<strong>${cur.understood}</strong><span>${cur.res}</span>`;
+      };
+
+      const renderHeroStage = () => {
+        const lang = document.documentElement.lang === 'ar' ? 'ar' : 'en';
+        const c = HERO_COPY[lang][segment];
+
+        document.getElementById('liveRailText').textContent = c.rail;
+        document.getElementById('heroH1').textContent = c.h1;
+        document.getElementById('heroLead').textContent = c.lead;
+        const pCta = document.getElementById('heroPrimaryCta');
+        pCta.textContent = c.cta1;
+        pCta.setAttribute('href', segment === 'owner' ? '#try' : '#pricing');
+        const sCta = document.getElementById('heroSecondaryCta');
+        sCta.textContent = c.cta2;
+        sCta.setAttribute('href', segment === 'owner' ? '#governance' : '#capabilities');
+
+        document.getElementById('st1H').textContent = c.s1h;
+        document.getElementById('st1P').textContent = c.s1p;
+        document.getElementById('st2H').textContent = c.s2h;
+        document.getElementById('st2P').textContent = c.s2p;
+        document.getElementById('st3H').textContent = c.s3h;
+        document.getElementById('st3P').textContent = c.s3p;
+
+        document.getElementById('cbMeta').textContent = c.meta;
+        document.getElementById('cbTitle').textContent = c.title;
+        document.getElementById('ssLabelText').textContent = c.ssLabel;
+
+        const cardsEl = document.getElementById('cbCards');
+        if (segment === 'owner') {
+          const unresolved = (reassigned ? 0 : 1) + (accessApproved ? 0 : 1) + 1;
+          document.getElementById('cbBadge').textContent = lang === 'ar'
+            ? (unresolved === 1 ? 'قرار واحد يحتاجك' : `${unresolved} قرارات تحتاجك`)
+            : `${unresolved} ${unresolved === 1 ? 'decision needs you' : 'decisions need you'}`;
+
+          cardsEl.innerHTML = `
+            <div class="priority-card ${reassigned ? 'resolved' : 'urgent'} animate-swap">
+              <div class="prio-top">
+                <span class="prio-title">${lang === 'ar'
+                  ? (reassigned ? 'تم التحويل إلى كريم ح.' : '٣ عملاء منتظرين الرد من أكتر من ساعة')
+                  : (reassigned ? 'Lead reassigned to Karim H.' : '3 leads waiting over 1 hour for first reply')}</span>
+                <span class="prio-chip ${reassigned ? 'ok' : 'urgent'}">${lang === 'ar'
+                  ? (reassigned ? 'تم التنفيذ' : 'عاجل')
+                  : (reassigned ? 'Handled' : 'Urgent')}</span>
+              </div>
+              <div class="prio-why">${lang === 'ar'
+                ? 'طارق ح. (٢) · سلمى ك. (١) — التوصية التلقائية: كريم ح. (أقل حمل حالي)'
+                : 'Tarek H. (2) · Salma K. (1) — Auto-recommended: Karim H. (lightest load)'}</div>
+              <div class="prio-actions">
+                <button type="button" class="cta-chip primary-act" id="actReassign">${lang === 'ar'
+                  ? (reassigned ? '✓ تم التحويل لكريم' : '→ تحويل فوري لكريم ح.')
+                  : (reassigned ? '✓ Reassigned to Karim' : '→ Assign to Karim H.')}</button>
+                <button type="button" class="cta-chip" id="actNudge">${lang === 'ar'
+                  ? (nudged ? '✓ اتبعت تنبيه' : 'اطلب تحديث من طارق')
+                  : (nudged ? '✓ Update requested' : 'Ask Tarek for update')}</button>
+              </div>
+            </div>
+
+            <div class="priority-card ${accessApproved ? 'resolved' : 'medium'} animate-swap">
+              <div class="prio-top">
+                <span class="prio-title">${lang === 'ar'
+                  ? (accessApproved ? 'تمت الموافقة لرامي على رقم مالك NH-A42' : 'طلب كشف بيانات مالك الوحدة NH-A42')
+                  : (accessApproved ? 'Private details unlocked once for Rami' : 'Private owner-number access request · NH-A42')}</span>
+                <span class="prio-chip ${accessApproved ? 'ok' : 'medium'}">${lang === 'ar'
+                  ? (accessApproved ? 'مسجل في التدقيق' : 'موافقة مطلوبة')
+                  : (accessApproved ? 'Audited' : 'Approval')}</span>
+              </div>
+              <div class="prio-why">${lang === 'ar'
+                ? 'البروكر رامي س. طلب رقم المالك والعنوان التفصيلي لمعاينة ميفيدا'
+                : 'Broker Rami S. requested owner phone & exact address for a Mivida viewing'}</div>
+              <div class="prio-actions">
+                <button type="button" class="cta-chip primary-act" id="actApprove">${lang === 'ar'
+                  ? (accessApproved ? '✓ مقبول (إعادة قفل)' : 'موافقة على الكشف')
+                  : (accessApproved ? '✓ Approved (Lock again)' : 'Approve reveal')}</button>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('actReassign').addEventListener('click', () => {
+            reassigned = !reassigned;
+            renderHeroStage();
+          });
+          document.getElementById('actNudge').addEventListener('click', () => {
+            nudged = !nudged;
+            renderHeroStage();
+          });
+          document.getElementById('actApprove').addEventListener('click', () => {
+            accessApproved = !accessApproved;
+            renderHeroStage();
+          });
+        } else {
+          document.getElementById('cbBadge').textContent = lang === 'ar' ? '٢ أولويات اليوم' : '2 items today';
+          cardsEl.innerHTML = `
+            <div class="priority-card urgent animate-swap">
+              <div class="prio-top">
+                <span class="prio-title">${lang === 'ar' ? 'معاينة النهارده ٤:٣٠ م · فيلا ZK-14' : 'Viewing today 4:30 PM · Villa ZK-14'}</span>
+                <span class="prio-chip urgent">${lang === 'ar' ? 'النهارده' : 'Today'}</span>
+              </div>
+              <div class="prio-why">${lang === 'ar'
+                ? 'العميل فتح لينك الوحدة ٣ مرات في ٤٨ ساعة — جاهز لإرسال جدول السداد'
+                : 'Client opened unit link 3× in 48h — payment schedule link ready'}</div>
+              <div class="prio-actions">
+                <span class="cta-chip primary-act">${lang === 'ar' ? 'اتصال بالعميل' : 'Call buyer'}</span>
+                <span class="cta-chip">${lang === 'ar' ? 'إرسال PDF السداد' : 'Send Schedule PDF'}</span>
+              </div>
+            </div>
+
+            <div class="priority-card medium animate-swap">
+              <div class="prio-top">
+                <span class="prio-title">${lang === 'ar' ? 'وحدتك الجديدة NH-A42 طابقت ٣ مشترين' : 'New voice unit NH-A42 matched 3 saved buyers'}</span>
+                <span class="prio-chip medium">${lang === 'ar' ? 'مطابقة جديدة' : 'Auto Match'}</span>
+              </div>
+              <div class="prio-why">${lang === 'ar'
+                ? '«شقة ٣ غرف في التجمع، ١٦٥م، ٨.٥ مليون» — جاهزة للعرض أو المقارنة'
+                : '“3-bed flat in New Cairo, 165m², 8.5M EGP” — ready to compare & share'}</div>
+            </div>
+          `;
+        }
+
+        renderSmartSearch();
+      };
+
+      document.querySelectorAll('[data-seg]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          segment = btn.dataset.seg;
+          document.querySelectorAll('[data-seg]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+          withTransition(renderHeroStage);
+        });
+      });
+
+      /* ------------------------------------------------------------------------
+         3. Owner Governance Live Simulator
+         ------------------------------------------------------------------------ */
+      const govState = { maskOwners: true, lockBrokerEdits: false, personalLeads: true };
+
+      const renderGovernance = () => {
+        const lang = document.documentElement.lang === 'ar' ? 'ar' : 'en';
+        const el = document.getElementById('govPreview');
+        const ownerSeen = lang === 'ar' ? 'مرئي بالكامل + سجل تدقيق' : 'Full access + Audit log';
+        const brokerOwnerInfo = govState.maskOwners
+          ? (lang === 'ar' ? 'مخفي (**** 8421 · يتطلب طلب موافقة)' : 'Masked (**** 8421 · Request Access)')
+          : (lang === 'ar' ? 'ظاهر لجميع بروكرز الشركة' : 'Visible to all agency brokers');
+        const brokerUnitEdit = govState.lockBrokerEdits
+          ? (lang === 'ar' ? 'للقراءة فقط (لا تعديل)' : 'Read-only (no edits)')
+          : (lang === 'ar' ? 'يقدر يضيف ويعدّل وحداته' : 'Can add & edit units');
+        const brokerLeads = govState.personalLeads
+          ? (lang === 'ar' ? 'يرى ليدزه فقط (معزول)' : 'Own assigned leads only')
+          : (lang === 'ar' ? 'يرى كل الليدز قراءة فقط' : 'Views all agency leads read-only');
+
+        el.innerHTML = `
+          <div class="role-view owner-col">
+            <h3>${lang === 'ar' ? 'مالك الشركة' : 'Agency Owner'}</h3>
+            <div class="perm-row open"><small>${lang === 'ar' ? 'أرقام الملاك والعمولات' : 'Owner phones & commissions'}</small><strong>${ownerSeen}</strong></div>
+            <div class="perm-row open"><small>${lang === 'ar' ? 'تعديل الوحدات والشيتات' : 'Units & inventory edits'}</small><strong>${ownerSeen}</strong></div>
+            <div class="perm-row open"><small>${lang === 'ar' ? 'ليدز الشركة وسرعة الرد' : 'All leads & response times'}</small><strong>${ownerSeen}</strong></div>
+          </div>
+
+          <div class="role-view broker-col">
+            <h3>${lang === 'ar' ? 'بروكر المبيعات' : 'Sales Broker'}</h3>
+            <div class="perm-row ${govState.maskOwners ? 'locked' : 'open'}"><small>${lang === 'ar' ? 'تفاصيل المالك' : 'VIP owner details'}</small><strong>${brokerOwnerInfo}</strong></div>
+            <div class="perm-row ${govState.lockBrokerEdits ? 'locked' : 'open'}"><small>${lang === 'ar' ? 'حالة المخزون' : 'Inventory edits'}</small><strong>${brokerUnitEdit}</strong></div>
+            <div class="perm-row ${govState.personalLeads ? 'locked' : 'open'}"><small>${lang === 'ar' ? 'رؤية العملاء' : 'Lead scope'}</small><strong>${brokerLeads}</strong></div>
+          </div>
+
+          <div class="role-view entry-col">
+            <h3>${lang === 'ar' ? 'إدخال البيانات (Data Entry)' : 'Data Entry'}</h3>
+            <div class="perm-row open"><small>${lang === 'ar' ? 'الوحدات والكتالوج' : 'Units & Developer Catalogue'}</small><strong>${lang === 'ar' ? 'يرفع شيتات إكسيل ويحدّث الأسعار' : 'Imports 60-tab sheets & updates'}</strong></div>
+            <div class="perm-row blocked"><small>${lang === 'ar' ? 'عملاء المبيعات (CRM Leads)' : 'CRM Buyer Leads & Phones'}</small><strong>${lang === 'ar' ? 'محظور تماماً دائماً' : 'Always Blocked'}</strong></div>
+            <div class="perm-row blocked"><small>${lang === 'ar' ? 'الصفقات والعمولات' : 'Deals & Commission Splits'}</small><strong>${lang === 'ar' ? 'محظور تماماً دائماً' : 'Always Blocked'}</strong></div>
+          </div>
+        `;
+      };
+
+      document.querySelectorAll('.gov-toggle').forEach((row) => {
+        const key = row.dataset.switch;
+        const sw = row.querySelector('[role="switch"]');
+        row.addEventListener('click', () => {
+          govState[key] = !govState[key];
+          sw.setAttribute('aria-checked', String(govState[key]));
+          withTransition(renderGovernance);
+        });
+      });
+
+      /* ------------------------------------------------------------------------
+         4. Tabs + beforematch + Payment Calculator Preview inside Tab 4
+         ------------------------------------------------------------------------ */
+      const selectTab = (tab, moveFocus = false) => {
+        const list = tab.closest('[role="tablist"]');
+        const tabs = [...list.querySelectorAll('[role="tab"]')];
+        const panels = [...list.nextElementSibling.children].filter((el) => el.getAttribute('role') === 'tabpanel');
+        tabs.forEach((t, idx) => {
+          const active = t === tab;
+          t.setAttribute('aria-selected', String(active));
+          t.toggleAttribute('focusgroupstart', active);
+          const panel = panels[idx];
+          if (!panel) return;
+          if (active) { panel.removeAttribute('hidden'); panel.setAttribute('tabindex', '0'); }
+          else { panel.setAttribute('hidden', 'until-found'); panel.removeAttribute('tabindex'); }
+        });
+        tab.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' });
+        if (moveFocus) tab.focus();
+      };
+
+      document.querySelectorAll('[role="tablist"]').forEach((list) => {
+        const tabs = [...list.querySelectorAll('[role="tab"]')];
+        list.addEventListener('click', (e) => {
+          const tab = e.target.closest('[role="tab"]');
+          if (tab) withTransition(() => selectTab(tab));
+        });
+        list.addEventListener('keydown', (e) => {
+          const i = tabs.indexOf(document.activeElement);
+          if (i < 0) return;
+          const rtl = document.documentElement.dir === 'rtl';
+          const nextKey = rtl ? 'ArrowLeft' : 'ArrowRight';
+          const prevKey = rtl ? 'ArrowRight' : 'ArrowLeft';
+          let target = null;
+          if (e.key === nextKey || e.key === 'ArrowDown') target = tabs[(i + 1) % tabs.length];
+          else if (e.key === prevKey || e.key === 'ArrowUp') target = tabs[(i - 1 + tabs.length) % tabs.length];
+          else if (e.key === 'Home') target = tabs[0];
+          else if (e.key === 'End') target = tabs[tabs.length - 1];
+          if (target) { e.preventDefault(); selectTab(target, true); }
+        });
+      });
+
+      document.querySelectorAll('[role="tabpanel"]').forEach((p) => {
+        p.addEventListener('beforematch', () => {
+          const tab = document.getElementById(p.getAttribute('aria-labelledby'));
+          if (tab) selectTab(tab);
+        });
+      });
+
+      let calcYears = '8';
+      const renderCalc = () => {
+        const lang = document.documentElement.lang === 'ar' ? 'ar' : 'en';
+        const yrs = Number(calcYears);
+        const quarters = yrs * 4;
+        const perQ = Math.round((8500000 * 0.9) / quarters).toLocaleString('en-US');
+        document.getElementById('calcPlanLabel').textContent = lang === 'ar'
+          ? 'NH-A42 · 8,500,000 ج.م · معاينة حاسبة خطط السداد'
+          : 'NH-A42 · 8,500,000 EGP · Interactive Payment Plan Preview';
+        document.getElementById('calcPlanNumbers').textContent = lang === 'ar'
+          ? `مقدم ١٠٪ (850,000 ج.م) · ${quarters} قسط ربع سنوي: ${perQ} ج.م`
+          : `10% Down (850,000 EGP) · ${quarters} Quarterly Installments: ${perQ} EGP`;
+      };
+
+      document.querySelectorAll('[data-years]').forEach((b) => {
+        b.addEventListener('click', () => {
+          calcYears = b.dataset.years;
+          document.querySelectorAll('[data-years]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+          renderCalc();
+        });
+      });
+
+      /* ------------------------------------------------------------------------
+         5. Pricing Cycle + Estimator
+         ------------------------------------------------------------------------ */
+      let activeCycle = '1';
+      const fmtNum = (n) => Number(n).toLocaleString('en-US');
+      const updatePricingView = () => {
+        const lang = document.documentElement.lang === 'ar' ? 'ar' : 'en';
+        const suffixMap = {
+          '1':  lang === 'ar' ? 'ج.م/شهر' : 'EGP/mo',
+          '6':  lang === 'ar' ? 'ج.م / ٦ شهور' : 'EGP / 6 mos',
+          '12': lang === 'ar' ? 'ج.م/سنة' : 'EGP/yr'
+        };
+        document.querySelectorAll('.plan-card').forEach((card) => {
+          const valEl = card.querySelector('.p-val');
+          const key = activeCycle === '6' ? 's6' : activeCycle === '12' ? 'a12' : 'm';
+          valEl.textContent = fmtNum(Number(valEl.dataset[key]));
+          const unitEl = card.querySelector('.p-unit');
+          if (unitEl) unitEl.textContent = suffixMap[activeCycle];
+        });
+      };
+
+      const updateEstimator = () => {
+        const seats = Number(document.getElementById('seatSlider').value);
+        document.getElementById('seatCount').textContent = String(seats);
+        const lang = document.documentElement.lang === 'ar' ? 'ar' : 'en';
+        let best = 'agency', text = '';
+        if (seats <= 1) { best = 'solo'; text = lang === 'ar' ? 'الأنسب: Solo · 199 ج.م/شهر' : 'Best fit: Solo · 199 EGP/mo'; }
+        else if (seats <= 5) { best = 'team'; text = lang === 'ar' ? `الأنسب: Team · ~${Math.round(599 / seats)} ج.م/مقعد` : `Best fit: Team · ~${Math.round(599 / seats)} EGP/seat/mo`; }
+        else if (seats <= 15) { best = 'office'; text = lang === 'ar' ? `الأنسب: Office · ~${Math.round(1790 / seats)} ج.م/مقعد` : `Best fit: Office · ~${Math.round(1790 / seats)} EGP/seat/mo`; }
+        else if (seats <= 25) { best = 'agency'; text = lang === 'ar' ? `الأنسب: Agency · ~${Math.round(2990 / seats)} ج.م/مقعد` : `Best fit: Agency · ~${Math.round(2990 / seats)} EGP/seat/mo`; }
+        else { best = 'agency'; text = lang === 'ar' ? `الأنسب: Agency / Enterprise (${seats} مقعد)` : `Best fit: Agency / Enterprise (${seats} seats)`; }
+        document.getElementById('estResult').textContent = text;
+        document.querySelectorAll('.plan-card').forEach((c) => c.classList.toggle('matched', c.dataset.plan === best));
+      };
+
+      document.querySelectorAll('[data-cycle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeCycle = btn.dataset.cycle;
+          document.querySelectorAll('[data-cycle]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+          updatePricingView();
+        });
+      });
+      document.getElementById('seatSlider').addEventListener('input', updateEstimator);
+
+      /* ------------------------------------------------------------------------
+         6. Form Constraint Validation
+         ------------------------------------------------------------------------ */
+      const form = document.getElementById('demoForm');
+      const teamInput = document.getElementById('fTeam');
+      const confirmBox = document.getElementById('demoConfirm');
+      document.querySelectorAll('.size-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          teamInput.value = chip.dataset.size;
+          document.querySelectorAll('.size-chip').forEach((c) => c.setAttribute('aria-pressed', String(c === chip)));
+          syncAria(teamInput);
+        });
+      });
+
+      const linkError = (el, shown) => {
+        const errorId = el.dataset.error;
+        if (!errorId) return;
+        const ids = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter((id) => id && id !== errorId);
+        if (shown) ids.push(errorId);
+        if (ids.length) el.setAttribute('aria-describedby', ids.join(' '));
+        else el.removeAttribute('aria-describedby');
+      };
+
+      const announcer = document.createElement('div');
+      announcer.setAttribute('aria-live', 'polite');
+      announcer.classList.add('visually-hidden');
+      document.body.append(announcer);
+      let announceTimer;
+      const dirtyFields = new WeakSet();
+
+      const syncAria = (el, announce = false, forceDirty = false) => {
+        if (!el.matches?.('input')) return;
+        if (forceDirty) dirtyFields.add(el);
+        const invalid = el.matches(':user-invalid') || (dirtyFields.has(el) && !el.validity.valid);
+        el.classList.toggle('user-invalid-fallback', !CSS.supports('selector(:user-invalid)') && dirtyFields.has(el) && !el.validity.valid);
+        el.classList.toggle('user-valid-fallback', !CSS.supports('selector(:user-valid)') && dirtyFields.has(el) && el.validity.valid);
+        if (invalid) {
+          el.setAttribute('aria-invalid', 'true');
+          linkError(el, true);
+          if (announce) {
+            const err = document.getElementById(el.dataset.error);
+            clearTimeout(announceTimer);
+            announceTimer = setTimeout(() => { announcer.textContent = err ? err.textContent.trim() : ''; }, 400);
+          }
+        } else {
+          el.setAttribute('aria-invalid', 'false');
+          linkError(el, false);
+        }
+      };
+
+      form.querySelectorAll('input').forEach((el) => syncAria(el));
+      form.addEventListener('blur', (e) => syncAria(e.target, true, true), true);
+      form.addEventListener('input', (e) => { if (dirtyFields.has(e.target)) syncAria(e.target); });
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inputs = [...form.querySelectorAll('input')];
+        inputs.forEach((el) => syncAria(el, false, true));
+        const firstInvalid = inputs.find((el) => !el.validity.valid);
+        if (firstInvalid) { firstInvalid.focus(); return; }
+        form.hidden = true;
+        confirmBox.hidden = false;
+      });
+      document.getElementById('resetDemoBtn').addEventListener('click', () => {
+        form.reset(); teamInput.value = '20';
+        form.querySelectorAll('input').forEach((el) => { dirtyFields.delete(el); el.setAttribute('aria-invalid', 'false'); linkError(el, false); });
+        confirmBox.hidden = true; form.hidden = false;
+      });
+
+      /* ------------------------------------------------------------------------
+         7. Bilingual Static Dictionary (with per-element English snapshot)
+         ------------------------------------------------------------------------ */
+      const AR = {
+        nav_home: 'الرئيسية الذكية', nav_gov: 'تحكم المالك', nav_caps: 'الإمكانيات', nav_pricing: 'الأسعار',
+        theme_dark: 'داكن', theme_light: 'فاتح', nav_signin: 'دخول', nav_trial: 'ابدأ مجاناً',
+        seg_owner: 'ملاك الشركات والمديرين (١٥+ مقعد)', seg_solo: 'البروكر الفردي والفرق الصغيرة (١–١٤)',
+        gov_h2: 'رؤية كاملة للمالك. وخصوصية محكمة لكل دور.',
+        gov_p: 'جرّب تغيير قواعد شركتك وشوف فوراً إيه اللي بيظهر للمالك، وبروكر المبيعات، وداتا إنتري من غير أي تسريب.',
+        sw1_t: 'إخفاء أرقام الملاك وعناوين الوحدات',
+        sw1_d: 'صاحب الوحدة والمدير بس يشوفوا التفاصيل الخاصة، وأي بروكر تاني يبعت طلب موافقة مسجل.',
+        sw2_t: 'قفل تعديل الوحدات عن البروكرز',
+        sw2_d: 'خلّي المخزون للقراءة فقط عند السيلز بينما الداتا إنتري والمديرين يحدّثوا الشيتات.',
+        sw3_t: 'حصر البروكر في عملاءه فقط',
+        sw3_d: 'اخفي عملاء باقي الفريق بالكامل بدل العرض الجماعي للقراءة فقط.',
+        obs_h2: 'موجز ذكي استباقي، وبحث فوري، ووضوح مالي كامل.',
+        obs_p: 'كل قرار يومي—من متابعة العملاء المتأخرين لخطط سداد المطورين وتقسيمات العمولة—في مكان واحد مترابط.',
+        obs_t1: 'الرئيسية الذكية وتنبيهات القرار', obs_t2: 'بحث عربي وإنجليزي ومطابقة', obs_t3: 'تحكم المالك وسرعة الرد',
+        obs_t4: 'الكتالوج ولينكات المقارنة والـ PDF', obs_t5: 'الإيجارات وتقسيمات العمولات',
+        o1_h: 'الرئيسية الذكية بتسبقك باللي محتاج قرار قبل ما تسأل', o1_m: 'أولويات مرتبة حسب الدور · تنفيذ بضغطة',
+        o1_f1_t: 'رادار التأخير والليدز المنسية', o1_f1_d: 'يرصد الليدز من غير مسؤول أو اللي استنت أكتر من ساعة أو ٢٤ ساعة متقسمة بالبروكر.',
+        o1_f2_t: 'ترشيح أوتوماتيكي للأقل ضغطاً', o1_f2_d: 'يرشح لك أنسب بروكر فاضي عشان تحوّل الليد المتأخر بضغطة واحدة من غير لف.',
+        o1_f3_t: 'إشارات اهتمام العملاء والإيجار', o1_f3_d: 'ينبهك أول ما عميل يفتح اللينك كذا مرة، أو عقد إيجار يقرب يخلص، أو عمولة تستحق.',
+        o1_r1: 'جاهز للقرار: ٤ ليدز منتظرين > ساعة (طارق ٣ · نادية ١)', o1_b1: '← تحويل / تنبيه',
+        o1_r2: 'تفاعل عميل: عمر س. فتح لينك فيلا ZK-14 ٣ مرات في ٤٨ ساعة', o1_b2: 'مكالمة موصى بها',
+        o2_h: 'ابحث بكلام السوق المصري أو بالصوت وشوف النظام فهم إيه', o2_m: 'ويب · تطبيق موبايل · تيليجرام',
+        o2_f1_t: 'توضيح الفلاتر المفهومة', o2_f1_d: 'يعرض قدامك المنطقة والغرف والميزانية اللي طبقها، مع زرار لتوسيع البحث بالذكاء الاصطناعي.',
+        o2_f2_t: 'بحث في الوحدات والعملاء والصفقات', o2_f2_d: 'المدير يقدر يسأل كمان عن ليدز كل بروكر، الصفقات، ومتوسط سعر المتر في الكمبوند.',
+        o2_f3_t: 'تسجيل الوحدة من فويس المعاينة', o2_f3_d: 'سجّل فويس من الموقع ويطلع كارت متكوّد ومطابق تلقائياً مع طلبات العملاء المحفوظة.',
+        o2_r1: 'تم الفهم: شقة · التجمع · ٣ غرف · تحت ٩ مليون ج.م', o2_b1: '١٤ وحدة · ٣ مطابقات',
+        o2_r2: 'متوسط المتر في مخزونك: ميفيدا ٦٢,٤٠٠ ج.م/م²', o2_b2: 'مؤشر فوري',
+        o3_h: 'حوكمة المالك، قياس سرعة الرد، وسجل تدقيق لا يُحذف', o3_m: 'مبني لشركات من ١٥ لـ ١٠٠+ بروكر',
+        o3_f1_t: 'متوسط وقت الرد الحقيقي', o3_f1_d: 'يحسب الدقائق من لحظة وصول العميل لأول تواصل مع الترتيب حسب الصفقات والعمولات.',
+        o3_f2_t: 'سجل مراقبة للتحميل والخصوصية', o3_f2_d: 'أي طلب لكشف بيانات مالك أو تحميل شيت الوحدات بيتسجل بالتوقيت والاسم.',
+        o3_f3_t: 'توزيع بساعات عمل القاهرة', o3_f3_d: 'توزيع تلقائي يحترم أوقات العمل ويعيد توجيه الليد الخامل لبروكر نشط.',
+        o3_r1: 'الترتيب #١: كريم ح. · ٤ صفقات · متوسط رد ١١ دقيقة', o3_r2: 'سجل التدقيق: البروكر رامي طلب بيانات مالك NH-A42 ← تمت الموافقة',
+        o4_h: 'كتالوجات المطورين، ملفات PDF للأقساط، ولينك المقارنة', o4_m: 'استيراد إكسيل متعدد التابات · مشاركة آمنة للعميل',
+        o4_f1_t: 'صفحة الوحدة وملف PDF للسداد', o4_f1_d: 'كل وحدة ليها خطط سداد تطلع حاسبة فورية وجدول أقساط PDF باسم ولوجو شركتك.',
+        o4_f2_t: 'لينك مقارنة ٢ لـ ٣ وحدات', o4_f2_d: 'ابعت لينك واحد يقارن السعر، سعر المتر، المواصفات، وأول خطة سداد جنب بعض.',
+        o4_f3_t: 'استوديو الإعلانات واللوجو', o4_f3_d: 'حط علامة شركتك المائية على الصور وحضّر نص الإعلان بالعربي والإنجليزي.',
+        o4_r2: 'لينك المقارنة /compare/k8r2 · وحدتين · عربي وإنجليزي', o4_b2: 'آمن للعميل · بدون ملاحظات داخلية',
+        o5_h: 'تكلفة الإعلان قصاد الصفقات، العقود ومراحل العمولات', o5_m: 'تقسيمات بالجنيه الصحيح · EGP / USD / EUR',
+        o5_f1_t: 'عائد القنوات وأسباب الخسارة', o5_f1_d: 'قارن تكلفة الليد وتكلفة الصفقة لكل قناة مع تحليل أسباب خسارة الصفقات.',
+        o5_f2_t: 'تقسيمات البروكرز والشركاء', o5_f2_d: 'احسب نصيب البروكر والوسيط الخارجي وتابع عمولة المطور من متوقعة لمصروفة.',
+        o5_f3_t: 'تنبيهات تجديد عقود الإيجار', o5_f3_d: 'احسب الزيادة السنوية واستقبل تنبيه قبل انتهاء العقد بـ ٩٠ يوم على الرئيسية.',
+        o5_r1: 'صفقة D-0048 · كريم ح. ١٢٣,٢٥٠ ج.م · وسيط شريك ٨٩,٢٥٠ ج.م', o5_r2: 'عقد ZK-08 · ينتهي خلال ٤٥ يوم (+١٠٪ زيادة سنوية)',
+        price_h2: 'باقات واضحة بالجنيه المصري من البروكر الفردي لحد الشركات الكبيرة.',
+        price_p: 'ابدأ في Solo أو Team فوراً، أو اختار Office و Agency لإعداد وتجربة موجّهة لـ ١٥+ مقعد.',
+        bill_1: 'شهري', bill_6: '٦ شهور (-١٠٪)', bill_12: 'سنوي (شهرين مجاناً)', est_label: 'عدد فريقك:',
+        p_free: 'مجاني', p_free_tag: '٠ ج.م', egp: 'ج.م', egp_mo: 'ج.م/شهر',
+        p_free_sub: 'مقعد واحد · ٥٠ وحدة · ٨٠ رصيد ذكاء شهرياً',
+        pf_1: 'ويب وتطبيق وتيليجرام مشمولين', pf_2: 'تسجيل الوحدات بالصوت والنص', pf_3: 'لينكات مشاركة للعملاء', btn_start_free: 'ابدأ مجاناً',
+        p_solo_sub: 'مقعد واحد · ١,٠٠٠ وحدة · ٤٠٠ رصيد شهرياً',
+        ps_1: 'مخزون خاص ومتابعة ملاك', ps_2: 'مطابقة تلقائية وتنبيهات', ps_3: 'ملفات PDF لجدول الأقساط', btn_trial: 'جرّب ١٤ يوم',
+        p_team_sub: '٥ مقاعد (~١٢٠ ج.م/مقعد) · ٥,٠٠٠ وحدة · ٢,٠٠٠ رصيد',
+        pt_1: 'مخزون مشترك وحماية وحدات VIP', pt_2: 'صفقات وإيجارات وتحليل مكسب وخسارة', pt_3: 'استيراد إكسيل ٦٠ تاب والشات',
+        p_rec_owner: 'الأنسب لـ ١٥+', p_office_sub: '١٥ مقعد (~١١٩ ج.م/مقعد) · وحدات لا نهائية · ٦,٠٠٠ رصيد',
+        po_1: 'تحكم المالك وسجل التدقيق الكامل', po_2: 'أدوار قائد فريق وداتا إنتري معزول', po_3: 'تكلفة الليد والمصادر وعمولات المطورين', btn_demo_sm: 'احجز تجربة موجّهة',
+        p_agency_sub: '٢٥ مقعد · وحدات لا نهائية · ١٠,٠٠٠ رصيد',
+        pa_1: 'هيكل فرق متعددة ومستويات صلاحية', pa_2: 'باقات Enterprise لـ ٥٠+ مقعد', pa_3: 'تهيئة كاملة ونقل بيانات فريقك',
+        try_tag: 'للمكاتب والشركات (١٥+ مقعد)',
+        try_h2: 'جرّب شيتاتك وإدارة فريقك جوه وحدات هب لايف.',
+        try_p: 'سيب بياناتك لعمل جولة عملية تناسب هيكل شركتك، وبعدها تجربة موجّهة ١٤ يوم للفريق كله بدون كارت.',
+        f_name: 'اسمك', err_name: 'من فضلك اكتب اسمك بالكامل.',
+        f_agency: 'اسم الشركة', err_agency: 'من فضلك اكتب اسم الشركة أو المكتب.',
+        f_phone: 'الموبايل المصري', phone_hint: 'مثال: ‎010… أو ‎+2010…', err_phone: 'اكتب رقم موبايل مصري صحيح (مثل 01012345678).',
+        f_team: 'عدد الفريق', team_hint: 'اختر سريع أو اكتب الرقم', err_team: 'اكتب رقم بين 1 و 1000.',
+        pick_size: 'اختيار سريع لحجم الفريق:', f_submit: 'اطلب العرض المباشر',
+        ok_h: 'وصلنا طلبك بنجاح', ok_p: 'فريقنا هيكلمك خلال يوم عمل واحد لتحديد ميعاد العرض.', ok_again: 'ابعت طلب تاني',
+        foot_note: 'مصمم لشركات الوساطة العقارية في مصر · بتوقيت القاهرة'
+      };
+
+      document.querySelectorAll('[data-i18n]').forEach((el) => { el.dataset.enOrig = el.textContent; });
+      const langBtn = document.getElementById('langToggle');
+      const setLang = (lang) => {
+        const isAr = lang === 'ar';
+        document.documentElement.lang = isAr ? 'ar' : 'en';
+        document.documentElement.dir = isAr ? 'rtl' : 'ltr';
+        langBtn.textContent = isAr ? 'English' : 'العربية';
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const k = el.dataset.i18n;
+          el.textContent = isAr ? (AR[k] ?? el.dataset.enOrig) : el.dataset.enOrig;
+        });
+        renderHeroStage();
+        renderGovernance();
+        renderCalc();
+        updatePricingView();
+        updateEstimator();
+      };
+
+      langBtn.addEventListener('click', () => withTransition(() => setLang(document.documentElement.lang === 'ar' ? 'en' : 'ar')));
+
+      renderHeroStage();
+      renderGovernance();
+      renderCalc();
+      updatePricingView();
+      updateEstimator();
+    })();
+  </script>
+</body>
+</html>
