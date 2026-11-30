@@ -72,7 +72,11 @@ function register(api, { pool }) {
     brokerId: String(query.broker || ""),
     teamLeadId: String(query.team || ""),
     assignedLastMonth: query.assigned === "last",
-    queue: query.queue
+    queue: query.queue,
+    // A dashboard tap carries its period (days or from/to): only leads created in that same window.
+    created: query.days || query.from || query.to
+      ? require("../services/dashboards").periodInterval({ days: query.days, from: String(query.from || "") || null, to: String(query.to || "") || null })
+      : null
   });
   const versionOf = (b) => (b.version === undefined || b.version === null || b.version === "" ? null : Number(b.version));
 
@@ -360,6 +364,20 @@ function register(api, { pool }) {
       return res.status(ERRORS[out.error] || 422).json({ error: out.error });
     }
     return res.json({ ok: true });
+  });
+
+  api.post("/leads/distribute-unassigned", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    const out = await Leads.distributeUnassigned(pool, req.session.broker);
+    if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
+    return res.json(out);
+  });
+
+  api.post("/leads/nudge-overdue", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    const out = await Leads.nudgeOverdueBrokers(pool, req.session.broker);
+    if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
+    return res.json(out);
   });
 }
 

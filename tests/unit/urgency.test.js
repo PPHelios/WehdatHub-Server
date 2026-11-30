@@ -78,7 +78,7 @@ describe("domain/urgency.buildPriorities", () => {
   test("broker adds stuck-leads with a why line in the viewer's language, and no stale-units", () => {
     const br = Urgency.buildPriorities({ role: "broker", stuckLeads: 2, lang: "en" });
     expect(br.map((p) => [p.id, p.count])).toEqual([["stuck-leads", 2]]);
-    expect(br[0].why).toBe("2 lead(s) stuck for over 14 days");
+    expect(br[0].why).toBe("2 lead(s) with no stage move for 14+ days");
     expect(Urgency.buildPriorities({ role: "owner", stuckLeads: 5 })).toEqual([]);
     expect(Urgency.buildPriorities({ role: "broker", overdue: 1 })[0].why).toContain("1");
   });

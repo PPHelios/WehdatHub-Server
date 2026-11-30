@@ -216,13 +216,19 @@ async function withLeadActions(pool, viewer, priorities, now, memberIds = null) 
     if (!q) return p;
     // A team lead's team item samples a member's lead (listLeads also returns the lead's own), so skip the rest.
     const { rows } = await Leads.listLeads(pool, viewer, { ...q, limit: 100 }, { now });
-    const l = rows?.find((r) => !memberIds || memberIds.includes(r.assigned_broker_id));
+    const scopedRows = memberIds ? rows?.filter((r) => memberIds.includes(r.assigned_broker_id)) : rows;
+    const l = scopedRows?.[0];
+    const ageKey = p.id === "overdue" ? "next_follow_up_at" : "created_at";
+    const ageMs = (scopedRows || []).map((r) => r[ageKey]).filter(Boolean).map((d) => new Date(d).getTime());
+    const oldestAt = ageMs.length ? new Date(Math.min(...ageMs)).toISOString() : null;
     const times = l ? stamps.map((k) => l[k]).filter(Boolean).map((d) => new Date(d).getTime()) : [];
+    const rec = p.id === "unassigned" && l ? await recommend(l.assigned_broker_id) : null;
     return {
       ...p,
       canNudge,
       canAssign,
-      ...(l ? { lead: { ref: refLabel(l.ref), version: Number(l.version || 1), assigneeId: l.assigned_broker_id || null, dueAt: l.next_follow_up_at ? new Date(l.next_follow_up_at).toISOString() : null, lastAutoReminderAt: times.length ? new Date(Math.max(...times)).toISOString() : null, recommendedBroker: await recommend(l.assigned_broker_id) } } : {})
+      ...(oldestAt ? { oldestAt } : {}),
+      ...(l ? { lead: { ref: refLabel(l.ref), version: Number(l.version || 1), assigneeId: l.assigned_broker_id || null, dueAt: l.next_follow_up_at ? new Date(l.next_follow_up_at).toISOString() : null, lastAutoReminderAt: times.length ? new Date(Math.max(...times)).toISOString() : null, recommendedBroker: rec } } : {})
     };
   }));
 }
@@ -260,7 +266,7 @@ async function home(pool, viewer, now = new Date()) {
     && Authz.canClaimLead(viewer, { agency_id: viewer.agency_id, assigned_broker_id: null, stage: "new", is_private: false });
   const sourcesAllowed = manager && (!viewer.workspace || Segments.allows(viewer.workspace, "sources"));
   const Leads = require("./leads");
-  const [personal, ops, sla, approvals, leasesSoonList, intakeChannels, progress, nextDay, stuckLeads, lists, sharedQueue] = await Promise.all([
+  const [personal, ops, sla, approvals, leasesSoonList, intakeChannels, progress, nextDay, stuckLeads, lists, sharedQueue, newLeadsSeries] = await Promise.all([
     Digest.briefData(pool, viewer, now),
     opsCard(pool, viewer, now),
     leadSlaCounts(pool, viewer, sectionIds, now),
@@ -290,7 +296,8 @@ async function home(pool, viewer, now = new Date()) {
     ) : null,
     solo ? stuckLeadsCount(pool, viewer, [viewer.id], now) : manager ? 0 : stuckLeadsCount(pool, viewer, sectionIds, now),
     manager || teamLead ? agencyQueues(pool, viewer, now) : null,
-    shared ? Leads.queueByBroker(pool, viewer, { queue: "unassigned" }, { now }) : null
+    shared ? Leads.queueByBroker(pool, viewer, { queue: "unassigned" }, { now }) : null,
+    leadSeries(pool, viewer, manager ? null : ids, now)
   ]);
   const nextViewing = tasksOf({ ...personal, overdue: [] }).find((task) => task.kind === "viewing" && task.at && new Date(task.at) >= now) || null;
   const overdue = personal.overdue.length;
@@ -339,10 +346,55 @@ async function home(pool, viewer, now = new Date()) {
     hour, ops, tomorrowViewings, completed: progress?.rows[0].n,
     overdue, calls, newLeads, nextViewing,
     waitingOver1h, intake, approvals, commissions, leasesSoon,
+    newLeadsSeries,
     priorities: richPriorities,
     // The viewer's own items: the manager's and a team lead's (their follow-ups, calls, next viewing, uncontacted leads).
     // Brokers see theirs in priorities; the solo owner has one list.
     mine: !solo && (manager || teamLead) ? Urgency.mineItems({ overdue, calls, newLeads: personal.uncontacted, nextViewing, lang }) : []
+  };
+}
+
+/** Time-series buckets of newly created leads (today = 6x4h, week = 7 days, month = 4 weeks) for the Home chart. */
+async function leadSeries(pool, viewer, scopeBrokerIds, now) {
+  const monthStart = new Date(Stages.cairoDayAt(now, -27, 0));
+  const args = [viewer.agency_id, monthStart.toISOString(), now.toISOString()];
+  const scopeSql = scopeBrokerIds ? ` AND l.assigned_broker_id = ANY($${args.push(scopeBrokerIds)}::uuid[])` : "";
+  const { rows } = await pool.query(
+    `SELECT l.created_at FROM leads l WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.created_at >= $2 AND l.created_at < $3${scopeSql}`,
+    args
+  );
+  const times = rows.map((r) => new Date(r.created_at).getTime());
+  const todayStart = new Date(Stages.cairoDayAt(now, 0, 0)).getTime();
+  const todayBuckets = [0, 0, 0, 0, 0, 0];
+  const weekBuckets = [0, 0, 0, 0, 0, 0, 0];
+  const monthBuckets = [0, 0, 0, 0];
+  const weekStart = new Date(Stages.cairoDayAt(now, -6, 0)).getTime();
+  const monthStartMs = monthStart.getTime();
+  for (const t of times) {
+    if (t >= todayStart) {
+      const idx = Math.min(5, Math.max(0, Math.floor((t - todayStart) / (4 * 3600 * 1000))));
+      todayBuckets[idx] += 1;
+    }
+    if (t >= weekStart) {
+      const idx = Math.min(6, Math.max(0, Math.floor((t - weekStart) / DAY)));
+      weekBuckets[idx] += 1;
+    }
+    const wIdx = Math.min(3, Math.max(0, Math.floor((t - monthStartMs) / (7 * DAY))));
+    monthBuckets[wIdx] += 1;
+  }
+  const dayNames = viewer.preferred_lang === "en"
+    ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    : ["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
+  const weekLabels = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(Stages.cairoDayAt(now, i - 6, 0));
+    const wd = new Date(d.toLocaleString("en-US", { timeZone: "Africa/Cairo" })).getDay();
+    return dayNames[wd];
+  });
+  const monthLabels = viewer.preferred_lang === "en" ? ["W1", "W2", "W3", "W4"] : ["أ١", "أ٢", "أ٣", "أ٤"];
+  return {
+    today: { labels: ["00", "04", "08", "12", "16", "20"], values: todayBuckets, total: todayBuckets.reduce((a, b) => a + b, 0) },
+    week: { labels: weekLabels, values: weekBuckets, total: weekBuckets.reduce((a, b) => a + b, 0) },
+    month: { labels: monthLabels, values: monthBuckets, total: monthBuckets.reduce((a, b) => a + b, 0) }
   };
 }
 

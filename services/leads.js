@@ -884,6 +884,8 @@ function searchWhere(f, where, add, now, slaOn = false) {
       where
     );
   }
+  if (f.created?.since) add("l.created_at >= ?", f.created.since.toISOString());
+  if (f.created?.until) add("l.created_at < ?", f.created.until.toISOString());
   if (f.assignedLastMonth) {
     const thisMonth = "date_trunc('month', NOW() AT TIME ZONE 'Africa/Cairo')";
     where.push(`l.assigned_at >= ((${thisMonth} - interval '1 month') AT TIME ZONE 'Africa/Cairo')`,
@@ -1237,9 +1239,51 @@ async function nudgeBroker(pool, actor, brokerId, { now = new Date() } = {}) {
   return { ok: true, delivered: Boolean(outcome) };
 }
 
+/** Distributes all unassigned active leads evenly across eligible brokers (fewest open leads first). */
+async function distributeUnassigned(pool, actor, { now = new Date() } = {}) {
+  const Segments = require("../domain/segments");
+  if (!Authz.isManager(actor) && !Authz.isTeamLead(actor)) return { error: "forbidden" };
+  if (actor.workspace && !Segments.allows(actor.workspace, "assignLeads")) return { error: "forbidden" };
+  const LeadRules = require("./leadRules");
+  const { brokers } = await LeadRules.routingList(pool, actor.agency_id);
+  const nowMs = now.getTime();
+  const eligible = brokers.filter((b) => (!b.away_until || new Date(b.away_until).getTime() <= nowMs)
+    && (Authz.isManager(actor) || b.id === actor.id || b.team_lead_id === actor.id));
+  if (!eligible.length) return { error: "no_eligible_brokers" };
+  const { rows } = await listLeads(pool, actor, { queue: "unassigned", limit: 100, oldestFirst: true }, { now });
+  if (!rows.length) return { assigned: 0 };
+  const loads = eligible.map((b) => ({ id: b.id, open: Number(b.open_leads || 0), name: b.name }));
+  let assigned = 0;
+  for (const lead of rows) {
+    loads.sort((a, b) => a.open - b.open || String(a.name || "").localeCompare(String(b.name || "")));
+    const target = loads[0];
+    const r = await assignLead(pool, actor, lead.id, target.id, { version: lead.version });
+    if (!r.error && !r.conflict) {
+      target.open += 1;
+      assigned += 1;
+    }
+  }
+  return { assigned };
+}
+
+/** Sends one coaching nudge to every broker who currently has at least one overdue follow-up. */
+async function nudgeOverdueBrokers(pool, actor, { now = new Date() } = {}) {
+  if (!Authz.isManager(actor) && !Authz.isTeamLead(actor)) return { error: "forbidden" };
+  const { rows } = await listLeads(pool, actor, { queue: "overdue", limit: 100 }, { now });
+  const brokerIds = [...new Set(rows.map((r) => r.assigned_broker_id).filter(Boolean))];
+  let nudged = 0;
+  for (const brokerId of brokerIds) {
+    const r = await nudgeBroker(pool, actor, brokerId, { now });
+    if (r.ok) nudged += 1;
+  }
+  return { nudged, totalBrokers: brokerIds.length };
+}
+
 module.exports = {
   nudgeLead,
   nudgeBroker,
+  distributeUnassigned,
+  nudgeOverdueBrokers,
   restoreBrokerLeads,
   historyFor,
   historyPeople,

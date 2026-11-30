@@ -112,7 +112,7 @@ describe("Worker rendering", () => {
   test("the queue is bounded (QUEUE_FULL instead of unbounded memory)", async () => {
     const s = SAMPLES[6];
     const model = Flyer.buildFlyerModel({ listing: s.listing });
-    const jobs = Array.from({ length: 12 }, () => Flyer.renderOffThread({ model, theme: "dark", bufs: [], logoBuf: null }).then(() => "ok", (e) => e.code));
+    const jobs = Array.from({ length: 25 }, () => Flyer.renderOffThread({ model, theme: "dark", bufs: [], logoBuf: null }).then(() => "ok", (e) => e.code));
     const results = await Promise.all(jobs);
     expect(results).toContain("QUEUE_FULL");
     expect(results.filter((r) => r === "ok").length).toBeGreaterThan(0);

@@ -89,7 +89,8 @@ async function runCrmLeads(pool, actor, queueHint, en, urgencyNow = null) {
   const canAssign = (isManagerOrOwner(actor) || isTeamLead(actor)) && allowsFeature(actor, "assignLeads");
   const canNudge = (isManagerOrOwner(actor) || isTeamLead(actor)) && hasMultiBrokerScope(actor);
   const stuckHolders = new Set(rows.map((r) => r.assigned_broker_id).filter(Boolean));
-  const recommendedBrokers = canAssign ? await recommendedForAgency(pool, actor, stuckHolders) : [];
+  // Reassign chips only fit leads nobody owns; assigned queues get "ask for update" / "open lead".
+  const recommendedBrokers = canAssign && queue === "unassigned" ? await recommendedForAgency(pool, actor, stuckHolders) : [];
   const labelMap = {
     "waiting-over-1h": en ? "Leads waiting > 1h" : "ليدز مستنيين أكتر من ساعة",
     unassigned: en ? "Unassigned leads" : "ليدز من غير بروكر",

@@ -196,6 +196,13 @@ async function brokerActivity(pool, agencyId, { since, until = new Date() }) {
   return [...per.values()];
 }
 
+/** The dashboard's period window ({ since, until }): a custom from/to (Cairo days), today for 1, else the last N days. The leads list reuses it so a dashboard tap shows the same leads. */
+function periodInterval({ days = 30, from = null, to = null, now = new Date() } = {}) {
+  const period = periodOf(days);
+  if (from || to) return resolveInterval({ from, to, days: period, now, maxDays: 366 });
+  return period === 1 ? { since: new Date(Stages.cairoDayAt(now, 0, 0)), until: now } : { since: new Date(now.getTime() - period * DAY), until: now };
+}
+
 /**
  * The agency dashboard: pipeline now, the period's totals, and the leaderboard (deals, then commission, then moves).
  * brokerId narrows it to one broker; teamLeadId to one team lead's brokers (an id that is not a team lead here gives the agency view).
@@ -211,13 +218,7 @@ async function agencyDashboard(pool, manager, { days = 30, from = null, to = nul
     teamLeadId = null;
   }
   const period = periodOf(days);
-  const interval = (from || to)
-    ? resolveInterval({ from, to, days: period, now, maxDays: 366 })
-    : period === 1
-      ? { since: new Date(Stages.cairoDayAt(now, 0, 0)), until: now }
-      : { since: new Date(now.getTime() - period * DAY), until: now };
-  const since = interval.since;
-  const until = interval.until;
+  const { since, until } = periodInterval({ days, from, to, now });
   const agencyId = manager.agency_id;
   const team = await pool.query("SELECT id, name FROM brokers WHERE agency_id = $1 AND is_active ORDER BY name", [agencyId]);
   const who = team.rows.some((b) => b.id === brokerId) ? brokerId : null; // an id from another agency is ignored
@@ -472,4 +473,4 @@ async function ownerPeriod(pool, broker, p, config = getConfig()) {
   return { now, before };
 }
 
-module.exports = { deliveryHealth, ownerPeriod, PERIODS, isOwner, isManager, brokerActivity, agencyDashboard, ownerDashboard, weekStart };
+module.exports = { deliveryHealth, ownerPeriod, PERIODS, periodInterval, isOwner, isManager, brokerActivity, agencyDashboard, ownerDashboard, weekStart };

@@ -2110,6 +2110,7 @@
       "deliveryHealth": ["pool", "now"],
       "ownerPeriod": ["pool", "broker", "p", "config"],
       "PERIODS": "Array",
+      "periodInterval": ["params"],
       "isOwner": ["broker", "config"],
       "isManager": ["b"],
       "brokerActivity": ["pool", "agencyId", "params"],
@@ -2292,6 +2293,8 @@
     "services/leads.js": {
       "nudgeLead": ["pool", "actor", "refOrId", "params"],
       "nudgeBroker": ["pool", "actor", "brokerId", "params"],
+      "distributeUnassigned": ["pool", "actor", "params"],
+      "nudgeOverdueBrokers": ["pool", "actor", "params"],
       "restoreBrokerLeads": ["pool", "agencyId", "brokerId", "params"],
       "historyFor": ["pool", "actor", "key", "params"],
       "historyPeople": ["pool", "actor"],

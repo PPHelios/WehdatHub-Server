@@ -251,6 +251,30 @@ test("manual lead nudge notifies assigned broker with 1-tap buttons, enforces te
   expect((await call("admin", "post", `/leads/${unassigned.ref}/nudge`)).status).toBe(422);
 });
 
+test("bulk actions: distribute unassigned spreads leads evenly, nudge-overdue pings each overdue broker once", async () => {
+  expect((await call("broker", "post", "/leads/distribute-unassigned")).status).toBe(403);
+  expect((await call("broker", "post", "/leads/nudge-overdue")).status).toBe(403);
+
+  for (const p of ["01066660001", "01066660002", "01066660003", "01066660004"]) {
+    await call("admin", "post", "/leads", { phone1: p, name: "Pool", assignTo: null });
+  }
+  const dist = await call("admin", "post", "/leads/distribute-unassigned");
+  expect(dist.status).toBe(200);
+  expect(dist.body.assigned).toBe(4);
+  const counts = await h.query("SELECT assigned_broker_id, count(*)::int AS n FROM leads WHERE agency_id = $1 AND assigned_broker_id IS NOT NULL GROUP BY 1", [h.AGENCY_A]);
+  const ns = counts.map((r) => r.n);
+  expect(Math.max(...ns) - Math.min(...ns)).toBeLessThanOrEqual(1);
+  expect((await call("admin", "post", "/leads/distribute-unassigned")).body.assigned).toBe(0);
+
+  await h.query("UPDATE leads SET follow_up_status = 'open', next_follow_up_at = now() - interval '1 day' WHERE agency_id = $1", [h.AGENCY_A]);
+  const brokers = new Set(counts.map((r) => r.assigned_broker_id));
+  const nudge = await call("admin", "post", "/leads/nudge-overdue");
+  expect(nudge.status).toBe(200);
+  expect(nudge.body).toEqual({ nudged: brokers.size, totalBrokers: brokers.size });
+  // Cooldown: a second press inside 2h nudges nobody.
+  expect((await call("admin", "post", "/leads/nudge-overdue")).body.nudged).toBe(0);
+});
+
 test("broker nudge: manager or the broker's team lead only, 204, counts in the message without names, 1 per broker per 2h, 404 outside scope", async () => {
   const brokerId = h.BROKERS.broker.id;
   const lead = (await call("broker", "post", "/leads", { phone1: "01077773333", name: "Secret Client" })).body.lead;
@@ -312,4 +336,19 @@ test("the app's lead create passes assignTo through for a manager, refuses a non
   const byBroker = await call("broker", "post", "/leads", { phone1: "01088880003", name: "Broker Own", assignTo: h.BROKERS.colleague.id });
   expect(byBroker.status).toBe(201);
   expect(byBroker.body.lead.assigneeId).toBe(h.BROKERS.broker.id);
+});
+
+test("a dashboard period (days or from/to) limits the list and tab counts to leads created in that window", async () => {
+  const old = (await call("broker", "post", "/leads", { phone1: "01033335555", name: "Old lead" })).body.lead;
+  await call("broker", "post", "/leads", { phone1: "01033336666", name: "New lead" });
+  const fortyDaysAgo = new Date(Date.now() - 40 * 86400 * 1000).toISOString();
+  await h.query("UPDATE leads SET created_at = $2 WHERE agency_id = $1 AND ref = $3", [h.AGENCY_A, fortyDaysAgo, Number(old.ref.replace(/\D/g, ""))]);
+
+  expect((await call("broker", "get", "/leads")).body.total).toBe(2);
+  const last30 = await call("broker", "get", "/leads?days=30");
+  expect(last30.body.total).toBe(1);
+  expect(last30.body.items[0].name).toBe("New lead");
+  expect((await call("broker", "get", "/leads/counts?days=30")).body.counts.all).toBe(1);
+  const day = fortyDaysAgo.slice(0, 10);
+  expect((await call("broker", "get", `/leads?from=${day}&to=${day}`)).body.items.map((l) => l.name)).toEqual(["Old lead"]);
 });

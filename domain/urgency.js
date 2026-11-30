@@ -14,21 +14,21 @@ function roleGroup(role) {
 
 // One short reason per item, built from counts (no AI). [ar, en] templates; {n} is the count.
 const WHY = {
-  unassigned: ["{n} ليد مفيش حد ماسكه", "{n} lead(s) nobody owns"],
-  "waiting-over-1h": ["{n} ليد مستني ردك من أكتر من ساعة", "{n} lead(s) waiting over an hour for a first reply"],
-  "uncontacted-old": ["{n} ليد ماتكلمش من أكتر من يوم", "{n} lead(s) not contacted for a day"],
-  overdue: ["{n} متابعة فاتت ميعادها", "{n} follow-up(s) past due"],
-  intake: ["{n} مشكلة في مصادر الليدز", "{n} problem(s) with lead sources"],
-  approvals: ["{n} طلب مستني موافقتك", "{n} request(s) waiting for your approval"],
-  "owner-names": ["{n} تغيير اسم مالك مستني موافقة", "{n} owner name change(s) to approve"],
-  commissions: ["{n} عمولة محتاجة متابعة", "{n} commission(s) need attention"],
+  unassigned: ["{n} ليد جديد لسه ماتوزعوش على أي بروكر", "{n} new lead(s) not assigned to any broker yet"],
+  "waiting-over-1h": ["{n} ليد متوزع ولسه ماتسجلش أول تواصل من أكتر من ساعة", "{n} assigned lead(s) with no first contact logged (>1h)"],
+  "uncontacted-old": ["{n} ليد متوزع ولسه ماتسجلش أول تواصل من أكتر من ٢٤ ساعة", "{n} assigned lead(s) with no first contact logged (>24h)"],
+  overdue: ["{n} متابعة معادها فات ولسه ماتسجّلش تحديث", "{n} follow-up(s) past due with no update logged"],
+  intake: ["{n} مشكلة في استقبال الليدز من القنوات", "{n} issue(s) receiving leads from channels"],
+  approvals: ["{n} طلب كشف تفاصيل مالك مستني موافقتك", "{n} owner-details access request(s) awaiting approval"],
+  "owner-names": ["{n} طلب تغيير اسم مالك مستني موافقة", "{n} owner name change(s) awaiting approval"],
+  commissions: ["{n} عمولة مطور مستحقة أو محتاجة متابعة", "{n} developer commission(s) needing follow-up"],
   "next-viewing": ["معاينة جاية قريب", "A viewing is coming up"],
-  calls: ["{n} مكالمة مطلوبة النهارده", "{n} call(s) due today"],
-  "new-leads": ["{n} ليد جديد لسه ماتكلمش", "{n} new lead(s) not contacted yet"],
+  calls: ["{n} مكالمة مجدولة مطلوبة النهارده", "{n} scheduled call(s) due today"],
+  "new-leads": ["{n} ليد جديد لسه ماتسجلش أول تواصل", "{n} new lead(s) with no first contact logged"],
   "leases-soon": ["{n} عقد إيجار قرب ينتهي", "{n} lease(s) ending soon"],
-  "tomorrow-viewings": ["{n} معاينة بكرة", "{n} viewing(s) tomorrow"],
-  "overdue-units": ["{n} وحدة محتاجة تأكيد", "{n} unit(s) need confirming"],
-  "stuck-leads": ["{n} ليد واقف من أكتر من 14 يوم", "{n} lead(s) stuck for over 14 days"],
+  "tomorrow-viewings": ["{n} معاينة مجدولة بكرة", "{n} viewing(s) scheduled tomorrow"],
+  "overdue-units": ["{n} وحدة ماتأكدتش بقالها ٢١ يوم", "{n} unit(s) unconfirmed for 21+ days"],
+  "stuck-leads": ["{n} ليد ماتحركش مرحلته من أكتر من ١٤ يوم", "{n} lead(s) with no stage move for 14+ days"],
   "shared-unassigned": ["{n} ليد من غير بروكر تقدر تاخده", "{n} unassigned lead(s) you can take"]
 };
 

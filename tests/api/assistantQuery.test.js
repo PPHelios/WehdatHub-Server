@@ -48,8 +48,15 @@ test("deterministic CRM queries spend 0 AI credits and return Option B cards + a
   expect(waiting.body).toMatchObject({ intent: "crm_leads", aiUsed: false });
   const stuckCard = waiting.body.cards.find((c) => c.kind === "stuck_leads");
   expect(stuckCard.items[0]).toMatchObject({ ref: expect.stringMatching(/^L-\d+$/) });
-  expect(stuckCard.recommendedBrokers.map((b) => b.id)).toContain(h.BROKERS.colleague.id);
-  expect(stuckCard.recommendedBrokers.map((b) => b.id)).not.toContain(h.BROKERS.broker.id);
+  // Assigned leads get "ask for update", not reassignment chips.
+  expect(stuckCard.recommendedBrokers).toEqual([]);
+
+  await Leads.captureLead(h.pool, brokerRow, { phones: "01088882222", name: "Nobody Owns" })
+    .then(({ lead: l }) => h.query("UPDATE leads SET assigned_broker_id = NULL WHERE id = $1", [l.id]));
+  const unassigned = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "unassigned leads", mode: "auto" });
+  const unassignedCard = unassigned.body.cards.find((c) => c.kind === "stuck_leads");
+  expect(unassignedCard.queue).toBe("unassigned");
+  expect(unassignedCard.recommendedBrokers.map((b) => b.id)).toContain(h.BROKERS.colleague.id);
 
   const disc = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "who is not updating leads?", mode: "auto" });
   expect(disc.status).toBe(200);
