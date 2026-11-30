@@ -1291,7 +1291,6 @@ async function nudgeBroker(pool, actor, brokerId, { now = new Date() } = {}) {
   return { ok: true, delivered: Boolean(outcome) };
 }
 
-<<<<<<< HEAD
 /** Distributes all unassigned active leads evenly across eligible brokers (fewest open leads first). */
 async function distributeUnassigned(pool, actor, { now = new Date() } = {}) {
   const Segments = require("../domain/segments");
@@ -1330,7 +1329,8 @@ async function nudgeOverdueBrokers(pool, actor, { now = new Date() } = {}) {
     if (r.ok) nudged += 1;
   }
   return { nudged, totalBrokers: brokerIds.length };
-=======
+}
+
 /** Distinct lead sources for filter dropdowns (built-in + intake + cold call sheets). */
 async function distinctSources(pool, agencyId) {
   const builtIn = Stages.SOURCES.map(([enName]) => enName);
@@ -1345,7 +1345,6 @@ async function distinctSources(pool, agencyId) {
 async function creatorsFor(pool, agencyId) {
   const { rows } = await pool.query("SELECT id, name, role FROM brokers WHERE agency_id = $1 AND is_active ORDER BY name, id", [agencyId]);
   return rows;
->>>>>>> main
 }
 
 module.exports = {
