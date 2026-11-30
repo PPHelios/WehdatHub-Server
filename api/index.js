@@ -123,6 +123,7 @@ function mountApi(app, { pool }) {
   require("./today").register(priv, { pool });
   require("./search").register(priv, { pool });
   require("./leads").register(priv, { pool });
+  require("./coldCalls").register(priv, { pool });
   require("./unitsWrite").register(priv, { pool });
   require("./viewings").register(priv, { pool });
   require("./team").register(priv, { pool });

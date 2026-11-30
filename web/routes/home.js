@@ -149,6 +149,7 @@ function todayPage({ broker, agency, welcome, day, now, en, csrf }) {
   ${count(d.counts.newLeads, en ? "New leads" : "ليدز جديدة", "/app/leads?tab=new", "leads", d.counts.newLeads ? "hot" : "")}
 </div>
 ${welcome ? welcomeCard(welcome, en) : ""}
+<div class="today-workspace">
 <section class="stack" data-today>
   <div class="row between"><h2>${en ? "Needs you now" : "مطلوب منك دلوقتي"}</h2><a class="section-link" href="/app/leads?tab=overdue">${en ? "All" : "الكل"}</a></div>
   ${shown.length
@@ -164,11 +165,23 @@ ${welcome ? welcomeCard(welcome, en) : ""}
     : html`<p class="card muted empty">${en ? "Nothing waiting. Add a unit or a lead with the + button." : "مفيش حاجة مستنياك. ضيف وحدة أو ليد من زرار +."}</p>`}
   ${total > shown.length ? html`<a class="btn secondary" href="/app/leads?tab=overdue">${en ? `${total - shown.length} more` : `${total - shown.length} كمان`}</a>` : ""}
 </section>
+<div class="today-overview">
 ${TodayCards.render(d.cards || {}, en)}
+${d.coldCallDue ? html`<a class="card task" href="/app/cold-calls/${d.coldCallDue.sheetId}?calling=1" data-today-cold-due><div class="row between"><b>📞 ${en ? "Calls due now" : "مكالمات مستحقة دلوقتي"}</b><span class="chip new">${d.coldCallDue.due}</span></div><span class="muted">${en ? "Start calling" : "ابدأ الاتصال"}</span></a>` : ""}
+${(d.coldCallCampaigns || []).length
+  ? html`<section class="stack" data-today-campaigns><div class="row between"><h2>📊 ${en ? "Campaigns" : "الحملات"}</h2><a href="/app/cold-calls">${en ? "All" : "الكل"}</a></div>
+  ${d.coldCallCampaigns.map((c) => html`<a class="card task" href="/app/cold-calls/${c.sheetId}/results?run=${c.runId}" data-today-campaign="${c.runId}"><div class="row between"><b>${c.campaign}</b><span class="muted">${c.sheet}</span></div><span class="small">${c.attempted}${c.eligible != null ? ` / ${c.eligible}` : ""} ${en ? "called" : "اتكلموا"} · ${c.newLeads} ${en ? "leads" : "ليد"} · ${c.ownersAdded} ${en ? "owners" : "مالك"} · ${c.unitsCreated} ${en ? "units" : "وحدة"}</span>${c.overdue ? html` <span class="chip late">${c.overdue} ${en ? "overdue" : "متأخرة"}</span>` : ""}${c.stalled ? html` <span class="chip late">${en ? "Stalled" : "واقفة"}</span>` : ""}</a>`)}</section>`
+  : ""}
+${(d.coldCallCallbacks || []).length
+  ? html`<section class="stack" data-today-cold-callbacks><div class="row between"><h2>📞 ${en ? "Cold call callbacks" : "معاودة اتصال (مكالمات باردة)"}</h2><a href="/app/cold-calls">${en ? "All" : "الكل"}</a></div>
+  ${(d.coldCallCallbacks || []).slice(0, 5).map((c) => html`<article class="card task" data-cold-callback="${c.id}"><div class="row between"><a class="grow" href="/app/cold-calls/${c.sheetId}"><b>${c.name || c.sheetTitle}</b><span class="muted">${c.callbackAt ? fmtTime(c.callbackAt, en) : ""}</span></a><span class="chip ${c.overdue ? "late" : "new"}">${c.overdue ? (en ? "Late" : "متأخرة") : (en ? "Call back" : "اتصال")}</span></div><div class="row actions">${c.phone ? html`<a class="btn call" href="tel:+${c.phone}">${icon("phone", 16)} ${en ? "Call" : "اتصال"}</a>` : ""}<a class="btn secondary" href="/app/cold-calls/${c.sheetId}" aria-label="${en ? "Open" : "افتح"}">${icon("back", 20)}</a></div></article>`)}</section>`
+  : ""}
 ${(d.leases || []).length
   ? html`<section class="stack" data-today-leases><div class="row between"><h2>🔑 ${en ? "Leases ending soon" : "عقود قربت تخلص"}</h2><a href="/app/leases">${en ? "All" : "الكل"}</a></div>
   ${(d.leases || []).slice(0, 5).map((z) => html`<a class="card task" href="/app/units/${encodeURIComponent(z.code)}#lease" data-lease-soon="${z.code}"><div class="row between"><span><b>${z.code}</b> <span class="muted">${z.tenant_name || ""}</span></span><span class="chip ${z.daysLeft <= 60 ? "late" : "new"}">${en ? `${z.daysLeft} days` : `${z.daysLeft} يوم`}</span></div></a>`)}</section>`
   : ""}
+</div>
+</div>
 ${Dash.isManager(broker)
   ? html`<div class="row shortcuts"><a class="btn secondary" href="/app/dashboard">${icon("chart", 20)} ${en ? "Agency dashboard" : "لوحة الشركة"}</a>${Dash.isOwner(broker) ? html`<a class="btn secondary" href="/app/owner">${icon("tools", 20)} ${en ? "App tracking" : "متابعة التطبيق"}</a>` : ""}</div>`
   : ""}`;

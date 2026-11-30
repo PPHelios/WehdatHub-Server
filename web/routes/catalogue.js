@@ -294,14 +294,14 @@ function projectPage(lang, manager, data, developers, { notice = null, prices = 
     p.delivery_raw && [L(lang, "الاستلام (زي ما اتكتب)", "Delivery (as written)"), p.delivery_raw],
     ...(data.facts || []).map((f) => [lang === "en" ? f.label_en : f.label_ar, f.value])
   ].filter(Boolean);
-  const overviewTab = html`${photos.length ? carousel(photos, lang) : ""}<section class="card stack proj-head" id="details" data-project-status="${p.status}">
+  const overviewTab = html`<div class="project-overview">${photos.length ? carousel(photos, lang) : ""}<section class="card stack proj-head" id="details" data-project-status="${p.status}">
   <p>${label2(STATUS, p.status, lang)} · ${L(lang, "الاستلام", "Delivery")}: <span dir="ltr">${deliveryText(p, lang)}</span> · ${L(lang, "الصيانة", "Maintenance")}: ${pctText(p.maintenance_pct)}${p.archived_at ? html` · <strong>${L(lang, "مؤرشف", "Archived")}</strong>` : ""}</p>
   ${facts.length ? html`<dl class="pj-dl" data-project-facts>${facts.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>` : ""}
   ${(p.feature_keys || []).length ? html`<p class="row">${p.feature_keys.map((k) => html`<span class="chip chip-feature">${Features.featureLabel(k, lang)}</span>`)}</p>` : ""}
   ${[p.district, p.city].filter(Boolean).length ? html`<p>📍 ${[p.district, p.city].filter(Boolean).join("، ")}</p>` : ""}
   ${d ? html`<p>🏢 ${d.name}${manager && d?.contact_name ? ` · ${d.contact_name}` : ""}${manager && d?.contact_phone ? html` · <a href="tel:${d.contact_phone}" dir="ltr" data-developer-contact>${d.contact_phone}</a>` : ""}</p>` : ""}
   ${manager && d?.notes ? html`<p class="muted">🔒 ${d.notes} <span>(${L(lang, "ملاحظات المطور: مش بتتقرا في السؤال", "developer notes: not used by Ask")})</span></p>` : ""}
-</section>
+</section></div>
 ${manager ? html`<div class="row proj-actions"><a class="btn" href="${base}/edit" data-edit-project>${L(lang, "تعديل المشروع", "Edit project")}</a>
   <form method="post" action="${base}/archive" class="inline"><input type="hidden" name="archived" value="${p.archived_at ? "0" : "1"}"><button type="submit" class="secondary">${p.archived_at ? L(lang, "رجّعه من الأرشيف", "Restore") : L(lang, "أرشفة المشروع", "Archive project")}</button></form></div>` : ""}
 

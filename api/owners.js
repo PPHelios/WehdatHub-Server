@@ -25,7 +25,8 @@ function register(api, { pool }) {
   api.get("/owners", gate, async (req, res) => {
     const b = req.session.broker;
     const page = Math.max(0, parseInt(req.query.page, 10) || 0);
-    const list = await Owners.listFor(pool, b, { q: String(req.query.q || "").slice(0, 80), limit: 50, offset: page * 50, onlyPrivate: req.query.private === "1" && isAgencyOwner(b) });
+    const coldCallUnitless = req.query.coldCallUnitless === "1";
+    const list = await Owners.listFor(pool, b, { q: String(req.query.q || "").slice(0, 80), limit: 50, offset: page * 50, onlyPrivate: req.query.private === "1" && isAgencyOwner(b), coldCallUnitless });
     // Only the last digits go out in the list; the full number is counted and sent when one owner is opened.
     res.json({ items: list.rows.map((o) => ({ ...o, phones: (o.phones || []).map(Phone.maskPhone), phones_masked: true })), more: list.more });
   });

@@ -53,6 +53,8 @@ const FILES = {
   // Excel import: the workbook is read in the browser, tab by tab.
   "xlsxread.js": path.join(STATIC_DIR, "xlsxread.js"),
   "ximport.js": path.join(STATIC_DIR, "ximport.js"),
+  "peopleImport.js": path.join(STATIC_DIR, "peopleImport.js"),
+  "coldcalls.js": path.join(STATIC_DIR, "coldcalls.js"),
   // The review page of an Excel import while it is being saved: progress bar, reload at the end.
   "applypoll.js": path.join(STATIC_DIR, "applypoll.js"),
   "htmx.min.js": require.resolve("htmx.org/dist/htmx.min.js"),

@@ -3,8 +3,10 @@
 // runs in the background with a progress bar, and the template. Nothing is written before the apply.
 "use strict";
 
+const express = require("express");
 const RateLimit = require("../../lib/rateLimit");
 const Sheets = require("../../lib/sheets");
+const PeopleGrid = require("../../lib/peopleGrid");
 const LeadImports = require("../../services/leadImports");
 const Imports = require("../../services/imports");
 const LeadImport = require("../../domain/leadImport");
@@ -56,20 +58,22 @@ const ORDER = ["new", "merge", "colleague", "erased_before", "repeated", "invali
 
 const who = (i, lang) => html`${i.name || L(lang, "بدون اسم", "No name")} · ${i.phones.map((p, n) => html`${n ? "، " : ""}${phoneLtr(Phone.displayPhone(p))}`)}`;
 
-function formBody(req, { error = null } = {}) {
+function formBody(req, { error = null, assets = null } = {}) {
   const lang = langOf(req);
   const manager = isManager(req.session.broker);
   return html`<h1>📥 ${L(lang, "تحميل ليدز من ملف", "Import clients from a file")}</h1>
 ${error ? html`<p class="card notice bad" role="alert">⚠️ ${error}</p>` : ""}
-<form method="post" action="/app/leads/import" enctype="multipart/form-data" class="card stack" data-progress>
+<form method="post" action="/app/leads/import" enctype="multipart/form-data" class="card stack" data-progress data-people-grid data-grid-url="/app/leads/import/grid">
   <input type="hidden" name="_csrf" value="${req.session.csrf}">
-  <p class="muted">${L(lang, "ملف CSV أو إكسيل (.xlsx)، لحد 5 ميجا و2000 صف. لازم عمود الموبايل؛ الباقي اختياري. هنوريك كل صف هيعمل إيه قبل أي حفظ. استخدم", "A CSV or Excel (.xlsx) file, up to 5 MB and 2,000 rows. The phone column is required; the rest is optional. You see what each row will do before anything is saved. Use")} <a href="/app/leads/import/template.xlsx">${L(lang, "النموذج ده", "this template")}</a>.</p>
+  <p class="muted">${L(lang, "ملف CSV أو إكسيل (.xlsx)، لحد 5 ميجا و5,000 صف. لازم عمود الموبايل؛ الباقي اختياري. هنوريك كل صف هيعمل إيه قبل أي حفظ. استخدم", "A CSV or Excel (.xlsx) file, up to 5 MB and 5,000 rows. The phone column is required; the rest is optional. You see what each row will do before anything is saved. Use")} <a href="/app/leads/import/template.xlsx">${L(lang, "النموذج ده", "this template")}</a>.</p>
   <input type="file" name="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
   ${manager
     ? html`<label class="check"><input type="checkbox" name="round_robin" value="1"> ${L(lang, "وزّع الليدز اللي مالهمش بروكر على الأقل في عدد الليدز المفتوحة، وبالدور لو العدد متساوي", "Assign new clients without a broker to the least-loaded brokers, rotating when loads are equal")}</label>`
     : ""}
+  <div data-pg-status hidden></div>
   <button type="submit">${L(lang, "راجع الملف", "Review the file")}</button>
-</form>`;
+</form>
+${assets ? html`<script src="${assets.url("zipread.js")}" defer></script><script src="${assets.url("xlsxread.js")}" defer></script><script src="${assets.url("peopleImport.js")}" defer></script>` : ""}`;
 }
 
 function section(imp, kind, lang, body) {
@@ -81,6 +85,44 @@ function section(imp, kind, lang, body) {
 ${extra > 0 ? html`<p class="muted">${L(lang, `و${extra} كمان`, `and ${extra} more`)}</p>` : ""}</section>`;
 }
 
+const LEAD_FIELD_LABELS = {
+  phone: ["الموبايل", "Phone"],
+  phone2: ["رقم تاني", "Second phone"],
+  name: ["الاسم", "Name"],
+  kind: ["النوع", "Lead type"],
+  source: ["المصدر", "Source"],
+  budget: ["الميزانية", "Budget"],
+  location: ["المنطقة / الكمبوند", "Area / compound"],
+  property_type: ["نوع العقار", "Property type"],
+  bedrooms: ["الغرف", "Bedrooms"],
+  listing_type: ["بيع / إيجار", "Sale / rent"],
+  notes: ["ملاحظات", "Notes"],
+  stage: ["المرحلة", "Stage"],
+  assigned: ["المسؤول", "Assigned to"],
+  lawful_basis: ["الأساس القانوني", "Lawful basis"]
+};
+
+function readingCard(imp, req, lang) {
+  const infos = (Array.isArray(imp.payload.tabs) ? imp.payload.tabs : []).filter((t) => t.rows || (t.cols || []).length);
+  if (!infos.length) return "";
+  const canChange = imp.status === "ready" && Array.isArray(imp.payload.grid?.tabs);
+  const keys = [...new Set(LeadImport.KEYS.filter((k) => k !== "platform" && k !== "campaign"))];
+  const colName = (c) => c.h || `${L(lang, "عمود", "Column")} ${c.c}`;
+  const fieldName = (k) => (LEAD_FIELD_LABELS[k] ? L(lang, LEAD_FIELD_LABELS[k][0], LEAD_FIELD_LABELS[k][1]) : k);
+  return html`<details class="card stack" data-read-card><summary>🔎 ${L(lang, "إزاي قرينا الملف", "How we read your file")}</summary>
+  ${infos.map((t) => html`<div class="stack" data-read-tab="${t.name}">
+    <h3>${t.name || "—"} <span class="muted">${t.rows || 0} ${L(lang, "صف", "rows")}</span></h3>
+    <p class="row">${(t.cols || []).filter((c) => c.k).map((c) => html`<span class="chip good" data-col-map="${c.k}">${colName(c)} → ${fieldName(c.k)}</span>`)}</p>
+    ${canChange && (t.cols || []).length
+      ? html`<details><summary>${L(lang, "غيّر قراءة التاب ده", "Change how this tab is read")}</summary>
+      <form method="post" action="/app/leads/import/${imp.id}/mapping" class="stack" data-mapping-form>
+      <input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="tab" value="${t.name}">
+      ${t.cols.map((c) => html`<label>${colName(c)}<select name="map_${c.c}"><option value=""${c.k ? "" : raw(" selected")}>${L(lang, "— سيبه —", "— leave out —")}</option>${keys.map((k) => html`<option value="${k}"${c.k === k ? raw(" selected") : ""}>${fieldName(k)}</option>`)}</select></label>`)}
+      <button type="submit" class="secondary">${L(lang, "اقرا التاب بالاختيارات دي", "Read the tab with these choices")}</button></form></details>` : ""}
+  </div>`)}
+</details>`;
+}
+
 function planBody(imp, req) {
   const lang = langOf(req);
   const { counts } = imp.payload;
@@ -88,6 +130,7 @@ function planBody(imp, req) {
   const n = (counts.new || 0) + (counts.merge || 0);
   return html`<h1>📥 ${L(lang, "مراجعة التحميل", "Review the import")} <span class="muted">${imp.filename || ""}</span></h1>
 <p class="muted" data-counts>${ORDER.filter((k) => counts[k]).map((k) => `${L(lang, KIND_LABEL[k][0], KIND_LABEL[k][1]).split(" (")[0]}: ${counts[k]}`).join(" · ")}</p>
+${readingCard(imp, req, lang)}
 ${section(imp, "new", lang, (i) => html`${who(i, lang)} · ${Stages.kindLabel(i.fields.kind, lang)}${i.fields.stage && i.fields.stage !== "new" ? ` · ${Stages.stageLabel(i.fields.stage, lang)}` : ""}${i.assignee_name ? ` · 🧑‍💼 ${i.assignee_name}` : ""}${warn(i)}`)}
 ${section(imp, "merge", lang, (i) => html`${Card.refLabel(i.ref)} · ${who(i, lang)}${i.fills.length ? ` · ${L(lang, "هيتكمّل:", "Fills:")} ${i.fills.map((f) => L(lang, FILL_LABEL[f][0], FILL_LABEL[f][1])).join("، ")}` : ` · ${L(lang, "مفيش جديد", "Nothing new")}`}${warn(i)}`)}
 ${section(imp, "colleague", lang, (i) => who(i, lang))}
@@ -129,10 +172,10 @@ function resultBody(imp, lang) {
 </div>`;
 }
 
-function register(web, { pool, page }) {
+function register(web, { pool, page, assets = null }) {
   const importPage = (req, res, body, status = 200) => page(req, res, { title: L(langOf(req), "تحميل ليدز", "Import clients"), nav: "leads", body }, status);
 
-  web.get("/leads/import", (req, res) => importPage(req, res, formBody(req)));
+  web.get("/leads/import", (req, res) => importPage(req, res, formBody(req, { assets })));
 
   web.get("/leads/import/template.xlsx", async (_req, res) => {
     const buf = await ImportTemplate.build({
@@ -180,6 +223,70 @@ function register(web, { pool, page }) {
     const id = await LeadImports.savePlan(pool, broker, plan, { filename: String(file.originalname || "").slice(0, 120) });
     logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, operation_type: "web_import_plan", metadata: { kind: "leads", rows: table.rows.length, counts: plan.counts } });
     return res.redirect(303, `/app/leads/import/${id}`);
+  });
+
+  web.post("/leads/import/grid", express.json({ limit: "6mb" }), async (req, res) => {
+    const t0 = Date.now();
+    const lang = langOf(req);
+    const { broker } = req.session;
+    const say = (status, message) => res.status(status).json({ message });
+    const gate = await RateLimit.hit(pool, `upload:broker:${broker.id}`, RateLimit.LIMITS.uploadBroker);
+    if (!gate.allowed) return say(429, L(lang, "حملت ملفات كتير. استنى شوية.", "Too many uploads. Wait a moment."));
+    let tabs;
+    let sheet;
+    try {
+      tabs = PeopleGrid.validateTabsPayload(req.body?.tabs);
+      sheet = PeopleGrid.buildSheet(tabs, { mode: "leads", filename: String(req.body?.filename || "").slice(0, 120) });
+    } catch (err) {
+      const msg = {
+        NO_TABS: L(lang, "الملف مفيهوش تابات صالحة.", "The file has no usable tabs."),
+        TOO_MANY_TABS: L(lang, `أكتر من ${PeopleGrid.MAX_TABS} تاب.`, `More than ${PeopleGrid.MAX_TABS} tabs.`),
+        TOO_MANY_ROWS: L(lang, `أكتر من ${PeopleGrid.MAX_TOTAL_ROWS} صف.`, `More than ${PeopleGrid.MAX_TOTAL_ROWS} rows.`),
+        NO_HEADER: L(lang, "مش لاقيين عمود الموبايل في الملف.", "No phone column found in the file.")
+      }[err.code];
+      if (!msg) throw err;
+      return say(422, msg);
+    }
+    const roundRobin = req.body?.round_robin === "1" || req.body?.round_robin === true;
+    const plan = await LeadImports.planLeads(pool, broker, sheet, { roundRobin });
+    const payload = { ...plan, grid: { tabs }, overrides: null };
+    const id = await LeadImports.savePlan(pool, broker, payload, { filename: String(req.body?.filename || "").slice(0, 120) });
+    logOperation(pool, {
+      agency_id: broker.agency_id,
+      broker_id: broker.id,
+      operation_type: "lead_import_preview",
+      total_duration_ms: Date.now() - t0,
+      metadata: { rows: sheet.rows.length, tabs: sheet.tabs.length, counts: plan.counts }
+    });
+    return res.json({ url: `/app/leads/import/${id}` });
+  });
+
+  web.post("/leads/import/:id/mapping", async (req, res, next) => {
+    const { broker } = req.session;
+    const imp = await Imports.loadImport(pool, broker, req.params.id);
+    const grid = imp?.payload?.grid;
+    if (!imp || imp.kind !== "leads" || imp.status !== "ready" || !Array.isArray(grid?.tabs) || new Date(imp.expires_at) <= new Date()) return next();
+    const info = (imp.payload.tabs || []).find((t) => t.name === String(req.body?.tab ?? ""));
+    if (!info) return next();
+    const allowed = new Set(LeadImport.KEYS);
+    const overrides = { ...(imp.payload.overrides || {}) };
+    const mine = { ...(overrides[info.name] || {}) };
+    for (const c of info.cols || []) {
+      const v = req.body?.[`map_${c.c}`];
+      if (typeof v !== "string" || (v !== "" && !allowed.has(v))) continue;
+      mine[c.c] = v;
+    }
+    overrides[info.name] = mine;
+    let sheet;
+    try {
+      sheet = PeopleGrid.buildSheet(grid.tabs, { mode: "leads", filename: String(imp.filename || ""), overrides });
+    } catch (err) {
+      if (!err.code) throw err;
+      return res.redirect(303, `/app/leads/import/${imp.id}`);
+    }
+    const plan = await LeadImports.planLeads(pool, broker, sheet, { basis: imp.payload.basis, roundRobin: Boolean(imp.payload.roundRobin) });
+    await LeadImports.updatePlan(pool, broker, imp.id, { ...plan, grid: { tabs: grid.tabs }, overrides });
+    return res.redirect(303, `/app/leads/import/${imp.id}`);
   });
 
   web.get("/leads/import/:id", async (req, res, next) => {

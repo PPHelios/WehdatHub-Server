@@ -133,6 +133,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
   return html`<form id="unit-form" method="post" action="${action}" enctype="multipart/form-data" class="stack uf${mode === "edit" ? " uf-edit" : ""}" data-progress${stepped ? html` data-steps="${steps.join("|")}" data-next="${L(lang, "التالي", "Next")}" data-prev="${L(lang, "رجوع", "Back")}" data-check="/app/units/step-check"` : ""}>
   <input type="hidden" name="_csrf" value="${csrf}">
   <input type="hidden" name="warn_gate" value="1">
+  ${v.cc_row ? html`<input type="hidden" name="cc_row" value="${v.cc_row}">` : ""}
   <input type="hidden" name="save_key" value="${require("crypto").randomBytes(12).toString("base64url")}">
   ${notice ? html`<p class="card notice">${notice}</p>` : ""}
   ${error ? html`<p class="card notice bad" role="alert">${error}</p>` : ""}
@@ -141,7 +142,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
 
   <section class="card uf-card stack" data-step="1" id="uf-1">
     ${head(1, steps[0], L(lang, "انسخ الإعلان من واتساب وحطّه هنا أو سجّل فويس، وبعدين راجع المكان والمميزات.", "Paste the WhatsApp ad or record a voice note, then check the place and features."))}
-    <label>${L(lang, "الرسالة (زي ما بتبعتها للبوت)", "The message (as you would send it to the bot)")}<textarea name="describe" rows="3" data-ubox-source></textarea></label>
+    <label>${L(lang, "الرسالة (زي ما بتبعتها للبوت)", "The message (as you would send it to the bot)")}<textarea name="describe" rows="3" data-ubox-source>${v.describe || ""}</textarea></label>
     <div class="row uf-fill">
       <button type="button" data-ai="unit_fill" hx-post="/app/units/extract" hx-encoding="multipart/form-data" hx-include="#unit-form" hx-target="#unit-form" hx-swap="outerHTML">${ICON.spark} ${L(lang, "املأ باقي الفورم من الرسالة", "Fill the rest from the message")}</button>
       <button type="button" class="secondary" data-ai="voice_unit_add" data-voice-target="#unit-form" data-voice-url="/app/units/extract" data-stop="■ ${L(lang, "إيقاف وإرسال", "Stop and send")}" data-unsupported="${L(lang, "المتصفح ده مش بيدعم التسجيل", "Recording is not supported here")}">${ICON.mic} ${L(lang, "سجّل فويس", "Record voice")} <span class="muted">(${voiceCost})</span></button>

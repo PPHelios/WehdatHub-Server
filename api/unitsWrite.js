@@ -452,7 +452,7 @@ function register(api, { pool }) {
       if (!key.first) {
         repeat = key;
         await client.query("ROLLBACK");
-      } else result = await Store.createListing(client, broker, { fields: ev.listing, code: form.code, lang });
+      } else result = await Store.createListing(client, broker, { fields: ev.listing, code: form.code, lang, ccRowId: req.body?.cc_row });
       if (result && result.listing) {
         await SaveKeys.attach(client, broker.agency_id, saveKey, result.listing.code);
         if (!(await Uploads.attach(client, broker, keys))) photosUsed = true;
@@ -475,6 +475,10 @@ function register(api, { pool }) {
     if (repeat) {
       Supabase.deleteStorageFiles(photos.urls).catch(() => {});
       return res.status(201).json(await repeatBody(pool, broker, repeat.code));
+    }
+    if (result.rowCollected) {
+      Supabase.deleteStorageFiles(photos.urls).catch(() => {});
+      return res.status(201).json(await repeatBody(pool, broker, result.rowCollected));
     }
     if (!result.listing) {
       Supabase.deleteStorageFiles(photos.urls).catch(() => {});

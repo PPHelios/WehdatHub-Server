@@ -25,8 +25,8 @@ const PAGE = 20;
 const DAY_MS = 24 * 3600 * 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BROKER_COLS = "id, agency_id, name, role, is_active, preferred_lang, phone_number, phone_normalized, notify_prefs, away_until, team_lead_id";
-const LEAD_COLS = "l.*, a.name AS assignee_name, a.avatar_path AS assignee_avatar_path, a.team_lead_id AS assignee_team_lead_id";
-const FROM_LEADS = "FROM leads l LEFT JOIN brokers a ON a.id = l.assigned_broker_id AND a.agency_id = l.agency_id"; // vis:exempt: every use adds Vis.leads("l") to its WHERE
+const LEAD_COLS = "l.*, a.name AS assignee_name, a.avatar_path AS assignee_avatar_path, a.team_lead_id AS assignee_team_lead_id, c.name AS creator_name";
+const FROM_LEADS = "FROM leads l LEFT JOIN brokers a ON a.id = l.assigned_broker_id AND a.agency_id = l.agency_id LEFT JOIN brokers c ON c.id = l.created_by_broker_id AND c.agency_id = l.agency_id"; // vis:exempt: every use adds Vis.leads("l") to its WHERE
 
 // The fields each reversible event changes; undo puts them back.
 const FOLLOW_UP_FIELDS = ["next_follow_up_at", "follow_up_kind", "follow_up_listing_id", "follow_up_note", "follow_up_status", "follow_up_reminded_at"];
@@ -171,7 +171,8 @@ async function alertManagersReturned(pool, actor, lead, now) {
  *   claimed: a broker re-captured an unassigned lead, which is now theirs.
  *   colleague: the number is a colleague's lead; it is not returned, its broker is not messaged, the managers are.
  */
-async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = false, routedBroker = null } = {}) {
+async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = false, routedBroker = null, client: txClient = null, allowAssign = false, treatAssignedColleagueAsColleague = false } = {}) {
+  const db = txClient || pool;
   const parsed = normalizePhones(input.phones ?? input.phone);
   if (parsed.error) return { outcome: "invalid", error: parsed.error, notified: [] };
   const kind = input.kind || "buyer";
@@ -184,25 +185,42 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
   const stage = input.stage || "new";
   const lostReason = stage === "lost" ? cleanText(input.lostReason, 200) || "—" : null;
   if (Stages.stageError(stage, lostReason)) return { outcome: "invalid", error: "stage", notified: [] };
+  const Requests = require("./leadRequests");
+  const request = Requests.captureFilters(input.requestCriteria, kind, input.requestToken);
+  if (request.error) return { outcome: "invalid", error: request.error, notified: [] };
+  const attachRequest = async (client, result) => {
+    if (!request.filters) return result;
+    const { lead } = result;
+    if (lead.kind !== kind || (result.outcome === "merged" && !Authz.canEditLead(actor, lead) && !result.claimed)) {
+      return { ...result, requestError: "request_forbidden" };
+    }
+    const saved = await Requests.saveCapturedRequest(client, actor, lead, request.filters, now);
+    if (saved.error) return { ...result, requestError: saved.error };
+    if (!saved.duplicate) await addEvent(client, lead, actor.id, "request_set", { filters: request.filters, request_id: saved.request.id }, now);
+    return result;
+  };
   const manager = Authz.isManager(actor);
-  const workspace = await require("../lib/workspace").stateOf(pool, actor.agency_id, { role: actor.role });
+  const workspace = await require("../lib/workspace").stateOf(db, actor.agency_id, { role: actor.role });
   const personal = Authz.isAgencyOwner(actor) && workspace.mode === "solo";
-  const assignee = manager ? input.assignTo || (personal ? actor.id : null) : actor.id;
+  const canPickAssignee = manager || allowAssign;
+  const assignee = canPickAssignee
+    ? (input.assignTo !== undefined ? input.assignTo : (personal ? actor.id : null))
+    : actor.id;
   if (assignee && assignee !== actor.id) {
-    const b = await brokerById(pool, actor.agency_id, assignee);
+    const b = await brokerById(db, actor.agency_id, assignee);
     if (!b || !b.is_active) return { outcome: "invalid", error: "assignee", notified: [] };
     if (Rules.awayNow(b, now)) return { outcome: "invalid", error: "assignee_away", notified: [] };
   }
   // R3: a lead someone else gives a broker must be contacted in time (when the agency's rule is on).
-  const due = assignee && assignee !== actor.id && stage === "new" ? await LeadRules.deadlineFor(pool, actor.agency_id, now) : null;
+  const due = assignee && assignee !== actor.id && stage === "new" ? await LeadRules.deadlineFor(db, actor.agency_id, now) : null;
 
   const hashes = parsed.phones.map(phoneHash);
   if (!input.allowErased) {
-    const erased = await pool.query("SELECT 1 FROM lead_erasures WHERE agency_id = $1 AND phone_hash = ANY($2::text[]) LIMIT 1", [actor.agency_id, hashes]);
+    const erased = await db.query("SELECT 1 FROM lead_erasures WHERE agency_id = $1 AND phone_hash = ANY($2::text[]) LIMIT 1", [actor.agency_id, hashes]);
     if (erased.rows.length) return { outcome: "erased_before", notified: [] };
   }
 
-  const res = await withTransaction(pool, async (client) => {
+  const runInTx = async (client) => {
     // One capture at a time per agency, so two brokers adding the same number can't both create it.
     await client.query("SELECT pg_advisory_xact_lock(hashtext('leads'), hashtext($1))", [actor.agency_id]);
     if (input.allowErased) await client.query("DELETE FROM lead_erasures WHERE agency_id = $1 AND phone_hash = ANY($2::text[])", [actor.agency_id, hashes]);
@@ -213,11 +231,25 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
     const existing = found.rows[0];
 
     if (existing) {
-      const claim = !existing.assigned_broker_id && !manager && (!workspace.teamWorkflowConfigured || workspace.teamStyle === "shared");
-      if (!claim && !Authz.canViewLead(actor, existing)) {
+      if (treatAssignedColleagueAsColleague && existing.assigned_broker_id && existing.assigned_broker_id !== actor.id) {
         await addEvent(client, existing, actor.id, "inquiry", { colleague: true }, now);
         return { outcome: "colleague", lead: existing };
       }
+      const routeUnassigned = !existing.assigned_broker_id && allowAssign;
+      const claim = !existing.assigned_broker_id && !manager && (!workspace.teamWorkflowConfigured || workspace.teamStyle === "shared");
+      if (!routeUnassigned && !claim && !Authz.canViewLead(actor, existing)) {
+        await addEvent(client, existing, actor.id, "inquiry", { colleague: true }, now);
+        return { outcome: "colleague", lead: existing };
+      }
+      const nextAssignee = routeUnassigned
+        ? (assignee || null)
+        : claim
+          ? actor.id
+          : existing.assigned_broker_id;
+      const becameAssigned = Boolean(!existing.assigned_broker_id && nextAssignee);
+      const claimDue = becameAssigned && nextAssignee !== actor.id && existing.stage === "new"
+        ? await LeadRules.deadlineFor(client, actor.agency_id, now)
+        : existing.response_due_at;
       // Numbers not on this lead (and not on another lead) are added, up to three.
       const fresh = parsed.phones.filter((p) => !existing.phones.includes(p));
       const taken = fresh.length
@@ -228,14 +260,23 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
         `UPDATE leads SET phones = phones || $3::text[], name = COALESCE(name, $4), assigned_broker_id = $5,
                 source = COALESCE(source, $7), notes = COALESCE(notes, $8),
                 assigned_at = CASE WHEN $9 THEN $6 ELSE assigned_at END,
+                response_due_at = COALESCE(response_due_at, $10),
                 last_activity_at = $6, updated_at = $6, version = version + 1
           WHERE id = $1 AND agency_id = $2 RETURNING *`,
-        [existing.id, actor.agency_id, added, cleanText(input.name, NAME_MAX), claim ? actor.id : existing.assigned_broker_id, now.toISOString(), cleanText(input.source, 60), cleanText(input.notes, NOTE_MAX), claim]
+        [existing.id, actor.agency_id, added, cleanText(input.name, NAME_MAX), nextAssignee, now.toISOString(), cleanText(input.source, 60), cleanText(input.notes, NOTE_MAX), becameAssigned, claimDue ? new Date(claimDue).toISOString() : null]
       );
       await addEvent(client, existing, actor.id, "inquiry", { source: cleanText(input.source, 60) }, now);
       if (added.length) await addEvent(client, existing, actor.id, "merged", { added: added.length }, now);
-      if (claim) await addEvent(client, existing, actor.id, "assigned", { from: null, to: actor.id, to_name: actor.name || null }, now);
-      return { outcome: "merged", lead: rows[0], claimed: claim };
+      if (becameAssigned) {
+        const toName = routedBroker && routedBroker.id === nextAssignee ? routedBroker.name : (nextAssignee === actor.id ? actor.name || null : null);
+        await addEvent(client, existing, actor.id, "assigned", {
+          from: null,
+          to: nextAssignee,
+          to_name: toName,
+          ...(routedBroker && routedBroker.id === nextAssignee ? { routing_reason: routedBroker.routing_reason, open_leads: routedBroker.open_leads } : {})
+        }, now);
+      }
+      return attachRequest(client, { outcome: "merged", lead: rows[0], claimed: becameAssigned });
     }
 
     const seq = await client.query("UPDATE agencies SET lead_ref_seq = GREATEST(lead_ref_seq, COALESCE((SELECT max(ref) FROM leads WHERE agency_id = $1 /* vis:exempt */), 0)) + 1 WHERE id = $1 RETURNING lead_ref_seq", [actor.agency_id]);
@@ -273,13 +314,14 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
         from: null, to: assignee, to_name: routedBroker.name, routing_reason: routedBroker.routing_reason, open_leads: routedBroker.open_leads
       }, now);
     }
-    return { outcome: "created", lead: rows[0] };
-  });
+    return attachRequest(client, { outcome: "created", lead: rows[0] });
+  };
+  const res = txClient ? await runInTx(txClient) : await withTransaction(pool, runInTx);
 
   const { lead } = res;
   const ref = Card.refLabel(lead.ref);
   let notified = [];
-  if (quiet) return res.outcome === "colleague" ? { outcome: "colleague", lead: { id: lead.id, ref: lead.ref }, notified } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), notified };
+  if (quiet || txClient) return res.outcome === "colleague" ? { outcome: "colleague", lead: { id: lead.id, ref: lead.ref, assigned_broker_id: lead.assigned_broker_id }, notified } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), notified, ...(res.requestError ? { requestError: res.requestError } : {}) };
   if (res.outcome === "created" || res.claimed) {
     const assigneeName = assignee && assignee !== actor.id ? (await brokerById(pool, actor.agency_id, assignee))?.name : null;
     notified = await alertManagers(pool, actor, {
@@ -311,7 +353,12 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
     });
   }
   await logOperation(pool, { agency_id: actor.agency_id, broker_id: actor.id, operation_type: "lead_capture", metadata: { outcome: res.outcome, ref } });
-  return res.outcome === "colleague" ? { outcome: "colleague", notified } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), notified };
+  try {
+    if (res.outcome === "created" || res.outcome === "merged") {
+      require("../lib/liveEvents").publish(pool, { agencyId: actor.agency_id, topic: "lead", id: lead.id }).catch(() => {});
+    }
+  } catch {}
+  return res.outcome === "colleague" ? { outcome: "colleague", notified } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), notified, ...(res.requestError ? { requestError: res.requestError } : {}) };
 }
 
 /* ---------------------------------------------------------------------- */
@@ -614,6 +661,7 @@ async function openFlags(pool, actor) {
   const { rows } = await pool.query(
     `SELECT ${LEAD_COLS}, r.id AS request_id, r.note AS request_note, r.to_role, r.created_at AS requested_at, f.name AS flagged_by_name
        FROM lead_requests r JOIN leads l ON l.id = r.lead_id LEFT JOIN brokers a ON a.id = l.assigned_broker_id AND a.agency_id = l.agency_id
+       LEFT JOIN brokers c ON c.id = l.created_by_broker_id AND c.agency_id = l.agency_id
        LEFT JOIN brokers f ON f.id = r.broker_id
       WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND r.handled_at IS NULL AND r.to_role = ANY($2::text[])
       ORDER BY r.created_at, l.ref`,
@@ -932,6 +980,9 @@ async function queueByBroker(pool, actor, f, { now = new Date() } = {}) {
  */
 async function countTabs(pool, actor, f, tabs, { now = new Date() } = {}) {
   const { where, args, add } = scopeWhere(actor, await LeadScope.open(pool, actor), f);
+  if (f.kind && Stages.KINDS.includes(f.kind)) add("l.kind = ?", f.kind);
+  if (f.source) add("l.source = ?", String(f.source));
+  if (f.createdBy && UUID.test(String(f.createdBy))) add("l.created_by_broker_id = ?", String(f.createdBy));
   searchWhere(f, where, add, now, await slaOn(pool, actor, f));
   const names = Object.keys(tabs);
   const cols = names.map((t, i) => {
@@ -951,6 +1002,7 @@ async function listLeads(pool, actor, f = {}, { now = new Date() } = {}) {
   const { where, args, add } = scopeWhere(actor, await LeadScope.open(pool, actor), f);
   if (f.kind && Stages.KINDS.includes(f.kind)) add("l.kind = ?", f.kind);
   if (f.source) add("l.source = ?", String(f.source));
+  if (f.createdBy && UUID.test(String(f.createdBy))) add("l.created_by_broker_id = ?", String(f.createdBy));
   if (f.private && Authz.isAgencyOwner(actor)) where.push("l.is_private");
   tabWhere(f, now, where, add);
   searchWhere(f, where, add, now, await slaOn(pool, actor, f));
@@ -1239,6 +1291,7 @@ async function nudgeBroker(pool, actor, brokerId, { now = new Date() } = {}) {
   return { ok: true, delivered: Boolean(outcome) };
 }
 
+<<<<<<< HEAD
 /** Distributes all unassigned active leads evenly across eligible brokers (fewest open leads first). */
 async function distributeUnassigned(pool, actor, { now = new Date() } = {}) {
   const Segments = require("../domain/segments");
@@ -1277,6 +1330,22 @@ async function nudgeOverdueBrokers(pool, actor, { now = new Date() } = {}) {
     if (r.ok) nudged += 1;
   }
   return { nudged, totalBrokers: brokerIds.length };
+=======
+/** Distinct lead sources for filter dropdowns (built-in + intake + cold call sheets). */
+async function distinctSources(pool, agencyId) {
+  const builtIn = Stages.SOURCES.map(([enName]) => enName);
+  const [intakeSources, sheetSources] = await Promise.all([
+    require("./leadIntake").sourcesFor(pool, agencyId).catch(() => []),
+    pool.query("SELECT DISTINCT source_label FROM cold_call_sheets WHERE agency_id = $1 AND source_label IS NOT NULL ORDER BY source_label", [agencyId]).then((r) => r.rows.map((x) => x.source_label)).catch(() => [])
+  ]);
+  return [...new Set([...builtIn, ...intakeSources, ...sheetSources].filter(Boolean))];
+}
+
+/** Active agency members who can be selected in the "Added by" filter. */
+async function creatorsFor(pool, agencyId) {
+  const { rows } = await pool.query("SELECT id, name, role FROM brokers WHERE agency_id = $1 AND is_active ORDER BY name, id", [agencyId]);
+  return rows;
+>>>>>>> main
 }
 
 module.exports = {
@@ -1321,6 +1390,8 @@ module.exports = {
   listLeads,
   countTabs,
   queueByBroker,
+  distinctSources,
+  creatorsFor,
   timeline,
   releaseBrokerLeads
 };

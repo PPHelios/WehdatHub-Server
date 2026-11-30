@@ -24,6 +24,9 @@
   "catalogueUpdates.js": {
     "app": "Projects"
   },
+  "coldCalls.js": {
+    "app": "ColdCalls"
+  },
   "commissions.js": {
     "app": "Commissions (PR 4)"
   },

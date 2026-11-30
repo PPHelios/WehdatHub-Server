@@ -100,7 +100,36 @@ async function unitCheckOn(pool, agencyId) {
   return rows[0]?.notify_policy?.unit_check?.on !== false;
 }
 
-/** Today for one person: { counts, tasks, moreTasks, cards }. The app (api/today.js) and the website (web/routes/home.js) both use it. */
+/** Cold call rows with status = call_back due today or overdue, assigned to the viewer. */
+async function coldCallCallbacksFor(pool, viewer, now) {
+  const dayEnd = Stages.cairoDayAt(now, 1, 0);
+  const { callSlotSql } = require("./coldCalls");
+  // Only callbacks with a number still worth dialling; show that number.
+  const { rows } = await pool.query(
+    `SELECT * FROM (SELECT r.id, r.sheet_id, s.title AS sheet_title, r.name, r.callback_at, r.version,
+            CASE ${callSlotSql("r")} WHEN 1 THEN r.phone_e164 WHEN 2 THEN r.phone2_e164 END AS phone_e164
+       FROM cold_call_rows r
+       JOIN cold_call_sheets s ON s.id = r.sheet_id AND s.agency_id = r.agency_id
+      WHERE r.agency_id = $1 AND r.assigned_broker_id = $2 AND r.status = 'call_back'
+        AND r.callback_at IS NOT NULL AND r.callback_at < $3 AND s.status = 'active') due
+      WHERE phone_e164 IS NOT NULL
+      ORDER BY callback_at ASC
+      LIMIT 20`,
+    [viewer.agency_id, viewer.id, dayEnd.toISOString()]
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    sheetId: r.sheet_id,
+    sheetTitle: r.sheet_title,
+    name: r.name || null,
+    phone: digits(r.phone_e164) || null,
+    callbackAt: r.callback_at ? new Date(r.callback_at).toISOString() : null,
+    overdue: Boolean(r.callback_at && new Date(r.callback_at) < now),
+    version: r.version
+  }));
+}
+
+/** Today for one person: { counts, tasks, moreTasks, cards, coldCallCallbacks }. The app (api/today.js) and the website (web/routes/home.js) both use it. */
 async function build(pool, viewer, now = new Date()) {
   const dataEntry = Authz.isDataEntry(viewer);
   const d = dataEntry
@@ -108,17 +137,26 @@ async function build(pool, viewer, now = new Date()) {
     : await Digest.briefData(pool, viewer, now);
   const tasks = tasksOf(d);
   const ids = await scopeIds(pool, viewer);
-  const [old, ops, approvals, leases] = await Promise.all([
+  const Results = require("./coldCallResults");
+  const [old, ops, approvals, leases, coldCallCallbacks, money, coldCallDue, coldCallCampaigns] = await Promise.all([
     dataEntry && (await unitCheckOn(pool, viewer.agency_id)) ? oldUnits(pool, viewer, ids, now) : null,
     opsCard(pool, viewer, now),
     approvalsCard(pool, viewer),
-    dataEntry ? [] : Leases.list(pool, viewer, { soon: true, now })
+    dataEntry ? [] : Leases.list(pool, viewer, { soon: true, now }),
+    coldCallCallbacksFor(pool, viewer, now).catch(() => []),
+    dataEntry ? null : require("./dealMoney").monthlySummary(pool, viewer, now),
+    Results.dueCallsFor(pool, viewer, now).catch(() => null),
+    Results.campaignCards(pool, viewer, now).catch(() => null)
   ]);
   const t = d.target;
   const com = d.commissions;
   return {
-    counts: { followUpsToday: d.calls.length + d.viewings.length, viewings: d.viewings.length, newLeads: d.uncontacted },
+    counts: { followUpsToday: d.calls.length + d.viewings.length, viewings: d.viewings.length, newLeads: d.uncontacted, coldCallCallbacks: coldCallCallbacks.length },
     tasks: tasks.slice(0, MAX_TASKS),
+    coldCallCallbacks,
+    // Counts and campaign names only: no client names or phones.
+    coldCallDue,
+    coldCallCampaigns,
     // Leases ending within 3 months and not yet handled (services/leases.js list); the Leases page has the rest.
     leases: leases.slice(0, 5).map((r) => ({ code: r.code, tenant: r.tenant_name, end: r.end.toISOString().slice(0, 10), daysLeft: r.daysLeft })),
     moreTasks: Math.max(0, tasks.length - MAX_TASKS),
@@ -127,7 +165,11 @@ async function build(pool, viewer, now = new Date()) {
       target: t ? { deals: t.deals, commission: t.commission, targetDeals: t.target_deals, targetCommission: t.target_commission, daysLeft: t.month.days - t.month.dayOf + 1 } : null,
       ops,
       commissions: com && (com.overdue.length || com.registrations.length) ? { overdue: com.overdue.length, registrations: com.registrations.length } : null,
-      approvals
+      approvals,
+      money: money && (money.paid.original.length || money.received?.original.length) ? money : null,
+      moneyFollowUps: d.moneyFollowUps || [],
+      moneyPayouts: d.moneyPayouts || [],
+      moneyHandovers: d.moneyHandovers || []
     }
   };
 }

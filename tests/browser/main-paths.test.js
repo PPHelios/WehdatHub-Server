@@ -80,6 +80,44 @@ async function openAs(who = "broker") {
   return { ctx, pg, errors };
 }
 
+test.each([["en", "01055501971"], ["ar", "01055501972"]])("commission handover and payout on a phone viewport in %s", async (lang, phone) => {
+  const Deals = require("../../services/deals");
+  const Leads = require("../../services/leads");
+  const Money = require("../../services/dealMoney");
+  const [closer] = await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]);
+  const [manager] = await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.admin.id]);
+  const lead = (await Leads.captureLead(h.pool, closer, { phones: phone, name: "Finance browser test" })).lead;
+  const { deal } = await Deals.createDeal(h.pool, closer, { leadKey: lead.ref, price: 2000000, mode: "pct", pct: 2, status: "signed" });
+  await Money.addBalance(h.pool, manager, deal.id, { payer: "seller", currency: "USD", amount: "100.25" });
+  const ref = Deals.refLabel(deal.ref);
+  const broker = await openAs("broker");
+  const office = await openAs("admin");
+  const form = (pg, action) => pg.locator(`#deal-money form:has(input[name=moneyAction][value="${action}"])`).first();
+  const submit = (pg, element) => Promise.all([pg.waitForNavigation(), element.locator("button[type=submit]").click()]);
+  try {
+    await broker.pg.goto(`${BASE}/app/deals/${ref}?lang=${lang}`);
+    const collect = form(broker.pg, "collect");
+    await collect.locator("[name=amount]").fill("75.25");
+    await submit(broker.pg, collect);
+    await office.pg.goto(`${BASE}/app/deals/${ref}?lang=${lang}`);
+    const confirm = form(office.pg, "confirm");
+    await confirm.evaluate((node) => { node.closest("details").open = true; });
+    await confirm.locator("[name=amount]").fill("60.25");
+    await submit(office.pg, confirm);
+    expect(await office.pg.locator("#deal-money").textContent()).toContain("15.00 USD");
+    const payout = form(office.pg, "pay");
+    await payout.evaluate((node) => { node.closest("details").open = true; });
+    await payout.locator("[name=amount]").fill("60.25");
+    await submit(office.pg, payout);
+    await broker.pg.reload();
+    expect(await broker.pg.locator("#deal-money").textContent()).toContain("60.25 USD");
+    expect(broker.errors.concat(office.errors)).toEqual([]);
+  } finally {
+    await broker.ctx.close();
+    await office.ctx.close();
+  }
+});
+
 /** What the page says right now (step error, refusal banner, save status, fields the browser refuses, a busy Next, the last
  * step checks and their answers), for failure messages. */
 const pageSays = (pg) => pg.evaluate(() => {
@@ -266,10 +304,21 @@ test("edit a unit: the new price is saved and the unit page opens", async () => 
 });
 
 test("search: a typed search finds a unit of this agency and never another agency's", async () => {
-  await h.insertListing({ code: "MP-FIND1", title: "MP-FIND1", compound: "Hyde Park", price_value: 8e6, area_value: 160, bedrooms: 3, bathrooms: 2 });
+  const listing = await h.insertListing({ code: "MP-FIND1", title: "MP-FIND1", compound: "Hyde Park", price_value: 8e6, area_value: 160, bedrooms: 3, bathrooms: 2 });
   await h.insertListing({ code: "MP-RIVAL1", title: "MP-RIVAL1", compound: "Hyde Park", price_value: 8e6, area_value: 160, bedrooms: 3, bathrooms: 2, agency_id: h.BROKERS.rival.agency_id });
+  await h.insertListing({ code: "MP-PRIMARY", title: "MP-PRIMARY", compound: "Hyde Park", market: "primary", price_value: 8e6, area_value: 160, bedrooms: 3 });
+  for (let i = 0; i < 6; i++) {
+    await h.query("INSERT INTO listing_images (listing_id, agency_id, position, url) VALUES ($1, $2, $3, $4)", [listing.id, listing.agency_id, i, `https://storage.test/listing-images/browser-${i}.png`]);
+  }
   const { ctx, pg, errors } = await openAs();
-  await pg.goto(`${BASE}/app/search?lang=en`, { waitUntil: "networkidle" });
+  const photo = (route) => route.fulfill({ path: "web/static/icons/icon-192.png" });
+  await pg.route("https://storage.test/**", photo);
+  await pg.goto(`${BASE}/app/?lang=en`, { waitUntil: "networkidle" });
+  const workspace = pg.locator(".today-workspace");
+  expect(await workspace.evaluate((el) => getComputedStyle(el).display)).toBe("block");
+  await pg.setViewportSize({ width: 1440, height: 900 });
+  expect(await workspace.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await pg.setViewportSize({ width: 390, height: 844 });
   const box = pg.locator('form [name="q"]').first();
   await box.fill("apartment in Hyde Park 3 bedrooms");
   await box.press("Enter");
@@ -277,6 +326,38 @@ test("search: a typed search finds a unit of this agency and never another agenc
   const text = await pg.textContent("body");
   if (!/MP-FIND1/.test(text)) throw new Error(`search: MP-FIND1 not in the results. Page says: ${text.replace(/\s+/g, " ").slice(0, 400)}`);
   expect(text).not.toMatch(/MP-RIVAL1/);
+  const resultUrl = pg.url();
+  const result = pg.locator('a[href="/app/units/MP-FIND1"]').first();
+  await result.click();
+  await pg.goBack();
+  expect(pg.url()).toBe(resultUrl);
+  expect(await result.isVisible()).toBe(true);
+  await result.click();
+  await pg.locator('.car-slide[id] img[loading="eager"]').nth(4).waitFor({ state: "attached" });
+  expect(await pg.locator('.car-slide[id] img[loading="eager"]').count()).toBe(5);
+  await pg.goto(pg.url().split("#")[0] + "#share");
+  await pg.locator("[data-share-form] button[type=submit]").click();
+  const link = (await pg.locator("[data-share-url]").innerText()).trim();
+  const guest = await browser.newPage();
+  try {
+    await guest.route("https://storage.test/**", photo);
+    expect((await guest.goto(link)).ok()).toBe(true);
+    await guest.locator('.car-slide[id] img[loading="eager"]').nth(4).waitFor({ state: "attached" });
+    expect(await guest.locator('.car-slide[id] img[loading="eager"]').count()).toBe(5);
+    expect(await guest.locator("body").innerText()).toMatch(/Hyde Park/i);
+  } finally {
+    await guest.close();
+  }
+  expect((await pg.goto(resultUrl)).ok()).toBe(true);
+  expect(await pg.locator('a[href="/app/units/MP-FIND1"]').first().isVisible()).toBe(true);
+  await box.fill("apartment in Hyde Park 3 bedrooms");
+  const scope = pg.getByLabel("Search scope");
+  await scope.selectOption("primary");
+  expect(await box.inputValue()).toBe("apartment in Hyde Park 3 bedrooms");
+  await box.press("Enter");
+  await pg.locator('a[href="/app/units/MP-PRIMARY"]').first().waitFor();
+  expect(await pg.locator('a[href="/app/units/MP-FIND1"]').count()).toBe(0);
+  expect(await scope.inputValue()).toBe("primary");
   expect(errors).toEqual([]);
   await ctx.close();
 });
@@ -295,6 +376,22 @@ test("Data entry confirms an old unit from the units page strip", async () => {
   } finally {
     await ctx.close();
     await h.pool.query("UPDATE brokers SET role = 'broker' WHERE id = $1", [h.BROKERS.colleague.id]);
+  }
+});
+
+test("agency admin can move from Today to Dashboard on a wide screen", async () => {
+  const { ctx, pg, errors } = await openAs("admin");
+  try {
+    await pg.setViewportSize({ width: 1440, height: 900 });
+    await pg.goto(`${BASE}/app/?lang=en`);
+    const workspace = pg.locator(".today-workspace");
+    expect(await workspace.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await pg.locator("main").getByRole("link", { name: "Agency dashboard", exact: true }).click();
+    expect(new URL(pg.url()).pathname).toBe("/app/dashboard");
+    expect(await pg.locator("main").isVisible()).toBe(true);
+    expect(errors).toEqual([]);
+  } finally {
+    await ctx.close();
   }
 });
 
@@ -330,6 +427,11 @@ test("the capsule clears floating Search in Arabic and English, and the desktop 
     for (const [lang, dir, colorScheme] of [["en", "ltr", "light"], ["ar", "rtl", "dark"]]) {
       await pg.emulateMedia({ colorScheme });
       await pg.goto(`${BASE}/app/search?lang=${lang}`);
+      await pg.keyboard.press("Tab");
+      const skip = pg.locator('.skip-main');
+      expect(await skip.evaluate((el) => el === document.activeElement)).toBe(true);
+      await pg.keyboard.press("Enter");
+      expect(await pg.locator("#main").evaluate((el) => el === document.activeElement)).toBe(true);
       const bar = pg.locator(".tabbar");
       expect(await bar.evaluate((el) => getComputedStyle(el).direction)).toBe(dir);
       expect(await bar.evaluate((el) => [...el.querySelectorAll("a")].every((tab) => tab.scrollWidth <= tab.clientWidth))).toBe(true);
@@ -366,5 +468,414 @@ test("the bulk assignment bar stays above the mobile navigation when a lead is s
     expect(current.assigned_broker_id).toBe(h.BROKERS.colleague.id);
   } finally {
     await ctx.close();
+  }
+});
+
+test("catalogue media and facts adapt to the viewport and keep project tools reachable", async () => {
+  const admin = h.BROKERS.admin;
+  const project = (await h.query("INSERT INTO projects (agency_id, name, status) VALUES ($1, 'Browser Project', 'selling') RETURNING id", [admin.agency_id]))[0];
+  await h.query("INSERT INTO project_images (agency_id, project_id, url, mime, role, position) VALUES ($1, $2, 'https://img.example/project.jpg', 'image/jpeg', 'shared', 0)", [admin.agency_id, project.id]);
+  const { ctx, pg } = await openAs("admin");
+  try {
+    await pg.route("https://img.example/**", (route) => route.fulfill({ path: "web/static/icons/icon-192.png" }));
+    const path = BASE + "/app/catalogue/projects/" + project.id;
+    for (const dir of ["ltr", "rtl"]) {
+      await pg.goto(path + (dir === "rtl" ? "?lang=ar" : "?lang=en"));
+      const overview = pg.locator(".project-overview");
+      await pg.setViewportSize({ width: 390, height: 844 });
+      const positions = () => overview.evaluate((el) => {
+        const [media, facts] = [...el.children].map((child) => child.getBoundingClientRect());
+        return { mediaX: media.x, mediaBottom: media.bottom, factsX: facts.x, factsY: facts.y, direction: getComputedStyle(el).direction };
+      });
+      const narrow = await positions();
+      expect(narrow.direction).toBe(dir);
+      expect(narrow.factsY).toBeGreaterThanOrEqual(narrow.mediaBottom);
+      await pg.setViewportSize({ width: 768, height: 900 });
+      const tablet = await positions();
+      expect(tablet.factsY).toBeGreaterThanOrEqual(tablet.mediaBottom);
+      expect(await overview.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await pg.setViewportSize({ width: 1440, height: 900 });
+      const wide = await positions();
+      expect(dir === "rtl" ? wide.mediaX : wide.factsX).toBeGreaterThan(dir === "rtl" ? wide.factsX : wide.mediaX);
+    }
+    await pg.locator('.hub-tabs a[href="/app/ask?mode=primary"]').click();
+    expect(await pg.locator('select[name="mode"]').inputValue()).toBe("primary");
+    await pg.goBack();
+    await pg.locator("[data-present-link]").click();
+    expect(await pg.locator("[data-presentation]").isVisible()).toBe(true);
+    await pg.goBack();
+    await pg.locator("[data-calc-link]").click();
+    expect(new URL(pg.url()).pathname).toBe("/app/catalogue/projects/" + project.id + "/calculator");
+  } finally {
+    await ctx.close();
+  }
+});
+
+test.each([["admin", "admin"], ["team lead", "colleague"]])("Clients navigation connects Calendar, Pipeline, Requests, and Compare for %s", async (role, who) => {
+  const changed = role === "team lead";
+  if (changed) {
+    await h.query("UPDATE brokers SET role = 'team_lead' WHERE id = $1", [h.BROKERS[who].id]);
+    await h.query("UPDATE agencies SET team_style = 'structured' WHERE id = $1", [h.AGENCY_A]);
+  }
+  let ctx;
+  try {
+    const session = await openAs(who);
+    ctx = session.ctx;
+    const { pg } = session;
+    await pg.goto(BASE + "/app/calendar?lang=en");
+    const tabs = pg.locator(".hub-tabs");
+    expect(await tabs.locator('[aria-current="page"]').getAttribute("href")).toBe("/app/calendar");
+    await tabs.locator('a[href="/app/leads/board"]').click();
+    expect(await tabs.locator('[aria-current="page"]').getAttribute("href")).toBe("/app/leads/board");
+    await tabs.locator('a[href="/app/requests"]').click();
+    expect(await tabs.locator('[aria-current="page"]').getAttribute("href")).toBe("/app/requests");
+    await tabs.locator('a[href="/app/compare"]').click();
+    expect(new URL(pg.url()).pathname).toBe("/app/compare");
+    if (changed) {
+      expect((await pg.goto(BASE + "/app/team")).ok()).toBe(true);
+      expect(await pg.locator("[data-lead-rules]").count()).toBe(0);
+    }
+  } finally {
+    if (ctx) await ctx.close();
+    if (changed) {
+      await h.query("UPDATE brokers SET role = 'broker' WHERE id = $1", [h.BROKERS[who].id]);
+      await h.query("UPDATE agencies SET team_style = DEFAULT WHERE id = $1", [h.AGENCY_A]);
+    }
+  }
+});
+
+test("mobile pipeline can move a lead using the stage control", async () => {
+  const { lead } = await require("../../services/leads").captureLead(
+    h.pool, h.BROKERS.broker, { name: "Browser stage lead", phones: "01034123001" }, { quiet: true }
+  );
+  const ref = "L-" + String(lead.ref).padStart(4, "0");
+  const { ctx, pg } = await openAs("admin");
+  try {
+    await pg.goto(BASE + "/app/leads/board?lang=en");
+    const card = pg.locator('[data-lead="' + ref + '"]');
+    await card.getByLabel("Move " + ref + " to stage").selectOption("contacted");
+    await card.getByRole("button", { name: "Move", exact: true }).press("Enter");
+    await pg.waitForURL((url) => url.hash === "#col-contacted");
+    expect(await pg.locator("#col-contacted").locator(card).count()).toBe(1);
+    expect((await h.query("SELECT stage FROM leads WHERE id = $1", [lead.id]))[0].stage).toBe("contacted");
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("Tracking keeps shared links, leases, and saved searches together", async () => {
+  const { ctx, pg } = await openAs("broker");
+  try {
+    await pg.goto(BASE + "/app/links?lang=en");
+    const tabs = pg.locator(".hub-tabs");
+    expect(await tabs.locator('[aria-current="page"]').getAttribute("href")).toBe("/app/links");
+    for (const target of ["/app/leases", "/app/searches", "/app/links"]) {
+      await tabs.locator('a[href="' + target + '"]').click();
+      expect(new URL(pg.url()).pathname).toBe(target);
+      expect(await tabs.locator('[aria-current="page"]').getAttribute("href")).toBe(target);
+    }
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("chat import keeps the source message beside the editor on desktop", async () => {
+  const { ctx, pg } = await openAs("admin");
+  try {
+    const plan = await require("../../services/chatPlan").planChat(h.pool, h.BROKERS.admin, [
+      { text: "شقة للبيع في ميفيدا 175 متر 3 غرف السعر 12 مليون 01012345678" }
+    ]);
+    await pg.goto(BASE + "/app/import/" + plan.id);
+    await pg.locator("[data-edit-open]").first().click();
+    const dialog = pg.locator("dialog[open]");
+    const source = dialog.locator(".ie-original");
+    const editor = dialog.locator("[data-importeditor]");
+    await source.waitFor();
+    expect((await editor.boundingBox()).y).toBeGreaterThan((await source.boundingBox()).y);
+    await pg.setViewportSize({ width: 1440, height: 900 });
+    const [original, fields] = await Promise.all([source.boundingBox(), editor.boundingBox()]);
+    expect(Math.abs(original.y - fields.y)).toBeLessThan(2);
+    expect(Math.abs(original.x - fields.x)).toBeGreaterThan(100);
+    await dialog.locator("[data-edit-close]").click();
+    await pg.locator('input[name="rows"][value="1"]').check({ timeout: 5000 });
+    await pg.locator("[data-save-button]").click({ timeout: 5000 });
+    await pg.locator("[data-undo-link]").waitFor({ timeout: 12000 });
+    expect(await pg.locator("[data-apply-summary]").innerText()).toContain("1 units applied");
+    await pg.locator("[data-undo-link]").click();
+    await pg.locator("[data-undo-confirm-button]").click();
+    expect(await pg.locator("[data-undone]").isVisible()).toBe(true);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("public Guide and legal pages fit the viewport in both languages", async () => {
+  const pg = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    for (const [path, lang, dir] of [["/app/guide", "en", "ltr"], ["/privacy", "ar", "rtl"], ["/terms", "en", "ltr"]]) {
+      expect((await pg.goto(BASE + path + "?lang=" + lang)).ok()).toBe(true);
+      const content = pg.locator(".reading-page");
+      expect(await content.evaluate((el) => getComputedStyle(el).direction)).toBe(dir);
+      expect((await content.boundingBox()).width).toBeLessThanOrEqual(390);
+      await pg.setViewportSize({ width: 1440, height: 900 });
+      expect((await content.boundingBox()).width).toBeLessThan(1000);
+      await pg.setViewportSize({ width: 390, height: 844 });
+    }
+  } finally {
+    await pg.close();
+  }
+});
+
+test.each([["en", "ltr", 1], ["ar", "rtl", -1]])("carousel touch wraps both directions in %s", async (lang, dir, previous) => {
+  const pg = await browser.newPage({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 800 } });
+  try {
+    const fs = require("node:fs");
+    const { carousel } = require("../../web/views/carousel");
+    const image = "data:image/png;base64," + fs.readFileSync("web/static/icons/icon-192.png").toString("base64");
+    const slides = Array.from({ length: 8 }, (_, i) => image + "#" + i);
+    await pg.setContent('<meta name="viewport" content="width=device-width"><style>' + fs.readFileSync("web/static/app.css", "utf8") + '</style><main dir="' + dir + '">' + carousel(slides, lang) + "</main>");
+    await pg.addScriptTag({ path: "web/static/carousel.js" });
+    const photos = pg.locator('.car-slide[id] img[loading="eager"]');
+    expect(await photos.count()).toBe(5);
+    expect(await pg.locator("#car-1 .car-next").isVisible()).toBe(true);
+    const counter = pg.locator("#car-1 .car-count");
+    expect(await counter.textContent()).toBe("1 / 8");
+    expect(await counter.evaluate((el) => getComputedStyle(el).direction)).toBe("ltr");
+    await pg.emulateMedia({ reducedMotion: "reduce" });
+    expect(await pg.locator(".car-track").evaluate((el) => getComputedStyle(el).scrollBehavior)).toBe("auto");
+    await pg.emulateMedia({ reducedMotion: "no-preference" });
+    const cdp = await pg.context().newCDPSession(pg);
+    const track = pg.locator(".car-track");
+    const { x, y, width, height } = await track.boundingBox();
+    for (const [direction, expected] of [[previous, 8], [-previous, 1]]) {
+      const start = x + (direction > 0 ? 18 : width - 18);
+      const swipeY = y + height / 4;
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: start, y: swipeY }] });
+      for (let step = 1; step <= 12; step++) {
+        const point = start + direction * step * (width - 36) / 12;
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: point, y: swipeY }] });
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await pg.waitForFunction((index) => {
+        const el = document.querySelector(".car-track");
+        return Math.abs(Math.abs(el.scrollLeft) - index * el.clientWidth) < 2;
+      }, expected, { timeout: 5000 }).catch(async (error) => {
+        const position = await track.evaluate((el) => el.scrollLeft / el.clientWidth);
+        throw new Error(`Swipe expected slide ${expected}, settled at ${position}`, { cause: error });
+      });
+    }
+    expect(await photos.count()).toBe(6);
+    await pg.emulateMedia({ reducedMotion: "reduce" });
+    for (const [arrow, expected] of [["#car-1 .car-prev", 8], ["#car-8 .car-next", 1]]) {
+      await pg.locator(arrow).tap();
+      await pg.waitForFunction((index) => {
+        const el = document.querySelector(".car-track");
+        return Math.abs(Math.abs(el.scrollLeft) - index * el.clientWidth) < 2;
+      }, expected, { timeout: 5000 });
+      expect(new URL(pg.url()).hash).toBe("");
+    }
+    for (const [key, expected] of [[dir === "rtl" ? "ArrowRight" : "ArrowLeft", 8], [dir === "rtl" ? "ArrowLeft" : "ArrowRight", 1]]) {
+      await track.press(key);
+      await pg.waitForFunction((index) => {
+        const el = document.querySelector(".car-track");
+        return Math.abs(Math.abs(el.scrollLeft) - index * el.clientWidth) < 2;
+      }, expected, { timeout: 5000 });
+    }
+  } finally {
+    await pg.close();
+  }
+});
+
+test("the inbox opens the alert channel controls directly", async () => {
+  const { ctx, pg } = await openAs("broker");
+  try {
+    await pg.goto(BASE + "/app/notifications?lang=en");
+    await pg.locator('#inbox-panel a[href="/app/settings#alert-preferences"]').click();
+    const channels = pg.locator("details#alert-preferences");
+    expect(await channels.evaluate((el) => el.open)).toBe(true);
+    expect(await channels.locator("select").first().isVisible()).toBe(true);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("solo owner sees personal navigation at tablet width", async () => {
+  const broker = h.BROKERS.rival;
+  await h.query("UPDATE brokers SET role = 'owner' WHERE id = $1", [broker.id]);
+  await h.query("UPDATE agencies SET pilot = false, plan = 'solo', paid_until = NOW() + INTERVAL '10 days' WHERE id = $1", [broker.agency_id]);
+  let ctx;
+  try {
+    const session = await openAs("rival");
+    ctx = session.ctx;
+    const { pg } = session;
+    await pg.setViewportSize({ width: 768, height: 900 });
+    await pg.goto(BASE + "/app/?lang=en");
+    const tabs = pg.locator(".tabbar");
+    expect(await tabs.locator('a[href="/app/search"]').isVisible()).toBe(true);
+    expect(await tabs.locator('a[href="/app/team"], a[href="/app/dashboard"]').count()).toBe(0);
+    await pg.goto(BASE + "/app/settings?lang=en");
+    expect(await pg.locator('a[href="#plan"]').first().isVisible()).toBe(true);
+  } finally {
+    if (ctx) await ctx.close();
+    await h.query("UPDATE brokers SET role = 'broker' WHERE id = $1", [broker.id]);
+    await h.query("UPDATE agencies SET pilot = true, plan = DEFAULT, paid_until = NULL WHERE id = $1", [broker.agency_id]);
+  }
+});
+
+test("catalogue managers can open the existing payment-plan editor", async () => {
+  const admin = h.BROKERS.admin;
+  const catalogue = require("../../services/catalogue");
+  const project = (await h.query("INSERT INTO projects (agency_id, name, status) VALUES ($1, 'Plan browser project', 'selling') RETURNING id", [admin.agency_id]))[0];
+  const { plan } = await catalogue.savePlan(h.pool, admin, project.id, { name: "Fixture payment plan", down_payment_pct: "10", years: "8" });
+  const { ctx, pg } = await openAs("admin");
+  try {
+    await pg.goto(BASE + "/app/catalogue/projects/" + project.id + "?lang=en");
+    await pg.locator("label").getByText("Payment plans", { exact: true }).click();
+    await pg.locator('[data-plan="' + plan.id + '"] a').click();
+    expect(await pg.locator("h1").innerText()).toContain("Fixture payment plan");
+    expect(await pg.locator("[data-plan-form]").isVisible()).toBe(true);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("catalogue price sheets preview valid and invalid rows before applying prices", async () => {
+  const admin = h.BROKERS.admin;
+  const { project } = await require("../../services/catalogue").saveProject(h.pool, admin, { name: "Browser prices", delivery_year: "2028" });
+  const { ctx, pg } = await openAs("admin");
+  try {
+    await pg.goto(BASE + "/app/catalogue/projects/" + project.id + "?lang=en");
+    await pg.locator("#prices-fold > summary").click();
+    const upload = pg.locator("[data-sheet-upload]");
+    await upload.locator('[name="sheet"]').setInputFiles({
+      name: "prices.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from([
+        "Unit Code,Building,Type,Floor,Area,Bedrooms,Price,Status,Owner Phone",
+        "QA-P01,B12,Apartment,3,165,3,9200000,Available,01012345678",
+        "QA-P02,B12,Apartment,4,165,3,,Available,01012345678",
+      ].join("\n")),
+    });
+    await upload.locator("button[type=submit]").click();
+    await pg.waitForURL(/\/sheets\/[0-9a-f-]+$/);
+    expect(await pg.locator("[data-new-price]").count()).toBe(1);
+    expect(await pg.locator("[data-invalid-row]").count()).toBe(1);
+    expect(await h.query("SELECT id FROM listings WHERE developer_unit_code = $1", ["QA-P01"])).toHaveLength(0);
+    await pg.locator('form[action$="/apply"] button[type=submit]').click();
+    await pg.locator("[data-prices-fresh]").waitFor();
+    expect(await h.query("SELECT id FROM listings WHERE developer_unit_code = $1", ["QA-P01"])).toHaveLength(1);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("Win and loss date controls retain the selected range and flag reversed dates", async () => {
+  const { ctx, pg } = await openAs("admin");
+  try {
+    await pg.goto(BASE + "/app/winloss?lang=en");
+    const from = pg.getByLabel("From date");
+    const to = pg.getByLabel("To date");
+    const submit = pg.getByRole("button", { name: "Apply date range" });
+    await from.fill("2026-10-15");
+    await to.fill("2026-10-16");
+    await submit.click();
+    expect(await from.inputValue()).toBe("2026-10-15");
+    expect(await pg.locator('[data-kpi="won"]').isVisible()).toBe(true);
+    await to.fill("2026-10-14");
+    await submit.click();
+    expect(await pg.locator("main").getByRole("alert").innerText()).toMatch(/valid start and end date/);
+    expect(await pg.locator('[data-kpi="won"]').count()).toBe(0);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("Lead Sources retains Signed only when changing months on a phone", async () => {
+  const { ctx, pg } = await openAs("admin");
+  try {
+    await pg.goto(BASE + "/app/sources?lang=en");
+    const filters = pg.locator('form[method="get"][action="/app/sources"]');
+    await filters.getByLabel("Month").fill("2026-10");
+    await filters.getByLabel("Deals").selectOption("1");
+    await filters.getByRole("button", { name: "Apply filters" }).click();
+    expect(await filters.getByLabel("Month").inputValue()).toBe("2026-10");
+    expect(await filters.getByLabel("Deals").inputValue()).toBe("1");
+    expect(await filters.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await pg.getByRole("link", { name: "Previous month" }).click();
+    expect(await filters.getByLabel("Month").inputValue()).toBe("2026-09");
+    expect(await filters.getByLabel("Deals").inputValue()).toBe("1");
+  } finally {
+    await ctx.close();
+  }
+});
+
+test.each(["broker", "team"])("Dashboard keeps %s scope when applying a custom date range", async (scope) => {
+  const { ctx, pg } = await openAs("admin");
+  const team = h.BROKERS.colleague.id;
+  try {
+    if (scope === "team") await h.query("UPDATE brokers SET role = 'team_lead' WHERE id = $1", [team]);
+    const broker = scope === "team" ? team : h.BROKERS.broker.id;
+    await pg.goto(BASE + "/app/dashboard?lang=en&" + scope + "=" + broker);
+    const filters = pg.locator("[data-dash-filters]");
+    await filters.getByLabel("From date").fill("2026-10-15");
+    await filters.getByLabel("To date").fill("2026-10-16");
+    await filters.getByRole("button", { name: "Apply date range" }).click();
+    expect(new URL(pg.url()).searchParams.get(scope)).toBe(broker);
+    expect(await filters.getByLabel("From date").inputValue()).toBe("2026-10-15");
+    expect(await filters.getByLabel("To date").inputValue()).toBe("2026-10-16");
+    expect(await pg.locator('[data-kpi="leads"]').isVisible()).toBe(true);
+    await filters.getByRole("link", { name: "30 days", exact: true }).click();
+    expect(new URL(pg.url()).searchParams.get(scope)).toBe(broker);
+    expect(await filters.getByLabel("From date").inputValue()).toBe("");
+  } finally {
+    await ctx.close();
+    if (scope === "team") await h.query("UPDATE brokers SET role = 'broker' WHERE id = $1", [team]);
+  }
+});
+
+test("Settings Support opens the guide and problem report", async () => {
+  const { ctx, pg } = await openAs("broker");
+  try {
+    await pg.goto(BASE + "/app/settings?lang=en");
+    await pg.getByRole("link", { name: "Support", exact: true }).click();
+    const support = pg.locator("#support");
+    await support.getByRole("link", { name: "Open guide" }).click();
+    expect(new URL(pg.url()).pathname).toBe("/app/guide");
+    await pg.goBack();
+    await support.getByRole("link", { name: "Report a problem" }).click();
+    expect(new URL(pg.url()).pathname).toBe("/app/report");
+    expect(await pg.locator('textarea[name="text"]').isVisible()).toBe(true);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("platform owner can open daily report values and ordinary agency owner cannot", async () => {
+  const { resetConfig } = require("../../config");
+  const previous = process.env.OWNER_BROKER_IDS;
+  process.env.OWNER_BROKER_IDS = h.BROKERS.admin.id;
+  resetConfig();
+  let platform, owner;
+  try {
+    await h.seedBroker("owner");
+    await require("../../services/adminBoard").computeAll(h.pool, new Date());
+    platform = await openAs("admin");
+    const { pg } = platform;
+    await pg.goto(BASE + "/app/owner?lang=en");
+    await pg.locator("[data-admin-board-link]").click();
+    await pg.locator('[data-view="health"]').click();
+    const chart = pg.locator('[data-chart="active_brokers"]');
+    await chart.getByText("Daily values", { exact: true }).click();
+    expect(await chart.locator("tbody tr").first().isVisible()).toBe(true);
+    expect(await chart.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    owner = await openAs("owner");
+    expect((await owner.pg.goto(BASE + "/app/owner/board")).status()).toBe(404);
+  } finally {
+    await platform?.ctx.close();
+    await owner?.ctx.close();
+    if (previous === undefined) delete process.env.OWNER_BROKER_IDS;
+    else process.env.OWNER_BROKER_IDS = previous;
+    resetConfig();
   }
 });

@@ -138,6 +138,15 @@ async function eraseInTx(client, agencyId, lead, { byBrokerId = null, now = new 
     [agencyId, label, lead.name || null]
   );
   await client.query("DELETE FROM broker_sessions WHERE strpos(session_data::text, $1) > 0", [lead.id]);
+  const phones = (lead.phones && lead.phones.length ? lead.phones : [lead.phone_e164]).filter(Boolean);
+  if (phones.length) {
+    await client.query(
+      "DELETE FROM cold_call_rows WHERE agency_id = $1 AND (phone_e164 = ANY($2::text[]) OR phone2_e164 = ANY($2::text[]))",
+      [agencyId, phones]
+    );
+    // Erased numbers stay blocked from imports by lead_erasures, so the plain-text entry can go.
+    await client.query("DELETE FROM cold_call_do_not_contact WHERE agency_id = $1 AND phone_e164 = ANY($2::text[])", [agencyId, phones]);
+  }
   await client.query("DELETE FROM leads WHERE " + Vis.allLeads() + " AND id = $1 AND agency_id = $2", [lead.id, agencyId]);
 }
 
@@ -227,4 +236,4 @@ const privacyJob = () => ({
   })
 });
 
-module.exports = { RETENTION_MONTHS, exportLead, eraseLead, retentionSweep, purgeInboundPayloads, privacyJob };
+module.exports = { RETENTION_MONTHS, exportLead, eraseLead, eraseInTx, retentionSweep, purgeInboundPayloads, privacyJob };

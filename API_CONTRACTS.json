@@ -241,6 +241,13 @@
       "overdueDays": ["c", "today"],
       "num": ["v"]
     },
+    "domain/dealMoney.js": {
+      "currencyDigits": ["currency"],
+      "decimalAmount": ["minor", "currency"],
+      "parseMinor": ["amount", "currency"],
+      "payoutOwed": ["earnMinor", "collectedMinor", "agreedMinor", "paidMinor"],
+      "estimateEgp": ["balances", "rates"]
+    },
     "domain/dealType.js": {
       "DEALS": "Array",
       "LABELS": "Object",
@@ -718,6 +725,7 @@
       "rowToDraft": ["input"],
       "emptyRequired": ["rows"],
       "money": ["v"],
+      "numberNote": ["v"],
       "propertyType": ["v"],
       "finishing": ["v"],
       "furnishing": ["v"],
@@ -856,7 +864,12 @@
       "canReassignLead": ["broker", "lead", "targetTeamLeadId", "targetBrokerId"],
       "canManageLeads": ["broker"],
       "canViewDeal": ["broker", "deal"],
-      "canEditDeal": ["broker", "deal"]
+      "canEditDeal": ["broker", "deal"],
+      "canViewColdCallSheet": ["broker", "sheet", "params"],
+      "canManageColdCallSheet": ["broker", "sheet", "manageEnabled"],
+      "canWorkColdCallRow": ["broker", "row"],
+      "canAssignColdCallRow": ["broker", "row", "sheet", "manageEnabled"],
+      "canViewColdCallNotes": ["broker", "row", "sheet"]
     },
     "lib/bugReports.js": {
       "handle": ["broker", "text", "ctx"],
@@ -2038,6 +2051,24 @@
       "remove": ["pool", "actor", "id"],
       "fulfil": ["pool", "actor", "id"]
     },
+    "services/coldCallRemovals.js": {
+      "requestRemoval": ["pool", "actor", "rowId", "params"],
+      "listRemovals": ["pool", "actor", "sheetId", "params"],
+      "decideRemoval": ["pool", "actor", "requestId", "approve"]
+    },
+    "services/coldCallResults.js": {
+      "askCampaign": ["pool", "actor", "text", "params"],
+      "CALL_KINDS": "Array",
+      "REACHED_KINDS": "Array",
+      "OUTCOME_KINDS": "Array",
+      "results": ["pool", "actor", "sheetId", "params"],
+      "snapshot": ["db", "agencyId", "runId"],
+      "eligibleCount": ["db", "agencyId", "sheetId"],
+      "compareRuns": ["pool", "actor", "sheetId", "params"],
+      "outcomeRows": ["pool", "actor", "sheetId", "params"],
+      "dueCallsFor": ["pool", "viewer", "now"],
+      "campaignCards": ["pool", "viewer", "now"]
+    },
     "services/commissions.js": {
       "getTerms": ["db", "actor", "projectId"],
       "saveTerms": ["db", "actor", "projectId", "input"],
@@ -2118,6 +2149,26 @@
       "ownerDashboard": ["pool", "broker", "params"],
       "weekStart": ["at"]
     },
+    "services/dealMoney.js": {
+      "addBalance": ["pool", "actor", "dealId", "params"],
+      "recordCollection": ["pool", "actor", "dealId", "balanceId", "input", "now"],
+      "confirmCollection": ["pool", "actor", "dealId", "entryId", "input", "now"],
+      "listBalances": ["db", "actor", "dealId"],
+      "listPersonalBalances": ["db", "actor", "dealId"],
+      "recordPayout": ["pool", "actor", "dealId", "balanceId", "input", "now"],
+      "postponeCollection": ["pool", "actor", "dealId", "balanceId", "input", "now"],
+      "command": ["pool", "actor", "dealId", "input"],
+      "monthlySummary": ["db", "actor", "now"],
+      "dueFollowUps": ["db", "actor", "now"],
+      "upcomingPayouts": ["db", "actor"],
+      "duePayouts": ["db", "actor", "now"],
+      "pendingHandovers": ["db", "actor"],
+      "brokerRate": ["db", "actor", "brokerId", "input"],
+      "canRecordMoney": ["db", "actor"],
+      "setMoneyPermission": ["db", "actor", "brokerId", "enabled"],
+      "moneyDeal": ["db", "actor", "ref"],
+      "financeDefaults": ["db", "actor", "input"]
+    },
     "services/deals.js": {
       "STATUSES": "Array",
       "statusMoveError": ["actor", "from", "to", "params"],
@@ -2151,6 +2202,7 @@
       "nudgeInterested": ["pool", "params"],
       "nudgePostViewing": ["pool", "params"],
       "nudgeLinkSilence": ["pool", "params"],
+      "coldCallCallbackSweep": ["pool", "params"],
       "reminderMessage": ["broker", "leads"],
       "nudgeMessage": ["broker", "leads"],
       "interestMessage": ["broker", "leads"],
@@ -2223,6 +2275,7 @@
     "services/leadImports.js": {
       "planLeads": ["pool", "broker", "table", "params"],
       "savePlan": ["pool", "broker", "plan", "params"],
+      "updatePlan": ["pool", "broker", "id", "payload"],
       "startApply": ["pool", "broker", "id", "opts"],
       "waitForApply": ["id"]
     },
@@ -2249,6 +2302,9 @@
       "merge": ["pool", "manager", "keepKey", "dropKey", "params"]
     },
     "services/leadRequests.js": {
+      "captureFilters": ["criteria", "kind", "token"],
+      "captureSuggestion": ["rawFilters", "kind", "lang"],
+      "saveCapturedRequest": ["client", "actor", "lead", "filters", "now"],
       "MAX_REQUESTS": "Number",
       "listRequests": ["pool", "actor", "lead"],
       "currentMatches": ["pool", "agencyId", "filters", "params"],
@@ -2332,6 +2388,8 @@
       "listLeads": ["pool", "actor", "f", "params"],
       "countTabs": ["pool", "actor", "f", "tabs", "params"],
       "queueByBroker": ["pool", "actor", "f", "params"],
+      "distinctSources": ["pool", "agencyId"],
+      "creatorsFor": ["pool", "agencyId"],
       "timeline": ["pool", "actor", "key", "params"],
       "releaseBrokerLeads": ["pool", "agencyId", "brokerId", "params"]
     },
@@ -2570,6 +2628,7 @@
       "RETENTION_MONTHS": "Number",
       "exportLead": ["pool", "actor", "key", "params"],
       "eraseLead": ["pool", "actor", "key", "params"],
+      "eraseInTx": ["client", "agencyId", "lead", "params"],
       "retentionSweep": ["pool", "params"],
       "purgeInboundPayloads": ["pool", "params"],
       "privacyJob": []
@@ -2776,7 +2835,8 @@
       "setTarget": ["db", "manager", "brokerId", "params"],
       "progress": ["db", "agencyId", "params"],
       "briefLine": ["p", "lang", "money"],
-      "pct": ["n", "of"]
+      "pct": ["n", "of"],
+      "summary": ["db", "actor", "params"]
     },
     "services/team.js": {
       "setTeamStyle": ["pool", "owner", "style"],
@@ -2847,7 +2907,7 @@
       "findByPhone": ["db", "agencyId", "phone"],
       "findOrCreate": ["db", "agencyId", "params"],
       "renameFromDraft": ["db", "broker", "phone", "name", "params"],
-      "syncFromListing": ["db", "broker", "listing"],
+      "syncFromListing": ["db", "broker", "listing", "params"],
       "hideOwnerDetails": ["db", "agencyId", "ownerId"],
       "restoreOwnerDetails": ["db", "agencyId", "ownerId"],
       "getFor": ["pool", "viewer", "ownerId"],
@@ -2991,7 +3051,8 @@
       "register": ["web", "params"],
       "privacySection": ["scope", "lang", "csrf", "notice", "canSwitch", "ret"],
       "brokerEditSection": ["allowed", "lang", "csrf", "canSwitch", "ret"],
-      "leadScopeSection": ["seeAll", "lang", "csrf", "canSwitch", "ret"]
+      "leadScopeSection": ["seeAll", "lang", "csrf", "canSwitch", "ret"],
+      "dataEntryColdCallSection": ["grants", "lang", "csrf", "canSwitch", "ret"]
     },
     "web/routes/deals.js": {
       "register": ["web", "params"]
@@ -3205,6 +3266,7 @@
       "MANAGED": "Array"
     },
     "web/views/leads.js": {
+      "requestFields": ["lang", "v"],
       "leadRow": ["lead", "lang", "params"],
       "leadForm": ["params"],
       "leadHeader": ["lead", "lang"],
@@ -3354,6 +3416,86 @@
     },
     "web/routes/adsPage.js": {
       "register": ["web", "params"]
+    },
+    "domain/coldCallImport.js": {
+      "COLUMNS": "Array",
+      "KEYS": "Array",
+      "UNIT_KEYS": "Array",
+      "columnFor": ["header"],
+      "rowToColdCall": ["cells"],
+      "unitFieldsOf": ["cells"],
+      "propertySummary": ["fields", "compound", "lang"]
+    },
+    "lib/liveEvents.js": {
+      "CHANNEL": "String",
+      "publish": ["pool", "evt"],
+      "subscribe": ["pool", "agencyId", "topic", "handler"]
+    },
+    "lib/peopleGrid.js": {
+      "validateTabsPayload": ["tabsIn"],
+      "findHeader": ["rows", "matcher"],
+      "alignByContent": ["rows", "columns", "taken", "mode"],
+      "readTab": ["tab", "params"],
+      "buildSheet": ["tabs", "params"],
+      "MAX_TOTAL_ROWS": "Number",
+      "MAX_RAW_ROWS": "Number",
+      "MAX_TABS": "Number"
+    },
+    "services/coldCallRuns.js": {
+      "listRuns": ["pool", "actor", "sheetId"],
+      "startRun": ["pool", "actor", "sheetId", "campaignName"],
+      "closeRun": ["pool", "actor", "sheetId", "runId"],
+      "recordEvent": ["db", "actor", "row", "kind", "now", "phoneSlot", "runId"]
+    },
+    "services/coldCallScope.js": {
+      "dataEntryManageOn": ["db", "agencyId"],
+      "permissions": ["db", "agencyId", "params"],
+      "setPermissions": ["pool", "actor", "params"],
+      "setDataEntryManage": ["pool", "owner", "on"]
+    },
+    "services/coldCalls.js": {
+      "SHEET_KINDS": "Array",
+      "STATUSES": "Array",
+      "WORKABLE_STATUSES": "Array",
+      "TERMINAL_STATUSES": "Array",
+      "canManageImport": ["pool", "actor"],
+      "assignableBrokers": ["pool", "actor"],
+      "planSheet": ["pool", "actor", "table", "params"],
+      "createSheet": ["pool", "actor", "plan", "params"],
+      "savePlan": ["pool", "actor", "plan", "params"],
+      "loadPlan": ["pool", "actor", "id"],
+      "updatePlan": ["pool", "actor", "id", "payload"],
+      "listSheets": ["pool", "actor", "params"],
+      "getSheet": ["pool", "actor", "sheetId", "params"],
+      "getRow": ["pool", "actor", "rowId"],
+      "nextRow": ["pool", "actor", "sheetId", "params"],
+      "assignSheet": ["pool", "actor", "sheetId", "assigneeId", "expectedVersion", "params"],
+      "assignRow": ["pool", "actor", "rowId", "assigneeId", "expectedVersion", "params"],
+      "updateRowStatus": ["pool", "actor", "rowId", "params", "params"],
+      "undoLastMark": ["pool", "actor", "rowId", "params"],
+      "unblockNumbers": ["pool", "actor", "rowId", "params"],
+      "listDoNotContact": ["pool", "actor", "params"],
+      "callSlotSql": ["r"],
+      "publishSheet": ["pool", "agencyId", "sheetId"],
+      "importErrorCode": ["err"],
+      "updateRowNotes": ["pool", "actor", "rowId", "params", "params"],
+      "convertRowToLead": ["pool", "actor", "rowId", "params", "params"],
+      "convertRowToOwner": ["pool", "actor", "rowId", "params", "params"],
+      "unitPrefillForRow": ["pool", "actor", "rowId", "params"]
+    },
+    "web/routes/coldCalls.js": {
+      "register": ["web", "params"]
+    },
+    "web/views/coldCalls.js": {
+      "sheetsPage": ["params"],
+      "importForm": ["params"],
+      "planPage": ["params"],
+      "sheetPage": ["params"],
+      "importChanged": ["params"],
+      "reviewPage": ["params"],
+      "doNotContactPage": ["params"],
+      "resultsPage": ["params"],
+      "statusLabel": ["st", "lang"]
     }
   },
   "invariant_variable_names": {

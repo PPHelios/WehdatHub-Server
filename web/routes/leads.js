@@ -128,7 +128,7 @@ async function duplicateNotice(pool, broker, body, lang) {
   return "";
 }
 
-function register(web, { pool, page }) {
+function register(web, { pool, page, assets = null }) {
   const writeGate = async (req, res) => {
     const gate = await RateLimit.hit(pool, `crm_write:broker:${req.session.broker.id}`, RateLimit.LIMITS.crmWriteBroker);
     if (gate.allowed) return true;
@@ -187,7 +187,7 @@ ${groups.size ? [...groups].map(([label, entries]) => html`<section class="card"
       <a href="${V.leadPath(l)}"><strong>${phoneOrText(Card.displayName(l, lang))}</strong> <span class="muted small" dir="ltr">${Card.refLabel(l.ref)}</span></a>
       <span class="muted small">${l.follow_up_status === "open" ? `⏰ ${V.when(l.next_follow_up_at, lang)}` : L(lang, "مفيش خطوة جاية", "No next step")}${manager ? ` · ${l.assignee_name || L(lang, "مش متسلم", "Unassigned")}` : ""}</span>
       <form method="post" action="${V.leadPath(l, "/stage")}" class="bmove"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="version" value="${l.version}"><input type="hidden" name="back" value="board">
-        <select name="stage" aria-label="${L(lang, "انقل لـ", "Move to")}">${open.concat("won").map((s) => html`<option value="${s}"${s === l.stage ? html` selected` : ""}>${Stages.stageLabel(s, lang)}</option>`)}</select><button type="submit" class="secondary small">${L(lang, "انقل", "Move")}</button></form>
+        <select name="stage" aria-label="${L(lang, `انقل ${Card.refLabel(l.ref)} لمرحلة`, `Move ${Card.refLabel(l.ref)} to stage`)}">${open.concat("won").map((s) => html`<option value="${s}"${s === l.stage ? html` selected` : ""}>${Stages.stageLabel(s, lang)}</option>`)}</select><button type="submit" class="secondary small">${L(lang, "انقل", "Move")}</button></form>
     </li>`;
     return page(req, res, {
       title: L(lang, "لوحة الليدز", "Lead board"),
@@ -267,6 +267,7 @@ ${rows.length
       q: String(req.query.q || "").slice(0, 80),
       kind: req.query.kind,
       source: req.query.source ? String(req.query.source).slice(0, 60) : null,
+      createdBy: UUID.test(String(req.query.createdBy || "")) ? String(req.query.createdBy) : null,
       brokerId: manager ? (req.query.broker === "me" && isAgencyOwner(broker) ? broker.id : req.query.broker) : null,
       mine: req.query.mine === "1",
       stage: Stages.STAGES.includes(tab) ? tab : null,
@@ -286,10 +287,13 @@ ${rows.length
     const targets = bulk ? (manager ? brokers : (await activeBrokers(pool, broker.agency_id))
       .filter((person) => person.id === broker.id || person.team_lead_id === broker.id)) : [];
     const outcome = /^(\d{1,2}),(\d{1,2})$/.exec(String(req.query.bulk || ""));
-    const extraSources = await IntakeUrls.sourcesFor(pool, broker.agency_id);
+    const allSources = await Leads.distinctSources(pool, broker.agency_id);
+    const builtInSources = new Set(Stages.SOURCES.map(([enName]) => enName));
+    const extraSources = allSources.filter((s) => !builtInSources.has(s));
+    const creators = await Leads.creatorsFor(pool, broker.agency_id);
     const qs = (over) => {
       const p = new URLSearchParams();
-      const all = { tab, q: f.q, kind: req.query.kind || "", source: f.source || "", broker: manager ? req.query.broker || "" : "", mine: f.mine ? "1" : "", ...over };
+      const all = { tab, q: f.q, kind: req.query.kind || "", source: f.source || "", createdBy: f.createdBy || "", broker: manager ? req.query.broker || "" : "", mine: f.mine ? "1" : "", ...over };
       for (const [k, v] of Object.entries(all)) if (v !== "" && v !== null && v !== undefined && !(k === "tab" && v === "all")) p.set(k, v);
       const s = p.toString();
       return `/app/leads${s ? `?${s}` : ""}`;
@@ -299,16 +303,18 @@ ${rows.length
     return page(req, res, {
       title: L(lang, "الليدز", "Leads"),
       nav: "leads",
-      body: html`<div class="row between"><h1>${L(lang, "الليدز", "Leads")}</h1><span class="row">${flagButton(flags, lang)}<a class="btn secondary small" href="/app/leads/board" aria-label="${L(lang, "لوحة الليدز", "Lead board")}">${icon("board", 18)}</a><a class="btn secondary small" href="/app/leads/import" aria-label="${L(lang, "تحميل من ملف", "Import a file")}">${icon("import", 18)}</a><a class="btn small" href="/app/leads/new">${icon("plus", 18)} ${L(lang, "ليد جديد", "New lead")}</a></span></div>
+      body: html`<div data-leads-live><div class="row between"><h1>${L(lang, "الليدز", "Leads")}</h1><span class="row">${flagButton(flags, lang)}<a class="btn secondary small" href="/app/leads/board" aria-label="${L(lang, "لوحة الليدز", "Lead board")}">${icon("board", 18)}</a><a class="btn secondary small" href="/app/leads/import" aria-label="${L(lang, "تحميل من ملف", "Import a file")}">${icon("import", 18)}</a><a class="btn small" href="/app/leads/new">${icon("plus", 18)} ${L(lang, "ليد جديد", "New lead")}</a></span></div>
+<p class="card notice" data-leads-live-note hidden role="status">🔄 ${L(lang, "فيه تحديثات جديدة على الليدز.", "Leads updated.")} <a href="${qs({})}">${L(lang, "حدّث القايمة", "Refresh")}</a></p>
 ${/^L-\d{4,6}$/.test(String(req.query.erased || "")) ? html`<p class="card notice" role="status">🔒 ${L(lang, `الليد ${req.query.erased} اتمسح نهائياً.`, `Client ${req.query.erased} was erased for good.`)}</p>` : ""}
 ${outcome ? html`<p class="notice ${outcome[2] === "0" ? "ok" : "warn"}" role="status">${L(lang, `تمت معالجة ${outcome[1]}، وتعذّر تحديث ${outcome[2]}.`, `${outcome[1]} processed, ${outcome[2]} could not be updated.`)}</p>` : req.query.bulk === "invalid" ? html`<p class="notice warn" role="alert">${L(lang, "اختار ليدز وبروكر من القايمة.", "Select leads and an assignee from the list.")}</p>` : ""}
 ${tab === "portal" ? "" : html`<form method="get" action="/app/leads" class="stack">
   <input type="hidden" name="tab" value="${tab}">
   <div class="searchbox">${icon("search", 20)}<input id="lead-q" hx-preserve="true" hx-get="/app/leads" hx-include="closest form" hx-select="main" hx-target="main" hx-swap="outerHTML" hx-trigger="input changed delay:300ms" hx-push-url="true" name="q" value="${f.q}" aria-label="${L(lang, "بحث في الليدز", "Search leads")}" placeholder="${L(lang, "اسم، رقم أو L-0042", "Name, phone or L-0042")}"><button type="submit" class="sr-only">${L(lang, "بحث", "Search")}</button></div>
-  <details class="card sheet"${req.query.kind || f.source || f.mine || (manager && req.query.broker) ? html` open` : ""}><summary>${L(lang, "الفلاتر", "Filters")}${[req.query.kind, f.source, manager ? req.query.broker : ""].filter(Boolean).length ? html` <span class="chip">${[req.query.kind, f.source, manager ? req.query.broker : ""].filter(Boolean).length}</span>` : ""}</summary>
+  <details class="card sheet"${req.query.kind || f.source || f.createdBy || f.mine || (manager && req.query.broker) ? html` open` : ""}><summary>${L(lang, "الفلاتر", "Filters")}${[req.query.kind, f.source, f.createdBy, manager ? req.query.broker : ""].filter(Boolean).length ? html` <span class="chip">${[req.query.kind, f.source, f.createdBy, manager ? req.query.broker : ""].filter(Boolean).length}</span>` : ""}</summary>
   <div class="grid two">
   <select name="kind" aria-label="${L(lang, "النوع", "Type")}"><option value="">${L(lang, "كل الأنواع", "All types")}</option>${Stages.KINDS.map((k) => html`<option value="${k}"${req.query.kind === k ? html` selected` : ""}>${Stages.kindLabel(k, lang)}</option>`)}</select>
   <select name="source" aria-label="${L(lang, "المصدر", "Source")}"><option value="">${L(lang, "كل المصادر", "All sources")}</option>${Stages.SOURCES.map(([en, ar]) => html`<option value="${en}"${f.source === en ? html` selected` : ""}>${lang === "en" ? en : ar}</option>`)}${extraSources.map((x) => html`<option value="${x}"${f.source === x ? html` selected` : ""}>${x}</option>`)}</select>
+  <select name="createdBy" aria-label="${L(lang, "أضافه", "Added by")}"><option value="">${L(lang, "كل المُرسلين", "Added by anyone")}</option>${creators.map((c) => html`<option value="${c.id}"${f.createdBy === c.id ? html` selected` : ""}>${c.name}</option>`)}</select>
   ${manager
     ? html`<select name="broker" aria-label="${L(lang, "البروكر", "Broker")}"><option value="">${L(lang, "كل البروكرز", "All brokers")}</option>${isAgencyOwner(broker) ? html`<option value="me"${req.query.broker === "me" ? html` selected` : ""}>${L(lang, "الليدز بتوعي", "Assigned to me")}</option>` : ""}<option value="none"${req.query.broker === "none" ? html` selected` : ""}>${L(lang, "مش متسلم", "Unassigned")}</option>${brokers.map((b) => html`<option value="${b.id}"${req.query.broker === b.id ? html` selected` : ""}>${b.name}</option>`)}</select>`
     : seeAll
@@ -331,8 +337,28 @@ ${bulk ? html`<form method="post" action="/app/leads/bulk-assign" id="lead-bulk"
 <p class="row between">${n > 0 ? html`<a class="btn secondary" href="${qs({ page: n - 1 })}">${L(lang, "→ السابق", "← Previous")}</a>` : html`<span></span>`} ${more ? html`<a class="btn secondary" href="${qs({ page: n + 1 })}">${L(lang, "التالي ←", "Next →")}</a>` : ""}</p>`
   : html`<div class="card empty"><p>${f.q || tab !== "all"
       ? L(lang, "مفيش ليدز بالشروط دي.", "No leads match.")
-      : L(lang, "مفيش ليدز لسه: حوّل رسالة ليد للبوت، أو ضيف واحد من هنا.", "No leads yet: forward a client's message to the bot, or add one here.")}</p><a class="btn" href="/app/leads/new">${L(lang, "ليد جديد", "New lead")}</a></div>`}`
+      : L(lang, "مفيش ليدز لسه: حوّل رسالة ليد للبوت، أو ضيف واحد من هنا.", "No leads yet: forward a client's message to the bot, or add one here.")}</p><a class="btn" href="/app/leads/new">${L(lang, "ليد جديد", "New lead")}</a></div>`}</div>
+${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : ""}`
     });
+  });
+
+  web.get("/leads/stream", (req, res) => {
+    const { broker } = req.session;
+    const LiveEvents = require("../../lib/liveEvents");
+    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
+    res.write("event: connected\ndata: {}\n\n");
+    if (typeof res.flushHeaders === "function") res.flushHeaders();
+    const unsub = LiveEvents.subscribe(pool, broker.agency_id, "lead", async (evt) => {
+      try {
+        if (!evt.id) return;
+        const lead = await Leads.getLead(pool, broker, evt.id);
+        if (!lead) return;
+        res.write(`event: lead\ndata: ${JSON.stringify({ id: lead.id, ref: Card.refLabel(lead.ref), stage: lead.stage, version: lead.version })}\n\n`);
+      } catch {}
+    });
+    const ping = setInterval(() => { if (!res.writableEnded) res.write(": keepalive\n\n"); }, 25000);
+    if (typeof ping.unref === "function") ping.unref();
+    req.on("close", () => { clearInterval(ping); unsub(); });
   });
 
   /* ------------------------------------------------------------------ */
@@ -400,6 +426,11 @@ ${bulk ? html`<form method="post" action="/app/leads/bulk-assign" id="lead-bulk"
         const known = Stages.SOURCES.find(([en, ar]) => [en.toLowerCase(), ar].includes(ex.source.toLowerCase()));
         values.source = known ? known[0] : ex.source;
       }
+      const suggestion = !values.request && !values.request_place && !values.request_type && !values.request_budget
+        ? LeadRequests.captureSuggestion(ex.request, values.kind || "buyer", lang) : null;
+      if (suggestion) {
+        Object.assign(values, { request_place: suggestion.place, request_type: suggestion.type, request_budget: suggestion.budget, request_currency: suggestion.currency });
+      }
       if (ex.note && !values.notes) values.notes = [ex.note, ex.request ? `🔎 ${Card.requestSummary(ex.request, lang)}` : ""].filter(Boolean).join("\n");
       else if (ex.request && !values.notes) values.notes = `🔎 ${Card.requestSummary(ex.request, lang)}`;
       logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, operation_type: "web_lead_extract", metadata: { voice: Boolean(voice), text: Boolean(text) } });
@@ -415,13 +446,14 @@ ${bulk ? html`<form method="post" action="/app/leads/bulk-assign" id="lead-bulk"
     const lang = langOf(req);
     const { broker } = req.session;
     const values = { ...req.body };
-    const r = await Leads.captureLead(pool, broker, inputOf(req.body, isManager(broker)));
-    if ((r.outcome === "created" || r.outcome === "merged") && req.body.request) {
-      const filters = SearchLink.decodeFilters(String(req.body.request));
-      if (filters) await LeadRequests.saveRequest(pool, broker, r.lead.id, filters);
-    }
-    if (r.outcome === "created") return res.redirect(303, `${V.leadPath(r.lead)}?saved=1`);
-    if (r.outcome === "merged") return res.redirect(303, `${V.leadPath(r.lead)}?known=1`);
+    const r = await Leads.captureLead(pool, broker, {
+      ...inputOf(req.body, isManager(broker)),
+      requestToken: values.request,
+      requestCriteria: { place: values.request_place, type: values.request_type, budget: values.request_budget, currency: values.request_currency }
+    });
+    const warning = r.requestError ? "&requestWarning=1" : "";
+    if (r.outcome === "created") return res.redirect(303, `${V.leadPath(r.lead)}?saved=1${warning}`);
+    if (r.outcome === "merged") return res.redirect(303, `${V.leadPath(r.lead)}?known=1${warning}`);
     if (r.outcome === "colleague") {
       return formPage(req, res, { values: {}, notice: L(lang, "👥 الليد ده متسجل مع زميل. مديرك اتبلّغ وهو هيقرر.", "👥 This client is already registered with a colleague. Your manager has been told and will decide.") }, 409);
     }
@@ -429,6 +461,7 @@ ${bulk ? html`<form method="post" action="/app/leads/bulk-assign" id="lead-bulk"
       return formPage(req, res, { values, erased: true, error: L(lang, "🔒 الليد ده طلب قبل كده إن بياناته تتمسح. احفظه بس لو هو اللي كلمك تاني (علّم تحت).", "🔒 This client asked earlier for their data to be deleted. Save only if they contacted you again (tick below).") }, 409);
     }
     const why = {
+      request_invalid: L(lang, "راجع مكان الوحدة ونوعها والميزانية. اكتب الميزانية بالأرقام.", "Check the location, unit type and budget. Enter the budget in digits."),
       phone_required: L(lang, "الموبايل مطلوب.", "A phone number is required."),
       phone_invalid: L(lang, "رقم مش مظبوط.", "A phone number isn't valid."),
       too_many_phones: L(lang, "3 أرقام بالكتير.", "At most 3 numbers."),
@@ -662,7 +695,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       viewing: L(lang, "✅ المعاينة اتحفظت. الرقم ده أرضي، ابعت اللينك بنفسك.", "✅ Viewing saved. This number is a landline; send the link yourself.")
     };
     const key = req.query.saved ? "saved" : req.query.known ? "known" : req.query.done;
-    return leadPage(req, res, lead, { notice: done[key] || null, undoEvent: /^\d+$/.test(String(req.query.undo || "")) ? req.query.undo : null });
+    return leadPage(req, res, lead, { notice: req.query.requestWarning ? L(lang, "الليد اتحفظ، لكن الطلب متحفظش. راجع تبويب الطلبات.", "Lead saved, but the client request could not be saved. Check the Requests tab.") : done[key] || null, undoEvent: /^\d+$/.test(String(req.query.undo || "")) ? req.query.undo : null });
   });
 
   /** One write: the service result → redirect with Undo, or the page again with a 409/422/403. */

@@ -48,7 +48,7 @@ function register(web, { pool, page }) {
 <div class="row">
   <form method="post" action="/app/notifications/read-all"><button type="submit" class="secondary">${L(lang, "✓ علّم الكل مقروء", "✓ Mark all read")}</button></form>
   ${rows.length ? html`<form method="post" action="/app/notifications/delete-all"><button type="submit" class="secondary danger" data-delete-all data-confirm="${L(lang, `تمسح كل التنبيهات (${rows.length})؟`, `Delete all ${rows.length} notifications?`)}">🗑 ${L(lang, "امسح الكل", "Delete all")}</button></form>` : ""}
-  <a class="btn secondary" href="/app/settings">${L(lang, "⚙️ اختار القناة لكل تنبيه", "⚙️ Choose the channel per alert")}</a>
+  <a class="btn secondary" href="/app/settings#alert-preferences">${L(lang, "⚙️ اختار القناة لكل تنبيه", "⚙️ Choose the channel per alert")}</a>
   ${isManager(broker) ? html`<a class="btn secondary" href="/app/notifications/log">${L(lang, "📋 سجل التنبيهات", "📋 Notification log")}</a> <a class="btn secondary" href="/app/activity-log">${L(lang, "🗂️ سجل النشاط", "🗂️ Activity log")}</a>` : ""}
 </div>
 ${rows.length

@@ -29,7 +29,8 @@ function pagePaths() {
     if (!f.endsWith(".js")) continue;
     for (const m of fs.readFileSync(path.join(dir, f), "utf8").matchAll(/web\.get\(\s*"([^"]+)"/g)) out.add(m[1]);
   }
-  return [...out].filter((p) => !p.includes(":") && !p.includes("*") && !p.startsWith("/v/") && !/^\/(login|logout|static|sw)/.test(p) && !/\.(js|json|webmanifest|css|png|pdf|xlsx|csv)$/.test(p)).sort();
+  // Live event streams stay open and are exercised by their feature tests.
+  return [...out].filter((p) => !p.endsWith("/stream") && !p.includes(":") && !p.includes("*") && !p.startsWith("/v/") && !/^\/(login|logout|static|sw)/.test(p) && !/\.(js|json|webmanifest|css|png|pdf|xlsx|csv)$/.test(p)).sort();
 }
 
 beforeAll(async () => {

@@ -52,8 +52,12 @@ function statusSwitch({ token, st, counts, lang, sl = null }) {
   )}</nav>`;
 }
 
-function searchBox(q, lang, { voice = false } = {}) {
-  return html`${searchBar({ lang, q, float: true, voiceStart: voice, label: L(lang, "اكتب طلبك زي ما بتكتبه للبوت", "Type your request as you would to the bot"), placeholder: L(lang, "شقة 3 غرف في التجمع تحت 9 مليون", "3-bedroom apartment in New Cairo under 9M") })}
+function searchBox(q, lang, { voice = false, market = "" } = {}) {
+  const scopes = [["", "الكل", "All units"], ["resale", "ريسيل", "Resale"], ["primary", "من المطوّر", "Primary"]];
+  return html`<label class="row" data-search-scope>${L(lang, "نوع البحث", "Search scope")}
+  <select name="market" form="inventory-search">${scopes.map(([value, ar, en]) => html`<option value="${value}"${value === market ? html` selected` : ""}>${L(lang, ar, en)}</option>`)}</select>
+</label>
+${searchBar({ lang, q, id: "inventory-search", float: true, voiceStart: voice, label: L(lang, "اكتب طلبك زي ما بتكتبه للبوت", "Type your request as you would to the bot"), placeholder: L(lang, "شقة 3 غرف في التجمع تحت 9 مليون", "3-bedroom apartment in New Cairo under 9M") })}
 <p class="row between small"><span class="muted">${L(lang, "اكتب أو اتكلم زي ما بتكلم البوت.", "Type or speak as you would to the bot.")}</span><a href="/app/searches">${icon("star", 16)} ${L(lang, "البحث المحفوظ", "Saved searches")}</a></p>
 `;
 }
@@ -95,7 +99,7 @@ function understoodBlock({ meta = {}, source = null, filters, logId = null, q = 
   ${logId
     ? html`<div class="row">
     <form method="post" action="/app/search/report" class="row"><input type="hidden" name="sl" value="${logId}"><button type="submit" class="secondary small" data-report>🚩 ${L(lang, "البحث ده غلط؟", "Wrong search?")}</button></form>
-    ${canAsk && q ? html`<a class="btn secondary small" href="/app/search?q=${encodeURIComponent(q)}&ai=1&sl=${logId}" data-ask-ai data-ai="search_ai">🤖 ${L(lang, "ابحث تاني بالذكاء الاصطناعي", "Search again with AI")}</a>` : ""}
+    ${canAsk && q ? html`<a class="btn secondary small" href="/app/search?q=${encodeURIComponent(q)}&ai=1&sl=${logId}${filters.market ? `&market=${encodeURIComponent(filters.market)}` : ""}" data-ask-ai data-ai="search_ai">🤖 ${L(lang, "ابحث تاني بالذكاء الاصطناعي", "Search again with AI")}</a>` : ""}
   </div>`
     : ""}
 </div>`;
@@ -106,7 +110,7 @@ function askCard({ ask, filters, q, lang, understood, logId }) {
   const interp = stripStars(formatInterpretation({ filters }, lang));
   const words = (ask.terms || []).map((w) => `«${w}»`).join("، ");
   const nums = (ask.numbers || []).map((w) => `«${w}»`).join("، ");
-  const go = `/app/search?q=${encodeURIComponent(q)}&drop=1${logId ? `&sl=${logId}` : ""}`;
+  const go = `/app/search?q=${encodeURIComponent(q)}&drop=1${filters.market ? `&market=${encodeURIComponent(filters.market)}` : ""}${logId ? `&sl=${logId}` : ""}`;
   return html`${understood}<div class="card notice warn" data-ask-unknown>
   ${words ? html`<p>❓ ${L(lang, "مش عارف", "I do not know")} <strong>${words}</strong>.</p>` : ""}
   ${nums ? html`<p>❓ ${L(lang, "الذكاء الاصطناعي مش متاح دلوقتي ومقدرتش أعرف الرقم", "The AI is not available right now and I could not tell what")} <strong>${nums}</strong> ${L(lang, "ده إيه (سعر؟ قسط؟).", "is (price? installment?).")}</p>` : ""}
@@ -151,6 +155,7 @@ function register(web, { pool, page }) {
     const lang = langOf(req);
     const { broker } = req.session;
     const q = String(req.query.q || "").trim().slice(0, 500);
+    const market = ["resale", "primary"].includes(req.query.market) ? req.query.market : "";
     const pageNo = Math.max(1, Math.min(50, parseInt(req.query.page, 10) || 1));
     let filters = null;
     let message = null;
@@ -163,12 +168,12 @@ function register(web, { pool, page }) {
     // A search link (?f=) is the result of an earlier search: Back and reloads use it without asking the AI again.
     if (q && !req.query.f) {
       const gate = await RateLimit.hit(pool, `search:broker:${broker.id}`, RateLimit.LIMITS.searchBroker);
-      if (!gate.allowed) return page(req, res, { title: L(lang, "بحث", "Search"), nav: "search", body: html`${searchBox(q, lang)}<p class="card notice bad">⏳ ${L(lang, "بحث كتير في دقيقة. استنى شوية.", "Too many searches in a minute. Wait a moment.")}</p>` }, 429);
+      if (!gate.allowed) return page(req, res, { title: L(lang, "بحث", "Search"), nav: "search", body: html`${searchBox(q, lang, { market })}<p class="card notice bad">⏳ ${L(lang, "بحث كتير في دقيقة. استنى شوية.", "Too many searches in a minute. Wait a moment.")}</p>` }, 429);
       const parsed = await Search.parseRequest(AI, { text: q, ctx: searchCtx(req), forceAi, aiAllowed: await aiAllowed(req) });
       parse = parsed;
       source = parsed.source;
       const intent = Q.classifyIntent(parsed.parsed);
-      if (intent === "search") filters = parsed.parsed.filters;
+      if (intent === "search") filters = market ? { ...parsed.parsed.filters, market } : parsed.parsed.filters;
       else
         message =
           intent === "listing"
@@ -250,7 +255,7 @@ function register(web, { pool, page }) {
     return page(req, res, {
       title: L(lang, "بحث", "Search"),
       nav: "search",
-      body: html`${searchUrl ? html`<span data-search-url="${searchUrl}" hidden></span>` : ""}${searchBox(q, lang, { voice: req.query.voice === "1" })}
+      body: html`${searchUrl ? html`<span data-search-url="${searchUrl}" hidden></span>` : ""}${searchBox(q, lang, { voice: req.query.voice === "1", market: filters?.market || market })}
 ${refineForm(filters || {}, lang)}
 ${message ? html`<p class="card notice">${message}${message.startsWith("📝") ? html` <a href="/app/units/new">${L(lang, "إضافة وحدة", "Add a unit")}</a>` : ""}</p>` : ""}
 ${results}`

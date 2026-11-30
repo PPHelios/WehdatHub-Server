@@ -22,7 +22,14 @@ function bars(series, key, { title = "", lang = "en" } = {}) {
   });
   return html`<figure class="chart" data-chart="${key}"><figcaption><b>${title}</b> <span class="muted">${total.toLocaleString("en-US")}</span></figcaption>
 <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}" preserveAspectRatio="none" dir="ltr">${rects}</svg>
-<div class="chart-axis muted small" dir="ltr"><span>${series[0].day.slice(5)}</span><span>${series[series.length - 1].day.slice(5)}</span></div></figure>`;
+<div class="chart-axis muted small" dir="ltr"><span>${series[0].day.slice(5)}</span><span>${series[series.length - 1].day.slice(5)}</span></div>
+<details data-chart-values>
+  <summary>${lang === "en" ? "Daily values" : "الأرقام اليومية"}</summary>
+  <table aria-label="${title}">
+    <thead><tr><th scope="col">${lang === "en" ? "Date" : "التاريخ"}</th><th scope="col">${lang === "en" ? "Value" : "القيمة"}</th></tr></thead>
+    <tbody>${values.map((value, i) => html`<tr><th scope="row" dir="ltr">${series[i].day}</th><td dir="ltr">${value.toLocaleString("en-US")}</td></tr>`)}</tbody>
+  </table>
+</details></figure>`;
 }
 
 module.exports = { bars };

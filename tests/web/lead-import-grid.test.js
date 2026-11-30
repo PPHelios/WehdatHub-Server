@@ -1,0 +1,65 @@
+// tests/web/lead-import-grid.test.js — Task 3: Lead Import browser-grid endpoint, interactive column re-map, and operation logs
+"use strict";
+
+jest.mock("../../lib/whatsapp", () => require("../harness/fake-whatsapp"));
+jest.mock("../../lib/ai", () => require("../harness/fake-ai"));
+jest.mock("../../lib/supabase", () => require("../harness/fake-supabase"));
+
+const { createHarness, closeHarness } = require("../harness/app");
+const { signIn } = require("../harness/web");
+const LeadImports = require("../../services/leadImports");
+
+jest.setTimeout(60000);
+
+let h;
+beforeEach(async () => {
+  h = await createHarness();
+});
+afterAll(closeHarness);
+
+test("POST /app/leads/import/grid parses multi-tab workbook grids, supports column remap, and logs telemetry without PII", async () => {
+  const { agent, csrf } = await signIn(h, "broker");
+  const res = await agent
+    .post("/app/leads/import/grid")
+    .set("X-CSRF-Token", csrf)
+    .send({
+      filename: "clients.xlsx",
+      tabs: [
+        {
+          name: "Sheet1",
+          rows: [
+            { n: 1, v: ["أحمد علي", "٠١٠١١١١٢٢٢٢", "ميفيدا"] },
+            { n: 2, v: ["سارة حسن", "01233334444", "هايد بارك"] }
+          ]
+        }
+      ]
+    });
+  expect(res.status).toBe(200);
+  const { url } = JSON.parse(res.text);
+  expect(url).toMatch(/^\/app\/leads\/import\/[0-9a-f-]+$/);
+  const impId = url.split("/").pop();
+
+  const preview = await agent.get(url);
+  expect(preview.status).toBe(200);
+  expect(preview.text).toContain("data-read-card");
+
+  const remap = await agent
+    .post(`/app/leads/import/${impId}/mapping`)
+    .type("form")
+    .send({ _csrf: csrf, tab: "Sheet1", map_1: "name", map_2: "phone", map_3: "notes" });
+  expect(remap.status).toBe(303);
+
+  const apply = await agent.post(`/app/leads/import/${impId}/apply`).type("form").send({ _csrf: csrf });
+  expect(apply.status).toBe(303);
+  await LeadImports.waitForApply(impId);
+
+  const leads = await h.query("SELECT name, phone_e164, notes FROM leads ORDER BY ref");
+  expect(leads).toEqual([
+    { name: "أحمد علي", phone_e164: "+201011112222", notes: "ميفيدا" },
+    { name: "سارة حسن", phone_e164: "+201233334444", notes: "هايد بارك" }
+  ]);
+
+  const ops = await h.query("SELECT operation_type, metadata FROM operation_logs WHERE operation_type IN ('lead_import_preview', 'lead_import_apply') ORDER BY created_at");
+  expect(ops.map((o) => o.operation_type)).toEqual(["lead_import_preview", "lead_import_apply"]);
+  expect(JSON.stringify(ops)).not.toMatch(/01011112222|01233334444|أحمد|سارة/);
+});

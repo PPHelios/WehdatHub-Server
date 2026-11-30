@@ -48,6 +48,26 @@ function infoCards(c, en) {
     if (m.registrations) bits.push(en ? `${m.registrations} registrations about to lapse` : `${m.registrations} تسجيلات قربت تنتهي`);
     rows.push(html`<li><a class="listrow" href="/app/commissions"><span class="today-card-label">${icon("money", 18)} ${en ? "Commissions" : "العمولات"}: ${bits.join(" · ")}</span></a></li>`);
   }
+  if (c.money) {
+    const figure = c.money.received ?? c.money.paid;
+    const title = c.money.scope === "agency" ? (en ? "Agency collections this month" : "تحصيل الشركة الشهر ده") :
+      (en ? "Paid to you this month" : "اتدفع لك الشهر ده");
+    const estimate = figure.egp.missing.length ? (en ? "EGP estimate incomplete" : "تقدير الجنيه ناقص") : `≈ ${figure.egp.display}`;
+    rows.push(html`<li><a class="listrow" href="/app/deals?money=1#money-overview"><span class="today-card-label">${icon("money", 18)} ${title}</span>
+      <span class="muted">${figure.original.length ? `${figure.original.join(" + ")} · ${estimate}` : (en ? "No collections yet" : "لسه مفيش تحصيل")}</span></a></li>`);
+  }
+  for (const ref of c.moneyFollowUps || []) {
+    rows.push(html`<li><a class="listrow" href="/app/deals/${encodeURIComponent(ref)}#deal-money">
+      <span class="today-card-label">${icon("money", 18)} ${en ? "Collection follow-up" : "متابعة التحصيل"}</span><span dir="ltr">${ref}</span></a></li>`);
+  }
+  for (const ref of c.moneyHandovers || []) {
+    rows.push(html`<li><a class="listrow" href="/app/deals/${encodeURIComponent(ref)}#deal-money">
+      <span class="today-card-label">${icon("money", 18)} ${en ? "Confirm handover" : "أكد الاستلام"}</span><span dir="ltr">${ref}</span></a></li>`);
+  }
+  for (const ref of c.moneyPayouts || []) {
+    rows.push(html`<li><a class="listrow" href="/app/deals/${encodeURIComponent(ref)}#deal-money">
+      <span class="today-card-label">${icon("money", 18)} ${en ? "Payout ready" : "عمولة جاهزة للصرف"}</span><span dir="ltr">${ref}</span></a></li>`);
+  }
   if (c.approvals) {
     const a = c.approvals;
     if (a.access) rows.push(html`<li><a class="listrow" href="/app/access-requests"><span>🔒 ${en ? `${a.access} private-details requests waiting` : `${a.access} طلب بيانات مستني موافقتك`}</span></a></li>`);

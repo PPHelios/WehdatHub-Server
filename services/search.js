@@ -258,10 +258,12 @@ function buildSearchQuery(agencyId, parsedOrFilters, { limit = SNAPSHOT_MAX, off
     // Prices are compared in EGP: a dollar or euro unit is converted with the agency's rate, and a budget in dollars or
     // euros is converted the same way. A unit or budget with no rate set matches no price (see domain/fx.js).
     // Built only where a price condition uses it, so no unused parameter is sent.
-    const priceEgp = () => `(CASE coalesce(l.details->>'currency', 'EGP')
+    // A rent budget is monthly even when the asking price is stored as a yearly amount.
+    const priceEgp = () => `((CASE coalesce(l.details->>'currency', 'EGP')
         WHEN 'EGP' THEN l.price_value
         WHEN 'USD' THEN l.price_value * ${add(fx.USD ?? null)}::numeric
-        WHEN 'EUR' THEN l.price_value * ${add(fx.EUR ?? null)}::numeric END)`;
+        WHEN 'EUR' THEN l.price_value * ${add(fx.EUR ?? null)}::numeric END)
+        / CASE WHEN l.listing_type = 'rent' AND l.details->>'rent_period' = 'yearly' THEN 12::numeric ELSE 1::numeric END)`;
     const qRate = f.currency && f.currency !== "EGP" ? fx[f.currency] ?? null : 1;
     if (qRate === null && (f.price_min !== null || f.price_max !== null)) where.push("FALSE");
     const toEgp = (v) => (v === null || qRate === null ? null : Math.round(v * qRate));

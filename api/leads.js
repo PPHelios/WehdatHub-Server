@@ -43,6 +43,8 @@ function leadView(l) {
     assignee: l.assignee_name || null,
     assigneeId: l.assigned_broker_id || null,
     assigneeAvatarUrl: l.assignee_avatar_path ? require("../lib/supabase").photoUrl(l.assignee_avatar_path) : null,
+    createdById: l.created_by_broker_id || null,
+    createdByName: l.creator_name || null,
     version: l.version
   };
 }
@@ -69,6 +71,8 @@ function register(api, { pool }) {
   const tabFilter = (tab) => ({ stage: Stages.STAGES.includes(tab) ? tab : null, dueToday: tab === "due_today", overdue: tab === "overdue", noNextStep: tab === "no_next_step" });
   const readFilters = (query) => ({
     q: String(query.q || "").slice(0, 80),
+    source: query.source ? String(query.source).slice(0, 60) : null,
+    createdBy: UUID.test(String(query.createdBy || "")) ? String(query.createdBy) : null,
     brokerId: String(query.broker || ""),
     teamLeadId: String(query.team || ""),
     assignedLastMonth: query.assigned === "last",
@@ -96,6 +100,15 @@ function register(api, { pool }) {
     const { broker } = req.session;
     const counts = await Leads.countTabs(pool, broker, readFilters(req.query), Object.fromEntries(TABS.map((t) => [t, tabFilter(t)])));
     res.json({ counts });
+  });
+
+  api.get("/leads/filters", async (req, res) => {
+    const { broker } = req.session;
+    const [sources, creators] = await Promise.all([
+      Leads.distinctSources(pool, broker.agency_id),
+      Leads.creatorsFor(pool, broker.agency_id)
+    ]);
+    res.json({ sources, creators: creators.map((c) => ({ id: c.id, name: c.name, role: c.role })) });
   });
 
   api.get("/leads/:ref/matches", async (req, res) => {
@@ -172,7 +185,10 @@ function register(api, { pool }) {
     const found = (ex.phones || []).map((p) => Phone.toE164(p)).filter(Boolean);
     const phones = (found.length ? found : Intake.findPhones(text)).slice(0, 3).map((p) => Phone.displayPhone(p).replace(/\s/g, ""));
     logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, operation_type: "app_lead_extract", metadata: { text: true } });
-    res.json({ name: ex.name || "", phones, kind: ex.kind || "buyer", source: ex.source || "", note: ex.note || "" });
+    const kind = ex.kind || "buyer";
+    const requestCriteria = LeadRequests.captureSuggestion(ex.request, kind, lang);
+    const note = [ex.note, ex.request ? `🔎 ${Card.requestSummary(ex.request, lang)}` : ""].filter(Boolean).join("\n");
+    res.json({ name: ex.name || "", phones, kind, source: ex.source || "", note, ...(requestCriteria ? { requestCriteria } : {}) });
   });
 
   api.post("/leads", async (req, res) => {
@@ -189,13 +205,29 @@ function register(api, { pool }) {
       // Either spelling: the app sends lawfulBasis, the website form lawful_basis (QA round 3, finding 91).
       lawfulBasis: b.lawfulBasis ?? b.lawful_basis,
       notes: b.notes,
+      requestCriteria: b.requestCriteria,
       assignTo
     });
-    if (r.outcome === "created") return res.status(201).json({ outcome: "created", lead: leadView(r.lead) });
-    if (r.outcome === "merged") return res.json({ outcome: "merged", lead: leadView(r.lead) });
+    if (r.outcome === "created") return res.status(201).json({ outcome: "created", lead: leadView(r.lead), requestError: r.requestError });
+    if (r.outcome === "merged") return res.json({ outcome: "merged", lead: leadView(r.lead), requestError: r.requestError });
     if (r.outcome === "colleague") return res.status(409).json({ error: "colleague" });
     if (r.outcome === "erased_before") return res.status(409).json({ error: "erased_before" });
     return res.status(ERRORS[r.error] || 422).json({ error: r.error || "invalid" });
+  });
+
+  api.post("/leads/:ref/client-requests", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    const lead = await load(req, res);
+    if (!lead) return;
+    const actor = req.session.broker;
+    const { filters, error } = LeadRequests.captureFilters(req.body?.requestCriteria, lead.kind);
+    if (!filters) return res.status(422).json({ error: error || "request_empty" });
+    const result = await LeadRequests.saveRequest(pool, actor, lead.id, filters);
+    if (result.error) {
+      const status = { forbidden: 403, not_found: 404, too_many_requests: 409, too_many_requests_broker: 409 };
+      return res.status(status[result.error] || 422).json({ error: result.error });
+    }
+    return res.status(201).json({ id: result.request.id });
   });
 
   api.post("/leads/:ref/claim", async (req, res) => {

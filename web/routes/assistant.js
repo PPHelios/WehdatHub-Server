@@ -8,9 +8,12 @@
 const Assistant = require("../../services/assistant");
 const ProjectSearch = require("../../services/projectSearch");
 const AnswerLine = require("../../domain/projectAnswerLine");
+const AssistantQuery = require("../../services/assistantQuery");
+const RateLimit = require("../../lib/rateLimit");
 const Credits = require("../../services/credits");
 const AI = require("../../lib/ai");
 const { resultsView } = require("../views/projectResults");
+const { MODES } = require("../../domain/assistantRouter");
 const A = require("../../domain/assistant");
 const { isManager, isAgencyOwner } = require("../../lib/authz");
 const AiBlock = require("../../lib/aiBlock");
@@ -18,9 +21,16 @@ const { html } = require("../html");
 
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
+const MODE_LABELS = {
+  auto: ["تلقائي", "Auto"],
+  resale: ["ريسيل", "Resale"],
+  primary: ["برايمري", "Primary"],
+  reports: ["التقارير", "Reports"]
+};
 const day = (d) => new Date(d).toISOString().slice(0, 10);
 
 const ERRORS = {
+  rate: ["استنى شوية وجرب تاني.", "Too many requests. Wait a moment and try again."],
   empty: ["اكتب سؤالك.", "Write your question."],
   info: ["مش لاقي المشروع أو الوحدة دي.", "That project or unit wasn't found."],
   notes_full: ["الملاحظات وصلت للحد (4000 حرف). اختصرها من صفحة المشروع الأول.", "These notes are full (4,000 characters). Trim them on the project page first."],
@@ -49,9 +59,11 @@ function answerCard(out, question, lang) {
 }
 
 function register(web, { pool, page, assets }) {
-  const show = async (req, res, { question = "", out = null, error = null, saved = null, results = null } = {}, status = 200) => {
+  const show = async (req, res, { question = "", out = null, error = null, saved = null, results = null, report = null, mode = "" } = {}, status = 200) => {
     const lang = langOf(req);
     const broker = req.session.broker;
+    const modeChoices = (report?.actions || []).filter((item) => item.kind === "pivot_mode" && MODES.includes(item.mode));
+    const followUps = (report?.suggestions || []).filter((item) => item.q);
     const missed = isManager(broker) ? await Assistant.unanswered(pool, broker) : null;
     const projects = missed?.length ? (await pool.query("SELECT id, name FROM projects WHERE agency_id = $1 AND archived_at IS NULL ORDER BY name LIMIT 200", [broker.agency_id])).rows : [];
     return page(req, res, {
@@ -63,9 +75,44 @@ ${saved ? html`<p class="notice ok card" data-info-saved>✅ ${L(lang, `اتضا
 ${error ? html`<p class="notice bad card" data-assistant-error="${error}">${AiBlock.BLOCKS.includes(error) ? AiBlock.text(error, lang, { owner: isAgencyOwner(req.session.broker) }) : (ERRORS[error] || ERRORS.ai)[lang === "en" ? 1 : 0]}</p>` : ""}
 <form method="post" action="/app/ask" class="card stack" data-search-form>
   <label>${L(lang, "سؤالك", "Your question")}
-  <textarea name="q" rows="3" maxlength="${A.MAX_QUESTION}" required placeholder="${L(lang, "مثلا: امتى استلام بادية؟ مين من الليدز عايز 3 أوض في زايد؟ ورايا إيه النهارده؟", "e.g. When is Badya's delivery? Which of my clients want 3 bedrooms in Zayed? What's due today?")}">${question}</textarea></label>
+  <textarea name="q" rows="3" maxlength="${A.MAX_QUESTION}" required placeholder="${L(lang, "مثلا: امتى استلام بادية؟ مين من الليدز عايز 3 أوض في زايد؟ ورايا إيه النهارده؟", "e.g. When is Badya's delivery? Which of my clients want 3 bedrooms in Zayed? What's due today?")}">${mode ? "" : question}</textarea></label>
   <button type="submit" data-ai="ask" data-no-tg-main>${L(lang, "اسأل", "Ask")} <span class="btn-cost">(${L(lang, `${Credits.costOf("assistant")} رصيد`, `${Credits.costOf("assistant")} credits`)})</span><span class="spin" aria-hidden="true"></span></button>
 </form>
+<form method="post" action="/app/ask" class="card stack">
+  <label>${L(lang, "وضع البحث", "Assistant mode")}
+    <select name="mode">${MODES.map((value) => html`<option value="${value}"${value === (mode || "auto") ? html` selected` : ""}>${L(lang, ...MODE_LABELS[value])}</option>`)}</select>
+  </label>
+  ${report?.nextContext ? html`<input type="hidden" name="context" value="${JSON.stringify(report.nextContext)}">` : ""}
+  <label>${L(lang, "اكتب طلبك", "Your request")}
+    <input name="q" maxlength="${A.MAX_QUESTION}" required value="${mode && !report ? question : ""}">
+  </label>
+  <button type="submit">${L(lang, "ابحث", "Search")}</button>
+</form>
+${report ? html`<section class="card" data-assistant-report aria-live="polite"><p class="muted">${question}</p><h2>${report.headline}</h2>
+  ${report.windowLabel ? html`<p class="muted">${report.windowLabel}</p>` : ""}
+  ${(report.cards || []).map((card) => html`${card.title ? html`<h3>${card.title}</h3>` : ""}
+    ${card.answer ? html`<p class="pre">${card.answer}</p>` : ""}
+    ${card.dataDates ? html`<p class="muted">${card.dataDates}</p>` : ""}
+    ${card.summary ? html`<p>${card.summary}</p>` : ""}
+    ${card.items?.length ? html`<ul>${card.items.map((item) => {
+      const label = item.label || item.name || item.ref || "";
+      const lead = /^L-\d+$/.test(item.ref || "") ? html`<a href="/app/leads/${item.ref}">${label}</a>` : label;
+      return html`<li>${lead}${item.value != null ? html` · ${item.value}` : ""}</li>`;
+    })}</ul>` : ""}`)}
+  ${(report.links || []).some((l) => l.url) ? html`<p class="row wrap">${report.links.filter((l) => l.url).map((l) => html`<a class="btn small secondary" href="${l.url}">${l.label}</a>`)}</p>` : ""}
+  ${report.units?.items?.length ? html`<ul class="rows">${report.units.items.map((unit) => html`<li><a class="listrow" href="/app/units/${encodeURIComponent(unit.code)}">${unit.title || unit.code}</a></li>`)}</ul>` : ""}
+  ${report.units?.status === "results" && report.units.f ? html`<a class="btn secondary" href="/app/search?f=${encodeURIComponent(report.units.f)}">${L(lang, "كل النتائج", "All results")}</a>` : ""}
+  ${report.projects ? resultsView(lang, report.projects, { q: question, sort: report.projects.sort, base: "/app/ask/results", trackSrc: assets.url("askTrack.js") }) : ""}
+  ${modeChoices.length ? html`<form method="post" action="/app/ask" class="row" data-search-form aria-label="${L(lang, "اختيار وضع البحث", "Choose an assistant mode")}">
+    <input type="hidden" name="q" value="${question}">
+    ${modeChoices.map((item) => html`<button type="submit" class="secondary small" name="mode" value="${item.mode}">${item.label}</button>`)}
+  </form>` : ""}
+  ${followUps.length ? html`<form method="post" action="/app/ask" class="row" aria-label="${L(lang, "أسئلة متابعة", "Follow-up questions")}">
+    <input type="hidden" name="mode" value="${mode || "auto"}">
+    ${report.nextContext ? html`<input type="hidden" name="context" value="${JSON.stringify(report.nextContext)}">` : ""}
+    ${followUps.map((item) => html`<button type="submit" class="secondary small" name="q" value="${item.q}">${item.label}</button>`)}
+  </form>` : ""}
+</section>` : ""}
 ${out ? answerCard(out, question, lang) : ""}
 ${results || ""}
 ${missed
@@ -90,7 +137,7 @@ ${missed
     }, status);
   };
 
-  web.get("/ask", (req, res) => show(req, res));
+  web.get("/ask", (req, res) => show(req, res, { mode: MODES.includes(req.query.mode) ? req.query.mode : "" }));
 
   // "Wrong results?" on the grouped list: the same report as unit search's "Wrong search" (both readings are in the log row; the owner reviews it).
   web.post("/ask/report", async (req, res) => {
@@ -120,6 +167,22 @@ ${missed
     if (!question) return show(req, res, { error: "empty" }, 400);
     const broker = req.session.broker;
     const lang = langOf(req);
+    const mode = req.body.mode;
+    if (MODES.includes(mode)) {
+      const gate = await RateLimit.hit(pool, `search:broker:${broker.id}`, RateLimit.LIMITS.searchBroker);
+      if (!gate.allowed) return show(req, res, { question, mode, error: "rate" }, 429);
+      let previousContext = null;
+      if (typeof req.body.context === "string" && req.body.context.length <= 8192) {
+        try {
+          const context = JSON.parse(req.body.context);
+          if (context && typeof context === "object" && !Array.isArray(context)) previousContext = context;
+        } catch {
+          // A missing or stale browser form can start a fresh report.
+        }
+      }
+      const report = await AssistantQuery.query(pool, { AI, actor: broker, agency: req.session.agency, text: question, mode, previousContext, lang });
+      return show(req, res, { question, mode, report: report.error ? null : report, error: report.error });
+    }
     // The AI answers first and code writes the same kind of line from the results second; both are kept for the comparison. With the AI off or out of
     // credit the line written from the results is the answer.
     // The results are read first (once, logged) and given to Ask, so the answer and the list never disagree.

@@ -181,7 +181,21 @@ async function hear(pg, btn) {
   if (recording) await btn.tap();
 }
 
-// Voice buttons: the search mic must hear, search and navigate; a recording button must send the note once it stops.
+async function reviewAndSearch(pg, btn, where) {
+  const url = pg.url();
+  await hear(pg, btn);
+  const ready = await pg.waitForFunction(() => {
+    const input = document.querySelector('form[role="search"] input[name="q"]');
+    return input?.value.trim() && !document.querySelector(".mic.recording, .mic.busy");
+  }, null, { timeout: 8000 }).then(() => true, () => false);
+  if (!ready || pg.url() !== url) return note(where, "the mic did not leave a transcript for review");
+  await btn.tap();
+  const moved = await pg.waitForURL(/[?&]q=/, { timeout: 8000 }).then(() => true, () => false);
+  if (!moved) note(where, "submitting the reviewed transcript did not search");
+  else await checkBody(pg, where);
+}
+
+// Search stays on the current page for review. Other recording buttons send their note when stopped.
 async function voice(pg, who, name, path) {
   await open(pg, path);
   const mics = (await pg.$$("[data-mic]")).length;
@@ -190,10 +204,7 @@ async function voice(pg, who, name, path) {
     const btn = (await pg.$$("[data-mic]"))[i];
     if (!(await btn.isVisible())) continue;
     const where = `${who} ${name} voice search ${i + 1}`;
-    await hear(pg, btn);
-    const moved = await pg.waitForURL(/[?&]q=/, { timeout: 8000 }).then(() => true, () => false);
-    if (!moved) note(where, "tapping the mic did not search");
-    else await checkBody(pg, where);
+    await reviewAndSearch(pg, btn, where);
   }
   await open(pg, path);
   const recs = await pg.$$("[data-voice-target]");
@@ -274,17 +285,14 @@ test("manager pages on the phone: every search box, form and voice button respon
   expect(problems).toEqual([]);
 });
 
-test("voice search from the URL (?voice=1) hears, searches and lands on the results", async () => {
+test("voice search from the URL (?voice=1) waits for transcript review", async () => {
   const { ctx, pg } = await session("broker");
   try {
     await open(pg, "/app/search?voice=1");
     // Listening never starts on page load: nothing searches until the mic is tapped.
     const auto = await pg.waitForURL(/[?&]q=/, { timeout: 3000 }).then(() => true, () => false);
     if (auto) note("broker search ?voice=1", "listened on page load");
-    await hear(pg, await pg.$("[data-mic]"));
-    const moved = await pg.waitForURL(/[?&]q=/, { timeout: 8000 }).then(() => true, () => false);
-    if (!moved) note("broker search ?voice=1", "tapping the mic did not search");
-    await checkBody(pg, "broker search ?voice=1");
+    await reviewAndSearch(pg, await pg.$("[data-mic]"), "broker search ?voice=1");
   } finally {
     await ctx.close();
   }

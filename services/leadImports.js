@@ -130,13 +130,28 @@ async function planLeads(pool, broker, table, { basis = "client_request", roundR
     items.push({ ...base, kind: "new", fields, warnings, assignee_id: assignee?.id || null, assignee_name: assignee?.name || null });
   }
   const counts = items.reduce((acc, i) => ({ ...acc, [i.kind]: (acc[i.kind] || 0) + 1 }), {});
-  return { items, counts, basis, roundRobin: Boolean(roundRobin && manager) };
+  return {
+    items,
+    counts,
+    basis,
+    roundRobin: Boolean(roundRobin && manager),
+    ...(Array.isArray(table.tabs) ? { tabs: table.tabs } : {})
+  };
 }
 
 /** Saves a plan (and drops this broker's expired lead plans: they hold clients' names and phones). */
 async function savePlan(pool, broker, plan, { filename = null } = {}) {
   await pool.query("DELETE FROM web_imports WHERE agency_id = $1 AND broker_id = $2 AND kind = 'leads' AND expires_at < NOW()", [broker.agency_id, broker.id]);
   return Imports.savePlan(pool, broker, "leads", plan, { filename });
+}
+
+/** Replaces a ready lead plan's payload (used after interactive column re-mapping). */
+async function updatePlan(pool, broker, id, payload) {
+  const { rowCount } = await pool.query(
+    "UPDATE web_imports SET payload = $3::jsonb WHERE id = $1 AND agency_id = $2 AND broker_id = $4 AND kind = 'leads' AND status = 'ready'",
+    [id, broker.agency_id, JSON.stringify(payload), broker.id]
+  );
+  return rowCount > 0;
 }
 
 /** Claims a ready plan once and marks it running (a second apply, a stale tab or an expired plan gets null). */
@@ -181,6 +196,7 @@ async function notifyOnce(pool, broker, id, result, assigned, now) {
 }
 
 async function runApply(pool, broker, imp, { now = () => new Date() } = {}) {
+  const t0 = Date.now();
   const rows = importable(imp.payload.items);
   const result = { done: 0, total: rows.length, created: 0, merged: 0, colleague: 0, erased_before: 0, failed: 0, refs: [] };
   const assigned = new Map();
@@ -222,6 +238,13 @@ async function runApply(pool, broker, imp, { now = () => new Date() } = {}) {
     operation_type: "lead_import",
     metadata: { created: result.created, merged: result.merged, colleague: result.colleague, erased_before: result.erased_before, failed: result.failed }
   });
+  await logOperation(pool, {
+    agency_id: broker.agency_id,
+    broker_id: broker.id,
+    operation_type: "lead_import_apply",
+    total_duration_ms: Date.now() - t0,
+    metadata: { total: result.total, created: result.created, merged: result.merged, colleague: result.colleague, erased_before: result.erased_before, failed: result.failed }
+  });
   return result;
 }
 
@@ -250,4 +273,4 @@ function waitForApply(id) {
   return jobs.get(id) || Promise.resolve();
 }
 
-module.exports = { planLeads, savePlan, startApply, waitForApply };
+module.exports = { planLeads, savePlan, updatePlan, startApply, waitForApply };

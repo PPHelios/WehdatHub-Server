@@ -48,6 +48,10 @@ test("Me has language, the theme buttons, notifications, quiet hours and passkey
   expect(text).toMatch(/name="lang"/);
   expect(text).toMatch(/data-theme-set="dark"/);
   expect(text).toMatch(/name="quiet_start"/);
+  expect(text).toContain('href="#alert-preferences"');
+  expect(text).toContain('id="alert-preferences"');
+  const { agent } = await signIn(h, "broker");
+  expect((await agent.get("/app/notifications")).text).toContain('href="/app/settings#alert-preferences"');
   expect(text).not.toMatch(/id="draft-style"/);
 });
 

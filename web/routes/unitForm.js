@@ -196,7 +196,32 @@ function register(web, { pool, page, assets }) {
 
   web.get("/units/new", async (req, res) => {
     if (await writesOff(req, res)) return undefined;
-    return formPage(req, res, { mode: "new", values: Form.formFromUnit({ market: "resale" }) });
+    const values = Form.formFromUnit({ market: "resale" });
+    if (req.query.ccRow) {
+      const prefill = await require("../../services/coldCalls").unitPrefillForRow(pool, req.session.broker, String(req.query.ccRow), {
+        includeNotes: req.query.ccNotes !== "0"
+      });
+      // The row's unit was already saved (a lost answer, another device): open it instead of a second one.
+      if (prefill?.listingCode) return res.redirect(303, `/app/units/${encodeURIComponent(prefill.listingCode)}`);
+      if (prefill) {
+        values.cc_row = prefill.rowId;
+        if (prefill.ownerPhone) values.owner_phone = prefill.ownerPhone;
+        if (prefill.ownerName) values.owner_name = prefill.ownerName;
+        if (prefill.compound) values.compound = prefill.compound;
+        // From the sheet; the normal unit form still validates every field.
+        for (const k of ["property_type", "area_value", "bedrooms", "price_value", "currency"]) {
+          if (prefill.unitFields?.[k] != null) values[k] = String(prefill.unitFields[k]);
+        }
+        if (prefill.notes) values.describe = prefill.notes;
+      }
+    } else if (req.query.ownerId) {
+      const owner = await require("../../services/unitOwners").getFor(pool, req.session.broker, String(req.query.ownerId));
+      if (owner && (!owner.is_private || Authz.isAgencyOwner(req.session.broker))) {
+        if (owner.phones?.[0]) values.owner_phone = `+${owner.phones[0]}`;
+        if (owner.name) values.owner_name = owner.name;
+      }
+    }
+    return formPage(req, res, { mode: "new", values });
   });
 
   web.get("/units/:code/edit", async (req, res, next) => {
@@ -368,10 +393,11 @@ function register(web, { pool, page, assets }) {
     const files = filesOf(req, "photos").slice(0, MAX_PHOTOS);
     const keys = Uploads.keysOf(req.body).slice(0, Math.max(0, MAX_PHOTOS - files.length));
     const checkOnly = req.body.check_only === "1";
+    const ccRowId = /^[0-9a-f-]{36}$/i.test(String(req.body.cc_row || "")) ? String(req.body.cc_row) : null;
     const ev = evaluate({ existing: null, form, lang, photoCount: files.length + keys.length + (checkOnly ? pendingOf(req) : 0) });
     const again = (status, error, duplicate = null) => {
       traceRefusal(pool, req, { reason: `create_refused_${status}`, listingCode: form.code || null, blockers: ev.blockers.map((b) => b.field) });
-      return formPage(req, res, { mode: "new", values: Form.formFromUnit({ ...ev.listing, code: form.code }), review: reviewPanel({ ...ev, listing: { ...ev.listing, code: form.code } }, lang, { duplicate }), error, duplicate }, status);
+      return formPage(req, res, { mode: "new", values: { ...Form.formFromUnit({ ...ev.listing, code: form.code }), cc_row: ccRowId }, review: reviewPanel({ ...ev, listing: { ...ev.listing, code: form.code } }, lang, { duplicate }), error, duplicate }, status);
     };
     const tooLong = FormChecks.lengthBlockers(req.body, lang); if (tooLong.length) { ev.blockers.push(...tooLong); ev.ok = false; }
     if (!ev.ok) return again(422, L10n(lang, "⛔ في بيانات ناقصة. كملها واضغط حفظ.", "⛔ Some required details are missing."));
@@ -415,7 +441,7 @@ function register(web, { pool, page, assets }) {
       if (!key.first) {
         repeat = key;
         await client.query("ROLLBACK");
-      } else result = await Store.createListing(client, broker, { fields: ev.listing, code: form.code, lang });
+      } else result = await Store.createListing(client, broker, { fields: ev.listing, code: form.code, lang, ccRowId });
       if (result && result.listing) {
         await SaveKeys.attach(client, broker.agency_id, saveKey, result.listing.code);
         // The photos named by key are marked used in this same transaction (a second save cannot use them again).
@@ -439,6 +465,10 @@ function register(web, { pool, page, assets }) {
     if (repeat) {
       Supabase.deleteStorageFiles(photos.urls).catch(Swallow.logged(pool, "unitForm.cleanupPhotos"));
       return res.redirect(303, repeat.code ? `/app/units/${encodeURIComponent(repeat.code)}?saved=1` : "/app/units");
+    }
+    if (result.rowCollected) {
+      Supabase.deleteStorageFiles(photos.urls).catch(Swallow.logged(pool, "unitForm.cleanupPhotos"));
+      return res.redirect(303, `/app/units/${encodeURIComponent(result.rowCollected)}?saved=1`);
     }
     if (result.limit) {
       Supabase.deleteStorageFiles(photos.urls).catch(Swallow.logged(pool, "unitForm.cleanupPhotos"));
