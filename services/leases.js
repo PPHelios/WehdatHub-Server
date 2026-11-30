@@ -167,7 +167,7 @@ async function done(db, actor, listing, kind) {
  * The leases this person tracks, soonest end first: the broker's own, a team lead's team, all for managers.
  * [{ code, tenant_name, tenant_ref, broker_name, rent, end, daysLeft, done, doneKind }]; `soon` keeps only the ones ending within 90 days and not handled.
  */
-async function list(db, actor, { soon = false, now = new Date() } = {}) {
+async function list(db, actor, { soon = false, expired = false, now = new Date() } = {}) {
   const mgr = isManager(actor);
   const { rows } = await db.query(
     `SELECT z.*, l.code, b.name AS broker_name, ld.ref AS tenant_ref FROM leases z JOIN listings l ON l.id = z.listing_id
@@ -181,7 +181,7 @@ async function list(db, actor, { soon = false, now = new Date() } = {}) {
       const end = Lz.endDate(r);
       return { code: r.code, tenant_name: r.tenant_name, tenant_ref: r.tenant_ref ? Card.refLabel(r.tenant_ref) : null, broker_name: r.broker_name, rent: r.rent === null ? null : Number(r.rent), end, daysLeft: Math.round((end.getTime() - today) / 86400000), done: !!r.done_at, doneKind: r.done_kind || null };
     })
-    .filter((r) => (soon ? !r.done && r.daysLeft >= 0 && r.daysLeft <= 90 : true))
+    .filter((r) => expired ? !r.done && r.daysLeft < 0 : !soon || (!r.done && r.daysLeft >= 0 && r.daysLeft <= 90))
     .sort((a, b) => a.end - b.end);
   return out;
 }

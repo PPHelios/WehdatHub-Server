@@ -62,11 +62,11 @@ async function progress(db, agencyId, { now = new Date(), brokerId = null, inclu
 
 async function summary(db, actor, { now = new Date(), group = false } = {}) {
   const Authz = require("../lib/authz");
-  const aggregate = group && (Authz.isManager(actor) || Authz.isTeamLead(actor));
+  const aggregate = group && Authz.isManager(actor);
   const ids = aggregate ? await require("../lib/dealScope").scopeIds(db, actor) : [actor.id];
   const rows = await progress(db, actor.agency_id, { now, brokerId: aggregate ? null : actor.id, includeAll: true });
   const combined = { deals: 0, commission: 0, target_deals: null, target_commission: null,
-    scope: aggregate ? (Authz.isManager(actor) ? "agency" : "team") : "personal" };
+    scope: aggregate ? "agency" : "personal" };
   for (const [id, row] of rows) {
     if (ids && !ids.includes(id)) continue;
     combined.deals += row.deals;

@@ -40,6 +40,18 @@ function register(api, { pool }) {
     const result = await Money.financeDefaults(pool, req.session.broker, req.body || {});
     return result.ok ? res.json(result) : fail(res, result);
   });
+  api.get("/deals/cash-activity", async (req, res) => {
+    const actor = req.session.broker;
+    if (!Authz.isAgencyOwner(actor)) return fail(res, { error: "forbidden" });
+    const metric = req.query.metric;
+    if (!["received", "paid"].includes(metric) || !req.query.from || !req.query.to) return fail(res, { error: "invalid_range" });
+    const range = Router.resolveInterval({ from: req.query.from, to: req.query.to, maxDays: 366 });
+    if (range.error) return fail(res, range);
+    const offset = Math.min(10000, Math.max(0, parseInt(req.query.offset, 10) || 0));
+    const data = await require("../services/homePerformance").cashActivity(pool, actor,
+      { from: range.from.toISOString(), to: range.to.toISOString() }, { metric, offset });
+    return res.json(data);
+  });
   api.get("/deals/money-summary", async (req, res) => {
     const actor = req.session.broker;
     const Targets = require("../services/targets");
@@ -74,15 +86,23 @@ function register(api, { pool }) {
     const market = ["resale", "primary", "unknown"].includes(req.query.market) ? req.query.market : null;
     const area = typeof req.query.area === "string" && req.query.area.trim() ? req.query.area.trim().slice(0, 80) : null;
     const closedOnly = req.query.closedOnly === "1";
-    const filterOpts = { status: req.query.status, closedOnly, from, to, brokerId, brokerRole, market, area };
-    const wantSummary = req.query.summary === "1" || Boolean(from || brokerId || market || area || closedOnly);
+    const dealType = ["sale", "rent"].includes(req.query.dealType) ? req.query.dealType : null;
+    const closingScope = ["agency", "me", "team"].includes(req.query.closingScope) ? req.query.closingScope : null;
+    if (closingScope === "team" && !Authz.isTeamLead(b)) return fail(res, { error: "forbidden" });
+    const filterOpts = { status: req.query.status, closedOnly, from, to, brokerId, brokerRole, market, area, dealType, closingScope, bookedOnly: req.query.booked === "1", shareOnly: req.query.share === "1" };
+    const wantSummary = closingScope !== "team" && (req.query.summary === "1" || Boolean(from || brokerId || market || area || closedOnly));
     const excludeCancelled = wantSummary && req.query.status !== "cancelled";
     const [list, totals, dealSummary] = await Promise.all([
       Deals.listDeals(pool, b, { ...filterOpts, excludeCancelled, offset: n * PAGE, report, week }),
-      report || (from && to) ? [] : Deals.monthlyTotals(pool, b),
+      report || (from && to) || closingScope === "team" ? [] : Deals.monthlyTotals(pool, b),
       wantSummary ? Deals.dealsSummary(pool, b, filterOpts) : null
     ]);
     // `allowed`: the statuses this person may choose for each deal now (forward, or cancel before paid; managers may reopen with a confirmation).
+    if (closingScope === "team") return res.json({
+      items: list.rows.map(({ id, ref, unit_code, status, market, deal_type, closed_at }) =>
+        ({ id, ref, unit_code, status, market, deal_type, closed_at, allowed: [] })),
+      more: list.more, totals: [], statuses: Deals.STATUSES
+    });
     return res.json({ items: list.rows.map((r) => ({ ...dealForViewer(r, b), allowed: Deals.allowedStatuses(b, r.status) })), more: list.more, totals, summary: list.summary, ...(dealSummary ? { dealSummary } : {}), statuses: Deals.STATUSES });
   });
 
@@ -155,13 +175,17 @@ function register(api, { pool }) {
     const manager = Authz.isManager(actor);
     const lead = Authz.isTeamLead(actor);
     const kind = req.query.kind === "developers" ? "developers" : "resale";
-    const range = P.periodRange(req.query.period || (kind === "developers" ? "all" : undefined), req.query.at);
+    const trackedOnly = kind === "developers" && manager && req.query.tracked === "1";
+    const range = trackedOnly && (req.query.from || req.query.to)
+      ? { ...Router.resolveInterval({ from: req.query.from, to: req.query.to }), period: "custom" }
+      : P.periodRange(req.query.period || (kind === "developers" ? "all" : undefined), req.query.at);
+    if (range.error) return res.status(422).json({ error: range.error });
     const brokerId = (manager || lead) && isId(req.query.broker) ? req.query.broker : null;
     const teamLeadId = manager && !brokerId && isId(req.query.team) ? req.query.team : null;
     const status = kind === "developers" && C.STATUSES.includes(req.query.status) ? req.query.status : null;
     const developerId = kind === "developers" && isId(req.query.developer) ? req.query.developer : null;
     const scope = { brokerId, teamLeadId, from: range.from, to: range.to, page: Math.max(0, parseInt(req.query.page, 10) || 0), size: PAGE };
-    const out = kind === "resale" ? await Deals.resaleCommissions(pool, actor, scope) : await Commissions.pageCommissions(pool, actor, { status, developerId, overdue: req.query.overdue === "1", ...scope });
+    const out = kind === "resale" ? await Deals.resaleCommissions(pool, actor, scope) : await Commissions.pageCommissions(pool, actor, { status, developerId, overdue: req.query.overdue === "1", trackedOnly, ...scope });
     res.json({ kind, period: range.period, items: out.rows, total: out.total, totals: out.totals, byDeveloper: out.byDeveloper || [], statuses: C.STATUSES });
   });
 

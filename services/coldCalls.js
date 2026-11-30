@@ -612,16 +612,16 @@ async function getSheet(pool, actor, sheetId, { status = null, limit = 50, offse
 }
 
 /** A broker's due queue also includes callbacks carried over from earlier runs. */
-async function nextRow(pool, actor, sheetId, { now = new Date() } = {}) {
+async function nextRow(pool, actor, sheetId, { now = new Date(), countOnly = false } = {}) {
   const empty = { row: null, assigned: 0, worked: 0, due: 0, scheduled: 0, dropped: 0 };
-  if (!UUID_RE.test(String(sheetId || ""))) return empty;
+  if (sheetId !== null && !UUID_RE.test(String(sheetId || ""))) return empty;
   const { rows: [queue] } = await pool.query(
     `WITH assigned AS (
-       SELECT r.id, r.status, r.callback_at, r.last_called_at, r.row_num, r.no_answer_count,
+       SELECT r.id, r.sheet_id, r.status, r.callback_at, r.last_called_at, r.row_num, r.no_answer_count,
               r.phone_e164, r.phone2_e164, ${callSlotSql("r")} AS slot
          FROM cold_call_rows r
          JOIN cold_call_sheets s ON s.agency_id = r.agency_id AND s.id = r.sheet_id AND s.status = 'active'
-        WHERE r.agency_id = $1 AND r.sheet_id = $2 AND r.assigned_broker_id = $3
+        WHERE r.agency_id = $1 AND ($2::uuid IS NULL OR r.sheet_id = $2) AND r.assigned_broker_id = $3
      ), due AS (
        SELECT a.* FROM assigned a
         WHERE a.slot IS NOT NULL AND (
@@ -637,6 +637,10 @@ async function nextRow(pool, actor, sheetId, { now = new Date() } = {}) {
                    AND (o.phone_e164 IN (a.phone_e164, a.phone2_e164) OR o.phone2_e164 IN (a.phone_e164, a.phone2_e164))))
         )
      )
+     , next AS (
+       SELECT id, sheet_id FROM due ORDER BY CASE status WHEN 'call_back' THEN 0 WHEN 'no_answer' THEN 1 ELSE 2 END,
+           callback_at NULLS LAST, row_num, id LIMIT 1
+     )
      SELECT (SELECT count(*)::int FROM assigned) AS assigned,
             (SELECT count(*)::int FROM assigned WHERE last_called_at IS NOT NULL) AS worked,
             (SELECT count(*)::int FROM due) AS due,
@@ -645,11 +649,11 @@ async function nextRow(pool, actor, sheetId, { now = new Date() } = {}) {
               WHERE status IN ('wrong_number', 'do_not_contact', 'removed')
                  OR (status IN ('unworked', 'no_answer', 'call_back') AND slot IS NULL)
                  OR (status = 'no_answer' AND no_answer_count >= $5)) AS dropped,
-            (SELECT id FROM due ORDER BY CASE status WHEN 'call_back' THEN 0 WHEN 'no_answer' THEN 1 ELSE 2 END,
-              callback_at NULLS LAST, row_num, id LIMIT 1) AS id`,
+            (SELECT id FROM next) AS id, (SELECT sheet_id FROM next) AS sheet_id`,
     [actor.agency_id, sheetId, actor.id, now.toISOString(), MAX_NO_ANSWER]
   );
-  const { id, ...counts } = queue;
+  const { id, sheet_id: nextSheetId, ...counts } = queue;
+  if (countOnly) return { ...counts, row: null, nextSheetId };
   const row = id ? await getRow(pool, actor, id) : null;
   return { ...counts, row: row?.assigned_broker_id === actor.id ? row : null };
 }

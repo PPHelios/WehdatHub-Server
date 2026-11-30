@@ -129,6 +129,38 @@ async function coldCallCallbacksFor(pool, viewer, now) {
   }));
 }
 
+/** Resolve Home scope before loading any performance metrics. */
+function homeScope(viewer, asked) {
+  const manager = Authz.isManager(viewer);
+  const teamLead = Authz.isTeamLead(viewer);
+  const solo = Authz.isAgencyOwner(viewer) && viewer.workspace?.mode === "solo";
+  const allowed = solo ? ["me"] : Authz.isAgencyOwner(viewer) ? ["agency", "me"] : manager ? ["agency"] : teamLead ? ["team", "me"] : ["me"];
+  const fallback = allowed[0];
+  return allowed.includes(asked) ? asked : fallback;
+}
+
+/**
+ * The home's numbers for one scope and window, each the list count behind its tap (services/leads.js listLeads), so they match.
+ * Disjoint by design: unassigned; waiting over 1 h (assigned, no first contact); calls still ahead today; overdue calls from any day.
+ * newLeads = uncontacted leads created in the window (not a tile; the brief and the mobile client still read it).
+ */
+async function homeKpis(pool, viewer, now, window, scope) {
+  const Leads = require("./leads");
+  const range = Leads.windowFilter(window, now);
+  const base = scope === "me" ? { brokerId: viewer.id } : scope === "team" ? { teamLeadId: "members" } : {};
+  const count = (f) => Leads.listLeads(pool, viewer, { countOnly: true, ...base, ...f }, { now }).then((r) => r.total);
+  const [calls, overdue, unassigned, waiting, newLeads, viewingsToday, overdueViewings] = await Promise.all([
+    count(Leads.HOME_CALL_TABS.calls_today),
+    count(Leads.HOME_CALL_TABS.overdue_calls),
+    count({ queue: "unassigned" }),
+    count({ queue: "waiting-over-1h" }),
+    count({ queue: "uncontacted", ...range }),
+    count(Leads.HOME_CALL_TABS.viewings_today),
+    count(Leads.HOME_CALL_TABS.overdue_viewings)
+  ]);
+  return { calls, overdue, unassigned, waiting, newLeads, viewingsToday, overdueViewings };
+}
+
 /** Today for one person: { counts, tasks, moreTasks, cards, coldCallCallbacks }. The app (api/today.js) and the website (web/routes/home.js) both use it. */
 async function build(pool, viewer, now = new Date()) {
   const dataEntry = Authz.isDataEntry(viewer);
@@ -277,7 +309,7 @@ async function withLeadActions(pool, viewer, priorities, now, memberIds = null) 
 }
 
 /** Search home, scoped independently of the displayed mobile role. */
-async function home(pool, viewer, now = new Date()) {
+async function home(pool, viewer, now = new Date(), { window = "week", scope: asked = null } = {}) {
   const { hour } = Digest.cairoDay(now);
   const evening = hour >= 17;
   const since = Stages.cairoDayAt(now, 0, 0).toISOString();
@@ -285,17 +317,25 @@ async function home(pool, viewer, now = new Date()) {
   const ids = await scopeIds(pool, viewer);
   const lang = viewer.preferred_lang === "en" ? "en" : "ar";
   if (Authz.isDataEntry(viewer)) {
-    const [units, recent] = await Promise.all([
+    const from = require("./leads").windowFilter(window, now).windowFrom;
+    const [units, recent, coldCallDue, added, coldOutputs] = await Promise.all([
       (await unitCheckOn(pool, viewer.agency_id)) ? oldUnits(pool, viewer, ids, now, 3) : null,
       evening ? pool.query(
         `SELECT count(DISTINCT listing_code)::int AS n FROM operation_logs
           WHERE agency_id = $1 AND broker_id = $2 AND created_at >= $3 AND created_at < $4
             AND status = 'success' AND operation_type IN ('app_unit_edit', 'listing_confirmed', 'listing_status_active', 'listing_status_sold', 'listing_status_archived')`,
         [viewer.agency_id, viewer.id, since, tomorrow]
-      ) : null
+      ) : null,
+      require("./coldCallResults").dueCallsFor(pool, viewer, now),
+      pool.query(
+        "SELECT count(*)::int AS n FROM listings l WHERE " + Vis.units("l") +
+        " AND l.agency_id = $1 AND l.broker_id = $2 AND l.status = 'active' AND l.created_at >= $3 AND l.created_at < $4",
+        [viewer.agency_id, viewer.id, from, now.toISOString()]
+      ),
+      require("./homePerformance").coldOutputs(pool, viewer, "me", { from, to: now.toISOString() })
     ]);
     const priorities = Urgency.buildPriorities({ role: viewer.role, lang, overdueUnitsTotal: units?.total || 0 });
-    return { hour, units, priorities, summary: { decisions: decisionsOf(priorities) }, completed: recent?.rows[0].n };
+    return { hour, units, priorities, coldCallDue, coldOutputs, unitsAdded: { from, to: now.toISOString(), total: added.rows[0].n }, summary: { decisions: decisionsOf(priorities) }, completed: recent?.rows[0].n };
   }
 
   const manager = Authz.isManager(viewer);
@@ -304,6 +344,7 @@ async function home(pool, viewer, now = new Date()) {
   const solo = viewer.workspace?.mode === "solo";
   const memberIds = teamLead ? ids.filter((x) => x !== viewer.id) : null;
   const sectionIds = teamLead ? memberIds : ids;
+  const scope = homeScope(viewer, asked);
   // A broker may take an unassigned lead where the agency lets brokers work shared leads (the claim rule: POST /leads/:ref/claim).
   const shared = !manager && viewer.workspace?.brokersWorkSharedLeads === true
     && Authz.canClaimLead(viewer, { agency_id: viewer.agency_id, assigned_broker_id: null, stage: "new", is_private: false });
@@ -340,12 +381,14 @@ async function home(pool, viewer, now = new Date()) {
     solo ? stuckLeadsCount(pool, viewer, [viewer.id], now) : manager ? 0 : stuckLeadsCount(pool, viewer, sectionIds, now),
     manager || teamLead ? agencyQueues(pool, viewer, now) : null,
     shared ? Leads.queueByBroker(pool, viewer, { queue: "unassigned" }, { now }) : null,
-    leadSeries(pool, viewer, manager ? null : ids, now)
+    leadSeries(pool, viewer, scope === "agency" ? null : scope === "team" ? memberIds : [viewer.id], now)
   ]);
   const nextViewing = tasksOf({ ...personal, overdue: [] }).find((task) => task.kind === "viewing" && task.at && new Date(task.at) >= now) || null;
   const overdue = personal.overdue.length;
   const calls = personal.calls.length;
   const newLeads = personal.uncontacted;
+  // The home tiles are the list counts behind each tap (services/leads.js listLeads), so they match the list.
+  const kpi = await homeKpis(pool, viewer, now, window, scope);
   const waitingOver1h = sla.waitingOver1h;
   const tomorrowViewings = nextDay?.rows[0].n;
   const intake = summarizeIntake(intakeChannels);
@@ -383,13 +426,39 @@ async function home(pool, viewer, now = new Date()) {
     solo,
     lang
   }).map((p) => (agencyItems[p.id] ? { ...p, byBroker: agencyItems[p.id].byBroker } : p));
-  const richPriorities = await withLeadActions(pool, viewer, priorities, now, memberIds);
+  const { leadStages, advisoryTarget, closingSeries, developerPerformance, cashActivity, bookedCommission, personalCommission, coldOutputs } = require("./homePerformance");
+  const range = scope === "agency" ? { since: new Date(Leads.windowFilter(window, now).windowFrom), until: now } : null;
+  const [richPriorities, pipeline, leadCohort, targetProgress, closings, expiredLeases, coldCallDue, coldCallCampaigns, developer, cash, booked, coldOutput] = await Promise.all([
+    withLeadActions(pool, viewer, priorities, now, memberIds),
+    range ? leadStages(pool, viewer, { now }) : null,
+    range ? leadStages(pool, viewer, { created: range, now }) : null,
+    advisoryTarget(pool, viewer, scope, now),
+    closingSeries(pool, viewer, scope, newLeadsSeries[window]),
+    scope === "agency" ? require("./leases").list(pool, viewer, { expired: true, now }).then((rows) => rows.length) : null,
+    scope === "me" ? require("./coldCallResults").dueCallsFor(pool, viewer, now) : null,
+    scope === "agency" ? require("./coldCallResults").campaignCards(pool, viewer, now) : null,
+    scope === "agency" ? developerPerformance(pool, viewer, { from: range.since.toISOString(), to: range.until.toISOString() }, now) : null,
+    scope === "agency" ? cashActivity(pool, viewer, { from: range.since.toISOString(), to: range.until.toISOString() }) : null,
+    scope === "agency" || solo ? bookedCommission(pool, viewer, newLeadsSeries[window])
+      : scope === "me" ? personalCommission(pool, viewer, newLeadsSeries[window]) : null,
+    coldOutputs(pool, viewer, scope, newLeadsSeries[window])
+  ]);
   return {
     summary: { decisions: decisionsOf(priorities) },
     hour, ops, tomorrowViewings, completed: progress?.rows[0].n,
-    overdue, calls, newLeads, nextViewing,
-    waitingOver1h, intake, approvals, commissions, leasesSoon,
+    overdue: kpi.overdue, calls: kpi.calls, unassigned: kpi.unassigned, waitingOver1h: kpi.waiting, viewingsToday: kpi.viewingsToday, overdueViewings: kpi.overdueViewings, newLeads: kpi.newLeads, scope, nextViewing,
+    intake, approvals, commissions, leasesSoon,
     newLeadsSeries,
+    targetProgress,
+    developer,
+    cash,
+    booked,
+    closings,
+    expiredLeases,
+    coldCallDue,
+    coldCallCampaigns,
+    coldOutputs: coldOutput,
+    leadStages: range ? { pipeline, cohort: leadCohort, from: range.since.toISOString(), to: range.until.toISOString() } : null,
     priorities: richPriorities,
     // The viewer's own items: the manager's and a team lead's (their follow-ups, calls, next viewing, uncontacted leads).
     // Brokers see theirs in priorities; the solo owner has one list.
@@ -407,7 +476,7 @@ async function leadSeries(pool, viewer, scopeBrokerIds, now) {
   const bucketCounts = async (from, widthSec, buckets) => {
     const args = [viewer.agency_id, from.toISOString(), widthSec, buckets, now.toISOString(), ...(scopeBrokerIds ? [scopeBrokerIds] : [])];
     const { rows } = await pool.query(
-      `SELECT least($4::int - 1, floor(extract(epoch FROM l.created_at - $2::timestamptz) / $3)::int) AS b, count(*)::int AS n
+      `SELECT least($4::int - 1, floor(extract(epoch FROM (l.created_at AT TIME ZONE 'Africa/Cairo') - ($2::timestamptz AT TIME ZONE 'Africa/Cairo')) / $3)::int) AS b, count(*)::int AS n
          FROM leads l
         WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.created_at >= $2 AND l.created_at < $5${scopeSql}
         GROUP BY 1`,
@@ -432,9 +501,9 @@ async function leadSeries(pool, viewer, scopeBrokerIds, now) {
   });
   const monthLabels = viewer.preferred_lang === "en" ? ["W1", "W2", "W3", "W4"] : ["أ١", "أ٢", "أ٣", "أ٤"];
   return {
-    today: { labels: ["00", "04", "08", "12", "16", "20"], values: todayBuckets, total: todayBuckets.reduce((a, b) => a + b, 0) },
-    week: { labels: weekLabels, values: weekBuckets, total: weekBuckets.reduce((a, b) => a + b, 0) },
-    month: { labels: monthLabels, values: monthBuckets, total: monthBuckets.reduce((a, b) => a + b, 0) }
+    today: { from: todayStart.toISOString(), to: now.toISOString(), labels: ["00", "04", "08", "12", "16", "20"], values: todayBuckets, total: todayBuckets.reduce((a, b) => a + b, 0) },
+    week: { from: weekStart.toISOString(), to: now.toISOString(), labels: weekLabels, values: weekBuckets, total: weekBuckets.reduce((a, b) => a + b, 0) },
+    month: { from: monthStart.toISOString(), to: now.toISOString(), labels: monthLabels, values: monthBuckets, total: monthBuckets.reduce((a, b) => a + b, 0) }
   };
 }
 

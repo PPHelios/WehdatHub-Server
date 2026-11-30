@@ -272,13 +272,13 @@ async function getDeal(pool, actor, key) {
   return deal;
 }
 
-function buildDealWhere(actor, { status = null, from = null, to = null, brokerId = null, brokerRole = "closer", market = null, area = null, dealType = null, excludeCancelled = false, closedOnly = false } = {}) {
+function buildDealWhere(actor, { status = null, from = null, to = null, brokerId = null, brokerRole = "closer", market = null, area = null, dealType = null, excludeCancelled = false, closedOnly = false, closingScope = null, bookedOnly = false, shareOnly = false } = {}) {
   const manager = Authz.isManager(actor);
   const params = [actor.agency_id, actor.id];
   const baseWhere = ["d.agency_id = $1", "$2::uuid IS NOT NULL"];
   if (closedOnly) baseWhere.push("d.status IN ('signed', 'paid')");
   else if (excludeCancelled) baseWhere.push("d.status <> 'cancelled'");
-  if (!manager) {
+  if (!manager && closingScope !== "team") {
     baseWhere.push("(d.closing_broker_id = $2 OR EXISTS (SELECT 1 FROM deal_splits s WHERE s.deal_id = d.id AND s.broker_id = $2))");
   } else if (brokerId && UUID.test(String(brokerId))) {
     params.push(brokerId);
@@ -297,6 +297,12 @@ function buildDealWhere(actor, { status = null, from = null, to = null, brokerId
     params.push(new Date(from).toISOString(), new Date(to).toISOString());
     baseWhere.push(`d.closed_at >= $${params.length - 1} AND d.closed_at < $${params.length}`);
   }
+  if (closingScope) {
+    baseWhere.push("NOT d.finance_draft");
+    require("../lib/homeClosingScope").addClosingScope(baseWhere, params, actor, closingScope);
+  }
+  if (shareOnly) baseWhere.push("NOT d.finance_draft AND EXISTS (SELECT 1 FROM deal_splits hs WHERE hs.agency_id = d.agency_id AND hs.deal_id = d.id AND hs.broker_id = $2)");
+  if (bookedOnly) baseWhere.push(require("../lib/homeClosingScope").BOOKED);
   const baseParams = [...params];
   const where = [...baseWhere];
   if (dealType === "sale" || dealType === "rent") {
@@ -321,7 +327,7 @@ function buildDealWhere(actor, { status = null, from = null, to = null, brokerId
 }
 
 /** Role-scoped list, newest first, with the viewer's own share. */
-async function listDeals(pool, actor, { status = null, limit = PAGE, offset = 0, report = null, week = null, from = null, to = null, brokerId = null, brokerRole = "closer", market = null, area = null, excludeCancelled = false, closedOnly = false } = {}) {
+async function listDeals(pool, actor, { status = null, limit = PAGE, offset = 0, report = null, week = null, from = null, to = null, brokerId = null, brokerRole = "closer", market = null, area = null, excludeCancelled = false, closedOnly = false, dealType = null, closingScope = null, bookedOnly = false, shareOnly = false } = {}) {
   const { params, where } = buildDealWhere(actor, {
     status: report && !(from && to) ? null : status,
     from,
@@ -331,6 +337,10 @@ async function listDeals(pool, actor, { status = null, limit = PAGE, offset = 0,
     market,
     area,
     closedOnly,
+    dealType,
+    closingScope,
+    bookedOnly,
+    shareOnly,
     excludeCancelled: Boolean(excludeCancelled) || (Boolean(from && to) && status !== "cancelled")
   });
   if (report && !(from && to)) where.push("$2::uuid IS NOT NULL");
@@ -434,7 +444,7 @@ async function dealsSummary(pool, actor, opts = {}) {
  * @returns {Promise<{ rows, total, totals: { deals, volume, amount } }>}
  */
 async function resaleCommissions(pool, actor, { brokerId = null, teamLeadId = null, from = null, to = null, page = 0, size = PAGE } = {}) {
-  const ids = await scopeIds(pool, actor, { brokerId, teamLeadId });
+  const ids = Authz.isTeamLead(actor) ? [actor.id] : await scopeIds(pool, actor, { brokerId, teamLeadId });
   const params = [actor.agency_id, ids];
   const where = ["d.agency_id = $1", "d.status <> 'cancelled'", "NOT d.finance_draft", "d.market IS DISTINCT FROM 'primary'", `($2::uuid[] IS NULL OR ${inScopeSql(2)})`];
   if (from && to) {

@@ -1187,6 +1187,10 @@
       "assignCommand": ["broker", "params", "ctx"],
       "handleButton": ["broker", "id", "ctx"]
     },
+    "lib/homeClosingScope.js": {
+      "addClosingScope": ["where", "params", "actor", "scope"],
+      "BOOKED": "String"
+    },
     "lib/links.js": {
       "compareUrl": ["agencySlug", "token"],
       "viewingUrl": ["token"],
@@ -2346,8 +2350,20 @@
       "report": ["pool", "actor", "params"],
       "saveSpend": ["pool", "actor", "params"]
     },
+    "services/homePerformance.js": {
+      "leadStages": ["pool", "actor", "params"],
+      "advisoryTarget": ["pool", "actor", "scope", "now"],
+      "closingSeries": ["pool", "actor", "scope", "range"],
+      "developerPerformance": ["pool", "actor", "range", "now"],
+      "cashActivity": ["pool", "actor", "range", "params"],
+      "bookedCommission": ["pool", "actor", "range"],
+      "personalCommission": ["pool", "actor", "range"],
+      "coldOutputs": ["pool", "actor", "scope", "range", "params"]
+    },
     "services/leads.js": {
+      "HOME_CALL_TABS": "Object",
       "DISTRIBUTE_BATCH": "Number",
+      "windowFilter": ["window", "now"],
       "nudgeLead": ["pool", "actor", "refOrId", "params"],
       "nudgeBroker": ["pool", "actor", "brokerId", "params"],
       "distributeUnassigned": ["pool", "actor", "params"],
@@ -2863,7 +2879,7 @@
       "oldUnitsFor": ["pool", "viewer", "now"],
       "oldUnits": ["pool", "v", "ids", "now", "limit", "offset"],
       "scopeIds": ["pool", "v"],
-      "home": ["pool", "viewer", "now"],
+      "home": ["pool", "viewer", "now", "params"],
       "overduePage": ["pool", "viewer", "offset"],
       "OLD_AFTER_DAYS": "Number"
     },

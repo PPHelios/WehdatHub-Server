@@ -1,6 +1,6 @@
 "use strict";
 
-const { isAgencyOwner, isDataEntry, isManager } = require("../lib/authz");
+const { isAgencyOwner, isDataEntry, isManager, isTeamLead } = require("../lib/authz");
 const { withTransaction } = require("../lib/db");
 const { isId } = require("../lib/dealScope");
 const { decimalAmount, estimateEgp, parseMinor, payoutOwed } = require("../domain/dealMoney");
@@ -607,7 +607,7 @@ async function schedulePayout(pool, actor, dealId, { balanceId, brokerId, schedu
 }
 
 async function monthlySummary(db, actor, now = new Date()) {
-  const manager = await canRecordMoney(db, actor);
+  const manager = !isTeamLead(actor) && await canRecordMoney(db, actor);
   const { start, end } = monthOf(now);
   const from = toCairoLocal(start).slice(0, 10);
   const to = toCairoLocal(end).slice(0, 10);

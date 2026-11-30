@@ -23,7 +23,7 @@ const Store = require("../lib/listingStore");
 
 const PAGE = 20;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TABS = ["all", ...Stages.STAGES, "due_today", "overdue", "no_next_step"];
+const TABS = ["all", ...Stages.STAGES, "due_today", "overdue", "no_next_step", "upcoming", ...Object.keys(Leads.HOME_CALL_TABS)];
 
 function leadView(l) {
   return {
@@ -68,7 +68,7 @@ function register(api, { pool }) {
     if (r.error) return res.status(ERRORS[r.error] || 422).json({ error: r.error });
     return res.json({ lead: leadView(r.lead || lead), undoEventId: r.eventId || null });
   };
-  const tabFilter = (tab) => ({ stage: Stages.STAGES.includes(tab) ? tab : null, dueToday: tab === "due_today", overdue: tab === "overdue", noNextStep: tab === "no_next_step" });
+  const tabFilter = (tab) => ({ stage: Stages.STAGES.includes(tab) ? tab : null, dueToday: tab === "due_today", overdue: tab === "overdue", noNextStep: tab === "no_next_step", upcoming: tab === "upcoming", ...Leads.HOME_CALL_TABS[tab] });
   const readFilters = (query) => ({
     q: String(query.q || "").slice(0, 80),
     source: query.source ? String(query.source).slice(0, 60) : null,
@@ -77,6 +77,8 @@ function register(api, { pool }) {
     teamLeadId: String(query.team || ""),
     assignedLastMonth: query.assigned === "last",
     queue: query.queue,
+    // A home number's window (today, week, month): the same leads that number counted.
+    ...(["today", "week", "month"].includes(query.window) ? Leads.windowFilter(query.window) : {}),
     // A dashboard tap carries its period (days or from/to): only leads created in that same window.
     created: query.days || query.from || query.to
       ? require("../services/dashboards").periodInterval({ days: query.days, from: String(query.from || "") || null, to: String(query.to || "") || null })

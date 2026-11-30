@@ -9,7 +9,7 @@ const iso = (d) => d.toISOString().slice(0, 10);
 
 function register(api, { pool }) {
   api.get("/leases", async (req, res) => {
-    const items = await Leases.list(pool, req.session.broker, { soon: req.query.soon === "1" });
+    const items = await Leases.list(pool, req.session.broker, { soon: req.query.soon === "1", expired: req.query.expired === "1" });
     res.json({ items: items.map((r) => ({ ...r, end: iso(r.end) })) });
   });
   api.post("/units/:code/lease/done", async (req, res) => {

@@ -8,7 +8,7 @@ const { onboardingOf } = require("./auth");
 function register(api, { pool }) {
   api.get("/today/home", async (req, res) => {
     const [home, onboarding] = await Promise.all([
-      Today.home(pool, req.session.broker),
+      Today.home(pool, req.session.broker, new Date(), { window: ["today", "week", "month"].includes(req.query.window) ? req.query.window : "week", scope: String(req.query.scope || "") || null }),
       onboardingOf(pool, req.session.broker)
     ]);
     return res.json({ ...home, onboarding });

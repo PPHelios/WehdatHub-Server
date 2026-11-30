@@ -3,7 +3,7 @@
 "use strict";
 
 const Router = require("../domain/assistantRouter");
-const { cairoDay, toCairoLocal } = require("../domain/leadStages");
+const { cairoDay, stageLabel, toCairoLocal } = require("../domain/leadStages");
 const Authz = require("../lib/authz");
 const Segments = require("../domain/segments");
 const Vis = require("../lib/visibility");
@@ -233,13 +233,16 @@ function prevRange(range) {
   const span = range.until.getTime() - range.since.getTime();
   return { since: new Date(range.since.getTime() - span), until: new Date(range.since.getTime()) };
 }
-function comparisonDates(period, en) {
+function answerDates(period) {
   const from = toCairoLocal(period.since);
   const to = toCairoLocal(period.until);
-  const dates = from.endsWith("T00:00") && to.endsWith("T00:00")
+  return from.endsWith("T00:00") && to.endsWith("T00:00")
     ? `${cairoDay(period.since)} – ${cairoDay(new Date(period.until.getTime() - 1))}`
     : `${from.replace("T", " ")} – ${to.replace("T", " ")}`;
-  return `${en ? "Compared with" : "مقارنة بـ"} ${dates}`;
+}
+
+function comparisonDates(period, en) {
+  return `${en ? "Compared with" : "مقارنة بـ"} ${answerDates(period)}`;
 }
 /** Adds `delta` (now - before) and `deltaGood` (false when it moved the wrong way; `lowerBetter` flips it). */
 function withDelta(item, now, before, lowerBetter = false) {
@@ -1660,13 +1663,158 @@ async function runOwnerPerformance(pool, actor, { route, rosterKind, subjects, w
   };
 }
 
-async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto", previousContext = null, now = new Date() }) {
+async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto", previousContext = null, homeContext = null, now = new Date() }) {
   const en = langOf(actor) === "en";
   const lang = en ? "en" : "ar";
   const safeMode = Router.MODES.includes(mode) ? mode : "auto";
   const askedText = String(text || "").trim().slice(0, 500);
   const cleanText = Router.splitForcePrefix(askedText).text; // "وحدات:" / "ليدز:" prefix cut off
   if (!cleanText) return { error: "empty" };
+
+  const dashboardQuestion = Router.normalize(cleanText);
+  const explicitDates = Router.extractTimeWindow(dashboardQuestion, now);
+  const queueText = dashboardQuestion.replace(/^(?:show|what are|which are)\s+/, "").replace(/[؟?]$/, "");
+  const liveTabs = {
+    "today's calls": "calls_today", "today’s calls": "calls_today", "calls due today": "calls_today",
+    "overdue calls": "overdue_calls", "what calls are overdue": "overdue_calls",
+    "today's viewings": "viewings_today", "today’s viewings": "viewings_today",
+    "overdue viewings": "overdue_viewings", "مكالمات النهارده": "calls_today", "معاينات النهارده": "viewings_today"
+  };
+  if (safeMode !== "unit" && !Authz.isDataEntry(actor) && Object.hasOwn(liveTabs, queueText)) {
+    const tab = liveTabs[queueText];
+    const scope = homeContext?.scope;
+    const member = Authz.isTeamLead(actor) && scope !== "me";
+    const own = scope === "me" || (!Authz.isManager(actor) && !member);
+    const filter = member ? { teamLeadId: "members" } : own ? { brokerId: actor.id } : {};
+    const service = require("./leads");
+    const count = await service.listLeads(pool, actor, { ...filter, ...service.HOME_CALL_TABS[tab], countOnly: true }, { now });
+    const names = {
+      calls_today: ["Today’s calls", "مكالمات النهارده"], overdue_calls: ["Overdue calls", "مكالمات متأخرة"],
+      viewings_today: ["Today’s viewings", "معاينات النهارده"], overdue_viewings: ["Overdue viewings", "معاينات متأخرة"]
+    };
+    return {
+      intent: "crm_leads", modeUsed: safeMode, headline: names[tab][en ? 0 : 1] + ": " + count.total,
+      cards: [], actions: [], aiUsed: false,
+      links: [{ label: en ? "View matching leads" : "شوف الليدز", screen: "LeadsList",
+        params: { tab, ...(member ? { team: "members" } : own ? { broker: actor.id } : {}) } }]
+    };
+  }
+  if (safeMode !== "unit" && Authz.isTeamLead(actor) &&
+      /\bteam\b|(?:فريقي|الفريق)/.test(dashboardQuestion) &&
+      /commission|financial|revenue|money|target|عمول|فلوس|تارجت/.test(dashboardQuestion)) {
+    return {
+      intent: "clarify", modeUsed: safeMode, notForRole: true,
+      headline: en ? "Your personal finances and targets are available in Me." : "فلوسك وأهدافك الشخصية موجودة في أنا.",
+      cards: [], actions: [], links: [], aiUsed: false
+    };
+  }
+  if (safeMode !== "unit" &&
+      /^(?:show )?(?:(?:my|team|agency) )?cold[- ]call (?:outputs?|leads|units)(?:\s+(?:in|for|over|last|past).*)?[؟?]?$/.test(dashboardQuestion)) {
+    const asked = /^team /.test(dashboardQuestion) ? "team" : /^(?:show )?my /.test(dashboardQuestion) ? "me" : homeContext?.scope;
+    const scope = asked === "team" && Authz.isTeamLead(actor) ? "team"
+      : asked !== "me" && Authz.isManager(actor) ? "agency" : "me";
+    const dates = explicitDates || homeContext;
+    const range = Router.resolveInterval({ from: dates?.from, to: dates?.to, now, days: 7 });
+    if (range.error) return { error: range.error };
+    const filters = { scope, from: range.from.toISOString(), to: range.to.toISOString() };
+    const summary = await require("./homePerformance").coldOutputs(pool, actor, scope, filters);
+    return {
+      intent: "crm_cold_calls", modeUsed: safeMode, headline: en ? "Cold-call outputs" : "نتائج المكالمات الباردة",
+      windowLabel: answerDates(range),
+      cards: [], actions: [], aiUsed: false,
+      links: [
+        { label: (en ? "Leads: " : "ليدز: ") + summary.leads, screen: "ColdCallOutputs", params: { ...filters, kind: "lead_created" } },
+        { label: (en ? "Units: " : "وحدات: ") + summary.units, screen: "ColdCallOutputs", params: { ...filters, kind: "unit_created" } }
+      ]
+    };
+  }
+  const cashQuestion = /^(?:show )?(?:agency )?money (received|paid)(?:\s+(?:in|for|over|last|past).*)?[؟?]?$/.exec(dashboardQuestion);
+  const commissionQuestion = /^(?:show )?(?:(agency) booked commission|(my) deal commission share|booked commission)(?:\s+(?:in|for|over|last|past).*)?[؟?]?$/.exec(dashboardQuestion);
+  if (safeMode !== "unit" && (cashQuestion || commissionQuestion) && !Authz.isDataEntry(actor)) {
+    const dates = explicitDates || homeContext;
+    const resolved = Router.resolveInterval({ from: dates?.from, to: dates?.to, now, days: 7 });
+    if (resolved.error) return { error: resolved.error };
+    const range = { from: resolved.from.toISOString(), to: resolved.to.toISOString() };
+    const Performance = require("./homePerformance");
+    const agency = Authz.isAgencyOwner(actor) && (Boolean(cashQuestion || commissionQuestion?.[1]) ||
+      (homeContext?.scope !== "me" && !commissionQuestion?.[2]));
+    const allowed = cashQuestion || commissionQuestion?.[1] ? agency
+      : homeContext?.scope !== "team" || Boolean(commissionQuestion?.[2]);
+    if (!allowed) return { intent: "clarify", modeUsed: safeMode, notForRole: true,
+      headline: en ? "This report is available to the agency owner." : "التقرير ده متاح لمالك الشركة.",
+      cards: [], actions: [], links: [], aiUsed: false };
+    const metric = cashQuestion?.[1];
+    const figure = metric ? (await Performance.cashActivity(pool, actor, range))[metric] :
+      await (agency ? Performance.bookedCommission(pool, actor, range) : Performance.personalCommission(pool, actor, range));
+    const title = metric === "received" ? (en ? "Money received" : "فلوس اتحصلت")
+      : metric === "paid" ? (en ? "Money paid" : "فلوس اتدفعت")
+      : agency ? (en ? "Booked commission · Resale & leases" : "عمولة الريسيل والإيجارات")
+      : (en ? "My deal commission share" : "حصتي في عمولة الصفقات");
+    const value = figure.missing.length
+      ? [figure.original.join(" + "), en ? "EGP estimate incomplete" : "تحويل الجنيه ناقص"].filter(Boolean).join(" · ")
+      : figure.display;
+    return {
+      intent: "crm_commissions", modeUsed: safeMode, headline: title + ": " + value,
+      windowLabel: answerDates(resolved),
+      cards: [], actions: [], aiUsed: false,
+      links: [{ label: en ? "View matching records" : "شوف السجلات", screen: metric ? "CashActivity" : "Deals",
+        params: metric ? { ...range, metric } : { ...range, closedOnly: true, bookedOnly: agency, shareOnly: !agency } }]
+    };
+  }
+  const closingQuestion = /^(?:how many )?(?:sales (?:did )?(?:(?:my team|i|we) )?close|leases (?:did )?(?:(?:my team|i|we) )?sign|(?:my team|i|we) closed (?:deals|sales)|(?:sales|deals) closed|leases signed)(?:\s+(?:in|for|over)\s+.*)?[؟?]?$/.test(dashboardQuestion);
+  if (safeMode !== "unit" && !Authz.isDataEntry(actor) && closingQuestion) {
+    const asked = /\bmy team\b/.test(dashboardQuestion) ? "team" : /\bi\b/.test(dashboardQuestion) ? "me" : homeContext?.scope;
+    const scope = asked === "team" && Authz.isTeamLead(actor) ? "team"
+      : asked !== "me" && Authz.isManager(actor) ? "agency" : "me";
+    const dates = explicitDates || homeContext;
+    const resolved = Router.resolveInterval({ from: dates?.from, to: dates?.to, now, days: 7 });
+    if (resolved.error) return { error: resolved.error };
+    const range = { from: resolved.from.toISOString(), to: resolved.to.toISOString() };
+    const metric = /\bleases\b/.test(dashboardQuestion) ? "leases" : "sales";
+    const series = await require("./homePerformance").closingSeries(pool, actor, scope, range);
+    const caption = metric === "leases" ? (en ? "Leases signed" : "عقود الإيجار الموقعة") : (en ? "Sales closed" : "المبيعات المقفولة");
+    return {
+      intent: "crm_deals", modeUsed: safeMode, headline: caption + ": " + series[metric].total,
+      windowLabel: answerDates(resolved),
+      cards: [], actions: [], aiUsed: false,
+      links: [{ label: en ? "View matching deals" : "شوف الصفقات", screen: "Deals",
+        params: { ...range, closedOnly: true, closingScope: scope, dealType: metric === "leases" ? "rent" : "sale" } }]
+    };
+  }
+  if (safeMode !== "unit" && Authz.isManager(actor) &&
+      /^(?:show )?(?:agency )?(?:(?:new )?leads by stage|lead pipeline|(?:ليدز|الليدز) حسب المرحل[هة])/.test(dashboardQuestion)) {
+    const dates = explicitDates || (/new leads|ليدز جديد/.test(dashboardQuestion) && homeContext?.scope === "agency" ? homeContext : null);
+    const created = dates?.from && dates?.to ? Router.resolveInterval({ from: dates.from, to: dates.to, now }) : null;
+    if (created?.error) return { error: created.error };
+    const stages = await require("./homePerformance").leadStages(pool, actor, { created, now });
+    return {
+      intent: "crm_leads",
+      modeUsed: safeMode,
+      headline: created ? (en ? "New agency leads by stage" : "ليدز الشركة الجديدة حسب المرحلة")
+        : (en ? "Open agency leads by stage" : "ليدز الشركة المفتوحة حسب المرحلة"),
+      windowLabel: created ? answerDates(created) : "",
+      cards: [],
+      actions: [],
+      links: stages.map(({ stage, count }) => ({
+        label: `${stageLabel(stage, lang)} · ${count}`,
+        screen: "LeadsList",
+        params: { tab: stage, ...(created ? { period: { days: "custom", from: created.since.toISOString(), to: created.until.toISOString() } } : {}) }
+      })),
+      aiUsed: false
+    };
+  }
+
+  if (safeMode !== "unit" && Authz.isManager(actor) &&
+      /^(?:(?:which|what) leases (?:have )?expired|(?:show )?expired leases|عقود الايجار المنتهيه)[؟?]?$/.test(Router.normalize(cleanText))) {
+    const leases = await require("./leases").list(pool, actor, { expired: true, now });
+    return {
+      intent: "crm_leases", modeUsed: safeMode,
+      headline: en ? "Expired leases to review: " + leases.length : "عقود إيجار منتهية للمراجعة: " + leases.length,
+      cards: [], actions: [],
+      links: [{ label: en ? "View expired leases" : "شوف العقود المنتهية", screen: "Leases", params: { expired: true } }],
+      aiUsed: false
+    };
+  }
 
   const routeInfo = Router.classifyAssistantQuery({ text: askedText, mode: safeMode, now, previousContext });
   if (Authz.isDataEntry(actor) && routeInfo.route !== "unit_search" && routeInfo.route !== "crm_stale_units") {
@@ -1733,10 +1881,17 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       actions: [], links: [{ label: en ? "Open deals" : "افتح الصفقات", screen: "Deals", params: {} }], aiUsed: false };
   }
 
-  const targetQuestion = /^(?:how far (?:am i|are we) from (?:my|our) target|(?:my|team|agency) target progress|فاضل(?:لي|نا) كام على التارجت)[؟?]?$/.exec(Router.normalize(cleanText));
+  const targetQuestion = /^(?:how far (?:am i|are we) from (?:my|our) (?:monthly )?target|(?:my|team|agency) target progress|فاضل(?:لي|نا) كام على التارجت)[؟?]?$/.exec(Router.normalize(cleanText));
   if (safeMode === "auto" && targetQuestion && !Authz.isDataEntry(actor)) {
+    if (Authz.isTeamLead(actor) && /team|agency|are we|فاضلنا/.test(targetQuestion[0])) {
+      return { intent: "clarify", modeUsed: safeMode, notForRole: true,
+        headline: en ? "You can view your personal target in Me." : "تقدر تشوف هدفك الشخصي في أنا.",
+        cards: [], actions: [], links: [], aiUsed: false };
+    }
     const group = /team|agency|are we|فاضلنا/.test(targetQuestion[0]);
-    const goal = await require("./targets").summary(pool, actor, { group, now });
+    const Targets = require("./targets");
+    const goal = await Targets.summary(pool, actor, { group, now });
+    const { start } = Targets.monthOf(now);
     const title = goal.scope === "agency" ? (en ? "Agency targets" : "أهداف الشركة")
       : goal.scope === "team" ? (en ? "Team targets" : "أهداف الفريق") : (en ? "Your targets" : "أهدافك");
     return { intent: "crm_commissions", modeUsed: safeMode, headline: title,
@@ -1745,7 +1900,20 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
         { label: en ? "Deals signed" : "الصفقات الموقعة", value: goal.target_deals ? `${goal.deals} / ${goal.target_deals}` : goal.deals },
         { label: en ? "Commission brought" : "العمولة اللي جبتها", value: goal.target_commission ? `${goal.commission} / ${goal.target_commission}` : goal.commission, unit: "EGP" },
         { label: en ? "Days left" : "الأيام المتبقية", value: goal.daysLeft }
-      ] }], links: [{ label: en ? "Open deals" : "افتح الصفقات", screen: "Deals", params: {} }] };
+      ] }], links: [{ label: en ? "Open deals" : "افتح الصفقات", screen: "Deals",
+        params: { from: start.toISOString(), to: now.toISOString(), closedOnly: true,
+          ...(goal.scope === "personal" && Authz.isManager(actor) ? { brokerId: actor.id, brokerRole: "participant" } : {}) } }] };
+  }
+
+  if (safeMode !== "unit" && /^(?:my due cold calls|which cold calls are due|cold calls due now|مكالماتي المستحقه)[؟?]?$/.test(dashboardQuestion)) {
+    const due = await require("./coldCallResults").dueCallsFor(pool, actor, now);
+    return {
+      intent: "crm_cold_calls", modeUsed: safeMode,
+      headline: (en ? "My due cold calls: " : "مكالماتي المستحقة: ") + (due?.due ?? 0),
+      cards: [], actions: [],
+      links: due ? [{ label: en ? "Start calling" : "ابدأ الاتصال", screen: "ColdCallSheet", params: { id: "all-due" } }] : [],
+      aiUsed: false
+    };
   }
 
   // Cold-call campaigns: answered from the Results data (no AI), before the general CRM routes.

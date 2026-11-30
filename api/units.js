@@ -85,6 +85,13 @@ function register(api, { pool }) {
     // Filters: one reader for the website and the app (domain/unitFilters.js).
     const f = UnitFilters.read(q, { isOwner: Authz.isAgencyOwner(broker), status });
     UnitFilters.appendTo(where, args, UnitFilters.conditions(f, { brokerId: broker.id, alias: "listings", compound: q.compound ? String(q.compound).slice(0, 120) : "" }));
+    if (q.addedFrom || q.addedTo) {
+      const range = require("../domain/assistantRouter").resolveInterval({ from: q.addedFrom, to: q.addedTo });
+      if (range.error || !q.addedFrom || !q.addedTo) return res.status(422).json({ error: range.error || "invalid_range" });
+      where.push("listings.broker_id = $" + args.push(broker.id),
+        "listings.created_at >= $" + args.push(range.from.toISOString()),
+        "listings.created_at < $" + args.push(range.to.toISOString()));
+    }
     if (q.missingPhotos === "true" || q.missingPhotos === "1") {
       where.push("NOT EXISTS (SELECT 1 FROM listing_images i WHERE i.listing_id = listings.id AND i.agency_id = listings.agency_id AND (i.role IS NULL OR i.role NOT IN ('document', 'unrelated')))");
     }

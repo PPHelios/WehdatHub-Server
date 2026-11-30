@@ -18,7 +18,22 @@ function register(api, { pool }) {
         ((brokerId && d.brokerId !== brokerId) || (teamLeadId && d.teamLeadId !== teamLeadId))) {
       return res.status(422).json({ error: "invalid_scope" });
     }
-    return res.json(d);
+    if (brokerId || teamLeadId || d.mode === "solo") return res.json(d);
+    const now = new Date();
+    const range = Dash.periodInterval({ days: req.query.days, from, to, now });
+    if (range.error) return res.status(422).json({ error: range.error });
+    const { leadStages, advisoryTarget, closingSeries, developerPerformance, cashActivity, bookedCommission, coldOutputs } = require("../services/homePerformance");
+    const [pipeline, cohort, targetProgress, closings, developer, cash, booked, coldOutput] = await Promise.all([
+      leadStages(pool, req.session.broker, { now }),
+      leadStages(pool, req.session.broker, { created: range, now }),
+      advisoryTarget(pool, req.session.broker, "agency", now),
+      closingSeries(pool, req.session.broker, "agency", { from: range.since.toISOString(), to: range.until.toISOString() }),
+      developerPerformance(pool, req.session.broker, { from: range.since.toISOString(), to: range.until.toISOString() }, now),
+      cashActivity(pool, req.session.broker, { from: range.since.toISOString(), to: range.until.toISOString() }),
+      bookedCommission(pool, req.session.broker, { from: range.since.toISOString(), to: range.until.toISOString() }),
+      coldOutputs(pool, req.session.broker, "agency", { from: range.since.toISOString(), to: range.until.toISOString() })
+    ]);
+    return res.json({ ...d, targetProgress, closings, developer, cash, booked, coldOutputs: coldOutput, leadStages: { pipeline, cohort, from: range.since.toISOString(), to: range.until.toISOString() } });
   });
 
   api.get("/insights/prices", async (req, res) => res.json({ minUnits: Insights.MIN_UNITS, items: await Insights.byPlace(pool, req.session.broker.agency_id) }));

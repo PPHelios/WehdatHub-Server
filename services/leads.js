@@ -857,7 +857,10 @@ function scopeWhere(actor, seeAll, f) {
     args.push(v);
     into.push(sql.replace("?", `$${args.length}`));
   };
-  if (seeAll) {
+  if (f.teamLeadId === "members") {
+    if (Authz.isTeamLead(actor)) add("a.team_lead_id = ? AND l.assigned_broker_id <> a.team_lead_id", actor.id);
+    else where.push("FALSE");
+  } else if (seeAll) {
     // The agency owner let brokers see every lead: all of them, or only their own with the "mine" filter.
     if (f.mine) add("l.assigned_broker_id = ?", actor.id);
     else if (f.brokerId === "none") where.push("l.assigned_broker_id IS NULL");
@@ -881,19 +884,59 @@ function scopeWhere(actor, seeAll, f) {
   return { where, args, add };
 }
 
+const HOME_CALL_TABS = {
+  calls_today: { upcoming: true, dueToday: true, callsOnly: true },
+  overdue_calls: { overdue: true, callsOnly: true },
+  viewings_today: { viewingTab: "today" },
+  overdue_viewings: { viewingTab: "overdue" }
+};
+
 /** The tab part of a lead filter (stage, no next step, overdue, due today), added to `where`. */
 function tabWhere(f, now, where, add) {
+  if (f.viewingTab) {
+    // A calendar booking is authoritative when the same lead also has a viewing follow-up.
+    const viewingAt = `COALESCE(
+      (SELECT min(v.starts_at) FROM viewings v WHERE v.agency_id = l.agency_id AND v.lead_id = l.id
+        AND v.status IN ('proposed', 'confirmed', 'reschedule')),
+      CASE WHEN l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing' AND l.stage NOT IN ('won', 'lost')
+        THEN l.next_follow_up_at END)`;
+    if (f.viewingTab === "today") {
+      add(viewingAt + " >= ?", now.toISOString(), where);
+      add(viewingAt + " < ?", Stages.cairoDayAt(now, 1, 0).toISOString(), where);
+    } else add(viewingAt + " < ?", now.toISOString(), where);
+  }
+  if (f.callsOnly) where.push("COALESCE(l.follow_up_kind, 'call') = 'call'");
   if (f.stage && Stages.STAGES.includes(f.stage)) add("l.stage = ?", f.stage, where);
   if (f.noNextStep) where.push("l.follow_up_status IS DISTINCT FROM 'open' AND l.stage NOT IN ('won', 'lost')");
-  if (f.overdue) add("l.follow_up_status = 'open' AND l.next_follow_up_at < ?", now.toISOString(), where);
+  // windowFrom (a home window) moves the lower bound of the follow-up tabs: due from that day on.
+  if (f.overdue) {
+    add("l.follow_up_status = 'open' AND l.next_follow_up_at < ?", now.toISOString(), where);
+    if (f.windowFrom && !f.callsOnly) add("l.next_follow_up_at >= ?", f.windowFrom, where);
+  }
+  // upcoming: open follow-ups still ahead of now (any day). The late tab is the past part, so the two never overlap.
+  if (f.upcoming) add("l.follow_up_status = 'open' AND l.next_follow_up_at >= ?", now.toISOString(), where);
   if (f.dueToday) {
-    add("l.follow_up_status = 'open' AND l.next_follow_up_at >= ?", Stages.cairoDayAt(now, 0, 0).toISOString(), where);
+    add("l.follow_up_status = 'open' AND l.next_follow_up_at >= ?", (!f.callsOnly && f.windowFrom) || Stages.cairoDayAt(now, 0, 0).toISOString(), where);
     add("l.next_follow_up_at < ?", Stages.cairoDayAt(now, 1, 0).toISOString(), where);
   }
 }
 
+/**
+ * The home window (today, week = last 7 Cairo days, month = last 28) as one list filter, windowFrom: for the uncontacted
+ * queue it is when the lead was created, for the follow-up tabs when the follow-up is due. Unknown window → no window.
+ */
+const WINDOW_BACK_DAYS = { today: 0, week: 6, month: 27 };
+function windowFilter(window, now = new Date()) {
+  if (!Object.hasOwn(WINDOW_BACK_DAYS, window)) return {};
+  return { windowFrom: new Date(Stages.cairoDayAt(now, -WINDOW_BACK_DAYS[window], 0)).toISOString() };
+}
+
 /** The search-text part of a lead filter (L- ref, phone digits or name), added to `where`. */
 function searchWhere(f, where, add, now, slaOn = false) {
+  // Dashboard period (created in [since, until)) and the home window for the uncontacted queue (created since windowFrom).
+  if (f.created?.since) add("l.created_at >= ?", f.created.since.toISOString());
+  if (f.created?.until) add("l.created_at < ?", f.created.until.toISOString());
+  if (f.windowFrom && f.queue === "uncontacted") add("l.created_at >= ?", f.windowFrom);
   if (f.queue === "unassigned") where.push("l.assigned_broker_id IS NULL AND l.stage NOT IN ('won', 'lost')");
   if (f.queue === "uncontacted") where.push("l.stage = 'new' AND l.last_contact_at IS NULL");
   if (f.queue === "delayed-first-contact") {
@@ -987,7 +1030,7 @@ async function countTabs(pool, actor, f, tabs, { now = new Date() } = {}) {
   const names = Object.keys(tabs);
   const cols = names.map((t, i) => {
     const tw = [];
-    tabWhere(tabs[t], now, tw, add);
+    tabWhere({ ...tabs[t], windowFrom: f.windowFrom }, now, tw, add);
     return `count(*) FILTER (WHERE ${tw.length ? tw.join(" AND ") : "TRUE"})::int AS t${i}`;
   });
   const { rows } = await pool.query(`SELECT ${cols.join(", ")} ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")}`, args);
@@ -1369,7 +1412,9 @@ async function creatorsFor(pool, agencyId) {
 }
 
 module.exports = {
+  HOME_CALL_TABS,
   DISTRIBUTE_BATCH,
+  windowFilter,
   nudgeLead,
   nudgeBroker,
   distributeUnassigned,

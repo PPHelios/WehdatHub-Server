@@ -96,6 +96,19 @@ function register(api, { pool }) {
     return res.json({ sheets, manageEnabled, canUpload: await ColdCalls.canManageImport(pool, broker) });
   });
 
+  api.get("/cold-calls/outputs", async (req, res) => {
+    const { scope, kind, from, to } = req.query;
+    if (!["lead_created", "unit_created"].includes(kind) || !from || !to) return res.status(422).json({ error: "invalid_range" });
+    const range = require("../domain/assistantRouter").resolveInterval({ from, to, maxDays: 366 });
+    if (range.error) return res.status(422).json({ error: range.error });
+    const offset = Math.max(0, Math.min(10000, parseInt(req.query.offset, 10) || 0));
+    const data = await require("../services/homePerformance").coldOutputs(pool, req.session.broker, scope,
+      { from: range.from.toISOString(), to: range.to.toISOString() }, { kind, offset });
+    return data ? res.json(data) : res.status(403).json({ error: "forbidden" });
+  });
+
+  api.get("/cold-calls/next", async (req, res) => res.json(await ColdCalls.nextRow(pool, req.session.broker, null)));
+
   api.get("/cold-calls/sheets/:id/next", async (req, res) => {
     const out = await ColdCalls.nextRow(pool, req.session.broker, req.params.id);
     return res.json(out);

@@ -127,10 +127,11 @@ const LIST_SQL = `SELECT c.*, d.ref AS deal_ref, d.unit_code, d.price, d.client_
  * The WHERE of a commission list. Every placeholder it names is always in the query (the viewer $2, the scope $3, today
  * $4), so Postgres can type them even when a filter is off.
  */
-function commissionQuery(actor, { status = null, developerId = null, overdue = false, from = null, to = null, now = new Date() } = {}, ids = null) {
+function commissionQuery(actor, { status = null, developerId = null, overdue = false, from = null, to = null, now = new Date(), trackedOnly = false } = {}, ids = null) {
   const day = today(now);
   const params = [actor.agency_id, actor.id, ids, day];
   const where = ["c.agency_id = $1", "$2::uuid IS NOT NULL", "($3::uuid[] IS NULL OR " + inScopeSql(3) + ")"];
+  if (trackedOnly) where.push("c.status <> 'cancelled' AND d.status IN ('signed', 'paid') AND NOT d.finance_draft");
   if (C.STATUSES.includes(status)) {
     params.push(status);
     where.push(`c.status = $${params.length}`);
@@ -152,7 +153,7 @@ function commissionQuery(actor, { status = null, developerId = null, overdue = f
  * ones they share in). Used for a developer's statement; lists use pageCommissions.
  */
 async function listCommissions(db, actor, opts = {}) {
-  await syncAgency(db, actor.agency_id);
+  if (!opts.trackedOnly) await syncAgency(db, actor.agency_id);
   const ids = await scopeIds(db, actor, opts);
   const q = commissionQuery(actor, opts, ids);
   const { rows } = await db.query(`${LIST_SQL} WHERE ${q.where} ORDER BY c.due_on NULLS LAST, d.closed_at DESC`, q.params);
@@ -168,7 +169,7 @@ async function pageCommissions(db, actor, opts = {}) {
   const ids = await scopeIds(db, actor, opts);
   const q = commissionQuery(actor, opts, ids);
   // Summary totals stay unfiltered by status/overdue so "Claimable vs Overdue" KPIs remain accurate when viewing one chip.
-  const sumQ = commissionQuery(actor, { developerId: opts.developerId, from: opts.from, to: opts.to, now: opts.now }, ids);
+  const sumQ = commissionQuery(actor, { developerId: opts.developerId, from: opts.from, to: opts.to, now: opts.now, trackedOnly: opts.trackedOnly }, ids);
   const size = Math.floor(opts.size || PAGE_SIZE);
   const offset = (Math.max(0, Math.floor(Number(opts.page)) || 0)) * size;
   const [t, listedRes] = await Promise.all([
@@ -200,6 +201,7 @@ async function pageCommissions(db, actor, opts = {}) {
     overdue: sum.overdue,
     overdueAmount: Number(sum.overdue_amount)
   };
+  if (opts.summaryOnly) return { totals };
   let byDeveloper = [];
   if (isManager(actor)) {
     const devParams = [actor.agency_id, actor.id, null, q.day];

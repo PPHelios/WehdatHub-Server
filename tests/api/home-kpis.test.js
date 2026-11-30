@@ -1,0 +1,205 @@
+// tests/api/home-kpis.test.js — The home tiles are the list counts behind each tap, for one scope and window, and never overlap.
+"use strict";
+
+jest.mock("../../lib/whatsapp", () => require("../harness/fake-whatsapp"));
+jest.mock("../../lib/ai", () => require("../harness/fake-ai"));
+jest.mock("../../lib/supabase", () => require("../harness/fake-supabase"));
+
+const request = require("supertest");
+const { createHarness, closeHarness } = require("../harness/app");
+const WebAuth = require("../../lib/webAuth");
+const Leads = require("../../services/leads");
+
+jest.setTimeout(90000);
+
+let h;
+const tokens = {};
+beforeEach(async () => {
+  h = await createHarness();
+  for (const k of Object.keys(tokens)) delete tokens[k];
+});
+afterAll(() => closeHarness());
+
+const row = async (who) => (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS[who].id]))[0];
+async function token(who) {
+  const b = h.BROKERS[who];
+  const code = await WebAuth.issueLoginCode(h.pool, { id: b.id, agency_id: b.agency_id });
+  return (await request(h.app.app).post("/api/v1/auth/code/verify").send({ phone: b.phone, code })).body.token;
+}
+const get = async (who, path) => {
+  tokens[who] = tokens[who] || (await token(who));
+  return request(h.app.app).get(path).set("Authorization", `Bearer ${tokens[who]}`);
+};
+const DAY = 24 * 3600 * 1000;
+const HOUR = 3600 * 1000;
+
+async function listTotal(who, query) {
+  const res = await get(who, `/api/v1/leads?${query}`);
+  expect(res.status).toBe(200);
+  return res.body.total;
+}
+
+test("manager and broker: each tile equals the list total behind its tap, for every window", async () => {
+  await Leads.captureLead(h.pool, await row("broker"), { phones: "01012300001", name: "Mine Assigned" });
+  await Leads.captureLead(h.pool, await row("colleague"), { phones: "01012300002", name: "Colleague Assigned" });
+  await Leads.captureLead(h.pool, await row("broker"), { phones: "01012300005", name: "No Owner" });
+  await h.query("UPDATE leads SET assigned_broker_id = NULL WHERE name = $1", ["No Owner"]);
+  await h.query("UPDATE leads SET created_at = $2 WHERE name = ANY($1)", [["Mine Assigned", "Colleague Assigned"], new Date(Date.now() - 2 * HOUR).toISOString()]);
+  await h.query("UPDATE leads SET follow_up_status = 'open', next_follow_up_at = $2, follow_up_kind = 'call' WHERE name = $1", ["Mine Assigned", new Date(Date.now() + 60_000).toISOString()]);
+  for (const w of ["today", "week", "month"]) {
+    const home = await get("admin", `/api/v1/today/home?window=${w}`);
+    expect(home.status).toBe(200);
+    expect(home.body.scope).toBe("agency");
+    expect(home.body.calls).toBe(await listTotal("admin", "tab=calls_today"));
+    expect(home.body.overdue).toBe(await listTotal("admin", `tab=overdue_calls&window=${w}`));
+    expect(home.body.unassigned).toBe(await listTotal("admin", "queue=unassigned"));
+    expect(home.body.waitingOver1h).toBe(await listTotal("admin", "queue=waiting-over-1h"));
+  }
+  const mine = await get("broker", "/api/v1/today/home?window=week");
+  expect(mine.body.scope).toBe("me");
+  expect(mine.body.waitingOver1h).toBe(await listTotal("broker", "queue=waiting-over-1h"));
+});
+
+test("scope: a manager stays in Agency and a broker stays in Me", async () => {
+  await Leads.captureLead(h.pool, await row("colleague"), { phones: "01012300003", name: "Only Colleague" });
+  await h.query("UPDATE leads SET created_at = $1 WHERE name = $2", [new Date(Date.now() - 2 * HOUR).toISOString(), "Only Colleague"]);
+  const agency = await get("admin", "/api/v1/today/home?window=week&scope=agency");
+  const me = await get("admin", "/api/v1/today/home?window=week&scope=me");
+  expect(agency.body.waitingOver1h).toBeGreaterThanOrEqual(1);
+  expect(me.body).toMatchObject({ scope: "agency", waitingOver1h: agency.body.waitingOver1h });
+  const broker = await get("broker", "/api/v1/today/home?window=week&scope=agency");
+  expect(broker.body.scope).toBe("me");
+});
+
+test("tiles do not overlap: a follow-up is either upcoming or late, and a lead is never both unassigned and waiting", async () => {
+  await Leads.captureLead(h.pool, await row("broker"), { phones: "01012300004", name: "Past Due" });
+  await Leads.captureLead(h.pool, await row("broker"), { phones: "01012300006", name: "Ahead" });
+  for (const [name, ms] of [["Past Due", -2 * HOUR], ["Ahead", 60_000]]) {
+    await h.query("UPDATE leads SET follow_up_status = 'open', next_follow_up_at = $2, follow_up_kind = 'call' WHERE name = $1", [name, new Date(Date.now() + ms).toISOString()]);
+  }
+  const home = (await get("broker", "/api/v1/today/home?window=month")).body;
+  expect(home.calls).toBe(1);
+  expect(home.overdue).toBe(1);
+  expect(home.calls + home.overdue).toBe(2);
+});
+
+test("a late call from 10 days ago stays visible across all Home periods", async () => {
+  await Leads.captureLead(h.pool, await row("broker"), { phones: "01012300007", name: "Old Late" });
+  await h.query(
+    "UPDATE leads SET follow_up_status = 'open', next_follow_up_at = $2, follow_up_kind = 'call' WHERE name = $1",
+    ["Old Late", new Date(Date.now() - 10 * DAY).toISOString()]
+  );
+  expect((await get("broker", "/api/v1/today/home?window=week")).body.overdue).toBe(1);
+  expect((await get("broker", "/api/v1/today/home?window=month")).body.overdue).toBe(1);
+  expect(await listTotal("broker", "tab=overdue_calls&window=month")).toBe(1);
+});
+
+test("a number changes as soon as the lead changes: assigning an unassigned lead moves it off the unassigned tile", async () => {
+  await Leads.captureLead(h.pool, await row("broker"), { phones: "01012300008", name: "Will Assign" });
+  await h.query("UPDATE leads SET assigned_broker_id = NULL WHERE name = $1", ["Will Assign"]);
+  expect((await get("admin", "/api/v1/today/home?window=week")).body.unassigned).toBe(1);
+  await h.query("UPDATE leads SET assigned_broker_id = $2 WHERE name = $1", ["Will Assign", (await row("broker")).id]);
+  expect((await get("admin", "/api/v1/today/home?window=week")).body.unassigned).toBe(0);
+});
+
+test("call drilldowns exclude viewings and tomorrow's calls while the generic Upcoming tab keeps them", async () => {
+  const viewer = await row("broker");
+  await Leads.captureLead(h.pool, viewer, { phones: "01012300011", name: "Future Viewing" });
+  await Leads.captureLead(h.pool, viewer, { phones: "01012300012", name: "Future Call" });
+  await Leads.captureLead(h.pool, viewer, { phones: "01012300013", name: "Late Viewing" });
+  await h.query(
+    "UPDATE leads SET follow_up_status = 'open', next_follow_up_at = $2, follow_up_kind = CASE WHEN name = 'Future Call' THEN 'call' ELSE 'viewing' END WHERE name = ANY($1)",
+    [["Future Viewing", "Future Call", "Late Viewing"], new Date(Date.now() + 2 * DAY).toISOString()]
+  );
+  await h.query("UPDATE leads SET next_follow_up_at = $1 WHERE name = 'Late Viewing'", [new Date(Date.now() - DAY).toISOString()]);
+  const home = (await get("broker", "/api/v1/today/home?window=today")).body;
+  expect(home).toMatchObject({ calls: 0, overdue: 0 });
+  expect(await listTotal("broker", "tab=calls_today")).toBe(0);
+  expect(await listTotal("broker", "tab=overdue_calls")).toBe(0);
+  expect(await listTotal("broker", "tab=upcoming")).toBe(2);
+});
+
+test("Team Home and lead-list evidence include members and exclude the team lead", async () => {
+  await h.query("UPDATE brokers SET role = 'team_lead' WHERE id = $1", [h.BROKERS.admin.id]);
+  await h.query("UPDATE brokers SET team_lead_id = $1 WHERE id = $2", [h.BROKERS.admin.id, h.BROKERS.colleague.id]);
+  await Leads.captureLead(h.pool, await row("admin"), { phones: "01012300021", name: "Team Lead Own" });
+  await Leads.captureLead(h.pool, await row("colleague"), { phones: "01012300022", name: "Team Member Own" });
+  await h.query("UPDATE leads SET assigned_broker_id = $1 WHERE name = 'Team Lead Own'", [h.BROKERS.admin.id]);
+  await h.query("UPDATE leads SET assigned_broker_id = $1 WHERE name = 'Team Member Own'", [h.BROKERS.colleague.id]);
+  await h.query("UPDATE leads SET follow_up_status = 'open', follow_up_kind = 'call', next_follow_up_at = $1 WHERE name IN ('Team Lead Own', 'Team Member Own')", [new Date(Date.now() - DAY).toISOString()]);
+  const home = await get("admin", "/api/v1/today/home?scope=team");
+  expect(home.status).toBe(200);
+  expect(home.body).toMatchObject({ scope: "team", overdue: 1 });
+  const detail = await get("admin", "/api/v1/leads?tab=overdue_calls&team=members");
+  expect(detail.status).toBe(200);
+  expect(detail.body.total).toBe(1);
+  expect(detail.body.items.map((lead) => lead.name)).toEqual(["Team Member Own"]);
+});
+
+
+test("agency stage cohort has identical Home, Dashboard, lead-list, and Assistant evidence", async () => {
+  await Leads.captureLead(h.pool, await row("broker"), { phones: "01012300031", name: "Stage Evidence" });
+  const home = await get("admin", "/api/v1/today/home?scope=agency&window=week");
+  expect(home.status).toBe(200);
+  const { from, to, cohort, pipeline } = home.body.leadStages;
+  const dates = new URLSearchParams({ from, to });
+  const dashboard = await get("admin", "/api/v1/dashboard?" + dates);
+  expect(dashboard.status).toBe(200);
+  expect(dashboard.body.leadStages.cohort).toEqual(cohort);
+  expect(await listTotal("admin", "tab=new&" + dates)).toBe(cohort.find((item) => item.stage === "new").count);
+  const answered = await request(h.app.app).post("/api/v1/assistant/query").set("Authorization", "Bearer " + await token("admin")).send({
+    q: "show new leads by stage", homeContext: { scope: "agency", from, to }, lang: "en"
+  });
+  expect(answered.status).toBe(200);
+  expect(answered.body.links.find((link) => link.params?.tab === "new").params.period).toEqual({ days: "custom", from, to });
+  expect(pipeline.every((row) => !["won", "lost"].includes(row.stage))).toBe(true);
+});
+
+test("categorized closing counts match deal drilldowns and Team evidence exposes no finance", async () => {
+  const Deals = require("../../services/deals");
+  const member = await row("colleague");
+  await h.query("UPDATE brokers SET role = 'team_lead' WHERE id = $1", [h.BROKERS.admin.id]);
+  await h.query("UPDATE brokers SET team_lead_id = $1 WHERE id = $2", [h.BROKERS.admin.id, member.id]);
+  await h.insertListing({ code: "HOME-CL1", market: "resale" });
+  const lead = (await Leads.captureLead(h.pool, member, { phones: "01012300041", name: "Closed Sale" })).lead;
+  const deal = await Deals.createDeal(h.pool, member, { leadKey: lead.ref, unitCode: "HOME-CL1", price: 3000000, mode: "pct", pct: 2 });
+  expect(deal.ok).toBe(true);
+  await h.query("UPDATE deals SET status = 'signed' WHERE id = $1", [deal.deal.id]);
+  const home = await get("admin", "/api/v1/today/home?scope=team&window=week");
+  expect(home.status).toBe(200);
+  expect(home.body.closings.resale.total).toBe(1);
+  expect(home.body.targetProgress).toBeNull();
+  expect(home.body.booked).toBeNull();
+  const series = home.body.newLeadsSeries.week;
+  const query = new URLSearchParams({ closingScope: "team", closedOnly: "1", dealType: "sale", market: "resale", from: series.from, to: series.to });
+  const detail = await get("admin", "/api/v1/deals?" + query);
+  expect(detail.status).toBe(200);
+  expect(detail.body.items).toHaveLength(1);
+  expect(detail.body.items[0]).not.toHaveProperty("price");
+  expect(detail.body.items[0]).not.toHaveProperty("commission_total");
+  expect(detail.body).not.toHaveProperty("dealSummary");
+  expect((await get("broker", "/api/v1/deals?" + query)).status).toBe(403);
+});
+
+test("Owner cash and booked commission preserve currency and gate ledger evidence", async () => {
+  const Deals = require("../../services/deals");
+  const { cairoDay } = require("../../domain/leadStages");
+  const owner = await h.seedBroker("owner");
+  await h.insertListing({ code: "HOME-CASH1", market: "resale" });
+  const lead = (await Leads.captureLead(h.pool, owner, { phones: "01012300051", name: "Cash Evidence" })).lead;
+  const result = await Deals.createDeal(h.pool, owner, { leadKey: lead.ref, unitCode: "HOME-CASH1", price: 3000000, mode: "pct", pct: 2 });
+  expect(result.ok).toBe(true);
+  await h.query("UPDATE deals SET status = 'signed' WHERE id = $1", [result.deal.id]);
+  const [balance] = await h.query("INSERT INTO deal_money_balances (agency_id, deal_id, currency, payer, agreed_minor) VALUES ($1, $2, 'USD', 'client', 30000) RETURNING id", [owner.agency_id, result.deal.id]);
+  await h.query("INSERT INTO deal_money_entries (agency_id, balance_id, kind, amount_minor, on_date, confirmed_at, confirmed_by, created_by, idem_key) VALUES ($1, $2, 'collection', 12345, $3, now(), $4, $4, 'home-cash-evidence')", [owner.agency_id, balance.id, cairoDay(new Date()), owner.id]);
+  await h.query("UPDATE agencies SET crm_settings = crm_settings || '{\"fx\":{\"USD\":50}}'::jsonb WHERE id = $1", [owner.agency_id]);
+  const home = await get("owner", "/api/v1/today/home?scope=agency&window=today");
+  expect(home.status).toBe(200);
+  expect(home.body.cash.received.currencies).toMatchObject([{ currency: "USD", amount: "123.45", rate: "50", egp: "6172.50" }]);
+  expect(home.body.booked.currencies).toMatchObject([{ currency: "USD", amount: "300.00", egp: "15000.00" }]);
+  const query = new URLSearchParams({ metric: "received", from: home.body.cash.received.from, to: home.body.cash.received.to });
+  const ledger = await get("owner", "/api/v1/deals/cash-activity?" + query);
+  expect(ledger.status).toBe(200);
+  expect(ledger.body.items).toMatchObject([{ currency: "USD", amount: "123.45" }]);
+  expect((await get("broker", "/api/v1/deals/cash-activity?" + query)).status).toBe(403);
+});

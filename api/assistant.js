@@ -36,6 +36,7 @@ function register(api, { pool }) {
       text: q,
       mode,
       previousContext,
+      homeContext: body.homeContext,
       lang: body.lang
     });
     if (out.error) return res.status(400).json({ error: out.error });

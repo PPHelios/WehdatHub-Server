@@ -518,3 +518,27 @@ test("request removal pauses the number, review approves or rejects, and approva
   expect(audit.some((a) => a.p.includes("70707163"))).toBe(false);
   expect((await ColdCalls.nextRow(h.pool, broker, sheet.id)).dropped).toBe(1);
 });
+
+test("the personal queue counts eligible rows across sheets and advances to the next sheet", async () => {
+  const sheets = [];
+  for (const phone of ["01070707911", "01070707912"]) {
+    const plan = await ColdCalls.planSheet(h.pool, manager, {
+      rows: [{ rowNumber: 1, cells: { name: "Queue Contact", phone } }]
+    }, { defaultAssigneeId: broker.id });
+    const { sheet } = await ColdCalls.createSheet(h.pool, manager, plan);
+    sheets.push(sheet.id);
+  }
+  const token = await tokenFor(broker);
+  const api = request(h.app.app);
+  const next = () => api.get("/api/v1/cold-calls/next").set("Authorization", "Bearer " + token);
+  const first = await next();
+  expect(first.status).toBe(200);
+  expect(first.body.due).toBe(2);
+  expect(sheets).toContain(first.body.row.sheet_id);
+  const result = await api.post("/api/v1/cold-calls/rows/" + first.body.row.id + "/status")
+    .set("Authorization", "Bearer " + token).send({ status: "not_interested", version: first.body.row.version });
+  expect(result.status).toBe(200);
+  const after = await next();
+  expect(after.body.due).toBe(1);
+  expect(after.body.row.sheet_id).toBe(sheets.find((id) => id !== first.body.row.sheet_id));
+});

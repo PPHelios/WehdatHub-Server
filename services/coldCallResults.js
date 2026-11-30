@@ -229,18 +229,9 @@ async function outcomeRows(pool, actor, sheetId, { kind, runId = null, from = nu
 
 /** Home for a caller: how many of their rows are due now across active sheets (same rules as the queue). */
 async function dueCallsFor(pool, viewer, now = new Date()) {
-  const { callSlotSql } = require("./coldCalls");
-  const { rows: [d] } = await pool.query(
-    `SELECT count(*)::int AS due, (array_agg(r.sheet_id ORDER BY r.callback_at NULLS LAST))[1] AS sheet_id
-       FROM cold_call_rows r JOIN cold_call_sheets s ON s.agency_id = r.agency_id AND s.id = r.sheet_id AND s.status = 'active'
-      WHERE r.agency_id = $1 AND r.assigned_broker_id = $2 AND ${callSlotSql("r")} IS NOT NULL
-        AND ((r.status = 'call_back' AND r.callback_at <= $3)
-          OR r.status = 'unworked'
-          OR (r.status = 'no_answer' AND r.no_answer_count < 3
-              AND (r.last_called_at AT TIME ZONE 'Africa/Cairo')::date < ($3::timestamptz AT TIME ZONE 'Africa/Cairo')::date))`,
-    [viewer.agency_id, viewer.id, now.toISOString()]
-  );
-  return d.due ? { due: d.due, sheetId: d.sheet_id } : null;
+  const { nextRow } = require("./coldCalls");
+  const queue = await nextRow(pool, viewer, null, { now, countOnly: true });
+  return queue.due ? { due: queue.due, sheetId: queue.nextSheetId } : null;
 }
 
 /** Home for owners and managers: each open run with attempted/eligible, results and overdue or stalled flags. */
