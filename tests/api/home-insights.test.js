@@ -57,6 +57,12 @@ test("distribute spreads unassigned leads evenly and sends each broker one diges
 
   // Nothing left unassigned: a second run assigns nothing.
   expect((await call("manager", "post", "/leads/distribute-unassigned", {})).body).toEqual({ assigned: 0 });
+
+  // Back to the pool and out again: the second digest must still go out, not be dropped as a duplicate.
+  await h.pool.query("UPDATE leads SET assigned_broker_id = NULL WHERE agency_id = $1 AND ref = ANY($2)", [h.AGENCY_A, refs.map((r) => Number(r.slice(2)))]);
+  expect((await call("manager", "post", "/leads/distribute-unassigned", {})).body.assigned).toBe(4);
+  const second = await h.pool.query("SELECT broker_id FROM notifications WHERE agency_id = $1 AND kind = 'assignment'", [h.AGENCY_A]);
+  expect(second.rows).toHaveLength(4);
 });
 
 test("only managers and team leads can distribute", async () => {
@@ -92,4 +98,27 @@ test("a dashboard period with a bad range says so instead of listing every lead"
   expect(bad.body.error).toBe("invalid_range");
   const good = await call("broker", "get", "/leads?days=7");
   expect(good.status).toBe(200);
+  expect((await call("broker", "get", "/leads/counts?from=2026-03-10&to=2026-03-01")).status).toBe(422);
+});
+
+test("bulk nudge says when the 100-lead cap may have left brokers out", async () => {
+  await h.seedBroker("manager");
+  for (let i = 0; i < 100; i++) {
+    const add = await call("broker", "post", "/leads", { phone1: `0102${String(1000000 + i)}`, name: `Cap ${i}`, kind: "buyer", lawfulBasis: "client_request" });
+    expect(add.status).toBe(201);
+  }
+  await h.pool.query("UPDATE leads SET follow_up_status = 'open', next_follow_up_at = now() - interval '1 day' WHERE agency_id = $1", [h.AGENCY_A]);
+  const out = await call("manager", "post", "/leads/nudge-overdue", {});
+  expect(out.status).toBe(200);
+  expect(out.body).toMatchObject({ nudged: 1, totalBrokers: 1, capped: true });
+});
+
+test("Home's unassigned card points at the oldest unassigned lead", async () => {
+  await h.seedBroker("manager");
+  const [older, newer] = await addLeads(2, "Oldest");
+  await h.pool.query("UPDATE leads SET assigned_broker_id = NULL, created_at = now() - interval '5 days' WHERE agency_id = $1 AND ref = $2", [h.AGENCY_A, Number(older.slice(2))]);
+  await h.pool.query("UPDATE leads SET assigned_broker_id = NULL WHERE agency_id = $1 AND ref = $2", [h.AGENCY_A, Number(newer.slice(2))]);
+  const home = await call("manager", "get", "/today/home");
+  const card = home.body.priorities.find((p) => p.id === "unassigned");
+  expect(card.lead.ref).toBe(older);
 });

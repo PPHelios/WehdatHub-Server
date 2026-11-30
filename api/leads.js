@@ -101,7 +101,9 @@ function register(api, { pool }) {
   // The number on every tab, from the start (same filters as the list, with the search text).
   api.get("/leads/counts", async (req, res) => {
     const { broker } = req.session;
-    const counts = await Leads.countTabs(pool, broker, readFilters(req.query), Object.fromEntries(TABS.map((t) => [t, tabFilter(t)])));
+    const filters = readFilters(req.query);
+    if (filters.created?.error) return res.status(422).json({ error: filters.created.error });
+    const counts = await Leads.countTabs(pool, broker, filters, Object.fromEntries(TABS.map((t) => [t, tabFilter(t)])));
     res.json({ counts });
   });
 

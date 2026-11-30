@@ -1291,7 +1291,7 @@ async function nudgeBroker(pool, actor, brokerId, { now = new Date() } = {}) {
   return { ok: true, delivered: Boolean(outcome) };
 }
 
-/** Distributes all unassigned active leads evenly across eligible brokers (fewest open leads first). */
+/** Distributes up to 100 unassigned active leads (oldest first) evenly across eligible brokers (fewest open leads first). Press again for more. */
 async function distributeUnassigned(pool, actor, { now = new Date() } = {}) {
   const Segments = require("../domain/segments");
   if (!Authz.isManager(actor) && !Authz.isTeamLead(actor)) return { error: "forbidden" };
@@ -1323,7 +1323,7 @@ async function distributeUnassigned(pool, actor, { now = new Date() } = {}) {
     if (!b) continue;
     await Notifications.notifyBroker(pool, b, {
       kind: "assignment",
-      dedupeKey: `bulk_assigned:${b.id}:${first.id}:${n}`,
+      dedupeKey: `bulk_assigned:${b.id}:${now.getTime()}`,
       title: L(b, `${n} ليد اتوزعت عليك`, `${n} new leads assigned to you`),
       body: L(b, "افتح التطبيق تشوفهم", "Open the app to see them"),
       url: leadUrl(first),
