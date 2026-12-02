@@ -25,8 +25,19 @@ const DAY = 24 * 3600 * 1000;
 const TOKEN_PREFIX = "su_";
 const TTL_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
-const LIMITS = { ip: { limit: 5, windowSec: 3600 }, phone: { limit: 3, windowSec: 3600 } };
+const LIMITS = { ip: { limit: 5, windowSec: 3600 }, phone: { limit: 3, windowSec: 3600 }, global: { limit: 500, windowSec: 86400 } };
 const sha256 = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
+
+/** Rate gates shared by the app API and the web form: per IP, per phone, and a global daily cap. { allowed, retryAfterSec } */
+async function gate(pool, ip, phoneDigits) {
+  const RateLimit = require("../lib/rateLimit");
+  const buckets = [[`signup:ip:${ip}`, LIMITS.ip], ...(phoneDigits ? [[`signup:phone:${phoneDigits}`, LIMITS.phone]] : []), ["signup:global", LIMITS.global]];
+  for (const [bucket, lim] of buckets) {
+    const g = await RateLimit.hit(pool, bucket, lim);
+    if (!g.allowed) return g;
+  }
+  return { allowed: true };
+}
 
 /** True when a /start payload belongs to a self sign-up (not a broker link token). */
 const isSignupToken = (t) => typeof t === "string" && /^su_[A-Za-z0-9_-]{20,60}$/.test(t);
@@ -194,4 +205,4 @@ async function purge(pool) {
   return rowCount || 0;
 }
 
-module.exports = { TOKEN_PREFIX, TTL_MS, MAX_ATTEMPTS, LIMITS, isSignupToken, claimed, start, begin, pendingFor, verifyContact, verifyWhatsApp, purge };
+module.exports = { TOKEN_PREFIX, TTL_MS, MAX_ATTEMPTS, LIMITS, gate, isSignupToken, claimed, start, begin, pendingFor, verifyContact, verifyWhatsApp, purge };

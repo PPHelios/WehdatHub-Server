@@ -2891,6 +2891,7 @@
       "TTL_MS": "Number",
       "MAX_ATTEMPTS": "Number",
       "LIMITS": "Object",
+      "gate": ["pool", "ip", "phoneDigits"],
       "isSignupToken": ["t"],
       "claimed": ["db", "params"],
       "start": ["pool", "input", "params"],

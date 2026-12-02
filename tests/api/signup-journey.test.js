@@ -1,0 +1,163 @@
+// tests/api/signup-journey.test.js - Self signup end to end through the public API: options, signup (solo/team, Telegram/WhatsApp),
+// activation, first login, first Home, one trial per phone, rate limits (real client IP behind the proxy), closed switch, bad tokens.
+"use strict";
+
+jest.mock("../../lib/whatsapp", () => require("../harness/fake-whatsapp"));
+jest.mock("../../lib/telegram", () => require("../harness/fake-telegram"));
+jest.mock("../../lib/ai", () => require("../harness/fake-ai"));
+jest.mock("../../lib/supabase", () => require("../harness/fake-supabase"));
+
+const request = require("supertest");
+const { createHarness, closeHarness } = require("../harness/app");
+const { resetConfig } = require("../../config");
+const Signup = require("../../services/signup");
+const TrialSignup = require("../../services/trialSignup");
+
+jest.setTimeout(90000);
+
+let h;
+let api;
+beforeAll(() => {
+  process.env.TELEGRAM_BOT_USERNAME = "Wehdat_Hub_bot";
+  process.env.TELEGRAM_BOT_TOKEN = "123:test";
+  process.env.WHATSAPP_BUSINESS_PHONE = "201099990000";
+  process.env.TRUST_PROXY_HOPS = "1";
+  resetConfig();
+});
+afterAll(() => {
+  for (const k of ["TELEGRAM_BOT_USERNAME", "TELEGRAM_BOT_TOKEN", "WHATSAPP_BUSINESS_PHONE", "TRUST_PROXY_HOPS"]) delete process.env[k];
+  resetConfig();
+});
+beforeEach(async () => {
+  h = await createHarness();
+  h.TG.reset();
+  h.WA.reset();
+  await Signup.setOpen(h.pool, true);
+  api = (method, path) => request(h.app.app)[method](`/api/v1${path}`);
+});
+afterEach(() => closeHarness(h));
+
+const signup = (body, ip = "10.0.0.1") => api("post", "/auth/signup").set("X-Forwarded-For", ip).send(body);
+const tokenOf = (url) => (url.match(/(su_[A-Za-z0-9_-]+)/) || [])[1];
+const waVerify = (from, token) =>
+  h.app.handleWebhookBody({ entry: [{ changes: [{ value: { messages: [{ id: "m" + Math.random(), from, type: "text", text: { body: `VERIFY ${token}` } }] } }] }] });
+const contact = (phone, userId) => ({ contact: { phone_number: phone, first_name: "X", user_id: userId } });
+const code6 = (text) => (String(text).match(/\b(\d{6})\b/) || [])[1];
+
+async function loginAndHome(phone, code) {
+  const v = await api("post", "/auth/code/verify").send({ phone, code });
+  expect(v.status).toBe(200);
+  const home = await api("get", "/today/home").set("Authorization", `Bearer ${v.body.token}`);
+  expect(home.status).toBe(200);
+  return { session: v.body, home: home.body };
+}
+
+test("trial-options, Telegram solo signup, start link + contact, agency/owner/plan/dates, code login, empty Home", async () => {
+  const opts = await api("get", "/auth/trial-options");
+  expect(opts.body).toMatchObject({ enabled: true, waAvailable: true });
+  const r = await signup({ name: "Nora", phone: "01022223333", tier: "solo", channel: "telegram" });
+  expect(r.status).toBe(200);
+  const token = tokenOf(r.body.verifyUrl);
+  await h.tgText(9001, `/start ${token}`);
+  const out = await h.tg(9001, contact("+201022223333", 9001));
+  expect(out.map((e) => e.text).join("\n")).toMatch(/\/app\/login\/confirm\?t=/);
+
+  const [a] = await h.query("SELECT id, name, plan, approval, pilot, trial_ends_at FROM agencies WHERE name = 'Nora'");
+  expect(a).toMatchObject({ plan: "trial", approval: "approved", pilot: false });
+  expect(Math.round((new Date(a.trial_ends_at) - Date.now()) / 86400000)).toBe(14);
+  const brokers = await h.query("SELECT role, is_active, phone_normalized FROM brokers WHERE agency_id = $1", [a.id]);
+  expect(brokers).toEqual([{ role: "owner", is_active: true, phone_normalized: "201022223333" }]);
+
+  h.TG.reset();
+  expect((await api("post", "/auth/code/request").send({ phone: "01022223333" })).status).toBe(200);
+  const sent = h.TG.outbox.map((e) => e.text || "").join("\n");
+  const { session, home } = await loginAndHome("01022223333", code6(sent));
+  expect(session.agency.name).toBe("Nora");
+  expect(JSON.stringify(home)).not.toMatch(/:-\d|NaN/);
+});
+
+test("WhatsApp team signup: VERIFY from the same number activates the Team trial and replies to that number only", async () => {
+  const r = await signup({ name: "Omar", agency: "Delta", phone: "01055556666", tier: "team", channel: "whatsapp" });
+  expect(r.status).toBe(200);
+  expect(r.body.verifyUrl).toContain("https://wa.me/201099990000?text=");
+  await waVerify("201055556666", tokenOf(decodeURIComponent(r.body.verifyUrl)));
+  expect(h.WA.outbox.map((e) => e.to)).toEqual(["201055556666"]);
+  const [a] = await h.query("SELECT plan, approval FROM agencies WHERE name = 'Delta'");
+  expect(a).toMatchObject({ plan: "trial_team", approval: "approved" });
+  const { session } = await loginAndHome("01055556666", code6(h.WA.outbox[0].text));
+  expect(session.broker.role).toBe("owner");
+  const again = await signup({ name: "Omar", phone: "+20 105 555 6666", tier: "solo" }, "10.0.0.2");
+  expect(again.status).toBe(409);
+});
+
+test("WhatsApp VERIFY: other number, expired, reused and made-up tokens activate nothing; non-owner chat stays ignored", async () => {
+  const r = await signup({ name: "Sara", phone: "01033334444", tier: "solo", channel: "whatsapp" });
+  const token = tokenOf(decodeURIComponent(r.body.verifyUrl));
+  await waVerify("201288887777", token);
+  expect(await h.query("SELECT 1 FROM agencies WHERE name = 'Sara'")).toEqual([]);
+  await h.query("UPDATE trial_signups SET expires_at = NOW() - INTERVAL '1 minute'");
+  expect((await TrialSignup.verifyWhatsApp(h.pool, token, "201033334444")).error).toBe("expired");
+  await h.query("UPDATE trial_signups SET expires_at = NOW() + INTERVAL '10 minutes'");
+  expect((await TrialSignup.verifyWhatsApp(h.pool, token, "201033334444")).ok).toBe(true);
+  expect((await TrialSignup.verifyWhatsApp(h.pool, token, "201033334444")).error).toBe("invalid");
+  expect((await TrialSignup.verifyWhatsApp(h.pool, "su_" + "a".repeat(32), "201033334444")).error).toBe("invalid");
+  h.WA.reset();
+  process.env.WHATSAPP_OWNER_ONLY = "true"; // the harness turns it off; production default is on
+  resetConfig();
+  await h.app.handleWebhookBody({ entry: [{ changes: [{ value: { messages: [{ id: "x1", from: "201288887777", type: "text", text: { body: "login" } }] } }] }] });
+  expect(h.WA.outbox).toEqual([]);
+  process.env.WHATSAPP_OWNER_ONLY = "false";
+  resetConfig();
+});
+
+test("an existing broker number cannot be signed up", async () => {
+  const [{ phone_normalized: existing }] = await h.query("SELECT phone_normalized FROM brokers LIMIT 1");
+  const r = await signup({ name: "Mallory", phone: existing, tier: "solo", channel: "whatsapp" });
+  expect([409, 422]).toContain(r.status);
+  expect(await h.query("SELECT 1 FROM trial_signups")).toEqual([]);
+});
+
+test("rate limits per IP, phone and global answer 429 with Retry-After; forged X-Forwarded-For prefixes do not help", async () => {
+  for (let i = 0; i < 5; i++) {
+    const r = await signup({ name: "A", phone: `0102000000${i}`, tier: "solo" }, `${100 + i}.1.1.1, 7.7.7.7`);
+    expect(r.status).not.toBe(429);
+  }
+  const blocked = await signup({ name: "A", phone: "01020000009", tier: "solo" }, "200.1.1.1, 7.7.7.7");
+  expect(blocked.status).toBe(429);
+  expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
+  expect((await signup({ name: "A", phone: "01020000009", tier: "solo" }, "8.8.8.8")).status).not.toBe(429);
+
+  for (let i = 0; i < 3; i++) await signup({ name: "B", phone: "01030000000", tier: "solo" }, `9.9.9.${i}`);
+  const phoneBlocked = await signup({ name: "B", phone: "01030000000", tier: "solo" }, "9.9.9.9");
+  expect(phoneBlocked.status).toBe(429);
+  expect(phoneBlocked.headers["retry-after"]).toBeTruthy();
+
+  const saved = TrialSignup.LIMITS.global.limit;
+  TrialSignup.LIMITS.global.limit = 1;
+  try {
+    expect((await signup({ name: "C", phone: "01040000000", tier: "solo" }, "11.1.1.1")).status).toBe(429);
+  } finally {
+    TrialSignup.LIMITS.global.limit = saved;
+  }
+});
+
+test("closed switch gives 403; bad input and unknown referral give 422", async () => {
+  expect((await signup({ name: "A", phone: "01022223333", tier: "solo", referral: "NOPE12" })).status).toBe(422);
+  expect((await signup({ name: "", phone: "01022223333", tier: "solo" })).status).toBe(422);
+  await Signup.setOpen(h.pool, false);
+  const r = await signup({ name: "A", phone: "01022223333", tier: "solo" }, "10.0.0.5");
+  expect(r.status).toBe(403);
+  expect(r.body.error).toBe("closed");
+});
+
+test("web /app/signup form path activates through the Telegram bot; markup in names is escaped", async () => {
+  const agent = request.agent(h.app.app);
+  await agent.get("/app/signup?lang=en");
+  const res = await agent.post("/app/signup?lang=en").type("form").send({ agency: "<b>X</b>", name: "Hana", phone: "01077778888", consent: "1", tier: "solo" });
+  expect(res.status).toBe(200);
+  await h.tgText(9002, `/start ${tokenOf(res.text)}`);
+  await h.tg(9002, contact("+201077778888", 9002));
+  expect(await h.query("SELECT name FROM agencies WHERE name = '<b>X</b>'")).toHaveLength(1);
+  const bad = await agent.post("/app/signup?lang=en").type("form").send({ agency: "<script>1</script>", name: "H", phone: "123", consent: "1" });
+  expect(bad.text).not.toContain("<script>1</script>");
+});
