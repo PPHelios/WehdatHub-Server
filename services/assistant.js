@@ -19,6 +19,7 @@ const ProjectAnswer = require("./projectAnswer");
 const Q = require("../domain/searchQuery");
 const { isManager } = require("../lib/authz");
 const Vis = require("../lib/visibility");
+const Stages = require("../domain/leadStages");
 
 // Limits on what is sent to the model, not on what is searched: every active project is scanned for offers.
 const MAX_PROJECTS = 20;
@@ -68,7 +69,7 @@ async function projectBlocks(pool, broker, question, scopes) {
 async function clientFit(pool, broker, question) {
   const { rows } = await pool.query(
     `SELECT l.id, l.name, (SELECT array_agg(s.filters) FROM saved_searches s WHERE s.lead_id = l.id AND s.agency_id = l.agency_id) AS requests
-       FROM leads l WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND ($2 OR l.assigned_broker_id = $3) AND l.stage NOT IN ('won', 'lost') LIMIT 400`,
+       FROM leads l WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND ($2 OR l.assigned_broker_id = $3) AND l.stage NOT IN ${Stages.CLOSED_SQL} LIMIT 400`,
     [broker.agency_id, isManager(broker), broker.id]
   );
   const lead = A.matchLeads(question, rows).find((l) => (l.requests || []).some(Boolean));
@@ -87,7 +88,7 @@ async function leadBlock(pool, broker, question, scopes) {
     `SELECT l.id, l.ref, l.name, l.stage, l.kind, l.notes, l.next_follow_up_at, l.follow_up_status, l.last_contact_at, l.source, b.name AS broker_name,
             (SELECT array_agg(s.filters) FROM saved_searches s WHERE s.lead_id = l.id AND s.agency_id = l.agency_id) AS requests
        FROM leads l LEFT JOIN brokers b ON b.id = l.assigned_broker_id
-      WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND ($2 OR l.assigned_broker_id = $3) AND l.stage NOT IN ('won', 'lost')
+      WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND ($2 OR l.assigned_broker_id = $3) AND l.stage NOT IN ${Stages.CLOSED_SQL}
       ORDER BY l.last_activity_at DESC LIMIT 400`,
     [broker.agency_id, manager, broker.id]
   );

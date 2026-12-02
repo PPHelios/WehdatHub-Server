@@ -246,7 +246,7 @@ async function stuckLeadsCount(pool, viewer, ids, now) {
   const { rows } = await pool.query(
     `SELECT count(*)::int AS n FROM leads l
       WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.assigned_broker_id = ANY($2::uuid[])
-        AND l.stage NOT IN ('new', 'won', 'lost') AND l.last_activity_at < $3`,
+        AND l.stage <> 'new' AND l.stage NOT IN ${Stages.CLOSED_SQL} AND l.last_activity_at < $3`,
     [viewer.agency_id, ids, new Date(now.getTime() - STUCK_LEAD_DAYS * DAY).toISOString()]
   );
   return rows[0].n;
@@ -360,7 +360,7 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
     evening ? (
       manager
         ? pool.query(
-          `SELECT count(*)::int AS n FROM deals WHERE agency_id = $1 AND status <> 'cancelled' AND closed_at >= $2 AND closed_at < $3`,
+          `SELECT count(*)::int AS n FROM deals WHERE agency_id = $1 AND status IN ('signed', 'paid') AND NOT finance_draft AND closed_at >= $2 AND closed_at < $3`,
           [viewer.agency_id, since, tomorrow]
         )
         : pool.query(
@@ -374,7 +374,7 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
       `SELECT count(*)::int AS n FROM leads l
         WHERE ${Vis.leads("l")} AND l.agency_id = $1
           AND ($2::uuid[] IS NULL OR l.assigned_broker_id = ANY($2::uuid[]))
-          AND l.stage NOT IN ('won', 'lost') AND l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing'
+          AND l.stage NOT IN ${Stages.CLOSED_SQL} AND l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing'
           AND l.next_follow_up_at >= $3 AND l.next_follow_up_at < $4`,
       [viewer.agency_id, sectionIds, tomorrow, Stages.cairoDayAt(now, 2, 0).toISOString()]
     ) : null,
@@ -384,11 +384,12 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
     leadSeries(pool, viewer, scope === "agency" ? null : scope === "team" ? memberIds : [viewer.id], now)
   ]);
   const nextViewing = tasksOf({ ...personal, overdue: [] }).find((task) => task.kind === "viewing" && task.at && new Date(task.at) >= now) || null;
-  const overdue = personal.overdue.length;
-  const calls = personal.calls.length;
   const newLeads = personal.uncontacted;
   // The home tiles are the list counts behind each tap (services/leads.js listLeads), so they match the list.
   const kpi = await homeKpis(pool, viewer, now, window, scope);
+  // A broker's priority cards use the same tab counts as the tiles (HOME_CALL_TABS), so a card's number is its list's.
+  const overdue = scope === "me" ? kpi.overdue : personal.overdue.length;
+  const calls = scope === "me" ? kpi.calls : personal.calls.length;
   const waitingOver1h = sla.waitingOver1h;
   const tomorrowViewings = nextDay?.rows[0].n;
   const intake = summarizeIntake(intakeChannels);
@@ -466,11 +467,11 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
   };
 }
 
-/** Time-series buckets of newly created leads (today = 6x4h, week = 7 days, month = 4 weeks) for the Home chart. */
+/** Time-series buckets of newly created leads (today = 6x4h, week = 7 days, month = 4 weeks from 1st of month) for the Home chart. */
 async function leadSeries(pool, viewer, scopeBrokerIds, now) {
   const todayStart = new Date(Stages.cairoDayAt(now, 0, 0));
   const weekStart = new Date(Stages.cairoDayAt(now, -6, 0));
-  const monthStart = new Date(Stages.cairoDayAt(now, -27, 0));
+  const monthStart = Stages.cairoMonthStart(now);
   const scopeSql = scopeBrokerIds ? " AND l.assigned_broker_id = ANY($6::uuid[])" : "";
   // Counts per bucket are grouped in SQL: only the bucket counts come back, never every lead row.
   const bucketCounts = async (from, widthSec, buckets) => {

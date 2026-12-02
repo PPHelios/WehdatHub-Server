@@ -2,6 +2,7 @@
 
 const Authz = require("../lib/authz");
 const Vis = require("../lib/visibility");
+const Stages = require("../domain/leadStages");
 const { allows } = require("../domain/segments");
 const { isId } = require("../lib/dealScope");
 const { MAX_RANGE_DAYS, DAY_MS } = require("../domain/assistantRouter");
@@ -41,7 +42,7 @@ const SOURCES = {
   },
   open: {
     from: "leads l", agency: "l.agency_id", broker: "l.assigned_broker_id",
-    where: "l.stage NOT IN ('won', 'lost')",
+    where: `l.stage NOT IN ${Stages.CLOSED_SQL}`,
     columns: "l.id, l.ref, l.name, l.created_at AS at", order: "at DESC, id DESC"
   },
   followed_up: {
@@ -77,7 +78,7 @@ async function totals(pool, actor, filter) {
     : filter.kind === "followed_up"
       ? "count(*)::int AS n, count(DISTINCT l.id)::int AS clients"
       : filter.kind === "assigned"
-        ? "count(*)::int AS total, count(*) FILTER (WHERE l.stage NOT IN ('won', 'lost'))::int AS open"
+        ? `count(*)::int AS total, count(*) FILTER (WHERE l.stage NOT IN ${Stages.CLOSED_SQL})::int AS open`
         : "count(*)::int AS n";
   return (await pool.query(`SELECT ${columns} ${from}`, params)).rows[0];
 }

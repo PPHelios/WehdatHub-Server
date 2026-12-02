@@ -950,7 +950,8 @@ CREATE TABLE IF NOT EXISTS public.leads (
   follow_up_reminded_steps integer[] DEFAULT '{}'::integer[] NOT NULL,
   sla_warning_sent_at timestamp with time zone,
   post_viewing_nudged_at timestamp with time zone,
-  link_silence_nudged_at timestamp with time zone
+  link_silence_nudged_at timestamp with time zone,
+  last_call_outcome text
 );
 
 CREATE TABLE IF NOT EXISTS public.lead_events (
@@ -2642,6 +2643,7 @@ ALTER TABLE leads ADD CONSTRAINT leads_follow_up_kind_check CHECK ((follow_up_ki
 ALTER TABLE leads ADD CONSTRAINT leads_follow_up_status_check CHECK ((follow_up_status = ANY (ARRAY['open'::text, 'done'::text])));
 ALTER TABLE leads ADD CONSTRAINT leads_kind_check CHECK ((kind = ANY (ARRAY['buyer'::text, 'tenant'::text, 'seller'::text, 'landlord'::text])));
 ALTER TABLE leads ADD CONSTRAINT leads_lang_check CHECK ((lang = ANY (ARRAY['ar'::text, 'en'::text])));
+ALTER TABLE leads ADD CONSTRAINT leads_last_call_outcome_check CHECK (((last_call_outcome IS NULL) OR (last_call_outcome = ANY (ARRAY['answered'::text, 'no_answer'::text]))));
 ALTER TABLE leads ADD CONSTRAINT leads_lawful_basis_check CHECK ((lawful_basis = ANY (ARRAY['client_request'::text, 'consent'::text, 'existing_client'::text])));
 ALTER TABLE leads ADD CONSTRAINT leads_name_check CHECK (((name IS NULL) OR (length(name) <= 120)));
 ALTER TABLE leads ADD CONSTRAINT leads_notes_check CHECK (((notes IS NULL) OR (length(notes) <= 4000)));
@@ -2649,7 +2651,7 @@ ALTER TABLE leads ADD CONSTRAINT leads_phone_e164_check CHECK ((phone_e164 ~ '^\
 ALTER TABLE leads ADD CONSTRAINT leads_phones_check CHECK (((cardinality(phones) >= 1) AND (cardinality(phones) <= 3)));
 ALTER TABLE leads ADD CONSTRAINT leads_ref_check CHECK ((ref > 0));
 ALTER TABLE leads ADD CONSTRAINT leads_source_check CHECK (((source IS NULL) OR (length(source) <= 60)));
-ALTER TABLE leads ADD CONSTRAINT leads_stage_check CHECK ((stage = ANY (ARRAY['new'::text, 'contacted'::text, 'interested'::text, 'viewing'::text, 'negotiation'::text, 'won'::text, 'lost'::text])));
+ALTER TABLE leads ADD CONSTRAINT leads_stage_check CHECK ((stage = ANY (ARRAY['new'::text, 'contacted'::text, 'interested'::text, 'viewing'::text, 'negotiation'::text, 'reservation'::text, 'won'::text, 'lost'::text, 'future_opportunity'::text, 'junk'::text])));
 ALTER TABLE leases ADD CONSTRAINT leases_done_kind_check CHECK ((done_kind = ANY (ARRAY['renewed'::text, 'leaving'::text, 'relist'::text])));
 ALTER TABLE leases ADD CONSTRAINT leases_increase_pct_check CHECK (((increase_pct IS NULL) OR ((increase_pct >= (0)::numeric) AND (increase_pct <= (100)::numeric))));
 ALTER TABLE leases ADD CONSTRAINT leases_months_check CHECK (((months >= 1) AND (months <= 120)));
@@ -3085,6 +3087,8 @@ CREATE INDEX idx_lead_matches_lead ON public.lead_matches USING btree (lead_id, 
 CREATE INDEX idx_lead_matches_listing ON public.lead_matches USING btree (agency_id, listing_id);
 CREATE UNIQUE INDEX lead_requests_one_open ON public.lead_requests USING btree (lead_id, broker_id) WHERE (handled_at IS NULL);
 CREATE INDEX lead_requests_open ON public.lead_requests USING btree (agency_id, to_role, created_at) WHERE (handled_at IS NULL);
+CREATE INDEX idx_leads_agency_created ON public.leads USING btree (agency_id, created_at);
+CREATE INDEX idx_leads_agency_stage ON public.leads USING btree (agency_id, stage);
 CREATE INDEX idx_leads_assigned ON public.leads USING btree (agency_id, assigned_broker_id, last_activity_at DESC);
 CREATE INDEX idx_leads_follow_up ON public.leads USING btree (next_follow_up_at) WHERE (follow_up_status = 'open'::text);
 CREATE INDEX idx_leads_phones ON public.leads USING gin (phones);

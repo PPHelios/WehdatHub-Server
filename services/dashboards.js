@@ -76,9 +76,9 @@ async function brokerActivity(pool, agencyId, { since, until = new Date() }) {
   const { rows: openRows } = await pool.query(
     `SELECT assigned_broker_id AS broker_id,
             count(*)::int AS open,
-            count(*) FILTER (WHERE stage NOT IN ('new', 'won', 'lost') AND follow_up_status IS DISTINCT FROM 'open')::int AS no_next_step,
+            count(*) FILTER (WHERE stage NOT IN ${Stages.CLOSED_SQL} AND follow_up_status IS DISTINCT FROM 'open')::int AS no_next_step,
             count(*) FILTER (WHERE stage <> 'new' AND coalesce(last_activity_at, updated_at, created_at) < $2)::int AS stale_open
-       FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND stage NOT IN ('won', 'lost') GROUP BY 1`,
+       FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND stage NOT IN ${Stages.CLOSED_SQL} GROUP BY 1`,
     [agencyId, staleCut]
   );
   for (const r of openRows) {
@@ -238,10 +238,10 @@ async function agencyDashboard(pool, manager, { days = 30, from = null, to = nul
   const ua = [agencyId, now.toISOString(), new Date(now.getTime() - 3600 * 1000).toISOString()];
   const uScope = ids ? ` AND assigned_broker_id = ANY($${ua.push(ids)}::uuid[])` : "";
   const { rows: un } = await pool.query(
-    `SELECT count(*) FILTER (WHERE assigned_broker_id IS NULL AND stage NOT IN ('won', 'lost'))::int AS unassigned,
+    `SELECT count(*) FILTER (WHERE assigned_broker_id IS NULL AND stage NOT IN ${Stages.CLOSED_SQL})::int AS unassigned,
             count(*) FILTER (WHERE stage = 'new' AND last_contact_at IS NULL${uScope})::int AS uncontacted,
             count(*) FILTER (WHERE assigned_broker_id IS NOT NULL AND stage = 'new' AND last_contact_at IS NULL AND created_at < $3${uScope})::int AS "waitingOver1h",
-            count(*) FILTER (WHERE follow_up_status = 'open' AND next_follow_up_at < $2${uScope})::int AS overdue
+            count(*) FILTER (WHERE stage NOT IN ${Stages.CLOSED_SQL} AND follow_up_status = 'open' AND next_follow_up_at < $2${uScope})::int AS overdue
        FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1`,
     ua
   );

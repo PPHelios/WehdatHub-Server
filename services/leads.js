@@ -32,7 +32,7 @@ const FROM_LEADS = "FROM leads l LEFT JOIN brokers a ON a.id = l.assigned_broker
 const FOLLOW_UP_FIELDS = ["next_follow_up_at", "follow_up_kind", "follow_up_listing_id", "follow_up_note", "follow_up_status", "follow_up_reminded_at"];
 const REVERSIBLE = {
   stage: ["stage", "lost_reason"],
-  contacted: ["stage", "last_contact_at", "response_due_at"],
+  contacted: ["stage", "last_contact_at", "response_due_at", "last_call_outcome"],
   follow_up_set: FOLLOW_UP_FIELDS,
   follow_up_done: FOLLOW_UP_FIELDS,
   note: [],
@@ -701,17 +701,26 @@ async function flagCount(pool, actor) {
  * The broker talked to the client: a new lead moves to contacted and its response deadline ends. The first contact by
  * the broker someone gave the lead to records how many minutes it took (speed-to-lead, R3).
  */
-function contactChange(lead, actor, now) {
+function contactChange(lead, actor, now, outcome = null) {
   const data = { from: lead.stage };
   if (!lead.last_contact_at && lead.assigned_at && lead.assigned_broker_id === actor.id && lead.created_by_broker_id !== actor.id) {
     data.response_min = Rules.minutesBetween(lead.assigned_at, now);
   }
-  return { fields: { last_contact_at: now.toISOString(), stage: Stages.stageAfterContact(lead.stage), response_due_at: null }, data };
+  const fields = { last_contact_at: now.toISOString(), stage: Stages.stageAfterContact(lead.stage), response_due_at: null };
+  // Any contact clears a stale no_answer; an explicit outcome (answered, no_answer) is kept as given.
+  if (outcome) {
+    fields.last_call_outcome = outcome;
+    data.outcome = outcome;
+  } else if (lead.last_call_outcome === "no_answer") fields.last_call_outcome = "answered";
+  return { fields, data };
 }
 
 /** The broker talked to the client: a new lead moves to contacted. */
-async function markContacted(pool, actor, key, { version = null, now = new Date() } = {}) {
-  return mutate(pool, actor, key, { kind: "contacted", version, now }, (lead) => contactChange(lead, actor, now));
+async function markContacted(pool, actor, key, { outcome = null, version = null, now = new Date() } = {}) {
+  const validOutcome = outcome && Stages.CALL_OUTCOMES.includes(outcome) ? outcome : null;
+  return mutate(pool, actor, key, { kind: "contacted", version, now }, (lead) => {
+    return contactChange(lead, actor, now, validOutcome);
+  });
 }
 
 /** Q5: one open follow-up per lead (a new one replaces it). A viewing may carry a unit of the agency. */
@@ -898,7 +907,7 @@ function tabWhere(f, now, where, add) {
     const viewingAt = `COALESCE(
       (SELECT min(v.starts_at) FROM viewings v WHERE v.agency_id = l.agency_id AND v.lead_id = l.id
         AND v.status IN ('proposed', 'confirmed', 'reschedule')),
-      CASE WHEN l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing' AND l.stage NOT IN ('won', 'lost')
+      CASE WHEN l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing' AND l.stage NOT IN ${Stages.CLOSED_SQL}
         THEN l.next_follow_up_at END)`;
     if (f.viewingTab === "today") {
       add(viewingAt + " >= ?", now.toISOString(), where);
@@ -907,26 +916,30 @@ function tabWhere(f, now, where, add) {
   }
   if (f.callsOnly) where.push("COALESCE(l.follow_up_kind, 'call') = 'call'");
   if (f.stage && Stages.STAGES.includes(f.stage)) add("l.stage = ?", f.stage, where);
-  if (f.noNextStep) where.push("l.follow_up_status IS DISTINCT FROM 'open' AND l.stage NOT IN ('won', 'lost')");
+  if (f.noNextStep) where.push(`l.follow_up_status IS DISTINCT FROM 'open' AND l.stage NOT IN ${Stages.CLOSED_SQL}`);
+  if (f.rotation) where.push("l.response_due_at IS NOT NULL AND l.last_contact_at IS NULL AND l.stage = 'new'");
+  if (f.afterViewing) add("l.stage = 'viewing' AND l.follow_up_status = 'open' AND l.next_follow_up_at IS NOT NULL AND l.next_follow_up_at < ?", now.toISOString(), where);
+  if (f.noAnswer) where.push(`l.last_call_outcome = 'no_answer' AND l.stage NOT IN ${Stages.CLOSED_SQL}`);
   // windowFrom (a home window) moves the lower bound of the follow-up tabs: due from that day on.
   if (f.overdue) {
-    add("l.follow_up_status = 'open' AND l.next_follow_up_at < ?", now.toISOString(), where);
+    add(`l.stage NOT IN ${Stages.CLOSED_SQL} AND l.follow_up_status = 'open' AND l.next_follow_up_at < ?`, now.toISOString(), where);
     if (f.windowFrom && !f.callsOnly) add("l.next_follow_up_at >= ?", f.windowFrom, where);
   }
   // upcoming: open follow-ups still ahead of now (any day). The late tab is the past part, so the two never overlap.
-  if (f.upcoming) add("l.follow_up_status = 'open' AND l.next_follow_up_at >= ?", now.toISOString(), where);
+  if (f.upcoming) add(`l.stage NOT IN ${Stages.CLOSED_SQL} AND l.follow_up_status = 'open' AND l.next_follow_up_at >= ?`, now.toISOString(), where);
   if (f.dueToday) {
-    add("l.follow_up_status = 'open' AND l.next_follow_up_at >= ?", (!f.callsOnly && f.windowFrom) || Stages.cairoDayAt(now, 0, 0).toISOString(), where);
+    add(`l.stage NOT IN ${Stages.CLOSED_SQL} AND l.follow_up_status = 'open' AND l.next_follow_up_at >= ?`, (!f.callsOnly && f.windowFrom) || Stages.cairoDayAt(now, 0, 0).toISOString(), where);
     add("l.next_follow_up_at < ?", Stages.cairoDayAt(now, 1, 0).toISOString(), where);
   }
 }
 
 /**
- * The home window (today, week = last 7 Cairo days, month = last 28) as one list filter, windowFrom: for the uncontacted
- * queue it is when the lead was created, for the follow-up tabs when the follow-up is due. Unknown window → no window.
+ * The home window (today, week = last 7 Cairo days, month = current Cairo calendar month) as one list filter, windowFrom:
+ * for the uncontacted queue it is when the lead was created, for the follow-up tabs when the follow-up is due. Unknown window → no window.
  */
-const WINDOW_BACK_DAYS = { today: 0, week: 6, month: 27 };
+const WINDOW_BACK_DAYS = { today: 0, week: 6 };
 function windowFilter(window, now = new Date()) {
+  if (window === "month") return { windowFrom: Stages.cairoMonthStart(now).toISOString() };
   if (!Object.hasOwn(WINDOW_BACK_DAYS, window)) return {};
   return { windowFrom: new Date(Stages.cairoDayAt(now, -WINDOW_BACK_DAYS[window], 0)).toISOString() };
 }
@@ -937,7 +950,7 @@ function searchWhere(f, where, add, now, slaOn = false) {
   if (f.created?.since) add("l.created_at >= ?", f.created.since.toISOString());
   if (f.created?.until) add("l.created_at < ?", f.created.until.toISOString());
   if (f.windowFrom && f.queue === "uncontacted") add("l.created_at >= ?", f.windowFrom);
-  if (f.queue === "unassigned") where.push("l.assigned_broker_id IS NULL AND l.stage NOT IN ('won', 'lost')");
+  if (f.queue === "unassigned") where.push(`l.assigned_broker_id IS NULL AND l.stage NOT IN ${Stages.CLOSED_SQL}`);
   if (f.queue === "uncontacted") where.push("l.stage = 'new' AND l.last_contact_at IS NULL");
   if (f.queue === "delayed-first-contact") {
     add("l.assigned_broker_id IS NOT NULL AND l.stage = 'new' AND l.last_contact_at IS NULL AND l.created_at < ?", new Date(now.getTime() - 86_400_000).toISOString());
@@ -966,7 +979,7 @@ function searchWhere(f, where, add, now, slaOn = false) {
     }
   }
   if (f.queue === "opened-no-followup") {
-    where.push("l.stage NOT IN ('won', 'lost') AND l.follow_up_status IS DISTINCT FROM 'open'");
+    where.push(`l.stage NOT IN ${Stages.CLOSED_SQL} AND l.follow_up_status IS DISTINCT FROM 'open'`);
     add(
       `EXISTS (SELECT 1 FROM share_links s JOIN listings u ON u.id = s.listing_id AND u.agency_id = s.agency_id
                 WHERE s.lead_id = l.id AND s.agency_id = l.agency_id AND ${Vis.units("u")}

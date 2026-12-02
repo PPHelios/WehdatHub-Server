@@ -447,6 +447,8 @@
     "domain/leadStages.js": {
       "STAGES": "Array",
       "CLOSED": "Array",
+      "CLOSED_SQL": "String",
+      "CALL_OUTCOMES": "Array",
       "KINDS": "Array",
       "WANTS_UNIT": "Array",
       "LAWFUL_BASES": "Array",
@@ -464,7 +466,8 @@
       "fromCairoLocal": ["text"],
       "toCairoLocal": ["at"],
       "nextHourLocal": ["now"],
-      "cairoDay": ["now"]
+      "cairoDay": ["now"],
+      "cairoMonthStart": ["now"]
     },
     "domain/leadUpdate.js": {
       "looksLikeUpdate": ["text"],

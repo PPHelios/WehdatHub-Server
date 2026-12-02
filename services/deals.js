@@ -479,13 +479,16 @@ async function resaleCommissions(pool, actor, { brokerId = null, teamLeadId = nu
 
 /** Per Cairo month (cancelled deals left out): managers get the agency's totals, a broker their own share. */
 async function monthlyTotals(pool, actor, { months = 6, now = new Date() } = {}) {
-  const since = Stages.cairoDayAt(new Date(now.getTime() - (months - 1) * 31 * 24 * 3600 * 1000), 0, 0);
+  // The first day of the Cairo month, (months - 1) months back.
+  const [y, m] = Stages.cairoDay(now).split("-").map(Number);
+  const since = Stages.fromCairoLocal(`${new Date(Date.UTC(y, m - months, 1)).toISOString().slice(0, 7)}-01T00:00`);
   const month = "to_char(d.closed_at AT TIME ZONE 'Africa/Cairo', 'YYYY-MM')";
   if (Authz.isManager(actor)) {
     const { rows } = await pool.query(
       `SELECT ${month} AS month, count(*)::int AS deals, sum(d.price)::bigint AS volume, sum(d.commission_total)::bigint AS commission,
               sum(d.external_share)::bigint AS external, sum(d.commission_total - d.external_share)::bigint AS agency
-         FROM deals d WHERE d.agency_id = $1 AND d.status <> 'cancelled' AND d.closed_at >= $2 GROUP BY 1 ORDER BY 1 DESC`,
+         FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
+        WHERE ${Vis.leads("l")} AND d.agency_id = $1 AND d.status <> 'cancelled' AND NOT d.finance_draft AND d.closed_at >= $2 GROUP BY 1 ORDER BY 1 DESC`,
       [actor.agency_id, since.toISOString()]
     );
     return rows.map((r) => ({ ...r, volume: Number(r.volume), commission: Number(r.commission), external: Number(r.external), agency: Number(r.agency) }));
@@ -493,7 +496,8 @@ async function monthlyTotals(pool, actor, { months = 6, now = new Date() } = {})
   const { rows } = await pool.query(
     `SELECT ${month} AS month, count(*)::int AS deals, sum(s.amount)::bigint AS mine
        FROM deals d JOIN deal_splits s ON s.deal_id = d.id AND s.broker_id = $2
-      WHERE d.agency_id = $1 AND d.status <> 'cancelled' AND d.closed_at >= $3 GROUP BY 1 ORDER BY 1 DESC`,
+       LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
+      WHERE ${Vis.leads("l")} AND d.agency_id = $1 AND d.status <> 'cancelled' AND NOT d.finance_draft AND d.closed_at >= $3 GROUP BY 1 ORDER BY 1 DESC`,
     [actor.agency_id, actor.id, since.toISOString()]
   );
   return rows.map((r) => ({ ...r, mine: Number(r.mine) }));

@@ -48,6 +48,7 @@ async function teamBoard(pool, broker) {
   const manager = isManager(broker);
   if (!manager && String(broker?.role || "").toLowerCase() !== "team_lead") return null;
   const Vis = require("../lib/visibility");
+  const Stages = require("../domain/leadStages");
   const members = (
     await pool.query(
       `SELECT id, name, role, away_until, team_lead_id, avatar_path FROM brokers
@@ -61,7 +62,7 @@ async function teamBoard(pool, broker) {
     (
       await pool.query(
         `SELECT l.assigned_broker_id AS id,
-                count(*) FILTER (WHERE l.stage NOT IN ('won', 'lost'))::int AS open,
+                count(*) FILTER (WHERE l.stage NOT IN ${Stages.CLOSED_SQL})::int AS open,
                 count(*) FILTER (WHERE l.follow_up_status = 'open' AND l.next_follow_up_at < now())::int AS overdue,
                 count(*) FILTER (WHERE l.follow_up_status = 'open' AND l.next_follow_up_at >= now() AND l.next_follow_up_at < now() + interval '1 day')::int AS soon
            FROM leads l WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.assigned_broker_id = ANY($2::uuid[]) GROUP BY l.assigned_broker_id`,

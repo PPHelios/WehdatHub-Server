@@ -6,7 +6,7 @@ const Card = require("../../domain/leadCard");
 const Authz = require("../../lib/authz");
 
 test("stages: any stage is allowed; lost needs a reason", () => {
-  expect(Stages.STAGES).toEqual(["new", "contacted", "interested", "viewing", "negotiation", "won", "lost"]);
+  expect(Stages.STAGES).toEqual(["new", "contacted", "interested", "viewing", "negotiation", "reservation", "won", "lost", "future_opportunity", "junk"]);
   for (const s of Stages.STAGES.filter((x) => x !== "lost")) expect(Stages.stageError(s)).toBeNull();
   expect(Stages.stageError("lost")).toBe("lost_reason_required");
   expect(Stages.stageError("lost", "  ")).toBe("lost_reason_required");
@@ -168,4 +168,13 @@ test("request summary in both languages", () => {
   const f = { listing_type: "sale", property_types: ["villa"], places: [{ kind: "area", key: "new_cairo" }], price_max: 9000000, bedrooms_min: 3, bedrooms_max: 3 };
   expect(Card.requestSummary(f, "en")).toBe("Villa · sale · New Cairo · up to 9M EGP · 3 bedrooms");
   expect(Card.requestSummary(f, "ar")).toContain("التجمع الخامس");
+});
+
+test("cairoMonthStart and Leads.windowFilter('month') use the 1st of the Cairo calendar month", () => {
+  const Leads = require("../../services/leads");
+  const dec10 = new Date("2026-12-10T10:00:00+02:00");
+  expect(Stages.cairoMonthStart(dec10).toISOString()).toBe("2026-11-30T22:00:00.000Z");
+  expect(Leads.windowFilter("month", dec10)).toEqual({ windowFrom: "2026-11-30T22:00:00.000Z" });
+  const dstEnd = new Date("2026-04-30T23:00:00+03:00");
+  expect(Stages.cairoMonthStart(dstEnd).toISOString()).toBe("2026-03-31T22:00:00.000Z");
 });

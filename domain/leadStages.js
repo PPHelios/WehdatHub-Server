@@ -1,17 +1,23 @@
 // domain/leadStages.js — The lead pipeline (Q4): stages, kinds, lawful bases and their rules (pure)
 "use strict";
 
-const STAGES = ["new", "contacted", "interested", "viewing", "negotiation", "won", "lost"];
+const STAGES = ["new", "contacted", "interested", "viewing", "negotiation", "reservation", "won", "lost", "future_opportunity", "junk"];
 const STAGE_LABELS = {
   new: ["🆕 جديد", "🆕 New"],
   contacted: ["📞 اتكلمنا", "📞 Contacted"],
   interested: ["👍 مهتم", "👍 Interested"],
   viewing: ["🏠 معاينة", "🏠 Viewing"],
   negotiation: ["🤝 تفاوض", "🤝 Negotiation"],
+  reservation: ["🏷️ حجز / EOI", "🏷️ Reservation"],
   won: ["✅ اتقفلت", "✅ Won"],
-  lost: ["❌ ما تمّتش", "❌ Lost"]
+  lost: ["❌ ما تمّتش", "❌ Lost"],
+  future_opportunity: ["🌱 فرصة مستقبلية", "🌱 Future opportunity"],
+  junk: ["🗑️ سبام / غير صالح", "🗑️ Junk"]
 };
-const CLOSED = ["won", "lost"];
+const CLOSED = ["won", "lost", "junk"];
+/** SQL list of closed stages, e.g. `stage NOT IN ${CLOSED_SQL}`: the one definition of an open lead. */
+const CLOSED_SQL = `(${CLOSED.map((x) => `'${x}'`).join(", ")})`;
+const CALL_OUTCOMES = ["answered", "no_answer"];
 
 const KINDS = ["buyer", "tenant", "seller", "landlord"];
 const KIND_LABELS = {
@@ -112,6 +118,9 @@ function nextHourLocal(now = new Date()) {
 /** F9: today in Cairo as "YYYY-MM-DD". */
 const cairoDay = (now = new Date()) => toCairoLocal(now).slice(0, 10);
 
+/** First instant of the Cairo calendar month containing `now`. */
+const cairoMonthStart = (now = new Date()) => fromCairoLocal(`${cairoDay(now).slice(0, 7)}-01T00:00`);
+
 /** An instant → "2026-11-02T15:00" in Cairo time (for datetime-local inputs). */
 function toCairoLocal(at) {
   if (!at) return "";
@@ -125,6 +134,8 @@ const stageAfterContact = (stage) => (stage === "new" ? "contacted" : stage);
 module.exports = {
   STAGES,
   CLOSED,
+  CLOSED_SQL,
+  CALL_OUTCOMES,
   KINDS,
   WANTS_UNIT,
   LAWFUL_BASES,
@@ -142,5 +153,6 @@ module.exports = {
   fromCairoLocal,
   toCairoLocal,
   nextHourLocal,
-  cairoDay
+  cairoDay,
+  cairoMonthStart
 };

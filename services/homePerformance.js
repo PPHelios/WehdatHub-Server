@@ -8,7 +8,7 @@ const tabs = Object.fromEntries(Stages.STAGES.map((stage) => [stage, { stage }])
 async function leadStages(pool, actor, { created = null, now = new Date() } = {}) {
   const counts = await Leads.countTabs(pool, actor, { created }, tabs, { now });
   return Object.entries(counts)
-    .filter(([stage]) => created || (stage !== "won" && stage !== "lost"))
+    .filter(([stage]) => created || (!Stages.isClosed(stage)))
     .map(([stage, count]) => ({ stage, count }));
 }
 

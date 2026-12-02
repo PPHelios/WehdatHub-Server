@@ -79,6 +79,9 @@ const STAGE_WORDS = [
   ["interested", /(interested|مهتم)/],
   ["viewing", /(viewing|معاينه)/],
   ["negotiation", /(negotiation|negotiating|تفاوض)/],
+  ["reservation", /(reservation|reserved|eoi|حجز)/],
+  ["future_opportunity", /(future|فرصه مستقبليه|مستقبلي)/],
+  ["junk", /(junk|spam|سبام|غير صالح|مش صالح)/],
   ["won", /(won|closed won|deal|اتقفلت|تم البيع|صفقه)/],
   ["lost", /(lost|closed lost|ضاعت|مش مهتم|ملغي)/],
   ["new", /(new|جديد)/]

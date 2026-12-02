@@ -33,6 +33,13 @@ function dealForViewer(deal, broker) {
 }
 
 function register(api, { pool }) {
+  // A broker keeps their own share only: the whole-deal commission totals belong to managers (as in dealForViewer).
+  const summaryForViewer = (d, broker) => {
+    if (Authz.isManager(broker)) return d;
+    const { commissionTotal: _total, ...head } = d;
+    const strip = ({ commissionTotal: _c, ...row }) => row;
+    return { ...head, byMarket: d.byMarket.map(strip), byArea: d.byArea.map(strip) };
+  };
   const managers = (req, res, next) => (Authz.isManager(req.session.broker) ? next() : res.status(403).json({ error: "forbidden" }));
 
   api.get("/deals/finance-defaults", async (req, res) => res.json(await Money.financeDefaults(pool, req.session.broker)));
@@ -103,7 +110,7 @@ function register(api, { pool }) {
         ({ id, ref, unit_code, status, market, deal_type, closed_at, allowed: [] })),
       more: list.more, totals: [], statuses: Deals.STATUSES
     });
-    return res.json({ items: list.rows.map((r) => ({ ...dealForViewer(r, b), allowed: Deals.allowedStatuses(b, r.status) })), more: list.more, totals, summary: list.summary, ...(dealSummary ? { dealSummary } : {}), statuses: Deals.STATUSES });
+    return res.json({ items: list.rows.map((r) => ({ ...dealForViewer(r, b), allowed: Deals.allowedStatuses(b, r.status) })), more: list.more, totals, summary: list.summary, ...(dealSummary ? { dealSummary: summaryForViewer(dealSummary, b) } : {}), statuses: Deals.STATUSES });
   });
 
   api.get("/deals/:ref", async (req, res) => {

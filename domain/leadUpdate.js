@@ -82,7 +82,7 @@ Today in Cairo is ${today.weekday} ${today.date}, ${today.time}.${focusName ? ` 
 {
   "lead_name": "the client's name as said, else null",
   "contacted": true if the broker talked to or met the client (a call that wasn't answered is false),
-  "stage": null or one of "contacted", "interested", "viewing", "negotiation", "won", "lost",
+  "stage": null or one of "contacted", "interested", "viewing", "negotiation", "reservation", "won", "lost", "future_opportunity",
   "lost_reason": "why the client was lost, short, else null",
   "follow_up": null or {
     "date": "YYYY-MM-DD in Cairo (resolve بكرة, بعد بكرة, الجمعة, الجمعة الجاية, الأسبوع الجاي, next Sunday from today)",
@@ -97,6 +97,7 @@ Today in Cairo is ${today.weekday} ${today.date}, ${today.time}.${focusName ? ` 
 RULES:
 - "عايز يعاين" / "هيعاين" → stage "viewing" and a viewing follow-up when a day is said.
 - "مش مهتم" / "اشترى من مكان تاني" → stage "lost" with the reason. "اتقفلت" / "اشترى مننا" → "won".
+- "حجز" / "دفع عربون" / "EOI" / "reservation" → "reservation". "فرصة مستقبلية" / "هيرجع بعدين" / "maybe later" → "future_opportunity".
 - "مردش" / "no answer" → contacted false; a "call again" day is a call follow-up.
 - A weekday, with or without "الجاية" / "next", is the first such day after today; "اللي بعد الجاية" adds a week. A time of 1 to 7 with no "الصبح" is in the afternoon or evening.
 - "محتاج المدير يكلمه" / "I need my manager on this" → needs_manager true and the note says what is needed.
@@ -108,7 +109,7 @@ const str = (v, max) => {
   const s = typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
   return s && !/^(null|none|unknown|غير معروف)$/i.test(s) ? s.slice(0, max) : null;
 };
-const UPDATE_STAGES = ["contacted", "interested", "viewing", "negotiation", "won", "lost"];
+const UPDATE_STAGES = ["contacted", "interested", "viewing", "negotiation", "reservation", "won", "lost", "future_opportunity"];
 
 /** The AI's answer → { leadName, contacted, stage, lostReason, followUp: { date, time, kind, unitCode } | null, note }. */
 function normalizeUpdate(raw) {

@@ -131,7 +131,7 @@ async function sweep(pool, { now = new Date(), watermark = {}, dailyCap = DAILY_
     const { rows: requests } = await pool.query(
       `SELECT s.id, s.filters, s.broker_id, l.id AS lead_id, l.ref, l.name, l.phone_e164, l.assigned_broker_id, l.stage, l.last_contact_at, l.created_at AS lead_created_at
          FROM saved_searches s JOIN leads l ON l.id = s.lead_id AND l.agency_id = s.agency_id
-        WHERE ${Vis.leads("l")} AND s.agency_id = $1 AND s.alerts_enabled AND l.stage NOT IN ('won', 'lost')`,
+        WHERE ${Vis.leads("l")} AND s.agency_id = $1 AND s.alerts_enabled AND l.stage NOT IN ${Stages.CLOSED_SQL}`,
       [agencyId]
     );
     counts.requests += requests.length;

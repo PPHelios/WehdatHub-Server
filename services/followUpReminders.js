@@ -15,6 +15,7 @@ const Describe = require("../domain/describe");
 const Rules = require("../domain/leadRules");
 const { withTransaction } = require("../lib/db");
 const Vis = require("../lib/visibility");
+const Stages = require("../domain/leadStages");
 
 const BATCH = 200;
 const LINES = 5;
@@ -134,7 +135,7 @@ async function remindDue(pool, { now = new Date(), limit = BATCH } = {}) {
       `SELECT leads.*, b.notify_prefs AS broker_prefs FROM leads
          JOIN brokers b ON b.id = leads.assigned_broker_id
         WHERE ${Vis.leads("leads")} AND leads.follow_up_status = 'open' AND leads.next_follow_up_at <= $1
-          AND leads.assigned_broker_id IS NOT NULL AND leads.stage NOT IN ('won', 'lost')
+          AND leads.assigned_broker_id IS NOT NULL AND leads.stage NOT IN ${Stages.CLOSED_SQL}
         ORDER BY leads.next_follow_up_at, leads.id LIMIT $2 FOR UPDATE OF leads SKIP LOCKED`,
       [new Date(now.getTime() + LOOK_AHEAD_MIN * 60000).toISOString(), limit]
     );
@@ -313,7 +314,7 @@ async function nudgePostViewing(pool, { now = new Date(), limit = BATCH } = {}) 
           AND follow_up_status = 'open'
           AND follow_up_kind = 'viewing'
           AND assigned_broker_id IS NOT NULL
-          AND stage NOT IN ('won', 'lost')
+          AND stage NOT IN ${Stages.CLOSED_SQL}
           AND post_viewing_nudged_at IS NULL
           AND next_follow_up_at <= $1
           AND next_follow_up_at > $2
@@ -380,7 +381,7 @@ async function nudgeLinkSilence(pool, { now = new Date(), limit = BATCH } = {}) 
          ) so ON so.opened_at IS NOT NULL
         WHERE ${Vis.leads("l")}
           AND l.assigned_broker_id IS NOT NULL
-          AND l.stage NOT IN ('won', 'lost')
+          AND l.stage NOT IN ${Stages.CLOSED_SQL}
           AND (l.link_silence_nudged_at IS NULL OR l.link_silence_nudged_at < so.opened_at)
           AND (l.last_activity_at IS NULL OR l.last_activity_at < so.opened_at)
           AND (l.hot_at IS NULL OR l.hot_at < $3)

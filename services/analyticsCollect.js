@@ -107,7 +107,7 @@ async function runFunnel(pool, month) {
   const from = `($1::date)::timestamp AT TIME ZONE 'Africa/Cairo'`;
   const to = `($2::date)::timestamp AT TIME ZONE 'Africa/Cairo'`;
   const leads = await pool.query(
-    `SELECT l.agency_id, (l.last_contact_at IS NOT NULL OR l.stage <> 'new') AS contacted, (l.stage IN ('viewing', 'negotiation', 'won')) AS viewed,
+    `SELECT l.agency_id, ((l.last_contact_at IS NOT NULL OR l.stage <> 'new') AND l.stage <> 'junk') AS contacted, (l.stage IN ('viewing', 'negotiation', 'reservation', 'won')) AS viewed,
             (l.stage = 'lost') AS lost, l.source, l.lost_reason,
             (SELECT EXTRACT(EPOCH FROM (min(e.created_at) - l.created_at)) / 60 FROM lead_events e WHERE e.lead_id = l.id AND e.kind = 'contacted' AND e.undone_at IS NULL) AS response_min
        FROM leads l WHERE ${Vis.allLeads()} AND l.created_at >= ${from} AND l.created_at < ${to} LIMIT ${MAX_ROWS + 1}`,

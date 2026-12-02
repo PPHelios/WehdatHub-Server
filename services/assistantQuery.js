@@ -4,6 +4,7 @@
 
 const Router = require("../domain/assistantRouter");
 const { cairoDay, stageLabel, toCairoLocal } = require("../domain/leadStages");
+const Stages = require("../domain/leadStages");
 const Authz = require("../lib/authz");
 const Segments = require("../domain/segments");
 const Vis = require("../lib/visibility");
@@ -89,6 +90,8 @@ async function runCrmLeads(pool, actor, queueHint, en, urgencyNow = null) {
   const canAssign = (isManagerOrOwner(actor) || isTeamLead(actor)) && allowsFeature(actor, "assignLeads");
   const canNudge = (isManagerOrOwner(actor) || isTeamLead(actor)) && hasMultiBrokerScope(actor);
   const stuckHolders = new Set(rows.map((r) => r.assigned_broker_id).filter(Boolean));
+  // Who holds the queue: a bar per broker when a manager or team lead sees more than one.
+  const split = canNudge && queue !== "unassigned" ? await Leads.queueByBroker(pool, actor, { queue }, urgencyNow ? { now: urgencyNow } : undefined) : null;
   // Reassign chips only fit leads nobody owns; assigned queues get "ask for update" / "open lead".
   const recommendedBrokers = canAssign && queue === "unassigned" ? await recommendedForAgency(pool, actor, stuckHolders) : [];
   const labelMap = {
@@ -122,7 +125,10 @@ async function runCrmLeads(pool, actor, queueHint, en, urgencyNow = null) {
           ...(urgencyNow ? { attentionSince: queue === "overdue" ? l.next_follow_up_at : l.created_at } : {}),
           lastAutoReminderAt: lastAutoReminderAt(l)
         }))
-      }
+      },
+      ...(split && split.byBroker.length > 1
+        ? [{ kind: "bar_breakdown", title: en ? "By broker" : "حسب البروكر", rows: split.byBroker.slice(0, 8).map((b) => ({ key: String(b.id), label: b.name, count: b.count })) }]
+        : [])
     ],
     actions: canAssign ? [{ kind: "open_queue", label: en ? "Open lead queue" : "افتح القائمة", queue }] : [],
     links: [{ label: en ? "Open Leads" : "صفحة الليدز", screen: "LeadsList", params: {} }],
@@ -281,7 +287,9 @@ async function runPrices(pool, actor, routeInfo, en, budget = null) {
 
 /** "compare": the units of the last search (previousContext.unitCodes), side by side. Same visibility as unit search. */
 async function runCompare(pool, actor, previousContext, routeInfo, en) {
-  const codes = (Array.isArray(previousContext?.unitCodes) ? previousContext.unitCodes : []).map(String).slice(0, routeInfo.count || 3);
+  const codes = (Array.isArray(routeInfo.unitCodes) && routeInfo.unitCodes.length >= 2
+    ? routeInfo.unitCodes
+    : Array.isArray(previousContext?.unitCodes) ? previousContext.unitCodes : []).map(String).slice(0, routeInfo.count || 3);
   const { rows } = codes.length >= 2
     ? await pool.query(`SELECT l.* FROM listings l WHERE ${Vis.units("l")} AND l.agency_id = $1 AND l.code = ANY($2::text[])`, [actor.agency_id, codes])
     : { rows: [] };
@@ -580,7 +588,7 @@ async function scheduledViewings(pool, actor, range) {
        LEFT JOIN listings u ON u.id = COALESCE(v.listing_id, l.follow_up_listing_id) AND u.agency_id = l.agency_id AND ${Vis.units("u")}
       WHERE ${Vis.leads("l")} AND l.agency_id = $1
         AND (v.id IS NOT NULL
-             OR (l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing' AND l.stage NOT IN ('won', 'lost')
+             OR (l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing' AND l.stage NOT IN ${Stages.CLOSED_SQL}
                  AND l.next_follow_up_at >= $2 AND l.next_follow_up_at < $3
                  AND NOT EXISTS (SELECT 1 FROM viewings o WHERE o.agency_id = l.agency_id AND o.lead_id = l.id AND o.status = ANY($4))))${scopeSql}
       ORDER BY at`,
@@ -600,7 +608,7 @@ async function bookedViewingsCount(pool, actor, range) {
       WHERE ${Vis.leads("l")} AND l.agency_id = $1
         AND (EXISTS (SELECT 1 FROM viewings v WHERE v.agency_id = l.agency_id AND v.lead_id = l.id AND v.status <> 'cancelled'
                       AND v.starts_at >= $2 AND v.starts_at < $3)
-             OR (l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing' AND l.stage NOT IN ('won', 'lost')
+             OR (l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing' AND l.stage NOT IN ${Stages.CLOSED_SQL}
                  AND l.next_follow_up_at >= $2 AND l.next_follow_up_at < $3)
              OR EXISTS (SELECT 1 FROM lead_events e WHERE e.agency_id = l.agency_id AND e.lead_id = l.id AND e.kind = 'follow_up_done'
                          AND e.undone_at IS NULL AND e.data->>'kind' = 'viewing'
@@ -1027,7 +1035,8 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
             ...lines.map((l) => ({ label: l.label, value: l.value, tone: "ok", unit: "EGP" })),
             { label: en ? "Total" : "الإجمالي", value: total, tone: "ok", unit: "EGP" }
           ]
-        }
+        },
+        ...[Charts.shareCard({ title: en ? "Commission mix" : "توزيع العمولات", parts: lines.map((l) => ({ key: l.label, label: l.label, value: l.value })), en })].filter(Boolean)
       ],
       actions: [],
       links: manager ? [{ label: en ? "Open Commissions" : "افتح العمولات", screen: "Commissions", params: { kind: "developers" } }] : [],
@@ -1065,7 +1074,8 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
             { label: en ? "Paid" : "المدفوع", value: Number(t.paid || 0), tone: "ok", unit: "EGP" },
             ...(!overdueOnly ? [{ label: en ? "Overdue" : "متأخرة", value: Number(t.overdue || 0), tone: t.overdue ? "critical" : "neutral" }] : [])
           ]
-        }
+        },
+        ...[Charts.shareCard({ title: en ? "Paid vs outstanding" : "المدفوع والباقي", parts: [{ key: "paid", label: en ? "Paid" : "المدفوع", value: t.paid }, { key: "outstanding", label: en ? "Outstanding" : "الباقي", value: t.outstanding }], en })].filter(Boolean)
       ],
       actions: [],
       links: [{ label: overdueOnly ? (en ? "Overdue commissions" : "العمولات المتأخرة") : (en ? "Open Commissions" : "افتح العمولات"), screen: "Commissions", params: { kind: "developers", ...(overdueOnly ? { overdue: true } : {}) } }],
@@ -1477,7 +1487,7 @@ async function runClientMatches(pool, actor, routeInfo, text, en) {
     `SELECT s.filters, l.id, l.ref, l.name, l.agency_id, l.assigned_broker_id, b.name AS broker_name, b.team_lead_id AS assignee_team_lead_id
        FROM saved_searches s JOIN leads l ON l.id = s.lead_id AND l.agency_id = s.agency_id
        LEFT JOIN brokers b ON b.id = l.assigned_broker_id AND b.agency_id = l.agency_id
-      WHERE ${Vis.leads("l")} AND s.agency_id = $1 AND s.fulfilled_at IS NULL AND l.stage NOT IN ('won', 'lost')
+      WHERE ${Vis.leads("l")} AND s.agency_id = $1 AND s.fulfilled_at IS NULL AND l.stage NOT IN ${Stages.CLOSED_SQL}
       ORDER BY l.last_activity_at DESC, s.id LIMIT 300`,
     [actor.agency_id]
   );
@@ -2034,13 +2044,15 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   }
   if (routeInfo.route === "crm_leads") {
     const r = await runCrmLeads(pool, actor, routeInfo.queueHint, en);
-    if (routeInfo.groupWaiting) {
-      const waiting = await Leads.queueByBroker(pool, actor, { queue: routeInfo.queueHint }, { now });
-      if (waiting.byBroker.length) {
+    if ((routeInfo.groupWaiting || routeInfo.queueHint === "overdue") && (isManagerOrOwner(actor) || isTeamLead(actor))) {
+      const grouped = await Leads.queueByBroker(pool, actor, { queue: routeInfo.queueHint }, { now });
+      if (grouped.byBroker.length > 1) {
         r.cards.unshift({
           kind: "bar_breakdown",
-          title: en ? "First contact overdue by broker" : "ليدز مستنية أول تواصل لكل بروكر",
-          rows: waiting.byBroker.map((item) => ({ key: item.id, label: item.name, count: item.count }))
+          title: routeInfo.queueHint === "overdue"
+            ? (en ? "Overdue follow-ups by broker" : "المتابعات المتأخرة لكل بروكر")
+            : (en ? "First contact overdue by broker" : "ليدز مستنية أول تواصل لكل بروكر"),
+          rows: grouped.byBroker.map((item) => ({ key: item.id, label: item.name, count: item.count }))
         });
       }
     }

@@ -27,7 +27,7 @@ async function activeBrokers(pool, agencyId) {
   const { rows } = await pool.query(
     `SELECT b.id, b.name, b.role, b.phone_number, b.phone_normalized, b.away_until,
             (SELECT count(*)::int FROM leads l WHERE ${Vis.leads("l")} AND l.agency_id = b.agency_id
-              AND l.assigned_broker_id = b.id AND l.stage NOT IN ('won', 'lost')) AS open_leads
+              AND l.assigned_broker_id = b.id AND l.stage NOT IN ${Stages.CLOSED_SQL}) AS open_leads
        FROM brokers b WHERE b.agency_id = $1 AND b.is_active ORDER BY b.name, b.id`,
     [agencyId]
   );
@@ -125,7 +125,7 @@ async function planLeads(pool, broker, table, { basis = "client_request", roundR
         assignee = rotation[turn];
         turn = (turn + 1) % rotation.length;
       }
-      if (assignee && roundRobin && !["won", "lost"].includes(fields.stage)) assignee.open_leads += 1;
+      if (assignee && roundRobin && !Stages.isClosed(fields.stage)) assignee.open_leads += 1;
     }
     items.push({ ...base, kind: "new", fields, warnings, assignee_id: assignee?.id || null, assignee_name: assignee?.name || null });
   }

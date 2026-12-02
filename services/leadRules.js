@@ -12,6 +12,7 @@ const Notifications = require("../lib/notifications");
 const { MANAGER_ROLES } = require("../lib/authz");
 const { withTransaction } = require("../lib/db");
 const Vis = require("../lib/visibility");
+const Stages = require("../domain/leadStages");
 
 const BATCH = 100;
 const DAY = 24 * 3600 * 1000;
@@ -109,7 +110,7 @@ async function saveRouting(pool, manager, { roundRobin, order }) {
 }
 
 const OPEN_LOAD = `(SELECT count(*)::int FROM leads l WHERE ${Vis.leads("l")}
-  AND l.assigned_broker_id = b.id AND l.agency_id = b.agency_id AND l.stage NOT IN ('won', 'lost'))`;
+  AND l.assigned_broker_id = b.id AND l.agency_id = b.agency_id AND l.stage NOT IN ${Stages.CLOSED_SQL})`;
 /** Active brokers in routing order with their open leads (stage not won or lost): the managers' list. */
 async function routingList(db, agencyId) {
   const routing = await routingOf(db, agencyId);
@@ -412,7 +413,7 @@ async function unassignedDigest(pool, { now = new Date() } = {}) {
             count(*) FILTER (WHERE l.assigned_broker_id IS NOT NULL)::int AS uncontacted,
             min(l.created_at) FILTER (WHERE l.assigned_broker_id IS NULL) AS oldest
        FROM leads l
-      WHERE ${Vis.leads("l")} AND l.stage NOT IN ('won', 'lost')
+      WHERE ${Vis.leads("l")} AND l.stage NOT IN ${Stages.CLOSED_SQL}
         AND (l.assigned_broker_id IS NULL OR (l.stage = 'new' AND l.last_contact_at IS NULL))
       GROUP BY l.agency_id`
   );

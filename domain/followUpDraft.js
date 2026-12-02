@@ -32,6 +32,8 @@ function template({ lead, events = [], requests = [], viewing = null, broker = {
     : viewed ? (en ? "Would you like to arrange another viewing?" : "تحب نحدد معاينة تانية؟")
     : stage === "viewing" ? (en ? "Shall we confirm a time for the viewing?" : "تحب نأكد معاد المعاينة؟")
     : stage === "negotiation" ? (en ? "Shall we go over the details together?" : "تحب نكمل في التفاصيل سوا؟")
+    : stage === "reservation" ? (en ? "Shall we go over the next steps for your reservation?" : "تحب نراجع الخطوات الجاية لحجزك؟")
+    : stage === "future_opportunity" ? (en ? "Let me know whenever you are ready to look again." : "قولي أول ما تحب نرجع نشوف تاني.")
     : stage === "interested" ? (en ? "Shall I send you more options that fit?" : "تحب أبعتلك خيارات تانية مناسبة؟")
     : en ? "When is a good time to talk?" : "إمتى يناسبك نتكلم؟";
   const sign = [broker.name, agencyName].filter(Boolean).join(en ? ", " : " - ");

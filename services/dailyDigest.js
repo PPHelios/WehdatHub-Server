@@ -42,13 +42,15 @@ async function briefData(pool, broker, now) {
   const dayStart = Stages.cairoDayAt(now, 0, 0);
   const dayEnd = Stages.cairoDayAt(now, 1, 0);
   const args = [broker.agency_id, broker.id];
-  const due = await pool.query(
-    `SELECT l.ref, l.name, l.lang, l.phone_e164, l.next_follow_up_at, l.follow_up_kind, u.code AS unit_code
+  // Overdue is capped (oldest first, shortcut: a broker with 300+ overdue sees "and N more" only up to 300); today's items are all kept.
+  const dueSql = (cmp, tail) => `(SELECT l.ref, l.name, l.lang, l.phone_e164, l.next_follow_up_at, l.follow_up_kind, u.code AS unit_code
        FROM leads l LEFT JOIN listings u ON u.id = l.follow_up_listing_id AND u.agency_id = l.agency_id
-      WHERE ${Vis.leads("l")} AND ${Vis.units("u")} AND l.agency_id = $1 AND l.assigned_broker_id = $2 AND l.follow_up_status = 'open' AND l.next_follow_up_at < $3
-        AND l.stage NOT IN ('won', 'lost')
-      ORDER BY l.next_follow_up_at`,
-    [...args, dayEnd.toISOString()]
+      WHERE ${Vis.leads("l")} AND ${Vis.units("u")} AND l.agency_id = $1 AND l.assigned_broker_id = $2 AND l.follow_up_status = 'open' AND l.next_follow_up_at ${cmp}
+        AND l.stage NOT IN ${Stages.CLOSED_SQL}
+      ORDER BY l.next_follow_up_at ${tail})`;
+  const due = await pool.query(
+    `${dueSql("< $3", "LIMIT 300")} UNION ALL ${dueSql(">= $3 AND l.next_follow_up_at < $4", "")} ORDER BY next_follow_up_at`,
+    [...args, dayStart.toISOString(), dayEnd.toISOString()]
   );
   const today = due.rows.filter((r) => new Date(r.next_follow_up_at) >= dayStart);
   const overdue = due.rows.filter((r) => new Date(r.next_follow_up_at) < dayStart);
@@ -56,13 +58,13 @@ async function briefData(pool, broker, now) {
     `SELECT l.ref, l.name, l.lang, l.phone_e164, count(*)::int AS n
        FROM lead_matches m JOIN leads l ON l.id = m.lead_id AND l.agency_id = m.agency_id
       WHERE ${Vis.leads("l")} AND m.agency_id = $1 AND l.assigned_broker_id = $2 AND m.status IN ('new', 'alerted') AND m.created_at > $3
-        AND l.stage NOT IN ('won', 'lost')
+        AND l.stage NOT IN ${Stages.CLOSED_SQL}
       GROUP BY l.ref, l.name, l.lang, l.phone_e164 ORDER BY n DESC, l.ref`,
     [...args, new Date(now.getTime() - 24 * 3600 * 1000).toISOString()]
   );
   const hot = await pool.query(
     `SELECT ref, name, lang, phone_e164 FROM leads
-      WHERE ${Vis.leads("leads")} AND agency_id = $1 AND assigned_broker_id = $2 AND hot_at > $3 AND stage NOT IN ('won', 'lost')
+      WHERE ${Vis.leads("leads")} AND agency_id = $1 AND assigned_broker_id = $2 AND hot_at > $3 AND stage NOT IN ${Stages.CLOSED_SQL}
       ORDER BY hot_at DESC`,
     [...args, new Date(now.getTime() - HOT_DAYS * 24 * 3600 * 1000).toISOString()]
   );
@@ -113,7 +115,7 @@ async function opsFor(pool, person, now) {
     `SELECT count(*) FILTER (WHERE l.assigned_broker_id IS NULL AND ${team ? "false" : "true"})::int AS unassigned,
             count(*) FILTER (WHERE l.assigned_broker_id IS NOT NULL AND l.stage = 'new' AND l.last_contact_at IS NULL AND l.created_at < ${u})::int AS uncontacted_old,
             count(*) FILTER (WHERE l.follow_up_status = 'open' AND l.next_follow_up_at < ${d})::int AS overdue
-       FROM leads l WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.stage NOT IN ('won', 'lost') ${scope}`,
+       FROM leads l WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.stage NOT IN ${Stages.CLOSED_SQL} ${scope}`,
     args
   );
   const o = rows[0];

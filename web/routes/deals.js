@@ -12,6 +12,7 @@ const { decimalAmount } = require("../../domain/dealMoney");
 const Leases = require("../../services/leases");
 const { inputFromForm: inputOf, correctionFrom } = require("../../lib/dealForm");
 const Leads = require("../../services/leads");
+const Stages = require("../../domain/leadStages");
 const Card = require("../../domain/leadCard");
 const Commission = require("../../domain/commission");
 const { isAgencyOwner, isManager, canEditDeal } = require("../../lib/authz");
@@ -226,7 +227,7 @@ ${rows.length
   /** Suggestions for the client and unit boxes: the broker's open leads and active units (a manager's: the agency's). */
   async function pickers(db, broker) {
     const { rows } = await Leads.listLeads(db, broker, { limit: 100 });
-    const leads = rows.filter((x) => !["won", "lost"].includes(x.stage));
+    const leads = rows.filter((x) => !Stages.isClosed(x.stage));
     const units = (
       await db.query(
         `SELECT code, title, compound, location, price_display FROM listings

@@ -180,7 +180,7 @@ async function whoWants(pool, actor, listing, { cap = null, lang = null } = {}) 
     `SELECT s.filters, l.id, l.ref, l.name, l.phone_e164, l.agency_id, l.assigned_broker_id, b.team_lead_id AS assignee_team_lead_id
        FROM saved_searches s JOIN leads l ON l.id = s.lead_id AND l.agency_id = s.agency_id
        LEFT JOIN brokers b ON b.id = l.assigned_broker_id AND b.agency_id = l.agency_id
-      WHERE ${Vis.leads("l")} AND s.agency_id = $1 AND s.alerts_enabled AND l.stage NOT IN ('won', 'lost')
+      WHERE ${Vis.leads("l")} AND s.agency_id = $1 AND s.alerts_enabled AND l.stage NOT IN ${Stages.CLOSED_SQL}
       ORDER BY l.last_activity_at DESC, s.id LIMIT $2`,
     [actor.agency_id, cap === null ? null : cap + 1]
   );

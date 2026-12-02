@@ -23,7 +23,7 @@ const Store = require("../lib/listingStore");
 
 const PAGE = 20;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TABS = ["all", ...Stages.STAGES, "due_today", "overdue", "no_next_step", "upcoming", ...Object.keys(Leads.HOME_CALL_TABS)];
+const TABS = ["all", ...Stages.STAGES, "due_today", "overdue", "no_next_step", "upcoming", "rotation", "after_viewing", "no_answer", ...Object.keys(Leads.HOME_CALL_TABS)];
 
 function leadView(l) {
   return {
@@ -40,6 +40,7 @@ function leadView(l) {
     followUpKind: l.follow_up_status === "open" ? l.follow_up_kind : null,
     followUpNote: l.follow_up_status === "open" ? l.follow_up_note || null : null,
     lastContactAt: l.last_contact_at ? new Date(l.last_contact_at).toISOString() : null,
+    lastCallOutcome: l.last_call_outcome || null,
     assignee: l.assignee_name || null,
     assigneeId: l.assigned_broker_id || null,
     assigneeAvatarUrl: l.assignee_avatar_path ? require("../lib/supabase").photoUrl(l.assignee_avatar_path) : null,
@@ -68,7 +69,7 @@ function register(api, { pool }) {
     if (r.error) return res.status(ERRORS[r.error] || 422).json({ error: r.error });
     return res.json({ lead: leadView(r.lead || lead), undoEventId: r.eventId || null });
   };
-  const tabFilter = (tab) => ({ stage: Stages.STAGES.includes(tab) ? tab : null, dueToday: tab === "due_today", overdue: tab === "overdue", noNextStep: tab === "no_next_step", upcoming: tab === "upcoming", ...Leads.HOME_CALL_TABS[tab] });
+  const tabFilter = (tab) => ({ stage: Stages.STAGES.includes(tab) ? tab : null, dueToday: tab === "due_today", overdue: tab === "overdue", noNextStep: tab === "no_next_step", upcoming: tab === "upcoming", rotation: tab === "rotation", afterViewing: tab === "after_viewing", noAnswer: tab === "no_answer", ...Leads.HOME_CALL_TABS[tab] });
   const readFilters = (query) => ({
     q: String(query.q || "").slice(0, 80),
     source: query.source ? String(query.source).slice(0, 60) : null,
@@ -340,7 +341,9 @@ function register(api, { pool }) {
     if (!(await writeGate(req, res))) return;
     const lead = await load(req, res);
     if (!lead) return;
-    return answer(req, res, lead, await Leads.markContacted(pool, req.session.broker, lead.id, { version: versionOf(req.body || {}) }));
+    const b = req.body || {};
+    if (b.outcome != null && b.outcome !== "" && !Stages.CALL_OUTCOMES.includes(b.outcome)) return res.status(422).json({ error: "invalid_update" });
+    return answer(req, res, lead, await Leads.markContacted(pool, req.session.broker, lead.id, { outcome: b.outcome || null, version: versionOf(b) }));
   });
 
   api.post("/leads/:ref/stage", async (req, res) => {
