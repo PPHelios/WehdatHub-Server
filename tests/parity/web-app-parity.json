@@ -76,7 +76,7 @@
  "/map/place/:id": "api:/map/places/:id/units",
  "/more": "app-only: the More screen",
  "/notifications": "api:/notification-settings",
- "/notifications/log": "web-only: alert history (push shows on the phone)",
+ "/notifications/log": "api:/notifications/log",
  "/onboarding/telegram": "web-only: Telegram linking",
  "/owner": "api:/platform",
  "/owner/agencies/:id": "api:/platform/agencies/:id",
