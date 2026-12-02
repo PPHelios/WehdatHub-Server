@@ -1,7 +1,9 @@
 {
   "libraries": {
     "api/assistant.js": {
-      "register": ["api", "params"]
+      "register": ["api", "params"],
+      "saveMiss": ["pool", "broker", "params"],
+      "REASONS": "Array"
     },
     "api/clientError.js": {
       "register": ["api", "params"]
@@ -2409,6 +2411,7 @@
       "countTabs": ["pool", "actor", "f", "tabs", "params"],
       "queueByBroker": ["pool", "actor", "f", "params"],
       "distinctSources": ["pool", "agencyId"],
+      "brokersWithLoad": ["pool", "agencyId"],
       "creatorsFor": ["pool", "agencyId"],
       "timeline": ["pool", "actor", "key", "params"],
       "releaseBrokerLeads": ["pool", "agencyId", "brokerId", "params"]
@@ -3286,6 +3289,8 @@
       "MANAGED": "Array"
     },
     "web/views/leads.js": {
+      "brokerLabel": ["b", "lang", "now"],
+      "callButtons": ["lead", "lang", "backTo"],
       "requestFields": ["lang", "v"],
       "leadRow": ["lead", "lang", "params"],
       "leadForm": ["params"],
@@ -3507,6 +3512,7 @@
       "register": ["web", "params"]
     },
     "web/views/coldCalls.js": {
+      "callNextCard": ["next", "lang"],
       "sheetsPage": ["params"],
       "importForm": ["params"],
       "planPage": ["params"],
@@ -3516,6 +3522,18 @@
       "doNotContactPage": ["params"],
       "resultsPage": ["params"],
       "statusLabel": ["st", "lang"]
+    },
+    "services/avatar.js": {
+      "setAvatar": ["pool", "broker", "file", "via"],
+      "clearAvatar": ["pool", "broker", "via"],
+      "currentUrl": ["pool", "broker"]
+    },
+    "web/views/coach.js": {
+      "coachTip": ["id", "broker", "lang"],
+      "TIPS": "Object"
+    },
+    "web/views/empty.js": {
+      "emptyState": ["params"]
     }
   },
   "invariant_variable_names": {

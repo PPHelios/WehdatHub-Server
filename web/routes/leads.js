@@ -36,6 +36,8 @@ const UnitPrivacy = require("../../services/unitPrivacy");
 const Portfolio = require("../../services/privatePortfolio");
 const UnitOwners = require("../../services/unitOwners");
 const V = require("../views/leads");
+const { emptyState } = require("../views/empty");
+const { coachTip } = require("../views/coach");
 const { templatesFor } = require("../../domain/clientMessageTemplates");
 const { refineForm } = require("../views/searchForm");
 const Vis = require("../../lib/visibility");
@@ -53,7 +55,11 @@ const clientLangOf = (lead, lang) => (lead.lang === "en" || lead.lang === "ar" ?
 // The time picker's hours (Cairo) and a safe datetime-local value from a query string.
 const PICK_HOURS = [9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21];
 const validPicked = (v) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(v || "")) ? Stages.fromCairoLocal(v) : null);
-const TABS = ["all", ...Stages.STAGES, "due_today", "overdue", "no_next_step", "private", "portal"];
+const TABS = ["all", ...Stages.STAGES, "due_today", "overdue", "no_answer", "no_next_step", "private", "portal"];
+const mayNudge = (b) => isManager(b) || isTeamLead(b);
+/** A same-site list address to come back to after a one-click action (never an outside link). */
+const backTo = (v) => (/^\/app\/leads(?:[?#][^\s]*)?$/.test(String(v || "")) ? String(v) : "/app/leads");
+const withParam = (url, k, v) => url.replace(/#.*$/, "") + (url.includes("?") ? "&" : "?") + `${k}=${encodeURIComponent(v)}`;
 const upload = uploads([VOICE]);
 
 Session.allowMultipart(/^\/leads\/extract$/);
@@ -93,10 +99,7 @@ function viewingSection({ lead, viewing: v, unit, path, hidden, lang, pickedAt =
 </section>`;
 }
 
-async function activeBrokers(pool, agencyId) {
-  const { rows } = await pool.query("SELECT id, name, team_lead_id FROM brokers WHERE agency_id = $1 AND is_active ORDER BY name", [agencyId]);
-  return rows;
-}
+const activeBrokers = (pool, agencyId) => Leads.brokersWithLoad(pool, agencyId);
 
 /** Form fields → captureLead input. */
 function inputOf(body, manager) {
@@ -126,6 +129,24 @@ async function duplicateNotice(pool, broker, body, lang) {
     if (await Leads.wasErased(pool, broker, e164)) return html`<p class="notice bad">🔒 ${L(lang, "الليد ده طلب قبل كده إن بياناته تتمسح.", "This client asked earlier for their data to be deleted.")}</p>`;
   }
   return "";
+}
+
+/** The one-line result of a one-click action on the list (query flags set by the redirect). */
+function listNotice(q, lang) {
+  const n = /^(\d{1,3}),(\d{1,3}),([01])$/.exec(String(q.nudged || ""));
+  const ref = (k) => (/^L-\d{4,7}$/.test(String(q[k] || "")) ? q[k] : null);
+  const picks = [
+    ref("called") && [L(lang, `📞 اتسجل إنك كلمت ${q.called}.`, `📞 Marked ${q.called} as called.`), "ok"],
+    ref("noanswer") && [L(lang, `📵 ${q.noanswer}: ما ردش.`, `📵 ${q.noanswer}: no answer.`), "ok"],
+    q.nudge === "sent" && [L(lang, "🔔 اتبعتله تنبيه.", "🔔 Nudge sent."), "ok"],
+    q.nudge === "recent" && [L(lang, "اتبعتله تنبيه من شوية.", "Already nudged recently."), "warn"],
+    q.nudge === "none" && [L(lang, "مفيش حد يتنبّه.", "Nobody to nudge."), "warn"],
+    n && [L(lang, `اتنبه ${n[1]} بروكر، و${n[2]} اتنبهوا قبل كده في آخر ساعتين.${n[3] === "1" ? " فيه أكتر من 100 ليد متأخرة؛ شغّل التنبيه تاني بعد ما تخلص دول." : ""}`, `Nudged ${n[1]} broker(s). ${n[2]} were already nudged in the last 2 hours.${n[3] === "1" ? " More than 100 overdue leads; run it again after these are handled." : ""}`), "ok"],
+    /^\d{1,3}$/.test(String(q.distributed || "")) && [q.distributed === "0" ? L(lang, "مفيش ليدز من غير بروكر دلوقتي.", "No unassigned leads right now.") : L(lang, `اتوزع ${q.distributed} ليد بالتساوي.`, `Distributed ${q.distributed} leads.`), "ok"],
+    q.distribute === "failed" && [L(lang, "مفيش بروكرز متاحين للتوزيع دلوقتي.", "No brokers are available to take leads right now."), "warn"]
+  ];
+  const hit = picks.find(Boolean);
+  return hit ? html`<p class="notice ${hit[1]}" role="status" data-list-notice>${hit[0]}</p>` : "";
 }
 
 function register(web, { pool, page, assets = null }) {
@@ -235,6 +256,31 @@ ${rows.length
     });
   });
 
+  // Nudge late clients: the app's calls, reused with the same limits (one per lead per 2 hours; one batch of 100).
+  web.post("/leads/nudge-overdue", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    if (!mayNudge(req.session.broker)) return res.sendStatus(403);
+    const r = await Leads.nudgeOverdueBrokers(pool, req.session.broker);
+    if (r.error) return res.sendStatus(403);
+    return res.redirect(303, `/app/leads?tab=overdue&nudged=${r.nudged},${r.skipped},${r.capped ? 1 : 0}`);
+  });
+
+  web.post("/leads/distribute-unassigned", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    const r = await Leads.distributeUnassigned(pool, req.session.broker);
+    if (r.error === "forbidden") return res.sendStatus(403);
+    return res.redirect(303, r.error ? "/app/leads?distribute=failed" : `/app/leads?distributed=${r.assigned}`);
+  });
+
+  web.post("/leads/:ref/nudge", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    if (!mayNudge(req.session.broker)) return res.sendStatus(403);
+    const r = await Leads.nudgeLead(pool, req.session.broker, req.params.ref);
+    if (r.error === "forbidden") return res.sendStatus(403);
+    if (r.error === "not_found") return res.sendStatus(404);
+    return res.redirect(303, withParam(backTo(req.body.back_to), "nudge", r.error === "too_many" ? "recent" : r.error ? "none" : "sent"));
+  });
+
   web.post("/leads/bulk-assign", async (req, res) => {
     const { broker } = req.session;
     if (!mayBulkAssign(broker)) return res.sendStatus(403);
@@ -274,6 +320,7 @@ ${rows.length
       dueToday: tab === "due_today",
       overdue: tab === "overdue",
       noNextStep: tab === "no_next_step",
+      noAnswer: tab === "no_answer",
       private: tab === "private",
       limit: PAGE,
       offset: n * PAGE
@@ -283,6 +330,8 @@ ${rows.length
     const portalHtml = tab === "portal" ? await Portal.panel(pool, broker, lang, { notice: Portal.noticeFor(lang, req.query) }) : "";
     const pipe = manager ? await Leads.pipeline(pool, broker) : null;
     const brokers = manager ? await activeBrokers(pool, broker.agency_id) : [];
+    const counters = tab === "portal" ? null : await Leads.countTabs(pool, broker, {}, { overdue: { overdue: true }, due_today: { dueToday: true }, no_answer: { noAnswer: true } });
+    const unassigned = mayBulkAssign(broker) && tab !== "portal" ? (await Leads.listLeads(pool, broker, { queue: "unassigned", countOnly: true })).total : 0;
     const bulk = rows.length > 0 && mayBulkAssign(broker);
     const targets = bulk ? (manager ? brokers : (await activeBrokers(pool, broker.agency_id))
       .filter((person) => person.id === broker.id || person.team_lead_id === broker.id)) : [];
@@ -299,7 +348,7 @@ ${rows.length
       return `/app/leads${s ? `?${s}` : ""}`;
     };
     const tabLabel = (t) =>
-      t === "all" ? L(lang, "الكل", "All") : t === "due_today" ? L(lang, "النهارده", "Due today") : t === "overdue" ? L(lang, "متأخرة", "Overdue") : t === "no_next_step" ? L(lang, "من غير خطوة جاية", "No next step") : t === "private" ? L(lang, "⭐ VIP", "⭐ VIP") : t === "portal" ? L(lang, "📩 ليدز جدد", "📩 New Leads") : Stages.stageLabel(t, lang);
+      t === "all" ? L(lang, "الكل", "All") : t === "due_today" ? L(lang, "النهارده", "Due today") : t === "overdue" ? L(lang, "متأخرة", "Overdue") : t === "no_answer" ? L(lang, "ما ردوش", "No answer") : t === "no_next_step" ? L(lang, "من غير خطوة جاية", "No next step") : t === "private" ? L(lang, "⭐ VIP", "⭐ VIP") : t === "portal" ? L(lang, "📩 ليدز جدد", "📩 New Leads") : Stages.stageLabel(t, lang);
     return page(req, res, {
       title: L(lang, "الليدز", "Leads"),
       nav: "leads",
@@ -307,6 +356,13 @@ ${rows.length
 <p class="card notice" data-leads-live-note hidden role="status">🔄 ${L(lang, "فيه تحديثات جديدة على الليدز.", "Leads updated.")} <a href="${qs({})}">${L(lang, "حدّث القايمة", "Refresh")}</a></p>
 ${/^L-\d{4,6}$/.test(String(req.query.erased || "")) ? html`<p class="card notice" role="status">🔒 ${L(lang, `الليد ${req.query.erased} اتمسح نهائياً.`, `Client ${req.query.erased} was erased for good.`)}</p>` : ""}
 ${outcome ? html`<p class="notice ${outcome[2] === "0" ? "ok" : "warn"}" role="status">${L(lang, `تمت معالجة ${outcome[1]}، وتعذّر تحديث ${outcome[2]}.`, `${outcome[1]} processed, ${outcome[2]} could not be updated.`)}</p>` : req.query.bulk === "invalid" ? html`<p class="notice warn" role="alert">${L(lang, "اختار ليدز وبروكر من القايمة.", "Select leads and an assignee from the list.")}</p>` : ""}
+${coachTip("leadSwipe", broker, lang)}${listNotice(req.query, lang)}
+${counters ? html`<nav class="special-cards" data-counters aria-label="${L(lang, "محتاجين اتصال", "Needs a call")}">
+  <a class="scard${tab === "overdue" ? " on" : ""}" data-counter="overdue" href="${qs({ tab: "overdue", page: "" })}"><span>⏰ ${L(lang, "متأخرين", "Late")}</span><b>${counters.overdue}</b></a>
+  <a class="scard${tab === "due_today" ? " on" : ""}" data-counter="due_today" href="${qs({ tab: "due_today", page: "" })}"><span>📅 ${L(lang, "النهارده", "Due today")}</span><b>${counters.due_today}</b></a>
+  <a class="scard${tab === "no_answer" ? " on" : ""}" data-counter="no_answer" href="${qs({ tab: "no_answer", page: "" })}"><span>📵 ${L(lang, "ما ردوش", "No answer")}</span><b>${counters.no_answer}</b></a></nav>` : ""}
+${mayNudge(broker) && tab === "overdue" && rows.length > 1 ? html`<form method="post" action="/app/leads/nudge-overdue" data-confirm="${L(lang, "هيتبعت تنبيه لكل بروكر عنده متابعات متأخرة.", "Each broker with overdue follow-ups gets one nudge.")}"><button type="submit" class="secondary" data-nudge-all>🔔 ${L(lang, "نبّه الكل", "Nudge all")}</button></form>` : ""}
+${unassigned > 1 ? html`<form method="post" action="/app/leads/distribute-unassigned" data-confirm="${L(lang, `هيتوزعوا ${Math.min(unassigned, Leads.DISTRIBUTE_BATCH)} ليد على البروكرز بالتساوي، وكل بروكر هيوصله إشعار واحد.`, `${Math.min(unassigned, Leads.DISTRIBUTE_BATCH)} leads will be spread evenly across brokers. Each broker gets one notification.`)}"><button type="submit" class="secondary" data-distribute>⚖️ ${L(lang, `وزّع بالتساوي (${unassigned} من غير بروكر)`, `Distribute evenly (${unassigned} unassigned)`)}</button></form>` : ""}
 ${tab === "portal" ? "" : html`<form method="get" action="/app/leads" class="stack">
   <input type="hidden" name="tab" value="${tab}">
   <div class="searchbox">${icon("search", 20)}<input id="lead-q" hx-preserve="true" hx-get="/app/leads" hx-include="closest form" hx-select="main" hx-target="main" hx-swap="outerHTML" hx-trigger="input changed delay:300ms" hx-push-url="true" name="q" value="${f.q}" aria-label="${L(lang, "بحث في الليدز", "Search leads")}" placeholder="${L(lang, "اسم، رقم أو L-0042", "Name, phone or L-0042")}"><button type="submit" class="sr-only">${L(lang, "بحث", "Search")}</button></div>
@@ -332,12 +388,12 @@ ${pipe && pipe.overdue.length
     )}</ul></details>`
   : ""}
 ${tab === "portal" ? portalHtml : rows.length
-  ? html`<ol class="results">${rows.map((r) => V.leadRow(r, lang, { manager, selectable: bulk && canReassignLead(broker, r, broker.id, broker.id) }))}</ol>
-${bulk ? html`<form method="post" action="/app/leads/bulk-assign" id="lead-bulk" class="bulkbar lead-bulk"><label>${L(lang, "تسليم الليدز المختارين", "Assign selected leads")} <select name="broker" required><option value="" disabled selected>${L(lang, "اختار بروكر", "Choose a broker")}</option>${targets.map((person) => html`<option value="${person.id}">${person.name}</option>`)}</select></label><button type="submit" class="secondary">${L(lang, "سلّم", "Assign")}</button></form>` : ""}
+  ? html`<ol class="results">${rows.map((r) => V.leadRow(r, lang, { manager, backTo: qs({ page: n || "" }), canNudge: mayNudge(broker), selectable: bulk && canReassignLead(broker, r, broker.id, broker.id) }))}</ol>
+${bulk ? html`<form method="post" action="/app/leads/bulk-assign" id="lead-bulk" class="bulkbar lead-bulk"><label>${L(lang, "تسليم الليدز المختارين", "Assign selected leads")} <select name="broker" required><option value="" disabled selected>${L(lang, "اختار بروكر", "Choose a broker")}</option>${targets.map((person) => html`<option value="${person.id}">${V.brokerLabel(person, lang)}</option>`)}</select></label><button type="submit" class="secondary">${L(lang, "سلّم", "Assign")}</button></form>` : ""}
 <p class="row between">${n > 0 ? html`<a class="btn secondary" href="${qs({ page: n - 1 })}">${L(lang, "→ السابق", "← Previous")}</a>` : html`<span></span>`} ${more ? html`<a class="btn secondary" href="${qs({ page: n + 1 })}">${L(lang, "التالي ←", "Next →")}</a>` : ""}</p>`
-  : html`<div class="card empty"><p>${f.q || tab !== "all"
+  : emptyState({ lang, text: f.q || tab !== "all"
       ? L(lang, "مفيش ليدز بالشروط دي.", "No leads match.")
-      : L(lang, "مفيش ليدز لسه: حوّل رسالة ليد للبوت، أو ضيف واحد من هنا.", "No leads yet: forward a client's message to the bot, or add one here.")}</p><a class="btn" href="/app/leads/new">${L(lang, "ليد جديد", "New lead")}</a></div>`}</div>
+      : L(lang, "مفيش ليدز لسه: حوّل رسالة ليد للبوت، أو ضيف واحد من هنا.", "No leads yet: forward a client's message to the bot, or add one here."), action: html`<a class="btn" href="/app/leads/new">${L(lang, "ليد جديد", "New lead")}</a>` })}</div>
 ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : ""}`
     });
   });
@@ -513,7 +569,8 @@ ${await ownerLine(lead, broker, lang)}
 ${isAgencyOwner(broker) ? html`<form method="post" action="${path}/portfolio" class="row" data-portfolio><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="value" value="${lead.is_private ? "0" : "1"}"><button type="submit" class="secondary">${lead.is_private ? L(lang, "⭐ شيل الـ VIP", "Remove VIP") : L(lang, "⭐ خليه VIP", "Make VIP")}</button>${lead.is_private ? html`<span class="badge">⭐ ${L(lang, "VIP", "VIP")}</span>` : ""}</form>` : ""}
 ${manager ? html`<p class="muted" data-merge-hint>🔗 ${L(lang, "نفس الليد متسجل برقم تاني؟", "Same client saved under another number?")} <a href="#merge">${L(lang, "ادمج السجلين", "Merge the two records")}</a></p>` : ""}
 </details>
-<div class="actions3"><form method="post" action="${path}/contacted">${hidden}<button type="submit" class="secondary">${icon("check", 20)} ${L(lang, "كلمته", "I called")}</button></form>
+<div class="actions3"><form method="post" action="${path}/contacted">${hidden}<button type="submit" class="secondary">${icon("check", 20)} ${L(lang, "كلمته", "I called")}</button><button type="submit" name="outcome" value="no_answer" class="secondary" data-no-answer>📵 ${L(lang, "ما ردش", "No answer")}</button></form>
+  ${mayNudge(broker) && lead.assigned_broker_id && !Stages.isClosed(lead.stage) ? html`<form method="post" action="${path}/nudge"><input type="hidden" name="back_to" value="${path}"><button type="submit" class="secondary" data-nudge-one>🔔 ${L(lang, "اطلب تحديث من البروكر", "Ask the broker for an update")}</button></form>` : ""}
   <form method="post" action="${path}/draft" class="row">${hidden}<button type="submit" class="secondary" data-ai="follow_up">${icon("chat", 20)} ${L(lang, "اكتبلي رسالة متابعة", "Draft a follow-up message")}</button>${tip(templatesFor(clientLangOf(lead, lang)).draft, lang)}</form>
   <a class="btn secondary" href="/app/deals/new?lead=${Card.refLabel(lead.ref)}">${icon("deal", 20)} ${L(lang, "سجل صفقة", "Record deal")}</a></div>
 ${draft
@@ -587,7 +644,7 @@ ${tl ? V.timelineList(tl.rows, lang, { more: tl.more, lead }) : ""}
 ${manager && (!broker.workspace || require("../../domain/segments").allows(broker.workspace, "assignLeads"))
   ? html`<section class="card" id="assign"><h2>🧑‍💼 ${L(lang, "تسليم لبروكر", "Assign")}</h2>
   <form method="post" action="${path}/assign" class="row">${hidden}
-    <select name="broker"><option value="">${L(lang, "مش متسلم لحد", "Unassigned")}</option>${brokers.map((b) => html`<option value="${b.id}"${b.id === lead.assigned_broker_id ? html` selected` : ""}>${b.name}</option>`)}</select>
+    <select name="broker"><option value="">${L(lang, "مش متسلم لحد", "Unassigned")}</option>${brokers.map((b) => html`<option value="${b.id}"${b.id === lead.assigned_broker_id ? html` selected` : ""}>${V.brokerLabel(b, lang)}</option>`)}</select>
     <button type="submit">${L(lang, "تسليم", "Assign")}</button>
   </form>
 </section>`
@@ -684,6 +741,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       follow_up_done: L(lang, "✅ المتابعة خلصت.", "✅ Follow-up done."),
       note: L(lang, "✅ التحديث اتسجّل.", "✅ Update saved."),
       contacted: L(lang, "📞 اتسجل إنك كلمته.", "📞 Marked as contacted."),
+      no_answer: L(lang, "📵 اتسجل إنه ما ردش.", "📵 Marked as no answer."),
       assigned: L(lang, "✅ اتسلم.", "✅ Assigned."),
       undone: L(lang, "↩️ اتلغى.", "↩️ Undone."),
       merged: L(lang, "🔗 السجلين اتدمجوا في سجل واحد.", "🔗 The two records are now one."),
@@ -710,7 +768,11 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       if (r.ok && r.redirect) return res.redirect(303, r.redirect);
       // From the lead board: back to the board, on the column the lead moved to.
       if ((r.ok || r.unchanged) && req.body.back === "board") return res.redirect(303, `/app/leads/board?moved=${Card.refLabel((r.lead || lead).ref)}${r.eventId ? `&undo=${r.eventId}` : ""}#col-${req.body.stage || ""}`);
-      if (r.ok || r.unchanged) return res.redirect(303, `${V.leadPath(r.lead || lead)}?done=${doneKey}${r.eventId ? `&undo=${r.eventId}` : ""}`);
+      // One-click buttons on a list row: back to that list with a one-line result.
+      if ((r.ok || r.unchanged) && path === "contacted" && req.body.back_to) {
+        return res.redirect(303, withParam(backTo(req.body.back_to), req.body.outcome === "no_answer" ? "noanswer" : "called", Card.refLabel((r.lead || lead).ref)));
+      }
+      if (r.ok || r.unchanged) return res.redirect(303, `${V.leadPath(r.lead || lead)}?done=${typeof doneKey === "function" ? doneKey(req) : doneKey}${r.eventId ? `&undo=${r.eventId}` : ""}`);
       const fresh = (await Leads.getLead(pool, req.session.broker, lead.id)) || lead;
       if (r.conflict) {
         return leadPage(req, res, fresh, { status: 409, notice: L(lang, "⚠️ الليد اتعدل من مكان تاني (واتساب أو صفحة تانية) بعد ما فتحت الصفحة. دي آخر نسخة؛ عيد التعديل.", "⚠️ This lead was changed elsewhere (WhatsApp or another tab) after you opened the page. This is the latest version; make your change again.") });
@@ -815,7 +877,12 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
   write("follow-up/done", (req, lead, version) => Leads.completeFollowUp(pool, actor(req), lead.id, { version }), "follow_up_done");
   write("follow-up/postpone", (req, lead, version) => Leads.postponeFollowUp(pool, actor(req), lead.id, { days: 1, version }), "follow_up");
   write("note", (req, lead, version) => Leads.addNote(pool, actor(req), lead.id, req.body.text, { version }), "note");
-  write("contacted", (req, lead, version) => Leads.markContacted(pool, actor(req), lead.id, { version }), "contacted");
+  // Same call as the app: POST contacted with an optional outcome ("answered" or "no_answer"; anything else is refused).
+  write("contacted", (req, lead, version) => {
+    const outcome = req.body.outcome || null;
+    if (outcome && !Stages.CALL_OUTCOMES.includes(outcome)) return { error: "invalid_update" };
+    return Leads.markContacted(pool, actor(req), lead.id, { outcome, version });
+  }, (req) => (req.body.outcome === "no_answer" ? "no_answer" : "contacted"));
   write("assign", (req, lead, version) => Leads.assignLead(pool, actor(req), lead.id, req.body.broker || null, { version }), "assigned");
   write("claim", (req, lead, version) => Leads.claimLead(pool, actor(req), lead.id, { version }), "assigned");
   // PDPL (Q9): managers export a client's data (zip, 10 an hour) and erase a client (the last 4 digits).

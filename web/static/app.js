@@ -2195,3 +2195,48 @@
   });
   window.addEventListener("pageshow", idle); // back button: the page comes from the cache with the bar still on
 })();
+
+/* ---- Web feature pack ---- */
+(function () {
+  // Shared empty state: "Try again" reloads the page.
+  document.addEventListener("click", function (e) {
+    var b = e.target && e.target.closest && e.target.closest("[data-retry]");
+    if (b) location.reload();
+  });
+  // First-time tips (mirrors the app's CoachMark): shown once per broker and per browser session; dismissal is remembered per broker.
+  // Same key as the app: wehdathub.coach:<id>:<brokerId>. Storage can be blocked: then no tip rather than a tip on every visit.
+  function initCoach() {
+    var tips = document.querySelectorAll("[data-coach]");
+    if (!tips.length) return;
+    try {
+      if (sessionStorage.getItem("wehdathub.coach.shown")) return;
+      for (var i = 0; i < tips.length; i++) {
+        var t = tips[i];
+        var key = "wehdathub.coach:" + t.getAttribute("data-coach") + ":" + t.getAttribute("data-coach-broker");
+        if (localStorage.getItem(key)) continue;
+        t.hidden = false;
+        sessionStorage.setItem("wehdathub.coach.shown", "1");
+        localStorage.setItem(key, "1");
+        return;
+      }
+    } catch (err) { /* storage unreadable: skip */ }
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target && e.target.closest && e.target.closest("[data-coach-dismiss]");
+    if (b) b.closest("[data-coach]").hidden = true;
+  });
+  initCoach();
+  document.addEventListener("htmx:afterSettle", initCoach);
+  Array.prototype.forEach.call(document.querySelectorAll("form[data-instant] button[type=submit]"), function (b) { b.hidden = true; });
+  // Optimistic switches: a switch inside <form data-instant> saves at once; the thumb has already moved, and rolls back with a message if the save fails.
+  document.addEventListener("change", function (e) {
+    var sw = e.target;
+    var form = sw && sw.matches && sw.matches("input[role=switch]") && sw.closest("form[data-instant]");
+    if (!form) return;
+    sw.setAttribute("data-saving", "");
+    fetch(form.getAttribute("action"), { method: "POST", body: new URLSearchParams(new FormData(form)), headers: { "X-Requested-With": "fetch", "Accept": "application/json" }, credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw new Error("save"); })
+      .catch(function () { sw.checked = !sw.checked; alert(form.getAttribute("data-instant-fail") || "Not saved"); })
+      .then(function () { sw.removeAttribute("data-saving"); });
+  });
+})();

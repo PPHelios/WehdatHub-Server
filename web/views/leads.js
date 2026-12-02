@@ -18,7 +18,7 @@ const when = (d, lang) =>
   d ? new Date(d).toLocaleString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
 const leadPath = (lead, sub = "") => `/app/leads/${Card.refLabel(lead.ref)}${sub}`;
 
-function leadRow(lead, lang, { manager = false, now = new Date(), selectable = false } = {}) {
+function leadRow(lead, lang, { manager = false, now = new Date(), selectable = false, backTo = "/app/leads", canNudge = false } = {}) {
   const overdue = lead.follow_up_status === "open" && new Date(lead.next_follow_up_at) < now;
   const phone = (lead.phones || [])[0];
   const digits = phone ? String(phone).replace(/\D/g, "") : "";
@@ -32,8 +32,24 @@ function leadRow(lead, lang, { manager = false, now = new Date(), selectable = f
       ? `⏰ ${when(lead.next_follow_up_at, lang)}${overdue ? L(lang, " (متأخرة)", " (overdue)") : ""}`
       : Stages.isClosed(lead.stage) ? "" : L(lang, "⏰ مفيش خطوة جاية", "⏰ No next step")}${manager ? ` · ${lead.assignee_name || L(lang, "مش متسلم", "Unassigned")}` : ""}</span>
   </a>
+  ${Stages.isClosed(lead.stage) ? "" : callButtons(lead, lang, backTo)}
+  ${canNudge && overdue && lead.assigned_broker_id ? html`<form class="lc-acts" method="post" action="${leadPath(lead, "/nudge")}"><input type="hidden" name="back_to" value="${backTo}"><button type="submit" class="secondary small" title="${L(lang, "ابعت تذكير للبروكر", "Remind the broker")}">🔔 ${L(lang, "ذكّره", "Remind")}</button></form>` : ""}
   ${digits ? html`<a class="lc-call" href="tel:+${digits}" aria-label="${L(lang, "اتصال", "Call")} ${Card.displayName(lead, lang)}">${raw('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>')}</a>` : ""}
 </li>`;
+}
+
+/** One-click "I called" and "No answer" on a list row: the app's POST contacted with the outcome. */
+function callButtons(lead, lang, backTo) {
+  return html`<form class="lc-acts" method="post" action="${leadPath(lead, "/contacted")}"><input type="hidden" name="version" value="${lead.version}"><input type="hidden" name="back_to" value="${backTo}">
+    <button type="submit" name="outcome" value="answered" class="secondary small" title="${L(lang, "اتسجل إنك كلمته", "Mark as called")}">✓ ${L(lang, "كلمته", "Called")}</button>
+    <button type="submit" name="outcome" value="no_answer" class="secondary small" title="${L(lang, "ما ردش", "No answer")}">📵 ${L(lang, "ما ردش", "No answer")}</button></form>`;
+}
+
+/** "Name · 3 open · away" for the assign lists, so a manager sees who is free. */
+function brokerLabel(b, lang, now = new Date()) {
+  const away = b.away_until && new Date(b.away_until) > now;
+  const n = Number(b.open_leads || 0);
+  return `${b.name} · ${L(lang, `${n} ليد مفتوح`, `${n} open`)}${away ? ` · ${L(lang, "في إجازة", "away")}` : ""}`;
 }
 
 function requestFields(lang, v = {}) {
@@ -74,7 +90,7 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
 
     <label>${L(lang, "المصدر", "Source")}<select name="source"><option value="">—</option>${Stages.SOURCES.map(([en, ar]) => html`<option value="${en}"${sel(v.source === en)}>${lang === "en" ? en : ar}</option>`)}${extraSources.map((x) => html`<option value="${x}"${sel(v.source === x)}>${x}</option>`)}<option value="other"${sel(v.source && !known)}>${L(lang, "أخرى", "Other")}</option></select></label>
     ${brokers
-      ? html`<label>${L(lang, "يتسلم لـ", "Assign to")}<select name="assign_to"><option value="">${L(lang, "مش متسلم لحد", "Unassigned")}</option>${brokers.map((b) => html`<option value="${b.id}"${sel(v.assign_to === b.id)}>${b.name}</option>`)}</select></label>`
+      ? html`<label>${L(lang, "يتسلم لـ", "Assign to")}<select name="assign_to"><option value="">${L(lang, "مش متسلم لحد", "Unassigned")}</option>${brokers.map((b) => html`<option value="${b.id}"${sel(v.assign_to === b.id)}${b.away_until && new Date(b.away_until) > new Date() ? raw(" disabled") : ""}>${brokerLabel(b, lang)}</option>`)}</select></label>`
       : ""}
   </div>
   <div id="dup">${duplicate || ""}</div>
@@ -130,4 +146,4 @@ function timelineList(rows, lang, { more = false, lead }) {
 </section>`;
 }
 
-module.exports = { requestFields, leadRow, leadForm, leadHeader, bottomBar, timelineList, leadPath, when };
+module.exports = { brokerLabel, callButtons, requestFields, leadRow, leadForm, leadHeader, bottomBar, timelineList, leadPath, when };

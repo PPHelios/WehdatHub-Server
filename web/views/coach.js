@@ -1,0 +1,20 @@
+// web/views/coach.js — First-time tips, mirroring the app's CoachMark (same ids and the same words). A tip is hidden markup; app.js
+// shows at most one per browser session and never again once seen, remembered per broker under the app's key:
+// wehdathub.coach:<id>:<brokerId> (the app keeps it on the phone, the server has no field for it).
+"use strict";
+
+const { html } = require("../html");
+const { L } = require("../../lib/copy");
+
+const TIPS = {
+  hubTabs: ["اتنقّل بين الأقسام من هنا.", "Switch between sections from here."],
+  leadSwipe: ["دوس على 📞 عشان تتصل، أو على ✓ عشان تسجّل مكالمة.", "Tap 📞 to call, or ✓ to log a call."],
+  mic: ["دوس مطوّل على الميكروفون وقول طلبك.", "Hold the mic and say what you need."]
+};
+
+function coachTip(id, broker, lang) {
+  if (!TIPS[id] || !broker) return "";
+  return html`<div class="coach" role="note" data-coach="${id}" data-coach-broker="${broker.id}" hidden><span>💡 ${L(lang, ...TIPS[id])}</span><button type="button" class="secondary small" data-coach-dismiss>${L(lang, "تمام", "Got it")}</button></div>`;
+}
+
+module.exports = { coachTip, TIPS };

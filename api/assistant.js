@@ -67,4 +67,4 @@ function register(api, { pool }) {
   });
 }
 
-module.exports = { register };
+module.exports = { register, saveMiss, REASONS };

@@ -386,7 +386,7 @@ test("agency admin can move from Today to Dashboard on a wide screen", async () 
     await pg.goto(`${BASE}/app/?lang=en`);
     const workspace = pg.locator(".today-workspace");
     expect(await workspace.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    await pg.locator("main").getByRole("link", { name: "Dashboard", exact: true }).click();
+    await pg.locator("main").getByRole("link", { name: "Agency dashboard", exact: true }).click();
     expect(new URL(pg.url()).pathname).toBe("/app/dashboard");
     expect(await pg.locator("main").isVisible()).toBe(true);
     expect(errors).toEqual([]);
