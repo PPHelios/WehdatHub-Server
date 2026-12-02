@@ -364,3 +364,23 @@ test("a dashboard period (days or from/to) limits the list and tab counts to lea
   const day = fortyDaysAgo.slice(0, 10);
   expect((await call("broker", "get", `/leads?from=${day}&to=${day}`)).body.items.map((l) => l.name)).toEqual(["Old lead"]);
 });
+
+test("a client's data export (managers only, as base64 zip) and the viewing calendar file", async () => {
+  const add = await call("broker", "post", "/leads", { phone1: "01012345678", name: "Sara Hassan", kind: "buyer", lawfulBasis: "client_request" });
+  const ref = add.body.lead.ref;
+  expect((await call("broker", "get", `/leads/${ref}/export`)).status).toBe(403);
+  const ex = await call("admin", "get", `/leads/${ref}/export`);
+  expect(ex.status).toBe(200);
+  expect(ex.body.mime).toBe("application/zip");
+  expect(ex.body.filename).toMatch(/\.zip$/);
+  expect(Buffer.from(ex.body.base64, "base64").subarray(0, 2).toString()).toBe("PK");
+  expect((await call("admin", "get", "/leads/L-9999/export")).status).toBe(404);
+
+  expect((await call("broker", "get", `/leads/${ref}/viewing.ics`)).status).toBe(404);
+  const at = new Date(Date.now() + 2 * 86400000).toISOString();
+  expect((await call("broker", "post", `/leads/${ref}/viewing`, { at })).status).toBeLessThan(300);
+  const ics = await call("broker", "get", `/leads/${ref}/viewing.ics`);
+  expect(ics.status).toBe(200);
+  expect(ics.body.text).toContain("BEGIN:VCALENDAR");
+  expect((await call("colleague", "get", `/leads/${ref}/viewing.ics`)).status).toBe(404);
+});
