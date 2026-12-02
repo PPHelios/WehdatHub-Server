@@ -8,6 +8,8 @@ const UnitOwners = require("../services/unitOwners");
 const LeadScope = require("../services/leadScope");
 const ColdCallScope = require("../services/coldCallScope");
 const Team = require("../services/team");
+const Privacy = require("../services/unitPrivacy");
+const OwnerAlerts = require("../lib/ownerAlerts");
 const AgencyLogo = require("../services/agencyLogo");
 const { uploads } = require("../web/uploads");
 
@@ -20,6 +22,8 @@ function register(api, { pool }) {
     const coldCall = manager ? await ColdCallScope.permissions(pool, b.agency_id) : null;
     res.json({
       quietLine: rows[0]?.quiet_line !== false,
+      // Who sees a unit's secret details: "restricted" (its broker and managers) or "all". Only the agency owner changes it.
+      ...(owner ? { secretDetails: await Privacy.scopeOf(pool, b.agency_id) } : {}),
       switches: manager ? {
         dataEntryColdCallUpload: coldCall.upload,
         dataEntryColdCallAssign: coldCall.assign,
@@ -40,6 +44,11 @@ function register(api, { pool }) {
     const b = req.session.broker;
     const body = req.body || {};
     if (typeof body.quietLine === "boolean") await pool.query("UPDATE brokers SET quiet_line = $3 WHERE id = $1 AND agency_id = $2", [b.id, b.agency_id, body.quietLine]);
+    if (body.secretDetails !== undefined) {
+      if (!Authz.isAgencyOwner(b)) return res.status(403).json({ error: "forbidden" });
+      const r = await Privacy.setScope(pool, b, String(body.secretDetails));
+      if (!r.ok) return res.status(422).json({ error: "invalid_setting" });
+    }
     if (body.switches) {
       const s = body.switches;
       const hasOwnerSwitch = ["brokersSeeAllLeads", "brokersWorkSharedLeads", "brokersEditColleagueUnits", "brokersMayWrite", "dataEntryOwners", "dataEntryColdCallManage"].some((k) => typeof s[k] === "boolean");
@@ -62,6 +71,27 @@ function register(api, { pool }) {
   });
 }
 
+// The platform owner (OWNER_BROKER_IDS) picks which of the app's own alerts reach them (lib/ownerAlerts.js), like the website Settings.
+function registerOwnerAlerts(api, { pool }) {
+  const view = async () => {
+    const now = await OwnerAlerts.get(pool);
+    return { minSeverity: now.minSeverity, categories: OwnerAlerts.CATEGORIES.map((c) => ({ id: c.id, severity: c.severity, label: { ar: c.ar, en: c.en }, on: !now.off.includes(c.id) })) };
+  };
+  api.get("/settings/owner-alerts", async (req, res) => {
+    if (!Authz.isCrmOwner(req.session.broker)) return res.status(403).json({ error: "forbidden" });
+    return res.json(await view());
+  });
+  api.put("/settings/owner-alerts", async (req, res) => {
+    if (!Authz.isCrmOwner(req.session.broker)) return res.status(403).json({ error: "forbidden" });
+    const now = await OwnerAlerts.get(pool);
+    const on = req.body?.categories && typeof req.body.categories === "object" ? req.body.categories : {};
+    // A category missing from the body keeps its current state.
+    const off = OwnerAlerts.CATEGORIES.filter((c) => (typeof on[c.id] === "boolean" ? !on[c.id] : now.off.includes(c.id))).map((c) => c.id);
+    await OwnerAlerts.save(pool, { off, minSeverity: OwnerAlerts.SEVERITIES.includes(req.body?.minSeverity) ? req.body.minSeverity : now.minSeverity });
+    return res.json(await view());
+  });
+}
+
 // Logo (managers, the agency owner, admins): a picture up to 2 MB, or remove it. Same service as the website's Settings.
 function registerLogo(api, { pool }) {
   api.post("/settings/logo", uploads([{ name: "logo", maxCount: 1, accept: /^image\/(png|jpeg|webp)$/ }], { maxMb: 2 }), async (req, res) => {
@@ -75,4 +105,4 @@ function registerLogo(api, { pool }) {
   });
 }
 
-module.exports = { register: (api, deps) => { register(api, deps); registerLogo(api, deps); } };
+module.exports = { register: (api, deps) => { register(api, deps); registerLogo(api, deps); registerOwnerAlerts(api, deps); } };
