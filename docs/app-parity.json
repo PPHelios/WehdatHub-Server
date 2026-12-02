@@ -22,7 +22,7 @@
     "app": "Projects (read, edit, photos and gallery, archive, clarify)"
   },
   "catalogueUpdates.js": {
-    "app": "Projects"
+    "app": "Smart catalogue updates and price-sheet review"
   },
   "coldCalls.js": {
     "app": "ColdCalls"
@@ -112,7 +112,7 @@
     "app": "Portal enquiries (PR 4), plus the portal enquiry screen opened from share and paste"
   },
   "priceSheets.js": {
-    "web": "web only: price sheet uploads and reading"
+    "app": "Price sheet review (apply or discard); uploads and AI reading stay on the website"
   },
   "publicUnit.js": {
     "web": "client-facing page"

@@ -140,6 +140,7 @@ function mountApi(app, { pool }) {
   require("./insights").register(priv, { pool });
   require("./deals").register(priv, { pool });
   require("./more").register(priv, { pool });
+  require("./catalogueUpdates").register(priv, { pool });
   require("./ask").register(priv, { pool });
   require("./assistant").register(priv, { pool });
   require("./map").register(priv, { pool });
