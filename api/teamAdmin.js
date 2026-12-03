@@ -5,6 +5,9 @@
 const Team = require("../services/team");
 const Audit = require("../services/audit");
 const { logOperation } = require("../lib/db");
+const Authz = require("../lib/authz");
+const Policy = require("../lib/notificationPolicy");
+const Notifications = require("../lib/notifications");
 
 const STATUS = { plan_feature: 403, forbidden: 403, not_found: 404, rank: 403, phone_taken: 409, already_member: 409, seats: 402, self: 409, active: 409, has_records: 409, same: 409, team_lead_nested: 409, team_lead_not_found: 404 };
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -16,6 +19,40 @@ function register(api, { pool }) {
     const team = await Team.listTeam(pool, req.session.broker);
     if (!team) return fail(res, "forbidden");
     return res.json({ items: team.filter((b) => !b.is_active).map((b) => ({ id: b.id, name: b.name, role: b.role, deactivatedAt: b.deactivated_at })) });
+  });
+
+  // The agency's notification policy (owner and managers), same rules as the website's Team page: a manager cannot change what the owner locked.
+  const readPolicy = async (actor) => {
+    const policy = Policy.policyOf((await pool.query("SELECT notify_policy FROM agencies WHERE id = $1", [actor.agency_id])).rows[0]);
+    return {
+      kinds: Notifications.KINDS.map((k) => {
+        const e = policy[k] || {};
+        return { kind: k, label: { ar: Notifications.KIND_LABELS[k][0], en: Notifications.KIND_LABELS[k][1] }, urgent: Policy.isUrgent(k), on: e.on ?? null, channel: e.channel || null, frequency: e.frequency || null, lock: e.lock || null, mayChange: Policy.mayChange(actor, e) };
+      })
+    };
+  };
+  api.get("/team/notification-policy", async (req, res) => {
+    if (!Authz.isManager(req.session.broker)) return fail(res, "forbidden");
+    return res.json(await readPolicy(req.session.broker));
+  });
+  api.put("/team/notification-policy", async (req, res) => {
+    const actor = req.session.broker;
+    if (!Authz.isManager(actor)) return fail(res, "forbidden");
+    const current = Policy.policyOf((await pool.query("SELECT notify_policy FROM agencies WHERE id = $1", [actor.agency_id])).rows[0]);
+    const given = req.body?.kinds && typeof req.body.kinds === "object" ? req.body.kinds : {};
+    const changes = {};
+    for (const k of Notifications.KINDS) {
+      const row = given[k];
+      if (row === undefined || (current[k]?.lock === "owner" && !Authz.isAgencyOwner(actor))) continue;
+      const lock = row?.lock ? (Authz.isAgencyOwner(actor) ? "owner" : "manager") : null;
+      const any = row && (lock || typeof row.on === "boolean" || row.channel || row.frequency);
+      changes[k] = any ? { on: typeof row.on === "boolean" ? row.on : undefined, channel: row.channel || undefined, frequency: row.frequency || undefined, lock } : null;
+    }
+    const merged = Policy.merge(current, actor, changes);
+    if (merged.error) return res.status(merged.error === "owner_locked" ? 403 : 422).json({ error: merged.error });
+    await pool.query("UPDATE agencies SET notify_policy = $2::jsonb WHERE id = $1", [actor.agency_id, JSON.stringify(merged.policy)]);
+    logOperation(pool, { agency_id: actor.agency_id, broker_id: actor.id, operation_type: "notify_policy", metadata: { kinds: Object.keys(changes).length } });
+    return res.json(await readPolicy(actor));
   });
 
   api.post("/team/invite", async (req, res) => {

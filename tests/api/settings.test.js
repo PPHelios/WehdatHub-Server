@@ -57,3 +57,38 @@ test("logo: the agency owner uploads and removes it from the app; a manager or b
   expect((await request(h.app.app).post("/api/v1/settings/logo/remove").set(admin).send({})).status).toBe(200);
   expect((await h.query("SELECT logo_url FROM agencies WHERE id = $1", [h.BROKERS.admin.agency_id]))[0].logo_url).toBeNull();
 });
+
+test("secret details: only the agency owner reads and switches who sees them", async () => {
+  const owner = await auth("owner");
+  expect((await api().get("/api/v1/settings").set(owner)).body.secretDetails).toBe("restricted");
+  expect((await api().post("/api/v1/settings").set(owner).send({ secretDetails: "all" })).status).toBe(200);
+  expect((await api().get("/api/v1/settings").set(owner)).body.secretDetails).toBe("all");
+  expect((await api().post("/api/v1/settings").set(owner).send({ secretDetails: "everyone" })).status).toBe(422);
+  const manager = await auth("manager");
+  expect((await api().get("/api/v1/settings").set(manager)).body.secretDetails).toBeUndefined();
+  expect((await api().post("/api/v1/settings").set(manager).send({ secretDetails: "restricted" })).status).toBe(403);
+});
+
+test("owner alerts: the platform owner reads and saves them; everyone else is refused", async () => {
+  const admin = await auth("admin");
+  expect((await api().get("/api/v1/settings/owner-alerts").set(admin)).status).toBe(403);
+  const previous = process.env.OWNER_BROKER_IDS;
+  process.env.OWNER_BROKER_IDS = h.BROKERS.admin.id;
+  require("../../config").resetConfig();
+  try {
+    const got = await api().get("/api/v1/settings/owner-alerts").set(admin);
+    expect(got.status).toBe(200);
+    expect(got.body.minSeverity).toBe("low");
+    expect(got.body.categories.find((c) => c.id === "errors").on).toBe(true);
+    const put = await api().put("/api/v1/settings/owner-alerts").set(admin).send({ minSeverity: "high", categories: { storage: false } });
+    expect(put.status).toBe(200);
+    expect(put.body.minSeverity).toBe("high");
+    expect(put.body.categories.find((c) => c.id === "storage").on).toBe(false);
+    expect(put.body.categories.find((c) => c.id === "errors").on).toBe(true);
+    expect((await api().get("/api/v1/settings/owner-alerts").set(await auth("broker"))).status).toBe(403);
+  } finally {
+    if (previous === undefined) delete process.env.OWNER_BROKER_IDS;
+    else process.env.OWNER_BROKER_IDS = previous;
+    require("../../config").resetConfig();
+  }
+});

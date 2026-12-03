@@ -24,7 +24,7 @@ function recorder() {
   return { rec, out };
 }
 
-const API_MODULES = ["units", "ads", "today", "search", "leads", "coldCalls", "unitsWrite", "viewings", "team", "usage", "settings", "leases", "savedSearches", "requests", "capabilities", "owners", "access", "avatar", "teamAdmin", "insights", "deals", "more", "ask", "assistant", "map", "places", "devices", "clientError", "notificationSettings", "notifications", "chatDecisions"];
+const API_MODULES = ["units", "ads", "today", "search", "leads", "coldCalls", "unitsWrite", "viewings", "team", "usage", "settings", "leases", "savedSearches", "requests", "capabilities", "owners", "access", "avatar", "teamAdmin", "insights", "deals", "more", "ask", "assistant", "map", "places", "devices", "clientError", "notificationSettings", "notifications", "chatDecisions", "catalogueUpdates", "market"];
 
 /** [{ method, path }] of /api/v1 routes that need a signed-in person (path without the /api/v1 prefix). */
 function apiRoutes() {

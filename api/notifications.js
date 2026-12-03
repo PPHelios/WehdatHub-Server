@@ -25,6 +25,25 @@ function register(api, { pool }) {
       unread
     });
   });
+  // Managers: who got which alert, on which channel, why, and whether it went out (the website's notification log). Filters: from, to (YYYY-MM-DD, Cairo days), person.
+  api.get("/notifications/log", async (req, res) => {
+    const { broker } = req.session;
+    if (!Authz.isManager(broker)) return res.status(403).json({ error: "forbidden" });
+    const page = Math.max(1, Math.min(10000, parseInt(req.query.page, 10) || 1));
+    const DAY = /^\d{4}-\d{2}-\d{2}$/;
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const midnight = (v) => (DAY.test(String(v || "")) && !Number.isNaN(Date.parse(String(v) + "T00:00:00Z")) ? require("../services/leadRules").cairoMidnight(String(v)) : null);
+    const from = midnight(req.query.from);
+    const toStart = midnight(req.query.to);
+    const person = UUID.test(String(req.query.person || "")) ? String(req.query.person) : null;
+    const log = await Notifications.agencyLog(pool, broker, { limit: 50, offset: (page - 1) * 50, brokerId: person, from, to: toStart ? new Date(toStart.getTime() + 24 * 3600 * 1000) : null });
+    const people = page === 1 ? await Notifications.people(pool, broker) : undefined;
+    res.set("Cache-Control", "no-store");
+    return res.json({
+      items: log.rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, brokerName: r.broker_name, channel: r.channel || "inbox", reason: r.reason || null, status: r.status || null, createdAt: r.created_at, deliveredAt: r.delivered_at || null })),
+      page, more: log.more, ...(people ? { people } : {})
+    });
+  });
   api.get("/notifications/unread-count", async (req, res) => {
     res.set("Cache-Control", "no-store");
     return res.json({ unread: await Notifications.unreadCount(pool, req.session.broker) });

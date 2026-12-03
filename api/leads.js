@@ -20,6 +20,7 @@ const LeadRequests = require("../services/leadRequests");
 const FollowUpDrafts = require("../services/followUpDrafts");
 const Privacy = require("../services/privacy");
 const Store = require("../lib/listingStore");
+const Viewings = require("../services/viewings");
 
 const PAGE = 20;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -270,6 +271,27 @@ function register(api, { pool }) {
     const r = await Privacy.eraseLead(pool, req.session.broker, req.params.ref, { confirm: String((req.body || {}).confirm || "") });
     if (r.error) return res.status(r.error === "not_found" ? 404 : r.error === "confirm" ? 422 : 403).json({ error: r.error });
     return res.json({ ok: true });
+  });
+  // A client's data as a zip (agency owners only, 10 an hour), sent as base64 so the app can hand it to the share sheet. Same service as the website's export.
+  api.get("/leads/:ref/export", async (req, res) => {
+    const { broker } = req.session;
+    if (!Authz.isAgencyOwner(broker)) return res.status(403).json({ error: "forbidden" });
+    const gate = await RateLimit.hit(pool, "lead_export:broker:" + broker.id, RateLimit.LIMITS.leadExportBroker);
+    if (!gate.allowed) return res.set("Retry-After", String(gate.retryAfterSec || 3600)).status(429).json({ error: "too_many" });
+    const r = await Privacy.exportLead(pool, broker, req.params.ref);
+    if (r.error) return res.status(r.error === "not_found" ? 404 : 403).json({ error: r.error });
+    res.set("Cache-Control", "no-store");
+    return res.json({ filename: r.filename, mime: "application/zip", base64: Buffer.from(r.zip).toString("base64") });
+  });
+  // The lead's open viewing as a calendar file (.ics), as text for the app's share sheet.
+  api.get("/leads/:ref/viewing.ics", async (req, res) => {
+    const lead = await load(req, res);
+    if (!lead) return;
+    const v = await Viewings.latestFor(pool, req.session.broker.agency_id, lead.id);
+    if (!v || !Viewings.OPEN.includes(v.status)) return res.status(404).json({ error: "not_found" });
+    const lang = req.session.broker.preferred_lang === "en" ? "en" : "ar";
+    const entry = Viewings.calendarEntry(v, { lang, forBroker: true, leadLabel: Card.refLabel(lead.ref) + " · " + Card.displayName(lead, lang) });
+    return res.json({ filename: "viewing.ics", mime: "text/calendar", text: Viewings.ics(v, entry) });
   });
   // The client's message language ("ar" | "en" | null = the broker's), same rights as editing the lead.
   api.post("/leads/:ref/lang", async (req, res) => {

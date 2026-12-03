@@ -1,4 +1,4 @@
-// services/privacy.js — The PDPL duties for leads (Law 151/2020; Release 3 step 11, Q8 and Q9). Managers export a
+// services/privacy.js — The PDPL duties for leads (Law 151/2020; Release 3 step 11, Q8 and Q9). Agency owners export a
 // client's data (a zip with a .json and a readable .txt, nothing about other people) and erase a client (typing the
 // last 4 digits; a hard delete that keeps only a keyed hash of each phone, so a later re-capture says "this client
 // asked to be deleted"; deals stay without the client's name and phone). A daily job erases leads with no activity for
@@ -41,11 +41,11 @@ function eventData(ev) {
 }
 
 /**
- * Everything the agency holds about one client. Managers only.
+ * Everything the agency holds about one client. Agency owners only.
  * @returns {Promise<{ filename, zip: Buffer, data } | { error: "forbidden"|"not_found" }>}
  */
 async function exportLead(pool, actor, key, { now = new Date() } = {}) {
-  if (!Authz.canManageLeads(actor)) return { error: "forbidden" };
+  if (!Authz.isAgencyOwner(actor)) return { error: "forbidden" };
   const lead = await Leads.getLead(pool, actor, key);
   if (!lead) return { error: "not_found" };
   const events = await pool.query("SELECT kind, data, created_at, undone_at FROM lead_events WHERE lead_id = $1 AND agency_id = $2 ORDER BY id", [lead.id, actor.agency_id]);

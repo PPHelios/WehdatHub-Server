@@ -1,5 +1,5 @@
 // tests/crm/privacy.test.js — The PDPL duties (Release 3 step 11): export (a zip with .json and .txt, nothing about
-// other people, managers only, 10 an hour), erase (the last 4 digits; every CRM row gone, the deal kept without the
+// other people, agency owners only, 10 an hour), erase (the last 4 digits; every CRM row gone, the deal kept without the
 // client, a re-capture warns), retention (18 months, warned 30 days before, fixed clock), the payload purge (recent and
 // pending rows spared, bootRecovery still works) and P3: no client name or phone in operation_logs, log lines, push
 // payloads or wa_outbound metadata after the full flow.
@@ -49,10 +49,12 @@ const unzip = async (buffer) => {
   return { names, json: JSON.parse(await zip.file(names.find((n) => n.endsWith(".json"))).async("string")), txt: await zip.file(names.find((n) => n.endsWith(".txt"))).async("string") };
 };
 
-test("export: the client's data in a zip (.json and .txt), nothing about other people; managers only, 10 an hour", async () => {
+test("export: the client's data in a zip (.json and .txt), nothing about other people; agency owner only, 10 an hour", async () => {
+  await h.seedBroker("owner");
   const l = await fullClient();
   expect((await Privacy.exportLead(h.pool, await row("broker"), l.id)).error).toBe("forbidden");
-  const r = await Privacy.exportLead(h.pool, await row("admin"), l.id);
+  expect((await Privacy.exportLead(h.pool, await row("admin"), l.id)).error).toBe("forbidden");
+  const r = await Privacy.exportLead(h.pool, await row("owner"), l.id);
   const { names, json, txt } = await unzip(r.zip);
   expect(names.sort()).toEqual(["client-L-0001.json", "client-L-0001.txt"]);
   expect(json.client).toMatchObject({ reference: "L-0001", name: NAME, phones: [E164], notes: "wants a garden", stage: "won" });
@@ -65,10 +67,11 @@ test("export: the client's data in a zip (.json and .txt), nothing about other p
   expect(txt).toContain("called twice");
   expect((await h.query("SELECT 1 FROM lead_events WHERE kind = 'exported'")).length).toBe(1);
 
-  // Web: no-store zip for a manager, 403 for a broker, 429 after 10 an hour.
+  // Web: no-store zip for the owner, 403 for a broker or manager, 429 after 10 an hour.
   const b = await signIn(h, "broker");
   expect((await b.agent.get("/app/leads/L-0001/export")).status).toBe(403);
-  const a = await signIn(h, "admin");
+  expect((await (await signIn(h, "admin")).agent.get("/app/leads/L-0001/export")).status).toBe(403);
+  const a = await signIn(h, "owner");
   const res = await a.agent.get("/app/leads/L-0001/export").buffer(true).parse((resp, cb) => {
     const chunks = [];
     resp.on("data", (c) => chunks.push(c));
@@ -175,7 +178,8 @@ test("P3: after the full flow, no client name or phone in operation_logs, log li
     await require("../../services/matchSweep").sweep(h.pool, { now: new Date(Date.now() + 2000), watermark: { at: new Date(Date.now() - 60000).toISOString() } });
     await h.tap("broker", "ld:send:L-0001:HP-9");
     await h.text("broker", "deal L-0001 HP-9 8.5M commission 2%");
-    await Privacy.exportLead(h.pool, await row("admin"), 1);
+    await h.seedBroker("owner");
+    await Privacy.exportLead(h.pool, await row("owner"), 1);
     await Privacy.eraseLead(h.pool, await row("admin"), 1, { confirm: "1234" });
   } finally {
     spies.forEach((s) => s.mockRestore());

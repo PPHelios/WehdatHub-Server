@@ -602,7 +602,7 @@ ${manager
   </form>
 </section>
 <section class="card" id="privacy"><h2>🔒 ${L(lang, "بيانات الليد (للمدير)", "Client data (managers)")}</h2>
-  <p><a class="btn secondary" href="${path}/export">📦 ${L(lang, "تصدير بياناته (ملف مضغوط)", "Export their data (zip)")}</a></p>
+  ${isAgencyOwner(broker) ? html`<p><a class="btn secondary" href="${path}/export">📦 ${L(lang, "تصدير بياناته (ملف مضغوط)", "Export their data (zip)")}</a></p>` : ""}
   <form method="post" action="${path}/erase" class="row">${hidden}
     <label>${L(lang, "للمسح النهائي اكتب آخر 4 أرقام من رقمه", "To erase for good, type the last 4 digits of their number")}<input name="confirm" inputmode="numeric" maxlength="4" pattern="[0-9٠-٩]{4}" required dir="ltr"></label>
     <button type="submit" class="danger">🗑️ ${L(lang, "امسح الليد", "Erase the client")}</button>
@@ -818,10 +818,10 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
   write("contacted", (req, lead, version) => Leads.markContacted(pool, actor(req), lead.id, { version }), "contacted");
   write("assign", (req, lead, version) => Leads.assignLead(pool, actor(req), lead.id, req.body.broker || null, { version }), "assigned");
   write("claim", (req, lead, version) => Leads.claimLead(pool, actor(req), lead.id, { version }), "assigned");
-  // PDPL (Q9): managers export a client's data (zip, 10 an hour) and erase a client (the last 4 digits).
+  // PDPL (Q9): agency owners export a client's data (zip, 10 an hour); managers erase a client (the last 4 digits).
   web.get("/leads/:ref/export", async (req, res, next) => {
     const { broker } = req.session;
-    if (!isManager(broker)) return res.status(403).send(L(langOf(req), "للمديرين بس.", "Managers only."));
+    if (!isAgencyOwner(broker)) return res.status(403).send(L(langOf(req), "لصاحب المكتب بس.", "Agency owner only."));
     const gate = await RateLimit.hit(pool, `lead_export:broker:${broker.id}`, RateLimit.LIMITS.leadExportBroker);
     if (!gate.allowed) return res.set("Retry-After", String(gate.retryAfterSec || 3600)).status(429).send("Too many exports; try again later.");
     const r = await Privacy.exportLead(pool, broker, req.params.ref);
