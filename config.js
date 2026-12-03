@@ -94,6 +94,8 @@ function loadConfig(env = process.env) {
   return {
     isProd,
     port: int(env.PORT, 3000),
+    // Proxy hops in front of the app (req.ip = the client as the first trusted proxy saw it). 0 = none; prod default 1 (Traefik).
+    trustProxyHops: Math.min(5, Math.max(0, int(env.TRUST_PROXY_HOPS, isProd ? 1 : 0))),
     publicBaseUrl,
     webAnalyticsId: /^G-[A-Z0-9]{4,20}$/.test(env.WEB_ANALYTICS_ID || "") ? env.WEB_ANALYTICS_ID : null,
     bodyLimit: env.BODY_LIMIT || "512kb",

@@ -10,7 +10,6 @@ const Signup = require("../../services/signup");
 const TrialSignup = require("../../services/trialSignup");
 const Referrals = require("../../services/referrals");
 const Phone = require("../../domain/phone");
-const RateLimit = require("../../lib/rateLimit");
 const { html, phoneLtr } = require("../html");
 const { MARK } = require("../icons");
 
@@ -95,13 +94,7 @@ function register(web, { pool, page }) {
     if (!tiers[values.tier].enabled) return again("closed", 403);
     if (body.website) return res.redirect(303, "/app/signup");
     if (body.consent !== "1") return again("consent", 400);
-    const ipGate = await RateLimit.hit(pool, `signup:ip:${req.ip}`, TrialSignup.LIMITS.ip);
-    if (!ipGate.allowed) return again("rate", 429);
-    const digits = Phone.normalizePhone(values.phone);
-    if (digits) {
-      const phoneGate = await RateLimit.hit(pool, `signup:phone:${digits}`, TrialSignup.LIMITS.phone);
-      if (!phoneGate.allowed) return again("rate", 429);
-    }
+    if (!(await TrialSignup.gate(pool, req.ip, Phone.normalizePhone(values.phone))).allowed) return again("rate", 429);
     const r = await TrialSignup.start(pool, { ...values, lang });
     if (r.error) return again(r.error, r.error === "telegram_off" ? 503 : r.error === "closed" ? 403 : 400);
     return page(req, res, { title: title(lang), langSwitch: true, body: telegramStep(lang, r) });

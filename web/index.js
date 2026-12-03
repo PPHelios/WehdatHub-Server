@@ -53,8 +53,8 @@ function mountWeb(app, { pool, config }) {
       .type("html")
       .send(solo(s, lang, withCsrf(layout({ assets: assets.url, broker: s?.broker || null, csrf: s?.csrf || null, unread: s?.unread || 0, aiOff: s?.aiOff || [], planBanner: s?.planBanner || null, path: String(req.originalUrl || ""), ...opts, lang, analyticsId }), s?.csrf)));
   };
-  // Behind Render's proxy, req.ip is the client from X-Forwarded-For (rate limits).
-  if (config.isProd) app.set("trust proxy", 1);
+  // Behind the reverse proxy, req.ip is the client from X-Forwarded-For (rate limits); only that many hops are trusted.
+  if (config.trustProxyHops > 0) app.set("trust proxy", config.trustProxyHops);
 
   app.get("/robots.txt", (_req, res) => res.type("text/plain").send("User-agent: *\nDisallow: /app/\n"));
 

@@ -65,14 +65,9 @@ function register(api, { pool }) {
 
   api.post("/auth/signup", async (req, res) => {
     const TrialSignup = require("../services/trialSignup");
-    const ipGate = await RateLimit.hit(pool, `signup:ip:${req.ip}`, TrialSignup.LIMITS.ip);
-    if (!ipGate.allowed) return res.set("Retry-After", String(ipGate.retryAfterSec)).status(429).json({ error: "too_many" });
     const body = req.body || {};
-    const digits = Phone.normalizePhone(body.phone);
-    if (digits) {
-      const phoneGate = await RateLimit.hit(pool, `signup:phone:${digits}`, TrialSignup.LIMITS.phone);
-      if (!phoneGate.allowed) return res.set("Retry-After", String(phoneGate.retryAfterSec)).status(429).json({ error: "too_many" });
-    }
+    const gate = await TrialSignup.gate(pool, req.ip, Phone.normalizePhone(body.phone));
+    if (!gate.allowed) return res.set("Retry-After", String(gate.retryAfterSec)).status(429).json({ error: "too_many" });
     const tier = body.tier === "team" ? "team" : "solo";
     const name = String(body.name || "").trim().slice(0, 80);
     const agency = String(body.agency || "").trim().slice(0, 120) || (tier === "solo" ? name : "");
