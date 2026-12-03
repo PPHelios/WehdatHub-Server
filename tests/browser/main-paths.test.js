@@ -73,6 +73,8 @@ async function openAs(who = "broker") {
   pg.on("requestfinished", async (r) => { if (/step-check/.test(r.url())) CHECKS.push(`${(await r.response())?.status()} ${(await (await r.response())?.text().catch(() => "")) ?.slice(0, 200)}`); });
   pg.on("requestfailed", (r) => { if (/step-check/.test(r.url())) CHECKS.push(`failed ${r.failure()?.errorText}`); });
   const br = h.BROKERS[who];
+  // This file signs in more often than the real per-IP limit (30 / 10 min) allows.
+  await h.pool.query("DELETE FROM web_rate_limits WHERE bucket LIKE 'login_confirm:%'");
   const token = await WebAuth.issueLoginToken(h.pool, { id: br.id, agency_id: br.agency_id });
   await pg.goto(`${BASE}/app/login/confirm?t=${token}`);
   await pg.click("form button[type=submit], form input[type=submit]");
