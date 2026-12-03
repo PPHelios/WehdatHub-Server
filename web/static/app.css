@@ -2828,7 +2828,7 @@ main:has(.leadcard .pick:checked) { padding-block-end: 130px; }
   @keyframes sheet-up { from { opacity: 0; transform: translateY(24px); } }
   @keyframes fade-in { from { opacity: 0; } }
   @keyframes shimmer { to { background-position: -200% 0; } }
-  main > .card, main > .stack > .card, ol.results > li, .leadcard, .unitcard, .count, .kpi, .scard, .bcard { animation: rise var(--dur) var(--ease) backwards; }
+  ol.results > li, .leadcard, .unitcard, .count, .kpi, .scard, .bcard { animation: rise var(--dur) var(--ease) backwards; }
   ol.results > li:nth-child(2), .leadcard:nth-child(2), .unitcard:nth-child(2) { animation-delay: 30ms; }
   ol.results > li:nth-child(3), .leadcard:nth-child(3), .unitcard:nth-child(3) { animation-delay: 60ms; }
   ol.results > li:nth-child(4), .leadcard:nth-child(4), .unitcard:nth-child(4) { animation-delay: 90ms; }
@@ -2849,3 +2849,38 @@ main:has(.leadcard .pick:checked) { padding-block-end: 130px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ==========================================================================
+   App surfaces and cards (WehdatHub-App theme.ts emeraldSurfaces, Card.tsx, LeadCard.tsx, UnitCard.tsx, Pill.tsx).
+   ========================================================================== */
+:root { --bg: #eef3f1; --line: #dce5e1; --card-sub: #f5f8f6; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #060908; --card: #131a16; --line: #28342f; --card-sub: #1a241f; }
+}
+:root[data-theme="dark"] { --bg: #060908; --card: #131a16; --line: #28342f; --card-sub: #1a241f; }
+:root[data-theme="dark"] .top { background: var(--card); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .top { background: var(--card); } }
+/* Plain card: 1px border, radius 16, no shadow. Unit cards: the app's small shadow (dark: border only). */
+:root :is(.card, .count, .kpi, .acc, .scard, .bcard, .leadcard, details.card.sheet) { box-shadow: none; border-radius: var(--radius); }
+:root .unitcard { box-shadow: var(--shadow-sm); border-radius: var(--radius); }
+:root .leadcard { padding: var(--sp-md); }
+:root .leadcard.is-overdue { border-inline-start: 4px solid var(--bad-ink); }
+:root .leadcard:active { opacity: 0.84; transform: none; }
+:root .lc-top strong { font-weight: 800; }
+:root .lc-main .muted.small { font-size: var(--t-caption); }
+/* Numbers: display 28 on home tiles, title 22 on KPI cards. */
+:root .count strong { font-size: var(--t-display); font-weight: 700; }
+:root .kpi strong { font-size: var(--t-title); font-weight: 700; }
+:root .count.hot { background: var(--ok-soft); border-color: var(--ok); }
+:root .count.hot strong, :root .count.hot > span:last-child { color: var(--ok-ink); }
+:root .count.hot .count-ico { background: var(--card); color: var(--ok-ink); }
+/* Stage pills, same tones as the app's Pill: ok / warn / neutral / accent. */
+.chip.tone-ok { background: var(--ok-soft); color: var(--ok-ink); border: 1px solid var(--line); }
+.chip.tone-warn { background: var(--warn-soft); color: var(--warn-ink); border: 1px solid var(--line); }
+.chip.tone-neutral { background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
+.chip.tone-accent { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 33%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  :root :is(.unitcard, .count, .scard, .bcard):active { transform: scale(0.97); }
+}
+:root[data-theme="dark"] .brand b, :root[data-theme="dark"] .brand .mark { color: var(--brand-ink); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .brand b, :root:not([data-theme="light"]) .brand .mark { color: var(--brand-ink); } }
