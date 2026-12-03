@@ -1418,6 +1418,15 @@ async function distinctSources(pool, agencyId) {
   return [...new Set([...builtIn, ...intakeSources, ...sheetSources].filter(Boolean))];
 }
 
+/** Active brokers for the assign lists: open clients (stage not won or lost) and when they are away until. */
+async function brokersWithLoad(pool, agencyId) {
+  const { rows } = await pool.query(
+    `SELECT b.id, b.name, b.team_lead_id, b.away_until,
+            (SELECT count(*)::int FROM leads l WHERE ${Vis.leads("l")} AND l.agency_id = b.agency_id AND l.assigned_broker_id = b.id AND l.stage NOT IN ${Stages.CLOSED_SQL}) AS open_leads
+       FROM brokers b WHERE b.agency_id = $1 AND b.is_active ORDER BY b.name`, [agencyId]);
+  return rows;
+}
+
 /** Active agency members who can be selected in the "Added by" filter. */
 async function creatorsFor(pool, agencyId) {
   const { rows } = await pool.query("SELECT id, name, role FROM brokers WHERE agency_id = $1 AND is_active ORDER BY name, id", [agencyId]);
@@ -1470,6 +1479,7 @@ module.exports = {
   countTabs,
   queueByBroker,
   distinctSources,
+  brokersWithLoad,
   creatorsFor,
   timeline,
   releaseBrokerLeads

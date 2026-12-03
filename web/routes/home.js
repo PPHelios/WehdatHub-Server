@@ -100,7 +100,7 @@ ${sections.length ? html`<section class="card list"><ul class="rows">${sections.
     const en = broker.preferred_lang === "en";
     const now = new Date();
     const [welcome, day] = await Promise.all([Onboarding.welcomeFor(pool, broker), Today.build(pool, broker, now).catch(Swallow.logged(pool, "home.brief", null))]);
-    return page(req, res, { title: en ? "Today" : "اليوم", body: todayPage({ broker, agency, welcome, day, now, en, csrf: req.session.csrf }) });
+    return page(req, res, { title: en ? "Today" : "اليوم", body: require("../html").html`${require("../views/coach").coachTip("hubTabs", broker, en ? "en" : "ar")}${raw(String(todayPage({ broker, agency, welcome, day, now, en, csrf: req.session.csrf })))}` });
   });
 
   // Leases being tracked: the broker's own, a team lead's team, or all for managers (services/leases.js list).

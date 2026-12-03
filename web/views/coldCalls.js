@@ -6,6 +6,7 @@ const { requestFields } = require("./leads");
 const Phone = require("../../domain/phone");
 const ColdCallImport = require("../../domain/coldCallImport");
 const { html, raw, phoneLtr } = require("../html");
+const { emptyState } = require("./empty");
 const { L } = require("../../lib/copy");
 const Sheets = require("../../lib/sheets");
 
@@ -37,7 +38,19 @@ const statusLabel = (st, lang) => {
   return p ? L(lang, p[0], p[1]) : st;
 };
 
-function sheetsPage({ sheets, canUpload, canManageList = false, lang }) {
+/** "Call next": one tap opens the dialer on the next due number (the app's queue, ColdCalls.nextRow); the second link goes to the row to log the result. */
+function callNextCard(next, lang) {
+  const row = next && next.row;
+  const dial = row && row.call_phone;
+  if (!dial) return "";
+  return html`<section class="card row between" data-call-next>
+  <span><strong>${row.name || L(lang, "بدون اسم", "No name")}</strong> · ${phoneLtr(Phone.displayPhone(dial))}<br><span class="muted small">${next.due} ${L(lang, "مستحقة دلوقتي", "due now")}</span></span>
+  <span class="row"><a class="btn" href="${Phone.telUrl(dial)}" data-call-next-tel>📞 ${L(lang, "اتصل بالرقم الجاي", "Call next")}</a>
+  <a class="btn secondary" href="/app/cold-calls/${row.sheet_id}?calling=1">📝 ${L(lang, "سجّل النتيجة", "Log result")}</a></span>
+</section>`;
+}
+
+function sheetsPage({ sheets, canUpload, canManageList = false, next = null, lang }) {
   return html`<div class="row between">
   <h1>📞 ${L(lang, "المكالمات الباردة", "Cold calls")}</h1>
   <div class="row">
@@ -45,12 +58,13 @@ function sheetsPage({ sheets, canUpload, canManageList = false, lang }) {
   ${canUpload ? html`<a class="btn small" href="/app/cold-calls/import">📥 ${L(lang, "ارفع شيت", "Upload sheet")}</a>` : ""}
   </div>
 </div>
+${callNextCard(next, lang)}
 ${sheets.length
   ? html`<div class="stack">${sheets.map((s) => html`<a class="card task" href="/app/cold-calls/${s.id}" data-cc-sheet-item="${s.id}">
     <div class="row between"><strong>${s.title}</strong><span class="chip">${s.source_label}</span></div>
     <p class="muted small">${L(lang, "صفوف متاحة", "Rows")}: ${s.visible_rows} · ${L(lang, "جديد", "Unworked")}: ${s.unworked_count} · ${L(lang, "اتحوّل", "Converted")}: ${s.converted_count}${s.need_unit_count ? ` · ${statusLabel("need_unit", lang)}: ${s.need_unit_count}` : ""}${s.unit_collected_count ? ` · ${statusLabel("unit_collected", lang)}: ${s.unit_collected_count}` : ""}</p>
   </a>`)}</div>`
-  : html`<div class="card empty"><p>${L(lang, "مفيش شيتات مكالمات باردة لسه.", "No cold call sheets yet.")}</p>${canUpload ? html`<a class="btn" href="/app/cold-calls/import">📥 ${L(lang, "ارفع أول شيت", "Upload first sheet")}</a>` : ""}</div>`}`;
+  : emptyState({ lang, text: L(lang, "مفيش شيتات مكالمات باردة لسه.", "No cold call sheets yet."), action: canUpload ? html`<a class="btn" href="/app/cold-calls/import">📥 ${L(lang, "ارفع أول شيت", "Upload first sheet")}</a>` : "" })}`;
 }
 
 function importForm({ brokers, lang, csrf, error = null, assets = null }) {
@@ -125,7 +139,7 @@ function runOutcomes(run, lang) {
   });
 }
 
-function sheetPage({ sheet, rows, counts, runs = null, queue = null, runError, status, offset = 0, more = false, brokers, canRoundRobin, isDataEntry, lang, csrf, assets, requestWarning, undo = null, canUnblock = false, unitPrompt = false }) {
+function sheetPage({ sheet, rows, counts, runs = null, queue = null, next = null, runError, status, offset = 0, more = false, brokers, canRoundRobin, isDataEntry, lang, csrf, assets, requestWarning, undo = null, canUnblock = false, unitPrompt = false }) {
   const tabs = ["all", "unworked", "no_answer", "call_back", "not_interested", "wrong_number", "converted", "existing_lead", "need_unit", "unit_collected", "do_not_contact", "removed"];
   const totalCount = Object.values(counts || {}).reduce((acc, n) => acc + (Number(n) || 0), 0);
   const doneCount = totalCount - (Number(counts?.unworked) || 0);
@@ -165,6 +179,7 @@ function sheetPage({ sheet, rows, counts, runs = null, queue = null, runError, s
       <ul>${runs.filter((run) => run.closed_at).map((run) => html`<li>${run.campaign_name} · ${new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium" }).format(new Date(run.started_at))}${runOutcomes(run, lang)}</li>`)}</ul>
     </details>` : ""}
   </section>` : ""}
+  ${queue ? "" : callNextCard(next, lang)}
   <label class="check small"><input type="checkbox" data-cc-include-notes checked> ${L(lang, "تضمين ملخص الوحدة عند إنشاء وحدة", "Include property summary when creating a unit")}</label>
   ${queue ? html`<div class="card row between"><span>${queue.worked} / ${queue.assigned} ${L(lang, "أرقام اتشتغلت", "assigned rows worked")} · ${queue.due} ${L(lang, "مستحقة دلوقتي", "due now")}${queue.scheduled ? ` · ${queue.scheduled} ${L(lang, "متجدولة", "scheduled")}` : ""}</span><a class="btn secondary" href="/app/cold-calls/${sheet.id}">${L(lang, "كل الأرقام", "All rows")}</a></div>` : sheet.status === "active" ? html`<a class="btn" href="/app/cold-calls/${sheet.id}?calling=1">${L(lang, "ابدأ الاتصال", "Start calling")}</a>` : ""}
   ${undo ? html`<form class="card row between" method="post" action="/app/cold-calls/rows/${undo.rowId}/undo" data-cc-undo>
@@ -392,4 +407,4 @@ function importChanged({ id, excluded, unassigned, lang, csrf }) {
 </section>`;
 }
 
-module.exports = { sheetsPage, importForm, planPage, sheetPage, importChanged, reviewPage, doNotContactPage, resultsPage, statusLabel };
+module.exports = { callNextCard, sheetsPage, importForm, planPage, sheetPage, importChanged, reviewPage, doNotContactPage, resultsPage, statusLabel };

@@ -13,6 +13,7 @@ const { isManager, isDataEntry, isCrmOwner, isAgencyOwner } = require("../../lib
 const { supportUrl } = require("../../services/onboarding");
 const AgencyLogo = require("../../services/agencyLogo");
 const Storage = require("../../lib/supabase");
+const Avatar = require("../../services/avatar");
 const Session = require("../session");
 const OwnerAlerts = require("../../lib/ownerAlerts");
 const { uploads } = require("../uploads");
@@ -20,11 +21,28 @@ const { uploads } = require("../uploads");
 // C7: the agency logo on client pages and PDFs (managers upload it here).
 const uploadLogo = uploads([{ name: "logo", maxCount: 1, accept: /^image\/(png|jpeg|webp)$/ }], { maxMb: 2 });
 Session.allowMultipart(/^\/settings\/logo$/);
+const uploadAvatar = uploads([{ name: "photo", maxCount: 1, accept: /^image\/(png|jpeg|webp)$/ }], { maxMb: 2 });
+Session.allowMultipart(/^\/settings\/avatar$/);
 
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const hh = (h) => `${String(h).padStart(2, "0")}:00`;
+
+/** My profile photo: upload (re-encoded and stored in Supabase Storage, never on disk) or remove. */
+function avatarCard(lang, url, notice) {
+  const msg = { saved: ["✅ الصورة اتحفظت.", "✅ Photo saved."], removed: ["الصورة اتشالت.", "Photo removed."], bad: ["❌ الصورة مش مفهومة. حمّل PNG أو JPG أو WebP أقل من 2 ميجا.", "❌ Unreadable image. Upload a PNG, JPG or WebP under 2 MB."], failed: ["❌ الصورة ماتحفظتش؛ جرّب تاني.", "❌ The photo was not saved; try again."] }[notice];
+  return html`<section class="card stack" id="profile-photo" data-profile-photo>
+  <h2>📷 ${L(lang, "صورتي", "My photo")}</h2>
+  ${msg ? html`<p class="notice" role="status" data-avatar-notice="${notice}">${L(lang, ...msg)}</p>` : ""}
+  <div class="avatar-form">${url ? html`<img src="${url}" alt="" data-avatar-img>` : html`<span class="muted" data-avatar-none>${L(lang, "لسه مفيش صورة.", "No photo yet.")}</span>`}
+  <form method="post" action="/app/settings/avatar" enctype="multipart/form-data" class="row">
+    <input type="file" name="photo" accept="image/png,image/jpeg,image/webp" required>
+    <button type="submit" class="secondary">${L(lang, "ارفع الصورة", "Upload photo")}</button>
+  </form></div>
+  ${url ? html`<form method="post" action="/app/settings/avatar/remove"><button type="submit" class="link">${L(lang, "شيل الصورة", "Remove photo")}</button></form>` : ""}
+</section>`;
+}
 
 async function loadBroker(pool, broker) {
   const { rows } = await pool.query("SELECT notify_prefs, telegram_chat_id, quiet_line FROM brokers WHERE id = $1 AND agency_id = $2", [broker.id, broker.agency_id]);
@@ -202,6 +220,7 @@ function register(web, { pool, page }) {
     const agency = manager && isAgencyOwner(broker) ? (await pool.query("SELECT logo_url FROM agencies WHERE id = $1", [broker.agency_id])).rows[0] || {} : null;
     const logoNotice = { saved: ["✅ الشعار اتحفظ.", "✅ Logo saved."], bad: ["❌ الصورة مش مفهومة. حمل PNG أو JPG أو WebP أقل من 2 ميجا.", "❌ Unreadable image. Upload a PNG, JPG or WebP under 2 MB."], removed: ["الشعار اتشال.", "Logo removed."], failed: ["❌ التحميل فشل، جرب تاني.", "❌ The upload failed; try again."] }[req.query.logo];
     const passkeyNotice = { on: ["✅ اتفتحت. ضيف Passkey على الجهاز ده.", "✅ On. Add a passkey on this device."], off: ["اتقفلت، والـ Passkeys اتمسحت.", "Off; your passkeys were removed."], removed: ["الـ Passkey اتمسحت.", "Passkey removed."] }[req.query.passkey];
+    const avatarUrl = crm ? null : await Avatar.currentUrl(pool, broker);
     const owner = isAgencyOwner(broker) && !crm;
     const support = supportUrl(broker, lang);
     const brandHtml = manager && agency ? brandSection(lang, agency, logoNotice ? html`<p class="notice" data-logo-notice="${req.query.logo}">${L(lang, ...logoNotice)}</p>` : "") : "";
@@ -221,6 +240,7 @@ ${pushed === "ok" ? html`<p class="card notice ok" role="status">🔔 ${L(lang, 
 ${pushed === "none" ? html`<p class="card notice bad" role="status">${L(lang, "الإشعارات مش مفعلة على أي جهاز لسه.", "Notifications aren't on in any browser yet.")}</p>` : ""}
 <section id="me" class="sect stack" data-settings-section="me">
 <h2 class="sect-title">🙋 ${L(lang, "أنا", "Me")}</h2>
+${crm ? "" : avatarCard(lang, avatarUrl, req.query.avatar)}
 <nav class="row" aria-label="${L(lang, "اختصارات الإعدادات", "Settings shortcuts")}">
   <a class="btn secondary small" href="#alert-preferences">${L(lang, "قنوات التنبيه والتذكير", "Alert channels and reminders")}</a>
   <a class="btn secondary small" href="#push">${L(lang, "إشعارات الجهاز ده", "Notifications on this device")}</a>
@@ -362,6 +382,16 @@ ${planHtml}`
     const out = await AgencyLogo.setLogo(pool, req.session.broker, (req.files?.logo || [])[0]);
     if (out.error === "forbidden") return res.status(403).send("Agency owner only");
     return res.redirect(303, `/app/settings?logo=${out.ok ? "saved" : out.error === "bad" ? "bad" : "failed"}#brand`);
+  });
+
+  web.post("/settings/avatar", uploadAvatar, async (req, res) => {
+    const out = await Avatar.setAvatar(pool, req.session.broker, (req.files?.photo || [])[0], "web");
+    return res.redirect(303, `/app/settings?avatar=${out.ok ? "saved" : out.error === "bad_image" || out.error === "photo_missing" ? "bad" : "failed"}#profile-photo`);
+  });
+
+  web.post("/settings/avatar/remove", async (req, res) => {
+    await Avatar.clearAvatar(pool, req.session.broker, "web");
+    return res.redirect(303, "/app/settings?avatar=removed#profile-photo");
   });
 
   web.post("/settings/logo/remove", async (req, res) => {

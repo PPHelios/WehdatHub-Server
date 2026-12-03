@@ -18,6 +18,8 @@ const A = require("../../domain/assistant");
 const { isManager, isAgencyOwner } = require("../../lib/authz");
 const AiBlock = require("../../lib/aiBlock");
 const { html } = require("../html");
+const { coachTip } = require("../views/coach");
+const ApiAssistant = require("../../api/assistant");
 
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
@@ -45,6 +47,15 @@ async function resultsBlock(pool, broker, query, lang, assets) {
   return { data: r, view: resultsView(lang, r, { q: String(query.q || "").trim().slice(0, 500), sort: r.sort, drop: String(query.drop || ""), explicit, base: "/app/ask/results", trackSrc: assets ? assets.url("askTrack.js") : null }) };
 }
 
+/** "Wrong" / "Not what I asked": the app's feedback (POST /api/v1/assistant/feedback) on a web answer; htmx swaps the buttons for a thank-you. */
+function feedbackForm({ question, intent, route, lang }) {
+  return html`<form method="post" action="/app/ask/feedback" class="row wrap" data-feedback hx-post="/app/ask/feedback" hx-swap="outerHTML" aria-label="${L(lang, "إيه المشكلة في الإجابة؟", "What was wrong with the answer?")}">
+  <input type="hidden" name="q" value="${question}"><input type="hidden" name="intent" value="${intent || ""}"><input type="hidden" name="route" value="${route || ""}">
+  <span class="muted small">${L(lang, "الإجابة مش كويسة؟", "Not a good answer?")}</span>
+  <button type="submit" name="reason" value="wrong" class="secondary small">${L(lang, "الإجابة غلط", "Wrong answer")}</button>
+  <button type="submit" name="reason" value="not_asked" class="secondary small">${L(lang, "مش ده اللي سألت عنه", "Not what I asked")}</button></form>`;
+}
+
 function answerCard(out, question, lang) {
   const al = out.lang;
   const dates = out.found ? Assistant.datesLine(out.dates || [], al) : "";
@@ -54,6 +65,7 @@ function answerCard(out, question, lang) {
   <p class="pre" data-answer-text>${out.answer}</p>
   ${out.source === "local" ? html`<p class="muted small" data-answer-local>${L(lang, "الرد ده متكتب من بيانات الشركة مباشرة (المساعد الذكي مش متاح دلوقتي).", "This answer is written straight from the agency's data (the AI is not available right now).")}</p>` : ""}
   ${dates ? html`<p class="muted" data-answer-dates>${dates}</p>` : ""}
+  ${feedbackForm({ question, intent: "ask", route: out.source || "ai", lang })}
   ${forClient ? html`<p><a class="btn" href="https://wa.me/?text=${encodeURIComponent(out.answer)}" target="_blank" rel="noopener noreferrer" data-send-whatsapp>📤 ${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a></p>` : ""}
 </section>`;
 }
@@ -69,7 +81,7 @@ function register(web, { pool, page, assets }) {
     return page(req, res, {
       title: L(lang, "اسأل", "Ask"),
       nav: "ask",
-      body: html`<h1>💬 ${L(lang, "اسأل المساعد", "Ask the assistant")}</h1>
+      body: html`${coachTip("mic", broker, lang)}<h1>💬 ${L(lang, "اسأل المساعد", "Ask the assistant")}</h1>
 <p class="muted">${L(lang, "بيرد من بيانات الشركة بس (المشاريع، الأسعار، البروشور، الليدز بتوعك، متابعاتك، الوحدات) ومعاه تاريخ البيانات. لو المعلومة مش عندنا هيقولك كده ومش هيخمّن.", "Answers only from the agency's data (projects, prices, brochures, your clients, follow-ups, units), with the data's date. If we don't have it, it says so and never guesses.")}</p>
 ${saved ? html`<p class="notice ok card" data-info-saved>✅ ${L(lang, `اتضافت المعلومة على ${saved.kind === "unit" ? "الوحدة" : "المشروع"} ${saved.name}. المساعد هيستخدمها من دلوقتي.`, `Added to ${saved.kind === "unit" ? "unit" : "project"} ${saved.name}. The assistant will use it from now on.`)}</p>` : ""}
 ${error ? html`<p class="notice bad card" data-assistant-error="${error}">${AiBlock.BLOCKS.includes(error) ? AiBlock.text(error, lang, { owner: isAgencyOwner(req.session.broker) }) : (ERRORS[error] || ERRORS.ai)[lang === "en" ? 1 : 0]}</p>` : ""}
@@ -89,6 +101,7 @@ ${error ? html`<p class="notice bad card" data-assistant-error="${error}">${AiBl
   <button type="submit">${L(lang, "ابحث", "Search")}</button>
 </form>
 ${report ? html`<section class="card" data-assistant-report aria-live="polite"><p class="muted">${question}</p><h2>${report.headline}</h2>
+  ${feedbackForm({ question, intent: report.intent, route: report.modeUsed, lang })}
   ${report.windowLabel ? html`<p class="muted">${report.windowLabel}</p>` : ""}
   ${(report.cards || []).map((card) => html`${card.title ? html`<h3>${card.title}</h3>` : ""}
     ${card.answer ? html`<p class="pre">${card.answer}</p>` : ""}
@@ -152,6 +165,19 @@ ${missed
   web.post("/ask/action", async (req, res) => {
     const r = await require("../../services/searchLog").action(pool, req.session.broker, String(req.body.sl || ""), String(req.body.action || ""), req.body.detail);
     return res.status(r.ok ? 204 : 404).end();
+  });
+
+  // Same store as the app's POST /assistant/feedback (api/assistant.js saveMiss): verdict "down", reason wrong | not_asked.
+  web.post("/ask/feedback", async (req, res) => {
+    const broker = req.session.broker;
+    const lang = langOf(req);
+    const q = String(req.body.q || "").trim();
+    const reason = ApiAssistant.REASONS.includes(req.body.reason) ? req.body.reason : null;
+    if (!q || q.length > 1000 || !reason) return res.status(422).type("text/plain").send(L(lang, "مش مظبوط.", "Not valid."));
+    const gate = await RateLimit.hit(pool, `search:broker:${broker.id}`, RateLimit.LIMITS.searchBroker);
+    if (!gate.allowed) return res.status(429).type("text/plain").send(ERRORS.rate[lang === "en" ? 1 : 0]);
+    await ApiAssistant.saveMiss(pool, broker, { q, lang, intent: req.body.intent, route: req.body.route || null, verdict: "down", reason });
+    return res.type("html").send(String(html`<p class="muted small" role="status" data-feedback-thanks>🙏 ${L(lang, "شكرًا، هنحسّنها", "Thanks, we will improve it")}</p>`));
   });
 
   web.post("/ask/info", async (req, res) => {

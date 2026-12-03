@@ -36,6 +36,7 @@
  "/dashboard": "api:/dashboard",
  "/deals": "api:/deals",
  "/deals/:ref": "api:/deals/:ref",
+ "/deals/cash": "api:/deals/cash-activity",
  "/deals/new": "api:/deals",
  "/failures": "web-only: owner failure report",
  "/guide": "web-only: help pages",

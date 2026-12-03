@@ -27,6 +27,7 @@ const Owners = require("../../services/unitOwners");
 const Bulk = require("../../services/bulk");
 const { logOperation } = require("../../lib/db");
 const { html, raw } = require("../html");
+const { emptyState } = require("../views/empty");
 const Today = require("../../services/today");
 const TodayCards = require("../todayCards");
 const { resultItem, factList } = require("../views/units");
@@ -234,7 +235,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
   </select>
   <button type="submit" data-no-tg-main>${L(lang, "تطبيق على المختار", "Apply to selected")}</button>
 </form>`
-  : html`<div class="card empty"><p data-total="0">${active || q ? L(lang, "مفيش وحدات بالشروط دي.", "No units match.") : L(lang, "مفيش وحدات هنا.", "No units here.")}</p>${active || q ? "" : html`<a class="btn" href="/app/units/new">${L(lang, "ضيف وحدة", "Add a unit")}</a>`}</div>`}`
+  : emptyState({ lang, total0: true, text: active || q ? L(lang, "مفيش وحدات بالشروط دي.", "No units match.") : L(lang, "مفيش وحدات هنا.", "No units here."), action: active || q ? "" : html`<a class="btn" href="/app/units/new">${L(lang, "ضيف وحدة", "Add a unit")}</a>` })}`
     }, code);
   }
   web.get("/units", (req, res) => unitsList(req, res));

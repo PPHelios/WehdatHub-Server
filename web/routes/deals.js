@@ -17,6 +17,7 @@ const Card = require("../../domain/leadCard");
 const Commission = require("../../domain/commission");
 const { isAgencyOwner, isManager, canEditDeal } = require("../../lib/authz");
 const { html } = require("../html");
+const { emptyState } = require("../views/empty");
 const Vis = require("../../lib/visibility");
 
 const { L } = require("../../lib/copy");
@@ -132,7 +133,7 @@ async function colleagues(pool, broker) {
   return rows;
 }
 
-function moneyOverview(lang, summary, goal, ownTarget, defaults) {
+function moneyOverview(lang, summary, goal, ownTarget, defaults, { drill = false } = {}) {
   const l = (ar, en) => L(lang, ar, en);
   return html`<section class="card stack" id="money-overview">
     <h2>${l("فلوس الشهر ده", "Money this month")}</h2>
@@ -151,11 +152,11 @@ function moneyOverview(lang, summary, goal, ownTarget, defaults) {
         <label>${l("نسبة نصيب البروكر (%)", "Default broker earnings rate (%)")} <input name="defaultRate" inputmode="decimal" value="${defaults.defaultRate ?? ""}"></label>
         <button type="submit">${l("احفظ الإعدادات", "Save defaults")}</button>
       </form></details>` : ""}
-    ${[[summary.received, l("تحصيل الشركة", "Agency collections")],
-       [summary.paid, summary.scope === "agency" ? l("مدفوعات الشركة", "Agency payouts") : l("اتدفع لك", "Paid to you")],
+    ${[[summary.received, l("تحصيل الشركة", "Agency collections"), "received"],
+       [summary.paid, summary.scope === "agency" ? l("مدفوعات الشركة", "Agency payouts") : l("اتدفع لك", "Paid to you"), "paid"],
        [summary.with_brokers, summary.scope === "agency" ? l("تحصيل الشهر لسه مع الوسطاء", "This month's collections still with brokers") : l("تحصيل الشهر لسه معاك", "This month's collections still with you")]]
-      .filter(([figure]) => figure).map(([figure, label]) => html`<div class="stack">
-        <h3>${label}</h3><p dir="ltr">${figure.original.join(" + ") || "0 EGP"}
+      .filter(([figure]) => figure).map(([figure, label, metric]) => html`<div class="stack">
+        <h3>${label}</h3>${drill && metric ? html`<a class="btn secondary small" data-money-drill="${metric}" href="/app/deals/cash?metric=${metric}&from=${summary.from}&to=${summary.to}">${l("افتح القايمة بالتواريخ", "Open the dated list")} ›</a>` : ""}<p dir="ltr">${figure.original.join(" + ") || "0 EGP"}
           ${figure.egp.missing.length ? l("· تقدير الجنيه ناقص", "· EGP estimate incomplete")
             : figure.original.length && figure.original.join(" + ") !== figure.egp.display ? `≈ ${figure.egp.display}` : ""}</p>
         ${Object.keys(figure.amounts).map((currency) => {
@@ -187,7 +188,7 @@ function register(web, { pool, page }) {
       title: L(lang, "الصفقات", "Deals"),
       nav: "deals",
       body: html`<h1>🤝 ${L(lang, "الصفقات", "Deals")}</h1>
-${overview ? moneyOverview(lang, ...overview) : html`<a class="btn secondary" href="/app/deals?money=1#money-overview">${L(lang, "فلوس الشهر ده", "Money this month")}</a>`}
+${overview ? moneyOverview(lang, ...overview, { drill: isAgencyOwner(broker) }) : html`<a class="btn secondary" href="/app/deals?money=1#money-overview">${L(lang, "فلوس الشهر ده", "Money this month")}</a>`}
 <section class="card" id="totals"><h2>📊 ${manager ? L(lang, "إجمالي الشهور", "Monthly totals") : L(lang, "نصيبك كل شهر", "Your share per month")}</h2>
 ${totals.length
   ? html`<table class="table"><thead><tr><th>${L(lang, "الشهر", "Month")}</th><th>${L(lang, "صفقات", "Deals")}</th>${manager
@@ -197,7 +198,7 @@ ${totals.length
         ? html`<td>${money(t.volume, lang)}</td><td>${money(t.commission, lang)}</td><td>${money(t.external, lang)}</td><td>${money(t.agency, lang)}</td>`
         : html`<td>${money(t.mine, lang)}</td>`}</tr>`
     )}</tbody></table>`
-  : html`<p class="muted">${L(lang, "مفيش صفقات لسه.", "No deals yet.")}</p>`}
+  : emptyState({ lang, text: L(lang, "مفيش صفقات لسه.", "No deals yet.") })}
 </section>
 ${rows.length
   ? html`<ul class="list">${rows.map(
@@ -207,6 +208,30 @@ ${rows.length
 <p class="row">${n > 0 ? html`<a href="/app/deals?page=${n - 1}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} ${more ? html`<a href="/app/deals?page=${n + 1}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p>`
   : ""}
 <p class="muted">${L(lang, "تسجل الصفقة من صفحة الليد (🤝 سجل صفقة) أو للبوت: صفقة L-0042 VIL-08 8.5 مليون عمولة 2%", "Record a deal from the lead's page (🤝 Record deal) or to the bot: deal L-0042 VIL-08 8.5M commission 2%")}</p>`
+    });
+  });
+
+  // The dated list behind a money total (the app's CashActivity screen: GET /api/v1/deals/cash-activity). Agency owner only, like the app.
+  web.get("/deals/cash", async (req, res) => {
+    const lang = langOf(req);
+    const { broker } = req.session;
+    const metric = req.query.metric;
+    if (!isAgencyOwner(broker)) return res.sendStatus(403);
+    const range = require("../../domain/assistantRouter").resolveInterval({ from: req.query.from, to: req.query.to, maxDays: 366 });
+    if (!["received", "paid"].includes(metric) || range.error) return res.sendStatus(422);
+    const offset = Math.min(10000, Math.max(0, parseInt(req.query.offset, 10) || 0));
+    const out = await require("../../services/homePerformance").cashActivity(pool, broker, { from: range.from.toISOString(), to: range.to.toISOString() }, { metric, offset });
+    const here = (o) => `/app/deals/cash?metric=${metric}&from=${encodeURIComponent(req.query.from)}&to=${encodeURIComponent(req.query.to)}&offset=${o}`;
+    return page(req, res, {
+      title: metric === "received" ? L(lang, "التحصيل", "Collections") : L(lang, "المدفوعات", "Payouts"),
+      nav: "deals",
+      body: html`<h1>${metric === "received" ? L(lang, "تحصيل الشركة", "Agency collections") : L(lang, "مدفوعات الشركة", "Agency payouts")}</h1>
+<p class="muted" dir="ltr">${String(req.query.from).slice(0, 10)} → ${String(req.query.to).slice(0, 10)}</p>
+${out.items.length
+  ? html`<ul class="list" data-cash-list>${out.items.map((row) => html`<li class="card"><strong dir="ltr">${row.amount} ${row.currency}</strong><div class="muted">${row.day} · <a href="/app/deals/${Deals.refLabel(row.ref)}">${Deals.refLabel(row.ref)}</a></div></li>`)}</ul>`
+  : emptyState({ lang, text: L(lang, "مفيش حركات في الفترة دي.", "No entries in this period.") })}
+<p class="row">${offset > 0 ? html`<a class="btn secondary" href="${here(Math.max(0, offset - 30))}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} ${out.more ? html`<a class="btn secondary" href="${here(offset + 30)}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p>
+<a class="btn secondary" href="/app/deals?money=1#money-overview">${L(lang, "رجوع", "Back")}</a>`
     });
   });
 

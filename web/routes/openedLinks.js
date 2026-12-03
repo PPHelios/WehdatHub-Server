@@ -7,6 +7,7 @@ const OpenedLinks = require("../../services/openedLinks");
 const Card = require("../../domain/leadCard");
 const Authz = require("../../lib/authz");
 const { html } = require("../html");
+const { emptyState } = require("../views/empty");
 const { icon } = require("../icons");
 
 const { L } = require("../../lib/copy");
@@ -104,7 +105,7 @@ ${filtersForm({ f, lang, brokers, teamLeads, manager })}
 ${out.rows.length
   ? html`<ol class="results">${out.rows.map((r) => linkRow(r, lang))}</ol>
 <nav class="row" aria-label="${L(lang, "الصفحات", "Pages")}">${out.page > 0 ? html`<a class="btn secondary" href="${pageLink(out.page - 1)}">${L(lang, "→ السابق", "← Previous")}</a>` : html`<span></span>`}${out.page + 1 < out.pages ? html`<a class="btn secondary" href="${pageLink(out.page + 1)}">${L(lang, "التالي ←", "Next →")}</a>` : ""}</nav>`
-  : html`<div class="card empty"><p data-total="0">${L(lang, "مفيش روابط بالشروط دي.", "No links match.")}</p></div>`}`;
+  : emptyState({ lang, total0: true, text: L(lang, "مفيش روابط بالشروط دي.", "No links match.") })}`;
     return page(req, res, { title: L(lang, "اللينكات المرسلة", "Sent links"), nav: "links", body });
   });
 }
