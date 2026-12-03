@@ -272,10 +272,10 @@ function register(api, { pool }) {
     if (r.error) return res.status(r.error === "not_found" ? 404 : r.error === "confirm" ? 422 : 403).json({ error: r.error });
     return res.json({ ok: true });
   });
-  // A client's data as a zip (managers, 10 an hour), sent as base64 so the app can hand it to the share sheet. Same service as the website's export.
+  // A client's data as a zip (agency owners only, 10 an hour), sent as base64 so the app can hand it to the share sheet. Same service as the website's export.
   api.get("/leads/:ref/export", async (req, res) => {
     const { broker } = req.session;
-    if (!Authz.isManager(broker)) return res.status(403).json({ error: "forbidden" });
+    if (!Authz.isAgencyOwner(broker)) return res.status(403).json({ error: "forbidden" });
     const gate = await RateLimit.hit(pool, "lead_export:broker:" + broker.id, RateLimit.LIMITS.leadExportBroker);
     if (!gate.allowed) return res.set("Retry-After", String(gate.retryAfterSec || 3600)).status(429).json({ error: "too_many" });
     const r = await Privacy.exportLead(pool, broker, req.params.ref);
