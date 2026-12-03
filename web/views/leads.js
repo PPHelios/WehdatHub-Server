@@ -18,16 +18,19 @@ const when = (d, lang) =>
   d ? new Date(d).toLocaleString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
 const leadPath = (lead, sub = "") => `/app/leads/${Card.refLabel(lead.ref)}${sub}`;
 
+// Same colours as the app's stageTone (components/LeadCard.tsx).
+const stageTone = (stage) => (stage === "won" || stage === "new" ? "ok" : stage === "negotiation" || stage === "reservation" ? "warn" : stage === "lost" || stage === "junk" ? "neutral" : stage === "future_opportunity" ? "accent" : "");
+
 function leadRow(lead, lang, { manager = false, now = new Date(), selectable = false, backTo = "/app/leads", canNudge = false } = {}) {
   const overdue = lead.follow_up_status === "open" && new Date(lead.next_follow_up_at) < now;
   const phone = (lead.phones || [])[0];
   const digits = phone ? String(phone).replace(/\D/g, "") : "";
-  return html`<li class="card leadcard" data-lead="${Card.refLabel(lead.ref)}">
+  return html`<li class="card leadcard${overdue ? " is-overdue" : ""}" data-lead="${Card.refLabel(lead.ref)}">
   ${selectable ? html`<input class="pick" form="lead-bulk" type="checkbox" name="lead" value="${Card.refLabel(lead.ref)}:${lead.version}" aria-label="${L(lang, "اختار", "Select")} ${Card.refLabel(lead.ref)}">` : ""}
   <span class="more-avatar lead-avatar" aria-hidden="true">${[...Card.displayName(lead, lang)][0]}</span>
   <a class="lc-main" href="${leadPath(lead)}">
     <span class="lc-top"><strong>${phoneOrText(Card.displayName(lead, lang))}</strong><span class="muted small" dir="ltr">${Card.refLabel(lead.ref)}</span></span>
-    <span class="tags"><span class="chip">${Stages.stageLabel(lead.stage, lang)}</span>${lead.hot_at ? html`<span class="chip hot">${L(lang, "مهتم جداً", "Very interested")}</span>` : ""}<span class="muted small">${Stages.kindLabel(lead.kind, lang)}${lead.source ? ` · ${Stages.sourceLabel(lead.source, lang)}` : ""}${lead.creator_name ? ` · ${L(lang, `أضافه ${lead.creator_name}`, `Added by ${lead.creator_name}`)}` : ""}</span></span>
+    <span class="tags"><span class="chip ${stageTone(lead.stage) ? "tone-" + stageTone(lead.stage) : ""}">${Stages.stageLabel(lead.stage, lang)}</span>${lead.hot_at ? html`<span class="chip hot">${L(lang, "مهتم جداً", "Very interested")}</span>` : ""}<span class="muted small">${Stages.kindLabel(lead.kind, lang)}${lead.source ? ` · ${Stages.sourceLabel(lead.source, lang)}` : ""}${lead.creator_name ? ` · ${L(lang, `أضافه ${lead.creator_name}`, `Added by ${lead.creator_name}`)}` : ""}</span></span>
     <span class="${overdue ? "bad-text" : "muted"} small">${lead.follow_up_status === "open"
       ? `⏰ ${when(lead.next_follow_up_at, lang)}${overdue ? L(lang, " (متأخرة)", " (overdue)") : ""}`
       : Stages.isClosed(lead.stage) ? "" : L(lang, "⏰ مفيش خطوة جاية", "⏰ No next step")}${manager ? ` · ${lead.assignee_name || L(lang, "مش متسلم", "Unassigned")}` : ""}</span>
