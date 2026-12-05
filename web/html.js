@@ -94,6 +94,9 @@ ${broker ? sideMenu(broker, tab, lang, { crm, path }) : ""}
 }
 
 // Where ← Back goes without history: a sub-page returns to its list, the rest to the home page.
+// A figure with nothing in it ("0", "0 EGP", "—") is not shown. A "0%" rate is a real result and stays.
+const isBlankFigure = (v) => !/[1-9١-٩%]/.test(String(v ?? ""));
+
 const BACK = { search: "/app/search", units: "/app/units", leads: "/app/leads", deals: "/app/deals", catalogue: "/app/catalogue" };
 
 /** Onboarding: the "?" tip of a main screen (3-4 steps, domain/onboarding.js). */
@@ -376,4 +379,4 @@ function withCsrf(pageHtml, csrf) {
   );
 }
 
-module.exports = { sideMenu, tabsFor, moreGroups, SafeHtml, html, raw, phoneLtr, phoneOrText, escapeHtml, jsonAttr, layout, themeToggle, brandLink, withCsrf, navFor, tabOf, HTMX_CONFIG };
+module.exports = { isBlankFigure, sideMenu, tabsFor, moreGroups, SafeHtml, html, raw, phoneLtr, phoneOrText, escapeHtml, jsonAttr, layout, themeToggle, brandLink, withCsrf, navFor, tabOf, HTMX_CONFIG };
