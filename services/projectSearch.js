@@ -261,7 +261,7 @@ const DROPS = { place: ["locations", "places", "place_terms"], area: ["area_min"
  * filters over them, then search(). query: { q, sort, page, per, drop, pmin, pmax, amin, amax, dmax, imax, bed }.
  * → { chips: [{ key, value }], dropped, filters, ...search result }
  */
-async function fromQuery(pool, broker, query = {}, { AI = null } = {}) {
+async function fromQuery(pool, broker, query = {}, { AI = null, paidByCaller = false, voicePaid = false } = {}) {
   const Q = require("../domain/searchQuery");
   const SearchLink = require("../domain/searchLink");
   const q = String(query.q || "").trim().slice(0, 500);
@@ -276,8 +276,8 @@ async function fromQuery(pool, broker, query = {}, { AI = null } = {}) {
     const Search = require("./search");
     const Switches = require("./aiSwitches");
     const lang = broker.preferred_lang === "en" ? "en" : "ar";
-    const parseCtx = ViewGuard.active() ? { lang } : { pool, AI, broker, lang };
-    parse = await Search.parseRequest(AI, { text: q, ctx: parseCtx, aiAllowed: Boolean(AI) && (await Switches.isOn(pool, broker.agency_id, "search_ai").catch(() => false)), neverCharge: true }).catch(() => null);
+    const parseCtx = ViewGuard.active() ? { lang } : { pool, AI, broker, lang, voicePaid };
+    parse = await Search.parseRequest(AI, { text: q, ctx: parseCtx, aiAllowed: Boolean(AI) && (await Switches.isOn(pool, broker.agency_id, "search_ai").catch(() => false)), neverCharge: paidByCaller }).catch(() => null);
     base = parse ? parse.parsed.filters : Q.fallbackParse(q).filters;
   }
   const token = SearchLink.encodeFilters(base);

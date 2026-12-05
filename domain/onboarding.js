@@ -41,7 +41,7 @@ const TIPS = {
   add: [
     ["اكتب التفاصيل أو سجّل فويس، والبرنامج يملا الخانات.", "Type the details or record a voice note; the form fills itself."],
     ["راجع الخانات وكمّل الناقص.", "Check the fields and fill in what's missing."],
-    ["ضيف الصور ورتّبها بالسحب: لو رتّبتها بنفسك مش بنستخدم الذكاء الاصطناعي وده بيوفر رصيدك.", "Add photos and drag them into order: a hand-set order skips AI ordering and saves your AI credits."],
+    ["ضيف الصور ورتّبها بالسحب: أول صورة هي الغلاف.", "Add photos and drag them into order: the first one is the cover."],
     ["بعد الحفظ هتشوف سعر المتر مقارنة بوحدات شبهها.", "After saving you see the price per m² against similar units."]
   ],
   leads: [

@@ -5,6 +5,8 @@ const multer = require("multer");
 const { csrfAfterParse, staleToken } = require("./session");
 
 const MB = 1024 * 1024;
+// Voice notes are capped near 2 minutes by size (phones and browsers record at about 128-192 kbps).
+const VOICE_MAX_BYTES = 3 * MB;
 // Uploads are held in memory while they are read, so only a few run at once; the rest are told to try again in a moment
 // (Render's free plan has 512 MB; 4 uploads of up to 15 photos at 10 MB would otherwise be able to fill it).
 const MAX_PARALLEL = Number(process.env.UPLOADS_IN_PARALLEL) > 0 ? Number(process.env.UPLOADS_IN_PARALLEL) : 4;
@@ -38,6 +40,12 @@ function uploads(fields, { maxMb = 10, fieldSizeKb = 256 } = {}) {
     res.on("close", free);
     return mw(req, res, (err) => {
       // On success the slot is held until the answer is sent (the photos stay in memory while the handler works on them).
+      if (!err && (req.files?.voice || []).some((f) => f.size > VOICE_MAX_BYTES)) {
+        free();
+        const message = req.session?.broker?.preferred_lang === "en" ? "The voice note is too long. Keep it under 2 minutes." : "الفويس طويل. خليه أقل من دقيقتين.";
+        // The app reads a code and a message; the website shows `error` as it is.
+        return res.status(413).json(String(req.originalUrl).startsWith("/api/") ? { error: "voice_too_long", message } : { error: message });
+      }
       if (!err) return csrfAfterParse(req) ? next() : staleToken(req, res);
       free();
       const status = err.code === "UNSUPPORTED_TYPE" ? 415 : err.code === "LIMIT_FILE_SIZE" || err.code === "LIMIT_FILE_COUNT" ? 413 : 400;

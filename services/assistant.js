@@ -171,7 +171,7 @@ async function unitBlock(pool, broker, projectIds) {
  * @returns {Promise<{ answer, found, lang, dates } | { error }>}
  *   dates: [{ project, prices, brochure, plans }] for the projects the answer could use (shown under the answer).
  */
-async function ask(pool, broker, question, { channel = "web", now = new Date(), results = null } = {}) {
+async function ask(pool, broker, question, { channel = "web", now = new Date(), results = null, voicePaid = false } = {}) {
   const q = String(question || "").trim().slice(0, A.MAX_QUESTION);
   if (!q) return { error: "empty" };
   const lang = A.langOf(q);
@@ -218,7 +218,7 @@ async function ask(pool, broker, question, { channel = "web", now = new Date(), 
       config: { responseMimeType: "application/json", temperature: 0 },
       operationType: "assistant",
       // Viewing another agency: no pool or broker in the AI context, so no usage log and no credit is charged there.
-      ctx: ViewGuard.active() ? {} : { pool, broker }
+      ctx: ViewGuard.active() ? {} : { pool, broker, voicePaid }
     });
     res = A.parseAnswer(r.text, lang);
     // The model said "not found" but the agency's own offers fit: the code's answer is shown, so the reply never contradicts the data.
@@ -232,6 +232,9 @@ async function ask(pool, broker, question, { channel = "web", now = new Date(), 
     if (plain) return { answer: plain, found: true, lang, dates: [] };
     return { error: AiBlock.kindOf(err) };
   }
+
+  // This answer is paid, so the project list the app then reads for the same words adds nothing.
+  await require("./aiCharge").recordSearch(pool, broker, q, { free: true });
 
   // Viewing another agency writes nothing: the question is not recorded there.
   let questionId = null;

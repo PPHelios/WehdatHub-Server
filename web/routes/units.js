@@ -383,14 +383,13 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
     const theme = req.query.theme === "light" ? "light" : "dark";
     const unbranded = req.query.unbranded === "1";
     const code = encodeURIComponent(listing.code);
-    // Nothing is made (no credit spent) until a style is picked: the first visit only shows the choices.
+    // Nothing is made until a style is picked: the first visit only shows the choices.
     const make = req.query.make === "1";
     let out = null;
     if (make) {
       const gate = await RateLimit.hit(pool, `flyer:broker:${broker.id}`, RateLimit.LIMITS.searchBroker);
       out = gate.allowed ? await Flyer.flyerUrlFor(pool, broker, listing, { theme, lang, unbranded }) : { error: "rate" };
     }
-    const flyerCredits = await require("../../services/credits").creditsFor(pool, "flyer");
     const link = (t, u, label) => html`<a class="btn secondary${make && theme === t && unbranded === u ? " active" : ""}" href="/app/units/${code}/flyer?make=1&theme=${t}${u ? "&unbranded=1" : ""}">${label}</a>`;
     return page(req, res, {
       title: listing.code,
@@ -400,9 +399,8 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
   <div class="row">
     ${link("dark", false, L(lang, "غامق", "Dark"))}${link("light", false, L(lang, "فاتح", "Light"))}${link("dark", true, L(lang, "غامق من غير بيانات الشركة", "Dark, no brand"))}${link("light", true, L(lang, "فاتح من غير بيانات الشركة", "Light, no brand"))}
   </div>
-  ${!out ? html`<p class="muted">${L(lang, "اختار الشكل. الفلاير بيتعمل لما تدوس على واحد.", "Pick a style. The flyer is made when you tap one.")}</p><p class="muted small" data-flyer-cost>${L(lang, `أول فلاير للوحدة (أو بعد صور جديدة) بياخد ${flyerCredits} رصيد ذكاء. الفلاير اللي اتعمل قبل كده بيتفتح من غير رصيد.`, `The first flyer for a unit (or after new photos) uses ${flyerCredits} AI credits. A flyer made before opens free from the cache.`)}</p><a class="btn secondary" href="/app/units/${code}">${L(lang, "رجوع للوحدة", "Back to the unit")}</a>` : out.url
-    ? html`<p class="muted small" data-flyer-cost>${out.cached ? L(lang, "جاهز قبل كده، من غير رصيد.", "From the cache, free.") : L(lang, `اتعمل دلوقتي. الصور اتتحسب ${flyerCredits} رصيد لو كانت أول مرة أو بعد صور جديدة.`, `Made just now. Photo ordering costs ${flyerCredits} AI credits when it is the first flyer or after new photos.`)}</p>
-  <a href="${out.url}" target="_blank" rel="noopener" data-no-lock><img src="${out.url}" alt="" style="max-width:100%;max-height:70vh;width:auto;height:auto;object-fit:contain" data-flyer-image></a>
+  ${!out ? html`<p class="muted">${L(lang, "اختار الشكل. الفلاير بيتعمل لما تدوس على واحد.", "Pick a style. The flyer is made when you tap one.")}</p><a class="btn secondary" href="/app/units/${code}">${L(lang, "رجوع للوحدة", "Back to the unit")}</a>` : out.url
+    ? html`<a href="${out.url}" target="_blank" rel="noopener" data-no-lock><img src="${out.url}" alt="" style="max-width:100%;max-height:70vh;width:auto;height:auto;object-fit:contain" data-flyer-image></a>
   <div class="row"><button type="button" data-share-image="${out.url}" data-share-name="${listing.code}-flyer.jpg">📤 ${L(lang, "شارك الفلاير", "Share flyer")}</button> <a class="btn secondary" href="${out.url}" download="${listing.code}-flyer.jpg" target="_blank" rel="noopener" data-download-image data-download-name="${listing.code}-flyer.jpg">⬇️ ${L(lang, "نزّل الفلاير", "Download flyer")}</a>
   <a class="btn secondary" href="/app/units/${code}">${L(lang, "رجوع للوحدة", "Back to the unit")}</a></div>`
     : html`<p class="notice bad">${out.error === "busy" || out.error === "rate" ? L(lang, "الفلاير مشغول دلوقتي. جرب بعد شوية.", "The flyer maker is busy. Try again in a moment.") : L(lang, "معرفناش نعمل الفلاير. جرب تاني.", "The flyer could not be made. Try again.")}</p>`}

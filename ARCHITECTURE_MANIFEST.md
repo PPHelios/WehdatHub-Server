@@ -145,6 +145,7 @@
   | `159_cold_call_runs.sql` | Adds independent data-entry upload permissions, agency-scoped campaigns, one open run per sheet, run outcome history, per-number wrong flags with one-step undo, per-run no-answer retry counts, callback run carryover, property details read from the import (`unit_fields`), the `removed` row status (number detached, `phone_e164` nullable), the agency do-not-contact list (`cold_call_do_not_contact`, RLS), per-sheet removal requests for owner/manager review (`cold_call_removal_requests`, RLS; stores a phone hash, never the number), and per-run `eligible_rows` (cohort at start) and `results_at_close`. |
   | `160_lead_stages_and_call_outcome.sql` | Expands `leads_stage_check` with `reservation`, `future_opportunity`, and `junk`, and adds `last_call_outcome` (`answered`, `no_answer`) on `leads`. |
   | `161_leads_stage_created_indexes.sql` | Indexes on `leads (agency_id, stage)` and `leads (agency_id, created_at)` for the lead lists and Home counts. |
+  | `162_flyers_free.sql` | Removes the `flyer` credit action: AI photo ordering is gone and flyers are free. |
 
 * **Non-Blocking Port Binding:** The HTTP server (`app.listen`) must bind immediately to `process.env.PORT` to satisfy Render health probes within the platform's timeout window. Heavy initialization tasks (font loading, recovery routines) must run asynchronously in the background.
 * **Graceful Termination & Drain Protocol:** On `SIGTERM` or `SIGINT`, the service enters a draining state:
@@ -255,7 +256,6 @@ The database runs on PostgreSQL (Supabase) with the `pg_trgm`, `pgcrypto` and `u
   | :--- | :--- | :--- |
   | `search_parse` | 8 s | fast |
   | `audio_transcription` | 25 s | fast |
-  | `vision_curation` | 45 s | fast |
   | `default` (draft extraction and others) | 40 s | model default |
 
 * **Sequential failover (no parallel calls):**
@@ -282,20 +282,13 @@ The database runs on PostgreSQL (Supabase) with the `pg_trgm`, `pgcrypto` and `u
 
 ---
 
-### 4. Media Ingress & Lazy Vision Curation
+### 4. Media Ingress
 * **Ingress Normalization:**
   - Raw image buffers are normalized immediately via Sharp: auto-rotated via EXIF, bounded to $1600 \times 1600$ inside without enlargement, and encoded to JPEG Q82.
   - Sharp concurrency is restricted to 1 worker thread with a 64MB memory ceiling.
 * **15-Image Ingress Ceiling:**
   - Listings are capped at 15 photos maximum. Any incoming images beyond 15 are dropped, and an immediate WhatsApp warning notification accompanied by action buttons is sent to the broker.
-* **Lazy Vision Curation Workflow:**
-  - *Ingestion Phase (Zero Vision):* Images are stored with raw positions ($1 \dots 15$) and `role = NULL`. No vision tokens are consumed at draft save time.
-  - *Trigger Phase (On-Demand):* On the first brochure request (`renderFlyerOnDemand`), if unclassified images exist, Sharp creates 768px in-memory thumbnails ($768 \times 768$ native 1-tile resolution).
-  - *Creative Director Directives:*
-    1. **Hero Image:** Evaluates and selects the single best wide-angle exterior facade or living reception. Bathrooms, kitchens, hallways, and text documents are strictly barred from being the cover hero.
-    2. **Diversity Quotas:** Enforces room diversity across up to 9 photos (max 2 reception, 2 bedrooms, 1 kitchen, 1 terrace) and drops repetitive angles.
-    3. **Document Filtering:** Filters out payment schedules, blurry shots, and contract screenshots.
-  - *Persistence:* Curated roles and `image_order` are committed to `listing_images` and `listings.details`. Subsequent flyer renders read directly from PostgreSQL.
+* **Photo order:** photos keep the order they were sent in; the broker can drag them on the web edit form. No AI orders or classifies photos (flyers cost no credits). Photos marked `document`/`unrelated` by the removed AI ordering stay off flyers.
 * **Flyer Rendering Canvas:**
   - Luxury flyers are rendered exclusively in **100% English LTR**. The `arabic-persian-reshaper` library is strictly deprecated and barred from imports.
 
@@ -545,3 +538,4 @@ Search log timing (`104_search_log_timing.sql`): every search row keeps how long
 * **Mazonette is maisonette (`134_mazonette_is_maisonette.js`, `domain/vocabulary.js`):** one type key `maisonette`, shown as مازونيت / Maisonette (web and app). Spellings (mazonet, mizonett, ميزونيت, مزونيت …) are search and import aliases; units saved as `mazonette` move to `maisonette` and the vocabulary is reseeded.
 * **Chat import decisions (`132_chat_import_decisions.sql`, `services/chatDecisions.js`, `api/chatDecisions.js`, `GET /app/import/decisions`):** what the agency decided about each post of a WhatsApp chat import (`saved`, `discarded`, `unchanged`), keyed by the chat fingerprint and the post fingerprint (`domain/chatFingerprint.js`), shared across brokers, devices, the website and the app; at most 5000 rows per chat (oldest pruned). Server-side only (RLS on, no policies).
 * **Market analytics (`137_analytics_history.sql`, `138_analytics_aggregates.sql`, job `analytics_nightly`):** anonymous aggregates collected nightly because history cannot be rebuilt later. `services/analyticsSearch.js` counts each finished Cairo day of `search_log` into `analytics_search_daily` (bands only; never `query_text`, broker, agency or result ids; marker `search_rolled_through` in `analytics_meta` moves with the counts in one transaction, so reruns add nothing) and `lib/logRollup.js` calls it before it deletes `search_log` rows older than 90 days (if counting fails nothing is deleted). `services/analyticsCollect.js` (after 02:00 Cairo, once a day, 60 s and 150,000-row budget; over budget throws so the scheduler's error path reports it) writes the market cells of the day just ended and the funnel of this and last month. Aggregation and privacy are pure: `domain/analyticsBands.js` (fixed bedroom and budget bands, search cell, source and lost-reason buckets), `domain/analyticsMarket.js`, `domain/analyticsFunnel.js`, `domain/analyticsPrivacy.js` (k = 5 agencies and 10 rows, `FORBIDDEN` fields, `assertClean`). A market cell below the thresholds is not written; its units still count in a wider cell (place+bedrooms, place, parent place, everywhere). The market funnel row (`agency_id` NULL) needs 5 agencies with 3+ leads each. Triggers on `listings` keep `listing_prices` and `listing_status_events` complete for every write path; `lib/listingStore.js notePriceChange` and `services/priceSheets.js recordPrice` retag the trigger's row (source, sheet, broker) instead of adding a second one. Only `services/analytics.js` reads the tables: it re-checks the role and `agencies.analytics_enabled`, takes the agency from the signed-in person (`forAgency(pool, broker)` has no agency argument) and limits market reports to places where the agency has units. Owner: tab «تحليلات السوق» on `/app/owner` (last run, row counts, switches, reports, agency picker), `POST /app/owner/agencies/:id/analytics`, CSV at `/app/owner/analytics/:table.csv`. Agency managers: `/app/market` (`web/routes/market.js`, menu item `market` only while the flag is on; no mobile API). Plan and finance notes: `docs/analytics-plan.md`.
+* **One price per user action (`services/aiCharge.js`):** a typed search or client command is 1 credit (a `search_action` / `client_command` row), a voice note 3 however many AI calls follow. AI calls behind an action are logged with `metadata.free` and their real cost; `services/credits.js` and `services/aiUsageLog.js` skip them. The same words within 30 minutes (paging, status, order) are free. `/search/voice` returns a `voiceToken` (HMAC, per-process key, 5 minutes); `/leads/command` returns a `readToken` that `/leads/:ref/update` accepts; `requestId` makes that update safe to retry. Voice uploads are capped at 3 MB (about 2 minutes).

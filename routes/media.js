@@ -313,6 +313,9 @@ async function handleAudio(broker, message, ctx) {
     return "done";
   }
 
+  // The voice note's credits cover everything read from its words.
+  ctx = { ...ctx, voicePaid: true };
+
   // «ليد …» spoken, or a lead draft waiting for the client: the same intake as text (lib/leadIntake.js).
   if (await LeadIntake.collectVoice(broker, transcribedText.trim(), ctx)) return "done";
 

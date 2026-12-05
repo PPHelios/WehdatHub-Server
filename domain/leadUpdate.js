@@ -80,6 +80,8 @@ Never invent anything: what is not said is null or false.
 Today in Cairo is ${today.weekday} ${today.date}, ${today.time}.${focusName ? ` The client card the broker last opened is "${focusName}".` : ""}
 
 {
+  "is_search": true only if the words ask to find units or properties and do not describe or change a client, else false,
+  "more_clients": true if more than one client is spoken about, else false,
   "lead_name": "the client's name as said, else null",
   "contacted": true if the broker talked to or met the client (a call that wasn't answered is false),
   "stage": null or one of "contacted", "interested", "viewing", "negotiation", "reservation", "won", "lost", "future_opportunity",
@@ -119,6 +121,8 @@ function normalizeUpdate(raw) {
   const time = f && /^\d{1,2}:\d{2}$/.test(String(f.time || "")) ? String(f.time).padStart(5, "0") : null;
   const code = f ? str(f.unit_code, 40) : null;
   return {
+    ...(r.is_search === true ? { isSearch: true } : {}),
+    ...(r.more_clients === true ? { moreClients: true } : {}),
     leadName: str(r.lead_name, 120),
     contacted: r.contacted === true,
     stage: UPDATE_STAGES.includes(r.stage) ? r.stage : null,

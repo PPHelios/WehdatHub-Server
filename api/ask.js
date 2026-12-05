@@ -8,6 +8,7 @@ const AnswerLine = require("../domain/projectAnswerLine");
 const AI = require("../lib/ai");
 const AiBlock = require("../lib/aiBlock");
 const RateLimit = require("../lib/rateLimit");
+const Charge = require("../services/aiCharge");
 const { isAgencyOwner } = require("../lib/authz");
 
 function register(api, { pool }) {
@@ -19,8 +20,9 @@ function register(api, { pool }) {
     if (!(await RateLimit.apiGate(pool, res, `search:broker:${broker.id}`, RateLimit.LIMITS.searchBroker))) return;
     // The AI answers first; the line written from the results by code is the second opinion (kept for the comparison) and, with the AI off or
     // out of credit, the answer itself (source: "local").
-    const data = await ProjectSearch.fromQuery(pool, broker, { q: question }, { AI }).catch(() => null);
-    const out = await Assistant.ask(pool, broker, question, { channel: "web", results: data });
+    const voicePaid = Charge.voicePaid(req.body.voiceToken, broker.id, question);
+    const data = await ProjectSearch.fromQuery(pool, broker, { q: question }, { AI, paidByCaller: true, voicePaid }).catch(() => null);
+    const out = await Assistant.ask(pool, broker, question, { channel: "web", results: data, voicePaid });
     const local = data ? AnswerLine.line(data, lang) : "";
     if (out.error === "empty") return res.status(400).json({ error: "empty" });
     if (out.error || !out.question_id) {
@@ -57,7 +59,7 @@ function register(api, { pool }) {
   api.get("/ask/results", async (req, res) => {
     const q = String(req.query.q || "").trim().slice(0, 500);
     if (!q) return res.status(400).json({ error: "empty" });
-    const data = await ProjectSearch.fromQuery(pool, req.session.broker, req.query, { AI });
+    const data = await ProjectSearch.fromQuery(pool, req.session.broker, req.query, { AI, voicePaid: Charge.voicePaid(req.query.voiceToken, req.session.broker.id, q) });
     return res.json({ ...data, answer_line: AnswerLine.line(data, req.session.broker.preferred_lang === "en" ? "en" : "ar") });
   });
 }

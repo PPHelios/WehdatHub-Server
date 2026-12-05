@@ -4,6 +4,7 @@
 
 const Search = require("../services/search");
 const SearchLog = require("../services/searchLog");
+const Charge = require("../services/aiCharge");
 const AI = require("../lib/ai");
 const RateLimit = require("../lib/rateLimit");
 const UsageLog = require("../lib/usageLog");
@@ -41,7 +42,7 @@ function register(api, { pool }) {
       ? { intent: "search", transcript: text, language: lang, filters: { ...decoded, ...(market ? { market } : {}), ...(sort ? { sort } : {}) }, meta: {} }
       : null;
     // The one search service, as the website and Telegram use it: same reading, same budget question, same "words not understood" ask.
-    const found = await Search.search({ pool, AI, agencyId: broker.agency_id, text, ctx: { pool, AI, broker, agency: req.session.agency, lang }, pageSize: PAGE, forceAi, allowDrop: drop, status: st, market, sort, parsedOverride });
+    const found = await Search.search({ pool, AI, agencyId: broker.agency_id, text, ctx: { pool, AI, broker, agency: req.session.agency, lang, voicePaid: Charge.voicePaid(req.query.voiceToken, broker.id, text) }, pageSize: PAGE, forceAi, allowDrop: drop, status: st, market, sort, parsedOverride });
     // What was understood, in the broker's language: the reading line, a spelling the quick reader guessed ("Couldn't find X, showing Y"),
     // and what the filters cannot say ("near the mall"). The app shows the same notes as the website.
     const base = {
@@ -108,11 +109,11 @@ function register(api, { pool }) {
       ] }).catch(() => {});
     });
     try {
-      const heard = String(await AI.transcribeAudio(voice.buffer, voice.mimetype.split(";")[0], tctx) || "").trim();
+      const heard = String(await AI.transcribeAudio(voice.buffer, voice.mimetype.split(";")[0], { ...tctx, maxHeard: MAX_SPOKEN_SEARCH }) || "").trim();
       // A search is a few words. A long transcript from silence is the model making up speech, so it is not used.
       const q = heard.length > MAX_SPOKEN_SEARCH ? "" : heard.slice(0, 500);
       if (!q) return res.status(422).json({ error: "not_heard" });
-      return res.json({ q });
+      return res.json({ q, voiceToken: Charge.voiceToken(broker.id, q) });
     } catch (err) {
       const why = AiBlock.kindOf(err);
       if (why !== "ai") return res.status(402).json({ error: "ai_blocked", message: AiBlock.text(why, lang, { owner: isAgencyOwner(broker) }), fallback: true });

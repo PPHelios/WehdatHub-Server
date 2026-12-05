@@ -215,3 +215,12 @@ test("routing: a route can pin its own chain", () => {
   const route = { tiers: ["gemini-3.8-flash"] };
   expect(AI.tiersFor(route, "q")).toEqual(["gemini-3.8-flash"]);
 });
+
+test("a follow-up of a paid voice note, and an answer the caller cannot use, are logged with their cost but marked free", async () => {
+  AI._setClientForTests(fakeClient({}));
+  await AI.generateWithCascade({ contents: "x", operationType: "test_fast", ctx: { ...ctx, voicePaid: true } });
+  await AI.generateWithCascade({ contents: "x", operationType: "test_fast", ctx, accept: () => false });
+  await AI.generateWithCascade({ contents: "x", operationType: "test_fast", ctx });
+  await flush();
+  expect(logged.map((p) => JSON.parse(p[11]).free === true)).toEqual([true, true, false]);
+});

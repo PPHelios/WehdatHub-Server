@@ -40,8 +40,8 @@ const ERRORS = {
 };
 
 /** Grouped results for a question (services/projectSearch.js; the app asks GET /api/ask/results for the same list). */
-async function resultsBlock(pool, broker, query, lang, assets) {
-  const r = await ProjectSearch.fromQuery(pool, broker, query, { AI });
+async function resultsBlock(pool, broker, query, lang, assets, { paidByCaller = false } = {}) {
+  const r = await ProjectSearch.fromQuery(pool, broker, query, { AI, paidByCaller });
   const explicit = {};
   for (const k of ["pmin", "pmax", "amin", "amax", "dmax", "imax", "bed", "units"]) if (query[k] !== undefined && query[k] !== "") explicit[k] = String(query[k]);
   return { data: r, view: resultsView(lang, r, { q: String(query.q || "").trim().slice(0, 500), sort: r.sort, drop: String(query.drop || ""), explicit, base: "/app/ask/results", trackSrc: assets ? assets.url("askTrack.js") : null }) };
@@ -212,7 +212,7 @@ ${missed
     // The AI answers first and code writes the same kind of line from the results second; both are kept for the comparison. With the AI off or out of
     // credit the line written from the results is the answer.
     // The results are read first (once, logged) and given to Ask, so the answer and the list never disagree.
-    const block = await resultsBlock(pool, broker, { q: question }, lang, assets).catch(() => null);
+    const block = await resultsBlock(pool, broker, { q: question }, lang, assets, { paidByCaller: true }).catch(() => null);
     const out = await Assistant.ask(pool, broker, question, { channel: "web", results: block ? block.data : null });
     const local = block ? AnswerLine.line(block.data, lang) : "";
     // No question_id = the AI did not answer (the older code-only answers have none): the line written from the results stands in.

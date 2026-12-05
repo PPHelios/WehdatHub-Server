@@ -37,7 +37,8 @@ function register(api, { pool }) {
       mode,
       previousContext,
       homeContext: body.homeContext,
-      lang: body.lang
+      lang: body.lang,
+      voicePaid: require("../services/aiCharge").voicePaid(body.voiceToken, broker.id, q)
     });
     if (out.error) return res.status(400).json({ error: out.error });
     // Generic "didn't get that" only (not market/mode/context choices): kept so the owner can teach the assistant.

@@ -457,11 +457,17 @@ async function applyUpdate(pool, actor, key, u, { now = new Date() } = {}) {
     let lead = await loadLead(client, actor.agency_id, key, { forUpdate: true });
     if (!lead) return { error: "not_found" };
     if (!Authz.canEditLead(actor, lead) && !Authz.canCollaborateLead(actor, lead)) return { error: "forbidden" };
+    // A retry of a command that already saved (the answer was lost) succeeds without writing again, whatever the version is now.
+    if (u.requestId) {
+      const done = await client.query("SELECT id FROM lead_events WHERE agency_id = $1 AND lead_id = $2 AND data->>'request_id' = $3 ORDER BY id", [actor.agency_id, lead.id, u.requestId]);
+      if (done.rows.length) return { ok: true, replay: true, lead, eventIds: done.rows.map((r) => r.id), kinds: [] };
+    }
     if (u.version != null && u.version !== lead.version) return { conflict: true, lead };
+    if (u.followUp && u.futureOnly && u.followUp.at <= now) return { error: "follow_up_past" };
     const eventIds = [];
     const kinds = [];
     const step = async (kind, c) => {
-      const r = await applyChange(client, actor, lead, kind, c, now);
+      const r = await applyChange(client, actor, lead, kind, u.requestId ? { ...c, data: { ...c.data, request_id: u.requestId } } : c, now);
       lead = r.lead;
       eventIds.push(r.eventId);
       kinds.push({ kind, eventId: r.eventId });

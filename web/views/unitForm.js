@@ -231,7 +231,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
 
   <section class="card uf-card" data-step="4"><h3 class="uf-sub">${L(lang, "الصور (حتى 15)", "Photos (up to 15)")}</h3>
     ${images.length
-      ? html`<p class="muted">${L(lang, "اسحب الصور (أو استخدم الأسهم) لترتيبها؛ الأولى هي الغلاف. لو رتّبتها بنفسك مش بنستخدم الذكاء الاصطناعي للترتيب، وده بيوفر رصيدك.", "Drag the photos (or use the arrows) to order them; the first is the cover. A hand-set order skips AI ordering, which saves your AI credits.")}</p>
+      ? html`<p class="muted">${L(lang, "اسحب الصور (أو استخدم الأسهم) لترتيبها؛ الأولى هي الغلاف.", "Drag the photos (or use the arrows) to order them; the first is the cover.")}</p>
     <ol data-sortable class="photo-order">${images.map(
           (i) => html`<li draggable="true" data-photo="${i.id}"><input type="hidden" name="photo_order" value="${i.id}"><img src="${i.url}" alt="" loading="lazy" data-wait>
       <span class="grow"><input type="checkbox" name="remove_photo" value="${i.id}" hidden><button type="button" class="secondary" data-remove-photo>🗑 ${L(lang, "احذف", "Delete")}</button></span>

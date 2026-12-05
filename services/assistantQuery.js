@@ -1673,7 +1673,7 @@ async function runOwnerPerformance(pool, actor, { route, rosterKind, subjects, w
   };
 }
 
-async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto", previousContext = null, homeContext = null, now = new Date() }) {
+async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto", previousContext = null, homeContext = null, now = new Date(), voicePaid = false }) {
   const en = langOf(actor) === "en";
   const lang = en ? "en" : "ar";
   const safeMode = Router.MODES.includes(mode) ? mode : "auto";
@@ -2092,7 +2092,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
 
   if (routeInfo.route === "inventory_count") {
     const marketLock = routeInfo.market || "resale";
-    const searchCtx = ViewGuard.active() ? { lang } : { pool, AI, broker: actor, agency, lang };
+    const searchCtx = ViewGuard.active() ? { lang } : { pool, AI, broker: actor, agency, lang, voicePaid };
     const unitText = Router.normalize(cleanText)
       .replace(/^(?:how many|count|total)\s+/i, "")
       .replace(/\b(?:available|do we have|we have|are there|in stock|in inventory)\b/gi, " ")
@@ -2139,14 +2139,18 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   }
 
   if (routeInfo.route === "primary") {
-    const data = await ProjectSearch.fromQuery(pool, actor, { q: cleanText }, { AI }).catch(() => null);
+    const data = await ProjectSearch.fromQuery(pool, actor, { q: cleanText }, { AI, paidByCaller: true, voicePaid }).catch(() => null);
     // 1-3 projects that all have priced unit offers: the code-built answer line says it all, so the AI call is skipped (cost).
     const complete = Boolean(data) && data.total_projects >= 1 && data.total_projects <= 3 && data.projects?.length === data.total_projects
       && data.projects.every((p) => p.offers_total > 0 && p.offers?.length > 0 && p.offers.every((o) => o.price > 0));
-    const out = complete ? {} : await Assistant.ask(pool, actor, cleanText, { channel: "app", results: data }).catch((err) => ({ error: err?.code || "ai" }));
+    // No Ask call follows a complete list, so it is a search and is charged as one.
+    if (complete && !ViewGuard.active()) await require("./aiCharge").chargeSearch(pool, actor, cleanText, { voicePaid });
+    const out = complete ? {} : await Assistant.ask(pool, actor, cleanText, { channel: "app", results: data, voicePaid }).catch((err) => ({ error: err?.code || "ai" }));
     const local = data ? AnswerLine.line(data, lang) : "";
     const answerText = out.answer || local || (en ? "No matching project information found in your catalogue." : "مفيش معلومات مطابقة في كتالوج المشاريع.");
     const aiUsed = Boolean(out.answer && !out.error && out.question_id);
+    // The app reads the project list again with the words as typed: part of this same action, so free.
+    if ((aiUsed || complete) && !ViewGuard.active()) await require("./aiCharge").recordSearch(pool, actor, String(text).trim(), { free: true });
     return {
       intent: "primary",
       modeUsed: safeMode,
@@ -2177,7 +2181,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   // Default & `resale` lock: strictly unit search without mixing Primary project Q&A.
   const explicitResale = /\bresale\b|ريسيل|اعاده البيع/.test(Router.normalize(cleanText));
   const marketLock = safeMode === "resale" || explicitResale || routeInfo.market === "resale" ? "resale" : null;
-  const searchCtx = ViewGuard.active() ? { lang } : { pool, AI, broker: actor, agency, lang };
+  const searchCtx = ViewGuard.active() ? { lang } : { pool, AI, broker: actor, agency, lang, voicePaid };
   let searchText = cleanText;
   let parsedOverride = null;
   if (routeInfo.budgetBump) {

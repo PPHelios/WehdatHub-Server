@@ -161,18 +161,11 @@ describe("API Contract, Database Schema & Variable Naming Guardians", () => {
         "isReplaceMode",
         "generateListingCode",
         "buildListingPrompt",
-        "buildVisionPrompt",
         "validateDraft",
         "checkDraftCompleteness",
-        "validateVisionDraft",
         "composeFields",
         "isVillaTypology",
         "isStudioTypology"
-      ],
-      "lib/vision.js": [
-        "createVisionThumbnail",
-        "analyzePhotosWithGemini",
-        "ensureListingImagesCurated"
       ],
       "lib/drafts.js": [
         "getDraft",

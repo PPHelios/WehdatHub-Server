@@ -9,7 +9,6 @@ test("everything is on by default; a tab master switch turns off its features", 
   expect(Switches.allowed({ ai_switches: { tabs: { written: false } } }, "ask")).toBe(false);
   expect(Switches.allowed({ ai_switches: { tabs: { written: false } } }, "voice_search")).toBe(true);
   expect(Switches.allowed({ ai_switches: { features: { ask: false } } }, "ask")).toBe(false);
-  expect(Switches.allowed({ ai_photo_order: false }, "photo_order")).toBe(false);
 });
 
 test("a feature is found from its route; voice variants and the caller's own feature win", () => {
@@ -35,7 +34,6 @@ test("only the agency owner saves the switches", async () => {
   expect(saved.tabs.voice).toBe(true);
   expect(saved.tabs.search).toBe(false);
   expect(saved.features.ask).toBe(true);
-  expect(saved.features.photo_order).toBe(false);
 });
 
 test("out-of-credit wording sends only the owner to buy credits", () => {
