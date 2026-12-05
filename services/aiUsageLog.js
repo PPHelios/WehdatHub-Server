@@ -11,7 +11,9 @@ const Credits = require("./credits");
 const FEATURES = {
   search_parse: ["بحث", "Search"],
   listing_extraction: ["إضافة وحدة", "Add a unit"],
-  vision_curation: ["ترتيب الصور", "Photo sorting"],
+  vision_curation: ["ترتيب الصور", "Photo sorting"], // old rows only
+  search_action: ["بحث", "Search"],
+  client_command: ["تحديث ليد بأمر", "Client command"],
   audio_transcription: ["فويس", "Voice note"],
   lead_extraction: ["ليد جديد", "New lead"],
   lead_update: ["تحديث ليد", "Lead update"],
@@ -32,7 +34,7 @@ const MAX_ROWS = 5000;
 const UNBILLED = ["search_query", "price_list_read", "brochure_read", "gallery_read", "plans_read"];
 
 /** Credits one log line used. */
-const creditsOf = (r, c) => (r.kind === "voice" ? c.voice ?? 0 : r.kind === "page" ? c.page ?? 0 : r.feature === "vision_curation" ? c.flyer ?? 0 : r.feature === "assistant" ? c.assistant ?? 0 : c.text ?? 0);
+const creditsOf = (r, c) => (r.kind === "voice" ? c.voice ?? 0 : r.kind === "page" ? c.page ?? 0 : r.feature === "vision_curation" ? Credits.OLD_FLYER_CREDITS : r.feature === "assistant" ? c.assistant ?? 0 : c.text ?? 0);
 
 /** "2026-10" in Cairo time. */
 const monthOf = (now = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit" }).format(now).slice(0, 7);
@@ -51,7 +53,7 @@ async function list(db, agencyId, { month = null, brokerId = null, feature = nul
               CASE WHEN o.metadata->>'media' = 'audio' THEN 'voice' ELSE 'text' END AS kind
          FROM operation_logs o
         WHERE o.agency_id = $1 AND o.status = 'success' AND o.model_used IS NOT NULL AND o.created_at >= ${range} AND o.created_at < ${next}
-          AND o.operation_type <> ALL($3::text[])
+          AND o.operation_type <> ALL($3::text[]) AND COALESCE(o.metadata->>'free', '') <> 'true'
        UNION ALL
        SELECT l.created_at, l.broker_id, 'page_read', 'page'
          FROM price_read_log l

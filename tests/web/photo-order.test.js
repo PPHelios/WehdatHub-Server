@@ -1,6 +1,5 @@
 // tests/web/photo-order.test.js — P3: a broker drags a unit's photos into their own order on the web edit form (the
-// first is the cover), and AI curation then leaves that order alone; managers can switch AI photo ordering off for the
-// agency (saves credits), and photos keep the order they were sent in.
+// first is the cover). No AI ever orders photos.
 "use strict";
 
 jest.mock("../../lib/whatsapp", () => require("../harness/fake-whatsapp"));
@@ -10,7 +9,6 @@ jest.mock("../../lib/supabase", () => require("../harness/fake-supabase"));
 const AI = require("../../lib/ai");
 const { createHarness, closeHarness } = require("../harness/app");
 const { signIn } = require("../harness/web");
-const { ensureListingImagesCurated } = require("../../lib/vision");
 
 jest.setTimeout(60000);
 
@@ -39,7 +37,7 @@ function post(agent, url, csrf, fields) {
 }
 const FIELDS = { listing_type: "sale", market: "resale", property_type: "apartment", compound: "Hyde Park", price_value: "9 مليون", area_value: "150", bedrooms: "3", owner_name: "Mr Owner", owner_phone: "01012345678" };
 
-test("the edit form saves the dragged order; AI curation then leaves it alone", async () => {
+test("the edit form saves the dragged order; no AI is called", async () => {
   const l = await unitWithPhotos(3);
   const [a, b, c] = await ids(l);
   const { agent, csrf } = await signIn(h, "admin");
@@ -57,25 +55,7 @@ test("the edit form saves the dragged order; AI curation then leaves it alone", 
   const row = (await h.query("SELECT hero_position, details FROM listings WHERE id = $1", [l.id]))[0];
   expect(row).toMatchObject({ hero_position: 0, details: expect.objectContaining({ photo_order: "manual" }) });
 
-  // Curation (flyer time) makes no AI call and keeps the order.
-  const out = await ensureListingImagesCurated(l.id, { pool: h.pool });
-  expect(out.map((i) => i.url)).toEqual(["https://img.test/2.jpg", "https://img.test/0.jpg"]);
-  expect(AI.calls.filter((x) => x.operation === "vision_curation")).toHaveLength(0);
-});
-
-test("the agency owner switches AI photo ordering off on the AI features page; curation is skipped", async () => {
-  const l = await unitWithPhotos(2);
-  await h.seedBroker("owner");
-  const { agent, csrf } = await signIn(h, "owner");
-  expect((await agent.get("/app/usage/ai")).text).toMatch(/name="f_photo_order"/);
-  const off = { _csrf: csrf, tab_documents: "on", f_doc_reads: "on" };
-  expect((await agent.post("/app/usage/ai").type("form").send(off)).status).toBe(303);
-  expect((await h.query("SELECT crm_settings FROM agencies WHERE id = $1", [l.agency_id]))[0].crm_settings.ai_photo_order).toBe(false);
-  const out = await ensureListingImagesCurated(l.id, { pool: h.pool });
-  expect(out.map((i) => i.url)).toEqual(["https://img.test/0.jpg", "https://img.test/1.jpg"]);
-  expect(AI.calls.filter((x) => x.operation === "vision_curation")).toHaveLength(0);
-  await agent.post("/app/usage/ai").type("form").send({ ...off, f_photo_order: "on" });
-  expect((await h.query("SELECT crm_settings FROM agencies WHERE id = $1", [l.agency_id]))[0].crm_settings.ai_photo_order).toBe(true);
+  expect(AI.calls).toHaveLength(0);
 });
 
 test("managers and brokers cannot open or save the AI features page", async () => {

@@ -52,18 +52,21 @@ async function creditsFor(db, action) {
 const MONTH_START = "(date_trunc('month', $2::timestamptz AT TIME ZONE 'Africa/Cairo') AT TIME ZONE 'Africa/Cairo')";
 const PAGE_OPS = ["price_list_read", "brochure_read", "gallery_read", "plans_read"];
 
-/** { text, voice, flyer, page, chat_post, assistant } → credits, from credit_actions (a missing row reads as 0). */
+/** { text, voice, page, chat_post, assistant } → credits, from credit_actions (a missing row reads as 0). */
 async function actionMap(db) {
   const map = {};
   for (const a of await actions(db)) map[a.action] = a.credits;
   return map;
 }
 
+// Flyers are free (migration 162). Photo-ordering rows logged before that keep the price they were charged.
+const OLD_FLYER_CREDITS = 3;
+
 /**
  * Credits an agency used this Cairo month, charged once per user action: a voice note costs the voice credits (not a
- * text request on top), a search is one text request (its second telemetry row is free), flyer photo ordering is the
- * flyer credits, and each fresh document page is the page credits (the AI call behind a page is not charged twice;
- * a page another agency already read is free). With brokerId, only that person's use (their own allowance, services/aiUserLimits.js).
+ * text request on top), a typed search or client command is one text request (rows marked free, such as the AI calls
+ * behind it, cost nothing: services/aiCharge.js), and each fresh document page is the page credits (the AI call behind a
+ * page is not charged twice; a page another agency already read is free). With brokerId, only that person's use (their own allowance, services/aiUserLimits.js).
  */
 async function usedThisMonth(db, agencyId, { now = new Date(), brokerId = null, since = null, until = null } = {}) {
   const c = await actionMap(db);
@@ -75,6 +78,7 @@ async function usedThisMonth(db, agencyId, { now = new Date(), brokerId = null, 
        (SELECT COALESCE(sum(CASE
             WHEN operation_type = 'search_query' THEN 0
             WHEN operation_type = ANY($7::text[]) THEN 0
+            WHEN metadata->>'free' = 'true' THEN 0
             WHEN metadata->>'media' = 'audio' THEN $3
             WHEN operation_type = 'vision_curation' THEN $5
             WHEN operation_type = 'assistant' THEN $6
@@ -83,7 +87,7 @@ async function usedThisMonth(db, agencyId, { now = new Date(), brokerId = null, 
          WHERE agency_id = $1 AND status = 'success' AND model_used IS NOT NULL AND created_at >= ${from} ${to} AND ($8::uuid IS NULL OR broker_id = $8::uuid)) AS ai,
        (SELECT count(*)::int FROM price_read_log
          WHERE agency_id = $1 AND created_at >= ${from} ${to} AND ($8::uuid IS NULL OR broker_id = $8::uuid)) AS pages`,
-    [agencyId, now.toISOString(), c.voice ?? 0, c.text ?? 0, c.flyer ?? 0, c.assistant ?? 0, PAGE_OPS, brokerId, since ? new Date(since).toISOString() : null, until ? new Date(until).toISOString() : null]
+    [agencyId, now.toISOString(), c.voice ?? 0, c.text ?? 0, OLD_FLYER_CREDITS, c.assistant ?? 0, PAGE_OPS, brokerId, since ? new Date(since).toISOString() : null, until ? new Date(until).toISOString() : null]
   );
   return rows[0].ai + rows[0].pages * (c.page ?? 0);
 }
@@ -342,7 +346,7 @@ const TTL_MS = 60 * 1000;
 
 /** Loads plans and bundles from the database into domain/plans.js. A database that cannot be read keeps the last values. */
 // Credits per action as last loaded, for screens that print them (button labels); the seed values until the first load.
-let costs = { text: 1, voice: 3, flyer: 3, page: 10, chat_post: 1, assistant: 2 };
+let costs = { text: 1, voice: 3, page: 10, chat_post: 1, assistant: 2 };
 const costOf = (action) => costs[action] ?? 0;
 
 function refresh(db) {
@@ -375,4 +379,4 @@ function marginOf({ priceEgp, cost }) {
   return priceEgp > 0 ? Math.round((1 - cost / priceEgp) * 100) : null;
 }
 
-module.exports = { parsePrices, pricesText, costOf, ownerOverview, savePlans, saveBundles, saveActionsAndRates, COST_KEY, COST_DEFAULT, requestMore, requestsOf, pendingRequests, grant, decideRequest, monthKey, refresh, ensureFresh, FX_DEFAULT, FX_KEY, planningRate, plans, planById, bundles, actions, actionMap, creditsFor, usedThisMonth, poolFor, marginOf };
+module.exports = { OLD_FLYER_CREDITS, parsePrices, pricesText, costOf, ownerOverview, savePlans, saveBundles, saveActionsAndRates, COST_KEY, COST_DEFAULT, requestMore, requestsOf, pendingRequests, grant, decideRequest, monthKey, refresh, ensureFresh, FX_DEFAULT, FX_KEY, planningRate, plans, planById, bundles, actions, actionMap, creditsFor, usedThisMonth, poolFor, marginOf };

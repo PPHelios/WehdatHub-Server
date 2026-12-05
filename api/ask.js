@@ -19,7 +19,7 @@ function register(api, { pool }) {
     if (!(await RateLimit.apiGate(pool, res, `search:broker:${broker.id}`, RateLimit.LIMITS.searchBroker))) return;
     // The AI answers first; the line written from the results by code is the second opinion (kept for the comparison) and, with the AI off or
     // out of credit, the answer itself (source: "local").
-    const data = await ProjectSearch.fromQuery(pool, broker, { q: question }, { AI }).catch(() => null);
+    const data = await ProjectSearch.fromQuery(pool, broker, { q: question }, { AI, paidByCaller: true }).catch(() => null);
     const out = await Assistant.ask(pool, broker, question, { channel: "web", results: data });
     const local = data ? AnswerLine.line(data, lang) : "";
     if (out.error === "empty") return res.status(400).json({ error: "empty" });

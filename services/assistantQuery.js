@@ -2139,10 +2139,12 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   }
 
   if (routeInfo.route === "primary") {
-    const data = await ProjectSearch.fromQuery(pool, actor, { q: cleanText }, { AI }).catch(() => null);
+    const data = await ProjectSearch.fromQuery(pool, actor, { q: cleanText }, { AI, paidByCaller: true }).catch(() => null);
     // 1-3 projects that all have priced unit offers: the code-built answer line says it all, so the AI call is skipped (cost).
     const complete = Boolean(data) && data.total_projects >= 1 && data.total_projects <= 3 && data.projects?.length === data.total_projects
       && data.projects.every((p) => p.offers_total > 0 && p.offers?.length > 0 && p.offers.every((o) => o.price > 0));
+    // No Ask call follows a complete list, so it is a search and is charged as one.
+    if (complete && !ViewGuard.active()) await require("./aiCharge").chargeSearch(pool, actor, cleanText);
     const out = complete ? {} : await Assistant.ask(pool, actor, cleanText, { channel: "app", results: data }).catch((err) => ({ error: err?.code || "ai" }));
     const local = data ? AnswerLine.line(data, lang) : "";
     const answerText = out.answer || local || (en ? "No matching project information found in your catalogue." : "مفيش معلومات مطابقة في كتالوج المشاريع.");

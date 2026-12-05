@@ -17,6 +17,9 @@ const { logOperation } = require("../lib/db");
 const Authz = require("../lib/authz");
 const LeadMerge = require("../services/leadMerge");
 const LeadRequests = require("../services/leadRequests");
+const LeadCommand = require("../services/leadCommand");
+const Charge = require("../services/aiCharge");
+const AiBlock = require("../lib/aiBlock");
 const FollowUpDrafts = require("../services/followUpDrafts");
 const Privacy = require("../services/privacy");
 const Store = require("../lib/listingStore");
@@ -53,7 +56,7 @@ function leadView(l) {
 
 const ERRORS = {
   phone_required: 422, phone_invalid: 422, name_too_long: 422, notes_too_long: 422, too_many_phones: 422, lawful_basis: 422, kind: 422, assignee: 422, assignee_away: 422,
-  lost_reason_required: 422, follow_up_time: 422, past: 422, note_empty: 422, note_too_long: 422, unknown_stage: 422, unit_not_found: 422,
+  lost_reason_required: 422, follow_up_time: 422, past: 422, note_empty: 422, note_too_long: 422, unknown_stage: 422, follow_up_past: 422, unit_not_found: 422,
   invalid_update: 422, forbidden: 403, not_found: 404, too_many: 429
 };
 
@@ -198,6 +201,25 @@ function register(api, { pool }) {
     const requestCriteria = LeadRequests.captureSuggestion(ex.request, kind, lang);
     const note = [ex.note, ex.request ? `🔎 ${Card.requestSummary(ex.request, lang)}` : ""].filter(Boolean).join("\n");
     res.json({ name: ex.name || "", phones, kind, source: ex.source || "", note, ...(requestCriteria ? { requestCriteria } : {}) });
+  });
+
+  // A client command, read by the AI. Nothing is written to any lead; the app shows a card and applies it with /leads/:ref/update.
+  api.post("/leads/command", async (req, res) => {
+    const { broker } = req.session;
+    const lang = broker.preferred_lang === "en" ? "en" : "ar";
+    const text = String(req.body?.text || "").trim();
+    if (!text || text.length > 1500) return res.status(400).json({ error: "empty" });
+    if (!(await RateLimit.apiGate(pool, res, `lead_command:broker:${broker.id}`, RateLimit.LIMITS.extractBroker))) return;
+    const voicePaid = Charge.voicePaid(req.body?.voiceToken, broker.id, text);
+    try {
+      return res.json(await LeadCommand.read(pool, AI, broker, { text, lang, voicePaid }));
+    } catch (err) {
+      // The message of a parse error can quote the client's words, so only its kind is logged.
+      console.warn("Lead command read failed:", err.code || err.name);
+      const why = AiBlock.kindOf(err);
+      if (why !== "ai") return res.status(402).json({ error: "ai_blocked", message: AiBlock.text(why, lang, { owner: Authz.isAgencyOwner(broker) }), fallback: true });
+      return res.status(503).json({ error: "ai_unavailable", fallback: true });
+    }
   });
 
   api.post("/leads", async (req, res) => {
@@ -380,19 +402,32 @@ function register(api, { pool }) {
     if (!(await writeGate(req, res))) return;
     const lead = await load(req, res);
     if (!lead) return;
-    const { stage, note, lostReason, version } = req.body || {};
-    if (!Number.isSafeInteger(version) || version < 0 ||
+    const { stage, note, lostReason, version, requestId, contacted, followUp, text, voiceToken, readToken } = req.body || {};
+    const badFollowUp = followUp !== undefined && (!followUp || typeof followUp.at !== "string" || Number.isNaN(Date.parse(followUp.at)) || !Stages.FOLLOW_UP_KINDS.includes(followUp.kind));
+    if (!Number.isSafeInteger(version) || version < 0 || badFollowUp ||
+        (requestId !== undefined && !/^[A-Za-z0-9-]{8,64}$/.test(String(requestId))) ||
+        (contacted !== undefined && typeof contacted !== "boolean") ||
         (note !== undefined && (typeof note !== "string" || !note.trim() || note.length > 1000)) ||
-        (stage !== undefined && !Stages.STAGES.includes(stage)) || (!stage && !note)) {
+        (stage !== undefined && !Stages.STAGES.includes(stage)) || (!stage && !note && !contacted && !followUp)) {
       return res.status(422).json({ error: "invalid_update" });
     }
     if (stage === "lost") {
       const error = Stages.stageError(stage, typeof lostReason === "string" ? lostReason.trim() : null);
       if (error) return res.status(422).json({ error });
     }
-    return answer(req, res, lead, await Leads.applyUpdate(pool, req.session.broker, lead.id, {
-      stage, note, lostReason, version, via: "app_search"
-    }));
+    const { broker } = req.session;
+    let planned = null;
+    if (followUp) {
+      const unit = followUp.unitCode ? await Store.findByCode(pool, broker.agency_id, String(followUp.unitCode)) : null;
+      if (followUp.unitCode && !unit) return res.status(422).json({ error: "unit_not_found" });
+      planned = { at: new Date(followUp.at), kind: followUp.kind, listingId: unit?.id || null };
+    }
+    const r = await Leads.applyUpdate(pool, broker, lead.id, {
+      stage, note, lostReason, version, requestId: requestId ? String(requestId) : null, contacted: contacted === true, followUp: planned, futureOnly: true, via: "app_search"
+    });
+    // Old app builds send no requestId and are not charged.
+    if (requestId && r.ok && !r.replay) await LeadCommand.chargeApply(pool, broker, { text, voiceToken, readToken });
+    return answer(req, res, lead, r);
   });
 
   api.post("/leads/:ref/follow-up/complete", async (req, res) => {

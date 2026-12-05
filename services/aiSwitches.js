@@ -1,7 +1,7 @@
 // services/aiSwitches.js — The agency owner's switches for AI features: one per feature, grouped in tabs, and one master
 // switch per tab. A feature works only when its own switch and its tab's master switch are both on. Everything starts on.
-// Stored in agencies.crm_settings.ai_switches = { tabs: { voice: false }, features: { ask: false } }; the older photo
-// ordering key (crm_settings.ai_photo_order) stays the photo_order switch. Enforced in one place, the AI gateway (lib/ai.js).
+// Stored in agencies.crm_settings.ai_switches = { tabs: { voice: false }, features: { ask: false } }.
+// Enforced in one place, the AI gateway (lib/ai.js).
 "use strict";
 
 const TABS = [
@@ -24,14 +24,12 @@ const FEATURES = [
   { key: "catalogue_sentence", tab: "written", ar: "تعديلات الكتالوج بجملة", en: "Catalogue changes by sentence" },
   { key: "doc_reads", tab: "documents", ar: "قراءة PDF وصور الأسعار والأنظمة والبروشور", en: "Reading PDFs and photos (prices, plans, brochures)" },
   { key: "chat_import", tab: "documents", ar: "تحميل وحدات من شات الجروب", en: "Import units from a group chat" },
-  { key: "photo_order", tab: "documents", ar: "ترتيب صور الفلاير", en: "Flyer photo ordering" },
   { key: "search_ai", tab: "search", ar: "مساعدة الذكاء الاصطناعي في البحث لما القراءة السريعة مش متأكدة", en: "AI help when the quick reader is unsure" }
 ];
 
 /** Which feature each AI route belongs to (voice and text variants of extraction are told apart by the caller). */
 const ROUTE_FEATURE = {
   search_parse: "search_ai",
-  vision_curation: "photo_order",
   lead_extraction: "clients_text",
   lead_update: "clients_text",
   listing_extraction: "unit_fill",
@@ -62,7 +60,6 @@ function allowed(settings, key, { tab = null } = {}) {
   const t = tab || tabOf(key);
   if (t && sw.tabs?.[t] === false) return false;
   if (!key) return true;
-  if (key === "photo_order" && settings?.ai_photo_order === false) return false;
   return sw.features?.[key] !== false;
 }
 
@@ -123,8 +120,8 @@ async function save(db, actor, body = {}) {
   const features = {};
   for (const f of FEATURES) features[f.key] = body[`f_${f.key}`] === "on";
   await db.query(
-    `UPDATE agencies SET crm_settings = crm_settings || jsonb_build_object('ai_switches', $2::jsonb, 'ai_photo_order', $3::boolean) WHERE id = $1`,
-    [actor.agency_id, JSON.stringify({ tabs, features }), features.photo_order]
+    `UPDATE agencies SET crm_settings = crm_settings || jsonb_build_object('ai_switches', $2::jsonb) WHERE id = $1`,
+    [actor.agency_id, JSON.stringify({ tabs, features })]
   );
   cache.delete(actor.agency_id);
   return { ok: true };

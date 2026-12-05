@@ -7,6 +7,7 @@ const Shadow = require("../../services/searchShadow");
 const Search = require("../../services/search");
 const Saved = require("../../services/savedSearches");
 const SearchLog = require("../../services/searchLog");
+const Charge = require("../../services/aiCharge");
 const AI = require("../../lib/ai");
 const Store = require("../../lib/listingStore");
 const RateLimit = require("../../lib/rateLimit");
@@ -169,7 +170,7 @@ function register(web, { pool, page }) {
     if (q && !req.query.f) {
       const gate = await RateLimit.hit(pool, `search:broker:${broker.id}`, RateLimit.LIMITS.searchBroker);
       if (!gate.allowed) return page(req, res, { title: L(lang, "بحث", "Search"), nav: "search", body: html`${searchBox(q, lang, { market })}<p class="card notice bad">⏳ ${L(lang, "بحث كتير في دقيقة. استنى شوية.", "Too many searches in a minute. Wait a moment.")}</p>` }, 429);
-      const parsed = await Search.parseRequest(AI, { text: q, ctx: searchCtx(req), forceAi, aiAllowed: await aiAllowed(req) });
+      const parsed = await Search.parseRequest(AI, { text: q, ctx: { ...searchCtx(req), voicePaid: Charge.voicePaid(req.query.vt, broker.id, q) }, forceAi, aiAllowed: await aiAllowed(req) });
       parse = parsed;
       source = parsed.source;
       const intent = Q.classifyIntent(parsed.parsed);
@@ -285,11 +286,11 @@ ${results}`
     const gate = await RateLimit.hit(pool, `search:broker:${broker.id}`, RateLimit.LIMITS.searchBroker);
     if (!gate.allowed) return res.status(429).json({ error: L(lang, "بحث كتير في دقيقة. استنى شوية.", "Too many searches in a minute. Wait a moment.") });
     try {
-      const heard = String(await AI.transcribeAudio(voice.buffer, voice.mimetype.split(";")[0], searchCtx(req)) || "").trim();
+      const heard = String(await AI.transcribeAudio(voice.buffer, voice.mimetype.split(";")[0], { ...searchCtx(req), maxHeard: MAX_SPOKEN_SEARCH }) || "").trim();
       // A search is a few words. A long transcript from silence is the model making up speech, so it is not used.
       const text = heard.length > MAX_SPOKEN_SEARCH ? "" : heard.slice(0, 500);
       if (!text) return res.status(422).json({ error: L(lang, "مسمعناش كويس. جرب تاني.", "Couldn't hear you. Try again.") });
-      return res.json({ q: text });
+      return res.json({ q: text, voiceToken: Charge.voiceToken(broker.id, text) });
     } catch (err) {
       const why = AiBlock.kindOf(err);
       if (why !== "ai") return res.status(402).json({ error: `${AiBlock.text(why, lang, { owner: isAgencyOwner(broker) })} ${L(lang, "اضغط المايك تاني عشان صوت التليفون.", "Tap the mic again to use the phone's voice.")}`, fallback: true });

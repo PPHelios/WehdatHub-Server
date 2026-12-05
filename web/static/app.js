@@ -1704,6 +1704,9 @@
       .then(function (out) {
         setMic(btn, "idle");
         if (out.ok && out.j.q) {
+          // Proof the voice note is already paid, so searching its words costs nothing more.
+          var vt = form.querySelector("input[name=vt]") || form.appendChild(Object.assign(document.createElement("input"), { type: "hidden", name: "vt" }));
+          vt.value = out.j.voiceToken || "";
           return reviewVoice(btn, form.querySelector("input[name=q]"), out.j.q);
         }
         if (out.j.fallback) btn._phone = true;

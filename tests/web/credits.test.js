@@ -141,12 +141,12 @@ describe("owner page: plans and credits", () => {
     expect(await Credits.bundles(h.pool)).toEqual(beforeBundles);
 
     const acts = { _csrf: csrf, fx: "55", cost_usd: "0.003" };
-    for (const a of await Credits.actions(h.pool)) acts[`a_${a.action}`] = a.action === "flyer" ? 5 : a.credits;
+    for (const a of await Credits.actions(h.pool)) acts[`a_${a.action}`] = a.action === "chat_post" ? 5 : a.credits;
     expect((await agent.post("/app/owner/credit-actions").type("form").send(acts)).status).toBe(200);
-    expect(await Credits.creditsFor(h.pool, "flyer")).toBe(5);
+    expect(await Credits.creditsFor(h.pool, "chat_post")).toBe(5);
     expect(await Credits.planningRate(h.pool)).toBe(55);
-    expect(await Credits.saveActionsAndRates(h.pool, { ...acts, a_flyer: 8, fx: "0" })).toEqual({ error: "rates" });
-    expect(await Credits.creditsFor(h.pool, "flyer")).toBe(5);
+    expect(await Credits.saveActionsAndRates(h.pool, { ...acts, a_chat_post: 8, fx: "0" })).toEqual({ error: "rates" });
+    expect(await Credits.creditsFor(h.pool, "chat_post")).toBe(5);
   });
 
   test("a manager's request reaches the owner page; approving grants the credits; owner can grant directly", async () => {

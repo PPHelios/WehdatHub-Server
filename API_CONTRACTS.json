@@ -1175,6 +1175,7 @@
     },
     "lib/leadIntake.js": {
       "extractLead": ["AI", "params"],
+      "extractUpdate": ["AI", "params"],
       "cardButtons": ["lead", "lang", "params"],
       "cardText": ["lead", "lang", "params"],
       "handleContacts": ["broker", "message", "ctx"],
@@ -1225,10 +1226,8 @@
       "normalizeExtraction": ["raw", "params"],
       "findStatedCode": ["texts"],
       "extractPropertyDetails": ["aiShim", "params"],
-      "buildVisionPrompt": [],
       "validateDraft": ["inputDraft", "lang", "ctx"],
       "checkDraftCompleteness": ["draft", "parsedContext"],
-      "validateVisionDraft": ["raw", "nImages"],
       "composeFields": ["params"],
       "LISTING_COLUMNS": "Array",
       "isVillaTypology": ["propertyType"],
@@ -1238,8 +1237,7 @@
       "buildListingPrompt": ["targetLang", "fenceToken"],
       "normalizeExtraction": ["raw", "params"],
       "findStatedCode": ["texts"],
-      "extractPropertyDetails": ["aiShim", "params"],
-      "buildVisionPrompt": []
+      "extractPropertyDetails": ["aiShim", "params"]
     },
     "lib/listingStore.js": {
       "findCatalogueMatch": ["db", "agencyId", "l", "params"],
@@ -1275,8 +1273,7 @@
     "lib/listingValidate.js": {
       "ROLES": "Array",
       "checkDraftCompleteness": ["draft", "parsedContext"],
-      "validateDraft": ["inputDraft", "lang", "ctx"],
-      "validateVisionDraft": ["raw", "nImages"]
+      "validateDraft": ["inputDraft", "lang", "ctx"]
     },
     "lib/logRollup.js": {
       "rollUp": ["pool", "params"],
@@ -1702,14 +1699,6 @@
       "run": ["viewer", "fn"],
       "viewer": []
     },
-    "lib/vision.js": {
-      "VALID_ROLES": "Array",
-      "HIDDEN_ROLES": "Array",
-      "createVisionThumbnail": ["buffer"],
-      "analyzePhotosWithGemini": ["images", "ctx"],
-      "needsCuration": ["pool", "listingId"],
-      "ensureListingImagesCurated": ["listingId", "ctx"]
-    },
     "lib/waOwnerOnly.js": {
       "inboundAllowed": ["message"],
       "outboundAllowed": ["to"],
@@ -1794,6 +1783,22 @@
     "services/agencyLogo.js": {
       "setLogo": ["pool", "broker", "file"],
       "removeLogo": ["pool", "broker"]
+    },
+    "services/aiCharge.js": {
+      "voiceToken": ["brokerId", "text", "now"],
+      "voicePaid": ["token", "brokerId", "text", "now"],
+      "readToken": ["brokerId", "now"],
+      "readNonce": ["token", "brokerId", "now"],
+      "assertCredits": ["pool", "broker"],
+      "record": ["pool", "broker", "operationType", "metadata"],
+      "searchedRecently": ["pool", "broker", "text"],
+      "recordSearch": ["pool", "broker", "text", "params"],
+      "chargeSearch": ["pool", "broker", "text"]
+    },
+    "services/leadCommand.js": {
+      "read": ["pool", "AI", "broker", "params"],
+      "chargeApply": ["pool", "broker", "params"],
+      "candidatesFor": ["pool", "broker", "text", "name"]
     },
     "services/aiSwitches.js": {
       "TABS": "Array",
@@ -2100,6 +2105,7 @@
       "suggest": ["db", "typed", "limit"]
     },
     "services/credits.js": {
+      "OLD_FLYER_CREDITS": "Number",
       "parsePrices": ["v"],
       "pricesText": ["prices"],
       "costOf": ["action"],
@@ -2746,7 +2752,7 @@
       "TG_PAGE_SIZE": "Number",
       "SNAPSHOT_MAX": "Number",
       "SEARCH_PROMPT": ["featureList"],
-      "parseRequest": ["AI", "params"],
+      "parseRequest": ["AI", "args"],
       "parseStats": [],
       "normalizeQuery": ["text"],
       "parseCache": "Object",

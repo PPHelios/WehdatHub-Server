@@ -7,6 +7,7 @@ const Vis = require("../lib/visibility");
 const PlaceNames = require("../lib/placeNames");
 const Fx = require("./fx");
 const Switches = require("./aiSwitches");
+const Charge = require("./aiCharge");
 const Vocab = require("./searchVocab");
 const { createLru } = require("../lib/memoCache");
 const { getConfig } = require("../config");
@@ -142,13 +143,41 @@ function localConfidence(local) {
 }
 
 /**
+ * One typed or spoken search by a broker is one action: 1 credit whether or not the AI ran, nothing when the AI failed or
+ * is switched off, when there are no credits (the quick reader answers), for the same words again (paging, status, order,
+ * "search without them") or after a voice note, whose credits cover it (ctx.voicePaid). neverCharge: the caller's own
+ * action pays. Without a broker and pool (quiet background reads) nothing is charged or checked here.
+ */
+async function parseRequest(AI, args = {}) {
+  const { text = "", ctx = {}, forceAi = false, neverCharge = false } = args;
+  const { pool, broker } = ctx;
+  if (!pool || !broker?.id || !broker?.agency_id) return readRequest(AI, args);
+  const allowed = (args.aiAllowed ?? true) && (await Switches.isOn(pool, broker.agency_id, "search_ai"));
+  if (!allowed) return readRequest(AI, { ...args, aiAllowed: false });
+  const again = !forceAi && !neverCharge && (await Charge.searchedRecently(pool, broker, text));
+  let blocked = null;
+  if (!again && !ctx.voicePaid) {
+    try {
+      await Charge.assertCredits(pool, broker);
+    } catch (err) {
+      blocked = err.code || "ai";
+    }
+  }
+  const out = await readRequest(AI, { ...args, aiAllowed: !blocked, blocked });
+  if (!blocked && !neverCharge && !again && out.source !== "fallback" && Q.classifyIntent(out.parsed) === "search") {
+    await Charge.recordSearch(pool, broker, text, { free: Boolean(ctx.voicePaid) });
+  }
+  return out;
+}
+
+/**
  * Reads a request. The quick (local) reader always reads it. In AI-first mode the AI reads it too and its answer is used; the
- * agency pays no credit for that read (it runs with no broker in its context, like the quiet check), and the differences
+ * AI call itself is never charged (parseRequest charges the action), and the differences
  * between the two readings are kept for the search log. When the AI fails or is switched off, the quick reading stands and
- * `aiError` says why. A read the broker asked for ("Search with AI") or one the quick reader is unsure of is charged as before.
+ * `aiError` says why.
  * @returns {Promise<{ parsed, source: "parser"|"ai"|"fallback", modelUsed, usage, ms, local, ai, reasons, disagree, aiError }>}
  */
-async function parseRequest(AI, { text = "", ctx = {}, forceAi = false, aiAllowed = true, neverCharge = false } = {}) {
+async function readRequest(AI, { text = "", ctx = {}, forceAi = false, aiAllowed = true, neverCharge = false, blocked = null } = {}) {
   const t0 = Date.now();
   if (ctx.pool) await Vocab.ensureLoaded(ctx.pool);
   const local = Q.enforceSaleForPayment(Q.fallbackParse(text), text);
@@ -162,7 +191,8 @@ async function parseRequest(AI, { text = "", ctx = {}, forceAi = false, aiAllowe
   const free = (neverCharge || !charged) && aiAllowed && !sure && (neverCharge || local.intent !== "other") && (neverCharge || aiFirst()) && (await underAiFirstCap(ctx.pool));
   if (!aiAllowed || (!charged && !free)) {
     countParse("local");
-    return { parsed: local, source: "parser", modelUsed: "local_parser", usage: {}, ms: Date.now() - t0, local, ai: null, reasons, disagree: [] };
+    // No credits: a read the quick reader was unsure of says so, like a failed AI read.
+    return { parsed: local, source: blocked && charged ? "fallback" : "parser", modelUsed: "local_parser", usage: {}, ms: Date.now() - t0, local, ai: null, reasons, disagree: [], aiError: blocked };
   }
   const key = parseCacheKey(ctx, text, `${charged ? "c" : "f"}${neverCharge ? "n" : ""}`, local.language);
   const hit = forceAi ? undefined : parseCache.get(key); // "Search with AI" asks for a fresh read
@@ -181,7 +211,7 @@ async function parseRequest(AI, { text = "", ctx = {}, forceAi = false, aiAllowe
       ],
       config: { responseMimeType: "application/json", temperature: 0 },
       operationType: "search_parse",
-      ctx: free ? { pool: ctx.pool } : ctx
+      ctx: neverCharge ? { pool: ctx.pool } : ctx.pool && ctx.broker?.id ? { ...ctx, free: true } : free ? { pool: ctx.pool } : ctx
     });
     const raw = JSON.parse(String(res.text || "").replace(/^```(?:json)?/i, "").replace(/```$/, "").trim());
     const parsed = Q.enforceSaleForPayment(Q.enforceMillionUnits(Q.enforceInstallmentWords(Q.normalizeAiSearch(raw), text), text), text);
