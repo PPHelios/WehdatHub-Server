@@ -1,7 +1,7 @@
 // web/routes/home.js — /app/ home of a signed-in broker
 "use strict";
 
-const { html, raw, navFor } = require("../html");
+const { html, raw, navFor, isBlankFigure } = require("../html");
 const Swallow = require("../../lib/swallow");
 const { icon } = require("../icons");
 const { searchBar } = require("../views/searchBar");
@@ -137,7 +137,7 @@ function todayPage({ broker, agency, welcome, day, now, en, csrf }) {
   const total = tasks.length + d.moreTasks;
   const shown = tasks.slice(0, 8);
   const greet = en ? `Hello ${broker.name}` : `أهلاً ${broker.name}`;
-  const count = (n, label, href, ic, cls = "") => html`<a class="count ${cls}" href="${href}"><span class="count-top"><strong>${n}</strong><span class="count-ico" aria-hidden="true">${icon(ic, 18)}</span></span><span>${label}</span></a>`;
+  const count = (n, label, href, ic, cls = "") => isBlankFigure(n) ? "" : html`<a class="count ${cls}" href="${href}"><span class="count-top"><strong>${n}</strong><span class="count-ico" aria-hidden="true">${icon(ic, 18)}</span></span><span>${label}</span></a>`;
   return html`<section class="today-head">
   <span class="today-meta">${fmtDay(now, en)} · ${agency.name}</span>
   <h1>${greet}</h1>

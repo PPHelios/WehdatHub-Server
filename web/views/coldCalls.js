@@ -5,7 +5,7 @@ const { requestFields } = require("./leads");
 
 const Phone = require("../../domain/phone");
 const ColdCallImport = require("../../domain/coldCallImport");
-const { html, raw, phoneLtr } = require("../html");
+const { html, raw, phoneLtr, isBlankFigure } = require("../html");
 const { emptyState } = require("./empty");
 const { L } = require("../../lib/copy");
 const Sheets = require("../../lib/sheets");
@@ -314,7 +314,7 @@ function resultsPage({ out, compare, drill, runId, from, to, lang }) {
   };
   const when = (d) => (d ? new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium" }).format(new Date(d)) : "—");
   const rate = (v) => (v == null ? "—" : `${v}%`);
-  const metric = (label, value, note = "") => html`<div class="card stack"><span class="muted small">${label}</span><strong>${value}</strong>${note ? html`<span class="muted small">${note}</span>` : ""}</div>`;
+  const metric = (label, value, note = "") => isBlankFigure(value) && !note ? "" : html`<div class="card stack"><span class="muted small">${label}</span><strong>${value}</strong>${note ? html`<span class="muted small">${note}</span>` : ""}</div>`;
   const kinds = Object.keys(OUTCOME_LABELS).filter((k) => out.outcomes[k]);
   const total = kinds.reduce((n, k) => n + out.outcomes[k], 0);
   const maxDay = Math.max(1, ...out.trend.map((d) => d.attempts));

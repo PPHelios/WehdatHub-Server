@@ -6,7 +6,7 @@
 const WinLoss = require("../../services/winLoss");
 const W = require("../../domain/winLoss");
 const Stages = require("../../domain/leadStages");
-const { html } = require("../html");
+const { html, isBlankFigure } = require("../html");
 
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
@@ -31,9 +31,9 @@ function winLossPage(r, lang, { from, to }) {
 ${r.error ? html`<p class="card notice bad" role="alert">${r.error === "range_too_large"
     ? L(lang, "اختار فترة ٣٦٦ يوم أو أقل.", "Choose a date range of 366 days or less.")
     : L(lang, "اختار تاريخ بداية ونهاية بالترتيب.", "Choose a valid start and end date in order.")}</p>` : html`<div class="grid">
-  <div class="card tile" data-kpi="won"><div class="muted">${L(lang, "اتقفلت", "Won")}</div><strong>${r.won}</strong></div>
-  <div class="card tile" data-kpi="lost"><div class="muted">${L(lang, "ما تمّتش", "Lost")}</div><strong>${r.lost}</strong></div>
-  <div class="card tile" data-kpi="rate"><div class="muted">${L(lang, "نسبة النجاح", "Win rate")}</div><strong>${rate(r.rate)}</strong></div>
+  ${isBlankFigure(r.won) ? "" : html`<div class="card tile" data-kpi="won"><div class="muted">${L(lang, "اتقفلت", "Won")}</div><strong>${r.won}</strong></div>`}
+  ${isBlankFigure(r.lost) ? "" : html`<div class="card tile" data-kpi="lost"><div class="muted">${L(lang, "ما تمّتش", "Lost")}</div><strong>${r.lost}</strong></div>`}
+  ${isBlankFigure(rate(r.rate)) ? "" : html`<div class="card tile" data-kpi="rate"><div class="muted">${L(lang, "نسبة النجاح", "Win rate")}</div><strong>${rate(r.rate)}</strong></div>`}
 </div>
 <section class="card" id="reasons"><h2>${L(lang, "ليه الليدز ضاعوا", "Why leads were lost")}</h2>
   ${r.reasons.length

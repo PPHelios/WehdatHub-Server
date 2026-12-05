@@ -137,8 +137,8 @@ function moneyOverview(lang, summary, goal, ownTarget, defaults, { drill = false
   const l = (ar, en) => L(lang, ar, en);
   return html`<section class="card stack" id="money-overview">
     <h2>${l("فلوس الشهر ده", "Money this month")}</h2>
-    <p>${l("الصفقات الموقعة", "Deals signed")} <b>${goal.deals}${goal.target_deals ? ` / ${goal.target_deals}` : ""}</b> ·
-       ${l("العمولة اللي اتجابت", "Commission brought")} <b dir="ltr">${goal.commission}${goal.target_commission ? ` / ${goal.target_commission}` : ""} EGP</b></p>
+    ${goal.deals || goal.target_deals || Number(goal.commission) || goal.target_commission ? html`<p>${l("الصفقات الموقعة", "Deals signed")} <b>${goal.deals}${goal.target_deals ? ` / ${goal.target_deals}` : ""}</b> ·
+       ${l("العمولة اللي اتجابت", "Commission brought")} <b dir="ltr">${goal.commission}${goal.target_commission ? ` / ${goal.target_commission}` : ""} EGP</b></p>` : ""}
     ${ownTarget ? html`<details><summary>${l("هدفي الشخصي", "My personal target")}</summary>
       <form method="post" action="/app/deals/money-target" class="row">
         <label>${l("عدد الصفقات", "Deals a month")} <input name="deals" value="${ownTarget.target_deals ?? ""}" inputmode="numeric"></label>
@@ -155,7 +155,7 @@ function moneyOverview(lang, summary, goal, ownTarget, defaults, { drill = false
     ${[[summary.received, l("تحصيل الشركة", "Agency collections"), "received"],
        [summary.paid, summary.scope === "agency" ? l("مدفوعات الشركة", "Agency payouts") : l("اتدفع لك", "Paid to you"), "paid"],
        [summary.with_brokers, summary.scope === "agency" ? l("تحصيل الشهر لسه مع الوسطاء", "This month's collections still with brokers") : l("تحصيل الشهر لسه معاك", "This month's collections still with you")]]
-      .filter(([figure]) => figure).map(([figure, label, metric]) => html`<div class="stack">
+      .filter(([figure]) => figure?.original.length).map(([figure, label, metric]) => html`<div class="stack">
         <h3>${label}</h3>${drill && metric ? html`<a class="btn secondary small" data-money-drill="${metric}" href="/app/deals/cash?metric=${metric}&from=${summary.from}&to=${summary.to}">${l("افتح القايمة بالتواريخ", "Open the dated list")} ›</a>` : ""}<p dir="ltr">${figure.original.join(" + ") || "0 EGP"}
           ${figure.egp.missing.length ? l("· تقدير الجنيه ناقص", "· EGP estimate incomplete")
             : figure.original.length && figure.original.join(" + ") !== figure.egp.display ? `≈ ${figure.egp.display}` : ""}</p>

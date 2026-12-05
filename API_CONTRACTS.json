@@ -3010,6 +3010,7 @@
       "money": ["v"]
     },
     "web/html.js": {
+      "isBlankFigure": ["v"],
       "sideMenu": ["broker", "tab", "lang", "params"],
       "tabsFor": ["broker"],
       "moreGroups": ["broker"],

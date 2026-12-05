@@ -29,7 +29,7 @@ const Referrals = require("../../services/referrals");
 const Intake = require("../../services/leadIntake");
 const Plans = require("../../domain/plans");
 const Phone = require("../../domain/phone");
-const { html } = require("../html");
+const { html, isBlankFigure } = require("../html");
 const { tabs } = require("../views/tabs");
 const { icon } = require("../icons");
 const Privacy = require("../../services/unitPrivacy");
@@ -104,7 +104,7 @@ function preEndBanner(allowance, lang) {
 }
 
 function agencyPage(d, lang, { team = "", ai = "", settings = "", open = 0, unitWarning = "", planWarning = "", from = "", to = "" } = {}) {
-  const kpi = (label, value, attr) => html`<div class="kpi" data-kpi="${attr}"><span class="muted small">${label}</span><strong>${value}</strong></div>`;
+  const kpi = (label, value, attr) => isBlankFigure(value) ? "" : html`<div class="kpi" data-kpi="${attr}"><span class="muted small">${label}</span><strong>${value}</strong></div>`;
   const q = d.brokerId ? `&broker=${d.brokerId}` : d.teamLeadId ? `&team=${d.teamLeadId}` : "";
   const todo = [
     ["uncontacted", d.uncontacted, L(lang, "ليدز جديدة محدش كلمهم", "New leads nobody called"), "/app/leads?tab=new"],
