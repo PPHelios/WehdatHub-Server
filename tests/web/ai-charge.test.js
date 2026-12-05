@@ -158,3 +158,23 @@ test("flyers have no price; old photo-ordering rows keep theirs", async () => {
   expect(await used()).toBe(3);
   expect((await AiLog.list(h.pool, me.agency_id)).rows[0].credits).toBe(3);
 });
+
+test("a voice note's words add nothing on assistant, ask and project results, with or without its token's own endpoint", async () => {
+  AI.respond((c) => (c.operation === "assistant" ? { answer: "تمام", found: true } : SEARCH));
+  const q = "مشاريع في التجمع";
+  const voiceToken = Charge.voiceToken(me.id, q);
+  const spy = jest.spyOn(require("../../services/billing"), "checkAllowance");
+  expect((await post("/assistant/query", { q, voiceToken })).status).toBe(200);
+  expect((await post("/ask", { question: q, voiceToken })).status).toBe(200);
+  expect((await get(`/ask/results?q=${encodeURIComponent(q)}&voiceToken=${voiceToken}`)).status).toBe(200);
+  expect((await post("/assistant/query", { q: "شقة 3 غرف في التجمع", mode: "resale", voiceToken: Charge.voiceToken(me.id, "شقة 3 غرف في التجمع") })).status).toBe(200);
+  expect(spy).not.toHaveBeenCalled();
+  spy.mockRestore();
+  expect(await used()).toBe(0);
+});
+
+test("typed project results alone cost 1", async () => {
+  await get(`/ask/results?q=${encodeURIComponent("مشاريع في زايد")}`);
+  await get(`/ask/results?q=${encodeURIComponent("مشاريع في زايد")}&page=2`);
+  expect(await used()).toBe(1);
+});

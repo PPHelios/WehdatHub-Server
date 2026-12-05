@@ -71,8 +71,9 @@ async function searchedRecently(pool, broker, text) {
 const recordSearch = (pool, broker, text, { free = false } = {}) => record(pool, broker, "search_action", { qh: textHash(text), ...(free ? { free: true } : {}) });
 
 /** A search answered outside parseRequest's own charging: 1 credit when this broker may be charged, once for the same words. */
-async function chargeSearch(pool, broker, text) {
+async function chargeSearch(pool, broker, text, { voicePaid = false } = {}) {
   if (!(await require("./aiSwitches").isOn(pool, broker.agency_id, "search_ai")) || (await searchedRecently(pool, broker, text))) return;
+  if (voicePaid) return recordSearch(pool, broker, text, { free: true });
   try {
     await assertCredits(pool, broker);
   } catch (err) {

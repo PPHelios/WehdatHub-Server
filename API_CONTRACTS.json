@@ -1793,7 +1793,7 @@
       "record": ["pool", "broker", "operationType", "metadata"],
       "searchedRecently": ["pool", "broker", "text"],
       "recordSearch": ["pool", "broker", "text", "params"],
-      "chargeSearch": ["pool", "broker", "text"]
+      "chargeSearch": ["pool", "broker", "text", "params"]
     },
     "services/leadCommand.js": {
       "read": ["pool", "AI", "broker", "params"],
