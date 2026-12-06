@@ -72,7 +72,7 @@ function card(lead, { lang = "ar", assigneeName = null, request = null } = {}) {
   if (lead.hot_at) lines.push(L(lang, "🔥 ليد مهتم جداً", "🔥 Hot client"));
   if (request) lines.push(`🔎 ${request}`);
   if (lead.follow_up_status === "open" && lead.next_follow_up_at) {
-    const what = lead.follow_up_kind === "viewing" ? L(lang, "معاينة", "Viewing") : L(lang, "متابعة", "Follow-up");
+    const what = lead.follow_up_kind === "viewing" ? L(lang, "معاينة", "Showing") : L(lang, "متابعة", "Follow-up");
     lines.push(`⏰ ${what}: ${when(lead.next_follow_up_at)}${lead.follow_up_note ? ` · ${lead.follow_up_note}` : ""}`);
   } else if (!Stages.isClosed(lead.stage)) {
     lines.push(L(lang, "⏰ مفيش خطوة جاية", "⏰ No next step"));
@@ -119,7 +119,7 @@ function timelineLine(ev, lang) {
       case "contacted":
         return L(lang, "📞 اتكلمنا", "📞 Contacted");
       case "follow_up_set":
-        return `⏰ ${d.kind === "viewing" ? L(lang, "معاينة", "Viewing") : L(lang, "متابعة", "Follow-up")} ${when(d.at)}`;
+        return `⏰ ${d.kind === "viewing" ? L(lang, "معاينة", "Showing") : L(lang, "متابعة", "Follow-up")} ${when(d.at)}`;
       case "follow_up_done":
         return L(lang, "✔️ المتابعة خلصت", "✔️ Follow-up done");
       case "request_set":

@@ -31,7 +31,7 @@ async function settingsOf(db, agencyId) {
  * One person's allowance now: { mode, allowance (null = none: pool mode, or no limit set), override, used, remaining }.
  * Used is counted the way the pool counts (services/credits.js usedThisMonth) but for this person only.
  */
-async function standing(db, agencyId, brokerId, { now = new Date() } = {}) {
+async function standing(db, agencyId, brokerId, { now = new Date(), includeReserved = false } = {}) {
   const { rows } = await db.query(
     `SELECT a.ai_usage_mode, a.ai_user_default_credits, b.ai_user_credits
        FROM agencies a JOIN brokers b ON b.agency_id = a.id AND b.id = $2 WHERE a.id = $1`,
@@ -41,14 +41,14 @@ async function standing(db, agencyId, brokerId, { now = new Date() } = {}) {
   const mode = r?.ai_usage_mode === "per_user" ? "per_user" : "pool";
   const override = r?.ai_user_credits ?? null;
   const allowance = mode === "per_user" ? override ?? r?.ai_user_default_credits ?? null : null;
-  const used = await Credits.usedThisMonth(db, agencyId, { now, brokerId });
+  const used = await Credits.usedThisMonth(db, agencyId, { now, brokerId, includeReserved });
   return { mode, allowance, override, used, remaining: allowance == null ? null : Math.max(0, allowance - used) };
 }
 
 /** { blocked, ...standing }: blocked when this person has spent their own allowance (never in pool mode). */
-async function overOwnLimit(db, agencyId, brokerId, { now = new Date() } = {}) {
-  const s = await standing(db, agencyId, brokerId, { now });
-  return { blocked: s.allowance != null && s.used >= s.allowance, ...s };
+async function overOwnLimit(db, agencyId, brokerId, { now = new Date(), includeReserved = false, needed = 1 } = {}) {
+  const s = await standing(db, agencyId, brokerId, { now, includeReserved });
+  return { blocked: s.allowance != null && s.used + needed > s.allowance, ...s };
 }
 
 /** May this person change the settings? The agency owner always; a manager only when the owner allowed it. */

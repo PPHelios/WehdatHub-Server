@@ -6,7 +6,7 @@ const STAGE_LABELS = {
   new: ["🆕 جديد", "🆕 New"],
   contacted: ["📞 اتكلمنا", "📞 Contacted"],
   interested: ["👍 مهتم", "👍 Interested"],
-  viewing: ["🏠 معاينة", "🏠 Viewing"],
+  viewing: ["🏠 معاينة", "🏠 Showing"],
   negotiation: ["🤝 تفاوض", "🤝 Negotiation"],
   reservation: ["🏷️ حجز / EOI", "🏷️ Reservation"],
   won: ["✅ اتقفلت", "✅ Won"],

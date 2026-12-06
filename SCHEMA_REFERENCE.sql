@@ -2332,6 +2332,27 @@ CREATE TABLE IF NOT EXISTS public.cold_call_removal_requests (
   created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.helper_actions (
+  id uuid DEFAULT gen_random_uuid() NOT NULL,
+  agency_id uuid NOT NULL,
+  broker_id uuid,
+  action_id text NOT NULL,
+  kind text DEFAULT 'helper'::text NOT NULL,
+  request_hash text NOT NULL,
+  channel text DEFAULT 'text'::text NOT NULL,
+  credits_amount integer NOT NULL,
+  billing_status text NOT NULL,
+  confirm_status text DEFAULT 'none'::text NOT NULL,
+  response_json jsonb,
+  preview_json jsonb,
+  confirm_payload jsonb,
+  correlation_id text,
+  expires_at timestamp with time zone NOT NULL,
+  replay_expires_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  captured_at timestamp with time zone
+);
+
 ALTER TABLE ad_spend ADD CONSTRAINT ad_spend_pkey PRIMARY KEY (agency_id, month, source);
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_pkey PRIMARY KEY (tab, period_days);
 ALTER TABLE agencies ADD CONSTRAINT agencies_pkey PRIMARY KEY (id);
@@ -2378,6 +2399,7 @@ ALTER TABLE error_events ADD CONSTRAINT error_events_pkey PRIMARY KEY (id);
 ALTER TABLE fixed_costs ADD CONSTRAINT fixed_costs_pkey PRIMARY KEY (id);
 ALTER TABLE global_developers ADD CONSTRAINT global_developers_pkey PRIMARY KEY (id);
 ALTER TABLE global_projects ADD CONSTRAINT global_projects_pkey PRIMARY KEY (id);
+ALTER TABLE helper_actions ADD CONSTRAINT helper_actions_pkey PRIMARY KEY (id);
 ALTER TABLE import_rows ADD CONSTRAINT import_rows_pkey PRIMARY KEY (id);
 ALTER TABLE inbound_messages ADD CONSTRAINT inbound_messages_pkey PRIMARY KEY (msg_id);
 ALTER TABLE lead_erasures ADD CONSTRAINT lead_erasures_pkey PRIMARY KEY (agency_id, phone_hash);
@@ -2460,6 +2482,7 @@ ALTER TABLE deal_money_handovers ADD CONSTRAINT deal_money_handovers_entry_id_id
 ALTER TABLE deals ADD CONSTRAINT deals_agency_id_idem_key_key UNIQUE (agency_id, idem_key);
 ALTER TABLE deals ADD CONSTRAINT deals_agency_id_ref_key UNIQUE (agency_id, ref);
 ALTER TABLE device_tokens ADD CONSTRAINT device_tokens_token_key UNIQUE (token);
+ALTER TABLE helper_actions ADD CONSTRAINT helper_actions_agency_id_action_id_key UNIQUE (agency_id, action_id);
 ALTER TABLE import_rows ADD CONSTRAINT import_rows_import_id_seq_key UNIQUE (import_id, seq);
 ALTER TABLE lead_intakes ADD CONSTRAINT lead_intakes_token_hash_key UNIQUE (token_hash);
 ALTER TABLE lead_matches ADD CONSTRAINT lead_matches_search_id_listing_id_key UNIQUE (search_id, listing_id);
@@ -2626,6 +2649,11 @@ ALTER TABLE global_projects ADD CONSTRAINT global_projects_name_check CHECK (((l
 ALTER TABLE global_projects ADD CONSTRAINT global_projects_region_check CHECK (((region IS NULL) OR (length(region) <= 120)));
 ALTER TABLE global_projects ADD CONSTRAINT global_projects_status_check CHECK (((status IS NULL) OR (length(status) <= 60)));
 ALTER TABLE global_projects ADD CONSTRAINT global_projects_unit_types_check CHECK (((unit_types IS NULL) OR (length(unit_types) <= 300)));
+ALTER TABLE helper_actions ADD CONSTRAINT helper_actions_billing_status_check CHECK ((billing_status = ANY (ARRAY['reserved'::text, 'captured'::text, 'released'::text])));
+ALTER TABLE helper_actions ADD CONSTRAINT helper_actions_channel_check CHECK ((channel = ANY (ARRAY['text'::text, 'voice'::text])));
+ALTER TABLE helper_actions ADD CONSTRAINT helper_actions_confirm_status_check CHECK ((confirm_status = ANY (ARRAY['none'::text, 'awaiting_confirm'::text, 'confirming'::text, 'confirmed'::text, 'cancelled'::text, 'stale_rejected'::text, 'failed'::text])));
+ALTER TABLE helper_actions ADD CONSTRAINT helper_actions_credits_amount_check CHECK ((credits_amount >= 0));
+ALTER TABLE helper_actions ADD CONSTRAINT helper_actions_kind_check CHECK ((kind = ANY (ARRAY['helper'::text, 'legacy_ai'::text, 'lead_update'::text, 'price_read'::text])));
 ALTER TABLE import_rows ADD CONSTRAINT import_rows_kind_check CHECK ((kind = ANY (ARRAY['new'::text, 'changed'::text, 'unchanged'::text, 'invalid'::text, 'forbidden'::text, 'duplicate_code'::text, 'duplicate_unit'::text, 'photos_only'::text])));
 ALTER TABLE import_rows ADD CONSTRAINT import_rows_source_check CHECK ((source = ANY (ARRAY['excel'::text, 'post'::text, 'chat'::text])));
 ALTER TABLE import_rows ADD CONSTRAINT import_rows_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'done'::text, 'failed'::text, 'conflict'::text])));
@@ -2865,6 +2893,8 @@ ALTER TABLE device_tokens ADD CONSTRAINT device_tokens_agency_id_fkey FOREIGN KE
 ALTER TABLE device_tokens ADD CONSTRAINT device_tokens_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE error_events ADD CONSTRAINT error_events_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE SET NULL;
 ALTER TABLE error_events ADD CONSTRAINT error_events_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
+ALTER TABLE helper_actions ADD CONSTRAINT helper_actions_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
+ALTER TABLE helper_actions ADD CONSTRAINT helper_actions_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE import_rows ADD CONSTRAINT import_rows_import_id_fkey FOREIGN KEY (import_id) REFERENCES web_imports(id) ON DELETE CASCADE;
 ALTER TABLE lead_erasures ADD CONSTRAINT lead_erasures_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE lead_erasures ADD CONSTRAINT lead_erasures_erased_by_broker_id_fkey FOREIGN KEY (erased_by_broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
@@ -3074,6 +3104,9 @@ CREATE INDEX error_events_recent ON public.error_events USING btree (created_at 
 CREATE INDEX fixed_costs_month ON public.fixed_costs USING btree (month);
 CREATE UNIQUE INDEX uq_global_developers_name ON public.global_developers USING btree (lower(btrim(name)));
 CREATE UNIQUE INDEX uq_global_projects_name ON public.global_projects USING btree (lower(btrim(name)));
+CREATE INDEX helper_actions_agency_billing_idx ON public.helper_actions USING btree (agency_id, billing_status, created_at);
+CREATE INDEX helper_actions_broker_billing_idx ON public.helper_actions USING btree (agency_id, broker_id, billing_status, created_at);
+CREATE INDEX helper_actions_expires_idx ON public.helper_actions USING btree (billing_status, expires_at) WHERE (billing_status = 'reserved'::text);
 CREATE INDEX import_rows_agency_idx ON public.import_rows USING btree (agency_id);
 CREATE INDEX import_rows_tab_idx ON public.import_rows USING btree (import_id, kind, seq);
 CREATE INDEX inbound_messages_phone_idx ON public.inbound_messages USING btree (phone_key, received_at DESC);

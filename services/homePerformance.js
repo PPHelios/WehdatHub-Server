@@ -198,4 +198,4 @@ async function coldOutputs(pool, actor, scope, range, { kind = null, offset = 0 
   return { ...range, scope, ...counts };
 }
 
-module.exports = { leadStages, advisoryTarget, closingSeries, developerPerformance, cashActivity, bookedCommission, personalCommission, coldOutputs };
+module.exports = { leadStages, advisoryTarget, closingSeries, developerPerformance, cashActivity, bookedCommission, personalCommission, coldOutputs, moneyFigure };

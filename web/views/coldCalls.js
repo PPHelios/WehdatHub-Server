@@ -340,7 +340,7 @@ ${out.run?.closed_at ? html`<p class="muted small">${L(lang, `الحملة ات�
 </div>
 ${out.downstream?.leads ? html`<section class="card stack" data-cc-downstream><h2>${L(lang, "بعد المكالمة", "After the call")}</h2>
   <p class="small">${L(lang, `${out.downstream.leads} ليد · ${out.downstream.leadsWithViewing} عندهم معاينة (${out.downstream.viewings} معاينة) · ${out.downstream.deals} صفقة · عمولة الشركة ${out.downstream.commission.toLocaleString("en")} جنيه`, `${out.downstream.leads} leads · ${out.downstream.leadsWithViewing} with a viewing (${out.downstream.viewings} viewings) · ${out.downstream.deals} deals signed · agency commission ${out.downstream.commission.toLocaleString("en")} EGP`)}</p>
-  <p class="muted small">${L(lang, "الصفقة بتتحسب مرة واحدة حتى لو فيه أكتر من معاينة.", "Each deal counts once, however many viewings it had.")}</p>
+  <p class="muted small">${L(lang, "الصفقة بتتحسب مرة واحدة حتى لو فيه أكتر من معاينة.", "Each deal counts once, however many showings it had.")}</p>
 </section>` : ""}
 ${total ? html`<section class="card stack"><h2>${L(lang, "النتايج", "Outcomes")}</h2>
   <div class="row" style="height:14px;border-radius:7px;overflow:hidden" role="img" aria-label="${L(lang, "توزيع النتايج", "Outcome split")}">${kinds.map((k, i) => html`<span style="flex:${out.outcomes[k]};background:var(--chart-${(i % 6) + 1}, hsl(${i * 47} 55% 50%))" title="${L(lang, ...OUTCOME_LABELS[k])}: ${out.outcomes[k]}"></span>`)}</div>

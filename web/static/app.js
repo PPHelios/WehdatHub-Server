@@ -1047,27 +1047,38 @@
     });
   }
   // Lead board: drag a card onto another column to move it (the card's own Move form does the save).
-  var board = document.querySelector("[data-board]");
-  if (board) {
-    var dragged = null;
-    board.addEventListener("dragstart", function (e) {
-      dragged = e.target.closest && e.target.closest(".bcard");
-      if (dragged && e.dataTransfer) e.dataTransfer.setData("text/plain", dragged.getAttribute("data-lead"));
-    });
-    board.addEventListener("dragover", function (e) { if (dragged && e.target.closest(".bcol")) e.preventDefault(); });
-    board.addEventListener("drop", function (e) {
-      var col = e.target.closest(".bcol");
-      if (!dragged || !col) return;
-      e.preventDefault();
-      var form = dragged.querySelector("form.bmove");
-      var select = form && form.querySelector("select[name=stage]");
-      var stage = col.getAttribute("data-stage");
-      if (!select || select.value === stage) return;
-      if (!select.querySelector('option[value="' + stage + '"]')) { toast(EN ? "Mark Lost from the lead page." : "«ضاع» من صفحة الليد.", true); return; }
-      select.value = stage;
-      form.requestSubmit ? form.requestSubmit() : form.submit();
-    });
-  }
+  // The board's #board block is swapped by htmx after each move, so these listeners sit on document, not the old nodes.
+  var boardDrag = null;
+  document.addEventListener("dragstart", function (e) {
+    boardDrag = (e.target.closest && e.target.closest("[data-board] .bcard")) || null;
+    if (boardDrag && e.dataTransfer) e.dataTransfer.setData("text/plain", boardDrag.getAttribute("data-lead"));
+  });
+  document.addEventListener("dragover", function (e) { if (boardDrag && e.target.closest && e.target.closest("[data-board] .bcol")) e.preventDefault(); });
+  document.addEventListener("dragend", function () { boardDrag = null; });
+  document.addEventListener("drop", function (e) {
+    var col = e.target.closest && e.target.closest("[data-board] .bcol");
+    if (!boardDrag || !col) return;
+    e.preventDefault();
+    var card = boardDrag;
+    boardDrag = null;
+    var form = card.querySelector("form.bmove");
+    var select = form && form.querySelector("select[name=stage]");
+    var stage = col.getAttribute("data-stage");
+    if (!select || select.value === stage) return;
+    if (!select.querySelector('option[value="' + stage + '"]')) { toast(EN ? "Mark Lost from the lead page." : "«ضاع» من صفحة الليد.", true); return; }
+    select.value = stage;
+    card.style.viewTransitionName = "moved-card";
+    form.requestSubmit ? form.requestSubmit() : form.submit();
+  });
+  // htmx only swaps 2xx replies, so a refused move (409 etc.) leaves the board as it was; say so.
+  document.addEventListener("htmx:responseError", function (e) {
+    if (e.target.closest && e.target.closest("[data-board] .bmove")) toast(EN ? "Not moved. Refresh and try again." : "ما اتنقلش. حدّث الصفحة وجرب تاني.", true);
+  });
+  // After a move, bring the moved card into view (the board's columns scroll sideways).
+  document.addEventListener("htmx:afterSettle", function () {
+    var moved = document.querySelector("#board .bcard[style*='moved-card']");
+    if (moved) moved.scrollIntoView({ inline: "center", block: "nearest" });
+  });
   // ---- The new-unit form: a draft kept on this phone, a warning before leaving unsaved work, live price/phone readback.
   // Only the unit's public fields are kept; owner, notes, commission, address, location and photos never are.
   var DRAFT_KEY = "wh-unit-draft";

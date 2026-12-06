@@ -62,7 +62,7 @@ function reminderMessage(broker, leads) {
     if (lead.phone_e164) body.push(`📞 ${Phone.displayPhone(lead.phone_e164)}`);
     return {
       title: viewing
-        ? L(broker, `🏠 معاينة ${time(lead.next_follow_up_at, broker)}: ${who}`, `🏠 Viewing at ${time(lead.next_follow_up_at, broker)}: ${who}`)
+        ? L(broker, `🏠 معاينة ${time(lead.next_follow_up_at, broker)}: ${who}`, `🏠 Showing at ${time(lead.next_follow_up_at, broker)}: ${who}`)
         : L(broker, `📅 متابعة: ${who}`, `📅 Follow-up: ${who}`),
       body: body.filter(Boolean).join("\n"),
       url: `/app/leads/${ref}`,
@@ -280,7 +280,7 @@ function postViewingMessage(broker, leads) {
     const ref = Card.refLabel(lead.ref);
     const who = `${Card.displayName(lead, lang)} (${ref})`;
     return {
-      title: L(broker, `🏠 إيه نتيجة معاينة ${who}؟`, `🏠 How did ${who}'s viewing go?`),
+      title: L(broker, `🏠 إيه نتيجة معاينة ${who}؟`, `🏠 How did ${who}'s showing go?`),
       body: L(broker, "اختار المرحلة الجاية (وبعدها تقدر تضيف ملاحظة لو حابب):", "Pick the next stage (you can add a status note right after):"),
       url: `/app/leads/${ref}`,
       leadId: lead.id,
@@ -295,7 +295,7 @@ function postViewingMessage(broker, leads) {
   const lines = leads.slice(0, LINES).map((l) => `• ${Card.refLabel(l.ref)} ${Card.displayName(l, lang)}`);
   if (leads.length > LINES) lines.push(L(broker, `…و${leads.length - LINES} كمان`, `…and ${leads.length - LINES} more`));
   return {
-    title: L(broker, `🏠 ${leads.length} معاينات خلصت ولسه متسجّلش نتيجتها`, `🏠 ${leads.length} viewings waiting for an outcome update`),
+    title: L(broker, `🏠 ${leads.length} معاينات خلصت ولسه متسجّلش نتيجتها`, `🏠 ${leads.length} showings waiting for an outcome update`),
     body: lines.join("\n"),
     url: "/app/leads?tab=overdue",
     buttons: null

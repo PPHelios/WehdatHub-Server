@@ -767,6 +767,9 @@ details.sheet { padding-block: 4px; }
 @media (hover: hover) { .bcard:hover { transform: translateY(-1px); } }
 .bcard a { color: inherit; text-decoration: none; }
 .bmove { display: flex; gap: 6px; }
+.bmove-wrap > summary { font-size: 0.8rem; color: var(--muted); cursor: pointer; justify-self: start; list-style: none; }
+.bmove-wrap > summary::-webkit-details-marker { display: none; }
+.bmove-wrap[open] > summary { color: var(--brand-ink); }
 .bmove select { flex: 1; min-width: 0; min-height: 44px; font-size: 0.85rem; }
 
 /* Numbered radio tabs (t1..t7 radios, l1..l7 labels, p1..p7 panels) */
@@ -2839,7 +2842,7 @@ main:has(.leadcard .pick:checked) { padding-block-end: 130px; }
   @keyframes sheet-up { from { opacity: 0; transform: translateY(24px); } }
   @keyframes fade-in { from { opacity: 0; } }
   @keyframes shimmer { to { background-position: -200% 0; } }
-  ol.results > li, .leadcard, .unitcard, .count, .kpi, .scard, .bcard { animation: rise var(--dur) var(--ease) backwards; }
+  ol.results > li, .leadcard, .unitcard, .count, .kpi, .scard { animation: rise var(--dur) var(--ease) backwards; }
   ol.results > li:nth-child(2), .leadcard:nth-child(2), .unitcard:nth-child(2) { animation-delay: 30ms; }
   ol.results > li:nth-child(3), .leadcard:nth-child(3), .unitcard:nth-child(3) { animation-delay: 60ms; }
   ol.results > li:nth-child(4), .leadcard:nth-child(4), .unitcard:nth-child(4) { animation-delay: 90ms; }

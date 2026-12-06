@@ -748,4 +748,4 @@ async function pendingHandovers(db, actor) {
   return rows.map((row) => `D-${String(row.ref).padStart(4, "0")}`);
 }
 
-module.exports = { addBalance, recordCollection, confirmCollection, listBalances, listPersonalBalances, recordPayout, postponeCollection, command, monthlySummary, dueFollowUps, upcomingPayouts, duePayouts, pendingHandovers, brokerRate, canRecordMoney, setMoneyPermission, moneyDeal, financeDefaults };
+module.exports = { COLLECTED, DEVELOPER_COLLECTED, addBalance, recordCollection, confirmCollection, listBalances, listPersonalBalances, recordPayout, postponeCollection, command, monthlySummary, dueFollowUps, upcomingPayouts, duePayouts, pendingHandovers, brokerRate, canRecordMoney, setMoneyPermission, moneyDeal, financeDefaults };

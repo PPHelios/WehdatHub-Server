@@ -99,18 +99,23 @@ function register(api, { pool }) {
     const filterOpts = { status: req.query.status, closedOnly, from, to, brokerId, brokerRole, market, area, dealType, closingScope, bookedOnly: req.query.booked === "1", shareOnly: req.query.share === "1" };
     const wantSummary = closingScope !== "team" && (req.query.summary === "1" || Boolean(from || brokerId || market || area || closedOnly));
     const excludeCancelled = wantSummary && req.query.status !== "cancelled";
-    const [list, totals, dealSummary] = await Promise.all([
+    const wantCommission = from && to && closedOnly && (filterOpts.shareOnly || filterOpts.bookedOnly || (closingScope === "agency" && market === "primary"));
+    const [list, totals, dealSummary, commissionFigure] = await Promise.all([
       Deals.listDeals(pool, b, { ...filterOpts, excludeCancelled, offset: n * PAGE, report, week }),
       report || (from && to) || closingScope === "team" ? [] : Deals.monthlyTotals(pool, b),
-      wantSummary ? Deals.dealsSummary(pool, b, filterOpts) : null
+      wantSummary ? Deals.dealsSummary(pool, b, filterOpts) : null,
+      wantCommission ? Deals.commissionFigure(pool, b, filterOpts) : null
     ]);
     // `allowed`: the statuses this person may choose for each deal now (forward, or cancel before paid; managers may reopen with a confirmation).
     if (closingScope === "team") return res.json({
-      items: list.rows.map(({ id, ref, unit_code, status, market, deal_type, closed_at }) =>
-        ({ id, ref, unit_code, status, market, deal_type, closed_at, allowed: [] })),
+      items: list.rows.map(({ id, ref, unit_code, status, market, deal_type, closed_at, closing_broker_name }) =>
+        ({ id, ref, unit_code, status, market, deal_type, closed_at, closing_broker_name, allowed: [] })),
       more: list.more, totals: [], statuses: Deals.STATUSES
     });
-    return res.json({ items: list.rows.map((r) => ({ ...dealForViewer(r, b), allowed: Deals.allowedStatuses(b, r.status) })), more: list.more, totals, summary: list.summary, ...(dealSummary ? { dealSummary: summaryForViewer(dealSummary, b) } : {}), statuses: Deals.STATUSES });
+    const figures = await Deals.pageCommissionFigures(pool, b, list.rows, filterOpts.shareOnly);
+    return res.json({ items: list.rows.map((r) => ({
+      ...dealForViewer(r, b), commissionFigure: figures.get(r.id), allowed: Deals.allowedStatuses(b, r.status)
+    })), more: list.more, totals, summary: list.summary, ...(dealSummary ? { dealSummary: summaryForViewer(dealSummary, b) } : {}), ...(commissionFigure ? { commissionFigure } : {}), statuses: Deals.STATUSES });
   });
 
   api.get("/deals/:ref", async (req, res) => {

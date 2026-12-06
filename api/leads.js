@@ -79,6 +79,8 @@ function register(api, { pool }) {
     source: query.source ? String(query.source).slice(0, 60) : null,
     createdBy: UUID.test(String(query.createdBy || "")) ? String(query.createdBy) : null,
     brokerId: String(query.broker || ""),
+    // The calls-made tab: only the calls this person made (services/leads.js tabWhere).
+    performer: query.performer ? String(query.performer) : null,
     teamLeadId: String(query.team || ""),
     assignedLastMonth: query.assigned === "last",
     queue: query.queue,
@@ -164,8 +166,10 @@ function register(api, { pool }) {
     const { broker } = req.session;
     const t = await Leads.timeline(pool, broker, req.params.ref, { limit: 20 });
     if (!t) return res.status(404).json({ error: "not_found" });
+    const showingAt = await Leads.openShowingAt(pool, broker.agency_id, t.lead.id);
     res.json({
       lead: leadView(t.lead),
+      showingAt: showingAt ? new Date(showingAt).toISOString() : null,
       canClaim: Authz.canClaimLead(broker, t.lead),
       canCollaborate: !Authz.canEditLead(broker, t.lead) && Authz.canCollaborateLead(broker, t.lead),
       canWork: Authz.canEditLead(broker, t.lead),
@@ -425,8 +429,8 @@ function register(api, { pool }) {
     const r = await Leads.applyUpdate(pool, broker, lead.id, {
       stage, note, lostReason, version, requestId: requestId ? String(requestId) : null, contacted: contacted === true, followUp: planned, futureOnly: true, via: "app_search"
     });
-    // Old app builds send no requestId and are not charged.
-    if (requestId && r.ok && !r.replay) await LeadCommand.chargeApply(pool, broker, { text, voiceToken, readToken });
+    // Old app builds send no requestId and are not charged; Search Helper actions bill once via helper_actions.
+    if (requestId && r.ok && !r.replay && !req.body?.helperActionId) await LeadCommand.chargeApply(pool, broker, { text, voiceToken, readToken });
     return answer(req, res, lead, r);
   });
 

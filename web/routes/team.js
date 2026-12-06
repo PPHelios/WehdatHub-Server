@@ -220,7 +220,7 @@ function policyCard({ policy, viewer, lang, notice = null }) {
   return html`<form method="post" action="/app/team/policy" class="card stack" data-notify-policy>
   <h2>🔔 ${L(lang, "الإشعارات للفريق كله", "Notifications for the whole team")}</h2>
   ${notice || ""}
-  <p class="muted">${L(lang, "اختار لكل إشعار: شغّال ولا مقفول، القناة، والتكرار. لو قفلته «للفريق كله»، الكل بياخده زي ما انت مختار ومش هيقدر يغيّره. لو سايبه «هو يختار»، كل واحد يضبطه لنفسه من الإعدادات.", "For each notification: on or off, the channel, and how often. Force it for everyone and nobody can change it; leave it to the team and each person sets it in Settings. Urgent ones (assigned leads, due follow-ups and viewings, hot clients, manager alerts) are always on and immediate.")}</p>
+  <p class="muted">${L(lang, "اختار لكل إشعار: شغّال ولا مقفول، القناة، والتكرار. لو قفلته «للفريق كله»، الكل بياخده زي ما انت مختار ومش هيقدر يغيّره. لو سايبه «هو يختار»، كل واحد يضبطه لنفسه من الإعدادات.", "For each notification: on or off, the channel, and how often. Force it for everyone and nobody can change it; leave it to the team and each person sets it in Settings. Urgent ones (assigned leads, due follow-ups and showings, hot clients, manager alerts) are always on and immediate.")}</p>
   <div class="scroll"><table class="notify-options"><thead><tr><th>${L(lang, "الإشعار", "Notification")}</th><th>${L(lang, "شغّال", "On")}</th><th>${L(lang, "القناة", "Channel")}</th><th>${L(lang, "التكرار", "How often")}</th><th>${L(lang, "للفريق كله", "Force for everyone")}</th></tr></thead><tbody>
   ${Notifications.KINDS.map((k) => {
     const e = policy[k] || {};

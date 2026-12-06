@@ -99,8 +99,21 @@ function register(api, { pool }) {
     if (!voice) return res.status(400).json({ error: "no_audio" });
     const uploadMs = Date.now() - res.locals.voiceUploadStarted;
     if (!(await RateLimit.apiGate(pool, res, `search:broker:${broker.id}`, RateLimit.LIMITS.searchBroker))) return;
+    const actionId = typeof req.body?.actionId === "string" && req.body.actionId.trim() ? req.body.actionId.trim().slice(0, 80) : null;
+    const HelperActions = require("../services/helperActions");
+    if (actionId && !ViewGuard.active()) {
+      try {
+        await HelperActions.begin(pool, broker, { actionId, channel: "voice", requestHash: "voice_pending" });
+      } catch (err) {
+        if (err.code === "PLAN_QUOTA_EXCEEDED" || err.code === "PLAN_EXPIRED") {
+          return res.status(402).json({ error: "insufficient_credits", message: AiBlock.text(err.phase || "credits", lang, { owner: isAgencyOwner(broker) }), fallback: true });
+        }
+        if (err.code === "ACTION_ID_MISMATCH") return res.status(422).json({ error: "action_id_mismatch" });
+        throw err;
+      }
+    }
     // Viewing another agency: no pool or broker in the AI context, so no usage is logged or charged there (same as Ask).
-    const tctx = ViewGuard.active() ? { lang } : { pool, AI, broker, agency: req.session.agency, lang };
+    const tctx = ViewGuard.active() ? { lang } : { pool, AI, broker, agency: req.session.agency, lang, ...(actionId ? { free: true } : {}) };
     const started = Date.now();
     res.once("finish", () => {
       UsageLog.record(pool, { agencyId: broker.agency_id, brokerId: broker.id, channel: "server", events: [
@@ -112,9 +125,14 @@ function register(api, { pool }) {
       const heard = String(await AI.transcribeAudio(voice.buffer, voice.mimetype.split(";")[0], { ...tctx, maxHeard: MAX_SPOKEN_SEARCH }) || "").trim();
       // A search is a few words. A long transcript from silence is the model making up speech, so it is not used.
       const q = heard.length > MAX_SPOKEN_SEARCH ? "" : heard.slice(0, 500);
-      if (!q) return res.status(422).json({ error: "not_heard" });
-      return res.json({ q, voiceToken: Charge.voiceToken(broker.id, q) });
+      if (!q) {
+        if (actionId) await HelperActions.release(pool, { agencyId: broker.agency_id, actionId }).catch(() => {});
+        return res.status(422).json({ error: "not_heard" });
+      }
+      // A helper note is paid by its actionId; a voiceToken too would make other paid routes free.
+      return res.json(actionId ? { q, actionId } : { q, voiceToken: Charge.voiceToken(broker.id, q) });
     } catch (err) {
+      if (actionId) await HelperActions.release(pool, { agencyId: broker.agency_id, actionId }).catch(() => {});
       const why = AiBlock.kindOf(err);
       if (why !== "ai") return res.status(402).json({ error: "ai_blocked", message: AiBlock.text(why, lang, { owner: isAgencyOwner(broker) }), fallback: true });
       return res.status(503).json({ error: "ai_unavailable", fallback: true });

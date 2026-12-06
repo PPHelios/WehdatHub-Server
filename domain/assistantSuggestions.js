@@ -15,7 +15,7 @@ const POOL = {
   overdue: ["متابعات متأخرة", "متابعات متأخرة", "Overdue follow-ups", "overdue follow-ups", ""],
   unassigned: ["ليدز من غير بروكر", "ليدز من غير بروكر", "Unassigned leads", "unassigned leads", "t"],
   mystats: ["إحصائياتي الشهر ده", "إحصائياتي الشهر ده", "My stats this month", "my stats this month", ""],
-  viewings: ["معاينات النهارده", "معاينات النهارده", "Viewings today", "viewings today", ""],
+  viewings: ["معاينات النهارده", "معاينات النهارده", "Showings today", "showings today", ""],
   stuck: ["ليدز من غير خطوة جاية", "ليدز من غير خطوة جاية", "No next step", "leads with no next step", "t"],
   slowest: ["مين أبطأ بروكر؟", "مين أبطأ واحد بيرد", "Slowest broker?", "slowest response time", "t"],
   discipline: ["مين مش بيحدّث؟", "مين مش بيحدث", "Who isn't updating?", "who is not updating", "t"],

@@ -17,6 +17,9 @@ const Credits = require("./credits");
 const { isManager } = require("../lib/authz");
 
 const PARALLEL = 3;
+const PAGE_HOLD_TTL_MS = 15 * 60 * 1000; // a long PDF takes minutes; the hold must outlive its AI calls
+const HelperActions = require("./helperActions");
+const ViewGuard = require("../lib/viewGuard");
 const IMAGE_TYPES = /^image\/(jpeg|png|webp|heic|heif)$/;
 
 async function settingOf(db, agencyId) {
@@ -120,6 +123,16 @@ async function readPages(pool, actor, projectId, list, { prompt, parse, operatio
   const fresh = list.filter((p) => !results.has(p.fingerprint));
   const use = await usage(pool, actor.agency_id, { now });
   if (list.length > use.left) return { error: "ALLOWANCE", left: use.left, needed: list.length };
+  // Every page is held before any AI call (concurrent reads cannot both pass the allowance) and released once its usage rows are written.
+  let hold = null;
+  if (!ViewGuard.active()) {
+    try {
+      hold = await HelperActions.hold(pool, actor, { credits: list.length * use.credits_per_page, kind: "price_read", ttlMs: PAGE_HOLD_TTL_MS, now });
+    } catch (err) {
+      if (err.code !== "PLAN_QUOTA_EXCEEDED") throw err;
+      return { error: "ALLOWANCE", left: 0, needed: list.length };
+    }
+  }
   const out = await inBatches(fresh, (p) => readPage(pool, actor, p, { prompt, parse, operationType }));
   const failed = [];
   for (const [i, p] of fresh.entries()) {
@@ -142,6 +155,7 @@ async function readPages(pool, actor, projectId, list, { prompt, parse, operatio
       now.toISOString()
     ]);
   }
+  if (hold) await HelperActions.releaseHold(pool, hold);
   return { results, read: fresh.length - failed.length, failed, reused: list.length - fresh.length };
 }
 

@@ -22,15 +22,15 @@ function template({ lead, events = [], requests = [], viewing = null, broker = {
   const stage = lead?.stage;
   const open = en ? (name ? `Hi ${name},` : "Hello,") : name ? `أهلاً ${name}،` : "أهلاً بحضرتك،";
   let ctx;
-  if (viewed) ctx = en ? `Thank you for your time at the viewing${unit ? ` of ${unit}` : ""}.` : `شكراً على وقتك في المعاينة${unit ? ` (${unit})` : ""}.`;
+  if (viewed) ctx = en ? `Thank you for your time at the showing${unit ? ` of ${unit}` : ""}.` : `شكراً على وقتك في المعاينة${unit ? ` (${unit})` : ""}.`;
   else if (called) ctx = en ? "Thank you for our call." : "شكراً على مكالمتنا.";
   else if (lost) ctx = en ? "I wanted to check in in case you are still looking." : "حبيت أطمّن عليك لو لسه بتدور على وحدة.";
   else ctx = en ? "I wanted to follow up with you." : "حبيت أتابع معاك.";
   const ask = req && stage !== "won" ? (en ? `I am still working on what you asked for (${req}).` : `وأنا شغال على طلبك (${req}).`) : "";
   const next =
     stage === "won" ? (en ? "Congratulations, and thank you for your trust. I am here if you need anything." : "مبروك، وشكراً على ثقتك. أنا موجود لو احتجت أي حاجة.")
-    : viewed ? (en ? "Would you like to arrange another viewing?" : "تحب نحدد معاينة تانية؟")
-    : stage === "viewing" ? (en ? "Shall we confirm a time for the viewing?" : "تحب نأكد معاد المعاينة؟")
+    : viewed ? (en ? "Would you like to arrange another showing?" : "تحب نحدد معاينة تانية؟")
+    : stage === "viewing" ? (en ? "Shall we confirm a time for the showing?" : "تحب نأكد معاد المعاينة؟")
     : stage === "negotiation" ? (en ? "Shall we go over the details together?" : "تحب نكمل في التفاصيل سوا؟")
     : stage === "reservation" ? (en ? "Shall we go over the next steps for your reservation?" : "تحب نراجع الخطوات الجاية لحجزك؟")
     : stage === "future_opportunity" ? (en ? "Let me know whenever you are ready to look again." : "قولي أول ما تحب نرجع نشوف تاني.")

@@ -139,6 +139,14 @@ function homeScope(viewer, asked) {
   return allowed.includes(asked) ? asked : fallback;
 }
 
+const homeLeadScope = (viewer, scope) => scope === "me" ? { brokerId: viewer.id } : scope === "team" ? { teamLeadId: "members" } : {};
+
+function homeShowings(pool, viewer, asked, viewingTab, now) {
+  return require("./leads").listLeads(pool, viewer, {
+    ...homeLeadScope(viewer, homeScope(viewer, asked)), viewingTab, showingRows: true
+  }, { now });
+}
+
 /**
  * The home's numbers for one scope and window, each the list count behind its tap (services/leads.js listLeads), so they match.
  * Disjoint by design: unassigned; waiting over 1 h (assigned, no first contact); calls still ahead today; overdue calls from any day.
@@ -147,7 +155,7 @@ function homeScope(viewer, asked) {
 async function homeKpis(pool, viewer, now, window, scope) {
   const Leads = require("./leads");
   const range = Leads.windowFilter(window, now);
-  const base = scope === "me" ? { brokerId: viewer.id } : scope === "team" ? { teamLeadId: "members" } : {};
+  const base = homeLeadScope(viewer, scope);
   const count = (f) => Leads.listLeads(pool, viewer, { countOnly: true, ...base, ...f }, { now }).then((r) => r.total);
   const [calls, overdue, unassigned, waiting, newLeads, viewingsToday, overdueViewings] = await Promise.all([
     count(Leads.HOME_CALL_TABS.calls_today),
@@ -225,8 +233,6 @@ async function leadSlaCounts(pool, viewer, ids, now) {
   return { waitingOver1h: rows[0].waiting_over_1h, uncontacted: rows[0].uncontacted };
 }
 
-const STUCK_LEAD_DAYS = 14;
-
 /** The manager's agency lead queues (the home's agency items): each count and its split by broker (services/leads.js queueByBroker). */
 async function agencyQueues(pool, viewer, now) {
   const Leads = require("./leads");
@@ -240,17 +246,6 @@ const ofBrokers = (q, brokerIds) => {
   const byBroker = q.byBroker.filter((b) => brokerIds.includes(b.id));
   return { total: byBroker.reduce((n, b) => n + b.count, 0), byBroker };
 };
-
-/** Open, already-contacted leads with no activity for 14+ days (brokers and team leads: theirs / their team's). */
-async function stuckLeadsCount(pool, viewer, ids, now) {
-  const { rows } = await pool.query(
-    `SELECT count(*)::int AS n FROM leads l
-      WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.assigned_broker_id = ANY($2::uuid[])
-        AND l.stage <> 'new' AND l.stage NOT IN ${Stages.CLOSED_SQL} AND l.last_activity_at < $3`,
-    [viewer.agency_id, ids, new Date(now.getTime() - STUCK_LEAD_DAYS * DAY).toISOString()]
-  );
-  return rows[0].n;
-}
 
 function summarizeIntake(channels = []) {
   return channels.reduce((acc, ch) => {
@@ -350,6 +345,8 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
     && Authz.canClaimLead(viewer, { agency_id: viewer.agency_id, assigned_broker_id: null, stage: "new", is_private: false });
   const sourcesAllowed = manager && (!viewer.workspace || Segments.allows(viewer.workspace, "sources"));
   const Leads = require("./leads");
+  // A card's number is the total of the list it opens.
+  const count = (f) => Leads.listLeads(pool, viewer, { countOnly: true, ...f }, { now }).then((r) => r.total);
   const [personal, ops, sla, approvals, leasesSoonList, intakeChannels, progress, nextDay, stuckLeads, lists, sharedQueue, newLeadsSeries] = await Promise.all([
     Digest.briefData(pool, viewer, now),
     opsCard(pool, viewer, now),
@@ -378,7 +375,7 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
           AND l.next_follow_up_at >= $3 AND l.next_follow_up_at < $4`,
       [viewer.agency_id, sectionIds, tomorrow, Stages.cairoDayAt(now, 2, 0).toISOString()]
     ) : null,
-    solo ? stuckLeadsCount(pool, viewer, [viewer.id], now) : manager ? 0 : stuckLeadsCount(pool, viewer, sectionIds, now),
+    manager && !solo ? 0 : count({ queue: "stuck", ...(teamLead && !solo ? { teamLeadId: "members" } : { brokerId: viewer.id }) }),
     manager || teamLead ? agencyQueues(pool, viewer, now) : null,
     shared ? Leads.queueByBroker(pool, viewer, { queue: "unassigned" }, { now }) : null,
     leadSeries(pool, viewer, scope === "agency" ? null : scope === "team" ? memberIds : [viewer.id], now)
@@ -387,9 +384,9 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
   const newLeads = personal.uncontacted;
   // The home tiles are the list counts behind each tap (services/leads.js listLeads), so they match the list.
   const kpi = await homeKpis(pool, viewer, now, window, scope);
-  // A broker's priority cards use the same tab counts as the tiles (HOME_CALL_TABS), so a card's number is its list's.
-  const overdue = scope === "me" ? kpi.overdue : personal.overdue.length;
-  const calls = scope === "me" ? kpi.calls : personal.calls.length;
+  // The viewer's own cards count the same tabs they open (HOME_CALL_TABS), so a card's number is its list's.
+  const [overdue, calls] = await Promise.all([Leads.HOME_CALL_TABS.overdue_calls, Leads.HOME_CALL_TABS.calls_today]
+    .map((tab) => count({ brokerId: viewer.id, ...tab })));
   const waitingOver1h = sla.waitingOver1h;
   const tomorrowViewings = nextDay?.rows[0].n;
   const intake = summarizeIntake(intakeChannels);
@@ -429,7 +426,13 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
   }).map((p) => (agencyItems[p.id] ? { ...p, byBroker: agencyItems[p.id].byBroker } : p));
   const { leadStages, advisoryTarget, closingSeries, developerPerformance, cashActivity, bookedCommission, personalCommission, coldOutputs } = require("./homePerformance");
   const range = scope === "agency" ? { since: new Date(Leads.windowFilter(window, now).windowFrom), until: now } : null;
-  const [richPriorities, pipeline, leadCohort, targetProgress, closings, expiredLeases, coldCallDue, coldCallCampaigns, developer, cash, booked, coldOutput] = await Promise.all([
+  const commissionScope = scope === "agency" || solo ? { closingScope: "agency" } : scope === "me" ? { shareOnly: true } : null;
+  const commissionTrends = commissionScope && (commissionScope.shareOnly || Authz.isAgencyOwner(viewer))
+    ? Promise.all([{ bookedOnly: true }, { market: "primary", dealType: "sale" }].map((filter) =>
+      require("./deals").commissionFigure(pool, viewer, { ...newLeadsSeries[window], ...commissionScope, ...filter }, window)))
+      .then(([resale, primary]) => ({ resale, primary }))
+    : null;
+  const [richPriorities, pipeline, leadCohort, targetProgress, closings, expiredLeases, coldCallDue, coldCallCampaigns, developer, cash, booked, coldOutput, commissionTrendsResult] = await Promise.all([
     withLeadActions(pool, viewer, priorities, now, memberIds),
     range ? leadStages(pool, viewer, { now }) : null,
     range ? leadStages(pool, viewer, { created: range, now }) : null,
@@ -442,7 +445,8 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
     scope === "agency" ? cashActivity(pool, viewer, { from: range.since.toISOString(), to: range.until.toISOString() }) : null,
     scope === "agency" || solo ? bookedCommission(pool, viewer, newLeadsSeries[window])
       : scope === "me" ? personalCommission(pool, viewer, newLeadsSeries[window]) : null,
-    coldOutputs(pool, viewer, scope, newLeadsSeries[window])
+    coldOutputs(pool, viewer, scope, newLeadsSeries[window]),
+    commissionTrends
   ]);
   return {
     summary: { decisions: decisionsOf(priorities) },
@@ -454,6 +458,7 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
     developer,
     cash,
     booked,
+    commissionTrends: commissionTrendsResult,
     closings,
     expiredLeases,
     coldCallDue,
@@ -513,4 +518,4 @@ async function overduePage(pool, viewer, offset) {
   return await oldUnits(pool, viewer, await scopeIds(pool, viewer), new Date(), 20, offset) || { total: 0, items: [] };
 }
 
-module.exports = { build, tasksOf, oldUnitsFor, oldUnits, scopeIds, home, overduePage, OLD_AFTER_DAYS };
+module.exports = { build, tasksOf, oldUnitsFor, oldUnits, scopeIds, home, homeShowings, overduePage, OLD_AFTER_DAYS };

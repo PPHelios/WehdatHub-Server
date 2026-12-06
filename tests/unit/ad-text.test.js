@@ -82,7 +82,7 @@ test("listings (Dubizzle, portals): a title, plain sections without emoji, one b
   expect(en.text).toContain("Price and payment\n- 8.5M EGP");
   expect(en.text).toContain("About us\nNile Homes: ten years in New Cairo.");
   expect(en.text).toContain("Ref: A-1");
-  expect(en.text).toContain("For details and viewing, call or WhatsApp us.");
+  expect(en.text).toContain("For details and showing, call or WhatsApp us.");
   expect(ar.text).toContain("عن الكمبوند\nوصف طويل.");
   expect(en.text).toContain("About the compound\nOn South 90th."); // English long missing → the English short text, never a translation
   expect(ad.hashtags).toEqual([]);

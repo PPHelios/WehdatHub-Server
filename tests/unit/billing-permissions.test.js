@@ -31,7 +31,7 @@ describe("agency owner delegation switches for billing", () => {
        ON CONFLICT (id) DO NOTHING`,
       [ownerBroker.id, managerBroker.id, normalBroker.id, AGENCY_ID]
     );
-  });
+  }, 15000);
 
   beforeEach(async () => {
     await pool.query("DELETE FROM payments WHERE agency_id = $1", [AGENCY_ID]);

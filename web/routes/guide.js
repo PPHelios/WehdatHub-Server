@@ -672,7 +672,7 @@ function leadsGuideContent(lang, assets) {
   ])}</p>
 
   <ul>
-    <li>${T(lang, ["مراحل مسار المبيعات المعتمدة: (جديد ➡ تم التواصل ➡ مهتم ➡ معاينة ➡ تفاوض ➡ تم البيع بنجاح / صفقة ضائعة).", "Standard Pipeline Stages: (New ➡ Contacted ➡ Interested ➡ Viewing ➡ Negotiation ➡ Won / Lost)."])}</li>
+    <li>${T(lang, ["مراحل مسار المبيعات المعتمدة: (جديد ➡ تم التواصل ➡ مهتم ➡ معاينة ➡ تفاوض ➡ تم البيع بنجاح / صفقة ضائعة).", "Standard Pipeline Stages: (New ➡ Contacted ➡ Interested ➡ Showing ➡ Negotiation ➡ Won / Lost)."])}</li>
     <li>${T(lang, ["تحديد سبب ضياع الصفقة: عند تحويل الليد إلى «صفقة ضائعة»، يطلب النظام تحديد سبب الخسارة (مثل: السعر، الموقع، المنافسين) لتحليل أسباب الفقد وتحسين أداء الفريق.", "Specifying Lost Reason: marking a deal as Lost prompts for the reason (price, location, competitor) to help the agency improve performance."])}</li>
     <li>${T(lang, ["دمج الليدز المكررين: إذا سُجل نفس الليد مرتين، يمكنك دمجهما في ملف واحد لنقل جميع المكالمات والمتابعات والعروض وحذف السجل المكرر.", "Merging Duplicate Leads: consolidates duplicate records into one profile, migrating all notes, calls, and sent listings."])}</li>
     <li>${T(lang, ["ليدز مالك الشركة الخاصين: يمتلك مالك الوكالة وحده حق تعليم أي ليد أو وحدة كـ «خاصة»، لتختفي تماماً عن باقي الفريق وتبقى للمالك وحده.", "Private VIP Clients: agency owners can mark specific leads or units as private, keeping them visible strictly to the owner."])}</li>

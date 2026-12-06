@@ -451,7 +451,7 @@ function crmRoute(q, raw, now = new Date()) {
   if (SOURCES_RE.test(q)) return { route: "crm_sources", sourceFilter: extractSourceFilter(q), windowInfo };
   if (RANKING_RE.test(q) || DEAL_RANK_RE.test(q) || /مين التوب سيلز/.test(q)) return { route: "crm_team", teamQuery: "", windowInfo, rankDeals: true };
   if (PROFIT_RE.test(q)) return { route: "crm_commissions", job: "profit", windowInfo };
-  if (/ايه اللي محتاج تدخلي|what needs my attention/.test(q)) return { route: "crm_owner_priorities" };
+  if (/ايه اللي محتاج تدخلي|what needs my attention|^(?:needs action|محتاج تصرف)[؟?]?$/.test(q)) return { route: "crm_owner_priorities" };
   if (HOW_ARE_WE_RE.test(q)) return { route: "crm_brief", windowInfo };
   if (DEALS_RE.test(q)) {
     if (!windowInfo && /من يوم|(?:من\s+)\d{1,2}\s*(?:لـ|ل|الي|حتي)|(?:اخر|خلال)\s+(?:\d+|تلات|سته)\b/.test(q)) {
@@ -632,10 +632,11 @@ function ownerPerformance(q, now) {
   return { route: "crm_performance_compare", subjects, windows: valid ? windows : [] };
 }
 
-function classifyAssistantQuery({ text = "", mode = "auto", now = new Date(), previousContext = null } = {}) {
+function classifyAssistantQuery({ text = "", mode = "auto", now = new Date(), previousContext = null, allowFranco = true } = {}) {
   const safeMode = MODES.includes(mode) ? mode : "auto";
   const pf = splitForcePrefix(text);
-  const q = normalize(Franco.toArabic(pf.text));
+  // «مستوى منى» asks how Mona is doing, the same as «أداء منى»; only at the start, so a unit's "level" is untouched.
+  const q = normalize(allowFranco ? Franco.toArabic(pf.text) : pf.text).replace(/^((?:قارن )?)مستوي /, "$1اداء ");
   if (!q) return { route: "clarify" };
   if (pf.force === "clients") return clientMatchesRoute(q);
   if (pf.force === "units") {
@@ -816,10 +817,10 @@ function phoneticToken(word) {
   const n = normalize(word).replace(/[^a-z0-9\u0621-\u064a]/g, "");
   if (!n) return "";
   let lat = "";
-  for (const ch of n) lat += AR_SKELETON[ch] !== undefined ? AR_SKELETON[ch] : ch;
+  for (const [i, ch] of [...n].entries()) lat += ch === "ه" && i === 0 ? "h" : AR_SKELETON[ch] ?? ch;
   lat = lat.replace(/ph/g, "f").replace(/c(?=[eiy])/g, "s").replace(/c|q/g, "k").replace(/(.)\1+/g, "$1");
-  const head = lat[0] || "";
-  const body = lat.slice(1).replace(/[aeiouyh]/g, "");
+  const head = (lat[0] || "").replace(/[aeiou]/, "a");
+  const body = lat.slice(1).replace(/[aeiouyhwء]/g, "");
   return head + body;
 }
 
@@ -827,15 +828,33 @@ function findMatchingBrokers(brokers, rawQuery) {
   const nq = normalize(rawQuery || "");
   if (!nq || !Array.isArray(brokers)) return [];
   const exact = brokers.filter((b) => normalize(b.name) === nq);
-  if (exact.length === 1) return exact;
-  const sub = brokers.filter((b) => normalize(b.name).includes(nq));
-  if (sub.length) return sub;
-  const qToks = nq.split(/\s+/).map(phoneticToken).filter((t) => t.length >= 2);
-  if (!qToks.length) return [];
-  return brokers.filter((b) => {
-    const bToks = normalize(b.name).split(/\s+/).map(phoneticToken).filter(Boolean);
-    return qToks.every((qt) => bToks.some((bt) => bt === qt || bt.startsWith(qt)));
+  const tokens = (name) => normalize(name)
+    .replace(/\b(?:abd[ -]*(?:el|al|ul)[ -]*|abdel[ -]*)/g, "abdel")
+    .replace(/عبد\s*ال\s*/g, "عبدال")
+    .replace(/\b(?:el|al)[ -]+(?=[a-z])/g, "al")
+    .split(/[\s-]+/).map(phoneticToken).filter((token) => token.length >= 2);
+  const qToks = tokens(nq);
+  const wholeName = brokers.filter((b) => {
+    const bToks = tokens(b.name);
+    return qToks.length && qToks.length === bToks.length && qToks.every((part, i) => part === bToks[i]);
   });
+  if (exact.length) return [...new Set([...exact, ...wholeName])];
+  if (wholeName.length && qToks.length > 1) return wholeName;
+  const words = nq.split(/\s+/);
+  const literalParts = brokers.filter((b) => {
+    const nameWords = normalize(b.name).split(/\s+/);
+    return words.every((word) => nameWords.includes(word));
+  });
+  const sub = brokers.filter((b) => normalize(b.name).includes(nq));
+  if (!qToks.length) return literalParts.length ? literalParts : sub;
+  // A whole name word wins over a mere beginning of one: «مني» is Mona, not "Manager".
+  const matching = (fits) => brokers.filter((b) => {
+    const bToks = tokens(b.name);
+    return qToks.every((qt) => bToks.some((bt) => fits(bt, qt)));
+  });
+  const whole = matching((bt, qt) => bt === qt);
+  if (literalParts.length || whole.length) return [...new Set([...literalParts, ...whole])];
+  return sub.length ? sub : matching((bt, qt) => bt.startsWith(qt));
 }
 
 module.exports = { MODES, DAY_MS, MAX_RANGE_DAYS, normalize, addCairoDaysYmd, cairoMidnight, extractTimeWindow, resolveInterval, extractSourceFilter, findMatchingBrokers, classifyAssistantQuery, splitForcePrefix };

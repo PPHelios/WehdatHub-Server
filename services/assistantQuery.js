@@ -3,6 +3,9 @@
 "use strict";
 
 const Router = require("../domain/assistantRouter");
+const HelperQuestions = require("../domain/helperQuestions");
+const HelperAnswers = require("./helperAnswers");
+const Viewings = require("./viewings");
 const { cairoDay, stageLabel, toCairoLocal } = require("../domain/leadStages");
 const Stages = require("../domain/leadStages");
 const Authz = require("../lib/authz");
@@ -30,6 +33,7 @@ const { formatInterpretation } = require("../lib/search");
 const Suggest = require("../domain/assistantSuggestions");
 const Charts = require("../domain/assistantCharts");
 const Q = require("../domain/searchQuery");
+const Franco = require("../domain/franco");
 const isManagerOrOwner = (b) => Authz.isManager(b);
 const isTeamLead = (b) => Authz.isTeamLead(b);
 const langOf = (b) => (b?.preferred_lang === "en" ? "en" : "ar");
@@ -127,16 +131,19 @@ async function runCrmLeads(pool, actor, queueHint, en, urgencyNow = null) {
         }))
       },
       ...(split && split.byBroker.length > 1
-        ? [{ kind: "bar_breakdown", title: en ? "By broker" : "حسب البروكر", rows: split.byBroker.slice(0, 8).map((b) => ({ key: String(b.id), label: b.name, count: b.count })) }]
+        ? [{ kind: "bar_breakdown", title: en ? "By broker" : "حسب البروكر", rows: split.byBroker.slice(0, 8).map((b) => ({ key: String(b.id), label: b.name, count: b.count, link: { screen: "LeadsList", params: { queue, broker: String(b.id), label: `${labelMap[queue] || queue} · ${b.name}` } } })) }]
         : [])
     ],
     actions: canAssign ? [{ kind: "open_queue", label: en ? "Open lead queue" : "افتح القائمة", queue }] : [],
-    links: [{ label: en ? "Open Leads" : "صفحة الليدز", screen: "LeadsList", params: {} }],
+    links: [{ label: en ? "Open Leads" : "صفحة الليدز", screen: "LeadsList", params: { queue, label: labelMap[queue] || queue } }],
     aiUsed: false
   };
 }
 
 const DAY_MS = 24 * 3600 * 1000;
+
+/** Link params that keep an answer's dates on the screen it opens. */
+const dates = (range) => ({ from: range.since.toISOString(), to: range.until.toISOString() });
 
 function resolveRange(windowInfo, now, defaultDays = 30) {
   const start = windowInfo?.from || windowInfo?.since;
@@ -210,11 +217,15 @@ function flexBrokerRegex(rawBroker) {
   return new RegExp(body, "i");
 }
 
-function buildDisambiguateResponse({ queryText, rawBroker, matches, en }) {
+function buildDisambiguateResponse({ queryText, rawBroker, matches, en, sameAction = false }) {
   const re = flexBrokerRegex(rawBroker);
   const replaceBroker = (fullName) => (re && re.test(queryText) ? queryText.replace(re, fullName) : `${queryText} ${fullName}`.trim());
   return {
     intent: "disambiguate",
+    ...(sameAction ? {
+      awaitingSelection: true,
+      choices: matches.slice(0, 6).map((b) => ({ id: `broker:${b.id}`, label: b.name }))
+    } : {}),
     headline: en ? `Which "${rawBroker}" did you mean?` : `تقصد أنهي "${rawBroker}"؟`,
     windowLabel: en ? "Choose team member" : "اختر البروكر",
     cards: [
@@ -243,7 +254,8 @@ function answerDates(period) {
   const from = toCairoLocal(period.since);
   const to = toCairoLocal(period.until);
   return from.endsWith("T00:00") && to.endsWith("T00:00")
-    ? `${cairoDay(period.since)} – ${cairoDay(new Date(period.until.getTime() - 1))}`
+    // One day is written once, not as a range from itself to itself.
+    ? [...new Set([cairoDay(period.since), cairoDay(new Date(period.until.getTime() - 1))])].join(" – ")
     : `${from.replace("T", " ")} – ${to.replace("T", " ")}`;
 }
 
@@ -435,7 +447,7 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
         title: en ? "Closed deals by week" : "الصفقات المقفولة كل أسبوع",
         points: [...weeks].map(([label, value]) => ({ label, value })),
         en,
-        link: { screen: "Dashboard", params: {} }
+        link: { screen: "Dashboard", params: dates(range) }
       });
       if (weekly) {
         weekly.directionLabel = "";
@@ -463,14 +475,14 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
         ? (en ? `${leader.name} leads with ${leader.deals} closed deals · ${dealCount} total` : `${leader.name} في المقدمة بـ ${leader.deals} صفقة · ${dealCount} إجمالي الصفقات`)
         : routeInfo.rankDeals
           ? (dealCount ? (en ? "No closing broker recorded for these deals" : "الصفقات دي من غير بروكر إغلاق مسجل") : (en ? "No closed deals in this period" : "مفيش صفقات مقفولة في الفترة دي"))
-          : `${titlePrefix} · ${agg.calls} ${en ? "calls" : "مكالمة"} · ${agg.viewings} ${en ? "viewings" : "معاينة"} · ${dealCount} ${en ? "deals" : "صفقة"}`,
+          : `${titlePrefix} · ${agg.calls} ${en ? "calls" : "مكالمة"} · ${agg.viewings} ${en ? "showings" : "معاينة"} · ${dealCount} ${en ? "deals" : "صفقة"}`,
       windowLabel: en ? range.labelEn : range.labelAr,
       cards: [
         {
           kind: "metric_row",
           items: [
             { label: en ? "Calls" : "مكالمات", value: agg.calls, tone: "neutral" },
-            { label: en ? "Viewings" : "معاينات", value: agg.viewings, tone: "neutral" },
+            { label: en ? "Showings" : "معاينات", value: agg.viewings, tone: "neutral" },
             { label: en ? "App updates" : "تحديثات", value: agg.updates, tone: "ok" },
             { label: en ? "Deals" : "صفقات", value: dealCount, tone: dealCount ? "ok" : "neutral" },
             ...(signedDeals ? [{ label: en ? "Recorded commission" : "العمولة المسجلة", value: signedDeals.commission, unit: "EGP" }] : [])
@@ -501,9 +513,9 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
   }
 
   if (route === "crm_broker") {
-    const matches = Router.findMatchingBrokers(board, brokerQuery);
+    const matches = Router.findMatchingBrokers(board, brokerQuery).filter((candidate) => !routeInfo.selectedBroker || candidate.id === routeInfo.selectedBroker);
     if (matches.length > 1) {
-      return buildDisambiguateResponse({ queryText: cleanText || brokerQuery, rawBroker: brokerQuery, matches, en });
+      return buildDisambiguateResponse({ queryText: cleanText || brokerQuery, rawBroker: brokerQuery, matches, en, sameAction: routeInfo.sameAction });
     }
     const match = matches[0] || null;
     if (!match) {
@@ -527,7 +539,7 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
           kind: "metric_row",
           items: [
             { label: en ? "Calls" : "مكالمات", value: Number(match.calls || 0), tone: "neutral" },
-            { label: en ? "Viewings" : "معاينات", value: Number(match.viewings || 0), tone: "neutral" },
+            { label: en ? "Showings" : "معاينات", value: Number(match.viewings || 0), tone: "neutral" },
             { label: en ? "Updates" : "تحديثات", value: Number(match.updates || 0), tone: "ok" },
             { label: en ? "Deals" : "صفقات", value: Number(match.deals || 0), tone: match.deals ? "ok" : "neutral" },
             { label: en ? "Deal value" : "قيمة الصفقات", value: Number(match.value || 0), unit: "EGP", tone: "neutral" }
@@ -537,7 +549,7 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
       actions: [],
       links: [
         { label: en ? "Open team" : "الفريق", screen: "Team", params: {} },
-        { label: en ? "Dashboard" : "لوحة الأداء", screen: isManagerOrOwner(actor) ? "Dashboard" : "LeadsList", params: {} }
+        { label: en ? "Dashboard" : "لوحة الأداء", screen: isManagerOrOwner(actor) ? "Dashboard" : "LeadsList", params: isManagerOrOwner(actor) ? dates(range) : {} }
       ],
       nextContext: { job: "broker_activity", window: windowInfo || null },
       aiUsed: false
@@ -554,7 +566,7 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
     windowLabel: en ? `${range.labelEn} · 48h silence check` : `${range.labelAr} · فحص 48 ساعة`,
     cards: [{ kind: "broker_discipline", summary, rows: await withNudgeFlags(pool, actor, sorted.slice(0, 8)) }],
     actions: [],
-    links: isManagerOrOwner(actor) ? [{ label: en ? "Open Dashboard" : "افتح لوحة الأداء", screen: "Dashboard", params: {} }] : [],
+    links: isManagerOrOwner(actor) ? [{ label: en ? "Open Dashboard" : "افتح لوحة الأداء", screen: "Dashboard", params: dates(range) }] : [],
     aiUsed: false
   };
 }
@@ -562,47 +574,12 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
 // Viewings scheduled in a window, each lead once, role-scoped (crm_viewings lists these):
 // booked = an open row in viewings (the calendar), confirmed = a booked one the client confirmed,
 // planned = an open viewing follow-up with no open booking at all.
-function viewingScope(actor, params) {
-  if (isManagerOrOwner(actor)) return "";
-  params.push(actor.id);
-  return isTeamLead(actor)
-    ? ` AND (l.assigned_broker_id = $${params.length} OR l.assigned_broker_id IN (SELECT id FROM brokers WHERE agency_id = $1 AND team_lead_id = $${params.length}))`
-    : ` AND l.assigned_broker_id = $${params.length}`;
-}
-
-async function scheduledViewings(pool, actor, range) {
-  const params = [actor.agency_id, range.since.toISOString(), range.until.toISOString(), require("./viewings").OPEN];
-  const scopeSql = viewingScope(actor, params);
-  const { rows } = await pool.query(
-    `SELECT l.ref, l.name, l.stage, l.version, l.assigned_broker_id, b.name AS broker_name, u.code AS unit_code,
-            l.follow_up_reminded_at, l.nudged_at, l.interest_nudged_at, l.post_viewing_nudged_at, l.link_silence_nudged_at, l.sla_warning_sent_at,
-            CASE WHEN v.id IS NULL THEN 'planned' WHEN v.status = 'confirmed' THEN 'confirmed' ELSE 'booked' END AS viewing_state,
-            COALESCE(v.starts_at, l.next_follow_up_at) AS at
-       FROM leads l
-       LEFT JOIN brokers b ON b.id = l.assigned_broker_id
-       LEFT JOIN LATERAL (
-         SELECT v.id, v.status, v.starts_at, v.listing_id FROM viewings v
-          WHERE v.agency_id = l.agency_id AND v.lead_id = l.id AND v.status = ANY($4)
-            AND v.starts_at >= $2 AND v.starts_at < $3
-          ORDER BY v.starts_at LIMIT 1) v ON TRUE
-       LEFT JOIN listings u ON u.id = COALESCE(v.listing_id, l.follow_up_listing_id) AND u.agency_id = l.agency_id AND ${Vis.units("u")}
-      WHERE ${Vis.leads("l")} AND l.agency_id = $1
-        AND (v.id IS NOT NULL
-             OR (l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing' AND l.stage NOT IN ${Stages.CLOSED_SQL}
-                 AND l.next_follow_up_at >= $2 AND l.next_follow_up_at < $3
-                 AND NOT EXISTS (SELECT 1 FROM viewings o WHERE o.agency_id = l.agency_id AND o.lead_id = l.id AND o.status = ANY($4))))${scopeSql}
-      ORDER BY at`,
-    params
-  );
-  return rows;
-}
-
 // The brief's "booked" count: distinct leads with a viewing that was due in the window, still open or done since,
 // so a past period keeps what was booked then. A calendar booking counts unless a newer one replaced it ('cancelled');
 // a follow-up-only viewing counts while open, or once completed via its follow_up_done event (data.at = the due time).
 async function bookedViewingsCount(pool, actor, range) {
   const params = [actor.agency_id, range.since.toISOString(), range.until.toISOString()];
-  const scopeSql = viewingScope(actor, params);
+  const scopeSql = Viewings.viewingScope(actor, params);
   const { rows } = await pool.query(
     `SELECT count(*)::int AS n FROM leads l
       WHERE ${Vis.leads("l")} AND l.agency_id = $1
@@ -644,9 +621,9 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
         brokerName = actor.name || null;
       } else {
         const { rows: brokers } = await pool.query("SELECT id, name FROM brokers WHERE agency_id = $1 ORDER BY is_active DESC, name", [actor.agency_id]);
-        const matches = Router.findMatchingBrokers(brokers, routeInfo.brokerQuery);
+        const matches = Router.findMatchingBrokers(brokers, routeInfo.brokerQuery).filter((candidate) => !routeInfo.selectedBroker || candidate.id === routeInfo.selectedBroker);
         if (matches.length > 1) {
-          return buildDisambiguateResponse({ queryText: cleanText || routeInfo.brokerQuery, rawBroker: routeInfo.brokerQuery, matches, en });
+          return buildDisambiguateResponse({ queryText: cleanText || routeInfo.brokerQuery, rawBroker: routeInfo.brokerQuery, matches, en, sameAction: routeInfo.sameAction });
         }
         const match = matches[0] || null;
         if (!match) {
@@ -791,8 +768,16 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     };
   }
   if (route === "crm_viewings") {
-    const range = resolveRange(windowInfo, now, 1);
-    const rows = await scheduledViewings(pool, actor, range);
+    const range = routeInfo.next ? { since: now, until: new Date(now.getTime() + 60 * DAY_MS), labelEn: "next", labelAr: "الجاية" } : resolveRange(windowInfo, now, 1);
+    const found = await Viewings.scheduled(pool, actor, range, { brokerId: routeInfo.brokerId || null });
+    const rows = routeInfo.next ? found.slice(0, 1) : found;
+    // The calendar opens on exactly these rows: same window (a "next" one ends right after it) and person.
+    const calendar = (brokerId, who) => ({
+      from: range.since.toISOString(),
+      to: (routeInfo.next && rows[0] ? new Date(new Date(rows[0].at).getTime() + 1000) : range.until).toISOString(),
+      ...(brokerId ? { broker: brokerId } : {}),
+      label: [en ? "Showings" : "المعاينات", en ? range.labelEn : range.labelAr, who].filter(Boolean).join(" · ")
+    });
     const split = { booked: 0, confirmed: 0, planned: 0 };
     for (const r of rows) {
       if (r.viewing_state === "planned") split.planned += 1;
@@ -803,18 +788,22 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     }
     const byBroker = new Map();
     for (const r of rows) {
-      const k = r.broker_name || (en ? "Unassigned" : "بدون بروكر");
-      const e = byBroker.get(k) || { id: r.assigned_broker_id || k, n: 0 };
+      const id = r.assigned_broker_id;
+      const e = byBroker.get(id) || { id, label: r.broker_name || (en ? "Unassigned" : "بدون بروكر"), n: 0 };
       e.n += 1;
-      byBroker.set(k, e);
+      byBroker.set(id, e);
     }
     const showBrokers = hasMultiBrokerScope(actor);
     const canNudge = (isManagerOrOwner(actor) || isTeamLead(actor)) && hasMultiBrokerScope(actor);
     const locale = en ? "en-GB" : "ar-EG-u-nu-latn";
     const lbl = en ? range.labelEn : range.labelAr;
-    const headline = en
-      ? `${rows.length} viewing(s) ${lbl} — ${split.booked} on the calendar${split.confirmed ? ` (${split.confirmed} confirmed by the client)` : ""} · ${split.planned} noted as follow-up only`
-      : `${rows.length} معاينة ${lbl} — ${split.booked} في الكالندر${split.confirmed ? ` (${split.confirmed} الليد أكّد)` : ""} · ${split.planned} متسجلة كمتابعة بس`;
+    const day = (at) => new Date(at).toLocaleString(locale, { timeZone: "Africa/Cairo", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    const subject = routeInfo.brokerName ? `${routeInfo.brokerName} · ` : "";
+    const headline = routeInfo.next
+      ? subject + (rows[0] ? `${en ? "Next showing" : "المعاينة الجاية"}: ${day(rows[0].at)} · ${rows[0].name || Card.refLabel(rows[0].ref)}` : en ? "No showing coming up" : "مفيش معاينة جاية")
+      : subject + (en
+      ? `${rows.length} showing(s) ${lbl} — ${split.booked} on the calendar${split.confirmed ? ` (${split.confirmed} confirmed by the client)` : ""} · ${split.planned} noted as follow-up only`
+      : `${rows.length} معاينة ${lbl} — ${split.booked} في الكالندر${split.confirmed ? ` (${split.confirmed} الليد أكّد)` : ""} · ${split.planned} متسجلة كمتابعة بس`);
     return {
       intent: "crm_viewings",
       headline,
@@ -823,21 +812,22 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
         {
           kind: "metric_row",
           items: [
-            { label: en ? "Viewings" : "المعاينات", value: rows.length, tone: rows.length ? "ok" : "neutral" },
-            ...(showBrokers ? [{ label: en ? "Brokers active" : "بروكرز عندهم معاينات", value: byBroker.size, tone: "neutral" }] : [])
+            { label: en ? "Showings" : "المعاينات", value: rows.length, tone: rows.length ? "ok" : "neutral" },
+            ...(showBrokers ? [{ label: en ? "Brokers active" : "بروكرز عندهم معاينات", value: byBroker.size - Number(byBroker.has(null)), tone: "neutral" }] : [])
           ]
         },
         ...(showBrokers && byBroker.size
           ? [{
               kind: "bar_breakdown",
               title: en ? "By broker" : "حسب البروكر",
-              rows: [...byBroker.entries()].sort((a, b) => b[1].n - a[1].n).map(([label, e]) => ({ key: String(e.id), label, count: e.n }))
+              rows: [...byBroker.values()].sort((a, b) => b.n - a.n).map(({ id, label, n }) => ({ key: id || "unassigned", label, count: n,
+                ...(id ? { link: { screen: "Calendar", params: calendar(id, label) } } : {}) }))
             }]
           : []),
         ...(rows.length
           ? [{
               kind: "stuck_leads",
-              title: en ? "Scheduled viewings" : "المعاينات المجدولة",
+              title: en ? "Scheduled showings" : "المعاينات المجدولة",
               // No lead list holds exactly these (a viewing window is not a lead queue): the Calendar link opens them.
               queue: null,
               total: rows.length,
@@ -845,14 +835,14 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
               recommendedBrokers: [],
               canAssign: false,
               canNudge,
-              items: rows.slice(0, 10).map((l) => {
+              items: rows.slice(0, 30).map((l) => {
                 const at = new Date(l.at).toISOString();
-                const time = new Date(l.at).toLocaleTimeString(locale, { timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit" });
+                const time = day(l.at);
                 const ref = `L-${String(l.ref).padStart(4, "0")}`;
                 return {
                   ref,
                   name: l.name || null,
-                  stage: [time, l.unit_code, l.stage].filter(Boolean).join(" · "),
+                  stage: [time, l.unit_code, stageLabel(l.stage, en ? "en" : "ar")].filter(Boolean).join(" · "),
                   version: Number(l.version || 1),
                   assignee: l.broker_name || null,
                   assigneeId: l.assigned_broker_id || null,
@@ -867,7 +857,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
           : [])
       ],
       actions: [],
-      links: [{ label: en ? "Open Calendar" : "افتح التقويم", screen: "Calendar", params: windowInfo?.key === "tomorrow" ? { tomorrow: true } : {} }],
+      links: [{ label: en ? "Open Calendar" : "افتح التقويم", screen: "Calendar", params: calendar(routeInfo.brokerId, routeInfo.brokerName) }],
       aiUsed: false
     };
   }
@@ -976,7 +966,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
           : [])
       ],
       actions: [],
-      links: isManagerOrOwner(actor) ? [{ label: showPerBroker ? (en ? "Broker rankings" : "ترتيب البروكرز") : (en ? "My Stats" : "إحصائياتي"), screen: "Dashboard", params: {} }] : [],
+      links: isManagerOrOwner(actor) ? [{ label: showPerBroker ? (en ? "Broker rankings" : "ترتيب البروكرز") : (en ? "My Stats" : "إحصائياتي"), screen: "Dashboard", params: dates(range) }] : [],
       aiUsed: false
     };
   }
@@ -1100,13 +1090,13 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
           ? [{
               kind: "bar_breakdown",
               title: en ? "Oldest first" : "الأقدم الأول",
-              rows: old.items.map((u) => ({ key: u.code, label: `${u.code} · ${u.line}`, count: u.days, valueLabel: en ? `${u.days} d` : `${u.days} يوم` })),
-              link: { screen: "UnitsList", params: {} }
+              rows: old.items.map((u) => ({ key: u.code, label: `${u.code} · ${u.line}`, count: u.days, valueLabel: en ? `${u.days} d` : `${u.days} يوم`, link: { screen: "Unit", params: { code: u.code } } })),
+              link: { screen: "UnitsList", params: { old: true } }
             }]
           : [])
       ],
       actions: [],
-      links: [{ label: en ? "Open Units" : "افتح الوحدات", screen: "UnitsList", params: {} }],
+      links: [{ label: en ? "Open Units" : "افتح الوحدات", screen: "UnitsList", params: { old: true } }],
       aiUsed: false
     };
   }
@@ -1278,8 +1268,8 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     return {
       intent: "crm_brief",
       headline: personal
-        ? (en ? `Your activity · ${agg.calls} calls · ${booked} viewings booked · ${agg.viewings} done · ${agg.deals} deals` : `نشاطك · ${agg.calls} مكالمة · ${booked} معاينة محجوزة · ${agg.viewings} تمت · ${agg.deals} صفقة`)
-        : (en ? `Agency activity · ${agg.calls} calls · ${booked} viewings booked · ${agg.viewings} done · ${agg.deals} deals` : `نشاط الشركة · ${agg.calls} مكالمة · ${booked} معاينة محجوزة · ${agg.viewings} تمت · ${agg.deals} صفقة`),
+        ? (en ? "Your activity" : "نشاطك")
+        : (en ? "Agency activity" : "نشاط الشركة"),
       windowLabel: en ? range.labelEn : range.labelAr,
       cards: [
         {
@@ -1288,8 +1278,8 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
           items: [
             withDelta({ label: en ? "Calls" : "مكالمات", value: agg.calls, tone: "neutral" }, agg.calls, prevAgg.calls),
             // No delta: last window's bookings have since turned done/cancelled, so a comparison would mislead.
-            { label: en ? "Viewings booked" : "معاينات محجوزة", value: booked, tone: "neutral" },
-            withDelta({ label: en ? "Viewings done" : "معاينات تمت", value: agg.viewings, tone: "neutral" }, agg.viewings, prevAgg.viewings),
+            { label: en ? "Showings booked" : "معاينات محجوزة", value: booked, tone: "neutral" },
+            withDelta({ label: en ? "Showings done" : "معاينات تمت", value: agg.viewings, tone: "neutral" }, agg.viewings, prevAgg.viewings),
             withDelta({ label: en ? "Updates" : "تحديثات", value: agg.updates, tone: "ok" }, agg.updates, prevAgg.updates),
             withDelta({ label: en ? "New leads" : "ليدز جديدة", value: agg.leads, tone: "neutral" }, agg.leads, prevAgg.leads),
             withDelta({ label: en ? "Deals" : "صفقات", value: agg.deals, tone: agg.deals ? "ok" : "neutral" }, agg.deals, prevAgg.deals)
@@ -1299,7 +1289,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       ],
       actions: [],
       links: [
-        { label: personal ? (en ? "Open My Stats" : "افتح إحصائياتي") : (en ? "Open Dashboard" : "افتح لوحة الأداء"), screen: "Dashboard", params: {} },
+        { label: personal ? (en ? "Open My Stats" : "افتح إحصائياتي") : (en ? "Open Dashboard" : "افتح لوحة الأداء"), screen: "Dashboard", params: dates(range) },
         ...(booked ? [{ label: en ? "Open Calendar" : "افتح التقويم", screen: "Calendar", params: windowInfo?.key === "tomorrow" ? { tomorrow: true } : {} }] : [])
       ],
       nextContext: { job: "brief", window: windowInfo || null },
@@ -1323,10 +1313,10 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
           { label: en ? "Deals" : "صفقات", value: Number(d.deals?.n || 0), tone: d.deals?.n ? "ok" : "neutral" }
         ]
       },
-      ...[Charts.trendCard({ title: en ? "New leads per week" : "الليدز الجديدة كل أسبوع", points: (d.weekly || []).map((value, i) => ({ label: d.weeklyRanges?.[i]?.label || "", value })), en, link: { screen: "Dashboard", params: {} } })].filter(Boolean)
+      ...[Charts.trendCard({ title: en ? "New leads per week" : "الليدز الجديدة كل أسبوع", points: (d.weekly || []).map((value, i) => ({ label: d.weeklyRanges?.[i]?.label || "", value })), en, link: { screen: "Dashboard", params: dates(range) } })].filter(Boolean)
     ],
     actions: [],
-    links: [{ label: personal ? (en ? "Open My Stats" : "افتح إحصائياتي") : (en ? "Open Dashboard" : "افتح لوحة الأداء"), screen: "Dashboard", params: {} }],
+    links: [{ label: personal ? (en ? "Open My Stats" : "افتح إحصائياتي") : (en ? "Open Dashboard" : "افتح لوحة الأداء"), screen: "Dashboard", params: dates(range) }],
     nextContext: { job: "brief", window: windowInfo || null },
     aiUsed: false
   };
@@ -1356,6 +1346,7 @@ async function runOpenedNoFollowup(pool, actor, en) {
     headline: en ? `Offer link opened · ${total} without follow-up` : `اتفتح رابط العرض · ${total} بدون متابعة`,
     windowLabel: en ? "Offer link opened (grouped by client)" : "فتح رابط العرض (مجمّع حسب الليد)",
     cards: [
+      ...(canNudge ? await HelperAnswers.byBroker(pool, actor, { queue: "opened-no-followup" }, { title: en ? "Opened, no follow-up" : "فتح العرض من غير متابعة", en, now: new Date() }) : []),
       {
         kind: "stuck_leads",
         queue: "opened-no-followup",
@@ -1395,6 +1386,7 @@ async function runApproachingSla(pool, actor, now, en) {
       : (en ? `${total} lead(s) waiting 40–59 min (agency SLA off)` : `${total} ليد مستنيين 40–59 دقيقة (SLA مقفول)`),
     windowLabel: rules.enabled ? (en ? "Agency SLA deadline" : "حسب قاعدة SLA") : (en ? "Waiting 40–59 min" : "انتظار 40–59 دقيقة"),
     cards: [
+      ...(canNudge ? await HelperAnswers.byBroker(pool, actor, { queue: "approaching-sla" }, { title: en ? "Near the deadline" : "قربوا على الميعاد", en, now: now }) : []),
       {
         kind: "stuck_leads",
         queue: "approaching-sla",
@@ -1468,7 +1460,7 @@ async function runStuckBrokers(pool, actor, routeInfo, now, en) {
     windowLabel: en ? "Ranked by no-next-step count" : "مرتب حسب بدون خطوة جاية",
     cards: [{ kind: "broker_discipline", summary, rows: active.slice(0, 8) }],
     actions: [],
-    links: isManagerOrOwner(actor) ? [{ label: en ? "Open Dashboard" : "لوحة الأداء", screen: "Dashboard", params: {} }] : [],
+    links: isManagerOrOwner(actor) ? [{ label: en ? "Open Dashboard" : "لوحة الأداء", screen: "Dashboard", params: dates(range) }] : [],
     aiUsed: false
   };
 }
@@ -1478,6 +1470,12 @@ async function runStuckBrokers(pool, actor, routeInfo, now, en) {
  * With a unit code: the clients whose request fits that unit. Otherwise a request counts when it names every kind / place / sale-or-rent
  * the question names (bedroom and price ranges must overlap; an empty request range matches). Never returns phones.
  */
+function brokerBars(items, en) {
+  const held = new Map();
+  for (const i of items) held.set(i.brokerName || (en ? "Unassigned" : "من غير بروكر"), (held.get(i.brokerName || (en ? "Unassigned" : "من غير بروكر")) || 0) + 1);
+  return held.size < 2 ? [] : [{ kind: "bar_breakdown", title: en ? "By broker" : "حسب البروكر", rows: [...held].sort((a, b) => b[1] - a[1]).map(([label, count]) => ({ key: label, label, count })) }];
+}
+
 async function runClientMatches(pool, actor, routeInfo, text, en) {
   const lang = en ? "en" : "ar";
   const Card = require("../domain/leadCard");
@@ -1546,14 +1544,14 @@ async function runClientMatches(pool, actor, routeInfo, text, en) {
         : (en ? "No client has a saved request like that." : "مفيش ليد عنده طلب زي كده."),
     windowLabel: en ? "Open client requests" : "طلبات الليدز المفتوحة",
     understood: { job: "client_matches", market: null, appliedFilters: label ? [label] : [], exclusions: [], unsupportedFilters: [] },
-    cards: [{ kind: "client_matches", title: en ? "Clients who want this" : "الليدز اللي طالبين ده", total, queue: null, items }],
+    cards: [{ kind: "client_matches", title: en ? "Clients who want this" : "الليدز اللي طالبين ده", total, queue: null, items }, ...brokerBars(items, en)],
     actions: [],
     links: [{ label: en ? "Client requests" : "طلبات الليدز", screen: "ClientRequests", params: {} }],
     aiUsed: false
   };
 }
 
-async function runOwnerPerformance(pool, actor, { route, rosterKind, subjects, windows, leadActivity }, en) {
+async function runOwnerPerformance(pool, actor, { route, rosterKind, subjects, windows, leadActivity, selectedBroker, sameAction, askedText }, en) {
   const answer = (headline, windowLabel, cards = [], intent = route) => ({
     intent, headline, windowLabel, cards, actions: [], links: [], aiUsed: false
   });
@@ -1592,7 +1590,10 @@ async function runOwnerPerformance(pool, actor, { route, rosterKind, subjects, w
     if (!hasMultiBrokerScope(actor)) return clarify("Named scopes require a team workspace.", "اختيار بروكر أو فريق محتاج مساحة عمل فيها فريق.");
     const team = /^(?:team|فريق|تيم)\s+/.test(subject);
     const name = subject.replace(/^(?:team|فريق|تيم|broker|بروكر|وسيط)\s+/, "");
-    const matches = Router.findMatchingBrokers(team ? teams : roster.filter((b) => b.role !== "data_entry"), name);
+    const matches = Router.findMatchingBrokers(team ? teams : roster.filter((b) => b.role !== "data_entry"), name)
+      .filter((b) => !selectedBroker || b.id === selectedBroker);
+    // Two people fit the name: buttons to pick one, not a list to retype from.
+    if (matches.length > 1) return buildDisambiguateResponse({ queryText: askedText, rawBroker: name, matches, en, sameAction });
     if (matches.length !== 1) {
       const choices = matches.map((b) => b.name).join(en ? ", " : "، ");
       return choices
@@ -1673,21 +1674,100 @@ async function runOwnerPerformance(pool, actor, { route, rosterKind, subjects, w
   };
 }
 
-async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto", previousContext = null, homeContext = null, now = new Date(), voicePaid = false }) {
+function clientLookupAnswer(rows, selection, safeMode, lang) {
+  const en = lang === "en";
+  const lead = selection ? rows.find((r) => r.id === selection) : rows.length === 1 ? rows[0] : null;
+  const ref = lead && `L-${String(lead.ref).padStart(4, "0")}`;
+  return {
+    intent: "lead_lookup", modeUsed: safeMode, aiUsed: false, cards: [],
+    headline: lead ? [lead.name || ref, stageLabel(lead.stage, lang), lead.assignee_name].filter(Boolean).join(" · ")
+      : rows.length && !selection ? (en ? "Which client do you mean?" : "تقصد أنهي عميل؟")
+        : (en ? "No matching client is available." : "ملقيناش عميل مطابق."),
+    ...(lead ? { links: [{ screen: "Lead", label: en ? "Open client" : "افتح الليد", params: { ref } }] } : {}),
+    ...(!lead && rows.length && !selection ? {
+      awaitingSelection: true,
+      choices: rows.slice(0, 10).map((r) => ({
+        id: r.id,
+        label: [r.name, stageLabel(r.stage, lang), r.assignee_name, `L-${String(r.ref).padStart(4, "0")}`].filter(Boolean).join(" · ")
+      }))
+    } : {})
+  };
+}
+
+async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto", previousContext = null, homeContext = null, now = new Date(), voicePaid = false, freeAi = false, selection = null, actionId = null }) {
   const en = langOf(actor) === "en";
   const lang = en ? "en" : "ar";
   const safeMode = Router.MODES.includes(mode) ? mode : "auto";
-  const askedText = String(text || "").trim().slice(0, 500);
+  const originalText = String(text || "").trim().slice(0, 500);
+  const askedText = selection === "unit:find" ? `وحدات: ${originalText}` : selection === "unit:clients" ? `ليدز: ${originalText}` : originalText;
   const cleanText = Router.splitForcePrefix(askedText).text; // "وحدات:" / "ليدز:" prefix cut off
+  const selectedBroker = freeAi && typeof selection === "string" && selection.startsWith("broker:") ? selection.slice(7) : null;
   if (!cleanText) return { error: "empty" };
+  if (freeAi && /^(?:delete|erase|merge|امسح|احذف|ادمج)(?:\s|$)/.test(Router.normalize(cleanText))) {
+    return { intent: "clarify", modeUsed: safeMode, headline: en ? "Search cannot delete or merge records." : "الحذف والدمج مش متاحين من البحث.", cards: [], aiUsed: false };
+  }
+  // "Add lead": no write here. The app opens its own new-client form from this link (screen NewLead, see the app contract note).
+  const newLead = /^(?:add (?:a )?(?:new )?(?:lead|client)|(?:ضيف|أضف|اضف|ضيفلي) (?:ليد|عميل)(?: جديد)?)(?:\s+(?:named|اسمه|اسمها)\s+([\p{L}][\p{L}\p{M} '\-]{0,79}))?[.!؟?]*$/iu.exec(cleanText);
+  if (freeAi && safeMode === "auto" && !ViewGuard.active() && !Authz.isDataEntry(actor) && newLead) {
+    return {
+      intent: "open_form", modeUsed: safeMode, aiUsed: false, cards: [],
+      headline: en ? "Open the new client form." : "افتح فورم الليد الجديد.",
+      links: [{ screen: "NewLead", label: en ? "New lead" : "ليد جديد", params: newLead[1] ? { name: newLead[1].trim() } : {} }]
+    };
+  }
+  if (freeAi && !ViewGuard.active() && safeMode === "auto" && !Authz.isDataEntry(actor)) {
+    const preview =(await require("./helperCommands").preview(pool, actor, cleanText, { en, selection })) ||
+      (await require("./leadCommand").fixedPreview(pool, actor, cleanText, { en, selection }));
+    if (preview) return { ...preview, modeUsed: safeMode };
+    const openLead = /^(?:(?:open|show)(?: me)?(?: the)? (?:lead|client)(?: card(?: for)?)?|(?:افتح|وريني) (?:ملف(?: (?:العميل|الليد))?|العميل|الليد))\s+(.+)$/i.exec(cleanText);
+    // "show the lead pipeline" is a fixed question, not a client named "pipeline".
+    if (openLead && !HelperQuestions.read(Router.normalize(cleanText))) {
+      const q = openLead[1].trim().replace(/[؟?]+$/, "");
+      const rows = /\p{L}/u.test(q) && !/^L-\d+$/i.test(q)
+        ? await Leads.findByName(pool, actor, q)
+        : (await Leads.listLeads(pool, actor, { q, limit: 10, nameLookup: true }, { now })).rows;
+      return clientLookupAnswer(rows, selection, safeMode, lang);
+    }
+    if (/^(?:assign|reassign|remind me|nudge|log (?:a |the )?call|cancel (?:the |a )?(?:viewing|showing)|schedule (?:a |the )?(?:viewing|showing|follow[ -]?up)|عين|فكرني|حدد معاينه|الغي معاينه|خلصت متابعه|كلمت(?!\s+كام))(?:\s|$)/.test(Router.normalize(cleanText))) {
+      return {
+        intent: "clarify", modeUsed: safeMode, aiUsed: false, cards: [],
+        headline: en ? "Open the lead to make this update." : "افتح الليد عشان تعمل التعديل ده.",
+        links: [{ screen: "LeadsList", label: en ? "Open leads" : "افتح الليدز", params: {} }]
+      };
+    }
+  }
 
   const dashboardQuestion = Router.normalize(cleanText);
+  if (safeMode !== "unit" && Authz.isDataEntry(actor) && HelperQuestions.readWithSpelling(dashboardQuestion)) {
+    return { intent: "clarify", modeUsed: safeMode, notForRole: true,
+      headline: en ? "Your role does not see lead reports." : "دورك مش بيشوف تقارير الليدز.", cards: [], actions: [], links: [], aiUsed: false };
+  }
+  const fallbackChoices = [
+    { id: "question:funnel", label: en ? "Open lead funnel" : "الفانل بتاع الليدز المفتوحة", key: "funnel" },
+    { id: "question:day", label: en ? "My day" : "ورايا إيه النهارده؟", key: "day" },
+    { id: "question:followups_late", label: en ? "Overdue follow-ups" : "المتابعات المتأخرة", key: "followups_late" }
+  ];
+  const newLeadChoices = [
+    { id: "question:new_stage", label: en ? "Currently in New" : "لسه في مرحلة جديد", key: "stage", stage: "new" },
+    { id: "question:new_today", label: en ? "Added today" : "اتضافوا النهارده", key: "new_leads", window: "today" },
+    { id: "question:new_week", label: en ? "Added in the last 7 days" : "اتضافوا آخر 7 أيام", key: "new_leads", window: "week" }
+  ];
+  const mine = /(?:^|\s)(?:my|عندي|بتوعي|عليا)(?:\s|$)/.test(dashboardQuestion);
+  const chosen = freeAi && !Authz.isDataEntry(actor) && [...fallbackChoices, ...newLeadChoices].find((choice) => choice.id === selection);
+  const respond = async (question) => ({ ...(await HelperAnswers.answer(pool, actor, question, { en, now, stageLabel: (stage) => stageLabel(stage, lang) })), modeUsed: safeMode });
+  if (chosen) return respond({ ...chosen, mine });
+  const dateOnly = dashboardQuestion.replace(/^(?:طب|طيب|what about)\s+/, "").replace(/[؟?]$/, "");
+  if (freeAi && !Authz.isDataEntry(actor) && previousContext?.job === "helper_arrivals" &&
+      Date.parse(previousContext.expiresAt) > now.getTime() && /^(?:الاسبوع اللي فات|last week|الاسبوع ده|this week|امبارح|yesterday|النهارده|today)$/.test(dateOnly)) {
+    const question = HelperQuestions.read(`جالنا كام ليد ${dateOnly}`);
+    if (question?.window) return respond({ ...question, mine: previousContext.mine === true });
+  }
   const explicitDates = Router.extractTimeWindow(dashboardQuestion, now);
   const queueText = dashboardQuestion.replace(/^(?:show|what are|which are)\s+/, "").replace(/[؟?]$/, "");
   const liveTabs = {
     "today's calls": "calls_today", "today’s calls": "calls_today", "calls due today": "calls_today",
     "overdue calls": "overdue_calls", "what calls are overdue": "overdue_calls",
-    "overdue viewings": "overdue_viewings", "مكالمات النهارده": "calls_today"
+    "overdue viewings": "overdue_viewings", "overdue showings": "overdue_viewings", "مكالمات النهارده": "calls_today"
   };
   if (safeMode !== "unit" && !Authz.isDataEntry(actor) && Object.hasOwn(liveTabs, queueText)) {
     const tab = liveTabs[queueText];
@@ -1699,11 +1779,12 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     const count = await service.listLeads(pool, actor, { ...filter, ...service.HOME_CALL_TABS[tab], countOnly: true }, { now });
     const names = {
       calls_today: ["Today’s calls", "مكالمات النهارده"], overdue_calls: ["Overdue calls", "مكالمات متأخرة"],
-      viewings_today: ["Today’s viewings", "معاينات النهارده"], overdue_viewings: ["Overdue viewings", "معاينات متأخرة"]
+      viewings_today: ["Today’s showings", "معاينات النهارده"], overdue_viewings: ["Overdue showings", "معاينات متأخرة"]
     };
     return {
       intent: "crm_leads", modeUsed: safeMode, headline: names[tab][en ? 0 : 1] + ": " + count.total,
-      cards: [], actions: [], aiUsed: false,
+      cards: own ? [] : await HelperAnswers.byBroker(pool, actor, { ...filter, ...service.HOME_CALL_TABS[tab] }, { tab, title: names[tab][en ? 0 : 1], en, now }),
+      actions: [], aiUsed: false,
       links: [{ label: en ? "View matching leads" : "شوف الليدز", screen: "LeadsList",
         params: { tab, ...(member ? { team: "members" } : own ? { broker: actor.id } : {}) } }]
     };
@@ -1730,7 +1811,9 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     return {
       intent: "crm_cold_calls", modeUsed: safeMode, headline: en ? "Cold-call outputs" : "نتائج المكالمات الباردة",
       windowLabel: answerDates(range),
-      cards: [], actions: [], aiUsed: false,
+      cards: [{ kind: "bar_breakdown", title: en ? "Cold-call outputs" : "نتائج المكالمات الباردة", rows: [["lead_created", en ? "Leads" : "ليدز", summary.leads], ["unit_created", en ? "Units" : "وحدات", summary.units]]
+        .map(([kind, label, count]) => ({ key: kind, label, count, link: { screen: "ColdCallOutputs", params: { ...filters, kind } } })) }],
+      actions: [], aiUsed: false,
       links: [
         { label: (en ? "Leads: " : "ليدز: ") + summary.leads, screen: "ColdCallOutputs", params: { ...filters, kind: "lead_created" } },
         { label: (en ? "Units: " : "وحدات: ") + summary.units, screen: "ColdCallOutputs", params: { ...filters, kind: "unit_created" } }
@@ -1765,7 +1848,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     return {
       intent: "crm_commissions", modeUsed: safeMode, headline: title + ": " + value,
       windowLabel: answerDates(resolved),
-      cards: [], actions: [], aiUsed: false,
+      cards: [{ kind: "metric_row", items: [{ label: title, value }] }], actions: [], aiUsed: false,
       links: [{ label: en ? "View matching records" : "شوف السجلات", screen: metric ? "CashActivity" : "Deals",
         params: metric ? { ...range, metric } : { ...range, closedOnly: true, bookedOnly: agency, shareOnly: !agency } }]
     };
@@ -1785,7 +1868,8 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     return {
       intent: "crm_deals", modeUsed: safeMode, headline: caption + ": " + series[metric].total,
       windowLabel: answerDates(resolved),
-      cards: [], actions: [], aiUsed: false,
+      cards: [Charts.trendCard({ title: caption, en, points: series[metric].values.map((value, i) => ({ label: Router.addCairoDaysYmd(Stages.cairoDay(resolved.from), i), value })) })].filter(Boolean),
+      actions: [], aiUsed: false,
       links: [{ label: en ? "View matching deals" : "شوف الصفقات", screen: "Deals",
         params: { ...range, closedOnly: true, closingScope: scope, dealType: metric === "leases" ? "rent" : "sale" } }]
     };
@@ -1802,15 +1886,54 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       headline: created ? (en ? "New agency leads by stage" : "ليدز الشركة الجديدة حسب المرحلة")
         : (en ? "Open agency leads by stage" : "ليدز الشركة المفتوحة حسب المرحلة"),
       windowLabel: created ? answerDates(created) : "",
-      cards: [],
+      cards: [{ kind: "bar_breakdown", layout: "stages", title: en ? "Leads by stage" : "الليدز حسب المرحلة", rows: stages.map(({ stage, count }) => ({
+        key: stage, label: stageLabel(stage, lang), count,
+        link: { screen: "LeadsList", params: { tab: stage, ...(created ? { period: { days: "custom", from: created.since.toISOString(), to: created.until.toISOString() } } : {}) } }
+      })) }],
       actions: [],
-      links: stages.map(({ stage, count }) => ({
-        label: `${stageLabel(stage, lang)} · ${count}`,
-        screen: "LeadsList",
-        params: { tab: stage, ...(created ? { period: { days: "custom", from: created.since.toISOString(), to: created.until.toISOString() } } : {}) }
-      })),
+      links: [],
       aiUsed: false
     };
+  }
+
+  // Personal questions must keep the viewer's scope even when a legacy queue also matches.
+  const fixedQuestion = safeMode !== "unit" && !Authz.isDataEntry(actor) && HelperQuestions.readWithSpelling(dashboardQuestion);
+  const helper = fixedQuestion && (fixedQuestion.mine || Router.classifyAssistantQuery({ text: cleanText, now }).route !== "crm_leads") && fixedQuestion;
+  if (helper && helper.key === "showings") {
+    const route = { route: "crm_viewings", next: helper.next, windowInfo: Router.extractTimeWindow(helper.when || "today", now) };
+    if (helper.mine) route.brokerId = actor.id;
+    if (helper.person) {
+      if (!Authz.isManager(actor) && !Authz.isTeamLead(actor)) return { intent: "clarify", modeUsed: safeMode, notForRole: true, headline: en ? "You can see your own showings only." : "تقدر تشوف معايناتك انت بس.", cards: [], actions: [], links: [], aiUsed: false };
+      const { rows: team } = await pool.query("SELECT id, name FROM brokers WHERE agency_id = $1 AND is_active AND ($2::uuid IS NULL OR id = $2 OR team_lead_id = $2)", [actor.agency_id, Authz.isManager(actor) ? null : actor.id]);
+      const matches = Router.findMatchingBrokers(team, helper.person).filter((candidate) => !selectedBroker || candidate.id === selectedBroker);
+      if (matches.length !== 1) {
+        return matches.length
+          ? { ...buildDisambiguateResponse({ queryText: cleanText, rawBroker: helper.person, matches, en, sameAction: freeAi }), modeUsed: safeMode }
+          : { intent: "clarify", modeUsed: safeMode, headline: en ? `No one called "${helper.person}" in the team.` : `مفيش حد في الفريق بالاسم "${helper.person}".`, cards: [], actions: [], links: [], aiUsed: false };
+      }
+      route.brokerId = matches[0].id;
+      route.brokerName = matches[0].name;
+    }
+    return { ...(await runExecutiveReport(pool, actor, route, now, en, cleanText)), modeUsed: safeMode };
+  }
+  // "How many calls did Mona make today": one person's calls, named like a showings question (a manager or team lead only).
+  if (helper && helper.key === "calls_made" && helper.person) {
+    if (!Authz.isManager(actor) && !Authz.isTeamLead(actor)) return { intent: "clarify", modeUsed: safeMode, notForRole: true, headline: en ? "You can see your own calls only." : "تقدر تشوف مكالماتك انت بس.", cards: [], actions: [], links: [], aiUsed: false };
+    const { rows: team } = await pool.query("SELECT id, name FROM brokers WHERE agency_id = $1 AND is_active AND ($2::uuid IS NULL OR id = $2 OR team_lead_id = $2)", [actor.agency_id, Authz.isManager(actor) ? null : actor.id]);
+    const matches = Router.findMatchingBrokers(team, helper.person).filter((candidate) => !selectedBroker || candidate.id === selectedBroker);
+    if (matches.length !== 1) {
+      return matches.length
+        ? { ...buildDisambiguateResponse({ queryText: cleanText, rawBroker: helper.person, matches, en, sameAction: freeAi }), modeUsed: safeMode }
+        : { intent: "clarify", modeUsed: safeMode, headline: en ? `No one called "${helper.person}" in the team.` : `مفيش حد في الفريق بالاسم "${helper.person}".`, cards: [], actions: [], links: [], aiUsed: false };
+    }
+    return { ...(await HelperAnswers.answer(pool, actor, { ...helper, person: undefined, brokerId: matches[0].id, personName: matches[0].name }, { en, now, stageLabel: (s) => stageLabel(s, lang) })), modeUsed: safeMode };
+  }
+  if (helper) {
+    if (freeAi && helper.key === "new_leads" && !helper.window) {
+      return { intent: "clarify", modeUsed: safeMode, headline: en ? "Do you mean leads in New, or leads added recently?" : "تقصد الليدز اللي لسه في مرحلة جديد ولا اللي اتضافوا قريب؟", cards: [], awaitingSelection: true, choices: newLeadChoices.map(({ id, label }) => ({ id, label })), aiUsed: false };
+    }
+    const found = await HelperAnswers.answer(pool, actor, helper, { en, now, stageLabel: (s) => stageLabel(s, lang) });
+    return { ...found, modeUsed: safeMode };
   }
 
   if (safeMode !== "unit" && Authz.isManager(actor) &&
@@ -1819,13 +1942,48 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     return {
       intent: "crm_leases", modeUsed: safeMode,
       headline: en ? "Expired leases to review: " + leases.length : "عقود إيجار منتهية للمراجعة: " + leases.length,
-      cards: [], actions: [],
+      cards: [{ kind: "metric_row", items: [{ label: en ? "Expired leases" : "عقود منتهية", value: leases.length, tone: leases.length ? "warn" : "ok" }] }], actions: [],
       links: [{ label: en ? "View expired leases" : "شوف العقود المنتهية", screen: "Leases", params: { expired: true } }],
       aiUsed: false
     };
   }
 
-  const routeInfo = Router.classifyAssistantQuery({ text: askedText, mode: safeMode, now, previousContext });
+  const francoWords = cleanText.toLowerCase().match(/[a-z0-9']+/g) || [];
+  if (freeAi && francoWords.some((word) => /\d/.test(word) && Object.hasOwn(Franco.LEXICON, word))) {
+    return { intent: "clarify", modeUsed: safeMode, headline: en ? "Write your question in Arabic or English." : "اكتب سؤالك بالعربي أو بالإنجليزي.", cards: [], actions: [], links: [], aiUsed: false };
+  }
+  const routeInfo = Router.classifyAssistantQuery({ text: askedText, mode: safeMode, now, previousContext, allowFranco: !freeAi });
+  routeInfo.selectedBroker = selectedBroker;
+  routeInfo.sameAction = freeAi;
+  const nameOnly = /^[\p{L}\p{M}'-]+(?:\s+[\p{L}\p{M}'-]+){1,5}$/u.test(cleanText);
+  const canLookupName = freeAi && safeMode === "auto" && !ViewGuard.active() && !Authz.isDataEntry(actor) && nameOnly
+    && !HelperQuestions.safeSignals(dashboardQuestion).length;
+  if (canLookupName && routeInfo.route === "clarify" && routeInfo.clarifyKind === "unknown_question") {
+    const rows = await Leads.findByName(pool, actor, cleanText);
+    if (rows.length) return clientLookupAnswer(rows, selection, safeMode, lang);
+  }
+  if (freeAi && routeInfo.route === "unit_search" && !routeInfo.budgetBump) {
+    const { filters } = Q.fallbackParse(cleanText, { allowFranco: false });
+    const hasUnitClue = filters.code || filters.listing_type || filters.area_scope || filters.property_types?.length || filters.places?.length ||
+      [filters.price_min, filters.price_max, filters.area_min, filters.area_max, filters.bedrooms_min, filters.bedrooms_max].some((value) => value != null);
+    const place = filters.place_terms?.[0];
+    const knownPlace = !hasUnitClue && place && (await pool.query(
+      `SELECT 1 FROM listings l WHERE l.agency_id = $1 AND ${Vis.units("l")}
+        AND (lower(l.compound) = lower($2) OR lower(l.district) = lower($2) OR lower(l.city) = lower($2)) LIMIT 1`,
+      [actor.agency_id, place]
+    )).rows.length;
+    if (!hasUnitClue && !knownPlace) {
+      if (canLookupName) {
+        const rows = await Leads.findByName(pool, actor, cleanText);
+        if (rows.length) return clientLookupAnswer(rows, selection, safeMode, lang);
+      }
+      const languageHint = Franco.toArabic(cleanText) !== cleanText;
+      const headline = languageHint
+        ? (en ? "Write your question in Arabic or English." : "اكتب سؤالك بالعربي أو بالإنجليزي.")
+        : (en ? "What would you like to look up? For units, mention an area, type, or budget." : "تحب تدور على إيه؟ لو بتدور على وحدة، اكتب المنطقة أو النوع أو الميزانية.");
+      return { intent: "clarify", modeUsed: safeMode, headline, cards: [], actions: [], links: [], aiUsed: false };
+    }
+  }
   if (Authz.isDataEntry(actor) && routeInfo.route !== "unit_search" && routeInfo.route !== "crm_stale_units") {
     return {
       intent: "clarify",
@@ -1909,7 +2067,10 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
         { label: en ? "Deals signed" : "الصفقات الموقعة", value: goal.target_deals ? `${goal.deals} / ${goal.target_deals}` : goal.deals },
         { label: en ? "Commission brought" : "العمولة اللي جبتها", value: goal.target_commission ? `${goal.commission} / ${goal.target_commission}` : goal.commission, unit: "EGP" },
         { label: en ? "Days left" : "الأيام المتبقية", value: goal.daysLeft }
-      ] }], links: [{ label: en ? "Open deals" : "افتح الصفقات", screen: "Deals",
+      ] },
+      ...[["deals", en ? "Deals" : "الصفقات", goal.deals, goal.target_deals], ["commission", en ? "Commission" : "العمولة", goal.commission, goal.target_commission]]
+        .filter(([, , , target]) => target > 0)
+        .map(([key, label, count, target]) => ({ kind: "bar_breakdown", title: label, rows: [{ key, label, count, goal: target, valueLabel: `${count} / ${target}` }] }))], links: [{ label: en ? "Open deals" : "افتح الصفقات", screen: "Deals",
         params: { from: start.toISOString(), to: now.toISOString(), closedOnly: true,
           ...(goal.scope === "personal" && Authz.isManager(actor) ? { brokerId: actor.id, brokerRole: "participant" } : {}) } }] };
   }
@@ -1919,7 +2080,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     return {
       intent: "crm_cold_calls", modeUsed: safeMode,
       headline: (en ? "My due cold calls: " : "مكالماتي المستحقة: ") + (due?.due ?? 0),
-      cards: [], actions: [],
+      cards: [{ kind: "metric_row", items: [{ label: en ? "Due calls" : "مكالمات مستحقة", value: due?.due ?? 0 }] }], actions: [],
       links: due ? [{ label: en ? "Start calling" : "ابدأ الاتصال", screen: "ColdCallSheet", params: { id: "all-due" } }] : [],
       aiUsed: false
     };
@@ -1936,6 +2097,30 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       return { intent: "clarify", headline: en ? "Which dates should I use?" : "تحب أحسب الصفقات من أنهي يوم لحد أنهي يوم؟", windowLabel: "", cards: [], actions: [], links: [], aiUsed: false };
     }
     if (routeInfo.clarifyKind === "unknown_question") {
+      if (freeAi && !ViewGuard.active() && !Authz.isDataEntry(actor) && (safeMode === "auto" || safeMode === "reports")) {
+        // Send only vocabulary we own, with all other words removed before the provider sees them.
+        const signals = HelperQuestions.safeSignals(dashboardQuestion);
+        let ordered = fallbackChoices;
+        let aiUsed = false;
+        // Capped, slow or failing AI leaves the fixed choices (lib/ai.js helper gate: 3 s deadline, concurrency and per-minute caps).
+        if (signals.length && AI?.generateWithCascade) {
+          try {
+            const out = await AI.generateWithCascade({
+              contents: `Pick the closest option for these approved CRM keywords: ${JSON.stringify(signals)}. Reply with only one of: funnel, day, followups_late, unknown.`,
+              operationType: "assistant",
+              ctx: { pool, broker: actor, free: true, helper: { brokerId: actor.id, agencyId: actor.agency_id, actionId } }
+            });
+            const best = fallbackChoices.find((choice) => choice.key === out.text.trim());
+            if (best) {
+              ordered = [best, ...fallbackChoices.filter((choice) => choice !== best)];
+              aiUsed = true;
+            }
+          } catch {
+            // Fixed choices stay available when the model is off or unavailable.
+          }
+        }
+        return { intent: "clarify", modeUsed: safeMode, headline: en ? "Which of these did you mean?" : "كنت تقصد أنهي سؤال؟", understood: { job: "clarify_question", market: null, appliedFilters: [] }, cards: [], awaitingSelection: true, choices: ordered.map(({ id, label }) => ({ id, label })), aiUsed };
+      }
       return {
         intent: "clarify",
         modeUsed: safeMode,
@@ -1949,6 +2134,14 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       };
     }
     if (routeInfo.clarifyKind === "units_or_clients") {
+      if (freeAi) return {
+        intent: "clarify", clarifyKind: "units_or_clients", modeUsed: safeMode, aiUsed: false, cards: [], awaitingSelection: true,
+        headline: en ? "Do you want units or matching clients?" : "تحب أدوّر على وحدات، ولا أعرض الليدز اللي طالبين ده؟",
+        choices: [
+          { id: "unit:find", label: en ? "Find units" : "دوّر على وحدات" },
+          { id: "unit:clients", label: en ? "Show clients" : "اعرض الليدز" }
+        ]
+      };
       return {
         intent: "clarify",
         clarifyKind: "units_or_clients",
@@ -2025,7 +2218,10 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     };
   }
 
-  if (routeInfo.route === "crm_owner_priorities" && isManagerOrOwner(actor)) {
+  if (routeInfo.route === "crm_owner_priorities" && !isManagerOrOwner(actor) && !isTeamLead(actor)) {
+    return respond({ key: "day", mine: true });
+  }
+  if (routeInfo.route === "crm_owner_priorities") {
     const home = await require("./today").home(pool, actor, now);
     const queueById = { unassigned: "unassigned", "waiting-over-1h": "waiting-over-1h", overdue: "overdue", "uncontacted-old": "delayed-first-contact" };
     const priorities = home.priorities.filter((item) => item.count > 0 && Object.hasOwn(queueById, item.id)).slice(0, 3);
@@ -2036,11 +2232,11 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       headline: active.length ? (en ? "Lead queues that need attention" : "ليدز محتاجة تدخلك") : (en ? "No urgent lead queues right now" : "مفيش قوائم ليدز عاجلة دلوقتي"),
       windowLabel: en ? "Current queues" : "القوائم الحالية",
       cards: active.flatMap((result) => result.cards),
-      actions: [], links: active[0]?.links || []
+      actions: [], links: active.flatMap((result) => result.links)
     };
   }
   if (routeInfo.route === "crm_performance_compare" || routeInfo.route === "crm_roster_count" || routeInfo.route === "crm_owner_lead_activity") {
-    return { modeUsed: safeMode, ...(await runOwnerPerformance(pool, actor, routeInfo, en)) };
+    return { modeUsed: safeMode, ...(await runOwnerPerformance(pool, actor, { ...routeInfo, askedText }, en)) };
   }
   if (routeInfo.route === "crm_leads") {
     const r = await runCrmLeads(pool, actor, routeInfo.queueHint, en);
@@ -2092,7 +2288,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
 
   if (routeInfo.route === "inventory_count") {
     const marketLock = routeInfo.market || "resale";
-    const searchCtx = ViewGuard.active() ? { lang } : { pool, AI, broker: actor, agency, lang, voicePaid };
+    const searchCtx = ViewGuard.active() ? { lang } : { pool, AI, broker: actor, agency, lang, voicePaid, allowFranco: !freeAi, actionId };
     const unitText = Router.normalize(cleanText)
       .replace(/^(?:how many|count|total)\s+/i, "")
       .replace(/\b(?:available|do we have|we have|are there|in stock|in inventory)\b/gi, " ")
@@ -2101,7 +2297,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       .replace(/[؟?!.,]+$/g, "")
       .replace(/\s+/g, " ")
       .trim() || cleanText;
-    const found = await Search.search({ pool, AI, agencyId: actor.agency_id, text: unitText, ctx: searchCtx, pageSize: 20, market: marketLock, allowDrop: true });
+    const found = await Search.search({ pool, AI, agencyId: actor.agency_id, text: unitText, ctx: searchCtx, pageSize: 20, market: marketLock, allowDrop: true, neverCharge: freeAi });
     const rows = Array.isArray(found.rows) ? found.rows : [];
     const total = Math.min(found.total || 0, Search.SNAPSHOT_MAX);
     const appliedFilters = buildUnitAppliedFilters(found.parsed?.filters, marketLock, en);
@@ -2144,8 +2340,8 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     const complete = Boolean(data) && data.total_projects >= 1 && data.total_projects <= 3 && data.projects?.length === data.total_projects
       && data.projects.every((p) => p.offers_total > 0 && p.offers?.length > 0 && p.offers.every((o) => o.price > 0));
     // No Ask call follows a complete list, so it is a search and is charged as one.
-    if (complete && !ViewGuard.active()) await require("./aiCharge").chargeSearch(pool, actor, cleanText, { voicePaid });
-    const out = complete ? {} : await Assistant.ask(pool, actor, cleanText, { channel: "app", results: data, voicePaid }).catch((err) => ({ error: err?.code || "ai" }));
+    if (complete && !freeAi && !ViewGuard.active()) await require("./aiCharge").chargeSearch(pool, actor, cleanText, { voicePaid });
+    const out = complete ? {} : await Assistant.ask(pool, actor, cleanText, { channel: "app", results: data, voicePaid, freeAi }).catch((err) => ({ error: err?.code || "ai" }));
     const local = data ? AnswerLine.line(data, lang) : "";
     const answerText = out.answer || local || (en ? "No matching project information found in your catalogue." : "مفيش معلومات مطابقة في كتالوج المشاريع.");
     const aiUsed = Boolean(out.answer && !out.error && out.question_id);
@@ -2181,7 +2377,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   // Default & `resale` lock: strictly unit search without mixing Primary project Q&A.
   const explicitResale = /\bresale\b|ريسيل|اعاده البيع/.test(Router.normalize(cleanText));
   const marketLock = safeMode === "resale" || explicitResale || routeInfo.market === "resale" ? "resale" : null;
-  const searchCtx = ViewGuard.active() ? { lang } : { pool, AI, broker: actor, agency, lang, voicePaid };
+  const searchCtx = ViewGuard.active() ? { lang } : { pool, AI, broker: actor, agency, lang, voicePaid, allowFranco: !freeAi, actionId };
   let searchText = cleanText;
   let parsedOverride = null;
   if (routeInfo.budgetBump) {
@@ -2214,8 +2410,10 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     agencyId: actor.agency_id,
     text: searchText,
     ctx: searchCtx,
+    neverCharge: freeAi,
     pageSize: 20,
     market: marketLock,
+    allowDrop: selection === "unit:drop",
     ...(parsedOverride ? { parsedOverride } : {})
   });
   const rows = Array.isArray(found.rows) ? found.rows : [];
@@ -2305,8 +2503,11 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     cards: [],
     suggestPrimary: safeMode === "resale",
     actions: safeMode === "resale" ? [{ kind: "pivot_mode", mode: "primary", label: en ? "Check Primary projects too?" : "تشوف مشاريع برايمري كمان؟" }] : [],
-    links: [{ label: en ? "Open all units" : "كل الوحدات", screen: "UnitsList", params: {} }],
     nextContext: searchNextContext,
+    ...(freeAi && found.status === "ask" && selection !== "unit:drop" ? {
+      awaitingSelection: true,
+      choices: [{ id: "unit:drop", label: en ? "Search without those terms" : "ابحث من غير الكلمات دي" }]
+    } : {}),
     aiUsed
   };
 }
@@ -2334,7 +2535,7 @@ async function query(pool, params) {
   // The request language wins over the profile language for the answer text.
   if (params.lang === "en" || params.lang === "ar") params = { ...params, actor: { ...params.actor, preferred_lang: params.lang } };
   const r = await withAvatars(pool, params.actor, await queryInner(pool, params));
-  if (!r || r.error) return r;
+  if (!r || r.error || r.intent === "lead_command" || r.awaitingSelection) return r;
   const actor = params.actor;
   const role = Authz.isDataEntry(actor) ? "data_entry" : isManagerOrOwner(actor) ? "manager" : isTeamLead(actor) ? "team_lead" : "broker";
   const suggestions = Suggest.suggestionsFor({

@@ -131,20 +131,20 @@ async function graceAiPct(db) {
  *   since paid_until. Bundles and grants of the new month are not added.
  * - Read-only and blocked: 0 (AI is refused before this: checkAllowance).
  */
-async function creditState(db, agency, eff, { now = new Date() } = {}) {
+async function creditState(db, agency, eff, { now = new Date(), includeReserved = false } = {}) {
   const { plan, source } = eff;
   if (source === "grace") {
     const last = new Date(eff.end.getTime() - 1);
-    const [pool, usedLast] = await Promise.all([Credits.poolFor(db, agency.id, plan.id, { now: last }), Credits.usedThisMonth(db, agency.id, { now: last, until: eff.end })]);
+    const [pool, usedLast] = await Promise.all([Credits.poolFor(db, agency.id, plan.id, { now: last }), Credits.usedThisMonth(db, agency.id, { now: last, until: eff.end, includeReserved })]);
     const leftover = Math.max(0, pool.total - usedLast);
     const share = eff.kind === "long" ? Math.round(((plan.credits + Plans.EXTRA_SEAT.credits * Number(agency.extra_seats || 0)) * (await graceAiPct(db))) / 100) : 0;
     const total = Math.max(leftover, share);
-    const used = await Credits.usedThisMonth(db, agency.id, { now, since: eff.end });
+    const used = await Credits.usedThisMonth(db, agency.id, { now, since: eff.end, includeReserved });
     return { used, total, plan: total, bundles: 0, grants: 0 };
   }
   if (source === "readonly" || source === "blocked") return { used: 0, total: 0, plan: 0, bundles: 0, grants: 0 };
   const [used, pool] = await Promise.all([
-    source === "trial" ? Credits.usedThisMonth(db, agency.id, { now, since: trialStart(agency) }) : Credits.usedThisMonth(db, agency.id, { now }),
+    source === "trial" ? Credits.usedThisMonth(db, agency.id, { now, since: trialStart(agency), includeReserved }) : Credits.usedThisMonth(db, agency.id, { now, includeReserved }),
     Credits.poolFor(db, agency.id, plan.id, { now, baseCredits: source === "trial" ? agency.trial_ai_credits : undefined })
   ]);
   return { used, total: pool.total, plan: pool.plan, bundles: pool.bundles, grants: pool.grants };
@@ -256,7 +256,7 @@ async function unitStatus(db, agencyId, { now = new Date() } = {}) {
  * has used their own allowance (err.kind "user"; services/aiUserLimits.js). Both must pass: the pool still caps the agency. Only AI calls are checked, so searches fall back to the local
  * parser and the website forms keep working with no AI when the credits are gone.
  */
-async function checkAllowance(db, agencyId, { now = new Date(), brokerId = null } = {}) {
+async function checkAllowance(db, agencyId, { now = new Date(), brokerId = null, includeReserved = true, needed = 1 } = {}) {
   const agency = await agencyRow(db, agencyId);
   const eff = effectivePlan(agency, now);
   // Read-only and blocked: no AI at all. Callers fall back to the local parser / forms and say how to pay (lib/aiBlock.js kind "plan").
@@ -266,10 +266,10 @@ async function checkAllowance(db, agencyId, { now = new Date(), brokerId = null 
     err.phase = eff.source;
     throw err;
   }
-  const pool = await creditState(db, agency, eff, { now });
+  const pool = await creditState(db, agency, eff, { now, includeReserved });
   const used = pool.used;
   warnLevel(db, agencyId, used, pool.total, now);
-  if (used >= pool.total) {
+  if (used + needed > pool.total) {
     const err = new Error(eff.source === "grace" ? "AI credits used up for the grace period" : eff.source === "trial" ? "AI credits of the trial used up" : "AI credits used up for the month");
     err.code = "PLAN_QUOTA_EXCEEDED";
     err.kind = "credits";
@@ -280,7 +280,7 @@ async function checkAllowance(db, agencyId, { now = new Date(), brokerId = null 
     throw err;
   }
   if (brokerId) {
-    const own = await require("./aiUserLimits").overOwnLimit(db, agencyId, brokerId, { now });
+    const own = await require("./aiUserLimits").overOwnLimit(db, agencyId, brokerId, { now, includeReserved, needed });
     if (own.blocked) {
       const err = new Error("AI credits used up for this person this month");
       err.code = "PLAN_QUOTA_EXCEEDED";
@@ -291,6 +291,18 @@ async function checkAllowance(db, agencyId, { now = new Date(), brokerId = null 
     }
   }
   return { used, limit: pool.total };
+}
+
+/**
+ * Serializes allowance checking and credit reservation at the agency row so concurrent requests cannot overspend
+ * the last credits. External AI calls must run outside this transaction.
+ */
+async function reserveAgencyCredits(pool, { agencyId, brokerId = null, credits = 1, now = new Date(), runner }) {
+  return withTransaction(pool, async (client) => {
+    await client.query("SELECT id FROM agencies WHERE id = $1 FOR UPDATE", [agencyId]);
+    await checkAllowance(client, agencyId, { now, brokerId, includeReserved: true, needed: credits });
+    return runner(client);
+  });
 }
 
 // Levels already told this process run (agency:month:level); the notification itself is deduped per month as well.
@@ -821,6 +833,7 @@ module.exports = {
   effectivePlan,
   allowance,
   checkAllowance,
+  reserveAgencyCredits,
   seatAvailable,
   planLimits,
   unitCapacity,

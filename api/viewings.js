@@ -46,9 +46,25 @@ function register(api, { pool }) {
     const { broker } = req.session;
     const tomorrow = req.query.tomorrow === "1";
     const now = new Date();
+    if (req.query.homeQueue === "today" || req.query.homeQueue === "overdue") {
+      const { rows } = await require("../services/today").homeShowings(pool, broker, req.query.scope, req.query.homeQueue, now);
+      return res.json({ items: rows.map((r) => ({
+        id: Card.refLabel(r.ref), startsAt: iso(r.at), leadRef: Card.refLabel(r.ref), leadName: r.name,
+        brokerName: r.broker_name, status: "", place: null, unitCode: null, proposedAt: null, clientNote: null
+      })) });
+    }
     const from = tomorrow ? Stages.cairoDayAt(now, 1, 0) : new Date(req.query.from || now.getTime() - 12 * 3600 * 1000);
     const to = tomorrow ? Stages.cairoDayAt(now, 2, 0) : new Date(req.query.to || now.getTime() + 60 * 86400 * 1000);
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return res.status(400).json({ error: "bad_dates" });
+    // all=1: the rows a "viewings" answer counted (company or team, per lead), not only the caller's own bookings.
+    if (req.query.all === "1") {
+      const UUID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i;
+      const brokerId = UUID.test(String(req.query.broker || "")) ? String(req.query.broker) : null;
+      const found = await Viewings.scheduled(pool, broker, { since: from, until: to }, { brokerId });
+      return res.json({
+        items: found.map((r) => ({ id: Card.refLabel(r.ref), startsAt: iso(r.at), place: r.place || null, status: r.viewing_state === "booked" ? "proposed" : r.viewing_state, proposedAt: null, clientNote: null, leadRef: Card.refLabel(r.ref), leadName: r.name, unitCode: r.unit_code, brokerName: r.broker_name }))
+      });
+    }
     const rows = await Viewings.listForBroker(pool, broker, { from, to });
     return res.json({
       items: rows.map((r) => ({ id: r.id, startsAt: iso(r.starts_at), place: r.place, status: r.status, proposedAt: iso(r.client_proposed_at), clientNote: r.client_note, leadRef: Card.refLabel(r.ref), leadName: r.name, unitCode: r.code }))

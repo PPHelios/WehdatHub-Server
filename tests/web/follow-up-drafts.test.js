@@ -44,12 +44,12 @@ test("rules: facts from the record only; the template fills name, request, viewi
   expect(ar).toContain("Mona - Alpha");
   const en = D.template({ lead, viewing: { code: "BD-1", compound: "Mivida" }, broker: { name: "Mona" }, lang: "en" });
   expect(en).toContain("Hi Sara,");
-  expect(en).toContain("viewing of BD-1 in Mivida");
-  expect(en).toContain("another viewing");
+  expect(en).toContain("showing of BD-1 in Mivida");
+  expect(en).toContain("another showing");
   expect(D.template({ lead: { name: "", stage: "lost" }, broker: {} })).toContain("أهلاً بحضرتك");
   // The last line follows the stage; a won client is not told "I am still working on your request".
   const at = (stage, extra = {}) => D.template({ lead: { name: "Sara", stage }, requests: [{ filters: {} }], requestLine: () => "apartment", broker: {}, lang: "en", ...extra });
-  expect(at("viewing")).toContain("confirm a time for the viewing");
+  expect(at("viewing")).toContain("confirm a time for the showing");
   expect(at("interested")).toContain("more options");
   expect(at("won")).toContain("Congratulations");
   expect(at("won")).not.toContain("still working");

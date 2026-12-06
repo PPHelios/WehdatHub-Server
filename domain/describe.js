@@ -367,7 +367,7 @@ function cleanSummary(text) {
 function contactLines(broker = {}, lang = "ar") {
   const en = lang === "en";
   const phone = String(broker.contact_phone || broker.phone_normalized || broker.phone_number || "").replace(/[^\d+]/g, "");
-  const lines = [en ? "📞 *For viewings and details:*" : "📞 *للمعاينة والاستفسار:*"];
+  const lines = [en ? "📞 *For showings and details:*" : "📞 *للمعاينة والاستفسار:*"];
   if (broker.name) lines.push(`👤 ${broker.name}`);
   if (phone) lines.push(`📱 ${phone.startsWith("+") ? phone : `+${phone}`}`);
   return lines;

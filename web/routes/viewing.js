@@ -27,7 +27,7 @@ function viewingPage(v, token, lang, { notice = null } = {}) {
   const call = v.broker_phone ? Phone.normalizePhone(v.broker_phone) : null;
   return html`<section class="card stack" id="viewing" data-status="${v.status}">
   <p><a class="lang" data-lang-switch href="?lang=${lang === "en" ? "ar" : "en"}">${lang === "en" ? "عربي" : "English"}</a></p>
-  <h1>🏠 ${L(lang, "ميعاد المعاينة", "Your viewing")}</h1>
+  <h1>🏠 ${L(lang, "ميعاد المعاينة", "Your showing")}</h1>
   <p class="muted">${v.agency_name}${v.broker_name ? ` · ${v.broker_name}` : ""}</p>
   ${notice || ""}
   <p><strong>📅 ${Viewings.whenLabel(v.starts_at, lang)}</strong></p>
@@ -56,11 +56,11 @@ ${v.status === "confirmed"
 }
 
 function gonePage(lang) {
-  return html`<div class="card"><h1>⌛ ${L(lang, "اللينك ده مبقاش شغال", "This link no longer works")}</h1><p>${L(lang, "الميعاد اتغير أو عدّى. كلّم البروكر بتاعك.", "The viewing was changed or has passed. Please contact your broker.")}</p></div>`;
+  return html`<div class="card"><h1>⌛ ${L(lang, "اللينك ده مبقاش شغال", "This link no longer works")}</h1><p>${L(lang, "الميعاد اتغير أو عدّى. كلّم البروكر بتاعك.", "The showing was changed or has passed. Please contact your broker.")}</p></div>`;
 }
 
 function register(web, { pool, page }) {
-  const title = (lang) => L(lang, "ميعاد المعاينة", "Your viewing");
+  const title = (lang) => L(lang, "ميعاد المعاينة", "Your showing");
   const show = (req, res, v, token, lang, extra = {}, status = 200) =>
     page(req, res, { title: title(lang), lang, langSwitch: true, body: viewingPage(v, token, lang, extra) }, status);
 

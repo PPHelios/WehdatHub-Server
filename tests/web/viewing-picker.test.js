@@ -43,7 +43,7 @@ test("a viewing without a unit code is scheduled; the message has no unit line a
   expect(v).toMatchObject({ listing_id: null, place: "Gate 3", status: "proposed" });
   expect(r.headers.location).toMatch(/wa\.me|api\.whatsapp/);
   const message = decodeURIComponent(r.headers.location);
-  expect(message).toContain("Your viewing:");
+  expect(message).toContain("Your showing:");
   expect(message).not.toContain("🏠");
 });
 

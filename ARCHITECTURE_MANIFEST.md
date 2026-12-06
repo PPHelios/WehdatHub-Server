@@ -146,6 +146,7 @@
   | `160_lead_stages_and_call_outcome.sql` | Expands `leads_stage_check` with `reservation`, `future_opportunity`, and `junk`, and adds `last_call_outcome` (`answered`, `no_answer`) on `leads`. |
   | `161_leads_stage_created_indexes.sql` | Indexes on `leads (agency_id, stage)` and `leads (agency_id, created_at)` for the lead lists and Home counts. |
   | `162_flyers_free.sql` | Removes the `flyer` credit action: AI photo ordering is gone and flyers are free. |
+  | `163_helper_actions.sql` | Adds `helper_actions` (with RLS) for atomic reserve/capture credit billing, short-lived replay, and command confirmation state. |
 
 * **Non-Blocking Port Binding:** The HTTP server (`app.listen`) must bind immediately to `process.env.PORT` to satisfy Render health probes within the platform's timeout window. Heavy initialization tasks (font loading, recovery routines) must run asynchronously in the background.
 * **Graceful Termination & Drain Protocol:** On `SIGTERM` or `SIGINT`, the service enters a draining state:

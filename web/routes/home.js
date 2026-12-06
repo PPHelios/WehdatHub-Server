@@ -125,7 +125,7 @@ function todayPage({ broker, agency, welcome, day, now, en, csrf }) {
   const d = day || { counts: { followUpsToday: 0, viewings: 0, newLeads: 0 }, tasks: [], moreTasks: 0, cards: {} };
   const chips = {
     late: [en ? "Late" : "متأخرة", "late", (t) => (t.at ? fmtDay(t.at, en) : "")],
-    viewing: [en ? "Viewing" : "معاينة", "good", (t) => `${fmtTime(t.at, en)}${t.unitCode ? ` · ${t.unitCode}` : ""}`],
+    viewing: [en ? "Showing" : "معاينة", "good", (t) => `${fmtTime(t.at, en)}${t.unitCode ? ` · ${t.unitCode}` : ""}`],
     hot: [en ? "Very interested" : "مهتم جداً", "hot", () => (en ? "Opened your link" : "فتح الرابط اللي بعته")],
     call: [en ? "Call" : "مكالمة", "new", (t) => fmtTime(t.at, en)],
     matches: [null, "new", () => (en ? "New units fit this client" : "وحدات جديدة تناسب الليد")]
@@ -145,7 +145,7 @@ function todayPage({ broker, agency, welcome, day, now, en, csrf }) {
 </section>
 <div class="counts">
   ${count(d.counts.followUpsToday, en ? "Follow-ups today" : "متابعات النهارده", "/app/leads?tab=due_today", "calendar")}
-  ${count(d.counts.viewings, en ? "Viewings" : "معاينات", "/app/leads?tab=viewing", "pin")}
+  ${count(d.counts.viewings, en ? "Showings" : "معاينات", "/app/leads?tab=viewing", "pin")}
   ${count(d.counts.newLeads, en ? "New leads" : "ليدز جديدة", "/app/leads?tab=new", "leads", d.counts.newLeads ? "hot" : "")}
 </div>
 ${welcome ? welcomeCard(welcome, en) : ""}

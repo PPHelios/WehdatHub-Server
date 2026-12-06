@@ -114,7 +114,7 @@ describe("the client's page", () => {
     const l = await lead({ lang: "en" });
     const s = await Viewings.schedule(h.pool, broker(), l.id, { at: future() });
     const path = new URL(s.url).pathname;
-    expect((await request(h.app.app).get(path)).text).toMatch(/Your viewing/);
+    expect((await request(h.app.app).get(path)).text).toMatch(/Your showing/);
     const bad = await request(h.app.app).post(path).type("form").send({ action: "reschedule", at: "2020-01-01T10:00" });
     expect(bad.status).toBe(400);
     const ok = await request(h.app.app).post(path).type("form").send({ action: "reschedule", at: Stages.toCairoLocal(future(4, 18)), note: "after work please" });

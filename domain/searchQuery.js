@@ -469,8 +469,9 @@ function applyAliases(hay) {
   return hay;
 }
 
-function fallbackParse(text) {
-  const raw = foldLetters(prepareSearchText(Franco.toArabic(String(text || "").trim())));
+function fallbackParse(text, { allowFranco = true } = {}) {
+  const input = String(text || "").trim();
+  const raw = foldLetters(prepareSearchText(allowFranco ? Franco.toArabic(input) : input));
   let hay = ` ${normalizeSearch(raw)} `.replace(Fx.CURRENCY_WORDS, " ");
   const egpWord = / (جنيه|جنيها|egp|pound|pounds|le) /.test(` ${normalizeSearch(raw)} `);
   const f = emptyFilters();
@@ -502,6 +503,8 @@ function fallbackParse(text) {
   hay = hay.replace(/ (\d+(?:\.\d+)?) ?(?:k ?)?[-–] ?(\d+(?:\.\d+)?) ?k /g, " $1 الى $2 الف ");
   // "2-3 غرف", "100-150 متر": a hyphen between two numbers before a bedroom, bathroom or area word is "from … to …".
   hay = hay.replace(/ (\d+(?:\.\d+)?) ?[-–] ?(\d+(?:\.\d+)?)(?= (?:غرف|غرفه|اوض|اوضه|نوم|bed|beds|bedroom|bedrooms|room|rooms|br|حمام|حمامات|bath|baths|bathroom|bathrooms|متر|م|م2|sqm|m2|sqft) )/g, " $1 الى $2 ");
+  // "3-bedroom": the hyphen is a space, so the count reads as "3 bedroom".
+  hay = hay.replace(/(\d)-(?=bed|room|bath)/g, "$1 ");
   // "ب٥ مليون" / "ب 5 مليون": the attached "ب" (at / for) before a number is dropped.
   hay = hay.replace(/ ب ?(?=\d)/g, " ");
 
@@ -532,7 +535,7 @@ function fallbackParse(text) {
   hay = hay.replace(/ (المطبخ|المطابخ) /g, " مطبخ "); // "the kitchen" is the kitchen feature, not a place word
   hay = hay.replace(/ ب(غرفه|جنينه|حديقه|جراج|اسانسير|تراس|روف|بلكونه|حمام سباحه|مطبخ|تكييف|ماستر|دريسنج|امن|سطح|دولار|يورو)/g, " $1");
   // Franco-Arabic (Arabic in Latin letters): the common words become their Arabic spelling so the rules below read them.
-  hay = hay
+  if (allowFranco) hay = hay
     .replace(/ (?:shaqa|shaqqa|sha2a|shu2a|sha2'a) /g, " شقه ")
     .replace(/ (?:be?l? ?)?(?:tagheez|tashteeb|tasheeb) (?:kamel|kaamel|full) /g, " تشطيب كامل ")
     .replace(/ (?:ghorfa|ghorfet|ghurfa) (?:morabeya|morabbya|morabia|nanny) /g, " غرفه مربيه ")

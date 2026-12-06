@@ -73,11 +73,23 @@ test("resale mode locks strictly to resale and never mixes primary", async () =>
   expect(res.status).toBe(200);
   expect(res.body.intent).toBe("unit_search");
   expect(res.body.units.items.map((u) => u.code)).toEqual(["RSL-1"]);
+  expect(await require("../../services/credits").usedThisMonth(h.pool, h.AGENCY_A)).toBe(1);
 
   // Broker asking executive reports gets scoped/denied cleanly, never leaking agency totals.
   const denied = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "developer commissions", mode: "reports" });
   expect(denied.status).toBe(200);
   expect(denied.body.intent).toBe("clarify");
+});
+
+test("helper rejects unit searches with no unit clue and offers Arabic or English for Franco", async () => {
+  const hdr = await auth("broker");
+  for (const q of ["73", "needs action", "3ayez sha2a"]) {
+    const res = await api().post("/api/v1/assistant/query").set(hdr).send({ q, mode: "resale" });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ intent: "clarify", aiUsed: false });
+    expect(res.body.units).toBeUndefined();
+  }
+  expect(AI.calls).toEqual([]);
 });
 
 test("reports return canonical cards, team_lead scopes recommendedBrokers, and ViewGuard stays read-only", async () => {
@@ -163,8 +175,8 @@ test("owner Q&A answers windowed broker/team/agency activity, today viewings, fa
   expect(aAct.status).toBe(200);
   expect(aAct.body).toMatchObject({ intent: "crm_brief", aiUsed: false });
   const briefItem = (label) => aAct.body.cards[0].items.find((x) => x.label === label)?.value;
-  expect(briefItem("Viewings booked")).toBe(1);
-  expect(briefItem("Viewings done")).toBe(1);
+  expect(briefItem("Showings booked")).toBe(1);
+  expect(briefItem("Showings done")).toBe(1);
 
   // 4) "how many viewings we have today?" -> crm_viewings, same booked count as the brief
   const vw = await api().post("/api/v1/assistant/query").set(adminHdr).send({ q: "how many viewings we have today?", mode: "auto" });
@@ -216,8 +228,8 @@ test("brief for last week counts viewings booked then, even after they were done
   const res = await api().post("/api/v1/assistant/query").set(await auth("admin")).send({ q: "what did the agency do last week?", mode: "auto" });
   expect(res.body).toMatchObject({ intent: "crm_brief" });
   const item = (label) => res.body.cards[0].items.find((x) => x.label === label)?.value;
-  expect(item("Viewings booked")).toBe(2);
-  expect(item("Viewings done")).toBeGreaterThanOrEqual(1);
+  expect(item("Showings booked")).toBe(2);
+  expect(item("Showings done")).toBeGreaterThanOrEqual(1);
 });
 
 test("testRole NCH read-only view allows POST /api/v1/assistant/query", () => {
@@ -382,6 +394,11 @@ test("Wave 3 Task 2: two matching brokers return disambiguate card without guess
   const actRes = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "what did Sara do today", mode: "reports" });
   expect(actRes.status).toBe(200);
   expect(actRes.body.intent).toBe("disambiguate");
+  const chosen = await api().post("/api/v1/assistant/query").set(hdr).send({
+    q: "deals closed by Sara this month", mode: "reports", actionId: dealsRes.body.actionId, selection: `broker:${h.BROKERS.colleague.id}`
+  });
+  expect(chosen.body.intent).toBe("crm_deals");
+  expect(await require("../../services/credits").usedThisMonth(h.pool, h.AGENCY_A)).toBe(2);
 });
 
 test("Wave 3 Task 4: opened links without follow-up, strict approaching SLA vs disabled fallback, and brokers ranked by noNextStep", async () => {
@@ -501,6 +518,7 @@ test("review fixes: Arabic alef disambiguation replace, Solo stuck-brokers guard
   await h.query("UPDATE brokers SET preferred_lang = 'en' WHERE id = $1", [h.BROKERS.admin.id]);
   const openSearch = await api().post("/api/v1/assistant/query").set(admHdr).send({ q: "apartments in Tagamoa", mode: "resale" });
   expect(openSearch.status).toBe(200);
+  expect(openSearch.body).toMatchObject({ intent: "unit_search", nextContext: { job: "find_units" } });
   const bumpNoMax = await api().post("/api/v1/assistant/query").set(admHdr).send({
     q: "increase budget by 1m",
     mode: "resale",
@@ -525,9 +543,10 @@ test("every answer carries 1-3 suggestion chips; unknown and off-topic questions
   for (const q of ["what is the weather today", "who knows", "leads waiting over 1h", "3 bedroom apartment in New Cairo", "how many apartments", "slowest response time"]) {
     const res = await api().post("/api/v1/assistant/query").set(hdr).send({ q, mode: "auto" });
     expect(res.status).toBe(200);
-    expect(res.body.suggestions.length).toBeGreaterThanOrEqual(1);
-    expect(res.body.suggestions.length).toBeLessThanOrEqual(3);
-    for (const s of res.body.suggestions) expect(s).toMatchObject({ label: expect.any(String), q: expect.any(String) });
+    const options = res.body.choices || res.body.suggestions;
+    expect(options.length).toBeGreaterThanOrEqual(1);
+    expect(options.length).toBeLessThanOrEqual(3);
+    for (const s of options) expect(s).toMatchObject({ label: expect.any(String) });
   }
   const off = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "tell me a joke", mode: "auto" });
   expect(off.body).toMatchObject({ intent: "clarify", understood: { job: "off_topic" } });
@@ -592,7 +611,7 @@ test("chart gaps: compare from unitCodes, deltas, budget marker, broker avatar k
   const di = deals.body.cards.find((c) => c.kind === "metric_row").items[0];
   expect(di).toMatchObject({ delta: expect.any(Number), deltaGood: expect.any(Boolean) });
   const brief = await post({ q: "my activity today", mode: "reports" });
-  // "Viewings booked" has no delta on purpose: last window's bookings have since turned done/cancelled.
+  // "Showings booked" has no delta on purpose: last window's bookings have since turned done/cancelled.
   const briefItems = brief.body.cards.find((c) => c.kind === "metric_row").items;
   expect(briefItems.filter((i) => !/booked|محجوزة/.test(i.label)).every((i) => typeof i.delta === "number")).toBe(true);
   expect(briefItems.some((i) => /booked|محجوزة/.test(i.label))).toBe(true);
@@ -733,16 +752,227 @@ describe("clients who want X (crm_client_matches)", () => {
     expect(await names("which clients want an apartment in new cairo under 9 million")).toEqual(["Open", "Three Bed", "Two Bed Small"]);
   });
 
-  test("ambiguous wording asks which one, with exactly two prefixed chips; a client-wants wording stays a unit search", async () => {
+  test("ambiguous wording continues the same search; client-wants wording stays a unit search", async () => {
     const hdr = await auth("admin");
     const mixed = await ask(hdr, "clients apartment new cairo");
     expect(mixed.body).toMatchObject({ intent: "clarify", clarifyKind: "units_or_clients" });
-    expect(mixed.body.suggestions).toEqual([
-      { label: "Find units", q: "وحدات: clients apartment new cairo" },
-      { label: "Show clients", q: "ليدز: clients apartment new cairo" }
+    expect(mixed.body.choices).toEqual([
+      { label: "Find units", id: "unit:find" },
+      { label: "Show clients", id: "unit:clients" }
     ]);
-    expect((await ask(hdr, mixed.body.suggestions[0].q)).body.intent).toBe("unit_search");
-    expect((await ask(hdr, mixed.body.suggestions[1].q)).body.intent).toBe("crm_client_matches");
+    const select = (actionId, selection) => api().post("/api/v1/assistant/query").set(hdr).send({ q: "clients apartment new cairo", actionId, selection });
+    expect((await select(mixed.body.actionId, "unit:find")).body.intent).toBe("unit_search");
+    const second = await ask(hdr, "clients apartment new cairo");
+    expect((await select(second.body.actionId, "unit:clients")).body.intent).toBe("crm_client_matches");
     expect((await ask(hdr, "my client wants an apartment in new cairo")).body.intent).toBe("unit_search");
   });
+});
+
+test("a lead queue answer opens the list it counted, per broker too, and a dated answer keeps its dates", async () => {
+  await h.seedBroker("manager");
+  const old = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
+  for (const [who, phones] of [["broker", "01012340001"], ["colleague", "01012340002"], ["broker", "01012340003"]]) {
+    const b = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS[who].id]))[0];
+    const { lead } = await Leads.captureLead(h.pool, b, { phones, name: "Wait " + phones });
+    await h.query("UPDATE leads SET created_at = $2, last_contact_at = NULL, stage = 'new' WHERE id = $1", [lead.id, old]);
+  }
+  const hdr = await auth("manager");
+  const res = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "waiting over 1h", mode: "auto" });
+  const total = async (params) => {
+    const { label, ...filter } = params;
+    expect(label).toBeTruthy();
+    return (await api().get("/api/v1/leads").query(filter).set(hdr)).body.items.length;
+  };
+  expect(await total(res.body.links[0].params)).toBe(3);
+  const bars = res.body.cards.find((c) => c.kind === "bar_breakdown").rows;
+  for (const bar of bars) expect(await total(bar.link.params)).toBe(bar.count);
+  const dated = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "who is not updating leads?", mode: "auto" });
+  expect(dated.body.links[0].params).toEqual({ from: expect.any(String), to: expect.any(String) });
+});
+
+test("helper questions: every number equals the list its link opens, in Egyptian wording", async () => {
+  await h.seedBroker("manager");
+  const owner = { ...h.BROKERS.broker };
+  const me = (await h.query("SELECT * FROM brokers WHERE id = $1", [owner.id]))[0];
+  const { lead } = await Leads.captureLead(h.pool, me, { phones: "01012345001", name: "Sara" });
+  await h.query("UPDATE leads SET follow_up_status='open', follow_up_kind='call', next_follow_up_at=now() - interval '2 days' WHERE id=$1", [lead.id]);
+  const hdr = await auth("manager");
+  const ask = async (q) => (await api().post("/api/v1/assistant/query").set(hdr).send({ q, mode: "auto" })).body;
+  const listed = async (p) => {
+    // "none" is the unassigned bar.
+    const query = { tab: p.tab, queue: p.queue, broker: p.broker, ...(p.period ? { from: p.period.from, to: p.period.to } : {}) };
+    return (await api().get("/api/v1/leads").set(hdr).query(JSON.parse(JSON.stringify(query)))).body.total;
+  };
+  let seen = 0;
+  for (const q of ["الفانل عامل ايه", "حالة الليدز", "ليدز في مرحلة جديد", "فيه ليدز جديدة النهارده؟", "جالنا كام ليد الأسبوع ده", "متابعاتي المتأخرة", "المتأخر عندي ايه", "مين مهتم", "ورايا ايه النهارده", "how many new leads today"]) {
+    const answer = await ask(q);
+    expect([q, answer.intent]).toEqual([q, "crm_leads"]);
+    const numbers = [
+      ...answer.links.map((l) => ({ count: Number(l.label.split(" · ").pop()), params: l.params })),
+      ...answer.cards.flatMap((c) => c.rows.map((r) => ({ count: r.count, params: r.link.params })))
+    ];
+    for (const n of numbers) {
+      expect([q, n.count]).toEqual([q, await listed(n.params)]);
+      seen += n.count;
+    }
+  }
+  expect(seen).toBeGreaterThan(0);
+});
+
+test("viewings answers: next, mine and a person's open a calendar holding the same rows", async () => {
+  await h.seedBroker("manager");
+  const me = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]))[0];
+  await h.query("UPDATE brokers SET name = 'Ali Hassan' WHERE id = $1", [me.id]);
+  const { lead } = await Leads.captureLead(h.pool, me, { phones: "01012345002", name: "Sara" });
+  await h.query("UPDATE leads SET follow_up_status='open', follow_up_kind='viewing', next_follow_up_at=now() + interval '1 minute' WHERE id=$1", [lead.id]);
+  const hdr = await auth("manager");
+  for (const q of ["Ali عنده معاينة النهارده", "does Ali have a showing today", "المعاينة الجاية امتى", "كام معاينة النهارده"]) {
+    const body = (await api().post("/api/v1/assistant/query").set(hdr).send({ q, mode: "auto" })).body;
+    expect([q, body.intent]).toEqual([q, "crm_viewings"]);
+    const link = body.links.find((l) => l.screen === "Calendar");
+    const list = (await api().get("/api/v1/viewings").set(hdr).query(JSON.parse(JSON.stringify({ all: "1", from: link.params.from, to: link.params.to, broker: link.params.broker })))).body.items;
+    expect([q, list.map((v) => v.leadName)]).toEqual([q, ["Sara"]]);
+  }
+});
+
+test("helper billing: out-of-credits agency fails closed on deterministic query", async () => {
+  await h.pool.query("UPDATE agencies SET plan = 'free', trial_ends_at = NULL, paid_until = NULL, pilot = false WHERE id = $1", [h.AGENCY_A]);
+  await h.pool.query(
+    `INSERT INTO helper_actions (agency_id, broker_id, action_id, request_hash, channel, credits_amount, billing_status, expires_at, created_at, captured_at)
+     VALUES ($1, $2, 'pre-used', 'h', 'text', 80, 'captured', NOW(), NOW(), NOW())`,
+    [h.AGENCY_A, h.BROKERS.broker.id]
+  );
+  const hdr = await auth("broker");
+  const res = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "الفانل عامل إيه؟", mode: "auto", actionId: "act-zero-1" });
+  expect(res.status).toBe(402);
+  expect(res.body.error).toBe("insufficient_credits");
+});
+
+test("helper billing: replay with same actionId returns saved response at 0 extra credits", async () => {
+  const hdr = await auth("broker");
+  const Credits = require("../../services/credits");
+  const first = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "الفانل عامل إيه؟", mode: "auto", actionId: "act-replay-1" });
+  expect(first.status).toBe(200);
+  expect(first.body.actionId).toBe("act-replay-1");
+  expect(await Credits.usedThisMonth(h.pool, h.AGENCY_A)).toBe(1);
+
+  const second = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "الفانل عامل إيه؟", mode: "auto", actionId: "act-replay-1" });
+  expect(second.status).toBe(200);
+  expect(second.body.headline).toBe(first.body.headline);
+  expect(await Credits.usedThisMonth(h.pool, h.AGENCY_A)).toBe(1);
+});
+
+test("helper billing: /search/voice with actionId reserves 3 credits once and marks transcription free", async () => {
+  const hdr = await auth("broker");
+  const Credits = require("../../services/credits");
+  AI.respond(() => "الفانل عامل إيه؟");
+  const v = await api().post("/api/v1/search/voice").set(hdr).field("actionId", "act-voice-1").attach("voice", Buffer.from("RIFF"), { filename: "q.m4a", contentType: "audio/m4a" });
+  expect(v.status).toBe(200);
+  expect(v.body.actionId).toBe("act-voice-1");
+  expect(v.body.voiceToken).toBeUndefined();
+
+  const q = await api().post("/api/v1/assistant/query").set(hdr).send({ q: v.body.q, channel: "voice", actionId: "act-voice-1", mode: "auto" });
+  expect(q.status).toBe(200);
+  expect(await Credits.usedThisMonth(h.pool, h.AGENCY_A)).toBe(3);
+});
+
+test("cancelling a transcribed recording releases the unspent voice reservation", async () => {
+  const hdr = await auth("broker");
+  const credits = require("../../services/credits");
+  AI.respond(() => "الفانل عامل إيه؟");
+  const actionId = "act-voice-cancel";
+  const voice = await api().post("/api/v1/search/voice").set(hdr).field("actionId", actionId)
+    .attach("voice", Buffer.from("RIFF"), { filename: "q.m4a", contentType: "audio/m4a" });
+  expect(voice.status).toBe(200);
+  expect(await credits.usedThisMonth(h.pool, h.AGENCY_A, { includeReserved: true })).toBe(3);
+  const cancelled = await api().post("/api/v1/assistant/cancel").set(hdr).send({ actionId });
+  expect(cancelled.body.ok).toBe(true);
+  expect(await credits.usedThisMonth(h.pool, h.AGENCY_A, { includeReserved: true })).toBe(0);
+});
+
+test("a named command selects and confirms once on its original charge", async () => {
+  const hdr = await auth("admin");
+  const actor = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.admin.id]))[0];
+  const first = (await Leads.captureLead(h.pool, actor, { phones: "01088771110", name: "أحمد حسن" })).lead;
+  const second = (await Leads.captureLead(h.pool, actor, { phones: "01088771111", name: "أحمد حسن" })).lead;
+  const credits = require("../../services/credits");
+  const body = { q: "انقل أحمد حسن للتفاوض", actionId: "helper-named-move" };
+  const query = (payload) => api().post("/api/v1/assistant/query").set(hdr).send(payload);
+  const choices = await query(body);
+  expect(choices.status).toBe(200);
+  expect(choices.body.choices.map((choice) => choice.id).sort()).toEqual([first.id, second.id].sort());
+  expect(await credits.usedThisMonth(h.pool, h.AGENCY_A)).toBe(1);
+  const rejected = await query({ ...body, selection: "invalid" });
+  expect(rejected.status).toBe(422);
+  const preview = await query({ ...body, selection: first.id });
+  expect(preview.body.preview).toEqual({ kind: "lead_update" });
+  expect(preview.body.confirmPayload).toBeUndefined();
+  const confirm = () => api().post("/api/v1/assistant/confirm").set(hdr).send({ actionId: body.actionId });
+  expect((await confirm()).body.ok).toBe(true);
+  expect((await confirm()).body.replay).toBe(true);
+  expect((await h.query("SELECT stage FROM leads WHERE id = $1", [first.id]))[0].stage).toBe("negotiation");
+  expect((await h.query("SELECT stage FROM leads WHERE id = $1", [second.id]))[0].stage).toBe("new");
+  expect(await credits.usedThisMonth(h.pool, h.AGENCY_A)).toBe(1);
+});
+
+test("a client lookup folds Arabic spelling and opens the selected card without listing phones", async () => {
+  const hdr = await auth("admin");
+  const actor = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.admin.id]))[0];
+  const first = (await Leads.captureLead(h.pool, actor, { phones: "01088771410", name: "أحمد حسن" })).lead;
+  await Leads.captureLead(h.pool, actor, { phones: "01088771411", name: "أحمد حسن" });
+  const q = { q: "افتح ملف احمد حسن", actionId: "helper-client-lookup" };
+  const query = (body) => api().post("/api/v1/assistant/query").set(hdr).send(body);
+  const list = await query(q);
+  expect(list.body.choices).toHaveLength(2);
+  expect(JSON.stringify(list.body)).not.toMatch(/10?8877141[01]/);
+  const answer = await query({ ...q, selection: first.id });
+  expect(answer.body.links[0]).toMatchObject({ screen: "Lead", params: { ref: expect.stringMatching(/^L-/) } });
+  expect(await require("../../services/credits").usedThisMonth(h.pool, h.AGENCY_A)).toBe(1);
+});
+
+test("fallback receives only approved words and selecting a question reuses the charge", async () => {
+  const hdr = await auth("broker");
+  const credits = require("../../services/credits");
+  AI.respond(() => "day");
+  const body = { q: "lead basket أحمد سامي 01011223344", actionId: "helper-fallback" };
+  const query = (payload) => api().post("/api/v1/assistant/query").set(hdr).send(payload);
+  const result = await query(body);
+  expect(result.body.choices[0].id).toBe("question:day");
+  const sent = JSON.stringify(AI.calls);
+  expect(sent).not.toMatch(/أحمد|سامي|01011223344|basket/);
+  const picked = await query({ ...body, selection: "question:day" });
+  expect(picked.body).toMatchObject({ intent: "crm_leads", aiUsed: false });
+  expect(await credits.usedThisMonth(h.pool, h.AGENCY_A)).toBe(1);
+  AI.respond(() => new Error("provider unavailable"));
+  const failed = await query({ ...body, actionId: "helper-fallback-off" });
+  expect(failed.body.choices).toHaveLength(3);
+  expect(failed.body.aiUsed).toBe(false);
+});
+
+test("ambiguous new leads offers a stage and arrivals on the same charge", async () => {
+  const hdr = await auth("broker");
+  const q = { q: "كام ليد جديد؟", actionId: "helper-new-choice" };
+  const query = (payload) => api().post("/api/v1/assistant/query").set(hdr).send(payload);
+  const result = await query(q);
+  expect(result.body.choices.map((choice) => choice.id)).toEqual(["question:new_stage", "question:new_today", "question:new_week"]);
+  const answer = await query({ ...q, selection: "question:new_stage" });
+  expect(answer.body.links[0].params.tab).toBe("new");
+  expect(await require("../../services/credits").usedThisMonth(h.pool, h.AGENCY_A)).toBe(1);
+});
+
+test("confirmation recovers if the lead changed before the response status could be saved", async () => {
+  const hdr = await auth("admin");
+  const actor = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.admin.id]))[0];
+  const { lead } = await Leads.captureLead(h.pool, actor, { phones: "01088771172", name: "أحمد حسام" });
+  const actionId = "helper-confirm-crash";
+  const preview = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "انقل أحمد حسام للتفاوض", actionId });
+  expect(preview.body.preview).toEqual({ kind: "lead_update" });
+  const appliedBeforeCrash = await Leads.applyUpdate(h.pool, actor, lead.id, { stage: "negotiation", version: lead.version, requestId: actionId });
+  expect(appliedBeforeCrash.ok).toBe(true);
+  await h.query("UPDATE helper_actions SET confirm_status = 'confirming', confirm_payload = confirm_payload || $2::jsonb WHERE action_id = $1",
+    [actionId, JSON.stringify({ claimedAt: new Date(Date.now() - 31000).toISOString() })]);
+  const recovered = await api().post("/api/v1/assistant/confirm").set(hdr).send({ actionId });
+  expect(recovered.body.ok).toBe(true);
+  expect((await h.query("SELECT id FROM lead_events WHERE lead_id = $1 AND data->>'request_id' = $2", [lead.id, actionId]))).toHaveLength(1);
+  expect(await require("../../services/credits").usedThisMonth(h.pool, h.AGENCY_A)).toBe(1);
 });

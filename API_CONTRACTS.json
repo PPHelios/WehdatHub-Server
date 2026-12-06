@@ -83,7 +83,8 @@
       "barSummary": ["title", "rows", "en"]
     },
     "domain/assistantFeedback.js": {
-      "scrubQuestion": ["text"]
+      "scrubQuestion": ["text"],
+      "maskContacts": ["text"]
     },
     "domain/assistantRouter.js": {
       "MODES": "Array",
@@ -693,7 +694,7 @@
       "emptyFilters": [],
       "normalizeCode": ["code"],
       "normalizeAiSearch": ["raw"],
-      "fallbackParse": ["text"],
+      "fallbackParse": ["text", "params"],
       "setAliases": ["list"],
       "hasAnyFilter": ["parsed"],
       "classifyIntent": ["parsed"],
@@ -805,6 +806,11 @@
       "appendTo": ["where", "args", "list"],
       "OLD_AFTER_DAYS": "Number"
     },
+    "domain/helperQuestions.js": {
+      "read": ["text"],
+      "readWithSpelling": ["text"],
+      "safeSignals": ["text"]
+    },
     "domain/urgency.js": {
       "URGENCY": "Object",
       "roleGroup": ["role"],
@@ -835,7 +841,8 @@
       "classifyError": ["err"],
       "getGenAI": [],
       "generateWithCascade": ["params"],
-      "transcribeAudio": ["audioBuffer", "mimeType", "ctx"]
+      "transcribeAudio": ["audioBuffer", "mimeType", "ctx"],
+      "HELPER_AI_DEADLINE_MS": "Number"
     },
     "lib/aiBlock.js": {
       "BLOCKS": "Array",
@@ -1473,7 +1480,7 @@
       "normalizeParsed": ["raw"],
       "hasAnyFilter": ["parsed"],
       "buildSearchQuery": ["agencyId", "parsed", "opts"],
-      "fallbackParse": ["text"],
+      "fallbackParse": ["text", "params"],
       "formatInterpretation": ["parsed", "lang"],
       "estimateCostUsd": ["usage", "model"],
       "parseSearchRequest": ["aiShim", "params"],
@@ -1795,10 +1802,20 @@
       "recordSearch": ["pool", "broker", "text", "params"],
       "chargeSearch": ["pool", "broker", "text", "params"]
     },
+    "services/helperCommands.js": {
+      "KINDS": "Array",
+      "readHelper": ["text", "now"],
+      "preview": ["pool", "actor", "text", "params"],
+      "execute": ["pool", "actor", "cp", "actionId"],
+      "clockOf": ["text"],
+      "picksOf": ["selection"]
+    },
     "services/leadCommand.js": {
       "read": ["pool", "AI", "broker", "params"],
       "chargeApply": ["pool", "broker", "params"],
-      "candidatesFor": ["pool", "broker", "text", "name"]
+      "candidatesFor": ["pool", "broker", "text", "name", "params"],
+      "fixedPreview": ["pool", "actor", "text", "params"],
+      "readCommand": ["text"]
     },
     "services/aiSwitches.js": {
       "TABS": "Array",
@@ -1932,6 +1949,7 @@
       "effectivePlan": ["agency", "now"],
       "allowance": ["db", "agencyId", "params"],
       "checkAllowance": ["db", "agencyId", "params"],
+      "reserveAgencyCredits": ["pool", "params"],
       "seatAvailable": ["db", "agencyId", "params"],
       "planLimits": [],
       "unitCapacity": ["db", "agencyId", "params"],
@@ -2361,6 +2379,10 @@
       "report": ["pool", "actor", "params"],
       "saveSpend": ["pool", "actor", "params"]
     },
+    "services/helperAnswers.js": {
+      "answer": ["pool", "actor", "asked", "params"],
+      "byBroker": ["pool", "actor", "filter", "params"]
+    },
     "services/homePerformance.js": {
       "leadStages": ["pool", "actor", "params"],
       "advisoryTarget": ["pool", "actor", "scope", "now"],
@@ -2398,6 +2420,8 @@
       "flagCount": ["pool", "actor"],
       "openRequestsOn": ["pool", "actor", "leadId"],
       "markContacted": ["pool", "actor", "key", "params"],
+      "loadLead": ["db", "agencyId", "key", "params"],
+      "applyChange": ["client", "actor", "lead", "kind", "c", "now"],
       "setFollowUp": ["pool", "actor", "key", "params"],
       "completeFollowUp": ["pool", "actor", "key", "params"],
       "postponeFollowUp": ["pool", "actor", "key", "params"],
@@ -2980,6 +3004,8 @@
       "rights": ["pool", "broker"]
     },
     "services/viewings.js": {
+      "scheduled": ["pool", "actor", "range", "params"],
+      "viewingScope": ["actor", "params"],
       "OPEN": "Array",
       "listForBroker": ["pool", "broker", "params"],
       "whenLabel": ["at", "lang"],
@@ -2987,6 +3013,7 @@
       "clientMessage": ["params"],
       "latestFor": ["db", "agencyId", "leadId"],
       "schedule": ["pool", "actor", "leadKey", "params"],
+      "cancel": ["pool", "actor", "viewingId", "params"],
       "byToken": ["db", "token"],
       "isLive": ["v", "now"],
       "respond": ["pool", "token", "params"],
@@ -3542,6 +3569,20 @@
     },
     "web/views/empty.js": {
       "emptyState": ["params"]
+    },
+    "services/helperActions.js": {
+      "hashRequest": ["params"],
+      "begin": ["pool", "actor", "params"],
+      "capture": ["pool", "actor", "params"],
+      "release": ["pool", "params"],
+      "hold": ["pool", "actor", "params"],
+      "captureHold": ["pool", "holdId", "params"],
+      "releaseHold": ["pool", "holdId"],
+      "expireAbandoned": ["pool", "params"],
+      "confirm": ["pool", "actor", "params"],
+      "cancel": ["pool", "actor", "params"],
+      "DEFAULT_RESERVE_TTL_MS": "Number",
+      "DEFAULT_REPLAY_TTL_MS": "Number"
     }
   },
   "invariant_variable_names": {

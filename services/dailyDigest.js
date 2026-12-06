@@ -142,7 +142,7 @@ function briefMessage(broker, data) {
     return [head, ...rows.slice(0, LINES).map(line), more(broker, rows.length - LINES)].filter(Boolean);
   };
   const parts = [
-    section(L(broker, `🏠 معاينات النهارده (${data.viewings.length})`, `🏠 Viewings today (${data.viewings.length})`), data.viewings, (l) => `• ${time(l.next_follow_up_at, broker)} · ${who(l)}${l.unit_code ? ` · ${l.unit_code}` : ""}`),
+    section(L(broker, `🏠 معاينات النهارده (${data.viewings.length})`, `🏠 Showings today (${data.viewings.length})`), data.viewings, (l) => `• ${time(l.next_follow_up_at, broker)} · ${who(l)}${l.unit_code ? ` · ${l.unit_code}` : ""}`),
     section(L(broker, `📞 مكالمات النهارده (${data.calls.length})`, `📞 Calls today (${data.calls.length})`), data.calls, (l) => `• ${time(l.next_follow_up_at, broker)} · ${who(l)}`),
     section(L(broker, `⚠️ متأخرة (${data.overdue.length})`, `⚠️ Overdue (${data.overdue.length})`), data.overdue, (l) => `• ${who(l)}`),
     section(L(broker, `✨ وحدات جديدة مناسبة لليدز بتوعك`, `✨ New matches for your clients`), data.matches, (m) => `• ${who(m)}: ${m.n} ${L(broker, m.n === 1 ? "وحدة" : "وحدات", m.n === 1 ? "unit" : "units")}`),

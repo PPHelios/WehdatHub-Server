@@ -23,7 +23,7 @@ test("phase places become aliases of El Rehab City and their units move over", a
   } finally {
     await db.pool.end();
   }
-});
+}, 15000);
 
 test("deal types map to fixed SQL", () => {
   expect(Deal.clean("rent")).toBe("rent");

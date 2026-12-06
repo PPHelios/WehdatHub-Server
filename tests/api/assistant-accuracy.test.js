@@ -307,7 +307,7 @@ test("3. Roles: each role sees only its scope, and a broker never sees another b
 });
 
 test("4. Determinism: the same question gives the same body twice, and again after the in-memory caches are cleared", async () => {
-  const volatile = new Set(["at", "ts", "generatedAt", "requestId"]);
+  const volatile = new Set(["at", "ts", "generatedAt", "requestId", "actionId", "correlationId"]);
   const strip = (v) => (Array.isArray(v) ? v.map(strip) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([k]) => !volatile.has(k)).map(([k, x]) => [k, strip(x)])) : v);
   const questions = [...QUEUES.flatMap((x) => [x.q, x.ar].filter(Boolean)), "deals this month", "deals last month", "resale deals this month", "agency brief",
     "how many leads came from facebook this month", "lost reasons", "leases ending soon", "who is not updating leads?", "deals closed by Broker One this month"];

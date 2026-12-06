@@ -22,11 +22,11 @@ const WHY = {
   approvals: ["{n} طلب كشف تفاصيل مالك مستني موافقتك", "{n} owner-details access request(s) awaiting approval"],
   "owner-names": ["{n} طلب تغيير اسم مالك مستني موافقة", "{n} owner name change(s) awaiting approval"],
   commissions: ["{n} عمولة مطور مستحقة أو محتاجة متابعة", "{n} developer commission(s) needing follow-up"],
-  "next-viewing": ["معاينة جاية قريب", "A viewing is coming up"],
+  "next-viewing": ["معاينة جاية قريب", "A showing is coming up"],
   calls: ["{n} مكالمة مجدولة مطلوبة النهارده", "{n} scheduled call(s) due today"],
   "new-leads": ["{n} ليد جديد لسه ماتسجلش أول تواصل", "{n} new lead(s) with no first contact logged"],
   "leases-soon": ["{n} عقد إيجار قرب ينتهي", "{n} lease(s) ending soon"],
-  "tomorrow-viewings": ["{n} معاينة مجدولة بكرة", "{n} viewing(s) scheduled tomorrow"],
+  "tomorrow-viewings": ["{n} معاينة مجدولة بكرة", "{n} showing(s) scheduled tomorrow"],
   "overdue-units": ["{n} وحدة ماتأكدتش بقالها 21 يوم", "{n} unit(s) unconfirmed for 21+ days"],
   "stuck-leads": ["{n} ليد ماتحركش مرحلته من أكتر من 14 يوم", "{n} lead(s) with no stage move for 14+ days"],
   "shared-unassigned": ["{n} ليد من غير بروكر تقدر تاخده", "{n} unassigned lead(s) you can take"]
@@ -89,9 +89,9 @@ function buildPriorities({
 /** The manager's own items (`mine`): their overdue follow-ups, calls due today, next viewing and uncontacted new leads. */
 function mineItems({ overdue = 0, calls = 0, newLeads = 0, nextViewing = null, lang = "ar" } = {}) {
   return [
-    item("overdue", URGENCY.HIGH, overdue, { kind: "leads_tab", tab: "overdue" }),
+    item("overdue", URGENCY.HIGH, overdue, { kind: "leads_tab", tab: "overdue_calls" }),
     viewingItem(nextViewing),
-    item("calls", URGENCY.MEDIUM, calls, { kind: "leads_tab", tab: "due_today" }),
+    item("calls", URGENCY.MEDIUM, calls, { kind: "leads_tab", tab: "calls_today" }),
     item("new-leads", URGENCY.MEDIUM, newLeads, { kind: "queue", queue: "uncontacted" })
   // mine: the list a card opens is filtered to the viewer's own leads (a manager's tabs and queues are agency-wide).
   ].filter(Boolean).map((p) => ({ ...p, action: p.action && { ...p.action, mine: true }, why: why(p.id, p.count, lang) }));
@@ -113,17 +113,17 @@ function rank({
     const intakeCount = Number(intake?.disconnected || 0) + Number(intake?.failed || 0);
     const commissionsCount = Number(commissions?.overdue || 0) + Number(commissions?.registrations || 0);
     return [
-      item("overdue", URGENCY.HIGH, overdueCount, { kind: "leads_tab", tab: "overdue" }),
+      item("overdue", URGENCY.HIGH, overdueCount, { kind: "leads_tab", tab: "overdue_calls" }),
       waitingCount > 0
         ? item("waiting-over-1h", URGENCY.HIGH, waitingCount, { kind: "queue", queue: "waiting-over-1h" })
         : item("uncontacted-old", URGENCY.HIGH, uncontactedOldCount, { kind: "queue", queue: "delayed-first-contact" }),
       viewingEntry,
-      item("calls", URGENCY.MEDIUM, calls, { kind: "leads_tab", tab: "due_today" }),
+      item("calls", URGENCY.MEDIUM, calls, { kind: "leads_tab", tab: "calls_today" }),
       item("new-leads", URGENCY.MEDIUM, newUnder1h, { kind: "queue", queue: "new-under-1h" }),
-      item("stuck-leads", URGENCY.MEDIUM, stuckLeads, { kind: "leads_tab", tab: "all" }),
+      item("stuck-leads", URGENCY.MEDIUM, stuckLeads, { kind: "queue", queue: "stuck", mine: true }),
       item("intake", URGENCY.HIGH, intakeCount, { kind: "screen", screen: "Sources" }, { disconnected: Number(intake?.disconnected || 0), failed: Number(intake?.failed || 0) }),
       item("commissions", URGENCY.MEDIUM, commissionsCount, { kind: "screen", screen: "Commissions" }, { overdue: Number(commissions?.overdue || 0), registrations: Number(commissions?.registrations || 0) }),
-      item("leases-soon", URGENCY.LOW, leasesSoon, { kind: "screen", screen: "Leases" }),
+      item("leases-soon", URGENCY.LOW, leasesSoon, { kind: "screen", screen: "Leases", soon: true }),
       item("tomorrow-viewings", URGENCY.LOW, tomorrowViewings, { kind: "queue", queue: "viewings-tomorrow" })
     ].filter(Boolean);
   }
@@ -142,7 +142,7 @@ function rank({
       item("approvals", URGENCY.MEDIUM, approvals?.access, { kind: "screen", screen: "Requests" }),
       item("owner-names", URGENCY.MEDIUM, approvals?.names, { kind: "screen", screen: "Owners" }),
       item("commissions", URGENCY.MEDIUM, commissionsCount, { kind: "screen", screen: "Commissions" }, { overdue: Number(commissions?.overdue || 0), registrations: Number(commissions?.registrations || 0) }),
-      item("leases-soon", URGENCY.LOW, leasesSoon, { kind: "screen", screen: "Leases" }),
+      item("leases-soon", URGENCY.LOW, leasesSoon, { kind: "screen", screen: "Leases", soon: true }),
       item("tomorrow-viewings", URGENCY.LOW, tomorrowViewings, { kind: "queue", queue: "viewings-tomorrow" })
     ].filter(Boolean);
   }
@@ -160,21 +160,21 @@ function rank({
       firstContactRow,
       item("overdue", URGENCY.HIGH, overdueCount, { kind: "leads_tab", tab: "overdue" }),
       freshRow,
-      item("stuck-leads", URGENCY.MEDIUM, stuckLeads, { kind: "leads_tab", tab: "all" }),
+      item("stuck-leads", URGENCY.MEDIUM, stuckLeads, { kind: "queue", queue: "stuck", team: "members" }),
       item("tomorrow-viewings", URGENCY.LOW, tomorrowViewings, { kind: "queue", queue: "viewings-tomorrow" })
     ].filter(Boolean);
   }
 
   // broker
   return [
-    item("overdue", URGENCY.HIGH, overdueCount, { kind: "leads_tab", tab: "overdue" }),
+    item("overdue", URGENCY.HIGH, overdueCount, { kind: "leads_tab", tab: "overdue_calls" }),
     firstContactRow,
     viewingEntry,
-    item("calls", URGENCY.MEDIUM, calls, { kind: "leads_tab", tab: "due_today" }),
+    item("calls", URGENCY.MEDIUM, calls, { kind: "leads_tab", tab: "calls_today" }),
     freshRow,
     // Unassigned leads the agency lets brokers take (POST /leads/:ref/claim).
     item("shared-unassigned", URGENCY.MEDIUM, sharedUnassigned, { kind: "queue", queue: "unassigned" }),
-    item("stuck-leads", URGENCY.MEDIUM, stuckLeads, { kind: "leads_tab", tab: "all" }),
+    item("stuck-leads", URGENCY.MEDIUM, stuckLeads, { kind: "queue", queue: "stuck", mine: true }),
     item("tomorrow-viewings", URGENCY.LOW, tomorrowViewings, { kind: "queue", queue: "viewings-tomorrow" })
   ].filter(Boolean);
 }

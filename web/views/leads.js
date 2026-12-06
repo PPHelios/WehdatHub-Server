@@ -123,7 +123,7 @@ function leadHeader(lead, lang) {
   <p class="tags"><span class="chip new">${Stages.stageLabel(lead.stage, lang)}</span>${lead.hot_at ? html`<span class="chip hot">${L(lang, "مهتم جداً", "Very interested")}</span>` : ""}<span class="muted">${Stages.kindLabel(lead.kind, lang)}${lead.stage === "lost" && lead.lost_reason ? ` (${lead.lost_reason})` : ""}${lead.source ? ` · ${Stages.sourceLabel(lead.source, lang)}` : ""}</span></p>
   <ul class="tags">${(lead.phones || []).map((p) => html`<li><a href="${Phone.telUrl(p)}" dir="ltr">${Phone.displayPhone(p)}</a></li>`)}</ul>
   <p class="${lead.follow_up_status === "open" && new Date(lead.next_follow_up_at) < new Date() ? "bad-text" : ""}">${lead.follow_up_status === "open"
-    ? `⏰ ${lead.follow_up_kind === "viewing" ? L(lang, "معاينة", "Viewing") : L(lang, "متابعة", "Follow-up")}: ${when(lead.next_follow_up_at, lang)}${lead.follow_up_note ? ` · ${lead.follow_up_note}` : ""}`
+    ? `⏰ ${lead.follow_up_kind === "viewing" ? L(lang, "معاينة", "Showing") : L(lang, "متابعة", "Follow-up")}: ${when(lead.next_follow_up_at, lang)}${lead.follow_up_note ? ` · ${lead.follow_up_note}` : ""}`
     : Stages.isClosed(lead.stage) ? "" : L(lang, "⏰ مفيش خطوة جاية", "⏰ No next step")}</p>
   <p class="muted small">${lead.assignee_name || L(lang, "مش متسلم لحد", "Unassigned")} · ${Stages.basisLabel(lead.lawful_basis, lang)}${lead.creator_name ? ` · ${L(lang, `أضافه: ${lead.creator_name}`, `Added by: ${lead.creator_name}`)}` : ""}</p>
   ${lead.notes ? html`<p class="pre">📝 ${lead.notes}</p>` : ""}

@@ -30,7 +30,7 @@ const { logOperation } = require("../../lib/db");
 const Session = require("../session");
 const { uploads, VOICE } = require("../uploads");
 const ErrorText = require("../../lib/errorText");
-const { html, phoneLtr, phoneOrText } = require("../html");
+const { html, raw, phoneLtr, phoneOrText } = require("../html");
 const { icon } = require("../icons");
 const UnitPrivacy = require("../../services/unitPrivacy");
 const Portfolio = require("../../services/privatePortfolio");
@@ -68,7 +68,7 @@ const VIEWING_STATUS = {
   proposed: ["⏳ اتبعتت للعميل، مستنية تأكيده", "⏳ Sent to the client, waiting for confirmation"],
   confirmed: ["✅ الليد أكّد", "✅ The client confirmed"],
   reschedule: ["🔁 الليد عايز ميعاد تاني", "🔁 The client asks for another time"],
-  cancelled: ["اتلغت (اتعمل ميعاد أحدث)", "Replaced by a newer viewing"]
+  cancelled: ["اتلغت (اتعمل ميعاد أحدث)", "Replaced by a newer showing"]
 };
 
 /** The lead's viewing: its status and the client's answer, calendar links, and the form that sends a (new) one. */
@@ -77,7 +77,7 @@ function viewingSection({ lead, viewing: v, unit, path, hidden, lang, pickedAt =
   const entry = open ? Viewings.calendarEntry(v, { lang, forBroker: true, leadLabel: `${Card.refLabel(lead.ref)} · ${Card.displayName(lead, lang)}` }) : null;
   const at = pickedAt ? new Date(pickedAt) : open && v.status === "reschedule" && v.client_proposed_at ? v.client_proposed_at : open ? v.starts_at : lead.follow_up_kind === "viewing" && lead.follow_up_status === "open" ? lead.next_follow_up_at : null;
   const msgLang = clientLangOf(lead, lang);
-  return html`<section class="card stack" id="viewing"><h2>🏠 ${L(lang, "المعاينة", "Viewing")}</h2>
+  return html`<section class="card stack" id="viewing"><h2>🏠 ${L(lang, "المعاينة", "Showing")}</h2>
   ${v
     ? html`<div data-viewing-status="${v.status}">
     <p><strong>${Viewings.whenLabel(v.starts_at, lang)}</strong>${v.place ? ` · 📍 ${v.place}` : ""}${v.code ? ` · ${v.code}` : ""}</p>
@@ -179,7 +179,7 @@ function register(web, { pool, page, assets = null }) {
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(row);
     }
-    const title = L(lang, "التقويم والمعاينات", "Calendar & viewings");
+    const title = L(lang, "التقويم والمعاينات", "Calendar & showings");
     const status = {
       proposed: L(lang, "مستني التأكيد", "Awaiting confirmation"),
       confirmed: L(lang, "اتأكدت", "Confirmed"),
@@ -189,7 +189,7 @@ function register(web, { pool, page, assets = null }) {
       title, nav: "leads",
       body: html`<h1>${title}</h1>
 <nav class="seg" aria-label="${title}"><a href="/app/calendar"${!tomorrow ? html` aria-current="page"` : ""}>${L(lang, "المعاينات الجاية", "Upcoming")}</a><a href="/app/calendar?tomorrow=1"${tomorrow ? html` aria-current="page"` : ""}>${L(lang, "بكرة", "Tomorrow")}</a></nav>
-${groups.size ? [...groups].map(([label, entries]) => html`<section class="card"><h2>${label}</h2><ul class="rows">${entries.map((row) => html`<li><a class="listrow" href="${V.leadPath(row)}"><b class="calendar-time">${time.format(new Date(row.starts_at))}</b><span>${row.name || Card.refLabel(row.ref)} <span class="muted" dir="ltr">${row.name ? Card.refLabel(row.ref) : ""}</span>${row.place || row.code ? html`<span class="muted calendar-place">${[row.place, row.code].filter(Boolean).join(" · ")}</span>` : ""}</span><span class="chip">${status[row.status]}</span></a></li>`)}</ul></section>`) : html`<p class="card empty">${L(lang, "مفيش معاينات في الفترة دي.", "No viewings in this period.")}</p>`}`
+${groups.size ? [...groups].map(([label, entries]) => html`<section class="card"><h2>${label}</h2><ul class="rows">${entries.map((row) => html`<li><a class="listrow" href="${V.leadPath(row)}"><b class="calendar-time">${time.format(new Date(row.starts_at))}</b><span>${row.name || Card.refLabel(row.ref)} <span class="muted" dir="ltr">${row.name ? Card.refLabel(row.ref) : ""}</span>${row.place || row.code ? html`<span class="muted calendar-place">${[row.place, row.code].filter(Boolean).join(" · ")}</span>` : ""}</span><span class="chip">${status[row.status]}</span></a></li>`)}</ul></section>`) : html`<p class="card empty">${L(lang, "مفيش معاينات في الفترة دي.", "No showings in this period.")}</p>`}`
     });
   });
 
@@ -204,23 +204,25 @@ ${groups.size ? [...groups].map(([label, entries]) => html`<section class="card"
     const cols = await Promise.all(Stages.STAGES.map(async (s) => [s, await Leads.listLeads(pool, broker, { stage: s, brokerId, limit: Stages.isClosed(s) ? 10 : 40, offset: 0 })]));
     const brokers = manager ? await activeBrokers(pool, broker.agency_id) : [];
     const moved = /^L-\d{4,6}$/.test(String(req.query.moved || "")) ? req.query.moved : null;
-    const card = (l) => html`<li class="bcard" data-lead="${Card.refLabel(l.ref)}" draggable="true">
+    // The card just moved keeps one view-transition name, so the browser glides it into its new column.
+    const card = (l) => html`<li class="bcard" data-lead="${Card.refLabel(l.ref)}" draggable="true"${Card.refLabel(l.ref) === moved ? raw(' style="view-transition-name:moved-card"') : ""}>
       <a href="${V.leadPath(l)}"><strong>${phoneOrText(Card.displayName(l, lang))}</strong> <span class="muted small" dir="ltr">${Card.refLabel(l.ref)}</span></a>
       <span class="muted small">${l.follow_up_status === "open" ? `⏰ ${V.when(l.next_follow_up_at, lang)}` : L(lang, "مفيش خطوة جاية", "No next step")}${manager ? ` · ${l.assignee_name || L(lang, "مش متسلم", "Unassigned")}` : ""}</span>
-      <form method="post" action="${V.leadPath(l, "/stage")}" class="bmove"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="version" value="${l.version}"><input type="hidden" name="back" value="board">
-        <select name="stage" aria-label="${L(lang, `انقل ${Card.refLabel(l.ref)} لمرحلة`, `Move ${Card.refLabel(l.ref)} to stage`)}">${open.concat("won").map((s) => html`<option value="${s}"${s === l.stage ? html` selected` : ""}>${Stages.stageLabel(s, lang)}</option>`)}</select><button type="submit" class="secondary small">${L(lang, "انقل", "Move")}</button></form>
+      <details class="bmove-wrap"><summary>${L(lang, "المرحلة", "Stage")}</summary>
+      <form method="post" action="${V.leadPath(l, "/stage")}" class="bmove" hx-post="${V.leadPath(l, "/stage")}" hx-target="#board" hx-select="#board" hx-swap="outerHTML transition:true"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="version" value="${l.version}"><input type="hidden" name="back" value="board">
+        <select name="stage" aria-label="${L(lang, `انقل ${Card.refLabel(l.ref)} لمرحلة`, `Move ${Card.refLabel(l.ref)} to stage`)}">${open.concat("won").map((s) => html`<option value="${s}"${s === l.stage ? html` selected` : ""}>${Stages.stageLabel(s, lang)}</option>`)}</select><button type="submit" class="secondary small">${L(lang, "انقل", "Move")}</button></form></details>
     </li>`;
     return page(req, res, {
       title: L(lang, "لوحة الليدز", "Lead board"),
       nav: "leads",
       body: html`<div class="row between"><h1>${L(lang, "لوحة الليدز", "Lead board")}</h1>${flagButton(flags, lang)}<a class="btn secondary small" href="/app/leads">${L(lang, "القايمة", "List")}</a></div>
-${moved ? html`<p class="card notice ok" role="status">✅ ${L(lang, `${moved} اتنقل.`, `${moved} moved.`)}${req.query.undo ? html` <a href="/app/leads/${moved}">${L(lang, "افتحه للتراجع", "Open it to undo")}</a>` : ""}</p>` : ""}
+<div id="board">${moved ? html`<p class="card notice ok" role="status">✅ ${L(lang, `${moved} اتنقل.`, `${moved} moved.`)}${req.query.undo ? html` <a href="/app/leads/${moved}">${L(lang, "افتحه للتراجع", "Open it to undo")}</a>` : ""}</p>` : ""}
 ${manager
   ? html`<form method="get" action="/app/leads/board"><select name="broker" data-autosubmit aria-label="${L(lang, "البروكر", "Broker")}"><option value="">${L(lang, "كل الفريق", "Whole team")}</option>${isAgencyOwner(broker) ? html`<option value="me"${req.query.broker === "me" ? html` selected` : ""}>${L(lang, "الليدز بتوعي", "Assigned to me")}</option>` : ""}<option value="none"${brokerId === "none" ? html` selected` : ""}>${L(lang, "مش متسلم", "Unassigned")}</option>${brokers.map((b) => html`<option value="${b.id}"${b.id === brokerId && req.query.broker !== "me" ? html` selected` : ""}>${b.name}</option>`)}</select><noscript><button type="submit">${L(lang, "تطبيق", "Apply")}</button></noscript></form>`
   : ""}
 <p class="muted small">${L(lang, "اسحب الليد لعمود تاني، أو اختار المرحلة واضغط «انقل». اختار «ما تمّتش» من صفحة الليد واكتب السبب.", "Drag a lead to another column, or pick a stage and tap Move. Mark Lost from the lead page (it needs a reason).")}</p>
 <nav class="chipbar pipeline-summary" aria-label="${L(lang, "ملخص المراحل", "Stage summary")}">${cols.map(([stage, result]) => html`<a href="#col-${stage}">${Stages.stageLabel(stage, lang)} <b>${result.rows.length}${result.more ? "+" : ""}</b></a>`)}</nav>
-<div class="board-wrap"><button type="button" class="board-nav" data-board-step="-1" aria-label="${L(lang, "العمود اللي قبله", "Previous column")}">‹</button><div class="board-cols" data-board>${cols.map(([s, r]) => html`<section class="bcol" id="col-${s}" data-stage="${s}"><h2>${Stages.stageLabel(s, lang)} <b>${r.rows.length}${r.more ? "+" : ""}</b></h2><ol>${r.rows.map(card)}</ol></section>`)}</div><button type="button" class="board-nav" data-board-step="1" aria-label="${L(lang, "العمود اللي بعده", "Next column")}">›</button></div>`
+<div class="board-wrap"><button type="button" class="board-nav" data-board-step="-1" aria-label="${L(lang, "العمود اللي قبله", "Previous column")}">‹</button><div class="board-cols" data-board>${cols.map(([s, r]) => html`<section class="bcol" id="col-${s}" data-stage="${s}"><h2>${Stages.stageLabel(s, lang)} <b>${r.rows.length}${r.more ? "+" : ""}</b></h2><ol>${r.rows.map(card)}</ol></section>`)}</div><button type="button" class="board-nav" data-board-step="1" aria-label="${L(lang, "العمود اللي بعده", "Next column")}">›</button></div></div>`
     });
   });
 
@@ -601,8 +603,8 @@ ${draft
 <section class="card" id="follow-up"><h2>📅 ${L(lang, "المتابعة", "Follow-up")}</h2>
   <form method="post" action="${path}/follow-up" class="grid">${hidden}
     <label>${L(lang, "إمتى (بتوقيت القاهرة)", "When (Cairo time)")}<input type="datetime-local" name="at" required value="${lead.follow_up_status === "open" ? Stages.toCairoLocal(lead.next_follow_up_at) : Stages.nextHourLocal()}"></label>
-    <label>${L(lang, "النوع", "Type")}<select name="kind"><option value="call">${L(lang, "مكالمة", "Call")}</option><option value="viewing"${lead.follow_up_kind === "viewing" ? html` selected` : ""}>${L(lang, "معاينة", "Viewing")}</option></select></label>
-    <label>${L(lang, "كود الوحدة (للمعاينة)", "Unit code (viewing)")}<input name="unit" dir="ltr" value="${unit?.code || ""}"></label>
+    <label>${L(lang, "النوع", "Type")}<select name="kind"><option value="call">${L(lang, "مكالمة", "Call")}</option><option value="viewing"${lead.follow_up_kind === "viewing" ? html` selected` : ""}>${L(lang, "معاينة", "Showing")}</option></select></label>
+    <label>${L(lang, "كود الوحدة (للمعاينة)", "Unit code (showing)")}<input name="unit" dir="ltr" value="${unit?.code || ""}"></label>
     <label>${L(lang, "ملاحظة", "Note")}<input name="note" maxlength="300" value="${lead.follow_up_status === "open" ? lead.follow_up_note || "" : ""}"></label>
     <button type="submit">${L(lang, "حفظ المتابعة", "Save follow-up")}</button>
   </form>
@@ -651,7 +653,7 @@ ${manager && (!broker.workspace || require("../../domain/segments").allows(broke
   : ""}
 ${manager
   ? html`<section class="card" id="merge"><h2>🔗 ${L(lang, "دمج ليد مكرر", "Merge a duplicate")}</h2>
-  <p class="muted">${L(lang, "لو الليد ده متسجل مرتين برقمين مختلفين: اكتب رقم السجل التاني (L-…) مرتين، وكل حاجة فيه (أرقامه، تاريخه، طلباته، معايناته، صفقاته) هتتنقل هنا، والسجل التاني هيتمسح. مش هينفع تتراجع بعد كده.", "If this client is saved twice under two numbers: type the other record's reference (L-…) twice; everything on it (numbers, history, requests, viewings, deals) moves here and the other record is deleted. This can't be undone.")}</p>
+  <p class="muted">${L(lang, "لو الليد ده متسجل مرتين برقمين مختلفين: اكتب رقم السجل التاني (L-…) مرتين، وكل حاجة فيه (أرقامه، تاريخه، طلباته، معايناته، صفقاته) هتتنقل هنا، والسجل التاني هيتمسح. مش هينفع تتراجع بعد كده.", "If this client is saved twice under two numbers: type the other record's reference (L-…) twice; everything on it (numbers, history, requests, showings, deals) moves here and the other record is deleted. This can't be undone.")}</p>
   <form method="post" action="${path}/merge" class="row">${hidden}
     <label>${L(lang, "السجل التاني", "The other record")}<input name="other" required dir="ltr" placeholder="L-0042" size="8"></label>
     <label>${L(lang, "اكتبه تاني للتأكيد", "Type it again to confirm")}<input name="confirm" required dir="ltr" size="8"></label>
@@ -750,7 +752,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       flag: L(lang, "🙋 المدير اتبلّغ.", "🙋 The manager has been told."),
       lang: L(lang, "🌐 لغة الرسائل للعميل اتحفظت.", "🌐 Client message language saved."),
       flag_handled: L(lang, "✅ اتقفل الطلب.", "✅ Marked as handled."),
-      viewing: L(lang, "✅ المعاينة اتحفظت. الرقم ده أرضي، ابعت اللينك بنفسك.", "✅ Viewing saved. This number is a landline; send the link yourself.")
+      viewing: L(lang, "✅ المعاينة اتحفظت. الرقم ده أرضي، ابعت اللينك بنفسك.", "✅ Showing saved. This number is a landline; send the link yourself.")
     };
     const key = req.query.saved ? "saved" : req.query.known ? "known" : req.query.done;
     return leadPage(req, res, lead, { notice: req.query.requestWarning ? L(lang, "الليد اتحفظ، لكن الطلب متحفظش. راجع تبويب الطلبات.", "Lead saved, but the client request could not be saved. Check the Requests tab.") : done[key] || null, undoEvent: /^\d+$/.test(String(req.query.undo || "")) ? req.query.undo : null });
@@ -868,9 +870,9 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       days.push(html`<section class="card" data-day="${key}"><h2>${new Date(day).toLocaleDateString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "short" })}</h2><div class="row">${PICK_HOURS.map((h) => html`<a class="btn secondary small" href="${path}?at=${key}T${String(h).padStart(2, "0")}:00#viewing">${String(h).padStart(2, "0")}:00</a>`)}</div></section>`);
     }
     return page(req, res, {
-      title: L(lang, "اختار ميعاد المعاينة", "Pick the viewing time"),
+      title: L(lang, "اختار ميعاد المعاينة", "Pick the showing time"),
       nav: "leads",
-      body: html`<div class="row between"><h1>🗓️ ${L(lang, "اختار الميعاد", "Pick the time")}</h1><a class="btn secondary small" href="${path}#viewing">${L(lang, "رجوع", "Back")}</a></div><p class="muted small">${L(lang, "بتوقيت القاهرة. الضغطة بترجعك للمعاينة بالميعاد ده، وتقدر تعدّله.", "Cairo time. A tap takes you back to the viewing with that time; you can still change it.")}</p>${days}`
+      body: html`<div class="row between"><h1>🗓️ ${L(lang, "اختار الميعاد", "Pick the time")}</h1><a class="btn secondary small" href="${path}#viewing">${L(lang, "رجوع", "Back")}</a></div><p class="muted small">${L(lang, "بتوقيت القاهرة. الضغطة بترجعك للمعاينة بالميعاد ده، وتقدر تعدّله.", "Cairo time. A tap takes you back to the showing with that time; you can still change it.")}</p>${days}`
     });
   });
 

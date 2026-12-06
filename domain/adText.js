@@ -107,12 +107,12 @@ function compoundBlock(compound, size, lang) {
 /** "For viewing and details" — with the payment plan when the unit has one (brokers' own wording). */
 const cta = (l, lang) =>
   hasPlan(l)
-    ? lang === "en" ? "For viewing, details and the payment plan" : "للمعاينة والتفاصيل وجدول الأقساط"
-    : lang === "en" ? "For viewing and details" : "للمعاينة والتفاصيل";
+    ? lang === "en" ? "For showing, details and the payment plan" : "للمعاينة والتفاصيل وجدول الأقساط"
+    : lang === "en" ? "For showing and details" : "للمعاينة والتفاصيل";
 
 function contactLines(mode, l, { broker = {}, agency = {} }, lang, format) {
   const en = lang === "en";
-  if (mode === "none") return format === "listing" ? [en ? "For details and viewing, call or WhatsApp us." : "للتفاصيل والمعاينة كلمنا أو ابعتلنا واتساب."] : [];
+  if (mode === "none") return format === "listing" ? [en ? "For details and showing, call or WhatsApp us." : "للتفاصيل والمعاينة كلمنا أو ابعتلنا واتساب."] : [];
   if (mode === "whatsapp") {
     const url = Phone.waMeUrl(broker.contact_phone || broker.phone_normalized || broker.phone_number, en ? `About unit ${l.code}` : `استفسار عن الوحدة ${l.code}`);
     if (url) return [`📲 ${cta(l, lang)} ${en ? "on WhatsApp" : "واتساب"}: ${url}`];

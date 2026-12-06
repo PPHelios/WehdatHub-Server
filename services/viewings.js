@@ -5,6 +5,7 @@
 // (.ics or Google Calendar). The page shows the agency, the broker, the time, the place and the unit, never the
 // client's own data.
 "use strict";
+const Stages = require("../domain/leadStages");
 
 const crypto = require("crypto");
 const Leads = require("./leads");
@@ -15,6 +16,7 @@ const Phone = require("../domain/phone");
 const Describe = require("../domain/describe");
 const { notifyBroker } = require("../lib/notifications");
 const Vis = require("../lib/visibility");
+const { withTransaction } = require("../lib/db");
 
 const HOUR = 3600 * 1000;
 const DURATION_MS = HOUR;
@@ -50,7 +52,7 @@ function clientMessage({ lead, actor, listing, at, place, url, lang }) {
   const hello = lang === "en" ? `Hello${first ? ` ${first}` : ""},` : first ? `أهلاً ${first}،` : "أهلاً بحضرتك،";
   return [
     hello,
-    L(lang, `ميعاد المعاينة: ${whenLabel(at, lang)}`, `Your viewing: ${whenLabel(at, lang)}`),
+    L(lang, `ميعاد المعاينة: ${whenLabel(at, lang)}`, `Your showing: ${whenLabel(at, lang)}`),
     listing ? `🏠 ${unitLabel(listing, lang)}` : null,
     place ? `📍 ${place}` : null,
     L(lang, `أكّد أو اختار ميعاد تاني من هنا: ${url}`, `Confirm or pick another time here: ${url}`),
@@ -65,7 +67,7 @@ function clientMessage({ lead, actor, listing, at, place, url, lang }) {
  * the client's wa.me link comes back ({ ok, viewing, url (the page), wa (wa.me, null for a landline) } or { error }).
  * @param {Object} input - { at: Date, listing (agency's unit row or null), place, version, lang }
  */
-async function schedule(pool, actor, leadKey, { at, listing = null, place = null, version = null, lang = "ar", now = new Date() } = {}) {
+async function schedule(pool, actor, leadKey, { at, listing = null, place = null, version = null, lang = "ar", now = new Date(), requestId = null } = {}) {
   const lead = await Leads.getLead(pool, actor, leadKey);
   if (!lead) return { error: "not_found" };
   if (!Authz.canEditLead(actor, lead)) return { error: "forbidden" };
@@ -73,19 +75,58 @@ async function schedule(pool, actor, leadKey, { at, listing = null, place = null
   if (at.getTime() < now.getTime() - HOUR) return { error: "past" };
   if (listing && listing.agency_id !== actor.agency_id) return { error: "unit_not_found" };
   const where = clean(place, 200);
-  const f = await Leads.setFollowUp(pool, actor, lead.id, { at, kind: "viewing", listingId: listing?.id || null, note: where, version, now });
-  if (f.error || f.conflict) return f;
   const clientLang = lead.lang || lang;
   const token = crypto.randomBytes(16).toString("base64url");
-  await pool.query("UPDATE viewings SET status = 'cancelled', updated_at = $3 WHERE agency_id = $1 AND lead_id = $2 AND status = ANY($4)", [actor.agency_id, lead.id, now.toISOString(), OPEN]);
-  const { rows } = await pool.query(
-    `INSERT INTO viewings (agency_id, lead_id, broker_id, listing_id, starts_at, place, lang, token_hash, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9) RETURNING *`,
-    [actor.agency_id, lead.id, actor.id, listing?.id || null, at.toISOString(), where, clientLang, tokenHash(token), now.toISOString()]
-  );
-  const url = Links.viewingUrl(token);
-  const wa = Phone.waMeUrl(lead.phone_e164, clientMessage({ lead, actor, listing, at, place: where, url, lang: clientLang }));
-  return { ok: true, viewing: rows[0], url, wa, lead: f.lead };
+  // One transaction: the follow-up, the earlier open viewings and the new viewing commit together or not at all.
+  return withTransaction(pool, async (client) => {
+    const f = await Leads.setFollowUp(pool, actor, lead.id, { at, kind: "viewing", listingId: listing?.id || null, note: where, version, now, requestId, client });
+    if (f.error || f.conflict) return f;
+    if (f.replay) return { ok: true, replay: true, lead: f.lead };
+    await client.query("UPDATE viewings SET status = 'cancelled', updated_at = $3 WHERE agency_id = $1 AND lead_id = $2 AND status = ANY($4)", [actor.agency_id, lead.id, now.toISOString(), OPEN]);
+    const { rows } = await client.query(
+      `INSERT INTO viewings (agency_id, lead_id, broker_id, listing_id, starts_at, place, lang, token_hash, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9) RETURNING *`,
+      [actor.agency_id, lead.id, actor.id, listing?.id || null, at.toISOString(), where, clientLang, tokenHash(token), now.toISOString()]
+    );
+    const url = Links.viewingUrl(token);
+    const wa = Phone.waMeUrl(lead.phone_e164, clientMessage({ lead, actor, listing, at, place: where, url, lang: clientLang }));
+    return { ok: true, viewing: rows[0], url, wa, lead: f.lead };
+  });
+}
+
+/**
+ * Cancels one open viewing in one transaction: the row stays (status cancelled), the lead's viewing follow-up is cleared,
+ * and one audit note (lead_events, data.request_id) records it. Not recorded as a completed follow-up. A stale preview
+ * (version moved) → { conflict }; a retry with the same requestId → { ok, replay } with nothing written.
+ * @returns {Promise<{ ok, viewing, lead, replay? } | { conflict, lead } | { error: "not_found"|"forbidden"|"not_open" }>}
+ */
+async function cancel(pool, actor, viewingId, { version = null, requestId = null, now = new Date() } = {}) {
+  const { rows } = await pool.query("SELECT lead_id FROM viewings WHERE id = $1 AND agency_id = $2", [viewingId, actor.agency_id]);
+  if (!rows.length) return { error: "not_found" };
+  const visible = await Leads.getLead(pool, actor, rows[0].lead_id);
+  if (!visible) return { error: "not_found" };
+  if (!Authz.canEditLead(actor, visible)) return { error: "forbidden" };
+  return withTransaction(pool, async (client) => {
+    const lead = await Leads.loadLead(client, actor.agency_id, visible.id, { forUpdate: true });
+    if (!lead) return { error: "not_found" };
+    if (requestId) {
+      const done = await client.query("SELECT id FROM lead_events WHERE agency_id = $1 AND lead_id = $2 AND data->>'request_id' = $3 LIMIT 1", [actor.agency_id, lead.id, requestId]);
+      if (done.rows.length) return { ok: true, replay: true, lead };
+    }
+    if (version !== null && version !== undefined && Number(version) !== lead.version) return { conflict: true, lead };
+    const { rows: [current] } = await client.query("SELECT status FROM viewings WHERE id = $1 AND agency_id = $2 FOR UPDATE", [viewingId, actor.agency_id]);
+    if (!current || !OPEN.includes(current.status)) return { error: "not_open" };
+    const { rows: [viewing] } = await client.query(
+      "UPDATE viewings SET status = 'cancelled', updated_at = $3 WHERE id = $1 AND agency_id = $2 RETURNING *",
+      [viewingId, actor.agency_id, now.toISOString()]
+    );
+    // Only the viewing follow-up goes; a call follow-up or a completed one is left as it is.
+    const clearFollowUp = lead.follow_up_kind === "viewing" && lead.follow_up_status === "open";
+    const fields = clearFollowUp ? { next_follow_up_at: null, follow_up_kind: null, follow_up_status: null, follow_up_note: null, follow_up_listing_id: null, follow_up_reminded_at: null } : {};
+    const data = { kind: "viewing_cancelled", viewing_id: viewingId, text: "showing cancelled", ...(requestId ? { request_id: requestId } : {}) };
+    const r = await Leads.applyChange(client, actor, lead, "note", { fields, data }, now);
+    return { ok: true, viewing, lead: r.lead, eventId: r.eventId };
+  });
 }
 
 /** The viewing behind a client's link with what its page shows (agency, broker, unit), or null. */
@@ -128,7 +169,7 @@ async function respond(pool, token, { action, proposedAt = null, note = null, no
       [v.id, proposedAt ? proposedAt.toISOString() : null, clean(note, 300), now.toISOString()]
     ));
   }
-  await alertBroker(pool, { ...v, ...rows[0] }, now).catch((err) => console.error("Viewing alert failed:", err.message));
+  await alertBroker(pool, { ...v, ...rows[0] }, now).catch((err) => console.error("Showing alert failed:", err.message));
   return { ok: true, viewing: { ...v, ...rows[0] } };
 }
 
@@ -143,7 +184,7 @@ async function alertBroker(pool, v, now) {
   const ref = `L-${String(b.ref).padStart(4, "0")}`;
   const who = b.lead_name ? `${ref} · ${b.lead_name}` : ref;
   const confirmed = v.status === "confirmed";
-  const title = confirmed ? L(lang, "✅ الليد أكّد المعاينة", "✅ The client confirmed the viewing") : L(lang, "🔁 الليد عايز ميعاد تاني للمعاينة", "🔁 The client asks for another viewing time");
+  const title = confirmed ? L(lang, "✅ الليد أكّد المعاينة", "✅ The client confirmed the showing") : L(lang, "🔁 الليد عايز ميعاد تاني للمعاينة", "🔁 The client asks for another showing time");
   const body = [
     who,
     whenLabel(v.starts_at, lang),
@@ -182,7 +223,7 @@ function fold(line) {
 /** What a calendar entry says: { title, details, location, start, end }. */
 function calendarEntry(v, { lang = "ar", forBroker = false, leadLabel = null } = {}) {
   const unit = unitLabel(v.code ? v : null, lang);
-  const title = forBroker ? L(lang, `معاينة: ${leadLabel || ""}`, `Viewing: ${leadLabel || ""}`).trim() : L(lang, `معاينة مع ${v.agency_name || ""}`, `Viewing with ${v.agency_name || ""}`).trim();
+  const title = forBroker ? L(lang, `معاينة: ${leadLabel || ""}`, `Showing: ${leadLabel || ""}`).trim() : L(lang, `معاينة مع ${v.agency_name || ""}`, `Showing with ${v.agency_name || ""}`).trim();
   const details = [unit, forBroker ? null : v.broker_name ? `${v.broker_name}${v.broker_phone ? ` · +${Phone.normalizePhone(v.broker_phone)}` : ""}` : null].filter(Boolean).join("\n");
   return { title, details, location: v.place || v.compound || "", start: new Date(v.starts_at), end: new Date(new Date(v.starts_at).getTime() + DURATION_MS) };
 }
@@ -239,4 +280,44 @@ async function listForBroker(pool, broker, { from, to }) {
   return rows;
 }
 
-module.exports = { OPEN, listForBroker, whenLabel, unitLabel, clientMessage, latestFor, schedule, byToken, isLive, respond, calendarEntry, ics, googleCalendarUrl };
+function viewingScope(actor, params) {
+  if (Authz.isManager(actor)) return "";
+  params.push(actor.id);
+  return Authz.isTeamLead(actor)
+    ? ` AND (l.assigned_broker_id = $${params.length} OR l.assigned_broker_id IN (SELECT id FROM brokers WHERE agency_id = $1 AND team_lead_id = $${params.length}))`
+    : ` AND l.assigned_broker_id = $${params.length}`;
+}
+
+/** Leads with a viewing in the window (booked, else the open follow-up), once each: the answer and the calendar it opens. */
+async function scheduled(pool, actor, range, { brokerId = null } = {}) {
+  const params = [actor.agency_id, range.since.toISOString(), range.until.toISOString(), OPEN];
+  let scopeSql = viewingScope(actor, params);
+  if (brokerId) {
+    params.push(brokerId);
+    scopeSql += ` AND l.assigned_broker_id = $${params.length}`;
+  }
+  const { rows } = await pool.query(
+    `SELECT l.ref, l.name, l.stage, l.version, l.assigned_broker_id, b.name AS broker_name, u.code AS unit_code, v.place,
+            l.follow_up_reminded_at, l.nudged_at, l.interest_nudged_at, l.post_viewing_nudged_at, l.link_silence_nudged_at, l.sla_warning_sent_at,
+            CASE WHEN v.id IS NULL THEN 'planned' WHEN v.status = 'confirmed' THEN 'confirmed' ELSE 'booked' END AS viewing_state,
+            COALESCE(v.starts_at, l.next_follow_up_at) AS at
+       FROM leads l
+       LEFT JOIN brokers b ON b.id = l.assigned_broker_id
+       LEFT JOIN LATERAL (
+         SELECT v.id, v.status, v.starts_at, v.listing_id, v.place FROM viewings v
+          WHERE v.agency_id = l.agency_id AND v.lead_id = l.id AND v.status = ANY($4)
+            AND v.starts_at >= $2 AND v.starts_at < $3
+          ORDER BY v.starts_at LIMIT 1) v ON TRUE
+       LEFT JOIN listings u ON u.id = COALESCE(v.listing_id, l.follow_up_listing_id) AND u.agency_id = l.agency_id AND ${Vis.units("u")}
+      WHERE ${Vis.leads("l")} AND l.agency_id = $1
+        AND (v.id IS NOT NULL
+             OR (l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing' AND l.stage NOT IN ${Stages.CLOSED_SQL}
+                 AND l.next_follow_up_at >= $2 AND l.next_follow_up_at < $3
+                 AND NOT EXISTS (SELECT 1 FROM viewings o WHERE o.agency_id = l.agency_id AND o.lead_id = l.id AND o.status = ANY($4))))${scopeSql}
+      ORDER BY at`,
+    params
+  );
+  return rows;
+}
+
+module.exports = { scheduled, viewingScope, OPEN, listForBroker, whenLabel, unitLabel, clientMessage, latestFor, schedule, cancel, byToken, isLive, respond, calendarEntry, ics, googleCalendarUrl };

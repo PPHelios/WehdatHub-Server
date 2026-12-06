@@ -10,6 +10,7 @@ const Switches = require("./aiSwitches");
 const Charge = require("./aiCharge");
 const Vocab = require("./searchVocab");
 const { createLru } = require("../lib/memoCache");
+const { maskContacts } = require("../domain/assistantFeedback");
 const { getConfig } = require("../config");
 
 const PAGE_SIZE = 5;
@@ -156,7 +157,7 @@ async function parseRequest(AI, args = {}) {
   if (!allowed) return readRequest(AI, { ...args, aiAllowed: false });
   const again = !forceAi && !neverCharge && (await Charge.searchedRecently(pool, broker, text));
   let blocked = null;
-  if (!again && !ctx.voicePaid) {
+  if (!neverCharge && !again && !ctx.voicePaid) {
     try {
       await Charge.assertCredits(pool, broker);
     } catch (err) {
@@ -180,7 +181,7 @@ async function parseRequest(AI, args = {}) {
 async function readRequest(AI, { text = "", ctx = {}, forceAi = false, aiAllowed = true, neverCharge = false, blocked = null } = {}) {
   const t0 = Date.now();
   if (ctx.pool) await Vocab.ensureLoaded(ctx.pool);
-  const local = Q.enforceSaleForPayment(Q.fallbackParse(text), text);
+  const local = Q.enforceSaleForPayment(Q.fallbackParse(text, { allowFranco: ctx.allowFranco }), text);
   const reasons = local.meta?.reasons || [];
   // The agency owner's switch for AI help in search (a switched-off search never reaches the AI or spends a credit).
   if (aiAllowed && ctx.pool && ctx.broker?.agency_id) aiAllowed = await Switches.isOn(ctx.pool, ctx.broker.agency_id, "search_ai");
@@ -206,12 +207,13 @@ async function readRequest(AI, { text = "", ctx = {}, forceAi = false, aiAllowed
       contents: [
         {
           role: "user",
-          parts: [{ text: `${SEARCH_PROMPT(featureListForPrompt())}\n\n===USER_QUERY===\n${String(text).trim()}\n===USER_QUERY===` }]
+          parts: [{ text: `${SEARCH_PROMPT(featureListForPrompt())}\n\n===USER_QUERY===\n${maskContacts(String(text).trim())}\n===USER_QUERY===` }]
         }
       ],
       config: { responseMimeType: "application/json", temperature: 0 },
       operationType: "search_parse",
-      ctx: neverCharge ? { pool: ctx.pool } : ctx.pool && ctx.broker?.id ? { ...ctx, free: true } : free ? { pool: ctx.pool } : ctx
+      // A helper read (neverCharge) runs under the helper gate (lib/ai.js) and is logged with its action id.
+      ctx: neverCharge ? { pool: ctx.pool, helper: ctx.broker?.id ? { brokerId: ctx.broker.id, agencyId: ctx.broker.agency_id, actionId: ctx.actionId || null } : null } : ctx.pool && ctx.broker?.id ? { ...ctx, free: true } : free ? { pool: ctx.pool } : ctx
     });
     const raw = JSON.parse(String(res.text || "").replace(/^```(?:json)?/i, "").replace(/```$/, "").trim());
     const parsed = Q.enforceSaleForPayment(Q.enforceMillionUnits(Q.enforceInstallmentWords(Q.normalizeAiSearch(raw), text), text), text);
@@ -223,7 +225,7 @@ async function readRequest(AI, { text = "", ctx = {}, forceAi = false, aiAllowed
     countParse("ai");
     return out;
   } catch (err) {
-    console.warn("AI search parsing failed, using the local parser:", err.message);
+    console.warn("AI search parsing failed, using the local parser:", err.code || err.name);
     countParse("local");
     return { parsed: local, source: "fallback", modelUsed: "fallback_regex", usage: {}, ms: Date.now() - t0, local, ai: null, reasons, disagree: [], aiError: err.code || "ai" };
   }
@@ -541,10 +543,10 @@ async function countByStatus(pool, agencyId, parsed, status, fx) {
  * The whole search for one request: parse → intent guard → run.
  * @returns {Promise<{ status: "results"|"none"|"small_talk"|"listing", parsed, source, rows, ids, total, relaxed, timings }>}
  */
-async function search({ pool, AI, agencyId, text, ctx = {}, pageSize = PAGE_SIZE, forceAi = false, aiAllowed = true, allowDrop = false, status = "active", market = null, sort = null, parsedOverride = null }) {
+async function search({ pool, AI, agencyId, text, ctx = {}, pageSize = PAGE_SIZE, forceAi = false, aiAllowed = true, allowDrop = false, status = "active", market = null, sort = null, parsedOverride = null, neverCharge = false }) {
   const parse = parsedOverride
     ? { parsed: parsedOverride, source: "parser", modelUsed: "filter_token", usage: {}, ms: 0, local: parsedOverride, ai: null, reasons: [], disagree: [] }
-    : await parseRequest(AI, { text, ctx, forceAi, aiAllowed });
+    : await parseRequest(AI, { text, ctx, forceAi, aiAllowed, neverCharge });
   if ((market || sort) && parse.parsed) {
     parse.parsed = {
       ...parse.parsed,

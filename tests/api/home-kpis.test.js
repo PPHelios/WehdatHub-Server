@@ -71,6 +71,22 @@ test("scope: a manager stays in Agency and a broker stays in Me", async () => {
   expect(broker.body.scope).toBe("me");
 });
 
+test("showing drilldown returns the exact scheduled time regardless of lead stage, with owner and personal scope", async () => {
+  const actor = await row("colleague");
+  const lead = (await Leads.captureLead(h.pool, actor, { phones: "01012300919", name: "Showing Client" })).lead;
+  const at = new Date(Date.now() - HOUR).toISOString();
+  await h.query("UPDATE leads SET follow_up_status = 'open', follow_up_kind = 'viewing', next_follow_up_at = $2 WHERE id = $1", [lead.id, at]);
+  const home = await get("admin", "/api/v1/today/home");
+  const agency = await get("admin", "/api/v1/viewings?homeQueue=overdue&scope=agency");
+  expect(agency.body.items).toHaveLength(home.body.overdueViewings);
+  expect(agency.body.items).toMatchObject([{ leadName: "Showing Client", startsAt: at }]);
+  expect((await get("broker", "/api/v1/viewings?homeQueue=overdue&scope=agency")).body.items).toEqual([]);
+  const detail = await get("admin", "/api/v1/leads/" + agency.body.items[0].leadRef);
+  expect(detail.body).toMatchObject({ showingAt: at, lead: { stage: "new" } });
+  await Leads.completeFollowUp(h.pool, actor, lead.id);
+  expect((await get("admin", "/api/v1/viewings?homeQueue=overdue")).body.items).toEqual([]);
+});
+
 test("tiles do not overlap: a follow-up is either upcoming or late, and a lead is never both unassigned and waiting", async () => {
   await Leads.captureLead(h.pool, await row("broker"), { phones: "01012300004", name: "Past Due" });
   await Leads.captureLead(h.pool, await row("broker"), { phones: "01012300006", name: "Ahead" });
@@ -151,7 +167,7 @@ test("agency stage cohort has identical Home, Dashboard, lead-list, and Assistan
     q: "show new leads by stage", homeContext: { scope: "agency", from, to }, lang: "en"
   });
   expect(answered.status).toBe(200);
-  expect(answered.body.links.find((link) => link.params?.tab === "new").params.period).toEqual({ days: "custom", from, to });
+  expect(answered.body.cards[0].rows.find((row) => row.link.params.tab === "new").link.params.period).toEqual({ days: "custom", from, to });
   expect(pipeline.every((row) => !["won", "lost"].includes(row.stage))).toBe(true);
 });
 
@@ -197,6 +213,22 @@ test("Owner cash and booked commission preserve currency and gate ledger evidenc
   expect(home.status).toBe(200);
   expect(home.body.cash.received.currencies).toMatchObject([{ currency: "USD", amount: "123.45", rate: "50", egp: "6172.50" }]);
   expect(home.body.booked.currencies).toMatchObject([{ currency: "USD", amount: "300.00", egp: "15000.00" }]);
+  const { resale, primary } = home.body.commissionTrends;
+  expect(resale.values).toHaveLength(6);
+  expect(resale.values.reduce((sum, value) => sum + value, 0)).toBe(15000);
+  expect(resale.collections.collected.display).toBe("6172.50 EGP");
+  expect(resale.collections.outstanding.display).toBe("8827.50 EGP");
+  expect(primary.values).toEqual(Array(6).fill(0));
+  const drilldown = await get("owner", "/api/v1/deals?" + new URLSearchParams({
+    from: resale.from, to: resale.to, closedOnly: "1", closingScope: "agency", booked: "1"
+  }));
+  expect(drilldown.body.commissionFigure.display).toBe(resale.display);
+  expect(drilldown.body.items).toMatchObject([{ closing_broker_name: owner.name, commissionFigure: {
+    display: resale.display, collections: {
+      collected: { display: resale.collections.collected.display },
+      outstanding: { display: resale.collections.outstanding.display }
+    }
+  } }]);
   const query = new URLSearchParams({ metric: "received", from: home.body.cash.received.from, to: home.body.cash.received.to });
   const ledger = await get("owner", "/api/v1/deals/cash-activity?" + query);
   expect(ledger.status).toBe(200);

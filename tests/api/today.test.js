@@ -351,3 +351,23 @@ test("a negotiation lead with a past-due follow-up counts only under overdue, ne
   const res = await home("owner");
   expect(res.body.priorities.map((p) => [p.id, p.count])).toEqual([["overdue", 1]]);
 });
+
+test("every home lead card counts exactly the list it opens", async () => {
+  const broker = await row("broker");
+  const old40 = new Date(Date.now() - 40 * 24 * 3600 * 1000).toISOString();
+  const add = async (phones, name, set) => {
+    const { lead } = await Leads.captureLead(h.pool, broker, { phones, name });
+    await h.query(`UPDATE leads SET ${set} WHERE id = $1`, [lead.id]);
+  };
+  await add("01077771111", "Stuck", `stage = 'contacted', last_activity_at = '${old40}'`);
+  await add("01077772222", "Late Call", `stage = 'contacted', follow_up_status = 'open', follow_up_kind = 'call', next_follow_up_at = '${old40}'`);
+  await add("01077773333", "Late Viewing", `stage = 'viewing', follow_up_status = 'open', follow_up_kind = 'viewing', next_follow_up_at = '${old40}'`);
+  const auth = { Authorization: `Bearer ${await token("broker")}` };
+  const cards = (await home("broker")).body.priorities.filter((p) => ["queue", "leads_tab"].includes(p.action.kind));
+  expect(cards.map((p) => p.id).sort()).toEqual(["overdue", "stuck-leads"]);
+  for (const p of cards) {
+    const filter = p.action.kind === "queue" ? { queue: p.action.queue } : { tab: p.action.tab };
+    const list = await request(h.app.app).get("/api/v1/leads").query({ ...filter, broker: broker.id }).set(auth);
+    expect([p.id, list.body.items.length]).toEqual([p.id, p.count]);
+  }
+});

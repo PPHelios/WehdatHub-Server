@@ -1,0 +1,112 @@
+{
+  "clock": "2026-12-05T12:00:00+02:00",
+  "window": {
+    "todayStart": "2026-12-05T00:00:00+02:00",
+    "yesterdayStart": "2026-12-04T00:00:00+02:00",
+    "thisWeekStart": "2026-11-29T00:00:00+02:00",
+    "previous7DaysStart": "2026-11-22T00:00:00+02:00",
+    "previous7DaysEnd": "2026-11-29T00:00:00+02:00"
+  },
+  "scenarios": {
+    "owner_open_funnel": {
+      "scope": "company",
+      "total": 8,
+      "byStage": {
+        "new": ["L-0102", "L-0108"],
+        "contacted": ["L-0101"],
+        "interested": ["L-0105"],
+        "viewing": ["L-0109"],
+        "negotiation": ["L-0103"],
+        "reservation": ["L-0106"],
+        "future_opportunity": ["L-0110"]
+      },
+      "display": "bar_breakdown"
+    },
+    "owner_overall_status": {
+      "scope": "company",
+      "total": 11,
+      "open": 8,
+      "won": ["L-0104"],
+      "lost": ["L-0107"],
+      "junk": ["L-0111"],
+      "display": "bar_breakdown"
+    },
+    "mona_overall_status": {
+      "scope": "personal",
+      "total": 5,
+      "leads": ["L-0101", "L-0102", "L-0103", "L-0104", "L-0109"]
+    },
+    "mona_open_funnel": {
+      "scope": "personal",
+      "total": 4,
+      "leads": ["L-0101", "L-0102", "L-0103", "L-0109"]
+    },
+    "dina_team_overall_status": {
+      "scope": "team",
+      "total": 8,
+      "leads": ["L-0101", "L-0102", "L-0103", "L-0104", "L-0105", "L-0106", "L-0109", "L-0110"]
+    },
+    "owner_negotiation_current_vs_entered": {
+      "currentlyInNegotiation": ["L-0103"],
+      "enteredTodayDistinctLeads": ["L-0103", "L-0104"],
+      "enteredTodayEvents": ["NEG-01", "NEG-02", "NEG-03"]
+    },
+    "owner_arrivals": {
+      "today": ["L-0101", "L-0105", "L-0107", "L-0108"],
+      "yesterday": ["L-0102", "L-0106"],
+      "last7Days": ["L-0101", "L-0102", "L-0103", "L-0104", "L-0105", "L-0106", "L-0107", "L-0108"],
+      "previous7Days": ["L-0109", "L-0110", "L-0111"],
+      "todayByStage": { "contacted": 1, "interested": 1, "lost": 1, "new": 1 }
+    },
+    "dina_team_arrivals_today": ["L-0101", "L-0105"],
+    "mona_day": {
+      "upcomingCalls": ["L-0109"],
+      "overdueCalls": ["L-0101", "L-0102"],
+      "followupsDueToday": ["L-0101", "L-0109"],
+      "overdueFollowups": ["L-0101", "L-0102"],
+      "todayViewing": ["L-0103"]
+    },
+    "calls_completed_today": {
+      "ownerTotalEvents": 3,
+      "ownerDistinctLeads": ["L-0101", "L-0105"],
+      "ownerNoAnswerEvents": 2,
+      "ownerNoAnswerLeads": ["L-0105"],
+      "monaTotalEvents": 1,
+      "monaDistinctLeads": ["L-0101"]
+    },
+    "viewings": {
+      "monaNext": { "viewingRef": "V-01", "lead": "L-0103", "at": "2026-12-05T15:00:00+02:00" },
+      "dinaOverdue": ["V-02"],
+      "teamBookedToday": ["V-01", "V-02"],
+      "teamCompletedToday": ["VC-01"],
+      "saraToday": ["V-04"]
+    },
+    "needs_action": {
+      "owner": {
+        "unassigned": ["L-0108"],
+        "neverContacted": ["L-0102", "L-0108"],
+        "waitingOver1h": ["L-0102"],
+        "overdueFollowups": ["L-0101", "L-0102"],
+        "overdueViewings": ["V-02"]
+      },
+      "dina": {
+        "waitingOver1h": ["L-0102"],
+        "overdueFollowups": ["L-0101", "L-0102"],
+        "overdueViewings": ["V-02"]
+      },
+      "mona": {
+        "overdueFollowups": ["L-0101", "L-0102"]
+      },
+      "queueOverlay": {
+        "over24h": ["L-0121"],
+        "approachingSla": ["L-0122"],
+        "waitingOver1h": ["L-0102", "L-0121"]
+      }
+    },
+    "units": {
+      "zayed3BedSale": ["U-0101"],
+      "zayed2BedSale": ["U-0102"],
+      "sentinelAgencyB": "U-0901"
+    }
+  }
+}

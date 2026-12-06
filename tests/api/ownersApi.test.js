@@ -315,7 +315,7 @@ test("manager mobile finance settings share the broker rate and target rules", a
   const reply = await require("../../services/assistantQuery").query(h.pool, {
     actor: { ...actor, preferred_lang: "en" }, text: "How far am I from my target?"
   });
-  expect(reply).toMatchObject({ headline: "Your targets", cards: [{ items: [expect.objectContaining({ value: "0 / 4" }), expect.any(Object), expect.any(Object)] }] });
+  expect(reply).toMatchObject({ headline: "Your targets", cards: [{ items: [expect.objectContaining({ value: "0 / 4" }), expect.any(Object), expect.any(Object)] }, { kind: "bar_breakdown" }, { kind: "bar_breakdown" }] });
 });
 
 test("workspace commission defaults are editable only by the owner and suggested to brokers", async () => {

@@ -302,7 +302,7 @@ function buildDealWhere(actor, { status = null, from = null, to = null, brokerId
     require("../lib/homeClosingScope").addClosingScope(baseWhere, params, actor, closingScope);
   }
   if (shareOnly) baseWhere.push("NOT d.finance_draft AND EXISTS (SELECT 1 FROM deal_splits hs WHERE hs.agency_id = d.agency_id AND hs.deal_id = d.id AND hs.broker_id = $2)");
-  if (bookedOnly) baseWhere.push(require("../lib/homeClosingScope").BOOKED);
+  if (bookedOnly) baseWhere.push("NOT d.finance_draft", require("../lib/homeClosingScope").BOOKED);
   const baseParams = [...params];
   const where = [...baseWhere];
   if (dealType === "sale" || dealType === "rent") {
@@ -435,6 +435,93 @@ async function dealsSummary(pool, actor, opts = {}) {
     byMarket: byMkt.map((r) => ({ market: r.market, deals: Number(r.deals || 0), commissionTotal: Number(r.commission_total || 0), volume: Number(r.volume || 0) })),
     byArea: byAr.map((r) => ({ areaKey: r.area_key, areaLabel: r.area_label, deals: Number(r.deals || 0), commissionTotal: Number(r.commission_total || 0), volume: Number(r.volume || 0) }))
   };
+}
+
+function commissionAmounts(shareOnly, includeCollections) {
+  const { COLLECTED, DEVELOPER_COLLECTED } = require("./dealMoney");
+  return `SELECT d.id, d.bucket, b.currency,
+      ${shareOnly ? "a.credit_minor" : "b.agreed_minor::numeric - b.external_minor"} AS amount,
+      ${includeCollections ? `COALESCE(${DEVELOPER_COLLECTED}, cash.collected) AS collected,
+        greatest(0, b.agreed_minor - COALESCE(${DEVELOPER_COLLECTED}, cash.collected)) AS outstanding, 0 AS untracked`
+        : "0 AS collected, 0 AS outstanding, 0 AS untracked"}
+    FROM eligible d JOIN deal_money_balances b ON b.deal_id = d.id AND b.agency_id = d.agency_id
+    ${shareOnly ? "JOIN deal_money_allocations a ON a.balance_id = b.id AND a.agency_id = d.agency_id AND a.broker_id = $2" : ""}
+    ${includeCollections ? `LEFT JOIN commissions c ON c.id = b.commission_id AND c.agency_id = b.agency_id
+      CROSS JOIN LATERAL (SELECT ${COLLECTED} AS collected FROM deal_money_entries e
+        WHERE e.balance_id = b.id AND e.agency_id = b.agency_id AND e.kind = 'collection' AND e.voided_at IS NULL) cash` : ""}
+    UNION ALL
+    SELECT d.id, d.bucket, 'EGP', d.legacy * 100,
+      ${includeCollections ? `COALESCE(c.paid_amount, 0)::numeric * 100,
+        CASE WHEN c.id IS NOT NULL THEN greatest(0, c.expected_amount::numeric - c.paid_amount) * 100 ELSE 0 END,
+        CASE WHEN c.id IS NULL THEN d.legacy * 100 ELSE 0 END` : "0, 0, 0"}
+    FROM eligible d
+    ${includeCollections ? "LEFT JOIN commissions c ON c.deal_id = d.id AND c.agency_id = d.agency_id AND c.status <> 'cancelled'" : ""}
+    WHERE NOT EXISTS (SELECT 1 FROM deal_money_balances b WHERE b.deal_id = d.id AND b.agency_id = d.agency_id)`;
+}
+
+function commissionFigures(rows, range, agency, includeCollections) {
+  const { moneyFigure } = require("./homePerformance");
+  const figure = (metric) => moneyFigure(range, Object.fromEntries(rows
+    .filter((row) => metric === "amount" || row[metric] !== "0")
+    .map((row) => [row.currency, row[metric]])), agency);
+  return { ...figure("amount"), ...(includeCollections ? { collections: {
+    collected: figure("collected"), outstanding: figure("outstanding"), untracked: figure("untracked")
+  } } : {}) };
+}
+
+/** Use the same eligible deals for the Home trend and its filtered list. */
+async function commissionFigure(pool, actor, opts, window) {
+  if (!opts.shareOnly && !Authz.isAgencyOwner(actor)) return null;
+  const { from, to, shareOnly } = opts;
+  const includeCollections = !shareOnly;
+  const range = { from: new Date(from).toISOString(), to: new Date(to).toISOString() };
+  const { params, where } = buildDealWhere(actor, { ...opts, closedOnly: true });
+  const widths = { today: [4 * 3600, 6], week: [86400, 7], month: [7 * 86400, 4] };
+  const [width, length] = widths[window] || [1, 0];
+  const start = params.push(range.from);
+  const bucket = length ? `least(${length - 1}, floor(extract(epoch FROM
+    (d.closed_at AT TIME ZONE 'Africa/Cairo') - ($${start}::timestamptz AT TIME ZONE 'Africa/Cairo')) / ${width})::int)`
+    : `CASE WHEN d.closed_at >= $${start} THEN 0 END`;
+  const [{ rows }, { rows: [agency] }] = await Promise.all([
+    pool.query(`WITH eligible AS (
+      SELECT d.id, d.agency_id, ${bucket} AS bucket,
+        ${shareOnly ? "s.amount" : "d.commission_total::numeric - d.external_share"} AS legacy
+      FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
+      ${shareOnly ? "JOIN deal_splits s ON s.deal_id = d.id AND s.agency_id = d.agency_id AND s.broker_id = $2" : ""}
+      WHERE ${where.join(" AND ")} AND ${Vis.leads("l")}
+    ), amounts AS (${commissionAmounts(shareOnly, includeCollections)})
+    SELECT bucket, currency, sum(amount)::text AS amount, sum(collected)::text AS collected,
+      sum(outstanding)::text AS outstanding, sum(untracked)::text AS untracked
+    FROM amounts GROUP BY GROUPING SETS ((currency), (bucket, currency))`, params),
+    pool.query("SELECT crm_settings->'fx' AS rates, crm_settings->'fx_log' AS rate_log FROM agencies WHERE id = $1", [actor.agency_id])
+  ]);
+  const amountsFor = (bucket) => Object.fromEntries(rows.filter((r) => r.bucket === bucket).map((r) => [r.currency, r.amount]));
+  const figure = commissionFigures(rows.filter((row) => row.bucket === null), range, agency, includeCollections);
+  const { estimateEgp } = require("../domain/dealMoney");
+  return { ...figure, ...(length ? { values: Array.from({ length }, (_, i) =>
+    Number(estimateEgp(amountsFor(i), agency?.rates).totalMinor) / 100) } : {}) };
+}
+
+async function pageCommissionFigures(pool, actor, items, shareOnly) {
+  if (!items.length) return new Map();
+  const personal = shareOnly || !Authz.isManager(actor);
+  const includeCollections = !personal;
+  const [{ rows }, { rows: [agency] }] = await Promise.all([
+    pool.query(`WITH eligible AS (
+      SELECT d.id, d.agency_id, 0 AS bucket,
+        ${personal ? "s.amount" : "d.commission_total::numeric - d.external_share"} AS legacy
+      FROM deals d ${personal ? "JOIN deal_splits s ON s.deal_id = d.id AND s.agency_id = d.agency_id AND s.broker_id = $2" : ""}
+      WHERE d.agency_id = $1 AND $2::uuid IS NOT NULL AND d.id = ANY($3::uuid[]) AND NOT d.finance_draft
+    ), amounts AS (${commissionAmounts(personal, includeCollections)})
+    SELECT id, currency, sum(amount)::text AS amount, sum(collected)::text AS collected,
+      sum(outstanding)::text AS outstanding, sum(untracked)::text AS untracked
+    FROM amounts GROUP BY id, currency`, [actor.agency_id, actor.id, items.map((item) => item.id)]),
+    pool.query("SELECT crm_settings->'fx' AS rates, crm_settings->'fx_log' AS rate_log FROM agencies WHERE id = $1", [actor.agency_id])
+  ]);
+  return new Map(items.flatMap((item) => {
+    const amounts = rows.filter((row) => row.id === item.id);
+    return amounts.length ? [[item.id, commissionFigures(amounts, {}, agency, includeCollections && ["signed", "paid"].includes(item.status))]] : [];
+  }));
 }
 
 /**
@@ -616,4 +703,4 @@ async function updateDeal(pool, actor, key, change = {}, { version = null, now =
   });
 }
 
-module.exports = { STATUSES, statusMoveError, allowedStatuses, refLabel, parseRef, statusLabel, prepare, createDeal, getDeal, listDeals, dealsSummary, resaleCommissions, monthlyTotals, updateDeal };
+module.exports = { STATUSES, statusMoveError, allowedStatuses, refLabel, parseRef, statusLabel, prepare, createDeal, getDeal, listDeals, dealsSummary, commissionFigure, pageCommissionFigures, resaleCommissions, monthlyTotals, updateDeal };

@@ -68,7 +68,7 @@ const OLD_FLYER_CREDITS = 3;
  * behind it, cost nothing: services/aiCharge.js), and each fresh document page is the page credits (the AI call behind a
  * page is not charged twice; a page another agency already read is free). With brokerId, only that person's use (their own allowance, services/aiUserLimits.js).
  */
-async function usedThisMonth(db, agencyId, { now = new Date(), brokerId = null, since = null, until = null } = {}) {
+async function usedThisMonth(db, agencyId, { now = new Date(), brokerId = null, since = null, until = null, includeReserved = false } = {}) {
   const c = await actionMap(db);
   // since / until bound the count by instants instead of the Cairo month of `now` (a trial's whole allowance, a grace period, the last paid month up to paid_until).
   const from = `COALESCE($9::timestamptz, ${MONTH_START})`;
@@ -86,10 +86,14 @@ async function usedThisMonth(db, agencyId, { now = new Date(), brokerId = null, 
           FROM operation_logs
          WHERE agency_id = $1 AND status = 'success' AND model_used IS NOT NULL AND created_at >= ${from} ${to} AND ($8::uuid IS NULL OR broker_id = $8::uuid)) AS ai,
        (SELECT count(*)::int FROM price_read_log
-         WHERE agency_id = $1 AND created_at >= ${from} ${to} AND ($8::uuid IS NULL OR broker_id = $8::uuid)) AS pages`,
-    [agencyId, now.toISOString(), c.voice ?? 0, c.text ?? 0, OLD_FLYER_CREDITS, c.assistant ?? 0, PAGE_OPS, brokerId, since ? new Date(since).toISOString() : null, until ? new Date(until).toISOString() : null]
+         WHERE agency_id = $1 AND created_at >= ${from} ${to} AND ($8::uuid IS NULL OR broker_id = $8::uuid)) AS pages,
+       (SELECT COALESCE(sum(credits_amount), 0)::int
+          FROM helper_actions
+         WHERE agency_id = $1 AND created_at >= ${from} ${to} AND ($8::uuid IS NULL OR broker_id = $8::uuid)
+           AND (billing_status = 'captured' OR ($11::boolean AND billing_status = 'reserved' AND expires_at > $2::timestamptz))) AS helper`,
+    [agencyId, now.toISOString(), c.voice ?? 0, c.text ?? 0, OLD_FLYER_CREDITS, c.assistant ?? 0, PAGE_OPS, brokerId, since ? new Date(since).toISOString() : null, until ? new Date(until).toISOString() : null, Boolean(includeReserved)]
   );
-  return rows[0].ai + rows[0].pages * (c.page ?? 0);
+  return rows[0].ai + rows[0].pages * (c.page ?? 0) + rows[0].helper;
 }
 
 /**

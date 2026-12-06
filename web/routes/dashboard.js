@@ -182,7 +182,7 @@ ${d.sources && d.sources.length
     <div><dt>${L(lang, "ليدز جديدة", "New leads")}</dt><dd>${b.leads}</dd></div>
     <div><dt>${L(lang, "مكالمات", "Contacted")}</dt><dd>${b.contacted}</dd></div>
     <div><dt>${L(lang, "تحريك للأمام", "Moved forward")}</dt><dd>${b.forward}</dd></div>
-    <div><dt>${L(lang, "معاينات", "Viewings")}</dt><dd>${b.viewings}</dd></div>
+    <div><dt>${L(lang, "معاينات", "Showings")}</dt><dd>${b.viewings}</dd></div>
     <div><dt>${L(lang, "وحدات أضافها", "Units added")}</dt><dd>${b.units}</dd></div>
     <div><dt>${L(lang, "وقت الرد", "Response time")}</dt><dd>${minutes(b.responseMin, lang)}</dd></div>
     <div><dt>${L(lang, "ليدز مفتوحين", "Open leads")}</dt><dd>${b.open}</dd></div>

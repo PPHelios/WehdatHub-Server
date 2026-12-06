@@ -11,8 +11,8 @@ const TEMPLATES = {
     unit: "🏠 {الوحدة} · كود {الكود}\n🏷️ {النوع والمكان والمساحة}\n💰 {السعر}\n📝 {الوصف}\n🔗 الصور والتفاصيل: {رابط المشاركة}\n— {اسم البروكر}\n\nالسطور الفاضية بتتشال."
   },
   en: {
-    viewing: "Hello {client's first name},\nYour viewing: {date and time}\n🏠 {unit}\n📍 {place}\nConfirm or pick another time here: {confirm link}\n— {broker's name}\n\nIf the name is not saved: \"Hello,\". Empty lines are left out.",
-    draft: "{client's first name}, a short message (2 to 4 sentences) from the last call or viewing, the broker's notes and the client's request. It never mentions prices or dates that are not on record.",
+    viewing: "Hello {client's first name},\nYour showing: {date and time}\n🏠 {unit}\n📍 {place}\nConfirm or pick another time here: {confirm link}\n— {broker's name}\n\nIf the name is not saved: \"Hello,\". Empty lines are left out.",
+    draft: "{client's first name}, a short message (2 to 4 sentences) from the last call or showing, the broker's notes and the client's request. It never mentions prices or dates that are not on record.",
     unit: "🏠 {unit} · code {code}\n🏷️ {type, place and area}\n💰 {price}\n📝 {description}\n🔗 Photos and details: {share link}\n— {broker's name}\n\nEmpty lines are left out."
   }
 };

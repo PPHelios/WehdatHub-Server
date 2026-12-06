@@ -20,6 +20,8 @@ const Q = require("../domain/searchQuery");
 const { isManager } = require("../lib/authz");
 const Vis = require("../lib/visibility");
 const Stages = require("../domain/leadStages");
+const HelperActions = require("./helperActions");
+const Credits = require("./credits");
 
 // Limits on what is sent to the model, not on what is searched: every active project is scanned for offers.
 const MAX_PROJECTS = 20;
@@ -124,7 +126,7 @@ async function followUpBlock(pool, broker, now) {
   );
   const fmt = (d) => new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", weekday: "short", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(d));
   return {
-    title: "Your follow-ups and viewings (overdue and the next 7 days, Cairo time)",
+    title: "Your follow-ups and showings (overdue and the next 7 days, Cairo time)",
     as_of: cairoDay(now),
     text: rows.map((r) => `${fmt(r.next_follow_up_at)}: ${r.follow_up_kind || "call"} ${Card.refLabel(r.ref)} ${r.name || ""}${r.follow_up_note ? ` (${String(r.follow_up_note).slice(0, 120)})` : ""}`).join("\n") || "(none)"
   };
@@ -171,7 +173,7 @@ async function unitBlock(pool, broker, projectIds) {
  * @returns {Promise<{ answer, found, lang, dates } | { error }>}
  *   dates: [{ project, prices, brochure, plans }] for the projects the answer could use (shown under the answer).
  */
-async function ask(pool, broker, question, { channel = "web", now = new Date(), results = null, voicePaid = false } = {}) {
+async function ask(pool, broker, question, { channel = "web", now = new Date(), results = null, voicePaid = false, freeAi = false } = {}) {
   const q = String(question || "").trim().slice(0, A.MAX_QUESTION);
   if (!q) return { error: "empty" };
   const lang = A.langOf(q);
@@ -211,20 +213,26 @@ async function ask(pool, broker, question, { channel = "web", now = new Date(), 
   if (scopes.followups) blocks.push(await followUpBlock(pool, broker, now));
   // Ask answers from projects, clients and follow-ups only: resale units are searched on the Search page, never here.
 
+  // A paid ask holds its credits before the AI call and captures them on the answer, so concurrent asks cannot overspend. The AI
+  // calls behind a held ask are free. Asks from the helper (freeAi) and voice notes are charged by their own paths.
+  const paid = !freeAi && !voicePaid && !ViewGuard.active();
+  let hold = null;
   let res;
   try {
+    if (paid) hold = await HelperActions.hold(pool, broker, { credits: await Credits.creditsFor(pool, "assistant"), kind: "legacy_ai", now });
     const r = await AI.generateWithCascade({
       contents: A.prompt(q, blocks, { lang, today: cairoDay(now) }),
       config: { responseMimeType: "application/json", temperature: 0 },
       operationType: "assistant",
       // Viewing another agency: no pool or broker in the AI context, so no usage log and no credit is charged there.
-      ctx: ViewGuard.active() ? {} : { pool, broker, voicePaid }
+      ctx: ViewGuard.active() ? {} : { pool, broker, voicePaid, free: freeAi || Boolean(hold) }
     });
     res = A.parseAnswer(r.text, lang);
     // The model said "not found" but the agency's own offers fit: the code's answer is shown, so the reply never contradicts the data.
     if (!res.found && offerReply) res = { answer: offerReply, found: true };
     else if (!res.found && resultsLine) res = { answer: resultsLine, found: true };
   } catch (err) {
+    if (hold) await HelperActions.releaseHold(pool, hold);
     // The AI is off or out of credit: matching offers or a named project are still answered by code from the data.
     if (offerReply) return { answer: offerReply, found: true, lang, dates };
     if (resultsLine) return { answer: resultsLine, found: true, lang, dates };
@@ -233,6 +241,8 @@ async function ask(pool, broker, question, { channel = "web", now = new Date(), 
     return { error: AiBlock.kindOf(err) };
   }
 
+  // Expired during the AI call: not charged and not answered (the AI call behind it is logged free with its real cost).
+  if (hold && !(await HelperActions.captureHold(pool, hold, { now }))) return { error: "ai" };
   // This answer is paid, so the project list the app then reads for the same words adds nothing.
   await require("./aiCharge").recordSearch(pool, broker, q, { free: true });
 

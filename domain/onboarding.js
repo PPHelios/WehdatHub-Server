@@ -48,7 +48,7 @@ const TIPS = {
     ["سجّل الليد برقمه وطلبه (نوع، مكان، ميزانية).", "Save a client with their phone and request (type, place, budget)."],
     ["كل ليد ليه مرحلة ومتابعة جاية.", "Each client has a stage and a next follow-up."],
     ["لما تنزل وحدة تناسب طلبه بيوصلك تنبيه.", "When a unit fits their request, you get an alert."],
-    ["حدّث المرحلة بعد كل مكالمة أو معاينة.", "Update the stage after every call or viewing."]
+    ["حدّث المرحلة بعد كل مكالمة أو معاينة.", "Update the stage after every call or showing."]
   ],
   deals: [
     ["سجّل الصفقة لما الليد يوافق.", "Record a deal once the client agrees."],

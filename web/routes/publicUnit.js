@@ -172,7 +172,7 @@ function unitBody(u, { otherLangUrl, interest = null, plans = {} }) {
   ${projectSection(u)}
   ${plansSection(u, plans)}
   ${u.contact
-    ? html`<section class="card notice"><h2>📞 ${L(lang, "للمعاينة والاستفسار", "For viewings and details")}</h2>
+    ? html`<section class="card notice"><h2>📞 ${L(lang, "للمعاينة والاستفسار", "For showings and details")}</h2>
     <p>${u.contact.name || ""}</p>
     <div class="row">
       ${u.contact.phone ? html`<a class="btn" href="tel:${u.contact.phone}" dir="ltr">${u.contact.phone}</a>` : ""}
@@ -207,7 +207,7 @@ function compareBody(units, { agency, contact, lang, otherLangUrl }) {
     </tbody>
   </table></div>
   ${contact
-    ? html`<section class="card notice"><h2>📞 ${L(lang, "للمعاينة والاستفسار", "For viewings and details")}</h2>
+    ? html`<section class="card notice"><h2>📞 ${L(lang, "للمعاينة والاستفسار", "For showings and details")}</h2>
     <p>${contact.name || ""}</p>
     <div class="row">
       ${contact.phone ? html`<a class="btn" href="tel:${contact.phone}" dir="ltr">${contact.phone}</a>` : ""}
