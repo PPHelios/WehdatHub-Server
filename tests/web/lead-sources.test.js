@@ -91,16 +91,14 @@ test("spend is per agency", async () => {
   expect((await Sources.report(h.pool, rivalAdmin, { month: thisMonth() })).rows.find((x) => x.source === "Facebook")).toMatchObject({ leads: 1, spend: 0 });
 });
 
-test("signed-only Sources keeps the month and excludes pending deals", async () => {
+test("Sources counts only signed/collected deals and keeps the month after saving spend", async () => {
   await seed({ counted: false });
   const { agent, csrf } = await signIn(h, "admin");
   const month = thisMonth();
   const all = await agent.get("/app/sources").query({ month });
-  const signed = await agent.get("/app/sources").query({ month, signed: "1" });
   expect(all.text).toMatch(/data-total><th>[^<]+<\/th><th>4<\/th><th>0<\/th>/); // a pending deal counts nowhere
-  expect(signed.text).toMatch(/data-total><th>[^<]+<\/th><th>4<\/th><th>0<\/th>/);
-  expect(signed.text).toContain('name="signed" value="1"');
-  const saved = await agent.post("/app/sources").set("X-CSRF-Token", csrf).type("form").send({ month, signed: "1", source: "Facebook", amount: "300" });
+  expect(all.text).not.toContain('name="signed"');
+  const saved = await agent.post("/app/sources").set("X-CSRF-Token", csrf).type("form").send({ month, source: "Facebook", amount: "300" });
   expect(saved.status).toBe(303);
-  expect(saved.headers.location).toContain("signed=1");
+  expect(saved.headers.location).toContain(`month=${month}`);
 });

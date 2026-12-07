@@ -29,7 +29,7 @@ function monthRange(month) {
  * The source report for a month: { month, rows: [{ source, leads, deals, commission, spend, perLead, perDeal }], totals }
  * or null for a broker who isn't a manager.
  */
-async function report(pool, actor, { month: monthText = null, now = new Date(), signedOnly = false } = {}) {
+async function report(pool, actor, { month: monthText = null, now = new Date() } = {}) {
   if (!isManager(actor)) return null;
   const month = monthOf(monthText, now);
   const { since, until } = monthRange(month);

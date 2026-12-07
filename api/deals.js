@@ -212,7 +212,7 @@ function register(api, { pool }) {
   });
 
   api.get("/sources", managers, async (req, res) => {
-    const r = await Sources.report(pool, req.session.broker, { month: req.query.month, signedOnly: req.query.signed === "1" });
+    const r = await Sources.report(pool, req.session.broker, { month: req.query.month });
     return r ? res.json(r) : res.status(403).json({ error: "forbidden" });
   });
 
