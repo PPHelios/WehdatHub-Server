@@ -36,6 +36,7 @@ async function seedActivity() {
   await Leads.captureLead(h.pool, await row("colleague"), { phones: "01112345678", name: "Omar Secret" });
   await Leads.markContacted(h.pool, broker, a.id);
   const r = await Deals.createDeal(h.pool, admin, { leadKey: a.ref, unitCode: "VIL-08", price: 8500000, mode: "pct", pct: 2, closingBrokerId: h.BROKERS.broker.id });
+  await h.query("UPDATE deals SET status = 'paid', signed_at = now(), collected_at = now()"); // counted: fully collected (resale)
   expect(r.ok).toBe(true);
   // Another agency's numbers never show.
   await h.insertListing({ code: "B-1", agency_id: h.AGENCY_B, broker_id: h.BROKERS.rival.id });

@@ -88,5 +88,5 @@ test("custom Cairo date range returns the same counts on web and mobile", async 
   expect(mobile.status).toBe(200);
   expect(mobile.body).toMatchObject({ won: 1, lost: 0 });
   expect(web.text).toMatch(/data-kpi="won"[^]*?<strong>1<\/strong>/);
-  expect(web.text).toMatch(/data-kpi="lost"[^]*?<strong>0<\/strong>/);
+  expect(web.text).not.toContain('data-kpi="lost"'); // a zero tile is hidden (isBlankFigure)
 });

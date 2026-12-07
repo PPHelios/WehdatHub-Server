@@ -127,8 +127,11 @@ describe("visibility, corrections and client copies", () => {
     const admin = await Deals.getDeal(h.pool, await row("admin"), deal.id);
     expect(admin.shares).toHaveLength(2);
     expect((await Deals.listDeals(h.pool, await row("colleague"))).rows[0].my_share).toBe(68000);
+    // A pending deal is not counted yet; once fully collected (resale) it counts for the closing broker.
+    expect(await Deals.monthlyTotals(h.pool, await row("admin"))).toEqual([]);
+    await h.query("UPDATE deals SET status = 'paid', signed_at = now(), collected_at = now()");
     expect(await Deals.monthlyTotals(h.pool, await row("admin"))).toEqual([expect.objectContaining({ deals: 1, commission: 170000, agency: 170000, volume: 8500000 })]);
-    expect(await Deals.monthlyTotals(h.pool, await row("colleague"))).toEqual([expect.objectContaining({ deals: 1, mine: 68000 })]);
+    expect(await Deals.monthlyTotals(h.pool, await row("colleague"))).toEqual([expect.objectContaining({ deals: 0, mine: 68000 })]); // the count goes to the closing broker; the colleague only gets the share
 
     const b = await signIn(h, "colleague");
     const page = await b.agent.get("/app/deals/D-0001");

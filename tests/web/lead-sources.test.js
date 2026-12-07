@@ -23,7 +23,7 @@ afterAll(closeHarness);
 const row = async (who) => (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS[who].id]))[0];
 const thisMonth = () => Stages.toCairoLocal(new Date()).slice(0, 7);
 
-async function seed() {
+async function seed({ counted = true } = {}) {
   const admin = await row("admin");
   const broker = await row("broker");
   await h.insertListing({ code: "VIL-08", property_type: "villa" });
@@ -33,6 +33,8 @@ async function seed() {
   await Leads.captureLead(h.pool, broker, { phones: "01012345671" }, { quiet: true });
   // 2% of 8.5M = 170,000 commission.
   expect((await Deals.createDeal(h.pool, admin, { leadKey: a.ref, unitCode: "VIL-08", price: 8500000, mode: "pct", pct: 2 })).ok).toBe(true);
+  // Only a counted deal shows: resale is counted once fully collected (paid + collected_at).
+  if (counted) await h.query("UPDATE deals SET status = 'paid', signed_at = now(), collected_at = now()");
   // Another agency's leads never count.
   await Leads.captureLead(h.pool, await row("rival"), { phones: "01212345678", source: "Facebook" }, { quiet: true });
   return { admin, broker };
@@ -90,12 +92,12 @@ test("spend is per agency", async () => {
 });
 
 test("signed-only Sources keeps the month and excludes pending deals", async () => {
-  await seed();
+  await seed({ counted: false });
   const { agent, csrf } = await signIn(h, "admin");
   const month = thisMonth();
   const all = await agent.get("/app/sources").query({ month });
   const signed = await agent.get("/app/sources").query({ month, signed: "1" });
-  expect(all.text).toMatch(/data-total><th>[^<]+<\/th><th>4<\/th><th>1<\/th>/);
+  expect(all.text).toMatch(/data-total><th>[^<]+<\/th><th>4<\/th><th>0<\/th>/); // a pending deal counts nowhere
   expect(signed.text).toMatch(/data-total><th>[^<]+<\/th><th>4<\/th><th>0<\/th>/);
   expect(signed.text).toContain('name="signed" value="1"');
   const saved = await agent.post("/app/sources").set("X-CSRF-Token", csrf).type("form").send({ month, signed: "1", source: "Facebook", amount: "300" });

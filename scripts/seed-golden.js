@@ -429,13 +429,13 @@ async function seedGolden(pool, { now = new Date() } = {}) {
     return d;
   }
 
-  await mkDeal("D1", { leadKey: "X1", closer: "B1", price: 5000000, comm: 100000, status: "signed", closedAt: atCairo(now, 2), splitAmount: 40000, balAgreed: 100000, alloc: { who: "B1", amount: 40000 }, collection: { amount: 60000, at: atCairo(now, 1) }, payout: { who: "B1", amount: 20000, at: now } });
+  await mkDeal("D1", { leadKey: "X1", closer: "B1", price: 5000000, comm: 100000, status: "paid", closedAt: atCairo(now, 2), splitAmount: 40000, balAgreed: 100000, alloc: { who: "B1", amount: 40000 }, collection: { amount: 60000, at: atCairo(now, 1) }, payout: { who: "B1", amount: 20000, at: now } });
   await mkDeal("D2", { leadKey: "X2", closer: "B3", price: 3000000, comm: 75000, external: 15000, status: "paid", closedAt: atCairo(now, 10), splitAmount: 25000, balAgreed: 75000, alloc: { who: "B3", amount: 25000 }, collection: { amount: 60000, at: atCairo(now, 9) } });
   await mkDeal("D3", { leadKey: "X3", market: "primary", closer: "B2", price: 8000000, comm: 240000, status: "signed", closedAt: new Date(now.getTime() - 3 * HOUR), splitAmount: 60000, devComm: { expected: 240000, status: "claimed", dueAt: atCairo(now, 1) } });
-  await mkDeal("D4", { leadKey: "X4", dealType: "rent", unitCode: units.R09.code, closer: "B4", price: 20000, comm: 20000, status: "signed", closedAt: atCairo(now, 5), splitAmount: 10000 });
-  await mkDeal("D5", { leadKey: "X5", closer: "B1", price: 200000, comm: 4000, currency: "USD", status: "signed", closedAt: atCairo(now, 3), splitAmount: 1500, balAgreed: 4000, alloc: { who: "B1", amount: 1500 }, collection: { amount: 2000, at: atCairo(now, 2) } });
-  await mkDeal("D6", { leadKey: "X6", closer: "B2", price: 150000, comm: 3000, currency: "EUR", status: "signed", closedAt: atCairo(now, 12), splitAmount: 1000, balAgreed: 3000, alloc: { who: "B2", amount: 1000 } });
-  await mkDeal("D7", { leadKey: "X7", closer: "TL1", price: 4000000, comm: 80000, status: "signed", closedAt: atCairo(now, 40), splitAmount: 30000 });
+  await mkDeal("D4", { leadKey: "X4", dealType: "rent", unitCode: units.R09.code, closer: "B4", price: 20000, comm: 20000, status: "paid", closedAt: atCairo(now, 5), splitAmount: 10000 });
+  await mkDeal("D5", { leadKey: "X5", closer: "B1", price: 200000, comm: 4000, currency: "USD", status: "paid", closedAt: atCairo(now, 3), splitAmount: 1500, balAgreed: 4000, alloc: { who: "B1", amount: 1500 }, collection: { amount: 2000, at: atCairo(now, 2) } });
+  await mkDeal("D6", { leadKey: "X6", closer: "B2", price: 150000, comm: 3000, currency: "EUR", status: "paid", closedAt: atCairo(now, 12), splitAmount: 1000, balAgreed: 3000, alloc: { who: "B2", amount: 1000 } });
+  await mkDeal("D7", { leadKey: "X7", closer: "TL1", price: 4000000, comm: 80000, status: "paid", closedAt: atCairo(now, 40), splitAmount: 30000 });
   const d8 = await mkDeal("D8", { leadKey: "X8", market: "primary", closer: "B3", price: 6000000, comm: 180000, status: "cancelled", closedAt: atCairo(now, 2) });
   await pool.query("UPDATE deals SET status = 'cancelled' WHERE id = $1", [d8.id]);
   await Leads.setStage(pool, actors.O, leads.X8.id, { stage: "lost", lostReason: "الصفقة اتلغت" });
@@ -445,7 +445,7 @@ async function seedGolden(pool, { now = new Date() } = {}) {
 
   // GS deal
   const gsLead = await mkLead("S-X1", "عميل سمير", { agency: gs, assigned: "S", stage: "won", createdAt: atCairo(now, 10), lastContactAt: atCairo(now, 11) });
-  const gsDealRes = await Deals.createDeal(pool, actors.S, { leadKey: gsLead.id, market: "resale", dealType: "sale", price: 2000000, mode: "amount", amount: 40000, status: "signed", closingBrokerId: actors.S.id, markSold: false }, { idemKey: "golden-S-D1" });
+  const gsDealRes = await Deals.createDeal(pool, actors.S, { leadKey: gsLead.id, market: "resale", dealType: "sale", price: 2000000, mode: "amount", amount: 40000, status: "paid", closingBrokerId: actors.S.id, markSold: false }, { idemKey: "golden-S-D1" });
   if (gsDealRes.deal) await pool.query("UPDATE deals SET closed_at = $2, created_at = $2, signed_at = CASE WHEN signed_at IS NOT NULL THEN $2::timestamptz END, collected_at = CASE WHEN collected_at IS NOT NULL THEN $2::timestamptz END WHERE id = $1", [gsDealRes.deal.id, atCairo(now, 2).toISOString()]);
 
   // GS leads
