@@ -75,7 +75,7 @@ const SAMPLES = [
     photos: 3,
     theme: "light",
     listing: { ...base, code: "RNT-1", property_type: "apartment", listing_type: "rent", compound: "بيفرلي هيلز", compound_en: "Beverly Hills",
-      price_value: 45000, area_value: 160, bedrooms: 3, bathrooms: 2, furnishing: "furnished", feature_keys: ["appliances", "ac_installed", "view_pool"] }
+      price_value: 45000, area_value: 160, bedrooms: 3, bathrooms: 2, furnishing: "furnished", feature_keys: ["appliances", "view_pool"] }
   },
   {
     name: "07-no-photos-no-logo",
@@ -91,7 +91,7 @@ const SAMPLES = [
       compound: "كمبوند الياسمين الجديد بالقرب من محور الشيخ زايد والمطار الدولي", district: "الشيخ زايد", area_key: "sheikh_zayed",
       price_value: 27500000, area_value: 320, bedrooms: 4, bathrooms: 5, finishing: "ultra_super_lux", delivery_year: 2027,
       feature_keys: ["north_facing", "corner", "master_bedroom", "dressing_room", "nanny_room", "driver_room", "laundry_room", "roof", "private_garden",
-        "view_landscape", "kitchen_installed", "ac_installed", "smart_home", "parking", "club_membership", "security"],
+        "view_landscape", "smart_home", "parking", "club_membership", "security"],
       features_other: ["جاكوزي", "Wine cellar"], details: { land_area: 450, title_en: "Exceptional Corner Twin House with Landscape View and Private Garden" } }
   }
 ];

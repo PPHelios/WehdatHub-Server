@@ -33,7 +33,7 @@ test("closed deal buckets match the lead-scoped list and exclude cancelled deals
   expect((await get("&week=" + ((week + 1) % 4))).body.items).toEqual([]);
   const sources = () => api.get("/api/v1/sources?signed=1").set("Authorization", "Bearer " + login.body.token);
   expect((await sources()).body.totals.deals).toBe(0);
-  await h.pool.query("UPDATE deals SET status = 'signed' WHERE agency_id = $1", [actor.agency_id]);
+  await h.pool.query("UPDATE deals SET status = 'paid', signed_at = now(), collected_at = now() WHERE agency_id = $1", [actor.agency_id]);
   expect((await sources()).body.totals.deals).toBe(1);
   await h.pool.query("UPDATE deals SET status = 'cancelled' WHERE agency_id = $1", [actor.agency_id]);
   expect((await get()).body.items).toEqual([]);

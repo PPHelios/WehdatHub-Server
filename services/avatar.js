@@ -5,6 +5,7 @@
 const Supabase = require("../lib/supabase");
 const { makeAvatarBuffer } = require("../lib/images");
 const { logOperation } = require("../lib/db");
+const { hidesAvatar } = require("../domain/avatars");
 
 /** @returns {Promise<{ok: true, avatarUrl: string} | {error: "photo_missing" | "bad_image" | "storage_unavailable"}>} */
 async function setAvatar(pool, broker, file, via = "app") {
@@ -21,7 +22,7 @@ async function setAvatar(pool, broker, file, via = "app") {
   await pool.query("UPDATE brokers SET avatar_path = $3, avatar_updated_at = now() WHERE id = $1 AND agency_id = $2", [broker.id, broker.agency_id, path]);
   if (old) Supabase.deleteStorageFiles([old]).catch(() => {});
   logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, operation_type: `${via}_avatar_set` });
-  return { ok: true, avatarUrl: Supabase.photoUrl(path) };
+  return { ok: true, avatarUrl: hidesAvatar(broker.role) ? null : Supabase.photoUrl(path) };
 }
 
 async function clearAvatar(pool, broker, via = "app") {
@@ -34,7 +35,7 @@ async function clearAvatar(pool, broker, via = "app") {
 
 async function currentUrl(pool, broker) {
   const path = (await pool.query("SELECT avatar_path FROM brokers WHERE id = $1 AND agency_id = $2", [broker.id, broker.agency_id])).rows[0]?.avatar_path;
-  return path ? Supabase.photoUrl(path) : null;
+  return path && !hidesAvatar(broker.role) ? Supabase.photoUrl(path) : null;
 }
 
 module.exports = { setAvatar, clearAvatar, currentUrl };

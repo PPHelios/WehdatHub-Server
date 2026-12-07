@@ -54,7 +54,7 @@ test("the compound dropdown lists only the agency's compounds; the filters are f
   expect(page).toMatch(/<datalist id="unit-compounds"><option value="Hyde Park">2<\/option><option value="Mountain View">1<\/option><\/datalist>/);
   expect(page).not.toContain("Rival Heights");
   expect(page).toMatch(/<select name="finishing">[\s\S]*value="ultra_super_lux"/);
-  expect(page).toMatch(/<select name="furnishing">[\s\S]*value="kitchen_and_ac"/);
+  expect(page).toMatch(/<select name="furnishing">[\s\S]*value="ac_kitchen"/);
   expect(page).toMatch(/<select name="type">[\s\S]*value="penthouse"/);
 });
 

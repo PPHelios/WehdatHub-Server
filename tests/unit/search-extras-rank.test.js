@@ -89,8 +89,8 @@ describe("extras rank and never hide", () => {
     await h.query("DELETE FROM listings WHERE agency_id = $1", [h.AGENCY_A]);
     await h.insertListing({ code: "ZERO", property_type: "apartment", price_value: 5e6, feature_keys: [] });
     await h.insertListing({ code: "ONE", property_type: "apartment", price_value: 5e6, feature_keys: ["appliances"] });
-    await h.insertListing({ code: "BOTH", property_type: "apartment", price_value: 5e6, feature_keys: ["appliances", "ac_installed"] });
-    const parsed = { filters: { ...Q.emptyFilters(), property_types: ["apartment"], features: ["appliances", "ac_installed"] } };
+    await h.insertListing({ code: "BOTH", property_type: "apartment", price_value: 5e6, feature_keys: ["appliances", "smart_home"] });
+    const parsed = { filters: { ...Q.emptyFilters(), property_types: ["apartment"], features: ["appliances", "smart_home"] } };
     const res = await Search.runSearch(h.pool, h.AGENCY_A, parsed);
     const codes = (await h.query("SELECT id, code FROM listings WHERE id = ANY($1::uuid[])", [res.ids])).reduce((m, r) => ({ ...m, [r.id]: r.code }), {});
     expect(res.ids.map((id) => codes[id])).toEqual(["BOTH", "ONE", "ZERO"]);
@@ -129,7 +129,7 @@ describe("places and words from the logged searches that the quick reader missed
   });
   test("the kitchen with ال, 'full furnished' and 'ned' leave nothing behind", () => {
     expect(read("شقة 3 نوم في هايد بارك، المطبخ تكييفات").filters.place_terms).toEqual([]);
-    expect(read("شقة 3 نوم في هايد بارك، المطبخ تكييفات").filters.furnishing).toBe("kitchen_and_ac");
+    expect(read("شقة 3 نوم في هايد بارك، المطبخ تكييفات").filters.furnishing).toBe("ac_kitchen");
     const a = read("Studio for rent in mivida full furnished").filters;
     expect(a.place_terms).toEqual([]);
     expect(a.furnishing).toBe("furnished");

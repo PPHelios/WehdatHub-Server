@@ -3,6 +3,7 @@
 "use strict";
 
 const WebAuth = require("../lib/webAuth");
+const { hidesAvatar } = require("../domain/avatars");
 const RateLimit = require("../lib/rateLimit");
 const Phone = require("../domain/phone");
 const Onboarding = require("../lib/onboarding");
@@ -20,7 +21,8 @@ const phoneOf = (v) => Onboarding.normalizeEgyptMobile(v) || String(v || "").rep
 const BROKER_BY_PHONE = `SELECT id, agency_id, name, phone_number, phone_normalized, role, preferred_lang
    FROM brokers WHERE phone_normalized = $1 AND is_active = true LIMIT 1`;
 
-const brokerView = (b) => ({ id: b.id, name: b.name, role: b.role, lang: b.preferred_lang === "en" ? "en" : "ar", avatarUrl: require("../lib/supabase").photoUrl(b.avatar_path) });
+const brokerView = (b) => ({ id: b.id, name: b.name, role: b.role, lang: b.preferred_lang === "en" ? "en" : "ar", avatarUrl: hidesAvatar(b.role) ? null : require("../lib/supabase").photoUrl(b.avatar_path) });
+
 const agencyView = (a) => ({ id: a.id, name: a.name, slug: a.slug, logoUrl: a.logo_url || null });
 
 /** True only for the demo broker (demo number inside the demo agency, while DEMO_LOGIN_ENABLED is "true"). */
@@ -105,6 +107,9 @@ function register(api, { pool }) {
     if (!ipGate.allowed) return res.set("Retry-After", String(ipGate.retryAfterSec)).status(429).json({ error: "too_many" });
     const phoneGate = await RateLimit.hit(pool, `login_code_try:phone:${phone}:ip:${req.ip}`, { limit: 5, windowSec: 900 });
     if (!phoneGate.allowed) return res.set("Retry-After", String(phoneGate.retryAfterSec)).status(429).json({ error: "too_many" });
+    // Whatever the IP, one phone gets only a few guesses: many IPs must not add up to a guessed 6-digit code.
+    const phoneOnly = await RateLimit.hit(pool, `login_code_try:phone:${phone}`, { limit: 10, windowSec: 900 });
+    if (!phoneOnly.allowed) return res.set("Retry-After", String(phoneOnly.retryAfterSec)).status(429).json({ error: "too_many" });
     const found = (await pool.query(BROKER_BY_PHONE, [phone])).rows[0];
     const demo = WebAuth.demoLoginAccepted(process.env, found, req.body?.code);
     const broker = demo ? found : await WebAuth.consumeLoginCode(pool, found, req.body?.code);

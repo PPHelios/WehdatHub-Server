@@ -6,6 +6,7 @@
 
 const { isManager } = require("../lib/authz");
 const Vis = require("../lib/visibility");
+const DealCounted = require("../lib/dealCounted");
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 /** A dial with a result. */
@@ -100,7 +101,7 @@ async function downstream(db, agencyId, runIds, { from = null, to = null } = {})
      ), dl AS (
        SELECT DISTINCT d.id, d.commission_total - d.external_share AS agency_share
          FROM deals d JOIN src ON src.lead_id = d.lead_id
-        WHERE d.agency_id = $1 AND d.status IN ('signed', 'paid') AND NOT d.finance_draft AND d.closed_at >= src.at
+        WHERE d.agency_id = $1 AND ${DealCounted.counted("d")} AND ${DealCounted.countedAt("d")} >= src.at
      )
      SELECT (SELECT count(*) FROM src)::int AS leads,
             (SELECT count(DISTINCT lead_id) FROM v)::int AS leads_with_viewing,

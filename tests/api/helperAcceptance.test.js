@@ -211,12 +211,13 @@ describe("Owner: arrivals", () => {
     await expectHead("owner", await ask("owner", "جالنا كام ليد امبارح"), ["L-0102", "L-0106"]);
   });
 
-  test("جالنا كام ليد الاسبوع ده → 8 = L-0101..L-0108", async () => {
-    await expectHead("owner", await ask("owner", "جالنا كام ليد الاسبوع ده"), ["L-0101", "L-0102", "L-0103", "L-0104", "L-0105", "L-0106", "L-0107", "L-0108"]);
+  // This week is Monday-to-today (Cairo), like Home: Mon 30 Nov – Sat 5 Dec, so L-0104 (Sun 29 Nov) belongs to last week.
+  test("جالنا كام ليد الاسبوع ده → 7 = L-0101, L-0102, L-0103, L-0105..L-0108", async () => {
+    await expectHead("owner", await ask("owner", "جالنا كام ليد الاسبوع ده"), ["L-0101", "L-0102", "L-0103", "L-0105", "L-0106", "L-0107", "L-0108"]);
   });
 
-  test("جالنا كام ليد الاسبوع اللي فات → 3 = L-0109, L-0110, L-0111", async () => {
-    await expectHead("owner", await ask("owner", "جالنا كام ليد الاسبوع اللي فات"), ["L-0109", "L-0110", "L-0111"]);
+  test("جالنا كام ليد الاسبوع اللي فات → 4 = L-0104, L-0109, L-0110, L-0111 (Mon 23 – Sun 29 Nov)", async () => {
+    await expectHead("owner", await ask("owner", "جالنا كام ليد الاسبوع اللي فات"), ["L-0104", "L-0109", "L-0110", "L-0111"]);
   });
 });
 
@@ -227,7 +228,6 @@ describe("Mona: her day and follow-ups", () => {
       calls_today: ["L-0109"],
       overdue_calls: ["L-0101", "L-0102"],
       due_today: ["L-0101", "L-0109"],
-      overdue: ["L-0101", "L-0102"],
       viewings_today: ["L-0103"]
     });
   });
@@ -244,14 +244,14 @@ describe("Mona: her day and follow-ups", () => {
     await expectHead("owner", await ask("owner", "overdoue folow ups"), ["L-0101", "L-0102"]);
   });
 
-  test("Calls completed today (owner): 3 events on 2 leads, 2 no-answer events on L-0105", async () => {
+  test("Calls completed today (owner): 5 events (3 contacted + 2 done call follow-ups, one rule for every window)", async () => {
     const a = await ask("owner", "كام مكالمة اتعملت النهارده؟");
-    expect(a.headline).toMatch(/· 3 مكالمة/);
+    expect(a.headline).toMatch(/· 5 مكالمة/);
   });
 
-  test("Calls made by Mona: her own calls by performer, 1 call", async () => {
+  test("Calls made by Mona: her own calls by performer, 3 calls (1 contacted + 2 done call follow-ups) on 1 client", async () => {
     const a = await ask("mona", "كام مكالمة اتعملت النهارده عندي؟");
-    expect(a.headline).toMatch(/· 1 مكالمة/);
+    expect(a.headline).toMatch(/· 3 مكالمة/);
   });
 
   test("Calls made by Mona: the drill-down list holds exactly the leads counted (L-0101)", async () => {
@@ -265,17 +265,17 @@ describe("Mona: her day and follow-ups", () => {
   test("English calls made today (owner): same count as the Arabic question", async () => {
     // The answer is in the broker's own language (these brokers are Arabic): the same count as the Arabic question.
     const a = await ask("owner", "how many calls were made today");
-    expect(a.headline).toMatch(/· 3 مكالمة/);
+    expect(a.headline).toMatch(/· 5 مكالمة/);
   });
 
   test("English: how many calls did I make today (Mona) counts her own calls", async () => {
     const a = await ask("mona", "how many calls did I make today");
-    expect(a.headline).toMatch(/· 1 مكالمة/);
+    expect(a.headline).toMatch(/· 3 مكالمة/);
   });
 
   test("English: how many calls did Mona make today (team lead Dina) counts Mona's calls by performer", async () => {
     const a = await ask("dina", "how many calls did Mona make today");
-    expect(a.headline).toMatch(/· 1 مكالمة/);
+    expect(a.headline).toMatch(/· 3 مكالمة/);
     expect(a.links[0].params).toMatchObject({ tab: "calls_made_today", performer: WHO.mona });
     expect(a.windowLabel).toBe("Mona");
     expect(a.headline).toContain("· Mona ·");

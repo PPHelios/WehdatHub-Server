@@ -21,7 +21,7 @@ describe("cold calling schema, source, and error copy", () => {
   test("adds Cold Call to Stages.SOURCES", () => {
     expect(Stages.SOURCES.some(([en, ar]) => en === "Cold Call" && Boolean(ar))).toBe(true);
     expect(Stages.sourceLabel("Cold Call", "en")).toBe("Cold Call");
-    expect(Stages.sourceLabel("Cold Call", "ar")).toBe("مكالمة باردة");
+    expect(Stages.sourceLabel("Cold Call", "ar")).toBe("قائمة مكالمات");
   });
 
   test("provides Arabic and English ErrorText copy for every cold call error code", () => {

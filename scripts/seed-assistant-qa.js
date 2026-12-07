@@ -183,7 +183,7 @@ async function seed(pool, agencyId) {
           dealType: "sale", status: "signed", closingBrokerId: closer.id, markSold: false, notes: "QA seed"
         }, { idemKey: `qa-seed-${d}` });
         if (r.error) throw new Error(`QA deal ${d}: ${r.error}`);
-        await pool.query("UPDATE deals SET closed_at = $2, created_at = $2 WHERE agency_id = $1 AND idem_key = $3", [agencyId, when.toISOString(), `qa-seed-${d}`]);
+        await pool.query("UPDATE deals SET closed_at = $2, created_at = $2, signed_at = CASE WHEN signed_at IS NOT NULL THEN $2::timestamptz END, collected_at = CASE WHEN collected_at IS NOT NULL THEN $2::timestamptz END WHERE agency_id = $1 AND idem_key = $3", [agencyId, when.toISOString(), `qa-seed-${d}`]);
       }
     }
   }

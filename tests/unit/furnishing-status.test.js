@@ -6,15 +6,15 @@ const Q = require("../../domain/searchQuery");
 const Search = require("../../services/search");
 
 describe("kitchen and AC is a furnishing status", () => {
-  test.each(["kitchen and ac", "kitchen and AC", "ac and kitchen", "شقة مطبخ وتكييف", "مطبخ و تكييف"])("%s → status kitchen_and_ac, no feature filters", (t) => {
+  test.each(["kitchen and ac", "kitchen and AC", "ac and kitchen", "شقة مطبخ وتكييف", "مطبخ و تكييف"])("%s → status ac_kitchen, no feature filters", (t) => {
     const f = Q.fallbackParse(t).filters;
-    expect(f.furnishing).toBe("kitchen_and_ac");
+    expect(f.furnishing).toBe("ac_kitchen");
     expect(f.features).toEqual([]);
   });
   test("with furnished said, the two features stay as features", () => {
     const f = Q.fallbackParse("fully furnished with kitchen and ac").filters;
     expect(f.furnishing).toBe("furnished");
-    expect(f.features).toEqual(expect.arrayContaining(["ac_installed", "kitchen_installed"]));
+    expect(f.features).not.toContain("ac_installed");
   });
   test("the AI cannot add a status outside the list", () => {
     const f = Q.normalizeAiSearch({ intent: "search", filters: { furnishing: "garden view" } }).filters;
@@ -22,7 +22,7 @@ describe("kitchen and AC is a furnishing status", () => {
   });
   test("the search puts the exact status first, then blank status", () => {
     const { sql } = Search.buildSearchQuery("a", Q.fallbackParse("kitchen and ac"));
-    expect(sql).toMatch(/CASE WHEN l\.furnishing = ANY\(\$\d+::text\[\]\) OR \(l\.furnishing IS NULL AND l\.feature_keys @> \$\d+::text\[\]\) THEN 0 WHEN l\.furnishing = ANY/);
+    expect(sql).toMatch(/CASE WHEN l\.furnishing = ANY\(\$\d+::text\[\]\) THEN 0 WHEN l\.furnishing = ANY/);
     expect(sql).toMatch(/l\.furnishing IS NULL OR l\.furnishing = ANY/);
   });
 });
@@ -34,9 +34,9 @@ describe("free-text furnishing maps to one fixed status", () => {
     ["مفروشه", "furnished"], ["مفروش", "furnished"], ["فرش كامل", "furnished"], ["fully furnished", "furnished"], ["furnished", "furnished"],
     ["نص مفروشه", "semi_furnished"], ["نصف مفروش", "semi_furnished"], ["نص مفروش", "semi_furnished"], ["semi furnished", "semi_furnished"],
     ["فاضيه", "unfurnished"], ["فاضي", "unfurnished"], ["بدون فرش", "unfurnished"], ["غير مفروشه", "unfurnished"], ["unfurnished", "unfurnished"],
-    ["مطبخ وتكييف", "kitchen_and_ac"], ["مطبخ و تكييفات", "kitchen_and_ac"], ["kitchen and ac", "kitchen_and_ac"],
-    ["تكييفات", "ac_only"], ["تكييف", "ac_only"], ["تكيفات بس", "ac_only"],
-    ["مطبخ", "kitchen_only"], ["مطبخ بس", "kitchen_only"]
+    ["مطبخ وتكييف", "ac_kitchen"], ["مطبخ و تكييفات", "ac_kitchen"], ["kitchen and ac", "ac_kitchen"],
+    ["تكييفات", "ac"], ["تكييف", "ac"], ["تكيفات بس", "ac"],
+    ["مطبخ", "kitchen"], ["مطبخ بس", "kitchen"]
   ])("%s → %s", (text, expected) => {
     expect(mapFurnishing(text)).toBe(expected);
   });
@@ -64,19 +64,18 @@ describe("free-text finishing maps to one fixed status", () => {
 describe("AC only and kitchen only are searchable statuses", () => {
   test("AC only sets ac_only and drops the AC feature", () => {
     const f = Q.fallbackParse("شقة تكييف بس").filters;
-    expect(f.furnishing).toBe("ac_only");
+    expect(f.furnishing).toBe("ac");
     expect(f.features).not.toContain("ac_installed");
   });
   test("kitchen only sets kitchen_only", () => {
     const f = Q.fallbackParse("kitchen only apartment").filters;
-    expect(f.furnishing).toBe("kitchen_only");
+    expect(f.furnishing).toBe("kitchen");
     expect(f.features).not.toContain("kitchen_installed");
   });
   test("plain AC or plain kitchen ('with AC') reads as the AC-only / kitchen-only status, which lists kitchen and AC next (Haytham 2026-11-12)", () => {
-    expect(Q.fallbackParse("apartment with ac").filters).toMatchObject({ furnishing: "ac_only", features: [] });
-    expect(Q.fallbackParse("apartment with kitchen").filters).toMatchObject({ furnishing: "kitchen_only", features: [] });
-    expect(Q.normalizeAiSearch({ filters: { features: ["ac_installed"] } }).filters.furnishing).toBe("ac_only");
-  });
+    expect(Q.fallbackParse("apartment with ac").filters).toMatchObject({ furnishing: "ac", features: [] });
+    expect(Q.fallbackParse("apartment with kitchen").filters).toMatchObject({ furnishing: "kitchen", features: [] });
+      });
   test("the AI's finishing and furnishing values are mapped to the fixed set", () => {
     const f = Q.normalizeAiSearch({ intent: "search", filters: { furnishing: "semi furnished", finishing: ["نص تشطيب"] } }).filters;
     expect(f.furnishing).toBe("semi_furnished");
@@ -99,7 +98,7 @@ describe("shared furnishing and finishing readers (Parser consolidation, Phase 1
     ["مفروشة", "furnished"],
     ["fully furnished", "furnished"],
     ["مفروشة مع مطبخ وتكييف", "furnished"],
-    ["مطبخ وتكييف", "kitchen_and_ac"],
+    ["مطبخ وتكييف", "ac_kitchen"],
   ])("furnishing %s", (t, v) => expect(readFurnishing(t).value).toBe(v));
   test("conflicting furnishing words are not sure", () => expect(readFurnishing("مفروش او فاضي")).toEqual({ value: null, sure: false }));
   test.each([
@@ -118,4 +117,16 @@ describe("shared furnishing and finishing readers (Parser consolidation, Phase 1
     ["لوكس", null],
     ["تشطيب", null],
   ])("finishing %s", (t, v) => expect(readFinishing(t).value).toBe(v));
+});
+
+describe("AC and kitchen are furnishing values, not feature keys", () => {
+  const F = require("../../domain/features");
+  const { mapFurnishing } = require("../../domain/furnishingStatus");
+  test("the dictionary has no AC or kitchen feature", () => {
+    expect(F.FEATURES.some((x) => /ac_installed|kitchen_installed/.test(x.key))).toBe(false);
+  });
+  test.each([["مطبخ", "kitchen"], ["تكييفات", "ac"], ["مطبخ وتكييفات", "ac_kitchen"], ["kitchen", "kitchen"], ["ac", "ac"], ["air conditioning", "ac"]])("%s maps to furnishing %s", (t, v) => {
+    expect(mapFurnishing(t)).toBe(v);
+    expect(Q.fallbackParse(`شقة ${t}`).filters.furnishing).toBe(v);
+  });
 });

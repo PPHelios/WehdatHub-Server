@@ -26,14 +26,14 @@ async function byPlace(db, agencyId, { minUnits = MIN_UNITS } = {}) {
 // P1: rent extras, so a furnished flat isn't compared with an empty one.
 const EXTRAS = `CASE WHEN furnishing = 'furnished' OR 'furnished' = ANY(feature_keys) THEN 'furnished'
   WHEN furnishing = 'semi_furnished' THEN 'semi_furnished'
-  WHEN feature_keys && ARRAY['kitchen_installed', 'ac_installed']::text[] THEN 'kitchen_ac' ELSE 'none' END`;
+  WHEN furnishing IN ('ac_kitchen', 'ac', 'kitchen') THEN 'kitchen_ac' ELSE 'none' END`;
 
-/** The rent extras group of a unit: furnished, semi_furnished, kitchen_ac (fitted kitchen or ACs) or none. */
+/** The rent extras group of a unit: furnished, semi_furnished, kitchen_ac (kitchen and/or ACs) or none. */
 function extrasOf(l) {
   const keys = Array.isArray(l.feature_keys) ? l.feature_keys : [];
   if (l.furnishing === "furnished" || keys.includes("furnished")) return "furnished";
   if (l.furnishing === "semi_furnished") return "semi_furnished";
-  return keys.includes("kitchen_installed") || keys.includes("ac_installed") ? "kitchen_ac" : "none";
+  return ["ac_kitchen", "ac", "kitchen"].includes(l.furnishing) ? "kitchen_ac" : "none";
 }
 
 /**

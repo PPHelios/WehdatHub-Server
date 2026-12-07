@@ -16,7 +16,7 @@ const { isManager, isAgencyOwner, isDataEntry, canWorkColdCallRow } = require(".
 
 /** Managers and data entry see every owner (VIP owners stay hidden: Vis.owners); brokers see their own units' owners. */
 const seesAllOwners = (viewer) => isManager(viewer) || isDataEntry(viewer);
-const { logOperation } = require("../lib/db");
+const { logOperation, withTransaction } = require("../lib/db");
 const Vis = require("../lib/visibility");
 
 const NOTE_MAX = 2000;
@@ -49,6 +49,9 @@ async function nextCode(db, agencyId) {
 async function findOrCreate(db, agencyId, { phone, name = null, brokerId = null }) {
   const digits = Phone.normalizePhone(phone);
   if (!digits) return null;
+  // One lock per agency + phone, so two units saved at once with a new owner phone make one profile (phones has no unique index).
+  if (typeof db.release !== "function") return withTransaction(db, (client) => findOrCreate(client, agencyId, { phone, name, brokerId }));
+  await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`owner:${agencyId}:${digits}`]);
   const found = await db.query("SELECT * FROM unit_owners WHERE agency_id = $1 AND phones @> ARRAY[$2]::text[] ORDER BY created_at LIMIT 1", [agencyId, digits]);
   if (found.rows[0]) {
     if (!found.rows[0].name && name) await db.query("UPDATE unit_owners SET name = $2, updated_at = now() WHERE id = $1", [found.rows[0].id, clean(name, 120)]);
@@ -97,7 +100,7 @@ async function approversFor(db, owner) {
     const de = await q(["data_entry"]);
     if (de.length) return de;
   }
-  const mgr = await q(["manager", "admin", "team_lead"]);
+  const mgr = await q(["manager", "admin"]); // team leads cannot decide (canDecide), so they are not asked
   if (mgr.length) return mgr;
   return q(["owner"]);
 }
@@ -146,9 +149,9 @@ async function pendingFor(pool, viewer) {
       WHERE r.agency_id = $1 AND r.status = 'pending' ORDER BY r.created_at LIMIT 200`,
     [viewer.agency_id]
   );
-  const out = [];
-  for (const r of rows) if (await canDecide(pool, viewer, { agency_id: r.agency_id, is_private: r.is_private })) out.push(r);
-  return out;
+  const may = new Map(); // the answer depends only on whether the owner is VIP, so ask once per kind
+  for (const priv of new Set(rows.map((r) => Boolean(r.is_private)))) may.set(priv, await canDecide(pool, viewer, { agency_id: viewer.agency_id, is_private: priv }));
+  return rows.filter((r) => may.get(Boolean(r.is_private)));
 }
 
 /** Approves (the owner takes the new name; units of a non-VIP owner follow) or rejects a request. History and the operation log record it. */
@@ -159,15 +162,20 @@ async function decideRequest(pool, viewer, requestId, approve) {
   if (!r) return { error: "not_found" };
   if (r.status !== "pending") return { error: "decided" };
   if (!(await canDecide(pool, viewer, { agency_id: r.agency_id, is_private: r.is_private }))) return { error: "forbidden" };
-  const upd = await pool.query("UPDATE owner_change_requests SET status = $2, decided_by = $3, decided_at = now() WHERE id = $1 AND status = 'pending'", [r.id, approve ? "approved" : "rejected", viewer.id]);
-  if (!upd.rowCount) return { error: "decided" };
-  if (approve) {
-    await pool.query("UPDATE unit_owners SET name = $3, updated_at = now() WHERE id = $1 AND agency_id = $2", [r.owner_id, r.agency_id, r.new_value]);
-    await addEvent(pool, r.agency_id, r.owner_id, viewer.id, "edited", { name: r.new_value, approved_request: r.id });
-    if (!r.is_private) await pool.query("UPDATE listings SET details = details || jsonb_build_object('owner_name', $3::text) WHERE owner_id = $1 AND agency_id = $2 AND details ? 'owner_name'", [r.owner_id, r.agency_id, r.new_value]);
-  } else {
-    await addEvent(pool, r.agency_id, r.owner_id, viewer.id, "rename_rejected", { name: r.new_value });
-  }
+  // The status and the new name change together or not at all.
+  const lost = await withTransaction(pool, async (db) => {
+    const upd = await db.query("UPDATE owner_change_requests SET status = $2, decided_by = $3, decided_at = now() WHERE id = $1 AND status = 'pending'", [r.id, approve ? "approved" : "rejected", viewer.id]);
+    if (!upd.rowCount) return true;
+    if (approve) {
+      await db.query("UPDATE unit_owners SET name = $3, updated_at = now() WHERE id = $1 AND agency_id = $2", [r.owner_id, r.agency_id, r.new_value]);
+      await addEvent(db, r.agency_id, r.owner_id, viewer.id, "edited", { name: r.new_value, approved_request: r.id });
+      if (!r.is_private) await db.query("UPDATE listings SET details = details || jsonb_build_object('owner_name', $3::text) WHERE owner_id = $1 AND agency_id = $2 AND details ? 'owner_name'", [r.owner_id, r.agency_id, r.new_value]);
+    } else {
+      await addEvent(db, r.agency_id, r.owner_id, viewer.id, "rename_rejected", { name: r.new_value });
+    }
+    return false;
+  });
+  if (lost) return { error: "decided" };
   logOperation(pool, { agency_id: r.agency_id, broker_id: viewer.id, operation_type: approve ? "owner_rename_approved" : "owner_rename_rejected", status: "success", metadata: { request_id: r.id, owner_id: r.owner_id } });
   return { ok: true, approved: Boolean(approve) };
 }
@@ -297,6 +305,14 @@ async function scopeIsAll(pool, agencyId) {
   return rows[0]?.s === "all";
 }
 
+// The viewer id goes into SQL text, so only a real uuid may pass (anything else throws, never reaches a query).
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function viewerId(viewer) {
+  const id = String(viewer.id);
+  if (!UUID.test(id)) throw new Error("viewer id is not a uuid");
+  return id;
+}
+
 /**
  * On top of Vis.units: a broker sees an owner's unit only when they may see that unit's secret details: their own active unit,
  * every unit when the agency opened secret details to all brokers, or a unit a manager approved for them in the last 30 days.
@@ -305,7 +321,7 @@ async function scopeIsAll(pool, agencyId) {
 function brokerSees(viewer, scopeAll, alias = "u") {
   if (seesAllOwners(viewer)) return "";
   if (scopeAll) return "";
-  const me = String(viewer.id).replace(/[^0-9a-f-]/gi, "");
+  const me = viewerId(viewer);
   return ` AND ((${alias}.broker_id = '${me}'::uuid AND ${alias}.status = 'active') OR EXISTS (SELECT 1 FROM unit_access_requests r WHERE r.listing_id = ${alias}.id AND r.broker_id = '${me}'::uuid AND r.status = 'approved' AND r.decided_at > now() - make_interval(days => 30)))`;
 }
 
@@ -373,7 +389,7 @@ async function listFor(pool, viewer, { q = "", limit = 50, offset = 0, onlyPriva
   const digits = Phone.normalizePhone(term);
   const privateOnly = onlyPrivate && isAgencyOwner(viewer) ? " AND o.is_private" : "";
   const scopeAll = await scopeIsAll(pool, viewer.agency_id);
-  const me = String(viewer.id).replace(/[^0-9a-f-]/gi, "");
+  const me = viewerId(viewer);
 
   let visibilityClause;
   if (coldCallUnitless) {
@@ -397,7 +413,7 @@ async function listFor(pool, viewer, { q = "", limit = 50, offset = 0, onlyPriva
     `SELECT o.*, (SELECT count(*)::int FROM listings u WHERE u.owner_id = o.id AND u.agency_id = o.agency_id AND ${Vis.units("u")}${brokerSees(viewer, scopeAll)}) AS unit_count${pendingSel}
        FROM unit_owners o
       WHERE o.agency_id = $1 AND ${Vis.owners("o")}${privateOnly}
-        AND (CASE WHEN $2::text = '' THEN true ELSE (o.name ILIKE '%' || $2 || '%' OR upper(o.code) = upper($2) OR ($3::text IS NOT NULL AND o.phones @> ARRAY[$3]::text[])) END)
+        AND (CASE WHEN $2::text = '' THEN true ELSE (normalize_search(o.name) LIKE '%' || normalize_search($2) || '%' OR upper(o.code) = upper($2) OR ($3::text IS NOT NULL AND o.phones @> ARRAY[$3]::text[])) END)
         AND (${visibilityClause})
       ORDER BY o.created_at DESC LIMIT $4 OFFSET $5`,
     [viewer.agency_id, term.replace(/[%_\\]/g, (c) => `\\${c}`), digits, limit + 1, offset]

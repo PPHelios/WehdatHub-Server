@@ -180,7 +180,7 @@ test("categorized closing counts match deal drilldowns and Team evidence exposes
   const lead = (await Leads.captureLead(h.pool, member, { phones: "01012300041", name: "Closed Sale" })).lead;
   const deal = await Deals.createDeal(h.pool, member, { leadKey: lead.ref, unitCode: "HOME-CL1", price: 3000000, mode: "pct", pct: 2 });
   expect(deal.ok).toBe(true);
-  await h.query("UPDATE deals SET status = 'signed' WHERE id = $1", [deal.deal.id]);
+  await h.query("UPDATE deals SET status = 'paid', signed_at = now(), collected_at = now() WHERE id = $1", [deal.deal.id]);
   const home = await get("admin", "/api/v1/today/home?scope=team&window=week");
   expect(home.status).toBe(200);
   expect(home.body.closings.resale.total).toBe(1);
@@ -205,7 +205,7 @@ test("Owner cash and booked commission preserve currency and gate ledger evidenc
   const lead = (await Leads.captureLead(h.pool, owner, { phones: "01012300051", name: "Cash Evidence" })).lead;
   const result = await Deals.createDeal(h.pool, owner, { leadKey: lead.ref, unitCode: "HOME-CASH1", price: 3000000, mode: "pct", pct: 2 });
   expect(result.ok).toBe(true);
-  await h.query("UPDATE deals SET status = 'signed' WHERE id = $1", [result.deal.id]);
+  await h.query("UPDATE deals SET status = 'paid', signed_at = now(), collected_at = now() WHERE id = $1", [result.deal.id]);
   const [balance] = await h.query("INSERT INTO deal_money_balances (agency_id, deal_id, currency, payer, agreed_minor) VALUES ($1, $2, 'USD', 'client', 30000) RETURNING id", [owner.agency_id, result.deal.id]);
   await h.query("INSERT INTO deal_money_entries (agency_id, balance_id, kind, amount_minor, on_date, confirmed_at, confirmed_by, created_by, idem_key) VALUES ($1, $2, 'collection', 12345, $3, now(), $4, $4, 'home-cash-evidence')", [owner.agency_id, balance.id, cairoDay(new Date()), owner.id]);
   await h.query("UPDATE agencies SET crm_settings = crm_settings || '{\"fx\":{\"USD\":50}}'::jsonb WHERE id = $1", [owner.agency_id]);
@@ -234,4 +234,18 @@ test("Owner cash and booked commission preserve currency and gate ledger evidenc
   expect(ledger.status).toBe(200);
   expect(ledger.body.items).toMatchObject([{ currency: "USD", amount: "123.45" }]);
   expect((await get("broker", "/api/v1/deals/cash-activity?" + query)).status).toBe(403);
+});
+
+test("dashboard: overdue counts calls only, overdue viewings are their own count", async () => {
+  const Dash = require("../../services/dashboards");
+  await Leads.captureLead(h.pool, await row("broker"), { phones: "01012300008", name: "Late Call" });
+  await Leads.captureLead(h.pool, await row("broker"), { phones: "01012300009", name: "Late Viewing" });
+  const past = new Date(Date.now() - 2 * HOUR).toISOString();
+  await h.query("UPDATE leads SET follow_up_status = 'open', next_follow_up_at = $2, follow_up_kind = 'call' WHERE name = $1", ["Late Call", past]);
+  await h.query("UPDATE leads SET follow_up_status = 'open', next_follow_up_at = $2, follow_up_kind = 'viewing' WHERE name = $1", ["Late Viewing", past]);
+  const d = await Dash.agencyDashboard(h.pool, await row("admin"), { days: 30 });
+  expect(d.overdue).toBe(1);
+  expect(d.overdueViewings).toBe(1);
+  expect(await listTotal("admin", "tab=overdue_calls")).toBe(d.overdue);
+  expect(await listTotal("admin", "tab=overdue_viewings")).toBe(d.overdueViewings);
 });

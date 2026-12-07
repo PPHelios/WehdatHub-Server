@@ -2,10 +2,13 @@
 
 const Authz = require("../lib/authz");
 const Vis = require("../lib/visibility");
+const DealCounted = require("../lib/dealCounted");
 const Stages = require("../domain/leadStages");
 const { allows } = require("../domain/segments");
 const { isId } = require("../lib/dealScope");
 const { MAX_RANGE_DAYS, DAY_MS } = require("../domain/assistantRouter");
+
+const { callEventSql } = require("../lib/callEvents");
 
 const PAGE = 20;
 const RESPONSE_FROM = `leads l LEFT JOIN LATERAL (
@@ -27,9 +30,9 @@ const SOURCES = {
   response_activity: { ...RESPONSE_ROWS, at: RESPONSE_AT, where: `${RESPONSE_BROKER} IS NOT NULL` },
   deals: {
     from: "deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id", // vis:exempt: queryParts adds Vis.leads("l")
-    agency: "d.agency_id", broker: "d.closing_broker_id", at: "d.closed_at",
-    where: "d.status IN ('signed', 'paid')",
-    columns: "d.id, d.ref, d.unit_code AS name, d.closed_at AS at, d.status, d.price AS value, d.commission_total AS commission",
+    agency: "d.agency_id", broker: "d.closing_broker_id", at: DealCounted.countedAt("d"),
+    where: DealCounted.counted("d"),
+    columns: `d.id, d.ref, d.unit_code AS name, ${DealCounted.countedAt("d")} AS at, d.status, d.price AS value, d.commission_total AS commission`,
     order: "at DESC, id DESC"
   },
   created: {
@@ -52,6 +55,12 @@ const SOURCES = {
     columns: "e.id, l.ref, l.name, e.created_at AS at", order: "at DESC, id DESC"
   }
 };
+
+// One row per counted event, the same rules as dashboards.brokerActivity: calls = contacted + done follow-ups that are not showings.
+const ACTIVITY_ROWS = { ...SOURCES.followed_up, where: null };
+SOURCES.calls_made = { ...ACTIVITY_ROWS, where: callEventSql("e") };
+SOURCES.showings_done = { ...ACTIVITY_ROWS, where: "e.undone_at IS NULL AND ((e.kind = 'follow_up_done' AND e.data->>'kind' = 'viewing'))" };
+const OWN_KINDS = new Set(["calls_made", "showings_done"]);
 
 function sourceFor(filter) {
   const kind = filter.kind === "followed_up_leads" ? "followed_up" : filter.kind;
@@ -84,7 +93,9 @@ async function totals(pool, actor, filter) {
 }
 
 async function page(pool, actor, filter, offset) {
-  if (!Authz.isManager(actor)) return { status: 403, error: "forbidden" };
+  // A broker may open the rows behind their own calls and showings, nothing else.
+  const own = OWN_KINDS.has(filter?.kind) && Array.isArray(filter.ids) && filter.ids.length === 1 && filter.ids[0] === actor.id;
+  if (!Authz.isManager(actor) && !own) return { status: 403, error: "forbidden" };
   const source = filter && typeof filter.kind === "string" && sourceFor(filter);
   if (!source || !Number.isSafeInteger(offset) || offset < 0 ||
       !(filter.ids === null || (Array.isArray(filter.ids) && filter.ids.every((id) => typeof id === "string" && isId(id))))) {

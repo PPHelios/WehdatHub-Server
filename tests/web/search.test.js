@@ -98,7 +98,7 @@ describe("same filters, same units, same order as WhatsApp", () => {
     expect(webCodes(form.text)).toEqual(["MV-3B"]);
   });
 
-  test("every feature is shown as a tag (WhatsApp cuts the line with +N)", async () => {
+  test("the web card keeps only its few chips (WhatsApp cuts the feature line with +N)", async () => {
     await seedInventory();
     h.AI.respond(() => ({ intent: "search", filters: { compound: "Mountain View iCity", features: ["corner"] } }));
     const wa = textOf(await h.text("broker", "icity corner"));
@@ -106,7 +106,8 @@ describe("same filters, same units, same order as WhatsApp", () => {
     const { agent } = await signIn(h, "broker");
     const web = await agent.get("/app/search").query({ q: "icity corner" });
     const tags = [...web.text.matchAll(/<li>([^<]+)<\/li>/g)].map((m) => m[1]);
-    expect(tags).toEqual(expect.arrayContaining(["بحري", "ناصية", "غرفة مربية", "روف", "أسانسير"]));
+    // The web card shows only finishing, furnishing and the garden of apartments and chalets; the other features stay on the unit page.
+    expect(tags).not.toEqual(expect.arrayContaining(["ناصية"]));
   });
 });
 

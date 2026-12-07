@@ -49,6 +49,7 @@ async function teamBoard(pool, broker) {
   if (!manager && String(broker?.role || "").toLowerCase() !== "team_lead") return null;
   const Vis = require("../lib/visibility");
   const Stages = require("../domain/leadStages");
+  const { hidesAvatar } = require("../domain/avatars");
   const members = (
     await pool.query(
       `SELECT id, name, role, away_until, team_lead_id, avatar_path FROM brokers
@@ -63,7 +64,7 @@ async function teamBoard(pool, broker) {
       await pool.query(
         `SELECT l.assigned_broker_id AS id,
                 count(*) FILTER (WHERE l.stage NOT IN ${Stages.CLOSED_SQL})::int AS open,
-                count(*) FILTER (WHERE l.follow_up_status = 'open' AND l.next_follow_up_at < now())::int AS overdue,
+                count(*) FILTER (WHERE l.stage NOT IN ${Stages.CLOSED_SQL} AND COALESCE(l.follow_up_kind, 'call') = 'call' AND l.follow_up_status = 'open' AND l.next_follow_up_at < now())::int AS overdue,
                 count(*) FILTER (WHERE l.follow_up_status = 'open' AND l.next_follow_up_at >= now() AND l.next_follow_up_at < now() + interval '1 day')::int AS soon
            FROM leads l WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.assigned_broker_id = ANY($2::uuid[]) GROUP BY l.assigned_broker_id`,
         [broker.agency_id, ids]
@@ -73,7 +74,7 @@ async function teamBoard(pool, broker) {
   return members.map((m) => {
     const c = counts.get(m.id) || {};
     const away = m.away_until && new Date(m.away_until) > new Date();
-    return { id: m.id, name: m.name, role: m.role, teamLeadId: m.team_lead_id || null, avatarUrl: require("../lib/supabase").photoUrl(m.avatar_path), me: m.id === broker.id, away: Boolean(away), open: c.open || 0, overdue: c.overdue || 0, soon: c.soon || 0 };
+    return { id: m.id, name: m.name, role: m.role, teamLeadId: m.team_lead_id || null, avatarUrl: hidesAvatar(m.role) ? null : require("../lib/supabase").photoUrl(m.avatar_path), me: m.id === broker.id, away: Boolean(away), open: c.open || 0, overdue: c.overdue || 0, soon: c.soon || 0 };
   });
 }
 

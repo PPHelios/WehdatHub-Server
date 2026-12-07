@@ -356,7 +356,7 @@ async function createSheet(pool, actor, plan, { now = new Date(), importId = nul
       await Notifications.notifyBroker(pool, b, {
         kind: "cold_call_assignment",
         dedupeKey: `cc_assign:${sheet.id}:${b.id}`,
-        title: L(b, `📞 شيت مكالمات باردة جديد: ${sheet.title}`, `📞 Cold call sheet assigned: ${sheet.title}`),
+        title: L(b, `📞 شيت جديد من قوائم المكالمات: ${sheet.title}`, `📞 Cold call sheet assigned: ${sheet.title}`),
         body: L(b, `اتسلملك ${n} رقم للاتصال.`, `${n} numbers assigned to you to call.`),
         url: `/app/cold-calls/${sheet.id}`,
         now
@@ -778,7 +778,7 @@ async function assignRow(pool, actor, rowId, assigneeId, expectedVersion, { now 
       await Notifications.notifyBroker(pool, targetBroker, {
         kind: "cold_call_assignment",
         dedupeKey: `cc_row_assign:${rowId}:${targetBroker.id}:${res.row.version}`,
-        title: L(targetBroker, `📞 رقم مكالمة باردة اتسلملك`, `📞 Cold call row assigned to you`),
+        title: L(targetBroker, `📞 رقم من قوائم المكالمات اتسلملك`, `📞 Cold call row assigned to you`),
         body: L(targetBroker, `من شيت: ${res.sheet.title}`, `From sheet: ${res.sheet.title}`),
         url: `/app/cold-calls/${res.sheet.id}`,
         now
@@ -1243,7 +1243,7 @@ async function convertRowToLead(pool, actor, rowId, { name = undefined, notes = 
       await Notifications.notifyBroker(pool, closer, {
         kind: "assignment",
         dedupeKey: `cc_lead_assign:${lead.id}`,
-        title: L(closer, `🆕 ليد جديد من المكالمات الباردة: ${Card.displayName(lead, "ar")} · ${ref}`, `🆕 New Cold Call lead: ${Card.displayName(lead, "en")} · ${ref}`),
+        title: L(closer, `🆕 ليد جديد من قوائم المكالمات: ${Card.displayName(lead, "ar")} · ${ref}`, `🆕 New Cold Call lead: ${Card.displayName(lead, "en")} · ${ref}`),
         body: L(closer, `بعته: ${actor.name || "—"}`, `Sent by: ${actor.name || "—"}`),
         url: `/app/leads/${ref}`,
         leadId: lead.id,
@@ -1255,7 +1255,7 @@ async function convertRowToLead(pool, actor, rowId, { name = undefined, notes = 
       await Notifications.notifyBroker(pool, m, {
         kind: "manager_alert",
         dedupeKey: `cc_unassigned:${lead.id}`,
-        title: L(m, `🆕 ليد جديد (مكالمات باردة) محتاج توزيع: ${ref}`, `🆕 Unassigned Cold Call lead: ${ref}`),
+        title: L(m, `🆕 ليد جديد (قوائم المكالمات) محتاج توزيع: ${ref}`, `🆕 Unassigned Cold Call lead: ${ref}`),
         body: L(m, `بعته: ${actor.name || "—"}`, `Sent by: ${actor.name || "—"}`),
         url: `/app/leads/${ref}`,
         leadId: lead.id,
@@ -1415,7 +1415,7 @@ async function convertRowToOwner(pool, actor, rowId, { name = undefined, notes =
         await Notifications.notifyBroker(pool, a, {
           kind: "manager_alert",
           dedupeKey: `cc_vip_match:${tx.vipOwner.id}:${rowId}`,
-          title: L(a, `⭐ ${actor.name || "وسيط"} طابق المالك VIP ${tx.vipOwner.code || ""} في المكالمات الباردة`, `⭐ ${actor.name || "A broker"} matched VIP owner ${tx.vipOwner.code || ""} in Cold Calls`),
+          title: L(a, `⭐ ${actor.name || "وسيط"} طابق المالك VIP ${tx.vipOwner.code || ""} في قوائم المكالمات`, `⭐ ${actor.name || "A broker"} matched VIP owner ${tx.vipOwner.code || ""} in Cold Calls`),
           body: L(a, "للعلم فقط. بيانات المالك السرية محمية.", "Information only. VIP owner details stay hidden."),
           url: `/app/owners/${tx.vipOwner.id}`,
           now

@@ -391,7 +391,7 @@ async function seedGolden(pool, { now = new Date() } = {}) {
     if (!r.deal) throw new Error(`Deal ${idKey} failed: ${JSON.stringify(r)}`);
     const d = r.deal;
     if (closedAt) {
-      await pool.query("UPDATE deals SET closed_at = $2, created_at = $2 WHERE id = $1", [d.id, closedAt.toISOString()]);
+      await pool.query("UPDATE deals SET closed_at = $2, created_at = $2, signed_at = CASE WHEN signed_at IS NOT NULL THEN $2::timestamptz END, collected_at = CASE WHEN collected_at IS NOT NULL THEN $2::timestamptz END WHERE id = $1", [d.id, closedAt.toISOString()]);
     }
     if (balAgreed != null) {
       const { rows: [bal] } = await pool.query(
@@ -446,7 +446,7 @@ async function seedGolden(pool, { now = new Date() } = {}) {
   // GS deal
   const gsLead = await mkLead("S-X1", "عميل سمير", { agency: gs, assigned: "S", stage: "won", createdAt: atCairo(now, 10), lastContactAt: atCairo(now, 11) });
   const gsDealRes = await Deals.createDeal(pool, actors.S, { leadKey: gsLead.id, market: "resale", dealType: "sale", price: 2000000, mode: "amount", amount: 40000, status: "signed", closingBrokerId: actors.S.id, markSold: false }, { idemKey: "golden-S-D1" });
-  if (gsDealRes.deal) await pool.query("UPDATE deals SET closed_at = $2, created_at = $2 WHERE id = $1", [gsDealRes.deal.id, atCairo(now, 2).toISOString()]);
+  if (gsDealRes.deal) await pool.query("UPDATE deals SET closed_at = $2, created_at = $2, signed_at = CASE WHEN signed_at IS NOT NULL THEN $2::timestamptz END, collected_at = CASE WHEN collected_at IS NOT NULL THEN $2::timestamptz END WHERE id = $1", [gsDealRes.deal.id, atCairo(now, 2).toISOString()]);
 
   // GS leads
   await mkLead("S-L1", "عميل سولو جديد", { agency: gs, assigned: "S", createdAt: new Date(now.getTime() - 3 * HOUR) });

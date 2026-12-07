@@ -30,7 +30,7 @@ async function rollThrough(pool, { now = new Date(), before = null } = {}) {
   const areas = new Map();
   for (const r of areaRows) {
     areas.set(r.name_key, r.id);
-    areas.set(r.name_key.replace(/s+/g, "_"), r.id);
+    areas.set(r.name_key.replace(/\s+/g, "_"), r.id);
   }
   while (out.days < MAX_DAYS && out.searches < MAX_ROWS) {
     const client = await pool.connect();

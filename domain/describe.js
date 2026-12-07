@@ -42,9 +42,9 @@ const FURNISHING_LABELS = {
   furnished: ["مفروشة", "Furnished"],
   semi_furnished: ["نصف فرش", "Semi-furnished"],
   unfurnished: ["بدون فرش", "Unfurnished"],
-  kitchen_and_ac: ["مطبخ وتكييف", "Kitchen and AC"],
-  ac_only: ["تكييف بس", "AC only"],
-  kitchen_only: ["مطبخ بس", "Kitchen only"]
+  ac_kitchen: ["تكييفات ومطبخ", "ACs & kitchen"],
+  ac: ["تكييفات", "ACs"],
+  kitchen: ["مطبخ", "Kitchen"]
 };
 
 const FREQUENCY_LABELS = {
@@ -134,6 +134,12 @@ function finishingLabel(l, lang = "ar") {
 
 function furnishingLabel(l, lang = "ar") {
   return pick(FURNISHING_LABELS[l.furnishing], lang);
+}
+
+/** The chips on a unit card besides the finishing: furnishing (when set), and the private garden for apartments and chalets only. */
+function cardChips(l, lang = "ar") {
+  const garden = ["apartment", "chalet"].includes(l.property_type) && (l.feature_keys || []).includes("private_garden");
+  return [furnishingLabel(l, lang), garden && Features.featureLabel("private_garden", lang)].filter(Boolean);
 }
 
 function frequencyLabel(freq, lang = "ar") {
@@ -600,6 +606,7 @@ module.exports = {
   floorLabel,
   finishingLabel,
   furnishingLabel,
+  cardChips,
   frequencyLabel,
   yearsLeft,
   featureLabels,

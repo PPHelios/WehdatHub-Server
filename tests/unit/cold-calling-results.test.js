@@ -129,11 +129,11 @@ test("results follow leads from a run to viewings and signed deals, counting eac
     );
   }
   const { withTransaction } = require("../../lib/db");
-  // A signed deal, and one for the same lead that is not signed yet (it does not count). Each carries its broker share.
-  for (const [ref, total, external, status] of [[9901, 100000, 20000, "signed"], [9902, 10, 0, "pending"]]) {
+  // A collected (paid) deal, and one for the same lead that is not collected yet (it does not count). Each carries its broker share.
+  for (const [ref, total, external, status] of [[9901, 100000, 20000, "paid"], [9902, 10, 0, "pending"]]) {
     await withTransaction(h.pool, async (tx) => {
       const { rows: [deal] } = await tx.query(
-        "INSERT INTO deals (agency_id, ref, lead_id, closing_broker_id, deal_type, price, commission_mode, commission_total, external_share, status, closed_at) VALUES ($1, $2, $3, $4, 'sale', 5000000, 'amount', $5, $6, $7, $8) RETURNING id",
+        "INSERT INTO deals (agency_id, ref, lead_id, closing_broker_id, deal_type, price, commission_mode, commission_total, external_share, status, closed_at, signed_at, collected_at) VALUES ($1, $2, $3, $4, 'sale', 5000000, 'amount', $5, $6, $7::text, $8, CASE WHEN $7::text = 'paid' THEN $8::timestamptz END, CASE WHEN $7::text = 'paid' THEN $8::timestamptz END) RETURNING id",
         [h.AGENCY_A, ref, leadId, broker.id, total, external, status, later]
       );
       await tx.query("INSERT INTO deal_splits (deal_id, agency_id, broker_id, pct, amount) VALUES ($1, $2, $3, 100, $4)", [deal.id, h.AGENCY_A, broker.id, total - external]);

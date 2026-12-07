@@ -109,7 +109,7 @@ test("monthly totals start on the Cairo month start and skip finance drafts", as
   const lead = (await Leads.captureLead(h.pool, admin, { phones: "01012345680", name: "Fixture" })).lead;
   const a = await Deals.createDeal(h.pool, admin, { leadKey: lead.ref, unitCode: "VIL-08", price: 1000000, mode: "pct", pct: 2 });
   const b = await Deals.createDeal(h.pool, admin, { leadKey: lead.ref, unitCode: "VIL-09", price: 2000000, mode: "pct", pct: 2 });
-  await h.pool.query("UPDATE deals SET closed_at = '2026-11-01T01:00:00+02:00' WHERE id = $1", [a.deal.id]);
+  await h.pool.query("UPDATE deals SET closed_at = '2026-11-01T01:00:00+02:00', status = 'paid', signed_at = '2026-11-01T01:00:00+02:00', collected_at = '2026-11-01T01:00:00+02:00' WHERE id = $1", [a.deal.id]);
   await h.pool.query("UPDATE deals SET closed_at = '2026-11-15T10:00:00+02:00', finance_draft = true WHERE id = $1", [b.deal.id]);
   const rows = await Deals.monthlyTotals(h.pool, admin, { months: 2, now: new Date("2026-12-02T10:00:00Z") });
   expect(rows.map((r) => [r.month, r.deals])).toEqual([["2026-11", 1]]);

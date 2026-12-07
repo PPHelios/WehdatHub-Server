@@ -33,10 +33,9 @@ function resultItem(l, lang = "ar", { selectable = false, ask = null, back = "",
   const price = stripMarkdown(Describe.priceLabel(l, lang));
   const delivery = Delivery.formatDelivery(l, lang);
   const pay = Describe.paymentHint(l, lang);
-  const tags = Describe.featureLabels(l, lang);
+  const tags = Describe.cardChips(l, lang);
   const finishing = Describe.finishingLabel(l, lang);
   const deal = l.listing_type === "sale" ? (en ? "For sale" : "للبيع") : l.listing_type === "rent" ? (en ? "For rent" : "للإيجار") : "";
-  const dealClass = !badge && l.listing_type === "rent" ? "solid-rent" : "solid-primary";
   const property = l.property_type && Describe.TYPE_LABELS[String(l.property_type).toLowerCase()] ? Describe.typeLabel(l, lang) : "";
   const href = `/app/units/${encodeURIComponent(l.code)}`;
   // Review rows (the 21-day list) pass `actions` = { csrf, can(row), back }: the status buttons fold under a details block.
@@ -48,11 +47,12 @@ function resultItem(l, lang = "ar", { selectable = false, ask = null, back = "",
   <a class="uc-main" href="${href}">
     <span class="uc-photo${thumb ? "" : " uc-no-photo"}">
       ${thumb ? html`<img class="uc-thumb" src="${thumb.thumb}" alt="" width="240" height="240" loading="lazy" decoding="async" data-full="${thumb.url}">` : icon("units", 28)}
-      ${badge || deal ? html`<span class="uc-over-top"><span class="uc-pill ${dealClass}"${badge ? html` data-status-badge` : ""}>${badge || deal}</span></span>` : ""}
+      ${badge ? html`<span class="uc-over-top"><span class="uc-pill solid-primary" data-status-badge>${badge}</span></span>` : ""}
       <span class="uc-over-bottom"><span class="uc-pill solid-code"><bdi dir="ltr">${l.code}</bdi></span></span>
     </span>
     <span class="uc-info">
-      ${property || finishing || mine ? html`<span class="uc-pills">
+      ${property || deal || finishing || mine ? html`<span class="uc-pills">
+        ${deal ? html`<span class="uc-pill tone-primary" data-deal-type="${l.listing_type}">${deal}</span>` : ""}
         ${property ? html`<span class="uc-pill tone-primary" data-property-type="${l.property_type}">${property}</span>` : ""}
         ${finishing ? html`<span class="uc-finishing">${finishing}</span>` : ""}
         ${mine ? html`<span class="uc-pill tone-accent">${en ? "Mine" : "بتاعتي"}</span>` : ""}

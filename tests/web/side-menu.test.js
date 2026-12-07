@@ -90,7 +90,8 @@ test("web unit card follows the app card hierarchy and badge placement", () => {
     area_value: 165,
     price_value: 7500000
   }, "en", { selectable: true, mine: true }));
-  expect(card).toContain("uc-over-top");
+  expect(card).toContain("data-deal-type=\"sale\"");
+  expect(card).not.toContain("uc-over-top");
   expect(card).toContain("uc-over-bottom");
   expect(card).toContain("uc-pills");
   expect(card).toContain("uc-chev");

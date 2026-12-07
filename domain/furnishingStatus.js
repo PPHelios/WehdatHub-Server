@@ -1,5 +1,5 @@
 // domain/furnishingStatus.js — Free text (Arabic or English, typed, extracted or imported) → one fixed furnishing status.
-// Fixed statuses: furnished, semi_furnished, unfurnished, kitchen_and_ac, ac_only, kitchen_only (Haytham 2026-11-04).
+// Fixed statuses: furnished, semi_furnished, unfurnished, ac_kitchen, ac, kitchen (Haytham 2026-11-04).
 // Furnished-type words win over kitchen and AC: "مفروشة مع مطبخ وتكييف" is furnished. The word "بس" is optional.
 "use strict";
 
@@ -7,7 +7,7 @@ const { normalizeSearch } = require("./searchText");
 const { readFurnishing } = require("./read/furnishing");
 const { readFinishing } = require("./read/finishing");
 
-const FURNISHING_STATUSES = ["furnished", "semi_furnished", "unfurnished", "kitchen_and_ac", "ac_only", "kitchen_only"];
+const FURNISHING_STATUSES = ["furnished", "semi_furnished", "unfurnished", "ac_kitchen", "ac", "kitchen"];
 const FINISHING_STATUSES = ["core_and_shell", "semi_finished", "fully_finished", "super_lux", "ultra_super_lux"];
 
 const KITCHEN = /مطبخ|kitchen/;
@@ -32,9 +32,9 @@ function mapFurnishingLegacy(text) {
   if (/مفروش|فرش كامل|فيرنشد|فرنشد|furnish/.test(t)) return "furnished";
   const k = KITCHEN.test(t);
   const a = AC.test(t);
-  if (k && a) return "kitchen_and_ac";
-  if (a) return "ac_only";
-  if (k) return "kitchen_only";
+  if (k && a) return "ac_kitchen";
+  if (a) return "ac";
+  if (k) return "kitchen";
   return null;
 }
 

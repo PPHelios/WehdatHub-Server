@@ -1,32 +1,34 @@
 // scripts/eval-ai.js — Manual AI quality/latency eval (plan Part 6, L1-eval). Calls real Gemini; not run in CI.
-// Usage: node --env-file=.env scripts/eval-ai.js [--key-env KEY_A,KEY_B] [--model gemini-3.8-flash] [--configs A,B,C,D,E] [--cases 01,02]
-// Recordings: tests/eval/audio/*.ogg (local only). Results: tests/eval/results/<model>.json (local only).
+// Usage: node --env-file=.env scripts/eval-ai.js [--key-env KEY_A,KEY_B] [--allow-prod-key] [--model gemini-3.8-flash] [--extract-model gemini-3.5-flash-lite] [--configs A,B,C,D,E] [--cases 01,02]
+// --model: the model that transcribes (two-step configs) and, by default, extracts. --extract-model: the model that extracts the draft.
+// Recordings: tests/eval/audio/*.ogg (local only). Results: tests/eval/results/<model>.json, or <model>--extract-<extract-model>.json (local only).
 "use strict";
 
 // Evals must never consume the production key's daily quota (it starves the live bot).
 // --key-env takes one or more env var names (comma-separated), each a key from a separate
 // Google AI Studio project; when one hits its daily limit the eval moves to the next.
 const keyFlag = process.argv.indexOf("--key-env");
-const KEY_ENVS = (keyFlag > -1 ? process.argv[keyFlag + 1] : "GEMINI_EVAL_API_KEY").split(",");
-const PROD_KEY = String(process.env.GEMINI_API_KEY || "").trim();
-const EVAL_KEYS = KEY_ENVS.map((name) => {
-  const key = String(process.env[name] || "").trim();
-  if (!key) {
-    console.error(`${name} is not set. Add a key from a separate Google AI Studio project to .env.`);
-    process.exit(1);
-  }
-  if (name === "GEMINI_API_KEY" || key === PROD_KEY) {
-    console.error("Eval keys must differ from the production GEMINI_API_KEY.");
-    process.exit(1);
-  }
-  return { name, key };
-});
+const { resolveEvalKeys } = require("../tests/eval/keys");
+const resolved = resolveEvalKeys(
+  {
+    keyEnvs: keyFlag > -1 ? process.argv[keyFlag + 1] : "GEMINI_EVAL_API_KEY",
+    allowProdKey: process.argv.includes("--allow-prod-key")
+  },
+  process.env
+);
+if (resolved.error) {
+  console.error(resolved.error);
+  process.exit(1);
+}
+if (resolved.keys.some((k) => k.isProd)) console.warn("[eval] --allow-prod-key: this run uses the production GEMINI_API_KEY (shares the live bot's quota).");
+const EVAL_KEYS = resolved.keys;
 
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const L = require("../lib/listing");
 const AI = require("../lib/ai");
+const { estimateCostUsd } = require("../config");
 const { scoreExtraction } = require("../tests/eval/score");
 
 const ROOT = path.join(__dirname, "..");
@@ -38,6 +40,7 @@ const arg = (name, def) => {
   return i > -1 ? process.argv[i + 1] : def;
 };
 const MODEL = arg("model", AI.TIERS[0]);
+const EXTRACT_MODEL = arg("extract-model", MODEL);
 const MIN_GAP_MS = Number(arg("gap", 6500)); // free tier: stay under ~10 requests/minute
 
 // Each config: how the draft is extracted from the voice notes.
@@ -64,10 +67,12 @@ async function client() {
 }
 
 // Levels a model refuses (lib/ai.js THINKING): 3.8 Flash has no MINIMAL, so it runs at LOW (the production setting).
-const THINKING_FLOOR = { "gemini-3.8-flash": { MINIMAL: "LOW" } };
+// null = the model takes no thinkingConfig at all (gemini-3.5-transcribe returns 400 "Thinking level is not supported").
+const THINKING_FLOOR = { "gemini-3.8-flash": { MINIMAL: "LOW" }, "gemini-3.5-transcribe": { MINIMAL: null, LOW: null } };
 
-async function callGemini(_unused, parts, { thinking: asked, json }) {
-  const thinking = (THINKING_FLOOR[MODEL] || {})[asked] || asked;
+async function callGemini(_unused, parts, { thinking: asked, json, model = MODEL }) {
+  const floor = THINKING_FLOOR[model] || {};
+  const thinking = asked in floor ? floor[asked] : asked;
   const config = { temperature: 0.1 };
   if (json) config.responseMimeType = "application/json";
   if (thinking) config.thinkingConfig = { thinkingLevel: thinking };
@@ -77,12 +82,14 @@ async function callGemini(_unused, parts, { thinking: asked, json }) {
     lastCall = Date.now();
     const t0 = Date.now();
     try {
-      const res = await (await client()).models.generateContent({ model: MODEL, contents: [{ role: "user", parts }], config });
+      const res = await (await client()).models.generateContent({ model, contents: [{ role: "user", parts }], config });
       const u = res.usageMetadata || {};
+      const outTokens = (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0); // thinking is billed as output
+      const usd = estimateCostUsd(model, u.promptTokenCount || 0, outTokens);
       return {
         text: res.text || "",
         ms: Date.now() - t0,
-        tokens: { in: u.promptTokenCount || 0, out: u.candidatesTokenCount || 0, thoughts: u.thoughtsTokenCount || 0 },
+        tokens: { in: u.promptTokenCount || 0, out: u.candidatesTokenCount || 0, thoughts: u.thoughtsTokenCount || 0, usd },
         retries: attempt
       };
     } catch (err) {
@@ -117,7 +124,7 @@ function parseJson(text) {
 async function runCase(genAI, cfg, c) {
   const fence = crypto.randomBytes(4).toString("hex").toUpperCase();
   const prompt = { text: L.buildListingPrompt("ar", fence) };
-  const tokens = { in: 0, out: 0, thoughts: 0 };
+  const tokens = { in: 0, out: 0, thoughts: 0, usd: 0 }; // per case, all calls (transcribe + extract)
   const add = (t) => Object.keys(tokens).forEach((k) => (tokens[k] += t[k]));
   let transcribeMs = 0;
   let parts;
@@ -139,7 +146,7 @@ async function runCase(genAI, cfg, c) {
     parts = [prompt, ...c.files.map(audioPart)];
   }
 
-  const r = await callGemini(genAI, parts, { thinking: cfg.extract, json: true });
+  const r = await callGemini(genAI, parts, { thinking: cfg.extract, json: true, model: EXTRACT_MODEL });
   add(r.tokens);
   const raw = parseJson(r.text);
   // Score what production stores: the normalized extraction (raw kept for the free-text fields).
@@ -166,7 +173,9 @@ function summarize(cfg, results) {
     atDoneP90: pct(ok.map((r) => r.atDoneMs), 90),
     transcribeP50: pct(ok.map((r) => r.transcribeMs), 50),
     thoughtTokensAvg: Math.round(ok.reduce((s, r) => s + r.tokens.thoughts, 0) / (ok.length || 1)),
-    outTokensAvg: Math.round(ok.reduce((s, r) => s + r.tokens.out, 0) / (ok.length || 1))
+    outTokensAvg: Math.round(ok.reduce((s, r) => s + r.tokens.out, 0) / (ok.length || 1)),
+    costUsdAvg: +(ok.reduce((s, r) => s + r.tokens.usd, 0) / (ok.length || 1)).toFixed(6),
+    costUsdTotal: +ok.reduce((s, r) => s + r.tokens.usd, 0).toFixed(6)
   };
 }
 
@@ -182,10 +191,11 @@ async function main() {
   const configIds = arg("configs", Object.keys(CONFIGS).join(",")).split(",");
   // One results file per model; saved after every case so an interrupted run resumes where it stopped.
   fs.mkdirSync(RESULTS_DIR, { recursive: true });
-  const file = path.join(RESULTS_DIR, `${MODEL}.json`);
+  const splitExtract = EXTRACT_MODEL !== MODEL;
+  const file = path.join(RESULTS_DIR, splitExtract ? `${MODEL}--extract-${EXTRACT_MODEL}.json` : `${MODEL}.json`);
   const report = fs.existsSync(file)
     ? JSON.parse(fs.readFileSync(file, "utf8"))
-    : { model: MODEL, configs: {} };
+    : { model: MODEL, ...(splitExtract ? { extractModel: EXTRACT_MODEL } : {}), configs: {} };
   const save = () =>
     fs.writeFileSync(file, JSON.stringify({ ...report, at: new Date().toISOString() }, null, 2));
 
@@ -228,7 +238,8 @@ async function main() {
     report.configs[id] = { summary, results };
     save();
     console.log(`\n${id} ${cfg.label}: ${summary.fieldAccuracy}% fields, ${summary.perfectCases}/${summary.cases} perfect, ` +
-      `at-done p50 ${summary.atDoneP50}ms p90 ${summary.atDoneP90}ms, thoughts ~${summary.thoughtTokensAvg} tok, errors ${summary.errors}`);
+      `at-done p50 ${summary.atDoneP50}ms p90 ${summary.atDoneP90}ms, thoughts ~${summary.thoughtTokensAvg} tok, ` +
+      `cost $${summary.costUsdAvg}/case ($${summary.costUsdTotal} total), errors ${summary.errors}`);
   }
 
   console.log(`\nFull results: ${file}`);

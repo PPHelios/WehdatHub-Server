@@ -170,7 +170,7 @@ function register(web, { pool, page }) {
 </section>` : ""}
 <section class="card">${shown.length
   ? html`<div class="scroll"><table><thead><tr><th>${L(lang, "الصفقة", "Deal")}</th><th>${L(lang, "التاريخ", "Closed")}</th><th>${L(lang, "الوحدة", "Unit")}</th><th>${L(lang, "العميل", "Client")}</th>${manager ? html`<th>${L(lang, "اللي قفل", "Closed by")}</th>` : ""}<th>${L(lang, "السعر", "Price")}</th><th>${amountLabel}</th></tr></thead>
-  <tbody>${shown.map((r) => html`<tr data-deal-commission="${r.id}"><td><a href="/app/deals/${Deals.refLabel(r.ref)}">${Deals.refLabel(r.ref)}</a></td><td dir="ltr">${day(r.closed_at)}</td><td dir="ltr">${r.unit_code || "—"}</td><td>${r.client_name || "—"}</td>${manager ? html`<td>${r.closing_broker_name || "—"}</td>` : ""}<td>${money(r.price, lang)}</td><td data-deal-amount>${money(r.amount, lang)}</td></tr>`)}</tbody></table></div>${pager}`
+  <tbody>${shown.map((r) => html`<tr data-deal-commission="${r.id}"><td><a href="/app/deals/${Deals.refLabel(r.ref)}">${Deals.refLabel(r.ref)}</a></td><td dir="ltr">${day(r.counted_at || r.closed_at)}</td><td dir="ltr">${r.unit_code || "—"}</td><td>${r.client_name || "—"}</td>${manager ? html`<td>${r.closing_broker_name || "—"}</td>` : ""}<td>${money(r.price, lang)}</td><td data-deal-amount>${money(r.amount, lang)}</td></tr>`)}</tbody></table></div>${pager}`
   : html`<p class="muted">${L(lang, "مفيش صفقات في الفترة دي.", "No deals in this period.")}</p>`}</section>`;
 
     const developersBody = html`${manager && [totals.expected, totals.claimed, totals.paid, totals.outstanding, totals.overdue].some(Number) ? html`<section class="card row" data-commission-totals>

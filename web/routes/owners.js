@@ -76,7 +76,7 @@ function register(web, { pool, page }) {
 ${isAgencyOwner(broker) ? html`<form method="post" action="/app/owners/data-entry" class="row" data-data-entry-owners><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="on" value="${dataEntryOn ? "0" : "1"}"><button type="submit" class="secondary">${dataEntryOn ? L(lang, "🔒 قفل: مدخل البيانات مش هيشوف المُلّاك", "🔒 Turn off: data entry cannot see owners") : L(lang, "🔓 فتح: مدخل البيانات يشوف ويعدّل المُلّاك (ما عدا VIP)", "🔓 Turn on: data entry sees and edits owners (not VIP)")}</button></form>` : ""}
 ${pendingCount ? html`<p><a class="pill-link" href="/app/owners/requests">📝 ${L(lang, "طلبات الأسماء", "Name requests")} (${pendingCount})</a></p>` : ""}
 <p class="row">
-  <a class="pill-link${coldCallUnitless ? " on" : ""}" href="/app/owners?cold_call_unitless=${coldCallUnitless ? "" : "1"}">📞 ${L(lang, "من المكالمات الباردة · بدون وحدة", "From Cold Calls · No unit yet")}</a>
+  <a class="pill-link${coldCallUnitless ? " on" : ""}" href="/app/owners?cold_call_unitless=${coldCallUnitless ? "" : "1"}">📞 ${L(lang, "من قوائم المكالمات · بدون وحدة", "From Cold Calls · No unit yet")}</a>
   ${isAgencyOwner(broker) ? html`<a class="pill-link${onlyPrivate ? " on" : ""}" href="/app/owners?private=${onlyPrivate ? "" : "1"}">⭐ ${L(lang, "VIP", "VIP")}</a>` : ""}
 </p>
 ${list.rows.length

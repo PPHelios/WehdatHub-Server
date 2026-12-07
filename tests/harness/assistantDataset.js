@@ -174,8 +174,8 @@ async function seed(h, now = new Date()) {
     dref += 1;
     await pool.query(
       `WITH d AS (
-         INSERT INTO deals (agency_id, ref, closing_broker_id, deal_type, price, commission_mode, commission_total, status, closed_at, market)
-         VALUES ($1, $2, $3, 'sale', $4, 'amount', $5, 'signed', $6, $7) RETURNING id)
+         INSERT INTO deals (agency_id, ref, closing_broker_id, deal_type, price, commission_mode, commission_total, status, closed_at, market, signed_at, collected_at)
+         VALUES ($1, $2, $3, 'sale', $4, 'amount', $5, 'paid', $6, $7, $6, $6) RETURNING id)
        INSERT INTO deal_splits (deal_id, agency_id, broker_id, pct, amount) SELECT id, $1, $3, 100, $5 FROM d`,
       [AGENCY_A, dref, keyId(h, d.who), d.price, d.commission, d.closed.toISOString(), d.market]
     );

@@ -40,7 +40,7 @@ test("feedback: needs sign-in, validates, scrubs, scopes to the agency", async (
   const ok = await post({ q: "show 3 beds for 01012345678 a@b.com", lang: "en", intent: "unit_search", route: "unit_search", verdict: "down", reason: "wrong" });
   expect(ok.status).toBe(204);
   const [row] = await rows();
-  expect(row).toMatchObject({ agency_id: h.AGENCY_A, broker_id: h.BROKERS.broker.id, verdict: "down", reason: "wrong", lang: "en", intent: "unit_search", question: "show 3 beds for # @" });
+  expect(row).toMatchObject({ agency_id: h.AGENCY_A, broker_id: h.BROKERS.broker.id, verdict: "down", reason: "wrong", lang: "en", intent: "unit_search", question: "show 3 beds for ******5678 @" });
   const rival = await auth("rival");
   await api().post("/api/v1/assistant/feedback").set(rival).send({ q: "other", verdict: "down" });
   expect((await rows()).map((r) => r.agency_id).sort()).toEqual([h.AGENCY_A, h.AGENCY_B].sort());

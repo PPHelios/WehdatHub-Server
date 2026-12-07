@@ -297,9 +297,9 @@ describe("Name resolution and boundaries", () => {
     const first = await submit("owner", phrase);
     expect(first.out.choices.map((choice) => choice.id)).toEqual(expect.arrayContaining([leadId("L-0101"), leadId("L-0102")]));
     const second = await submit("owner", phrase, { actionId: first.actionId, selection: leadId("L-0101") });
-    expect(second.out.choices).toEqual([expect.objectContaining({ label: expect.stringContaining("Hana Amin") })]);
-    const third = await submit("owner", phrase, { actionId: first.actionId, selection: second.out.choices[0].id });
-    expect(third.out.preview.kind).toBe("helper_assign");
+    // One broker matches "هانا": no second chooser, straight to the preview.
+    expect(second.out.choices).toBeUndefined();
+    expect(second.out.preview.kind).toBe("helper_assign");
     expect(await writes()).toEqual(before);
     expect((await confirm("owner", first.actionId)).ok).toBe(true);
     expect((await h.query("SELECT assigned_broker_id FROM leads WHERE id = $1", [leadId("L-0101")]))[0].assigned_broker_id).toBe(IDS.ACTORS.sara);

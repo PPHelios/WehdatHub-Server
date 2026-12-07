@@ -13,6 +13,7 @@ const Segments = require("../domain/segments");
 const Vis = require("../lib/visibility");
 const Dash = require("./dashboards");
 const Deals = require("./deals");
+const DealCounted = require("../lib/dealCounted");
 const Evidence = require("./assistantEvidence");
 const Leads = require("./leads");
 const LeadRules = require("./leadRules");
@@ -331,8 +332,14 @@ async function runCompare(pool, actor, previousContext, routeInfo, en) {
   };
 }
 
+const isoRange = (range) => ({ from: range.since.toISOString(), to: range.until.toISOString() });
+
 async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText = "") {
-  if (!isManagerOrOwner(actor) && !isTeamLead(actor)) {
+  // "How many calls did I do": anyone sees their own numbers, nobody else's.
+  // A plain broker naming themselves (any spelling) is a self question too.
+  const selfNamed = routeInfo.route === "crm_broker" && !!routeInfo.brokerQuery && !isManagerOrOwner(actor) && !isTeamLead(actor) && Router.findMatchingBrokers([actor], routeInfo.brokerQuery).length > 0;
+  const self = routeInfo.route === "crm_broker" && (routeInfo.self === true || selfNamed);
+  if (!self && !isManagerOrOwner(actor) && !isTeamLead(actor)) {
     return {
       intent: "clarify",
       notForRole: true,
@@ -345,7 +352,7 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
     };
   }
   const { route, brokerQuery, teamQuery, windowInfo } = routeInfo;
-  if (!hasMultiBrokerScope(actor)) {
+  if (!self && !hasMultiBrokerScope(actor)) {
     const q = Router.normalize(brokerQuery || "");
     const selfMatch = route === "crm_broker" && q && Router.normalize(actor.name || "").includes(q);
     if (!selfMatch) {
@@ -423,10 +430,10 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
       const weeks = new Map();
       for (let week = firstWeek; week <= lastWeek; week = Router.addCairoDaysYmd(week, 7)) weeks.set(week, 0);
       const { rows } = await pool.query(
-        `SELECT closing_broker_id, to_char(date_trunc('week', closed_at AT TIME ZONE 'Africa/Cairo'), 'YYYY-MM-DD') AS week,
+        `SELECT closing_broker_id, to_char(date_trunc('week', ${DealCounted.countedAt("d")} AT TIME ZONE 'Africa/Cairo'), 'YYYY-MM-DD') AS week,
                 count(*)::int AS deals, coalesce(sum(price), 0) AS value, coalesce(sum(commission_total), 0) AS commission
            FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
-          WHERE d.agency_id = $1 AND ${Vis.leads("l")} AND d.closed_at >= $2 AND d.closed_at < $3 AND d.status IN ('signed', 'paid')
+          WHERE d.agency_id = $1 AND ${Vis.leads("l")} AND ${DealCounted.countedIn("d", "$2", "$3")}
             AND ($4::uuid[] IS NULL OR closing_broker_id = ANY($4::uuid[]))
           GROUP BY 1, 2`,
         [actor.agency_id, range.since.toISOString(), range.until.toISOString(), scopedBrokerIds ? [...scopedBrokerIds] : null]
@@ -475,14 +482,14 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
         ? (en ? `${leader.name} leads with ${leader.deals} closed deals · ${dealCount} total` : `${leader.name} في المقدمة بـ ${leader.deals} صفقة · ${dealCount} إجمالي الصفقات`)
         : routeInfo.rankDeals
           ? (dealCount ? (en ? "No closing broker recorded for these deals" : "الصفقات دي من غير بروكر إغلاق مسجل") : (en ? "No closed deals in this period" : "مفيش صفقات مقفولة في الفترة دي"))
-          : `${titlePrefix} · ${agg.calls} ${en ? "calls" : "مكالمة"} · ${agg.viewings} ${en ? "showings" : "معاينة"} · ${dealCount} ${en ? "deals" : "صفقة"}`,
+          : `${titlePrefix} · ${agg.calls} ${en ? "calls" : "مكالمة"} · ${agg.viewings} ${en ? "showings done" : "معاينة اتعملت"} · ${dealCount} ${en ? "deals" : "صفقة"}`,
       windowLabel: en ? range.labelEn : range.labelAr,
       cards: [
         {
           kind: "metric_row",
           items: [
-            { label: en ? "Calls" : "مكالمات", value: agg.calls, tone: "neutral" },
-            { label: en ? "Showings" : "معاينات", value: agg.viewings, tone: "neutral" },
+            { label: en ? "Calls" : "مكالمات", value: agg.calls, evidence: { kind: "calls_made", ids: board.map((b) => b.id), ...isoRange(range) }, tone: "neutral" },
+            { label: en ? "Showings done" : "معاينات اتعملت", value: agg.viewings, evidence: { kind: "showings_done", ids: board.map((b) => b.id), ...isoRange(range) }, tone: "neutral" },
             { label: en ? "App updates" : "تحديثات", value: agg.updates, tone: "ok" },
             { label: en ? "Deals" : "صفقات", value: dealCount, tone: dealCount ? "ok" : "neutral" },
             ...(signedDeals ? [{ label: en ? "Recorded commission" : "العمولة المسجلة", value: signedDeals.commission, unit: "EGP" }] : [])
@@ -513,7 +520,7 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
   }
 
   if (route === "crm_broker") {
-    const matches = Router.findMatchingBrokers(board, brokerQuery).filter((candidate) => !routeInfo.selectedBroker || candidate.id === routeInfo.selectedBroker);
+    const matches = self ? board.filter((b) => b.id === actor.id) : Router.findMatchingBrokers(board, brokerQuery).filter((candidate) => !routeInfo.selectedBroker || candidate.id === routeInfo.selectedBroker);
     if (matches.length > 1) {
       return buildDisambiguateResponse({ queryText: cleanText || brokerQuery, rawBroker: brokerQuery, matches, en, sameAction: routeInfo.sameAction });
     }
@@ -529,6 +536,14 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
         aiUsed: false
       };
     }
+    if (routeInfo.leadsOf) {
+      const { total } = await Leads.listLeads(pool, actor, { countOnly: true, brokerId: match.id }, { now });
+      const title = en ? `${match.name}'s leads` : `ليدز ${match.name}`;
+      return {
+        intent: "crm_broker", headline: `${title} · ${total}`, windowLabel: en ? "All time" : "الكل", cards: [], actions: [],
+        links: [{ label: `${title} · ${total}`, screen: "LeadsList", params: { broker: match.id } }], aiUsed: false
+      };
+    }
     return {
       intent: "crm_broker",
       headline: en ? `${match.name} · ${en ? range.labelEn : range.labelAr}` : `تقييم ${match.name} · ${range.labelAr}`,
@@ -538,8 +553,8 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
         {
           kind: "metric_row",
           items: [
-            { label: en ? "Calls" : "مكالمات", value: Number(match.calls || 0), tone: "neutral" },
-            { label: en ? "Showings" : "معاينات", value: Number(match.viewings || 0), tone: "neutral" },
+            { label: en ? "Calls" : "مكالمات", value: Number(match.calls || 0), evidence: { kind: "calls_made", ids: [match.id], ...isoRange(range) }, tone: "neutral" },
+            { label: en ? "Showings done" : "معاينات اتعملت", value: Number(match.viewings || 0), evidence: { kind: "showings_done", ids: [match.id], ...isoRange(range) }, tone: "neutral" },
             { label: en ? "Updates" : "تحديثات", value: Number(match.updates || 0), tone: "ok" },
             { label: en ? "Deals" : "صفقات", value: Number(match.deals || 0), tone: match.deals ? "ok" : "neutral" },
             { label: en ? "Deal value" : "قيمة الصفقات", value: Number(match.value || 0), unit: "EGP", tone: "neutral" }
@@ -597,6 +612,7 @@ async function bookedViewingsCount(pool, actor, range) {
 
 async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "") {
   const { route, windowInfo, sourceFilter } = routeInfo;
+  if (route === "crm_commissions" && routeInfo.own && !isManagerOrOwner(actor)) routeInfo = { ...routeInfo, job: "profit" }; // a broker's own commission = their share
   if (route === "crm_deals") {
     const range = resolveRange(windowInfo, now, 30);
     const personalOnly = !isManagerOrOwner(actor) || !hasMultiBrokerScope(actor);
@@ -674,7 +690,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       brokerRole,
       market: marketFilter,
       area: areaKey,
-      closedOnly: routeInfo.closedOnly
+      closedOnly: true // only counted deals, see lib/dealCounted.js
     });
 
     const prevDeals = await Deals.dealsSummary(pool, actor, {
@@ -684,7 +700,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       brokerRole,
       market: marketFilter,
       area: areaKey,
-      closedOnly: routeInfo.closedOnly
+      closedOnly: true // only counted deals, see lib/dealCounted.js
     });
     const appliedFilters = [
       en ? `Window: ${range.labelEn}` : `الفترة: ${range.labelAr}`,
@@ -709,7 +725,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       params: {
         from: range.since.toISOString(),
         to: range.until.toISOString(),
-        ...(routeInfo.closedOnly ? { closedOnly: true } : {}),
+        closedOnly: true,
         ...(brokerId ? { brokerId, brokerRole } : {}),
         ...(marketFilter ? { market: marketFilter } : {}),
         ...(areaKey ? { area: areaKey } : {})
@@ -1750,7 +1766,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   const newLeadChoices = [
     { id: "question:new_stage", label: en ? "Currently in New" : "لسه في مرحلة جديد", key: "stage", stage: "new" },
     { id: "question:new_today", label: en ? "Added today" : "اتضافوا النهارده", key: "new_leads", window: "today" },
-    { id: "question:new_week", label: en ? "Added in the last 7 days" : "اتضافوا آخر 7 أيام", key: "new_leads", window: "week" }
+    { id: "question:new_week", label: en ? "Added in the last 7 days" : "اتضافوا آخر 7 أيام", key: "new_leads", window: "custom", when: "last 7 days" }
   ];
   const mine = /(?:^|\s)(?:my|عندي|بتوعي|عليا)(?:\s|$)/.test(dashboardQuestion);
   const chosen = freeAi && !Authz.isDataEntry(actor) && [...fallbackChoices, ...newLeadChoices].find((choice) => choice.id === selection);
@@ -1785,8 +1801,8 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       intent: "crm_leads", modeUsed: safeMode, headline: names[tab][en ? 0 : 1] + ": " + count.total,
       cards: own ? [] : await HelperAnswers.byBroker(pool, actor, { ...filter, ...service.HOME_CALL_TABS[tab] }, { tab, title: names[tab][en ? 0 : 1], en, now }),
       actions: [], aiUsed: false,
-      links: [{ label: en ? "View matching leads" : "شوف الليدز", screen: "LeadsList",
-        params: { tab, ...(member ? { team: "members" } : own ? { broker: actor.id } : {}) } }]
+      links: [{ label: `${names[tab][en ? 0 : 1]} · ${count.total}`, screen: "LeadsList",
+        params: { tab, label: names[tab][en ? 0 : 1], ...(member ? { team: "members" } : own ? { broker: actor.id } : {}) } }]
     };
   }
   if (safeMode !== "unit" && Authz.isTeamLead(actor) &&
@@ -1809,9 +1825,9 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     const filters = { scope, from: range.from.toISOString(), to: range.to.toISOString() };
     const summary = await require("./homePerformance").coldOutputs(pool, actor, scope, filters);
     return {
-      intent: "crm_cold_calls", modeUsed: safeMode, headline: en ? "Cold-call outputs" : "نتائج المكالمات الباردة",
+      intent: "crm_cold_calls", modeUsed: safeMode, headline: en ? "Cold-call outputs" : "نتائج قوائم المكالمات",
       windowLabel: answerDates(range),
-      cards: [{ kind: "bar_breakdown", title: en ? "Cold-call outputs" : "نتائج المكالمات الباردة", rows: [["lead_created", en ? "Leads" : "ليدز", summary.leads], ["unit_created", en ? "Units" : "وحدات", summary.units]]
+      cards: [{ kind: "bar_breakdown", title: en ? "Cold-call outputs" : "نتائج قوائم المكالمات", rows: [["lead_created", en ? "Leads" : "ليدز", summary.leads], ["unit_created", en ? "Units" : "وحدات", summary.units]]
         .map(([kind, label, count]) => ({ key: kind, label, count, link: { screen: "ColdCallOutputs", params: { ...filters, kind } } })) }],
       actions: [], aiUsed: false,
       links: [
@@ -2512,6 +2528,8 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   };
 }
 
+const { hidesAvatar } = require("../domain/avatars");
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Adds `avatarUrl` (null when unset) to every broker named in the answer's cards; only this agency's brokers are looked up. */
@@ -2524,9 +2542,13 @@ async function withAvatars(pool, actor, answer) {
     if (c.kind === "broker_scorecard" && c.broker?.id) refs.push([c.broker, c.broker.id]);
   }
   if (!refs.length || !actor?.agency_id) return answer;
-  const { rows } = await pool.query("SELECT id, avatar_path FROM brokers WHERE agency_id = $1 AND id = ANY($2::uuid[])", [actor.agency_id, [...new Set(refs.map(([, id]) => id))]]);
-  const path = new Map(rows.map((r) => [r.id, r.avatar_path]));
-  for (const [o, id] of refs) o.avatarUrl = require("../lib/supabase").photoUrl(path.get(id));
+  const { rows } = await pool.query("SELECT id, role, avatar_path FROM brokers WHERE agency_id = $1 AND id = ANY($2::uuid[])", [actor.agency_id, [...new Set(refs.map(([, id]) => id))]]);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  for (const [o, id] of refs) {
+    const b = byId.get(id);
+    o.avatarHidden = hidesAvatar(b?.role);
+    o.avatarUrl = o.avatarHidden ? null : require("../lib/supabase").photoUrl(b?.avatar_path);
+  }
   return answer;
 }
 

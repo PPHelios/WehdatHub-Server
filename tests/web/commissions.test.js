@@ -76,6 +76,13 @@ describe("the tracker", () => {
     expect(await comm("HP-9")).toBeUndefined();
   });
 
+  test("a pending deal does not push the next deal into a higher tier (only counted deals do)", async () => {
+    const { deal } = await seed();
+    await deal("BD-1", "01011111111", { status: "pending" });
+    await deal("BD-2", "01022222222");
+    expect(Number((await comm("BD-2")).rate_pct)).toBe(3); // the 2nd unit only after the 1st is signed
+  });
+
   test("claim → partly paid → paid; overdue reminders in the managers' brief every 7 days; a cancelled deal cancels it", async () => {
     const { admin, deal } = await seed();
     await deal("BD-1", "01011111111");
@@ -156,7 +163,7 @@ describe("the pages", () => {
     await deal("BD-1", "01011111111"); // 10M at 2%: 200,000, 40% to the colleague
     // A resale deal with no unit, closed by the colleague: 1M at 2% = 20,000.
     const lead2 = (await Leads.captureLead(h.pool, broker, { phones: "01022222222", name: "Second" })).lead;
-    expect((await Deals.createDeal(h.pool, admin, { leadKey: lead2.ref, price: 1000000, mode: "pct", pct: 2, closingBrokerId: colleague.id })).ok).toBe(true);
+    expect((await Deals.createDeal(h.pool, admin, { leadKey: lead2.ref, price: 1000000, mode: "pct", pct: 2, closingBrokerId: colleague.id, status: "paid" })).ok).toBe(true);
 
     const { agent } = await signIn(h, "admin");
     const all = (await agent.get("/app/commissions")).text;
@@ -188,7 +195,7 @@ describe("the pages", () => {
     const colleague = await row("colleague");
     const leadRecord = (await Leads.captureLead(h.pool, broker, { phones: "01011111111", name: "Resale client" })).lead;
     expect((await Deals.createDeal(h.pool, admin, {
-      leadKey: leadRecord.ref, price: 10000000, mode: "pct", pct: 2, closingBrokerId: broker.id,
+      leadKey: leadRecord.ref, price: 10000000, mode: "pct", pct: 2, closingBrokerId: broker.id, status: "paid",
       splits: [{ brokerId: colleague.id, pct: 40 }]
     })).ok).toBe(true);
     await h.query("UPDATE brokers SET role = 'team_lead' WHERE id = $1", [broker.id]);
@@ -208,7 +215,7 @@ describe("the pages", () => {
     const { admin, broker } = await seed();
     for (let i = 1; i <= 21; i++) {
       const lead = (await Leads.captureLead(h.pool, broker, { phones: `01033${String(i).padStart(6, "0")}`, name: `Client ${i}` })).lead;
-      expect((await Deals.createDeal(h.pool, admin, { leadKey: lead.ref, price: 1000000, mode: "pct", pct: 1, closingBrokerId: broker.id })).ok).toBe(true);
+      expect((await Deals.createDeal(h.pool, admin, { leadKey: lead.ref, price: 1000000, mode: "pct", pct: 1, closingBrokerId: broker.id, status: "paid" })).ok).toBe(true);
     }
     const { agent } = await signIn(h, "admin");
     const first = (await agent.get("/app/commissions?period=all")).text;

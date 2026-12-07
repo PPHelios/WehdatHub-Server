@@ -66,10 +66,10 @@ const CASES = {
   rent: {
     l: {
       code: "RNT-1", property_type: "apartment", listing_type: "rent", compound: "بيفرلي هيلز", compound_en: "Beverly Hills", price_value: 45000,
-      area_value: 160, bedrooms: 3, furnishing: "furnished", feature_keys: ["appliances", "ac_installed"], details: { ...INTERNAL }
+      area_value: 160, bedrooms: 3, furnishing: "furnished", feature_keys: ["appliances"], details: { ...INTERNAL }
     },
-    ar: ["شقة للإيجار في بيفرلي هيلز", "45 ألف ج.م شهرياً", "مفروشة", "بالأجهزة", "تكييفات"],
-    en: ["Apartment for rent in Beverly Hills", "45K EGP / month", "Furnished", "With appliances", "ACs installed"],
+    ar: ["شقة للإيجار في بيفرلي هيلز", "45 ألف ج.م شهرياً", "مفروشة", "بالأجهزة"],
+    en: ["Apartment for rent in Beverly Hills", "45K EGP / month", "Furnished", "With appliances"],
     hint: null,
     absent: [/شهر.*شهرياً|month.*month/]
   },

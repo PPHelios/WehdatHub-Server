@@ -20,14 +20,14 @@ const SEARCH_STATUSES = ["active", "sold", "archived"];
 // AC and kitchen requests (Haytham 2026-11-12): the exact status first, then the closest ones, then furnished units (they have both),
 // then units with nothing recorded. Semi-furnished counts as kitchen and AC. Other statuses are left out.
 const FURNISHING_TIERS = {
-  kitchen_and_ac: [["kitchen_and_ac"], ["ac_only", "kitchen_only"], ["furnished", "semi_furnished"]],
-  ac_only: [["ac_only"], ["kitchen_and_ac", "semi_furnished"], ["furnished"]],
-  kitchen_only: [["kitchen_only"], ["kitchen_and_ac", "semi_furnished"], ["furnished"]],
+  // Both asked: both first, then AC alone, then kitchen alone. One asked: that one first, then both.
+  ac_kitchen: [["ac_kitchen"], ["ac"], ["kitchen"], ["furnished", "semi_furnished"]],
+  ac: [["ac"], ["ac_kitchen"], ["semi_furnished"], ["furnished"]],
+  kitchen: [["kitchen"], ["ac_kitchen"], ["semi_furnished"], ["furnished"]],
   // Semi-furnished usually means kitchen and AC (Haytham 2026-11-12); furnished is followed by semi-furnished.
-  semi_furnished: [["semi_furnished"], ["kitchen_and_ac"], ["ac_only"], ["kitchen_only"]],
+  semi_furnished: [["semi_furnished"], ["ac_kitchen"], ["ac"], ["kitchen"]],
   furnished: [["furnished"], ["semi_furnished"]]
 };
-const FURNISHING_KEYS = { kitchen_and_ac: ["kitchen_installed", "ac_installed"], ac_only: ["ac_installed"], kitchen_only: ["kitchen_installed"], semi_furnished: ["kitchen_installed", "ac_installed"], furnished: [] };
 // "Fully finished" is also answered by the finishes above it (Haytham 2026-11-12), after the exact ones.
 const FINISHING_ALSO = { fully_finished: ["super_lux", "ultra_super_lux"] };
 const SOFT_FEATURE_KEYS = new Set(require("../domain/features").FEATURES.filter((f) => f.group === "equipment" || f.group === "outdoor").map((f) => f.key));
@@ -337,11 +337,9 @@ function buildSearchQuery(agencyId, parsedOrFilters, { limit = SNAPSHOT_MAX, off
         const tiers = FURNISHING_TIERS[f.furnishing];
         if (tiers) {
           where.push(`(l.furnishing IS NULL OR l.furnishing = ANY(${add(tiers.flat())}::text[]) OR l.furnishing = ${add(f.furnishing)})`);
-          // Exact status (or the extras recorded on the unit) first, then each tier, then units with nothing recorded.
-          const keys = FURNISHING_KEYS[f.furnishing] || [];
-          const ownWhen = keys.length ? ` OR (l.furnishing IS NULL AND l.feature_keys @> ${add(keys)}::text[])` : "";
+          // Exact status first, then each tier, then units with nothing recorded.
           const whens = tiers.slice(1).map((t, i) => `WHEN l.furnishing = ANY(${add(t)}::text[]) THEN ${i + 1}`).join(" ");
-          exactFirst += `CASE WHEN l.furnishing = ANY(${add(tiers[0])}::text[])${ownWhen} THEN 0 ${whens} WHEN l.furnishing IS NULL THEN ${tiers.length} ELSE ${tiers.length + 1} END, `;
+          exactFirst += `CASE WHEN l.furnishing = ANY(${add(tiers[0])}::text[]) THEN 0 ${whens} WHEN l.furnishing IS NULL THEN ${tiers.length} ELSE ${tiers.length + 1} END, `;
         } else {
           where.push(`(l.furnishing IS NULL OR l.furnishing = ${add(f.furnishing)})`);
           // Exact status first, then the units whose status is blank (Haytham 2026-11-04).

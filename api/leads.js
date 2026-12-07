@@ -5,6 +5,7 @@
 
 const Leads = require("../services/leads");
 const Card = require("../domain/leadCard");
+const { hidesAvatar } = require("../domain/avatars");
 const Stages = require("../domain/leadStages");
 const RateLimit = require("../lib/rateLimit");
 const ReadCaps = require("../lib/readCaps");
@@ -47,7 +48,8 @@ function leadView(l) {
     lastCallOutcome: l.last_call_outcome || null,
     assignee: l.assignee_name || null,
     assigneeId: l.assigned_broker_id || null,
-    assigneeAvatarUrl: l.assignee_avatar_path ? require("../lib/supabase").photoUrl(l.assignee_avatar_path) : null,
+    assigneeRole: l.assignee_role || null,
+    assigneeAvatarUrl: l.assignee_avatar_path && !hidesAvatar(l.assignee_role) ? require("../lib/supabase").photoUrl(l.assignee_avatar_path) : null,
     createdById: l.created_by_broker_id || null,
     createdByName: l.creator_name || null,
     version: l.version
@@ -56,7 +58,7 @@ function leadView(l) {
 
 const ERRORS = {
   phone_required: 422, phone_invalid: 422, name_too_long: 422, notes_too_long: 422, too_many_phones: 422, lawful_basis: 422, kind: 422, assignee: 422, assignee_away: 422,
-  lost_reason_required: 422, follow_up_time: 422, past: 422, note_empty: 422, note_too_long: 422, unknown_stage: 422, follow_up_past: 422, unit_not_found: 422,
+  lost_reason_required: 422, follow_up_time: 422, past: 422, note_empty: 422, note_too_long: 422, unknown_stage: 422, follow_up_past: 422, time_missing: 422, unit_not_found: 422,
   invalid_update: 422, forbidden: 403, not_found: 404, too_many: 429
 };
 
@@ -278,6 +280,7 @@ function register(api, { pool }) {
     const lead = await load(req, res);
     if (!lead) return;
     const b = req.body || {};
+    if (b.brokerId && !UUID.test(String(b.brokerId))) return res.status(422).json({ error: "assignee" });
     return answer(req, res, lead, await Leads.assignLead(pool, req.session.broker, lead.id, b.brokerId || null, { version: versionOf(b) }));
   });
 
@@ -430,7 +433,12 @@ function register(api, { pool }) {
       stage, note, lostReason, version, requestId: requestId ? String(requestId) : null, contacted: contacted === true, followUp: planned, futureOnly: true, via: "app_search"
     });
     // Old app builds send no requestId and are not charged; Search Helper actions bill once via helper_actions.
-    if (requestId && r.ok && !r.replay && !req.body?.helperActionId) await LeadCommand.chargeApply(pool, broker, { text, voiceToken, readToken });
+    // helperActionId only skips the charge when it is this broker's own helper action (already billed): a made-up id is charged.
+    const helperId = req.body?.helperActionId;
+    const billed = requestId && r.ok && !r.replay && helperId && typeof helperId === "string"
+      ? (await pool.query("SELECT 1 FROM helper_actions WHERE agency_id = $1 AND broker_id = $2 AND action_id = $3 AND billing_status IN ('reserved', 'captured')", [broker.agency_id, broker.id, helperId])).rowCount > 0
+      : false;
+    if (requestId && r.ok && !r.replay && !billed) await LeadCommand.chargeApply(pool, broker, { text, voiceToken, readToken });
     return answer(req, res, lead, r);
   });
 

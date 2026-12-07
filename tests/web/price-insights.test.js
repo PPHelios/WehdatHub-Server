@@ -66,9 +66,9 @@ test("P1: like with like: same finishing, and for rent the same extras; else the
   for (let i = 0; i < 5; i++) await h.insertListing({ code: `PE-${i}`, compound: "Palm Hills", listing_type: "rent", area_value: 100, price_value: 25000, finishing: "fully_finished" });
   const furnished = { agency_id: h.AGENCY_A, compound: "Palm Hills", listing_type: "rent", area_value: 100, price_value: 54000, finishing: "fully_finished", furnishing: "furnished", feature_keys: [] };
   expect(await Insights.forUnit(h.pool, furnished)).toMatchObject({ median: 540, diffPct: 0, like: { extras: "furnished" } });
-  expect(Insights.extrasOf({ feature_keys: ["ac_installed"] })).toBe("kitchen_ac");
+  expect(Insights.extrasOf({ furnishing: "ac" })).toBe("kitchen_ac");
   // A kitchen-and-ACs flat has no group of its own (fewer than 5): same finishing, any extras.
-  expect(await Insights.forUnit(h.pool, { ...furnished, furnishing: null, feature_keys: ["kitchen_installed"] })).toMatchObject({ units: 10, like: { finishing: "fully_finished", extras: null } });
+  expect(await Insights.forUnit(h.pool, { ...furnished, furnishing: "kitchen", feature_keys: [] })).toMatchObject({ units: 10, like: { finishing: "fully_finished", extras: null } });
 });
 
 test("every role opens Price per m², data entry included (Haytham, 2026-11-16)", async () => {

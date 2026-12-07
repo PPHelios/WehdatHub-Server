@@ -11,6 +11,7 @@ const Commission = require("../domain/commission");
 const Stages = require("../domain/leadStages");
 const { withTransaction } = require("../lib/db");
 const Vis = require("../lib/visibility");
+const DealCounted = require("../lib/dealCounted");
 const { scopeIds, inScopeSql, scopeAmountSql } = require("../lib/dealScope");
 
 const STATUSES = ["pending", "signed", "paid", "cancelled"];
@@ -36,7 +37,7 @@ function allowedStatuses(actor, from) {
 const STATUS_LABELS = {
   pending: ["⏳ لسه", "⏳ Pending"],
   signed: ["✍️ اتمضت", "✍️ Signed"],
-  paid: ["💰 اتدفعت", "💰 Paid"],
+  paid: ["💰 اتحصّلت", "💰 Collected"], // resale/rent: money fully in (copy only)
   cancelled: ["❌ اتلغت", "❌ Cancelled"]
 };
 const PAGE = 20;
@@ -89,7 +90,13 @@ async function prepare(pool, actor, input = {}) {
     if (!b) return { error: "broker_not_found" };
     splits.push({ brokerId: b.id, pct: s.pct, name: b.name });
   }
-  const price = input.price ?? unit?.price_value ?? null;
+  // A unit priced in USD/EUR is never read as EGP: convert at the agency's rate, or ask for an EGP price.
+  let price = input.price ?? null;
+  if (price === null && unit?.price_value != null) {
+    const currency = unit.details?.currency || "EGP";
+    price = currency === "EGP" ? unit.price_value : require("../domain/fx").toEgp(unit.price_value, currency, await require("./fx").loadRates(pool, actor.agency_id));
+    if (price === null) return { error: "unit_currency_price_needed", currency };
+  }
   const money = Commission.compute({ price, mode: input.mode, pct: input.pct, amount: input.amount, external: input.external, closingBrokerId: closer.id, splits });
   const errors = input.financeDraft && !input.mode ? money.errors.filter((error) => error !== "commission_missing") : money.errors;
   if (errors.length) return { error: errors[0], errors };
@@ -182,8 +189,8 @@ async function createDeal(pool, actor, input, { idemKey = null, unitVersion = nu
       const { rows } = await client.query(
         `INSERT INTO deals (agency_id, ref, lead_id, listing_id, unit_code, market, area_key, area_label, closing_broker_id, created_by_broker_id, deal_type, price, commission_mode,
                             commission_pct, commission_total, external_share, external_name, status, client_name, client_phone, notes, idem_key,
-                            closed_at, created_at, updated_at, finance_draft)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $23, $23, $24) RETURNING *`,
+                            closed_at, created_at, updated_at, finance_draft, signed_at, collected_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $23, $23, $24, $25, $26) RETURNING *`,
         [
           actor.agency_id,
           seq.rows[0].deal_ref_seq,
@@ -208,7 +215,9 @@ async function createDeal(pool, actor, input, { idemKey = null, unitVersion = nu
           d.notes,
           idemKey,
           now.toISOString(),
-          d.financeDraft
+          d.financeDraft,
+          DealCounted.statusDates(d.status, null, now).signed_at,
+          DealCounted.statusDates(d.status, null, now).collected_at
         ]
       );
       const deal = rows[0];
@@ -276,7 +285,7 @@ function buildDealWhere(actor, { status = null, from = null, to = null, brokerId
   const manager = Authz.isManager(actor);
   const params = [actor.agency_id, actor.id];
   const baseWhere = ["d.agency_id = $1", "$2::uuid IS NOT NULL"];
-  if (closedOnly) baseWhere.push("d.status IN ('signed', 'paid')");
+  if (closedOnly) baseWhere.push(DealCounted.counted("d")); // closedOnly = counted deals (lib/dealCounted.js)
   else if (excludeCancelled) baseWhere.push("d.status <> 'cancelled'");
   if (!manager && closingScope !== "team") {
     baseWhere.push("(d.closing_broker_id = $2 OR EXISTS (SELECT 1 FROM deal_splits s WHERE s.deal_id = d.id AND s.broker_id = $2))");
@@ -295,7 +304,8 @@ function buildDealWhere(actor, { status = null, from = null, to = null, brokerId
   }
   if (from && to) {
     params.push(new Date(from).toISOString(), new Date(to).toISOString());
-    baseWhere.push(`d.closed_at >= $${params.length - 1} AND d.closed_at < $${params.length}`);
+    const at = closedOnly ? DealCounted.countedAt("d") : "d.closed_at";
+    baseWhere.push(`${at} >= $${params.length - 1} AND ${at} < $${params.length}`);
   }
   if (closingScope) {
     baseWhere.push("NOT d.finance_draft");
@@ -375,7 +385,7 @@ async function listDeals(pool, actor, { status = null, limit = PAGE, offset = 0,
   }
   params.push(limit + 1, offset);
   const { rows } = await pool.query(
-    `SELECT d.id, d.ref, d.unit_code, d.market, d.area_key, d.area_label, d.deal_type, d.price, d.commission_total, d.external_share, d.status, d.closed_at, d.client_name, d.finance_draft, d.version,
+    `SELECT d.id, d.ref, d.unit_code, d.market, d.area_key, d.area_label, d.deal_type, d.price, d.commission_total, d.external_share, d.status, d.closed_at, d.signed_at, d.collected_at, ${DealCounted.countedAt("d")} AS counted_at, d.client_name, d.finance_draft, d.version,
             d.closing_broker_id, b.name AS closing_broker_name, l.ref AS lead_ref,
             (SELECT amount FROM deal_splits s WHERE s.deal_id = d.id AND s.broker_id = $2) AS my_share
        ${fromWhere()} ORDER BY d.closed_at DESC, d.ref DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
@@ -480,8 +490,8 @@ async function commissionFigure(pool, actor, opts, window) {
   const [width, length] = widths[window] || [1, 0];
   const start = params.push(range.from);
   const bucket = length ? `least(${length - 1}, floor(extract(epoch FROM
-    (d.closed_at AT TIME ZONE 'Africa/Cairo') - ($${start}::timestamptz AT TIME ZONE 'Africa/Cairo')) / ${width})::int)`
-    : `CASE WHEN d.closed_at >= $${start} THEN 0 END`;
+    (${DealCounted.countedAt("d")} AT TIME ZONE 'Africa/Cairo') - ($${start}::timestamptz AT TIME ZONE 'Africa/Cairo')) / ${width})::int)`
+    : `CASE WHEN ${DealCounted.countedAt("d")} >= $${start} THEN 0 END`;
   const [{ rows }, { rows: [agency] }] = await Promise.all([
     pool.query(`WITH eligible AS (
       SELECT d.id, d.agency_id, ${bucket} AS bucket,
@@ -533,10 +543,13 @@ async function pageCommissionFigures(pool, actor, items, shareOnly) {
 async function resaleCommissions(pool, actor, { brokerId = null, teamLeadId = null, from = null, to = null, page = 0, size = PAGE } = {}) {
   const ids = await scopeIds(pool, actor, { brokerId, teamLeadId });
   const params = [actor.agency_id, ids];
-  const where = ["d.agency_id = $1", "d.status <> 'cancelled'", "NOT d.finance_draft", "d.market IS DISTINCT FROM 'primary'", `($2::uuid[] IS NULL OR ${inScopeSql(2)})`];
+  const scope = ["d.agency_id = $1", "d.market IS DISTINCT FROM 'primary'", `($2::uuid[] IS NULL OR ${inScopeSql(2)})`];
+  const where = [...scope, DealCounted.counted("d")]; // collected (paid) resale/rent only
+  const waiting = [...scope, "d.status = 'signed'", "NOT d.finance_draft"]; // signed, money not fully in yet = expected
   if (from && to) {
     params.push(from, to);
-    where.push(`d.closed_at >= $${params.length - 1} AND d.closed_at < $${params.length}`);
+    where.push(`${DealCounted.countedAt("d")} >= $${params.length - 1} AND ${DealCounted.countedAt("d")} < $${params.length}`);
+    waiting.push(`d.signed_at >= $${params.length - 1} AND d.signed_at < $${params.length}`);
   }
   const fromWhere = `FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
       WHERE ${Vis.leads("l")} AND ${where.join(" AND ")}`;
@@ -544,14 +557,20 @@ async function resaleCommissions(pool, actor, { brokerId = null, teamLeadId = nu
     `SELECT count(*)::int AS deals, COALESCE(SUM(d.price), 0)::numeric AS volume, COALESCE(SUM(${scopeAmountSql(2)}), 0)::numeric AS amount ${fromWhere}`,
     params
   );
-  const totals = { deals: t.rows[0].deals, volume: Number(t.rows[0].volume), amount: Number(t.rows[0].amount) };
+  const e = await pool.query(
+    `SELECT COALESCE(SUM(${scopeAmountSql(2)}), 0)::numeric AS amount FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
+      WHERE ${Vis.leads("l")} AND ${waiting.join(" AND ")}`,
+    params
+  );
+  // amount = received (collected); expected = signed, not yet collected.
+  const totals = { deals: t.rows[0].deals, volume: Number(t.rows[0].volume), amount: Number(t.rows[0].amount), expected: Number(e.rows[0].amount) };
   const { rows } = await pool.query(
-    `SELECT d.id, d.ref, d.unit_code, d.deal_type, d.price, d.status, d.closed_at, d.client_name, d.closing_broker_id,
+    `SELECT d.id, d.ref, d.unit_code, d.deal_type, d.price, d.status, d.closed_at, ${DealCounted.countedAt("d")} AS counted_at, d.client_name, d.closing_broker_id,
             d.commission_total, d.external_share, b.name AS closing_broker_name, l.ref AS lead_ref, ${scopeAmountSql(2)} AS amount
        FROM deals d LEFT JOIN brokers b ON b.id = d.closing_broker_id AND b.agency_id = d.agency_id
        LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
       WHERE ${Vis.leads("l")} AND ${where.join(" AND ")}
-      ORDER BY d.closed_at DESC, d.ref DESC LIMIT ${Math.floor(size)} OFFSET ${Math.max(0, Math.floor(Number(page)) || 0) * Math.floor(size)}`,
+      ORDER BY ${DealCounted.countedAt("d")} DESC, d.ref DESC LIMIT ${Math.floor(size)} OFFSET ${Math.max(0, Math.floor(Number(page)) || 0) * Math.floor(size)}`,
     params
   );
   const out = rows.map((r) => ({ ...r, price: Number(r.price), amount: Number(r.amount), commission_total: Number(r.commission_total), external_share: Number(r.external_share) }));
@@ -569,22 +588,23 @@ async function monthlyTotals(pool, actor, { months = 6, now = new Date() } = {})
   // The first day of the Cairo month, (months - 1) months back.
   const [y, m] = Stages.cairoDay(now).split("-").map(Number);
   const since = Stages.fromCairoLocal(`${new Date(Date.UTC(y, m - months, 1)).toISOString().slice(0, 7)}-01T00:00`);
-  const month = "to_char(d.closed_at AT TIME ZONE 'Africa/Cairo', 'YYYY-MM')";
+  const at = DealCounted.countedAt("d");
+  const month = `to_char(${at} AT TIME ZONE 'Africa/Cairo', 'YYYY-MM')`;
   if (Authz.isManager(actor)) {
     const { rows } = await pool.query(
       `SELECT ${month} AS month, count(*)::int AS deals, sum(d.price)::bigint AS volume, sum(d.commission_total)::bigint AS commission,
               sum(d.external_share)::bigint AS external, sum(d.commission_total - d.external_share)::bigint AS agency
          FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
-        WHERE ${Vis.leads("l")} AND d.agency_id = $1 AND d.status <> 'cancelled' AND NOT d.finance_draft AND d.closed_at >= $2 GROUP BY 1 ORDER BY 1 DESC`,
+        WHERE ${Vis.leads("l")} AND d.agency_id = $1 AND ${DealCounted.counted("d")} AND ${at} >= $2 GROUP BY 1 ORDER BY 1 DESC`,
       [actor.agency_id, since.toISOString()]
     );
     return rows.map((r) => ({ ...r, volume: Number(r.volume), commission: Number(r.commission), external: Number(r.external), agency: Number(r.agency) }));
   }
   const { rows } = await pool.query(
-    `SELECT ${month} AS month, count(*)::int AS deals, sum(s.amount)::bigint AS mine
+    `SELECT ${month} AS month, count(*) FILTER (WHERE d.closing_broker_id = s.broker_id)::int AS deals, sum(s.amount)::bigint AS mine
        FROM deals d JOIN deal_splits s ON s.deal_id = d.id AND s.broker_id = $2
        LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
-      WHERE ${Vis.leads("l")} AND d.agency_id = $1 AND d.status <> 'cancelled' AND NOT d.finance_draft AND d.closed_at >= $3 GROUP BY 1 ORDER BY 1 DESC`,
+      WHERE ${Vis.leads("l")} AND d.agency_id = $1 AND ${DealCounted.counted("d")} AND ${at} >= $3 GROUP BY 1 ORDER BY 1 DESC`,
     [actor.agency_id, actor.id, since.toISOString()]
   );
   return rows.map((r) => ({ ...r, mine: Number(r.mine) }));
@@ -649,6 +669,7 @@ async function updateDeal(pool, actor, key, change = {}, { version = null, now =
     const fields = {};
     if (change.status !== undefined) fields.status = change.status;
     if (signingDraft) Object.assign(fields, { finance_draft: false, closed_at: now.toISOString() });
+    if (moved) Object.assign(fields, DealCounted.statusDates(change.status, deal, now)); // signed_at / collected_at; cleared on going back or cancelling
     if (change.notes !== undefined) fields.notes = cleanText(change.notes, 1000);
     if (computed) {
       const mode = change.mode ?? deal.commission_mode;

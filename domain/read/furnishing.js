@@ -1,5 +1,5 @@
 // domain/read/furnishing.js — Free text → one fixed furnishing status (Parser consolidation, Phase 1).
-// furnished, semi_furnished, unfurnished, kitchen_and_ac, ac_only, kitchen_only.
+// furnished, semi_furnished, unfurnished, ac_kitchen (both), ac, kitchen.
 // Negation is read first: "مش مفروشة" is unfurnished, not furnished. Conflicting words give { value: null, sure: false }.
 // Pure. No network, no DB.
 "use strict";
@@ -37,9 +37,9 @@ function readFurnishing(text) {
   if (plain) return { value: "furnished", sure: true };
   const k = KITCHEN.test(t);
   const a = AC.test(t);
-  if (k && a) return { value: "kitchen_and_ac", sure: true };
-  if (a) return { value: "ac_only", sure: true };
-  if (k) return { value: "kitchen_only", sure: true };
+  if (k && a) return { value: "ac_kitchen", sure: true };
+  if (a) return { value: "ac", sure: true };
+  if (k) return { value: "kitchen", sure: true };
   return { value: null, sure: true };
 }
 

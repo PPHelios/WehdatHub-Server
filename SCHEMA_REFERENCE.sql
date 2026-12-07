@@ -1013,7 +1013,9 @@ CREATE TABLE IF NOT EXISTS public.deals (
   area_key text,
   area_label text,
   finance_draft boolean DEFAULT false NOT NULL,
-  finance_reference_rates jsonb
+  finance_reference_rates jsonb,
+  signed_at timestamp with time zone,
+  collected_at timestamp with time zone
 );
 
 CREATE TABLE IF NOT EXISTS public.deal_splits (
@@ -2690,7 +2692,7 @@ ALTER TABLE listing_prices ADD CONSTRAINT listing_prices_source_check CHECK ((so
 ALTER TABLE listings ADD CONSTRAINT listings_compound_state_check CHECK (((compound_state IS NULL) OR (compound_state = 'needs_fix'::text)));
 ALTER TABLE listings ADD CONSTRAINT listings_delivery_month_check CHECK (((delivery_month >= 1) AND (delivery_month <= 12)));
 ALTER TABLE listings ADD CONSTRAINT listings_delivery_quarter_check CHECK (((delivery_quarter >= 1) AND (delivery_quarter <= 4)));
-ALTER TABLE listings ADD CONSTRAINT listings_furnishing_check CHECK ((furnishing = ANY (ARRAY['furnished'::text, 'semi_furnished'::text, 'unfurnished'::text, 'kitchen_and_ac'::text, 'ac_only'::text, 'kitchen_only'::text])));
+ALTER TABLE listings ADD CONSTRAINT listings_furnishing_check CHECK ((furnishing = ANY (ARRAY['furnished'::text, 'semi_furnished'::text, 'unfurnished'::text, 'ac_kitchen'::text, 'ac'::text, 'kitchen'::text])));
 ALTER TABLE listings ADD CONSTRAINT listings_market_check CHECK ((market = ANY (ARRAY['resale'::text, 'primary'::text])));
 ALTER TABLE listings ADD CONSTRAINT listings_payment_frequency_check CHECK ((payment_frequency = ANY (ARRAY['monthly'::text, 'quarterly'::text, 'semi_annual'::text, 'annual'::text])));
 ALTER TABLE listings ADD CONSTRAINT listings_portal_listing_no_check CHECK (((portal_listing_no IS NULL) OR ((length(portal_listing_no) >= 4) AND (length(portal_listing_no) <= 20))));

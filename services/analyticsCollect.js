@@ -9,6 +9,7 @@
 const Bands = require("../domain/analyticsBands");
 const Market = require("../domain/analyticsMarket");
 const Funnel = require("../domain/analyticsFunnel");
+const DealCounted = require("../lib/dealCounted");
 const Privacy = require("../domain/analyticsPrivacy");
 const Search = require("./analyticsSearch");
 const Vis = require("../lib/visibility");
@@ -114,7 +115,7 @@ async function runFunnel(pool, month) {
     [month, next]
   );
   if (leads.rows.length > MAX_ROWS) throw new Error("analytics_funnel_row_budget");
-  const deals = await pool.query(`SELECT agency_id, count(*)::int AS n FROM deals WHERE closed_at >= ${from} AND closed_at < ${to} AND status <> 'cancelled' GROUP BY agency_id`, [month, next]);
+  const deals = await pool.query(`SELECT agency_id, count(*)::int AS n FROM deals d WHERE ${DealCounted.counted("d")} AND ${DealCounted.countedAt("d")} >= ${from} AND ${DealCounted.countedAt("d")} < ${to} GROUP BY agency_id`, [month, next]);
   const dealsBy = Object.fromEntries(deals.rows.map((r) => [r.agency_id, r.n]));
   const mine = Funnel.agencyRows(
     leads.rows.map((r) => ({ agency_id: r.agency_id, contacted: r.contacted, viewed: r.viewed, lost: r.lost, source: r.source, lost_reason: r.lost_reason, response_min: r.response_min === null ? null : Number(r.response_min) })),

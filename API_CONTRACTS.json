@@ -17,6 +17,9 @@
       "estimateCostUsd": ["model", "tokensIn", "tokensOut", "prices", "now"],
       "publicUrl": ["path"]
     },
+    "domain/avatars.js": {
+      "hidesAvatar": ["role"]
+    },
     "domain/analyticsBands.js": {
       "BEDROOM_BANDS": "Array",
       "BUDGET_EDGES": "Object",
@@ -84,7 +87,7 @@
     },
     "domain/assistantFeedback.js": {
       "scrubQuestion": ["text"],
-      "maskContacts": ["text"]
+      "maskContacts": ["text", "keepLast4"]
     },
     "domain/assistantRouter.js": {
       "MODES": "Array",
@@ -291,6 +294,7 @@
       "floorLabel": ["l", "lang"],
       "finishingLabel": ["l", "lang"],
       "furnishingLabel": ["l", "lang"],
+      "cardChips": ["l", "lang"],
       "frequencyLabel": ["freq", "lang"],
       "yearsLeft": ["l", "now"],
       "featureLabels": ["l", "lang"],
@@ -470,7 +474,8 @@
       "toCairoLocal": ["at"],
       "nextHourLocal": ["now"],
       "cairoDay": ["now"],
-      "cairoMonthStart": ["now"]
+      "cairoMonthStart": ["now"],
+      "cairoWeekBackDays": ["now"]
     },
     "domain/leadUpdate.js": {
       "looksLikeUpdate": ["text"],
@@ -857,6 +862,9 @@
       "command": ["broker", "params", "ctx"],
       "replyText": ["out"]
     },
+    "lib/callEvents.js": {
+      "callEventSql": ["e"]
+    },
     "lib/authz.js": {
       "MANAGER_ROLES": "Array",
       "DATA_ENTRY_ROLE": "String",
@@ -1199,6 +1207,12 @@
       "requestButton": ["pool", "broker", "filters", "lang"],
       "assignCommand": ["broker", "params", "ctx"],
       "handleButton": ["broker", "id", "ctx"]
+    },
+    "lib/dealCounted.js": {
+      "counted": ["a"],
+      "countedAt": ["a"],
+      "countedIn": ["a", "from", "to"],
+      "statusDates": ["status", "prev", "now"]
     },
     "lib/homeClosingScope.js": {
       "addClosingScope": ["where", "params", "actor", "scope"],
@@ -1807,7 +1821,6 @@
       "readHelper": ["text", "now"],
       "preview": ["pool", "actor", "text", "params"],
       "execute": ["pool", "actor", "cp", "actionId"],
-      "clockOf": ["text"],
       "picksOf": ["selection"]
     },
     "services/leadCommand.js": {
@@ -2183,6 +2196,8 @@
       "weekStart": ["at"]
     },
     "services/dealMoney.js": {
+      "COLLECTED": "String",
+      "DEVELOPER_COLLECTED": "String",
       "addBalance": ["pool", "actor", "dealId", "params"],
       "recordCollection": ["pool", "actor", "dealId", "balanceId", "input", "now"],
       "confirmCollection": ["pool", "actor", "dealId", "entryId", "input", "now"],
@@ -2214,6 +2229,8 @@
       "getDeal": ["pool", "actor", "key"],
       "listDeals": ["pool", "actor", "params"],
       "dealsSummary": ["pool", "actor", "opts"],
+      "commissionFigure": ["pool", "actor", "opts", "window"],
+      "pageCommissionFigures": ["pool", "actor", "items", "shareOnly"],
       "resaleCommissions": ["pool", "actor", "params"],
       "monthlyTotals": ["pool", "actor", "params"],
       "updateDeal": ["pool", "actor", "key", "change", "params"]
@@ -2391,9 +2408,12 @@
       "cashActivity": ["pool", "actor", "range", "params"],
       "bookedCommission": ["pool", "actor", "range"],
       "personalCommission": ["pool", "actor", "range"],
-      "coldOutputs": ["pool", "actor", "scope", "range", "params"]
+      "coldOutputs": ["pool", "actor", "scope", "range", "params"],
+      "moneyFigure": ["range", "amounts", "agency"]
     },
     "services/leads.js": {
+      "findByName": ["pool", "actor", "name"],
+      "openShowingAt": ["pool", "agencyId", "leadId"],
       "HOME_CALL_TABS": "Object",
       "DISTRIBUTE_BATCH": "Number",
       "windowFilter": ["window", "now"],
@@ -2916,6 +2936,7 @@
       "oldUnits": ["pool", "v", "ids", "now", "limit", "offset"],
       "scopeIds": ["pool", "v"],
       "home": ["pool", "viewer", "now", "params"],
+      "homeShowings": ["pool", "viewer", "asked", "viewingTab", "now"],
       "overduePage": ["pool", "viewer", "offset"],
       "OLD_AFTER_DAYS": "Number"
     },

@@ -136,3 +136,12 @@ test("a quiet run (nothing done, fast) writes no telemetry row, but a run that d
   expect(rows).toEqual(["crm_job_busy"]);
   expect((await q("SELECT last_status FROM crm_jobs WHERE name = 'quiet'")).rows[0].last_status).toBe("success");
 });
+
+test("a job that hangs is failed after the time limit and the next job still runs", async () => {
+  const hung = { name: "hung", everyMs: 60000, run: () => new Promise(() => {}) };
+  const next = counter("after-hung");
+  const s = createScheduler({ pool: db.pool, jobs: [hung, next], log: quiet, jobTimeoutMs: 50 });
+  const results = await s.tick({ now: T0 });
+  expect(results[0]).toMatchObject({ name: "hung", status: "failed" });
+  expect(next.runs).toHaveLength(1);
+});

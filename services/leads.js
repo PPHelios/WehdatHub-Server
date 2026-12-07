@@ -7,6 +7,7 @@
 const crypto = require("crypto");
 const Phone = require("../domain/phone");
 const Stages = require("../domain/leadStages");
+const { callEventSql } = require("../lib/callEvents");
 const Card = require("../domain/leadCard");
 const Authz = require("../lib/authz");
 const Notifications = require("../lib/notifications");
@@ -25,7 +26,7 @@ const PAGE = 20;
 const DAY_MS = 24 * 3600 * 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BROKER_COLS = "id, agency_id, name, role, is_active, preferred_lang, phone_number, phone_normalized, notify_prefs, away_until, team_lead_id";
-const LEAD_COLS = "l.*, a.name AS assignee_name, a.avatar_path AS assignee_avatar_path, a.team_lead_id AS assignee_team_lead_id, c.name AS creator_name";
+const LEAD_COLS = "l.*, a.name AS assignee_name, a.role AS assignee_role, a.avatar_path AS assignee_avatar_path, a.team_lead_id AS assignee_team_lead_id, c.name AS creator_name";
 const FROM_LEADS = "FROM leads l LEFT JOIN brokers a ON a.id = l.assigned_broker_id AND a.agency_id = l.agency_id LEFT JOIN brokers c ON c.id = l.created_by_broker_id AND c.agency_id = l.agency_id"; // vis:exempt: every use adds Vis.leads("l") to its WHERE
 
 // The fields each reversible event changes; undo puts them back.
@@ -958,14 +959,21 @@ function tabWhere(f, now, where, add) {
   }
   // Viewing follow-ups belong to the viewing tabs, so the call and follow-up tabs keep only call follow-ups.
   if (f.callsOnly || f.overdue || f.dueToday) where.push("COALESCE(l.follow_up_kind, 'call') = 'call'");
+  // Today as a Cairo-day range on created_at (indexable) and the outer query's agency ($1), so the subquery is not re-run per lead.
+  const todayRange = () => {
+    const r = [];
+    add("e.created_at >= ?", Stages.cairoDayAt(now, 0, 0).toISOString(), r);
+    add("e.created_at < ?", Stages.cairoDayAt(now, 1, 0).toISOString(), r);
+    return r.join(" AND ");
+  };
   if (f.callsMadeToday) {
     // performer: the leads that person called today (the event's broker), not the leads they hold.
-    const base = `l.id IN (SELECT e.lead_id FROM lead_events e WHERE e.agency_id = l.agency_id AND e.kind = 'contacted' AND e.undone_at IS NULL AND to_char(e.created_at AT TIME ZONE 'Africa/Cairo', 'YYYY-MM-DD') = '${Stages.cairoDay(now)}'`;
+    const base = `l.id IN (SELECT e.lead_id FROM lead_events e WHERE e.agency_id = $1 AND ${callEventSql("e")} AND ${todayRange()}`;
     if (!f.performer) where.push(`${base})`);
     else if (UUID.test(String(f.performer))) add(`${base} AND e.broker_id = ?)`, String(f.performer), where);
     else where.push("FALSE");
   }
-  if (f.enteredStage) add("l.id IN (SELECT e.lead_id FROM lead_events e WHERE e.agency_id = l.agency_id AND e.kind = 'stage' AND e.undone_at IS NULL AND ARRAY[e.data->>'to', to_char(e.created_at AT TIME ZONE 'Africa/Cairo', 'YYYY-MM-DD')] = ?::text[])", [f.enteredStage, Stages.cairoDay(now)], where);
+  if (f.enteredStage) add(`l.id IN (SELECT e.lead_id FROM lead_events e WHERE e.agency_id = $1 AND e.kind = 'stage' AND e.undone_at IS NULL AND ${todayRange()} AND e.data->>'to' = ?)`, f.enteredStage, where);
   if (f.stage && Stages.STAGES.includes(f.stage)) add("l.stage = ?", f.stage, where);
   if (f.noNextStep) where.push(`l.follow_up_status IS DISTINCT FROM 'open' AND l.stage NOT IN ${Stages.CLOSED_SQL}`);
   if (f.rotation) where.push("l.response_due_at IS NOT NULL AND l.last_contact_at IS NULL AND l.stage = 'new'");
@@ -988,11 +996,11 @@ function tabWhere(f, now, where, add) {
  * The home window (today, week = last 7 Cairo days, month = current Cairo calendar month) as one list filter, windowFrom:
  * for the uncontacted queue it is when the lead was created, for the follow-up tabs when the follow-up is due. Unknown window → no window.
  */
-const WINDOW_BACK_DAYS = { today: 0, week: 6 };
+const WINDOW_BACK_DAYS = { today: () => 0, week: Stages.cairoWeekBackDays }; // week = Monday to today (Cairo)
 function windowFilter(window, now = new Date()) {
   if (window === "month") return { windowFrom: Stages.cairoMonthStart(now).toISOString() };
   if (!Object.hasOwn(WINDOW_BACK_DAYS, window)) return {};
-  return { windowFrom: new Date(Stages.cairoDayAt(now, -WINDOW_BACK_DAYS[window], 0)).toISOString() };
+  return { windowFrom: new Date(Stages.cairoDayAt(now, -WINDOW_BACK_DAYS[window](now), 0)).toISOString() };
 }
 
 /** The search-text part of a lead filter (L- ref, phone digits or name), added to `where`. */
@@ -1041,8 +1049,6 @@ function searchWhere(f, where, add, now, slaOn = false) {
       where
     );
   }
-  if (f.created?.since) add("l.created_at >= ?", f.created.since.toISOString());
-  if (f.created?.until) add("l.created_at < ?", f.created.until.toISOString());
   if (f.assignedLastMonth) {
     const thisMonth = "date_trunc('month', NOW() AT TIME ZONE 'Africa/Cairo')";
     where.push(`l.assigned_at >= ((${thisMonth} - interval '1 month') AT TIME ZONE 'Africa/Cairo')`,
@@ -1054,10 +1060,12 @@ function searchWhere(f, where, add, now, slaOn = false) {
   const digits = Phone.toAsciiDigits(q).replace(/\D/g, "").replace(/^0+/, "");
   if (ref) add("l.ref = ?", ref, where);
   else if (digits.length >= 4 && /^[\d\s+\-().٠-٩]+$/.test(q)) add("EXISTS (SELECT 1 FROM unnest(l.phones) p WHERE p LIKE '%' || ? || '%')", digits, where);
-  else if (f.nameLookup) {
-    const name = require("../domain/assistantRouter").normalize(q);
-    add("translate(regexp_replace(lower(l.name), '[ـً-ْ]', '', 'g'), 'أإآٱىة', 'اااايه') LIKE '%' || ? || '%'", name.replace(/[%_\\]/g, (c) => `\\${c}`), where);
-  } else add("l.name ILIKE '%' || ? || '%'", q.replace(/[%_\\]/g, (c) => `\\${c}`), where);
+  // Arabic spellings (أ/ا, ى/ي, ة/ه, marks) and case fold the same on both sides; normalize_search also drops % and _ so they cannot act as wildcards.
+  // "عبد الرحمن" = "عبدالرحمن" and "Abd El Rahman" = "Abdelrahman": the space after عبد / abd drops on both sides.
+  else {
+    const fold = (x) => `regexp_replace(regexp_replace(normalize_search(${x}), 'عبد +ال', 'عبدال', 'g'), '\\mabd[ -]+(el|al|ul)[ -]*', 'abdel', 'g')`;
+    add(`${fold("l.name")} LIKE '%' || ${fold("?")} || '%'`, q, where);
+  }
 }
 
 /** Whether the agency's response SLA is on (only the "approaching-sla" queue needs it). */
@@ -1172,7 +1180,7 @@ async function pipeline(pool, actor, { now = new Date() } = {}) {
   const overdue = await pool.query(
     `SELECT l.assigned_broker_id AS broker_id, b.name, count(*)::int AS n
        FROM leads l LEFT JOIN brokers b ON b.id = l.assigned_broker_id AND b.agency_id = l.agency_id
-      WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.follow_up_status = 'open' AND l.next_follow_up_at < $2
+      WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.stage NOT IN ${Stages.CLOSED_SQL} AND COALESCE(l.follow_up_kind, 'call') = 'call' AND l.follow_up_status = 'open' AND l.next_follow_up_at < $2
       GROUP BY l.assigned_broker_id, b.name ORDER BY n DESC`,
     [actor.agency_id, now.toISOString()]
   );

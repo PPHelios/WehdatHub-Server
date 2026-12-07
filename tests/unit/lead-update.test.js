@@ -44,13 +44,14 @@ test("the AI answer is normalized; nothing is invented", () => {
   expect(U.normalizeUpdate({ contacted: "yes", stage: "new", follow_up: { date: "Friday" }, note: "null" })).toEqual({ leadName: null, contacted: false, stage: null, lostReason: null, needsManager: false, followUp: null, note: null });
 });
 
-test("checks: something must change, the time must be ahead, a named unit must exist; a date alone means 10:00", () => {
+test("checks: something must change, the time must be ahead, a named unit must exist; a date alone asks for the time", () => {
   const now = new Date("2026-10-25T08:00:00Z");
   const base = { contacted: false, stage: null, followUp: null, note: null };
   expect(U.checkUpdate(base, { now })).toBe("nothing");
   expect(U.checkUpdate({ ...base, followUp: { date: "2026-10-24", time: "17:00", kind: "call" } }, { now })).toBe("follow_up_past");
-  expect(U.checkUpdate({ ...base, followUp: { date: "2026-10-30", time: null, kind: "viewing", unitCode: "X-1" } }, { now })).toBe("unit_not_found");
-  expect(U.checkUpdate({ ...base, followUp: { date: "2026-10-30", time: null, kind: "viewing", unitCode: "X-1" } }, { now, unit: { id: 1 } })).toBeNull();
+  expect(U.checkUpdate({ ...base, followUp: { date: "2026-10-30", time: "10:00", kind: "viewing", unitCode: "X-1" } }, { now })).toBe("unit_not_found");
+  expect(U.checkUpdate({ ...base, followUp: { date: "2026-10-30", time: "10:00", kind: "viewing", unitCode: "X-1" } }, { now, unit: { id: 1 } })).toBeNull();
+  expect(U.checkUpdate({ contacted: true, followUp: { date: "2026-10-30", time: null, kind: "call" } }, { now: new Date("2026-10-01T00:00:00Z") })).toBe("time_missing");
   expect(U.followUpAt({ date: "2026-10-30", time: null }).toISOString()).toBe(Stages.fromCairoLocal("2026-10-30T10:00").toISOString());
 });
 

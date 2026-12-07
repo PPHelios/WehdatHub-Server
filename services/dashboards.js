@@ -8,10 +8,12 @@ const Discipline = require("../domain/discipline");
 const { MANAGER_ROLES } = require("../lib/authz");
 const { getConfig } = require("../config");
 const Vis = require("../lib/visibility");
+const Leads = require("./leads");
+const DealCounted = require("../lib/dealCounted");
 
 const PERIODS = [1, 7, 30, 90, 365];
 const DAY = 24 * 3600 * 1000;
-const { resolveInterval } = require("../domain/assistantRouter");
+const { resolveInterval, addCairoDaysYmd } = require("../domain/assistantRouter");
 
 const isManager = (b) => MANAGER_ROLES.includes(String(b?.role || "").toLowerCase());
 
@@ -106,7 +108,6 @@ async function brokerActivity(pool, agencyId, { since, until = new Date() }) {
       else b.calls += e.n;
     } else if (forward.has(e.to_stage)) {
       b.forward += e.n;
-      if (e.to_stage === "viewing") b.viewings += e.n;
     }
   }
   const { rows: updRows } = await pool.query(
@@ -117,10 +118,21 @@ async function brokerActivity(pool, agencyId, { since, until = new Date() }) {
             max(created_at) AS last_update_at
        FROM lead_events
       WHERE agency_id = $1 AND broker_id IS NOT NULL AND undone_at IS NULL AND created_at < $3
+        AND created_at >= LEAST($2::timestamptz, $4::timestamptz)
         AND kind = ANY($5::text[])
       GROUP BY 1`,
     [agencyId, since.toISOString(), until.toISOString(), staleCut, Discipline.UPDATE_EVENT_KINDS]
   );
+  // The window holds every count; only "last update" may be older than it, and only for brokers with nothing inside it.
+  const quiet = [...per.keys()].filter((id) => !updRows.some((r) => r.broker_id === id));
+  const { rows: olderRows } = quiet.length
+    ? await pool.query(
+        `SELECT broker_id, max(created_at) AS last_update_at FROM lead_events
+          WHERE agency_id = $1 AND broker_id = ANY($2::uuid[]) AND undone_at IS NULL AND created_at < $3 AND kind = ANY($4::text[]) GROUP BY 1`,
+        [agencyId, quiet, until.toISOString(), Discipline.UPDATE_EVENT_KINDS]
+      )
+    : { rows: [] };
+  updRows.push(...olderRows.map((r) => ({ ...r, period_updates: 0, updates_48h: 0, active_days: 0 })));
   for (const r of updRows) {
     const b = per.get(r.broker_id);
     if (!b) continue;
@@ -132,9 +144,9 @@ async function brokerActivity(pool, agencyId, { since, until = new Date() }) {
   put(
     (
       await pool.query(
-        `SELECT s.broker_id, count(DISTINCT d.id)::int AS n, coalesce(sum(s.amount), 0)::bigint AS commission
+        `SELECT s.broker_id, count(DISTINCT d.id) FILTER (WHERE d.closing_broker_id = s.broker_id)::int AS n, coalesce(sum(s.amount), 0)::bigint AS commission
            FROM deals d JOIN deal_splits s ON s.deal_id = d.id AND s.agency_id = d.agency_id
-          WHERE d.agency_id = $1 AND d.closed_at >= $2 AND d.closed_at < $3 AND d.status <> 'cancelled' GROUP BY 1`,
+          WHERE d.agency_id = $1 AND ${DealCounted.countedIn("d", "$2", "$3")} GROUP BY 1`,
         args
       )
     ).rows,
@@ -144,11 +156,8 @@ async function brokerActivity(pool, agencyId, { since, until = new Date() }) {
   put(
     (
       await pool.query(
-        `SELECT broker_id, coalesce(sum(price), 0)::bigint AS value
-           FROM (SELECT DISTINCT s.broker_id, d.id, d.price
-                   FROM deals d JOIN deal_splits s ON s.deal_id = d.id AND s.agency_id = d.agency_id
-                  WHERE d.agency_id = $1 AND d.closed_at >= $2 AND d.closed_at < $3 AND d.status <> 'cancelled') x
-          GROUP BY 1`,
+        `SELECT d.closing_broker_id AS broker_id, coalesce(sum(d.price), 0)::bigint AS value
+           FROM deals d WHERE d.agency_id = $1 AND ${DealCounted.countedIn("d", "$2", "$3")} GROUP BY 1`,
         args
       )
     ).rows,
@@ -160,7 +169,7 @@ async function brokerActivity(pool, agencyId, { since, until = new Date() }) {
       await pool.query(
         `SELECT s.broker_id, coalesce(sum(s.amount), 0)::bigint AS commission
            FROM deals d JOIN deal_splits s ON s.deal_id = d.id AND s.agency_id = d.agency_id
-          WHERE d.agency_id = $1 AND d.closed_at >= $2 AND d.closed_at < $3 AND d.status <> 'cancelled' GROUP BY 1`,
+          WHERE d.agency_id = $1 AND ${DealCounted.countedIn("d", "$2", "$3")} GROUP BY 1`,
         args
       )
     ).rows,
@@ -218,9 +227,11 @@ async function agencyDashboard(pool, manager, { days = 30, from = null, to = nul
     teamLeadId = null;
   }
   const period = periodOf(days);
-  const { since, until } = periodInterval({ days, from, to, now });
+  const interval = periodInterval({ days, from, to, now });
+  if (interval.error) return { error: interval.error }; // bad or reversed range: callers answer 422
+  const { since, until } = interval;
   const agencyId = manager.agency_id;
-  const team = await pool.query("SELECT id, name FROM brokers WHERE agency_id = $1 AND is_active ORDER BY name", [agencyId]);
+  const team =await pool.query("SELECT id, name FROM brokers WHERE agency_id = $1 AND is_active ORDER BY name", [agencyId]);
   const who = team.rows.some((b) => b.id === brokerId) ? brokerId : null; // an id from another agency is ignored
   // A team lead's view: the brokers whose team lead is this one (an id from another agency or not a team lead gives nothing).
   let lead = null;
@@ -241,12 +252,14 @@ async function agencyDashboard(pool, manager, { days = 30, from = null, to = nul
     `SELECT count(*) FILTER (WHERE assigned_broker_id IS NULL AND stage NOT IN ${Stages.CLOSED_SQL})::int AS unassigned,
             count(*) FILTER (WHERE stage = 'new' AND last_contact_at IS NULL${uScope})::int AS uncontacted,
             count(*) FILTER (WHERE assigned_broker_id IS NOT NULL AND stage = 'new' AND last_contact_at IS NULL AND created_at < $3${uScope})::int AS "waitingOver1h",
-            count(*) FILTER (WHERE stage NOT IN ${Stages.CLOSED_SQL} AND follow_up_status = 'open' AND next_follow_up_at < $2${uScope})::int AS overdue
+            count(*) FILTER (WHERE stage NOT IN ${Stages.CLOSED_SQL} AND follow_up_status = 'open' AND COALESCE(follow_up_kind, 'call') = 'call' AND next_follow_up_at < $2${uScope})::int AS overdue
        FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1`,
     ua
   );
   const us = [agencyId, new Date(now.getTime() - 21 * DAY).toISOString()];
   const vouched = "coalesce(confirmed_at, updated_at, created_at)";
+  // Overdue viewings are their own tile: the same lead count the leads list's overdue-viewings tab shows.
+  const overdueViewings = (await Leads.listLeads(pool, manager, { countOnly: true, ...(who ? { brokerId: who } : {}), ...(lead ? { teamLeadId: lead.id } : {}), ...Leads.HOME_CALL_TABS.overdue_viewings }, { now })).total;
   const { rows: units } = await pool.query(
     `SELECT count(*) FILTER (WHERE status = 'active')::int AS active,
             count(*) FILTER (WHERE inventory_type IS DISTINCT FROM 'developer_model'
@@ -258,8 +271,12 @@ async function agencyDashboard(pool, manager, { days = 30, from = null, to = nul
   const { rows: teamLeads } = await pool.query("SELECT id, name FROM brokers WHERE agency_id = $1 AND is_active AND lower(role) = 'team_lead' ORDER BY name", [agencyId]);
   const ds = [agencyId, since.toISOString(), until.toISOString()];
   const { rows: dealRows } = await pool.query(
-    `SELECT count(*)::int AS n, coalesce(sum(commission_total), 0)::bigint AS commission, coalesce(sum(price), 0)::bigint AS value
-       FROM deals WHERE agency_id = $1 AND closed_at >= $2 AND closed_at < $3 AND status <> 'cancelled'${scope("closing_broker_id", ds)}`,
+    `SELECT count(*) FILTER (WHERE ${DealCounted.countedIn("d", "$2", "$3")})::int AS n,
+            coalesce(sum(d.commission_total) FILTER (WHERE ${DealCounted.countedIn("d", "$2", "$3")}), 0)::bigint AS commission,
+            coalesce(sum(d.price) FILTER (WHERE ${DealCounted.countedIn("d", "$2", "$3")}), 0)::bigint AS value,
+            -- expected: signed resale/rent not yet collected (not counted until fully paid)
+            coalesce(sum(d.commission_total - d.external_share) FILTER (WHERE d.status = 'signed' AND NOT d.finance_draft AND d.market IS DISTINCT FROM 'primary' AND d.signed_at >= $2 AND d.signed_at < $3), 0)::bigint AS expected
+       FROM deals d WHERE d.agency_id = $1${scope("d.closing_broker_id", ds)}`,
     ds
   );
   const brokers = (await brokerActivity(pool, agencyId, { since, until })).filter((b) => !ids || ids.includes(b.id));
@@ -274,23 +291,21 @@ async function agencyDashboard(pool, manager, { days = 30, from = null, to = nul
   );
   const leads = leadRows[0].n;
   // New leads per week (last 8 weeks, oldest first) and the period's top sources, for the bars on the page.
-  const weekStart = new Date(now.getTime() - 8 * 7 * DAY);
-  const wa = [agencyId, now.toISOString(), weekStart.toISOString()];
+  // Each bar is 7 whole Cairo days ending today, so the list opened from a bar (whole days, end included) shows the same leads.
+  const todayYmd = Stages.cairoDay(now);
+  const weekStart = Stages.cairoDayAt(new Date(`${addCairoDaysYmd(todayYmd, -8 * 7 + 1)}T12:00:00Z`), 0, 0);
+  const wa = [agencyId, todayYmd, weekStart.toISOString()];
   const { rows: wk } = await pool.query(
-    `SELECT floor(extract(epoch FROM ($2::timestamptz - created_at)) / 604800)::int AS ago, count(*)::int AS n
+    `SELECT floor(($2::date - (created_at AT TIME ZONE 'Africa/Cairo')::date) / 7.0)::int AS ago, count(*)::int AS n
        FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND created_at >= $3${scope("assigned_broker_id", wa)} GROUP BY 1`,
     wa
   );
   const weekly = Array.from({ length: 8 }, (_, i) => wk.find((r) => r.ago === 7 - i)?.n || 0);
-  const fmtCairoMd = (d) => {
-    const ymd = Stages.cairoDay(d);
-    return `${ymd.slice(5, 7)}/${ymd.slice(8, 10)}`;
-  };
   const weeklyRanges = Array.from({ length: 8 }, (_, i) => {
     const ago = 7 - i;
-    const start = new Date(now.getTime() - (ago + 1) * 7 * DAY);
-    const end = new Date(now.getTime() - ago * 7 * DAY);
-    return { from: Stages.cairoDay(start), to: Stages.cairoDay(end), label: `${fmtCairoMd(start)}–${fmtCairoMd(end)}` };
+    const from = addCairoDaysYmd(todayYmd, -(ago + 1) * 7 + 1);
+    const to = addCairoDaysYmd(todayYmd, -ago * 7);
+    return { from, to, label: `${from.slice(5, 7)}/${from.slice(8, 10)}–${to.slice(5, 7)}/${to.slice(8, 10)}` };
   });
   const sa = [agencyId, since.toISOString()];
   const { rows: sources } = await pool.query(
@@ -324,6 +339,7 @@ async function agencyDashboard(pool, manager, { days = 30, from = null, to = nul
               count(*) FILTER (WHERE r.converted_at >= $2 AND r.converted_at < $3 AND r.converted_by = b.id)::int AS converted
          FROM brokers b
          LEFT JOIN cold_call_rows r ON r.agency_id = b.agency_id AND (r.last_called_by = b.id OR r.converted_by = b.id)
+          AND ((r.last_called_at >= $2 AND r.last_called_at < $3) OR (r.converted_at >= $2 AND r.converted_at < $3))
         WHERE b.agency_id = $1 AND b.is_active
         GROUP BY b.id, b.name
        HAVING count(*) FILTER (WHERE r.last_called_at >= $2 AND r.last_called_at < $3 OR (r.converted_at >= $2 AND r.converted_at < $3 AND r.converted_by = b.id)) > 0
@@ -357,8 +373,9 @@ async function agencyDashboard(pool, manager, { days = 30, from = null, to = nul
     teamName: lead ? lead.name : null,
     pipeline,
     ...un[0],
+    overdueViewings,
     units: units[0],
-    deals: { n: dealRows[0].n, commission: Number(dealRows[0].commission), value: Number(dealRows[0].value) },
+    deals: { n: dealRows[0].n, commission: Number(dealRows[0].commission), expected: Number(dealRows[0].expected), value: Number(dealRows[0].value) },
     leads,
     board: mode === "solo" ? [] : board
   };
@@ -387,7 +404,7 @@ async function ownerDashboard(pool, broker, { weeks = 8, now = new Date(), confi
   const created = async (table, col = "created_at", extra = "") => weekly(`SELECT ${bucket(col)} AS week, count(*)::int AS n FROM ${table} WHERE ${col} >= $1 ${extra} GROUP BY 1`);
   const units = await created("listings");
   const leads = await created("leads");
-  const deals = await created("deals", "created_at", "AND status <> 'cancelled'");
+  const deals = await created("deals d", DealCounted.countedAt("d"), `AND ${DealCounted.counted("d")}`);
   const errors = await weekly(
     `SELECT ${bucket("created_at")} AS week, count(*) FILTER (WHERE kind = 'error')::int AS errors, count(*) FILTER (WHERE kind = 'report')::int AS reports
        FROM error_events WHERE created_at >= $1 GROUP BY 1`
@@ -496,7 +513,7 @@ async function ownerPeriod(pool, broker, p, config = getConfig()) {
       n("SELECT count(DISTINCT agency_id)::int AS agencies, count(DISTINCT broker_id)::int AS brokers FROM operation_logs WHERE created_at >= $1 AND created_at < $2 AND broker_id IS NOT NULL"),
       n(`SELECT count(*)::int AS n FROM listings WHERE created_at >= $1 AND created_at < $2 AND ${Vis.units("listings")}`),
       n(`SELECT count(*)::int AS n FROM leads WHERE created_at >= $1 AND created_at < $2 AND ${Vis.leads("leads")}`),
-      n("SELECT count(*)::int AS n FROM deals WHERE created_at >= $1 AND created_at < $2 AND status <> 'cancelled'"),
+      n(`SELECT count(*)::int AS n FROM deals d WHERE ${DealCounted.countedIn("d", "$1", "$2")}`),
       n("SELECT count(*) FILTER (WHERE kind = 'error')::int AS errors, count(*) FILTER (WHERE kind = 'report')::int AS reports FROM error_events WHERE created_at >= $1 AND created_at < $2")
     ]);
     return { agencies: act.agencies, brokers: act.brokers, units: units.n, leads: leads.n, deals: deals.n, errors: errs.errors, reports: errs.reports };

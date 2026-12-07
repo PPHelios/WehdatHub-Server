@@ -39,7 +39,7 @@ function register(web, { pool, page, assets = null }) {
       ColdCalls.canManageImport(pool, broker)
     ]);
     const next = await ColdCalls.nextRow(pool, broker, null);
-    return ccPage(req, res, L(lang, "المكالمات الباردة", "Cold calls"), V.sheetsPage({ sheets, canUpload, canManageList: Authz.isManager(broker), next, lang }));
+    return ccPage(req, res, L(lang, "قوائم المكالمات", "Cold calls"), V.sheetsPage({ sheets, canUpload, canManageList: Authz.isManager(broker), next, lang }));
   });
 
   web.get("/cold-calls/do-not-contact", async (req, res, next) => {
@@ -58,7 +58,7 @@ function register(web, { pool, page, assets = null }) {
     if (!(await ColdCalls.canManageImport(pool, broker))) return res.status(403).type("text/plain").send(ErrorText.of("forbidden", lang));
     const canAssign = Authz.isManager(broker) || (await ColdCallScope.permissions(pool, broker.agency_id)).assign;
     const brokers = canAssign ? await ColdCalls.assignableBrokers(pool, broker) : [];
-    return ccPage(req, res, L(lang, "رفع شيت مكالمات باردة", "Upload Cold Call sheet"), V.importForm({ brokers, lang, csrf: req.session.csrf, assets }));
+    return ccPage(req, res, L(lang, "رفع شيت لقائمة مكالمات", "Upload Cold Call sheet"), V.importForm({ brokers, lang, csrf: req.session.csrf, assets }));
   });
 
   web.post("/cold-calls/import", upload, async (req, res) => {

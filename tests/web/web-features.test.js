@@ -116,10 +116,17 @@ test("assign lists show each broker's open clients and who is away", async () =>
 
 test("money totals open the dated list (agency owner), nobody else", async () => {
   await h.seedBroker("owner");
+  // Empty figures are hidden, so record one collection this month for the drill button to show.
+  const owner = await row("owner");
+  const lead = await lateLead("01055566677", "Money Client", h.BROKERS.owner.id);
+  const deal = (await require("../../services/deals").createDeal(h.pool, owner, { leadKey: ref(lead), price: 1000000, mode: "pct", pct: 2, status: "paid" })).deal;
+  const Money = require("../../services/dealMoney");
+  const { balance } = await Money.addBalance(h.pool, owner, deal.id, { payer: "seller", currency: "EGP", amount: "20000" });
+  expect(await Money.recordCollection(h.pool, owner, deal.id, balance.id, { amount: "20000", idem: "web-money-1" })).toMatchObject({ ok: true });
   const { agent } = await signIn(h, "owner");
   const money = (await agent.get("/app/deals?money=1")).text;
   expect(money).toMatch(/data-money-drill="received" href="\/app\/deals\/cash\?metric=received&(?:amp;)?from=\d{4}-\d{2}-\d{2}&(?:amp;)?to=\d{4}-\d{2}-\d{2}"/);
-  const drill = await agent.get("/app/deals/cash?metric=received&from=2026-12-01&to=2027-01-01");
+  const drill = await agent.get("/app/deals/cash?metric=received&from=2025-01-01&to=2025-02-01");
   expect(drill.status).toBe(200);
   expect(drill.text).toContain("data-retry"); // no entries: the shared empty state
   expect((await agent.get("/app/deals/cash?metric=nope&from=2026-12-01&to=2027-01-01")).status).toBe(422);

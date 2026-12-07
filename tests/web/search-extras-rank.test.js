@@ -29,28 +29,28 @@ const mk = async (code, furnishing, extra = {}) => {
 };
 
 test('"with AC" lists AC only first, then kitchen and AC, then furnished, then units with nothing recorded', async () => {
-  const first = await mk("A1", "ac_only");
-  await mk("A2", "kitchen_and_ac");
+  const first = await mk("A1", "ac");
+  await mk("A2", "ac_kitchen");
   await mk("A3", "furnished");
   await mk("A4", null);
   await mk("A5", "unfurnished");
-  await mk("A6", "kitchen_only");
+  await mk("A6", "kitchen");
   const agency = await agencyOf(first);
   expect(await ids(agency, "apartment for rent mivida with ac")).toEqual(["A1", "A2", "A3", "A4"]);
 });
 
 test('"with kitchen" lists kitchen only first, then kitchen and AC', async () => {
-  const first = await mk("K1", "kitchen_only");
-  await mk("K2", "kitchen_and_ac");
-  await mk("K3", "ac_only");
+  const first = await mk("K1", "kitchen");
+  await mk("K2", "ac_kitchen");
+  await mk("K3", "ac");
   const agency = await agencyOf(first);
   expect(await ids(agency, "apartment for rent mivida with kitchen")).toEqual(["K1", "K2"]);
 });
 
 test('"kitchen and ac" lists that status first, then AC only or kitchen only, then furnished and semi-furnished, then blank', async () => {
-  const first = await mk("B1", "kitchen_and_ac");
-  await mk("B2", "ac_only");
-  await mk("B3", "kitchen_only");
+  const first = await mk("B1", "ac_kitchen");
+  await mk("B2", "ac");
+  await mk("B3", "kitchen");
   await mk("B4", "semi_furnished");
   await mk("B5", "furnished");
   await mk("B6", null);
@@ -64,22 +64,11 @@ test('"kitchen and ac" lists that status first, then AC only or kitchen only, th
   expect(got).not.toContain("B7");
 });
 
-test("a blank unit that has the extras recorded counts as an exact match", async () => {
-  const x = await mk("C1", null);
-  await h.query("UPDATE listings SET feature_keys = ARRAY['ac_installed'] WHERE id = $1", [x.id]);
-  await mk("C2", "ac_only");
-  await mk("C3", null);
-  const agency = await agencyOf(x);
-  const got = await ids(agency, "apartment for rent mivida with ac");
-  expect(got[2]).toBe("C3");
-  expect(got.slice(0, 2).sort()).toEqual(["C1", "C2"]);
-});
-
 test('"semi furnished" lists semi first, then kitchen and AC, AC only, kitchen only, then blank', async () => {
   const first = await mk("S1", "semi_furnished");
-  await mk("S2", "kitchen_and_ac");
-  await mk("S3", "ac_only");
-  await mk("S4", "kitchen_only");
+  await mk("S2", "ac_kitchen");
+  await mk("S3", "ac");
+  await mk("S4", "kitchen");
   await mk("S5", null);
   await mk("S6", "furnished");
   await mk("S7", "unfurnished");
@@ -91,7 +80,7 @@ test('"furnished" lists furnished, then semi-furnished, then blank', async () =>
   const first = await mk("U1", "semi_furnished");
   await mk("U2", "furnished");
   await mk("U3", null);
-  await mk("U4", "kitchen_and_ac");
+  await mk("U4", "ac_kitchen");
   const agency = await agencyOf(first);
   expect(await ids(agency, "apartment for rent mivida furnished")).toEqual(["U2", "U1", "U3"]);
 });
@@ -108,4 +97,14 @@ test('"fully finished" lists fully finished, then super lux, then ultra super lu
   await h.query("UPDATE listings SET finishing = 'semi_finished' WHERE code = 'G5'");
   const agency = await agencyOf(first);
   expect(await ids(agency, "apartment for rent mivida fully finished")).toEqual(["G3", "G2", "G1", "G4"]);
+});
+
+test("AC / kitchen / both: the exact status first, then the others that cover it", async () => {
+  const first = await mk("R1", "ac_kitchen");
+  await mk("R2", "ac");
+  await mk("R3", "kitchen");
+  const agency = await agencyOf(first);
+  expect((await ids(agency, "apartment for rent mivida with ac")).slice(0, 2)).toEqual(["R2", "R1"]);
+  expect((await ids(agency, "apartment for rent mivida with kitchen")).slice(0, 2)).toEqual(["R3", "R1"]);
+  expect(await ids(agency, "apartment for rent mivida kitchen and ac")).toEqual(["R1", "R2", "R3"]);
 });

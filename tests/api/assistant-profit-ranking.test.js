@@ -76,7 +76,7 @@ async function seed() {
   const deal = async (code, closer, extra = {}) => {
     n += 1;
     const lead = (await Leads.captureLead(h.pool, broker, { phones: `0109999${String(1000 + n)}`, name: `Client ${n}` })).lead;
-    const r = await Deals.createDeal(h.pool, admin, { leadKey: lead.ref, unitCode: code, mode: "pct", pct: 2, closingBrokerId: closer.id, status: "signed", ...extra });
+    const r = await Deals.createDeal(h.pool, admin, { leadKey: lead.ref, unitCode: code, mode: "pct", pct: 2, closingBrokerId: closer.id, status: "paid", ...extra });
     expect(r.ok).toBe(true);
     return r.deal;
   };

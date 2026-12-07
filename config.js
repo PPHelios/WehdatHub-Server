@@ -12,6 +12,8 @@ const DEFAULT_AI_PRICES = {
   "gemini-3.8-flash": { inPerM: 0.75, outPerM: 3.75, next: FLASH_2027 },
   "gemini-3.6-flash": { inPerM: 0.75, outPerM: 3.75, next: FLASH_2027 },
   "gemini-3.5-flash-lite": { inPerM: 0.3, outPerM: 2.5 },
+  // Input is almost all audio (25 tokens/s), so the audio rate applies; text input is not priced separately.
+  "gemini-3.5-transcribe": { inPerM: 2.0, outPerM: 12.0 },
   default: { inPerM: 0.75, outPerM: 3.75, next: FLASH_2027 }
 };
 

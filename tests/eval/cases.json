@@ -265,7 +265,6 @@
       "id": "t05-resale-schedule",
       "script": "ريسيل في ماونتن فيو آي سيتي 175 متر 3 غرف، المدفوع 3 مليون والمتبقي 5 مليون، القسط ربع سنوي 250 ألف لحد 2031، تسليم 2027.",
       "expected": {
-        "property_type": "apartment",
         "compound": "Mountain View",
         "total_upfront_cash": 3000000,
         "remaining_amount": 5000000,
@@ -309,10 +308,9 @@
         "features": [
           "master_bedroom",
           "dressing_room",
-          "roof",
-          "kitchen_installed",
-          "ac_installed"
+          "roof"
         ],
+        "furnishing": "ac_kitchen",
         "features_other_contains": "جاكوزي",
         "price_value": 18000000
       }

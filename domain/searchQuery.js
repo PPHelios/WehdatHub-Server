@@ -12,11 +12,12 @@ const { TYPE_TERMS } = require("./vocabulary");
 const { prepareSearchText } = require("./read/searchPrep");
 const { normalizeSearch, foldLetters } = require("./searchText");
 const { mapFurnishing, mapFinishing } = require("./furnishingStatus");
+const { readFurnishing } = require("./read/furnishing");
 const { PROPERTY_TYPES } = require("./fieldRules");
 
 const FINISHING_KEYS = ["core_and_shell", "semi_finished", "fully_finished", "super_lux", "ultra_super_lux"];
-// Furnishing status values. "kitchen_and_ac" / "ac_only" / "kitchen_only" are states of the same field (Haytham 2026-11-04).
-const FURNISHING_VALUES = ["furnished", "semi_furnished", "unfurnished", "kitchen_and_ac", "ac_only", "kitchen_only"];
+// Furnishing status values; "ac_kitchen" is both, "ac" and "kitchen" one (Haytham 2026-11-04).
+const FURNISHING_VALUES = ["furnished", "semi_furnished", "unfurnished", "ac_kitchen", "ac", "kitchen"];
 const SMALL_TALK = [
   "شكرا", "شكرا جزيلا", "تمام", "اوكي", "ok", "okay", "thanks", "thank you", "السلام عليكم", "سلام", "صباح الخير",
   "مساء الخير", "اهلا", "hi", "hello", "hey", "مرحبا", "تسلم", "ماشي", "حاضر", "👍"
@@ -250,15 +251,6 @@ function normalizeAiSearch(raw) {
     feature_terms: other
   });
 
-  // AC and kitchen are a furnishing status (the same reading the quick reader makes): both, AC alone or kitchen alone ("with AC").
-  if (!filters.furnishing) {
-    const k = filters.features.includes("kitchen_installed");
-    const a = filters.features.includes("ac_installed");
-    if (k || a) {
-      filters.features = filters.features.filter((x) => x !== "kitchen_installed" && x !== "ac_installed");
-      filters.furnishing = k && a ? "kitchen_and_ac" : a ? "ac_only" : "kitchen_only";
-    }
-  }
   return {
     intent: ["search", "listing", "other"].includes(r.intent) ? r.intent : "search",
     transcript: String(r.transcript ?? "").slice(0, 500),
@@ -779,6 +771,11 @@ function fallbackParse(text, { allowFranco = true } = {}) {
     }
   }
   hay = c.hay;
+  // Kitchen / AC words (the dictionary no longer has them as features): taken out of the leftovers here, the status is set below.
+  c = consume(hay, / (?:ب|بال|و)?(?:مطبخ|مطبخ مركب|kitchen|with kitchen) /);
+  hay = c.hay;
+  c = consume(hay, / (?:ب|بال|و)?(?:تكييفات|تكيفات|تكييف|تكيف|مكيفات|ac|acs|ac s|air conditioning|air conditioners|air conditioner|aircon) /);
+  hay = c.hay;
   // "مش مفروشة" / "بدون فرش" / "not furnished": the furnished word was already taken as a feature, so the negation is read from the whole text.
   const nfurn = normalizeSearch(raw);
   if (/(?:^| )(?:مش|غير|بدون|من غير|not|non|without) (?:مفروش[ء-ي]*|فرش|furnished|furniture)(?: |$)/.test(nfurn)) {
@@ -918,26 +915,11 @@ function fallbackParse(text, { allowFranco = true } = {}) {
   // Numbers nobody used ("5000", "8"): the local reading cannot say what they are.
   const leftNumbers = hay.split(" ").filter((w) => /^\d+(?:\.\d+)?$/.test(w));
 
-  // "kitchen and AC" is a furnishing status: when the request names no other furnishing, the two features become that status.
-  // "AC only" / "kitchen only" (بس is optional in Arabic) are the other two statuses of the same field.
+  // Kitchen and ACs words are a furnishing status when the request names no other furnishing: both = ac_kitchen, else ac or kitchen.
+  // "K/A" is how brokers write kitchen and AC.
   if (!f.furnishing) {
-    const nraw = ` ${normalizeSearch(raw)} `;
-    // "K/A" is how brokers write kitchen and AC.
-    if (/(?:^|\s)k\s?\/\s?a(?:\s|$)/i.test(String(raw))) {
-      for (const k of ["kitchen_installed", "ac_installed"]) if (!f.features.includes(k)) f.features.push(k);
-    }
-    const hasK = f.features.includes("kitchen_installed");
-    const hasA = f.features.includes("ac_installed");
-    if (hasK && hasA) {
-      f.features = f.features.filter((k) => k !== "kitchen_installed" && k !== "ac_installed");
-      f.furnishing = "kitchen_and_ac";
-    } else if (hasA && !hasK) {
-      f.features = f.features.filter((k) => k !== "ac_installed");
-      f.furnishing = "ac_only";
-    } else if (hasK && !hasA) {
-      f.features = f.features.filter((k) => k !== "kitchen_installed");
-      f.furnishing = "kitchen_only";
-    }
+    const v = /(?:^|\s)k\s?\/\s?a(?:\s|$)/i.test(String(raw)) ? "ac_kitchen" : readFurnishing(raw).value;
+    if (["ac_kitchen", "ac", "kitchen"].includes(v)) f.furnishing = v;
   }
   const filters = canonical(f);
   const intent = hasAnyFilter({ filters }) ? "search" : "other";

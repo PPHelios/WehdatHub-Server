@@ -357,7 +357,7 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
     evening ? (
       manager
         ? pool.query(
-          `SELECT count(*)::int AS n FROM deals WHERE agency_id = $1 AND status IN ('signed', 'paid') AND NOT finance_draft AND closed_at >= $2 AND closed_at < $3`,
+          `SELECT count(*)::int AS n FROM deals d WHERE d.agency_id = $1 AND ${require("../lib/dealCounted").countedIn("d", "$2", "$3")}`,
           [viewer.agency_id, since, tomorrow]
         )
         : pool.query(
@@ -472,10 +472,10 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
   };
 }
 
-/** Time-series buckets of newly created leads (today = 6x4h, week = 7 days, month = 4 weeks from 1st of month) for the Home chart. */
+/** Time-series buckets of newly created leads (today = 6x4h, week = Monday..Sunday, month = 4 weeks from 1st of month) for the Home chart. */
 async function leadSeries(pool, viewer, scopeBrokerIds, now) {
   const todayStart = new Date(Stages.cairoDayAt(now, 0, 0));
-  const weekStart = new Date(Stages.cairoDayAt(now, -6, 0));
+  const weekStart = new Date(Stages.cairoDayAt(now, -Stages.cairoWeekBackDays(now), 0)); // Monday, like the assistant's "this week"
   const monthStart = Stages.cairoMonthStart(now);
   const scopeSql = scopeBrokerIds ? " AND l.assigned_broker_id = ANY($6::uuid[])" : "";
   // Counts per bucket are grouped in SQL: only the bucket counts come back, never every lead row.
@@ -501,7 +501,7 @@ async function leadSeries(pool, viewer, scopeBrokerIds, now) {
     ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
     : ["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
   const weekLabels = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(Stages.cairoDayAt(now, i - 6, 0));
+    const d = new Date(Stages.cairoDayAt(now, i - Stages.cairoWeekBackDays(now), 0));
     const wd = new Date(d.toLocaleString("en-US", { timeZone: "Africa/Cairo" })).getDay();
     return dayNames[wd];
   });

@@ -1505,7 +1505,7 @@
     "property_types": [
      "apartment"
     ],
-    "furnishing": "kitchen_and_ac"
+    "furnishing": "ac_kitchen"
    },
    "got": {
     "filters": {
@@ -1529,7 +1529,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -1551,7 +1551,7 @@
     "property_types": [
      "apartment"
     ],
-    "furnishing": "kitchen_and_ac"
+    "furnishing": "ac_kitchen"
    },
    "got": {
     "filters": {
@@ -1575,7 +1575,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -4321,7 +4321,7 @@
      "apartment"
     ],
     "price_max": 50000,
-    "furnishing": "kitchen_and_ac"
+    "furnishing": "ac_kitchen"
    },
    "got": {
     "filters": {
@@ -4345,7 +4345,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -4975,7 +4975,7 @@
     "listing_type": "rent",
     "price_max": 60000,
     "bedrooms_min": 3,
-    "furnishing": "kitchen_and_ac",
+    "furnishing": "ac_kitchen",
     "places": [
      "hyde_park"
     ]
@@ -5005,7 +5005,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -5090,7 +5090,7 @@
     ],
     "price_max": 120000,
     "bedrooms_min": 3,
-    "furnishing": "kitchen_and_ac",
+    "furnishing": "ac_kitchen",
     "places": [
      "mivida"
     ]
@@ -5122,7 +5122,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -5146,7 +5146,7 @@
     ],
     "price_max": 120000,
     "bedrooms_min": 3,
-    "furnishing": "kitchen_and_ac",
+    "furnishing": "ac_kitchen",
     "places": [
      "mivida"
     ]
@@ -5178,7 +5178,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -5606,7 +5606,7 @@
     ],
     "price_max": 50000,
     "bedrooms_min": 3,
-    "furnishing": "kitchen_and_ac"
+    "furnishing": "ac_kitchen"
    },
    "got": {
     "filters": {
@@ -5630,7 +5630,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -5654,7 +5654,7 @@
     ],
     "price_max": 50000,
     "bedrooms_min": 2,
-    "furnishing": "kitchen_and_ac",
+    "furnishing": "ac_kitchen",
     "places": [
      "hyde_park"
     ]
@@ -5686,7 +5686,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -6003,7 +6003,7 @@
      "apartment"
     ],
     "bedrooms_min": 3,
-    "furnishing": "kitchen_and_ac",
+    "furnishing": "ac_kitchen",
     "places": [
      "hyde_park"
     ]
@@ -6035,7 +6035,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -6492,7 +6492,7 @@
     "property_types": [
      "twin_villa"
     ],
-    "furnishing": "kitchen_and_ac"
+    "furnishing": "ac_kitchen"
    },
    "got": {
     "filters": {
@@ -6516,7 +6516,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -6810,7 +6810,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -6888,7 +6888,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -6934,7 +6934,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -7070,7 +7070,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -7114,7 +7114,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -7158,7 +7158,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -7290,7 +7290,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -7334,7 +7334,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "ac_only",
+     "furnishing": "ac",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -7461,7 +7461,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "ac_only",
+     "furnishing": "ac",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -7915,7 +7915,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -8002,7 +8002,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -8046,7 +8046,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -8292,7 +8292,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -8336,7 +8336,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -8424,7 +8424,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -8468,7 +8468,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -8512,7 +8512,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -8556,7 +8556,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -8735,7 +8735,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -9054,7 +9054,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "ac_only",
+     "furnishing": "ac",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -9096,7 +9096,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "ac_only",
+     "furnishing": "ac",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -9455,7 +9455,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -9680,7 +9680,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -9724,7 +9724,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -9892,7 +9892,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -10191,7 +10191,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -10230,7 +10230,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,
@@ -10449,7 +10449,7 @@
      "floor_min": null,
      "floor_max": null,
      "finishing": [],
-     "furnishing": "kitchen_and_ac",
+     "furnishing": "ac_kitchen",
      "delivery_ready": null,
      "delivery_by_year": null,
      "payment_cash": null,

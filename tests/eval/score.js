@@ -54,6 +54,8 @@ const CHECKS = {
   finishing: (exp, out) =>
     FINISHING[exp].test(`${pick(out, "finishing_en") || ""} ${pick(out, "finishing") || ""} ${pick(out, "furnishing") || ""}`),
   orientation: (exp, out) => {
+    // The listing prompt files orientation under features (north_facing ...), not an orientation field.
+    if ((out?.feature_keys || []).includes(`${exp}_facing`)) return true;
     const raw = `${pick(out, "orientation_en") || ""} ${pick(out, "orientation") || ""}`;
     return { north: /north|بحري/i, south: /south|قبلي/i, east: /east|شرقي/i, west: /west|غربي/i }[exp].test(raw);
   },

@@ -196,7 +196,7 @@ const finishing = (v) => {
 const FURNISHING = [
   ["unfurnished", /(unfurnished|not furnished|بدون فرش|غير مفروش|من غير فرش)/],
   ["semi_furnished", /(semi.?furnished|نص فرش|نصف فرش|نص مفروش|نصف مفروش)/],
-  ["kitchen_and_ac", /(kitchen.?and.?ac|kitchen|مطبخ)/],
+  ["ac_kitchen", /(kitchen.?and.?ac|kitchen|مطبخ)/],
   ["furnished", /(furnish|مفروش|فرش)/]
 ];
 const furnishing = (v) => {
@@ -205,8 +205,7 @@ const furnishing = (v) => {
   // The shared reader first: "مش مفروشة" is unfurnished, "سيمي فرنشد" is semi-furnished; unsure stays empty (Rule B).
   const r = readFurnishing(v);
   if (!r.sure) return null;
-  if (r.value === "kitchen_only") return "kitchen_and_ac";
-  if (r.value && r.value !== "ac_only") return r.value;
+  if (r.value) return r.value;
   return FURNISHING.find(([, re]) => re.test(t))?.[0] || null;
 };
 const listingType = (v) => {

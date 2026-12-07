@@ -9,6 +9,7 @@
 const Notifications = require("../lib/notifications");
 const Stages = require("../domain/leadStages");
 const Card = require("../domain/leadCard");
+const DealCounted = require("../lib/dealCounted");
 const { MANAGER_ROLES } = require("../lib/authz");
 const Vis = require("../lib/visibility");
 
@@ -114,7 +115,7 @@ async function opsFor(pool, person, now) {
   const { rows } = await pool.query(
     `SELECT count(*) FILTER (WHERE l.assigned_broker_id IS NULL AND ${team ? "false" : "true"})::int AS unassigned,
             count(*) FILTER (WHERE l.assigned_broker_id IS NOT NULL AND l.stage = 'new' AND l.last_contact_at IS NULL AND l.created_at < ${u})::int AS uncontacted_old,
-            count(*) FILTER (WHERE l.follow_up_status = 'open' AND l.next_follow_up_at < ${d})::int AS overdue
+            count(*) FILTER (WHERE COALESCE(l.follow_up_kind, 'call') = 'call' AND l.follow_up_status = 'open' AND l.next_follow_up_at < ${d})::int AS overdue
        FROM leads l WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.stage NOT IN ${Stages.CLOSED_SQL} ${scope}`,
     args
   );
@@ -221,8 +222,8 @@ async function digestData(pool, agencyId, now, teamLeadId = null) {
   );
   const da = [agencyId, since];
   const deals = await pool.query(
-    `SELECT closing_broker_id AS broker_id, count(*)::int AS n, coalesce(sum(commission_total), 0)::bigint AS commission FROM deals
-      WHERE agency_id = $1 AND created_at >= $2 AND status <> 'cancelled'${within("closing_broker_id", da)} GROUP BY closing_broker_id`,
+    `SELECT closing_broker_id AS broker_id, count(*)::int AS n, coalesce(sum(commission_total), 0)::bigint AS commission FROM deals d
+      WHERE d.agency_id = $1 AND ${DealCounted.counted("d")} AND ${DealCounted.countedAt("d")} >= $2${within("closing_broker_id", da)} GROUP BY closing_broker_id`,
     da
   );
   const ba = [agencyId];

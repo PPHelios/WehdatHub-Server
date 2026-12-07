@@ -27,11 +27,12 @@ async function closingSeries(pool, actor, scope, range) {
   const Vis = require("../lib/visibility");
   const previousStart = new Date(2 * Date.parse(range.from) - Date.parse(range.to)).toISOString();
   const args = [actor.agency_id, range.from, range.to, previousStart];
-  const where = ["d.agency_id = $1", "d.status IN ('signed', 'paid')", "NOT d.finance_draft",
-    "d.closed_at >= $4 AND d.closed_at < $3"];
+  const DealCounted = require("../lib/dealCounted");
+  const at = DealCounted.countedAt("d");
+  const where = ["d.agency_id = $1", DealCounted.counted("d"), `${at} >= $4 AND ${at} < $3`];
   require("../lib/homeClosingScope").addClosingScope(where, args, actor, scope);
   const { rows } = await pool.query(
-    `SELECT (d.closed_at AT TIME ZONE 'Africa/Cairo')::date::text AS day, d.closed_at >= $2 AS current,
+    `SELECT (${at} AT TIME ZONE 'Africa/Cairo')::date::text AS day, ${at} >= $2 AS current,
             count(*) FILTER (WHERE d.deal_type = 'sale' AND d.market = 'primary')::int AS primary,
             count(*) FILTER (WHERE d.deal_type = 'sale' AND d.market = 'resale')::int AS resale,
             count(*) FILTER (WHERE d.deal_type = 'rent')::int AS leases,
@@ -126,14 +127,14 @@ async function cashActivity(pool, actor, range, { metric = null, offset = 0 } = 
 async function bookedCommission(pool, actor, range) {
   if (!require("../lib/authz").isAgencyOwner(actor)) return null;
   const { BOOKED } = require("../lib/homeClosingScope");
+  const DealCounted = require("../lib/dealCounted");
   const Vis = require("../lib/visibility");
   const [{ rows }, { rows: [agency] }] = await Promise.all([
     pool.query(
       `WITH eligible AS (
          SELECT d.id, d.agency_id, d.commission_total, d.external_share
            FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
-          WHERE d.agency_id = $1 AND d.status IN ('signed', 'paid') AND NOT d.finance_draft
-            AND d.closed_at >= $2 AND d.closed_at < $3 AND ${BOOKED} AND ${Vis.leads("l")}
+          WHERE d.agency_id = $1 AND ${DealCounted.countedIn("d", "$2", "$3")} AND ${BOOKED} AND ${Vis.leads("l")}
        ), amounts AS (
          SELECT b.currency, b.agreed_minor::numeric - b.external_minor AS amount
            FROM deal_money_balances b JOIN eligible d ON d.id = b.deal_id AND d.agency_id = b.agency_id
@@ -151,6 +152,7 @@ async function bookedCommission(pool, actor, range) {
 }
 
 async function personalCommission(pool, actor, range) {
+  const DealCounted = require("../lib/dealCounted");
   const Vis = require("../lib/visibility");
   const [{ rows }, { rows: [agency] }] = await Promise.all([
     pool.query(
@@ -158,8 +160,7 @@ async function personalCommission(pool, actor, range) {
         SELECT d.id, d.agency_id, s.amount FROM deals d
         JOIN deal_splits s ON s.agency_id = d.agency_id AND s.deal_id = d.id AND s.broker_id = $2
         LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
-        WHERE d.agency_id = $1 AND d.status IN ('signed', 'paid') AND NOT d.finance_draft
-          AND d.closed_at >= $3 AND d.closed_at < $4 AND ${Vis.leads("l")}
+        WHERE d.agency_id = $1 AND ${DealCounted.countedIn("d", "$3", "$4")} AND ${Vis.leads("l")}
       ), amounts AS (
         SELECT b.currency, a.credit_minor::numeric AS amount FROM deal_money_balances b
         JOIN eligible d ON d.id = b.deal_id AND d.agency_id = b.agency_id

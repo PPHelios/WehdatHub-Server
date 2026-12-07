@@ -52,7 +52,7 @@ function callNextCard(next, lang) {
 
 function sheetsPage({ sheets, canUpload, canManageList = false, next = null, lang }) {
   return html`<div class="row between">
-  <h1>📞 ${L(lang, "المكالمات الباردة", "Cold calls")}</h1>
+  <h1>📞 ${L(lang, "قوائم المكالمات", "Cold calls")}</h1>
   <div class="row">
   ${canManageList ? html`<a class="btn small secondary" href="/app/cold-calls/do-not-contact">⛔ ${L(lang, "ممنوع الاتصال", "Do not contact")}</a>` : ""}
   ${canUpload ? html`<a class="btn small" href="/app/cold-calls/import">📥 ${L(lang, "ارفع شيت", "Upload sheet")}</a>` : ""}
@@ -64,11 +64,11 @@ ${sheets.length
     <div class="row between"><strong>${s.title}</strong><span class="chip">${s.source_label}</span></div>
     <p class="muted small">${L(lang, "صفوف متاحة", "Rows")}: ${s.visible_rows} · ${L(lang, "جديد", "Unworked")}: ${s.unworked_count} · ${L(lang, "اتحوّل", "Converted")}: ${s.converted_count}${s.need_unit_count ? ` · ${statusLabel("need_unit", lang)}: ${s.need_unit_count}` : ""}${s.unit_collected_count ? ` · ${statusLabel("unit_collected", lang)}: ${s.unit_collected_count}` : ""}</p>
   </a>`)}</div>`
-  : emptyState({ lang, text: L(lang, "مفيش شيتات مكالمات باردة لسه.", "No cold call sheets yet."), action: canUpload ? html`<a class="btn" href="/app/cold-calls/import">📥 ${L(lang, "ارفع أول شيت", "Upload first sheet")}</a>` : "" })}`;
+  : emptyState({ lang, text: L(lang, "مفيش قوائم مكالمات لسه.", "No cold call sheets yet."), action: canUpload ? html`<a class="btn" href="/app/cold-calls/import">📥 ${L(lang, "ارفع أول شيت", "Upload first sheet")}</a>` : "" })}`;
 }
 
 function importForm({ brokers, lang, csrf, error = null, assets = null }) {
-  return html`<h1>📥 ${L(lang, "رفع شيت مكالمات باردة", "Upload Cold Call sheet")}</h1>
+  return html`<h1>📥 ${L(lang, "رفع شيت لقائمة مكالمات", "Upload Cold Call sheet")}</h1>
 ${error ? html`<p class="card notice bad" role="alert">⚠️ ${error}</p>` : ""}
 <form method="post" action="/app/cold-calls/import" enctype="multipart/form-data" class="card stack" data-people-grid data-grid-url="/app/cold-calls/import/grid" data-max-mb="${LIMITS.mb}">
   <input type="hidden" name="_csrf" value="${csrf}">
@@ -83,7 +83,7 @@ ${error ? html`<p class="card notice bad" role="alert">⚠️ ${error}</p>` : ""
   <input type="file" name="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
   <p class="muted small" data-cc-limits>${L(lang, `الحد: ${LIMITS.rows.toLocaleString("en")} صف و ${LIMITS.mb} ميجا للملف. الملف الأكبر قسّمه لأكتر من شيت.`, `Limit: ${LIMITS.rows.toLocaleString("en")} rows and ${LIMITS.mb} MB per file. Split a bigger file into several sheets.`)}</p>
   <label class="check"><input type="checkbox" name="skip_existing_leads" value="1" checked> ${L(lang, "تخطي الأرقام المسجلة كليدز في الـ CRM بالفعل", "Skip numbers already in CRM Leads")}</label>
-  <label class="check"><input type="checkbox" name="skip_cross_sheet_dupes" value="1"> ${L(lang, "تخطي الأرقام الموجودة في شيتات مكالمات باردة تانية", "Skip numbers already in other active sheets")}</label>
+  <label class="check"><input type="checkbox" name="skip_cross_sheet_dupes" value="1"> ${L(lang, "تخطي الأرقام الموجودة في قوائم مكالمات تانية", "Skip numbers already in other active sheets")}</label>
   <div data-pg-status hidden></div>
   <button type="submit">${L(lang, "مراجعة الشيت", "Review sheet")}</button>
 </form>
@@ -106,7 +106,7 @@ function planPage({ imp, lang, csrf }) {
   const fieldName = (k) => (FIELD_LABELS[k] ? L(lang, FIELD_LABELS[k][0], FIELD_LABELS[k][1]) : k);
   const infos = (p.tabs || []).filter((t) => t.rows || (t.cols || []).length);
   const canApply = (c.ready || 0) + (c.existing_lead_flagged || 0) > 0;
-  return html`<h1>📥 ${L(lang, "مراجعة شيت المكالمات الباردة", "Review Cold Call sheet")}: ${p.title}</h1>
+  return html`<h1>📥 ${L(lang, "مراجعة شيت قوائم المكالمات", "Review Cold Call sheet")}: ${p.title}</h1>
 <p class="muted" data-counts>${L(lang, "جاهز", "Ready")}: ${c.ready || 0}${c.existing_owners ? ` · ${L(lang, "مسجل في المُلّاك", "Already in Owners")}: ${c.existing_owners}` : ""} · ${L(lang, "موجود في الـ CRM", "Existing CRM lead")}: ${c.existing_lead || 0} · ${L(lang, "مكرر في شيتات تانية", "In other sheets")}: ${c.cross_sheet_dupes || 0} · ${L(lang, "اتمسح (PDPL)", "Erased before")}: ${c.erased_before || 0} · ${L(lang, "مكرر في الملف", "Repeated")}: ${c.repeated || 0} · ${L(lang, "غير صالح", "Invalid")}: ${c.invalid || 0}${c.do_not_contact ? ` · ${L(lang, "ممنوع الاتصال", "Do not contact")}: ${c.do_not_contact}` : ""}${c.with_unit_details ? ` · ${L(lang, "فيها بيانات وحدة", "With unit details")}: ${c.with_unit_details}` : ""}</p>
 ${infos.length ? html`<details class="card stack" data-read-card><summary>🔎 ${L(lang, "إزاي قرينا الأعمدة", "How columns were read")}</summary>
   ${infos.map((t) => html`<form method="post" action="/app/cold-calls/import/${imp.id}/mapping" class="stack"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="tab" value="${t.name}">
@@ -366,7 +366,7 @@ ${compare && compare.runs.length > 1 ? html`<section class="card stack"><h2>${L(
 /** Owner/manager list of blocked numbers, each with Lift block. */
 function doNotContactPage({ numbers, more, q, offset, lang, csrf }) {
   const when = (d) => new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium" }).format(new Date(d));
-  return html`<p><a href="/app/cold-calls">← ${L(lang, "المكالمات الباردة", "Cold calls")}</a></p>
+  return html`<p><a href="/app/cold-calls">← ${L(lang, "قوائم المكالمات", "Cold calls")}</a></p>
 <h1>⛔ ${L(lang, "ممنوع الاتصال", "Do not contact")}</h1>
 <form method="get" class="row"><input name="q" value="${q}" inputmode="tel" dir="ltr" placeholder="${L(lang, "دور برقم", "Search a number")}" aria-label="${L(lang, "دور برقم", "Search a number")}"><button type="submit" class="secondary small">${L(lang, "دور", "Search")}</button></form>
 ${numbers.length ? html`<ul class="stack">${numbers.map((n) => html`<li class="card row between" data-cc-dnc>

@@ -141,11 +141,12 @@ const hasChange = (u) => Boolean(u.contacted || u.stage || u.followUp || u.note 
 /**
  * Checks an update before it is shown.
  * @param {Object} opts - { now, unit: the unit found for followUp.unitCode (or null) }
- * @returns {string|null} follow_up_past | unit_not_found | nothing | null
+ * @returns {string|null} time_missing | follow_up_past | unit_not_found | nothing | null
  */
 function checkUpdate(u, { now = new Date(), unit = null } = {}) {
   if (!hasChange(u)) return "nothing";
   if (u.followUp) {
+    if (!u.followUp.time) return "time_missing"; // a date alone never gets a made-up hour: the broker picks one
     const at = followUpAt(u.followUp);
     if (!at || at <= now) return "follow_up_past";
     if (u.followUp.unitCode && !unit) return "unit_not_found";

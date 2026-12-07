@@ -5,6 +5,8 @@
 const Leads = require("./leads");
 const Authz = require("../lib/authz");
 const Stages = require("../domain/leadStages");
+const Router = require("../domain/assistantRouter");
+const { callEventSql } = require("../lib/callEvents");
 
 const TITLES = {
   calls_today: ["Today’s calls", "مكالمات النهارده"], calls_late: ["Overdue calls", "مكالمات متأخرة"],
@@ -16,14 +18,9 @@ const TABS = {
   calls_today: "calls_today", calls_late: "overdue_calls", followups_today: "due_today", followups_late: "overdue",
   viewings_today: "viewings_today", viewings_late: "overdue_viewings", fresh: "new"
 };
-const DAY_PARTS = ["calls_today", "calls_late", "followups_late", "followups_today", "viewings_today", "viewings_late"];
-const WINDOWS = {
-  today: { en: "today", ar: "النهارده", from: (now) => Stages.cairoDayAt(now, 0, 0) },
-  yesterday: { en: "yesterday", ar: "امبارح", from: (now) => Stages.cairoDayAt(now, -1, 0), to: (now) => Stages.cairoDayAt(now, 0, 0) },
-  week: { en: "last 7 days", ar: "آخر 7 أيام", from: (now) => Stages.cairoDayAt(now, -6, 0) },
-  previous_week: { en: "previous 7 days", ar: "الـ 7 أيام اللي قبلهم", from: (now) => Stages.cairoDayAt(now, -13, 0), to: (now) => Stages.cairoDayAt(now, -6, 0) },
-  month: { en: "this month", ar: "الشهر ده", from: (now) => Stages.cairoMonthStart(now) }
-};
+const DAY_PARTS = ["calls_today", "calls_late", "followups_today", "viewings_today", "viewings_late"];
+// New-leads windows are the router's own (Monday-to-today for "this week", like Home); "custom" is the asker's words (last 3 days).
+const WINDOW_WORDS = { today: "today", yesterday: "yesterday", week: "this week", previous_week: "last week", month: "this month" };
 
 const filterOf = (tab) => ({ stage: Stages.STAGES.includes(tab) ? tab : null, dueToday: tab === "due_today", overdue: tab === "overdue", ...Leads.HOME_CALL_TABS[tab] });
 
@@ -91,9 +88,9 @@ async function answer(pool, actor, asked, { en, stageLabel, now = new Date() }) 
     const { ids } = await Leads.listLeads(pool, actor, { idsOnly: true }, { now });
     const { rows: [{ calls, clients }] } = await pool.query(
       `SELECT count(*)::int AS calls, count(DISTINCT e.lead_id)::int AS clients FROM lead_events e
-        WHERE e.agency_id = $1 AND e.kind = 'contacted' AND e.undone_at IS NULL AND e.lead_id = ANY($2::uuid[])
-          AND to_char(e.created_at AT TIME ZONE 'Africa/Cairo', 'YYYY-MM-DD') = $3 ${performer ? "AND e.broker_id = $4" : ""}`,
-      [actor.agency_id, ids, Stages.cairoDay(now), ...(performer ? [performer] : [])]
+        WHERE e.agency_id = $1 AND ${callEventSql("e")} AND e.lead_id = ANY($2::uuid[])
+          AND e.created_at >= $3 AND e.created_at < $4 ${performer ? "AND e.broker_id = $5" : ""}`,
+      [actor.agency_id, ids, Stages.cairoDayAt(now, 0, 0).toISOString(), Stages.cairoDayAt(now, 1, 0).toISOString(), ...(performer ? [performer] : [])]
     );
     const total = clientsAsked ? clients : calls;
     const unit = clientsAsked ? (en ? "clients" : "عميل") : (en ? "calls" : "مكالمة");
@@ -109,11 +106,11 @@ async function answer(pool, actor, asked, { en, stageLabel, now = new Date() }) 
       : reply(en ? "Nothing waiting for you today" : "مفيش حاجة مستنياك النهارده", []);
   }
   if (asked.key === "new_leads" && asked.window) {
-    const w = WINDOWS[asked.window];
-    const since = new Date(w.from(now));
-    const until = new Date(w.to ? w.to(now) : now);
+    const w = Router.extractTimeWindow(asked.window === "custom" ? asked.when : WINDOW_WORDS[asked.window], now) || Router.extractTimeWindow("today", now);
+    const since = new Date(w.from);
+    const until = new Date(w.to);
     const total = await count({ created: { since, until } });
-    const title = `${en ? "Leads added" : "ليدز اتضافت"} ${w[en ? "en" : "ar"]}`;
+    const title = `${en ? "Leads added" : "ليدز اتضافت"} ${en ? w.labelEn.toLowerCase() : w.labelAr}`;
     const period = { days: "custom", from: since.toISOString(), to: until.toISOString() };
     const rows = (await Promise.all(Stages.STAGES.map(async (s) => ({ s, n: await count({ stage: s, created: { since, until } }) })))).filter((r) => r.n);
     const cards = rows.length ? [{

@@ -78,3 +78,23 @@ test("team board and assistant cards carry avatarUrl, scoped to the agency", asy
   expect(bars.rows[0].avatarUrl).toMatch(/x\.jpg$/);
   expect(bars.rows[1].avatarUrl).toBeUndefined();
 });
+
+test("owners and team leads never show a photo: not on /me, the team board, or cards", async () => {
+  const { withAvatars } = require("../../services/assistantQuery");
+  const { hidesAvatar } = require("../../domain/avatars");
+  expect(["owner", "team_lead"].map(hidesAvatar)).toEqual([true, false]);
+  expect(["manager", "broker", "data_entry", "admin", "agent"].map(hidesAvatar)).toEqual([false, false, false, false, false]);
+  await h.seedBroker("owner");
+  const owner = h.BROKERS.owner;
+  const broker = h.BROKERS.broker;
+  await h.pool.query("UPDATE brokers SET avatar_path = 'avatars/o.jpg' WHERE id IN ($1, $2)", [owner.id, broker.id]);
+  expect((await request(h.app.app).get("/api/v1/me").set(await login("owner"))).body.broker.avatarUrl).toBeNull();
+  expect((await request(h.app.app).get("/api/v1/me").set(await login("broker"))).body.broker.avatarUrl).toMatch(/o\.jpg$/);
+  const answer = { cards: [{ kind: "bar_breakdown", rows: [{ key: owner.id }, { key: broker.id }] }] };
+  await withAvatars(h.pool, { agency_id: owner.agency_id }, answer);
+  const [ownerRow, brokerRow] = answer.cards[0].rows;
+  expect(ownerRow.avatarUrl).toBeNull();
+  expect(ownerRow.avatarHidden).toBe(true);
+  expect(brokerRow.avatarUrl).toMatch(/o\.jpg$/);
+  expect(brokerRow.avatarHidden).toBe(false);
+});

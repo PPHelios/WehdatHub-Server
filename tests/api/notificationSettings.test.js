@@ -43,7 +43,7 @@ test("a broker sees only the alert kinds for their role, and saves channel, quie
   expect(saved.status).toBe(200);
   expect(saved.body.kinds.follow_up.channel).toBe("telegram");
   expect(saved.body.kinds.follow_up.on).toBe(true);
-  expect(saved.body.kinds.follow_up.label.en).toBe("Follow-ups and viewings");
+  expect(saved.body.kinds.follow_up.label.en).toBe("Follow-ups and showings");
   expect(saved.body.quiet.enabled).toBe(false);
   expect(saved.body.reminderMinutes).toEqual([30, 120]);
 });

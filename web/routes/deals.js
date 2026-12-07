@@ -106,6 +106,7 @@ const ERRORS = {
   lead_not_found: ["الليد مش موجود أو مش معاك.", "Lead not found or not yours."],
   forbidden: ["مش مسموح.", "Not allowed."],
   unit_not_found: ["كود الوحدة مش موجود.", "Unit code not found."],
+  unit_currency_price_needed: ["سعر الوحدة بالدولار أو اليورو ومفيش سعر صرف. اكتب سعر الصفقة بالجنيه.", "The unit is priced in USD/EUR and no rate is set. Enter the deal price in EGP."],
   unit_not_active: ["الوحدة مش متاحة.", "The unit isn't active."],
   unit_not_yours: ["الوحدة مش بتاعتك؛ شيل علامة «اتباعت».", "The unit isn't yours; untick \"mark sold\"."],
   status_backwards: ["الصفقة مينفعش ترجع لورا. المدير بس يقدر يفتحها من جديد.", "A deal cannot go back. Only a manager can reopen it."],

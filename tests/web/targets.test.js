@@ -27,7 +27,7 @@ const row = async (who) => (await h.query("SELECT * FROM brokers WHERE id = $1",
 async function deal(code, phone) {
   await h.insertListing({ code, price_value: 5000000 });
   const lead = (await Leads.captureLead(h.pool, await row("broker"), { phones: phone, name: "Client" })).lead;
-  const r = await Deals.createDeal(h.pool, await row("admin"), { leadKey: lead.ref, unitCode: code, mode: "amount", amount: 100000, closingBrokerId: h.BROKERS.broker.id, status: "signed" });
+  const r = await Deals.createDeal(h.pool, await row("admin"), { leadKey: lead.ref, unitCode: code, mode: "amount", amount: 100000, closingBrokerId: h.BROKERS.broker.id, status: "paid" });
   expect(r.ok).toBe(true);
   return r.deal;
 }

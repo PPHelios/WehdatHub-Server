@@ -66,7 +66,7 @@ async function ensureForDeal(db, deal) {
   const terms = (await db.query("SELECT * FROM commission_terms WHERE project_id = $1", [unit.project_id])).rows[0] || null;
   const { rows: n } = await db.query(
     `SELECT count(*)::int AS n FROM deals d JOIN listings l ON l.id = d.listing_id
-      WHERE ${Vis.units("l")} AND d.agency_id = $1 AND l.project_id = $2 AND d.status <> 'cancelled' AND d.closed_at <= $3
+      WHERE ${Vis.units("l")} AND d.agency_id = $1 AND l.project_id = $2 AND ${require("../lib/dealCounted").counted("d")} AND d.closed_at <= $3
         AND date_trunc('year', d.closed_at AT TIME ZONE 'Africa/Cairo') = date_trunc('year', $3::timestamptz AT TIME ZONE 'Africa/Cairo')`,
     [deal.agency_id, unit.project_id, deal.closed_at]
   );
@@ -143,7 +143,9 @@ function commissionQuery(actor, { status = null, developerId = null, overdue = f
   where.push(overdue ? "c.status IN ('claimed', 'partly_paid') AND c.due_on < $4::date" : "$4::date IS NOT NULL");
   if (from && to) {
     params.push(from, to);
-    where.push(`d.closed_at >= $${params.length - 1} AND d.closed_at < $${params.length}`);
+    // Tracked (counted) developer deals sit in the period of their signing, like every other primary count.
+    const at = trackedOnly ? "d.signed_at" : "d.closed_at";
+    where.push(`${at} >= $${params.length - 1} AND ${at} < $${params.length}`);
   }
   return { params, where: where.join(" AND "), day };
 }

@@ -5,8 +5,9 @@
 "use strict";
 
 const Stages = require("../domain/leadStages");
+const { hidesAvatar } = require("../domain/avatars");
 const Authz = require("../lib/authz");
-const { normalize, findMatchingBrokers } = require("../domain/assistantRouter");
+const { normalize, findMatchingBrokers, addCairoDaysYmd } = require("../domain/assistantRouter");
 const LeadCommand = require("./leadCommand");
 const Leads = require("./leads");
 const Viewings = require("./viewings");
@@ -21,18 +22,19 @@ const WORD = (keys) => keys.map((k) => k.replace(/\s+/g, "\\s+")).sort((a, b) =>
 // One day phrase at the end of a tail: a day word, a weekday (optionally "next" / "الجاي"), or "12 Dec" / "Dec 12" / "12 ديسمبر".
 const DAY_PHRASE = `${WORD(Object.keys(DAYS))}|(?:next\\s+)?(?:${WORD(Object.keys(WEEKDAYS))})(?:\\s+(?:next|الجاي[ةه]))?|\\d{1,2}\\s+(?:${WORD(Object.keys(MONTHS))})|(?:${WORD(Object.keys(MONTHS))})\\s+\\d{1,2}`;
 const TAIL = new RegExp(`^(.*?)\\s+(?:on\\s+|يوم\\s+)?(${DAY_PHRASE})(?:\\s+(?:at\\s+|الساعه\\s+|الساعة\\s+)?(.+))?$`, "i");
-const PM = /pm|مساء|بالليل|بليل|العصر|بعد الضهر|بعد الظهر/i;
-const AM = /am|صباح|الصبح|صبحا/i;
 
 // Each rule: the wording, the command kind, and what the groups mean. Tail rules take "<client> <day> [at <time>]".
 const RULES = [
-  { re: /^(?:i\s+)?(?:called|log (?:a )?call (?:to|for|with))\s+(.+?),?\s+(?:(?:and|but)\s+)?(?:(?:he|she|they|got)\s+)?(no\s+answer|did(?:n'?t|\s+not)\s+answer|answered)$/i, kind: "helper_call", client: 1, outcome: (m) => (/^answered$/i.test(m[2]) ? "answered" : "no_answer") },
-  { re: /^(?:كلمت|اتصلت ب)\s+(.+?)\s+(?:بس\s+)?(?:و\s*)?(مردش|ماردش|ما ردش|مفيش رد)$/, kind: "helper_call", client: 1, outcome: () => "no_answer" },
+  { re: /^(?:i\s+)?(?:called|call|log (?:a )?call (?:to|for|with))\s+(.+?),?\s+(?:(?:and|but)\s+)?((?:(?:he|she|they|got|nobody)\s+)?(?:no\s+one\s+answered|no\s+answer|did(?:n'?t|\s+not)\s+answer|answered|picked\s+up|didn'?t\s+pick\s+up))$/i, kind: "helper_call", client: 1, outcome: (m) => (/\b(?:no|not|nobody)\b|n't\b/i.test(m[2]) ? "no_answer" : "answered") },
+  { re: /^(?:كلمت|اتصلت ب)\s+(.+?)\s+(?:بس\s+)?(?:و\s*)?(مردش|ماردش|ما ردش|مردتش|مرضيش(?: يرد)?|(?:مفيش|محدش)(?: حد)? رد(?: عليا)?)$/, kind: "helper_call", client: 1, outcome: () => "no_answer" },
   { re: /^(?:كلمت|اتصلت ب)\s+(.+?)\s+(?:و\s*)?(رد|ردّ|ورد|وردّ|اتكلمنا)$/, kind: "helper_call", client: 1, outcome: () => "answered" },
+  // A plain call log, no outcome: contacted. The client is a short name (no digits), so "كلمت أحمد وعايز يعاين" stays with the AI reader.
+  { re: /^(?:(?:سجل|سجلي)\s+مكالم[ةه]\s+(?:مع|ل|لـ)\s*|اتصلت\s+ب\s*)(\D+)$/, kind: "helper_call", client: 1, outcome: () => null },
+  { re: /^log (?:a |the )?call (?:with|to|for)\s+(\D+)$/i, kind: "helper_call", client: 1, outcome: () => null },
   { re: /^(?:remind me to (?:call|follow up with)|schedule (?:a )?follow[- ]?up (?:for|with)|move (?:the )?follow[- ]?up (?:for|of))\s+(.+)$/i, kind: "helper_followup_set", tail: 1 },
   { re: /^(?:فكرني (?:اكلم|أكلم|اكلّم|أكلّم)|حط متابع[ةه]|خلي المتابع[ةه])\s+(?:لـ\s*|ل\s+)?(.+)$/, kind: "helper_followup_set", tail: 1 },
   { re: /^(?:schedule|book|set up) (?:a |the )?(?:viewing|showing) (?:for|with)\s+(.+)$/i, kind: "helper_viewing_set", tail: 1 },
-  { re: /^(?:حدد|احجز|حجز) معاين[ةه]\s+(?:لـ\s*|ل\s+)?(.+)$/, kind: "helper_viewing_set", tail: 1 },
+  { re: /^(?:حدد|احجز|حجز|خلي|خلّي|سجل|حط) معاين[ةه]\s+(?:لـ\s*|ل\s+)?(.+)$/, kind: "helper_viewing_set", tail: 1 },
   { re: /^(?:reschedule|move) (?:a |the )?(?:viewing|showing) (?:for|with|of)\s+(.+)$/i, kind: "helper_viewing_move", tail: 1 },
   { re: /^(?:أجل|اجل|أجّل|غير|غيّر) (?:ال)?معاين[ةه]\s+(?:لـ\s*|ل\s+|بتاعت\s+)?(.+)$/, kind: "helper_viewing_move", tail: 1 },
   { re: /^mark (?:the )?(?:viewing|showing) (?:for|of)\s+(.+?)\s+(?:as )?(?:complete|completed|done)$/i, kind: "helper_viewing_done", client: 1 },
@@ -43,33 +45,47 @@ const RULES = [
   { re: /^mark (?:the )?follow[- ]?up (?:for |of )?(.+?) (?:as )?done$/i, kind: "helper_followup_done", client: 1 },
   { re: /^(?:assign|reassign)\s+(.+?)\s+to\s+(.+)$/i, kind: "helper_assign", client: 1, broker: 2 },
   { re: /^move\s+(.+?)\s+to\s+(.+)$/i, kind: "helper_assign", client: 1, broker: 2 },
-  { re: /^(?:عين|عيّن|عيِّن|حول|حوّل|انقل|أنقل)\s+(.+?)\s+لـ?\s*(.+)$/, kind: "helper_assign", client: 1, broker: 2 },
+  { re: /^(?:عين|عيّن|عيِّن|حول|حوّل|انقل|أنقل|حرك|حرّك|حرِّك)\s+(.+?)\s+لـ?\s*(.+)$/, kind: "helper_assign", client: 1, broker: 2 },
   { re: /^(?:خلي|خلّي|انقل|أنقل)\s+(.+?)\s+(?:مع|عند)\s+(.+)$/, kind: "helper_assign", client: 1, broker: 2 },
   { re: /^nudge\s+(.+?)\s+(?:about|on|for)\s+(.+)$/i, kind: "helper_nudge", broker: 1, client: 2 },
-  { re: /^(?:فكر|فكّر|نبه|نبّه)\s+(.+?)\s+تتابع\s+(.+)$/, kind: "helper_nudge", broker: 1, client: 2 }
+  { re: /^(?:فكر|فكّر|نبه|نبّه)\s+(.+?)\s+تتابع\s+(.+)$/, kind: "helper_nudge", broker: 1, client: 2 },
+  // Last on purpose: "<client> لـ<broker>" with no verb. preview() writes only when it is an exact, confirmable assign.
+  { re: /^(.+?)\s+ل\s*(.+)$/, kind: "helper_assign", client: 1, broker: 2, verbless: true }
 ];
 
-const digits = (s) => s.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+// Words of a unit search (type or sale/rent); a verbless "client ل broker" reading never contains them.
+const UNIT_SEARCH_WORDS = /(?:^|\s)(?:شق[ةه]|فيلا|دوبلكس|وحد[ةه]|محل|مكتب|ارض|أرض|شاليه|للبيع|للايجار|للإيجار|ايجار|إيجار|apartment|villa|duplex|unit|flat|for\s+(?:sale|rent))(?=\s|$)/i;
 
-/** "3 العصر" → "15:00". Null when the time is missing or ambiguous (3 with no am/pm): the caller asks, never guesses. */
-function clockOf(text) {
-  const m = /^(\d{1,2})(?::(\d{2}))?\s*(.*)$/.exec(digits(String(text || "").trim()));
+const digits = (s) => s.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+const PM_WORDS = ["pm", "مساء", "بالليل", "بليل", "العصر", "بعد الضهر", "بعد الظهر", "ظهرا", "ظهر", "الضهر", "الظهر", "ضهرا", "ضهر", "م"];
+const AM_WORDS = ["am", "صباح", "صباحا", "الصبح", "ص"];
+const NIGHT_WORDS = ["بالليل", "بليل"]; // "12 بالليل" is midnight, the start of the next day
+const PERIOD = [...PM_WORDS, ...AM_WORDS].sort((a, b) => b.length - a.length).map((w) => w.replace(/\s+/g, "\\s+")).join("|");
+// "3", "3:30", "3 العصر", "1 ظهرا", "3 م": hours, minutes and an optional period word; the rest of the text is the note.
+const TIME_HEAD = new RegExp(`^(\\d{1,2})(?::(\\d{2}))?(?:\\s*(${PERIOD}))?(?=\\s|$)\\s*`, "i");
+
+/** "3 العصر ملاحظة: عايز خصم" → { clock: "15:00", note: "عايز خصم" }. Null when the time is missing. With no am/pm word 1-7 is PM, 8-11 AM, 12 noon; an explicit word always wins. */
+function timeOf(text) {
+  const m = TIME_HEAD.exec(digits(String(text || "").trim()));
   if (!m) return null;
   let h = Number(m[1]);
   const min = Number(m[2] || 0);
-  const period = m[3].trim();
+  const period = (m[3] || "").toLowerCase();
   if (h > 23 || min > 59) return null;
-  if (PM.test(period) && h < 12) h += 12;
-  else if (AM.test(period) && h === 12) h = 0;
-  else if (!period && h <= 12) return null;
-  return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+  const nextDay = NIGHT_WORDS.includes(period) && h === 12;
+  if (nextDay) h = 0;
+  else if (PM_WORDS.includes(period) && h < 12) h += 12;
+  else if (AM_WORDS.includes(period) && h === 12) h = 0;
+  else if (!period) { if (h === 0) return null; if (h <= 7) h += 12; } // no am/pm word: 1-7 is afternoon, 8-11 morning, 12 noon (Egyptian working hours)
+  const note = m.input.slice(m[0].length).replace(/^(?:(?:و|and|ملاحظ[ةه]|note)\s*[:：\-–]?\s*|[:：\-–]\s*)/i, "").trim();
+  return { clock: `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`, note: note || null, nextDay };
 }
 
 /** "بكرة" | "Friday" | "12 Dec" → { ymd } | { ask: "day" | "past" | "weekday" } (Cairo dates). Never guesses: unknown, past or same-weekday asks. */
 function dayOf(phrase, now) {
   const p = String(phrase || "").trim().toLowerCase().replace(/\s+/g, " ");
   const today = Stages.cairoDay(now);
-  const shift = (n) => Stages.cairoDay(new Date(now.getTime() + n * DAY_MS));
+  const shift = (n) => addCairoDaysYmd(today, n); // calendar days, so the clock change never moves the date
   if (Object.hasOwn(DAYS, p)) return { ymd: shift(DAYS[p]) };
   const md = /^(\d{1,2})\s+(\S+)$/.exec(p) || /^(\S+)\s+(\d{1,2})$/.exec(p);
   if (md) {
@@ -79,7 +95,10 @@ function dayOf(phrase, now) {
     const year = today.slice(0, 4);
     const ymd = `${year}-${String(month).padStart(2, "0")}-${String(Number(dd)).padStart(2, "0")}`;
     if (new Date(`${ymd}T00:00:00Z`).getUTCDate() !== Number(dd)) return { ask: "day" };
-    return ymd < today ? { ask: "past" } : { ymd };
+    if (ymd >= today) return { ymd };
+    // Already passed this year: a date within the next 6 months (3 Jan typed in December) means next year; a recent one is asked.
+    const next = `${Number(year) + 1}${ymd.slice(4)}`;
+    return new Date(`${next}T00:00:00Z`) - new Date(`${today}T00:00:00Z`) <= 180 * DAY_MS && new Date(`${next}T00:00:00Z`).getUTCDate() === Number(dd) ? { ymd: next } : { ask: "past" };
   }
   const weekday = p.replace(/^next\s+/, "").replace(/\s+(?:next|الجاي[ةه])$/, "");
   if (!Object.hasOwn(WEEKDAYS, weekday)) return { ask: "day" };
@@ -88,15 +107,15 @@ function dayOf(phrase, now) {
   return delta ? { ymd: shift(delta) } : { ask: "weekday" };
 }
 
-/** → { at: Date } | { ask: "day" | "time" | "past" | "weekday" }. Day words are Cairo days; the clock is Cairo local. */
+/** → { at: Date, note } | { ask: "day" | "time" | "past" | "weekday" }. Day words are Cairo days; the clock is Cairo local. */
 function whenOf(tail, now) {
   const m = TAIL.exec(String(tail || "").trim());
   if (!m) return { ask: "day" };
   const day = dayOf(m[2], now);
   if (day.ask) return { ask: day.ask };
-  const clock = clockOf(m[3]);
-  if (!clock) return { ask: "time" };
-  return { at: Stages.fromCairoLocal(`${day.ymd}T${clock}`) };
+  const time = timeOf(m[3]);
+  if (!time) return { ask: "time" };
+  return { at: Stages.fromCairoLocal(`${time.nextDay ? addCairoDaysYmd(day.ymd, 1) : day.ymd}T${time.clock}`), note: time.note };
 }
 
 /** A tail rule's client text is the part before the day word. */
@@ -107,15 +126,23 @@ function clientOfTail(tail) {
 
 /** → { kind, client, broker?, outcome?, when? } | null (not a write this module handles). */
 function readHelper(text, now) {
-  const s = String(text || "").trim().replace(/[.!؟?]+$/, "").trim();
+  // Arabic-Indic digits become ASCII; tatweel and harakat are dropped so «بـ» and «ردّ» match the rules.
+  const s = digits(String(text || "").trim().replace(/[ـً-ْ]/g, "").replace(/[.!؟?]+$/, "").trim());
   for (const rule of RULES) {
     const m = rule.re.exec(s);
     if (!m) continue;
-    if (rule.kind === "helper_assign" && /^(?:move|[اأ]نقل|خلّ?ي)\s/i.test(s) && LeadCommand.readCommand(s)?.stage) return null;
+    // "شقة للبيع في التجمع" is a unit search, not "<client> ل<broker>": no lead lookup for it.
+    if (rule.verbless && (s.split(/\s+/).length > 7 || UNIT_SEARCH_WORDS.test(s))) return null;
+    if (rule.kind === "helper_assign" && /^(?:move|[اأ]نقل|خلّ?ي|حوّ?ل)\s/i.test(s) && LeadCommand.readCommand(s)?.stage) return null;
     const out = { kind: rule.kind, client: rule.tail ? clientOfTail(m[rule.tail]) : m[rule.client] || "" };
     if (rule.tail) out.when = whenOf(m[rule.tail], now);
-    if (rule.broker) out.broker = m[rule.broker].trim();
+    if (rule.broker) {
+      out.broker = m[rule.broker].trim();
+      // The ل may belong to the name (ليلى, لبنى): keep the word whole as a second reading; the broker list decides.
+      if (/[ء-ي]/.test(s) && s.endsWith(`ل${out.broker}`)) out.brokerWithL = `ل${out.broker}`;
+    }
     if (rule.outcome) out.outcome = rule.outcome(m);
+    if (rule.verbless) out.verbless = true;
     if (!out.client.trim() || (out.broker !== undefined && !out.broker)) return null;
     return out;
   }
@@ -149,21 +176,26 @@ async function resolveClient(pool, actor, text, pickedId, en) {
 }
 
 /** Brokers the actor may name: all of the agency for managers, self and own team for team leads. Exact name picks; similar names are a chooser. */
-async function resolveBroker(pool, actor, text, pickedId, en, clientPart) {
+async function resolveBroker(pool, actor, text, pickedId, en, clientPart, nameWithL = null) {
   // Not "lead_command": its choice ids are re-checked as leads on replay, and a broker id is not a lead.
   const reply = (headline, extra = {}) => ({ intent: "helper_broker_choice", headline, cards: [], aiUsed: false, ...extra });
-  const { rows } = await pool.query("SELECT id, name, role, team_lead_id FROM brokers WHERE agency_id = $1 AND is_active", [actor.agency_id]);
+  const { rows } = await pool.query("SELECT id, name, role, team_lead_id, avatar_path FROM brokers WHERE agency_id = $1 AND is_active", [actor.agency_id]);
   const visible = Authz.isManager(actor) ? rows : rows.filter((b) => b.id === actor.id || b.team_lead_id === actor.id);
   const picked = pickedId && visible.find((b) => b.id === pickedId);
   if (picked) return { broker: picked, rows };
+  if (nameWithL) {
+    const whole = findMatchingBrokers(visible, nameWithL);
+    if (whole.length === 1 && normalize(whole[0].name) === normalize(nameWithL)) text = nameWithL;
+  }
   const similar = findMatchingBrokers(visible, text);
-  if (similar.length === 1 && normalize(similar[0].name) === normalize(text)) return { broker: similar[0], rows };
+  if (similar.length === 1) return { broker: similar[0], rows };
   if (!similar.length) return { reply: reply(en ? "No matching broker is available." : "ملقيناش بروكر مطابق.") };
   return {
     reply: reply(en ? "Which broker do you mean?" : "تقصد أنهي بروكر؟", {
       awaitingSelection: true,
       choices: similar.map((b) => ({ id: `${clientPart}|helper-broker:${b.id}`,
-        label: [b.name, rows.find((team) => team.id === b.team_lead_id)?.name || b.role].join(" · ") }))
+        label: [b.name, (() => { const tl = rows.find((team) => team.id === b.team_lead_id)?.name; return tl ? (en ? `Team ${tl}` : `فريق ${tl}`) : b.role; })()].join(" · "),
+        role: b.role, avatarUrl: b.avatar_path && !hidesAvatar(b.role) ? require("../lib/supabase").photoUrl(b.avatar_path) : null }))
     })
   };
 }
@@ -172,6 +204,12 @@ async function resolveBroker(pool, actor, text, pickedId, en, clientPart) {
 async function preview(pool, actor, text, { en, selection = null, now = new Date() } = {}) {
   const cmd = readHelper(text, now);
   if (!cmd) return null;
+  const out = await previewOf(pool, actor, cmd, { en, selection, now });
+  // A verbless "<client> لـ<broker>" is only taken when it is a full, exact write to confirm; anything else goes to the other readers.
+  return cmd.verbless && !out?.confirmPayload ? null : out;
+}
+
+async function previewOf(pool, actor, cmd, { en, selection, now }) {
   const reply = (headline, extra = {}) => ({ intent: "lead_command", headline, cards: [], aiUsed: false, ...extra });
   const lang = en ? "en" : "ar";
   if (cmd.kind === "helper_assign" && /\s(?:and|و)\s|[,،]/i.test(cmd.client)) {
@@ -199,12 +237,15 @@ async function preview(pool, actor, text, { en, selection = null, now = new Date
   const base = { leadId: lead.id, expectedVersion: lead.version };
 
   if (cmd.kind === "helper_call") {
-    const label = cmd.outcome === "answered" ? (en ? "answered" : "رد") : (en ? "no answer" : "مردش");
+    const label = !cmd.outcome ? (en ? "call logged" : "مكالمة") : cmd.outcome === "answered" ? (en ? "answered" : "رد") : (en ? "no answer" : "مردش");
     return send(`${name} · ${label}`, { kind: cmd.kind, ...base, outcome: cmd.outcome });
   }
   if (cmd.kind === "helper_followup_set" || cmd.kind === "helper_viewing_set" || cmd.kind === "helper_viewing_move") {
     const at = cmd.when.at;
     if (!at || at <= now) return reply(en ? "That time has passed. Pick a time ahead." : "الوقت ده عدّى. اختار وقت جاي.");
+    if (cmd.when.note && cmd.kind !== "helper_followup_set") {
+      return reply(en ? "Put the note on the client card, not on the showing." : "الملاحظة احطها في كارت العميل، مش في المعاينة.");
+    }
     if (cmd.kind === "helper_viewing_move") {
       const { rows: [old] } = await pool.query(
         "SELECT id, starts_at, listing_id, place FROM viewings WHERE agency_id=$1 AND lead_id=$2 AND status=ANY($3) ORDER BY starts_at DESC LIMIT 1",
@@ -214,7 +255,7 @@ async function preview(pool, actor, text, { en, selection = null, now = new Date
       return send(`${name} · ${Viewings.whenLabel(old.starts_at, lang)} → ${Viewings.whenLabel(at, lang)}`,
         { kind: cmd.kind, ...base, at: at.toISOString(), listingId: old.listing_id, place: old.place });
     }
-    return send(`${name} · ${Viewings.whenLabel(at, lang)}`, { kind: cmd.kind, ...base, at: at.toISOString() });
+    return send(`${name} · ${Viewings.whenLabel(at, lang)}`, { kind: cmd.kind, ...base, at: at.toISOString(), note: cmd.when.note || null });
   }
   if (cmd.kind === "helper_followup_done") {
     if (st.follow_up_status !== "open") return reply(en ? `${name} has no open follow-up.` : `${name} مفيش عليه متابعة مفتوحة.`);
@@ -236,7 +277,7 @@ async function preview(pool, actor, text, { en, selection = null, now = new Date
   }
   // Assign and nudge name a broker too; the client part is carried into the broker chooser.
   const clientPart = lead.id;
-  const b = await resolveBroker(pool, actor, cmd.broker, picks.broker, en, clientPart);
+  const b = await resolveBroker(pool, actor, cmd.broker, picks.broker, en, clientPart, cmd.brokerWithL);
   if (b.reply) return b.reply;
   const target = b.broker;
   if (cmd.kind === "helper_nudge") {
@@ -255,7 +296,7 @@ async function execute(pool, actor, cp, actionId) {
     case "helper_call":
       return Leads.markContacted(pool, actor, cp.leadId, { outcome: cp.outcome, version: cp.expectedVersion, requestId });
     case "helper_followup_set":
-      return Leads.setFollowUp(pool, actor, cp.leadId, { at: new Date(cp.at), version: cp.expectedVersion, requestId });
+      return Leads.setFollowUp(pool, actor, cp.leadId, { at: new Date(cp.at), note: cp.note || null, version: cp.expectedVersion, requestId });
     case "helper_followup_done":
     case "helper_viewing_done":
       return Leads.completeFollowUp(pool, actor, cp.leadId, { version: cp.expectedVersion, requestId });
@@ -276,4 +317,4 @@ async function execute(pool, actor, cp, actionId) {
   }
 }
 
-module.exports = { KINDS, readHelper, preview, execute, clockOf, picksOf };
+module.exports = { KINDS, readHelper, preview, execute, picksOf };

@@ -160,7 +160,7 @@ ${d.weekly && d.weekly.some(Boolean)
 </section>`
   : ""}
 ${d.coldCalls && (d.coldCalls.worked || d.coldCalls.converted || d.coldCalls.callbacks)
-  ? html`<section class="card" id="cold-calls-dash"><h2>📞 ${L(lang, "المكالمات الباردة", "Cold calling")}</h2>
+  ? html`<section class="card" id="cold-calls-dash"><h2>📞 ${L(lang, "قوائم المكالمات", "Cold calling")}</h2>
   <p class="muted">${L(lang, "متصلة", "Worked")}: <b>${d.coldCalls.worked}</b> · ${L(lang, "معاودة اتصال", "Callbacks")}: <b>${d.coldCalls.callbacks}</b> · ${L(lang, "تحولت لليدز", "Converted")}: <b>${d.coldCalls.converted}</b> (${d.coldCalls.conversionPct}%)</p>
   ${(d.coldCalls.byCaller || []).length ? html`<ul class="rows">${d.coldCalls.byCaller.map((c) => html`<li class="listrow"><span>${c.name}</span><span>${c.worked} · ✅ ${c.converted}</span></li>`)}</ul>` : ""}
 </section>`
@@ -225,7 +225,7 @@ function brokerEditSection(allowed, lang, csrf, canSwitch, ret = null) {
 /** The agency owner's switch for data_entry uploading & managing their own Cold Call sheets (off by default). */
 function dataEntryColdCallSection(grants, lang, csrf, canSwitch, ret = null) {
   return html`<section class="card stack" id="data-entry-cold-call">
-  <h2>📞 ${L(lang, "المكالمات الباردة لإدخال البيانات", "Cold Call sheets for data entry")}</h2>
+  <h2>📞 ${L(lang, "قوائم المكالمات لإدخال البيانات", "Cold Call sheets for data entry")}</h2>
   <form method="post" action="/app/dashboard/data-entry-cold-call" class="stack"><input type="hidden" name="_csrf" value="${csrf}">${ret ? html`<input type="hidden" name="return" value="${ret}">` : ""}
     ${switchField({ name: "upload", on: grants.upload, disabled: !canSwitch, lang, label: L(lang, "إدخال البيانات يقدر يرفع شيتات", "Allow data entry to upload sheets"), sentence: L(lang, "يقدر يستورد شيت من غير توزيع.", "They can import a sheet unassigned.") })}
     ${switchField({ name: "assign", on: grants.assign, disabled: !canSwitch, lang, label: L(lang, "إدخال البيانات يقدر يوزع الأرقام", "Allow data entry to assign rows to others"), sentence: L(lang, "التوزيع للشيتات اللي رفعها بس.", "Assignment is limited to sheets they uploaded.") })}

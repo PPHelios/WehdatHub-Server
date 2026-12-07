@@ -22,17 +22,27 @@ async function candidatesFor(pool, broker, text, name, { details = false, closed
   const actor = Authz.isManager(broker) ? broker : { ...broker, workspace: await require("../lib/workspace").stateOf(pool, broker.agency_id, { role: broker.role }) };
   const may = (l) => Authz.canEditLead(actor, l) || Authz.canCollaborateLead(actor, l);
   const ref = Update.refIn(text);
-  const { rows } = await pool.query(
-    `SELECT leads.*, (SELECT a.team_lead_id FROM brokers a WHERE a.id = leads.assigned_broker_id AND a.agency_id = leads.agency_id) AS assignee_team_lead_id
-       FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND ${ref ? "ref = $2" : closed ? "TRUE" : `stage NOT IN ${Stages.CLOSED_SQL}`}
-      ORDER BY last_activity_at DESC LIMIT 2000`,
-    ref ? [broker.agency_id, ref] : [broker.agency_id]
-  );
-  const mine = rows.filter(may);
-  let found = mine;
-  if (!ref) {
-    found = name ? findMatchingBrokers(mine, name) : [];
-    if (!found.length) found = Update.namesIn(text, mine);
+  // Only the leads this broker may touch are read, so a big agency's newest leads never crowd out the broker's own.
+  const args = [broker.agency_id];
+  const refP = ref ? `$${args.push(ref)}` : null;
+  const me = Authz.isManager(actor) ? null : `$${args.push(broker.id)}`;
+  const mine = !me ? "" : ` AND leads.assigned_broker_id IS NOT NULL AND (leads.assigned_broker_id = ${me}
+        OR EXISTS (SELECT 1 FROM brokers a WHERE a.id = leads.assigned_broker_id AND a.agency_id = leads.agency_id AND a.team_lead_id = ${me})${Authz.canCollaborateLead(actor, { agency_id: broker.agency_id, assigned_broker_id: "x", is_private: false }) ? " OR leads.is_private IS NOT TRUE" : ""})`;
+  const scope = `leads.agency_id = $1 AND ${refP ? `leads.ref = ${refP}` : closed ? "TRUE" : `leads.stage NOT IN ${Stages.CLOSED_SQL}`}${mine}`;
+  let found;
+  if (ref) {
+    const { rows } = await pool.query(`SELECT leads.*, (SELECT a.team_lead_id FROM brokers a WHERE a.id = leads.assigned_broker_id AND a.agency_id = leads.agency_id) AS assignee_team_lead_id FROM leads WHERE ${Vis.leads("leads")} AND ${scope}`, args);
+    found = rows.filter(may);
+  } else {
+    // Names first (light rows, matched in JS), then the full rows of the few that matched.
+    const { rows: names } = await pool.query(`SELECT leads.id, leads.name FROM leads WHERE ${Vis.leads("leads")} AND ${scope} ORDER BY leads.last_activity_at DESC`, args);
+    let hit = name ? findMatchingBrokers(names, name) : [];
+    if (!hit.length) hit = Update.namesIn(text, names);
+    const top = hit.slice(0, MAX_CANDIDATES).map((l) => l.id);
+    const { rows } = top.length
+      ? await pool.query(`SELECT leads.*, (SELECT a.team_lead_id FROM brokers a WHERE a.id = leads.assigned_broker_id AND a.agency_id = leads.agency_id) AS assignee_team_lead_id FROM leads WHERE ${Vis.leads("leads")} AND leads.agency_id = $1 AND leads.id = ANY($2::uuid[])`, [broker.agency_id, top])
+      : { rows: [] };
+    found = top.map((id) => rows.find((r) => r.id === id)).filter((l) => l && may(l));
   }
   return found.slice(0, MAX_CANDIDATES).map((l) => ({
     ref: Card.refLabel(l.ref), name: l.name || "",
@@ -111,14 +121,16 @@ function readCommand(text) {
   }
   if (!stage) return null;
   let isForm = false;
+  // "حول <client> على تفاوض": على is the connector only after حول (it is also a name: "خلي علي مهتم").
+  const turns = /^(?:حول|حوّل)$/.test(words(list[0] ?? ""));
   while (list.length) {
     const last = words(list[list.length - 1]);
-    if (/^(?:to|as|stage|الي|لـ|ل|ل?مرحله|للمرحله)$/.test(last)) linked = true;
+    if (/^(?:to|as|stage|الي|لـ|ل|ل?مرحله|للمرحله)$/.test(last) || (turns && list.length > 2 && /^(?:علي|على)$/.test(last))) linked = true;
     else if (/^(?:is|بقي|بقت)$/.test(last)) isForm = true;
     else break;
     list.pop();
   }
-  const verb = /^(?:move|change|set|mark|انقل|غير|خلي)$/.exec(words(list[0] ?? ""))?.[0];
+  const verb = /^(?:move|change|set|mark|انقل|غير|خلي|حول|حوّل)$/.exec(words(list[0] ?? ""))?.[0];
   if (verb) list.shift();
   while (list.length && /^(?:حاله|مرحله|status|stage|of)$/.test(words(list[0]))) list.shift();
   while (list.length && /^(?:status|stage)$/i.test(list[list.length - 1])) list.pop();
@@ -128,7 +140,8 @@ function readCommand(text) {
   const clear = Boolean(target.ref) || CLIENT_PREFIX.test(named);
   if (verb === "خلي" || verb === "mark") { /* imperative: the stage connector is optional */ }
   else if (verb) { if (!linked) return null; }
-  else if (!isForm || !(clear || suffix.lostReason || suffix.note)) return null;
+  // "<two-word name> is interested" is a stage change; one word could be any phrase.
+  else if (!isForm || !(clear || suffix.lostReason || suffix.note || named.split(/\s+/).length >= 2)) return null;
   if (suffix.lostReason && stage !== "lost") return null;
   return { ...target, stage, ...suffix };
 }
@@ -177,10 +190,11 @@ async function read(pool, AI, broker, { text, lang = "ar", voicePaid = false, no
   if (u.note) change.note = u.note;
   if (u.stage === "lost" && u.lostReason) change.lostReason = u.lostReason;
   if (u.contacted) change.contacted = true;
-  const at = u.followUp ? Update.followUpAt(u.followUp) : null;
+  const at = u.followUp?.time ? Update.followUpAt(u.followUp) : null;
   if (at) change.followUp = { at: at.toISOString(), kind: u.followUp.kind, ...(u.followUp.unitCode ? { unitCode: u.followUp.unitCode } : {}) };
   let problem = null;
   if (u.moreClients) problem = "multiple_clients";
+  else if (u.followUp && !u.followUp.time) problem = "time_missing";
   else if (at && at <= now) problem = "follow_up_past";
   else if (at && u.followUp.unitCode && !(await Store.findByCode(pool, broker.agency_id, u.followUp.unitCode))) problem = "unit_not_found";
   const out = { kind: "command", change, ...(u.leadName ? { name: u.leadName } : {}), candidates: await candidatesFor(pool, broker, text, u.leadName), ...(problem ? { problem } : {}) };

@@ -58,6 +58,8 @@ describe("preview writes only to the one named client", () => {
   test.each([
     ["Add note to Omar Fathy: wants a discount", { note: "wants a discount" }],
     ["Move Omar Fathy to negotiation", { stage: "negotiation" }],
+    ["Move Omar Fathy to future opportunity", { stage: "future_opportunity" }],
+    ["Move Omar Fathy to eoi", { stage: "reservation" }],
     ["Mark Omar Fathy lost because of price", { stage: "lost", lostReason: "price" }],
     ["Move Omar Fathy to showing", { stage: "viewing" }],
     ["Move Omar Fathy to viewing", { stage: "viewing" }]

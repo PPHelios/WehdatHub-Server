@@ -134,13 +134,22 @@ async function remindDue(pool, { now = new Date(), limit = BATCH } = {}) {
     const { rows } = await client.query(
       `SELECT leads.*, b.notify_prefs AS broker_prefs FROM leads
          JOIN brokers b ON b.id = leads.assigned_broker_id
-        WHERE ${Vis.leads("leads")} AND leads.follow_up_status = 'open' AND leads.next_follow_up_at <= $1
+        WHERE ${Vis.allLeads()} AND leads.follow_up_status = 'open' AND leads.next_follow_up_at <= $1
           AND leads.assigned_broker_id IS NOT NULL AND leads.stage NOT IN ${Stages.CLOSED_SQL}
-        ORDER BY leads.next_follow_up_at, leads.id LIMIT $2 FOR UPDATE OF leads SKIP LOCKED`,
-      [new Date(now.getTime() + LOOK_AHEAD_MIN * 60000).toISOString(), limit]
+          AND NOT (cardinality(leads.follow_up_reminded_steps) > 0 AND leads.follow_up_reminded_steps @> coalesce(
+                (SELECT array_agg(m::int) FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(b.notify_prefs->'reminder_minutes') = 'array' THEN b.notify_prefs->'reminder_minutes' ELSE '[]'::jsonb END) m
+                  WHERE m ~ '^[0-9]+$' AND m::int = ANY($3::int[])), ARRAY[60]))
+        ORDER BY leads.next_follow_up_at, leads.id LIMIT $2 FOR UPDATE OF leads SKIP LOCKED`, // fully reminded rows must not fill the batch, or newer follow-ups are never reached
+      [new Date(now.getTime() + LOOK_AHEAD_MIN * 60000).toISOString(), limit, Notifications.REMINDER_MINUTES]
     );
     const out = [];
+    const owners = new Map();
     for (const r of rows) {
+      // A private (VIP) lead is seen by the agency owner only (lib/visibility.js): its reminder goes to the owner, never to another broker.
+      if (r.is_private) {
+        if (!owners.has(r.agency_id)) owners.set(r.agency_id, (await client.query("SELECT id FROM brokers WHERE agency_id = $1 AND is_active AND lower(role) = 'owner' ORDER BY created_at LIMIT 1", [r.agency_id])).rows[0]?.id || null);
+        if (!owners.get(r.agency_id)) continue;
+      }
       const sent = r.follow_up_reminded_steps || [];
       const minutes = Notifications.prefsOf({ notify_prefs: r.broker_prefs }).reminderMinutes;
       const at = new Date(r.next_follow_up_at).getTime();
@@ -150,7 +159,7 @@ async function remindDue(pool, { now = new Date(), limit = BATCH } = {}) {
       const steps = [...new Set([...sent, ...passed])].sort((a, b) => a - b);
       await client.query("UPDATE leads SET follow_up_reminded_steps = $2::int[], follow_up_reminded_at = $3 WHERE id = $1", [r.id, steps, now.toISOString()]);
       delete r.broker_prefs;
-      out.push({ ...r, reminder_key: `${new Date(r.next_follow_up_at).toISOString()}#${passed.join("-")}` });
+      out.push({ ...r, ...(r.is_private ? { assigned_broker_id: owners.get(r.agency_id) } : {}), reminder_key: `${new Date(r.next_follow_up_at).toISOString()}#${passed.join("-")}` });
     }
     return out;
   });
@@ -437,7 +446,7 @@ async function coldCallCallbackSweep(pool, { now = new Date(), limit = BATCH } =
           kind: "cold_call_callback",
           dedupeKey: `cc_cb:${first.id}:${m.id}:${now.toISOString().slice(0, 16)}`,
           title: L(m, `📞 معاودة اتصال (${rows.length}): ${who} · بدل ${b.name} (إجازة)`, `📞 Cold call callback (${rows.length}): ${who} · for ${b.name} (away)`),
-          body: L(m, `المكالمات الباردة في انتظار المتابعة.`, `Cold call callback due now.`),
+          body: L(m, `قوائم المكالمات في انتظار المتابعة.`, `Cold call callback due now.`),
           url: `/app/cold-calls/${first.sheet_id}`,
           now,
           urgent: true
@@ -450,8 +459,8 @@ async function coldCallCallbackSweep(pool, { now = new Date(), limit = BATCH } =
       kind: "cold_call_callback",
       dedupeKey: `cc_cb:${first.id}:${b.id}:${now.toISOString().slice(0, 16)}`,
       title: rows.length === 1
-        ? L(b, `📞 ميعاد مكالمة باردة ${time(first.callback_at, b)}: ${who}`, `📞 Cold call callback at ${time(first.callback_at, b)}: ${who}`)
-        : L(b, `📞 ${rows.length} مكالمات باردة مستنية ردك`, `📞 ${rows.length} cold call callbacks due`),
+        ? L(b, `📞 ميعاد مكالمة من قائمة المكالمات ${time(first.callback_at, b)}: ${who}`, `📞 Cold call callback at ${time(first.callback_at, b)}: ${who}`)
+        : L(b, `📞 ${rows.length} مكالمات من القوائم مستنية ردك`, `📞 ${rows.length} cold call callbacks due`),
       body: rows.length === 1 ? `📞 ${Phone.displayPhone(first.phone_e164)}` : rows.slice(0, LINES).map((r) => `• ${r.name || Phone.displayPhone(r.phone_e164)}`).join("\n"),
       url: `/app/cold-calls/${first.sheet_id}`,
       now,

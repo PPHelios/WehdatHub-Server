@@ -14,6 +14,7 @@ function register(api, { pool }) {
     const to = String(req.query.to || "") || null;
     const d = await Dash.agencyDashboard(pool, req.session.broker, { days: req.query.days, from, to, brokerId, teamLeadId });
     if (!d) return res.status(403).json({ error: "forbidden" });
+    if (d.error) return res.status(422).json({ error: d.error });
     if (req.query.strictScope === "1" &&
         ((brokerId && d.brokerId !== brokerId) || (teamLeadId && d.teamLeadId !== teamLeadId))) {
       return res.status(422).json({ error: "invalid_scope" });

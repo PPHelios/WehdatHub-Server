@@ -7,7 +7,8 @@ const LEADS = "(?:ال|لل)?(?:ليدز?|عملاء|عميل|كلاينتس?)|l
 const L = `(?:${LEADS})`;
 const NEW = "(?:ال)?(?:جديده|جديد|جداد|جدد)";
 const TODAY = "(?:ال)?نهارده|اليوم|انهارده|today";
-const WHEN = `(?:${TODAY}|امبارح|مبارح|yesterday|(?:ال)?اسبوع(?: ده| اللي فات)?|this week|last week|(?:ال)?شهر(?: ده)?|this month)`;
+const ROLLING = "(?:(?:in )?(?:the )?(?:last|past) \\d+ (?:days?|weeks?)|(?:in )?(?:the )?last (?:2|two) weeks|(?:في )?(?:اخر|خلال) \\d+ (?:يوم|ايام|اسبوع|اسابيع)|(?:في )?اخر اسبوعين)";
+const WHEN = `(?:${ROLLING}|${TODAY}|امبارح|مبارح|yesterday|(?:ال)?اسبوع(?: ده| اللي فات)?|this week|last week|(?:ال)?شهر(?: ده)?|this month)`;
 const LATE = "(?:ال)?(?:متاخره|متاخر|متاخرين|فايته|فاتت|اللي فاتت|اللي اتاخرت)";
 
 // Words that add nothing to the question.
@@ -63,6 +64,7 @@ const ONE_STAGE = Object.entries(STAGE_WORDS).map(([stage, words]) => [stage, re
 
 /** The window a phrase names: "today" | "yesterday" | "week" | "month" | null. */
 function windowOf(q) {
+  if (new RegExp(`(?:^|\\s)${ROLLING}(?=\\s|$)`).test(q)) return "custom"; // helperAnswers reads the words with the router's window parser
   if (new RegExp(`(?:^|\\s)(?:${TODAY})(?=\\s|$)`).test(q)) return "today";
   if (/امبارح|مبارح|yesterday/.test(q)) return "yesterday";
   if (/اسبوع اللي فات|last week/.test(q)) return "previous_week";
@@ -117,7 +119,10 @@ function read(text) {
     if (m) return { key: "calls_made", mine: Boolean(c.mine), metric: c.metric, ...(c.person ? { person: m[1] } : {}) };
   }
   for (const [stage, pattern] of ENTERED) if (pattern.test(bare)) return { key: "entered", stage, mine };
-  if (NEW_LEADS.test(bare) || COUNT_LEADS.test(bare)) return { key: "new_leads", mine, window: windowOf(bare) };
+  if (NEW_LEADS.test(bare) || COUNT_LEADS.test(bare)) {
+    const window = windowOf(bare);
+    return { key: "new_leads", mine, window, ...(window === "custom" ? { when: bare } : {}) };
+  }
   for (const [stage, pattern] of ONE_STAGE) if (pattern.test(bare)) return { key: "stage", stage, mine };
   return null;
 }

@@ -785,6 +785,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
         follow_up_time: L(lang, "اختار تاريخ ووقت.", "Choose a date and time."),
         past: L(lang, "الميعاد ده عدّى؛ اختار ميعاد جاي.", "That time has passed; choose a future one."),
         follow_up_past: L(lang, "الميعاد ده عدّى؛ اختار ميعاد جاي.", "That time has passed; choose a future one."),
+        time_missing: L(lang, "الساعة كام؟ ابعت الميعاد بالساعة.", "What time? Send the time."),
         unknown_stage: L(lang, "المرحلة مش مظبوطة.", "That stage is not valid."),
         note_too_long: L(lang, "الملاحظة طويلة قوي؛ اختصرها.", "The note is too long; shorten it."),
         unit_not_found: L(lang, "كود الوحدة مش موجود.", "Unit code not found."),

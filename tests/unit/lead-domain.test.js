@@ -69,7 +69,7 @@ test("the card: every number, stage, next step, notes; lost shows the reason", (
 
 test("timeline lines in both languages; undone events are marked", () => {
   const at = new Date("2026-10-25T10:00:00Z");
-  expect(Card.timelineLine({ kind: "stage", data: { to: "viewing" }, created_at: at, broker_name: "Omar" }, "en")).toBe("2026-10-25 10:00 ➡️ 🏠 Viewing · Omar");
+  expect(Card.timelineLine({ kind: "stage", data: { to: "viewing" }, created_at: at, broker_name: "Omar" }, "en")).toBe("2026-10-25 10:00 ➡️ 🏠 Showing · Omar");
   expect(Card.timelineLine({ kind: "contacted", data: {}, created_at: at, undone_at: at }, "en")).toContain("(undone)");
   expect(Card.timelineLine({ kind: "assigned", data: { to: null }, created_at: at }, "ar")).toContain("رجع للمجموعة");
   expect(Card.timelineLine({ kind: "inquiry", data: { colleague: true }, created_at: at }, "en")).toContain("colleague");

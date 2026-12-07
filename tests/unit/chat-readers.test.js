@@ -36,7 +36,7 @@ describe("Excel finishing and furnishing cells", () => {
   test.each([
     ["مش مفروشة", "unfurnished"],
     ["semi furnished", "semi_furnished"],
-    ["مطبخ", "kitchen_and_ac"],
+    ["مطبخ", "kitchen"],
     ["مفروشة", "furnished"],
   ])("furnishing %s", (t, v) => expect(S.furnishing(t)).toBe(v));
   test.each([

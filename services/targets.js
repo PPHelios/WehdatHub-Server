@@ -1,11 +1,12 @@
 // services/targets.js — Monthly targets per broker (Release B, N6). Managers set a standing monthly target of deals
 // and/or commission for each broker (brokers.target_deals, target_commission). Progress counts the current Cairo
-// month's signed deals by closed_at. Closers get the deal count and participants get their credited contribution.
+// month's counted deals (lib/dealCounted.js: primary signed, resale/rent collected) by their counted date. Closers get the deal count and participants get their credited contribution.
 // Shown in the broker's morning brief, on the agency dashboard and the Team page.
 "use strict";
 
 const Stages = require("../domain/leadStages");
 const { isManager } = require("../lib/authz");
+const DealCounted = require("../lib/dealCounted");
 
 const MAX_DEALS = 1000;
 
@@ -52,7 +53,7 @@ async function progress(db, agencyId, { now = new Date(), brokerId = null, inclu
                       FROM deal_money_balances m JOIN deal_money_allocations a ON a.balance_id = m.id AND a.agency_id = m.agency_id
                       WHERE m.agency_id = d.agency_id AND m.deal_id = d.id AND a.broker_id = s.broker_id
                     ) configured
-                   WHERE d.agency_id = $1 AND d.closed_at >= $2 AND d.closed_at < $3 AND d.status IN ('signed', 'paid') GROUP BY 1) x ON x.broker_id = b.id
+                   WHERE d.agency_id = $1 AND ${DealCounted.countedIn("d", "$2", "$3")} GROUP BY 1) x ON x.broker_id = b.id
       WHERE b.agency_id = $1 AND b.is_active AND ($5 OR b.target_deals IS NOT NULL OR b.target_commission IS NOT NULL) AND ($4::uuid IS NULL OR b.id = $4)
       ORDER BY b.name`,
     [agencyId, m.start.toISOString(), m.end.toISOString(), brokerId, includeAll]
