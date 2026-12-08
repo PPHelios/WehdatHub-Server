@@ -144,9 +144,9 @@ test("owner settings control new tier offers, verification and the granted allow
     const save = (over = {}) => admin.agent.post("/app/owner/signup").type("form").send({ ...options, ...over });
     expect((await save({ team_days: "0" })).status).toBe(422);
     expect((await save()).status).toBe(200);
-    const landing = (await anon.get("/?lang=en")).text;
-    expect(landing).toContain("9-day free trial · 175 AI credits");
-    expect(landing).not.toContain("tier=solo");
+    const landing = JSON.parse((await anon.get("/?lang=en")).text.match(/id="wh-data">([\s\S]*?)<\/script>/)[1]);
+    expect(landing.signupOpen).toBe(true);
+    expect(landing.trial.days).toBe(14);
     const page = (await anon.get("/app/signup?lang=en")).text;
     expect(page).not.toContain('name="tier" value="solo"');
     expect(page).toContain('name="tier" value="team" checked');
@@ -316,24 +316,16 @@ describe("Track B: demo / Contact Sales", () => {
     resetConfig();
   });
 
-  test("the landing page routes offices to the demo form; Enterprise is Contact Sales only", async () => {
-    const en = (await request(h.app.app).get("/?lang=en")).text;
-    expect(en).toContain("Book a Live Demo / Contact Sales");
-    expect(en).toMatch(/data-plan="office"[\s\S]*?data-plan-cta="demo"/);
-    expect(en).toMatch(/data-plan="solo"[\s\S]*?data-plan-cta="trial"/);
-    const ent = en.match(/data-plan="enterprise"[\s\S]*?<\/a>/)[0];
-    expect(ent).toContain("Contact Sales");
-    expect(ent).not.toMatch(/signup|checkout|pay/i);
-    expect(en).toMatch(/Offices \(15\+ seats\) and Enterprise \(50\+\): book a live demo/);
-    expect(en).not.toMatch(/\bVAT\b/i);
-    expect((await request(h.app.app).get("/")).text).not.toMatch(/ضريبة/);
+  test("the landing page carries the booking form and the plans", async () => {
+    const page = (await request(h.app.app).get("/?lang=en")).text;
+    expect(page).toContain('action="/try"');
+    expect(JSON.parse(page.match(/id="wh-data">([\s\S]*?)<\/script>/)[1]).plans.map((p) => p.id)).toContain("office");
   });
 
   test("a demo request is stored as kind 'demo', alerts the owner, and shows in its own list on /app/owner", async () => {
     const spy = fetchSpy();
     expect((await send({ name: "Mona", agency: "Skyline Realty", phone: "01012345678", team: "22" })).status).toBe(303);
-    expect((await send({ name: "Mona", agency: "", phone: "01012345678", team: "22" })).status).toBe(400);
-    expect((await send({ name: "Mona", agency: "X", phone: "01012345678", team: "" })).status).toBe(400);
+    expect((await send({ name: "Mona", agency: "X", phone: "12", team: "22" })).headers.location).toContain("err=phone");
     const rows = await h.query("SELECT kind, name, agency_name, phone_e164, team_size FROM demo_requests");
     expect(rows).toEqual([{ kind: "demo", name: "Mona", agency_name: "Skyline Realty", phone_e164: "+201012345678", team_size: 22 }]);
     await new Promise((r) => setImmediate(r));

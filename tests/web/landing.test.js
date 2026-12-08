@@ -31,30 +31,42 @@ afterAll(async () => {
   await closeHarness();
 });
 
-const ARABIC = /[؀-ۿ]/;
-const visible = (t) =>
-  String(t)
-    .replace(/<a [^>]*data-lang-switch[^>]*>[^<]*<\/a>/g, "")
-    .replace(/<[^>]*\b(?:placeholder|title|aria-label|alt|value|content)="([^"]*)"[^>]*>/g, " $1 ")
-    .replace(/<[^>]+>/g, " ");
-const post = (body, headers = {}) => request(h.app.app).post("/try").set(headers).type("form").send(body);
+const post = (body, headers = {}, q = "") => request(h.app.app).post("/try" + q).set(headers).type("form").send(body);
+const dataOf = (html) => JSON.parse(html.match(/<script type="application\/json" id="wh-data">([\s\S]*?)<\/script>/)[1]);
 
-test("Arabic by default, English with ?lang=en and no Arabic left; plans, Telegram link and indexable", async () => {
+test("GET / serves the static landing: #wh-data JSON with the live plans, no inline script, self-hosted assets only", async () => {
+  const res = await request(h.app.app).get("/?lang=en");
+  expect(res.status).toBe(200);
+  expect(res.headers["cache-control"]).toBe("no-cache");
+  const data = dataOf(res.text);
+  expect(data.lang).toBe("en");
+  expect(data.plans.map((p) => p.id)).toEqual(Plans.PLANS.map((p) => p.id));
+  expect(data.plans[0].prices).toEqual(Plans.PLANS[0].prices);
+  expect(data.bundles).toContainEqual({ credits: 2500, price: 899 });
+  expect(data.trial.days).toBeGreaterThan(0);
+  expect(typeof data.signupOpen).toBe("boolean");
+  expect(data.sent).toBe(false);
+  expect(data.err).toBeNull();
   const ar = await request(h.app.app).get("/");
-  expect(ar.status).toBe(200);
-  expect(ar.text).toContain('dir="rtl"');
-  expect(ar.text).toContain('content="index, follow"');
-  const en = await request(h.app.app).get("/?lang=en");
-  expect(en.text).toContain('dir="ltr"');
-  expect(visible(en.text).split(/\s{2,}|\n/).filter((s) => ARABIC.test(s))).toEqual([]);
-  expect(en.text).toContain("https://t.me/Wehdat_Hub_bot");
-  // Each card shows its cheapest period (Agency has no monthly price); the trial is described, not a plan card.
-  for (const p of Plans.PLANS) expect(en.text).toMatch(new RegExp(`data-plan="${p.id}"[\\s\\S]*?${Plans.priceFor(p, Plans.periodsOf(p)[0]).toLocaleString("en-US")} EGP`));
-  expect(en.text).not.toContain('data-plan-cta="trial"');
-  expect(en.text).not.toContain("on the Office plan");
-  expect(ar.text).not.toContain("على باقة المكتب");
-  expect(en.text).toContain("2500 for 899 EGP");
-  expect(en.text).toContain('id="try"');
+  expect(ar.text).toContain('id="bkForm"');
+  expect(dataOf(ar.text).lang).toBeNull();
+  // CSP: no inline <script> code, every script/stylesheet/font is a same-origin file that is served.
+  expect([...res.text.matchAll(/<script([^>]*)>/g)].filter((m) => !/\bsrc=|type="application\/json"/.test(m[1]))).toEqual([]);
+  expect(res.text).not.toMatch(/<style\b/);
+  expect(res.text).not.toMatch(/(?:src|href)="https?:\/\//);
+  expect(res.headers["content-security-policy"]).toContain("script-src 'self'");
+  const assets = [...res.text.matchAll(/(?:src|href)="(\/app\/static\/[^"]+)"/g)].map((m) => m[1]);
+  expect(assets.length).toBeGreaterThanOrEqual(4);
+  for (const a of assets) expect((await request(h.app.app).get(a)).status).toBe(200);
+  const css = await request(h.app.app).get(assets.find((a) => a.includes("site.css")));
+  expect(css.text).not.toMatch(/url\(\s*["']?https?:/);
+  expect((await request(h.app.app).get("/app/static/fonts/readex-500.woff2")).status).toBe(200);
+});
+
+test("the data block cannot be broken out of, and ?sent and ?err are echoed (known fields only)", async () => {
+  expect(dataOf((await request(h.app.app).get("/?sent=1&err=phone")).text)).toMatchObject({ sent: true, err: "phone" });
+  const bad = await request(h.app.app).get("/?err=%3C%2Fscript%3E");
+  expect(dataOf(bad.text).err).toBeNull();
 });
 
 test("app.css starts with the brand colours (brand.css is folded into it) and every page links it", async () => {
@@ -70,19 +82,33 @@ test("app.css starts with the brand colours (brand.css is folded into it) and ev
 test("a demo request is kept and listed for the owner; honeypot, cross-site and the rate limit keep nothing more", async () => {
   const ok = await post({ name: "Ahmed", agency: "Nile Homes", phone: "01012345678", team: "6" });
   expect(ok.status).toBe(303);
-  expect(ok.headers.location).toBe("/?lang=ar&sent=1#try");
-  expect((await request(h.app.app).get("/?sent=1")).text).toMatch(/وصلنا طلبك/);
-  expect(await h.query("SELECT name, agency_name, phone_e164, team_size, kind FROM demo_requests")).toEqual([
-    { name: "Ahmed", agency_name: "Nile Homes", phone_e164: "+201012345678", team_size: 6, kind: "demo" }
+  expect(ok.headers.location).toBe("/?lang=ar&sent=1#book");
+  expect((await post({ name: "Eva", agency: "", phone: "01012345679", team: "" }, {}, "?lang=en")).headers.location).toBe("/?lang=en&sent=1#book");
+  // the page posts team twice (hidden 1 + the count): the count wins; solo leaves agency empty
+  expect((await post("name=Sam&phone=01012345670&team=1&team=8")).status).toBe(303);
+  expect(await h.query("SELECT name, agency_name, phone_e164, team_size, kind FROM demo_requests ORDER BY id")).toEqual([
+    { name: "Ahmed", agency_name: "Nile Homes", phone_e164: "+201012345678", team_size: 6, kind: "demo" },
+    { name: "Eva", agency_name: null, phone_e164: "+201012345679", team_size: 1, kind: "demo" },
+    { name: "Sam", agency_name: null, phone_e164: "+201012345670", team_size: 8, kind: "demo" }
   ]);
-  expect((await post({ name: "", agency: "X", phone: "01012345678", team: "20" })).status).toBe(400);
-  expect((await post({ name: "X", agency: "X", phone: "12", team: "20" })).status).toBe(400);
-  expect((await post({ name: "X", agency: "", phone: "01012345678", team: "20" })).status).toBe(400);
-  expect((await post({ name: "X", agency: "X", phone: "01012345678", team: "" })).status).toBe(400);
-  expect((await post({ name: "Bot", agency: "X", phone: "01012345678", team: "20", website: "x" })).status).toBe(303);
+  const err = async (body, field) => {
+    const r = await post(body, {}, "?lang=en");
+    expect(r.status).toBe(303);
+    expect(r.headers.location).toBe(`/?lang=en&err=${field}#book`);
+  };
+  await err({ name: "", phone: "01012345678" }, "name");
+  await err({ name: "X", phone: "12" }, "phone");
+  await err({ name: "X", phone: "01012345678", team: "0" }, "team");
+  await err({ name: "X", phone: "01012345678", team: "5000" }, "team");
+  await err({ name: "X", phone: "01012345678", team: "abc" }, "team");
+  const bot = await post({ name: "Bot", agency: "X", phone: "01012345678", team: "20", website: "x" });
+  expect(bot.status).toBe(303);
+  expect(bot.headers.location).toBe("/?lang=ar&sent=1#book");
   expect((await post({ name: "X", agency: "X", phone: "01012345678", team: "20" }, { "Sec-Fetch-Site": "cross-site" })).status).toBe(403);
-  for (let i = 0; i < 4; i++) expect((await post({ name: `N${i}`, agency: "X", phone: "01012345678", team: "20" })).status).toBe(303);
-  expect((await post({ name: "Late", agency: "X", phone: "01012345678", team: "20" })).status).toBe(429);
+  expect((await h.query("SELECT count(*)::int AS n FROM demo_requests"))[0].n).toBe(3);
+  expect((await post({ name: "N4", agency: "Nile Homes", phone: "01012345678", team: "20" })).headers.location).toContain("sent=1");
+  expect((await post({ name: "N5", agency: "X", phone: "01012345678", team: "20" })).headers.location).toContain("sent=1");
+  expect((await post({ name: "Late", agency: "X", phone: "01012345678", team: "20" })).headers.location).toBe("/?lang=ar&err=rate#book");
   expect((await h.query("SELECT count(*)::int AS n FROM demo_requests"))[0].n).toBe(5);
 
   process.env.OWNER_BROKER_IDS = h.BROKERS.admin.id;
