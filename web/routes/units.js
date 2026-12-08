@@ -353,7 +353,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
         (k) => html`<li data-link-opens="${k.open_count}">${new Date(k.created_at).toISOString().slice(0, 10)} · ${k.channel}${k.recipient_phone ? html` · <bdi dir="ltr">${k.recipient_phone}</bdi>` : html` · ${L(lang, "من غير مستلم", "no recipient")}`} · ${L(lang, `اتفتح ${k.open_count} مرة`, `opened ${k.open_count} time(s)`)}${k.devices > 1 ? html` · ${L(lang, `من ${k.devices} أجهزة`, `from ${k.devices} devices`)}` : ""}${k.note ? html` · ${k.note}` : ""}</li>`
       )}</ul>`
     : ""}
-  <p class="muted">${L(lang, "الصفحة بتظهر للعميل الصور والمواصفات بس — مفيش بيانات داخلية. هيوصلك تنبيه لما يفتحها.", "The page shows clients the photos and facts only — nothing internal. You get an alert when it is opened.")}</p>
+  <p class="muted">${L(lang, "الصفحة بتظهر للعميل الصور والمواصفات بس — مفيش بيانات داخلية. هيوصلك تنبيه لما العميل يفتحها؛ فتحك إنت أو زمايلك وإنتو داخلين على الحساب مش بيتحسب.", "The page shows clients the photos and facts only — nothing internal. You get an alert when a client opens it; opens by you or your team while signed in are not counted.")}</p>
 </section>`;
   }
 
