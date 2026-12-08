@@ -35,7 +35,7 @@ function register(web, { pool, page }) {
     const { broker } = req.session;
     const en = broker.preferred_lang === "en";
     const sections = navFor(broker);
-    const support = Onboarding.supportUrl(broker, en ? "en" : "ar");
+    const support = Onboarding.supportUrl();
     const row = (href, ic, label, extra = "", cls = "") => html`<li${cls ? raw(` class="${cls}"`) : ""}><a class="listrow" href="${href}"${extra}>${icon(ic)}<span>${label}</span></a></li>`;
     return page(req, res, {
       title: en ? "More" : "المزيد",

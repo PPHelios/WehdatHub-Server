@@ -222,7 +222,7 @@ function register(web, { pool, page }) {
     const passkeyNotice = { on: ["✅ اتفتحت. ضيف Passkey على الجهاز ده.", "✅ On. Add a passkey on this device."], off: ["اتقفلت، والـ Passkeys اتمسحت.", "Off; your passkeys were removed."], removed: ["الـ Passkey اتمسحت.", "Passkey removed."] }[req.query.passkey];
     const avatarUrl = crm ? null : await Avatar.currentUrl(pool, broker);
     const owner = isAgencyOwner(broker) && !crm;
-    const support = supportUrl(broker, lang);
+    const support = supportUrl();
     const brandHtml = manager && agency ? brandSection(lang, agency, logoNotice ? html`<p class="notice" data-logo-notice="${req.query.logo}">${L(lang, ...logoNotice)}</p>` : "") : "";
     const agencyHtml = manager ? await agencySection({ pool, req, broker, lang, brandHtml }) : "";
     const planHtml = owner ? await planSection({ pool, broker, lang }) : "";

@@ -81,7 +81,7 @@ Secrets are set in the Render dashboard (`render.yaml` lists them with `sync: fa
 | `SEARCH_AI_FIRST_MIN_CONFIDENCE` | no | `3` | With AI-first on, the AI read is skipped when the quick reader already understood this many of: place, property type, budget (0-3). `4` never skips. Parsed AI reads are also cached 10 min per agency/role/query; counts (local/ai/cache) are logged every 100 parses. |
 | `SEARCH_AI_FIRST_DAILY_MAX` | no | `2000` | Most AI-first reads per day across all agencies; past it, searches use the quick reader first until the next day. |
 | `SEARCH_SHADOW_DAILY_MAX` | no | `300` | Most quiet AI reads per day (the POC budget). |
-| `SUPPORT_WHATSAPP` / `SUPPORT_TELEGRAM` | no | off | The owner's WhatsApp number (digits, with country code) and/or Telegram username. When set, every signed-in page footer shows "Talk to a person" (WhatsApp first, else Telegram). |
+| `SUPPORT_TELEGRAM` | no | off | The owner's Telegram username. When set, every signed-in page footer shows "Talk to a person" linking to `t.me/<username>`. |
 | `OWNER_BROKER_IDS` | no | empty | Broker ids (comma-separated UUIDs) of the product owner. Only they see the app tracking dashboard at `/app/owner` (weekly active agencies and brokers, units/leads/deals, AI cost per agency, errors). Everyone else gets a 404 there. |
 
 ## 2. Render

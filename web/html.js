@@ -119,7 +119,7 @@ function pageBar({ nav, lang, tab, path, crm = false }) {
 
 function footer(broker, lang) {
   const en = lang === "en";
-  const support = require("../services/onboarding").supportUrl(broker, lang);
+  const support = require("../services/onboarding").supportUrl();
   return html`<footer class="foot muted"><a href="/app/report">${en ? "Report a problem" : "بلّغ عن مشكلة"}</a>${support ? html` · <a href="${support}" target="_blank" rel="noopener" data-support>${en ? "Talk to a person" : "كلّم حد من فريقنا"}</a>` : ""}</footer>`;
 }
 

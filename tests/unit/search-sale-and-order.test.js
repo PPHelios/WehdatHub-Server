@@ -54,7 +54,7 @@ test("the Telegram Main button never picks a button inside a closed box", () => 
 });
 
 test("the reading shows furnishing and finishing", () => {
-  const f = { ...Q.emptyFilters(), property_types: ["apartment"], furnishing: "ac_only", finishing: ["fully_finished"] };
+  const f = { ...Q.emptyFilters(), property_types: ["apartment"], furnishing: "ac_kitchen", finishing: ["fully_finished"] };
   const ar = formatInterpretation({ filters: f }, "ar");
   expect(ar).toMatch(/تكييف/);
   expect(ar).toMatch(/تشطيب|كامل/);
