@@ -61,6 +61,7 @@ function register(api, { pool }) {
         if (err.code === "ACTION_ID_MISMATCH") return res.status(422).json({ error: "action_id_mismatch", actionId, correlationId });
         if (err.code === "REPLAY_FORBIDDEN") return res.status(403).json({ error: "replay_forbidden", actionId, correlationId });
         if (err.code === "ACTION_EXPIRED") return res.status(408).json({ error: "action_expired", actionId, correlationId });
+        if (err.code === "ACTION_RELEASED") return res.status(408).json({ error: "action_released", actionId, correlationId });
         if (err.code === "INVALID_SELECTION") return res.status(422).json({ error: "invalid_selection", actionId, correlationId });
         throw err;
       }

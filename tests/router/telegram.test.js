@@ -40,8 +40,12 @@ describe("webhook", () => {
     const app = require("../../server").createApp({ pool: h.pool });
     r = await request(app.app).post("/telegram/webhook").set("X-Telegram-Bot-Api-Secret-Token", "wrong-token-value!").send({ update_id: 1 });
     expect(r.status).toBe(401);
+    r = await request(app.app).post("/telegram/webhook").set("X-Telegram-Bot-Api-Secret-Token", "s3cret-token-valué").send({ update_id: 1 });
+    expect(r.status).toBe(401);
     r = await request(app.app).post("/telegram/webhook").set("X-Telegram-Bot-Api-Secret-Token", "s3cret-token-value").send({ update_id: 1 });
     expect(r.status).toBe(200);
+    const { rows } = await h.pool.query("SELECT msg_id FROM inbound_messages WHERE msg_id = 'telegram:update:1'");
+    expect(rows).toHaveLength(1);
   });
 });
 

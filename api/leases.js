@@ -9,8 +9,14 @@ const iso = (d) => d.toISOString().slice(0, 10);
 
 function register(api, { pool }) {
   api.get("/leases", async (req, res) => {
-    const items = await Leases.list(pool, req.session.broker, { soon: req.query.soon === "1", expired: req.query.expired === "1" });
-    res.json({ items: items.map((r) => ({ ...r, end: iso(r.end) })) });
+    const limit = 50;
+    const offset = Number(req.query.offset);
+    if (req.query.offset !== undefined && (!Number.isSafeInteger(offset) || offset < 0)) return res.status(400).json({ error: "invalid_offset" });
+    const page = req.query.offset === undefined ? undefined : { offset, limit: limit + 1 };
+    const items = await Leases.list(pool, req.session.broker, { soon: req.query.soon === "1", expired: req.query.expired === "1", page });
+    const nextOffset = page && items.length > limit ? offset + limit : null;
+    if (nextOffset !== null) items.pop();
+    res.json({ items: items.map((r) => ({ ...r, end: iso(r.end) })), ...(page && { nextOffset }) });
   });
   api.post("/units/:code/lease/done", async (req, res) => {
     const b = req.session.broker;

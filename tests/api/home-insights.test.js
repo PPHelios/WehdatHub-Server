@@ -113,6 +113,21 @@ test("bulk nudge says when the 100-lead cap may have left brokers out", async ()
   expect(out.body).toMatchObject({ nudged: 1, totalBrokers: 1, capped: true });
 });
 
+test("dashboard bounds reproduce the headline in the lead drilldown", async () => {
+  await h.seedBroker("manager");
+  const [included, excluded] = await addLeads(2, "Boundary");
+  const from = "2026-09-01T10:30:00Z";
+  const to = "2026-09-01T11:30:00Z";
+  await h.query("UPDATE leads SET created_at = $3 WHERE agency_id = $1 AND ref = $2", [h.AGENCY_A, Number(included.slice(2)), from]);
+  await h.query("UPDATE leads SET created_at = $3 WHERE agency_id = $1 AND ref = $2", [h.AGENCY_A, Number(excluded.slice(2)), to]);
+  const report = await call("manager", "get", "/dashboard?" + new URLSearchParams({ from, to }));
+  expect(report.status).toBe(200);
+  expect(report.body).toMatchObject({ leads: 1, window: { from: new Date(from).toISOString(), to: new Date(to).toISOString() } });
+  const list = await call("manager", "get", "/leads?" + new URLSearchParams(report.body.window));
+  expect(list.body.total).toBe(report.body.leads);
+  expect(list.body.items.map((lead) => lead.ref)).toEqual([included]);
+});
+
 test("Home's unassigned card points at the oldest unassigned lead", async () => {
   await h.seedBroker("manager");
   const [older, newer] = await addLeads(2, "Oldest");

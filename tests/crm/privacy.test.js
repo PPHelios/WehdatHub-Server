@@ -134,7 +134,7 @@ test("retention: 18 months without activity erases (deal kept); 30 days before, 
   expect((await Privacy.retentionSweep(h.pool, { now: new Date(now.getTime() + 3600 * 1000) })).warned).toBe(0);
 });
 
-test("the payload purge clears handled rows after 7 days, spares recent and pending rows; bootRecovery still replays", async () => {
+test("the payload purge clears every expired status and preserves recent recovery payloads", async () => {
   const add = (id, status, ago) =>
     h.query(`INSERT INTO inbound_messages (msg_id, phone_key, payload, status, received_at) VALUES ($1, $2, $3, $4, NOW() - $5::interval)`, [
       id,
@@ -145,12 +145,19 @@ test("the payload purge clears handled rows after 7 days, spares recent and pend
     ]);
   await add("old-done", "completed", "8 days");
   await add("old-failed", "failed", "9 days");
+  await add("old-batched", "batched", "8 days");
+  await add("old-ignored", "ignored", "8 days");
+  await add("old-telegram", "telegram_processing", "8 days");
   await add("recent-done", "completed", "2 days");
   await add("pending", "new", "1 minute");
-  expect((await Privacy.purgeInboundPayloads(h.pool)).purged).toBe(2);
+  expect((await Privacy.purgeInboundPayloads(h.pool)).purged).toBe(5);
+  expect((await Privacy.purgeInboundPayloads(h.pool)).purged).toBe(0);
   const rows = Object.fromEntries((await h.query("SELECT msg_id, payload FROM inbound_messages")).map((r) => [r.msg_id, r.payload]));
   expect(rows["old-done"]).toEqual({ purged: true });
   expect(rows["old-failed"]).toEqual({ purged: true });
+  expect(rows["old-batched"]).toEqual({ purged: true });
+  expect(rows["old-ignored"]).toEqual({ purged: true });
+  expect(rows["old-telegram"]).toEqual({ purged: true });
   expect(rows["recent-done"].text.body).toBe("مساعدة");
   expect(rows.pending.text.body).toBe("مساعدة");
   await h.app.bootRecovery();

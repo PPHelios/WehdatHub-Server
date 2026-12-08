@@ -276,7 +276,8 @@ async function agencyDashboard(pool, manager, { days = 30, from = null, to = nul
             coalesce(sum(d.price) FILTER (WHERE ${DealCounted.countedIn("d", "$2", "$3")}), 0)::bigint AS value,
             -- expected: signed resale/rent not yet collected (not counted until fully paid)
             coalesce(sum(d.commission_total - d.external_share) FILTER (WHERE d.status = 'signed' AND NOT d.finance_draft AND d.market IS DISTINCT FROM 'primary' AND d.signed_at >= $2 AND d.signed_at < $3), 0)::bigint AS expected
-       FROM deals d WHERE d.agency_id = $1${scope("d.closing_broker_id", ds)}`,
+       FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
+       WHERE ${Vis.leads("l")} AND d.agency_id = $1${scope("d.closing_broker_id", ds)}`,
     ds
   );
   const brokers = (await brokerActivity(pool, agencyId, { since, until })).filter((b) => !ids || ids.includes(b.id));
@@ -362,6 +363,7 @@ async function agencyDashboard(pool, manager, { days = 30, from = null, to = nul
     disciplineSummary,
     coldCalls,
     days: period,
+    window: { from: since.toISOString(), to: until.toISOString() },
     weekly,
     weeklyRanges,
     unassignedScope: "agency",

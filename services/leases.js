@@ -132,14 +132,20 @@ async function remindDue(db, { now = new Date() } = {}) {
   let sent = 0;
   for (const z of rows) {
     for (const r of Lz.dueReminders(z, today)) {
-      // Claim first, so two instances never send twice.
-      const claim = await db.query("UPDATE leases SET reminded = array_append(reminded, $2) WHERE id = $1 AND NOT ($2 = ANY(reminded)) RETURNING id", [z.id, r.key]);
-      if (!claim.rows[0]) continue;
-      for (const broker of await recipients(db, z)) {
-        const t = reminderText(z, r, broker.preferred_lang === "en" ? "en" : "ar");
-        await Notifications.notifyBroker(db, broker, { kind: "follow_up", dedupeKey: `lease:${z.id}:${r.key}`, title: t.title, body: t.body, url: `/app/units/${encodeURIComponent(z.code)}#lease`, now, urgent: r.kind === "end" });
-        sent++;
-      }
+      sent += await Notifications.withOutbox(db, now, async (client, tell) => {
+        // Claim first, so two instances never send twice.
+        const claim = await client.query("UPDATE leases SET reminded = array_append(reminded, $2) WHERE id = $1 AND NOT ($2 = ANY(reminded)) RETURNING id", [z.id, r.key]);
+        if (!claim.rows[0]) return 0;
+        const to = await recipients(client, z);
+        for (const broker of to) {
+          const t = reminderText(z, r, broker.preferred_lang === "en" ? "en" : "ar");
+          await tell(broker, { kind: "follow_up", dedupeKey: `lease:${z.id}:${r.key}`, title: t.title, body: t.body, url: `/app/units/${encodeURIComponent(z.code)}#lease`, urgent: r.kind === "end" });
+        }
+        return to.length;
+      }).catch((err) => {
+        console.warn("Lease reminder not written:", err.message);
+        return 0;
+      });
     }
   }
   return { sent };
@@ -167,22 +173,29 @@ async function done(db, actor, listing, kind) {
  * The leases this person tracks, soonest end first: the broker's own, a team lead's team, all for managers.
  * [{ code, tenant_name, tenant_ref, broker_name, rent, end, daysLeft, done, doneKind }]; `soon` keeps only the ones ending within 90 days and not handled.
  */
-async function list(db, actor, { soon = false, expired = false, now = new Date() } = {}) {
+async function list(db, actor, { soon = false, expired = false, now = new Date(), page } = {}) {
   const mgr = isManager(actor);
+  const day = cairoDay(now);
+  const params = mgr ? [actor.agency_id] : [actor.agency_id, actor.id];
+  const endDate = "(z.start_date + z.months * interval '1 month')::date";
+  const dayParam = soon || expired ? `$${params.push(day)}::date` : null;
+  const dateFilter = expired ? `${endDate} < ${dayParam}` : `${endDate} BETWEEN ${dayParam} AND ${dayParam} + 90`;
+  const paging = page ? `LIMIT $${params.push(page.limit)} OFFSET $${params.push(page.offset)}` : "";
   const { rows } = await db.query(
-    `SELECT z.*, l.code, b.name AS broker_name, ld.ref AS tenant_ref FROM leases z JOIN listings l ON l.id = z.listing_id
+    `SELECT z.start_date, z.months, z.tenant_name, z.rent, z.done_at, z.done_kind, l.code, b.name AS broker_name, ld.ref AS tenant_ref
+       FROM leases z JOIN listings l ON l.id = z.listing_id
        LEFT JOIN brokers b ON b.id = z.broker_id LEFT JOIN leads ld ON ld.id = z.tenant_lead_id
-      WHERE ${Vis.units("l")} AND z.agency_id = $1 ${mgr ? "" : "AND (z.broker_id = $2 OR b.team_lead_id = $2)"}`,
-    mgr ? [actor.agency_id] : [actor.agency_id, actor.id]
+      WHERE ${Vis.units("l")} AND z.agency_id = $1 ${mgr ? "" : "AND (z.broker_id = $2 OR b.team_lead_id = $2)"}
+        ${dayParam ? `AND z.done_at IS NULL AND ${dateFilter}` : ""}
+      ORDER BY ${endDate}, l.id ${paging}`,
+    params
   );
-  const today = Date.parse(`${cairoDay(now)}T00:00:00Z`);
+  const today = Date.parse(`${day}T00:00:00Z`);
   const out = rows
     .map((r) => {
       const end = Lz.endDate(r);
       return { code: r.code, tenant_name: r.tenant_name, tenant_ref: r.tenant_ref ? Card.refLabel(r.tenant_ref) : null, broker_name: r.broker_name, rent: r.rent === null ? null : Number(r.rent), end, daysLeft: Math.round((end.getTime() - today) / 86400000), done: !!r.done_at, doneKind: r.done_kind || null };
-    })
-    .filter((r) => expired ? !r.done && r.daysLeft < 0 : !soon || (!r.done && r.daysLeft >= 0 && r.daysLeft <= 90))
-    .sort((a, b) => a.end - b.end);
+    });
   return out;
 }
 

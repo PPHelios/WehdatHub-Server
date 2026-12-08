@@ -92,6 +92,9 @@ async function begin(pool, actor, { actionId, channel = "text", requestHash, cor
     if (row.billing_status === "reserved" && new Date(row.expires_at) > now) {
       return { status: "reserved", row };
     }
+    if (row.billing_status === "released" && channel === "text" && selection == null) {
+      throw errWithCode("ACTION_RELEASED", "Action reservation was released without a charge");
+    }
     throw errWithCode("ACTION_EXPIRED", "Action reservation expired or released");
   }
 

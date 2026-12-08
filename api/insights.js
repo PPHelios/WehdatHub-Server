@@ -12,7 +12,8 @@ function register(api, { pool }) {
     const teamLeadId = String(req.query.team || "") || null;
     const from = String(req.query.from || "") || null;
     const to = String(req.query.to || "") || null;
-    const d = await Dash.agencyDashboard(pool, req.session.broker, { days: req.query.days, from, to, brokerId, teamLeadId });
+    const now = new Date();
+    const d = await Dash.agencyDashboard(pool, req.session.broker, { days: req.query.days, from, to, brokerId, teamLeadId, now });
     if (!d) return res.status(403).json({ error: "forbidden" });
     if (d.error) return res.status(422).json({ error: d.error });
     if (req.query.strictScope === "1" &&
@@ -20,7 +21,6 @@ function register(api, { pool }) {
       return res.status(422).json({ error: "invalid_scope" });
     }
     if (brokerId || teamLeadId || d.mode === "solo") return res.json(d);
-    const now = new Date();
     const range = Dash.periodInterval({ days: req.query.days, from, to, now });
     if (range.error) return res.status(422).json({ error: range.error });
     const { leadStages, advisoryTarget, closingSeries, developerPerformance, cashActivity, bookedCommission, coldOutputs } = require("../services/homePerformance");

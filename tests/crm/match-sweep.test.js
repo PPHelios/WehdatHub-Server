@@ -65,6 +65,17 @@ test("units from the web form (createListing, as the draft and the imports use),
   expect(await alerts()).toHaveLength(2);
 });
 
+test("a backlog of units with the same timestamp advances beyond the batch limit", async () => {
+  const now = new Date();
+  await h.query(`INSERT INTO listings (agency_id, broker_id, code, title, listing_type, property_type, status, updated_at)
+    SELECT $1, $2, 'BATCH-' || n, 'Unit', 'sale', 'apartment', 'active', $3 FROM generate_series(1, 2001) n`,
+    [h.AGENCY_A, h.BROKERS.broker.id, now.toISOString()]);
+  expect((await run({ now })).units).toBe(2000);
+  expect(wm.cursor).toBeDefined();
+  expect((await run({ now: new Date(now.getTime() + 300000) })).units).toBe(1);
+  expect(wm).toEqual({ at: now.toISOString() });
+});
+
 test("a sold unit never alerts; a won or lost lead's request is quiet", async () => {
   await h.insertListing({ code: "SOLD", compound: "Hyde Park", status: "sold" });
   const l = await lead();

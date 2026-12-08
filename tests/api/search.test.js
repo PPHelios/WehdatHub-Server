@@ -36,6 +36,21 @@ test("a plain request returns a well-formed answer and never an error page", asy
   expect(Array.isArray(r.body.items)).toBe(true);
 });
 
+test("a saved search keeps the resolved area when reopened", async () => {
+  const area = "a0000000-0000-0000-0000-0000000000c1";
+  await h.insertListing({ code: "IN-AREA", property_type: "apartment" });
+  await h.insertListing({ code: "OUT-AREA", property_type: "apartment" });
+  await h.query("UPDATE listings SET area_id = $1 WHERE agency_id = $2 AND code = 'IN-AREA'", [area, h.AGENCY_A]);
+  const SearchLink = require("../../domain/searchLink");
+  const f = SearchLink.encodeFilters({ property_types: ["apartment"], area_scope: { areas: [area, "invalid"] } });
+  const api = request(h.app.app);
+  const authorization = `Bearer ${await token("broker")}`;
+  const saved = await api.post("/api/v1/saved-searches").set("Authorization", authorization).send({ f, name: "New Cairo apartments" });
+  const opened = await api.get(`/api/v1/saved-searches/${saved.body.id}`).set("Authorization", authorization);
+  expect(opened.status).toBe(200);
+  expect(opened.body.items.map((item) => item.code)).toEqual(["IN-AREA"]);
+});
+
 test("drop=1 never answers with an ask", async () => {
   const r = await get("broker", { q: "شقة في الخيالستان بميزة غريبة", drop: "1" });
   expect(r.status).toBe(200);
@@ -116,6 +131,9 @@ test("filter-token f continuation paginates without re-parsing text and preserve
     expect(page2.status).toBe(200);
     expect(page2.body.items).toHaveLength(3);
     expect(page2.body.items.every((x) => x.code.startsWith("RS-"))).toBe(true);
+    expect(new Set([...page1.body.items, ...page2.body.items].map((x) => x.code)).size).toBe(23);
+    const end = await get("broker", { q: "apartment in Hyde Park", f: page1.body.f, market: "resale", offset: "23" });
+    expect(end.body).toMatchObject({ status: "none", total: 23, counts: page2.body.counts, items: [] });
   } finally {
     aiSpy.mockRestore();
   }

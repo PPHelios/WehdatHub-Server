@@ -437,7 +437,7 @@ function buildSearchQuery(agencyId, parsedOrFilters, { limit = SNAPSHOT_MAX, off
  * "search without it" choice) the search is repeated without those words and `ignoredTerms` says which were left out.
  * @returns {Promise<{ rows, ids, total, relaxed, dbMs, ask }>} rows = first page, ids = snapshot for "more"
  */
-async function runSearch(pool, agencyId, parsed, { pageSize = PAGE_SIZE, ask = false, status = "active" } = {}) {
+async function runSearch(pool, agencyId, parsed, { pageSize = PAGE_SIZE, offset = 0, ask = false, status = "active" } = {}) {
   const t0 = Date.now();
   let relaxed = false;
   // A word that is an approved compound name (lib/placeNames.js) searches in both its languages.
@@ -506,7 +506,7 @@ async function runSearch(pool, agencyId, parsed, { pageSize = PAGE_SIZE, ask = f
   }
   const total = rows.length ? Number(rows[0].total_count) : 0;
   const rateMissing = await Fx.missingRates(pool, agencyId, fx);
-  return { rows: rows.slice(0, pageSize), ids: rows.map((r) => r.id), total, relaxed, ignoredTerms, rateMissing, fx, dbMs: Date.now() - t0, ask: null };
+  return { rows: rows.slice(offset, offset + pageSize), ids: rows.map((r) => r.id), total, relaxed, ignoredTerms, rateMissing, fx, dbMs: Date.now() - t0, ask: null };
 }
 
 /**
@@ -541,7 +541,7 @@ async function countByStatus(pool, agencyId, parsed, status, fx) {
  * The whole search for one request: parse → intent guard → run.
  * @returns {Promise<{ status: "results"|"none"|"small_talk"|"listing", parsed, source, rows, ids, total, relaxed, timings }>}
  */
-async function search({ pool, AI, agencyId, text, ctx = {}, pageSize = PAGE_SIZE, forceAi = false, aiAllowed = true, allowDrop = false, status = "active", market = null, sort = null, parsedOverride = null, neverCharge = false }) {
+async function search({ pool, AI, agencyId, text, ctx = {}, pageSize = PAGE_SIZE, offset = 0, forceAi = false, aiAllowed = true, allowDrop = false, status = "active", market = null, sort = null, parsedOverride = null, neverCharge = false }) {
   const parse = parsedOverride
     ? { parsed: parsedOverride, source: "parser", modelUsed: "filter_token", usage: {}, ms: 0, local: parsedOverride, ai: null, reasons: [], disagree: [] }
     : await parseRequest(AI, { text, ctx, forceAi, aiAllowed, neverCharge });
@@ -560,11 +560,11 @@ async function search({ pool, AI, agencyId, text, ctx = {}, pageSize = PAGE_SIZE
   // A budget with no unit ("budget 50") is never guessed: ask which unit was meant, and show how many units fit without the budget.
   const budgetUnit = (parse.parsed?.meta?.ambiguous || []).some((a) => a.kind === "budget");
   if (budgetUnit && intent !== "listing" && !allowDrop) {
-    const without = await runSearch(pool, agencyId, parse.parsed, { pageSize, ask: false, status });
+    const without = await runSearch(pool, agencyId, parse.parsed, { pageSize, offset, ask: false, status });
     return { ...base, rows: [], ids: [], total: 0, relaxed: false, status: "ask", ask: { terms: [], numbers: [], withoutTotal: without.total }, timings: { parseMs: parse.ms, dbMs: without.dbMs } };
   }
   if (intent !== "search") return { ...base, status: intent, rows: [], ids: [], total: 0, relaxed: false, timings: { parseMs: parse.ms, dbMs: 0 } };
-  const res = await runSearch(pool, agencyId, parse.parsed, { pageSize, ask: !allowDrop, status });
+  const res = await runSearch(pool, agencyId, parse.parsed, { pageSize, offset, ask: !allowDrop, status });
   // The AI could not answer and the quick reader left a number it could not place ("بادجت 70000"): ask, never search without it.
   const numbers = parse.source === "fallback" && !allowDrop ? parse.local?.meta?.leftover_numbers || [] : [];
   if (numbers.length) res.ask = { terms: res.ask?.terms || [], numbers, aiDown: true, withoutTotal: res.ask ? res.ask.withoutTotal : res.total };

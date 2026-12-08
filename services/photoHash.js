@@ -11,6 +11,7 @@ const Billing = require("./billing");
 
 const MAX_DISTANCE = 6;
 const BACKFILL_BATCH = 40;
+const BACKFILL_CONCURRENCY = 4;
 
 /** The photo's dHash as a 64-character bit string (what a bit(64) column takes), or null when it can't be read. */
 async function hashImage(buffer) {
@@ -71,12 +72,16 @@ async function backfill(pool, { limit = BACKFILL_BATCH } = {}) {
     [cursor, limit]
   );
   let hashed = 0;
-  for (const r of rows) {
-    const img = await Supabase.downloadListingImage(r.url);
-    const hash = img ? await hashImage(img.buffer) : null;
-    if (hash) {
-      await pool.query("UPDATE listing_images SET phash = $2::bit(64) WHERE id = $1", [r.id, hash]);
-      hashed++;
+  for (let start = 0; start < rows.length; start += BACKFILL_CONCURRENCY) {
+    const batch = rows.slice(start, start + BACKFILL_CONCURRENCY);
+    const hashes = await Promise.all(batch.map(async (r) => {
+      const img = await Supabase.downloadListingImage(r.url);
+      return img ? hashImage(img.buffer) : null;
+    }));
+    for (const [i, r] of batch.entries()) {
+      if (!hashes[i]) continue;
+      const { rowCount } = await pool.query("UPDATE listing_images SET phash = $2::bit(64) WHERE id = $1 AND url = $3 AND phash IS NULL", [r.id, hashes[i], r.url]);
+      hashed += rowCount;
     }
   }
   // A full batch means more may follow; a short one wraps the cursor so photos added since are reached too.

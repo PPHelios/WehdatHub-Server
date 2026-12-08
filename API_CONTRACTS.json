@@ -1362,6 +1362,8 @@
       "messageFor": ["rows", "lang"],
       "deliverRows": ["pool", "broker", "rows", "params"],
       "notifyBroker": ["pool", "broker", "opts"],
+      "withOutbox": ["pool", "now", "work"],
+      "isolated": ["client", "work"],
       "deliverDue": ["pool", "params"],
       "deliverJob": [],
       "managersOf": ["pool", "agencyId"],

@@ -7,12 +7,13 @@ const F = require("../lib/financials");
 
 const FREQ = { monthly: ["شهري", "monthly"], quarterly: ["ربع سنوي", "quarterly"], semi_annual: ["نص سنوي", "semi-annual"], annual: ["سنوي", "annual"] };
 const { L } = require("../lib/copy");
+const { CURRENCIES } = require("./fx");
 const known = (v) => v !== null && v !== undefined && v !== "" && !Number.isNaN(Number(v));
 
 /** The plan with the unit's own maintenance and delivery (the same merge as the Excel export). */
-function withTerms(plan, listing) {
+function withTerms(plan, listing, start) {
   const m = F.maintenanceTerms(plan, listing);
-  return { ...plan, maintenance_pct: m.pct, maintenance_due: m.due, delivery_after_months: plan.delivery_after_months ?? F.planDeliveryMonths(listing) };
+  return { ...plan, maintenance_pct: m.pct, maintenance_due: m.due, maintenance_splits: m.splits, delivery_after_months: plan.delivery_after_months ?? F.planDeliveryMonths(listing, start) };
 }
 
 /** The sale price the plans run on (0 when none). */
@@ -29,6 +30,7 @@ function clientPlans(listing, lang = "ar") {
     const frequency = F.normalizeFrequency(merged);
     return {
       index,
+      currency: CURRENCIES.includes(listing.details?.currency) ? listing.details.currency : "EGP",
       name: String(p.name || (Number(s.years) ? `${s.down_payment_pct}% / ${s.years}y` : L(lang, "كاش", "Cash"))).slice(0, 80),
       down_payment_pct: s.down_payment_pct,
       years: s.years,
@@ -55,7 +57,7 @@ function schedule(listing, index, { lang = "ar", start = new Date() } = {}) {
   const plan = plans[index];
   if (!plan) return null;
   const raw = (listing.payment_terms?.plans || []).filter((p) => known(p.down_payment_pct) || known(p.years))[index];
-  const out = F.generateDetailedSchedule(basePrice(listing), withTerms(raw, listing), start);
+  const out = F.generateDetailedSchedule(basePrice(listing), withTerms(raw, listing, start), start);
   const rows = out.rows.map((r) => ({
     n: r.period,
     date: r.due_date,
@@ -64,6 +66,8 @@ function schedule(listing, index, { lang = "ar", start = new Date() } = {}) {
         ? L(lang, "المقدم", "Down payment")
         : r.type === "cash_payment"
           ? L(lang, "الدفع كاش", "Cash payment")
+          : r.type === "maintenance"
+            ? L(lang, "الصيانة", "Maintenance")
           : `${L(lang, "قسط", "Installment")} ${r.period}${r.type === "milestone_installment" ? L(lang, " + دفعة", " + milestone") : ""}`,
     amount: r.amount,
     maintenance: r.maintenance_amount || 0,

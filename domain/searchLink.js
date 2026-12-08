@@ -18,6 +18,7 @@ const isEmpty = (v) => v === null || v === undefined || v === "" || (Array.isArr
 const strList = (v, max = 12, len = 60) =>
   (Array.isArray(v) ? v : []).filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, len)).slice(0, max);
 const finite = (v) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
+const scopeIds = (v) => (Array.isArray(v) ? v : []).filter((id) => typeof id === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)).slice(0, 20);
 
 /** Untrusted object → canonical filters: unknown keys dropped, every value type-checked. */
 function sanitizeFilters(input) {
@@ -35,6 +36,9 @@ function sanitizeFilters(input) {
     .map((p) => ({ kind: p.kind, key: p.key }))
     .slice(0, 8);
   out.place_terms = strList(f.place_terms, 6);
+  const areas = scopeIds(f.area_scope?.areas);
+  const subzones = scopeIds(f.area_scope?.subzones);
+  if (areas.length || subzones.length) out.area_scope = { areas, subzones };
   out.features = strList(f.features, 40).filter((k) => Features.featureLabel(k, "en"));
   out.feature_terms = strList(f.feature_terms, 6);
   out.finishing = strList(f.finishing).filter((k) => FINISHING.includes(k));

@@ -35,7 +35,7 @@ const INTEREST_IP = { limit: 5, windowSec: 3600 };
 const INTEREST_LINK = { limit: 20, windowSec: 24 * 3600 };
 const PDF_IP = { limit: 20, windowSec: 3600 };
 const num = (n) => Math.round(Number(n) || 0).toLocaleString("en-US");
-const money = (n, lang) => `${num(n)} ${L(lang, "ج.م", "EGP")}`;
+const money = (n, lang, currency = "EGP") => `${num(n)} ${currency === "EGP" ? L(lang, "ج.م", "EGP") : currency}`;
 
 const INTEREST_ERRORS = {
   name: ["اكتب اسمك.", "Enter your name."],
@@ -120,17 +120,17 @@ function plansSection(u, { base, plan = null, schedule = null }) {
   ${u.plans.map((p) => html`<div class="card${plan === p.index ? " notice" : ""}" data-plan="${p.index}">
     <h3>${p.name}</h3>
     <ul>
-      <li>${L(lang, "المقدم", "Down payment")} ${p.down_payment_pct}%: <strong>${money(p.summary.down_payment, lang)}</strong></li>
-      ${p.summary.installments ? html`<li>${p.summary.installments} ${L(lang, "قسط", "installments")} ${p.frequency_label}: <strong>${money(p.summary.installment, lang)}</strong></li>` : ""}
-      ${p.summary.milestones.map((m) => html`<li>${L(lang, "دفعة", "Milestone")} ${m.pct}% ${L(lang, `بعد ${m.months} شهر`, `after ${m.months} months`)}: ${money(m.amount, lang)}</li>`)}
+      <li>${L(lang, "المقدم", "Down payment")} ${p.down_payment_pct}%: <strong>${money(p.summary.down_payment, lang, p.currency)}</strong></li>
+      ${p.summary.installments ? html`<li>${p.summary.installments} ${L(lang, "قسط", "installments")} ${p.frequency_label}: <strong>${money(p.summary.installment, lang, p.currency)}</strong></li>` : ""}
+      ${p.summary.milestones.map((m) => html`<li>${L(lang, "دفعة", "Milestone")} ${m.pct}% ${L(lang, `بعد ${m.months} شهر`, `after ${m.months} months`)}: ${money(m.amount, lang, p.currency)}</li>`)}
       ${p.discount_pct ? html`<li>${L(lang, "خصم", "Discount")} ${p.discount_pct}%</li>` : ""}
-      ${p.summary.maintenance ? html`<li>${L(lang, "الصيانة", "Maintenance")} ${p.summary.maintenance_pct}%: ${money(p.summary.maintenance, lang)}</li>` : ""}
-      ${p.fees.map((f) => html`<li>${f.label}: ${money(f.amount, lang)}</li>`)}
+      ${p.summary.maintenance ? html`<li>${L(lang, "الصيانة", "Maintenance")} ${p.summary.maintenance_pct}%: ${money(p.summary.maintenance, lang, p.currency)}</li>` : ""}
+      ${p.fees.map((f) => html`<li>${f.label}: ${money(f.amount, lang)} · ${L(lang, "الميعاد غير محدد", "Due date unspecified")}</li>`)}
     </ul>
     <p class="row"><a class="btn secondary" href="${base}&plan=${p.index}#plans">🧮 ${L(lang, "جدول الدفع", "Payment schedule")}</a> <a class="btn secondary" href="${base.replace("?", "/schedule.pdf?")}&plan=${p.index}" data-schedule-pdf="${p.index}">📄 PDF</a></p>
   </div>`)}
   ${schedule ? html`<div class="scroll" data-schedule="${plan}"><table><thead><tr><th>#</th><th>${L(lang, "الميعاد", "Due")}</th><th>${L(lang, "البند", "Item")}</th><th>${L(lang, "المبلغ", "Amount")}</th>${schedule.totals.maintenance_scheduled ? html`<th>${L(lang, "الصيانة", "Maintenance")}</th>` : ""}</tr></thead>
-    <tbody>${schedule.rows.map((r) => html`<tr><td>${r.n}</td><td dir="ltr">${r.date}</td><td>${r.label}</td><td>${money(r.amount, lang)}</td>${schedule.totals.maintenance_scheduled ? html`<td>${r.maintenance ? money(r.maintenance, lang) : "—"}</td>` : ""}</tr>`)}</tbody></table></div>
+    <tbody>${schedule.rows.map((r) => html`<tr><td>${r.n}</td><td dir="ltr">${r.date}</td><td>${r.label}</td><td>${money(r.amount, lang, schedule.plan.currency)}</td>${schedule.totals.maintenance_scheduled ? html`<td>${r.maintenance ? money(r.maintenance, lang, schedule.plan.currency) : "—"}</td>` : ""}</tr>`)}</tbody></table></div>
     <p class="muted">${L(lang, "جدول استرشادي محسوب من النهارده، مش عقد. الأسعار والخطط ممكن تتغير.", "An indicative schedule counted from today, not a contract. Prices and plans may change.")}</p>` : ""}
 </section>`;
 }
@@ -199,10 +199,10 @@ function compareBody(units, { agency, contact, lang, otherLangUrl }) {
     <thead><tr><th></th>${units.map((u) => html`<th scope="col" data-compare-unit="${u.code}">${u.images[0] ? html`<img src="${u.images[0]}" alt="" loading="lazy" class="thumb"><br>` : ""}${u.headline}<br><span class="muted" dir="ltr">${u.code}</span></th>`)}</tr></thead>
     <tbody>
       ${row(L(lang, "السعر", "Price"), (u) => html`<strong>${u.price || "—"}</strong>`)}
-      ${row(L(lang, "سعر المتر", "Per m²"), (u) => (u.per_m2 ? money(u.per_m2, lang) : "—"))}
+      ${row(L(lang, "سعر المتر", "Per m²"), (u) => (u.per_m2 ? money(u.per_m2, lang, u.currency) : "—"))}
       ${row(L(lang, "المواصفات", "Details"), (u) => html`<ul class="facts">${u.facts.map((f) => formatFactItem(f, lang))}</ul>`)}
       ${row(L(lang, "المشروع والتسليم", "Project and delivery"), (u) => (u.project ? `${u.project.name || ""}${u.project.delivery ? ` · ${u.project.delivery}` : ""}` : "—"))}
-      ${row(L(lang, "أول خطة دفع", "First payment plan"), (u) => (plan(u) ? html`${plan(u).name}<br>${L(lang, "مقدم", "Down")} ${money(plan(u).summary.down_payment, lang)}${plan(u).summary.installments ? html`<br>${plan(u).summary.installments} × ${money(plan(u).summary.installment, lang)}` : ""}` : "—"))}
+      ${row(L(lang, "أول خطة دفع", "First payment plan"), (u) => (plan(u) ? html`${plan(u).name}<br>${L(lang, "مقدم", "Down")} ${money(plan(u).summary.down_payment, lang, plan(u).currency)}${plan(u).summary.installments ? html`<br>${plan(u).summary.installments} × ${money(plan(u).summary.installment, lang, plan(u).currency)}` : ""}` : "—"))}
       ${row(L(lang, "مميزات", "Features"), (u) => (u.features.length ? u.features.join("، ") : "—"))}
     </tbody>
   </table></div>
@@ -342,7 +342,8 @@ function mountPublic(app, { pool, assets }) {
       const { rows: images } = await pool.query("SELECT url FROM listing_images WHERE listing_id = $1 AND agency_id = $2 AND (role IS NULL OR role NOT IN ('document', 'unrelated', 'layout')) ORDER BY position LIMIT 1", [listing.id, listing.agency_id]);
       const u = PublicUnit.toPublicUnit(listing, { agency: resolved.agency, broker, images: images.map((i) => ({ ...i, url: photoUrl(i.url) })), lang, ...(await projectOf(listing)) });
       const perM2 = listing.listing_type !== "rent" && Number(listing.area_value) > 0 && Number(listing.price_value) > 0 ? Math.round(Number(listing.price_value) / Number(listing.area_value)) : null;
-      units.push({ ...u, per_m2: perM2 });
+      const currency = ["USD", "EUR"].includes(listing.details?.currency) ? listing.details.currency : "EGP";
+      units.push({ ...u, per_m2: perM2, currency });
     }
     const contact = PublicUnit.contactOf(broker);
     const self = `/${resolved.agency.slug}/compare/${encodeURIComponent(req.params.token)}`;

@@ -75,9 +75,21 @@ describe("plans, schedule and PDF", () => {
 
   test("clientPlans keeps only the client's terms", () => {
     const [p] = ClientPlans.clientPlans({ listing_type: "sale", price_value: 10000000, payment_terms: PLANS }, "en");
-    expect(Object.keys(p).sort()).toEqual(["discount_pct", "down_payment_pct", "fees", "frequency", "frequency_label", "index", "name", "summary", "years"]);
+    expect(Object.keys(p).sort()).toEqual(["currency", "discount_pct", "down_payment_pct", "fees", "frequency", "frequency_label", "index", "name", "summary", "years"]);
     expect(JSON.stringify(p)).not.toMatch(/SENTINEL|project:x/);
     expect(ClientPlans.clientPlans({ listing_type: "rent", price_value: 30000, payment_terms: PLANS })).toEqual([]);
+  });
+
+  test("USD plan totals and EGP extra fees retain their currencies in the page and PDF", async () => {
+    const { path, listing } = await seed();
+    await h.query("UPDATE listings SET details = details || '{\"currency\":\"USD\"}'::jsonb WHERE id = $1", [listing.id]);
+    const page = await open(`${path}&lang=en&plan=0`);
+    expect(page.text).toContain("1,000,000 USD");
+    expect(page.text).toContain("150,000 EGP");
+    const schedule = ClientPlans.schedule({ ...listing, details: { currency: "USD" }, payment_terms: PLANS }, 0, { lang: "en" });
+    const content = JSON.stringify(require("../../lib/schedulePdf").pages({ lang: "en", schedule, agency: {}, unit: { code: "BD-1", headline: "Test" }, today: "2026-12-08" }));
+    expect(content).toContain("10,000,000 USD");
+    expect(content).toContain("150,000 EGP");
   });
 });
 
@@ -108,7 +120,7 @@ describe("agency logo", () => {
 describe("compare up to 3", () => {
   test("a broker sends one link for 2 units; the client sees them side by side; opens alert the broker", async () => {
     await seed();
-    await h.insertListing({ code: "HP-2", price_value: 8000000, area_value: 100, details: { notes: "SENTINEL_NOTES_2" } });
+    await h.insertListing({ code: "HP-2", price_value: 8000000, area_value: 100, details: { notes: "SENTINEL_NOTES_2", currency: "EUR" } });
     const { agent, csrf } = await signIn(h, "broker");
     expect((await agent.get("/app/units/BD-1")).text).toMatch(/data-compare-start/);
     const one = await agent.post("/app/compare").type("form").send({ _csrf: csrf, code: ["BD-1"] });
@@ -124,7 +136,7 @@ describe("compare up to 3", () => {
     expect(page.status).toBe(200);
     expect(page.text).toMatch(/data-compare="BD-1,HP-2"/);
     expect(page.text).toMatch(/62,500/); // 10,000,000 / 160 m²
-    expect(page.text).toMatch(/80,000/); // 8,000,000 / 100 m²
+    expect(page.text).toMatch(/80,000 EUR/); // 8,000,000 / 100 m²
     expect(page.text).not.toMatch(NEVER);
     const opens = await h.query("SELECT open_count FROM compare_links");
     expect(opens[0].open_count).toBe(1);

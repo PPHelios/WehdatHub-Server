@@ -54,9 +54,10 @@ function register(api, { pool }) {
     if (!["received", "paid"].includes(metric) || !req.query.from || !req.query.to) return fail(res, { error: "invalid_range" });
     const range = Router.resolveInterval({ from: req.query.from, to: req.query.to, maxDays: 366 });
     if (range.error) return fail(res, range);
-    const offset = Math.min(10000, Math.max(0, parseInt(req.query.offset, 10) || 0));
+    const requestedOffset = Number(req.query.offset ?? 0);
+    if (!Number.isSafeInteger(requestedOffset) || requestedOffset < 0) return fail(res, { error: "invalid_offset" });
     const data = await require("../services/homePerformance").cashActivity(pool, actor,
-      { from: range.from.toISOString(), to: range.to.toISOString() }, { metric, offset });
+      { from: range.from.toISOString(), to: range.to.toISOString() }, { metric, offset: requestedOffset });
     return res.json(data);
   });
   api.get("/deals/money-summary", async (req, res) => {

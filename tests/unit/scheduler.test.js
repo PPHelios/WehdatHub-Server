@@ -151,12 +151,14 @@ test("a timed-out job that is still working is not started again until it ends (
   let release;
   const slow = { name: "slow-overlap", everyMs: 60000, run: () => (starts++, new Promise((r) => (release = r))) };
   const s = createScheduler({ pool: db.pool, jobs: [slow], log: quiet, jobTimeoutMs: 50 });
+  const other = createScheduler({ pool: db.pool, jobs: [slow], log: quiet, jobTimeoutMs: 50 });
   await s.tick({ now: T0 });
   await s.tick({ now: T0 + 2 * 60000 });
+  await other.tick({ now: T0 + 2 * 60000 });
   expect(starts).toBe(1);
   release();
   await new Promise((r) => setImmediate(r));
-  await s.tick({ now: T0 + 4 * 60000 });
+  await other.tick({ now: T0 + 4 * 60000 });
   expect(starts).toBe(2);
   // One that never ends does not switch the job off for good.
   await s.tick({ now: T0 + 20 * 60000 });

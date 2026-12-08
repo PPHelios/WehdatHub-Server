@@ -16,6 +16,18 @@ let h;
 beforeEach(async () => {
   h = await createHarness();
 });
+
+test("lease filters use Cairo days and clamp month ends", async () => {
+  const broker = h.BROKERS.broker;
+  const actor = { id: broker.id, agency_id: broker.agency_id, role: "broker" };
+  for (const [code, start] of [["ENDS-TODAY", "2026-01-31"], ["ENDED", "2026-01-27"], ["ENDS-IN-90", "2026-04-29"], ["ENDS-IN-91", "2026-04-30"]]) {
+    await h.insertListing({ code, listing_type: "rent", broker_id: broker.id });
+    await h.query("INSERT INTO leases (agency_id, listing_id, broker_id, start_date, months) SELECT agency_id, id, broker_id, $2, 1 FROM listings WHERE code = $1 AND agency_id = $3", [code, start, broker.agency_id]);
+  }
+  const now = new Date("2026-02-27T22:30:00Z");
+  expect((await Leases.list(h.pool, actor, { soon: true, now })).map((lease) => [lease.code, lease.daysLeft])).toEqual([["ENDS-TODAY", 0], ["ENDS-IN-90", 90]]);
+  expect((await Leases.list(h.pool, actor, { expired: true, now })).map((lease) => lease.code)).toEqual(["ENDED"]);
+});
 afterAll(() => closeHarness());
 
 async function login(who) {
@@ -50,4 +62,23 @@ test("list, today, handled, and reminders reach the broker and the managers", as
   expect(ok.status).toBe(200);
   expect((await request(h.app.app).get("/api/v1/leases?soon=1").set(broker)).body.items).toEqual([]);
   expect((await request(h.app.app).get("/api/v1/leases").set(broker)).body.items[0].done).toBe(true);
+});
+
+test("lease pages keep a stable order for tied end dates and preserve legacy listing", async () => {
+  const headers = await login("broker");
+  await h.query(`WITH added AS (
+    INSERT INTO listings (agency_id, broker_id, code, title, listing_type, property_type)
+    SELECT $1, $2, 'LEASE-PAGE-' || n, 'Rental', 'rent', 'apartment' FROM generate_series(1, 51) n RETURNING id, agency_id, broker_id
+  ) INSERT INTO leases (agency_id, listing_id, broker_id, start_date, months)
+  SELECT agency_id, id, broker_id, CURRENT_DATE, 12 FROM added`, [h.AGENCY_A, h.BROKERS.broker.id]);
+  const get = (suffix = "") => request(h.app.app).get(`/api/v1/leases${suffix}`).set(headers);
+  const first = await get("?offset=0");
+  const last = await get("?offset=50");
+  const legacy = await get();
+  expect(first.body.items).toHaveLength(50);
+  expect(first.body.nextOffset).toBe(50);
+  expect(last.body.items).toHaveLength(1);
+  expect(last.body.nextOffset).toBeNull();
+  expect([...first.body.items, ...last.body.items]).toEqual(legacy.body.items);
+  expect((await get("?offset=-1")).status).toBe(400);
 });

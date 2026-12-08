@@ -104,20 +104,24 @@ async function alertBroker(pool, broker, hits, { now, sweepKey }) {
 
 /**
  * One sweep.
- * @param {Object} watermark - { at } the last updated_at read
+ * @param {Object} watermark - { at, through?, cursor? } last completed window and optional batch position
  * @returns {Promise<{ watermark, counts: { units, requests, matches, alerts, capped } }>}
  */
 async function sweep(pool, { now = new Date(), watermark = {}, dailyCap = DAILY_CAP } = {}) {
   const since = watermark.at ? new Date(new Date(watermark.at).getTime() - OVERLAP_MS) : new Date(now.getTime() - FIRST_LOOKBACK_MS);
+  const through = watermark.through || now.toISOString();
   const { rows: changed } = await pool.query(
-    `SELECT id, agency_id, updated_at FROM listings
+    `SELECT id, agency_id, updated_at::text AS cursor_at FROM listings
       WHERE ${Vis.units("listings")} AND status = 'active' AND updated_at > $1 AND updated_at <= $2
+        AND ($4::timestamptz IS NULL OR (updated_at, id) > ($4::timestamptz, $5::uuid))
       ORDER BY updated_at, id LIMIT $3`,
-    [since.toISOString(), now.toISOString(), BATCH]
+    [since.toISOString(), through, BATCH, watermark.cursor?.at ?? null, watermark.cursor?.id ?? null]
   );
   const counts = { units: changed.length, requests: 0, matches: 0, drops: 0, alerts: 0, capped: 0 };
-  const last = changed.length ? new Date(changed[changed.length - 1].updated_at) : null;
-  const next = { at: (last && (!watermark.at || last > new Date(watermark.at)) ? last : new Date(watermark.at || now)).toISOString() };
+  const last = changed.at(-1);
+  const next = changed.length === BATCH
+    ? { at: watermark.at || new Date(since.getTime() + OVERLAP_MS).toISOString(), through, cursor: { at: last.cursor_at, id: last.id } }
+    : { at: through };
   if (!changed.length) return { watermark: next, counts };
 
   const byAgency = new Map();

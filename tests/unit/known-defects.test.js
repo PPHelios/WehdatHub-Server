@@ -57,6 +57,19 @@ describe("Financial correctness (plan §5.4)", () => {
     expect(labels).toMatch(/\bB\b/);
   });
 
+  test.each([0, 2])("maintenance after a %s-year term stays in the dated schedule", (years) => {
+    const d = F.generateDetailedSchedule(6000000, { years, down_payment_pct: 10, maintenance_pct: 8, delivery_after_months: 36 }, new Date("2026-01-01"));
+    expect(d.rows.at(-1)).toMatchObject({ due_date: "01/01/2029", type: "maintenance", amount: 0, maintenance_amount: 480000, running_total: 6000000 });
+    expect(d.rows.reduce((sum, row) => sum + row.total_outflow, 0)).toBe(d.summary.gross_total);
+  });
+
+  test("maintenance due between installments uses the delivery month", () => {
+    const d = F.generateDetailedSchedule(6000000, { years: 2, down_payment_pct: 10, maintenance_pct: 8, delivery_after_months: 5 }, new Date("2026-01-01"));
+    expect(d.rows.slice(1, 4).map((r) => r.due_date)).toEqual(["01/04/2026", "01/06/2026", "01/07/2026"]);
+    expect(d.rows[2]).toMatchObject({ type: "maintenance", maintenance_amount: 480000, running_total: d.rows[1].running_total });
+    expect(d.rows.reduce((sum, row) => sum + row.total_outflow, 0)).toBe(d.summary.gross_total);
+  });
+
   test("F4: a cash plan (years 0) has no empty quarterly installment rows", () => {
     const d = F.generateDetailedSchedule(BASE, { years: 0, down_payment_pct: 100 }, new Date("2026-01-01"));
     expect(d.rows.filter((r) => r.type === "installment" && r.amount === 0)).toHaveLength(0);

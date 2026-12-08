@@ -65,6 +65,30 @@ describe("photo hash", () => {
 });
 
 describe("photo hash backfill", () => {
+  test("backfill bounds concurrent downloads and skips a photo replaced during the download", async () => {
+    const listing = await h.insertListing({ code: "B-RACE" });
+    const urls = Array.from({ length: 5 }, (_, i) => `${h.Storage.BASE}backfill/${i}.jpg`);
+    await h.query("INSERT INTO listing_images (listing_id, agency_id, position, url) SELECT $1, $2, ordinality - 1, url FROM unnest($3::text[]) WITH ORDINALITY AS f(url, ordinality)", [listing.id, h.AGENCY_A, urls]);
+    const buffer = await picture(0.4);
+    let pending = 0;
+    let peak = 0;
+    const download = jest.spyOn(require("../../lib/supabase"), "downloadListingImage").mockImplementation(async (url) => {
+      peak = Math.max(peak, ++pending);
+      await new Promise((resolve) => setImmediate(resolve));
+      if (url === urls[0]) await h.query("UPDATE listing_images SET url = 'replacement.jpg' WHERE listing_id = $1 AND url = $2", [listing.id, url]);
+      pending--;
+      return { buffer };
+    });
+    try {
+      expect(await PhotoHash.backfill(h.pool)).toEqual({ seen: 5, hashed: 4 });
+      expect(peak).toBe(4);
+      const [replacement] = await h.query("SELECT phash FROM listing_images WHERE listing_id = $1 AND url = 'replacement.jpg'", [listing.id]);
+      expect(replacement.phash).toBeNull();
+    } finally {
+      download.mockRestore();
+    }
+  });
+
   test("photos stored before hashing get a hash; the job is registered", async () => {
     const l = await h.insertListing({ code: "B-1" });
     const url = `${h.Storage.BASE}old/b.jpg`;

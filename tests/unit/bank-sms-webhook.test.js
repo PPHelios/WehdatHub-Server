@@ -55,3 +55,20 @@ test("forwards and confirms an exact incoming payment with manual Telegram appro
   expect(Billing.confirmPayment).toHaveBeenCalledWith(pool, 1);
   expect(res.json).toHaveBeenCalledWith({ ok: true, matched: true, payment: "WH-AB12CD" });
 });
+
+test("an exact deposit confirms even if the owner alert fails, and retries acknowledge it once", async () => {
+  ErrorReports.alertOwner.mockRejectedValueOnce(new Error("Telegram unavailable"));
+  const text = "EGP 599 credited. WH-AB12CD";
+  const matched = { ok: true, matched: true, payment: "WH-AB12CD" };
+  expect((await send(text)).json).toHaveBeenCalledWith(matched);
+  pool.query.mockResolvedValueOnce({ rows: [{ id: 1, status: "confirmed", amount_egp: 599 }] });
+  expect((await send(text)).json).toHaveBeenCalledWith(matched);
+  expect(Billing.confirmPayment).toHaveBeenCalledTimes(1);
+  expect(ErrorReports.alertOwner).toHaveBeenCalledTimes(1);
+});
+
+test("an unmatched deposit with an undelivered review alert asks the relay to retry", async () => {
+  ErrorReports.alertOwner.mockResolvedValueOnce(false);
+  expect((await send("EGP 1 credited. WH-AB12CD")).status).toHaveBeenCalledWith(503);
+  expect(Billing.confirmPayment).not.toHaveBeenCalled();
+});

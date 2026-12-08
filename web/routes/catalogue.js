@@ -585,7 +585,8 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     ws.addRow([]);
     ws.addRow([lang === "en" ? "No." : "م", lang === "en" ? "Due date" : "التاريخ", lang === "en" ? "Type" : "النوع", lang === "en" ? "Amount" : "المبلغ", lang === "en" ? "Maintenance" : "الصيانة", lang === "en" ? "Total" : "الإجمالي"]);
     for (const r of out.rows) {
-      ws.addRow([r.period, r.due_date ? new Date(r.due_date) : "", r.type, Math.round(r.amount || 0), Math.round(r.maintenance_amount || 0), Math.round(r.total_outflow || 0)]);
+      const [day, month, year] = r.due_date.split("/");
+      ws.addRow([r.period, year ? new Date(`${year}-${month}-${day}T00:00:00Z`) : "", r.type, Math.round(r.amount || 0), Math.round(r.maintenance_amount || 0), Math.round(r.total_outflow || 0)]);
     }
     ws.getColumn(2).numFmt = "dd/mm/yyyy";
     const buf = await wb.xlsx.writeBuffer();

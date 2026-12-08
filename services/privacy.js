@@ -206,12 +206,12 @@ async function retentionSweep(pool, { now = new Date(), batch = BATCH } = {}) {
   return { erased, warned, more: rows.length === batch };
 }
 
-/** P2: stored WhatsApp payloads are cleared 7 days after they were handled (new and batched rows are never touched). */
+/** P2: clear inbound payloads past retention, including rows whose recovery window expired. */
 async function purgeInboundPayloads(pool, { now = new Date(), batch = 5000 } = {}) {
   const { rowCount } = await pool.query(
     `UPDATE inbound_messages SET payload = '{"purged":true}'::jsonb
       WHERE msg_id IN (SELECT msg_id FROM inbound_messages
-                        WHERE status IN ('completed', 'failed') AND received_at < $1 AND payload IS DISTINCT FROM '{"purged":true}'::jsonb
+                        WHERE received_at < $1 AND payload IS DISTINCT FROM '{"purged":true}'::jsonb
                         LIMIT $2)`,
     [new Date(now.getTime() - PAYLOAD_DAYS * DAY_MS).toISOString(), batch]
   );

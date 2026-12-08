@@ -31,6 +31,7 @@ function register(api, { pool }) {
     const forceAi = req.query.ai === "1";
     // "Search without them": the broker saw which words were not understood and chose to search anyway.
     const drop = req.query.drop === "1";
+    const offset = Math.max(0, Math.min(parseInt(req.query.offset, 10) || 0, Search.SNAPSHOT_MAX));
     // Active is the default; Sold and Archived are the same search for those units, and the three counts come with it.
     const st = Search.SEARCH_STATUSES.includes(req.query.status) ? req.query.status : "active";
     const market = ["resale", "primary"].includes(req.query.market) ? req.query.market : null;
@@ -42,7 +43,7 @@ function register(api, { pool }) {
       ? { intent: "search", transcript: text, language: lang, filters: { ...decoded, ...(market ? { market } : {}), ...(sort ? { sort } : {}) }, meta: {} }
       : null;
     // The one search service, as the website and Telegram use it: same reading, same budget question, same "words not understood" ask.
-    const found = await Search.search({ pool, AI, agencyId: broker.agency_id, text, ctx: { pool, AI, broker, agency: req.session.agency, lang, voicePaid: Charge.voicePaid(req.query.voiceToken, broker.id, text) }, pageSize: PAGE, forceAi, allowDrop: drop, status: st, market, sort, parsedOverride });
+    const found = await Search.search({ pool, AI, agencyId: broker.agency_id, text, ctx: { pool, AI, broker, agency: req.session.agency, lang, voicePaid: Charge.voicePaid(req.query.voiceToken, broker.id, text) }, pageSize: PAGE, offset, forceAi, allowDrop: drop, status: st, market, sort, parsedOverride });
     // What was understood, in the broker's language: the reading line, a spelling the quick reader guessed ("Couldn't find X, showing Y"),
     // and what the filters cannot say ("near the mall"). The app shows the same notes as the website.
     const base = {
@@ -56,15 +57,12 @@ function register(api, { pool }) {
       unapplied: found.parsed?.meta?.unapplied || []
     };
     if (!["results", "none", "ask"].includes(found.status)) return res.json({ ...base, status: found.status, total: 0, items: [] });
-    const offset = Math.max(0, Math.min(parseInt(req.query.offset, 10) || 0, Search.SNAPSHOT_MAX));
     // Only the first page of a search is logged ("more" pages are the same search).
     if (offset === 0) {
       await SearchLog.record(pool, { broker, channel: "app", text, parse: { ...found, timings: found.timings }, used: found.parsed.filters, total: found.status === "ask" ? 0 : found.total, ids: found.ids, relaxed: found.relaxed, startedAt: t0 });
     }
     if (found.status === "ask") return res.json({ ...base, status: "ask", total: 0, items: [], ask: found.ask });
     const out = found;
-    // More results: the same search again, from the offset (the first page is already in out.rows).
-    if (offset > 0) out.rows = await Search.pageByIds(pool, broker.agency_id, out.ids, offset, PAGE, { status: st });
     const photos = out.rows.length
       ? (await pool.query("SELECT DISTINCT ON (listing_id) listing_id, url FROM listing_images WHERE listing_id = ANY($1::uuid[]) AND agency_id = $2 ORDER BY listing_id, position", [out.rows.map((r) => r.id), broker.agency_id])).rows
       : [];

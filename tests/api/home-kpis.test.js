@@ -233,6 +233,14 @@ test("Owner cash and booked commission preserve currency and gate ledger evidenc
   const ledger = await get("owner", "/api/v1/deals/cash-activity?" + query);
   expect(ledger.status).toBe(200);
   expect(ledger.body.items).toMatchObject([{ currency: "USD", amount: "123.45" }]);
+  const activity = jest.spyOn(require("../../services/homePerformance"), "cashActivity");
+  try {
+    expect((await get("owner", "/api/v1/deals/cash-activity?" + query + "&offset=10020")).body).toEqual({ items: [], more: false });
+    expect(activity).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.anything(), { metric: "received", offset: 10020 });
+    expect((await get("owner", "/api/v1/deals/cash-activity?" + query + "&offset=-1")).body.error).toBe("invalid_offset");
+  } finally {
+    activity.mockRestore();
+  }
   expect((await get("broker", "/api/v1/deals/cash-activity?" + query)).status).toBe(403);
 });
 

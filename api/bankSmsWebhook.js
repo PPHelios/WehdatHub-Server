@@ -25,22 +25,27 @@ function register(api, { pool }) {
       "SELECT p.*, a.name AS agency_name FROM payments p JOIN agencies a ON a.id = p.agency_id WHERE p.reference = $1",
       [reference]
     )).rows[0] : null;
-    const exact = Boolean(incoming && payment?.status === "pending" && amount === Number(payment.amount_egp));
+    const exact = Boolean(incoming && payment && amount === Number(payment.amount_egp));
+    const matched = () => res.json({ ok: true, matched: true, payment: reference });
+    if (exact && payment.status === "confirmed") return matched();
+    const result = exact && payment.status === "pending" ? await Billing.confirmPayment(pool, payment.id) : null;
+    if (result?.error === "not_pending" && result.payment?.status === "confirmed") return matched();
     const details = [
       "Bank SMS",
       `Sender: ${sender}`,
       `Reference: ${reference || "Unknown"} · Amount: ${amount == null ? "Unknown" : `${amount} EGP`}`,
       payment && `Agency: ${payment.agency_name} · ${payment.kind} ${payment.plan || payment.bundle_id || ""} · Expected: ${payment.amount_egp} EGP · ${payment.status}`,
-      exact ? "Exact incoming deposit match." : "No automatic confirmation. Review the payment in CRM.",
+      result?.ok ? "Exact incoming deposit matched and confirmed." : "No automatic confirmation. Review the payment in CRM.",
       text
     ].filter(Boolean).join("\n");
-    const sent = await ErrorReports.alertOwner(details, { category: "payments" });
+    const sent = await ErrorReports.alertOwner(details, { category: "payments" }).catch(() => false);
+    if (result?.ok) {
+      await BillingNotices.paymentConfirmed(pool, result).catch(() => {});
+      return matched();
+    }
     if (!sent) return res.status(503).json({ error: "telegram_delivery_failed" });
-    if (!exact) return res.json({ ok: true, matched: false });
-    const result = await Billing.confirmPayment(pool, payment.id);
-    if (!result.ok) return res.status(409).json({ error: result.error });
-    await BillingNotices.paymentConfirmed(pool, result).catch(() => {});
-    return res.json({ ok: true, matched: true, payment: reference });
+    if (result) return res.status(409).json({ error: result.error });
+    return res.json({ ok: true, matched: false });
   });
 }
 

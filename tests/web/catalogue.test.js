@@ -30,6 +30,23 @@ async function seedProject() {
 }
 
 describe("projects and plans", () => {
+  test("the calculator workbook stores the displayed due date as an Excel date", async () => {
+    const { admin, project } = await seedProject();
+    await h.insertListing({ code: "BD-DATE", property_type: "apartment", price_value: 10000000 });
+    await Catalogue.linkUnits(h.pool, admin, project.id, { codes: "BD-DATE" });
+    const { agent } = await signIn(h, "broker");
+    const now = new Date();
+    const file = await agent.get(`/app/catalogue/projects/${project.id}/calculator.xlsx?unit=BD-DATE`).buffer(true).parse((res, cb) => {
+      const chunks = [];
+      res.on("data", (chunk) => chunks.push(chunk));
+      res.on("end", () => cb(null, Buffer.concat(chunks)));
+    });
+    expect(file.status).toBe(200);
+    const workbook = new (require("exceljs").Workbook)();
+    await workbook.xlsx.load(file.body);
+    expect(workbook.worksheets[0].getCell("B5").value).toEqual(new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())));
+  });
+
   test("a plan follows every unit of the project (phase plans only that phase's units); a unit's own plans stay; the worked example holds", async () => {
     const { admin, project } = await seedProject();
     const ph = (await Catalogue.savePhase(h.pool, admin, project.id, { name: "Phase 2", delivery_year: "2029" })).phase;

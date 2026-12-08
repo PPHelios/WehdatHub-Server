@@ -13,7 +13,6 @@ const Card = require("../domain/leadCard");
 const Phone = require("../domain/phone");
 const Describe = require("../domain/describe");
 const Rules = require("../domain/leadRules");
-const { withTransaction } = require("../lib/db");
 const Vis = require("../lib/visibility");
 const Stages = require("../domain/leadStages");
 
@@ -86,36 +85,6 @@ function reminderMessage(broker, leads) {
   };
 }
 
-/**
- * Sends one grouped notification per broker. A broker away (R3) is not disturbed: the managers get it instead, titled
- * with whose leads they are. → number of brokers told
- */
-async function tellBrokers(pool, byBroker, build, prefix, field, now) {
-  let told = 0;
-  for (const [brokerId, { agencyId, leads }] of byBroker) {
-    const { rows } = await pool.query(`SELECT ${BROKER_COLS} FROM brokers WHERE id = $1 AND agency_id = $2`, [brokerId, agencyId]);
-    const broker = rows[0];
-    if (!broker || !broker.is_active) continue;
-    if (Rules.awayNow(broker, now)) {
-      for (const m of await Notifications.managersOf(pool, agencyId)) {
-        if (m.id === broker.id) continue;
-        const msg = build(m, leads);
-        const title = `${msg.title} · ${L(m, `بدل ${broker.name} (إجازة)`, `for ${broker.name} (away)`)}`;
-        // The body names the broker too: the manager reads whose lead this is.
-        msg.body = `${L(m, "البروكر", "Broker")}: ${broker.name}\n${msg.body}`;
-        await Notifications.notifyBroker(pool, m, { kind: "follow_up", dedupeKey: `${dedupe(prefix, leads, field)}:${broker.id}`, ...msg, title, buttons: null, now });
-      }
-      told++;
-      continue;
-    }
-    const m = build(broker, leads);
-    // Calls and viewings are not held by quiet hours: a reminder for 08:00 must not wait for the morning message.
-    await Notifications.notifyBroker(pool, broker, { kind: "follow_up", dedupeKey: dedupe(prefix, leads, field), ...m, now, urgent: true });
-    told++;
-  }
-  return told;
-}
-
 const groupByBroker = (rows) => {
   const out = new Map();
   for (const r of rows) {
@@ -125,12 +94,64 @@ const groupByBroker = (rows) => {
   return out;
 };
 
+/**
+ * One sweep: select(client) locks the due rows; then, broker by broker, stamp(client, rows) marks them reminded and
+ * messages(client, broker, rows) → [[recipient, notification]] says what to save, all in one transaction. One broker's
+ * failure undoes only their own stamp and rows. Sending happens after the commit (Notifications.withOutbox).
+ * → { count, brokers }
+ */
+async function sweep(pool, now, { select, stamp, messages }) {
+  return Notifications.withOutbox(pool, now, async (client, tell) => {
+    let count = 0;
+    let brokers = 0;
+    for (const [brokerId, { agencyId, leads }] of groupByBroker(await select(client))) {
+      let stamped = 0;
+      let told = 0;
+      const kept = await Notifications.isolated(client, async () => {
+        const claimed = await stamp(client, leads);
+        stamped = claimed.length;
+        const { rows } = await client.query(`SELECT ${BROKER_COLS} FROM brokers WHERE id = $1 AND agency_id = $2`, [brokerId, agencyId]);
+        const broker = rows[0];
+        if (!broker || !broker.is_active) return;
+        for (const [to, msg] of await messages(client, broker, claimed)) await tell(to, msg);
+        told = 1;
+      });
+      if (kept) [count, brokers] = [count + stamped, brokers + told];
+    }
+    return { count, brokers };
+  });
+}
+
+/**
+ * One grouped notification per broker. A broker away (R3) is not disturbed: the managers get it instead, titled
+ * with whose leads they are.
+ */
+const leadMessages = (build, prefix, field, now) => async (client, broker, leads) => {
+  if (Rules.awayNow(broker, now)) {
+    return (await Notifications.managersOf(client, broker.agency_id))
+      .filter((m) => m.id !== broker.id)
+      .map((m) => {
+        const msg = build(m, leads);
+        const title = `${msg.title} · ${L(m, `بدل ${broker.name} (إجازة)`, `for ${broker.name} (away)`)}`;
+        // The body names the broker too: the manager reads whose lead this is.
+        msg.body = `${L(m, "البروكر", "Broker")}: ${broker.name}\n${msg.body}`;
+        return [m, { kind: "follow_up", dedupeKey: `${dedupe(prefix, leads, field)}:${broker.id}`, ...msg, title, buttons: null }];
+      });
+  }
+  // Calls and viewings are not held by quiet hours: a reminder for 08:00 must not wait for the morning message.
+  return [[broker, { kind: "follow_up", dedupeKey: dedupe(prefix, leads, field), ...build(broker, leads), urgent: true }]];
+};
+
+/** Stamps the locked rows and returns them whole, in the sweep's order. */
+const stampLeads = (sql, now, order) => async (client, leads) =>
+  (await client.query(sql, [leads.map((r) => r.id), now.toISOString()])).rows.sort(order);
+
 /** How far ahead of a follow-up the job looks: the longest lead time anyone can pick. */
 const LOOK_AHEAD_MIN = 120;
 
 /** Claims and reminds the due follow-ups, one reminder per lead time the broker asked for. → { reminded, brokers } */
 async function remindDue(pool, { now = new Date(), limit = BATCH } = {}) {
-  const claimed = await withTransaction(pool, async (client) => {
+  const select = async (client) => {
     const { rows } = await client.query(
       `SELECT leads.*, b.notify_prefs AS broker_prefs FROM leads
          JOIN brokers b ON b.id = leads.assigned_broker_id
@@ -161,20 +182,21 @@ async function remindDue(pool, { now = new Date(), limit = BATCH } = {}) {
       const passed = minutes.filter((m) => !sent.includes(m) && at - m * 60000 <= now.getTime());
       if (!passed.length) continue;
       const steps = [...new Set([...sent, ...passed])].sort((a, b) => a - b);
-      await client.query("UPDATE leads SET follow_up_reminded_steps = $2::int[], follow_up_reminded_at = $3 WHERE id = $1", [r.id, steps, now.toISOString()]);
       delete r.broker_prefs;
-      out.push({ ...r, ...(r.is_private ? { assigned_broker_id: owners.get(r.agency_id) } : {}), reminder_key: `${new Date(r.next_follow_up_at).toISOString()}#${passed.join("-")}` });
+      out.push({ ...r, ...(r.is_private ? { assigned_broker_id: owners.get(r.agency_id) } : {}), steps, reminder_key: `${new Date(r.next_follow_up_at).toISOString()}#${passed.join("-")}` });
     }
+    const unitIds = [...new Set(out.map((l) => l.follow_up_listing_id).filter(Boolean))];
+    const units = unitIds.length ? (await client.query("SELECT * FROM listings WHERE " + Vis.units("listings") + " AND id = ANY($1::uuid[])", [unitIds])).rows : [];
+    const byId = new Map(units.map((u) => [u.id, u]));
+    for (const l of out) l.listing = byId.get(l.follow_up_listing_id) || null;
     return out;
-  });
-  if (!claimed.length) return { reminded: 0, brokers: 0 };
-  const unitIds = [...new Set(claimed.map((l) => l.follow_up_listing_id).filter(Boolean))];
-  const units = unitIds.length ? (await pool.query("SELECT * FROM listings WHERE " + Vis.units("listings") + " AND id = ANY($1::uuid[])", [unitIds])).rows : [];
-  const byId = new Map(units.map((u) => [u.id, u]));
-  for (const l of claimed) l.listing = byId.get(l.follow_up_listing_id) || null;
-  claimed.sort((a, b) => new Date(a.next_follow_up_at) - new Date(b.next_follow_up_at));
-  const brokers = await tellBrokers(pool, groupByBroker(claimed), reminderMessage, "fu", "reminder_key", now);
-  return { reminded: claimed.length, brokers };
+  };
+  const stamp = async (client, leads) => {
+    for (const l of leads) await client.query("UPDATE leads SET follow_up_reminded_steps = $2::int[], follow_up_reminded_at = $3 WHERE id = $1", [l.id, l.steps, now.toISOString()]);
+    return leads;
+  };
+  const r = await sweep(pool, now, { select, stamp, messages: leadMessages(reminderMessage, "fu", "reminder_key", now) });
+  return { reminded: r.count, brokers: r.brokers };
 }
 
 /** The nudge for one broker's untouched new leads. */
@@ -207,9 +229,9 @@ function nudgeMessage(broker, leads) {
 /** One nudge per new lead still uncontacted 24 hours after it arrived (replaced when agency round-robin SLA is active or broker updated). */
 async function nudgeUntouched(pool, { now = new Date(), limit = BATCH } = {}) {
   const { UPDATE_EVENT_KINDS } = require("../domain/discipline");
-  const claimed = await withTransaction(pool, async (client) => {
+  const select = async (client) => {
     const { rows } = await client.query(
-      `SELECT l.id FROM leads l
+      `SELECT l.id, l.agency_id, l.assigned_broker_id FROM leads l
         WHERE ${Vis.leads("l")} AND l.stage = 'new' AND l.last_contact_at IS NULL AND l.nudged_at IS NULL AND l.assigned_broker_id IS NOT NULL
           AND l.follow_up_status IS DISTINCT FROM 'open'
           AND l.response_due_at IS NULL
@@ -223,13 +245,11 @@ async function nudgeUntouched(pool, { now = new Date(), limit = BATCH } = {}) {
         ORDER BY l.created_at, l.id LIMIT $3 FOR UPDATE OF l SKIP LOCKED`,
       [new Date(now.getTime() - NUDGE_AFTER_MS).toISOString(), new Date(now.getTime() - NUDGE_WINDOW_MS).toISOString(), limit, UPDATE_EVENT_KINDS]
     );
-    if (!rows.length) return [];
-    const upd = await client.query("UPDATE leads SET nudged_at = $2 WHERE id = ANY($1::uuid[]) RETURNING *", [rows.map((r) => r.id), now.toISOString()]);
-    return upd.rows.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-  });
-  if (!claimed.length) return { nudged: 0, brokers: 0 };
-  const brokers = await tellBrokers(pool, groupByBroker(claimed), nudgeMessage, "nudge", "created_at", now);
-  return { nudged: claimed.length, brokers };
+    return rows;
+  };
+  const stamp = stampLeads("UPDATE leads SET nudged_at = $2 WHERE id = ANY($1::uuid[]) RETURNING *", now, (a, b) => new Date(a.created_at) - new Date(b.created_at));
+  const r = await sweep(pool, now, { select, stamp, messages: leadMessages(nudgeMessage, "nudge", "created_at", now) });
+  return { nudged: r.count, brokers: r.brokers };
 }
 
 const INTEREST_QUIET_MS = 24 * 3600 * 1000;
@@ -263,22 +283,20 @@ function interestMessage(broker, leads) {
 
 /** One nudge per interested lead with no open follow-up and no activity for 24 hours (again after new activity). */
 async function nudgeInterested(pool, { now = new Date(), limit = BATCH } = {}) {
-  const claimed = await withTransaction(pool, async (client) => {
+  const select = async (client) => {
     const { rows } = await client.query(
-      `SELECT id FROM leads
+      `SELECT id, agency_id, assigned_broker_id FROM leads
         WHERE ${Vis.leads("leads")} AND stage = 'interested' AND assigned_broker_id IS NOT NULL AND follow_up_status IS DISTINCT FROM 'open'
           AND last_activity_at <= $1 AND (interest_nudged_at IS NULL OR interest_nudged_at < last_activity_at)
         ORDER BY last_activity_at, id LIMIT $2 FOR UPDATE SKIP LOCKED`,
       [new Date(now.getTime() - INTEREST_QUIET_MS).toISOString(), limit]
     );
-    if (!rows.length) return [];
-    // A stamp, not activity: last_activity_at and version stay.
-    const upd = await client.query("UPDATE leads SET interest_nudged_at = $2 WHERE id = ANY($1::uuid[]) RETURNING *", [rows.map((r) => r.id), now.toISOString()]);
-    return upd.rows.sort((a, b) => a.ref - b.ref);
-  });
-  if (!claimed.length) return { nudged: 0, brokers: 0 };
-  const brokers = await tellBrokers(pool, groupByBroker(claimed), interestMessage, "interest", "interest_nudged_at", now);
-  return { nudged: claimed.length, brokers };
+    return rows;
+  };
+  // A stamp, not activity: last_activity_at and version stay.
+  const stamp = stampLeads("UPDATE leads SET interest_nudged_at = $2 WHERE id = ANY($1::uuid[]) RETURNING *", now, (a, b) => a.ref - b.ref);
+  const r = await sweep(pool, now, { select, stamp, messages: leadMessages(interestMessage, "interest", "interest_nudged_at", now) });
+  return { nudged: r.count, brokers: r.brokers };
 }
 
 const POST_VIEWING_AFTER_MS = 2 * 3600 * 1000;
@@ -320,9 +338,9 @@ function postViewingMessage(broker, leads) {
  * has not logged any update/note/stage change after `next_follow_up_at`.
  */
 async function nudgePostViewing(pool, { now = new Date(), limit = BATCH } = {}) {
-  const claimed = await withTransaction(pool, async (client) => {
+  const select = async (client) => {
     const { rows } = await client.query(
-      `SELECT id FROM leads
+      `SELECT id, agency_id, assigned_broker_id FROM leads
         WHERE ${Vis.leads("leads")}
           AND follow_up_status = 'open'
           AND follow_up_kind = 'viewing'
@@ -335,17 +353,16 @@ async function nudgePostViewing(pool, { now = new Date(), limit = BATCH } = {}) 
         ORDER BY next_follow_up_at, id LIMIT $3 FOR UPDATE SKIP LOCKED`,
       [new Date(now.getTime() - POST_VIEWING_AFTER_MS).toISOString(), new Date(now.getTime() - POST_VIEWING_WINDOW_MS).toISOString(), limit]
     );
-    if (!rows.length) return [];
-    // Also stamp interest_nudged_at so nudgeInterested does not double-notify after a viewing.
-    const upd = await client.query(
-      "UPDATE leads SET post_viewing_nudged_at = $2, interest_nudged_at = GREATEST(coalesce(interest_nudged_at, $2), $2) WHERE id = ANY($1::uuid[]) RETURNING *",
-      [rows.map((r) => r.id), now.toISOString()]
-    );
-    return upd.rows.sort((a, b) => new Date(a.next_follow_up_at) - new Date(b.next_follow_up_at));
-  });
-  if (!claimed.length) return { nudged: 0, brokers: 0 };
-  const brokers = await tellBrokers(pool, groupByBroker(claimed), postViewingMessage, "post_view", "post_viewing_nudged_at", now);
-  return { nudged: claimed.length, brokers };
+    return rows;
+  };
+  // Also stamp interest_nudged_at so nudgeInterested does not double-notify after a viewing.
+  const stamp = stampLeads(
+    "UPDATE leads SET post_viewing_nudged_at = $2, interest_nudged_at = GREATEST(coalesce(interest_nudged_at, $2), $2) WHERE id = ANY($1::uuid[]) RETURNING *",
+    now,
+    (a, b) => new Date(a.next_follow_up_at) - new Date(b.next_follow_up_at)
+  );
+  const r = await sweep(pool, now, { select, stamp, messages: leadMessages(postViewingMessage, "post_view", "post_viewing_nudged_at", now) });
+  return { nudged: r.count, brokers: r.brokers };
 }
 
 function linkSilenceMessage(broker, leads) {
@@ -384,9 +401,9 @@ async function nudgeLinkSilence(pool, { now = new Date(), limit = BATCH } = {}) 
   const after = new Date(now.getTime() - LINK_SILENCE_AFTER_MS).toISOString();
   const winStart = new Date(now.getTime() - LINK_SILENCE_WINDOW_MS).toISOString();
   const hotCooldown = new Date(now.getTime() - 4 * 3600 * 1000).toISOString();
-  const claimed = await withTransaction(pool, async (client) => {
+  const select = async (client) => {
     const { rows } = await client.query(
-      `SELECT l.id FROM leads l
+      `SELECT l.id, l.agency_id, l.assigned_broker_id FROM leads l
          JOIN LATERAL (
            SELECT max(e.created_at) AS opened_at FROM lead_events e
             WHERE e.lead_id = l.id AND e.agency_id = l.agency_id AND e.kind = 'share_opened'
@@ -401,21 +418,19 @@ async function nudgeLinkSilence(pool, { now = new Date(), limit = BATCH } = {}) 
         ORDER BY so.opened_at, l.id LIMIT $4 FOR UPDATE OF l SKIP LOCKED`,
       [after, winStart, hotCooldown, limit]
     );
-    if (!rows.length) return [];
-    const upd = await client.query("UPDATE leads SET link_silence_nudged_at = $2 WHERE id = ANY($1::uuid[]) RETURNING *", [rows.map((r) => r.id), now.toISOString()]);
-    return upd.rows.sort((a, b) => a.ref - b.ref);
-  });
-  if (!claimed.length) return { nudged: 0, brokers: 0 };
-  const brokers = await tellBrokers(pool, groupByBroker(claimed), linkSilenceMessage, "link_silence", "link_silence_nudged_at", now);
-  return { nudged: claimed.length, brokers };
+    return rows;
+  };
+  const stamp = stampLeads("UPDATE leads SET link_silence_nudged_at = $2 WHERE id = ANY($1::uuid[]) RETURNING *", now, (a, b) => a.ref - b.ref);
+  const r = await sweep(pool, now, { select, stamp, messages: leadMessages(linkSilenceMessage, "link_silence", "link_silence_nudged_at", now) });
+  return { nudged: r.count, brokers: r.brokers };
 }
 
 /** Scheduled pass for Cold Call callbacks due at or before `now` (FOR UPDATE SKIP LOCKED, away-broker escalation). */
 async function coldCallCallbackSweep(pool, { now = new Date(), limit = BATCH } = {}) {
   const { callSlotSql } = require("./coldCalls");
-  const claimed = await withTransaction(pool, async (client) => {
+  const select = async (client) => {
     const { rows } = await client.query(
-      `SELECT r.id FROM cold_call_rows r
+      `SELECT r.id, r.agency_id, r.assigned_broker_id FROM cold_call_rows r
          JOIN cold_call_sheets s ON s.id = r.sheet_id AND s.agency_id = r.agency_id
         WHERE r.status = 'call_back' AND r.assigned_broker_id IS NOT NULL AND s.status = 'active'
           AND r.callback_at IS NOT NULL AND r.callback_at <= $1 AND r.callback_reminded_at IS NULL
@@ -423,56 +438,28 @@ async function coldCallCallbackSweep(pool, { now = new Date(), limit = BATCH } =
         ORDER BY r.callback_at, r.id LIMIT $2 FOR UPDATE OF r SKIP LOCKED`,
       [now.toISOString(), limit]
     );
-    if (!rows.length) return [];
-    const upd = await client.query(
-      `UPDATE cold_call_rows SET callback_reminded_at = $2 WHERE id = ANY($1::uuid[]) RETURNING *`,
-      [rows.map((r) => r.id), now.toISOString()]
-    );
-    return upd.rows;
-  });
-  if (!claimed.length) return { reminded: 0, brokers: 0 };
-
-  const byBroker = new Map();
-  for (const r of claimed) {
-    if (!byBroker.has(r.assigned_broker_id)) byBroker.set(r.assigned_broker_id, { agencyId: r.agency_id, rows: [] });
-    byBroker.get(r.assigned_broker_id).rows.push(r);
-  }
-  let brokers = 0;
-  for (const [brokerId, { agencyId, rows }] of byBroker) {
-    const b = (await pool.query(`SELECT ${BROKER_COLS} FROM brokers WHERE id = $1 AND agency_id = $2`, [brokerId, agencyId])).rows[0];
-    if (!b || !b.is_active) continue;
+    return rows;
+  };
+  const stamp = stampLeads("UPDATE cold_call_rows SET callback_reminded_at = $2 WHERE id = ANY($1::uuid[]) RETURNING *", now, (a, b) => new Date(a.callback_at) - new Date(b.callback_at));
+  const messages = async (client, b, rows) => {
     const first = rows[0];
     const who = first.name || Phone.displayPhone(first.phone_e164);
+    const msg = (to, title, body) => [to, { kind: "cold_call_callback", dedupeKey: `cc_cb:${first.id}:${to.id}:${now.toISOString().slice(0, 16)}`, title, body, url: `/app/cold-calls/${first.sheet_id}`, urgent: true }];
     if (Rules.awayNow(b, now)) {
-      for (const m of await Notifications.managersOf(pool, agencyId)) {
-        if (m.id === b.id) continue;
-        await Notifications.notifyBroker(pool, m, {
-          kind: "cold_call_callback",
-          dedupeKey: `cc_cb:${first.id}:${m.id}:${now.toISOString().slice(0, 16)}`,
-          title: L(m, `📞 معاودة اتصال (${rows.length}): ${who} · بدل ${b.name} (إجازة)`, `📞 Cold call callback (${rows.length}): ${who} · for ${b.name} (away)`),
-          body: L(m, `قوائم المكالمات في انتظار المتابعة.`, `Cold call callback due now.`),
-          url: `/app/cold-calls/${first.sheet_id}`,
-          now,
-          urgent: true
-        });
-      }
-      brokers++;
-      continue;
+      return (await Notifications.managersOf(client, b.agency_id))
+        .filter((m) => m.id !== b.id)
+        .map((m) => msg(m, L(m, `📞 معاودة اتصال (${rows.length}): ${who} · بدل ${b.name} (إجازة)`, `📞 Cold call callback (${rows.length}): ${who} · for ${b.name} (away)`), L(m, `قوائم المكالمات في انتظار المتابعة.`, `Cold call callback due now.`)));
     }
-    await Notifications.notifyBroker(pool, b, {
-      kind: "cold_call_callback",
-      dedupeKey: `cc_cb:${first.id}:${b.id}:${now.toISOString().slice(0, 16)}`,
-      title: rows.length === 1
+    return [msg(
+      b,
+      rows.length === 1
         ? L(b, `📞 ميعاد مكالمة من قائمة المكالمات ${time(first.callback_at, b)}: ${who}`, `📞 Cold call callback at ${time(first.callback_at, b)}: ${who}`)
         : L(b, `📞 ${rows.length} مكالمات من القوائم مستنية ردك`, `📞 ${rows.length} cold call callbacks due`),
-      body: rows.length === 1 ? `📞 ${Phone.displayPhone(first.phone_e164)}` : rows.slice(0, LINES).map((r) => `• ${r.name || Phone.displayPhone(r.phone_e164)}`).join("\n"),
-      url: `/app/cold-calls/${first.sheet_id}`,
-      now,
-      urgent: true
-    });
-    brokers++;
-  }
-  return { reminded: claimed.length, brokers };
+      rows.length === 1 ? `📞 ${Phone.displayPhone(first.phone_e164)}` : rows.slice(0, LINES).map((r) => `• ${r.name || Phone.displayPhone(r.phone_e164)}`).join("\n")
+    )];
+  };
+  const r = await sweep(pool, now, { select, stamp, messages });
+  return { reminded: r.count, brokers: r.brokers };
 }
 
 /** The scheduler job entry (lib/jobs.js). */

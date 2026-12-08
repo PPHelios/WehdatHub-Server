@@ -893,7 +893,11 @@ CREATE TABLE IF NOT EXISTS public.notifications (
   merged_into bigint,
   dismissed_at timestamp with time zone,
   attempts integer DEFAULT 0 NOT NULL,
-  last_error text
+  last_error text,
+  buttons jsonb,
+  push jsonb,
+  urgent boolean DEFAULT false NOT NULL,
+  claimed_at timestamp with time zone
 );
 
 CREATE TABLE IF NOT EXISTS public.push_subscriptions (

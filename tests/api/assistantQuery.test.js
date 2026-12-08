@@ -862,6 +862,22 @@ test("helper billing: replay with same actionId returns saved response at 0 extr
   expect(await Credits.usedThisMonth(h.pool, h.AGENCY_A)).toBe(1);
 });
 
+test("helper billing: an unpaid failed text action can be retried with a new ID", async () => {
+  const hdr = await auth("broker");
+  const ask = (actionId) => api().post("/api/v1/assistant/query").set(hdr).send({ q: "الفانل عامل إيه؟", actionId });
+  const assistant = require("../../services/assistantQuery");
+  const failed = jest.spyOn(assistant, "query").mockRejectedValueOnce(new Error("temporary failure"));
+  try {
+    expect((await ask("act-release-1")).status).toBe(500);
+  } finally {
+    failed.mockRestore();
+  }
+  expect((await ask("act-release-1")).body.error).toBe("action_released");
+  expect((await ask("act-release-2")).status).toBe(200);
+  const { rows } = await h.pool.query("SELECT billing_status FROM helper_actions WHERE action_id IN ('act-release-1', 'act-release-2') ORDER BY action_id");
+  expect(rows.map((row) => row.billing_status)).toEqual(["released", "captured"]);
+});
+
 test("helper billing: /search/voice with actionId reserves 3 credits once and marks transcription free", async () => {
   const hdr = await auth("broker");
   const Credits = require("../../services/credits");

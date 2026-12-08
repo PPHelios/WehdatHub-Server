@@ -21,6 +21,7 @@ const ErrorReports = require("./lib/errorReports");
 const { dispatchMessage } = require("./routes/dispatch");
 const { createTurnPipeline } = require("./routes/turns");
 const { createTelegramIngress } = require("./routes/telegramIngress");
+const { createTelegramUpdates } = require("./routes/telegramUpdates");
 const { mountWeb } = require("./web");
 const { mountApi } = require("./api");
 const { createScheduler } = require("./lib/scheduler");
@@ -65,6 +66,7 @@ function createApp({ pool, config = getConfig(), jobs, tapGuard = TapGuard.creat
 
   const { runTurn, handleWebhookBody, handleInboundMessage, bootRecovery } = createTurnPipeline({ pool, config, tapGuard, state });
   const { handleTelegramUpdate } = createTelegramIngress({ pool, tapGuard, runTurn });
+  const telegramUpdates = createTelegramUpdates(pool, handleTelegramUpdate, state);
 
   /**
    * SEC-01: Cryptographic Webhook HMAC-SHA256 Verification
@@ -176,13 +178,11 @@ function createApp({ pool, config = getConfig(), jobs, tapGuard = TapGuard.creat
     if (state.isDraining) return res.status(503).send("SERVICE_DRAINING");
     const secret = config.telegram.webhookSecret;
     const sent = String(req.get("X-Telegram-Bot-Api-Secret-Token") || "");
-    const ok =
-      Boolean(secret) &&
-      sent.length === secret.length &&
-      crypto.timingSafeEqual(Buffer.from(sent), Buffer.from(secret));
+    const ok = Boolean(secret) && safeEqual(sent, secret);
     if (!ok) return res.sendStatus(401);
+    const update = await telegramUpdates.accept(req.body);
     res.status(200).send("OK");
-    await handleTelegramUpdate(req.body).catch((err) => console.error("Telegram update failed:", err.message));
+    if (update) await telegramUpdates.process(update).catch(() => console.error("Telegram update deferred for recovery"));
   });
 
   /**
@@ -235,7 +235,7 @@ function createApp({ pool, config = getConfig(), jobs, tapGuard = TapGuard.creat
   // Background jobs (follow-ups, match sweeps, retention…): one tick a minute, each job on one instance.
   const scheduler = createScheduler({
     pool,
-    jobs: jobs || buildJobs({ pool, config }),
+    jobs: jobs || [...buildJobs({ pool, config }), telegramUpdates.job],
     tickMs: config.scheduler.tickMs,
     enabled: config.scheduler.enabled,
     onError: (err, job) => ErrorReports.capture(err, { pool, source: "job", metadata: { job: job.name } })
