@@ -18,7 +18,7 @@ const short = (n, lang) => {
 const STATUS = { launching: ["إطلاق جديد", "New launch"], selling: ["متاح", "Selling"], sold_out: ["اتباع", "Sold out"] };
 const MATCH = {
   place: ["المكان", "place"], features: ["المميزات", "features"], developer: ["المطور", "developer"], price: ["السعر", "price"], area: ["المساحة", "area"],
-  bedrooms: ["الغرف", "bedrooms"], down: ["المقدم", "down payment"], installment: ["القسط", "installment"]
+  bedrooms: ["الغرف", "bedrooms"], down: ["المقدم", "down payment"], installment: ["القسط", "installment"], years: ["سنين التقسيط", "installment years"]
 };
 const BUILDING = raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M14 9h5a1 1 0 0 1 1 1v11M3 21h18M8 8h2M8 12h2M8 16h2M17 13h1M17 17h1"/></svg>');
 

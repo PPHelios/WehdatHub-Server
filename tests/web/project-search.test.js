@@ -68,6 +68,11 @@ test("installment years and down payment: from the offer's own numbers or one sa
   expect(await found({ payment_years: 12 })).toBe(false);
   expect(await found({ max_down_payment: 100000 })).toBe(true); // 5% of 2,000,000
   expect(await found({ max_down_payment: 50000 })).toBe(false);
+  // The results page draws a card that matched on years (a missing label once broke the whole page).
+  const { agent } = await signIn(h, "broker");
+  const page = await agent.get("/app/ask/results").query({ q: "مقدم 10% على 8 سنين" });
+  expect(page.text).toContain("data-matched");
+  expect(page.text).toContain("سنين التقسيط");
 });
 
 test("pages: the counts, the page size and the page clamp", async () => {
