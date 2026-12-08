@@ -20,6 +20,10 @@ const TYPES = {
 
 // Files served under /app/static/ (sw.js is served at /app/sw.js, filled in per version).
 const FILES = {
+  // The public landing page at / (web/routes/landing.js): its own stylesheet, script and theme bootstrap; fonts are the shared ones above.
+  "landing/site.css": path.join(STATIC_DIR, "landing", "site.css"),
+  "landing/site.js": path.join(STATIC_DIR, "landing", "site.js"),
+  "landing/theme-init.js": path.join(STATIC_DIR, "landing", "theme-init.js"),
   "app.css": path.join(STATIC_DIR, "app.css"),
   "theme.js": path.join(STATIC_DIR, "theme.js"),
   "app.js": path.join(STATIC_DIR, "app.js"),
