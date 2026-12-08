@@ -830,8 +830,12 @@ async function updateRowStatus(pool, actor, rowId, { status, notes = undefined, 
       [rowId, actor.agency_id]
     );
     if (!slots.current) return { error: "cold_call_not_callable" };
-    // The dialed number: the caller's choice when it is still callable, otherwise the current one.
-    const slot = Number(phoneSlot) === 2 && slots.phone2_ok ? 2 : slots.current;
+    const requestedSlot = Number(phoneSlot);
+    const slot = requestedSlot === 2 && slots.phone2_ok ? 2 : slots.current;
+    // A block can change the callable slot without changing this row's version.
+    if (status === "wrong_number" && (requestedSlot === 1 || requestedSlot === 2) && requestedSlot !== slot) {
+      return { conflict: true, reason: "cold_call_not_callable" };
+    }
     const dialed = slot === 2 ? found.phone2_e164 : found.phone_e164;
     const hadCallback = found.status === "call_back" && Boolean(found.callback_at);
 

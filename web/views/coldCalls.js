@@ -267,6 +267,7 @@ function sheetPage({ sheet, rows, counts, runs = null, queue = null, next = null
       ${r.canWork && dial ? html`<details class="small"><summary>⋯ ${L(lang, "طلب شيل الرقم", "Request removal")}</summary>
         <form method="post" action="/app/cold-calls/rows/${r.id}/removal" class="row" data-cc-ajax>
           <input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="phoneSlot" value="${r.call_slot || 1}">
+          <input type="hidden" name="version" value="${r.version}">
           <input name="reason" maxlength="200" placeholder="${L(lang, "السبب (اختياري)", "Reason (optional)")}">
           <button type="submit" class="secondary small">${L(lang, "ابعت للمراجعة", "Send for review")}</button>
         </form>

@@ -312,7 +312,8 @@ function register(web, { pool, page, assets = null }) {
 
   web.post("/cold-calls/rows/:id/removal", jsonBody, async (req, res) => {
     const lang = langOf(req);
-    const out = await Removals.requestRemoval(pool, req.session.broker, req.params.id, { phoneSlot: req.body?.phoneSlot, reason: req.body?.reason });
+    const out = await Removals.requestRemoval(pool, req.session.broker, req.params.id, { phoneSlot: req.body?.phoneSlot, reason: req.body?.reason, version: req.body?.version });
+    if (out.error === "conflict") return jsonErr(res, 409, out.error, lang, { row: withStatusLabel(out.row, lang) });
     if (out.error) return jsonErr(res, out.error === "cold_call_row_forbidden" ? 403 : out.error === "not_found" ? 404 : 422, out.error, lang);
     return req.is("json") ? res.json({ ...out, row: withStatusLabel(out.row, lang) }) : res.redirect(303, `/app/cold-calls/${out.row.sheet_id}`);
   });

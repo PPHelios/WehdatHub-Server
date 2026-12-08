@@ -16,7 +16,7 @@ const slotPhone = (row, slot) => (slot === 2 ? row.phone2_e164 : row.phone_e164)
 const publish = (pool, agencyId, sheetId) => require("./coldCalls").publishSheet(pool, agencyId, sheetId);
 
 /** A caller working the row, or an owner/manager, flags one of its numbers for review. */
-async function requestRemoval(pool, actor, rowId, { phoneSlot, reason } = {}) {
+async function requestRemoval(pool, actor, rowId, { phoneSlot, reason, version } = {}) {
   if (!UUID_RE.test(String(rowId || ""))) return { error: "not_found" };
   const slot = Number(phoneSlot) === 2 ? 2 : 1;
   const res = await withTransaction(pool, async (client) => {
@@ -28,6 +28,7 @@ async function requestRemoval(pool, actor, rowId, { phoneSlot, reason } = {}) {
     );
     if (!row) return { error: "not_found" };
     if (!Authz.canWorkColdCallRow(actor, row) && !Authz.isManager(actor)) return { error: "cold_call_row_forbidden" };
+    if (version != null && Number(version) !== row.version) return { error: "conflict" };
     const phone = slotPhone(row, slot);
     if (!phone) return { error: "cold_call_no_phones" };
     const { rows: [run] } = await client.query(
@@ -52,6 +53,7 @@ async function requestRemoval(pool, actor, rowId, { phoneSlot, reason } = {}) {
     agency_id: actor.agency_id, broker_id: actor.id, operation_type: "cold_call_removal_request",
     status: res.ok ? "success" : "failed", ...(res.ok ? { metadata: { duplicate: res.duplicate } } : { error_code: res.error })
   });
+  if (res.error === "conflict") return { ...res, row: await require("./coldCalls").getRow(pool, actor, rowId) };
   if (res.error) return res;
   publish(pool, actor.agency_id, res.sheetId);
   return { ok: true, duplicate: res.duplicate, row: await require("./coldCalls").getRow(pool, actor, rowId) };
@@ -95,13 +97,19 @@ async function decideRemoval(pool, actor, requestId, approve) {
   if (!Authz.isManager(actor)) return { error: "forbidden" };
   if (!UUID_RE.test(String(requestId || ""))) return { error: "not_found" };
   const res = await withTransaction(pool, async (client) => {
+    // Use the same row-first lock order as requestRemoval when moving pending requests.
+    const { rows: [row] } = await client.query(
+      `SELECT r.* FROM cold_call_removal_requests q
+         JOIN cold_call_rows r ON r.id = q.row_id AND r.agency_id = q.agency_id
+        WHERE q.id = $1 AND q.agency_id = $2 FOR UPDATE OF r`, [requestId, actor.agency_id]
+    );
+    if (!row) return { error: "not_found" };
     const { rows: [q] } = await client.query(
       "SELECT * FROM cold_call_removal_requests WHERE id = $1 AND agency_id = $2 FOR UPDATE", [requestId, actor.agency_id]
     );
     if (!q) return { error: "not_found" };
     if (q.status !== "pending") return { conflict: true, status: q.status };
     if (approve) {
-      const { rows: [row] } = await client.query("SELECT * FROM cold_call_rows WHERE id = $1 AND agency_id = $2 FOR UPDATE", [q.row_id, actor.agency_id]);
       // The number may have moved slot since the request (an earlier removal shifted it); match by hash.
       const slot = [1, 2].find((s) => slotPhone(row, s) && Leads.phoneHash(slotPhone(row, s)) === q.phone_hash);
       if (slot) {
@@ -119,6 +127,12 @@ async function decideRemoval(pool, actor, requestId, approve) {
             WHERE id = $1 AND agency_id = $2`,
           [row.id, actor.agency_id, other.phone || null, other.phone ? other.wrong : false, leaves]
         );
+        if (slot === 1 && other.phone) {
+          await client.query(
+            "UPDATE cold_call_removal_requests SET slot = 1 WHERE row_id = $1 AND agency_id = $2 AND phone_hash = $3 AND status = 'pending'",
+            [row.id, actor.agency_id, Leads.phoneHash(other.phone)]
+          );
+        }
       }
     }
     await client.query(

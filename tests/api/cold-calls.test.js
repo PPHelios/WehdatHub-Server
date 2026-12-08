@@ -293,6 +293,26 @@ test("wrong number moves to the alternate number, can be undone, and drops the r
   expect((await auth(api.post(`/api/v1/cold-calls/rows/${first.id}/status`)).send({ status: "no_answer", version: w2.body.row.version })).body.error).toBe("cold_call_not_callable");
 });
 
+test.each([1, 2])("wrong-number retry never marks the other slot when slot %s becomes blocked", async (phoneSlot) => {
+  const plan = await ColdCalls.planSheet(h.pool, manager, {
+    rows: [{ rowNumber: 1, cells: { name: "Two Numbers", phone: "01070707081", phone2: "01070707082" } }]
+  }, { defaultAssigneeId: broker.id });
+  const { sheet } = await ColdCalls.createSheet(h.pool, manager, plan);
+  const token = await tokenFor(broker);
+  const api = request(h.app.app);
+  const auth = (r) => r.set("Authorization", `Bearer ${token}`);
+  const before = (await auth(api.get(`/api/v1/cold-calls/sheets/${sheet.id}/next`))).body.row;
+  const blocked = phoneSlot === 1 ? "+201070707081" : "+201070707082";
+  await h.pool.query("INSERT INTO cold_call_do_not_contact (agency_id, phone_e164) VALUES ($1, $2)", [h.AGENCY_A, blocked]);
+
+  const stale = await auth(api.post(`/api/v1/cold-calls/rows/${before.id}/status`)).send({ status: "wrong_number", phoneSlot, version: before.version });
+  expect(stale.status).toBe(409);
+  expect(stale.body).toMatchObject({
+    error: "cold_call_not_callable",
+    row: { version: before.version, phone1_wrong: false, phone2_wrong: false, call_slot: phoneSlot === 1 ? 2 : 1 }
+  });
+});
+
 test("do not contact blocks the number on other sheets and in later imports", async () => {
   const mk = async (title, phone) => {
     const plan = await ColdCalls.planSheet(h.pool, manager, { rows: [{ rowNumber: 1, cells: { name: "Ask Not", phone } }] }, { title, defaultAssigneeId: broker.id, skipExistingLeads: false });
@@ -517,6 +537,29 @@ test("request removal pauses the number, review approves or rejects, and approva
   expect(audit.length).toBeGreaterThanOrEqual(4);
   expect(audit.some((a) => a.p.includes("70707163"))).toBe(false);
   expect((await ColdCalls.nextRow(h.pool, broker, sheet.id)).dropped).toBe(1);
+});
+
+test("approving a removal keeps the alternate paused and rejects requests from a stale version", async () => {
+  const plan = await ColdCalls.planSheet(h.pool, manager, { rows: [
+    { rowNumber: 1, cells: { name: "Two removals", phone: "01070707171", phone2: "01070707172" } }
+  ] }, { defaultAssigneeId: broker.id });
+  const { sheet } = await ColdCalls.createSheet(h.pool, manager, plan);
+  const [row] = (await ColdCalls.getSheet(h.pool, broker, sheet.id)).rows;
+  const [token, mToken] = await Promise.all([tokenFor(broker), tokenFor(manager)]);
+  const api = request(h.app.app);
+  const remove = (phoneSlot) => api.post(`/api/v1/cold-calls/rows/${row.id}/removal`)
+    .set("Authorization", `Bearer ${token}`).send({ phoneSlot, version: row.version });
+  const review = () => api.get(`/api/v1/cold-calls/sheets/${sheet.id}/removals`).set("Authorization", `Bearer ${mToken}`);
+  expect((await remove(1)).status).toBe(200);
+  expect((await remove(2)).status).toBe(200);
+  const { id } = (await review()).body.requests.find((q) => q.slot === 1);
+  const approved = await api.post(`/api/v1/cold-calls/removals/${id}/approve`).set("Authorization", `Bearer ${mToken}`);
+  expect(approved.status).toBe(200);
+  expect(approved.body.row).toMatchObject({ phone_e164: "+201070707172", call_slot: null });
+  expect((await review()).body.requests.find((q) => q.status === "pending")).toMatchObject({ slot: 1, phone: "+201070707172" });
+  const stale = await remove(1);
+  expect(stale.status).toBe(409);
+  expect(stale.body.row).toMatchObject({ phone_e164: "+201070707172", call_slot: null });
 });
 
 test("the personal queue counts eligible rows across sheets and advances to the next sheet", async () => {

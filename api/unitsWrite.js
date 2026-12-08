@@ -3,6 +3,7 @@
 // plan limit). The fields use the website form's names (web/forms/unitForm.js), so both screens share one set of rules.
 "use strict";
 
+const { createHash, randomUUID } = require("node:crypto");
 const L = require("../lib/listing");
 const AI = require("../lib/ai");
 const AiBlock = require("../lib/aiBlock");
@@ -28,6 +29,8 @@ const UnitDelete = require("../services/unitDelete");
 const Leases = require("../services/leases");
 const Privacy = require("../services/unitPrivacy");
 const Catalogue = require("../services/catalogue");
+const ChatFp = require("../domain/chatFingerprint");
+const ChatDecisions = require("../services/chatDecisions");
 
 const MAX_DESCRIBE = 4000;
 const { L: L10n } = require("../lib/copy");
@@ -63,7 +66,7 @@ async function storePhotos(broker, files) {
     try {
       const start = Date.now();
       const jpeg = await normalizeImageBuffer(files[i].buffer).finally(() => { timings.imageMs += Date.now() - start; });
-      const url = await Supabase.uploadListingImage(broker.agency_id, `listings/${broker.agency_id}/app/${broker.id}/${Date.now()}_${i}.jpg`, jpeg, timings);
+      const url = await Supabase.uploadListingImage(broker.agency_id, `listings/${broker.agency_id}/app/${broker.id}/${randomUUID()}.jpg`, jpeg, timings);
       if (url) urls.push(url);
       else failed++;
     } catch {
@@ -368,12 +371,18 @@ function register(api, { pool }) {
     const files = filesOf(req, "photos").slice(0, MAX_PHOTOS);
     const keys = Uploads.keysOf(req.body).slice(0, Math.max(0, MAX_PHOTOS - files.length));
     const staged = await Uploads.verify(pool, broker, keys);
-    if (staged.missing.length) return res.status(422).json({ error: "photo_missing", keys: staged.missing });
-    const photos = await storePhotos(broker, files);
+    const requestKey = SaveKeys.keyOf(req.body);
+    const photos = await storePhotos(broker, staged.missing.length ? [] : files);
     const out = await Edits.withCodeLock(pool, broker.agency_id, req.params.code, async (client) => {
       const listing = await Store.findByCode(client, broker.agency_id, req.params.code, { forUpdate: true });
       if (!listing) return { rollback: true, missing: true };
       if (!Authz.canEdit(broker, listing)) return { rollback: true, forbidden: true };
+      const saveKey = requestKey && createHash("sha256").update(`photos:${broker.id}:${listing.id}:${requestKey}`).digest("hex");
+      const key = await SaveKeys.claim(client, broker.agency_id, saveKey, "edit");
+      const readImages = async () => (await client.query("SELECT id, url, position FROM listing_images WHERE listing_id = $1 ORDER BY position", [listing.id])).rows;
+      if (!key.first) return { rollback: true, repeat: true, images: await readImages() };
+      if (staged.missing.length) return { rollback: true, photoMissing: true };
+      if (photos.failed) return { rollback: true, uploadFailed: true };
       if (!(await Uploads.attach(client, broker, keys))) return { rollback: true, photosUsed: true };
       const left = (await client.query("SELECT count(*)::int AS n FROM listing_images WHERE listing_id = $1 AND NOT (id = ANY($2::uuid[]))", [listing.id, removeIds])).rows[0].n;
       if (left + photos.urls.length + keys.length > MAX_PHOTOS) return { rollback: true, tooMany: true };
@@ -381,17 +390,21 @@ function register(api, { pool }) {
       await Store.addPhotos(client, listing, [...staged.paths, ...photos.urls]);
       if (order.length > 1) await Store.reorderPhotos(client, listing, order);
       await client.query("UPDATE listings SET flyer_cache = '{}'::jsonb, updated_at = now() WHERE id = $1", [listing.id]);
-      const images = (await client.query("SELECT id, url, position FROM listing_images WHERE listing_id = $1 ORDER BY position", [listing.id])).rows;
-      return { removed, images, listing };
+      await SaveKeys.attach(client, broker.agency_id, saveKey, listing.code);
+      return { removed, images: await readImages(), listing };
     });
-    if (!out.images) Supabase.deleteStorageFiles(photos.urls).catch(() => {});
+    if (!out.images || out.repeat) Supabase.deleteStorageFiles(photos.urls).catch(() => {});
     if (out.missing) return res.status(404).json({ error: "not_found" });
     if (out.forbidden) return res.status(403).json({ error: "forbidden" });
+    if (out.photoMissing) return res.status(422).json({ error: "photo_missing", keys: staged.missing });
+    if (out.uploadFailed) return res.status(502).json({ error: "upload_failed" });
     if (out.photosUsed) return res.status(409).json({ error: "photos_used" });
     if (out.tooMany) return res.status(422).json({ error: "too_many_photos", max: MAX_PHOTOS });
-    if (out.removed.length) Supabase.deleteStorageFiles(out.removed).catch(() => {});
-    logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, listing_code: out.listing.code, operation_type: "app_unit_photos", image_process_ms: photos.imageMs, storage_upload_ms: photos.uploadMs, metadata: { added: photos.urls.length, removed: out.removed.length } });
-    return res.json({ images: out.images.map((i) => ({ id: i.id, url: Supabase.photoUrl(i.url), position: i.position })), failed: photos.failed });
+    if (!out.repeat) {
+      if (out.removed.length) Supabase.deleteStorageFiles(out.removed).catch(() => {});
+      logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, listing_code: out.listing.code, operation_type: "app_unit_photos", image_process_ms: photos.imageMs, storage_upload_ms: photos.uploadMs, metadata: { added: photos.urls.length, removed: out.removed.length } });
+    }
+    return res.json({ images: out.images.map((i) => ({ id: i.id, url: Supabase.photoUrl(i.url), position: i.position })), failed: 0 });
   });
 
   // One-time upload links so the app sends each photo straight to storage (never through this server). Then create or add photos
@@ -413,6 +426,10 @@ function register(api, { pool }) {
     const { broker } = req.session;
     if (!(await RateLimit.apiGate(pool, res, `crm_write:broker:${broker.id}`, RateLimit.LIMITS.crmWriteBroker))) return;
     const fields = fieldsOf(req.body);
+    const { chat_fp: chatFp, post_fp: postFp } = req.body || {};
+    if ((chatFp !== undefined || postFp !== undefined) && !(ChatFp.isChatFp(chatFp) && ChatFp.isPostFp(postFp))) {
+      return res.status(400).json({ error: "bad_chat_fp" });
+    }
     const t0 = Date.now();
     const saveKey = SaveKeys.keyOf(req.body);
     const prior = await SaveKeys.lookup(pool, broker.agency_id, saveKey);
@@ -459,6 +476,7 @@ function register(api, { pool }) {
         const added = await Store.addPhotos(client, result.listing, photosUsed ? [] : [...staged.paths, ...photos.urls]);
         // The broker ordered the photos by hand (drag and drop in the app): AI ordering is skipped for this unit (saves AI credits).
         if (!(fields.photo_ai === true || fields.photo_ai === "1") && added.length) await Store.reorderPhotos(client, result.listing, added.map((r) => r.id), { force: true });
+        if (!photosUsed && chatFp) await ChatDecisions.record(client, broker.agency_id, broker.id, chatFp, [{ post_fp: postFp, outcome: "saved" }]);
       }
       if (!repeat) await client.query(result.listing && !photosUsed ? "COMMIT" : "ROLLBACK");
     } catch (err) {

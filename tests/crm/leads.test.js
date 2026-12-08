@@ -59,6 +59,16 @@ describe("capture and dedupe", () => {
     expect((await h.query("SELECT count(*)::int AS n FROM leads"))[0].n).toBe(1);
   });
 
+  test("simultaneous capture of the same normalized number creates one lead", async () => {
+    const results = await Promise.all([
+      capture("broker", { phones: "01012345678" }),
+      capture("broker", { phones: "+20 101 234 5678" })
+    ]);
+    expect(results.map((r) => r.outcome).sort()).toEqual(["created", "merged"]);
+    expect(results[0].lead.id).toBe(results[1].lead.id);
+    expect((await h.query("SELECT count(*)::int AS n FROM leads WHERE agency_id = $1", [B.broker.agency_id]))[0].n).toBe(1);
+  });
+
   test("dedupe checks second numbers; new numbers are added up to three", async () => {
     const first = await capture("broker", { phones: ["01012345678", "0225551234"] });
     expect(first.lead.phones).toEqual(["+201012345678", "+20225551234"]);

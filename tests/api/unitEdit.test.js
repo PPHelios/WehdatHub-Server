@@ -62,6 +62,69 @@ test("a colleague cannot edit the unit, but data entry can; the broker switch bl
   expect((await api().get("/api/v1/units/A-1/edit").set(await login("broker"))).status).toBe(403);
 });
 
+test("a partial photo upload failure keeps the original photos", async () => {
+  await ownUnit();
+  const [old] = await h.query(
+    "INSERT INTO listing_images (listing_id, agency_id, position, url) SELECT id, agency_id, 0, 'original.jpg' FROM listings WHERE code = 'A-1' AND agency_id = $1 RETURNING id",
+    [h.AGENCY_A]
+  );
+  const auth = await login("broker");
+  const jpeg = await require("sharp")({ create: { width: 4, height: 4, channels: 3, background: "red" } }).jpeg().toBuffer();
+  const before = [...h.Storage.objects.keys()];
+  const res = await api().post("/api/v1/units/A-1/photos").set(auth)
+    .field("remove", JSON.stringify([old.id]))
+    .attach("photos", jpeg, { filename: "good.jpg", contentType: "image/jpeg" })
+    .attach("photos", Buffer.from("broken image"), { filename: "broken.jpg", contentType: "image/jpeg" });
+  const images = (await api().get("/api/v1/units/A-1").set(auth)).body.images;
+  expect(images.map((i) => i.id)).toEqual([old.id]);
+  expect(res.status).toBe(502);
+  expect(res.body.error).toBe("upload_failed");
+  expect([...h.Storage.objects.keys()]).toEqual(before);
+});
+
+test.each(["staged", "multipart"])("retrying a saved %s photo edit does not add the photo twice", async (method) => {
+  await ownUnit();
+  const auth = await login("broker");
+  const jpeg = await require("sharp")({ create: { width: 4, height: 4, channels: 3, background: "red" } }).jpeg().toBuffer();
+  let key;
+  if (method === "staged") {
+    const signed = await api().post("/api/v1/units/photo-upload").set(auth).send({ count: 1 });
+    key = signed.body.uploads[0].key;
+    const [{ path }] = await h.query("SELECT path FROM unit_photo_uploads WHERE key = $1", [key]);
+    h.Storage.objects.set(path, jpeg);
+  }
+  const post = () => {
+    const req = api().post("/api/v1/units/A-1/photos").set(auth).field("save_key", "photo-save-retry");
+    return key ? req.field("photo_keys", JSON.stringify([key])) : req.attach("photos", jpeg, { filename: "good.jpg", contentType: "image/jpeg" });
+  };
+  const first = await post();
+  const retry = await post();
+  expect([first.status, retry.status]).toEqual([200, 200]);
+  expect(retry.body.images).toEqual(first.body.images);
+  expect((await api().get("/api/v1/units/A-1").set(auth)).body.images).toHaveLength(1);
+  expect(h.Storage.objects.size).toBe(1);
+});
+
+test("a completed WhatsApp create is remembered before the app receives the response", async () => {
+  const auth = await login("broker");
+  const complete = {
+    listing_type: "sale", market: "resale", property_type: "apartment", compound: "Hyde Park", price_value: "9000000",
+    area_value: "150", bedrooms: "3", bathrooms: "2", finishing: "fully_finished", owner_name: "Mr Owner", owner_phone: "01012345678"
+  };
+  const chat = "0123456789abcdef";
+  const decisions = () => api().get(`/api/v1/units/chat-decisions?chat_fp=${chat}`).set(auth);
+  const create = (code, post, fields = complete) => api().post("/api/v1/units").set(auth)
+    .field("fields", JSON.stringify({ ...fields, code, force: "1" }))
+    .field("chat_fp", chat).field("post_fp", post);
+  expect((await create("B-2", "invalid-post")).status).toBe(400);
+  expect((await create("A-1", "refused", {})).status).toBe(422);
+  expect((await decisions()).body.decisions).toEqual({});
+
+  const saved = await create("B-2", "savedpost");
+  expect(saved.status).toBe(201);
+  expect((await decisions()).body.decisions).toEqual({ savedpost: { outcome: "saved", at: expect.any(String) } });
+});
+
 test("compound suggestions and the stale filter", async () => {
   await h.insertListing({ code: "A-1", compound: "Mivida" });
   await h.insertListing({ code: "A-2", compound: "Mivida" });

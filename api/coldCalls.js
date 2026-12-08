@@ -165,7 +165,8 @@ function register(api, { pool }) {
   });
 
   api.post("/cold-calls/rows/:id/removal", async (req, res) => {
-    const out = await Removals.requestRemoval(pool, req.session.broker, req.params.id, { phoneSlot: req.body?.phoneSlot, reason: req.body?.reason });
+    const out = await Removals.requestRemoval(pool, req.session.broker, req.params.id, { phoneSlot: req.body?.phoneSlot, reason: req.body?.reason, version: req.body?.version });
+    if (out.error === "conflict") return res.status(409).json({ error: out.error, row: out.row });
     if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
     return res.json(out);
   });
