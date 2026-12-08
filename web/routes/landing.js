@@ -41,6 +41,7 @@ function mountLanding(app, { pool, assets }) {
     const page = TEMPLATE.replace("__THEME__", assets.url("landing/theme-init.js"))
       .replace("__FONT__", assets.url("fonts/readex-400.woff2"))
       .replace("__CSS__", assets.url("landing/site.css"))
+      .replace("__APPCSS__", assets.url("app.css"))
       .replace("__JS__", assets.url("landing/site.js"))
       .replace("__DATA__", () => jsonForScript(data));
     // The page's scripts build small styled bits with style="" attributes; allow those (not <style> blocks, not inline script).

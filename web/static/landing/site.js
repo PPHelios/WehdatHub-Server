@@ -33,14 +33,14 @@ function applyLang(){
  buildMarquee();buildTabs();orderGroups();$$('.fx-v').forEach(e=>{if(e.closest('.fx-t.in'))e.textContent=N(+e.dataset.cu)+(lang==='ar'?'٪':'%')});renderBill();renderPlans();applyTheme(document.documentElement.dataset.theme==='light'?'light':'dark');
 }
 function orderGroups(){
- const ag=document.documentElement.dataset.view==='agency',g1=$('#g1'),g2=$('#g2'),g3=$('#g3'),seq=ag?[g3,g1,g2]:[g1,g2,g3];
+ const ag=document.documentElement.dataset.view==='agency',g1=$('#g1'),g2=$('#g2'),g3=$('#g3'),gp=$('#gp'),seq=ag?[g3,g1,gp,g2]:[g1,gp,g2,g3];
  let ref=$('.mqs');seq.forEach(x=>{if(ref.nextElementSibling!==x)ref.after(x);ref=x});
  seq.filter(x=>ag||x!==g3).forEach((x,i)=>{$('.gn',x).textContent=lang==='ar'?N(i+1):'0'+(i+1);x.classList.toggle('alt',i%2===1);x.classList.toggle('dots',i%2===1)});
 }
 function titleGhost(){if(RM||!document.documentElement.classList.contains('loaded'))return null;const o=$$('.hero h1').find(h=>h.offsetParent);if(!o)return null;const g=o.cloneNode(true);g.classList.add('ghost');g.removeAttribute('data-only');g.style.top=o.offsetTop+'px';o.parentNode.appendChild(g);return g}
 function syncForm(v){const a=v==='agency';['f-agency','f-team'].forEach(i=>{const e=$('#'+i);if(e){e.disabled=!a;e.classList.remove('bad')}});const t=$('#f-team1');if(t)t.disabled=a;$$('#bkForm .err').forEach(e=>e.textContent='')}
 function setView(v){const gh=titleGhost();document.documentElement.dataset.view=v;if(gh){requestAnimationFrame(()=>gh.classList.add('go'));setTimeout(()=>gh.remove(),650);const n=$$('.hero h1').find(h=>h.offsetParent);if(n){n.classList.add('swap');setTimeout(()=>n.classList.remove('swap'),1500)}}cmpSel=-1;ls.set('wh_view',v);syncForm(v);$$('#viewSeg button,#viewSeg2 button').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v));period=v==='agency'?12:1;orderGroups();renderPlans()}
-function applyTheme(t){const h=document.documentElement;h.dataset.theme=t;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#EEF3F1':'#060908';const b=$('#thm');b.setAttribute('aria-pressed',t==='light');b.setAttribute('aria-label',t==='light'?L('الوضع الغامق','Dark mode'):L('الوضع الفاتح','Light mode'));b.innerHTML=t==='light'?'<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>':'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'}
+function applyTheme(t){const h=document.documentElement;h.dataset.theme=t;$$('.amock iframe').forEach(f=>f.contentDocument&&f.contentDocument.documentElement.setAttribute('data-theme',t));const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#EEF3F1':'#060908';const b=$('#thm');b.setAttribute('aria-pressed',t==='light');b.setAttribute('aria-label',t==='light'?L('الوضع الغامق','Dark mode'):L('الوضع الفاتح','Light mode'));b.innerHTML=t==='light'?'<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>':'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'}
 
 /* ---------- demo engine (one timeline helper) ---------- */
 const demos=[];
@@ -297,6 +297,14 @@ function privGo(d){
   setTimeout(()=>{const a=row.getBoundingClientRect(),b=sp.getBoundingClientRect();sp.style.opacity=1;if(!RM)sp.animate([{transform:`translate(${a.left-b.left}px,${a.top-b.top}px) scale(.8)`,opacity:.2},{transform:'none',opacity:1}],{duration:800,easing:'cubic-bezier(.2,.8,.2,1)'});$('.pc2',s).textContent=N(k+1);$('.pool',s).classList.add('has')},RM?0:k*350)});
  $('small',row).textContent=L('٠ ليدز','0 leads');setTimeout(()=>$('.pf',s).classList.add('on'),RM?0:1200);
 }
+/* ---------- primary projects: the web app's own pages (templates in index.html) in the web app's own stylesheet ---------- */
+const appMock=k=>({once:true,
+ build(d){
+  d.st.innerHTML=`<div class="screen amock"><iframe sandbox="allow-same-origin" tabindex="-1" scrolling="no" title="${L('شاشة من التطبيق','A screen of the app')}"></iframe></div>`;
+  $('iframe',d.st).srcdoc=`<!doctype html><html lang="${lang}" dir="${lang==='ar'?'rtl':'ltr'}" data-theme="${document.documentElement.dataset.theme==='light'?'light':'dark'}"><head><meta charset="utf-8"><link rel="stylesheet" href="${$('#gp').dataset.appCss}"></head><body><main style="zoom:.8">${$(`template[data-am="${k}"][data-l="${lang}"]`).innerHTML}</main></body></html>`;
+ },
+ async run(d,c){if(RM)return;await c.wait(2600);const w=$('iframe',d.st).contentWindow;w.scrollTo({top:w.document.documentElement.scrollHeight,behavior:'smooth'})}});
+['pask','pinfo','pplan','pfiles'].forEach(k=>DEFS[k]=appMock(k));
 /* ---------- 6 board ---------- */
 const STG=()=>[L('جديد','New'),L('اتكلمنا','Contacted'),L('مهتم','Interested'),L('معاينة','Showing'),L('تفاوض','Negotiation'),L('حجز','Reservation'),L('اتقفلت','Won'),L('ما تمّتش','Lost')];
 const SRC=()=>[['Facebook',124,6,18000],['Bayut',86,5,12000],['Dubizzle',54,2,6000],['Nawy',31,3,4000],[L('ترشيح','Referral'),22,4,0]];
@@ -578,6 +586,7 @@ function initForm(){
 /* ---------- groups: tab list + ONE device per group ---------- */
 const GRP=[
  {id:'g1',t:[['voice',16],['wa',10],['map',14],['ads',12],['link',12],['xl',9,1,location.host+'/app/units/import']]},
+ {id:'gp',t:[['pask',11],['pinfo',9],['pplan',10],['pfiles',10]]},
  {id:'g2',t:[['home',9],['leads',16],['req',9],['calls',10],['board',7,1,location.host+'/app/leads/board']]},
  {id:'g3',t:[['showing',6],['team',9],['rr',8],['src',7,1,location.host+'/app/sources'],['priv',8]]}];
 const GTX=()=>({
@@ -587,6 +596,10 @@ const GTX=()=>({
  ads:[L('إعلان جاهز بلوجو شركتك','A ready ad with your logo'),L('اختار المنصة، والنص والصورة يتجهزوا لوحدهم','Pick the platform; the text and photo get ready')],
  link:[L('العميل فتح اللينك؟ هتعرف في ساعتها','Client opened your link? You know right away.'),L('ابعت لينك الوحدة على واتساب، وحيوصلك إشعار','Send the unit link on WhatsApp, and a notification reaches you')],
  xl:[L('إكسيل؟ ارفعه من الموقع','Got Excel? Upload it on the website'),L('اسحب الملف، وصّل الأعمدة، واستورد','Drop the file, match the columns, import')],
+ pask:[L('اسأل بكلامك: المقدم والسنين والمساحة','Ask in your own words: down payment, years, size'),L('«١٢٠ متر في التجمع، مقدم ١٠٪ على ٨ سنين» والمشاريع المناسبة تطلعلك','"120m in New Cairo, 10% down over 8 years" and the projects that fit come up')],
+ pinfo:[L('المشروع كله قدامك وإنت على التليفون','The whole project in front of you, mid-call'),L('المساحة والسعر والمقدم والتقسيط والمميزات المسجلة، وسابقة أعمال المطور في صفحته. المدير يضيفه من المكتبة أو يكتبه','Size, price, down payment, term and saved features; the developer\'s past projects are on their page. Your manager adds it from the library or types it in')],
+ pplan:[L('جدول سداد للعميل','A payment schedule for your client'),L('لوحدة متسجلة على المشروع بسعرها: اختار المقدم والسنين وحمّل الجدول بالتواريخ إكسيل','For a unit saved on the project with its price: pick down payment and years, then download the dated schedule as Excel')],
+ pfiles:[L('ابعت الملفات من غير ما تدوّر في فولدرات','Send files without digging through folders'),L('علّم على البروشور والماستر بلان وابعتهم في رسالة واتساب واحدة','Tick the brochure and master plan and send them in one WhatsApp message')],
  home:[L('مين مستني رد؟ مين متأخر؟ التطبيق بيقولك','Who\'s waiting? Who\'s late? The app tells you.'),L('أولويات النهارده والفلوس وأهداف الشهر قدامك','Today\'s priorities, money and the month\'s targets in front of you')],
  leads:[L('ليدز فيسبوك والمنصات تدخل لقايمتك','Facebook and portal leads land in your list'),L('والرقم تكتبه مرة واحدة بس','And you type the number only once')],
  req:[L('العميل عايز حاجة مش عندك؟ سجّل طلبه','Client wants something you don\'t have? Save the request'),L('والبرنامج حينبهك أول ما تظهر وحدة مطابقة','You are alerted when a matching unit shows up')],

@@ -859,3 +859,6 @@ html[data-theme=light] #features .tr-i svg{stroke:#0f6f52}
 .fr-w{width:100%}
 .ta-s{text-align:start}
 .mt8{margin-block-start:8px}
+
+.gd{flex-wrap:wrap}.mk-note{flex-basis:100%;margin:10px auto 0;text-align:center;font-size:12px;line-height:1.5;color:var(--muted)}
+.amock{padding-block-start:38px}.amock iframe{flex:1;width:100%;border:0;pointer-events:none}
