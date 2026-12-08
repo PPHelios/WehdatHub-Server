@@ -16,7 +16,7 @@ const Suggest = require("./placeSuggest");
 const SORTS = ["best", "cheap", "pricey", "small", "big", "down"];
 const MAX_OFFERS_SHOWN = 5;
 const MAX_PER_PAGE = 25;
-const OFFER_KEYS = ["area_min", "area_max", "price_min", "price_max", "max_installment", "max_down_payment", "bedrooms_min", "bedrooms_max"];
+const OFFER_KEYS = ["area_min", "area_max", "price_min", "price_max", "max_installment", "max_down_payment", "bedrooms_min", "bedrooms_max", "payment_years", "payment_down_pct"];
 // The explicit filter row of the page (short names) → the filters of domain/searchQuery.
 const EXPLICIT = { pmin: "price_min", pmax: "price_max", amin: "area_min", amax: "area_max", dmax: "max_down_payment", imax: "max_installment" };
 const n = (v) => (v == null || v === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null);
@@ -80,6 +80,19 @@ function projectDown(p) {
   return p.price_from != null && p.down_pct_min != null ? Math.round((Number(p.price_from) * Number(p.down_pct_min)) / 100) : null;
 }
 
+/**
+ * Can this be paid the way it was asked: at least this many installment years, at most this down payment (% or EGP)? One way of paying
+ * must satisfy all of them together: the offer's own numbers, or one saved payment plan applied to its price.
+ */
+function payFits(price, own, plans, f) {
+  const ways = [own, ...plans.map((pl) => ({ years: pl.years, pct: pl.pct, down: price != null ? Math.round((price * pl.pct) / 100) : null }))];
+  return ways.some((w) =>
+    (f.payment_years == null || (w.years != null && w.years >= f.payment_years)) &&
+    (f.payment_down_pct == null || (w.pct != null && w.pct <= f.payment_down_pct + 0.05)) &&
+    (f.max_down_payment == null || (w.down != null && w.down <= f.max_down_payment))
+  );
+}
+
 function sortKeys(g) {
   const prices = g.offers.map((o) => o.price).filter((x) => x != null);
   const areas = g.offers.map((o) => o.area).filter((x) => x != null);
@@ -94,7 +107,7 @@ function sortKeys(g) {
 }
 
 /**
- * @param {object} filters domain/searchQuery filters (place_terms, locations, places, features, area_*, price_*, max_down_payment, max_installment, bedrooms_*)
+ * @param {object} filters domain/searchQuery filters (place_terms, locations, places, features, area_*, price_*, max_down_payment, max_installment, payment_years, payment_down_pct, bedrooms_*)
  * @param {{ sort?: string, page?: number, perPage?: number, q?: string, explicit?: object, lang?: string, developer?: string }} opts
  */
 async function search(pool, agencyId, filters = {}, { sort = "best", page = 1, perPage = 10, q = "", explicit = {}, lang = "ar", developer = null, unitsOnly = false } = {}) {
@@ -109,7 +122,7 @@ async function search(pool, agencyId, filters = {}, { sort = "best", page = 1, p
   if (!asked || f.listing_type === "rent") return empty;
 
   await (require("../lib/viewGuard").active() ? Promise.resolve() : Offers.sync(pool, agencyId));
-  const [{ rows: projects }, { rows: offerRows }, lists] = await Promise.all([
+  const [{ rows: projects }, { rows: offerRows }, lists, { rows: planRows }] = await Promise.all([
     pool.query(
       `SELECT p.id, p.name, p.name_en, p.status, p.district, p.city, p.governorate, p.delivery_year, p.delivery_quarter, p.delivery_raw, p.notes, p.updated_at,
               p.price_from, p.area_acres, p.down_pct_min, p.years_max, p.discount_pct, p.bedroom_options, p.property_types, p.feature_keys, p.place_ids, p.developer_id,
@@ -119,8 +132,14 @@ async function search(pool, agencyId, filters = {}, { sort = "best", page = 1, p
       [agencyId]
     ),
     pool.query("SELECT * FROM project_offers WHERE agency_id = $1 ORDER BY price, id", [agencyId]),
-    Suggest.lists(pool)
+    Suggest.lists(pool),
+    pool.query("SELECT project_id, years, down_payment_pct FROM project_plans WHERE agency_id = $1 AND exception_status IS DISTINCT FROM 'needs_approval'", [agencyId])
   ]);
+  const plansOf = new Map();
+  for (const pl of planRows) {
+    if (!plansOf.has(pl.project_id)) plansOf.set(pl.project_id, []);
+    plansOf.get(pl.project_id).push({ years: n(pl.years), pct: n(pl.down_payment_pct) });
+  }
   const byProject = new Map();
   for (const o of offerRows) {
     if (!byProject.has(o.project_id)) byProject.set(o.project_id, []);
@@ -137,7 +156,11 @@ async function search(pool, agencyId, filters = {}, { sort = "best", page = 1, p
     if (places.length && !((p.place_ids || []).some((id) => placeIds.has(id)) || ProjectNotes.matchesPlace(p, places))) continue;
     if (featureKeys.length && !featureKeys.every((k) => (p.feature_keys || []).includes(k))) continue;
     const all = byProject.get(p.id) || [];
-    const fitting = all.filter((u) => ProjectNotes.unitFits(u, f));
+    const plans = plansOf.get(p.id) || [];
+    const fitting = all.filter((u) =>
+      ProjectNotes.unitFits(u, { ...f, max_down_payment: null }) &&
+      payFits(u.price, { years: u.years, down: u.down, pct: u.down != null && u.price ? (u.down / u.price) * 100 : null }, plans, f)
+    );
     if (all.length) {
       // A project with unit details shows only if a unit fits what was asked about units; with none asked it shows its units.
       if (offerLevel && !fitting.length) continue;
@@ -148,14 +171,16 @@ async function search(pool, agencyId, filters = {}, { sort = "best", page = 1, p
       const beds = (p.bedroom_options || []).map(Number);
       if (f.bedrooms_min != null && !beds.some((b) => b >= f.bedrooms_min && (f.bedrooms_max == null || b <= f.bedrooms_max))) continue;
       if (f.area_min != null || f.area_max != null || f.max_installment != null) continue; // the project does not say
-      if (f.max_down_payment != null && !(projectDown(p) != null && projectDown(p) <= f.max_down_payment)) continue;
+      // Saved plans say how it is paid; without any, the project's summary numbers do.
+      const summary = plans.length ? {} : { years: n(p.years_max), pct: n(p.down_pct_min), down: projectDown(p) };
+      if (!payFits(n(p.price_from), summary, plans, f)) continue;
     }
     if (unitsOnly && !fitting.length) continue;
     // Why it is listed: everything that was asked and that it satisfied (a project that fails any asked check is not here at all).
     const matched = [
       places.length && "place", featureKeys.length && "features", developer && "developer",
       (f.price_min != null || f.price_max != null) && "price", (f.area_min != null || f.area_max != null) && "area",
-      (f.bedrooms_min != null || f.bedrooms_max != null) && "bedrooms", f.max_down_payment != null && "down", f.max_installment != null && "installment"
+      (f.bedrooms_min != null || f.bedrooms_max != null) && "bedrooms", (f.max_down_payment != null || f.payment_down_pct != null) && "down", f.max_installment != null && "installment", f.payment_years != null && "years"
     ].filter(Boolean);
     groups.push({ project: p, offers: fitting.sort((a, b) => a.price - b.price), offers_total: fitting.length, matched });
   }
@@ -254,7 +279,7 @@ async function browse(pool, actor, opts = {}) {
 }
 
 // The filters a chip stands for (a chip can be dropped with ?drop=place,area,price,down,inst).
-const DROPS = { place: ["locations", "places", "place_terms"], area: ["area_min", "area_max"], price: ["price_min", "price_max"], down: ["max_down_payment"], inst: ["max_installment"], beds: ["bedrooms_min", "bedrooms_max"], features: ["features"] };
+const DROPS = { place: ["locations", "places", "place_terms"], area: ["area_min", "area_max"], price: ["price_min", "price_max"], down: ["max_down_payment", "payment_down_pct"], years: ["payment_years"], inst: ["max_installment"], beds: ["bedrooms_min", "bedrooms_max"], features: ["features"] };
 
 /**
  * The results of a question as the website and the app both ask for them: the question's filters (minus dropped chips), the page's explicit

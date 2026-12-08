@@ -67,7 +67,8 @@ function register(api, { pool }) {
       .sort((a, b) => order[a.role] - order[b.role] || a.position - b.position)
       .map((i) => ({ id: i.id, url: Storage.photoUrl(i.url), role: i.role, kind: i.kind, mime: i.mime, match_status: i.match_status || null, listing_ids: i.listing_ids || [] }));
     const cover = images.find((i) => i.role === "shared" && String(i.mime).startsWith("image/"));
-    return res.json({ ...data, images, cover_url: cover ? cover.url : null, canEdit: isManager(actor) });
+    const materials = data.materials.map((m) => ({ ...m, url: Storage.photoUrl(m.url) }));
+    return res.json({ ...data, materials, images, cover_url: cover ? cover.url : null, canEdit: isManager(actor) });
   });
 
   // Photos of a new or existing project (the website's upload twin): images only, up to 10, no AI: every photo is shared with all units.

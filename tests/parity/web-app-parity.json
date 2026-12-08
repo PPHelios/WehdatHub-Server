@@ -17,6 +17,7 @@
  "/catalogue/projects/:id/calculator.xlsx": "web-only: spreadsheet download",
  "/catalogue/projects/:id/plans/:planId": "web-only: payment-plan editor (mobile displays the plans on the project)",
  "/catalogue/projects/:id/present": "web-only: client presentation page",
+ "/catalogue/projects/:id/send": "api:/catalogue/projects/:id",
  "/catalogue/projects/:id/sheets/:sid": "api:/catalogue/projects/:id/sheets/:sid",
  "/catalogue/updates": "api:/catalogue/updates",
  "/catalogue/updates/:id": "api:/catalogue/updates/:id",

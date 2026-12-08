@@ -20,7 +20,8 @@ const CHIP_TEXT = {
   place: (v, lang) => `${L(lang, "المكان", "Place")}: ${[...(v.place_terms || []), ...(v.locations || [])].filter(Boolean).join("، ")}`,
   area: (v, lang) => `${L(lang, "المساحة", "Area")}: ${v.area_min != null && v.area_max != null ? `${v.area_min}-${v.area_max}` : v.area_min != null ? `${v.area_min}+` : `≤ ${v.area_max}`} m²`,
   price: (v, lang) => `${L(lang, "السعر", "Price")}: ${v.price_min != null ? money(v.price_min) : ""}${v.price_min != null && v.price_max != null ? " - " : v.price_max != null ? "≤ " : "+"}${v.price_max != null ? money(v.price_max) : ""}`,
-  down: (v, lang) => `${L(lang, "المقدم لحد", "Down up to")} ${money(v.max_down_payment)}`,
+  down: (v, lang) => `${L(lang, "المقدم لحد", "Down up to")} ${[v.max_down_payment != null && money(v.max_down_payment), v.payment_down_pct != null && `${v.payment_down_pct}%`].filter(Boolean).join(" · ")}`,
+  years: (v, lang) => `${L(lang, "تقسيط", "Installments")} ${v.payment_years}+ ${L(lang, "سنين", "years")}`,
   inst: (v, lang) => `${L(lang, "القسط لحد", "Installment up to")} ${money(v.max_installment)}`,
   beds: (v, lang) => `${L(lang, "الغرف", "Bedrooms")}: ${v.bedrooms_min}${v.bedrooms_max != null && v.bedrooms_max !== v.bedrooms_min ? `-${v.bedrooms_max}` : ""}`,
   features: (v, lang) => `${L(lang, "المميزات", "Features")}: ${(v.features || []).join("، ")}`

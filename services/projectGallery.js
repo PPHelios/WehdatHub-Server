@@ -2,7 +2,7 @@
 // storage. With document reading on (the owner's switch, the same monthly pages and shared cache as price lists), AI
 // sorts every image or page into shared (renders, amenities, master plan), a layout (type, area, bedrooms, label,
 // attached to the matching units) or hidden; unsure layouts wait in a short list for the manager. With reading off
-// every photo is shared and the manager sorts by hand. Readers: sharedFor (client page, flyer) and layoutsFor (a unit).
+// a file name that says it is a layout (unit code, size) attaches it; every other photo is shared; the manager corrects by hand. Readers: sharedFor (client page, flyer) and layoutsFor (a unit).
 "use strict";
 
 const crypto = require("crypto");
@@ -60,11 +60,12 @@ async function upload(pool, actor, projectId, { files = [], pages = "", sort = f
   let position = last[0].n + 1;
   const out = { ok: true, added: 0, shared: 0, layouts: 0, matched: 0, unsure: 0, hidden: 0, ai, failed };
   for (const p of got.list) {
-    const c = results.get(p.fingerprint) || { kind: ai ? "other" : "render", layout: {} };
+    const named = ai ? null : G.fromFileName(p.name, units);
+    const c = results.get(p.fingerprint) || (named ? { kind: "layout", layout: named.layout } : { kind: ai ? "other" : "render", layout: {} });
     const role = ai && failed.includes(p.label) ? "shared" : G.roleOf(c.kind);
     const saved = await store(actor, project, p.data, p.mime);
     if (!saved) continue;
-    const match = role === "layout" ? G.matchUnits(c.layout, units) : null;
+    const match = role === "layout" ? named?.match || G.matchUnits(c.layout, units) : null;
     await pool.query(
       `INSERT INTO project_images (agency_id, project_id, url, storage_path, mime, role, kind, layout, match_status, listing_ids, position)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10::uuid[], $11)`,

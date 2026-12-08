@@ -39,6 +39,15 @@ test("rules: classify and match", () => {
   expect(G.matchUnits({ unit_type: "apartment", bedrooms: 3 }, units).status).toBe("unsure");
 });
 
+test("without AI a file name attaches a layout: by unit code or size; other photos stay shared", () => {
+  const units = [{ id: "a", code: "BD-1", property_type: "apartment", bedrooms: 3, area_value: 150 }, { id: "b", code: "BD-2", property_type: "apartment", bedrooms: 4, area_value: 220 }];
+  expect(G.fromFileName("BD-2.jpg", units).match).toEqual({ status: "matched", ids: ["b"] });
+  expect(G.fromFileName("layout 150m 3BR.png", units).match).toEqual({ status: "matched", ids: ["a"] });
+  expect(G.fromFileName("مخطط ٢٢٠ متر.jpg", units).match).toEqual({ status: "matched", ids: ["b"] });
+  expect(G.fromFileName("layout type A.png", units).match.status).toBe("unsure");
+  for (const name of ["pool.jpg", "IMG_20261203_150.jpg", "master plan 150m.png", "BD-12.jpg", undefined]) expect(G.fromFileName(name, units)).toBeNull();
+});
+
 test("AI sorts the photos; layouts attach to units; unsure waits; the client page shows shared photos and the unit's layout", async () => {
   const admin = await row("admin");
   const project = (await Catalogue.saveProject(h.pool, admin, { name: "Badya" })).project;

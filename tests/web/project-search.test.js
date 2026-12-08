@@ -57,6 +57,19 @@ test("grouped per project: each project once with its offers; a project with no 
   expect(r.total_options).toBe(r.projects.reduce((s, p) => s + p.offers_total, 0));
 });
 
+test("installment years and down payment: from the offer's own numbers or one saved plan, both met by the same way of paying", async () => {
+  const p = (await Catalogue.saveProject(h.pool, admin, { name: "Plan Only", price_from: "2000000" })).project;
+  await Catalogue.savePlan(h.pool, admin, p.id, { name: "A", down_payment_pct: "5", years: "6" });
+  await Catalogue.savePlan(h.pool, admin, p.id, { name: "B", down_payment_pct: "20", years: "10" });
+  const found = async (f) => names(await search(f)).includes("Plan Only");
+  expect(await found({ payment_years: 10 })).toBe(true);
+  expect(await found({ payment_down_pct: 10 })).toBe(true);
+  expect(await found({ payment_years: 8, payment_down_pct: 10 })).toBe(false); // no single plan does both
+  expect(await found({ payment_years: 12 })).toBe(false);
+  expect(await found({ max_down_payment: 100000 })).toBe(true); // 5% of 2,000,000
+  expect(await found({ max_down_payment: 50000 })).toBe(false);
+});
+
 test("pages: the counts, the page size and the page clamp", async () => {
   const far = await search({ place_terms: [AREA] }, { perPage: 4, page: 99 });
   expect(far.pages).toBe(3); // 11 projects in 4 a page

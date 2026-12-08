@@ -4,6 +4,8 @@
 // area range); anything less certain waits for a manager.
 "use strict";
 
+const { normalizeDigits } = require("../lib/text");
+
 const VERSION = "gallery-v1";
 const MAX_FILES = 10;
 const KINDS = ["render", "amenity", "master_plan", "layout", "other"];
@@ -66,4 +68,32 @@ function matchUnits(layout, units) {
   return ids.length ? { status: "matched", ids } : { status: "unsure", ids: [] };
 }
 
-module.exports = { VERSION, MAX_FILES, KINDS, TYPES, PROMPT, classify, roleOf, matchUnits };
+const NAME_TYPES = [
+  ["townhouse", /town ?house|تاون/], ["penthouse", /penthouse|بنتهاوس/], ["duplex", /duplex|دوبلكس/], ["studio", /studio|ستوديو|استوديو/],
+  ["chalet", /chalet|شاليه/], ["villa", /villa|فيلا/], ["apartment", /apartment|\bapt\b|شقة|شقه/]
+];
+
+/**
+ * A layout read from its file name when AI does not read the file: a unit's code ("BD-12.jpg"), or a size / the word layout
+ * ("layout 120m 3BR.png", "مخطط ١٥٠ متر.jpg"). → { layout, match } | null when the name does not say it is a layout.
+ */
+function fromFileName(fileName, units) {
+  const flat = (s) => ` ${normalizeDigits(String(s || "")).toLowerCase().replace(/[_\-.()]+/g, " ").replace(/\s+/g, " ").trim()} `;
+  const name = flat(String(fileName || "").replace(/\.[a-z0-9]{2,5}$/i, ""));
+  const coded = units.filter((u) => u.code && /\d/.test(u.code) && /\D/.test(u.code) && name.includes(flat(u.code))).map((u) => u.id);
+  if (coded.length) return { layout: {}, match: { status: "matched", ids: coded } };
+  if (/master|ماستر/.test(name)) return null;
+  const word = /layout|floor ?plan|مخطط|لاي ?اوت/.test(name);
+  const sized = name.match(/ (\d{2,4}) ?(?:m2|m²|sqm|sq m|متر|م|m)(?![a-z0-9\u0621-\u064a])/) || (word && name.match(/ (\d{2,3}) /));
+  if (!word && !sized) return null;
+  const bed = name.match(/(\d) ?(?:br|bed|bedrooms?|غرف|غرفة|غرفه|نوم)/);
+  const layout = {
+    unit_type: NAME_TYPES.find(([, re]) => re.test(name))?.[0] || null,
+    area: sized ? posNum(sized[1], 5000) : null,
+    bedrooms: bed ? Number(bed[1]) : null,
+    label: null
+  };
+  return { layout, match: matchUnits(layout, units) };
+}
+
+module.exports = { VERSION, MAX_FILES, KINDS, TYPES, PROMPT, classify, roleOf, matchUnits, fromFileName };

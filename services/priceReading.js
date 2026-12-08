@@ -109,7 +109,7 @@ async function pagesOf(files, pages, { version, maxPages = R.MAX_PAGES }) {
   }
   if (files.some((f) => !IMAGE_TYPES.test(f.mimetype || ""))) return { error: "NOT_SUPPORTED" };
   if (files.length > maxPages) return { error: "too_many_pages" };
-  return { list: files.map((f, i) => ({ label: i + 1, mime: f.mimetype, data: f.buffer, fingerprint: `${version}:${Pdf.imageFingerprint(f.buffer)}` })), pdf: null };
+  return { list: files.map((f, i) => ({ label: i + 1, name: f.originalname, mime: f.mimetype, data: f.buffer, fingerprint: `${version}:${Pdf.imageFingerprint(f.buffer)}` })), pdf: null };
 }
 
 /**

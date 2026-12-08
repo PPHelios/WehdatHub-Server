@@ -103,6 +103,8 @@ function plansReadSection(lang, project, reading, query = {}) {
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const sel = (on) => (on ? html` selected` : "");
+/** May this file go to a client? (The rule of Catalogue.clientMaterials.) */
+const sendable = (m) => m.client_visible && m.kind !== "price_sheet" && m.check_status !== "broken";
 const val = (v) => (v === null || v === undefined ? "" : String(Number.isFinite(Number(v)) && typeof v !== "string" ? Number(v) : v));
 const pctText = (v) => (v === null || v === undefined ? "—" : `${Number(v)}%`);
 
@@ -344,9 +346,10 @@ ${gallery || ""}
 <section class="card" id="materials">
   <h3>📁 ${L(lang, "الملفات واللينكات", "Materials")}</h3>
   ${materials.length ? html`<ul>${materials.map((m) => html`<li data-material="${m.id}" data-client-visible="${m.client_visible ? "1" : "0"}">
-    <a href="${m.url}" target="_blank" rel="noopener noreferrer">${m.storage_path ? "📎 " : ""}${m.label}</a> · ${label2(KIND, m.kind, lang)}${m.unit_type ? ` · ${m.unit_type}` : ""} · ${m.client_visible ? L(lang, "👁️ بيظهر للعميل", "👁️ Client-visible") : L(lang, "🔒 داخلي", "🔒 Internal")}${m.check_status === "broken" ? html` · <strong data-broken>⚠️ ${L(lang, "مبقاش بيفتح", "Not opening")}</strong>` : ""}
+    ${sendable(m) ? html`<input type="checkbox" name="m" value="${m.id}" form="send-files" aria-label="${L(lang, `ابعت «${m.label}»`, `Send “${m.label}”`)}"> ` : ""}<a href="${m.url}" target="_blank" rel="noopener noreferrer">${m.storage_path ? "📎 " : ""}${m.label}</a> · ${label2(KIND, m.kind, lang)}${m.unit_type ? ` · ${m.unit_type}` : ""} · ${m.client_visible ? L(lang, "👁️ بيظهر للعميل", "👁️ Client-visible") : L(lang, "🔒 داخلي", "🔒 Internal")}${m.check_status === "broken" ? html` · <strong data-broken>⚠️ ${L(lang, "مبقاش بيفتح", "Not opening")}</strong>` : ""}
     ${manager ? html`${m.kind === "price_sheet" ? "" : html`<form method="post" action="${base}/materials/${m.id}/visibility" class="inline"><input type="hidden" name="visible" value="${m.client_visible ? "0" : "1"}"><button type="submit" class="link">${m.client_visible ? L(lang, "خليه داخلي", "Make internal") : L(lang, "اعرضه للعميل", "Show to clients")}</button></form>`}
     <form method="post" action="${base}/materials/${m.id}/delete" class="inline" data-confirm="${L(lang, `تمسح «${m.label}»؟ مش هينفع ترجعه.`, `Delete “${m.label}”? This can't be undone.`)}"><button type="submit" class="link danger">${L(lang, "حذف", "Delete")}</button></form>` : ""}</li>`)}</ul>` : html`<p class="muted">${L(lang, "لسه مفيش ملفات أو لينكات.", "No files or links yet.")}</p>`}
+  ${materials.some(sendable) ? html`<form method="get" action="${base}/send" id="send-files"><button type="submit">📤 ${L(lang, "ابعت المختار للعميل", "Send ticked to a client")}</button></form>` : ""}
   ${manager ? html`<form method="post" action="${base}/materials" class="stack" data-material-form>
     <div class="row">
       <input name="label" required maxlength="80" placeholder="${L(lang, "الاسم (مثلاً: بروشور المرحلة 2)", "Label (e.g. Phase 2 brochure)")}" aria-label="${L(lang, "الاسم", "Label")}">
@@ -587,6 +590,22 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     ws.getColumn(2).numFmt = "dd/mm/yyyy";
     const buf = await wb.xlsx.writeBuffer();
     return res.set({ "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="schedule-${unit.code}.xlsx"` }).send(Buffer.from(buf));
+  });
+
+  // The ticked files as one WhatsApp message: shown first, then opened. Only what a client may see, whatever ids are asked.
+  web.get("/catalogue/projects/:id/send", async (req, res) => {
+    const lang = langOf(req);
+    const data = await Catalogue.getProject(pool, req.session.broker, req.params.id);
+    if (!data) return notFound(req, res);
+    const p = data.project;
+    const picked = new Set([].concat(req.query.m || []));
+    const files = data.materials.filter((m) => picked.has(m.id) && sendable(m));
+    const text = [lang === "en" ? p.name_en || p.name : p.name, ...files.map((m) => `${m.label}: ${Storage.photoUrl(m.url)}`)].join("\n");
+    const body = html`<section class="card stack">
+  ${files.length ? html`<p class="pre" dir="auto" data-send-text>${text}</p><p><a class="btn" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener noreferrer" data-send-whatsapp>📤 ${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a></p>` : html`<p>${L(lang, "علّم على ملف واحد على الأقل.", "Tick at least one file.")}</p>`}
+  <p><a class="btn secondary small" href="/app/catalogue/projects/${p.id}">${L(lang, "رجوع للمشروع", "Back to project")}</a></p>
+</section>`;
+    return page(req, res, { title: L(lang, "ابعت للعميل", "Send to client"), nav: "catalogue", body });
   });
 
   // Step 3: the project presentation a broker shows a client (phone first). Only client-visible files, approved plans
