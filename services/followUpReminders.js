@@ -136,11 +136,15 @@ async function remindDue(pool, { now = new Date(), limit = BATCH } = {}) {
          JOIN brokers b ON b.id = leads.assigned_broker_id
         WHERE ${Vis.allLeads()} AND leads.follow_up_status = 'open' AND leads.next_follow_up_at <= $1
           AND leads.assigned_broker_id IS NOT NULL AND leads.stage NOT IN ${Stages.CLOSED_SQL}
-          AND NOT (cardinality(leads.follow_up_reminded_steps) > 0 AND leads.follow_up_reminded_steps @> coalesce(
-                (SELECT array_agg(m::int) FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(b.notify_prefs->'reminder_minutes') = 'array' THEN b.notify_prefs->'reminder_minutes' ELSE '[]'::jsonb END) m
-                  WHERE m ~ '^[0-9]+$' AND m::int = ANY($3::int[])), ARRAY[60]))
-        ORDER BY leads.next_follow_up_at, leads.id LIMIT $2 FOR UPDATE OF leads SKIP LOCKED`, // fully reminded rows must not fill the batch, or newer follow-ups are never reached
-      [new Date(now.getTime() + LOOK_AHEAD_MIN * 60000).toISOString(), limit, Notifications.REMINDER_MINUTES]
+          AND EXISTS (
+            SELECT 1 FROM unnest(coalesce(
+              (SELECT array_agg(m) FROM unnest($3::int[]) AS allowed(m)
+                WHERE b.notify_prefs->'reminder_minutes' @> jsonb_build_array(m)), ARRAY[60])) AS chosen(m)
+             WHERE NOT (m = ANY(leads.follow_up_reminded_steps))
+               AND leads.next_follow_up_at <= $4::timestamptz + m * interval '1 minute'
+          )
+        ORDER BY leads.next_follow_up_at, leads.id LIMIT $2 FOR UPDATE OF leads SKIP LOCKED`,
+      [new Date(now.getTime() + LOOK_AHEAD_MIN * 60000).toISOString(), limit, Notifications.REMINDER_MINUTES, now.toISOString()]
     );
     const out = [];
     const owners = new Map();

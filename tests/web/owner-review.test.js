@@ -11,6 +11,14 @@ const { createHarness, closeHarness } = require("../harness/app");
 const { signIn } = require("../harness/web");
 const { resetConfig } = require("../../config");
 const Period = require("../../lib/period");
+
+test.each([
+  ["2026-04-25T10:00:00Z", "2026-04-23T22:00:00.000Z", "2026-04-24T21:00:00.000Z", "2026-04-22T22:00:00.000Z"],
+  ["2026-10-30T10:00:00Z", "2026-10-28T21:00:00.000Z", "2026-10-29T22:00:00.000Z", "2026-10-27T21:00:00.000Z"]
+])("Yesterday uses whole Cairo days around the clock change at %s", (now, from, to, prevFrom) => {
+  const period = Period.parse("yesterday", new Date(now));
+  expect([period.from, period.to, period.prevFrom, period.prevTo].map((d) => d.toISOString())).toEqual([from, to, prevFrom, from]);
+});
 const Privacy = require("../../services/unitPrivacy");
 
 jest.setTimeout(90000);

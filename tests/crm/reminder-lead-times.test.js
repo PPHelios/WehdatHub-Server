@@ -61,6 +61,21 @@ test("a follow-up booked later than the lead time is reminded at once, in one me
   expect(await reminderCount()).toBe(1);
 });
 
+test("a shorter reminder that is not due does not take a batch slot from a due reminder", async () => {
+  const now = new Date();
+  await setPrefs([120]);
+  const due = await lead();
+  await Leads.setFollowUp(h.pool, await row("broker"), due.id, { at: new Date(now.getTime() + 90 * MIN) });
+
+  const colleague = await row("colleague");
+  await Notifications.savePrefs(h.pool, colleague, { reminderMinutes: [30] });
+  const waiting = (await Leads.captureLead(h.pool, colleague, { phones: "01112345678", name: "Waiting" })).lead;
+  await Leads.setFollowUp(h.pool, colleague, waiting.id, { at: new Date(now.getTime() + 45 * MIN) });
+
+  expect(await Reminders.remindDue(h.pool, { now, limit: 1 })).toEqual({ reminded: 1, brokers: 1 });
+  expect(await reminderCount()).toBe(1);
+});
+
 test("moving the follow-up sends its reminders again", async () => {
   const l = await lead();
   const at = new Date(Date.now() + 90 * MIN);

@@ -85,7 +85,7 @@ async function currentMatches(pool, agencyId, filters, { limit = RECORDED } = {}
  * Adds a request to a lead, or replaces one (requestId).
  * @returns {Promise<{ ok, request, lead, matches: { total, rows } } | { error: "not_found"|"forbidden"|"request_empty"|"too_many_requests" }>}
  */
-async function saveRequest(pool, actor, leadKey, rawFilters, { requestId = null, now = new Date() } = {}) {
+async function saveRequest(pool, actor, leadKey, rawFilters, { requestId = null, now = new Date(), alerts = true } = {}) {
   const lead = await Leads.getLead(pool, actor, leadKey);
   if (!lead) return { error: "not_found" };
   if (!Authz.canEditLead(actor, lead)) return { error: "forbidden" };
@@ -96,7 +96,7 @@ async function saveRequest(pool, actor, leadKey, rawFilters, { requestId = null,
   const owner = lead.assigned_broker_id || actor.id;
   const found = await currentMatches(pool, actor.agency_id, filters);
 
-  const out = await withTransaction(pool, (client) => writeRequest(client, actor, lead, filters, { requestId, name, owner, found, now }));
+  const out = await withTransaction(pool, (client) => writeRequest(client, actor, lead, filters, { requestId, name, owner, found, now, alerts }));
   if (out.error) return out;
   // The timeline (and the 10-minute undo of the event itself; the request stays until removed).
   const ev = await Leads.noteRequest(pool, actor, lead.id, filters, { now, requestId: out.request.id });
@@ -112,7 +112,7 @@ async function saveCapturedRequest(client, actor, lead, filters, now) {
   return writeRequest(client, actor, lead, filters, { name, owner, found, now, dedupe: true });
 }
 
-async function writeRequest(client, actor, lead, filters, { requestId, name, owner, found, now, dedupe }) {
+async function writeRequest(client, actor, lead, filters, { requestId, name, owner, found, now, dedupe, alerts = true }) {
   // One writer per lead, so two taps can't make a fourth request.
   await client.query("SELECT 1 FROM leads WHERE " + Vis.leads("leads") + " AND id = $1 AND agency_id = $2 FOR UPDATE", [lead.id, actor.agency_id]);
   if (dedupe) {
@@ -141,11 +141,11 @@ async function writeRequest(client, actor, lead, filters, { requestId, name, own
     const { rows: n } = await client.query("SELECT count(*)::int AS n FROM saved_searches WHERE agency_id = $1 AND lead_id = $2 AND fulfilled_at IS NULL", [actor.agency_id, lead.id]);
     if (n[0].n >= MAX_REQUESTS) return { error: "too_many_requests" };
     // A broker holds at most 30 open client requests (tied to a lead or not).
-    if ((await require("./savedSearches").alertingCount(client, { agency_id: actor.agency_id, id: owner })) >= require("./savedSearches").MAX_ALERTING) return { error: "too_many_requests_broker" };
+    if (alerts && (await require("./savedSearches").alertingCount(client, { agency_id: actor.agency_id, id: owner })) >= require("./savedSearches").MAX_ALERTING) return { error: "too_many_requests_broker" };
     const { rows } = await client.query(
       `INSERT INTO saved_searches (agency_id, broker_id, lead_id, name, filters, alerts_enabled, last_run_at, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5::jsonb, true, $6, $6, $6) RETURNING id, filters, alerts_enabled, created_at`,
-      [actor.agency_id, owner, lead.id, name, JSON.stringify(filters), now.toISOString()]
+       VALUES ($1, $2, $3, $4, $5::jsonb, $7, $6, $6, $6) RETURNING id, filters, alerts_enabled, created_at`,
+      [actor.agency_id, owner, lead.id, name, JSON.stringify(filters), now.toISOString(), alerts]
     );
     request = rows[0];
   }

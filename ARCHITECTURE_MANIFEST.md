@@ -149,6 +149,7 @@
   | `163_helper_actions.sql` | Adds `helper_actions` (with RLS) for atomic reserve/capture credit billing, short-lived replay, and command confirmation state. |
   | `164_deals_counted_dates.sql` | Adds `deals.signed_at` / `deals.collected_at`, the dates a deal counts on. One counted-deal rule lives in `lib/dealCounted.js` (primary = signed; resale/rent = status `paid`; drafts, pending, cancelled never count). No backfill. |
   | `165_furnishing_ac_kitchen.sql` | AC and kitchen are `listings.furnishing` values (`ac_kitchen`, `ac`, `kitchen`; old `kitchen_and_ac`/`ac_only`/`kitchen_only` renamed); the feature keys `ac_installed`/`kitchen_installed` move into furnishing and are removed from listings, projects and saved searches. |
+  | `166_client_request_marker.sql` | Standalone client requests stay in the request list with matching alerts disabled. |
 
 * **Non-Blocking Port Binding:** The HTTP server (`app.listen`) must bind immediately to `process.env.PORT` to satisfy Render health probes within the platform's timeout window. Heavy initialization tasks (font loading, recovery routines) must run asynchronously in the background.
 * **Graceful Termination & Drain Protocol:** On `SIGTERM` or `SIGINT`, the service enters a draining state:

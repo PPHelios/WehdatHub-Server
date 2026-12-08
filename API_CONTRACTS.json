@@ -383,7 +383,8 @@
       "PROMPT": "String",
       "classify": ["text"],
       "roleOf": ["kind"],
-      "matchUnits": ["layout", "units"]
+      "matchUnits": ["layout", "units"],
+      "fromFileName": ["fileName", "units"]
     },
     "domain/importEditorCells.js": {
       "MANAGED": "Array",
@@ -474,6 +475,7 @@
       "toCairoLocal": ["at"],
       "nextHourLocal": ["now"],
       "cairoDay": ["now"],
+      "cairoMidnight": ["ymd"],
       "cairoMonthStart": ["now"],
       "cairoWeekBackDays": ["now"]
     },

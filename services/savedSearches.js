@@ -12,7 +12,7 @@ const UUID = /^[0-9a-f-]{36}$/;
 const mine = "agency_id = $1 AND broker_id = $2 AND lead_id IS NULL AND fulfilled_at IS NULL";
 
 /** { ok, id } | { error: 'invalid' | 'limit' }. `token` is the filters token a search gives (domain/searchLink.js). */
-async function save(pool, broker, { token, name, alerts = false }) {
+async function save(pool, broker, { token, name, alerts = false, clientRequest = false }) {
   const filters = SearchLink.decodeFilters(String(token || ""));
   const label = String(name || "").trim().slice(0, 80);
   if (!filters || !Q.hasAnyFilter({ filters }) || !label) return { error: "invalid" };
@@ -22,8 +22,8 @@ async function save(pool, broker, { token, name, alerts = false }) {
   if (wantAlerts && (await alertingCount(pool, broker)) >= MAX_ALERTING) return { error: "limit_alerts" };
   const out = await Search.runSearch(pool, broker.agency_id, { filters });
   const ins = await pool.query(
-    "INSERT INTO saved_searches (agency_id, broker_id, name, filters, seen_ids, last_run_at, alerts_enabled) VALUES ($1, $2, $3, $4::jsonb, $5::uuid[], NOW(), $6) RETURNING id",
-    [broker.agency_id, broker.id, label, JSON.stringify(filters), out.ids, wantAlerts]
+    "INSERT INTO saved_searches (agency_id, broker_id, name, filters, seen_ids, last_run_at, alerts_enabled, is_client_request) VALUES ($1, $2, $3, $4::jsonb, $5::uuid[], NOW(), $6, $7) RETURNING id",
+    [broker.agency_id, broker.id, label, JSON.stringify(filters), out.ids, wantAlerts, clientRequest]
   );
   // What already fits is recorded as seen, so only units that newly fit alert the broker.
   if (wantAlerts && out.ids.length) {

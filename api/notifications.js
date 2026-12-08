@@ -4,6 +4,7 @@
 
 const Notifications = require("../lib/notifications");
 const Authz = require("../lib/authz");
+const { addCairoDaysYmd, cairoMidnight } = require("../domain/assistantRouter");
 
 const PAGE = 20;
 
@@ -32,11 +33,11 @@ function register(api, { pool }) {
     const page = Math.max(1, Math.min(10000, parseInt(req.query.page, 10) || 1));
     const DAY = /^\d{4}-\d{2}-\d{2}$/;
     const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    const midnight = (v) => (DAY.test(String(v || "")) && !Number.isNaN(Date.parse(String(v) + "T00:00:00Z")) ? require("../services/leadRules").cairoMidnight(String(v)) : null);
+    const midnight = (v, next = false) => (DAY.test(String(v || "")) && !Number.isNaN(Date.parse(String(v) + "T00:00:00Z")) ? cairoMidnight(next ? addCairoDaysYmd(v, 1) : v) : null);
     const from = midnight(req.query.from);
-    const toStart = midnight(req.query.to);
+    const to = midnight(req.query.to, true);
     const person = UUID.test(String(req.query.person || "")) ? String(req.query.person) : null;
-    const log = await Notifications.agencyLog(pool, broker, { limit: 50, offset: (page - 1) * 50, brokerId: person, from, to: toStart ? new Date(toStart.getTime() + 24 * 3600 * 1000) : null });
+    const log = await Notifications.agencyLog(pool, broker, { limit: 50, offset: (page - 1) * 50, brokerId: person, from, to });
     const people = page === 1 ? await Notifications.people(pool, broker) : undefined;
     res.set("Cache-Control", "no-store");
     return res.json({

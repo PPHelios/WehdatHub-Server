@@ -96,6 +96,7 @@ function cairoOffsetMinutes(at) {
 function cairoDayAt(now, daysAhead = 0, hour = 10) {
   const shifted = new Date(now.getTime() + cairoOffsetMinutes(now) * 60000);
   const base = Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate() + daysAhead, hour);
+  if (hour === 0) return cairoMidnight(new Date(base).toISOString().slice(0, 10));
   const guess = new Date(base - 2 * 3600 * 1000);
   return new Date(base - cairoOffsetMinutes(guess) * 60000);
 }
@@ -126,7 +127,22 @@ const cairoWeekBackDays = (now = new Date()) => {
 };
 
 /** First instant of the Cairo calendar month containing `now`. */
-const cairoMonthStart = (now = new Date()) => fromCairoLocal(`${cairoDay(now).slice(0, 7)}-01T00:00`);
+const cairoMonthStart = (now = new Date()) => cairoMidnight(`${cairoDay(now).slice(0, 7)}-01`);
+
+/** First instant of the given Cairo calendar day, including on clock-change days. */
+function cairoMidnight(ymd) {
+  const m = String(ymd || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const check = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  if (Number.isNaN(check.getTime()) || check.toISOString().slice(0, 10) !== ymd) return null;
+  let at = fromCairoLocal(`${ymd}T00:00`);
+  if (!at) return null;
+  // In spring, midnight can be skipped. In autumn, use the first instant of the day.
+  const halfHour = 30 * 60 * 1000;
+  while (cairoDay(at) < ymd) at = new Date(at.getTime() + halfHour);
+  while (cairoDay(new Date(at.getTime() - halfHour)) === ymd) at = new Date(at.getTime() - halfHour);
+  return cairoDay(at) === ymd ? at : null;
+}
 
 /** An instant → "2026-11-02T15:00" in Cairo time (for datetime-local inputs). */
 function toCairoLocal(at) {
@@ -161,6 +177,7 @@ module.exports = {
   toCairoLocal,
   nextHourLocal,
   cairoDay,
+  cairoMidnight,
   cairoMonthStart,
   cairoWeekBackDays
 };

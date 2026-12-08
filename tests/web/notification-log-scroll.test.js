@@ -23,3 +23,20 @@ test("the log table sits in a scroll box", async () => {
   expect(res.status).toBe(200);
   expect(res.text).toMatch(/<div class="scroll"><table>/);
 });
+
+test("the spring clock change includes only the requested Cairo day in the web log", async () => {
+  const broker = h.BROKERS.admin;
+  await h.query(
+    `INSERT INTO notifications (agency_id, broker_id, kind, title, dedupe_key, created_at) VALUES
+       ($1, $2, 'match', 'End of Thursday', 'dst:thursday', '2026-04-23T21:59:59Z'),
+       ($1, $2, 'match', 'End of Friday', 'dst:friday', '2026-04-24T20:59:59Z'),
+       ($1, $2, 'match', 'Start of Saturday', 'dst:saturday', '2026-04-24T21:00:00Z')`,
+    [broker.agency_id, broker.id]
+  );
+  const a = await signIn(h, "admin");
+  const res = await a.agent.get("/app/notifications/log?lang=en&from=2026-04-24&to=2026-04-24");
+  expect(res.status).toBe(200);
+  expect(res.text).toContain("End of Friday");
+  expect(res.text).not.toContain("End of Thursday");
+  expect(res.text).not.toContain("Start of Saturday");
+});

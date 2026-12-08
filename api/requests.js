@@ -30,7 +30,7 @@ function register(api, { pool }) {
   });
   // { q: "description" } or { filters }, plus an optional lead (code or phone). → { ok, id, lead }
   api.post("/client-requests", async (req, res) => {
-    const out = await Requests.add(pool, req.session.broker, { q: req.body?.q, filters: req.body?.filters, lead: req.body?.lead });
+    const out = await Requests.add(pool, req.session.broker, { q: req.body?.q, filters: req.body?.filters, lead: req.body?.lead, alerts: req.body?.alerts !== false });
     if (out.error) return res.status(STATUS[out.error] || 422).json({ error: out.error });
     return res.json(out);
   });

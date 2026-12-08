@@ -14,7 +14,7 @@ const Vis = require("../lib/visibility");
 
 const PAGE = 20;
 const UUID = /^[0-9a-f-]{36}$/i;
-const IS_REQUEST = "(s.lead_id IS NOT NULL OR s.alerts_enabled OR s.fulfilled_at IS NOT NULL)";
+const IS_REQUEST = "(s.is_client_request OR s.lead_id IS NOT NULL OR s.alerts_enabled OR s.fulfilled_at IS NOT NULL)";
 
 function scope(actor) {
   return Dash.isManager(actor) ? { sql: "", params: [] } : { sql: " AND s.broker_id = $2", params: [actor.id] };
@@ -88,13 +88,13 @@ async function fulfil(pool, actor, id) {
  * Adds a request from a text description ({ q }) or filters ({ filters }), optionally linked to a lead by code (L-0042) or phone.
  * @returns {{ ok, id, lead } | { error: "invalid"|"lead_not_found"|"forbidden"|"too_many_requests"|"too_many_requests_broker" }}
  */
-async function add(pool, actor, { q, filters, lead: leadText } = {}) {
+async function add(pool, actor, { q, filters, lead: leadText, alerts = true } = {}) {
   const f = SearchLink.sanitizeFilters(filters || (q ? Q.fallbackParse(String(q).slice(0, 500)).filters : {}));
   if (!f || !Q.hasAnyFilter({ filters: f }) || f.code) return { error: "invalid" };
   const key = String(leadText || "").trim();
   if (!key) {
     const name = Card.requestSummary(f, "ar").replace(/\s+/g, " ").trim().slice(0, 80) || "طلب";
-    const out = await Saved.save(pool, actor, { token: SearchLink.encodeFilters(f), name, alerts: true });
+    const out = await Saved.save(pool, actor, { token: SearchLink.encodeFilters(f), name, alerts, clientRequest: true });
     if (out.error === "limit_alerts" || out.error === "limit") return { error: "too_many_requests_broker" };
     if (out.error) return { error: "invalid" };
     return { ok: true, id: out.id, lead: null };
@@ -102,7 +102,7 @@ async function add(pool, actor, { q, filters, lead: leadText } = {}) {
   let lead = Card.parseRef(key) ? await Leads.getLead(pool, actor, key) : null;
   if (!lead) lead = (await Leads.findByPhone(pool, actor, key)).lead;
   if (!lead) return { error: "lead_not_found" };
-  const r = await LeadRequests.saveRequest(pool, actor, lead.id, f);
+  const r = await LeadRequests.saveRequest(pool, actor, lead.id, f, { alerts });
   if (r.error) return { error: r.error === "not_found" ? "lead_not_found" : r.error === "request_empty" ? "invalid" : r.error };
   return { ok: true, id: r.request.id, lead: { ref: Card.refLabel(lead.ref), name: lead.name || "" } };
 }

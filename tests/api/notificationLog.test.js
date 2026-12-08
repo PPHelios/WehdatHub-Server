@@ -50,3 +50,13 @@ test("filters by person and by day", async () => {
   expect((await get(a, "?from=2999-01-01")).body.items).toEqual([]);
   expect((await get(a, "?from=2000-01-01&to=2999-01-01")).body.items).toHaveLength(2);
 });
+
+test("the spring clock change includes only the requested Cairo day in the log", async () => {
+  await ins("broker", "End of Thursday");
+  await ins("broker", "End of Friday");
+  await ins("broker", "Start of Saturday");
+  await h.query("UPDATE notifications SET created_at = CASE title WHEN 'End of Thursday' THEN '2026-04-23T21:59:59Z'::timestamptz WHEN 'End of Friday' THEN '2026-04-24T20:59:59Z'::timestamptz ELSE '2026-04-24T21:00:00Z'::timestamptz END");
+  const r = await get(await auth("admin"), "?from=2026-04-24&to=2026-04-24");
+  expect(r.status).toBe(200);
+  expect(r.body.items.map((i) => i.title)).toEqual(["End of Friday"]);
+});

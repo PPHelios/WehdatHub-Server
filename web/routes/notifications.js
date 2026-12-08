@@ -110,12 +110,13 @@ ${rows.length
     const n = Math.max(0, parseInt(req.query.page, 10) || 0);
     const DAY = /^\d{4}-\d{2}-\d{2}$/;
     const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    const cairo = (v) => (DAY.test(String(v || "")) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) ? require("../../services/leadRules").cairoMidnight(String(v)) : null);
-    const fromDay = cairo(req.query.from) ? String(req.query.from) : "";
-    const toDay = cairo(req.query.to) ? String(req.query.to) : "";
+    const { addCairoDaysYmd, cairoMidnight } = require("../../domain/assistantRouter");
+    const validDay = (v) => DAY.test(String(v || "")) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+    const fromDay = validDay(req.query.from) ? String(req.query.from) : "";
+    const toDay = validDay(req.query.to) ? String(req.query.to) : "";
     const person = UUID.test(String(req.query.person || "")) ? String(req.query.person) : "";
-    const from = cairo(fromDay);
-    const to = cairo(toDay) ? new Date(cairo(toDay).getTime() + 24 * 3600 * 1000) : null;
+    const from = fromDay ? cairoMidnight(fromDay) : null;
+    const to = toDay ? cairoMidnight(addCairoDaysYmd(toDay, 1)) : null;
     const log = await Notifications.agencyLog(pool, broker, { limit: 50, offset: n * 50, brokerId: person || null, from, to });
     const people = await Notifications.people(pool, broker);
     const pageLink = (p) => {

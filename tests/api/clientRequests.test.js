@@ -74,3 +74,20 @@ test("the web page: add, pending and fulfilled tabs, mark fulfilled, delete", as
   expect((await agent.post(`/app/requests/${id}/delete`).type("form").send({ _csrf: csrf })).status).toBe(303);
   expect((await agent.get("/app/requests?tab=fulfilled")).text).not.toContain(`data-request="${id}"`);
 });
+
+test("turning alerts off keeps standalone and linked requests visible and manageable", async () => {
+  const [broker] = await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]);
+  const { lead } = await Leads.captureLead(h.pool, broker, { phones: ["01077778889"], name: "Quiet Request Client" });
+  const q = "شقة في الشيخ زايد لحد 6 مليون";
+  const standalone = await post("/client-requests").send({ q, alerts: false });
+  const linked = await post("/client-requests").send({ q, lead: Card.refLabel(lead.ref), alerts: false });
+  expect([standalone.status, linked.status]).toEqual([200, 200]);
+  const pending = await get("/client-requests");
+  for (const id of [standalone.body.id, linked.body.id]) {
+    expect(pending.body.items.find((item) => item.id === id)).toMatchObject({ alerts: false });
+  }
+  expect((await post(`/client-requests/${standalone.body.id}/fulfil`)).status).toBe(200);
+  expect((await get("/client-requests?tab=fulfilled")).body.items).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: standalone.body.id, alerts: false })
+  ]));
+});

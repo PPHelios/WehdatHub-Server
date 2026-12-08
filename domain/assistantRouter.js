@@ -3,6 +3,7 @@
 "use strict";
 
 const Stages = require("./leadStages");
+const { cairoMidnight } = Stages;
 const Phone = require("./phone");
 const Franco = require("./franco");
 
@@ -30,24 +31,6 @@ const pad2 = (n) => String(n).padStart(2, "0");
 function addCairoDaysYmd(ymd, deltaDays) {
   const [y, m, d] = ymd.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + deltaDays)).toISOString().slice(0, 10);
-}
-
-function cairoMidnight(ymd) {
-  const m = String(ymd || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) return null;
-  const check = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  if (Number.isNaN(check.getTime()) || check.toISOString().slice(0, 10) !== ymd) return null;
-  let at = Stages.fromCairoLocal(`${ymd}T00:00`);
-  if (!at) return null;
-  // On Egypt's spring-forward midnight (00:00 -> 01:00), step forward to the first instant of Cairo day `ymd`.
-  while (Stages.toCairoLocal(at).slice(0, 10) < ymd) {
-    at = new Date(at.getTime() + 30 * 60 * 1000);
-  }
-  // On autumn fall-back, step back if an earlier UTC instant is already on Cairo day `ymd`.
-  while (Stages.toCairoLocal(new Date(at.getTime() - 30 * 60 * 1000)).slice(0, 10) === ymd) {
-    at = new Date(at.getTime() - 30 * 60 * 1000);
-  }
-  return Stages.toCairoLocal(at).slice(0, 10) === ymd ? at : null;
 }
 
 function cairoWeekdayMon0(ymd) {

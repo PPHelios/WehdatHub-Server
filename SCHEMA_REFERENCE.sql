@@ -824,7 +824,8 @@ CREATE TABLE IF NOT EXISTS public.saved_searches (
   lead_id uuid,
   alerts_enabled boolean DEFAULT false NOT NULL,
   updated_at timestamp with time zone DEFAULT now() NOT NULL,
-  fulfilled_at timestamp with time zone
+  fulfilled_at timestamp with time zone,
+  is_client_request boolean DEFAULT false NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.web_imports (

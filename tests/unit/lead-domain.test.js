@@ -164,6 +164,13 @@ test("cairoDayAt: 10:00 Cairo N days ahead, across summer time", () => {
   expect(Stages.cairoDayAt(new Date("2026-12-31T23:00:00Z"), 1, 10).toISOString()).toBe("2027-01-02T08:00:00.000Z");
 });
 
+test("Home day windows start at the first instant of the Cairo day when midnight is skipped", () => {
+  const Leads = require("../../services/leads");
+  const now = new Date("2026-04-24T10:00:00Z");
+  expect(Stages.cairoDayAt(now, 0, 0).toISOString()).toBe("2026-04-23T22:00:00.000Z");
+  expect(Leads.windowFilter("today", now)).toEqual({ windowFrom: "2026-04-23T22:00:00.000Z" });
+});
+
 test("request summary in both languages", () => {
   const f = { listing_type: "sale", property_types: ["villa"], places: [{ kind: "area", key: "new_cairo" }], price_max: 9000000, bedrooms_min: 3, bedrooms_max: 3 };
   expect(Card.requestSummary(f, "en")).toBe("Villa · sale · New Cairo · up to 9M EGP · 3 bedrooms");
