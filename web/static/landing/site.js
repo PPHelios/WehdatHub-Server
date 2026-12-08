@@ -348,7 +348,7 @@ function selPlat(d,i,now){
  const box=$('.adb',d.st);if(now)typeNow(box,P[i][1],10);return P[i][1];
 }
 function setLogo(d,on){$('.pv2',d.st).classList.toggle('nologo',!on);const t=$('.lgt .tog',d.st);t.classList.toggle('on',on);t.setAttribute('aria-checked',on)}
-function mkLink(d){const s=$('.lres',d.st);s.innerHTML=`<div class="lnk"><code>wehdathub.com/s/k7Q2</code><a class="btn-l wab" style="border-color:var(--mint);color:var(--ok-ink)" target="_blank" rel="noopener" href="https://wa.me/?text=wehdathub.com%2Fs%2Fk7Q2">${ic('wa').replace('<svg','<svg style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;margin-inline-end:6px"')}${L('ابعت على واتساب','Send on WhatsApp')}</a></div>`}
+function mkLink(d){const s=$('.lres',d.st);s.innerHTML=`<div class="lnk"><code>${location.host}/s/k7Q2</code><a class="btn-l wab" style="border-color:var(--mint);color:var(--ok-ink)" target="_blank" rel="noopener" href="https://wa.me/?text=${location.host}%2Fs%2Fk7Q2">${ic('wa').replace('<svg','<svg style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;margin-inline-end:6px"')}${L('ابعت على واتساب','Send on WhatsApp')}</a></div>`}
 DEFS.ads={
  build(d){
   const P=PLAT();d.pi=0;
@@ -367,7 +367,7 @@ DEFS.ads={
 DEFS.link={
  build(d){
   d.st.innerHTML=scr(hd('',L('وحدة','Unit')),`${unitCard()}<div class="rows"><div class="hr"><span class="ic">${ic('share')}</span><span><b>${L('شارك الوحدة','Share the unit')}</b><small>${L('لينك للعميل','A link for the client')}</small></span><span></span></div></div>`,`<div class="scrim open"></div><div class="sheet open"><h4>${L('اللينك لمين؟','Who is the link for?')}</h4><div class="fld"><small>${L('كود الليد (L-0042) أو رقم موبايل','Lead code (L-0042) or mobile number')}</small><input class="inp li" style="border:0;padding:0;min-height:26px;background:none" aria-label="${L('كود الليد','Lead code')}"></div><button class="btn-m mk" type="button">${L('اعمل اللينك','Make the link')}</button><div class="lres"></div></div>
-  <div class="cl-ov"><div class="sh">${hd('',L('موبايل العميل','Client\'s phone'))}</div><div class="cb"><div class="cl-wa"><span>${L('شقة ٣ غرف في مدينتي','3-room flat in Madinaty')}</span><code>wehdathub.com/s/k7Q2</code></div></div><div class="cl-pg"><div class="pic"></div><div class="bd"><b>${L('شقة ٣ غرف في مدينتي','3-room flat in Madinaty')}</b><span class="pr2">${L('٢٫٤ مليون ج.م','2.4M EGP')}</span><small style="color:var(--muted)">${L('١٥٠ م² · تشطيب كامل','150 m² · full finishing')}</small><span class="btn-m" style="margin-block-start:6px">${L('اتصل بالبروكر','Call the broker')}</span></div></div></div>
+  <div class="cl-ov"><div class="sh">${hd('',L('موبايل العميل','Client\'s phone'))}</div><div class="cb"><div class="cl-wa"><span>${L('شقة ٣ غرف في مدينتي','3-room flat in Madinaty')}</span><code>${location.host}/s/k7Q2</code></div></div><div class="cl-pg"><div class="pic"></div><div class="bd"><b>${L('شقة ٣ غرف في مدينتي','3-room flat in Madinaty')}</b><span class="pr2">${L('٢٫٤ مليون ج.م','2.4M EGP')}</span><small style="color:var(--muted)">${L('١٥٠ م² · تشطيب كامل','150 m² · full finishing')}</small><span class="btn-m" style="margin-block-start:6px">${L('اتصل بالبروكر','Call the broker')}</span></div></div></div>
   <div class="ntf"><b>${L('👀 الليد فتح #A1024','👀 Client opened #A1024')}</b><small>${L('👀 الليد فتح رابط الوحدة #A1024. وقت مناسب تتابع معاه.','👀 Your client opened the link for #A1024. A good moment to follow up.')}</small></div>`);
  },
  init(d){d.on('.mk',()=>{d.stop();mkLink(d)})},
@@ -577,9 +577,9 @@ function initForm(){
 
 /* ---------- groups: tab list + ONE device per group ---------- */
 const GRP=[
- {id:'g1',t:[['voice',16],['wa',10],['map',14],['ads',12],['link',12],['xl',9,1,'wehdathub.com/app/units/import']]},
- {id:'g2',t:[['home',9],['leads',16],['req',9],['calls',10],['board',7,1,'wehdathub.com/app/leads/board']]},
- {id:'g3',t:[['showing',6],['team',9],['rr',8],['src',7,1,'wehdathub.com/app/sources'],['priv',8]]}];
+ {id:'g1',t:[['voice',16],['wa',10],['map',14],['ads',12],['link',12],['xl',9,1,location.host+'/app/units/import']]},
+ {id:'g2',t:[['home',9],['leads',16],['req',9],['calls',10],['board',7,1,location.host+'/app/leads/board']]},
+ {id:'g3',t:[['showing',6],['team',9],['rr',8],['src',7,1,location.host+'/app/sources'],['priv',8]]}];
 const GTX=()=>({
  voice:[L('قولها بصوتك: دوّر أو ضيف','Just say it: search or add'),L('اطلب أي حاجة بصوتك، التطبيق يفهم ويعمل','Ask by voice; the app understands and does it')],
  wa:[L('شيّر جروب الواتساب، والوحدات تتسجل لوحدها','Share a WhatsApp group. The units save themselves.'),L('اعمل تصدير للشات، وراجع واحفظ دفعة واحدة','Export the chat, then check and save in one go')],
