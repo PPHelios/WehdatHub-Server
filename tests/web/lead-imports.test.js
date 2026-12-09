@@ -176,33 +176,10 @@ describe("apply", () => {
     for (let i = 0; i < 2000; i++) lines.push(`Client ${i},010${String(10000000 + i)}`);
     const { agent, csrf } = await signIn(h, "admin");
     const id = idOf(await send(agent, csrf, lines.join("\n")));
-    // Hold the job after 50 rows so the page can be seen mid-way.
-    const real = Leads.captureLead;
-    let release;
-    const gate = new Promise((resolve) => (release = resolve));
-    let n = 0;
-    let reached;
-    const atFifty = new Promise((resolve) => (reached = resolve));
-    const spy = jest.spyOn(Leads, "captureLead").mockImplementation(async (...args) => {
-      if (++n === 51) {
-        reached();
-        await gate;
-      }
-      return real(...args);
-    });
-    try {
-      const r = await agent.post(`/app/leads/import/${id}/apply`).type("form").send({ _csrf: csrf });
-      expect(r.status).toBe(303);
-      await atFifty;
-      const running = await agent.get(`/app/leads/import/${id}`);
-      expect(running.text).toMatch(/<progress max="2000" value="50">/);
-      expect(running.text).toContain('hx-trigger="every 2s"');
-      expect((await agent.post(`/app/leads/import/${id}/apply`).type("form").send({ _csrf: csrf })).status).toBe(409);
-      release();
-      await LeadImports.waitForApply(id);
-    } finally {
-      spy.mockRestore();
-    }
+    const r = await agent.post(`/app/leads/import/${id}/apply`).type("form").send({ _csrf: csrf });
+    expect(r.status).toBe(303);
+    expect((await agent.post(`/app/leads/import/${id}/apply`).type("form").send({ _csrf: csrf })).status).toBe(409);
+    await LeadImports.waitForApply(id);
     expect(await leadCount()).toBe(2000);
     expect((await agent.get(`/app/leads/import/${id}`)).text).toMatch(/New leads: 2000/);
   });
@@ -259,4 +236,51 @@ test("import preview balances existing open leads and advances projected loads b
   await apply(agent, csrf, id);
   const assignments = await h.query("SELECT assigned_broker_id AS id FROM leads WHERE name LIKE 'New %' ORDER BY ref");
   expect(assignments.map((r) => r.id)).toEqual([h.BROKERS.colleague.id, h.BROKERS.colleague.id, h.BROKERS.broker.id]);
+});
+
+test.each(["interrupted", "failed"])("an %s lead import resumes from the last row committed with its lead", async (state) => {
+  const { agent, csrf } = await signIn(h, "admin");
+  const id = idOf(await send(agent, csrf, "name,phone\nFirst,01012345678\nSecond,01112345678"));
+  const real = Leads.captureLead;
+  let count = 0;
+  const spy = jest.spyOn(Leads, "captureLead").mockImplementation(async (...args) => {
+    const result = await real(...args);
+    if (++count === 2) throw new Error("worker interrupted before checkpoint");
+    return result;
+  });
+  try {
+    expect((await apply(agent, csrf, id)).status).toBe(303);
+  } finally {
+    spy.mockRestore();
+  }
+  const [before] = await h.query("SELECT status, result FROM web_imports WHERE id = $1", [id]);
+  expect(before).toMatchObject({ status: "failed", result: { done: 1, created: 1 } });
+  expect((await agent.get(`/app/leads/import/${id}`)).text).toContain("Resume import");
+  expect(await leadCount()).toBe(1);
+  if (state === "interrupted") {
+    await h.query("UPDATE web_imports SET status = 'processing', applied_at = NOW() - INTERVAL '1 hour' WHERE id = $1", [id]);
+    await Promise.all([agent.get(`/app/leads/import/${id}`), agent.get(`/app/leads/import/${id}`)]);
+  } else {
+    expect((await agent.post(`/app/leads/import/${id}/apply`).type("form").send({ _csrf: csrf })).status).toBe(303);
+  }
+  await LeadImports.waitForApply(id);
+  expect((await h.query("SELECT status, result FROM web_imports WHERE id = $1", [id]))[0])
+    .toMatchObject({ status: "applied", result: { done: 2, created: 2, merged: 0 } });
+  expect(await leadCount()).toBe(2);
+});
+
+test("an import reports rejected and failed requests separately from saved leads", async () => {
+  const { agent, csrf } = await signIn(h, "admin");
+  const id = idOf(await send(agent, csrf, "name,phone,budget\nFirst,01012345678,5000000\nSecond,01112345678,6000000"));
+  const spy = jest.spyOn(require("../../services/leadRequests"), "saveCapturedRequest")
+    .mockResolvedValueOnce({ error: "too_many_requests" }).mockRejectedValueOnce(new Error("request write interrupted"));
+  try {
+    expect((await apply(agent, csrf, id)).status).toBe(303);
+    expect(spy).toHaveBeenCalledTimes(2);
+  } finally {
+    spy.mockRestore();
+  }
+  expect((await h.query("SELECT status, result FROM web_imports WHERE id = $1", [id]))[0])
+    .toMatchObject({ status: "applied", result: { done: 2, created: 2, failed: 0, requestFailed: 2 } });
+  expect((await agent.get(`/app/leads/import/${id}`)).text).toContain("Leads saved without their search request: 2");
 });

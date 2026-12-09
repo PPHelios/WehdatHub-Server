@@ -172,7 +172,7 @@ async function alertManagersReturned(pool, actor, lead, now) {
  *   claimed: a broker re-captured an unassigned lead, which is now theirs.
  *   colleague: the number is a colleague's lead; it is not returned, its broker is not messaged, the managers are.
  */
-async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = false, routedBroker = null, client: txClient = null, allowAssign = false, treatAssignedColleagueAsColleague = false } = {}) {
+async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = false, routedBroker = null, client: txClient = null, allowAssign = false, treatAssignedColleagueAsColleague = false, keepLeadOnRequestError = false } = {}) {
   const db = txClient || pool;
   const parsed = normalizePhones(input.phones ?? input.phone);
   if (parsed.error) return { outcome: "invalid", error: parsed.error, notified: [] };
@@ -188,17 +188,26 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
   if (Stages.stageError(stage, lostReason)) return { outcome: "invalid", error: "stage", notified: [] };
   const Requests = require("./leadRequests");
   const request = Requests.captureFilters(input.requestCriteria, kind, input.requestToken);
-  if (request.error) return { outcome: "invalid", error: request.error, notified: [] };
+  if (request.error && !keepLeadOnRequestError) return { outcome: "invalid", error: request.error, notified: [] };
   const attachRequest = async (client, result) => {
+    if (request.error) return { ...result, requestError: request.error };
     if (!request.filters) return result;
     const { lead } = result;
     if (lead.kind !== kind || (result.outcome === "merged" && !Authz.canEditLead(actor, lead) && !result.claimed)) {
       return { ...result, requestError: "request_forbidden" };
     }
-    const saved = await Requests.saveCapturedRequest(client, actor, lead, request.filters, now);
-    if (saved.error) return { ...result, requestError: saved.error };
-    if (!saved.duplicate) await addEvent(client, lead, actor.id, "request_set", { filters: request.filters, request_id: saved.request.id }, now);
-    return result;
+    if (keepLeadOnRequestError) await client.query("SAVEPOINT capture_request");
+    try {
+      const saved = await Requests.saveCapturedRequest(client, actor, lead, request.filters, now);
+      if (!saved.error && !saved.duplicate) await addEvent(client, lead, actor.id, "request_set", { filters: request.filters, request_id: saved.request.id }, now);
+      if (keepLeadOnRequestError) await client.query("RELEASE SAVEPOINT capture_request");
+      return saved.error ? { ...result, requestError: saved.error } : result;
+    } catch (err) {
+      if (!keepLeadOnRequestError) throw err;
+      await client.query("ROLLBACK TO SAVEPOINT capture_request");
+      await client.query("RELEASE SAVEPOINT capture_request");
+      return { ...result, requestError: "request_failed" };
+    }
   };
   const manager = Authz.isManager(actor);
   const workspace = await require("../lib/workspace").stateOf(db, actor.agency_id, { role: actor.role });

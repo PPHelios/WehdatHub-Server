@@ -115,3 +115,19 @@ test("a request follows the lead's current broker; one on the owner's private le
   expect(all.items.some((i) => i.lead?.name === "Vip Client")).toBe(false);
   expect(all.total).toBe(all.items.length);
 });
+
+test("data-entry accounts are refused on every client-request route", async () => {
+  const b = h.BROKERS.colleague;
+  await h.query("UPDATE brokers SET role = 'data_entry' WHERE id = $1", [b.id]);
+  const code = await WebAuth.issueLoginCode(h.pool, b);
+  const client = request(h.app.app);
+  const auth = await client.post("/api/v1/auth/code/verify").send({ phone: b.phone, code });
+  expect(auth.status).toBe(200);
+  const headers = { Authorization: `Bearer ${auth.body.token}` };
+  expect((await client.get("/api/v1/client-requests").set(headers)).status).toBe(403);
+  expect((await client.get("/api/v1/CLIENT-REQUESTS").set(headers)).status).toBe(403);
+  expect((await client.post("/api/v1/client-requests").set(headers).send({ q: "villa in sheikh zayed" })).status).toBe(403);
+  for (const action of ["fulfil", "delete"]) {
+    expect((await client.post(`/api/v1/client-requests/00000000-0000-0000-0000-000000000001/${action}`).set(headers)).status).toBe(403);
+  }
+});

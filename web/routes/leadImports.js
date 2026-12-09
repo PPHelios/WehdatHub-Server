@@ -155,7 +155,7 @@ function progressBody(imp, lang) {
 </div>`;
 }
 
-function resultBody(imp, lang) {
+function resultBody(imp, lang, csrf) {
   const r = imp.result || {};
   const line = (label, n) => (n ? html`<li>${label}: ${n}</li>` : "");
   return html`<div id="lead-import" class="card notice" data-result>
@@ -165,9 +165,16 @@ function resultBody(imp, lang) {
     ${line(L(lang, "اتحدّثوا", "Updated"), r.merged)}
     ${line(L(lang, "بقوا مع زملاء من ساعة المراجعة (متحولوش)", "Now a colleague's clients (not reassigned)"), r.colleague)}
     ${line(L(lang, "طلبوا يتمسحوا قبل كده", "Asked to be deleted before"), r.erased_before)}
+    ${line(L(lang, "اتسجلوا من غير طلب البحث", "Leads saved without their search request"), r.requestFailed)}
     ${line(L(lang, "متضافوش", "Not added"), r.failed)}
   </ul>
   ${imp.status === "failed" ? html`<p>${L(lang, `اتعمل ${r.done || 0} من ${r.total || 0}.`, `${r.done || 0} of ${r.total || 0} were done.`)}</p>` : ""}
+  ${r.requestFailures?.length ? html`<p>${L(lang, "افتح الليد وضيف طلب البحث تاني.", "Open the lead to add its search request again.")}</p>
+    <ul>${r.requestFailures.map((ref) => html`<li><a href="/app/leads/${Card.refLabel(ref)}">${Card.refLabel(ref)}</a></li>`)}</ul>` : ""}
+  ${imp.status === "failed" && r.worker && new Date(imp.expires_at) > new Date() ? html`<form method="post" action="/app/leads/import/${imp.id}/apply">
+    <input type="hidden" name="_csrf" value="${csrf}">
+    <button type="submit">${L(lang, "كمّل التحميل", "Resume import")}</button>
+  </form>` : ""}
   <a class="btn" href="/app/leads">👤 ${L(lang, "الليدز", "Leads")}</a>
 </div>`;
 }
@@ -294,7 +301,15 @@ function register(web, { pool, page, assets = null }) {
     const imp = await Imports.loadImport(pool, req.session.broker, req.params.id);
     if (!imp || imp.kind !== "leads") return next();
     if (imp.status === "ready") return importPage(req, res, planBody(imp, req));
-    return importPage(req, res, imp.status === "processing" ? progressBody(imp, lang) : resultBody(imp, lang));
+    if (imp.status === "processing" && (new Date(imp.expires_at) <= new Date() || (!imp.result?.worker && Date.now() - new Date(imp.applied_at).getTime() >= 120_000))) {
+      return importPage(req, res, html`<div id="lead-import" class="card notice bad">
+        <p>${L(lang, "التحميل وقف. راجع الليدز اللي اتضافت قبل ما ترفع الملف تاني.", "The import stopped. Check the leads already saved before uploading the file again.")}</p>
+        <p data-progress>${imp.result?.done || 0} / ${imp.result?.total || 0}</p>
+        <a href="/app/leads/import">${L(lang, "ارجع لتحميل الليدز", "Back to lead import")}</a>
+      </div>`);
+    }
+    if (imp.status === "processing" && imp.result?.worker) await LeadImports.startApply(pool, req.session.broker, imp.id);
+    return importPage(req, res, imp.status === "processing" ? progressBody(imp, lang) : resultBody(imp, lang, req.session.csrf));
   });
 
   web.post("/leads/import/:id/apply", async (req, res, next) => {

@@ -405,3 +405,11 @@ test("a client who asked to be erased can be saved again only with allowErased",
   expect((await call("broker", "post", "/leads", again)).body.error).toBe("erased_before");
   expect((await call("broker", "post", "/leads", { ...again, allowErased: true })).status).toBe(201);
 });
+
+test("paste retains a second phone the extractor missed without duplicating the first", async () => {
+  require("../harness/fake-ai").respond(() => ({ phones: ["01012345678"], name: "Sara", kind: "buyer" }));
+  const r = await call("broker", "post", "/leads/extract", { message: "Sara 01012345678 / 01112345678" });
+  expect(r.status).toBe(200);
+  expect(r.body.aiFailed).toBeUndefined();
+  expect(r.body.phones).toEqual(["01012345678", "01112345678"]);
+});
