@@ -138,7 +138,7 @@ function createApp({ pool, config = getConfig(), jobs, tapGuard = TapGuard.creat
   /**
    * Facebook Lead Ads webhook (the same Meta app and secret as /webhook): GET is Meta's verify handshake; POST carries
    * { object: "page", entry: [{ changes: [{ field: "leadgen", value }] }] }. Each lead is fetched and saved by
-   * services/leadIntake.js handleLeadgen (it never throws). Always 200 once the signature is good, so Meta does not retry.
+   * services/leadIntake.js handleLeadgen (it never throws). 200 once the signature is good, except 503 on a temporary failure so Meta redelivers.
    */
   app.get("/webhook/leadgen", (req, res) => {
     const token = req.query["hub.verify_token"];
@@ -152,14 +152,18 @@ function createApp({ pool, config = getConfig(), jobs, tapGuard = TapGuard.creat
     if (state.isDraining) return res.status(503).send("SERVICE_DRAINING");
     if (!req.rawBody || !verifyWebhookSignature(req)) return res.status(401).send("Invalid signature");
     const { handleLeadgen } = require("./services/leadIntake");
+    let retry = false;
     if (req.body?.object === "page") {
       for (const entry of Array.isArray(req.body.entry) ? req.body.entry : []) {
         for (const change of Array.isArray(entry?.changes) ? entry.changes : []) {
           if (change?.field !== "leadgen") continue;
-          await handleLeadgen(pool, change.value || {}).catch((err) => console.error("Leadgen failed:", err.code || err.message));
+          const out = await handleLeadgen(pool, change.value || {}).catch((err) => console.error("Leadgen failed:", err.code || err.message));
+          if ([429, 500, 503].includes(out?.status)) retry = true;
         }
       }
     }
+    // A temporary failure answers 503 so Meta sends the lead again; handleLeadgen dedupes on external_id.
+    if (retry) return res.status(503).send("TEMPORARY");
     return res.status(200).send("EVENT_RECEIVED");
   });
 
@@ -297,10 +301,14 @@ async function start() {
     console.log(`Received ${signal}. Initiating Render drain protocol...`);
     state.isDraining = true;
     // The scheduler stops first: no new job starts while the instance drains.
-    scheduler.stop().catch(() => {});
-
-    server.close(() => {
-      console.log("HTTP server closed to new connections.");
+    const jobsStopped = scheduler.stop().catch(() => {});
+    // Resolves when the open HTTP requests have finished (keep-alive sockets are dropped so they cannot hold it).
+    const httpClosed = new Promise((resolve) => {
+      server.close(() => {
+        console.log("HTTP server closed to new connections.");
+        resolve();
+      });
+      server.closeIdleConnections?.();
     });
 
     const drainTimeout = setTimeout(async () => {
@@ -314,6 +322,8 @@ async function start() {
     const checkDrain = setInterval(async () => {
       if (state.inFlight === 0) {
         clearInterval(checkDrain);
+        // Running jobs and open requests finish before the pool closes; the 25 s timer above still cuts them off.
+        await Promise.all([jobsStopped, httpClosed]);
         clearTimeout(drainTimeout);
         console.log(
           "All in-flight turns completed. Closing PostgreSQL pool..."

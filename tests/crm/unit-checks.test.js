@@ -48,6 +48,15 @@ test("one stale unit: one question with Still available / Sold / Archive; fresh 
   expect((await UC.askStale(h.pool, { now: new Date(NOW.getTime() + 3600 * 1000) })).asked).toBe(0);
 });
 
+test("a message that cannot be saved undoes the stamp, so the question is asked again on the next run", async () => {
+  const u = await unit("HP-1", 22);
+  await h.query("ALTER TABLE notifications ADD CONSTRAINT zz_no_unit_check CHECK (kind <> 'unit_check')");
+  await expect(UC.askStale(h.pool, { now: NOW })).rejects.toThrow();
+  expect((await h.query("SELECT stale_asked_at FROM listings WHERE id = $1", [u.id]))[0].stale_asked_at).toBeNull();
+  await h.query("ALTER TABLE notifications DROP CONSTRAINT zz_no_unit_check");
+  expect(await UC.askStale(h.pool, { now: NOW })).toEqual({ asked: 1, brokers: 1 });
+});
+
 test("several units are grouped per broker with a Review list; nothing is asked at night", async () => {
   await unit("HP-1", 25);
   await unit("HP-2", 23);

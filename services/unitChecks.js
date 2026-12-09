@@ -9,7 +9,6 @@
 const crypto = require("crypto");
 const Notifications = require("../lib/notifications");
 const Describe = require("../domain/describe");
-const { withTransaction } = require("../lib/db");
 const Vis = require("../lib/visibility");
 
 const ASK_AFTER_DAYS = 21;
@@ -54,7 +53,8 @@ function askMessage(broker, units) {
   };
 }
 
-async function tell(pool, units, kind, build, prefix, now) {
+/** One message per broker; send(broker, opts) is the outbox's tell (written with the stamp, sent after the commit). */
+async function tell(pool, send, units, kind, build, prefix, now) {
   const byBroker = new Map();
   for (const u of units) {
     if (!u.broker_id) continue;
@@ -66,7 +66,7 @@ async function tell(pool, units, kind, build, prefix, now) {
     const { rows } = await pool.query(`SELECT ${BROKER_COLS} FROM brokers WHERE id = $1 AND agency_id = $2`, [brokerId, list[0].agency_id]);
     const broker = rows[0];
     if (!broker || !broker.is_active) continue;
-    await Notifications.notifyBroker(pool, broker, { kind, dedupeKey: dedupe(prefix, list, now), ...build(broker, list), now });
+    await send(broker, { kind, dedupeKey: dedupe(prefix, list, now), ...build(broker, list) });
     told++;
   }
   return told;
@@ -75,7 +75,7 @@ async function tell(pool, units, kind, build, prefix, now) {
 /** Asks about units unconfirmed for 21 days (once per confirmation). → { asked, brokers } */
 async function askStale(pool, { now = new Date(), limit = BATCH } = {}) {
   if (cairoHour(now) < ASK_HOURS[0] || cairoHour(now) >= ASK_HOURS[1]) return { asked: 0, brokers: 0, skipped: true };
-  const units = await withTransaction(pool, async (client) => {
+  return Notifications.withOutbox(pool, now, async (client, send) => {
     const { rows } = await client.query(
       `SELECT id FROM listings
         WHERE ${Vis.units("listings")} AND status = 'active' AND inventory_type IS DISTINCT FROM 'developer_model' AND broker_id IS NOT NULL
@@ -85,13 +85,12 @@ async function askStale(pool, { now = new Date(), limit = BATCH } = {}) {
         ORDER BY ${VOUCHED}, id LIMIT $2 FOR UPDATE SKIP LOCKED`,
       [new Date(now.getTime() - ASK_AFTER_DAYS * DAY).toISOString(), limit]
     );
-    if (!rows.length) return [];
+    if (!rows.length) return { asked: 0, brokers: 0 };
     // A stamp, not an edit: version and confirmed_at stay.
     const upd = await client.query("UPDATE listings SET stale_asked_at = $2 WHERE id = ANY($1::uuid[]) RETURNING *", [rows.map((r) => r.id), now.toISOString()]);
-    return upd.rows.sort((a, b) => String(a.code).localeCompare(String(b.code)));
+    const units = upd.rows.sort((a, b) => String(a.code).localeCompare(String(b.code)));
+    return { asked: units.length, brokers: await tell(client, send, units, "unit_check", askMessage, "uc_ask", now) };
   });
-  if (!units.length) return { asked: 0, brokers: 0 };
-  return { asked: units.length, brokers: await tell(pool, units, "unit_check", askMessage, "uc_ask", now) };
 }
 
 /** [🔎 Review]: the broker's units waiting for an answer (asked or auto-archived), newest question first. */

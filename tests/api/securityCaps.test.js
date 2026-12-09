@@ -54,6 +54,19 @@ test("a broker cannot page deeper than 200 into the unit list", async () => {
   expect(deep.body.error).toBe("too_deep");
 });
 
+test("the website unit and lead lists have the same depth and daily caps as the app", async () => {
+  const { signIn } = require("../harness/web");
+  const { agent } = await signIn(h, "broker");
+  await h.insertListing({ code: "A-1", compound: "Mivida" });
+  expect((await agent.get("/app/units?page=10")).status).toBe(200); // offset 200
+  expect((await agent.get("/app/units?page=11")).status).toBe(403);
+  expect((await agent.get("/app/leads?page=11")).status).toBe(403);
+  await fillBucket(`list_rows:units:broker:${h.BROKERS.broker.id}`, 1500);
+  const res = await agent.get("/app/units");
+  expect(res.status).toBe(429);
+  expect(res.headers["retry-after"]).toBeDefined();
+});
+
 test("a broker over the daily unit list cap gets 429", async () => {
   const auth = await login("broker");
   await h.insertListing({ code: "A-1", compound: "Mivida" });

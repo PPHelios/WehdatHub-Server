@@ -9,7 +9,7 @@ const Lz = require("../domain/leases");
 const Describe = require("../domain/describe");
 const Notifications = require("../lib/notifications");
 const Card = require("../domain/leadCard");
-const { canEdit, isManager } = require("../lib/authz");
+const { canEdit, isManager, MANAGER_ROLES } = require("../lib/authz");
 const Vis = require("../lib/visibility");
 
 const cairoDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
@@ -117,8 +117,8 @@ function reminderText(lease, r, lang) {
 async function recipients(db, z) {
   const { rows } = await db.query(
     `SELECT id, agency_id, name, role, preferred_lang, phone_number, phone_normalized, notify_prefs, telegram_chat_id FROM brokers
-      WHERE agency_id = $1 AND is_active AND (id = $2 OR lower(role) = 'manager' OR id = (SELECT team_lead_id FROM brokers WHERE id = $2))`,
-    [z.agency_id, z.broker_id]
+      WHERE agency_id = $1 AND is_active AND (id = $2 OR lower(role) = ANY($3::text[]) OR id = (SELECT team_lead_id FROM brokers WHERE id = $2))`,
+    [z.agency_id, z.broker_id, MANAGER_ROLES]
   );
   return rows;
 }
@@ -133,10 +133,11 @@ async function remindDue(db, { now = new Date() } = {}) {
   for (const z of rows) {
     for (const r of Lz.dueReminders(z, today)) {
       sent += await Notifications.withOutbox(db, now, async (client, tell) => {
+        const to = await recipients(client, z);
+        if (!to.length) return 0; // nobody to tell: leave it unclaimed for the next run
         // Claim first, so two instances never send twice.
         const claim = await client.query("UPDATE leases SET reminded = array_append(reminded, $2) WHERE id = $1 AND NOT ($2 = ANY(reminded)) RETURNING id", [z.id, r.key]);
         if (!claim.rows[0]) return 0;
-        const to = await recipients(client, z);
         for (const broker of to) {
           const t = reminderText(z, r, broker.preferred_lang === "en" ? "en" : "ar");
           await tell(broker, { kind: "follow_up", dedupeKey: `lease:${z.id}:${r.key}`, title: t.title, body: t.body, url: `/app/units/${encodeURIComponent(z.code)}#lease`, urgent: r.kind === "end" });
@@ -222,7 +223,7 @@ async function contacts(db, actor, listing, lease) {
 }
 
 function reminderJob() {
-  return { name: "lease_reminders", everyMs: 60 * 60 * 1000, run: ({ pool, now }) => remindDue(pool, { now }) };
+  return { name: "lease_reminders", everyMs: 60 * 60 * 1000, run: async ({ pool, now }) => ({ counts: await remindDue(pool, { now }) }) };
 }
 
 module.exports = { forListing, forTenant, tenantChoices, save, remove, upcoming, remindDue, reminderJob, done, list, contacts, promptFor, KINDS };

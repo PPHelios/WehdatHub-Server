@@ -76,6 +76,24 @@ test("a backlog of units with the same timestamp advances beyond the batch limit
   expect(wm).toEqual({ at: now.toISOString() });
 });
 
+test("one failing request or alert does not stop the sweep or the watermark", async () => {
+  await lead("broker", "01012345678");
+  await lead("broker", "01112345678", { ...HP, price_max: 20e6 });
+  await h.insertListing({ code: "HP-1", compound: "Hyde Park" });
+  const real = Search.buildSearchQuery;
+  let calls = 0;
+  const spy = jest.spyOn(Search, "buildSearchQuery").mockImplementation((...a) => {
+    if (++calls === 1) throw new Error("boom");
+    return real(...a);
+  });
+  const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+  const c = await run();
+  spy.mockRestore();
+  warn.mockRestore();
+  expect(c).toMatchObject({ errors: 1, matches: 1, alerts: 1 });
+  expect(wm.cursor).toBeUndefined();
+});
+
 test("a sold unit never alerts; a won or lost lead's request is quiet", async () => {
   await h.insertListing({ code: "SOLD", compound: "Hyde Park", status: "sold" });
   const l = await lead();

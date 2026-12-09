@@ -79,14 +79,17 @@ async function nudgeDue(pool, { now = new Date() } = {}) {
       [new Date(now.getTime() - day * DAY).toISOString(), new Date(now.getTime() - (day + 2) * DAY).toISOString(), key]
     );
     for (const b of rows) {
-      await pool.query(
-        "UPDATE brokers SET onboarding = jsonb_set(onboarding, '{nudges}', COALESCE(onboarding->'nudges', '{}'::jsonb) || jsonb_build_object($2::text, $3::text)) WHERE id = $1",
-        [b.id, key, now.toISOString()]
-      );
-      const n = O.nudge(day, await progressOf(pool, b), langOf(b));
-      if (!n) continue;
-      await Notifications.notifyBroker(pool, b, { kind: "onboarding", dedupeKey: `onboarding:${key}`, title: n.title, body: n.body, url: n.url, now });
-      sent++;
+      // The stamp and the message are written together; sending is after the commit.
+      sent += await Notifications.withOutbox(pool, now, async (client, tell) => {
+        await client.query(
+          "UPDATE brokers SET onboarding = jsonb_set(onboarding, '{nudges}', COALESCE(onboarding->'nudges', '{}'::jsonb) || jsonb_build_object($2::text, $3::text)) WHERE id = $1",
+          [b.id, key, now.toISOString()]
+        );
+        const n = O.nudge(day, await progressOf(client, b), langOf(b));
+        if (!n) return 0;
+        await tell(b, { kind: "onboarding", dedupeKey: `onboarding:${key}`, title: n.title, body: n.body, url: n.url });
+        return 1;
+      });
     }
   }
   return { counts: { nudges: sent } };

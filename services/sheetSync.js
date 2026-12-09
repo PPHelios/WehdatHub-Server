@@ -66,10 +66,14 @@ async function fetchCsv(sync, { fetchImpl = fetch } = {}) {
   }
 }
 
-async function tellManagers(pool, project, { dedupeKey, title, body, url, now }) {
-  for (const m of await Notifications.managersOf(pool, project.agency_id)) {
-    await Notifications.notifyBroker(pool, m, { kind: "manager_alert", dedupeKey, title: title(m), body: body(m), url, now });
-  }
+/** Saves the project's sync state and, in the same transaction, the managers' notice (null = none); sending is after the commit. */
+async function saveAndTell(pool, project, sync, msg, now) {
+  await Notifications.withOutbox(pool, now, async (client, tell) => {
+    await saveSync(client, project.id, sync);
+    if (!msg) return;
+    const { dedupeKey, title, body, url } = msg;
+    for (const m of await Notifications.managersOf(client, project.agency_id)) await tell(m, { kind: "manager_alert", dedupeKey, title: title(m), body: body(m), url });
+  });
 }
 
 /**
@@ -84,17 +88,14 @@ async function checkProject(pool, project, { now = new Date(), fetchImpl = fetch
   try {
     csv = await fetchCsv(sync, { fetchImpl });
   } catch (err) {
-    await saveSync(pool, project.id, { ...base, status: "error", error: err.code });
-    // Once per broken spell: only when the last check was fine.
-    if (sync.status !== "error") {
-      await tellManagers(pool, project, {
-        dedupeKey: `sheet_sync_error:${project.id}:${now.toISOString().slice(0, 10)}`,
-        title: (m) => L(m, `⚠️ شيت ${project.name} مبقاش بيتقري`, `⚠️ ${project.name}'s sheet can't be read`),
-        body: (m) => L(m, "اتأكد إن اللينك متشارك «أي حد معاه اللينك».", "Check that the link is shared with \"anyone with the link\"."),
-        url: `/app/catalogue/projects/${project.id}#prices`,
-        now
-      });
-    }
+    // The notice is once per broken spell: only when the last check was fine.
+    const msg = {
+      dedupeKey: `sheet_sync_error:${project.id}:${now.toISOString().slice(0, 10)}`,
+      title: (m) => L(m, `⚠️ شيت ${project.name} مبقاش بيتقري`, `⚠️ ${project.name}'s sheet can't be read`),
+      body: (m) => L(m, "اتأكد إن اللينك متشارك «أي حد معاه اللينك».", "Check that the link is shared with \"anyone with the link\"."),
+      url: `/app/catalogue/projects/${project.id}#prices`
+    };
+    await saveAndTell(pool, project, { ...base, status: "error", error: err.code }, sync.status === "error" ? null : msg, now);
     return { status: "error", error: err.code };
   }
   const hash = crypto.createHash("sha256").update(csv).digest("hex");
@@ -119,25 +120,21 @@ async function checkProject(pool, project, { now = new Date(), fetchImpl = fetch
   }
   if (sync.auto_apply && Number(sum.new || 0) + Number(sum.changed || 0) > 0) {
     const applied = await PriceSheets.apply(pool, actor, project.id, r.sheet.id, { now });
-    await saveSync(pool, project.id, { ...base, hash, status: "applied", sheet_id: r.sheet.id });
-    await tellManagers(pool, project, {
+    await saveAndTell(pool, project, { ...base, hash, status: "applied", sheet_id: r.sheet.id }, {
       dedupeKey: `sheet_sync:${r.sheet.id}`,
       title: (m) => L(m, `🏷️ أسعار ${project.name} اتحدثت من الشيت`, `🏷️ ${project.name} prices updated from the sheet`),
       body: (m) =>
         L(m, `${applied.created} جديد، ${applied.updated} اتغير.${sum.removed ? ` ${sum.removed} مش موجودين في الشيت (متعلموش مباع).` : ""}`, `${applied.created} new, ${applied.updated} changed.${sum.removed ? ` ${sum.removed} no longer listed (not marked sold).` : ""}`),
-      url: `/app/catalogue/projects/${project.id}/sheets/${r.sheet.id}`,
-      now
-    });
+      url: `/app/catalogue/projects/${project.id}/sheets/${r.sheet.id}`
+    }, now);
     return { status: "applied", sheet: r.sheet, applied };
   }
-  await saveSync(pool, project.id, { ...base, hash, status: "preview", sheet_id: r.sheet.id });
-  await tellManagers(pool, project, {
+  await saveAndTell(pool, project, { ...base, hash, status: "preview", sheet_id: r.sheet.id }, {
     dedupeKey: `sheet_sync:${r.sheet.id}`,
     title: (m) => L(m, `🏷️ شيت ${project.name} اتغير: راجع وطبّق`, `🏷️ ${project.name}'s sheet changed: review and apply`),
     body: (m) => L(m, `${sum.new || 0} جديد، ${sum.changed || 0} اتغير، ${sum.removed || 0} مش موجود.`, `${sum.new || 0} new, ${sum.changed || 0} changed, ${sum.removed || 0} no longer listed.`),
-    url: `/app/catalogue/projects/${project.id}/sheets/${r.sheet.id}`,
-    now
-  });
+    url: `/app/catalogue/projects/${project.id}/sheets/${r.sheet.id}`
+  }, now);
   return { status: "preview", sheet: r.sheet };
 }
 

@@ -379,7 +379,7 @@ async function staleReminders(pool, { now = new Date(), notify = null } = {}) {
 const pricesJob = () => ({
   name: "catalogue_prices",
   everyMs: 60 * 60 * 1000,
-  run: async ({ pool, now }) => ({ ...(await applyDueIncreases(pool, { now })), ...(await staleReminders(pool, { now })) })
+  run: async ({ pool, now }) => ({ counts: { ...(await applyDueIncreases(pool, { now })), ...(await staleReminders(pool, { now })) } })
 });
 
 module.exports = {

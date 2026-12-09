@@ -847,7 +847,7 @@ async function alertBroken(pool, Notifications, m, now) {
 const linkCheckJob = () => ({
   name: "catalogue_links",
   everyMs: 60 * 60 * 1000,
-  run: async ({ pool, now }) => checkLinks(pool, { now })
+  run: async ({ pool, now }) => ({ counts: await checkLinks(pool, { now }) })
 });
 
 module.exports = {

@@ -101,11 +101,25 @@ async function noteError(pool, intakeId, r, now) {
  */
 async function disconnect(pool, intake, reason, r, now = new Date()) {
   await noteError(pool, intake.id, r, now);
-  const { rows } = await pool.query(
-    `UPDATE lead_intakes SET status = 'disconnected', disconnect_reason = $2, disconnected_at = $3 WHERE id = $1 AND status = 'active' RETURNING id`,
-    [intake.id, reason, now.toISOString()]
-  );
-  if (!rows[0]) return false;
+  // The status change and the managers' notice are written together; sending is after the commit.
+  const changed = await Notifications.withOutbox(pool, now, async (client, tell) => {
+    const { rows } = await client.query(
+      `UPDATE lead_intakes SET status = 'disconnected', disconnect_reason = $2, disconnected_at = $3 WHERE id = $1 AND status = 'active' RETURNING id`,
+      [intake.id, reason, now.toISOString()]
+    );
+    if (!rows[0]) return false;
+    for (const m of await Notifications.managersOf(client, intake.agency_id)) {
+      await tell(m, {
+        kind: "manager_alert",
+        dedupeKey: `intake_disconnected:${intake.id}:${now.toISOString()}`,
+        title: L(m, `⚠️ ربط «${intake.name}» مع فيسبوك وقف`, `⚠️ The "${intake.name}" Facebook connection stopped`),
+        body: L(m, `${reasonOf(reason, 0)} الليدز الجديدة من الصفحة مش هيوصلوا. ابعت لدعم WehdatHub توصّل الصفحة تاني.`, `${reasonOf(reason, 1)} New leads from the Page will not arrive. Ask WehdatHub support to reconnect the Page.`),
+        url: "/app/sources"
+      });
+    }
+    return true;
+  });
+  if (!changed) return false;
   const agency = (await pool.query("SELECT name FROM agencies WHERE id = $1", [intake.agency_id])).rows[0];
   ErrorReports.alertOwner(
     [
@@ -115,20 +129,6 @@ async function disconnect(pool, intake, reason, r, now = new Date()) {
     ].join("\n"),
     { category: "lead_intake", pool }
   ).catch(() => {});
-  try {
-    for (const m of await Notifications.managersOf(pool, intake.agency_id)) {
-      await Notifications.notifyBroker(pool, m, {
-        kind: "manager_alert",
-        dedupeKey: `intake_disconnected:${intake.id}:${now.toISOString()}`,
-        title: L(m, `⚠️ ربط «${intake.name}» مع فيسبوك وقف`, `⚠️ The "${intake.name}" Facebook connection stopped`),
-        body: L(m, `${reasonOf(reason, 0)} الليدز الجديدة من الصفحة مش هيوصلوا. ابعت لدعم WehdatHub توصّل الصفحة تاني.`, `${reasonOf(reason, 1)} New leads from the Page will not arrive. Ask WehdatHub support to reconnect the Page.`),
-        url: "/app/sources",
-        now
-      });
-    }
-  } catch (e) {
-    console.warn("Intake disconnect notice failed:", e.message);
-  }
   return true;
 }
 
@@ -286,7 +286,8 @@ async function handleLeadgen(pool, change, { fetch = defaultFetch, now = new Dat
       if (kind.kind === "disconnect") await disconnect(pool, intake, kind.reason, r, now);
       else await noteError(pool, intake.id, r, now);
       await logRow(pool, intake, { outcome: "error", externalId: leadgenId, detail: graphDetail(r) });
-      return { status: 200, json: { ok: false, outcome: "error" } };
+      // Still failing after the retry: not 200, so Meta redelivers (receiveFor dedupes on external_id).
+      return { status: kind.kind === "transient" ? 503 : 200, json: { ok: false, outcome: "error" } };
     }
     const body = { ...r.json, leadgen_id: leadgenId };
     if (v.platform && !body.platform) body.platform = v.platform;
@@ -466,19 +467,21 @@ async function quietCheck(pool, { now = new Date() } = {}) {
     [now.toISOString()]
   );
   for (const i of rows) {
-    await pool.query("UPDATE lead_intakes SET quiet_alerted_at = $2 WHERE id = $1", [i.id, now.toISOString()]);
+    // The stamp and the managers' notice are written together; sending is after the commit.
+    await Notifications.withOutbox(pool, now, async (client, tell) => {
+      await client.query("UPDATE lead_intakes SET quiet_alerted_at = $2 WHERE id = $1", [i.id, now.toISOString()]);
+      for (const m of await Notifications.managersOf(client, i.agency_id)) {
+        await tell(m, {
+          kind: "manager_alert",
+          dedupeKey: `intake_quiet:${i.id}:${now.toISOString().slice(0, 10)}`,
+          title: L(m, `🔕 مفيش ليدز من «${i.name}» من ${i.quiet_days} يوم أو أكتر`, `🔕 No leads from "${i.name}" for ${i.quiet_days}+ days`),
+          body: L(m, "لو الإعلانات شغالة، كلّم دعم WehdatHub نتأكد من الربط.", "If your ads are running, tell WehdatHub support so we check the connection."),
+          url: "/app/sources"
+        });
+      }
+    });
     const since = i.last_lead_at ? new Date(i.last_lead_at).toISOString().slice(0, 10) : null;
     ErrorReports.alertOwner([`🔕 Lead intake quiet: ${i.agency_name} · ${i.name}`, since ? `No lead since ${since} (${i.quiet_days}+ days).` : `No lead yet, ${i.quiet_days}+ days after it was made.`, "Check the Page token on /app/owner (Test) and the Page's leads access."].join("\n"), { category: "lead_intake", pool }).catch(() => {});
-    for (const m of await Notifications.managersOf(pool, i.agency_id)) {
-      await Notifications.notifyBroker(pool, m, {
-        kind: "manager_alert",
-        dedupeKey: `intake_quiet:${i.id}:${now.toISOString().slice(0, 10)}`,
-        title: L(m, `🔕 مفيش ليدز من «${i.name}» من ${i.quiet_days} يوم أو أكتر`, `🔕 No leads from "${i.name}" for ${i.quiet_days}+ days`),
-        body: L(m, "لو الإعلانات شغالة، كلّم دعم WehdatHub نتأكد من الربط.", "If your ads are running, tell WehdatHub support so we check the connection."),
-        url: "/app/sources",
-        now
-      });
-    }
   }
   return { counts: { quiet: rows.length } };
 }

@@ -25,6 +25,7 @@ const Intake = require("../../domain/leadIntake");
 const Phone = require("../../domain/phone");
 const SearchLink = require("../../domain/searchLink");
 const Q = require("../../domain/searchQuery");
+const ReadCaps = require("../../lib/readCaps");
 const { isManager, isAgencyOwner, isTeamLead, isCrmOwner, canEditLead, canReassignLead } = require("../../lib/authz");
 const { logOperation } = require("../../lib/db");
 const Session = require("../session");
@@ -327,8 +328,10 @@ ${rows.length
       limit: PAGE,
       offset: n * PAGE
     };
+    if (ReadCaps.answerTooDeep(res, broker, f.offset, 10000, lang)) return;
     const seeAll = await require("../../services/leadScope").open(pool, broker); // brokers see every lead: offer "mine only"
     const { rows, more } = tab === "portal" ? { rows: [], more: false } : await Leads.listLeads(pool, broker, f);
+    if (!(await ReadCaps.allowListRows(res, pool, broker, "leads", rows.length, lang))) return;
     const portalHtml = tab === "portal" ? await Portal.panel(pool, broker, lang, { notice: Portal.noticeFor(lang, req.query) }) : "";
     const pipe = manager ? await Leads.pipeline(pool, broker) : null;
     const brokers = manager ? await activeBrokers(pool, broker.agency_id) : [];

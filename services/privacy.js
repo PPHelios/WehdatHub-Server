@@ -130,13 +130,11 @@ async function eraseInTx(client, agencyId, lead, { byBrokerId = null, now = new 
   // Unit links sent to this client: the unit link stays (it holds no client data), but who it went to and every open of it go.
   await client.query("DELETE FROM share_link_opens WHERE token_hash IN (SELECT token_hash FROM share_links WHERE agency_id = $1 AND lead_id = $2)", [agencyId, lead.id]);
   await client.query("UPDATE share_links SET lead_id = NULL, recipient_phone = NULL WHERE agency_id = $1 AND lead_id = $2", [agencyId, lead.id]);
-  // Notifications about the client: their own rows go; grouped ones that name the client lose their text.
+  // Notifications about the client: their own rows go; grouped ones that carry the client's reference lose their text.
   await client.query("DELETE FROM notifications WHERE agency_id = $1 AND lead_id = $2", [agencyId, lead.id]);
   const label = Card.refLabel(lead.ref);
-  await client.query(
-    "UPDATE notifications SET title = '🔒', body = '' WHERE agency_id = $1 AND (strpos(title, $2) > 0 OR strpos(body, $2) > 0 OR ($3::text IS NOT NULL AND (strpos(title, $3) > 0 OR strpos(body, $3) > 0)))",
-    [agencyId, label, lead.name || null]
-  );
+  // Matched by the client's reference as a whole token (L-12 must not hit L-123), never by name: a common first name would blank other clients' rows.
+  await client.query("UPDATE notifications SET title = '🔒', body = '' WHERE agency_id = $1 AND (title ~ $2 OR body ~ $2)", [agencyId, `(^|[^0-9A-Za-z-])${label}([^0-9]|$)`]);
   await client.query("DELETE FROM broker_sessions WHERE strpos(session_data::text, $1) > 0", [lead.id]);
   const phones = (lead.phones && lead.phones.length ? lead.phones : [lead.phone_e164]).filter(Boolean);
   if (phones.length) {

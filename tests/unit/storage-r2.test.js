@@ -80,13 +80,14 @@ test("a refused upload (412: already there) is a failure, like Supabase's duplic
   console.error.mockRestore();
 });
 
-test("deleteStorageFiles sends DeleteObjects in chunks of 1000, keys escaped, old links reduced to keys", async () => {
-  const paths = Array.from({ length: 2001 }, (_, i) => `listings/a/${i}.jpg`);
+test("deleteStorageFiles sends DeleteObjects in chunks of 1000, keys escaped, old links reduced to keys, thumbnails with their photos", async () => {
+  const paths = Array.from({ length: 1001 }, (_, i) => `listings/a/${i}.jpg`);
   paths[0] = "https://proj.supabase.co/storage/v1/object/public/listing-images/listings/a/<&>.jpg";
   expect(await Storage.deleteStorageFiles(paths)).toBe(true);
   expect(calls.map((c) => c.method)).toEqual(["POST", "POST", "POST"]);
+  expect(calls[2].body).toContain("<Key>thumbs/listings/a/1000.jpg</Key>");
   expect(calls[0].url).toBe("https://acc123.r2.cloudflarestorage.com/media?delete");
-  expect(calls.map((c) => (c.body.match(/<Object>/g) || []).length)).toEqual([1000, 1000, 1]);
+  expect(calls.map((c) => (c.body.match(/<Object>/g) || []).length)).toEqual([1000, 1000, 2]);
   expect(calls[0].body).toContain("<Key>listings/a/&#60;&#38;&#62;.jpg</Key>");
   expect(calls[0].headers.get("content-md5")).toMatch(/==$/);
 });

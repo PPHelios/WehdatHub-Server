@@ -134,6 +134,23 @@ test("retention: 18 months without activity erases (deal kept); 30 days before, 
   expect((await Privacy.retentionSweep(h.pool, { now: new Date(now.getTime() + 3600 * 1000) })).warned).toBe(0);
 });
 
+test("erasing a client blanks only notifications that carry their reference, not ones that share a name or a longer reference", async () => {
+  const broker = await row("broker");
+  const a = (await Leads.captureLead(h.pool, broker, { phones: "01011111111", name: "Mohamed" })).lead;
+  const b = (await Leads.captureLead(h.pool, broker, { phones: "01022222222", name: "Mohamed" })).lead;
+  const ref = `L-${String(a.ref).padStart(4, "0")}`;
+  const put = (key, title) => h.query("INSERT INTO notifications (agency_id, broker_id, kind, dedupe_key, title, body) VALUES ($1, $2, 'manager_alert', $3, $4, 'x')", [h.AGENCY_A, broker.id, key, title]);
+  await put("zz-mine", `3 leads incl. ${ref} Mohamed`);
+  await put("zz-name", "Mohamed called again");
+  await put("zz-longer", `${ref}9 moved`);
+  expect((await Privacy.eraseLead(h.pool, await row("admin"), a.id, { confirm: "1111" })).ok).toBe(true);
+  const t = Object.fromEntries((await h.query("SELECT dedupe_key, title FROM notifications WHERE dedupe_key LIKE 'zz-%'")).map((r) => [r.dedupe_key, r.title]));
+  expect(t["zz-mine"]).toBe("🔒");
+  expect(t["zz-name"]).toBe("Mohamed called again");
+  expect(t["zz-longer"]).toBe(`${ref}9 moved`);
+  expect(b.id).toBeDefined();
+});
+
 test("the payload purge clears every expired status and preserves recent recovery payloads", async () => {
   const add = (id, status, ago) =>
     h.query(`INSERT INTO inbound_messages (msg_id, phone_key, payload, status, received_at) VALUES ($1, $2, $3, $4, NOW() - $5::interval)`, [

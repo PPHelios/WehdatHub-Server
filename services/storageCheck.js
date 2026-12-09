@@ -15,7 +15,7 @@ const REFERENCES = `
   SELECT url::text AS u FROM listing_images UNION ALL SELECT flyer_url FROM listings UNION ALL SELECT logo_url FROM agencies
   UNION ALL SELECT url FROM project_images UNION ALL SELECT storage_path FROM project_images
   UNION ALL SELECT url FROM project_materials UNION ALL SELECT storage_path FROM project_materials
-  UNION ALL SELECT invoice_url FROM commissions
+  UNION ALL SELECT invoice_url FROM commissions UNION ALL SELECT avatar_path FROM brokers
   UNION ALL SELECT collateral::text FROM listings UNION ALL SELECT flyer_cache::text FROM listings UNION ALL SELECT details::text FROM listings
   UNION ALL SELECT brochure::text FROM projects UNION ALL SELECT collateral::text FROM projects UNION ALL SELECT media::text FROM projects
   UNION ALL SELECT photos::text FROM import_rows
@@ -23,7 +23,8 @@ const REFERENCES = `
 
 /** Files in the app bucket that nothing refers to and that are older than a week: { count, bytes, names (first batch) }. */
 async function findOrphans(pool, { limit = DELETE_BATCH } = {}) {
-  const has = await pool.query("SELECT to_regclass('storage.objects') AS t");
+  // shortcut: on R2 the files are not in storage.objects (a copy there is stale), so nothing is listed; upgrade by listing the R2 bucket.
+  const has = Supabase.isR2 ? { rows: [{}] } : await pool.query("SELECT to_regclass('storage.objects') AS t");
   if (!has.rows[0]?.t) return { count: 0, bytes: 0, names: [], available: false };
   const sql = `
     WITH refs AS (${REFERENCES}),

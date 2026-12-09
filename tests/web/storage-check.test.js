@@ -41,6 +41,21 @@ test("with deleting switched on only the old unused file is removed", async () =
   expect(Supabase.deleteStorageFiles).toHaveBeenCalledWith(["a/orphan.jpg"]);
 });
 
+test("a broker's avatar is in use, not an orphan", async () => {
+  await h.query("INSERT INTO storage.objects (bucket_id, name, created_at, metadata) VALUES ('listing-images', 'avatars/me.jpg', NOW() - INTERVAL '10 days', '{\"size\": 10}')");
+  await h.query("UPDATE brokers SET avatar_path = 'avatars/me.jpg' WHERE id = $1", [h.BROKERS.broker.id]);
+  expect((await StorageCheck.run(h.pool, { deleteFiles: false })).orphans).toBe(1);
+});
+
+test("on R2 the check lists nothing (storage.objects is not the bucket)", async () => {
+  Supabase.isR2 = true;
+  try {
+    expect(await StorageCheck.findOrphans(h.pool)).toMatchObject({ count: 0, available: false });
+  } finally {
+    delete Supabase.isR2;
+  }
+});
+
 test("the CRM owner is alerted after a dry run that found files", async () => {
   await h.query("INSERT INTO crm_jobs (name, watermark) VALUES ('storage_check', '{\"orphans\": 3, \"bytes\": 3145728, \"dry_run\": true}') ON CONFLICT (name) DO UPDATE SET watermark = EXCLUDED.watermark");
   expect((await Alerts.due(h.pool)).map((a) => a.key).some((k) => k.startsWith("storage_orphans:"))).toBe(true);

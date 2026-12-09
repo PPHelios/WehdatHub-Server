@@ -192,14 +192,18 @@ describe("webhook", () => {
     expect(await h.query("SELECT 1 FROM leads")).toHaveLength(0);
   });
 
-  test("a Graph failure is logged as an error and the webhook still answers 200", async () => {
+  test("a temporary Graph failure is logged and answers 503 so Meta redelivers; the redelivery saves the lead once", async () => {
     await connect();
     leads["333"] = 500;
-    expect((await hook([change("333")])).status).toBe(200);
+    expect((await hook([change("333")])).status).toBe(503);
     const log = await Intake.log(h.pool, h.AGENCY_A);
     expect(log[0]).toMatchObject({ outcome: "error", external_id: "333" });
     expect(log[0].detail).toContain("graph 500");
     expect(await h.query("SELECT 1 FROM leads")).toHaveLength(0);
+    leads["333"] = metaLead("333");
+    expect((await hook([change("333")])).status).toBe(200);
+    expect((await hook([change("333")])).status).toBe(200);
+    expect(await h.query("SELECT 1 FROM leads")).toHaveLength(1);
   });
 
   test("other fields and other objects are acknowledged and ignored", async () => {

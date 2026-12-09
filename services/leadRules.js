@@ -10,7 +10,6 @@ const Rules = require("../domain/leadRules");
 const Card = require("../domain/leadCard");
 const Notifications = require("../lib/notifications");
 const { MANAGER_ROLES } = require("../lib/authz");
-const { withTransaction } = require("../lib/db");
 const Vis = require("../lib/visibility");
 const Stages = require("../domain/leadStages");
 
@@ -192,7 +191,8 @@ const isTeamLeadRole = (b) => String(b?.role || "").toLowerCase() === "team_lead
 
 /** Scheduler step: moves every lead past its deadline. → { moved, stopped } */
 async function moveOverdue(pool, { now = new Date(), limit = BATCH } = {}) {
-  const out = await withTransaction(pool, async (client) => {
+  // The move and its messages are written together; sending is after the commit (Notifications.withOutbox).
+  const out = await Notifications.withOutbox(pool, now, async (client, tell) => {
     const { rows } = await client.query(
       `SELECT * FROM leads
         WHERE ${Vis.leads("leads")} AND response_due_at IS NOT NULL AND response_due_at <= $1
@@ -238,10 +238,10 @@ async function moveOverdue(pool, { now = new Date(), limit = BATCH } = {}) {
       if (next) moved.push({ lead: upd[0], from: lead.assigned_broker_id, to: next, rules });
       else stopped.push({ lead: upd[0], reason: "back", from: lead.assigned_broker_id });
     }
+    for (const m of moved) await tellMove(client, tell, m);
+    for (const s of stopped) await tellStop(client, tell, s);
     return { moved, stopped };
   });
-  for (const m of out.moved) await tellMove(pool, m, now);
-  for (const s of out.stopped) await tellStop(pool, s, now);
   return { moved: out.moved.length, stopped: out.stopped.length };
 }
 
@@ -250,11 +250,11 @@ async function brokerOf(pool, agencyId, id) {
   return rows[0] || null;
 }
 
-async function tellMove(pool, { lead, from, to, rules }, now) {
+async function tellMove(pool, tell, { lead, from, to, rules }) {
   const ref = Card.refLabel(lead.ref);
   const old = await brokerOf(pool, lead.agency_id, from);
   const mins = rules.wait_minutes;
-  await Notifications.notifyBroker(pool, to, {
+  await tell(to, {
     kind: "assignment",
     dedupeKey: `lead_assigned:${lead.id}:${to.id}:${lead.version}`,
     title: L(to, `🧑‍💼 ليد جديد ليك: ${Card.displayName(lead, "ar")} · ${ref}`, `🧑‍💼 New lead for you: ${Card.displayName(lead, "en")} · ${ref}`),
@@ -264,51 +264,47 @@ async function tellMove(pool, { lead, from, to, rules }, now) {
     buttons: [
       { id: `ld:called:${ref}`, title: L(to, "📞 كلمته", "📞 Called") },
       { id: `ld:fu:${ref}`, title: L(to, "📅 متابعة", "📅 Follow-up") }
-    ],
-    now
+    ]
   });
   if (old) {
-    await Notifications.notifyBroker(pool, old, {
+    await tell(old, {
       kind: "assignment",
       dedupeKey: `lead_moved:${lead.id}:${old.id}:${lead.version}`,
       title: L(old, `↪️ ${ref} اتحول لزميل`, `↪️ ${ref} moved to a colleague`),
       body: L(old, `محدش كلّمه في ${mins} دقيقة.`, `Nobody contacted them within ${mins} minutes.`),
-      url: "/app/leads",
-      now
+      url: "/app/leads"
     });
   }
   for (const m of await Notifications.managersOf(pool, lead.agency_id)) {
-    await Notifications.notifyBroker(pool, m, {
+    await tell(m, {
       kind: "manager_alert",
       dedupeKey: `lead_jump:${lead.id}:${lead.version}`,
       title: L(m, `↪️ ${ref} اتحول من ${old?.name || "—"} لـ ${to.name}`, `↪️ ${ref} moved from ${old?.name || "—"} to ${to.name}`),
       body: L(m, `مكلّمهوش في ${mins} دقيقة شغل.`, `Not contacted within ${mins} working minutes.`),
       url: leadUrl(lead),
-      leadId: lead.id,
-      now
+      leadId: lead.id
     });
   }
 }
 
-async function tellStop(pool, { lead, reason, from = null }, now) {
+async function tellStop(pool, tell, { lead, reason, from = null }) {
   const ref = Card.refLabel(lead.ref);
   const holder = await brokerOf(pool, lead.agency_id, from || lead.assigned_broker_id);
   if (reason === "back") {
     for (const m of await Notifications.managersOf(pool, lead.agency_id)) {
-      await Notifications.notifyBroker(pool, m, {
+      await tell(m, {
         kind: "manager_alert",
         dedupeKey: `lead_back:${lead.id}:${lead.version}`,
         title: L(m, `↩️ ${ref} رجع للمدير: محدش كلّمه`, `↩️ ${ref} is back with managers: nobody contacted it`),
         body: L(m, `كان مع ${holder?.name || "—"} وفريقه. مش متسلم لحد دلوقتي.`, `It was with ${holder?.name || "—"} and their team. Unassigned for now.`),
         url: leadUrl(lead),
-        leadId: lead.id,
-        now
+        leadId: lead.id
       });
     }
     return;
   }
   for (const m of await Notifications.managersOf(pool, lead.agency_id)) {
-    await Notifications.notifyBroker(pool, m, {
+    await tell(m, {
       kind: "manager_alert",
       dedupeKey: `lead_jump_stop:${lead.id}:${lead.version}`,
       title: L(m, `⚠️ ${ref} لسه محدش كلّمه`, `⚠️ Nobody has contacted ${ref} yet`),
@@ -317,8 +313,7 @@ async function tellStop(pool, { lead, reason, from = null }, now) {
           ? L(m, `اتحول ${lead.response_jumps} مرات ولسه مع ${holder?.name || "—"}. حوّله بنفسك أو كلّمه.`, `It moved ${lead.response_jumps} times and is still with ${holder?.name || "—"}. Reassign or call them yourself.`)
           : L(m, `مفيش زميل متاح ياخده (الكل في إجازة أو اتجرب). لسه مع ${holder?.name || "—"}.`, `No colleague is available to take it (everyone is away or has tried). Still with ${holder?.name || "—"}.`),
       url: leadUrl(lead),
-      leadId: lead.id,
-      now
+      leadId: lead.id
     });
   }
 }
@@ -329,7 +324,8 @@ async function tellStop(pool, { lead, reason, from = null }, now) {
  * Skipped if the broker already logged any update/activity since assignment.
  */
 async function warnMidwaySla(pool, { now = new Date(), limit = BATCH } = {}) {
-  const claimed = await withTransaction(pool, async (client) => {
+  // The stamp and its messages are written together; sending is after the commit (Notifications.withOutbox).
+  return Notifications.withOutbox(pool, now, async (client, tell) => {
     const { rows } = await client.query(
       `SELECT l.*, a.lead_rules AS _lead_rules FROM leads l
          JOIN agencies a ON a.id = l.agency_id
@@ -362,34 +358,32 @@ async function warnMidwaySla(pool, { now = new Date(), limit = BATCH } = {}) {
         dueIds.push(lead);
       }
     }
-    if (!dueIds.length) return [];
+    if (!dueIds.length) return { warned: 0 };
     await client.query("UPDATE leads SET sla_warning_sent_at = $2 WHERE id = ANY($1::uuid[])", [dueIds.map((r) => r.id), now.toISOString()]);
-    return dueIds;
+    let warned = 0;
+    for (const lead of dueIds) {
+      const holder = await brokerOf(client, lead.agency_id, lead.assigned_broker_id);
+      if (!holder || !holder.is_active || Rules.awayNow(holder, now)) continue;
+      const ref = Card.refLabel(lead.ref);
+      const minsLeft = Math.max(1, lead._workLeft ?? Rules.minutesBetween(now, lead.response_due_at));
+      await tell(holder, {
+        kind: "assignment",
+        dedupeKey: `sla_warn:${lead.id}:${lead.version}`,
+        title: L(holder, `⏳ تذكير سريع: ${Card.displayName(lead, "ar")} (${ref}) هيتحوّل بعد ~${minsLeft} د`, `⏳ Quick heads-up: ${Card.displayName(lead, "en")} (${ref}) moves in ~${minsLeft}m`),
+        body: L(holder, "لسه متسجّلش تواصل أو تحديث. اتصرف دلوقتي قبل التحويل:", "No call or update logged yet. Act now before auto-reassignment:"),
+        url: leadUrl(lead),
+        leadId: lead.id,
+        urgent: false,
+        buttons: [
+          { id: `ld:called:${ref}`, title: L(holder, "📞 كلمته", "📞 Called") },
+          { id: `ld:fu:${ref}`, title: L(holder, "📅 متابعة", "📅 Follow-up") },
+          { id: `ld:note:${ref}`, title: L(holder, "📝 أضف تحديث", "📝 Status note") }
+        ]
+      });
+      warned++;
+    }
+    return { warned };
   });
-  let warned = 0;
-  for (const lead of claimed) {
-    const holder = await brokerOf(pool, lead.agency_id, lead.assigned_broker_id);
-    if (!holder || !holder.is_active || Rules.awayNow(holder, now)) continue;
-    const ref = Card.refLabel(lead.ref);
-    const minsLeft = Math.max(1, lead._workLeft ?? Rules.minutesBetween(now, lead.response_due_at));
-    await Notifications.notifyBroker(pool, holder, {
-      kind: "assignment",
-      dedupeKey: `sla_warn:${lead.id}:${lead.version}`,
-      title: L(holder, `⏳ تذكير سريع: ${Card.displayName(lead, "ar")} (${ref}) هيتحوّل بعد ~${minsLeft} د`, `⏳ Quick heads-up: ${Card.displayName(lead, "en")} (${ref}) moves in ~${minsLeft}m`),
-      body: L(holder, "لسه متسجّلش تواصل أو تحديث. اتصرف دلوقتي قبل التحويل:", "No call or update logged yet. Act now before auto-reassignment:"),
-      url: leadUrl(lead),
-      leadId: lead.id,
-      urgent: false,
-      now,
-      buttons: [
-        { id: `ld:called:${ref}`, title: L(holder, "📞 كلمته", "📞 Called") },
-        { id: `ld:fu:${ref}`, title: L(holder, "📅 متابعة", "📅 Follow-up") },
-        { id: `ld:note:${ref}`, title: L(holder, "📝 أضف تحديث", "📝 Status note") }
-      ]
-    });
-    warned++;
-  }
-  return { warned };
 }
 
 /** The scheduler job entry (lib/jobs.js). */

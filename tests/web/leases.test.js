@@ -45,7 +45,7 @@ test("unit page: save a lease with reminders; reminders once each; managers see 
   expect(saved.headers.location).toContain("lease=saved");
   expect((await agent.get("/app/units/RENT-1")).text).toContain("data-lease-end");
 
-  expect(await Leases.remindDue(h.pool)).toEqual({ sent: 1 });
+  expect(await Leases.remindDue(h.pool)).toEqual({ sent: 2 });
   expect(await Leases.remindDue(h.pool)).toEqual({ sent: 0 });
   expect((await notes())[0].title).toMatch(/RENT-1: الإيجار بيخلص/);
   // The 2-month reminder is the last one for the end; nothing more is sent later.
@@ -75,6 +75,18 @@ test("reminders are automatic, go to the managers too, and stop once the lease i
   expect(done.headers.location).toContain("lease=saved");
   expect(await Leases.remindDue(h.pool)).toEqual({ sent: 0 });
   expect((await agent.get("/app/leases")).text).toContain('data-lease-row="RENT-2"');
+});
+
+test("a lease reminder also reaches a legacy admin, and the job reports counts", async () => {
+  await h.insertListing({ code: "RENT-9", listing_type: "rent", broker_id: h.BROKERS.broker.id });
+  await h.seedBroker("admin");
+  const { agent, csrf } = await signIn(h, "broker");
+  const start = new Date(Date.now() - 320 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  await agent.post("/app/units/RENT-9/lease").type("form").send({ _csrf: csrf, start_date: start, months: "12" });
+  const out = await Leases.reminderJob().run({ pool: h.pool, now: new Date() });
+  expect(out.counts.sent).toBeGreaterThanOrEqual(2);
+  const admin = await h.query("SELECT 1 FROM notifications WHERE broker_id = $1 AND dedupe_key LIKE 'lease:%'", [h.BROKERS.admin.id]);
+  expect(admin).toHaveLength(1);
 });
 
 test("F10: the tenant is picked by lead ref; the lease shows on that lead; an unknown ref is refused", async () => {

@@ -1,17 +1,17 @@
 # WehdatHub runbook (admin and deploy)
 
-One Node service on Render runs everything: the WhatsApp webhook, the broker web app (`/app/`) and the public unit pages (`/<agency-slug>/<unit-code>?s=<token>`). It talks to Postgres and Storage on Supabase, the WhatsApp Cloud API (Meta) and Gemini. Architecture details: `ARCHITECTURE_MANIFEST.md`; features: `FEATURE_REGISTRY.md`.
+One Node service (production: Coolify on OCI, section 2a; Render only forwards the old address) runs everything: the WhatsApp webhook, the broker web app (`/app/`) and the public unit pages (`/<agency-slug>/<unit-code>?s=<token>`). It talks to Postgres (`wehdathub-db`) and Storage (R2; Supabase Storage as the rollback), the WhatsApp Cloud API (Meta) and Gemini. Architecture details: `ARCHITECTURE_MANIFEST.md`; features: `FEATURE_REGISTRY.md`.
 
 ## 1. Environment variables
 
-Secrets are set in the Render dashboard (`render.yaml` lists them with `sync: false`). In production (`NODE_ENV=production`) the service refuses to start without the required ones; the log line is `Startup failed: Missing required environment variables: …`.
+Secrets are set in Coolify (`wehdathub-app` → Environment Variables); `render.yaml` only lists the old Render ones. In production (`NODE_ENV=production`) the service refuses to start without the required ones; the log line is `Startup failed: Missing required environment variables: …`.
 
 | Variable | Required | Default | What it is |
 | :--- | :--- | :--- | :--- |
 | `NODE_ENV` | yes | — | `production` on Render (set by the blueprint). |
 | `DATABASE_URL` | yes | — | Supabase Postgres connection string (the pooler URL works). |
 | `PUBLIC_BASE_URL` | yes* | `RENDER_EXTERNAL_URL` | Every link the app sends (sign-in links, "refine and see all", client share links, OG tags) is built from it. Must be `https://`. *While unset, Render's own `RENDER_EXTERNAL_URL` (`https://<service>.onrender.com`) is used. Live today: `https://wehdathub.onrender.com` (Render service `wehdathub`, `srv-dbf6v7l9fdbs739215mg`, since 2026-10-25; the old `whatsapp-broker-bot` service is suspended and must stay so, or its boot pulls the Telegram webhook back). Set it to the custom domain once one points at Render: every new link moves; links already sent keep their old host. |
-| `TELEGRAM_BOT_TOKEN` | for Telegram | — | The bot's token from @BotFather. Set it yourself in Render; never paste it in chat. Without it the Telegram bot is off. |
+| `TELEGRAM_BOT_TOKEN` | for Telegram | — | The bot's token from @BotFather. Set it yourself in Coolify; never paste it in chat. Without it the Telegram bot is off. |
 | `TELEGRAM_WEBHOOK_SECRET` | with the token | — | A random string (`node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`) given to `setWebhook`; Telegram echoes it in `X-Telegram-Bot-Api-Secret-Token` and every other request is refused. The server registers the webhook with it on every start (`lib/tgSetup.js`), so changing it only needs a redeploy. |
 | `TELEGRAM_BOT_USERNAME` | with the token | — | The bot's @username (without @), used to build the brokers' `t.me/<bot>?start=…` start links. |
 | `WHATSAPP_ENABLED` | no | on | `false` (or `0`/`off`/`no`) switches the WhatsApp bot off: the webhook answers 200 and does nothing, nothing is sent on WhatsApp (alerts go to web push and the website inbox), and the `WHATSAPP_*` variables stop being required. Unset or empty = on. Clients' `wa.me` links and share pages don't depend on it. |
@@ -57,7 +57,7 @@ Secrets are set in the Render dashboard (`render.yaml` lists them with `sync: fa
 | `WA_PRICE_EGP` | no | `0.21` | Price of one WhatsApp message (EGP, with VAT), stored on each `wa_outbound` row for our cost reports. |
 | `SCHEDULER_ENABLED` | no | `true` (off under tests) | Background jobs (follow-ups, match alerts, retention). `false` stops them on this instance. |
 | `BOT_PHONE` | no | — | The bot's WhatsApp number with country code. Only `npm run onboard` reads it, to print each broker's start link (a `bot_phone` in the agency file wins). |
-| `TELEGRAM_BOT_TOKEN` | no | — | The Telegram bot's token (@BotFather). Error alerts and bug reports are sent to the owner through it. Keep it only in Render. |
+| `TELEGRAM_BOT_TOKEN` | no | — | The Telegram bot's token (@BotFather). Error alerts and bug reports are sent to the owner through it. Keep it only in Coolify. |
 | `ALERT_TELEGRAM_CHAT_ID` | no | — | The owner's Telegram chat id: where error alerts and bug reports go. Unset = no alerts (errors are still stored in `error_events`). See §6b for how to find it. |
 | `BANK_WEBHOOK_SECRET` | for SMS verification | — | Dedicated secret for the trusted bank SMS relay. Send it in `X-Bank-Webhook-Secret` to `POST /api/v1/webhooks/bank-sms`. Enable Bank SMS verification in the platform owner Payments section. Exact incoming deposits confirm even if the owner’s Telegram alert fails. Unmatched messages need Telegram delivery for manual review and return 503 when delivery fails. Enable Manual Telegram approval separately and use a linked platform-owner Telegram account for the buttons. |
 | `ALERT_EVERY_MIN` | no | `60` | At most one alert per distinct error (fingerprint) in this many minutes. Bug reports always alert. |
@@ -68,7 +68,7 @@ Secrets are set in the Render dashboard (`render.yaml` lists them with `sync: fa
 | `KEEP_AWAKE_HOURS` | no | `6-1` | Cairo hours when the keep-awake ping runs (`from-to`, may wrap past midnight; `0-0` = all day). 06:00–01:00 is about 590 hours a month. |
 | `DEMO_LOGIN_ENABLED` | no | off | `true` turns on the store-review demo sign-in. Off unless set to exactly `true`. Turn it off after the review. While on, the demo broker's AI calls are refused (`AI_OFF`, `lib/ai.js`), so it uses the manual forms and never spends credits. |
 | `DEMO_LOGIN_PHONE` | with demo on | — | Normalised phone of the one demo broker (e.g. `201044556666`). The fixed code works for this number only. |
-| `DEMO_LOGIN_CODE` | with demo on | — | The fixed six-digit code for the demo broker. Keep it only in Render, never in the repo. |
+| `DEMO_LOGIN_CODE` | with demo on | — | The fixed six-digit code for the demo broker. Keep it only in Coolify, never in the repo. |
 | `DEMO_LOGIN_AGENCY_ID` | with demo on | — | The one agency the demo broker belongs to. The code is refused in any other agency. |
 | `MAP_TILES_URL` | no | empty | Public address of the `.pmtiles` map file (Cloudflare R2, `https://….pmtiles`). Empty = the Map page says it is not set up. The bucket needs a CORS rule that allows `GET` and the `Range` header from the app's address, or the map stays blank. |
 | `FIREBASE_SERVICE_ACCOUNT` | no | empty | The Firebase service account key (the whole JSON, one line) for alerts to the mobile app. Empty = app alerts are off; web push and Telegram are unaffected. If it is set but unreadable (not JSON, or missing `project_id`, `client_email` or `private_key`), the server logs one warning at startup and app alerts stay off. Keep it only in the Coolify (OCI) environment settings. The Android build also needs `android/app/google-services.json` (the Release Android workflow writes it from `GOOGLE_SERVICES_JSON_B64`); a local `build-aab.bat` build without it has no phone alerts. |
@@ -98,7 +98,7 @@ Secrets are set in the Render dashboard (`render.yaml` lists them with `sync: fa
 * **Where:** one OCI server running Coolify v4 (`https://coolify.wehdathub.com`, server `localhost`). Project `My first project` → environment `production` holds two resources: `wehdathub-app` (this repo, Dockerfile build from `main`, domains `wehdathub.com` + `www.wehdathub.com`, port 3000) and `wehdathub-db` (`postgres:18-alpine`, no public port). The app's `DATABASE_URL` points at `wehdathub-db`, not Supabase.
 * **Network:** no Cloudflare proxy in front (DNS goes straight to the server), so `trust proxy` = 1 hop (Coolify's Traefik) is right. If Cloudflare's proxy is ever switched on, `req.ip` becomes Cloudflare's address and per-IP rate limits break: set `TRUST_PROXY_HOPS` to the real number of proxies (2 behind Cloudflare + Traefik). From the internet only 22, 80 and 443 answer; 5432 and 8000 are closed.
 * **App settings:** health check = the Dockerfile `HEALTHCHECK` on `/health` (Coolify's own check stays off). Memory limit `3g` (Resource Limits; the server has 2 cores and 12 GB, shared with Postgres and Coolify). Stop grace period empty = Coolify default 30 s, which covers the 25 s drain. Max restart count `0` = no limit. Rolling update drain 5 s. Auto deploy on push to `main`. Environment values hidden in logs.
-* **Database backups:** schedule `0 3 * * *` UTC (05:00 Cairo in winter, 06:00 in summer; Coolify's timezone field is fixed to UTC), all databases, timeout 3600 s. Uploaded to S3 storage `cloudflare-r2-backups` (Cloudflare R2 bucket `wehdathub-backups`, Western Europe location, standard non-EU endpoint `<account-id>.r2.cloudflarestorage.com`, region `auto`, path-style URLs). R2 credentials are an **account** API token with Object Read & Write on that bucket only, no expiry. Retention: R2 30 backups / 30 days / 8 GB max; local copy 3 backups / 3 days. Alert if no backup for 2 days. First run 2026-11-28 succeeded (8.2 MB). Restore: `wehdathub-db` → Backups → Import backup (test a restore into a scratch database before you need it).
+* **Database backups:** schedule `0 3 * * *` UTC (05:00 Cairo in winter, 06:00 in summer; Coolify's timezone field is fixed to UTC), all databases, timeout 3600 s. Uploaded to S3 storage `cloudflare-r2-backups` (Cloudflare R2 bucket `wehdathub-backups`, Western Europe location, standard non-EU endpoint `<account-id>.r2.cloudflarestorage.com`, region `auto`, path-style URLs). R2 credentials are an **account** API token with Object Read & Write on that bucket only, no expiry. Retention: R2 30 backups / 30 days / 8 GB max; local copy 3 backups / 3 days. Alert if no backup for 2 days. First run 2026-11-28 succeeded (8.2 MB). Restore: `wehdathub-db` → Backups → Import backup (test a restore into a scratch database before you need it; no test restore is recorded yet, note the date here when one is done). A restore brings back clients erased since the backup (save `SELECT * FROM lead_erasures` from the live database first, then erase those clients again after the restore), may send again notifications that were held when the backup ran, and does not cover photos: R2 files have no backup (the database only).
 * **Monitoring:** server metrics (Sentinel) are on. Coolify notifications go to Telegram through the same bot (`TELEGRAM_BOT_TOKEN`) to the owner chat (`ALERT_TELEGRAM_CHAT_ID`): deploy failed, backup failed, container stopped, server unreachable, disk usage. App errors still alert separately from the app itself.
 * **Redis:** not used. Rate limits, job locks and caches live in Postgres, so they survive restarts and work across instances.
 * **Coolify updates:** auto-update is best off; update by hand about monthly, after a backup, at a quiet hour.
@@ -145,24 +145,24 @@ The first account a sign-up creates is the agency's **owner** (role `owner`). Mi
 
 ## 4b. Telegram bot
 
-1. In Render, set `TELEGRAM_BOT_TOKEN` (from @BotFather; the owner sets it, never paste it in chat), `TELEGRAM_WEBHOOK_SECRET` (random, see §1) and `TELEGRAM_BOT_USERNAME` (`Wehdat_Hub_bot`). `PUBLIC_BASE_URL` (or Render's own URL) must be `https://`.
+1. In Coolify, set `TELEGRAM_BOT_TOKEN` (from @BotFather; the owner sets it, never paste it in chat), `TELEGRAM_WEBHOOK_SECRET` (random, see §1) and `TELEGRAM_BOT_USERNAME` (`Wehdat_Hub_bot`). `PUBLIC_BASE_URL` must be `https://`.
 2. Deploy. On every start the server calls `setWebhook` (with the secret), sets the *WehdatHub* menu button (opens `/app/tg`, the website inside Telegram) and the `/help` `/login` commands. Render's log shows `[TELEGRAM] webhook and menu set`; `[TELEGRAM] setup failed: …` means the token or URL is wrong.
 3. Check from any machine: `https://api.telegram.org/bot<token>/getWebhookInfo` shows our URL and `pending_update_count`. Only the owner runs this (it needs the token).
 4. Brokers link with their start link or by tapping *📱 Share my number* in the bot (only their own number counts). Telegram replies, alerts and sign-in links are free (`tg_outbound`, never in the credits).
 5. To switch the WhatsApp bot off, set `WHATSAPP_ENABLED=false` (clients' `wa.me` links and the "Send on WhatsApp" buttons keep working).
-6. Rotating the token: revoke it in @BotFather, put the new one in Render, redeploy. Rotating the secret: change it in Render and redeploy.
+6. Rotating the token: revoke it in @BotFather, put the new one in Coolify, redeploy. Rotating the secret: change it in Coolify and redeploy.
 
 ## 5. Rotating secrets
 
 | Secret | Steps | Effect |
 | :--- | :--- | :--- |
-| `WHATSAPP_ACCESS_TOKEN` | Meta Business → System users → generate a new token (permissions `whatsapp_business_messaging`, `whatsapp_business_management`) → update in Render → redeploy → revoke the old one. | Sends fail until the new token is live. |
-| `WHATSAPP_APP_SECRET` | Meta app → Settings → Basic → reset the app secret → update in Render at once → redeploy. | Webhooks signed with the new secret get 401 until the deploy is live; Meta retries them. |
-| `WHATSAPP_VERIFY_TOKEN` | Change in Render, redeploy, then re-verify the webhook in Meta with the new value. | Only used when (re)subscribing. |
-| `GEMINI_API_KEY` | Google AI Studio → create a key in the billed project → update in Render → redeploy → delete the old key. | While no key works, search falls back to the local parser and adding by AI asks to retry. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project settings → API → roll the key → update in Render → redeploy. | Photo uploads fail until updated. |
-| `LEAD_HASH_KEY` | Only if it leaked. Set the new value in Render and redeploy. | Clients erased before the change are no longer recognized on re-capture. |
-| `DATABASE_URL` password | Supabase → Database → reset the password → update `DATABASE_URL` → redeploy. | The service cannot start without it. |
+| `WHATSAPP_ACCESS_TOKEN` | Meta Business → System users → generate a new token (permissions `whatsapp_business_messaging`, `whatsapp_business_management`) → update in Coolify → redeploy → revoke the old one. | Sends fail until the new token is live. |
+| `WHATSAPP_APP_SECRET` | Meta app → Settings → Basic → reset the app secret → update in Coolify at once → redeploy. | Webhooks signed with the new secret get 401 until the deploy is live; Meta retries them. |
+| `WHATSAPP_VERIFY_TOKEN` | Change in Coolify, redeploy, then re-verify the webhook in Meta with the new value. | Only used when (re)subscribing. |
+| `GEMINI_API_KEY` | Google AI Studio → create a key in the billed project → update in Coolify → redeploy → delete the old key. | While no key works, search falls back to the local parser and adding by AI asks to retry. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project settings → API → roll the key → update in Coolify → redeploy (R2: rotate the R2 API token in Cloudflare and update `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`). | Photo uploads fail until updated. |
+| `LEAD_HASH_KEY` | Only if it leaked. Set the new value in Coolify and redeploy. | Clients erased before the change are no longer recognized on re-capture. |
+| `DATABASE_URL` password | Change the `wehdathub-db` password in Coolify (database → General) → update `DATABASE_URL` in `wehdathub-app` → redeploy both. | The service cannot start without it. |
 
 Web sign-in has no shared secret to rotate: tokens and sessions are random and stored only as hashes.
 * Sign one broker out everywhere: `UPDATE web_sessions SET revoked_at = NOW() WHERE broker_id = '<id>' AND revoked_at IS NULL;`
@@ -216,7 +216,7 @@ Every error the service catches is stored in `error_events` and, when `ALERT_TEL
 
 Brokers report problems with *bug …* / *عطل …* in the bot (older *بلاغ* and *مشكلة* still work; a bare word asks for the description; the next message is the report), or 🐞 "Report a problem" at the bottom of every website page. They get `#R<id>`; the owner gets a 🐞 Telegram message every time (10 reports an hour per broker at most). A report keeps the broker's last actions (`operation_logs` types and statuses of the last 2 hours) and their recent `#E` ids, so it can be traced. Phone numbers (10+ digits) are masked to their last 3 digits before anything is stored or sent.
 
-* **Finding the owner's chat id:** link your own broker account on the Telegram bot, then `SELECT name, telegram_chat_id FROM brokers WHERE telegram_chat_id IS NOT NULL;` and set `ALERT_TELEGRAM_CHAT_ID` to yours in Render. (Before Release 3T: message @userinfobot on Telegram, which replies with your id; you must also send /start to the bot once so it may write to you.)
+* **Finding the owner's chat id:** link your own broker account on the Telegram bot, then `SELECT name, telegram_chat_id FROM brokers WHERE telegram_chat_id IS NOT NULL;` and set `ALERT_TELEGRAM_CHAT_ID` to yours in Coolify. (Before Release 3T: message @userinfobot on Telegram, which replies with your id; you must also send /start to the bot once so it may write to you.)
 * Latest errors: `SELECT id, source, message, path, created_at FROM error_events WHERE kind = 'error' ORDER BY id DESC LIMIT 20;`
 * One error in full: `SELECT * FROM error_events WHERE id = 42;` (the stack, the broker, the message id; then `SELECT payload FROM inbound_messages WHERE msg_id = '<msg_id>';` for what the broker sent).
 * Most frequent this week: `SELECT fingerprint, min(message) AS message, count(*) FROM error_events WHERE kind = 'error' AND created_at > now() - interval '7 days' GROUP BY 1 ORDER BY 3 DESC;`
@@ -306,7 +306,7 @@ ORDER BY projected_pct DESC;
 
 If Meta blocks or restricts the bot's number:
 1. In WhatsApp Manager add the backup number to the same WhatsApp Business account, verify it and give it the display name.
-2. Set `WHATSAPP_PHONE_NUMBER_ID` to the new number's id (and `BOT_PHONE` to the number) in Render; redeploy. The access token and webhook stay the same.
+2. Set `WHATSAPP_PHONE_NUMBER_ID` to the new number's id (and `BOT_PHONE` to the number) in Coolify; redeploy. The access token and webhook stay the same.
 3. Run `npm run onboard -- <agency.json>` again for each agency: it changes nothing in the data and prints new start links. Send each broker theirs: the bot can't write first on a new number (no 24-hour window yet).
 4. Old client share links keep working (they point at the website, not the number). Approved message templates belong to the account, not the number.
 
@@ -350,7 +350,7 @@ If Meta blocks or restricts the bot's number:
 
 | Symptom | Cause and fix |
 | :--- | :--- |
-| `Startup failed: Missing required environment variables: …` | Set the named variables in Render and redeploy. |
+| `Startup failed: Missing required environment variables: …` | Set the named variables in Coolify and redeploy. |
 | Webhooks answer 401 | `WHATSAPP_APP_SECRET` does not match the Meta app. |
 | Brokers get no reply | Check `/health`, then Logs; `wa_outbound` rows with `failed`; the broker may be inactive or unregistered (they get the "not registered" notice once a day). |
 | "حد الذكاء الاصطناعي اليومي" messages | The daily AI quota is spent (`AI_QUOTA_*`) or Gemini billing is off. |

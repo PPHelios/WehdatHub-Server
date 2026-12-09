@@ -141,7 +141,7 @@ describe("turns on Telegram", () => {
     await h.app.bootRecovery();
     await settle(10);
     const rows = await h.query("SELECT msg_id, status, attempts FROM inbound_messages WHERE msg_id IN ($1, $2) ORDER BY msg_id", [stuck.id, live.id]);
-    expect(rows.find((r) => r.msg_id === stuck.id)).toMatchObject({ status: "batched", attempts: 1 });
+    expect(rows.find((r) => r.msg_id === stuck.id)).toMatchObject({ status: "completed", attempts: 1 });
     expect(rows.find((r) => r.msg_id === live.id)).toMatchObject({ status: "processing", attempts: 0 });
     expect(h.TG.outbox.filter((e) => e.method === "sendMessage" && e.chatId === String(h.TG_IDS.broker)).length).toBe(1);
     // A second boot does not replay it again.

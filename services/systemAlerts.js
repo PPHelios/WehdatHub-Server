@@ -93,7 +93,7 @@ async function due(pool, { now = new Date() } = {}) {
   const [store] = (await pool.query("SELECT watermark, last_finished_at FROM crm_jobs WHERE name = 'storage_check'")).rows;
   const storeRun = store?.last_finished_at ? new Date(store.last_finished_at).toISOString() : "0";
   if (store?.watermark?.orphans > 0 && store.watermark.dry_run) {
-    out.push({ key: `storage_orphans:${storeRun}`, category: "storage", once: true, title: `🗑️ ${store.watermark.orphans} unused photo files (${Math.round(store.watermark.bytes / 1048576)} MB) found in storage`, body: "Deletion is OFF (dry run only). Set STORAGE_CLEANUP_DELETE to true on Render to remove them." });
+    out.push({ key: `storage_orphans:${storeRun}`, category: "storage", once: true, title: `🗑️ ${store.watermark.orphans} unused photo files (${Math.round(store.watermark.bytes / 1048576)} MB) found in storage`, body: "Deletion is OFF (dry run only). Set STORAGE_CLEANUP_DELETE to true in Coolify to remove them." });
   } else if (store?.watermark?.orphans > 0) {
     const left = store.watermark.orphans - (store.watermark.deleted || 0);
     out.push({ key: `storage_deleted:${storeRun}`, category: "storage", once: true, title: `🗑️ Deleted ${store.watermark.deleted || 0} unused photo files from storage this week`, body: left > 0 ? `${left} more are still unused and will be removed in the next run.` : "No unused photo files are left." });

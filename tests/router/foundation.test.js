@@ -28,6 +28,20 @@ describe("Migrations", () => {
   test("re-running migrations is a no-op", async () => {
     expect(await runMigrations(h.pool)).toEqual([]);
   });
+
+  test("migrations run without the request statement_timeout and put it back", async () => {
+    const fs = require("fs");
+    const os = require("os");
+    const path = require("path");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mig-"));
+    fs.writeFileSync(path.join(dir, "001_probe.js"), 'exports.up = async (c) => { global.__stmtTimeout = (await c.query("SHOW statement_timeout")).rows[0].statement_timeout; };');
+    await h.pool.query("CREATE TABLE IF NOT EXISTS schema_migrations (version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())");
+    expect(await runMigrations(h.pool, { dir })).toEqual(["001_probe"]);
+    expect(["0", "0ms"]).toContain(global.__stmtTimeout);
+    await h.pool.query("DELETE FROM schema_migrations WHERE version = '001_probe'");
+    fs.rmSync(dir, { recursive: true, force: true });
+    delete global.__stmtTimeout;
+  });
 });
 
 describe("Number parsing", () => {

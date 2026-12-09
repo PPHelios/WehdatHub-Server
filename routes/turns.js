@@ -238,7 +238,9 @@ function createTurnPipeline({ pool, config, tapGuard, state }) {
                 messagePayload,
                 () => dispatchMessage(broker, messagePayload, ctx),
                 { pool }
-              ).catch((e) => ErrorReports.capture(e, { pool, source: "recovery", broker, msgId: item.msg_id }));
+              )
+                .then(() => pool.query("UPDATE inbound_messages SET status = 'completed', updated_at = NOW() WHERE msg_id = $1", [item.msg_id]))
+                .catch((e) => ErrorReports.capture(e, { pool, source: "recovery", broker, msgId: item.msg_id }));
             }
           }
         }

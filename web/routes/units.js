@@ -11,6 +11,7 @@ const Share = require("../../lib/shareLinks");
 const LeadRequests = require("../../services/leadRequests");
 const Card = require("../../domain/leadCard");
 const Storage = require("../../lib/supabase");
+const ReadCaps = require("../../lib/readCaps");
 const Flyer = require("../../lib/flyer");
 const RateLimit = require("../../lib/rateLimit");
 const Insights = require("../../services/priceInsights");
@@ -154,6 +155,7 @@ function register(web, { pool, page }) {
     const { mine, onlyPrivate, type, furnishing, finishing, deal, pmin, pmax, q } = f;
     const oldOnly = f.old;
     const pageNo = Math.max(0, Math.min(parseInt(req.query.page, 10) || 0, 10000));
+    if (ReadCaps.answerTooDeep(res, broker, pageNo * UNITS_PAGE, 100000, lang)) return;
     const { rows: compounds } = await pool.query(
       `SELECT compound, count(*)::int AS n FROM listings WHERE ${Vis.units("listings")} AND agency_id = $1 AND status = $2 AND coalesce(compound, '') <> ''
        GROUP BY compound ORDER BY compound`,
@@ -174,6 +176,7 @@ function register(web, { pool, page }) {
       `SELECT ${LIST_COLS} FROM listings WHERE ${Vis.units("listings")} AND ${cond} ORDER BY ${oldOnly ? "COALESCE(confirmed_at, updated_at, created_at) ASC, id" : "confirmed_at DESC NULLS LAST, created_at DESC, id DESC"} LIMIT ${UNITS_PAGE} OFFSET ${pageNo * UNITS_PAGE}`,
       args
     );
+    if (!(await ReadCaps.allowListRows(res, pool, broker, "units", rows.length, lang))) return;
     const covers = status === "deleted" ? new Map() : await Store.coverImages(pool, broker.agency_id, rows);
     const link = (over = {}) => {
       const p = new URLSearchParams();

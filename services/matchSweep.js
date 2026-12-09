@@ -117,7 +117,7 @@ async function sweep(pool, { now = new Date(), watermark = {}, dailyCap = DAILY_
       ORDER BY updated_at, id LIMIT $3`,
     [since.toISOString(), through, BATCH, watermark.cursor?.at ?? null, watermark.cursor?.id ?? null]
   );
-  const counts = { units: changed.length, requests: 0, matches: 0, drops: 0, alerts: 0, capped: 0 };
+  const counts = { units: changed.length, requests: 0, matches: 0, drops: 0, alerts: 0, capped: 0, errors: 0 };
   const last = changed.at(-1);
   const next = changed.length === BATCH
     ? { at: watermark.at || new Date(since.getTime() + OVERLAP_MS).toISOString(), through, cursor: { at: last.cursor_at, id: last.id } }
@@ -140,7 +140,7 @@ async function sweep(pool, { now = new Date(), watermark = {}, dailyCap = DAILY_
     );
     counts.requests += requests.length;
     const fx = requests.length ? await Fx.loadRates(pool, agencyId) : {};
-    for (const r of requests) {
+    for (const r of requests) try {
       const filters = SearchLink.sanitizeFilters(r.filters);
       const { sql, params } = Search.buildSearchQuery(agencyId, { filters }, { onlyIds: ids, limit: BATCH, fx });
       const { rows: fits } = await pool.query(sql, params);
@@ -182,6 +182,9 @@ async function sweep(pool, { now = new Date(), watermark = {}, dailyCap = DAILY_
         if (freshIds.has(f.id)) perBroker.get(to).hits.push({ lead, listing: f });
         else if (drops.has(f.id)) perBroker.get(to).hits.push({ lead, listing: f, drop: { from: drops.get(f.id), to: Number(f.price_value) } });
       }
+    } catch (err) {
+      counts.errors++; // one bad request must not block the watermark for every agency
+      console.warn("Match sweep request failed:", r.id, err.message);
     }
   }
 
@@ -190,7 +193,7 @@ async function sweep(pool, { now = new Date(), watermark = {}, dailyCap = DAILY_
     const { rows: own } = await pool.query("SELECT id, name, filters, broker_id FROM saved_searches WHERE agency_id = $1 AND alerts_enabled AND lead_id IS NULL", [agencyId]);
     counts.requests += own.length;
     const fx = own.length ? await Fx.loadRates(pool, agencyId) : {};
-    for (const r of own) {
+    for (const r of own) try {
       const filters = SearchLink.sanitizeFilters(r.filters);
       const { sql, params } = Search.buildSearchQuery(agencyId, { filters }, { onlyIds: ids, limit: BATCH, fx });
       const { rows: fits } = await pool.query(sql, params);
@@ -206,6 +209,9 @@ async function sweep(pool, { now = new Date(), watermark = {}, dailyCap = DAILY_
       const freshIds = new Set(fresh.map((f) => f.listing_id));
       if (!perBroker.has(r.broker_id)) perBroker.set(r.broker_id, { agencyId, hits: [] });
       for (const f of fits) if (freshIds.has(f.id)) perBroker.get(r.broker_id).hits.push({ lead: null, request: r.name, listing: f });
+    } catch (err) {
+      counts.errors++;
+      console.warn("Match sweep request failed:", r.id, err.message);
     }
   }
 
@@ -219,8 +225,13 @@ async function sweep(pool, { now = new Date(), watermark = {}, dailyCap = DAILY_
       counts.capped++;
       continue;
     }
-    await alertBroker(pool, broker, hits, { now, sweepKey });
-    counts.alerts++;
+    try {
+      await alertBroker(pool, broker, hits, { now, sweepKey });
+      counts.alerts++;
+    } catch (err) {
+      counts.errors++; // the saved row stays pending and deliverDue resends it
+      console.warn("Match alert failed:", broker.id, err.message);
+    }
   }
   return { watermark: next, counts };
 }
