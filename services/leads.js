@@ -225,7 +225,7 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
     // One capture at a time per agency, so two brokers adding the same number can't both create it.
     await client.query("SELECT pg_advisory_xact_lock(hashtext('leads'), hashtext($1))", [actor.agency_id]);
     if (input.allowErased) await client.query("DELETE FROM lead_erasures WHERE agency_id = $1 AND phone_hash = ANY($2::text[])", [actor.agency_id, hashes]);
-    const found = await client.query("SELECT * FROM leads WHERE " + Vis.leads("leads") + " AND agency_id = $1 AND phones && $2::text[] ORDER BY created_at LIMIT 1 FOR UPDATE", [
+    const found = await client.query("SELECT leads.*, (SELECT a.team_lead_id FROM brokers a WHERE a.id = leads.assigned_broker_id AND a.agency_id = leads.agency_id) AS assignee_team_lead_id FROM leads WHERE " + Vis.leads("leads") + " AND agency_id = $1 AND phones && $2::text[] ORDER BY created_at LIMIT 1 FOR UPDATE", [
       actor.agency_id,
       parsed.phones
     ]);
@@ -268,6 +268,9 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
       );
       await addEvent(client, existing, actor.id, "inquiry", { source: cleanText(input.source, 60) }, now);
       if (added.length) await addEvent(client, existing, actor.id, "merged", { added: added.length }, now);
+      // The lead keeps its own notes; what the broker just typed is not lost: it goes on the lead as a note.
+      const newNote = cleanText(input.notes, NOTE_MAX);
+      if (newNote && existing.notes && newNote !== existing.notes) await addEvent(client, existing, actor.id, "note", { text: newNote }, now);
       if (becameAssigned) {
         const toName = routedBroker && routedBroker.id === nextAssignee ? routedBroker.name : (nextAssignee === actor.id ? actor.name || null : null);
         await addEvent(client, existing, actor.id, "assigned", {
@@ -278,6 +281,16 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
         }, now);
       }
       return attachRequest(client, { outcome: "merged", lead: rows[0], claimed: becameAssigned });
+    }
+
+    // The number still belongs to this agency when the matching lead is private.
+    const privateMatch = await client.query(
+      "SELECT id, agency_id FROM leads WHERE agency_id = $1 AND is_private AND phones && $2::text[] ORDER BY created_at, id LIMIT 1 /* vis:exempt */",
+      [actor.agency_id, parsed.phones]
+    );
+    if (privateMatch.rows.length) {
+      await addEvent(client, privateMatch.rows[0], actor.id, "inquiry", { colleague: true }, now);
+      return { outcome: "colleague" };
     }
 
     const seq = await client.query("UPDATE agencies SET lead_ref_seq = GREATEST(lead_ref_seq, COALESCE((SELECT max(ref) FROM leads WHERE agency_id = $1 /* vis:exempt */), 0)) + 1 WHERE id = $1 RETURNING lead_ref_seq", [actor.agency_id]);
@@ -320,6 +333,7 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
   const res = txClient ? await runInTx(txClient) : await withTransaction(pool, runInTx);
 
   const { lead } = res;
+  if (!lead) return { outcome: "colleague", notified: [], colleagueLead: null };
   const ref = Card.refLabel(lead.ref);
   let notified = [];
   if (quiet || txClient) return res.outcome === "colleague" ? { outcome: "colleague", lead: { id: lead.id, ref: lead.ref, assigned_broker_id: lead.assigned_broker_id }, notified } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), notified, ...(res.requestError ? { requestError: res.requestError } : {}) };
@@ -359,7 +373,7 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
       require("../lib/liveEvents").publish(pool, { agencyId: actor.agency_id, topic: "lead", id: lead.id }).catch(() => {});
     }
   } catch {}
-  return res.outcome === "colleague" ? { outcome: "colleague", notified } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), notified, ...(res.requestError ? { requestError: res.requestError } : {}) };
+  return res.outcome === "colleague" ? { outcome: "colleague", notified, colleagueLead: lead } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), notified, ...(res.requestError ? { requestError: res.requestError } : {}) };
 }
 
 /* ---------------------------------------------------------------------- */
@@ -395,8 +409,8 @@ async function tellTeamLead(pool, actor, lead, kind, eventId, now) {
 }
 
 // client: an outer transaction the write joins (the team lead is told after it commits, like every other write).
-async function mutate(pool, actor, key, { kind, version = null, manage = false, now = new Date(), requestId = null, client = null }, change) {
-  const out = await mutateInTransaction(pool, actor, key, { kind, version, manage, now, requestId, client }, change);
+async function mutate(pool, actor, key, { kind, version = null, manage = false, now = new Date(), requestId = null, client = null, takeUnassigned = false }, change) {
+  const out = await mutateInTransaction(pool, actor, key, { kind, version, manage, now, requestId, client, takeUnassigned }, change);
   if (out.ok && !out.replay && !out.lead.is_private) {
     const tell = () => tellTeamLead(pool, actor, out.lead, kind, out.eventId, now);
     if (client) client._afterCommit.push(tell);
@@ -407,7 +421,7 @@ async function mutate(pool, actor, key, { kind, version = null, manage = false, 
 
 const COLLABORATIVE_EVENTS = new Set(["contacted", "stage", "note", "follow_up_set", "follow_up_done"]);
 
-async function mutateInTransaction(pool, actor, key, { kind, version = null, manage = false, now = new Date(), requestId = null, client: txClient = null }, change) {
+async function mutateInTransaction(pool, actor, key, { kind, version = null, manage = false, now = new Date(), requestId = null, client: txClient = null, takeUnassigned = false }, change) {
   const sharedWork = !manage && COLLABORATIVE_EVENTS.has(kind);
   if (sharedWork && !Authz.isManager(actor)) {
     actor = { ...actor, workspace: await require("../lib/workspace").stateOf(txClient || pool, actor.agency_id, { role: actor.role }) };
@@ -415,7 +429,7 @@ async function mutateInTransaction(pool, actor, key, { kind, version = null, man
   const run = async (client) => {
     const lead = await loadLead(client, actor.agency_id, key, { forUpdate: true });
     if (!lead) return { error: "not_found" };
-    const allowed = manage ? Authz.canManageLeads(actor) : Authz.canEditLead(actor, lead) || (sharedWork && Authz.canCollaborateLead(actor, lead));
+    const allowed = manage ? Authz.canManageLeads(actor) : Authz.canEditLead(actor, lead) || (sharedWork && Authz.canCollaborateLead(actor, lead)) || Authz.canTakeQueuedLead(actor, lead, takeUnassigned); // assignLead checked canReassignLead; the lead is re-read here under lock
     if (!allowed) return { error: "forbidden" };
     // A retry with the same requestId returns the first write's result and writes nothing (whatever the version is now).
     if (requestId) {
@@ -432,6 +446,19 @@ async function mutateInTransaction(pool, actor, key, { kind, version = null, man
 }
 
 /** Inside a transaction, on a locked lead: applies the fields and logs one event with what undo restores. */
+/**
+ * Keeps the booked showings (viewings) in step with the lead: a postponed follow-up moves the open showing, a replaced
+ * follow-up or a closed lead cancels it. (services/viewings.js schedule books the new one after the follow-up is set.)
+ */
+async function syncOpenViewings(client, agencyId, leadId, kind, data, now) {
+  const open = "agency_id = $1 AND lead_id = $2 AND status IN ('proposed', 'confirmed', 'reschedule')";
+  if (kind === "follow_up_set" && data?.postponed && data.at) {
+    await client.query(`UPDATE viewings SET starts_at = $3, updated_at = $4 WHERE ${open}`, [agencyId, leadId, data.at, now.toISOString()]);
+  } else if ((kind === "follow_up_set" && !data?.postponed) || (kind === "stage" && Stages.isClosed(data?.to))) {
+    await client.query(`UPDATE viewings SET status = 'cancelled', updated_at = $3 WHERE ${open}`, [agencyId, leadId, now.toISOString()]);
+  }
+}
+
 async function applyChange(client, actor, lead, kind, c, now) {
   const fields = c.fields || {};
   const cols = Object.keys(fields);
@@ -442,6 +469,7 @@ async function applyChange(client, actor, lead, kind, c, now) {
   );
   const prev = Object.fromEntries((REVERSIBLE[kind] || cols).map((col) => [col, lead[col] instanceof Date ? lead[col].toISOString() : (lead[col] ?? null)]));
   const eventId = await addEvent(client, lead, actor.id, kind, { ...c.data, prev, version: rows[0].version }, now);
+  await syncOpenViewings(client, actor.agency_id, lead.id, kind, c.data, now);
   return { lead: rows[0], eventId };
 }
 
@@ -540,9 +568,10 @@ async function assignLead(pool, actor, key, toBrokerId, { version = null, now = 
   // Managers may reassign anything; a team lead only within their team, or back to the managers (no one).
   const found = await loadLead(pool, actor.agency_id, key);
   if (!found) return { error: "not_found" };
-  if (!Authz.canReassignLead(actor, found, target ? target.team_lead_id : null, target ? target.id : null)) return { error: "forbidden" };
+  const agencyOpen = await LeadScope.open(pool, actor);
+  if (!Authz.canReassignLead(actor, found, target ? target.team_lead_id : null, target ? target.id : null, agencyOpen)) return { error: "forbidden" };
   const deadline = target && target.id !== actor.id ? await LeadRules.deadlineFor(pool, actor.agency_id, now) : null;
-  const r = await mutate(pool, actor, key, { kind: "assigned", version, manage: false, now, requestId }, (lead) =>
+  const r = await mutate(pool, actor, key, { kind: "assigned", version, manage: false, now, requestId, takeUnassigned: agencyOpen }, (lead) =>
     lead.assigned_broker_id === (target?.id || null)
       ? { unchanged: true }
       : {
@@ -927,7 +956,7 @@ const HOME_SHOWING_AT = `COALESCE(
       (SELECT min(v.starts_at) FROM viewings v WHERE v.agency_id = l.agency_id AND v.lead_id = l.id
         AND v.status IN ('proposed', 'confirmed', 'reschedule')
         AND NOT EXISTS (SELECT 1 FROM lead_events e WHERE e.agency_id = l.agency_id AND e.lead_id = l.id AND e.kind = 'follow_up_done'
-          AND e.undone_at IS NULL AND e.data->>'kind' = 'viewing' AND e.created_at >= v.starts_at)),
+          AND e.undone_at IS NULL AND e.data->>'kind' = 'viewing' AND e.created_at >= v.created_at)),
       CASE WHEN l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing' AND l.stage NOT IN ${Stages.CLOSED_SQL}
         THEN l.next_follow_up_at END)`;
 
@@ -958,7 +987,8 @@ function tabWhere(f, now, where, add) {
     } else add(HOME_SHOWING_AT + " < ?", now.toISOString(), where);
   }
   // Viewing follow-ups belong to the viewing tabs, so the call and follow-up tabs keep only call follow-ups.
-  if (f.callsOnly || f.overdue || f.dueToday) where.push("COALESCE(l.follow_up_kind, 'call') = 'call'");
+  if (f.callsOnly || ((f.overdue || f.dueToday) && !f.anyKind && !f.followKind)) where.push("COALESCE(l.follow_up_kind, 'call') = 'call'");
+  if (f.followKind === "viewing") where.push("l.follow_up_kind = 'viewing'");
   // Today as a Cairo-day range on created_at (indexable) and the outer query's agency ($1), so the subquery is not re-run per lead.
   const todayRange = () => {
     const r = [];
@@ -1075,7 +1105,7 @@ async function slaOn(pool, actor, f) {
 
 /**
  * One lead queue's count and its split by broker: the same filters as listLeads (scope, tab, search), grouped by the
- * assigned broker. Unassigned leads count in `total` only.
+ * assigned broker. Unassigned leads have the filter id "none".
  * @returns {Promise<{ total: number, byBroker: Array<{ id, name, count }> }>} byBroker: count > 0, most first, then by name
  */
 async function queueByBroker(pool, actor, f, { now = new Date() } = {}) {
@@ -1087,8 +1117,8 @@ async function queueByBroker(pool, actor, f, { now = new Date() } = {}) {
       GROUP BY l.assigned_broker_id, a.name`,
     args
   );
-  const byBroker = rows.filter((r) => r.id && r.count > 0).sort((x, y) => y.count - x.count || String(x.name).localeCompare(String(y.name)))
-    .map((r) => ({ id: r.id, name: r.name, count: r.count }));
+  const byBroker = rows.filter((r) => r.count > 0).sort((x, y) => Number(!x.id) - Number(!y.id) || y.count - x.count || String(x.name).localeCompare(String(y.name)))
+    .map((r) => ({ id: r.id || "none", name: r.name, count: r.count }));
   return { total: rows.reduce((n, r) => n + r.count, 0), byBroker };
 }
 
@@ -1445,7 +1475,9 @@ async function distributeUnassigned(pool, actor, { now = new Date() } = {}) {
   if (!rows.length) return { assigned: 0 };
   const loads = eligible.map((b) => ({ id: b.id, open: Number(b.open_leads || 0), name: b.name }));
   const perBroker = new Map();
+  let refused = 0;
   for (const lead of rows) {
+    if (!loads.length) { refused += 1; continue; }
     loads.sort((a, b) => a.open - b.open || String(a.name || "").localeCompare(String(b.name || "")));
     const target = loads[0];
     const r = await assignLead(pool, actor, lead.id, target.id, { version: lead.version, now, notify: false });
@@ -1454,6 +1486,9 @@ async function distributeUnassigned(pool, actor, { now = new Date() } = {}) {
       const hit = perBroker.get(target.id) || { n: 0, first: lead };
       hit.n += 1;
       perBroker.set(target.id, hit);
+    } else {
+      refused += 1;
+      if (r.error === "assignee" || r.error === "assignee_away") loads.shift();
     }
   }
   // One digest per broker instead of one card per lead, so a big distribute does not flood phones.
@@ -1469,7 +1504,7 @@ async function distributeUnassigned(pool, actor, { now = new Date() } = {}) {
       now
     });
   }
-  return { assigned: [...perBroker.values()].reduce((s, h) => s + h.n, 0) };
+  return { assigned: [...perBroker.values()].reduce((s, h) => s + h.n, 0), refused };
 }
 
 /** Sends one coaching nudge to every broker who currently has at least one overdue follow-up. */
@@ -1513,7 +1548,25 @@ async function creatorsFor(pool, agencyId) {
   return rows;
 }
 
+/** Active broker of an agency by id (public interest form: who is told about a colleague's lead). */
+async function activeBrokerById(pool, agencyId, id) {
+  return (await pool.query("SELECT * FROM brokers WHERE id = $1 AND agency_id = $2 AND is_active", [id, agencyId])).rows[0] || null;
+}
+
+/** First active owner/manager of an agency (fallback when the sharing broker left). */
+async function firstActiveManager(pool, agencyId) {
+  return (await pool.query("SELECT * FROM brokers WHERE agency_id = $1 AND is_active AND role IN ('owner', 'manager', 'admin') ORDER BY (role = 'owner') DESC, created_at LIMIT 1", [agencyId])).rows[0] || null;
+}
+
+/** System note on a lead (no author): used by the public interest form. */
+async function addSystemNote(pool, lead, data) {
+  await pool.query("INSERT INTO lead_events (agency_id, lead_id, broker_id, kind, data) VALUES ($1, $2, NULL, 'note', $3::jsonb)", [lead.agency_id, lead.id, JSON.stringify(data)]);
+}
+
 module.exports = {
+  activeBrokerById,
+  firstActiveManager,
+  addSystemNote,
   findByName,
   openShowingAt,
   HOME_CALL_TABS,

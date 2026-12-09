@@ -37,7 +37,7 @@ async function save(db, actor, listing, form) {
   const { rows } = await db.query(
     `INSERT INTO leases (agency_id, listing_id, broker_id, tenant_name, start_date, months, rent, increase_pct, remind, tenant_lead_id)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-     ON CONFLICT (listing_id) DO UPDATE SET broker_id = EXCLUDED.broker_id, tenant_name = EXCLUDED.tenant_name, tenant_lead_id = EXCLUDED.tenant_lead_id, start_date = EXCLUDED.start_date,
+     ON CONFLICT (listing_id) DO UPDATE SET tenant_name = EXCLUDED.tenant_name, tenant_lead_id = EXCLUDED.tenant_lead_id, start_date = EXCLUDED.start_date,
        months = EXCLUDED.months, rent = EXCLUDED.rent, increase_pct = EXCLUDED.increase_pct, remind = EXCLUDED.remind,
        reminded = CASE WHEN leases.start_date = EXCLUDED.start_date AND leases.months = EXCLUDED.months THEN leases.reminded ELSE '{}' END,
        done_at = CASE WHEN leases.start_date = EXCLUDED.start_date AND leases.months = EXCLUDED.months THEN leases.done_at ELSE NULL END,
@@ -80,7 +80,7 @@ async function upcoming(db, manager, { days = 90, now = new Date() } = {}) {
   if (!isManager(manager)) return null;
   const { rows } = await db.query(
     `SELECT z.*, l.code, b.name AS broker_name FROM leases z JOIN listings l ON l.id = z.listing_id LEFT JOIN brokers b ON b.id = z.broker_id
-      WHERE ${Vis.units("l")} AND z.agency_id = $1`,
+      WHERE ${Vis.units("l")} AND z.agency_id = $1 AND z.done_at IS NULL`,
     [manager.agency_id]
   );
   const today = Date.parse(`${cairoDay(now)}T00:00:00Z`);
@@ -157,7 +157,9 @@ async function promptFor(db, actor, deal) {
   if (!deal || deal.deal_type !== "rent" || !deal.unit_code) return null;
   const listing = await require("../lib/listingStore").findByCode(db, actor.agency_id, deal.unit_code);
   if (!listing || listing.listing_type !== "rent" || !canEdit(actor, listing)) return null;
-  if (await forListing(db, listing)) return null;
+  const lease = await forListing(db, listing);
+  // A lease that is handled or already ended does not block the prompt for the next rent deal on the unit.
+  if (lease && !lease.done_at && Lz.endDate(lease).getTime() >= Date.parse(`${cairoDay()}T00:00:00Z`)) return null;
   return { code: listing.code, tenant: deal.lead_ref ? Card.refLabel(deal.lead_ref) : deal.client_name || null, startDate: cairoDay(deal.closed_at ? new Date(deal.closed_at) : new Date()), rent: deal.price === null || deal.price === undefined ? null : Number(deal.price) };
 }
 

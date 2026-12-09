@@ -1710,7 +1710,9 @@ function clientLookupAnswer(rows, selection, safeMode, lang) {
   };
 }
 
-async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto", previousContext = null, homeContext = null, now = new Date(), voicePaid = false, freeAi = false, selection = null, actionId = null }) {
+async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto", previousContext = null, homeContext = null, now = new Date(), voicePaid = false, freeAi = false, noAi = false, selection = null, actionId = null }) {
+  // No credits or read-only: the fixed answers still run, the AI never does (every AI call throws and the quick reader answers).
+  if (noAi) AI = { generateWithCascade: async () => { throw Object.assign(new Error("no credits"), { code: "PLAN_QUOTA_EXCEEDED" }); } };
   const en = langOf(actor) === "en";
   const lang = en ? "en" : "ar";
   const safeMode = Router.MODES.includes(mode) ? mode : "auto";
@@ -2315,9 +2317,10 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       .trim() || cleanText;
     const found = await Search.search({ pool, AI, agencyId: actor.agency_id, text: unitText, ctx: searchCtx, pageSize: 20, market: marketLock, allowDrop: true, neverCharge: freeAi });
     const rows = Array.isArray(found.rows) ? found.rows : [];
-    const total = Math.min(found.total || 0, Search.SNAPSHOT_MAX);
+    const total = found.total || 0; // a count is never cut at the 100 units the list can page through
+    const ignored = found.ignoredTerms || []; // words no unit matched: the count is without them, and it says so
     const appliedFilters = buildUnitAppliedFilters(found.parsed?.filters, marketLock, en);
-    const unapplied = found.parsed?.meta?.unapplied || [];
+    const unapplied = [...(found.parsed?.meta?.unapplied || []), ...ignored];
     const reading = found.parsed?.filters ? String(formatInterpretation(found.parsed, lang) || "").replace(/\*/g, "") : "";
     const f = found.parsed?.filters ? SearchLink.encodeFilters(found.parsed.filters) : null;
     const photos = rows.length
@@ -2329,7 +2332,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     return {
       intent: "inventory_count",
       modeUsed: safeMode,
-      headline: en ? `${total} matching available unit(s)` : `عندنا ${total} وحدة متاحة مطابقة`,
+      headline: (en ? `${total} matching available unit(s)` : `عندنا ${total} وحدة متاحة مطابقة`) + (ignored.length ? (en ? ` (counted without: ${ignored.join(", ")})` : ` (من غير: ${ignored.join("، ")})`) : ""),
       windowLabel: reading,
       understood: {
         job: "inventory_count",
@@ -2357,7 +2360,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       && data.projects.every((p) => p.offers_total > 0 && p.offers?.length > 0 && p.offers.every((o) => o.price > 0));
     // No Ask call follows a complete list, so it is a search and is charged as one.
     if (complete && !freeAi && !ViewGuard.active()) await require("./aiCharge").chargeSearch(pool, actor, cleanText, { voicePaid });
-    const out = complete ? {} : await Assistant.ask(pool, actor, cleanText, { channel: "app", results: data, voicePaid, freeAi }).catch((err) => ({ error: err?.code || "ai" }));
+    const out = complete || noAi ? {} : await Assistant.ask(pool, actor, cleanText, { channel: "app", results: data, voicePaid, freeAi }).catch((err) => ({ error: err?.code || "ai" }));
     const local = data ? AnswerLine.line(data, lang) : "";
     const answerText = out.answer || local || (en ? "No matching project information found in your catalogue." : "مفيش معلومات مطابقة في كتالوج المشاريع.");
     const aiUsed = Boolean(out.answer && !out.error && out.question_id);
@@ -2478,7 +2481,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     return {
       intent: "unit_search",
       modeUsed: safeMode,
-      headline: en ? "No matching Resale units found" : "مفيش وحدات ريسيل مطابقة دلوقتي",
+      headline: effectiveMarketLock === "resale" ? (en ? "No matching Resale units found" : "مفيش وحدات ريسيل مطابقة دلوقتي") : (en ? "No matching units found" : "مفيش وحدات مطابقة دلوقتي"),
       windowLabel: reading,
       understood,
       units: { status: "none", total: 0, counts, statusCounts: counts, marketLock: effectiveMarketLock, sort, relaxed: Boolean(found.relaxed), reading, f, guesses, unapplied, ignoredTerms, items: [] },
@@ -2497,7 +2500,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   return {
     intent: "unit_search",
     modeUsed: safeMode,
-    headline: en ? `${total || items.length} unit(s) found` : `لقينا ${total || items.length} وحدة`,
+    headline: en ? `${found.total || items.length} unit(s) found` : `لقينا ${found.total || items.length} وحدة`,
     windowLabel: reading,
     understood,
     units: {

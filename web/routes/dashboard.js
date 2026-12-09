@@ -107,10 +107,10 @@ function agencyPage(d, lang, { team = "", ai = "", settings = "", open = 0, unit
   const kpi = (label, value, attr) => isBlankFigure(value) ? "" : html`<div class="kpi" data-kpi="${attr}"><span class="muted small">${label}</span><strong>${value}</strong></div>`;
   const q = d.brokerId ? `&broker=${d.brokerId}` : d.teamLeadId ? `&team=${d.teamLeadId}` : "";
   const todo = [
-    ["uncontacted", d.uncontacted, L(lang, "ليدز جديدة محدش كلمهم", "New leads nobody called"), "/app/leads?tab=new"],
-    ["overdue", d.overdue, L(lang, "متابعات متأخرة", "Overdue follow-ups"), "/app/leads?tab=overdue"],
-    ["unassigned", d.unassigned, L(lang, "ليدز من غير بروكر", "Leads with no broker"), "/app/leads?broker=none"],
-    ["stale", d.units.stale, L(lang, "وحدات محتاجة تأكيد (21 يوم)", "Units to confirm (21 days)"), "/app/units"]
+    ["uncontacted", d.uncontacted, L(lang, "ليدز جديدة محدش كلمهم", "New leads nobody called"), `/app/leads?queue=uncontacted${q}`],
+    ["overdue", d.overdue, L(lang, "متابعات متأخرة", "Overdue follow-ups"), `/app/leads?tab=overdue${q}`],
+    ["unassigned", d.unassigned, L(lang, "ليدز من غير بروكر", "Leads with no broker"), "/app/leads?queue=unassigned"],
+    ["stale", d.units.stale, L(lang, "وحدات محتاجة تأكيد (21 يوم)", "Units to confirm (21 days)"), "/app/units?status=active&old=1"]
   ].filter(([key]) => key !== "unassigned" || d.mode !== "solo" || d.unassigned > 0);
   const reportLinks = html`${d.reports.sources ? html`<a class="btn secondary small" href="/app/sources">${L(lang, "المصادر وتكلفة الإعلانات", "Sources and ad cost")}</a>` : ""}${d.reports.winLoss ? html`<a class="btn secondary small" href="/app/winloss">${L(lang, "المكسب والخسارة", "Win and loss")}</a>` : ""}`;
   const maxStage = Math.max(1, ...Object.values(d.pipeline));
@@ -152,7 +152,7 @@ ${todo.some(([, n]) => n)
 </section>
 <section class="card" id="funnel">
   <h2>${L(lang, "المراحل دلوقتي", "Pipeline now")}</h2>
-  <ul class="funnel">${Stages.STAGES.map((s) => html`<li data-stage="${s}"><a href="/app/leads?tab=${s}">${Stages.stageLabel(s, lang)}</a><progress aria-label="${Stages.stageLabel(s, lang)}" max="${maxStage}" value="${d.pipeline[s]}"></progress><b>${d.pipeline[s]}</b></li>`)}</ul>
+  <ul class="funnel">${Stages.STAGES.map((s) => html`<li data-stage="${s}"><a href="/app/leads?tab=${s}${q}">${Stages.stageLabel(s, lang)}</a><progress aria-label="${Stages.stageLabel(s, lang)}" max="${maxStage}" value="${d.pipeline[s]}"></progress><b>${d.pipeline[s]}</b></li>`)}</ul>
 </section>
 ${d.weekly && d.weekly.some(Boolean)
   ? html`<section class="card" id="weekly"><h2>${L(lang, "ليدز جديدة كل أسبوع", "New leads per week")}</h2>

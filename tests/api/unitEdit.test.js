@@ -258,3 +258,22 @@ test("a rename shows the new code in the review; a code that cleans to under 2 c
   const [row] = await h.query("SELECT code FROM listings WHERE code = 'A-1' AND agency_id = $1", [h.BROKERS.broker.agency_id]);
   expect(row.code).toBe("A-1");
 });
+
+test("private details: a saved pin and address survive saving only the unit number; the form is prefilled; writes_off blocks the save", async () => {
+  await h.insertListing({ code: "P-1", compound: "Mivida", price_value: 9e6 });
+  const auth = await login("manager");
+  expect((await api().post("/api/v1/units/P-1/private").set(auth).send({ pin: "30.01, 31.4", unitNo: "A1", address: "12 Street 9" })).status).toBe(200);
+  expect((await api().post("/api/v1/units/P-1/private").set(auth).send({ unitNo: "B5" })).status).toBe(200);
+  const got = await api().get("/api/v1/units/P-1/private").set(auth);
+  expect(got.body).toEqual({ pin: "30.01, 31.4", unitNo: "B5", address: "12 Street 9" });
+  expect((await api().post("/api/v1/units/P-1/private").set(auth).send({ address: "" })).status).toBe(200);
+  expect((await api().get("/api/v1/units/P-1/private").set(auth)).body.address).toBe("");
+  expect((await api().post("/api/v1/units/P-1/private").set(auth).send({ pin: "%E0%A4%A" })).status).toBe(422);
+});
+
+test("a client link is refused for a sold unit", async () => {
+  await h.insertListing({ code: "S-1", compound: "Mivida", price_value: 9e6, status: "sold" });
+  const res = await api().post("/api/v1/units/S-1/share-link").set(await login("broker")).send({});
+  expect(res.status).toBe(422);
+  expect(res.body.error).toBe("not_active");
+});

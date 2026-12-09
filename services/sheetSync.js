@@ -120,6 +120,16 @@ async function checkProject(pool, project, { now = new Date(), fetchImpl = fetch
   }
   if (sync.auto_apply && Number(sum.new || 0) + Number(sum.changed || 0) > 0) {
     const applied = await PriceSheets.apply(pool, actor, project.id, r.sheet.id, { now });
+    if (applied.error) {
+      // Not applied: the sheet stays a preview and the hash is not kept, so the next check tries again.
+      await saveAndTell(pool, project, { ...base, status: "preview", sheet_id: r.sheet.id }, {
+        dedupeKey: `sheet_sync:${r.sheet.id}`,
+        title: (m) => L(m, `⚠️ شيت ${project.name} ما اتطبقش`, `⚠️ ${project.name}'s sheet was not applied`),
+        body: (m) => L(m, `راجع الشيت وطبّقه بإيدك. السبب: ${applied.error}`, `Review the sheet and apply it by hand. Reason: ${applied.error}`),
+        url: `/app/catalogue/projects/${project.id}/sheets/${r.sheet.id}`
+      }, now);
+      return { status: "preview", sheet: r.sheet, error: applied.error };
+    }
     await saveAndTell(pool, project, { ...base, hash, status: "applied", sheet_id: r.sheet.id }, {
       dedupeKey: `sheet_sync:${r.sheet.id}`,
       title: (m) => L(m, `🏷️ أسعار ${project.name} اتحدثت من الشيت`, `🏷️ ${project.name} prices updated from the sheet`),

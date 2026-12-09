@@ -151,6 +151,9 @@
   | `165_furnishing_ac_kitchen.sql` | AC and kitchen are `listings.furnishing` values (`ac_kitchen`, `ac`, `kitchen`; old `kitchen_and_ac`/`ac_only`/`kitchen_only` renamed); the feature keys `ac_installed`/`kitchen_installed` move into furnishing and are removed from listings, projects and saved searches. |
   | `166_client_request_marker.sql` | Standalone client requests stay in the request list with matching alerts disabled. |
   | `167_notification_outbox.sql` | Adds `notifications.buttons` / `push` / `urgent` / `claimed_at`: reminder jobs write the row in the transaction of their "reminded" stamp (`Notifications.withOutbox`) and send after commit; `deliverDue` recovers unsent rows under the same rules as the first send. |
+  | `168_passkey_user_verified.sql` | Adds `broker_passkeys.user_verified` (default false): passkeys now need user verification; keys added before keep working and the Settings list asks the user to add them again. |
+  | `180_price_increase_prices.sql` | Adds `price_increases.prices` (jsonb `[{id,before,after}]`): every applied increase keeps the prices it changed, so undo also works after the hourly job applied a future-dated increase. |
+  | `184_listing_status_before_delete.sql` | Keeps the last status of a deleted unit for restore. |
 
 * **Non-Blocking Port Binding:** The HTTP server (`app.listen`) must bind immediately to `process.env.PORT` to satisfy Render health probes within the platform's timeout window. Heavy initialization tasks (font loading, recovery routines) must run asynchronously in the background.
 * **Graceful Termination & Drain Protocol:** On `SIGTERM` or `SIGINT`, the service enters a draining state:

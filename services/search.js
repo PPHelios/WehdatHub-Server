@@ -250,6 +250,10 @@ function buildSearchQuery(agencyId, parsedOrFilters, { limit = SNAPSHOT_MAX, off
   let rank = "";
   let typeRank = "";
   let exactFirst = "";
+  // The factor that turns a unit's money into EGP (1 for EGP; a dollar or euro unit with no rate set has none, so it matches no amount).
+  const egpMul = () => `(CASE coalesce(l.details->>'currency', 'EGP') WHEN 'EGP' THEN 1::numeric WHEN 'USD' THEN ${add(fx.USD ?? null)}::numeric WHEN 'EUR' THEN ${add(fx.EUR ?? null)}::numeric END)`;
+  // Prices are compared and ordered in EGP. A rent budget is monthly even when the asking price is stored as a yearly amount.
+  const priceEgp = () => `((l.price_value * ${egpMul()}) / CASE WHEN l.listing_type = 'rent' AND l.details->>'rent_period' = 'yearly' THEN 12::numeric ELSE 1::numeric END)`;
 
   if (f.code) {
     // B6/B7: case-folded code through the unique (agency_id, code_norm) index.
@@ -290,12 +294,6 @@ function buildSearchQuery(agencyId, parsedOrFilters, { limit = SNAPSHOT_MAX, off
     // Prices are compared in EGP: a dollar or euro unit is converted with the agency's rate, and a budget in dollars or
     // euros is converted the same way. A unit or budget with no rate set matches no price (see domain/fx.js).
     // Built only where a price condition uses it, so no unused parameter is sent.
-    // A rent budget is monthly even when the asking price is stored as a yearly amount.
-    const priceEgp = () => `((CASE coalesce(l.details->>'currency', 'EGP')
-        WHEN 'EGP' THEN l.price_value
-        WHEN 'USD' THEN l.price_value * ${add(fx.USD ?? null)}::numeric
-        WHEN 'EUR' THEN l.price_value * ${add(fx.EUR ?? null)}::numeric END)
-        / CASE WHEN l.listing_type = 'rent' AND l.details->>'rent_period' = 'yearly' THEN 12::numeric ELSE 1::numeric END)`;
     const qRate = f.currency && f.currency !== "EGP" ? fx[f.currency] ?? null : 1;
     if (qRate === null && (f.price_min !== null || f.price_max !== null)) where.push("FALSE");
     const toEgp = (v) => (v === null || qRate === null ? null : Math.round(v * qRate));
@@ -374,18 +372,18 @@ function buildSearchQuery(agencyId, parsedOrFilters, { limit = SNAPSHOT_MAX, off
     if (f.max_down_payment !== null) {
       const p = add(f.max_down_payment);
       where.push(`(
-        (l.market = 'resale' AND coalesce(nullif(l.down_payment_value, 0), l.price_value) <= ${p}) OR
+        (l.market = 'resale' AND coalesce(nullif(l.down_payment_value, 0), l.price_value) * ${egpMul()} <= ${p}) OR
         EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(l.payment_terms->'plans', '[]'::jsonb)) p
-                WHERE (p->>'down_payment_pct')::numeric * l.price_value / 100 <= ${p})
+                WHERE (p->>'down_payment_pct')::numeric * l.price_value * ${egpMul()} / 100 <= ${p})
       )`);
     }
     if (f.max_installment !== null) {
       const p = add(f.max_installment);
       where.push(`(
-        (l.installment_value IS NOT NULL AND l.installment_value <= ${p}) OR
+        (l.installment_value IS NOT NULL AND l.installment_value * ${egpMul()} <= ${p}) OR
         EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(l.payment_terms->'plans', '[]'::jsonb)) p
                 WHERE (p->>'years')::numeric > 0
-                  AND l.price_value * (100 - coalesce((p->>'down_payment_pct')::numeric, 0)) / 100
+                  AND l.price_value * ${egpMul()} * (100 - coalesce((p->>'down_payment_pct')::numeric, 0)) / 100
                       / ((p->>'years')::numeric * 12 / ${STEP_MONTHS_SQL}) <= ${p})
       )`);
     }
@@ -418,9 +416,9 @@ function buildSearchQuery(agencyId, parsedOrFilters, { limit = SNAPSHOT_MAX, off
     ? `CASE WHEN l.bedrooms - ${add(f.bedrooms_min)} = 0 THEN 0 WHEN l.bedrooms - ${add(f.bedrooms_min)} > 0 THEN l.bedrooms - ${add(f.bedrooms_min)} ELSE 100 END, `
     : "";
   // A price in the search lists the cheapest first (units with no price last).
-  const priceRank = f.price_max || f.price_min ? "l.price_value ASC NULLS LAST, " : "";
+  const priceRank = f.price_max || f.price_min ? `${priceEgp()} ASC NULLS LAST, ` : "";
   // An order the request asked for ("الأرخص", "newest") comes before the usual one.
-  const sortRank = { price_asc: "l.price_value ASC NULLS LAST, ", price_desc: "l.price_value DESC NULLS LAST, ", newest: "l.created_at DESC, ", area_desc: "l.area_value DESC NULLS LAST, ", area_asc: "l.area_value ASC NULLS LAST, " }[f.sort] || "";
+  const sortRank = { price_asc: () => `${priceEgp()} ASC NULLS LAST, `, price_desc: () => `${priceEgp()} DESC NULLS LAST, `, newest: () => "l.created_at DESC, ", area_desc: () => "l.area_value DESC NULLS LAST, ", area_asc: () => "l.area_value ASC NULLS LAST, " }[f.sort]?.() || "";
   const sql = `
     SELECT l.*, COUNT(*) OVER() AS total_count
     FROM listings l

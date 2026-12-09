@@ -646,7 +646,8 @@ CREATE TABLE IF NOT EXISTS public.listings (
   place_id uuid,
   compound_state text,
   area_id uuid,
-  subzone_id uuid
+  subzone_id uuid,
+  status_before_delete text
 );
 
 CREATE TABLE IF NOT EXISTS public.listing_images (
@@ -1229,7 +1230,8 @@ CREATE TABLE IF NOT EXISTS public.price_increases (
   units integer,
   created_by uuid,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
-  applied_at timestamp with time zone
+  applied_at timestamp with time zone,
+  prices jsonb
 );
 
 CREATE TABLE IF NOT EXISTS public.catalogue_updates (
@@ -1358,7 +1360,8 @@ CREATE TABLE IF NOT EXISTS public.broker_passkeys (
   sign_count bigint DEFAULT 0 NOT NULL,
   label text,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
-  last_used_at timestamp with time zone
+  last_used_at timestamp with time zone,
+  user_verified boolean DEFAULT false NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.passkey_challenges (
@@ -2701,6 +2704,7 @@ ALTER TABLE listings ADD CONSTRAINT listings_furnishing_check CHECK ((furnishing
 ALTER TABLE listings ADD CONSTRAINT listings_market_check CHECK ((market = ANY (ARRAY['resale'::text, 'primary'::text])));
 ALTER TABLE listings ADD CONSTRAINT listings_payment_frequency_check CHECK ((payment_frequency = ANY (ARRAY['monthly'::text, 'quarterly'::text, 'semi_annual'::text, 'annual'::text])));
 ALTER TABLE listings ADD CONSTRAINT listings_portal_listing_no_check CHECK (((portal_listing_no IS NULL) OR ((length(portal_listing_no) >= 4) AND (length(portal_listing_no) <= 20))));
+ALTER TABLE listings ADD CONSTRAINT listings_status_before_delete_check CHECK ((status_before_delete = ANY (ARRAY['draft'::text, 'active'::text, 'sold'::text, 'archived'::text])));
 ALTER TABLE listings ADD CONSTRAINT listings_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'active'::text, 'sold'::text, 'archived'::text, 'deleted'::text])));
 ALTER TABLE map_places ADD CONSTRAINT map_places_lat_check CHECK (((lat >= (21)::double precision) AND (lat <= (32)::double precision)));
 ALTER TABLE map_places ADD CONSTRAINT map_places_lng_check CHECK (((lng >= (24)::double precision) AND (lng <= (37)::double precision)));

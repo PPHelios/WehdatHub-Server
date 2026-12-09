@@ -281,14 +281,15 @@ async function getDeal(pool, actor, key) {
   return deal;
 }
 
-function buildDealWhere(actor, { status = null, from = null, to = null, brokerId = null, brokerRole = "closer", market = null, area = null, dealType = null, excludeCancelled = false, closedOnly = false, closingScope = null, bookedOnly = false, shareOnly = false } = {}) {
+function buildDealWhere(actor, { status = null, from = null, to = null, brokerId = null, brokerRole = "closer", market = null, area = null, dealType = null, excludeCancelled = false, closedOnly = false, closingScope = null, bookedOnly = false, shareOnly = false, closerOnly = false } = {}) {
   const manager = Authz.isManager(actor);
   const params = [actor.agency_id, actor.id];
   const baseWhere = ["d.agency_id = $1", "$2::uuid IS NOT NULL"];
   if (closedOnly) baseWhere.push(DealCounted.counted("d")); // closedOnly = counted deals (lib/dealCounted.js)
   else if (excludeCancelled) baseWhere.push("d.status <> 'cancelled'");
   if (!manager && closingScope !== "team") {
-    baseWhere.push("(d.closing_broker_id = $2 OR EXISTS (SELECT 1 FROM deal_splits s WHERE s.deal_id = d.id AND s.broker_id = $2))");
+    // closerOnly (brokerRole=closer asked): only the deals they closed, as the monthly target counts them.
+    baseWhere.push(closerOnly ? "d.closing_broker_id = $2" : "(d.closing_broker_id = $2 OR EXISTS (SELECT 1 FROM deal_splits s WHERE s.deal_id = d.id AND s.broker_id = $2))");
   } else if (brokerId && UUID.test(String(brokerId))) {
     params.push(brokerId);
     const colIdx = params.length;
@@ -337,8 +338,9 @@ function buildDealWhere(actor, { status = null, from = null, to = null, brokerId
 }
 
 /** Role-scoped list, newest first, with the viewer's own share. */
-async function listDeals(pool, actor, { status = null, limit = PAGE, offset = 0, report = null, week = null, from = null, to = null, brokerId = null, brokerRole = "closer", market = null, area = null, excludeCancelled = false, closedOnly = false, dealType = null, closingScope = null, bookedOnly = false, shareOnly = false } = {}) {
+async function listDeals(pool, actor, { status = null, limit = PAGE, offset = 0, report = null, week = null, from = null, to = null, brokerId = null, brokerRole = "closer", market = null, area = null, excludeCancelled = false, closedOnly = false, dealType = null, closingScope = null, bookedOnly = false, shareOnly = false, closerOnly = false } = {}) {
   const { params, where } = buildDealWhere(actor, {
+    closerOnly,
     status: report && !(from && to) ? null : status,
     from,
     to,
@@ -387,6 +389,8 @@ async function listDeals(pool, actor, { status = null, limit = PAGE, offset = 0,
   const { rows } = await pool.query(
     `SELECT d.id, d.ref, d.unit_code, d.market, d.area_key, d.area_label, d.deal_type, d.price, d.commission_total, d.external_share, d.status, d.closed_at, d.signed_at, d.collected_at, ${DealCounted.countedAt("d")} AS counted_at, d.client_name, d.finance_draft, d.version,
             d.closing_broker_id, b.name AS closing_broker_name, l.ref AS lead_ref,
+            EXISTS (SELECT 1 FROM leases z WHERE z.agency_id = d.agency_id AND z.listing_id = d.listing_id AND z.done_at IS NULL
+              AND (z.start_date + make_interval(months => z.months))::date >= (now() AT TIME ZONE 'Africa/Cairo')::date) AS has_active_lease,
             (SELECT amount FROM deal_splits s WHERE s.deal_id = d.id AND s.broker_id = $2) AS my_share
        ${fromWhere()} ORDER BY d.closed_at DESC, d.ref DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params
@@ -713,7 +717,7 @@ async function updateDeal(pool, actor, key, change = {}, { version = null, now =
         if (!patched.listing) throw new DealConflict("unit_conflict");
       }
     }
-    if (fields.status !== undefined && !upd.rows[0].finance_draft) await require("./commissions").onDealChanged(client, upd.rows[0]);
+    if ((fields.status !== undefined || computed) && !upd.rows[0].finance_draft) await require("./commissions").onDealChanged(client, upd.rows[0], { force: Boolean(computed) });
     if (backwards) {
       await require("./audit").record(client, { agencyId: actor.agency_id, brokerId: actor.id, action: "deal_status_reopen", severity: "info", targetType: "deal", targetId: deal.id, payload: { ref: refLabel(deal.ref), from: deal.status, to: change.status } });
     }

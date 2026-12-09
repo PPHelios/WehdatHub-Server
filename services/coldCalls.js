@@ -634,6 +634,7 @@ async function nextRow(pool, actor, sheetId, { now = new Date(), countOnly = fal
                 SELECT 1 FROM cold_call_rows o
                   JOIN cold_call_sheets os ON os.agency_id = o.agency_id AND os.id = o.sheet_id AND os.status = 'active'
                  WHERE o.agency_id = $1 AND o.id <> a.id AND o.status = 'call_back'
+                   AND o.assigned_broker_id IS NOT NULL
                    AND (o.phone_e164 IN (a.phone_e164, a.phone2_e164) OR o.phone2_e164 IN (a.phone_e164, a.phone2_e164))))
         )
      )
@@ -708,7 +709,7 @@ async function assignSheet(pool, actor, sheetId, assigneeId, expectedVersion = n
       [sheetId, actor.agency_id, targetId, now.toISOString()]
     );
     const rUpd = await client.query(
-      `UPDATE cold_call_rows SET assigned_broker_id = $3, version = version + 1, updated_at = $4
+      `UPDATE cold_call_rows SET assigned_broker_id = $3, callback_reminded_at = CASE WHEN status = 'call_back' THEN NULL ELSE callback_reminded_at END, version = version + 1, updated_at = $4
         WHERE agency_id = $1 AND sheet_id = $2 AND status NOT IN ('converted', 'existing_lead', 'need_unit', 'unit_collected')`,
       [actor.agency_id, sheetId, targetId, now.toISOString()]
     );
@@ -732,6 +733,25 @@ async function assignSheet(pool, actor, sheetId, assigneeId, expectedVersion = n
     logOperation(pool, { agency_id: actor.agency_id, broker_id: actor.id, operation_type: "cold_call_sheet_assign", total_duration_ms: Date.now() - t0, metadata: { count: res.count, scope: "sheet" } });
     publishEvent(pool, { agencyId: actor.agency_id, topic: "cold_call", id: sheetId, sheetId });
   }
+  return res;
+}
+
+/** Archives (or restores) a finished sheet: it leaves the active list. Managers of the sheet only. */
+async function setSheetArchived(pool, actor, sheetId, archived, expectedVersion = null, { now = new Date() } = {}) {
+  if (!UUID_RE.test(String(sheetId || ""))) return { error: "not_found" };
+  const manageEnabled = Authz.isDataEntry(actor) ? await ColdCallScope.dataEntryManageOn(pool, actor.agency_id) : false;
+  const res = await withTransaction(pool, async (client) => {
+    const s = (await client.query("SELECT * FROM cold_call_sheets WHERE id = $1 AND agency_id = $2 FOR UPDATE", [sheetId, actor.agency_id])).rows[0];
+    if (!s) return { error: "not_found" };
+    if (!Authz.canManageColdCallSheet(actor, s, manageEnabled)) return { error: "forbidden" };
+    if (expectedVersion != null && Number(expectedVersion) !== s.version) return { conflict: true, sheet: s };
+    const upd = await client.query(
+      "UPDATE cold_call_sheets SET status = $3, version = version + 1, updated_at = $4 WHERE id = $1 AND agency_id = $2 RETURNING *",
+      [sheetId, actor.agency_id, archived ? "archived" : "active", now.toISOString()]
+    );
+    return { ok: true, sheet: upd.rows[0] };
+  });
+  if (res.ok) publishEvent(pool, { agencyId: actor.agency_id, topic: "cold_call", id: sheetId, sheetId });
   return res;
 }
 
@@ -995,6 +1015,10 @@ async function usablePhones(db, row) {
   if (!own.length) return [];
   const { rows } = await db.query("SELECT phone_e164 FROM cold_call_do_not_contact WHERE agency_id = $1 AND phone_e164 = ANY($2::text[])", [row.agency_id, own]);
   const blocked = new Set(rows.map((r) => r.phone_e164));
+  // A number waiting for a removal review is paused: it must not be copied into the CRM either.
+  const { rows: paused } = await db.query("SELECT slot FROM cold_call_removal_requests WHERE agency_id = $1 AND row_id = $2 AND status = 'pending'", [row.agency_id, row.id]);
+  if (paused.some((p) => p.slot === 1) && row.phone_e164) blocked.add(row.phone_e164);
+  if (paused.some((p) => p.slot === 2) && row.phone2_e164) blocked.add(row.phone2_e164);
   return own.filter((ph) => !blocked.has(ph));
 }
 
@@ -1035,7 +1059,9 @@ async function unblockNumbers(pool, actor, rowId, { phone = null } = {}) {
 /** The agency's do-not-contact list for owners and managers, newest first. */
 async function listDoNotContact(pool, actor, { q = "", limit = 100, offset = 0 } = {}) {
   if (!Authz.isManager(actor)) return { error: "forbidden" };
-  const digits = String(q || "").replace(/\D/g, "");
+  const typed = String(q || "").trim();
+  const digits = typed.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "");
+  if (typed && !digits) return { numbers: [], more: false }; // letters only: nothing can match, never the whole list
   const lim = Math.min(Math.max(1, Number(limit) || 100), 200);
   const { rows } = await pool.query(
     `SELECT d.phone_e164, d.created_at, b.name AS created_by_name
@@ -1360,7 +1386,7 @@ async function convertRowToOwner(pool, actor, rowId, { name = undefined, notes =
       }
     } else {
       const created = await UnitOwners.findOrCreate(client, actor.agency_id, {
-        phone: found.phone_e164,
+        phone: normPhones[0],
         name: typedName,
         brokerId: actor.id
       });
@@ -1578,6 +1604,7 @@ module.exports = {
   getRow,
   nextRow,
   assignSheet,
+  setSheetArchived,
   assignRow,
   updateRowStatus,
   undoLastMark,

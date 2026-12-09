@@ -16,7 +16,7 @@ const upload = uploads([VOICE], { maxMb: 10 });
 Session.allowMultipart(/^\/catalogue\/updates$/);
 
 const STATUS = { preview: ["معاينة", "Preview"], applied: ["اتطبق", "Applied"], undone: ["اتلغى", "Undone"], discarded: ["اتشال", "Discarded"] };
-const when = (d) => (d ? new Date(d).toISOString().slice(0, 16).replace("T", " ") : "");
+const when = (d) => (d ? require("../../domain/leadStages").toCairoLocal(d).replace("T", " ") : "");
 
 /** One update as a card with its buttons (Apply / Discard on a preview; Undo for 24 hours once applied). */
 function updateCard(u, lang, { csrf = "", now = new Date(), changed = null } = {}) {

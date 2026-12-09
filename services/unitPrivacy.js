@@ -102,7 +102,8 @@ const mapsUrl = (pin) => (pin ? `https://maps.google.com/?q=${pin.lat},${pin.lng
  * Short links (maps.app.goo.gl) carry no numbers, so they are refused with a hint.
  */
 function parsePin(text) {
-  const s = decodeURIComponent(String(text || "").trim());
+  let s = String(text || "").trim();
+  try { s = decodeURIComponent(s); } catch { /* a stray % is kept as typed */ }
   if (!s) return null;
   const pats = [/@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/, /[?&](?:q|ll|query|destination)=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/, /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/, /^(-?\d{1,2}\.\d+)\s*[,،\s]\s*(-?\d{1,3}\.\d+)$/];
   for (const p of pats) {

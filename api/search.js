@@ -69,7 +69,8 @@ function register(api, { pool }) {
     const photoOf = new Map(photos.map((p) => [p.listing_id, Storage.photoUrl(p.url)]));
     const thumbOf = new Map(photos.map((p) => [p.listing_id, Storage.thumbUrl(p.url)]));
     const counts = { active: 0, sold: 0, archived: 0, [st]: out.total };
-    const others = Search.SEARCH_STATUSES.filter((x) => x !== st);
+    // "More" pages (offset > 0) only need the next units: the other two status counts were sent with the first page.
+    const others = offset > 0 ? [] : Search.SEARCH_STATUSES.filter((x) => x !== st);
     (await Promise.all(others.map((other) => Search.countByStatus(pool, broker.agency_id, found.parsed, other, found.fx)))).forEach((n, i) => (counts[others[i]] = n));
     return res.json({
       ...base,
@@ -100,11 +101,15 @@ function register(api, { pool }) {
     const actionId = typeof req.body?.actionId === "string" && req.body.actionId.trim() ? req.body.actionId.trim().slice(0, 80) : null;
     const HelperActions = require("../services/helperActions");
     if (actionId && !ViewGuard.active()) {
+      // One actionId is one voice note: a second note under it would be free (the credits are held once), so it is refused.
+      const used = await pool.query("SELECT billing_status FROM helper_actions WHERE agency_id = $1 AND action_id = $2", [broker.agency_id, actionId]);
+      if (used.rows.length) return res.status(used.rows[0].billing_status === "released" ? 408 : 422).json({ error: used.rows[0].billing_status === "released" ? "action_released" : "action_id_mismatch" });
       try {
-        await HelperActions.begin(pool, broker, { actionId, channel: "voice", requestHash: "voice_pending" });
+        // Held for 10 minutes: long enough to check the words and send them; after that the credits go back.
+        await HelperActions.begin(pool, broker, { actionId, channel: "voice", requestHash: "voice_pending", ttlMs: 10 * 60 * 1000 });
       } catch (err) {
         if (err.code === "PLAN_QUOTA_EXCEEDED" || err.code === "PLAN_EXPIRED") {
-          return res.status(402).json({ error: "insufficient_credits", message: AiBlock.text(err.phase || "credits", lang, { owner: isAgencyOwner(broker) }), fallback: true });
+          return res.status(402).json({ error: "insufficient_credits", message: AiBlock.text(AiBlock.kindOf(err), lang, { owner: isAgencyOwner(broker) }), fallback: true });
         }
         if (err.code === "ACTION_ID_MISMATCH") return res.status(422).json({ error: "action_id_mismatch" });
         throw err;

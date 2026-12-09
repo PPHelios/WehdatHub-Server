@@ -19,7 +19,7 @@ test("the reading always says sale or rent", () => {
 
 test("a price lists the cheapest first", () => {
   const { sql } = Search.buildSearchQuery("a", { filters: { ...Q.emptyFilters(), price_max: 20000000 } }, { limit: 5 });
-  expect(sql).toMatch(/l\.price_value ASC NULLS LAST/);
+  expect(sql).toMatch(/ORDER BY\s+\(\(l\.price_value \* [\s\S]*\) ASC NULLS LAST/); // ordered in EGP, not by the raw number
 });
 
 test("currency unset vs EGP is not a disagreement", () => {

@@ -14,6 +14,8 @@ const Vis = require("../lib/visibility");
 
 const MAX_PHONES = 3;
 const MOVE = ["lead_events", "saved_searches", "lead_matches", "share_links", "viewings", "deals", "notifications"];
+// Optional links that would only SET NULL when the dropped lead goes: point them at the kept lead instead.
+const RELINK = [["portal_enquiries", "lead_id"], ["leases", "tenant_lead_id"], ["lead_intake_log", "lead_id"], ["cold_call_rows", "converted_lead_id"]];
 
 const rank = (s) => (s === "won" ? 100 : s === "lost" ? -1 : Stages.STAGES.indexOf(s));
 
@@ -63,10 +65,18 @@ async function merge(pool, manager, keepKey, dropKey, { confirm = "", now = new 
 
     const f = mergedFields(keep, drop);
     const moved = {};
+    // A broker's "needs help" flag moves too; where the same broker already has an open one on the kept lead, the duplicate goes with the dropped lead.
+    const flags = await client.query(
+      `UPDATE lead_requests SET lead_id = $1 WHERE lead_id = $2 AND agency_id = $3
+          AND (handled_at IS NOT NULL OR NOT EXISTS (SELECT 1 FROM lead_requests k WHERE k.lead_id = $1 AND k.broker_id = lead_requests.broker_id AND k.handled_at IS NULL))`,
+      [keep.id, drop.id, keep.agency_id]
+    );
+    moved.lead_requests = flags.rowCount;
     for (const t of MOVE) {
       const r = await client.query(`UPDATE ${t} SET lead_id = $1 WHERE lead_id = $2`, [keep.id, drop.id]);
       moved[t] = r.rowCount;
     }
+    for (const [t, c] of RELINK) await client.query(`UPDATE ${t} SET ${c} = $1 WHERE ${c} = $2 AND agency_id = $3`, [keep.id, drop.id, keep.agency_id]);
     // The other record goes before the kept one takes its numbers (one primary number per agency).
     await client.query("DELETE FROM leads WHERE " + Vis.leads("leads") + " AND id = $1", [drop.id]);
     const fu = f.follow_up || {};

@@ -5,6 +5,7 @@
 const Vis = require("../lib/visibility");
 const P = require("../domain/mapPlaces");
 const Describe = require("../domain/describe");
+const Fx = require("./fx");
 
 const CACHE_MS = 60 * 1000;
 let cache = { at: 0, places: [], index: new Map() };
@@ -44,12 +45,15 @@ function cleanFilters(q = {}) {
 
 // 5 means "5 or more"; the other numbers are exact.
 const ROOMS_SQL = "($3::int IS NULL OR ($3::int < 5 AND l.bedrooms = $3::int) OR ($3::int >= 5 AND l.bedrooms >= 5))";
-const FILTER_SQL = `l.agency_id = $1 AND l.status = 'active'
+// Prices are compared in EGP: a dollar or euro unit is converted with the agency's rate (no rate set: it matches no price).
+const rateSql = (v) => (Number(v) > 0 ? String(Number(v)) : "NULL");
+const priceEgp = (fx = {}) => `(CASE coalesce(l.details->>'currency', 'EGP') WHEN 'EGP' THEN l.price_value WHEN 'USD' THEN l.price_value * ${rateSql(fx.USD)} WHEN 'EUR' THEN l.price_value * ${rateSql(fx.EUR)} END)`;
+const filterSql = (fx) => `l.agency_id = $1 AND l.status = 'active'
      AND ($2::text IS NULL OR l.listing_type = $2)
      AND ${ROOMS_SQL}
      AND ($4::text IS NULL OR l.property_type = $4)
-     AND ($5::numeric IS NULL OR l.price_value >= $5)
-     AND ($6::numeric IS NULL OR l.price_value <= $6)
+     AND ($5::numeric IS NULL OR ${priceEgp(fx)} >= $5)
+     AND ($6::numeric IS NULL OR ${priceEgp(fx)} <= $6)
      AND ($7::text IS NULL OR l.finishing = $7 OR ($7 = 'none' AND l.finishing IS NULL))
      AND ($8::text IS NULL OR l.furnishing = $8 OR ($8 = 'none' AND l.furnishing IS NULL))
      AND ($9::text IS NULL OR CASE $9
@@ -70,12 +74,13 @@ function termsFor(place, aliasRows = []) {
 /** Pins for a broker: one per place that has visible units under the filters, plus what the filter bar offers. */
 async function pins(pool, broker, query = {}) {
   const f = cleanFilters(query);
+  const fx = await Fx.loadRates(pool, broker.agency_id);
   const { places, index } = await allPlaces(pool);
   const { rows: aliasRows } = await pool.query("SELECT term, target FROM search_aliases WHERE status = 'approved' AND kind = 'place'");
   const { rows } = await pool.query(
     `SELECT l.compound, l.compound_en, count(*)::int AS n
        FROM listings l
-      WHERE ${FILTER_SQL} AND ${Vis.units("l")}
+      WHERE ${filterSql(fx)} AND ${Vis.units("l")}
       GROUP BY l.compound, l.compound_en`,
     args(broker.agency_id, f)
   );
@@ -93,7 +98,7 @@ async function pins(pool, broker, query = {}) {
     await pool.query(
       `SELECT a.id, a.name_en, a.name_ar, a.lat, a.lng, count(*)::int AS n
          FROM listings l JOIN areas a ON a.id = l.subzone_id AND a.place_type = 'phase' AND a.lat IS NOT NULL
-        WHERE ${FILTER_SQL} AND ${Vis.units("l")} AND coalesce(btrim(l.compound), '') = '' AND coalesce(btrim(l.compound_en), '') = ''
+        WHERE ${filterSql(fx)} AND ${Vis.units("l")} AND coalesce(btrim(l.compound), '') = '' AND coalesce(btrim(l.compound_en), '') = ''
         GROUP BY a.id, a.name_en, a.name_ar, a.lat, a.lng`,
       args(broker.agency_id, f)
     )
@@ -111,8 +116,9 @@ async function pins(pool, broker, query = {}) {
 /** What the filter bar offers: unit types, price range for the chosen sale/rent, and which room counts exist. */
 async function facets(pool, broker, query = {}) {
   const type = TYPES.includes(query.type) ? query.type : null;
+  const fx = await Fx.loadRates(pool, broker.agency_id);
   const { rows } = await pool.query(
-    `SELECT l.property_type, l.bedrooms, count(*)::int AS n, min(l.price_value) AS pmin, max(l.price_value) AS pmax
+    `SELECT l.property_type, l.bedrooms, count(*)::int AS n, min(${priceEgp(fx)}) AS pmin, max(${priceEgp(fx)}) AS pmax
        FROM listings l
       WHERE l.agency_id = $1 AND l.status = 'active' AND ($2::text IS NULL OR l.listing_type = $2)
         AND l.price_value > 0 AND ${Vis.units("l")}
@@ -140,14 +146,15 @@ async function facets(pool, broker, query = {}) {
 /** Visible units of one place (the drawer), newest first. */
 async function unitsAt(pool, broker, placeId, query = {}, limit = 40) {
   const f = cleanFilters(query);
+  const fx = await Fx.loadRates(pool, broker.agency_id);
   // A phase pin (see pins): the units filed under the phase with no compound of their own.
   if ((await phasePlace(pool, placeId))) {
     return (
       await pool.query(
-        `SELECT l.id, l.code, l.title, l.property_type, l.listing_type, l.bedrooms, l.bathrooms, l.area_value, l.price_value, l.price_display, l.compound, l.compound_en,
+        `SELECT l.id, l.code, l.title, l.property_type, l.listing_type, l.bedrooms, l.bathrooms, l.area_value, l.price_value, l.price_display, l.details, l.compound, l.compound_en,
                 (SELECT li.url FROM listing_images li WHERE li.listing_id = l.id AND li.agency_id = l.agency_id ORDER BY li.position LIMIT 1) AS photo
            FROM listings l
-          WHERE ${FILTER_SQL} AND ${Vis.units("l")} AND l.subzone_id = $10 AND coalesce(btrim(l.compound), '') = '' AND coalesce(btrim(l.compound_en), '') = ''
+          WHERE ${filterSql(fx)} AND ${Vis.units("l")} AND l.subzone_id = $10 AND coalesce(btrim(l.compound), '') = '' AND coalesce(btrim(l.compound_en), '') = ''
           ORDER BY l.created_at DESC LIMIT ${Math.min(Math.max(1, limit), 100)}`,
         [...args(broker.agency_id, f), placeId]
       )
@@ -155,7 +162,7 @@ async function unitsAt(pool, broker, placeId, query = {}, limit = 40) {
   }
   const { index } = await allPlaces(pool);
   const names = await pool.query(
-    `SELECT l.compound, l.compound_en FROM listings l WHERE ${FILTER_SQL} AND ${Vis.units("l")} GROUP BY l.compound, l.compound_en`,
+    `SELECT l.compound, l.compound_en FROM listings l WHERE ${filterSql(fx)} AND ${Vis.units("l")} GROUP BY l.compound, l.compound_en`,
     args(broker.agency_id, f)
   );
   const compounds = new Set();
@@ -171,7 +178,7 @@ async function unitsAt(pool, broker, placeId, query = {}, limit = 40) {
     `SELECT l.id, l.code, l.title, l.property_type, l.listing_type, l.bedrooms, l.bathrooms, l.area_value, l.price_value, l.price_display, l.details, l.compound, l.compound_en,
             (SELECT li.url FROM listing_images li WHERE li.listing_id = l.id AND li.agency_id = l.agency_id ORDER BY li.position LIMIT 1) AS photo
        FROM listings l
-      WHERE ${FILTER_SQL} AND ${Vis.units("l")} AND (l.compound = ANY($10::text[]) OR l.compound_en = ANY($11::text[]))
+      WHERE ${filterSql(fx)} AND ${Vis.units("l")} AND (l.compound = ANY($10::text[]) OR l.compound_en = ANY($11::text[]))
       ORDER BY l.created_at DESC
       LIMIT ${Math.min(Math.max(1, limit), 100)}`,
     [...args(broker.agency_id, f), [...compounds], [...compoundsEn]]

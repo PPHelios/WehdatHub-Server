@@ -1044,7 +1044,7 @@ async function undoExcel(pool, broker, id) {
   const out = { archived: [], restored: [], skipped: [...plan.skipped] };
   for (const m of plan.archive) {
     const { rowCount } = await pool.query(
-      "UPDATE listings SET status = 'deleted', deleted_at = now(), deleted_by = $4, version = version + 1, updated_at = now() WHERE id = $1 AND agency_id = $2 AND version = $3",
+      "UPDATE listings SET status_before_delete = status, status = 'deleted', deleted_at = now(), deleted_by = $4, version = version + 1, updated_at = now() WHERE id = $1 AND agency_id = $2 AND version = $3",
       [m.id, broker.agency_id, m.version, broker.id]
     );
     if (rowCount) out.archived.push(m.code);

@@ -129,6 +129,14 @@ const FREQ = {
   semi_annual: ["كل 6 شهور", "Every 6 months"],
   annual: ["سنوي", "Yearly"]
 };
+const ROW_TYPE = {
+  down_payment: ["المقدم", "Down payment"],
+  cash_payment: ["دفع كاش", "Cash payment"],
+  installment: ["قسط", "Installment"],
+  milestone_installment: ["قسط على مرحلة", "Milestone installment"],
+  balloon: ["دفعة كبيرة", "Balloon payment"],
+  maintenance: ["الصيانة", "Maintenance"]
+};
 const DUE = { delivery: ["عند الاستلام", "At delivery"], installments: ["مقسمة على الأقساط", "Split over installments"], contract: ["عند التعاقد", "At contract"] };
 const FIELD = {
   name: ["اكتب الاسم.", "Type the name."],
@@ -333,7 +341,7 @@ ${prices ? html`<details class="proj-fold" id="prices-fold"><summary>🏷️ ${L
   const plansTab = html`<section class="card" id="plans">
   <h2>💳 ${L(lang, "أنظمة السداد", "Payment plans")}</h2>
   <p class="muted">${L(lang, "النظام بيتطبق على كل وحدات المشروع (أو المرحلة) تلقائي، إلا الوحدة اللي ليها أنظمتها الخاصة.", "A plan applies to every unit of the project (or phase) automatically, except a unit with its own plans.")}</p>
-  ${plans.length ? html`<ul>${plans.map((pl) => html`<li data-plan="${pl.id}"><strong>${pl.name}</strong>${pl.phase_id ? ` (${phaseName(pl.phase_id) || ""})` : ""}: ${planLine(pl, lang)}${manager ? html` · <a href="${base}/plans/${pl.id}">${L(lang, "تعديل", "Edit")}</a> <form method="post" action="${base}/plans/${pl.id}/delete" class="inline" data-confirm="${L(lang, `تمسح نظام السداد «${pl.name}»؟ مش هينفع ترجعه.`, `Delete the payment plan “${pl.name}”? This can't be undone.`)}"><button type="submit" class="link danger">${L(lang, "حذف", "Delete")}</button></form>` : ""}</li>`)}</ul>` : html`<p class="muted">${L(lang, "لسه مفيش أنظمة سداد.", "No payment plans yet.")}</p>`}
+  ${plans.length ? html`<ul>${plans.map((pl) => html`<li data-plan="${pl.id}"><strong>${pl.name}</strong>${pl.phase_id ? ` (${phaseName(pl.phase_id) || ""})` : ""}: ${planLine(pl, lang)}${pl.exception_status === "needs_approval" ? html` · <strong data-needs-approval>⚠️ ${L(lang, "برا حدود المطور: مخفي عن العملاء والوحدات لحد ما يتراجع", "Outside the developer's limits: hidden from clients and units until reviewed")}</strong>${manager ? html` <form method="post" action="${base}/plans/${pl.id}/approve" class="inline"><button type="submit" class="secondary" data-approve-plan>${L(lang, "وافق", "Approve")}</button></form>` : ""}` : ""}${manager ? html` · <a href="${base}/plans/${pl.id}">${L(lang, "تعديل", "Edit")}</a> <form method="post" action="${base}/plans/${pl.id}/delete" class="inline" data-confirm="${L(lang, `تمسح نظام السداد «${pl.name}»؟ مش هينفع ترجعه.`, `Delete the payment plan “${pl.name}”? This can't be undone.`)}"><button type="submit" class="link danger">${L(lang, "حذف", "Delete")}</button></form>` : ""}</li>`)}</ul>` : html`<p class="muted">${L(lang, "لسه مفيش أنظمة سداد.", "No payment plans yet.")}</p>`}
 </section>
 ${manager ? rulesForm(lang, p, base) : ""}
 ${manager ? html`<details class="card"><summary>➕ ${L(lang, "نظام سداد جديد", "New payment plan")}</summary>${planForm(lang, p.id, phases)}</details>` : ""}
@@ -569,7 +577,7 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     const data = await Catalogue.getProject(pool, actor, req.params.id);
     if (!data) return notFound(req, res);
     const rules = data.project.plan_rules || {};
-    const unit = data.units.find((u) => u.code === req.query.unit) || null;
+    const unit = (await Catalogue.availableUnits(pool, actor, req.params.id)).find((u) => u.code === req.query.unit) || null;
     if (!unit || !(Number(unit.price_value) > 0)) return res.status(404).send("no priced unit");
     const frequency = PlanRules.FREQUENCIES.includes(req.query.freq) ? req.query.freq : "quarterly";
     const down = Math.min(100, Math.max(0, Number(req.query.down ?? 10) || 0));
@@ -586,7 +594,7 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     ws.addRow([lang === "en" ? "No." : "م", lang === "en" ? "Due date" : "التاريخ", lang === "en" ? "Type" : "النوع", lang === "en" ? "Amount" : "المبلغ", lang === "en" ? "Maintenance" : "الصيانة", lang === "en" ? "Total" : "الإجمالي"]);
     for (const r of out.rows) {
       const [day, month, year] = r.due_date.split("/");
-      ws.addRow([r.period, year ? new Date(`${year}-${month}-${day}T00:00:00Z`) : "", r.type, Math.round(r.amount || 0), Math.round(r.maintenance_amount || 0), Math.round(r.total_outflow || 0)]);
+      ws.addRow([r.period, year ? new Date(`${year}-${month}-${day}T00:00:00Z`) : "", label2(ROW_TYPE, r.type, lang), Math.round(r.amount || 0), Math.round(r.maintenance_amount || 0), Math.round(r.total_outflow || 0)]);
     }
     ws.getColumn(2).numFmt = "dd/mm/yyyy";
     const buf = await wb.xlsx.writeBuffer();
@@ -619,7 +627,8 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     const p = data.project;
     const money = (n) => Math.round(Number(n) || 0).toLocaleString(lang === "en" ? "en-US" : "ar-EG") + (lang === "en" ? " EGP" : " ج.م");
     const types = new Map();
-    for (const u of data.units.filter((x) => Number(x.price_value) > 0)) {
+    const available = await Catalogue.availableUnits(pool, actor, req.params.id);
+    for (const u of available.filter((x) => Number(x.price_value) > 0)) {
       const key = `${u.property_type || "other"}|${u.bedrooms ?? ""}`;
       const t = types.get(key) || { type: u.property_type || "other", bedrooms: u.bedrooms, count: 0, from: Infinity, areaMin: Infinity, areaMax: 0 };
       t.count += 1;
@@ -629,7 +638,7 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     }
     const unitTypes = [...types.values()].sort((a, b) => a.from - b.from);
     // Features only appear when some available unit has them (the data decides the filters).
-    const featureChips = [...new Set(data.units.flatMap((u) => u.feature_keys || []))].map((k) => require("../../domain/features").featureLabel(k, lang));
+    const featureChips = [...new Set(available.flatMap((u) => u.feature_keys || []))].map((k) => require("../../domain/features").featureLabel(k, lang));
     const plans = data.plans.filter((pl) => pl.exception_status !== "needs_approval");
     const files = data.materials.filter((m) => m.client_visible && m.kind !== "price_sheet" && m.check_status !== "broken");
     const delivery = p.delivery_year ? `${p.delivery_quarter ? `Q${p.delivery_quarter} ` : ""}${p.delivery_year}` : null;
@@ -638,7 +647,7 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
   <p class="muted">${data.developer?.name || ""}${delivery ? ` · ${L(lang, "التسليم", "Delivery")} ${delivery}` : ""}</p>
   ${featureChips.length ? html`<p class="row">${featureChips.map((c) => html`<span class="chip">${c}</span>`)}</p>` : ""}
   ${unitTypes.length ? html`<div class="stack"><h2>${L(lang, "الوحدات المتاحة", "Available units")}</h2>
-    ${unitTypes.map((t) => html`<div class="card"><strong>${t.type}${t.bedrooms ? ` · ${t.bedrooms} ${L(lang, "غرف", "bed")}` : ""}</strong>
+    ${unitTypes.map((t) => html`<div class="card"><strong>${require("../../domain/describe").typeLabel({ property_type: t.type }, lang)}${t.bedrooms ? ` · ${t.bedrooms} ${L(lang, "غرف", "bed")}` : ""}</strong>
       <p>${L(lang, "من", "From")} ${money(t.from)} · ${t.count} ${L(lang, "وحدة", "units")}${t.areaMax ? ` · ${Math.round(t.areaMin)}–${Math.round(t.areaMax)} m²` : ""}</p></div>`)}
   </div>` : ""}
   ${plans.length ? html`<div class="stack"><h2>${L(lang, "أنظمة السداد", "Payment plans")}</h2>
@@ -660,7 +669,7 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     const data = await Catalogue.getProject(pool, actor, req.params.id);
     if (!data) return notFound(req, res);
     const rules = data.project.plan_rules || {};
-    const units = data.units.filter((u) => Number(u.price_value) > 0);
+    const units = (await Catalogue.availableUnits(pool, actor, req.params.id)).filter((u) => Number(u.price_value) > 0);
     const unit = units.find((u) => u.code === req.query.unit) || units[0] || null;
     const frequency = PlanRules.FREQUENCIES.includes(req.query.freq) ? req.query.freq : "quarterly";
     const down = Math.min(100, Math.max(0, Number(req.query.down ?? 10) || 0));
@@ -692,7 +701,7 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     <div class="row">
       <label>${L(lang, "المقدم %", "Down payment %")} <input name="down" type="number" min="0" max="100" step="0.5" value="${down}" dir="ltr"></label>
       <label>${L(lang, "السنين", "Years")} <input name="years" type="number" min="0" max="20" step="0.5" value="${years}" dir="ltr"></label>
-      <label>${L(lang, "القسط", "Installments")} <select name="freq">${PlanRules.FREQUENCIES.map((f) => html`<option value="${f}"${f === frequency ? " selected" : ""}>${f}</option>`)}</select></label>
+      <label>${L(lang, "القسط", "Installments")} <select name="freq">${PlanRules.FREQUENCIES.map((f) => html`<option value="${f}"${f === frequency ? " selected" : ""}>${label2(FREQ, f, lang)}</option>`)}</select></label>
     </div>
     ${fees.length ? html`<fieldset><legend>${L(lang, "مصاريف اختيارية", "Optional fees")}</legend>${fees.map((f) => html`<label><input type="checkbox" name="fee${f.i}" value="1"${f.on ? " checked" : ""}> ${f.label}: ${money(f.amount)}</label>`)}</fieldset>` : ""}
     <noscript><button type="submit">${L(lang, "احسب", "Calculate")}</button></noscript>
@@ -738,6 +747,7 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
   });
   web.post("/catalogue/projects/:id/plans/draft/discard", write((req) => PlanReading.discard(pool, actorOf(req), req.params.id), { show: showProject, done: (req) => `/app/catalogue/projects/${req.params.id}#plans` }));
   web.post("/catalogue/projects/:id/rules", write((req) => PlanRules.saveRules(pool, actorOf(req), req.params.id, req.body), { show: showProject, done: (req) => `${projectUrl(req)}#plans` }));
+  web.post("/catalogue/projects/:id/plans/:planId/approve", write((req) => Catalogue.approvePlan(pool, actorOf(req), req.params.id, req.params.planId), { show: showProject, done: (req) => `${projectUrl(req)}#plans` }));
   web.post("/catalogue/projects/:id/plans/:planId/delete", write((req) => Catalogue.deletePlan(pool, actorOf(req), req.params.id, req.params.planId), { show: showProject, done: (req) => `${projectUrl(req)}#plans` }));
   web.get("/catalogue/projects/:id/plans/:planId", async (req, res) => {
     const lang = langOf(req);

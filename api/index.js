@@ -33,13 +33,19 @@ function firebaseClientConfig() {
 }
 
 /** Loads req.token and req.session from the Bearer header (null when missing, unknown, expired or revoked). */
+/** The person's language for an error text: their saved one, else the lang they sent (signup, sign-in), else the phone's header. */
+const errorLang = (req) => {
+  const l = req.session?.broker?.preferred_lang || req.body?.lang || req.query?.lang || String(req.get("accept-language") || "").slice(0, 2);
+  return String(l).toLowerCase() === "en" ? "en" : "ar";
+};
+
 /** Every JSON error answer gets a `message` in the person's language next to its `error` code (lib/errorText.js), so the app never has to show a raw code. */
 function withMessages() {
   return (req, res, next) => {
     const json = res.json.bind(res);
     res.json = (body) => {
       if (res.statusCode >= 400 && body && typeof body === "object" && !Array.isArray(body) && typeof body.error === "string" && body.message === undefined) {
-        const message = ErrorText.of(body.error, req.session?.broker?.preferred_lang === "en" ? "en" : "ar");
+        const message = ErrorText.of(body.error, errorLang(req));
         if (message) body = { ...body, message };
       }
       return json(body);
@@ -115,7 +121,7 @@ function mountApi(app, { pool }) {
   priv.use(require("../lib/usageLog").track(pool));
   priv.use((req, _res, next) => Vis.run(req.session.broker, next));
   // Data entry works on units and owners only: leads, deals, viewings, Ask and the rest are refused to that role.
-  const NOT_FOR_DATA_ENTRY = /^\/(leads|deals|commissions|links|opened-links|viewings|ask|compare)(\/|$)/;
+  const NOT_FOR_DATA_ENTRY = /^\/(leads|deals|commissions|links|opened-links|viewings|ask|compare|leases)(\/|$)/;
   priv.use((req, res, next) => (NOT_FOR_DATA_ENTRY.test(req.path) && require("../lib/authz").isDataEntry(req.session.broker) ? res.status(403).json({ error: "forbidden" }) : next()));
   require("./chatDecisions").register(priv, { pool });
   require("./units").register(priv, { pool });

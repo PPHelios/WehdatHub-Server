@@ -143,7 +143,8 @@ function listNotice(q, lang) {
     q.nudge === "recent" && [L(lang, "اتبعتله تنبيه من شوية.", "Already nudged recently."), "warn"],
     q.nudge === "none" && [L(lang, "مفيش حد يتنبّه.", "Nobody to nudge."), "warn"],
     n && [L(lang, `اتنبه ${n[1]} بروكر، و${n[2]} اتنبهوا قبل كده في آخر ساعتين.${n[3] === "1" ? " فيه أكتر من 100 ليد متأخرة؛ شغّل التنبيه تاني بعد ما تخلص دول." : ""}`, `Nudged ${n[1]} broker(s). ${n[2]} were already nudged in the last 2 hours.${n[3] === "1" ? " More than 100 overdue leads; run it again after these are handled." : ""}`), "ok"],
-    /^\d{1,3}$/.test(String(q.distributed || "")) && [q.distributed === "0" ? L(lang, "مفيش ليدز من غير بروكر دلوقتي.", "No unassigned leads right now.") : L(lang, `اتوزع ${q.distributed} ليد بالتساوي.`, `Distributed ${q.distributed} leads.`), "ok"],
+    !(q.distributed === "0" && Number(q.refused) > 0) && /^\d{1,3}$/.test(String(q.distributed || "")) && [q.distributed === "0" ? L(lang, "مفيش ليدز من غير بروكر دلوقتي.", "No unassigned leads right now.") : L(lang, `اتوزع ${q.distributed} ليد بالتساوي.`, `Distributed ${q.distributed} leads.`), "ok"],
+    /^[1-9]\d{0,2}$/.test(String(q.refused || "")) && [L(lang, `ما اتوزعش ${q.refused} ليد.`, `${q.refused} leads could not be assigned.`), "warn"],
     q.distribute === "failed" && [L(lang, "مفيش بروكرز متاحين للتوزيع دلوقتي.", "No brokers are available to take leads right now."), "warn"]
   ];
   const hit = picks.find(Boolean);
@@ -272,7 +273,7 @@ ${rows.length
     if (!(await writeGate(req, res))) return;
     const r = await Leads.distributeUnassigned(pool, req.session.broker);
     if (r.error === "forbidden") return res.sendStatus(403);
-    return res.redirect(303, r.error ? "/app/leads?distribute=failed" : `/app/leads?distributed=${r.assigned}`);
+    return res.redirect(303, r.error ? "/app/leads?distribute=failed" : `/app/leads?distributed=${r.assigned}${r.refused ? `&refused=${r.refused}` : ""}`);
   });
 
   web.post("/leads/:ref/nudge", async (req, res) => {
@@ -317,8 +318,14 @@ ${rows.length
       kind: req.query.kind,
       source: req.query.source ? String(req.query.source).slice(0, 60) : null,
       createdBy: UUID.test(String(req.query.createdBy || "")) ? String(req.query.createdBy) : null,
-      brokerId: manager ? (req.query.broker === "me" && isAgencyOwner(broker) ? broker.id : req.query.broker) : null,
+      // "mine" (Today's tiles) narrows to the viewer's own leads for a manager and a team lead too.
+      brokerId: req.query.mine === "1" ? broker.id : manager ? (req.query.broker === "me" && isAgencyOwner(broker) ? broker.id : req.query.broker) : null,
+      teamLeadId: manager && UUID.test(String(req.query.team || "")) ? String(req.query.team) : null,
       mine: req.query.mine === "1",
+      // Today's tiles: the same predicate as their number (uncontacted new leads, today's showings, any kind of follow-up).
+      queue: ["uncontacted", "unassigned"].includes(req.query.queue) ? req.query.queue : undefined,
+      followKind: req.query.fu === "viewing" ? "viewing" : undefined,
+      anyKind: req.query.anyKind === "1",
       stage: Stages.STAGES.includes(tab) ? tab : null,
       dueToday: tab === "due_today",
       overdue: tab === "overdue",
@@ -347,7 +354,7 @@ ${rows.length
     const creators = await Leads.creatorsFor(pool, broker.agency_id);
     const qs = (over) => {
       const p = new URLSearchParams();
-      const all = { tab, q: f.q, kind: req.query.kind || "", source: f.source || "", createdBy: f.createdBy || "", broker: manager ? req.query.broker || "" : "", mine: f.mine ? "1" : "", ...over };
+      const all = { tab, q: f.q, kind: req.query.kind || "", source: f.source || "", createdBy: f.createdBy || "", broker: manager ? req.query.broker || "" : "", mine: f.mine ? "1" : "", team: f.teamLeadId || "", queue: f.queue || "", fu: f.followKind || "", anyKind: f.anyKind ? "1" : "", ...over };
       for (const [k, v] of Object.entries(all)) if (v !== "" && v !== null && v !== undefined && !(k === "tab" && v === "all")) p.set(k, v);
       const s = p.toString();
       return `/app/leads${s ? `?${s}` : ""}`;
@@ -393,7 +400,7 @@ ${pipe && pipe.overdue.length
     )}</ul></details>`
   : ""}
 ${tab === "portal" ? portalHtml : rows.length
-  ? html`<ol class="results">${rows.map((r) => V.leadRow(r, lang, { manager, backTo: qs({ page: n || "" }), canNudge: mayNudge(broker), selectable: bulk && canReassignLead(broker, r, broker.id, broker.id) }))}</ol>
+  ? html`<ol class="results">${rows.map((r) => V.leadRow(r, lang, { manager, backTo: qs({ page: n || "" }), canNudge: mayNudge(broker), selectable: bulk && canReassignLead(broker, r, broker.id, broker.id, true) }))}</ol>
 ${bulk ? html`<form method="post" action="/app/leads/bulk-assign" id="lead-bulk" class="bulkbar lead-bulk"><label>${L(lang, "تسليم الليدز المختارين", "Assign selected leads")} <select name="broker" required><option value="" disabled selected>${L(lang, "اختار بروكر", "Choose a broker")}</option>${targets.map((person) => html`<option value="${person.id}">${V.brokerLabel(person, lang)}</option>`)}</select></label><button type="submit" class="secondary">${L(lang, "سلّم", "Assign")}</button></form>` : ""}
 <p class="row between">${n > 0 ? html`<a class="btn secondary" href="${qs({ page: n - 1 })}">${L(lang, "→ السابق", "← Previous")}</a>` : html`<span></span>`} ${more ? html`<a class="btn secondary" href="${qs({ page: n + 1 })}">${L(lang, "التالي ←", "Next →")}</a>` : ""}</p>`
   : emptyState({ lang, text: f.q || tab !== "all"
@@ -797,7 +804,6 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
         already_flagged: L(lang, "الليد ده مبلّغ عنه فعلاً.", "This lead is already flagged."),
         no_open_follow_up: L(lang, "مفيش متابعة مفتوحة.", "No open follow-up."),
         assignee: L(lang, "البروكر مش موجود.", "Unknown broker."),
-      assignee_away: L(lang, "البروكر ده في إجازة ومش بياخد ليدز جديدة.", "This broker is away and takes no new leads."),
         assignee_away: L(lang, "البروكر ده في إجازة ومش بياخد ليدز جديدة.", "This broker is away and takes no new leads."),
         undo_expired: L(lang, "التراجع متاح 10 دقايق بس.", "Undo is only available for 10 minutes."),
         undo_blocked: L(lang, "مش ممكن التراجع: الليد اتعدل بعدها.", "Can't undo: the lead changed since."),

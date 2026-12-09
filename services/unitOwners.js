@@ -456,6 +456,14 @@ async function edit(pool, actor, ownerId, { name, phone, notes, flag }) {
   }
   const phones = [digits, ...(before.phones || []).slice(1).filter((p) => p !== digits)];
   await pool.query("UPDATE unit_owners SET name = $3, notes = $4, flag = $5, phones = $6::text[], updated_at = now() WHERE id = $1 AND agency_id = $2", [ownerId, actor.agency_id, next.name, next.notes, next.flag, phones]);
+  // Units follow the profile: their details carry the new name and phone, or the next edit of a unit would re-link the old number.
+  if (digits !== oldPhone || next.name !== before.name) {
+    await pool.query(
+      `UPDATE listings SET details = (details - 'owner_name' - 'owner_phone') || jsonb_strip_nulls(jsonb_build_object('owner_name', $3::text, 'owner_phone', $4::text)),
+              version = version + 1, updated_at = now() WHERE owner_id = $1 AND agency_id = $2`,
+      [ownerId, actor.agency_id, next.name, `+${digits}`]
+    );
+  }
   if (digits !== oldPhone) await addEvent(pool, actor.agency_id, ownerId, actor.id, "edited", { phone_from: oldPhone, phone_to: digits });
   if (next.flag !== before.flag) await addEvent(pool, actor.agency_id, ownerId, actor.id, "flag", { from: before.flag, to: next.flag });
   if (next.notes !== before.notes) await addEvent(pool, actor.agency_id, ownerId, actor.id, "note", { text: next.notes });

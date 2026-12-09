@@ -66,6 +66,8 @@ const ERRORS = {
   claim_paid_pct: ["اكتب نسبة المدفوع اللي بعدها تتطالب.", "Enter the % paid that makes it claimable."],
   payment_days: ["أيام الدفع من 0 لـ 365.", "Payment days are 0 to 365."],
   registration_days: ["مدة التسجيل من 1 لـ 365 يوم.", "Registration lasts 1 to 365 days."],
+  over_expected: ["المبلغ أكبر من العمولة المتوقعة. لو صح علّم «أأكد المبلغ الأكبر» وسجل تاني.", "That is more than the expected commission. If it is right, tick \"I confirm the bigger amount\" and save again."],
+  reason: ["اكتب السبب.", "Enter the reason."],
   state: ["الخطوة دي مش متاحة في الحالة دي.", "That step isn't available in this state."],
   conflict: ["حد عدّل العمولة دي قبلك؛ افتحها تاني.", "Someone changed this commission first; open it again."]
 };
@@ -115,7 +117,8 @@ function register(web, { pool, page }) {
     const manager = isManager(actor);
     const lead = isTeamLead(actor);
     const kind = req.query.kind === "developers" ? "developers" : "resale";
-    const range = P.periodRange(req.query.period, req.query.at);
+    // Overdue and claimable developer commissions are old by nature: that tab starts on "all", like the app.
+    const range = P.periodRange(req.query.period ?? (kind === "developers" ? "all" : undefined), req.query.at);
     const brokerId = (manager || lead) && isId(req.query.broker) ? req.query.broker : null;
     const teamLeadId = manager && !brokerId && isId(req.query.team) ? req.query.team : null;
     const status = kind === "developers" && C.STATUSES.includes(req.query.status) ? req.query.status : null;
@@ -163,8 +166,9 @@ function register(web, { pool, page }) {
 </nav>`;
 
     const figure = (label, value) => isBlankFigure(value) ? "" : html`<span>${label}: <strong>${value}</strong></span>`;
-    const resaleBody = html`${totals?.deals ? html`<section class="card row" data-deal-totals>
+    const resaleBody = html`${totals?.deals || totals?.expected ? html`<section class="card row" data-deal-totals>
   ${figure(L(lang, "صفقات", "Deals"), totals.deals)}
+  ${figure(L(lang, "موقّعة لسه ما اتحصلتش", "Signed, not collected yet"), money(totals.expected, lang))}
   ${figure(L(lang, "حجم المبيعات", "Volume"), money(totals.volume, lang))}
   ${figure(amountLabel, money(totals.amount, lang))}
 </section>` : ""}
@@ -250,7 +254,8 @@ ${notice}
 <section class="card stack">
   ${c.status === "expected" ? form("claimable", "", `✅ ${L(lang, "بقت جاهزة للمطالبة", "Mark claimable")}`) : ""}
   ${["expected", "claimable"].includes(c.status) ? form("claim", html`<input name="invoice_no" required maxlength="60" aria-label="${L(lang, "رقم الفاتورة", "Invoice no.")}" placeholder="${L(lang, "رقم الفاتورة", "Invoice no.")}" dir="ltr" size="10"><input name="invoice_url" placeholder="https://" dir="ltr" size="20"><input type="date" name="claimed_on">`, `🧾 ${L(lang, "اتطالب", "Claim")}`) : ""}
-  ${open ? form("payment", html`<input name="amount" required inputmode="numeric" dir="ltr" size="10" aria-label="${L(lang, "المبلغ", "Amount")}" placeholder="${L(lang, "المبلغ", "Amount")}"><input type="date" name="paid_on" value="${Stages.cairoDay()}">`, `💰 ${L(lang, "سجّل دفعة", "Record a payment")}`) : ""}
+  ${open ? form("payment", html`<input name="amount" required inputmode="numeric" dir="ltr" size="10" aria-label="${L(lang, "المبلغ", "Amount")}" placeholder="${L(lang, "المبلغ", "Amount")}"><input type="date" name="paid_on" value="${Stages.cairoDay()}"><label><input type="checkbox" name="confirm_over" value="1"> ${L(lang, "أأكد المبلغ الأكبر من المتوقع", "I confirm an amount above the expected")}</label>`, `💰 ${L(lang, "سجّل دفعة", "Record a payment")}`) : ""}
+  ${(c.payments || []).length ? form("remove_payment", html`<input name="reason" required maxlength="300" aria-label="${L(lang, "السبب", "Reason")}" placeholder="${L(lang, "سبب الإلغاء", "Why remove it")}">`, `↩️ ${L(lang, "امسح آخر دفعة", "Remove the last payment")}`) : ""}
   ${open ? form("postpone", html`<label>${L(lang, "تاريخ المتابعة", "Follow-up date")} <input type="date" name="remind_on" value="${c.remind_on ? day(c.remind_on) : ""}" required></label>`, L(lang, "أجل المتابعة", "Postpone follow-up")) : ""}
   ${form("registration", html`<input type="date" name="registered_on" required value="${c.client_registered_on ? day(c.client_registered_on) : ""}">`, `📝 ${L(lang, "تاريخ تسجيل العميل", "Client registration date")}`)}
   ${form("expected", html`<input name="amount" required inputmode="numeric" dir="ltr" size="10" value="${c.expected_amount}">`, `✏️ ${L(lang, "عدّل المتوقع", "Correct the expected amount")}`)}

@@ -99,3 +99,11 @@ test("/leads/extract flags a portal enquiry for managers without the AI; other t
   expect(brokerRes.body).toHaveProperty("phones");
   expect(await count()).toBe(0);
 });
+
+test("two enquiries without a parsed name on the same listing are not called repeats", async () => {
+  const noName = "Hi Kenzy Emad,\nYou have received a new enquiry on Dubizzle.\nProperty Link: https://www.dubizzle.eg/pm/503956661/2662e7a7-7689-4a1c-9803-42d7977cf71a";
+  const a = await call("admin", "post", "/portal-enquiries", { message: noName });
+  const b = await call("admin", "post", "/portal-enquiries", { message: noName });
+  expect([a.status, b.status]).toEqual([201, 201]);
+  expect(await count()).toBe(2);
+});

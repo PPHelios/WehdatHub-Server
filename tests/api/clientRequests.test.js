@@ -91,3 +91,27 @@ test("turning alerts off keeps standalone and linked requests visible and manage
     expect.objectContaining({ id: standalone.body.id, alerts: false })
   ]));
 });
+
+test("a request follows the lead's current broker; one on the owner's private lead is not listed to managers", async () => {
+  const ClientRequests = require("../../services/clientRequests");
+  const A = h.BROKERS.broker.agency_id;
+  const row = async (b) => (await h.query("SELECT * FROM brokers WHERE id = $1", [b.id]))[0];
+  const first = await row(h.BROKERS.broker);
+  const second = await row(h.BROKERS.colleague);
+  const admin = await row(h.BROKERS.admin);
+  const lead = (await Leads.captureLead(h.pool, first, { phones: ["01055550001"], name: "Moved Client" })).lead;
+  await h.query("INSERT INTO saved_searches (agency_id, broker_id, lead_id, name, filters, alerts_enabled) VALUES ($1, $2, $3, 'moved-req', '{\"bedrooms\":3}'::jsonb, true)", [A, first.id, lead.id]);
+  const names = async (actor) => (await ClientRequests.list(h.pool, actor, {})).items.filter((i) => i.lead?.name === "Moved Client").length;
+  expect(await names(first)).toBe(1);
+  await h.query("UPDATE leads SET assigned_broker_id = $1 WHERE id = $2", [second.id, lead.id]);
+  expect(await names(first)).toBe(0);
+  expect(await names(second)).toBe(1);
+
+  const vip = (await Leads.captureLead(h.pool, first, { phones: ["01055550002"], name: "Vip Client" })).lead;
+  await h.query("UPDATE leads SET is_private = true WHERE id = $1", [vip.id]);
+  await h.query("INSERT INTO saved_searches (agency_id, broker_id, lead_id, name, filters, alerts_enabled) VALUES ($1, $2, $3, 'vip-req', '{\"bedrooms\":4}'::jsonb, true)", [A, first.id, vip.id]);
+  const all = await ClientRequests.list(h.pool, admin, {});
+  expect(all.items.every((i) => i.lead === null || /^L-\d+$/.test(i.lead.ref))).toBe(true);
+  expect(all.items.some((i) => i.lead?.name === "Vip Client")).toBe(false);
+  expect(all.total).toBe(all.items.length);
+});

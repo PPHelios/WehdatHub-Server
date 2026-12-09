@@ -7,6 +7,13 @@ const Billing = require("../services/billing");
 const BillingNotices = require("../services/billingNotices");
 const ErrorReports = require("../lib/errorReports");
 
+const senderKey = (value) => String(value || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+/** Only an SMS from a bank sender id listed in BANK_SMS_SENDERS may confirm a payment by itself; none listed means review only. */
+const trustedSender = (sender) => {
+  const key = senderKey(sender);
+  return Boolean(key) && String(process.env.BANK_SMS_SENDERS || "").split(",").some((entry) => senderKey(entry) === key);
+};
+
 function register(api, { pool }) {
   api.post("/webhooks/bank-sms", async (req, res) => {
     const secret = process.env.BANK_WEBHOOK_SECRET;
@@ -25,7 +32,7 @@ function register(api, { pool }) {
       "SELECT p.*, a.name AS agency_name FROM payments p JOIN agencies a ON a.id = p.agency_id WHERE p.reference = $1",
       [reference]
     )).rows[0] : null;
-    const exact = Boolean(incoming && payment && amount === Number(payment.amount_egp));
+    const exact = Boolean(incoming && payment && amount === Number(payment.amount_egp) && trustedSender(sender));
     const matched = () => res.json({ ok: true, matched: true, payment: reference });
     if (exact && payment.status === "confirmed") return matched();
     const result = exact && payment.status === "pending" ? await Billing.confirmPayment(pool, payment.id) : null;
@@ -35,7 +42,7 @@ function register(api, { pool }) {
       `Sender: ${sender}`,
       `Reference: ${reference || "Unknown"} · Amount: ${amount == null ? "Unknown" : `${amount} EGP`}`,
       payment && `Agency: ${payment.agency_name} · ${payment.kind} ${payment.plan || payment.bundle_id || ""} · Expected: ${payment.amount_egp} EGP · ${payment.status}`,
-      result?.ok ? "Exact incoming deposit matched and confirmed." : "No automatic confirmation. Review the payment in CRM.",
+      result?.ok ? "Exact incoming deposit matched and confirmed." : "No automatic confirmation. Review the payment in CRM." + (incoming && payment && !trustedSender(sender) ? " (Sender is not in BANK_SMS_SENDERS.)" : ""),
       text
     ].filter(Boolean).join("\n");
     const sent = await ErrorReports.alertOwner(details, { category: "payments" }).catch(() => false);

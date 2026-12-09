@@ -6,10 +6,11 @@ const Team = require("../services/team");
 const Audit = require("../services/audit");
 const { logOperation } = require("../lib/db");
 const Authz = require("../lib/authz");
+const RateLimit = require("../lib/rateLimit");
 const Policy = require("../lib/notificationPolicy");
 const Notifications = require("../lib/notifications");
 
-const STATUS = { plan_feature: 403, forbidden: 403, not_found: 404, rank: 403, phone_taken: 409, already_member: 409, seats: 402, self: 409, active: 409, has_records: 409, same: 409, team_lead_nested: 409, team_lead_not_found: 404 };
+const STATUS = { plan_feature: 403, forbidden: 403, not_found: 404, rank: 403, phone_taken: 409, already_member: 409, seats: 402, self: 409, active: 409, has_records: 409, same: 409, team_lead_nested: 409, team_lead_not_found: 404, linked: 409, inactive: 409 };
 const UUID = /^[0-9a-f-]{36}$/i;
 const fail = (res, error) => res.status(STATUS[error] || 422).json({ error });
 
@@ -56,9 +57,24 @@ function register(api, { pool }) {
   });
 
   api.post("/team/invite", async (req, res) => {
+    if (!Authz.isManager(req.session.broker)) return fail(res, "forbidden");
+    const rl = await RateLimit.hit(pool, `team_invite:agency:${req.session.broker.agency_id}`, { limit: 30, windowSec: 24 * 3600 }); // same as the website
+    if (!rl.allowed) return res.set("Retry-After", String(rl.retryAfterSec)).status(429).json({ error: "too_many" });
     const r = await Team.invite(pool, req.session.broker, { name: req.body?.name, phone: req.body?.phone, role: req.body?.role, lang: req.body?.lang });
     if (r.error) return fail(res, r.error);
     return res.json({ ok: true, created: r.created, broker: { id: r.broker.id, name: r.broker.name, role: r.broker.role }, url: r.url, noBot: Boolean(r.noBot) });
+  });
+
+  // A new one-time Telegram start link for a member who is not linked yet (the website's "new link").
+  api.post("/team/:id/link", async (req, res) => {
+    const m = req.session.broker;
+    if (!UUID.test(req.params.id)) return fail(res, "not_found");
+    if (!Authz.isManager(m)) return fail(res, "forbidden");
+    const rl = await RateLimit.hit(pool, `team_link:agency:${m.agency_id}`, { limit: 30, windowSec: 24 * 3600 });
+    if (!rl.allowed) return res.set("Retry-After", String(rl.retryAfterSec)).status(429).json({ error: "too_many" });
+    const r = await Team.startLinkFor(pool, m, req.params.id);
+    if (r.error) return fail(res, r.error);
+    return res.json({ ok: true, url: r.url, broker: { id: r.broker.id, name: r.broker.name } });
   });
 
   // The agency owner picks how a team below the agency tier works: "shared" or "structured" (services/team.js setTeamStyle).
@@ -69,6 +85,7 @@ function register(api, { pool }) {
 
   api.post("/team/:id/role", async (req, res) => {
     const owner = req.session.broker;
+    if (!Authz.isAgencyOwner(owner)) return fail(res, "forbidden"); // refuse before anything is audited
     try {
       await Audit.recordStrict(pool, { agencyId: owner.agency_id, brokerId: owner.id, action: "team_role_change", targetType: "broker", targetId: req.params.id, payload: { role: String(req.body?.role || "") } });
     } catch {
@@ -116,6 +133,7 @@ function register(api, { pool }) {
   // Permanent delete of a deactivated member. Audited first: if the audit cannot be written, nothing is deleted.
   api.post("/team/:id/delete", async (req, res) => {
     const m = req.session.broker;
+    if (!Authz.isManager(m)) return fail(res, "forbidden");
     try {
       await Audit.recordStrict(pool, { agencyId: m.agency_id, brokerId: m.id, action: "team_member_delete", targetType: "broker", targetId: req.params.id, payload: {} });
     } catch {

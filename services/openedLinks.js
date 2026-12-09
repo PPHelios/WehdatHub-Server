@@ -118,6 +118,36 @@ async function opens(pool, viewer, tokenHash, { now = new Date() } = {}) {
   return { opens: rows.map((r) => ({ at: new Date(r.opened_at).toISOString(), device: r.device, visitor: order.indexOf(r.visitor) + 1 })) };
 }
 
+/**
+ * Stops a client link (a unit link, or a comparison link the viewer made): the client's page answers "not found" from now on.
+ * Same scope as the list: a broker stops their own, a team lead their team's, a manager any in the agency; anything else is not_found.
+ * @returns {Promise<{ ok: true, kind: 'unit' | 'compare' } | { error: 'not_found' }>}
+ */
+async function revoke(pool, viewer, tokenHash, { now = new Date() } = {}) {
+  if (Authz.isDataEntry(viewer) || !/^[0-9a-f]{64}$/.test(String(tokenHash))) return { error: "not_found" };
+  const { where, args } = conditions(viewer, {}, now);
+  where.push(`s.token_hash = $${args.push(tokenHash)}`);
+  const { rows } = await pool.query(
+    `UPDATE share_links SET revoked_at = now() WHERE token_hash IN (
+       SELECT s.token_hash FROM share_links s JOIN listings l ON l.id = s.listing_id AND l.agency_id = s.agency_id
+         LEFT JOIN brokers sb ON sb.id = s.broker_id
+        WHERE ${Vis.allUnits()} AND ${where.join(" AND ")}) RETURNING listing_id`,
+    args
+  );
+  let kind = "unit";
+  if (!rows.length) {
+    const manager = Authz.isManager(viewer);
+    const c = await pool.query(
+      `UPDATE compare_links SET revoked_at = now() WHERE token_hash = $1 AND agency_id = $2 AND revoked_at IS NULL${manager ? "" : " AND broker_id = $3"} RETURNING token_hash`,
+      manager ? [tokenHash, viewer.agency_id] : [tokenHash, viewer.agency_id, viewer.id]
+    );
+    if (!c.rows.length) return { error: "not_found" };
+    kind = "compare";
+  }
+  await require("./audit").record(pool, { agencyId: viewer.agency_id, brokerId: viewer.id, action: "link_revoked", targetType: kind === "unit" ? "share_link" : "compare_link", targetId: tokenHash.slice(0, 16), payload: { kind } });
+  return { ok: true, kind };
+}
+
 /** A lead's name and number are shown only to whoever may see that lead (lib/authz.js canViewLead). */
 async function withLeadRights(pool, viewer, r) {
   if (!r.lead_id) return { ...r, lead: null };
@@ -157,4 +187,4 @@ async function summary(pool, viewer, { now = new Date() } = {}) {
   return rows[0];
 }
 
-module.exports = { PAGE, STATUSES, CHANNELS, SOURCES, conditions, list, opens, withLeadRights, summary };
+module.exports = { PAGE, STATUSES, CHANNELS, SOURCES, conditions, list, opens, revoke, withLeadRights, summary };

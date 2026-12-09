@@ -104,7 +104,7 @@ function register(api, { pool }) {
     const total = counts[status];
     const { rows } = await pool.query(
       `SELECT ${COLS},
-              (SELECT li.url FROM listing_images li WHERE li.listing_id = listings.id AND li.agency_id = listings.agency_id ORDER BY li.position LIMIT 1) AS photo
+              (SELECT li.url FROM listing_images li WHERE li.listing_id = listings.id AND li.agency_id = listings.agency_id AND (li.role IS NULL OR li.role NOT IN ('document', 'unrelated')) ORDER BY li.position LIMIT 1) AS photo
        FROM listings WHERE ${Vis.units("listings")} AND ${cond}
        ORDER BY listings.confirmed_at DESC NULLS LAST, listings.created_at DESC, listings.id DESC LIMIT ${limit} OFFSET ${offset}`,
       args
@@ -273,6 +273,8 @@ function register(api, { pool }) {
     const { broker } = req.session;
     const found = await Store.findByCode(pool, broker.agency_id, req.params.code);
     if (!found || !Authz.canView(broker, found)) return res.status(404).json({ error: "not_found" });
+    const blocked = Share.unshareable(found);
+    if (blocked) return res.status(422).json({ error: blocked });
     const lang = req.body?.lang === "en" ? "en" : "ar";
     // Who it goes to: a lead (L-0042) or a mobile number, same as the website and Telegram; empty means no recipient.
     const recipient = await Recipients.resolveRecipient(pool, broker, req.body && req.body.to);

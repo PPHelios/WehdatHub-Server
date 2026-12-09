@@ -19,6 +19,12 @@ async function deactivateBroker(pool, { agencyId, brokerId = null, phone = null,
   );
   const broker = rows[0];
   if (!broker) return { error: "not_found" };
+  await pool.query("UPDATE telegram_link_tokens SET used_at = NOW() WHERE broker_id = $1 AND used_at IS NULL", [broker.id]);
+  // Sign-in state ends with the deactivation: reactivating someone means they sign in again.
+  await pool.query("UPDATE web_sessions SET revoked_at = NOW() WHERE broker_id = $1 AND revoked_at IS NULL", [broker.id]);
+  await pool.query("DELETE FROM web_login_tokens WHERE broker_id = $1", [broker.id]);
+  await pool.query("DELETE FROM device_tokens WHERE broker_id = $1", [broker.id]);
+  await pool.query("DELETE FROM push_subscriptions WHERE broker_id = $1", [broker.id]);
   const { count } = await Leads.releaseBrokerLeads(pool, agencyId, broker.id, { actorId, now });
   return { ok: true, broker, released: count };
 }

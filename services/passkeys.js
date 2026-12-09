@@ -46,7 +46,7 @@ async function setEnabled(db, broker, on) {
 }
 
 async function list(db, broker) {
-  const { rows } = await db.query("SELECT id, label, created_at, last_used_at FROM broker_passkeys WHERE broker_id = $1 ORDER BY created_at", [broker.id]);
+  const { rows } = await db.query("SELECT id, label, created_at, last_used_at, user_verified FROM broker_passkeys WHERE broker_id = $1 ORDER BY created_at", [broker.id]);
   return rows;
 }
 
@@ -67,7 +67,7 @@ async function registerOptions(db, broker) {
     user: { id: P.b64u(Buffer.from(broker.id)), name: broker.phone_normalized || broker.phone_number || broker.name || broker.id, displayName: broker.name || RP_NAME },
     pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
     excludeCredentials: rows.map((r) => ({ type: "public-key", id: r.credential_id })),
-    authenticatorSelection: { residentKey: "required", userVerification: "preferred" },
+    authenticatorSelection: { residentKey: "required", userVerification: "required" },
     attestation: "none",
     timeout: 120000
   };
@@ -80,8 +80,9 @@ async function register(db, broker, input, { label = null } = {}) {
   if (!(await takeChallenge(db, challenge, "register", broker.id))) return { error: "challenge" };
   const v = P.verifyRegistration(input, { challenge, ...rp() });
   if (v.error) return v;
+  if (!v.verified) return { error: "user_verification" }; // the device did not check the person (no screen lock, fingerprint or face)
   const { rows } = await db.query(
-    `INSERT INTO broker_passkeys (broker_id, agency_id, credential_id, public_key, alg, sign_count, label) VALUES ($1, $2, $3, $4, $5, $6, $7)
+    `INSERT INTO broker_passkeys (broker_id, agency_id, credential_id, public_key, alg, sign_count, label, user_verified) VALUES ($1, $2, $3, $4, $5, $6, $7, true)
      ON CONFLICT (credential_id) DO NOTHING RETURNING id`,
     [broker.id, broker.agency_id, v.credentialId, v.publicKey, v.alg, v.signCount, label ? String(label).slice(0, 120) : null]
   );
@@ -90,7 +91,7 @@ async function register(db, broker, input, { label = null } = {}) {
 
 /** Options for navigator.credentials.get (any passkey of this site: the browser offers the user's). */
 async function loginOptions(db) {
-  return { challenge: await newChallenge(db, "login"), rpId: rp().rpId, userVerification: "preferred", timeout: 120000 };
+  return { challenge: await newChallenge(db, "login"), rpId: rp().rpId, userVerification: "required", timeout: 120000 };
 }
 
 /** Checks a sign-in; returns the broker (for WebAuth.createSession) or { error }. */
@@ -98,7 +99,7 @@ async function login(db, input) {
   const challenge = P.challengeOf(input.clientDataJSON);
   if (!(await takeChallenge(db, challenge, "login"))) return { error: "challenge" };
   const { rows } = await db.query(
-    `SELECT k.id AS passkey_id, k.public_key, k.alg, k.sign_count, b.id, b.agency_id, b.name, b.role, b.preferred_lang
+    `SELECT k.id AS passkey_id, k.public_key, k.alg, k.sign_count, k.user_verified, b.id, b.agency_id, b.name, b.role, b.preferred_lang
        FROM broker_passkeys k JOIN brokers b ON b.id = k.broker_id AND b.agency_id = k.agency_id
       WHERE k.credential_id = $1 AND b.passkey_enabled AND b.is_active AND b.deactivated_at IS NULL`,
     [String(input.credentialId || "")]
@@ -106,10 +107,10 @@ async function login(db, input) {
   const row = rows[0];
   if (!row) return { error: "unknown" };
   if (input.userHandle && input.userHandle !== P.b64u(Buffer.from(row.id))) return { error: "unknown" };
-  const v = P.verifyAssertion(input, row, { challenge, ...rp() });
+  const v = P.verifyAssertion(input, row, { challenge, ...rp(), requireUv: row.user_verified }); // older keys (user_verified false) keep working
   if (v.error) return v;
-  await db.query("UPDATE broker_passkeys SET sign_count = $2, last_used_at = NOW() WHERE id = $1", [row.passkey_id, v.signCount]);
-  const { passkey_id, public_key, alg, sign_count, ...broker } = row;
+  await db.query("UPDATE broker_passkeys SET sign_count = $2, last_used_at = NOW(), user_verified = user_verified OR $3 WHERE id = $1", [row.passkey_id, v.signCount, v.uv]);
+  const { passkey_id, public_key, alg, sign_count, user_verified, ...broker } = row;
   return { ok: true, broker };
 }
 

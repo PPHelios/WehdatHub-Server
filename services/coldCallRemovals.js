@@ -15,6 +15,21 @@ const clean = (v, max) => {
 const slotPhone = (row, slot) => (slot === 2 ? row.phone2_e164 : row.phone_e164);
 const publish = (pool, agencyId, sheetId) => require("./coldCalls").publishSheet(pool, agencyId, sheetId);
 
+/** Managers hear a number is waiting for review (counts only: no name or phone). */
+async function notifyManagers(pool, actor, res) {
+  const Notifications = require("../lib/notifications");
+  for (const m of await Notifications.managersOf(pool, actor.agency_id)) {
+    if (m.id === actor.id) continue;
+    await Notifications.notifyBroker(pool, m, {
+      kind: "manager_alert",
+      dedupeKey: `cc_removal:${res.requestId}:${m.id}`,
+      title: m.preferred_lang === "en" ? "📵 A number is waiting for your review" : "📵 فيه رقم مستني مراجعتك",
+      body: m.preferred_lang === "en" ? `${actor.name || "A caller"} asked to remove a number from a sheet.` : `${actor.name || "حد"} طلب يشيل رقم من شيت.`,
+      url: `/app/cold-calls/${res.sheetId}/review`
+    }).catch(() => {});
+  }
+}
+
 /** A caller working the row, or an owner/manager, flags one of its numbers for review. */
 async function requestRemoval(pool, actor, rowId, { phoneSlot, reason, version } = {}) {
   if (!UUID_RE.test(String(rowId || ""))) return { error: "not_found" };
@@ -47,7 +62,7 @@ async function requestRemoval(pool, actor, rowId, { phoneSlot, reason, version }
         targetType: "cold_call_row", targetId: row.id, payload: { requestId: created.id, slot }
       });
     }
-    return { ok: true, sheetId: row.sheet_id, duplicate: !created };
+    return { ok: true, sheetId: row.sheet_id, duplicate: !created, requestId: created?.id || null };
   });
   logOperation(pool, {
     agency_id: actor.agency_id, broker_id: actor.id, operation_type: "cold_call_removal_request",
@@ -56,6 +71,7 @@ async function requestRemoval(pool, actor, rowId, { phoneSlot, reason, version }
   if (res.error === "conflict") return { ...res, row: await require("./coldCalls").getRow(pool, actor, rowId) };
   if (res.error) return res;
   publish(pool, actor.agency_id, res.sheetId);
+  if (res.requestId) await notifyManagers(pool, actor, res);
   return { ok: true, duplicate: res.duplicate, row: await require("./coldCalls").getRow(pool, actor, rowId) };
 }
 
@@ -108,7 +124,7 @@ async function decideRemoval(pool, actor, requestId, approve) {
       "SELECT * FROM cold_call_removal_requests WHERE id = $1 AND agency_id = $2 FOR UPDATE", [requestId, actor.agency_id]
     );
     if (!q) return { error: "not_found" };
-    if (q.status !== "pending") return { conflict: true, status: q.status };
+    if (q.status !== "pending") return { conflict: true, status: q.status, sheetId: q.sheet_id };
     if (approve) {
       // The number may have moved slot since the request (an earlier removal shifted it); match by hash.
       const slot = [1, 2].find((s) => slotPhone(row, s) && Leads.phoneHash(slotPhone(row, s)) === q.phone_hash);

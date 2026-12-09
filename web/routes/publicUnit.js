@@ -125,7 +125,7 @@ function plansSection(u, { base, plan = null, schedule = null }) {
       ${p.summary.milestones.map((m) => html`<li>${L(lang, "دفعة", "Milestone")} ${m.pct}% ${L(lang, `بعد ${m.months} شهر`, `after ${m.months} months`)}: ${money(m.amount, lang, p.currency)}</li>`)}
       ${p.discount_pct ? html`<li>${L(lang, "خصم", "Discount")} ${p.discount_pct}%</li>` : ""}
       ${p.summary.maintenance ? html`<li>${L(lang, "الصيانة", "Maintenance")} ${p.summary.maintenance_pct}%: ${money(p.summary.maintenance, lang, p.currency)}</li>` : ""}
-      ${p.fees.map((f) => html`<li>${f.label}: ${money(f.amount, lang)} · ${L(lang, "الميعاد غير محدد", "Due date unspecified")}</li>`)}
+      ${p.fees.map((f) => html`<li>${f.label}: ${money(f.amount, lang, f.currency)} · ${L(lang, "الميعاد غير محدد", "Due date unspecified")}</li>`)}
     </ul>
     <p class="row"><a class="btn secondary" href="${base}&plan=${p.index}#plans">🧮 ${L(lang, "جدول الدفع", "Payment schedule")}</a> <a class="btn secondary" href="${base.replace("?", "/schedule.pdf?")}&plan=${p.index}" data-schedule-pdf="${p.index}">📄 PDF</a></p>
   </div>`)}
@@ -345,7 +345,7 @@ function mountPublic(app, { pool, assets }) {
       const currency = ["USD", "EUR"].includes(listing.details?.currency) ? listing.details.currency : "EGP";
       units.push({ ...u, per_m2: perM2, currency });
     }
-    const contact = PublicUnit.contactOf(broker);
+    const contact = PublicUnit.contactOf(broker, resolved.agency);
     const self = `/${resolved.agency.slug}/compare/${encodeURIComponent(req.params.token)}`;
     return res.type("html").send(
       String(
@@ -412,7 +412,10 @@ function mountPublic(app, { pool, assets }) {
     const body = req.body || {};
     const values = { name: String(body.name || "").trim().slice(0, 80), phone: String(body.phone || "").trim().slice(0, 20), message: String(body.message || "").trim().slice(0, 500) };
     const done = () => res.redirect(303, `/${agency.slug}/${encodeURIComponent(listing.code)}?s=${encodeURIComponent(token)}&lang=${lang}&sent=1#interest`);
-    const broker = resolved.broker?.is_active ? resolved.broker : null;
+    // The sharing broker left: the request goes to an active manager instead of being lost.
+    const broker = resolved.broker?.is_active
+      ? resolved.broker
+      : await Leads.firstActiveManager(pool, listing.agency_id);
     if (listing.status !== "active" || !broker) return render(req, res, ctx, {}, 410);
     // A bot filled the hidden field: look successful, keep nothing.
     if (body.website) return done();
@@ -434,13 +437,18 @@ function mountPublic(app, { pool, assets }) {
       allowErased: true
     });
     if (r.outcome === "invalid") return render(req, res, ctx, { error: "phone", values }, 400);
-    if (r.lead && r.outcome !== "colleague") {
-      const lead = r.lead;
+    const lead = r.lead || r.colleagueLead;
+    if (lead) {
       const ref = Card.refLabel(lead.ref);
-      const en = broker.preferred_lang === "en";
-      await Notifications.notifyBroker(pool, broker, {
+      // A colleague's lead: the client's request goes on that lead and its own broker is told (not the sharing broker).
+      const target = r.outcome === "colleague" && lead.assigned_broker_id && lead.assigned_broker_id !== broker.id ? (await Leads.activeBrokerById(pool, lead.agency_id, lead.assigned_broker_id)) || broker : broker;
+      if (r.outcome === "colleague" || r.outcome === "merged")
+        await Leads.addSystemNote(pool, lead, { text: `Client asked about ${listing.code}${values.message ? `: ${values.message}` : ""}`, code: listing.code }).catch((e) => console.warn("Interest note failed:", e.message));
+      const en = target.preferred_lang === "en";
+      await Notifications.notifyBroker(pool, target, {
         kind: "hot_client",
-        dedupeKey: `interest:${lead.id}:${listing.id}:${new Date().toISOString().slice(0, 10)}`,
+        // Cairo day: a second request on the same day for the same unit is one alert, the next day is new.
+        dedupeKey: `interest:${lead.id}:${listing.id}:${new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date())}`,
         title: en ? `🙋 ${Card.displayName(lead, "en")} (${ref}) asked about ${listing.code}` : `🙋 ${Card.displayName(lead, "ar")} (${ref}) سأل عن ${listing.code}`,
         body: [`📞 ${lead.phone_e164 || ""}`, values.message].filter(Boolean).join("\n"),
         url: `/app/leads/${ref}`,

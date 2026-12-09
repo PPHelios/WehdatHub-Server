@@ -87,7 +87,7 @@ function syncForm(lang, base, project) {
       <p class="muted">${L(lang, "بنقرا الشيت مرة كل يوم. لو اتغير بتجيلك معاينة تراجعها، أو بيتطبق لوحده لو علّمت فوق. الوحدات اللي اختفت من الشيت مش بتتعلم مباعة لوحدها أبداً. سيبه فاضي عشان تشيل الربط.", "We read the sheet once a day. When it changes you get a preview to review, or it applies on its own if ticked. Units that disappear from the sheet are never marked sold automatically. Leave it empty to remove the link.")}</p>
       <button type="submit" class="secondary">${L(lang, "احفظ الربط", "Save link")}</button>
     </form>
-    ${s.id ? html`<p data-sync-status="${s.status || "never"}">${L(lang, "آخر مراجعة", "Last check")}: <span dir="ltr">${s.checked_at ? String(s.checked_at).slice(0, 16).replace("T", " ") : "—"}</span>${status ? ` · ${status}` : ""}${s.status === "error" && SYNC_ERRORS[s.error] ? ` (${SYNC_ERRORS[s.error][lang === "en" ? 1 : 0]})` : ""}${s.status === "preview" && s.sheet_id ? html` · <a href="${base}/sheets/${s.sheet_id}">${L(lang, "راجع", "Review")}</a>` : ""}</p>
+    ${s.id ? html`<p data-sync-status="${s.status || "never"}">${L(lang, "آخر مراجعة", "Last check")}: <span dir="ltr">${s.checked_at ? Stages.toCairoLocal(s.checked_at).replace("T", " ") : "—"}</span>${status ? ` · ${status}` : ""}${s.status === "error" && SYNC_ERRORS[s.error] ? ` (${SYNC_ERRORS[s.error][lang === "en" ? 1 : 0]})` : ""}${s.status === "preview" && s.sheet_id ? html` · <a href="${base}/sheets/${s.sheet_id}">${L(lang, "راجع", "Review")}</a>` : ""}</p>
     <form method="post" action="${base}/sheet-sync/check"><button type="submit" class="secondary">${L(lang, "راجع دلوقتي", "Check now")}</button></form>` : ""}
   </details>`;
 }
@@ -248,6 +248,7 @@ function register(web, { pool, page }) {
     if (r.error === "forbidden") return forbidden(req, res);
     if (r.error === "not_found") return notFound(req, res);
     if (r.error === "unit_limit") return res.status(403).type("text/plain").send(Plans.unitLimitText(r.limit, lang));
+    if (r.error && r.error !== "stale") return res.status(422).type("text/plain").send(L(lang, "مقدرناش نطبق الشيت وماحصلش أي تغيير. جرّب تاني أو راجع الصفوف.", "Could not apply the sheet. Nothing was changed. Try again or check the rows."));
     if (r.error) return res.status(409).type("text/plain").send(L(lang, "الشيت ده اتطبق أو اتلغى قبل كده.", "This sheet was already applied or discarded."));
     return res.redirect(303, back(req, `applied=${r.created}.${r.updated}.${r.sold}`));
   });

@@ -248,6 +248,7 @@
       "num": ["v"]
     },
     "domain/dealMoney.js": {
+      "latinDigits": ["value"],
       "currencyDigits": ["currency"],
       "decimalAmount": ["minor", "currency"],
       "parseMinor": ["amount", "currency"],
@@ -365,6 +366,7 @@
       "mapFinishingLegacy": ["text"]
     },
     "domain/fx.js": {
+      "DEFAULT_RATE": "Number",
       "CURRENCIES": "Array",
       "MIN_RATE": "Number",
       "MAX_RATE": "Number",
@@ -683,7 +685,7 @@
       "MAX_IMAGES": "Number",
       "toPublicUnit": ["listing", "params"],
       "unavailable": ["listing", "params"],
-      "contactOf": ["broker"]
+      "contactOf": ["broker", "agency"]
     },
     "domain/searchLink.js": {
       "MAX_TOKEN": "Number",
@@ -883,7 +885,8 @@
       "canEditLead": ["broker", "lead"],
       "canCollaborateLead": ["broker", "lead"],
       "canClaimLead": ["broker", "lead"],
-      "canReassignLead": ["broker", "lead", "targetTeamLeadId", "targetBrokerId"],
+      "canReassignLead": ["broker", "lead", "targetTeamLeadId", "targetBrokerId", "agencyOpen"],
+      "canTakeQueuedLead": ["broker", "lead", "agencyOpen"],
       "canManageLeads": ["broker"],
       "canViewDeal": ["broker", "deal"],
       "canEditDeal": ["broker", "deal"],
@@ -1525,7 +1528,9 @@
       "isBot": ["ua"],
       "deviceOf": ["ua"],
       "visitorOf": ["tokenHash", "ip", "ua"],
+      "isPreviewWindow": ["createdAt"],
       "createShareLink": ["pool", "broker", "listing", "params"],
+      "unshareable": ["listing"],
       "resolveShareLink": ["pool", "slug", "code", "token"],
       "recordOpen": ["pool", "resolved", "params"],
       "leadOpened": ["pool", "leadId", "listing"],
@@ -2041,10 +2046,12 @@
       "saveProject": ["db", "actor", "input"],
       "archiveProject": ["db", "actor", "id", "archived"],
       "getProject": ["db", "actor", "id"],
+      "availableUnits": ["db", "actor", "projectId"],
       "savePhase": ["db", "actor", "projectId", "input"],
       "deletePhase": ["db", "actor", "projectId", "phaseId"],
       "planFields": ["input"],
       "savePlan": ["db", "actor", "projectId", "input"],
+      "approvePlan": ["db", "actor", "projectId", "planId"],
       "deletePlan": ["db", "actor", "projectId", "planId"],
       "unitPlan": ["p", "project"],
       "syncUnits": ["db", "projectId"],
@@ -2125,7 +2132,8 @@
       "getTerms": ["db", "actor", "projectId"],
       "saveTerms": ["db", "actor", "projectId", "input"],
       "ensureForDeal": ["db", "deal"],
-      "onDealChanged": ["db", "deal"],
+      "refreshExpected": ["db", "deal", "params"],
+      "onDealChanged": ["db", "deal", "opts"],
       "syncAgency": ["db", "agencyId"],
       "listCommissions": ["db", "actor", "opts"],
       "pageCommissions": ["db", "actor", "opts"],
@@ -2365,6 +2373,7 @@
       "MAX_REQUESTS": "Number",
       "listRequests": ["pool", "actor", "lead"],
       "currentMatches": ["pool", "agencyId", "filters", "params"],
+      "matchCounts": ["pool", "agencyId", "filtersList"],
       "saveRequest": ["pool", "actor", "leadKey", "rawFilters", "params"],
       "removeRequest": ["pool", "actor", "leadKey", "requestId"],
       "whoWants": ["pool", "actor", "listing", "params"],
@@ -2419,6 +2428,9 @@
       "moneyFigure": ["range", "amounts", "agency"]
     },
     "services/leads.js": {
+      "activeBrokerById": ["pool", "agencyId", "id"],
+      "firstActiveManager": ["pool", "agencyId"],
+      "addSystemNote": ["pool", "lead", "data"],
       "findByName": ["pool", "actor", "name"],
       "openShowingAt": ["pool", "agencyId", "leadId"],
       "HOME_CALL_TABS": "Object",
@@ -2558,6 +2570,7 @@
       "conditions": ["viewer", "f", "now"],
       "list": ["pool", "viewer", "f", "params"],
       "opens": ["pool", "viewer", "tokenHash", "params"],
+      "revoke": ["pool", "viewer", "tokenHash", "params"],
       "withLeadRights": ["pool", "viewer", "r"],
       "summary": ["pool", "viewer", "params"]
     },
@@ -2789,6 +2802,7 @@
       "overview": ["db"]
     },
     "services/savedSearches.js": {
+      "run": ["pool", "agencyId", "filters", "params"],
       "MAX_ALERTING": "Number",
       "alertingCount": ["pool", "broker"],
       "MAX_SAVED": "Number",
@@ -3274,7 +3288,7 @@
     },
     "web/routes/units.js": {
       "register": ["web", "params"],
-      "imagesOf": ["pool", "listing"]
+      "imagesOf": ["pool", "listing", "params"]
     },
     "web/routes/usage.js": {
       "register": ["web", "params"],
@@ -3557,6 +3571,7 @@
       "getRow": ["pool", "actor", "rowId"],
       "nextRow": ["pool", "actor", "sheetId", "params"],
       "assignSheet": ["pool", "actor", "sheetId", "assigneeId", "expectedVersion", "params"],
+      "setSheetArchived": ["pool", "actor", "sheetId", "archived", "expectedVersion", "params"],
       "assignRow": ["pool", "actor", "rowId", "assigneeId", "expectedVersion", "params"],
       "updateRowStatus": ["pool", "actor", "rowId", "params", "params"],
       "undoLastMark": ["pool", "actor", "rowId", "params"],

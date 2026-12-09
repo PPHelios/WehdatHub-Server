@@ -9,7 +9,6 @@ const Stages = require("../domain/leadStages");
 
 const crypto = require("crypto");
 const Leads = require("./leads");
-const LeadScope = require("./leadScope");
 const Authz = require("../lib/authz");
 const Links = require("../lib/links");
 const Phone = require("../domain/phone");
@@ -138,7 +137,7 @@ async function byToken(db, token) {
        FROM viewings v JOIN agencies a ON a.id = v.agency_id
        LEFT JOIN brokers b ON b.id = v.broker_id
        LEFT JOIN listings l ON l.id = v.listing_id
-      WHERE ${Vis.units("l")} AND v.token_hash = $1`,
+      WHERE ${Vis.allUnits()} AND v.token_hash = $1`,
     [tokenHash(token)]
   );
   return rows[0] || null;
@@ -156,7 +155,8 @@ async function respond(pool, token, { action, proposedAt = null, note = null, no
   if (!v || !isLive(v, now)) return { error: "gone" };
   let rows;
   if (action === "confirm") {
-    ({ rows } = await pool.query("UPDATE viewings SET status = 'confirmed', responded_at = $2, updated_at = $2 WHERE id = $1 RETURNING *", [v.id, now.toISOString()]));
+    // Only while still open: a showing the broker cancelled or rebooked in the meantime must not come back.
+    ({ rows } = await pool.query("UPDATE viewings SET status = 'confirmed', responded_at = $2, updated_at = $2 WHERE id = $1 AND status = ANY($3) RETURNING *", [v.id, now.toISOString(), OPEN]));
   } else {
     // The picker starts at "now": a time that is already past with a written note is just the note.
     if (proposedAt && (Number.isNaN(proposedAt.getTime()) || proposedAt < now)) {
@@ -165,17 +165,19 @@ async function respond(pool, token, { action, proposedAt = null, note = null, no
     }
     if (!proposedAt && !clean(note, 300)) return { error: "time" };
     ({ rows } = await pool.query(
-      "UPDATE viewings SET status = 'reschedule', client_proposed_at = $2, client_note = $3, responded_at = $4, updated_at = $4 WHERE id = $1 RETURNING *",
-      [v.id, proposedAt ? proposedAt.toISOString() : null, clean(note, 300), now.toISOString()]
+      "UPDATE viewings SET status = 'reschedule', client_proposed_at = $2, client_note = $3, responded_at = $4, updated_at = $4 WHERE id = $1 AND status = ANY($5) RETURNING *",
+      [v.id, proposedAt ? proposedAt.toISOString() : null, clean(note, 300), now.toISOString(), OPEN]
     ));
   }
+  if (!rows.length) return { error: "gone" };
   await alertBroker(pool, { ...v, ...rows[0] }, now).catch((err) => console.error("Showing alert failed:", err.message));
   return { ok: true, viewing: { ...v, ...rows[0] } };
 }
 
 async function alertBroker(pool, v, now) {
   const { rows } = await pool.query(
-    "SELECT b.*, l.ref, l.name AS lead_name FROM brokers b JOIN leads l ON l.id = $2 WHERE " + Vis.leads("l") + " AND b.id = $1 AND b.is_active",
+    // The broker who holds the lead hears it (the booker only while the lead has nobody).
+    "SELECT b.*, l.ref, l.name AS lead_name FROM leads l JOIN brokers b ON b.agency_id = l.agency_id AND b.id = COALESCE(l.assigned_broker_id, $1) WHERE " + Vis.leads("l") + " AND l.id = $2 AND b.is_active",
     [v.broker_id, v.lead_id]
   );
   const b = rows[0];
@@ -263,19 +265,18 @@ function googleCalendarUrl(entry) {
   return `https://calendar.google.com/calendar/render?${q}`;
 }
 
-/** Upcoming open viewings for the signed-in broker. */
+/** Upcoming open viewings of the leads the broker holds (the booker only while the lead has nobody), plus their team's for a team lead. */
 async function listForBroker(pool, broker, { from, to }) {
-  const allLeads = Authz.isManager(broker) || await LeadScope.open(pool, broker);
   const { rows } = await pool.query(
     `SELECT v.id, v.starts_at, v.place, v.status, v.client_proposed_at, v.client_note, ld.ref, ld.name, l.code
        FROM viewings v JOIN leads ld ON ld.id = v.lead_id AND ld.agency_id = v.agency_id
        LEFT JOIN listings l ON l.id = v.listing_id AND l.agency_id = v.agency_id
        LEFT JOIN brokers assignee ON assignee.id = ld.assigned_broker_id AND assignee.agency_id = ld.agency_id
       WHERE ${Vis.units("l")} AND ${Vis.leads("ld")}
-        AND v.agency_id = $1 AND v.broker_id = $2 AND v.status = ANY($3) AND v.starts_at >= $4 AND v.starts_at < $5
-        AND ($6::boolean OR ld.assigned_broker_id = $2 OR ($7::boolean AND assignee.team_lead_id = $2))
+        AND v.agency_id = $1 AND v.status = ANY($3) AND v.starts_at >= $4 AND v.starts_at < $5
+        AND (ld.assigned_broker_id = $2 OR (ld.assigned_broker_id IS NULL AND v.broker_id = $2) OR ($6::boolean AND assignee.team_lead_id = $2))
       ORDER BY v.starts_at LIMIT 200`,
-    [broker.agency_id, broker.id, OPEN, from.toISOString(), to.toISOString(), allLeads, Authz.isTeamLead(broker)]
+    [broker.agency_id, broker.id, OPEN, from.toISOString(), to.toISOString(), Authz.isTeamLead(broker)]
   );
   return rows;
 }

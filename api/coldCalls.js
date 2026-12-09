@@ -137,6 +137,13 @@ function register(api, { pool }) {
     return res.json(out);
   });
 
+  api.post("/cold-calls/sheets/:id/archive", async (req, res) => {
+    const out = await ColdCalls.setSheetArchived(pool, req.session.broker, req.params.id, req.body?.archived !== false, req.body?.version ?? null);
+    if (out.conflict) return res.status(409).json({ error: "conflict", sheet: out.sheet });
+    if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
+    return res.json(out);
+  });
+
   api.post("/cold-calls/rows/:id/assign", async (req, res) => {
     const out = await ColdCalls.assignRow(pool, req.session.broker, req.params.id, req.body?.assigneeId ?? req.body?.assignee_id ?? null, req.body?.version);
     if (out.conflict) return res.status(409).json({ error: "conflict", row: out.row });

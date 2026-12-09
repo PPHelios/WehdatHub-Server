@@ -143,3 +143,17 @@ test("GET /config tells the app how many leads one distribute press moves", asyn
   expect(r.status).toBe(200);
   expect(r.body.distributeBatch).toBe(100);
 });
+
+test("a team lead distributes unassigned leads to themselves and their team, not to the whole agency", async () => {
+  await h.seedBroker("manager");
+  await h.pool.query("UPDATE brokers SET role = 'team_lead' WHERE id = $1", [h.BROKERS.colleague.id]);
+  await h.pool.query("UPDATE brokers SET team_lead_id = $1 WHERE id = $2", [h.BROKERS.colleague.id, h.BROKERS.broker.id]);
+  await h.pool.query("UPDATE agencies SET crm_settings = crm_settings || '{\"brokers_see_all_leads\": true}'::jsonb WHERE id = $1", [h.AGENCY_A]);
+  const refs = (await addLeads(2, "TL")).map((r) => Number(r.slice(2)));
+  await h.pool.query("UPDATE leads SET assigned_broker_id = NULL WHERE agency_id = $1 AND ref = ANY($2)", [h.AGENCY_A, refs]);
+  const out = await call("colleague", "post", "/leads/distribute-unassigned", {});
+  expect(out.status).toBe(200);
+  expect(out.body).toMatchObject({ assigned: 2 });
+  const owners = await h.pool.query("SELECT DISTINCT assigned_broker_id FROM leads WHERE agency_id = $1 AND ref = ANY($2)", [h.AGENCY_A, refs]);
+  for (const o of owners.rows) expect([h.BROKERS.colleague.id, h.BROKERS.broker.id]).toContain(o.assigned_broker_id);
+});

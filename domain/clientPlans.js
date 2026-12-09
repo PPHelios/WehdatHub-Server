@@ -46,7 +46,7 @@ function clientPlans(listing, lang = "ar") {
         maintenance: s.maintenance_pct ? s.total_maintenance : null,
         maintenance_pct: s.maintenance_pct
       },
-      fees: (p.extra_fees || []).filter((f) => f && f.label && Number(f.amount) > 0).slice(0, 4).map((f) => ({ label: String(f.label).slice(0, 60), amount: Math.round(Number(f.amount)) }))
+      fees: (p.extra_fees || []).filter((f) => f && f.label && Number(f.amount) > 0).slice(0, 4).map((f) => ({ label: String(f.label).slice(0, 60), amount: Math.round(Number(f.amount)), currency: CURRENCIES.includes(f.currency) ? f.currency : "EGP" }))
     };
   });
 }

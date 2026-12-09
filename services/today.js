@@ -106,7 +106,7 @@ async function coldCallCallbacksFor(pool, viewer, now) {
   const { callSlotSql } = require("./coldCalls");
   // Only callbacks with a number still worth dialling; show that number.
   const { rows } = await pool.query(
-    `SELECT * FROM (SELECT r.id, r.sheet_id, s.title AS sheet_title, r.name, r.callback_at, r.version,
+    `SELECT *, count(*) OVER ()::int AS total FROM (SELECT r.id, r.sheet_id, s.title AS sheet_title, r.name, r.callback_at, r.version,
             CASE ${callSlotSql("r")} WHEN 1 THEN r.phone_e164 WHEN 2 THEN r.phone2_e164 END AS phone_e164
        FROM cold_call_rows r
        JOIN cold_call_sheets s ON s.id = r.sheet_id AND s.agency_id = r.agency_id
@@ -117,7 +117,8 @@ async function coldCallCallbacksFor(pool, viewer, now) {
       LIMIT 20`,
     [viewer.agency_id, viewer.id, dayEnd.toISOString()]
   );
-  return rows.map((r) => ({
+  // total counts every due callback; the list itself is capped at 20.
+  return { total: rows[0]?.total || 0, items: rows.map((r) => ({
     id: r.id,
     sheetId: r.sheet_id,
     sheetTitle: r.sheet_title,
@@ -126,7 +127,7 @@ async function coldCallCallbacksFor(pool, viewer, now) {
     callbackAt: r.callback_at ? new Date(r.callback_at).toISOString() : null,
     overdue: Boolean(r.callback_at && new Date(r.callback_at) < now),
     version: r.version
-  }));
+  })) };
 }
 
 /** Resolve Home scope before loading any performance metrics. */
@@ -183,7 +184,7 @@ async function build(pool, viewer, now = new Date()) {
     opsCard(pool, viewer, now),
     approvalsCard(pool, viewer),
     dataEntry ? [] : Leases.list(pool, viewer, { soon: true, now }),
-    coldCallCallbacksFor(pool, viewer, now).catch(() => []),
+    coldCallCallbacksFor(pool, viewer, now).catch(() => ({ total: 0, items: [] })),
     dataEntry ? null : require("./dealMoney").monthlySummary(pool, viewer, now),
     Results.dueCallsFor(pool, viewer, now).catch(() => null),
     Results.campaignCards(pool, viewer, now).catch(() => null)
@@ -191,9 +192,9 @@ async function build(pool, viewer, now = new Date()) {
   const t = d.target;
   const com = d.commissions;
   return {
-    counts: { followUpsToday: d.calls.length + d.viewings.length, viewings: d.viewings.length, newLeads: d.uncontacted, coldCallCallbacks: coldCallCallbacks.length },
+    counts: { followUpsToday: d.calls.length + d.viewings.length, viewings: d.viewings.length, newLeads: d.uncontacted, coldCallCallbacks: coldCallCallbacks.total },
     tasks: tasks.slice(0, MAX_TASKS),
-    coldCallCallbacks,
+    coldCallCallbacks: coldCallCallbacks.items,
     // Counts and campaign names only: no client names or phones.
     coldCallDue,
     coldCallCampaigns,

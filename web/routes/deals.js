@@ -86,6 +86,8 @@ function dealMoneySection({ lang, endpoint, hidden, data, writable, manager }) {
               <label>${t("السبب", "Reason")} <input name="reason" value="${allocation.exception_reason || ""}" maxlength="300" required></label>`, t("احفظ الاستثناء", "Save exception"))}
           </details>`)}
         </details>
+        ${manager && !row.commission_id && !row.entry_count ? html`<details><summary>${t("المبلغ المتفق عليه غلط؟", "Agreed amount wrong?")}</summary>
+          ${form("void_balance", html`${balance}<label>${t("سبب الحذف", "Reason for removing")} <input name="reason" maxlength="300" required></label>`, t("امسح المبلغ المتفق عليه", "Remove this agreed amount"))}</details>` : ""}
         ${entries.length ? html`<details><summary>${t("تصحيح التحصيل أو الدفع", "Correct a receipt or payout")}</summary>
           ${entries.map((entry) => html`<details><summary>${entry.kind === "collection" ? t("تحصيل", "Receipt") : t("صرف", "Payout")} · <b dir="ltr">${moneyField(entry.amount_minor)}</b> · ${entry.on_date}</summary>
             ${form("void_entry", html`<input type="hidden" name="entryId" value="${entry.id}">
@@ -138,7 +140,7 @@ function moneyOverview(lang, summary, goal, ownTarget, defaults, { drill = false
   const l = (ar, en) => L(lang, ar, en);
   return html`<section class="card stack" id="money-overview">
     <h2>${l("فلوس الشهر ده", "Money this month")}</h2>
-    ${goal.deals || goal.target_deals || Number(goal.commission) || goal.target_commission ? html`<p>${l("الصفقات الموقعة", "Deals signed")} <b>${goal.deals}${goal.target_deals ? ` / ${goal.target_deals}` : ""}</b> ·
+    ${goal.deals || goal.target_deals || Number(goal.commission) || goal.target_commission ? html`<p>${l("الصفقات المحسوبة", "Deals counted")} <b>${goal.deals}${goal.target_deals ? ` / ${goal.target_deals}` : ""}</b> ·
        ${l("العمولة اللي اتجابت", "Commission brought")} <b dir="ltr">${goal.commission}${goal.target_commission ? ` / ${goal.target_commission}` : ""} EGP</b></p>` : ""}
     ${ownTarget ? html`<details><summary>${l("هدفي الشخصي", "My personal target")}</summary>
       <form method="post" action="/app/deals/money-target" class="row">
@@ -425,6 +427,14 @@ ${manager
         ? L(lang, "التحصيل ده اتحسب عليه صرف. صحّح الصرف الأول لو كان غلط.", "A payout depends on this receipt. Correct the payout first if it was recorded in error.")
         : result.error === "over_balance"
         ? L(lang, "المبلغ أكبر من الرصيد المتاح.", "The amount exceeds the available balance.")
+        : result.error === "state"
+        ? L(lang, "الصفقة أو الرصيد مش في الحالة اللي تسمح بالإجراء ده.", "The deal or balance is not in a state that allows this.")
+        : result.error === "use_developer_tracker"
+        ? L(lang, "عمولة المطور بتتسجل من تبويب المطورين، مش من هنا.", "Developer commission is recorded in the Developers tab, not here.")
+        : result.error === "conflict"
+        ? L(lang, "العملية دي اتسجلت قبل كده بقيم مختلفة. افتح الصفحة من جديد.", "This was already recorded with different values. Reload the page.")
+        : result.error === "not_found"
+        ? L(lang, "مش موجود.", "Not found.")
         : L(lang, "راجع المبلغ والتاريخ وحاول تاني.", "Check the amount and date, then try again.");
       const status = result.error === "conflict" ? 409 : 422;
       return deal ? dealPage(req, res, deal, { notice, status }) : moneyPage(req, res, finance, notice, status);

@@ -57,6 +57,7 @@ function linkRow(r, lang) {
   ${r.devices > 1 ? html`<p class="small" data-devices="${r.devices}">📱 ${L(lang, `اتفتح من ${r.devices} أجهزة: ممكن اتبعت تاني`, `opened from ${r.devices} devices: it may have been forwarded`)}</p>` : ""}
   ${r.note ? html`<p class="muted small">📝 ${r.note}</p>` : ""}
   <p class="small"><b>${L(lang, `اتفتح ${r.open_count} مرة`, `Opened ${r.open_count} time(s)`)}</b>${r.last_opened_at ? html` · ${L(lang, "آخر مرة اتفتح", "last")} <span dir="ltr">${when(r.last_opened_at, lang)}</span>` : ""}</p>
+  <p class="small"><form method="post" action="/app/links/${r.token_hash}/revoke" class="inline" data-confirm="${L(lang, "توقف الرابط ده؟ العميل مش هيقدر يفتحه تاني.", "Stop this link? The client will not be able to open it again.")}"><button type="submit" class="link" data-revoke-link>${L(lang, "وقّف الرابط", "Stop this link")}</button></form></p>
   ${r.open_count > 0 ? html`<details class="small" data-opens-detail hx-get="/app/links/${r.token_hash}/opens" hx-trigger="toggle once" hx-target="this" hx-swap="beforeend"><summary>${L(lang, "كل مرة اتفتح فيها", "Every open")}</summary></details>` : ""}
 </li>`;
 }
@@ -75,6 +76,13 @@ function register(web, { pool, page }) {
     const out = await OpenedLinks.opens(pool, req.session.broker, String(req.params.hash));
     if (!out) return res.status(404).send("");
     return res.type("html").send(String(opensList(out, langOf(req))));
+  });
+
+  // Stop a link sent to a client (same scope as the list; a link out of scope answers 404).
+  web.post("/links/:hash/revoke", async (req, res) => {
+    const out = await OpenedLinks.revoke(pool, req.session.broker, String(req.params.hash));
+    if (!out.ok) return res.status(404).send("");
+    return res.redirect(303, out.kind === "compare" ? "/app/compare" : "/app/links");
   });
 
   web.get("/links", async (req, res) => {

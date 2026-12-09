@@ -147,7 +147,9 @@ function rank({
     ].filter(Boolean);
   }
 
-  // team_lead and broker: personal/team operational order without duplicating waiting-over-1h and new-leads
+  // team_lead and broker: personal/team operational order without duplicating waiting-over-1h and new-leads.
+  // The number counts one scope (the viewer's leads, or the team members'), so the list a card opens must too.
+  const scoped = (extra) => (p) => (p && p.action && (p.action.kind === "queue" || p.action.kind === "leads_tab") && p.action.queue !== "unassigned" ? { ...p, action: { ...extra, ...p.action } } : p);
   const freshRemainder = Math.max(0, Number(newLeads || 0) - waitingCount);
   const firstContactRow = waitingCount > 0
     ? item("waiting-over-1h", URGENCY.HIGH, waitingCount, { kind: "queue", queue: "waiting-over-1h" })
@@ -162,7 +164,7 @@ function rank({
       freshRow,
       item("stuck-leads", URGENCY.MEDIUM, stuckLeads, { kind: "queue", queue: "stuck", team: "members" }),
       item("tomorrow-viewings", URGENCY.LOW, tomorrowViewings, { kind: "queue", queue: "viewings-tomorrow" })
-    ].filter(Boolean);
+    ].filter(Boolean).map(scoped({ team: "members" }));
   }
 
   // broker
@@ -176,7 +178,7 @@ function rank({
     item("shared-unassigned", URGENCY.MEDIUM, sharedUnassigned, { kind: "queue", queue: "unassigned" }),
     item("stuck-leads", URGENCY.MEDIUM, stuckLeads, { kind: "queue", queue: "stuck", mine: true }),
     item("tomorrow-viewings", URGENCY.LOW, tomorrowViewings, { kind: "queue", queue: "viewings-tomorrow" })
-  ].filter(Boolean);
+  ].filter(Boolean).map(scoped({ mine: true }));
 }
 
 module.exports = { URGENCY, roleGroup, buildPriorities, mineItems };

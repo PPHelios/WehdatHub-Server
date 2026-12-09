@@ -282,8 +282,15 @@ async function undo(pool, actor, id, { now = new Date() } = {}) {
   let restored = 0;
   let skipped = 0;
   if (u.action === "increase") {
+    const { rows: [inc] } = await pool.query("SELECT status, units, prices FROM price_increases WHERE id = $1 AND agency_id = $2", [d.increase_id, actor.agency_id]);
+    // Applied later by the hourly job: the prices it moved are on the increase row.
+    const prices = d.prices?.length ? d.prices : inc?.prices || [];
+    if (inc?.status === "applied" && Number(inc.units) > 0 && !prices.length) {
+      await pool.query("UPDATE catalogue_updates SET status = 'applied', undone_at = NULL WHERE id = $1", [u.id]);
+      return bad("cannot_undo");
+    }
     await pool.query("UPDATE price_increases SET status = 'cancelled' WHERE id = $1 AND agency_id = $2 AND status IN ('scheduled', 'applied')", [d.increase_id, actor.agency_id]);
-    const out = await restore(pool, actor, "price_value", d.prices || []);
+    const out = await restore(pool, actor, "price_value", prices);
     restored = out.restored;
     skipped = out.skipped;
   } else if (u.action === "plan") {
@@ -398,6 +405,8 @@ function errorText(out, lang = "ar") {
       return out.missing?.length ? L(lang, `مش لاقيين: ${out.missing.join("، ")}`, `Not found: ${out.missing.join(", ")}`) : L(lang, "اكتب كود الوحدة.", "Write the unit code.");
     case "invalid":
       return L(lang, "في رقم مش مظبوط (النسبة من -50 لـ 100، والسعر أكبر من صفر).", "A number is off (the % must be -50 to 100, the price above zero).");
+    case "cannot_undo":
+      return L(lang, "مينفعش التراجع: الزيادة اتطبقت قبل كده ومفيش أسعار قديمة محفوظة. عدّل الأسعار بإيدك.", "Can't undo: the increase was already applied and the old prices were not kept. Change the prices by hand.");
     case "too_late":
       return L(lang, "مينفعش التراجع: عدى أكتر من 24 ساعة أو اتلغى قبل كده.", "Can't undo: over 24 hours have passed or it was already undone.");
     case "not_found":

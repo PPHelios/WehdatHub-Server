@@ -111,7 +111,14 @@ function sortKeys(g) {
  * @param {{ sort?: string, page?: number, perPage?: number, q?: string, explicit?: object, lang?: string, developer?: string }} opts
  */
 async function search(pool, agencyId, filters = {}, { sort = "best", page = 1, perPage = 10, q = "", explicit = {}, lang = "ar", developer = null, unitsOnly = false } = {}) {
-  const f = mergeExplicit(filters, explicit);
+  let f = mergeExplicit(filters, explicit);
+  // Projects are priced in EGP: a budget asked in dollars or euros is converted with the agency's rate (no rate set: nothing fits).
+  const toEgp = f.currency && f.currency !== "EGP" ? (await require("./fx").loadRates(pool, agencyId))[f.currency] ?? null : 1;
+  if (toEgp !== 1) {
+    const money = ["price_min", "price_max", "max_down_payment", "max_installment"].filter((k) => f[k] != null);
+    if (money.length && toEgp === null) return { total_projects: 0, total_options: 0, page: 1, pages: 1, per_page: 10, sort: "best", projects: [] };
+    f = { ...f, ...Object.fromEntries(money.map((k) => [k, Math.round(f[k] * toEgp)])), currency: "EGP" };
+  }
   const order = SORTS.includes(sort) ? sort : "best";
   const per = Math.min(MAX_PER_PAGE, Math.max(1, Number(perPage) || 10));
   const places = placeVariants([...(f.locations || []), ...(f.places || []).map((p) => p.key), ...(f.place_terms || [])].map((p) => normalizeSearch(p)).filter(Boolean));

@@ -97,6 +97,16 @@ test("happy path: form -> Telegram link -> own contact -> approved trial agency,
   expect((await me.get(`/app/login/confirm?t=${url[1]}`)).status).toBe(200);
 });
 
+test("the Telegram step also sends a 6-digit code, so the app's code screen is not left waiting", async () => {
+  const { token } = await submit({ phone: "01055557777" });
+  await botStart(8811, token);
+  const out = await h.tg(8811, contact("+201055557777", 8811));
+  const code = (texts(out).match(/(?<!\d)(\d{6})(?!\d)/) || [])[1];
+  expect(code).toBeTruthy();
+  const [b] = await h.query("SELECT id, agency_id, phone_normalized FROM brokers WHERE phone_normalized = '201055557777'");
+  expect(await WebAuth.consumeLoginCode(h.pool, b, code)).toMatchObject({ id: b.id });
+});
+
 test("Team trial keeps its plan after hydration and offers four teammate seats", async () => {
   await Credits.refresh(h.pool);
   expect(Plans.PLANS.map((plan) => plan.id)).not.toContain("trial_team");

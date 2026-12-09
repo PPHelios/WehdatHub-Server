@@ -90,6 +90,12 @@ describe("plans, schedule and PDF", () => {
     const content = JSON.stringify(require("../../lib/schedulePdf").pages({ lang: "en", schedule, agency: {}, unit: { code: "BD-1", headline: "Test" }, today: "2026-12-08" }));
     expect(content).toContain("10,000,000 USD");
     expect(content).toContain("150,000 EGP");
+    const explicit = ClientPlans.schedule({
+      ...listing, details: { currency: "USD" }, payment_terms: {
+        plans: [{ ...PLANS.plans[0], extra_fees: [{ label: "Club", amount: 200, currency: "EUR" }] }]
+      }
+    }, 0, { lang: "en" });
+    expect(JSON.stringify(require("../../lib/schedulePdf").pages({ lang: "en", schedule: explicit, agency: {}, unit: { code: "BD-1" } }))).toContain("200 EUR");
   });
 });
 
@@ -132,6 +138,7 @@ describe("compare up to 3", () => {
     const path = new URL(url).pathname;
     expect(path).toMatch(/^\/agency-alpha\/compare\/[A-Za-z0-9_-]{16,}$/);
 
+    await h.query("UPDATE compare_links SET created_at = now() - interval '1 minute'"); // past the share-sheet preview window
     const page = await open(path);
     expect(page.status).toBe(200);
     expect(page.text).toMatch(/data-compare="BD-1,HP-2"/);

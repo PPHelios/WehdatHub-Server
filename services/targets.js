@@ -13,8 +13,7 @@ const MAX_DEALS = 1000;
 /** The Cairo month containing `now`: { start, end, days, dayOf }. */
 function monthOf(now = new Date()) {
   const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(now).split("-").map(Number);
-  const today = Stages.cairoDayAt(now, 0, 0);
-  const start = new Date(today.getTime() - (d - 1) * 24 * 3600 * 1000);
+  const start = Stages.cairoMonthStart(now); // a plain 24 h step is off by an hour across a DST change
   const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const end = new Date(start.getTime() + days * 24 * 3600 * 1000 + 3 * 3600 * 1000); // DST-safe: next month's Cairo midnight ± 1 h
   return { start, end: Stages.cairoDayAt(end, 0, 0), days, dayOf: d };

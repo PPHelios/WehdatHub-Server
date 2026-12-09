@@ -5,6 +5,7 @@
 
 const { html } = require("../html");
 
+const { DEFAULT_RATE } = require("../../domain/fx");
 const { L } = require("../../lib/copy");
 const back = (ret) => (ret ? html`<input type="hidden" name="return" value="${ret}">` : "");
 
@@ -13,9 +14,9 @@ function fxForm({ lang, rates = {}, bad = false, ret = null, id = null }) {
   return html`<form method="post" action="/app/usage/fx" class="card stack" data-fx-rates data-savebar data-savebar-text="${L(lang, "في تغييرات لسه ما اتحفظتش", "Unsaved changes")}" data-savebar-save="${L(lang, "حفظ", "Save")}" data-savebar-discard="${L(lang, "تراجع", "Discard")}" data-savebar-leave="${L(lang, "في تغييرات ما اتحفظتش. تسيب الصفحة وتضيعها؟", "You have unsaved changes. Leave and lose them?")}" data-savebar-name="${L(lang, "سعر العملات", "Currency rates")}"${id ? html` id="${id}"` : ""}>${back(ret)}
   <h2>${L(lang, "أسعار العملات", "Currency rates")}</h2>
   ${bad ? html`<p class="bad" role="alert">${L(lang, "راجع رمز العملة وسعرها بالجنيه.", "Check the currency code and its rate in EGP.")}</p>` : ""}
-  <p class="muted">${L(lang, "بالجنيه لكل وحدة. الوحدات والميزانيات بالدولار أو اليورو بتتحول بيه في البحث. لو فاضي، الوحدات دي مش هتتطابق مع الأسعار.", "In EGP per unit. Dollar and euro units and budgets convert at this rate in search. Blank means those units do not match prices.")}</p>
-  <label>${L(lang, "الدولار (ج.م لكل دولار)", "USD (EGP per dollar)")} <input name="USD" inputmode="decimal" dir="ltr" value="${rates.USD ?? ""}" size="8"></label>
-  <label>${L(lang, "اليورو (ج.م لكل يورو)", "EUR (EGP per euro)")} <input name="EUR" inputmode="decimal" dir="ltr" value="${rates.EUR ?? ""}" size="8"></label>
+  <p><strong>${L(lang, `السعر الافتراضي للدولار واليورو ${DEFAULT_RATE} جنيه لكل وحدة.`, `Default for USD and EUR: ${DEFAULT_RATE} EGP per unit.`)}</strong> ${L(lang, "تقدر تغير السعر هنا.", "You can change the rate here.")}</p>
+  <label>${L(lang, "الدولار (ج.م لكل دولار)", "USD (EGP per dollar)")} <input name="USD" inputmode="decimal" dir="ltr" placeholder="${DEFAULT_RATE}" value="${rates.USD ?? ""}" size="8"></label>
+  <label>${L(lang, "اليورو (ج.م لكل يورو)", "EUR (EGP per euro)")} <input name="EUR" inputmode="decimal" dir="ltr" placeholder="${DEFAULT_RATE}" value="${rates.EUR ?? ""}" size="8"></label>
   <details><summary>${L(lang, "اضبط سعر عملة تانية للعمولات", "Set another reference rate for commissions")}</summary>
     <label>${L(lang, "رمز العملة", "Currency code")} <input name="referenceCurrency" maxlength="3" placeholder="SAR" dir="ltr"></label>
     <label>${L(lang, "ج.م لكل وحدة", "EGP per unit")} <input name="referenceRate" inputmode="decimal" dir="ltr"></label>

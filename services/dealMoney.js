@@ -3,7 +3,7 @@
 const { isAgencyOwner, isDataEntry, isManager, isTeamLead } = require("../lib/authz");
 const { withTransaction } = require("../lib/db");
 const { isId } = require("../lib/dealScope");
-const { decimalAmount, estimateEgp, parseMinor, payoutOwed } = require("../domain/dealMoney");
+const { decimalAmount, estimateEgp, latinDigits, parseMinor, payoutOwed } = require("../domain/dealMoney");
 const { monthOf } = require("./targets");
 const { toCairoLocal } = require("../domain/leadStages");
 
@@ -307,7 +307,8 @@ async function listBalances(db, actor, dealId) {
             COALESCE(c.due_on, b.due_on)::text AS due_on, COALESCE(c.remind_on, b.remind_on)::text AS remind_on,
             COALESCE(${DEVELOPER_COLLECTED}, collected)::text AS collected_minor,
             (recorded - collected)::text AS with_brokers_minor,
-            (b.agreed_minor - COALESCE(${DEVELOPER_COLLECTED}, collected))::text AS outstanding_minor
+            (b.agreed_minor - COALESCE(${DEVELOPER_COLLECTED}, collected))::text AS outstanding_minor,
+            (SELECT count(*)::int FROM deal_money_entries x WHERE x.balance_id = b.id AND x.agency_id = b.agency_id) AS entry_count
        FROM deal_money_balances b
        LEFT JOIN commissions c ON c.id = b.commission_id AND c.agency_id = b.agency_id
        CROSS JOIN LATERAL (
@@ -498,6 +499,8 @@ async function setDueDate(pool, actor, dealId, { balanceId, dueOn } = {}) {
 }
 
 function command(pool, actor, dealId, input) {
+  // Dates typed with Arabic digits read the same as 0-9.
+  for (const key of ["onDate", "receivedOn", "dueOn", "scheduledOn"]) if (typeof input[key] === "string") input = { ...input, [key]: latinDigits(input[key]).trim() };
   switch (input.action) {
     case "add_balance": return addBalance(pool, actor, dealId, input);
     case "link_developer": return addBalance(pool, actor, dealId, { payer: "developer", currency: "EGP", linkDeveloper: true });
@@ -509,8 +512,32 @@ function command(pool, actor, dealId, input) {
     case "schedule_payout": return schedulePayout(pool, actor, dealId, input);
     case "override_rate": return overrideRate(pool, actor, dealId, input);
     case "void_entry": return voidEntry(pool, actor, dealId, input);
+    case "void_balance": return voidBalance(pool, actor, dealId, input);
     default: return { error: "invalid", field: "action" };
   }
+}
+
+/** A manager removes an agreed amount typed by mistake. Only while it has no entries at all (collected, paid or voided), so no money history is lost. */
+async function voidBalance(pool, actor, dealId, { balanceId, reason }) {
+  if (!isManager(actor)) return { error: "forbidden" };
+  const explanation = String(reason ?? "").trim();
+  if (!isId(dealId) || !isId(balanceId) || !explanation || explanation.length > 300) return { error: "invalid" };
+  return withTransaction(pool, async (db) => {
+    const deal = await lockDeal(db, actor, dealId);
+    if (!deal) return { error: "not_found" };
+    const { rows: [balance] } = await db.query(
+      "SELECT id, payer, currency, agreed_minor::text FROM deal_money_balances WHERE id = $1 AND agency_id = $2 AND deal_id = $3 FOR UPDATE",
+      [balanceId, actor.agency_id, dealId]
+    );
+    if (!balance) return { error: "not_found" };
+    const { rows: [used] } = await db.query("SELECT 1 FROM deal_money_entries WHERE balance_id = $1 AND agency_id = $2 LIMIT 1", [balanceId, actor.agency_id]);
+    if (used) return { error: "state" };
+    await db.query("DELETE FROM deal_money_allocations WHERE balance_id = $1 AND agency_id = $2", [balanceId, actor.agency_id]);
+    await db.query("DELETE FROM deal_money_balances WHERE id = $1 AND agency_id = $2", [balanceId, actor.agency_id]);
+    // The audit log keeps what was removed and why (amounts only, no client details).
+    await require("./audit").recordStrict(db, { agencyId: actor.agency_id, brokerId: actor.id, action: "deal_money_balance_void", severity: "info", targetType: "deal", targetId: dealId, payload: { payer: balance.payer, currency: balance.currency, agreed_minor: balance.agreed_minor, reason: explanation } });
+    return { ok: true };
+  });
 }
 
 async function voidEntry(pool, actor, dealId, { entryId, reason }) {

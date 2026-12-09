@@ -9,7 +9,7 @@ Secrets are set in Coolify (`wehdathub-app` → Environment Variables); `render.
 | Variable | Required | Default | What it is |
 | :--- | :--- | :--- | :--- |
 | `NODE_ENV` | yes | — | `production` on Render (set by the blueprint). |
-| `DATABASE_URL` | yes | — | Supabase Postgres connection string (the pooler URL works). |
+| `DATABASE_URL` | yes | — | Postgres connection string of `wehdathub-db` on OCI (Coolify, section 2a; internal address, no public port). Copy it from `wehdathub-app` → environment variables in Coolify. Never paste it in chat or commit it. |
 | `PUBLIC_BASE_URL` | yes* | `RENDER_EXTERNAL_URL` | Every link the app sends (sign-in links, "refine and see all", client share links, OG tags) is built from it. Must be `https://`. *While unset, Render's own `RENDER_EXTERNAL_URL` (`https://<service>.onrender.com`) is used. Live today: `https://wehdathub.onrender.com` (Render service `wehdathub`, `srv-dbf6v7l9fdbs739215mg`, since 2026-10-25; the old `whatsapp-broker-bot` service is suspended and must stay so, or its boot pulls the Telegram webhook back). Set it to the custom domain once one points at Render: every new link moves; links already sent keep their old host. |
 | `TELEGRAM_BOT_TOKEN` | for Telegram | — | The bot's token from @BotFather. Set it yourself in Coolify; never paste it in chat. Without it the Telegram bot is off. |
 | `TELEGRAM_WEBHOOK_SECRET` | with the token | — | A random string (`node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`) given to `setWebhook`; Telegram echoes it in `X-Telegram-Bot-Api-Secret-Token` and every other request is refused. The server registers the webhook with it on every start (`lib/tgSetup.js`), so changing it only needs a redeploy. |
@@ -60,6 +60,7 @@ Secrets are set in Coolify (`wehdathub-app` → Environment Variables); `render.
 | `TELEGRAM_BOT_TOKEN` | no | — | The Telegram bot's token (@BotFather). Error alerts and bug reports are sent to the owner through it. Keep it only in Coolify. |
 | `ALERT_TELEGRAM_CHAT_ID` | no | — | The owner's Telegram chat id: where error alerts and bug reports go. Unset = no alerts (errors are still stored in `error_events`). See §6b for how to find it. |
 | `BANK_WEBHOOK_SECRET` | for SMS verification | — | Dedicated secret for the trusted bank SMS relay. Send it in `X-Bank-Webhook-Secret` to `POST /api/v1/webhooks/bank-sms`. Enable Bank SMS verification in the platform owner Payments section. Exact incoming deposits confirm even if the owner’s Telegram alert fails. Unmatched messages need Telegram delivery for manual review and return 503 when delivery fails. Enable Manual Telegram approval separately and use a linked platform-owner Telegram account for the buttons. |
+| `BANK_SMS_SENDERS` | for SMS auto-confirm | — | Comma-separated sender ids of the bank or InstaPay alert SMS (for example `CIB,InstaPay`; case and spaces ignored). Only a message whose `sender` is listed can confirm a payment by itself; any other sender is forwarded to the owner for manual review. Empty means every bank SMS goes to review. |
 | `ALERT_EVERY_MIN` | no | `60` | At most one alert per distinct error (fingerprint) in this many minutes. Bug reports always alert. |
 | `STORAGE_CLEANUP_DELETE` | no | off | The weekly storage check only reports unused photo files (the owner gets a system alert). Set to `true` to let it delete them (files older than a week, 200 per run). |
 | `SCHEDULER_TICK_MS` | no | `60000` | How often each instance looks for due jobs (at least 5000). Each job still runs on one instance at a time. |
@@ -81,7 +82,7 @@ Secrets are set in Coolify (`wehdathub-app` → Environment Variables); `render.
 | `SEARCH_AI_FIRST_MIN_CONFIDENCE` | no | `3` | With AI-first on, the AI read is skipped when the quick reader already understood this many of: place, property type, budget (0-3). `4` never skips. Parsed AI reads are also cached 10 min per agency/role/query; counts (local/ai/cache) are logged every 100 parses. |
 | `SEARCH_AI_FIRST_DAILY_MAX` | no | `2000` | Most AI-first reads per day across all agencies; past it, searches use the quick reader first until the next day. |
 | `SEARCH_SHADOW_DAILY_MAX` | no | `300` | Most quiet AI reads per day (the POC budget). |
-| `SUPPORT_TELEGRAM` | no | off | The owner's Telegram username. When set, every signed-in page footer shows "Talk to a person" linking to `t.me/<username>`. |
+| `SUPPORT_TELEGRAM` | no | off | The owner's Telegram username. When set, every signed-in page footer shows "Talk to a person" linking to `t.me/<username>`. 5-32 letters, digits or `_` (a leading `@` is dropped); anything else stops the server at start with a clear message. |
 | `OWNER_BROKER_IDS` | no | empty | Broker ids (comma-separated UUIDs) of the product owner. Only they see the app tracking dashboard at `/app/owner` (weekly active agencies and brokers, units/leads/deals, AI cost per agency, errors). Everyone else gets a 404 there. |
 
 ## 2. Render

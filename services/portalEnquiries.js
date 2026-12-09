@@ -24,7 +24,7 @@ async function unitFor(db, agencyId, listingNo) {
 
 /**
  * Keeps a forwarded enquiry. Managers and the owner are told (one alert each, unless the owner switched them off).
- * A second enquiry with the same portal, listing and name within a day is "repeat" and is not kept twice.
+ * A second enquiry with the same portal, listing and (known) name within a day is "repeat" and is not kept twice.
  */
 async function capture(pool, actor, text, { now = new Date() } = {}) {
   if (!Authz.isManager(actor)) return { outcome: "forbidden" };
@@ -33,7 +33,7 @@ async function capture(pool, actor, text, { now = new Date() } = {}) {
   const since = new Date(now.getTime() - DUP_HOURS * 3600 * 1000);
   const dup = await pool.query(
     `SELECT id FROM portal_enquiries WHERE agency_id = $1 AND portal = $2 AND listing_no IS NOT DISTINCT FROM $3
-       AND client_name IS NOT DISTINCT FROM $4 AND created_at > $5 LIMIT 1`,
+       AND $4::text IS NOT NULL AND client_name = $4 AND created_at > $5 LIMIT 1`,
     [actor.agency_id, parsed.portal, parsed.listingNo, parsed.name, since.toISOString()]
   );
   if (dup.rows[0]) return { outcome: "repeat", id: dup.rows[0].id };

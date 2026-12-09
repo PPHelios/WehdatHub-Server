@@ -50,7 +50,7 @@ function callNextCard(next, lang) {
 </section>`;
 }
 
-function sheetsPage({ sheets, canUpload, canManageList = false, next = null, lang }) {
+function sheetsPage({ sheets, canUpload, canManageList = false, next = null, lang, status = "active", offset = 0 }) {
   return html`<div class="row between">
   <h1>📞 ${L(lang, "قوائم المكالمات", "Cold calls")}</h1>
   <div class="row">
@@ -59,11 +59,12 @@ function sheetsPage({ sheets, canUpload, canManageList = false, next = null, lan
   </div>
 </div>
 ${callNextCard(next, lang)}
+<ul class="chipbar"><li><a href="/app/cold-calls"${status === "active" ? html` aria-current="page"` : ""}>${L(lang, "الشغالة", "Active")}</a></li><li><a href="/app/cold-calls?status=archived"${status === "archived" ? html` aria-current="page"` : ""}>${L(lang, "المؤرشفة", "Archived")}</a></li></ul>
 ${sheets.length
   ? html`<div class="stack">${sheets.map((s) => html`<a class="card task" href="/app/cold-calls/${s.id}" data-cc-sheet-item="${s.id}">
     <div class="row between"><strong>${s.title}</strong><span class="chip">${s.source_label}</span></div>
     <p class="muted small">${L(lang, "صفوف متاحة", "Rows")}: ${s.visible_rows} · ${L(lang, "جديد", "Unworked")}: ${s.unworked_count} · ${L(lang, "اتحوّل", "Converted")}: ${s.converted_count}${s.need_unit_count ? ` · ${statusLabel("need_unit", lang)}: ${s.need_unit_count}` : ""}${s.unit_collected_count ? ` · ${statusLabel("unit_collected", lang)}: ${s.unit_collected_count}` : ""}</p>
-  </a>`)}</div>`
+  </a>`)}</div>${sheets.length >= 30 ? html`<p><a class="btn secondary" href="/app/cold-calls?status=${status}&offset=${offset + 30}">${L(lang, "أقدم", "Older")}</a></p>` : ""}`
   : emptyState({ lang, text: L(lang, "مفيش قوائم مكالمات لسه.", "No cold call sheets yet."), action: canUpload ? html`<a class="btn" href="/app/cold-calls/import">📥 ${L(lang, "ارفع أول شيت", "Upload first sheet")}</a>` : "" })}`;
 }
 
@@ -96,7 +97,11 @@ const FIELD_LABELS = {
   name: ["الاسم", "Name"],
   area_or_compound: ["المنطقة / الكمبوند", "Area / compound"],
   notes: ["ملاحظات", "Notes"],
-  assigned: ["المسؤول", "Assigned to"]
+  assigned: ["المسؤول", "Assigned to"],
+  property_type: ["نوع الوحدة", "Property type"],
+  area_value: ["المساحة", "Area"],
+  bedrooms: ["الغرف", "Bedrooms"],
+  price_value: ["السعر", "Price"]
 };
 
 function planPage({ imp, lang, csrf }) {
@@ -111,7 +116,7 @@ function planPage({ imp, lang, csrf }) {
 ${infos.length ? html`<details class="card stack" data-read-card><summary>🔎 ${L(lang, "إزاي قرينا الأعمدة", "How columns were read")}</summary>
   ${infos.map((t) => html`<form method="post" action="/app/cold-calls/import/${imp.id}/mapping" class="stack"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="tab" value="${t.name}">
     <h3>${t.name || "—"}</h3>
-    ${(t.cols || []).map((col) => html`<label>${colName(col)}<select name="map_${col.c}"><option value=""${col.k ? "" : raw(" selected")}>${L(lang, "— سيبه —", "— leave out —")}</option>${ColdCallImport.KEYS.map((k) => html`<option value="${k}"${col.k === k ? raw(" selected") : ""}>${fieldName(k)}</option>`)}</select></label>`)}
+    ${(t.cols || []).map((col) => html`<label>${colName(col)}<select name="map_${col.c}"><option value=""${col.k ? "" : raw(" selected")}>${L(lang, "— سيبه —", "— leave out —")}</option>${[...ColdCallImport.KEYS, ...ColdCallImport.UNIT_KEYS].map((k) => html`<option value="${k}"${col.k === k ? raw(" selected") : ""}>${fieldName(k)}</option>`)}</select></label>`)}
     <button type="submit" class="secondary">${L(lang, "حدّث القراءة", "Apply column mapping")}</button>
   </form>`)}
 </details>` : ""}
@@ -188,9 +193,10 @@ function sheetPage({ sheet, rows, counts, runs = null, queue = null, next = null
     <button type="submit" class="secondary small">↩️ ${L(lang, "تراجع", "Undo")}</button>
   </form>` : ""}
   <p class="card notice warn" data-cc-notice${requestWarning ? "" : raw(" hidden")} role="status">${requestWarning ? L(lang, "الليد اتحفظ، لكن الطلب متحفظش.", "Lead saved, but the client request could not be saved.") : ""}</p>
+  ${sheet.canManage ? html`<form method="post" action="/app/cold-calls/${sheet.id}/archive" class="row"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${sheet.version}"><input type="hidden" name="archived" value="${sheet.status === "archived" ? "0" : "1"}"><button type="submit" class="secondary small">${sheet.status === "archived" ? L(lang, "رجّع الشيت", "Restore sheet") : L(lang, "أرشف الشيت", "Archive sheet")}</button></form>` : ""}
   ${sheet.canManage ? html`<form method="post" action="/app/cold-calls/${sheet.id}/assign" class="card row" data-cc-ajax>
     <input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${sheet.version}">
-    <label class="grow">${L(lang, "توزيع الشيت على", "Assign sheet to")}<select name="assignee_id"><option value="">${L(lang, "بدون توزيع", "Unassigned")}</option>${brokers.map((b) => html`<option value="${b.id}">${b.name}</option>`)}</select></label>
+    <label class="grow">${L(lang, "توزيع الشيت على", "Assign sheet to")}<select name="assignee_id" required><option value="">${L(lang, "اختار بروكر", "Choose a broker")}</option>${brokers.map((b) => html`<option value="${b.id}">${b.name}</option>`)}</select></label>
     <button type="submit" class="secondary">${L(lang, "وزّع", "Assign")}</button>
   </form>` : ""}
   <ul class="chipbar">${tabs.map((t) => html`<li><a href="/app/cold-calls/${sheet.id}${t === "all" ? "" : `?status=${t}`}"${(status || "all") === t ? html` aria-current="page"` : ""}>${t === "all" ? L(lang, "الكل", "All") : statusLabel(t, lang)}${t !== "all" && counts[t] ? ` (${counts[t]})` : ""}</a></li>`)}</ul>
@@ -349,6 +355,7 @@ ${total ? html`<section class="card stack"><h2>${L(lang, "النتايج", "Outc
 </section>` : html`<p class="muted">${L(lang, "لسه مفيش مكالمات.", "No calls yet.")}</p>`}
 ${drill ? html`<section class="card stack" data-cc-drill="${drill.kind}"><div class="row between"><h2>${L(lang, ...OUTCOME_LABELS[drill.kind])}</h2><a href="${q({})}">✕</a></div>
   <p class="muted small">${drill.callers.map((c) => `${c.name}: ${c.count}`).join(" · ")}</p>
+  ${drill.more ? html`<p class="muted small">${L(lang, `أول ${drill.rows.length} من ${drill.total}`, `First ${drill.rows.length} of ${drill.total}`)}</p>` : ""}
   <ul class="stack">${drill.rows.map((r) => html`<li class="row between"><span>${r.name || L(lang, "بدون اسم", "No name")}${r.phone_e164 ? html` · ${phoneLtr(Phone.displayPhone(r.phone_e164))}` : ""}</span><span class="muted small">${r.logged_by || "—"} · ${when(r.occurred_at)}${r.assignee_name && r.assignee_name !== r.logged_by ? ` · ${L(lang, "متسلم لـ", "now with")} ${r.assignee_name}` : ""}</span></li>`)}</ul>
 </section>` : ""}
 ${out.callers.length ? html`<section class="card stack"><h2>${L(lang, "مين اتصل", "Who called")}</h2>

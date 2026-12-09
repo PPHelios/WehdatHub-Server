@@ -40,7 +40,8 @@ function register(api, { pool }) {
     const channel = voicePaid || body.channel === "voice" ? "voice" : "text";
     const homeContext = body.homeContext && typeof body.homeContext === "object" ? body.homeContext : null;
     const requestHash = HelperActions.hashRequest({ q, mode, channel, previousContext, homeContext });
-    const billingActive = !ViewGuard.active();
+    let billingActive = !ViewGuard.active();
+    let noAi = false;
     let selection = null;
 
     if (billingActive) {
@@ -56,14 +57,16 @@ function register(api, { pool }) {
         });
       } catch (err) {
         if (err.code === "PLAN_QUOTA_EXCEEDED" || err.code === "PLAN_EXPIRED") {
-          return res.status(402).json({ error: "insufficient_credits", kind: err.kind || err.phase || "credits", actionId, correlationId });
-        }
-        if (err.code === "ACTION_ID_MISMATCH") return res.status(422).json({ error: "action_id_mismatch", actionId, correlationId });
-        if (err.code === "REPLAY_FORBIDDEN") return res.status(403).json({ error: "replay_forbidden", actionId, correlationId });
-        if (err.code === "ACTION_EXPIRED") return res.status(408).json({ error: "action_expired", actionId, correlationId });
-        if (err.code === "ACTION_RELEASED") return res.status(408).json({ error: "action_released", actionId, correlationId });
-        if (err.code === "INVALID_SELECTION") return res.status(422).json({ error: "invalid_selection", actionId, correlationId });
-        throw err;
+          // No credits (or read-only): the fixed answers (units, CRM numbers) still work. Nothing is reserved, charged or saved, and no AI runs.
+          billingActive = false;
+          noAi = true;
+          gate = { status: "free" };
+        } else if (err.code === "ACTION_ID_MISMATCH") return res.status(422).json({ error: "action_id_mismatch", actionId, correlationId });
+        else if (err.code === "REPLAY_FORBIDDEN") return res.status(403).json({ error: "replay_forbidden", actionId, correlationId });
+        else if (err.code === "ACTION_EXPIRED") return res.status(408).json({ error: "action_expired", actionId, correlationId });
+        else if (err.code === "ACTION_RELEASED") return res.status(408).json({ error: "action_released", actionId, correlationId });
+        else if (err.code === "INVALID_SELECTION") return res.status(422).json({ error: "invalid_selection", actionId, correlationId });
+        else throw err;
       }
       if (gate.status === "replay") {
         return res.json({ ...gate.response, actionId, correlationId, replay: true });
@@ -85,6 +88,7 @@ function register(api, { pool }) {
         selection,
         voicePaid,
         freeAi: true,
+        noAi,
         actionId
       });
     } catch (err) {
@@ -98,7 +102,7 @@ function register(api, { pool }) {
     }
 
     const { confirmPayload, ...answer } = out;
-    const payload = { ...answer, actionId, correlationId };
+    const payload = { ...answer, actionId, correlationId, ...(noAi ? { aiBlocked: "credits" } : {}) };
     if (billingActive) {
       const cap = await HelperActions.capture(pool, broker, {
         actionId,

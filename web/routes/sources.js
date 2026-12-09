@@ -32,7 +32,7 @@ const OUTCOMES = {
 /** L7: the agency's automatic sources (Facebook lead ads) and their newest requests (no phones). */
 function intakeSection(intakes, log, lang) {
   if (!intakes.length) return "";
-  const at = (d) => (d ? new Date(d).toISOString().slice(0, 16).replace("T", " ") : "—");
+  const at = (d) => (d ? Stages.toCairoLocal(d).replace("T", " ") : "—");
   return html`<section class="card" id="intake">
   <h2>📨 ${L(lang, "مصادر أوتوماتيك", "Automatic sources")}</h2>
   <div class="scroll"><table>
@@ -79,7 +79,7 @@ ${down.map((i) => html`<p class="card notice bad" role="alert" data-intake-banne
   <label>${L(lang, "مصدر تاني (اسم حملة مثلاً)", "Another source (a campaign name, say)")} <input name="new_source" maxlength="60"></label>
   <label>${L(lang, "مصروفه", "Its spend")} <input name="new_amount" inputmode="numeric" dir="ltr"></label>
   <button type="submit">${L(lang, "حفظ المصروف", "Save spend")}</button>
-  <p class="muted">${L(lang, "الليدز: اللي اتسجلوا في الشهر الحالي. الصفقات: اللي اتقفلت في الشهر الحالي مع ليد من المصدر ده (غير الملغية). اسم المصدر لازم يطابق اللي على الليد (ليدز ملف Meta بياخدوا فيسبوك أو إنستجرام، واسم الحملة بيتكتب في الملاحظات).", "Leads: added this month. Deals: closed this month with a lead from that source (not cancelled). The source name must match the lead's (leads from a Meta file get Facebook or Instagram; the campaign goes to their notes).")}</p>
+  <p class="muted">${L(lang, "الليدز: اللي اتسجلوا في الشهر المعروض. الصفقات: اللي اتحسبت في الشهر المعروض (المشروعات لما تتوقّع، والريسيل والإيجار لما تتحصّل كلها) مع ليد من المصدر ده. اسم المصدر لازم يطابق اللي على الليد (ليدز ملف Meta بياخدوا فيسبوك أو إنستجرام، واسم الحملة بيتكتب في الملاحظات).", "Leads: added in the month shown. Deals: counted in the month shown (new-project deals when signed, resale and rent when fully collected) with a lead from that source. The source name must match the lead's (leads from a Meta file get Facebook or Instagram; the campaign goes to their notes).")}</p>
 </form>
 ${intakeSection(intakes, log, lang)}`;
 }

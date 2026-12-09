@@ -21,3 +21,9 @@ test("converts original balances with workspace reference rates and flags missin
     appliedRates: { USD: "50", JPY: "0.305" }
   });
 });
+
+test("USD and EUR estimates use the workspace default when no override is set", () => {
+  expect(estimateEgp({ USD: "100", EUR: "200" }, { USD: null })).toEqual({
+    totalMinor: "16500", missing: [], appliedRates: { USD: "55", EUR: "55" }
+  });
+});

@@ -144,9 +144,9 @@ function todayPage({ broker, agency, welcome, day, now, en, csrf }) {
   ${searchBar({ lang: en ? "en" : "ar", label: en ? "Search" : "بحث", placeholder: en ? "Search: 3-bed flat in New Cairo under 5M" : "دوّر: شقة 3 غرف في التجمع تحت 5 مليون" })}
 </section>
 <div class="counts">
-  ${count(d.counts.followUpsToday, en ? "Follow-ups today" : "متابعات النهارده", "/app/leads?tab=due_today", "calendar")}
-  ${count(d.counts.viewings, en ? "Showings" : "معاينات", "/app/leads?tab=viewing", "pin")}
-  ${count(d.counts.newLeads, en ? "New leads" : "ليدز جديدة", "/app/leads?tab=new", "leads", d.counts.newLeads ? "hot" : "")}
+  ${count(d.counts.followUpsToday, en ? "Follow-ups today" : "متابعات النهارده", "/app/leads?tab=due_today&mine=1&anyKind=1", "calendar")}
+  ${count(d.counts.viewings, en ? "Showings" : "معاينات", "/app/leads?tab=due_today&mine=1&fu=viewing", "pin")}
+  ${count(d.counts.newLeads, en ? "New leads" : "ليدز جديدة", "/app/leads?queue=uncontacted&mine=1", "leads", d.counts.newLeads ? "hot" : "")}
 </div>
 ${welcome ? welcomeCard(welcome, en) : ""}
 <div class="today-workspace">
@@ -162,7 +162,9 @@ ${welcome ? welcomeCard(welcome, en) : ""}
     </div>
   </article>`
       )
-    : html`<p class="card muted empty">${en ? "Nothing waiting. Add a unit or a lead with the + button." : "مفيش حاجة مستنياك. ضيف وحدة أو ليد من زرار +."}</p>`}
+    : !day
+      ? html`<div class="card empty" role="alert" data-today-error><p>${en ? "Could not load your day. Try again." : "معرفناش نحمّل يومك. جرّب تاني."}</p><button type="button" class="secondary" data-retry>🔄 ${en ? "Try again" : "جرّب تاني"}</button></div>`
+      : html`<p class="card muted empty">${en ? "Nothing waiting. Add a unit or a lead with the + button." : "مفيش حاجة مستنياك. ضيف وحدة أو ليد من زرار +."}</p>`}
   ${total > shown.length ? html`<a class="btn secondary" href="/app/leads?tab=overdue">${en ? `${total - shown.length} more` : `${total - shown.length} كمان`}</a>` : ""}
 </section>
 <div class="today-overview">
@@ -178,7 +180,7 @@ ${(d.coldCallCallbacks || []).length
   : ""}
 ${(d.leases || []).length
   ? html`<section class="stack" data-today-leases><div class="row between"><h2>🔑 ${en ? "Leases ending soon" : "عقود قربت تخلص"}</h2><a href="/app/leases">${en ? "All" : "الكل"}</a></div>
-  ${(d.leases || []).slice(0, 5).map((z) => html`<a class="card task" href="/app/units/${encodeURIComponent(z.code)}#lease" data-lease-soon="${z.code}"><div class="row between"><span><b>${z.code}</b> <span class="muted">${z.tenant_name || ""}</span></span><span class="chip ${z.daysLeft <= 60 ? "late" : "new"}">${en ? `${z.daysLeft} days` : `${z.daysLeft} يوم`}</span></div></a>`)}</section>`
+  ${(d.leases || []).slice(0, 5).map((z) => html`<a class="card task" href="/app/units/${encodeURIComponent(z.code)}#lease" data-lease-soon="${z.code}"><div class="row between"><span><b>${z.code}</b> <span class="muted">${z.tenant || ""}</span></span><span class="chip ${z.daysLeft <= 60 ? "late" : "new"}">${en ? `${z.daysLeft} days` : `${z.daysLeft} يوم`}</span></div></a>`)}</section>`
   : ""}
 </div>
 </div>

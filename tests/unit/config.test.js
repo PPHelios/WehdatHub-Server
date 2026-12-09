@@ -74,3 +74,10 @@ test("app push: a bad FIREBASE_SERVICE_ACCOUNT is flagged, and an escaped privat
   const sa = loadConfig({ FIREBASE_SERVICE_ACCOUNT: JSON.stringify({ project_id: "p", client_email: "e@x", private_key: "-----A\\nB-----" }) }).appPush;
   expect(sa).toEqual({ serviceAccount: { projectId: "p", clientEmail: "e@x", privateKey: "-----A\nB-----" }, unreadable: false });
 });
+
+test("SUPPORT_TELEGRAM: a valid name works (leading @ dropped); an invalid one stops startup", () => {
+  expect(loadConfig({ SUPPORT_TELEGRAM: "@wehdat_support" }).support.telegram).toBe("wehdat_support");
+  expect(loadConfig({}).support.telegram).toBe("");
+  expect(() => loadConfig({ SUPPORT_TELEGRAM: "wehdat.support" })).toThrow(/SUPPORT_TELEGRAM/);
+  expect(() => loadConfig({ SUPPORT_TELEGRAM: "ab" })).toThrow(/SUPPORT_TELEGRAM/);
+});

@@ -8,10 +8,23 @@ function currencyDigits(currency) {
   return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
 }
 
+/** Arabic-Indic and Persian digits to 0-9, and the Arabic decimal and thousands marks to . and a plain comma. */
+const latinDigits = (value) => String(value ?? "")
+  .replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x0660)
+  .replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 0x06F0)
+  .replace(/٫/g, ".").replace(/[٬،]/g, ",");
+
+/** "1,000" and "1 000" are thousands; a lone comma with 1-2 digits after it ("12,5") is a decimal point. */
+function cleanAmount(amount) {
+  const text = latinDigits(amount).trim().replace(/\s+/g, "");
+  if (/^\d+,\d{1,2}$/.test(text)) return text.replace(",", ".");
+  return /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(text) ? text.replace(/,/g, "") : text;
+}
+
 /** The DB and API exchange decimal strings so large amounts retain every minor unit. */
 function parseMinor(amount, currency) {
   const digits = currencyDigits(currency);
-  const match = /^(\d{1,19})(?:\.(\d{1,3}))?$/.exec(String(amount ?? "").trim());
+  const match = /^(\d{1,19})(?:\.(\d{1,3}))?$/.exec(cleanAmount(amount));
   if (digits === null || !match || (match[2]?.length || 0) > digits) return null;
   const units = BigInt(match[1] + (match[2] || "").padEnd(digits, "0"));
   return units <= maxBigint ? units : null;
@@ -30,6 +43,8 @@ function decimalAmount(minor, currency) {
 }
 
 /** EGP minor-unit estimate, rounded once per currency aggregate. Rates are EGP per unit. */
+const { CURRENCIES, DEFAULT_RATE } = require("./fx");
+
 function estimateEgp(balances, rates) {
   let totalMinor = 0n;
   const missing = [];
@@ -39,7 +54,7 @@ function estimateEgp(balances, rates) {
       totalMinor += BigInt(minor);
       continue;
     }
-    const rate = String(rates?.[currency] ?? "");
+    const rate = String(rates?.[currency] ?? (CURRENCIES.includes(currency) ? DEFAULT_RATE : ""));
     const digits = currencyDigits(currency);
     const match = /^(\d{1,12})(?:\.(\d{1,12}))?$/.exec(rate);
     const fraction = match?.[2] || "";
@@ -58,4 +73,4 @@ function estimateEgp(balances, rates) {
   return { totalMinor: totalMinor.toString(), missing, appliedRates };
 }
 
-module.exports = { currencyDigits, decimalAmount, parseMinor, payoutOwed, estimateEgp };
+module.exports = { latinDigits, currencyDigits, decimalAmount, parseMinor, payoutOwed, estimateEgp };

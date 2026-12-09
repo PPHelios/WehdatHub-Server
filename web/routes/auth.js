@@ -76,14 +76,14 @@ function codeForm({ pre, next, phone, message = null, lang = "ar" }) {
   <div class="auth-head">
     <span class="auth-mark" aria-hidden="true">${MARK}</span>
     <h1>${L(lang, "اكتب الكود", "Enter the code")}</h1>
-    <p class="muted">${L(lang, "الكود اتبعت على تيليجرام (أو واتساب). صالح 5 دقايق.", "The code was sent on Telegram (or WhatsApp). Valid for 5 minutes.")}</p>
+    <p class="muted">${L(lang, "الكود اتبعت على تيليجرام. صالح 5 دقايق.", "The code was sent on Telegram. Valid for 5 minutes.")}</p>
   </div>
   ${message ? html`<p class="notice card">${message}</p>` : ""}
   <form method="post" action="/app/login/code" class="stack">
     <input type="hidden" name="_csrf" value="${pre}">
     <input type="hidden" name="next" value="${next}">
     <input type="hidden" name="phone" value="${phone}">
-    <label>${L(lang, "الكود (6 أرقام)", "Code (6 digits)")} <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required dir="ltr"></label>
+    <label>${L(lang, "الكود (6 أرقام)", "Code (6 digits)")} <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9٠-٩]{6}" maxlength="6" required dir="ltr"></label>
     <button type="submit">${L(lang, "دخول", "Sign in")}</button>
   </form>
   <p class="muted"><a class="btn secondary small" href="/app/login">${L(lang, "ارجع وابعت رابط بدل كده", "Go back and send a link instead")}</a></p>
@@ -154,8 +154,8 @@ function register(web, { pool, page }) {
         lang: req.lang,
         message: L(
           req.lang,
-          "📲 لو الرقم ده مسجل، هيوصلك رابط الدخول على البوت (تيليجرام أو واتساب) خلال دقيقة. لو موصلش، ابعت «دخول» للبوت مباشرة.",
-          "📲 If this number is registered, a sign-in link reaches you through the bot (Telegram or WhatsApp) within a minute. If not, send \"login\" to the bot directly."
+          "📲 لو الرقم ده مسجل، هيوصلك رابط الدخول على بوت تيليجرام خلال دقيقة. لو موصلش، ابعت «دخول» للبوت مباشرة.",
+          "📲 If this number is registered, a sign-in link reaches you through the Telegram bot within a minute. If not, send \"login\" to the bot directly."
         )
       })
     });
@@ -229,6 +229,9 @@ function register(web, { pool, page }) {
     if (!ipGate.allowed) return tooMany(page, req, res, ipGate);
     const phoneGate = await RateLimit.hit(pool, `login_code_try:phone:${phone}:ip:${req.ip}`, { limit: 5, windowSec: 900 });
     if (!phoneGate.allowed) return tooMany(page, req, res, phoneGate);
+    // Whatever the IP, one phone gets only a few guesses (same ceiling as api/auth.js).
+    const phoneOnly = await RateLimit.hit(pool, `login_code_try:phone:${phone}`, { limit: 10, windowSec: 900 });
+    if (!phoneOnly.allowed) return tooMany(page, req, res, phoneOnly);
     const { rows } = await pool.query(
       `SELECT id, agency_id, name, phone_number, phone_normalized, role, preferred_lang
        FROM brokers WHERE phone_normalized = $1 AND is_active = true LIMIT 1`,
@@ -259,7 +262,7 @@ function register(web, { pool, page }) {
       lang: en ? "en" : "ar",
       body: html`<div class="card">
   <h1>${en ? `👋 Hello ${broker.name}` : `👋 أهلاً ${broker.name}`}</h1>
-  <p>${en ? "Tap to sign in to WehdatHub on this device (you stay signed in for 30 days)." : "اضغط للدخول على WehdatHub من الجهاز ده (هتفضل مسجل 30 يوم)."}</p>
+  <p>${en ? "Tap to sign in to WehdatHub on this device (you stay signed in for 10 days)." : "اضغط للدخول على WehdatHub من الجهاز ده (هتفضل مسجل 10 أيام)."}</p>
   <form method="post" action="/app/login/confirm">
     <input type="hidden" name="_csrf" value="${pre}">
     <input type="hidden" name="t" value="${req.query.t}">

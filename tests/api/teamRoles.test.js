@@ -82,3 +82,73 @@ test("QA round 4: deactivate then undo-deactivate gives the leads and the broker
   expect((await roleOf(B().colleague.id)).role).toBe("broker");
   expect((await api().post(`/api/v1/team/${B().rival.id}/undo-deactivate`).set(manager).send({})).status).toBe(404);
 });
+
+test("QA phase 1: a manager cannot change another manager's team role (M3)", async () => {
+  await h.pool.query("UPDATE brokers SET role = 'manager' WHERE id = $1", [B().colleague.id]);
+  const manager = await as("manager");
+  for (const on of [true, false]) {
+    expect((await api().post(`/api/v1/team/${B().colleague.id}/team-role`).set(manager).send({ on })).status).toBe(403);
+  }
+  expect((await roleOf(B().colleague.id)).role).toBe("manager");
+  const owner = await as("owner");
+  expect((await api().post(`/api/v1/team/${B().broker.id}/team-role`).set(owner).send({ on: true })).status).toBe(200);
+});
+
+test("QA phase 1: an invite cannot demote a deactivated manager unless the owner sends it (M3)", async () => {
+  await h.pool.query("UPDATE brokers SET role = 'manager', is_active = false WHERE id = $1", [B().colleague.id]);
+  const manager = await as("manager");
+  const r = await api().post("/api/v1/team/invite").set(manager).send({ name: "X", phone: B().colleague.phone, role: "broker" });
+  expect(r.status).toBe(403);
+  expect((await roleOf(B().colleague.id)).role).toBe("manager");
+});
+
+test("QA phase 1: a refused role change or delete writes no audit row (S2)", async () => {
+  const count = async () => Number((await h.pool.query("SELECT count(*)::int AS n FROM audit_logs WHERE action IN ('team_role_change','team_member_delete')")).rows[0].n);
+  const before = await count();
+  const broker = await as("broker");
+  expect((await api().post(`/api/v1/team/${B().colleague.id}/role`).set(broker).send({ role: "manager" })).status).toBe(403);
+  expect((await api().post(`/api/v1/team/${B().colleague.id}/delete`).set(broker).send({})).status).toBe(403);
+  const manager = await as("manager");
+  expect((await api().post(`/api/v1/team/${B().colleague.id}/role`).set(manager).send({ role: "manager" })).status).toBe(403);
+  expect(await count()).toBe(before);
+});
+
+test("QA phase 1 (S9, G7): a manager gets a new start link for an unlinked member; invites are limited", async () => {
+  process.env.TELEGRAM_BOT_USERNAME = "Wehdat_Hub_bot";
+  require("../../config").resetConfig();
+  try {
+    const manager = await as("manager");
+    const r = await api().post(`/api/v1/team/${B().colleague.id}/link`).set(manager).send({});
+    expect(r.status).toBe(200);
+    expect(r.body.url).toMatch(/^https:\/\/t\.me\/Wehdat_Hub_bot\?start=/);
+    expect((await api().post(`/api/v1/team/${B().colleague.id}/link`).set(await as("broker")).send({})).status).toBe(403);
+    expect((await api().post(`/api/v1/team/${B().rival.id}/link`).set(manager).send({})).status).toBe(404);
+    let last = 0;
+    for (let i = 0; i < 31; i++) last = (await api().post("/api/v1/team/invite").set(manager).send({ name: "N", phone: "0100000" + String(1000 + i), role: "broker" })).status;
+    expect(last).toBe(429);
+  } finally {
+    delete process.env.TELEGRAM_BOT_USERNAME;
+    require("../../config").resetConfig();
+  }
+});
+
+test("QA phase 1 (G11): data entry cannot read leases (tenant names and phones)", async () => {
+  await h.pool.query("UPDATE brokers SET role = 'data_entry' WHERE id = $1", [B().colleague.id]);
+  const de = await as("colleague");
+  expect((await api().get("/api/v1/leases").set(de)).status).toBe(403);
+});
+
+test("QA phase 1 (G2): deactivating ends the member's session for good; reactivating needs a fresh sign-in", async () => {
+  const member = await as("colleague");
+  expect((await api().get("/api/v1/me").set(member)).status).toBe(200);
+  const manager = await as("manager");
+  expect((await api().post(`/api/v1/team/${B().colleague.id}/deactivate`).set(manager).send({})).status).toBe(200);
+  expect((await api().get("/api/v1/me").set(member)).status).toBe(401);
+  expect((await api().post(`/api/v1/team/${B().colleague.id}/reactivate`).set(manager).send({})).status).toBe(200);
+  expect((await api().get("/api/v1/me").set(member)).status).toBe(401);
+  expect((await api().get("/api/v1/me").set(await as("colleague"))).status).toBe(200);
+  // undo-deactivate also needs a fresh sign-in
+  expect((await api().post(`/api/v1/team/${B().colleague.id}/deactivate`).set(manager).send({})).status).toBe(200);
+  expect((await api().post(`/api/v1/team/${B().colleague.id}/undo-deactivate`).set(manager).send({})).status).toBe(200);
+  expect((await api().get("/api/v1/me").set(await as("colleague"))).status).toBe(200);
+});

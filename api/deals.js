@@ -97,7 +97,7 @@ function register(api, { pool }) {
     const dealType = ["sale", "rent"].includes(req.query.dealType) ? req.query.dealType : null;
     const closingScope = ["agency", "me", "team"].includes(req.query.closingScope) ? req.query.closingScope : null;
     if (closingScope === "team" && !Authz.isTeamLead(b)) return fail(res, { error: "forbidden" });
-    const filterOpts = { status: req.query.status, closedOnly, from, to, brokerId, brokerRole, market, area, dealType, closingScope, bookedOnly: req.query.booked === "1", shareOnly: req.query.share === "1" };
+    const filterOpts = { status: req.query.status, closedOnly, from, to, brokerId, brokerRole, market, area, dealType, closingScope, bookedOnly: req.query.booked === "1", shareOnly: req.query.share === "1", closerOnly: req.query.brokerRole === "closer" };
     const wantSummary = closingScope !== "team" && (req.query.summary === "1" || Boolean(from || brokerId || market || area || closedOnly));
     const excludeCancelled = wantSummary && req.query.status !== "cancelled";
     const wantCommission = from && to && closedOnly && (filterOpts.shareOnly || filterOpts.bookedOnly || (closingScope === "agency" && market === "primary"));
@@ -284,6 +284,12 @@ function register(api, { pool }) {
       f.mine = true;
     }
     res.json(await OpenedLinks.list(pool, b, f));
+  });
+
+  // Stop a link sent to a client (a unit link or a comparison): the client's page stops opening at once.
+  api.post("/opened-links/:hash/revoke", async (req, res) => {
+    const out = await OpenedLinks.revoke(pool, req.session.broker, String(req.params.hash));
+    return out.ok ? res.json({ ok: true }) : res.status(404).json({ error: "not_found" });
   });
 
   api.get("/opened-links/:hash/opens", async (req, res) => {

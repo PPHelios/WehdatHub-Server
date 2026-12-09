@@ -195,18 +195,19 @@ function register(api, { pool }) {
     if (portal) return res.json({ portal: true, enquiry: { portal: portal.portal, name: portal.name, link: portal.link, listingNo: portal.listingNo } });
     if (!(await RateLimit.apiGate(pool, res, `lead_extract:broker:${broker.id}`, RateLimit.LIMITS.extractBroker))) return;
     let ex = { phones: [], name: null, kind: null, source: null, note: null };
+    let aiFailed = false;
     try {
       ex = await LeadIntake.extractLead(AI, { text, voice: null, lang, ctx: { pool, broker } });
     } catch (err) {
+      aiFailed = true;
       console.warn("App lead extraction failed:", err.message);
     }
     const found = (ex.phones || []).map((p) => Phone.toE164(p)).filter(Boolean);
     const phones = (found.length ? found : Intake.findPhones(text)).slice(0, 3).map((p) => Phone.displayPhone(p).replace(/\s/g, ""));
     logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, operation_type: "app_lead_extract", metadata: { text: true } });
-    const kind = ex.kind || "buyer";
-    const requestCriteria = LeadRequests.captureSuggestion(ex.request, kind, lang);
+    const requestCriteria = LeadRequests.captureSuggestion(ex.request, ex.kind || "buyer", lang);
     const note = [ex.note, ex.request ? `🔎 ${Card.requestSummary(ex.request, lang)}` : ""].filter(Boolean).join("\n");
-    res.json({ name: ex.name || "", phones, kind, source: ex.source || "", note, ...(requestCriteria ? { requestCriteria } : {}) });
+    res.json({ ...(aiFailed ? { aiFailed: true } : {}), name: ex.name || "", phones, kind: ex.kind || null, source: ex.source || "", note, ...(requestCriteria ? { requestCriteria } : {}) });
   });
 
   // A client command, read by the AI. Nothing is written to any lead; the app shows a card and applies it with /leads/:ref/update.
@@ -243,6 +244,8 @@ function register(api, { pool }) {
       lawfulBasis: b.lawfulBasis ?? b.lawful_basis,
       notes: b.notes,
       requestCriteria: b.requestCriteria,
+      // Same as the website's tick box: the client who asked to be erased contacted us again.
+      allowErased: b.allowErased === true,
       assignTo
     });
     if (r.outcome === "created") return res.status(201).json({ outcome: "created", lead: leadView(r.lead), requestError: r.requestError });

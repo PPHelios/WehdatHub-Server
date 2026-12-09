@@ -52,7 +52,7 @@ const ERRORS = {
   not_found: ["البروكر مش موجود.", "Broker not found."],
   inactive: ["البروكر موقوف؛ رجّعه الأول.", "The broker is deactivated; bring them back first."],
   self: ["مينفعش توقف نفسك.", "You can't deactivate yourself."],
-  no_bot: ["بوت تيليجرام مش متظبط (TELEGRAM_BOT_USERNAME).", "The Telegram bot isn't set up (TELEGRAM_BOT_USERNAME)."],
+  no_bot: ["بوت تيليجرام لسه مش متظبط. كلّم الدعم.", "The Telegram bot isn't set up yet. Please contact support."],
   rate: ["دعوات كتير النهارده؛ جرب بكرة.", "Too many invites today; try tomorrow."],
   plan_feature: ["الميزة دي مش في باقتك الحالية. رقّي الباقة من صفحة الباقة.", "This is not in your current plan. Upgrade your plan on the Plan page."],
   style: ["الاختيار مش مظبوط.", "That choice isn't valid."],
@@ -73,7 +73,7 @@ const ERRORS = {
   away_date: ["اختار تاريخ رجوع جاي (خلال سنة).", "Choose a future return date (within a year)."]
 };
 const errorText = (code, lang) => (ERRORS[code] || ERRORS.forbidden)[lang === "en" ? 1 : 0];
-const when = (d) => (d ? new Date(d).toISOString().slice(0, 10) : "—");
+const when = (d) => (d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) : "—");
 
 function linkCard(broker, url, agencyName, lang) {
   const wa = Phone.waMeUrl(broker.phone_number, Team.inviteText(broker, url, agencyName));
@@ -489,6 +489,7 @@ function register(web, { pool, page }) {
     const lang = langOf(req);
     const m = req.session.broker;
     if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return render(req, res, { notice: bad("not_found", lang), tab: 2 }, 404);
+    if (!MANAGER_ROLES.includes(String(m.role || "").toLowerCase())) return forbidden(req, res);
     try {
       await Audit.recordStrict(pool, { agencyId: m.agency_id, brokerId: m.id, action: "team_member_delete", targetType: "broker", targetId: req.params.id, payload: {} });
     } catch {

@@ -2,6 +2,17 @@
 (function () {
   "use strict";
 
+  // A form with unsaved typing in its notes box keeps its old version, so saving it gets a 409 instead of silently overwriting a newer note.
+  function bumpVersions(rowEl, version) {
+    var verInputs = rowEl.querySelectorAll('input[name="version"]');
+    for (var i = 0; i < verInputs.length; i++) {
+      var form = verInputs[i].form;
+      var note = form && form.querySelector('[name="notes"]');
+      if (note && note.value !== note.defaultValue) continue;
+      verInputs[i].value = String(version);
+    }
+  }
+
   var sheetEl = document.querySelector("[data-cc-sheet]");
   if (sheetEl && typeof EventSource !== "undefined") {
     var sheetId = sheetEl.getAttribute("data-cc-sheet");
@@ -15,8 +26,7 @@
             rowEl.classList.add("cc-updated");
             var st = rowEl.querySelector("[data-cc-status]");
             if (st) st.textContent = payload.row.statusLabel || payload.row.status;
-            var verInputs = rowEl.querySelectorAll('input[name="version"]');
-            for (var i = 0; i < verInputs.length; i++) verInputs[i].value = String(payload.row.version);
+            bumpVersions(rowEl, payload.row.version);
           }
         }
       } catch (e) {
@@ -98,8 +108,7 @@
         if (rowEl) {
           var st = rowEl.querySelector("[data-cc-status]");
           if (st) st.textContent = body.row.statusLabel || body.row.status;
-          var verInputs = rowEl.querySelectorAll('input[name="version"]');
-          for (var j = 0; j < verInputs.length; j++) verInputs[j].value = String(body.row.version);
+          bumpVersions(rowEl, body.row.version);
         }
         if (msgBox) {
           msgBox.textContent = body.message || "Updated elsewhere";
@@ -152,10 +161,13 @@
         window.location.assign(clean);
       }
     } catch (e) {
-      // network error: fallback to standard navigation
+      // Offline: a plain form post would lose the tapped button (the status), so ask for a retry instead.
       done();
-      form.removeAttribute("data-cc-ajax");
-      form.submit();
+      var box = document.querySelector("[data-cc-notice]");
+      if (box) {
+        box.textContent = (document.documentElement.lang || "").indexOf("ar") === 0 ? "مفيش نت دلوقتي. جرّب تاني." : "No connection. Please try again.";
+        box.hidden = false;
+      }
     }
   });
 })();

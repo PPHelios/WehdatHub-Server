@@ -62,3 +62,19 @@ test("GET /leads carries the assignee's avatarUrl", async () => {
   const lead = list.body.items.find((l) => l.assigneeId === b.id);
   expect(lead.assigneeAvatarUrl).toMatch(/a\.jpg$/);
 });
+
+test("QA phase 1 (M2): linking burns the broker's older start links; deactivating burns them too", async () => {
+  const b = h.BROKERS.broker;
+  const oldTok = await TgLink.issueLinkToken(h.pool, b);
+  const newTok = await TgLink.issueLinkToken(h.pool, b);
+  expect((await TgLink.linkByToken(h.pool, newTok, { userId: 5001, chatId: 5001 })).broker.id).toBe(b.id);
+  expect((await TgLink.linkByToken(h.pool, oldTok, { userId: 6666, chatId: 6666 })).error).toBe("invalid");
+  const [row] = (await h.pool.query("SELECT telegram_user_id::int AS t FROM brokers WHERE id = $1", [b.id])).rows;
+  expect(row.t).toBe(5001);
+  const c = h.BROKERS.colleague;
+  const tok = await TgLink.issueLinkToken(h.pool, c);
+  await require("../../services/brokers").deactivateBroker(h.pool, { agencyId: c.agency_id, brokerId: c.id });
+  expect((await TgLink.linkByToken(h.pool, tok, { userId: 7001, chatId: 7001 })).error).toBeTruthy();
+  await h.pool.query("UPDATE brokers SET is_active = true WHERE id = $1", [c.id]);
+  expect((await TgLink.linkByToken(h.pool, tok, { userId: 7001, chatId: 7001 })).error).toBe("invalid");
+});

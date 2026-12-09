@@ -35,14 +35,14 @@ async function softDelete(pool, actor, listingId, { now = new Date(), client = n
     if (l.status === "deleted") return { error: "already_deleted" };
     if (!Authz.canDeleteUnit({ ...actor, workspace }, l)) return { error: "forbidden" };
     await c.query(
-      "UPDATE listings SET status = 'deleted', deleted_at = $2, deleted_by = $3, version = version + 1, updated_at = $2 WHERE id = $1",
+      "UPDATE listings SET status_before_delete = status, status = 'deleted', deleted_at = $2, deleted_by = $3, version = version + 1, updated_at = $2 WHERE id = $1",
       [l.id, now.toISOString(), actor.id]
     );
     return { ok: true, code: l.code, restoreUntil: new Date(now.getTime() + RETENTION_DAYS * DAY) };
   });
 }
 
-/** Brings a deleted unit back as available (managers and the owner). */
+/** Restores the prior status (active for older deletions) (managers and the owner). */
 async function restore(pool, actor, listingId, { now = new Date() } = {}) {
   if (!Authz.isManager(actor)) return { error: "forbidden" };
   return withTransaction(pool, async (client) => {
@@ -51,7 +51,7 @@ async function restore(pool, actor, listingId, { now = new Date() } = {}) {
     if (r.error) return r;
     if (r.listing.status !== "deleted") return { error: "not_deleted" };
     if (r.listing.deleted_at && new Date(r.listing.deleted_at).getTime() < now.getTime() - RETENTION_DAYS * DAY) return { error: "expired" };
-    await client.query("UPDATE listings SET status = 'active', deleted_at = NULL, deleted_by = NULL, version = version + 1, updated_at = $2 WHERE id = $1", [r.listing.id, now.toISOString()]);
+    await client.query("UPDATE listings SET status = COALESCE(status_before_delete, 'active'), status_before_delete = NULL, deleted_at = NULL, deleted_by = NULL, version = version + 1, updated_at = $2 WHERE id = $1", [r.listing.id, now.toISOString()]);
     return { ok: true, code: r.listing.code };
   });
 }

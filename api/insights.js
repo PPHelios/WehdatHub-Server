@@ -43,8 +43,10 @@ function register(api, { pool }) {
     const r = await WinLoss.report(pool, req.session.broker, {
       days: req.query.days,
       from: String(req.query.from || "") || null,
-      to: String(req.query.to || "") || null
+      to: String(req.query.to || "") || null,
+      strictDates: true
     });
+    if (r?.error) return res.status(422).json({ error: r.error });
     return r ? res.json(r) : res.status(403).json({ error: "forbidden" });
   });
 

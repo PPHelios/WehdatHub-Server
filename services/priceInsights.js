@@ -7,7 +7,8 @@ const Vis = require("../lib/visibility");
 const MIN_UNITS = 5;
 
 const PLACE = "COALESCE(NULLIF(trim(compound), ''), NULLIF(trim(district), ''))";
-const BASE = `agency_id = $1 AND status = 'active' AND listing_type IN ('sale', 'rent') AND price_value > 0 AND area_value >= 20`;
+const BASE = `agency_id = $1 AND status = 'active' AND listing_type IN ('sale', 'rent') AND price_value > 0 AND area_value >= 20
+  AND coalesce(details->>'currency', 'EGP') = 'EGP'`; // a USD/EUR unit never enters an EGP median
 
 /** All groups with enough units: [{ place, listing_type, units, median, low, high }], busiest first. */
 async function byPlace(db, agencyId, { minUnits = MIN_UNITS } = {}) {
@@ -44,6 +45,7 @@ function extrasOf(l) {
  */
 async function forUnit(db, listing, { minUnits = MIN_UNITS } = {}) {
   const place = String(listing?.compound || listing?.district || "").trim();
+  if ((listing?.details?.currency || "EGP") !== "EGP") return null;
   if (!place || !(Number(listing.price_value) > 0) || !(Number(listing.area_value) >= 20) || !["sale", "rent"].includes(listing.listing_type)) return null;
   const finishing = String(listing.finishing || "").trim() || null;
   const extras = listing.listing_type === "rent" ? extrasOf(listing) : null;
@@ -89,7 +91,7 @@ function noteLine(m, listing, lang = "ar") {
   const month = listing.listing_type === "rent" ? (en ? " a month" : " في الشهر") : "";
   return en
     ? `📊 ${n(m.perM2)} EGP per m²${month} · ${diff} the median of ${m.units} ${like ? `${like} ` : ""}units in ${m.place} (${n(m.median)})`
-    : `📊 ${n(m.perM2)} ج.م للمتر${month} · ${diff} بروكر ${m.units} وحدة${like ? ` (${like})` : ""} في ${m.place} (${n(m.median)})`;
+    : `📊 ${n(m.perM2)} ج.م للمتر${month} · ${diff} متوسط ${m.units} وحدة${like ? ` (${like})` : ""} في ${m.place} (${n(m.median)})`;
 }
 
 module.exports = { MIN_UNITS, byPlace, forUnit, extrasOf, likeLabel, noteLine };

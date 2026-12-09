@@ -16,8 +16,13 @@ const PAGE = 20;
 const UUID = /^[0-9a-f-]{36}$/i;
 const IS_REQUEST = "(s.is_client_request OR s.lead_id IS NOT NULL OR s.alerts_enabled OR s.fulfilled_at IS NOT NULL)";
 
+// A request on a lead belongs to the lead's current broker (it moves with the lead); a lead hidden from this viewer (the owner's
+// private one) hides its requests too. A request without a lead belongs to the broker who saved it.
+const LEAD_VISIBLE = `(s.lead_id IS NULL OR EXISTS (SELECT 1 FROM leads vl WHERE vl.id = s.lead_id AND vl.agency_id = s.agency_id AND ${Vis.leads("vl")}))`;
 function scope(actor) {
-  return Dash.isManager(actor) ? { sql: "", params: [] } : { sql: " AND s.broker_id = $2", params: [actor.id] };
+  return Dash.isManager(actor)
+    ? { sql: ` AND ${LEAD_VISIBLE}`, params: [] }
+    : { sql: ` AND ${LEAD_VISIBLE} AND (CASE WHEN s.lead_id IS NULL THEN s.broker_id ELSE (SELECT sl.assigned_broker_id FROM leads sl WHERE sl.id = s.lead_id AND sl.agency_id = s.agency_id AND ${Vis.leads("sl")}) END) = $2`, params: [actor.id] };
 }
 
 /** → { items: [{ id, filters, token, lead: {ref,name,phone_e164}|null, broker_name, alerts, matches, created_at, fulfilled_at }], page, pages, total, pending, fulfilled } */
@@ -43,45 +48,42 @@ async function list(pool, actor, { tab = "pending", page = 1 } = {}) {
       LIMIT ${PAGE} OFFSET ${(p - 1) * PAGE}`,
     base
   );
-  const items = [];
-  for (const r of rows) {
-    const filters = SearchLink.sanitizeFilters(r.filters);
-    const m = fulfilledTab ? { total: 0 } : await LeadRequests.currentMatches(pool, actor.agency_id, filters, { limit: 1 });
-    items.push({
+  const pageFilters = rows.map((r) => SearchLink.sanitizeFilters(r.filters));
+  const totals = fulfilledTab ? [] : await LeadRequests.matchCounts(pool, actor.agency_id, pageFilters);
+  const items = rows.map((r, i) => {
+    const filters = pageFilters[i];
+    return {
       id: r.id,
       filters,
       token: SearchLink.encodeFilters(filters),
-      lead: r.lead_id ? { ref: Card.refLabel(r.lead_ref), name: r.lead_name || "", phone_e164: r.lead_phone } : null,
+      lead: r.lead_ref != null ? { ref: Card.refLabel(r.lead_ref), name: r.lead_name || "", phone_e164: r.lead_phone } : null,
       broker_name: r.broker_name || "",
       alerts: r.alerts_enabled,
-      matches: m.total,
+      matches: totals[i] ?? 0,
       created_at: r.created_at,
       fulfilled_at: r.fulfilled_at
-    });
-  }
+    };
+  });
   return { items, page: p, pages, total, pending: counts.rows[0].pending, fulfilled: counts.rows[0].fulfilled };
 }
 
-/** The request row if this person may handle it. */
-async function reachable(pool, actor, id) {
-  if (!UUID.test(String(id))) return null;
+/** Applies a write only to a request this actor currently handles. */
+async function writeRequest(pool, actor, id, action) {
+  if (!UUID.test(String(id))) return { error: "not_found" };
   const sc = scope(actor);
-  const { rows } = await pool.query(`SELECT s.id FROM saved_searches s WHERE s.id = $${sc.params.length + 2} AND s.agency_id = $1${sc.sql} AND ${IS_REQUEST}`, [actor.agency_id, ...sc.params, id]);
-  return rows[0] || null;
+  const { rowCount } = await pool.query(
+    `${action} WHERE s.id = $${sc.params.length + 2} AND s.agency_id = $1${sc.sql} AND ${IS_REQUEST}`,
+    [actor.agency_id, ...sc.params, id]
+  );
+  return rowCount ? { ok: true } : { error: "not_found" };
 }
 
 async function remove(pool, actor, id) {
-  const r = await reachable(pool, actor, id);
-  if (!r) return { error: "not_found" };
-  await pool.query("DELETE FROM saved_searches WHERE id = $1 AND agency_id = $2", [r.id, actor.agency_id]);
-  return { ok: true };
+  return writeRequest(pool, actor, id, "DELETE FROM saved_searches s");
 }
 
 async function fulfil(pool, actor, id) {
-  const r = await reachable(pool, actor, id);
-  if (!r) return { error: "not_found" };
-  await pool.query("UPDATE saved_searches SET fulfilled_at = COALESCE(fulfilled_at, now()), alerts_enabled = false, updated_at = now() WHERE id = $1 AND agency_id = $2", [r.id, actor.agency_id]);
-  return { ok: true };
+  return writeRequest(pool, actor, id, "UPDATE saved_searches s SET fulfilled_at = COALESCE(s.fulfilled_at, now()), alerts_enabled = false, updated_at = now()");
 }
 
 /**

@@ -276,7 +276,7 @@ function interestMessage(broker, leads) {
   return {
     title: L(broker, `👍 ${leads.length} ليد مهتم ومفيش متابعة متحددة`, `👍 ${leads.length} interested clients with no follow-up`),
     body: lines.join("\n"),
-    url: "/app/leads?stage=interested",
+    url: "/app/leads?tab=interested",
     buttons: null
   };
 }
@@ -440,10 +440,11 @@ async function coldCallCallbackSweep(pool, { now = new Date(), limit = BATCH } =
     );
     return rows;
   };
-  const stamp = stampLeads("UPDATE cold_call_rows SET callback_reminded_at = $2 WHERE id = ANY($1::uuid[]) RETURNING *", now, (a, b) => new Date(a.callback_at) - new Date(b.callback_at));
+  const stamp = stampLeads(`UPDATE cold_call_rows SET callback_reminded_at = $2 WHERE id = ANY($1::uuid[]) RETURNING *, ${callSlotSql("cold_call_rows")} AS call_slot`, now, (a, b) => new Date(a.callback_at) - new Date(b.callback_at));
   const messages = async (client, b, rows) => {
     const first = rows[0];
-    const who = first.name || Phone.displayPhone(first.phone_e164);
+    const dial = (r) => (r.call_slot === 2 ? r.phone2_e164 : r.phone_e164); // the callable number, not always slot 1
+    const who = first.name || Phone.displayPhone(dial(first));
     const msg = (to, title, body) => [to, { kind: "cold_call_callback", dedupeKey: `cc_cb:${first.id}:${to.id}:${now.toISOString().slice(0, 16)}`, title, body, url: `/app/cold-calls/${first.sheet_id}`, urgent: true }];
     if (Rules.awayNow(b, now)) {
       return (await Notifications.managersOf(client, b.agency_id))
@@ -455,7 +456,7 @@ async function coldCallCallbackSweep(pool, { now = new Date(), limit = BATCH } =
       rows.length === 1
         ? L(b, `📞 ميعاد مكالمة من قائمة المكالمات ${time(first.callback_at, b)}: ${who}`, `📞 Cold call callback at ${time(first.callback_at, b)}: ${who}`)
         : L(b, `📞 ${rows.length} مكالمات من القوائم مستنية ردك`, `📞 ${rows.length} cold call callbacks due`),
-      rows.length === 1 ? `📞 ${Phone.displayPhone(first.phone_e164)}` : rows.slice(0, LINES).map((r) => `• ${r.name || Phone.displayPhone(r.phone_e164)}`).join("\n")
+      rows.length === 1 ? `📞 ${Phone.displayPhone(dial(first))}` : rows.slice(0, LINES).map((r) => `• ${r.name || Phone.displayPhone(dial(r))}`).join("\n")
     )];
   };
   const r = await sweep(pool, now, { select, stamp, messages });

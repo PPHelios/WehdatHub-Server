@@ -66,3 +66,28 @@ test("lead page: managers see the merge card and confirm by reference", async ()
   const b = await signIn(h, "broker");
   expect((await b.agent.get("/app/leads/L-0001")).text).not.toContain('id="merge"');
 });
+
+test("merge: an open 'needs help' flag on the dropped lead moves to the kept lead", async () => {
+  const broker = await row("broker");
+  const admin = await row("admin");
+  const a = (await Leads.captureLead(h.pool, broker, { phones: ["01011112222"], name: "Sara" })).lead;
+  const b = (await Leads.captureLead(h.pool, broker, { phones: ["01033334444"], name: "Sara 2" })).lead;
+  await h.query("INSERT INTO lead_requests (agency_id, lead_id, broker_id, note) VALUES ($1, $2, $3, 'please help')", [broker.agency_id, b.id, broker.id]);
+  expect((await LeadMerge.merge(h.pool, admin, a.id, "L-0002", { confirm: "L-0002" })).ok).toBe(true);
+  expect((await h.query("SELECT note FROM lead_requests WHERE lead_id = $1", [a.id])).map((r) => r.note)).toEqual(["please help"]);
+});
+
+test("a broker adding the number of the owner's private lead is told it is with a colleague; nothing leaks, no second lead", async () => {
+  await h.seedBroker("owner");
+  const broker = await row("broker");
+  const vip = (await Leads.captureLead(h.pool, await row("owner"), { phones: ["01011112222"], name: "VIP" })).lead;
+  await h.query("UPDATE leads SET is_private = true WHERE id = $1", [vip.id]);
+  const alerts = async () => (await h.query("SELECT count(*)::int AS n FROM notifications WHERE kind = 'manager_alert'"))[0].n;
+  const before = await alerts();
+  const r = await Leads.captureLead(h.pool, broker, { phones: ["01011112222"], name: "Same person" });
+  expect(r.outcome).toBe("colleague");
+  expect(r.colleagueLead).toBeNull();
+  expect((await h.query("SELECT count(*)::int AS n FROM leads"))[0].n).toBe(1);
+  expect(await alerts()).toBe(before);
+  expect((await h.query("SELECT count(*)::int AS n FROM lead_events WHERE lead_id = $1 AND kind = 'inquiry'", [vip.id]))[0].n).toBe(1);
+});

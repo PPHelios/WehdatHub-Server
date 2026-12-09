@@ -91,6 +91,11 @@ function loadConfig(env = process.env) {
     throw new Error("PUBLIC_BASE_URL must be an https:// URL in production");
   }
 
+  const supportTelegram = String(env.SUPPORT_TELEGRAM || "").trim().replace(/^@/, "");
+  if (supportTelegram && !/^[A-Za-z0-9_]{5,32}$/.test(supportTelegram)) {
+    throw new Error(`SUPPORT_TELEGRAM "${supportTelegram}" is not a Telegram username (5-32 letters, digits or _; no spaces or dots). Fix it or leave it empty.`);
+  }
+
   const appPushAccount = parseServiceAccount(env.FIREBASE_SERVICE_ACCOUNT);
 
   return {
@@ -168,7 +173,7 @@ function loadConfig(env = process.env) {
     },
     // "Talk to a person" (services/onboarding.js): the owner's Telegram username.
     support: {
-      telegram: String(env.SUPPORT_TELEGRAM || "").trim().replace(/^@/, "").replace(/[^A-Za-z0-9_]/g, "")
+      telegram: supportTelegram
     },
     scheduler: {
       // On by default outside tests; tests call tick({ now }) with a fixed clock instead.

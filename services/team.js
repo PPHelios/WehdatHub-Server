@@ -124,6 +124,8 @@ async function invite(pool, manager, input = {}, opts = {}) {
     const { rows: found } = await client.query("SELECT id, agency_id, role, is_active FROM brokers WHERE phone_normalized = $1", [digits]);
     if (found[0] && found[0].agency_id !== manager.agency_id) return { error: "phone_taken" };
     if (found[0] && !mayActOn(manager, found[0].role)) return { error: "rank" };
+    // An invite re-sets the role of a returning member, so a manager may not use it on a peer manager.
+    if (found[0] && String(found[0].role || "").toLowerCase() === "manager" && !isAgencyOwner(manager)) return { error: "rank" };
     // Someone already active on the team is never renamed or re-roled by an invite (it only brings back a deactivated member).
     if (found[0] && found[0].is_active) return { error: "already_member" };
     // A new or returning broker takes a seat; the plan's seats are the ceiling (existing ones are never removed).
@@ -253,6 +255,8 @@ async function setTeamLeadRole(pool, manager, brokerId, on) {
   if (!rows[0]) return { error: "not_found" };
   const from = String(rows[0].role || "").toLowerCase();
   if (TOP_ROLES.includes(from)) return { error: "rank" };
+  // Only the agency owner touches a manager (changeRole is owner-only too).
+  if (!isAgencyOwner(manager) && !["broker", "agent", "team_lead"].includes(from)) return { error: "rank" };
   if (on && from === "team_lead") return { error: "same" };
   if (!on && from !== "team_lead") return { error: "same" };
   const to = on ? "team_lead" : "broker";

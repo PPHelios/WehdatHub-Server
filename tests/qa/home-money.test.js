@@ -16,7 +16,7 @@ afterAll(async () => {
 
 const sumEgp = (fig) => (fig?.currencies || []).reduce((s, c) => s + Number(c.egp || 0), 0);
 
-test("§4.2 Owner agency hero booked commission (today/week/month) and partial EUR warning", async () => {
+test("§4.2 Owner agency hero booked commission (today/week/month) and default EUR rate", async () => {
   const O = ctx.seeded.actors.O;
   const hToday = await Today.home(ctx.h.pool, O, FIXED_NOW, { window: "today", scope: "agency" });
   const hWeek = await Today.home(ctx.h.pool, O, FIXED_NOW, { window: "week", scope: "agency" });
@@ -26,7 +26,8 @@ test("§4.2 Owner agency hero booked commission (today/week/month) and partial E
   // Week = Monday 21 Dec..today. D1 100,000 + D5 4,000 USD * 50 = 300,000 (D4 lease is Sunday 20 Dec: last week)
   expect(sumEgp(hWeek.booked)).toBe(300000);
   expect(hWeek.booked.missing).toEqual([]);
-  expect(hMonth.booked.missing).toContain("EUR");
+  expect(hMonth.booked.missing).toEqual([]);
+  expect(hMonth.booked.currencies).toContainEqual(expect.objectContaining({ currency: "EUR", rate: "55", egp: "165000.00" }));
 });
 
 test("§4.2 Owner agency closings grid (today / week / month)", async () => {

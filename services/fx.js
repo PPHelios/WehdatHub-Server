@@ -8,10 +8,11 @@ const Vis = require("../lib/visibility");
 
 const LOG_MAX = 20;
 
-/** The agency's rates: { USD, EUR }, each a number or null (not set). */
+/** Effective rates, including the default for currencies the agency has not set. */
 async function loadRates(db, agencyId) {
   const { rows } = await db.query("SELECT crm_settings->'fx' AS fx FROM agencies WHERE id = $1", [agencyId]);
-  return F.ratesFrom(rows[0]?.fx);
+  const rates = F.ratesFrom(rows[0]?.fx);
+  return { USD: rates.USD ?? F.DEFAULT_RATE, EUR: rates.EUR ?? F.DEFAULT_RATE };
 }
 
 /** The currencies (of those in the agency's active units) that have no rate yet. */

@@ -64,3 +64,22 @@ test("voice only triggers quick updates", () => {
   expect(R.find("تعديل HP-201", {}, { voice: true })).toBeNull();
   expect(R.find("اتباعت HP-201", {}, { voice: true }).command.name).toBe("status");
 });
+
+test("canReassignLead: team lead takes an unassigned queued lead to self or team; broker, manager, other agency", () => {
+  const tl = { id: "tl", agency_id: "A", role: "team_lead" };
+  const free = { agency_id: "A", assigned_broker_id: null };
+  // team lead: unassigned lead only when the agency lets brokers see all leads (the queue is then in their view)
+  expect(Authz.canReassignLead(tl, free, null, "tl", true)).toBe(true);
+  expect(Authz.canReassignLead(tl, free, "tl", "m1", true)).toBe(true);
+  expect(Authz.canReassignLead(tl, free, "other", "x", true)).toBe(false);
+  expect(Authz.canReassignLead(tl, free, null, null, true)).toBe(false);
+  expect(Authz.canReassignLead(tl, free, null, "tl", false)).toBe(false);
+  expect(Authz.canReassignLead(tl, { ...free, is_private: true }, null, "tl", true)).toBe(false);
+  expect(Authz.canReassignLead(tl, { agency_id: "B", assigned_broker_id: null }, null, "tl", true)).toBe(false);
+  // assigned to a colleague outside the team: still refused
+  expect(Authz.canReassignLead(tl, { agency_id: "A", assigned_broker_id: "z", assignee_team_lead_id: "q" }, null, "tl", true)).toBe(false);
+  // plain broker never; manager always (own agency only)
+  expect(Authz.canReassignLead({ id: "b", agency_id: "A", role: "broker" }, free, null, "b", true)).toBe(false);
+  expect(Authz.canReassignLead({ id: "m", agency_id: "A", role: "manager" }, free, null, "x")).toBe(true);
+  expect(Authz.canReassignLead({ id: "m", agency_id: "B", role: "manager" }, free, null, "x")).toBe(false);
+});

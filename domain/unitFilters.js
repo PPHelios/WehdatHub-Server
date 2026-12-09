@@ -58,6 +58,8 @@ function conditions(f, { brokerId, alias = "", compound = "", now = new Date() }
   if (f.deal) add(Deal.sql(f.deal, alias));
   const pmin = Deal.parseMoney(f.pmin);
   const pmax = Deal.parseMoney(f.pmax);
+  // The range is in EGP: a USD or EUR unit's number is not comparable, so those units are left out while a price range is set.
+  if (pmin || pmax) add(`COALESCE(${c("details")}->>'currency', 'EGP') NOT IN ('USD', 'EUR')`);
   if (pmin) add(`${c("price_value")} >= ?`, pmin);
   if (pmax) add(`${c("price_value")} <= ?`, pmax);
   if (f.bedrooms !== null && f.bedrooms !== undefined) add(`${c("bedrooms")} = ?`, f.bedrooms);

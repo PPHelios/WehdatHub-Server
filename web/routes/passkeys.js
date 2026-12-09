@@ -11,7 +11,7 @@ const Passkeys = require("../../services/passkeys");
 const { html } = require("../html");
 
 const { L } = require("../../lib/copy");
-const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : "—");
+const day = (d) => (d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) : "—");
 
 /** The Settings card. */
 function passkeySection({ enabled, keys, lang, notice = null }) {
@@ -27,7 +27,7 @@ function passkeySection({ enabled, keys, lang, notice = null }) {
     ? html`<div class="row"><button type="button" data-passkey-register>➕ ${L(lang, "ضيف Passkey على الجهاز ده", "Add a passkey on this device")}</button></div>
   <p class="muted" data-passkey-status></p>
   ${keys.length
-    ? html`<ul>${keys.map((k) => html`<li data-passkey="${k.id}">${k.label || L(lang, "جهاز", "Device")} · ${L(lang, "اتضاف", "added")} ${day(k.created_at)} · ${L(lang, "آخر دخول", "last used")} ${day(k.last_used_at)}
+    ? html`<ul>${keys.map((k) => html`<li data-passkey="${k.id}">${k.label || L(lang, "جهاز", "Device")} · ${L(lang, "اتضاف", "added")} ${day(k.created_at)} · ${L(lang, "آخر دخول", "last used")} ${day(k.last_used_at)}${k.user_verified ? "" : html` <span class="muted" data-passkey-reverify>· ${L(lang, "اتضافت قبل ما نطلب بصمة أو قفل الشاشة. ضيفها تاني من الجهاز ده.", "Added before we asked for fingerprint or screen lock. Please add it again on this device.")}</span>`}
       <form method="post" action="/app/passkeys/${k.id}/remove" class="inline" data-confirm="${L(lang, "تمسح الـ Passkey دي؟", "Remove this passkey?")}"><button type="submit" class="secondary">${L(lang, "امسح", "Remove")}</button></form></li>`)}</ul>`
     : html`<p class="muted">${L(lang, "مفيش Passkeys لسه.", "No passkeys yet.")}</p>`}`
     : ""}

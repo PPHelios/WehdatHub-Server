@@ -835,7 +835,7 @@ test("viewings answers: next, mine and a person's open a calendar holding the sa
   }
 });
 
-test("helper billing: out-of-credits agency fails closed on deterministic query", async () => {
+test("helper billing: out-of-credits agency still gets the fixed answers, free, with no reservation", async () => {
   await h.pool.query("UPDATE agencies SET plan = 'free', trial_ends_at = NULL, paid_until = NULL, pilot = false WHERE id = $1", [h.AGENCY_A]);
   await h.pool.query(
     `INSERT INTO helper_actions (agency_id, broker_id, action_id, request_hash, channel, credits_amount, billing_status, expires_at, created_at, captured_at)
@@ -844,8 +844,10 @@ test("helper billing: out-of-credits agency fails closed on deterministic query"
   );
   const hdr = await auth("broker");
   const res = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "الفانل عامل إيه؟", mode: "auto", actionId: "act-zero-1" });
-  expect(res.status).toBe(402);
-  expect(res.body.error).toBe("insufficient_credits");
+  expect(res.status).toBe(200);
+  expect(res.body.aiBlocked).toBe("credits");
+  expect(res.body.aiUsed).toBe(false);
+  expect((await h.pool.query("SELECT 1 FROM helper_actions WHERE action_id = 'act-zero-1'")).rows).toHaveLength(0);
 });
 
 test("helper billing: replay with same actionId returns saved response at 0 extra credits", async () => {

@@ -59,6 +59,7 @@ function register(api, { pool }) {
   api.get("/ask/results", async (req, res) => {
     const q = String(req.query.q || "").trim().slice(0, 500);
     if (!q) return res.status(400).json({ error: "empty" });
+    if (!(await RateLimit.apiGate(pool, res, `search:broker:${req.session.broker.id}`, RateLimit.LIMITS.searchBroker))) return;
     const data = await ProjectSearch.fromQuery(pool, req.session.broker, req.query, { AI, voicePaid: Charge.voicePaid(req.query.voiceToken, req.session.broker.id, q) });
     return res.json({ ...data, answer_line: AnswerLine.line(data, req.session.broker.preferred_lang === "en" ? "en" : "ar") });
   });

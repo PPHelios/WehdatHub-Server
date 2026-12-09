@@ -49,8 +49,9 @@ const DAY_MS = 24 * 3600 * 1000;
 const deletedDaysLeft = (r) => Math.max(0, Math.ceil((new Date(r.deleted_at).getTime() + UnitDelete.RETENTION_DAYS * DAY_MS - Date.now()) / DAY_MS));
 const { FURNISHING_STATUSES, FINISHING_STATUSES } = require("../../domain/furnishingStatus");
 
-async function imagesOf(pool, listing) {
-  const { rows } = await pool.query("SELECT id, url, position FROM listing_images WHERE listing_id = $1 AND agency_id = $2 ORDER BY position", [
+// photosOnly: leave out contract / unrelated photos (the unit page for other brokers, and anything sent to a client).
+async function imagesOf(pool, listing, { photosOnly = false } = {}) {
+  const { rows } = await pool.query(`SELECT id, url, position FROM listing_images WHERE listing_id = $1 AND agency_id = $2${photosOnly ? " AND (role IS NULL OR role NOT IN ('document', 'unrelated'))" : ""} ORDER BY position`, [
     listing.id,
     listing.agency_id
   ]);
@@ -98,7 +99,7 @@ function marketLine(m, listing, lang) {
   const diff = m.diffPct === null || Math.abs(m.diffPct) < 3
     ? L(lang, "قريب من", "close to")
     : m.diffPct > 0 ? L(lang, `أعلى ${m.diffPct}% من`, `${m.diffPct}% above`) : L(lang, `أقل ${-m.diffPct}% من`, `${-m.diffPct}% below`);
-  return html`<p class="muted" data-market="${m.diffPct}">📊 ${n(m.perM2)} ${L(lang, "ج.م للمتر", "EGP per m²")}${listing.listing_type === "rent" ? L(lang, " في الشهر", " a month") : ""} · ${diff} ${L(lang, `بروكر ${m.units} وحدة${Insights.likeLabel(m, lang) ? ` (${Insights.likeLabel(m, lang)})` : ""} في ${m.place}`, `the median of ${m.units} ${Insights.likeLabel(m, lang) ? `${Insights.likeLabel(m, lang)} ` : ""}units in ${m.place}`)} (${n(m.median)}) · <a href="/app/insights">${L(lang, "أسعار المتر", "Prices per m²")}</a></p>`;
+  return html`<p class="muted" data-market="${m.diffPct}">📊 ${n(m.perM2)} ${L(lang, "ج.م للمتر", "EGP per m²")}${listing.listing_type === "rent" ? L(lang, " في الشهر", " a month") : ""} · ${diff} ${L(lang, `متوسط ${m.units} وحدة${Insights.likeLabel(m, lang) ? ` (${Insights.likeLabel(m, lang)})` : ""} في ${m.place}`, `the median of ${m.units} ${Insights.likeLabel(m, lang) ? `${Insights.likeLabel(m, lang)} ` : ""}units in ${m.place}`)} (${n(m.median)}) · <a href="/app/insights">${L(lang, "أسعار المتر", "Prices per m²")}</a></p>`;
 }
 
 /** The lease's buttons: message the tenant or the owner on WhatsApp, and mark the lease handled so the reminders stop. */
@@ -130,7 +131,7 @@ function leaseSection(listing, lease, lang, csrf, notice, tenants = [], contacts
     <label>${L(lang, "الزيادة السنوية % (اختياري)", "Yearly increase % (optional)")}<input name="increase_pct" inputmode="decimal" value="${lease?.increase_pct ?? ""}"></label>
     <button type="submit">${L(lang, "حفظ", "Save")}</button>
   </form>
-  ${lease ? html`<form method="post" action="/app/units/${encodeURIComponent(listing.code)}/lease"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="remove" value="1"><button type="submit" class="secondary">${L(lang, "امسح العقد", "Remove the lease")}</button></form>` : ""}
+  ${lease ? html`<form method="post" action="/app/units/${encodeURIComponent(listing.code)}/lease" data-confirm="${L(lang, "تمسح العقد؟ التذكيرات هتقف.", "Remove the lease? Reminders will stop.")}"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="remove" value="1"><button type="submit" class="secondary">${L(lang, "امسح العقد", "Remove the lease")}</button></form>` : ""}
 </section>`;
 }
 
@@ -168,9 +169,12 @@ function register(web, { pool, page }) {
     UnitFilters.appendTo(where, args, UnitFilters.conditions(f, { brokerId: broker.id, compound }));
     const cond = where.join(" AND ");
     const total = (await pool.query(`SELECT count(*)::int AS n FROM listings WHERE ${Vis.units("listings")} AND ${cond}`, args)).rows[0].n;
-    // Counts for the three status tabs (same visibility rule as the list itself).
+    // Counts for the three status tabs: same visibility and same filters as the list, the status itself aside (as in the app).
+    const countArgs = [broker.agency_id];
+    const countWhere = ["agency_id = $1", "status IN ('active', 'sold', 'archived')"];
+    UnitFilters.appendTo(countWhere, countArgs, UnitFilters.conditions(f, { brokerId: broker.id, compound }));
     const statusCounts = Object.fromEntries(
-      (await pool.query(`SELECT status, count(*)::int AS n FROM listings WHERE ${Vis.units("listings")} AND agency_id = $1 AND status IN ('active', 'sold', 'archived') GROUP BY status`, [broker.agency_id])).rows.map((r) => [r.status, r.n])
+      (await pool.query(`SELECT status, count(*)::int AS n FROM listings WHERE ${Vis.units("listings")} AND ${countWhere.join(" AND ")} GROUP BY status`, countArgs)).rows.map((r) => [r.status, r.n])
     );
     const { rows } = await pool.query(
       `SELECT ${LIST_COLS} FROM listings WHERE ${Vis.units("listings")} AND ${cond} ORDER BY ${oldOnly ? "COALESCE(confirmed_at, updated_at, created_at) ASC, id" : "confirmed_at DESC NULLS LAST, created_at DESC, id DESC"} LIMIT ${UNITS_PAGE} OFFSET ${pageNo * UNITS_PAGE}`,
@@ -364,7 +368,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
     const lang = langOf(req);
     const { broker } = req.session;
     const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
-    if (!listing || !Authz.canView(broker, listing)) return next();
+    if (!listing || !Authz.canView(broker, listing) || Share.unshareable(listing)) return next();
     const linkLang = req.body.lang === "en" ? "en" : "ar";
     const recipient = await Recipients.resolveRecipient(pool, broker, req.body.to);
     if (recipient.error) {
@@ -416,7 +420,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
     const { broker } = req.session;
     const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
     if (!listing || !Authz.canView(broker, listing) || listing.status !== "active") return next();
-    const images = (await imagesOf(pool, listing)).slice(0, 10);
+    const images = (await imagesOf(pool, listing, { photosOnly: true })).slice(0, 10);
     const code = encodeURIComponent(listing.code);
     const messageLang = req.cookies.aq_client_lang === "en" || req.cookies.aq_client_lang === "ar" ? req.cookies.aq_client_lang : lang;
     const text = Describe.clientCopy(listing, broker, { lang: messageLang });
@@ -582,7 +586,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
     const { broker } = req.session;
     const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
     if (!listing || !Authz.canView(broker, listing)) return next();
-    const images = await imagesOf(pool, listing);
+    const images = await imagesOf(pool, listing, { photosOnly: !(Authz.isManager(broker) || listing.broker_id === broker.id) });
     const market = listing.status === "active" ? await Insights.forUnit(pool, listing) : null;
     const [project, prices] = await Promise.all([Catalogue.projectForUnit(pool, listing), PriceSheets.history(pool, listing)]);
     const status = { active: L(lang, "🟢 نشطة", "🟢 Active"), sold: L(lang, "🔴 مباعة", "🔴 Sold"), archived: L(lang, "📁 مؤرشفة", "📁 Archived"), deleted: L(lang, "🗑️ محذوفة", "🗑️ Deleted") }[listing.status] || listing.status;
@@ -630,7 +634,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
 ${section(priv, Boolean(req.query.private))}
 ${listing.listing_type === "rent" && Authz.canEdit(broker, listing) ? section(await leaseCard(req, broker, listing, lang), Boolean(req.query.lease || req.query.lease_tenant)) : ""}
 ${listing.status === "active" && !Authz.isDataEntry(broker) ? section(await wantedSection(pool, broker, listing, lang, req.session.csrf)) : ""}
-${section(await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang))}
+${Share.unshareable(listing) ? "" : section(await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang))}
 </div>`
     });
   });

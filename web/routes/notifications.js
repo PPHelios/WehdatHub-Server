@@ -12,7 +12,8 @@ const isManager = (b) => MANAGER_ROLES.includes(String(b.role || "").toLowerCase
 const inboxPage = (n) => n > 0 ? `/app/notifications?page=${n}` : "/app/notifications";
 const pageNumber = (value) => Math.max(0, Math.min(10000, parseInt(value, 10) || 0));
 const PAGE = 20;
-const when = (d) => new Date(d).toISOString().slice(0, 16).replace("T", " ");
+// Shown in Cairo time (the server clock is UTC).
+const when = (d) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Africa/Cairo", dateStyle: "short", timeStyle: "short" }).format(new Date(d));
 
 const CHANNEL = {
   telegram: ["تيليجرام", "Telegram"],
@@ -29,7 +30,18 @@ const REASON = {
   merged: ["متجمعة مع غيرها", "merged"],
   no_push: ["الإشعارات مش مفعلة", "push not enabled"],
   not_linked: ["تيليجرام مش متوصل", "Telegram not linked"],
-  switched_off: ["مقفولة من المدير", "switched off by a manager"]
+  switched_off: ["مقفولة من المدير", "switched off by a manager"],
+  retry: ["هنحاول تاني", "will retry"],
+  batched: ["متجمعة مع غيرها", "batched"],
+  policy_off: ["مقفولة من سياسة المكتب", "switched off by the office policy"],
+  crm_owner: ["تنبيه المالك", "owner alert"]
+};
+const STATUS = {
+  sent: ["اتبعت", "Sent"],
+  held: ["مستنية", "Waiting"],
+  queued: ["في الانتظار", "Queued"],
+  pending: ["جاري الإرسال", "Sending"],
+  skipped: ["ما اتبعتش", "Not sent"]
 };
 const pick = (map, key, lang) => (map[key] ? map[key][lang === "en" ? 1 : 0] : key || "—");
 
@@ -47,7 +59,7 @@ function register(web, { pool, page }) {
       body: html`<section id="inbox-panel"><h1>🔔 ${L(lang, "التنبيهات", "Notifications")}</h1>
 <div class="row">
   <form method="post" action="/app/notifications/read-all"><button type="submit" class="secondary">${L(lang, "✓ علّم الكل مقروء", "✓ Mark all read")}</button></form>
-  ${rows.length ? html`<form method="post" action="/app/notifications/delete-all"><button type="submit" class="secondary danger" data-delete-all data-confirm="${L(lang, `تمسح كل التنبيهات (${rows.length})؟`, `Delete all ${rows.length} notifications?`)}">🗑 ${L(lang, "امسح الكل", "Delete all")}</button></form>` : ""}
+  ${rows.length ? html`<form method="post" action="/app/notifications/delete-all"><button type="submit" class="secondary danger" data-delete-all data-confirm="${L(lang, "تمسح كل التنبيهات؟", "Delete all notifications?")}">🗑 ${L(lang, "امسح الكل", "Delete all")}</button></form>` : ""}
   <a class="btn secondary" href="/app/settings#alert-preferences">${L(lang, "⚙️ اختار القناة لكل تنبيه", "⚙️ Choose the channel per alert")}</a>
   ${isManager(broker) ? html`<a class="btn secondary" href="/app/notifications/log">${L(lang, "📋 سجل التنبيهات", "📋 Notification log")}</a> <a class="btn secondary" href="/app/activity-log">${L(lang, "🗂️ سجل النشاط", "🗂️ Activity log")}</a>` : ""}
 </div>
@@ -138,7 +150,7 @@ ${rows.length
 <div class="scroll"><table>
 <thead><tr><th>${L(lang, "الوقت", "Time")}</th><th>${L(lang, "البروكر", "Broker")}</th><th>${L(lang, "التنبيه", "Alert")}</th><th>${L(lang, "القناة", "Channel")}</th><th>${L(lang, "السبب", "Why")}</th><th>${L(lang, "الحالة", "Status")}</th></tr></thead>
 <tbody>${log.rows.map(
-        (r) => html`<tr data-log="${r.id}"><td>${when(r.created_at)}</td><td>${r.broker_name}</td><td>${r.title}</td><td>${pick(CHANNEL, r.channel || "inbox", lang)}</td><td>${pick(REASON, r.reason, lang)}</td><td>${r.status}</td></tr>`
+        (r) => html`<tr data-log="${r.id}"><td>${when(r.created_at)}</td><td>${r.broker_name}</td><td>${r.title}</td><td>${pick(CHANNEL, r.channel || "inbox", lang)}</td><td>${pick(REASON, r.reason, lang)}</td><td>${pick(STATUS, r.status, lang)}</td></tr>`
       )}</tbody>
 </table></div>
 <p class="row">${n > 0 ? html`<a href="${pageLink(n - 1)}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} ${log.more ? html`<a href="${pageLink(n + 1)}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p>`

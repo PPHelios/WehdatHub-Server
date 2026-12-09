@@ -137,6 +137,10 @@ async function eraseInTx(client, agencyId, lead, { byBrokerId = null, now = new 
   await client.query("UPDATE notifications SET title = '🔒', body = '' WHERE agency_id = $1 AND (title ~ $2 OR body ~ $2)", [agencyId, `(^|[^0-9A-Za-z-])${label}([^0-9]|$)`]);
   await client.query("DELETE FROM broker_sessions WHERE strpos(session_data::text, $1) > 0", [lead.id]);
   const phones = (lead.phones && lead.phones.length ? lead.phones : [lead.phone_e164]).filter(Boolean);
+  // Portal enquiries and lease tenants keep a copy of the client's name/phone; the FK only unlinks them, so blank them here (this agency only).
+  await client.query("UPDATE portal_enquiries SET client_name = NULL, phone_e164 = NULL, updated_at = $3 WHERE agency_id = $1 AND (lead_id = $2 OR phone_e164 = ANY($4::text[]))", [agencyId, lead.id, now.toISOString(), phones]);
+  await client.query("UPDATE leases SET tenant_name = NULL, updated_at = $3 WHERE agency_id = $1 AND tenant_lead_id = $2", [agencyId, lead.id, now.toISOString()]);
+  await client.query("DELETE FROM cold_call_rows WHERE agency_id = $1 AND converted_lead_id = $2", [agencyId, lead.id]);
   if (phones.length) {
     await client.query(
       "DELETE FROM cold_call_rows WHERE agency_id = $1 AND (phone_e164 = ANY($2::text[]) OR phone2_e164 = ANY($2::text[]))",

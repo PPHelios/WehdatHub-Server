@@ -7,7 +7,7 @@ const { html } = require("../html");
 
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
-const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : "");
+const day = (d) => (d ? require("../../domain/leadStages").toCairoLocal(new Date(d)).slice(0, 10) : "");
 
 function register(web, { pool, page }) {
   const show = async (req, res, { codes = [], fresh = null, error = null } = {}, status = 200) => {
@@ -30,7 +30,7 @@ ${fresh
   <label>${L(lang, "لغة الصفحة", "Page language")} <select name="lang"><option value="ar">عربي</option><option value="en">English</option></select></label>
   <button type="submit">${L(lang, "اعمل رابط المقارنة", "Make the comparison link")}</button>
 </form>
-${recent.length ? html`<section class="card"><h2>${L(lang, "مقارناتك", "Your comparisons")}</h2><ul class="muted">${recent.map((r) => html`<li data-compare-opens="${r.open_count}">${day(r.created_at)} · ${r.codes.join(" · ")} · ${L(lang, `اتفتح ${r.open_count} مرة`, `opened ${r.open_count} time(s)`)}</li>`)}</ul></section>` : ""}`
+${recent.length ? html`<section class="card"><h2>${L(lang, "مقارناتك", "Your comparisons")}</h2><ul class="muted">${recent.map((r) => html`<li data-compare-opens="${r.open_count}">${day(r.created_at)} · ${r.codes.join(" · ")} · ${L(lang, `اتفتح ${r.open_count} مرة`, `opened ${r.open_count} time(s)`)} <form method="post" action="/app/links/${r.token_hash}/revoke" class="inline" data-confirm="${L(lang, "توقف الرابط ده؟ العميل مش هيقدر يفتحه تاني.", "Stop this link? The client will not be able to open it again.")}"><button type="submit" class="link" data-revoke-link>${L(lang, "وقّف الرابط", "Stop this link")}</button></form></li>`)}</ul></section>` : ""}`
     }, status);
   };
 
@@ -42,7 +42,7 @@ ${recent.length ? html`<section class="card"><h2>${L(lang, "مقارناتك", "
     const linkLang = req.body.lang === "en" ? "en" : "ar";
     const out = await Compare.createCompareLink(pool, req.session.broker, codes, { lang: linkLang });
     if (out.error === "count") return show(req, res, { codes, error: { code: "count", text: L(lang, "اختار من 2 لـ 3 وحدات.", "Choose 2 or 3 units.") } }, 400);
-    if (out.error) return show(req, res, { codes, error: { code: "missing", text: L(lang, `مش لاقيين وحدة متاحة بالكود: ${out.missing.join("، ")}`, `No available unit with code: ${out.missing.join(", ")}`) } }, 400);
+    if (out.error) return show(req, res, { codes, error: { code: "missing", text: L(lang, `مش لاقيين وحدة متاحة بالكود: ${(out.missing || []).join("، ")}`, `No available unit with code: ${(out.missing || []).join(", ")}`) } }, 400);
     return show(req, res, { codes: out.codes, fresh: { ...out, lang: linkLang } });
   });
 }

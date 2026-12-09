@@ -192,10 +192,10 @@ async function apply(pool, actor, projectId, sheetId, { markSold = [], now = new
         created++;
       } else if (e.action === "changed") {
         const { rows } = await client.query(
-          `UPDATE listings SET price_value = $3, price_display = $4, status = CASE WHEN $5 THEN 'sold' WHEN status = 'sold' THEN 'active' ELSE status END,
+          `UPDATE listings SET price_value = $3, price_display = $4, status = CASE WHEN $5 THEN 'sold' WHEN status = 'sold' AND $7 THEN 'active' ELSE status END,
                   version = version + 1, updated_at = $6
            WHERE id = $1 AND project_id = $2 RETURNING id, price_value`,
-          [e.listing_id, project.id, e.price, T.formatAbbreviatedPrice(e.price, "EGP", "ar", "sale"), Boolean(e.sold), now.toISOString()]
+          [e.listing_id, project.id, e.price, T.formatAbbreviatedPrice(e.price, "EGP", "ar", "sale"), Boolean(e.sold), now.toISOString(), e.old_status === "sold"]
         );
         if (!rows[0]) continue;
         if (e.old_price !== e.price) await recordPrice(client, { agencyId: actor.agency_id, listingId: e.listing_id, price: e.price, source: "sheet", sheetId: sheet.id, by: actor.id, at: now, previous: e.old_price });
@@ -274,7 +274,15 @@ async function scheduleIncrease(pool, actor, projectId, { pct, effectiveOn, phas
     [actor.agency_id, project.id, phase, value, effectiveOn, actor.id]
   );
   let applied = null;
-  if (effectiveOn <= cairoDay(now)) applied = await applyIncrease(pool, rows[0], { now });
+  if (effectiveOn <= cairoDay(now)) {
+    try {
+      applied = await applyIncrease(pool, rows[0], { now });
+    } catch (err) {
+      // Nothing was applied: do not leave the row scheduled, or a retry would add a second increase.
+      await pool.query("UPDATE price_increases SET status = 'cancelled' WHERE id = $1 AND status = 'scheduled'", [rows[0].id]);
+      throw err;
+    }
+  }
   return { ok: true, increase: rows[0], applied };
 }
 
@@ -310,12 +318,14 @@ async function applyIncrease(pool, inc, { now = new Date() } = {}) {
       "SELECT id, agency_id, price_value FROM listings WHERE " + Vis.units("listings") + " AND project_id = $1 AND status = 'active' AND price_value > 0 AND details->>'catalogue' = 'true' AND ($2::uuid IS NULL OR phase_id = $2) FOR UPDATE",
       [inc.project_id, inc.phase_id]
     );
+    const prices = [];
     for (const u of units) {
       const price = round1000(Number(u.price_value) * (1 + Number(inc.pct) / 100));
+      if (price !== Number(u.price_value)) prices.push({ id: u.id, before: Number(u.price_value), after: price });
       await client.query("UPDATE listings SET price_value = $2, price_display = $3, version = version + 1, updated_at = $4 WHERE id = $1", [u.id, price, T.formatAbbreviatedPrice(price, "EGP", "ar", "sale"), now.toISOString()]);
       await recordPrice(client, { agencyId: u.agency_id, listingId: u.id, price, source: "increase", by: inc.created_by, at: now, previous: u.price_value });
     }
-    await client.query("UPDATE price_increases SET units = $2 WHERE id = $1", [inc.id, units.length]);
+    await client.query("UPDATE price_increases SET units = $2, prices = $3::jsonb WHERE id = $1", [inc.id, units.length, JSON.stringify(prices)]);
     await client.query("UPDATE projects SET prices_updated_at = $2, stale_reminded_at = NULL WHERE id = $1", [inc.project_id, now.toISOString()]);
     await client.query("COMMIT");
     return { units: units.length };

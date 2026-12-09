@@ -76,23 +76,37 @@ async function saveSpend(pool, actor, { month: monthText, spend = {} } = {}) {
   if (!isManager(actor)) return { error: "forbidden" };
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(monthText || ""))) return { error: "month" };
   const month = monthOf(monthText);
-  let saved = 0;
+  // Check every amount first, then write all rows in one transaction: a bad amount saves nothing.
+  const rows = [];
   for (const [rawSource, rawAmount] of Object.entries(spend).slice(0, 100)) {
     const source = String(rawSource || "").trim().slice(0, 60);
     if (!source || source === NONE) continue;
     const text = String(rawAmount ?? "").replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x660)).replace(/[,\s٬]/g, "");
     if (text !== "" && !/^\d{1,12}$/.test(text)) return { error: "amount", source };
-    const amount = text === "" ? 0 : Number(text);
-    if (amount === 0) {
-      await pool.query("DELETE FROM ad_spend WHERE agency_id = $1 AND month = $2 AND source = $3", [actor.agency_id, month, source]);
-    } else {
-      await pool.query(
-        `INSERT INTO ad_spend (agency_id, month, source, amount_egp, updated_by) VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (agency_id, month, source) DO UPDATE SET amount_egp = EXCLUDED.amount_egp, updated_by = EXCLUDED.updated_by, updated_at = now()`,
-        [actor.agency_id, month, source, amount, actor.id]
-      );
-      saved++;
+    rows.push({ source, amount: text === "" ? 0 : Number(text) });
+  }
+  let saved = 0;
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    for (const { source, amount } of rows) {
+      if (amount === 0) {
+        await client.query("DELETE FROM ad_spend WHERE agency_id = $1 AND month = $2 AND source = $3", [actor.agency_id, month, source]);
+      } else {
+        await client.query(
+          `INSERT INTO ad_spend (agency_id, month, source, amount_egp, updated_by) VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (agency_id, month, source) DO UPDATE SET amount_egp = EXCLUDED.amount_egp, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+          [actor.agency_id, month, source, amount, actor.id]
+        );
+        saved++;
+      }
     }
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
   }
   return { ok: true, saved };
 }

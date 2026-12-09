@@ -115,6 +115,7 @@ function register(api, { pool }) {
   api.post("/catalogue/projects/:id/phases", managers, async (req, res) => ok(res, await Catalogue.savePhase(pool, req.session.broker, req.params.id, req.body || {})));
   api.post("/catalogue/projects/:id/phases/:phaseId/delete", managers, async (req, res) => ok(res, await Catalogue.deletePhase(pool, req.session.broker, req.params.id, req.params.phaseId)));
   api.post("/catalogue/projects/:id/plans", managers, async (req, res) => ok(res, await Catalogue.savePlan(pool, req.session.broker, req.params.id, req.body || {})));
+  api.post("/catalogue/projects/:id/plans/:planId/approve", managers, async (req, res) => ok(res, await Catalogue.approvePlan(pool, req.session.broker, req.params.id, req.params.planId)));
   api.post("/catalogue/projects/:id/plans/:planId/delete", managers, async (req, res) => ok(res, await Catalogue.deletePlan(pool, req.session.broker, req.params.id, req.params.planId)));
 
   // Library
@@ -129,6 +130,7 @@ function register(api, { pool }) {
   });
 
   // Compare units for a client (a link to share)
+  api.get("/compare", async (req, res) => res.json({ items: await Compare.linksOf(pool, req.session.broker) }));
   api.post("/compare", async (req, res) => {
     const codes = Compare.parseCodes(req.body?.codes || []);
     const out = await Compare.createCompareLink(pool, req.session.broker, codes, { lang: req.body?.lang === "en" ? "en" : "ar", planState: req.planState });

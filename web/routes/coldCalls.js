@@ -34,12 +34,14 @@ function register(web, { pool, page, assets = null }) {
   web.get("/cold-calls", async (req, res) => {
     const lang = langOf(req);
     const { broker } = req.session;
+    const status = req.query.status === "archived" ? "archived" : "active";
+    const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
     const [{ sheets }, canUpload] = await Promise.all([
-      ColdCalls.listSheets(pool, broker),
+      ColdCalls.listSheets(pool, broker, { status, offset, limit: 30 }),
       ColdCalls.canManageImport(pool, broker)
     ]);
     const next = await ColdCalls.nextRow(pool, broker, null);
-    return ccPage(req, res, L(lang, "قوائم المكالمات", "Cold calls"), V.sheetsPage({ sheets, canUpload, canManageList: Authz.isManager(broker), next, lang }));
+    return ccPage(req, res, L(lang, "قوائم المكالمات", "Cold calls"), V.sheetsPage({ sheets, canUpload, canManageList: Authz.isManager(broker), next, lang, status, offset }));
   });
 
   web.get("/cold-calls/do-not-contact", async (req, res, next) => {
@@ -134,7 +136,7 @@ function register(web, { pool, page, assets = null }) {
     if (!imp || imp.status !== "ready" || !Array.isArray(grid?.tabs)) return next();
     const info = (imp.payload.tabs || []).find((t) => t.name === String(req.body?.tab ?? ""));
     if (!info) return next();
-    const allowed = new Set(ColdCallImport.KEYS);
+    const allowed = new Set([...ColdCallImport.KEYS, ...ColdCallImport.UNIT_KEYS]);
     const overrides = { ...(imp.payload.overrides || {}) };
     const mine = { ...(overrides[info.name] || {}) };
     for (const c of info.cols || []) {
@@ -263,6 +265,17 @@ function register(web, { pool, page, assets = null }) {
     return res.redirect(303, `/app/cold-calls/${req.params.id}`);
   });
 
+  web.post("/cold-calls/:id/archive", jsonBody, async (req, res) => {
+    const lang = langOf(req);
+    const archived = !["0", "false"].includes(String(req.body?.archived));
+    const out = await ColdCalls.setSheetArchived(pool, req.session.broker, req.params.id, archived, req.body?.version ?? null);
+    if (out.conflict || out.error) {
+      const code = out.conflict ? 409 : out.error === "forbidden" ? 403 : out.error === "not_found" ? 404 : 422;
+      return req.is("json") ? jsonErr(res, code, out.error || "conflict", lang) : res.redirect(303, `/app/cold-calls/${req.params.id}`);
+    }
+    return req.is("json") ? res.json(out) : res.redirect(303, archived ? "/app/cold-calls" : `/app/cold-calls/${req.params.id}`);
+  });
+
   web.post("/cold-calls/rows/:id/assign", jsonBody, async (req, res) => {
     const lang = langOf(req);
     const { broker } = req.session;
@@ -360,7 +373,8 @@ function register(web, { pool, page, assets = null }) {
     if (!["approve", "reject"].includes(req.params.decision)) return next();
     const lang = langOf(req);
     const out = await Removals.decideRemoval(pool, req.session.broker, req.params.id, req.params.decision === "approve");
-    if (out.conflict) return jsonErr(res, 409, "conflict", lang);
+    // A form post that lost a race (someone decided first) goes back to the review list, not to raw JSON.
+    if (out.conflict) return req.is("json") ? jsonErr(res, 409, "conflict", lang) : res.redirect(303, `/app/cold-calls/${out.sheetId}/review`);
     if (out.error) return jsonErr(res, out.error === "forbidden" ? 403 : out.error === "not_found" ? 404 : 422, out.error, lang);
     return req.is("json") ? res.json({ ...out, row: withStatusLabel(out.row, lang) }) : res.redirect(303, `/app/cold-calls/${out.row.sheet_id}/review`);
   });

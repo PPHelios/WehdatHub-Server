@@ -1,8 +1,8 @@
 // domain/fx.js — Dollar and euro rates per agency (EGP per one unit). Pure: no I/O.
-// A rate is set by the owner or a manager. A blank rate means "not set": units and budgets in that currency are then
-// left out of price matches, and search shows a notice.
+// An owner or manager can override the workspace default.
 "use strict";
 
+const DEFAULT_RATE = 55;
 const CURRENCIES = ["USD", "EUR"];
 const MIN_RATE = 1;
 const MAX_RATE = 1000;
@@ -50,4 +50,4 @@ function missing(currencies, rates) {
   return CURRENCIES.filter((c) => currencies.includes(c) && !rates?.[c]);
 }
 
-module.exports = { CURRENCIES, MIN_RATE, MAX_RATE, parseRate, ratesFrom, toEgp, currencyOfText, CURRENCY_WORDS, missing };
+module.exports = { DEFAULT_RATE, CURRENCIES, MIN_RATE, MAX_RATE, parseRate, ratesFrom, toEgp, currencyOfText, CURRENCY_WORDS, missing };

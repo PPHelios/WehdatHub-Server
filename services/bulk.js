@@ -34,7 +34,12 @@ async function bulkUpdate(pool, broker, { codes = [], action, pct = null }) {
       if (action === "price_pct") {
         // Developer prices follow the approved payment matrix (EDT-04).
         if (isDeveloper(listing) || !(Number(listing.price_value) > 0)) return { rollback: true, outcome: "skipped" };
-        patch = { price_value: Math.round((Number(listing.price_value) * (1 + p / 100)) / 1000) * 1000 };
+        // Round by size: a 1,500 rent must not jump to 2,000 (nearest 1000 only from 100,000 up).
+        const raw = Number(listing.price_value) * (1 + p / 100);
+        const step = raw >= 100000 ? 1000 : raw >= 10000 ? 100 : 10;
+        const next = Math.round(raw / step) * step;
+        if (!(next > 0)) return { rollback: true, outcome: "skipped" };
+        patch = { price_value: next };
       } else {
         patch = { status: STATUS_FOR[action] };
       }

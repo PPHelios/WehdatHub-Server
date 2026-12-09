@@ -10,6 +10,7 @@ const { scopeIds, inScopeSql } = require("../lib/dealScope");
 const C = require("../domain/commissionTracker");
 const Stages = require("../domain/leadStages");
 const Vis = require("../lib/visibility");
+const { withTransaction } = require("../lib/db");
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isId = (v) => UUID_RE.test(String(v || ""));
@@ -54,7 +55,7 @@ async function saveTerms(db, actor, projectId, input) {
  * The commission row of a deal on a catalogue unit (created once; a resale unit linked to a project has none, the
  * developer pays nothing on it). Call inside the deal's transaction or after it.
  */
-async function ensureForDeal(db, deal) {
+async function expectedNow(db, deal) {
   if (!deal?.listing_id || deal.status === "cancelled" || deal.finance_draft) return null;
   const { rows } = await db.query(
     `SELECT l.project_id, p.developer_id, (l.details->>'catalogue' = 'true' OR l.market = 'primary') AS developer_unit
@@ -71,6 +72,13 @@ async function ensureForDeal(db, deal) {
     [deal.agency_id, unit.project_id, deal.closed_at]
   );
   const e = C.expectedFor(terms, { price: deal.price, unitsThisYear: Math.max(1, n[0].n), dealTotal: deal.commission_total });
+  return { unit, terms, e };
+}
+
+async function ensureForDeal(db, deal) {
+  const now = await expectedNow(db, deal);
+  if (!now) return null;
+  const { unit, terms, e } = now;
   const claimable = terms?.claim_trigger === "contract" && ["signed", "paid"].includes(deal.status);
   const ins = await db.query(
     `INSERT INTO commissions (agency_id, deal_id, project_id, developer_id, rate_pct, expected_amount, status, claimable_at)
@@ -80,8 +88,26 @@ async function ensureForDeal(db, deal) {
   return ins.rows[0] || null;
 }
 
+/**
+ * The deal's price, commission or signing changed: work the developer's expected amount out again (the tier rate counts the deal
+ * itself once it is signed). Left alone when the manager linked it to a money balance or a payment was recorded. `force` is a money
+ * correction; on a plain status move only a rate-based amount is refreshed, so a manager's typed amount is not overwritten.
+ */
+async function refreshExpected(db, deal, { force = false } = {}) {
+  const { rows: [c] } = await db.query("SELECT id, status, paid_amount, rate_pct FROM commissions WHERE deal_id = $1 AND agency_id = $2", [deal.id, deal.agency_id]);
+  if (!c || c.status === "cancelled" || Number(c.paid_amount) > 0 || (!force && c.rate_pct === null)) return;
+  const now = await expectedNow(db, deal);
+  if (!now) return;
+  await db.query(
+    `UPDATE commissions SET expected_amount = $2, rate_pct = $3, updated_at = now(), version = version + 1
+      WHERE id = $1 AND (expected_amount <> $2 OR rate_pct IS DISTINCT FROM $3::numeric)
+        AND NOT EXISTS (SELECT 1 FROM deal_money_balances WHERE agency_id = commissions.agency_id AND commission_id = commissions.id)`,
+    [c.id, now.e.expected_amount, now.e.rate_pct]
+  );
+}
+
 /** A deal changed: cancelled → its commission is cancelled (unless paid); signed + "contract" trigger → claimable. */
-async function onDealChanged(db, deal) {
+async function onDealChanged(db, deal, opts = {}) {
   if (deal.status === "cancelled") {
     await db.query("UPDATE commissions SET status = 'cancelled', updated_at = now(), version = version + 1 WHERE deal_id = $1 AND status IN ('expected', 'claimable', 'claimed')", [deal.id]);
     return;
@@ -91,6 +117,7 @@ async function onDealChanged(db, deal) {
     await ensureForDeal(db, deal);
     return;
   }
+  await refreshExpected(db, deal, opts);
   if (["signed", "paid"].includes(deal.status)) {
     await db.query(
       `UPDATE commissions c SET status = 'claimable', claimable_at = now(), updated_at = now(), version = version + 1
@@ -104,7 +131,7 @@ async function onDealChanged(db, deal) {
 async function syncAgency(db, agencyId) {
   const { rows } = await db.query(
     `SELECT d.* FROM deals d JOIN listings l ON l.id = d.listing_id
-      WHERE ${Vis.units("l")} AND d.agency_id = $1 AND l.project_id IS NOT NULL AND d.status <> 'cancelled' AND NOT d.finance_draft
+      WHERE ${Vis.units("l")} AND d.agency_id = $1 AND l.project_id IS NOT NULL AND (l.details->>'catalogue' = 'true' OR l.market = 'primary') AND d.status <> 'cancelled' AND NOT d.finance_draft
         AND NOT EXISTS (SELECT 1 FROM commissions c WHERE c.deal_id = d.id) ORDER BY d.closed_at LIMIT 200`,
     [agencyId]
   );
@@ -210,8 +237,11 @@ async function pageCommissions(db, actor, opts = {}) {
     let devDateSql = "";
     if (opts.from && opts.to) {
       devParams.push(opts.from, opts.to);
-      devDateSql = ` AND d.closed_at >= $5 AND d.closed_at < $6`;
+      // Same date and signed-only rule as the tiles and the list (commissionQuery), so the numbers match.
+      const at = opts.trackedOnly ? "d.signed_at" : "d.closed_at";
+      devDateSql = ` AND ${at} >= $5 AND ${at} < $6`;
     }
+    if (opts.trackedOnly) devDateSql += " AND d.status IN ('signed', 'paid') AND NOT d.finance_draft";
     const devSql = `SELECT c.developer_id AS developer_id, coalesce(v.name, '—') AS developer_name,
             COALESCE(SUM(c.expected_amount) FILTER (WHERE c.status = 'claimable'), 0)::numeric AS claimable,
             count(*) FILTER (WHERE c.status = 'claimable')::int AS claimable_count,
@@ -357,8 +387,29 @@ async function move(db, actor, id, action, input = {}, { now = new Date() } = {}
     if ((input.paid_on && !dateOf(input.paid_on)) || paidOn > day) return { error: "invalid", field: "paid_on" };
     const payments = [...(c.payments || []), { amount: Math.round(amount), on: paidOn, by: actor.id }];
     const paid = payments.reduce((s, p) => s + Number(p.amount), 0);
+    // A number-pad slip (an extra zero) must not become real money: more than expected needs an explicit yes.
+    if (paid > c.expected_amount && !["1", "true", true, 1].includes(input.confirm_over)) return { error: "over_expected", expected: c.expected_amount, paid };
     const status = C.statusAfterPayment(c.expected_amount, paid);
     Object.assign(set, { payments: JSON.stringify(payments), paid_amount: paid, status, paid_at: status === "paid" ? `${paidOn}T09:00:00Z` : null });
+  } else if (action === "remove_payment") {
+    // Undo the last payment typed by mistake. The payment leaves the totals; the audit log keeps what it was and why.
+    const reason = String(input.reason || "").trim().slice(0, 300);
+    const last = (c.payments || []).at(-1);
+    if (!last) return { error: "state" };
+    if (!reason) return { error: "invalid", field: "reason" };
+    const payments = c.payments.slice(0, -1);
+    const paid = payments.reduce((s, p) => s + Number(p.amount), 0);
+    const status = paid > 0 ? C.statusAfterPayment(c.expected_amount, paid) : c.invoice_no ? "claimed" : c.claimable_at ? "claimable" : "expected";
+    return withTransaction(db, async (client) => {
+      const { rows } = await client.query(
+        `UPDATE commissions SET payments = $3::jsonb, paid_amount = $4, status = $5, paid_at = $6, updated_at = now(), version = version + 1
+          WHERE id = $1 AND agency_id = $2 AND version = $7 RETURNING *`,
+        [c.id, actor.agency_id, JSON.stringify(payments), paid, status, status === "paid" ? c.paid_at : null, c.version]
+      );
+      if (!rows[0]) return { error: "conflict" };
+      await require("./audit").recordStrict(client, { agencyId: actor.agency_id, brokerId: actor.id, action: "commission_payment_removed", severity: "info", targetType: "commission", targetId: c.id, payload: { amount: Number(last.amount), on: last.on, reason } });
+      return { ok: true, commission: rows[0] };
+    });
   } else if (action === "postpone") {
     if (!C.OPEN.includes(c.status)) return { error: "state" };
     const on = dateOf(input.remind_on);
@@ -419,4 +470,4 @@ async function briefItems(db, agencyId, { now = new Date() } = {}) {
   };
 }
 
-module.exports = { getTerms, saveTerms, ensureForDeal, onDealChanged, syncAgency, listCommissions, pageCommissions, getCommission, totals, statement, statementWorkbook, statusWord, move, briefItems };
+module.exports = { getTerms, saveTerms, ensureForDeal, refreshExpected, onDealChanged, syncAgency, listCommissions, pageCommissions, getCommission, totals, statement, statementWorkbook, statusWord, move, briefItems };

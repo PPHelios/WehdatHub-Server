@@ -103,3 +103,11 @@ test("QA round 4 #101: after a delete the list says which unit was deleted and t
   expect((await b.agent.get(`${rb.headers.location}&lang=en`)).text).toMatch(/Unit DL-8 deleted; a manager can restore it for 10 days/);
   expect((await b.agent.get("/app/units?deleted=%3Cb%3E&lang=en")).text).not.toMatch(/data-unit-deleted/);
 });
+
+test.each(["sold", "archived"])("restoring a %s unit preserves its earlier status", async (status) => {
+  const a = await signIn(h, "admin");
+  const l = await h.insertListing({ broker_id: a.broker.id, code: "DL-PRIOR", status });
+  expect(await UnitDelete.softDelete(h.pool, a.broker, l.id)).toMatchObject({ ok: true });
+  expect(await UnitDelete.restore(h.pool, a.broker, l.id)).toMatchObject({ ok: true });
+  expect(await statusOf(l.code)).toMatchObject({ status, deleted_at: null });
+});

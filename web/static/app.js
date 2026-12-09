@@ -207,6 +207,9 @@
     for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
     return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   }
+  function tr(en, ar) { return document.documentElement.lang === "en" ? en : ar; }
+  // A passkey needs the phone to check the person; with no screen lock the browser refuses, so say what to do.
+  function noLock() { return tr("This device could not check it is you. Set a screen lock (PIN, fingerprint or face) and try again, or sign in with the code instead.", "الجهاز ما قدرش يتأكد إنه إنت. فعّل قفل الشاشة (PIN أو بصمة أو وش) وجرب تاني، أو ادخل بالكود بدل كده."); }
   function post(path, fields) {
     var body = new URLSearchParams(fields);
     return fetch(path, { method: "POST", credentials: "same-origin", headers: { "X-CSRF-Token": meta ? meta.content : "" }, body: body });
@@ -217,24 +220,24 @@
     var box = document.getElementById("push");
     var status = box && box.querySelector("[data-push-status]");
     var say = function (t) { if (status) status.textContent = t; };
-    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return say("This browser can't receive notifications (on iPhone: add the site to the home screen first).");
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return say(tr("This browser can't receive notifications (on iPhone: add the site to the home screen first).", "المتصفح ده مش بيستقبل إشعارات (على الآيفون: ضيف الموقع للشاشة الرئيسية الأول)."));
     navigator.serviceWorker.ready.then(function (reg) {
       if (btn.getAttribute("data-push") === "disable") {
         return reg.pushManager.getSubscription().then(function (sub) {
-          if (!sub) return say("Off.");
-          return post("/app/push/unsubscribe", { endpoint: sub.endpoint }).then(function () { return sub.unsubscribe(); }).then(function () { say("Off."); });
+          if (!sub) return say(tr("Off.", "اتقفل."));
+          return post("/app/push/unsubscribe", { endpoint: sub.endpoint }).then(function () { return sub.unsubscribe(); }).then(function () { say(tr("Off.", "اتقفل.")); });
         });
       }
       return Notification.requestPermission().then(function (perm) {
-        if (perm !== "granted") return say("Notifications are blocked in this browser's settings.");
+        if (perm !== "granted") return say(tr("Notifications are blocked in this browser's settings.", "الإشعارات مقفولة من إعدادات المتصفح."));
         return reg.pushManager
           .subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(box.getAttribute("data-vapid")) })
           .then(function (sub) {
             return post("/app/push/subscribe", { endpoint: sub.endpoint, p256dh: bytesToB64(sub.getKey("p256dh")), auth: bytesToB64(sub.getKey("auth")) });
           })
-          .then(function (r) { say(r && r.ok ? "✅ On." : "Could not turn on."); });
+          .then(function (r) { say(r && r.ok ? tr("✅ On.", "✅ اتفتح.") : tr("Could not turn on.", "معرفناش نفتحه.")); });
       });
-    }).catch(function () { say("Could not turn on."); });
+    }).catch(function () { say(tr("Could not turn on.", "معرفناش نفتحه.")); });
   });
   // Passkeys (R6): add one in Settings (#passkeys), sign in with one on the sign-in page (#passkey-login).
   // Registration sends getPublicKey() (SPKI) and getAuthenticatorData(), so the server parses no CBOR.
@@ -248,7 +251,7 @@
     var btn = e.target.closest ? e.target.closest("[data-passkey-register]") : null;
     if (!btn) return;
     var box = document.getElementById("passkeys");
-    if (!hasPasskeys) return pkSay(box, "This browser can't use passkeys.");
+    if (!hasPasskeys) return pkSay(box, tr("This browser can't use passkeys.", "المتصفح ده مش بيدعم مفاتيح المرور."));
     btn.disabled = true;
     post("/app/passkey/register/options", {})
       .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error("options")); })
@@ -269,8 +272,8 @@
           alg: String(res.getPublicKeyAlgorithm())
         });
       })
-      .then(function (r) { if (r.ok) location.reload(); else pkSay(box, "Could not add the passkey."); })
-      .catch(function (err) { pkSay(box, err && err.message === "unsupported" ? "This browser can't add passkeys here; try Chrome or Safari." : "Cancelled or not possible on this device."); })
+      .then(function (r) { if (r.ok) return location.reload(); return r.json().catch(function () { return {}; }).then(function (j) { pkSay(box, j.error === "user_verification" ? noLock() : tr("Could not add the passkey.", "معرفناش نضيف مفتاح المرور.")); }); })
+      .catch(function (err) { pkSay(box, err && err.message === "unsupported" ? tr("This browser can't add passkeys here; try Chrome or Safari.", "المتصفح ده مش بيضيف مفاتيح مرور هنا، جرب Chrome أو Safari.") : noLock()); })
       .then(function () { btn.disabled = false; });
   });
   document.addEventListener("click", function (e) {
@@ -300,7 +303,7 @@
       })
       .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error("refused")); })
       .then(function (j) { location.replace(j.next || "/app/"); })
-      .catch(function () { pkSay(box, "Passkey sign-in didn't work. Turn passkeys on in Settings first, or use a bot link."); btn.disabled = false; btn.classList.remove("busy"); });
+      .catch(function () { pkSay(box, tr("Passkey sign-in didn't work. Make sure the phone has a screen lock and passkeys are on in Settings, or sign in with the code instead.", "الدخول بمفتاح المرور ما نفعش. اتأكد إن الموبايل عليه قفل شاشة وإن مفاتيح المرور شغالة من الإعدادات، أو ادخل بالكود بدل كده.")); btn.disabled = false; btn.classList.remove("busy"); });
   });
   // Unit photos to a client (/app/units/<code>/share-media): files through the share sheet, one tap to WhatsApp.
   document.addEventListener("click", function (e) {

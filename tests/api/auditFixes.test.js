@@ -123,7 +123,7 @@ test("10: a USD unit's price is never taken as EGP in a deal", async () => {
   const lead = (await Leads.captureLead(h.pool, broker, { phones: "01012300991", name: "Buyer" })).lead;
   await h.insertListing({ code: "DL-USD", broker_id: broker.id, listing_type: "sale", price_value: 250000, details: { currency: "USD" } });
   const input = { leadKey: lead.id, unitCode: "DL-USD", mode: "pct", pct: 2 };
-  expect(await Deals.prepare(h.pool, broker, input)).toMatchObject({ error: "unit_currency_price_needed" });
+  expect(await Deals.prepare(h.pool, broker, input)).toMatchObject({ draft: { price: 13750000 } });
   await h.query("UPDATE agencies SET crm_settings = jsonb_set(coalesce(crm_settings, '{}'::jsonb), '{fx}', '{\"USD\": 50}') WHERE id = $1", [broker.agency_id]);
   const ok = await Deals.prepare(h.pool, broker, input);
   expect(ok.error).toBeUndefined();

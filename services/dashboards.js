@@ -239,7 +239,8 @@ async function agencyDashboard(pool, manager, { days = 30, from = null, to = nul
     const { rows } = await pool.query("SELECT id, name FROM brokers WHERE agency_id = $1 AND id = $2 AND lower(role) = 'team_lead'", [agencyId, teamLeadId]);
     lead = rows[0] || null; // not a team lead here: the agency view
   }
-  const ids = who ? [who] : lead ? (await pool.query("SELECT id FROM brokers WHERE agency_id = $1 AND team_lead_id = $2", [agencyId, lead.id])).rows.map((r) => r.id) : null;
+  // A team includes the team lead's own leads, as the list it opens does (services/leads.js scopeWhere).
+  const ids = who ? [who] : lead ? [lead.id, ...(await pool.query("SELECT id FROM brokers WHERE agency_id = $1 AND team_lead_id = $2", [agencyId, lead.id])).rows.map((r) => r.id)] : null;
   // " AND col = ANY(ids)" when a broker or a team is picked; the agency view has no filter. Pushes ids onto the query's params.
   const scope = (col, params) => (ids ? ` AND ${col} = ANY($${params.push(ids)}::uuid[])` : "");
   const a = [agencyId];
@@ -280,7 +281,7 @@ async function agencyDashboard(pool, manager, { days = 30, from = null, to = nul
        WHERE ${Vis.leads("l")} AND d.agency_id = $1${scope("d.closing_broker_id", ds)}`,
     ds
   );
-  const brokers = (await brokerActivity(pool, agencyId, { since, until })).filter((b) => !ids || ids.includes(b.id));
+  const brokers = (await brokerActivity(pool, agencyId, { since, until })).filter((b) => !ids || (ids.includes(b.id) && b.id !== lead?.id)); // the board ranks the members, not their lead
   const board = brokers
     .filter((b) => b.active || b.deals || b.leads)
     .sort((a, b) => b.deals - a.deals || b.commission - a.commission || b.forward - a.forward || b.contacted - a.contacted || a.name.localeCompare(b.name));
@@ -308,10 +309,10 @@ async function agencyDashboard(pool, manager, { days = 30, from = null, to = nul
     const to = addCairoDaysYmd(todayYmd, -ago * 7);
     return { from, to, label: `${from.slice(5, 7)}/${from.slice(8, 10)}–${to.slice(5, 7)}/${to.slice(8, 10)}` };
   });
-  const sa = [agencyId, since.toISOString()];
+  const sa = [agencyId, since.toISOString(), until.toISOString()];
   const { rows: sources } = await pool.query(
     `SELECT coalesce(nullif(source, ''), '-') AS source, count(*)::int AS n
-       FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND created_at >= $2${scope("assigned_broker_id", sa)}
+       FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND created_at >= $2 AND created_at < $3${scope("assigned_broker_id", sa)}
       GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 3`,
     sa
   );
@@ -324,6 +325,8 @@ async function agencyDashboard(pool, manager, { days = 30, from = null, to = nul
     return acc;
   }, { disconnected: 0, failed: 0 });
   const disciplineSummary = Discipline.summarizeBoard(mode === "solo" ? [] : board);
+  // The tile opens the "no next step" list, which also holds unassigned leads: count it with the same filter and scope.
+  if (mode !== "solo") disciplineSummary.totalNoNextStep = (await Leads.listLeads(pool, manager, { countOnly: true, noNextStep: true, ...(who ? { brokerId: who } : {}), ...(lead ? { teamLeadId: lead.id } : {}) }, { now })).total;
   const ccArgs = [agencyId, since.toISOString(), until.toISOString()];
   const ccScope = scope("last_called_by", ccArgs);
   const [{ rows: ccAgg }, { rows: ccCallers }] = await Promise.all([

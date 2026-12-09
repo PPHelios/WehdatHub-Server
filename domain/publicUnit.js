@@ -20,7 +20,8 @@ const phoneOf = (b) => {
 };
 
 /** The broker a client may call: name and phone only. */
-const contactOf = (broker) => (broker ? { name: broker.name || null, phone: phoneOf(broker) } : null);
+// A deactivated sharing broker: the agency's own number, so the client still has someone to call.
+const contactOf = (broker, agency = null) => (broker ? { name: broker.name || null, phone: phoneOf(broker) } : agency?.phone ? { name: agency.name || null, phone: agency.phone } : null);
 
 /**
  * @param {Object} listing - the stored row (anything may be in it)
@@ -47,7 +48,7 @@ function toPublicUnit(listing, { agency = {}, broker = null, images = [], lang =
     summary,
     images: imgs,
     agency: { name: agency.name || null, logo_url: httpsOnly(agency.logo_url), phone: agency.phone || null },
-    contact: contactOf(broker),
+    contact: contactOf(broker, agency),
     // C7: the plans with their numbers (no source, ids or notes) and the project's name, delivery and client links.
     plans: listing.status === "active" ? ClientPlans.clientPlans(listing, lang) : [],
     project: project ? publicProject(project, materials, lang) : null,

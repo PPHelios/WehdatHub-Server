@@ -47,11 +47,11 @@ function authenticator(alg = -7) {
   return {
     credentialId: b64u(credId),
     create(challenge, opts = {}) {
-      return { credentialId: b64u(credId), clientDataJSON: b64u(clientData("webauthn.create", challenge, opts.origin)), authenticatorData: b64u(authData({ attested: true, rpId: opts.rpId })), publicKey: b64u(publicKey.export({ type: "spki", format: "der" })), alg: String(alg) };
+      return { credentialId: b64u(credId), clientDataJSON: b64u(clientData("webauthn.create", challenge, opts.origin)), authenticatorData: b64u(authData({ attested: true, rpId: opts.rpId, flags: opts.flags })), publicKey: b64u(publicKey.export({ type: "spki", format: "der" })), alg: String(alg) };
     },
-    get(challenge, { userHandle = null, origin, rpId, counter = null } = {}) {
+    get(challenge, { userHandle = null, origin, rpId, counter = null, flags } = {}) {
       if (counter !== null) count = counter - 1;
-      const ad = authData({ rpId });
+      const ad = authData({ rpId, flags });
       const cd = clientData("webauthn.get", challenge, origin);
       const signature = crypto.sign("sha256", Buffer.concat([ad, sha(cd)]), privateKey);
       return { credentialId: b64u(credId), clientDataJSON: b64u(cd), authenticatorData: b64u(ad), signature: b64u(signature), userHandle: userHandle || "" };
@@ -95,7 +95,7 @@ test("rules: authenticator data, registration and assertion checks", () => {
   expect(P.verifyAssertion(a.get(challenge), { ...stored, sign_count: 99 }, rp)).toEqual({ error: "counter" });
   const rsa = authenticator(-257);
   const r2 = P.verifyRegistration(rsa.create(challenge), rp);
-  expect(P.verifyAssertion(rsa.get(challenge), { public_key: r2.publicKey, alg: -257, sign_count: 1 }, rp)).toEqual({ signCount: 2 });
+  expect(P.verifyAssertion(rsa.get(challenge), { public_key: r2.publicKey, alg: -257, sign_count: 1 }, rp)).toEqual({ signCount: 2, uv: true });
 });
 
 test("off by default; switch on, add a passkey, sign in with it; challenges are one-time", async () => {
@@ -139,4 +139,27 @@ test("switching off removes the passkeys; a deactivated broker can't sign in", a
   await agent.post("/app/settings/passkey").type("form").send({ _csrf: csrf, enabled: "" });
   expect((await h.query("SELECT count(*)::int AS n FROM broker_passkeys"))[0].n).toBe(0);
   expect((await passkeyLogin(auth)).res.body.error).toBe("unknown");
+});
+
+test("G3: registration and sign-in need user verification; keys from before keep working and are flagged", async () => {
+  const { agent, csrf } = await signIn(h, "broker");
+  await agent.post("/app/settings/passkey").type("form").send({ _csrf: csrf, enabled: "on" });
+  // registration without the UV flag (user present only) is refused
+  const noUv = authenticator();
+  const refused = await addPasskey(agent, csrf, { create: (c) => noUv.create(c, { flags: 0x01 }) });
+  expect(refused.res.status).toBe(400);
+  expect(refused.res.body.error).toBe("user_verification");
+  expect(refused.opts.authenticatorSelection.userVerification).toBe("required");
+  // with UV it is accepted; a sign-in without UV is then refused, with UV accepted
+  const a = authenticator();
+  expect((await addPasskey(agent, csrf, a)).res.status).toBe(200);
+  expect((await passkeyLogin(a, { flags: 0x01 })).res.body.error).toBe("user_verification");
+  expect((await passkeyLogin(a)).res.status).toBe(200);
+  expect((await agent.get("/app/settings")).text).not.toContain("data-passkey-reverify");
+  // an older key (user_verified false) still signs in without UV, and the list asks to add it again
+  const old = authenticator();
+  expect((await addPasskey(agent, csrf, old)).res.status).toBe(200);
+  await h.pool.query("UPDATE broker_passkeys SET user_verified = false WHERE credential_id = $1", [old.credentialId]);
+  expect((await agent.get("/app/settings")).text).toContain("data-passkey-reverify");
+  expect((await passkeyLogin(old, { flags: 0x01 })).res.status).toBe(200);
 });

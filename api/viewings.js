@@ -34,7 +34,10 @@ function register(api, { pool }) {
     const lang = b.lang === "en" ? "en" : "ar";
     const clientLang = lead.lang || lang;
     const version = b.version === undefined || b.version === null || b.version === "" ? null : Number(b.version);
-    const r = await Viewings.schedule(pool, broker, lead.id, { at, listing, place: b.place, version, lang: clientLang });
+    const requestId = typeof b.requestId === "string" && /^[A-Za-z0-9-]{8,64}$/.test(b.requestId) ? b.requestId : null;
+    let r = await Viewings.schedule(pool, broker, lead.id, { at, listing, place: b.place, version, lang: clientLang, requestId });
+    // A retry whose first answer was lost: the showing is already saved but its link was never shown, so book it again for a fresh link.
+    if (r.replay) r = await Viewings.schedule(pool, broker, lead.id, { at, listing, place: b.place, lang: clientLang });
     if (r.conflict) return res.status(409).json({ error: "conflict", lead: leadView((await Leads.getLead(pool, broker, lead.id)) || lead) });
     if (r.error) return res.status(ERRORS[r.error] || 422).json({ error: r.error });
     const message = Viewings.clientMessage({ lead, actor: broker, listing, at, place: r.viewing.place, url: r.url, lang: clientLang });
@@ -53,7 +56,7 @@ function register(api, { pool }) {
         brokerName: r.broker_name, status: "", place: null, unitCode: null, proposedAt: null, clientNote: null
       })) });
     }
-    const from = tomorrow ? Stages.cairoDayAt(now, 1, 0) : new Date(req.query.from || now.getTime() - 12 * 3600 * 1000);
+    const from = tomorrow ? Stages.cairoDayAt(now, 1, 0) : new Date(req.query.from || Stages.cairoDayAt(now, 0, 0));
     const to = tomorrow ? Stages.cairoDayAt(now, 2, 0) : new Date(req.query.to || now.getTime() + 60 * 86400 * 1000);
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return res.status(400).json({ error: "bad_dates" });
     // all=1: the rows a "viewings" answer counted (company or team, per lead), not only the caller's own bookings.

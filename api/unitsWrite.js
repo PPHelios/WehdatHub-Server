@@ -146,31 +146,47 @@ function register(api, { pool }) {
     const listing = await unitFor(req, res);
     if (!listing) return;
     const l = await Leases.forListing(pool, listing);
-    return res.json({ rent: listing.listing_type === "rent", lease: l ? { startDate: String(l.start_date).slice(0, 10), months: l.months, rent: l.rent, increasePct: l.increase_pct, tenantName: l.tenant_name, remind: !!l.remind, done: !!l.done_at } : null });
+    return res.json({ rent: listing.listing_type === "rent", lease: l ? { startDate: l.start_date instanceof Date ? [l.start_date.getFullYear(), l.start_date.getMonth() + 1, l.start_date.getDate()].map((n, i) => String(n).padStart(i ? 2 : 4, "0")).join("-") : String(l.start_date).slice(0, 10), months: l.months, rent: l.rent, increasePct: l.increase_pct, tenantName: l.tenant_name, remind: !!l.remind, done: !!l.done_at } : null });
   });
   api.post("/units/:code/lease", async (req, res) => {
     const b = req.session.broker;
     const listing = await unitFor(req, res);
     if (!listing) return;
+    if (!(await Rights.mayWrite(pool, b))) return res.status(403).json({ error: "writes_off" });
     const body = req.body || {};
     const out = body.remove ? await Leases.remove(pool, b, listing) : await Leases.save(pool, b, listing, { start_date: body.startDate, months: body.months, rent: body.rent, increase_pct: body.increasePct, tenant_name: body.tenantName, remind: body.remind ? "1" : "" });
     if (out.error) return res.status(out.error === "forbidden" ? 403 : 422).json({ error: out.error });
     return res.json({ ok: true });
+  });
+  // The saved pin, unit number and address, so the form starts filled (only for who may see secret details).
+  api.get("/units/:code/private", async (req, res) => {
+    const listing = await unitFor(req, res);
+    if (!listing) return;
+    res.set("Cache-Control", "no-store");
+    if (!(await Privacy.canSee(pool, req.session.broker, listing))) return res.json({ pin: "", unitNo: "", address: "" });
+    const d = listing.details || {};
+    return res.json({ pin: listing.lat != null && listing.lng != null ? `${Number(listing.lat)}, ${Number(listing.lng)}` : "", unitNo: d.unit_no || "", address: d.address || "" });
   });
   api.post("/units/:code/private", async (req, res) => {
     const b = req.session.broker;
     const listing = await unitFor(req, res);
     if (!listing) return;
     if (!Authz.canEdit(b, listing)) return res.status(403).json({ error: "forbidden" });
+    if (!(await Rights.mayWrite(pool, b))) return res.status(403).json({ error: "writes_off" });
     const body = req.body || {};
+    // A field that is not sent stays as it is; an empty one clears it.
+    const sent = (k) => body[k] !== undefined && body[k] !== null;
     const raw = String(body.pin || "").trim();
     const pin = raw ? Privacy.parsePin(raw) : null;
     if (raw && !pin) return res.status(422).json({ error: "bad_pin" });
-    await Privacy.setPin(pool, b, listing, pin, { source: "app" });
+    if (sent("pin")) await Privacy.setPin(pool, b, listing, pin, { source: "app" });
     const clean = (v, n) => String(v || "").trim().slice(0, n) || null;
+    const d = listing.details || {};
+    const unitNo = sent("unitNo") ? clean(body.unitNo, 40) : d.unit_no || null;
+    const address = sent("address") ? clean(body.address, 200) : d.address || null;
     await pool.query(
       `UPDATE listings SET details = (details - 'unit_no' - 'address') || jsonb_strip_nulls(jsonb_build_object('unit_no', $3::text, 'address', $4::text)), updated_at = now() WHERE id = $1 AND agency_id = $2`,
-      [listing.id, b.agency_id, clean(body.unitNo, 40), clean(body.address, 200)]
+      [listing.id, b.agency_id, unitNo, address]
     );
     return res.json({ ok: true });
   });

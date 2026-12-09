@@ -81,6 +81,24 @@ async function currentMatches(pool, agencyId, filters, { limit = RECORDED } = {}
   return { total: rows.length ? Number(rows[0].total_count) : 0, ids: rows.map((r) => r.id), rows: rows.slice(0, SHOWN) };
 }
 
+/** Current match counts for one page of requests, in input order. */
+async function matchCounts(pool, agencyId, filtersList) {
+  if (!filtersList.length) return [];
+  const fx = await Fx.loadRates(pool, agencyId);
+  const args = [];
+  const queries = filtersList.map((filters, index) => {
+    const { sql, params } = Search.buildSearchQuery(agencyId, { filters }, { limit: 1, fx });
+    const offset = args.length;
+    args.push(...params);
+    const query = sql.replace(/\$(\d+)/g, (_, n) => "$" + (offset + Number(n)));
+    return `SELECT ${index} AS idx, COALESCE((SELECT total_count FROM (${query}) matches), 0) AS total`;
+  });
+  const { rows } = await pool.query(queries.join(" UNION ALL "), args);
+  const totals = [];
+  for (const r of rows) totals[r.idx] = Number(r.total);
+  return totals;
+}
+
 /**
  * Adds a request to a lead, or replaces one (requestId).
  * @returns {Promise<{ ok, request, lead, matches: { total, rows } } | { error: "not_found"|"forbidden"|"request_empty"|"too_many_requests" }>}
@@ -218,4 +236,4 @@ async function sendToClient(pool, actor, leadKey, listing, { lang = "ar", now = 
   return { ok: true, url: wa, lead: ev.lead || lead };
 }
 
-module.exports = { captureFilters, captureSuggestion, saveCapturedRequest, MAX_REQUESTS, listRequests, currentMatches, saveRequest, removeRequest, whoWants, sendToClient };
+module.exports = { captureFilters, captureSuggestion, saveCapturedRequest, MAX_REQUESTS, listRequests, currentMatches, matchCounts, saveRequest, removeRequest, whoWants, sendToClient };

@@ -29,13 +29,13 @@ beforeEach(async () => {
 });
 afterAll(closeHarness);
 
-test("the team view counts only the team's leads; the agency view counts all of them", async () => {
+test("the team view counts only the team's leads (the members' and the team lead's own); the agency view counts all of them", async () => {
   const manager = await row("manager");
   const agency = await Dash.agencyDashboard(h.pool, manager, { days: 30 });
   const team = await Dash.agencyDashboard(h.pool, manager, { days: 30, teamLeadId: h.BROKERS.colleague.id });
   expect(agency.teamLeadId).toBeNull();
   expect(team.teamLeadId).toBe(h.BROKERS.colleague.id);
-  expect(team.leads).toBe(1);
+  expect(team.leads).toBe(2); // Team Client and the team lead's own Lead Lead
   expect(agency.leads).toBeGreaterThan(team.leads);
   expect(team.board.map((b) => b.id)).toEqual([h.BROKERS.broker.id]);
   expect(team.teamLeads.map((t) => t.id)).toContain(h.BROKERS.colleague.id);

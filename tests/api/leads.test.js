@@ -91,6 +91,8 @@ test("extract reads a pasted message into a lead form and never saves", async ()
   const r = await call("broker", "post", "/leads/extract", { message: "عايز شقة في التجمع 01012345678" });
   expect(r.status).toBe(200);
   expect(r.body.phones).toContain("01012345678");
+  // The AI is down in this harness: the answer says so and does not invent a client type.
+  expect(r.body).toMatchObject({ aiFailed: true, kind: null });
   expect((await call("broker", "get", "/leads")).body.total).toBe(0);
   expect((await call("broker", "post", "/leads/extract", {})).status).toBe(400);
 });
@@ -361,7 +363,7 @@ test("a dashboard period (days or from/to) limits the list and tab counts to lea
   expect(last30.body.total).toBe(1);
   expect(last30.body.items[0].name).toBe("New lead");
   expect((await call("broker", "get", "/leads/counts?days=30")).body.counts.all).toBe(1);
-  const day = fortyDaysAgo.slice(0, 10);
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date(fortyDaysAgo));
   expect((await call("broker", "get", `/leads?from=${day}&to=${day}`)).body.items.map((l) => l.name)).toEqual(["Old lead"]);
 });
 
@@ -385,4 +387,21 @@ test("a client's data export (agency owner only, as base64 zip) and the viewing 
   expect(ics.status).toBe(200);
   expect(ics.body.text).toContain("BEGIN:VCALENDAR");
   expect((await call("colleague", "get", `/leads/${ref}/viewing.ics`)).status).toBe(404);
+});
+
+test("adding a number that is already a lead keeps the new notes as a note on that lead", async () => {
+  const first = await call("broker", "post", "/leads", { phone1: "01012349999", name: "Mona", kind: "buyer", lawfulBasis: "client_request", notes: "first notes" });
+  const again = await call("broker", "post", "/leads", { phone1: "01012349999", name: "Mona B", kind: "buyer", lawfulBasis: "client_request", notes: "wants 3BR in Zayed, budget 6M" });
+  expect(again.body.outcome).toBe("merged");
+  const rows = await h.query("SELECT data->>'text' AS t FROM lead_events WHERE lead_id = (SELECT id FROM leads WHERE ref = $1 AND agency_id = $2) AND kind = 'note'", [Number(first.body.lead.ref.slice(2)), h.AGENCY_A]);
+  expect(rows.map((r) => r.t)).toContain("wants 3BR in Zayed, budget 6M");
+});
+
+test("a client who asked to be erased can be saved again only with allowErased", async () => {
+  await h.seedBroker("manager");
+  const a = (await call("broker", "post", "/leads", { phone1: "01012345678", name: "Sara", kind: "buyer", lawfulBasis: "client_request" })).body.lead;
+  expect((await call("manager", "post", `/leads/${a.ref}/erase`, { confirm: "5678" })).status).toBe(200);
+  const again = { phone1: "01012345678", name: "Sara", kind: "buyer", lawfulBasis: "client_request" };
+  expect((await call("broker", "post", "/leads", again)).body.error).toBe("erased_before");
+  expect((await call("broker", "post", "/leads", { ...again, allowErased: true })).status).toBe(201);
 });

@@ -151,8 +151,9 @@ async function results(pool, actor, sheetId, { runId = null, from = null, to = n
     sheet: { id: sheet.id, title: sheet.title, status: sheet.status },
     run: run ? { id: run.id, campaign_name: run.campaign_name, started_at: run.started_at, closed_at: run.closed_at } : null,
     runs: runs.map((r) => ({ id: r.id, campaign_name: r.campaign_name, started_at: r.started_at, closed_at: r.closed_at })),
-    eligible,
-    coverage: pct(figures.attempted, eligible),
+    // shortcut: rows converted or removed after being called leave the live cohort, so the base is never below attempted; upgrade to a frozen per-row cohort if exact rates are needed.
+    eligible: Math.max(eligible ?? 0, figures.attempted),
+    coverage: pct(figures.attempted, Math.max(eligible ?? 0, figures.attempted)),
     ...figures,
     unassigned: state.unassigned,
     activeCallbacks: state.active_callbacks,
@@ -199,8 +200,8 @@ async function compareRuns(pool, actor, sheetId, { now = new Date() } = {}) {
     const f = await eventFigures(pool, actor.agency_id, [r.id], { to: end.toISOString() });
     rows.push({
       id: r.id, campaign_name: r.campaign_name, started_at: r.started_at, closed_at: r.closed_at,
-      eligible: r.eligible_rows, attempted: f.attempted, reached: f.reached, reachRate: f.reachRate,
-      coverage: pct(f.attempted, r.eligible_rows), newLeads: f.newLeads, ownersAdded: f.ownersAdded, unitsCreated: f.unitsCreated
+      eligible: Math.max(r.eligible_rows ?? 0, f.attempted), attempted: f.attempted, reached: f.reached, reachRate: f.reachRate,
+      coverage: pct(f.attempted, Math.max(r.eligible_rows ?? 0, f.attempted)), newLeads: f.newLeads, ownersAdded: f.ownersAdded, unitsCreated: f.unitsCreated
     });
   }
   return { days, runs: rows };
@@ -223,9 +224,19 @@ async function outcomeRows(pool, actor, sheetId, { kind, runId = null, from = nu
       ORDER BY e.occurred_at DESC LIMIT $6`,
     [actor.agency_id, ids, kind, from, to, Math.min(Math.max(1, Number(limit) || 100), 200)]
   );
-  const callers = {};
-  for (const r of rows) callers[r.logged_by || "—"] = (callers[r.logged_by || "—"] || 0) + 1;
-  return { kind, rows, callers: Object.entries(callers).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count) };
+  // Callers and the total come from every matching event, not the capped list, so the drill-down matches the tile.
+  const { rows: byCaller } = await pool.query(
+    `SELECT COALESCE(b.name, '—') AS name, count(*)::int AS count
+       FROM cold_call_run_events e
+       JOIN cold_call_rows r ON r.agency_id = e.agency_id AND r.id = e.row_id
+       LEFT JOIN brokers b ON b.id = e.broker_id AND b.agency_id = e.agency_id
+      WHERE e.agency_id = $1 AND e.run_id = ANY($2::uuid[]) AND e.kind = $3
+        AND ($4::timestamptz IS NULL OR e.occurred_at >= $4) AND ($5::timestamptz IS NULL OR e.occurred_at < $5)
+      GROUP BY 1 ORDER BY 2 DESC, 1`,
+    [actor.agency_id, ids, kind, from, to]
+  );
+  const total = byCaller.reduce((n, c) => n + c.count, 0);
+  return { kind, rows, callers: byCaller, total, more: total > rows.length };
 }
 
 /** Home for a caller: how many of their rows are due now across active sheets (same rules as the queue). */
@@ -267,7 +278,7 @@ async function campaignCards(pool, viewer, now = new Date()) {
 
 /** A cold-call campaign question: progress, results, who called, or a comparison. */
 const CAMPAIGN_Q = /(cold ?calls?|campaigns?|calling|حمل[هة]|الحملات|حملات|مكالمات بارد[هة]|المكالمات البارد[هة]|الكول كول)/;
-const AD_Q = /(ads?|advert|facebook|instagram|اعلان|إعلان|فيسبوك|انستجرام)/;
+const AD_Q = /(\bads?\b|advert|facebook|instagram|اعلان|إعلان|فيسبوك|انستجرام)/;
 const COMPARE_Q = /(compare|comparison|vs\b|versus|قارن|مقارن[هة]|احسن حمل[هة])/;
 
 /**

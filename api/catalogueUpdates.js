@@ -10,7 +10,7 @@ const Plans = require("../domain/plans");
 const RateLimit = require("../lib/rateLimit");
 const { isManager } = require("../lib/authz");
 
-const STATUS = { forbidden: 403, not_found: 404, too_late: 409, rate: 429, quota: 402, daily: 402, user: 402, off: 403 };
+const STATUS = { forbidden: 403, not_found: 404, too_late: 409, cannot_undo: 409, rate: 429, quota: 402, daily: 402, user: 402, off: 403 };
 
 function register(api, { pool }) {
   const managers = (req, res, next) => (isManager(req.session.broker) ? next() : res.status(403).json({ error: "forbidden" }));
@@ -90,7 +90,8 @@ function register(api, { pool }) {
     if (r.error === "forbidden") return res.status(403).json({ error: "forbidden" });
     if (r.error === "not_found") return res.status(404).json({ error: "not_found" });
     if (r.error === "unit_limit") return res.status(403).json({ error: "unit_limit", message: Plans.unitLimitText(r.limit, langOf(req)) });
-    if (r.error) return res.status(409).json({ error: "already_done" });
+    if (r.error === "stale") return res.status(409).json({ error: "already_done" });
+    if (r.error) return res.status(422).json({ error: r.error });
     return res.json({ ok: true, created: r.created, updated: r.updated, sold: r.sold });
   });
   api.post("/catalogue/projects/:id/sheets/:sid/discard", managers, async (req, res) => {

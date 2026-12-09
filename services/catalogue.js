@@ -28,6 +28,11 @@ const text = (v, max) => {
   const s = String(v ?? "").replace(/\s+/g, " ").trim();
   return s ? s.slice(0, max) : null;
 };
+// Multi-line fields (notes, previous projects): lines stay lines; only spaces inside a line and runs of blank lines collapse.
+const mtext = (v, max) => {
+  const s = String(v ?? "").replace(/\r\n?/g, "\n").split("\n").map((l) => l.replace(/[ \t\f\v]+/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return s ? s.slice(0, max) : null;
+};
 /** A number typed in a form (Arabic digits and thousands commas allowed); null when empty; NaN when not a number. */
 function num(v) {
   const s = normalizeArabicDigits(String(v ?? "")).replace(/[,،\s]/g, "").replace(/٫/g, ".").replace(/%$/, "");
@@ -88,12 +93,12 @@ function developerFields(input) {
       name_en: text(input.name_en, 120),
       contact_name: text(input.contact_name, 120),
       contact_phone: phone ? normalizeArabicDigits(phone) : null,
-      notes: text(input.notes, 4000),
-      about: text(input.about, 2000),
-      past_projects: text(input.past_projects, 2000),
-      delivery_record: text(input.delivery_record, 2000),
-      usual_payment_terms: text(input.usual_payment_terms, 2000),
-      warnings: text(input.warnings, 2000)
+      notes: mtext(input.notes, 4000),
+      about: mtext(input.about, 2000),
+      past_projects: mtext(input.past_projects, 2000),
+      delivery_record: mtext(input.delivery_record, 2000),
+      usual_payment_terms: mtext(input.usual_payment_terms, 2000),
+      warnings: mtext(input.warnings, 2000)
     }
   };
 }
@@ -226,7 +231,7 @@ function projectFields(input) {
       delivery_year: year,
       delivery_quarter: year ? quarter : null,
       maintenance_pct: maint,
-      notes: text(input.notes, 4000)
+      notes: mtext(input.notes, 4000)
     }
   };
 }
@@ -282,10 +287,11 @@ async function saveProject(db, actor, input = {}) {
     if (input.id) {
       if (!isId(input.id)) return { error: "not_found" };
       const { rows } = await db.query(
-        `UPDATE projects SET name = $3, name_en = $4, status = $5, district = $6, city = $7, delivery_year = $8, delivery_quarter = $9,
+        `UPDATE projects SET name = $3, name_en = $4, status = $5, district = CASE WHEN $14 THEN district ELSE $6 END, city = CASE WHEN $14 THEN city ELSE $7 END, delivery_year = $8, delivery_quarter = $9,
                 maintenance_pct = $10, notes = $11, developer_id = $12, developer_name = $13, updated_at = now()
          WHERE id = $1 AND agency_id = $2 RETURNING *`,
-        [input.id, actor.agency_id, ...params]
+        // The app sends the place as area_id only: a typed district/city stays when the request names neither.
+        [input.id, actor.agency_id, ...params, input.district === undefined && input.city === undefined]
       );
       if (!rows[0]) return { error: "not_found" };
       await syncUnits(db, rows[0].id);
@@ -361,6 +367,21 @@ async function getProject(db, actor, id) {
     db.query("SELECT key, label_ar, label_en, value FROM project_facts WHERE project_id = $1 ORDER BY created_at", [id]).then((r) => r.rows)
   ]);
   return { project, developer, phases, plans, materials, units, facts };
+}
+
+/**
+ * The project's units a client may be shown: active, in EGP (an EGP price page never mixes a USD/EUR unit in), no row cap
+ * (getProject stops at 200 for the project page). Sold and archived units are left out.
+ */
+async function availableUnits(db, actor, projectId) {
+  if (!isId(projectId)) return [];
+  const { rows } = await db.query(
+    `SELECT id, code, property_type, area_value, bedrooms, price_value, status, phase_id, developer_unit_code, inventory_type, details, feature_keys
+     FROM listings WHERE ${Vis.units("listings")} AND project_id = $1 AND agency_id = $2 AND status = 'active' AND coalesce(details->>'currency', 'EGP') = 'EGP'
+     ORDER BY code LIMIT 5000`,
+    [projectId, actor.agency_id]
+  );
+  return rows;
 }
 
 async function savePhase(db, actor, projectId, input = {}) {
@@ -523,6 +544,19 @@ async function savePlan(db, actor, projectId, input = {}) {
   return { ok: true, plan };
 }
 
+async function approvePlan(db, actor, projectId, planId) {
+  if (!isManager(actor)) return { error: "forbidden" };
+  const project = await projectRow(db, actor, projectId);
+  if (!project || !isId(planId)) return { error: "not_found" };
+  const { rowCount } = await db.query(
+    "UPDATE project_plans SET exception_status = 'approved', updated_at = now() WHERE id = $1 AND project_id = $2 AND agency_id = $3 AND exception_status IN ('needs_approval', 'approved')",
+    [planId, project.id, actor.agency_id]
+  );
+  if (!rowCount) return { error: "not_found" };
+  await syncUnits(db, project.id);
+  return { ok: true };
+}
+
 async function deletePlan(db, actor, projectId, planId) {
   if (!isManager(actor)) return { error: "forbidden" };
   const project = await projectRow(db, actor, projectId);
@@ -566,7 +600,7 @@ async function syncUnits(db, projectId) {
   );
   let n = 0;
   for (const u of units) {
-    const mine = plans.filter((p) => !p.phase_id || p.phase_id === u.phase_id).map((p) => unitPlan(p, project));
+    const mine = plans.filter((p) => p.exception_status !== "needs_approval" && (!p.phase_id || p.phase_id === u.phase_id)).map((p) => unitPlan(p, project));
     const current = (u.payment_terms?.plans || []).filter((p) => p.source !== "project");
     const next = [...mine, ...current];
     if (JSON.stringify(next) === JSON.stringify(u.payment_terms?.plans || [])) continue;
@@ -868,10 +902,12 @@ module.exports = {
   saveProject,
   archiveProject,
   getProject,
+  availableUnits,
   savePhase,
   deletePhase,
   planFields,
   savePlan,
+  approvePlan,
   deletePlan,
   unitPlan,
   syncUnits,

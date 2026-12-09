@@ -97,11 +97,13 @@ function verifyRegistration(input, { challenge, origin, rpId }) {
  * Sign-in: { clientDataJSON, authenticatorData, signature } (base64url) with the stored { public_key, alg, sign_count }
  * → { signCount } | { error }.
  */
-function verifyAssertion(input, stored, { challenge, origin, rpId }) {
+function verifyAssertion(input, stored, { challenge, origin, rpId, requireUv = false }) {
   const cd = checkClientData(input.clientDataJSON, { type: "webauthn.get", challenge, origin });
   if (cd.error) return cd;
   const a = checkAuthData(input.authenticatorData, rpId);
   if (a.error) return a;
+  const uv = Boolean(a.ad.flags & FLAG_UV);
+  if (requireUv && !uv) return { error: "user_verification" };
   const sig = fromB64u(input.signature);
   if (!sig || !sig.length) return { error: "signature" };
   let ok = false;
@@ -115,7 +117,7 @@ function verifyAssertion(input, stored, { challenge, origin, rpId }) {
   const before = Number(stored.sign_count) || 0;
   // A counter that stops growing means a copied key (authenticators that always send 0 are fine).
   if ((a.ad.signCount || before) && a.ad.signCount <= before) return { error: "counter" };
-  return { signCount: a.ad.signCount };
+  return { signCount: a.ad.signCount, uv };
 }
 
 module.exports = { ALGS, b64u, fromB64u, newChallenge, parseAuthData, challengeOf, verifyRegistration, verifyAssertion };
