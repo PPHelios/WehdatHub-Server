@@ -130,7 +130,7 @@
     "app": "Search"
   },
   "settings.js": {
-    "app": "Notifications (more settings on the website)"
+    "app": "Notifications, FX rates (more settings on the website)"
   },
   "signup.js": {
     "web": "public sign-up"
@@ -151,7 +151,7 @@
     "app": "Units"
   },
   "usage.js": {
-    "app": "Usage (read)"
+    "app": "Usage, AI limits (read + set)"
   },
   "viewing.js": {
     "app": "Viewings"
