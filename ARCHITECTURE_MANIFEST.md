@@ -154,6 +154,7 @@
   | `168_passkey_user_verified.sql` | Adds `broker_passkeys.user_verified` (default false): passkeys now need user verification; keys added before keep working and the Settings list asks the user to add them again. |
   | `180_price_increase_prices.sql` | Adds `price_increases.prices` (jsonb `[{id,before,after}]`): every applied increase keeps the prices it changed, so undo also works after the hourly job applied a future-dated increase. |
   | `184_listing_status_before_delete.sql` | Keeps the last status of a deleted unit for restore. |
+  | `185_ops_daily.sql` | `ops_daily`: one row per day per scheduler job and per web route (runs, errors, time, latency buckets for p95). Written by `lib/opsDaily.js`; shown in the board's performance tab. Replaces per-run job rows in `operation_logs`. |
 
 * **Non-Blocking Port Binding:** The HTTP server (`app.listen`) must bind immediately to `process.env.PORT` to satisfy Render health probes within the platform's timeout window. Heavy initialization tasks (font loading, recovery routines) must run asynchronously in the background.
 * **Graceful Termination & Drain Protocol:** On `SIGTERM` or `SIGINT`, the service enters a draining state:

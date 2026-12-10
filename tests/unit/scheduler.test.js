@@ -15,7 +15,7 @@ beforeAll(async () => {
   db = await createTestDb();
 });
 afterAll(() => db.pool.end());
-beforeEach(() => q("TRUNCATE crm_jobs; DELETE FROM operation_logs WHERE operation_type LIKE 'crm_job_%'"));
+beforeEach(() => q("TRUNCATE crm_jobs; DELETE FROM ops_daily; DELETE FROM error_events WHERE source = 'job'"));
 
 function counter(name, everyMs = 60000, body) {
   const job = {
@@ -40,8 +40,8 @@ test("a due job runs, records its outcome, watermark and a counts-only telemetry
 
   const { rows } = await q("SELECT * FROM crm_jobs WHERE name = 'sweep'");
   expect(rows[0]).toMatchObject({ last_status: "success", run_count: 1, watermark: { upTo: 1 } });
-  const log = await q("SELECT status, metadata FROM operation_logs WHERE operation_type = 'crm_job_sweep'");
-  expect(log.rows).toEqual([{ status: "success", metadata: { counts: { done: 3 } } }]);
+  const day = await q("SELECT runs, errors FROM ops_daily WHERE kind = 'job' AND name = 'sweep'");
+  expect(day.rows).toEqual([{ runs: 1, errors: 0 }]);
 
   // The next run gets the stored watermark.
   await s.tick({ now: T0 + 60000 });
@@ -87,10 +87,15 @@ test("a failing job doesn't stop the others and is retried when due", async () =
     { name: "bad", last_status: "failed", last_error: "boom" },
     { name: "good", last_status: "success", last_error: null }
   ]);
-  const log = await q("SELECT status, error_code FROM operation_logs WHERE operation_type = 'crm_job_bad'");
-  expect(log.rows).toEqual([{ status: "failed", error_code: "JOB_FAILED" }]);
+  const day = await q("SELECT runs, errors FROM ops_daily WHERE kind = 'job' AND name = 'bad'");
+  expect(day.rows).toEqual([{ runs: 1, errors: 1 }]);
+  const err = await q("SELECT fingerprint, message FROM error_events WHERE source = 'job'");
+  expect(err.rows).toEqual([{ fingerprint: "job:bad", message: "boom" }]);
   await s.tick({ now: T0 + 60000 });
   expect(bad.runs).toHaveLength(2);
+  // The second failure within 10 minutes is counted but writes no new error row.
+  expect((await q("SELECT runs, errors FROM ops_daily WHERE kind = 'job' AND name = 'bad'")).rows).toEqual([{ runs: 2, errors: 2 }]);
+  expect((await q("SELECT count(*)::int AS n FROM error_events WHERE source = 'job'")).rows[0].n).toBe(1);
 });
 
 test("a job left running by a crashed instance is reclaimed only after it goes stale", async () => {
@@ -127,13 +132,13 @@ test("createApp builds a disabled scheduler under tests", () => {
   expect(loadConfig({ NODE_ENV: "development", SCHEDULER_ENABLED: "false" }).scheduler.enabled).toBe(false);
 });
 
-test("a quiet run (nothing done, fast) writes no telemetry row, but a run that did work or failed still does", async () => {
+test("every run is counted per day, quiet or not", async () => {
   const quietJob = counter("quiet", 60000, () => ({ counts: { sent: 0, delivered: 0 } }));
   const busyJob = counter("busy", 60000, () => ({ counts: { sent: 2 } }));
   const s = createScheduler({ pool: db.pool, jobs: [quietJob, busyJob], log: quiet });
   await s.tick({ now: T0 });
-  const rows = (await q("SELECT operation_type FROM operation_logs WHERE operation_type IN ('crm_job_quiet', 'crm_job_busy')")).rows.map((r) => r.operation_type);
-  expect(rows).toEqual(["crm_job_busy"]);
+  const rows = (await q("SELECT name, runs FROM ops_daily WHERE kind = 'job' ORDER BY name")).rows;
+  expect(rows).toEqual([{ name: "busy", runs: 1 }, { name: "quiet", runs: 1 }]);
   expect((await q("SELECT last_status FROM crm_jobs WHERE name = 'quiet'")).rows[0].last_status).toBe("success");
 });
 

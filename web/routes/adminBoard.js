@@ -122,7 +122,11 @@ ${table([L(lang, "الشركة", "Agency"), L(lang, "الباقة", "Plan"), L(l
 ${table([L(lang, "الإجراء", "Action"), L(lang, "مكالمات", "Calls"), L(lang, "ج.م", "EGP"), L(lang, "نسبة %", "Share %"), L(lang, "نسبة التوكنز من الكاش", "Cached input %")], data.actions.map((x) => [x.action, num(x.calls), num(x.egp), `${x.sharePct}%`, x.cachedPct == null ? "—" : `${x.cachedPct}%`]), lang)}`;
   }
   if (tab === "performance") {
-    return html`<h3>${L(lang, "متوسط الوقت لكل مرحلة (ms)", "Average time per stage (ms)")}</h3>
+    return html`<h3>${L(lang, "الصفحات والطلبات (ms)", "Web routes (ms)")}</h3>
+${table([L(lang, "المسار", "Route"), L(lang, "طلبات", "Requests"), L(lang, "أخطاء", "Errors"), "avg ms", "p95 ms", "max ms"], (data.routes || []).map((x) => [x.name, num(x.runs), num(x.errors), num(x.avgMs), x.p95Ms == null ? "—" : num(x.p95Ms), num(x.maxMs)]), lang)}
+<h3>${L(lang, "المهام المجدولة (ms)", "Scheduled jobs (ms)")}</h3>
+${table([L(lang, "المهمة", "Job"), L(lang, "تشغيلات", "Runs"), L(lang, "أخطاء", "Errors"), "avg ms", "p95 ms", "max ms"], (data.jobs || []).map((x) => [x.name, num(x.runs), num(x.errors), num(x.avgMs), x.p95Ms == null ? "—" : num(x.p95Ms), num(x.maxMs)]), lang)}
+<h3>${L(lang, "متوسط الوقت لكل مرحلة (ms)", "Average time per stage (ms)")}</h3>
 ${kv(Object.entries(data.avgMs || {}).map(([k, v]) => [k, v]), lang)}
 <h3>${L(lang, "وقت تجهيز الصور والفلايرات (p95 ms)", "Image and flyer stages (p95 ms)")}</h3>
 ${kv(Object.entries(data.mediaP95Ms || {}).map(([k, v]) => [k, v]), lang)}

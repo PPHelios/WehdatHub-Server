@@ -9,6 +9,7 @@ const Signup = require("./signup");
 const Vis = require("../lib/visibility");
 const ChatImportReport = require("./chatImportReport");
 const PlaceReview = require("./placeReview");
+const OpsDaily = require("../lib/opsDaily");
 
 const DAY = 24 * 3600 * 1000;
 const TABS = ["overview", "money", "ai", "performance", "search", "agencies", "operations", "health", "content"];
@@ -141,7 +142,9 @@ async function computePerformance(pool, since) {
     count(*)::int AS calls, round(percentile_cont(0.95) WITHIN GROUP (ORDER BY ms))::int AS p95_ms
     FROM usage_events WHERE created_at >= $1 AND event IN ('voice_transcript_outcome', 'server_voice_request', 'server_voice_upload', 'server_voice_transcription')
     GROUP BY 1, 2 ORDER BY 1, 2`, [since]);
-  return { byAction, avgMs: delays, mediaP95Ms, voiceStages };
+  const routes = await OpsDaily.table(pool, "route", since);
+  const jobs = await OpsDaily.table(pool, "job", since);
+  return { byAction, avgMs: delays, mediaP95Ms, voiceStages, routes, jobs };
 }
 
 async function computeSearch(pool, since) {

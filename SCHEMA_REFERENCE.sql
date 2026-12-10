@@ -2363,6 +2363,24 @@ CREATE TABLE IF NOT EXISTS public.helper_actions (
   captured_at timestamp with time zone
 );
 
+CREATE TABLE IF NOT EXISTS public.ops_daily (
+  day date NOT NULL,
+  kind text NOT NULL,
+  name text NOT NULL,
+  runs integer DEFAULT 0 NOT NULL,
+  errors integer DEFAULT 0 NOT NULL,
+  sum_ms bigint DEFAULT 0 NOT NULL,
+  max_ms integer DEFAULT 0 NOT NULL,
+  b0 integer DEFAULT 0 NOT NULL,
+  b1 integer DEFAULT 0 NOT NULL,
+  b2 integer DEFAULT 0 NOT NULL,
+  b3 integer DEFAULT 0 NOT NULL,
+  b4 integer DEFAULT 0 NOT NULL,
+  b5 integer DEFAULT 0 NOT NULL,
+  b6 integer DEFAULT 0 NOT NULL,
+  b7 integer DEFAULT 0 NOT NULL
+);
+
 ALTER TABLE ad_spend ADD CONSTRAINT ad_spend_pkey PRIMARY KEY (agency_id, month, source);
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_pkey PRIMARY KEY (tab, period_days);
 ALTER TABLE agencies ADD CONSTRAINT agencies_pkey PRIMARY KEY (id);
@@ -2428,6 +2446,7 @@ ALTER TABLE log_daily_summary ADD CONSTRAINT log_daily_summary_pkey PRIMARY KEY 
 ALTER TABLE map_places ADD CONSTRAINT map_places_pkey PRIMARY KEY (id);
 ALTER TABLE notifications ADD CONSTRAINT notifications_pkey PRIMARY KEY (id);
 ALTER TABLE operation_logs ADD CONSTRAINT operation_logs_pkey PRIMARY KEY (id);
+ALTER TABLE ops_daily ADD CONSTRAINT ops_daily_pkey PRIMARY KEY (day, kind, name);
 ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_pkey PRIMARY KEY (id);
 ALTER TABLE passkey_challenges ADD CONSTRAINT passkey_challenges_pkey PRIMARY KEY (challenge);
 ALTER TABLE payments ADD CONSTRAINT payments_pkey PRIMARY KEY (id);
@@ -2713,6 +2732,7 @@ ALTER TABLE notifications ADD CONSTRAINT notifications_channel_check CHECK ((cha
 ALTER TABLE notifications ADD CONSTRAINT notifications_reason_check CHECK ((reason = ANY (ARRAY['chosen'::text, 'fallback'::text, 'no_credits'::text, 'window_closed'::text, 'quiet_hours'::text, 'merged'::text, 'no_push'::text, 'not_linked'::text, 'switched_off'::text, 'batched'::text, 'policy_off'::text, 'retry'::text, 'send_failed'::text, 'recovered'::text])));
 ALTER TABLE notifications ADD CONSTRAINT notifications_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'held'::text, 'queued'::text, 'sent'::text, 'failed'::text, 'skipped'::text])));
 ALTER TABLE notifications ADD CONSTRAINT notifications_url_check CHECK (((url IS NULL) OR (url ~~ '/app/%'::text)));
+ALTER TABLE ops_daily ADD CONSTRAINT ops_daily_kind_check CHECK ((kind = ANY (ARRAY['job'::text, 'route'::text])));
 ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_kind_check CHECK ((kind = 'rename'::text));
 ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])));
 ALTER TABLE passkey_challenges ADD CONSTRAINT passkey_challenges_kind_check CHECK ((kind = ANY (ARRAY['register'::text, 'login'::text])));

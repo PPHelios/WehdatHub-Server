@@ -44,6 +44,8 @@ function createApp({ pool, config = getConfig(), jobs, tapGuard = TapGuard.creat
   app.disable("x-powered-by");
   // Smaller pages and downloads over slow mobile connections (images and other already-compressed types are skipped by default).
   app.use(require("compression")());
+  // Timing for every route (web, public pages, mobile API, webhook): slow pages and per-route counts.
+  app.use(require("./lib/slowRequests").middleware(pool));
 
   // Plans, bundles and credits per action come from the database (owner page); keep the in-memory copy fresh.
   app.use((_req, _res, next) => {
@@ -329,6 +331,7 @@ async function start() {
           "All in-flight turns completed. Closing PostgreSQL pool..."
         );
         await Flyer.stopFlyerWorker().catch(() => {});
+        await require("./lib/opsDaily").flush(pool).catch(() => {});
         await pool.end().catch(() => {});
         console.log("Graceful shutdown complete.");
         process.exit(0);
