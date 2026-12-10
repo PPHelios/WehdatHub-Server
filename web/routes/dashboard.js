@@ -268,8 +268,10 @@ function newAgencySection(lang, csrf) {
 `;
 }
 
-function billingSections(b, lang) {
-  const day = (x) => new Date(x).toISOString().slice(0, 10);
+const day10 = (x) => new Date(x).toISOString().slice(0, 10);
+
+function signupSections(b, lang) {
+  const day = day10;
   return html`${b.csrf !== undefined ? newAgencySection(lang, b.csrf) : ""}<section class="card" id="signups">
   <h2>🏢 ${L(lang, "التسجيل", "Sign-up")}</h2>
   <p><a href="/app/owner/board?tab=health&days=30#trial-funnel">${L(lang, "متابعة التجارب واستخدام المميزات", "Trial funnel and feature use")}</a></p>
@@ -310,8 +312,12 @@ function billingSections(b, lang) {
   <td class="row">${Billing.GRACE_EXTEND_DAYS.map((n) => html`<form method="post" action="/app/owner/grace/${t.id}/extend"><input type="hidden" name="days" value="${n}"><button type="submit" class="secondary">+${n} ${L(lang, "يوم سماح", "grace days")}</button></form>`)}</td></tr>`
       )}</tbody></table></div>`
     : html`<p class="muted">${L(lang, "مفيش.", "None.")}</p>`}
-</section>
-<section class="card" id="payments">
+</section>`;
+}
+
+function paymentsSection(b, lang) {
+  const day = day10;
+  return html`<section class="card" id="payments">
   <form method="post" action="/app/owner/payment-channels" class="stack">
     <label><input type="checkbox" name="sms" value="1"${b.channels?.sms ? html` checked` : ""}> ${L(lang, "تفعيل التحقق برسائل البنك", "Enable bank SMS verification")}</label>
     <label><input type="checkbox" name="telegram" value="1"${b.channels?.telegram ? html` checked` : ""}> ${L(lang, "تفعيل الموافقة اليدوية في تيليجرام", "Enable manual Telegram approval")}</label>
@@ -643,23 +649,30 @@ function demosSection(demos, lang, csrf) {
 </section>`;
 }
 
-function ownerPage(d, lang, { billing = null, notice = null, reading = [], credits = null, referrals = null, intakes = { rows: [], summary: { active: 0, disconnected: 0, leads30: 0, failed30: 0, graphCalls30: 0 }, agencies: [], log: [] }, openTab = 0, stuck = [], agencies = [], log = [], csrf = "", places = { groups: [], topAreas: [], subzones: [] }, analytics = null } = {}) {
+const OWNER_TABS = { overview: 0, agencies: 1, money: 2, market: 3, health: 4, admin: 5 };
+
+/** Admin tab: links to the owner's other pages (the search review link lives in Overview only). */
+function adminLinks(lang) {
+  const row = (href, ar, en) => html`<li class="listrow"><a href="${href}">${L(lang, ar, en)}</a></li>`;
+  return html`<section class="card list" id="owner-tools"><h2>${L(lang, "أدوات المالك", "Owner tools")}</h2><ul class="rows">${row("/app/owner/map", "أماكن الخريطة", "Map places")}${row("/app/owner/queue", "طابور الاعتماد", "Approval queue")}${row("/app/owner/library", "مكتبة المشاريع", "Project library")}${row("/app/owner/compound-ads", "إعلانات الكمبوندات", "Compound ads")}${row("/app/failures", "ملفات اتفشلت", "Failed imports")}</ul></section>`;
+}
+
+function ownerPage(d, lang, { overview = "", billing = null, notice = null, reading = [], credits = null, referrals = null, intakes = { rows: [], summary: { active: 0, disconnected: 0, leads30: 0, failed30: 0, graphCalls30: 0 }, agencies: [], log: [] }, openTab = 0, stuck = [], agencies = [], log = [], csrf = "", places = { groups: [], topAreas: [], subzones: [] }, analytics = null } = {}) {
   const usd = (n) => `$${Number(n).toFixed(n < 1 ? 4 : 2)}`;
   return html`<h1>${L(lang, "متابعة التطبيق", "App tracking")}</h1>
 ${notice || ""}
 ${intakeBanner(intakes.rows, lang)}
 ${tabs("owner_tab", [
-  [L(lang, "الشركات", "Agencies"), html`${agenciesSection(agencies, lang)}${demosSection(d.demos, lang, csrf)}${stuckSection(stuck, lang)}${announceSection(log, lang, csrf)}`],
-  [L(lang, "الفلوس", "Money"), html`${billing ? billingSections(billing, lang) : ""}${referrals ? referralsSection(referrals, lang) : ""}${credits ? creditsSection(credits, lang) : ""}`],
-  [L(lang, "ليدز فيسبوك", "Facebook leads"), intakeSection(intakes, lang, { baseUrl: require("../../lib/links").siteOrigin() })],
-  [L(lang, "الأدوات", "Tools"), readingSection(reading, lang)],
-  [L(lang, "الأماكن", "Places"), require("../views/placeReview").placesSection(places, lang, csrf)],
-  [L(lang, "الصحة", "Health"), healthSections(d, lang, usd)],
-  [L(lang, "تحليلات السوق", "Market analytics"), analytics ? AnalyticsView.ownerTab(analytics.data, analytics.status, lang, csrf) : ""]
-], { open: openTab })}`;
+  [L(lang, "نظرة عامة", "Overview"), html`${overview}${weeklySection(d, lang)}`],
+  [L(lang, "الشركات", "Agencies"), html`${agenciesSection(agencies, lang)}${billing ? signupSections(billing, lang) : ""}${demosSection(d.demos, lang, csrf)}${legacyTrialsSection(d, lang)}${stuckSection(stuck, lang)}${referrals ? referralsSection(referrals, lang) : ""}`],
+  [L(lang, "الفلوس", "Money"), html`${billing ? paymentsSection(billing, lang) : ""}${credits ? creditsSection(credits, lang) : ""}${aiAgenciesSection(d, lang, usd)}${readingSection(reading, lang)}`],
+  [L(lang, "الليدز والسوق", "Leads & market"), html`${intakeSection(intakes, lang, { baseUrl: require("../../lib/links").siteOrigin() })}${analytics ? AnalyticsView.ownerTab(analytics.data, analytics.status, lang, csrf) : ""}`],
+  [L(lang, "الصحة", "Health"), html`${deliverySection(d.delivery, lang)}${errorsSections(d, lang)}${jobsSection(d, lang)}`],
+  [L(lang, "الإدارة", "Admin"), html`${announceSection(log, lang, csrf)}${require("../views/placeReview").placesSection(places, lang, csrf)}${adminLinks(lang)}`]
+], { open: openTab, cls: "ui-owner-tabs" })}`;
 }
 
-function healthSections(d, lang, usd) {
+function weeklySection(d, lang) {
   return html`<section class="card">
   <h2>${L(lang, "كل أسبوع", "Weekly")}</h2>
   <div class="scroll"><table>
@@ -668,8 +681,11 @@ function healthSections(d, lang, usd) {
     (w) => html`<tr data-week="${w.week}"><td dir="ltr">${w.week}</td><td>${w.agencies}</td><td>${w.brokers}</td><td>${w.units}</td><td>${w.leads}</td><td>${w.deals}</td><td>${w.errors}</td><td>${w.reports}</td></tr>`
   )}</tbody></table></div>
   <p class="muted">${L(lang, "نشط = استخدم البوت أو الموقع في الأسبوع الحالي (الأسبوع بيبدأ الاتنين).", "Active = used the bot or the website that week (weeks start on Monday).")}</p>
-</section>
-<section class="card">
+</section>`;
+}
+
+function aiAgenciesSection(d, lang, usd) {
+  return html`<section class="card">
   <h2>${L(lang, "الذكاء الاصطناعي لكل شركة (آخر 30 يوم)", "AI per agency (last 30 days)")}</h2>
   <div class="scroll"><table>
   <thead><tr><th>${L(lang, "الشركة", "Agency")}</th><th>${L(lang, "بروكرز", "Brokers")}</th><th>Telegram</th><th>${L(lang, "طلبات AI", "AI calls")}</th><th>${L(lang, "فشلت", "Failed")}</th><th>${L(lang, "التكلفة", "Cost")}</th></tr></thead>
@@ -677,8 +693,11 @@ function healthSections(d, lang, usd) {
     (a) => html`<tr data-agency="${a.system ? "none" : a.id}"><td>${a.system ? L(lang, "من غير شركة (النظام / المالك)", "No agency (system / owner)") : html`<a href="/app/owner/agencies/${a.id}/ai-log" title="${L(lang, "سجل الذكاء الاصطناعي", "AI log")}">${a.name}</a>`}</td><td>${a.brokers ?? 0}</td><td>${a.telegram ?? 0}</td><td>${a.calls}</td><td>${a.failed}</td><td dir="ltr">${usd(a.usd)}</td></tr>`
   )}</tbody>
   <tfoot><tr><td colspan="5">${L(lang, "الإجمالي", "Total")}</td><td dir="ltr" data-total-usd="${d.totalUsd.toFixed(4)}">${usd(d.totalUsd)}</td></tr></tfoot></table></div>
-</section>
-<section class="card">
+</section>`;
+}
+
+function errorsSections(d, lang) {
+  return html`<section class="card">
   <h2>${L(lang, "أخطاء وبلاغات مفتوحة (آخر 7 أيام)", "Open errors and reports (last 7 days)")}</h2>
   ${d.topErrors.length
     ? html`<table><thead><tr><th>#</th><th>${L(lang, "النوع", "Kind")}</th><th>${L(lang, "المصدر", "Source")}</th><th>${L(lang, "الرسالة", "Message")}</th><th>${L(lang, "مرات", "Times")}</th></tr></thead>
@@ -699,17 +718,22 @@ function healthSections(d, lang, usd) {
       <p class="muted" dir="ltr">agency ${e.agency_id || "—"} · broker ${e.broker_id || "—"}${e.resolved_at ? " · resolved" : ""}</p></details></td>
     <td>${e.n}</td></tr>`)}</tbody></table></div>`
     : html`<p class="muted">✅ ${L(lang, "مفيش أخطاء في آخر 7 أيام.", "No errors in the last 7 days.")}</p>`}
-</section>
-<section class="card" id="trials">
+</section>`;
+}
+
+function legacyTrialsSection(d, lang) {
+  return html`<section class="card" id="trials">
   <h2>🤝 ${L(lang, "طلبات التجربة (القديمة)", "Trial requests (legacy form)")}</h2>
   ${d.trials.length
     ? html`<div class="scroll"><table><tbody>${d.trials.map(
         (t) => html`<tr data-trial="${t.id}"><td dir="ltr">#T${t.id}</td><td>${t.name}</td><td>${t.agency_name || "—"}</td><td dir="ltr"><a href="tel:${t.phone_e164}">${t.phone_e164}</a></td><td>${t.team_size ?? "—"}</td><td dir="ltr">${new Date(t.created_at).toISOString().slice(0, 10)}</td></tr>`
       )}</tbody></table></div>`
     : html`<p class="muted">${L(lang, "مفيش لسه.", "None yet.")}</p>`}
-</section>
-${deliverySection(d.delivery, lang)}
-<section class="card">
+</section>`;
+}
+
+function jobsSection(d, lang) {
+  return html`<section class="card">
   <h2>${L(lang, "المهام الخلفية", "Background jobs")}</h2>
   <table><tbody>${d.jobs.map(
     (j) => html`<tr data-job="${j.name}"><td dir="ltr">${j.name}</td><td>${j.last_status === "failed" ? "❌" : j.last_status === "running" ? "⏳" : "✅"} ${j.last_status || "—"}</td><td dir="ltr">${j.last_finished_at ? new Date(j.last_finished_at).toISOString().slice(0, 16).replace("T", " ") : "—"}</td></tr>`
@@ -847,7 +871,9 @@ function register(web, { pool, page }) {
       .send(buf);
   });
 
-  const ownerView = async (req, res, notice = null, status = 200, { tab: tab0 = 0 } = {}) => {
+  // A form's answer opens the tab its form lives in (an explicit { tab } wins).
+  const tabOfPath = (p) => (/\/(places|areas|announce)\b/.test(p) ? OWNER_TABS.admin : /\/(payment|pay-to|credit|grace-ai|price-reading)/.test(p) ? OWNER_TABS.money : /\/(signup|agencies|demos|trials|grace|referrals)/.test(p) ? OWNER_TABS.agencies : OWNER_TABS.overview);
+  const ownerView = async (req, res, notice = null, status = 200, { tab: tab0 = tabOfPath(req.path || "") } = {}) => {
     let tab = tab0;
     const d = await Dash.ownerDashboard(pool, req.session.broker);
     if (!d) return notFound(req, res, page);
@@ -858,9 +884,10 @@ function register(web, { pool, page }) {
     const [signup, signups, payments, payTo, trials, reading, referrals, intakes, stuck, credits, lapsed] = await Promise.all([Signup.trialSettings(pool), Signup.pending(pool), Billing.pendingPayments(pool), Billing.payTo(pool), Billing.trialAgencies(pool), PriceReading.overview(pool), Referrals.overview(pool), Intake.tracking(pool), Onboarding.stuckList(pool), Credits.ownerOverview(pool), Billing.lapsedAgencies(pool)]);
     const [agencies, log, places, channels] = await Promise.all([OwnerAgencies.list(pool), OwnerAgencies.auditLog(pool), PlaceReview.queue(pool), Billing.paymentChannels(pool)]);
     const anPick = /^[0-9a-f-]{36}$/i.test(String(req.query.an_agency || "")) ? String(req.query.an_agency) : null;
-    if (anPick) tab = 6;
+    if (anPick) tab = OWNER_TABS.market;
     const analytics = { data: await Analytics.forOwner(pool, req.session.broker, { agencyId: anPick }), status: await Analytics.status(pool) };
-    return page(req, res, { title: L(langOf(req), "متابعة التطبيق", "App tracking"), nav: "owner", body: html`${strip}<p class="card"><a class="btn secondary small" href="/app/owner/board" data-admin-board-link>📊 ${L(langOf(req), "لوحة المالك (أرقام وتكاليف)", "Owner board (numbers and costs)")}</a></p><p class="card"><a class="btn secondary small" href="/app/owner/searches" data-search-review-link>🔎 ${L(langOf(req), "مراجعة البحث (كلمات جديدة وبلاغات وفحص الليل)", "Search review (new words, reports, nightly check)")}</a></p>${ownerPage(d, langOf(req), { billing: { signup, signups, payments, payTo, trials, lapsed, channels, csrf: req.session.csrf }, notice, reading, credits, referrals, intakes, openTab: tab, stuck, agencies, log, places, analytics, csrf: req.session.csrf })}` }, status);
+    const overview = html`${strip}<p class="card"><a class="btn secondary small" href="/app/owner/board" data-admin-board-link>📊 ${L(langOf(req), "لوحة المالك (أرقام وتكاليف)", "Owner board (numbers and costs)")}</a></p><p class="card"><a class="btn secondary small" href="/app/owner/searches" data-search-review-link>🔎 ${L(langOf(req), "مراجعة البحث (كلمات جديدة وبلاغات وفحص الليل)", "Search review (new words, reports, nightly check)")}</a></p>`;
+    return page(req, res, { title: L(langOf(req), "متابعة التطبيق", "App tracking"), nav: "owner", body: html`${ownerPage(d, langOf(req), { overview, billing: { signup, signups, payments, payTo, trials, lapsed, channels, csrf: req.session.csrf }, notice, reading, credits, referrals, intakes, openTab: tab, stuck, agencies, log, places, analytics, csrf: req.session.csrf })}` }, status);
   };
   const ok = (text) => html`<p class="card notice ok" role="status">✅ ${text}</p>`;
   const bad = (text) => html`<p class="card notice bad" role="alert">❌ ${text}</p>`;
@@ -899,7 +926,7 @@ function register(web, { pool, page }) {
     const r = await Analytics.setEnabled(pool, req.session.broker, req.params.id, req.body.on === "1");
     if (r.error) return notFound(req, res, page);
     const note = ok(r.enabled ? L(lang, "تحليلات السوق اتفتحت للشركة.", "Market analytics is on for the agency.") : L(lang, "تحليلات السوق اتقفلت للشركة.", "Market analytics is off for the agency."));
-    return req.body.from === "tab" ? ownerView(req, res, note, 200, { tab: 6 }) : agencyView(req, res, lang, note);
+    return req.body.from === "tab" ? ownerView(req, res, note, 200, { tab: OWNER_TABS.market }) : agencyView(req, res, lang, note);
   }));
   web.get("/owner/analytics/:table", ownerOnly(async (req, res) => {
     const name = String(req.params.table).replace(/.csv$/, "");
@@ -1123,8 +1150,8 @@ ${wa ? html`<p><a class="btn" href="${wa}" target="_blank" rel="noopener norefer
     return creditsDone(req, res, lang, r, L(lang, "الرصيد اتضاف للشركة.", "Credits added to the agency."), L(lang, "اختار شركة ورصيد من 1 لـ 1,000,000.", "Pick an agency and credits from 1 to 1,000,000."));
   }));
 
-  // The intake actions return to the Facebook leads tab (tab 2).
-  const FB_TAB = { tab: 2 };
+  // The intake actions return to the Leads & market tab.
+  const FB_TAB = { tab: OWNER_TABS.market };
   web.post("/owner/intake", ownerOnly(async (req, res, lang) => {
     const id = /^[0-9a-f-]{36}$/i.test(String(req.body.agency || "")) ? req.body.agency : null;
     const r = id ? await Intake.create(pool, id, { name: req.body.name, source: req.body.source, quietDays: req.body.quiet_days, pageId: req.body.page_id, pageToken: req.body.page_token }) : { error: "not_found" };
