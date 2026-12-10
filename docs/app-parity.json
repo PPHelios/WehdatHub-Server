@@ -40,7 +40,7 @@
     "app": "Deals (PR 4)"
   },
   "failures.js": {
-    "app": "planned: Platform section (PR 8), with the board"
+    "app": "Platform (the failure list is not in the app yet)"
   },
   "gallery.js": {
     "web": "client-facing page"
