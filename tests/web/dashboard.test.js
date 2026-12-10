@@ -201,6 +201,31 @@ describe("owner dashboard (5.4)", () => {
     const b = await signIn(h, "broker");
     expect((await b.agent.get("/app/owner")).status).toBe(404);
   });
+  test("active = a broker's successful use: owner's own actions and failed calls do not count; no-agency AI is in the total", async () => {
+    process.env.OWNER_BROKER_IDS = h.BROKERS.admin.id;
+    resetConfig();
+    await h.query(
+      `INSERT INTO operation_logs (agency_id, broker_id, operation_type, status, created_at) VALUES
+        ($1, $2, 'app_unit_create', 'success', NOW()),
+        ($3, $4, 'owner_plan', 'success', NOW()),
+        ($3, $5, 'owner_analytics', 'success', NOW()),
+        ($3, $6, 'search_parse', 'failed', NOW()),
+        ($1, $5, 'listing_extraction', 'success', NOW())`,
+      [h.AGENCY_A, h.BROKERS.broker.id, h.AGENCY_B, h.BROKERS.rival.id, h.BROKERS.admin.id, h.BROKERS.rival.id]
+    );
+    await h.query("INSERT INTO operation_logs (operation_type, status, model_used, estimated_cost_usd, created_at) VALUES ('owner_test', 'success', 'gemini-3.5-flash-lite', 0.01, NOW())");
+    const owner = await row("admin");
+    const day = 86400000;
+    const p = { from: new Date(Date.now() - day).toISOString(), to: new Date(Date.now() + day).toISOString(), prevFrom: new Date(Date.now() - 3 * day).toISOString(), prevTo: new Date(Date.now() - day).toISOString() };
+    expect((await Dash.ownerPeriod(h.pool, owner, p)).now).toMatchObject({ agencies: 1, brokers: 1 });
+    const d = await Dash.ownerDashboard(h.pool, owner, { weeks: 2 });
+    expect(d.weeks[1]).toMatchObject({ agencies: 1, brokers: 1 });
+    expect(d.agencies.find((x) => x.system)).toMatchObject({ id: null, calls: 1 });
+    expect(d.totalUsd).toBeCloseTo(0.01, 6);
+    const page = await (await signIn(h, "admin")).agent.get("/app/owner?lang=en");
+    expect(page.text).toContain('data-agency="none"');
+    expect(page.text).toContain("No agency (system / owner)");
+  });
 });
 
 test("the agency dashboard shows AI use per person for managers, numbers only", async () => {

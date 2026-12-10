@@ -22,6 +22,14 @@ function isOwner(broker, config = getConfig()) {
   return require("../lib/authz").isCrmOwner(broker, config);
 }
 
+/** The platform owner's broker ids, passed as ONE bound uuid[] parameter (never put ids into SQL text). */
+const ownerIds = (config = getConfig()) => config.owner?.brokerIds || [];
+/** operation_logs rows that mean a person used the app: a broker, success, not the owner's own admin actions. `p` = the $n of ownerIds(). */
+const activeLog = (alias, p) => {
+  const a = alias ? `${alias}.` : "";
+  return `${a}broker_id IS NOT NULL AND ${a}status = 'success' AND ${a}operation_type NOT LIKE 'owner\\_%' AND NOT (${a}broker_id = ANY(${p}::uuid[]))`;
+};
+
 const periodOf = (days) => (PERIODS.includes(Number(days)) ? Number(days) : 30);
 
 /**
@@ -401,10 +409,11 @@ async function ownerDashboard(pool, broker, { weeks = 8, now = new Date(), confi
   const first = new Date(weekStart(now).getTime() - (weeks - 1) * 7 * DAY);
   // The week as text ("2026-11-09"): a timestamp without a zone would be read in the server's own time zone and miss the week it belongs to.
   const bucket = (col) => `to_char(date_trunc('week', (${col}) AT TIME ZONE 'Africa/Cairo'), 'YYYY-MM-DD')`;
-  const weekly = async (sql) => (await pool.query(sql, [first.toISOString()])).rows;
+  const weekly = async (sql, extra = []) => (await pool.query(sql, [first.toISOString(), ...extra])).rows;
   const activity = await weekly(
     `SELECT ${bucket("created_at")} AS week, count(DISTINCT agency_id)::int AS agencies, count(DISTINCT broker_id)::int AS brokers
-       FROM operation_logs WHERE created_at >= $1 AND broker_id IS NOT NULL GROUP BY 1`
+       FROM operation_logs WHERE created_at >= $1 AND ${activeLog("", "$2")} GROUP BY 1`,
+    [ownerIds(config)]
   );
   const created = async (table, col = "created_at", extra = "") => weekly(`SELECT ${bucket(col)} AS week, count(*)::int AS n FROM ${table} WHERE ${col} >= $1 ${extra} GROUP BY 1`);
   const units = await created("listings");
@@ -441,6 +450,12 @@ async function ownerDashboard(pool, broker, { weeks = 8, now = new Date(), confi
       GROUP BY a.id, a.name ORDER BY usd DESC, a.name`,
     [since30]
   );
+  // Calls with no agency (owner tests, system jobs) still cost money: one extra row so the total matches the board.
+  const { rows: [sys] } = await pool.query(
+    `SELECT count(*)::int AS calls, count(*) FILTER (WHERE status = 'failed')::int AS failed, coalesce(sum(estimated_cost_usd), 0)::float AS usd
+       FROM operation_logs WHERE agency_id IS NULL AND created_at >= $1 AND model_used IS NOT NULL`,
+    [since30]
+  );
   const { rows: people } = await pool.query(
     `SELECT a.id, count(b.*) FILTER (WHERE b.is_active)::int AS brokers,
             count(b.*) FILTER (WHERE b.is_active AND b.telegram_chat_id IS NOT NULL)::int AS telegram,
@@ -449,6 +464,7 @@ async function ownerDashboard(pool, broker, { weeks = 8, now = new Date(), confi
   );
   const peopleBy = new Map(people.map((p) => [p.id, p]));
   const agencies = ai.map((a) => ({ ...a, usd: Number(a.usd), ...(peopleBy.get(a.id) ? { brokers: peopleBy.get(a.id).brokers, telegram: peopleBy.get(a.id).telegram, lastActive: peopleBy.get(a.id).last_active } : {}) }));
+  if (sys.calls > 0) agencies.push({ id: null, name: null, system: true, calls: sys.calls, failed: sys.failed, usd: Number(sys.usd) });
   const { rows: topErrors } = await pool.query(
     `SELECT fingerprint, kind, source, max(message) AS message, count(*)::int AS n, max(created_at) AS last, max(id) AS last_id
        FROM error_events WHERE created_at >= $1 AND resolved_at IS NULL GROUP BY fingerprint, kind, source ORDER BY n DESC, last DESC LIMIT 10`,
@@ -513,9 +529,9 @@ async function ownerPeriod(pool, broker, p, config = getConfig()) {
   if (!isOwner(broker, config)) return null;
   const one = async (from, to) => {
     const args = [from, to];
-    const n = async (sql) => (await pool.query(sql, args)).rows[0];
+    const n = async (sql, extra = []) => (await pool.query(sql, [...args, ...extra])).rows[0];
     const [act, units, leads, deals, errs] = await Promise.all([
-      n("SELECT count(DISTINCT agency_id)::int AS agencies, count(DISTINCT broker_id)::int AS brokers FROM operation_logs WHERE created_at >= $1 AND created_at < $2 AND broker_id IS NOT NULL"),
+      n(`SELECT count(DISTINCT agency_id)::int AS agencies, count(DISTINCT broker_id)::int AS brokers FROM operation_logs WHERE created_at >= $1 AND created_at < $2 AND ${activeLog("", "$3")}`, [ownerIds(config)]),
       n(`SELECT count(*)::int AS n FROM listings WHERE created_at >= $1 AND created_at < $2 AND ${Vis.units("listings")}`),
       n(`SELECT count(*)::int AS n FROM leads WHERE created_at >= $1 AND created_at < $2 AND ${Vis.leads("leads")}`),
       n(`SELECT count(*)::int AS n FROM deals d WHERE ${DealCounted.countedIn("d", "$1", "$2")}`),
@@ -527,4 +543,4 @@ async function ownerPeriod(pool, broker, p, config = getConfig()) {
   return { now, before };
 }
 
-module.exports = { deliveryHealth, ownerPeriod, PERIODS, periodInterval, isOwner, isManager, brokerActivity, agencyDashboard, ownerDashboard, weekStart };
+module.exports = { activeLog, ownerIds, deliveryHealth, ownerPeriod, PERIODS, periodInterval, isOwner, isManager, brokerActivity, agencyDashboard, ownerDashboard, weekStart };

@@ -10,6 +10,7 @@ const Vis = require("../lib/visibility");
 const ChatImportReport = require("./chatImportReport");
 const PlaceReview = require("./placeReview");
 const OpsDaily = require("../lib/opsDaily");
+const { activeLog, ownerIds } = require("./dashboards");
 
 const DAY = 24 * 3600 * 1000;
 const TABS = ["overview", "money", "ai", "performance", "search", "agencies", "operations", "health", "content"];
@@ -77,11 +78,11 @@ async function computeAdoption(pool, since, now) {
 async function computeOverview(pool, since, now) {
   const [ai, paid] = [await aiTotals(pool, since), await paidIn(pool, since)];
   const [counts] = await rows(pool, `SELECT
-      (SELECT count(DISTINCT agency_id)::int FROM operation_logs WHERE created_at >= $1 AND broker_id IS NOT NULL AND status = 'success') AS agencies,
-      (SELECT count(DISTINCT broker_id)::int FROM operation_logs WHERE created_at >= $1 AND broker_id IS NOT NULL AND status = 'success') AS brokers,
+      (SELECT count(DISTINCT agency_id)::int FROM operation_logs WHERE created_at >= $1 AND ${activeLog("", "$2")}) AS agencies,
+      (SELECT count(DISTINCT broker_id)::int FROM operation_logs WHERE created_at >= $1 AND ${activeLog("", "$2")}) AS brokers,
       (SELECT count(*)::int FROM listings WHERE ${Vis.allUnits()} AND created_at >= $1) AS units,
       (SELECT count(*)::int FROM leads WHERE ${Vis.allLeads()} AND created_at >= $1) AS leads,
-      (SELECT count(*)::int FROM error_events WHERE created_at >= $1 AND kind = 'error') AS errors`, [since]);
+      (SELECT count(*)::int FROM error_events WHERE created_at >= $1 AND kind = 'error') AS errors`, [since, ownerIds()]);
   return { paidInEgp: round(paid), aiUsd: ai.usd, aiEgp: ai.egp, aiCalls: ai.calls, ...counts, adoption: await computeAdoption(pool, since, now) };
 }
 
@@ -173,9 +174,9 @@ async function computeAgencies(pool, since) {
       (SELECT max(b.last_active_at) FROM brokers b WHERE b.agency_id = a.id) AS last_active,
       (SELECT count(*)::int FROM listings l WHERE ${Vis.allUnits()} AND l.agency_id = a.id AND l.created_at >= $1) AS units,
       (SELECT count(*)::int FROM leads l WHERE ${Vis.allLeads()} AND l.agency_id = a.id AND l.created_at >= $1) AS leads,
-      (SELECT count(DISTINCT o.broker_id)::int FROM operation_logs o WHERE o.agency_id = a.id AND o.created_at >= $1 AND o.broker_id IS NOT NULL AND o.status = 'success') AS active_brokers,
+      (SELECT count(DISTINCT o.broker_id)::int FROM operation_logs o WHERE o.agency_id = a.id AND o.created_at >= $1 AND ${activeLog("o", "$2")}) AS active_brokers,
       (SELECT coalesce(sum(o.estimated_cost_usd), 0)::float FROM operation_logs o WHERE o.agency_id = a.id AND o.created_at >= $1) AS usd
-    FROM agencies a ORDER BY a.name`, [since]);
+    FROM agencies a ORDER BY a.name`, [since, ownerIds()]);
   return list.map((a) => ({ id: a.id, name: a.name, plan: a.plan, brokers: a.brokers, lastActive: a.last_active, units: a.units, leads: a.leads, activeBrokers: a.active_brokers, aiEgp: round(a.usd * usdToEgp()) }));
 }
 
@@ -190,15 +191,18 @@ async function computeOperations(pool, since) {
 
 /** One number per day for the last `days` days: new units, new leads, AI calls, active brokers, errors. Numbers only. */
 async function dailySeries(pool, since, now) {
-  const r = await rows(pool, `WITH d AS (SELECT generate_series(date_trunc('day', $1::timestamptz), date_trunc('day', $2::timestamptz), interval '1 day') AS day)
-    SELECT to_char(d.day, 'YYYY-MM-DD') AS day,
-      (SELECT count(*)::int FROM listings l WHERE ${Vis.allUnits()} AND date_trunc('day', l.created_at) = d.day) AS units,
-      (SELECT count(*)::int FROM leads l WHERE ${Vis.allLeads()} AND date_trunc('day', l.created_at) = d.day) AS leads,
-      (SELECT count(*)::int FROM operation_logs o WHERE o.model_used IS NOT NULL AND date_trunc('day', o.created_at) = d.day) AS ai_calls,
-      (SELECT count(DISTINCT o.broker_id)::int FROM operation_logs o WHERE o.broker_id IS NOT NULL AND o.status = 'success' AND date_trunc('day', o.created_at) = d.day) AS active_brokers,
-      (SELECT count(*)::int FROM error_events e WHERE e.kind = 'error' AND date_trunc('day', e.created_at) = d.day) AS errors
-    FROM d ORDER BY d.day`, [since, now.toISOString()]);
-  return r;
+  // Cairo days (not UTC): each source is grouped once by its Cairo date, then joined to the day list.
+  const cairo = (c) => `(${c} AT TIME ZONE 'Africa/Cairo')::date`;
+  return rows(pool, `WITH d AS (SELECT generate_series(${cairo("$1::timestamptz")}, ${cairo("$2::timestamptz")}, interval '1 day')::date AS day),
+    u AS (SELECT ${cairo("l.created_at")} AS day, count(*)::int AS n FROM listings l WHERE ${Vis.allUnits()} AND l.created_at >= $1 GROUP BY 1),
+    l AS (SELECT ${cairo("l.created_at")} AS day, count(*)::int AS n FROM leads l WHERE ${Vis.allLeads()} AND l.created_at >= $1 GROUP BY 1),
+    a AS (SELECT ${cairo("o.created_at")} AS day, count(*)::int AS n FROM operation_logs o WHERE o.model_used IS NOT NULL AND o.created_at >= $1 GROUP BY 1),
+    b AS (SELECT ${cairo("o.created_at")} AS day, count(DISTINCT o.broker_id)::int AS n FROM operation_logs o WHERE ${activeLog("o", "$3")} AND o.created_at >= $1 GROUP BY 1),
+    e AS (SELECT ${cairo("e.created_at")} AS day, count(*)::int AS n FROM error_events e WHERE e.kind = 'error' AND e.created_at >= $1 GROUP BY 1)
+    SELECT to_char(d.day, 'YYYY-MM-DD') AS day, coalesce(u.n, 0) AS units, coalesce(l.n, 0) AS leads, coalesce(a.n, 0) AS ai_calls,
+      coalesce(b.n, 0) AS active_brokers, coalesce(e.n, 0) AS errors
+    FROM d LEFT JOIN u USING (day) LEFT JOIN l USING (day) LEFT JOIN a USING (day) LEFT JOIN b USING (day) LEFT JOIN e USING (day) ORDER BY d.day`,
+    [since, now.toISOString(), ownerIds()]);
 }
 
 /** Cohorts are grouped by the offer shown when the website accepted the registration. */
@@ -362,4 +366,4 @@ function adminBoardJob() {
   return { name: "admin_board_nightly", everyMs: DAY, run: async ({ pool, now }) => ({ counts: { tabs: await computeAll(pool, now || new Date()) } }) };
 }
 
-module.exports = { TABS, VIEWS, PERIODS, REFRESH_COOLDOWN_MS, computeAll, computeTab, refreshTab, readTab, addFixedCost, deleteFixedCost, listFixedCosts, adminBoardJob, usdToEgp };
+module.exports = { dailySeries, TABS, VIEWS, PERIODS, REFRESH_COOLDOWN_MS, computeAll, computeTab, refreshTab, readTab, addFixedCost, deleteFixedCost, listFixedCosts, adminBoardJob, usdToEgp };
