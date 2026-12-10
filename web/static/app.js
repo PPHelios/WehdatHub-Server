@@ -113,16 +113,20 @@
   }
   document.addEventListener("visibilitychange", refreshToken);
   window.addEventListener("focus", refreshToken);
-  // [data-copy="#id"]: copies that field's value (intake and invite links).
+  // [data-copy="#id"] copies that field's value (intake and invite links). data-copy="" or "self" copies the
+  // [data-copy-src] inside the nearest [data-copy-scope] (the shared WhatsApp fallback). data-copy-fail = toast text on failure.
   document.addEventListener("click", function (e) {
     var btn = e.target.closest ? e.target.closest("[data-copy]") : null;
     if (!btn) return;
-    var field = document.querySelector(btn.getAttribute("data-copy"));
+    var sel = btn.getAttribute("data-copy");
+    var scope = !sel || sel === "self" ? btn.closest("[data-copy-scope]") : null;
+    var field = scope ? scope.querySelector("[data-copy-src]") : document.querySelector(sel);
     if (!field) return;
     var text = field.value || field.textContent || "";
     var done = function () { var t = btn.textContent; btn.textContent = "✅"; setTimeout(function () { btn.textContent = t; }, 1500); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { field.select && field.select(); });
-    else if (field.select) { field.select(); try { document.execCommand("copy"); done(); } catch (err) {} }
+    var fail = function () { var m = btn.getAttribute("data-copy-fail"); if (m && window.whToast) window.whToast(m); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { field.select && field.select(); fail(); });
+    else if (field.select) { field.select(); try { document.execCommand("copy"); done(); } catch (err) { fail(); } }
   });
   // Document reading: the exact credit cost (pages picked, pages already read are free) before the button is pressed.
   (function () {

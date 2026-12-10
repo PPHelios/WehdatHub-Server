@@ -340,10 +340,10 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
   ${notice ? html`<p class="card notice" role="status">${notice}</p>` : ""}
   ${fresh
     ? html`<p class="share-url" data-share-url>${fresh.url}</p>
-  <div class="stack" data-msg-box>
-    <label class="stack">${L(lang, "الرسالة (تقدر تعدلها قبل الإرسال)", "The message (edit it before sending)")}<textarea rows="9" data-share-copy data-ar="${copyIn("ar")}" data-en="${copyIn("en")}">${copyIn(fresh.lang)}</textarea></label>
+  <div class="stack" data-msg-box data-copy-scope>
+    <label class="stack">${L(lang, "الرسالة (تقدر تعدلها قبل الإرسال)", "The message (edit it before sending)")}<textarea rows="9" data-share-copy data-copy-src data-ar="${copyIn("ar")}" data-en="${copyIn("en")}">${copyIn(fresh.lang)}</textarea></label>
     <label>${L(lang, "لغة الرسالة", "Message language")} <select data-msg-lang><option value="ar"${fresh.lang === "en" ? "" : raw(" selected")}>العربية</option><option value="en"${fresh.lang === "en" ? raw(" selected") : ""}>English</option></select></label>
-    <p><a class="btn btn-wa" href="${waBase}" data-wa-base="${waBase}" rel="noopener" data-send-whatsapp>${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a></p>
+    <p class="row"><a class="btn btn-wa" href="${waBase}" data-wa-base="${waBase}" rel="noopener" data-send-whatsapp>${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a> <button type="button" class="secondary small" data-copy="self" data-copy-fail="${L(lang, "مقدرتش أنسخ. حدد الرسالة وانسخها بإيدك.", "Couldn't copy. Select the message and copy it yourself.")}">📋 ${L(lang, "انسخ الرسالة", "Copy message")}</button> <button type="button" class="secondary small" data-copy="[data-share-url]" data-copy-fail="${L(lang, "مقدرتش أنسخ اللينك. حدده وانسخه بإيدك.", "Couldn't copy the link. Select it and copy it yourself.")}">🔗 ${L(lang, "انسخ اللينك", "Copy link")}</button></p>
   </div>`
     : ""}
   <form method="post" action="/app/units/${encodeURIComponent(listing.code)}/share" class="stack" data-share-form>
