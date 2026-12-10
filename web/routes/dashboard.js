@@ -107,7 +107,7 @@ function agencyPage(d, lang, { team = "", ai = "", settings = "", open = 0, unit
   const kpi = (label, value, attr) => isBlankFigure(value) ? "" : html`<div class="kpi" data-kpi="${attr}"><span class="muted small">${label}</span><strong>${value}</strong></div>`;
   const q = d.brokerId ? `&broker=${d.brokerId}` : d.teamLeadId ? `&team=${d.teamLeadId}` : "";
   const todo = [
-    ["uncontacted", d.uncontacted, L(lang, "ليدز جديدة محدش كلمهم", "New leads nobody called"), `/app/leads?queue=uncontacted${q}`],
+    ["uncontacted", d.uncontacted, L(lang, "ليدز جديدة من غير تواصل", "New leads nobody called"), `/app/leads?queue=uncontacted${q}`],
     ["overdue", d.overdue, L(lang, "متابعات متأخرة", "Overdue follow-ups"), `/app/leads?tab=overdue${q}`],
     ["unassigned", d.unassigned, L(lang, "ليدز من غير بروكر", "Leads with no broker"), "/app/leads?queue=unassigned"],
     ["stale", d.units.stale, L(lang, "وحدات محتاجة تأكيد (21 يوم)", "Units to confirm (21 days)"), "/app/units?status=active&old=1"]

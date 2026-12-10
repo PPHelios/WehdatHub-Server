@@ -37,7 +37,7 @@ function infoCards(c, en) {
     const scope = o.team ? (en ? "Your team" : "فريقك") : en ? "The agency" : "الشركة";
     const bits = [];
     if (o.unassigned) bits.push(en ? `${o.unassigned} with no broker` : `${o.unassigned} من غير بروكر`);
-    if (o.uncontactedOld) bits.push(en ? `${o.uncontactedOld} not contacted in 24h` : `${o.uncontactedOld} محدش كلمهم 24 ساعة`);
+    if (o.uncontactedOld) bits.push(en ? `${o.uncontactedOld} not contacted in 24h` : `${o.uncontactedOld} مفيش تواصل (٢٤ س)`);
     if (o.overdue) bits.push(en ? `${o.overdue} overdue` : `${o.overdue} متأخرة`);
     rows.push(html`<li><a class="listrow" href="/app/leads?tab=overdue"><span class="today-card-label">${icon("team", 18)} ${scope}: ${bits.join(" · ")}</span></a></li>`);
   }
