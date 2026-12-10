@@ -44,22 +44,35 @@ describe("scheduling a viewing", () => {
     const l = await lead();
     const { agent, csrf } = await signIn(h, "broker");
     const r = await scheduleOnPage(agent, csrf, l);
-    expect(r.status).toBe(303);
-    expect(r.headers.location).toMatch(/^https:\/\/wa\.me\/201001234567\?text=/);
-    const text = decodeURIComponent(r.headers.location);
+    // 200 page with the message + Copy + WhatsApp link; nothing (message, token, client name) in a redirect URL.
+    expect(r.status).toBe(200);
+    expect(r.headers.location).toBeUndefined();
+    expect(r.text).toMatch(/data-copy-src/);
+    expect(r.text).toMatch(/data-copy="self"/);
+    const wa = r.text.match(/href="(https:\/\/wa\.me\/201001234567\?text=[^"]+)" target="_blank"[^>]*data-draft-send/)[1];
+    const text = decodeURIComponent(wa);
     expect(text).toMatch(/أهلاً Mona/);
     expect(text).toMatch(/Hyde Park/);
     expect(text).toMatch(/بوابة 3/);
+    expect(r.text).toMatch(/data-copy-src>[^<]*أهلاً Mona/);
     const [after] = await h.query("SELECT * FROM leads WHERE id = $1", [l.id]);
     expect(after).toMatchObject({ follow_up_kind: "viewing", follow_up_status: "open" });
     const [v] = await h.query("SELECT * FROM viewings WHERE lead_id = $1", [l.id]);
     expect(v).toMatchObject({ status: "proposed", place: "بوابة 3" });
     // Only the hash of the link's token is kept.
-    expect(v.token_hash).not.toBe(tokenOf(r.headers.location));
+    expect(v.token_hash).not.toBe(tokenOf(wa));
 
     const page = await agent.get(`/app/leads/L-${String(l.ref).padStart(4, "0")}`);
     expect(page.text).toMatch(/id="viewing"[\s\S]*data-viewing-status="proposed"/);
     expect(page.text).toMatch(/calendar\.google\.com/);
+  });
+
+  test("a browser refresh (same POST again) is refused as stale: no second viewing, the sent link stays valid", async () => {
+    const l = await lead();
+    const { agent, csrf } = await signIn(h, "broker");
+    expect((await scheduleOnPage(agent, csrf, l, { unit: "" })).status).toBe(200);
+    expect((await scheduleOnPage(agent, csrf, l, { unit: "" })).status).toBe(409);
+    expect(await h.query("SELECT id FROM viewings WHERE lead_id = $1 AND status = 'proposed'", [l.id])).toHaveLength(1);
   });
 
   test("a new viewing replaces the open one (its old link stops working); a past time or another agency's unit is refused", async () => {

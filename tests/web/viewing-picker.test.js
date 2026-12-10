@@ -38,11 +38,11 @@ test("a viewing without a unit code is scheduled; the message has no unit line a
   const s = await signIn(h, "broker");
   const at = Stages.cairoDayAt(new Date(), 2, 15);
   const r = await s.agent.post("/app/leads/L-0001/viewing").set("X-CSRF-Token", s.csrf).type("form").send({ at: Stages.toCairoLocal(at), unit: "", place: "Gate 3", msg_lang: "en" });
-  expect(r.status).toBe(303);
+  expect(r.status).toBe(200);
   const [v] = await h.query("SELECT listing_id, place, status FROM viewings");
   expect(v).toMatchObject({ listing_id: null, place: "Gate 3", status: "proposed" });
-  expect(r.headers.location).toMatch(/wa\.me|api\.whatsapp/);
-  const message = decodeURIComponent(r.headers.location);
+  expect(r.text).toMatch(/href="https:\/\/wa\.me\/[^"]+"[^>]*data-draft-send/);
+  const message = decodeURIComponent(r.text.match(/data-copy-src>([^<]*)</)[1]);
   expect(message).toContain("Your showing:");
   expect(message).not.toContain("🏠");
 });

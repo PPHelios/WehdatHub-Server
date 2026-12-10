@@ -587,7 +587,7 @@ ${manager ? html`<p class="muted" data-merge-hint>🔗 ${L(lang, "نفس الل�
   <a class="btn secondary" href="/app/deals/new?lead=${Card.refLabel(lead.ref)}">${icon("deal", 20)} ${L(lang, "سجل صفقة", "Record deal")}</a></div>
 ${draft
   ? html`<section class="card notice ok" id="draft" data-follow-up-draft data-copy-scope>
-  <h2>✍️ ${L(lang, "رسالة المتابعة (راجعها قبل ما تبعت)", "Follow-up message (check it before sending)")}</h2>
+  <h2>${draft.heading || html`✍️ ${L(lang, "رسالة المتابعة (راجعها قبل ما تبعت)", "Follow-up message (check it before sending)")}`}</h2>
   <p class="pre" data-draft-text data-copy-src>${draft.text}</p>
   <p class="row">${draft.wa ? html`<a class="btn" href="${draft.wa}" target="_blank" rel="noopener noreferrer" data-draft-send>📤 ${L(lang, "ابعتها على واتساب", "Send on WhatsApp")}</a>` : html`<span class="muted">${L(lang, "الرقم ده أرضي؛ انسخ الرسالة وابعتها بنفسك.", "This number is a landline; copy the message and send it yourself.")}</span>`} <button type="button" class="secondary small" data-copy="self" data-copy-fail="${L(lang, "مقدرتش أنسخ. حدد الكلام وانسخه بإيدك.", "Couldn't copy. Select the text and copy it yourself.")}">📋 ${L(lang, "انسخ الرسالة", "Copy message")}</button></p>
   <p class="muted">${L(lang, "اتكتبت من بيانات الليد بس. عشان تبقى بأسلوبك، حط مثال من رسايلك في الإعدادات.", "Written from this client's record only. To make it sound like you, add a sample of your messages in Settings.")}</p>
@@ -777,6 +777,8 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       if (!lead) return;
       const version = req.body.version === undefined || req.body.version === "" ? null : Number(req.body.version);
       const r = await run(req, lead, version);
+      // The page again (200), not a redirect: the message holds client info and a one-time token, so it never goes in a URL.
+      if (r.ok && r.draft) return leadPage(req, res, r.lead || lead, { draft: r.draft, notice: L(lang, "✅ المعاينة اتحفظت.", "✅ Showing saved.") });
       if (r.ok && r.redirect) return res.redirect(303, r.redirect);
       // From the lead board: back to the board, on the column the lead moved to.
       if ((r.ok || r.unchanged) && req.body.back === "board") return res.redirect(303, `/app/leads/board?moved=${Card.refLabel((r.lead || lead).ref)}${r.eventId ? `&undo=${r.eventId}` : ""}#col-${req.body.stage || ""}`);
@@ -851,8 +853,9 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       if (code && !listing) return { error: "unit_not_found" };
       const msgLang = req.body.msg_lang === "en" ? "en" : req.body.msg_lang === "ar" ? "ar" : langOf(req);
       const r = await Viewings.schedule(pool, actor(req), lead.id, { at: Stages.fromCairoLocal(req.body.at), listing, place: req.body.place, version, lang: msgLang });
-      // WhatsApp opens on the client's chat with the message and the confirm link ready.
-      return r.ok ? { ...r, redirect: r.wa || `${V.leadPath(r.lead || lead)}?done=viewing#viewing` } : r;
+      // Show the message with Copy and "Send on WhatsApp" (a replay has no message: back to the lead).
+      if (!r.ok) return r;
+      return r.message ? { ...r, draft: { text: r.message, wa: r.wa, heading: L(langOf(req),"رسالة المعاينة للعميل (راجعها قبل ما تبعت)", "Showing message for the client (check it before sending)") } } : { ...r, redirect: `${V.leadPath(r.lead || lead)}?done=viewing#viewing` };
     },
     "viewing"
   );
