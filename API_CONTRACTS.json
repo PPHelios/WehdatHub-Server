@@ -1385,14 +1385,6 @@
       "startLink": ["botPhone", "lang"],
       "startLines": ["plan", "botPhone"]
     },
-    "lib/opsDaily.js": {
-      "bucketOf": ["ms"],
-      "percentileMs": ["counts", "p"],
-      "record": ["pool", "opts"],
-      "count": ["pool", "opts"],
-      "flush": ["pool"],
-      "table": ["pool", "kind", "since"]
-    },
     "lib/ownerAlerts.js": {
       "CATEGORIES": "Array",
       "SEVERITIES": "Array",
