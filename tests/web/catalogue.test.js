@@ -82,6 +82,19 @@ describe("projects and plans", () => {
     expect(await plansOf("BD-2")).toEqual([]);
   });
 
+  test("blank milestone and fee rows are skipped; a half-filled row is refused with its field and a sentence", async () => {
+    const { admin, project } = await seedProject();
+    const ok = await Catalogue.savePlan(h.pool, admin, project.id, { name: "Blank rows", down_payment_pct: "10", milestone_pct: ["", "20"], milestone_months: ["", "6"], milestone_label: ["", "Year 1"], fee_label: ["", "Club"], fee_amount: ["", "5000"] });
+    expect(ok.error).toBeUndefined();
+    expect(ok.plan.milestones).toHaveLength(1);
+    expect(ok.plan.extra_fees).toHaveLength(1);
+    expect(await Catalogue.savePlan(h.pool, admin, project.id, { name: "Label only", down_payment_pct: "10", milestone_pct: [""], milestone_label: ["Year 1"] })).toMatchObject({ error: "invalid", field: "milestones" });
+    const ErrorText = require("../../lib/errorText");
+    expect(ErrorText.ofField("extra_fees", "en")).toMatch(/name and an amount/);
+    expect(ErrorText.ofField("milestones", "ar")).toBeTruthy();
+    expect(ErrorText.ofField("nope", "en")).toBeNull();
+  });
+
   test("bad values are refused with the field; nothing is invented (no maintenance stays blank)", async () => {
     const { admin, project } = await seedProject();
     expect(await Catalogue.savePlan(h.pool, admin, project.id, { name: "x", down_payment_pct: "" })).toMatchObject({ error: "invalid", field: "down_payment_pct" });
