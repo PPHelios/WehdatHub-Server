@@ -896,10 +896,6 @@
       "canAssignColdCallRow": ["broker", "row", "sheet", "manageEnabled"],
       "canViewColdCallNotes": ["broker", "row", "sheet"]
     },
-    "lib/bugReports.js": {
-      "handle": ["broker", "text", "ctx"],
-      "COMMAND": "Object"
-    },
     "lib/buttons.js": {
       "BUTTONS": "Object",
       "QUICK_ROWS": "Array",
@@ -1211,8 +1207,7 @@
       "offerUpdate": ["broker", "text", "ctx"],
       "requestCommand": ["broker", "params", "ctx"],
       "requestButton": ["pool", "broker", "filters", "lang"],
-      "assignCommand": ["broker", "params", "ctx"],
-      "handleButton": ["broker", "id", "ctx"]
+      "assignCommand": ["broker", "params", "ctx"]
     },
     "lib/dealCounted.js": {
       "counted": ["a"],
@@ -1307,9 +1302,6 @@
       "cutoff": ["now"],
       "KEEP_DAYS": "Number"
     },
-    "lib/media.js": {
-      "download": ["id", "mimeHint"]
-    },
     "lib/memoCache.js": {
       "createLru": ["params"]
     },
@@ -1393,6 +1385,14 @@
       "startLink": ["botPhone", "lang"],
       "startLines": ["plan", "botPhone"]
     },
+    "lib/opsDaily.js": {
+      "bucketOf": ["ms"],
+      "percentileMs": ["counts", "p"],
+      "record": ["pool", "opts"],
+      "count": ["pool", "opts"],
+      "flush": ["pool"],
+      "table": ["pool", "kind", "since"]
+    },
     "lib/ownerAlerts.js": {
       "CATEGORIES": "Array",
       "SEVERITIES": "Array",
@@ -1470,7 +1470,8 @@
       "matchStatus": ["text"],
       "matchPrice": ["text"],
       "matchEdit": ["text"],
-      "WEB_LOGIN": "Object"
+      "WEB_LOGIN": "Object",
+      "sendLoginLink": ["broker", "ctx"]
     },
     "lib/requestIds.js": {
       "TTL_MS": "Number",
@@ -2507,16 +2508,6 @@
       "cleanup": ["pool", "params"],
       "cleanupJob": []
     },
-    "services/linkPicker.js": {
-      "SESSION": "String",
-      "TTL_MIN": "Number",
-      "buttons": ["lang"],
-      "offer": ["pool", "broker", "listing"],
-      "pending": ["pool", "broker"],
-      "handleButton": ["pool", "broker", "id", "params"],
-      "handleInput": ["pool", "broker", "message", "params"],
-      "attach": ["pool", "broker", "s", "params", "params"]
-    },
     "services/linkRecipients.js": {
       "resolveRecipient": ["pool", "actor", "text"]
     },
@@ -2670,13 +2661,6 @@
       "setAlerts": ["pool", "actor", "on"],
       "isMuted": ["person"],
       "unitFor": ["db", "agencyId", "listingNo"]
-    },
-    "services/portalPicker.js": {
-      "SESSION": "String",
-      "TTL_MIN": "Number",
-      "offer": ["pool", "broker", "enquiryId"],
-      "pending": ["pool", "broker"],
-      "handleInput": ["pool", "broker", "message", "params"]
     },
     "services/priceInsights.js": {
       "MIN_UNITS": "Number",

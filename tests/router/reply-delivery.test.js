@@ -24,47 +24,9 @@ describe("Reply truth (plan #7, Part 2 C)", () => {
     expect(textOf(replies)).toMatch(FALLBACK_AR);
   });
 
-  test("the payment-plans list menu is a reply (no fallback bubble)", async () => {
-    await h.insertListing({
-      code: "DEV-1",
-      inventory_type: "developer_model",
-      payment_terms: { plans: [{ plan_id: "p1", years: 5, down_payment_pct: 10 }] }
-    });
-    const replies = await h.tap("broker", "plans_view:DEV-1");
-    expect(replies.some((r) => r.type === "list")).toBe(true);
-    expect(textOf(replies)).not.toMatch(FALLBACK_AR);
-  });
-
-  test("the image-only blocker button prompt is a reply (no fallback bubble)", async () => {
-    await h.photo("broker");
-    const replies = await h.tap("broker", "draft_confirm");
-    expect(textOf(replies)).toMatch(/بالصور فقط/);
-    expect(textOf(replies)).not.toMatch(FALLBACK_AR);
-  });
-
-  test("a failed inventory workbook delivery tells the broker instead of going silent", async () => {
-    await h.insertListing({ code: "HP-201" });
-    h.WA.failNext("document");
-    const replies = await h.text("admin", "excel");
-    expect(textOf(replies)).toMatch(/Failed to generate the inventory spreadsheet/);
-  });
-
-  test("the inventory workbook is delivered as a document when sending works", async () => {
-    await h.insertListing({ code: "HP-201" });
-    const replies = await h.text("admin", "excel");
-    expect(replies.some((r) => r.type === "document" && /^Inventory_/.test(r.filename))).toBe(true);
-  });
 });
 
 describe("Portal enquiries from a manager", () => {
-  test("a forwarded Bayut enquiry is saved and answered, with no fallback bubble after it", async () => {
-    const replies = await h.text(
-      "admin",
-      "New enquiry on Bayut\nName: Khaled El-Sawy\nProperty Link: https://www.bayut.eg/pm/503956661/2662e7a7-7689-4a1c-9803-42d7977cf71a"
-    );
-    expect(textOf(replies)).toMatch(/Saved the Bayut enquiry/);
-    expect(textOf(replies)).not.toMatch(FALLBACK_AR);
-  });
 });
 
 describe("Perceived latency (plan L8)", () => {
@@ -75,14 +37,6 @@ describe("Perceived latency (plan L8)", () => {
 });
 
 describe("Photo ceiling (ING-01 / TC-ING-02)", () => {
-  test("the 16th photo is dropped with a warning and Save/Cancel buttons", async () => {
-    for (let i = 0; i < 15; i++) await h.photo("broker");
-    const replies = await h.photo("broker");
-    const warning = replies.find((r) => r.type === "buttons");
-    expect(warning.text).toMatch(/15 صورة/);
-    expect(warning.buttons.map((b) => b.id)).toEqual(["DRAFT_SAVE", "DRAFT_CANCEL"]);
-    expect((await h.session("broker")).media_items).toHaveLength(15);
-  });
 });
 
 describe("Webhook batching (plan #24)", () => {
@@ -132,11 +86,4 @@ describe("Draft vs search collision (COL-01)", () => {
     expect(h.AI.calls.filter((c) => c.operation === "search_parse")).toHaveLength(0);
   });
 
-  test("legacy base64 buttons already sent to brokers still work", async () => {
-    await h.text("broker", "اضافة");
-    h.AI.respond(() => ({ intent: "search", filters: {}, locations: [], location_terms: [] }));
-    const legacy = `cancel_and_search:${Buffer.from("شقة في الرحاب").toString("base64")}`;
-    const out = textOf(await h.tap("broker", legacy));
-    expect(out).toMatch(/الرحاب|Rehab/); // the old button's words were searched
-  });
 });

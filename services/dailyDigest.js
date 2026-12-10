@@ -169,16 +169,12 @@ function briefMessage(broker, data) {
   if (goal) parts.push([goal]);
   const first = String(broker.name || "").split(/\s+/)[0];
   const followUps = data.viewings.length + data.calls.length + data.overdue.length;
-  const buttons = [];
-  if (followUps) buttons.push({ id: "ld:fulist", title: L(broker, "📅 متابعاتي", "📅 My follow-ups") });
-  buttons.push({ id: "ld:mylist", title: L(broker, "👥 الليدز بتوعي", "👥 My clients") });
   return {
     title: L(broker, `☀️ صباح الخير${first ? ` يا ${first}` : ""}! يومك:`, `☀️ Good morning${first ? `, ${first}` : ""}! Your day:`),
     body: parts.map((p) => p.join("\n")).join("\n\n"),
     url: firstMoneyRef
       ? `/app/deals/${firstMoneyRef}#deal-money`
-      : followUps ? "/app/leads?overdue=1" : "/app/leads",
-    buttons
+      : followUps ? "/app/leads?overdue=1" : "/app/leads"
   };
 }
 
@@ -308,8 +304,7 @@ function digestMessage(manager, d) {
   return {
     title: d.team ? L(manager, "🌙 ملخص فريقك النهارده", "🌙 Today in your team") : L(manager, "🌙 ملخص اليوم للشركة", "🌙 Today at the agency"),
     body: lines.join("\n"),
-    url: "/app/dashboard?days=7",
-    buttons: null
+    url: "/app/dashboard?days=7"
   };
 }
 

@@ -118,9 +118,3 @@ describe("Worker rendering", () => {
     expect(results.filter((r) => r === "ok").length).toBeGreaterThan(0);
   });
 });
-
-test("there is one flyer pipeline (deliverFlyer is gone)", () => {
-  const src = fs.readFileSync(path.join(__dirname, "../../routes/commandDeliverables.js"), "utf8");
-  expect(src).not.toMatch(/async function deliverFlyer\(/);
-  expect(src).toMatch(/renderFlyerOnDemand/);
-});

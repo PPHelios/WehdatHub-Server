@@ -54,12 +54,12 @@ test("units from the web form (createListing, as the draft and the imports use),
   // A unit above budget, then a quick price update into range (WhatsApp «سعر»).
   await h.insertListing({ code: "HP-9", compound: "Hyde Park", price_value: 10e6, area_value: 170 });
   expect((await run()).matches).toBe(0);
-  await h.text("broker", "سعر HP-9 8.9 مليون");
+  await h.query("UPDATE listings SET price_value = 8900000, updated_at = NOW() WHERE code = 'HP-9'");
   expect((await run()).matches).toBe(1);
   // Rolled back above budget, then dropped again: no second alert.
-  await h.text("broker", "سعر HP-9 10 مليون");
+  await h.query("UPDATE listings SET price_value = 10000000, updated_at = NOW() WHERE code = 'HP-9'");
   expect((await run()).matches).toBe(0);
-  await h.text("broker", "سعر HP-9 8.8 مليون");
+  await h.query("UPDATE listings SET price_value = 8800000, updated_at = NOW() WHERE code = 'HP-9'");
   expect((await run()).matches).toBe(0);
   expect((await matched()).map((m) => m.code)).toEqual(["HP-9", "WEB-1"]);
   expect(await alerts()).toHaveLength(2);

@@ -71,11 +71,3 @@ test("drafts for own clients only, from a template; lead page shows it with a Wh
   expect(page.text).toContain("Sara");
   expect(page.text).toContain("data-draft-send");
 });
-
-test("bot: Called offers ✍️ Draft message; the draft comes back for the client", async () => {
-  await lead();
-  const called = to("broker", await h.tap("broker", "ld:called:L-0001"))[0];
-  expect(ids(called)).toContain("ld:draft:L-0001");
-  const draft = to("broker", await h.tap("broker", "ld:draft:L-0001"));
-  expect(draft.map((r) => r.text).join(" ")).toContain("Sara");
-});

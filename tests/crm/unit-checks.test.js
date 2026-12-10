@@ -43,7 +43,7 @@ test("one stale unit: one question with Still available / Sold / Archive; fresh 
   const [n] = await notes("broker");
   expect(n.title).toBe("🤔 HP-1 لسه متاحة؟");
   expect(n.channel).toBe("telegram");
-  expect(JSON.stringify(tgTo("broker").pop().keyboard)).toMatch(/qu:available:HP-1[\s\S]*qu:sold:HP-1[\s\S]*qu:archive:HP-1/);
+  expect(tgTo("broker").pop().keyboard ?? null).toBeNull();
   expect(h.WA.outbox).toHaveLength(0);
   expect((await UC.askStale(h.pool, { now: new Date(NOW.getTime() + 3600 * 1000) })).asked).toBe(0);
 });
@@ -55,38 +55,6 @@ test("a message that cannot be saved undoes the stamp, so the question is asked 
   expect((await h.query("SELECT stale_asked_at FROM listings WHERE id = $1", [u.id]))[0].stale_asked_at).toBeNull();
   await h.query("ALTER TABLE notifications DROP CONSTRAINT zz_no_unit_check");
   expect(await UC.askStale(h.pool, { now: NOW })).toEqual({ asked: 1, brokers: 1 });
-});
-
-test("several units are grouped per broker with a Review list; nothing is asked at night", async () => {
-  await unit("HP-1", 25);
-  await unit("HP-2", 23);
-  await unit("HP-3", 30, { broker_id: h.BROKERS.colleague.id });
-  expect((await UC.askStale(h.pool, { now: new Date("2026-11-04T22:00:00Z") })).skipped).toBe(true); // midnight Cairo
-  expect(await UC.askStale(h.pool, { now: NOW })).toEqual({ asked: 3, brokers: 2 });
-  const [n] = await notes("broker");
-  expect(n.title).toMatch(/^🤔 2 وحدات/);
-  expect(n.body).toMatch(/HP-1[\s\S]*HP-2/);
-  const review = await h.tgTap("broker", "uc:review");
-  expect(JSON.stringify(review)).toMatch(/qu_menu:HP-1[\s\S]*qu_menu:HP-2/);
-  expect(JSON.stringify(review)).not.toMatch(/HP-3/);
-});
-
-test("unconfirmed for a month: the job never changes the status; Still available resets the clock", async () => {
-  const u = await unit("HP-1", 22);
-  await UC.askStale(h.pool, { now: NOW });
-  expect(UC.hideStale).toBeUndefined();
-  const job = UC.unitCheckJob();
-  await job.run({ pool: h.pool, now: new Date(NOW.getTime() + 9 * 24 * 3600 * 1000) });
-  let [row] = await h.query("SELECT status, stale_hidden_at FROM listings WHERE id = $1", [u.id]);
-  expect(row.status).toBe("active");
-  expect(row.stale_hidden_at).toBeNull();
-
-  const replies = await h.tgTap("broker", "qu:available:HP-1");
-  expect(textOf(replies)).toMatch(/HP-1/);
-  [row] = await h.query("SELECT status, confirmed_at FROM listings WHERE id = $1", [u.id]);
-  expect(row.status).toBe("active");
-  // The tap vouches for the unit (confirmed_at = the database's now), which clears the question.
-  expect(new Date(row.confirmed_at).getTime()).toBeGreaterThan(new Date(u.confirmed_at).getTime());
 });
 
 test("the job is registered", () => {

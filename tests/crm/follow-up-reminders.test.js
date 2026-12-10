@@ -68,7 +68,7 @@ test("a date with no time means 10:00 Cairo; the reminder comes at 10:00, not be
   expect(n.title).toBe("📅 متابعة: Sara (L-0001)");
   expect(n.body).toContain("📝 ask about the budget");
   const wa = sentTo("broker").pop();
-  expect(ids(wa)).toEqual(["ld:fudone:L-0001", "ld:fupost:L-0001"]);
+  expect(ids(wa)).toEqual([]); // no buttons: the bot no longer handles taps
   // Once only.
   expect((await Reminders.remindDue(h.pool, { now: new Date(at.getTime() + 60000) })).reminded).toBe(0);
 });
@@ -118,31 +118,6 @@ test("a viewing reminder carries the unit's compact line and its place", async (
   expect(n.body).toContain("`VIL-08`");
   expect(n.body).toContain("📍 Mivida، التجمع الخامس، القاهرة الجديدة");
   expect(n.body).toContain("📞");
-});
-
-test("Done and Postpone from WhatsApp: done offers the next step; postpone moves a day and reminds again", async () => {
-  // The taps are answered on the bot channel the person writes on (WhatsApp here), so this broker is not linked to Telegram.
-  await h.query("UPDATE brokers SET telegram_user_id = NULL, telegram_chat_id = NULL WHERE id = $1", [h.BROKERS.broker.id]);
-  const l = await lead();
-  const due = new Date(Date.now() + 30 * 60 * 1000); // booked for 30 minutes ahead: the hour-before reminder goes out at once
-  await Leads.setFollowUp(h.pool, await row("broker"), l.id, { at: due });
-  await Reminders.remindDue(h.pool, { now: new Date() });
-
-  const post = (await h.tap("broker", "ld:fupost:L-0001")).find((m) => m.to === h.BROKERS.broker.phone);
-  expect(post.text).toMatch(/⏰ L-0001: متابعة/);
-  let fresh = await Leads.getLead(h.pool, await row("broker"), l.id);
-  expect(new Date(fresh.next_follow_up_at).getTime()).toBe(due.getTime() + 24 * 3600 * 1000);
-  expect(fresh.follow_up_reminded_at).toBeNull();
-  expect((await Reminders.remindDue(h.pool, { now: new Date(due.getTime() + 24 * 3600 * 1000) })).reminded).toBe(1);
-
-  const done = (await h.tap("broker", "ld:fudone:L-0001")).find((m) => m.to === h.BROKERS.broker.phone);
-  expect(done.text).toMatch(/✅ L-0001: المتابعة خلصت/);
-  expect(ids(done)).toEqual(["ld:fuset:L-0001:2d", "ld:draft:L-0001", expect.stringMatching(/^ld:undo:\d+$/)]);
-  fresh = await Leads.getLead(h.pool, await row("broker"), l.id);
-  expect(fresh.follow_up_status).toBe("done");
-  // An old button after it's done says so.
-  const again = (await h.tap("broker", "ld:fupost:L-0001")).find((m) => m.to === h.BROKERS.broker.phone);
-  expect(again.text).toMatch(/مفيش متابعة مفتوحة/);
 });
 
 test("Done and Postpone on the website notification", async () => {
@@ -248,13 +223,7 @@ test("Phase 4 scheduler replaces overlapping nudges, skips updated leads, and st
   );
   expect(await Reminders.nudgePostViewing(h.pool, { now: new Date() })).toEqual({ nudged: 1, brokers: 1 });
   const pvMsg = sentTo("broker").pop();
-  expect(ids(pvMsg)).toEqual(["ld:st:L-0002:interested", "ld:st:L-0002:negotiation", "ld:fu:L-0002", "ld:st:L-0002:lost"]);
-
-  // Tapping next-phase stage button saves stage AND offers optional status note + overdue follow-up button.
-  const waBefore = h.WA.outbox.length;
-  await LeadIntake.handleButton(bRow, "ld:st:L-0002:negotiation", { pool: h.pool, lang: "en" });
-  const afterSt = h.WA.outbox.slice(waBefore).pop();
-  expect(ids(afterSt)).toEqual(["ld:note:L-0002", "ld:fu:L-0002", expect.stringMatching(/^ld:undo:/)]);
+  expect(ids(pvMsg)).toEqual([]);
 
   // 3) 2h opened-link silence check fires once when no broker activity followed the link open.
   const linkLead = await lead("broker", "01055554444", "LinkSilent");

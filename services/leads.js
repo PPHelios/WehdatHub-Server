@@ -1419,11 +1419,6 @@ async function nudgeLead(pool, actor, refOrId, { now = new Date(), requestId = n
     body: en ? `${actorName} asked for a quick status update.` : `${actorName} بيسألك على آخر تحديث لليد.`,
     url: `/app/leads/${ref}`,
     leadId: lead.id,
-    buttons: [
-      { id: `ld:called:${ref}`, title: en ? "📞 Called" : "📞 كلمته" },
-      { id: `ld:fu:${ref}`, title: en ? "📅 Follow-up" : "📅 متابعة" },
-      { id: `ld:note:${ref}`, title: en ? "📝 Add update" : "📝 أضف تحديث" }
-    ],
     now,
     urgent: true
   });

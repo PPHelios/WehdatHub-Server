@@ -175,19 +175,6 @@ describe("message credits", () => {
     expect(Credits.allowsSend(state, "web_login_link")).toBe(true);
   });
 
-  test("every paid send counts with its action; the usage page shows the same numbers", async () => {
-    await h.text("broker", "مساعدة");
-    await h.text("broker", "شقة في التجمع");
-    const logs = await h.query("SELECT metadata->>'action' AS action, count(*)::int AS n FROM operation_logs WHERE operation_type = 'wa_outbound' AND status = 'success' AND broker_id = $1 GROUP BY 1 ORDER BY 1", [h.BROKERS.broker.id]);
-    expect(logs.find((l) => l.action === "search")).toBeTruthy();
-    const total = logs.reduce((s, l) => s + l.n, 0);
-    const { agent } = await signIn(h, "broker");
-    const page = await agent.get("/app/usage");
-    expect(page.status).toBe(200);
-    expect(page.text).not.toContain("data-credits-used"); // the WhatsApp credits card is gone (Telegram is free)
-    expect(total).toBeGreaterThan(0);
-    expect(page.text).not.toContain("data-broker="); // no per-broker message table any more
-  });
 });
 
 describe("website: inbox, log, settings, usage, push", () => {

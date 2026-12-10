@@ -130,16 +130,6 @@ test("website: ask, Send on WhatsApp, unanswered list", async () => {
   }
 });
 
-test("Telegram: «اسأل …» answers with the dates and a Send on WhatsApp button", async () => {
-  const { admin } = await seed();
-  await h.tgLink("broker");
-  fakeModel();
-  const out = await h.tgText("broker", "اسأل Badya delivery استلام امتى؟");
-  expect(textOf(out)).toContain("2028");
-  expect(textOf(out)).toContain("الأسعار 2026-10-01");
-  expect(out.some((m) => m.keyboard)).toBe(true);
-});
-
 test("a manager adds the missing information to a project or unit; the assistant uses it and the question leaves the list", async () => {
   const { admin, project } = await seed();
   fakeModel();

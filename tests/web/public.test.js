@@ -59,25 +59,12 @@ async function seedUnit(extra = {}) {
   return l;
 }
 async function sharedLink(code = "PUB-1", who = "broker") {
-  const path = linkIn(textOf(await h.text(who, `عميل ${code}`)));
-  if (!path) throw new Error("no link in the client copy");
-  return path;
+  const [listing] = await h.query("SELECT * FROM listings WHERE code = $1", [code]);
+  const { url } = await require("../../lib/shareLinks").createShareLink(h.pool, h.BROKERS[who], listing, { channel: "whatsapp", source: "bot" });
+  return url.replace("http://localhost:3000", "");
 }
 
 describe("the client copy carries a share link", () => {
-  test("'عميل CODE' adds /<agency-slug>/<code>?s=<token> in the same message; the token is stored hashed", async () => {
-    await seedUnit();
-    const replies = await h.text("broker", "عميل PUB-1");
-    expect(replies).toHaveLength(1);
-    const path = linkIn(textOf(replies));
-    expect(path).toMatch(/^\/agency-alpha\/PUB-1\?s=[A-Za-z0-9_-]{22}$/);
-    const token = path.split("s=")[1];
-    const [row] = await h.query("SELECT token_hash, broker_id, channel FROM share_links");
-    expect(row).toEqual({ token_hash: require("crypto").createHash("sha256").update(token).digest("hex"), broker_id: h.BROKERS.broker.id, channel: "whatsapp" });
-    // Button path too, in English.
-    expect(linkIn(textOf(await h.tap("admin", "client:PUB-1")))).toBeTruthy();
-  });
-
   test("a sold unit's client copy has no link", async () => {
     await seedUnit({ status: "sold" });
     expect(linkIn(textOf(await h.text("broker", "عميل PUB-1")))).toBeUndefined();
@@ -163,7 +150,7 @@ describe("the public page", () => {
   test("a sold unit says it is no longer available and shows nothing else", async () => {
     await seedUnit();
     const path = await sharedLink();
-    await h.text("broker", "اتباعت PUB-1");
+    await h.query("UPDATE listings SET status = 'sold' WHERE code = 'PUB-1'");
     const r = await open(path);
     expect(r.status).toBe(410);
     expect(r.text).toMatch(/مبقتش متاحة/);

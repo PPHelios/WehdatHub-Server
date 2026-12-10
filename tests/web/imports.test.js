@@ -106,16 +106,14 @@ describe("Excel diff import", () => {
     expect((await agent.get(`/app/import/${id}`)).text).not.toMatch(/name="rows"/);
     const again = await applyRows(agent, csrf, id, "rows=3");
     expect(again.status).toBe(409);
-    // New units are found by WhatsApp search.
-    h.AI.respond(() => new Error("503"));
-    expect(textOf(await h.text("broker", "ميفيدا فيلا"))).toMatch(/NEW-9/);
+    expect((await h.query("SELECT 1 FROM listings WHERE code = 'NEW-9'")).length).toBe(1);
   });
 
   test("a unit changed after the preview is not overwritten (reported as a conflict)", async () => {
     await seed();
     const { agent, csrf } = await signIn(h, "manager");
     const id = importId(await upload(agent, csrf, await workbook(rows)));
-    await h.text("broker", "سعر HP-1 11 مليون");
+    await h.query("UPDATE listings SET price_value = 11000000, version = version + 1 WHERE code = 'HP-1'"); // a change made meanwhile
     await applyRows(agent, csrf, id, "rows=2");
     expect((await unit("HP-1")).price_value).toBe(11e6);
     const [{ result }] = await h.query("SELECT result FROM web_imports WHERE id = $1", [id]);

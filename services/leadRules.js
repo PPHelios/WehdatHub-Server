@@ -260,11 +260,7 @@ async function tellMove(pool, tell, { lead, from, to, rules }) {
     title: L(to, `🧑‍💼 ليد جديد ليك: ${Card.displayName(lead, "ar")} · ${ref}`, `🧑‍💼 New lead for you: ${Card.displayName(lead, "en")} · ${ref}`),
     body: [Card.card(lead, { lang: en(to) ? "en" : "ar" }), L(to, `⏱️ كلّمه في خلال ${mins} دقيقة شغل، وإلا هيتحول لزميل.`, `⏱️ Contact them within ${mins} working minutes, or they move to a colleague.`)].join("\n"),
     url: leadUrl(lead),
-    leadId: lead.id,
-    buttons: [
-      { id: `ld:called:${ref}`, title: L(to, "📞 كلمته", "📞 Called") },
-      { id: `ld:fu:${ref}`, title: L(to, "📅 متابعة", "📅 Follow-up") }
-    ]
+    leadId: lead.id
   });
   if (old) {
     await tell(old, {
@@ -373,12 +369,7 @@ async function warnMidwaySla(pool, { now = new Date(), limit = BATCH } = {}) {
         body: L(holder, "لسه متسجّلش تواصل أو تحديث. اتصرف دلوقتي قبل التحويل:", "No call or update logged yet. Act now before auto-reassignment:"),
         url: leadUrl(lead),
         leadId: lead.id,
-        urgent: false,
-        buttons: [
-          { id: `ld:called:${ref}`, title: L(holder, "📞 كلمته", "📞 Called") },
-          { id: `ld:fu:${ref}`, title: L(holder, "📅 متابعة", "📅 Follow-up") },
-          { id: `ld:note:${ref}`, title: L(holder, "📝 أضف تحديث", "📝 Status note") }
-        ]
+        urgent: false
       });
       warned++;
     }

@@ -48,64 +48,6 @@ afterAll(async () => {
 const flush = () => new Promise((r) => setTimeout(r, 30));
 const events = (kind) => h.query("SELECT * FROM error_events WHERE kind = $1 ORDER BY id", [kind]);
 
-test("a crashing turn is stored with its context, the broker gets the reference and the owner one alert per window", async () => {
-  jest.spyOn(S, "handleSearchMessage").mockRejectedValue(new TypeError("Cannot read properties of undefined (reading 'price_value')"));
-
-  const replies = await h.text("broker", "شقة في التجمع");
-  await flush();
-  const [row] = await events("error");
-  expect(row).toMatchObject({ source: "turn", broker_id: h.BROKERS.broker.id, agency_id: h.BROKERS.broker.agency_id });
-  expect(row.msg_id).toMatch(/^wamid\.in\./);
-  expect(row.message).toContain("TypeError: Cannot read properties of undefined");
-  expect(row.stack).not.toContain(process.cwd());
-  expect(row.alerted_at).not.toBeNull();
-  expect(textOf(replies)).toContain(`#E${row.id}`);
-  expect(textOf(replies)).toContain("*عطل*");
-
-  expect(alerts).toHaveLength(1);
-  expect(alerts[0]).toMatchObject({ chat_id: "999" });
-  expect(alerts[0].text).toContain(`#E${row.id} (turn)`);
-  expect(alerts[0].text).toContain("Broker One (broker, whatsapp)");
-
-  // The same error again within the window: stored, not alerted again.
-  await h.text("broker", "فيلا في الشيخ زايد");
-  await flush();
-  const rows = await events("error");
-  expect(rows).toHaveLength(2);
-  expect(rows[1].fingerprint).toBe(rows[0].fingerprint);
-  expect(rows[1].alerted_at).toBeNull();
-  expect(alerts).toHaveLength(1);
-});
-
-test("*bug …* sends a report at once; a bare *bug* asks, and the next message is the report (or cancel)", async () => {
-  const r1 = await h.text("broker", "bug the flyer shows the wrong price, client 01012345678");
-  await flush();
-  const [rep] = await events("report");
-  expect(rep).toMatchObject({ source: "whatsapp", broker_id: h.BROKERS.broker.id });
-  expect(rep.message).toBe("the flyer shows the wrong price, client •••678");
-  expect(textOf(r1)).toContain(`#R${rep.id}`);
-  expect(alerts[0].text).toContain(`🐞 WehdatHub bug report #R${rep.id}`);
-  expect(alerts[0].text).not.toContain("01012345678");
-
-  const ask = await h.text("broker", "بلاغ");
-  expect(textOf(ask)).toContain("🐞");
-  const r2 = await h.text("broker", "الصور مش بتظهر في الكارت");
-  await flush();
-  const reports = await events("report");
-  expect(reports).toHaveLength(2);
-  expect(reports[1].message).toBe("الصور مش بتظهر في الكارت");
-  expect(textOf(r2)).toContain(`#R${reports[1].id}`);
-
-  await h.text("broker", "مشكلة");
-  const c = await h.text("broker", "إلغاء");
-  expect(textOf(c)).toContain("اتلغى");
-  expect(await events("report")).toHaveLength(2);
-
-  // A client's forwarded message that starts with "مشكلة" is not a report.
-  expect(ErrorReports.maskPhones("مشكلة الشقة دي")).toBe("مشكلة الشقة دي");
-  expect(require("../../lib/bugReports").COMMAND.test("مشكلة الشقة دي إن السعر عالي")).toBe(false);
-});
-
 test("the website: Report a problem, browser script errors, and a crashing page that shows the reference", async () => {
   const { agent, csrf } = await signIn(h, "admin");
   const home = await agent.get("/app/");

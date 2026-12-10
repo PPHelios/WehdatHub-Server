@@ -35,12 +35,7 @@ function askMessage(broker, units) {
       title: L(broker, `🤔 ${u.code} لسه متاحة؟`, `🤔 Is ${u.code} still available?`),
       body: [Describe.compactLine(u, en(broker) ? "en" : "ar"), L(broker, `محدش أكدها من ${ASK_AFTER_DAYS} يوم.`, `Nobody has confirmed it in ${ASK_AFTER_DAYS} days.`)].join("\n"),
       url: `/app/units/${encodeURIComponent(u.code)}`,
-      listingId: u.id,
-      buttons: [
-        { id: `qu:available:${u.code}`, title: L(broker, "✅ لسه متاحة", "✅ Still available") },
-        { id: `qu:sold:${u.code}`, title: L(broker, "💰 اتباعت", "💰 Sold") },
-        { id: `qu:archive:${u.code}`, title: L(broker, "🗄️ أرشفة", "🗄️ Archive") }
-      ]
+      listingId: u.id
     };
   }
   const lines = units.slice(0, LINES).map((u) => unitLine(u, broker));
@@ -48,8 +43,7 @@ function askMessage(broker, units) {
   return {
     title: L(broker, `🤔 ${units.length} وحدات محدش أكدها من ${ASK_AFTER_DAYS} يوم، لسه متاحة؟`, `🤔 ${units.length} units unconfirmed for ${ASK_AFTER_DAYS} days: still available?`),
     body: lines.join("\n"),
-    url: "/app/units",
-    buttons: [{ id: "uc:review", title: L(broker, "🔎 راجعهم", "🔎 Review") }]
+    url: "/app/units"
   };
 }
 

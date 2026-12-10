@@ -21,9 +21,9 @@ afterAll(closeHarness);
 const linkIn = (text) => (String(text).match(/http:\/\/localhost:3000(\/agency-alpha\/[^?\s]+\?s=[A-Za-z0-9_-]+)/) || [])[1];
 async function sharedLink() {
   await h.insertListing({ code: "PUB-1", compound: "Hyde Park", price_value: 8.5e6, area_value: 150, bedrooms: 3 });
-  const path = linkIn(textOf(await h.text("broker", "عميل PUB-1")));
-  if (!path) throw new Error("no link in the client copy");
-  return path;
+  const [listing] = await h.query("SELECT * FROM listings WHERE code = $1", ["PUB-1"]);
+  const { url } = await require("../../lib/shareLinks").createShareLink(h.pool, h.BROKERS["broker"], listing, { channel: "whatsapp", source: "bot" });
+  return url.replace("http://localhost:3000", "");
 }
 const post = (path, body, headers = {}) => request(h.app.app).post(path).set(headers).type("form").send(body);
 
