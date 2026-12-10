@@ -257,3 +257,15 @@ details.ui-values summary { cursor: pointer; color: var(--muted); }
 .ui-radio-tabs .tab-bar label:hover { background: var(--ui-fill); color: var(--ink); }
 .ui-radio-tabs .tab-radio.t1:checked ~ .tab-bar .l1, .ui-radio-tabs .tab-radio.t2:checked ~ .tab-bar .l2, .ui-radio-tabs .tab-radio.t3:checked ~ .tab-bar .l3, .ui-radio-tabs .tab-radio.t4:checked ~ .tab-bar .l4, .ui-radio-tabs .tab-radio.t5:checked ~ .tab-bar .l5, .ui-radio-tabs .tab-radio.t6:checked ~ .tab-bar .l6 { background: var(--brand); color: var(--on-brand); }
 
+
+/* ---------- Install page (/app/signup): store button + QR per platform ---------- */
+.ui-install { display: grid; gap: var(--ui-4); max-inline-size: 760px; margin-inline: auto; }
+.ui-install > .card { max-inline-size: none; margin-inline: 0; }
+.ui-install .ui-grid > .ui-card { grid-column: span 6; display: grid; gap: var(--ui-3); justify-items: start; }
+.ui-install .ui-grid > .ui-card:only-child { grid-column: span 12; }
+@media (max-width: 720px) { .ui-install .ui-grid > .ui-card { grid-column: span 12; } }
+.ui-qr-wrap { margin: 0; padding: 12px; background: #fff; border-radius: var(--ui-r-md); display: grid; gap: 6px; justify-items: center; color: #444; font-size: var(--ui-t-xs); }
+.ui-qr { inline-size: 168px; block-size: 168px; }
+.ui-qr-dark { fill: #000; }
+@media (max-width: 720px), (pointer: coarse) { [data-qr] { display: none; } }
+.is-moved { view-transition-name: moved-card; }

@@ -1083,7 +1083,7 @@
   });
   // After a move, bring the moved card into view (the board's columns scroll sideways).
   document.addEventListener("htmx:afterSettle", function () {
-    var moved = document.querySelector("#board .bcard[style*='moved-card']");
+    var moved = document.querySelector("#board .bcard.is-moved, #board .bcard[style*='moved-card']");
     if (moved) moved.scrollIntoView({ inline: "center", block: "nearest" });
   });
   // ---- The new-unit form: a draft kept on this phone, a warning before leaving unsaved work, live price/phone readback.

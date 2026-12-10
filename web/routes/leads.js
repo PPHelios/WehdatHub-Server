@@ -35,6 +35,7 @@ const { html, raw, phoneLtr, phoneOrText } = require("../html");
 const { icon } = require("../icons");
 const UnitPrivacy = require("../../services/unitPrivacy");
 const Portfolio = require("../../services/privatePortfolio");
+const { assignee } = require("../views/assignee");
 const UnitOwners = require("../../services/unitOwners");
 const V = require("../views/leads");
 const { emptyState } = require("../views/empty");
@@ -207,9 +208,10 @@ ${groups.size ? [...groups].map(([label, entries]) => html`<section class="card"
     const brokers = manager ? await activeBrokers(pool, broker.agency_id) : [];
     const moved = /^L-\d{4,6}$/.test(String(req.query.moved || "")) ? req.query.moved : null;
     // The card just moved keeps one view-transition name, so the browser glides it into its new column.
-    const card = (l) => html`<li class="bcard" data-lead="${Card.refLabel(l.ref)}" draggable="true"${Card.refLabel(l.ref) === moved ? raw(' style="view-transition-name:moved-card"') : ""}>
+    const card = (l) => html`<li class="bcard${Card.refLabel(l.ref) === moved ? " is-moved" : ""}" data-lead="${Card.refLabel(l.ref)}" draggable="true">
       <a href="${V.leadPath(l)}"><strong>${phoneOrText(Card.displayName(l, lang))}</strong> <span class="muted small" dir="ltr">${Card.refLabel(l.ref)}</span></a>
-      <span class="muted small">${l.follow_up_status === "open" ? `⏰ ${V.when(l.next_follow_up_at, lang)}` : L(lang, "مفيش خطوة جاية", "No next step")}${manager ? ` · ${l.assignee_name || L(lang, "مش متسلم", "Unassigned")}` : ""}</span>
+      <span class="muted small">${l.follow_up_status === "open" ? `⏰ ${V.when(l.next_follow_up_at, lang)}` : L(lang, "مفيش خطوة جاية", "No next step")}</span>
+      ${assignee(l, lang)}
       <details class="bmove-wrap"><summary>${L(lang, "المرحلة", "Stage")}</summary>
       <form method="post" action="${V.leadPath(l, "/stage")}" class="bmove" hx-post="${V.leadPath(l, "/stage")}" hx-target="#board" hx-select="#board" hx-swap="outerHTML transition:true"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="version" value="${l.version}"><input type="hidden" name="back" value="board">
         <select name="stage" aria-label="${L(lang, `انقل ${Card.refLabel(l.ref)} لمرحلة`, `Move ${Card.refLabel(l.ref)} to stage`)}">${open.concat("won").map((s) => html`<option value="${s}"${s === l.stage ? html` selected` : ""}>${Stages.stageLabel(s, lang)}</option>`)}</select><button type="submit" class="secondary small">${L(lang, "انقل", "Move")}</button></form></details>

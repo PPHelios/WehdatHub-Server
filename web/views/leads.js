@@ -10,6 +10,7 @@ const { typeLabel } = require("../../domain/describe");
 const { phoneHelp } = require("./phoneHelp");
 const Credits = require("../../services/credits");
 const { html, raw, phoneOrText } = require("../html");
+const { assignee } = require("./assignee");
 
 const { L } = require("../../lib/copy");
 const sel = (on) => (on ? raw(" selected") : "");
@@ -33,7 +34,8 @@ function leadRow(lead, lang, { manager = false, now = new Date(), selectable = f
     <span class="tags"><span class="chip ${stageTone(lead.stage) ? "tone-" + stageTone(lead.stage) : ""}">${Stages.stageLabel(lead.stage, lang)}</span>${lead.hot_at ? html`<span class="chip hot">${L(lang, "مهتم جداً", "Very interested")}</span>` : ""}<span class="muted small">${Stages.kindLabel(lead.kind, lang)}${lead.source ? ` · ${Stages.sourceLabel(lead.source, lang)}` : ""}${lead.creator_name ? ` · ${L(lang, `أضافه ${lead.creator_name}`, `Added by ${lead.creator_name}`)}` : ""}</span></span>
     <span class="${overdue ? "bad-text" : "muted"} small">${lead.follow_up_status === "open"
       ? `⏰ ${when(lead.next_follow_up_at, lang)}${overdue ? L(lang, " (متأخرة)", " (overdue)") : ""}`
-      : Stages.isClosed(lead.stage) ? "" : L(lang, "⏰ مفيش خطوة جاية", "⏰ No next step")}${manager ? ` · ${lead.assignee_name || L(lang, "مش متسلم", "Unassigned")}` : ""}</span>
+      : Stages.isClosed(lead.stage) ? "" : L(lang, "⏰ مفيش خطوة جاية", "⏰ No next step")}</span>
+    ${assignee(lead, lang)}
   </a>
   ${Stages.isClosed(lead.stage) ? "" : callButtons(lead, lang, backTo)}
   ${canNudge && overdue && lead.assigned_broker_id ? html`<form class="lc-acts" method="post" action="${leadPath(lead, "/nudge")}"><input type="hidden" name="back_to" value="${backTo}"><button type="submit" class="secondary small" title="${L(lang, "ابعت تذكير للبروكر", "Remind the broker")}">🔔 ${L(lang, "ذكّره", "Remind")}</button></form>` : ""}
@@ -125,7 +127,7 @@ function leadHeader(lead, lang) {
   <p class="${lead.follow_up_status === "open" && new Date(lead.next_follow_up_at) < new Date() ? "bad-text" : ""}">${lead.follow_up_status === "open"
     ? `⏰ ${lead.follow_up_kind === "viewing" ? L(lang, "معاينة", "Showing") : L(lang, "متابعة", "Follow-up")}: ${when(lead.next_follow_up_at, lang)}${lead.follow_up_note ? ` · ${lead.follow_up_note}` : ""}`
     : Stages.isClosed(lead.stage) ? "" : L(lang, "⏰ مفيش خطوة جاية", "⏰ No next step")}</p>
-  <p class="muted small">${lead.assignee_name || L(lang, "مش متسلم لحد", "Unassigned")} · ${Stages.basisLabel(lead.lawful_basis, lang)}${lead.creator_name ? ` · ${L(lang, `أضافه: ${lead.creator_name}`, `Added by: ${lead.creator_name}`)}` : ""}</p>
+  <p class="muted small">${assignee(lead, lang)} · ${Stages.basisLabel(lead.lawful_basis, lang)}${lead.creator_name ? ` · ${L(lang, `أضافه: ${lead.creator_name}`, `Added by: ${lead.creator_name}`)}` : ""}</p>
   ${lead.notes ? html`<p class="pre">📝 ${lead.notes}</p>` : ""}
 </article>`;
 }
