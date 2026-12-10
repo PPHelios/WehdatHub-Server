@@ -24,16 +24,6 @@ beforeEach(async () => {
 });
 afterAll(closeHarness);
 
-test("the lead card offers Add update, and the typed text is saved as a timeline note", async () => {
-  const card = await h.tgText("broker", "L-0001");
-  expect(buttonsOf(card)).toContain("ld:note:L-0001");
-
-  await h.tgTap("broker", "ld:note:L-0001");
-  await h.tgText("broker", "Client wants a second viewing on Friday");
-  const notes = await noteEvents();
-  expect(notes.map((n) => n.data.text)).toEqual(["Client wants a second viewing on Friday"]);
-});
-
 test("cancelling the update writes nothing", async () => {
   await h.tgText("broker", "L-0001");
   await h.tgTap("broker", "ld:note:L-0001");

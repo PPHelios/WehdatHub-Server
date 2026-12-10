@@ -123,57 +123,6 @@ describe("add a unit on the web", () => {
     expect(await h.query("SELECT * FROM listings")).toHaveLength(0);
   });
 
-  test("a complete unit with photos is saved like a WhatsApp draft: columns, features, schedule, photos; no warnings after", async () => {
-    const { agent, csrf } = await signIn(h, "broker");
-    const ok = await post(agent, "/app/units/review", csrf, FULL, { header: true });
-    expect(ok.text).toMatch(/data-review="ok"/);
-    const r = await post(agent, "/app/units/new", csrf, { ...FULL, code: "hp-77" }, { photos: [jpeg, jpeg] });
-    expect(r.status).toBe(303);
-    expect(r.headers.location).toBe("/app/units/HP-77?saved=1");
-    const row = await unit("HP-77");
-    expect(row).toMatchObject({
-      broker_id: h.BROKERS.broker.id,
-      agency_id: h.AGENCY_A,
-      status: "active",
-      market: "resale",
-      price_value: 8500000,
-      area_value: 150,
-      bedrooms: 3,
-      bathrooms: 2,
-      floor_level: 4,
-      finishing: "fully_finished",
-      down_payment_value: 3000000,
-      remaining_amount: 5500000,
-      installment_value: 250000,
-      payment_frequency: "quarterly",
-      delivery_year: 2027,
-      delivery_quarter: 3,
-      feature_keys: ["north_facing", "corner"],
-      features_other: ["قريبة من النادي"],
-      inventory_type: "resale_unit"
-    });
-    expect(row.confirmed_at).toBeTruthy();
-    expect(row.details).toMatchObject({ owner_name: "Mr Owner", owner_phone: "01011112222" });
-    expect(new Date(row.installments_end).toISOString().slice(0, 7)).toBe("2030-06");
-    expect(row.search_text_normalized).toMatch(/north facing|بحري/);
-
-    const imgs = await h.query("SELECT position, url FROM listing_images WHERE listing_id = $1 ORDER BY position", [row.id]);
-    expect(imgs.map((i) => i.position)).toEqual([0, 1]);
-    for (const i of imgs) {
-      const stored = h.Storage.objects.get(i.url.replace(h.Storage.BASE, ""));
-      const meta = await sharp(stored).metadata();
-      expect([meta.format, meta.width <= 1600]).toEqual(["jpeg", true]);
-    }
-
-    const page = await agent.get(r.headers.location);
-    expect(page.text).toMatch(/تم الحفظ/);
-    expect(page.text).toMatch(/ناصية/);
-    expect(page.text).not.toMatch(/غير مسجل/);
-    // Found by WhatsApp search too.
-    h.AI.respond(() => new Error("503"));
-    expect(textOf(await h.text("broker", "hyde park"))).toMatch(/HP-77/);
-  });
-
   test("a used code (any case) is refused, the existing unit is untouched and the uploaded photos are removed", async () => {
     await h.insertListing({ code: "HP-77", price_value: 1e6 });
     const { agent, csrf } = await signIn(h, "broker");
@@ -309,17 +258,6 @@ describe("edit a unit on the web", () => {
     expect((await h.query("SELECT metadata FROM operation_logs WHERE operation_type = 'web_unit_edit'"))[0].metadata.columns).toEqual(
       expect.arrayContaining(["price_value", "bathrooms", "feature_keys"])
     );
-  });
-
-  test("a change made meanwhile (e.g. on WhatsApp) is never overwritten: the save reports a conflict", async () => {
-    await seed();
-    const { agent, csrf } = await signIn(h, "broker");
-    const { version } = await editFields(agent);
-    await h.text("broker", "سعر ED-1 11 مليون");
-    const r = await post(agent, "/app/units/ED-1/edit", csrf, { version, listing_type: "sale", property_type: "apartment", compound: "Hyde Park", price_value: "9.5 مليون", area_value: "150", bedrooms: "3" });
-    expect(r.status).toBe(409);
-    expect(r.text).toMatch(/اتعدلت من شخص تاني/);
-    expect((await unit("ED-1")).price_value).toBe(11e6);
   });
 
   test("photos: remove one and add one in the same save; the removed file leaves storage", async () => {

@@ -46,21 +46,6 @@ test("a search result hides the owner and offers an ask button; asking from ther
   expect(evil.headers.location).toContain("/app/units/HP-1");
 });
 
-test("the bot's unit card offers 'Ask details' in its owner-data message when secrets are hidden; tapping sends the ask", async () => {
-  await h.insertListing({ code: "HP-2", details: SECRET });
-  const out = await h.tgText("colleague", "HP-2");
-  const btn = out.flatMap((e) => (e.keyboard ? e.keyboard.flat() : [])).find((b) => /^unitask:/.test(b.callback_data));
-  expect(btn).toBeDefined();
-  const tapped = await h.tgTap("colleague", btn.callback_data);
-  expect(tapped.some((e) => /HP-2/.test(e.text || ""))).toBe(true);
-  const rows = await h.query("SELECT status FROM unit_access_requests");
-  expect(rows.map((r) => r.status)).toEqual(["pending"]);
-  // The unit's own broker has no such button.
-  await h.tgLink("broker");
-  const own = (await h.tgText("broker", "HP-2")).find((e) => e.method === "sendMessage" && e.keyboard);
-  expect(own.keyboard.flat().some((b) => /^unitask:/.test(b.callback_data))).toBe(false);
-});
-
 test("the voice update understands 'need the manager' and the confirmed update flags the lead", async () => {
   expect(Update.looksLikeUpdate("محتاج المدير في ليد أحمد")).toBe(true);
   expect(Update.looksLikeUpdate("I need my manager on Ahmed")).toBe(true);
@@ -98,11 +83,4 @@ test("the first user of a new agency is its agency owner", async () => {
   expect(out.ok).toBe(true);
   const [b] = await h.query("SELECT role FROM brokers WHERE id = $1", [out.broker.id]);
   expect(b.role).toBe("owner");
-});
-
-test("a spreadsheet sent in chat is not imported; the broker is pointed to the app", async () => {
-  const { handleDocument } = require("../../routes/documents");
-  const brokerRow = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]))[0];
-  expect(await handleDocument(brokerRow, { document: { id: "x", filename: "units.xlsx" } }, { pool: h.pool, lang: "en" })).toBe("done");
-  expect(await h.query("SELECT 1 FROM listings")).toEqual([]);
 });

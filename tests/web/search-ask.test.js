@@ -79,14 +79,4 @@ describe("web", () => {
 });
 
 describe("bot", () => {
-  test("an unknown word gets a question with a 'search without it' button, which then searches", async () => {
-    const reply = await h.text("broker", "Mountain View 3 bedrooms dusit");
-    const out = textOf(reply);
-    expect(out).toMatch(/dusit/);
-    const btn = reply.flatMap((r) => r.buttons || []).find((b) => /^sx:skip:/.test(b.id));
-    expect(btn).toBeTruthy();
-    const after = textOf(await h.tap("broker", btn.id));
-    expect(after).toContain("MV-3A");
-    expect(after).toMatch(/dusit/); // the words left out are named
-  });
 });

@@ -184,17 +184,6 @@ describe("the lead page", () => {
     expect(tl.text).toMatch(/data-event="note"/);
   });
 
-  test("a WhatsApp tap after the page opened makes the web save a 409, never an overwrite", async () => {
-    await capture("broker", { name: "Sara" });
-    const { agent, csrf } = await signIn(h, "broker");
-    const v = versionOf((await agent.get("/app/leads/L-0001")).text);
-    await h.tap("broker", "ld:called:L-0001");
-    const r = await form(agent, "/app/leads/L-0001/stage", csrf, { version: v, stage: "won" });
-    expect(r.status).toBe(409);
-    expect(r.text).toMatch(/اتعدل من مكان تاني/);
-    expect((await leadRow()).stage).toBe("contacted");
-  });
-
   test("assignment: managers only; the assignee gets the card", async () => {
     await capture("broker", { name: "Sara" });
     const b = await signIn(h, "broker");

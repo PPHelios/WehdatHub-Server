@@ -70,17 +70,6 @@ test("bot hints come once per kind", async () => {
   expect(await Onboarding.firstHint(h.pool, broker, "nope")).toBeNull();
 });
 
-test("hint is added to the lead card the first time a lead is saved over Telegram", async () => {
-  await h.tgLink("broker");
-  const offer = await h.tgText("broker", "ليد 01011112222");
-  const save = JSON.stringify(offer).match(/ld:ok:[0-9a-f]+/)[0];
-  const first = await h.tgTap("broker", save);
-  expect(JSON.stringify(first)).toMatch(/أول ليد اتسجل/);
-  const offer2 = await h.tgText("broker", "ليد 01033334444");
-  const second = await h.tgTap("broker", JSON.stringify(offer2).match(/ld:ok:[0-9a-f]+/)[0]);
-  expect(JSON.stringify(second)).not.toMatch(/أول ليد اتسجل/);
-});
-
 test("nudges: day 1, 3, 7 once each, about the first missing step; stuck list for the owner", async () => {
   const t0 = new Date("2026-11-10T09:00:00Z");
   await h.query("UPDATE brokers SET created_at = $2 WHERE id = $1", [h.BROKERS.broker.id, new Date(t0.getTime() - DAY).toISOString()]);

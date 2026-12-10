@@ -460,7 +460,11 @@ function planFields(input) {
   const ml = list("milestone_label");
   for (let i = 0; i < mp.length; i++) {
     const pct = num(mp[i]);
-    if (pct === null) continue;
+    // A row with only a label is a half-filled row, not a blank one: say so instead of dropping it.
+    if (pct === null) {
+      if (text(ml[i], 60)) return bad("milestones");
+      continue;
+    }
     const months = num(mm[i]) ?? 0;
     if (Number.isNaN(pct) || pct <= 0 || pct > 100 || Number.isNaN(months) || months > 240) return bad("milestones");
     milestones.push({ pct, due_after_months: Math.round(months), label: text(ml[i], 60) });

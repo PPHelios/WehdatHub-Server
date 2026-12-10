@@ -117,18 +117,4 @@ describe("Wrong search? and Search again with AI", () => {
 });
 
 describe("Telegram and WhatsApp buttons", () => {
-  test("the report button saves a report; the AI button reads the search again with the AI", async () => {
-    h.AI.respond((c) => (c.operation === "search_parse" ? AI_ANSWER : null));
-    const reply = textOf(await h.text("broker", "Mountain View 3 bedrooms"));
-    expect(reply).toMatch(/Quick reader|قراءة سريعة/);
-    const [row] = await logs();
-    const bad = textOf(await h.tap("broker", `sx:bad:${row.id}`));
-    expect(bad).toMatch(/Reported|اتسجل/);
-    expect(await h.query("SELECT 1 FROM search_reports")).toHaveLength(1);
-
-    const again = textOf(await h.tap("broker", `sx:ai:${row.id}`));
-    expect(again).toMatch(/Read by the AI|قرأها الذكاء الاصطناعي/);
-    expect(h.AI.calls.length).toBe(1);
-    expect((await logs()).find((r) => r.rerun_of === row.id)).toBeTruthy();
-  });
 });

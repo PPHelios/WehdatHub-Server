@@ -66,11 +66,7 @@ function reminderMessage(broker, leads) {
       body: body.filter(Boolean).join("\n"),
       url: `/app/leads/${ref}`,
       leadId: lead.id,
-      listingId: lead.listing?.id || null,
-      buttons: [
-        { id: `ld:fudone:${ref}`, title: L(broker, "✅ خلصت", "✅ Done") },
-        { id: `ld:fupost:${ref}`, title: L(broker, "📅 أجّل يوم", "📅 Postpone") }
-      ]
+      listingId: lead.listing?.id || null
     };
   }
   const lines = leads.slice(0, LINES).map((l) => reminderLine(l, broker));
@@ -80,8 +76,7 @@ function reminderMessage(broker, leads) {
     body: lines.join("\n"),
     url: "/app/leads?overdue=1",
     leadId: null,
-    listingId: null,
-    buttons: null
+    listingId: null
   };
 }
 
@@ -135,7 +130,7 @@ const leadMessages = (build, prefix, field, now) => async (client, broker, leads
         const title = `${msg.title} · ${L(m, `بدل ${broker.name} (إجازة)`, `for ${broker.name} (away)`)}`;
         // The body names the broker too: the manager reads whose lead this is.
         msg.body = `${L(m, "البروكر", "Broker")}: ${broker.name}\n${msg.body}`;
-        return [m, { kind: "follow_up", dedupeKey: `${dedupe(prefix, leads, field)}:${broker.id}`, ...msg, title, buttons: null }];
+        return [m, { kind: "follow_up", dedupeKey: `${dedupe(prefix, leads, field)}:${broker.id}`, ...msg, title }];
       });
   }
   // Calls and viewings are not held by quiet hours: a reminder for 08:00 must not wait for the morning message.
@@ -209,11 +204,7 @@ function nudgeMessage(broker, leads) {
       title: L(broker, `⏰ ${Card.displayName(lead, lang)} (${ref}) لسه محدش كلمه من 24 ساعة`, `⏰ Nobody has contacted ${Card.displayName(lead, lang)} (${ref}) in 24 hours`),
       body: lead.phone_e164 ? `📞 ${Phone.displayPhone(lead.phone_e164)}` : "",
       url: `/app/leads/${ref}`,
-      leadId: lead.id,
-      buttons: [
-        { id: `ld:called:${ref}`, title: L(broker, "📞 كلمته", "📞 Called") },
-        { id: `ld:fu:${ref}`, title: L(broker, "📅 متابعة", "📅 Follow-up") }
-      ]
+      leadId: lead.id
     };
   }
   const lines = leads.slice(0, LINES).map((l) => `• ${Card.refLabel(l.ref)} ${Card.displayName(l, lang)}`);
@@ -221,8 +212,7 @@ function nudgeMessage(broker, leads) {
   return {
     title: L(broker, `⏰ ${leads.length} ليد جديد لسه محدش كلمهم`, `⏰ ${leads.length} new clients not contacted yet`),
     body: lines.join("\n"),
-    url: "/app/leads?tab=new",
-    buttons: null
+    url: "/app/leads?tab=new"
   };
 }
 
@@ -264,11 +254,7 @@ function interestMessage(broker, leads) {
       title: L(broker, `👍 ${Card.displayName(lead, lang)} (${ref}) مهتم ومفيش متابعة متحددة`, `👍 ${Card.displayName(lead, lang)} (${ref}) is interested but has no follow-up`),
       body: lead.phone_e164 ? `📞 ${Phone.displayPhone(lead.phone_e164)}` : "",
       url: `/app/leads/${ref}`,
-      leadId: lead.id,
-      buttons: [
-        { id: `ld:fu:${ref}`, title: L(broker, "📅 متابعة", "📅 Follow-up") },
-        { id: `ld:called:${ref}`, title: L(broker, "📞 كلمته", "📞 Called") }
-      ]
+      leadId: lead.id
     };
   }
   const lines = leads.slice(0, LINES).map((l) => `• ${Card.refLabel(l.ref)} ${Card.displayName(l, lang)}`);
@@ -276,8 +262,7 @@ function interestMessage(broker, leads) {
   return {
     title: L(broker, `👍 ${leads.length} ليد مهتم ومفيش متابعة متحددة`, `👍 ${leads.length} interested clients with no follow-up`),
     body: lines.join("\n"),
-    url: "/app/leads?tab=interested",
-    buttons: null
+    url: "/app/leads?tab=interested"
   };
 }
 
@@ -314,13 +299,7 @@ function postViewingMessage(broker, leads) {
       title: L(broker, `🏠 إيه نتيجة معاينة ${who}؟`, `🏠 How did ${who}'s showing go?`),
       body: L(broker, "اختار المرحلة الجاية (وبعدها تقدر تضيف ملاحظة لو حابب):", "Pick the next stage (you can add a status note right after):"),
       url: `/app/leads/${ref}`,
-      leadId: lead.id,
-      buttons: [
-        { id: `ld:st:${ref}:interested`, title: L(broker, "👍 مهتم", "👍 Interested") },
-        { id: `ld:st:${ref}:negotiation`, title: L(broker, "🤝 تفاوض", "🤝 Negotiation") },
-        { id: `ld:fu:${ref}`, title: L(broker, "📅 متابعة", "📅 Follow-up") },
-        { id: `ld:st:${ref}:lost`, title: L(broker, "❌ مش مناسب", "❌ Not fit") }
-      ]
+      leadId: lead.id
     };
   }
   const lines = leads.slice(0, LINES).map((l) => `• ${Card.refLabel(l.ref)} ${Card.displayName(l, lang)}`);
@@ -328,8 +307,7 @@ function postViewingMessage(broker, leads) {
   return {
     title: L(broker, `🏠 ${leads.length} معاينات خلصت ولسه متسجّلش نتيجتها`, `🏠 ${leads.length} showings waiting for an outcome update`),
     body: lines.join("\n"),
-    url: "/app/leads?tab=overdue",
-    buttons: null
+    url: "/app/leads?tab=overdue"
   };
 }
 
@@ -375,12 +353,7 @@ function linkSilenceMessage(broker, leads) {
       title: L(broker, `👀 ${who} فتح عرضك من ساعتين`, `👀 ${who} opened your unit link 2h ago`),
       body: L(broker, "لسه مفيش تحديث بعد فتح اللينك — كلمه أو حط متابعة:", "No follow-up logged since they opened — reach out or set next step:"),
       url: `/app/leads/${ref}`,
-      leadId: lead.id,
-      buttons: [
-        { id: `ld:called:${ref}`, title: L(broker, "📞 كلمته", "📞 Called") },
-        { id: `ld:fu:${ref}`, title: L(broker, "📅 متابعة", "📅 Follow-up") },
-        { id: `ld:stage:${ref}`, title: L(broker, "🔄 المرحلة", "🔄 Stage") }
-      ]
+      leadId: lead.id
     };
   }
   const lines = leads.slice(0, LINES).map((l) => `• ${Card.refLabel(l.ref)} ${Card.displayName(l, lang)}`);
@@ -388,8 +361,7 @@ function linkSilenceMessage(broker, leads) {
   return {
     title: L(broker, `👀 ${leads.length} ليد فتح عروضك ومفيش تحديث`, `👀 ${leads.length} clients opened links with no update`),
     body: lines.join("\n"),
-    url: "/app/leads",
-    buttons: null
+    url: "/app/leads"
   };
 }
 

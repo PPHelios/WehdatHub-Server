@@ -45,7 +45,8 @@ function withMessages() {
     const json = res.json.bind(res);
     res.json = (body) => {
       if (res.statusCode >= 400 && body && typeof body === "object" && !Array.isArray(body) && typeof body.error === "string" && body.message === undefined) {
-        const message = ErrorText.of(body.error, errorLang(req));
+        const lang = errorLang(req);
+        const message = (body.error === "invalid" && ErrorText.ofField(body.field, lang)) || ErrorText.of(body.error, lang);
         if (message) body = { ...body, message };
       }
       return json(body);

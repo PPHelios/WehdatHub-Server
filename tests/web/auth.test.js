@@ -37,8 +37,6 @@ describe("the link comes from WhatsApp and opens a confirm page", () => {
     expect(JSON.stringify(rows)).not.toContain(token);
     // English brokers get English copy; "login" works too.
     expect(textOf(await h.text("admin", "login"))).toMatch(/Your WehdatHub sign-in link/);
-    // The help menu lists it (U1: help shows only working commands).
-    expect(textOf(await h.text("broker", "مساعدة"))).toMatch(/\*دخول\*/);
   });
 
   test("opening the link (GET, e.g. a WhatsApp link preview) never uses it; the page posts to sign in", async () => {

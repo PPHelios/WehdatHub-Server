@@ -106,7 +106,7 @@ test("coldCallCallbackSweep: same, for cold-call rows", async () => {
   expect(sentTo("colleague")).toHaveLength(1);
 });
 
-test("a reminder written but not sent is delivered later by deliverDue, once, with its buttons, even in quiet hours", async () => {
+test("a reminder written but not sent is delivered later by deliverDue, once, even in quiet hours", async () => {
   await h.query(`UPDATE brokers SET notify_prefs = '{"quiet":{"enabled":true,"start":22,"end":8}}' WHERE id = $1`, [h.BROKERS.broker.id]);
   const l = await lead("broker");
   const now = day(23);
@@ -123,7 +123,7 @@ test("a reminder written but not sent is delivered later by deliverDue, once, wi
   await Notifications.deliverDue(h.pool, { now: later(now, 6) });
   await Notifications.deliverDue(h.pool, { now: later(now, 20) });
   expect(sentTo("broker")).toHaveLength(1);
-  expect(buttonIds(sentTo("broker")[0])).toEqual([expect.stringMatching(/^ld:fudone:/), expect.stringMatching(/^ld:fupost:/)]);
+  expect(buttonIds(sentTo("broker")[0])).toEqual([]); // no buttons: the bot no longer handles taps
 });
 
 describe("recovery of a pending row obeys the normal rules", () => {

@@ -37,14 +37,6 @@ test("signed out: the guide opens in Arabic by default and in English with ?lang
   expect((en.text.match(/<details>/g) || []).length).toBe(Guide.FAQ.length);
 });
 
-test("the bot's help reply ends with the guide link", async () => {
-  await h.text("broker", "مساعدة");
-  const last = h.WA.outbox.filter((m) => m.type === "text").pop();
-  expect(last.text).toMatch(/📘 الدليل السريع والأسئلة الشائعة: https?:\/\/\S+\/app\/guide$/);
-  await h.text("admin", "help");
-  expect(h.WA.outbox.filter((m) => m.type === "text").pop().text).toMatch(/Quick guide and FAQ: \S+\/app\/guide\?lang=en$/);
-});
-
 test("signed in, the guide shows each role only what it can use", async () => {
   const { signIn } = require("../harness/web");
   const broker = await signIn(h, "broker");

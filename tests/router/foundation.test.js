@@ -58,23 +58,6 @@ describe("Number parsing", () => {
 });
 
 describe("Turn context and telemetry", () => {
-  test("the AI gateway receives broker and agency in ctx", async () => {
-    await h.insertListing({ code: "HP-201" });
-    let seenCtx = null;
-    h.AI.respond((call) => {
-      seenCtx = call;
-      return { intent: "search", filters: {}, locations: [], location_terms: [] };
-    });
-    // fake-ai records the call; the real gateway reads ctx.broker for telemetry
-    const spy = jest.spyOn(h.AI, "generateWithCascade");
-    await h.text("broker", "شقة 5000 في التجمع"); // a number left over: the local reader is unsure, the AI is asked
-    const ctx = spy.mock.calls[0][0].ctx;
-    expect(ctx.broker.agency_id).toBe(h.AGENCY_A);
-    expect(ctx.agency.id).toBe(h.AGENCY_A);
-    spy.mockRestore();
-    expect(seenCtx).not.toBeNull();
-  });
-
   test("operation_logs written during a turn never have a null agency_id", async () => {
     await h.insertListing({ code: "HP-201" });
     h.AI.respond(() => ({ intent: "search", filters: {}, locations: [], location_terms: [] }));

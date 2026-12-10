@@ -235,7 +235,7 @@ test("waiting-over-1h queue returns assigned new leads uncontacted for over an h
   expect(colleague.body.items).toEqual([]);
 });
 
-test("manual lead nudge notifies assigned broker with 1-tap buttons, enforces team scope and 2h cooldown", async () => {
+test("manual lead nudge notifies assigned broker, enforces team scope and 2h cooldown", async () => {
   const lead = (await call("broker", "post", "/leads", { phone1: "01077771111", name: "Nudge Me" })).body.lead;
   expect((await call("broker", "post", `/leads/${lead.ref}/nudge`)).status).toBe(403);
   expect((await call("colleague", "post", `/leads/${lead.ref}/nudge`)).status).toBe(403);
@@ -249,11 +249,7 @@ test("manual lead nudge notifies assigned broker with 1-tap buttons, enforces te
   expect(mgrRes.body).toEqual({ ok: true });
   const nudgeCall = notifySpy.mock.calls.find(([, , opts]) => String(opts?.dedupeKey || "").startsWith("lead_nudge:"));
   notifySpy.mockRestore();
-  expect(nudgeCall[2].buttons.map((b) => b.id)).toEqual([
-    `ld:called:${lead.ref}`,
-    `ld:fu:${lead.ref}`,
-    `ld:note:${lead.ref}`
-  ]);
+  expect(nudgeCall[2].buttons).toBeUndefined();
   const notes = await h.query("SELECT * FROM notifications WHERE broker_id = $1 AND dedupe_key LIKE 'lead_nudge:%'", [h.BROKERS.broker.id]);
   expect(notes).toHaveLength(1);
 
