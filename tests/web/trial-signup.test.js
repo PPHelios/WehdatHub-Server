@@ -46,24 +46,23 @@ afterAll(async () => {
   await closeHarness();
 });
 
-const form = (over = {}) => ({ agency: "Delta Homes", name: "Omar", phone: "01055556666", consent: "1", ...over });
+const form = (over = {}) => ({ agency: "Delta Homes", name: "Omar", phone: "01055556666", lang: "en", ...over });
 const texts = (out) => out.map((e) => e.text || "").join("\n");
 const contact = (phone, userId) => ({ contact: { phone_number: phone, first_name: "Omar", user_id: userId } });
 
-/** The website form: returns { res, token } (token is the bot's start payload from the Telegram link). */
+/** The app's sign-up call: returns { res, token } (token is the bot's start payload from the Telegram link). */
 async function submit(over = {}, agent = anon) {
-  const res = await agent.post("/app/signup?lang=en").type("form").send(form(over));
-  const token = (res.text.match(/start=(su_[A-Za-z0-9_-]+)/) || [])[1] || null;
+  const res = await agent.post("/api/v1/auth/signup").send(form(over));
+  const token = ((res.body.verifyUrl || "").match(/start=(su_[A-Za-z0-9_-]+)/) || [])[1] || null;
   return { res, token };
 }
 /** Opens the bot with the start link, as Telegram user `uid`. */
 const botStart = (uid, token) => h.tgText(uid, `/start ${token}`);
 
-test("happy path: form -> Telegram link -> own contact -> approved trial agency, owner linked, sign-in link sent, owner alerted", async () => {
-  expect((await anon.get("/app/signup?lang=en")).text).toMatch(/no card and no approval/i);
+test("happy path: app sign-up -> Telegram link -> own contact -> approved trial agency, owner linked, sign-in link sent, owner alerted", async () => {
   const { res, token } = await submit();
   expect(res.status).toBe(200);
-  expect(res.text).toContain("data-signup-telegram");
+  expect(res.body.ok).toBe(true);
   expect(token).toBeTruthy();
   expect(await h.query("SELECT 1 FROM agencies WHERE name = 'Delta Homes'")).toEqual([]); // nothing exists before the bot step
   const stored = await h.query("SELECT token_hash FROM trial_signups");
@@ -110,8 +109,6 @@ test("the Telegram step also sends a 6-digit code, so the app's code screen is n
 test("Team trial keeps its plan after hydration and offers four teammate seats", async () => {
   await Credits.refresh(h.pool);
   expect(Plans.PLANS.map((plan) => plan.id)).not.toContain("trial_team");
-  const invalid = await submit({ tier: "team", consent: "" });
-  expect(invalid.res.text).toContain('value="team" checked');
   const { token } = await submit({ tier: "team" });
   await botStart(8812, token);
   await h.tg(8812, contact("+201055556666", 8812));
@@ -157,9 +154,7 @@ test("owner settings control new tier offers, verification and the granted allow
     const landing = JSON.parse((await anon.get("/?lang=en")).text.match(/id="wh-data">([\s\S]*?)<\/script>/)[1]);
     expect(landing.signupOpen).toBe(true);
     expect(landing.trial.days).toBe(14);
-    const page = (await anon.get("/app/signup?lang=en")).text;
-    expect(page).not.toContain('name="tier" value="solo"');
-    expect(page).toContain('name="tier" value="team" checked');
+    expect((await anon.get("/app/signup?lang=en")).text).toMatch(/Get the app/); // an open tier: the install page, not the closed notice
     expect((await submit({ tier: "solo" })).res.status).toBe(403);
     expect(texts(await h.tg(8813, contact("+201155556666", 8813)))).toMatch(/trial is closed/);
     const { token } = await submit({ tier: "team" });
@@ -171,9 +166,7 @@ test("owner settings control new tier offers, verification and the granted allow
     expect((await anon.get("/app/signup?lang=en")).text).toMatch(/closed for now/);
     expect(await Billing.allowance(h.pool, a.id)).toMatchObject({ plan: { credits: 175 }, credits: { limit: 175 } });
     expect((await save({ solo_enabled: "1", solo_days: "4", solo_credits: "0", team_enabled: "" })).status).toBe(200);
-    const soloPage = (await anon.get("/app/signup?lang=en")).text;
-    expect(soloPage).toContain('name="tier" value="solo" checked');
-    expect(soloPage).not.toContain('name="tier" value="team"');
+    expect((await anon.get("/app/signup?lang=en")).text).toMatch(/Get the app/);
     const solo = await submit({ phone: "01255556666" });
     await botStart(8815, solo.token);
     expect(texts(await h.tg(8815, contact("+201255556666", 8815)))).toMatch(/4-day free trial/);
@@ -213,18 +206,17 @@ test("one trial per phone ever: reuse is refused with a plans/contact message, a
   await h.tg(8805, contact("+201055556666", 8805));
   const [a] = await h.query("SELECT id FROM agencies WHERE name = 'Delta Homes'");
   const again = await submit({ agency: "Second Try", name: "Omar", tier: "team" });
-  expect(again.res.status).toBe(400);
-  expect(again.res.text).toMatch(/already used its free trial/);
-  expect(again.res.text).toContain("#plans");
+  expect(again.res.status).toBe(409);
+  expect(again.res.body.error).toBe("trial_used");
   // deactivate the brokers: the claim still stands
   await h.query("UPDATE brokers SET is_active = false WHERE agency_id = $1", [a.id]);
-  expect((await submit({ agency: "Third Try" })).res.status).toBe(400);
+  expect((await submit({ agency: "Third Try" })).res.status).toBe(409);
   // even if the agency row is deleted the claim survives
   await h.query("DELETE FROM brokers WHERE agency_id = $1", [a.id]);
   await h.query("DELETE FROM agencies WHERE id = $1", [a.id]);
   expect((await h.query("SELECT agency_id FROM trial_claims"))[0].agency_id).toBeNull();
   await h.query("DELETE FROM web_rate_limits"); // the per-phone limit is not what is tested here
-  expect((await submit({ agency: "Fourth Try" })).res.status).toBe(400);
+  expect((await submit({ agency: "Fourth Try" })).res.status).toBe(409);
   // the unique index itself refuses a second claim for the same phone or the same Telegram id
   await expect(h.pool.query("INSERT INTO trial_claims (phone_e164, telegram_id) VALUES ('+201055556666', 1)")).rejects.toThrow();
   await expect(h.pool.query("INSERT INTO trial_claims (phone_e164, telegram_id) VALUES ('+201000000009', 8805)")).rejects.toThrow();
@@ -275,10 +267,8 @@ test("an expired link and too many wrong attempts are refused", async () => {
   expect(await h.query("SELECT 1 FROM agencies WHERE name = 'Delta Homes'")).toEqual([]);
 });
 
-test("rate limits: per IP and per phone; honeypot, consent, bad numbers and the open switch", async () => {
-  expect((await submit({ consent: "" })).res.status).toBe(400);
-  expect((await submit({ phone: "12345" })).res.status).toBe(400);
-  expect((await submit({ website: "bot" })).res.status).toBe(303);
+test("rate limits: per IP and per phone; bad numbers and the open switch", async () => {
+  expect((await submit({ phone: "12345" })).res.status).toBe(422);
   expect(await h.query("SELECT 1 FROM trial_signups")).toEqual([]);
   // per phone: 3 an hour (the bad-number ones above did not count)
   for (let i = 0; i < 3; i++) expect((await submit()).res.status).toBe(200);
@@ -287,6 +277,7 @@ test("rate limits: per IP and per phone; honeypot, consent, bad numbers and the 
   // per IP: 5 an hour (the bad number, 3 accepted and the blocked one already used all 5), so a fresh number is refused too
   expect((await submit({ phone: "01077770002" })).res.status).toBe(429);
   await Signup.setOpen(h.pool, false);
+  await h.query("DELETE FROM web_rate_limits"); // the API checks the rate limit before the open switch
   expect((await submit({ phone: "01077770003" })).res.status).toBe(403);
 });
 

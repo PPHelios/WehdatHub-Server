@@ -189,20 +189,20 @@ test("the plan lives on the Usage page: /app/plan redirects there, managers and 
   expect((await b.agent.get("/app/usage?lang=en")).text).not.toContain('id="plan"');
 });
 
-test("sign-up: closed by default; open → the web form starts a Telegram-verified self-serve trial (tests/web/trial-signup.test.js); the legacy owner approval of already-pending requests still works", async () => {
+test("sign-up: closed by default; open → the app sign-up API starts a Telegram-verified self-serve trial (tests/web/trial-signup.test.js); the legacy owner approval of already-pending requests still works", async () => {
   const anon = request.agent(h.app.app);
   expect((await anon.get("/app/signup?lang=en")).text).toMatch(/closed/i);
-  expect((await anon.post("/app/signup").type("form").send({ agency: "X", name: "Y", phone: "01055556666", consent: "1" })).status).toBe(403);
+  expect((await anon.post("/api/v1/auth/signup").send({ agency: "X", name: "Y", phone: "01055556666" })).status).toBe(403);
 
   const a = await signIn(h, "admin");
   await a.agent.post("/app/owner/signup").type("form").send({ _csrf: a.csrf, open: "1" });
   expect(await Signup.isOpen(h.pool)).toBe(true);
   expect((await request(h.app.app).get("/?lang=en")).text).toContain("/app/signup");
-  expect((await anon.post("/app/signup").type("form").send({ agency: "Delta Homes", name: "Omar", phone: "01055556666" })).status).toBe(400);
-  expect((await anon.post("/app/signup").type("form").send({ agency: "Taken", name: "T", phone: `0${h.BROKERS.rival.phone.slice(2)}`, consent: "1" })).status).toBe(400);
-  const started = await anon.post("/app/signup").type("form").send({ agency: "Delta Homes", name: "Omar", phone: "01055556666", consent: "1" });
+  expect((await anon.post("/api/v1/auth/signup").send({ agency: "Delta Homes", name: "Omar", phone: "123" })).status).toBe(422);
+  expect((await anon.post("/api/v1/auth/signup").send({ agency: "Taken", name: "T", phone: `0${h.BROKERS.rival.phone.slice(2)}` })).status).toBe(409);
+  const started = await anon.post("/api/v1/auth/signup").send({ agency: "Delta Homes", name: "Omar", phone: "01055556666" });
   expect(started.status).toBe(200);
-  expect(started.text).toMatch(/https:\/\/t\.me\/Wehdat_Hub_bot\?start=su_/);
+  expect(started.body.verifyUrl).toMatch(/https:\/\/t\.me\/Wehdat_Hub_bot\?start=su_/);
   expect(await h.query("SELECT 1 FROM agencies WHERE name = 'Delta Homes'")).toEqual([]); // nothing is created until the Telegram step
   // Legacy: requests already waiting for approval (Signup.submit) are still approved or rejected from /app/owner.
   expect((await Signup.submit(h.pool, { agency: "Delta Homes", name: "Omar", phone: "01055556666", lang: "en" })).ok).toBe(true);

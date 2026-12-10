@@ -133,7 +133,7 @@
     "app": "Notifications, FX rates (more settings on the website)"
   },
   "signup.js": {
-    "web": "public sign-up"
+    "app": "Sign-up (LoginScreen); web page = install links"
   },
   "sources.js": {
     "app": "Lead sources (PR 4)"

@@ -111,7 +111,7 @@
  "/searches/:id": "api:/saved-searches/:id",
  "/settings": "api:/settings",
  "/share": "app-only: the app is a share target",
- "/signup": "web-only: new agency sign-up",
+ "/signup": "api:/auth/signup",
  "/sources": "api:/sources",
  "/add-teammate": "web-only: upgrade card of a lone owner (app screen in Phase 4)",
  "/team": "api:/team",

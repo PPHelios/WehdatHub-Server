@@ -10,7 +10,7 @@ Related: `docs/runbook.md` §4 (onboarding file details), §7e (roles), §8 (com
 
 | | A. Hand onboarding (what the pilots used) | B. Self sign-up (switched on by you) |
 | :--- | :--- | :--- |
-| How it starts | You write a JSON file and run `npm run onboard` | The agency fills the form at `/app/signup` |
+| How it starts | You write a JSON file and run `npm run onboard` | The agency installs the app from `/app/signup` and signs up there |
 | Who creates it | You (terminal, with the database settings) | The agency; it waits until you approve it |
 | Plan at start | Office, marked **pilot** (free until the POC ends) | Office **trial**, 14 days, after you approve |
 | Owner's Telegram link | Printed in the terminal; you send it | Shown on `/app/owner` when you approve; you send it |
@@ -88,7 +88,7 @@ On `/app/owner` (you must be a product owner, `OWNER_BROKER_IDS`):
 ### B1. Open sign-up — manual
 
 1. Sign in as a product owner and go to `/app/owner`. (A single agency by hand is in A0.)
-2. Turn on the **sign-up** switch (it is off by default). While it is on, `/app/signup` accepts requests and the landing page shows "Sign up your agency".
+2. Turn on the **sign-up** switch (it is off by default). While it is on, the app accepts sign-ups (`/app/signup` is only the install page) and the landing page shows "Get the app".
 3. When you are done with a wave of sign-ups, turn it off again. Closed sign-up shows a "talk to us" page instead.
 
 ### B2. The agency fills the form — automatic

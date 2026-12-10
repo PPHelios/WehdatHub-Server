@@ -32,30 +32,23 @@ afterAll(async () => {
   await closeHarness();
 });
 
-test.each([["en", "ltr"], ["ar", "rtl"]])("trial picker fits and keeps the selection on mobile in %s", async (lang, dir) => {
+test.each([["en", "ltr"], ["ar", "rtl"]])("sign-up page is the install page, no form, QR hidden on mobile in %s", async (lang, dir) => {
   const Signup = require("../../services/signup");
   await Signup.setOpen(h.pool, true);
+  process.env.APP_ANDROID_URL = "https://play.google.com/store/apps/details?id=com.wehdathub";
+  require("../../config").resetConfig();
   const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
   try {
     const pg = await ctx.newPage();
     await pg.goto(`${BASE}/app/signup?lang=${lang}`);
-    const form = pg.locator("#signup");
-    const solo = form.locator('input[name=tier][value=solo]');
-    const team = form.locator('input[name=tier][value=team]');
-    expect(await form.evaluate((el) => getComputedStyle(el).direction)).toBe(dir);
-    expect(await solo.isChecked()).toBe(true);
-    await team.check();
-    expect(await solo.isChecked()).toBe(false);
-    expect(await team.evaluate((el) => el.closest("label").scrollWidth <= el.closest("label").clientWidth)).toBe(true);
-    await form.locator('[name=agency]').fill("Delta Homes");
-    await form.locator('[name=name]').fill("Omar");
-    await form.locator('[name=phone]').fill("12345");
-    await form.locator('[name=consent]').check();
-    await Promise.all([pg.waitForNavigation(), form.locator('button[type=submit]').click()]);
-    expect(await form.getByRole("alert").isVisible()).toBe(true);
-    expect(await team.isChecked()).toBe(true);
+    expect(await pg.locator(".ui-install").evaluate((el) => getComputedStyle(el).direction)).toBe(dir);
+    expect(await pg.locator("#signup").count()).toBe(0);
+    expect(await pg.locator("[data-install]").first().isVisible()).toBe(true);
+    expect(await pg.locator("[data-qr]").first().isVisible()).toBe(false);
   } finally {
     await ctx.close();
+    delete process.env.APP_ANDROID_URL;
+    require("../../config").resetConfig();
     await Signup.setOpen(h.pool, false);
   }
 });

@@ -63,6 +63,7 @@
     "pdf-lib": "1.17.1",
     "pg": "8.23.1",
     "protomaps-leaflet": "^5.1.0",
+    "qrcode-generator": "^2.0.4",
     "satori": "0.63.2",
     "sharp": "0.35.6",
     "web-push": "3.6.7"
