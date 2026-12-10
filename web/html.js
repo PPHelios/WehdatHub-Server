@@ -71,12 +71,14 @@ ${scripts || theme ? html`<script src="${assets("theme.js")}"></script>
 ` : ""}<link rel="preload" href="${assets("fonts/readex-400.woff2")}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${assets("fonts/readex-700.woff2")}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${assets("app.css")}">
+<link rel="stylesheet" href="${assets("ui.css")}">
 ${head || ""}
 ${scripts ? html`<script src="${assets("htmx.min.js")}" defer></script>
 <script src="${assets("carousel.js")}" defer></script>
 <script src="${assets("app.js")}" defer></script>
 <script src="${assets("busy.js")}" defer></script>
 <script src="${assets("charts.js")}" defer></script>
+<script src="${assets("ui.js")}" defer></script>
 <script src="${assets("saveBar.js")}" defer></script>
 <script src="${assets("voice.js")}" defer></script>` : ""}
 </head>

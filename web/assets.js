@@ -77,6 +77,8 @@ const FILES = {
   "fonts/readex-600.woff2": path.join(STATIC_DIR, "fonts", "readex-600.woff2"),
   "fonts/readex-700.woff2": path.join(STATIC_DIR, "fonts", "readex-700.woff2"),
   "charts.js": path.join(STATIC_DIR, "charts.js"),
+  "ui.css": path.join(STATIC_DIR, "ui.css"),
+  "ui.js": path.join(STATIC_DIR, "ui.js"),
   "icons/icon.svg": path.join(STATIC_DIR, "icons", "icon.svg"),
   "icons/icon-192.png": path.join(STATIC_DIR, "icons", "icon-192.png"),
   "icons/icon-512.png": path.join(STATIC_DIR, "icons", "icon-512.png"),
