@@ -113,14 +113,14 @@ ${r.rows.map((x) => html`<tr data-case="${x.id}" data-pass="${x.pass ? "1" : "0"
 ${Period.tabs(PATH, params, p.key, lang)}
 <p class="muted small" data-last-checked>${L(lang, "آخر فحص ليل لحد", "Nightly check data up to")}: ${last}</p>
 <div class="grid" data-summary>
-${card("بحث", "Searches", n.searches, Period.change(n.searches, b.searches))}
-${card("بدون نتايج", "Zero results", pct(n.zero, n.searches), `${n.zero} · ${Period.change(n.zero, b.zero)}`)}
-${card("بلاغات «بحث غلط»", "\"Wrong search\" reports", n.reports, Period.change(n.reports, b.reports))}
-${card("ملاحظات فحص الليل", "Nightly problems", pct(n.flagged, n.searches), `${n.flagged} · ${Period.change(n.flagged, b.flagged)}`)}
+${card("بحث", "Searches", n.searches, Period.change(n.searches, b.searches, lang))}
+${card("بدون نتايج", "Zero results", pct(n.zero, n.searches), `${n.zero} · ${Period.change(n.zero, b.zero, lang)}`)}
+${card("بلاغات «بحث غلط»", "\"Wrong search\" reports", n.reports, Period.change(n.reports, b.reports, lang))}
+${card("ملاحظات فحص الليل", "Nightly problems", pct(n.flagged, n.searches), `${n.flagged} · ${Period.change(n.flagged, b.flagged, lang)}`)}
 </div>
 <h3>${L(lang, "بحث المشاريع (اسأل)", "Project searches (Ask)")}</h3>
 <div class="grid" data-ask-summary>
-${card("بحث مشاريع", "Project searches", n.ask, Period.change(n.ask, b.ask))}
+${card("بحث مشاريع", "Project searches", n.ask, Period.change(n.ask, b.ask, lang))}
 ${card("بدون نتايج", "Zero results", pct(n.ask_zero, n.ask), String(n.ask_zero))}
 ${card("الذكاء والمحلل مختلفين", "AI and parser differ", pct(n.ask_differ, n.ask), String(n.ask_differ))}
 ${card("المحلل بس", "Parser only", pct(n.ask_parser, n.ask), String(n.ask_parser))}

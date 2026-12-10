@@ -174,7 +174,7 @@ function register(web, { pool, page }) {
     const view = viewOf(tab);
     const nav = Object.keys(AdminBoard.VIEWS).map((v) => html`<a href="${link(AdminBoard.VIEWS[v][0], days, agency)}"${v === view ? html` aria-current="page"` : ""} data-view="${v}">${L(lang, VIEW_LABELS[v][0], VIEW_LABELS[v][1])}</a>`);
     const subnav = AdminBoard.VIEWS[view].length > 1 ? AdminBoard.VIEWS[view].map((t) => html`<a href="${link(t, days, agency)}"${t === tab ? html` aria-current="page"` : ""}>${L(lang, TAB_LABELS[t][0], TAB_LABELS[t][1])}</a>`) : null;
-    const PERIOD_LABEL = { 1: [L(lang, "إمبارح", "Yesterday"), 1], 7: [L(lang, "٧ أيام", "7 days"), 7], 30: [L(lang, "الشهر", "Month"), 30] };
+    const PERIOD_LABEL = { 1: [L(lang, "آخر ٢٤ ساعة", "Last 24 hours"), 1], 7: [L(lang, "٧ أيام", "7 days"), 7], 30: [L(lang, "٣٠ يوم", "30 days"), 30] };
     const periods = AdminBoard.PERIODS.map((d) => html`<a href="${link(tab, d, agency)}"${d === days ? html` aria-current="page"` : ""} data-period="${d}">${PERIOD_LABEL[d][0]}</a>`);
     const body = stored ? tabBody(tab, stored.data, lang, { agency, days }) : html`<p class="muted">${L(lang, "الرقم لسه متحسبش. دوس تحديث.", "Not computed yet. Press refresh.")}</p>`;
     const fixed = tab === "money" ? html`<section class="card" id="fixed-costs">
