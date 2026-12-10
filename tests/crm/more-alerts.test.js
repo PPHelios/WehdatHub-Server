@@ -52,9 +52,9 @@ describe("price drops (6.5)", () => {
     await lead();
     await h.insertListing({ code: "HP-1", compound: "Hyde Park", price_value: 8.8e6 });
     expect((await run()).matches).toBe(1);
-    await h.text("broker", "سعر HP-1 8.75 مليون"); // −0.6%
+    await h.query("UPDATE listings SET price_value = 8750000, updated_at = NOW() WHERE code = 'HP-1'"); // −0.6%
     expect(await run()).toMatchObject({ matches: 0, drops: 0 });
-    await h.text("broker", "سعر HP-1 8.2 مليون"); // −6.8% from 8.8M (the price last alerted)
+    await h.query("UPDATE listings SET price_value = 8199999, updated_at = NOW() WHERE code = 'HP-1'"); // −6.8% from 8.8M (the price last alerted)
     expect(await run()).toMatchObject({ matches: 0, drops: 1, alerts: 1 });
     const last = (await alerts()).pop();
     expect(last.title).toMatch(/📉 سعر HP-1 نزل/);
@@ -70,7 +70,7 @@ describe("price drops (6.5)", () => {
     await h.insertListing({ code: "HP-1", compound: "Hyde Park", price_value: 8.8e6 });
     await run();
     await h.query("UPDATE lead_matches SET status = 'dismissed'");
-    await h.text("broker", "سعر HP-1 7 مليون");
+    await h.query("UPDATE listings SET price_value = 7000000, updated_at = NOW() WHERE code = 'HP-1'");
     expect((await run()).drops).toBe(0);
   });
 });

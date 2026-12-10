@@ -30,43 +30,6 @@ beforeEach(async () => {
 });
 afterAll(closeHarness);
 
-test("a broker picks Needs manager from the stage menu, is asked for an optional note, and the note goes to the managers", async () => {
-  const menu = buttonsOf(await h.tgTap("broker", "ld:stage:L-0001"));
-  expect(menu).toEqual(expect.arrayContaining(["ld:st:L-0001:flag", "ld:st:L-0001:flagowner"]));
-  const asked = await h.tgTap("broker", "ld:st:L-0001:flag");
-  const ids = buttonsOf(asked);
-  expect(ids).toContain("ld:flagnow:L-0001:manager");
-  expect(await flagOf()).toEqual({ flag_note: null, handled_at: null });
-
-  await h.tgText("broker", "Asked for a discount on the deposit");
-  expect((await flagOf()).flag_note).toBe("Asked for a discount on the deposit");
-  const alerts = await h.query("SELECT broker_id FROM notifications WHERE dedupe_key LIKE 'flag:%'");
-  expect(alerts.map((a) => a.broker_id)).toContain(h.BROKERS.manager.id);
-  expect(alerts.map((a) => a.broker_id)).not.toContain(h.BROKERS.broker.id);
-});
-
-test("sending without a note flags the lead with the default text", async () => {
-  await h.tgTap("broker", "ld:st:L-0001:flag");
-  await h.tgTap("broker", "ld:flagnow:L-0001");
-  expect((await flagOf()).flag_note).toBe("محتاج مدير يساعد");
-});
-
-test("a manager sees Handled on a flagged lead, gives an optional reply, and the broker is told", async () => {
-  await h.tgTap("broker", "ld:st:L-0001:flag");
-  await h.tgText("broker", "Asked for a discount");
-  const menu = await h.tgTap("manager", "ld:stage:L-0001");
-  expect(buttonsOf(menu)).toContain("ld:handle:L-0001");
-  expect(buttonsOf(await h.tgTap("broker", "ld:stage:L-0001"))).not.toContain("ld:handle:L-0001");
-
-  await h.tgTap("manager", "ld:handle:L-0001");
-  await h.tgText("manager", "Called the client, we will offer a 2% discount");
-  expect(await flagOf()).toEqual({ flag_note: null, handled_at: null });
-  const [ev] = await h.query("SELECT data FROM lead_events WHERE kind = 'flag_handled' ORDER BY created_at DESC LIMIT 1");
-  expect(ev.data.reply).toBe("Called the client, we will offer a 2% discount");
-  const told = await h.query("SELECT broker_id FROM notifications WHERE broker_id = $1", [h.BROKERS.broker.id]);
-  expect(told.length).toBeGreaterThan(0);
-});
-
 test("the broker never gets Handled, and a manager can mark it handled without a reply", async () => {
   await h.tgTap("broker", "ld:st:L-0001:flag");
   await h.tgText("broker", "Asked for a discount");

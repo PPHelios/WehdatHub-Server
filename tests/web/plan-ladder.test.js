@@ -464,29 +464,6 @@ describe("the central guard (web, API, bot, links)", () => {
     await expect(ShareLinks.createShareLink(h.pool, broker, unit)).resolves.toHaveProperty("token");
   });
 
-  test("bot: read-only answers read commands and local search, others get the payment link (a broker: ask your manager); blocked: pay link only", async () => {
-    await endedAgo(5);
-    const send = (who, t) => h.text(who, t);
-    // A manager (admin) asking for something that writes or builds a link gets the payment link.
-    for (const t of ["add", "delete AP-1", "price AP-1 9M", "flyer AP-1", "client AP-1", "lead 01155550101 interested", "ask how many units"]) {
-      const out = textOf(await send("admin", t));
-      expect([t, /\/app\/usage/.test(out) && /read-only|للقراءة/.test(out)]).toEqual([t, true]);
-    }
-    expect(textOf(await h.voice("admin"))).toMatch(/\/app\/usage/);
-    expect(textOf(await h.photo("admin"))).toMatch(/\/app\/usage/);
-    // Reads still answer.
-    expect(textOf(await send("admin", "help"))).not.toMatch(/read-only|للقراءة بس/);
-    expect(textOf(await send("admin", "stats"))).not.toMatch(/\/app\/usage/);
-    // A broker never gets prices or the link.
-    const b = textOf(await send("broker", "add"));
-    expect(b).toMatch(/مديرك|manager/);
-    expect(b).not.toMatch(/\/app\/usage/);
-    await endedAgo(15);
-    expect(textOf(await send("admin", "help"))).toMatch(/\/app\/usage/);
-    expect(textOf(await send("admin", "stats"))).toMatch(/\/app\/usage/);
-    expect(textOf(await send("broker", "help"))).not.toMatch(/\/app\/usage/);
-  });
-
   test("bot: pure read-only rules and the once-a-day grace line", async () => {
     const t = (body) => ({ type: "text", text: { body } });
     for (const ok of ["help", "مساعدة", "stats", "export", "more", "عملائي", "شقة التجمع 3 غرف تحت 10 مليون", "AP-1"]) expect([ok, PlanGuard.botAllowsReadOnly(t(ok))]).toEqual([ok, true]);

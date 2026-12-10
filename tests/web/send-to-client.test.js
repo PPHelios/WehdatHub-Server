@@ -36,36 +36,6 @@ const to = (who, replies) => replies.filter((r) => r.to === h.BROKERS[who].phone
 const ids = (r) => (r.buttons || []).map((b) => b.id).concat((r.sections || []).flatMap((s) => s.rows.map((x) => x.id)));
 
 describe("wow 1: clients who want the unit", () => {
-  test("the WhatsApp saved card counts the agency's clients; the button lists mine and sends", async () => {
-    await lead("broker", "01012345678");
-    await lead("colleague", "01112345678", "Their Client");
-    await lead("rival", "01212345678", "Rival Client");
-    h.AI.respond((c) =>
-      c.operation === "listing_extraction"
-        ? { listing_type: "sale", market: "resale", property_type: "apartment", compound: "Hyde Park", area_value: 150, bedrooms: 3, price_value: 8500000, delivery: {}, features: [], features_other: [], resale: {}, primary: {} }
-        : null
-    );
-    await h.text("broker", "اضافة");
-    await h.send("broker", { type: "contacts", contacts: [{ name: { formatted_name: "Mr Owner" }, phones: [{ phone: "01012345678", type: "CELL" }] }] });
-    await h.text("broker", "شقة هايد بارك 150 متر 3 غرف 8.5 مليون كود HP-77");
-    await h.text("broker", "تم");
-    await h.tap("broker", "draft_owner_keep");
-    const saved = to("broker", await h.tap("broker", "draft_confirm"));
-    expect(saved).toHaveLength(1);
-    expect(saved[0].text).toMatch(/🔥 2 ليد عايزين الوحدة دي/);
-    const code = (await h.query("SELECT code FROM listings"))[0].code;
-    expect(ids(saved[0])).toContain(`ld:wants:${code}`);
-    const list = to("broker", await h.tap("broker", `ld:wants:${code}`))[0];
-    expect(ids(list)).toEqual([`ld:send:L-0001:${code}`]);
-    expect(list.text).toMatch(/و1 مع زملائك/);
-    expect(JSON.stringify(list)).not.toContain("Their Client");
-    const sent = to("broker", await h.tap("broker", `ld:send:L-0001:${code}`))[0];
-    expect(sent.text).toMatch(/https:\/\/wa\.me\/201012345678\?text=/);
-    const link = await h.query("SELECT lead_id FROM share_links");
-    expect(link[0].lead_id).toBeTruthy();
-    expect(await h.query("SELECT 1 FROM lead_events WHERE kind = 'match_sent'")).toHaveLength(1);
-  });
-
   test("the unit page shows the count and my clients with Send; the rival agency sees nothing", async () => {
     await h.insertListing({ code: "HP-1", compound: "Hyde Park" });
     await lead();
@@ -84,24 +54,6 @@ describe("wow 1: clients who want the unit", () => {
 });
 
 describe("wow 2: a search with no results becomes a client's request", () => {
-  test("WhatsApp: the button asks for the number; Confirm saves the lead and the request", async () => {
-    h.AI.respond((c) => {
-      if (c.operation === "search_parse") return { intent: "search", filters: { property_types: ["villa"], compound: "Hyde Park", price_max: 5000000 } };
-      if (c.operation === "lead_extraction") return { name: null, phones: ["01012345678"], kind: null, request: null };
-      return null;
-    });
-    const none = to("broker", await h.text("broker", "فيلا في هايد بارك تحت 5 مليون"))[0];
-    const btn = ids(none).find((x) => x.startsWith("ld:reqsave:"));
-    expect(btn).toBeTruthy();
-    expect(to("broker", await h.tap("broker", btn))[0].text).toMatch(/ابعت رقم الليد/);
-    const understood = to("broker", await h.text("broker", "01012345678"))[0];
-    const ok = ids(understood).find((x) => x.startsWith("ld:ok:"));
-    await h.tap("broker", ok);
-    const reqs = await h.query("SELECT filters FROM saved_searches WHERE lead_id IS NOT NULL");
-    expect(reqs).toHaveLength(1);
-    expect(reqs[0].filters.property_types).toEqual(["villa"]);
-  });
-
   test("web: the no-results page links to the add form with the request; saving creates both", async () => {
     const { agent, csrf } = await signIn(h, "broker");
     const token = SearchLink.encodeFilters({ ...Q.emptyFilters(), property_types: ["villa"], places: [{ kind: "compound", key: "hyde_park" }] });

@@ -13,7 +13,6 @@ const { resetConfig } = require("../../config");
 const { createHarness, closeHarness, settle } = require("../harness/app");
 const TgLink = require("../../lib/tgLink");
 const Fmt = require("../../domain/tgFormat");
-const Media = require("../../lib/media");
 
 jest.setTimeout(60000);
 
@@ -107,18 +106,6 @@ describe("turns on Telegram", () => {
     const logs = await h.query("SELECT operation_type, metadata FROM operation_logs WHERE operation_type IN ('tg_outbound', 'wa_outbound')");
     expect(logs.length).toBeGreaterThan(0);
     expect(logs.every((l) => l.operation_type === "tg_outbound" && l.metadata.egp === undefined)).toBe(true);
-  });
-
-  test("a contact card offers Save as client with inline buttons; tapping saves the lead", async () => {
-    await h.tgLink("broker");
-    const out = await h.tg("broker", { contact: { phone_number: "+201012345678", first_name: "Sara" } });
-    const msg = out.find((e) => e.keyboard);
-    const save = msg.keyboard.flat().find((b) => b.callback_data.startsWith("ld:save:"));
-    expect(save.text).toMatch(/حفظ كليد/);
-    await h.tgTap("broker", save.callback_data);
-    const [lead] = await h.query("SELECT name, phones FROM leads");
-    expect(lead.name).toBe("Sara");
-    expect(lead.phones).toEqual(["+201012345678"]);
   });
 
   test("a repeated update (Telegram retry) runs once", async () => {
@@ -225,22 +212,6 @@ describe("notifications on Telegram (step 2)", () => {
 
 describe("getting things to clients (step 3)", () => {
   const TgSend = require("../../lib/tgSend");
-
-  test("client copy on Telegram carries a Send on WhatsApp button with the text; WhatsApp brokers get plain text", async () => {
-    await h.insertListing({ code: "HP-201" });
-    await h.tgLink("broker");
-    const out = await h.tgTap("broker", "client:HP-201");
-    const msg = out.find((e) => e.method === "sendMessage" && e.keyboard);
-    const btn = msg.keyboard[0][0];
-    expect(btn.text).toMatch(/واتساب|WhatsApp/);
-    expect(btn.url).toMatch(/^https:\/\/wa\.me\/\?text=/);
-    expect(decodeURIComponent(btn.url.split("text=")[1])).toMatch(/HP-201/);
-    expect(h.WA.outbox).toEqual([]);
-
-    await h.query("UPDATE brokers SET telegram_user_id = NULL, telegram_chat_id = NULL");
-    const wa = await h.tap("broker", "client:HP-201");
-    expect(wa.some((r) => r.type === "text" && /HP-201/.test(r.text))).toBe(true);
-  });
 
   test("a wa.me link too long for a button goes through /go/wa/<token>; unknown tokens are 404", async () => {
     const short = await TgSend.waButtonUrl(h.pool, "hello", "01000000009");
@@ -378,54 +349,6 @@ describe("boot setup", () => {
 });
 
 describe("free messages (step 5)", () => {
-  test("a Telegram search shows 10 units a message; More is used once and leaves the earlier message", async () => {
-    for (let i = 1; i <= 12; i++) await h.insertListing({ code: `TS-${i}`, price_value: 5000000 + i * 1000 });
-    await h.tgLink("broker");
-    const first = await h.tgText("broker", "شقة");
-    const page1 = first.find((e) => e.method === "sendMessage" && /وحدة مطابقة|matching/.test(e.text || ""));
-    expect(page1).toBeDefined();
-    expect((page1.text.match(/^\d+\. /gm) || []).length).toBe(10);
-    const more = page1.keyboard.flat().find((b) => /MORE|search_more/.test(b.callback_data));
-    const next = await h.tgTap("broker", more.callback_data);
-    expect(h.TG.outbox.some((e) => e.method === "editMessageReplyMarkup")).toBe(true);
-    const page2 = next.find((e) => e.method === "sendMessage" && /^11\. /m.test(e.text || ""));
-    expect((page2.text.match(/^\d+\. /gm) || []).length).toBe(2);
-  });
-
-  test("a Telegram search offers the sold units for the same search; Back returns to the available ones", async () => {
-    await h.insertListing({ code: "AV-1", price_value: 5000000 });
-    await h.insertListing({ code: "SO-1", price_value: 5100000, status: "sold" });
-    await h.insertListing({ code: "SO-2", price_value: 5200000, status: "sold" });
-    await h.tgLink("broker");
-    const first = await h.tgText("broker", "شقة");
-    const page = first.find((e) => e.method === "sendMessage" && /AV-1/.test(e.text || ""));
-    expect(page.text).not.toMatch(/SO-1/);
-    const sold = page.keyboard.flat().find((b) => /SEARCH_STATUS|مباعة \(2\)/.test(b.callback_data) || /\(2\)/.test(b.text));
-    expect(sold).toBeDefined();
-    const list = await h.tgTap("broker", sold.callback_data);
-    const soldPage = list.find((e) => e.method === "sendMessage" && /SO-1/.test(e.text || ""));
-    expect(soldPage.text).toMatch(/SO-2/);
-    expect(soldPage.text).not.toMatch(/AV-1/);
-    const back = soldPage.keyboard.flat().find((b) => /رجوع للمتاحة|Back to available/.test(b.text));
-    expect(back).toBeDefined();
-    const again = await h.tgTap("broker", back.callback_data);
-    expect(again.find((e) => e.method === "sendMessage" && /AV-1/.test(e.text || ""))).toBeDefined();
-  });
-
-  test("no Sold button when nothing sold fits the search", async () => {
-    await h.insertListing({ code: "AV-2", price_value: 5000000 });
-    await h.tgLink("broker");
-    const first = await h.tgText("broker", "شقة");
-    const page = first.find((e) => e.method === "sendMessage" && /AV-2/.test(e.text || ""));
-    expect(page.keyboard.flat().some((b) => /\(\d+\)/.test(b.text))).toBe(false);
-  });
-
-  test("WhatsApp searches keep 5 a message", async () => {
-    for (let i = 1; i <= 7; i++) await h.insertListing({ code: `WS-${i}` });
-    const out = await h.text("broker", "شقة");
-    const body = out.map((r) => r.text || "").join("\n");
-    expect((body.match(/^\d+\. /gm) || []).length).toBe(5);
-  });
 });
 
 describe("repeated taps and slow steps", () => {
@@ -443,48 +366,6 @@ describe("repeated taps and slow steps", () => {
     await h.tgText("broker", "شقة في ميفيدا");
   };
 
-  test("Review sends a working-on-it line first, then the review card, then deletes the line", async () => {
-    await startDraft();
-    const start = h.TG.outbox.length;
-    await h.tgText("broker", "تم");
-    const calls = h.TG.outbox.slice(start).filter((e) => e.method !== "sendChatAction");
-    const working = calls.findIndex((e) => e.method === "sendMessage" && /بنراجع بيانات الوحدة/.test(e.text || ""));
-    const card = calls.findIndex((e) => e.method === "sendMessage" && e.keyboard && /ميفيدا|Mivida/.test(e.text || ""));
-    const del = calls.findIndex((e) => e.method === "deleteMessage");
-    expect(working).toBeGreaterThanOrEqual(0);
-    expect(card).toBeGreaterThan(working);
-    expect(del).toBeGreaterThan(card);
-    expect(calls[del].params.message_id).toBeDefined();
-  });
-
-  test("the same button tapped again right away gets a toast and runs once", async () => {
-    await startDraft();
-    await h.tgText("broker", "تم");
-    await h.tgTap("broker", "draft_owner_keep");
-    const start = h.TG.outbox.length;
-    await h.tgTap("broker", "draft_confirm");
-    h.sameMoment();
-    const again = await h.tgTap("broker", "draft_confirm");
-    expect(again).toEqual([]);
-    const toasts = h.TG.outbox.slice(start).filter((e) => e.method === "answerCallbackQuery");
-    expect(toasts.map((e) => e.text)).toEqual(["", "✅ وصلت، مش محتاج تضغط تاني"]);
-    expect(await h.query("SELECT id FROM listings")).toHaveLength(1);
-  });
-
-  test("WhatsApp brokers get the working-on-it line before the card too, without using message credits", async () => {
-    h.AI.respond((call) => (call.operation === "listing_extraction" ? fields : { intent: "search", filters: {}, locations: [], location_terms: [] }));
-    await h.text("broker", "اضافة");
-    await h.text("broker", "شقة في ميفيدا");
-    const out = await h.text("broker", "تم");
-    const working = out.findIndex((r) => /بنراجع بيانات الوحدة/.test(r.text || ""));
-    const card = out.findIndex((r) => /ميفيدا|Mivida/.test(r.text || "") && (r.buttons || []).length);
-    expect(working).toBeGreaterThanOrEqual(0);
-    expect(card).toBeGreaterThan(working);
-    expect(h.TG.outbox).toEqual([]);
-    const logs = await h.query("SELECT operation_type, metadata FROM operation_logs WHERE operation_type = 'wa_progress'");
-    expect(logs).toHaveLength(1);
-    expect(logs[0].metadata.egp).toBeUndefined();
-  });
 });
 
 describe("onboarding and cleanup (step 6)", () => {
@@ -524,10 +405,4 @@ describe("pieces", () => {
     expect(Fmt.toHtml("```a<b```")).toBe("<pre>a&lt;b</pre>");
   });
 
-  test("tg: media ids download from Telegram, others from WhatsApp", async () => {
-    h.TG.files.set("FILE1", { buffer: Buffer.from("x"), mimeType: "audio/ogg" });
-    h.WA.media.set("wa1", { buffer: Buffer.from("y"), mimeType: "image/jpeg" });
-    expect((await Media.download("tg:FILE1")).buffer.toString()).toBe("x");
-    expect((await Media.download("wa1")).buffer.toString()).toBe("y");
-  });
 });

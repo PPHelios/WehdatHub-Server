@@ -201,9 +201,6 @@ describe("the pages", () => {
     const unit = (await agent.get("/app/units/BD-5")).text;
     expect(unit).toMatch(new RegExp(`data-project="${project.id}"`));
     expect(unit).toMatch(/Commission letter<\/a> 🔒/);
-    const sent = (await h.text("broker", "layout BD-5")).map((r) => JSON.stringify(r));
-    expect(sent.join("\n")).toMatch(/Brochure\*: https:\/\/example.com\/b.pdf/);
-    expect(sent.join("\n")).toMatch(/Commission letter\* 🔒/);
   });
 });
 

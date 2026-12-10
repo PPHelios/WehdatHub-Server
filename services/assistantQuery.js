@@ -103,8 +103,8 @@ async function runCrmLeads(pool, actor, queueHint, en, urgencyNow = null) {
     "waiting-over-1h": en ? "Leads waiting > 1h" : "ليدز مستنيين أكتر من ساعة",
     unassigned: en ? "Unassigned leads" : "ليدز من غير بروكر",
     overdue: en ? "Overdue follow-ups" : "متابعات متأخرة",
-    "delayed-first-contact": en ? "Waiting over 24h for first contact" : "محدش كلمهم من أكتر من 24 ساعة",
-    uncontacted: en ? "Uncontacted leads" : "ليدز محدش كلمهم"
+    "delayed-first-contact": en ? "Waiting over 24h for first contact" : "مفيش تواصل من أكتر من ٢٤ ساعة",
+    uncontacted: en ? "Uncontacted leads" : "ليدز من غير تواصل"
   };
   return {
     intent: "crm_leads",

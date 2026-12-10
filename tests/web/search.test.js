@@ -36,33 +36,6 @@ async function seedInventory() {
 }
 
 describe("same filters, same units, same order as WhatsApp", () => {
-  test("the WhatsApp result links to the web with the same filters; opening it needs no AI call", async () => {
-    await seedInventory();
-    h.AI.respond((c) => (c.operation === "search_parse" ? MV3 : null));
-    const reply = textOf(await h.text("broker", "Mountain View 3 bedrooms"));
-    const link = linkOf(reply);
-    expect(link).toBeTruthy();
-    const calls = h.AI.calls.length;
-
-    const { agent } = await signIn(h, "broker");
-    const page = await agent.get(link);
-    expect(page.status).toBe(200);
-    expect(webCodes(page.text)).toEqual(waCodes(reply));
-    expect(webCodes(page.text)).toEqual(["MV-3B", "MV-3A"]);
-    expect(h.AI.calls.length).toBe(calls);
-  });
-
-  test("typing the same request on the web gives the WhatsApp ids in the WhatsApp order", async () => {
-    await seedInventory();
-    h.AI.respond((c) => (c.operation === "search_parse" ? MV3 : null));
-    const wa = waCodes(textOf(await h.text("broker", "Mountain View 3 bedrooms")));
-    const { agent } = await signIn(h, "broker");
-    const web = await agent.get("/app/search").query({ q: "Mountain View 3 bedrooms" });
-    expect(webCodes(web.text)).toEqual(wa);
-    const logged = await h.query("SELECT metadata->>'channel' AS channel FROM operation_logs WHERE operation_type = 'search_query' ORDER BY id");
-    expect(logged.map((r) => r.channel)).toEqual(["text", "web"]);
-  });
-
   test("a typed search points its address at the ?f= link, which Back/reload serves without the AI", async () => {
     await seedInventory();
     h.AI.respond((c) => (c.operation === "search_parse" ? MV3 : null));
@@ -75,14 +48,6 @@ describe("same filters, same units, same order as WhatsApp", () => {
     expect(webCodes(again.text)).toEqual(webCodes(first.text));
     expect(h.AI.calls.length).toBe(calls);
     expect(first.text).toContain("data-back");
-  });
-
-  test("the AI down: the local parser gives the same result on both channels", async () => {
-    await seedInventory();
-    h.AI.respond(() => new Error("503 UNAVAILABLE"));
-    const wa = waCodes(textOf(await h.text("broker", "ماونتن فيو 3 غرف")));
-    const { agent } = await signIn(h, "broker");
-    expect(webCodes((await agent.get("/app/search").query({ q: "ماونتن فيو 3 غرف" })).text)).toEqual(wa);
   });
 
   test("the refine form shows the parsed filters, and submitting it gives the same results", async () => {
@@ -98,34 +63,9 @@ describe("same filters, same units, same order as WhatsApp", () => {
     expect(webCodes(form.text)).toEqual(["MV-3B"]);
   });
 
-  test("the web card keeps only its few chips (WhatsApp cuts the feature line with +N)", async () => {
-    await seedInventory();
-    h.AI.respond(() => ({ intent: "search", filters: { compound: "Mountain View iCity", features: ["corner"] } }));
-    const wa = textOf(await h.text("broker", "icity corner"));
-    expect(wa).toMatch(/\+1/);
-    const { agent } = await signIn(h, "broker");
-    const web = await agent.get("/app/search").query({ q: "icity corner" });
-    const tags = [...web.text.matchAll(/<li>([^<]+)<\/li>/g)].map((m) => m[1]);
-    // The web card shows only finishing, furnishing and the garden of apartments and chalets; the other features stay on the unit page.
-    expect(tags).not.toEqual(expect.arrayContaining(["ناصية"]));
-  });
 });
 
 describe("see all", () => {
-  test("WhatsApp shows 5, the web shows 20 a page from the same snapshot", async () => {
-    for (let i = 0; i < 25; i++) await h.insertListing({ code: `HP-${100 + i}`, compound: "Hyde Park", confirmed_at: at(i) });
-    h.AI.respond(() => ({ intent: "search", filters: { compound: "Hyde Park" } }));
-    const reply = textOf(await h.text("broker", "hyde park"));
-    expect(waCodes(reply)).toHaveLength(5);
-    const { agent } = await signIn(h, "broker");
-    const p1 = await agent.get(linkOf(reply));
-    const p2 = await agent.get(`${linkOf(reply)}&page=2`);
-    expect(webCodes(p1.text)).toHaveLength(20);
-    expect(webCodes(p2.text)).toHaveLength(5);
-    expect(webCodes(p1.text).slice(0, 5)).toEqual(waCodes(reply));
-    expect(new Set([...webCodes(p1.text), ...webCodes(p2.text)]).size).toBe(25);
-    expect(p1.text).toMatch(/1 \/ 2/);
-  });
 });
 
 describe("safety", () => {

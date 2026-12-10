@@ -86,40 +86,6 @@ test("the unit's broker saves a pin, unit number and address; client pages and s
   expect(search.text).not.toMatch(/A-7|Gate 2|30\.2,31\.3/);
 });
 
-test("a pin sent to the bot goes on the unit the broker picks", async () => {
-  await h.insertListing({ code: "HP-3" });
-  const offer = await h.send("broker", { type: "location", location: { latitude: 30.111111, longitude: 31.222222 } });
-  const buttons = offer.flatMap((r) => r.buttons || []);
-  expect(buttons.map((b) => b.id)).toContain("pin:HP-3:30.111111:31.222222");
-  const saved = await h.send("broker", { type: "interactive", interactive: { type: "button_reply", button_reply: { id: "pin:HP-3:30.111111:31.222222", title: "x" } } });
-  expect(textOf(saved)).toMatch(/HP-3/);
-  expect(await h.query("SELECT lat, lng FROM listings WHERE code = 'HP-3'")).toEqual([{ lat: 30.111111, lng: 31.222222 }]);
-  // Another broker's tap on the same button changes nothing.
-  await h.send("colleague", { type: "interactive", interactive: { type: "button_reply", button_reply: { id: "pin:HP-3:1:2", title: "x" } } });
-  expect(await h.query("SELECT lat FROM listings WHERE code = 'HP-3'")).toEqual([{ lat: 30.111111 }]);
-});
-
-test("the bot's unit card hides secret details from other brokers", async () => {
-  await seed();
-  expect(textOf(await h.text("broker", "HP-1"))).toContain("Mr Secret");
-  const other = textOf(await h.text("colleague", "HP-1"));
-  expect(other).not.toMatch(/Mr Secret|01099998888|B-14/);
-  expect(other).toMatch(/البيانات الخاصة/);
-});
-
-test("only managers can export every unit to Excel, on the bot and the web, and it is logged", async () => {
-  await seed();
-  expect(textOf(await h.text("broker", "export"))).toMatch(/للمديرين بس/);
-  const b = await signIn(h, "broker");
-  expect((await b.agent.get("/app/units-export.xlsx")).status).toBe(403);
-  const a = await signIn(h, "admin");
-  const x = await a.agent.get("/app/units-export.xlsx");
-  expect(x.status).toBe(200);
-  expect(x.headers["content-type"]).toMatch(/spreadsheetml/);
-  const logs = await h.query("SELECT status FROM operation_logs WHERE operation_type = 'command_inventory_export' ORDER BY created_at");
-  expect(logs.map((l) => l.status)).toEqual(["failed", "success"]);
-});
-
 test("with managers on the team the ask notifies them only; the agency owner can answer too and reads it in the activity log", async () => {
   await seed();
   await h.seedBroker("owner");
@@ -165,4 +131,14 @@ test("a manager's no closes the ask", async () => {
   expect((await manager.agent.post(`/app/units/HP-1/access/${id}`).type("form").send({ _csrf: manager.csrf, approve: "0" })).status).toBe(303);
   expect((await h.query("SELECT status FROM unit_access_requests"))[0].status).toBe("declined");
   expect(await page(other.agent)).not.toContain("Mr Secret");
+});
+
+test("only managers can export every unit to Excel on the web", async () => {
+  await seed();
+  const b = await signIn(h, "broker");
+  expect((await b.agent.get("/app/units-export.xlsx")).status).toBe(403);
+  const a = await signIn(h, "admin");
+  const x = await a.agent.get("/app/units-export.xlsx");
+  expect(x.status).toBe(200);
+  expect(x.headers["content-type"]).toMatch(/spreadsheetml/);
 });

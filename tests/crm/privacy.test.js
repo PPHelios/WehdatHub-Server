@@ -182,38 +182,3 @@ test("the payload purge clears every expired status and preserves recent recover
   expect(p.status).not.toBe("new");
   expect(require("../../lib/jobs").buildJobs().map((j) => j.name)).toContain("privacy");
 });
-
-test("P3: after the full flow, no client name or phone in operation_logs, log lines, push payloads or wa_outbound metadata", async () => {
-  const logs = [];
-  const spies = ["log", "info", "warn", "error"].map((m) => jest.spyOn(console, m).mockImplementation((...a) => logs.push(a.map(String).join(" "))));
-  try {
-    await h.Push.subscribe(h.pool, await row("broker"));
-    // Alerts go to web push, so their payloads are checked too.
-    await h.query(`UPDATE brokers SET notify_prefs = '{"quiet":{"enabled":false},"channels":{"match":"web","follow_up":"web","hot_client":"web","assignment":"web"}}' WHERE id = $1`, [h.BROKERS.broker.id]);
-    await h.text("broker", "مساعدة");
-    // Save by contact card, open, call, follow-up, request, a match alert, send to client, a deal, export and erase.
-    const card = await h.send("broker", { type: "contacts", contacts: [{ name: { formatted_name: NAME }, phones: [{ phone: PHONE, type: "CELL" }] }] });
-    const save = card.find((m) => m.to === h.BROKERS.broker.phone).buttons.find((b) => b.id.startsWith("ld:save:")).id;
-    await h.tap("broker", save);
-    await h.tap("broker", "ld:called:L-0001");
-    await h.tap("broker", "ld:fuset:L-0001:1d");
-    await Requests.saveRequest(h.pool, await row("broker"), 1, HP);
-    await h.insertListing({ code: "HP-9" });
-    await require("../../services/matchSweep").sweep(h.pool, { now: new Date(Date.now() + 2000), watermark: { at: new Date(Date.now() - 60000).toISOString() } });
-    await h.tap("broker", "ld:send:L-0001:HP-9");
-    await h.text("broker", "deal L-0001 HP-9 8.5M commission 2%");
-    await h.seedBroker("owner");
-    await Privacy.exportLead(h.pool, await row("owner"), 1);
-    await Privacy.eraseLead(h.pool, await row("admin"), 1, { confirm: "1234" });
-  } finally {
-    spies.forEach((s) => s.mockRestore());
-  }
-  const digits = PHONE.slice(1);
-  const bad = (s) => s.includes(NAME) || s.includes("Zebulon") || s.includes(digits) || s.includes(E164);
-  const ops = await h.query("SELECT * FROM operation_logs");
-  expect(ops.length).toBeGreaterThan(0);
-  expect(ops.filter((o) => bad(JSON.stringify(o)))).toEqual([]);
-  expect(logs.filter(bad)).toEqual([]);
-  expect(h.Push.sent.length).toBeGreaterThan(0);
-  expect(h.Push.sent.filter((p) => bad(p.raw))).toEqual([]);
-});

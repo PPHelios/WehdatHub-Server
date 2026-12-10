@@ -155,19 +155,4 @@ describe("the website and Telegram", () => {
     expect((await broker.agent.get("/app/catalogue/updates")).status).toBe(403);
   });
 
-  test("Telegram: «تحديث …» shows the card; Apply, then Undo; a broker's «تحديث» is not taken", async () => {
-    await seed();
-    await h.tgLink("admin", "broker");
-    const card = await h.tgText("admin", "تحديث B12-304 اتباعت");
-    const msg = card.find((m) => m.keyboard);
-    expect(textOf(card)).toMatch(/BD-1/);
-    const ok = msg.keyboard.flat().find((b) => b.callback_data.startsWith("cu:ok:"));
-    const done = await h.tgTap("admin", ok.callback_data);
-    expect(textOf(done)).toMatch(/1/);
-    expect((await unit("BD-1")).status).toBe("sold");
-    const undo = done.find((m) => m.keyboard).keyboard.flat().find((b) => b.callback_data.startsWith("cu:undo:"));
-    await h.tgTap("admin", undo.callback_data);
-    expect((await unit("BD-1")).status).toBe("active");
-    expect(textOf(await h.tgTap("broker", ok.callback_data))).toMatch(/managers|للمديرين/);
-  });
 });

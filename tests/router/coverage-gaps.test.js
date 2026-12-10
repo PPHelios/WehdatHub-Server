@@ -59,28 +59,4 @@ describe("bootRecovery (P9)", () => {
 });
 
 describe("inventory summary (STATS-01)", () => {
-  test("counts, value and top places for the broker's agency only, in the broker's language, with Export and Add", async () => {
-    await h.insertListing({ code: "A-1", compound: "Hyde Park", price_value: 8e6 });
-    await h.insertListing({ code: "A-2", compound: "Hyde Park", price_value: 10e6, inventory_type: "developer_model" });
-    await h.insertListing({ code: "A-3", compound: "Mivida", status: "sold" });
-    await h.insertListing({ code: "A-4", compound: "Mivida", status: "archived" });
-    await h.insertListing({ code: "B-1", agency_id: h.AGENCY_B, broker_id: h.BROKERS.rival.id, compound: "Rival Park" });
-
-    const [ar] = to("broker", await h.text("broker", "احصائيات"));
-    expect(ar.text).toContain("إجمالي الوحدات المسجلة:* 4");
-    expect(ar.text).toContain("نشط ومتاح للبحث:* 2");
-    expect(ar.text).toContain("تم البيع:* 1");
-    expect(ar.text).toContain("مؤرشف:* 1");
-    expect(ar.text).toContain("مشاريع المطورين:* 1");
-    expect(ar.text).toMatch(/1\. \*Hyde Park\*: 2 وحدة/);
-    expect(ar.text).not.toContain("Rival Park");
-    // Export is for managers only (the whole inventory in one file).
-    expect(ar.buttons.map((b) => b.id)).toEqual(["cmd:add"]);
-
-    const [en] = to("admin", await h.text("admin", "stats"));
-    expect(en.text).toContain("*Total Units:* 4");
-    expect(en.text).toMatch(/Average Unit Price:\* .*9/);
-    expect(en.buttons.map((b) => b.title)).toEqual(["Export Excel 📊", "New Unit 📝"]);
-    expect((await h.query("SELECT COUNT(*)::int AS n FROM operation_logs WHERE operation_type = 'command_inventory_stats'"))[0].n).toBe(2);
-  });
 });

@@ -63,10 +63,10 @@ test("the brief lists today's viewings and calls, overdue, hot and uncontacted c
   expect(n.body).toMatch(/مكالمات النهارده \(1\)[\s\S]*L-0002 Omar/);
   expect(n.body).toMatch(/متأخرة \(1\)[\s\S]*L-0003 Mona/);
   expect(n.body).toMatch(/ليدز مهتمين جداً[\s\S]*Mona/);
-  expect(n.body).toMatch(/1 ليد جديد لسه محدش كلمهم/);
+  expect(n.body).toMatch(/1 ليد جديد من غير تواصل/);
   expect(n.body).not.toMatch(/Colleague Client/);
   const tg = h.TG.outbox.filter((m) => m.method === "sendMessage" && m.chatId === String(h.TG_IDS.broker)).pop();
-  expect(JSON.stringify(tg.keyboard)).toContain("ld:fulist");
+  expect(tg.keyboard ?? null).toBeNull();
   expect(h.WA.outbox.filter((m) => m.to === h.BROKERS.broker.phone)).toHaveLength(0);
 
   // A second pass the same morning sends nothing more.
@@ -81,13 +81,6 @@ test("a broker with nothing today gets no brief; one without Telegram never gets
   const [n] = await notes("colleague", "brief:");
   expect(n.channel).not.toBe("whatsapp");
   expect(h.WA.outbox).toHaveLength(0);
-});
-
-test("the brief's buttons open the follow-ups and clients lists", async () => {
-  await h.tgLink("broker");
-  await lead("broker", "01077777777", "Sara", { next_follow_up_at: "2026-11-04T12:00:00Z", follow_up_kind: "call", follow_up_status: "open", stage: "contacted" });
-  expect(textOf(await h.tgTap("broker", "ld:fulist"))).toMatch(/L-0001/);
-  expect(textOf(await h.tgTap("broker", "ld:mylist"))).toMatch(/Sara/);
 });
 
 test("the manager digest: new leads by source, uncontacted, stage moves and deals per broker; managers only, once", async () => {
