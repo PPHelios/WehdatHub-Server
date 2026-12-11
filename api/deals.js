@@ -1,4 +1,4 @@
-// api/deals.js — Deals, commissions, lead sources, portal enquiries and opened links for the app. Same services and rules as the website.
+// api/deals.js — Deals, commissions, lead sources (per source, no spend: see api/campaigns.js), portal enquiries and opened links for the app. Same services and rules as the website.
 "use strict";
 
 const Leases = require("../services/leases");
@@ -215,11 +215,6 @@ function register(api, { pool }) {
   api.get("/sources", managers, async (req, res) => {
     const r = await Sources.report(pool, req.session.broker, { month: req.query.month });
     return r ? res.json(r) : res.status(403).json({ error: "forbidden" });
-  });
-
-  api.post("/sources/spend", managers, async (req, res) => {
-    const r = await Sources.saveSpend(pool, req.session.broker, { month: req.body?.month, spend: req.body?.spend || {} });
-    return r.error ? fail(res, r) : res.json({ ok: true });
   });
 
   api.get("/portal-enquiries", managers, async (req, res) => res.json({ items: await Enquiries.list(pool, req.session.broker) }));

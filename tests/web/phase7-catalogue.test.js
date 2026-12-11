@@ -12,7 +12,6 @@ const Catalogue = require("../../services/catalogue");
 const PriceSheets = require("../../services/priceSheets");
 const Updates = require("../../services/catalogueUpdates");
 const Insights = require("../../services/priceInsights");
-const Sources = require("../../services/leadSources");
 
 jest.setTimeout(90000);
 
@@ -215,14 +214,6 @@ describe("catalogue text and spend", () => {
     expect((await h.query("SELECT district, city, notes FROM projects WHERE id = $1", [id]))[0]).toEqual({ district: "New Cairo", city: "Cairo", notes: "x" });
     await Catalogue.saveProject(h.pool, admin, { id, name: "Old Proj", district: "Obour", city: "Qalyubia" });
     expect((await h.query("SELECT district, city FROM projects WHERE id = $1", [id]))[0]).toEqual({ district: "Obour", city: "Qalyubia" });
-  });
-
-  test("P7-18: a bad amount among several saves nothing", async () => {
-    const admin = await row("admin");
-    const bad = await Sources.saveSpend(h.pool, admin, { month: "2026-10", spend: { Facebook: "1000", Google: "12abc" } });
-    expect(bad).toMatchObject({ error: "amount", source: "Google" });
-    expect((await h.query("SELECT count(*)::int AS n FROM ad_spend"))[0].n).toBe(0);
-    expect(await Sources.saveSpend(h.pool, admin, { month: "2026-10", spend: { Facebook: "1000", Google: "2,500" } })).toEqual({ ok: true, saved: 2 });
   });
 
   test("P7-19: win/loss API answers 422 for a bad or over-long range, 200 for a good one", async () => {

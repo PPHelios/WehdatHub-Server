@@ -2414,8 +2414,7 @@
       "NONE": "String",
       "monthOf": ["text", "now"],
       "monthRange": ["month"],
-      "report": ["pool", "actor", "params"],
-      "saveSpend": ["pool", "actor", "params"]
+      "report": ["pool", "actor", "params"]
     },
     "services/helperAnswers.js": {
       "answer": ["pool", "actor", "asked", "params"],
@@ -3681,6 +3680,31 @@
       "trialTiles": ["t", "lang"],
       "needsCard": ["rows", "lang"],
       "ROWS": "Object"
+    },
+    "domain/campaigns.js": {
+      "PLATFORMS": "Array",
+      "dayNum": ["ymd"],
+      "ymdOf": ["n"],
+      "isYmd": ["s"],
+      "lastDay": ["c", "today"],
+      "dailyCost": ["c", "today"],
+      "costIn": ["c", "from", "to", "today"],
+      "per": ["spent", "n"],
+      "median": ["list"],
+      "verdict": ["row", "medianPerLead", "daysRunning"]
+    },
+    "services/campaigns.js": {
+      "list": ["pool", "actor"],
+      "create": ["pool", "actor", "body"],
+      "update": ["pool", "actor", "id", "body"],
+      "remove": ["pool", "actor", "id"],
+      "detail": ["pool", "actor", "id", "opts"],
+      "report": ["pool", "actor", "params"],
+      "resolveFor": ["db", "agencyId", "source", "at"],
+      "exists": ["db", "agencyId", "id"],
+      "rangeOf": ["params", "now"],
+      "build": ["campaigns", "data", "params"],
+      "cleanInput": ["b", "now"]
     }
   },
   "invariant_variable_names": {
