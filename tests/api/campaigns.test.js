@@ -127,7 +127,7 @@ test("report: spend, leads, deals, cost per lead/deal, platforms, no-campaign sh
   expect(r.byPlatform.map((p) => p.platform)).toEqual(["Facebook", "Google"]);
   expect(r.byPlatform[0]).toMatchObject({ spendShare: 67, leadShare: 67 });
   expect(r.series.reduce((t, b) => t + b.leads, 0)).toBe(4);
-  expect(r.series.reduce((t, b) => t + b.spend, 0)).toBeGreaterThanOrEqual(14990);
+  expect(r.series.reduce((t, b) => t + b.spend, 0)).toBe(r.totals.spend);
   expect(r.previous.totals).toMatchObject({ spend: 0, leads: 0 });
 
   const onlyG = await Campaigns.report(h.pool, admin, { from: daysAgo(9), to: today(), platforms: ["Google"] });
@@ -158,4 +158,15 @@ test("report API: filters come from the query; a bad range is clamped; the other
   expect(r.body.campaigns).toEqual([]);
   expect(r.body.totals.spend).toBe(0);
   expect(r.body.range.to >= r.body.range.from).toBe(true);
+});
+
+test("the 300-campaign cap holds when requests arrive together; a campaign over 2 years keeps its whole spend", async () => {
+  const actor = await row("admin");
+  await h.pool.query("INSERT INTO campaigns (agency_id, name, platform, start_date, end_date, cost_egp) SELECT $1, 'x' || g, 'Other', '2020-01-01', '2020-01-02', 1 FROM generate_series(1, 299) g", [actor.agency_id]);
+  const results = await Promise.all([1, 2, 3].map(() => Campaigns.create(h.pool, actor, body())));
+  expect(results.filter((r) => r.ok)).toHaveLength(1);
+  expect(results.filter((r) => r.error === "too_many")).toHaveLength(2);
+  const long = (await h.pool.query("INSERT INTO campaigns (agency_id, name, platform, start_date, end_date, cost_egp) VALUES ($1, 'long', 'Other', $2, $3, 8000) RETURNING id", [actor.agency_id, daysAgo(900), daysAgo(0)])).rows[0];
+  const d = await Campaigns.detail(h.pool, actor, long.id);
+  expect(d.campaign.spend).toBe(8000);
 });
