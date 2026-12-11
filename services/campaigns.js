@@ -112,7 +112,7 @@ async function detail(pool, actor, id, opts = {}) {
   if (!/^[0-9a-f-]{36}$/i.test(String(id || ""))) return { error: "not_found" };
   const own = (await pool.query(`SELECT ${COLS} FROM campaigns WHERE id = $1 AND agency_id = $2`, [id, actor.agency_id])).rows[0];
   if (!own) return { error: "not_found" };
-  // Its whole life by default: from its first day to its last (or today).
+  // Its whole life by default: from its first day to its last. shortcut: report() caps a window at 731 days, so a campaign longer than 2 years shows only its last 731; lift the cap here if that ever happens.
   const last = C.lastDay(own, today());
   const r = await report(pool, actor, { ...opts, campaignIds: [id], from: opts.from || own.start_date, to: opts.to || last });
   const { rows } = await pool.query(
