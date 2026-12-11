@@ -107,8 +107,7 @@ ${pager(lang, "/app/owner/library", q, pageNo, pages)}` });
     if (!g) return res.status(404).send("Not found");
     return page(req, res, { title: L(lang, "تعديل المشروع", "Edit project"), nav: "ownerlibrary", body: html`<h1>✏️ ${g.name}</h1>
 <p class="muted">${L(lang, "التعديل مابينشرش المشروع. النشر والإخفاء من صفحة المكتبة.", "Editing does not publish. Publish or hide from the library page.")}</p>
-${fieldsForm(lang, `/app/owner/library/${g.id}/edit`, g)}
-<p><a class="btn secondary small" href="/app/owner/library">${L(lang, "رجوع للمكتبة", "Back to the library")}</a></p>` });
+${fieldsForm(lang, `/app/owner/library/${g.id}/edit`, g)}` });
   }));
 
   web.post("/owner/library/:id/edit", guard(Dash.isOwner, async (req, res) => {

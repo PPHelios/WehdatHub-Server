@@ -610,8 +610,8 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     const picked = new Set([].concat(req.query.m || []));
     const files = data.materials.filter((m) => picked.has(m.id) && sendable(m));
     const text = [lang === "en" ? p.name_en || p.name : p.name, ...files.map((m) => `${m.label}: ${Storage.photoUrl(m.url)}`)].join("\n");
-    const body = html`<section class="card stack">
-  ${files.length ? html`<p class="pre" dir="auto" data-send-text>${text}</p><p><a class="btn" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener noreferrer" data-send-whatsapp>📤 ${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a></p>` : html`<p>${L(lang, "علّم على ملف واحد على الأقل.", "Tick at least one file.")}</p>`}
+    const body = html`<section class="card stack" data-copy-scope>
+  ${files.length ? html`<p class="pre" dir="auto" data-send-text data-copy-src>${text}</p><p class="row"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener noreferrer" data-send-whatsapp>📤 ${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a> <button type="button" class="secondary small" data-copy="self" data-copy-fail="${L(lang, "مقدرتش أنسخ. حدد الكلام وانسخه بإيدك.", "Couldn't copy. Select the text and copy it yourself.")}">📋 ${L(lang, "انسخ الرسالة", "Copy message")}</button></p>` : html`<p>${L(lang, "علّم على ملف واحد على الأقل.", "Tick at least one file.")}</p>`}
   <p><a class="btn secondary small" href="/app/catalogue/projects/${p.id}">${L(lang, "رجوع للمشروع", "Back to project")}</a></p>
 </section>`;
     return page(req, res, { title: L(lang, "ابعت للعميل", "Send to client"), nav: "catalogue", body });

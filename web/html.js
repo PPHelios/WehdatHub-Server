@@ -71,12 +71,15 @@ ${scripts || theme ? html`<script src="${assets("theme.js")}"></script>
 ` : ""}<link rel="preload" href="${assets("fonts/readex-400.woff2")}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${assets("fonts/readex-700.woff2")}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${assets("app.css")}">
+<link rel="stylesheet" href="${assets("ui.css")}">
 ${head || ""}
 ${scripts ? html`<script src="${assets("htmx.min.js")}" defer></script>
 <script src="${assets("carousel.js")}" defer></script>
 <script src="${assets("app.js")}" defer></script>
 <script src="${assets("busy.js")}" defer></script>
 <script src="${assets("charts.js")}" defer></script>
+<script src="${assets("ui.js")}" defer></script>
+<script src="${assets("board.js")}" defer></script>
 <script src="${assets("saveBar.js")}" defer></script>
 <script src="${assets("voice.js")}" defer></script>` : ""}
 </head>
@@ -303,7 +306,7 @@ function sideMenu(broker, tab, lang, { crm = false, path = "" } = {}) {
 
 // The CRM owner's own bottom bar: Home · Tracking · Board · Alerts · Settings.
 const CRM_BAR = NavSpec.TABS.crm.map(webTab);
-const CRM_ROOTS = new Set(["/app", "/app/owner", "/app/owner/board", "/app/notifications", "/app/settings", "/app/more"]);
+const CRM_ROOTS = new Set(["/app", "/app/owner", "/app/owner/board", "/app/owner/searches", "/app/failures", "/app/notifications", "/app/settings", "/app/more"]);
 
 /** Which place of the CRM owner's bar a page belongs to. */
 function crmTabOf(path) {

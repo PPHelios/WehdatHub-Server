@@ -7,6 +7,7 @@ const WinLoss = require("../../services/winLoss");
 const W = require("../../domain/winLoss");
 const Stages = require("../../domain/leadStages");
 const { html, isBlankFigure } = require("../html");
+const UI = require("../views/ui");
 
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
@@ -20,14 +21,11 @@ function table(rows, head, name, lang) {
 
 function winLossPage(r, lang, { from, to }) {
   return html`<h1>📉 ${L(lang, "المكسب والخسارة", "Win and loss")}</h1>
-<nav class="row" aria-label="${L(lang, "الفترة", "Period")}">${WinLoss.PERIODS.map(
-    (p) => html`<a class="btn ${p === r.days && !from && !to ? "" : "secondary"}" href="/app/winloss?days=${p}"${p === r.days && !from && !to ? html` aria-current="page"` : ""}>${L(lang, `${p} يوم`, `${p} days`)}</a>`
-  )}</nav>
-<form method="get" action="/app/winloss" class="row">
-  <label>${L(lang, "من تاريخ", "From date")} <input type="date" name="from" value="${from}" required></label>
-  <label>${L(lang, "لحد تاريخ", "To date")} <input type="date" name="to" value="${to}" required></label>
-  <button type="submit" class="secondary">${L(lang, "اعرض الفترة", "Apply date range")}</button>
-</form>
+${UI.periods(L(lang, "الفترة", "Period"), WinLoss.PERIODS.map((p) => [`/app/winloss?days=${p}`, L(lang, `${p} يوم`, `${p} days`), p === r.days && !from && !to]))}
+${UI.filterBar({ action: "/app/winloss", submit: L(lang, "اعرض الفترة", "Apply date range"), fields: [
+  UI.field(L(lang, "من تاريخ", "From date"), html`<input type="date" name="from" value="${from}" required>`),
+  UI.field(L(lang, "لحد تاريخ", "To date"), html`<input type="date" name="to" value="${to}" required>`)
+] })}
 ${r.error ? html`<p class="card notice bad" role="alert">${r.error === "range_too_large"
     ? L(lang, "اختار فترة ٣٦٦ يوم أو أقل.", "Choose a date range of 366 days or less.")
     : L(lang, "اختار تاريخ بداية ونهاية بالترتيب.", "Choose a valid start and end date in order.")}</p>` : html`<div class="grid">

@@ -60,13 +60,13 @@ function answerCard(out, question, lang) {
   const al = out.lang;
   const dates = out.found ? Assistant.datesLine(out.dates || [], al) : "";
   const forClient = out.found && out.dates?.length;
-  return html`<section class="card ${out.found ? "notice ok" : ""}" data-assistant-answer data-found="${out.found ? "yes" : "no"}">
+  return html`<section class="card ${out.found ? "notice ok" : ""}" data-assistant-answer data-found="${out.found ? "yes" : "no"}" data-copy-scope>
   <p class="muted">❓ ${question}</p>
-  <p class="pre" data-answer-text>${out.answer}</p>
+  <p class="pre" data-answer-text data-copy-src>${out.answer}</p>
   ${out.source === "local" ? html`<p class="muted small" data-answer-local>${L(lang, "الرد ده متكتب من بيانات الشركة مباشرة (المساعد الذكي مش متاح دلوقتي).", "This answer is written straight from the agency's data (the AI is not available right now).")}</p>` : ""}
   ${dates ? html`<p class="muted" data-answer-dates>${dates}</p>` : ""}
   ${feedbackForm({ question, intent: "ask", route: out.source || "ai", lang })}
-  ${forClient ? html`<p><a class="btn" href="https://wa.me/?text=${encodeURIComponent(out.answer)}" target="_blank" rel="noopener noreferrer" data-send-whatsapp>📤 ${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a></p>` : ""}
+  ${forClient ? html`<p class="row"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(out.answer)}" target="_blank" rel="noopener noreferrer" data-send-whatsapp>📤 ${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a> <button type="button" class="secondary small" data-copy="self" data-copy-fail="${L(lang, "مقدرتش أنسخ. حدد الكلام وانسخه بإيدك.", "Couldn't copy. Select the text and copy it yourself.")}">📋 ${L(lang, "انسخ الرسالة", "Copy message")}</button></p>` : ""}
 </section>`;
 }
 

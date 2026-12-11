@@ -20,6 +20,8 @@ const { logOperation } = require("../../lib/db");
 const Audit = require("../../services/audit");
 const { html, raw } = require("../html");
 const { tabs } = require("../views/tabs");
+const { hidesAvatar } = require("../../domain/avatars");
+const Supabase = require("../../lib/supabase");
 
 const { L } = require("../../lib/copy");
 const Segments = require("../../domain/segments");
@@ -196,14 +198,19 @@ function roleForm(b, lang, viewer = null) {
 }
 
 function memberCard(b, lang, speed, today, now, viewer = null, teamLeads = []) {
-  return html`<li class="member" data-broker="${b.id}" data-active="${b.is_active ? "1" : "0"}">
-  <div class="m-head"><b>${b.name}</b> <span class="chip">${ROLE_LABEL[b.role] ? L(lang, ROLE_LABEL[b.role][0], ROLE_LABEL[b.role][1]) : b.role}</span>${b.is_active ? "" : html` <span class="muted">(${L(lang, "موقوف", "deactivated")}${b.deactivated_at ? ` ${when(b.deactivated_at)}` : ""})</span>`}${Rules.awayNow(b, now) ? html` <span class="badge" data-away>🌴 ${L(lang, `إجازة لحد ${cairoDay(b.away_until)}`, `away until ${cairoDay(b.away_until)}`)}</span>` : ""}</div>
-  <dl class="m-facts">
+  const photo = Supabase.photoUrl(b.avatar_path);
+  const initials = lang === "en" ? [...b.name.trim()].slice(0, 2).join("").toUpperCase() : [...b.name.trim()][0];
+  const avatar = hidesAvatar(b.role) ? "" : photo ? html`<img class="ui-avatar" src="${photo}" alt="" width="32" height="32" loading="lazy">` : html`<span class="ui-avatar" aria-hidden="true">${initials}</span>`;
+  const lead = b.role === "broker" ? teamLeads.find((t) => t.id === b.team_lead_id) : null;
+  const status = !b.is_active ? ["bad", L(lang, "موقوف", "Suspended")] : !b.telegram && b.link_until ? ["warn", L(lang, "مدعو", "Invited")] : ["ok", L(lang, "شغال", "Active")];  // Invited = link sent, not yet used; members on web/app only have no link and are Active.
+  return html`<li class="ui-card ui-entity ui-member" data-broker="${b.id}" data-active="${b.is_active ? "1" : "0"}">
+  <div class="ui-entity-top">${avatar}<div><h3><b>${b.name}</b></h3><div class="ui-row"><span class="ui-pill">${ROLE_LABEL[b.role] ? L(lang, ROLE_LABEL[b.role][0], ROLE_LABEL[b.role][1]) : b.role}</span>${lead ? html`<span class="ui-team-chip">${L(lang, "فريق ", "Team ")}${lead.name}</span>` : ""}${Rules.awayNow(b, now) ? html`<span class="ui-pill warn" data-away>🌴 ${L(lang, `إجازة لحد ${cairoDay(b.away_until)}`, `away until ${cairoDay(b.away_until)}`)}</span>` : ""}</div></div><span class="ui-dot ${status[0]}">${status[1]}${!b.is_active && b.deactivated_at ? ` ${when(b.deactivated_at)}` : ""}</span></div>
+  <dl class="ui-facts ui-member-facts">
     <div><dt>Telegram</dt><dd>${b.telegram ? "✅" : b.link_until ? html`⏳ <span class="muted">${L(lang, `لينك لحد ${when(b.link_until)}`, `link until ${when(b.link_until)}`)}</span>` : "—"}</dd></div>
     <div><dt>${L(lang, "آخر نشاط", "Last active")}</dt><dd dir="ltr">${when(b.last_active_at)}</dd></div>
     <div><dt>${L(lang, "سرعة الرد", "Speed to lead")}</dt><dd data-speed>${speedCell(speed.get(b.id), lang)}</dd></div>
   </dl>
-  <div class="row m-actions">${b.is_active && !b.telegram ? html`<form method="post" action="/app/team/${b.id}/link"><button type="submit" class="secondary">🔗 ${L(lang, "لينك جديد", "New link")}</button></form>` : ""}
+  <div class="ui-entity-acts m-actions">${b.is_active && !b.telegram ? html`<form method="post" action="/app/team/${b.id}/link"><button type="submit" class="secondary">🔗 ${L(lang, "لينك جديد", "New link")}</button></form>` : ""}
   ${b.is_active ? html`<form method="post" action="/app/team/${b.id}/deactivate" data-confirm="${L(lang, "متأكد؟ عملاؤه هيرجعوا للمدير.", "Sure? Their leads go back to the managers.")}"><button type="submit" class="secondary">⛔ ${L(lang, "إيقاف", "Deactivate")}</button></form>` : html`<form method="post" action="/app/team/${b.id}/reactivate"><button type="submit" class="secondary">↩️ ${L(lang, "رجّعه", "Reactivate")}</button></form><form method="post" action="/app/team/${b.id}/delete" data-confirm="${L(lang, "مسح نهائي ومينفعش يتراجع. متأكد؟", "Delete for good? This cannot be undone.")}"><button type="submit" class="secondary danger">🗑️ ${L(lang, "مسح نهائي", "Delete for good")}</button></form>`}</div>
   ${isAgencyOwner(viewer) && b.is_active && b.id !== viewer.id && ["broker", "manager", "data_entry"].includes(b.role) ? roleForm(b, lang, viewer) : ""}
   ${b.is_active && b.id !== viewer?.id && MANAGER_ROLES.includes(String(viewer?.role || "").toLowerCase()) && can(viewer, "teamLead") ? teamLeadForm(b, lang, teamLeads) : ""}

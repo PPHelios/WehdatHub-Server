@@ -8,7 +8,7 @@
 const Credits = require("./credits");
 const Audit = require("./audit");
 const { MANAGER_ROLES, isAgencyOwner } = require("../lib/authz");
-const { logOperation } = require("../lib/db");
+const { logOperation, withTransaction } = require("../lib/db");
 
 const MODES = ["pool", "per_user"];
 const MAX_CREDITS = 1000000;
@@ -16,6 +16,8 @@ const isManagerRole = (b) => MANAGER_ROLES.includes(String(b?.role || "").toLowe
 /** null = blank (no number), undefined = not a valid number, else the whole number. */
 const asCredits = (v) => {
   if (v === "" || v == null) return null;
+  if (typeof v !== "number" && typeof v !== "string") return undefined; // JSON true/arrays would otherwise read as 1
+  if (typeof v === "string" && !/^\s*\d{1,7}\s*$/.test(v)) return undefined; // no hex/exponent forms
   const n = Number(v);
   return Number.isInteger(n) && n >= 0 && n <= MAX_CREDITS ? n : undefined;
 };
@@ -102,10 +104,13 @@ async function save(pool, actor, changes = {}) {
     if (n === undefined) return { ok: false, error: "credits" };
     overrides[id] = n;
   }
-  await Audit.recordStrict(pool, { agencyId, brokerId: actor.id, action: "ai_usage_settings", targetType: "agency", targetId: agencyId, payload: { ...patch, overrides } });
-  if (patch.mode !== undefined) await pool.query("UPDATE agencies SET ai_usage_mode = $2 WHERE id = $1", [agencyId, patch.mode]);
-  if (patch.defaultCredits !== undefined) await pool.query("UPDATE agencies SET ai_user_default_credits = $2 WHERE id = $1", [agencyId, patch.defaultCredits]);
-  for (const [id, n] of Object.entries(overrides)) await pool.query("UPDATE brokers SET ai_user_credits = $3 WHERE id = $1 AND agency_id = $2", [id, agencyId, n]);
+  // Audit row and writes commit together (or not at all).
+  await withTransaction(pool, async (tx) => {
+    await Audit.recordStrict(tx, { agencyId, brokerId: actor.id, action: "ai_usage_settings", targetType: "agency", targetId: agencyId, payload: { ...patch, overrides } });
+    if (patch.mode !== undefined) await tx.query("UPDATE agencies SET ai_usage_mode = $2 WHERE id = $1", [agencyId, patch.mode]);
+    if (patch.defaultCredits !== undefined) await tx.query("UPDATE agencies SET ai_user_default_credits = $2 WHERE id = $1", [agencyId, patch.defaultCredits]);
+    for (const [id, n] of Object.entries(overrides)) await tx.query("UPDATE brokers SET ai_user_credits = $3 WHERE id = $1 AND agency_id = $2", [id, agencyId, n]);
+  });
   logOperation(pool, { agency_id: agencyId, broker_id: actor.id, operation_type: "ai_usage_settings", status: "success", metadata: { mode: patch.mode ?? null, changed_people: Object.keys(overrides).length } });
   return { ok: true };
 }
@@ -114,8 +119,10 @@ async function save(pool, actor, changes = {}) {
 async function setManagerCanEdit(pool, owner, allowed) {
   if (!isAgencyOwner(owner)) return { ok: false, error: "forbidden" };
   const value = allowed === true || allowed === "true" || allowed === "on" || allowed === "1";
-  await Audit.recordStrict(pool, { agencyId: owner.agency_id, brokerId: owner.id, action: "manager_can_edit_ai_settings", targetType: "agency", targetId: owner.agency_id, payload: { allowed: value } });
-  await pool.query("UPDATE agencies SET manager_can_edit_ai_settings = $2 WHERE id = $1", [owner.agency_id, value]);
+  await withTransaction(pool, async (tx) => {
+    await Audit.recordStrict(tx, { agencyId: owner.agency_id, brokerId: owner.id, action: "manager_can_edit_ai_settings", targetType: "agency", targetId: owner.agency_id, payload: { allowed: value } });
+    await tx.query("UPDATE agencies SET manager_can_edit_ai_settings = $2 WHERE id = $1", [owner.agency_id, value]);
+  });
   logOperation(pool, { agency_id: owner.agency_id, broker_id: owner.id, operation_type: "manager_can_edit_ai_settings", status: "success", metadata: { allowed: value } });
   return { ok: true, allowed: value };
 }

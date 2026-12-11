@@ -113,6 +113,7 @@ test("website: ask, Send on WhatsApp, unanswered list", async () => {
     expect(page.status).toBe(200);
     expect(page.text).toContain('data-found="yes"');
     expect(page.text).toContain("data-send-whatsapp");
+    expect(page.text).toContain('data-copy="self"');
     expect(page.text).toContain("prices 2026-10-01");
     // The Ask button shows a spinner while the answer is on its way, and Telegram's lower Main button is not used here.
     expect(page.text).toContain("data-search-form");

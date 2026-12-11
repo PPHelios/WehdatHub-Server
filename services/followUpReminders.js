@@ -210,7 +210,7 @@ function nudgeMessage(broker, leads) {
   const lines = leads.slice(0, LINES).map((l) => `• ${Card.refLabel(l.ref)} ${Card.displayName(l, lang)}`);
   if (leads.length > LINES) lines.push(L(broker, `…و${leads.length - LINES} كمان`, `…and ${leads.length - LINES} more`));
   return {
-    title: L(broker, `⏰ ${leads.length} ليد جديد لسه محدش كلمهم`, `⏰ ${leads.length} new clients not contacted yet`),
+    title: L(broker, `⏰ ${leads.length} ليد جديد من غير تواصل`, `⏰ ${leads.length} new clients not contacted yet`),
     body: lines.join("\n"),
     url: "/app/leads?tab=new"
   };

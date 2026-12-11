@@ -50,6 +50,7 @@ function leadView(l) {
     assigneeId: l.assigned_broker_id || null,
     assigneeRole: l.assignee_role || null,
     assigneeAvatarUrl: l.assignee_avatar_path && !hidesAvatar(l.assignee_role) ? require("../lib/supabase").photoUrl(l.assignee_avatar_path) : null,
+    assigneeTeamLeadName: l.assignee_role === "team_lead" ? l.assignee_name || null : l.assignee_team_lead_name || null,
     createdById: l.created_by_broker_id || null,
     createdByName: l.creator_name || null,
     version: l.version

@@ -124,38 +124,38 @@ const fmtDay = (d, en) => new Date(d).toLocaleDateString(en ? "en-GB" : "ar-EG",
 function todayPage({ broker, agency, welcome, day, now, en, csrf }) {
   const d = day || { counts: { followUpsToday: 0, viewings: 0, newLeads: 0 }, tasks: [], moreTasks: 0, cards: {} };
   const chips = {
-    late: [en ? "Late" : "متأخرة", "late", (t) => (t.at ? fmtDay(t.at, en) : "")],
-    viewing: [en ? "Showing" : "معاينة", "good", (t) => `${fmtTime(t.at, en)}${t.unitCode ? ` · ${t.unitCode}` : ""}`],
-    hot: [en ? "Very interested" : "مهتم جداً", "hot", () => (en ? "Opened your link" : "فتح الرابط اللي بعته")],
-    call: [en ? "Call" : "مكالمة", "new", (t) => fmtTime(t.at, en)],
-    matches: [null, "new", () => (en ? "New units fit this client" : "وحدات جديدة تناسب الليد")]
+    late: [en ? "Late" : "متأخرة", "bad", (t) => (t.at ? fmtDay(t.at, en) : "")],
+    viewing: [en ? "Showing" : "معاينة", "ok", (t) => `${fmtTime(t.at, en)}${t.unitCode ? ` · ${t.unitCode}` : ""}`],
+    hot: [en ? "Very interested" : "مهتم جداً", "warn", () => (en ? "Opened your link" : "فتح الرابط اللي بعته")],
+    call: [en ? "Call" : "مكالمة", "info", (t) => fmtTime(t.at, en)],
+    matches: [null, "info", () => (en ? "New units fit this client" : "وحدات جديدة تناسب الليد")]
   };
   const tasks = d.tasks.map((t) => {
     const [chip, cls, note] = chips[t.kind];
-    return { ...t, chip: t.kind === "matches" ? (en ? `${t.matches} new matches` : `${t.matches} وحدة مناسبة`) : chip, cls, note: note(t) };
+    return { ...t, chip: t.kind === "matches" ? (en ? `${t.matches} new matches` : `${t.matches} وحدة مناسبة`) : chip, dot: cls, note: note(t) };
   });
   const total = tasks.length + d.moreTasks;
   const shown = tasks.slice(0, 8);
   const greet = en ? `Hello ${broker.name}` : `أهلاً ${broker.name}`;
-  const count = (n, label, href, ic, cls = "") => isBlankFigure(n) ? "" : html`<a class="count ${cls}" href="${href}"><span class="count-top"><strong>${n}</strong><span class="count-ico" aria-hidden="true">${icon(ic, 18)}</span></span><span>${label}</span></a>`;
+  const count = (n, label, href, ic, cls = "") => isBlankFigure(n) ? "" : html`<a class="ui-kpi count ${cls}" href="${href}"><span class="ui-kpi-val"><strong data-count-to="${Number(n)}" data-count-key="home-${ic}">${n}</strong><span class="count-ico" aria-hidden="true">${icon(ic, 18)}</span></span><span class="ui-kpi-label">${label}</span></a>`;
   return html`<section class="today-head">
   <span class="today-meta">${fmtDay(now, en)} · ${agency.name}</span>
   <h1>${greet}</h1>
   ${searchBar({ lang: en ? "en" : "ar", label: en ? "Search" : "بحث", placeholder: en ? "Search: 3-bed flat in New Cairo under 5M" : "دوّر: شقة 3 غرف في التجمع تحت 5 مليون" })}
 </section>
-<div class="counts">
+<div class="counts ui-kpis ui-home-kpis">
   ${count(d.counts.followUpsToday, en ? "Follow-ups today" : "متابعات النهارده", "/app/leads?tab=due_today&mine=1&anyKind=1", "calendar")}
   ${count(d.counts.viewings, en ? "Showings" : "معاينات", "/app/leads?tab=due_today&mine=1&fu=viewing", "pin")}
   ${count(d.counts.newLeads, en ? "New leads" : "ليدز جديدة", "/app/leads?queue=uncontacted&mine=1", "leads", d.counts.newLeads ? "hot" : "")}
 </div>
-${welcome ? welcomeCard(welcome, en) : ""}
+${welcome && !shown.length ? welcomeCard(welcome, en) : ""}
 <div class="today-workspace">
 <section class="stack" data-today>
   <div class="row between"><h2>${en ? "Needs you now" : "مطلوب منك دلوقتي"}</h2><a class="section-link" href="/app/leads?tab=overdue">${en ? "All" : "الكل"}</a></div>
   ${shown.length
     ? shown.map(
         (t) => html`<article class="card task" data-task="${t.ref}">
-    <div class="row between"><a class="grow" href="/app/leads/${t.ref}"><b>${t.name || t.ref}</b><span class="muted">${t.note}</span></a><span class="chip ${t.cls}">${t.chip}</span></div>
+    <div class="row between"><a class="grow" href="/app/leads/${t.ref}"><b>${t.name || t.ref}</b><span class="muted">${t.note}</span></a><span class="ui-dot ${t.dot}">${t.chip}</span></div>
     <div class="row actions">
       ${t.phone ? html`<a class="btn call" href="tel:+${t.phone}">${icon("phone", 16)} ${en ? "Call" : "اتصال"}</a><a class="btn secondary" href="https://wa.me/${t.phone}" target="_blank" rel="noopener">${icon("chat", 16)} ${en ? "WhatsApp" : "واتساب"}</a>` : ""}
       <a class="btn secondary" href="/app/leads/${t.ref}" aria-label="${en ? "Open" : "افتح"}">${icon("back", 20)}</a>
@@ -184,6 +184,7 @@ ${(d.leases || []).length
   : ""}
 </div>
 </div>
+${welcome && shown.length ? welcomeCard(welcome, en) : ""}
 ${Dash.isManager(broker)
   ? html`<div class="row shortcuts"><a class="btn secondary" href="/app/dashboard">${icon("chart", 20)} ${en ? "Agency dashboard" : "لوحة الشركة"}</a>${Dash.isOwner(broker) ? html`<a class="btn secondary" href="/app/owner">${icon("tools", 20)} ${en ? "App tracking" : "متابعة التطبيق"}</a>` : ""}</div>`
   : ""}`;

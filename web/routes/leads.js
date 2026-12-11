@@ -35,6 +35,7 @@ const { html, raw, phoneLtr, phoneOrText } = require("../html");
 const { icon } = require("../icons");
 const UnitPrivacy = require("../../services/unitPrivacy");
 const Portfolio = require("../../services/privatePortfolio");
+const { assignee } = require("../views/assignee");
 const UnitOwners = require("../../services/unitOwners");
 const V = require("../views/leads");
 const { emptyState } = require("../views/empty");
@@ -207,9 +208,10 @@ ${groups.size ? [...groups].map(([label, entries]) => html`<section class="card"
     const brokers = manager ? await activeBrokers(pool, broker.agency_id) : [];
     const moved = /^L-\d{4,6}$/.test(String(req.query.moved || "")) ? req.query.moved : null;
     // The card just moved keeps one view-transition name, so the browser glides it into its new column.
-    const card = (l) => html`<li class="bcard" data-lead="${Card.refLabel(l.ref)}" draggable="true"${Card.refLabel(l.ref) === moved ? raw(' style="view-transition-name:moved-card"') : ""}>
+    const card = (l) => html`<li class="bcard${Card.refLabel(l.ref) === moved ? " is-moved" : ""}" data-lead="${Card.refLabel(l.ref)}" tabindex="0">
       <a href="${V.leadPath(l)}"><strong>${phoneOrText(Card.displayName(l, lang))}</strong> <span class="muted small" dir="ltr">${Card.refLabel(l.ref)}</span></a>
-      <span class="muted small">${l.follow_up_status === "open" ? `⏰ ${V.when(l.next_follow_up_at, lang)}` : L(lang, "مفيش خطوة جاية", "No next step")}${manager ? ` · ${l.assignee_name || L(lang, "مش متسلم", "Unassigned")}` : ""}</span>
+      <span class="muted small">${l.follow_up_status === "open" ? `⏰ ${V.when(l.next_follow_up_at, lang)}` : L(lang, "مفيش خطوة جاية", "No next step")}</span>
+      ${assignee(l, lang)}
       <details class="bmove-wrap"><summary>${L(lang, "المرحلة", "Stage")}</summary>
       <form method="post" action="${V.leadPath(l, "/stage")}" class="bmove" hx-post="${V.leadPath(l, "/stage")}" hx-target="#board" hx-select="#board" hx-swap="outerHTML transition:true"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="version" value="${l.version}"><input type="hidden" name="back" value="board">
         <select name="stage" aria-label="${L(lang, `انقل ${Card.refLabel(l.ref)} لمرحلة`, `Move ${Card.refLabel(l.ref)} to stage`)}">${open.concat("won").map((s) => html`<option value="${s}"${s === l.stage ? html` selected` : ""}>${Stages.stageLabel(s, lang)}</option>`)}</select><button type="submit" class="secondary small">${L(lang, "انقل", "Move")}</button></form></details>
@@ -352,9 +354,10 @@ ${rows.length
     const builtInSources = new Set(Stages.SOURCES.map(([enName]) => enName));
     const extraSources = allSources.filter((s) => !builtInSources.has(s));
     const creators = await Leads.creatorsFor(pool, broker.agency_id);
+    const table = req.query.view === "table";
     const qs = (over) => {
       const p = new URLSearchParams();
-      const all = { tab, q: f.q, kind: req.query.kind || "", source: f.source || "", createdBy: f.createdBy || "", broker: manager ? req.query.broker || "" : "", mine: f.mine ? "1" : "", team: f.teamLeadId || "", queue: f.queue || "", fu: f.followKind || "", anyKind: f.anyKind ? "1" : "", ...over };
+      const all = { tab, q: f.q, kind: req.query.kind || "", source: f.source || "", createdBy: f.createdBy || "", broker: manager ? req.query.broker || "" : "", mine: f.mine ? "1" : "", team: f.teamLeadId || "", queue: f.queue || "", fu: f.followKind || "", view: table ? "table" : "", anyKind: f.anyKind ? "1" : "", ...over };
       for (const [k, v] of Object.entries(all)) if (v !== "" && v !== null && v !== undefined && !(k === "tab" && v === "all")) p.set(k, v);
       const s = p.toString();
       return `/app/leads${s ? `?${s}` : ""}`;
@@ -376,7 +379,7 @@ ${counters ? html`<nav class="special-cards" data-counters aria-label="${L(lang,
 ${mayNudge(broker) && tab === "overdue" && rows.length > 1 ? html`<form method="post" action="/app/leads/nudge-overdue" data-confirm="${L(lang, "هيتبعت تنبيه لكل بروكر عنده متابعات متأخرة.", "Each broker with overdue follow-ups gets one nudge.")}"><button type="submit" class="secondary" data-nudge-all>🔔 ${L(lang, "نبّه الكل", "Nudge all")}</button></form>` : ""}
 ${unassigned > 1 ? html`<form method="post" action="/app/leads/distribute-unassigned" data-confirm="${L(lang, `هيتوزعوا ${Math.min(unassigned, Leads.DISTRIBUTE_BATCH)} ليد على البروكرز بالتساوي، وكل بروكر هيوصله إشعار واحد.`, `${Math.min(unassigned, Leads.DISTRIBUTE_BATCH)} leads will be spread evenly across brokers. Each broker gets one notification.`)}"><button type="submit" class="secondary" data-distribute>⚖️ ${L(lang, `وزّع بالتساوي (${unassigned} من غير بروكر)`, `Distribute evenly (${unassigned} unassigned)`)}</button></form>` : ""}
 ${tab === "portal" ? "" : html`<form method="get" action="/app/leads" class="stack">
-  <input type="hidden" name="tab" value="${tab}">
+  <input type="hidden" name="tab" value="${tab}">${table ? html`<input type="hidden" name="view" value="table">` : ""}
   <div class="searchbox">${icon("search", 20)}<input id="lead-q" hx-preserve="true" hx-get="/app/leads" hx-include="closest form" hx-select="main" hx-target="main" hx-swap="outerHTML" hx-trigger="input changed delay:300ms" hx-push-url="true" name="q" value="${f.q}" aria-label="${L(lang, "بحث في الليدز", "Search leads")}" placeholder="${L(lang, "اسم، رقم أو L-0042", "Name, phone or L-0042")}"><button type="submit" class="sr-only">${L(lang, "بحث", "Search")}</button></div>
   <details class="card sheet"${req.query.kind || f.source || f.createdBy || f.mine || (manager && req.query.broker) ? html` open` : ""}><summary>${L(lang, "الفلاتر", "Filters")}${[req.query.kind, f.source, f.createdBy, manager ? req.query.broker : ""].filter(Boolean).length ? html` <span class="chip">${[req.query.kind, f.source, f.createdBy, manager ? req.query.broker : ""].filter(Boolean).length}</span>` : ""}</summary>
   <div class="grid two">
@@ -400,7 +403,10 @@ ${pipe && pipe.overdue.length
     )}</ul></details>`
   : ""}
 ${tab === "portal" ? portalHtml : rows.length
-  ? html`<ol class="results">${rows.map((r) => V.leadRow(r, lang, { manager, backTo: qs({ page: n || "" }), canNudge: mayNudge(broker), selectable: bulk && canReassignLead(broker, r, broker.id, broker.id, true) }))}</ol>
+  ? html`<nav class="ui-seg" aria-label="${L(lang, "طريقة العرض", "View")}"><a href="${qs({ view: "", page: "" })}"${table ? "" : html` aria-current="page"`}>${L(lang, "كروت", "Cards")}</a><a href="${qs({ view: "table", page: "" })}"${table ? html` aria-current="page"` : ""}>${L(lang, "جدول", "Table")}</a></nav>
+${table
+  ? html`<div class="ui-table-wrap ui-tall ui-mt"><table class="ui-table" data-leads-table><thead><tr><th scope="col">${L(lang, "الاسم", "Name")}</th><th scope="col">${L(lang, "المرحلة", "Stage")}</th><th scope="col">${L(lang, "الخطوة الجاية", "Next step")}</th><th scope="col">${L(lang, "المسؤول", "Assignee")}</th><th scope="col"><span class="sr-only">${L(lang, "إجراءات", "Actions")}</span></th></tr></thead><tbody>${rows.map((r) => V.leadTableRow(r, lang, { backTo: qs({ page: n || "" }), canNudge: mayNudge(broker), selectable: bulk && canReassignLead(broker, r, broker.id, broker.id, true) }))}</tbody></table></div>`
+  : html`<ol class="results">${rows.map((r) => V.leadRow(r, lang, { manager, backTo: qs({ page: n || "" }), canNudge: mayNudge(broker), selectable: bulk && canReassignLead(broker, r, broker.id, broker.id, true) }))}</ol>`}
 ${bulk ? html`<form method="post" action="/app/leads/bulk-assign" id="lead-bulk" class="bulkbar lead-bulk"><label>${L(lang, "تسليم الليدز المختارين", "Assign selected leads")} <select name="broker" required><option value="" disabled selected>${L(lang, "اختار بروكر", "Choose a broker")}</option>${targets.map((person) => html`<option value="${person.id}">${V.brokerLabel(person, lang)}</option>`)}</select></label><button type="submit" class="secondary">${L(lang, "سلّم", "Assign")}</button></form>` : ""}
 <p class="row between">${n > 0 ? html`<a class="btn secondary" href="${qs({ page: n - 1 })}">${L(lang, "→ السابق", "← Previous")}</a>` : html`<span></span>`} ${more ? html`<a class="btn secondary" href="${qs({ page: n + 1 })}">${L(lang, "التالي ←", "Next →")}</a>` : ""}</p>`
   : emptyState({ lang, text: f.q || tab !== "all"
@@ -586,10 +592,10 @@ ${manager ? html`<p class="muted" data-merge-hint>🔗 ${L(lang, "نفس الل�
   <form method="post" action="${path}/draft" class="row">${hidden}<button type="submit" class="secondary" data-ai="follow_up">${icon("chat", 20)} ${L(lang, "اكتبلي رسالة متابعة", "Draft a follow-up message")}</button>${tip(templatesFor(clientLangOf(lead, lang)).draft, lang)}</form>
   <a class="btn secondary" href="/app/deals/new?lead=${Card.refLabel(lead.ref)}">${icon("deal", 20)} ${L(lang, "سجل صفقة", "Record deal")}</a></div>
 ${draft
-  ? html`<section class="card notice ok" id="draft" data-follow-up-draft>
-  <h2>✍️ ${L(lang, "رسالة المتابعة (راجعها قبل ما تبعت)", "Follow-up message (check it before sending)")}</h2>
-  <p class="pre" data-draft-text>${draft.text}</p>
-  ${draft.wa ? html`<p><a class="btn" href="${draft.wa}" target="_blank" rel="noopener noreferrer" data-draft-send>📤 ${L(lang, "ابعتها على واتساب", "Send on WhatsApp")}</a></p>` : html`<p class="muted">${L(lang, "الرقم ده أرضي؛ انسخ الرسالة وابعتها بنفسك.", "This number is a landline; copy the message and send it yourself.")}</p>`}
+  ? html`<section class="card notice ok" id="draft" data-follow-up-draft data-copy-scope>
+  <h2>${draft.heading || html`✍️ ${L(lang, "رسالة المتابعة (راجعها قبل ما تبعت)", "Follow-up message (check it before sending)")}`}</h2>
+  <p class="pre" data-draft-text data-copy-src>${draft.text}</p>
+  <p class="row">${draft.wa ? html`<a class="btn" href="${draft.wa}" target="_blank" rel="noopener noreferrer" data-draft-send>📤 ${L(lang, "ابعتها على واتساب", "Send on WhatsApp")}</a>` : html`<span class="muted">${L(lang, "الرقم ده أرضي؛ انسخ الرسالة وابعتها بنفسك.", "This number is a landline; copy the message and send it yourself.")}</span>`} <button type="button" class="secondary small" data-copy="self" data-copy-fail="${L(lang, "مقدرتش أنسخ. حدد الكلام وانسخه بإيدك.", "Couldn't copy. Select the text and copy it yourself.")}">📋 ${L(lang, "انسخ الرسالة", "Copy message")}</button></p>
   <p class="muted">${L(lang, "اتكتبت من بيانات الليد بس. عشان تبقى بأسلوبك، حط مثال من رسايلك في الإعدادات.", "Written from this client's record only. To make it sound like you, add a sample of your messages in Settings.")}</p>
 </section>`
   : ""}
@@ -777,6 +783,8 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       if (!lead) return;
       const version = req.body.version === undefined || req.body.version === "" ? null : Number(req.body.version);
       const r = await run(req, lead, version);
+      // The page again (200), not a redirect: the message holds client info and a one-time token, so it never goes in a URL.
+      if (r.ok && r.draft) return leadPage(req, res, r.lead || lead, { draft: r.draft, notice: L(lang, "✅ المعاينة اتحفظت.", "✅ Showing saved.") });
       if (r.ok && r.redirect) return res.redirect(303, r.redirect);
       // From the lead board: back to the board, on the column the lead moved to.
       if ((r.ok || r.unchanged) && req.body.back === "board") return res.redirect(303, `/app/leads/board?moved=${Card.refLabel((r.lead || lead).ref)}${r.eventId ? `&undo=${r.eventId}` : ""}#col-${req.body.stage || ""}`);
@@ -851,8 +859,9 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       if (code && !listing) return { error: "unit_not_found" };
       const msgLang = req.body.msg_lang === "en" ? "en" : req.body.msg_lang === "ar" ? "ar" : langOf(req);
       const r = await Viewings.schedule(pool, actor(req), lead.id, { at: Stages.fromCairoLocal(req.body.at), listing, place: req.body.place, version, lang: msgLang });
-      // WhatsApp opens on the client's chat with the message and the confirm link ready.
-      return r.ok ? { ...r, redirect: r.wa || `${V.leadPath(r.lead || lead)}?done=viewing#viewing` } : r;
+      // Show the message with Copy and "Send on WhatsApp" (a replay has no message: back to the lead).
+      if (!r.ok) return r;
+      return r.message ? { ...r, draft: { text: r.message, wa: r.wa, heading: L(langOf(req),"رسالة المعاينة للعميل (راجعها قبل ما تبعت)", "Showing message for the client (check it before sending)") } } : { ...r, redirect: `${V.leadPath(r.lead || lead)}?done=viewing#viewing` };
     },
     "viewing"
   );

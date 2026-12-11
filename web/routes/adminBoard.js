@@ -7,6 +7,8 @@ const AdminBoard = require("../../services/adminBoard");
 const Dash = require("../../services/dashboards");
 const { html } = require("../html");
 const Charts = require("../views/charts");
+const UI = require("../views/ui");
+const Bar = require("../views/ownerBar");
 
 const TAB_LABELS = {
   overview: ["نظرة عامة", "Overview"],
@@ -20,8 +22,8 @@ const TAB_LABELS = {
   content: ["المحتوى", "Content"]
 };
 // The five views across the top; each opens on its first tab and lists the others as a second row.
-const VIEW_LABELS = { today: ["النهاردة", "Today"], agencies: ["الشركات", "Agencies"], money: ["الفلوس", "Money"], health: ["الصحة", "Health"], content: ["المحتوى", "Content"] };
-const viewOf = (tab) => Object.keys(AdminBoard.VIEWS).find((v) => AdminBoard.VIEWS[v].includes(tab)) || "today";
+// Where each stored tab now lives in the owner's flat bar: [owner tab, sub-tab in Money/Health or ""].
+const HOME = { overview: ["overview", ""], operations: ["overview", ""], agencies: ["agencies", ""], money: ["money", "costs"], ai: ["money", "ai"], health: ["health", "daily"], performance: ["health", "performance"], search: ["health", "search"], content: ["admin", ""] };
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const num = (n) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -29,9 +31,9 @@ const when = (iso) => (iso ? `${new Date(iso).toLocaleString("en-GB", { timeZone
 const notFound = (req, res, page) =>
   page(req, res, { title: L(langOf(req), "غير موجود", "Not found"), body: html`<div class="card"><h1>🔍 ${L(langOf(req), "الصفحة غير موجودة", "Page not found")}</h1><p><a class="btn secondary small" href="/app/">${L(langOf(req), "الرئيسية", "Home")}</a></p></div>` }, 404);
 
-const kv = (pairs, lang) => html`<table class="kv"><tbody>${pairs.map(([k, v]) => html`<tr><th>${k}</th><td>${num(v)}</td></tr>`)}</tbody></table>`;
+const kv = (pairs) => UI.kv(pairs.map(([k, v]) => [k, typeof v === "string" ? v : num(v)]));
 const table = (heads, rows, lang) => (rows.length
-  ? html`<div class="table-wrap"><table><thead><tr>${heads.map((h) => html`<th>${h}</th>`)}</tr></thead><tbody>${rows.map((r) => html`<tr>${r.map((c) => html`<td>${c}</td>`)}</tr>`)}</tbody></table></div>`
+  ? UI.table({ head: heads, body: rows.map((r) => html`<tr>${r.map((c, i) => (i === 0 ? html`<td class="primary">${c}</td>` : html`<td data-label="${heads[i]}">${c}</td>`))}</tr>`) })
   : html`<p class="muted">${L(lang, "مفيش بيانات في الفترة دي.", "No data in this period.")}</p>`);
 
 function trialFunnel(trials, lang) {
@@ -69,7 +71,7 @@ ${Charts.bars(data.series, "leads", { title: L(lang, "ليدز جديدة", "New
 ${Charts.bars(data.series, "ai_calls", { title: L(lang, "مكالمات الذكاء", "AI calls"), lang })}
 ${Charts.bars(data.series, "errors", { title: L(lang, "أخطاء", "Errors"), lang })}</div>
 <h3>${L(lang, "الأخطاء حسب المصدر", "Errors by source")}</h3>
-${table([L(lang, "المصدر", "Source"), L(lang, "مرات", "Times"), ""], data.errorsBySource.map((x) => [x.source, num(x.n), html`<a class="secondary button small" href="/app/failures">${L(lang, "افتح", "Open")}</a>`]), lang)}
+${table([L(lang, "المصدر", "Source"), L(lang, "مرات", "Times"), ""], data.errorsBySource.map((x) => [x.source, num(x.n), html`<a href="/app/failures">${L(lang, "افتح", "Open")}</a>`]), lang)}
 <h3>${L(lang, "تحميل واتساب", "WhatsApp import")}</h3>
 ${kv([[L(lang, "بوستات اتقرت", "Posts read"), i.posts], [L(lang, "القارئ العادي كفى %", "Parser alone was enough %"), pc(i.parserCompletePct)], [L(lang, "اتستخدم الذكاء %", "AI used %"), pc(i.aiUsedPct)], [L(lang, "فشل الذكاء %", "AI failed %"), pc(i.aiErrorPct)], [L(lang, "اتفاق الذكاء والقارئ %", "AI and parser agree %"), pc(i.agreePct)], [L(lang, "صفوف اتعدلت في المراجعة %", "Rows edited in review %"), pc(i.editedPct)], [L(lang, "مرات الحفظ", "Saves"), i.applies], [L(lang, "صفوف محفوظة", "Rows saved"), i.rows]], lang)}
 <h3>${L(lang, "خانات اختلفوا فيها", "Cells they differ on")}</h3>
@@ -84,7 +86,7 @@ ${table([L(lang, "الخطوة", "Step"), L(lang, "الكود", "Code"), L(lang,
 ${table([L(lang, "الحدث", "Event"), L(lang, "مرات", "Times"), L(lang, "نجح %", "OK %")], i.app.map((e) => [e.event, num(e.n), pc(e.okPct)]), lang)}`;
   }
   if (tab === "content") {
-    const row = (label, n, href, cta) => [label, num(n), n ? html`<a class="secondary button small" href="${href}">${cta}</a>` : ""];
+    const row = (label, n, href, cta) => [label, num(n), n ? html`<a href="${href}">${cta}</a>` : ""];
     return table([L(lang, "البند", "Item"), L(lang, "العدد", "Count"), ""], [
       row(L(lang, "أماكن مستنية موافقة", "Places waiting for approval"), data.placesWaiting, "/app/owner/queue", L(lang, "راجع", "Review")),
       row(L(lang, "بلاغات بحث مفتوحة", "Open search reports"), data.openReports, "/app/owner/searches", L(lang, "راجع", "Review")),
@@ -110,7 +112,7 @@ ${table([L(lang, "المميزة", "Feature"), L(lang, "بروكرز", "Brokers"
   }
   if (tab === "money") {
     return html`${kv([[L(lang, "المدفوع (ج.م)", "Paid in (EGP)"), data.paidInEgp], [L(lang, "تكلفة الذكاء (ج.م)", "AI cost (EGP)"), data.aiEgp], [L(lang, "تكاليف ثابتة (ج.م)", "Fixed costs (EGP)"), data.fixedEgp], [L(lang, "الصافي (ج.م)", "Net (EGP)"), data.netEgp], [L(lang, "مدفوعات مستنية", "Payments waiting"), data.pendingPayments]], lang)}
-<p class="muted small">${data.note}</p>`;
+<p class="muted small">${L(lang, "تكلفة الذكاء تقديرية بسعر الدولار المحدد في الإعدادات (ADMIN_USD_EGP). التكاليف الثابتة هي اللي بتضيفها في تبويب التكاليف.", "AI cost is an estimate at ADMIN_USD_EGP; fixed costs are the ones you add in the Costs tab.")}</p>`;
   }
   if (tab === "ai") {
     const list = data.agencies.filter((a) => !agency || a.id === agency);
@@ -122,7 +124,11 @@ ${table([L(lang, "الشركة", "Agency"), L(lang, "الباقة", "Plan"), L(l
 ${table([L(lang, "الإجراء", "Action"), L(lang, "مكالمات", "Calls"), L(lang, "ج.م", "EGP"), L(lang, "نسبة %", "Share %"), L(lang, "نسبة التوكنز من الكاش", "Cached input %")], data.actions.map((x) => [x.action, num(x.calls), num(x.egp), `${x.sharePct}%`, x.cachedPct == null ? "—" : `${x.cachedPct}%`]), lang)}`;
   }
   if (tab === "performance") {
-    return html`<h3>${L(lang, "متوسط الوقت لكل مرحلة (ms)", "Average time per stage (ms)")}</h3>
+    return html`<h3>${L(lang, "الصفحات والطلبات (ms)", "Web routes (ms)")}</h3>
+${table([L(lang, "المسار", "Route"), L(lang, "طلبات", "Requests"), L(lang, "أخطاء", "Errors"), "avg ms", "p95 ms", "max ms"], (data.routes || []).map((x) => [x.name, num(x.runs), num(x.errors), num(x.avgMs), x.p95Ms == null ? "—" : num(x.p95Ms), num(x.maxMs)]), lang)}
+<h3>${L(lang, "المهام المجدولة (ms)", "Scheduled jobs (ms)")}</h3>
+${table([L(lang, "المهمة", "Job"), L(lang, "تشغيلات", "Runs"), L(lang, "أخطاء", "Errors"), "avg ms", "p95 ms", "max ms"], (data.jobs || []).map((x) => [x.name, num(x.runs), num(x.errors), num(x.avgMs), x.p95Ms == null ? "—" : num(x.p95Ms), num(x.maxMs)]), lang)}
+<h3>${L(lang, "متوسط الوقت لكل مرحلة (ms)", "Average time per stage (ms)")}</h3>
 ${kv(Object.entries(data.avgMs || {}).map(([k, v]) => [k, v]), lang)}
 <h3>${L(lang, "وقت تجهيز الصور والفلايرات (p95 ms)", "Image and flyer stages (p95 ms)")}</h3>
 ${kv(Object.entries(data.mediaP95Ms || {}).map(([k, v]) => [k, v]), lang)}
@@ -142,13 +148,25 @@ ${table([L(lang, "المكتوب", "Typed"), L(lang, "اتقرى على إنه",
   }
   if (tab === "agencies") {
     return table([L(lang, "الشركة", "Agency"), L(lang, "الباقة", "Plan"), L(lang, "بروكرز", "Brokers"), L(lang, "نشطين", "Active"), L(lang, "وحدات", "Units"), L(lang, "ليدز", "Leads"), L(lang, "ذكاء (ج.م)", "AI (EGP)"), L(lang, "آخر نشاط", "Last active"), ""],
-      data.filter((a) => !agency || a.id === agency).map((a) => [a.name, a.plan, num(a.brokers), num(a.activeBrokers), num(a.units), num(a.leads), num(a.aiEgp), when(a.lastActive), html`<a class="secondary button small" href="${link("ai", days, a.id)}">${L(lang, "استخدام الذكاء", "AI use")}</a>`]), lang);
+      data.filter((a) => !agency || a.id === agency).map((a) => [a.name, a.plan, num(a.brokers), num(a.activeBrokers), num(a.units), num(a.leads), num(a.aiEgp), when(a.lastActive), html`<a href="${link("ai", days, a.id)}">${L(lang, "استخدام الذكاء", "AI use")}</a>`]), lang);
   }
   return kv([[L(lang, "أخطاء مفتوحة", "Open errors"), data.openErrors], [L(lang, "بلاغات مفتوحة", "Open reports"), data.openReports], [L(lang, "مدفوعات مستنية", "Payments waiting"), data.pendingPayments], [L(lang, "طلبات رصيد مستنية", "Credit requests waiting"), data.pendingCreditRequests], [L(lang, "تسجيلات مستنية", "Sign-ups waiting"), data.pendingSignups]], lang);
 }
 
 const PATH = "/app/owner/board";
-const link = (tab, days, agency) => `${PATH}?tab=${tab}&days=${days}${agency ? `&agency=${agency}` : ""}`;
+const link = Bar.boardLink;
+const PERIOD_LABEL = (lang) => ({ 1: L(lang, "آخر ٢٤ ساعة", "Last 24 hours"), 7: L(lang, "٧ أيام", "7 days"), 30: L(lang, "٣٠ يوم", "30 days") });
+
+/** Last-updated line plus the small refresh button (posts to /owner/board/refresh). */
+const refreshForm = (lang, csrf, tab, days, stored) => html`<form method="post" action="/app/owner/board/refresh" class="ui-refresh"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="tab" value="${tab}"><input type="hidden" name="days" value="${days}">${UI.ghostButton(L(lang, "حدّث", "Refresh"))}<span class="ui-muted">${L(lang, "آخر تحديث", "Last updated")}: <time>${stored ? when(stored.computedAt) : L(lang, "أبدًا", "never")}</time></span></form>`;
+
+/** A stored board tab as a card inside the owner page (Overview, Agencies, Admin); numbers come from the same stored results. */
+async function embed(pool, lang, { tab, ownerTab, days = 7, csrf }) {
+  days = AdminBoard.PERIODS.includes(Number(days)) ? Number(days) : 7;
+  const stored = await AdminBoard.readTab(pool, tab, days);
+  const chips = UI.periods(L(lang, "الفترة", "Period"), AdminBoard.PERIODS.map((d) => [`/app/owner?tab=${ownerTab}&days=${d}`, PERIOD_LABEL(lang)[d], d === days, { period: d }]));
+  return html`<section class="card" data-board="${tab}"><h2>${L(lang, TAB_LABELS[tab][0], TAB_LABELS[tab][1])}</h2>${chips}${refreshForm(lang, csrf, tab, days, stored)}${stored ? tabBody(tab, stored.data, lang, { days }) : html`<p class="muted">${L(lang, "الرقم لسه متحسبش. دوس تحديث.", "Not computed yet. Press refresh.")}</p>`}</section>`;
+}
 
 function register(web, { pool, page }) {
   const ownerOnly = (handler) => async (req, res) => {
@@ -167,37 +185,29 @@ function register(web, { pool, page }) {
     const agencies = stored && tab === "ai" ? stored.data.agencies : [];
     const csrf = req.session.csrf;
     const money = tab === "money" ? await AdminBoard.listFixedCosts(pool) : [];
-    const view = viewOf(tab);
-    const nav = Object.keys(AdminBoard.VIEWS).map((v) => html`<a href="${link(AdminBoard.VIEWS[v][0], days, agency)}"${v === view ? html` aria-current="page"` : ""} data-view="${v}">${L(lang, VIEW_LABELS[v][0], VIEW_LABELS[v][1])}</a>`);
-    const subnav = AdminBoard.VIEWS[view].length > 1 ? AdminBoard.VIEWS[view].map((t) => html`<a href="${link(t, days, agency)}"${t === tab ? html` aria-current="page"` : ""}>${L(lang, TAB_LABELS[t][0], TAB_LABELS[t][1])}</a>`) : null;
-    const PERIOD_LABEL = { 1: [L(lang, "إمبارح", "Yesterday"), 1], 7: [L(lang, "٧ أيام", "7 days"), 7], 30: [L(lang, "الشهر", "Month"), 30] };
-    const periods = AdminBoard.PERIODS.map((d) => html`<a href="${link(tab, d, agency)}"${d === days ? html` aria-current="page"` : ""} data-period="${d}">${PERIOD_LABEL[d][0]}</a>`);
+    const [ownerTab, sub] = HOME[tab];
+    const bar = Bar.ownerBar(lang, ownerTab);
+    const subnav = Bar.SUBS[ownerTab] ? Bar.subRow(lang, ownerTab, sub, days, agency) : "";
+    const periods = UI.periods(L(lang, "الفترة", "Period"), AdminBoard.PERIODS.map((d) => [link(tab, d, agency), PERIOD_LABEL(lang)[d], d === days, { period: d }]));
     const body = stored ? tabBody(tab, stored.data, lang, { agency, days }) : html`<p class="muted">${L(lang, "الرقم لسه متحسبش. دوس تحديث.", "Not computed yet. Press refresh.")}</p>`;
     const fixed = tab === "money" ? html`<section class="card" id="fixed-costs">
   <h3>${L(lang, "تكاليف ثابتة", "Fixed costs")}</h3>
-  <form method="post" action="/app/owner/board/fixed-costs" class="row" data-fixed-cost>
-    <input type="hidden" name="_csrf" value="${csrf}">
-    <input type="month" name="month" required aria-label="${L(lang, "الشهر", "Month")}">
-    <input name="label" required maxlength="120" placeholder="${L(lang, "مثال: Render", "e.g. Render")}" aria-label="${L(lang, "البند", "Label")}">
-    <input name="amount" type="number" min="0" step="any" required placeholder="${L(lang, "ج.م", "EGP")}" aria-label="${L(lang, "المبلغ", "Amount")}">
-    <button type="submit">${L(lang, "ضيف", "Add")}</button>
-  </form>
-  ${table([L(lang, "الشهر", "Month"), L(lang, "البند", "Label"), L(lang, "ج.م", "EGP"), ""], money.map((c) => [c.month, c.label, num(c.amount), html`<form method="post" action="/app/owner/board/fixed-costs/${c.id}/delete" data-confirm="${L(lang, "تمسح البند ده؟", "Delete this cost?")}"><input type="hidden" name="_csrf" value="${csrf}"><button type="submit" class="secondary">${L(lang, "امسح", "Delete")}</button></form>`]), lang)}
+  ${UI.filterBar({ action: "/app/owner/board/fixed-costs", method: "post", hidden: { _csrf: csrf, days }, data: { "fixed-cost": "" }, submit: L(lang, "ضيف", "Add"), fields: [
+    UI.field(L(lang, "الشهر", "Month"), html`<input type="month" name="month" required>`),
+    UI.field(L(lang, "البند", "Label"), html`<input name="label" required maxlength="120" placeholder="${L(lang, "مثال: Render", "e.g. Render")}">`),
+    UI.field(L(lang, "المبلغ (ج.م)", "Amount (EGP)"), html`<input name="amount" type="number" min="0" step="any" required>`)
+  ] })}
+  ${table([L(lang, "الشهر", "Month"), L(lang, "البند", "Label"), L(lang, "ج.م", "EGP"), ""], money.map((c) => [c.month, c.label, num(c.amount), html`<form method="post" action="/app/owner/board/fixed-costs/${c.id}/delete" data-confirm="${L(lang, "تمسح البند ده؟", "Delete this cost?")}"><input type="hidden" name="_csrf" value="${csrf}"><button type="submit" class="ui-ghost">${L(lang, "امسح", "Delete")}</button></form>`]), lang)}
 </section>` : "";
-    const agencyPick = ["ai", "agencies"].includes(tab) ? html`<form method="get" action="${PATH}" class="row"><input type="hidden" name="tab" value="${tab}"><input type="hidden" name="days" value="${days}">
-  <select name="agency" data-autosubmit aria-label="${L(lang, "الشركة", "Agency")}"><option value="">${L(lang, "كل الشركات", "All agencies")}</option>${agencies.map((a) => html`<option value="${a.id}"${a.id === agency ? html` selected` : ""}>${a.name}</option>`)}</select></form>` : "";
-    const refresh = html`<form method="post" action="/app/owner/board/refresh" class="row"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="tab" value="${tab}"><input type="hidden" name="days" value="${days}">
-  <button type="submit" class="secondary">🔄 ${L(lang, "حدّث التبويب دي", "Refresh this tab")}</button>
-  <span class="muted small">${L(lang, "آخر تحديث", "Last updated")}: <time>${stored ? when(stored.computedAt) : L(lang, "أبدًا", "never")}</time></span></form>`;
+    const agencyPick = ["ai", "agencies"].includes(tab) ? UI.filterBar({ action: PATH, hidden: { tab, days }, submit: L(lang, "اعرض", "Show"), fields: [UI.field(L(lang, "الشركة", "Agency"), html`<select name="agency" data-autosubmit><option value="">${L(lang, "كل الشركات", "All agencies")}</option>${agencies.map((a) => html`<option value="${a.id}"${a.id === agency ? html` selected` : ""}>${a.name}</option>`)}</select>`)] }) : "";
+    const refresh = refreshForm(lang, csrf, tab, days, stored);
     return page(req, res, {
       title: L(lang, "لوحة المالك", "Owner board"), nav: "owner",
-      body: html`<p><a class="btn secondary small" href="/app/owner">${L(lang, "→", "←")} ${L(lang, "متابعة التطبيق", "App tracking")}</a></p>
+      body: html`${bar}<h1 class="sr-only">${L(lang, "لوحة المالك", "Owner board")}</h1>${subnav}
 ${notice || ""}
-<nav class="seg" aria-label="${L(lang, "التبويبات", "Tabs")}">${nav}</nav>
-${subnav ? html`<nav class="seg" aria-label="${L(lang, "الأقسام", "Sections")}" data-subnav>${subnav}</nav>` : ""}
-<nav class="seg" aria-label="${L(lang, "الفترة", "Period")}">${periods}</nav>
+${periods}
 <section class="card" data-board="${tab}">
-  <div class="row">${agencyPick}${refresh}</div>
+  ${agencyPick}${refresh}
   ${body}
   ${fixed}
 </section>`
@@ -233,4 +243,4 @@ ${subnav ? html`<nav class="seg" aria-label="${L(lang, "الأقسام", "Sectio
   }));
 }
 
-module.exports = { register };
+module.exports = { register, embed, daysOf: (v) => (AdminBoard.PERIODS.includes(Number(v)) ? Number(v) : 7) };

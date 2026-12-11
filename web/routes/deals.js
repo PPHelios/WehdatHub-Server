@@ -19,10 +19,29 @@ const { isAgencyOwner, isManager, canEditDeal } = require("../../lib/authz");
 const { html } = require("../html");
 const { emptyState } = require("../views/empty");
 const Vis = require("../../lib/visibility");
+const Ui = require("../views/ui");
 
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const money = (n, lang) => Commission.money(n, lang);
+const dash = html`<span class="ui-muted">—</span>`;
+const cell = (n, lang) => (n === null || n === undefined ? dash : money(n, lang));
+const TONE = { pending: "warn", signed: "info", paid: "ok", cancelled: "bad" };
+const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+
+/** Columns for a real series [{label, value}]; the last one is the accent. SVG only, animated by ui.js like Home. */
+function columns(rows, { title, ltr = true }) {
+  const W = 300, H = 110, top = 16, base = 90, slot = W / rows.length, bw = Math.min(28, slot * 0.6);
+  const max = Math.max(1, ...rows.map((r) => r.value));
+  return html`<figure class="ui-chart" data-chart="deals-columns"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}: ${rows.map((r) => `${r.label} ${r.text}`).join(", ")}"${ltr ? html` dir="ltr"` : ""}>
+    <line class="grid" x1="0" x2="${W}" y1="${base}" y2="${base}"></line>
+    ${rows.map((r, i) => {
+      const h = r.value > 0 ? Math.max(3, Math.round((r.value / max) * (base - top))) : 0, x = Math.round(slot * i + (slot - bw) / 2), cx = Math.round(slot * i + slot / 2);
+      return html`<g><rect class="bar${i === rows.length - 1 ? " last" : ""}" data-i="${i}" x="${x}" y="${base - h}" width="${Math.round(bw)}" height="${h}" rx="4"><title>${r.label}: ${r.text}</title></rect>
+        <text class="axis" x="${cx}" y="${base - h - 4}" text-anchor="middle">${compact.format(r.value)}</text><text class="axis" x="${cx}" y="${H - 6}" text-anchor="middle">${r.label}</text></g>`;
+    })}</svg></figure>`;
+}
+
 const when = (d) => new Date(d).toISOString().slice(0, 10);
 
 function dealMoneySection({ lang, endpoint, hidden, data, writable, manager }) {
@@ -138,10 +157,12 @@ async function colleagues(pool, broker) {
 
 function moneyOverview(lang, summary, goal, ownTarget, defaults, { drill = false } = {}) {
   const l = (ar, en) => L(lang, ar, en);
-  return html`<section class="card stack" id="money-overview">
-    <h2>${l("فلوس الشهر ده", "Money this month")}</h2>
-    ${goal.deals || goal.target_deals || Number(goal.commission) || goal.target_commission ? html`<p>${l("الصفقات المحسوبة", "Deals counted")} <b>${goal.deals}${goal.target_deals ? ` / ${goal.target_deals}` : ""}</b> ·
-       ${l("العمولة اللي اتجابت", "Commission brought")} <b dir="ltr">${goal.commission}${goal.target_commission ? ` / ${goal.target_commission}` : ""} EGP</b></p>` : ""}
+  const prog = (label, value, of, unit = "") => html`<div class="ui-prog"><span>${label}</span><b dir="ltr">${value}${unit}${of ? html` / ${of}${unit}` : ""}</b>${of ? html`<progress aria-label="${label}" max="${Number(of)}" value="${Math.min(Number(value) || 0, Number(of))}"></progress>` : ""}</div>`;
+  return html`<section class="ui-deals ui-card stack" id="money-overview">
+    <div class="ui-card-head"><h2>${l("فلوس الشهر ده", "Money this month")}</h2></div>
+    ${goal.deals || goal.target_deals || Number(goal.commission) || goal.target_commission ? html`<div class="ui-progs">
+      ${prog(l("الصفقات المحسوبة", "Deals counted"), goal.deals, goal.target_deals)}
+      ${prog(l("العمولة اللي اتجابت", "Commission brought"), goal.commission, goal.target_commission, " EGP")}</div>` : ""}
     ${ownTarget ? html`<details><summary>${l("هدفي الشخصي", "My personal target")}</summary>
       <form method="post" action="/app/deals/money-target" class="row">
         <label>${l("عدد الصفقات", "Deals a month")} <input name="deals" value="${ownTarget.target_deals ?? ""}" inputmode="numeric"></label>
@@ -158,16 +179,14 @@ function moneyOverview(lang, summary, goal, ownTarget, defaults, { drill = false
     ${[[summary.received, l("تحصيل الشركة", "Agency collections"), "received"],
        [summary.paid, summary.scope === "agency" ? l("مدفوعات الشركة", "Agency payouts") : l("اتدفع لك", "Paid to you"), "paid"],
        [summary.with_brokers, summary.scope === "agency" ? l("تحصيل الشهر لسه مع الوسطاء", "This month's collections still with brokers") : l("تحصيل الشهر لسه معاك", "This month's collections still with you")]]
-      .filter(([figure]) => figure?.original.length).map(([figure, label, metric]) => html`<div class="stack">
-        <h3>${label}</h3>${drill && metric ? html`<a class="btn secondary small" data-money-drill="${metric}" href="/app/deals/cash?metric=${metric}&from=${summary.from}&to=${summary.to}">${l("افتح القايمة بالتواريخ", "Open the dated list")} ›</a>` : ""}<p dir="ltr">${figure.original.join(" + ") || "0 EGP"}
+      .filter(([figure]) => figure?.original.length).map(([figure, label, metric]) => html`<div class="stack ui-money-fig">
+        <div class="ui-mini-head"><span>${label}</span>${drill && metric ? html`<a class="ui-btn quiet sm" data-money-drill="${metric}" href="/app/deals/cash?metric=${metric}&from=${summary.from}&to=${summary.to}">${l("افتح القايمة بالتواريخ", "Open the dated list")} ›</a>` : ""}</div>
+        <p dir="ltr" class="ui-money-total">${figure.original.join(" + ") || "0 EGP"}
           ${figure.egp.missing.length ? l("· تقدير الجنيه ناقص", "· EGP estimate incomplete")
             : figure.original.length && figure.original.join(" + ") !== figure.egp.display ? `≈ ${figure.egp.display}` : ""}</p>
         ${Object.keys(figure.amounts).map((currency) => {
           const weeks = figure.weekly.filter((row) => row.currency === currency);
-          const max = Math.max(1, ...weeks.map((row) => Number(row.amount)));
-          return html`<ol class="bars" aria-label="${label} · ${currency}">${weeks.map((row) => html`<li>
-            <span class="bar" data-h="${Math.round(Number(row.amount) * 10 / max)}"></span>
-            <span class="small" dir="ltr">${row.amount} ${currency}</span><span class="muted small">${l("أسبوع", "Week")} ${row.week + 1}</span></li>`)}</ol>`;
+          return weeks.length > 1 ? html`<div><span class="ui-muted small" dir="ltr">${currency} · ${l("أسبوع", "Week")}</span>${columns(weeks.map((row) => ({ label: String(row.week + 1), value: Number(row.amount), text: `${row.amount} ${currency}` })), { title: `${label} · ${currency}` })}</div>` : "";
         })}
       </div>`)}
   </section>`;
@@ -192,23 +211,22 @@ function register(web, { pool, page }) {
       nav: "deals",
       body: html`<h1>🤝 ${L(lang, "الصفقات", "Deals")}</h1>
 ${overview ? moneyOverview(lang, ...overview, { drill: isAgencyOwner(broker) }) : html`<a class="btn secondary" href="/app/deals?money=1#money-overview">${L(lang, "فلوس الشهر ده", "Money this month")}</a>`}
-<section class="card" id="totals"><h2>📊 ${manager ? L(lang, "إجمالي الشهور", "Monthly totals") : L(lang, "نصيبك كل شهر", "Your share per month")}</h2>
+<section class="ui-deals ui-card" id="totals"><div class="ui-card-head"><h2>📊 ${manager ? L(lang, "إجمالي الشهور", "Monthly totals") : L(lang, "نصيبك كل شهر", "Your share per month")}</h2></div>
 ${totals.length
-  ? html`<table class="table"><thead><tr><th>${L(lang, "الشهر", "Month")}</th><th>${L(lang, "صفقات", "Deals")}</th>${manager
-      ? html`<th>${L(lang, "حجم المبيعات", "Volume")}</th><th>${L(lang, "العمولة", "Commission")}</th><th>${L(lang, "خارجي", "External")}</th><th>${L(lang, "للشركة", "Agency")}</th>`
-      : html`<th>${L(lang, "نصيبك", "Your share")}</th>`}</tr></thead><tbody>${totals.map(
-      (t) => html`<tr><td>${t.month}</td><td>${t.deals}</td>${manager
-        ? html`<td>${money(t.volume, lang)}</td><td>${money(t.commission, lang)}</td><td>${money(t.external, lang)}</td><td>${money(t.agency, lang)}</td>`
-        : html`<td>${money(t.mine, lang)}</td>`}</tr>`
-    )}</tbody></table>`
+  ? html`<div class="ui-kpis ui-kpis-wrap">${Ui.kpi({ label: `${L(lang, "صفقات", "Deals")} · ${totals[0].month}`, value: totals[0].deals })}${manager
+      ? html`${Ui.kpi({ label: L(lang, "العمولة", "Commission"), value: money(totals[0].commission, lang) })}${Ui.kpi({ label: L(lang, "للشركة", "Agency"), value: money(totals[0].agency, lang) })}`
+      : Ui.kpi({ label: L(lang, "نصيبك", "Your share"), value: money(totals[0].mine, lang) })}</div>
+${totals.length > 1 ? columns([...totals].reverse().map((t) => ({ label: t.month.slice(2), value: manager ? t.commission : t.mine, text: money(manager ? t.commission : t.mine, lang) })), { title: manager ? L(lang, "العمولة كل شهر", "Commission per month") : L(lang, "نصيبك كل شهر", "Your share per month") }) : ""}
+${Ui.table({ head: [L(lang, "الشهر", "Month"), L(lang, "صفقات", "Deals"), ...(manager ? [L(lang, "حجم المبيعات", "Volume"), L(lang, "العمولة", "Commission"), L(lang, "خارجي", "External"), L(lang, "للشركة", "Agency")] : [L(lang, "نصيبك", "Your share")])],
+    body: totals.map((t) => html`<tr><td class="primary">${t.month}</td><td class="num" data-label="${L(lang, "صفقات", "Deals")}">${t.deals}</td>${manager
+      ? html`<td class="num" data-label="${L(lang, "حجم المبيعات", "Volume")}">${cell(t.volume, lang)}</td><td class="num" data-label="${L(lang, "العمولة", "Commission")}">${cell(t.commission, lang)}</td><td class="num" data-label="${L(lang, "خارجي", "External")}">${cell(t.external, lang)}</td><td class="num" data-label="${L(lang, "للشركة", "Agency")}">${cell(t.agency, lang)}</td>`
+      : html`<td class="num" data-label="${L(lang, "نصيبك", "Your share")}">${cell(t.mine, lang)}</td>`}</tr>`) })}`
   : emptyState({ lang, text: L(lang, "مفيش صفقات لسه.", "No deals yet.") })}
 </section>
 ${rows.length
-  ? html`<ul class="list">${rows.map(
-      (d) => html`<li class="card"><a href="/app/deals/${Deals.refLabel(d.ref)}"><strong>${Deals.refLabel(d.ref)}</strong></a> · ${d.unit_code || "—"} · ${d.client_name || (d.lead_ref ? Card.refLabel(d.lead_ref) : "—")}
-  <div class="muted">${when(d.closed_at)} · ${money(d.price, lang)} · ${Deals.statusLabel(d.status, lang)}${manager ? html` · ${d.closing_broker_name} · ${L(lang, "عمولة", "commission")} ${money(d.commission_total, lang)}` : ""}${d.my_share != null ? html` · ${L(lang, "نصيبك", "your share")} ${money(d.my_share, lang)}` : ""}</div></li>`
-    )}</ul>
-<p class="row">${n > 0 ? html`<a href="/app/deals?page=${n - 1}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} ${more ? html`<a href="/app/deals?page=${n + 1}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p>`
+  ? html`<section class="ui-deals ui-card">${Ui.table({ head: [L(lang, "الصفقة", "Deal"), L(lang, "التاريخ", "Closed"), L(lang, "الوحدة", "Unit"), L(lang, "العميل", "Client"), L(lang, "السعر", "Price"), L(lang, "الحالة", "Status"), ...(manager ? [L(lang, "اللي قفل", "Closed by"), L(lang, "عمولة", "Commission")] : []), L(lang, "نصيبك", "Your share")],
+    body: rows.map((d) => html`<tr><td class="primary"><a href="/app/deals/${Deals.refLabel(d.ref)}"><strong>${Deals.refLabel(d.ref)}</strong></a></td><td dir="ltr" data-label="${L(lang, "التاريخ", "Closed")}">${when(d.closed_at)}</td><td dir="ltr" data-label="${L(lang, "الوحدة", "Unit")}">${d.unit_code || dash}</td><td data-label="${L(lang, "العميل", "Client")}">${d.client_name || (d.lead_ref ? Card.refLabel(d.lead_ref) : dash)}</td><td class="num" data-label="${L(lang, "السعر", "Price")}">${cell(d.price, lang)}</td><td data-label="${L(lang, "الحالة", "Status")}"><span class="ui-dot ${TONE[d.status] || ""}">${Deals.statusLabel(d.status, lang)}</span></td>${manager ? html`<td data-label="${L(lang, "اللي قفل", "Closed by")}">${d.closing_broker_name || dash}</td><td class="num" data-label="${L(lang, "عمولة", "Commission")}">${cell(d.commission_total, lang)}</td>` : ""}<td class="num" data-label="${L(lang, "نصيبك", "Your share")}">${cell(d.my_share, lang)}</td></tr>`) })}
+<p class="ui-table-foot">${n > 0 ? html`<a href="/app/deals?page=${n - 1}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} ${more ? html`<a href="/app/deals?page=${n + 1}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p></section>`
   : ""}
 <p class="muted">${L(lang, "تسجل الصفقة من صفحة الليد (🤝 سجل صفقة) أو للبوت: صفقة L-0042 VIL-08 8.5 مليون عمولة 2%", "Record a deal from the lead's page (🤝 Record deal) or to the bot: deal L-0042 VIL-08 8.5M commission 2%")}</p>`
     });
@@ -233,8 +251,7 @@ ${rows.length
 ${out.items.length
   ? html`<ul class="list" data-cash-list>${out.items.map((row) => html`<li class="card"><strong dir="ltr">${row.amount} ${row.currency}</strong><div class="muted">${row.day} · <a href="/app/deals/${Deals.refLabel(row.ref)}">${Deals.refLabel(row.ref)}</a></div></li>`)}</ul>`
   : emptyState({ lang, text: L(lang, "مفيش حركات في الفترة دي.", "No entries in this period.") })}
-<p class="row">${offset > 0 ? html`<a class="btn secondary" href="${here(Math.max(0, offset - 30))}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} ${out.more ? html`<a class="btn secondary" href="${here(offset + 30)}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p>
-<a class="btn secondary" href="/app/deals?money=1#money-overview">${L(lang, "رجوع", "Back")}</a>`
+<p class="row">${offset > 0 ? html`<a class="btn secondary" href="${here(Math.max(0, offset - 30))}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} ${out.more ? html`<a class="btn secondary" href="${here(offset + 30)}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p>`
     });
   });
 

@@ -44,9 +44,9 @@ function register(web, { pool, page }) {
 ${sum.canAnswer ? "" : html`<p class="muted">${L(lang, "الرد على الطلبات للمديرين؛ صاحب الشركة بيرد لو مفيش مدير.", "Managers answer requests; the agency owner answers only when there is no manager.")}</p>`}</details>
 ${Period.tabs(PATH, params, p.key, lang)}
 <div class="grid" data-summary>
-${card("طلبات", "Asked", n.asked, Period.change(n.asked, b.asked))}
-${card("اتوافق", "Approved", n.approved, Period.change(n.approved, b.approved))}
-${card("اترفض", "Declined", n.declined, Period.change(n.declined, b.declined))}
+${card("طلبات", "Asked", n.asked, Period.change(n.asked, b.asked, lang))}
+${card("اتوافق", "Approved", n.approved, Period.change(n.approved, b.approved, lang))}
+${card("اترفض", "Declined", n.declined, Period.change(n.declined, b.declined, lang))}
 ${card("متوسط وقت الرد (ساعة)", "Average answer time (h)", n.hours ?? "—", "")}
 ${card("مستني دلوقتي", "Waiting now", sum.pending, sum.oldestHours != null ? L(lang, `الأقدم من ${sum.oldestHours} ساعة`, `oldest ${sum.oldestHours} h`) : "")}
 </div>

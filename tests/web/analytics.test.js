@@ -156,9 +156,21 @@ describe("the owner's tab and CSV", () => {
     expect(res.text).toContain("data-analytics-status");
     expect(res.text).toContain("data-last-run");
     expect(res.text).toContain("data-count=\"market_daily\"");
+    expect(res.text).toContain("Market figures published");
+    expect(res.text).toContain("Status changes recorded");
+    expect(res.text).toContain("Prices recorded");
+    expect(res.text).toContain("Not enough data yet"); // an empty table is never shown as 0 or as usage
     expect(res.text).toContain("data-agency-switch");
     expect(res.text).toContain("Not enough data"); // the villa/rent cell has 3 searches
     expect(res.text).toContain("data-hot"); // 12 of 25 searches found nothing
+  });
+
+  test("the tab labels are Arabic with lang ar and an empty table says not enough data yet", () => {
+    const html = require("../../web/views/analytics").ownerTab({ agencies: [], reports: { demand: [], prices: [], closing: [], seasonality: [], demandBeds: [] }, marketFunnel: [], agencyFunnel: [] }, { tables: { search_daily: 0, market_daily: 5 } }, "ar", "x");
+    expect(String(html)).toContain("أرقام سوق منشورة");
+    expect(String(html)).toContain("مفيش بيانات كفاية لسه");
+    expect(require("../../lib/period").change(3, 0, "ar")).toBe("جديد");
+    expect(require("../../lib/period").change(3, 0, "en")).toBe("new");
   });
 
   test("the agency list switch from the tab turns the agency on", async () => {

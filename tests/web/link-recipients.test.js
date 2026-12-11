@@ -31,6 +31,7 @@ test("the website sends a link to a typed number: stored, the WhatsApp button go
   const r = await b.agent.post("/app/units/RC-1/share").type("form").send({ _csrf: b.csrf, lang: "ar", to: "01012345678", note: "ابنه بيدور على شقة" });
   expect(r.status).toBe(200);
   expect(r.text).toMatch(/https:\/\/wa\.me\/201012345678\?text=/);
+  expect(r.text).toContain('data-copy="self"');
   expect(await h.query("SELECT recipient_phone, source, note FROM share_links")).toEqual([{ recipient_phone: "201012345678", source: "web", note: "ابنه بيدور على شقة" }]);
 });
 

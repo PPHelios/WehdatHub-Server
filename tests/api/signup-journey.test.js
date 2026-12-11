@@ -10,6 +10,7 @@ jest.mock("../../lib/supabase", () => require("../harness/fake-supabase"));
 const request = require("supertest");
 const { createHarness, closeHarness } = require("../harness/app");
 const { resetConfig } = require("../../config");
+const { signIn } = require("../harness/web");
 const Signup = require("../../services/signup");
 const TrialSignup = require("../../services/trialSignup");
 
@@ -150,14 +151,21 @@ test("closed switch gives 403; bad input and unknown referral give 422", async (
   expect(r.body.error).toBe("closed");
 });
 
-test("web /app/signup form path activates through the Telegram bot; markup in names is escaped", async () => {
-  const agent = request.agent(h.app.app);
-  await agent.get("/app/signup?lang=en");
-  const res = await agent.post("/app/signup?lang=en").type("form").send({ agency: "<b>X</b>", name: "Hana", phone: "01077778888", consent: "1", tier: "solo" });
+test("markup in agency names is stored as typed and escaped where it is rendered", async () => {
+  const res = await signup({ agency: "<b>X</b>", name: "Hana", phone: "01077778888", tier: "solo" });
   expect(res.status).toBe(200);
-  await h.tgText(9002, `/start ${tokenOf(res.text)}`);
+  await h.tgText(9002, `/start ${tokenOf(res.body.verifyUrl)}`);
   await h.tg(9002, contact("+201077778888", 9002));
   expect(await h.query("SELECT name FROM agencies WHERE name = '<b>X</b>'")).toHaveLength(1);
-  const bad = await agent.post("/app/signup?lang=en").type("form").send({ agency: "<script>1</script>", name: "H", phone: "123", consent: "1" });
-  expect(bad.text).not.toContain("<script>1</script>");
+  process.env.OWNER_BROKER_IDS = h.BROKERS.admin.id;
+  resetConfig();
+  try {
+    const a = await signIn(h, "admin");
+    const board = (await a.agent.get("/app/owner?lang=en")).text;
+    expect(board).toContain("&lt;b&gt;X&lt;/b&gt;");
+    expect(board).not.toContain("<b>X</b>");
+  } finally {
+    delete process.env.OWNER_BROKER_IDS;
+    resetConfig();
+  }
 });
