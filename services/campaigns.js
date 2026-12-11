@@ -75,13 +75,14 @@ async function create(pool, actor, body) {
   if (!isManager(actor)) return { error: "forbidden" };
   const v = cleanInput(body);
   if (v.error) return { error: v.error };
-  const n = (await pool.query("SELECT count(*)::int AS n FROM campaigns WHERE agency_id = $1", [actor.agency_id])).rows[0].n;
-  if (n >= MAX_CAMPAIGNS) return { error: "too_many" };
   const { name, platform, startDate, endDate, cost, note } = v.value;
+  // The cap is checked inside the INSERT, so two requests at once cannot both pass it.
   const { rows } = await pool.query(
-    `INSERT INTO campaigns (agency_id, name, platform, start_date, end_date, cost_egp, note, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ${COLS}`,
-    [actor.agency_id, name, platform, startDate, endDate, cost, note, actor.id]
+    `INSERT INTO campaigns (agency_id, name, platform, start_date, end_date, cost_egp, note, created_by)
+     SELECT $1, $2, $3, $4, $5, $6, $7, $8 WHERE (SELECT count(*) FROM campaigns WHERE agency_id = $1) < $9 RETURNING ${COLS}`,
+    [actor.agency_id, name, platform, startDate, endDate, cost, note, actor.id, MAX_CAMPAIGNS]
   );
+  if (!rows[0]) return { error: "too_many" };
   return { ok: true, campaign: fixed(rows[0]) };
 }
 
@@ -114,7 +115,7 @@ async function detail(pool, actor, id, opts = {}) {
   if (!own) return { error: "not_found" };
   // Its whole life by default: from its first day to its last. shortcut: report() caps a window at 731 days, so a campaign longer than 2 years shows only its last 731; lift the cap here if that ever happens.
   const last = C.lastDay(own, today());
-  const r = await report(pool, actor, { ...opts, campaignIds: [id], from: opts.from || own.start_date, to: opts.to || last });
+  const r = await report(pool, actor, { ...opts, campaignIds: [id], from: opts.from || own.start_date, to: opts.to || last, uncapped: true });
   const { rows } = await pool.query(
     `SELECT ref, stage, (created_at AT TIME ZONE 'Africa/Cairo')::date::text AS day FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND campaign_id = $2 ORDER BY created_at DESC LIMIT 50`,
     [actor.agency_id, id]
@@ -124,12 +125,12 @@ async function detail(pool, actor, id, opts = {}) {
 }
 
 /** Defaults: the last 30 Cairo days. Range is capped, from <= to. */
-function rangeOf({ from, to } = {}, now = new Date()) {
+function rangeOf({ from, to, uncapped } = {}, now = new Date()) {
   const t = today(now);
   const end = C.isYmd(to) ? to : t;
   let start = C.isYmd(from) ? from : C.ymdOf(C.dayNum(end) - 29);
   if (start > end) start = end;
-  if (C.dayNum(end) - C.dayNum(start) + 1 > MAX_RANGE_DAYS) start = C.ymdOf(C.dayNum(end) - (MAX_RANGE_DAYS - 1));
+  if (!uncapped && C.dayNum(end) - C.dayNum(start) + 1 > MAX_RANGE_DAYS) start = C.ymdOf(C.dayNum(end) - (MAX_RANGE_DAYS - 1));
   return { from: start, to: end };
 }
 
@@ -219,14 +220,17 @@ function series(chosen, days, { from, to, now = new Date() }) {
   const bucket = (ymd) => (span <= 45 ? ymd : span <= 200 ? C.ymdOf(C.dayNum(ymd) - ((C.dayNum(ymd) + 3) % 7)) : ymd.slice(0, 7));
   const out = new Map();
   const at = (ymd) => { const k = bucket(ymd); if (!out.has(k)) out.set(k, { key: k, spend: 0, leads: 0, deals: 0 }); return out.get(k); };
+  const rates = chosen.map((c) => ({ a: C.dayNum(c.start_date), z: C.dayNum(C.lastDay(c, t)), r: C.dailyCost(c, t) }));
   for (let d = C.dayNum(from); d <= C.dayNum(to); d++) {
     const ymd = C.ymdOf(d);
     const b = at(ymd);
-    for (const c of chosen) b.spend += C.costIn(c, ymd, ymd, t);
+    for (const x of rates) if (d >= x.a && d <= x.z) b.spend += x.r;
     const x = days.get(ymd);
     if (x) { b.leads += x.leads; b.deals += x.deals; }
   }
-  return [...out.values()].map((b) => ({ ...b, spend: Math.round(b.spend) }));
+  // Round the running total, so the bars add up to the spend tile (rounding each bar alone drifts).
+  let cum = 0, done = 0;
+  return [...out.values()].map((b) => { cum += b.spend; const spend = Math.round(cum) - done; done += spend; return { ...b, spend }; });
 }
 
 /** Up to three plain findings as codes the screens turn into sentences (no AI). */
@@ -245,9 +249,9 @@ function insights(rep) {
 }
 
 /** The analytics page's data. Filters: from/to (Cairo days), platforms[], campaignIds[]. → null for a non-manager. */
-async function report(pool, actor, { from, to, platforms = [], campaignIds = [], now = new Date() } = {}) {
+async function report(pool, actor, { from, to, platforms = [], campaignIds = [], now = new Date(), uncapped = false } = {}) {
   if (!isManager(actor)) return null;
-  const range = rangeOf({ from, to }, now);
+  const range = rangeOf({ from, to, uncapped }, now);
   const span = C.dayNum(range.to) - C.dayNum(range.from) + 1;
   const prev = { from: C.ymdOf(C.dayNum(range.from) - span), to: C.ymdOf(C.dayNum(range.from) - 1) };
   const cleanP = [].concat(platforms || []).map(String).filter((p) => C.PLATFORMS.includes(p));
