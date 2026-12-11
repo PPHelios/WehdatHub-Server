@@ -195,6 +195,46 @@ async function seedCrm(pool, agencyId, brokers, { now = new Date() } = {}) {
   return { leads: CRM.LEADS.length, viewings: CRM.VIEWINGS.length, deals };
 }
 
+// Campaign test data: five campaigns over the last 90 days and ~60 extra leads (refs 1000+) tied to them, so the charts,
+// verdicts and filters have something to show. Run on its own (the fixture tests count the plain CRM leads): seed-aqar-prime.js campaigns --agency <id>
+// Safe to run twice: it stops when the agency already has campaigns.
+const CAMPAIGNS = [
+  // name, platform, from (days ago), to (days ago), cost EGP, leads, who (broker key)
+  { name: "Zayed launch", platform: "Facebook", from: 80, to: 50, cost: 30000, leads: 18 }, // cheap leads: scale
+  { name: "Summer reels", platform: "Instagram", from: 60, to: 30, cost: 24000, leads: 8 },
+  { name: "Search brand", platform: "Google", from: 45, to: 15, cost: 18000, leads: 2 }, // dear leads: watch/stop
+  { name: "PF featured units", platform: "Property Finder", from: 25, to: 5, cost: 15000, leads: 14 },
+  { name: "TikTok test", platform: "TikTok", from: 14, to: 0, cost: 6000, leads: 0 }, // spend, no leads: stop
+];
+
+async function seedCampaigns(pool, agencyId, brokers = null, { now = new Date() } = {}) {
+  const { rows: has } = await pool.query("SELECT count(*)::int AS n FROM campaigns WHERE agency_id = $1", [agencyId]);
+  if (has[0].n) throw new Error("The agency already has campaigns.");
+  const manager = brokers?.manager || (await pool.query("SELECT * FROM brokers WHERE agency_id = $1 AND role IN ('manager','admin','owner') ORDER BY created_at LIMIT 1", [agencyId])).rows[0];
+  if (!manager) throw new Error("The agency has no manager to own the campaigns.");
+  const team = (await pool.query("SELECT id FROM brokers WHERE agency_id = $1 AND is_active", [agencyId])).rows.map((r) => r.id);
+  const day = (ago) => new Date(now.getTime() + 2 * 3600 * 1000 - ago * 86400000).toISOString().slice(0, 10);
+  let ref = 1000, linked = 0;
+  for (const c of CAMPAIGNS) {
+    const { rows } = await pool.query(
+      "INSERT INTO campaigns (agency_id, name, platform, start_date, end_date, cost_egp, note, created_by) VALUES ($1,$2,$3,$4,$5,$6,'Aqar Prime test campaign',$7) RETURNING id",
+      [agencyId, c.name, c.platform, day(c.from), day(c.to), c.cost, manager.id]
+    );
+    const span = Math.max(1, c.from - c.to);
+    for (let i = 0; i < c.leads; i++) {
+      const ago = c.from - Math.floor((i * span) / c.leads);
+      const who = team[(ref + i) % team.length];
+      await pool.query(
+        `INSERT INTO leads (agency_id, ref, assigned_broker_id, created_by_broker_id, name, phone_e164, phones, lawful_basis, stage, source, campaign_id, created_at)
+         VALUES ($1,$2,$3,$3,$4,$5,ARRAY[$5],'consent',$6,$7,$8,$9)`,
+        [agencyId, ref, who, `${c.name} lead ${i + 1}`, `+2013${String(ref).padStart(8, "0")}`, i % 6 === 0 ? "interested" : i % 4 === 0 ? "contacted" : "new", c.platform, rows[0].id, cairoAt(now, ago, 9 + (i % 8))]
+      );
+      ref++; linked++;
+    }
+  }
+  return { campaigns: CAMPAIGNS.length, leads: linked };
+}
+
 async function seedAqarPrime(pool, agencyId, { cleanUnits = false, crm = true, now = new Date(), imageDir = null } = {}) {
   NOTIFY_OFF();
   const brokers = await seedBrokers(pool, agencyId);
@@ -210,14 +250,15 @@ async function main() {
   const { createPool } = require("../lib/db");
   const args = process.argv.slice(2);
   const opt = (k) => (args.includes(k) ? args[args.indexOf(k) + 1] : null);
-  if (args[0] !== "seed") {
-    console.log("Usage: seed-aqar-prime.js seed --agency <id> [--clean-units]");
+  if (args[0] !== "seed" && args[0] !== "campaigns") {
+    console.log("Usage: seed-aqar-prime.js seed|campaigns --agency <id> [--clean-units]");
     return;
   }
   const agencyId = opt("--agency");
   if (!agencyId) throw new Error("Pass --agency <id>.");
   const pool = createPool();
   try {
+    if (args[0] === "campaigns") return console.log(JSON.stringify(await seedCampaigns(pool, agencyId)));
     console.log(JSON.stringify(await seedAqarPrime(pool, agencyId, { cleanUnits: args.includes("--clean-units"), imageDir: opt("--images") })));
   } finally {
     await pool.end();
@@ -229,4 +270,4 @@ if (require.main === module) main().catch((err) => {
   process.exit(1);
 });
 
-module.exports = { seedAqarPrime, seedCrm, draftOf, cairoAt };
+module.exports = { seedAqarPrime, seedCampaigns, seedCrm, draftOf, cairoAt };
