@@ -651,6 +651,8 @@ test.each([["en", "ltr", 1], ["ar", "rtl", -1]])("carousel touch wraps both dire
         await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: point, y: swipeY }] });
         await new Promise((resolve) => setTimeout(resolve, 30));
       }
+      // Rest before lifting: a release with leftover velocity starts a fling that fights the loop's instant jump.
+      await new Promise((resolve) => setTimeout(resolve, 150));
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await pg.waitForFunction((index) => {
         const el = document.querySelector(".car-track");
