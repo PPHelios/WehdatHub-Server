@@ -117,6 +117,7 @@ img.ui-avatar { object-fit: cover; background: var(--ui-fill); }
 .ui-assignee.is-none { color: var(--muted); font-weight: 400; font-style: normal; }
 .ui-assignee-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-inline-size: 16ch; }
 .ui-team-chip { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: var(--ui-r-pill); background: var(--accent-soft); color: var(--accent-ink); font-size: var(--ui-t-xs); font-weight: 600; white-space: nowrap; }
+.ui-table .ui-assignee { flex-wrap: nowrap; }
 .ui-person a { color: var(--ink); text-decoration: none; }
 .ui-person a:hover { text-decoration: underline; }
 .ui-person b { display: block; font-weight: 600; }
@@ -269,3 +270,92 @@ details.ui-values summary { cursor: pointer; color: var(--muted); }
 .ui-qr-dark { fill: #000; }
 @media (max-width: 720px), (pointer: coarse) { [data-qr] { display: none; } }
 .is-moved { view-transition-name: moved-card; }
+
+/* P12: the six owner tabs wrap onto two rows on a phone, so the open tab is never scrolled out of sight. */
+.ui-owner-tabs .tab-bar { flex-wrap: wrap; overflow: visible; }
+.ui-owner-tabs .tab-bar label { flex: 1 0 30%; padding: 0 8px; }
+@media (min-width: 720px) { .ui-owner-tabs .tab-bar label { flex: 1 0 auto; } }
+
+/* ---------- Lead board drag (board.js): lifted ghost, gap placeholder, column highlight ---------- */
+[data-board] .bcard { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+[data-board] .bcard:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+.ui-bdragging, .ui-bdragging * { cursor: grabbing !important; user-select: none; }
+.ui-bdragging [data-board] { scroll-snap-type: none; }
+.ui-bghost { position: fixed; inset: 0 auto auto 0; margin: 0; z-index: 90; pointer-events: none; touch-action: none; overflow: hidden; transition: none; cursor: grabbing; box-shadow: 0 18px 36px rgb(0 0 0 / 0.28), 0 4px 10px rgb(0 0 0 / 0.16); animation: ui-blift 0.14s ease-out; }
+.ui-bghost.ui-bsettle { box-shadow: var(--shadow-sm); transition: box-shadow 0.2s ease-out; }
+@keyframes ui-blift { from { box-shadow: var(--shadow-sm); } }
+.bcard.ui-bph { background: transparent; border-style: dashed; border-color: var(--brand); box-shadow: none; transition: none; transform: none; }
+.bcard.ui-bph > * { opacity: 0; }
+.bcol.ui-bcol-over { background: color-mix(in srgb, var(--brand) 12%, var(--soft)); border-color: var(--brand); transition: background 0.15s ease-out, border-color 0.15s ease-out; }
+.bcol { transition: background 0.15s ease-out, border-color 0.15s ease-out; }
+@media (prefers-reduced-motion: reduce) { .ui-bghost { animation: none; } .bcol { transition: none; } }
+
+/* P24 home */
+.ui-home-kpis { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-columns: auto; overflow: visible; }
+.ui-home-kpis .ui-kpi { padding: var(--ui-3); box-shadow: var(--ui-sh-1); }
+.ui-home-kpis .ui-kpi-val { justify-content: space-between; }
+.ui-home-kpis .ui-kpi-val strong { font-weight: 700; font-size: var(--ui-t-kpi); }
+.ui-home-kpis .ui-kpi:hover { border-color: color-mix(in srgb, var(--brand) 30%, var(--line)); }
+.ui-home-kpis .ui-kpi.hot { background: var(--accent-soft); }
+.ui-home-kpis .ui-kpi.hot .ui-kpi-label, .ui-home-kpis .ui-kpi.hot strong { color: var(--accent-ink); }
+.task .ui-dot { font-size: var(--ui-t-sm); }
+@media (max-width: 380px) { .ui-home-kpis .count-ico { display: none; } }
+
+/* P13 owner */
+[data-owner-period] { display: grid; gap: var(--ui-3); }
+#owner-kpis { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); overflow: visible; scroll-snap-type: none; align-content: start; }
+#owner-kpis .ui-kpi { align-content: start; }
+.ui-owner-tabs .ui-table-wrap { margin-block: var(--ui-2); }
+.ui-table td.wide { overflow-wrap: anywhere; min-inline-size: 220px; }
+.ui-table td .stack { display: grid; gap: 6px; }
+@media (max-width: 720px) { .ui-table td.wide { grid-column: 1 / -1; min-inline-size: 0; } .ui-table td.acts form, .ui-table td.acts .row { inline-size: auto; } }
+@media (max-width: 720px) { .ui-owner-tabs .ui-table tfoot tr { display: flex; justify-content: space-between; align-items: center; } .ui-owner-tabs .ui-table tfoot td { display: block; } }
+
+/* Plans / bundles edit grids: inputs fill their cell; on a phone each cell is label over input. */
+.ui-edit td input:not([type=checkbox]) { inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+.ui-edit td input[type=number] { min-inline-size: 84px; }
+.ui-edit td input[type=checkbox] { inline-size: 22px; block-size: 22px; }
+@media (min-width: 721px) { .ui-edit:has([data-credit-plan]) .ui-table { min-inline-size: 1200px; } .ui-edit .ui-table { min-inline-size: 760px; } .ui-edit td input[type=number] { min-inline-size: 104px; } .ui-edit td input:not([type=checkbox], [type=number]) { min-inline-size: 110px; } .ui-edit td.wide input { min-inline-size: 170px; } }
+@media (max-width: 720px) { .ui-edit td.primary { font-weight: 700; } .ui-edit td input[type=number] { min-inline-size: 0; } }
+
+/* P18 review */
+.ui-table-wrap.ui-tall { max-block-size: 78vh; }
+.ui-table td.primary { min-inline-size: 200px; font-weight: 600; }
+@media (max-width: 720px) { .ui-table td.primary { min-inline-size: 0; } }
+ol.results:has(.leadcard) > li { min-inline-size: 0; max-inline-size: 100%; }
+.leadcard .lc-top { min-inline-size: 0; }
+.leadcard .lc-top strong { min-inline-size: 0; max-inline-size: 100%; }
+.ui-tall td.acts { white-space: normal; }
+.ui-tall td.acts > * { margin-block: 2px; }
+
+/* P27 team */
+.ui-member[data-active="0"] { opacity: .75; }
+.ui-member .ui-entity-top { align-items: flex-start; }
+.ui-member .ui-entity-top > div { display: grid; gap: 6px; }
+.ui-member .ui-dot { font-size: var(--ui-t-xs); }
+.ui-member-facts { margin: 0; }
+.ui-member-facts > div { display: grid; gap: 2px; min-inline-size: 0; text-align: start; justify-items: start; }
+.ui-member-facts dt { font-size: var(--ui-t-xs); }
+.ui-member-facts dd { margin: 0; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+
+/* P26 deals */
+.ui-kpis-wrap { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); overflow: visible; scroll-snap-type: none; margin-block-end: var(--ui-3); }
+.ui-kpi-pair { color: var(--muted); font-size: var(--ui-t-xs); line-height: 1.3; }
+.ui-kpi-pair strong { display: block; color: var(--ink); font-size: var(--ui-t-kpi); font-weight: 700; line-height: 1.15; }
+.ui-kpi-pair.bad strong, .ui-kpi-pair.bad { color: var(--bad-ink); }
+.ui-kpi-prog progress { margin-block-start: 6px; }
+.ui-prog progress, .ui-kpi-prog progress, .ui-table td progress { display: block; inline-size: 100%; block-size: 8px; appearance: none; border: 0; border-radius: var(--ui-r-pill); overflow: hidden; background: var(--ui-fill); accent-color: var(--chart-fill); }
+.ui-prog progress::-webkit-progress-bar, .ui-kpi-prog progress::-webkit-progress-bar, .ui-table td progress::-webkit-progress-bar { background: var(--ui-fill); }
+.ui-prog progress::-webkit-progress-value, .ui-kpi-prog progress::-webkit-progress-value, .ui-table td progress::-webkit-progress-value { background: var(--chart-fill); border-radius: var(--ui-r-pill); transition: inline-size var(--ui-d-chart) var(--ui-ease-out); }
+.ui-prog progress::-moz-progress-bar, .ui-kpi-prog progress::-moz-progress-bar, .ui-table td progress::-moz-progress-bar { background: var(--chart-fill); border-radius: var(--ui-r-pill); }
+.ui-progs { display: grid; gap: var(--ui-3); }
+.ui-prog { display: grid; grid-template-columns: 1fr auto; gap: 6px var(--ui-3); align-items: baseline; font-size: var(--ui-t-sm); }
+.ui-prog progress { grid-column: 1 / -1; }
+.ui-prog b { font-variant-numeric: tabular-nums; }
+.ui-money-total { margin: 0; font-size: var(--ui-t-kpi); font-weight: 700; font-variant-numeric: tabular-nums; }
+.ui-money-fig + .ui-money-fig { border-block-start: var(--ui-hair); padding-block-start: var(--ui-3); }
+.ui-money-fig .ui-chart { max-inline-size: 480px; }
+#totals > .ui-chart { max-inline-size: 480px; margin-block-end: var(--ui-3); }
+.ui-kpis-wrap .ui-kpi-val, .ui-kpis-wrap .ui-kpi-pair strong { font-size: 1.25rem; }
+.ui-deals .ui-table td.num { text-align: start; }
+.ui-deals .ui-table td.num progress { margin-block-start: 4px; }

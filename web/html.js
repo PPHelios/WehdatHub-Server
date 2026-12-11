@@ -79,6 +79,7 @@ ${scripts ? html`<script src="${assets("htmx.min.js")}" defer></script>
 <script src="${assets("busy.js")}" defer></script>
 <script src="${assets("charts.js")}" defer></script>
 <script src="${assets("ui.js")}" defer></script>
+<script src="${assets("board.js")}" defer></script>
 <script src="${assets("saveBar.js")}" defer></script>
 <script src="${assets("voice.js")}" defer></script>` : ""}
 </head>

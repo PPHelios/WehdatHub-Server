@@ -1415,7 +1415,7 @@
       "KEYS": "Array",
       "DEFAULT": "String",
       "parse": ["value", "now"],
-      "change": ["now", "before"],
+      "change": ["now", "before", "lang"],
       "tabs": ["path", "params", "key", "lang"],
       "qs": ["params", "over"],
       "pageOf": ["value", "size"],
@@ -1795,6 +1795,7 @@
       "groupByDay": ["rows"]
     },
     "services/adminBoard.js": {
+      "dailySeries": ["pool", "since", "now"],
       "TABS": "Array",
       "VIEWS": "Object",
       "PERIODS": "Array",
@@ -2201,6 +2202,8 @@
       "opsFor": ["pool", "person", "now"]
     },
     "services/dashboards.js": {
+      "activeLog": ["alias", "p"],
+      "ownerIds": ["config"],
       "deliveryHealth": ["pool", "now"],
       "ownerPeriod": ["pool", "broker", "p", "config"],
       "PERIODS": "Array",
@@ -3354,6 +3357,7 @@
       "callButtons": ["lead", "lang", "backTo"],
       "requestFields": ["lang", "v"],
       "leadRow": ["lead", "lang", "params"],
+      "leadTableRow": ["lead", "lang", "params"],
       "leadForm": ["params"],
       "leadHeader": ["lead", "lang"],
       "bottomBar": ["lead", "lang", "brokerName"],
@@ -3610,6 +3614,18 @@
       "cancel": ["pool", "actor", "params"],
       "DEFAULT_RESERVE_TTL_MS": "Number",
       "DEFAULT_REPLAY_TTL_MS": "Number"
+    },
+    "lib/qr.js": {
+      "toSvg": ["text", "label"]
+    },
+    "web/views/assignee.js": {
+      "assignee": ["l", "lang"]
+    },
+    "web/views/ui.js": {
+      "kpi": ["params"],
+      "card": ["params"],
+      "seg": ["label", "items", "current"],
+      "table": ["params"]
     }
   },
   "invariant_variable_names": {

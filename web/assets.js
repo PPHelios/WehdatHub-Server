@@ -79,6 +79,7 @@ const FILES = {
   "charts.js": path.join(STATIC_DIR, "charts.js"),
   "ui.css": path.join(STATIC_DIR, "ui.css"),
   "ui.js": path.join(STATIC_DIR, "ui.js"),
+  "board.js": path.join(STATIC_DIR, "board.js"),
   "icons/icon.svg": path.join(STATIC_DIR, "icons", "icon.svg"),
   "icons/icon-192.png": path.join(STATIC_DIR, "icons", "icon-192.png"),
   "icons/icon-512.png": path.join(STATIC_DIR, "icons", "icon-512.png"),

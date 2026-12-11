@@ -1053,30 +1053,6 @@
       }, { enableHighAccuracy: true, timeout: 15000 });
     });
   }
-  // Lead board: drag a card onto another column to move it (the card's own Move form does the save).
-  // The board's #board block is swapped by htmx after each move, so these listeners sit on document, not the old nodes.
-  var boardDrag = null;
-  document.addEventListener("dragstart", function (e) {
-    boardDrag = (e.target.closest && e.target.closest("[data-board] .bcard")) || null;
-    if (boardDrag && e.dataTransfer) e.dataTransfer.setData("text/plain", boardDrag.getAttribute("data-lead"));
-  });
-  document.addEventListener("dragover", function (e) { if (boardDrag && e.target.closest && e.target.closest("[data-board] .bcol")) e.preventDefault(); });
-  document.addEventListener("dragend", function () { boardDrag = null; });
-  document.addEventListener("drop", function (e) {
-    var col = e.target.closest && e.target.closest("[data-board] .bcol");
-    if (!boardDrag || !col) return;
-    e.preventDefault();
-    var card = boardDrag;
-    boardDrag = null;
-    var form = card.querySelector("form.bmove");
-    var select = form && form.querySelector("select[name=stage]");
-    var stage = col.getAttribute("data-stage");
-    if (!select || select.value === stage) return;
-    if (!select.querySelector('option[value="' + stage + '"]')) { toast(EN ? "Mark Lost from the lead page." : "«ضاع» من صفحة الليد.", true); return; }
-    select.value = stage;
-    card.style.viewTransitionName = "moved-card";
-    form.requestSubmit ? form.requestSubmit() : form.submit();
-  });
   // htmx only swaps 2xx replies, so a refused move (409 etc.) leaves the board as it was; say so.
   document.addEventListener("htmx:responseError", function (e) {
     if (e.target.closest && e.target.closest("[data-board] .bmove")) toast(EN ? "Not moved. Refresh and try again." : "ما اتنقلش. حدّث الصفحة وجرب تاني.", true);

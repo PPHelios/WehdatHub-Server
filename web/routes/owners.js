@@ -80,7 +80,16 @@ ${pendingCount ? html`<p><a class="pill-link" href="/app/owners/requests">📝 $
   ${isAgencyOwner(broker) ? html`<a class="pill-link${onlyPrivate ? " on" : ""}" href="/app/owners?private=${onlyPrivate ? "" : "1"}">⭐ ${L(lang, "VIP", "VIP")}</a>` : ""}
 </p>
 ${list.rows.length
-  ? html`<ul class="stack" data-owners>${list.rows.map((o) => html`<li class="card" data-owner="${o.id}"><a href="/app/owners/${o.id}"><b>${phoneOrText(o.name) || L(lang, "بدون اسم", "No name")}</b></a> <span class="chip" dir="ltr">${o.code || ""}</span> <span class="muted small" dir="ltr">${phoneLtr((o.phones || []).map((p) => Phone.maskPhone(p)).join(" · "))}</span> <span class="chip">${o.unit_count} ${L(lang, "وحدة", "unit(s)")}</span>${o.flag ? html` <span class="badge">⚠️ ${o.flag}</span>` : ""}${o.is_private ? html` <span class="badge">⭐ ${L(lang, "VIP", "VIP")}</span>` : ""}${o.pending_rows?.length ? o.pending_rows.map((p) => html` <a class="btn small" data-cc-pending="${p.rowId}" href="/app/units/new?ccRow=${p.rowId}&ccNotes=1">🏠 ${L(lang, "إنشاء وحدة", "Create unit")} · ${p.sheetTitle}</a>`) : o.unit_count === 0 ? html` <a class="btn small" href="/app/units/new?ownerId=${o.id}">🏠 ${L(lang, "إنشاء وحدة", "Create unit")}</a>` : ""}</li>`)}</ul>`
+  ? html`<ul class="ui-cards" data-owners>${list.rows.map((o) => {
+      const name = phoneOrText(o.name) || L(lang, "بدون اسم", "No name");
+      const masked = (o.phones || []).map((p) => Phone.maskPhone(p)).join(" · ");
+      return html`<li class="ui-card ui-entity" data-owner="${o.id}">
+  <div class="ui-entity-top"><div><h3><a href="/app/owners/${o.id}"><b>${name}</b></a></h3>${o.code ? html`<span class="ui-code" dir="ltr">${o.code}</span>` : html`<span class="ui-muted">—</span>`}</div>${o.is_private ? html`<span class="ui-pill warn">⭐ ${L(lang, "VIP", "VIP")}</span>` : ""}</div>
+  <div class="ui-facts"><span dir="ltr">${masked ? phoneLtr(masked) : html`<span class="ui-muted">—</span>`}</span><span><b>${o.unit_count}</b> ${L(lang, "وحدة", "unit(s)")}</span></div>
+  ${o.flag ? html`<p class="ui-pill warn">⚠️ ${o.flag}</p>` : ""}
+  ${o.pending_rows?.length || o.unit_count === 0 ? html`<div class="ui-entity-acts">${o.pending_rows?.length ? o.pending_rows.map((p) => html`<a class="ui-btn sm" data-cc-pending="${p.rowId}" href="/app/units/new?ccRow=${p.rowId}&ccNotes=1">🏠 ${L(lang, "إنشاء وحدة", "Create unit")} · ${p.sheetTitle}</a>`) : html`<a class="ui-btn sm" href="/app/units/new?ownerId=${o.id}">🏠 ${L(lang, "إنشاء وحدة", "Create unit")}</a>`}</div>` : ""}
+</li>`;
+    })}</ul>`
   : html`<p class="muted">${L(lang, "مفيش مُلّاك لسه.", "No owners yet.")}</p>`}
 <p class="row">${n > 0 ? html`<a href="/app/owners?page=${n - 1}&q=${encodeURIComponent(q)}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} ${list.more ? html`<a href="/app/owners?page=${n + 1}&q=${encodeURIComponent(q)}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p>`
     });

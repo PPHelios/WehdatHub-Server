@@ -43,6 +43,23 @@ function leadRow(lead, lang, { manager = false, now = new Date(), selectable = f
 </li>`;
 }
 
+// Table view row (?view=table): same links, forms and hooks as leadRow; collapses to a card on phones (ui.css). Missing = muted dash.
+const dash = html`<span class="ui-muted">—</span>`;
+const dotTone = (stage) => ({ ok: "ok", warn: "warn", neutral: "", accent: "info" })[stageTone(stage)] ?? "";
+function leadTableRow(lead, lang, { now = new Date(), selectable = false, backTo = "/app/leads", canNudge = false } = {}) {
+  const overdue = lead.follow_up_status === "open" && new Date(lead.next_follow_up_at) < now;
+  const digits = String((lead.phones || [])[0] || "").replace(/\D/g, "");
+  const ref = Card.refLabel(lead.ref);
+  const meta = [Stages.kindLabel(lead.kind, lang), lead.source ? Stages.sourceLabel(lead.source, lang) : ""].filter(Boolean).join(" · ");
+  return html`<tr data-lead="${ref}" class="${overdue ? "is-overdue" : ""}">
+  <td class="primary">${selectable ? html`<input class="pick" form="lead-bulk" type="checkbox" name="lead" value="${ref}:${lead.version}" aria-label="${L(lang, "اختار", "Select")} ${ref}"> ` : ""}<div class="ui-person"><div><b><a href="${leadPath(lead)}">${phoneOrText(Card.displayName(lead, lang))}</a></b><small><span dir="ltr">${ref}</span>${meta ? ` · ${meta}` : ""}</small></div></div></td>
+  <td data-label="${L(lang, "المرحلة", "Stage")}"><span class="ui-dot ${dotTone(lead.stage)}">${Stages.stageLabel(lead.stage, lang)}</span>${lead.hot_at ? html` <span class="ui-pill warn">${L(lang, "مهتم جداً", "Very interested")}</span>` : ""}</td>
+  <td data-label="${L(lang, "الخطوة الجاية", "Next step")}" class="nowrap">${lead.follow_up_status === "open" ? html`<span class="${overdue ? "ui-overdue" : ""}">⏰ ${when(lead.next_follow_up_at, lang)}${overdue ? L(lang, " (متأخرة)", " (overdue)") : ""}</span>` : Stages.isClosed(lead.stage) ? dash : html`<span class="ui-muted">${L(lang, "مفيش خطوة جاية", "No next step")}</span>`}</td>
+  <td data-label="${L(lang, "المسؤول", "Assignee")}">${assignee(lead, lang)}</td>
+  <td class="acts">${Stages.isClosed(lead.stage) ? "" : callButtons(lead, lang, backTo)}${canNudge && overdue && lead.assigned_broker_id ? html`<form class="lc-acts" method="post" action="${leadPath(lead, "/nudge")}"><input type="hidden" name="back_to" value="${backTo}"><button type="submit" class="secondary small" title="${L(lang, "ابعت تذكير للبروكر", "Remind the broker")}">🔔 ${L(lang, "ذكّره", "Remind")}</button></form>` : ""}${digits ? html`<a class="ui-btn quiet sm" href="tel:+${digits}" aria-label="${L(lang, "اتصال", "Call")} ${Card.displayName(lead, lang)}">📞</a>` : ""}</td>
+</tr>`;
+}
+
 /** One-click "I called" and "No answer" on a list row: the app's POST contacted with the outcome. */
 function callButtons(lead, lang, backTo) {
   return html`<form class="lc-acts" method="post" action="${leadPath(lead, "/contacted")}"><input type="hidden" name="version" value="${lead.version}"><input type="hidden" name="back_to" value="${backTo}">
@@ -151,4 +168,4 @@ function timelineList(rows, lang, { more = false, lead }) {
 </section>`;
 }
 
-module.exports = { brokerLabel, callButtons, requestFields, leadRow, leadForm, leadHeader, bottomBar, timelineList, leadPath, when };
+module.exports = { brokerLabel, callButtons, requestFields, leadRow, leadTableRow, leadForm, leadHeader, bottomBar, timelineList, leadPath, when };
