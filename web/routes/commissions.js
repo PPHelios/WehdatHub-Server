@@ -15,6 +15,7 @@ const P = require("../../domain/commissionPeriod");
 const { isManager, isTeamLead } = require("../../lib/authz");
 const { isId, teamIds } = require("../../lib/dealScope");
 const { html, isBlankFigure } = require("../html");
+const Ui = require("../views/ui");
 
 const PAGE = 20;
 const { L } = require("../../lib/copy");
@@ -73,10 +74,13 @@ const ERRORS = {
 };
 const errText = (out, lang) => (ERRORS[out.field] || ERRORS[out.error] || ["مش مسموح.", "Not allowed."])[lang === "en" ? 1 : 0];
 
+const TONE = { expected: "info", claimable: "warn", claimed: "info", partly_paid: "warn", paid: "ok", cancelled: "" };
 function badge(c, lang) {
-  const late = c.overdue_days > 0 ? html` <span class="notice bad" data-overdue="${c.overdue_days}">⏰ ${L(lang, `متأخرة ${c.overdue_days} يوم`, `${c.overdue_days} days late`)}</span>` : "";
-  return html`<span data-commission-status="${c.status}">${Commissions.statusWord(c.status, lang)}</span>${late}`;
+  const late = c.overdue_days > 0 ? html` <span class="ui-pill bad" data-overdue="${c.overdue_days}">⏰ ${L(lang, `متأخرة ${c.overdue_days} يوم`, `${c.overdue_days} days late`)}</span>` : "";
+  return html`<span class="ui-dot ${TONE[c.status] ?? ""}" data-commission-status="${c.status}">${Commissions.statusWord(c.status, lang)}</span>${late}`;
 }
+const dash = html`<span class="ui-muted">—</span>`;
+const tdMoney = (n, lang) => (n === null || n === undefined ? dash : money(n, lang));
 
 /** The project page's commission terms card (managers). */
 function termsSection(lang, projectId, terms, notice = "") {
@@ -165,31 +169,32 @@ function register(web, { pool, page }) {
     : ""}
 </nav>`;
 
-    const figure = (label, value) => isBlankFigure(value) ? "" : html`<span>${label}: <strong>${value}</strong></span>`;
-    const resaleBody = html`${totals?.deals || totals?.expected ? html`<section class="card row" data-deal-totals>
+    const figure = (label, value) => isBlankFigure(value) ? "" : html`<span class="ui-kpi ui-kpi-pair">${label}: <strong>${value}</strong></span>`;
+    const resaleBody = html`${totals?.deals || totals?.expected ? html`<section class="ui-kpis ui-kpis-wrap" data-deal-totals>
   ${figure(L(lang, "صفقات", "Deals"), totals.deals)}
   ${figure(L(lang, "موقّعة لسه ما اتحصلتش", "Signed, not collected yet"), money(totals.expected, lang))}
   ${figure(L(lang, "حجم المبيعات", "Volume"), money(totals.volume, lang))}
   ${figure(amountLabel, money(totals.amount, lang))}
 </section>` : ""}
-<section class="card">${shown.length
-  ? html`<div class="scroll"><table><thead><tr><th>${L(lang, "الصفقة", "Deal")}</th><th>${L(lang, "التاريخ", "Closed")}</th><th>${L(lang, "الوحدة", "Unit")}</th><th>${L(lang, "العميل", "Client")}</th>${manager ? html`<th>${L(lang, "اللي قفل", "Closed by")}</th>` : ""}<th>${L(lang, "السعر", "Price")}</th><th>${amountLabel}</th></tr></thead>
-  <tbody>${shown.map((r) => html`<tr data-deal-commission="${r.id}"><td><a href="/app/deals/${Deals.refLabel(r.ref)}">${Deals.refLabel(r.ref)}</a></td><td dir="ltr">${day(r.counted_at || r.closed_at)}</td><td dir="ltr">${r.unit_code || "—"}</td><td>${r.client_name || "—"}</td>${manager ? html`<td>${r.closing_broker_name || "—"}</td>` : ""}<td>${money(r.price, lang)}</td><td data-deal-amount>${money(r.amount, lang)}</td></tr>`)}</tbody></table></div>${pager}`
-  : html`<p class="muted">${L(lang, "مفيش صفقات في الفترة دي.", "No deals in this period.")}</p>`}</section>`;
+<section class="ui-deals ui-card">${shown.length
+  ? html`${Ui.table({ head: [L(lang, "الصفقة", "Deal"), L(lang, "التاريخ", "Closed"), L(lang, "الوحدة", "Unit"), L(lang, "العميل", "Client"), ...(manager ? [L(lang, "اللي قفل", "Closed by")] : []), L(lang, "السعر", "Price"), amountLabel],
+    body: shown.map((r) => html`<tr data-deal-commission="${r.id}"><td class="primary"><a href="/app/deals/${Deals.refLabel(r.ref)}">${Deals.refLabel(r.ref)}</a></td><td dir="ltr" data-label="${L(lang, "التاريخ", "Closed")}">${day(r.counted_at || r.closed_at)}</td><td dir="ltr" data-label="${L(lang, "الوحدة", "Unit")}">${r.unit_code || dash}</td><td data-label="${L(lang, "العميل", "Client")}">${r.client_name || dash}</td>${manager ? html`<td data-label="${L(lang, "اللي قفل", "Closed by")}">${r.closing_broker_name || dash}</td>` : ""}<td class="num" data-label="${L(lang, "السعر", "Price")}">${tdMoney(r.price, lang)}</td><td class="num" data-label="${amountLabel}" data-deal-amount>${tdMoney(r.amount, lang)}</td></tr>`) })}${pager}`
+  : html`<p class="ui-muted">${L(lang, "مفيش صفقات في الفترة دي.", "No deals in this period.")}</p>`}</section>`;
 
-    const developersBody = html`${manager && [totals.expected, totals.claimed, totals.paid, totals.outstanding, totals.overdue].some(Number) ? html`<section class="card row" data-commission-totals>
+    const developersBody = html`${manager && [totals.expected, totals.claimed, totals.paid, totals.outstanding, totals.overdue].some(Number) ? html`<section class="ui-kpis ui-kpis-wrap" data-commission-totals>
   ${figure(L(lang, "متوقع", "Expected"), money(totals.expected, lang))}
   ${figure(L(lang, "متطالب بيه", "Claimed"), money(totals.claimed, lang))}
   ${figure(L(lang, "اتدفع", "Paid"), money(totals.paid, lang))}
   ${figure(L(lang, "الباقي", "Outstanding"), money(totals.outstanding, lang))}
-  ${totals.overdue ? html`<a class="notice bad" href="${link({ overdue: "1", page: 0 })}">⏰ ${L(lang, `${totals.overdue} متأخرة`, `${totals.overdue} overdue`)}</a>` : ""}
+  ${Number(totals.expected) > 0 ? html`<span class="ui-kpi ui-kpi-pair ui-kpi-prog">${L(lang, "اتحصل من المتوقع", "Collected of expected")}<progress aria-label="${L(lang, "اتحصل من المتوقع", "Collected of expected")}" max="${Number(totals.expected)}" value="${Math.min(Number(totals.paid) || 0, Number(totals.expected))}"></progress></span>` : ""}
+  ${totals.overdue ? html`<a class="ui-kpi ui-kpi-pair bad" href="${link({ overdue: "1", page: 0 })}">⏰ ${L(lang, `${totals.overdue} متأخرة`, `${totals.overdue} overdue`)}</a>` : ""}
 </section>` : ""}
 <nav class="row">${[null, ...C.STATUSES].map((s) => html`<a class="btn ${s === status ? "" : "secondary"}" href="${link({ status: s, page: 0 })}">${s ? Commissions.statusWord(s, lang) : L(lang, "الكل", "All")}</a>`)}</nav>
 ${manager && shown.length ? html`<p class="muted">${L(lang, "كشف حساب:", "Statements:")} ${[...new Map(shown.filter((r) => r.developer_id).map((r) => [r.developer_id, r.developer_name])).entries()].map(([id, name], i) => html`${i ? " · " : ""}<a href="/app/commissions/developers/${id}">${name}</a>`)}</p>` : ""}
-<section class="card">${shown.length
-  ? html`<div class="scroll"><table><thead><tr><th>${L(lang, "الصفقة", "Deal")}</th><th>${L(lang, "الوحدة", "Unit")}</th><th>${L(lang, "المطور", "Developer")}</th><th>${manager ? L(lang, "العمولة", "Commission") : L(lang, "نصيبك", "Your share")}</th><th>${L(lang, "الحالة", "Status")}</th>${manager ? html`<th>${L(lang, "ميعاد الدفع", "Due")}</th>` : ""}</tr></thead>
-  <tbody>${shown.map((c) => html`<tr data-commission="${c.id}"><td>${manager ? html`<a href="/app/commissions/${c.id}">${dealLabel(c.deal_ref)}</a>` : dealLabel(c.deal_ref)}</td><td dir="ltr">${c.unit_code || "—"}</td><td>${c.developer_name || "—"}</td><td>${manager ? html`${money(c.expected_amount, lang)}${c.paid_amount ? html`<br><span class="muted">${L(lang, "اتدفع", "paid")} ${money(c.paid_amount, lang)}</span>` : ""}` : html`<span data-my-share>${money(c.my_share, lang)}</span>`}</td><td>${badge(c, lang)}</td>${manager ? html`<td dir="ltr">${day(c.due_on)}</td>` : ""}</tr>`)}</tbody></table></div>${pager}`
-  : html`<p class="muted">${L(lang, "مفيش عمولات مطورين في الفترة دي. أي صفقة على وحدة من الكتالوج بتظهر هنا.", "No developer commissions in this period. Any deal on a catalogue unit shows up here.")}</p>`}</section>`;
+<section class="ui-deals ui-card">${shown.length
+  ? html`${Ui.table({ head: [L(lang, "الصفقة", "Deal"), L(lang, "الوحدة", "Unit"), L(lang, "المطور", "Developer"), manager ? L(lang, "العمولة", "Commission") : L(lang, "نصيبك", "Your share"), L(lang, "الحالة", "Status"), ...(manager ? [L(lang, "ميعاد الدفع", "Due")] : [])],
+    body: shown.map((c) => html`<tr data-commission="${c.id}"><td class="primary">${manager ? html`<a href="/app/commissions/${c.id}">${dealLabel(c.deal_ref)}</a>` : dealLabel(c.deal_ref)}</td><td dir="ltr" data-label="${L(lang, "الوحدة", "Unit")}">${c.unit_code || dash}</td><td data-label="${L(lang, "المطور", "Developer")}">${c.developer_name || dash}</td><td class="num" data-label="${manager ? L(lang, "العمولة", "Commission") : L(lang, "نصيبك", "Your share")}">${manager ? html`${tdMoney(c.expected_amount, lang)}${Number(c.paid_amount) ? html`<br><span class="ui-muted">${L(lang, "اتدفع", "paid")} ${money(c.paid_amount, lang)}</span><progress aria-label="${L(lang, "اتدفع", "paid")}" max="${Number(c.expected_amount) || 1}" value="${Math.min(Number(c.paid_amount), Number(c.expected_amount) || 1)}"></progress>` : ""}` : html`<span data-my-share>${tdMoney(c.my_share, lang)}</span>`}</td><td data-label="${L(lang, "الحالة", "Status")}">${badge(c, lang)}</td>${manager ? html`<td dir="ltr" data-label="${L(lang, "ميعاد الدفع", "Due")}">${day(c.due_on) === "—" ? dash : day(c.due_on)}</td>` : ""}</tr>`) })}${pager}`
+  : html`<p class="ui-muted">${L(lang, "مفيش عمولات مطورين في الفترة دي. أي صفقة على وحدة من الكتالوج بتظهر هنا.", "No developer commissions in this period. Any deal on a catalogue unit shows up here.")}</p>`}</section>`;
 
     return page(req, res, {
       title: L(lang, "العمولات", "Commissions"),
@@ -219,13 +224,13 @@ ${kind === "resale" ? resaleBody : developersBody}`
       nav: "deals",
       body: html`<h1>📄 ${L(lang, "كشف عمولات", "Commission statement")}: ${st.developer.name}</h1>
 <p class="row"><a class="btn secondary small" href="/app/commissions?kind=developers">${L(lang, "رجوع للعمولات", "Back to commissions")}</a> <a class="btn secondary" href="/app/commissions/developers/${st.developer.id}?format=xlsx" data-statement-xlsx>⬇️ Excel</a></p>
-<section class="card row" data-statement-totals="${st.totals.outstanding}">
-  ${isBlankFigure(money(st.totals.expected, lang)) ? "" : html`<span>${L(lang, "متوقع", "Expected")}: <strong>${money(st.totals.expected, lang)}</strong></span>`}
-  ${isBlankFigure(money(st.totals.paid, lang)) ? "" : html`<span>${L(lang, "اتدفع", "Paid")}: <strong>${money(st.totals.paid, lang)}</strong></span>`}
-  ${isBlankFigure(money(st.totals.outstanding, lang)) ? "" : html`<span>${L(lang, "الباقي", "Outstanding")}: <strong>${money(st.totals.outstanding, lang)}</strong></span>`}
+<section class="ui-kpis ui-kpis-wrap" data-statement-totals="${st.totals.outstanding}">
+  ${isBlankFigure(money(st.totals.expected, lang)) ? "" : html`<span class="ui-kpi ui-kpi-pair">${L(lang, "متوقع", "Expected")}: <strong>${money(st.totals.expected, lang)}</strong></span>`}
+  ${isBlankFigure(money(st.totals.paid, lang)) ? "" : html`<span class="ui-kpi ui-kpi-pair">${L(lang, "اتدفع", "Paid")}: <strong>${money(st.totals.paid, lang)}</strong></span>`}
+  ${isBlankFigure(money(st.totals.outstanding, lang)) ? "" : html`<span class="ui-kpi ui-kpi-pair">${L(lang, "الباقي", "Outstanding")}: <strong>${money(st.totals.outstanding, lang)}</strong></span>`}
 </section>
-<section class="card"><div class="scroll"><table><thead><tr><th>${L(lang, "الصفقة", "Deal")}</th><th>${L(lang, "الوحدة", "Unit")}</th><th>${L(lang, "المشروع", "Project")}</th><th>${L(lang, "العمولة", "Commission")}</th><th>${L(lang, "الحالة", "Status")}</th><th>${L(lang, "الفاتورة", "Invoice")}</th><th>${L(lang, "ميعاد الدفع", "Due")}</th><th>${L(lang, "المدفوع", "Paid")}</th></tr></thead>
-<tbody>${st.rows.map((c) => html`<tr><td><a href="/app/commissions/${c.id}">${dealLabel(c.deal_ref)}</a></td><td dir="ltr">${c.unit_code || "—"}</td><td>${c.project_name || "—"}</td><td>${money(c.expected_amount, lang)}</td><td>${badge(c, lang)}</td><td dir="ltr">${c.invoice_url ? html`<a href="${c.invoice_url}" target="_blank" rel="noopener noreferrer">${c.invoice_no || "🔗"}</a>` : c.invoice_no || "—"}</td><td dir="ltr">${day(c.due_on)}</td><td>${money(c.paid_amount, lang)}</td></tr>`)}</tbody></table></div></section>`
+<section class="ui-deals ui-card">${Ui.table({ head: [L(lang, "الصفقة", "Deal"), L(lang, "الوحدة", "Unit"), L(lang, "المشروع", "Project"), L(lang, "العمولة", "Commission"), L(lang, "الحالة", "Status"), L(lang, "الفاتورة", "Invoice"), L(lang, "ميعاد الدفع", "Due"), L(lang, "المدفوع", "Paid")],
+  body: st.rows.map((c) => html`<tr><td class="primary"><a href="/app/commissions/${c.id}">${dealLabel(c.deal_ref)}</a></td><td dir="ltr" data-label="${L(lang, "الوحدة", "Unit")}">${c.unit_code || dash}</td><td data-label="${L(lang, "المشروع", "Project")}">${c.project_name || dash}</td><td class="num" data-label="${L(lang, "العمولة", "Commission")}">${tdMoney(c.expected_amount, lang)}</td><td data-label="${L(lang, "الحالة", "Status")}">${badge(c, lang)}</td><td dir="ltr" data-label="${L(lang, "الفاتورة", "Invoice")}">${c.invoice_url ? html`<a href="${c.invoice_url}" target="_blank" rel="noopener noreferrer">${c.invoice_no || "🔗"}</a>` : c.invoice_no || dash}</td><td dir="ltr" data-label="${L(lang, "ميعاد الدفع", "Due")}">${day(c.due_on) === "—" ? dash : day(c.due_on)}</td><td class="num" data-label="${L(lang, "المدفوع", "Paid")}">${tdMoney(c.paid_amount, lang)}</td></tr>`) })}</section>`
     });
   });
 
