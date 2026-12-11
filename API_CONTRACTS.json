@@ -3352,7 +3352,8 @@
       "bars": ["series", "key", "params"],
       "columns": ["series", "key", "params"],
       "segbar": ["parts", "params"],
-      "hbars": ["rows", "params"]
+      "hbars": ["rows", "params"],
+      "combo": ["rows", "params"]
     },
     "web/views/credits.js": {
       "creditTable": ["actions", "lang"]
@@ -3694,6 +3695,7 @@
       "verdict": ["row", "medianPerLead", "daysRunning"]
     },
     "services/campaigns.js": {
+      "pickList": ["db", "agencyId", "now"],
       "list": ["pool", "actor"],
       "create": ["pool", "actor", "body"],
       "update": ["pool", "actor", "id", "body"],
@@ -3705,6 +3707,17 @@
       "rangeOf": ["params", "now"],
       "build": ["campaigns", "data", "params"],
       "cleanInput": ["b", "now"]
+    },
+    "web/routes/campaigns.js": {
+      "register": ["web", "params"]
+    },
+    "web/views/campaigns.js": {
+      "analyticsPage": ["params"],
+      "detailPage": ["params"],
+      "campaignForm": ["params"],
+      "errorText": ["code", "lang"],
+      "delta": ["cur", "prev", "goodWhen"],
+      "insightText": ["i", "lang"]
     }
   },
   "invariant_variable_names": {

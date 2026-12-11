@@ -113,6 +113,8 @@
  "/share": "app-only: the app is a share target",
  "/signup": "api:/auth/signup",
  "/sources": "api:/sources",
+ "/campaigns": "api:/campaigns",
+ "/campaigns/:id": "api:/campaigns/:id",
  "/add-teammate": "web-only: upgrade card of a lone owner (the app's invite screen is InviteScreen)",
  "/team": "api:/team",
  "/tg": "web-only: Telegram mini app entry",

@@ -138,6 +138,9 @@
   "sources.js": {
     "app": "Lead sources (PR 4)"
   },
+  "campaigns.js": {
+    "app": "Campaigns (CampaignsScreen)"
+  },
   "team.js": {
     "app": "Team"
   },

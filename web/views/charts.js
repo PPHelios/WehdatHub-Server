@@ -88,4 +88,27 @@ function hbars(rows, { title = "", name = "", heads = ["", ""], max = 8, lang = 
   return html`<figure class="ui-chart" data-chart="${name}"><ul class="ui-hbars" role="img" aria-label="${label}">${list.map((r, i) => html`<li><span>${r.label}</span><svg viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true"><rect class="hbar" data-i="${i}" x="0" y="0" width="${Math.max(r.value > 0 ? 2 : 0, Math.round((r.value / top) * 100))}" height="14" rx="4"></rect></svg><b dir="ltr">${text(r)}</b></li>`)}</ul>${valuesTable(list.map((r) => [r.label, text(r)]), heads, lang)}</figure>`;
 }
 
-module.exports = { bars, columns, segbar, hbars };
+/**
+ * Two numbers over time on one chart: bars for `barKey`, a line for `lineKey`, each on its own scale (the tooltip and the
+ * values table carry the real numbers). Hover shows both. rows = [{ label, <barKey>, <lineKey> }], oldest first; "" below two points.
+ * names = { bar, line } are the legend names; fmtLine formats the line's number (money).
+ */
+function combo(rows, { barKey, lineKey, names, title = "", name = "", heads = [], lang = "en", fmtLine = fmt } = {}) {
+  const list = (rows || []).map((r) => ({ label: String(r.label), b: Number(r[barKey]) || 0, l: Number(r[lineKey]) || 0 }));
+  if (list.length < 2) return "";
+  const W = 300, base = 100, top = 14, n = list.length, slot = W / n, bw = Math.min(22, slot * 0.6);
+  const maxB = Math.max(1, ...list.map((r) => r.b)), maxL = Math.max(1, ...list.map((r) => r.l));
+  const cx = (i) => Math.round(slot * i + slot / 2);
+  const ly = (v) => Math.round(base - (v / maxL) * (base - top));
+  const bars = list.map((r, i) => {
+    const h = r.b > 0 ? Math.max(3, Math.round((r.b / maxB) * (base - top))) : 0;
+    return html`<rect class="bar" data-i="${i}" x="${cx(i) - Math.round(bw / 2)}" y="${base - h}" width="${Math.round(bw)}" height="${h}" rx="3"></rect>`;
+  });
+  const path = list.map((r, i) => `${i ? "L" : "M"}${cx(i)} ${ly(r.l)}`).join(" ");
+  const hits = list.map((r, i) => html`<rect class="hit" x="${Math.round(slot * i)}" y="0" width="${Math.ceil(slot)}" height="${base}" data-x="${cx(i)}" data-y="${ly(r.l)}" data-label="${r.label}" data-value="${names.line} ${fmtLine(r.l)} · ${names.bar} ${fmt(r.b)}"></rect>`);
+  const label = `${title}: ${list.map((r) => `${r.label} ${names.line} ${fmtLine(r.l)}, ${names.bar} ${fmt(r.b)}`).join("; ")}`;
+  const table = html`<details data-chart-values><summary>${lang === "en" ? "Values" : "الأرقام"}</summary><table class="ui-table"><thead><tr><th scope="col">${heads[0]}</th><th scope="col">${names.line}</th><th scope="col">${names.bar}</th></tr></thead><tbody>${list.map((r) => html`<tr><th scope="row" dir="auto">${r.label}</th><td dir="ltr">${fmtLine(r.l)}</td><td dir="ltr">${fmt(r.b)}</td></tr>`)}</tbody></table></details>`;
+  return html`<figure class="ui-chart wide" data-chart="${name}"><svg viewBox="0 0 ${W} 124" role="img" aria-label="${label}" dir="ltr">${bars}<path class="line alt" pathLength="1" d="${path}"></path><line class="cross" x1="0" x2="0" y1="0" y2="${base}"></line><circle class="pt" r="4" cx="0" cy="0"></circle>${hits}<text class="axis" x="0" y="118" text-anchor="start">${list[0].label}</text><text class="axis" x="${W}" y="118" text-anchor="end">${list[n - 1].label}</text></svg><span class="ui-tip" aria-hidden="true"></span><ul class="ui-legend row"><li><i class="brand"></i><span>${names.bar}</span></li><li><i class="s2"></i><span>${names.line}</span></li></ul>${table}</figure>`;
+}
+
+module.exports = { bars, columns, segbar, hbars, combo };

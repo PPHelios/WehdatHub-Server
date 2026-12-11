@@ -12,6 +12,9 @@ const many = (v) => (v === undefined || v === "" ? [] : [].concat(v).flatMap((x)
 function register(api, { pool }) {
   const managers = (req, res, next) => (Authz.isManager(req.session.broker) ? next() : res.status(403).json({ error: "forbidden" }));
 
+  // The running campaigns a broker can pick on a lead: id, name, platform (no cost). Any signed-in broker.
+  api.get("/campaigns/pick", async (req, res) => res.json({ items: await Campaigns.pickList(pool, req.session.broker.agency_id) }));
+
   api.get("/campaigns", managers, async (req, res) => res.json({ items: await Campaigns.list(pool, req.session.broker), platforms: require("../domain/campaigns").PLATFORMS }));
 
   // The analytics: ?from=YYYY-MM-DD&to=YYYY-MM-DD&platform=Facebook,Google&campaign=<id>,<id>

@@ -48,6 +48,15 @@ async function resolveFor(db, agencyId, source, at = new Date()) {
   return rows[0]?.id || null;
 }
 
+/** The campaigns a broker can pick on a lead (running today): id, name, platform only (no cost). Any broker of the agency. */
+async function pickList(db, agencyId, now = new Date()) {
+  const { rows } = await db.query(
+    "SELECT id, name, platform FROM campaigns WHERE agency_id = $1 AND start_date <= $2::date AND (end_date IS NULL OR end_date >= $2::date) ORDER BY start_date DESC, created_at DESC LIMIT 50",
+    [agencyId, today(now)]
+  );
+  return rows;
+}
+
 /** True when the campaign exists in this agency (so a lead can be linked to it). */
 async function exists(db, agencyId, id) {
   if (!/^[0-9a-f-]{36}$/i.test(String(id || ""))) return false;
@@ -102,7 +111,8 @@ async function detail(pool, actor, id, opts = {}) {
     `SELECT ref, stage, (created_at AT TIME ZONE 'Africa/Cairo')::date::text AS day FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND campaign_id = $2 ORDER BY created_at DESC LIMIT 50`,
     [actor.agency_id, id]
   );
-  return { campaign: r.campaigns[0] || null, leads: rows };
+  const base = { id: own.id, name: own.name, platform: own.platform, startDate: own.start_date, endDate: own.end_date, cost: Number(own.cost_egp), note: own.note, spend: 0, leads: 0, deals: 0, commission: 0, perLead: null, perDeal: null, verdict: "new" };
+  return { campaign: { ...base, ...(r.campaigns[0] || {}) }, leads: rows };
 }
 
 /** Defaults: the last 30 Cairo days. Range is capped, from <= to. */
@@ -251,4 +261,4 @@ async function report(pool, actor, { from, to, platforms = [], campaignIds = [],
   };
 }
 
-module.exports = { list, create, update, remove, detail, report, resolveFor, exists, rangeOf, build, cleanInput };
+module.exports = { pickList, list, create, update, remove, detail, report, resolveFor, exists, rangeOf, build, cleanInput };

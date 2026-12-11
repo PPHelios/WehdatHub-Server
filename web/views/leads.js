@@ -88,7 +88,7 @@ function requestFields(lang, v = {}) {
 }
 
 /** The add form. values: { message, name, phone1..3, kind, source, source_other, lawful_basis, notes, assign_to, request (a search token saved as the client's request) } */
-function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, notice = null, error = null, duplicate = null, erased = false, extraSources = [] }) {
+function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, notice = null, error = null, duplicate = null, erased = false, extraSources = [], campaigns = [] }) {
   const known = Stages.SOURCES.some(([en]) => en === v.source) || extraSources.includes(v.source);
   return html`<form id="lead-form" method="post" action="/app/leads/new" class="stack">
   <input type="hidden" name="_csrf" value="${csrf}">
@@ -112,6 +112,7 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
     <label>${L(lang, "الموبايل *", "Phone *")}<input name="phone1" value="${v.phone1 || ""}" dir="ltr" inputmode="tel" required hx-post="/app/leads/check" data-no-lock hx-trigger="change" hx-target="#dup" hx-include="#lead-form">${phoneHelp(lang)}</label>
 
     <label>${L(lang, "المصدر", "Source")}<select name="source"><option value="">—</option>${Stages.SOURCES.map(([en, ar]) => html`<option value="${en}"${sel(v.source === en)}>${lang === "en" ? en : ar}</option>`)}${extraSources.map((x) => html`<option value="${x}"${sel(v.source === x)}>${x}</option>`)}<option value="other"${sel(v.source && !known)}>${L(lang, "أخرى", "Other")}</option></select></label>
+    ${campaigns.length ? html`<label>${L(lang, "الحملة", "Campaign")}<select name="campaign_id" data-campaign-pick><option value="">${L(lang, "تلقائي (حسب المصدر)", "Automatic (by source)")}</option>${campaigns.map((c) => html`<option value="${c.id}"${sel(v.campaign_id === c.id)}>${c.name} · ${c.platform}</option>`)}</select></label>` : ""}
     ${brokers
       ? html`<label>${L(lang, "يتسلم لـ", "Assign to")}<select name="assign_to"><option value="">${L(lang, "مش متسلم لحد", "Unassigned")}</option>${brokers.map((b) => html`<option value="${b.id}"${sel(v.assign_to === b.id)}${b.away_until && new Date(b.away_until) > new Date() ? raw(" disabled") : ""}>${brokerLabel(b, lang)}</option>`)}</select></label>`
       : ""}

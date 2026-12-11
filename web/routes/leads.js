@@ -6,6 +6,7 @@
 "use strict";
 
 const Leads = require("../../services/leads");
+const Campaigns = require("../../services/campaigns");
 const Portal = require("./portalEnquiries");
 const LeadRules = require("../../services/leadRules");
 const IntakeUrls = require("../../services/leadIntake");
@@ -114,7 +115,8 @@ function inputOf(body, manager) {
     lawfulBasis: body.lawful_basis ?? body.lawfulBasis,
     notes: body.notes,
     assignTo: manager ? body.assign_to || null : null,
-    allowErased: body.allow_erased === "1"
+    allowErased: body.allow_erased === "1",
+    campaignId: /^[0-9a-f-]{36}$/i.test(String(body.campaign_id || "")) ? body.campaign_id : undefined
   };
 }
 
@@ -466,7 +468,8 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     const { broker } = req.session;
     const brokers = isManager(broker) ? await activeBrokers(pool, broker.agency_id) : null;
     const extraSources = await IntakeUrls.sourcesFor(pool, broker.agency_id);
-    return page(req, res, { title: L(lang, "ليد جديد", "New lead"), nav: "leads", body: html`<h1>➕ ${L(lang, "ليد جديد", "New lead")}</h1>${V.leadForm({ lang, csrf: req.session.csrf, brokers, extraSources, ...opts })}` }, status);
+    const campaigns = await Campaigns.pickList(pool, broker.agency_id);
+    return page(req, res, { title: L(lang, "ليد جديد", "New lead"), nav: "leads", body: html`<h1>➕ ${L(lang, "ليد جديد", "New lead")}</h1>${V.leadForm({ lang, csrf: req.session.csrf, brokers, extraSources, campaigns, ...opts })}` }, status);
   };
 
   /** Prefill from shared or pasted text: the numbers written in it, no AI. */
@@ -502,7 +505,8 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     const { broker } = req.session;
     const brokers = isManager(broker) ? await activeBrokers(pool, broker.agency_id) : null;
     const values = { ...req.body };
-    const send = (opts) => res.type("html").send(String(V.leadForm({ lang, csrf: req.session.csrf, brokers, values, ...opts })));
+    const campaigns = await Campaigns.pickList(pool, broker.agency_id);
+    const send = (opts) => res.type("html").send(String(V.leadForm({ lang, csrf: req.session.csrf, brokers, values, campaigns, ...opts })));
     const text = String(req.body.message || "").trim();
     const voice = ((req.files && req.files.voice) || []).map((f) => ({ base64: f.buffer.toString("base64"), mimeType: f.mimetype.split(";")[0] }))[0] || null;
     if (!text && !voice) return send({ error: L(lang, "حط رسالة الليد هنا أو سجّل فويس الأول.", "Paste the client's message or record a voice note first.") });
