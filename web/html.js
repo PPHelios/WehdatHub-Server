@@ -306,7 +306,7 @@ function sideMenu(broker, tab, lang, { crm = false, path = "" } = {}) {
 
 // The CRM owner's own bottom bar: Home · Tracking · Board · Alerts · Settings.
 const CRM_BAR = NavSpec.TABS.crm.map(webTab);
-const CRM_ROOTS = new Set(["/app", "/app/owner", "/app/owner/board", "/app/notifications", "/app/settings", "/app/more"]);
+const CRM_ROOTS = new Set(["/app", "/app/owner", "/app/owner/board", "/app/owner/searches", "/app/failures", "/app/notifications", "/app/settings", "/app/more"]);
 
 /** Which place of the CRM owner's bar a page belongs to. */
 function crmTabOf(path) {

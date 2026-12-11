@@ -233,6 +233,7 @@ details.ui-values summary { cursor: pointer; color: var(--muted); }
   .ui-chart.is-armed:not(.is-in) .donut-seg { stroke-dasharray: 0 100; }
   .ui-chart.is-armed.is-in .donut-seg { transition: stroke-dasharray var(--ui-d-chart) var(--ui-ease-out); transition-delay: calc(var(--i, 0) * 90ms); }
   .ui-panel:not([hidden]) { animation: ui-fade var(--ui-d-2) ease-out; }
+}
 
 /* ---------- Skeleton, sizing helpers ---------- */
 .ui-skel { display: block; block-size: 12px; border-radius: var(--ui-r-sm); background: linear-gradient(90deg, var(--ui-fill) 0%, color-mix(in srgb, var(--card) 60%, var(--ui-fill)) 50%, var(--ui-fill) 100%); background-size: 200% 100%; }
@@ -359,3 +360,105 @@ ol.results:has(.leadcard) > li { min-inline-size: 0; max-inline-size: 100%; }
 .ui-kpis-wrap .ui-kpi-val, .ui-kpis-wrap .ui-kpi-pair strong { font-size: 1.25rem; }
 .ui-deals .ui-table td.num { text-align: start; }
 .ui-deals .ui-table td.num progress { margin-block-start: 4px; }
+
+/* P28 transitions */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.15s; } /* fade only: no slide, so nothing to mirror in RTL */
+}
+
+/* P25 usage */
+.ui-usage .ui-kpis-wrap { margin-block-end: var(--ui-3); }
+.ui-usage .ui-prog + .ui-muted, .ui-usage .ui-prog + p { margin-block-start: var(--ui-2); }
+.ui-usage details.ui-card { margin-block-start: var(--ui-3); }
+.ui-usage details > summary { cursor: pointer; font-weight: 600; }
+.ui-usage .ui-chart { margin-block-end: var(--ui-3); max-inline-size: 560px; }
+[dir="rtl"] .ui-hbars svg { transform: scaleX(-1); }
+.ui-usage .ui-table input[type="number"] { inline-size: 100%; min-inline-size: 90px; max-inline-size: 140px; }
+.ui-usage > progress { display: block; inline-size: 100%; block-size: 8px; appearance: none; border: 0; border-radius: var(--ui-r-pill); overflow: hidden; background: var(--ui-fill); accent-color: var(--chart-fill); }
+.ui-usage > progress::-webkit-progress-bar { background: var(--ui-fill); }
+.ui-usage > progress::-webkit-progress-value { background: var(--chart-fill); border-radius: var(--ui-r-pill); }
+.ui-usage > progress::-moz-progress-bar { background: var(--chart-fill); border-radius: var(--ui-r-pill); }
+
+/* P14 pagination */
+.ui-table-foot > .row { display: flex; gap: 12px; }
+.ui-table-foot a[data-pager-prev], .ui-table-foot a[data-pager-next] { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; }
+
+/* P23 agency */
+.agency-dashboard-head .ui-seg { justify-self: start; max-inline-size: 100%; overflow-x: auto; scrollbar-width: none; }
+#agency-kpis { margin-block-start: var(--ui-3); }
+.ui-progs { list-style: none; margin: 0; padding: 0; }
+.ui-prog a { color: var(--ink); text-decoration: none; font-weight: 600; }
+#leaderboard .ui-table .medal { font-size: 1.1rem; }
+#leaderboard .ui-table td.num { text-align: start; }
+#targets .ui-table td progress { min-inline-size: 90px; }
+.ui-card + .ui-card { margin-block-start: var(--ui-3); }
+.agency-dashboard .agency-dashboard-head { grid-template-columns: minmax(0, 1fr); }
+.agency-dashboard .agency-dashboard-head form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
+.agency-dashboard .agency-dashboard-head form > .row { flex-wrap: wrap; align-items: end; }
+.agency-dashboard .agency-dashboard-head select { inline-size: auto; min-inline-size: 160px; }
+/* app.css has a legacy section[data-kind] table rule (import review); undo it on desktop */
+@media (min-width: 721px) { .ui-usage[data-kind] .ui-table { display: table; } .ui-usage[data-kind] .ui-table thead { display: table-header-group; } .ui-usage[data-kind] .ui-table tbody { display: table-row-group; } }
+#leaderboard .ui-table td { padding-inline: 8px; }
+
+/* E1 shared */
+/* Tabs: one flat bar. Bordered, equal height, natural width, wraps on a phone, same in RTL (logical properties only). */
+.ui-tabbar, nav.seg, .ui-owner-tabs .tab-bar { display: flex; flex-wrap: wrap; gap: var(--ui-2); padding: 0; margin: 0 0 var(--ui-3); background: none; border: 0; border-radius: 0; overflow: visible; }
+.ui-tabbar > a, nav.seg > a, nav.seg > button, .ui-owner-tabs .tab-bar > label, .ui-owner-tabs .tab-bar > a { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-block-size: 40px; padding: 0 14px; border: 1px solid color-mix(in srgb, var(--ink) 42%, var(--card)); border-radius: var(--ui-r-md); background: var(--card); color: var(--ink); font-size: var(--ui-t-sm); font-weight: 600; line-height: 1.2; text-align: center; text-decoration: none; white-space: nowrap; box-shadow: none; cursor: pointer; transition: background var(--ui-d-1), border-color var(--ui-d-1), color var(--ui-d-1); }
+.ui-tabbar > a:hover, nav.seg > a:hover, .ui-owner-tabs .tab-bar > label:hover, .ui-owner-tabs .tab-bar > a:hover { background: var(--ui-fill); color: var(--ink); }
+.ui-tabbar > a[aria-current="page"], nav.seg > a[aria-current="page"], nav.seg > button[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); box-shadow: none; }
+.ui-tabbar > a:focus-visible, nav.seg > a:focus-visible, .ui-owner-tabs .tab-bar > a:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+.ui-owner-tabs .tab-radio:focus-visible ~ .tab-bar { outline: 0; }
+.ui-owner-tabs > .t1:focus-visible ~ .tab-bar .l1, .ui-owner-tabs > .t2:focus-visible ~ .tab-bar .l2, .ui-owner-tabs > .t3:focus-visible ~ .tab-bar .l3, .ui-owner-tabs > .t4:focus-visible ~ .tab-bar .l4, .ui-owner-tabs > .t5:focus-visible ~ .tab-bar .l5, .ui-owner-tabs > .t6:focus-visible ~ .tab-bar .l6, .ui-owner-tabs > .t7:focus-visible ~ .tab-bar .l7, .ui-owner-tabs > .t8:focus-visible ~ .tab-bar .l8 { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+.tabs.ui-owner-tabs > .t1:checked ~ .tab-bar .l1, .tabs.ui-owner-tabs > .t2:checked ~ .tab-bar .l2, .tabs.ui-owner-tabs > .t3:checked ~ .tab-bar .l3, .tabs.ui-owner-tabs > .t4:checked ~ .tab-bar .l4, .tabs.ui-owner-tabs > .t5:checked ~ .tab-bar .l5, .tabs.ui-owner-tabs > .t6:checked ~ .tab-bar .l6, .tabs.ui-owner-tabs > .t7:checked ~ .tab-bar .l7, .tabs.ui-owner-tabs > .t8:checked ~ .tab-bar .l8 { background: var(--brand); border-color: var(--brand); color: var(--on-brand); box-shadow: none; }
+.ui-owner-tabs.ui-radio-tabs .tab-bar > label { flex: 0 0 auto; padding: 0 14px; }
+@media (max-width: 520px) { .ui-tabbar > a, nav.seg > a, .ui-owner-tabs .tab-bar > label, .ui-owner-tabs .tab-bar > a { padding: 0 12px; } }
+/* Sub-tabs (only inside Money and Health): smaller, soft active state. */
+.ui-tabbar.is-sub { gap: 6px; margin-block-end: var(--ui-3); }
+.ui-tabbar.is-sub > a { min-block-size: 32px; padding: 0 12px; border-radius: var(--ui-r-sm); font-size: var(--ui-t-xs); color: var(--muted); }
+.ui-tabbar.is-sub > a[aria-current="page"] { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-ink); }
+/* Period chips: same border, pill shape, ink when active. */
+.ui-periods, nav.seg[data-period-tabs] { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 var(--ui-3); padding: 0; background: none; border: 0; }
+.ui-periods > a, nav.seg[data-period-tabs] > a { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-block-size: 32px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--ink) 42%, var(--card)); border-radius: var(--ui-r-pill); background: var(--card); color: var(--ink); font-size: var(--ui-t-xs); font-weight: 600; text-decoration: none; white-space: nowrap; box-shadow: none; }
+.ui-periods > a:hover, nav.seg[data-period-tabs] > a:hover { background: var(--ui-fill); }
+.ui-periods > a[aria-current="page"], nav.seg[data-period-tabs] > a[aria-current="page"] { background: var(--ink); border-color: var(--ink); color: var(--card); }
+.ui-periods > a:focus-visible, nav.seg[data-period-tabs] > a:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+/* Filter bar: label over input, one height, bottom-aligned, wraps on a phone. */
+.ui-filter, form.row:has(> label) { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--ui-3); margin-block: 0 var(--ui-3); }
+.ui-field, form.row > label { display: grid; gap: 4px; flex: 0 1 190px; min-inline-size: 0; font-size: var(--ui-t-xs); font-weight: 600; color: var(--muted); text-align: start; }
+.ui-field > span { line-height: 1.3; }
+.ui-filter :is(input:not([type=checkbox]), select), form.row:has(> label) :is(input:not([type=checkbox], [type=radio]), select) { inline-size: 100%; block-size: 44px; min-block-size: 44px; margin: 0; box-sizing: border-box; font-size: var(--ui-t-body); color: var(--ink); }
+.ui-filter button, form.row:has(> label) > button { flex: 0 0 auto; align-self: flex-end; min-block-size: 44px; box-sizing: border-box; }
+@media (max-width: 520px) { .ui-filter, form.row:has(> label) { gap: var(--ui-2); } .ui-field, form.row > label { flex: 1 1 calc(50% - var(--ui-2)); } .ui-filter button, form.row:has(> label) > button { flex: 1 1 100%; } }
+/* Refresh: small, quiet, text only. */
+button.ui-ghost { min-block-size: 32px; padding: 0 10px; background: none; border: 1px solid var(--line); border-radius: var(--ui-r-sm); color: var(--muted); font-size: var(--ui-t-xs); font-weight: 600; box-shadow: none; }
+button.ui-ghost:hover:not(:disabled) { background: var(--ui-fill); color: var(--ink); filter: none; box-shadow: none; }
+.ui-refresh { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-2); margin-block-end: var(--ui-3); }
+.ui-refresh .ui-muted { margin-inline-start: 0; }
+/* Key-value table: the label column is one fixed share, values align on the end edge. */
+.ui-table.is-kv { table-layout: fixed; }
+.ui-table.is-kv th[scope="row"] { position: static; inline-size: 58%; background: none; color: var(--muted); font-size: var(--ui-t-sm); font-weight: 600; white-space: normal; text-align: start; vertical-align: middle; border-block-end: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.ui-table.is-kv td { text-align: end; font-weight: 700; white-space: nowrap; }
+.ui-table.is-kv tbody tr:last-child :is(th, td) { border-block-end: 0; }
+@media (max-width: 720px) {
+  .ui-table-wrap:has(> .is-kv) { border: var(--ui-hair); background: var(--card); overflow: hidden; }
+  .ui-table.is-kv tbody { display: table-row-group; }
+  .ui-table.is-kv tr { display: table-row; padding: 0; margin: 0; border: 0; background: none; }
+  .ui-table.is-kv th[scope="row"], .ui-table.is-kv td { display: table-cell; padding: 10px 12px; }
+}
+.ui-check { display: flex; align-items: center; gap: var(--ui-2); min-block-size: 44px; font-size: var(--ui-t-sm); font-weight: 600; color: var(--ink); flex: 0 0 auto; }
+.ui-check input { inline-size: 20px; block-size: 20px; min-block-size: 0; }
+@media (max-width: 520px) { .ui-tabbar:not(.is-sub) { gap: 6px; } .ui-tabbar:not(.is-sub) > a, .ui-owner-tabs .tab-bar { gap: 6px; } .ui-tabbar:not(.is-sub) > a, .ui-owner-tabs .tab-bar > label, .ui-owner-tabs .tab-bar > a { padding: 0 9px; font-size: var(--ui-t-xs); } }
+/* A paged table scrolls with the page (the pager already bounds it), not inside its own box. */
+.ui-table-wrap:has(+ .ui-table-foot) { max-block-size: none; }
+#payments > form:first-child { margin-block-end: var(--ui-3); }
+/* Figure cards inside .grid (search review, access requests, Facebook intake): label over number, same height, same look as the KPI pills. */
+.grid:has(> .card[data-figure]) { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: stretch; margin-block: var(--ui-3); }
+.grid > .card[data-figure] { display: grid; align-content: start; gap: 2px; margin: 0; padding: var(--ui-3) var(--ui-4); box-shadow: none; }
+.grid > .card[data-figure] > span.muted:first-child { font-size: var(--ui-t-xs); line-height: 1.3; }
+.grid > .card[data-figure] > strong { font-size: var(--ui-t-kpi); font-weight: 700; line-height: 1.15; }
+.ui-field, form.row > label:not(:has(> input[type=checkbox])) { grid-template-columns: minmax(0, 1fr); }
+.ui-filter :is(input, select) { min-inline-size: 0; max-inline-size: 100%; }
+.ui-filter > a.btn { flex: 0 0 auto; align-self: flex-end; display: inline-flex; align-items: center; min-block-size: 44px; box-sizing: border-box; margin: 0; }
+@media (max-width: 520px) { .ui-filter > a.btn { flex: 1 1 100%; justify-content: center; } }
+@media (max-width: 520px) { .ui-filter .ui-field:has(> input[type=month]) { flex: 1 1 100%; } }

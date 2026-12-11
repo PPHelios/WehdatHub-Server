@@ -9,6 +9,8 @@ const Review = require("../../services/searchReview");
 const Vocab = require("../../services/searchVocab");
 const Period = require("../../lib/period");
 const { html, raw } = require("../html");
+const UI = require("../views/ui");
+const { ownerBar } = require("../views/ownerBar");
 
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
@@ -107,7 +109,8 @@ ${r.rows.map((x) => html`<tr data-case="${x.id}" data-pass="${x.pass ? "1" : "0"
     return page(req, res, {
       title: L(lang, "مراجعة البحث", "Search review"),
       nav: "owner",
-      body: html`<h1>🔎 ${L(lang, "مراجعة البحث", "Search review")}</h1>
+      body: html`${ownerBar(lang, "search")}
+<h1>${L(lang, "مراجعة البحث", "Search review")}</h1>
 <details class="card" data-howto${total === 0 && !text ? raw(" open") : ""}><summary>${L(lang, "إزاي أستخدمها؟", "How to use this page")}</summary>
 <p>${L(lang, "الأرقام فوق بتقول البحث ماشي كويس ولا لأ. ", "The figures show how search is doing. ")}<strong>${L(lang, "الطابور", "Queue")}</strong> ${L(lang, "فيه كل بحث فيه مشكلة (بلاغ من سمسار، فحص الليل، أو متكرر) مرة واحدة: افتحه وعلّم الكلمة (بنعرض الأثر قبل الحفظ) أو ضيفه كحالة اختبار لو القاعدة غلط، وبعدين «أعد الفحص». ", "has every problem search once (a broker report, the nightly check, or a repeat): open it and teach a word (the impact is shown before saving), or keep it as a test case when the rule is wrong, then Re-check. ")}<strong>${L(lang, "الكلمات", "Vocabulary")}</strong> ${L(lang, "كلمات الذكاء المقترحة والمعتمدة. ", "holds the words the AI proposed and the approved ones. ")}<strong>${L(lang, "حالات الاختبار", "Test cases")}</strong> ${L(lang, "بتتشغل كل مرة وبتبين نجحت ولا فشلت.", "run every time and show pass or fail.")}</p></details>
 ${Period.tabs(PATH, params, p.key, lang)}
@@ -126,14 +129,14 @@ ${card("الذكاء والمحلل مختلفين", "AI and parser differ", pct
 ${card("المحلل بس", "Parser only", pct(n.ask_parser, n.ask), String(n.ask_parser))}
 ${card("فتح أو بعت مشروع", "Opened or sent a project", n.ask_used, String(n.ask_refined) + " " + L(lang, "تعديل فلتر", "refinements"))}
 </div>
-<nav class="seg" data-queue>${tab("queue", "الطابور", "Queue", sum.open.reports + sum.open.audit)}${tab("vocab", "الكلمات", "Vocabulary", sum.open.words)}${tab("cases", "حالات الاختبار", "Test cases", 0)}</nav>${noteBox}
-${view === "vocab" ? "" : html`<form method="get" action="${PATH}" class="row" data-filters>
+<nav class="ui-tabbar is-sub" data-queue aria-label="${L(lang, "الأقسام", "Sections")}">${tab("queue", "الطابور", "Queue", sum.open.reports + sum.open.audit)}${tab("vocab", "الكلمات", "Vocabulary", sum.open.words)}${tab("cases", "حالات الاختبار", "Test cases", 0)}</nav>${noteBox}
+${view === "vocab" ? "" : html`<form method="get" action="${PATH}" class="ui-filter" data-filters>
 <input type="hidden" name="period" value="${p.key}"><input type="hidden" name="view" value="${view}">
-<input type="search" name="q" value="${text}" aria-label="${L(lang, "دوّر في البحث", "Search text")}" placeholder="${L(lang, "دوّر في البحث", "Search text")}">
-${view === "cases" ? "" : html`<select name="status" aria-label="${L(lang, "الحالة", "Status")}"><option value="open"${status === "open" ? raw(" selected") : ""}>${L(lang, "مفتوح", "Open")}</option><option value="done"${status === "done" ? raw(" selected") : ""}>${L(lang, "اتقفل", "Done")}</option><option value="all"${status === "all" ? raw(" selected") : ""}>${L(lang, "الكل", "All")}</option></select>`}
-${view === "queue" ? html`<select name="type" aria-label="${L(lang, "النوع", "Type")}"><option value="">${L(lang, "كل الأنواع", "All types")}</option>${Object.keys(Review.TYPES).map((t) => html`<option value="${t}"${t === type ? raw(" selected") : ""}>${t}</option>`)}</select>` : ""}
-<label class="row"><input type="checkbox" name="changed" value="1"${changed ? raw(" checked") : ""}> ${L(lang, "اتغير آخر يوم", "Changed in the last day")}</label>
-<button class="secondary">${L(lang, "فلتر", "Filter")}</button></form>`}
+${UI.field(L(lang, "دوّر في البحث", "Search text"), html`<input type="search" name="q" value="${text}" placeholder="${L(lang, "دوّر في البحث", "Search text")}">`)}
+${view === "cases" ? "" : UI.field(L(lang, "الحالة", "Status"), html`<select name="status"><option value="open"${status === "open" ? raw(" selected") : ""}>${L(lang, "مفتوح", "Open")}</option><option value="done"${status === "done" ? raw(" selected") : ""}>${L(lang, "اتقفل", "Done")}</option><option value="all"${status === "all" ? raw(" selected") : ""}>${L(lang, "الكل", "All")}</option></select>`)}
+${view === "queue" ? UI.field(L(lang, "النوع", "Type"), html`<select name="type"><option value="">${L(lang, "كل الأنواع", "All types")}</option>${Object.keys(Review.TYPES).map((t) => html`<option value="${t}"${t === type ? raw(" selected") : ""}>${t}</option>`)}</select>`) : ""}
+<label class="ui-check"><input type="checkbox" name="changed" value="1"${changed ? raw(" checked") : ""}> <span>${L(lang, "اتغير آخر يوم", "Changed in the last day")}</span></label>
+<button type="submit">${L(lang, "فلتر", "Filter")}</button></form>`}
 <section class="card stack" data-view-body="${view}">${content}</section>
 ${Period.pager(PATH, params, pg, total, lang)}`
     });

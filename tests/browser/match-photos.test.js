@@ -84,7 +84,7 @@ async function openPage(mode = "codes") {
   const pg = await ctx.newPage();
   pg.setDefaultTimeout(20000);
   const errors = [];
-  pg.on("pageerror", (e) => errors.push(e.message));
+  pg.on("pageerror", (e) => /^Transition was aborted/.test(e.message) ? undefined : errors.push(e.message));
   const zipUploads = [];
   pg.on("request", (r) => { if (r.method() === "POST" && /application\/zip|\.zip/.test(`${r.headers()["content-type"] || ""}${r.postData() || ""}`.slice(0, 400))) zipUploads.push(r.url()); });
   const br = h.BROKERS.manager;

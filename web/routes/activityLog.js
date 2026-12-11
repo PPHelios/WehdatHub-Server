@@ -6,6 +6,7 @@ const ActivityLog = require("../../services/activityLog");
 const LeadRules = require("../../services/leadRules");
 const Dash = require("../../services/dashboards");
 const { html } = require("../html");
+const UI = require("../views/ui");
 
 const { L } = require("../../lib/copy");
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -38,14 +39,12 @@ function register(web, { pool, page }) {
       nav: "notifications",
       body: html`<h1>🗂️ ${L(lang, "سجل النشاط", "Activity log")}</h1>
 <p class="muted">${L(lang, `كل العمليات المهمة: مين عملها وإمتى ومن أي جهاز. بيتحفظ ${ActivityLog.KEEP_DAYS} يوم.`, `Every important action: who, when and from which device. Kept ${ActivityLog.KEEP_DAYS} days.`)}</p>
-<form method="get" action="/app/activity-log" class="row" data-activity-filter>
-  <label>${L(lang, "من", "From")} <input type="date" name="from" value="${fromDay}"></label>
-  <label>${L(lang, "لغاية", "To")} <input type="date" name="to" value="${toDay}"></label>
-  <label>${L(lang, "مين", "Who")}
-    <select name="person"><option value="">${L(lang, "الكل", "Everyone")}</option>${people.map((p) => html`<option value="${p.id}"${p.id === person ? html` selected` : ""}>${p.name}</option>`)}</select></label>
-  <label>${L(lang, "العملية", "Action")} <input type="search" name="action" value="${action}" maxlength="40"></label>
-  <button type="submit" class="secondary">${L(lang, "فلتر", "Filter")}</button>
-</form>
+${UI.filterBar({ action: "/app/activity-log", data: { "activity-filter": "" }, submit: L(lang, "فلتر", "Filter"), fields: [
+  UI.field(L(lang, "من تاريخ", "From"), html`<input type="date" name="from" value="${fromDay}">`),
+  UI.field(L(lang, "لحد تاريخ", "To"), html`<input type="date" name="to" value="${toDay}">`),
+  UI.field(L(lang, "مين", "Who"), html`<select name="person"><option value="">${L(lang, "الكل", "Everyone")}</option>${people.map((p) => html`<option value="${p.id}"${p.id === person ? html` selected` : ""}>${p.name}</option>`)}</select>`),
+  UI.field(L(lang, "العملية", "Action"), html`<input type="search" name="action" value="${action}" maxlength="40">`)
+] })}
 <div class="stack" data-activity-log>${groups.length ? groups.map((g) => html`<section class="card log-day" data-day="${g.day}"><h2>${dayLabel(g.day)}</h2><ul class="log-list">${g.rows.map((r) => html`<li data-log="${r.id}"><span class="log-ic" aria-hidden="true">${ActivityLog.iconOf(r.operation_type)}</span><span class="log-main"><span><b>${r.broker_name || ""}</b> ${ActivityLog.describe(r, lang)}</span><span class="muted small">${timeOf(r.created_at)}</span>${techOk ? html`<details class="small"><summary>${L(lang, "تفاصيل", "Details")}</summary><span dir="ltr" class="muted">${r.operation_type} · ${r.ip || ""} ${String(r.user_agent || "").slice(0, 60)}</span></details>` : ""}</span></li>`)}</ul></section>`) : html`<p class="card muted">${L(lang, "مفيش حاجة في الفترة دي.", "Nothing in this period.")}</p>`}</div>
 <p class="row">${n > 0 ? html`<a href="${pageLink(n - 1)}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} ${log.more ? html`<a href="${pageLink(n + 1)}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p>`,
     });

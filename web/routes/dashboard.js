@@ -29,6 +29,8 @@ const Referrals = require("../../services/referrals");
 const Intake = require("../../services/leadIntake");
 const Plans = require("../../domain/plans");
 const UI = require("../views/ui");
+const AdminBoardView = require("./adminBoard");
+const OwnerBar = require("../views/ownerBar");
 const Phone = require("../../domain/phone");
 const { html, isBlankFigure } = require("../html");
 const { tabs } = require("../views/tabs");
@@ -59,25 +61,17 @@ const notFound = (req, res, page) =>
 
 /** N6: this month's progress against each broker's target. */
 function targetsSection(rows, lang) {
-  const bar = (n, of) => (of ? html`<progress max="100" value="${Math.min(100, Targets.pct(n, of))}"></progress> ${Targets.pct(n, of)}%` : "—");
-  return html`<section class="card" id="targets">
-  <h2>🎯 ${L(lang, "أهداف الشهر", "This month's targets")}</h2>
-  ${rows.length
-    ? html`<div class="scroll"><table><thead><tr><th scope="col">${L(lang, "البروكر", "Broker")}</th><th scope="col">${L(lang, "صفقات", "Deals")}</th><th scope="col"></th><th scope="col">${L(lang, "العمولة", "Commission")}</th><th scope="col"></th></tr></thead>
-  <tbody>${rows.map((r) => html`<tr data-target="${r.id}"><td>${r.name}</td><td>${r.deals}${r.target_deals ? ` / ${r.target_deals}` : ""}</td><td>${bar(r.deals, r.target_deals)}</td><td>${money(r.commission, lang)}${r.target_commission ? html` / ${money(r.target_commission, lang)}` : ""}</td><td>${bar(r.commission, r.target_commission)}</td></tr>`)}</tbody></table></div>`
-    : html`<p class="muted">${L(lang, "مفيش أهداف. حط هدف لكل بروكر من صفحة الفريق.", "No targets yet. Set one per broker on the Team page.")} <a href="/app/team">${L(lang, "الفريق", "Team")}</a></p>`}
-</section>`;
+  const bar = (n, of) => (of ? html`<progress max="100" value="${Math.min(100, Targets.pct(n, of))}" aria-label="${Targets.pct(n, of)}%"></progress><span class="small">${Targets.pct(n, of)}%</span>` : "—");
+  return UI.card({ title: `🎯 ${L(lang, "أهداف الشهر", "This month's targets")}`, id: "targets", body: rows.length
+    ? UI.table({ head: [L(lang, "البروكر", "Broker"), L(lang, "صفقات", "Deals"), "", L(lang, "العمولة", "Commission"), ""], body: rows.map((r) => html`<tr data-target="${r.id}"><td class="primary">${r.name}</td><td class="num" data-label="${L(lang, "صفقات", "Deals")}">${r.deals}${r.target_deals ? ` / ${r.target_deals}` : ""}</td><td data-label="${L(lang, "تقدم الصفقات", "Deals progress")}">${bar(r.deals, r.target_deals)}</td><td class="num" data-label="${L(lang, "العمولة", "Commission")}">${money(r.commission, lang)}${r.target_commission ? html` / ${money(r.target_commission, lang)}` : ""}</td><td data-label="${L(lang, "تقدم العمولة", "Commission progress")}">${bar(r.commission, r.target_commission)}</td></tr>`) })
+    : html`<p class="ui-empty">${L(lang, "مفيش أهداف. حط هدف لكل بروكر من صفحة الفريق.", "No targets yet. Set one per broker on the Team page.")} <a href="/app/team">${L(lang, "الفريق", "Team")}</a></p>` });
 }
 
 /** N4: rented units whose lease ends in the next 90 days. */
 function leaseEnds(rows, lang) {
-  return html`<section class="card" id="lease-ends">
-  <h2>🔑 ${L(lang, "عقود إيجار بتخلص خلال 90 يوم", "Leases ending in the next 90 days")}</h2>
-  ${rows.length
-    ? html`<div class="scroll"><table><thead><tr><th scope="col">${L(lang, "الوحدة", "Unit")}</th><th scope="col">${L(lang, "بتخلص", "Ends")}</th><th scope="col">${L(lang, "المستأجر", "Tenant")}</th><th scope="col">${L(lang, "البروكر", "Broker")}</th><th scope="col">${L(lang, "الإيجار", "Rent")}</th></tr></thead>
-  <tbody>${rows.map((r) => html`<tr data-lease-end="${r.code}"><td><a href="/app/units/${encodeURIComponent(r.code)}#lease">${r.code}</a></td><td dir="ltr">${r.end.toISOString().slice(0, 10)}</td><td>${r.tenant_name || "—"}</td><td>${r.broker_name || "—"}${r.remind ? " 🔔" : ""}</td><td>${r.rent ? money(r.rent, lang) : "—"}</td></tr>`)}</tbody></table></div>`
-    : html`<p class="muted">${L(lang, "مفيش. سجّل عقد الإيجار من صفحة الوحدة المؤجرة.", "None. Enter a lease on the rented unit's page.")}</p>`}
-</section>`;
+  return UI.card({ title: `🔑 ${L(lang, "عقود إيجار بتخلص خلال 90 يوم", "Leases ending in the next 90 days")}`, id: "lease-ends", body: rows.length
+    ? UI.table({ head: [L(lang, "الوحدة", "Unit"), L(lang, "بتخلص", "Ends"), L(lang, "المستأجر", "Tenant"), L(lang, "البروكر", "Broker"), L(lang, "الإيجار", "Rent")], body: rows.map((r) => html`<tr data-lease-end="${r.code}"><td class="primary"><a href="/app/units/${encodeURIComponent(r.code)}#lease">${r.code}</a></td><td dir="ltr" data-label="${L(lang, "بتخلص", "Ends")}">${r.end.toISOString().slice(0, 10)}</td><td data-label="${L(lang, "المستأجر", "Tenant")}">${r.tenant_name || "—"}</td><td data-label="${L(lang, "البروكر", "Broker")}">${r.broker_name || "—"}${r.remind ? " 🔔" : ""}</td><td class="num" data-label="${L(lang, "الإيجار", "Rent")}">${r.rent ? money(r.rent, lang) : "—"}</td></tr>`) })
+    : html`<p class="ui-empty">${L(lang, "مفيش. سجّل عقد الإيجار من صفحة الوحدة المؤجرة.", "None. Enter a lease on the rented unit's page.")}</p>` });
 }
 
 function dashboardTitle(d, lang) {
@@ -105,7 +99,8 @@ function preEndBanner(allowance, lang) {
 }
 
 function agencyPage(d, lang, { team = "", ai = "", settings = "", open = 0, unitWarning = "", planWarning = "", from = "", to = "" } = {}) {
-  const kpi = (label, value, attr) => isBlankFigure(value) ? "" : html`<div class="kpi" data-kpi="${attr}"><span class="muted small">${label}</span><strong>${value}</strong></div>`;
+  // count: a whole number to count up (the <strong> stays the text a test or a no-script reader sees).
+  const kpi = (label, value, attr, count) => isBlankFigure(value) ? "" : html`<div class="ui-kpi" data-kpi="${attr}" data-figure><span class="ui-kpi-label">${label}</span><span class="ui-kpi-val">${count === undefined ? html`<strong>${value}</strong>` : html`<span data-count-to="${Number(count)}" data-count-key="dash-${attr}"><strong>${value}</strong></span>`}</span></div>`;
   const q = d.brokerId ? `&broker=${d.brokerId}` : d.teamLeadId ? `&team=${d.teamLeadId}` : "";
   const todo = [
     ["uncontacted", d.uncontacted, L(lang, "ليدز جديدة من غير تواصل", "New leads nobody called"), `/app/leads?queue=uncontacted${q}`],
@@ -113,20 +108,16 @@ function agencyPage(d, lang, { team = "", ai = "", settings = "", open = 0, unit
     ["unassigned", d.unassigned, L(lang, "ليدز من غير بروكر", "Leads with no broker"), "/app/leads?queue=unassigned"],
     ["stale", d.units.stale, L(lang, "وحدات محتاجة تأكيد (21 يوم)", "Units to confirm (21 days)"), "/app/units?status=active&old=1"]
   ].filter(([key]) => key !== "unassigned" || d.mode !== "solo" || d.unassigned > 0);
-  const reportLinks = html`${d.reports.sources ? html`<a class="btn secondary small" href="/app/sources">${L(lang, "المصادر وتكلفة الإعلانات", "Sources and ad cost")}</a>` : ""}${d.reports.winLoss ? html`<a class="btn secondary small" href="/app/winloss">${L(lang, "المكسب والخسارة", "Win and loss")}</a>` : ""}`;
   const maxStage = Math.max(1, ...Object.values(d.pipeline));
-  const maxWeek = Math.max(1, ...(d.weekly || []));
   return html`<div class="agency-dashboard">
 <header class="agency-dashboard-head">
 <h1>${dashboardTitle(d, lang)}</h1>
 <form method="get" action="/app/dashboard" class="stack" data-dash-filters>
-  <nav class="seg" aria-label="${L(lang, "الفترة", "Period")}">${Dash.PERIODS.map(
-    (p) => html`<a href="/app/dashboard?days=${p}${q}"${p === d.days && !from && !to ? html` aria-current="page"` : ""}>${L(lang, `${p} يوم`, `${p} days`)}</a>`
-  )}</nav>
+  ${UI.seg(L(lang, "الفترة", "Period"), Dash.PERIODS.map((p) => [`/app/dashboard?days=${p}${q}`, L(lang, `${p} يوم`, `${p} days`)]), from || to ? "" : `/app/dashboard?days=${d.days}${q}`)}
   <input type="hidden" name="days" value="${d.days}">
-  <div class="row">
-    <label>${L(lang, "من تاريخ", "From date")} <input type="date" name="from" value="${from}"></label>
-    <label>${L(lang, "لحد تاريخ", "To date")} <input type="date" name="to" value="${to}"></label>
+  <div class="ui-filter">
+    <label class="ui-field"><span>${L(lang, "من تاريخ", "From date")}</span><input type="date" name="from" value="${from}"></label>
+    <label class="ui-field"><span>${L(lang, "لحد تاريخ", "To date")}</span><input type="date" name="to" value="${to}"></label>
     <button type="submit" class="secondary">${L(lang, "اعرض الفترة", "Apply date range")}</button>
   </div>
   ${d.team.length ? html`<select name="broker" data-autosubmit aria-label="${L(lang, "البروكر", "Broker")}"><option value="">${L(lang, "كل الفريق", "Whole team")}</option>${d.team.map((b) => html`<option value="${b.id}"${b.id === d.brokerId ? html` selected` : ""}>${b.name}</option>`)}</select>` : ""}
@@ -136,65 +127,39 @@ function agencyPage(d, lang, { team = "", ai = "", settings = "", open = 0, unit
 </header>
 ${planWarning}
 ${unitWarning}
-<div class="kpis agency-dashboard-metrics">
-  ${kpi(L(lang, "ليدز جديدة", "New leads"), d.leads, "leads")}
-  ${kpi(L(lang, "صفقات", "Deals"), d.deals.n, "deals")}
+<div class="ui-kpis ui-kpis-wrap" id="agency-kpis">
+  ${kpi(L(lang, "ليدز جديدة", "New leads"), d.leads, "leads", d.leads)}
+  ${kpi(L(lang, "صفقات", "Deals"), d.deals.n, "deals", d.deals.n)}
   ${kpi(L(lang, "العمولة", "Commission"), money(d.deals.commission, lang), "commission")}
-  ${kpi(L(lang, "وحدات متاحة", "Active units"), d.units.active, "units")}
+  ${kpi(L(lang, "وحدات متاحة", "Active units"), d.units.active, "units", d.units.active)}
 </div>
 ${tabs("dash_tab", [
   [L(lang, "الليدز", "Leads"), html`<div class="agency-dashboard-overview">
-<section class="card list" id="needs-action"><h2>${L(lang, "محتاج تتصرف", "Needs action")}</h2>
-${todo.some(([, n]) => n)
-  ? html`<ul class="rows">${todo.filter(([, n]) => n).map(
-      ([k, n, label, href]) => html`<li data-kpi="${k}"><a class="listrow" href="${href}">${label}<b class="chip late">${n}</b></a></li>`
+${UI.card({ title: L(lang, "محتاج تتصرف", "Needs action"), id: "needs-action", body: todo.some(([, n]) => n)
+  ? html`<ul class="ui-inbox">${todo.filter(([, n]) => n).map(
+      ([k, n, label, href]) => html`<li data-kpi="${k}"><a${k === "overdue" || k === "uncontacted" ? html` class="bad"` : ""} href="${href}"><span>${label}</span><b>${n}</b></a></li>`
     )}</ul>`
-  : html`<p class="muted agency-dashboard-clear">${L(lang, "مفيش حاجة محتاجة متابعة دلوقتي.", "Nothing needs your attention right now.")}</p>`}
-</section>
-<section class="card" id="funnel">
-  <h2>${L(lang, "المراحل دلوقتي", "Pipeline now")}</h2>
-  <ul class="funnel">${Stages.STAGES.map((s) => html`<li data-stage="${s}"><a href="/app/leads?tab=${s}${q}">${Stages.stageLabel(s, lang)}</a><progress aria-label="${Stages.stageLabel(s, lang)}" max="${maxStage}" value="${d.pipeline[s]}"></progress><b>${d.pipeline[s]}</b></li>`)}</ul>
-</section>
+  : html`<p class="ui-empty agency-dashboard-clear">${L(lang, "مفيش حاجة محتاجة متابعة دلوقتي.", "Nothing needs your attention right now.")}</p>` })}
+${UI.card({ title: L(lang, "المراحل دلوقتي", "Pipeline now"), id: "funnel", body: html`<ul class="ui-progs">${Stages.STAGES.map((s) => html`<li class="ui-prog" data-stage="${s}"><a href="/app/leads?tab=${s}${q}">${Stages.stageLabel(s, lang)}</a><b>${d.pipeline[s]}</b><progress aria-label="${Stages.stageLabel(s, lang)}" max="${maxStage}" value="${d.pipeline[s]}"></progress></li>`)}</ul>` })}
 ${d.weekly && d.weekly.some(Boolean)
-  ? html`<section class="card" id="weekly"><h2>${L(lang, "ليدز جديدة كل أسبوع", "New leads per week")}</h2>
-  <ol class="bars" aria-label="${L(lang, "آخر 8 أسابيع", "Last 8 weeks")}">${d.weekly.map((n, i) => html`<li title="${n}"><span class="bar" data-h="${Math.round((n * 10) / maxWeek)}"></span><span class="small">${n}</span><span class="muted small">${i === 7 ? L(lang, "ده", "now") : `-${7 - i}`}</span></li>`)}</ol>
-</section>`
+  ? UI.card({ title: L(lang, "ليدز جديدة كل أسبوع", "New leads per week"), id: "weekly", body: UI.columns(d.weekly.map((n, i) => ({ label: i === 7 ? L(lang, "ده", "now") : `-${7 - i}`, value: n, text: String(n) })), { title: L(lang, "آخر 8 أسابيع", "Last 8 weeks"), name: "dash-weekly" }) })
   : ""}
 ${d.coldCalls && (d.coldCalls.worked || d.coldCalls.converted || d.coldCalls.callbacks)
-  ? html`<section class="card" id="cold-calls-dash"><h2>📞 ${L(lang, "قوائم المكالمات", "Cold calling")}</h2>
-  <p class="muted">${L(lang, "متصلة", "Worked")}: <b>${d.coldCalls.worked}</b> · ${L(lang, "معاودة اتصال", "Callbacks")}: <b>${d.coldCalls.callbacks}</b> · ${L(lang, "تحولت لليدز", "Converted")}: <b>${d.coldCalls.converted}</b> (${d.coldCalls.conversionPct}%)</p>
-  ${(d.coldCalls.byCaller || []).length ? html`<ul class="rows">${d.coldCalls.byCaller.map((c) => html`<li class="listrow"><span>${c.name}</span><span>${c.worked} · ✅ ${c.converted}</span></li>`)}</ul>` : ""}
-</section>`
+  ? UI.card({ title: `📞 ${L(lang, "قوائم المكالمات", "Cold calling")}`, id: "cold-calls-dash", body: html`<p class="muted">${L(lang, "متصلة", "Worked")}: <b>${d.coldCalls.worked}</b> · ${L(lang, "معاودة اتصال", "Callbacks")}: <b>${d.coldCalls.callbacks}</b> · ${L(lang, "تحولت لليدز", "Converted")}: <b>${d.coldCalls.converted}</b> (${d.coldCalls.conversionPct}%)</p>
+  ${(d.coldCalls.byCaller || []).length ? UI.table({ head: [L(lang, "البروكر", "Broker"), L(lang, "متصلة", "Worked"), L(lang, "تحولت لليدز", "Converted")], body: d.coldCalls.byCaller.map((c) => html`<tr><td class="primary">${c.name}</td><td class="num" data-label="${L(lang, "متصلة", "Worked")}">${c.worked}</td><td class="num" data-label="${L(lang, "تحولت لليدز", "Converted")}">${c.converted}</td></tr>`) }) : ""}` })
   : ""}
 ${d.sources && d.sources.length
-  ? html`<section class="card" id="top-sources"><h2>${L(lang, "أكتر مصادر الليدز", "Top lead sources")}</h2>
-  <ul class="rows">${d.sources.map((x) => html`<li class="listrow">${x.source === "-" ? L(lang, "من غير مصدر", "No source") : Stages.sourceLabel(x.source, lang)}<b>${x.n}</b></li>`)}</ul>
-  <p class="row">${reportLinks}</p>
-</section>`
-  : d.reports.sources || d.reports.winLoss ? html`<p class="row agency-dashboard-report-links">${reportLinks}</p>` : ""}
+  ? UI.card({ title: L(lang, "أكتر مصادر الليدز", "Top lead sources"), id: "top-sources", body: html`${UI.hbars(d.sources.map((x) => ({ label: x.source === "-" ? L(lang, "من غير مصدر", "No source") : Stages.sourceLabel(x.source, lang), value: Number(x.n), text: String(x.n) })), "dash-sources")}`})
+  : ""}
 </div>
 `],
-  ...(d.mode === "solo" ? [[L(lang, "شغلي", "My work"), team]] : [[L(lang, "الفريق", "Team"), html`<section class="card" id="leaderboard">
-  <h2>${L(lang, `ترتيب البروكرز (آخر ${d.days} يوم)`, `Leaderboard (last ${d.days} days)`)}</h2>
-  ${d.board.length
-    ? html`<ol class="board">${d.board.map(
-        (b, i) => html`<li data-broker="${b.id}"><details><summary><span class="medal">${medal(i)}</span><strong>${b.name}</strong><span class="muted small">${L(lang, `${b.deals} صفقة`, `${b.deals} deal(s)`)} · ${money(b.commission, lang)}</span></summary>
-  <dl class="bfacts">
-    <div><dt>${L(lang, "ليدز جديدة", "New leads")}</dt><dd>${b.leads}</dd></div>
-    <div><dt>${L(lang, "مكالمات", "Contacted")}</dt><dd>${b.contacted}</dd></div>
-    <div><dt>${L(lang, "تحريك للأمام", "Moved forward")}</dt><dd>${b.forward}</dd></div>
-    <div><dt>${L(lang, "معاينات", "Showings")}</dt><dd>${b.viewings}</dd></div>
-    <div><dt>${L(lang, "وحدات أضافها", "Units added")}</dt><dd>${b.units}</dd></div>
-    <div><dt>${L(lang, "وقت الرد", "Response time")}</dt><dd>${minutes(b.responseMin, lang)}</dd></div>
-    <div><dt>${L(lang, "ليدز مفتوحين", "Open leads")}</dt><dd>${b.open}</dd></div>
-  </dl></details></li>`
-      )}</ol>
+  ...(d.mode === "solo" ? [[L(lang, "شغلي", "My work"), team]] : [[L(lang, "الفريق", "Team"), html`${UI.card({ title: L(lang, `ترتيب البروكرز (آخر ${d.days} يوم)`, `Leaderboard (last ${d.days} days)`), id: "leaderboard", body: html`${d.board.length
+    ? html`${UI.table({ head: [L(lang, "البروكر", "Broker"), L(lang, "صفقات", "Deals"), L(lang, "العمولة", "Commission"), L(lang, "ليدز جديدة", "New leads"), L(lang, "مكالمات", "Contacted"), L(lang, "تحريك للأمام", "Moved forward"), L(lang, "معاينات", "Showings"), L(lang, "وحدات أضافها", "Units added"), L(lang, "وقت الرد", "Response time"), L(lang, "ليدز مفتوحين", "Open leads")], body: d.board.map((b, i) => html`<tr data-broker="${b.id}"><td class="primary"><span class="medal">${medal(i)}</span> <strong>${b.name}</strong></td><td class="num" data-label="${L(lang, "صفقات", "Deals")}">${b.deals}</td><td class="num" data-label="${L(lang, "العمولة", "Commission")}">${money(b.commission, lang)}</td><td class="num" data-label="${L(lang, "ليدز جديدة", "New leads")}">${b.leads}</td><td class="num" data-label="${L(lang, "مكالمات", "Contacted")}">${b.contacted}</td><td class="num" data-label="${L(lang, "تحريك للأمام", "Moved forward")}">${b.forward}</td><td class="num" data-label="${L(lang, "معاينات", "Showings")}">${b.viewings}</td><td class="num" data-label="${L(lang, "وحدات أضافها", "Units added")}">${b.units}</td><td class="num" data-label="${L(lang, "وقت الرد", "Response time")}">${minutes(b.responseMin, lang)}</td><td class="num" data-label="${L(lang, "ليدز مفتوحين", "Open leads")}">${b.open}</td></tr>`) })}
   <p class="muted small">${L(lang, "الترتيب: الصفقات، بعدين العمولة، بعدين التحريك للأمام. بنحسب الوقت من وصول الليد لأول تواصل. الوسيط يعني نص الأوقات أقصر منه ونصها أطول.", "Ranked by deals, then commission, then moves forward. Response time = median from a lead arriving to its first contact.")}</p>`
-    : html`<p class="muted">${L(lang, "مفيش نشاط في الفترة دي.", "No activity in this period.")}</p>`}
-</section>${team}`]]),
+    : html`<p class="muted">${L(lang, "مفيش نشاط في الفترة دي.", "No activity in this period.")}</p>`}` })}${team}`]]),
   [L(lang, "الذكاء الاصطناعي", "AI use"), html`${ai}`],
   [L(lang, "الإعدادات", "Settings"), html`${settings}`]
-], { open })}
+], { open, cls: "ui-owner-tabs ui-radio-tabs" })}
 </div>`;
 }
 
@@ -320,8 +285,8 @@ function paymentsSection(b, lang) {
   const day = day10;
   return html`<section class="card" id="payments">
   <form method="post" action="/app/owner/payment-channels" class="stack">
-    <label><input type="checkbox" name="sms" value="1"${b.channels?.sms ? html` checked` : ""}> ${L(lang, "تفعيل التحقق برسائل البنك", "Enable bank SMS verification")}</label>
-    <label><input type="checkbox" name="telegram" value="1"${b.channels?.telegram ? html` checked` : ""}> ${L(lang, "تفعيل الموافقة اليدوية في تيليجرام", "Enable manual Telegram approval")}</label>
+    <label class="ui-check"><input type="checkbox" name="sms" value="1"${b.channels?.sms ? html` checked` : ""}> ${L(lang, "تفعيل التحقق برسائل البنك", "Enable bank SMS verification")}</label>
+    <label class="ui-check"><input type="checkbox" name="telegram" value="1"${b.channels?.telegram ? html` checked` : ""}> ${L(lang, "تفعيل الموافقة اليدوية في تيليجرام", "Enable manual Telegram approval")}</label>
     <button type="submit">${L(lang, "حفظ", "Save")}</button>
   </form>
   <h2>💳 ${L(lang, "مدفوعات مستنية التأكيد", "Payments to confirm")}</h2>
@@ -453,10 +418,10 @@ const STUCK = {
 };
 
 /** Onboarding: brokers who joined 2+ days ago and are stuck, with a WhatsApp link to reach them. */
-function stuckSection(stuck, lang) {
+function stuckSection(stuck, lang, pg) {
   const day = (t) => (t ? new Date(t).toISOString().slice(0, 10) : "—");
   return html`<section class="card" id="stuck">
-  <h2>🧭 ${L(lang, `بروكرز محتاجين مساعدة (${stuck.length})`, `Brokers who need a hand (${stuck.length})`)}</h2>
+  <h2>🧭 ${L(lang, `بروكرز محتاجين مساعدة (${pg.total})`, `Brokers who need a hand (${pg.total})`)}</h2>
   ${stuck.length
     ? html`<div class="ui-table-wrap"><table class="ui-table">
   <thead><tr><th scope="col">${L(lang, "البروكر", "Broker")}</th><th scope="col">${L(lang, "الشركة", "Agency")}</th><th scope="col">${L(lang, "انضم", "Joined")}</th><th scope="col">${L(lang, "آخر نشاط", "Last active")}</th><th scope="col">${L(lang, "واقف عند", "Stuck at")}</th><th scope="col"></th></tr></thead>
@@ -464,7 +429,7 @@ function stuckSection(stuck, lang) {
     (b) => html`<tr data-stuck="${b.id}"><td class="primary">${b.name} <span class="muted">(${b.role})</span></td><td data-label="${L(lang, "الشركة", "Agency")}">${b.agency_name}</td><td dir="ltr" data-label="${L(lang, "انضم", "Joined")}">${day(b.created_at)}</td><td dir="ltr" data-label="${L(lang, "آخر نشاط", "Last active")}">${day(b.last_active_at)}</td>
     <td data-label="${L(lang, "واقف عند", "Stuck at")}"><span class="ui-dot warn">${b.reasons.map((r) => (STUCK[r] || [r, r])[lang === "en" ? 1 : 0]).join(" · ")}</span></td>
     <td class="acts"><a class="btn secondary" target="_blank" rel="noopener" href="https://wa.me/${String(b.phone_number).replace(/[^0-9]/g, "")}">💬 ${L(lang, "كلّمه", "Message")}</a></td></tr>`
-  )}</tbody></table></div>`
+  )}</tbody></table></div>${pg.foot}`
     : html`<p class="muted">${L(lang, "مفيش حد واقف دلوقتي.", "Nobody is stuck right now.")}</p>`}
 </section>`;
 }
@@ -556,15 +521,30 @@ function creditsSection(o, lang) {
 }
 
 /** Owner: every agency at a glance (plan in force, size, last seen), each linking to its own page. */
-function agenciesSection(agencies, lang) {
+const PAGE = 25;
+const PAGE_TAB = { ag: "agencies", stuck: "agencies", ai: "money", err: "health", log: "admin" };
+/** One slice of a long owner list plus its "Showing x-y of N" footer (plain links, so it works without JS). Pages are in memory: the lists are capped upstream. */
+function pageOwner(q, key, rows, lang, hash) {
+  const total = rows.length, pages = Math.max(1, Math.ceil(total / PAGE));
+  const page = Math.min(Period.pageOf(q[`${key}_page`], PAGE).page, pages), from = (page - 1) * PAGE;
+  const params = {};
+  for (const [k, v] of Object.entries(q || {})) if (typeof v === "string" && k !== `${key}_page`) params[k] = v;
+  params.tab = PAGE_TAB[key];
+  const href = (p) => `/app/owner${Period.qs(params, { [`${key}_page`]: p > 1 ? p : "" })}#${hash}`;
+  const to = Math.min(total, from + PAGE);
+  const foot = pages <= 1 ? "" : html`<div class="ui-table-foot" data-pager="${key}"><span data-pager-range dir="auto">${L(lang, `عرض ${from + 1}–${to} من ${total}`, `Showing ${from + 1}–${to} of ${total}`)}</span><span class="row">${page > 1 ? html`<a data-pager-prev href="${href(page - 1)}">${L(lang, "‹ السابق", "‹ Previous")}</a>` : ""}${page < pages ? html`<a data-pager-next href="${href(page + 1)}">${L(lang, "التالي ›", "Next ›")}</a>` : ""}</span></div>`;
+  return { rows: rows.slice(from, from + PAGE), total, foot };
+}
+
+function agenciesSection(agencies, lang, pg) {
   const src = { pilot: L(lang, "تجريبي مجاني", "Pilot"), paid: L(lang, "مدفوع", "Paid"), trial: L(lang, "تجربة", "Trial"), free: L(lang, "مجاني", "Free"), grace: L(lang, "سماح", "Grace"), readonly: L(lang, "قراءة فقط", "Read-only"), blocked: L(lang, "متوقفة", "Stopped") };
   const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : "—");
   const founding = agencies.filter((a) => a.founding_partner).length;
-  return html`<section class="card list" id="agencies"><h2>${L(lang, `الشركات (${agencies.length})`, `Agencies (${agencies.length})`)}</h2>
+  return html`<section class="card list" id="agencies"><h2>${L(lang, `الشركات (${pg.total})`, `Agencies (${pg.total})`)}</h2>
   <p class="muted small" data-founding-count="${founding}">⭐ ${L(lang, `شركاء مؤسسين: ${founding} من ${OwnerAgencies.FOUNDING_MAX}. بيتحدد من صفحة الشركة. المميزات التشغيلية (صفر رسوم تأسيس ومساعدة في نقل البيانات) بتتم يدوي، والكود بيثبّت سعر أول تجديد بس.`, `Founding Partners: ${founding} of ${OwnerAgencies.FOUNDING_MAX}. Set on the agency's page. The extras (no setup fee, migration help) are handled by hand; the code only locks the first renewal's price.`)}</p>
-  <ul class="rows">${agencies.map(
-    (a) => html`<li data-agency-row="${a.id}"><a class="listrow" href="/app/owner/agencies/${a.id}"><span><strong>${a.name}</strong><br><span class="muted small">${Plans.planName(a.effective.plan, lang)} · ${src[a.effective.source]}${a.effective.until ? ` ${L(lang, "لحد", "until")} ${day(a.effective.until)}` : ""} · ${L(lang, `${a.brokers} بروكر · ${a.units} وحدة · ${a.leads30} ليد/30 يوم`, `${a.brokers} brokers · ${a.units} units · ${a.leads30} leads/30d`)}</span></span>${a.suspended_at ? html`<b class="chip late">${L(lang, "موقوفة", "Suspended")}</b>` : a.approval === "pending" ? html`<b class="chip new">${L(lang, "مستنية", "Pending")}</b>` : html`<b class="muted small">${day(a.last_seen)}</b>`}</a></li>`
-  )}</ul></section>`;
+  <div class="ui-table-wrap"><table class="ui-table"><thead><tr><th scope="col">${L(lang, "الشركة", "Agency")}</th><th scope="col">${L(lang, "الباقة", "Plan")}</th><th scope="col">${L(lang, "الأرقام", "Numbers")}</th><th scope="col">${L(lang, "آخر نشاط", "Last active")}</th></tr></thead><tbody>${agencies.map(
+    (a) => html`<tr data-agency-row="${a.id}"><td class="primary"><a href="/app/owner/agencies/${a.id}"><strong>${a.name}</strong></a></td><td data-label="${L(lang, "الباقة", "Plan")}">${Plans.planName(a.effective.plan, lang)} · ${src[a.effective.source]}${a.effective.until ? ` ${L(lang, "لحد", "until")} ${day(a.effective.until)}` : ""}</td><td data-label="${L(lang, "الأرقام", "Numbers")}">${L(lang, `${a.brokers} بروكر · ${a.units} وحدة · ${a.leads30} ليد/30 يوم`, `${a.brokers} brokers · ${a.units} units · ${a.leads30} leads/30d`)}</td><td data-label="${L(lang, "آخر نشاط", "Last active")}">${a.suspended_at ? html`<b class="chip late">${L(lang, "موقوفة", "Suspended")}</b>` : a.approval === "pending" ? html`<b class="chip new">${L(lang, "مستنية", "Pending")}</b>` : html`<b class="muted small">${day(a.last_seen)}</b>`}</td></tr>`
+  )}</tbody></table></div>${pg.foot}</section>`;
 }
 
 /** Owner: one agency's page with its controls. */
@@ -622,7 +602,7 @@ ${a.payments.length ? html`<section class="card list"><h2>${L(lang, "المدف�
 }
 
 /** Owner: an announcement to every manager, and the owner's own action log. */
-function announceSection(log, lang, csrf) {
+function announceSection(log, lang, csrf, pg) {
   const label = { owner_plan: L(lang, "تغيير باقة", "Plan change"), owner_suspend: L(lang, "إيقاف", "Suspend"), owner_resume: L(lang, "رجوع", "Resume"), owner_announcement: L(lang, "إعلان", "Announcement"), owner_founding: L(lang, "شريك مؤسس", "Founding Partner"), owner_extra_seats: L(lang, "مستخدمين إضافيين", "Extra seats"), owner_analytics: L(lang, "تحليلات السوق", "Market analytics") };
   return html`<section class="card stack" id="announce"><h2>${L(lang, "إعلان لكل المديرين", "Announcement to every manager")}</h2>
   <form method="post" action="/app/owner/announce" class="stack" data-confirm="${L(lang, "تبعت الإعلان لكل المديرين؟", "Send this to every manager?")}"><input type="hidden" name="_csrf" value="${csrf}">
@@ -631,7 +611,7 @@ function announceSection(log, lang, csrf) {
     <button type="submit">${L(lang, "ابعت", "Send")}</button>
   </form></section>
 <section class="card list" id="owner-log"><h2>${L(lang, "سجل تصرفاتك", "Your actions log")}</h2>
-  ${log.length ? html`<ul class="rows">${log.map((r) => html`<li class="listrow"><span>${label[r.operation_type] || r.operation_type}${r.agency ? ` · ${r.agency}` : ""}${r.metadata?.plan ? ` · ${r.metadata.plan}` : ""}${r.metadata?.title ? ` · ${r.metadata.title}` : ""}</span><b class="muted small" dir="ltr">${new Date(r.created_at).toISOString().slice(0, 16).replace("T", " ")}</b></li>`)}</ul>` : html`<p class="muted">${L(lang, "مفيش لسه.", "Nothing yet.")}</p>`}
+  ${log.length ? html`<ul class="rows">${log.map((r) => html`<li class="listrow"><span>${label[r.operation_type] || r.operation_type}${r.agency ? ` · ${r.agency}` : ""}${r.metadata?.plan ? ` · ${r.metadata.plan}` : ""}${r.metadata?.title ? ` · ${r.metadata.title}` : ""}</span><b class="muted small" dir="ltr">${new Date(r.created_at).toISOString().slice(0, 16).replace("T", " ")}</b></li>`)}</ul>${pg.foot}` : html`<p class="muted">${L(lang, "مفيش لسه.", "Nothing yet.")}</p>`}
 </section>`;
 }
 
@@ -650,26 +630,21 @@ function demosSection(demos, lang, csrf) {
 </section>`;
 }
 
-const OWNER_TABS = { overview: 0, agencies: 1, money: 2, market: 3, health: 4, admin: 5 };
+const OWNER_TABS = { overview: 0, agencies: 1, money: 2, market: 3, health: 4, admin: 6 }; // 5 = Search review, a plain link tab
 
-/** Admin tab: links to the owner's other pages (the search review link lives in Overview only). */
-function adminLinks(lang) {
-  const row = (href, ar, en) => html`<li class="listrow"><a href="${href}">${L(lang, ar, en)}</a></li>`;
-  return html`<section class="card list" id="owner-tools"><h2>${L(lang, "أدوات المالك", "Owner tools")}</h2><ul class="rows">${row("/app/owner/map", "أماكن الخريطة", "Map places")}${row("/app/owner/queue", "طابور الاعتماد", "Approval queue")}${row("/app/owner/library", "مكتبة المشاريع", "Project library")}${row("/app/owner/compound-ads", "إعلانات الكمبوندات", "Compound ads")}${row("/app/failures", "ملفات اتفشلت", "Failed imports")}</ul></section>`;
-}
-
-function ownerPage(d, lang, { overview = "", billing = null, notice = null, reading = [], credits = null, referrals = null, intakes = { rows: [], summary: { active: 0, disconnected: 0, leads30: 0, failed30: 0, graphCalls30: 0 }, agencies: [], log: [] }, openTab = 0, stuck = [], agencies = [], log = [], csrf = "", places = { groups: [], topAreas: [], subzones: [] }, analytics = null } = {}) {
+function ownerPage(d, lang, { overview = "", billing = null, notice = null, reading = [], credits = null, referrals = null, intakes = { rows: [], summary: { active: 0, disconnected: 0, leads30: 0, failed30: 0, graphCalls30: 0 }, agencies: [], log: [] }, openTab = 0, boards = {}, boardDays = 7, stuck = [], agencies = [], log = [], csrf = "", places = { groups: [], topAreas: [], subzones: [] }, analytics = null, pg = {} } = {}) {
   const usd = (n) => `$${Number(n).toFixed(n < 1 ? 4 : 2)}`;
   return html`<h1>${L(lang, "متابعة التطبيق", "App tracking")}</h1>
 ${notice || ""}
 ${intakeBanner(intakes.rows, lang)}
 ${tabs("owner_tab", [
-  [L(lang, "نظرة عامة", "Overview"), html`${overview}${weeklySection(d, lang)}`],
-  [L(lang, "الشركات", "Agencies"), html`${agenciesSection(agencies, lang)}${billing ? signupSections(billing, lang) : ""}${demosSection(d.demos, lang, csrf)}${legacyTrialsSection(d, lang)}${stuckSection(stuck, lang)}${referrals ? referralsSection(referrals, lang) : ""}`],
-  [L(lang, "الفلوس", "Money"), html`${billing ? paymentsSection(billing, lang) : ""}${credits ? creditsSection(credits, lang) : ""}${aiAgenciesSection(d, lang, usd)}${readingSection(reading, lang)}`],
+  [L(lang, "نظرة عامة", "Overview"), html`${overview}${weeklySection(d, lang)}${boards.overview || ""}${boards.operations || ""}`],
+  [L(lang, "الشركات", "Agencies"), html`${agenciesSection(agencies, lang, pg.ag)}${billing ? signupSections(billing, lang) : ""}${demosSection(d.demos, lang, csrf)}${legacyTrialsSection(d, lang)}${stuckSection(stuck, lang, pg.stuck)}${referrals ? referralsSection(referrals, lang) : ""}${boards.agencies || ""}`],
+  [L(lang, "الفلوس", "Money"), html`${OwnerBar.subRow(lang, "money", "payments", boardDays)}${billing ? paymentsSection(billing, lang) : ""}${credits ? creditsSection(credits, lang) : ""}${aiAgenciesSection(d, lang, usd, pg.ai)}${readingSection(reading, lang)}`],
   [L(lang, "الليدز والسوق", "Leads & market"), html`${intakeSection(intakes, lang, { baseUrl: require("../../lib/links").siteOrigin() })}${analytics ? AnalyticsView.ownerTab(analytics.data, analytics.status, lang, csrf) : ""}`],
-  [L(lang, "الصحة", "Health"), html`${deliverySection(d.delivery, lang)}${errorsSections(d, lang)}${jobsSection(d, lang)}`],
-  [L(lang, "الإدارة", "Admin"), html`${announceSection(log, lang, csrf)}${require("../views/placeReview").placesSection(places, lang, csrf)}${adminLinks(lang)}`]
+  [L(lang, "الصحة", "Health"), html`${OwnerBar.subRow(lang, "health", "now", boardDays)}${deliverySection(d.delivery, lang)}${errorsSections(d, lang, pg.err)}${jobsSection(d, lang)}`],
+  [L(lang, "مراجعة البحث", "Search review"), "", "/app/owner/searches"],
+  [L(lang, "الإدارة", "Admin"), html`${announceSection(log, lang, csrf, pg.log)}${require("../views/placeReview").placesSection(places, lang, csrf)}${boards.content || ""}`]
 ], { open: openTab, cls: "ui-owner-tabs ui-radio-tabs" })}`;
 }
 
@@ -685,19 +660,19 @@ function weeklySection(d, lang) {
 </section>`;
 }
 
-function aiAgenciesSection(d, lang, usd) {
-  return html`<section class="card">
+function aiAgenciesSection(d, lang, usd, pg) {
+  return html`<section class="card" id="ai-agencies">
   <h2>${L(lang, "الذكاء الاصطناعي لكل شركة (آخر 30 يوم)", "AI per agency (last 30 days)")}</h2>
   <div class="ui-table-wrap"><table class="ui-table">
   <thead><tr><th scope="col">${L(lang, "الشركة", "Agency")}</th><th scope="col">${L(lang, "بروكرز", "Brokers")}</th><th scope="col">Telegram</th><th scope="col">${L(lang, "طلبات AI", "AI calls")}</th><th scope="col">${L(lang, "فشلت", "Failed")}</th><th scope="col">${L(lang, "التكلفة", "Cost")}</th></tr></thead>
   <tbody>${d.agencies.map(
     (a) => html`<tr data-agency="${a.system ? "none" : a.id}"><td class="primary">${a.system ? L(lang, "من غير شركة (النظام / المالك)", "No agency (system / owner)") : html`<a href="/app/owner/agencies/${a.id}/ai-log" title="${L(lang, "سجل الذكاء الاصطناعي", "AI log")}">${a.name}</a>`}</td><td class="num" data-label="${L(lang, "بروكرز", "Brokers")}">${a.brokers ?? 0}</td><td class="num" data-label="Telegram">${a.telegram ?? 0}</td><td class="num" data-label="${L(lang, "طلبات AI", "AI calls")}">${a.calls}</td><td class="num" data-label="${L(lang, "فشلت", "Failed")}">${a.failed}</td><td class="num" dir="ltr" data-label="${L(lang, "التكلفة", "Cost")}">${usd(a.usd)}</td></tr>`
   )}</tbody>
-  <tfoot><tr><td colspan="5">${L(lang, "الإجمالي", "Total")}</td><td dir="ltr" data-total-usd="${d.totalUsd.toFixed(4)}">${usd(d.totalUsd)}</td></tr></tfoot></table></div>
+  <tfoot><tr><td colspan="5">${L(lang, "الإجمالي", "Total")}</td><td dir="ltr" data-total-usd="${d.totalUsd.toFixed(4)}">${usd(d.totalUsd)}</td></tr></tfoot></table></div>${pg.foot}
 </section>`;
 }
 
-function errorsSections(d, lang) {
+function errorsSections(d, lang, pg) {
   return html`<section class="card">
   <h2>${L(lang, "أخطاء وبلاغات مفتوحة (آخر 7 أيام)", "Open errors and reports (last 7 days)")}</h2>
   ${d.topErrors.length
@@ -717,7 +692,7 @@ function errorsSections(d, lang) {
       <details><summary>${L(lang, "التفاصيل", "Details")}</summary>
       <pre dir="ltr">${e.stack || L(lang, "مفيش stack.", "No stack.")}</pre>
       <p class="muted" dir="ltr">agency ${e.agency_id || "—"} · broker ${e.broker_id || "—"}${e.resolved_at ? " · resolved" : ""}</p></details></td>
-    <td class="num" data-label="${L(lang, "مرات", "Times")}">${e.n}</td></tr>`)}</tbody></table></div>`
+    <td class="num" data-label="${L(lang, "مرات", "Times")}">${e.n}</td></tr>`)}</tbody></table></div>${pg.foot}`
     : html`<p class="muted">✅ ${L(lang, "مفيش أخطاء في آخر 7 أيام.", "No errors in the last 7 days.")}</p>`}
 </section>`;
 }
@@ -771,11 +746,11 @@ function deliverySection(dv, lang) {
 function aiPeopleSection(people, lang) {
   if (!people || !people.length) return "";
   const n = (v) => Number(v || 0).toLocaleString("en-US");
-  return html`<section class="card" data-ai-people>
-  <h2>🤖 ${L(lang, "استخدام الذكاء لكل شخص (الشهر ده)", "AI use per person (this month)")}</h2>
-  <div class="scroll"><table><thead><tr><th scope="col">${L(lang, "الاسم", "Name")}</th><th scope="col">${L(lang, "الدور", "Role")}</th><th scope="col">${L(lang, "استخدم", "Used")}</th><th scope="col">${L(lang, "الحد", "Limit")}</th><th scope="col"></th></tr></thead><tbody>${people.map(
-    (p) => html`<tr><td>${p.name}</td><td>${p.role}</td><td>${n(p.used)}</td><td>${p.allowance === null || p.allowance === undefined ? "—" : n(p.allowance)}</td><td><a class="secondary button small" href="/app/usage#ai-limits">${L(lang, "الحدود", "Limits")}</a></td></tr>`
-  )}</tbody></table></div>
+  return html`<section class="ui-card" data-ai-people>
+  <div class="ui-card-head"><h2>🤖 ${L(lang, "استخدام الذكاء لكل شخص (الشهر ده)", "AI use per person (this month)")}</h2></div>
+  ${UI.table({ head: [L(lang, "الاسم", "Name"), L(lang, "الدور", "Role"), L(lang, "استخدم", "Used"), L(lang, "الحد", "Limit"), ""], body: people.map(
+    (p) => html`<tr><td class="primary">${p.name}</td><td data-label="${L(lang, "الدور", "Role")}">${p.role}</td><td class="num" data-label="${L(lang, "استخدم", "Used")}">${n(p.used)}</td><td class="num" data-label="${L(lang, "الحد", "Limit")}">${p.allowance === null || p.allowance === undefined ? "—" : n(p.allowance)}</td><td class="acts"><a href="/app/usage#ai-limits">${L(lang, "الحدود", "Limits")}</a></td></tr>`
+  ) })}
 </section>`;
 }
 
@@ -887,9 +862,15 @@ function register(web, { pool, page }) {
     const [agencies, log, places, channels] = await Promise.all([OwnerAgencies.list(pool), OwnerAgencies.auditLog(pool), PlaceReview.queue(pool), Billing.paymentChannels(pool)]);
     const anPick = /^[0-9a-f-]{36}$/i.test(String(req.query.an_agency || "")) ? String(req.query.an_agency) : null;
     if (anPick) tab = OWNER_TABS.market;
+    if (req.method === "GET" && OWNER_TABS[req.query.tab] !== undefined) tab = OWNER_TABS[req.query.tab];
+    const lg = langOf(req), q = req.query || {};
+    const pg = { ag: pageOwner(q, "ag", agencies, lg, "agencies"), stuck: pageOwner(q, "stuck", stuck, lg, "stuck"), ai: pageOwner(q, "ai", d.agencies, lg, "ai-agencies"), err: pageOwner(q, "err", d.recentErrors || [], lg, "error-log"), log: pageOwner(q, "log", log, lg, "owner-log") };
     const analytics = { data: await Analytics.forOwner(pool, req.session.broker, { agencyId: anPick }), status: await Analytics.status(pool) };
-    const overview = html`${strip}<p class="card"><a class="btn secondary small" href="/app/owner/board" data-admin-board-link>📊 ${L(langOf(req), "لوحة المالك (أرقام وتكاليف)", "Owner board (numbers and costs)")}</a></p><p class="card"><a class="btn secondary small" href="/app/owner/searches" data-search-review-link>🔎 ${L(langOf(req), "مراجعة البحث (كلمات جديدة وبلاغات وفحص الليل)", "Search review (new words, reports, nightly check)")}</a></p>`;
-    return page(req, res, { title: L(langOf(req), "متابعة التطبيق", "App tracking"), nav: "owner", body: html`${ownerPage(d, langOf(req), { overview, billing: { signup, signups, payments, payTo, trials, lapsed, channels, csrf: req.session.csrf }, notice, reading, credits, referrals, intakes, openTab: tab, stuck, agencies, log, places, analytics, csrf: req.session.csrf })}` }, status);
+    const overview = html`${strip}`;
+    const boardDays = AdminBoardView.daysOf(req.query.days);
+    const board = (tab, ownerTab) => AdminBoardView.embed(pool, lg, { tab, ownerTab, days: boardDays, csrf: req.session.csrf });
+    const boards = { overview: await board("overview", "overview"), operations: await board("operations", "overview"), agencies: await board("agencies", "agencies"), content: await board("content", "admin") };
+    return page(req, res, { title: L(langOf(req), "متابعة التطبيق", "App tracking"), nav: "owner", body: html`${ownerPage({ ...d, agencies: pg.ai.rows, recentErrors: pg.err.rows }, langOf(req), { overview, billing: { signup, signups, payments, payTo, trials, lapsed, channels, csrf: req.session.csrf }, notice, reading, credits, referrals, intakes, openTab: tab, boards, boardDays, stuck: pg.stuck.rows, agencies: pg.ag.rows, log: pg.log.rows, pg, places, analytics, csrf: req.session.csrf })}` }, status);
   };
   const ok = (text) => html`<p class="card notice ok" role="status">✅ ${text}</p>`;
   const bad = (text) => html`<p class="card notice bad" role="alert">❌ ${text}</p>`;

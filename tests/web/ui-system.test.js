@@ -49,3 +49,11 @@ test("ui.js has no eval( and no innerHTML =", () => {
   expect(js).not.toMatch(/eval\(/);
   expect(js).not.toMatch(/innerHTML =/);
 });
+
+test("P28: cross-page fade is opt-in only without reduced motion, short, and aborts are swallowed", () => {
+  const css = read("ui.css");
+  const block = css.slice(css.indexOf("/* P28 transitions */"));
+  expect(block).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{[^}]*@view-transition \{ navigation: auto; \}/);
+  expect(block).toMatch(/animation-duration: 0\.1[0-9]*s/);
+  expect(read("ui.js")).toMatch(/pagereveal[\s\S]*finished\.catch/);
+});

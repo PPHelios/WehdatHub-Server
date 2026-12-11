@@ -163,12 +163,13 @@ function round(n) {
 }
 
 describe("five views, health and content (Phase 5)", () => {
-  test("the board has five views and the health tab shows charts and the import report", async () => {
+  test("the board lives in the owner's flat tab bar (Health has its sub-tabs) and the health tab shows charts and the import report", async () => {
     const crm = await signIn(h, "admin");
     await AdminBoard.computeAll(h.pool, new Date());
     const home = await crm.agent.get("/app/owner/board?view=health&days=7");
     expect(home.status).toBe(200);
-    for (const v of ["today", "agencies", "money", "health", "content"]) expect(home.text).toContain(`data-view="${v}"`);
+    expect(home.text).toContain('class="ui-tabbar"');
+    for (const sub of ["now", "daily", "performance", "search"]) expect(home.text).toContain(`data-sub="${sub}"`);
     expect(home.text).toContain('data-chart="active_brokers"');
     expect(home.text).toContain('<details data-chart-values>');
     expect(home.text).toMatch(/<th scope="row" dir="ltr">\d{4}-\d{2}-\d{2}<\/th>/);

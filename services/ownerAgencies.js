@@ -26,7 +26,7 @@ async function list(db, { now = new Date() } = {}) {
             (SELECT count(*)::int FROM listings l WHERE ${Vis.allUnits()} AND l.agency_id = a.id AND l.status = 'active') AS units,
             (SELECT count(*)::int FROM leads x WHERE ${Vis.allLeads()} AND x.agency_id = a.id AND x.created_at > $1::timestamptz - interval '30 days') AS leads30,
             (SELECT max(o.created_at) FROM operation_logs o WHERE o.agency_id = a.id) AS last_seen
-       FROM agencies a WHERE a.approval <> 'rejected' ORDER BY a.name`,
+       FROM agencies a WHERE a.approval <> 'rejected' ORDER BY a.name, a.id`,
     [now.toISOString()]
   );
   return rows.map((a) => ({ ...a, effective: Billing.effectivePlan(a, now) }));

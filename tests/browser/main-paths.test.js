@@ -61,7 +61,7 @@ async function openAs(who = "broker") {
   const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
   const pg = await ctx.newPage();
   const errors = [];
-  pg.on("pageerror", (e) => { errors.push(String(e.message || e)); CONSOLE.push(`pageerror ${e.message || e}`); });
+  pg.on("pageerror", (e) => { if (/^Transition was aborted/.test(e.message)) return; errors.push(String(e.message || e)); CONSOLE.push(`pageerror ${e.message || e}`); });
   pg.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") CONSOLE.push(`${m.type()} ${m.text().slice(0, 200)}`); });
   pg.on("requestfinished", async (r) => { if (/step-check/.test(r.url())) CHECKS.push(`${(await r.response())?.status()} ${(await (await r.response())?.text().catch(() => "")) ?.slice(0, 200)}`); });
   pg.on("requestfailed", (r) => { if (/step-check/.test(r.url())) CHECKS.push(`failed ${r.failure()?.errorText}`); });
@@ -857,8 +857,8 @@ test("platform owner can open daily report values and ordinary agency owner cann
     platform = await openAs("admin");
     const { pg } = platform;
     await pg.goto(BASE + "/app/owner?lang=en");
-    await pg.locator("[data-admin-board-link]").click();
-    await pg.locator('[data-view="health"]').click();
+    await pg.locator(".ui-owner-tabs .tab-bar label", { hasText: "Health" }).click();
+    await pg.locator('a[data-sub="daily"]').click();
     const chart = pg.locator('[data-chart="active_brokers"]');
     await chart.getByText("Daily values", { exact: true }).click();
     expect(await chart.locator("tbody tr").first().isVisible()).toBe(true);

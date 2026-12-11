@@ -223,7 +223,7 @@ ${kind === "resale" ? resaleBody : developersBody}`
       title: st.developer.name,
       nav: "deals",
       body: html`<h1>📄 ${L(lang, "كشف عمولات", "Commission statement")}: ${st.developer.name}</h1>
-<p class="row"><a class="btn secondary small" href="/app/commissions?kind=developers">${L(lang, "رجوع للعمولات", "Back to commissions")}</a> <a class="btn secondary" href="/app/commissions/developers/${st.developer.id}?format=xlsx" data-statement-xlsx>⬇️ Excel</a></p>
+<p class="row"><a class="btn secondary" href="/app/commissions/developers/${st.developer.id}?format=xlsx" data-statement-xlsx>⬇️ Excel</a></p>
 <section class="ui-kpis ui-kpis-wrap" data-statement-totals="${st.totals.outstanding}">
   ${isBlankFigure(money(st.totals.expected, lang)) ? "" : html`<span class="ui-kpi ui-kpi-pair">${L(lang, "متوقع", "Expected")}: <strong>${money(st.totals.expected, lang)}</strong></span>`}
   ${isBlankFigure(money(st.totals.paid, lang)) ? "" : html`<span class="ui-kpi ui-kpi-pair">${L(lang, "اتدفع", "Paid")}: <strong>${money(st.totals.paid, lang)}</strong></span>`}
@@ -266,7 +266,7 @@ ${notice}
   ${form("expected", html`<input name="amount" required inputmode="numeric" dir="ltr" size="10" value="${c.expected_amount}">`, `✏️ ${L(lang, "عدّل المتوقع", "Correct the expected amount")}`)}
   ${c.status === "cancelled" ? form("reopen", "", L(lang, "رجّعها", "Reopen")) : c.status !== "paid" ? form("cancel", "", `❌ ${L(lang, "إلغاء", "Cancel")}`) : ""}
 </section>
-<p><a class="btn secondary small" href="/app/commissions?kind=developers">${L(lang, "رجوع للعمولات", "Back to commissions")}</a>${c.developer_id ? html` <a class="btn secondary small" href="/app/commissions/developers/${c.developer_id}">${L(lang, "كشف المطور", "Developer statement")}</a>` : ""}</p>`
+<p>${c.developer_id ? html` <a class="btn secondary small" href="/app/commissions/developers/${c.developer_id}">${L(lang, "كشف المطور", "Developer statement")}</a>` : ""}</p>`
     }, status);
   };
 

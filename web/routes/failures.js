@@ -6,6 +6,8 @@ const LeadRules = require("../../services/leadRules");
 const Authz = require("../../lib/authz");
 const FailureInfo = require("../../lib/failureInfo");
 const { html } = require("../html");
+const UI = require("../views/ui");
+const { ownerBar } = require("../views/ownerBar");
 
 const { L } = require("../../lib/copy");
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -34,7 +36,8 @@ function register(web, { pool, page }) {
     return page(req, res, {
       title: L(lang, "الأخطاء والرفض", "Failures"),
       nav: "notifications",
-      body: html`<h1>⚠️ ${L(lang, "الأخطاء والعمليات المرفوضة", "Failed and refused actions")}</h1>
+      body: html`${ownerBar(lang, "admin")}
+<h1>${L(lang, "الأخطاء والعمليات المرفوضة", "Failed and refused actions")}</h1>
 <p class="muted">${L(lang, `كل عملية فشلت أو اترفضت، بالسبب.`, `Recorded failures and refusals, with their reasons.`)}</p>
 <form method="get" action="/app/failures" class="card row">
   <label>${L(lang, "من", "From")} <input type="date" name="from" value="${fromDay}"></label>

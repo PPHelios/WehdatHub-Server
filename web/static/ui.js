@@ -54,5 +54,7 @@
     var el = e.detail && e.detail.elt;
     if (document.hidden && el && el.closest && el.closest(".ui-kpis[hx-trigger]")) e.preventDefault();
   });
+  // Cross-page fade (ui.css P28): a quick second navigation aborts the first transition; swallow that rejection so it is not an uncaught page error.
+  window.addEventListener("pagereveal", function (e) { var vt = e.viewTransition; if (vt) { vt.ready.catch(function () {}); vt.finished.catch(function () {}); vt.updateCallbackDone.catch(function () {}); } });
   arm(document);
 })();

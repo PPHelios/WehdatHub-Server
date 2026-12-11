@@ -251,8 +251,7 @@ ${rows.length
 ${out.items.length
   ? html`<ul class="list" data-cash-list>${out.items.map((row) => html`<li class="card"><strong dir="ltr">${row.amount} ${row.currency}</strong><div class="muted">${row.day} · <a href="/app/deals/${Deals.refLabel(row.ref)}">${Deals.refLabel(row.ref)}</a></div></li>`)}</ul>`
   : emptyState({ lang, text: L(lang, "مفيش حركات في الفترة دي.", "No entries in this period.") })}
-<p class="row">${offset > 0 ? html`<a class="btn secondary" href="${here(Math.max(0, offset - 30))}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} ${out.more ? html`<a class="btn secondary" href="${here(offset + 30)}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p>
-<a class="btn secondary" href="/app/deals?money=1#money-overview">${L(lang, "رجوع", "Back")}</a>`
+<p class="row">${offset > 0 ? html`<a class="btn secondary" href="${here(Math.max(0, offset - 30))}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} ${out.more ? html`<a class="btn secondary" href="${here(offset + 30)}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p>`
     });
   });
 
