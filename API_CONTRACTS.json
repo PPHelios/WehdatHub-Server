@@ -1415,7 +1415,7 @@
       "KEYS": "Array",
       "DEFAULT": "String",
       "parse": ["value", "now"],
-      "change": ["now", "before"],
+      "change": ["now", "before", "lang"],
       "tabs": ["path", "params", "key", "lang"],
       "qs": ["params", "over"],
       "pageOf": ["value", "size"],
@@ -1795,6 +1795,7 @@
       "groupByDay": ["rows"]
     },
     "services/adminBoard.js": {
+      "dailySeries": ["pool", "since", "now"],
       "TABS": "Array",
       "VIEWS": "Object",
       "PERIODS": "Array",
@@ -2201,6 +2202,8 @@
       "opsFor": ["pool", "person", "now"]
     },
     "services/dashboards.js": {
+      "activeLog": ["alias", "p"],
+      "ownerIds": ["config"],
       "deliveryHealth": ["pool", "now"],
       "ownerPeriod": ["pool", "broker", "p", "config"],
       "PERIODS": "Array",
@@ -2411,8 +2414,7 @@
       "NONE": "String",
       "monthOf": ["text", "now"],
       "monthRange": ["month"],
-      "report": ["pool", "actor", "params"],
-      "saveSpend": ["pool", "actor", "params"]
+      "report": ["pool", "actor", "params"]
     },
     "services/helperAnswers.js": {
       "answer": ["pool", "actor", "asked", "params"],
@@ -2845,6 +2847,7 @@
       "KINDS": "Array",
       "windowOf": ["p", "changed", "now"],
       "summary": ["pool", "p"],
+      "openCounts": ["pool"],
       "reports": ["pool", "params"],
       "findings": ["pool", "params"],
       "repeats": ["pool", "params"],
@@ -3106,7 +3109,9 @@
       "register": ["web", "params"]
     },
     "web/routes/adminBoard.js": {
-      "register": ["web", "params"]
+      "register": ["web", "params"],
+      "embed": ["pool", "lang", "params"],
+      "daysOf": ["v"]
     },
     "web/routes/assistant.js": {
       "register": ["web", "params"]
@@ -3337,8 +3342,18 @@
       "STATUS": "Object",
       "money": ["n", "lang"]
     },
+    "web/views/ownerCharts.js": {
+      "weekly": ["weeks", "lang"],
+      "planMix": ["agencies", "lang"],
+      "aiCost": ["agencies", "lang"],
+      "deliveryFailures": ["days", "lang"]
+    },
     "web/views/charts.js": {
-      "bars": ["series", "key", "params"]
+      "bars": ["series", "key", "params"],
+      "columns": ["series", "key", "params"],
+      "segbar": ["parts", "params"],
+      "hbars": ["rows", "params"],
+      "combo": ["rows", "params"]
     },
     "web/views/credits.js": {
       "creditTable": ["actions", "lang"]
@@ -3354,6 +3369,7 @@
       "callButtons": ["lead", "lang", "backTo"],
       "requestFields": ["lang", "v"],
       "leadRow": ["lead", "lang", "params"],
+      "leadTableRow": ["lead", "lang", "params"],
       "leadForm": ["params"],
       "leadHeader": ["lead", "lang"],
       "bottomBar": ["lead", "lang", "brokerName"],
@@ -3610,6 +3626,99 @@
       "cancel": ["pool", "actor", "params"],
       "DEFAULT_RESERVE_TTL_MS": "Number",
       "DEFAULT_REPLAY_TTL_MS": "Number"
+    },
+    "lib/qr.js": {
+      "toSvg": ["text", "label"]
+    },
+    "web/views/assignee.js": {
+      "assignee": ["l", "lang"]
+    },
+    "web/views/ui.js": {
+      "kpi": ["params"],
+      "card": ["params"],
+      "seg": ["label", "items", "current"],
+      "table": ["params"],
+      "hbars": ["rows", "o"],
+      "columns": ["rows", "params"],
+      "tabBar": ["label", "items"],
+      "subTabs": ["label", "items"],
+      "periods": ["label", "items"],
+      "field": ["label", "control"],
+      "filterBar": ["params"],
+      "ghostButton": ["text", "attrs"],
+      "kv": ["pairs"]
+    },
+    "web/views/ownerBar.js": {
+      "TABS": "Array",
+      "SUBS": "Object",
+      "ownerBar": ["lang", "active"],
+      "subRow": ["lang", "tab", "sub", "days", "agency"],
+      "boardLink": ["tab", "days", "agency"]
+    },
+    "services/ownerOverview.js": {
+      "everyMsByName": [],
+      "MIN": "Object",
+      "rate": ["part", "whole", "min"],
+      "funnel": ["rows", "params"],
+      "dormant": ["agencies", "now", "lastActive"],
+      "monthlyValue": ["agencies"],
+      "newVsRecurring": ["rows", "now"],
+      "overdueJobs": ["jobs", "now", "everyMs"],
+      "searchInsights": ["params"],
+      "load": ["pool", "params"]
+    },
+    "web/views/ownerOverview.js": {
+      "rows": ["lang", "ov", "where"]
+    },
+    "services/ownerNeeds.js": {
+      "trialStats": ["trials", "now"],
+      "aiHighCount": ["aiRows", "paidEgp", "fx"],
+      "inboxRows": ["counts"],
+      "collect": ["pool", "params"],
+      "ORDER": "Array"
+    },
+    "web/views/ownerNeeds.js": {
+      "trialTiles": ["t", "lang"],
+      "needsCard": ["rows", "lang"],
+      "ROWS": "Object"
+    },
+    "domain/campaigns.js": {
+      "PLATFORMS": "Array",
+      "dayNum": ["ymd"],
+      "ymdOf": ["n"],
+      "isYmd": ["s"],
+      "lastDay": ["c", "today"],
+      "dailyCost": ["c", "today"],
+      "costIn": ["c", "from", "to", "today"],
+      "per": ["spent", "n"],
+      "median": ["list"],
+      "verdict": ["row", "medianPerLead", "daysRunning"]
+    },
+    "services/campaigns.js": {
+      "platformOf": ["db", "agencyId", "id"],
+      "pickList": ["db", "agencyId", "now"],
+      "list": ["pool", "actor"],
+      "create": ["pool", "actor", "body"],
+      "update": ["pool", "actor", "id", "body"],
+      "remove": ["pool", "actor", "id"],
+      "detail": ["pool", "actor", "id", "opts"],
+      "report": ["pool", "actor", "params"],
+      "resolveFor": ["db", "agencyId", "source", "at"],
+      "exists": ["db", "agencyId", "id"],
+      "rangeOf": ["params", "now"],
+      "build": ["campaigns", "data", "params"],
+      "cleanInput": ["b", "now"]
+    },
+    "web/routes/campaigns.js": {
+      "register": ["web", "params"]
+    },
+    "web/views/campaigns.js": {
+      "analyticsPage": ["params"],
+      "detailPage": ["params"],
+      "campaignForm": ["params"],
+      "errorText": ["code", "lang"],
+      "delta": ["cur", "prev", "goodWhen"],
+      "insightText": ["i", "lang"]
     }
   },
   "invariant_variable_names": {

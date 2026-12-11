@@ -229,6 +229,35 @@ function register(api, { pool }) {
     res.json({ allowance: Billing.publicAllowance(allowance), ai });
   });
 
+  // AI limits (rights live in the service: the agency owner, or a manager the owner allowed) and FX rates (managers). Agency comes from the session only.
+  const AiLimits = require("../services/aiUserLimits");
+  const Fx = require("../services/fx");
+  const overviewOf = async (req) => ({ ai: await AiLimits.overview(pool, req.session.broker) });
+  api.post("/usage/ai-limits", async (req, res) => {
+    const b = req.session.broker;
+    const body = req.body || {};
+    const overrides = {};
+    for (const [id, v] of Object.entries(body.overrides && typeof body.overrides === "object" ? body.overrides : {})) if (UUID.test(id)) overrides[id] = v;
+    const r = await AiLimits.save(pool, b, { mode: body.mode, defaultCredits: body.defaultCredits, overrides });
+    if (!r.ok) return fail(res, r);
+    res.json(await overviewOf(req));
+  });
+  api.post("/usage/ai-limits/managers", async (req, res) => {
+    const r = await AiLimits.setManagerCanEdit(pool, req.session.broker, (req.body || {}).allowed === true);
+    if (!r.ok) return fail(res, r, 403);
+    res.json(await overviewOf(req));
+  });
+  api.get("/fx", managers, async (req, res) => {
+    const rates = await Fx.loadRates(pool, req.session.broker.agency_id);
+    res.json({ rates, missing: await Fx.missingRates(pool, req.session.broker.agency_id, rates) });
+  });
+  api.post("/fx", managers, async (req, res) => {
+    const { USD, EUR, referenceCurrency, referenceRate } = req.body || {};
+    const out = await Fx.saveRates(pool, req.session.broker, { USD, EUR, referenceCurrency, referenceRate });
+    if (out.error) return fail(res, out);
+    res.json({ rates: out.rates });
+  });
+
   // Platform (the app owner's pages)
   api.get("/platform", platform, async (req, res) => {
     const b = req.session.broker;

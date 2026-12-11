@@ -66,6 +66,15 @@ function parsePrices(raw) {
   }
 }
 
+function httpsUrl(raw) {
+  try {
+    const u = new URL(String(raw || "").trim());
+    return u.protocol === "https:" ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Builds the configuration from an environment map (process.env by default).
  * Throws in production when a required variable is missing.
@@ -126,6 +135,8 @@ function loadConfig(env = process.env) {
       webhookSecret: env.TELEGRAM_WEBHOOK_SECRET || "",
       botUsername: String(env.TELEGRAM_BOT_USERNAME || "").replace(/^@/, "").trim()
     },
+    // Install links for the sign-up page (/app/signup): https only, null = "coming soon".
+    appInstall: { android: httpsUrl(env.APP_ANDROID_URL), ios: httpsUrl(env.APP_IOS_URL) },
     db: {
       url: env.DATABASE_URL || "",
       poolMax: int(env.DB_POOL_MAX, 20),

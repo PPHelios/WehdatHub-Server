@@ -5,6 +5,7 @@
 const F = require("../domain/fx");
 const { currencyDigits } = require("../domain/dealMoney");
 const Vis = require("../lib/visibility");
+const { withTransaction, logOperation } = require("../lib/db");
 
 const LOG_MAX = 20;
 
@@ -36,7 +37,9 @@ async function saveRates(db, broker, input) {
     if (v === undefined) return { error: "invalid_rate", currency: c };
     next[c] = v;
   }
-  const { rows } = await db.query("SELECT crm_settings->'fx' AS fx, crm_settings->'fx_log' AS log FROM agencies WHERE id = $1 FOR UPDATE", [broker.agency_id]);
+  // The row lock only works inside a transaction: read, compare and write happen together.
+  const out = await withTransaction(db, async (tx) => {
+  const { rows } = await tx.query("SELECT crm_settings->'fx' AS fx, crm_settings->'fx_log' AS log FROM agencies WHERE id = $1 FOR UPDATE", [broker.agency_id]);
   const referenceCurrency = String(input?.referenceCurrency || "").trim().toUpperCase();
   if (referenceCurrency) {
     const rate = String(input?.referenceRate ?? "").trim();
@@ -51,11 +54,15 @@ async function saveRates(db, broker, input) {
   if (!changes.length) return { ok: true, rates: next, changed: false };
   const entry = { at: new Date().toISOString(), by: broker.name || broker.id, changes };
   const log = [...(Array.isArray(rows[0]?.log) ? rows[0].log : []), entry].slice(-LOG_MAX);
-  await db.query(
+  await tx.query(
     "UPDATE agencies SET crm_settings = crm_settings || jsonb_build_object('fx', COALESCE(crm_settings->'fx', '{}'::jsonb) || $2::jsonb, 'fx_log', $3::jsonb), updated_at = now() WHERE id = $1",
     [broker.agency_id, JSON.stringify(next), JSON.stringify(log)]
   );
   return { ok: true, rates: next, changed: true };
+  });
+  if (out.changed) logOperation(db, { agency_id: broker.agency_id, broker_id: broker.id, operation_type: "fx_rates_saved", status: "success", metadata: { currencies: Object.keys(next).filter((c) => next[c] !== undefined) } });
+  return out;
 }
+
 
 module.exports = { loadRates, missingRates, saveRates };

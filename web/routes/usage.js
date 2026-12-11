@@ -16,6 +16,7 @@ const { html } = require("../html");
 const { switchField, choiceField } = require("../views/switches");
 const AiLimits = require("../../services/aiUserLimits");
 const { tabs } = require("../views/tabs");
+const Ui = require("../views/ui");
 
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
@@ -45,22 +46,35 @@ function aiLogPage(lang, log, filters, base, title, balance = null) {
     return p.toString();
   };
   const KIND = { text: ["نص", "Text"], voice: ["فويس", "Voice"], page: ["صفحة", "Page"] };
+  const T = (ar, en) => L(lang, ar, en);
+  const left = balance ? Math.max(0, balance.limit - balance.used) : null;
+  const byFeature = [...log.rows.reduce((m, r) => m.set(r.feature, (m.get(r.feature) || 0) + Number(r.credits || 0)), new Map())]
+    .map(([f, v]) => ({ label: AiLog.featureLabel(f, lang), value: v, text: String(v) }))
+    .sort((x, y) => y.value - x.value)
+    .slice(0, 8);
   return html`<h1>🤖 ${title}</h1>
-<form method="get" action="${base}" class="card row" data-ai-log-filter>
-  <label>${L(lang, "الشهر", "Month")} <input type="month" name="month" value="${log.month}" dir="ltr"></label>
-  <label>${L(lang, "المستخدم", "User")} <select name="broker"><option value="">${L(lang, "الكل", "Everyone")}</option>${log.brokers.map((b) => html`<option value="${b.id}"${filters.brokerId === b.id ? html` selected` : ""}>${b.name}</option>`)}</select></label>
-  <label>${L(lang, "الخاصية", "Feature")} <select name="feature"><option value="">${L(lang, "الكل", "All")}</option>${log.features.map((f) => html`<option value="${f}"${filters.feature === f ? html` selected` : ""}>${AiLog.featureLabel(f, lang)}</option>`)}</select></label>
-  <button type="submit" class="secondary">${L(lang, "عرض", "Show")}</button>
-  <a class="btn secondary" href="${base}.xlsx?${q()}" data-ai-log-export>⬇️ ${L(lang, "إكسيل", "Excel")}</a>
+<form method="get" action="${base}" class="ui-card ui-filter" data-ai-log-filter>
+  <label class="ui-field"><span>${T("الشهر", "Month")}</span><input type="month" name="month" value="${log.month}" dir="ltr"></label>
+  <label class="ui-field"><span>${T("المستخدم", "User")}</span><select name="broker"><option value="">${T("الكل", "Everyone")}</option>${log.brokers.map((b) => html`<option value="${b.id}"${filters.brokerId === b.id ? html` selected` : ""}>${b.name}</option>`)}</select></label>
+  <label class="ui-field"><span>${T("الخاصية", "Feature")}</span><select name="feature"><option value="">${T("الكل", "All")}</option>${log.features.map((f) => html`<option value="${f}"${filters.feature === f ? html` selected` : ""}>${AiLog.featureLabel(f, lang)}</option>`)}</select></label>
+  <button type="submit" class="secondary">${T("عرض", "Show")}</button>
+  <a class="btn secondary ui-filter-link" href="${base}.xlsx?${q()}" data-ai-log-export>⬇️ ${T("إكسيل", "Excel")}</a>
 </form>
-<section class="card">
-  <p data-ai-log-totals>${L(lang, `نص: ${log.totals.text} · فويس: ${log.totals.voice} · صفحات: ${log.totals.page}`, `Text: ${log.totals.text} · Voice: ${log.totals.voice} · Pages: ${log.totals.page}`)}</p>
-  <p data-ai-log-credits><strong>${L(lang, `الرصيد المستخدم: ${log.totals.credits}`, `Credits used: ${log.totals.credits}`)}</strong>${balance ? L(lang, ` من ${balance.limit} · المتبقي ${Math.max(0, balance.limit - balance.used)}`, ` of ${balance.limit} · ${Math.max(0, balance.limit - balance.used)} left`) : ""}</p>
-  <p class="muted">${L(lang, "كل عملية بالذكاء الاصطناعي بتاخد رصيد من رصيد الشركة الشهري.", "Every AI action uses credits from the agency's monthly pool.")}</p>
+<section class="ui-card ui-usage" data-ai-log-totals-card>
+  <div class="ui-kpis ui-kpis-wrap">${Ui.kpi({ label: T("نص", "Text"), value: log.totals.text })}${Ui.kpi({ label: T("فويس", "Voice"), value: log.totals.voice })}${Ui.kpi({ label: T("صفحات", "Pages"), value: log.totals.page })}</div>
+  <p class="ui-muted" data-ai-log-totals>${T(`نص: ${log.totals.text} · فويس: ${log.totals.voice} · صفحات: ${log.totals.page}`, `Text: ${log.totals.text} · Voice: ${log.totals.voice} · Pages: ${log.totals.page}`)}</p>
+  <div class="ui-prog" data-ai-log-credits><span>${T(`الرصيد المستخدم: ${log.totals.credits}`, `Credits used: ${log.totals.credits}`)}</span>${balance ? html`<b dir="ltr">${balance.used} / ${balance.limit}</b>` : ""}${balance ? html`<progress aria-label="${T("الرصيد المستخدم", "Credits used")}" max="${balance.limit}" value="${Math.min(balance.used, balance.limit)}"></progress>` : ""}</div>
+  ${balance ? html`<p class="ui-muted">${T(`المتبقي ${left}`, `${left} left`)}</p>` : ""}
+  <p class="ui-muted">${T("كل عملية بالذكاء الاصطناعي بتاخد رصيد من رصيد الشركة الشهري.", "Every AI action uses credits from the agency's monthly pool.")}</p>
+</section>
+${byFeature.length > 1 ? html`<section class="ui-card"><div class="ui-card-head"><h2>${T("الرصيد لكل خاصية", "Credits per feature")}</h2></div>${Ui.hbars(byFeature, { title: T("الرصيد لكل خاصية", "Credits per feature"), name: "ai-log-features", heads: [T("الخاصية", "Feature"), T("الرصيد", "Credits")], lang })}</section>` : ""}
+<section class="ui-card">
   ${log.rows.length
-    ? html`<div class="scroll"><table><thead><tr><th>${L(lang, "الوقت", "Time")}</th><th>${L(lang, "المستخدم", "User")}</th><th>${L(lang, "الخاصية", "Feature")}</th><th>${L(lang, "اتحسب من", "Counted as")}</th><th>${L(lang, "الرصيد", "Credits")}</th></tr></thead>
-  <tbody>${log.rows.map((r) => html`<tr data-ai-row="${r.feature}"><td dir="ltr">${AiLog.cairoTime(r.at)}</td><td>${r.broker}</td><td>${AiLog.featureLabel(r.feature, lang)}</td><td>${KIND[r.kind][lang === "en" ? 1 : 0]}</td><td>${r.credits}</td></tr>`)}</tbody></table></div>`
-    : html`<p class="muted">${L(lang, "مفيش استهلاك في الفترة دي.", "No use in this period.")}</p>`}
+    ? Ui.table({
+        head: [T("الوقت", "Time"), T("المستخدم", "User"), T("الخاصية", "Feature"), T("اتحسب من", "Counted as"), T("الرصيد", "Credits")],
+        body: html`${log.rows.map((r) => html`<tr data-ai-row="${r.feature}"><td class="primary" dir="ltr">${AiLog.cairoTime(r.at)}</td><td data-label="${T("المستخدم", "User")}">${r.broker}</td><td data-label="${T("الخاصية", "Feature")}">${AiLog.featureLabel(r.feature, lang)}</td><td data-label="${T("اتحسب من", "Counted as")}">${KIND[r.kind][lang === "en" ? 1 : 0]}</td><td class="num" data-label="${T("الرصيد", "Credits")}">${r.credits}</td></tr>`)}`
+      })
+    : html`<div class="ui-empty"><p>${T("مفيش استهلاك في الفترة دي.", "No use in this period.")}</p></div>`}
 </section>`;
 }
 
@@ -72,20 +86,22 @@ function aiLimitSections(lang, broker, lim, query = {}) {
   const owner = isAgencyOwner(broker);
   const manager = isManager(broker);
   const m = lim.mine;
-  const mineCard = html`<section class="card" data-ai-mine data-ai-mode="${lim.mode}">
-  <h2>${L(lang, "استهلاكي للذكاء الاصطناعي", "My AI use")}</h2>
+  const T = (ar, en) => L(lang, ar, en);
+  const capped = lim.mode === "per_user" && m.allowance != null;
+  const mineCard = html`<section class="ui-card ui-usage" data-ai-mine data-ai-mode="${lim.mode}">
+  <div class="ui-card-head"><h2>${T("استهلاكي للذكاء الاصطناعي", "My AI use")}</h2>${capped ? html`<span class="ui-dot ${m.used >= m.allowance ? "bad" : "ok"}">${m.used >= m.allowance ? T("وصلت للحد", "At your limit") : T("في الحد", "Within limit")}</span>` : ""}</div>
   ${lim.mode === "per_user"
     ? m.allowance == null
-      ? html`<p>${L(lang, `مفيش حد شخصي ليك. استهلكت ${m.used} الشهر ده.`, `You have no personal limit. Used ${m.used} this month.`)}</p>`
-      : html`<p data-ai-own-limit><strong>${L(lang, `حدك في الذكاء الاصطناعي: ${m.allowance} الشهر ده، استهلكت ${m.used}`, `Your AI limit: ${m.allowance} this month, used ${m.used}`)}</strong></p>
-  <meter min="0" max="${m.allowance}" value="${Math.min(m.used, m.allowance)}"></meter>`
-    : html`<p>${L(lang, `استهلكت ${m.used} الشهر ده، من رصيد الشركة المشترك.`, `You used ${m.used} this month, from the agency's shared pool.`)}</p>`}
-  <p><a class="btn secondary small" href="/app/usage/log">${L(lang, "سجلي سطر بسطر", "My log, line by line")}</a></p>
+      ? html`<p>${T(`مفيش حد شخصي ليك. استهلكت ${m.used} الشهر ده.`, `You have no personal limit. Used ${m.used} this month.`)}</p>`
+      : html`<p data-ai-own-limit><strong>${T(`حدك في الذكاء الاصطناعي: ${m.allowance} الشهر ده، استهلكت ${m.used}`, `Your AI limit: ${m.allowance} this month, used ${m.used}`)}</strong></p>
+  <progress aria-label="${T("استهلاكي", "My use")}" max="${m.allowance}" value="${Math.min(m.used, m.allowance)}"></progress>`
+    : html`<p>${T(`استهلكت ${m.used} الشهر ده، من رصيد الشركة المشترك.`, `You used ${m.used} this month, from the agency's shared pool.`)}</p>`}
+  <p><a class="btn secondary small" href="/app/usage/log">${T("سجلي سطر بسطر", "My log, line by line")}</a></p>
 </section>`;
   if (!manager) return mineCard;
   const can = lim.canEdit;
   const peopleRows = lim.people.map(
-    (p) => html`<tr data-ai-person="${p.id}"><td>${p.name}</td><td>${can ? html`<input type="number" name="ov_${p.id}" min="0" max="1000000" inputmode="numeric" value="${p.override ?? ""}" placeholder="${lim.defaultCredits ?? ""}" aria-label="${L(lang, "حد " + p.name, "Limit for " + p.name)}">` : p.allowance ?? "—"}</td><td>${p.used}</td></tr>`
+    (p) => html`<tr data-ai-person="${p.id}"><td class="primary">${p.name}</td><td data-label="${T("الحد (فاضي = الافتراضي)", "Limit (blank = default)")}">${can ? html`<input type="number" name="ov_${p.id}" min="0" max="1000000" inputmode="numeric" value="${p.override ?? ""}" placeholder="${lim.defaultCredits ?? ""}" aria-label="${L(lang, "حد " + p.name, "Limit for " + p.name)}">` : p.allowance ?? "—"}</td><td class="num" data-label="${T("استهلك الشهر ده", "Used this month")}">${p.used}${p.allowance != null && lim.mode === "per_user" ? html` <span class="ui-dot ${p.used >= p.allowance ? "bad" : "ok"}">${p.used >= p.allowance ? T("وصل الحد", "At limit") : T("في الحد", "Within")}</span>` : ""}</td></tr>`
   );
   const body = html`${choiceField({
     name: "ai_mode",
@@ -98,14 +114,14 @@ function aiLimitSections(lang, broker, lim, query = {}) {
     ]
   })}
   <label>${L(lang, "الحد الافتراضي لكل شخص (فاضي = بدون حد)", "Default limit per person (blank = none)")} <input type="number" name="ai_default" min="0" max="1000000" inputmode="numeric" value="${lim.defaultCredits ?? ""}"${can ? "" : html` disabled`}></label>
-  <div class="scroll"><table><thead><tr><th>${L(lang, "الشخص", "Person")}</th><th>${L(lang, "الحد (فاضي = الافتراضي)", "Limit (blank = default)")}</th><th>${L(lang, "استهلك الشهر ده", "Used this month")}</th></tr></thead><tbody>${peopleRows}</tbody></table></div>`;
-  return html`${mineCard}<section class="card stack" id="ai-limits" data-ai-limits>
-  <h2>${L(lang, "الذكاء الاصطناعي لكل شخص", "AI use per person")}</h2>
+  ${Ui.table({ head: [T("الشخص", "Person"), T("الحد (فاضي = الافتراضي)", "Limit (blank = default)"), T("استهلك الشهر ده", "Used this month")], body: peopleRows })}`;
+  return html`${mineCard}<section class="ui-card stack ui-usage" id="ai-limits" data-ai-limits>
+  <div class="ui-card-head"><h2>${T("الذكاء الاصطناعي لكل شخص", "AI use per person")}</h2></div>
   ${query.ai === "saved" ? html`<p class="notice ok" role="status">✅ ${L(lang, "اتحفظ.", "Saved.")}</p>` : ""}
   ${query.ai === "bad" ? html`<p class="notice bad" role="alert">❌ ${L(lang, "الرقم لازم يكون عدد صحيح من 0 لـ 1,000,000، أو فاضي.", "A limit must be a whole number from 0 to 1,000,000, or blank.")}</p>` : ""}
   ${can
     ? html`<form method="post" action="/app/usage/ai-limits" class="stack" data-ai-limits-form>${body}<button type="submit">${L(lang, "حفظ", "Save")}</button></form>`
-    : html`<div class="stack" data-ai-limits-readonly>${body}<p class="muted" data-ai-limits-locked>${L(lang, "مالك الشركة لم يسمح للمديرين بتغيير ده.", "The agency owner has not allowed managers to change this")}</p></div>`}
+    : html`<div class="stack" data-ai-limits-readonly>${body}<p class="ui-muted" data-ai-limits-locked>${L(lang, "مالك الشركة لم يسمح للمديرين بتغيير ده.", "The agency owner has not allowed managers to change this")}</p></div>`}
   ${owner
     ? html`<form method="post" action="/app/usage/ai-limits/managers" class="stack" data-ai-managers-form data-instant data-instant-fail="${L(lang, "ما اتحفظش؛ جرّب تاني.", "Not saved; try again.")}">${switchField({ name: "allowed", on: lim.managerCanEdit, lang, label: L(lang, "المديرين يقدروا يغيّروا إعدادات الذكاء الاصطناعي", "Managers can change AI usage settings"), sentence: L(lang, "لما يكون شغّال، المدير يشوف الإعدادات دي ويقدر يغيّرها. لما يتقفل، يشوفها للقراءة بس.", "When on, managers see these settings and can change them. When off, they see them read only.") })}<button type="submit" class="secondary">${L(lang, "حفظ", "Save")}</button></form>`
     : ""}
@@ -119,24 +135,25 @@ async function renderUsage(pool, page, req, res, extra = {}, status = 200) {
   const manager = isManager(broker);
   const [ai, aiActions] = await Promise.all([Billing.allowance(pool, broker.agency_id), AiCredits.actions(pool)]);
   const lim = await AiLimits.overview(pool, broker);
+  const left = Math.max(0, ai.credits.limit - ai.credits.used);
   const planHtml = await require("./plan").sectionsFor(pool, req, extra);
   return page(req, res, {
     title: L(lang, "الاستهلاك", "Usage"),
     nav: "settings",
     body: html`<h1>${L(lang, "الاستهلاك", "Usage")}</h1>
-${req.query.saved === "1" ? html`<p class="card notice ok" role="status">✅ ${L(lang, "اتحفظت.", "Saved.")}</p>` : ""}
-<section class="card" data-ai-credits="${ai.credits.used}" data-ai-credits-limit="${ai.credits.limit}">
-  <h2>🤖 ${L(lang, "رصيد الذكاء الاصطناعي (الشهر الحالي)", "AI credits (this month)")}</h2>
-  <meter min="0" max="${ai.credits.limit}" value="${Math.min(ai.credits.used, ai.credits.limit)}"></meter>
-  <p class="big"><strong>${ai.credits.used}</strong> / ${ai.credits.limit} · ${L(lang, `باقي ${Math.max(0, ai.credits.limit - ai.credits.used)}`, `${Math.max(0, ai.credits.limit - ai.credits.used)} left`)}</p>
-  <p class="row"><a class="btn secondary small" href="/app/usage/log">${L(lang, "سجل الاستخدام سطر بسطر", "Use log, line by line")}</a>${manager ? html`<a class="btn secondary small" href="#plan">${L(lang, "الباقة والدفع ودعوة شركة", "Plan, payments and invite")}</a>` : ""}</p>
+${req.query.saved === "1" ? html`<p class="ui-card notice ok" role="status">✅ ${L(lang, "اتحفظت.", "Saved.")}</p>` : ""}
+<section class="ui-card ui-usage" data-ai-credits="${ai.credits.used}" data-ai-credits-limit="${ai.credits.limit}">
+  <div class="ui-card-head"><h2>🤖 ${L(lang, "رصيد الذكاء الاصطناعي (الشهر الحالي)", "AI credits (this month)")}</h2><span class="ui-dot ${left <= 0 ? "bad" : left * 5 <= ai.credits.limit ? "warn" : "ok"}">${left <= 0 ? L(lang, "خلص", "Used up") : left * 5 <= ai.credits.limit ? L(lang, "قرّب يخلص", "Running low") : L(lang, "تمام", "Fine")}</span></div>
+  <div class="ui-kpis ui-kpis-wrap">${Ui.kpi({ label: L(lang, "استهلكت", "Used"), value: ai.credits.used })}${Ui.kpi({ label: L(lang, "الحد", "Limit"), value: ai.credits.limit })}${Ui.kpi({ label: L(lang, "باقي", "Left"), value: left })}</div>
+  <div class="ui-prog"><span>${L(lang, `باقي ${left}`, `${left} left`)}</span><b dir="ltr">${ai.credits.used} / ${ai.credits.limit}</b><progress aria-label="${L(lang, "رصيد الذكاء الاصطناعي", "AI credits")}" max="${ai.credits.limit}" value="${Math.min(ai.credits.used, ai.credits.limit)}"></progress></div>
+  <p class="ui-row ui-mt"><a class="btn secondary small" href="/app/usage/log" data-ai-log-link>${L(lang, "سجل الاستخدام سطر بسطر", "Use log, line by line")}</a>${manager ? html`<a class="btn secondary small" href="#plan">${L(lang, "الباقة والدفع ودعوة شركة", "Plan, payments and invite")}</a>` : ""}</p>
   ${creditTable(aiActions, lang)}
 </section>
 ${aiLimitSections(lang, broker, lim, req.query)}
 ${planHtml}
-${manager ? html`<p class="card"><a class="btn secondary" href="/app/settings#agency" data-agency-settings-link>⚙️ ${L(lang, "إعدادات الشركة (الأسعار وحروف الأكواد) في صفحة الإعدادات", "Agency settings (rates, unit code letters) are on the Settings page")}</a></p>
-${isAgencyOwner(broker) ? html`<p class="card"><a class="btn secondary" href="/app/usage/ai" data-ai-switches-link>🎚️ ${L(lang, "مفاتيح ميزات الذكاء الاصطناعي (تشغيل وإيقاف)", "AI feature switches (on and off)")}</a></p>` : ""}
-<p class="card"><a class="btn secondary" href="/app/usage/log" data-ai-log-link>🤖 ${L(lang, "سجل استهلاك الذكاء الاصطناعي (سطر بسطر، مع تصدير إكسيل)", "AI usage log (line by line, with Excel export)")}</a></p>` : ""}`
+${manager ? html`<p class="ui-card"><a class="btn secondary" href="/app/settings#agency" data-agency-settings-link>⚙️ ${L(lang, "إعدادات الشركة (الأسعار وحروف الأكواد) في صفحة الإعدادات", "Agency settings (rates, unit code letters) are on the Settings page")}</a></p>
+${isAgencyOwner(broker) ? html`<p class="ui-card"><a class="btn secondary" href="/app/usage/ai" data-ai-switches-link>🎚️ ${L(lang, "مفاتيح ميزات الذكاء الاصطناعي (تشغيل وإيقاف)", "AI feature switches (on and off)")}</a></p>` : ""}
+` : ""}`
   }, status);
 }
 
@@ -186,7 +203,7 @@ ${req.query.saved === "1" ? html`<p class="ok">${L(lang, "اتحفظ.", "Saved."
 ${sw.tabs.map((t) => html`<fieldset class="card stack" data-tab="${t.id}"><legend>${L(lang, t.ar, t.en)}</legend>${switchField({ name: `tab_${t.id}`, on: t.on, lang, label: L(lang, "الكل في التبويب ده", "This whole tab") })}
 ${t.features.map((f) => switchField({ name: `f_${f.key}`, on: f.on, lang, label: L(lang, f.ar, f.en) }))}</fieldset>`)}
 <button type="submit">${L(lang, "حفظ", "Save")}</button></form>
-<p><a class="btn secondary small" href="/app/usage">${L(lang, "رجوع", "Back")}</a></p>` });
+` });
   });
 
   web.post("/usage/ai", async (req, res) => {

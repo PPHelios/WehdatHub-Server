@@ -26,8 +26,8 @@ const PAGE = 20;
 const DAY_MS = 24 * 3600 * 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BROKER_COLS = "id, agency_id, name, role, is_active, preferred_lang, phone_number, phone_normalized, notify_prefs, away_until, team_lead_id";
-const LEAD_COLS = "l.*, a.name AS assignee_name, a.role AS assignee_role, a.avatar_path AS assignee_avatar_path, a.team_lead_id AS assignee_team_lead_id, c.name AS creator_name";
-const FROM_LEADS = "FROM leads l LEFT JOIN brokers a ON a.id = l.assigned_broker_id AND a.agency_id = l.agency_id LEFT JOIN brokers c ON c.id = l.created_by_broker_id AND c.agency_id = l.agency_id"; // vis:exempt: every use adds Vis.leads("l") to its WHERE
+const LEAD_COLS = "l.*, a.name AS assignee_name, a.role AS assignee_role, a.avatar_path AS assignee_avatar_path, a.team_lead_id AS assignee_team_lead_id, tl.name AS assignee_team_lead_name, c.name AS creator_name";
+const FROM_LEADS = "FROM leads l LEFT JOIN brokers a ON a.id = l.assigned_broker_id AND a.agency_id = l.agency_id LEFT JOIN brokers tl ON tl.id = a.team_lead_id AND tl.agency_id = l.agency_id LEFT JOIN brokers c ON c.id = l.created_by_broker_id AND c.agency_id = l.agency_id"; // vis:exempt: every use adds Vis.leads("l") to its WHERE
 
 // The fields each reversible event changes; undo puts them back.
 const FOLLOW_UP_FIELDS = ["next_follow_up_at", "follow_up_kind", "follow_up_listing_id", "follow_up_note", "follow_up_status", "follow_up_reminded_at"];
@@ -224,6 +224,15 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
   // R3: a lead someone else gives a broker must be contacted in time (when the agency's rule is on).
   const due = assignee && assignee !== actor.id && stage === "new" ? await LeadRules.deadlineFor(db, actor.agency_id, now) : null;
 
+  // The campaign the broker picked, else the one running now on the lead's platform (none when nothing matches).
+  const Campaigns = require("./campaigns");
+  const pickedPlatform = input.campaignId ? await Campaigns.platformOf(db, actor.agency_id, input.campaignId) : null;
+  if (input.campaignId && !pickedPlatform) return { outcome: "invalid", error: "campaign", notified: [] };
+  // The forms fill "App" or "Web" when no source is chosen: a picked campaign then names the real source (its platform).
+  if (pickedPlatform && (!input.source || ["App", "Web"].includes(input.source))) input = { ...input, source: pickedPlatform };
+  else if (pickedPlatform && pickedPlatform !== "Other" && pickedPlatform !== input.source) return { outcome: "invalid", error: "campaign", notified: [] };
+  const campaignId = input.campaignId || (await Campaigns.resolveFor(db, actor.agency_id, input.source, now));
+
   const hashes = parsed.phones.map(phoneHash);
   if (!input.allowErased) {
     const erased = await db.query("SELECT 1 FROM lead_erasures WHERE agency_id = $1 AND phone_hash = ANY($2::text[]) LIMIT 1", [actor.agency_id, hashes]);
@@ -306,8 +315,8 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
     const { rows } = await client.query(
       `INSERT INTO leads (agency_id, ref, kind, assigned_broker_id, created_by_broker_id, name, phone_e164, phones, lang, source,
                           lawful_basis, consent_at, consent_note, notes, stage, lost_reason, last_activity_at, created_at, updated_at,
-                          assigned_at, response_due_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $16, $17, $15, $15, $15, $18, $19) RETURNING *`,
+                          assigned_at, response_due_at, campaign_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $16, $17, $15, $15, $15, $18, $19, $20) RETURNING *`,
       [
         actor.agency_id,
         seq.rows[0].lead_ref_seq,
@@ -327,7 +336,8 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
         stage,
         lostReason,
         assignee ? now.toISOString() : null,
-        due ? due.toISOString() : null
+        due ? due.toISOString() : null,
+        campaignId
       ]
     );
     if (assignee && assignee !== actor.id) await client.query("UPDATE brokers SET last_lead_at = $2 WHERE id = $1", [assignee, now.toISOString()]);
@@ -718,6 +728,7 @@ async function openFlags(pool, actor) {
   const { rows } = await pool.query(
     `SELECT ${LEAD_COLS}, r.id AS request_id, r.note AS request_note, r.to_role, r.created_at AS requested_at, f.name AS flagged_by_name
        FROM lead_requests r JOIN leads l ON l.id = r.lead_id LEFT JOIN brokers a ON a.id = l.assigned_broker_id AND a.agency_id = l.agency_id
+       LEFT JOIN brokers tl ON tl.id = a.team_lead_id AND tl.agency_id = l.agency_id
        LEFT JOIN brokers c ON c.id = l.created_by_broker_id AND c.agency_id = l.agency_id
        LEFT JOIN brokers f ON f.id = r.broker_id
       WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND r.handled_at IS NULL AND r.to_role = ANY($2::text[])

@@ -163,12 +163,13 @@ function round(n) {
 }
 
 describe("five views, health and content (Phase 5)", () => {
-  test("the board has five views and the health tab shows charts and the import report", async () => {
+  test("the board lives in the owner's flat tab bar (Health has its sub-tabs) and the health tab shows charts and the import report", async () => {
     const crm = await signIn(h, "admin");
     await AdminBoard.computeAll(h.pool, new Date());
     const home = await crm.agent.get("/app/owner/board?view=health&days=7");
     expect(home.status).toBe(200);
-    for (const v of ["today", "agencies", "money", "health", "content"]) expect(home.text).toContain(`data-view="${v}"`);
+    expect(home.text).toContain('class="ui-tabbar"');
+    for (const sub of ["now", "daily", "performance", "search"]) expect(home.text).toContain(`data-sub="${sub}"`);
     expect(home.text).toContain('data-chart="active_brokers"');
     expect(home.text).toContain('<details data-chart-values>');
     expect(home.text).toMatch(/<th scope="row" dir="ltr">\d{4}-\d{2}-\d{2}<\/th>/);
@@ -176,4 +177,21 @@ describe("five views, health and content (Phase 5)", () => {
     const content = await crm.agent.get("/app/owner/board?view=content&days=30");
     expect(content.text).toContain('data-board="content"');
   });
+});
+
+test("board days are Cairo days (21:59 UTC stays, 22:00 UTC moves to the next day) and active brokers skip owner actions and failed calls", async () => {
+  // Winter: Cairo = UTC+2, so 2026-01-10 21:59Z is Cairo Jan 10 23:59 and 22:00Z is Cairo Jan 11 00:00.
+  const b = await h.seedBroker("broker");
+  const ins = (type, status, broker, at) => h.query(`INSERT INTO operation_logs (agency_id, broker_id, operation_type, status, created_at) VALUES ($1, $2, $3, $4, $5)`, [b.agency_id, broker, type, status, at]);
+  await ins("app_unit_create", "success", b.id, "2026-01-10T21:59:00Z");
+  await ins("app_unit_create", "success", b.id, "2026-01-10T22:00:00Z");
+  await ins("app_unit_create", "failed", b.id, "2026-01-10T12:00:00Z");
+  await ins("owner_plan", "success", b.id, "2026-01-10T12:00:00Z");
+  await ins("app_unit_create", "success", h.BROKERS.admin.id, "2026-01-10T12:00:00Z"); // the owner
+  const s = await AdminBoard.dailySeries(h.pool, "2026-01-09T00:00:00Z", new Date("2026-01-11T12:00:00Z"));
+  const by = Object.fromEntries(s.map((r) => [r.day, r]));
+  expect(s.map((r) => r.day)).toEqual(["2026-01-09", "2026-01-10", "2026-01-11"]);
+  expect(by["2026-01-10"].active_brokers).toBe(1); // 21:59Z success; the failed, owner_ and owner-broker rows are out
+  expect(by["2026-01-11"].active_brokers).toBe(1); // 22:00Z is the next Cairo day
+  expect(by["2026-01-09"].active_brokers).toBe(0);
 });

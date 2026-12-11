@@ -53,8 +53,7 @@ ${waiting && r.filter !== "pending" ? html`<p class="card notice" data-review-wa
 ${r.items.length ? html`<ul class="stack" data-compound-ads>${r.items.map((c) => html`<li class="card row"><a href="${BASE}/${c.place_id}${c.pending ? "#review" : ""}"><strong>${name(c, lang)}</strong></a>
   <span class="muted small">${lang === "en" ? c.district_en || "" : c.district_ar || ""}</span>
   <span class="chip small" data-status>${chip(c)}</span>${c.pending ? html` <span class="chip small" data-pending>${L(lang, `${c.pending} نسخة للمراجعة`, `${c.pending} to review`)}</span>` : ""}</li>`)}</ul>` : html`<p class="muted">${r.filter === "pending" ? L(lang, "مفيش نسخ مستنية مراجعة.", "Nothing waiting for review.") : L(lang, "مفيش نتايج.", "Nothing found.")}</p>`}
-${r.pages > 1 ? html`<nav class="row" aria-label="${L(lang, "صفحات", "Pages")}">${r.page > 1 ? html`<a href="${link({ page: String(r.page - 1) })}">${L(lang, "السابقة", "Previous")}</a>` : ""}<span class="muted">${r.page} / ${r.pages}</span>${r.page < r.pages ? html`<a href="${link({ page: String(r.page + 1) })}">${L(lang, "التالية", "Next")}</a>` : ""}</nav>` : ""}
-<p><a class="btn secondary small" href="/app/owner/library">${L(lang, "مكتبة المشاريع", "Project library")}</a></p>` });
+${r.pages > 1 ? html`<nav class="row" aria-label="${L(lang, "صفحات", "Pages")}">${r.page > 1 ? html`<a href="${link({ page: String(r.page - 1) })}">${L(lang, "السابقة", "Previous")}</a>` : ""}<span class="muted">${r.page} / ${r.pages}</span>${r.page < r.pages ? html`<a href="${link({ page: String(r.page + 1) })}">${L(lang, "التالية", "Next")}</a>` : ""}</nav>` : ""}` });
   }));
 
   /** The agency versions waiting for review: no agency name, each with Adopt / Edit then adopt / Dismiss. */

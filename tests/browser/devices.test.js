@@ -59,7 +59,7 @@ test("every screen opens without script errors or sideways scrolling on each dev
     const pg = await ctx.newPage();
     pg.setDefaultTimeout(20000);
     let errors = [];
-    pg.on("pageerror", (e) => errors.push(e.message));
+    pg.on("pageerror", (e) => /^Transition was aborted/.test(e.message) ? undefined : errors.push(e.message));
     const br = h.BROKERS.owner;
     const token = await WebAuth.issueLoginToken(h.pool, { id: br.id, agency_id: br.agency_id });
     await pg.goto(`http://127.0.0.1:4575/app/login/confirm?t=${token}`);

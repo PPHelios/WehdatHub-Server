@@ -135,6 +135,7 @@ describe("compare up to 3", () => {
     expect(missing.text).toMatch(/NOPE-1/);
     const made = await agent.post("/app/compare").type("form").send({ _csrf: csrf, code: ["bd-1", "HP-2", ""], lang: "en" });
     const url = made.text.match(/data-compare-url>([^<]+)</)[1];
+    expect(made.text).toContain('data-copy="[data-compare-url]"');
     const path = new URL(url).pathname;
     expect(path).toMatch(/^\/agency-alpha\/compare\/[A-Za-z0-9_-]{16,}$/);
 

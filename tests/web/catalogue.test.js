@@ -178,6 +178,8 @@ describe("the pages", () => {
     const page = (await agent.get(url)).text;
     expect(page).toMatch(/data-plan=/);
     expect(page).toMatch(/data-material=[^>]*data-client-visible="1"/);
+    const brochureId = (await h.query("SELECT id FROM project_materials WHERE label = 'Brochure'"))[0].id;
+    expect((await agent.get(`${url}/send?m=${brochureId}`)).text).toContain('data-copy="self"');
     expect(page).toMatch(/data-developer-contact>01011112222/);
 
     const b = await signIn(h, "broker");

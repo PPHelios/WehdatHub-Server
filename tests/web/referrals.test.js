@@ -65,13 +65,12 @@ test("sign-up with an invite code; the first payment gives both agencies a free 
   const a = await signIn(h, "admin");
   await a.agent.post("/app/owner/signup").type("form").send({ _csrf: a.csrf, open: "1" });
   const anon = request.agent(h.app.app);
-  const form = await anon.get(`/app/signup?lang=en&ref=${code.toLowerCase()}`);
-  expect(form.text).toContain(`value="${code}"`);
-  expect(form.text).toMatch(/free month/);
-  expect((await anon.post("/app/signup").type("form").send({ agency: "Nile Homes", name: "Mona", phone: "01055556666", consent: "1", referral: "NOPE99" })).status).toBe(400);
-  const started = await anon.post("/app/signup").type("form").send({ agency: "Nile Homes", name: "Mona", phone: "01055556666", consent: "1", referral: code });
+  const install = await anon.get(`/app/signup?lang=en&ref=${code.toLowerCase()}`);
+  expect(install.text).toContain(`<b dir="ltr">${code}</b>`);
+  expect((await anon.post("/api/v1/auth/signup").send({ agency: "Nile Homes", name: "Mona", phone: "01055556666", referral: "NOPE99" })).status).toBe(422);
+  const started = await anon.post("/api/v1/auth/signup").send({ agency: "Nile Homes", name: "Mona", phone: "01055556666", lang: "en", referral: code });
   expect(started.status).toBe(200);
-  const token = started.text.match(/start=(su_[A-Za-z0-9_-]+)/)[1];
+  const token = started.body.verifyUrl.match(/start=(su_[A-Za-z0-9_-]+)/)[1];
   await h.tgText(8901, `/start ${token}`);
   await h.tg(8901, { contact: { phone_number: "+201055556666", first_name: "Mona", user_id: 8901 } });
   const [nile] = await h.query("SELECT id, referred_by, approval FROM agencies WHERE name = 'Nile Homes'");

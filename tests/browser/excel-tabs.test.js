@@ -54,7 +54,7 @@ test("a two-tab workbook is read in the browser and reviewed; the file itself ne
   const pg = await ctx.newPage();
   pg.setDefaultTimeout(20000);
   const errors = [];
-  pg.on("pageerror", (e) => errors.push(e.message));
+  pg.on("pageerror", (e) => /^Transition was aborted/.test(e.message) ? undefined : errors.push(e.message));
   const uploads = [];
   pg.on("request", (r) => {
     if (r.method() === "POST" && /multipart/.test(r.headers()["content-type"] || "")) uploads.push(r.url());

@@ -37,19 +37,23 @@ async function figures(pool, from, to) {
   return { ...rows[0], reports: rep.rows[0].n, ...ask.rows[0] };
 }
 
+/** What waits for the owner now: words to decide, open wrong-search reports, flagged audit rows. */
+async function openCounts(pool) {
+  const { rows } = await pool.query(
+    `SELECT (SELECT count(*) FROM search_aliases WHERE status = 'pending')::int AS words,
+            (SELECT count(*) FROM search_reports WHERE status = 'open')::int AS reports,
+            (SELECT count(*) FROM search_log s WHERE ${FLAGGED} AND s.audit_resolved_at IS NULL)::int AS audit`
+  );
+  return rows[0];
+}
+
 /** The period's figures, the one before it, when the nightly check last ran, and what waits for the owner. */
 async function summary(pool, p) {
   const [now, before, last, open] = await Promise.all([
     figures(pool, p.from, p.to),
     figures(pool, p.prevFrom, p.prevTo),
     pool.query("SELECT max(created_at) AS at FROM search_log WHERE audit IS NOT NULL").then((x) => x.rows[0].at),
-    pool
-      .query(
-        `SELECT (SELECT count(*) FROM search_aliases WHERE status = 'pending')::int AS words,
-                (SELECT count(*) FROM search_reports WHERE status = 'open')::int AS reports,
-                (SELECT count(*) FROM search_log s WHERE ${FLAGGED} AND s.audit_resolved_at IS NULL)::int AS audit`
-      )
-      .then((x) => x.rows[0])
+    openCounts(pool)
   ]);
   return { now, before, lastChecked: last, open };
 }
@@ -379,4 +383,4 @@ async function removeWord(pool, id) {
   return r.rowCount > 0;
 }
 
-module.exports = { TYPES, KINDS, windowOf, summary, reports, findings, repeats, queue, closeText, runCase, casesWithResults, addTextCase, previewWord, teachWord, vocabulary, removeWord, decideReport, decideFinding, recheck, resolveText, addCase, cases, removeCase, editWord };
+module.exports = { TYPES, KINDS, windowOf, summary, openCounts, reports, findings, repeats, queue, closeText, runCase, casesWithResults, addTextCase, previewWord, teachWord, vocabulary, removeWord, decideReport, decideFinding, recheck, resolveText, addCase, cases, removeCase, editWord };

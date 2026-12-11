@@ -8,7 +8,7 @@ const { L } = require("../../lib/copy");
 const { TYPE_LABELS } = require("../../domain/describe");
 
 const num = (n, d = 0) => (n === null || n === undefined ? null : Number(n).toLocaleString("en-US", { maximumFractionDigits: d }));
-const when = (iso) => (iso ? `${new Date(iso).toLocaleString("en-GB", { timeZone: "Africa/Cairo", hour12: false })} (Cairo)` : "—");
+const when = (iso, lang = "en") => (iso ? `${new Date(iso).toLocaleString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", hour12: false })} (Cairo)` : "—");
 
 const few = (lang) => html`<span class="muted" data-suppressed>${L(lang, "بيانات قليلة", "Not enough data")}</span>`;
 const val = (v, lang, d = 0) => (v === null || v === undefined ? few(lang) : num(v, d));
@@ -85,13 +85,20 @@ const reports = (r, lang) => html`${demandSection(r, lang)}${priceSection(r, lan
 /** The owner's tab: last run, row counts, the agency switches, CSV links, the reports and the funnel benchmark (agency picker). */
 function ownerTab(data, st, lang, csrf) {
   const t = st.tables || {};
-  const rowsLine = [["search_daily", "بحث يومي", "Daily searches"], ["market_daily", "سوق يومي", "Daily market"], ["funnel_monthly", "مسار شهري", "Monthly funnel"], ["status_events", "تغييرات الحالة", "Status changes"], ["price_history", "تاريخ الأسعار", "Price history"]];
+  // What the nightly job holds (stored counts, not live traffic). 0 reads as "not enough data yet".
+  const rowsLine = [
+    ["search_daily", "مجموعات بحث متخزنة", "Search groups stored", "عمليات البحث متجمعة باليوم والمنطقة والنوع والغرف والميزانية.", "Searches grouped by day, place, type, bedrooms and budget."],
+    ["market_daily", "أرقام سوق منشورة", "Market figures published", "صف لكل يوم ومنطقة ونوع وغرف، بس لما يبقى وراه ٥ شركات و١٠ وحدات على الأقل.", "One row per day, place, type and bedrooms, only with 5+ agencies and 10+ units behind it."],
+    ["funnel_monthly", "أرقام مسار الليدز الشهرية", "Monthly lead-funnel rows", "صف لكل شركة عن كل شهر، وصف وسيط السوق لما يبقى شركات كفاية.", "One row per agency per month, plus the market median row when enough agencies stand behind it."],
+    ["status_events", "تغييرات حالة متسجلة", "Status changes recorded", "كل تغيير حالة أو مسح لوحدة، وفيها وحدات اتباعت قبل التسجيل (تقريبي). مش استخدام.", "Each unit status change or delete, including earlier sold units added once (approximate). Not usage."],
+    ["price_history", "أسعار متسجلة", "Prices recorded", "أول سعر لكل وحدة وكل تغيير بعده. مش استخدام.", "The first price of each unit and every change after it. Not usage."]
+  ];
   const picker = html`<form method="get" action="/app/owner" class="row"><label>${L(lang, "الشركة", "Agency")} <select name="an_agency">${data.agencies.map((a) => html`<option value="${a.id}"${a.id === data.agencyId ? html` selected` : ""}>${a.name}</option>`)}</select></label><button type="submit" class="secondary">${L(lang, "اعرض", "Show")}</button></form>`;
   const picked = data.agencies.find((a) => a.id === data.agencyId);
   return html`<section class="card" id="an-status" data-analytics-status><h2>${L(lang, "تحليلات السوق", "Market analytics")}</h2>
-  <p class="muted">${L(lang, "أرقام مجمّعة ومجهولة. مفيش أسماء ولا تليفونات ولا نص بحث. بتتحسب كل ليلة.", "Aggregate, anonymous numbers. No names, phones or search text. Computed every night.")}</p>
-  <p>${L(lang, "آخر تشغيل", "Last run")}: <b dir="ltr" data-last-run>${when(st.lastRunAt)}</b>${st.job && st.job.status === "failed" ? html` <span class="chip late">❌ ${st.job.error || ""}</span>` : ""}</p>
-  <table class="kv"><tbody>${rowsLine.map(([k, ar, en]) => html`<tr data-count="${k}"><th>${L(lang, ar, en)}</th><td>${num(t[k]) ?? "—"}</td></tr>`)}</tbody></table>
+  <p class="muted">${L(lang, "أرقام مجمّعة ومجهولة. مفيش أسماء ولا تليفونات ولا نص بحث. بتتحسب كل ليلة، والتغييرات بتتسجل أول بأول.", "Aggregate, anonymous numbers. No names, phones or search text. Totals are computed every night; changes are recorded as they happen.")}</p>
+  <p>${L(lang, "آخر تشغيل", "Last run")}: <b dir="ltr" data-last-run>${when(st.lastRunAt, lang)}</b>${st.job && st.job.status === "failed" ? html` <span class="chip late">❌ ${st.job.error || ""}</span>` : ""}</p>
+  <table class="kv"><tbody>${rowsLine.map(([k, ar, en, dar, den]) => html`<tr data-count="${k}"><th>${L(lang, ar, en)}<br><span class="muted small">${L(lang, dar, den)}</span></th><td>${t[k] ? num(t[k]) : html`<span class="muted">${L(lang, "مفيش بيانات كفاية لسه", "Not enough data yet")}</span>`}</td></tr>`)}</tbody></table>
   <p class="row">${["market_daily", "funnel_monthly", "search_daily"].map((k) => html`<a class="btn secondary small" href="/app/owner/analytics/${k}.csv" data-csv="${k}">⬇ CSV · ${k}</a>`)}</p>
 </section>
 <section class="card" id="an-switches"><h2>${L(lang, "مين يشوف التحليلات", "Who sees analytics")}</h2>

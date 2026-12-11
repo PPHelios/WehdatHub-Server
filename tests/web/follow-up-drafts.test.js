@@ -70,4 +70,5 @@ test("drafts for own clients only, from a template; lead page shows it with a Wh
   expect(page.text).toContain("data-follow-up-draft");
   expect(page.text).toContain("Sara");
   expect(page.text).toContain("data-draft-send");
+  expect(page.text).toContain('data-copy="self"');
 });

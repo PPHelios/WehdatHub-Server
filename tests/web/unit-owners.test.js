@@ -53,7 +53,7 @@ test("Arabic unit details and owner pages isolate the phone and phone-as-name", 
   expect(unit.text).toContain('href="/app/owners/' + id + '">' + token);
   expect((await agent.get("/app/owners").expect(200)).text).toContain("<b>" + token + "</b>");
   const profile = await agent.get("/app/owners/" + id).expect(200);
-  expect(profile.text).toContain("<h1>👤 " + token + "</h1>");
+  expect(profile.text).toContain("<h1>" + token + "</h1>");
   expect(profile.text).toContain('href="tel:+971501234567" dir="ltr">📞 <bdi dir="ltr">+971501234567</bdi>');
 });
 

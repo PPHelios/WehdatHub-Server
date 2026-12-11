@@ -88,8 +88,9 @@ async function schedule(pool, actor, leadKey, { at, listing = null, place = null
       [actor.agency_id, lead.id, actor.id, listing?.id || null, at.toISOString(), where, clientLang, tokenHash(token), now.toISOString()]
     );
     const url = Links.viewingUrl(token);
-    const wa = Phone.waMeUrl(lead.phone_e164, clientMessage({ lead, actor, listing, at, place: where, url, lang: clientLang }));
-    return { ok: true, viewing: rows[0], url, wa, lead: f.lead };
+    const message = clientMessage({ lead, actor, listing, at, place: where, url, lang: clientLang });
+    const wa = Phone.waMeUrl(lead.phone_e164, message);
+    return { ok: true, viewing: rows[0], url, wa, message, lead: f.lead };
   });
 }
 

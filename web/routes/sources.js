@@ -1,5 +1,5 @@
-// web/routes/sources.js — "Lead sources" (phase 2 step 7, managers: /app/sources): per source and month, leads,
-// deals, commission, the ad spend managers type, and cost per lead and per deal (services/leadSources.js).
+// web/routes/sources.js — "Lead sources" (managers, /app/sources): per source and month, leads, deals and commission, plus the
+// automatic Facebook sources. What was spent is in campaigns (services/campaigns.js).
 "use strict";
 
 const Sources = require("../../services/leadSources");
@@ -65,22 +65,16 @@ ${down.map((i) => html`<p class="card notice bad" role="alert" data-intake-banne
   <label>${L(lang, "الشهر", "Month")} <input type="month" name="month" value="${ym}" required></label>
   <button type="submit" class="secondary">${L(lang, "اعرض", "Apply filters")}</button>
 </form>
-<form method="post" action="/app/sources" class="card stack">
-  <input type="hidden" name="month" value="${ym}">
+<section class="card stack">
   <div class="scroll"><table>
-    <thead><tr><th>${L(lang, "المصدر", "Source")}</th><th>${L(lang, "ليدز", "Leads")}</th><th>${L(lang, "صفقات", "Deals")}</th><th>${L(lang, "عمولة الشركة", "Agency commission")}</th><th>${L(lang, "مصروف الإعلانات (ج.م)", "Ad spend (EGP)")}</th><th>${L(lang, "تكلفة الليد", "Cost per lead")}</th><th>${L(lang, "تكلفة الصفقة", "Cost per deal")}</th></tr></thead>
+    <thead><tr><th>${L(lang, "المصدر", "Source")}</th><th>${L(lang, "ليدز", "Leads")}</th><th>${L(lang, "صفقات", "Deals")}</th><th>${L(lang, "عمولة الشركة", "Agency commission")}</th></tr></thead>
     <tbody>${r.rows.map(
-      (x) => html`<tr data-source="${x.source}"><td>${name(x.source)}</td><td>${x.leads}</td><td>${x.deals}</td><td>${money(x.commission, lang)}</td>
-      <td>${x.source === Sources.NONE ? "—" : html`<input type="hidden" name="source" value="${x.source}"><input name="amount" inputmode="numeric" dir="ltr" size="9" value="${x.spend || ""}" aria-label="${name(x.source)}">`}</td>
-      <td data-per-lead>${money(x.perLead, lang)}</td><td data-per-deal>${money(x.perDeal, lang)}</td></tr>`
+      (x) => html`<tr data-source="${x.source}"><td>${name(x.source)}</td><td>${x.leads}</td><td>${x.deals}</td><td>${money(x.commission, lang)}</td></tr>`
     )}</tbody>
-    <tfoot><tr data-total><th>${L(lang, "الإجمالي", "Total")}</th><th>${r.totals.leads}</th><th>${r.totals.deals}</th><th>${money(r.totals.commission, lang)}</th><th>${money(r.totals.spend, lang)}</th><th>${money(r.totals.perLead, lang)}</th><th>${money(r.totals.perDeal, lang)}</th></tr></tfoot>
+    <tfoot><tr data-total><th>${L(lang, "الإجمالي", "Total")}</th><th>${r.totals.leads}</th><th>${r.totals.deals}</th><th>${money(r.totals.commission, lang)}</th></tr></tfoot>
   </table></div>
-  <label>${L(lang, "مصدر تاني (اسم حملة مثلاً)", "Another source (a campaign name, say)")} <input name="new_source" maxlength="60"></label>
-  <label>${L(lang, "مصروفه", "Its spend")} <input name="new_amount" inputmode="numeric" dir="ltr"></label>
-  <button type="submit">${L(lang, "حفظ المصروف", "Save spend")}</button>
-  <p class="muted">${L(lang, "الليدز: اللي اتسجلوا في الشهر المعروض. الصفقات: اللي اتحسبت في الشهر المعروض (المشروعات لما تتوقّع، والريسيل والإيجار لما تتحصّل كلها) مع ليد من المصدر ده. اسم المصدر لازم يطابق اللي على الليد (ليدز ملف Meta بياخدوا فيسبوك أو إنستجرام، واسم الحملة بيتكتب في الملاحظات).", "Leads: added in the month shown. Deals: counted in the month shown (new-project deals when signed, resale and rent when fully collected) with a lead from that source. The source name must match the lead's (leads from a Meta file get Facebook or Instagram; the campaign goes to their notes).")}</p>
-</form>
+  <p class="muted">${L(lang, "الليدز: اللي اتسجلوا في الشهر المعروض. الصفقات: اللي اتحسبت في الشهر المعروض (المشروعات لما تتوقّع، والريسيل والإيجار لما تتحصّل كلها) مع ليد من المصدر ده.", "Leads: added in the month shown. Deals: counted in the month shown (new-project deals when signed, resale and rent when fully collected) with a lead from that source.")}</p>
+</section>
 ${intakeSection(intakes, log, lang)}`;
 }
 
@@ -94,22 +88,7 @@ function register(web, { pool, page }) {
     return page(req, res, { title: L(lang, "مصادر الليدز", "Lead sources"), body: sourcesPage(r, lang, { intakes, log, ...extra }) }, status);
   };
 
-  web.get("/sources", (req, res) =>
-    render(req, res, req.query.saved === "1" ? { notice: html`<p class="card notice ok" role="status">✅ ${L(langOf(req), "المصروف اتحفظ.", "Spend saved.")}</p>` } : {})
-  );
-
-  web.post("/sources", async (req, res) => {
-    const lang = langOf(req);
-    const sources = [].concat(req.body.source || []);
-    const amounts = [].concat(req.body.amount || []);
-    const spend = {};
-    sources.forEach((s, i) => (spend[s] = amounts[i]));
-    if (String(req.body.new_source || "").trim()) spend[String(req.body.new_source).trim()] = req.body.new_amount;
-    const r = await Sources.saveSpend(pool, req.session.broker, { month: req.body.month, spend });
-    if (r.error === "forbidden") return res.status(403).type("text/plain").send(L(lang, "للمديرين بس", "Managers only"));
-    if (r.error) return render(req, res, { notice: html`<p class="card notice bad" role="alert">❌ ${L(lang, "اكتب المبلغ أرقام بس (جنيه).", "Type the amount in digits (EGP).")}</p>` }, 400);
-    return res.redirect(303, `/app/sources?month=${encodeURIComponent(req.body.month)}&saved=1`);
-  });
+  web.get("/sources", (req, res) => render(req, res));
 }
 
 module.exports = { register };

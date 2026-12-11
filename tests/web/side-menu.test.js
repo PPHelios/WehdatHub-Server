@@ -13,7 +13,7 @@ test("manager sidebar puts role main shortcuts outside menus with no duplicates 
   const outside = html.split('<hr class="side-sep">')[0];
   const inside = html.split('<hr class="side-sep">')[1] || "";
   expect(links(outside)).toEqual([
-    "/app/add", "/app/", "/app/units/new", "/app/team", "/app/leads", "/app/search"
+    "/app/add", "/app/", "/app/team", "/app/leads", "/app/search", "/app/units/new"
   ]);
   expect(outside).toContain("Add a unit");
   for (const href of ["/app/team", "/app/leads", "/app/search"]) {
@@ -33,6 +33,10 @@ test("secondary pages stay in their section and highlight the current destinatio
   expect(links(tabs("manager", "/app/links"))).toEqual(["/app/links", "/app/leases", "/app/searches"]);
   expect(page("manager", "/app/links")).toContain('<details class="side-group" data-group="tracking" open>');
   expect(page("manager", "/app/links")).toContain('href="/app/links" aria-current="page"');
+  const pipelineMenu = String(Html.sideMenu(who("manager"), "leads", "en", { path: "/app/leads/board" }));
+  expect(pipelineMenu).toContain('<details class="side-group" data-group="clients" open>');
+  expect(pipelineMenu).toContain('href="/app/leads/board" aria-current="page"');
+  expect(pipelineMenu).not.toContain('href="/app/leads" aria-current="page"');
   expect(links(tabs("manager", "/app/deals"))).toEqual(["/app/deals", "/app/commissions"]);
   expect(links(tabs("manager", "/app/dashboard"))).toContain("/app/activity-log");
   expect(links(tabs("manager", "/app/search"))).toContain("/app/insights");

@@ -58,9 +58,9 @@ function resultItem(l, lang = "ar", { selectable = false, ask = null, back = "",
         ${mine ? html`<span class="uc-pill tone-accent">${en ? "Mine" : "بتاعتي"}</span>` : ""}
       </span>` : ""}
       <strong class="uc-title">${title || html`<bdi dir="ltr">${l.code}</bdi>`}</strong>
+      ${price ? html`<b class="uc-price">${price}</b>` : ""}
       ${location ? html`<span class="uc-sub">${icon("pin", 14)} ${location}</span>` : ""}
       ${size.length ? html`<span class="uc-size">${size.map((fact) => html`<span><span aria-hidden="true">${fact.ico}</span> ${stripMarkdown(fact.text)}</span>`)}</span>` : ""}
-      ${price ? html`<b class="uc-price">${price}</b>` : ""}
     </span>
     <span class="uc-chev" aria-hidden="true">${icon("back", 16)}</span>
   </a>
