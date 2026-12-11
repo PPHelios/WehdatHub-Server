@@ -70,13 +70,13 @@ test("bad input re-shows the form with a message; brokers get 403", async () => 
 
 test("the lead form offers running campaigns and saves the pick; no cost is shown to brokers", async () => {
   const admin = await row("admin");
-  const c = (await Campaigns.create(h.pool, admin, { name: "Spring push", platform: "Instagram", startDate: daysAgo(3), cost: "7777" })).campaign;
+  const c = (await Campaigns.create(h.pool, admin, { name: "Spring push", platform: "Instagram", startDate: daysAgo(3), endDate: today(), cost: "7777" })).campaign;
   const { agent, csrf } = await signIn(h, "broker");
   const page = await agent.get("/app/leads/new");
   expect(page.text).toMatch(/name="campaign_id"/);
   expect(page.text).toContain("Spring push");
   expect(page.text).not.toContain("7777");
-  const res = await agent.post("/app/leads/new").set("X-CSRF-Token", csrf).type("form").send({ phone1: "01011111111", source: "Facebook", kind: "buyer", lawful_basis: "client_request", campaign_id: c.id });
+  const res = await agent.post("/app/leads/new").set("X-CSRF-Token", csrf).type("form").send({ phone1: "01011111111", source: "Instagram", kind: "buyer", lawful_basis: "client_request", campaign_id: c.id });
   expect([200, 302, 303]).toContain(res.status);
   expect((await h.query("SELECT campaign_id FROM leads"))[0].campaign_id).toBe(c.id);
 });

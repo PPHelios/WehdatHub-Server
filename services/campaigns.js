@@ -21,9 +21,11 @@ function cleanInput(b = {}, now = new Date()) {
   if (!name || name.length > 80) return { error: "name" };
   const platform = String(b.platform ?? "").trim();
   if (!C.PLATFORMS.includes(platform)) return { error: "platform" };
-  if (!C.isYmd(b.startDate)) return { error: "start_date" };
-  const endDate = b.endDate ? String(b.endDate) : null;
-  if (endDate && (!C.isYmd(endDate) || endDate < b.startDate)) return { error: "end_date" };
+  const startDate = String(b.startDate ?? "");
+  if (!C.isYmd(startDate)) return { error: "start_date" };
+  // The end date is required: the cost is spread over the campaign's days, so an open end would change past numbers every day.
+  const endDate = String(b.endDate ?? "");
+  if (!C.isYmd(endDate) || endDate < startDate) return { error: "end_date" };
   const text = String(b.cost ?? "0").replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x660)).replace(/[,\s٬]/g, "");
   if (!/^\d{1,12}$/.test(text)) return { error: "cost" };
   const note = String(b.note ?? "").trim();
@@ -61,6 +63,12 @@ async function pickList(db, agencyId, now = new Date()) {
 async function exists(db, agencyId, id) {
   if (!/^[0-9a-f-]{36}$/i.test(String(id || ""))) return false;
   return (await db.query("SELECT 1 FROM campaigns WHERE id = $1 AND agency_id = $2", [id, agencyId])).rows.length > 0;
+}
+
+/** The platform of one of this agency's campaigns (null when it is not theirs). */
+async function platformOf(db, agencyId, id) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id || ""))) return null;
+  return (await db.query("SELECT platform FROM campaigns WHERE id = $1 AND agency_id = $2", [id, agencyId])).rows[0]?.platform || null;
 }
 
 async function create(pool, actor, body) {
@@ -261,4 +269,4 @@ async function report(pool, actor, { from, to, platforms = [], campaignIds = [],
   };
 }
 
-module.exports = { pickList, list, create, update, remove, detail, report, resolveFor, exists, rangeOf, build, cleanInput };
+module.exports = { platformOf, pickList, list, create, update, remove, detail, report, resolveFor, exists, rangeOf, build, cleanInput };

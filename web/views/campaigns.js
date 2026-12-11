@@ -121,7 +121,7 @@ function campaignForm({ lang, v = {}, action = "/app/campaigns", submit, error =
   ${Ui.field(T("اسم الحملة", "Campaign name"), html`<input name="name" value="${v.name || ""}" maxlength="80" required>`)}
   ${Ui.field(T("المنصة", "Platform"), html`<select name="platform">${C.PLATFORMS.map((p) => html`<option value="${p}"${sel(v.platform === p)}>${plat(p, lang)}</option>`)}</select>`)}
   ${Ui.field(T("من", "From"), html`<input type="date" name="start_date" value="${v.start_date || ""}" required>`)}
-  ${Ui.field(T("لحد (اختياري)", "Until (optional)"), html`<input type="date" name="end_date" value="${v.end_date || ""}">`)}
+  ${Ui.field(T("لحد", "Until"), html`<input type="date" name="end_date" value="${v.end_date || ""}" required>`)}
   ${Ui.field(T("التكلفة الكلية (ج.م)", "Total cost (EGP)"), html`<input name="cost" inputmode="numeric" dir="ltr" value="${v.cost ?? ""}" required>`)}
   ${Ui.field(T("ملاحظة (اختياري)", "Note (optional)"), html`<input name="note" value="${v.note || ""}" maxlength="300">`)}
   <button type="submit">${submit}</button>

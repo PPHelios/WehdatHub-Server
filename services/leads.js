@@ -226,7 +226,11 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
 
   // The campaign the broker picked, else the one running now on the lead's platform (none when nothing matches).
   const Campaigns = require("./campaigns");
-  if (input.campaignId && !(await Campaigns.exists(db, actor.agency_id, input.campaignId))) return { outcome: "invalid", error: "campaign", notified: [] };
+  const pickedPlatform = input.campaignId ? await Campaigns.platformOf(db, actor.agency_id, input.campaignId) : null;
+  if (input.campaignId && !pickedPlatform) return { outcome: "invalid", error: "campaign", notified: [] };
+  // The forms fill "App" or "Web" when no source is chosen: a picked campaign then names the real source (its platform).
+  if (pickedPlatform && (!input.source || ["App", "Web"].includes(input.source))) input = { ...input, source: pickedPlatform };
+  else if (pickedPlatform && pickedPlatform !== "Other" && pickedPlatform !== input.source) return { outcome: "invalid", error: "campaign", notified: [] };
   const campaignId = input.campaignId || (await Campaigns.resolveFor(db, actor.agency_id, input.source, now));
 
   const hashes = parsed.phones.map(phoneHash);

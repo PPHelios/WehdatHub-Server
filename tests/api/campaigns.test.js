@@ -31,18 +31,18 @@ async function as(who) {
 const row = async (who) => (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS[who].id]))[0];
 const today = () => Stages.cairoDay(new Date());
 const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
-const body = (o = {}) => ({ name: "Zayed launch", platform: "Facebook", startDate: daysAgo(10), endDate: null, cost: "10,000", ...o });
+const body = (o = {}) => ({ name: "Zayed launch", platform: "Facebook", startDate: daysAgo(10), endDate: daysAgo(-30), cost: "10,000", ...o });
 
 test("managers add, list, change and delete campaigns; brokers get 403; bad input gets 422", async () => {
   const mg = await as("manager");
   const made = await api().post("/api/v1/campaigns").set(mg).send(body());
   expect(made.status).toBe(201);
-  expect(made.body.campaign).toMatchObject({ name: "Zayed launch", platform: "Facebook", cost_egp: 10000, end_date: null });
+  expect(made.body.campaign).toMatchObject({ name: "Zayed launch", platform: "Facebook", cost_egp: 10000, end_date: daysAgo(-30) });
   const id = made.body.campaign.id;
   expect((await api().get("/api/v1/campaigns").set(mg)).body.items).toHaveLength(1);
   const upd = await api().post(`/api/v1/campaigns/${id}`).set(mg).send(body({ name: "Zayed v2", cost: "٢٠٠٠٠", endDate: today() }));
   expect(upd.body.campaign).toMatchObject({ name: "Zayed v2", cost_egp: 20000, end_date: today() });
-  for (const bad of [{ name: "" }, { platform: "Myspace" }, { startDate: "2026-02-30" }, { endDate: "2000-01-01" }, { cost: "12abc" }]) {
+  for (const bad of [{ name: "" }, { platform: "Myspace" }, { startDate: "2026-02-30" }, { endDate: "2000-01-01" }, { endDate: "" },  { cost: "12abc" }]) {
     expect((await api().post("/api/v1/campaigns").set(mg).send(body(bad))).status).toBe(422);
   }
   const br = await as("broker");
@@ -78,8 +78,14 @@ test("a lead links to the campaign running on its platform; a picked campaign wi
   expect(await cid("01011111111", { source: "Facebook" })).toBe(fb2.id); // latest start wins
   expect(await cid("01011111112", { source: "Facebook", campaignId: fb1.id })).toBe(fb1.id); // picked
   expect(await cid("01011111113", { source: "Google" })).toBe(google.id);
+  // a picked campaign names the real source when the form only filled "App"
+  expect(await cid("01011111117", { source: "App", campaignId: google.id })).toBe(google.id);
+  expect((await h.query("SELECT source FROM leads WHERE phone_e164 LIKE '%1011111117'"))[0].source).toBe("Google");
   expect(await cid("01011111114", { source: "Referral" })).toBeNull();
   expect(await cid("01011111115", {})).toBeNull();
+  // a campaign of another platform than the chosen source is refused
+  const clash = await Leads.captureLead(h.pool, broker, { phones: "01011111118", source: "Google", campaignId: fb1.id }, { quiet: true });
+  expect(clash).toMatchObject({ outcome: "invalid", error: "campaign" });
   expect(old.id).toBeDefined();
   // a lead arriving after the campaign ended is not linked
   await h.query("UPDATE campaigns SET end_date = $1 WHERE id = $2", [daysAgo(1), fb2.id]);
