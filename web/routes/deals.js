@@ -27,20 +27,8 @@ const money = (n, lang) => Commission.money(n, lang);
 const dash = html`<span class="ui-muted">—</span>`;
 const cell = (n, lang) => (n === null || n === undefined ? dash : money(n, lang));
 const TONE = { pending: "warn", signed: "info", paid: "ok", cancelled: "bad" };
-const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 
-/** Columns for a real series [{label, value}]; the last one is the accent. SVG only, animated by ui.js like Home. */
-function columns(rows, { title, ltr = true }) {
-  const W = 300, H = 110, top = 16, base = 90, slot = W / rows.length, bw = Math.min(28, slot * 0.6);
-  const max = Math.max(1, ...rows.map((r) => r.value));
-  return html`<figure class="ui-chart" data-chart="deals-columns"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}: ${rows.map((r) => `${r.label} ${r.text}`).join(", ")}"${ltr ? html` dir="ltr"` : ""}>
-    <line class="grid" x1="0" x2="${W}" y1="${base}" y2="${base}"></line>
-    ${rows.map((r, i) => {
-      const h = r.value > 0 ? Math.max(3, Math.round((r.value / max) * (base - top))) : 0, x = Math.round(slot * i + (slot - bw) / 2), cx = Math.round(slot * i + slot / 2);
-      return html`<g><rect class="bar${i === rows.length - 1 ? " last" : ""}" data-i="${i}" x="${x}" y="${base - h}" width="${Math.round(bw)}" height="${h}" rx="4"><title>${r.label}: ${r.text}</title></rect>
-        <text class="axis" x="${cx}" y="${base - h - 4}" text-anchor="middle">${compact.format(r.value)}</text><text class="axis" x="${cx}" y="${H - 6}" text-anchor="middle">${r.label}</text></g>`;
-    })}</svg></figure>`;
-}
+const columns = (rows, { title, lang }) => Ui.columns(rows, { title, lang, name: "deals-columns", heads: [L(lang, "الفترة", "Period"), title] });
 
 const when = (d) => new Date(d).toISOString().slice(0, 10);
 
@@ -186,7 +174,7 @@ function moneyOverview(lang, summary, goal, ownTarget, defaults, { drill = false
             : figure.original.length && figure.original.join(" + ") !== figure.egp.display ? `≈ ${figure.egp.display}` : ""}</p>
         ${Object.keys(figure.amounts).map((currency) => {
           const weeks = figure.weekly.filter((row) => row.currency === currency);
-          return weeks.length > 1 ? html`<div><span class="ui-muted small" dir="ltr">${currency} · ${l("أسبوع", "Week")}</span>${columns(weeks.map((row) => ({ label: String(row.week + 1), value: Number(row.amount), text: `${row.amount} ${currency}` })), { title: `${label} · ${currency}` })}</div>` : "";
+          return weeks.length > 1 ? html`<div><span class="ui-muted small" dir="ltr">${currency} · ${l("أسبوع", "Week")}</span>${columns(weeks.map((row) => ({ label: String(row.week + 1), value: Number(row.amount), text: `${row.amount} ${currency}` })), { title: `${label} · ${currency}`, lang })}</div>` : "";
         })}
       </div>`)}
   </section>`;
@@ -216,7 +204,7 @@ ${totals.length
   ? html`<div class="ui-kpis ui-kpis-wrap">${Ui.kpi({ label: `${L(lang, "صفقات", "Deals")} · ${totals[0].month}`, value: totals[0].deals })}${manager
       ? html`${Ui.kpi({ label: L(lang, "العمولة", "Commission"), value: money(totals[0].commission, lang) })}${Ui.kpi({ label: L(lang, "للشركة", "Agency"), value: money(totals[0].agency, lang) })}`
       : Ui.kpi({ label: L(lang, "نصيبك", "Your share"), value: money(totals[0].mine, lang) })}</div>
-${totals.length > 1 ? columns([...totals].reverse().map((t) => ({ label: t.month.slice(2), value: manager ? t.commission : t.mine, text: money(manager ? t.commission : t.mine, lang) })), { title: manager ? L(lang, "العمولة كل شهر", "Commission per month") : L(lang, "نصيبك كل شهر", "Your share per month") }) : ""}
+${totals.length > 1 ? columns([...totals].reverse().map((t) => ({ label: t.month.slice(2), value: manager ? t.commission : t.mine, text: money(manager ? t.commission : t.mine, lang) })), { title: manager ? L(lang, "العمولة كل شهر", "Commission per month") : L(lang, "نصيبك كل شهر", "Your share per month"), lang }) : ""}
 ${Ui.table({ head: [L(lang, "الشهر", "Month"), L(lang, "صفقات", "Deals"), ...(manager ? [L(lang, "حجم المبيعات", "Volume"), L(lang, "العمولة", "Commission"), L(lang, "خارجي", "External"), L(lang, "للشركة", "Agency")] : [L(lang, "نصيبك", "Your share")])],
     body: totals.map((t) => html`<tr><td class="primary">${t.month}</td><td class="num" data-label="${L(lang, "صفقات", "Deals")}">${t.deals}</td>${manager
       ? html`<td class="num" data-label="${L(lang, "حجم المبيعات", "Volume")}">${cell(t.volume, lang)}</td><td class="num" data-label="${L(lang, "العمولة", "Commission")}">${cell(t.commission, lang)}</td><td class="num" data-label="${L(lang, "خارجي", "External")}">${cell(t.external, lang)}</td><td class="num" data-label="${L(lang, "للشركة", "Agency")}">${cell(t.agency, lang)}</td>`
@@ -251,7 +239,8 @@ ${rows.length
 ${out.items.length
   ? html`<ul class="list" data-cash-list>${out.items.map((row) => html`<li class="card"><strong dir="ltr">${row.amount} ${row.currency}</strong><div class="muted">${row.day} · <a href="/app/deals/${Deals.refLabel(row.ref)}">${Deals.refLabel(row.ref)}</a></div></li>`)}</ul>`
   : emptyState({ lang, text: L(lang, "مفيش حركات في الفترة دي.", "No entries in this period.") })}
-<p class="row">${offset > 0 ? html`<a class="btn secondary" href="${here(Math.max(0, offset - 30))}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} ${out.more ? html`<a class="btn secondary" href="${here(offset + 30)}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p>`
+<p class="row">${offset > 0 ? html`<a class="btn secondary" href="${here(Math.max(0, offset - 30))}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} ${out.more ? html`<a class="btn secondary" href="${here(offset + 30)}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p>
+`
     });
   });
 

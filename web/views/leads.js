@@ -50,9 +50,10 @@ function leadTableRow(lead, lang, { now = new Date(), selectable = false, backTo
   const overdue = lead.follow_up_status === "open" && new Date(lead.next_follow_up_at) < now;
   const digits = String((lead.phones || [])[0] || "").replace(/\D/g, "");
   const ref = Card.refLabel(lead.ref);
+  const name = Card.displayName(lead, lang);
   const meta = [Stages.kindLabel(lead.kind, lang), lead.source ? Stages.sourceLabel(lead.source, lang) : ""].filter(Boolean).join(" · ");
   return html`<tr data-lead="${ref}" class="${overdue ? "is-overdue" : ""}">
-  <td class="primary">${selectable ? html`<input class="pick" form="lead-bulk" type="checkbox" name="lead" value="${ref}:${lead.version}" aria-label="${L(lang, "اختار", "Select")} ${ref}"> ` : ""}<div class="ui-person"><div><b><a href="${leadPath(lead)}">${phoneOrText(Card.displayName(lead, lang))}</a></b><small><span dir="ltr">${ref}</span>${meta ? ` · ${meta}` : ""}</small></div></div></td>
+  <td class="primary"><div class="ui-person">${selectable ? html`<input class="pick" form="lead-bulk" type="checkbox" name="lead" value="${ref}:${lead.version}" aria-label="${L(lang, "اختار", "Select")} ${ref}">` : ""}<span class="ui-avatar sm" aria-hidden="true">${[...name][0]}</span><div><b><a href="${leadPath(lead)}">${phoneOrText(name)}</a></b><small><span dir="ltr">${ref}</span>${meta ? ` · ${meta}` : ""}</small></div></div></td>
   <td data-label="${L(lang, "المرحلة", "Stage")}"><span class="ui-dot ${dotTone(lead.stage)}">${Stages.stageLabel(lead.stage, lang)}</span>${lead.hot_at ? html` <span class="ui-pill warn">${L(lang, "مهتم جداً", "Very interested")}</span>` : ""}</td>
   <td data-label="${L(lang, "الخطوة الجاية", "Next step")}" class="nowrap">${lead.follow_up_status === "open" ? html`<span class="${overdue ? "ui-overdue" : ""}">⏰ ${when(lead.next_follow_up_at, lang)}${overdue ? L(lang, " (متأخرة)", " (overdue)") : ""}</span>` : Stages.isClosed(lead.stage) ? dash : html`<span class="ui-muted">${L(lang, "مفيش خطوة جاية", "No next step")}</span>`}</td>
   <td data-label="${L(lang, "المسؤول", "Assignee")}">${assignee(lead, lang)}</td>

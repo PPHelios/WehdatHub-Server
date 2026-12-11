@@ -9,12 +9,18 @@ const { isManager, isAgencyOwner, isDataEntry } = require("../../lib/authz");
 const Portfolio = require("../../services/privatePortfolio");
 const Vis = require("../../lib/visibility");
 const { html, phoneLtr, phoneOrText } = require("../html");
+const { icon } = require("../icons");
 
 const { L } = require("../../lib/copy");
 const { phoneHelp } = require("../views/phoneHelp");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const stamp = (d, lang) => new Date(d).toLocaleString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const PAGE = 50;
+const unitStatus = (status, lang) => ({
+  active: L(lang, "نشطة", "Active"),
+  sold: L(lang, "مباعة", "Sold"),
+  archived: L(lang, "مؤرشفة", "Archived")
+})[status] || status;
 
 const eventLine = (e, lang) => {
   const d = e.data || {};
@@ -68,30 +74,46 @@ function register(web, { pool, page }) {
     // The list shows only the last digits of each phone: a number counts toward the daily cap when it is opened (the owner's page).
     const pendingCount = isDataEntry(broker) || isManager(broker) || isAgencyOwner(broker) ? (await Owners.pendingFor(pool, broker)).length : 0;
     const dataEntryOn = isAgencyOwner(broker) ? await Owners.dataEntryOwnersOn(pool, broker.agency_id) : false;
+    const link = (overrides) => {
+      const params = new URLSearchParams();
+      const values = { q, private: onlyPrivate ? "1" : "", cold_call_unitless: coldCallUnitless ? "1" : "", ...overrides };
+      for (const [key, value] of Object.entries(values)) if (value) params.set(key, value);
+      return params.size ? `/app/owners?${params}` : "/app/owners";
+    };
     return page(req, res, {
       title: L(lang, "المُلّاك", "Owners"),
       nav: "units",
-      body: html`<h1>👤 ${L(lang, "المُلّاك", "Owners")}</h1>
-<form method="get" action="/app/owners" class="row"><input id="owner-q" hx-preserve="true" hx-get="/app/owners" hx-include="closest form" hx-select="main" hx-target="main" hx-swap="outerHTML" hx-trigger="input changed delay:300ms" hx-push-url="true" name="q" value="${q}" placeholder="${L(lang, "اسم أو موبايل", "Name or mobile")}" aria-label="${L(lang, "بحث", "Search")}"><button type="submit" class="secondary">${L(lang, "بحث", "Search")}</button></form>
-${isAgencyOwner(broker) ? html`<form method="post" action="/app/owners/data-entry" class="row" data-data-entry-owners><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="on" value="${dataEntryOn ? "0" : "1"}"><button type="submit" class="secondary">${dataEntryOn ? L(lang, "🔒 قفل: مدخل البيانات مش هيشوف المُلّاك", "🔒 Turn off: data entry cannot see owners") : L(lang, "🔓 فتح: مدخل البيانات يشوف ويعدّل المُلّاك (ما عدا VIP)", "🔓 Turn on: data entry sees and edits owners (not VIP)")}</button></form>` : ""}
-${pendingCount ? html`<p><a class="pill-link" href="/app/owners/requests">📝 ${L(lang, "طلبات الأسماء", "Name requests")} (${pendingCount})</a></p>` : ""}
-<p class="row">
-  <a class="pill-link${coldCallUnitless ? " on" : ""}" href="/app/owners?cold_call_unitless=${coldCallUnitless ? "" : "1"}">📞 ${L(lang, "من قوائم المكالمات · بدون وحدة", "From Cold Calls · No unit yet")}</a>
-  ${isAgencyOwner(broker) ? html`<a class="pill-link${onlyPrivate ? " on" : ""}" href="/app/owners?private=${onlyPrivate ? "" : "1"}">⭐ ${L(lang, "VIP", "VIP")}</a>` : ""}
-</p>
+      body: html`<div class="owners-workspace">
+<header class="workspace-list-header row between">
+  <h1>${L(lang, "المُلّاك", "Owners")}</h1>
+  ${pendingCount ? html`<a class="btn secondary small" href="/app/owners/requests">${L(lang, "طلبات الأسماء", "Name requests")} (${pendingCount})</a>` : ""}
+</header>
+<div class="owner-toolbar">
+  <form method="get" action="/app/owners" class="workspace-filterbar">
+    ${onlyPrivate ? html`<input type="hidden" name="private" value="1">` : ""}
+    ${coldCallUnitless ? html`<input type="hidden" name="cold_call_unitless" value="1">` : ""}
+    <div class="searchbox">${icon("search", 20)}<input id="owner-q" hx-preserve="true" hx-get="/app/owners" hx-include="closest form" hx-select="main" hx-target="main" hx-swap="outerHTML" hx-trigger="input changed delay:300ms" hx-push-url="true" name="q" value="${q}" placeholder="${L(lang, "اسم أو موبايل", "Name or mobile")}" aria-label="${L(lang, "بحث عن مالك", "Search owners")}"><button type="submit" class="sr-only">${L(lang, "بحث", "Search")}</button></div>
+  </form>
+  <nav class="row owner-filters" aria-label="${L(lang, "فلاتر المُلّاك", "Owner filters")}">
+    <a class="pill-link${coldCallUnitless ? " on" : ""}" href="${link({ cold_call_unitless: coldCallUnitless ? "" : "1" })}">${L(lang, "من قوائم المكالمات · بدون وحدة", "From Cold Calls · No unit yet")}</a>
+    ${isAgencyOwner(broker) ? html`<a class="pill-link${onlyPrivate ? " on" : ""}" href="${link({ private: onlyPrivate ? "" : "1" })}">${L(lang, "VIP", "VIP")}</a>` : ""}
+  </nav>
+</div>
 ${list.rows.length
   ? html`<ul class="ui-cards" data-owners>${list.rows.map((o) => {
       const name = phoneOrText(o.name) || L(lang, "بدون اسم", "No name");
       const masked = (o.phones || []).map((p) => Phone.maskPhone(p)).join(" · ");
       return html`<li class="ui-card ui-entity" data-owner="${o.id}">
-  <div class="ui-entity-top"><div><h3><a href="/app/owners/${o.id}"><b>${name}</b></a></h3>${o.code ? html`<span class="ui-code" dir="ltr">${o.code}</span>` : html`<span class="ui-muted">—</span>`}</div>${o.is_private ? html`<span class="ui-pill warn">⭐ ${L(lang, "VIP", "VIP")}</span>` : ""}</div>
-  <div class="ui-facts"><span dir="ltr">${masked ? phoneLtr(masked) : html`<span class="ui-muted">—</span>`}</span><span><b>${o.unit_count}</b> ${L(lang, "وحدة", "unit(s)")}</span></div>
+  <a class="owner-identity" href="/app/owners/${o.id}"><span><b>${name}</b>${o.code ? html`<small><bdi dir="ltr">${o.code}</bdi></small>` : ""}</span>${o.is_private ? html`<span class="ui-pill warn">⭐ ${L(lang, "VIP", "VIP")}</span>` : ""}</a>
+  <div class="ui-facts owner-facts"><span>${icon("units", 16)} <b>${o.unit_count}</b> ${L(lang, "وحدة", Number(o.unit_count) === 1 ? "unit" : "units")}</span>${masked ? html`<span dir="ltr">${phoneLtr(masked)}</span>` : ""}</div>
   ${o.flag ? html`<p class="ui-pill warn">⚠️ ${o.flag}</p>` : ""}
   ${o.pending_rows?.length || o.unit_count === 0 ? html`<div class="ui-entity-acts">${o.pending_rows?.length ? o.pending_rows.map((p) => html`<a class="ui-btn sm" data-cc-pending="${p.rowId}" href="/app/units/new?ccRow=${p.rowId}&ccNotes=1">🏠 ${L(lang, "إنشاء وحدة", "Create unit")} · ${p.sheetTitle}</a>`) : html`<a class="ui-btn sm" href="/app/units/new?ownerId=${o.id}">🏠 ${L(lang, "إنشاء وحدة", "Create unit")}</a>`}</div>` : ""}
 </li>`;
     })}</ul>`
-  : html`<p class="muted">${L(lang, "مفيش مُلّاك لسه.", "No owners yet.")}</p>`}
-<p class="row">${n > 0 ? html`<a href="/app/owners?page=${n - 1}&q=${encodeURIComponent(q)}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} ${list.more ? html`<a href="/app/owners?page=${n + 1}&q=${encodeURIComponent(q)}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p>`
+  : html`<p class="muted">${q || coldCallUnitless || onlyPrivate ? L(lang, "مفيش مُلّاك بالشروط دي.", "No matching owners.") : L(lang, "مفيش مُلّاك لسه.", "No owners yet.")}</p>`}
+${n > 0 || list.more ? html`<div class="row">${n > 0 ? html`<a class="btn quiet small" href="${link({ page: n - 1 })}">${L(lang, "الأحدث", "Newer")}</a>` : ""} ${list.more ? html`<a class="btn quiet small" href="${link({ page: n + 1 })}">${L(lang, "الأقدم", "Older")}</a>` : ""}</div>` : ""}
+${isAgencyOwner(broker) ? html`<details class="card owner-access"><summary>${L(lang, "صلاحيات مدخل البيانات", "Data entry access")}</summary><form method="post" action="/app/owners/data-entry" class="row" data-data-entry-owners><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="on" value="${dataEntryOn ? "0" : "1"}"><button type="submit" class="secondary">${dataEntryOn ? L(lang, "🔒 قفل: مدخل البيانات مش هيشوف المُلّاك", "🔒 Turn off: data entry cannot see owners") : L(lang, "🔓 فتح: مدخل البيانات يشوف ويعدّل المُلّاك (ما عدا VIP)", "🔓 Turn on: data entry sees and edits owners (not VIP)")}</button></form></details>` : ""}
+</div>`
     });
   });
 
@@ -148,16 +170,26 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
     return page(req, res, {
       title: owner.name || L(lang, "مالك", "Owner"),
       nav: "units",
-      body: html`<article class="card stack owner-card" data-owner-profile="${owner.id}">
+      body: html`<article class="owner-card" data-owner-profile="${owner.id}">
   ${req.query.saved ? html`<p class="notice ok">✅ ${L(lang, "اتحفظ", "Saved")}</p>` : ""}
-  <div class="unit-head"><h1>👤 ${phoneOrText(owner.name) || L(lang, "بدون اسم", "No name")}</h1><span class="unit-pill" dir="ltr">${owner.code || ""}</span>${owner.is_private ? html`<span class="unit-pill">⭐ ${L(lang, "VIP", "VIP")}</span>` : ""}</div>
   ${req.query.requested ? html`<p class="notice ok">📝 ${L(lang, "طلب تعديل الاسم اتبعت للموافقة", "Name change sent for approval")}</p>` : ""}
-  <div class="contact-chips">${(owner.phones || []).map((p) => html`<a class="btn secondary phone" href="${Phone.telUrl(`+${p}`)}" dir="ltr">📞 ${phoneLtr(Phone.displayPhone(`+${p}`))}</a>`)}</div>
-  ${owner.flag ? html`<p class="card notice warn">⚠️ ${owner.flag}</p>` : ""}
-  ${owner.notes ? html`<p>${owner.notes}</p>` : ""}
-  ${lead && !isDataEntry(broker) ? html`<p data-owner-lead>🔗 ${L(lang, "هو كمان ليد", "Also a lead")}: <a href="/app/leads/L-${String(lead.ref).padStart(4, "0")}">L-${String(lead.ref).padStart(4, "0")}</a></p>` : ""}
-  <h2>${L(lang, "وحداته", "Units")}</h2>
-  <ul data-owner-units>${owner.units.map((u) => html`<li><a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a> · ${u.compound || ""} · ${u.status}${u.is_private ? " 🔒" : ""}</li>`)}</ul>
+  <div class="owner-profile-grid">
+    <header class="card owner-summary">
+      <div class="owner-identity"><div><h1>${phoneOrText(owner.name) || L(lang, "بدون اسم", "No name")}</h1>${owner.code ? html`<small><bdi dir="ltr">${owner.code}</bdi></small>` : ""}</div>${owner.is_private ? html`<span class="ui-pill warn">⭐ ${L(lang, "VIP", "VIP")}</span>` : ""}</div>
+      ${owner.phones?.length ? html`<div class="contact-chips">${owner.phones.map((p) => html`<a class="btn secondary phone" href="${Phone.telUrl(`+${p}`)}" dir="ltr">📞 ${phoneLtr(Phone.displayPhone(`+${p}`))}</a>`)}</div>` : ""}
+      ${owner.flag ? html`<p class="notice warn">⚠️ ${owner.flag}</p>` : ""}
+      ${owner.notes ? html`<p class="owner-notes">${owner.notes}</p>` : ""}
+      ${lead && !isDataEntry(broker) ? html`<p data-owner-lead>🔗 ${L(lang, "هو كمان ليد", "Also a lead")}: <a href="/app/leads/L-${String(lead.ref).padStart(4, "0")}"><bdi dir="ltr">L-${String(lead.ref).padStart(4, "0")}</bdi></a></p>` : ""}
+    </header>
+    <section class="card owner-units-panel">
+      <h2>${L(lang, "وحداته", "Units")} <span class="ui-pill">${owner.units.length}</span></h2>
+      <ul data-owner-units>${owner.units.map((u) => html`<li><a class="owner-unit-link" href="/app/units/${encodeURIComponent(u.code)}">
+        <span>${u.compound ? html`<strong>${u.compound}</strong><small><bdi dir="ltr">${u.code}</bdi></small>` : html`<strong><bdi dir="ltr">${u.code}</bdi></strong>`}</span>
+        <span class="ui-pill">${unitStatus(u.status, lang)}${u.is_private ? html` <span aria-label="${L(lang, "وحدة خاصة", "Private unit")}">🔒</span>` : ""}</span>
+      </a></li>`)}</ul>
+      ${owner.units.length ? "" : html`<p class="muted">${L(lang, "مفيش وحدات مرتبطة لسه.", "No linked units yet.")}</p>`}
+    </section>
+  </div>
   ${isAgencyOwner(broker) && owner.is_private ? html`<form method="post" action="/app/owners/${owner.id}/portfolio" class="row" data-portfolio><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="value" value="0"><button type="submit" class="secondary">${L(lang, "⭐ شيل الـ VIP", "Remove VIP")}</button></form>` : ""}
   ${isAgencyOwner(broker) && !owner.is_private ? html`<form method="post" action="/app/owners/${owner.id}/portfolio" class="stack" data-portfolio><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="value" value="1">
     <p class="muted small">${L(lang, "الـ VIP بيخفي المالك وبياناته من كل حد غيرك. اختار الوحدات اللي تتخفي كمان:", "VIP hides the owner and their details from everyone but you. Choose which of their units to hide too:")}</p>

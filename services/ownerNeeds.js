@@ -1,0 +1,84 @@
+// services/ownerNeeds.js — The owner's trial tiles and "Needs you" inbox (ODP phase 5, rules 1-14). The rules are pure functions
+// over counts the owner page already loads; collect() adds only the few counts that no loaded list gives. Small samples: a new
+// agency (under 14 days) is never dormant, and AI cost is judged only for an agency that paid in the same 30 days.
+"use strict";
+
+const Review = require("./searchReview");
+const Overview = require("./ownerOverview");
+const PlaceReview = require("./placeReview");
+
+const DAY = 24 * 3600 * 1000;
+const ENDING_DAYS = 3;
+const AI_SHARE = 0.5;
+
+/** Trial tiles from the trial rows (Billing.trialAgencies): on trial now, ending within 3 days, ended (and not paid). */
+function trialStats(trials, now = new Date()) {
+  const t = now.getTime();
+  let onTrial = 0, endingSoon = 0, ended = 0;
+  for (const x of trials) {
+    const end = new Date(x.trial_ends_at).getTime();
+    if (end > t) {
+      onTrial++;
+      if (end <= t + ENDING_DAYS * DAY) endingSoon++;
+    } else ended++;
+  }
+  return { onTrial, endingSoon, ended };
+}
+
+/** Agencies whose AI cost (USD over 30 days, times the EGP rate) is over half of their confirmed payments in the same 30 days. */
+function aiHighCount(aiRows, paidEgp, fx) {
+  return aiRows.filter((a) => {
+    const paid = paidEgp.get(a.id);
+    return a.id && paid >= 1 && a.usd * fx > AI_SHARE * paid;
+  }).length;
+}
+
+/** The inbox order: money, then the agency, then what is broken, then content. Only counts above zero. */
+const ORDER = ["payments", "creditRequests", "endingSoon", "lapsed", "aiHigh", "signups", "dormant", "newErrors", "failedJobs", "stuck", "fbDown", "places", "searches", "reports"];
+function inboxRows(counts) {
+  return ORDER.map((id) => ({ id, count: Number(counts[id]) || 0 })).filter((r) => r.count > 0);
+}
+
+/**
+ * Everything the owner page needs for the tiles and the inbox. The inputs are the lists the page already loaded (`d` is the
+ * ownerDashboard result, `credits` the credits overview); the queries here are four small counts and one sum per agency.
+ */
+async function collect(pool, { now = new Date(), period, agencies, ai, trials, lapsed, signups, payments, credits, intakes, delivery, jobs }) {
+  const one = (sql, args) => pool.query(sql, args).then((r) => r.rows[0]);
+  const since1 = new Date(now.getTime() - DAY).toISOString();
+  const since30 = new Date(now.getTime() - 30 * DAY).toISOString();
+  const [errs, paid, renewed, search, places] = await Promise.all([
+    one(
+      `SELECT (SELECT count(*)::int FROM (SELECT e.fingerprint FROM error_events e WHERE e.kind = 'error' AND e.created_at >= $1
+                GROUP BY e.fingerprint HAVING NOT EXISTS (SELECT 1 FROM error_events x WHERE x.kind = 'error' AND x.fingerprint = e.fingerprint AND x.created_at < $1)) f) AS new_errors,
+              (SELECT count(*)::int FROM error_events WHERE kind = 'report' AND resolved_at IS NULL) AS reports`,
+      [since1]
+    ),
+    pool.query("SELECT agency_id, sum(amount_egp)::float AS egp FROM payments WHERE status = 'confirmed' AND confirmed_at >= $1 GROUP BY agency_id", [since30]).then((r) => r.rows),
+    one("SELECT count(DISTINCT agency_id)::int AS n FROM payments WHERE kind = 'plan' AND status = 'confirmed' AND confirmed_at >= $1 AND confirmed_at < $2", [period.from, period.to]),
+    Review.openCounts(pool),
+    PlaceReview.counts(pool, since1)
+  ]);
+  const t = trialStats(trials, now);
+  const lastActive = new Map(ai.filter((a) => a.id).map((a) => [a.id, a.lastActive]));
+  const paidEgp = new Map(paid.map((p) => [p.agency_id, p.egp]));
+  const counts = {
+    payments: payments.length,
+    creditRequests: credits.requests.length,
+    endingSoon: t.endingSoon,
+    lapsed: lapsed.length,
+    aiHigh: aiHighCount(ai, paidEgp, credits.fx),
+    signups: signups.length,
+    dormant: Overview.dormant(agencies, now, lastActive).count,
+    newErrors: errs.new_errors,
+    failedJobs: Overview.overdueJobs(jobs, now, Overview.everyMsByName()).count,
+    stuck: delivery.stuck,
+    fbDown: intakes.summary.disconnected,
+    places: places.total,
+    searches: search.words + search.reports + search.audit,
+    reports: errs.reports
+  };
+  return { trial: { ...t, renewed: renewed.n }, rows: inboxRows(counts) };
+}
+
+module.exports = { trialStats, aiHighCount, inboxRows, collect, ORDER };

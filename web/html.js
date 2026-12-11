@@ -154,7 +154,6 @@ const WEB_SECTIONS = [
   ["Platform", "المنصة", ["owner", "ownermap", "ownerqueue", "ownerlibrary", "searchreview"]]
 ];
 
-const GROUP_OPEN = new Set(["clients", "inventory", "projects", "search", "agency-reports"]);
 const TAB_ITEM_KEY = { leads: "leads", units: "units", team: "team", search: "search", owners: "owners", settings: "settings", dashboard: "dashboard", owner: "owner", alerts: "notifications" };
 
 function webSections(nav) {
@@ -261,29 +260,29 @@ function sideMenu(broker, tab, lang, { crm = false, path = "" } = {}) {
   const onAddUnit = cleanPath === "/app/units/new";
   const link = (n, current) => html`<a href="${n.href}"${current ? raw(' aria-current="page"') : ""}>${icon(n.icon, 20)}<span>${en ? n.en : n.ar}</span></a>`;
 
-  // Shortcuts outside the menus: main actions per role (add unit prominent for data entry; below Home for work roles).
-  const home = nav.tabs.find((t) => t.key === "home" && t.web);
+  // Follow the app's primary destination order. Keep creation shortcuts together.
   const addUnitShortcut = canAddUnits && !dataEntry
     ? { key: "addunit", itemKey: "addunit", href: "/app/units/new", icon: "plus", en: "Add a unit", ar: "إضافة وحدة" }
     : null;
   const roleShortcuts = nav.tabs
-    .filter((t) => t.web && t.key !== "home" && t.key !== "add" && t.key !== "more")
+    .filter((t) => t.web && t.key !== "add" && t.key !== "more")
     .map((t) => ({ ...webTab(t), itemKey: TAB_ITEM_KEY[t.key] || t.key }));
-  const shortcuts = [
-    ...(home ? [{ ...webTab(home), itemKey: "home" }] : []),
-    ...(addUnitShortcut ? [addUnitShortcut] : []),
-    ...roleShortcuts
-  ];
+  const shortcuts = addUnitShortcut ? [...roleShortcuts, addUnitShortcut] : roleShortcuts;
 
   // Exclude shortcut targets from the menus below so no link is duplicated.
   const shortcutKeys = new Set(shortcuts.map((s) => s.itemKey).filter(Boolean));
-  const menus = webSections(nav)
+  const sections = webSections(nav);
+  const sectionItem = currentWebItem(sections, path);
+  const activeSection = sections.find((section) => section.items.includes(sectionItem));
+  const menus = sections
     .map((s) => ({ ...s, items: s.items.filter((i) => !shortcutKeys.has(i.key)) }))
     .filter((s) => s.items.length);
 
   const activeShortcut = onAddUnit && addUnitShortcut
     ? addUnitShortcut
-    : shortcuts.find((s) => (s.key === "home" ? cleanPath === "/app" : cleanPath === s.href || cleanPath.startsWith(s.href + "/")) || (s.key === tab && !onAddUnit));
+    : sectionItem
+      ? shortcuts.find((s) => s.itemKey === sectionItem.key)
+      : shortcuts.find((s) => (s.key === "home" ? cleanPath === "/app" : cleanPath === s.href || cleanPath.startsWith(s.href + "/")) || (s.key === tab && !onAddUnit));
   const currentMenu = activeShortcut || onAddUnit
     ? null
     : currentWebItem(menus, path) || menus.flatMap((s) => s.items).find((i) => i.key === tab);
@@ -298,7 +297,7 @@ function sideMenu(broker, tab, lang, { crm = false, path = "" } = {}) {
       return link({ ...only, ...m.label }, only === currentMenu);
     }
     const holds = m.items.includes(currentMenu);
-    const open = holds || GROUP_OPEN.has(m.key);
+    const open = holds || activeSection?.key === m.key;
     return html`<details class="side-group" data-group="${m.key}"${open ? raw(" open") : ""}><summary aria-expanded="${open ? "true" : "false"}">${m.label[en ? "en" : "ar"]}</summary>${m.items.map((n) => link(n, n === currentMenu))}</details>`;
   })}
 </nav>`;

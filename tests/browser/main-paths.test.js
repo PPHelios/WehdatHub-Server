@@ -357,6 +357,82 @@ test("search: a typed search finds a unit of this agency and never another agenc
   await ctx.close();
 });
 
+test("Units stays card-only with working filters on phones and desktops", async () => {
+  for (const code of ["MP-CARDS-A", "MP-CARDS-B"]) {
+    await h.insertListing({ code, compound: "Hyde Park", property_type: "apartment", price_value: 2450000, broker_id: h.BROKERS.broker.id });
+  }
+  const { ctx, pg, errors } = await openAs("admin");
+  try {
+    await pg.emulateMedia({ reducedMotion: "reduce" });
+    for (const [width, lang] of [[320, "en"], [390, "ar"], [1280, "en"]]) {
+      await pg.setViewportSize({ width, height: 900 });
+      await pg.goto(`${BASE}/app/units?lang=${lang}&q=MP-CARDS`);
+      const workspace = pg.locator(".units-workspace");
+      expect(await workspace.locator("table, a[href*='view=table']").count()).toBe(0);
+      const cards = workspace.locator(".inventory-unitcard");
+      expect(await cards.count()).toBe(2);
+      const [first, second] = await Promise.all([cards.nth(0).boundingBox(), cards.nth(1).boundingBox()]);
+      expect(width < 820 ? second.y > first.y : second.y === first.y).toBe(true);
+      const statusTabs = await workspace.locator(".units-status a").all();
+      expect(statusTabs).toHaveLength(4);
+      const [active, sold, archived, deleted] = await Promise.all(statusTabs.map((tab) => tab.boundingBox()));
+      expect(active.y).toBe(sold.y);
+      expect(archived.y).toBe(deleted.y);
+      expect(width <= 600 ? archived.y > active.y : archived.y === active.y).toBe(true);
+      const [search, filters] = await Promise.all([
+        workspace.locator(".searchbox").boundingBox(),
+        workspace.locator(".workspace-filters").boundingBox()
+      ]);
+      expect(search.y).toBeCloseTo(filters.y, 0);
+      expect(await workspace.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+    await pg.locator(".workspace-filters summary").click();
+    const search = pg.locator("#unit-q");
+    await search.fill("MP-CARDS-A");
+    await pg.waitForURL(/q=MP-CARDS-A/);
+    expect(await pg.locator(".inventory-unitcard").count()).toBe(1);
+    await pg.locator(".inventory-unitcard input.pick").check();
+    expect(await pg.locator("#bulk").isVisible()).toBe(true);
+    expect(errors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("Owners search and linked units work across phone and desktop layouts", async () => {
+  const broker = h.BROKERS.broker;
+  const listing = await h.insertListing({ code: "MP-OWNERS-UNIT", broker_id: broker.id, details: { owner_name: "MP Owner", owner_phone: "01081234071" } });
+  const brokerRow = (await h.query("SELECT * FROM brokers WHERE id = $1", [broker.id]))[0];
+  await require("../../services/unitOwners").syncFromListing(h.pool, brokerRow, listing);
+  const { ctx, pg, errors } = await openAs("admin");
+  try {
+    for (const [width, lang] of [[320, "ar"], [1280, "en"]]) {
+      await pg.setViewportSize({ width, height: 850 });
+      await pg.goto(`${BASE}/app/owners?lang=${lang}`);
+      const directory = pg.locator(".owners-workspace");
+      expect(await directory.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      const [search, filters] = await Promise.all([directory.locator(".searchbox").boundingBox(), directory.locator(".owner-filters").boundingBox()]);
+      expect(width < 820 ? filters.y > search.y : Math.abs(filters.y - search.y) < 1).toBe(true);
+      const entry = directory.locator("[data-owner]").filter({ hasText: "MP Owner" });
+      expect(await entry.textContent()).not.toContain("201081234071");
+      await entry.locator(".owner-identity").click();
+      const profile = pg.locator("[data-owner-profile]");
+      expect(await profile.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      const [summary, portfolio] = await Promise.all([profile.locator(".owner-summary").boundingBox(), profile.locator(".owner-units-panel").boundingBox()]);
+      expect(width < 820 ? portfolio.y > summary.y : portfolio.y === summary.y).toBe(true);
+      await profile.locator('[data-owner-units] a[href="/app/units/MP-OWNERS-UNIT"]').click();
+      expect(new URL(pg.url()).pathname).toBe("/app/units/MP-OWNERS-UNIT");
+    }
+    await pg.goto(`${BASE}/app/owners?lang=en&cold_call_unitless=1`);
+    await pg.locator("#owner-q").fill("MP Owner");
+    await pg.waitForURL((url) => url.searchParams.get("q") === "MP Owner");
+    expect(new URL(pg.url()).searchParams.get("cold_call_unitless")).toBe("1");
+    expect(errors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test("Data entry confirms an old unit from the units page strip", async () => {
   await h.insertListing({ code: "MP-OLD-INLINE", confirmed_at: new Date(Date.now() - 24 * 86400000), broker_id: h.BROKERS.broker.id });
   // Only data entry gets the old-units card (services/today.js), and their home is /app/units, where it shows as a strip.
@@ -439,6 +515,27 @@ test("the capsule clears floating Search in Arabic and English, and the desktop 
     await pg.setViewportSize({ width: 1280, height: 800 });
     expect(await pg.locator(".tabbar").isVisible()).toBe(false);
     expect(await pg.locator(".sidemenu").isVisible()).toBe(true);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("mobile lead queue filters form two columns in English and Arabic", async () => {
+  const { ctx, pg } = await openAs("admin");
+  try {
+    for (const [width, lang] of [[320, "en"], [390, "ar"]]) {
+      await pg.setViewportSize({ width, height: 800 });
+      await pg.goto(`${BASE}/app/leads?lang=${lang}`);
+      const items = await pg.locator(".lead-queue-filters > a").all();
+      expect(items).toHaveLength(4);
+      const [first, second, third, fourth] = await Promise.all(items.map((item) => item.boundingBox()));
+      expect(first.y).toBe(second.y);
+      expect(third.y).toBe(fourth.y);
+      expect(third.y).toBeGreaterThan(first.y);
+      expect(first.x).toBe(third.x);
+      expect(second.x).toBe(fourth.x);
+      expect(first.width).toBeCloseTo(second.width, 0);
+    }
   } finally {
     await ctx.close();
   }

@@ -219,6 +219,7 @@ details.ui-values summary { cursor: pointer; color: var(--muted); }
 .ui-toast a { min-block-size: 32px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: var(--ui-r-pill); background: #fcd34d; color: #0d182b; font-weight: 700; text-decoration: none; }
 .ui-toast[hidden] { display: none; }
 .ui-empty { display: grid; justify-items: center; gap: 6px; padding: 20px 12px; text-align: center; color: var(--muted); font-size: var(--ui-t-sm); }
+a[data-trial-tile] { text-decoration: none; color: inherit; }
 
 /* ---------- Motion ---------- */
 @media (prefers-reduced-motion: no-preference) {
@@ -462,3 +463,25 @@ button.ui-ghost:hover:not(:disabled) { background: var(--ui-fill); color: var(--
 .ui-filter > a.btn { flex: 0 0 auto; align-self: flex-end; display: inline-flex; align-items: center; min-block-size: 44px; box-sizing: border-box; margin: 0; }
 @media (max-width: 520px) { .ui-filter > a.btn { flex: 1 1 100%; justify-content: center; } }
 @media (max-width: 520px) { .ui-filter .ui-field:has(> input[type=month]) { flex: 1 1 100%; } }
+/* P20 overview: the owner's Overview and Leads & market rows, one card column on a phone and two on a wide screen. */
+.ui-owner-overview { display: grid; gap: var(--ui-3); margin-block: var(--ui-3); }
+.ui-owner-overview > .ui-card { margin: 0; }
+.ui-owner-overview .ui-kpis-wrap { margin-block-end: var(--ui-2); }
+.ui-owner-overview .ui-card > p { margin-block: var(--ui-2); }
+@media (min-width: 900px) { .ui-owner-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+/* P15 charts: owner Overview column grid, the chart's values table, legend under a segbar. Motion is the shared .ui-chart rules above. */
+.ui-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--ui-3); margin-block: var(--ui-3); }
+.ui-chart-cell { min-inline-size: 0; }
+.ui-chart-title { margin: 0 0 var(--ui-1); color: var(--muted); font-size: var(--ui-t-sm); }
+.ui-chart > .ui-legend { margin-block: var(--ui-2); }
+.ui-chart [data-chart-values] { margin-block-start: var(--ui-2); }
+.ui-chart [data-chart-values] > summary { color: var(--muted); font-size: var(--ui-t-sm); cursor: pointer; }
+/* phase2 fixes: the Facebook token form in the intake table wraps instead of pushing the page sideways on a phone. */
+form[action$="/token"].row { display: flex; flex-wrap: wrap; min-inline-size: 0; max-inline-size: 100%; }
+form[action$="/token"].row > input { flex: 1 1 140px; min-inline-size: 0; max-inline-size: 100%; }
+form[action$="/token"].row > button { flex: 0 1 auto; max-inline-size: 100%; white-space: normal; }
+.ui-owner-overview .ui-kpi { min-inline-size: 0; }
+.ui-owner-overview .ui-kpi-val { flex-wrap: wrap; white-space: normal; }
+.ui-owner-overview .ui-delta { white-space: normal; }
+.ui-card code { overflow-wrap: anywhere; }
+.ui-chart svg { direction: ltr; }

@@ -67,7 +67,7 @@ function aiLogPage(lang, log, filters, base, title, balance = null) {
   ${balance ? html`<p class="ui-muted">${T(`المتبقي ${left}`, `${left} left`)}</p>` : ""}
   <p class="ui-muted">${T("كل عملية بالذكاء الاصطناعي بتاخد رصيد من رصيد الشركة الشهري.", "Every AI action uses credits from the agency's monthly pool.")}</p>
 </section>
-${byFeature.length > 1 ? html`<section class="ui-card"><div class="ui-card-head"><h2>${T("الرصيد لكل خاصية", "Credits per feature")}</h2></div>${Ui.hbars(byFeature, "ai-log-features")}</section>` : ""}
+${byFeature.length > 1 ? html`<section class="ui-card"><div class="ui-card-head"><h2>${T("الرصيد لكل خاصية", "Credits per feature")}</h2></div>${Ui.hbars(byFeature, { title: T("الرصيد لكل خاصية", "Credits per feature"), name: "ai-log-features", heads: [T("الخاصية", "Feature"), T("الرصيد", "Credits")], lang })}</section>` : ""}
 <section class="ui-card">
   ${log.rows.length
     ? Ui.table({
@@ -202,7 +202,8 @@ ${req.query.saved === "1" ? html`<p class="ok">${L(lang, "اتحفظ.", "Saved."
 <form method="post" action="/app/usage/ai" class="stack" data-ai-switches><input type="hidden" name="_csrf" value="${req.session.csrf}">
 ${sw.tabs.map((t) => html`<fieldset class="card stack" data-tab="${t.id}"><legend>${L(lang, t.ar, t.en)}</legend>${switchField({ name: `tab_${t.id}`, on: t.on, lang, label: L(lang, "الكل في التبويب ده", "This whole tab") })}
 ${t.features.map((f) => switchField({ name: `f_${f.key}`, on: f.on, lang, label: L(lang, f.ar, f.en) }))}</fieldset>`)}
-<button type="submit">${L(lang, "حفظ", "Save")}</button></form>` });
+<button type="submit">${L(lang, "حفظ", "Save")}</button></form>
+` });
   });
 
   web.post("/usage/ai", async (req, res) => {

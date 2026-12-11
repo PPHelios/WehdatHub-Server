@@ -20,8 +20,8 @@
     th.style.setProperty("--x", (rtl ? o.right - r.right + 3 : o.left - r.left - 3) + "px"); // offset from inline-start, RTL-safe
     s.classList.add("is-ready");
   }
-  function arm(root) {
-    root.querySelectorAll(".ui-chart").forEach(function (c) {
+  function arm(root, fresh) {
+    root.querySelectorAll(fresh ? ".ui-chart:not(.is-armed)" : ".ui-chart").forEach(function (c) {
       c.classList.remove("is-in");
       c.querySelectorAll("[data-i]").forEach(function (b) { b.style.setProperty("--i", b.getAttribute("data-i")); });
       if (!io || c.offsetParent === null) return; // hidden tab: armed when its tab opens
@@ -56,5 +56,9 @@
   });
   // Cross-page fade (ui.css P28): a quick second navigation aborts the first transition; swallow that rejection so it is not an uncaught page error.
   window.addEventListener("pagereveal", function (e) { var vt = e.viewTransition; if (vt) { vt.ready.catch(function () {}); vt.finished.catch(function () {}); vt.updateCallbackDone.catch(function () {}); } });
+  // Radio tabs show a panel with no htmx swap: arm the charts that were hidden until now (a #hash link opens a tab too).
+  document.addEventListener("change", function (e) { if (e.target.classList && e.target.classList.contains("tab-radio")) arm(document, true); });
+  window.addEventListener("hashchange", function () { arm(document, true); });
   arm(document);
+  window.addEventListener("load", function () { arm(document, true); }); // app.js may open a #hash tab after this script ran
 })();

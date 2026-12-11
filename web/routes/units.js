@@ -198,19 +198,23 @@ function register(web, { pool, page }) {
     return page(req, res, {
       title: L(lang, "الوحدات", "Units"),
       nav: "units",
-      body: html`<div class="row between"><h1>${L(lang, "الوحدات", "Units")}</h1><a class="btn small" href="/app/units/new">${icon("plus", 18)} ${L(lang, "وحدة", "Unit")}</a><a class="btn secondary small" href="/app/owners">👤 ${L(lang, "المُلّاك", "Owners")}</a></div>
+      body: html`<div class="units-workspace">
+<header class="workspace-list-header row between">
+  <h1>${L(lang, "الوحدات", "Units")}</h1>
+  <div class="row"><a class="btn quiet small" href="/app/owners">${L(lang, "المُلّاك", "Owners")}</a><a class="btn small" href="/app/units/new">${icon("plus", 18)} ${L(lang, "إضافة وحدة", "Add unit")}</a></div>
+</header>
 ${notice || ""}
 ${deletedNotice}
 ${oldStrip}
 ${oldOnly ? html`<p class="card notice" data-old-filter>${L(lang, "الوحدات اللي محدش أكدها من 21 يوم، الأقدم الأول.", "Units nobody has confirmed for 21 days, oldest first.")} <a href="${link({ old: "", page: "" })}">${L(lang, "اعرض الكل", "Show all")}</a></p>` : ""}
-<nav class="seg" aria-label="${L(lang, "الحالة", "Status")}">
+<nav class="units-status" aria-label="${L(lang, "الحالة", "Status")}">
   ${tab("active", L(lang, "نشطة", "Active"), statusCounts.active || 0)}${tab("sold", L(lang, "مباعة", "Sold"), statusCounts.sold || 0)}${tab("archived", L(lang, "مؤرشفة", "Archived"), statusCounts.archived || 0)}${Authz.isManager(broker) ? tab("deleted", L(lang, "🗑️ المحذوفة", "🗑️ Recently deleted")) : ""}
 </nav>
-<form method="get" action="/app/units" class="stack" data-unit-filters>
+<form method="get" action="/app/units" class="workspace-filterbar" data-unit-filters>
   <input type="hidden" name="status" value="${status}">
   ${mine ? html`<input type="hidden" name="mine" value="1">` : ""}${onlyPrivate ? html`<input type="hidden" name="private" value="1">` : ""}
   <div class="searchbox">${icon("search", 20)}<input id="unit-q" hx-preserve="true" hx-get="/app/units" hx-include="closest form" hx-select="main" hx-target="main" hx-swap="outerHTML" hx-trigger="input changed delay:300ms" hx-push-url="true" name="q" value="${q}" dir="ltr" aria-label="${L(lang, "بحث بكود الوحدة", "Search by unit code")}" placeholder="${L(lang, "كود الوحدة", "Unit code")}"><button type="submit" class="sr-only">${L(lang, "بحث", "Search")}</button></div>
-  <details class="card sheet"${active ? html` open` : ""}><summary>${L(lang, "الفلاتر", "Filters")}${active ? html` <span class="chip">${active}</span>` : ""}</summary>
+  <details class="workspace-filters"${active ? html` open` : ""}><summary>${L(lang, "الفلاتر", "Filters")}${active ? html` <span class="chip">${active}</span>` : ""}</summary>
   <div class="grid two">
     <label>${L(lang, "الكمبوند", "Compound")}<input name="compound" list="unit-compounds" value="${compound}" autocomplete="off" placeholder="${L(lang, "اكتب للبحث", "Type to search")}"><datalist id="unit-compounds">${compounds.map((c) => html`<option value="${c.compound}">${c.n}</option>`)}</datalist></label>
     <label>${L(lang, "نوع الوحدة", "Unit type")}<select name="type"><option value="">${L(lang, "الكل", "All")}</option>${PROPERTY_TYPES.map((t) => opt(t, type, lab(Describe.TYPE_LABELS, t)))}</select></label>
@@ -223,11 +227,11 @@ ${oldOnly ? html`<p class="card notice" data-old-filter>${L(lang, "الوحدا�
   <div class="row sheet-actions"><button type="submit">${L(lang, "تطبيق", "Apply")}</button><a class="btn secondary" href="${link({ q: "", compound: "", type: "", furnishing: "", finishing: "", deal: "", pmin: "", pmax: "" })}">${L(lang, "مسح", "Clear")}</a></div>
   </details>
 </form>
-<p class="row between small">
+<div class="row units-shortcuts small">
   <a class="pill-link${mine ? " on" : ""}" href="${link({ mine: mine ? "" : "1", page: "" })}"${mine ? html` aria-pressed="true"` : ""}>${icon(mine ? "check" : "leads", 16)} ${L(lang, "وحداتي بس", "Mine only")}</a>
   ${Authz.isAgencyOwner(broker) ? html`<a class="pill-link${onlyPrivate ? " on" : ""}" href="${link({ private: onlyPrivate ? "" : "1", page: "" })}">⭐ ${L(lang, "VIP", "VIP")}</a>` : ""}
   <a href="/app/insights">${icon("chart", 16)} ${L(lang, "أسعار المتر", "Prices per m²")}</a>
-</p>
+</div>
 ${rows.length
   ? html`<p class="muted small" data-total="${total}">${L(lang, `${total} وحدة${pages > 1 ? ` · صفحة ${pageNo + 1} من ${pages}` : ""} · علّم الوحدات عشان تغيّر حالتها مرة واحدة.`, `${total} unit(s)${pages > 1 ? ` · page ${pageNo + 1} of ${pages}` : ""} · tick units to change them together.`)}</p>
 ${status === "deleted"
@@ -242,7 +246,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
   </select>
   <button type="submit" data-no-tg-main>${L(lang, "تطبيق على المختار", "Apply to selected")}</button>
 </form>`
-  : emptyState({ lang, total0: true, text: active || q ? L(lang, "مفيش وحدات بالشروط دي.", "No units match.") : L(lang, "مفيش وحدات هنا.", "No units here."), action: active || q ? "" : html`<a class="btn" href="/app/units/new">${L(lang, "ضيف وحدة", "Add a unit")}</a>` })}`
+  : emptyState({ lang, total0: true, text: active || q ? L(lang, "مفيش وحدات بالشروط دي.", "No units match.") : L(lang, "مفيش وحدات هنا.", "No units here."), action: active || q ? "" : html`<a class="btn" href="/app/units/new">${L(lang, "ضيف وحدة", "Add a unit")}</a>` })}</div>`
     }, code);
   }
   web.get("/units", (req, res) => unitsList(req, res));

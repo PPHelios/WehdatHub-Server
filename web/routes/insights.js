@@ -16,7 +16,7 @@ function table(rows, lang, kind) {
   const T = (ar, en) => L(lang, ar, en);
   return html`<section class="ui-card ui-usage" data-kind="${kind}"><div class="ui-card-head"><h2>${title}</h2></div>
   ${list.length
-    ? html`${Ui.hbars(list.slice(0, 8).map((r) => ({ label: r.place, value: Number(r.median), text: num(r.median) })), `median-${kind}`)}
+    ? html`${Ui.hbars(list.slice(0, 8).map((r) => ({ label: r.place, value: Number(r.median), text: num(r.median) })), { title, name: `median-${kind}`, heads: [T("المكان", "Place"), T("الوسيط", "Median")], lang })}
     ${Ui.table({
       head: [T("المكان", "Place"), T("وحدات", "Units"), T("السعر الوسيط", "Median"), T("من", "From"), T("لحد", "To")],
       body: html`${list.map((r) => html`<tr data-place="${r.place}"><td class="primary">${r.place}</td><td class="num" data-label="${T("وحدات", "Units")}">${r.units}</td><td class="num" data-label="${T("السعر الوسيط", "Median")}"><strong>${num(r.median)}</strong></td><td class="num" data-label="${T("من", "From")}">${num(r.low)}</td><td class="num" data-label="${T("لحد", "To")}">${num(r.high)}</td></tr>`)}`

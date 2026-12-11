@@ -98,7 +98,7 @@ describe("owners entity cards", () => {
     expect(t).toMatch(/ui-pill warn">⭐ VIP/);
     expect(t).toContain("⚠️ Slow payer");
     expect(t).toMatch(/href="\/app\/units\/new\?ownerId=[^"]+"/);
-    expect(t).toMatch(/href="\/app\/owners\?page=1&q="/);
+    expect(t).toMatch(/href="\/app\/owners\?page=1"/);
     expect(t).not.toMatch(/avatar/);
   });
 

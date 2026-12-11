@@ -2,6 +2,7 @@
 "use strict";
 
 const { html } = require("../html");
+const Charts = require("./charts");
 
 /** One KPI pill; `tone` (good|bad|warn) colours the delta and the delta text always stays visible. */
 function kpi({ label, value, delta = "", tone = "" }) {
@@ -23,27 +24,9 @@ function table({ head = [], body, foot = "" }) {
   return html`<div class="ui-table-wrap"><table class="ui-table">${head.length ? html`<thead><tr>${head.map((h) => html`<th scope="col">${h}</th>`)}</tr></thead>` : ""}<tbody>${body}</tbody>${foot ? html`<tfoot>${foot}</tfoot>` : ""}</table></div>`;
 }
 
-/** Animated horizontal bars for a real series [{label, value, text}] (ui.js arms .ui-chart); the number is always written beside the bar. */
-function hbars(rows, name) {
-  const max = Math.max(1, ...rows.map((r) => r.value));
-  return html`<figure class="ui-chart" data-chart="${name}"><ul class="ui-hbars">${rows.map((r) => html`<li><span>${r.label}</span><svg viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true"><rect class="hbar" x="0" y="0" width="${Math.max(r.value > 0 ? 2 : 0, Math.round((r.value / max) * 100))}" height="14" rx="4"></rect></svg><b dir="ltr">${r.text}</b></li>`)}</ul></figure>`;
-}
-
-const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
-
-/** Animated columns for a real series [{label, value, text}]; the last one is the accent (same look as the deals chart). */
-function columns(rows, { title, name = "", ltr = true }) {
-  const W = 300, H = 110, top = 16, base = 90, slot = W / rows.length, bw = Math.min(28, slot * 0.6);
-  const max = Math.max(1, ...rows.map((r) => r.value));
-  return html`<figure class="ui-chart" data-chart="${name}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}: ${rows.map((r) => `${r.label} ${r.text}`).join(", ")}"${ltr ? html` dir="ltr"` : ""}>
-    <line class="grid" x1="0" x2="${W}" y1="${base}" y2="${base}"></line>
-    ${rows.map((r, i) => {
-      const h = r.value > 0 ? Math.max(3, Math.round((r.value / max) * (base - top))) : 0, x = Math.round(slot * i + (slot - bw) / 2), cx = Math.round(slot * i + slot / 2);
-      return html`<g><rect class="bar${i === rows.length - 1 ? " last" : ""}" data-i="${i}" x="${x}" y="${base - h}" width="${Math.round(bw)}" height="${h}" rx="4"><title>${r.label}: ${r.text}</title></rect>
-        <text class="axis" x="${cx}" y="${base - h - 4}" text-anchor="middle">${compact.format(r.value)}</text><text class="axis" x="${cx}" y="${H - 6}" text-anchor="middle">${r.label}</text></g>`;
-    })}</svg></figure>`;
-}
-
+/** Both chart builders are the owner board's (views/charts.js): role=img with the real values, a values table, "" below two points. */
+const hbars = (rows, o) => Charts.hbars(rows, { max: 50, ...o });
+const columns = (rows, { title, name = "", heads, lang }) => Charts.columns(rows.map((r) => ({ x: r.label, v: r.value, text: r.text })), "v", { xKey: "x", title, name, heads, lang });
 
 const dataAttrs = (data = {}) => Object.entries(data).map(([k, v]) => html` data-${k}="${v}"`);
 const navOf = (cls, label, items) => html`<nav class="${cls}" aria-label="${label}">${items.map(([href, text, current, data]) => html`<a href="${href}"${current ? html` aria-current="page"` : ""}${dataAttrs(data)}>${text}</a>`)}</nav>`;

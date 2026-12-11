@@ -2848,6 +2848,7 @@
       "KINDS": "Array",
       "windowOf": ["p", "changed", "now"],
       "summary": ["pool", "p"],
+      "openCounts": ["pool"],
       "reports": ["pool", "params"],
       "findings": ["pool", "params"],
       "repeats": ["pool", "params"],
@@ -3342,8 +3343,17 @@
       "STATUS": "Object",
       "money": ["n", "lang"]
     },
+    "web/views/ownerCharts.js": {
+      "weekly": ["weeks", "lang"],
+      "planMix": ["agencies", "lang"],
+      "aiCost": ["agencies", "lang"],
+      "deliveryFailures": ["days", "lang"]
+    },
     "web/views/charts.js": {
-      "bars": ["series", "key", "params"]
+      "bars": ["series", "key", "params"],
+      "columns": ["series", "key", "params"],
+      "segbar": ["parts", "params"],
+      "hbars": ["rows", "params"]
     },
     "web/views/credits.js": {
       "creditTable": ["actions", "lang"]
@@ -3628,7 +3638,7 @@
       "card": ["params"],
       "seg": ["label", "items", "current"],
       "table": ["params"],
-      "hbars": ["rows", "name"],
+      "hbars": ["rows", "o"],
       "columns": ["rows", "params"],
       "tabBar": ["label", "items"],
       "subTabs": ["label", "items"],
@@ -3644,6 +3654,33 @@
       "ownerBar": ["lang", "active"],
       "subRow": ["lang", "tab", "sub", "days", "agency"],
       "boardLink": ["tab", "days", "agency"]
+    },
+    "services/ownerOverview.js": {
+      "everyMsByName": [],
+      "MIN": "Object",
+      "rate": ["part", "whole", "min"],
+      "funnel": ["rows", "params"],
+      "dormant": ["agencies", "now", "lastActive"],
+      "monthlyValue": ["agencies"],
+      "newVsRecurring": ["rows", "now"],
+      "overdueJobs": ["jobs", "now", "everyMs"],
+      "searchInsights": ["params"],
+      "load": ["pool", "params"]
+    },
+    "web/views/ownerOverview.js": {
+      "rows": ["lang", "ov", "where"]
+    },
+    "services/ownerNeeds.js": {
+      "trialStats": ["trials", "now"],
+      "aiHighCount": ["aiRows", "paidEgp", "fx"],
+      "inboxRows": ["counts"],
+      "collect": ["pool", "params"],
+      "ORDER": "Array"
+    },
+    "web/views/ownerNeeds.js": {
+      "trialTiles": ["t", "lang"],
+      "needsCard": ["rows", "lang"],
+      "ROWS": "Object"
     }
   },
   "invariant_variable_names": {
