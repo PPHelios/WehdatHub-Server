@@ -957,7 +957,8 @@ CREATE TABLE IF NOT EXISTS public.leads (
   sla_warning_sent_at timestamp with time zone,
   post_viewing_nudged_at timestamp with time zone,
   link_silence_nudged_at timestamp with time zone,
-  last_call_outcome text
+  last_call_outcome text,
+  campaign_id uuid
 );
 
 CREATE TABLE IF NOT EXISTS public.lead_events (
@@ -1115,15 +1116,6 @@ CREATE TABLE IF NOT EXISTS public.viewings (
   client_note text,
   responded_at timestamp with time zone,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
-  updated_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS public.ad_spend (
-  agency_id uuid NOT NULL,
-  month date NOT NULL,
-  source text NOT NULL,
-  amount_egp bigint NOT NULL,
-  updated_by uuid,
   updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
@@ -2381,7 +2373,20 @@ CREATE TABLE IF NOT EXISTS public.ops_daily (
   b7 integer DEFAULT 0 NOT NULL
 );
 
-ALTER TABLE ad_spend ADD CONSTRAINT ad_spend_pkey PRIMARY KEY (agency_id, month, source);
+CREATE TABLE IF NOT EXISTS public.campaigns (
+  id uuid DEFAULT gen_random_uuid() NOT NULL,
+  agency_id uuid NOT NULL,
+  name text NOT NULL,
+  platform text NOT NULL,
+  start_date date NOT NULL,
+  end_date date,
+  cost_egp bigint DEFAULT 0 NOT NULL,
+  note text,
+  created_by uuid,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_pkey PRIMARY KEY (tab, period_days);
 ALTER TABLE agencies ADD CONSTRAINT agencies_pkey PRIMARY KEY (id);
 ALTER TABLE agency_compound_ad_texts ADD CONSTRAINT agency_compound_ad_texts_pkey PRIMARY KEY (agency_id, place_id);
@@ -2395,6 +2400,7 @@ ALTER TABLE broker_passkeys ADD CONSTRAINT broker_passkeys_pkey PRIMARY KEY (id)
 ALTER TABLE broker_sessions ADD CONSTRAINT broker_sessions_pkey PRIMARY KEY (broker_id, session_type);
 ALTER TABLE broker_team_history ADD CONSTRAINT broker_team_history_pkey PRIMARY KEY (id);
 ALTER TABLE brokers ADD CONSTRAINT brokers_pkey PRIMARY KEY (id);
+ALTER TABLE campaigns ADD CONSTRAINT campaigns_pkey PRIMARY KEY (id);
 ALTER TABLE catalogue_updates ADD CONSTRAINT catalogue_updates_pkey PRIMARY KEY (id);
 ALTER TABLE cold_call_campaigns ADD CONSTRAINT cold_call_campaigns_pkey PRIMARY KEY (id);
 ALTER TABLE cold_call_do_not_contact ADD CONSTRAINT cold_call_do_not_contact_pkey PRIMARY KEY (agency_id, phone_e164);
@@ -2531,9 +2537,6 @@ ALTER TABLE trial_claims ADD CONSTRAINT trial_claims_phone_key UNIQUE (phone_e16
 ALTER TABLE trial_claims ADD CONSTRAINT trial_claims_telegram_key UNIQUE (telegram_id);
 ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_token_hash_key UNIQUE (token_hash);
 ALTER TABLE viewings ADD CONSTRAINT viewings_token_hash_key UNIQUE (token_hash);
-ALTER TABLE ad_spend ADD CONSTRAINT ad_spend_amount_egp_check CHECK ((amount_egp >= 0));
-ALTER TABLE ad_spend ADD CONSTRAINT ad_spend_month_check CHECK ((EXTRACT(day FROM month) = (1)::numeric));
-ALTER TABLE ad_spend ADD CONSTRAINT ad_spend_source_check CHECK (((length(source) >= 1) AND (length(source) <= 60)));
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_period_days_check CHECK ((period_days = ANY (ARRAY[1, 7, 30])));
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_tab_check CHECK ((tab = ANY (ARRAY['overview'::text, 'money'::text, 'ai'::text, 'performance'::text, 'search'::text, 'agencies'::text, 'operations'::text, 'health'::text, 'content'::text])));
 ALTER TABLE agencies ADD CONSTRAINT agencies_ai_usage_mode_check CHECK ((ai_usage_mode = ANY (ARRAY['pool'::text, 'per_user'::text])));
@@ -2573,6 +2576,11 @@ ALTER TABLE brokers ADD CONSTRAINT brokers_draft_style_check CHECK (((draft_styl
 ALTER TABLE brokers ADD CONSTRAINT brokers_role_check CHECK ((role = ANY (ARRAY['broker'::text, 'agent'::text, 'admin'::text, 'owner'::text, 'manager'::text, 'team_lead'::text, 'data_entry'::text])));
 ALTER TABLE brokers ADD CONSTRAINT brokers_target_commission_check CHECK (((target_commission IS NULL) OR (target_commission > 0)));
 ALTER TABLE brokers ADD CONSTRAINT brokers_target_deals_check CHECK (((target_deals IS NULL) OR ((target_deals >= 1) AND (target_deals <= 1000))));
+ALTER TABLE campaigns ADD CONSTRAINT campaigns_check CHECK (((end_date IS NULL) OR (end_date >= start_date)));
+ALTER TABLE campaigns ADD CONSTRAINT campaigns_cost_egp_check CHECK ((cost_egp >= 0));
+ALTER TABLE campaigns ADD CONSTRAINT campaigns_name_check CHECK (((length(name) >= 1) AND (length(name) <= 80)));
+ALTER TABLE campaigns ADD CONSTRAINT campaigns_note_check CHECK (((note IS NULL) OR (length(note) <= 300)));
+ALTER TABLE campaigns ADD CONSTRAINT campaigns_platform_check CHECK (((length(platform) >= 1) AND (length(platform) <= 60)));
 ALTER TABLE catalogue_updates ADD CONSTRAINT catalogue_updates_action_check CHECK ((action = ANY (ARRAY['increase'::text, 'status'::text, 'price'::text, 'plan'::text])));
 ALTER TABLE catalogue_updates ADD CONSTRAINT catalogue_updates_channel_check CHECK ((channel = ANY (ARRAY['web'::text, 'bot'::text])));
 ALTER TABLE catalogue_updates ADD CONSTRAINT catalogue_updates_input_check CHECK ((length(input) <= 1000));
@@ -2827,8 +2835,6 @@ ALTER TABLE viewings ADD CONSTRAINT viewings_status_check CHECK ((status = ANY (
 ALTER TABLE web_imports ADD CONSTRAINT web_imports_kind_check CHECK ((kind = ANY (ARRAY['excel'::text, 'group'::text, 'leads'::text, 'cold_calls'::text])));
 ALTER TABLE web_imports ADD CONSTRAINT web_imports_status_check CHECK ((status = ANY (ARRAY['processing'::text, 'ready'::text, 'applying'::text, 'applied'::text, 'failed'::text])));
 ALTER TABLE web_login_tokens ADD CONSTRAINT web_login_tokens_channel_check CHECK ((channel = ANY (ARRAY['whatsapp'::text, 'web'::text, 'code'::text])));
-ALTER TABLE ad_spend ADD CONSTRAINT ad_spend_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
-ALTER TABLE ad_spend ADD CONSTRAINT ad_spend_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE agencies ADD CONSTRAINT agencies_referred_by_fkey FOREIGN KEY (referred_by) REFERENCES agencies(id) ON DELETE SET NULL;
 ALTER TABLE agency_compound_ad_texts ADD CONSTRAINT agency_compound_ad_texts_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE agency_compound_ad_texts ADD CONSTRAINT agency_compound_ad_texts_place_id_fkey FOREIGN KEY (place_id) REFERENCES map_places(id) ON DELETE CASCADE;
@@ -2849,6 +2855,8 @@ ALTER TABLE broker_team_history ADD CONSTRAINT broker_team_history_broker_id_fke
 ALTER TABLE broker_team_history ADD CONSTRAINT broker_team_history_team_lead_id_fkey FOREIGN KEY (team_lead_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE brokers ADD CONSTRAINT brokers_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE brokers ADD CONSTRAINT brokers_team_lead_id_fkey FOREIGN KEY (team_lead_id) REFERENCES brokers(id) ON DELETE SET NULL;
+ALTER TABLE campaigns ADD CONSTRAINT campaigns_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
+ALTER TABLE campaigns ADD CONSTRAINT campaigns_created_by_fkey FOREIGN KEY (created_by) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE catalogue_updates ADD CONSTRAINT catalogue_updates_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE catalogue_updates ADD CONSTRAINT catalogue_updates_created_by_fkey FOREIGN KEY (created_by) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE catalogue_updates ADD CONSTRAINT catalogue_updates_project_id_fkey FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE;
@@ -2946,6 +2954,7 @@ ALTER TABLE lead_requests ADD CONSTRAINT lead_requests_handled_by_fkey FOREIGN K
 ALTER TABLE lead_requests ADD CONSTRAINT lead_requests_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE;
 ALTER TABLE leads ADD CONSTRAINT leads_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE leads ADD CONSTRAINT leads_assigned_broker_id_fkey FOREIGN KEY (assigned_broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
+ALTER TABLE leads ADD CONSTRAINT leads_campaign_id_fkey FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE SET NULL;
 ALTER TABLE leads ADD CONSTRAINT leads_created_by_broker_id_fkey FOREIGN KEY (created_by_broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE leads ADD CONSTRAINT leads_flagged_by_fkey FOREIGN KEY (flagged_by) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE leads ADD CONSTRAINT leads_follow_up_listing_id_fkey FOREIGN KEY (follow_up_listing_id) REFERENCES listings(id) ON DELETE SET NULL;
@@ -3096,6 +3105,7 @@ CREATE INDEX brokers_agency_idx ON public.brokers USING btree (agency_id);
 CREATE UNIQUE INDEX brokers_phone_normalized_uidx ON public.brokers USING btree (phone_normalized);
 CREATE INDEX brokers_team_lead ON public.brokers USING btree (agency_id, team_lead_id) WHERE (team_lead_id IS NOT NULL);
 CREATE UNIQUE INDEX brokers_telegram_user_uidx ON public.brokers USING btree (telegram_user_id) WHERE (telegram_user_id IS NOT NULL);
+CREATE INDEX campaigns_agency_dates_idx ON public.campaigns USING btree (agency_id, start_date);
 CREATE INDEX idx_catalogue_updates_agency ON public.catalogue_updates USING btree (agency_id, created_at DESC);
 CREATE INDEX chat_import_decisions_chat_idx ON public.chat_import_decisions USING btree (agency_id, chat_fp, updated_at DESC);
 CREATE UNIQUE INDEX cold_call_campaigns_agency_name_idx ON public.cold_call_campaigns USING btree (agency_id, lower(name));
@@ -3160,6 +3170,7 @@ CREATE INDEX idx_leads_post_viewing_nudge ON public.leads USING btree (next_foll
 CREATE INDEX idx_leads_response_due ON public.leads USING btree (response_due_at) WHERE (response_due_at IS NOT NULL);
 CREATE INDEX idx_leads_sla_warning ON public.leads USING btree (response_due_at) WHERE ((stage = 'new'::text) AND (last_contact_at IS NULL) AND (response_due_at IS NOT NULL) AND (sla_warning_sent_at IS NULL));
 CREATE INDEX idx_leads_untouched ON public.leads USING btree (created_at) WHERE ((stage = 'new'::text) AND (last_contact_at IS NULL) AND (nudged_at IS NULL));
+CREATE INDEX leads_campaign_idx ON public.leads USING btree (agency_id, campaign_id, created_at) WHERE (campaign_id IS NOT NULL);
 CREATE INDEX leads_flagged ON public.leads USING btree (agency_id, flagged_at) WHERE (flagged_at IS NOT NULL);
 CREATE INDEX leads_private ON public.leads USING btree (agency_id) WHERE is_private;
 CREATE INDEX idx_leases_agency ON public.leases USING btree (agency_id);

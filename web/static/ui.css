@@ -485,3 +485,21 @@ form[action$="/token"].row > button { flex: 0 1 auto; max-inline-size: 100%; whi
 .ui-owner-overview .ui-delta { white-space: normal; }
 .ui-card code { overflow-wrap: anywhere; }
 .ui-chart svg { direction: ltr; }
+
+/* Campaigns: spend line (amber) over lead bars, legend dot for the bars, filter chips, verdict chips */
+.ui-chart .line.alt { stroke: var(--chart-2); }
+.ui-chart .pt { stroke: var(--chart-2); }
+.ui-legend i.brand { background: var(--chart-fill); }
+.ui-checks { display: flex; flex-wrap: wrap; gap: var(--ui-2); border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.ui-checks legend { padding: 0; margin-block-end: 4px; font-size: var(--ui-t-xs); font-weight: 600; color: var(--muted); }
+.ui-check { position: relative; display: inline-flex; }
+.ui-check input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.ui-check span { display: inline-flex; align-items: center; min-block-size: 36px; padding: 0 12px; border: var(--ui-hair); border-radius: var(--ui-r-pill); background: var(--card); font-size: var(--ui-t-sm); }
+.ui-check input:checked + span { background: var(--ink); color: var(--card); border-color: var(--ink); }
+.ui-check input:focus-visible + span { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+.ui-verdict { display: inline-flex; align-items: center; gap: 6px; min-block-size: 24px; padding: 0 10px; border-radius: var(--ui-r-pill); font-size: var(--ui-t-xs); font-weight: 700; background: var(--ui-fill); color: var(--ink); }
+.ui-verdict.scale { background: var(--ok-soft); color: var(--ok-ink); }
+.ui-verdict.watch { background: var(--warn-soft); color: var(--warn-ink); }
+.ui-verdict.stop { background: var(--bad-soft); color: var(--bad-ink); }
+.ui-insights { display: grid; gap: var(--ui-2); margin: 0; padding: 0; list-style: none; }
+.ui-insights li { padding: var(--ui-2) var(--ui-3); border-inline-start: 3px solid var(--chart-2); background: var(--ui-fill); border-radius: var(--ui-r-md); font-size: var(--ui-t-sm); }

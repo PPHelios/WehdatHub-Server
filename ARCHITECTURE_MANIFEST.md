@@ -155,6 +155,7 @@
   | `180_price_increase_prices.sql` | Adds `price_increases.prices` (jsonb `[{id,before,after}]`): every applied increase keeps the prices it changed, so undo also works after the hourly job applied a future-dated increase. |
   | `184_listing_status_before_delete.sql` | Keeps the last status of a deleted unit for restore. |
   | `185_ops_daily.sql` | `ops_daily`: one row per day per scheduler job and per web route (runs, errors, time, latency buckets for p95). Written by `lib/opsDaily.js`; shown in the board's performance tab. Replaces per-run job rows in `operation_logs`. |
+  | `186_campaigns.sql` | `campaigns` (an ad campaign: platform, dates, total cost) and `leads.campaign_id`; drops `ad_spend` (028). Managers add campaigns; leads link to the one running on their platform; `services/campaigns.js` builds the analytics. |
 
 * **Non-Blocking Port Binding:** The HTTP server (`app.listen`) must bind immediately to `process.env.PORT` to satisfy Render health probes within the platform's timeout window. Heavy initialization tasks (font loading, recovery routines) must run asynchronously in the background.
 * **Graceful Termination & Drain Protocol:** On `SIGTERM` or `SIGINT`, the service enters a draining state:

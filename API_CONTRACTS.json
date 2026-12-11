@@ -2414,8 +2414,7 @@
       "NONE": "String",
       "monthOf": ["text", "now"],
       "monthRange": ["month"],
-      "report": ["pool", "actor", "params"],
-      "saveSpend": ["pool", "actor", "params"]
+      "report": ["pool", "actor", "params"]
     },
     "services/helperAnswers.js": {
       "answer": ["pool", "actor", "asked", "params"],
@@ -3353,7 +3352,8 @@
       "bars": ["series", "key", "params"],
       "columns": ["series", "key", "params"],
       "segbar": ["parts", "params"],
-      "hbars": ["rows", "params"]
+      "hbars": ["rows", "params"],
+      "combo": ["rows", "params"]
     },
     "web/views/credits.js": {
       "creditTable": ["actions", "lang"]
@@ -3681,6 +3681,44 @@
       "trialTiles": ["t", "lang"],
       "needsCard": ["rows", "lang"],
       "ROWS": "Object"
+    },
+    "domain/campaigns.js": {
+      "PLATFORMS": "Array",
+      "dayNum": ["ymd"],
+      "ymdOf": ["n"],
+      "isYmd": ["s"],
+      "lastDay": ["c", "today"],
+      "dailyCost": ["c", "today"],
+      "costIn": ["c", "from", "to", "today"],
+      "per": ["spent", "n"],
+      "median": ["list"],
+      "verdict": ["row", "medianPerLead", "daysRunning"]
+    },
+    "services/campaigns.js": {
+      "platformOf": ["db", "agencyId", "id"],
+      "pickList": ["db", "agencyId", "now"],
+      "list": ["pool", "actor"],
+      "create": ["pool", "actor", "body"],
+      "update": ["pool", "actor", "id", "body"],
+      "remove": ["pool", "actor", "id"],
+      "detail": ["pool", "actor", "id", "opts"],
+      "report": ["pool", "actor", "params"],
+      "resolveFor": ["db", "agencyId", "source", "at"],
+      "exists": ["db", "agencyId", "id"],
+      "rangeOf": ["params", "now"],
+      "build": ["campaigns", "data", "params"],
+      "cleanInput": ["b", "now"]
+    },
+    "web/routes/campaigns.js": {
+      "register": ["web", "params"]
+    },
+    "web/views/campaigns.js": {
+      "analyticsPage": ["params"],
+      "detailPage": ["params"],
+      "campaignForm": ["params"],
+      "errorText": ["code", "lang"],
+      "delta": ["cur", "prev", "goodWhen"],
+      "insightText": ["i", "lang"]
     }
   },
   "invariant_variable_names": {

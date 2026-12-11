@@ -37,6 +37,7 @@ const PRIVATE = [
   require("./plan"),
   require("./report"),
   require("./sources"),
+  require("./campaigns"),
   require("./portalEnquiries"),
   require("./winLoss"),
   require("./insights"),

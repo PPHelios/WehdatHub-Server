@@ -291,11 +291,9 @@ test("Phase 5 commissions return claimable vs overdue split & byDeveloper, and s
   expect((await api().post(accessPath).set(owner).send({ enabled: false })).status).toBe(200);
   expect((await api().get(developerDealMoney).set(accountant)).status).toBe(404);
 
-  const month = new Date().toISOString().slice(0, 7);
-  await h.query("INSERT INTO ad_spend (agency_id, month, source, amount_egp) VALUES ($1, $2, 'TikTok', 5000) ON CONFLICT DO NOTHING", [h.AGENCY_A, `${month}-01`]);
   const srcRes = await api().get("/api/v1/sources").set(mg);
   expect(srcRes.status).toBe(200);
-  expect(srcRes.body.rows.find((r) => r.source === "TikTok")?.adBurn).toBe(true);
+  expect(srcRes.body.rows.find((r) => r.source === "Facebook")).toBeDefined();
 });
 
 test("manager mobile finance settings share the broker rate and target rules", async () => {

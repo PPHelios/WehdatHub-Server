@@ -224,6 +224,15 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
   // R3: a lead someone else gives a broker must be contacted in time (when the agency's rule is on).
   const due = assignee && assignee !== actor.id && stage === "new" ? await LeadRules.deadlineFor(db, actor.agency_id, now) : null;
 
+  // The campaign the broker picked, else the one running now on the lead's platform (none when nothing matches).
+  const Campaigns = require("./campaigns");
+  const pickedPlatform = input.campaignId ? await Campaigns.platformOf(db, actor.agency_id, input.campaignId) : null;
+  if (input.campaignId && !pickedPlatform) return { outcome: "invalid", error: "campaign", notified: [] };
+  // The forms fill "App" or "Web" when no source is chosen: a picked campaign then names the real source (its platform).
+  if (pickedPlatform && (!input.source || ["App", "Web"].includes(input.source))) input = { ...input, source: pickedPlatform };
+  else if (pickedPlatform && pickedPlatform !== "Other" && pickedPlatform !== input.source) return { outcome: "invalid", error: "campaign", notified: [] };
+  const campaignId = input.campaignId || (await Campaigns.resolveFor(db, actor.agency_id, input.source, now));
+
   const hashes = parsed.phones.map(phoneHash);
   if (!input.allowErased) {
     const erased = await db.query("SELECT 1 FROM lead_erasures WHERE agency_id = $1 AND phone_hash = ANY($2::text[]) LIMIT 1", [actor.agency_id, hashes]);
@@ -306,8 +315,8 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
     const { rows } = await client.query(
       `INSERT INTO leads (agency_id, ref, kind, assigned_broker_id, created_by_broker_id, name, phone_e164, phones, lang, source,
                           lawful_basis, consent_at, consent_note, notes, stage, lost_reason, last_activity_at, created_at, updated_at,
-                          assigned_at, response_due_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $16, $17, $15, $15, $15, $18, $19) RETURNING *`,
+                          assigned_at, response_due_at, campaign_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $16, $17, $15, $15, $15, $18, $19, $20) RETURNING *`,
       [
         actor.agency_id,
         seq.rows[0].lead_ref_seq,
@@ -327,7 +336,8 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
         stage,
         lostReason,
         assignee ? now.toISOString() : null,
-        due ? due.toISOString() : null
+        due ? due.toISOString() : null,
+        campaignId
       ]
     );
     if (assignee && assignee !== actor.id) await client.query("UPDATE brokers SET last_lead_at = $2 WHERE id = $1", [assignee, now.toISOString()]);

@@ -247,7 +247,8 @@ function register(api, { pool }) {
       requestCriteria: b.requestCriteria,
       // Same as the website's tick box: the client who asked to be erased contacted us again.
       allowErased: b.allowErased === true,
-      assignTo
+      assignTo,
+      campaignId: /^[0-9a-f-]{36}$/i.test(String(b.campaignId || "")) ? b.campaignId : undefined
     });
     if (r.outcome === "created") return res.status(201).json({ outcome: "created", lead: leadView(r.lead), requestError: r.requestError });
     if (r.outcome === "merged") return res.json({ outcome: "merged", lead: leadView(r.lead), requestError: r.requestError });
