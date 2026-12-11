@@ -3695,6 +3695,7 @@
       "verdict": ["row", "medianPerLead", "daysRunning"]
     },
     "services/campaigns.js": {
+      "platformOf": ["db", "agencyId", "id"],
       "pickList": ["db", "agencyId", "now"],
       "list": ["pool", "actor"],
       "create": ["pool", "actor", "body"],
