@@ -52,7 +52,7 @@ function register(api, { pool }) {
     if (!Authz.isAgencyOwner(actor)) return fail(res, { error: "forbidden" });
     const metric = req.query.metric;
     if (!["received", "paid"].includes(metric) || !req.query.from || !req.query.to) return fail(res, { error: "invalid_range" });
-    const range = Router.resolveInterval({ from: req.query.from, to: req.query.to, maxDays: 366 });
+    const range = Router.resolveInterval({ from: req.query.from, to: req.query.to, maxDays: require("../domain/assistantRouter").MAX_FILTER_DAYS });
     if (range.error) return fail(res, range);
     const requestedOffset = Number(req.query.offset ?? 0);
     if (!Number.isSafeInteger(requestedOffset) || requestedOffset < 0) return fail(res, { error: "invalid_offset" });

@@ -93,7 +93,7 @@ test("tapping a pin lists its units under the same filters; other agencies see n
   expect((await rival.agent.get(`/app/map/place/${place}`)).text).not.toMatch(/MV-1/);
 });
 
-test("the Map page loads the map file's address and allows it in the page policy; without it the page says it is not set up", async () => {
+test("the Map page loads the map file's address and allows it in the page policy; without it the page says it is not turned on", async () => {
   const b = await signIn(h, "broker");
   const page = await b.agent.get("/app/map?lang=en");
   expect(page.status).toBe(200);
@@ -104,7 +104,7 @@ test("the Map page loads the map file's address and allows it in the page policy
   delete process.env.MAP_TILES_URL;
   resetConfig();
   const off = await b.agent.get("/app/map?lang=en");
-  expect(off.text).toMatch(/not set up/);
+  expect(off.text).toMatch(/not turned on/);
   expect(off.headers["content-security-policy"]).not.toMatch(/r2\.dev/);
 });
 

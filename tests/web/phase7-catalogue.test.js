@@ -223,7 +223,7 @@ describe("catalogue text and spend", () => {
     const { body: { token } } = await api.post("/api/v1/auth/code/verify").send({ phone: broker.phone, code });
     const get = (q) => api.get("/api/v1/insights/winloss").query(q).set("Authorization", "Bearer " + token);
     expect((await get({ from: "2026-13-40", to: "2026-12-01" })).status).toBe(422);
-    expect((await get({ from: "2024-01-01", to: "2026-12-01" })).status).toBe(422);
+    expect((await get({ from: "2020-01-01", to: "2026-12-01" })).status).toBe(422);
     expect((await get({ from: "2026-11-01", to: "2026-11-30" })).status).toBe(200);
   });
 });

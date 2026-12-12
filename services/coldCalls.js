@@ -149,9 +149,14 @@ async function planSheet(
 
   const seen = new Map();
   const items = [];
-  const counts = { ready: 0, existing_lead: 0, existing_lead_flagged: 0, existing_owners: 0, cross_sheet_dupes: 0, cross_sheet_skipped: 0, erased_before: 0, do_not_contact: 0, repeated: 0, invalid: 0, with_unit_details: 0 };
+  const counts = { ready: 0, existing_lead: 0, existing_lead_flagged: 0, existing_owners: 0, cross_sheet_dupes: 0, cross_sheet_skipped: 0, erased_before: 0, do_not_contact: 0, repeated: 0, invalid: 0, no_phone: 0, with_unit_details: 0 };
 
   for (const p of parsed) {
+    // A row with no phone cell at all is skipped (counted), not an error: only a phone that is there and unreadable is invalid.
+    if (p.errors.length === 1 && p.errors[0] === "phone_required") {
+      counts.no_phone++;
+      continue;
+    }
     if (p.errors.length) {
       counts.invalid++;
       items.push({ row: p.row, kind: "invalid", name: p.name, phones: p.phones, reasons: p.errors });

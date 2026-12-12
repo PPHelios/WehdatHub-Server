@@ -67,7 +67,7 @@ function register(api, { pool }) {
     const file = req.files?.file?.[0];
     let table;
     try {
-      table = await Sheets.readTable(file?.buffer, { matcher: ColdCallImport.columnFor, minColumns: 1, noHeader: "No phone column" });
+      table = await Sheets.readTable(file?.buffer, { matcher: ColdCallImport.columnFor, minColumns: 1, noHeader: "No phone column", align: Sheets.contentAligner({ owner_phone: "phone", owner_name: "name" }, ["property_type", "area_value", "price_value", "bedrooms"]) });
       if (!table.mapped.includes("phone") && !table.mapped.includes("phone2")) throw new Error("No phone column");
     } catch (err) {
       const error = ColdCalls.importErrorCode(err);
@@ -99,7 +99,7 @@ function register(api, { pool }) {
   api.get("/cold-calls/outputs", async (req, res) => {
     const { scope, kind, from, to } = req.query;
     if (!["lead_created", "unit_created"].includes(kind) || !from || !to) return res.status(422).json({ error: "invalid_range" });
-    const range = require("../domain/assistantRouter").resolveInterval({ from, to, maxDays: 366 });
+    const range = require("../domain/assistantRouter").resolveInterval({ from, to, maxDays: require("../domain/assistantRouter").MAX_FILTER_DAYS });
     if (range.error) return res.status(422).json({ error: range.error });
     const offset = Math.max(0, Math.min(10000, parseInt(req.query.offset, 10) || 0));
     const data = await require("../services/homePerformance").coldOutputs(pool, req.session.broker, scope,

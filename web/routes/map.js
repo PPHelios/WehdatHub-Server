@@ -29,7 +29,7 @@ const words = (lang) => ({
   any: L(lang, "الكل", "Any"),
   more: L(lang, "فيه وحدات أكتر في المكان ده، افتح البحث.", "More units here: open Search."),
   nothing: L(lang, "مفيش نتايج", "No matches"),
-  mapOff: L(lang, "الخريطة لسه مش متظبطة.", "The map is not set up yet."),
+  mapOff: L(lang, "الخريطة مش متفعّلة لسه. كلّم مدير الحساب أو الدعم عشان تتفعّل، وفي الوقت ده دوّر على الوحدات من صفحة الوحدات.", "The map is not turned on yet. Ask your account manager or support to turn it on; meanwhile find units from the Units page."),
   loadFail: L(lang, "الخريطة معملتش تحميل. جرّب تاني.", "The map did not load. Try again."),
   egp: L(lang, "ج.م", "EGP"),
   k: L(lang, "ألف", "K"),

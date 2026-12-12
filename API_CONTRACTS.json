@@ -93,6 +93,8 @@
       "MODES": "Array",
       "DAY_MS": "Number",
       "MAX_RANGE_DAYS": "Number",
+      "MAX_FILTER_DAYS": "Number",
+      "thisYear": ["now"],
       "normalize": ["raw"],
       "addCairoDaysYmd": ["ymd", "deltaDays"],
       "cairoMidnight": ["ymd"],
@@ -1551,6 +1553,7 @@
       "MAX_TABS": "Number"
     },
     "lib/sheets.js": {
+      "contentAligner": ["rename", "keep"],
       "MAX_BYTES": "Number",
       "MAX_ROWS": "Number",
       "readInventorySheet": ["buffer"],
@@ -1615,6 +1618,9 @@
       "VIEW_OPEN": "Object",
       "VIEW_API_OPEN": "Object",
       "viewPostAllowed": ["method", "path"],
+      "setActing": ["sid", "id"],
+      "isActing": ["sid"],
+      "applyActing": ["pool", "session", "sid", "env"],
       "canSwitch": ["broker", "env"],
       "canView": ["broker", "env"],
       "asViewer": ["broker", "env"],

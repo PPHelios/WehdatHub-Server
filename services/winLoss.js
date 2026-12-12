@@ -3,7 +3,7 @@
 // lost reasons grouped (domain/winLoss.js), and win rate and top loss reason per broker and per source.
 "use strict";
 
-const { resolveInterval } = require("../domain/assistantRouter");
+const { resolveInterval, MAX_FILTER_DAYS } = require("../domain/assistantRouter");
 const W = require("../domain/winLoss");
 const { isManager } = require("../lib/authz");
 const Vis = require("../lib/visibility");
@@ -14,7 +14,7 @@ const NONE = "__none__";
 async function report(db, manager, { days, from = null, to = null, strictDates = false, since: sinceOpt = null, until: untilOpt = null, now = new Date() } = {}) {
   if (!isManager(manager)) return null;
   const d = PERIODS.includes(Number(days)) ? Number(days) : 90;
-  const interval = (from || to) ? resolveInterval({ from, to, days: Number(days) || 30, now, maxDays: 366 }) : null;
+  const interval = (from || to) ? resolveInterval({ from, to, days: Number(days) || 30, now, maxDays: MAX_FILTER_DAYS }) : null;
   if (strictDates && interval?.error) return { days: d, error: interval.error };
   sinceOpt ||= interval?.since;
   untilOpt ||= interval?.until;

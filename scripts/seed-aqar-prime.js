@@ -270,4 +270,4 @@ if (require.main === module) main().catch((err) => {
   process.exit(1);
 });
 
-module.exports = { seedAqarPrime, seedCampaigns, seedCrm, draftOf, cairoAt };
+module.exports = { seedAqarPrime, seedCampaigns, seedCrm, draftOf, cairoAt, CAMPAIGNS, uploadImages, pickRandom, NOTIFY_OFF };

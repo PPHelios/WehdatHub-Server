@@ -226,7 +226,7 @@ ${rows.length
     const { broker } = req.session;
     const metric = req.query.metric;
     if (!isAgencyOwner(broker)) return res.sendStatus(403);
-    const range = require("../../domain/assistantRouter").resolveInterval({ from: req.query.from, to: req.query.to, maxDays: 366 });
+    const range = require("../../domain/assistantRouter").resolveInterval({ from: req.query.from, to: req.query.to, maxDays: require("../../domain/assistantRouter").MAX_FILTER_DAYS });
     if (!["received", "paid"].includes(metric) || range.error) return res.sendStatus(422);
     const offset = Math.min(10000, Math.max(0, parseInt(req.query.offset, 10) || 0));
     const out = await require("../../services/homePerformance").cashActivity(pool, broker, { from: range.from.toISOString(), to: range.to.toISOString() }, { metric, offset });

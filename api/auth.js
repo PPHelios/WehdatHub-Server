@@ -156,7 +156,8 @@ function register(api, { pool }) {
     if (!req.session) return res.status(401).json({ error: "unauthorized" });
     const TestRole = require("../lib/testRole");
     const b = req.session.broker;
-    const testSwitch = TestRole.canSwitch(b) ? { roles: TestRole.ROLES, role: b.home_role || b.role, canView: TestRole.canView(b), viewing: TestRole.isViewing(req.token) } : null;
+    const real = b.test_real || b;
+    const testSwitch = TestRole.canSwitch(b) ? { roles: TestRole.ROLES, role: real.home_role || real.role, people: (real.test_people || []).filter((p) => p.id !== real.id), actingAs: b.test_real ? b.id : null, canView: TestRole.canView(b), viewing: TestRole.isViewing(req.token) } : null;
     const rights = await require("../services/unitRights").rights(pool, b);
     const workspace = b.workspace || (b.agency_id ? await require("../lib/workspace").stateOf(pool, b.agency_id, { role: b.role }).catch(() => null) : null);
     const inviteRoles = workspace ? require("../domain/segments").inviteRolesFor(workspace, require("../services/team").ADD_ROLES) : [];
@@ -168,7 +169,7 @@ function register(api, { pool }) {
   api.post("/test-role", async (req, res) => {
     if (!req.session) return res.status(401).json({ error: "unauthorized" });
     const TestRole = require("../lib/testRole");
-    const broker = req.session.broker;
+    const broker = req.session.broker.test_real || req.session.broker;
     if (!TestRole.canSwitch(broker)) return res.status(403).json({ error: "forbidden" });
     const role = String(req.body?.role || "");
     if (!TestRole.ROLES.includes(role)) return res.status(422).json({ error: "unknown_role" });
@@ -176,7 +177,18 @@ function register(api, { pool }) {
     const from = broker.home_role || broker.role;
     await pool.query("UPDATE brokers SET role = $2 WHERE id = $1 AND agency_id = $3", [broker.id, role, home]);
     logOperation(pool, { agency_id: home, broker_id: broker.id, operation_type: "test_role_switch", metadata: { from, to: role } });
+    TestRole.setActing(req.token, null);
     return res.json({ ok: true, role });
+  });
+
+  api.post("/test-act", async (req, res) => {
+    if (!req.session) return res.status(401).json({ error: "unauthorized" });
+    const TestRole = require("../lib/testRole");
+    const broker = req.session.broker.test_real || req.session.broker;
+    if (!TestRole.canSwitch(broker)) return res.status(403).json({ error: "forbidden" });
+    const user = String(req.body?.user || "");
+    TestRole.setActing(req.token, user === "me" ? null : user);
+    return res.json({ ok: true });
   });
 
   api.post("/test-view", async (req, res) => {

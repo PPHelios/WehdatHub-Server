@@ -381,7 +381,7 @@ ${numbers.length ? html`<ul class="stack">${numbers.map((n) => html`<li class="c
   <span>${phoneLtr(Phone.displayPhone(n.phone_e164))} <span class="muted small">· ${n.created_by_name || "—"} · ${when(n.created_at)}</span></span>
   <form method="post" action="/app/cold-calls/do-not-contact/remove"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="phone" value="${n.phone_e164}">
     <button type="submit" class="secondary small" data-confirm="${L(lang, "الرقم ده هيرجع للاتصال في كل الشيتات. متأكد؟", "This number goes back to calling on every sheet. Are you sure?")}">🔓 ${L(lang, "شيل المنع", "Lift block")}</button></form>
-</li>`)}</ul>` : html`<p class="muted">${L(lang, "مفيش أرقام ممنوعة.", "No blocked numbers.")}</p>`}
+</li>`)}</ul>` : html`<p class="muted">${L(lang, "مفيش أرقام ممنوعة. أي رقم تعلّمه «ممنوع الاتصال» وإنت بتكلّم، أو حد يطلب ما نتصلش بيه، بيتضاف هنا وبيتخطّاه الاستيراد بعد كده.", "No blocked numbers. A number you mark \"do not contact\" during calls, or that asks not to be called, is added here and later imports skip it.")}</p>`}
 ${more ? html`<p><a class="btn small secondary" href="/app/cold-calls/do-not-contact?offset=${offset + 100}${q ? `&q=${encodeURIComponent(q)}` : ""}">${L(lang, "اللي بعده", "More")}</a></p>` : ""}`;
 }
 

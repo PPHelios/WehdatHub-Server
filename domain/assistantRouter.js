@@ -10,6 +10,8 @@ const Franco = require("./franco");
 const MODES = Object.freeze(["auto", "resale", "primary", "reports"]);
 const DAY_MS = 24 * 3600 * 1000;
 const MAX_RANGE_DAYS = 730;
+// The longest date range a report filter takes (from/to on dashboards, win and loss, deals, cold calls): five years.
+const MAX_FILTER_DAYS = 1830;
 
 const MONTHS = new Map([
   ["jan", 1], ["january", 1], ["يناير", 1],
@@ -205,6 +207,12 @@ function extractTimeWindow(raw, now = new Date()) {
  * Validates explicit API [from, to) bounds or resolves fallback N Cairo calendar days.
  * Explicit `from` / `to` always take precedence over legacy `days` / `period`. Date-only `to` is inclusive.
  */
+/** "This year": from 1 January to today, both Cairo days (YYYY-MM-DD), for the filter chips. */
+function thisYear(now = new Date()) {
+  const to = Stages.cairoDay(now);
+  return { from: `${to.slice(0, 4)}-01-01`, to };
+}
+
 function resolveInterval({ from = null, to = null, days = 30, now = new Date(), maxDays = MAX_RANGE_DAYS } = {}) {
   const todayYmd = Stages.cairoDay(now);
   if (from || to) {
@@ -868,4 +876,4 @@ function findMatchingBrokers(brokers, rawQuery) {
   return sub.length ? sub : matching((bt, qt) => bt.startsWith(qt));
 }
 
-module.exports = { MODES, DAY_MS, MAX_RANGE_DAYS, normalize, addCairoDaysYmd, cairoMidnight, extractTimeWindow, resolveInterval, extractSourceFilter, findMatchingBrokers, classifyAssistantQuery, splitForcePrefix };
+module.exports = { MODES, DAY_MS, MAX_RANGE_DAYS, MAX_FILTER_DAYS, thisYear, normalize, addCairoDaysYmd, cairoMidnight, extractTimeWindow, resolveInterval, extractSourceFilter, findMatchingBrokers, classifyAssistantQuery, splitForcePrefix };

@@ -13,7 +13,7 @@ const Targets = require("../../services/targets");
 const Reading = require("../../domain/priceReading");
 const AiUserLimits = require("../../services/aiUserLimits");
 const ChatImportReport = require("../../services/chatImportReport");
-const { resolveInterval } = require("../../domain/assistantRouter");
+const { resolveInterval, MAX_FILTER_DAYS, thisYear } = require("../../domain/assistantRouter");
 const Dash = require("../../services/dashboards");
 const OwnerNeeds = require("../../services/ownerNeeds");
 const OwnerNeedsView = require("../views/ownerNeeds");
@@ -118,7 +118,7 @@ function agencyPage(d, lang, { team = "", ai = "", settings = "", open = 0, unit
 <header class="agency-dashboard-head">
 <h1>${dashboardTitle(d, lang)}</h1>
 <form method="get" action="/app/dashboard" class="stack" data-dash-filters>
-  ${UI.seg(L(lang, "الفترة", "Period"), Dash.PERIODS.map((p) => [`/app/dashboard?days=${p}${q}`, L(lang, `${p} يوم`, p === 1 ? "1 day" : `${p} days`)]), from || to ? "" : `/app/dashboard?days=${d.days}${q}`)}
+  ${UI.seg(L(lang, "الفترة", "Period"), [...Dash.PERIODS.map((p) => [`/app/dashboard?days=${p}${q}`, L(lang, `${p} يوم`, p === 1 ? "1 day" : `${p} days`)]), [`/app/dashboard?from=${thisYear().from}&to=${thisYear().to}${q}`, L(lang, "السنة دي", "This year")]], from === thisYear().from && to === thisYear().to ? `/app/dashboard?from=${from}&to=${to}${q}` : from || to ? "" : `/app/dashboard?days=${d.days}${q}`)}
   <input type="hidden" name="days" value="${d.days}">
   <div class="ui-filter">
     <label class="ui-field"><span>${L(lang, "من تاريخ", "From date")}</span><input type="date" name="from" value="${from}"></label>
@@ -785,10 +785,10 @@ function register(web, { pool, page }) {
     const lang = langOf(req);
     const from = String(req.query.from || "");
     const to = String(req.query.to || "");
-    const range = (from || to) ? resolveInterval({ from, to, maxDays: 366 }) : null;
+    const range = (from || to) ? resolveInterval({ from, to, maxDays: MAX_FILTER_DAYS }) : null;
     if (range?.error && Dash.isManager(req.session.broker)) {
       const title = L(lang, "فترة التقرير", "Report period");
-      return page(req, res, { title, nav: "dashboard", body: html`<h1>${title}</h1><p class="card notice bad" role="alert">${L(lang, "اختار فترة صحيحة ٣٦٦ يوم أو أقل.", "Choose a valid date range of 366 days or less.")}</p><a href="/app/dashboard">${L(lang, "ارجع للوحة", "Back to dashboard")}</a>` }, 422);
+      return page(req, res, { title, nav: "dashboard", body: html`<h1>${title}</h1><p class="card notice bad" role="alert">${L(lang, "اختار فترة صحيحة ٥ سنين أو أقل.", "Choose a valid date range of 5 years or less.")}</p><a href="/app/dashboard">${L(lang, "ارجع للوحة", "Back to dashboard")}</a>` }, 422);
     }
     const d = await Dash.agencyDashboard(pool, req.session.broker, { days: req.query.days, from, to, brokerId: String(req.query.broker || "") || null, teamLeadId: String(req.query.team || "") || null });
     if (!d) return res.status(403).type("text/plain").send(L(lang, "للمديرين بس", "Managers only"));

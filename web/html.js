@@ -330,13 +330,16 @@ function testRoleForm(broker, lang) {
   const en = lang === "en";
   const TestRole = require("../lib/testRole");
   const names = { owner: en ? "Owner" : "مالك", manager: en ? "Manager" : "مدير", team_lead: en ? "Team lead" : "قائد فريق", broker: en ? "Broker" : "بروكر", data_entry: en ? "Data entry" : "مدخل بيانات" };
-  return html`<form method="post" action="/app/test-role" class="test-role" data-test-role><label><span class="sr-only">${en ? "Test role" : "دور التجربة"}</span><select name="role" data-autosubmit>${TestRole.ROLES.map((r) => html`<option value="${r}"${r === (broker.home_role || broker.role) ? raw(" selected") : ""}>${names[r]}</option>`)}</select></label><noscript><button type="submit">✓</button></noscript></form>`;
+  return html`<form method="post" action="/app/test-role" class="test-role" data-test-role><label><span class="sr-only">${en ? "Test role" : "دور التجربة"}</span><select name="role" data-autosubmit>${TestRole.ROLES.map((r) => html`<option value="${r}"${r === ((broker.test_real || broker).home_role || (broker.test_real || broker).role) ? raw(" selected") : ""}>${names[r]}</option>`)}</select></label><noscript><button type="submit">✓</button></noscript></form>`;
 }
 
-function viewAgencyForm(broker, lang) {
+/** The user picker (replaces the agency picker): the people of the test agency with the chosen role; picking one acts as them. */
+function testActForm(broker, lang) {
   const en = lang === "en";
-  const on = Boolean(broker.view_of);
-  return html`<form method="post" action="/app/test-view" class="test-role" data-test-role><label><span class="sr-only">${en ? "Agency" : "الشركة"}</span><select name="view" data-autosubmit><option value="home"${on ? "" : raw(" selected")}>${en ? "Test agency" : "شركة التجربة"}</option><option value="other"${on ? raw(" selected") : ""}>${en ? "NCH (read only)" : "NCH (للقراءة فقط)"}</option></select></label><noscript><button type="submit">✓</button></noscript></form>`;
+  const real = broker.test_real || broker;
+  const acting = broker.test_real ? broker.id : "me";
+  const people = (real.test_people || []).filter((p) => p.id !== real.id);
+  return html`<form method="post" action="/app/test-act" class="test-role" data-test-role><label><span class="sr-only">${en ? "Act as" : "اشتغل كـ"}</span><select name="user" data-autosubmit><option value="me"${acting === "me" ? raw(" selected") : ""}>${en ? "Me" : "أنا"} · ${real.name}</option>${people.map((p) => html`<option value="${p.id}"${acting === p.id ? raw(" selected") : ""}>${p.name}</option>`)}</select></label><noscript><button type="submit">✓</button></noscript></form>`;
 }
 
 /** The brand name and mark that link home (translate="no": the product name is never machine-translated). */
@@ -359,8 +362,8 @@ function topBar({ broker, nav, lang, unread = 0, tab = null }) {
   const TestRole = require("../lib/testRole");
   return html`<header class="top">
   ${brandLink(broker ? "/app/" : "/", lang, { label: true })}
-  ${broker && TestRole.canSwitch(broker) && (TestRole.canView(broker) || broker.view_of) ? viewAgencyForm(broker, lang) : ""}
   ${broker && TestRole.canSwitch(broker) ? testRoleForm(broker, lang) : ""}
+  ${broker && TestRole.canSwitch(broker) ? testActForm(broker, lang) : ""}
   ${themeToggle(lang)}
   ${broker
     ? html`<a class="iconbtn bell" id="inbox-bell" href="/app/notifications" aria-label="${en ? "Notifications" : "التنبيهات"}${unread ? ` (${unread > 99 ? "99+" : unread})` : ""}"${nav === "notifications" ? raw(' aria-current="page"') : ""}>${icon("bell")}${unread ? html`<span class="badge" data-unread="${unread}">${unread > 99 ? "99+" : unread}</span>` : ""}</a>

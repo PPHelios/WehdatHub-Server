@@ -129,6 +129,10 @@ function mountWeb(app, { pool, config }) {
   priv.use(Session.verifyCsrf);
   // A repeated one-time request ID (double tap, retry, re-sent form) is answered without running the action again.
   priv.use(RequestIds.middleware);
+  // The test number acting as another person of the test agency (the user picker in the top bar).
+  priv.use(async (req, _res, next) => {
+    try { await TestRole.applyActing(pool, req.session, req.sid); next(); } catch (e) { next(e); }
+  });
   // The test number viewing another agency: its data only, read-only; switching back and signing out stay open.
   priv.use((req, res, next) => {
     if (!(TestRole.canView(req.session.broker) && TestRole.isViewing(req.sid))) return next();
@@ -160,7 +164,7 @@ function mountWeb(app, { pool, config }) {
   });
   // Data entry: only units (add, edit, look up), search, settings and notifications. Everything else is closed to them.
   // places: the add-unit box's place list (read-only suggestions), without which no compound can be picked.
-  const DATA_ENTRY_PATHS = /^\/(units|places|search|settings|passkeys?|notifications|guide|more|owners|insights|import|cold-calls|logout|csrf|push|test-role|test-view)(\/|$)/;
+  const DATA_ENTRY_PATHS = /^\/(units|places|search|settings|passkeys?|notifications|guide|more|owners|insights|import|cold-calls|logout|csrf|push|test-role|test-view|test-act)(\/|$)/;
   priv.use((req, res, next) => {
     if (!Authz.isDataEntry(req.session.broker)) return next();
     if (req.path === "/" && req.method === "GET") return res.redirect(303, "/app/units");

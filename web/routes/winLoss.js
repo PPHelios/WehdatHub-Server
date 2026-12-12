@@ -6,6 +6,7 @@
 const WinLoss = require("../../services/winLoss");
 const W = require("../../domain/winLoss");
 const Stages = require("../../domain/leadStages");
+const { thisYear } = require("../../domain/assistantRouter");
 const { html, isBlankFigure } = require("../html");
 const UI = require("../views/ui");
 
@@ -21,13 +22,13 @@ function table(rows, head, name, lang) {
 
 function winLossPage(r, lang, { from, to }) {
   return html`<h1>📉 ${L(lang, "المكسب والخسارة", "Win and loss")}</h1>
-${UI.periods(L(lang, "الفترة", "Period"), WinLoss.PERIODS.map((p) => [`/app/winloss?days=${p}`, L(lang, `${p} يوم`, `${p} days`), p === r.days && !from && !to]))}
+${UI.periods(L(lang, "الفترة", "Period"), [...WinLoss.PERIODS.map((p) => [`/app/winloss?days=${p}`, L(lang, `${p} يوم`, `${p} days`), p === r.days && !from && !to]), [`/app/winloss?from=${thisYear().from}&to=${thisYear().to}`, L(lang, "السنة دي", "This year"), from === thisYear().from && to === thisYear().to]])}
 ${UI.filterBar({ action: "/app/winloss", submit: L(lang, "اعرض الفترة", "Apply date range"), fields: [
   UI.field(L(lang, "من تاريخ", "From date"), html`<input type="date" name="from" value="${from}" required>`),
   UI.field(L(lang, "لحد تاريخ", "To date"), html`<input type="date" name="to" value="${to}" required>`)
 ] })}
 ${r.error ? html`<p class="card notice bad" role="alert">${r.error === "range_too_large"
-    ? L(lang, "اختار فترة ٣٦٦ يوم أو أقل.", "Choose a date range of 366 days or less.")
+    ? L(lang, "اختار فترة ٥ سنين أو أقل.", "Choose a date range of 5 years or less.")
     : L(lang, "اختار تاريخ بداية ونهاية بالترتيب.", "Choose a valid start and end date in order.")}</p>` : html`<div class="grid">
   ${isBlankFigure(r.won) ? "" : html`<div class="card tile" data-kpi="won"><div class="muted">${L(lang, "اتقفلت", "Won")}</div><strong>${r.won}</strong></div>`}
   ${isBlankFigure(r.lost) ? "" : html`<div class="card tile" data-kpi="lost"><div class="muted">${L(lang, "ما تمّتش", "Lost")}</div><strong>${r.lost}</strong></div>`}
@@ -36,7 +37,7 @@ ${r.error ? html`<p class="card notice bad" role="alert">${r.error === "range_to
 <section class="card" id="reasons"><h2>${L(lang, "ليه الليدز ضاعوا", "Why leads were lost")}</h2>
   ${r.reasons.length
     ? html`<table><tbody>${r.reasons.map((x) => html`<tr data-reason="${x.key}"><td>${W.label(x.key, lang)}</td><td>${x.n}</td><td><progress max="100" value="${x.pct}"></progress> ${x.pct}%</td><td class="muted">${x.examples.join(" · ")}</td></tr>`)}</tbody></table>`
-    : html`<p class="muted">${L(lang, "مفيش ليدز ضاعوا في الفترة دي.", "No lost leads in this period.")}</p>`}
+    : html`<p class="muted">${L(lang, "مفيش ليدز ضاعوا في الفترة دي. لما تعلّم ليد «ما تمّتش» وتكتب السبب بيظهر هنا.", "No lost leads in this period. When you mark a lead lost and give the reason, it shows here.")} <a href="/app/leads">${L(lang, "الليدز", "Leads")}</a></p>`}
   <p class="muted">${L(lang, "الأسباب بتتجمع من اختيار البوت ومن الكلام المكتوب (مثلاً «غالي» = السعر).", "Reasons are grouped from the bot's choices and from typed words (e.g. \"too expensive\" = Price).")}</p>
 </section>
 <section class="card" id="by-broker"><h2>${L(lang, "لكل بروكر", "Per broker")}</h2>

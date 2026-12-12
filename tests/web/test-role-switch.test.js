@@ -39,3 +39,27 @@ test("another broker cannot use the switch, and the switch is not shown to them"
   const res = await agent.post("/app/test-role").type("form").send({ role: "owner", _csrf: csrf });
   expect(res.status).toBe(403);
 });
+
+test("the test number acts as another person of the test agency, writes as them, and can go back to itself", async () => {
+  const { agent, csrf } = await signIn(h, h.BROKERS.broker);
+  const colleague = h.BROKERS.colleague;
+  const page = await agent.get("/app/units");
+  expect(page.text).toContain('action="/app/test-act"');
+  expect(page.text).not.toContain("NCH");
+  // The list holds people with the chosen role (the test number's own role here: broker).
+  expect(page.text).toContain(`value="${colleague.id}"`);
+  expect((await agent.post("/app/test-act").type("form").send({ user: colleague.id, _csrf: csrf })).status).toBe(303);
+  const as = await agent.get("/app/units");
+  expect(as.text).toContain('action="/app/test-act"'); // the pickers stay
+  expect(as.text).toMatch(new RegExp(`<option value="${colleague.id}" selected`));
+  await agent.post("/app/test-act").type("form").send({ user: "me", _csrf: csrf });
+  expect((await agent.get("/app/units")).text).toMatch(/<option value="me" selected/);
+});
+
+test("a person of another agency cannot be picked", async () => {
+  const { agent, csrf } = await signIn(h, h.BROKERS.broker);
+  const stranger = (await h.query("SELECT id FROM brokers WHERE agency_id <> $1 LIMIT 1", [h.BROKERS.broker.agency_id]))[0];
+  if (!stranger) return;
+  await agent.post("/app/test-act").type("form").send({ user: stranger.id, _csrf: csrf });
+  expect((await agent.get("/app/units")).text).toMatch(/<option value="me" selected/);
+});

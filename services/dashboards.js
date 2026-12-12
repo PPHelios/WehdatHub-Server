@@ -13,7 +13,7 @@ const DealCounted = require("../lib/dealCounted");
 
 const PERIODS = [1, 7, 30, 90, 365];
 const DAY = 24 * 3600 * 1000;
-const { resolveInterval, addCairoDaysYmd } = require("../domain/assistantRouter");
+const { resolveInterval, addCairoDaysYmd, MAX_FILTER_DAYS } = require("../domain/assistantRouter");
 
 const isManager = (b) => MANAGER_ROLES.includes(String(b?.role || "").toLowerCase());
 
@@ -216,7 +216,7 @@ async function brokerActivity(pool, agencyId, { since, until = new Date() }) {
 /** The dashboard's period window ({ since, until }): a custom from/to (Cairo days), today for 1, else the last N days. The leads list reuses it so a dashboard tap shows the same leads. */
 function periodInterval({ days = 30, from = null, to = null, now = new Date() } = {}) {
   const period = periodOf(days);
-  if (from || to) return resolveInterval({ from, to, days: period, now, maxDays: 366 });
+  if (from || to) return resolveInterval({ from, to, days: period, now, maxDays: MAX_FILTER_DAYS });
   return period === 1 ? { since: new Date(Stages.cairoDayAt(now, 0, 0)), until: now } : { since: new Date(now.getTime() - period * DAY), until: now };
 }
 

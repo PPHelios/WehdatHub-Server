@@ -76,7 +76,7 @@ function register(web, { pool, page, assets = null }) {
     const file = (req.files?.file || [])[0];
     let table;
     try {
-      table = await Sheets.readTable(file?.buffer, { matcher: ColdCallImport.columnFor, minColumns: 1, noHeader: "No phone column" });
+      table = await Sheets.readTable(file?.buffer, { matcher: ColdCallImport.columnFor, minColumns: 1, noHeader: "No phone column", align: Sheets.contentAligner({ owner_phone: "phone", owner_name: "name" }, ["property_type", "area_value", "price_value", "bedrooms"]) });
       if (!table.mapped.includes("phone") && !table.mapped.includes("phone2")) throw Object.assign(new Error("No phone column"), { code: "NO_HEADER" });
     } catch (err) {
       return ccPage(req, res, L(lang, "رفع شيت", "Upload sheet"), V.importForm({ brokers, lang, csrf: req.session.csrf, error: ErrorText.of(ColdCalls.importErrorCode(err), lang), assets }), 422);

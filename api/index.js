@@ -60,6 +60,7 @@ function loadBearer(pool) {
     try {
       req.token = bearerOf(req);
       req.session = req.token ? await WebAuth.getSession(pool, req.token) : null;
+      if (req.session) await require("../lib/testRole").applyActing(pool, req.session, req.token);
       // Same test switch as the website: while this session views NCH, it sees that agency read-only.
       const TestRole = require("../lib/testRole");
       if (req.session && TestRole.canView(req.session.broker) && TestRole.isViewing(req.token)) {

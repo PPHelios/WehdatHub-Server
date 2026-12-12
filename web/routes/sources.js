@@ -66,6 +66,7 @@ ${down.map((i) => html`<p class="card notice bad" role="alert" data-intake-banne
   <button type="submit" class="secondary">${L(lang, "اعرض", "Apply filters")}</button>
 </form>
 <section class="card stack">
+  ${r.totals.leads || r.totals.deals ? "" : html`<p class="muted" data-empty>${L(lang, "مفيش ليدز في الشهر ده لسه. كل ليد بتسجّله بيتحسب على مصدره (فيسبوك، مكالمة، قائمة...) وهتشوف الصفقات والعمولة لكل مصدر هنا.", "No leads this month yet. Each lead you add counts under its source (Facebook, call, list…), and you see deals and commission per source here.")} <a href="/app/leads/new">${L(lang, "ضيف أول ليد", "Add your first lead")}</a></p>`}
   <div class="scroll"><table>
     <thead><tr><th>${L(lang, "المصدر", "Source")}</th><th>${L(lang, "ليدز", "Leads")}</th><th>${L(lang, "صفقات", "Deals")}</th><th>${L(lang, "عمولة الشركة", "Agency commission")}</th></tr></thead>
     <tbody>${r.rows.map(
