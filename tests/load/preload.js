@@ -19,7 +19,9 @@ const sleep = (ms, signal) =>
       reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
     });
   });
-const aiDelay = () => 1000 + Math.floor(Math.random() * 2000);
+// Answer times like live Gemini: short text jobs (Flash-Lite) 0.4-1.2 s, voice notes and listings (Flash) 1-3 s.
+const QUICK = new Set(["search_parse", "lead_update", "lead_extraction"]);
+const aiDelay = (op) => (QUICK.has(op) ? 400 + Math.floor(Math.random() * 800) : 1000 + Math.floor(Math.random() * 2000));
 
 /* ---------------- Telegram and R2 ---------------- */
 let photo = null; // one realistic camera-size JPEG, made once
@@ -112,8 +114,8 @@ const isAudio = (contents) => JSON.stringify(contents || "").includes('"audio/')
 const fakeClient = {
   models: {
     generateContent: async ({ contents, config = {} }) => {
-      await sleep(aiDelay(), config.abortSignal);
       const op = isAudio(contents) && !opStore.getStore()?.op?.includes("extraction") ? "audio_transcription" : opStore.getStore()?.op;
+      await sleep(aiDelay(op), config.abortSignal);
       const make = ANSWERS[op];
       const out = make ? make() : config.responseMimeType === "application/json" ? {} : "تمام";
       const text = typeof out === "string" ? out : JSON.stringify(out);
