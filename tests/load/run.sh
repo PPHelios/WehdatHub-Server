@@ -9,7 +9,7 @@ set -uo pipefail
 MODE=${1:?mode}
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 OUT=${OUT:-$ROOT/load-out}
-mkdir -p "$OUT"
+mkdir -p "$OUT" && chmod 777 "$OUT"   # the app image runs as a non-root user that writes users.json here
 SLICE=loadtest.slice
 TG_SECRET=load-test-webhook-secret-123
 PG_URL=postgres://postgres:loadtest@pg:5432/wehdathub
