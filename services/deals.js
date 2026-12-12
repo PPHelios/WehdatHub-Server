@@ -388,7 +388,7 @@ async function listDeals(pool, actor, { status = null, limit = PAGE, offset = 0,
   params.push(limit + 1, offset);
   const { rows } = await pool.query(
     `SELECT d.id, d.ref, d.unit_code, d.market, d.area_key, d.area_label, d.deal_type, d.price, d.commission_total, d.external_share, d.status, d.closed_at, d.signed_at, d.collected_at, ${DealCounted.countedAt("d")} AS counted_at, d.client_name, d.finance_draft, d.version,
-            d.closing_broker_id, b.name AS closing_broker_name, l.ref AS lead_ref,
+            d.closing_broker_id, b.name AS closing_broker_name, b.avatar_path AS closing_broker_avatar_path, b.role AS closing_broker_role, l.ref AS lead_ref,
             EXISTS (SELECT 1 FROM leases z WHERE z.agency_id = d.agency_id AND z.listing_id = d.listing_id AND z.done_at IS NULL
               AND (z.start_date + make_interval(months => z.months))::date >= (now() AT TIME ZONE 'Africa/Cairo')::date) AS has_active_lease,
             (SELECT amount FROM deal_splits s WHERE s.deal_id = d.id AND s.broker_id = $2) AS my_share
@@ -570,7 +570,8 @@ async function resaleCommissions(pool, actor, { brokerId = null, teamLeadId = nu
   const totals = { deals: t.rows[0].deals, volume: Number(t.rows[0].volume), amount: Number(t.rows[0].amount), expected: Number(e.rows[0].amount) };
   const { rows } = await pool.query(
     `SELECT d.id, d.ref, d.unit_code, d.deal_type, d.price, d.status, d.closed_at, ${DealCounted.countedAt("d")} AS counted_at, d.client_name, d.closing_broker_id,
-            d.commission_total, d.external_share, b.name AS closing_broker_name, l.ref AS lead_ref, ${scopeAmountSql(2)} AS amount
+            d.commission_total, d.external_share, b.name AS closing_broker_name, b.avatar_path AS closing_broker_avatar_path, b.role AS closing_broker_role,
+            l.ref AS lead_ref, ${scopeAmountSql(2)} AS amount
        FROM deals d LEFT JOIN brokers b ON b.id = d.closing_broker_id AND b.agency_id = d.agency_id
        LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
       WHERE ${Vis.leads("l")} AND ${where.join(" AND ")}

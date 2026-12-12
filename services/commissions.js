@@ -144,7 +144,7 @@ async function syncAgency(db, agencyId) {
 /* ---------------------------------------------------------------------- */
 
 const LIST_SQL = `SELECT c.*, d.ref AS deal_ref, d.unit_code, d.price, d.client_name, d.closed_at, d.status AS deal_status, d.closing_broker_id,
-         p.name AS project_name, v.name AS developer_name, b.name AS closing_broker_name,
+         p.name AS project_name, v.name AS developer_name, b.name AS closing_broker_name, b.avatar_path AS closing_broker_avatar_path, b.role AS closing_broker_role,
          (SELECT amount FROM deal_splits s WHERE s.deal_id = d.id AND s.broker_id = $2) AS my_share
     FROM commissions c JOIN deals d ON d.id = c.deal_id
     LEFT JOIN projects p ON p.id = c.project_id LEFT JOIN developers v ON v.id = c.developer_id

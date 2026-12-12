@@ -35,7 +35,6 @@ const when = (d) => new Date(d).toISOString().slice(0, 10);
 function dealMoneySection({ lang, endpoint, hidden, data, writable, manager }) {
   const t = (ar, en) => L(lang, ar, en);
   const labels = { client: t("عميل", "Client"), buyer: t("مشتري", "Buyer"), seller: t("بائع", "Seller"), developer: t("مطور", "Developer"), other: t("جهة أخرى", "Other") };
-  const currencies = Intl.supportedValuesOf("currency");
   const form = (action, fields, button) => html`<form action="${endpoint}" method="post" class="row">${hidden}
     <input type="hidden" name="moneyAction" value="${action}">
     <input type="hidden" name="idem" value="${crypto.randomUUID()}">
@@ -106,8 +105,8 @@ function dealMoneySection({ lang, endpoint, hidden, data, writable, manager }) {
       form("link_developer", "", t("اربط عمولة المطور بالصرف", "Enable developer commission payouts")) : ""}
     ${writable && manager ? html`<details><summary>${t("أضف عمولة متفق عليها", "Add agreed commission")}</summary>
       ${form("add_balance", html`<label>${t("جهة الدفع", "Payer")} <select name="payer">${Object.entries(labels).map(([key, label]) => html`<option value="${key}">${label}</option>`)}</select></label>
-        <label>${t("العملة", "Currency")} <input name="currency" value="EGP" list="deal-money-currencies" required></label>
-        <datalist id="deal-money-currencies">${currencies.map((currency) => html`<option value="${currency}"></option>`)}</datalist>${amountField()}`, t("أضف العمولة", "Add commission"))}</details>` : ""}
+        <label>${t("العملة", "Currency")} <select name="currency">${["EGP", "USD", "EUR"].map((currency) => html`<option value="${currency}">${currency}</option>`)}</select></label>
+        ${amountField()}`, t("أضف العمولة", "Add commission"))}</details>` : ""}
   </section>`;
 }
 

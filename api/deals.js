@@ -2,6 +2,7 @@
 "use strict";
 
 const Leases = require("../services/leases");
+const { hidesAvatar } = require("../domain/avatars");
 const { inputFromForm, correctionFrom } = require("../lib/dealForm");
 const { parseCommission } = require("../lib/deals");
 const Deals = require("../services/deals");
@@ -30,6 +31,11 @@ function dealForViewer(deal, broker) {
   const safe = { ...deal, commission_pending };
   for (const key of ["commission_total", "commission_mode", "commission_pct", "external_share", "external_name"]) delete safe[key];
   return safe;
+}
+
+/** The closer's photo as a link; the stored path and role stay on the server. */
+function withCloserAvatar({ closing_broker_avatar_path: path, closing_broker_role: role, ...row }) {
+  return { ...row, closingBrokerAvatarUrl: path && !hidesAvatar(role) ? require("../lib/supabase").photoUrl(path) : null };
 }
 
 function register(api, { pool }) {
@@ -109,13 +115,13 @@ function register(api, { pool }) {
     ]);
     // `allowed`: the statuses this person may choose for each deal now (forward, or cancel before paid; managers may reopen with a confirmation).
     if (closingScope === "team") return res.json({
-      items: list.rows.map(({ id, ref, unit_code, status, market, deal_type, closed_at, closing_broker_name }) =>
-        ({ id, ref, unit_code, status, market, deal_type, closed_at, closing_broker_name, allowed: [] })),
+      items: list.rows.map(withCloserAvatar).map(({ id, ref, unit_code, status, market, deal_type, closed_at, closing_broker_name, closingBrokerAvatarUrl }) =>
+        ({ id, ref, unit_code, status, market, deal_type, closed_at, closing_broker_name, closingBrokerAvatarUrl, allowed: [] })),
       more: list.more, totals: [], statuses: Deals.STATUSES
     });
     const figures = await Deals.pageCommissionFigures(pool, b, list.rows, filterOpts.shareOnly);
     return res.json({ items: list.rows.map((r) => ({
-      ...dealForViewer(r, b), commissionFigure: figures.get(r.id), allowed: Deals.allowedStatuses(b, r.status)
+      ...withCloserAvatar(dealForViewer(r, b)), commissionFigure: figures.get(r.id), allowed: Deals.allowedStatuses(b, r.status)
     })), more: list.more, totals, summary: list.summary, ...(dealSummary ? { dealSummary: summaryForViewer(dealSummary, b) } : {}), ...(commissionFigure ? { commissionFigure } : {}), statuses: Deals.STATUSES });
   });
 
@@ -199,12 +205,12 @@ function register(api, { pool }) {
     const developerId = kind === "developers" && isId(req.query.developer) ? req.query.developer : null;
     const scope = { brokerId, teamLeadId, from: range.from, to: range.to, page: Math.max(0, parseInt(req.query.page, 10) || 0), size: PAGE };
     const out = kind === "resale" ? await Deals.resaleCommissions(pool, actor, scope) : await Commissions.pageCommissions(pool, actor, { status, developerId, overdue: req.query.overdue === "1", trackedOnly, ...scope });
-    res.json({ kind, period: range.period, items: out.rows, total: out.total, totals: out.totals, byDeveloper: out.byDeveloper || [], statuses: C.STATUSES });
+    res.json({ kind, period: range.period, items: out.rows.map(withCloserAvatar), total: out.total, totals: out.totals, byDeveloper: out.byDeveloper || [], statuses: C.STATUSES });
   });
 
   api.get("/commissions/:id", managers, async (req, res) => {
     const c = await Commissions.getCommission(pool, req.session.broker, req.params.id);
-    return c ? res.json({ commission: c }) : res.status(404).json({ error: "not_found" });
+    return c ? res.json({ commission: withCloserAvatar(c) }) : res.status(404).json({ error: "not_found" });
   });
 
   api.post("/commissions/:id", managers, async (req, res) => {

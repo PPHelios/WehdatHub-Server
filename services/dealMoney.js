@@ -8,6 +8,7 @@ const { monthOf } = require("./targets");
 const { toCairoLocal } = require("../domain/leadStages");
 
 const PAYERS = new Set(["client", "buyer", "seller", "developer", "other"]);
+const CURRENCIES = new Set(["EGP", "USD", "EUR"]); // what a new commission can be agreed in
 const COLLECTED = `COALESCE(sum(CASE WHEN e.confirmed_at IS NOT NULL THEN e.amount_minor
   ELSE (SELECT COALESCE(sum(h.amount_minor), 0) FROM deal_money_handovers h WHERE h.entry_id = e.id) END), 0)`;
 const DEVELOPER_COLLECTED = "CASE WHEN c.id IS NOT NULL THEN LEAST(b.agreed_minor::numeric, c.paid_amount::numeric * 100) END";
@@ -125,6 +126,7 @@ async function queueMoneyNotice(db, agencyId, ref, event, entryId, brokerId, now
 
 async function addBalance(pool, actor, dealId, { payer, currency, amount, idem, linkDeveloper = false } = {}) {
   if (!isManager(actor)) return { error: "forbidden" };
+  if (!linkDeveloper && !CURRENCIES.has(currency)) return { error: "invalid", field: "currency" };
   let minor = parseMinor(amount, currency);
   if (!isId(dealId) || !PAYERS.has(payer) || (!linkDeveloper && (minor === null || minor <= 0n)) ||
       (idem != null && !/^[\w-]{8,100}$/.test(idem))) return { error: "invalid" };
