@@ -8,8 +8,10 @@ const { html, layout } = require("../html");
 
 // DRAFT: the aggregated-statistics clauses (Terms 11, Privacy 12, added 19 Nov 2026) were drafted without a lawyer and need counsel's review (docs/analytics-plan.md).
 // DRAFT (12 Dec 2026): the app-store clause (Terms 12) and the providers list (Privacy 6) also need counsel's review.
-// TO CONFIRM before relying on these pages: the legal entity behind WehdatHub and its address (both pages say only
-// "WehdatHub"), Egyptian law as governing law (Terms 10), and the OCI region (Privacy 7 names no region on purpose).
+// 12 Dec 2026 (owner's facts): no company is formed yet, so both pages say WehdatHub is run by its founder as an individual
+// (Privacy 2, Terms 1 and 13); Egyptian law governs (Terms 10, Privacy 1); the server is in Europe (Privacy 7).
+// TO CONFIRM with a lawyer: the operator wording and a postal address (none is given), the cross-border transfer
+// wording for a European server under Egyptian Law 151/2020, and the deletion timings (Privacy 9).
 const CONTACT = require("../../config").getConfig().supportEmail;
 const T = (lang, pair) => pair[lang === "en" ? 1 : 0];
 
@@ -20,8 +22,8 @@ const TERMS = {
   sections: [
     {
       h: ["١. قبول الشروط", "1. Acceptance of Terms"],
-      ar: ["إنشاء حساب أو تسجيل الدخول أو استخدام «وحدات هَب» (WehdatHub)، سواء عبر تطبيق الهاتف (أندرويد أو iOS) أو لوحة التحكم على الويب أو تطبيق تيليجرام المصغّر أو البوتات المرتبطة (مجتمعةً «المنصة»)، يعني موافقتك على هذه الشروط. إذا كنت تسجل نيابةً عن شركة عقارية أو وساطة أو جهة اعتبارية («الشركة»)، فإنك تُقر بأن لديك الصلاحية القانونية لإلزامها بهذه الشروط."],
-      en: ["By creating an account, accessing, or using the WehdatHub mobile app (Android or iOS), web dashboard, Telegram mini app, or linked bots (together, the \"Platform\"), you agree to these Terms. If you register on behalf of a real estate agency, brokerage or other entity (the \"Agency\"), you confirm that you have the legal authority to bind the Agency to these Terms."]
+      ar: ["إنشاء حساب أو تسجيل الدخول أو استخدام «وحدات هَب» (WehdatHub)، سواء عبر تطبيق الهاتف (أندرويد أو iOS) أو لوحة التحكم على الويب أو تطبيق تيليجرام المصغّر أو البوتات المرتبطة (مجتمعةً «المنصة»)، يعني موافقتك على هذه الشروط. إذا كنت تسجل نيابةً عن شركة عقارية أو وساطة أو جهة اعتبارية («الشركة»)، فإنك تُقر بأن لديك الصلاحية القانونية لإلزامها بهذه الشروط.", "من يدير المنصة: يدير «وحدات هَب» حاليًا مؤسسها بصفته الشخصية من جمهورية مصر العربية، ولم تُؤسَّس شركة بعد. عند تأسيس شركة سنحدّث هذه الصفحة باسمها وعنوانها ونُخطر مديري الشركات."],
+      en: ["By creating an account, accessing, or using the WehdatHub mobile app (Android or iOS), web dashboard, Telegram mini app, or linked bots (together, the \"Platform\"), you agree to these Terms. If you register on behalf of a real estate agency, brokerage or other entity (the \"Agency\"), you confirm that you have the legal authority to bind the Agency to these Terms.", "Who runs the Platform: WehdatHub is currently run by its founder as an individual, from the Arab Republic of Egypt. No company has been formed yet. When one is, we will update this page with its name and address and notify agency administrators."]
     },
     {
       h: ["٢. طبيعة الخدمة وإخلاء المسؤولية", "2. Description of the Service and Disclaimer"],
@@ -80,8 +82,8 @@ const TERMS = {
     },
     {
       h: ["١٣. التواصل", "13. Contact"],
-      ar: ["للاستفسارات القانونية والتعاقدية وإشعارات الخدمة: " + CONTACT + "."],
-      en: ["For legal questions, contract clarifications and service notices: " + CONTACT + "."]
+      ar: ["للاستفسارات القانونية والتعاقدية وإشعارات الخدمة: " + CONTACT + ".", "الطرف المتعاقد معك هو مؤسس «وحدات هَب» بصفته الشخصية حتى تأسيس شركة (انظر البند ١)."],
+      en: ["For legal questions, contract clarifications and service notices: " + CONTACT + ".", "Your contract is with WehdatHub's founder as an individual until a company is formed (see section 1)."]
     }
   ]
 };
@@ -93,13 +95,13 @@ const PRIVACY = {
   sections: [
     {
       h: ["١. المقدمة ونطاق التطبيق", "1. Introduction and Scope"],
-      ar: ["«وحدات هَب» منصة سحابية لإدارة علاقات العملاء وإدارة مخزون الوحدات وأدوات الأتمتة للشركات والبروكرز العقاريين في مصر.", "توضح هذه السياسة كيف نجمع البيانات ونعالجها ونحميها عند استخدام تطبيق الهاتف (أندرويد وiOS) ولوحة التحكم على الويب وتطبيق تيليجرام المصغّر وبوتات تيليجرام وواتساب المرتبطة («المنصة»)."],
-      en: ["WehdatHub is a cloud CRM, unit inventory and automation platform for real estate agencies, brokers and consultants in Egypt.", "This Privacy Policy explains how we collect, process and protect information when you use the mobile app (Android and iOS), the web dashboard, the Telegram mini app and the linked Telegram and WhatsApp bots (together, the \"Platform\")."]
+      ar: ["«وحدات هَب» منصة سحابية لإدارة علاقات العملاء وإدارة مخزون الوحدات وأدوات الأتمتة للشركات والبروكرز العقاريين في مصر.", "توضح هذه السياسة كيف نجمع البيانات ونعالجها ونحميها عند استخدام تطبيق الهاتف (أندرويد وiOS) ولوحة التحكم على الويب وتطبيق تيليجرام المصغّر وبوتات تيليجرام وواتساب المرتبطة («المنصة»).", "تخضع هذه السياسة لقوانين جمهورية مصر العربية، ومنها قانون حماية البيانات الشخصية رقم ١٥١ لسنة ٢٠٢٠."],
+      en: ["WehdatHub is a cloud CRM, unit inventory and automation platform for real estate agencies, brokers and consultants in Egypt.", "This Privacy Policy explains how we collect, process and protect information when you use the mobile app (Android and iOS), the web dashboard, the Telegram mini app and the linked Telegram and WhatsApp bots (together, the \"Platform\").", "This policy is governed by the laws of the Arab Republic of Egypt, including the Personal Data Protection Law No. 151 of 2020."]
     },
     {
       h: ["٢. المتحكم والمعالج", "2. Controller and Processor"],
-      ar: ["«وحدات هَب» متحكم في بيانات الحسابات المسجلة للمستخدمين (البروكرز، المديرين، مسؤولي الشركات) لإدارة الاشتراكات والحماية وتقديم الدعم.", "عندما ترفع الشركة بيانات العملاء وأرقام المشترين المحتملين وتفاصيل الوحدات وأرقام الملاك («محتوى الشركة»)، تكون الشركة هي المتحكم في هذه البيانات، و«وحدات هَب» تعالجها وفق تعليماتها فقط. الشركة مسؤولة عن الحصول على الموافقات اللازمة من الملاك والعملاء."],
-      en: ["WehdatHub is the controller of the account data of its users (brokers, team leads, agency managers), used to manage subscriptions, keep the Platform secure and provide support.", "When an Agency uploads client records, prospective buyers' details, unit listings and owner contact details (\"Agency Content\"), the Agency is the controller of that data. WehdatHub processes it only on the Agency's instructions. The Agency is responsible for obtaining the consents required from owners and clients."]
+      ar: ["من يدير المنصة: يدير «وحدات هَب» حاليًا مؤسسها بصفته الشخصية من جمهورية مصر العربية، ولم تُؤسَّس شركة بعد. عند تأسيس شركة سنحدّث هذه الصفحة باسمها وعنوانها ونُخطر مديري الشركات.", "«وحدات هَب» متحكم في بيانات الحسابات المسجلة للمستخدمين (البروكرز، المديرين، مسؤولي الشركات) لإدارة الاشتراكات والحماية وتقديم الدعم.", "عندما ترفع الشركة بيانات العملاء وأرقام المشترين المحتملين وتفاصيل الوحدات وأرقام الملاك («محتوى الشركة»)، تكون الشركة هي المتحكم في هذه البيانات، و«وحدات هَب» تعالجها وفق تعليماتها فقط. الشركة مسؤولة عن الحصول على الموافقات اللازمة من الملاك والعملاء."],
+      en: ["Who runs the Platform: WehdatHub is currently run by its founder as an individual, from the Arab Republic of Egypt. No company has been formed yet. When one is, we will update this page with its name and address and notify agency administrators.", "WehdatHub is the controller of the account data of its users (brokers, team leads, agency managers), used to manage subscriptions, keep the Platform secure and provide support.", "When an Agency uploads client records, prospective buyers' details, unit listings and owner contact details (\"Agency Content\"), the Agency is the controller of that data. WehdatHub processes it only on the Agency's instructions. The Agency is responsible for obtaining the consents required from owners and clients."]
     },
     {
       h: ["٣. البيانات التي نجمعها", "3. Information We Collect"],
@@ -123,8 +125,8 @@ const PRIVACY = {
     },
     {
       h: ["٧. الأمان ونقل البيانات", "7. Security and Data Location"],
-      ar: ["التشفير: نستخدم HTTPS/TLS لكل البيانات المنقولة. لا نحفظ كلمات المرور كنص عادي، ويعتمد الدخول على رموز التحقق لمرة واحدة ومفاتيح المرور الآمنة حيث تكون مفعّلة. أرقام الهواتف المستخدمة للمطابقة تُحفظ كبصمات مشفّرة.", "مكان المعالجة: تُحفظ البيانات وتُعالج لدى مزودي الخدمة المذكورين. قاعدة البيانات على خادمنا في Oracle Cloud، والنسخ الاحتياطية في Cloudflare R2 بغرب أوروبا. باستخدامك المنصة، فإنك توافق على نقل البيانات خارج جمهورية مصر العربية بمعايير حماية مناسبة."],
-      en: ["Encryption: all data in transit uses HTTPS/TLS. Passwords are never stored in plain text; sign-in relies on one-time codes and passkeys where enabled. Phone numbers used for matching are stored as keyed hashes.", "Where data is processed: data is stored and processed by the providers listed above. The database runs on our Oracle Cloud server, and its backups are kept in Cloudflare R2 in Western Europe. By using the Platform you agree that data may be transferred and kept outside the Arab Republic of Egypt under appropriate safeguards."]
+      ar: ["التشفير: نستخدم HTTPS/TLS لكل البيانات المنقولة. لا نحفظ كلمات المرور كنص عادي، ويعتمد الدخول على رموز التحقق لمرة واحدة ومفاتيح المرور الآمنة حيث تكون مفعّلة. أرقام الهواتف المستخدمة للمطابقة تُحفظ كبصمات مشفّرة.", "مكان المعالجة: تُحفظ البيانات وتُعالج لدى مزودي الخدمة المذكورين. قاعدة البيانات على خادمنا في Oracle Cloud داخل أوروبا، والنسخ الاحتياطية في Cloudflare R2 بغرب أوروبا. باستخدامك المنصة، فإنك توافق على نقل البيانات خارج جمهورية مصر العربية بمعايير حماية مناسبة."],
+      en: ["Encryption: all data in transit uses HTTPS/TLS. Passwords are never stored in plain text; sign-in relies on one-time codes and passkeys where enabled. Phone numbers used for matching are stored as keyed hashes.", "Where data is processed: data is stored and processed by the providers listed above. The database runs on our Oracle Cloud server in Europe, and its backups are kept in Cloudflare R2 in Western Europe. By using the Platform you agree that data may be transferred and kept outside the Arab Republic of Egypt under appropriate safeguards."]
     },
     {
       h: ["٨. مدة الاحتفاظ", "8. Retention"],
@@ -133,8 +135,8 @@ const PRIVACY = {
     },
     {
       h: ["٩. حذف الحساب والبيانات", "9. Deleting Your Account and Data"],
-      ar: ["يحق لأي مستخدم أو شركة طلب الحذف النهائي للحساب وكل البيانات المرتبطة به، دون الحاجة إلى فتح التطبيق أو إعادة تثبيته.", "طريقة الطلب: اضغط زر «طلب حذف الحساب» أدناه، أو أرسل بريدًا إلى " + CONTACT + " من البريد المسجل في حسابك، بعنوان «طلب حذف الحساب - وحدات هَب»، واذكر اسمك ورقم الهاتف المسجل واسم الشركة.", "المدة: نتحقق من الطلب ونحذف بيانات الحساب ومعرّفات الأجهزة خلال ٣٠ يومًا، ونؤكد الحذف بالبريد الإلكتروني. تختفي البيانات المحذوفة من النسخ الاحتياطية خلال ٣٠ يومًا أخرى.", "محتوى الشركة: الوحدات وقوائم العملاء المملوكة للشركة تبقى تحت إدارة مالك الشركة، ولا تُحذف إلا إذا طلب مالك الشركة حذف المؤسسة كاملة."],
-      en: ["Any user or agency may request permanent deletion of their account and all personal data linked to it, without needing to open or reinstall the app.", "How to request: tap the \"Request account deletion\" button below, or email " + CONTACT + " from the address on your account with the subject \"Account Deletion Request - WehdatHub\", and include your full name, the registered phone number and the agency name.", "Timing: we verify the request and delete the account data and device tokens within 30 days, then confirm by email. Deleted data leaves our backups within a further 30 days.", "Agency content: units and client lists owned by the Agency stay under the Agency owner's control, and are removed only if the Agency owner asks for the whole organisation to be deleted."]
+      ar: ["يحق لأي مستخدم أو شركة طلب الحذف النهائي للحساب وكل البيانات المرتبطة به، دون الحاجة إلى فتح التطبيق أو إعادة تثبيته.", "طريقة الطلب: من التطبيق (أندرويد أو iOS): الإعدادات ← إعدادات التطبيق ← «حذف الحساب». من لوحة التحكم على الويب: سجّل الدخول ← الإعدادات ← «حذف الحساب». أو افتح صفحة wehdathub.com/delete-account من الزر أدناه، وفيها الخطوات وما يُحذف وما يبقى.", "أو أرسل بريدًا إلى " + CONTACT + " من البريد المسجل في حسابك، بعنوان «طلب حذف الحساب - وحدات هَب»، واذكر اسمك ورقم الهاتف المسجل واسم الشركة.", "المدة: عند الحذف من التطبيق أو الموقع يُغلق حسابك فورًا ويُسجَّل خروجك من كل الأجهزة. نحذف بيانات الحساب ومعرّفات الأجهزة خلال ٣٠ يومًا، ونؤكد الحذف بالبريد الإلكتروني. إذا كنت مالك الشركة فلا يُحذف شيء قبل أن نؤكد الطلب معك بالبريد. تختفي البيانات المحذوفة من النسخ الاحتياطية خلال ٣٠ يومًا أخرى.", "محتوى الشركة: الوحدات وقوائم العملاء المملوكة للشركة تبقى تحت إدارة مالك الشركة، ولا تُحذف إلا إذا طلب مالك الشركة حذف المؤسسة كاملة."],
+      en: ["Any user or agency may request permanent deletion of their account and all personal data linked to it, without needing to open or reinstall the app.", "How to request: in the app (Android or iOS), go to Settings → App settings → \"Delete account\". On the web dashboard, sign in and go to Settings → \"Delete account\". Or open wehdathub.com/delete-account with the button below, which shows the steps and what is deleted and kept.", "Or email " + CONTACT + " from the address on your account with the subject \"Account Deletion Request - WehdatHub\", and include your full name, the registered phone number and the agency name.", "Timing: when you delete from the app or the website, your account is closed at once and you are signed out on every device. We delete the account data and device tokens within 30 days, then confirm by email. If you own the agency, nothing is deleted until we confirm the request with you by email. Deleted data leaves our backups within a further 30 days.", "Agency content: units and client lists owned by the Agency stay under the Agency owner's control, and are removed only if the Agency owner asks for the whole organisation to be deleted."]
     },
     {
       h: ["١٠. حقوقك", "10. Your Rights"],
@@ -166,7 +168,7 @@ function pageBody(doc, lang, other) {
   const sections = doc.sections.map(
     (s) => html`<section><h2>${T(lang, s.h)}</h2>${(lang === "en" ? s.en : s.ar).map((p) => html`<p>${p}</p>`)}${
       doc === PRIVACY && s === PRIVACY.sections[8]
-        ? html`<p><a class="btn" href="mailto:${CONTACT}?subject=${encodeURIComponent(DELETE_SUBJECT[lang])}">✉️ ${T(lang, ["طلب حذف الحساب", "Request account deletion"])}</a></p>`
+        ? html`<p><a class="btn" href="/delete-account?lang=${lang}" data-delete-account-link>🗑️ ${T(lang, ["حذف الحساب", "Delete account"])}</a> <a href="mailto:${CONTACT}?subject=${encodeURIComponent(DELETE_SUBJECT[lang])}">✉️ ${T(lang, ["أو اطلب بالبريد", "Or ask by email"])}</a></p>`
         : ""
     }</section>`
   );
