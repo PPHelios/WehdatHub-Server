@@ -311,6 +311,11 @@ ${passkeySection({ enabled: await Passkeys.isEnabled(pool, broker), keys: await 
     ${support ? html`<a class="btn secondary" href="${support}" target="_blank" rel="noopener">${L(lang, "كلّم حد من فريقنا", "Talk to support")}</a>` : ""}
   </div>
 </section>
+${crm ? "" : html`<section class="card stack" id="delete-account">
+  <h2>🗑️ ${L(lang, "حذف الحساب", "Delete account")}</h2>
+  <p class="muted">${owner ? L(lang, "إنت مالك الشركة: الطلب بيبقى لحذف الشركة كلها، وبنأكد معاك بالإيميل الأول.", "You own the agency: the request is for the whole agency, and we confirm with you by email first.") : L(lang, "حسابك بيتقفل فورًا وبنمسح بياناته خلال ٣٠ يوم. بيانات الشركة بتفضل معاها.", "Your account closes at once and its data is deleted within 30 days. Agency data stays with the agency.")}</p>
+  <div class="row"><a class="btn danger" href="/app/settings/delete-account" data-delete-account-link>${L(lang, "حذف الحساب", "Delete account")}</a></div>
+</section>`}
 </section>
 ${agencyHtml}
 ${planHtml}`

@@ -2387,6 +2387,17 @@ CREATE TABLE IF NOT EXISTS public.campaigns (
   updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.account_deletion_requests (
+  id uuid DEFAULT gen_random_uuid() NOT NULL,
+  agency_id uuid,
+  broker_id uuid,
+  scope text NOT NULL,
+  source text NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  handled_at timestamp with time zone
+);
+
+ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_pkey PRIMARY KEY (id);
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_pkey PRIMARY KEY (tab, period_days);
 ALTER TABLE agencies ADD CONSTRAINT agencies_pkey PRIMARY KEY (id);
 ALTER TABLE agency_compound_ad_texts ADD CONSTRAINT agency_compound_ad_texts_pkey PRIMARY KEY (agency_id, place_id);
@@ -2537,6 +2548,8 @@ ALTER TABLE trial_claims ADD CONSTRAINT trial_claims_phone_key UNIQUE (phone_e16
 ALTER TABLE trial_claims ADD CONSTRAINT trial_claims_telegram_key UNIQUE (telegram_id);
 ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_token_hash_key UNIQUE (token_hash);
 ALTER TABLE viewings ADD CONSTRAINT viewings_token_hash_key UNIQUE (token_hash);
+ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_scope_check CHECK ((scope = ANY (ARRAY['account'::text, 'agency'::text])));
+ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_source_check CHECK ((source = ANY (ARRAY['app'::text, 'web'::text])));
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_period_days_check CHECK ((period_days = ANY (ARRAY[1, 7, 30])));
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_tab_check CHECK ((tab = ANY (ARRAY['overview'::text, 'money'::text, 'ai'::text, 'performance'::text, 'search'::text, 'agencies'::text, 'operations'::text, 'health'::text, 'content'::text])));
 ALTER TABLE agencies ADD CONSTRAINT agencies_ai_usage_mode_check CHECK ((ai_usage_mode = ANY (ARRAY['pool'::text, 'per_user'::text])));
@@ -2835,6 +2848,8 @@ ALTER TABLE viewings ADD CONSTRAINT viewings_status_check CHECK ((status = ANY (
 ALTER TABLE web_imports ADD CONSTRAINT web_imports_kind_check CHECK ((kind = ANY (ARRAY['excel'::text, 'group'::text, 'leads'::text, 'cold_calls'::text])));
 ALTER TABLE web_imports ADD CONSTRAINT web_imports_status_check CHECK ((status = ANY (ARRAY['processing'::text, 'ready'::text, 'applying'::text, 'applied'::text, 'failed'::text])));
 ALTER TABLE web_login_tokens ADD CONSTRAINT web_login_tokens_channel_check CHECK ((channel = ANY (ARRAY['whatsapp'::text, 'web'::text, 'code'::text])));
+ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE SET NULL;
+ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE agencies ADD CONSTRAINT agencies_referred_by_fkey FOREIGN KEY (referred_by) REFERENCES agencies(id) ON DELETE SET NULL;
 ALTER TABLE agency_compound_ad_texts ADD CONSTRAINT agency_compound_ad_texts_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE agency_compound_ad_texts ADD CONSTRAINT agency_compound_ad_texts_place_id_fkey FOREIGN KEY (place_id) REFERENCES map_places(id) ON DELETE CASCADE;
@@ -3083,6 +3098,7 @@ ALTER TABLE web_imports ADD CONSTRAINT web_imports_broker_id_fkey FOREIGN KEY (b
 ALTER TABLE web_login_tokens ADD CONSTRAINT web_login_tokens_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE web_sessions ADD CONSTRAINT web_sessions_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 
+CREATE INDEX account_deletion_requests_open_idx ON public.account_deletion_requests USING btree (created_at DESC) WHERE (handled_at IS NULL);
 CREATE UNIQUE INDEX agencies_referral_code_idx ON public.agencies USING btree (referral_code) WHERE (referral_code IS NOT NULL);
 CREATE INDEX agencies_referred_by_idx ON public.agencies USING btree (referred_by) WHERE (referred_by IS NOT NULL);
 CREATE UNIQUE INDEX uq_agencies_slug ON public.agencies USING btree (slug);
