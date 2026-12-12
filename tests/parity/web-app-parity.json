@@ -110,6 +110,7 @@
  "/searches": "api:/saved-searches",
  "/searches/:id": "api:/saved-searches/:id",
  "/settings": "api:/settings",
+ "/settings/delete-account": "api:/me/delete",
  "/share": "app-only: the app is a share target",
  "/signup": "api:/auth/signup",
  "/sources": "api:/sources",
