@@ -59,11 +59,16 @@ test("brokers, team leads, managers and the owner all get Leases, Projects and I
   for (const role of ["broker", "team_lead", "manager", "owner"]) for (const k of ["leases", "projects", "inbox"]) expect(itemsOf(role)).toContain(k);
 });
 
-test("Plan and Invite have no menu row: the plan lives on the Usage page (managers reach payments and the invite code from there)", () => {
+test("Plan & payment is a web-only menu row for managers and the owner (paying is on the website only); Invite has no row", () => {
   for (const role of ["broker", "team_lead", "manager", "owner"]) {
     expect(itemsOf(role)).toContain("usage");
-    for (const k of ["plan", "invite"]) expect(itemsOf(role)).not.toContain(k);
+    expect(itemsOf(role)).not.toContain("invite");
   }
+  for (const role of ["manager", "owner"]) expect(itemsOf(role)).toContain("plan");
+  for (const role of ["broker", "team_lead"]) expect(itemsOf(role)).not.toContain("plan");
+  const plan = Nav.forBroker(who("owner")).groups.flatMap((g) => g.items).find((i) => i.key === "plan");
+  expect(plan.web).toBe("/app/plan");
+  expect(plan.app).toBeNull();
 });
 
 test("agency pages are for managers and the owner; a team lead gets Team only; usage is for every work role", () => {

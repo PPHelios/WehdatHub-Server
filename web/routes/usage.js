@@ -142,6 +142,7 @@ async function renderUsage(pool, page, req, res, extra = {}, status = 200) {
     nav: "settings",
     body: html`<h1>${L(lang, "الاستهلاك", "Usage")}</h1>
 ${req.query.saved === "1" ? html`<p class="ui-card notice ok" role="status">✅ ${L(lang, "اتحفظت.", "Saved.")}</p>` : ""}
+${planHtml}
 <section class="ui-card ui-usage" data-ai-credits="${ai.credits.used}" data-ai-credits-limit="${ai.credits.limit}">
   <div class="ui-card-head"><h2>🤖 ${L(lang, "رصيد الذكاء الاصطناعي (الشهر الحالي)", "AI credits (this month)")}</h2><span class="ui-dot ${left <= 0 ? "bad" : left * 5 <= ai.credits.limit ? "warn" : "ok"}">${left <= 0 ? L(lang, "خلص", "Used up") : left * 5 <= ai.credits.limit ? L(lang, "قرّب يخلص", "Running low") : L(lang, "تمام", "Fine")}</span></div>
   <div class="ui-kpis ui-kpis-wrap">${Ui.kpi({ label: L(lang, "استهلكت", "Used"), value: ai.credits.used })}${Ui.kpi({ label: L(lang, "الحد", "Limit"), value: ai.credits.limit })}${Ui.kpi({ label: L(lang, "باقي", "Left"), value: left })}</div>
@@ -150,7 +151,6 @@ ${req.query.saved === "1" ? html`<p class="ui-card notice ok" role="status">✅ 
   ${creditTable(aiActions, lang)}
 </section>
 ${aiLimitSections(lang, broker, lim, req.query)}
-${planHtml}
 ${manager ? html`<p class="ui-card"><a class="btn secondary" href="/app/settings#agency" data-agency-settings-link>⚙️ ${L(lang, "إعدادات الشركة (الأسعار وحروف الأكواد) في صفحة الإعدادات", "Agency settings (rates, unit code letters) are on the Settings page")}</a></p>
 ${isAgencyOwner(broker) ? html`<p class="ui-card"><a class="btn secondary" href="/app/usage/ai" data-ai-switches-link>🎚️ ${L(lang, "مفاتيح ميزات الذكاء الاصطناعي (تشغيل وإيقاف)", "AI feature switches (on and off)")}</a></p>` : ""}
 ` : ""}`
