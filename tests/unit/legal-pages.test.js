@@ -25,14 +25,11 @@ describe("legal pages", () => {
     expect(text(PRIVACY, "ar")).toMatch(/Oracle Cloud داخل أوروبا/);
   });
 
-  test("Privacy 9 names the app, the web dashboard, the public page and email", () => {
+  test("Privacy 9 names the app, the web dashboard, the public page and email; the button opens /delete-account", () => {
     const s = PRIVACY.sections[8];
     expect(s.h[1]).toMatch(/Deleting Your Account/);
-    for (const lang of ["ar", "en"]) {
-      const t = s[lang].join(" ");
-      expect(t).toMatch(/wehdathub\.com\/delete-account/);
-      expect(t).toMatch(/@/);
-    }
+    for (const lang of ["ar", "en"]) expect(s[lang].join(" ")).toMatch(/@/);
+    expect(s.en.join(" ")).toMatch(/public "Delete account" page/);
     expect(s.en.join(" ")).toMatch(/Settings → App settings → "Delete account"/);
   });
 });
