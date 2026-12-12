@@ -43,9 +43,12 @@ const ACTIONS = [
 const PER_HOUR = (manager) => ACTIONS.reduce((s, [a, w]) => s + (a === "dashboard" && !manager ? 0 : w), 0);
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 
+let errorsLogged = 0;
 function record(res, kind) {
   const bad = res.status === 0 || res.status >= 500;
   serverErrors.add(bad, { kind });
+  // Name the first few failures in the log, so a red run says which page broke.
+  if (bad && errorsLogged++ < 20) console.error(`server error: ${res.request.method} ${res.url.replace(BASE, "")} -> ${res.status} ${res.error || ""} ${String(res.body || "").slice(0, 160).replace(/\s+/g, " ")}`);
   if (res.status === 429) limited.add(1, { kind });
   check(res, { [`${kind} answered`]: (r) => r.status > 0 && r.status < 500 });
   return res;

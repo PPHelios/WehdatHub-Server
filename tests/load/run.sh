@@ -78,7 +78,7 @@ sample() {
 k6run() { # label vus duration
   local label=$1 vus=$2 dur=$3 pid
   sample "$OUT/res-$label.csv" & pid=$!
-  taskset -c 2,3 k6 run -q --no-color --log-output=none -e BASE=http://127.0.0.1:3000 -e USERS="$OUT/users.json" -e OUT_DIR="$OUT" \
+  taskset -c 2,3 k6 run -q --no-color -e BASE=http://127.0.0.1:3000 -e USERS="$OUT/users.json" -e OUT_DIR="$OUT" \
     -e TG_SECRET=$TG_SECRET -e SMOKE="${SMOKE:-0}" -e VUS="$vus" -e DURATION="$dur" -e LABEL="$label" "$ROOT/tests/load/k6/traffic.js" >"$OUT/k6-$label.log" 2>&1
   kill $pid 2>/dev/null; wait $pid 2>/dev/null
   [ -s "$OUT/k6-$label.json" ] || { tail -n 20 "$OUT/k6-$label.log"; fail "k6 run $label produced no summary"; }
@@ -122,7 +122,7 @@ case $MODE in
       const kinds = ["page", "search", "write", "ai", "telegram"].filter((k) => !(m[`http_req_duration{kind:${k}}`]?.values?.count > 0));
       if (kinds.length) { console.log("::error::no requests of kind: " + kinds.join(", ")); process.exit(1); }
       if ((m.server_errors?.values?.rate || 0) > 0) { console.log("::error::server errors: " + (m.server_errors.values.rate * 100).toFixed(1) + "%"); process.exit(1); }
-      const bad = (m.checks?.values?.fails || 0); console.log("checks failed: " + bad);' "$OUT/k6-smoke.json" || { docker logs app 2>&1 | grep -iE 'error' | head -n 30; exit 1; }
+      const bad = (m.checks?.values?.fails || 0); console.log("checks failed: " + bad);' "$OUT/k6-smoke.json" || { grep -o 'server error: .*' "$OUT/k6-smoke.log" | head -n 20; docker logs app 2>&1 | grep -iE 'error|500' | head -n 20; exit 1; }
     ;;
   steps)
     last=0; head=--head
