@@ -156,6 +156,7 @@
   | `184_listing_status_before_delete.sql` | Keeps the last status of a deleted unit for restore. |
   | `185_ops_daily.sql` | `ops_daily`: one row per day per scheduler job and per web route (runs, errors, time, latency buckets for p95). Written by `lib/opsDaily.js`; shown in the board's performance tab. Replaces per-run job rows in `operation_logs`. |
   | `186_campaigns.sql` | `campaigns` (an ad campaign: platform, dates, total cost) and `leads.campaign_id`; drops `ad_spend` (028). Managers add campaigns; leads link to the one running on their platform; `services/campaigns.js` builds the analytics. |
+  | `187_account_deletion_requests.sql` | `account_deletion_requests`: a person's own deletion request from the app or the website (`services/accountDeletion.js`): ids, scope (`account` or the owner's `agency`), source, `handled_at`. A member is deactivated at once; the CRM owner erases within 30 days and confirms by email. |
 
 * **Non-Blocking Port Binding:** The HTTP server (`app.listen`) must bind immediately to `process.env.PORT` to satisfy Render health probes within the platform's timeout window. Heavy initialization tasks (font loading, recovery routines) must run asynchronously in the background.
 * **Graceful Termination & Drain Protocol:** On `SIGTERM` or `SIGINT`, the service enters a draining state:

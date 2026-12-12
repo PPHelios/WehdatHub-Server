@@ -1,0 +1,115 @@
+// web/routes/accountDeletion.js — Deleting your own account.
+// Private (/app/settings/delete-account): what happens, then the person types the confirm word (services/accountDeletion.js).
+// Public (/delete-account): the page Google Play's Data safety form links to: how to ask from the app, the website or by
+// email, what is deleted and what the agency keeps. Static text only: no data is read.
+"use strict";
+
+const AccountDeletion = require("../../services/accountDeletion");
+const { BRAND } = require("../../domain/brand");
+const { securityHeaders } = require("../security");
+const { html, layout } = require("../html");
+const Session = require("../session");
+const { L } = require("../../lib/copy");
+
+const CONTACT = require("../../config").getConfig().supportEmail;
+const SUBJECT = { ar: "طلب حذف الحساب - وحدات هَب", en: "Account Deletion Request - WehdatHub" };
+const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
+const mailto = (lang) => `mailto:${CONTACT}?subject=${encodeURIComponent(SUBJECT[lang])}`;
+
+/** What deleting does, for a member or for the agency owner (the same words on the private and the public page). */
+function whatHappens(lang, scope) {
+  return scope === "agency"
+    ? html`<ul>
+  <li>${L(lang, "إنت مالك الشركة، فالطلب ده لحذف الشركة كلها: حسابك وحسابات فريقك والوحدات والعملاء والصفقات.", "You are the agency owner, so this asks us to delete the whole agency: your account, your team's accounts, and the units, clients and deals.")}</li>
+  <li>${L(lang, "مفيش حاجة بتتمسح دلوقتي. هنكلمك على الإيميل نأكد الطلب، وبعد التأكيد بنمسح كل حاجة خلال ٣٠ يوم.", "Nothing is deleted right away. We email you to confirm, and once you confirm we delete everything within 30 days.")}</li>
+  <li>${L(lang, "لو عايز تحتفظ بنسخة، صدّر الوحدات والعملاء قبل التأكيد.", "If you want a copy, export your units and clients before you confirm.")}</li>
+</ul>`
+    : html`<ul>
+  <li>${L(lang, "حسابك بيتقفل فورًا: بتخرج من كل الأجهزة والتنبيهات بتقف.", "Your account is closed at once: you are signed out on every device and alerts stop.")}</li>
+  <li>${L(lang, "بنمسح بيانات حسابك (الاسم والموبايل والجلسات والأجهزة) خلال ٣٠ يوم ونأكد بالإيميل.", "We delete your account data (name, mobile, sessions and devices) within 30 days and confirm by email.")}</li>
+  <li>${L(lang, "الوحدات والعملاء والصفقات ملك الشركة وبتفضل معاها. الليدز بتاعتك بتروح للمديرين.", "Units, clients and deals belong to your agency and stay with it. Your leads go to your managers.")}</li>
+</ul>`;
+}
+
+function confirmForm(lang, scope, error) {
+  return html`<h1>🗑️ ${L(lang, "حذف الحساب", "Delete account")}</h1>
+<section class="card stack" data-delete-account="${scope}">
+  ${whatHappens(lang, scope)}
+  ${error ? html`<p class="notice bad" role="alert">${error}</p>` : ""}
+  <form method="post" action="/app/settings/delete-account" class="stack">
+    <label>${L(lang, "اكتب «حذف» أو DELETE للتأكيد", "Type DELETE (or حذف) to confirm")}
+      <input name="confirm" autocomplete="off" required>
+    </label>
+    <div class="row">
+      <button type="submit" class="danger">${scope === "agency" ? L(lang, "اطلب حذف الشركة", "Request agency deletion") : L(lang, "احذف حسابي", "Delete my account")}</button>
+      <a class="btn secondary" href="/app/settings">${L(lang, "إلغاء", "Cancel")}</a>
+    </div>
+  </form>
+</section>`;
+}
+
+function register(web, { pool, page }) {
+  web.get("/settings/delete-account", (req, res) => {
+    const lang = langOf(req);
+    const scope = AccountDeletion.scopeOf(req.session.broker);
+    return page(req, res, { title: L(lang, "حذف الحساب", "Delete account"), nav: "settings", body: confirmForm(lang, scope) });
+  });
+
+  web.post("/settings/delete-account", async (req, res) => {
+    const lang = langOf(req);
+    const broker = req.session.broker;
+    const title = L(lang, "حذف الحساب", "Delete account");
+    const scope = AccountDeletion.scopeOf(broker);
+    const out = await AccountDeletion.requestDeletion(pool, broker, { source: "web", confirm: req.body?.confirm });
+    if (out.error === "confirm") return page(req, res, { title, nav: "settings", body: confirmForm(lang, scope, L(lang, "اكتب كلمة التأكيد زي ما هي.", "Type the confirm word exactly.")) }, 400);
+    if (out.error === "acting") return page(req, res, { title, body: html`<div class="card notice bad">${L(lang, "مينفعش وإنت بتجرب بحساب حد تاني.", "Not while acting as someone else.")}</div>` }, 403);
+    if (out.error) return page(req, res, { title, body: html`<div class="card notice bad">${L(lang, "مقدرناش نسجل الطلب. ابعتلنا على ", "We could not record the request. Email ")}<a href="${mailto(lang)}">${CONTACT}</a></div>` }, 500);
+    if (out.scope === "account") {
+      Session.clearSessionCookie(res);
+      return res.redirect(303, `/delete-account?lang=${lang}&done=account`);
+    }
+    return page(req, res, {
+      title,
+      nav: "settings",
+      body: html`<div class="card notice ok" role="status"><h1>✅ ${L(lang, "وصلنا طلب حذف الشركة", "We received your agency deletion request")}</h1><p>${L(lang, "هنكلمك على الإيميل نأكد قبل ما نمسح أي حاجة.", "We will email you to confirm before anything is deleted.")}</p><p><a class="btn secondary small" href="/app/settings">${L(lang, "ارجع للإعدادات", "Back to settings")}</a></p></div>`
+    });
+  });
+}
+
+/** The public page (no sign-in): how to delete an account, for Google Play's Data safety form and the App Store listing. */
+function mountPublic(app, { assets }) {
+  app.get("/delete-account", securityHeaders, (req, res) => {
+    const lang = req.query.lang === "en" ? "en" : "ar";
+    const other = lang === "en" ? "ar" : "en";
+    const done = req.query.done === "account";
+    const title = L(lang, "حذف الحساب", "Delete your account");
+    res.set("Cache-Control", done ? "no-store" : "public, max-age=3600");
+    const body = html`<nav class="top lp-top"><span class="brand">${lang === "en" ? BRAND.name : "وحدات هب"}</span><a class="logout" href="/delete-account?lang=${other}" hreflang="${other}">${other === "en" ? "English" : "العربية"}</a></nav>
+<article class="card stack privacy reading-page" data-delete-account-page>
+  <h1>${title} · ${BRAND.name}</h1>
+  ${done ? html`<p class="notice ok" role="status">✅ ${L(lang, "حسابك اتقفل ووصلنا طلب الحذف. هنمسح بياناتك خلال ٣٠ يوم ونأكد بالإيميل.", "Your account is closed and we received your deletion request. We will delete your data within 30 days and confirm by email.")}</p>` : ""}
+  <h2>${L(lang, "إزاي تطلب الحذف", "How to ask")}</h2>
+  <ol>
+    <li>${L(lang, "من التطبيق (أندرويد أو آيفون): الإعدادات ← إعدادات التطبيق ← «حذف الحساب».", "In the app (Android or iPhone): Settings → App settings → \"Delete account\".")}</li>
+    <li>${L(lang, "من الموقع: سجّل دخول ← الإعدادات ← «حذف الحساب».", "On the website: sign in → Settings → \"Delete account\".")} <a href="/app/settings/delete-account">${L(lang, "افتح", "Open")}</a></li>
+    <li>${L(lang, "أو ابعت إيميل من الإيميل المسجل على حسابك، واكتب اسمك ورقمك المسجل واسم الشركة:", "Or email us from your account's address, with your name, registered mobile and agency name:")} <a href="${mailto(lang)}">${CONTACT}</a></li>
+  </ol>
+  <h2>${L(lang, "لو إنت عضو في شركة (بروكر، مدير، إدخال بيانات)", "If you are a member of an agency (broker, manager, data entry)")}</h2>
+  ${whatHappens(lang, "account")}
+  <h2>${L(lang, "لو إنت مالك الشركة", "If you own the agency")}</h2>
+  ${whatHappens(lang, "agency")}
+  <h2>${L(lang, "اللي بيتحفظ", "What we keep")}</h2>
+  <ul>
+    <li>${L(lang, "نسخ الباك أب بتتمسح لوحدها خلال ٣٠ يوم.", "Backup copies expire on their own within 30 days.")}</li>
+    <li>${L(lang, "إحصاءات مجمّعة من غير أي اسم أو رقم.", "Aggregate statistics with no name or number in them.")}</li>
+  </ul>
+  <p><a href="/privacy?lang=${lang}">${L(lang, "سياسة الخصوصية", "Privacy Policy")}</a></p>
+</article>`;
+    return res
+      .status(200)
+      .type("html")
+      .send(String(layout({ assets: assets.url, lang, title, robots: "index, follow", scripts: false, manifest: false, head: html`<link rel="alternate" hreflang="${other}" href="/delete-account?lang=${other}">`, body })));
+  });
+}
+
+module.exports = { register, mountPublic, whatHappens };

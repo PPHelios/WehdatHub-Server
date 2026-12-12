@@ -138,6 +138,7 @@ function mountApi(app, { pool }) {
   require("./avatar").register(priv, { pool });
   require("./usage").register(priv, { pool });
   require("./settings").register(priv, { pool });
+  require("./accountDeletion").register(priv, { pool });
   require("./leases").register(priv, { pool });
   require("./savedSearches").register(priv, { pool });
   require("./requests").register(priv, { pool });

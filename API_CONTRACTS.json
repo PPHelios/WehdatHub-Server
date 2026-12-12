@@ -1791,6 +1791,11 @@
       "list": ["pool", "actor", "params"],
       "answer": ["pool", "actor", "requestId", "approve"]
     },
+    "services/accountDeletion.js": {
+      "requestDeletion": ["pool", "broker", "params"],
+      "scopeOf": ["broker"],
+      "CONFIRM_WORDS": "Array"
+    },
     "services/activityLog.js": {
       "people": ["pool", "viewer"],
       "KEEP_DAYS": "Number",
@@ -3110,6 +3115,11 @@
     },
     "web/routes/accessRequests.js": {
       "register": ["web", "params"]
+    },
+    "web/routes/accountDeletion.js": {
+      "register": ["web", "params"],
+      "mountPublic": ["app", "params"],
+      "whatHappens": ["lang", "scope"]
     },
     "web/routes/activityLog.js": {
       "register": ["web", "params"]

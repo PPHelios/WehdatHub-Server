@@ -3,6 +3,9 @@
   "accessRequests.js": {
     "app": "Requests inbox"
   },
+  "accountDeletion.js": {
+    "app": "Settings, Delete account"
+  },
   "activityLog.js": {
     "app": "Activity log"
   },
