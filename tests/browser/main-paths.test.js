@@ -677,6 +677,8 @@ test("chat import keeps the source message beside the editor on desktop", async 
     const plan = await require("../../services/chatPlan").planChat(h.pool, h.BROKERS.admin, [
       { text: "شقة للبيع في ميفيدا 175 متر 3 غرف السعر 12 مليون 01012345678" }
     ]);
+    // The dialog slides up on open: measured mid-slide, the two boxes come from different frames.
+    await pg.emulateMedia({ reducedMotion: "reduce" });
     await pg.goto(BASE + "/app/import/" + plan.id);
     await pg.locator("[data-edit-open]").first().click();
     const dialog = pg.locator("dialog[open]");
