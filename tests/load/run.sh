@@ -79,7 +79,7 @@ k6run() { # label vus duration
   local label=$1 vus=$2 dur=$3 pid
   sample "$OUT/res-$label.csv" & pid=$!
   taskset -c 2,3 k6 run -q --no-color --log-output=none -e BASE=http://127.0.0.1:3000 -e USERS="$OUT/users.json" -e OUT_DIR="$OUT" \
-    -e TG_SECRET=$TG_SECRET -e VUS="$vus" -e DURATION="$dur" -e LABEL="$label" "$ROOT/tests/load/k6/traffic.js" >"$OUT/k6-$label.log" 2>&1
+    -e TG_SECRET=$TG_SECRET -e SMOKE="${SMOKE:-0}" -e VUS="$vus" -e DURATION="$dur" -e LABEL="$label" "$ROOT/tests/load/k6/traffic.js" >"$OUT/k6-$label.log" 2>&1
   kill $pid 2>/dev/null; wait $pid 2>/dev/null
   [ -s "$OUT/k6-$label.json" ] || { tail -n 20 "$OUT/k6-$label.log"; fail "k6 run $label produced no summary"; }
 }
@@ -112,7 +112,7 @@ echo "Data: $(grep -c '"sid"' <(tr '{' '\n' <"$OUT/users.json")) brokers signed 
 
 case $MODE in
   smoke)
-    k6run smoke 20 2m
+    SMOKE=1 k6run smoke 20 2m
     node "$ROOT/tests/load/judge.js" smoke "$OUT/k6-smoke.json" "$OUT/res-smoke.csv" --head --report
     health_after || fail "the server restarted or went down"
     slow_queries

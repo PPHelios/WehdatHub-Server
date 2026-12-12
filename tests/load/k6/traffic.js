@@ -35,6 +35,7 @@ export const options = {
   noCookiesReset: true
 };
 
+const SMOKE = __ENV.SMOKE === "1";
 const SEARCHES = ["شقة 3 غرف", "فيلا للبيع", "شقة للايجار", "Compound 12", "دوبلكس", "شقة 150 متر", "ستوديو", "مكتب للايجار"];
 const ACTIONS = [
   ["today", 3], ["search", 6], ["unit", 10], ["lead", 4], ["ai_add", 1], ["voice", 0.5], ["photo", 2], ["flyer", 0.3], ["dashboard", 2]
@@ -105,9 +106,15 @@ export default function () {
   if (!me) {
     me = users[(__VU - 1) % users.length];
     http.cookieJar().set(BASE, "aq_sid", me.sid, { path: "/" });
-    sleep(Math.random() * 60); // online brokers don't all start at the same second
+    sleep(Math.random() * (SMOKE ? 5 : 60)); // online brokers don't all start at the same second
   }
   const manager = me.role === "owner" || me.role === "manager";
+  if (SMOKE) { // smoke run: every broker walks through every kind of action in turn, a few seconds apart
+    const a = ACTIONS[(__VU + __ITER) % ACTIONS.length][0];
+    DO[a === "dashboard" && !manager ? "unit" : a](me);
+    sleep(5);
+    return;
+  }
   DO[pickAction(manager)](me);
   // Wait like a person: on average an hour holds PER_HOUR actions.
   const mean = 3600 / PER_HOUR(manager);
