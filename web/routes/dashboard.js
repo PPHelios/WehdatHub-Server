@@ -189,7 +189,7 @@ ${d.coldCalls && (d.coldCalls.worked || d.coldCalls.converted || d.coldCalls.cal
   ${(d.coldCalls.byCaller || []).length ? UI.table({ head: [L(lang, "البروكر", "Broker"), L(lang, "متصلة", "Worked"), L(lang, "تحولت لليدز", "Converted")], body: d.coldCalls.byCaller.map((c) => html`<tr><td class="primary">${c.name}</td><td class="num" data-label="${L(lang, "متصلة", "Worked")}">${c.worked}</td><td class="num" data-label="${L(lang, "تحولت لليدز", "Converted")}">${c.converted}</td></tr>`) }) : ""}` })
   : ""}
 ${d.sources && d.sources.length
-  ? UI.card({ title: L(lang, "أكتر مصادر الليدز", "Top lead sources"), id: "top-sources", body: html`${UI.hbars(d.sources.map((x) => ({ label: x.source === "-" ? L(lang, "من غير مصدر", "No source") : Stages.sourceLabel(x.source, lang), value: Number(x.n), text: String(x.n) })), { title: L(lang, "أكتر مصادر الليدز", "Top lead sources"), name: "dash-sources", heads: [L(lang, "المصدر", "Source"), L(lang, "ليدز", "Leads")], lang })}`})
+  ? UI.card({ title: L(lang, "أكتر مصادر الليدز", "Top lead sources"), id: "top-sources", body: (() => { const top = Math.max(...d.sources.map((x) => Number(x.n)), 1); return html`<ul class="ui-progs ui-stage-bars ui-source-bars">${d.sources.map((x) => { const label = x.source === "-" ? L(lang, "من غير مصدر", "No source") : Stages.sourceLabel(x.source, lang); return html`<li class="ui-prog"><span>${label}</span><b>${x.n}</b><progress aria-label="${label}" max="${top}" value="${Number(x.n)}"></progress></li>`; })}</ul>`; })() })
   : ""}
 </div>
 `],

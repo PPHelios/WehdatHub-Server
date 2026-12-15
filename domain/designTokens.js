@@ -40,16 +40,14 @@ const PALETTE_LIGHT = Object.freeze({
   "hero-1": "#091322", "hero-2": "#132a4e", "hero-3": "#1a3966", "on-hero": "#f8fafc", "hero-muted": "#c7d7ee", "hero-card": "#111c30",
   whatsapp: "#25d366", "whatsapp-hi": "#1ebe5a", "on-whatsapp": "#06260f", rent: "#1d63dc", "toast-link": "#fcd34d",
   "sev-high-soft": "#fde2e1", "sev-high-ink": "#9b1c1c", "sev-med-soft": "#fdf0d2", "sev-med-ink": "#8a5a00",
-  "chart-1": "#0d9488", "chart-2": "#d97706", "chart-3": "#2563eb", "chart-4": "#a16207",
-  "mint-chart-1": "#138975", "mint-chart-2": "#8270d8", "mint-chart-3": "#d89c40", "mint-chart-4": "#407fc1",
+  "chart-1": "#138975", "chart-2": "#8270d8", "chart-3": "#d89c40", "chart-4": "#407fc1",
   "stage-new": "#659ac1", "stage-contacted": "#408497", "stage-interested": "#268370", "stage-viewing": "#766ba9",
   "stage-negotiation": "#b28237", "stage-lost": "#b7675d", "stage-future": "#86a4a2", "stage-junk": "#97a19b",
-  trend: "#168364", prior: "#b38739", "trend-2": "#8568ca", "trend-3": "#ba8323", "trend-4": "#447ec4",
   "dash-bg": "#f5f5f1", "agenda-ok-soft": "#eeeafe", "agenda-ok-ink": "#7057b1"
 });
 const PALETTE = Object.freeze({
   light: PALETTE_LIGHT,
-  dark: Object.freeze({ ...PALETTE_LIGHT, "chart-3": "#3b82f6", "chart-4": "#ca8a04", trend: "#5ed6ad", prior: "#deb260" })
+  dark: Object.freeze({ ...PALETTE_LIGHT, "chart-1": "#5ed6ad", "chart-3": "#deb260" })
 });
 
 /**
