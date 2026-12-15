@@ -313,11 +313,13 @@
     },
     "domain/designTokens.js": {
       "COLORS": "Object",
+      "PALETTE": "Object",
+      "TYPE": "Object",
       "SHAPE": "Object",
       "PAIRS": "Array",
       "contrast": ["a", "b"],
       "unreadable": ["colors"],
-      "cssVars": ["colors", "shape"]
+      "cssVars": ["colors", "shape", "palette", "type"]
     },
     "domain/discipline.js": {
       "UPDATE_EVENT_KINDS": "Array",
@@ -2963,6 +2965,7 @@
     "services/today.js": {
       "homeScope": ["viewer", "asked"],
       "homeLeadScope": ["viewer", "scope"],
+      "attentionCounts": ["pool", "viewer", "now", "scope"],
       "build": ["pool", "viewer", "now", "params"],
       "tasksOf": ["d"],
       "oldUnitsFor": ["pool", "viewer", "now"],
@@ -3246,7 +3249,7 @@
     },
     "web/routes/owners.js": {
       "register": ["web", "params"],
-      "unitOwnerBlock": ["pool", "viewer", "listing", "lang", "csrf", "notice"]
+      "unitOwnerBlock": ["pool", "viewer", "listing", "lang", "csrf"]
     },
     "web/routes/passkeys.js": {
       "register": ["web", "params"],
@@ -3345,8 +3348,10 @@
       "safeNext": ["next"]
     },
     "web/todayCards.js": {
+      "priorities": ["pool", "broker", "now", "asked", "en", "search"],
       "render": ["cards", "en"],
-      "oldUnitsCard": ["c", "en", "csrf", "back"]
+      "oldUnitsCard": ["c", "en", "csrf", "back"],
+      "performance": ["params"]
     },
     "web/uploads.js": {
       "MB": "Number",
@@ -3380,6 +3385,8 @@
       "deliveryFailures": ["days", "lang"]
     },
     "web/views/charts.js": {
+      "sparkline": ["values", "label"],
+      "trendChart": ["rows", "lang"],
       "bars": ["series", "key", "params"],
       "columns": ["series", "key", "params"],
       "segbar": ["parts", "params"],
@@ -3404,6 +3411,7 @@
       "leadForm": ["params"],
       "leadHeader": ["lead", "lang"],
       "bottomBar": ["lead", "lang", "brokerName"],
+      "timelineEvents": ["rows", "lang", "lead"],
       "timelineList": ["rows", "lang", "params"],
       "leadPath": ["lead", "sub"],
       "when": ["d", "lang"]
@@ -3436,12 +3444,16 @@
       "refineForm": ["filters", "lang", "params"],
       "placeList": []
     },
+    "web/views/searchHelp.js": {
+      "searchHelpContent": ["lang"]
+    },
     "web/views/switches.js": {
       "switchField": ["params"],
       "choiceField": ["params"]
     },
     "web/views/tabs.js": {
       "tabs": ["name", "panels", "params"],
+      "panelTabs": ["name", "panels", "options"],
       "seg": ["label", "items", "current"]
     },
     "web/views/unitForm.js": {
@@ -3642,7 +3654,8 @@
       "TIPS": "Object"
     },
     "web/views/empty.js": {
-      "emptyState": ["params"]
+      "emptyState": ["params"],
+      "guidedEmpty": ["params"]
     },
     "services/helperActions.js": {
       "hashRequest": ["params"],
@@ -3665,13 +3678,22 @@
       "assignee": ["l", "lang"]
     },
     "web/views/ui.js": {
+      "pageHeading": ["params"],
+      "sectionTabBar": ["label", "items"],
+      "shortcutLink": ["params"],
+      "shortcutList": ["items"],
+      "recordFacts": ["items"],
+      "dateTimeField": ["params"],
+      "workspaceSearch": ["params"],
+      "workspaceFilters": ["params"],
+      "monthPeriods": ["en", "window", "link"],
       "kpi": ["params"],
       "card": ["params"],
       "seg": ["label", "items", "current"],
       "table": ["params"],
       "hbars": ["rows", "o"],
       "columns": ["rows", "params"],
-      "tabBar": ["label", "items"],
+      "tabBar": ["label", "items", "params"],
       "subTabs": ["label", "items"],
       "periods": ["label", "items"],
       "field": ["label", "control"],
