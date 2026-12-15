@@ -371,3 +371,110 @@ test("every home lead card counts exactly the list it opens", async () => {
     expect([p.id, list.body.items.length]).toEqual([p.id, p.count]);
   }
 });
+
+test("GET /api/v1/today supports agenda filters, nextViewing flag and paging, matching Today.build agendaTasks", async () => {
+  const broker = await row("broker");
+  const hour = 3600 * 1000;
+  const callLead = (await Leads.captureLead(h.pool, broker, { phones: "01081110001", name: "Agenda Call" })).lead;
+  const viewLead = (await Leads.captureLead(h.pool, broker, { phones: "01081110002", name: "Agenda Viewing" })).lead;
+  const lateLead = (await Leads.captureLead(h.pool, broker, { phones: "01081110003", name: "Agenda Late" })).lead;
+  const soon1 = new Date(Date.now() + 2 * 60_000).toISOString();
+  const soon2 = new Date(Date.now() + 5 * 60_000).toISOString();
+  await h.query("UPDATE leads SET stage = 'contacted', follow_up_status = 'open', follow_up_kind = 'call', next_follow_up_at = $2 WHERE id = $1", [callLead.id, soon2]);
+  await h.query("UPDATE leads SET stage = 'viewing', follow_up_status = 'open', follow_up_kind = 'viewing', next_follow_up_at = $2 WHERE id = $1", [viewLead.id, soon1]);
+  await h.query("UPDATE leads SET stage = 'contacted', follow_up_status = 'open', follow_up_kind = 'call', next_follow_up_at = $2 WHERE id = $1", [lateLead.id, new Date(Date.now() - 2 * 24 * hour).toISOString()]);
+
+  const auth = { Authorization: `Bearer ${await token("broker")}` };
+  const all = (await request(h.app.app).get("/api/v1/today?agenda=all").set(auth)).body;
+  const callsOnly = (await request(h.app.app).get("/api/v1/today?agenda=calls").set(auth)).body;
+  const viewingsOnly = (await request(h.app.app).get("/api/v1/today?agenda=viewings").set(auth)).body;
+  const page1 = (await request(h.app.app).get("/api/v1/today?agenda=all&limit=2&offset=0").set(auth)).body;
+  const page2 = (await request(h.app.app).get("/api/v1/today?agenda=all&limit=2&offset=2").set(auth)).body;
+
+  expect(viewingsOnly.tasks).toMatchObject([{ name: "Agenda Viewing", kind: "viewing", nextViewing: true }]);
+  expect(callsOnly.tasks.map((t) => t.name).sort()).toEqual(["Agenda Call", "Agenda Late"]);
+  expect(all.tasks.find((t) => t.name === "Agenda Viewing")).toMatchObject({ nextViewing: true });
+  expect(page1.tasks).toHaveLength(2);
+  expect(page1.moreTasks).toBe(all.tasks.length - 2);
+  expect(page2.tasks).toHaveLength(all.tasks.length - 2);
+});
+
+test("app /today/home and web Today counts and performance agree for solo owner, agency owner, team lead and broker", async () => {
+  await h.seedBroker("owner");
+  await h.query("UPDATE brokers SET role = 'team_lead' WHERE id = $1", [h.BROKERS.colleague.id]);
+  await h.query("UPDATE brokers SET team_lead_id = $2 WHERE id = $1", [h.BROKERS.broker.id, h.BROKERS.colleague.id]);
+  const Today = require("../../services/today");
+  const broker = await row("broker");
+  const old40 = new Date(Date.now() - 40 * 24 * 3600 * 1000).toISOString();
+  const oldUncontacted = (await Leads.captureLead(h.pool, broker, { phones: "01082220001", name: "Old Uncontacted" })).lead;
+  await h.query("UPDATE leads SET created_at = $2 WHERE id = $1", [oldUncontacted.id, old40]);
+  const noNext = (await Leads.captureLead(h.pool, broker, { phones: "01082220002", name: "No Next Step" })).lead;
+  await h.query("UPDATE leads SET stage = 'contacted', last_contact_at = now(), follow_up_status = NULL WHERE id = $1", [noNext.id]);
+
+  const now = new Date();
+  for (const [who, asked] of [["owner", "agency"], ["owner", "me"], ["colleague", "team"], ["colleague", "me"], ["broker", "agency"]]) {
+    const auth = { Authorization: `Bearer ${await token(who)}` };
+    const appHome = (await request(h.app.app).get(`/api/v1/today/home?window=week&scope=${asked}`).set(auth)).body;
+    const viewer = await row(who);
+    const scope = Today.homeScope(viewer, asked);
+    expect(appHome.scope).toBe(scope);
+    const webCounts = await Leads.countTabs(h.pool, viewer, Today.homeLeadScope(viewer, scope), {
+      overdue_calls: Leads.HOME_CALL_TABS.overdue_calls,
+      overdue_viewings: Leads.HOME_CALL_TABS.overdue_viewings,
+      calls_today: Leads.HOME_CALL_TABS.calls_today,
+      viewings_today: Leads.HOME_CALL_TABS.viewings_today,
+      waiting: { queue: "waiting-over-1h" },
+      uncontacted: { queue: "uncontacted" },
+      no_next_step: { noNextStep: true },
+      ...(scope === "agency" ? { unassigned: { queue: "unassigned" } } : {})
+    }, { now });
+    expect({
+      overdue: appHome.overdue,
+      overdueViewings: appHome.overdueViewings,
+      calls: appHome.calls,
+      viewingsToday: appHome.viewingsToday,
+      waiting: appHome.waitingOver1h,
+      uncontacted: appHome.uncontacted,
+      noNextStep: appHome.noNextStep,
+      ...(scope === "agency" ? { unassigned: appHome.unassigned } : {})
+    }).toEqual({
+      overdue: webCounts.overdue_calls,
+      overdueViewings: webCounts.overdue_viewings,
+      calls: webCounts.calls_today,
+      viewingsToday: webCounts.viewings_today,
+      waiting: webCounts.waiting,
+      uncontacted: webCounts.uncontacted,
+      noNextStep: webCounts.no_next_step,
+      ...(scope === "agency" ? { unassigned: webCounts.unassigned } : {})
+    });
+    const webPerf = await Today.performance(h.pool, viewer, now, scope, "week");
+    expect({
+      leads: appHome.newLeadsSeries.week.total,
+      primary: appHome.closings.primary.total,
+      resale: appHome.closings.resale.total,
+      leases: appHome.closings.leases.total
+    }).toEqual({
+      leads: webPerf.leads.total,
+      primary: webPerf.primary.total,
+      resale: webPerf.resale.total,
+      leases: webPerf.leases.total
+    });
+  }
+
+  // All-time uncontacted stays steady across today/week/month even for a 40-day-old lead outside the current calendar month.
+  const brokerAuth = { Authorization: `Bearer ${await token("broker")}` };
+  const todayWin = (await request(h.app.app).get("/api/v1/today/home?window=today").set(brokerAuth)).body;
+  const monthWin = (await request(h.app.app).get("/api/v1/today/home?window=month").set(brokerAuth)).body;
+  expect(todayWin.uncontacted).toBe(1);
+  expect(monthWin.uncontacted).toBe(1);
+  expect(todayWin.newLeads).toBe(0);
+  expect(monthWin.newLeads).toBe(0);
+
+  // Solo owner clamps "agency" to "me" on the server.
+  await h.query("UPDATE brokers SET is_active = false WHERE agency_id = $1 AND id <> $2", [h.AGENCY_A, h.BROKERS.owner.id]);
+  await h.query("UPDATE agencies SET pilot = false, plan = 'solo', paid_until = now() + interval '30 days' WHERE id = $1", [h.AGENCY_A]);
+  PlanGuard.forget(h.AGENCY_A);
+  Workspace.forgetAll();
+  const soloHome = (await request(h.app.app).get("/api/v1/today/home?scope=agency").set("Authorization", `Bearer ${await token("owner")}`)).body;
+  expect(soloHome.scope).toBe("me");
+});
