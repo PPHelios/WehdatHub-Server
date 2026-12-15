@@ -66,16 +66,7 @@ function infoCards(c, en) {
     if (t.targetCommission) parts.push(`${t.commission.toLocaleString("en-US")}/${t.targetCommission.toLocaleString("en-US")} ${en ? "EGP" : "جنيه"}`);
     rows.push(html`<li><a class="listrow" href="/app/deals"><span class="today-card-label">${icon("deal", 18)} ${en ? "This month" : "هدف الشهر"}: ${parts.join(" · ")}</span><span class="muted">${en ? `${t.daysLeft} days left` : `فاضل ${t.daysLeft} يوم`}</span></a></li>`);
   }
-  if (c.ops) {
-    const o = c.ops;
-    const scope = o.team ? (en ? "Your team" : "فريقك") : en ? "The agency" : "الشركة";
-    const members = o.membersOnly ? "&team=members" : "";
-    const bits = [];
-    if (o.unassigned) bits.push(html`<a href="/app/leads?queue=unassigned"><b>${o.unassigned}</b> <span>${en ? "with no broker" : "من غير بروكر"}</span></a>`);
-    if (o.uncontactedOld) bits.push(html`<a href="/app/leads?queue=delayed-first-contact${members}"><b>${o.uncontactedOld}</b> <span>${en ? "not contacted in 24h" : "مفيش تواصل (٢٤ س)"}</span></a>`);
-    if (o.overdue) bits.push(html`<a href="/app/leads?tab=overdue${members}"><b>${o.overdue}</b> <span>${en ? "overdue" : "متأخرة"}</span></a>`);
-    rows.push(html`<li class="ops-panel"><h2>${icon("team", 18)} ${scope}</h2><div class="ops-grid">${bits}</div></li>`);
-  }
+  // The agency or team counts (no broker, overdue) are in "What needs attention" above, so they are not repeated here.
   if (c.commissions) {
     const m = c.commissions;
     const bits = [];
