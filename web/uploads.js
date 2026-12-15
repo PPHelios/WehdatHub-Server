@@ -35,10 +35,10 @@ function uploads(fields, { maxMb = 10, fieldSizeKb = 256, pool = "files" } = {})
   return (req, res, next) => {
     // A small request holds little memory: it never waits for a slot.
     const size = Number(req.headers["content-length"]);
-    if (!req.is("multipart/form-data") || (size > 0 && size < SMALL)) return mw(req, res, (err) => (err ? next(err) : csrfAfterParse(req) ? next() : staleToken(req, res)));
-    if (slot.active >= slot.max) return res.status(503).set("Retry-After", "5").send("Busy with other uploads — try again in a few seconds.");
-    slot.active++;
-    let freed = false;
+    const needsSlot = req.is("multipart/form-data") && !(size > 0 && size < SMALL);
+    if (needsSlot && slot.active >= slot.max) return res.status(503).set("Retry-After", "5").send("Busy with other uploads — try again in a few seconds.");
+    if (needsSlot) slot.active++;
+    let freed = !needsSlot;
     const free = () => {
       if (!freed) {
         freed = true;
