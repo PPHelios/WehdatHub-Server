@@ -70,8 +70,14 @@ async function oldUnits(pool, v, ids, now, limit = CARD_ITEMS, offset = 0) {
 }
 
 /** Leads nobody holds, nobody contacted for a day, and overdue follow-ups: the agency (manager, owner) or the team (team lead). */
-async function opsCard(pool, v, now) {
+async function opsCard(pool, v, now, scope) {
   if (Authz.isDataEntry(v) || (!Authz.isManager(v) && !Authz.isTeamLead(v))) return null;
+  if (scope === "team") {
+    const counts = await require("./leads").countTabs(pool, v, homeLeadScope(v, scope), {
+      uncontactedOld: { queue: "delayed-first-contact" }, overdue: { overdue: true, callsOnly: true }
+    }, { now });
+    return counts.overdue || counts.uncontactedOld ? { ...counts, team: true, membersOnly: true } : null;
+  }
   const o = await Digest.opsFor(pool, Authz.isManager(v) ? { ...v, role: "manager" } : v, now);
   if (!o || !(o.unassigned || o.uncontactedOld || o.overdue)) return null;
   return { unassigned: o.unassigned, uncontactedOld: o.uncontactedOld, overdue: o.overdue, team: o.team };
@@ -170,44 +176,67 @@ async function homeKpis(pool, viewer, now, window, scope) {
   return { calls, overdue, unassigned, waiting, newLeads, viewingsToday, overdueViewings };
 }
 
+// Use the calendar's one-row-per-lead rule before paging the web agenda.
+// A separate call can coexist with a calendar booking for the same person.
+async function agendaTasks(pool, viewer, now, d, filter) {
+  const empty = { overdue: [], viewings: [], hot: [], calls: [], matches: [] };
+  if (filter === "calls") {
+    return tasksOf({ ...empty, calls: d.calls, overdue: d.overdue.filter(r => r.follow_up_kind !== "viewing") });
+  }
+  const { rows } = await require("./leads").listLeads(pool, viewer, {
+    brokerId: viewer.id, viewingTab: "today", showingRows: "agenda"
+  }, { now });
+  const upcoming = rows.map(r => ({ ...r, next_follow_up_at: r.at }));
+  const past = d.viewings.filter(r => new Date(r.next_follow_up_at) < now);
+  const viewings = tasksOf({ ...empty, viewings: [...upcoming, ...past] });
+  if (upcoming.length) viewings[0].nextViewing = true;
+  if (filter === "viewings") return viewings;
+  const seen = new Set(viewings.map(t => t.ref));
+  const others = tasksOf({ ...d, viewings: [] }).filter(t => !seen.has(t.ref) || t.kind === "call" || t.kind === "late");
+  const timed = [...viewings, ...others.filter(t => t.kind === "call")];
+  timed.sort((a, b) => new Date(a.at) - new Date(b.at));
+  return [...timed, ...others.filter(t => t.kind !== "call")];
+}
+
 /** Today for one person: { counts, tasks, moreTasks, cards, coldCallCallbacks }. The app (api/today.js) and the website (web/routes/home.js) both use it. */
-async function build(pool, viewer, now = new Date()) {
+async function build(pool, viewer, now = new Date(), { taskOffset = 0, taskLimit = MAX_TASKS, agenda, scope } = {}) {
   const dataEntry = Authz.isDataEntry(viewer);
   const d = dataEntry
     ? { viewings: [], calls: [], overdue: [], matches: [], hot: [], uncontacted: 0, target: null, commissions: null }
     : await Digest.briefData(pool, viewer, now);
-  const tasks = tasksOf(d);
+  const personal = agenda && scope === "me" && homeScope(viewer) !== "me";
   const ids = await scopeIds(pool, viewer);
   const Results = require("./coldCallResults");
-  const [old, ops, approvals, leases, coldCallCallbacks, money, coldCallDue, coldCallCampaigns] = await Promise.all([
+  const [old, ops, approvals, leases, coldCallCallbacks, money, coldCallDue, coldCallCampaigns, tasks] = await Promise.all([
     dataEntry && (await unitCheckOn(pool, viewer.agency_id)) ? oldUnits(pool, viewer, ids, now) : null,
-    opsCard(pool, viewer, now),
-    approvalsCard(pool, viewer),
+    personal ? null : opsCard(pool, viewer, now, scope),
+    personal ? null : approvalsCard(pool, viewer),
     dataEntry ? [] : Leases.list(pool, viewer, { soon: true, now }),
     coldCallCallbacksFor(pool, viewer, now).catch(() => ({ total: 0, items: [] })),
     dataEntry ? null : require("./dealMoney").monthlySummary(pool, viewer, now),
     Results.dueCallsFor(pool, viewer, now).catch(() => null),
-    Results.campaignCards(pool, viewer, now).catch(() => null)
+    personal ? null : Results.campaignCards(pool, viewer, now).catch(() => null),
+    agenda && !dataEntry ? agendaTasks(pool, viewer, now, d, agenda) : tasksOf(d)
   ]);
   const t = d.target;
   const com = d.commissions;
   return {
     counts: { followUpsToday: d.calls.length + d.viewings.length, viewings: d.viewings.length, newLeads: d.uncontacted, coldCallCallbacks: coldCallCallbacks.total },
-    tasks: tasks.slice(0, MAX_TASKS),
+    tasks: tasks.slice(taskOffset, taskOffset + taskLimit),
     coldCallCallbacks: coldCallCallbacks.items,
     // Counts and campaign names only: no client names or phones.
     coldCallDue,
     coldCallCampaigns,
     // Leases ending within 3 months and not yet handled (services/leases.js list); the Leases page has the rest.
     leases: leases.slice(0, 5).map((r) => ({ code: r.code, tenant: r.tenant_name, end: r.end.toISOString().slice(0, 10), daysLeft: r.daysLeft })),
-    moreTasks: Math.max(0, tasks.length - MAX_TASKS),
+    moreTasks: Math.max(0, tasks.length - taskOffset - taskLimit),
     cards: {
       oldUnits: old,
       target: t ? { deals: t.deals, commission: t.commission, targetDeals: t.target_deals, targetCommission: t.target_commission, daysLeft: t.month.days - t.month.dayOf + 1 } : null,
       ops,
       commissions: com && (com.overdue.length || com.registrations.length) ? { overdue: com.overdue.length, registrations: com.registrations.length } : null,
       approvals,
-      money: money && (money.paid.original.length || money.received?.original.length) ? money : null,
+      money: money && !(personal && money.scope === "agency") && (money.paid.original.length || money.received?.original.length) ? money : null,
       moneyFollowUps: d.moneyFollowUps || [],
       moneyPayouts: d.moneyPayouts || [],
       moneyHandovers: d.moneyHandovers || []
@@ -474,7 +503,7 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
 }
 
 /** Time-series buckets of newly created leads (today = 6x4h, week = Monday..Sunday, month = 4 weeks from 1st of month) for the Home chart. */
-async function leadSeries(pool, viewer, scopeBrokerIds, now) {
+async function leadSeries(pool, viewer, scopeBrokerIds, now, selected = null) {
   const todayStart = new Date(Stages.cairoDayAt(now, 0, 0));
   const weekStart = new Date(Stages.cairoDayAt(now, -Stages.cairoWeekBackDays(now), 0)); // Monday, like the assistant's "this week"
   const monthStart = Stages.cairoMonthStart(now);
@@ -494,9 +523,9 @@ async function leadSeries(pool, viewer, scopeBrokerIds, now) {
     return out;
   };
   const [todayBuckets, weekBuckets, monthBuckets] = await Promise.all([
-    bucketCounts(todayStart, 4 * 3600, 6),
-    bucketCounts(weekStart, 86400, 7),
-    bucketCounts(monthStart, 7 * 86400, 4)
+    !selected || selected === "today" ? bucketCounts(todayStart, 4 * 3600, 6) : [],
+    !selected || selected === "week" ? bucketCounts(weekStart, 86400, 7) : [],
+    !selected || selected === "month" ? bucketCounts(monthStart, 7 * 86400, 4) : []
   ]);
   const dayNames = viewer.preferred_lang === "en"
     ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
@@ -514,9 +543,20 @@ async function leadSeries(pool, viewer, scopeBrokerIds, now) {
   };
 }
 
+// Web Home renders one window at a time, without loading the full mobile brief.
+async function performance(pool, viewer, now, scope, window) {
+  const ids = scope === "agency" ? null : scope === "team" ? (await scopeIds(pool, viewer)).filter(id => id !== viewer.id) : [viewer.id];
+  const range = { from: require("./leads").windowFilter(window, now).windowFrom, to: now.toISOString() };
+  const [series, closings] = await Promise.all([
+    leadSeries(pool, viewer, ids, now, window),
+    require("./homePerformance").closingSeries(pool, viewer, scope, range)
+  ]);
+  return { leads: series[window], ...closings };
+}
+
 async function overduePage(pool, viewer, offset) {
   if (!(await unitCheckOn(pool, viewer.agency_id))) return { total: 0, items: [] };
   return await oldUnits(pool, viewer, await scopeIds(pool, viewer), new Date(), 20, offset) || { total: 0, items: [] };
 }
 
-module.exports = { build, tasksOf, oldUnitsFor, oldUnits, scopeIds, home, homeShowings, overduePage, OLD_AFTER_DAYS };
+module.exports = { homeScope, homeLeadScope, build, tasksOf, oldUnitsFor, oldUnits, scopeIds, home, homeShowings, performance, overduePage, OLD_AFTER_DAYS };
