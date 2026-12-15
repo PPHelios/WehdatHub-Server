@@ -3418,6 +3418,7 @@
       "when": ["d", "lang"]
     },
     "web/views/phoneHelp.js": {
+      "phoneField": ["lang", "params"],
       "phoneHelp": ["lang"],
       "phoneAttrs": ["bad"],
       "PHONE_PATTERN": "String"

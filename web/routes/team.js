@@ -28,6 +28,7 @@ const Supabase = require("../../lib/supabase");
 const { L } = require("../../lib/copy");
 const Segments = require("../../domain/segments");
 const Plans = require("../../domain/plans");
+const { phoneField } = require("../views/phoneHelp");
 /** Does the viewer's workspace get this feature? Unknown workspace (or agency tier) → yes, so nothing changes there. */
 const can = (viewer, feature) => !viewer?.workspace || Segments.allows(viewer.workspace, feature);
 
@@ -278,7 +279,7 @@ ${tabs("team_tab", [
   <summary class="ui-btn">${icon("user-plus", 17)} ${L(lang, "إضافة عضو", "Add member")}</summary>
   <form method="post" action="/app/team/invite" class="stack ui-compact-form">
   <label>${L(lang, "الاسم", "Name")} <input name="name" required maxlength="80" value="${invite?.name || ""}"></label>
-  <label>${L(lang, "الموبايل", "Mobile")} <input name="phone" required inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx" value="${invite?.phone || ""}"></label>
+  ${phoneField(lang, { name: "phone", label: L(lang, "الموبايل", "Mobile"), value: invite?.phone, required: true })}
   <label>${L(lang, "الدور", "Role")} <select name="role"><option value="broker"${invite?.role === "broker" ? raw(" selected") : ""}>${L(lang, "بروكر", "Broker")}</option>${isAgencyOwner(viewer) ? html`<option value="manager">${L(lang, "مدير", "Manager")}</option>` : ""}${can(viewer, "teamLead") ? html`<option value="team_lead">${L(lang, "قائد فريق", "Team lead")}</option>` : ""}${can(viewer, "dataEntry") ? html`<option value="data_entry">${L(lang, "مدخل بيانات", "Data entry")}</option>` : ""}</select></label>
   <label>${L(lang, "لغة البوت", "Bot language")} <select name="lang"><option value="ar">العربية</option><option value="en"${invite?.lang === "en" ? raw(" selected") : ""}>English</option></select></label>
   <button class="ui-btn" type="submit">${L(lang, "ضيف واعمل لينك تيليجرام", "Add and make a Telegram link")}</button>

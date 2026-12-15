@@ -65,7 +65,7 @@ function importEditor({ cells = {}, areas = [], place = null, lang = "ar", missi
       ${input("remaining_amount", L(lang, "المتبقي", "Remaining"))}
       ${input("installment_value", L(lang, "القسط", "Installment"))}
       ${input("owner_name", L(lang, "اسم المالك", "Owner name"), { dir: "auto" })}
-      ${input("owner_phone", L(lang, "تليفون المالك", "Owner phone"), { star: true, dir: "ltr", extra: ` inputmode="tel" placeholder="01012345678"${phoneAttrs()}`, help: phoneHelp(lang) })}
+      ${input("owner_phone", L(lang, "تليفون المالك", "Owner phone"), { star: true, type: "tel", dir: "ltr", extra: ` inputmode="tel" maxlength="24" placeholder="01012345678"${phoneAttrs()}`, help: phoneHelp(lang) })}
     </div></details>
 </div>`;
 }

@@ -11,6 +11,7 @@ const { html } = require("../html");
 
 const { emptyState } = require("../views/empty");
 const { L } = require("../../lib/copy");
+const { phoneField } = require("../views/phoneHelp");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const NOTICES = {
   saved: ["✅ اتحفظ.", "✅ Saved."],
@@ -42,7 +43,7 @@ function pasteBox(brokers, lang) {
   return html`<form method="post" action="/app/portal-enquiries/paste" class="card stack" data-portal-paste>
   <label for="portal-msg">${L(lang, "الزق رسالة البوابة هنا", "Paste the portal message here")}</label>
   <textarea id="portal-msg" name="message" rows="5" maxlength="4000" required placeholder="${L(lang, "انسخ رسالة الاستفسار من واتساب وحطّها هنا", "Paste the enquiry message you got on WhatsApp")}"></textarea>
-  <input name="phone" dir="ltr" inputmode="tel" placeholder="${L(lang, "رقم الليد (اختياري)", "Client phone (optional)")}" aria-label="${L(lang, "الرقم", "Phone")}">
+  ${phoneField(lang, { name: "phone", label: L(lang, "رقم الليد (اختياري)", "Client phone (optional)") })}
   <select name="broker_id" aria-label="${L(lang, "البروكر", "Broker")}">
     <option value="">${L(lang, "البروكر (اختياري)", "Broker (optional)")}</option>
     <option value="round_robin">${L(lang, "وزّع بالدور", "Assign by round robin")}</option>
@@ -62,7 +63,7 @@ function enquiryRow(e, brokers, lang) {
     e.status === "assigned"
       ? html`<span>${e.lead_ref ? e.lead_ref : ""} ${e.assignee_name || ""}${e.merged ? html` <span class="muted">(${L(lang, "اتضاف لليد موجود", "merged into a lead")})</span>` : ""}</span>`
       : html`<form method="post" action="/app/portal-enquiries/${e.id}/assign" class="stack">
-          <input name="phone" dir="ltr" inputmode="tel" placeholder="+20 1xx xxx xxxx" required aria-label="${L(lang, "الرقم", "Phone")}">
+          ${phoneField(lang, { name: "phone", label: L(lang, "الرقم", "Phone"), required: true, hideLabel: true })}
           <select name="broker_id" required aria-label="${L(lang, "البروكر", "Broker")}">
             <option value="">${L(lang, "اختار بروكر", "Choose a broker")}</option>
             <option value="round_robin">${L(lang, "وزّع بالدور", "Assign by round robin")}</option>

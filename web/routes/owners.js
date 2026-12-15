@@ -13,7 +13,7 @@ const { html, raw, phoneLtr, phoneOrText } = require("../html");
 const { icon } = require("../icons");
 
 const { L } = require("../../lib/copy");
-const { phoneHelp, phoneAttrs } = require("../views/phoneHelp");
+const { phoneField } = require("../views/phoneHelp");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const stamp = (d, lang) => new Date(d).toLocaleString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const PAGE = 50;
@@ -54,7 +54,7 @@ async function unitOwnerBlock(pool, viewer, listing, lang, csrf) {
     <label>${L(lang, "كود الليد اللي اشتراها (L-0042)", "Lead who bought it (L-0042)")}<input name="lead" dir="ltr" placeholder="L-0042"></label>
     <p class="muted small">${L(lang, "أو مالك جديد:", "or a new owner:")}</p>
     <label>${L(lang, "الاسم", "Name")}<input name="name" dir="auto" maxlength="120"></label>
-    <label>${L(lang, "الموبايل", "Mobile")}<input name="phone" inputmode="tel" dir="ltr"${raw(phoneAttrs())}>${phoneHelp(lang)}</label>
+    ${phoneField(lang, { name: "phone", label: L(lang, "الموبايل", "Mobile") })}
     <button type="submit" class="secondary">${L(lang, "انقل", "Move")}</button>
   </form></details>`
     : "";
@@ -201,7 +201,7 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
     ? html`<details class="acc"><summary>${L(lang, "تعديل", "Edit")}</summary><div class="acc-body">
   <form method="post" action="/app/owners/${owner.id}" class="stack" data-owner-edit><input type="hidden" name="_csrf" value="${req.session.csrf}">
     <label>${L(lang, "الاسم", "Name")}<input name="name" dir="auto" maxlength="120" value="${owner.name || ""}"></label>
-    <label>${L(lang, "الموبايل", "Phone")}<input name="phone" dir="ltr" inputmode="tel" value="${(owner.phones || [])[0] || ""}"></label>
+    ${phoneField(lang, { name: "phone", label: L(lang, "الموبايل", "Phone"), value: (owner.phones || [])[0] })}
     <p class="muted small">${L(lang, "التنبيه: سطر واحد بيظهر في القايمة وفوق في صفحة المالك (مثلاً: «بيرد بعد يومين»). الملاحظات: تفاصيل أطول، بتظهر في صفحة المالك تحت التنبيه، ومش بتظهر في القايمة.", "Alert: one line that shows in the owners list and at the top of the owner's page (for example: 'answers slowly'). Notes: longer details, shown on the owner's page below the alert but not in the list.")}</p>
     <label>${L(lang, "تنبيه (سطر واحد)", "Alert (one line)")}<input name="flag" maxlength="200" value="${owner.flag || ""}"></label>
     <label>${L(lang, "ملاحظات (تفاصيل أطول)", "Notes (longer details)")}<textarea name="notes" rows="3" maxlength="2000">${owner.notes || ""}</textarea></label>

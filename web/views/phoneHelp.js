@@ -1,7 +1,7 @@
 // web/views/phoneHelp.js — The one helper line under every phone box: which numbers are accepted.
 "use strict";
 
-const { html } = require("../html");
+const { html, raw } = require("../html");
 const { L } = require("../../lib/copy");
 
 /**
@@ -16,4 +16,12 @@ const PHONE_PATTERN = "[0-9\\u0660-\\u0669+ .\\(\\)\\-]{8,24}";
 /** pattern + aria-invalid for a phone box; `bad` marks a number the server refused. */
 const phoneAttrs = (bad = false) => ` pattern="${PHONE_PATTERN}"${bad ? ' aria-invalid="true"' : ""}`;
 
-module.exports = { phoneHelp, phoneAttrs, PHONE_PATTERN };
+/**
+ * The one phone box used on every page: label, the box (Latin digits, left to right, phone keypad) and the note
+ * that only shows when the number is wrong. `hideLabel` keeps the label for screen readers only (inline rows);
+ * `attrs` is trusted markup for extra attributes (htmx hooks).
+ */
+const phoneField = (lang, { name, label, value = "", required = false, bad = false, hideLabel = false, placeholder = "01012345678", autocomplete = "tel", attrs = "", cls = "" } = {}) =>
+  html`<label class="ui-phone${cls ? ` ${cls}` : ""}">${hideLabel ? html`<span class="sr-only">${label}</span>` : label}<input name="${name}" type="tel" inputmode="tel" dir="ltr" maxlength="24" autocomplete="${autocomplete}" placeholder="${placeholder}" value="${value || ""}"${raw(phoneAttrs(bad))}${required ? raw(" required") : ""}${raw(attrs ? ` ${attrs}` : "")}>${phoneHelp(lang)}</label>`;
+
+module.exports = { phoneField, phoneHelp, phoneAttrs, PHONE_PATTERN };

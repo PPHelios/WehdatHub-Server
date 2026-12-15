@@ -53,6 +53,7 @@ const Audit = require("../../services/audit");
 const Vis = require("../../lib/visibility");
 
 const { L } = require("../../lib/copy");
+const { phoneField } = require("../views/phoneHelp");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const money = (n, lang) => Commission.money(n, lang);
 const minutes = (m, lang) => {
@@ -261,7 +262,7 @@ function newAgencySection(lang, csrf) {
     <label>${L(lang, "اسم الشركة", "Agency name")} <input name="agency" required maxlength="120"></label>
     <label>${L(lang, "لينك اللوجو (https، اختياري)", "Logo link (https, optional)")} <input name="logo" type="url" dir="ltr" maxlength="500" placeholder="https://"></label>
     <label>${L(lang, "اسم المالك", "Owner's name")} <input name="ownerName" required maxlength="80"></label>
-    <label>${L(lang, "موبايل المالك", "Owner's mobile")} <input name="ownerPhone" required inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx" maxlength="20"></label>
+    ${phoneField(lang, { name: "ownerPhone", label: L(lang, "موبايل المالك", "Owner's mobile"), required: true })}
     <fieldset class="row"><legend>${L(lang, "الباقة", "Plan")}</legend>
       <label><input type="radio" name="plan" value="pilot" checked> ${L(lang, "تجريبي مجاني (Office لحد ما الـPOC يخلص)", "Pilot (free Office until the POC ends)")}</label>
       <label><input type="radio" name="plan" value="pilot14"> ${L(lang, `تجريبي موجّه ${AgencyCreate.PILOT_DAYS} يوم (Office متعدد المستخدمين)`, `Guided ${AgencyCreate.PILOT_DAYS}-day pilot (Office, multi-seat)`)}</label>

@@ -103,6 +103,7 @@ function plansReadSection(lang, project, reading, query = {}) {
 
 
 const { L } = require("../../lib/copy");
+const { phoneField } = require("../views/phoneHelp");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const sel = (on) => (on ? html` selected` : "");
 /** May this file go to a client? (The rule of Catalogue.clientMaterials.) */
@@ -200,7 +201,7 @@ function developerForm(lang, d = {}, action = "/app/catalogue/developers") {
   <label>${L(lang, "الاسم بالإنجليزي (اختياري)", "Name in English (optional)")} <input name="name_en" maxlength="120" dir="ltr" value="${d.name_en || ""}"></label>
   <p class="muted">🔒 ${L(lang, "بيانات التواصل للمديرين بس، وعمرها ما بتظهر للعميل.", "The contact is for managers only and never shown to clients.")}</p>
   <label>${L(lang, "مسؤول المبيعات (اختياري)", "Sales contact (optional)")} <input name="contact_name" maxlength="120" value="${d.contact_name || ""}"></label>
-  <label>${L(lang, "تليفونه (اختياري)", "Phone (optional)")} <input name="contact_phone" maxlength="30" dir="ltr" inputmode="tel" value="${d.contact_phone || ""}"></label>
+  ${phoneField(lang, { name: "contact_phone", label: L(lang, "تليفونه (اختياري)", "Phone (optional)"), value: d.contact_phone })}
   <fieldset><legend>${L(lang, "معلومات عامة (اختياري، كلها نص حر)", "General information (optional, free text)")}</legend>
     <label>${L(lang, "عن الشركة", "About the company")} <textarea name="about" maxlength="2000" rows="2">${d.about || ""}</textarea></label>
     <label>${L(lang, "مشروعات سابقة (سطر لكل مشروع)", "Previous projects (one per line)")} <textarea name="past_projects" maxlength="2000" rows="3">${d.past_projects || ""}</textarea></label>
