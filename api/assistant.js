@@ -23,7 +23,17 @@ function saveMiss(pool, broker, { q, lang, intent, route, verdict, reason }) {
   );
 }
 
+/** Refused, not understood, name not found or a question back: nothing was answered. */
+const noAnswer = (out) => Boolean(out.notForRole) || ["clarify", "disambiguate", "helper_broker_choice"].includes(out.intent) || (out.intent === "lead_command" && !out.preview);
+
 function register(api, { pool }) {
+  api.get("/assistant/shortcuts", async (req, res) => {
+    res.json(await require("../services/searchShortcuts").forActor(pool, req.session.broker, {
+      lang: req.query.lang === "en" ? "en" : "ar",
+      scope: req.query.scope === "me" ? "me" : undefined
+    }));
+  });
+
   api.post("/assistant/query", async (req, res) => {
     const { broker } = req.session;
     const body = req.body || {};
@@ -75,9 +85,24 @@ function register(api, { pool }) {
     }
 
     let out;
+    // Did the model actually run? A refusal before the provider (switched off, capped, no credits) costs nothing.
+    let usedAi = false;
+    const ai = {
+      ...AI,
+      generateWithCascade: async (params) => {
+        try {
+          const result = await AI.generateWithCascade(params);
+          usedAi = true;
+          return result;
+        } catch (err) {
+          if (!/AI_OFF|AI_CAPPED|QUOTA/.test(String(err.code))) usedAi = true;
+          throw err;
+        }
+      }
+    };
     try {
       out = await AssistantQuery.query(pool, {
-        AI,
+        AI: ai,
         actor: broker,
         agency: req.session.agency || null,
         text: q,
@@ -109,7 +134,8 @@ function register(api, { pool }) {
         responseJson: payload,
         previewJson: out.preview || null,
         confirmPayload: confirmPayload || null,
-        selection
+        selection,
+        free: !usedAi && noAnswer(out)
       });
       if (!cap.ok && cap.expired) {
         return res.status(408).json({ error: "action_expired", actionId, correlationId });

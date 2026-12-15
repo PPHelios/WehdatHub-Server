@@ -277,26 +277,26 @@ function stripWindowWords(raw) {
 }
 
 const MY_COMMISSION_RE = /\bmy commissions?\b|(?:^|\s)عمولتي(?:\s|$)|(?:^|\s)عمولاتي(?:\s|$)/;
-const DISCIPLINE_RE = /\b(silent|discipline|updating|not updating|update rate|no updates|ghost|inactive brokers?|quiet brokers?|who isn'?t updating|who is not updating)\b|مش بيحدث|مبيحدثش|مبيحدثوش|تحديث التطبيق|الالتزام بالتحديث|التزام الفريق|تحديثات (?:الوسطاء|البروكرز)|(?:الوسطاء|البروكرز) (?:اللي مش بيردوا|الصامتين)|اللي مش بيردوا|مش بيردوا|مبيردوش|مش بيتابعوا|مبيتابعوش|مين مش (?:شغال|بيرد|بيتابع)|مين ساحب|مين نايم|مفيش تحديث/;
+const DISCIPLINE_RE = /\b(silent|discipline|updating|not updating|update rate|no updates|ghost|inactive brokers?|quiet brokers?|who isn'?t updating|who is not updating)\b|مش بيحدث|مبيحدثش|مبيحدثوش|تحديث التطبيق|الالتزام بالتحديث|التزام الفريق|تحديثات (?:الوسطاء|البروكرز)|(?:الوسطاء|البروكرز) (?:اللي مش بيردوا|الصامتين)|اللي مش بيردوا|مش بيردوا|مبيردوش|مش بيتابعوا|مبيتابعوش|مين مش (?:شغال|بيرد|بيتابع)|مين ساحب|مين نايم|مفيش تحديث|(?:متاخر|متاخرين|بيتاخر|بيتاخروا?) (?:في )?(?:ال)?تحديث/;
 const COMMISSIONS_RE = /\b(commissions?|claimable|developer commission|collected|pending commissions?)\b|عمولات|العموله|(?:^|\s)عموله(?:\s|$)|عمولاتي|عموله المطور|مستحقات المطورين|فلوس المطورين|مستحقه/;
 const STALE_UNITS_RE = /\b(?:stale|outdated|old) (?:units?|listings?|inventory)\b|\b(?:units?|listings?) (?:not|never|haven'?t been) (?:updated|refreshed|confirmed)\b|\b(?:units?|listings?) (?:that )?need(?:s)? (?:an? )?(?:update|refresh)\b|(?:الوحدات|وحدات|الشقق) (?:اللي )?(?:متحدثتش|مت?حدثتش|مش متحدثه|محتاجه تحديث|قديمه)|وحدات قديمه|(?:الوحدات|وحدات) (?:القديمه )?(?:محتاجه|لازم) (?:تحديث|تتحدث)/;
 const WAITING_RE = /waiting.*(?:1\s*h|hour|contact|called)|over (?:an |1 )?hour|delayed (?:first|reply)|late first contact|no first contact|haven'?t been called|waiting\s*(?:for\s*)?(?:a\s*)?reply|مستن(?:ي|يين).*(?:ساعه|تواصل|حد يكلمهم)|مستن(?:ي|يين)\s*رد|اكتر من ساعه|عدي ساعه|تاخر اول تواصل|تاخير اول تواصل|ات[اأ]خر(?:وا)? في اول تواصل|ات[اأ]خرنا عليهم|ت?اخرنا (?:في )?اول|محدش رد عليهم/;
 const UNASSIGNED_RE = /\bunassigned\b|\bunallocated\b|not assigned|no broker|without (?:a )?(?:broker|agent|owner)|need(?:s)? (?:a )?broker|(?:من غير|بدون) (?:وسيط|بروكر|سيلز|حد)|مش متوزع|لسه متوزعوش|مش متسلم|لسه متسلموش|مفيش حد مسكهم|محدش استلمهم|محدش مسكهم|ملهمش (?:وسيط|بروكر|broker|حد|سيلز)|محدش (?:ماسك|مسك|متسلم)(?:هم|ها|ه)?|ماسكهم|مفيش (?:حد )?(?:ماسك|مسك)|غير (?:ال)?موزع(?:ين|ه)|مش موزع(?:ين|ه)/;
 const OVERDUE_RE = /\boverdue\b|(?:missed|late|pending) follow[ -]?ups?|(?:عملاء|العملاء|ليدز|الليدز|متابعات|المتابعات)\s*(?:ال)?متاخر(?:ين|ه)|متابعات (?:متاخره|فايته|عدت)|المتابعات اللي اتاخرت|عملاء عد[ىي] ميعادهم|مين (?:ال)?متاخر في (?:ال)?متابع|مين اتاخر في (?:ال)?متابع|(?:ال)?متابعات (?:اللي )?(?:فاتت|فاتتني|اتاخرت|عدت)|follow[ -]?ups? (?:i|we) (?:missed|forgot)|(?:late|behind) on follow[ -]?ups?|(?:late|missed) follow|follow[ -]?ups?.*(?:اتاخر|فاتت|متاخر)/;
 const UNCONTACTED_RE = /\buncontacted\b|not contacted|never contacted|no contact yet|not called yet|nobody called|haven'?t called|محدش كلم|لسه متكلموش|لسه محدش تواصل|محدش اتصل بيهم|لسه مفيش مكالمه/;
-const OPENED_NO_FU_RE = /(?:offer\s*links?|links?).*(?:opened|clicked|viewed).*(?:without|no)\s*follow|(?:opened|clicked|viewed)\s*(?:offer\s*)?links?.*(?:without|no)\s*follow|فتح(?:وا)?\s*(?:ال)?(?:لينك|الرابط|العرض).*(?:مفيش|بدون|محدش)\s*(?:متابع|كلم)|شافوا العرض ومحدش تابع|(?:viewed|opened|saw|seen) (?:the )?offers?.*(?:without|no)\s*follow/;
+const OPENED_NO_FU_RE = /(?:offer\s*links?|links?).*(?:opened|clicked|viewed).*(?:without|no)\s*follow|(?:opened|clicked|viewed)\s*(?:offer\s*)?links?.*(?:without|no)\s*follow|فتح(?:وا)?\s*(?:ال)?(?:لينك|الرابط|العرض).*(?:مفيش|بدون|محدش)\s*(?:متابع|تابع|كلم)|شافوا العرض ومحدش تابع|(?:viewed|opened|saw|seen) (?:the )?offers?.*(?:without|no)\s*follow/;
 const APPROACHING_SLA_RE = /\bapproaching\s*sla\b|close\s*to\s*sla|near\s*sla|sla\s*soon|about\s*to\s*breach|almost\s*overdue|قربوا\s*(?:علي|يكسروا|يعدوا|يخلصوا|يتاخروا)\s*(?:sla|وقت\s*الرد|المهله)?/;
 const STUCK_BROKERS_RE = /\b(?:brokers?|agents?|leads?)\b.*(?:no|missing)\s*next\s*step|ranked\s*by\s*no\s*next\s*step|no\s*follow[ -]?up\s*scheduled|بدون\s*(?:خطوه\s*جايه|متابعه\s*جايه)|من\s*غير\s*خطوه|مفيش\s*خطوه\s*جايه/;
 const RESPONSE_TIME_RE = /\b(response time|first response|reply time|avg response|average response|median response|fastest|slowest|who replied|who responded|speed to lead)\b|how fast.*(?:respond|reply)|وقت الرد|متوسط الرد|اول رد|اسرع (?:رد|واحد بيرد)|ابط[اأ] (?:رد|واحد بيرد)|سرعه الرد|بنرد.*قد ايه|مين رد/;
 const WIN_LOSS_RE = /\b(win\s*\/?\s*loss|win rate|conversion rate|closing rate|lost reasons?|why.*los(?:e|ing|t))\b|اسباب (?:ال)?خسار|ليه بنخسر|ليه (?:ال)?(?:عملاء|ليدز) (?:بتروح|بيروحوا|بيمشوا)|الصفقات اللي ضاعت|معدل القفل|نسبه القفل|نسبه النجاح|الخساير/;
 const SOURCES_RE = /\b(sources?|facebook|fb|meta|instagram|tiktok|google|olx|dubizzle|bayut|property finder|nawy|marketing|ad spend|cpl|cpd|campaigns?|best lead source|marketing roi)\b|where are leads coming from|مصادر|مصدر|احسن مصدر|افضل مصدر|العملاء جايين منين|ليدز جايين منين|فيسبوك|فيس بوك|انستجرام|تيك توك|جوجل|اوليكس|دوبيزل|بروبرتي|بيوت|نوي|تسويق|اعلانات/;
-const LEASES_RE = /\b(leases?|expiring|rent ending|renewals?)\b|عقود (?:ال)?ايجار|ايجارات (?:قربت|هت)تخلص|ايجارات|تجديد الايجار/;
+const LEASES_RE = /\b(leases?|expiring|rent ending|renewals?)\b|عقود (?:ال)?ايجار|ايجارات (?:قربت|هت)تخلص|ايجارات|تجديد الايجار|(?:ال)?عقود (?:اللي )?(?:قربت|هت)/;
 const BRIEF_RE = /\b(dashboard|executive brief|agency brief|daily brief|my stats|my summary|my performance|my activity|summary|overview|performance|stuck|activity|how are we doing|today'?s summary|what happened today)\b|ملخص(?:ي)?|احصائياتي|ادائي|شغلي|تقرير(?: اليوم)?|لوحه الشركه|اداء الشركه|حاله الشركه|وضع الشركه|اخبار الشركه|الوضع ايه/;
 
 const RANKING_RE = /\b(?:top|best|leaderboard|ranking|rankings|rank)\b.*\b(?:brokers?|agents?|sales(?:people)?|team)\b|\b(?:brokers?|agents?|salespeople)\b.*\b(?:leaderboard|ranking|ranked|top|best)\b|\bleaderboard\b|ترتيب (?:ال)?(?:بروكرز|بروكر|وسطاء|وسيط|سيلز|فريق|تيم)|(?:احسن|افضل|اشطر|اقوي) (?:بروكر|وسيط|سيلز|واحد في الفريق)|مين (?:احسن|افضل|اشطر|اقوي) (?:واحد|حد)/;
 const HOW_ARE_WE_RE = /(?:احنا|الشركه|الدنيا|الشغل|الشغل عندنا) عامل(?:ين|ه)? ايه|ماشي(?:ه)? ازاي|how (?:is|are) (?:the )?(?:business|everything|things|we)|ملخص (?:ال)?(?:شهر|اسبوع|يوم)/;
 // Viewings scheduled today / tomorrow at agency/team level (not past broker activity query).
-const SCHEDULED_VIEWINGS_RE = /\b(?:how many |what |list |any |upcoming |scheduled )?(?:viewings?|showings?) (?:do we have|are scheduled|we have|planned)? ?(?:today|tomorrow)?\b|\bwho has (?:a )?(?:showing|viewing)\b|عندنا (?:كام )?معاين|معاينات (?:النهارده|بكره|امتي)|مين عنده معاينه|جدول المعاينات/;
+const SCHEDULED_VIEWINGS_RE = /\b(?:how many |what |list |any |upcoming |scheduled )?(?:viewings?|showings?) (?:do we have|are scheduled|we have|planned)? ?(?:today|tomorrow)?\b|\bwho has (?:a )?(?:showing|viewing)\b|عندنا (?:كام )?معاين|معاينات (?:النهارده|بكره|امتي)|مين (?:كان )?عنده معاين|جدول المعاينات/;
 
 // Broker & team activity queries: "what did sara do today", "how many viewings did omar do this week", "calls by ali", "omar's team this week"
 const TEAM_POSSESSIVE_RE = /^(?:what did |how did |how many (?:viewings?|calls?|updates?|leads?|deals?) did )?(.+?)(?:'s|’s)?\s+team(?:\s+do|\s+make|\s+close|\s+log)?(?:\s+(.+))?$/;
@@ -323,10 +323,10 @@ const BROKER_WORK_AR_RE = new RegExp(String.raw`^(.+?)\s+(?:${AR_VERB}|حدث|ح
 const AGENCY_DO_RE = /\b(?:what did (?:the )?(?:agency|we|everyone|team) do|how many (?:viewings?|calls?|updates?|leads?|deals?) (?:did )?(?:the )?(?:agency|we)|(?:agency|team) activity)\b|الشركه عملت ايه|عملنا ايه|كام (?:مكالمه|معاينه|تحديث|صفقه)/;
 
 const PRIMARY_EXPLICIT_RE = /\b(primary|off[- ]plan|developer|developers|projects?|launch(?:es)?)\b|برايمر[ي]|اولي|مطور(?:ين)?|مشروع|مشاريع/;
-const PRIMARY_WEAK_RE = /\b(payment plan|installments?|delivery|deliver|handover)\b|انظمه (?:ال)?سداد|تسهيلات|استلام|توصيل|اقساط|قسط|مقدم/;
+const PRIMARY_WEAK_RE = /\b(payment plan|delivery|deliver|handover)\b|انظمه (?:ال)?سداد|تسهيلات|استلام|توصيل|قسط|مقدم/;
 const PRIMARY_RE = new RegExp(`${PRIMARY_EXPLICIT_RE.source}|${PRIMARY_WEAK_RE.source}`);
-const AMBIGUOUS_FINANCE_RE = /\b(down ?payment|installments?|monthly)\b|مقدم|قسط|اقساط|تقسيط/;
-const RESALE_EXPLICIT_RE = /\bresale\b|ريسيل|اعاده البيع/;
+const AMBIGUOUS_FINANCE_RE = /\b(down ?payment|monthly)\b|مقدم|قسط/;
+const RESALE_EXPLICIT_RE = /\bresale\b|ريسيل|اعاده البيع|تكمل[هة]\s+(?:ال)?اقساط/;
 const EXCLUDE_PRIMARY_RE = /(?:^|\s)(?:no|not|exclude|without)\s+(?:primary|developers?|projects?)\b|مفيش\s+برايمر[ي]|بدون\s+برايمر[ي]|مش\s+برايمر[ي]|غير\s+برايمر[ي]/;
 const EXCLUDE_RESALE_RE = /(?:^|\s)(?:no|not|exclude|without)\s+resale\b|مفيش\s+ريسيل|بدون\s+ريسيل|مش\s+ريسيل|غير\s+ريسيل/;
 const UNIT_RE = /\b(apartment|villa|townhouse|twin|duplex|penthouse|studio|chalet|resale|rent|sale|sqm|m2|bedroom|beds?|bath)\b|شقه|شقق|فيلا|فلل|دوبلكس|ستوديو|ريسيل|غرف|متر|مليون|تجمع|زايد|اكتوبر|مدينتي|رحاب|مراسي/;
@@ -373,7 +373,10 @@ function parseDealQuery(q, raw, now) {
   const brEn3 = stripped.match(/\bdeals?\s+(?:for|by)\s+([a-z\u0621-\u064a]+(?:\s+[a-z\u0621-\u064a]+)?)(?:\s+(?:in|on|during)\b|$)/i);
   const brAr = stripped.match(/(?:^|\s)(?:قفلها|شارك فيها|لـ|ل)\s+([a-z\u0621-\u064a]+)(?:\s+(?:في|خلال)\b|$)/i);
   const namedCloser = stripped.match(/^(.+?)\s+(?:قفل|قفلت)\s+(?:كام|كم)\s+(?:صفقه|صفقات|ديل)/);
-  const rawBroker = namedCloser?.[1] || brEn1?.[1] || brEn2?.[1] || brEn3?.[1] || brAr?.[1] || null;
+  const didClose = stripped.match(/\bdeals? did\s+(.+?)\s+(?:close|closed|make|do|sell)\b/i);
+  // "صفقات منى": the word after "deals" is a person unless it names a kind of deal or the whole company.
+  const ofArabic = stripped.match(/^(?:ال)?صفقات\s+(?!(?:ال)?(?:ريسيل|برايمر|ايجار|بيع|مقفول|جديد|شرك|فريق|تيم|مكتب|كلها|بتاعت|بتوع)|في\s|كام)([ء-ي]+(?:\s+[ء-ي]+)?)$/);
+  const rawBroker = namedCloser?.[1] || didClose?.[1] || ofArabic?.[1] || brEn1?.[1] || brEn2?.[1] || brEn3?.[1] || brAr?.[1] || null;
   if (rawBroker && !isGenericAgencySubject(rawBroker) && !/^(?:كام|كم|مين|who)\b|^(?:كام|كم|مين)\s/.test(rawBroker)) brokerQuery = rawBroker.trim();
 
   let areaQuery = null;
@@ -402,7 +405,8 @@ function isGenericAgencySubject(s) {
 }
 
 // "prices in New Cairo" / "اسعار في التجمع": letters only, so "prices in X under 5m" stays a unit search.
-const PRICES_IN_RE = /^(?:(?:what(?:s| is| are)? )?(?:the )?(?:average )?prices? (?:in|of|for)|اسعار(?: الوحدات| الشقق)? (?:في|ب)) ([a-zء-ي]+(?: [a-zء-ي]+)?)$/;
+const PRICES_IN_RE = /^(?:(?:what(?:s| is| are)? )?(?:the )?(?:average )?(?:(?:sale|rent|apartments?|villas?|duplex(?:es)?|penthouses?|townhouses?|twin(?:\s*(?:house|villa)s?)?|i[\s-]?villas?|chalets?|studios?|offices?|shops?|clinics?|commercial|land|triplex(?:es)?|sky\s*lofts?|basements?|maisonettes?|roofs?) )*prices?(?: (?:for )?(?:sale|rent))?(?: (?:in|of|for))?|(?:ال)?(?:اسعار|سعر)(?: (?:الوحدات|(?:ال)?شقق|(?:ال)?شقة|(?:ال)?فيلات|(?:ال)?فيلا|(?:ال)?دوبلكس|(?:ال)?بنتهاوس|(?:ال)?تاون\s*هاوس|(?:ال)?توين\s*(?:هاوس|فيلا)|(?:ال)?(?:اي|آي)\s*فيلا|(?:ال)?شاليهات|(?:ال)?شاليه|(?:ال)?استوديو|(?:ال)?ستوديو|(?:ال)?مكاتب|(?:ال)?مكتب|(?:ال)?محلات|(?:ال)?محل|(?:ال)?عيادات|(?:ال)?عيادة|(?:ال)?تجاري|(?:ال)?اراضي|(?:ال)?ارض|(?:ال)?تريبلكس|(?:ال)?روف|(?:ال)?بدروم|(?:ال)?مازونيت|(?:ال)?سكاي\s*لوفت|البيع|الايجار|للبيع|للايجار))*(?: (?:في|ب))?) ([a-zء-ي]+(?: [a-zء-ي]+){0,3})$/;
+const PRICE_NON_PLACE_RE = /\b(?:furnished|unfurnished|semi|super|lux|core|resale|primary|ready|installment|bedrooms?|beds?|baths?|rooms?|under|above|below)\b|متشطب|مفروش|قسط|فوري|غرف|حمام|تحت|فوق|متر/;
 
 // "Which clients want X" (crm_client_matches) vs "my client wants X" (unit_search). Plural client words only; typos tolerated.
 const CLIENTS_PL_RE = /\b(?:cl(?:ie|ei|e)nts|leads|buyers|customers)\b|عملاء|ليدز/;
@@ -413,6 +417,8 @@ const WHO_WANTS_RE = new RegExp([
   /مين من (?:ال)?(?:عملاء|ليدز)|(?:ال)?(?:عملاء|ليدز) (?:اللي |الي |ال)?(?:عايزين|عاوزين|محتاجين|بيدورو?ا?|طالبين|مهتمين)|طلبات (?:ال)?(?:عملاء|ليدز)|مين (?:عايز|عاوز|محتاج|بيدور|مهتم)/
 ].map((r) => r.source).join("|"));
 const MY_CLIENT_RE = /\bmy clients?\b|\b(?:a |one |the )?client (?:wants?|needs?|is looking|looking|budget|has a budget|asks?)\b|عندي (?:عميل|ليد)|عميلي|ليدي|(?:عميل|ليد|زبون) (?:عايز|عاوز|محتاج|بيدور|ميزانيته|معاه|طالب)/;
+// «القاهرة الجديدة» is a place, not a new project.
+const NEW_CITY_RE = /(?:القاهره|مصر|الاداريه|العلمين|المنصوره|دمياط|اسيوط|سوهاج|المنيا|طيبه|قنا|اسوان|السويس|الفيوم|بني سويف)\s+الجديده/g;
 const READY_RE = /\bready(?: to)? move|move[- ]in\b|\bimmediate (?:delivery|handover)\b|استلام فوري|جاهز/;
 const FORCE_UNITS_RE = /^\s*(?:وحدات|units?)\s*[:：]\s*/i;
 const FORCE_CLIENTS_RE = /^\s*(?:عملاء|ليدز|clients?|leads?)\s*[:：]\s*/i;
@@ -434,7 +440,7 @@ function crmRoute(q, raw, now = new Date()) {
   const windowInfo = extractTimeWindow(q, now);
 
   const pricesIn = q.replace(/[؟?!.,،]+/g, " ").replace(/\s+/g, " ").trim().match(PRICES_IN_RE);
-  if (pricesIn) return { route: "crm_prices", job: "prices", areaQuery: pricesIn[1], windowInfo: null };
+  if (pricesIn && !PRICE_NON_PLACE_RE.test(pricesIn[1])) return { route: "crm_prices", job: "prices", areaQuery: pricesIn[1], windowInfo: null };
 
   if (/مش بيردوا|مبيردوش|مين مش بيرد/.test(q)) return { route: "crm_leads", queueHint: "waiting-over-1h", groupWaiting: true, windowInfo };
   if (DISCIPLINE_RE.test(q)) return { route: "crm_discipline", windowInfo };
@@ -478,7 +484,7 @@ function crmRoute(q, raw, now = new Date()) {
     const subj = stripWindowWords(teamEn[1]);
     return { route: "crm_team", teamQuery: isGenericAgencySubject(subj) ? "" : subj, windowInfo };
   }
-  if (/^(?:شغل|اداء|تقييم|ملخص|اخبار|احصائيات|نتايج)\s+(?:ال)?(?:فريق|تيم)$/.test(stripped)) return { route: "crm_team", teamQuery: "", windowInfo };
+  if (/^(?:(?:the |my |our )?team(?:'s)? (?:performance|stats)|(?:performance|stats) of (?:the |my )?team|(?:شغل|اداء|تقييم|ملخص|اخبار|احصائيات|نتايج)\s+(?:ال)?(?:فريق|تيم))$/.test(stripped)) return { route: "crm_team", teamQuery: "", windowInfo };
   const teamAr = TEAM_AR_RE.exec(stripped);
   if (teamAr) {
     const subj = stripWindowWords(teamAr[1]);
@@ -487,7 +493,7 @@ function crmRoute(q, raw, now = new Date()) {
 
   // Scheduled viewings today / tomorrow (only when NOT naming a specific broker and not a past-week activity summary).
   const isTodayOrTomorrow = ["today", "tomorrow", "next_week"].includes(windowInfo?.key);
-  if (/\b(?:viewings?|showings?)\b|معاين|شوينج/.test(q) && !/\b(?:did|does)\b|\bdo(?! we have)\b|\bby\b|عملها/.test(q) && !AR_VERB_WORD_RE.test(q) && !(/عنده|عندها/.test(q) && !/^(?:مين|من)\s+(?:عنده|عندها)/.test(q)) && (isTodayOrTomorrow || (SCHEDULED_VIEWINGS_RE.test(q) && (!windowInfo || !/\bhow many\b|كام|كم/.test(q))))) {
+  if (/\b(?:viewings?|showings?)\b|معاين|شوينج/.test(q) && !/\b(?:did|does)\b|\bdo(?! we have)\b|\bby\b|عملها/.test(q) && !AR_VERB_WORD_RE.test(q) && !(/عنده|عندها/.test(q) && !/^(?:مين|من)\s+(?:كان\s+|كانوا\s+)?(?:عنده|عندها)/.test(q)) && (isTodayOrTomorrow || (SCHEDULED_VIEWINGS_RE.test(q) && (!windowInfo || !/\bhow many\b|كام|كم/.test(q))))) {
     return { route: "crm_viewings", windowInfo: windowInfo || extractTimeWindow("today", now) };
   }
 
@@ -495,6 +501,8 @@ function crmRoute(q, raw, now = new Date()) {
     ? { route: "crm_brief", windowInfo }
     : SELF_SUBJECT_RE.test(subj) ? { route: "crm_broker", self: true, windowInfo } : { route: "crm_broker", brokerQuery: subj, windowInfo });
 
+  const personEn = /^(?!(?:my|our|the|agency|team|company)\b)(.+?)(?:'s|’s)? (?:performance|stats)$/.exec(stripped);
+  if (personEn) return asBroker(personEn[1].trim());
   const brokerEn = BROKER_ACTIVITY_RE.exec(stripped);
   if (brokerEn) return asBroker(stripWindowWords(brokerEn[1]).replace(/\s+(?:do|doing|done|have|has|make|get|log|close|completed)$/i, "").trim());
   // "عملت كام معاينة" / "انا عملت كام مكالمة": past verb, no name = the asker.
@@ -615,7 +623,8 @@ function ownerPerformance(q, now) {
   }
   const compare = PERIOD_COMPARISON_RE.test(q);
   const months = q.match(PERFORMANCE_MONTHS_RE);
-  if (!PERFORMANCE_RE.test(q) || (!compare && !(months && /^(?:اداء|احصائيات|شغل|performance|stats|how did)|عمل ايه/.test(q)))) return null;
+  const twoPeriods = compare && PERFORMANCE_PERIODS.filter(([pattern]) => q.search(pattern) >= 0).length >= 2;
+  if ((!PERFORMANCE_RE.test(q) && !twoPeriods) || (!compare && !(months && /^(?:اداء|احصائيات|شغل|performance|stats|how did)|عمل ايه|\bperformance\b/.test(q)))) return null;
 
   const today = Stages.cairoDay(now);
   const windows = [];
@@ -639,7 +648,7 @@ function ownerPerformance(q, now) {
   const subject = q
     .replace(/^(?:قارن|compare)\s+/, "")
     .replace(/^(?:how did\s+|(?:the\s+)?(?:performance|stats|deals)\s+(?:of\s+|for\s+)?|(?:اداء|احصائيات|شغل|صفقات)\s*)/, "")
-    .replace(/(?:مقارنه\s*(?:ب|مع)?(?=\s|$)|مقابل|\b(?:compared(?: to| with)?|versus|vs)\b|\b(?:do|perform)\b|عمل ايه)\s*/g, " ")
+    .replace(/(?:مقارنه\s*(?:ب|مع)?(?=\s|$)|مقابل|\b(?:compared(?: to| with)?|versus|vs|with|and)\b(?=\s*$)|\b(?:compared(?: to| with)?|versus|vs)\b|\b(?:do|perform|performance)\b|عمل ايه)\s*/g, " ")
     .replace(/\s+/g, " ").trim();
   const separator = windows.length === 1
     ? /\s+(?:and|with|مع|و)\s+|\s+و(?=\S)/
@@ -764,7 +773,7 @@ function classifyAssistantQuery({ text = "", mode = "auto", now = new Date(), pr
   if (crm) return crm;
 
   // "My client wants a ready unit": a resale search (ready-to-move is resale unless primary/new/developer is said).
-  if (MY_CLIENT_RE.test(q) && READY_RE.test(q) && !PRIMARY_EXPLICIT_RE.test(q) && !/جديد|\bnew (?:project|launch)/.test(q)) {
+  if (READY_RE.test(q) && !PRIMARY_EXPLICIT_RE.test(q) && !/جديد|\bnew (?:project|launch)/.test(q.replace(NEW_CITY_RE, ""))) {
     return { route: "unit_search", job: "find_units", market: "resale", exclusions: signals.exclusions };
   }
   // Client words plus property words and no clear direction: ask which one is meant.
@@ -876,4 +885,36 @@ function findMatchingBrokers(brokers, rawQuery) {
   return sub.length ? sub : matching((bt, qt) => bt.startsWith(qt));
 }
 
-module.exports = { MODES, DAY_MS, MAX_RANGE_DAYS, MAX_FILTER_DAYS, thisYear, normalize, addCairoDaysYmd, cairoMidnight, extractTimeWindow, resolveInterval, extractSourceFilter, findMatchingBrokers, classifyAssistantQuery, splitForcePrefix };
+// "Did you mean" only: looser than findMatchingBrokers (J=ج, P=ب, short and joined names), so it must never pick by itself.
+const looseKey = (word) => phoneticToken(word).replace(/j/g, "g").replace(/p/g, "b").replace(/v/g, "f").replace(/z/g, "s");
+
+/** Keys for the first name, alone and joined to the next word («أبو بكر» = Abubakr). */
+function firstNameKeys(name) {
+  const [first, second] = normalize(name || "").split(/[\s-]+/).filter(Boolean);
+  return [first, second && first + second].filter(Boolean).map(looseKey).filter(Boolean);
+}
+
+function editDistance(a, b) {
+  let row = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+
+/** The people whose first names sound closest to a name that matched nobody, best first. A shared family name is not enough. */
+function closestNames(people, raw, limit = 3) {
+  const asked = firstNameKeys(raw);
+  const score = (name) => Math.max(0, ...firstNameKeys(name).flatMap((n) => asked.map((q) => 1 - editDistance(q, n) / Math.max(q.length, n.length))));
+  return (people || []).map((person) => ({ person, s: score(person.name) })).filter((x) => x.s >= 0.6)
+    .sort((a, b) => b.s - a.s).slice(0, limit).map((x) => x.person);
+}
+
+/** A tapped chooser button names the person by id; its words may not match the name, so the id wins. */
+function pickBrokers(people, rawQuery, selectedId) {
+  return selectedId ? people.filter((p) => p.id === selectedId) : findMatchingBrokers(people, rawQuery);
+}
+
+module.exports = { closestNames, pickBrokers, MODES, DAY_MS, MAX_RANGE_DAYS, MAX_FILTER_DAYS, thisYear, normalize, addCairoDaysYmd, cairoMidnight, extractTimeWindow, resolveInterval, extractSourceFilter, findMatchingBrokers, classifyAssistantQuery, splitForcePrefix };

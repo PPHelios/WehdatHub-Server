@@ -22,7 +22,15 @@ function register(api, { pool }) {
     if (!cap.allowed) return res.set("Retry-After", String(cap.retryAfterSec)).status(429).json({ error: "daily_cap" });
     return res.json(page);
   });
-  api.get("/today", async (req, res) => res.json(await Today.build(pool, req.session.broker, new Date())));
+  api.get("/today", async (req, res) => {
+    const { broker } = req.session;
+    const agenda = ["all", "calls", "viewings"].includes(req.query.agenda) ? req.query.agenda : undefined;
+    const taskOffset = Math.max(0, parseInt(req.query.offset, 10) || 0);
+    if (taskOffset > ReadCaps.maxOffset(broker, 100000)) return res.status(403).json({ error: "too_deep" });
+    const taskLimit = Math.min(20, Math.max(1, parseInt(req.query.limit, 10) || 20));
+    const scope = agenda ? Today.homeScope(broker, String(req.query.scope || "") || null) : undefined;
+    return res.json(await Today.build(pool, broker, new Date(), { agenda, scope, taskOffset, taskLimit }));
+  });
 }
 
 module.exports = { register, tasksOf: Today.tasksOf };

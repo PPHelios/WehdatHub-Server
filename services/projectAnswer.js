@@ -138,7 +138,7 @@ function notesReply(hits, lang = "ar", total = hits.length) {
       unit.monthly == null && unit.monthly_est != null ? (en ? `≈${money(unit.monthly_est)}/month (calculated, no interest)` : `≈${money(unit.monthly_est)} شهريًا (حساب تقريبي بدون فوايد)`) : null,
       unit.monthly != null ? (en ? `${money(unit.monthly)}/month${unit.years ? " for " + unit.years + " years" : ""}` : `قسط ${money(unit.monthly)} شهريًا${unit.years ? " على " + unit.years + " سنين" : ""}`) : null
     ].filter(Boolean);
-    return `• *${name}*: ${bits.join(" · ")}`;
+    return `${name}\n${bits.join(" · ")}`;
   });
   const updated = hits.map((h) => new Date(h.project.updated_at).getTime()).filter((t) => !Number.isNaN(t));
   const last = updated.length ? new Date(Math.max(...updated)).toISOString().slice(0, 10) : null;
@@ -146,7 +146,7 @@ function notesReply(hits, lang = "ar", total = hits.length) {
   const foot = last ? (en ? `Last updated: ${last}` : `آخر تحديث: ${last}`) : en ? "Last updated: not recorded" : "آخر تحديث: غير مسجل";
   const more = total > hits.length ? (en ? `…and ${total - hits.length} more. Narrow the request (size, budget or place) to see them.` : `…و${total - hits.length} عروض تانية. ضيّق الطلب (مساحة أو ميزانية أو مكان) عشان تشوفها.`) : null;
   const count = en ? `${total} offers` : `${total} عرض`;
-  return [head, count, "", ...lines, ...(more ? [more] : []), "", foot].join("\n");
+  return [head, count, "", lines.join("\n\n"), ...(more ? ["", more] : []), "", foot].join("\n");
 }
 
 /**

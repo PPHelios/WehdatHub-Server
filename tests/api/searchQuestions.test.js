@@ -1,0 +1,108 @@
+// Every question the help page and Search shortcuts offer is answered, for every role it is offered to.
+"use strict";
+
+jest.mock("../../lib/whatsapp", () => require("../harness/fake-whatsapp"));
+jest.mock("../../lib/telegram", () => require("../harness/fake-telegram"));
+jest.mock("../../lib/ai", () => require("../harness/fake-ai"));
+jest.mock("../../lib/supabase", () => require("../harness/fake-supabase"));
+jest.mock("../../lib/rateLimit", () => ({ ...jest.requireActual("../../lib/rateLimit"), apiGate: async () => true }));
+
+const request = require("supertest");
+const { createHarness, closeHarness } = require("../harness/app");
+const WebAuth = require("../../lib/webAuth");
+const Leads = require("../../services/leads");
+const Set = require("../harness/assistantDataset");
+const { GROUPS } = require("../../domain/searchQuestions");
+
+jest.setTimeout(600000);
+
+let h;
+let client;
+const hdr = {};
+const api = () => request(h.app.app);
+
+beforeAll(async () => {
+  h = await createHarness();
+  await Set.seed(h);
+  await h.query("UPDATE brokers SET name = 'منى سعيد' WHERE id = $1", [h.BROKERS.colleague.id]);
+  await h.query("UPDATE brokers SET role = 'data_entry' WHERE id = $1", [Set.EXTRA.b3.id]);
+  const [mine] = await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]);
+  client = "محمد عبد الله";
+  await Leads.captureLead(h.pool, mine, { phones: "01077776666", name: client });
+  for (const [role, id] of Object.entries({ o: h.BROKERS.admin.id, t: Set.EXTRA.tl1.id, b: h.BROKERS.broker.id, d: Set.EXTRA.b3.id })) {
+    const [row] = await h.query("SELECT * FROM brokers WHERE id = $1", [id]);
+    const code = await WebAuth.issueLoginCode(h.pool, { id: row.id, agency_id: row.agency_id });
+    hdr[role] = { Authorization: `Bearer ${(await api().post("/api/v1/auth/code/verify").send({ phone: row.phone_number, code })).body.token}` };
+  }
+});
+afterAll(() => closeHarness());
+
+let sent = 0;
+async function ask(role, template, lang) {
+  const q = template.replace(/\{name\}/g, "منى").replace(/\{client\}/g, client).replace(/\{area\}/g, lang === "ar" ? "التجمع" : "New Cairo").replace(/\{code\}/g, "A-100");
+  await h.query("DELETE FROM helper_actions");
+  const res = await api().post("/api/v1/assistant/query").set(hdr[role]).send({ q, mode: "auto", actionId: `sq-${++sent}-xxxxxxxx` });
+  return { status: res.status, ...res.body };
+}
+const wordings = (item) => [[item.ar, item.en], ...(item.also || [])].flatMap(([ar, en]) => [["ar", ar], ["en", en]]);
+const answered = (r) => r.status === 200 && !r.notForRole && r.intent !== "clarify";
+
+test.each(GROUPS.map((g) => [g.id, g]))("%s: every wording is answered for the roles it is offered to", async (_id, group) => {
+  const failed = [];
+  for (const item of group.items) {
+    for (const [lang, template] of wordings(item)) {
+      for (const role of item.who) {
+        const r = await ask(role, template, lang);
+        if (!answered(r)) failed.push(`${role} "${template}" -> ${r.status} ${r.intent} ${r.headline || r.error || ""}`);
+      }
+    }
+  }
+  expect(failed).toEqual([]);
+});
+
+test("shortcuts name real people and places, and every one of them is answered", async () => {
+  const failed = [];
+  for (const role of "otbd") {
+    const { body } = await api().get("/api/v1/assistant/shortcuts").set(hdr[role]);
+    expect(body.groups.length).toBeGreaterThan(0);
+    expect(body.groups.some((g) => g.id === "money")).toBe(role === "o");
+    for (const group of body.groups) {
+      expect(group.items.length).toBeLessThanOrEqual(5);
+      expect(group.helpUrl).toContain(`#q-${group.id}`);
+      for (const item of group.items) {
+        expect(`${item.ar} ${item.en}`).not.toContain("{");
+        if (group.command || item.need) continue;
+        for (const lang of ["ar", "en"]) {
+          const r = await ask(role, item[lang], lang);
+          if (!answered(r)) failed.push(`${role} "${item[lang]}" -> ${r.intent} ${r.headline || ""}`);
+        }
+      }
+    }
+  }
+  expect(failed).toEqual([]);
+});
+
+test("an area with «new» in its name still means ready resale units, not developer projects", () => {
+  const { classifyAssistantQuery } = require("../../domain/assistantRouter");
+  for (const area of ["القاهرة الجديدة", "العاصمة الإدارية الجديدة", "مصر الجديدة"]) {
+    expect(classifyAssistantQuery({ text: `شقق استلام فوري في ${area}` })).toMatchObject({ route: "unit_search", market: "resale" });
+  }
+});
+
+test("company money is never shown to a broker or a team lead", async () => {
+  for (const role of ["t", "b"]) {
+    for (const [lang, q] of [["ar", "الشركه اخدت كام"], ["en", "how much did the brokers get"]]) {
+      expect((await ask(role, q, lang)).notForRole).toBe(true);
+    }
+  }
+});
+
+test("one person's deals are only that person's, however it is worded", async () => {
+  const count = (r) => r.headline.match(/\d+/)[0];
+  const exact = count(await ask("o", "{name} قفل كام صفقة الشهر ده", "ar"));
+  for (const [lang, q] of [["ar", "صفقات {name} الشهر ده"], ["en", "how many deals did {name} close this month"], ["en", "deals closed by {name} this month"]]) {
+    const r = await ask("o", q, lang);
+    expect(r.headline).toContain("منى سعيد");
+    expect(count(r)).toBe(exact);
+  }
+});

@@ -220,11 +220,33 @@ function periodInterval({ days = 30, from = null, to = null, now = new Date() } 
   return period === 1 ? { since: new Date(Stages.cairoDayAt(now, 0, 0)), until: now } : { since: new Date(now.getTime() - period * DAY), until: now };
 }
 
+const vouched = "coalesce(confirmed_at, updated_at, created_at)";
+const staleUnitsSql = `inventory_type IS DISTINCT FROM 'developer_model'
+              AND ((status = 'active' AND ${vouched} < $2)
+                OR (status = 'archived' AND stale_hidden_at IS NOT NULL AND stale_asked_at >= ${vouched}))`;
+
+async function teamIds(pool, agencyId, id) {
+  const { rows } = await pool.query("SELECT id FROM brokers WHERE agency_id = $1 AND team_lead_id = $2", [agencyId, id]);
+  return [id, ...rows.map(r => r.id)];
+}
+
+// Reject expired or foreign selections instead of silently opening a wider list.
+async function drillScope(pool, actor, query) {
+  const team = Boolean(query.team);
+  const id = String(query.team || query.broker || "");
+  if (!isManager(actor)) return null;
+  if (!id) return { ids: null, name: "", params: {} };
+  if ((team && query.broker) || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) return null;
+  const { rows } = await pool.query("SELECT name, role, is_active FROM brokers WHERE agency_id = $1 AND id = $2", [actor.agency_id, id]);
+  if (!rows.length || (team ? rows[0].role !== "team_lead" : !rows[0].is_active)) return null;
+  return { ids: team ? await teamIds(pool, actor.agency_id, id) : [id], name: rows[0].name, params: team ? { team: id } : { broker: id } };
+}
+
 /**
  * The agency dashboard: pipeline now, the period's totals, and the leaderboard (deals, then commission, then moves).
  * brokerId narrows it to one broker; teamLeadId to one team lead's brokers (an id that is not a team lead here gives the agency view).
  */
-async function agencyDashboard(pool, manager, { days = 30, from = null, to = null, now = new Date(), brokerId = null, teamLeadId = null } = {}) {
+async function agencyDashboard(pool, manager, { webTrends = false, days = 30, from = null, to = null, now = new Date(), brokerId = null, teamLeadId = null } = {}) {
   if (!isManager(manager)) return null;
   const workspace = manager.workspace;
   const mode = workspace?.mode || "agency";
@@ -248,7 +270,7 @@ async function agencyDashboard(pool, manager, { days = 30, from = null, to = nul
     lead = rows[0] || null; // not a team lead here: the agency view
   }
   // A team includes the team lead's own leads, as the list it opens does (services/leads.js scopeWhere).
-  const ids = who ? [who] : lead ? [lead.id, ...(await pool.query("SELECT id FROM brokers WHERE agency_id = $1 AND team_lead_id = $2", [agencyId, lead.id])).rows.map((r) => r.id)] : null;
+  const ids = who ? [who] : lead ? await teamIds(pool, agencyId, lead.id) : null;
   // " AND col = ANY(ids)" when a broker or a team is picked; the agency view has no filter. Pushes ids onto the query's params.
   const scope = (col, params) => (ids ? ` AND ${col} = ANY($${params.push(ids)}::uuid[])` : "");
   const a = [agencyId];
@@ -266,14 +288,12 @@ async function agencyDashboard(pool, manager, { days = 30, from = null, to = nul
     ua
   );
   const us = [agencyId, new Date(now.getTime() - 21 * DAY).toISOString()];
-  const vouched = "coalesce(confirmed_at, updated_at, created_at)";
+
   // Overdue viewings are their own tile: the same lead count the leads list's overdue-viewings tab shows.
   const overdueViewings = (await Leads.listLeads(pool, manager, { countOnly: true, ...(who ? { brokerId: who } : {}), ...(lead ? { teamLeadId: lead.id } : {}), ...Leads.HOME_CALL_TABS.overdue_viewings }, { now })).total;
   const { rows: units } = await pool.query(
     `SELECT count(*) FILTER (WHERE status = 'active')::int AS active,
-            count(*) FILTER (WHERE inventory_type IS DISTINCT FROM 'developer_model'
-              AND ((status = 'active' AND ${vouched} < $2)
-                OR (status = 'archived' AND stale_hidden_at IS NOT NULL AND stale_asked_at >= ${vouched})))::int AS stale
+            count(*) FILTER (WHERE ${staleUnitsSql})::int AS stale
        FROM listings WHERE ${Vis.units("listings")} AND agency_id = $1${scope("broker_id", us)}`,
     us
   );
@@ -303,7 +323,7 @@ async function agencyDashboard(pool, manager, { days = 30, from = null, to = nul
   // New leads per week (last 8 weeks, oldest first) and the period's top sources, for the bars on the page.
   // Each bar is 7 whole Cairo days ending today, so the list opened from a bar (whole days, end included) shows the same leads.
   const todayYmd = Stages.cairoDay(now);
-  const weekStart = Stages.cairoDayAt(new Date(`${addCairoDaysYmd(todayYmd, -8 * 7 + 1)}T12:00:00Z`), 0, 0);
+  const weekStart = Stages.cairoDayAt(new Date(`${addCairoDaysYmd(todayYmd, -(webTrends ? 16 : 8) * 7 + 1)}T12:00:00Z`), 0, 0);
   const wa = [agencyId, todayYmd, weekStart.toISOString()];
   const { rows: wk } = await pool.query(
     `SELECT floor(($2::date - (created_at AT TIME ZONE 'Africa/Cairo')::date) / 7.0)::int AS ago, count(*)::int AS n
@@ -311,6 +331,25 @@ async function agencyDashboard(pool, manager, { days = 30, from = null, to = nul
     wa
   );
   const weekly = Array.from({ length: 8 }, (_, i) => wk.find((r) => r.ago === 7 - i)?.n || 0);
+  let trends;
+  if (webTrends) {
+    const start = Stages.cairoDayAt(new Date(`${addCairoDaysYmd(todayYmd, -55)}T12:00:00Z`), 0, 0);
+    const params = [agencyId, todayYmd, start.toISOString()];
+    const counted = DealCounted.countedAt("d");
+    const { rows } = await pool.query(
+      `SELECT floor(($2::date - (${counted} AT TIME ZONE 'Africa/Cairo')::date) / 7.0)::int AS ago,
+              count(*)::int AS deals, sum(d.commission_total) AS commission, 0 AS units
+         FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
+        WHERE d.agency_id = $1 AND ${Vis.leads("l")} AND ${DealCounted.counted("d")} AND ${counted} >= $3${scope("d.closing_broker_id", params)}
+        GROUP BY 1
+        UNION ALL
+       SELECT floor(($2::date - (created_at AT TIME ZONE 'Africa/Cairo')::date) / 7.0)::int, 0, 0, count(*)::int
+         FROM listings WHERE agency_id = $1 AND ${Vis.units("listings")} AND status = 'active' AND created_at >= $3${scope("broker_id", params)}
+        GROUP BY 1`, params);
+    const series = key => Array.from({ length: 8 }, (_, i) => rows.reduce((sum, r) => sum + (r.ago === 7 - i ? Number(r[key]) : 0), 0));
+    trends = { leads: weekly, previous: Array.from({ length: 8 }, (_, i) => wk.find(r => r.ago === 15 - i)?.n || 0),
+      deals: series("deals"), commission: series("commission"), units: series("units") };
+  }
   const weeklyRanges = Array.from({ length: 8 }, (_, i) => {
     const ago = 7 - i;
     const from = addCairoDaysYmd(todayYmd, -(ago + 1) * 7 + 1);
@@ -377,6 +416,7 @@ async function agencyDashboard(pool, manager, { days = 30, from = null, to = nul
     window: { from: since.toISOString(), to: until.toISOString() },
     weekly,
     weeklyRanges,
+    ...(trends ? { trends } : {}),
     unassignedScope: "agency",
     sources: reports.sources ? sources : [],
     team: mode === "solo" ? [] : team.rows,
@@ -543,4 +583,4 @@ async function ownerPeriod(pool, broker, p, config = getConfig()) {
   return { now, before };
 }
 
-module.exports = { activeLog, ownerIds, deliveryHealth, ownerPeriod, PERIODS, periodInterval, isOwner, isManager, brokerActivity, agencyDashboard, ownerDashboard, weekStart };
+module.exports = { drillScope, staleUnitsSql, activeLog, ownerIds, deliveryHealth, ownerPeriod, PERIODS, periodInterval, isOwner, isManager, brokerActivity, agencyDashboard, ownerDashboard, weekStart };

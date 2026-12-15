@@ -78,8 +78,8 @@ test("called, stage, follow-up and note change the lead; a stale version gets a 
   expect(stale.body.lead.stage).toBe("interested");
   expect((await call("broker", "post", `/leads/${ref}/stage`, { stage: "lost" })).status).toBe(422);
   const at = new Date(Date.now() + 3600 * 1000).toISOString();
-  const fu = await call("broker", "post", `/leads/${ref}/follow-up`, { at, kind: "viewing" });
-  expect(fu.body).toMatchObject({ lead: { followUpKind: "viewing" } });
+  const fu = await call("broker", "post", `/leads/${ref}/follow-up`, { at, kind: "call" });
+  expect(fu.body).toMatchObject({ lead: { followUpKind: "call" } }); // a showing is booked, never a follow-up kind
   expect((await call("broker", "post", `/leads/${ref}/follow-up`, { at: new Date(Date.now() - 3600 * 1000).toISOString() })).status).toBe(422);
   expect((await call("broker", "post", `/leads/${ref}/note`, { text: "  " })).status).toBe(422);
   expect((await call("broker", "post", `/leads/${ref}/note`, { text: "Wants 3 bedrooms" })).status).toBe(200);

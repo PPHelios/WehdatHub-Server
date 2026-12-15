@@ -419,11 +419,14 @@ function buildSearchQuery(agencyId, parsedOrFilters, { limit = SNAPSHOT_MAX, off
   const priceRank = f.price_max || f.price_min ? `${priceEgp()} ASC NULLS LAST, ` : "";
   // An order the request asked for ("الأرخص", "newest") comes before the usual one.
   const sortRank = { price_asc: () => `${priceEgp()} ASC NULLS LAST, `, price_desc: () => `${priceEgp()} DESC NULLS LAST, `, newest: () => "l.created_at DESC, ", area_desc: () => "l.area_value DESC NULLS LAST, ", area_asc: () => "l.area_value ASC NULLS LAST, " }[f.sort]?.() || "";
+  // Ready to move: units still paid in installments come first; cash-only ones follow.
+  const installmentRank = f.delivery_ready === true && !f.payment_cash
+    ? "CASE WHEN coalesce(l.remaining_amount, 0) > 0 OR jsonb_array_length(coalesce(l.payment_terms->'plans', '[]'::jsonb)) > 0 THEN 0 ELSE 1 END, " : "";
   const sql = `
     SELECT l.*, COUNT(*) OVER() AS total_count
     FROM listings l
     WHERE ${Vis.units("l")} AND ${where.join("\n      AND ")}
-    ORDER BY ${rank} ${sortRank}${bedRank} ${typeRank} ${exactFirst} ${priceRank}l.confirmed_at DESC NULLS LAST, l.created_at DESC, l.id DESC
+    ORDER BY ${rank} ${sortRank}${bedRank} ${typeRank} ${exactFirst} ${installmentRank}${priceRank}l.confirmed_at DESC NULLS LAST, l.created_at DESC, l.id DESC
     LIMIT ${add(limit)} OFFSET ${add(offset)}`;
   return { sql, params };
 }

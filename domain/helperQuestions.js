@@ -86,7 +86,7 @@ const PERSON = [
   re(`(.+?)(?:'s|s)? ${EV}`)
 ];
 // Question and filler words: a "name" holding one of them is not a person.
-const NOT_A_NAME = /(?:^|\s)(?:who|has|have|when|which|what|do|does|did|is|are|how|any|the|my|our|team|agency|next|all|scheduled|upcoming|list|مين|حد|عمل|اللي|عندنا|عندي|انا|كام|عدد|جديده|الشركه|التيم|الفريق)(?=\s|$)/;
+const NOT_A_NAME = /(?:^|\s)(?:who|has|have|when|which|what|do|does|did|is|are|how|any|the|my|our|team|agency|next|all|scheduled|upcoming|list|today|today's|today’s|todays|tomorrow|tomorrow's|tomorrow’s|tomorrows|yesterday|yesterday's|yesterday’s|yesterdays|مين|حد|عمل|اللي|عندنا|عندي|انا|كام|عدد|جديده|الشركه|التيم|الفريق)(?=\s|$)/;
 
 /** Showing questions: late, next, mine, or one person's. `when` is the date words, for the router's window reader. */
 function readShowing(q) {

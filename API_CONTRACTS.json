@@ -90,6 +90,8 @@
       "maskContacts": ["text", "keepLast4"]
     },
     "domain/assistantRouter.js": {
+      "closestNames": ["people", "raw", "limit"],
+      "pickBrokers": ["people", "rawQuery", "selectedId"],
       "MODES": "Array",
       "DAY_MS": "Number",
       "MAX_RANGE_DAYS": "Number",
@@ -2213,6 +2215,8 @@
       "opsFor": ["pool", "person", "now"]
     },
     "services/dashboards.js": {
+      "drillScope": ["pool", "actor", "query"],
+      "staleUnitsSql": "String",
       "activeLog": ["alias", "p"],
       "ownerIds": ["config"],
       "deliveryHealth": ["pool", "now"],
@@ -2238,6 +2242,7 @@
       "postponeCollection": ["pool", "actor", "dealId", "balanceId", "input", "now"],
       "command": ["pool", "actor", "dealId", "input"],
       "monthlySummary": ["db", "actor", "now"],
+      "byBroker": ["db", "actor", "metric", "now"],
       "dueFollowUps": ["db", "actor", "now"],
       "upcomingPayouts": ["db", "actor"],
       "duePayouts": ["db", "actor", "now"],
@@ -2429,7 +2434,11 @@
     },
     "services/helperAnswers.js": {
       "answer": ["pool", "actor", "asked", "params"],
-      "byBroker": ["pool", "actor", "filter", "params"]
+      "byBroker": ["pool", "actor", "filter", "params"],
+      "countPipeline": ["pool", "actor", "params"],
+      "closedSummary": ["counts", "en"],
+      "bottleneckLinks": ["counts", "params"],
+      "allStagesSuggestion": ["params"]
     },
     "services/homePerformance.js": {
       "leadStages": ["pool", "actor", "params"],
@@ -2447,6 +2456,8 @@
       "firstActiveManager": ["pool", "agencyId"],
       "addSystemNote": ["pool", "lead", "data"],
       "findByName": ["pool", "actor", "name"],
+      "visibleNames": ["pool", "actor"],
+      "scopeWhere": ["actor", "seeAll", "f"],
       "openShowingAt": ["pool", "agencyId", "leadId"],
       "HOME_CALL_TABS": "Object",
       "DISTRIBUTE_BATCH": "Number",
@@ -2950,13 +2961,16 @@
       "setTeam": ["pool", "manager", "brokerId", "teamLeadId"]
     },
     "services/today.js": {
-      "build": ["pool", "viewer", "now"],
+      "homeScope": ["viewer", "asked"],
+      "homeLeadScope": ["viewer", "scope"],
+      "build": ["pool", "viewer", "now", "params"],
       "tasksOf": ["d"],
       "oldUnitsFor": ["pool", "viewer", "now"],
       "oldUnits": ["pool", "v", "ids", "now", "limit", "offset"],
       "scopeIds": ["pool", "v"],
       "home": ["pool", "viewer", "now", "params"],
       "homeShowings": ["pool", "viewer", "asked", "viewingTab", "now"],
+      "performance": ["pool", "viewer", "now", "scope", "window"],
       "overduePage": ["pool", "viewer", "offset"],
       "OLD_AFTER_DAYS": "Number"
     },
@@ -3045,6 +3059,7 @@
       "rights": ["pool", "broker"]
     },
     "services/viewings.js": {
+      "slots": ["pool", "actor", "params"],
       "scheduled": ["pool", "actor", "range", "params"],
       "viewingScope": ["actor", "params"],
       "OPEN": "Array",
@@ -3735,6 +3750,12 @@
       "errorText": ["code", "lang"],
       "delta": ["cur", "prev", "goodWhen"],
       "insightText": ["i", "lang"]
+    },
+    "domain/searchQuestions.js": {
+      "GROUPS": "Array"
+    },
+    "services/searchShortcuts.js": {
+      "forActor": ["pool", "actor", "params"]
     }
   },
   "invariant_variable_names": {

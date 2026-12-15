@@ -39,7 +39,7 @@ test("showing wording", () => {
   expect(of(["معاينات متأخرة", "المعاينات اللي فاتت", "معاينات متسجلتش نتيجتها", "past viewings"]).map((r) => r?.key)).toEqual(Array(4).fill("viewings_late"));
   expect(of(["معايناتي", "عندي معاينات النهارده", "my showings today"]).every((r) => r?.key === "showings" && r.mine)).toBe(true);
   expect(of(["علي عنده معاينة النهارده؟", "علي وراه معاينات بكرة", "معاينات علي الأسبوع ده", "does Ali have a showing today", "Ali's viewings this week"]).map((r) => r?.person)).toEqual(["علي", "علي", "علي", "ali", "ali"]);
-  expect(["معاينات النهارده", "كام معاينة النهارده", "مين عنده معاينة بكرة", "how many showings today", "معاينات بكرة"].filter((t) => read(t))).toEqual([]);
+  expect(["معاينات النهارده", "كام معاينة النهارده", "مين عنده معاينة بكرة", "how many showings today", "معاينات بكرة", "today's viewings", "today's showings", "tomorrow's showings"].filter((t) => read(t))).toEqual([]);
 });
 test("anything else is left to the other readers", () => {
   expect(NOT_OURS.filter((p) => read(p))).toEqual([]);

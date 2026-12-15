@@ -202,9 +202,10 @@ function register(api, { pool }) {
     if (!found) return res.status(404).json({ error: "not_found" });
     // Photos marked as documents or unrelated (contracts, receipts, screenshots) are only for managers and the unit's own broker.
     const docsToo = Authz.isManager(broker) || found.broker_id === broker.id;
-    const [{ rows: images }, mayWrite] = await Promise.all([
+    const [{ rows: images }, mayWrite, priceComparison] = await Promise.all([
       pool.query(`SELECT id, url, position FROM listing_images WHERE listing_id = $1 AND agency_id = $2${docsToo ? "" : " AND (role IS NULL OR role NOT IN ('document', 'unrelated'))"} ORDER BY position`, [found.id, broker.agency_id]),
-      Authz.canEdit(broker, found) && Rights.mayWrite(pool, broker)
+      Authz.canEdit(broker, found) && Rights.mayWrite(pool, broker),
+      require("../services/priceInsights").forUnit(pool, found).catch(() => null)
     ]);
     const canEditColleague = Authz.canEditSharedUnit(broker, found) && await Rights.mayWrite(pool, broker);
     return res.json({
@@ -215,6 +216,7 @@ function register(api, { pool }) {
       canDelete: Authz.canDeleteUnit(broker, found),
       canEditColleague,
       ...(canEditColleague ? { colleagueEdit: { version: found.version, description: found.description || "" } } : {}),
+      ...(priceComparison ? { priceComparison } : {}),
       features: found.feature_keys || [],
       images: images.map((i) => ({ id: i.id, url: Storage.photoUrl(i.url), position: i.position }))
     });

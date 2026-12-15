@@ -988,14 +988,19 @@ async function openShowingAt(pool, agencyId, leadId) {
   return row?.at ?? null;
 }
 
-async function findByName(pool, actor, name) {
+/** Named leads the actor can see, newest activity first. */
+async function visibleNames(pool, actor) {
   const { where, args } = scopeWhere(actor, await LeadScope.open(pool, actor), {});
   const { rows } = await pool.query(
     `SELECT l.id, l.ref, l.name, l.stage, a.name AS assignee_name
       ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")} AND l.name IS NOT NULL
       ORDER BY l.last_activity_at DESC, l.ref DESC`, args
   );
-  return require("../domain/assistantRouter").findMatchingBrokers(rows, name);
+  return rows;
+}
+
+async function findByName(pool, actor, name) {
+  return require("../domain/assistantRouter").findMatchingBrokers(await visibleNames(pool, actor), name);
 }
 
 /** The tab part of a lead filter (stage, no next step, overdue, due today), added to `where`. */
@@ -1142,6 +1147,12 @@ async function queueByBroker(pool, actor, f, { now = new Date() } = {}) {
   return { total: rows.reduce((n, r) => n + r.count, 0), byBroker };
 }
 
+/** "—" is the source report's "no source" row. */
+function sourceWhere(f, where, add) {
+  if (f.source === "—") where.push("COALESCE(l.source, '') = ''");
+  else if (f.source) add("l.source = ?", String(f.source));
+}
+
 /**
  * The number on every tab in one statement: the same filters as listLeads({ countOnly }) per tab.
  * @param {Object} f - { q, brokerId }
@@ -1151,12 +1162,14 @@ async function queueByBroker(pool, actor, f, { now = new Date() } = {}) {
 async function countTabs(pool, actor, f, tabs, { now = new Date() } = {}) {
   const { where, args, add } = scopeWhere(actor, await LeadScope.open(pool, actor), f);
   if (f.kind && Stages.KINDS.includes(f.kind)) add("l.kind = ?", f.kind);
-  if (f.source) add("l.source = ?", String(f.source));
+  sourceWhere(f, where, add);
   if (f.createdBy && UUID.test(String(f.createdBy))) add("l.created_by_broker_id = ?", String(f.createdBy));
   searchWhere(f, where, add, now, await slaOn(pool, actor, f));
   const names = Object.keys(tabs);
   const cols = names.map((t, i) => {
     const tw = [];
+    // Bind queue predicates to the individual count, not the whole dashboard.
+    if (tabs[t].queue) searchWhere({ queue: tabs[t].queue }, tw, (sql, value) => add(sql, value, tw), now);
     tabWhere({ ...tabs[t], windowFrom: f.windowFrom }, now, tw, add);
     return `count(*) FILTER (WHERE ${tw.length ? tw.join(" AND ") : "TRUE"})::int AS t${i}`;
   });
@@ -1171,16 +1184,19 @@ async function countTabs(pool, actor, f, tabs, { now = new Date() } = {}) {
 async function listLeads(pool, actor, f = {}, { now = new Date() } = {}) {
   const { where, args, add } = scopeWhere(actor, await LeadScope.open(pool, actor), f);
   if (f.kind && Stages.KINDS.includes(f.kind)) add("l.kind = ?", f.kind);
-  if (f.source) add("l.source = ?", String(f.source));
+  sourceWhere(f, where, add);
   if (f.createdBy && UUID.test(String(f.createdBy))) add("l.created_by_broker_id = ?", String(f.createdBy));
   if (f.private && Authz.isAgencyOwner(actor)) where.push("l.is_private");
   tabWhere(f, now, where, add);
   searchWhere(f, where, add, now, await slaOn(pool, actor, f));
   if (f.showingRows && f.viewingTab) {
+    const size = Math.min(100, Math.max(1, Number.parseInt(f.limit, 10) || PAGE));
+    const paging = f.limit ? ` LIMIT $${args.push(size + 1)} OFFSET $${args.push(Math.max(0, Number.parseInt(f.offset, 10) || 0))}` : "";
     const { rows } = await pool.query(
-      `SELECT l.ref, l.name, a.name AS broker_name, ${HOME_SHOWING_AT} AS at
-       ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")} ORDER BY at, l.ref`, args
+      `SELECT l.ref, l.name, a.name AS broker_name, ${f.showingRows === "agenda" && f.brokerId === actor.id ? "l.phone_e164," : ""} ${HOME_SHOWING_AT} AS at
+       ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")} ORDER BY at, l.ref${paging}`, args
     );
+    if (f.limit) return { rows: rows.slice(0, size), more: rows.length > size };
     return { rows, total: rows.length };
   }
   // Counts only (the app's tab numbers): the same filters, no rows.
@@ -1582,7 +1598,8 @@ module.exports = {
   activeBrokerById,
   firstActiveManager,
   addSystemNote,
-  findByName,
+  findByName, visibleNames,
+  scopeWhere,
   openShowingAt,
   HOME_CALL_TABS,
   DISTRIBUTE_BATCH,

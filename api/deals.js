@@ -100,11 +100,12 @@ function register(api, { pool }) {
     const market = ["resale", "primary", "unknown"].includes(req.query.market) ? req.query.market : null;
     const area = typeof req.query.area === "string" && req.query.area.trim() ? req.query.area.trim().slice(0, 80) : null;
     const closedOnly = req.query.closedOnly === "1";
+    const source = typeof req.query.source === "string" && req.query.source ? req.query.source.slice(0, 60) : null;
     const dealType = ["sale", "rent"].includes(req.query.dealType) ? req.query.dealType : null;
     const closingScope = ["agency", "me", "team"].includes(req.query.closingScope) ? req.query.closingScope : null;
     if (closingScope === "team" && !Authz.isTeamLead(b)) return fail(res, { error: "forbidden" });
-    const filterOpts = { status: req.query.status, closedOnly, from, to, brokerId, brokerRole, market, area, dealType, closingScope, bookedOnly: req.query.booked === "1", shareOnly: req.query.share === "1", closerOnly: req.query.brokerRole === "closer" };
-    const wantSummary = closingScope !== "team" && (req.query.summary === "1" || Boolean(from || brokerId || market || area || closedOnly));
+    const filterOpts = { status: req.query.status, closedOnly, from, to, brokerId, brokerRole, market, area, source, dealType, closingScope, bookedOnly: req.query.booked === "1", shareOnly: req.query.share === "1", closerOnly: req.query.brokerRole === "closer" };
+    const wantSummary = closingScope !== "team" && (req.query.summary === "1" || Boolean(from || brokerId || market || area || source || closedOnly));
     const excludeCancelled = wantSummary && req.query.status !== "cancelled";
     const wantCommission = from && to && closedOnly && (filterOpts.shareOnly || filterOpts.bookedOnly || (closingScope === "agency" && market === "primary"));
     const [list, totals, dealSummary, commissionFigure] = await Promise.all([
@@ -219,8 +220,10 @@ function register(api, { pool }) {
   });
 
   api.get("/sources", managers, async (req, res) => {
-    const r = await Sources.report(pool, req.session.broker, { month: req.query.month });
-    return r ? res.json(r) : res.status(403).json({ error: "forbidden" });
+    const { month, from, to, days } = req.query;
+    const r = await Sources.report(pool, req.session.broker, { month, from, to, days });
+    if (!r) return res.status(403).json({ error: "forbidden" });
+    return r.error ? res.status(422).json({ error: r.error }) : res.json(r);
   });
 
   api.get("/portal-enquiries", managers, async (req, res) => res.json({ items: await Enquiries.list(pool, req.session.broker) }));

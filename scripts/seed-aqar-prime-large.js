@@ -1,6 +1,7 @@
 // scripts/seed-aqar-prime-large.js — The large Aqar Prime set (tests/fixtures/aqar-prime/large.js): ~30 people, 300 units, ~150 leads with
 // calls, showings, stage moves, follow-ups, viewings, deals and campaigns, spread over 90 days back and 30 days ahead of the run day.
-// Usage: node --env-file=.env scripts/seed-aqar-prime-large.js --agency <id> [--images <dir>]
+// Usage: node --env-file=.env scripts/seed-aqar-prime-large.js --agency <id>
+// Images are not uploaded: each unit gets 15 random image links from IMAGE_URLS (no file leaves the machine).
 // The agency must be empty of leads and AQP units: run scripts/reset-aqar-prime.js first (it keeps the two role-switch phones).
 "use strict";
 
@@ -28,6 +29,19 @@ function draftOf(u, owner) {
   if (u.market === "primary") {
     d.down_payment_value = Math.round(price * 0.1);
     d.payment_terms = { plans: [{ plan_id: "p8", name_ar: "خطة 8 سنوات", years: 8, down_payment_pct: 10, frequency: "quarterly" }] };
+  } else if (u.market === "resale" && !u.rent) {
+    const idx = Number(String(u.code).replace(/\D/g, "")) || 0;
+    if (idx % 3 !== 0) d.is_ready = true;
+    else { d.is_ready = false; d.delivery_year = 2027 + (Math.floor(idx / 3) % 3); }
+    if (idx % 2 === 0) {
+      const years = 3 + (idx % 4);
+      const down = Math.round(price * (0.2 + (idx % 3) * 0.1));
+      d.down_payment_value = down;
+      d.remaining_amount = price - down;
+      d.installment_years = years;
+      d.payment_frequency = "quarterly";
+      d.installment_value = Math.round((price - down) / (years * 4));
+    }
   }
   return d;
 }
@@ -48,7 +62,10 @@ async function seedPeople(pool, agencyId, people) {
   return byKey;
 }
 
-async function seedLarge(pool, agencyId, { now = new Date(), imageDir = null } = {}) {
+/** 34 distinct random photo links; each unit takes 15 of them at random. */
+const IMAGE_URLS = Array.from({ length: 34 }, (_, i) => `https://picsum.photos/seed/aqp-${i + 1}/800/600`);
+
+async function seedLarge(pool, agencyId, { now = new Date() } = {}) {
   Seed.NOTIFY_OFF();
   const have = await pool.query("SELECT (SELECT count(*) FROM leads WHERE agency_id = $1)::int AS leads, (SELECT count(*) FROM listings WHERE agency_id = $1 AND code_norm LIKE 'AQP-%')::int AS units", [agencyId]);
   if (have.rows[0].leads || have.rows[0].units) throw new Error("The agency already has leads or AQP units: run scripts/reset-aqar-prime.js first.");
@@ -57,7 +74,7 @@ async function seedLarge(pool, agencyId, { now = new Date(), imageDir = null } =
   // Something that already happened is never in the future: a time later than now moves back to just before now (same day).
   const past = (ago, hour, min = 0) => { const w = at(ago, hour, min); return w > now ? new Date(now.getTime() - 60000) : w; };
   const brokers = await seedPeople(pool, agencyId, g.people);
-  const images = imageDir ? await Seed.uploadImages(agencyId, imageDir) : [];
+  const images = IMAGE_URLS;
 
   // Places first, so a compound is found by the area search.
   const places = new Map(g.units.filter((u) => u.compound).map((u) => [u.compound, u.district]));
@@ -139,7 +156,7 @@ async function seedLarge(pool, agencyId, { now = new Date(), imageDir = null } =
   }
   const coldOut = await seedColdCalls(pool, agencyId, brokers, g, { now, at, past });
   const projectsOut = await seedProjects(pool, agencyId, brokers.manager, g);
-  return { projects: projectsOut, cold: coldOut, people: g.people.length, units: g.units.length, leads: g.leads.length, events: g.events.length, viewings: g.viewings.length, deals: dealOut.length, campaignLeads: linked, images: images.length };
+  return { projects: projectsOut, cold: coldOut, people: g.people.length, units: g.units.length, leads: g.leads.length, events: g.events.length, viewings: g.viewings.length, deals: dealOut.length, campaignLeads: linked, imagesPerUnit: 15 };
 }
 
 /** Primary projects through services/catalogue (the form's own path); offers are read from the notes, as the app does. */
@@ -225,10 +242,10 @@ async function main() {
   const args = process.argv.slice(2);
   const opt = (k) => (args.includes(k) ? args[args.indexOf(k) + 1] : null);
   const agencyId = opt("--agency");
-  if (!agencyId) return console.log("Usage: seed-aqar-prime-large.js --agency <id> [--images <dir>]");
+  if (!agencyId) return console.log("Usage: seed-aqar-prime-large.js --agency <id>");
   const pool = createPool();
   try {
-    console.log(JSON.stringify(await seedLarge(pool, agencyId, { imageDir: opt("--images") })));
+    console.log(JSON.stringify(await seedLarge(pool, agencyId)));
   } finally {
     await pool.end();
   }
