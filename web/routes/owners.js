@@ -9,11 +9,11 @@ const Phone = require("../../domain/phone");
 const { isManager, isAgencyOwner, isDataEntry } = require("../../lib/authz");
 const Portfolio = require("../../services/privatePortfolio");
 const Vis = require("../../lib/visibility");
-const { html, phoneLtr, phoneOrText } = require("../html");
+const { html, raw, phoneLtr, phoneOrText } = require("../html");
 const { icon } = require("../icons");
 
 const { L } = require("../../lib/copy");
-const { phoneHelp } = require("../views/phoneHelp");
+const { phoneHelp, phoneAttrs } = require("../views/phoneHelp");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const stamp = (d, lang) => new Date(d).toLocaleString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const PAGE = 50;
@@ -54,7 +54,7 @@ async function unitOwnerBlock(pool, viewer, listing, lang, csrf) {
     <label>${L(lang, "كود الليد اللي اشتراها (L-0042)", "Lead who bought it (L-0042)")}<input name="lead" dir="ltr" placeholder="L-0042"></label>
     <p class="muted small">${L(lang, "أو مالك جديد:", "or a new owner:")}</p>
     <label>${L(lang, "الاسم", "Name")}<input name="name" dir="auto" maxlength="120"></label>
-    <label>${L(lang, "الموبايل", "Mobile")}<input name="phone" inputmode="tel" dir="ltr">${phoneHelp(lang)}</label>
+    <label>${L(lang, "الموبايل", "Mobile")}<input name="phone" inputmode="tel" dir="ltr"${raw(phoneAttrs())}>${phoneHelp(lang)}</label>
     <button type="submit" class="secondary">${L(lang, "انقل", "Move")}</button>
   </form></details>`
     : "";

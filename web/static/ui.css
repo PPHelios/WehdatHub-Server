@@ -880,7 +880,7 @@ main .workspace-filters .sheet-actions > :is(button,a) { flex:0 1 auto; min-inli
 .clients-workspace [data-request-tabs] a { padding:8px 14px; border-radius:10px; font-size: var(--t-body-sm); text-decoration:none; }
 .clients-workspace [data-request-tabs] a[aria-current] { color:var(--brand-ink); background:var(--brand-soft); }
 .clients-workspace :is([data-request],form.card,.leadhead) { padding:18px; overflow-wrap:anywhere; }
-.clients-workspace form.card input[type=file] { padding:20px; background:var(--card-sub); border:1px dashed var(--muted); border-radius:12px; max-width:100%; }
+.clients-workspace form.card input[type=file] { padding:20px; background:var(--card-sub); border:1px dashed var(--muted); border-radius:var(--radius-field); max-width:100%; }
 .clients-workspace :is([data-add-request],form.card) :is(input:not([type=checkbox],[type=radio]),select,textarea) { border-radius:var(--radius-field); }
 @media(max-width:760px){
   .clients-workspace .lead-queues .lead-queue-filters { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
@@ -2025,3 +2025,8 @@ main .today-info a.listrow { margin: 0; padding: 8px; background: transparent; }
 
 /* A hint under a field (label > small) reads as a quiet caption, not as part of the label. */
 label > small { font-size: var(--t-caption); font-weight: 400; line-height: 1.45; color: var(--muted); }
+
+/* A field's error note: hidden until its box is wrong, then shown under the box (the row's other boxes stay put). */
+label > small.field-error { display: none; color: var(--bad-ink); font-weight: 500; }
+label:has(:is(input, select, textarea):is(:user-invalid, [aria-invalid="true"])) > small.field-error { display: block; }
+label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { border-color: var(--bad); }

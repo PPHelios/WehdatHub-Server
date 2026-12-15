@@ -8,7 +8,7 @@ const Stages = require("../../domain/leadStages");
 const Phone = require("../../domain/phone");
 const { PROPERTY_TYPES } = require("../../domain/fieldRules");
 const { typeLabel } = require("../../domain/describe");
-const { phoneHelp } = require("./phoneHelp");
+const { phoneHelp, phoneAttrs } = require("./phoneHelp");
 const Credits = require("../../services/credits");
 const { html, raw, phoneOrText } = require("../html");
 const { assignee } = require("./assignee");
@@ -98,6 +98,8 @@ function requestFields(lang, v = {}, { card = false } = {}) {
 /** The add form. values: { message, name, phone1..3, kind, source, source_other, lawful_basis, notes, assign_to, request (a search token saved as the client's request) } */
 function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, notice = null, error = null, duplicate = null, erased = false, extraSources = [], campaigns = [] }) {
   const known = Stages.SOURCES.some(([en]) => en === v.source) || extraSources.includes(v.source);
+  // After a refused save, the numbers the server could not read are marked so their note shows.
+  const bad = (k) => Boolean(error && v[k] && !Phone.toE164(v[k]));
   return html`<form id="lead-form" method="post" action="/app/leads/new" class="stack ui-form">
   <input type="hidden" name="_csrf" value="${csrf}">
   ${v.request ? html`<input type="hidden" name="request" value="${v.request}">` : ""}
@@ -116,8 +118,8 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
   <section class="card stack"><h2>👤 ${L(lang, "الليد", "Client")}</h2>
   <div class="pills" role="group" aria-label="${L(lang, "النوع", "Type")}">${Stages.KINDS.map((k) => html`<label class="pill"><input type="radio" name="kind" value="${k}"${chk((v.kind || "buyer") === k)}><span>${Stages.kindLabel(k, lang)}</span></label>`)}</div>
   <div class="grid">
+    <label>${L(lang, "الموبايل *", "Phone *")}<input name="phone1" value="${v.phone1 || ""}" dir="ltr" inputmode="tel" required${raw(phoneAttrs(bad("phone1")))} hx-post="/app/leads/check" data-no-lock hx-trigger="change" hx-target="#dup" hx-include="#lead-form">${phoneHelp(lang)}</label>
     <label>${L(lang, "الاسم", "Name")}<input name="name" value="${v.name || ""}" maxlength="60"></label>
-    <label>${L(lang, "الموبايل *", "Phone *")}<input name="phone1" value="${v.phone1 || ""}" dir="ltr" inputmode="tel" required hx-post="/app/leads/check" data-no-lock hx-trigger="change" hx-target="#dup" hx-include="#lead-form">${phoneHelp(lang)}</label>
 
     <label>${L(lang, "المصدر", "Source")}<select name="source"><option value="">—</option>${Stages.SOURCES.map(([en, ar]) => html`<option value="${en}"${sel(v.source === en)}>${lang === "en" ? en : ar}</option>`)}${extraSources.map((x) => html`<option value="${x}"${sel(v.source === x)}>${x}</option>`)}<option value="other"${sel(v.source && !known)}>${L(lang, "أخرى", "Other")}</option></select></label>
     ${campaigns.length ? html`<label>${L(lang, "الحملة", "Campaign")}<select name="campaign_id" data-campaign-pick><option value="">${L(lang, "تلقائي (حسب المصدر)", "Automatic (by source)")}</option>${campaigns.map((c) => html`<option value="${c.id}"${sel(v.campaign_id === c.id)}>${c.name} · ${c.platform}</option>`)}</select></label>` : ""}
@@ -127,8 +129,8 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
   </div>
   <div id="dup">${duplicate || ""}</div>
   <details class="fgroup"${v.phone2 || v.phone3 || v.notes || (v.source && !known) || v.source_other ? raw(" open") : ""}><summary>${L(lang, "تفاصيل أكتر", "More details")}</summary><div class="fbody grid">
-    <label>${L(lang, "رقم تاني", "Second phone")}<input name="phone2" value="${v.phone2 || ""}" dir="ltr" inputmode="tel" hx-post="/app/leads/check" data-no-lock hx-trigger="change" hx-target="#dup" hx-include="#lead-form">${phoneHelp(lang)}</label>
-    <label>${L(lang, "رقم تالت", "Third phone")}<input name="phone3" value="${v.phone3 || ""}" dir="ltr" inputmode="tel">${phoneHelp(lang)}</label>
+    <label>${L(lang, "رقم تاني", "Second phone")}<input name="phone2" value="${v.phone2 || ""}" dir="ltr" inputmode="tel"${raw(phoneAttrs(bad("phone2")))} hx-post="/app/leads/check" data-no-lock hx-trigger="change" hx-target="#dup" hx-include="#lead-form">${phoneHelp(lang)}</label>
+    <label>${L(lang, "رقم تالت", "Third phone")}<input name="phone3" value="${v.phone3 || ""}" dir="ltr" inputmode="tel"${raw(phoneAttrs(bad("phone3")))}>${phoneHelp(lang)}</label>
     <label>${L(lang, "مصدر تاني (اكتبه)", "Other source (type it)")}<input name="source_other" value="${v.source && !known ? v.source : v.source_other || ""}" maxlength="60"></label>
   </div>
   <label>${L(lang, "ملاحظات (داخلية)", "Notes (internal)")}<textarea name="notes" rows="2" maxlength="1000">${v.notes || ""}</textarea></label>

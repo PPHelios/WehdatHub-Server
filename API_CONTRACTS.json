@@ -3418,7 +3418,9 @@
       "when": ["d", "lang"]
     },
     "web/views/phoneHelp.js": {
-      "phoneHelp": ["lang"]
+      "phoneHelp": ["lang"],
+      "phoneAttrs": ["bad"],
+      "PHONE_PATTERN": "String"
     },
     "web/views/placeReview.js": {
       "placesSection": ["q", "lang", "csrf"]

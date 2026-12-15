@@ -142,9 +142,10 @@ function inputOf(body, manager) {
 
 /** The duplicate notice for the phones on the form (before saving). */
 async function duplicateNotice(pool, broker, body, lang) {
-  for (const raw of [body.phone1, body.phone2].filter(Boolean)) {
+  for (const [field, raw] of [["phone1", body.phone1], ["phone2", body.phone2]].filter(([, r]) => r)) {
     const e164 = Phone.toE164(raw);
-    if (!e164) return html`<p class="notice bad">⚠️ ${lang === "en" ? html`"${phoneLtr(raw)}" isn't a valid number.` : html`الرقم «${phoneLtr(raw)}» مش مظبوط.`}</p>`;
+    // A wrong number is shown under its own box (the box's note), not as a second message here.
+    if (!e164) return html`<span hidden data-bad-phone="${field}"></span>`;
     const found = await Leads.findByPhone(pool, broker, e164);
     if (found.lead) {
       return html`<p class="notice">📇 ${L(lang, "الرقم ده متسجل بالفعل:", "This number is already saved:")} <a href="${V.leadPath(found.lead)}">${Card.refLabel(found.lead.ref)} · ${phoneOrText(Card.displayName(found.lead, lang))}</a>. ${L(lang, "الحفظ هيضيف لليد ده.", "Saving adds to that lead.")}</p>`;

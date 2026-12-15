@@ -116,7 +116,7 @@ describe("add a lead", () => {
     const n = await form(c.agent, "/app/leads/check", c.csrf, { phone1: "01012345678" });
     expect(n.text).toMatch(/زميل/);
     expect(n.text).not.toContain("Sara");
-    expect((await form(c.agent, "/app/leads/check", c.csrf, { phone1: "12" })).text).toMatch(/مش مظبوط/);
+    expect((await form(c.agent, "/app/leads/check", c.csrf, { phone1: "12" })).text).toMatch(/data-bad-phone="phone1"/);
   });
 
   test("validation: phone required, lawful basis required, at most one manager-only assignment", async () => {

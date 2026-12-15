@@ -124,7 +124,7 @@ form.stack, .stack { display: grid; gap: 12px; }
 .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 label { display: grid; align-content: start; gap: 5px; font-size: var(--t-body-sm); font-weight: 600; color: var(--ink); }
 input, select, textarea, button { font: inherit; }
-input, select, textarea { width: 100%; padding: 10px 13px; border: 1px solid var(--line-strong); border-radius: var(--radius-field, 12px); background: var(--field); color: var(--ink); font-weight: 400; transition: border-color 0.16s var(--ease), box-shadow 0.16s var(--ease), background 0.16s var(--ease); }
+input, select, textarea { width: 100%; padding: 10px 13px; border: 1px solid var(--line-strong); border-radius: var(--radius-field); background: var(--field); color: var(--ink); font-weight: 400; transition: border-color 0.16s var(--ease), box-shadow 0.16s var(--ease), background 0.16s var(--ease); }
 input:hover:not(:disabled):not(:focus), select:hover:not(:disabled):not(:focus), textarea:hover:not(:disabled):not(:focus) { border-color: color-mix(in srgb, var(--brand-ink) 45%, var(--line-strong)); }
 textarea { min-height: 96px; resize: vertical; }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 0; border-color: var(--brand-ink); box-shadow: 0 0 0 3px var(--brand-soft); }
@@ -335,7 +335,7 @@ ol.photo-order img.img-bad { outline: 2px dashed var(--bad); cursor: pointer; }
   :root:not([data-theme="light"]) .today-head h1 { color: var(--ink); }
 }
 @media (min-width: 720px) { .today-head { margin: 0; padding: 24px 24px 62px; border-radius: 22px; box-shadow: var(--shadow); } }
-.searchbox { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 0 6px 0 14px; padding-inline: 14px 6px; border-radius: 16px; background: var(--card); color: var(--muted); border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); transition: border-color 0.16s var(--ease), box-shadow 0.16s var(--ease); }
+.searchbox { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 0 6px 0 14px; padding-inline: 14px 6px; border-radius: var(--radius-field); background: var(--card); color: var(--muted); border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); transition: border-color 0.16s var(--ease), box-shadow 0.16s var(--ease); }
 .searchbox:focus-within { border-color: var(--brand-ink); box-shadow: 0 0 0 3px var(--brand-soft); }
 .searchbox input { flex: 1; min-width: 0; min-height: 48px; border: 0; padding: 0; background: transparent; box-shadow: none; }
 .searchbox input:hover, .searchbox input:focus-visible { outline: 0; border: 0; box-shadow: none; }
@@ -1702,7 +1702,7 @@ dialog.edit-dialog:has([data-importeditor]) > form, .cp-modal > .stack { padding
 .ie-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
 .ie-field, .ie-block { display: grid; gap: 6px; align-content: start; min-width: 0; }
 .ie-label { font-size: var(--t-caption); color: var(--muted); font-weight: 600; }
-.ie-field input, .ie-field select { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; }
+.ie-field input, .ie-field select { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-field); background: var(--card); color: var(--ink); font: inherit; }
 .ie-field input:focus, .ie-field select:focus { outline: 2px solid var(--brand-ink); outline-offset: 1px; border-color: var(--brand-ink); }
 .ie-field.missing input, .ie-field.missing select { border-color: var(--bad); background: var(--bad-soft); }
 .ie-field.missing .ie-label, .ie-miss { color: var(--bad-ink); font-style: normal; font-weight: 700; }

@@ -4,7 +4,16 @@
 const { html } = require("../html");
 const { L } = require("../../lib/copy");
 
-/** "Mobile: 01012345678, or a foreign number with + and the country code. Landlines are not used." */
-const phoneHelp = (lang) => html`<small class="muted" data-phone-help>${L(lang, "موبايل بس (مش أرضي): 01012345678، أو رقم أجنبي بـ + وكود الدولة (+971…).", "Mobile only (no landlines): 01012345678, or a foreign number with + and the country code (+971…).")}</small>`;
+/**
+ * The note under a phone box. It stays hidden until the number is wrong (ui.css shows it when the box is
+ * :user-invalid or aria-invalid), so the boxes in a row stay lined up.
+ */
+const phoneHelp = (lang) => html`<small class="field-error" data-phone-help>${L(lang, "اكتب موبايل زي 01012345678، أو + وكود الدولة.", "Enter a mobile like 01012345678, or + and the country code.")}</small>`;
 
-module.exports = { phoneHelp };
+/** What a phone box may hold before the server checks it: digits (Latin or Arabic), +, spaces, dots, dashes, brackets. */
+const PHONE_PATTERN = "[0-9\\u0660-\\u0669+ .\\(\\)\\-]{8,24}";
+
+/** pattern + aria-invalid for a phone box; `bad` marks a number the server refused. */
+const phoneAttrs = (bad = false) => ` pattern="${PHONE_PATTERN}"${bad ? ' aria-invalid="true"' : ""}`;
+
+module.exports = { phoneHelp, phoneAttrs, PHONE_PATTERN };

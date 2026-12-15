@@ -941,6 +941,16 @@
     }
   }
   window.whShowError = showError;
+  // The duplicate check names a phone box the server could not read: mark that box so its note shows (ui.css), clear the rest.
+  document.addEventListener("htmx:afterSwap", function (e) {
+    var t = e.detail && e.detail.target;
+    if (!t || t.id !== "dup") return;
+    var form = t.closest("form") || document;
+    Array.prototype.forEach.call(form.querySelectorAll("input[name^='phone']"), function (box) {
+      if (t.querySelector("[data-bad-phone='" + box.name + "']")) box.setAttribute("aria-invalid", "true");
+      else box.removeAttribute("aria-invalid");
+    });
+  });
   document.addEventListener("DOMContentLoaded", function () { showError(null); });
   document.addEventListener("htmx:afterSwap", function (e) { if (e.detail && e.detail.target) showError(e.detail.target); });
   // htmx buttons (Fill from description, Review, duplicate check): say so when the server can't be reached.

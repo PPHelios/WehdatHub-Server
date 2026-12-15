@@ -29,7 +29,7 @@ const { importEditor, cellsFromForm } = require("../views/importEditor");
 const { stripMarkdown } = require("../views/units");
 
 const { L } = require("../../lib/copy");
-const { phoneHelp } = require("../views/phoneHelp");
+const { phoneHelp, phoneAttrs } = require("../views/phoneHelp");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const SHEET = { name: "sheet", maxCount: 1, accept: /^(text\/(csv|plain)|application\/(vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet|vnd\.ms-excel|csv|octet-stream|zip))$/ };
 const CHAT = { name: "chat", maxCount: 1, accept: /^(text\/plain|application\/(zip|x-zip-compressed|octet-stream))$/ };
@@ -446,7 +446,7 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
   <h2>${icon("phone", 18)} ${L(lang, "الشيت مفيهوش عمود تليفون المالك", "The sheet has no owner phone column")}</h2>
   <p>${L(lang, "من غير تليفون المالك الوحدة مبتتسجلش. اكتب رقم واحد لكل الصفوف، أو صلّح كل صف لوحده.", "A unit cannot be saved without the owner's phone. Type one phone for all rows, or fix each row on its own.")}</p>
   ${extra.dataEntry ? "" : html`<form method="post" action="/app/import/${imp.id}/batch" class="stack" data-batch-form="owner_phone"><input type="hidden" name="action" value="owner_phone"><input type="hidden" name="_csrf" value="${extra.csrf || ""}">
-  <label>${L(lang, "رقم تليفون المالك", "Owner phone")}<input name="value" type="tel" inputmode="tel" dir="ltr" autocomplete="off" maxlength="40" required placeholder="01012345678">${phoneHelp(lang)}</label>
+  <label>${L(lang, "رقم تليفون المالك", "Owner phone")}<input name="value" type="tel" inputmode="tel" dir="ltr" autocomplete="off" maxlength="40" required placeholder="01012345678"${raw(phoneAttrs())}>${phoneHelp(lang)}</label>
   <div class="row"><button name="scope" value="missing">${L(lang, "استخدمه للصفوف اللي من غير رقم", "Use it for rows with no phone")}</button><button name="scope" value="all" class="secondary">${L(lang, "استخدمه لكل الصفوف", "Use it for all rows")}</button></div></form>`}
 </section>`
       : "";
