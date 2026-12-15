@@ -623,7 +623,6 @@ main .today-head.home-header h1 { margin: 0; color: var(--ink); font-size: var(-
 .ui-stage-bars [data-stage="viewing"] { --chart-fill: var(--c-stage-viewing); }
 .ui-stage-bars [data-stage="negotiation"] { --chart-fill: var(--c-stage-negotiation); }
 .ui-stage-bars [data-stage="lost"] { --chart-fill: var(--c-stage-lost); }
-.ui-chart[data-chart="dash-weekly"] .bar:not(.last) { fill: color-mix(in srgb, var(--brand-ink) 68%, var(--card)); }
 .ui-chart[data-chart="dash-weekly"] .chart-link:is(:hover,:focus-visible) .bar { fill: var(--accent); }
 
 /* Dashboard workspace */
@@ -677,10 +676,9 @@ body:has(.agency-dashboard) {
 .ui-stage-bars [data-stage=won] { --chart-fill: var(--trend); }
 .ui-stage-bars [data-stage=future_opportunity] { --chart-fill: var(--c-stage-future); }
 .ui-stage-bars [data-stage=junk] { --chart-fill: var(--c-stage-junk); }
-.ui-source-bars li { --chart-fill: var(--c-chart-1); }
-.ui-source-bars li:nth-child(4n+2) { --chart-fill: var(--c-chart-2); }
-.ui-source-bars li:nth-child(4n+3) { --chart-fill: var(--c-chart-3); }
-.ui-source-bars li:nth-child(4n+4) { --chart-fill: var(--c-chart-4); }
+[data-lvl="1"] { --lvl: 30%; } [data-lvl="2"] { --lvl: 47%; } [data-lvl="3"] { --lvl: 64%; } [data-lvl="4"] { --lvl: 82%; } [data-lvl="5"] { --lvl: 100%; }
+.ui-chart :is(.bar, .hbar)[data-lvl]:not([data-lvl="0"]) { fill: color-mix(in srgb, var(--chart-fill) var(--lvl), var(--card)); }
+.ui-source-bars li[data-lvl] { --chart-fill: color-mix(in srgb, var(--c-chart-1) var(--lvl, 100%), var(--card)); }
 .agency-dashboard #weekly { grid-area: auto; }
 .agency-dashboard .agency-dashboard-overview #funnel { grid-area: auto; }
 .agency-dashboard #team-snapshot .ui-table a { text-decoration: none; color: var(--ink); }
