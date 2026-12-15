@@ -8,8 +8,8 @@ const MB = 1024 * 1024;
 // Voice notes are capped near 2 minutes by size (phones and browsers record at about 128-192 kbps).
 const VOICE_MAX_BYTES = 3 * MB;
 // Uploads are held in memory while they are read, so only a few run at once; the rest are told to try again in a moment
-// (Render's free plan has 512 MB; 4 uploads of up to 15 photos at 10 MB would otherwise be able to fill it).
-const MAX_PARALLEL = Number(process.env.UPLOADS_IN_PARALLEL) > 0 ? Number(process.env.UPLOADS_IN_PARALLEL) : 4;
+// (16 uploads of up to 15 photos at 10 MB is about 2.4 GB at worst, inside the OCI server's 12 GB).
+const MAX_PARALLEL = Number(process.env.UPLOADS_IN_PARALLEL) > 0 ? Number(process.env.UPLOADS_IN_PARALLEL) : 16;
 let active = 0;
 
 /**
