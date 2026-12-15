@@ -240,7 +240,7 @@ ${result && (n || result.more) ? html`<nav class="row between">${n ? html`<a hre
     const cols = await Promise.all(Stages.STAGES.map(async (s) => [s, await Leads.listLeads(pool, broker, { stage: s, brokerId, limit: Stages.isClosed(s) ? 10 : 40, offset: 0 })]));
     const brokers = manager ? await activeBrokers(pool, broker.agency_id) : [];
     const moved = /^L-\d{4,6}$/.test(String(req.query.moved || "")) ? req.query.moved : null;
-    const stageText = (stage) => Stages.stageLabel(stage, lang).replace(/^[^\p{L}\p{N}]+/u, "");
+    const stageText = (stage) => Stages.stageName(stage, lang);
     const count = (result) => `${result.rows.length}${result.more ? "+" : ""}`;
     // The card just moved keeps one view-transition name, so the browser glides it into its new column.
     const card = (l) => {
@@ -433,7 +433,7 @@ ${rows.length
       after_viewing: L(lang, "بعد المعاينة", "After showing")
     };
     const tabLabel = (t) => extraLabels[t] || (
-      t === "all" ? L(lang, "الكل", "All") : t === "due_today" ? L(lang, "النهارده", "Due today") : t === "overdue" ? L(lang, "متأخرة", "Overdue") : t === "no_answer" ? L(lang, "ما ردوش", "No answer") : t === "no_next_step" ? L(lang, "من غير خطوة جاية", "No next step") : t === "private" ? L(lang, "⭐ VIP", "⭐ VIP") : t === "portal" ? L(lang, "📩 ليدز جدد", "📩 New Leads") : Stages.stageLabel(t, lang));
+      t === "all" ? L(lang, "الكل", "All") : t === "due_today" ? L(lang, "النهارده", "Due today") : t === "overdue" ? L(lang, "متأخرة", "Overdue") : t === "no_answer" ? L(lang, "ما ردوش", "No answer") : t === "no_next_step" ? L(lang, "من غير خطوة جاية", "No next step") : t === "private" ? L(lang, "⭐ VIP", "⭐ VIP") : t === "portal" ? L(lang, "📩 ليدز جدد", "📩 New Leads") : Stages.stageName(t, lang));
     return page(req, res, {
       title: L(lang, "الليدز", "Leads"),
       nav: "leads",

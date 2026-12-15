@@ -571,49 +571,7 @@ body:has(input.pick:checked) .bulkbar { display: flex; }
 }
 .chipbar::-webkit-scrollbar { display: none; }
 .chipbar li { flex: 0 0 auto; }
-.chipbar a {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 0 15px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--card-bg);
-  color: var(--ink);
-  font-size: var(--t-body-sm);
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-  box-shadow: var(--shadow-sm);
-  transition: transform 0.15s var(--ease), background 0.15s var(--ease), border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
-}
-.chipbar a:hover {
-  background: var(--soft);
-  border-color: color-mix(in srgb, var(--brand) 45%, var(--line));
-  box-shadow: var(--shadow);
-  color: var(--ink);
-}
-@media (hover: hover) { .chipbar a:hover { transform: translateY(-1px); } }
-.chipbar a b {
-  min-width: 22px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--soft);
-  color: var(--brand-ink);
-  text-align: center;
-  font-size: var(--t-sm);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-:root[data-theme="dark"] .chipbar a b { color: var(--brand-ink); }
-.chipbar a[aria-current="page"] {
-  background: var(--brand-grad);
-  border-color: var(--brand);
-  color: var(--on-brand);
-  font-weight: 700;
-  box-shadow: 0 2px 10px color-mix(in srgb, var(--brand) 32%, transparent);
-}
+/* .chipbar a uses the shared chip in ui.css */
 .leadcard {
   display: flex;
   align-items: center;
@@ -1832,7 +1790,7 @@ span.chip, li.chip { min-height: 28px; padding: 3px 11px; border: 0; font-size: 
   box-shadow: var(--shadow);
 }
 .searchbox { box-shadow: var(--shadow); }
-.pill span, .chipbar a, .pill-link { box-shadow: var(--shadow-sm); }
+.pill span, .pill-link { box-shadow: var(--shadow-sm); }
 
 /* ==========================================================================
    POC Screen Refinements — Royal Dark Blue & Cool Depth Dark Green (CSS-only)
@@ -2738,8 +2696,7 @@ details.savebox[open] > form {
 }
 
 /* 4. Leads List & Lead Detail (web/routes/leads.js, web/views/leads.js) */
-.chipbar { gap: 10px; margin: 10px 0 16px; }
-.chipbar a[aria-current="page"] b { background: color-mix(in srgb, var(--c-shade) 16%, transparent); color: var(--on-brand); }
+.chipbar { gap: 6px; margin: 10px 0 16px; }
 .leadcard { padding: 16px 18px; gap: 14px; border-inline-start: 3px solid transparent; }
 .leadcard:has(.bad-text) { border-inline-start-color: var(--bad); }
 .leadcard:has(.chip.hot):not(:has(.bad-text)) { border-inline-start-color: var(--brand-ink); }

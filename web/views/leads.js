@@ -37,7 +37,7 @@ function leadRow(lead, lang, { manager = false, now = new Date(), selectable = f
 
   <a class="lc-main" href="${leadPath(lead)}">
     <span class="lc-top"><strong>${phoneOrText(Card.displayName(lead, lang))}</strong><span class="muted small" dir="ltr">${Card.refLabel(lead.ref)}</span></span>
-    <span class="tags"><span class="chip ${stageTone(lead.stage) ? "tone-" + stageTone(lead.stage) : ""}">${Stages.stageLabel(lead.stage, lang)}</span>${lead.hot_at ? html`<span class="chip hot">${L(lang, "مهتم جداً", "Very interested")}</span>` : ""}<span class="muted small">${Stages.kindLabel(lead.kind, lang)}</span>${leadSource(lead, lang)}</span>
+    <span class="tags"><span class="chip ${stageTone(lead.stage) ? "tone-" + stageTone(lead.stage) : ""}">${Stages.stageName(lead.stage, lang)}</span>${lead.hot_at ? html`<span class="chip hot">${L(lang, "مهتم جداً", "Very interested")}</span>` : ""}<span class="muted small">${Stages.kindLabel(lead.kind, lang)}</span>${leadSource(lead, lang)}</span>
     <span class="lead-followup"><span class="${overdue ? "bad-text" : "muted"} small">${!Stages.isClosed(lead.stage) ? icon("calendar", 14) : ""} ${lead.follow_up_status === "open"
       ? `${when(lead.next_follow_up_at, lang)}${overdue ? L(lang, " (متأخرة)", " (overdue)") : ""}`
       : Stages.isClosed(lead.stage) ? "" : L(lang, "مفيش خطوة جاية", "No next step")}</span>
@@ -62,7 +62,7 @@ function leadTableRow(lead, lang, { now = new Date(), selectable = false, backTo
   const meta = [Stages.kindLabel(lead.kind, lang), lead.source ? Stages.sourceLabel(lead.source, lang) : ""].filter(Boolean).join(" · ");
   return html`<tr data-lead="${ref}" class="${overdue ? "is-overdue" : ""}">
   <td class="primary"><div class="ui-person">${selectable ? html`<input class="pick" form="lead-bulk" type="checkbox" name="lead" value="${ref}:${lead.version}" aria-label="${L(lang, "اختار", "Select")} ${ref}">` : ""}<div><b><a href="${leadPath(lead)}">${phoneOrText(name)}</a></b><small><span dir="ltr">${ref}</span>${meta ? ` · ${meta}` : ""}</small></div></div></td>
-  <td data-label="${L(lang, "المرحلة", "Stage")}"><span class="ui-dot ${dotTone(lead.stage)}">${Stages.stageLabel(lead.stage, lang)}</span>${lead.hot_at ? html` <span class="ui-pill warn">${L(lang, "مهتم جداً", "Very interested")}</span>` : ""}</td>
+  <td data-label="${L(lang, "المرحلة", "Stage")}"><span class="ui-dot ${dotTone(lead.stage)}">${Stages.stageName(lead.stage, lang)}</span>${lead.hot_at ? html` <span class="ui-pill warn">${L(lang, "مهتم جداً", "Very interested")}</span>` : ""}</td>
   <td data-label="${L(lang, "الخطوة الجاية", "Next step")}" class="nowrap">${lead.follow_up_status === "open" ? html`<span class="${overdue ? "ui-overdue" : ""}">⏰ ${when(lead.next_follow_up_at, lang)}${overdue ? L(lang, " (متأخرة)", " (overdue)") : ""}</span>` : Stages.isClosed(lead.stage) ? dash : html`<span class="ui-muted">${L(lang, "مفيش خطوة جاية", "No next step")}</span>`}</td>
   <td data-label="${L(lang, "المسؤول", "Assignee")}">${assignee(lead, lang)}</td>
   <td class="acts">${Stages.isClosed(lead.stage) ? "" : callButtons(lead, lang, backTo)}${canNudge && overdue && lead.assigned_broker_id ? html`<form class="lc-acts" method="post" action="${leadPath(lead, "/nudge")}"><input type="hidden" name="back_to" value="${backTo}"><button type="submit" class="secondary small" title="${L(lang, "ابعت تذكير للبروكر", "Remind the broker")}">${icon("bell", 15)} ${L(lang, "ذكّره", "Remind")}</button></form>` : ""}${digits ? html`<a class="ui-btn quiet sm" href="tel:+${digits}" aria-label="${L(lang, "اتصال", "Call")} ${Card.displayName(lead, lang)}">📞</a>` : ""}</td>
@@ -153,7 +153,7 @@ function leadHeader(lead, lang) {
     : Stages.isClosed(lead.stage) ? "—" : html`<a href="#follow-up">${icon("calendar",16)} ${L(lang, "حدّد متابعة", "Schedule follow-up")}</a>`;
   return html`<article class="card leadhead" data-lead="${Card.refLabel(lead.ref)}" data-version="${lead.version}">
   <div class="lc-top"><h1>${phoneOrText(Card.displayName(lead, lang))}</h1><span class="chip" dir="ltr">${Card.refLabel(lead.ref)}</span>
-    <span class="chip new">${Stages.stageLabel(lead.stage, lang)}</span>
+    <span class="chip new">${Stages.stageName(lead.stage, lang)}</span>
     ${lead.hot_at ? html`<span class="chip hot">${L(lang, "مهتم جداً", "Very interested")}</span>` : ""}
     <ul class="tags lead-phones">${(lead.phones || []).map(p => html`<li><a href="${Phone.telUrl(p)}" dir="ltr">${icon("phone",16)} ${Phone.displayPhone(p)}</a></li>`)}</ul>
   </div>
