@@ -75,12 +75,36 @@ sample() {
   done
 }
 
+# What Postgres connections are doing, every 5 s: busy on CPU, waiting on a lock or on I/O, idle, or idle inside a transaction.
+waits() {
+  while true; do
+    docker exec pg psql -U postgres -d wehdathub -At -F ' ' -c "SELECT state, coalesce(wait_event_type || ':' || wait_event, 'running'), count(*) FROM pg_stat_activity WHERE datname = 'wehdathub' AND pid <> pg_backend_pid() AND backend_type = 'client backend' GROUP BY 1, 2" 2>/dev/null >>"$1"
+    sleep 5
+  done
+}
+
+# Where a search's time goes during one run: reading the request, the database, and the whole search before the page is drawn.
+diagnose() { # label start_unix
+  echo "--- diagnosis: $1"
+  docker exec pg psql -U postgres -d wehdathub -At -F ' | ' -c "SELECT 'searches ' || count(*), 'parse p50/p95 ' || percentile_cont(0.5) WITHIN GROUP (ORDER BY parse_ms)::int || '/' || percentile_cont(0.95) WITHIN GROUP (ORDER BY parse_ms)::int, 'db p50/p95 ' || percentile_cont(0.5) WITHIN GROUP (ORDER BY db_ms)::int || '/' || percentile_cont(0.95) WITHIN GROUP (ORDER BY db_ms)::int, 'total p50/p95 ' || percentile_cont(0.5) WITHIN GROUP (ORDER BY total_ms)::int || '/' || percentile_cont(0.95) WITHIN GROUP (ORDER BY total_ms)::int, 'sources ' || string_agg(DISTINCT source, ',') FROM search_log WHERE created_at > to_timestamp($2)" 2>&1
+  echo "connections (state, wait, samples x count):"
+  awk '{k = $1 " " $2; n[k] += $3; c[k]++} END {for (k in n) printf "  %s avg %.1f\n", k, n[k] / c[k]}' "$OUT/waits-$1.txt" | sort -k4 -nr | head -n 8
+  echo "top queries by total time this run:"
+  docker exec pg psql -U postgres -d wehdathub -At -F ' | ' -c "SELECT round(total_exec_time)::int || ' ms total', calls, round(mean_exec_time)::int || ' ms avg', left(regexp_replace(query, '\s+', ' ', 'g'), 120) FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 8" 2>&1
+  docker exec pg psql -U postgres -d wehdathub -Atq -c "SELECT pg_stat_statements_reset()" >/dev/null 2>&1
+  grep -o 'server error: .*' "$OUT/k6-$1.log" | sort | uniq -c | sort -nr | head -n 5
+  echo "--- end diagnosis"
+}
+
 k6run() { # label vus duration
-  local label=$1 vus=$2 dur=$3 pid
+  local label=$1 vus=$2 dur=$3 pid wpid start
+  start=$(date +%s)
+  waits "$OUT/waits-$label.txt" & wpid=$!
   sample "$OUT/res-$label.csv" & pid=$!
   taskset -c 2,3 k6 run -q --no-color -e BASE=http://127.0.0.1:3000 -e USERS="$OUT/users.json" -e OUT_DIR="$OUT" \
     -e TG_SECRET=$TG_SECRET -e SMOKE="${SMOKE:-0}" -e VUS="$vus" -e DURATION="$dur" -e LABEL="$label" "$ROOT/tests/load/k6/traffic.js" >"$OUT/k6-$label.log" 2>&1
-  kill $pid 2>/dev/null; wait $pid 2>/dev/null
+  kill $pid $wpid 2>/dev/null; wait $pid $wpid 2>/dev/null
+  diagnose "$label" "$start"
   [ -s "$OUT/k6-$label.json" ] || { tail -n 20 "$OUT/k6-$label.log"; fail "k6 run $label produced no summary"; }
 }
 
