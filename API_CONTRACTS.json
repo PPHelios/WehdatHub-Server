@@ -3406,7 +3406,7 @@
     "web/views/leads.js": {
       "brokerLabel": ["b", "lang", "now"],
       "callButtons": ["lead", "lang", "backTo"],
-      "requestFields": ["lang", "v"],
+      "requestFields": ["lang", "v", "params"],
       "leadRow": ["lead", "lang", "params"],
       "leadTableRow": ["lead", "lang", "params"],
       "leadForm": ["params"],
