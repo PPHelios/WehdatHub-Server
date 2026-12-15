@@ -24,6 +24,40 @@ const WINDOW_WORDS = { today: "today", yesterday: "yesterday", week: "this week"
 
 const filterOf = (tab) => ({ stage: Stages.STAGES.includes(tab) ? tab : null, dueToday: tab === "due_today", overdue: tab === "overdue", ...Leads.HOME_CALL_TABS[tab] });
 
+const STAGE_AND_HEALTH_TABS = {
+  ...Object.fromEntries(Stages.STAGES.map((stage) => [stage, { stage }])),
+  overdue: { overdue: true },
+  no_next_step: { noNextStep: true },
+  no_answer: { noAnswer: true }
+};
+
+/** Counts every stage plus open-pipeline bottlenecks in one query. */
+function countPipeline(pool, actor, { own = false, created = null, now = new Date() } = {}) {
+  return Leads.countTabs(pool, actor, { ...(own ? { brokerId: actor.id } : {}), ...(created ? { created } : {}) }, STAGE_AND_HEALTH_TABS, { now });
+}
+
+function closedSummary(counts, en) {
+  const closedTotal = (counts.won || 0) + (counts.lost || 0) + (counts.junk || 0);
+  if (!closedTotal) return "";
+  const junk = counts.junk ? (en ? ` · Junk ${counts.junk}` : ` · سبام ${counts.junk}`) : "";
+  return en ? `Closed: Won ${counts.won} · Lost ${counts.lost}${junk}` : `المقفول: اتقفلت ${counts.won} · ما تمّتش ${counts.lost}${junk}`;
+}
+
+function bottleneckLinks(counts, { en, who = {} } = {}) {
+  const specs = [
+    ["overdue", en ? "Overdue follow-ups" : "متابعات متأخرة"],
+    ["no_next_step", en ? "Without next step" : "من غير خطوة جاية"],
+    ["no_answer", en ? "No answer" : "ما بيردش"]
+  ];
+  return specs
+    .filter(([tab]) => counts[tab] > 0)
+    .map(([tab, title]) => ({ label: `${title} · ${counts[tab]}`, screen: "LeadsList", params: { tab, ...who, label: title } }));
+}
+
+function allStagesSuggestion({ en, own = false } = {}) {
+  return [{ label: en ? "All stages (incl. closed)" : "كل المراحل (شامل المقفول)", q: own ? (en ? "my leads status" : "حالة الليدز عندي") : (en ? "leads status" : "حالة الليدز ايه") }];
+}
+
 /** One bar per broker who holds some of the counted leads; nothing when only one does. */
 async function byBroker(pool, actor, filter, { tab, title, en, now }) {
   const to = tab ? { tab } : { queue: filter.queue };
@@ -64,8 +98,19 @@ async function answer(pool, actor, asked, { en, stageLabel, now = new Date() }) 
   if (asked.key === "funnel" || asked.key === "overall") {
     const overall = asked.key === "overall";
     const stages = overall ? Stages.STAGES : Stages.STAGES.filter((s) => !Stages.isClosed(s));
-    const links = await Promise.all(stages.map(async (s) => link(stageLabel(s), await count({ stage: s }), { tab: s })));
-    return chart(overall ? (en ? "All leads by stage" : "كل الليدز حسب المرحلة") : (en ? "Open leads by stage" : "الليدز المفتوحة حسب المرحلة"), "stages", links);
+    const counts = await countPipeline(pool, actor, { own, now });
+    const total = stages.reduce((sum, s) => sum + counts[s], 0);
+    const links = stages.map((s) => link(stageLabel(s), counts[s], { tab: s }));
+    const baseTitle = overall ? (en ? "All leads by stage" : "كل الليدز حسب المرحلة") : (en ? "Open leads by stage" : "الليدز المفتوحة حسب المرحلة");
+    const out = chart(`${baseTitle} · ${total}`, "stages", links);
+    if (overall) return out;
+    const closed = closedSummary(counts, en);
+    return {
+      ...out,
+      windowLabel: closed ? `${whose} · ${closed}` : whose,
+      links: bottleneckLinks(counts, { en, who }),
+      suggestions: allStagesSuggestion({ en, own })
+    };
   }
   if (asked.key === "stage") {
     const total = await count({ stage: asked.stage });
@@ -125,4 +170,4 @@ async function answer(pool, actor, asked, { en, stageLabel, now = new Date() }) 
   return reply(`${TITLES[key][i]}: ${one.total}`, [one.link], cards);
 }
 
-module.exports = { answer, byBroker };
+module.exports = { answer, byBroker, countPipeline, closedSummary, bottleneckLinks, allStagesSuggestion };

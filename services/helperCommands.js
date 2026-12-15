@@ -7,7 +7,7 @@
 const Stages = require("../domain/leadStages");
 const { hidesAvatar } = require("../domain/avatars");
 const Authz = require("../lib/authz");
-const { normalize, findMatchingBrokers, addCairoDaysYmd } = require("../domain/assistantRouter");
+const { normalize, closestNames, findMatchingBrokers, addCairoDaysYmd } = require("../domain/assistantRouter");
 const LeadCommand = require("./leadCommand");
 const Leads = require("./leads");
 const Viewings = require("./viewings");
@@ -160,7 +160,13 @@ function picksOf(selection) {
 async function resolveClient(pool, actor, text, pickedId, en) {
   const reply = (headline, extra = {}) => ({ intent: "lead_command", headline, cards: [], aiUsed: false, ...extra });
   const target = text.replace(/^(?:the\s+)?(?:lead|client|(?:ال)?(?:عميل|ليد))\s+/i, "");
-  const found = await LeadCommand.candidatesFor(pool, actor, text, target, { details: true, closed: true });
+  const candidates = (raw, name) => LeadCommand.candidatesFor(pool, actor, raw, name, { details: true, closed: true });
+  let found = await candidates(text, target);
+  if (!found.length) {
+    // Nobody by that name: offer the closest of the asker's own visible clients. Never picked without a tap.
+    const near = closestNames(await Leads.visibleNames(pool, actor), target);
+    found = (await Promise.all(near.map((n) => candidates(`L-${n.ref}`, `L-${n.ref}`)))).flat();
+  }
   const hit = pickedId && found.find((c) => c.id === pickedId);
   if (hit) return { lead: hit };
   if (!found.length) return { reply: reply(en ? "No matching client is available for this update." : "ملقيناش عميل مطابق.") };
@@ -187,8 +193,9 @@ async function resolveBroker(pool, actor, text, pickedId, en, clientPart, nameWi
     const whole = findMatchingBrokers(visible, nameWithL);
     if (whole.length === 1 && normalize(whole[0].name) === normalize(nameWithL)) text = nameWithL;
   }
-  const similar = findMatchingBrokers(visible, text);
+  let similar = findMatchingBrokers(visible, text);
   if (similar.length === 1) return { broker: similar[0], rows };
+  if (!similar.length) similar = closestNames(visible, text); // shown as buttons, never picked for them
   if (!similar.length) return { reply: reply(en ? "No matching broker is available." : "ملقيناش بروكر مطابق.") };
   return {
     reply: reply(en ? "Which broker do you mean?" : "تقصد أنهي بروكر؟", {
@@ -215,6 +222,8 @@ async function previewOf(pool, actor, cmd, { en, selection, now }) {
   if (cmd.kind === "helper_assign" && /\s(?:and|و)\s|[,،]/i.test(cmd.client)) {
     return reply(en ? "Send one client at a time to assign by name." : "عشان تنقل بالاسم، ابعت اسم عميل واحد كل مرة.");
   }
+  const schedulable = ["helper_followup_set", "helper_viewing_set", "helper_viewing_move"].includes(cmd.kind);
+  let askText = null;
   if (cmd.when && cmd.when.ask) {
     const ask = {
       day: en ? "Today or tomorrow?" : "النهارده ولا بكرة؟",
@@ -222,15 +231,22 @@ async function previewOf(pool, actor, cmd, { en, selection, now }) {
       past: en ? "That day has passed. Give an upcoming day, for example 12 Dec." : "اليوم ده عدّى. قولي يوم جاي، مثلاً 12 ديسمبر.",
       weekday: en ? "Today or next week? Give the date, for example 12 Dec." : "النهارده ولا الأسبوع الجاي؟ قولي التاريخ، مثلاً 12 ديسمبر."
     };
-    return reply(ask[cmd.when.ask]);
+    askText = ask[cmd.when.ask];
+    if (!schedulable) return reply(askText);
   }
   if ((cmd.kind === "helper_assign" || cmd.kind === "helper_nudge") && !Authz.isManager(actor) && !Authz.isTeamLead(actor)) {
     return reply(en ? "Only a manager or team lead can do this." : "ده للمدير أو قائد الفريق بس.");
   }
   const picks = picksOf(selection);
   const client = await resolveClient(pool, actor, cmd.client, picks.client, en);
-  if (client.reply) return client.reply;
+  // With the day or time still missing, an unsure client is not asked about yet: the time question comes first.
+  if (client.reply) return askText ? reply(askText) : client.reply;
   const lead = client.lead;
+  // Day or time missing: ask, and offer the client's day-and-slot picker instead of retyping.
+  if (askText) {
+    return reply(askText, { links: [{ screen: "Lead", label: en ? "Pick a day and time" : "اختار اليوم والميعاد",
+      params: { ref: `L-${String(lead.ref).replace(/^L-/i, "").padStart(4, "0")}`, schedule: cmd.kind === "helper_followup_set" ? "call" : "viewing" } }] });
+  }
   const name = lead.name ? `${lead.name} (${lead.ref})` : lead.ref; // the number says which namesake will change
   const st = lead; // visibility-checked by candidatesFor (details: assignee and follow-up status)
   const send = (headline, payload) => reply(headline, { preview: { kind: payload.kind }, confirmPayload: payload });

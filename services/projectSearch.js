@@ -162,6 +162,9 @@ async function search(pool, agencyId, filters = {}, { sort = "best", page = 1, p
     if (developer && p.developer_id !== developer) continue;
     if (places.length && !((p.place_ids || []).some((id) => placeIds.has(id)) || ProjectNotes.matchesPlace(p, places))) continue;
     if (featureKeys.length && !featureKeys.every((k) => (p.feature_keys || []).includes(k))) continue;
+    const isReady = (p.delivery_year != null && Number(p.delivery_year) <= new Date().getFullYear()) || /ready|فوري/i.test(p.delivery_raw || "");
+    if (f.delivery_ready && !isReady) continue;
+    if (f.delivery_by_year != null && !(p.delivery_year != null && Number(p.delivery_year) <= Number(f.delivery_by_year))) continue;
     const all = byProject.get(p.id) || [];
     const plans = plansOf.get(p.id) || [];
     const fitting = all.filter((u) =>

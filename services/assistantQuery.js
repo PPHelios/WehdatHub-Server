@@ -89,11 +89,11 @@ async function withNudgeFlags(pool, actor, rows) {
   return rows.map((b) => ({ ...b, brokerId: b.id, canNudgeBroker: b.id !== actor.id && (mgr || mine.has(b.id)) }));
 }
 
-async function runCrmLeads(pool, actor, queueHint, en, urgencyNow = null) {
+async function runCrmLeads(pool, actor, queueHint, en, urgencyNow = null, ownOnly = false) {
   const queue = queueHint || "waiting-over-1h";
-  const { rows, total } = await Leads.listLeads(pool, actor, { queue, limit: 5, oldestFirst: Boolean(urgencyNow) }, urgencyNow ? { now: urgencyNow } : undefined);
-  const canAssign = (isManagerOrOwner(actor) || isTeamLead(actor)) && allowsFeature(actor, "assignLeads");
-  const canNudge = (isManagerOrOwner(actor) || isTeamLead(actor)) && hasMultiBrokerScope(actor);
+  const { rows, total } = await Leads.listLeads(pool, actor, { queue, ...(ownOnly ? { brokerId: actor.id } : {}), limit: 5, oldestFirst: Boolean(urgencyNow) }, urgencyNow ? { now: urgencyNow } : undefined);
+  const canAssign = !ownOnly && (isManagerOrOwner(actor) || isTeamLead(actor)) && allowsFeature(actor, "assignLeads");
+  const canNudge = !ownOnly && (isManagerOrOwner(actor) || isTeamLead(actor)) && hasMultiBrokerScope(actor);
   const stuckHolders = new Set(rows.map((r) => r.assigned_broker_id).filter(Boolean));
   // Who holds the queue: a bar per broker when a manager or team lead sees more than one.
   const split = canNudge && queue !== "unassigned" ? await Leads.queueByBroker(pool, actor, { queue }, urgencyNow ? { now: urgencyNow } : undefined) : null;
@@ -135,8 +135,8 @@ async function runCrmLeads(pool, actor, queueHint, en, urgencyNow = null) {
         ? [{ kind: "bar_breakdown", title: en ? "By broker" : "حسب البروكر", rows: split.byBroker.slice(0, 8).map((b) => ({ key: String(b.id), label: b.name, count: b.count, link: { screen: "LeadsList", params: { queue, broker: String(b.id), label: `${labelMap[queue] || queue} · ${b.name}` } } })) }]
         : [])
     ],
-    actions: canAssign ? [{ kind: "open_queue", label: en ? "Open lead queue" : "افتح القائمة", queue }] : [],
-    links: [{ label: en ? "Open Leads" : "صفحة الليدز", screen: "LeadsList", params: { queue, label: labelMap[queue] || queue } }],
+    actions: [],
+    links: total > 0 ? [{ label: en ? "View all leads" : "عرض كل الليدز", screen: "LeadsList", params: { queue, ...(ownOnly ? { broker: actor.id } : {}), label: labelMap[queue] || queue } }] : [],
     aiUsed: false
   };
 }
@@ -246,6 +246,15 @@ function buildDisambiguateResponse({ queryText, rawBroker, matches, en, sameActi
   };
 }
 
+/** A name nobody has: buttons for the closest real names among the people the asker may name, or null. */
+function didYouMean({ people, raw, queryText, en, sameAction }) {
+  const near = Router.closestNames(people, raw);
+  return near.length ? {
+    ...buildDisambiguateResponse({ queryText, rawBroker: raw, matches: near, en, sameAction }),
+    headline: en ? `No one called "${raw}". Did you mean?` : `مفيش حد بالاسم "${raw}". تقصد مين؟`
+  } : null;
+}
+
 /** The equal-length window right before `range`, for metric deltas. */
 function prevRange(range) {
   const span = range.until.getTime() - range.since.getTime();
@@ -276,24 +285,223 @@ function withSummaries(r, en) {
   return { ...r, cards: r.cards.map((c) => (c.kind === "bar_breakdown" && !c.summary ? { ...c, summary: Charts.barSummary(c.title, c.rows, en) } : c)) };
 }
 
-/** "prices in <area>": histogram of the agency's active EGP sale prices there (units the actor may see). */
-async function runPrices(pool, actor, routeInfo, en, budget = null) {
-  const place = String(routeInfo.areaQuery || "").trim();
+const PRICE_TYPE_RES = [
+  ["apartment", /\bapartments?\b|شقه|شقة|شقق/i],
+  ["i_villa", /\bi[\s-]?villas?\b|(?:اي|آي)\s*فيلا/i],
+  ["twin_villa", /\btwin\s*(?:houses?|villas?)\b|توين\s*(?:هاوس|فيلا)/i],
+  ["villa", /\bvillas?\b|فيلا|فيلات/i],
+  ["duplex", /\bduplex(?:es)?\b|دوبلكس/i],
+  ["penthouse", /\bpenthouses?\b|بنتهاوس/i],
+  ["townhouse", /\btownhouses?\b|تاون\s*هاوس/i],
+  ["chalet", /\bchalets?\b|شاليه|شاليهات/i],
+  ["studio", /\bstudios?\b|استوديو|ستوديو/i],
+  ["office", /\boffices?\b|مكتب|مكاتب/i],
+  ["shop", /\bshops?\b|محل|محلات/i],
+  ["clinic", /\bclinics?\b|عياده|عيادة|عيادات/i],
+  ["commercial", /\bcommercial\b|تجاري|وحدة تجارية/i],
+  ["land", /\bland\b|ارض|أرض|اراضي/i],
+  ["triplex", /\btriplex(?:es)?\b|تريبلكس/i],
+  ["sky_loft", /\bsky\s*lofts?\b|سكاي\s*لوفت/i],
+  ["basement", /\bbasements?\b|بدروم/i],
+  ["maisonette", /\bmaisonettes?\b|مازونيت/i],
+  ["roof", /\broofs?\b|روف/i],
+];
+
+/** "prices in <area>": histogram + median by unit type and compound/area for active EGP sale/rent units. */
+async function runPrices(pool, actor, routeInfo, en, budget = null, rawText = "") {
+  const place = String(routeInfo.areaQuery || "")
+    .replace(/^(?:(?:sale|rent|for|units?|apartments?|villas?|duplex(?:es)?|penthouses?|townhouses?|twin(?:\s*(?:house|villa)s?)?|i[\s-]?villas?|chalets?|studios?|offices?|shops?|clinics?|commercial|land|triplex(?:es)?|sky\s*lofts?|basements?|maisonettes?|roofs?|الوحدات|(?:ال)?شقق|(?:ال)?شقة|(?:ال)?فيلات|(?:ال)?فيلا|(?:ال)?دوبلكس|(?:ال)?بنتهاوس|(?:ال)?تاون\s*هاوس|(?:ال)?توين\s*(?:هاوس|فيلا)|(?:ال)?(?:اي|آي)\s*فيلا|(?:ال)?شاليهات|(?:ال)?شاليه|(?:ال)?استوديو|(?:ال)?ستوديو|(?:ال)?مكاتب|(?:ال)?مكتب|(?:ال)?محلات|(?:ال)?محل|(?:ال)?عيادات|(?:ال)?عيادة|(?:ال)?تجاري|(?:ال)?اراضي|(?:ال)?ارض|(?:ال)?تريبلكس|(?:ال)?روف|(?:ال)?بدروم|(?:ال)?مازونيت|(?:ال)?سكاي\s*لوفت|البيع|الايجار|للبيع|للايجار)\s+)+/i, "")
+    .trim();
+  const byArea = await require("./areaSearch").scope(pool, [place]).catch(() => null);
+  const areas = byArea?.scope?.areas || [];
+  const subzones = byArea?.scope?.subzones || [];
+  const mp = await pool.query(
+    `SELECT name_en, name_ar FROM map_places
+      WHERE approved AND (lower(name_en) = lower($1)
+        OR replace(replace(replace(replace(name_ar,'أ','ا'),'إ','ا'),'آ','ا'),'ة','ه') = $1
+        OR $1 = ANY(aliases)) LIMIT 3`,
+    [place]
+  ).catch(() => ({ rows: [] }));
+  const patterns = [...new Set([
+    place,
+    ...mp.rows.flatMap((r) => [r.name_en?.replace(/\s+Compound$/i, ""), r.name_ar]),
+  ].filter(Boolean).map((p) => `%${p.replace(/[%_\\]/g, "")}%`))];
+  const wantRent = /\brent\b|ايجار|إيجار/i.test(rawText);
+  const wantSale = /\bsale\b|بيع/i.test(rawText);
+  const types = wantRent && !wantSale ? ["rent"] : wantSale && !wantRent ? ["sale"] : ["sale", "rent"];
+  const unitType = PRICE_TYPE_RES.find(([, re]) => re.test(rawText))?.[0] || null;
+  const { TYPE_LABELS } = require("../domain/describe");
+  const typeWord = unitType ? (TYPE_LABELS[unitType]?.[en ? 1 : 0] || unitType) : null;
+  const args = [actor.agency_id, patterns, types];
+  const typeCond = unitType ? ` AND property_type = $${args.push(unitType)}` : "";
+  const textMatch = "(compound ILIKE ANY($2::text[]) OR district ILIKE ANY($2::text[]) OR city ILIKE ANY($2::text[]))";
+  const areaCond = areas.length || subzones.length
+    ? `(area_id = ANY($${args.push(areas)}::uuid[]) OR subzone_id = ANY($${args.push(subzones)}::uuid[]) OR ${textMatch})`
+    : textMatch;
   const { rows } = await pool.query(
-    `SELECT price_value FROM listings
-      WHERE ${Vis.units("listings")} AND agency_id = $1 AND status = 'active' AND listing_type = 'sale' AND price_value > 0
-        AND coalesce(details->>'currency', 'EGP') = 'EGP'
-        AND (compound ILIKE $2 OR district ILIKE $2 OR city ILIKE $2) LIMIT 2000`,
-    [actor.agency_id, `%${place.replace(/[%_\\]/g, "")}%`]
+    `SELECT code, price_value, area_value, listing_type, property_type, confirmed_at, updated_at, created_at,
+            COALESCE(NULLIF(compound, ''), NULLIF(district, '')) AS subplace
+       FROM listings
+      WHERE ${Vis.units("listings")} AND agency_id = $1 AND status = 'active' AND listing_type = ANY($3::text[]) AND price_value > 0
+        AND coalesce(details->>'currency', 'EGP') = 'EGP'${typeCond}
+        AND ${areaCond} LIMIT 2000`,
+    args
   );
-  const card = Charts.priceRangeCard({ title: en ? `Prices in ${place}` : `الأسعار في ${place}`, place, prices: rows.map((r) => r.price_value), budget, en, link: { screen: "Prices", params: {} } });
+  const cutoff = Date.now() - 90 * 86400 * 1000;
+  const medOf = (nums) => {
+    const s = nums.slice().sort((a, b) => a - b);
+    return s.length ? s[Math.floor((s.length - 1) / 2)] : null;
+  };
+  const cleanPriceRows = (list, lt) => {
+    const fresh = list.filter((r) => {
+      const ts = r.confirmed_at || r.updated_at || r.created_at;
+      return !ts || new Date(ts).getTime() >= cutoff;
+    });
+    const useFresh = fresh.length >= 3;
+    const working = useFresh ? fresh : list;
+    const staleCount = useFresh ? list.length - fresh.length : 0;
+    const includesStale = !useFresh && list.length > fresh.length;
+    if (working.length < 4) return { rows: working, outliers: [], staleCount, includesStale };
+
+    const allPrices = working.map((r) => Number(r.price_value)).filter((x) => x > 0);
+    const allM2 = working.filter((r) => Number(r.area_value) >= 20).map((r) => Number(r.price_value) / Number(r.area_value));
+    const overallPriceMed = medOf(allPrices);
+    const overallM2Med = allM2.length >= 3 ? medOf(allM2) : null;
+    const byType = new Map();
+    for (const r of working) {
+      const t = String(r.property_type || "");
+      if (!byType.has(t)) byType.set(t, []);
+      byType.get(t).push(r);
+    }
+    const kept = [];
+    const outliers = [];
+    for (const r of working) {
+      const group = byType.get(String(r.property_type || "")) || [];
+      let val = Number(r.price_value);
+      let refMed = null;
+      if (lt === "sale") {
+        const typeM2 = group.filter((x) => Number(x.area_value) >= 20).map((x) => Number(x.price_value) / Number(x.area_value));
+        if (Number(r.area_value) >= 20 && (typeM2.length >= 3 || overallM2Med)) {
+          val = Number(r.price_value) / Number(r.area_value);
+          refMed = typeM2.length >= 3 ? medOf(typeM2) : overallM2Med;
+        } else {
+          const typePrices = group.map((x) => Number(x.price_value)).filter((x) => x > 0);
+          refMed = typePrices.length >= 3 ? medOf(typePrices) : overallPriceMed;
+        }
+      } else {
+        const typePrices = group.map((x) => Number(x.price_value)).filter((x) => x > 0);
+        refMed = typePrices.length >= 3 ? medOf(typePrices) : overallPriceMed;
+      }
+      if (refMed && (val < refMed / 3 || val > refMed * 3)) outliers.push(r);
+      else kept.push(r);
+    }
+    if (kept.length >= 3) return { rows: kept, outliers, staleCount, includesStale };
+    return { rows: working, outliers: [], staleCount, includesStale };
+  };
+  const qMoney = (val, isEn) => val >= 1e6
+    ? `${+(val / 1e6).toFixed(1)} ${isEn ? "million" : "مليون"}`
+    : `${Math.round(val / 1e3)} ${isEn ? "k" : "الف"}`;
+  const enrichPriceCard = (card, clean, lt) => {
+    if (!card) return null;
+    const modeWord = lt === "sale" ? (en ? "for sale" : "للبيع") : (en ? "for rent" : "للإيجار");
+    const baseQ = en ? `${typeWord ? `${typeWord} ` : ""}${modeWord} in ${place}` : `${typeWord ? `${typeWord} ` : ""}${modeWord} في ${place}`;
+    const bins = card.bins.map((b, i) => {
+      if (!b.count) return b;
+      const q = card.bins.length === 1
+        ? baseQ
+        : i === 0
+          ? (en ? `${baseQ} under ${qMoney(b.to, true)}` : `${baseQ} تحت ${qMoney(b.to, false)}`)
+          : i === card.bins.length - 1
+            ? (en ? `${baseQ} above ${qMoney(b.from, true)}` : `${baseQ} فوق ${qMoney(b.from, false)}`)
+            : (en ? `${baseQ} from ${qMoney(b.from, true)} to ${qMoney(b.to, true)}` : `${baseQ} من ${qMoney(b.from, false)} ل ${qMoney(b.to, false)}`);
+      return { ...b, link: { screen: "Search", params: { q } } };
+    });
+    const { outliers, staleCount, includesStale } = clean;
+    let note;
+    let noteLink;
+    if (outliers.length > 0) {
+      const codes = outliers.slice(0, 3).map((r) => r.code).filter(Boolean).join(en ? ", " : "، ");
+      note = en
+        ? `Excluded ${outliers.length} unusual-price unit(s)${codes ? ` (${codes})` : ""}${staleCount ? ` and ${staleCount} older (90d+) unit(s)` : ""}`
+        : `استبعدنا ${outliers.length} وحدة بسعر غير معتاد${codes ? ` (${codes})` : ""}${staleCount ? ` و${staleCount} وحدة قديمة (+90 يوم)` : ""}`;
+      if (outliers[0]?.code) noteLink = { label: en ? `Review ${outliers[0].code}` : `راجع ${outliers[0].code}`, screen: "Search", params: { q: outliers[0].code } };
+    } else if (staleCount > 0) {
+      note = en ? `Excluded ${staleCount} unit(s) not updated in 90+ days` : `استبعدنا ${staleCount} وحدة متحدثتش من أكتر من 90 يوم`;
+      noteLink = { label: en ? "Review stale units" : "راجع الوحدات القديمة", screen: "Search", params: { q: en ? "stale units" : "الوحدات اللي متحدثتش" } };
+    } else if (includesStale) {
+      note = en ? "Includes older units (90d+) — confirm prices" : "شامل وحدات قديمة (+90 يوم) محتاجة تأكيد سعر";
+      noteLink = { label: en ? "Review stale units" : "راجع الوحدات القديمة", screen: "Search", params: { q: en ? "stale units" : "الوحدات اللي متحدثتش" } };
+    }
+    return { ...card, listingType: lt, bins, ...(note ? { note } : {}), ...(noteLink ? { noteLink } : {}) };
+  };
+
+  const sale = rows.filter((r) => r.listing_type === "sale");
+  const rent = rows.filter((r) => r.listing_type === "rent");
+  const saleClean = cleanPriceRows(sale, "sale");
+  const rentClean = cleanPriceRows(rent, "rent");
+  const scopeLabel = typeWord ? `${typeWord} ` : "";
+  const saleRaw = Charts.priceRangeCard({ title: en ? `${scopeLabel}Sale prices in ${place}` : `أسعار بيع ${scopeLabel}في ${place}`, place, prices: saleClean.rows.map((r) => r.price_value), budget, en, link: { screen: "Prices", params: {} } });
+  const rentRaw = Charts.priceRangeCard({ title: en ? `${scopeLabel}Rent prices in ${place}` : `أسعار إيجار ${scopeLabel}في ${place}`, place, prices: rentClean.rows.map((r) => r.price_value), en, link: { screen: "Prices", params: {} } });
+  const saleCard = enrichPriceCard(saleRaw, saleClean, "sale");
+  const rentCard = enrichPriceCard(rentRaw, rentClean, "rent");
+  const shortPrice = (n) => n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(/\.0$/, "")}${en ? "M" : " م"}` : n >= 1e3 ? `${Math.round(n / 1e3)}${en ? "K" : " ألف"}` : String(Math.round(n));
+  const breakdown = (list, keyFn, title, queryFor, listingType) => {
+    const map = new Map();
+    for (const r of list) {
+      const k = keyFn(r);
+      if (!k) continue;
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push(Number(r.price_value));
+    }
+    if (map.size < 2) return null;
+    const grouped = [...map.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 6).map(([label, vals]) => {
+      vals.sort((a, b) => a - b);
+      const med = vals[Math.floor((vals.length - 1) / 2)];
+      return { key: label, label, count: vals.length, valueLabel: `${shortPrice(med)} (${vals.length})`, link: { screen: "Search", params: { q: queryFor(label) } } };
+    });
+    return { kind: "bar_breakdown", title, listingType, rows: grouped };
+  };
+  const cardsFor = (list, lt) => {
+    const modeWord = lt === "sale" ? (en ? "for sale" : "للبيع") : (en ? "for rent" : "للإيجار");
+    const out = [];
+    if (!unitType) {
+      const tc = breakdown(
+        list,
+        (r) => TYPE_LABELS[String(r.property_type || "").toLowerCase()]?.[en ? 1 : 0] || r.property_type,
+        en ? "Median by unit type" : "المتوسط حسب النوع",
+        (label) => en ? `${label} ${modeWord} in ${place}` : `${label} ${modeWord} في ${place}`,
+        lt
+      );
+      if (tc) out.push(tc);
+    }
+    const ac = breakdown(
+      list,
+      (r) => r.subplace,
+      en ? "Median by compound / area" : "المتوسط حسب الكمبوند / المنطقة",
+      (label) => {
+        const prefix = typeWord ? `${typeWord} ${modeWord}` : modeWord;
+        return en ? `${prefix} in ${label}` : `${prefix} في ${label}`;
+      },
+      lt
+    );
+    if (ac) out.push(ac);
+    return out;
+  };
+  const cards = [
+    ...(saleCard ? [saleCard, ...cardsFor(saleClean.rows, "sale")] : []),
+    ...(rentCard ? [rentCard, ...cardsFor(rentClean.rows, "rent")] : []),
+  ];
+  const totalCount = (saleCard ? saleClean.rows.length : 0) + (rentCard ? rentClean.rows.length : 0);
+  const headline = saleCard && rentCard
+    ? (en ? `Prices in ${place} (${totalCount} units)` : `أسعار ${scopeLabel}في ${place} (${totalCount} وحدة)`)
+    : (saleCard || rentCard)?.summary || (en ? `Not enough ${typeWord ? `${typeWord} ` : ""}units in ${place} to draw a price range (need 3+).` : `مفيش ${typeWord || "وحدات"} كفاية في ${place} نرسم منها نطاق الأسعار (محتاج 3 على الأقل).`);
   return {
     intent: "crm_prices",
-    headline: card ? card.summary : (en ? `Not enough units in ${place} to draw a price range (need 3+).` : `مفيش وحدات كفاية في ${place} نرسم منها نطاق الأسعار (محتاج 3 على الأقل).`),
-    windowLabel: en ? "Active resale sale units" : "وحدات البيع المتاحة",
-    cards: card ? [card] : [],
+    headline,
+    windowLabel: saleCard && rentCard ? (en ? "Sale & rent · active EGP units" : "بيع وإيجار · وحدات متاحة") : (en ? "Active EGP units" : "وحدات متاحة"),
+    cards,
     actions: [],
-    links: [{ label: en ? "Price insights" : "أسعار المتر", screen: "Prices", params: {} }],
+    links: [{ label: en ? "All area prices" : "جدول الأسعار", screen: "Prices", params: {} }],
     aiUsed: false
   };
 }
@@ -520,13 +728,13 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
   }
 
   if (route === "crm_broker") {
-    const matches = self ? board.filter((b) => b.id === actor.id) : Router.findMatchingBrokers(board, brokerQuery).filter((candidate) => !routeInfo.selectedBroker || candidate.id === routeInfo.selectedBroker);
+    const matches = self ? board.filter((b) => b.id === actor.id) : Router.pickBrokers(board, brokerQuery, routeInfo.selectedBroker);
     if (matches.length > 1) {
       return buildDisambiguateResponse({ queryText: cleanText || brokerQuery, rawBroker: brokerQuery, matches, en, sameAction: routeInfo.sameAction });
     }
     const match = matches[0] || null;
     if (!match) {
-      return {
+      return didYouMean({ people: board, raw: brokerQuery, queryText: cleanText || brokerQuery, en, sameAction: routeInfo.sameAction }) || {
         intent: "clarify",
         headline: en ? `Could not find a team member matching "${brokerQuery}".` : `ملقيناش حد في الفريق بالاسم "${brokerQuery}".`,
         windowLabel: en ? range.labelEn : range.labelAr,
@@ -600,14 +808,37 @@ async function bookedViewingsCount(pool, actor, range) {
       WHERE ${Vis.leads("l")} AND l.agency_id = $1
         AND (EXISTS (SELECT 1 FROM viewings v WHERE v.agency_id = l.agency_id AND v.lead_id = l.id AND v.status <> 'cancelled'
                       AND v.starts_at >= $2 AND v.starts_at < $3)
-             OR (l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing' AND l.stage NOT IN ${Stages.CLOSED_SQL}
-                 AND l.next_follow_up_at >= $2 AND l.next_follow_up_at < $3)
              OR EXISTS (SELECT 1 FROM lead_events e WHERE e.agency_id = l.agency_id AND e.lead_id = l.id AND e.kind = 'follow_up_done'
                          AND e.undone_at IS NULL AND e.data->>'kind' = 'viewing'
                          AND (e.data->>'at')::timestamptz >= $2 AND (e.data->>'at')::timestamptz < $3))${scopeSql}`,
     params
   );
   return rows[0].n;
+}
+
+/** How far ahead a lease question looks, from its own words; 90 days when it says nothing. */
+function leaseDays(text, now) {
+  const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(now).split("-").map(Number);
+  const toEndOfMonth = (ahead) => Math.round((Date.UTC(y, m + ahead, 0) - Date.UTC(y, m - 1, d)) / 86400000);
+  const n = /(\d{1,3})\s*(يوم|ايام|days?|اسابيع|اسبوع|weeks?|شهور|اشهر|شهر|months?)/.exec(text);
+  if (n) return Math.min(730, Math.max(1, Number(n[1]) * (/^(?:يوم|ايام|day)/.test(n[2]) ? 1 : /^(?:اسابيع|اسبوع|week)/.test(n[2]) ? 7 : 30)));
+  if (/اسبوعين/.test(text)) return 14;
+  if (/شهرين/.test(text)) return 60;
+  if (/شهر الجاي|next month/.test(text)) return toEndOfMonth(1);
+  if (/الشهر ده|this month/.test(text)) return toEndOfMonth(0);
+  if (/اسبوع|week/.test(text)) return 7;
+  return 90;
+}
+
+/** Which money question this is (normalized text): what I was paid, what was collected, what the company or the brokers got, cash not handed over. */
+function readMoneyQuestion(text) {
+  const t = text.replace(/[؟?]+$/, "").trim().replace(/\s+(?:الشهر ده|this month)$/, "");
+  if (/^(?:(?:كام |فيه كام )?فلوس (?:لسه )?مع (?:ال)?(?:وسطا|وسطاء|بروكرز|سيلز)|(?:how much )?(?:client )?cash (?:is )?(?:still )?with (?:the )?brokers)$/.test(t)) return "cash";
+  if (/^(?:(?:ال)?(?:بروكرز|بروكر|وسطاء|فريق|تيم|موظفين|سيلز) (?:اخدوا|اخدو|اخدت|اخد|قبضوا|قبضو|قبض) كام|how much (?:did|have) (?:the )?(?:brokers|team|staff|employees) (?:get|got|been paid|receive|received)|how much (?:was|were) (?:the )?(?:brokers|team|staff|employees) paid)$/.test(t)) return "brokers";
+  if (/^(?:(?:ال)?(?:شركه|مكتب) (?:اخدت|اخد|حصلت|دخلها) كام|how much (?:did|has) (?:the )?(?:company|agency) (?:get|got|receive|received))$/.test(t)) return "company";
+  if (/^(?:how much was i paid|اتدفع ?لي كام)$/.test(t)) return "me";
+  if (/^(?:how much did (?:i|we) collect|حصلنا كام)$/.test(t)) return "collected";
+  return null;
 }
 
 async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "") {
@@ -637,13 +868,13 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
         brokerName = actor.name || null;
       } else {
         const { rows: brokers } = await pool.query("SELECT id, name FROM brokers WHERE agency_id = $1 ORDER BY is_active DESC, name", [actor.agency_id]);
-        const matches = Router.findMatchingBrokers(brokers, routeInfo.brokerQuery).filter((candidate) => !routeInfo.selectedBroker || candidate.id === routeInfo.selectedBroker);
+        const matches = Router.pickBrokers(brokers, routeInfo.brokerQuery, routeInfo.selectedBroker);
         if (matches.length > 1) {
           return buildDisambiguateResponse({ queryText: cleanText || routeInfo.brokerQuery, rawBroker: routeInfo.brokerQuery, matches, en, sameAction: routeInfo.sameAction });
         }
         const match = matches[0] || null;
         if (!match) {
-          return {
+          return didYouMean({ people: brokers, raw: routeInfo.brokerQuery, queryText: cleanText || routeInfo.brokerQuery, en, sameAction: routeInfo.sameAction }) || {
             intent: "clarify",
             headline: en ? `Could not find a team member matching "${routeInfo.brokerQuery}".` : `ملقيناش حد بالاسم "${routeInfo.brokerQuery}".`,
             windowLabel: en ? range.labelEn : range.labelAr,
@@ -794,13 +1025,10 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       ...(brokerId ? { broker: brokerId } : {}),
       label: [en ? "Showings" : "المعاينات", en ? range.labelEn : range.labelAr, who].filter(Boolean).join(" · ")
     });
-    const split = { booked: 0, confirmed: 0, planned: 0 };
+    const split = { booked: 0, confirmed: 0 };
     for (const r of rows) {
-      if (r.viewing_state === "planned") split.planned += 1;
-      else {
-        split.booked += 1;
-        if (r.viewing_state === "confirmed") split.confirmed += 1;
-      }
+      split.booked += 1;
+      if (r.viewing_state === "confirmed") split.confirmed += 1;
     }
     const byBroker = new Map();
     for (const r of rows) {
@@ -817,33 +1045,27 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     const subject = routeInfo.brokerName ? `${routeInfo.brokerName} · ` : "";
     const headline = routeInfo.next
       ? subject + (rows[0] ? `${en ? "Next showing" : "المعاينة الجاية"}: ${day(rows[0].at)} · ${rows[0].name || Card.refLabel(rows[0].ref)}` : en ? "No showing coming up" : "مفيش معاينة جاية")
+      : rows.length === 0
+      ? subject + (en ? `No booked showings ${lbl}` : `مفيش معاينات محجوزة ${lbl}`)
       : subject + (en
-      ? `${rows.length} showing(s) ${lbl} — ${split.booked} on the calendar${split.confirmed ? ` (${split.confirmed} confirmed by the client)` : ""} · ${split.planned} noted as follow-up only`
-      : `${rows.length} معاينة ${lbl} — ${split.booked} في الكالندر${split.confirmed ? ` (${split.confirmed} الليد أكّد)` : ""} · ${split.planned} متسجلة كمتابعة بس`);
+      ? `${rows.length} booked showing(s) ${lbl}${split.confirmed ? ` — ${split.confirmed} confirmed by the client` : ""}`
+      : `${rows.length} معاينة محجوزة ${lbl}${split.confirmed ? ` — ${split.confirmed} الليد أكّد` : ""}`);
     return {
       intent: "crm_viewings",
       headline,
       windowLabel: lbl,
-      cards: [
-        {
-          kind: "metric_row",
-          items: [
-            { label: en ? "Showings" : "المعاينات", value: rows.length, tone: rows.length ? "ok" : "neutral" },
-            ...(showBrokers ? [{ label: en ? "Brokers active" : "بروكرز عندهم معاينات", value: byBroker.size - Number(byBroker.has(null)), tone: "neutral" }] : [])
-          ]
-        },
-        ...(showBrokers && byBroker.size
-          ? [{
-              kind: "bar_breakdown",
-              title: en ? "By broker" : "حسب البروكر",
-              rows: [...byBroker.values()].sort((a, b) => b.n - a.n).map(({ id, label, n }) => ({ key: id || "unassigned", label, count: n,
-                ...(id ? { link: { screen: "Calendar", params: calendar(id, label) } } : {}) }))
-            }]
-          : []),
-        ...(rows.length
-          ? [{
+      cards: rows.length
+        ? [
+            {
+              kind: "metric_row",
+              items: [
+                { label: en ? "Showings" : "المعاينات", value: rows.length, tone: "ok" },
+                ...(showBrokers ? [{ label: en ? "Brokers active" : "بروكرز عندهم معاينات", value: byBroker.size - Number(byBroker.has(null)), tone: "neutral" }] : [])
+              ]
+            },
+            {
               kind: "stuck_leads",
-              title: en ? "Scheduled showings" : "المعاينات المجدولة",
+              title: en ? "Booked showings" : "المعاينات المحجوزة",
               // No lead list holds exactly these (a viewing window is not a lead queue): the Calendar link opens them.
               queue: null,
               total: rows.length,
@@ -866,12 +1088,11 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
                   at,
                   viewingState: l.viewing_state,
                   lastAutoReminderAt: lastAutoReminderAt(l),
-                  ...(l.viewing_state === "planned" ? { action: { kind: "book_viewing", ref, at } } : {})
                 };
               })
-            }]
-          : [])
-      ],
+            }
+          ]
+        : [],
       actions: [],
       links: [{ label: en ? "Open Calendar" : "افتح التقويم", screen: "Calendar", params: calendar(routeInfo.brokerId, routeInfo.brokerName) }],
       aiUsed: false
@@ -969,7 +1190,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
           comparisonLabel: comparisonDates(prevRange(range), en),
           items: [
             withDelta({ label: en ? "Average (min)" : "المتوسط (د)", value: weightedAvg ?? "—", evidence, tone: weightedAvg != null && weightedAvg <= 30 ? "ok" : "warn" }, weightedAvg, prevAvg == null ? null : Number(prevAvg), true),
-            { label: en ? "Median (min)" : "الوسيط (د)", value: overallMed ?? "—", evidence, tone: "neutral" },
+            { label: en ? "Median (min)" : "المتوسط (د)", value: overallMed ?? "—", evidence, tone: "neutral" },
             { label: en ? "Contacted" : "اتكلموا", value: totalResp, evidence, tone: "neutral" }
           ]
         },
@@ -988,7 +1209,9 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
   }
 
   const ownProfit = route === "crm_commissions" && routeInfo.job === "profit"; // brokers get their own share only (below)
-  if (!isManagerOrOwner(actor) && route !== "crm_stale_units" && !ownProfit) {
+  // "Today's summary" is the asker's own day, so everyone gets it; monthly stats stay with managers.
+  const ownDay = route === "crm_brief" && routeInfo.windowInfo?.key === "today";
+  if (!isManagerOrOwner(actor) && route !== "crm_stale_units" && route !== "crm_leases" && !ownProfit && !ownDay) {
     return {
       intent: "clarify",
       notForRole: true,
@@ -1249,11 +1472,12 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     };
   }
   if (route === "crm_leases") {
-    const soon = await Leases.list(pool, actor, { soon: true, now }).catch(() => []);
+    const days = leaseDays(Router.normalize(cleanText), now);
+    const soon = await Leases.list(pool, actor, { soon: true, days, now }).catch(() => []);
     return {
       intent: "crm_leases",
-      headline: en ? `${soon.length} lease(s) ending within 90 days` : `${soon.length} عقد إيجار قرب يخلص (90 يوم)`,
-      windowLabel: en ? "Next 90 days" : "الـ90 يوم الجاية",
+      headline: en ? `${soon.length} lease(s) ending within ${days} days` : `${soon.length} عقد إيجار هيخلص خلال ${days} يوم`,
+      windowLabel: en ? `Next ${days} days` : `الـ${days} يوم الجاية`,
       cards: [
         {
           kind: "metric_row",
@@ -1267,7 +1491,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
   }
 
   // crm_brief: executive snapshot (windowed when user asks today / week / month); personal scope for Solo.
-  const personal = !hasMultiBrokerScope(actor);
+  const personal = !isManagerOrOwner(actor) || !hasMultiBrokerScope(actor);
   const range = resolveRange(windowInfo, now, 30);
   if (windowInfo) {
     const sumActivity = async (r) =>
@@ -1280,7 +1504,11 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     const prevAgg = await sumActivity(prevRange(range));
     const agg = await sumActivity(range);
     // Booked = viewings due in the window, open or completed since; done = brokerActivity's completed viewings.
-    const booked = await bookedViewingsCount(pool, actor, range);
+    // A team lead's or broker's own day counts only their own bookings (the broker scope).
+    const booked = await bookedViewingsCount(pool, isManagerOrOwner(actor) ? actor : { ...actor, role: "broker" }, range);
+    const followUps = windowInfo.key === "today"
+      ? (await Leads.listLeads(pool, actor, { countOnly: true, dueToday: true, ...(personal ? { brokerId: actor.id } : {}) }, { now })).total
+      : null;
     return {
       intent: "crm_brief",
       headline: personal
@@ -1295,6 +1523,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
             withDelta({ label: en ? "Calls" : "مكالمات", value: agg.calls, tone: "neutral" }, agg.calls, prevAgg.calls),
             // No delta: last window's bookings have since turned done/cancelled, so a comparison would mislead.
             { label: en ? "Showings booked" : "معاينات محجوزة", value: booked, tone: "neutral" },
+            ...(followUps === null ? [] : [{ label: en ? "Follow-ups due" : "متابعات النهارده", value: followUps, tone: "neutral" }]),
             withDelta({ label: en ? "Showings done" : "معاينات تمت", value: agg.viewings, tone: "neutral" }, agg.viewings, prevAgg.viewings),
             withDelta({ label: en ? "Updates" : "تحديثات", value: agg.updates, tone: "ok" }, agg.updates, prevAgg.updates),
             withDelta({ label: en ? "New leads" : "ليدز جديدة", value: agg.leads, tone: "neutral" }, agg.leads, prevAgg.leads),
@@ -1305,7 +1534,9 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       ],
       actions: [],
       links: [
-        { label: personal ? (en ? "Open My Stats" : "افتح إحصائياتي") : (en ? "Open Dashboard" : "افتح لوحة الأداء"), screen: "Dashboard", params: dates(range) },
+        !isManagerOrOwner(actor)
+          ? { label: en ? "My follow-ups" : "متابعاتي", screen: "LeadsList", params: { tab: "due_today", broker: actor.id } }
+          : { label: personal ? (en ? "Open My Stats" : "افتح إحصائياتي") : (en ? "Open Dashboard" : "افتح لوحة الأداء"), screen: "Dashboard", params: dates(range) },
         ...(booked ? [{ label: en ? "Open Calendar" : "افتح التقويم", screen: "Calendar", params: windowInfo?.key === "tomorrow" ? { tomorrow: true } : {} }] : [])
       ],
       nextContext: { job: "brief", window: windowInfo || null },
@@ -1426,7 +1657,7 @@ async function runApproachingSla(pool, actor, now, en) {
       }
     ],
     actions: [],
-    links: [{ label: en ? "Open Leads" : "صفحة الليدز", screen: "LeadsList", params: { queue: "approaching-sla" } }],
+    links: [{ label: en ? "More details" : "تفاصيل أكتر", screen: "LeadsList", params: { queue: "approaching-sla" } }],
     aiUsed: false
   };
 }
@@ -1606,11 +1837,13 @@ async function runOwnerPerformance(pool, actor, { route, rosterKind, subjects, w
     if (!hasMultiBrokerScope(actor)) return clarify("Named scopes require a team workspace.", "اختيار بروكر أو فريق محتاج مساحة عمل فيها فريق.");
     const team = /^(?:team|فريق|تيم)\s+/.test(subject);
     const name = subject.replace(/^(?:team|فريق|تيم|broker|بروكر|وسيط)\s+/, "");
-    const matches = Router.findMatchingBrokers(team ? teams : roster.filter((b) => b.role !== "data_entry"), name)
-      .filter((b) => !selectedBroker || b.id === selectedBroker);
+    const people = team ? teams : roster.filter((b) => b.role !== "data_entry");
+    const matches = Router.pickBrokers(people, name, selectedBroker);
     // Two people fit the name: buttons to pick one, not a list to retype from.
     if (matches.length > 1) return buildDisambiguateResponse({ queryText: askedText, rawBroker: name, matches, en, sameAction });
     if (matches.length !== 1) {
+      const near = !matches.length && didYouMean({ people, raw: name, queryText: askedText, en, sameAction });
+      if (near) return near;
       const choices = matches.map((b) => b.name).join(en ? ", " : "، ");
       return choices
         ? clarify(`Which "${name}" do you mean? ${choices}`, `تقصد أنهي "${name}"؟ ${choices}`)
@@ -1750,7 +1983,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       return {
         intent: "clarify", modeUsed: safeMode, aiUsed: false, cards: [],
         headline: en ? "Open the lead to make this update." : "افتح الليد عشان تعمل التعديل ده.",
-        links: [{ screen: "LeadsList", label: en ? "Open leads" : "افتح الليدز", params: {} }]
+        links: [{ screen: "LeadsList", label: en ? "More details" : "تفاصيل أكتر", params: {} }]
       };
     }
   }
@@ -1772,7 +2005,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   ];
   const mine = /(?:^|\s)(?:my|عندي|بتوعي|عليا)(?:\s|$)/.test(dashboardQuestion);
   const chosen = freeAi && !Authz.isDataEntry(actor) && [...fallbackChoices, ...newLeadChoices].find((choice) => choice.id === selection);
-  const respond = async (question) => ({ ...(await HelperAnswers.answer(pool, actor, question, { en, now, stageLabel: (stage) => stageLabel(stage, lang) })), modeUsed: safeMode });
+  const respond = async (question) => ({ ...(await HelperAnswers.answer(pool, actor, { ...question, mine: question.mine || homeContext?.scope === "me" }, { en, now, stageLabel: (stage) => stageLabel(stage, lang) })), modeUsed: safeMode });
   if (chosen) return respond({ ...chosen, mine });
   const dateOnly = dashboardQuestion.replace(/^(?:طب|طيب|what about)\s+/, "").replace(/[؟?]$/, "");
   if (freeAi && !Authz.isDataEntry(actor) && previousContext?.job === "helper_arrivals" &&
@@ -1785,7 +2018,8 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   const liveTabs = {
     "today's calls": "calls_today", "today’s calls": "calls_today", "calls due today": "calls_today",
     "overdue calls": "overdue_calls", "what calls are overdue": "overdue_calls",
-    "overdue viewings": "overdue_viewings", "overdue showings": "overdue_viewings", "مكالمات النهارده": "calls_today"
+    "overdue viewings": "overdue_viewings", "overdue showings": "overdue_viewings", "مكالمات النهارده": "calls_today",
+    "مكالمات متاخره": "overdue_calls", "مكالمات متأخرة": "overdue_calls"
   };
   if (safeMode !== "unit" && !Authz.isDataEntry(actor) && Object.hasOwn(liveTabs, queueText)) {
     const tab = liveTabs[queueText];
@@ -1803,8 +2037,8 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       intent: "crm_leads", modeUsed: safeMode, headline: names[tab][en ? 0 : 1] + ": " + count.total,
       cards: own ? [] : await HelperAnswers.byBroker(pool, actor, { ...filter, ...service.HOME_CALL_TABS[tab] }, { tab, title: names[tab][en ? 0 : 1], en, now }),
       actions: [], aiUsed: false,
-      links: [{ label: `${names[tab][en ? 0 : 1]} · ${count.total}`, screen: "LeadsList",
-        params: { tab, label: names[tab][en ? 0 : 1], ...(member ? { team: "members" } : own ? { broker: actor.id } : {}) } }]
+      links: count.total > 0 ? [{ label: `${names[tab][en ? 0 : 1]} · ${count.total}`, screen: "LeadsList",
+        params: { tab, label: names[tab][en ? 0 : 1], ...(member ? { team: "members" } : own ? { broker: actor.id } : {}) } }] : []
     };
   }
   if (safeMode !== "unit" && Authz.isTeamLead(actor) &&
@@ -1897,19 +2131,21 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     const dates = explicitDates || (/new leads|ليدز جديد/.test(dashboardQuestion) && homeContext?.scope === "agency" ? homeContext : null);
     const created = dates?.from && dates?.to ? Router.resolveInterval({ from: dates.from, to: dates.to, now }) : null;
     if (created?.error) return { error: created.error };
-    const stages = await require("./homePerformance").leadStages(pool, actor, { created, now });
+    const counts = await HelperAnswers.countPipeline(pool, actor, { created, now });
+    const stages = (created ? Stages.STAGES : Stages.STAGES.filter((s) => !Stages.isClosed(s))).map((stage) => ({ stage, count: counts[stage] }));
+    const total = stages.reduce((sum, r) => sum + r.count, 0);
     return {
       intent: "crm_leads",
       modeUsed: safeMode,
-      headline: created ? (en ? "New agency leads by stage" : "ليدز الشركة الجديدة حسب المرحلة")
-        : (en ? "Open agency leads by stage" : "ليدز الشركة المفتوحة حسب المرحلة"),
-      windowLabel: created ? answerDates(created) : "",
+      headline: `${created ? (en ? "New agency leads by stage" : "ليدز الشركة الجديدة حسب المرحلة") : (en ? "Open agency leads by stage" : "ليدز الشركة المفتوحة حسب المرحلة")} · ${total}`,
+      windowLabel: created ? answerDates(created) : HelperAnswers.closedSummary(counts, en),
       cards: [{ kind: "bar_breakdown", layout: "stages", title: en ? "Leads by stage" : "الليدز حسب المرحلة", rows: stages.map(({ stage, count }) => ({
         key: stage, label: stageLabel(stage, lang), count,
         link: { screen: "LeadsList", params: { tab: stage, ...(created ? { period: { days: "custom", from: created.since.toISOString(), to: created.until.toISOString() } } : {}) } }
       })) }],
       actions: [],
-      links: [],
+      links: created ? [] : HelperAnswers.bottleneckLinks(counts, { en }),
+      ...(created ? {} : { suggestions: HelperAnswers.allStagesSuggestion({ en, own: false }) }),
       aiUsed: false
     };
   }
@@ -1923,7 +2159,9 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     if (helper.person) {
       if (!Authz.isManager(actor) && !Authz.isTeamLead(actor)) return { intent: "clarify", modeUsed: safeMode, notForRole: true, headline: en ? "You can see your own showings only." : "تقدر تشوف معايناتك انت بس.", cards: [], actions: [], links: [], aiUsed: false };
       const { rows: team } = await pool.query("SELECT id, name FROM brokers WHERE agency_id = $1 AND is_active AND ($2::uuid IS NULL OR id = $2 OR team_lead_id = $2)", [actor.agency_id, Authz.isManager(actor) ? null : actor.id]);
-      const matches = Router.findMatchingBrokers(team, helper.person).filter((candidate) => !selectedBroker || candidate.id === selectedBroker);
+      const matches = Router.pickBrokers(team, helper.person, selectedBroker);
+      const near = !matches.length && didYouMean({ people: team, raw: helper.person, queryText: cleanText, en, sameAction: freeAi });
+      if (near) return { ...near, modeUsed: safeMode };
       if (matches.length !== 1) {
         return matches.length
           ? { ...buildDisambiguateResponse({ queryText: cleanText, rawBroker: helper.person, matches, en, sameAction: freeAi }), modeUsed: safeMode }
@@ -1938,7 +2176,9 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   if (helper && helper.key === "calls_made" && helper.person) {
     if (!Authz.isManager(actor) && !Authz.isTeamLead(actor)) return { intent: "clarify", modeUsed: safeMode, notForRole: true, headline: en ? "You can see your own calls only." : "تقدر تشوف مكالماتك انت بس.", cards: [], actions: [], links: [], aiUsed: false };
     const { rows: team } = await pool.query("SELECT id, name FROM brokers WHERE agency_id = $1 AND is_active AND ($2::uuid IS NULL OR id = $2 OR team_lead_id = $2)", [actor.agency_id, Authz.isManager(actor) ? null : actor.id]);
-    const matches = Router.findMatchingBrokers(team, helper.person).filter((candidate) => !selectedBroker || candidate.id === selectedBroker);
+    const matches = Router.pickBrokers(team, helper.person, selectedBroker);
+    const near = !matches.length && didYouMean({ people: team, raw: helper.person, queryText: cleanText, en, sameAction: freeAi });
+    if (near) return { ...near, modeUsed: safeMode };
     if (matches.length !== 1) {
       return matches.length
         ? { ...buildDisambiguateResponse({ queryText: cleanText, rawBroker: helper.person, matches, en, sameAction: freeAi }), modeUsed: safeMode }
@@ -1950,11 +2190,11 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     if (freeAi && helper.key === "new_leads" && !helper.window) {
       return { intent: "clarify", modeUsed: safeMode, headline: en ? "Do you mean leads in New, or leads added recently?" : "تقصد الليدز اللي لسه في مرحلة جديد ولا اللي اتضافوا قريب؟", cards: [], awaitingSelection: true, choices: newLeadChoices.map(({ id, label }) => ({ id, label })), aiUsed: false };
     }
-    const found = await HelperAnswers.answer(pool, actor, helper, { en, now, stageLabel: (s) => stageLabel(s, lang) });
+    const found = await HelperAnswers.answer(pool, actor, { ...helper, mine: helper.mine || homeContext?.scope === "me" }, { en, now, stageLabel: (s) => stageLabel(s, lang) });
     return { ...found, modeUsed: safeMode };
   }
 
-  if (safeMode !== "unit" && Authz.isManager(actor) &&
+  if (safeMode !== "unit" && !Authz.isDataEntry(actor) &&
       /^(?:(?:which|what) leases (?:have )?expired|(?:show )?expired leases|عقود الايجار المنتهيه)[؟?]?$/.test(Router.normalize(cleanText))) {
     const leases = await require("./leases").list(pool, actor, { expired: true, now });
     return {
@@ -1980,33 +2220,11 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     const rows = await Leads.findByName(pool, actor, cleanText);
     if (rows.length) return clientLookupAnswer(rows, selection, safeMode, lang);
   }
-  if (freeAi && routeInfo.route === "unit_search" && !routeInfo.budgetBump) {
-    const { filters } = Q.fallbackParse(cleanText, { allowFranco: false });
-    const hasUnitClue = filters.code || filters.listing_type || filters.area_scope || filters.property_types?.length || filters.places?.length ||
-      [filters.price_min, filters.price_max, filters.area_min, filters.area_max, filters.bedrooms_min, filters.bedrooms_max].some((value) => value != null);
-    const place = filters.place_terms?.[0];
-    const knownPlace = !hasUnitClue && place && (await pool.query(
-      `SELECT 1 FROM listings l WHERE l.agency_id = $1 AND ${Vis.units("l")}
-        AND (lower(l.compound) = lower($2) OR lower(l.district) = lower($2) OR lower(l.city) = lower($2)) LIMIT 1`,
-      [actor.agency_id, place]
-    )).rows.length;
-    if (!hasUnitClue && !knownPlace) {
-      if (canLookupName) {
-        const rows = await Leads.findByName(pool, actor, cleanText);
-        if (rows.length) return clientLookupAnswer(rows, selection, safeMode, lang);
-      }
-      const languageHint = Franco.toArabic(cleanText) !== cleanText;
-      const headline = languageHint
-        ? (en ? "Write your question in Arabic or English." : "اكتب سؤالك بالعربي أو بالإنجليزي.")
-        : (en ? "What would you like to look up? For units, mention an area, type, or budget." : "تحب تدور على إيه؟ لو بتدور على وحدة، اكتب المنطقة أو النوع أو الميزانية.");
-      return { intent: "clarify", modeUsed: safeMode, headline, cards: [], actions: [], links: [], aiUsed: false };
-    }
-  }
   if (Authz.isDataEntry(actor) && routeInfo.route !== "unit_search" && routeInfo.route !== "crm_stale_units") {
     return {
       intent: "clarify",
       modeUsed: safeMode,
-      headline: en ? "Try searching units by code, compound, or missing photos." : "جرّب تدور بالوحدة أو الكمبوند أو الوحدات اللي من غير صور.",
+      headline: en ? "Try searching units by code or compound." : "جرّب تدور بكود الوحدة أو الكمبوند.",
       windowLabel: "",
       cards: [],
       actions: [],
@@ -2015,9 +2233,48 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     };
   }
 
-  if (safeMode !== "unit" && !Authz.isDataEntry(actor) &&
-      /^(?:how much (?:was i paid|did (?:i|we) collect) this month|(?:how much )?cash (?:is )?with (?:the )?brokers|اتدفع لي كام الشهر ده|حصلنا كام الشهر ده|كام فلوس مع الوسطاء)[؟?]?$/.test(Router.normalize(cleanText))) {
-    const summary = await require("./dealMoney").monthlySummary(pool, actor, now);
+  const moneyAsk = safeMode !== "unit" && !Authz.isDataEntry(actor) ? readMoneyQuestion(Router.normalize(cleanText)) : null;
+  if (moneyAsk) {
+    const Money = require("./dealMoney");
+    const summary = await Money.monthlySummary(pool, actor, now);
+    const agencyScope = summary.scope === "agency";
+    if (!agencyScope && (moneyAsk === "company" || moneyAsk === "brokers")) {
+      return { intent: "clarify", modeUsed: safeMode, notForRole: true,
+        headline: en ? "Company money is limited to managers." : "فلوس الشركة للمديرين وصاحب الشركة بس.",
+        cards: [], actions: [], links: [], aiUsed: false };
+    }
+    const links = [{ label: en ? "Open deals" : "افتح الصفقات", screen: "Deals", params: {} }];
+    const show = (figure) => {
+      const amount = figure.original.join(" + ") || "0 EGP";
+      if (figure.egp.missing.length) return `${amount} · ${en ? "EGP estimate incomplete" : "تقدير الجنيه ناقص"}`;
+      return !figure.original.length || amount === figure.egp.display ? amount : `${amount} ≈ ${figure.egp.display}`;
+    };
+    const answer = (headline, items, charts = []) => ({ intent: "crm_commissions", modeUsed: safeMode, headline,
+      windowLabel: summary.from.slice(0, 7), cards: [{ kind: "metric_row", items }, ...charts], actions: [], links, aiUsed: false });
+
+    if (moneyAsk === "brokers") {
+      const people = await Money.byBroker(pool, actor, "paid", now);
+      return answer(en ? "Paid to brokers this month" : "البروكرز أخدوا الشهر ده", [
+        { label: en ? "Brokers paid" : "بروكرز اتدفعلهم", value: new Set(people.map((p) => p.id)).size },
+        ...people.map((p) => ({ label: p.name, value: p.total }))
+      ]);
+    }
+    if (moneyAsk === "cash") {
+      const people = agencyScope ? await Money.byBroker(pool, actor, "with_brokers", now) : [];
+      return answer(en ? "Client money not handed over yet" : "فلوس لسه متسلمتش للشركة", [
+        { label: agencyScope ? (en ? "Still with brokers" : "لسه مع البروكرز") : (en ? "Still with you" : "لسه معاك"), value: show(summary.with_brokers) },
+        ...people.map((p) => ({ label: p.name, value: p.total }))
+      ]);
+    }
+    if (moneyAsk === "company") {
+      const left = !summary.received.egp.missing.length && !summary.paid.egp.missing.length
+        ? BigInt(summary.received.egp.totalMinor) - BigInt(summary.paid.egp.totalMinor) : null;
+      return answer(en ? "Company money this month" : "فلوس الشركة الشهر ده", [
+        { label: en ? "Collected" : "اتحصل", value: show(summary.received) },
+        { label: en ? "Paid to brokers and partners" : "اتدفع للبروكرز والشركا", value: show(summary.paid) },
+        ...(left === null ? [] : [{ label: en ? "Left for the company" : "الباقي للشركة", value: `${Number(left) / 100} EGP` }])
+      ]);
+    }
     const items = [];
     const charts = [];
     for (const [key, label] of [
@@ -2034,23 +2291,22 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       for (const currency of Object.keys(figure.amounts).slice(0, 3)) {
         const weeks = figure.weekly.filter((row) => row.currency === currency);
         if (!weeks.length || weeks.some((row) => Number(row.amount) > Number.MAX_SAFE_INTEGER)) continue;
+        const month = new Intl.DateTimeFormat(en ? "en-EG" : "ar-EG-u-nu-latn", { month: "long", timeZone: "UTC" }).format(new Date(summary.from));
+        const lastDay = new Date(Date.parse(summary.to) - 86400000).getUTCDate();
         charts.push({
           kind: "bar_breakdown", title: `${label} · ${currency}`,
           rows: weeks.map((row) => ({ key: `${currency}-${row.week}`,
-            label: en ? `Week ${row.week + 1}` : `أسبوع ${row.week + 1}`,
+            label: `\u200e${row.week * 7 + 1}–${Math.min(row.week * 7 + 7, lastDay)}\u200e ${month}`,
             count: Number(row.amount), valueLabel: `${row.amount} ${currency}` }))
         });
       }
     }
     const held = summary.with_brokers;
-    if (held.original.length || /with (?:the )?brokers|مع الوسطاء/.test(Router.normalize(cleanText))) {
-      items.push({ label: summary.scope === "agency" ? (en ? "Collections still with brokers" : "تحصيل لسه مع الوسطاء") :
-        (en ? "Collections still with you" : "تحصيل لسه معاك"), value: held.original.join(" + ") || "0 EGP" });
+    if (held.original.length) {
+      items.push({ label: agencyScope ? (en ? "Collections still with brokers" : "تحصيل لسه مع الوسطاء") :
+        (en ? "Collections still with you" : "تحصيل لسه معاك"), value: held.original.join(" + ") });
     }
-    const headline = en ? "Money this month" : "فلوس الشهر ده";
-    return { intent: "crm_commissions", modeUsed: safeMode, headline, windowLabel: summary.from.slice(0, 7),
-      cards: [{ kind: "metric_row", items }, ...charts], actions: [],
-      links: [{ label: en ? "Open deals" : "افتح الصفقات", screen: "Deals", params: {} }], aiUsed: false };
+    return answer(en ? "Money this month" : "فلوس الشهر ده", items, charts);
   }
 
   if (safeMode === "auto" && !Authz.isDataEntry(actor) &&
@@ -2066,7 +2322,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       actions: [], links: [{ label: en ? "Open deals" : "افتح الصفقات", screen: "Deals", params: {} }], aiUsed: false };
   }
 
-  const targetQuestion = /^(?:how far (?:am i|are we) from (?:my|our) (?:monthly )?target|(?:my|team|agency) target progress|فاضل(?:لي|نا) كام على التارجت)[؟?]?$/.exec(Router.normalize(cleanText));
+  const targetQuestion = /^(?:how far (?:am i|are we) from (?:my|our) (?:monthly )?target|(?:my|team|agency) target progress|فاضل(?:ل?ي|نا) كام علي التارجت)[؟?]?$/.exec(Router.normalize(cleanText));
   if (safeMode === "auto" && targetQuestion && !Authz.isDataEntry(actor)) {
     if (Authz.isTeamLead(actor) && /team|agency|are we|فاضلنا/.test(targetQuestion[0])) {
       return { intent: "clarify", modeUsed: safeMode, notForRole: true,
@@ -2093,6 +2349,28 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
           ...(goal.scope === "personal" && Authz.isManager(actor) ? { brokerId: actor.id, brokerRole: "participant" } : {}) } }] };
   }
 
+  if (freeAi && routeInfo.route === "unit_search" && !routeInfo.budgetBump) {
+    const { filters } = Q.fallbackParse(cleanText, { allowFranco: false });
+    const hasUnitClue = filters.code || filters.listing_type || filters.area_scope || filters.property_types?.length || filters.places?.length ||
+      [filters.price_min, filters.price_max, filters.area_min, filters.area_max, filters.bedrooms_min, filters.bedrooms_max].some((value) => value != null);
+    const place = filters.place_terms?.[0];
+    const knownPlace = !hasUnitClue && place && (await pool.query(
+      `SELECT 1 FROM listings l WHERE l.agency_id = $1 AND ${Vis.units("l")}
+        AND (lower(l.compound) = lower($2) OR lower(l.district) = lower($2) OR lower(l.city) = lower($2)) LIMIT 1`,
+      [actor.agency_id, place]
+    )).rows.length;
+    if (!hasUnitClue && !knownPlace) {
+      if (canLookupName) {
+        const rows = await Leads.findByName(pool, actor, cleanText);
+        if (rows.length) return clientLookupAnswer(rows, selection, safeMode, lang);
+      }
+      const languageHint = Franco.toArabic(cleanText) !== cleanText;
+      const headline = languageHint
+        ? (en ? "Write your question in Arabic or English." : "اكتب سؤالك بالعربي أو بالإنجليزي.")
+        : (en ? "What would you like to look up? For units, mention an area, type, or budget." : "تحب تدور على إيه؟ لو بتدور على وحدة، اكتب المنطقة أو النوع أو الميزانية.");
+      return { intent: "clarify", modeUsed: safeMode, headline, cards: [], actions: [], links: [], aiUsed: false };
+    }
+  }
   if (safeMode !== "unit" && /^(?:my due cold calls|which cold calls are due|cold calls due now|مكالماتي المستحقه)[؟?]?$/.test(dashboardQuestion)) {
     const due = await require("./coldCallResults").dueCallsFor(pool, actor, now);
     return {
@@ -2257,8 +2535,9 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     return { modeUsed: safeMode, ...(await runOwnerPerformance(pool, actor, { ...routeInfo, askedText }, en)) };
   }
   if (routeInfo.route === "crm_leads") {
-    const r = await runCrmLeads(pool, actor, routeInfo.queueHint, en);
-    if ((routeInfo.groupWaiting || routeInfo.queueHint === "overdue") && (isManagerOrOwner(actor) || isTeamLead(actor))) {
+    const ownOnly = homeContext?.scope === "me";
+    const r = await runCrmLeads(pool, actor, routeInfo.queueHint, en, null, ownOnly);
+    if (!ownOnly && (routeInfo.groupWaiting || routeInfo.queueHint === "overdue") && (isManagerOrOwner(actor) || isTeamLead(actor))) {
       const grouped = await Leads.queueByBroker(pool, actor, { queue: routeInfo.queueHint }, { now });
       if (grouped.byBroker.length > 1) {
         r.cards.unshift({
@@ -2294,7 +2573,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   if (routeInfo.route === "crm_prices") {
     // Budget: stated in the question (local parser, no AI) or carried from the search before.
     const budget = Q.fallbackParse(cleanText)?.filters?.price_max || Number(previousContext?.maxPrice) || null;
-    return { modeUsed: safeMode, ...(await runPrices(pool, actor, routeInfo, en, budget)) };
+    return { modeUsed: safeMode, ...(await runPrices(pool, actor, routeInfo, en, budget, cleanText)) };
   }
   if (routeInfo.route === "compare") {
     return { modeUsed: safeMode, ...(await runCompare(pool, actor, previousContext, routeInfo, en)) };
@@ -2347,7 +2626,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
         items: [{ label: en ? "Available units" : "وحدات متاحة", value: total, tone: total ? "ok" : "neutral" }]
       }],
       units: { status: items.length ? "results" : "none", total, marketLock, reading, f, items },
-      actions: total === 0 && marketLock === "resale" ? [{ kind: "pivot_mode", mode: "primary", label: en ? "Search Primary projects instead?" : "تدور في مشاريع المطورين (برايمري)؟" }] : [],
+      actions: total === 0 && marketLock === "resale" ? [{ kind: "pivot_mode", mode: "primary", label: en ? "Search Primary projects" : "دور في مشاريع المطورين (برايمري)" }] : [],
       links: [{ label: en ? "Open all units" : "كل الوحدات", screen: "UnitsList", params: {} }],
       aiUsed: found.source === "ai"
     };
@@ -2489,7 +2768,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       suggestPrimary: true,
       actions: [
         ...(effectiveMarketLock === "resale" ? [{ kind: "view_all_markets", label: en ? "View all markets" : "عرض كل الأسواق" }] : []),
-        { kind: "pivot_mode", mode: "primary", label: en ? "Search Primary projects instead?" : "تدور في مشاريع المطورين (برايمري)؟" }
+        { kind: "pivot_mode", mode: "primary", label: en ? "Search Primary projects" : "دور في مشاريع المطورين (برايمري)" }
       ],
       links: [{ label: en ? "Unit filters" : "فلاتر الوحدات", screen: "UnitsList", params: {} }],
       nextContext: searchNextContext,
@@ -2539,7 +2818,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function withAvatars(pool, actor, answer) {
   const refs = [];
   for (const c of answer?.cards || []) {
-    for (const i of c.items || []) if (i.assigneeId) refs.push([i, i.assigneeId]);
+    for (const i of c.items || []) if (i.assigneeId || i.brokerId) refs.push([i, i.assigneeId || i.brokerId]);
     for (const r of c.recommendedBrokers || []) refs.push([r, r.id]);
     for (const r of c.rows || []) if (UUID.test(r.key || "")) refs.push([r, r.key]);
     if (c.kind === "broker_scorecard" && c.broker?.id) refs.push([c.broker, c.broker.id]);

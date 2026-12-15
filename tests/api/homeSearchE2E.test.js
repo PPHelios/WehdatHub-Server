@@ -117,6 +117,8 @@ async function seed() {
       [AGENCY, ref, B[who].id, name, phone, stage, stage === "lost" ? "price" : null, cairoAt(created, 9),
         fu ? cairoAt(fu.ago, fu.hour) : null, fu ? fu.kind : null, fu ? "open" : null]);
     leadIds[ref] = rows[0].id;
+    // A showing is a booking: a viewing follow-up in this fixture also has its calendar row.
+    if (fu && fu.kind === "viewing") await h.pool.query("INSERT INTO viewings (agency_id, lead_id, broker_id, starts_at, status, token_hash) VALUES ($1,$2,$3,$4,'confirmed',$5)", [AGENCY, rows[0].id, B[who].id, cairoAt(fu.ago, fu.hour), "tok-fu-" + ref]);
     (mine[who] ||= []).push(rows[0].id);
   }
   await h.pool.query(
