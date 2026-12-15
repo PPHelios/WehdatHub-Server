@@ -12,6 +12,7 @@ const { html } = require("../html");
 const { emptyState } = require("../views/empty");
 const { L } = require("../../lib/copy");
 const { phoneField } = require("../views/phoneHelp");
+const { icon } = require("../icons");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const NOTICES = {
   saved: ["✅ اتحفظ.", "✅ Saved."],
@@ -40,52 +41,52 @@ const when = (d, lang) => (d ? new Date(d).toLocaleString(lang === "en" ? "en-GB
 
 /** The paste box: the portal's message from WhatsApp; the phone and broker are optional here (they can be added in the list). */
 function pasteBox(brokers, lang) {
-  return html`<form method="post" action="/app/portal-enquiries/paste" class="card stack" data-portal-paste>
-  <label for="portal-msg">${L(lang, "الزق رسالة البوابة هنا", "Paste the portal message here")}</label>
-  <textarea id="portal-msg" name="message" rows="5" maxlength="4000" required placeholder="${L(lang, "انسخ رسالة الاستفسار من واتساب وحطّها هنا", "Paste the enquiry message you got on WhatsApp")}"></textarea>
+  return html`<form method="post" action="/app/portal-enquiries/paste" class="ui-card ui-form-page ui-compact-form portal-form" data-portal-paste>
+  <label for="portal-msg" class="portal-msg">${L(lang, "الزق رسالة البوابة هنا", "Paste the portal message here")}</label>
+  <textarea class="portal-msg" id="portal-msg" name="message" rows="5" maxlength="4000" required placeholder="${L(lang, "انسخ رسالة الاستفسار من واتساب وحطّها هنا", "Paste the enquiry message you got on WhatsApp")}"></textarea>
   ${phoneField(lang, { name: "phone", label: L(lang, "رقم الليد (اختياري)", "Client phone (optional)") })}
-  <select name="broker_id" aria-label="${L(lang, "البروكر", "Broker")}">
-    <option value="">${L(lang, "البروكر (اختياري)", "Broker (optional)")}</option>
+  <label>${L(lang, "البروكر (اختياري)", "Broker (optional)")}<select name="broker_id">
+    <option value="">${L(lang, "اختار بعدين", "Choose later")}</option>
     <option value="round_robin">${L(lang, "وزّع بالدور", "Assign by round robin")}</option>
     ${brokers.map((b) => html`<option value="${b.id}">${b.name}</option>`)}
-  </select>
-  <button type="submit">${L(lang, "اقرأ الرسالة", "Read message")}</button>
+  </select></label>
+  <button type="submit" class="ui-btn portal-go">${icon("inbox", 16)} ${L(lang, "اقرأ الرسالة", "Read message")}</button>
 </form>`;
 }
 
 function enquiryRow(e, brokers, lang) {
   const linked = e.unit_code
-    ? html`<strong>${e.unit_code}</strong>`
+    ? html`<span class="ui-chip">${icon("home", 14)} <bdi dir="ltr">${e.unit_code}</bdi></span>`
     : e.listing_no
-      ? html`<form method="post" action="/app/portal-enquiries/${e.id}/link" class="inline"><input name="unit_code" dir="ltr" size="10" placeholder="NH-V12" aria-label="${L(lang, "كود الوحدة", "Unit code")}"><button type="submit">${L(lang, "ربط", "Link")}</button></form>`
-      : html`<span class="muted">—</span>`;
+      ? html`<form method="post" action="/app/portal-enquiries/${e.id}/link" class="ui-compact-form portal-link"><input name="unit_code" dir="ltr" size="10" placeholder="NH-V12" aria-label="${L(lang, "كود الوحدة", "Unit code")}"><button type="submit" class="ui-btn quiet sm">${L(lang, "ربط", "Link")}</button></form>`
+      : html`<span class="ui-muted">—</span>`;
   const action =
     e.status === "assigned"
-      ? html`<span>${e.lead_ref ? e.lead_ref : ""} ${e.assignee_name || ""}${e.merged ? html` <span class="muted">(${L(lang, "اتضاف لليد موجود", "merged into a lead")})</span>` : ""}</span>`
-      : html`<form method="post" action="/app/portal-enquiries/${e.id}/assign" class="stack">
+      ? html`<p class="portal-done">${icon("check", 15)} ${e.lead_ref ? html`<bdi dir="ltr">L-${String(e.lead_ref).padStart(4, "0")}</bdi> ·` : ""} ${e.assignee_name || ""}${e.merged ? html` <span class="ui-muted">(${L(lang, "اتضاف لليد موجود", "merged into a lead")})</span>` : ""}</p>`
+      : html`<form method="post" action="/app/portal-enquiries/${e.id}/assign" class="ui-compact-form portal-assign">
           ${phoneField(lang, { name: "phone", label: L(lang, "الرقم", "Phone"), required: true, hideLabel: true })}
           <select name="broker_id" required aria-label="${L(lang, "البروكر", "Broker")}">
             <option value="">${L(lang, "اختار بروكر", "Choose a broker")}</option>
             <option value="round_robin">${L(lang, "وزّع بالدور", "Assign by round robin")}</option>
     ${brokers.map((b) => html`<option value="${b.id}">${b.name}</option>`)}
           </select>
-          <button type="submit">${L(lang, "أضف وحوّل", "Add and assign")}</button>
+          <button type="submit" class="ui-btn sm">${L(lang, "أضف وحوّل", "Add and assign")}</button>
         </form>`;
-  return html`<tr data-enquiry="${e.id}"><td dir="ltr">${when(e.created_at, lang)}</td><td>${e.portal}</td><td>${e.client_name || "—"}</td>
-    <td><a href="${e.link}" target="_blank" rel="noopener noreferrer">${L(lang, "الإعلان", "Listing")}</a> <span class="muted" dir="ltr">${e.listing_no || ""}</span></td>
-    <td>${linked}</td><td>${action}</td></tr>`;
+  return html`<li class="ui-card portal-card" data-enquiry="${e.id}">
+    <p class="portal-head"><strong>${e.client_name || "—"}</strong> <span class="uc-pill tone-neutral">${e.portal}</span> <span class="ui-muted" dir="ltr">${when(e.created_at, lang)}</span></p>
+    <div class="ui-row portal-unit"><a class="ui-btn quiet sm" href="${e.link}" target="_blank" rel="noopener noreferrer">${icon("link", 15)} ${L(lang, "الإعلان", "Listing")}</a> <span class="ui-muted" dir="ltr">${e.listing_no || ""}</span> ${linked}</div>
+    ${action}</li>`;
 }
 
 /** The tab's content (inside the Leads page): the intro, the owner's mute and the table. */
 function enquiriesPanel({ rows, brokers, lang, owner, alertsOn, notice }) {
   return html`${notice || ""}
-<p class="muted">${L(lang, "استفسارات Bayut وDubizzle وNawy. الاسم والرابط بس. لما تضيف الرقم وتحوّل للبروكر، الاستفسار بيبقى ليد.", "Enquiries from Bayut, Dubizzle and Nawy: name and link only. Add the phone and assign a broker, and it becomes a lead.")}</p>
+<p class="ui-muted portal-intro">${L(lang, "استفسارات Bayut وDubizzle وNawy. الاسم والرابط بس. لما تضيف الرقم وتحوّل للبروكر، الاستفسار بيبقى ليد.", "Enquiries from Bayut, Dubizzle and Nawy: name and link only. Add the phone and assign a broker, and it becomes a lead.")}</p>
 ${pasteBox(brokers, lang)}
-${owner ? html`<form method="post" action="/app/portal-enquiries/alerts" class="card stack"><label><input type="checkbox" name="on" value="1" ${alertsOn ? "checked" : ""}> ${L(lang, "تنبيهات الاستفسارات ليا (إنت المالك بس)", "Enquiry alerts for me (the owner only)")}</label><button type="submit">${L(lang, "حفظ", "Save")}</button></form>` : ""}
 ${rows.length
-  ? html`<div class="scroll card"><table><thead><tr><th>${L(lang, "التاريخ", "Date")}</th><th>${L(lang, "البوابة", "Portal")}</th><th>${L(lang, "الاسم", "Name")}</th><th>${L(lang, "الرابط", "Link")}</th><th>${L(lang, "الوحدة", "Unit")}</th><th>${L(lang, "الرقم والبروكر", "Phone and broker")}</th></tr></thead>
-    <tbody>${rows.map((e) => enquiryRow(e, brokers, lang))}</tbody></table></div>`
-  : emptyState({ lang, text: L(lang, "مفيش استفسارات لسه.", "No enquiries yet."), retry: false })}`;
+  ? html`<ul class="portal-list">${rows.map((e) => enquiryRow(e, brokers, lang))}</ul>`
+  : emptyState({ lang, text: L(lang, "مفيش استفسارات لسه.", "No enquiries yet."), retry: false })}
+${owner ? html`<form method="post" action="/app/portal-enquiries/alerts" class="ui-card ui-compact-form portal-alerts"><label><input type="checkbox" name="on" value="1" ${alertsOn ? "checked" : ""}> ${L(lang, "تنبيهات الاستفسارات ليا (إنت المالك بس)", "Enquiry alerts for me (the owner only)")}</label><button type="submit" class="ui-btn quiet sm">${L(lang, "حفظ", "Save")}</button></form>` : ""}`;
 }
 
 /** Loads and renders the tab for a manager. */

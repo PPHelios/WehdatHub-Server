@@ -233,7 +233,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
   <label>${L(lang, "وصف للعميل", "Description for clients")}<textarea name="clean_summary" rows="3" data-draft="${lang === "en" ? "en" : "ar"}">${v.clean_summary}</textarea></label>
   <button type="button" class="secondary small" data-draft-again>${L(lang, "اكتب الوصف من بيانات الوحدة", "Write it from the unit details")}</button></section>
 
-  <section class="card uf-card" data-step="4"><h3 class="uf-sub">${icon("photos", 18)} ${L(lang, "الصور (حتى 15)", "Photos (up to 15)")}</h3>
+  <section class="card uf-card" data-step="4" id="uf-photos"><h3 class="uf-sub">${icon("photos", 18)} ${L(lang, "الصور (حتى 15)", "Photos (up to 15)")}</h3>
     ${images.length
       ? html`<p class="muted">${L(lang, "اسحب الصور (أو استخدم الأسهم) لترتيبها؛ الأولى هي الغلاف.", "Drag the photos (or use the arrows) to order them; the first is the cover.")}</p>
     <ol data-sortable class="photo-order">${images.map(

@@ -90,7 +90,7 @@ test("the owner's mute is for himself only: managers still hear; only the owner 
   const page = await agent.get("/app/leads?tab=portal");
   expect(page.status).toBe(200);
   expect(page.text).toMatch(/Silent/);
-  expect(page.text).toMatch(/data-stage|class="chipbar"/);
+  expect(page.text).not.toMatch(/class="chipbar/); // stage filters do not apply to incoming enquiries, so the tab hides them
   expect(page.text).not.toMatch(/Enquiry alerts for me/); // the mute is the owner's own: managers don't see it
   // Brokers never get the tab: it falls back to their ordinary lead list.
   expect((await brokerAgent.get("/app/leads?tab=portal")).text).not.toMatch(/Silent/);
