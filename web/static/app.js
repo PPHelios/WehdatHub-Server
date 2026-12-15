@@ -2356,14 +2356,10 @@
   document.addEventListener("visibilitychange", refresh);
   window.addEventListener("pageshow", function (event) { if (event.persisted) refresh(); });
 })();
-// Shared menus close when you tap outside them; a link to a folded section opens that section.
+// Shared menus close when you tap outside them.
 (function () {
   "use strict";
   document.addEventListener("click", function (e) {
     document.querySelectorAll("details.ui-menu[open]").forEach(function (m) { if (!m.contains(e.target)) m.open = false; });
-    var a = e.target.closest && e.target.closest("a[data-open-section]");
-    var target = a && document.getElementById((a.getAttribute("href") || "").slice(1));
-    var fold = target && target.closest("details");
-    if (fold) { e.preventDefault(); fold.open = true; fold.scrollIntoView({ block: "start", behavior: "smooth" }); }
   });
 })();

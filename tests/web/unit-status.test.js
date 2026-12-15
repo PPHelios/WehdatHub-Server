@@ -61,7 +61,8 @@ describe("unit status on the web", () => {
     const { agent } = await signIn(h, "manager");
     const page = await agent.get("/app/units/VIL-44");
     expect(page.text).toContain("status-menu");
-    expect(page.text).toContain('href="#share"');
+    expect(page.text).toContain('href="/app/units/VIL-44/share"');
+    expect((await agent.get("/app/units/VIL-44/share")).text).toContain("data-share-form");
     expect(page.text).toContain("/app/units/VIL-44/flyer");
     const first = await agent.get("/app/units/VIL-44/flyer");
     expect(first.status).toBe(200);

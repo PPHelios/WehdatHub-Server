@@ -2042,7 +2042,7 @@ label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { bo
 .unit-actions > form { display: contents; }
 @media (max-width: 559.98px) { .unit-actions > a, .unit-actions > details, .unit-actions > form > details { flex: 1 1 calc(50% - 4px); } .unit-actions details > summary { inline-size: 100%; } }
 .unit-detail .unit-no-media { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border-radius: var(--radius-field); background: var(--card-sub); color: var(--muted); font-size: var(--t-sm); }
-.unit-detail .unit-no-media a { margin-inline-start: auto; color: var(--brand-ink); font-weight: 700; }
+.unit-detail .unit-no-media .ui-btn { margin-inline-start: auto; }
 .unit-detail .unit-owner { flex-wrap: wrap; }
 .unit-owner-move { margin-inline-start: auto; }
 .unit-owner-move > summary { list-style: none; cursor: pointer; color: var(--brand-ink); font-weight: 700; }

@@ -392,6 +392,15 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
 </section>`;
   }
 
+  // Making a client link has its own page, opened from More on the unit page.
+  web.get("/units/:code/share", async (req, res, next) => {
+    const lang = langOf(req);
+    const { broker } = req.session;
+    const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
+    if (!listing || !Authz.canView(broker, listing) || Share.unshareable(listing)) return next();
+    return page(req, res, { title: listing.code, nav: "units", body: html`<h1 dir="ltr">${listing.code}</h1>${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}` });
+  });
+
   web.post("/units/:code/share", async (req, res, next) => {
     const lang = langOf(req);
     const { broker } = req.session;
@@ -627,6 +636,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
     const active = listing.status === "active";
     const callOwner = !view.hidden && !Authz.isDataEntry(broker) ? Phone.normalizePhone(view.listing.details?.owner_phone) : null;
     const moreItems = [
+      active && !Share.unshareable(listing) ? html`<a href="${base}/share" data-share-start>${icon("link", 17)} ${L(lang, "لينك للعميل", "Link for a client")}</a>` : "",
       active && !Authz.isDataEntry(broker) ? html`<a href="/app/compare?codes=${encodeURIComponent(listing.code)}" data-compare-start>${icon("compare", 17)} ${L(lang, "قارن", "Compare")}</a>` : "",
       active && !Authz.isDataEntry(broker) ? html`<a href="${base}/flyer">${icon("photos", 17)} ${L(lang, "الفلاير", "Flyer")}</a><a href="${base}/ad" data-prepare-ad>${icon("send", 17)} ${L(lang, "جهّز إعلان", "Prepare ad")}</a>` : "",
       images.length && active ? html`<a href="${base}/share-media">${icon("photos", 17)} ${L(lang, "ابعت الصور للعميل", "Send photos to a client")}</a>` : "",
@@ -640,7 +650,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
   ${req.query.saved ? html`<div class="notice card ok" data-saved>${icon("check", 17)} ${L(lang, "تم الحفظ", "Saved")} <a class="ui-btn quiet sm" href="/app/units/new">${icon("plus", 17)} ${L(lang, "ضيف وحدة تانية", "Add another unit")}</a></div>` : ""}
   <div class="unit-head"><h1 dir="ltr">${listing.code}</h1><span class="uc-pill unit-state tone-${({ active: "ok", sold: "info", deleted: "bad" })[listing.status] || "neutral"}">${status}</span>${listing.property_type && Describe.TYPE_LABELS[String(listing.property_type).toLowerCase()] ? html`<span class="uc-pill" data-property-type="${listing.property_type}">${Describe.typeLabel(listing, lang)}</span>` : ""}${listing.is_private ? html`<span class="uc-pill tone-accent">⭐ VIP</span>` : ""}${conf ? html`<span class="unit-confirmed">${icon("check", 15)} ${conf[0].slice(2)}</span>` : ""}</div>
   <div class="unit-overview${images.length ? " unit-overview-photos" : ""}">
-    ${images.length ? carousel(images.map((i) => i.url), lang) : html`<p class="unit-no-media">${icon("photos", 17)} ${L(lang, "مفيش صور للوحدة", "No photos yet")}${canEdit ? html` <a href="${base}/edit">${L(lang, "ضيف صور", "Add photos")}</a>` : ""}</p>`}
+    ${images.length ? carousel(images.map((i) => i.url), lang) : html`<p class="unit-no-media">${icon("photos", 17)} ${L(lang, "مفيش صور للوحدة", "No photos yet")}${canEdit ? html` <a class="ui-btn quiet sm" href="${base}/edit">${icon("plus", 15)} ${L(lang, "ضيف صور", "Add photos")}</a>` : ""}</p>`}
     <div class="unit-overview-facts">${factList(view.listing, lang, { overview: true, ownerProfile: owner.profile, ownerMove: owner.move })}</div>
   </div>
   ${project ? projectLine(project, lang, { catalogue: Boolean(listing.details?.catalogue) }) : ""}
@@ -659,7 +669,6 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
   <div class="unit-actions" id="unit-actions">
     ${canEdit ? html`<a class="ui-btn" href="${base}/edit">${icon("edit", 17)} ${L(lang, "تعديل", "Edit")}</a>` : ""}
     ${callOwner ? html`<a class="ui-btn quiet" href="tel:+${callOwner}" data-call-owner>${icon("phone", 17)} ${L(lang, "كلّم المالك", "Call owner")}</a>` : ""}
-    ${listing.status === "active" && !Share.unshareable(listing) ? html`<a class="ui-btn quiet" href="#share" data-open-section>${icon("link", 17)} ${L(lang, "ابعت للعميل", "Share")}</a>` : ""}
     ${canEdit && listing.status !== "deleted" ? html`<form method="post" action="${base}/status" data-unit-status><input type="hidden" name="_csrf" value="${req.session.csrf}">
       ${menu({ label: L(lang, "غيّر الحالة", "Change status"), ico: "pulse", cls: "status-menu", items: [["active", L(lang, "نشطة", "Active")], ["sold", L(lang, "مباعة", "Sold")], ["archived", L(lang, "مؤرشفة", "Archived")]].filter(([v]) => v !== listing.status).map(([v, t]) => html`<button type="submit" name="status" value="${v}">${t}</button>`) })}</form>` : ""}
     ${moreItems.length ? menu({ label: L(lang, "المزيد", "More"), items: moreItems, attrs: "data-unit-more" }) : ""}
@@ -669,7 +678,6 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
 ${section(priv, Boolean(req.query.private))}
 ${listing.listing_type === "rent" && Authz.canEdit(broker, listing) ? section(await leaseCard(req, broker, listing, lang), Boolean(req.query.lease || req.query.lease_tenant)) : ""}
 ${listing.status === "active" && !Authz.isDataEntry(broker) ? section(await wantedSection(pool, broker, listing, lang, req.session.csrf)) : ""}
-${Share.unshareable(listing) ? "" : section(await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang))}
 </div>`
     });
   });

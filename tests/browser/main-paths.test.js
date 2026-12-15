@@ -330,7 +330,7 @@ test("search: a typed search finds a unit of this agency and never another agenc
   await result.click();
   await pg.locator('.car-slide[id] img[loading="eager"]').nth(4).waitFor({ state: "attached" });
   expect(await pg.locator('.car-slide[id] img[loading="eager"]').count()).toBe(5);
-  await pg.goto(pg.url().split("#")[0] + "#share");
+  await pg.goto(pg.url().split("#")[0] + "/share");
   await pg.locator("[data-share-form] button[type=submit]").click();
   const link = (await pg.locator("[data-share-url]").innerText()).trim();
   const guest = await browser.newPage();
@@ -367,7 +367,7 @@ test("Unit details, add and edit fit both directions with lease and private cont
       for (const path of [code, "new", code + "/edit"]) {
         await pg.goto(`${BASE}/app/units/${path}?lang=${lang}`);
         if (path === code) {
-          for (const id of ["private", "lease", "share"]) {
+          for (const id of ["private", "lease"]) {
             const section = pg.locator(`.unit-sections > details:has(#${id})`);
             await section.locator("summary").first().click({ timeout: 4000 });
             expect(await pg.locator(`#${id} form`).first().isVisible()).toBe(true);
