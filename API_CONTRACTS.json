@@ -3387,7 +3387,6 @@
       "deliveryFailures": ["days", "lang"]
     },
     "web/views/charts.js": {
-      "lvl": ["v", "max"],
       "sparkline": ["values", "label"],
       "trendChart": ["rows", "lang"],
       "bars": ["series", "key", "params"],

@@ -175,6 +175,9 @@ img.ui-avatar { object-fit: cover; background: var(--ui-fill); }
 .ui-chart .pt { fill: var(--card); stroke: var(--chart-fill); stroke-width: 2; opacity: 0; transition: opacity var(--ui-d-1); }
 .ui-chart.is-hover .cross, .ui-chart.is-hover .pt { opacity: 1; }
 .ui-chart .bar, .ui-chart .hbar { fill: var(--chart-fill); }
+.ui-grad { position: absolute; inline-size: 0; block-size: 0; overflow: hidden; }
+.ui-grad .g0 { stop-color: color-mix(in srgb, var(--chart-fill) 30%, var(--card)); }
+.ui-grad .g1 { stop-color: var(--chart-fill); }
 .ui-chart .bar.last { fill: var(--accent); }
 .ui-chart .track { fill: var(--ui-fill); }
 .ui-chart .s1 { fill: var(--chart-1); } .ui-chart .s2 { fill: var(--chart-2); } .ui-chart .s3 { fill: var(--chart-3); } .ui-chart .s4 { fill: var(--chart-4); } .ui-chart .so { fill: var(--chart-other); }
@@ -344,8 +347,9 @@ ol.results:has(.leadcard) > li { min-inline-size: 0; max-inline-size: 100%; }
 .ui-kpi-prog progress { margin-block-start: 6px; }
 .ui-prog progress, .ui-kpi-prog progress, .ui-table td progress { display: block; inline-size: 100%; block-size: 8px; appearance: none; border: 0; border-radius: var(--ui-r-pill); overflow: hidden; background: var(--ui-fill); accent-color: var(--chart-fill); }
 .ui-prog progress::-webkit-progress-bar, .ui-kpi-prog progress::-webkit-progress-bar, .ui-table td progress::-webkit-progress-bar { background: var(--ui-fill); }
-.ui-prog progress::-webkit-progress-value, .ui-kpi-prog progress::-webkit-progress-value, .ui-table td progress::-webkit-progress-value { background: var(--chart-fill); border-radius: var(--ui-r-pill); transition: inline-size var(--ui-d-chart) var(--ui-ease-out); }
-.ui-prog progress::-moz-progress-bar, .ui-kpi-prog progress::-moz-progress-bar, .ui-table td progress::-moz-progress-bar { background: var(--chart-fill); border-radius: var(--ui-r-pill); }
+.ui-prog progress::-webkit-progress-value, .ui-kpi-prog progress::-webkit-progress-value, .ui-table td progress::-webkit-progress-value { background: linear-gradient(var(--bar-dir, 90deg), color-mix(in srgb, var(--chart-fill) 30%, var(--card)), var(--chart-fill)); border-radius: var(--ui-r-pill); transition: inline-size var(--ui-d-chart) var(--ui-ease-out); }
+.ui-prog progress::-moz-progress-bar, .ui-kpi-prog progress::-moz-progress-bar, .ui-table td progress::-moz-progress-bar { background: linear-gradient(var(--bar-dir, 90deg), color-mix(in srgb, var(--chart-fill) 30%, var(--card)), var(--chart-fill)); border-radius: var(--ui-r-pill); }
+[dir="rtl"] { --bar-dir: 270deg; }
 .ui-progs { display: grid; gap: var(--ui-3); }
 .ui-prog { display: grid; grid-template-columns: 1fr auto; gap: 6px var(--ui-3); align-items: baseline; font-size: var(--t-sm); }
 .ui-prog progress { grid-column: 1 / -1; }
@@ -676,9 +680,7 @@ body:has(.agency-dashboard) {
 .ui-stage-bars [data-stage=won] { --chart-fill: var(--trend); }
 .ui-stage-bars [data-stage=future_opportunity] { --chart-fill: var(--c-stage-future); }
 .ui-stage-bars [data-stage=junk] { --chart-fill: var(--c-stage-junk); }
-[data-lvl="1"] { --lvl: 30%; } [data-lvl="2"] { --lvl: 47%; } [data-lvl="3"] { --lvl: 64%; } [data-lvl="4"] { --lvl: 82%; } [data-lvl="5"] { --lvl: 100%; }
-.ui-chart :is(.bar, .hbar)[data-lvl]:not([data-lvl="0"]) { fill: color-mix(in srgb, var(--chart-fill) var(--lvl), var(--card)); }
-.ui-source-bars li[data-lvl] { --chart-fill: color-mix(in srgb, var(--c-chart-1) var(--lvl, 100%), var(--card)); }
+.ui-source-bars li { --chart-fill: var(--c-chart-1); }
 .agency-dashboard #weekly { grid-area: auto; }
 .agency-dashboard .agency-dashboard-overview #funnel { grid-area: auto; }
 .agency-dashboard #team-snapshot .ui-table a { text-decoration: none; color: var(--ink); }
