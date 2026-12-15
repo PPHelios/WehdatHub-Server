@@ -48,9 +48,9 @@ async function briefData(pool, broker, now) {
        FROM leads l LEFT JOIN listings u ON u.id = l.follow_up_listing_id AND u.agency_id = l.agency_id
       WHERE ${Vis.leads("l")} AND ${Vis.units("u")} AND l.agency_id = $1 AND l.assigned_broker_id = $2 AND l.follow_up_status = 'open' AND l.next_follow_up_at ${cmp}
         AND l.stage NOT IN ${Stages.CLOSED_SQL}
-      ORDER BY l.next_follow_up_at ${tail})`;
+      ORDER BY l.next_follow_up_at, l.ref ${tail})`;
   const due = await pool.query(
-    `${dueSql("< $3", "LIMIT 300")} UNION ALL ${dueSql(">= $3 AND l.next_follow_up_at < $4", "")} ORDER BY next_follow_up_at`,
+    `${dueSql("< $3", "LIMIT 300")} UNION ALL ${dueSql(">= $3 AND l.next_follow_up_at < $4", "")} ORDER BY next_follow_up_at, ref`,
     [...args, dayStart.toISOString(), dayEnd.toISOString()]
   );
   const today = due.rows.filter((r) => new Date(r.next_follow_up_at) >= dayStart);
@@ -66,7 +66,7 @@ async function briefData(pool, broker, now) {
   const hot = await pool.query(
     `SELECT ref, name, lang, phone_e164 FROM leads
       WHERE ${Vis.leads("leads")} AND agency_id = $1 AND assigned_broker_id = $2 AND hot_at > $3 AND stage NOT IN ${Stages.CLOSED_SQL}
-      ORDER BY hot_at DESC`,
+      ORDER BY hot_at DESC, ref`,
     [...args, new Date(now.getTime() - HOT_DAYS * 24 * 3600 * 1000).toISOString()]
   );
   const fresh = await pool.query(

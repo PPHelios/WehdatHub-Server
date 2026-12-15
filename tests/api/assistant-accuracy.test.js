@@ -76,14 +76,13 @@ const TAGS = {
   uncontacted: ["wait", "appr", "fresh", "unas"],
   approaching: ["appr"],
   opened: ["opened"],
-  vToday: ["vtoday", "vconf", "vplan"],
+  vToday: ["vtoday", "vconf"], // a follow-up-only lead (vplan) is a call, not a showing
   vTomorrow: ["vtomorrow"],
-  vNextWeek: ["vtoday", "vconf", "vplan", "vtomorrow", "vnext"] // "next week" is the next 7 days from today
+  vNextWeek: ["vtoday", "vconf", "vtomorrow", "vnext"] // "next week" is the next 7 days from today
 };
-// Viewings split: booked = on the Calendar (vtoday leads also carry a follow-up: still one viewing), confirmed = the client said yes, planned = follow-up only.
+// Viewings split: booked = on the Calendar (vtoday leads also carry a follow-up: still one viewing), confirmed = the client said yes. A follow-up alone is never a showing.
 const BOOKED = { vToday: ["vtoday", "vconf"], vTomorrow: ["vtomorrow"], vNextWeek: ["vtoday", "vconf", "vtomorrow", "vnext"] };
 const CONFIRMED = { vToday: ["vconf"], vTomorrow: [], vNextWeek: ["vconf"] };
-const PLANNED = { vToday: ["vplan"], vTomorrow: [], vNextWeek: ["vplan"] };
 const stuck = (b) => b.cards.find((c) => c.kind === "stuck_leads");
 const cal = () => S.cal;
 const inWindow = {
@@ -175,15 +174,14 @@ test("1. Truth: every count in an answer equals the seeded count and what the sc
     expect(body.intent).toBe("crm_viewings");
     expect(metrics(body)[0].value).toBe(count("manager", TAGS[key]));
     expect(queueTotal(body)).toBe(count("manager", TAGS[key]));
-    expect(stuck(body).split).toEqual({ booked: count("manager", BOOKED[key]), confirmed: count("manager", CONFIRMED[key]), planned: count("manager", PLANNED[key]) });
+    expect(stuck(body).split).toEqual({ booked: count("manager", BOOKED[key]), confirmed: count("manager", CONFIRMED[key]) });
     expect(stuck(body).queue).toBeNull();
     for (const it of stuck(body).items) {
       const lead = S.leads.find((l) => l.name === it.name);
-      const state = PLANNED[key].includes(lead.tag) ? "planned" : CONFIRMED[key].includes(lead.tag) ? "confirmed" : "booked";
+      const state = CONFIRMED[key].includes(lead.tag) ? "confirmed" : "booked";
       expect(it.viewingState).toBe(state);
       expect(typeof it.at).toBe("string");
-      if (state === "planned") expect(it.action).toEqual({ kind: "book_viewing", ref: it.ref, at: it.at });
-      else expect(it.action).toBeUndefined();
+      expect(it.action).toBeUndefined();
       expect(it).toHaveProperty("lastAutoReminderAt", null);
     }
     let calendars = 0;
@@ -286,7 +284,7 @@ test("3. Roles: each role sees only its scope, and a broker never sees another b
   for (const who of Object.keys(ROLES)) {
     for (const { key, q } of QUEUES) {
       const body = await ask(who, q);
-      expect({ who, key, n: key.startsWith("v") ? metrics(body)[0].value : queueTotal(body) }).toEqual({ who, key, n: count(who, TAGS[key]) });
+      expect({ who, key, n: key.startsWith("v") ? (metrics(body)[0]?.value ?? 0) : queueTotal(body) }).toEqual({ who, key, n: count(who, TAGS[key]) });
     }
   }
   // Deals: everyone's own numbers (a team lead closed none), the agency's for managers and owners; the screen agrees for the same person.
@@ -298,11 +296,12 @@ test("3. Roles: each role sees only its scope, and a broker never sees another b
     const screen = await get(who, `/api/v1/deals?${monthUrl()}`);
     expect({ who, screen: screen.dealSummary.deals }).toEqual({ who, screen: rows.length });
   }
-  // Manager-only answers stay manager-only.
+  // Manager-only answers stay manager-only; leases are answered from the person's own scope (the leak loop above covers them).
   for (const who of ["b1", "tl1"]) {
-    for (const q of ["leases ending soon", "how many leads came from facebook this month", "lost reasons"]) {
+    for (const q of ["how many leads came from facebook this month", "lost reasons"]) {
       expect({ who, q, intent: (await ask(who, q)).intent }).toEqual({ who, q, intent: "clarify" });
     }
+    expect({ who, intent: (await ask(who, "leases ending soon")).intent }).toEqual({ who, intent: "crm_leases" });
   }
 });
 
@@ -378,7 +377,7 @@ test("6. Windows follow Cairo days: a lead or deal at 23:30 and at 00:30 lands o
   const vTomorrow = await ask("manager", "viewings tomorrow");
   const refs = (b) => b.cards.find((c) => c.kind === "stuck_leads").items.map((i) => i.name).sort();
   const names = (tag) => S.leads.filter((l) => l.tag === tag).map((l) => l.name);
-  expect(refs(vToday)).toEqual([...names("vtoday"), ...names("vconf"), ...names("vplan")].sort());
+  expect(refs(vToday)).toEqual([...names("vtoday"), ...names("vconf")].sort());
   expect(refs(vTomorrow)).toEqual(names("vtomorrow").sort());
 });
 

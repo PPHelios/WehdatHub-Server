@@ -25,6 +25,7 @@ const cuAll=r=>$$('[data-cu]',r).forEach(e=>cu(e,+e.dataset.cu,1200,e.dataset.su
 function applyLang(){
  const h=document.documentElement;h.lang=lang;h.dir=lang==='ar'?'rtl':'ltr';
  $$('[data-en]').forEach(e=>{if(e.dataset.ar==null)e.dataset.ar=e.textContent;e.textContent=lang==='en'?e.dataset.en:e.dataset.ar});
+ $$('[data-lhref]').forEach(a=>{a.href=a.dataset.lhref+'?lang='+lang});
  $('#lang').textContent=lang==='en'?'عربي':'EN';
  document.title=L('وحدات هب | سيستم العقارات للبروكر والشركات في مصر','WehdatHub | Real estate CRM for brokers and agencies in Egypt');
  $('#menuB').setAttribute('aria-label',L('القائمة','Menu'));

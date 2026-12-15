@@ -133,7 +133,7 @@ async function begin(pool, actor, { actionId, channel = "text", requestHash, cor
  * Atomically saves the first usable response (and optional write preview) and captures the reserved charge.
  * Rejects capture if the reservation has already expired (e.g., late AI provider reply).
  */
-async function capture(pool, actor, { actionId, responseJson, previewJson = null, confirmPayload = null, selection = null, replayTtlMs = DEFAULT_REPLAY_TTL_MS, now = new Date() }) {
+async function capture(pool, actor, { actionId, responseJson, previewJson = null, confirmPayload = null, selection = null, free = false, replayTtlMs = DEFAULT_REPLAY_TTL_MS, now = new Date() }) {
   return withTransaction(pool, async (client) => {
     const { rows } = await client.query(
       "SELECT * FROM helper_actions WHERE agency_id = $1 AND action_id = $2 FOR UPDATE",
@@ -163,7 +163,9 @@ async function capture(pool, actor, { actionId, responseJson, previewJson = null
               preview_json = $4::jsonb,
               confirm_payload = $5::jsonb,
               confirm_status = $6,
-              replay_expires_at = $7
+              replay_expires_at = $7,
+              -- Free: no answer and no AI. A chooser that was free costs its 1 credit once the pick gives a real answer.
+              credits_amount = CASE WHEN $8 THEN 0 WHEN $9 AND channel = 'text' THEN 1 ELSE credits_amount END
         WHERE id = $1
         RETURNING *`,
       [
@@ -173,7 +175,9 @@ async function capture(pool, actor, { actionId, responseJson, previewJson = null
         JSON.stringify({ ...previewJson, scope: replayScope }),
         confirmPayload ? JSON.stringify(confirmPayload) : null,
         confirmStatus,
-        replayExpiresAt.toISOString()
+        replayExpiresAt.toISOString(),
+        Boolean(free),
+        Boolean(continuing)
       ]
     );
     return { ok: true, row: updated.rows[0] };

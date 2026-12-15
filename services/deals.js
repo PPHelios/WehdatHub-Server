@@ -281,7 +281,7 @@ async function getDeal(pool, actor, key) {
   return deal;
 }
 
-function buildDealWhere(actor, { status = null, from = null, to = null, brokerId = null, brokerRole = "closer", market = null, area = null, dealType = null, excludeCancelled = false, closedOnly = false, closingScope = null, bookedOnly = false, shareOnly = false, closerOnly = false } = {}) {
+function buildDealWhere(actor, { status = null, from = null, to = null, brokerId = null, brokerRole = "closer", market = null, area = null, source = null, dealType = null, excludeCancelled = false, closedOnly = false, closingScope = null, bookedOnly = false, shareOnly = false, closerOnly = false } = {}) {
   const manager = Authz.isManager(actor);
   const params = [actor.agency_id, actor.id];
   const baseWhere = ["d.agency_id = $1", "$2::uuid IS NOT NULL"];
@@ -307,6 +307,11 @@ function buildDealWhere(actor, { status = null, from = null, to = null, brokerId
     params.push(new Date(from).toISOString(), new Date(to).toISOString());
     const at = closedOnly ? DealCounted.countedAt("d") : "d.closed_at";
     baseWhere.push(`${at} >= $${params.length - 1} AND ${at} < $${params.length}`);
+  }
+  if (source) {
+    // The lead's source, counted as the source report counts it (no lead or an empty source is "—").
+    params.push(String(source));
+    baseWhere.push(`COALESCE((SELECT NULLIF(sl.source, '') FROM leads sl WHERE ${Vis.leads("sl")} AND sl.id = d.lead_id AND sl.agency_id = d.agency_id), '—') = $${params.length}`);
   }
   if (closingScope) {
     baseWhere.push("NOT d.finance_draft");
@@ -338,7 +343,7 @@ function buildDealWhere(actor, { status = null, from = null, to = null, brokerId
 }
 
 /** Role-scoped list, newest first, with the viewer's own share. */
-async function listDeals(pool, actor, { status = null, limit = PAGE, offset = 0, report = null, week = null, from = null, to = null, brokerId = null, brokerRole = "closer", market = null, area = null, excludeCancelled = false, closedOnly = false, dealType = null, closingScope = null, bookedOnly = false, shareOnly = false, closerOnly = false } = {}) {
+async function listDeals(pool, actor, { closerIds = null, status = null, limit = PAGE, offset = 0, report = null, week = null, from = null, to = null, brokerId = null, brokerRole = "closer", market = null, area = null, source = null, excludeCancelled = false, closedOnly = false, dealType = null, closingScope = null, bookedOnly = false, shareOnly = false, closerOnly = false } = {}) {
   const { params, where } = buildDealWhere(actor, {
     closerOnly,
     status: report && !(from && to) ? null : status,
@@ -348,6 +353,7 @@ async function listDeals(pool, actor, { status = null, limit = PAGE, offset = 0,
     brokerRole,
     market,
     area,
+    source,
     closedOnly,
     dealType,
     closingScope,
@@ -355,6 +361,7 @@ async function listDeals(pool, actor, { status = null, limit = PAGE, offset = 0,
     shareOnly,
     excludeCancelled: Boolean(excludeCancelled) || (Boolean(from && to) && status !== "cancelled")
   });
+  if (closerIds) where.push(`d.closing_broker_id = ANY($${params.push(closerIds)}::uuid[])`);
   if (report && !(from && to)) where.push("$2::uuid IS NOT NULL");
   const fromWhere = () => `FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
        LEFT JOIN brokers b ON b.id = d.closing_broker_id AND b.agency_id = d.agency_id

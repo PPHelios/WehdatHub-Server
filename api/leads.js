@@ -461,7 +461,7 @@ function register(api, { pool }) {
     const lead = await load(req, res);
     if (!lead) return;
     const b = req.body || {};
-    return answer(req, res, lead, await Leads.setFollowUp(pool, req.session.broker, lead.id, { at: b.at, kind: b.kind === "viewing" ? "viewing" : "call", note: b.note, version: versionOf(b) }));
+    return answer(req, res, lead, await Leads.setFollowUp(pool, req.session.broker, lead.id, { at: b.at, kind: "call", note: b.note, version: versionOf(b) }));
   });
 
   api.post("/leads/:ref/note", async (req, res) => {
