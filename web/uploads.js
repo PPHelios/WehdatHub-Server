@@ -35,11 +35,10 @@ function uploads(fields, { maxMb = 10, fieldSizeKb = 256, pool = "files" } = {})
   return (req, res, next) => {
     // A small request holds little memory: it never waits for a slot.
     const size = Number(req.headers["content-length"]);
-    // It still goes through the same checks below, so a wrong file type or size answers 415/413 as before.
-    const small = !req.is("multipart/form-data") || (size > 0 && size < SMALL);
-    if (!small && slot.active >= slot.max) return res.status(503).set("Retry-After", "5").send("Busy with other uploads — try again in a few seconds.");
-    if (!small) slot.active++;
-    let freed = small; // a small request took no slot, so it has none to give back
+    const needsSlot = req.is("multipart/form-data") && !(size > 0 && size < SMALL);
+    if (needsSlot && slot.active >= slot.max) return res.status(503).set("Retry-After", "5").send("Busy with other uploads — try again in a few seconds.");
+    if (needsSlot) slot.active++;
+    let freed = !needsSlot;
     const free = () => {
       if (!freed) {
         freed = true;
