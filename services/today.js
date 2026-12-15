@@ -164,16 +164,18 @@ async function homeKpis(pool, viewer, now, window, scope) {
   const range = Leads.windowFilter(window, now);
   const base = homeLeadScope(viewer, scope);
   const count = (f) => Leads.listLeads(pool, viewer, { countOnly: true, ...base, ...f }, { now }).then((r) => r.total);
-  const [calls, overdue, unassigned, waiting, newLeads, viewingsToday, overdueViewings] = await Promise.all([
+  const [calls, overdue, unassigned, waiting, newLeads, viewingsToday, overdueViewings, uncontacted, noNextStep] = await Promise.all([
     count(Leads.HOME_CALL_TABS.calls_today),
     count(Leads.HOME_CALL_TABS.overdue_calls),
     count({ queue: "unassigned" }),
     count({ queue: "waiting-over-1h" }),
     count({ queue: "uncontacted", ...range }),
     count(Leads.HOME_CALL_TABS.viewings_today),
-    count(Leads.HOME_CALL_TABS.overdue_viewings)
+    count(Leads.HOME_CALL_TABS.overdue_viewings),
+    count({ queue: "uncontacted" }),
+    count({ noNextStep: true })
   ]);
-  return { calls, overdue, unassigned, waiting, newLeads, viewingsToday, overdueViewings };
+  return { calls, overdue, unassigned, waiting, newLeads, viewingsToday, overdueViewings, uncontacted, noNextStep };
 }
 
 // Use the calendar's one-row-per-lead rule before paging the web agenda.
@@ -481,7 +483,7 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
   return {
     summary: { decisions: decisionsOf(priorities) },
     hour, ops, tomorrowViewings, completed: progress?.rows[0].n,
-    overdue: kpi.overdue, calls: kpi.calls, unassigned: kpi.unassigned, waitingOver1h: kpi.waiting, viewingsToday: kpi.viewingsToday, overdueViewings: kpi.overdueViewings, newLeads: kpi.newLeads, scope, nextViewing,
+    overdue: kpi.overdue, calls: kpi.calls, unassigned: kpi.unassigned, waitingOver1h: kpi.waiting, viewingsToday: kpi.viewingsToday, overdueViewings: kpi.overdueViewings, newLeads: kpi.newLeads, uncontacted: kpi.uncontacted, noNextStep: kpi.noNextStep, scope, nextViewing,
     intake, approvals, commissions, leasesSoon,
     newLeadsSeries,
     targetProgress,
