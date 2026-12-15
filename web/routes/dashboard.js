@@ -102,7 +102,7 @@ function preEndBanner(allowance, lang) {
   const title = isTrial
     ? L(lang, `⏳ التجربة المجانية بتخلص ${dStr} (${daysText}). اختار باقة عشان تكمّل.`, `⏳ Your free trial ends on ${dStr} (${daysText}). Pick a plan to carry on.`)
     : L(lang, `⏳ باقتك بتخلص ${dStr} (${daysText}). جدّدها من صفحة الباقة.`, `⏳ Your plan ends on ${dStr} (${daysText}). Renew it on the Plan page.`);
-  return html`<p class="card notice warn" role="status" data-plan-pre-end><strong>${title}</strong> <a class="button small" href="/app/usage#plan">${L(lang, "صفحة الباقة", "Plan page")}</a></p>`;
+  return html`<p class="card notice warn" role="status" data-plan-pre-end><strong>${title}</strong> <a class="btn" href="/app/usage#plan" data-plan-pay-link>💳 ${isTrial ? L(lang, "اختار باقة وادفع", "Choose a plan and pay") : L(lang, "جدّد وادفع", "Renew and pay")}</a></p>`;
 }
 
 function agencyPage(d, lang, { team = "", ai = "", settings = "", open = 0, unitWarning = "", planWarning = "", from = "", to = "" } = {}) {

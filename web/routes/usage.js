@@ -151,15 +151,16 @@ async function renderUsage(pool, page, req, res, extra = {}, status = 200) {
   const panels = [
     [L(lang, "نظرة عامة", "Overview"), overview],
     [manager ? L(lang, "استهلاك الفريق", "Team usage") : L(lang, "استهلاكي", "My usage"),
-      html`<div class="stack">${aiLimitSections(lang, broker, lim, req.query)}</div>`],
-    ...(manager ? [[L(lang, "الباقة والدفع", "Plan and billing"), planHtml]] : [])
+      html`<div class="stack">${aiLimitSections(lang, broker, lim, req.query)}</div>`]
   ];
-  const open = manager && (extra.notice || extra.created) ? 2 : req.query.ai ? 1 : 0;
+  // The plan and how to pay sit above the tabs for managers, so payment is easy to find on the website.
+  const open = req.query.ai ? 1 : 0;
   return page(req, res, {
     title: L(lang, "الاستهلاك", "Usage"),
     nav: "settings",
     body: html`<h1>${L(lang, "الاستهلاك", "Usage")}</h1>
 ${req.query.saved === "1" ? html`<p class="ui-card notice ok" role="status">✅ ${L(lang, "اتحفظت.", "Saved.")}</p>` : ""}
+${manager ? planHtml : ""}
 ${panelTabs("usage_sections", panels, { open })}
 ${manager ? html`<section class="ui-card">${Ui.shortcutList([
     { href: "/app/settings#agency", glyph: "settings", title: L(lang, "إعدادات الشركة", "Agency settings"), description: L(lang, "أسعار العملات وحروف أكواد الوحدات.", "Currency rates and unit code letters."), data: { "agency-settings-link": "" } },

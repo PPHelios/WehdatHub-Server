@@ -20,7 +20,9 @@ const ROLES = ["broker", "team_lead", "manager", "owner", "data_entry"];
 // "role key": why that role may open the page although its menu does not show it.
 const OPEN_WITHOUT_MENU = {
   "broker pipeline": "Brokers open their own Kanban board from Leads.",
-  "team_lead leadrules": "The Team page opens, but managers' Lead Rules are absent."
+  "team_lead leadrules": "The Team page opens, but managers' Lead Rules are absent.",
+  "broker plan": "The menu row opens the Usage page, which everyone has; its pay section shows only to managers.",
+  "team_lead plan": "Same as broker: Usage opens, the pay section does not show."
 };
 
 let h;

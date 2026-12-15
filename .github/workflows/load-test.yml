@@ -1,0 +1,69 @@
+# Load test of a copy of the server held to the free OCI server's size (2 cores, 12 GB for app plus Postgres). Never touches
+# production: Gemini, Telegram and photo storage are faked inside the copy, and any other outside address is refused, so it spends nothing.
+# - On a pull request that changes the load test: a 2-minute smoke run on 10 agencies, to prove the test itself works.
+# - By hand (Run workflow, after this file is on main): the step-up test with a spike, then the soak test as a second job
+#   (GitHub stops a job at 6 hours). Results land in the run's summary page; logs are errors-only.
+name: load test
+
+on:
+  pull_request:
+    paths:
+      - "tests/load/**"
+      - ".github/workflows/load-test.yml"
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: "Online brokers per step (10 min each, stops at the first step that misses a target)"
+        default: "100 250 500 1000 1500 2000 3000"
+      soak_minutes:
+        description: "Soak test length in minutes (0 skips it)"
+        default: "240"
+
+concurrency:
+  group: load-test-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  K6_VERSION: v1.0.0
+
+jobs:
+  smoke:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install k6
+        run: curl -sSfL "https://github.com/grafana/k6/releases/download/$K6_VERSION/k6-$K6_VERSION-linux-arm64.tar.gz" | sudo tar -xz --strip-components=1 -C /usr/local/bin
+      - name: Smoke run
+        env:
+          SCALE: "0.04"
+        run: tests/load/run.sh smoke
+
+  steps:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 350
+    outputs:
+      last_pass: ${{ steps.run.outputs.last_pass }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install k6
+        run: curl -sSfL "https://github.com/grafana/k6/releases/download/$K6_VERSION/k6-$K6_VERSION-linux-arm64.tar.gz" | sudo tar -xz --strip-components=1 -C /usr/local/bin
+      - id: run
+        name: Step-up and spike
+        run: |
+          tests/load/run.sh steps "${{ inputs.steps }}"
+          echo "last_pass=$(cat load-out/last_pass 2>/dev/null || echo 0)" >> "$GITHUB_OUTPUT"
+
+  soak:
+    needs: steps
+    if: github.event_name == 'workflow_dispatch' && inputs.soak_minutes != '0' && needs.steps.outputs.last_pass != '0'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install k6
+        run: curl -sSfL "https://github.com/grafana/k6/releases/download/$K6_VERSION/k6-$K6_VERSION-linux-arm64.tar.gz" | sudo tar -xz --strip-components=1 -C /usr/local/bin
+      - name: Soak at 70% of the largest passing step
+        run: tests/load/run.sh soak $(( ${{ needs.steps.outputs.last_pass }} * 7 / 10 )) "${{ inputs.soak_minutes }}"

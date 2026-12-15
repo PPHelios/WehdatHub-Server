@@ -89,6 +89,20 @@ function paymentCard(p, payTo, lang) {
 </section>`;
 }
 
+/** Always on top of the plan section for whoever may pay: where to send the money and the three steps, so paying is never hidden. */
+function payMethodsCard(payTo, lang) {
+  return html`<section class="card notice stack" id="pay" data-pay-methods>
+  <h2>💳 ${L(lang, "الدفع", "Payment")}</h2>
+  <ol>
+    <li>${L(lang, "اختار الباقة والمدة تحت واضغط «هدفع».", "Choose a plan and length below and press “I'll pay”.")}</li>
+    <li>${L(lang, "حوّل المبلغ واكتب المرجع اللي هيظهرلك في ملاحظة التحويل.", "Transfer the amount and put the reference you get in the transfer note.")}</li>
+    <li>${L(lang, "أول ما الفلوس توصل بنأكد الدفع والباقة تشتغل.", "As soon as the money arrives we confirm it and the plan starts.")}</li>
+  </ol>
+  ${payTo.instapay ? html`<p>InstaPay: <strong dir="ltr">${payTo.instapay}</strong></p>` : ""}
+  ${payTo.bank ? html`<p>${L(lang, "تحويل بنكي", "Bank transfer")}: <span dir="auto">${payTo.bank}</span></p>` : ""}
+</section>`;
+}
+
 const INVITED = {
   pending: ["مستنية موافقتنا", "Waiting for our approval"],
   approved: ["مستنية أول دفعة", "Waiting for its first payment"],
@@ -124,6 +138,7 @@ function planSections({ a, requests = [], limits = {}, payments, payTo, lang, ma
 ${notice || ""}
 ${unitBanner(a.units, lang)}
 ${created ? paymentCard(created, payTo, lang) : ""}
+${(canRenew || canBuyCredits) && !created ? payMethodsCard(payTo, lang) : ""}
 <section class="ui-card stack plan-summary" data-plan="${p.id}" data-source="${a.source}">
   <header class="plan-summary-head">
     <div><p class="muted">${L(lang, "الباقة الحالية", "Current plan")}</p><h2>${Plans.planName(p, lang)}</h2></div>
@@ -133,7 +148,7 @@ ${created ? paymentCard(created, payTo, lang) : ""}
   </header>
   <div class="grid plan-meters">
     ${meter(lang, "seats", L(lang, "المستخدمين", "Users"), a.seats.used, a.seats.limit)}
-    ${meter(lang, "units", L(lang, "الوحدات", "Units"), a.units.used, a.units.limit)}
+    ${meter(lang, "units", L(lang, "الوحدات (المتاحة والمؤرشفة والمباعة)", "Units (available, archived and sold)"), a.units.used, a.units.limit)}
   </div>
   <p class="muted"><small>${L(lang, "عدد الوحدات بيشمل المتاحة والمؤرشفة والمباعة.", "Unit count includes available, archived and sold units.")}</small></p>
   <p class="muted" data-credit-split>${L(lang, `الرصيد: ${num(a.credits.plan)} من الباقة` + (a.credits.bundles ? ` + ${num(a.credits.bundles)} باقات زيادة` : "") + (a.credits.grants ? ` + ${num(a.credits.grants)} هدية من صاحب التطبيق` : ""), `Credits: ${num(a.credits.plan)} from the plan` + (a.credits.bundles ? ` + ${num(a.credits.bundles)} from bundles` : "") + (a.credits.grants ? ` + ${num(a.credits.grants)} granted by the app owner` : ""))}</p>
@@ -172,7 +187,7 @@ ${canRenew
       })}</fieldset>`;
   })}</div>
   <input type="hidden" name="kind" value="plan">
-  <button type="submit">${L(lang, "هدفع", "I'll pay")}</button>
+  <button type="submit" class="primary" data-pay-submit>💳 ${L(lang, "هدفع", "I'll pay")}</button>
 </form>` : ""}
 ${a.ladder || !canBuyCredits ? "" : html`<section class="ui-card stack" data-bundles>
   <h2>${L(lang, "رصيد زيادة (صالح ٣٠ يوم)", "Extra credits (valid 30 days)")}</h2>
