@@ -637,7 +637,7 @@ test("catalogue media and facts adapt to the viewport and keep project tools rea
   }
 });
 
-test.each([["admin", "admin"], ["team lead", "colleague"]])("Clients navigation connects Calendar, Pipeline, Requests, and Compare for %s", async (role, who) => {
+test.each([["admin", "admin"], ["team lead", "colleague"]])("Clients navigation connects Calendar, Pipeline and Requests; Compare sits under Units for %s", async (role, who) => {
   const changed = role === "team lead";
   if (changed) {
     await h.query("UPDATE brokers SET role = 'team_lead' WHERE id = $1", [h.BROKERS[who].id]);
@@ -655,7 +655,9 @@ test.each([["admin", "admin"], ["team lead", "colleague"]])("Clients navigation 
     expect(await tabs.locator('[aria-current="page"]').getAttribute("href")).toBe("/app/leads/board");
     await tabs.locator('a[href="/app/requests"]').click();
     expect(await tabs.locator('[aria-current="page"]').getAttribute("href")).toBe("/app/requests");
-    await tabs.locator('a[href="/app/compare"]').click();
+    expect(await tabs.locator('a[href="/app/compare"]').count()).toBe(0);
+    await pg.goto(BASE + "/app/units?lang=en");
+    await pg.locator('.hub-tabs a[href="/app/compare"]').click();
     expect(new URL(pg.url()).pathname).toBe("/app/compare");
     if (changed) {
       expect((await pg.goto(BASE + "/app/team")).ok()).toBe(true);
