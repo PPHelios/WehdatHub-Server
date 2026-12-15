@@ -876,9 +876,6 @@ main .workspace-filters .sheet-actions > :is(button,a) { flex:0 1 auto; min-inli
 .clients-workspace .bcol .bcard { padding:14px; background:var(--card); overflow-wrap:anywhere; }
 .clients-workspace .board-lead { text-decoration:none; font-size: var(--t-body-ui); }
 .clients-workspace .board-next-step { font-size: var(--t-sm); }
-.clients-workspace [data-request-tabs] { display:flex; gap:8px; padding-block:8px; border-bottom:var(--ui-hair); }
-.clients-workspace [data-request-tabs] a { padding:8px 14px; border-radius:10px; font-size: var(--t-body-sm); text-decoration:none; }
-.clients-workspace [data-request-tabs] a[aria-current] { color:var(--brand-ink); background:var(--brand-soft); }
 .clients-workspace :is([data-request],form.card,.leadhead) { padding:18px; overflow-wrap:anywhere; }
 .clients-workspace form.card input[type=file] { padding:20px; background:var(--card-sub); border:1px dashed var(--muted); border-radius:var(--radius-field); max-width:100%; }
 .clients-workspace :is([data-add-request],form.card) :is(input:not([type=checkbox],[type=radio]),select,textarea) { border-radius:var(--radius-field); }
@@ -2079,3 +2076,19 @@ label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { bo
   .cal-row { grid-template-columns: auto minmax(0, 1fr); }
   .cal-row > .uc-pill, .cal-row > .ui-muted { grid-column: 2; justify-self: start; }
 }
+
+/* Client requests: a short add form and one card per request. */
+.request-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--ui-3); align-items: end; padding-block-start: var(--ui-3); }
+.request-form > button { grid-column: 1 / -1; justify-self: start; }
+.request-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--ui-3); }
+.request-card { display: grid; gap: var(--ui-2); align-content: start; }
+.request-card p { margin: 0; }
+.request-title { display: flex; gap: var(--ui-2); align-items: flex-start; justify-content: space-between; font-size: var(--t-body-ui); }
+.request-alert { flex: none; display: inline-grid; place-items: center; inline-size: 28px; block-size: 28px; border-radius: var(--ui-r-pill); background: var(--brand-soft); color: var(--brand-ink); }
+.request-lead { justify-self: start; max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; }
+.request-meta { font-size: var(--t-sm); }
+.request-actions { margin-block-start: var(--ui-1); }
+.request-actions > form { display: contents; }
+.request-delete .ui-btn { color: var(--bad); }
+@media (max-width: 560px) { .request-form { grid-template-columns: minmax(0, 1fr); } }
+.request-list > .ui-card { margin: 0; }
