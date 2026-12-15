@@ -73,6 +73,8 @@ function filterFor(params = {}) {
     stage: Stages.STAGES.includes(tab) ? tab : null,
     dueToday: tab === "due_today",
     overdue: tab === "overdue",
+    noNextStep: tab === "no_next_step",
+    noAnswer: tab === "no_answer",
     ...Leads.HOME_CALL_TABS[tab],
     brokerId: String(p.broker || ""),
     teamLeadId: String(p.team || ""),
@@ -144,7 +146,23 @@ describe("Owner: pipeline and status", () => {
 
   test("حالة الليدز ايه → overall: 11 leads, open 8, won 1, lost 1, junk 1", async () => {
     const a = await ask("owner", "حالة الليدز ايه");
+    expect(a.headline).toMatch(/· 11$/);
     await expectRows("owner", a, ALL_STAGES);
+  });
+
+  test("الليدز حسب المرحلة → total 8, closed summary in windowLabel, bottleneck drill-downs, and all-stages chip", async () => {
+    for (const q of ["الليدز حسب المرحلة", "الفانل عامل إيه؟"]) {
+      const a = await ask("owner", q);
+      expect(a.headline).toMatch(/· 8$/);
+      expect(a.windowLabel).toContain("المقفول: اتقفلت 1 · ما تمّتش 1 · سبام 1");
+      expect(a.suggestions[0]).toEqual({ label: "كل المراحل (شامل المقفول)", q: "حالة الليدز ايه" });
+      for (const link of a.links) {
+        const expectedCount = Number(link.label.split(" · ").pop());
+        expect(await refsFor("owner", link.params)).toHaveLength(expectedCount);
+      }
+      const allAnswer = await ask("owner", a.suggestions[0].q);
+      await expectRows("owner", allAnswer, ALL_STAGES);
+    }
   });
 
   test("Mona overall: 5 = L-0101..L-0104, L-0109", async () => {

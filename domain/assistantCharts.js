@@ -52,15 +52,60 @@ function shareCard({ title, parts, en, link = null }) {
   };
 }
 
-/** Histogram of EGP prices (up to `bins` equal-width buckets) with the median and an optional client budget marker. */
-function priceRangeCard({ title, place, prices, budget = null, en, bins = 6, link = null }) {
+function humanMoney(n, en) {
+  if (n >= 1e6) return en ? `${+(n / 1e6).toFixed(1)}M` : `${+(n / 1e6).toFixed(1)} مليون`;
+  if (n >= 1e3) return `${Math.round(n / 1e3)}${en ? "K" : " ألف"}`;
+  return String(Math.round(n));
+}
+
+function bracketLabel(from, to, i, total, en) {
+  if (total === 1) return humanMoney(from, en);
+  if (i === 0) return en ? `Under ${humanMoney(to, true)}` : `أقل من ${humanMoney(to, false)}`;
+  if (i === total - 1) return en ? `Over ${humanMoney(from, true)}` : `أكتر من ${humanMoney(from, false)}`;
+  if (en) return `${humanMoney(from, true)} – ${humanMoney(to, true)}`;
+  if (from >= 1e6 && to >= 1e6) return `من ${+(from / 1e6).toFixed(1)} لـ ${+(to / 1e6).toFixed(1)} مليون`;
+  if (from >= 1e3 && to < 1e6) return `من ${Math.round(from / 1e3)} لـ ${Math.round(to / 1e3)} ألف`;
+  return `من ${humanMoney(from, false)} لـ ${humanMoney(to, false)}`;
+}
+
+/** Distribution of EGP prices across up to `bins` rounded human brackets with the median and an optional client budget marker. */
+function priceRangeCard({ title, place, prices, budget = null, en, bins = 4, link = null }) {
   const v = (prices || []).map(Number).filter((x) => x > 0).sort((a, b) => a - b);
   if (v.length < 3) return null;
   const min = v[0];
   const max = v[v.length - 1];
-  const step = (max - min) / bins || 1;
-  const buckets = Array.from({ length: bins }, (_, i) => ({ from: Math.round(min + i * step), to: Math.round(min + (i + 1) * step), count: 0 }));
-  for (const x of v) buckets[Math.min(bins - 1, Math.floor((x - min) / step))].count += 1;
+  let buckets;
+  if (min === max) {
+    buckets = [{ from: min, to: max, count: v.length, label: bracketLabel(min, max, 0, 1, en) }];
+  } else {
+    const nBins = Math.max(2, bins);
+    const rawStep = (max - min) / nBins;
+    const unit = rawStep >= 2e6 ? 1e6 : rawStep >= 5e5 ? 5e5 : rawStep >= 1e5 ? 1e5 : rawStep >= 1e4 ? 5e3 : rawStep >= 1e3 ? 1e3 : 1;
+    let cuts = [];
+    for (let i = 1; i < nBins; i++) {
+      const rounded = Math.round((min + i * rawStep) / unit) * unit;
+      if (rounded > (cuts[cuts.length - 1] ?? min) && rounded < max) cuts.push(rounded);
+    }
+    if (cuts.length < nBins - 1) {
+      cuts = [];
+      for (let i = 1; i < nBins; i++) {
+        const rawCut = Math.round(min + i * rawStep);
+        if (rawCut > (cuts[cuts.length - 1] ?? min) && rawCut < max) cuts.push(rawCut);
+      }
+    }
+    const edges = [min, ...cuts, max];
+    buckets = Array.from({ length: edges.length - 1 }, (_, i) => ({
+      from: edges[i],
+      to: edges[i + 1],
+      count: 0,
+      label: bracketLabel(edges[i], edges[i + 1], i, edges.length - 1, en),
+    }));
+    for (const x of v) {
+      let idx = buckets.findIndex((b, i) => i === buckets.length - 1 || x < b.to);
+      if (idx < 0) idx = buckets.length - 1;
+      buckets[idx].count += 1;
+    }
+  }
   const median = v[Math.floor((v.length - 1) / 2)];
   const b = Number(budget) > 0 ? { value: Number(budget), label: `${pick(en, "ميزانية الليد", "Client budget")} ${(Number(budget) / 1e6).toFixed(1).replace(/\.0$/, "")}${pick(en, "م", "M")}` } : null;
   return {
@@ -74,7 +119,7 @@ function priceRangeCard({ title, place, prices, budget = null, en, bins = 6, lin
     median,
     bins: buckets,
     ...(b ? { budget: b } : {}),
-    summary: `${title}: ${fmt(min)} – ${fmt(max)} EGP, ${pick(en, "الوسيط", "median")} ${fmt(median)} (${v.length} ${pick(en, "وحدة", "units")})${b ? ` · ${b.label}` : ""}`,
+    summary: `${title}: ${fmt(min)} – ${fmt(max)} EGP, ${pick(en, "المتوسط", "median")} ${fmt(median)} (${v.length} ${pick(en, "وحدة", "units")})${b ? ` · ${b.label}` : ""}`,
     ...(link ? { link } : {})
   };
 }

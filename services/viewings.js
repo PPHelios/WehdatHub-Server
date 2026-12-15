@@ -282,6 +282,24 @@ async function listForBroker(pool, broker, { from, to }) {
   return rows;
 }
 
+/** The actor's own booked times for the day-and-slot picker: their showings and their call follow-ups, with the client. */
+async function slots(pool, actor, { from, to }) {
+  const { rows } = await pool.query(
+    `SELECT v.starts_at AS at, 'showing' AS kind, ld.ref, ld.name
+       FROM viewings v JOIN leads ld ON ld.id = v.lead_id AND ld.agency_id = v.agency_id
+      WHERE ${Vis.leads("ld")} AND v.agency_id = $1 AND v.status = ANY($3) AND v.starts_at >= $4 AND v.starts_at < $5
+        AND (ld.assigned_broker_id = $2 OR (ld.assigned_broker_id IS NULL AND v.broker_id = $2))
+     UNION ALL
+     SELECT l.next_follow_up_at, 'call', l.ref, l.name
+       FROM leads l
+      WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.assigned_broker_id = $2 AND l.follow_up_status = 'open'
+        AND l.follow_up_kind = 'call' AND l.next_follow_up_at >= $4 AND l.next_follow_up_at < $5
+     ORDER BY 1 LIMIT 500`,
+    [actor.agency_id, actor.id, OPEN, from.toISOString(), to.toISOString()]
+  );
+  return rows;
+}
+
 function viewingScope(actor, params) {
   if (Authz.isManager(actor)) return "";
   params.push(actor.id);
@@ -290,7 +308,7 @@ function viewingScope(actor, params) {
     : ` AND l.assigned_broker_id = $${params.length}`;
 }
 
-/** Leads with a viewing in the window (booked, else the open follow-up), once each: the answer and the calendar it opens. */
+/** Leads with a booked viewing (an open calendar row) in the window, once each: the answer and the calendar it opens. A call follow-up is never a showing. */
 async function scheduled(pool, actor, range, { brokerId = null } = {}) {
   const params = [actor.agency_id, range.since.toISOString(), range.until.toISOString(), OPEN];
   let scopeSql = viewingScope(actor, params);
@@ -311,15 +329,11 @@ async function scheduled(pool, actor, range, { brokerId = null } = {}) {
             AND v.starts_at >= $2 AND v.starts_at < $3
           ORDER BY v.starts_at LIMIT 1) v ON TRUE
        LEFT JOIN listings u ON u.id = COALESCE(v.listing_id, l.follow_up_listing_id) AND u.agency_id = l.agency_id AND ${Vis.units("u")}
-      WHERE ${Vis.leads("l")} AND l.agency_id = $1
-        AND (v.id IS NOT NULL
-             OR (l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing' AND l.stage NOT IN ${Stages.CLOSED_SQL}
-                 AND l.next_follow_up_at >= $2 AND l.next_follow_up_at < $3
-                 AND NOT EXISTS (SELECT 1 FROM viewings o WHERE o.agency_id = l.agency_id AND o.lead_id = l.id AND o.status = ANY($4))))${scopeSql}
+      WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND v.id IS NOT NULL${scopeSql}
       ORDER BY at`,
     params
   );
   return rows;
 }
 
-module.exports = { scheduled, viewingScope, OPEN, listForBroker, whenLabel, unitLabel, clientMessage, latestFor, schedule, cancel, byToken, isLive, respond, calendarEntry, ics, googleCalendarUrl };
+module.exports = { slots, scheduled, viewingScope, OPEN, listForBroker, whenLabel, unitLabel, clientMessage, latestFor, schedule, cancel, byToken, isLive, respond, calendarEntry, ics, googleCalendarUrl };

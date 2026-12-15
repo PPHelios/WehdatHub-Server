@@ -41,6 +41,10 @@ test("end-to-end answers: viewings list clients, Khaled showings returns Khaled 
      VALUES ($1, 901, 'Karim Mansour', '+201022220099', ARRAY['+201022220099']::text[], 'client_request', 'viewing', $2, 'open', 'viewing', $3, now())`,
     [h.AGENCY_A, h.BROKERS.manager.id, futureToday]
   );
+  // A showing is a booking: the calendar row, not only the follow-up.
+  await h.query(`INSERT INTO viewings (agency_id, lead_id, broker_id, starts_at, status, token_hash) SELECT agency_id, id, assigned_broker_id, $2, 'confirmed', 'tok-karim' FROM leads WHERE ref = 901 AND agency_id = $1`,
+    [h.AGENCY_A, futureToday]
+  );
 
   // 1. Scheduled showings today returns clients & broker
   const showingsRes = await ask("Who has showing today?", "en");

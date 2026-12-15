@@ -53,3 +53,16 @@ describe("off-topic routing", () => {
   test.each(off)("off_topic: %s", (t) => expect(route(t)).toMatchObject({ route: "clarify", clarifyKind: "off_topic" }));
   test.each(real)("real query: %s", (t) => expect(route(t).clarifyKind).not.toBe("off_topic"));
 });
+
+test.each(["broker", "team_lead"])("%s is never offered a report that would be refused", (role) => {
+  const refused = ["crm_commissions", "crm_sources", "crm_win_loss", "crm_leases"];
+  for (const intent of [...Object.keys(S.NEXT), "unknown_intent"]) {
+    for (const lang of ["ar", "en"]) {
+      for (const s of S.suggestionsFor({ intent, role, lang })) expect(refused).not.toContain(route(s.q).route);
+    }
+  }
+});
+
+test.each(["مين متأخر في التحديث؟", "مين متأخرين في التحديث", "مين بيتأخر في التحديث"])("discipline wording: %s", (q) => {
+  expect(route(q).route).toBe("crm_discipline");
+});

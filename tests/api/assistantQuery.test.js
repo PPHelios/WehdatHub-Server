@@ -148,7 +148,7 @@ test("owner Q&A answers windowed broker/team/agency activity, today viewings, fa
   const Stages = require("../../domain/leadStages");
   const todayEnd = Stages.cairoDayAt(new Date(), 1, 0).getTime();
   const viewAt = new Date(Math.min(Date.now() + 2 * 3600 * 1000, todayEnd - 60 * 1000));
-  await Leads.setFollowUp(h.pool, brokerRow, fbLead.id, { at: viewAt, kind: "viewing" });
+  await h.query("INSERT INTO viewings (agency_id, lead_id, broker_id, starts_at, token_hash, status) VALUES ($1, $2, $3, $4, 'tok-fb-today', 'confirmed')", [h.AGENCY_A, fbLead.id, brokerRow.id, viewAt.toISOString()]);
 
   await h.query(
     `INSERT INTO brokers (id, agency_id, phone_number, name, role, is_active, preferred_lang, notify_prefs)
@@ -183,6 +183,10 @@ test("owner Q&A answers windowed broker/team/agency activity, today viewings, fa
   expect(vw.status).toBe(200);
   expect(vw.body).toMatchObject({ intent: "crm_viewings", aiUsed: false });
   expect(vw.body.cards[0].items[0].value).toBe(1);
+  const vwEmpty = await api().post("/api/v1/assistant/query").set(adminHdr).send({ q: "معاينات بكره", mode: "auto", lang: "ar" });
+  expect(vwEmpty.status).toBe(200);
+  expect(vwEmpty.body).toMatchObject({ intent: "crm_viewings", cards: [] });
+  expect(vwEmpty.body.headline).toContain("مفيش معاينات محجوزة");
 
   // 5) "how many leads came from facebook?" -> crm_sources highlighting Facebook
   const fb = await api().post("/api/v1/assistant/query").set(adminHdr).send({ q: "how many leads came from facebook?", mode: "auto" });
@@ -217,8 +221,9 @@ test("brief for last week counts viewings booked then, even after they were done
     [h.AGENCY_A, lead.id, brokerRow.id, lastWeek.toISOString(), token, status]);
   // A: calendar booking last week, never marked done (bookings have no done status).
   await booking(await mk("01055550001", "Cal Client"), "confirmed", "tok-a");
-  // B: follow-up-only viewing due last week, then completed.
+  // B: booked last week, then completed (follow_up_done of the viewing).
   const b = await mk("01055550002", "FU Client");
+  await booking(b, "confirmed", "tok-b");
   await h.query("UPDATE leads SET follow_up_kind = 'viewing', follow_up_status = 'done', next_follow_up_at = $2 WHERE id = $1", [b.id, lastWeek.toISOString()]);
   await h.query("INSERT INTO lead_events (agency_id, lead_id, broker_id, kind, data, created_at) VALUES ($1, $2, $3, 'follow_up_done', $4, $5)",
     [h.AGENCY_A, b.id, brokerRow.id, JSON.stringify({ kind: "viewing", at: lastWeek.toISOString() }), doneAt]);
@@ -398,7 +403,8 @@ test("Wave 3 Task 2: two matching brokers return disambiguate card without guess
     q: "deals closed by Sara this month", mode: "reports", actionId: dealsRes.body.actionId, selection: `broker:${h.BROKERS.colleague.id}`
   });
   expect(chosen.body.intent).toBe("crm_deals");
-  expect(await require("../../services/credits").usedThisMonth(h.pool, h.AGENCY_A)).toBe(2);
+  // The "which one?" card is free (no answer, no AI): only the real answer costs.
+  expect(await require("../../services/credits").usedThisMonth(h.pool, h.AGENCY_A)).toBe(1);
 });
 
 test("Wave 3 Task 4: opened links without follow-up, strict approaching SLA vs disabled fallback, and brokers ranked by noNextStep", async () => {
@@ -613,7 +619,7 @@ test("chart gaps: compare from unitCodes, deltas, budget marker, broker avatar k
   const brief = await post({ q: "my activity today", mode: "reports" });
   // "Showings booked" has no delta on purpose: last window's bookings have since turned done/cancelled.
   const briefItems = brief.body.cards.find((c) => c.kind === "metric_row").items;
-  expect(briefItems.filter((i) => !/booked|محجوزة/.test(i.label)).every((i) => typeof i.delta === "number")).toBe(true);
+  expect(briefItems.filter((i) => !/booked|محجوزة|Follow-ups due|متابعات النهارده/.test(i.label)).every((i) => typeof i.delta === "number")).toBe(true);
   expect(briefItems.some((i) => /booked|محجوزة/.test(i.label))).toBe(true);
   const rt = await post({ q: "response time this month" });
   if (rt.body.intent === "crm_response_time") {
@@ -693,7 +699,8 @@ test("role-limited reports answer with a role message and the broker's own short
   const r = await AssistantQuery.query(h.pool, { AI, actor: broker, text: "broker ranking this month", mode: "auto", lang: "en" });
   expect(r.notForRole).toBe(true);
   expect(r.headline).toMatch(/managers/i);
-  expect(r.suggestions.map((s) => s.q)).toContain("my stats this month");
+  expect(r.suggestions.length).toBeGreaterThan(0);
+  expect(r.suggestions.map((s) => s.q)).not.toContain("my stats this month"); // refused for brokers, so never offered
 });
 
 describe("clients who want X (crm_client_matches)", () => {
@@ -824,7 +831,7 @@ test("viewings answers: next, mine and a person's open a calendar holding the sa
   const me = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]))[0];
   await h.query("UPDATE brokers SET name = 'Ali Hassan' WHERE id = $1", [me.id]);
   const { lead } = await Leads.captureLead(h.pool, me, { phones: "01012345002", name: "Sara" });
-  await h.query("UPDATE leads SET follow_up_status='open', follow_up_kind='viewing', next_follow_up_at=now() + interval '1 minute' WHERE id=$1", [lead.id]);
+  await h.query("INSERT INTO viewings (agency_id, lead_id, broker_id, starts_at, token_hash, status) VALUES ($1, $2, $3, now() + interval '1 minute', 'tok-sara-next', 'confirmed')", [h.AGENCY_A, lead.id, me.id]);
   const hdr = await auth("manager");
   for (const q of ["Ali عنده معاينة النهارده", "does Ali have a showing today", "المعاينة الجاية امتى", "كام معاينة النهارده"]) {
     const body = (await api().post("/api/v1/assistant/query").set(hdr).send({ q, mode: "auto" })).body;
@@ -919,7 +926,7 @@ test("a named command selects and confirms once on its original charge", async (
   const choices = await query(body);
   expect(choices.status).toBe(200);
   expect(choices.body.choices.map((choice) => choice.id).sort()).toEqual([first.id, second.id].sort());
-  expect(await credits.usedThisMonth(h.pool, h.AGENCY_A)).toBe(1);
+  expect(await credits.usedThisMonth(h.pool, h.AGENCY_A)).toBe(0); // the client chooser is free until a pick gives a result;
   const rejected = await query({ ...body, selection: "invalid" });
   expect(rejected.status).toBe(422);
   const preview = await query({ ...body, selection: first.id });

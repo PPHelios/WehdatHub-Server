@@ -693,6 +693,28 @@ async function monthlySummary(db, actor, now = new Date()) {
   return { scope: manager ? "agency" : "personal", from, to, ...figures };
 }
 
+/** This month's money per broker: what each was paid ("paid"), or client money each still holds ("with_brokers"). Managers only. */
+async function byBroker(db, actor, metric, now = new Date()) {
+  if (isTeamLead(actor) || !await canRecordMoney(db, actor)) return [];
+  const { start, end } = monthOf(now);
+  const month = [toCairoLocal(start).slice(0, 10), toCairoLocal(end).slice(0, 10)];
+  const { rows } = await db.query(metric === "paid"
+    ? `SELECT br.id, br.name, b.currency, sum(e.amount_minor)::text AS amount
+         FROM deal_money_entries e JOIN deal_money_balances b ON b.id = e.balance_id AND b.agency_id = e.agency_id
+         JOIN brokers br ON br.id = e.broker_id AND br.agency_id = e.agency_id
+        WHERE e.agency_id = $1 AND e.kind = 'broker_payout' AND e.voided_at IS NULL AND e.on_date >= $2::date AND e.on_date < $3::date
+        GROUP BY br.id, br.name, b.currency ORDER BY sum(e.amount_minor) DESC`
+    : `SELECT br.id, br.name, b.currency, sum(e.amount_minor - COALESCE(h.received, 0))::text AS amount
+         FROM deal_money_entries e JOIN deal_money_balances b ON b.id = e.balance_id AND b.agency_id = e.agency_id
+         JOIN brokers br ON br.id = e.created_by AND br.agency_id = e.agency_id
+         LEFT JOIN LATERAL (SELECT sum(amount_minor) AS received FROM deal_money_handovers WHERE entry_id = e.id) h ON true
+        WHERE e.agency_id = $1 AND e.kind = 'collection' AND e.confirmed_at IS NULL AND e.voided_at IS NULL
+          AND e.amount_minor > COALESCE(h.received, 0) AND e.on_date >= $2::date AND e.on_date < $3::date
+        GROUP BY br.id, br.name, b.currency ORDER BY sum(e.amount_minor - COALESCE(h.received, 0)) DESC`,
+  [actor.agency_id, ...month]);
+  return rows.map((row) => ({ id: row.id, name: row.name, total: `${decimalAmount(row.amount, row.currency)} ${row.currency}` }));
+}
+
 async function dueFollowUps(db, actor, now = new Date()) {
   if (!await canRecordMoney(db, actor)) return [];
   const today = toCairoLocal(now).slice(0, 10);
@@ -777,4 +799,4 @@ async function pendingHandovers(db, actor) {
   return rows.map((row) => `D-${String(row.ref).padStart(4, "0")}`);
 }
 
-module.exports = { COLLECTED, DEVELOPER_COLLECTED, addBalance, recordCollection, confirmCollection, listBalances, listPersonalBalances, recordPayout, postponeCollection, command, monthlySummary, dueFollowUps, upcomingPayouts, duePayouts, pendingHandovers, brokerRate, canRecordMoney, setMoneyPermission, moneyDeal, financeDefaults };
+module.exports = { COLLECTED, DEVELOPER_COLLECTED, addBalance, recordCollection, confirmCollection, listBalances, listPersonalBalances, recordPayout, postponeCollection, command, monthlySummary, byBroker, dueFollowUps, upcomingPayouts, duePayouts, pendingHandovers, brokerRate, canRecordMoney, setMoneyPermission, moneyDeal, financeDefaults };

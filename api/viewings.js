@@ -44,6 +44,15 @@ function register(api, { pool }) {
     return res.status(201).json({ lead: leadView(r.lead || lead), viewing: { id: r.viewing.id, startsAt: iso(r.viewing.starts_at), place: r.viewing.place, status: r.viewing.status }, url: r.url, message, wa: r.wa || null });
   });
 
+  // The signed-in person's own booked times (showings and call follow-ups), for the day-and-slot picker.
+  api.get("/slots", async (req, res) => {
+    const from = new Date(req.query.from);
+    const to = new Date(req.query.to);
+    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return res.status(400).json({ error: "bad_dates" });
+    const rows = await Viewings.slots(pool, req.session.broker, { from, to });
+    return res.json({ items: rows.map((r) => ({ at: iso(r.at), kind: r.kind, leadRef: Card.refLabel(r.ref), leadName: r.name })) });
+  });
+
   // The broker's viewings between two dates (default: today and the next 60 days), for the calendar.
   api.get("/viewings", async (req, res) => {
     const { broker } = req.session;

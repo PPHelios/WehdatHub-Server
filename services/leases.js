@@ -176,13 +176,13 @@ async function done(db, actor, listing, kind) {
  * The leases this person tracks, soonest end first: the broker's own, a team lead's team, all for managers.
  * [{ code, tenant_name, tenant_ref, broker_name, rent, end, daysLeft, done, doneKind }]; `soon` keeps only the ones ending within 90 days and not handled.
  */
-async function list(db, actor, { soon = false, expired = false, now = new Date(), page } = {}) {
+async function list(db, actor, { soon = false, expired = false, days = 90, now = new Date(), page } = {}) {
   const mgr = isManager(actor);
   const day = cairoDay(now);
   const params = mgr ? [actor.agency_id] : [actor.agency_id, actor.id];
   const endDate = "(z.start_date + z.months * interval '1 month')::date";
   const dayParam = soon || expired ? `$${params.push(day)}::date` : null;
-  const dateFilter = expired ? `${endDate} < ${dayParam}` : `${endDate} BETWEEN ${dayParam} AND ${dayParam} + 90`;
+  const dateFilter = expired ? `${endDate} < ${dayParam}` : soon ? `${endDate} BETWEEN ${dayParam} AND ${dayParam} + $${params.push(days)}::int` : null;
   const paging = page ? `LIMIT $${params.push(page.limit)} OFFSET $${params.push(page.offset)}` : "";
   const { rows } = await db.query(
     `SELECT z.start_date, z.months, z.tenant_name, z.rent, z.done_at, z.done_kind, l.code, b.name AS broker_name, ld.ref AS tenant_ref
