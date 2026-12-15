@@ -83,8 +83,8 @@ function brokerLabel(b, lang, now = new Date()) {
   return `${b.name} · ${L(lang, `${n} ليد مفتوح`, `${n} open`)}${away ? ` · ${L(lang, "في إجازة", "away")}` : ""}`;
 }
 
-function requestFields(lang, v = {}) {
-  return html`<details class="fgroup lead-request-fields"${v.request_place || v.request_type || v.request_budget ? raw(" open") : ""}>
+function requestFields(lang, v = {}, { card = false } = {}) {
+  return html`<details class="${card ? "card " : ""}fgroup lead-request-fields"${v.request_place || v.request_type || v.request_budget ? raw(" open") : ""}>
     <summary>${L(lang, "العميل بيدور على إيه؟ (اختياري)", "What is the client looking for? (optional)")}</summary>
     <div class="fbody grid">
       <label>${L(lang, "المنطقة أو الكمبوند", "Area or compound")}<input name="request_place" maxlength="120" value="${v.request_place || ""}"></label>
@@ -113,7 +113,7 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
     </div>
     <p class="muted">${L(lang, "اللي الذكاء الاصطناعي يفهمه بيتملى في الخانات تحت؛ راجعه قبل الحفظ.", "What the AI understands fills the fields below; check it before saving.")}</p>
   </section>
-  <section class="card"><h2>👤 ${L(lang, "الليد", "Client")}</h2>
+  <section class="card stack"><h2>👤 ${L(lang, "الليد", "Client")}</h2>
   <div class="pills" role="group" aria-label="${L(lang, "النوع", "Type")}">${Stages.KINDS.map((k) => html`<label class="pill"><input type="radio" name="kind" value="${k}"${chk((v.kind || "buyer") === k)}><span>${Stages.kindLabel(k, lang)}</span></label>`)}</div>
   <div class="grid">
     <label>${L(lang, "الاسم", "Name")}<input name="name" value="${v.name || ""}" maxlength="60"></label>
@@ -134,8 +134,8 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
   <label>${L(lang, "ملاحظات (داخلية)", "Notes (internal)")}<textarea name="notes" rows="2" maxlength="1000">${v.notes || ""}</textarea></label>
   </details>
   </section>
-  ${v.request ? "" : requestFields(lang, v)}
-  <details class="card fgroup lawful"${erased || (v.lawful_basis && v.lawful_basis !== "client_request") ? raw(" open") : ""}><summary>${L(lang, "الأساس القانوني", "Lawful basis")}: <b>${Stages.basisLabel(v.lawful_basis || "client_request", lang)}</b></summary>
+  ${v.request ? "" : requestFields(lang, v, { card: true })}
+  <details class="card fgroup lawful"${erased || (v.lawful_basis && v.lawful_basis !== "client_request") ? raw(" open") : ""}><summary><span>${L(lang, "الأساس القانوني", "Lawful basis")}: <b>${Stages.basisLabel(v.lawful_basis || "client_request", lang)}</b></span></summary>
   <fieldset class="stack"><legend class="sr-only">${L(lang, "الأساس القانوني *", "Lawful basis *")}</legend>
     ${Stages.LAWFUL_BASES.map((b) => html`<label class="check"><input type="radio" name="lawful_basis" value="${b}"${chk((v.lawful_basis || "client_request") === b)} required> ${Stages.basisLabel(b, lang)}</label>`)}
     ${erased ? html`<label class="check"><input type="checkbox" name="allow_erased" value="1"> ${L(lang, "الليد طلب يتمسح قبل كده، وهو اللي كلمنا تاني", "The client asked to be deleted before, and contacted us again")}</label>` : ""}
