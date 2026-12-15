@@ -2815,8 +2815,6 @@ table.qhelp td:last-child { font-size: var(--t-body-sm); }
 .today-card-label .ico { width: 36px; height: 36px; padding: 9px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-ink); }
 .lead-avatar { align-self: start; }
 .leadcard .pick { flex: none; }
-.calendar-time { color: var(--brand-ink); font-variant-numeric: tabular-nums; }
-.calendar-place { display: block; }
 
 .unit-overview { display: grid; gap: 16px; align-items: start; }
 .unit-overview > * { min-width: 0; }
@@ -2829,8 +2827,6 @@ main:has(.leadcard .pick:checked) { padding-block-end: 130px; }
   .lead-avatar { width: 32px; height: 32px; }
   .leadcard { gap: 8px; padding-inline: 10px; }
   .lc-top { flex-wrap: wrap; }
-  .calendar-time { flex: none; }
-  .calendar-time ~ .chip { white-space: normal; }
 }
 
 .request-rent-budget { display: none; }

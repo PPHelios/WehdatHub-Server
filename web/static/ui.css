@@ -872,12 +872,10 @@ main .workspace-filters .sheet-actions > :is(button,a) { flex:0 1 auto; min-inli
 .clients-workspace .leadcard:has(.pick:checked) { box-shadow:inset 0 0 0 2px var(--brand-ink); }
 .clients-workspace .bcol { background:var(--card-sub); border-radius:16px; padding:12px; border:var(--ui-hair); }
 .clients-workspace .bcol h2 { font-size: var(--t-body-ui); display:flex; justify-content:space-between; align-items:center; }
-.clients-workspace .bcol h2 b,.clients-workspace .calendar-time { background:var(--brand-soft); color:var(--brand-ink); border-radius:9px; padding:5px 9px; font-variant-numeric:tabular-nums; }
+.clients-workspace .bcol h2 b { background:var(--brand-soft); color:var(--brand-ink); border-radius:9px; padding:5px 9px; font-variant-numeric:tabular-nums; }
 .clients-workspace .bcol .bcard { padding:14px; background:var(--card); overflow-wrap:anywhere; }
 .clients-workspace .board-lead { text-decoration:none; font-size: var(--t-body-ui); }
 .clients-workspace .board-next-step { font-size: var(--t-sm); }
-.clients-workspace .listrow:has(.calendar-time) { gap:14px; padding-block:14px; align-items:center; }
-.clients-workspace .calendar-time { flex:none; }
 .clients-workspace [data-request-tabs] { display:flex; gap:8px; padding-block:8px; border-bottom:var(--ui-hair); }
 .clients-workspace [data-request-tabs] a { padding:8px 14px; border-radius:10px; font-size: var(--t-body-sm); text-decoration:none; }
 .clients-workspace [data-request-tabs] a[aria-current] { color:var(--brand-ink); background:var(--brand-soft); }
@@ -2062,3 +2060,22 @@ label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { bo
 .share-more > summary { list-style: none; justify-self: start; }
 .share-more > summary::-webkit-details-marker { display: none; }
 .share-more[open] > summary { display: none; }
+
+/* Calendar: one card per day, one row per showing (time, who and where, status). */
+.cal-day { display: grid; gap: var(--ui-2); }
+.cal-day h2 { margin: 0; font-size: var(--t-heading); }
+.cal-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.cal-list > li + li { border-block-start: 1px solid var(--line); }
+.cal-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--ui-3); align-items: center; padding: var(--ui-3) var(--ui-2); border-radius: var(--radius-field); color: var(--ink); text-decoration: none; }
+.cal-row:hover { background: var(--ui-fill); }
+.cal-row:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+.cal-row .calendar-time { min-inline-size: 4.5rem; padding: var(--ui-1) var(--ui-2); border-radius: var(--ui-r-md); background: var(--brand-soft); color: var(--brand-ink); font-size: var(--t-body-ui); font-variant-numeric: tabular-nums; text-align: center; }
+.cal-who { display: grid; gap: 2px; min-inline-size: 0; font-size: var(--t-body-ui); }
+.cal-who strong { font-weight: 600; }
+.cal-who bdi { white-space: nowrap; }
+.cal-place { font-size: var(--t-sm); }
+.cal-row > .uc-pill { white-space: nowrap; }
+@media (max-width: 560px) {
+  .cal-row { grid-template-columns: auto minmax(0, 1fr); }
+  .cal-row > .uc-pill, .cal-row > .ui-muted { grid-column: 2; justify-self: start; }
+}
