@@ -163,19 +163,20 @@ async function homeKpis(pool, viewer, now, window, scope) {
   const Leads = require("./leads");
   const range = Leads.windowFilter(window, now);
   const base = homeLeadScope(viewer, scope);
-  const count = (f) => Leads.listLeads(pool, viewer, { countOnly: true, ...base, ...f }, { now }).then((r) => r.total);
-  const [calls, overdue, unassigned, waiting, newLeads, viewingsToday, overdueViewings, uncontacted, noNextStep] = await Promise.all([
-    count(Leads.HOME_CALL_TABS.calls_today),
-    count(Leads.HOME_CALL_TABS.overdue_calls),
-    count({ queue: "unassigned" }),
-    count({ queue: "waiting-over-1h" }),
-    count({ queue: "uncontacted", ...range }),
-    count(Leads.HOME_CALL_TABS.viewings_today),
-    count(Leads.HOME_CALL_TABS.overdue_viewings),
-    count({ queue: "uncontacted" }),
-    count({ noNextStep: true })
+  const [tabs, newLeads] = await Promise.all([
+    Leads.countTabs(pool, viewer, base, {
+      calls: Leads.HOME_CALL_TABS.calls_today,
+      overdue: Leads.HOME_CALL_TABS.overdue_calls,
+      unassigned: { queue: "unassigned" },
+      waiting: { queue: "waiting-over-1h" },
+      viewingsToday: Leads.HOME_CALL_TABS.viewings_today,
+      overdueViewings: Leads.HOME_CALL_TABS.overdue_viewings,
+      uncontacted: { queue: "uncontacted" },
+      noNextStep: { noNextStep: true }
+    }, { now }),
+    Leads.listLeads(pool, viewer, { countOnly: true, ...base, queue: "uncontacted", ...range }, { now }).then((r) => r.total)
   ]);
-  return { calls, overdue, unassigned, waiting, newLeads, viewingsToday, overdueViewings, uncontacted, noNextStep };
+  return { ...tabs, newLeads };
 }
 
 // Use the calendar's one-row-per-lead rule before paging the web agenda.
