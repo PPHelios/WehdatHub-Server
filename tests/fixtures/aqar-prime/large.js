@@ -178,10 +178,10 @@ function generate({ today = "2026-12-12", seed = 20261212 } = {}) {
     const ago = agoPick(0, 89);
     const age = ago;
     const stage = weighted(age < 7
-      ? [["new", 40], ["contacted", 25], ["interested", 15], ["viewing", 8], ["negotiation", 3], ["future_opportunity", 3], ["lost", 4], ["junk", 2]]
+      ? [["new", 39], ["contacted", 25], ["interested", 15], ["viewing", 8], ["negotiation", 3], ["reservation", 1], ["future_opportunity", 3], ["lost", 4], ["junk", 2]]
       : age < 30
-        ? [["new", 14], ["contacted", 20], ["interested", 16], ["viewing", 12], ["negotiation", 7], ["future_opportunity", 6], ["lost", 20], ["junk", 5]]
-        : [["new", 5], ["contacted", 12], ["interested", 12], ["viewing", 9], ["negotiation", 7], ["future_opportunity", 7], ["lost", 40], ["junk", 8]]);
+        ? [["new", 13], ["contacted", 19], ["interested", 16], ["viewing", 12], ["negotiation", 6], ["reservation", 3], ["future_opportunity", 6], ["lost", 20], ["junk", 5]]
+        : [["new", 5], ["contacted", 12], ["interested", 11], ["viewing", 9], ["negotiation", 6], ["reservation", 3], ["future_opportunity", 6], ["lost", 40], ["junk", 8]]);
     leads.push({
       ref, name: fullName(chance(0.45), chance(0.55) ? "ar" : "en"), phone: phone(), ago, stage,
       who: chance(0.07) ? null : weighted(holders), source: weighted(SOURCES), lost: stage === "lost" ? pick(["price", "budget", "location", "bought_elsewhere", "no_answer"]) : null
@@ -211,26 +211,26 @@ function generate({ today = "2026-12-12", seed = 20261212 } = {}) {
     deals.push({ ref: lead.ref, unit: match.code, status, closer: lead.who, ago: Math.max(0, lead.ago - int(2, Math.max(2, lead.ago - 1))), pct: pick([1.5, 2, 2.5]), market: match.market });
   }
 
-  // Follow-ups on open leads: overdue (ago > 0) or coming (ago < 0). A viewing booked in the calendar goes with the viewing kind.
+  // Follow-ups on open leads are calls only: overdue (ago > 0) or coming (ago < 0). Showings are calendar bookings, never a follow-up kind.
   for (const l of leads) {
     if (!open(l) || !l.who) continue;
-    if (chance(0.6)) l.fu = { kind: chance(0.7) ? "call" : "viewing", ago: chance(0.3) ? int(1, 12) : -int(0, 30), hour: int(9, 19) };
+    if (chance(0.6)) l.fu = { kind: "call", ago: chance(0.3) ? int(1, 12) : -int(0, 30), hour: int(9, 19) };
   }
 
   // ---- events: stage moves, calls ("contacted") and showings ("follow_up_done"), after each lead's creation and never in the future
   const events = [];
-  const callsBy = { new: [0, 1], contacted: [1, 3], interested: [2, 5], viewing: [3, 6], negotiation: [4, 8], won: [4, 8], lost: [1, 4], junk: [1, 1], future_opportunity: [1, 3] };
+  const callsBy = { new: [0, 1], contacted: [1, 3], interested: [2, 5], viewing: [3, 6], negotiation: [4, 8], reservation: [4, 8], won: [4, 8], lost: [1, 4], junk: [1, 1], future_opportunity: [1, 3] };
   const dayAfter = (l) => { for (let i = 0; i < 15; i++) { const a = l.ago - int(0, Math.min(l.ago, 30)); if (chance(dayWeight(a))) return a; } return l.ago; };
   for (const l of leads) {
     if (!l.who) continue;
     const rank = STAGE_RANK[l.stage];
     let at = l.ago;
     if (rank !== undefined) {
-      for (let i = 1; i <= Math.min(rank, 4); i++) { at = Math.max(0, at - int(0, 6)); events.push({ ref: l.ref, who: l.who, kind: "stage", data: { from: CHAIN[i - 1], to: CHAIN[i] }, ago: at, hour: int(9, 19) }); }
+      for (let i = 1; i <= Math.min(rank, 5); i++) { at = Math.max(0, at - int(0, 6)); events.push({ ref: l.ref, who: l.who, kind: "stage", data: { from: CHAIN[i - 1], to: CHAIN[i] }, ago: at, hour: int(9, 19) }); }
     } else if (l.stage === "lost") events.push({ ref: l.ref, who: l.who, kind: "stage", data: { from: "contacted", to: "lost", reason: l.lost }, ago: Math.max(0, l.ago - int(1, 20)), hour: int(9, 19) });
     const [lo, hi] = callsBy[l.stage] || [0, 1];
     for (let n = int(lo, hi); n > 0; n--) events.push({ ref: l.ref, who: l.who, kind: "contacted", data: { outcome: chance(0.75) ? "answered" : "no_answer" }, ago: dayAfter(l), hour: int(9, 19) });
-    const shows = ["viewing", "negotiation", "won"].includes(l.stage) ? int(1, 3) : l.stage === "interested" && chance(0.25) ? 1 : 0;
+    const shows = ["viewing", "negotiation", "reservation", "won"].includes(l.stage) ? int(1, 3) : l.stage === "interested" && chance(0.25) ? 1 : 0;
     for (let n = shows; n > 0; n--) events.push({ ref: l.ref, who: l.who, kind: "follow_up_done", data: { kind: "viewing" }, ago: dayAfter(l), hour: int(10, 18) });
   }
 
