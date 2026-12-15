@@ -408,9 +408,10 @@ test("Units stays card-only with working filters on phones and desktops", async 
       const statusTabs = await workspace.locator(".units-status a").all();
       expect(statusTabs).toHaveLength(4);
       const [active, sold, archived, deleted] = await Promise.all(statusTabs.map((tab) => tab.boundingBox()));
+      // Shared chip row: chips keep their own width and sit side by side, never a grid of wide boxes.
       expect(active.y).toBe(sold.y);
-      expect(archived.y).toBe(deleted.y);
-      expect(width <= 600 ? archived.y > active.y : archived.y === active.y).toBe(true);
+      expect(Math.max(active.height, sold.height, archived.height, deleted.height) - Math.min(active.height, sold.height, archived.height, deleted.height)).toBeLessThan(2);
+      expect(active.width).toBeLessThan(width / 2);
       const [search, filters] = await Promise.all([
         workspace.locator(".searchbox").boundingBox(),
         workspace.locator(".workspace-filters").boundingBox()

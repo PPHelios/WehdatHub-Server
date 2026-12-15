@@ -27,8 +27,9 @@ test("manager sidebar puts role main shortcuts outside menus with no duplicates 
 
 test("secondary pages stay in their section and highlight the current destination", () => {
   expect(links(tabs("manager", "/app/leads"))).toEqual([
-    "/app/leads", "/app/calendar", "/app/leads/board", "/app/requests", "/app/leads?tab=portal", "/app/leads/import", "/app/compare"
+    "/app/leads", "/app/calendar", "/app/leads/board", "/app/requests", "/app/leads?tab=portal", "/app/leads/import"
   ]);
+  expect(links(tabs("manager", "/app/units"))).toContain("/app/compare");
   expect(tabs("manager", "/app/leads?tab=portal")).toContain('href="/app/leads?tab=portal" aria-current="page"');
   expect(links(tabs("manager", "/app/links"))).toEqual(["/app/links", "/app/leases", "/app/searches"]);
   expect(page("manager", "/app/links")).toContain('<details class="side-group" data-group="tracking" open>');

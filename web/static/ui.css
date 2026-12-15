@@ -852,10 +852,10 @@ main .workspace-filters .sheet-actions > :is(button,a) { flex:0 1 auto; min-inli
   transition: background var(--ui-d-1), border-color var(--ui-d-1), color var(--ui-d-1);
 }
 :is(.ui-chip, .chipbar a, .ui-filter-links a, .pill > span):hover { background: color-mix(in srgb, var(--mint, var(--brand)) 6%, var(--card)); border-color: color-mix(in srgb, var(--mint, var(--brand)) 35%, var(--line)); color: var(--ink); }
-:is(.ui-chip, .chipbar a, .ui-filter-links a, .pill > span)[aria-current="page"], .pill input:checked + span { background: var(--mint-fill, var(--brand-soft)); border-color: var(--mint, var(--brand-ink)); color: var(--mint, var(--brand-ink)); font-weight: 600; }
+:is(.ui-chip, .chipbar a, .ui-filter-links a, .pill > span):is([aria-current="page"], [aria-pressed="true"]), .pill input:checked + span { background: var(--mint-fill, var(--brand-soft)); border-color: var(--mint, var(--brand-ink)); color: var(--mint, var(--brand-ink)); font-weight: 600; }
 :is(.ui-chip, .chipbar a, .ui-filter-links a, .pill > span):focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
 :is(.ui-chip, .chipbar a, .ui-filter-links a, .pill > span) :is(b, .unit-count) { min-inline-size: 20px; padding: 0 6px; border-radius: var(--ui-r-pill); background: var(--card-sub); color: var(--muted); font-size: var(--t-micro); font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
-:is(.ui-chip, .chipbar a, .ui-filter-links a, .pill > span)[aria-current="page"] :is(b, .unit-count) { background: var(--card); color: inherit; }
+:is(.ui-chip, .chipbar a, .ui-filter-links a, .pill > span):is([aria-current="page"], [aria-pressed="true"]) :is(b, .unit-count) { background: var(--card); color: inherit; }
 @media (pointer: coarse) { :is(.ui-chip, .chipbar a, .ui-filter-links a, .pill > span) { min-block-size: 44px; } }
 
 .clients-workspace :is(.leadcard,.bcard,.leadhead,[data-request],section.card,form.card,.empty) { border-radius:16px; border:var(--ui-hair); box-shadow:0 2px 5px color-mix(in srgb, var(--c-shade-green) 4%, transparent); }
@@ -1174,7 +1174,6 @@ main .ui-options [data-lang-switch] button { min-height:36px; padding:6px 12px; 
 .price-workspace :is(h1, h2) .ico { color: var(--brand-ink); flex: none; }
 .price-workspace > .ui-muted { margin: 0; max-inline-size: 80ch; }
 .price-workspace > .ui-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.units-shortcuts > .ui-btn { border-radius: var(--radius-field); min-block-size: 36px; }
 [data-xi] .xi-progress:not([hidden]), [data-xi] .xi-parts:not([hidden]) {
   display: flex; flex-wrap: wrap; gap: 8px; padding: 14px; background: var(--card-sub);
   border: 1px solid var(--line); border-radius: var(--radius-field); text-align: start;
@@ -2030,3 +2029,9 @@ label > small { font-size: var(--t-caption); font-weight: 400; line-height: 1.45
 label > small.field-error { display: none; color: var(--bad-ink); font-weight: 500; }
 label:has(:is(input, select, textarea):is(:user-invalid, [aria-invalid="true"])) > small.field-error { display: block; }
 label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { border-color: var(--bad); }
+
+/* Shared tag: one shape for every small label on a card (deal, type, finishing, Mine, payment, delivery, features). Tones only change colour. */
+.uc-pill, .unitcard .tags li, .unitcard .uc-feat li { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: var(--ui-r-pill); border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: var(--t-caption); font-weight: 600; line-height: 1.35; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.unitcard .tags li.good { background: var(--ok-soft); border-color: var(--ok-line); color: var(--ok-ink); }
+.unitcard .uc-feat li { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--accent-ink); }
+.uc-pill.solid-code { border-color: transparent; }

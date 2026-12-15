@@ -216,7 +216,7 @@ function register(web, { pool, page }) {
       title: L(lang, "الوحدات", "Units"),
       nav: "units",
       body: html`<div class="units-workspace">
-${pageHeading({ title: L(lang, "الوحدات", "Units"), actions: html`<a class="ui-btn quiet" href="/app/owners">${L(lang, "المُلّاك", "Owners")}</a>${canAdd ? html`<a class="ui-btn" href="/app/units/new">${icon("plus", 18)} ${L(lang, "إضافة وحدة", "Add unit")}</a>` : ""}` })}
+${pageHeading({ title: L(lang, "الوحدات", "Units"), actions: html`${canAdd ? html`<a class="ui-btn" href="/app/units/new">${icon("plus", 18)} ${L(lang, "إضافة وحدة", "Add unit")}</a>` : ""}` })}
 ${notice || ""}
 ${deletedNotice}
 ${entry ? html`<div class="row between home-controls"><b>${L(lang, "الوحدات المتاحة اللي ضفتها", "Active units I added")}</b>
@@ -252,9 +252,9 @@ ${review ? html`<p>${L(lang, "راجع الوحدات اللي عدّى عليه
   <div class="row sheet-actions"><button type="submit">${L(lang, "تطبيق", "Apply")}</button><a class="btn secondary" href="${link({ q: "", bedrooms: "", staleDays: "", missingPhotos: "", compound: "", type: "", furnishing: "", finishing: "", deal: "", pmin: "", pmax: "" })}">${L(lang, "مسح", "Clear")}</a></div>` })}
 </form>
 <div class="row units-shortcuts small">
-  <a class="pill-link${mine ? " on" : ""}" href="${link({ mine: mine ? "" : "1", page: "" })}"${mine ? html` aria-pressed="true"` : ""}>${icon(mine ? "check" : "leads", 16)} ${L(lang, "وحداتي بس", "Mine only")}</a>
-  ${Authz.isAgencyOwner(broker) ? html`<a class="pill-link${onlyPrivate ? " on" : ""}" href="${link({ private: onlyPrivate ? "" : "1", page: "" })}">⭐ ${L(lang, "VIP", "VIP")}</a>` : ""}
-  <a class="ui-btn" href="/app/insights">${icon("chart", 17)} ${L(lang, "أسعار المتر", "Prices per m²")}</a>
+  <a class="ui-chip" href="${link({ mine: mine ? "" : "1", page: "" })}"${mine ? html` aria-pressed="true"` : ""}>${icon(mine ? "check" : "leads", 16)} ${L(lang, "وحداتي بس", "Mine only")}</a>
+  ${Authz.isAgencyOwner(broker) ? html`<a class="ui-chip" href="${link({ private: onlyPrivate ? "" : "1", page: "" })}"${onlyPrivate ? html` aria-pressed="true"` : ""}>⭐ ${L(lang, "VIP", "VIP")}</a>` : ""}
+  <a class="ui-btn quiet" href="/app/insights">${icon("chart", 17)} ${L(lang, "أسعار المتر", "Prices per m²")}</a>
 </div>
 ${rows.length
   ? html`<p class="muted small" data-total="${total}">${L(lang, `${total} وحدة${pages > 1 ? ` · صفحة ${pageNo + 1} من ${pages}` : ""} · علّم الوحدات عشان تغيّر حالتها مرة واحدة.`, `${total} unit(s)${pages > 1 ? ` · page ${pageNo + 1} of ${pages}` : ""} · tick units to change them together.`)}</p>

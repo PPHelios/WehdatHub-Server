@@ -54,7 +54,7 @@ function resultItem(l, lang = "ar", { selectable = false, ask = null, back = "",
       ${property || deal || finishing || mine ? html`<span class="uc-pills">
         ${deal ? html`<span class="uc-pill tone-primary" data-deal-type="${l.listing_type}">${deal}</span>` : ""}
         ${property ? html`<span class="uc-pill tone-neutral" data-property-type="${l.property_type}">${property}</span>` : ""}
-        ${finishing ? html`<span class="uc-finishing">${finishing}</span>` : ""}
+        ${finishing ? html`<span class="uc-pill tone-neutral">${finishing}</span>` : ""}
         ${mine ? html`<span class="uc-pill tone-accent">${en ? "Mine" : "بتاعتي"}</span>` : ""}
       </span>` : ""}
       <strong class="uc-title">${title || html`<bdi dir="ltr">${l.code}</bdi>`}</strong>
