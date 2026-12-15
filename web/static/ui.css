@@ -2092,3 +2092,8 @@ label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { bo
 .request-delete .ui-btn { color: var(--bad); }
 @media (max-width: 560px) { .request-form { grid-template-columns: minmax(0, 1fr); } }
 .request-list > .ui-card { margin: 0; }
+
+/* Import leads: one short form, the template one tap away. */
+.import-form { display: grid; gap: var(--ui-3); }
+.import-form > p { margin: 0; }
+.import-form > :is(.import-template, .import-go) { justify-self: start; }

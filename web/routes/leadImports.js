@@ -17,6 +17,7 @@ const { isManager } = require("../../lib/authz");
 const { logOperation } = require("../../lib/db");
 const Session = require("../session");
 const { uploads } = require("../uploads");
+const { icon } = require("../icons");
 const { html, raw, phoneLtr } = require("../html");
 
 const { L } = require("../../lib/copy");
@@ -61,17 +62,18 @@ const who = (i, lang) => html`${i.name || L(lang, "بدون اسم", "No name")}
 function formBody(req, { error = null, assets = null } = {}) {
   const lang = langOf(req);
   const manager = isManager(req.session.broker);
-  return html`<h1>${L(lang, "تحميل ليدز من ملف", "Import clients from a file")}</h1>
+  return html`<h1>${L(lang, "تحميل ليدز من ملف", "Import leads from a file")}</h1>
 ${error ? html`<p class="card notice bad" role="alert">⚠️ ${error}</p>` : ""}
-<form method="post" action="/app/leads/import" enctype="multipart/form-data" class="card stack" data-progress data-people-grid data-grid-url="/app/leads/import/grid">
+<form method="post" action="/app/leads/import" enctype="multipart/form-data" class="ui-card ui-form-page ui-compact-form import-form" data-progress data-people-grid data-grid-url="/app/leads/import/grid">
   <input type="hidden" name="_csrf" value="${req.session.csrf}">
-  <p class="muted">${L(lang, "ملف CSV أو إكسيل (.xlsx)، لحد 5 ميجا و5,000 صف. لازم عمود الموبايل؛ الباقي اختياري. هنوريك كل صف هيعمل إيه قبل أي حفظ. استخدم", "A CSV or Excel (.xlsx) file, up to 5 MB and 5,000 rows. The phone column is required; the rest is optional. You see what each row will do before anything is saved. Use")} <a href="/app/leads/import/template.xlsx">${L(lang, "النموذج ده", "this template")}</a>.</p>
+  <p class="ui-muted">${L(lang, "ملف CSV أو إكسيل (.xlsx)، لحد 5 ميجا و5,000 صف. لازم عمود الموبايل؛ الباقي اختياري. هنوريك كل صف هيعمل إيه قبل أي حفظ.", "A CSV or Excel (.xlsx) file, up to 5 MB and 5,000 rows. The phone column is required; the rest is optional. You see what each row will do before anything is saved.")}</p>
+  <a class="ui-btn quiet sm import-template" href="/app/leads/import/template.xlsx" download>${icon("spreadsheet", 15)} ${L(lang, "نزّل النموذج", "Download the template")}</a>
   <input type="file" name="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
   ${manager
     ? html`<label class="check"><input type="checkbox" name="round_robin" value="1"> ${L(lang, "وزّع الليدز اللي مالهمش بروكر على الأقل في عدد الليدز المفتوحة، وبالدور لو العدد متساوي", "Assign new clients without a broker to the least-loaded brokers, rotating when loads are equal")}</label>`
     : ""}
   <div data-pg-status hidden></div>
-  <button type="submit">${L(lang, "راجع الملف", "Review the file")}</button>
+  <button type="submit" class="ui-btn import-go">${L(lang, "راجع الملف", "Review the file")}</button>
 </form>
 ${assets ? html`<script src="${assets.url("zipread.js")}" defer></script><script src="${assets.url("xlsxread.js")}" defer></script><script src="${assets.url("peopleImport.js")}" defer></script>` : ""}`;
 }
