@@ -1348,7 +1348,7 @@ label:has(> [data-area-list]) { position: relative; }
 /* Owner directory and profile. */
 .owner-toolbar { display: grid; gap: 8px; align-items: center; }
 .owner-toolbar .workspace-filterbar { grid-template-columns: minmax(0, 1fr); }
-nav.row.owner-filters { margin: 0; }
+nav.row.owner-filters { margin: 0; align-self: stretch; align-items: center; }
 .owners-workspace [data-owners] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); }
 .owners-workspace [data-owner] { min-inline-size: 0; padding: 12px; }
 .owner-identity { display: flex; align-items: center; gap: 10px; min-inline-size: 0; overflow-wrap: anywhere; color: var(--ink); text-decoration: none; }
