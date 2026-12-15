@@ -63,7 +63,7 @@ const mayNudge = (b) => isManager(b) || isTeamLead(b);
 /** A same-site list address to come back to after a one-click action (never an outside link). */
 const backTo = (v) => (/^\/app\/leads(?:[?#][^\s]*)?$/.test(String(v || "")) ? String(v) : "/app/leads");
 const withParam = (url, k, v) => url.replace(/#.*$/, "") + (url.includes("?") ? "&" : "?") + `${k}=${encodeURIComponent(v)}`;
-const upload = uploads([VOICE]);
+const upload = uploads([VOICE], { pool: "ai" }); // voice notes are read by the AI: the AI pool of slots
 
 Session.allowMultipart(/^\/leads\/extract$/);
 

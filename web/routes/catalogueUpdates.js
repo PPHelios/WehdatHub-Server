@@ -12,7 +12,7 @@ const { html } = require("../html");
 
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
-const upload = uploads([VOICE], { maxMb: 10 });
+const upload = uploads([VOICE], { maxMb: 10, pool: "ai" }); // read by the AI: the AI pool of slots
 Session.allowMultipart(/^\/catalogue\/updates$/);
 
 const STATUS = { preview: ["معاينة", "Preview"], applied: ["اتطبق", "Applied"], undone: ["اتلغى", "Undone"], discarded: ["اتشال", "Discarded"] };
