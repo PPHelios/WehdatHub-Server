@@ -461,6 +461,7 @@
       "cairo": ["at"]
     },
     "domain/leadStages.js": {
+      "stageName": ["stage", "lang"],
       "STAGES": "Array",
       "CLOSED": "Array",
       "CLOSED_SQL": "String",
