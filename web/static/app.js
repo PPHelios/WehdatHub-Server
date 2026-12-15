@@ -899,7 +899,7 @@
       box.addEventListener("change", function () {
         var next = box.checked;
         box.disabled = true;
-        post(form.action, { on: next ? "1" : "0", autosave: "1" })
+        post(form.getAttribute("action"), { on: next ? "1" : "0", autosave: "1" })
           .then(function (r) {
             if (!r || r.status !== 204 || r.redirected) throw new Error("save failed");
             saved = next;
