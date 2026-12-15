@@ -2,11 +2,16 @@
 "use strict";
 
 const { html } = require("../html");
+const { icon } = require("../icons");
 const Charts = require("./charts");
 
 /** One KPI pill; `tone` (good|bad|warn) colours the delta and the delta text always stays visible. */
 function kpi({ label, value, delta = "", tone = "" }) {
   return html`<div class="ui-kpi" data-figure><span class="ui-kpi-label">${label}</span><strong class="ui-kpi-val">${value}${delta ? html` <span class="ui-delta${tone ? ` ${tone}` : ""}">${delta}</span>` : ""}</strong></div>`;
+}
+
+function pageHeading({ title, glyph, description = "", actions = "" }) {
+  return html`<header class="ui-page-heading"><div><h1>${glyph ? icon(glyph, 24) : ""}${title}</h1>${description ? html`<p class="muted">${description}</p>` : ""}</div>${actions ? html`<div class="row wrap">${actions}</div>` : ""}</header>`;
 }
 
 /** A titled card; `id` is optional. */
@@ -19,20 +24,30 @@ function seg(label, items, current) {
   return html`<nav class="ui-seg" data-seg aria-label="${label}">${items.map(([href, text]) => html`<a href="${href}"${href === current ? html` aria-current="page"` : ""}>${text}</a>`)}</nav>`;
 }
 
+/** Calendar windows shared by Home and the data entry workspace. */
+function monthPeriods(en, window, link) {
+  const items = [
+    ["today", en ? "Today" : "النهارده"],
+    ["week", en ? "This week" : "الأسبوع ده"],
+    ["month", en ? "This month" : "الشهر ده"]
+  ];
+  return seg(en ? "Period" : "الفترة", items.map(([key, label]) => [link(key), label]), window ? link(window) : "");
+}
+
 /** A table that turns into cards on a phone: head = column labels (rows put the same label in data-label on each non-primary td). */
 function table({ head = [], body, foot = "" }) {
-  return html`<div class="ui-table-wrap"><table class="ui-table">${head.length ? html`<thead><tr>${head.map((h) => html`<th scope="col">${h}</th>`)}</tr></thead>` : ""}<tbody>${body}</tbody>${foot ? html`<tfoot>${foot}</tfoot>` : ""}</table></div>`;
+  return html`<div class="ui-table-wrap" tabindex="0"><table class="ui-table">${head.length ? html`<thead><tr>${head.map((h) => html`<th scope="col">${h}</th>`)}</tr></thead>` : ""}<tbody>${body}</tbody>${foot ? html`<tfoot>${foot}</tfoot>` : ""}</table></div>`;
 }
 
 /** Both chart builders are the owner board's (views/charts.js): role=img with the real values, a values table, "" below two points. */
 const hbars = (rows, o) => Charts.hbars(rows, { max: 50, ...o });
-const columns = (rows, { title, name = "", heads, lang }) => Charts.columns(rows.map((r) => ({ x: r.label, v: r.value, text: r.text })), "v", { xKey: "x", title, name, heads, lang });
+const columns = (rows, { title, name = "", heads, lang }) => Charts.columns(rows.map((r) => ({ x: r.label, v: r.value, text: r.text, href: r.href })), "v", { xKey: "x", title, name, heads, lang });
 
 const dataAttrs = (data = {}) => Object.entries(data).map(([k, v]) => html` data-${k}="${v}"`);
-const navOf = (cls, label, items) => html`<nav class="${cls}" aria-label="${label}">${items.map(([href, text, current, data]) => html`<a href="${href}"${current ? html` aria-current="page"` : ""}${dataAttrs(data)}>${text}</a>`)}</nav>`;
+const navOf = (cls, label, items, data) => html`<nav class="${cls}" aria-label="${label}"${dataAttrs(data)}>${items.map(([href, text, current, linkData]) => html`<a href="${href}"${current ? html` aria-current="page"` : ""}${dataAttrs(linkData)}>${text}</a>`)}</nav>`;
 
 /** E1 shared. The one flat tab bar; items [[href, label, current?, data?], …]. */
-const tabBar = (label, items) => navOf("ui-tabbar", label, items);
+const tabBar = (label, items, { cls = "", data } = {}) => navOf(cls ? `ui-tabbar ${cls}` : "ui-tabbar", label, items, data);
 /** Small second row, only where a tab has real sub-views (Money, Health). */
 const subTabs = (label, items) => navOf("ui-tabbar is-sub", label, items);
 /** Period chips (same border as the tabs, smaller). */
@@ -48,4 +63,39 @@ const ghostButton = (text, attrs = {}) => html`<button type="submit" class="ui-g
 /** Key-value table: pairs [[label, value], …] with an aligned label column. */
 const kv = (pairs) => html`<div class="ui-table-wrap"><table class="ui-table is-kv"><tbody>${pairs.map(([k, v]) => html`<tr><th scope="row">${k}</th><td>${v}</td></tr>`)}</tbody></table></div>`;
 
-module.exports = { kpi, card, seg, table, hbars, columns, tabBar, subTabs, periods, field, filterBar, ghostButton, kv };
+function workspaceSearch({ id, action, value, label, placeholder, lang, ltr = false }) {
+  return html`<div class="searchbox">${require("../icons").icon("search", 18)}<input id="${id}" hx-preserve="true" hx-get="${action}" hx-include="closest form" hx-select="main" hx-target="main" hx-swap="outerHTML" hx-trigger="input changed delay:300ms" hx-push-url="true" name="q" value="${value}"${ltr ? html` dir="ltr"` : ""} aria-label="${label}" placeholder="${placeholder}"><button type="submit" class="sr-only">${lang === "en" ? "Search" : "بحث"}</button></div>`;
+}
+
+function workspaceFilters({ active, lang, body }) {
+  return html`<details class="workspace-filters"${active ? html` open` : ""}><summary>${require("../icons").icon("funnel",16)} ${lang === "en" ? "Filters" : "الفلاتر"}${active ? html` <span class="chip">${active}</span>` : ""}</summary>${body}</details>`;
+}
+
+function recordFacts(items) {
+  return html`<dl class="ui-record-facts">${items.map(([label, value]) => html`<div><dt>${label}</dt><dd>${value}</dd></div>`)}</dl>`;
+}
+
+/** With `slots`, static/slots.js adds day and hour buttons that name the booked times. */
+function dateTimeField({ label, value, slots }) {
+  return html`<div class="ui-date-field"${slots ? html` data-slots="${JSON.stringify(slots)}"` : ""}><label><span>${label} *</span><input type="datetime-local" name="at" required value="${value}"></label></div>`;
+}
+
+function sectionTabBar(label, items) {
+  return html`<nav class="ui-tabbar" role="tablist" aria-label="${label}" data-settings-nav>
+    ${items.filter(Boolean).map(([href, title], index) => html`<a href="${href}" role="tab" aria-selected="${index === 0 ? "true" : "false"}">${title}</a>`)}
+  </nav>`;
+}
+
+function shortcutLink({ href, glyph, title, description, data, external = false }) {
+  return html`<a class="tile-link ui-shortcut" href="${href}"${external ? html` target="_blank" rel="noopener"` : ""}${dataAttrs(data)}>
+    ${require("../icons").icon(glyph, 24)}
+    <span><b>${title}</b>${description ? html`<span class="muted">${description}</span>` : ""}</span>
+    <span class="ui-shortcut-arrow" aria-hidden="true"></span>
+  </a>`;
+}
+
+function shortcutList(items) {
+  return html`<div class="ui-shortcuts">${items.filter(Boolean).map(shortcutLink)}</div>`;
+}
+
+module.exports = { pageHeading, sectionTabBar, shortcutLink, shortcutList, recordFacts, dateTimeField, workspaceSearch, workspaceFilters, monthPeriods, kpi, card, seg, table, hbars, columns, tabBar, subTabs, periods, field, filterBar, ghostButton, kv };

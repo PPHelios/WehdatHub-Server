@@ -1,6 +1,7 @@
 // web/routes/owners.js — Unit owner profiles (services/unitOwners.js): the list, one profile with its units and history,
 // manager edits, and a manager moving a unit to another owner (a profile, a lead who bought it, or a new person).
 "use strict";
+const { workspaceSearch } = require("../views/ui");
 
 const Owners = require("../../services/unitOwners");
 const Store = require("../../lib/listingStore");
@@ -45,7 +46,7 @@ const eventLine = (e, lang) => {
 };
 
 /** The block on a unit page: its owner (linked) and, for managers, the form that moves the unit to another owner. */
-async function unitOwnerBlock(pool, viewer, listing, lang, csrf, notice = null) {
+async function unitOwnerBlock(pool, viewer, listing, lang, csrf) {
   const owner = listing.owner_id ? await Owners.getFor(pool, viewer, listing.owner_id) : null;
   const move = isManager(viewer)
     ? html`<details><summary>${L(lang, "نقل الوحدة لمالك تاني", "Move to another owner")}</summary>
@@ -57,8 +58,8 @@ async function unitOwnerBlock(pool, viewer, listing, lang, csrf, notice = null) 
     <button type="submit" class="secondary">${L(lang, "انقل", "Move")}</button>
   </form></details>`
     : "";
-  if (!owner && !move) return "";
-  return html`<p data-unit-owner>${notice || ""}${owner ? html`👤 ${L(lang, "المالك", "Owner")}: <a href="/app/owners/${owner.id}">${phoneOrText(owner.name) || L(lang, "بدون اسم", "No name")}</a>` : ""}</p>${move}`;
+  const profile = owner ? html`<a data-unit-owner href="/app/owners/${owner.id}">${phoneOrText(owner.name) || L(lang, "بدون اسم", "No name")}</a>` : "";
+  return { profile, move };
 }
 
 function register(web, { pool, page }) {
@@ -70,6 +71,7 @@ function register(web, { pool, page }) {
     const q = String(req.query.q || "").slice(0, 80);
     const onlyPrivate = req.query.private === "1" && isAgencyOwner(broker);
     const coldCallUnitless = req.query.cold_call_unitless === "1";
+    const canAdd = await require("../../services/unitRights").mayWrite(pool, broker);
     const list = await Owners.listFor(pool, broker, { q, limit: PAGE, offset: n * PAGE, onlyPrivate, coldCallUnitless });
     // The list shows only the last digits of each phone: a number counts toward the daily cap when it is opened (the owner's page).
     const pendingCount = isDataEntry(broker) || isManager(broker) || isAgencyOwner(broker) ? (await Owners.pendingFor(pool, broker)).length : 0;
@@ -92,7 +94,7 @@ function register(web, { pool, page }) {
   <form method="get" action="/app/owners" class="workspace-filterbar">
     ${onlyPrivate ? html`<input type="hidden" name="private" value="1">` : ""}
     ${coldCallUnitless ? html`<input type="hidden" name="cold_call_unitless" value="1">` : ""}
-    <div class="searchbox">${icon("search", 20)}<input id="owner-q" hx-preserve="true" hx-get="/app/owners" hx-include="closest form" hx-select="main" hx-target="main" hx-swap="outerHTML" hx-trigger="input changed delay:300ms" hx-push-url="true" name="q" value="${q}" placeholder="${L(lang, "اسم أو موبايل", "Name or mobile")}" aria-label="${L(lang, "بحث عن مالك", "Search owners")}"><button type="submit" class="sr-only">${L(lang, "بحث", "Search")}</button></div>
+    ${workspaceSearch({ id: "owner-q", action: "/app/owners", lang, value: q, label: L(lang, "بحث عن مالك", "Search owners"), placeholder: L(lang, "اسم أو موبايل", "Name or mobile") })}
   </form>
   <nav class="row owner-filters" aria-label="${L(lang, "فلاتر المُلّاك", "Owner filters")}">
     <a class="pill-link${coldCallUnitless ? " on" : ""}" href="${link({ cold_call_unitless: coldCallUnitless ? "" : "1" })}">${L(lang, "من قوائم المكالمات · بدون وحدة", "From Cold Calls · No unit yet")}</a>
@@ -107,10 +109,10 @@ ${list.rows.length
   <a class="owner-identity" href="/app/owners/${o.id}"><span><b>${name}</b>${o.code ? html`<small><bdi dir="ltr">${o.code}</bdi></small>` : ""}</span>${o.is_private ? html`<span class="ui-pill warn">⭐ ${L(lang, "VIP", "VIP")}</span>` : ""}</a>
   <div class="ui-facts owner-facts"><span>${icon("units", 16)} <b>${o.unit_count}</b> ${L(lang, "وحدة", Number(o.unit_count) === 1 ? "unit" : "units")}</span>${masked ? html`<span dir="ltr">${phoneLtr(masked)}</span>` : ""}</div>
   ${o.flag ? html`<p class="ui-pill warn">⚠️ ${o.flag}</p>` : ""}
-  ${o.pending_rows?.length || o.unit_count === 0 ? html`<div class="ui-entity-acts">${o.pending_rows?.length ? o.pending_rows.map((p) => html`<a class="ui-btn sm" data-cc-pending="${p.rowId}" href="/app/units/new?ccRow=${p.rowId}&ccNotes=1">🏠 ${L(lang, "إنشاء وحدة", "Create unit")} · ${p.sheetTitle}</a>`) : html`<a class="ui-btn sm" href="/app/units/new?ownerId=${o.id}">🏠 ${L(lang, "إنشاء وحدة", "Create unit")}</a>`}</div>` : ""}
+  ${canAdd && (o.pending_rows?.length || o.unit_count === 0) ? html`<div class="ui-entity-acts">${o.pending_rows?.length ? o.pending_rows.map((p) => html`<a class="ui-btn sm" data-cc-pending="${p.rowId}" href="/app/units/new?ccRow=${p.rowId}&ccNotes=1">🏠 ${L(lang, "إنشاء وحدة", "Create unit")} · ${p.sheetTitle}</a>`) : html`<a class="ui-btn sm" href="/app/units/new?ownerId=${o.id}">🏠 ${L(lang, "إنشاء وحدة", "Create unit")}</a>`}</div>` : ""}
 </li>`;
     })}</ul>`
-  : html`<p class="muted">${q || coldCallUnitless || onlyPrivate ? L(lang, "مفيش مُلّاك بالشروط دي.", "No matching owners.") : L(lang, "مفيش مُلّاك لسه. المالك بيتضاف لما تضيف وحدة وتكتب رقمه.", "No owners yet. An owner is added when you add a unit and enter their phone.")} ${q || coldCallUnitless || onlyPrivate ? "" : html`<a href="/app/units/new">${L(lang, "ضيف وحدة", "Add a unit")}</a>`}</p>`}
+  : html`<p class="muted">${q || coldCallUnitless || onlyPrivate ? L(lang, "مفيش مُلّاك بالشروط دي.", "No matching owners.") : !canAdd ? L(lang, "مفيش مُلّاك لسه. اطلب من المسؤول يضيف بيانات المالك للوحدة.", "No owners yet. Ask a manager to add the owner’s details to a unit.") : L(lang, "مفيش مُلّاك لسه. المالك بيتضاف لما تضيف وحدة وتكتب رقمه.", "No owners yet. An owner is added when you add a unit and enter their phone.")} ${n ? html`<a href="${link({})}">${L(lang, "أول صفحة", "First page")}</a>` : q || coldCallUnitless || onlyPrivate ? html`<a href="/app/owners">${L(lang, "مسح الفلاتر", "Clear filters")}</a>` : !canAdd ? html`<a href="/app/units">${L(lang, "عرض الوحدات", "Browse units")}</a>` : html`<a href="/app/units/new">${L(lang, "ضيف وحدة", "Add a unit")}</a>`}</p>`}
 ${n > 0 || list.more ? html`<div class="row">${n > 0 ? html`<a class="btn quiet small" href="${link({ page: n - 1 })}">${L(lang, "الأحدث", "Newer")}</a>` : ""} ${list.more ? html`<a class="btn quiet small" href="${link({ page: n + 1 })}">${L(lang, "الأقدم", "Older")}</a>` : ""}</div>` : ""}
 ${isAgencyOwner(broker) ? html`<details class="card owner-access"><summary>${L(lang, "صلاحيات مدخل البيانات", "Data entry access")}</summary><form method="post" action="/app/owners/data-entry" class="row" data-data-entry-owners><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="on" value="${dataEntryOn ? "0" : "1"}"><button type="submit" class="secondary">${dataEntryOn ? L(lang, "🔒 قفل: مدخل البيانات مش هيشوف المُلّاك", "🔒 Turn off: data entry cannot see owners") : L(lang, "🔓 فتح: مدخل البيانات يشوف ويعدّل المُلّاك (ما عدا VIP)", "🔓 Turn on: data entry sees and edits owners (not VIP)")}</button></form></details>` : ""}
 </div>`

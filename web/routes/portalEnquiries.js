@@ -9,6 +9,7 @@ const Enquiries = require("../../services/portalEnquiries");
 const Phone = require("../../domain/phone");
 const { html } = require("../html");
 
+const { emptyState } = require("../views/empty");
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const NOTICES = {
@@ -83,7 +84,7 @@ ${owner ? html`<form method="post" action="/app/portal-enquiries/alerts" class="
 ${rows.length
   ? html`<div class="scroll card"><table><thead><tr><th>${L(lang, "التاريخ", "Date")}</th><th>${L(lang, "البوابة", "Portal")}</th><th>${L(lang, "الاسم", "Name")}</th><th>${L(lang, "الرابط", "Link")}</th><th>${L(lang, "الوحدة", "Unit")}</th><th>${L(lang, "الرقم والبروكر", "Phone and broker")}</th></tr></thead>
     <tbody>${rows.map((e) => enquiryRow(e, brokers, lang))}</tbody></table></div>`
-  : html`<p class="card muted">${L(lang, "مفيش استفسارات لسه.", "No enquiries yet.")}</p>`}`;
+  : emptyState({ lang, text: L(lang, "مفيش استفسارات لسه.", "No enquiries yet."), retry: false })}`;
 }
 
 /** Loads and renders the tab for a manager. */

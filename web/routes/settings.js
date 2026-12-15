@@ -5,6 +5,8 @@ const Notifications = require("../../lib/notifications");
 const WebPush = require("../../lib/channels/webpush");
 const { getConfig } = require("../../config");
 const { html } = require("../html");
+const { panelTabs } = require("../views/tabs");
+const { sectionTabBar, shortcutList } = require("../views/ui");
 const { switchField } = require("../views/switches");
 const { fxForm, capsForm } = require("../views/agencySettings");
 const Passkeys = require("../../services/passkeys");
@@ -83,9 +85,9 @@ function notifyRow(k, policy, broker, lang, tgOn) {
   ].filter(([, , show]) => show);
   const chFixed = fixed("channel");
   return html`<div class="notify-row" data-notify="${k}"><label>${Notifications.KIND_LABELS[k][lang === "en" ? 1 : 0]}${lockNote}</label>
-  ${urgent ? html`<p class="muted small">${L(lang, "دايماً شغّال وفوري", "Always on and immediate")}</p>` : html`${switchField({ name: `on_${k}`, value: "1", send0: true, on: eff.enabled, lang, disabled: fixed("on"), label: L(lang, "تشغيل", "On"), sentence: L(lang, "شغّله عشان توصلك التنبيهات دي.", "Turn on to get these alerts.") })}`}
-  <label>${L(lang, "القناة", "Channel")} <select name="ch_${k}" data-kind="${k}"${chFixed ? html` data-fixed` : ""}${chFixed || !eff.enabled ? html` disabled` : ""}>${chOpts.map(([v, text]) => html`<option value="${v}"${shownChannel === v ? html` selected` : ""}>${text}</option>`)}</select></label>
-  ${urgent ? "" : html`<label>${L(lang, "التكرار", "How often")} <select name="fq_${k}" data-kind="${k}"${fixed("frequency") ? html` data-fixed` : ""}${fixed("frequency") || !eff.enabled ? html` disabled` : ""}>${[["immediate", L(lang, "فوري", "Immediately")], ["hourly", L(lang, "كل ساعة (ملخص)", "Hourly (summary)")], ["daily", L(lang, "يومياً ٩ الصبح (ملخص)", "Daily at 9 (summary)")]].map(([v, text]) => html`<option value="${v}"${eff.frequency === v ? html` selected` : ""}>${text}</option>`)}</select></label>`}
+  ${urgent ? html`<p class="muted small">${L(lang, "دايماً شغّال وفوري", "Always on and immediate")}</p>` : html`<div data-settings-autosave>${switchField({ name: `on_${k}`, value: "1", send0: true, on: eff.enabled, lang, disabled: fixed("on"), label: L(lang, "تشغيل", "On"), sentence: L(lang, "شغّله عشان توصلك التنبيهات دي.", "Turn on to get these alerts.") })}</div>`}
+  <label>${L(lang, "القناة", "Channel")} <select name="ch_${k}" data-kind="${k}"${chFixed ? html` data-fixed` : ""}${chFixed || !eff.enabled ? html` disabled` : ""}${!chFixed ? html` data-settings-preference` : ""}>${chOpts.map(([v, text]) => html`<option value="${v}"${shownChannel === v ? html` selected` : ""}>${text}</option>`)}</select></label>
+  ${urgent ? "" : html`<label>${L(lang, "التكرار", "How often")} <select name="fq_${k}" data-kind="${k}"${fixed("frequency") ? html` data-fixed` : ""}${fixed("frequency") || !eff.enabled ? html` disabled` : ""}${!fixed("frequency") ? html` data-settings-preference` : ""}>${[["immediate", L(lang, "فوري", "Immediately")], ["hourly", L(lang, "كل ساعة (ملخص)", "Hourly (summary)")], ["daily", L(lang, "يومياً ٩ الصبح (ملخص)", "Daily at 9 (summary)")]].map(([v, text]) => html`<option value="${v}"${eff.frequency === v ? html` selected` : ""}>${text}</option>`)}</select></label>`}
 </div>`;
 }
 
@@ -145,15 +147,9 @@ async function agencySection({ pool, req, broker, lang, brandHtml }) {
   const codeBad = req.query.codebad === "1";
   const codePrefix = codeBad ? String(req.query.typed ?? "").slice(0, 20) : ag.code_prefix || UnitCode.prefixFrom(ag.name || "");
   const csrf = req.session.csrf;
-  return html`<section id="agency" class="sect stack" data-settings-section="agency">
-  <h1 class="sect-title">🏢 ${L(lang, "الشركة", "Agency")}</h1>
-  ${req.query.saved === "1" ? html`<p class="card notice ok" role="status">✅ ${L(lang, "اتحفظت.", "Saved.")}</p>` : ""}
-  ${owner ? brandHtml : ""}
-  ${capsForm({ lang, codePrefix, ret: "settings", id: "agency-caps", bad: codeBad })}
-  ${fxForm({ lang, rates, bad: req.query.fx === "bad", ret: "settings", id: "fx" })}
-  ${owner ? html`<form method="post" action="/app/settings/billing-permissions" class="card stack" id="billing-permissions">
+  const billing = owner ? html`<form method="post" action="/app/settings/billing-permissions" class="card stack" id="billing-permissions">
     <h2>💳 ${L(lang, "صلاحيات المديرين في الباقة والرصيد", "Manager permissions for plan and credits")}</h2>
-    <p class="muted">${L(lang, "حدد إيه اللي يقدر المديرين يعفلوه في الباقة والرصيد.", "Control what managers can do regarding the plan and credits.")}</p>
+    <p class="muted">${L(lang, "حدد إيه اللي يقدر المديرين يعملوه في الباقة والرصيد.", "Control what managers can do regarding the plan and credits.")}</p>
     <label class="check">
       <input type="checkbox" name="renew_plan" value="1"${ag.manager_can_renew_plan ? html` checked` : ""}>
       ${L(lang, "السماح للمديرين بتجديد الباقة والترقية", "Allow managers to renew the plan and upgrade")}
@@ -164,16 +160,35 @@ async function agencySection({ pool, req, broker, lang, brandHtml }) {
     </label>
     <div><button type="submit" class="button">${L(lang, "حفظ", "Save")}</button></div>
   </form>
-  ${privacySection(scope, lang, csrf, req.query.saved === "1" ? "saved" : null, owner, "settings")}
-  ${brokerEditSection(brokersWrite, lang, csrf, owner, "settings")}
-  ${leadScopeSection(seeAllLeads, lang, csrf, owner, "settings")}
-` : ""}
-  ${dataEntryColdCallSection(deColdCall, lang, csrf, true, "settings")}
-  <section class="card stack" id="agency-links">
-    <h2>${L(lang, "أماكن تانية", "More agency settings")}</h2>
-    <p><a class="btn secondary" href="/app/team#notify-policy">🔔 ${L(lang, "تنبيهات الفريق (قناة وتكرار لكل تنبيه)", "Team notifications (channel and frequency for each alert)")}</a></p>
-    <p><a class="btn secondary" href="/app/usage#ai-limits" data-ai-usage-link>🤖 ${L(lang, "استهلاك الذكاء الاصطناعي لكل شخص", "AI use per person")}</a></p>
-    ${owner ? html`<p><a class="btn secondary" href="/app/usage/ai">🎚️ ${L(lang, "مفاتيح ميزات الذكاء الاصطناعي", "AI feature switches")}</a></p>` : ""}
+  ` : "";
+  const panels = [
+    [L(lang, "بيانات الشركة", "Agency setup"), html`<div class="agency-panel">
+      ${owner ? brandHtml : ""}
+      ${capsForm({ lang, codePrefix, ret: "settings", id: "agency-caps", bad: codeBad })}
+    </div>`],
+    [owner ? L(lang, "الحسابات", "Billing") : L(lang, "أسعار العملات", "Currency rates"), html`<div class="agency-panel">
+      ${fxForm({ lang, rates, bad: req.query.fx === "bad", ret: "settings", id: "fx" })}
+      ${billing}
+    </div>`],
+    [L(lang, "الصلاحيات", "Permissions"), html`<div class="agency-panel">
+      ${owner ? html`
+        ${privacySection(scope, lang, csrf, req.query.saved === "1" ? "saved" : null, owner, "settings")}
+        ${brokerEditSection(brokersWrite, lang, csrf, owner, "settings")}
+        ${leadScopeSection(seeAllLeads, lang, csrf, owner, "settings")}
+      ` : ""}
+      ${dataEntryColdCallSection(deColdCall, lang, csrf, true, "settings")}
+    </div>`]
+  ];
+  return html`<section id="agency" class="sect stack" data-settings-section="agency">
+  ${req.query.saved === "1" ? html`<p class="card notice ok" role="status">✅ ${L(lang, "اتحفظت.", "Saved.")}</p>` : ""}
+  ${panelTabs("agency_settings", panels, { open: req.query.fx === "bad" ? 1 : 0 })}
+  <section class="ui-card stack" id="agency-links">
+    <h3>${L(lang, "التنبيهات والذكاء الاصطناعي", "Notifications and AI")}</h3>
+    ${shortcutList([
+      { href: "/app/team#notify-policy", glyph: "bell", title: L(lang, "تنبيهات الفريق", "Team notifications"), description: L(lang, "حدد التنبيهات توصل فين وكل قد إيه.", "Choose how and when team alerts arrive.") },
+      { href: "/app/usage#ai-limits", glyph: "chart", title: L(lang, "استهلاك الذكاء الاصطناعي", "AI usage"), description: L(lang, "راجع الاستهلاك والحدود لكل شخص.", "Review usage and limits for each person."), data: { "ai-usage-link": "" } },
+      owner && { href: "/app/usage/ai", glyph: "spark", title: L(lang, "ميزات الذكاء الاصطناعي", "AI features"), description: L(lang, "حدد الميزات المتاحة لشركتك.", "Manage which AI features your agency can use.") }
+    ])}
   </section>
 </section>`;
 }
@@ -188,7 +203,7 @@ async function planSection({ pool, broker, lang }) {
   <div class="card stack" data-plan-summary>
     <p><strong>${Plans.planName(a.plan, lang)}</strong></p>
     <p>${L(lang, `رصيد الذكاء الاصطناعي هذا الشهر: ${a.credits.used} من ${a.credits.limit}`, `AI credits this month: ${a.credits.used} of ${a.credits.limit}`)}</p>
-    <p><a class="btn secondary" href="/app/usage#plan">${L(lang, "الباقة والدفع وطلب رصيد زيادة", "Plan, payments and more credits")}</a></p>
+    ${shortcutList([{ href: "/app/usage#plan", glyph: "chart", title: L(lang, "الباقة والدفع وطلب رصيد زيادة", "Plan, payments and more credits") }])}
   </div>
 </section>`;
 }
@@ -199,6 +214,7 @@ function register(web, { pool, page }) {
     if (lang !== "ar" && lang !== "en") return res.sendStatus(400);
     if (isCrmOwner(req.session.broker) || isDataEntry(req.session.broker)) return res.sendStatus(403);
     res.cookie("aq_client_lang", lang, { path: "/app", maxAge: 365 * 24 * 3600 * 1000, sameSite: "lax", secure: Boolean(getConfig().isProd), httpOnly: true });
+    if (req.body.autosave === "1") return res.sendStatus(204);
     return res.redirect(303, "/app/settings?clientLanguageSaved=1#client-language");
   });
 
@@ -226,10 +242,13 @@ function register(web, { pool, page }) {
     const brandHtml = manager && agency ? brandSection(lang, agency, logoNotice ? html`<p class="notice" data-logo-notice="${req.query.logo}">${L(lang, ...logoNotice)}</p>` : "") : "";
     const agencyHtml = manager ? await agencySection({ pool, req, broker, lang, brandHtml }) : "";
     const planHtml = owner ? await planSection({ pool, broker, lang }) : "";
-    // One Settings area, three sections; a role sees the sections it may use.
-    const sectionNav = manager || owner
-      ? html`<nav class="tabnav" role="tablist" aria-label="${L(lang, "أقسام الإعدادات", "Settings sections")}" data-settings-nav><a href="#me" role="tab" aria-selected="true">${L(lang, "أنا", "Me")}</a>${manager ? html`<a href="#agency" role="tab" aria-selected="false">${L(lang, "الشركة", "Agency")}</a>` : ""}${owner ? html`<a href="#plan" role="tab" aria-selected="false">${L(lang, "الباقة والفواتير", "Plan and billing")}</a>` : ""}</nav>`
-      : "";
+    const sectionNav = sectionTabBar(L(lang, "أقسام الإعدادات", "Settings sections"), [
+      ["#me", L(lang, "التفضيلات", "Preferences")],
+      ["#alerts", L(lang, "التنبيهات", "Notifications")],
+      ["#security", L(lang, "الأمان", "Security")],
+      manager && ["#agency", L(lang, "الشركة", "Agency")],
+      owner && ["#plan", L(lang, "الباقة والفواتير", "Plan and billing")]
+    ]);
     return page(req, res, {
       title: L(lang, "الإعدادات", "Settings"),
       nav: "settings",
@@ -239,22 +258,27 @@ ${saved ? html`<p class="card notice ok" role="status">✅ ${L(lang, "اتحفظ
 ${pushed === "ok" ? html`<p class="card notice ok" role="status">🔔 ${L(lang, "اتبعت إشعار تجربة.", "Test notification sent.")}</p>` : ""}
 ${pushed === "none" ? html`<p class="card notice bad" role="status">${L(lang, "الإشعارات مش مفعلة على أي جهاز لسه.", "Notifications aren't on in any browser yet.")}</p>` : ""}
 <section id="me" class="sect stack" data-settings-section="me">
-<h2 class="sect-title">🙋 ${L(lang, "أنا", "Me")}</h2>
-${crm ? "" : avatarCard(lang, avatarUrl, req.query.avatar)}
-<nav class="row" aria-label="${L(lang, "اختصارات الإعدادات", "Settings shortcuts")}">
-  <a class="btn secondary small" href="#alert-preferences">${L(lang, "قنوات التنبيه والتذكير", "Alert channels and reminders")}</a>
-  <a class="btn secondary small" href="#push">${L(lang, "إشعارات الجهاز ده", "Notifications on this device")}</a>
-  <a class="btn secondary small" href="/app/notifications">${L(lang, "افتح التنبيهات", "Open inbox")}</a>
-  <a class="btn secondary small" href="#support">${L(lang, "المساعدة", "Support")}</a>
-</nav>
-${!dataEntry ? html`<form class="card row" id="client-language" method="post" action="/app/settings/client-language"><label>${L(lang, "لغة مشاركة الوحدات", "Default unit sharing language")} <select name="lang"><option value="ar">العربية</option><option value="en"${req.cookies.aq_client_lang === "en" ? html` selected` : ""}>English</option></select></label><button type="submit" class="secondary">${L(lang, "احفظ", "Save")}</button>${req.query.clientLanguageSaved === "1" ? html`<span role="status">${L(lang, "اتحفظت.", "Saved.")}</span>` : ""}</form>` : ""}
-<div class="fold" data-fold>
-<form method="post" action="/app/settings"${kinds.length ? "" : html` id="alert-preferences"`} class="card stack" data-savebar data-savebar-text="${L(lang, "في تغييرات لسه ما اتحفظتش", "Unsaved changes")}" data-savebar-save="${L(lang, "حفظ", "Save")}" data-savebar-discard="${L(lang, "تراجع", "Discard")}" data-savebar-leave="${L(lang, "في تغييرات ما اتحفظتش. تسيب الصفحة وتضيعها؟", "You have unsaved changes. Leave and lose them?")}">
+${panelTabs("personal_settings", [
+  ...(!crm ? [[L(lang, "الصورة الشخصية", "Profile photo"), avatarCard(lang, avatarUrl, req.query.avatar)]] : []),
+  [L(lang, "اللغة والمظهر", "Language and appearance"), html`<div class="stack">
+${!dataEntry ? html`<form class="card row" id="client-language" method="post" action="/app/settings/client-language" data-settings-language><label>${L(lang, "لغة مشاركة الوحدات", "Default unit sharing language")} <select name="lang"><option value="ar"${req.cookies.aq_client_lang !== "en" ? html` selected` : ""}>العربية</option><option value="en"${req.cookies.aq_client_lang === "en" ? html` selected` : ""}>English</option></select></label><button type="submit" class="secondary">${L(lang, "احفظ", "Save")}</button>${req.query.clientLanguageSaved === "1" ? html`<span role="status">${L(lang, "اتحفظت.", "Saved.")}</span>` : ""}</form>` : ""}
+<form class="ui-card stack" method="post" action="/app/settings/site-language" data-settings-language>
   <h2>🌐 ${L(lang, "اللغة", "Language")}</h2>
   <label>${L(lang, "لغة الموقع ورسايل البوت", "Website and bot language")}
     <select name="lang"><option value="ar"${lang === "ar" ? html` selected` : ""}>العربية</option><option value="en"${lang === "en" ? html` selected` : ""}>English</option></select>
   </label>
-  ${kinds.length ? html`  <details class="fgroup" id="alert-preferences"><summary>🔔 ${L(lang, "التنبيهات توصلك فين؟", "Where do alerts reach you?")}</summary>
+  <button type="submit" class="secondary small">${L(lang, "حفظ", "Save")}</button>
+</form>
+${appearanceCard(lang)}
+</div>`]
+], { open: req.query.avatar ? 0 : 1 })}
+</section>
+<section id="alerts" class="sect stack" data-settings-section="alerts">
+  ${panelTabs("notification_settings", [
+    [L(lang, "القنوات والتذكير", "Channels and reminders"), html`<div class="stack">
+<form method="post" action="/app/settings"${kinds.length ? "" : html` id="alert-preferences"`} class="card stack" data-savebar data-savebar-text="${L(lang, "في تغييرات لسه ما اتحفظتش", "Unsaved changes")}" data-savebar-save="${L(lang, "حفظ", "Save")}" data-savebar-discard="${L(lang, "تراجع", "Discard")}" data-savebar-leave="${L(lang, "في تغييرات ما اتحفظتش. تسيب الصفحة وتضيعها؟", "You have unsaved changes. Leave and lose them?")}">
+  <input type="hidden" name="notifications_only" value="1">
+  ${kinds.length ? html`  <details class="ui-card fgroup" id="alert-preferences" open><summary>🔔 ${L(lang, "التنبيهات توصلك فين؟", "Where do alerts reach you?")}</summary>
   <div class="fbody">
   <p class="muted">${L(
     lang,
@@ -264,26 +288,26 @@ ${!dataEntry ? html`<form class="card row" id="client-language" method="post" ac
   ${kinds.map((k) => notifyRow(k, policy, broker, lang, tgOn))}
   </div></details>
 ` : ""}
-  <h2>⏰ ${L(lang, "تذكير المكالمات والمعاينات", "Reminders for calls and showings")}</h2>
+  <section class="ui-card stack"><h2>⏰ ${L(lang, "تذكير المكالمات والمعاينات", "Reminders for calls and showings")}</h2>
   <p class="muted">${L(lang, "ابعتلي تذكير قبل الميعاد بكام؟ الاختيار واحد أو أكتر. الافتراضي ساعة. التذكير بيوصل حتى لو في ساعات الهدوء.", "Remind me this long before: one or more. Default one hour. Reminders arrive even during quiet hours.")}</p>
-  <div class="row">${[30, 60, 120].map((m) => html`<label class="check"><input type="checkbox" name="rm_${m}" value="1"${(prefs.reminderMinutes || [60]).includes(m) ? html` checked` : ""}> ${m === 30 ? L(lang, "نص ساعة", "30 min") : m === 60 ? L(lang, "ساعة", "1 hour") : L(lang, "ساعتين", "2 hours")}</label>`)}</div>
-  <h2>🌙 ${L(lang, "ساعات الهدوء (بتوقيت القاهرة)", "Quiet hours (Cairo time)")}</h2>
+  <div class="row">${[30, 60, 120].map((m) => html`<label class="check"><input type="checkbox" name="rm_${m}" value="1"${(prefs.reminderMinutes || [60]).includes(m) ? html` checked` : ""}> ${m === 30 ? L(lang, "نص ساعة", "30 min") : m === 60 ? L(lang, "ساعة", "1 hour") : L(lang, "ساعتين", "2 hours")}</label>`)}</div></section>
+  <section class="ui-card stack"><h2>🌙 ${L(lang, "ساعات الهدوء (بتوقيت القاهرة)", "Quiet hours (Cairo time)")}</h2>
   <label class="check"><input type="checkbox" name="quiet_on" value="1"${prefs.quiet.enabled ? html` checked` : ""}> ${L(lang, "متبعتليش تنبيهات في الوقت ده (بتتجمع وتوصل بعده)", "Hold alerts during these hours (they arrive together after)")}</label>
   <div class="row">
     <label>${L(lang, "من", "From")} <select name="quiet_start">${HOURS.map((h) => html`<option value="${h}"${h === prefs.quiet.start ? html` selected` : ""}>${hh(h)}</option>`)}</select></label>
     <label>${L(lang, "لحد", "Until")} <select name="quiet_end">${HOURS.map((h) => html`<option value="${h}"${h === prefs.quiet.end ? html` selected` : ""}>${hh(h)}</option>`)}</select></label>
-  </div>
+  </div></section>
   <button type="submit">${L(lang, "حفظ", "Save")}</button>
 </form>
 ${crm ? ownerAlertsCard(lang, await OwnerAlerts.get(pool), { signupOpen: await require("../../services/signup").isOpen(pool) }) : ""}
-${appearanceCard(lang)}
-${dataEntry ? "" : html`<form method="post" action="/app/settings/quiet-line" class="card stack" id="quiet-line" data-savebar data-savebar-text="${L(lang, "في تغييرات لسه ما اتحفظتش", "Unsaved changes")}" data-savebar-save="${L(lang, "حفظ", "Save")}" data-savebar-discard="${L(lang, "تراجع", "Discard")}" data-savebar-leave="${L(lang, "في تغييرات ما اتحفظتش. تسيب الصفحة وتضيعها؟", "You have unsaved changes. Leave and lose them?")}" data-savebar-name="${L(lang, "سطر الـ 60 يوم", "60-day line")}">
+${dataEntry ? "" : html`<form method="post" action="/app/settings/quiet-line" class="card stack" id="quiet-line">
   <h2>⏳ ${L(lang, "سطر «بقالك 60 يوم مكلمتوش»", "The \"60 days since you spoke\" line")}</h2>
-  <label class="check"><input type="checkbox" name="on" value="1"${broker.quiet_line !== false ? html` checked` : ""}> ${L(lang, "في تنبيه الوحدات المناسبة، قولي لو الليد بقاله 60 يوم أو أكتر من غير مكالمة", "In match alerts, tell me when I haven't spoken to the client for 60 days or more")}</label>
+  <label class="check"><input type="checkbox" name="on" value="1" data-settings-quick-line${broker.quiet_line !== false ? html` checked` : ""}> ${L(lang, "في تنبيه الوحدات المناسبة، قولي لو الليد بقاله 60 يوم أو أكتر من غير مكالمة", "In match alerts, tell me when I haven't spoken to the client for 60 days or more")}</label>
   <button type="submit" class="secondary">${L(lang, "حفظ", "Save")}</button>
 </form>`}
-${passkeySection({ enabled: await Passkeys.isEnabled(pool, broker), keys: await Passkeys.list(pool, broker), lang, notice: passkeyNotice ? L(lang, ...passkeyNotice) : null })}
-<section class="card" id="push" data-vapid="${key}" data-push-count="${pushes}">
+</div>`],
+    [L(lang, "الجهاز ده", "This device"), html`
+<section class="ui-card stack" id="push" data-vapid="${key}" data-push-count="${pushes}">
   <h2>📲 ${L(lang, "إشعارات الموقع على الجهاز ده", "Website notifications on this device")}</h2>
   <p>${pushes
     ? L(lang, `مفعلة على ${pushes} جهاز.`, `On in ${pushes} browser(s).`)
@@ -301,21 +325,31 @@ ${passkeySection({ enabled: await Passkeys.isEnabled(pool, broker), keys: await 
     "آيفون: افتح الموقع من Safari ← زرار المشاركة ← «إضافة إلى الشاشة الرئيسية»، وبعدين افتحه من الأيقونة وفعّل الإشعارات.",
     "iPhone: open the site in Safari → Share → \"Add to Home Screen\", then open it from the icon and turn notifications on."
   )}</p>
+</section>`]
+  ], { open: pushed ? 1 : 0 })}
+  <section class="ui-card">
+    ${shortcutList([{ href: "/app/notifications", glyph: "bell", title: L(lang, "افتح التنبيهات", "Open inbox"), description: L(lang, "شوف كل التنبيهات اللي وصلتك.", "See all the notifications you’ve received.") }])}
+  </section>
 </section>
-</div>
-<section class="card stack" id="support">
-  <h2>${L(lang, "المساعدة", "Support")}</h2>
-  <div class="row">
-    <a class="btn secondary" href="/app/guide">${L(lang, "افتح الدليل", "Open guide")}</a>
-    ${!dataEntry && !crm ? html`<a class="btn secondary" href="/app/report">${L(lang, "بلّغ عن مشكلة", "Report a problem")}</a>` : ""}
-    ${support ? html`<a class="btn secondary" href="${support}" target="_blank" rel="noopener">${L(lang, "كلّم حد من فريقنا", "Talk to support")}</a>` : ""}
-  </div>
-</section>
+<section id="security" class="sect stack" data-settings-section="security">
+${panelTabs("security_settings", [[L(lang, "الحساب", "Account"), html`<div class="stack">
+${passkeySection({ enabled: await Passkeys.isEnabled(pool, broker), keys: await Passkeys.list(pool, broker), lang, notice: passkeyNotice ? L(lang, ...passkeyNotice) : null })}
+
 ${crm ? "" : html`<section class="card stack" id="delete-account">
   <h2>🗑️ ${L(lang, "حذف الحساب", "Delete account")}</h2>
   <p class="muted">${owner ? L(lang, "إنت مالك الشركة: الطلب بيبقى لحذف الشركة كلها، وبنأكد معاك بالإيميل الأول.", "You own the agency: the request is for the whole agency, and we confirm with you by email first.") : L(lang, "حسابك بيتقفل فورًا وبنمسح بياناته خلال ٣٠ يوم. بيانات الشركة بتفضل معاها.", "Your account closes at once and its data is deleted within 30 days. Agency data stays with the agency.")}</p>
   <div class="row"><a class="btn danger" href="/app/settings/delete-account" data-delete-account-link>${L(lang, "حذف الحساب", "Delete account")}</a></div>
 </section>`}
+</div>`], [L(lang, "المساعدة", "Support"), html`
+<section class="card stack" id="support">
+  <h2>${L(lang, "المساعدة", "Support")}</h2>
+  ${shortcutList([
+    { href: "/app/usage", glyph: "chart", title: L(lang, "الاستهلاك", "Usage") },
+    { href: "/app/guide", glyph: "help", title: L(lang, "افتح الدليل", "Open guide") },
+    !dataEntry && !crm && { href: "/app/report", glyph: "clipboard", title: L(lang, "بلّغ عن مشكلة", "Report a problem") },
+    support && { href: support, glyph: "chat", title: L(lang, "كلّم حد من فريقنا", "Talk to support"), external: true }
+  ])}
+</section>`]])}
 </section>
 ${agencyHtml}
 ${planHtml}`
@@ -346,11 +380,53 @@ ${planHtml}`
       quiet: { enabled: req.body.quiet_on === "1", start: req.body.quiet_start, end: req.body.quiet_end },
       reminderMinutes: [30, 60, 120].filter((m) => req.body[`rm_${m}`] === "1")
     });
+    if (req.body.notifications_only === "1") return res.redirect(303, "/app/settings?saved=1#alerts");
     const lang = req.body.lang === "en" ? "en" : "ar";
     if (lang !== broker.preferred_lang) {
       await pool.query("UPDATE brokers SET preferred_lang = $3 WHERE id = $1 AND agency_id = $2", [broker.id, broker.agency_id, lang]);
     }
     return res.redirect(303, "/app/settings?saved=1");
+  });
+
+  web.post("/settings/site-language", async (req, res) => {
+    const { broker } = req.session;
+    const lang = req.body.lang;
+    if (!["ar", "en"].includes(lang)) return res.sendStatus(400);
+    await pool.query("UPDATE brokers SET preferred_lang = $3 WHERE id = $1 AND agency_id = $2", [broker.id, broker.agency_id, lang]);
+    if (req.body.autosave === "1") return res.sendStatus(204);
+    return res.redirect(303, `/app/settings?lang=${lang}&saved=1#me`);
+  });
+
+  // One alert preference at a time: update only its JSON key so overlapping autosaves cannot replace other choices.
+  web.post("/settings/preference", async (req, res) => {
+    const broker = await loadBroker(pool, req.session.broker);
+    const name = String(req.body?.name || "");
+    const match = /^(on|ch|fq)_([a-z0-9_]+)$/.exec(name);
+    if (!match || !Notifications.kindsFor(broker).includes(match[2])) return res.sendStatus(400);
+    const [, prefix, kind] = match;
+    const field = prefix === "on" ? "on" : prefix === "ch" ? "channel" : "frequency";
+    const policyRow = await pool.query("SELECT notify_policy FROM agencies WHERE id = $1", [broker.agency_id]);
+    const Policy = require("../../lib/notificationPolicy");
+    const effective = Policy.resolve(Policy.policyOf(policyRow.rows[0]), Notifications.ownChoiceOf(broker, kind), kind);
+    if (effective.lockedFields.includes(field) || (Policy.isUrgent(kind) && field !== "channel")) return res.sendStatus(403);
+    let value;
+    if (prefix === "on") {
+      if (req.body.value !== "0" && req.body.value !== "1") return res.sendStatus(400);
+      value = req.body.value === "1";
+    } else if (prefix === "ch") {
+      if (!Policy.CHANNELS.includes(req.body.value)) return res.sendStatus(400);
+      if (["both", "telegram"].includes(req.body.value) && !(getConfig().telegram.enabled && broker.telegram_chat_id)) return res.sendStatus(400);
+      value = req.body.value;
+    } else {
+      if (!Policy.FREQUENCIES.includes(req.body.value)) return res.sendStatus(400);
+      value = req.body.value;
+    }
+    const root = prefix === "on" ? "on" : prefix === "ch" ? "channels" : "frequency";
+    await pool.query(
+      "UPDATE brokers SET notify_prefs = jsonb_set(coalesce(notify_prefs, '{}'::jsonb), ARRAY[$3::text], coalesce(notify_prefs -> $3::text, '{}'::jsonb) || jsonb_build_object($4::text, $5::jsonb), true) WHERE id = $1 AND agency_id = $2",
+      [broker.id, broker.agency_id, root, kind, JSON.stringify(value)]
+    );
+    return res.sendStatus(204);
   });
 
   // CRM owner only: which app alerts reach them. A switch posts "0" then "1" when on; unknown fields are ignored.
@@ -369,6 +445,7 @@ ${planHtml}`
   web.post("/settings/quiet-line", async (req, res) => {
     const { broker } = req.session;
     await pool.query("UPDATE brokers SET quiet_line = $3 WHERE id = $1 AND agency_id = $2", [broker.id, broker.agency_id, req.body.on === "1"]);
+    if (req.body.autosave === "1") return res.sendStatus(204);
     return res.redirect(303, "/app/settings?saved=1#quiet-line");
   });
 
@@ -380,7 +457,7 @@ ${planHtml}`
       managerCanRenewPlan: req.body?.renew_plan === "1",
       managerCanBuyCredits: req.body?.buy_credits === "1"
     });
-    return res.redirect(303, "/app/settings?saved=1#agency");
+    return res.redirect(303, "/app/settings?saved=1#billing-permissions");
   });
 
   web.post("/settings/logo", uploadLogo, async (req, res) => {

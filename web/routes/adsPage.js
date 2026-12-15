@@ -12,6 +12,9 @@ const AdSettings = require("../../services/adSettings");
 const AdPrepare = require("../../services/adPrepare");
 const { warningsBox } = require("../views/adWarnings");
 const { html, raw } = require("../html");
+const { icon } = require("../icons");
+const { field: filterField, tabBar } = require("../views/ui");
+const { guidedEmpty } = require("../views/empty");
 const { L } = require("../../lib/copy");
 
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
@@ -47,13 +50,13 @@ function register(web, { pool, page }) {
   };
   const agencyOf = async (id) => (await pool.query("SELECT name, phone, logo_url, ad_settings FROM agencies WHERE id = $1", [id])).rows[0] || {};
   const tabsNav = (lang, current) =>
-    html`<nav class="tabnav" aria-label="${L(lang, "أقسام الإعلانات", "Ads sections")}">${TABS.map((t) => html`<a href="${BASE}?tab=${t}"${t === current ? raw(' aria-current="page"') : ""}>${pick(TAB_NAMES[t], lang)}</a>`)}</nav>`;
+    tabBar(L(lang, "أقسام الإعلانات", "Ads sections"), TABS.map((t) => [`${BASE}?tab=${t}`, html`${icon({ compounds: "building", style: "edit", logo: "photos" }[t], 17)} ${pick(TAB_NAMES[t], lang)}`, t === current]));
   const shell = (req, res, lang, tab, body, status = 200) =>
-    page(req, res, { title: L(lang, "الإعلانات", "Ads"), nav: "ads", body: html`<h1>📣 ${L(lang, "الإعلانات", "Ads")}</h1>
-<p class="muted">${L(lang, "الإعدادات دي بتظهر في «جهّز إعلان» لكل البروكرز في الشركة.", "These settings shape Prepare ad for every broker in the agency.")}</p>
-${tabsNav(lang, tab)}${body}` }, status);
-  const savedNote = (req, lang) => (req.query.saved === "1" ? html`<p class="card ok" role="status">✅ ${L(lang, "اتحفظ.", "Saved.")}</p>` : "");
-  const errorNote = (lang, error) => (error ? html`<p class="card notice bad" role="alert">❌ ${ERRORS[error] ? pick(ERRORS[error], lang) : error}</p>` : "");
+    page(req, res, { title: L(lang, "الإعلانات", "Ads"), nav: "ads", body: html`<div class="ads-workspace"><header class="workspace-list-header"><h1>${L(lang, "الإعلانات", "Ads")}</h1>
+<p class="muted">${L(lang, "الإعدادات دي بتظهر في «جهّز إعلان» لكل البروكرز في الشركة.", "Manage the descriptions, ad text and photo branding your team uses in Prepare ad.")}</p>
+</header>${tabsNav(lang, tab)}${body}</div>` }, status);
+  const savedNote = (req, lang) => (req.query.saved === "1" ? html`<p class="card ok" role="status">${icon("check", 16)} ${L(lang, "اتحفظ.", "Saved.")}</p>` : "");
+  const errorNote = (lang, error) => (error ? html`<p class="card notice bad" role="alert">${ERRORS[error] ? pick(ERRORS[error], lang) : error}</p>` : "");
 
   // ---- Compounds tab -------------------------------------------------------------------------------------------------------
   async function compoundsTab(req, res, lang) {
@@ -66,17 +69,28 @@ ${tabsNav(lang, tab)}${body}` }, status);
           : c.ad_ready ? html`<span class="chip small" data-status="library">WehdatHub</span>`
             : html`<span class="chip small bad" data-status="missing">${L(lang, "مفيش وصف", "Missing")}</span>`;
     return shell(req, res, lang, "compounds", html`
-<form method="get" action="${BASE}" class="row" role="search">
+<form method="get" action="${BASE}" class="ui-filter ui-card" role="search">
   <input type="hidden" name="tab" value="compounds">
-  <input type="search" name="q" value="${q}" maxlength="80" placeholder="${L(lang, "اسم الكمبوند (عربي أو إنجليزي)", "Compound name (Arabic or English)")}" aria-label="${L(lang, "بحث", "Search")}">
-  <select name="filter" aria-label="${L(lang, "عرض", "Show")}">${CompoundAds.AGENCY_FILTERS.map((f) => html`<option value="${f}"${f === r.filter ? raw(" selected") : ""}>${pick(FILTER_NAMES[f], lang)}</option>`)}</select>
-  <button type="submit" class="secondary small">${L(lang, "اعرض", "Show")}</button>
+  ${filterField(L(lang, "بحث عن كمبوند", "Find a compound"), html`<input type="search" name="q" value="${q}" maxlength="80" placeholder="${L(lang, "اسم الكمبوند (عربي أو إنجليزي)", "Compound name (Arabic or English)")}">`)}
+  ${filterField(L(lang, "عرض", "Show"), html`<select name="filter">${CompoundAds.AGENCY_FILTERS.map((f) => html`<option value="${f}"${f === r.filter ? raw(" selected") : ""}>${pick(FILTER_NAMES[f], lang)}</option>`)}</select>`)}
+  <button type="submit" class="ui-btn">${icon("search", 16)} ${L(lang, "بحث", "Search")}</button>
 </form>
-<p class="muted small">${L(lang, `${r.total} كمبوند`, `${r.total} compounds`)}</p>
-${r.items.length ? html`<ul class="stack" data-agency-compounds>${r.items.map((c) => html`<li class="card row"><a href="${BASE}/compounds/${c.place_id}"><strong>${placeName(c, lang)}</strong></a>
-  <span class="muted small">${lang === "en" ? c.district_en || "" : c.district_ar || ""}</span>
-  ${c.units ? html`<span class="muted small">${L(lang, `${c.units} وحدة`, `${c.units} units`)}</span>` : ""} ${chip(c)}</li>`)}</ul>`
-    : html`<p class="muted">${r.filter === "ours" && !q ? L(lang, "مفيش وحدات مربوطة بكمبوند لسه. دوّر على أي كمبوند من «الكل».", "No units linked to a compound yet. Search any compound under All.") : L(lang, "مفيش نتايج.", "Nothing found.")}</p>`}
+${r.items.length ? html`<div class="ads-heading"><h2>${L(lang, "وصف الكمبوندات", "Compound descriptions")}</h2><span>${r.total}</span></div>
+<ul data-agency-compounds>${r.items.map((c) => {
+  const district = lang === "en" ? c.district_en || c.district_ar : c.district_ar || c.district_en;
+  return html`<li><a class="ui-card" href="${BASE}/compounds/${c.place_id}">
+    <span class="ads-symbol">${icon("building", 21)}</span>
+    <span><strong>${placeName(c, lang)}</strong>${district ? html`<span class="ui-card-sub">${district}</span>` : ""}</span>
+    <span class="ads-arrow">${icon("back", 16)}</span>
+    <span class="ads-meta">${chip(c)}<span>${icon("units", 15)} ${L(lang, `${c.units} وحدة`, c.units === 1 ? "1 unit" : `${c.units} units`)}</span></span>
+  </a></li>`;
+})}</ul>`
+    : guidedEmpty({
+      symbol: "building",
+      title: r.filter === "ours" && !q ? L(lang, "مفيش وحدات مربوطة بكمبوند لسه", "No units linked to a compound yet") : L(lang, "مفيش نتايج", "No matching compounds"),
+      text: L(lang, "دوّر باسم الكمبوند بالعربي أو الإنجليزي في كل الكمبوندات.", "Search all compounds by their Arabic or English name."),
+      href: link({ page: "1", filter: "all", q: "" }), label: L(lang, "كل الكمبوندات", "Browse all compounds")
+    })}
 ${r.pages > 1 ? html`<nav class="row" aria-label="${L(lang, "صفحات", "Pages")}">${r.page > 1 ? html`<a href="${link({ page: String(r.page - 1) })}">${L(lang, "السابقة", "Previous")}</a>` : ""}<span class="muted">${r.page} / ${r.pages}</span>${r.page < r.pages ? html`<a href="${link({ page: String(r.page + 1) })}">${L(lang, "التالية", "Next")}</a>` : ""}</nav>` : ""}`);
   }
 
@@ -89,21 +103,26 @@ ${r.pages > 1 ? html`<nav class="row" aria-label="${L(lang, "صفحات", "Pages
     const textNames = names(STYLE_TEXTS, lang);
     const saved = req.query.saved === "1";
     const warnings = saved ? AdPrepare.styleWarnings(s, agency) : {};
-    const field = (f) => html`<label class="stack">${textNames[f]} <span class="muted small">(${AdSettings.TEXTS[f]})</span>${AdSettings.TEXTS[f] > 150
+    const field = (f) => html`<label class="stack"><span>${textNames[f]} <span class="muted small">(${AdSettings.TEXTS[f]})</span></span>${AdSettings.TEXTS[f] > 150
       ? html`<textarea name="${f}" rows="${AdSettings.TEXTS[f] > 300 ? 5 : 2}" maxlength="${AdSettings.TEXTS[f]}" dir="${f.endsWith("_ar") ? "rtl" : "ltr"}"${edit ? "" : raw(" readonly")}>${s[f] || ""}</textarea>`
       : html`<input name="${f}" maxlength="${AdSettings.TEXTS[f]}" dir="${f.endsWith("_ar") ? "rtl" : "ltr"}" value="${s[f] || ""}"${edit ? "" : raw(" readonly")}>`}</label>`;
     return shell(req, res, lang, "style", html`
 ${errorNote(lang, error)}${saved && !Object.keys(warnings).length ? savedNote(req, lang) : ""}
 ${Object.keys(warnings).length ? warningsBox(lang, warnings, s, textNames) : ""}
-<form method="post" action="${BASE}/style" class="stack card" data-ad-style-form>
-  <fieldset class="stack"><legend>${L(lang, "أجزاء الإعلان وترتيبها", "Ad parts and their order")}</legend>
-  <p class="muted small">${L(lang, "الجزء اللي مفيهوش بيانات بيختفي لوحده. الرقم الأصغر يطلع الأول.", "A part with no data is left out on its own. The smaller number comes first.")}</p>
-  ${blocks.map((b, i) => html`<div class="row" data-block="${b.key}"><label><input type="checkbox" name="on_${b.key}" value="1"${b.on ? raw(" checked") : ""}${!edit || AdSettings.FIXED_BLOCKS.includes(b.key) ? raw(" disabled") : ""}> ${pick(BLOCK_NAMES[b.key], lang)}</label>
-    <input type="number" name="pos_${b.key}" value="${i + 1}" min="1" max="20" class="narrow" aria-label="${L(lang, `ترتيب ${pick(BLOCK_NAMES[b.key], "ar")}`, `Order of ${pick(BLOCK_NAMES[b.key], "en")}`)}"${edit ? "" : raw(" readonly")}></div>`)}
-  </fieldset>
-  ${field("intro_ar")}${field("intro_en")}${field("outro_ar")}${field("outro_en")}${field("bio_ar")}${field("bio_en")}${field("about_ar")}${field("about_en")}
+<form method="post" action="${BASE}/style" class="ads-panels" data-ad-style-form>
+  <section class="ui-card">
+    <h2>${icon("board", 18)} ${L(lang, "أجزاء الإعلان وترتيبها", "Ad parts and their order")}</h2>
+    <p class="ui-card-sub">${L(lang, "الرقم الأصغر يظهر الأول. الأجزاء الفاضية بتختفي تلقائيًا.", "Lower numbers appear first. Empty sections are skipped.")}</p>
+    ${blocks.map((b, i) => html`<div data-block="${b.key}">
+    <input type="number" name="pos_${b.key}" value="${i + 1}" min="1" max="20" class="narrow" aria-label="${L(lang, `ترتيب ${pick(BLOCK_NAMES[b.key], "ar")}`, `Order of ${pick(BLOCK_NAMES[b.key], "en")}`)}"${edit ? "" : raw(" readonly")}><label>${pick(BLOCK_NAMES[b.key], lang)}<input type="checkbox" name="on_${b.key}" value="1"${b.on ? raw(" checked") : ""}${!edit || AdSettings.FIXED_BLOCKS.includes(b.key) ? raw(" disabled") : ""}></label>
+    </div>`)}
+  </section>
+  <section class="ui-card ads-copy">
+    <h2>${icon("clipboard", 18)} ${L(lang, "نص الإعلان", "Ad copy")}</h2>
+    ${field("intro_ar")}${field("intro_en")}${field("outro_ar")}${field("outro_en")}${field("bio_ar")}${field("bio_en")}${field("about_ar")}${field("about_en")}
   <label class="stack">${L(lang, "هاشتاجات إضافية (مسافة بين كل واحد)", "Extra hashtags (space between each)")}<input name="hashtags" maxlength="1200" dir="auto" value="${(s.hashtags || []).join(" ")}"${edit ? "" : raw(" readonly")}></label>
-  ${edit ? html`<button type="submit">${L(lang, "احفظ", "Save")}</button>` : html`<p class="muted" data-read-only>${L(lang, "المدير أو صاحب الشركة بس يقدر يغيّر.", "Only a manager or the agency owner can change this.")}</p>`}
+  </section>
+  ${edit ? html`<button type="submit" class="ui-btn">${icon("check", 16)} ${L(lang, "احفظ التغييرات", "Save changes")}</button>` : html`<p class="muted" data-read-only>${L(lang, "المدير أو صاحب الشركة بس يقدر يغيّر.", "Only a manager or the agency owner can change this.")}</p>`}
 </form>`, status);
   }
 
@@ -114,17 +133,35 @@ ${Object.keys(warnings).length ? warningsBox(lang, warnings, s, textNames) : ""}
     const edit = mode === "edit";
     const pct = Math.round(st.opacity * 100);
     const radios = (name, values, labels, current) =>
-      html`<fieldset class="row"><legend class="muted small">${name === "position" ? L(lang, "المكان", "Position") : L(lang, "الحجم", "Size")}</legend>${values.map((v) => html`<label class="chip"><input type="radio" name="${name}" value="${v}"${v === current ? raw(" checked") : ""}${edit ? "" : raw(" disabled")}> ${pick(labels[v], lang)}</label>`)}</fieldset>`;
+      html`<fieldset class="ads-options"><legend>${name === "position" ? L(lang, "المكان", "Position") : L(lang, "الحجم", "Size")}</legend>
+        <div>${values.map((v) => html`<label>
+          <input type="radio" name="${name}" value="${v}"${v === current ? raw(" checked") : ""}${edit ? "" : raw(" disabled")}>
+          <span aria-hidden="true" class="ads-mark" data-mark="${v}"></span>${pick(labels[v], lang)}
+        </label>`)}</div>
+      </fieldset>`;
     const preview = `${BASE}/logo-preview?${new URLSearchParams({ position: st.position, size: st.size, opacity: String(pct) })}`;
     return shell(req, res, lang, "logo", html`
 ${savedNote(req, lang)}
-${agency.logo_url ? "" : html`<p class="card notice" data-ads-no-logo>${L(lang, "لسه مفيش لوجو للشركة. ضيفه من الإعدادات وبعدها اختار مكانه هنا.", "No agency logo yet. Add it in Settings, then choose its place here.")} <a href="/app/settings#brand">${L(lang, "الإعدادات", "Settings")}</a></p>`}
-<form method="post" action="${BASE}/logo" class="stack card" data-ad-logo-form data-preview="${BASE}/logo-preview">
-  ${radios("position", Watermark.POSITIONS, POSITION_NAMES, st.position)}
-  ${radios("size", Object.keys(Watermark.SIZES), SIZE_NAMES, st.size)}
-  <label class="stack">${L(lang, "الشفافية", "Opacity")} <input type="range" name="opacity" min="30" max="100" step="5" value="${pct}"${edit ? "" : raw(" disabled")}></label>
-  ${agency.logo_url ? html`<img src="${preview}" alt="${L(lang, "شكل اللوجو على صورة", "The logo on a sample photo")}" data-logo-preview class="preview">` : ""}
-  ${edit ? html`<button type="submit">${L(lang, "احفظ", "Save")}</button>` : html`<p class="muted" data-read-only>${L(lang, "المدير أو صاحب الشركة بس يقدر يغيّر.", "Only a manager or the agency owner can change this.")}</p>`}
+<form method="post" action="${BASE}/logo" class="ads-panels" data-ad-logo-form data-preview="${BASE}/logo-preview">
+  <section class="ui-card stack">
+    <h2>${icon("settings", 18)} ${L(lang, "إعدادات اللوجو", "Logo settings")}</h2>
+    ${radios("position", Watermark.POSITIONS, POSITION_NAMES, st.position)}
+    ${radios("size", Object.keys(Watermark.SIZES), SIZE_NAMES, st.size)}
+    <label class="ads-opacity">${L(lang, "الشفافية", "Opacity")}
+      <span dir="ltr">30% <input type="range" name="opacity" min="30" max="100" step="5" value="${pct}"${edit ? "" : raw(" disabled")}> 100%</span>
+    </label>
+  </section>
+  <section class="ui-card ads-preview">
+    <h2>${icon("card", 18)} ${L(lang, "معاينة الصورة", "Photo preview")}</h2>
+    ${agency.logo_url ? html`<img src="${preview}" alt="${L(lang, "شكل اللوجو على صورة", "The logo on a sample photo")}" data-logo-preview class="preview">`
+      : html`<div data-ads-no-logo>
+        <span class="ads-symbol">${icon("building", 24)}</span>
+        <strong>${L(lang, "لسه مفيش لوجو للشركة", "No agency logo yet")}</strong>
+        <p class="ui-card-sub">${L(lang, "ضيف اللوجو من الإعدادات عشان تشوف شكله على صور الوحدات.", "Add your logo in Settings to preview it on property photos.")}</p>
+        <a class="ui-btn quiet" href="/app/settings#brand">${icon("settings", 16)} ${L(lang, "الإعدادات", "Settings")}</a>
+      </div>`}
+  </section>
+  ${edit ? html`<button type="submit" class="ui-btn">${icon("check", 16)} ${L(lang, "احفظ التغييرات", "Save changes")}</button>` : html`<p class="muted" data-read-only>${L(lang, "المدير أو صاحب الشركة بس يقدر يغيّر.", "Only a manager or the agency owner can change this.")}</p>`}
 </form>`);
   }
 
@@ -173,30 +210,31 @@ ${agency.logo_url ? "" : html`<p class="card notice" data-ads-no-logo>${L(lang, 
     const sample = await AdPrepare.sampleUnit(pool, broker.agency_id, lib.place_id);
     const area = (f, rows) => html`<label class="stack">${fieldNames[f]} <span class="muted small">(${CompoundAds.MAX[f]})</span><textarea name="${f}" rows="${rows}" maxlength="${CompoundAds.MAX[f]}" dir="${f.endsWith("_ar") ? "rtl" : "ltr"}"${edit ? "" : raw(" readonly")}>${v[f] || ""}</textarea></label>`;
     const readOnly = (t) => html`<dl class="stack">${CompoundAds.FIELDS.filter((f) => t[f]).map((f) => html`<dt class="muted small">${fieldNames[f]}</dt><dd dir="${f.endsWith("_ar") ? "rtl" : "ltr"}">${t[f]}</dd>`)}${t.hashtags?.length ? html`<dt class="muted small">${L(lang, "هاشتاجات", "Hashtags")}</dt><dd dir="auto">${t.hashtags.join(" ")}</dd>` : ""}</dl>`;
-    return page(req, res, { title: placeName(lib, lang), nav: "ads", body: html`<h1>📣 ${placeName(lib, lang)}</h1>
+    return page(req, res, { title: placeName(lib, lang), nav: "ads", body: html`<div class="ads-workspace"><header class="workspace-list-header"><h1>${placeName(lib, lang)}</h1>
 <p class="muted">${[lib.name_en, lib.name_ar, lib.developer, lang === "en" ? lib.district_en : lib.district_ar].filter(Boolean).join(" · ")}</p>
+</header>
 ${errorNote(lang, error)}${saved && !Object.keys(warnings).length ? savedNote(req, lang) : ""}
 ${Object.keys(warnings).length ? warningsBox(lang, warnings, r.own, fieldNames) : ""}
-${r.libraryUpdated ? html`<p class="card notice" data-library-updated>🔄 ${L(lang, "WehdatHub حدّث وصف الكمبوند ده بعد ما حفظتوا نسختكم. قارن تحت، وخد اللي يعجبك.", "WehdatHub updated this compound's text after you saved yours. Compare below and keep what you like.")}</p>` : ""}
-<section class="card stack" data-library-text>
+${r.libraryUpdated ? html`<p class="card notice" data-library-updated>${L(lang, "WehdatHub حدّث وصف الكمبوند ده بعد ما حفظتوا نسختكم. قارن تحت، وخد اللي يعجبك.", "WehdatHub updated this compound's text after you saved yours. Compare below and keep what you like.")}</p>` : ""}
+<section class="ui-card stack" data-library-text>
   <h2>${L(lang, "وصف WehdatHub", "WehdatHub version")}</h2>
   ${libReady ? readOnly(lib) : html`<p class="muted">${L(lang, "لسه مفيش وصف من WehdatHub للكمبوند ده.", "No WehdatHub text for this compound yet.")}</p>`}
   ${libReady && edit ? html`<p><a class="btn secondary small" href="${BASE}/compounds/${lib.place_id}?copy=1" data-copy-library>${L(lang, "انسخه لنسختنا", "Copy to ours")}</a></p>` : ""}
 </section>
-<section class="card stack" data-own-text>
+<section class="ui-card stack" data-own-text>
   <h2>${L(lang, "نسختنا", "Our version")}</h2>
   <p class="muted small">${r.own ? L(lang, "إعلاناتنا بتستخدم النسخة دي.", "Our ads use this version.") : libReady ? L(lang, "إعلاناتنا بتستخدم وصف WehdatHub لحد ما نعمل نسختنا.", "Our ads use the WehdatHub text until we write our own.") : L(lang, "مفيش وصف: الإعلان هيكتب اسم الكمبوند والمطور والمنطقة بس.", "No text: the ad shows only the compound, developer and area.")}</p>
   ${edit ? html`<form method="post" action="${BASE}/compounds/${lib.place_id}" class="stack" data-own-form>
     ${area("short_ar", 3)}${area("short_en", 3)}${area("long_ar", 6)}${area("long_en", 6)}
     <label class="stack">${L(lang, "هاشتاجات (مسافة بين كل واحد)", "Hashtags (space between each)")}<input name="hashtags" maxlength="1200" dir="auto" value="${(v.hashtags || []).join(" ")}"></label>
     <p class="muted small">${L(lang, "نسختكم بتوصل لـ WehdatHub للمراجعة، وممكن تتضاف للمكتبة من غير اسم الشركة.", "Your version reaches WehdatHub for review and may be added to the library without your agency's name.")}</p>
-    <button type="submit">${L(lang, "احفظ نسختنا", "Save our version")}</button>
+    <button type="submit" class="ui-btn">${L(lang, "احفظ نسختنا", "Save our version")}</button>
   </form>
   ${r.own ? html`<form method="post" action="${BASE}/compounds/${lib.place_id}/reset" data-confirm="${L(lang, "نرجع لوصف WehdatHub ونمسح نسختنا؟", "Go back to the WehdatHub text and delete our version?")}"><button type="submit" class="link" data-reset-own>${L(lang, "ارجع لوصف WehdatHub", "Back to the WehdatHub version")}</button></form>` : ""}`
     : r.own ? readOnly(r.own) : ""}
 </section>
-${sample ? html`<p><a class="btn secondary small" href="/app/units/${encodeURIComponent(sample)}/ad" data-try-ad>👀 ${L(lang, `شوفه في إعلان ${sample}`, `See it in the ad for ${sample}`)}</a></p>` : ""}
-<p><a class="btn secondary small" href="${BASE}?tab=compounds">${L(lang, "رجوع للكمبوندات", "Back to compounds")}</a></p>` }, status);
+${sample ? html`<p><a class="btn secondary small" href="/app/units/${encodeURIComponent(sample)}/ad" data-try-ad>${icon("send", 16)} ${L(lang, `شوفه في إعلان ${sample}`, `See it in the ad for ${sample}`)}</a></p>` : ""}
+<p><a class="btn secondary small" href="${BASE}?tab=compounds">${L(lang, "رجوع للكمبوندات", "Back to compounds")}</a></p></div>` }, status);
   }
 
   web.get("/ads/compounds/:placeId", guarded((req, res, lang, mode) => compoundView(req, res, lang, mode)));

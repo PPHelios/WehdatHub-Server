@@ -4,6 +4,10 @@
 // Tiles come from one .pmtiles file in Cloudflare R2 (MAP_TILES_URL); the browser reads only the pieces it shows.
 "use strict";
 
+const { pageHeading } = require("../views/ui");
+const { guidedEmpty } = require("../views/empty");
+const { icon } = require("../icons");
+
 const fs = require("fs");
 const path = require("path");
 const Dash = require("../../services/dashboards");
@@ -86,10 +90,16 @@ function filterBar(lang) {
 }
 
 function mapPage(lang, tilesUrl) {
-  if (!tilesUrl) return html`<h1>🗺️ ${L(lang, "الخريطة", "Map")}</h1><p class="card">${words(lang).mapOff}</p>`;
-  return html`<section class="mapapp" data-mapapp data-pins="/app/map/pins" data-place="/app/map/place/" data-tiles="${tilesUrl}" data-lang="${lang}" data-i18n="${JSON.stringify(words(lang))}">
-  <div class="map-top">
+  const heading = pageHeading({ title: L(lang, "الخريطة", "Map"), glyph: "pin" });
+  if (!tilesUrl) return html`${heading}${guidedEmpty({
+    symbol: "pin", title: words(lang).mapOff,
+    text: L(lang, "تقدر تدور على الوحدات من المخزون.", "You can still browse and filter units in inventory."),
+    href: "/app/units", label: L(lang, "افتح الوحدات", "Browse units")
+  })}`;
+  return html`${heading}<section class="mapapp" data-mapapp data-pins="/app/map/pins" data-place="/app/map/place/" data-tiles="${tilesUrl}" data-lang="${lang}" data-i18n="${JSON.stringify(words(lang))}">
+  <div class="map-top map-toolbar">
     <div class="map-search">
+      ${icon("search", 18)}
       <input type="search" data-map-q autocomplete="off" inputmode="search" placeholder="${L(lang, "ابحث عن كمبوند…", "Search a compound…")}" aria-label="${L(lang, "ابحث عن كمبوند", "Search a compound")}" role="combobox" aria-expanded="false" aria-controls="map-suggest">
       <ul id="map-suggest" class="map-suggest" data-map-suggest role="listbox" hidden></ul>
     </div>
@@ -98,7 +108,7 @@ function mapPage(lang, tilesUrl) {
   ${filterBar(lang)}
   <p class="muted small map-count" data-map-count aria-live="polite"></p>
   <div class="map-view" data-map role="application" aria-label="${L(lang, "خريطة المشاريع", "Projects map")}"></div>
-  <aside class="map-drawer" data-map-drawer hidden aria-live="polite">
+  <aside class="ui-card map-drawer" data-map-drawer hidden aria-live="polite">
     <header class="row between"><strong data-drawer-title></strong><button type="button" class="secondary small" data-drawer-close aria-label="${L(lang, "إغلاق", "Close")}">✕</button></header>
     <div data-drawer-body></div>
   </aside>

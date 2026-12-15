@@ -6,6 +6,13 @@ const crypto = require("crypto");
 const { raw } = require("./html");
 
 const PATHS = {
+  spreadsheet: '<path d="M14 2H5a1 1 0 0 0-1 1v18a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8zM14 2v6h6"/><path d="M8 11h8v7H8zM8 14.5h8M11 11v7"/>',
+  photos: '<rect x="6" y="3" width="15" height="15" rx="2"/><circle cx="11" cy="8" r="1.5"/><path d="m6 16 4-4 2 2 4-4 5 5M3 7v12a2 2 0 0 0 2 2h12"/>',
+  edit: '<path d="m4 16 13-13 4 4L8 20l-5 1zM14 6l4 4"/>',
+  undo: '<path d="M9 4 3 10l6 6M3 10h11a7 7 0 0 1 7 7v2"/>',
+  bed: '<path d="M3 19V6m0 10h18v3m0-3v-4a3 3 0 0 0-3-3h-7v7M3 13h8"/><circle cx="7" cy="10" r="2"/>',
+  bath: '<path d="M2 12h20M4 12v3a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4v-3M5 12V6a3 3 0 0 1 5-2l1 1M9 7l4-4M8 19l-1 2m9-2 1 2"/>',
+  area: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 16l8-8M8 12v4h4m0-8h4v4"/>',
   home: '<path d="M3 11 12 4l9 7v9H3z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',

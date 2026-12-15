@@ -32,7 +32,7 @@ function register(web, { pool, page }) {
     return page(req, res, {
       title: L(lang, "طلبات الليدز", "Client requests"),
       nav: "requests",
-      body: html`<h1>🔎 ${L(lang, "طلبات الليدز", "Client requests")}</h1>
+      body: html`<h1>${L(lang, "طلبات الليدز", "Client requests")}</h1>
 ${err ? html`<p class="notice" role="alert" data-error>${err[lang === "en" ? 1 : 0]}</p>` : ""}
 <details class="card sheet"${req.query.error ? " open" : ""}>
   <summary>➕ ${L(lang, "طلب جديد", "New request")}</summary>

@@ -49,16 +49,16 @@ function linkRow(r, lang) {
       : html`<span>${Card.refLabel(r.lead.ref)} ${r.lead.name || ""}${r.lead.phone ? html` <bdi dir="ltr" class="muted">${r.lead.phone}</bdi>` : ""}</span>`
     : html`<span class="muted">${L(lang, "من غير ليد محدد", "No lead named")}</span>`;
   const recent = r.last_opened_at && Date.now() - new Date(r.last_opened_at).getTime() < 48 * 3600 * 1000;
-  return html`<li class="card result" data-opened-link data-opens="${r.open_count}">
-  <div class="row between"><a href="/app/units/${encodeURIComponent(r.unit_code)}"><b dir="ltr">${r.unit_code}</b> <span class="muted">${r.property_type || ""}${r.compound ? ` · ${r.compound}` : ""}</span></a>
-  ${recent ? html`<span class="badge" data-recent>🔥 ${L(lang, "جديد", "New")}</span>` : ""}</div>
+  return html`<li class="ui-card result tracking-record" data-opened-link data-opens="${r.open_count}">
+  <div class="row between"><a class="tracking-title" href="/app/units/${encodeURIComponent(r.unit_code)}">${icon("link", 17)}<b dir="ltr">${r.unit_code}</b> <span class="muted">${r.property_type || ""}${r.compound ? ` · ${r.compound}` : ""}</span></a>
+  ${recent ? html`<span class="ui-pill ok" data-recent> ${L(lang, "جديد", "New")}</span>` : ""}</div>
   <p class="small">${lead}${r.recipient_phone ? html` · <bdi dir="ltr">${r.recipient_phone}</bdi>` : html` · <span class="muted">${L(lang, "من غير مستلم", "no recipient")}</span>`}</p>
   <p class="muted small">${L(lang, "اتبعت بواسطة", "Sent by")} ${r.sent_by || "—"} · ${CHANNEL_LABEL[r.channel] ? L(lang, ...CHANNEL_LABEL[r.channel]) : r.channel}${r.source ? ` · ${SOURCE_LABEL[r.source] ? L(lang, ...SOURCE_LABEL[r.source]) : r.source}` : ""} · ${when(r.created_at, lang)}</p>
   ${r.devices > 1 ? html`<p class="small" data-devices="${r.devices}">📱 ${L(lang, `اتفتح من ${r.devices} أجهزة: ممكن اتبعت تاني`, `opened from ${r.devices} devices: it may have been forwarded`)}</p>` : ""}
   ${r.note ? html`<p class="muted small">📝 ${r.note}</p>` : ""}
   <p class="small"><b>${L(lang, `اتفتح ${r.open_count} مرة`, `Opened ${r.open_count} time(s)`)}</b>${r.last_opened_at ? html` · ${L(lang, "آخر مرة اتفتح", "last")} <span dir="ltr">${when(r.last_opened_at, lang)}</span>` : ""}</p>
-  <p class="small"><form method="post" action="/app/links/${r.token_hash}/revoke" class="inline" data-confirm="${L(lang, "توقف الرابط ده؟ العميل مش هيقدر يفتحه تاني.", "Stop this link? The client will not be able to open it again.")}"><button type="submit" class="link" data-revoke-link>${L(lang, "وقّف الرابط", "Stop this link")}</button></form></p>
-  ${r.open_count > 0 ? html`<details class="small" data-opens-detail hx-get="/app/links/${r.token_hash}/opens" hx-trigger="toggle once" hx-target="this" hx-swap="beforeend"><summary>${L(lang, "كل مرة اتفتح فيها", "Every open")}</summary></details>` : ""}
+  <div class="tracking-actions"><form method="post" action="/app/links/${r.token_hash}/revoke" class="inline" data-confirm="${L(lang, "توقف الرابط ده؟ العميل مش هيقدر يفتحه تاني.", "Stop this link? The client will not be able to open it again.")}"><button type="submit" class="ui-btn quiet tracking-danger" data-revoke-link>${L(lang, "وقّف الرابط", "Stop this link")}</button></form></div>
+  ${r.open_count > 0 ? html`<details class="tracking-history" data-opens-detail hx-get="/app/links/${r.token_hash}/opens" hx-trigger="toggle once" hx-target="this" hx-swap="beforeend"><summary>${L(lang, "سجل فتح الرابط", "Open history")}</summary></details>` : ""}
 </li>`;
 }
 
@@ -68,7 +68,16 @@ const DEVICE_LABEL = { iphone: ["آيفون", "iPhone"], android: ["أندروي
 function opensList(out, lang) {
   if (!out.opens.length) return html`<p class="muted">${L(lang, "مفيش تفاصيل للمرات دي (اتبعت قبل ما نبدأ نسجّلها).", "No details for these opens (sent before they were recorded).")}</p>`;
   const many = new Set(out.opens.map((o) => o.visitor)).size > 1;
-  return html`<ol class="stack" data-opens-list>${out.opens.map((o) => html`<li data-open><span dir="ltr">${when(o.at, lang)}</span> · ${L(lang, ...(DEVICE_LABEL[o.device] || DEVICE_LABEL.other))}${many ? L(lang, ` · جهاز ${o.visitor}`, ` · device ${o.visitor}`) : ""}</li>`)}</ol>`;
+  return html`<ol class="link-open-list" data-opens-list>
+  ${out.opens.map((o) => html`<li class="link-open-event" data-open>
+    <span class="link-open-icon">${icon("pulse", 17)}</span>
+    <div class="link-open-info">
+      <strong>${L(lang, ...(DEVICE_LABEL[o.device] || DEVICE_LABEL.other))}</strong>
+      <time datetime="${new Date(o.at).toISOString()}" dir="ltr">${when(o.at, lang)}</time>
+    </div>
+    ${many ? html`<span class="ui-pill">${L(lang, `جهاز ${o.visitor}`, `Device ${o.visitor}`)}</span>` : ""}
+  </li>`)}
+</ol>`;
 }
 
 function register(web, { pool, page }) {
@@ -106,7 +115,7 @@ function register(web, { pool, page }) {
       for (const [k, v] of [...qs.entries()]) if (v === "" || v === "all" || v === "0") qs.delete(k);
       return `/app/links?${qs.toString()}`;
     };
-    const body = html`<h1>🔗 ${L(lang, "اللينكات المرسلة", "Sent links")}</h1>
+    const body = html`<h1>${icon("link", 22)} ${L(lang, "اللينكات المرسلة", "Sent links")}</h1>
 <p class="muted">${L(lang, "كل رابط وحدة اتبعت للعميل، مين بعته، لمين، وإمتى اتفتح. ", "Every unit link sent to a client: who sent it, to whom, and when it was opened. ")}</p>
 ${filtersForm({ f, lang, brokers, teamLeads, manager })}
 <p class="muted small" data-total="${out.total}">${L(lang, `${out.total} رابط`, `${out.total} link(s)`)}${out.pages > 1 ? L(lang, ` · صفحة ${out.page + 1} من ${out.pages}`, ` · page ${out.page + 1} of ${out.pages}`) : ""}</p>

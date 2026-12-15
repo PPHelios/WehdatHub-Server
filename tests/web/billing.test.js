@@ -167,11 +167,14 @@ test("a manager announces a payment, the owner confirms it and the paid period s
   await Billing.confirmPayment(h.pool, vp.id);
   expect((await Billing.allowance(h.pool, h.AGENCY_A)).credits).toMatchObject({ plan: 10000, bundles: 500, limit: 10500 });
   // A manager asks for more credits; the owner approves and the grant joins this month's pool.
-  expect((await o.agent.post("/app/plan/credit-request").type("form").send({ _csrf: o.csrf, credits: "300", note: "busy month" })).status).toBe(200);
-  const [rq] = await h.query("SELECT id, status FROM credit_requests");
-  expect(rq.status).toBe("pending");
+  const usage = await o.agent.get("/app/usage?lang=en");
+  expect(usage.text).toContain('<option value="medium">500 credits · 229 EGP</option>');
+  expect((await o.agent.post("/app/plan/credit-request").type("form").send({ _csrf: o.csrf, bundle: "unknown", credits: "300" })).status).toBe(400);
+  expect((await o.agent.post("/app/plan/credit-request").type("form").send({ _csrf: o.csrf, bundle: "medium", note: "busy month" })).status).toBe(200);
+  const [rq] = await h.query("SELECT id, status, credits FROM credit_requests");
+  expect(rq).toMatchObject({ status: "pending", credits: 500 });
   expect(await Credits.decideRequest(h.pool, rq.id, { approve: true })).toMatchObject({ ok: true });
-  expect((await Billing.allowance(h.pool, h.AGENCY_A)).credits).toMatchObject({ grants: 300, limit: 10800 });
+  expect((await Billing.allowance(h.pool, h.AGENCY_A)).credits).toMatchObject({ grants: 500, limit: 11000 });
   // Owner controls are 404 for everyone else.
   expect((await b.agent.post(`/app/owner/payments/${p.id}/cancel`).type("form").send({ _csrf: b.csrf })).status).toBe(404);
 });

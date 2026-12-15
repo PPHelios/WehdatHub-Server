@@ -61,7 +61,7 @@ const who = (i, lang) => html`${i.name || L(lang, "بدون اسم", "No name")}
 function formBody(req, { error = null, assets = null } = {}) {
   const lang = langOf(req);
   const manager = isManager(req.session.broker);
-  return html`<h1>📥 ${L(lang, "تحميل ليدز من ملف", "Import clients from a file")}</h1>
+  return html`<h1>${L(lang, "تحميل ليدز من ملف", "Import clients from a file")}</h1>
 ${error ? html`<p class="card notice bad" role="alert">⚠️ ${error}</p>` : ""}
 <form method="post" action="/app/leads/import" enctype="multipart/form-data" class="card stack" data-progress data-people-grid data-grid-url="/app/leads/import/grid">
   <input type="hidden" name="_csrf" value="${req.session.csrf}">
@@ -128,7 +128,7 @@ function planBody(imp, req) {
   const { counts } = imp.payload;
   const warn = (i) => (i.warnings?.length ? html`<div class="warn muted">${i.warnings.map((w) => LeadImport.warningLabel(w, lang)).join(" · ")}</div>` : "");
   const n = (counts.new || 0) + (counts.merge || 0);
-  return html`<h1>📥 ${L(lang, "مراجعة التحميل", "Review the import")} <span class="muted">${imp.filename || ""}</span></h1>
+  return html`<h1>${L(lang, "مراجعة التحميل", "Review the import")} <span class="muted">${imp.filename || ""}</span></h1>
 <p class="muted" data-counts>${ORDER.filter((k) => counts[k]).map((k) => `${L(lang, KIND_LABEL[k][0], KIND_LABEL[k][1]).split(" (")[0]}: ${counts[k]}`).join(" · ")}</p>
 ${readingCard(imp, req, lang)}
 ${section(imp, "new", lang, (i) => html`${who(i, lang)} · ${Stages.kindLabel(i.fields.kind, lang)}${i.fields.stage && i.fields.stage !== "new" ? ` · ${Stages.stageLabel(i.fields.stage, lang)}` : ""}${i.assignee_name ? ` · 🧑‍💼 ${i.assignee_name}` : ""}${warn(i)}`)}

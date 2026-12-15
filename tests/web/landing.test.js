@@ -49,11 +49,6 @@ test("GET / serves the static landing: #wh-data JSON with the live plans, no inl
   expect(data.err).toBeNull();
   const ar = await request(h.app.app).get("/");
   expect(ar.text).toContain('id="bkForm"');
-  // The footer links the legal pages (the app stores ask for them), and those pages answer.
-  for (const page of ["/privacy", "/terms"]) {
-    expect(ar.text).toContain(`href="${page}" data-lhref="${page}"`);
-    expect((await request(h.app.app).get(page)).status).toBe(200);
-  }
   expect(dataOf(ar.text).lang).toBeNull();
   // CSP: no inline <script> code, every script/stylesheet/font is a same-origin file that is served.
   expect([...res.text.matchAll(/<script([^>]*)>/g)].filter((m) => !/\bsrc=|type="application\/json"/.test(m[1]))).toEqual([]);

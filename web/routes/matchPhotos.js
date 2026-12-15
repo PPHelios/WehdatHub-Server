@@ -1,7 +1,4 @@
-// web/routes/matchPhotos.js — Match photos (managers): the browser reads a WhatsApp chat export zip itself (see
-// web/static/chatphotos.js), matches photos to units, shrinks them and sends them one at a time. This file is the
-// server half: the unit codes to match against, one photo onto a unit, and the posts → group import path
-// (no codes: the posts are read like a group import and the photos go with them).
+// WhatsApp review checks post codes, then attaches selected photos to the import plan.
 "use strict";
 
 const crypto = require("crypto");
@@ -10,8 +7,6 @@ const express = require("express");
 const Supabase = require("../../lib/supabase");
 const AI = require("../../lib/ai");
 const RateLimit = require("../../lib/rateLimit");
-const Store = require("../../lib/listingStore");
-const Edits = require("../../lib/edits");
 const Authz = require("../../lib/authz");
 const Vis = require("../../lib/visibility");
 const { logOperation } = require("../../lib/db");
@@ -45,19 +40,6 @@ function register(web, { pool }) {
     return res.status(429).json({ error: "rate", retry_after: hit.retryAfterSec });
   };
 
-  // The unit codes of the agency (what the browser matches against) with how many photos each already has.
-  web.get("/import/match/units", importersOnly, async (req, res) => {
-    const { rows } = await pool.query(
-      `SELECT l.code, (SELECT count(*)::int FROM listing_images i WHERE i.listing_id = l.id) AS photos
-         FROM listings l WHERE ${Vis.units("l")} AND l.agency_id = $1 ORDER BY l.code LIMIT 20000`,
-      [req.session.broker.agency_id]
-    );
-    res.set("Cache-Control", "no-store");
-    return res.json({ units: rows, max_photos: MAX_PHOTOS });
-  });
-
-  // One photo onto the unit with this code: shrunk copy from the browser, normalised again here, stored, hashed.
-  // answers { ok } | { dup: true } (the unit already has this picture) | { full: true } | { missing: true }
   // The Edit window's form for one post: the same controls as the add/edit unit form, filled from what the parser read plus the
   // person's earlier edits. Sent as ready HTML so the browser and the review page share one editor.
   web.post("/import/match/editor", importersOnly, express.json({ limit: "100kb" }), async (req, res) => {
@@ -143,42 +125,6 @@ function register(web, { pool }) {
     res.set("Cache-Control", "no-store");
     logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, operation_type: "chat_import_codes", total_duration_ms: Date.now() - t0, metadata: { channel: "web", codes: wanted.length, update: Object.values(out).filter((x) => x.state === "update").length, taken: Object.values(out).filter((x) => x.state === "taken").length, fresh: Object.values(out).filter((x) => x.state === "new").length } });
     return res.json({ codes: out, max_photos: MAX_PHOTOS });
-  });
-
-  web.post("/import/match/unit/:code/photo", importersOnly, gate, uploadPhoto, async (req, res) => {
-    const { broker } = req.session;
-    const file = (req.files?.photo || [])[0];
-    if (!file) return res.status(400).json({ error: "no_photo" });
-    const code = String(req.params.code || "").slice(0, 80);
-    const listing = await Store.findByCode(pool, broker.agency_id, code);
-    if (!listing || !Authz.canEdit(broker, listing)) return res.status(404).json({ missing: true });
-    let jpeg;
-    try {
-      jpeg = await normalizeImageBuffer(file.buffer);
-    } catch {
-      return res.status(422).json({ error: "unreadable" });
-    }
-    const hash = await PhotoHash.hashImage(jpeg);
-    const { rows: have } = await pool.query("SELECT phash::text AS phash FROM listing_images WHERE listing_id = $1 AND agency_id = $2", [listing.id, broker.agency_id]);
-    if (have.length >= MAX_PHOTOS) return res.json({ full: true });
-    if (hash && have.some((r) => r.phash && PhotoHash.distance(r.phash, hash) <= PhotoHash.MAX_DISTANCE)) return res.json({ dup: true });
-    const url = await Supabase.uploadListingImage(broker.agency_id, `listings/${broker.agency_id}/match/${listing.id}/${Date.now()}_${crypto.randomBytes(3).toString("hex")}.jpg`, jpeg);
-    if (!url) return res.status(502).json({ error: "storage" });
-    const out = await Edits.withCodeLock(pool, broker.agency_id, listing.code, async (client) => {
-      const current = await Store.findByCode(client, broker.agency_id, listing.code, { forUpdate: true });
-      if (!current || !Authz.canEdit(broker, current)) return { rollback: true, missing: true };
-      const { rows } = await client.query("SELECT count(*)::int AS n FROM listing_images WHERE listing_id = $1", [current.id]);
-      if (rows[0].n >= MAX_PHOTOS) return { rollback: true, full: true };
-      await Store.addPhotos(client, current, [url]);
-      await PhotoHash.saveHashes(client, broker.agency_id, new Map([[url, hash]]));
-      return { ok: true };
-    });
-    if (!out.ok) {
-      Supabase.deleteStorageFiles([url]).catch(Swallow.logged(pool, "matchPhotos.cleanup"));
-      return res.status(out.missing ? 404 : 200).json(out.missing ? { missing: true } : { full: true });
-    }
-    const same = hash ? (await PhotoHash.sameAs(pool, broker.agency_id, [hash], { excludeListingId: listing.id })).get(hash) : null;
-    return res.json({ ok: true, ...(same ? { same_as: same } : {}) });
   });
 
   // No codes: the posts the browser found become a group import (read in the background like a pasted one); the
@@ -303,26 +249,6 @@ function register(web, { pool }) {
       return res.json({ full: true });
     }
     return res.json({ ok: true, ...(same ? { same_as: same } : {}) });
-  });
-
-  // A unit's photos (to choose which to keep when more than 15 would be there), and removing some of them.
-  web.get("/import/match/unit/:code/photos", importersOnly, async (req, res) => {
-    const { broker } = req.session;
-    const listing = await Store.findByCode(pool, broker.agency_id, String(req.params.code || "").slice(0, 80));
-    if (!listing || !Authz.canEdit(broker, listing)) return res.status(404).json({ missing: true });
-    const { rows } = await pool.query("SELECT id, url FROM listing_images WHERE listing_id = $1 AND agency_id = $2 AND url <> '' ORDER BY position, id", [listing.id, broker.agency_id]);
-    res.set("Cache-Control", "no-store");
-    return res.json({ photos: rows });
-  });
-
-  web.post("/import/match/unit/:code/photos/remove", importersOnly, express.json({ limit: "20kb" }), async (req, res) => {
-    const { broker } = req.session;
-    const listing = await Store.findByCode(pool, broker.agency_id, String(req.params.code || "").slice(0, 80));
-    if (!listing || !Authz.canEdit(broker, listing)) return res.status(404).json({ missing: true });
-    const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).filter((x) => /^[0-9a-f-]{36}$/.test(String(x))).slice(0, 15);
-    const urls = await Store.removePhotos(pool, listing, ids);
-    logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, listing_code: listing.code, operation_type: "chat_import_step", metadata: { step: "remove_photos", count: urls.length } });
-    return res.json({ removed: urls.length });
   });
 
   // Steps timed and checked in the browser (read, match, shrink, upload): saved with their time and error.

@@ -21,7 +21,7 @@ beforeEach(async () => {
 });
 afterAll(closeHarness);
 
-const rowsOn = (text) => [...text.matchAll(/<li class="card result" data-opened-link data-opens="(\d+)">[\s\S]*?<b dir="ltr">([^<]+)<\/b>/g)].map((m) => ({ opens: Number(m[1]), code: m[2] }));
+const rowsOn = (text) => [...text.matchAll(/<li [^>]*data-opened-link data-opens="(\d+)">[\s\S]*?<b dir="ltr">([^<]+)<\/b>/g)].map((m) => ({ opens: Number(m[1]), code: m[2] }));
 const brokerRow = async (who) => (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS[who].id]))[0];
 const totalOn = (text) => Number((text.match(/data-total="(\d+)"/) || [])[1]);
 
@@ -122,8 +122,8 @@ test("each open shows its time and device, phones are numbered, and only whoever
   const list = await b.agent.get(`/app/links/${hash}/opens?lang=en`);
   expect(list.status).toBe(200);
   expect(list.text.match(/data-open>/g)).toHaveLength(3);
-  expect(list.text).toMatch(/iPhone · device 1/);
-  expect(list.text).toMatch(/Android · device 2/);
+  expect(list.text).toMatch(/iPhone[\s\S]*?Device 1/);
+  expect(list.text).toMatch(/Android[\s\S]*?Device 2/);
   const c = await signIn(h, "colleague");
   expect((await c.agent.get(`/app/links/${hash}/opens`)).status).toBe(404);
 });

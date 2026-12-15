@@ -53,7 +53,7 @@ describe("unit status on the web", () => {
     await h.insertListing({ code: "VIL-43", compound: "Hyde Park", status: "sold" });
     const { agent } = await signIn(h, "manager");
     const r = await agent.get("/app/units?status=sold");
-    expect(r.text).toContain("(1)");
+    expect(r.text).toContain('<span class="unit-count">1</span>');
   });
 
   test("the unit page has Change status, client link and flyer buttons; the flyer page makes the image, with or without brand", async () => {

@@ -20,6 +20,8 @@ const { logOperation } = require("../../lib/db");
 const Audit = require("../../services/audit");
 const { html, raw } = require("../html");
 const { tabs } = require("../views/tabs");
+const Ui = require("../views/ui");
+const { icon } = require("../icons");
 const { hidesAvatar } = require("../../domain/avatars");
 const Supabase = require("../../lib/supabase");
 
@@ -33,8 +35,8 @@ const can = (viewer, feature) => !viewer?.workspace || Segments.allows(viewer.wo
 function upgradeCard(lang, seats) {
   const next = Plans.PLANS.filter((p) => p.seats > seats && p.priceEgp).sort((a, b) => a.seats - b.seats)[0];
   if (!next) return html`<p class="card notice bad" role="alert">❌ ${errorText("seats", lang)}</p>`;
-  return html`<section class="card notice" data-upgrade-card>
-  <h2>👥 ${L(lang, "ضيف زميل", "Add a teammate")}</h2>
+  return html`<section class="ui-card stack" data-upgrade-card>
+  <div class="ui-card-head"><h2>${icon("team", 20)} ${L(lang, "باقة فيها أماكن للفريق", "A plan with team seats")}</h2></div>
   <p>${L(lang, `عشان تضيف زميل محتاج باقة «${Plans.planName(next, "ar")}»: ${next.priceEgp} جنيه في الشهر لحد ${next.seats} أعضاء.`, `To add a teammate you need the ${Plans.planName(next, "en")} plan: ${next.priceEgp} EGP a month for up to ${next.seats} people.`)}</p>
   <p><a class="btn" href="/app/usage#plan">${L(lang, "رقّي الباقة", "Upgrade your plan")}</a></p>
 </section>`;
@@ -79,9 +81,9 @@ const when = (d) => (d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Af
 
 function linkCard(broker, url, agencyName, lang) {
   const wa = Phone.waMeUrl(broker.phone_number, Team.inviteText(broker, url, agencyName));
-  return html`<section class="card notice ok" data-start-link>
-  <h2>📨 ${L(lang, `لينك تيليجرام لـ ${broker.name}`, `Telegram link for ${broker.name}`)}</h2>
-  <p class="row" dir="ltr"><input readonly value="${url}" id="start-link" aria-label="${L(lang, "لينك البداية", "Start link")}"> <button type="button" class="secondary" data-copy="#start-link">📋 ${L(lang, "نسخ", "Copy")}</button></p>
+  return html`<section class="ui-card stack" data-start-link>
+  <div class="ui-card-head"><h2>${icon("link", 20)} ${L(lang, `لينك تيليجرام لـ ${broker.name}`, `Telegram link for ${broker.name}`)}</h2></div>
+  <div class="row team-form-row">${Ui.field(L(lang, "لينك الدعوة", "Invite link"), html`<input readonly value="${url}" id="start-link" dir="ltr">`)} <button type="button" class="ui-btn quiet" data-copy="#start-link">${L(lang, "نسخ اللينك", "Copy link")}</button></div>
   <p class="muted">${L(lang, "يشتغل مرة واحدة لمدة ٧ أيام. ابعته للبروكر؛ أول ما يدوس عليه حسابه على تيليجرام يتربط.", "Works once, for 7 days. Send it to the broker; tapping it links their Telegram account.")}</p>
   ${wa ? html`<p><a class="btn" href="${wa}" target="_blank" rel="noopener noreferrer">📤 ${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a></p>` : ""}
 </section>`;
@@ -99,23 +101,23 @@ const DAYS = [
 const hourOptions = (from, to, selected) => Array.from({ length: to - from + 1 }, (_, i) => from + i).map((h) => html`<option value="${h}"${h === selected ? html` selected` : ""}>${String(h).padStart(2, "0")}:00</option>`);
 
 function rulesCard(rules, lang, ws = null) {
-  return html`<form method="post" action="/app/team/rules" class="card stack" id="rules" data-lead-rules>
-  <h2>⏱️ ${L(lang, "قاعدة الرد على الليدز", "Lead response rule")}</h2>
+  return html`<form method="post" action="/app/team/rules" class="ui-card stack ui-compact-form" id="rules" data-lead-rules>
+  <div class="ui-card-head"><h2>${icon("calendar", 19)} ${L(lang, "قاعدة الرد على الليدز", "Lead response rule")}</h2></div>
   <p class="muted">${L(lang, "لو البروكر مكلّمش ليد جديد اتسلمله في خلال الدقايق دي (بتتحسب في ساعات الشغل بس)، الليد بيتحول للبروكر اللي بعده والمديرين بيعرفوا.", "If a broker doesn't contact a new lead given to them within these minutes (counted in working hours only), the lead moves to the next broker and the managers are told.")}</p>
-  <label class="row"><input type="checkbox" name="enabled" value="on"${rules.enabled ? html` checked` : ""}> ${L(lang, "شغّال", "On")}</label>
-  <label>${L(lang, "دقايق الانتظار", "Waiting minutes")} <input name="wait_minutes" type="number" min="${Rules.MIN_WAIT}" max="${Rules.MAX_WAIT}" value="${rules.wait_minutes}" required></label>
-  <div class="row">
-    <label>${L(lang, "الشغل من", "Work from")} <select name="start">${hourOptions(0, 23, rules.start)}</select></label>
-    <label>${L(lang, "لحد", "until")} <select name="end">${hourOptions(1, 24, rules.end)}</select></label>
+  <label class="ui-setting-option"><input type="checkbox" name="enabled" value="on"${rules.enabled ? html` checked` : ""}><span>${L(lang, "حوّل الليد لو الرد اتأخر", "Reassign leads when a reply is overdue")}</span></label>
+  <div class="row team-form-row">
+    ${Ui.field(L(lang, "دقايق الانتظار", "Waiting minutes"), html`<input name="wait_minutes" type="number" min="${Rules.MIN_WAIT}" max="${Rules.MAX_WAIT}" value="${rules.wait_minutes}" required>`)}
+    ${Ui.field(L(lang, "الشغل من", "Work from"), html`<select name="start">${hourOptions(0, 23, rules.start)}</select>`)}
+    ${Ui.field(L(lang, "الشغل لحد", "Work until"), html`<select name="end">${hourOptions(1, 24, rules.end)}</select>`)}
+    ${Ui.field(L(lang, "أقصى عدد تحويلات لليد", "Most moves per lead"), html`<input name="max_jumps" type="number" min="1" max="${Rules.MAX_JUMPS}" value="${rules.max_jumps}">`)}
   </div>
   <fieldset><legend>${L(lang, "أيام الشغل", "Working days")}</legend>
     <div class="row">${DAYS.map((d, i) => html`<label><input type="checkbox" name="days" value="${i}"${rules.days.includes(i) ? html` checked` : ""}> ${d[lang === "en" ? 1 : 0]}</label>`)}</div>
   </fieldset>
-  <label>${L(lang, "أقصى عدد تحويلات لليد", "Most moves per lead")} <input name="max_jumps" type="number" min="1" max="${Rules.MAX_JUMPS}" value="${rules.max_jumps}"></label>
   <p class="muted">${L(lang, "الليد اللي بتسجله لنفسك مش بيتحول. البروكر اللي في إجازة مش بياخد ليدز جديدة.", "A lead you add for yourself never moves. A broker who is away gets no new leads.")}</p>
   <button type="submit">${L(lang, "احفظ", "Save")}</button>
 </form>
-${ws && ws.tier === "team" && ws.members > 1 ? html`<form method="post" action="/app/team/collaboration" class="card stack">
+${ws && ws.tier === "team" && ws.members > 1 ? html`<form method="post" action="/app/team/collaboration" class="ui-card stack ui-compact-form">
   <h2>${L(lang, "صلاحيات التعاون", "Collaboration permissions")}</h2>
   <label><input type="checkbox" name="brokersWorkSharedLeads" value="1"${ws.brokersWorkSharedLeads ? html` checked` : ""}> ${L(lang, "البروكرز يقدروا يتابعوا الليدز المشتركين", "Brokers can work shared leads")}</label>
   <label><input type="checkbox" name="brokersEditColleagueUnits" value="1"${ws.brokersEditColleagueUnits ? html` checked` : ""}> ${L(lang, "البروكرز يقدروا يعدّلوا وحدات زملائهم", "Brokers can edit colleagues’ units")}</label>
@@ -125,10 +127,9 @@ ${ws && ws.tier === "team" && ws.members > 1 ? html`<form method="post" action="
 }
 
 function routingCard({ routing, brokers }, lang) {
-  return html`<form method="post" action="/app/team/routing" class="card stack" data-lead-routing>
-  <h2>🔁 ${L(lang, "مين ياخد الليدز الجديدة", "Who gets new leads")}</h2>
-  <label class="row"><input type="checkbox" name="round_robin" value="on"${routing.round_robin ? html` checked` : ""}> ${L(lang, "توزيع بالدور على البروكرز", "Round robin between brokers")}</label>
-  <p class="muted">${L(lang, "لو مقفول، الليدز اللي جايين من الإعلانات والفورمز بيفضلوا مع المديرين يوزعوهم بإيدهم، ومفيش تحويل تلقائي.", "When off, leads from ads and forms stay with the managers to hand out themselves, and nothing moves on its own.")}</p>
+  return html`<form method="post" action="/app/team/routing" class="ui-card stack ui-compact-form" data-lead-routing>
+  <div class="ui-card-head"><h2>${icon("team", 19)} ${L(lang, "مين ياخد الليدز الجديدة", "Who gets new leads")}</h2></div>
+  <label class="ui-setting-option"><input type="checkbox" name="round_robin" value="on"${routing.round_robin ? html` checked` : ""}><span>${L(lang, "توزيع بالدور على البروكرز", "Round robin between brokers")}<small>${L(lang, "لو قفلته، المديرين هيوزّعوا ليدز الإعلانات والفورمز بنفسهم.", "When off, managers assign leads from ads and forms manually.")}</small></span></label>
   <p class="muted">${L(lang, "اللي عنده أقل عدد ليدز مفتوحة بياخد الليد الجاي. لو العدد متساوي، التوزيع بيمشي بالدور حسب ترتيب الأسماء. اللي في إجازة بيتعدّى.", "The eligible broker with the fewest open leads gets the next lead. Drag the names or use the arrows to set the rotation for ties. Anyone away is skipped.")}</p>
   <ol data-sortable>${brokers.map(
     (b) => html`<li draggable="true" data-routing-broker="${b.id}"><input type="hidden" name="order" value="${b.id}">
@@ -210,11 +211,16 @@ function memberCard(b, lang, speed, today, now, viewer = null, teamLeads = []) {
     <div><dt>${L(lang, "آخر نشاط", "Last active")}</dt><dd dir="ltr">${when(b.last_active_at)}</dd></div>
     <div><dt>${L(lang, "سرعة الرد", "Speed to lead")}</dt><dd data-speed>${speedCell(speed.get(b.id), lang)}</dd></div>
   </dl>
-  <div class="ui-entity-acts m-actions">${b.is_active && !b.telegram ? html`<form method="post" action="/app/team/${b.id}/link"><button type="submit" class="secondary">🔗 ${L(lang, "لينك جديد", "New link")}</button></form>` : ""}
-  ${b.is_active ? html`<form method="post" action="/app/team/${b.id}/deactivate" data-confirm="${L(lang, "متأكد؟ عملاؤه هيرجعوا للمدير.", "Sure? Their leads go back to the managers.")}"><button type="submit" class="secondary">⛔ ${L(lang, "إيقاف", "Deactivate")}</button></form>` : html`<form method="post" action="/app/team/${b.id}/reactivate"><button type="submit" class="secondary">↩️ ${L(lang, "رجّعه", "Reactivate")}</button></form><form method="post" action="/app/team/${b.id}/delete" data-confirm="${L(lang, "مسح نهائي ومينفعش يتراجع. متأكد؟", "Delete for good? This cannot be undone.")}"><button type="submit" class="secondary danger">🗑️ ${L(lang, "مسح نهائي", "Delete for good")}</button></form>`}</div>
-  ${isAgencyOwner(viewer) && b.is_active && b.id !== viewer.id && ["broker", "manager", "data_entry"].includes(b.role) ? roleForm(b, lang, viewer) : ""}
-  ${b.is_active && b.id !== viewer?.id && MANAGER_ROLES.includes(String(viewer?.role || "").toLowerCase()) && can(viewer, "teamLead") ? teamLeadForm(b, lang, teamLeads) : ""}
-  ${memberTools(b, lang, today, viewer)}
+  ${b.is_active && !b.telegram || !b.is_active ? html`<div class="ui-entity-acts m-actions">
+  ${b.is_active && !b.telegram ? html`<form method="post" action="/app/team/${b.id}/link"><button type="submit" class="secondary">🔗 ${L(lang, "لينك جديد", "New link")}</button></form>` : ""}
+  ${b.is_active ? "" : html`<form method="post" action="/app/team/${b.id}/reactivate"><button type="submit">↩️ ${L(lang, "رجّعه للفريق", "Reactivate member")}</button></form>`}
+  </div>` : ""}
+  <details class="member-manage"><summary>${L(lang, b.is_active ? "إدارة العضو" : "خيارات العضو", b.is_active ? "Manage member" : "Member options")}</summary>
+    ${isAgencyOwner(viewer) && b.is_active && b.id !== viewer.id && ["broker", "manager", "data_entry"].includes(b.role) ? roleForm(b, lang, viewer) : ""}
+    ${b.is_active && b.id !== viewer?.id && MANAGER_ROLES.includes(String(viewer?.role || "").toLowerCase()) && can(viewer, "teamLead") ? teamLeadForm(b, lang, teamLeads) : ""}
+    ${memberTools(b, lang, today, viewer)}
+    ${b.is_active ? html`<form method="post" action="/app/team/${b.id}/deactivate" data-confirm="${L(lang, "متأكد؟ عملاؤه هيرجعوا للمدير.", "Sure? Their leads go back to the managers.")}"><button type="submit" class="secondary">⛔ ${L(lang, "إيقاف العضو", "Deactivate member")}</button></form>` : html`<form method="post" action="/app/team/${b.id}/delete" data-confirm="${L(lang, "مسح نهائي ومينفعش يتراجع. متأكد؟", "Delete for good? This cannot be undone.")}"><button type="submit" class="secondary danger">🗑️ ${L(lang, "مسح نهائي", "Delete for good")}</button></form>`}
+  </details>
 </li>`;
 }
 
@@ -224,8 +230,8 @@ function policyCard({ policy, viewer, lang, notice = null }) {
   const owner = isAgencyOwner(viewer);
   const chOpts = [["", L(lang, "هو يختار", "They choose")], ["both", L(lang, "تيليجرام وإشعارات الموقع والتطبيق", "Telegram, website and app push")], ["telegram", L(lang, "تيليجرام بس", "Telegram only")], ["web", L(lang, "إشعارات الموقع والتطبيق", "Website and app push")]];
   const freqOpts = [["", L(lang, "هو يختار", "They choose")], ["immediate", L(lang, "فوري", "Immediately")], ["hourly", L(lang, "كل ساعة", "Hourly")], ["daily", L(lang, "يومياً ٩ الصبح", "Daily at 9")]];
-  return html`<form method="post" action="/app/team/policy" class="card stack" data-notify-policy>
-  <h2>🔔 ${L(lang, "الإشعارات للفريق كله", "Notifications for the whole team")}</h2>
+  return html`<form id="notify-policy" method="post" action="/app/team/policy" class="ui-card stack ui-compact-form" data-notify-policy>
+  <div class="ui-card-head"><h2>${icon("bell", 19)} ${L(lang, "الإشعارات للفريق كله", "Notifications for the whole team")}</h2></div>
   ${notice || ""}
   <p class="muted">${L(lang, "اختار لكل إشعار: شغّال ولا مقفول، القناة، والتكرار. لو قفلته «للفريق كله»، الكل بياخده زي ما انت مختار ومش هيقدر يغيّره. لو سايبه «هو يختار»، كل واحد يضبطه لنفسه من الإعدادات.", "For each notification: on or off, the channel, and how often. Force it for everyone and nobody can change it; leave it to the team and each person sets it in Settings. Urgent ones (assigned leads, due follow-ups and showings, hot clients, manager alerts) are always on and immediate.")}</p>
   <div class="scroll"><table class="notify-options"><thead><tr><th>${L(lang, "الإشعار", "Notification")}</th><th>${L(lang, "شغّال", "On")}</th><th>${L(lang, "القناة", "Channel")}</th><th>${L(lang, "التكرار", "How often")}</th><th>${L(lang, "للفريق كله", "Force for everyone")}</th></tr></thead><tbody>
@@ -250,10 +256,10 @@ function styleCard(viewer, lang) {
   const ws = viewer?.workspace;
   if (!ws || ws.mode === "agency" || !isAgencyOwner(viewer)) return "";
   const on = (v) => (ws.teamStyle === v ? html` checked` : "");
-  return html`<form method="post" action="/app/team/style" class="card stack" data-team-style>
-  <h2>⚙️ ${L(lang, "طريقة شغل الفريق", "How the team works")}</h2>
-  <label class="row"><input type="radio" name="style" value="shared"${on("shared")}> ${L(lang, "الكل بروكرز: كله بيشوف كل الوحدات والليدز", "Everyone is a broker: all units and leads are shared")}</label>
-  <label class="row"><input type="radio" name="style" value="structured"${on("structured")}> ${L(lang, "أنا (المالك) والبروكرز: وأنا اللي بحدد مين يشوف إيه", "Me (the owner) and brokers: I choose what each one sees")}</label>
+  return html`<form method="post" action="/app/team/style" class="ui-card stack ui-compact-form" data-team-style>
+  <div class="ui-card-head"><h2>${icon("settings", 19)} ${L(lang, "طريقة شغل الفريق", "How the team works")}</h2></div>
+  <label class="ui-setting-option"><input type="radio" name="style" value="shared"${on("shared")}><span>${L(lang, "فريق مشترك", "Shared team")}<small>${L(lang, "كل البروكرز بيشوفوا كل الوحدات والليدز.", "Brokers can see all units and leads.")}</small></span></label>
+  <label class="ui-setting-option"><input type="radio" name="style" value="structured"${on("structured")}><span>${L(lang, "المالك بيدير الصلاحيات", "Owner-managed access")}<small>${L(lang, "المالك بيحدد كل بروكر يشوف إيه.", "The owner chooses what each broker can see.")}</small></span></label>
   <button type="submit">${L(lang, "احفظ", "Save")}</button>
 </form>`;
 }
@@ -262,35 +268,36 @@ function styleCard(viewer, lang) {
 function teamPage({ team, lang, rules, speed, routing, viewer = null, notice = null, link = null, tab = 0, now = new Date(), policy = {}, invite = null }) {
   const today = cairoDay(now);
   const active = team.filter((b) => b.is_active).length;
-  return html`<h1>${L(lang, "الفريق", "Team")}</h1>
+  return html`<div class="team-page"><header class="team-heading"><div><h1>${L(lang, "الفريق", "Team")}</h1><p class="muted">${L(lang, `${active} عضو شغال${active === 1 ? "" : "ين"} · ظبّط توزيع الليدز وصلاحيات الفريق من هنا.`, `${active} active member${active === 1 ? "" : "s"} · Manage member access and lead routing here.`)}</p></div></header>
 ${notice}
 ${link || ""}
 ${styleCard(viewer, lang)}
 ${tabs("team_tab", [
-  [L(lang, `الفريق (${active})`, `Team (${active})`), html`<details class="card invite"${team.length <= 1 || invite ? html` open` : ""}>
-  <summary>➕ ${L(lang, "إضافة عضو", "Add member")}</summary>
-  <form method="post" action="/app/team/invite" class="stack">
+  [L(lang, `الفريق (${active})`, `Team (${active})`), html`<section class="card invite" id="invite-member">
+  <div class="team-section-head"><div><h2>${L(lang, "أعضاء الفريق", "Team members")}</h2><p class="muted">${L(lang, "حالة الحساب والدور والفريق وآخر نشاط لكل عضو.", "Account status, role, team and recent activity for each member.")}</p></div><details${team.length <= 1 || invite ? html` open` : ""}>
+  <summary class="ui-btn">${icon("user-plus", 17)} ${L(lang, "إضافة عضو", "Add member")}</summary>
+  <form method="post" action="/app/team/invite" class="stack ui-compact-form">
   <label>${L(lang, "الاسم", "Name")} <input name="name" required maxlength="80" value="${invite?.name || ""}"></label>
   <label>${L(lang, "الموبايل", "Mobile")} <input name="phone" required inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx" value="${invite?.phone || ""}"></label>
   <label>${L(lang, "الدور", "Role")} <select name="role"><option value="broker"${invite?.role === "broker" ? raw(" selected") : ""}>${L(lang, "بروكر", "Broker")}</option>${isAgencyOwner(viewer) ? html`<option value="manager">${L(lang, "مدير", "Manager")}</option>` : ""}${can(viewer, "teamLead") ? html`<option value="team_lead">${L(lang, "قائد فريق", "Team lead")}</option>` : ""}${can(viewer, "dataEntry") ? html`<option value="data_entry">${L(lang, "مدخل بيانات", "Data entry")}</option>` : ""}</select></label>
   <label>${L(lang, "لغة البوت", "Bot language")} <select name="lang"><option value="ar">العربية</option><option value="en"${invite?.lang === "en" ? raw(" selected") : ""}>English</option></select></label>
-  <button type="submit">${L(lang, "ضيف واعمل لينك تيليجرام", "Add and make a Telegram link")}</button>
+  <button class="ui-btn" type="submit">${L(lang, "ضيف واعمل لينك تيليجرام", "Add and make a Telegram link")}</button>
   </form>
-</details>
-<ul class="members">${team.filter((b) => b.is_active).map((b) => memberCard(b, lang, speed, today, now, viewer, team.filter((t) => t.role === "team_lead" && t.is_active)))}</ul>
+  </details></div>
+  <ul class="members">${team.filter((b) => b.is_active).map((b) => memberCard(b, lang, speed, today, now, viewer, team.filter((t) => t.role === "team_lead" && t.is_active)))}</ul>
+  ${active === 0 ? html`<p class="card guided-empty">${L(lang, "مفيش أعضاء شغالين دلوقتي. تقدر تدعو عضو جديد أو تراجع الموقوفين.", "No active members yet. Invite someone or review deactivated members.")}</p>` : ""}
 <p class="muted">${L(lang, "الإيقاف بيقفل دخوله فوراً وبيرجّع الليدز بتاعه للمديرين. الموقوفين في تاب «الموقوفين»: تقدر ترجّعهم أو تمسحهم نهائي.", "Deactivating signs them out at once and returns their leads to the managers. Deactivated members are in the Deactivated tab, where you can bring them back or delete them for good.")}</p>
 <p class="muted">${L(lang, "سرعة الرد: متوسط الدقايق من ما الليد يتسلم لحد أول مكالمة، للليدز اللي حد تاني سلّمهم.", "Speed to lead: median minutes from a lead being given to the first contact, for leads someone else gave them.")}</p>`],
   [L(lang, "توزيع الليدز والقواعد", "Lead rules"), html`${can(viewer, "leadRules") ? html`${routingCard(routing, lang)}${rulesCard(rules, lang, viewer?.workspace)}` : ""}${policyCard({ policy, viewer, lang })}`],
-  [L(lang, `الموقوفين (${team.length - active})`, `Deactivated (${team.length - active})`), html`<ul class="members">${team.filter((b) => !b.is_active).map((b) => memberCard(b, lang, speed, today, now, viewer, []))}</ul>${team.length === active ? html`<p class="muted">${L(lang, "مفيش حد موقوف.", "Nobody is deactivated.")}</p>` : ""}`]
-], { open: tab })}`;
+  [L(lang, `الموقوفين (${team.length - active})`, `Deactivated (${team.length - active})`), html`<section class="team-section-head"><div><h2>${L(lang, "الأعضاء الموقوفون", "Deactivated members")}</h2><p class="muted">${L(lang, "تقدر ترجّع الحساب أو تمسحه نهائيًا لو ملوش صفقات أو وحدات.", "Restore an account or permanently remove it if it has no deals or listings.")}</p></div></section><ul class="members">${team.filter((b) => !b.is_active).map((b) => memberCard(b, lang, speed, today, now, viewer, []))}</ul>${team.length === active ? html`<p class="card guided-empty">${L(lang, "مفيش أعضاء موقوفين.", "No deactivated members.")}</p>` : ""}`]
+], { open: tab, cls: "ui-panel-tabs" })}</div>`;
 }
 
 /** The team lead's read-only team page. */
 function teamBoardPage(board, lang) {
-  return html`<h1>${L(lang, "الفريق", "Team")}</h1>
-<ul class="members">${board.map((m) => html`<li class="card"><h3>${m.name}${m.me ? html` <span class="chip">${L(lang, "أنت", "You")}</span>` : ""}${m.away ? html` <span class="chip">${L(lang, "غايب", "Away")}</span>` : ""}</h3>
-<p class="muted">${L(lang, `مفتوح ${m.open} · متأخر ${m.overdue} · النهارده ${m.soon}`, `Open ${m.open} · Overdue ${m.overdue} · Due today ${m.soon}`)}</p></li>`)}</ul>
-<p class="muted">${L(lang, "العدد بيشمل الليدز اللي تقدر تشوفهم بس.", "Counts cover only the leads you may see.")}</p>`;
+  return html`<div class="team-page team-board"><header class="team-heading"><div><h1>${L(lang, "الفريق", "Team")}</h1><p class="muted">${L(lang, "تابع الليدز المفتوحة والمتأخرة والمطلوبة النهارده لكل عضو.", "Review open, overdue and due today leads for each member.")}</p></div></header>
+<ul class="members">${board.map((m) => html`<li class="ui-card team-board-member"><div><h3>${m.name}${m.me ? html` <span class="ui-pill info">${L(lang, "أنت", "You")}</span>` : ""}${m.away ? html` <span class="ui-pill warn">${L(lang, "غايب", "Away")}</span>` : ""}</h3></div><dl class="ui-facts"><div><dt>${L(lang, "مفتوح", "Open")}</dt><dd>${m.open}</dd></div><div><dt>${L(lang, "متأخر", "Overdue")}</dt><dd>${m.overdue}</dd></div><div><dt>${L(lang, "مطلوب النهارده", "Due today")}</dt><dd>${m.soon}</dd></div></dl></li>`)}</ul>
+<p class="muted">${L(lang, "العدد بيشمل الليدز اللي تقدر تشوفهم بس.", "Counts cover only the leads you may see.")}</p></div>`;
 }
 
 function register(web, { pool, page }) {
@@ -336,7 +343,7 @@ function register(web, { pool, page }) {
     if (!isAgencyOwner(req.session.broker)) return next();
     const lang = langOf(req);
     const seats = (await require("../../services/billing").allowance(pool, req.session.broker.agency_id)).seats.limit;
-    return page(req, res, { title: L(lang, "ضيف زميل", "Add a teammate"), nav: "settings", body: upgradeCard(lang, seats) });
+    return page(req, res, { title: L(lang, "ضيف زميل", "Add a teammate"), nav: "settings", body: html`<div class="team-page"><header class="team-heading"><h1>${L(lang, "إضافة عضو", "Add a teammate")}</h1></header>${upgradeCard(lang, seats)}</div>` });
   });
 
   // Owner only: how a team below the agency tier works (services/team.js setTeamStyle).

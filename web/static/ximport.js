@@ -22,7 +22,9 @@
   box.hidden = true;
   box.setAttribute("role", "status");
   var title = document.createElement("strong");
+  title.id = "xi-stage";
   var bar = document.createElement("progress");
+  bar.setAttribute("aria-labelledby", title.id);
   bar.className = "pbar";
   bar.max = 100;
   bar.value = 0;
@@ -38,20 +40,22 @@
   if (status) status.parentNode.insertBefore(box, status);
   // The note after a split file: a card with the two-language text and a link to each part's page.
   var note = document.createElement("div");
-  note.className = "card notice stack";
+  note.className = "card notice xi-parts";
+  note.setAttribute("role", "status");
   note.hidden = true;
   if (status) status.parentNode.insertBefore(note, status);
   function showNote(urls, n) {
     note.textContent = "";
     NOTE.split("\n").forEach(function (line) {
       var p = document.createElement("p");
+      p.dir = "auto";
       p.textContent = line.replace(/\{n\}/g, nf.format(n));
       note.appendChild(p);
     });
     urls.forEach(function (u, i) {
       var a = document.createElement("a");
       a.href = u;
-      a.className = "chip";
+      a.className = "ui-btn quiet";
       a.textContent = TEXT.part + " " + (i + 1) + " " + TEXT.of + " " + n;
       note.appendChild(a);
     });
@@ -113,6 +117,10 @@
     };
   }
 
+  form.querySelector("input[type=file]").addEventListener("change", function () {
+    note.hidden = true;
+    if (status) status.hidden = true;
+  });
   form.addEventListener("submit", async function (ev) {
     var input = form.querySelector("input[type=file]");
     var file = input && input.files && input.files[0];
@@ -124,6 +132,7 @@
     if (!file || !/\.xlsx$/i.test(file.name)) return; // the server path (a .csv, or anything else the server checks)
     ev.preventDefault();
     if (button) button.disabled = true;
+    note.hidden = true;
     if (status) status.hidden = true;
     var urls = [];
     var parts = null;

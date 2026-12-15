@@ -24,6 +24,7 @@ const Session = require("../session");
 const { uploads } = require("../uploads");
 const { html, raw, phoneLtr, phoneOrText } = require("../html");
 const { tabs } = require("../views/tabs");
+const { icon } = require("../icons");
 const { importEditor, cellsFromForm } = require("../views/importEditor");
 const { stripMarkdown } = require("../views/units");
 
@@ -40,7 +41,7 @@ for (const re of [/^\/import\/excel$/, /^\/import\/group$/]) Session.allowMultip
 const ImportTemplate = require("../../lib/importTemplate");
 const TEMPLATE_HEADERS = ["Code / الكود", "Compound / الكمبوند", "Property Type / النوع", "Purpose / بيع او ايجار", "Price / السعر", "Area (sqm) / المساحة", "Bedrooms / الغرف", "Bathrooms / الحمامات", "Floor / الدور", "Finishing / التشطيب", "Delivery / التسليم", "Paid / المدفوع", "Remaining / المتبقي", "Installment / القسط", "Frequency / دورية القسط", "Features / المميزات", "District / المنطقة", "Status / الحالة", "Owner / المالك", "Owner phone / تليفون المالك", "Notes / ملاحظات"];
 
-/** True when a buffer starts like a zip file (a chat export with photos goes to the Match photos tab). */
+/** A ZIP export with photos goes through the WhatsApp file picker. */
 const isZip = (b) => Buffer.isBuffer(b) && b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b;
 
 /** An old binary Excel file (.xls) starts with this signature; nothing here reads it. */
@@ -72,12 +73,12 @@ async function chatText(file) {
 }
 
 const KIND_LABEL = {
-  review: ["⚠️ راجع: نفس الكود أو وحدة شبيهة", "⚠️ Check: same code or a similar unit"],
-  new: ["🆕 جديدة · جاهزة للحفظ", "🆕 New · ready to save"],
-  changed: ["✏️ متغيرة · جاهزة للحفظ", "✏️ Changed · ready to save"],
-  unchanged: ["✔️ زي اللي في التطبيق", "✔️ Same as the app"],
-  invalid: ["⛔ محتاجة تصليح", "⛔ Needs a fix"],
-  forbidden: ["🔒 مش من حقك تعدلها", "🔒 Not yours to change"]
+  review: ["راجع: نفس الكود أو وحدة شبيهة", "Check: same code or a similar unit"],
+  new: ["جديدة · جاهزة للحفظ", "New · ready to save"],
+  changed: ["متغيرة · جاهزة للحفظ", "Changed · ready to save"],
+  unchanged: ["زي اللي في التطبيق", "Same as the app"],
+  invalid: ["محتاجة تصليح", "Needs a fix"],
+  forbidden: ["مش من حقك تعدلها", "Not yours to change"]
 };
 
 const APPLY_GRACE_MS = 2500; // how long Apply waits for a small import before showing the progress page
@@ -166,7 +167,7 @@ const tabsNotRead = (payload) => (Array.isArray(payload.skipped_tabs) ? payload.
 function editDialogForm(imp, i, cells, lang, extra, { chat = false, missing = [], original = "" } = {}) {
   return html`<form method="post" action="/app/import/${imp.id}/edit/${i.row}" id="edit-${i.row}" class="stack" data-unit-edit-form>
   <input type="hidden" name="_csrf" value="${extra.csrf || ""}">
-  <h2>✏️ ${L(lang, "تعديل الوحدة قبل الحفظ", "Edit the unit before saving")} · ${L(lang, "بوست", "Post")} ${i.row}</h2>
+  <h2>${icon("edit", 18)} ${L(lang, "تعديل الوحدة قبل الحفظ", "Edit the unit before saving")} <span class="muted">${chat ? L(lang, "بوست", "Post") : L(lang, "صف", "Row")} ${chat ? i.row : i.sheet_row || i.row}</span></h2>
   ${i.kind === "invalid" && i.reasons?.length ? html`<div class="uc-alert" role="alert">⛔ ${i.reasons.join(" · ")}</div>` : ""}
   ${chat ? original : ""}
   ${importEditor({ cells, areas: extra.areas || [], place: (extra.places || new Map()).get(i.row) || null, lang, missing })}
@@ -187,7 +188,7 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
     const n = paged ? shown.length : rows.length;
     // What will change: closed (open on its own tab) so the changed rows are not a wall; the diff download sits inside.
     if (k === "changed" && !chat) {
-      return html`<details class="card" data-kind="changed"${paged ? raw(" open") : ""}><summary>✏️ ${L(lang, `اللي هيتغير (${n})`, `What will change (${n})`)}</summary>${extra.dataEntry ? "" : html`<p class="row" data-diff-download><a class="secondary button" href="/app/import/${imp.id}/diff.xlsx" download>⬇️ ${L(lang, "نزّل التغييرات إكسيل", "Download the changes as Excel")}</a></p>`}${body(rows)}</details>`;
+      return html`<details class="card" data-kind="changed"${paged ? raw(" open") : ""}><summary>${icon("edit", 16)} ${L(lang, `اللي هيتغير (${n})`, `What will change (${n})`)}</summary>${extra.dataEntry ? "" : html`<p class="row" data-diff-download><a class="secondary button" href="/app/import/${imp.id}/diff.xlsx" download>${icon("import", 16)} ${L(lang, "نزّل التغييرات إكسيل", "Download the changes as Excel")}</a></p>`}${body(rows)}</details>`;
     }
     return html`<section class="card" data-kind="${k}"><h2>${L(lang, KIND_LABEL[k][0], KIND_LABEL[k][1])} (${n})</h2>${body(rows)}</section>`;
   };
@@ -215,7 +216,7 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
   const editor = (i) => {
     if (!canEdit || doneRows.has(i.row)) return "";
     // A row with a problem gets a plain (not grey) button that says Fix: it is the one thing to press.
-    const open = i.kind === "invalid" ? html`<button type="button" class="small" data-edit-open="${i.row}" data-fix>🛠 ${L(lang, "صلّح الصف ده", "Fix this row")}</button>` : html`<button type="button" class="secondary" data-edit-open="${i.row}">✏️ ${L(lang, "تعديل", "Edit")}</button>`;
+    const open = i.kind === "invalid" ? html`<button type="button" class="small" data-edit-open="${i.row}" data-fix>${icon("edit", 16)} ${L(lang, "صلّح الصف ده", "Fix this row")}</button>` : html`<button type="button" class="secondary" data-edit-open="${i.row}">${icon("edit", 16)} ${L(lang, "تعديل", "Edit")}</button>`;
     if (structured) return open;
     const fields = [...new Set([...(i.needs || []), ...columns])];
     // What the row is missing comes first and the form opens on it; the other columns follow.
@@ -394,14 +395,14 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
 
   // Kinds as tabs across the top of a long list: one kind at a time, always in view while scrolling.
   const kindNav = paged
-    ? html`<nav class="kind-tabs" aria-label="${L(lang, "الأنواع", "Kinds")}" data-kind-nav>${kinds.map((k) => html`<a class="kind-tab${k === kind ? " on" : ""}" href="${href({ kind: k, tab })}" data-kind-link="${k}"${k === kind ? raw(' aria-current="page"') : ""}>${L(lang, KIND_LABEL[k][0], KIND_LABEL[k][1])}<span class="kind-count">${paged && k === kind && tab ? shown.length : counts[k]}</span></a>`)}</nav>`
+    ? html`<nav class="kind-tabs" aria-label="${L(lang, "الأنواع", "Kinds")}" data-kind-nav data-counts>${kinds.map((k) => html`<a class="kind-tab${k === kind ? " on" : ""}" href="${href({ kind: k, tab })}" data-kind-link="${k}"${k === kind ? raw(' aria-current="page"') : ""}>${L(lang, KIND_LABEL[k][0], KIND_LABEL[k][1])}<span class="kind-count">${paged && k === kind && tab ? shown.length : counts[k]}</span></a>`)}</nav>`
     : "";
   const tabsNav =
     !chat && Array.isArray(tabInfos) && tabInfos.length > 1
       ? (() => {
           const per = new Map();
           for (const i of items) if (i.tab) per.set(i.tab, { n: (per.get(i.tab)?.n || 0) + 1, bad: (per.get(i.tab)?.bad || 0) + (i.kind === "invalid" ? 1 : 0) });
-          return html`<details class="card" data-tabs${tab ? raw(" open") : ""}><summary>📑 ${L(lang, `${tabInfos.filter((t) => t.rows).length} تاب في الملف`, `${tabInfos.filter((t) => t.rows).length} tabs in the file`)}${tab ? html` · <strong>${tab}</strong>` : ""}</summary>
+          return html`<details class="card" data-tabs${tab ? raw(" open") : ""}><summary>${icon("folder", 16)} ${L(lang, `${tabInfos.filter((t) => t.rows).length} تاب في الملف`, `${tabInfos.filter((t) => t.rows).length} tabs in the file`)}${tab ? html` · <strong>${tab}</strong>` : ""}</summary>
   <p class="row"><a class="chip${tab ? "" : " on"}" href="${href({ tab: null })}">${L(lang, "الكل", "All")}</a>${[...per.entries()].map(([name, c]) => html`<a class="chip${tab === name ? " on" : ""}" href="${href({ tab: name })}" data-tab-link>${name} ${c.n}${c.bad ? html` <span class="warn">⛔${c.bad}</span>` : ""}</a>`)}</p></details>`;
         })()
       : "";
@@ -442,7 +443,7 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
   const noPhoneCard =
     !chat && !applied && imp.payload.info?.no_phone_column
       ? html`<section class="card stack" data-no-phone>
-  <h2>📞 ${L(lang, "الشيت مفيهوش عمود تليفون المالك", "The sheet has no owner phone column")}</h2>
+  <h2>${icon("phone", 18)} ${L(lang, "الشيت مفيهوش عمود تليفون المالك", "The sheet has no owner phone column")}</h2>
   <p>${L(lang, "من غير تليفون المالك الوحدة مبتتسجلش. اكتب رقم واحد لكل الصفوف، أو صلّح كل صف لوحده.", "A unit cannot be saved without the owner's phone. Type one phone for all rows, or fix each row on its own.")}</p>
   ${extra.dataEntry ? "" : html`<form method="post" action="/app/import/${imp.id}/batch" class="stack" data-batch-form="owner_phone"><input type="hidden" name="action" value="owner_phone"><input type="hidden" name="_csrf" value="${extra.csrf || ""}">
   <label>${L(lang, "رقم تليفون المالك", "Owner phone")}<input name="value" type="tel" inputmode="tel" dir="ltr" autocomplete="off" maxlength="40" required placeholder="01012345678">${phoneHelp(lang)}</label>
@@ -455,9 +456,13 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
     : "";
   const readCard = chat ? "" : readingCard(imp, lang, extra);
   // The batch card, "how we read your file" and the chat's reset bar: one closed box so the page opens on the units.
-  const tools = batch || readCard || forgetBar ? html`<details class="card stack" data-tools><summary>🧰 ${L(lang, "أدوات", "Tools")}</summary>${batch}${readCard}${forgetBar}</details>` : "";
-  return html`<h1>📥 ${L(lang, "مراجعة التحميل", "Review the import")} <span class="muted">${imp.filename || ""}</span></h1>
-${html`<p class="muted" data-counts>${Object.entries(counts).map(([k, n]) => `${L(lang, KIND_LABEL[k][0], KIND_LABEL[k][1])}: ${n}`).join(" · ")}</p>`}
+  const tools = batch || readCard || forgetBar ? html`<details class="card stack" data-tools><summary>${icon("tools", 17)} ${chat ? L(lang, "أدوات", "Tools") : L(lang, "أدوات الشيت", "Sheet tools")}</summary>${batch}${readCard}${forgetBar}</details>` : "";
+  return html`<div class="import-review ${chat ? "chat-review" : "sheet-review"}">
+<header class="workspace-list-header">
+  <h1>${applied && imp.result ? L(lang, "نتيجة التحميل", "Import results") : L(lang, "مراجعة التحميل", "Review the import")}</h1>
+  ${imp.filename ? html`<bdi class="muted">${imp.filename}</bdi>` : ""}
+</header>
+${!paged && items.length ? html`<ul data-counts>${KIND_ORDER.filter((k) => counts[k]).map((k) => html`<li data-summary-kind="${k}"><strong>${counts[k]}</strong> ${L(lang, ...KIND_LABEL[k])}</li>`)}</ul>` : ""}
 ${imp.result ? resultCard(imp.result, lang, imp.canUndo ? imp.id : null, applied ? 0 : ready) : ""}
 ${noPhoneCard}${skippedLine}
 ${query.batch_error === "bad_phone" ? html`<p class="card notice bad" role="alert" data-batch-error="bad_phone">⚠️ ${L(lang, "الرقم مش صحيح. اكتب رقم زي 01012345678، أو رقم أجنبي بـ + وكود الدولة.", "That number is not valid. Type a number like 01012345678, or a foreign one with + and the country code.")}</p>` : ""}
@@ -488,26 +493,29 @@ ${section("invalid", (rows) => chat ? chatList(rows) : html`<ul>${rows.map((i) =
 ${section("forbidden", (rows) => html`<ul>${rows.map((i) => html`<li data-row="${i.row}">${i.code} ${discardBtn(i)}</li>`)}</ul>`)}
 ${section("unchanged", (rows) => html`<ul class="muted">${rows.map((i) => html`<li data-row="${i.row}">${where(i)} (${i.code}): ${L(lang, "نفس اللي في التطبيق، مفيش حاجة هتتغير (مش هتتحفظ ولا هتتلمس)", "Same as in the app, nothing to change (not saved or touched)")}${notesOf(i)} ${discardBtn(i)}</li>`)}</ul>`)}
 ${pager}
-${!extra.dataEntry && (counts.invalid || 0) + (counts.forbidden || 0) ? html`<p class="row" data-failed-download><a class="secondary button" href="/app/import/${imp.id}/failed.xlsx" download>⬇️ ${L(lang, `نزّل الصفوف اللي مش هتتسجل (${(counts.invalid || 0) + (counts.forbidden || 0)}) إكسيل بعمود السبب`, `Download the rows that will not import (${(counts.invalid || 0) + (counts.forbidden || 0)}) as Excel, with a Reason column`)}</a></p>` : ""}
-  ${!extra.dataEntry && !chat ? html`<p class="row" data-fixed-download><a class="secondary button" href="/app/import/${imp.id}/fixed.xlsx" download>⬇️ ${L(lang, "نزّل الشيت بعد التعديلات (عشان ترفعه تاني من غير ما تتعدل كل مرة)", "Download the fixed sheet (upload it again later without fixing everything)")}</a></p>` : ""}
+${!extra.dataEntry && (counts.invalid || 0) + (counts.forbidden || 0) ? html`<p class="row" data-failed-download><a class="secondary button" href="/app/import/${imp.id}/failed.xlsx" download>${icon("import", 16)} ${L(lang, `نزّل الصفوف اللي مش هتتسجل (${(counts.invalid || 0) + (counts.forbidden || 0)}) إكسيل بعمود السبب`, `Download the rows that will not import (${(counts.invalid || 0) + (counts.forbidden || 0)}) as Excel, with a Reason column`)}</a></p>` : ""}
+  ${!extra.dataEntry && !chat ? html`<p class="row" data-fixed-download><a class="secondary button" href="/app/import/${imp.id}/fixed.xlsx" download>${icon("import", 16)} ${L(lang, "نزّل الشيت بعد التعديلات (عشان ترفعه تاني من غير ما تتعدل كل مرة)", "Download the fixed sheet (upload it again later without fixing everything)")}</a></p>` : ""}
   ${chat && !applied ? html`<p class="card notice" role="status" data-save-summary data-total="${items.length + gone.size}" data-errors="${errorsN}" data-unchanged="${counts.unchanged || 0}" data-discarded="${gone.size}">${summaryLine(lang, readyNew + readyChanged, readyNew, readyChanged, items.length + gone.size - readyNew - readyChanged, errorsN, counts.unchanged || 0, gone.size)}</p>` : ""}
-  ${applied ? "" : html`<div class="row">${!chat && ready ? html`<button type="submit" name="all" value="1" data-apply-all data-confirm="${confirmText}">✅ ${L(lang, `احفظ كل الجاهز (${ready})`, `Save all ready (${ready})`)}</button>` : ""}<button type="submit" data-save-button${!chat && ready ? raw(' class="secondary"') : ""}${!chat ? html` data-confirm="${L(lang, "نحفظ الصفوف اللي علّمتها؟ تقدر تتراجع بعد كده.", "Save the ticked rows? You can undo it.")}"` : ""}${chat && !(readyNew + readyChanged) ? raw(" disabled") : ""}>${!chat && ready ? "" : "✅ "}${L(lang, paged ? "احفظ الصفوف اللي علّمتها في الصفحة دي" : "احفظ الصفوف اللي علّمتها", paged ? "Save the ticked rows on this page" : "Save the ticked rows")}${chat ? html` (<span data-save-count>${readyNew + readyChanged}</span>)` : ""}</button></div>`}
+  ${!applied && !chat && ((ready && (paged || tab)) || (!ready && counts.review)) ? html`<p class="muted" data-save-hint>${ready
+    ? L(lang, "حفظ كل الجاهز بيشمل كل الصفحات. لو عايز تحفظ اختياراتك بس، استخدم زر حفظ الصفوف اللي علّمتها.", "Save all ready includes rows on other pages and tabs. To save only your selection, use Save the ticked rows.")
+    : L(lang, "راجع الوحدات المتشابهة واختار الصفوف اللي عايز تحفظها.", "Review matching units and select the rows you want to save.")}</p>` : ""}
+  ${applied ? "" : html`<div class="row" data-save-actions>${!chat && ready ? html`<button type="submit" name="all" value="1" data-apply-all data-confirm="${confirmText}">${icon("check", 17)} ${L(lang, `احفظ كل الجاهز (${ready})`, `Save all ready (${ready})`)}</button>` : ""}<button type="submit" data-save-button${!chat && ready ? raw(' class="secondary"') : ""}${!chat ? html` data-confirm="${L(lang, "نحفظ الصفوف اللي علّمتها؟ تقدر تتراجع بعد كده.", "Save the ticked rows? You can undo it.")}"` : ""}${chat && !(readyNew + readyChanged) ? raw(" disabled") : ""}>${!chat && ready ? "" : icon("check", 17)}${L(lang, paged ? "احفظ الصفوف اللي علّمتها في الصفحة دي" : "احفظ الصفوف اللي علّمتها", paged ? "Save the ticked rows on this page" : "Save the ticked rows")}${chat ? html` (<span data-save-count>${readyNew + readyChanged}</span>)` : ""}</button></div>`}
 </form>
-${editForms}${chatDialogs}`;
+${editForms}${chatDialogs}</div>`;
 }
 
 /** The "Applied" card. `left`: units of the plan still to apply (the plan stays open after a partial Apply). */
 function resultCard(r, lang, undoId = null, left = 0) {
-  const line = (label, list, fmt = String) => (list && list.length ? html`<li>${label}: ${list.length} <span class="muted">${list.map(fmt).join("، ")}</span></li>` : "");
+  const line = (label, list, fmt = String) => (list && list.length ? html`<li><details${list.length <= 5 || list === r.failed ? raw(" open") : ""}><summary>${label}: ${list.length}</summary><bdi class="muted">${list.map(fmt).join(L(lang, "، ", ", "))}</bdi></details></li>` : "");
   // A failed unit says why ("NH-1: owner phone is missing"); results saved before that held the code alone.
   const failed = (f) => Imports.failedLine(f, lang);
   return html`<div class="card notice" data-result id="import-result" tabindex="-1">
-  <h2>✅ ${L(lang, "اتطبق", "Applied")}</h2>
+  <h2>${L(lang, "ملخص الحفظ", "Save summary")}</h2>
   ${r.undone ? "" : (r.created || []).length + (r.updated || []).length
-    ? html`<p class="notice ok" role="status" data-apply-summary>✅ ${L(lang, `اتطبق ${(r.created || []).length + (r.updated || []).length} وحدة.`, `${(r.created || []).length + (r.updated || []).length} units applied.`)}</p>`
-    : html`<p class="notice bad" role="alert" data-apply-summary>⚠️ ${L(lang, "مفيش وحدة اتطبقت. شوف السبب تحت.", "No unit was applied. See the reason below.")}</p>`}
-  ${r.undone ?html`<p data-undone>↩️ ${L(lang, "اتراجع عنه. الوحدات المتضافة اتمسحت، والمتعدلة رجعت لقيمها.", "Undone. Units it added are deleted; changed units are back to their earlier values.")}</p>` : ""}
-  ${undoId && !r.undone ? html`<p><a class="secondary button" href="/app/import/${undoId}/undo" data-undo-link>↩️ ${L(lang, "تراجع عن التحميل ده", "Undo this import")}</a></p>` : ""}
+    ? html`<p class="notice ok" role="status" data-apply-summary>${icon("check", 18)} ${L(lang, `اتطبق ${(r.created || []).length + (r.updated || []).length} وحدة.`, `${(r.created || []).length + (r.updated || []).length} units applied.`)}</p>`
+    : html`<p class="notice bad" role="alert" data-apply-summary>${L(lang, "مفيش وحدة اتطبقت. شوف السبب تحت.", "No unit was applied. See the reason below.")}</p>`}
+  ${r.undone ?html`<p data-undone>${icon("undo", 16)} ${L(lang, "اتراجع عنه. الوحدات المتضافة اتمسحت، والمتعدلة رجعت لقيمها.", "Undone. Units it added are deleted; changed units are back to their earlier values.")}</p>` : ""}
+  ${undoId && !r.undone ? html`<p><a class="secondary button" href="/app/import/${undoId}/undo" data-undo-link>${icon("undo", 16)} ${L(lang, "تراجع عن التحميل ده", "Undo this import")}</a></p>` : ""}
   <ul>
     ${line(L(lang, "اتضافت", "Created"), r.created)}
     ${line(L(lang, "اتعدلت", "Updated"), r.updated)}
@@ -528,12 +536,12 @@ function applyingCard(imp, lang) {
   const p = imp.result?.progress || {};
   const total = Number(p.total) || 0;
   const done = Number(p.done) || 0;
-  return html`<h1>📥 ${L(lang, "بنسجّل الوحدات…", "Saving your units…")} <span class="muted">${imp.filename || ""}</span></h1>
+  return html`<div class="import-review"><header class="workspace-list-header"><h1>${L(lang, "بنسجّل الوحدات…", "Saving your units…")}</h1><bdi class="muted">${imp.filename || ""}</bdi></header>
 <div class="card stack" data-apply-poll="/app/import/${imp.id}/apply-status" role="status">
   <progress class="pbar" max="${total || 1}" value="${done}"></progress>
   <p><span data-apply-count>${total ? `${done} / ${total}` : ""}</span></p>
   <p class="muted">${L(lang, "سيب الصفحة مفتوحة لحد ما نخلّص. لو قفلتها، ارجع لها وهتكمل لوحدها.", "Keep this page open until we finish. If you close it, come back and it carries on by itself.")}</p>
-</div>`;
+</div></div>`;
 }
 
 /** "How we read your file": per tab, which column became which field, what was left out, and (for a fresh plan) a dropdown per column. */
@@ -544,7 +552,7 @@ function readingCard(imp, lang, extra) {
   const colName = (c) => c.h || `${L(lang, "عمود", "Column")} ${c.c}`;
   const canChange = imp.status === "ready" && Array.isArray(imp.payload.grid?.tabs) && Imports.appliedRows(imp).size === 0 && !extra.dataEntry;
   const keys = [...new Set(SheetImport.COLUMNS.map(([k]) => k))];
-  return html`<details class="card stack" data-read-card><summary>🔎 ${L(lang, "إزاي قرينا الملف", "How we read your file")}</summary>
+  return html`<details class="card stack" data-read-card><summary>${icon("search-check", 16)} ${L(lang, "إزاي قرينا الملف", "How we read your file")}</summary>
   ${infos.map((t) => html`<div class="stack" data-read-tab="${t.name}">
     <h3>${t.name || "—"} <span class="muted">${t.rows || 0} ${L(lang, "صف", "rows")}</span></h3>
     <p class="row">${(t.cols || []).filter((c) => c.k).map((c) => html`<span class="chip good" data-col-map="${c.k}">${colName(c)} → ${fieldName(c.k)}</span>`)}</p>
@@ -583,7 +591,9 @@ function groupPage(imp, lang, cut = 0) {
   const done = results.filter(Boolean).length;
   if (imp.status === "processing") {
     return html`<div id="group-status" hx-get="/app/import/${imp.id}" hx-trigger="every 2s" hx-select="#group-status" hx-swap="outerHTML" class="card">
-  <h1>⏳ ${L(lang, "جاري قراءة البوستات", "Reading the posts")}</h1><p>${done} / ${posts.length}</p></div>`;
+  <h1>${icon("chat", 21)} ${L(lang, "جاري قراءة البوستات", "Reading the posts")}</h1>
+  <progress max="${Math.max(1, posts.length)}" value="${done}" aria-label="${L(lang, "قراءة البوستات", "Reading posts")}"></progress>
+  <p role="status">${done} / ${posts.length}</p></div>`;
   }
   if (imp.status === "failed") {
     const why = {
@@ -596,7 +606,7 @@ function groupPage(imp, lang, cut = 0) {
   const said = results.filter((r) => r && !r.error && r.fields?.listing_type).map((r) => r.fields.listing_type);
   const suggest = said.length && said.every((v) => v === said[0]) ? said[0] : null;
   const undecided = !applied && results.some((r) => r && !r.error && !r.fields?.listing_type);
-  return html`<div id="group-status"><h1>📥 ${L(lang, "تحميل من الجروب", "Group import")}</h1>
+  return html`<div id="group-status"><h1>${icon("chat", 21)} ${L(lang, "تحميل من الجروب", "Group import")}</h1>
 ${cut > 0 ? html`<p class="card notice" role="status" data-cut-notice>ℹ️ ${L(lang, `${cut} بوست مش متحمّلين لأن الحد ${Chat.MAX_POSTS} بوست.`, `${cut} posts were left out (limit ${Chat.MAX_POSTS}).`)}</p>` : ""}
 ${imp.result ? resultCard(imp.result, lang, imp.canUndo ? imp.id : null) : ""}
 ${undecided ? html`<section class="card stack" data-group-listing-type><p>${L(lang, "في بوستات مش مكتوب فيها بيع ولا إيجار. اختار للكل:", "Some posts do not say sale or rent. Choose for all of them:")}</p>
@@ -647,22 +657,26 @@ function register(web, { pool, page, assets }) {
   const importPage = (req, res, body, status = 200) => page(req, res, { title: L(langOf(req), "تحميل", "Import"), nav: "import", body }, status);
 
   /**
-   * The import hub: one tile per way in (Excel, pasted group posts, a chat export with photos, leads). An error shows
-   * above its own form, with that tile open (tab: 0 Excel, 1 group posts, 2 chat with photos).
+   * Reopen the relevant tab on error (0 Excel, 1 WhatsApp) with the message above its form.
    */
   const importHub = (req, { notice = null, tab = 0 } = {}) => {
     const lang = langOf(req);
     const dataEntry = isDataEntry(req.session.broker);
     const err = (n) => (notice && tab === n ? notice : "");
-    // The chat-export reader. "posts": the units are read from the posts (the WhatsApp import); "codes": photos go to units
-    // already in the app by the code in the description. The date comes first; the order/gap settings sit under Advanced.
-    const cpBox = (mode) => html`<div class="card stack" data-cp data-lang="${lang}" data-csrf="${req.session.csrf}" data-units-url="/app/import/match/units" data-codes-url="${mode === "posts" ? "/app/import/match/codes" : ""}" data-start-url="/app/import/match/start" data-plan-url="/app/import/match/plan" data-decisions-url="/app/import/decisions" data-summary-url="/app/import/match/summary" data-editor-url="/app/import/match/editor" data-plan-photo-url="/app/import/match/p/{id}/photo/{row}" data-unit-url="/app/import/match/unit/{code}/photo" data-post-url="/app/import/match/{id}/photo/{n}" data-unit-photos-url="/app/import/match/unit/{code}/photos" data-unit-remove-url="/app/import/match/unit/{code}/photos/remove" data-log-url="/app/import/match/log" data-heic-url="${assets.url("heic2any.js")}">
-  <h2>${mode === "posts" ? html`💬 ${L(lang, "تحميل وحدات من شات واتساب بالصور", "Import units from a WhatsApp chat, with photos")}` : html`📷 ${L(lang, "تطابق الصور مع وحدات موجودة", "Match photos to units already in the app")}`}</h2>
-  <p class="muted">${L(lang, "من واتساب: الجروب ← المزيد ← تصدير الشات ← «إرفاق الوسائط». الملف بيتفتح في المتصفح عندك بس: مش بيتحمل، فمفيش حد أقصى لحجمه. بنوزع كل صورة على بوستها، وإنت بتراجع وتعدّل وترتب الصور قبل أي حفظ. الفيديوهات مش بتتحمل. مفيش حاجة بتتحفظ إلا الصور اللي تختارها.", "In WhatsApp: the group → More → Export chat → “Attach media”. The file is opened in your browser only: it is not uploaded, so its size has no limit. Each photo is placed on its post, and you review, edit and order the photos before anything is saved. Videos are not uploaded. Only the photos you choose are saved.")}</p>
-  ${rangeControls(lang, { data: true, last: mode === "posts" })}
-  <input type="file" accept=".zip,.txt,application/zip,text/plain" data-cp-file>
-  <input type="hidden" data-cp-mode value="${mode}">
-  <details class="stack" data-cp-advanced><summary>${L(lang, "إعدادات متقدمة", "Advanced")}</summary>
+    const chatUpload = html`<div class="card stack" data-cp data-lang="${lang}" data-csrf="${req.session.csrf}"
+      data-codes-url="/app/import/match/codes" data-plan-url="/app/import/match/plan" data-decisions-url="/app/import/decisions"
+      data-summary-url="/app/import/match/summary" data-editor-url="/app/import/match/editor"
+      data-plan-photo-url="/app/import/match/p/{id}/photo/{row}" data-log-url="/app/import/match/log" data-heic-url="${assets.url("heic2any.js")}">
+  <h2>${L(lang, "وحدات من شات واتساب", "Import listings from WhatsApp")}</h2>
+  <p class="muted">${L(lang, "صدّر الشات من واتساب. اختار «إرفاق الوسائط» لملف ZIP بالصور، أو «بدون وسائط» لملف TXT.", "Export the chat from WhatsApp. Choose Attach media for a ZIP with photos, or Without media for a TXT file.")}</p>
+  <div class="import-inputs">
+    ${rangeControls(lang, { data: true })}
+    <label><span>${L(lang, "ملف الشات", "Chat export")} <bdi>ZIP / TXT</bdi></span>
+      <input type="file" accept=".zip,.txt,application/zip,text/plain" data-cp-file>
+    </label>
+  </div>
+  <p class="muted">${L(lang, "الملف بيتفتح في متصفحك. راجع الصور ورتّبها قبل الحفظ. بنحفظ الصور اللي تختارها بس، من غير فيديوهات.", "Your browser opens the file locally. Review and reorder photos before saving. Only selected photos are saved. Videos are skipped.")}</p>
+  <details class="stack" data-cp-advanced><summary>${icon("settings", 16)} ${L(lang, "إعدادات متقدمة", "Advanced")}</summary>
     <label>${L(lang, "أقصى فاصل بين الصور والوصف", "Longest gap between photos and description")}<select data-cp-window>
       <option value="5">5 ${L(lang, "دقايق", "minutes")}</option><option value="10" selected>10 ${L(lang, "دقايق", "minutes")}</option><option value="30">30 ${L(lang, "دقيقة", "minutes")}</option>
     </select></label>
@@ -673,23 +687,29 @@ function register(web, { pool, page, assets }) {
     </select></label>
     <label class="row"><input type="checkbox" data-cp-same checked> ${L(lang, "نفس الشخص اللي بعت الوصف بس", "Only photos from the same person as the description")}</label>
   </details>
-  <button type="button" data-cp-read>${L(lang, "اقرأ الملف", "Read the file")}</button>
+  <button type="button" data-cp-read>${icon("search", 16)} ${L(lang, "اقرأ الملف", "Read the file")}</button>
   <div data-cp-out></div>
 </div>`;
     const cpScripts = html`<script src="${assets.url("zipread.js")}"></script><script src="${assets.url("chatparse.js")}"></script><script src="${assets.url("chatmatch.js")}"></script><script src="${assets.url("chatfingerprint.js")}"></script><script src="${assets.url("unitBox.js")}"></script><script src="${assets.url("chatphotos.js")}"></script>`;
-    return html`<h1>${L(lang, "تحميل", "Import")}</h1>
+    return html`<div class="unit-import">
+<header class="workspace-list-header"><h1>${L(lang, "تحميل وحدات", "Import units")}</h1></header>
 ${tabs("import_tab", [...(dataEntry ? [] : [
-  [html`<span class="ti">📊</span>${L(lang, "شيت إكسيل", "Excel sheet")}`, html`${err(0)}<form method="post" action="/app/import/excel" enctype="multipart/form-data" class="card stack" data-xi data-progress data-grid-url="/app/import/excel/grid">
+  [html`${icon("spreadsheet", 18)}${L(lang, "شيت إكسيل", "Excel sheet")}`, html`${err(0)}<form method="post" action="/app/import/excel" enctype="multipart/form-data" class="card stack" data-xi data-progress data-grid-url="/app/import/excel/grid">
   <input type="hidden" name="_csrf" value="${req.session.csrf}">
-  <h2>📊 ${L(lang, "شيت إكسيل (مقارنة بالمخزون)", "Excel sheet (compared with your inventory)")}</h2>
-  <p class="muted">${L(lang, "هنوريك الجديد والمتغير قبل أي حفظ. ينفع شيت التصدير من البوت أو", "You see what is new and what changed before anything is saved. The bot's export works, or")} <a href="/app/import/template.xlsx">${L(lang, "النموذج ده", "this template")}</a>.</p>
-  <input type="file" name="sheet" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required>
-  <p class="muted">${L(lang, "كل التابات بتتقري في المتصفح، والتاب اسمه بيبقى الكمبوند لو مفيش عمود كمبوند.", "Every tab is read in your browser; a tab's name is the compound when the sheet has no compound column.")} ${L(lang, "ملف .xlsx أو .csv.", "An .xlsx or .csv file.")}</p>
+  <div class="row between">
+    <h2>${L(lang, "قارن الشيت بالمخزون", "Compare with inventory")}</h2>
+    <a class="btn secondary small" href="/app/import/template.xlsx" download>${icon("import", 16)} ${L(lang, "نزّل النموذج", "Download template")}</a>
+  </div>
+  <p class="muted">${L(lang, "اختار شيت التصدير أو استخدم النموذج. هتراجع الوحدات الجديدة والتغييرات قبل الحفظ.", "Choose an exported sheet or use the template. Review new units and changes before saving.")}</p>
+  <label><span>${L(lang, "ملف الوحدات", "Inventory file")} <bdi>XLSX / CSV</bdi></span>
+    <input type="file" name="sheet" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required>
+  </label>
+  <p class="muted">${L(lang, "المتصفح بيقرأ كل التابات. لو مفيش عمود للكمبوند، بنستخدم اسم التاب.", "Your browser reads every tab. If the compound column is missing, the tab name becomes the compound.")}</p>
   <p data-xi-status class="card notice" role="status" hidden></p>
-  <button type="submit">${L(lang, "قارن", "Compare")}</button>
+  <button type="submit">${icon("compare", 16)} ${L(lang, "قارن", "Compare")}</button>
   <script src="${assets.url("zipread.js")}" defer></script><script src="${assets.url("xlsxread.js")}" defer></script><script src="${assets.url("ximport.js")}" defer></script>
 </form>`]]),
-  [html`<span class="ti">💬</span>${L(lang, "تحميل من واتساب", "WhatsApp import")}`, html`${err(1)}${cpBox("posts")}
+  [html`${icon("chat", 18)}${L(lang, "تحميل من واتساب", "WhatsApp import")}`, html`${err(1)}${chatUpload}
   <details class="card stack" data-paste-import>
     <summary>${L(lang, "من غير صور: الصق البوستات أو حمل شات (.txt)", "Without photos: paste the posts or upload a chat (.txt)")}</summary>
     <form method="post" action="/app/import/group" enctype="multipart/form-data" class="stack" data-progress>
@@ -700,9 +720,8 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
       <p class="muted">${L(lang, `بنقرا لحد ${Chat.MAX_POSTS} بوست في المرة، وبنعلّم المكرر.`, `Up to ${Chat.MAX_POSTS} posts at a time; duplicates are flagged.`)}</p>
       <button type="submit">${L(lang, "اقرأ البوستات", "Read the posts")}</button>
     </form>
-  </details>`],
-  [html`<span class="ti">📷</span>${L(lang, "صور لوحدات موجودة", "Photos for existing units")}`, html`${err(2)}${cpBox("codes")}`]
-], { open: Math.max(0, tab - (dataEntry ? 1 : 0)), cls: "tilebar" })}${cpScripts}`;
+  </details>`]
+], { open: Math.max(0, tab - (dataEntry ? 1 : 0)), cls: "import-sources" })}${cpScripts}</div>`;
   };
 
   web.get("/import", (req, res) => importPage(req, res, importHub(req)));

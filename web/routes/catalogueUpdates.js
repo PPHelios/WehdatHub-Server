@@ -8,6 +8,7 @@ const RateLimit = require("../../lib/rateLimit");
 const Session = require("../session");
 const { isManager } = require("../../lib/authz");
 const { uploads, VOICE } = require("../uploads");
+const { pageHeading } = require("../views/ui");
 const { html } = require("../html");
 
 const { L } = require("../../lib/copy");
@@ -24,12 +25,12 @@ function updateCard(u, lang, { csrf = "", now = new Date(), changed = null } = {
   const base = `/app/catalogue/updates/${u.id}`;
   const form = (action, label, cls = "secondary") =>
     html`<form method="post" action="${base}/${action}" class="inline"><input type="hidden" name="_csrf" value="${csrf}"><button type="submit" class="${cls}" data-cu-${action}>${label}</button></form>`;
-  return html`<section class="card" id="cu-result" data-update="${u.id}" data-update-status="${u.status}">
+  return html`<section class="ui-card stack" id="cu-result" data-update="${u.id}" data-update-status="${u.status}">
   <h2>${c.title}</h2>
   <p class="muted">«${u.input}»</p>
   <ul>${c.lines.map((l) => html`<li>${l}</li>`)}</ul>
   ${changed !== null ? html`<p class="notice ok" data-cu-changed="${changed}">✅ ${L(lang, `اتطبق على ${changed} وحدة.`, `Applied to ${changed} units.`)}${u.action === "increase" && !u.payload?.now ? L(lang, " الزيادة هتتطبق في ميعادها.", " The increase applies on its date.") : ""}</p>` : ""}
-  <div class="row">
+  <div class="row wrap">
     ${u.status === "preview" ? html`${form("apply", `✅ ${L(lang, "تطبيق", "Apply")}`, "")}${form("discard", `❌ ${L(lang, "إلغاء", "Discard")}`)}` : ""}
     ${Updates.canUndo(u, now) ? form("undo", `↩️ ${L(lang, "تراجع", "Undo")}`) : html`<span class="muted">${L(lang, ...STATUS[u.status])}</span>`}
   </div>
@@ -37,9 +38,9 @@ function updateCard(u, lang, { csrf = "", now = new Date(), changed = null } = {
 }
 
 function inputCard(lang, text = "") {
-  return html`<form method="post" action="/app/catalogue/updates" class="card stack" id="cu-form">
+  return html`<form method="post" action="/app/catalogue/updates" class="ui-card stack assistant-compose" id="cu-form">
   <label>${L(lang, "التحديث (زي ما بتقوله)", "The update (as you would say it)")}<textarea name="text" rows="2" maxlength="1000" placeholder="${L(lang, "زيادة 7% على بادية من الشهر الجاي", "7% increase on Badya from next month")}">${text}</textarea></label>
-  <div class="row">
+  <div class="row wrap">
     <button type="submit">⚡ ${L(lang, "اقرأ التحديث", "Read the update")}</button>
     <button type="button" class="secondary" data-ai="voice_catalogue" data-voice-target="#cu-result" data-voice-url="/app/catalogue/updates" data-stop="■ ${L(lang, "إيقاف وإرسال", "Stop and send")}" data-unsupported="${L(lang, "المتصفح ده مش بيدعم التسجيل", "Recording is not supported here")}">🎙️ ${L(lang, "سجّل فويس", "Record voice")}</button>
   </div>
@@ -49,7 +50,7 @@ function inputCard(lang, text = "") {
 
 function register(web, { pool, page }) {
   const forbidden = (req, res) => res.status(403).type("text/plain").send(L(langOf(req), "للمديرين بس", "Managers only"));
-  const errorCard = (out, lang) => html`<section class="card" id="cu-result"><p class="notice bad" data-cu-error="${out.error}">${Updates.errorText(out, lang)}</p></section>`;
+  const errorCard = (out, lang) => html`<section class="ui-card stack" id="cu-result"><p class="notice bad" data-cu-error="${out.error}">${Updates.errorText(out, lang)}</p></section>`;
 
   const show = async (req, res, result = "", status = 200, text = "") => {
     const lang = langOf(req);
@@ -58,10 +59,11 @@ function register(web, { pool, page }) {
     return page(req, res, {
       title: L(lang, "تحديث سريع للكتالوج", "Quick catalogue update"),
       nav: "catalogue",
-      body: html`<h1>⚡ ${L(lang, "تحديث سريع للكتالوج", "Quick catalogue update")}</h1>
+      body: html`${pageHeading({ title: L(lang, "تحديث سريع للكتالوج", "Quick catalogue update"), glyph: "building" })}
+
 ${inputCard(lang, text)}
 ${result || html`<section id="cu-result"></section>`}
-${recent.length ? html`<section class="card"><h2>${L(lang, "آخر التحديثات", "Recent updates")}</h2><ul>${recent.map((u) => html`<li data-recent-update="${u.id}"><a href="/app/catalogue/updates/${u.id}">${Updates.card(u, lang).title}</a> <span class="muted">· ${L(lang, ...STATUS[u.status])} · <span dir="ltr">${when(u.created_at)}</span>${u.created_by_name ? ` · ${u.created_by_name}` : ""}</span></li>`)}</ul></section>` : ""}`
+${recent.length ? html`<section class="ui-card stack"><h2>${L(lang, "آخر التحديثات", "Recent updates")}</h2><ul>${recent.map((u) => html`<li data-recent-update="${u.id}"><a href="/app/catalogue/updates/${u.id}">${Updates.card(u, lang).title}</a> <span class="muted">· ${L(lang, ...STATUS[u.status])} · <span dir="ltr">${when(u.created_at)}</span>${u.created_by_name ? ` · ${u.created_by_name}` : ""}</span></li>`)}</ul></section>` : ""}`
     }, status);
   };
 

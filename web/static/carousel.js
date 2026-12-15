@@ -61,6 +61,19 @@
 
     var target = hashTarget();
     var index = Math.max(0, Array.prototype.indexOf.call(slides, target));
+    var thumbs = track.parentElement.querySelector(".car-thumbs");
+    var selected;
+    function selectThumbnail(current) {
+      if (!thumbs) return;
+      var thumb = thumbs.children[current];
+      if (selected && selected !== thumb) selected.removeAttribute("aria-current");
+      selected = thumb;
+      thumb.setAttribute("aria-current", "true");
+      if (thumbs.scrollWidth <= thumbs.clientWidth) return;
+      // Only move the strip, never the page. Physical offsets work in either direction.
+      var item = thumb.getBoundingClientRect(), strip = thumbs.getBoundingClientRect();
+      thumbs.scrollLeft += item.left + item.width / 2 - strip.left - strip.width / 2;
+    }
     var warmed = new WeakSet();
     function warm(current) {
       for (var offset = -2; offset <= 2; offset++) {
@@ -75,6 +88,7 @@
 
     warm(index);
     jump(index + 1);
+    selectThumbnail(index);
 
     var timer, touching = false;
     function settle() {
@@ -82,6 +96,7 @@
       var position = Math.abs(track.scrollLeft) / track.clientWidth;
       var current = (Math.round(position) - 1 + slides.length) % slides.length;
       warm(current);
+      selectThumbnail(current);
       // A touch fling can stop fractionally short of the last snap point.
       if (position < 0.5) jump(slides.length);
       if (position >= slides.length + 0.5) jump(1);
@@ -95,6 +110,7 @@
     track.addEventListener("touchend", afterTouch, { passive: true });
     track.addEventListener("touchcancel", afterTouch, { passive: true });
     track.addEventListener("scrollend", settle);
+    if (thumbs && window.ResizeObserver) new ResizeObserver(settle).observe(thumbs);
     track.addEventListener("scroll", function () {
       clearTimeout(timer);
       timer = setTimeout(settle, 160);

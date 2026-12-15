@@ -356,7 +356,7 @@ describe("group import (forwarded posts and chat exports)", () => {
 describe("imports are manager-only", () => {
   test("a broker is refused on Excel, group posts, chat with photos and apply; single add still works elsewhere", async () => {
     const { agent, csrf } = await signIn(h, "broker");
-    for (const url of ["/app/import/excel", "/app/import/group", "/app/import/match/start", "/app/import/match/unit/HP-1/photo", "/app/import/00000000-0000-0000-0000-000000000000/apply"]) {
+    for (const url of ["/app/import/excel", "/app/import/group", "/app/import/match/start", "/app/import/match/p/00000000-0000-0000-0000-000000000000/photo/1", "/app/import/00000000-0000-0000-0000-000000000000/apply"]) {
       expect((await agent.post(url).set("X-CSRF-Token", csrf).type("form").send({})).status).toBe(403);
     }
   });

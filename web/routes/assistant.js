@@ -18,6 +18,7 @@ const A = require("../../domain/assistant");
 const { isManager, isAgencyOwner } = require("../../lib/authz");
 const AiBlock = require("../../lib/aiBlock");
 const { html } = require("../html");
+const { pageHeading } = require("../views/ui");
 const { coachTip } = require("../views/coach");
 const ApiAssistant = require("../../api/assistant");
 
@@ -60,7 +61,7 @@ function answerCard(out, question, lang) {
   const al = out.lang;
   const dates = out.found ? Assistant.datesLine(out.dates || [], al) : "";
   const forClient = out.found && out.dates?.length;
-  return html`<section class="card ${out.found ? "notice ok" : ""}" data-assistant-answer data-found="${out.found ? "yes" : "no"}" data-copy-scope>
+  return html`<section class="ui-card stack" data-assistant-answer data-found="${out.found ? "yes" : "no"}" data-copy-scope>
   <p class="muted">❓ ${question}</p>
   <p class="pre" data-answer-text data-copy-src>${out.answer}</p>
   ${out.source === "local" ? html`<p class="muted small" data-answer-local>${L(lang, "الرد ده متكتب من بيانات الشركة مباشرة (المساعد الذكي مش متاح دلوقتي).", "This answer is written straight from the agency's data (the AI is not available right now).")}</p>` : ""}
@@ -81,16 +82,20 @@ function register(web, { pool, page, assets }) {
     return page(req, res, {
       title: L(lang, "اسأل", "Ask"),
       nav: "ask",
-      body: html`${coachTip("mic", broker, lang)}<h1>💬 ${L(lang, "اسأل المساعد", "Ask the assistant")}</h1>
-<p class="muted">${L(lang, "بيرد من بيانات الشركة بس (المشاريع، الأسعار، البروشور، الليدز بتوعك، متابعاتك، الوحدات) ومعاه تاريخ البيانات. لو المعلومة مش عندنا هيقولك كده ومش هيخمّن.", "Answers only from the agency's data (projects, prices, brochures, your clients, follow-ups, units), with the data's date. If we don't have it, it says so and never guesses.")}</p>
+      body: html`${coachTip("mic", broker, lang)}<div class="assistant-workspace">${pageHeading({
+  title: L(lang, "اسأل المساعد", "Ask the assistant"), glyph: "chat",
+  description: L(lang, "اسأل عن المشاريع والأسعار والوحدات وعملاءك ومتابعاتك. المساعد بيرد من بيانات الشركة وبيوضح تاريخها.", "Ask about projects, prices, units, clients, or follow-ups. Answers use your agency’s data and show its date.")
+})}
 ${saved ? html`<p class="notice ok card" data-info-saved>✅ ${L(lang, `اتضافت المعلومة على ${saved.kind === "unit" ? "الوحدة" : "المشروع"} ${saved.name}. المساعد هيستخدمها من دلوقتي.`, `Added to ${saved.kind === "unit" ? "unit" : "project"} ${saved.name}. The assistant will use it from now on.`)}</p>` : ""}
 ${error ? html`<p class="notice bad card" data-assistant-error="${error}">${AiBlock.BLOCKS.includes(error) ? AiBlock.text(error, lang, { owner: isAgencyOwner(req.session.broker) }) : (ERRORS[error] || ERRORS.ai)[lang === "en" ? 1 : 0]}</p>` : ""}
-<form method="post" action="/app/ask" class="card stack" data-search-form>
+<form method="post" action="/app/ask" class="ui-card stack assistant-compose" data-search-form>
   <label>${L(lang, "سؤالك", "Your question")}
   <textarea name="q" rows="3" maxlength="${A.MAX_QUESTION}" required placeholder="${L(lang, "مثلا: امتى استلام بادية؟ مين من الليدز عايز 3 أوض في زايد؟ ورايا إيه النهارده؟", "e.g. When is Badya's delivery? Which of my clients want 3 bedrooms in Zayed? What's due today?")}">${mode ? "" : question}</textarea></label>
   <button type="submit" data-ai="ask" data-no-tg-main>${L(lang, "اسأل", "Ask")} <span class="btn-cost">(${L(lang, `${Credits.costOf("assistant")} رصيد`, `${Credits.costOf("assistant")} credits`)})</span><span class="spin" aria-hidden="true"></span></button>
 </form>
-<form method="post" action="/app/ask" class="card stack">
+<details class="ui-card assistant-modes"${mode ? html` open` : ""}>
+  <summary>${L(lang, "اختار وضع البحث", "Choose a search mode")}</summary>
+<form method="post" action="/app/ask" class="assistant-mode-form">
   <label>${L(lang, "وضع البحث", "Assistant mode")}
     <select name="mode">${MODES.map((value) => html`<option value="${value}"${value === (mode || "auto") ? html` selected` : ""}>${L(lang, ...MODE_LABELS[value])}</option>`)}</select>
   </label>
@@ -99,11 +104,11 @@ ${error ? html`<p class="notice bad card" data-assistant-error="${error}">${AiBl
     <input name="q" maxlength="${A.MAX_QUESTION}" required value="${mode && !report ? question : ""}">
   </label>
   <button type="submit">${L(lang, "ابحث", "Search")}</button>
-</form>
-${report ? html`<section class="card" data-assistant-report aria-live="polite"><p class="muted">${question}</p><h2>${report.headline}</h2>
+</form></details>
+${report ? html`<section class="ui-card stack" data-assistant-report aria-live="polite"><p class="muted">${question}</p><h2>${report.headline}</h2>
   ${feedbackForm({ question, intent: report.intent, route: report.modeUsed, lang })}
   ${report.windowLabel ? html`<p class="muted">${report.windowLabel}</p>` : ""}
-  ${(report.cards || []).map((card) => html`${card.title ? html`<h3>${card.title}</h3>` : ""}
+  ${(report.cards || []).map((card) => html`<article class="assistant-answer-part">${card.title ? html`<h3>${card.title}</h3>` : ""}
     ${card.answer ? html`<p class="pre">${card.answer}</p>` : ""}
     ${card.dataDates ? html`<p class="muted">${card.dataDates}</p>` : ""}
     ${card.summary ? html`<p>${card.summary}</p>` : ""}
@@ -111,16 +116,16 @@ ${report ? html`<section class="card" data-assistant-report aria-live="polite"><
       const label = item.label || item.name || item.ref || "";
       const lead = /^L-\d+$/.test(item.ref || "") ? html`<a href="/app/leads/${item.ref}">${label}</a>` : label;
       return html`<li>${lead}${item.value != null ? html` · ${item.value}` : ""}</li>`;
-    })}</ul>` : ""}`)}
+    })}</ul>` : ""}</article>`)}
   ${(report.links || []).some((l) => l.url) ? html`<p class="row wrap">${report.links.filter((l) => l.url).map((l) => html`<a class="btn small secondary" href="${l.url}">${l.label}</a>`)}</p>` : ""}
   ${report.units?.items?.length ? html`<ul class="rows">${report.units.items.map((unit) => html`<li><a class="listrow" href="/app/units/${encodeURIComponent(unit.code)}">${unit.title || unit.code}</a></li>`)}</ul>` : ""}
   ${report.units?.status === "results" && report.units.f ? html`<a class="btn secondary" href="/app/search?f=${encodeURIComponent(report.units.f)}">${L(lang, "كل النتائج", "All results")}</a>` : ""}
   ${report.projects ? resultsView(lang, report.projects, { q: question, sort: report.projects.sort, base: "/app/ask/results", trackSrc: assets.url("askTrack.js") }) : ""}
-  ${modeChoices.length ? html`<form method="post" action="/app/ask" class="row" data-search-form aria-label="${L(lang, "اختيار وضع البحث", "Choose an assistant mode")}">
+  ${modeChoices.length ? html`<form method="post" action="/app/ask" class="row wrap" data-search-form aria-label="${L(lang, "اختيار وضع البحث", "Choose an assistant mode")}">
     <input type="hidden" name="q" value="${question}">
     ${modeChoices.map((item) => html`<button type="submit" class="secondary small" name="mode" value="${item.mode}">${item.label}</button>`)}
   </form>` : ""}
-  ${followUps.length ? html`<form method="post" action="/app/ask" class="row" aria-label="${L(lang, "أسئلة متابعة", "Follow-up questions")}">
+  ${followUps.length ? html`<form method="post" action="/app/ask" class="row wrap" aria-label="${L(lang, "أسئلة متابعة", "Follow-up questions")}">
     <input type="hidden" name="mode" value="${mode || "auto"}">
     ${report.nextContext ? html`<input type="hidden" name="context" value="${JSON.stringify(report.nextContext)}">` : ""}
     ${followUps.map((item) => html`<button type="submit" class="secondary small" name="q" value="${item.q}">${item.label}</button>`)}
@@ -129,10 +134,10 @@ ${report ? html`<section class="card" data-assistant-report aria-live="polite"><
 ${out ? answerCard(out, question, lang) : ""}
 ${results || ""}
 ${missed
-  ? html`<section class="card" data-unanswered><h2>${L(lang, "أسئلة ملقيناش ردها في بياناتنا", "Questions our data could not answer")}</h2>
+  ? html`<section class="ui-card stack" data-unanswered><h2>${L(lang, "أسئلة ملقيناش ردها في بياناتنا", "Questions our data could not answer")}</h2>
   <p class="muted">${L(lang, "ضيف المعلومة دي للمشروع أو الوحدة عشان المساعد يرد عليها المرة الجاية.", "Add this information to the project or unit so the assistant can answer next time.")}</p>
   ${missed.length
-    ? html`<ul>${missed.map(
+    ? html`<ul class="assistant-missed">${missed.map(
         (m) => html`<li data-question="${m.id}">${day(m.created_at)} · ${m.broker_name || "—"}: ${m.question}
     <details><summary>➕ ${L(lang, "ضيف الإجابة", "Add the answer")}</summary>
       <form method="post" action="/app/ask/info" class="stack">
@@ -146,7 +151,7 @@ ${missed
       )}</ul>`
     : html`<p class="muted">${L(lang, "مفيش.", "None.")}</p>`}
 </section>`
-  : ""}`
+  : ""}</div>`
     }, status);
   };
 

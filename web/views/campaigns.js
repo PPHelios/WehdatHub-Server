@@ -142,7 +142,7 @@ const errorText = (code, lang) => (ERRORS[code] ? L(lang, ...ERRORS[code]) : L(l
 function analyticsPage({ r, all, lang, notice = null, form = "" }) {
   const T = (ar, en) => L(lang, ar, en);
   const empty = !r.campaigns.length && !r.totals.leads;
-  return html`<h1>📣 ${T("الحملات", "Campaigns")}</h1>
+  return html`<h1>${T("الحملات", "Campaigns")}</h1>
 ${notice || ""}
 <section class="ui-card" id="new-campaign"><details${form.error ? raw(" open") : ""}><summary><strong>＋ ${T("حملة جديدة", "New campaign")}</strong></summary>${form.html}</details></section>
 ${r.insights.length ? html`<section class="ui-card" id="insights"><div class="ui-card-head"><h2>${T("اللي تلاحظه", "Worth a look")}</h2></div><ul class="ui-insights">${r.insights.map((i) => html`<li data-insight="${i.kind}">${insightText(i, lang)}</li>`)}</ul></section>` : ""}
@@ -158,8 +158,8 @@ function detailPage({ d, lang, notice = null, form = null }) {
   const c = d.campaign;
   const stage = (s) => Stages.stageLabel(s, lang);
   const ref = (n) => `L-${String(n).padStart(4, "0")}`;
-  return html`<h1>📣 ${c.name}</h1>
-<p><a href="/app/campaigns">‹ ${T("كل الحملات", "All campaigns")}</a></p>
+  return html`<h1>${c.name}</h1>
+<p><a class="ui-btn quiet" href="/app/campaigns">‹ ${T("كل الحملات", "All campaigns")}</a></p>
 ${notice || ""}
 <div class="ui-kpis" data-kpis>${Ui.kpi({ label: T("المصروف", "Spend"), value: money(c.spend, lang) })}${Ui.kpi({ label: T("ليدز", "Leads"), value: num(c.leads) })}${Ui.kpi({ label: T("تكلفة الليد", "Cost per lead"), value: money(c.perLead, lang) })}${Ui.kpi({ label: T("صفقات", "Deals"), value: num(c.deals) })}${Ui.kpi({ label: T("تكلفة الصفقة", "Cost per deal"), value: money(c.perDeal, lang) })}</div><p>${verdictChip(c.verdict, lang)}</p>
 ${Ui.card({ title: T("تعديل الحملة", "Edit the campaign"), body: form })}

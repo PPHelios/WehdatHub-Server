@@ -50,8 +50,6 @@
  "/import/:id/diff.xlsx": "web-only: inventory imports",
  "/import/:id/undo": "web-only: inventory imports",
  "/import/decisions": "api:/units/chat-decisions",
- "/import/match/units": "web-only: inventory imports",
- "/import/match/unit/:code/photos": "web-only: inventory imports",
  "/import/template.xlsx": "web-only: inventory imports",
  "/insights": "api:/insights/prices",
  "/leads": "api:/leads",

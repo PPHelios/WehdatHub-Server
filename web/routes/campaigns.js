@@ -26,7 +26,7 @@ function register(web, { pool, page }) {
     if (!r) return forbidden(res, lang);
     const all = await Campaigns.list(pool, actor);
     const form = { error, html: V.campaignForm({ lang, v: values, submit: L(lang, "ضيف الحملة", "Add the campaign"), error: error ? V.errorText(error, lang) : null }) };
-    return page(req, res, { title: L(lang, "الحملات", "Campaigns"), nav: "campaigns", body: V.analyticsPage({ r, all, lang, notice, form }) }, status);
+    return page(req, res, { title: L(lang, "الحملات", "Campaigns"), nav: "campaigns", body: html`<div class="report-workspace">${V.analyticsPage({ r, all, lang, notice, form })}</div>` }, status);
   }
 
   web.get("/campaigns", (req, res) => render(req, res, { notice: req.query.saved === "1" ? ok(L(langOf(req), "الحملة اتحفظت.", "Campaign saved.")) : req.query.deleted === "1" ? ok(L(langOf(req), "الحملة اتمسحت.", "Campaign deleted.")) : null }));
@@ -45,7 +45,7 @@ function register(web, { pool, page }) {
     if (!d) return forbidden(res, lang);
     if (d.error) return res.status(404).type("text/plain").send(L(lang, "الحملة مش موجودة", "Campaign not found"));
     const form = V.campaignForm({ lang, v: values || toForm(d.campaign), action: `/app/campaigns/${d.campaign.id}`, submit: L(lang, "احفظ", "Save"), error: error ? V.errorText(error, lang) : null });
-    return page(req, res, { title: d.campaign.name, nav: "campaigns", body: V.detailPage({ d, lang, notice, form }) }, status);
+    return page(req, res, { title: d.campaign.name, nav: "campaigns", body: html`<div class="report-workspace">${V.detailPage({ d, lang, notice, form })}</div>` }, status);
   }
 
   web.get("/campaigns/:id", (req, res) => detail(req, res, { notice: req.query.saved === "1" ? ok(L(langOf(req), "الحملة اتحفظت.", "Campaign saved.")) : null }));

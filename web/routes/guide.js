@@ -1,17 +1,19 @@
 // web/routes/guide.js — The user guide and FAQ: /app/guide, open to everyone (signed in or not, in the
 // website and the Telegram Mini App), Arabic or English with the usual ?lang= switch.
-// Features 5 comprehensive tabs:
+// Features 6 tabs:
 // 1. Telegram Bot & Commands (📱 تيليجرام والأوامر)
 // 2. Units & Search (🏠 الوحدات والبحث)
 // 3. Excel Import (📊 إكسيل الوحدات)
 // 4. WhatsApp Chat Intake (💬 شات واتساب)
 // 5. Lead Intake & Management (CRM) (👥 إدارة العملاء)
+// 6. Search questions (❓ الأسئلة), from domain/searchQuestions.js
 "use strict";
 
 const { html } = require("../html");
 const Words = require("../../domain/commandWords");
 const Authz = require("../../lib/authz");
-const { tabs } = require("../views/tabs");
+const { panelTabs } = require("../views/tabs");
+const { searchHelpContent } = require("../views/searchHelp");
 
 const T = (lang, pair) => pair[lang === "en" ? 1 : 0];
 
@@ -767,16 +769,20 @@ function guidePage(lang, broker, assets, activeTab = 0) {
     [
       T(lang, ["👥 إدارة الليدز (CRM)", "👥 Lead Intake & Management"]),
       leadsGuideContent(lang, assets)
+    ],
+    [
+      T(lang, ["❓ الأسئلة", "❓ Questions"]),
+      searchHelpContent(lang)
     ]
   ];
 
   return html`
 <h1>📘 ${T(lang, ["دليل سريع", "Quick guide"])}</h1>
 <p class="muted">${T(lang, [
-  "اختر القسم الذي تريد استعراضه: دليل الموقع والوحدات، استيراد شيتات الإكسيل، سحب شات واتساب، إدارة الليدز ومسار المبيعات، أو بوت تيليجرام.",
-  "Choose your guide: Website & Units, Excel Import, WhatsApp Chat Intake, CRM & Lead Management, or Telegram Bot Commands."
+  "اختر القسم الذي تريد استعراضه: دليل الموقع والوحدات، استيراد شيتات الإكسيل، سحب شات واتساب، إدارة الليدز ومسار المبيعات، بوت تيليجرام، أو كل أسئلة البحث.",
+  "Choose your guide: Website & Units, Excel Import, WhatsApp Chat Intake, CRM & Lead Management, Telegram Bot Commands, or every search question."
 ])}</p>
-${tabs("guide_platform_tab", platformTabs, { open: activeTab, cls: "guide-tabs" })}`;
+${panelTabs("guide_platform_tab", platformTabs, { open: activeTab, cls: "guide-tabs" })}`;
 }
 
 function register(web, { page, assets }) {
@@ -787,6 +793,7 @@ function register(web, { page, assets }) {
     else if (t === "excel" || t === "2") activeTab = 2;
     else if (t === "chat" || t === "3") activeTab = 3;
     else if (t === "leads" || t === "crm" || t === "4") activeTab = 4;
+    else if (t === "questions" || t === "5") activeTab = 5;
 
     return page(req, res, {
       title: T(req.lang, ["دليل سريع", "Quick guide"]),
