@@ -3250,7 +3250,8 @@
     },
     "web/routes/owners.js": {
       "register": ["web", "params"],
-      "unitOwnerBlock": ["pool", "viewer", "listing", "lang", "csrf"]
+      "unitOwnerBlock": ["pool", "viewer", "listing", "lang", "csrf"],
+      "dataEntryOwnersSection": ["on", "lang", "csrf"]
     },
     "web/routes/passkeys.js": {
       "register": ["web", "params"],

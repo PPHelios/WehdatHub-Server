@@ -88,7 +88,7 @@ ${scripts ? html`<script src="${assets("htmx.min.js")}" defer></script>
 ${broker ? html`<a class="skip-main" href="#main">${en ? "Skip to content" : "انتقل للمحتوى"}</a>` : ""}
 ${broker || nav || langSwitch ? topBar({ broker, nav, lang, unread, tab }) : ""}
 ${broker && planBanner ? html`<div class="plan-banner plan-${planBanner.phase}" role="alert" data-plan-banner="${planBanner.phase}">${planBanner.text}${planBanner.url ? html` <a href="${planBanner.url}">${planBanner.cta}</a>` : ""}</div>` : ""}
-<main id="main"${["leads", "requests"].includes(nav) || path.split("?")[0] === "/app/compare" ? raw(' class="clients-workspace"') : ""}${broker ? raw(' tabindex="-1"') : ""}>${broker ? html`${pageBar({ nav, lang, tab, path, crm })}${crm ? "" : hubTabs(broker, lang, path)}` : ""}${body}</main>
+<main id="main"${["leads", "requests"].includes(nav) || path.split("?")[0] === "/app/compare" ? raw(' class="clients-workspace"') : ""}${broker ? raw(' tabindex="-1"') : ""}>${broker ? html`${pageBar({ nav, lang, tab, path, crm, hubTab: !crm && onHubTab(broker, path) })}${crm ? "" : hubTabs(broker, lang, path)}` : ""}${body}</main>
 ${broker ? footer(broker, lang) : ""}
 ${broker ? (crm ? crmTabBar(tab, lang) : tabBar(broker, tab, lang)) : ""}
 ${broker ? sideMenu(broker, tab, lang, { crm, path }) : ""}
@@ -111,12 +111,14 @@ function screenTip(nav, lang) {
 }
 
 /** One slim row above the page: Back on pages below a bottom-bar place, and the screen's "?" tip. */
-function pageBar({ nav, lang, tab, path, crm = false }) {
+function pageBar({ nav, lang, tab, path, crm = false, hubTab = false }) {
   const en = lang === "en";
   // A bottom-bar place has no Back, except search results (Back returns to the search form).
   const [bare, query = ""] = String(path || "").split("?");
   const root = (crm ? CRM_ROOTS : TAB_ROOTS).has(bare.replace(/\/+$/, "") || "/app") && !(nav === "search" && /(^|&)(q|f)=/.test(query));
-  const back = nav && !root ? html`<a class="backlink" data-back href="${BACK[nav] || "/app/"}">${require("./icons").icon("back", 18)} ${en ? "Back" : "رجوع"}</a>` : "";
+  const results = nav === "search" && /(^|&)(q|f)=/.test(query);
+  // A page that is one of its section's tabs needs no Back (the tabs lead back), except search results.
+  const back = nav && !root && (!hubTab || results) ? html`<a class="backlink" data-back href="${BACK[nav] || "/app/"}">${require("./icons").icon("back", 18)} ${en ? "Back" : "رجوع"}</a>` : "";
   const tip = nav ? screenTip(nav, lang) : "";
   return back || tip ? html`<div class="pagebar">${back}${tip}</div>` : "";
 }
@@ -192,12 +194,13 @@ function moreGroups(broker) {
 
 const navFor = (broker) => moreGroups(broker).flatMap((g) => g.items.map((i) => ({ ...i, group: g.key })));
 
-function hubTabs(broker, lang, path) {
+/** The tabs of the page's hub section (Units: Units, Owners, Ads, Import, Compare), or none. */
+function hubTabItems(broker, path) {
   const sections = webSections(forBroker(broker));
   const current = currentWebItem(sections, path);
   const group = sections.find((section) => section.items.includes(current));
   // Settings and its subpages provide their own navigation.
-  if (group?.key === "settings") return "";
+  if (group?.key === "settings") return null;
   // Lead rules lives in a panel on Team. The menu can still link directly to that panel.
   const tabs = (group?.items || []).filter((item) => item.key !== "leadrules");
   if (group?.key === "projects") {
@@ -211,7 +214,20 @@ function hubTabs(broker, lang, path) {
     const compare = sections.find((section) => section.key === "search")?.items.find((item) => item.key === "compare");
     if (compare) tabs.push(compare);
   }
-  if (tabs.length < 2) return "";
+  return tabs.length < 2 ? null : { tabs, group, current };
+}
+
+/** True on a page that is itself one of its hub's tabs: the tabs already lead back, so it needs no Back link. */
+function onHubTab(broker, path) {
+  const hub = broker ? hubTabItems(broker, path) : null;
+  const bare = String(path || "").split("?")[0].replace(/\/+$/, "");
+  return Boolean(hub && hub.tabs.some((item) => item.href.split("?")[0] === bare));
+}
+
+function hubTabs(broker, lang, path) {
+  const hub = hubTabItems(broker, path);
+  if (!hub) return "";
+  const { tabs, group, current } = hub;
   return require("./views/ui").tabBar(lang === "en" ? "Related pages" : "صفحات مرتبطة",
     tabs.map((item) => [item.href, item[lang], item === current]),
     { cls: "hub-tabs", data: { hub: group.key } });

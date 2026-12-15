@@ -136,12 +136,13 @@ async function agencySection({ pool, req, broker, lang, brandHtml }) {
   const FxDomain = require("../../domain/fx");
   const { privacySection, brokerEditSection, leadScopeSection, dataEntryColdCallSection } = require("./dashboard");
   const owner = isAgencyOwner(broker);
-  const [ag, scope, brokersWrite, seeAllLeads, deColdCall] = await Promise.all([
+  const [ag, scope, brokersWrite, seeAllLeads, deColdCall, deOwners] = await Promise.all([
     pool.query("SELECT name, code_prefix, crm_settings, manager_can_renew_plan, manager_can_buy_credits FROM agencies WHERE id = $1", [broker.agency_id]).then((r) => r.rows[0] || {}),
     Privacy.scopeOf(pool, broker.agency_id),
     Rights.brokersMayWrite(pool, broker.agency_id),
     require("../../services/leadScope").brokersSeeAll(pool, broker.agency_id),
-    require("../../services/coldCallScope").permissions(pool, broker.agency_id)
+    require("../../services/coldCallScope").permissions(pool, broker.agency_id),
+    owner ? require("../../services/unitOwners").dataEntryOwnersOn(pool, broker.agency_id) : false
   ]);
   const rates = FxDomain.ratesFrom(ag.crm_settings?.fx);
   const codeBad = req.query.codebad === "1";
@@ -175,6 +176,7 @@ async function agencySection({ pool, req, broker, lang, brandHtml }) {
         ${privacySection(scope, lang, csrf, req.query.saved === "1" ? "saved" : null, owner, "settings")}
         ${brokerEditSection(brokersWrite, lang, csrf, owner, "settings")}
         ${leadScopeSection(seeAllLeads, lang, csrf, owner, "settings")}
+        ${require("./owners").dataEntryOwnersSection(deOwners, lang, csrf)}
       ` : ""}
       ${dataEntryColdCallSection(deColdCall, lang, csrf, true, "settings")}
     </div>`]

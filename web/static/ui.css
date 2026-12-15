@@ -390,6 +390,7 @@ ol.results:has(.leadcard) > li { min-inline-size: 0; max-inline-size: 100%; }
 #leaderboard .ui-table td.num { text-align: start; }
 #targets .ui-table td progress { min-inline-size: 90px; }
 .ui-card + .ui-card { margin-block-start: var(--ui-3); }
+:is(.ui-cards, .ui-grid) > .ui-card + .ui-card { margin-block-start: 0; } /* the grid gap spaces cards; a margin would push every card but the first down */
 .agency-dashboard .agency-dashboard-head { grid-template-columns: minmax(0, 1fr); }
 .agency-dashboard .agency-dashboard-head form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
 .agency-dashboard .agency-dashboard-head form > .row { flex-wrap: wrap; align-items: end; }
@@ -897,7 +898,6 @@ main .workspace-filters .sheet-actions > :is(button,a) { flex:0 1 auto; min-inli
   .workspace-filters[open] > .grid { animation:home-reveal .2s ease-out; }
   .clients-workspace .scard { transition:background .18s,border-color .18s; }
 }
-main .owner-toolbar .owner-filters .pill-link { min-block-size:44px; }
 .clients-workspace .compare-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); gap:12px; }
 .clients-workspace .compare-fields input { min-width:0; width:100%; }
 .clients-workspace [data-compare-opens] { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:10px; padding-block:12px; border-bottom:var(--ui-hair); }
