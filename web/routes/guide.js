@@ -366,7 +366,7 @@ function webGuideContent(lang, assets) {
 
 <section class="card" id="web-faq">
   <h2>❓ ${T(lang, ["أسئلة شائعة عن استخدام الموقع (FAQ)", "Website Beginner FAQ"])}</h2>
-  ${WEB_FAQ.map(([q, a]) => html`<div class="faq-item" style="margin-bottom: 14px;"><strong>❓ ${T(lang, q)}</strong><p style="margin: 4px 0 0;">${T(lang, a)}</p></div>`)}
+  ${WEB_FAQ.map(([q, a]) => html`<div class="faq-item"><strong>❓ ${T(lang, q)}</strong><p class="tight">${T(lang, a)}</p></div>`)}
 </section>`;
 }
 
@@ -430,22 +430,22 @@ function excelGuideContent(lang, assets) {
     "Before saving any changes, the preview screen classifies every property with intuitive color coding:"
   ])}</p>
 
-  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
+  <div class="guide-legend">
     <div class="notice ok">
       <strong>🆕 ${T(lang, ["جديدة:", "New:"])}</strong>
-      <p style="margin: 4px 0 0; font-size: 12px;">${T(lang, ["وحدة جديدة لم تسجل من قبل. سيتم إنشاؤها وتوليد كود خاص بها.", "Brand new listing. Will be added to your inventory with a unique code."])}</p>
+      <p class="tight caption">${T(lang, ["وحدة جديدة لم تسجل من قبل. سيتم إنشاؤها وتوليد كود خاص بها.", "Brand new listing. Will be added to your inventory with a unique code."])}</p>
     </div>
-    <div class="notice" style="border-inline-start-color: #1971c2;">
+    <div class="notice info">
       <strong>✏️ ${T(lang, ["تعديل:", "Updated:"])}</strong>
-      <p style="margin: 4px 0 0; font-size: 12px;">${T(lang, ["وحدة مسجلة بالفعل حدث تغيير في سعرها أو تفاصيلها. يوضح لك النظام التغيير بوضوح: السعر القديم ➡ السعر الجديد.", "Existing listing with detected updates, showing old vs new values clearly."])}</p>
+      <p class="tight caption">${T(lang, ["وحدة مسجلة بالفعل حدث تغيير في سعرها أو تفاصيلها. يوضح لك النظام التغيير بوضوح: السعر القديم ➡ السعر الجديد.", "Existing listing with detected updates, showing old vs new values clearly."])}</p>
     </div>
     <div class="notice warn">
       <strong>⚠️ ${T(lang, ["للمراجعة:", "Review:"])}</strong>
-      <p style="margin: 4px 0 0; font-size: 12px;">${T(lang, ["وحدة تبدو مشابهة جداً لوحدة قائمة. يتيح لك النظام إما تحديث الوحدة القديمة أو إضافتها كوحدة جديدة.", "Unit very similar to an existing one. You can choose whether to update the existing unit or add as new."])}</p>
+      <p class="tight caption">${T(lang, ["وحدة تبدو مشابهة جداً لوحدة قائمة. يتيح لك النظام إما تحديث الوحدة القديمة أو إضافتها كوحدة جديدة.", "Unit very similar to an existing one. You can choose whether to update the existing unit or add as new."])}</p>
     </div>
     <div class="notice">
       <strong>✔️ ${T(lang, ["متطابقة:", "Unchanged:"])}</strong>
-      <p style="margin: 4px 0 0; font-size: 12px;">${T(lang, ["بيانات مطابقة تماماً للمسجل عندك، يتم تخطيها تلقائياً لتوفير الوقت.", "Identical to current inventory records. Safely skipped by default."])}</p>
+      <p class="tight caption">${T(lang, ["بيانات مطابقة تماماً للمسجل عندك، يتم تخطيها تلقائياً لتوفير الوقت.", "Identical to current inventory records. Safely skipped by default."])}</p>
     </div>
   </div>
   ${shot("guide/import-excel-03-diff-preview.png", T(lang, ["شاشة معاينة الفروق والتعديلات وتصنيف الصفوف قبل الحفظ", "Diff preview screen displaying row classifications and inline changes"]))}
@@ -480,7 +480,7 @@ function excelGuideContent(lang, assets) {
 
 <section class="card" id="excel-faq">
   <h2>❓ ${T(lang, ["أسئلة شائعة عن استيراد الإكسيل", "Excel Import FAQ"])}</h2>
-  ${EXCEL_FAQ.map(([q, a]) => html`<div class="faq-item" style="margin-bottom: 14px;"><strong>❓ ${T(lang, q)}</strong><p style="margin: 4px 0 0;">${T(lang, a)}</p></div>`)}
+  ${EXCEL_FAQ.map(([q, a]) => html`<div class="faq-item"><strong>❓ ${T(lang, q)}</strong><p class="tight">${T(lang, a)}</p></div>`)}
 </section>`;
 }
 
@@ -560,8 +560,8 @@ function chatGuideContent(lang, assets) {
   ])}</p>
 
   <div class="callout-box alert">
-    <strong style="color: #e03131;">🔒 ${T(lang, ["قاعدة أمان أساسية: رقم مرسل الواتساب ليس رقم المالك!", "Key privacy rule: the WhatsApp sender's number is not the owner's number!"])}</strong>
-    <p style="margin: 4px 0 0; font-size: 12px; color: #4c596f;">
+    <strong class="bad-ink">🔒 ${T(lang, ["قاعدة أمان أساسية: رقم مرسل الواتساب ليس رقم المالك!", "Key privacy rule: the WhatsApp sender's number is not the owner's number!"])}</strong>
+    <p class="tight caption muted">
       ${T(lang, [
         "رقم تليفون الراسل في جروب الواتساب يُحفظ فقط في خانة الملاحظات كمرجع للمصدر، ولا يتم تعيينه أبداً كرقم مالك الوحدة. يجب كتابة رقم المالك الحقيقي من نص الإعلان أو إدخاله يدوياً لحماية خصوصية وسرية الشركة.",
         "The WhatsApp sender's phone number is saved strictly in notes as a source reference and is NEVER assigned as the unit owner's phone. True owner contacts must be taken from the ad text or entered manually."
@@ -579,7 +579,7 @@ function chatGuideContent(lang, assets) {
 
 <section class="card" id="chat-faq">
   <h2>❓ ${T(lang, ["أسئلة شائعة عن استيراد شات واتساب", "WhatsApp Chat Intake FAQ"])}</h2>
-  ${CHAT_FAQ.map(([q, a]) => html`<div class="faq-item" style="margin-bottom: 14px;"><strong>❓ ${T(lang, q)}</strong><p style="margin: 4px 0 0;">${T(lang, a)}</p></div>`)}
+  ${CHAT_FAQ.map(([q, a]) => html`<div class="faq-item"><strong>❓ ${T(lang, q)}</strong><p class="tight">${T(lang, a)}</p></div>`)}
 </section>`;
 }
 
@@ -744,7 +744,7 @@ function leadsGuideContent(lang, assets) {
 
 <section class="card" id="lead-faq">
   <h2>❓ ${T(lang, ["أسئلة شائعة عن إدارة الليدز ومسار المبيعات", "Lead Management FAQ"])}</h2>
-  ${LEADS_FAQ.map(([q, a]) => html`<div class="faq-item" style="margin-bottom: 14px;"><strong>❓ ${T(lang, q)}</strong><p style="margin: 4px 0 0;">${T(lang, a)}</p></div>`)}
+  ${LEADS_FAQ.map(([q, a]) => html`<div class="faq-item"><strong>❓ ${T(lang, q)}</strong><p class="tight">${T(lang, a)}</p></div>`)}
 </section>`;
 }
 

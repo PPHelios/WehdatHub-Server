@@ -9,7 +9,6 @@ const { statusForm } = require("./views/units");
 
 const Today = require("../services/today");
 const Swallow = require("../lib/swallow");
-const Leads = require("../services/leads");
 const Authz = require("../lib/authz");
 
 async function priorities(pool, broker, now, asked, en, search = false) {
@@ -17,21 +16,12 @@ async function priorities(pool, broker, now, asked, en, search = false) {
   const scope = Today.homeScope(broker, asked);
   const scopeName = scope === "agency" ? (en ? "Agency" : "الشركة") : scope === "team" ? (en ? "Team" : "الفريق") : (en ? "Me" : "أنا");
   const suffix = scope === "team" ? "&team=members" : scope === "me" ? "&mine=1" : "";
-  const keys = ["overdue_calls", "overdue_viewings", "calls_today", "viewings_today"];
-  const tabs = Object.fromEntries(keys.map(k => [k, Leads.HOME_CALL_TABS[k]]));
-  tabs.waiting = { queue: "waiting-over-1h" };
-  if (scope === "agency") tabs.unassigned = { queue: "unassigned" };
-  if (!search) {
-    tabs.uncontacted = { queue: "uncontacted" };
-    tabs.no_next_step = { noNextStep: true };
-  }
-  const counts = await Leads.countTabs(pool, broker, Today.homeLeadScope(broker, scope), tabs, { now })
-    .catch(Swallow.logged(pool, "home.priorities", null));
+  const counts = await Today.attentionCounts(pool, broker, now, scope).catch(Swallow.logged(pool, "home.priorities", null));
   const items = [
     ["overdue_calls", en ? "Overdue calls" : "مكالمات متأخرة", `/app/leads?tab=overdue_calls${suffix}`, "phone"],
     ["overdue_viewings", en ? "Overdue showings" : "معاينات متأخرة", `/app/calendar?homeQueue=overdue&scope=${scope}`, "calendar"],
     ["waiting", en ? "Waiting over an hour for first contact" : "ليدز مستنية رد أكتر من ساعة", `/app/leads?queue=waiting-over-1h${suffix}`, "leads"],
-    ["unassigned", en ? "Assign new leads" : "وزّع الليدز من غير بروكر", "/app/leads?queue=unassigned", "team"],
+    ...(scope === "agency" ? [["unassigned", en ? "Assign new leads" : "وزّع الليدز من غير بروكر", "/app/leads?queue=unassigned", "team"]] : []),
     ["calls_today", en ? "Calls left today" : "مكالمات باقي اليوم", `/app/leads?tab=calls_today${suffix}`, "phone"],
     ["viewings_today", en ? "Showings left today" : "معاينات باقي اليوم", `/app/calendar?homeQueue=today&scope=${scope}`, "calendar"]
   ];

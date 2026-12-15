@@ -350,7 +350,7 @@ ${out.downstream?.leads ? html`<section class="card stack" data-cc-downstream><h
   <p class="muted small">${L(lang, "الصفقة بتتحسب مرة واحدة حتى لو فيه أكتر من معاينة.", "Each deal counts once, however many showings it had.")}</p>
 </section>` : ""}
 ${total ? html`<section class="card stack"><h2>${L(lang, "النتايج", "Outcomes")}</h2>
-  <div class="row" style="height:14px;border-radius:7px;overflow:hidden" role="img" aria-label="${L(lang, "توزيع النتايج", "Outcome split")}">${kinds.map((k, i) => html`<span style="flex:${out.outcomes[k]};background:var(--chart-${(i % 6) + 1}, hsl(${i * 47} 55% 50%))" title="${L(lang, ...OUTCOME_LABELS[k])}: ${out.outcomes[k]}"></span>`)}</div>
+  ${(() => { let x = 0; return html`<svg class="cc-split" viewBox="0 0 100 4" preserveAspectRatio="none" role="img" aria-label="${L(lang, "توزيع النتايج", "Outcome split")}">${kinds.map((k, i) => { const w = (out.outcomes[k] / total) * 100; const r = html`<rect class="cc-split-part" data-i="${i % 6}" x="${x}" y="0" width="${w}" height="4"><title>${L(lang, ...OUTCOME_LABELS[k])}: ${out.outcomes[k]}</title></rect>`; x += w; return r; })}</svg>`; })()}
   <ul class="stack">${kinds.map((k) => html`<li><a href="${q({ kind: k })}" data-cc-outcome="${k}">${L(lang, ...OUTCOME_LABELS[k])}: <b>${out.outcomes[k]}</b> <span class="muted small">(${Math.round((out.outcomes[k] / total) * 100)}% · ${L(lang, ...(OUTCOME_UNIT[k] || ["مكالمة", "calls"]))})</span></a></li>`)}</ul>
 </section>` : html`<p class="muted">${L(lang, "لسه مفيش مكالمات.", "No calls yet.")}</p>`}
 ${drill ? html`<section class="card stack" data-cc-drill="${drill.kind}"><div class="row between"><h2>${L(lang, ...OUTCOME_LABELS[drill.kind])}</h2><a href="${q({})}">✕</a></div>
@@ -363,7 +363,7 @@ ${out.callers.length ? html`<section class="card stack"><h2>${L(lang, "مين ا
   <tbody>${out.callers.map((c) => html`<tr><td>${c.name || "—"}</td><td>${c.attempts}</td><td>${c.reached}</td><td>${c.leads}</td><td>${c.owners}</td><td>${c.units}</td></tr>`)}</tbody></table>
 </section>` : ""}
 ${out.trend.length ? html`<section class="card stack"><h2>${L(lang, "المكالمات كل يوم", "Calls per day")}</h2>
-  <ul class="stack">${out.trend.map((d) => html`<li class="row"><span class="small" style="min-width:7em">${d.day}</span><span style="display:inline-block;height:10px;width:${Math.round((d.attempts / maxDay) * 100)}%;background:var(--accent, #1a5647);border-radius:5px"></span><span class="small">${d.attempts}</span></li>`)}</ul>
+  <ul class="stack">${out.trend.map((d) => html`<li class="row"><span class="small cc-day">${d.day}</span><progress class="cc-bar" max="100" value="${Math.round((d.attempts / maxDay) * 100)}" aria-label="${d.attempts}">${d.attempts}</progress><span class="small">${d.attempts}</span></li>`)}</ul>
 </section>` : ""}
 ${compare && compare.runs.length > 1 ? html`<section class="card stack"><h2>${L(lang, `مقارنة الحملات (أول ${compare.days} يوم من كل حملة)`, `Runs compared (first ${compare.days} day(s) of each)`)}</h2>
   <table><thead><tr><th>${L(lang, "الحملة", "Run")}</th><th>${L(lang, "اتكلموا", "Attempted")}</th><th>${L(lang, "ردوا", "Reached")}</th><th>${L(lang, "تغطية", "Coverage")}</th><th>${L(lang, "ليدز", "Leads")}</th><th>${L(lang, "مُلّاك", "Owners")}</th><th>${L(lang, "وحدات", "Units")}</th></tr></thead>
