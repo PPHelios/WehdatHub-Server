@@ -37,6 +37,8 @@ const { imagesOf } = require("./units");
 const { L: L10n } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const upload = uploads([PHOTO, VOICE_MANY]);
+// Reading a description or voice notes waits on the AI: its own slots, so a busy AI never blocks saving.
+const uploadAi = uploads([PHOTO, VOICE_MANY], { pool: "ai" });
 
 for (const re of [/^\/units\/new$/, /^\/units\/extract$/, /^\/units\/review$/, /^\/units\/step-check$/, /^\/units\/[^/]+\/edit$/]) Session.allowMultipart(re);
 
@@ -243,7 +245,7 @@ function register(web, { pool, page, assets }) {
   });
 
   // ✨ Fill the form from a description or a voice note (AI extraction; what the form already says is kept).
-  web.post("/units/extract", upload, async (req, res) => {
+  web.post("/units/extract", uploadAi, async (req, res) => {
     const lang = langOf(req);
     const { broker } = req.session;
     const mode = req.body.version ? "edit" : "new";

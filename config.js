@@ -208,6 +208,9 @@ function loadConfig(env = process.env) {
     search: { aiFirstMinConfidence: int(env.SEARCH_AI_FIRST_MIN_CONFIDENCE, 3) },
     ai: {
       prices: parsePrices(env.AI_PRICES_JSON),
+      // Gemini calls this server sends per minute, all features together; the rest wait their turn. Under the project's
+      // per-model limits in AI Studio (Dec 2026: Flash-Lite 4,000, 3.6 and 3.8 Flash 1,000 a minute).
+      perMinute: int(env.AI_REQUESTS_PER_MINUTE, 300),
       quotas: {
         agencyDaily: int(env.AI_QUOTA_AGENCY_DAILY, 300),
         brokerDaily: int(env.AI_QUOTA_BROKER_DAILY, 400)
