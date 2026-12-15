@@ -673,22 +673,22 @@ ${V.leadHeader(lead, lang)}
   <form method="post" action="${path}/stage" id="change-stage">${hidden}</form>
   <div class="stage-choices" role="group" aria-label="${L(lang, "المرحلة", "Stage")}">
     ${Stages.STAGES.map(s => s === "lost"
-      ? html`<details class="stage-loss"><summary class="stage-choice"${lead.stage === s ? html` aria-current="step"` : ""}>${Stages.stageLabel(s, lang)}</summary>
+      ? html`<details class="stage-loss"><summary class="ui-chip stage-choice"${lead.stage === s ? html` aria-current="step"` : ""}>${Stages.stageLabel(s, lang)}</summary>
         <form method="post" action="${path}/stage">${hidden}<input type="hidden" name="stage" value="lost">
           <label>${L(lang, "سبب عدم إتمام الصفقة", "Why lost")}<input name="lost_reason" required pattern=".*\\S.*" maxlength="200" value="${lead.lost_reason || ""}"></label>
           <button type="submit" class="ui-btn">${L(lang, "تأكيد الخسارة", "Confirm lost")}</button>
         </form></details>`
-      : html`<button class="stage-choice" form="change-stage" type="submit" name="stage" value="${s}" aria-pressed="${s === lead.stage ? "true" : "false"}"${s === lead.stage ? html` disabled` : ""}>${Stages.stageLabel(s, lang)}</button>`)}
+      : html`<button class="ui-chip stage-choice" form="change-stage" type="submit" name="stage" value="${s}" aria-pressed="${s === lead.stage ? "true" : "false"}"${s === lead.stage ? html` disabled` : ""}>${Stages.stageLabel(s, lang)}</button>`)}
   </div>
 </section>
 <section class="card" id="note"><h2>📝 ${L(lang, "تحديث للليد", "Add update")}</h2>
   <form method="post" action="${path}/note" class="stack">${hidden}<textarea name="text" rows="2" maxlength="1000" required></textarea><button type="submit" class="secondary">${L(lang, "سجّل التحديث", "Save update")}</button></form>
 </section>
 </div>
-<div class="actions3"><form method="post" action="${path}/contacted">${hidden}<button type="submit" class="secondary">${icon("check", 20)} ${L(lang, "كلمته", "I called")}</button><button type="submit" name="outcome" value="no_answer" class="secondary" data-no-answer>📵 ${L(lang, "ما ردش", "No answer")}</button></form>
-  ${mayNudge(broker) && lead.assigned_broker_id && !Stages.isClosed(lead.stage) ? html`<form method="post" action="${path}/nudge"><input type="hidden" name="back_to" value="${path}"><button type="submit" class="secondary" data-nudge-one>🔔 ${L(lang, "اطلب تحديث من البروكر", "Ask the broker for an update")}</button></form>` : ""}
-  <form method="post" action="${path}/draft" class="ui-action-hint">${hidden}<button type="submit" class="secondary" data-ai="follow_up">${icon("chat", 20)} ${L(lang, "اكتبلي رسالة متابعة", "Draft a follow-up message")}</button>${tip(templatesFor(clientLangOf(lead, lang)).draft, lang)}</form>
-  <a class="btn secondary" href="/app/deals/new?lead=${Card.refLabel(lead.ref)}">${icon("deal", 20)} ${L(lang, "سجل صفقة", "Record deal")}</a></div>
+<div class="lead-actions"><form method="post" action="${path}/contacted">${hidden}<button type="submit" class="ui-btn quiet">${icon("check", 17)} ${L(lang, "كلمته", "I called")}</button><button type="submit" name="outcome" value="no_answer" class="ui-btn quiet" data-no-answer>${icon("phone", 17)} ${L(lang, "ما ردش", "No answer")}</button></form>
+  ${mayNudge(broker) && lead.assigned_broker_id && !Stages.isClosed(lead.stage) ? html`<form method="post" action="${path}/nudge"><input type="hidden" name="back_to" value="${path}"><button type="submit" class="ui-btn quiet" data-nudge-one>${icon("bell", 17)} ${L(lang, "اطلب تحديث من البروكر", "Ask the broker for an update")}</button></form>` : ""}
+  <form method="post" action="${path}/draft" class="ui-action-hint">${hidden}<button type="submit" class="ui-btn quiet" data-ai="follow_up">${icon("chat", 17)} ${L(lang, "اكتبلي رسالة متابعة", "Draft a follow-up message")}</button>${tip(templatesFor(clientLangOf(lead, lang)).draft, lang)}</form>
+  <a class="ui-btn quiet" href="/app/deals/new?lead=${Card.refLabel(lead.ref)}">${icon("deal", 17)} ${L(lang, "سجل صفقة", "Record deal")}</a></div>
 ${draft
   ? html`<section class="card notice ok" id="draft" data-follow-up-draft data-copy-scope>
   <h2>${draft.heading || html`✍️ ${L(lang, "رسالة المتابعة (راجعها قبل ما تبعت)", "Follow-up message (check it before sending)")}`}</h2>
@@ -717,13 +717,13 @@ ${manager ? html`<p class="muted" data-merge-hint>🔗 ${L(lang, "نفس الل�
 
 <section class="card" id="follow-up"><h2>📅 ${L(lang, "المتابعة", "Follow-up")}</h2>
   <p class="ui-form-hint">${L(lang, "حدد تذكير للمتابعة من غير ما تبعت رسالة للعميل.", "Set a reminder without messaging the client.")}</p>
-  <form method="post" action="${path}/follow-up" class="grid ui-compact-form">${hidden}
+  <form method="post" action="${path}/follow-up" class="stack ui-compact-form" id="follow-up-form">${hidden}
     ${dateTimeField({ label: L(lang, "التاريخ والوقت بتوقيت القاهرة", "Date and time (Cairo)"), value: lead.follow_up_status === "open" ? Stages.toCairoLocal(lead.next_follow_up_at) : Stages.nextHourLocal(), slots })}<input type="hidden" name="kind" value="call">
     <label>${L(lang, "ملاحظة", "Note")}<input name="note" maxlength="300" value="${lead.follow_up_status === "open" ? lead.follow_up_note || "" : ""}"></label>
-    <button type="submit">${L(lang, "حفظ المتابعة", "Save follow-up")}</button>
   </form>
-  ${lead.follow_up_status === "open" ? html`<form method="post" action="${path}/follow-up/done">${hidden}<button type="submit" class="secondary">✔️ ${L(lang, "المتابعة خلصت", "Follow-up done")}</button></form>
-  <form method="post" action="${path}/follow-up/postpone">${hidden}<button type="submit" class="secondary">📅 ${L(lang, "أجّل يوم", "Postpone a day")}</button></form>` : ""}
+  <div class="ui-row fu-actions"><button type="submit" form="follow-up-form" class="ui-btn">${L(lang, "حفظ المتابعة", "Save follow-up")}</button>
+  ${lead.follow_up_status === "open" ? html`<form method="post" action="${path}/follow-up/done">${hidden}<button type="submit" class="ui-btn quiet">${icon("check", 17)} ${L(lang, "المتابعة خلصت", "Follow-up done")}</button></form>
+  <form method="post" action="${path}/follow-up/postpone">${hidden}<button type="submit" class="ui-btn quiet">${icon("calendar", 17)} ${L(lang, "أجّل يوم", "Postpone a day")}</button></form>` : ""}</div>
 </section>
 
 ${leases.length

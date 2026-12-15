@@ -7,7 +7,8 @@
   document.querySelectorAll(".ui-date-field[data-slots]").forEach(function (box) {
     var data = JSON.parse(box.getAttribute("data-slots"));
     var input = box.querySelector("input[name=at]");
-    var save = input.form.querySelector("button[type=submit]");
+    // The save button may sit outside the form (form="…"), so look through everything the form owns.
+    var save = Array.prototype.filter.call(input.form.elements, function (e) { return e.type === "submit"; }).pop();
     var saveText = save.textContent;
     var who = function (i) { return data.text[i.kind] + " · " + i.name; };
     var make = function (tag, cls, parent, text) {

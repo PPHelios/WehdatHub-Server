@@ -574,10 +574,6 @@ body:has(input.pick:checked) .bulkbar { display: flex; }
 @media (hover: hover) { .lc-call:hover { transform: scale(1.04); } }
 .listrow b { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
 
-/* Lead page: three quick actions, stage chips, tabs */
-.actions3 { margin-bottom: 12px; }
-.actions3 form { display: contents; }
-.actions3 button, .actions3 .btn { flex-direction: column; gap: 2px; min-height: 64px; padding: 8px 4px; font-size: var(--t-sm); line-height: 1.25; }
 
 .ltabs .tab-bar { scrollbar-width: none; }
 .ltabs #lt-showing:checked ~ [data-tab="lt-showing"], .ltabs #lt-next:checked ~ [data-tab="lt-next"], .ltabs #lt-req:checked ~ [data-tab="lt-req"], .ltabs #lt-hist:checked ~ [data-tab="lt-hist"], .ltabs #lt-more:checked ~ [data-tab="lt-more"] { display: grid; }
@@ -1379,9 +1375,6 @@ a.owner-identity:hover b { text-decoration: underline; }
 .leadhead ul.tags { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0; list-style: none; justify-content: flex-start; }
 .leadhead ul.tags li a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: var(--radius-btn); border: 1px solid var(--line); background: var(--card); font-weight: 600; unicode-bidi: isolate; }
 .leadhead > p { margin: 0; }
-.actions3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: stretch; }
-.actions3 form, .actions3 .row { display: contents; }
-.actions3 .btn, .actions3 button { width: 100%; min-height: 48px; margin: 0; justify-content: center; }
 .ltabs .tab-bar { display: flex; gap: 6px; padding: 4px; border-radius: var(--radius-btn); background: var(--soft); overflow-x: auto; }
 .ltabs .tab-bar label { flex: 1 0 auto; text-align: center; padding: 10px 14px; border-radius: 10px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .ltabs .tab-panel { gap: 12px; margin-top: 12px; }
@@ -2352,16 +2345,13 @@ ol.results { gap: 12px; margin-top: 12px; }
 .unit-sections .acc-body :is(form.grid, form.stack) { background: transparent; padding: 0; border: 0; gap: 12px; }
 .unit-sections .acc-body :is(.btn, button) { font-size: var(--t-body-sm); padding: 8px 14px; min-block-size: 44px; }
 .unit-sections .acc-body :is([data-pin-form], #lease form.grid) > button { justify-self: start; }
-.unit-sections [data-share-form] > .row { grid-column: 1 / -1; }
-.unit-sections [data-share-form] select { flex: 0 1 180px; }
 @media (min-width: 680px) {
-  .unit-sections :is(#lease form.grid, [data-share-form]) { grid-template-columns: repeat(2, minmax(0,1fr)); align-items: end; }
+  .unit-sections #lease form.grid { grid-template-columns: repeat(2, minmax(0,1fr)); align-items: end; }
   .unit-sections #lease label:first-of-type { grid-column: 1 / -1; }
   .unit-sections [data-pin-form] .grid.two { grid-template-columns: minmax(120px, 1fr) minmax(0, 3fr); }
 }
 @media (max-width: 679px) {
   .unit-sections :is(#lease form.grid, [data-pin-form] .grid.two) { grid-template-columns: minmax(0,1fr); }
-  .unit-sections [data-share-form] > .row > * { flex: 1 1 130px; }
 }
 @media (min-width: 1024px) and (pointer: fine) {
   .unit-sections .acc-body :is(.btn, button, select, input:not([type=checkbox],[type=radio])) {
@@ -2595,7 +2585,6 @@ details.savebox[open] > form {
   gap: var(--sp-sm);
 }
 .leadhead .lc-top h1 { font-size: var(--t-title); font-weight: 700; }
-.leadhead .lc-top .chip { background: var(--card-sub); color: var(--muted); font-variant-numeric: tabular-nums; }
 .leadhead ul.tags li a {
   color: var(--brand-ink);
   background: var(--card-sub);
@@ -2609,18 +2598,6 @@ form[data-lang-switch] {
   border: 1px solid var(--line);
   box-shadow: var(--shadow-sm);
   margin-block: 14px;
-}
-.actions3 { gap: 10px; margin: 16px 0; }
-.actions3 .btn, .actions3 button {
-  border-radius: 14px;
-  background: var(--card-bg);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-sm);
-}
-.actions3 .btn:hover, .actions3 button:hover {
-  border-color: color-mix(in srgb, var(--brand) 45%, var(--line));
-  background: var(--brand-soft);
-  color: var(--brand-ink);
 }
 .bottom-bar {
   margin-top: 18px;
@@ -2737,9 +2714,6 @@ body:not(.has-tabbar) .savebar { inset-block-end: 0; padding-block-end: calc(10p
 .lead-extra > * + * { margin-top: 10px; }
 
 /* Lead page spacing and alignment: three equal quick actions with a gap, the message-preview tip on its own row, the update box stacked. */
-.actions3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.actions3 .ui-action-hint { display:flex; min-width:0; align-items:center; gap:4px; margin:0; }
-.actions3 button, .actions3 .btn { text-align: center; }
 
 /* Call buttons are green with light text in every state: the generic .btn hover sets the brand's dark text, unreadable on green. */
 .btn.call:hover, .btn.call:focus-visible, .btn.call:active,

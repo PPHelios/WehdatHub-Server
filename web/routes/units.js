@@ -363,32 +363,31 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
 
 🔗 ${fresh.url}`;
     const waBase = fresh ? (fresh.recipientPhone && Phone.waMeUrl(fresh.recipientPhone, copyIn(fresh.lang))) || `https://wa.me/?text=${encodeURIComponent(copyIn(fresh.lang))}` : "";
-    return html`<section class="card" id="share">
+    const shareForm = html`<form method="post" action="/app/units/${encodeURIComponent(listing.code)}/share" class="ui-compact-form share-form" data-share-form>
+    <label>${L(lang, "موبايل العميل أو كود الليد (اختياري)", "Client phone or lead reference (optional)")}
+      <input name="to" dir="ltr" inputmode="tel" maxlength="40" placeholder="01xxxxxxxxx · L-0042" autocomplete="off"></label>
+    <label>${L(lang, "لغة الرابط", "Link language")}<select name="lang"><option value="ar">العربية</option><option value="en"${clientLang === "en" ? raw(" selected") : ""}>English</option></select></label>
+    <label class="share-note">${L(lang, "ملاحظة (اختياري)", "Note (optional)")}<input name="note" maxlength="200"></label>
+    <button type="submit" class="ui-btn">${icon("link", 16)} ${L(lang, "اعمل رابط جديد", "Create link")}</button>
+  </form>`;
+    return html`<section class="ui-card ui-form-page share-card" id="share">
   <h2>${icon("link", 18)} ${L(lang, "رابط للعميل", "Link for a client")}</h2>
+  <p class="ui-muted">${L(lang, "الصفحة بتظهر للعميل الصور والمواصفات بس، مفيش بيانات داخلية. هيوصلك تنبيه لما العميل يفتحها.", "The client sees the photos and facts only, nothing internal. You get an alert when they open it.")}</p>
   ${notice ? html`<p class="card notice" role="status">${notice}</p>` : ""}
   ${fresh
-    ? html`<p class="share-url" data-share-url>${fresh.url}</p>
-  <div class="stack" data-msg-box data-copy-scope>
-    <label class="stack">${L(lang, "الرسالة (تقدر تعدلها قبل الإرسال)", "The message (edit it before sending)")}<textarea rows="9" data-share-copy data-copy-src data-ar="${copyIn("ar")}" data-en="${copyIn("en")}">${copyIn(fresh.lang)}</textarea></label>
-    <label>${L(lang, "لغة الرسالة", "Message language")} <select data-msg-lang><option value="ar"${fresh.lang === "en" ? "" : raw(" selected")}>العربية</option><option value="en"${fresh.lang === "en" ? raw(" selected") : ""}>English</option></select></label>
-    <p class="row"><a class="btn btn-wa" href="${waBase}" data-wa-base="${waBase}" rel="noopener" data-send-whatsapp>${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a> <button type="button" class="secondary small" data-copy="self" data-copy-fail="${L(lang, "مقدرتش أنسخ. حدد الرسالة وانسخها بإيدك.", "Couldn't copy. Select the message and copy it yourself.")}">📋 ${L(lang, "انسخ الرسالة", "Copy message")}</button> <button type="button" class="secondary small" data-copy="[data-share-url]" data-copy-fail="${L(lang, "مقدرتش أنسخ اللينك. حدده وانسخه بإيدك.", "Couldn't copy the link. Select it and copy it yourself.")}">🔗 ${L(lang, "انسخ اللينك", "Copy link")}</button></p>
+    ? html`<p class="share-url" dir="ltr" data-share-url>${fresh.url}</p>
+  <div class="stack ui-compact-form" data-msg-box data-copy-scope>
+    <label class="share-lang">${L(lang, "لغة الرسالة", "Message language")}<select data-msg-lang><option value="ar"${fresh.lang === "en" ? "" : raw(" selected")}>العربية</option><option value="en"${fresh.lang === "en" ? raw(" selected") : ""}>English</option></select></label>
+    <label>${L(lang, "الرسالة (تقدر تعدلها قبل الإرسال)", "The message (edit it before sending)")}<textarea rows="8" data-share-copy data-copy-src data-ar="${copyIn("ar")}" data-en="${copyIn("en")}">${copyIn(fresh.lang)}</textarea></label>
+    <div class="ui-row share-actions"><a class="ui-btn btn-wa" href="${waBase}" data-wa-base="${waBase}" rel="noopener" data-send-whatsapp>${icon("chat", 16)} ${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a><button type="button" class="ui-btn quiet" data-copy="self" data-copy-fail="${L(lang, "مقدرتش أنسخ. حدد الرسالة وانسخها بإيدك.", "Couldn't copy. Select the message and copy it yourself.")}">${icon("send", 16)} ${L(lang, "انسخ الرسالة", "Copy message")}</button><button type="button" class="ui-btn quiet" data-copy="[data-share-url]" data-copy-fail="${L(lang, "مقدرتش أنسخ اللينك. حدده وانسخه بإيدك.", "Couldn't copy the link. Select it and copy it yourself.")}">${icon("link", 16)} ${L(lang, "انسخ اللينك", "Copy link")}</button></div>
   </div>`
     : ""}
-  <form method="post" action="/app/units/${encodeURIComponent(listing.code)}/share" class="stack" data-share-form>
-    <label>${L(lang, "موبايل العميل أو كود الليد (اختياري)", "Phone or lead reference (optional)")}
-      <input name="to" dir="ltr" inputmode="tel" maxlength="40" placeholder="01xxxxxxxxx · L-0042" autocomplete="off"></label>
-    <label>${L(lang, "ملاحظة (اختياري)", "Note (optional)")} <input name="note" maxlength="200"></label>
-    <div class="row">
-      <select name="lang" aria-label="${L(lang, "لغة الرابط", "Link language")}"><option value="ar">العربية</option><option value="en"${clientLang === "en" ? raw(" selected") : ""}>English</option></select>
-      <button type="submit" class="ui-btn">${icon("link", 16)} ${L(lang, "رابط جديد", "New link")}</button>
-    </div>
-  </form>
+  ${fresh ? html`<details class="share-more"><summary class="ui-btn quiet">${icon("plus", 16)} ${L(lang, "اعمل رابط لعميل تاني", "Make a link for another client")}</summary>${shareForm}</details>` : shareForm}
   ${links.length
-    ? html`<ul class="muted">${links.map(
-        (k) => html`<li data-link-opens="${k.open_count}">${new Date(k.created_at).toISOString().slice(0, 10)} · ${k.channel}${k.recipient_phone ? html` · <bdi dir="ltr">${k.recipient_phone}</bdi>` : html` · ${L(lang, "من غير مستلم", "no recipient")}`} · ${L(lang, `اتفتح ${k.open_count} مرة`, `opened ${k.open_count} time(s)`)}${k.devices > 1 ? html` · ${L(lang, `من ${k.devices} أجهزة`, `from ${k.devices} devices`)}` : ""}${k.note ? html` · ${k.note}` : ""}</li>`
+    ? html`<h3>${L(lang, "روابط قبل كده", "Earlier links")}</h3><ul class="share-links">${links.map(
+        (k) => html`<li data-link-opens="${k.open_count}"><span>${k.recipient_phone ? html`<bdi dir="ltr">${k.recipient_phone}</bdi>` : L(lang, "من غير مستلم", "No recipient")}${k.note ? html` · ${k.note}` : ""}</span><span class="ui-muted">${new Date(k.created_at).toISOString().slice(0, 10)} · ${L(lang, `اتفتح ${k.open_count} مرة`, `opened ${k.open_count} time(s)`)}${k.devices > 1 ? html` · ${L(lang, `من ${k.devices} أجهزة`, `from ${k.devices} devices`)}` : ""}</span></li>`
       )}</ul>`
     : ""}
-  <p class="muted">${L(lang, "الصفحة بتظهر للعميل الصور والمواصفات بس — مفيش بيانات داخلية. هيوصلك تنبيه لما العميل يفتحها؛ فتحك إنت أو زمايلك وإنتو داخلين على الحساب مش بيتحسب.", "The page shows clients the photos and facts only — nothing internal. You get an alert when a client opens it; opens by you or your team while signed in are not counted.")}</p>
 </section>`;
   }
 
@@ -398,7 +397,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
     const { broker } = req.session;
     const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
     if (!listing || !Authz.canView(broker, listing) || Share.unshareable(listing)) return next();
-    return page(req, res, { title: listing.code, nav: "units", body: html`<h1 dir="ltr">${listing.code}</h1>${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}` });
+    return page(req, res, { title: listing.code, nav: "units", body: html`<h1><bdi dir="ltr">${listing.code}</bdi></h1>${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}` });
   });
 
   web.post("/units/:code/share", async (req, res, next) => {
@@ -413,7 +412,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
       return page(req, res, { title: listing.code, nav: "units", body: html`<h1>${listing.code}</h1><p class="card notice bad" role="alert">❌ ${msg}</p>${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}` }, 400);
     }
     const fresh = await Share.createShareLink(pool, broker, listing, { channel: "web", lang: linkLang, recipient, source: "web", note: String(req.body.note || "").trim() || null });
-    return page(req, res, { title: listing.code, nav: "units", body: html`<h1>${listing.code}</h1>${await shareSection(broker, listing, lang, { ...fresh, lang: linkLang }, null, req.cookies.aq_client_lang)}<p><a class="btn secondary small" href="/app/units/${encodeURIComponent(listing.code)}">${L(lang, "رجوع للوحدة", "Back to the unit")}</a></p>` });
+    return page(req, res, { title: listing.code, nav: "units", body: html`<h1>${listing.code}</h1>${await shareSection(broker, listing, lang, { ...fresh, lang: linkLang }, null, req.cookies.aq_client_lang)}<p class="ui-form-page"><a class="ui-btn quiet" href="/app/units/${encodeURIComponent(listing.code)}">${L(lang, "رجوع للوحدة", "Back to the unit")}</a></p>` });
   });
 
   // Photos to a client in one tap: the browser's share sheet (navigator.share with files) opens WhatsApp with the

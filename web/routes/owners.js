@@ -177,7 +177,7 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
   ${req.query.requested ? html`<p class="notice ok">📝 ${L(lang, "طلب تعديل الاسم اتبعت للموافقة", "Name change sent for approval")}</p>` : ""}
   <div class="owner-profile-grid">
     <header class="card owner-summary">
-      <div class="owner-identity"><div><h1>${phoneOrText(owner.name) || L(lang, "بدون اسم", "No name")}</h1>${owner.code ? html`<small><bdi dir="ltr">${owner.code}</bdi></small>` : ""}</div>${owner.is_private ? html`<span class="ui-pill warn">⭐ ${L(lang, "VIP", "VIP")}</span>` : ""}</div>
+      <div class="owner-identity"><div><h1>${phoneOrText(owner.name) || L(lang, "بدون اسم", "No name")}</h1>${owner.code ? html`<small><bdi dir="ltr">${owner.code}</bdi></small>` : ""}</div>${owner.is_private ? html`<span class="uc-pill tone-accent">⭐ ${L(lang, "VIP", "VIP")}</span>` : ""}</div>
       ${owner.phones?.length ? html`<div class="contact-chips">${owner.phones.map((p) => html`<a class="btn secondary phone" href="${Phone.telUrl(`+${p}`)}" dir="ltr">📞 ${phoneLtr(Phone.displayPhone(`+${p}`))}</a>`)}</div>` : ""}
       ${owner.flag ? html`<p class="notice warn">⚠️ ${owner.flag}</p>` : ""}
       ${owner.notes ? html`<p class="owner-notes">${owner.notes}</p>` : ""}

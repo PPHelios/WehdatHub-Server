@@ -65,7 +65,7 @@ const TYPE = Object.freeze({
 });
 
 /** Corners and heights shared by every button and field. Buttons come in three sizes with the same corners. */
-const SHAPE = Object.freeze({ radius: 20, "radius-btn": 14, "radius-field": 16, "btn-sm": 44, "btn-md": 48, "btn-lg": 56 });
+const SHAPE = Object.freeze({ radius: 20, "radius-btn": 14, "radius-field": 16, "btn-sm": 44, "btn-md": 48, "btn-lg": 56, "form-max": 640 });
 
 /**
  * Pairs that must be readable: [text, surface, least contrast]. 4.5 is the level for normal text, 3 for large text,

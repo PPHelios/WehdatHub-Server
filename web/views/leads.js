@@ -155,9 +155,9 @@ function leadHeader(lead, lang) {
   const next = open ? html`<span class="${late ? "bad-text" : ""}">${icon("calendar", 16)} ${lead.follow_up_kind === "viewing" ? L(lang, "معاينة", "Showing") : L(lang, "متابعة", "Follow-up")} · ${when(lead.next_follow_up_at, lang)}</span>`
     : Stages.isClosed(lead.stage) ? "—" : html`<a href="#follow-up">${icon("calendar",16)} ${L(lang, "حدّد متابعة", "Schedule follow-up")}</a>`;
   return html`<article class="card leadhead" data-lead="${Card.refLabel(lead.ref)}" data-version="${lead.version}">
-  <div class="lc-top"><h1>${phoneOrText(Card.displayName(lead, lang))}</h1><span class="chip" dir="ltr">${Card.refLabel(lead.ref)}</span>
-    <span class="chip new">${Stages.stageLabel(lead.stage, lang)}</span>
-    ${lead.hot_at ? html`<span class="chip hot">${L(lang, "مهتم جداً", "Very interested")}</span>` : ""}
+  <div class="lc-top"><h1>${phoneOrText(Card.displayName(lead, lang))}</h1><span class="uc-pill" dir="ltr">${Card.refLabel(lead.ref)}</span>
+    <span class="uc-pill tone-accent">${Stages.stageLabel(lead.stage, lang)}</span>
+    ${lead.hot_at ? html`<span class="uc-pill tone-warn">${L(lang, "مهتم جداً", "Very interested")}</span>` : ""}
     <ul class="tags lead-phones">${(lead.phones || []).map(p => html`<li><a href="${Phone.telUrl(p)}" dir="ltr">${icon("phone",16)} ${Phone.displayPhone(p)}</a></li>`)}</ul>
   </div>
   ${require("./ui").recordFacts([
