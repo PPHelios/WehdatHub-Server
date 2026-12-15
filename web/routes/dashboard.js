@@ -108,6 +108,17 @@ function preEndBanner(allowance, lang) {
 function agencyPage(d, lang, { team = "", ai = "", settings = "", open = 0, unitWarning = "", planWarning = "", from = "", to = "" } = {}) {
   // count: a whole number to count up (the <strong> stays the text a test or a no-script reader sees).
   const Charts = require("../views/charts");
+  // "↑ 12% vs the previous 30 days": the period of the same length just before. Nothing when that period had none.
+  const vsText = from && to ? L(lang, "عن الفترة اللي قبلها", "vs the period before")
+    : Number(d.days) === 1 ? L(lang, "عن امبارح", "vs yesterday") : L(lang, `عن الـ ${d.days} يوم قبلها`, `vs the previous ${d.days} days`);
+  const delta = (attr) => {
+    const now = attr === "commission" ? d.deals.commission : attr === "deals" ? d.deals.n : attr === "leads" ? d.leads : null;
+    const before = d.previous ? d.previous[attr] : null;
+    if (now === null || !before) return "";
+    const pct = Math.round(((now - before) / before) * 100);
+    const tone = pct > 0 ? "good" : pct < 0 ? "bad" : "";
+    return html`<span class="ui-delta${tone ? ` ${tone}` : ""}" dir="ltr">${pct > 0 ? "↑" : pct < 0 ? "↓" : ""} ${Math.abs(pct)}%</span>`;
+  };
   const kpi = (label, value, attr, count) => {
     const symbol = { leads: "leads", commission: "money", units: "units", deals: "deal" }[attr];
     const hint = attr === "units" ? L(lang, "متاحة الآن", "Available now") : attr === "commission" ? L(lang, "جنيه مصري", "Egyptian pounds") :
@@ -115,8 +126,8 @@ function agencyPage(d, lang, { team = "", ai = "", settings = "", open = 0, unit
     const trendLabel = attr === "units" ? L(lang, "إضافات آخر ٨ أسابيع من الوحدات المتاحة", "Active units added over 8 weeks") : L(lang, "آخر ٨ أسابيع", "Last 8 weeks");
     return html`<div class="ui-kpi" data-kpi="${attr}" data-figure>
       <span class="ui-kpi-label">${label}<span class="metric-symbol">${icon(symbol, 18)}</span></span>
-      <span class="ui-kpi-val" dir="ltr">${count === undefined ? html`<strong>${value}</strong>` : html`<span data-count-to="${Number(count)}" data-count-key="dash-${attr}"><strong>${value}</strong></span>`}</span>
-      <span class="metric-foot"><span>${hint}</span>${Charts.sparkline(d.trends[attr], trendLabel)}</span>
+      <span class="ui-kpi-val" dir="ltr">${count === undefined ? html`<strong>${value}</strong>` : html`<span data-count-to="${Number(count)}" data-count-key="dash-${attr}"><strong>${value}</strong></span>`}${delta(attr)}</span>
+      <span class="metric-foot"><span>${delta(attr) ? vsText : hint}</span>${Charts.sparkline(d.trends[attr], trendLabel)}</span>
     </div>`;
   };
   const q = d.brokerId ? `&broker=${d.brokerId}` : d.teamLeadId ? `&team=${d.teamLeadId}` : "";

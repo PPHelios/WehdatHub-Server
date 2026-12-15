@@ -108,6 +108,18 @@ describe("agency dashboard (7.2)", () => {
     expect(page.text).not.toContain("Rival");
   });
 
+  test("top cards compare with the period just before: previous counts and the change on the card", async () => {
+    await seedActivity();
+    const admin = await row("admin");
+    await h.pool.query("UPDATE leads SET created_at = now() - interval '40 days' WHERE id = (SELECT id FROM leads WHERE agency_id = $1 ORDER BY created_at LIMIT 1)", [admin.agency_id]);
+    const d = await Dash.agencyDashboard(h.pool, admin, { days: 30 });
+    expect(d.previous).toMatchObject({ leads: 1, deals: 0, commission: 0 });
+    const a = await signIn(h, "admin");
+    const page = await a.agent.get("/app/dashboard?days=30&lang=en");
+    expect(page.text).toMatch(/data-kpi="leads"[\s\S]*?class="ui-delta[^"]*"[^>]*>[^<]*%<\/span>[\s\S]*?vs the previous 30 days/);
+    expect(page.text).not.toMatch(/data-kpi="deals"[^]*?ui-delta[^]*?data-kpi="commission"/);
+  });
+
   test("the team filter narrows every number to one broker and ignores a broker of another agency", async () => {
     await seedActivity();
     const admin = await row("admin");
