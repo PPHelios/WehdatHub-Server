@@ -85,14 +85,18 @@ function brokerLabel(b, lang, now = new Date()) {
 }
 
 function requestFields(lang, v = {}, { card = false } = {}) {
-  return html`<details class="${card ? "card " : ""}fgroup lead-request-fields"${v.request_place || v.request_type || v.request_budget ? raw(" open") : ""}>
-    <summary>${L(lang, "العميل بيدور على إيه؟ (اختياري)", "What is the client looking for? (optional)")}</summary>
-    <div class="fbody grid">
+  const title = L(lang, "الليد بيدور على إيه؟ (اختياري)", "What is the lead looking for? (optional)");
+  // On the add form it shows open for a buyer or tenant, as in the app (app.css hides it for a seller or landlord).
+  const body = html`<div class="fbody grid">
       <label>${L(lang, "المنطقة أو الكمبوند", "Area or compound")}<input name="request_place" maxlength="120" value="${v.request_place || ""}"></label>
       <label>${L(lang, "نوع الوحدة", "Unit type")}<select name="request_type"><option value="">—</option>${PROPERTY_TYPES.map((type) => html`<option value="${type}"${sel(v.request_type === type)}>${typeLabel({ property_type: type }, lang)}</option>`)}</select></label>
       <label><span class="request-sale-budget">${L(lang, "أقصى سعر شراء", "Maximum purchase price")}</span><span class="request-rent-budget">${L(lang, "أقصى إيجار شهري", "Maximum monthly rent")}</span><input name="request_budget" dir="ltr" inputmode="numeric" maxlength="12" value="${v.request_budget || ""}"></label>
       <label>${L(lang, "العملة", "Currency")}<select name="request_currency">${["EGP", "USD", "EUR"].map((currency) => html`<option${sel(v.request_currency === currency)}>${currency}</option>`)}</select></label>
-    </div>
+    </div>`;
+  if (card) return html`<section class="card stack lead-request-fields"><h2>${title}</h2>${body}</section>`;
+  return html`<details class="fgroup lead-request-fields"${v.request_place || v.request_type || v.request_budget ? raw(" open") : ""}>
+    <summary>${title}</summary>
+    ${body}
   </details>`;
 }
 
@@ -108,7 +112,7 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
   ${error ? html`<p class="card notice bad" role="alert">${error}</p>` : ""}
   <section class="card stack">
     <h2>✨ ${L(lang, "املأ من الرسالة", "Fill from the message")}</h2>
-    <label>${L(lang, "رسالة الليد (انسخها وحطّها هنا)", "The client's message (paste it here)")}<textarea name="message" rows="4">${v.message || ""}</textarea></label>
+    <label>${L(lang, "رسالة الليد (انسخها وحطّها هنا)", "The lead's message (paste it here)")}<textarea name="message" rows="4">${v.message || ""}</textarea></label>
     <div class="row">
       <button type="button" class="secondary" data-ai="clients_text" hx-post="/app/leads/extract" hx-encoding="multipart/form-data" hx-include="#lead-form" hx-target="#lead-form" hx-swap="outerHTML">✨ ${L(lang, "املأ من الرسالة", "Fill from message")}</button>
       <button type="button" class="secondary" data-ai="voice_clients" data-voice-target="#lead-form" data-voice-url="/app/leads/extract" data-stop="■ ${L(lang, "إيقاف وإرسال", "Stop and send")}" data-unsupported="${L(lang, "المتصفح ده مش بيدعم التسجيل", "Recording is not supported here")}">🎙️ ${L(lang, "سجّل فويس", "Record voice")} <span class="muted">(${L(lang, `${Credits.costOf("voice")} رصيد`, `${Credits.costOf("voice")} credits`)})</span></button>
@@ -116,7 +120,7 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
     </div>
     <p class="muted">${L(lang, "اللي الذكاء الاصطناعي يفهمه بيتملى في الخانات تحت؛ راجعه قبل الحفظ.", "What the AI understands fills the fields below; check it before saving.")}</p>
   </section>
-  <section class="card stack"><h2>👤 ${L(lang, "الليد", "Client")}</h2>
+  <section class="card stack"><h2>👤 ${L(lang, "الليد", "Lead")}</h2>
   <div class="pills" role="group" aria-label="${L(lang, "النوع", "Type")}">${Stages.KINDS.map((k) => html`<label class="pill"><input type="radio" name="kind" value="${k}"${chk((v.kind || "buyer") === k)}><span>${Stages.kindLabel(k, lang)}</span></label>`)}</div>
   <div class="grid">
     ${phoneField(lang, { name: "phone1", label: L(lang, "الموبايل *", "Phone *"), value: v.phone1, required: true, bad: bad("phone1"), attrs: CHECK })}
@@ -141,10 +145,10 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
   <details class="card fgroup lawful"${erased || (v.lawful_basis && v.lawful_basis !== "client_request") ? raw(" open") : ""}><summary><span>${L(lang, "الأساس القانوني", "Lawful basis")}: <b>${Stages.basisLabel(v.lawful_basis || "client_request", lang)}</b></span></summary>
   <fieldset class="stack"><legend class="sr-only">${L(lang, "الأساس القانوني *", "Lawful basis *")}</legend>
     ${Stages.LAWFUL_BASES.map((b) => html`<label class="check"><input type="radio" name="lawful_basis" value="${b}"${chk((v.lawful_basis || "client_request") === b)} required> ${Stages.basisLabel(b, lang)}</label>`)}
-    ${erased ? html`<label class="check"><input type="checkbox" name="allow_erased" value="1"> ${L(lang, "الليد طلب يتمسح قبل كده، وهو اللي كلمنا تاني", "The client asked to be deleted before, and contacted us again")}</label>` : ""}
+    ${erased ? html`<label class="check"><input type="checkbox" name="allow_erased" value="1"> ${L(lang, "الليد طلب يتمسح قبل كده، وهو اللي كلمنا تاني", "The lead asked to be deleted before, and contacted us again")}</label>` : ""}
   </fieldset>
   </details>
-  <button type="submit" data-tg-main>💾 ${L(lang, "حفظ الليد", "Save the client")}</button>
+  <button type="submit" data-tg-main>💾 ${L(lang, "حفظ الليد", "Save the lead")}</button>
 </form>`;
 }
 

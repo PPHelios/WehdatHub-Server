@@ -2107,10 +2107,6 @@ label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { bo
 .portal-list { list-style: none; margin: var(--ui-4) 0 0; padding: 0; display: grid; gap: var(--ui-3); }
 .portal-list > .ui-card { margin: 0; display: grid; gap: var(--ui-3); }
 .portal-head, .portal-done { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-2); }
-.portal-unit { flex-wrap: wrap; align-items: center; gap: var(--ui-2); }
-.portal-link { display: flex; gap: var(--ui-2); align-items: center; }
-.portal-link input { flex: 0 0 8rem; inline-size: 8rem; }
-.portal-link button { flex: none; white-space: nowrap; }
 .portal-assign { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--ui-2); align-items: center; }
 @media (max-width: 560px) { .portal-assign { grid-template-columns: minmax(0, 1fr); } .portal-assign > button { justify-self: start; } }
 .portal-alerts { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--ui-3); margin-block-start: var(--ui-4); }

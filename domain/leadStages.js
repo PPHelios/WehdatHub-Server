@@ -31,8 +31,8 @@ const WANTS_UNIT = ["buyer", "tenant"];
 
 const LAWFUL_BASES = ["client_request", "consent", "existing_client"];
 const BASIS_LABELS = {
-  client_request: ["الليد طلب التواصل", "The client asked to be contacted"],
-  consent: ["موافقة العميل", "The client's consent"],
+  client_request: ["الليد طلب التواصل", "The lead asked to be contacted"],
+  consent: ["موافقة العميل", "The lead's consent"],
   existing_client: ["عميل حالي للشركة", "An existing client of the agency"]
 };
 
