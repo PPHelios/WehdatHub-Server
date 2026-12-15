@@ -397,7 +397,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
     const { broker } = req.session;
     const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
     if (!listing || !Authz.canView(broker, listing) || Share.unshareable(listing)) return next();
-    return page(req, res, { title: listing.code, nav: "units", body: html`<h1><bdi dir="ltr">${listing.code}</bdi></h1>${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}` });
+    return page(req, res, { title: listing.code, nav: "units", body: html`<div class="ui-form-col"><h1><bdi dir="ltr">${listing.code}</bdi></h1>${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}</div>` });
   });
 
   web.post("/units/:code/share", async (req, res, next) => {
@@ -412,7 +412,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
       return page(req, res, { title: listing.code, nav: "units", body: html`<h1>${listing.code}</h1><p class="card notice bad" role="alert">❌ ${msg}</p>${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}` }, 400);
     }
     const fresh = await Share.createShareLink(pool, broker, listing, { channel: "web", lang: linkLang, recipient, source: "web", note: String(req.body.note || "").trim() || null });
-    return page(req, res, { title: listing.code, nav: "units", body: html`<h1>${listing.code}</h1>${await shareSection(broker, listing, lang, { ...fresh, lang: linkLang }, null, req.cookies.aq_client_lang)}<p class="ui-form-page"><a class="ui-btn quiet" href="/app/units/${encodeURIComponent(listing.code)}">${L(lang, "رجوع للوحدة", "Back to the unit")}</a></p>` });
+    return page(req, res, { title: listing.code, nav: "units", body: html`<div class="ui-form-col"><h1>${listing.code}</h1>${await shareSection(broker, listing, lang, { ...fresh, lang: linkLang }, null, req.cookies.aq_client_lang)}<p class="ui-form-page"><a class="ui-btn quiet" href="/app/units/${encodeURIComponent(listing.code)}">${L(lang, "رجوع للوحدة", "Back to the unit")}</a></p></div>` });
   });
 
   // Photos to a client in one tap: the browser's share sheet (navigator.share with files) opens WhatsApp with the

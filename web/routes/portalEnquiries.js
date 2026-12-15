@@ -80,13 +80,13 @@ function enquiryRow(e, brokers, lang) {
 
 /** The tab's content (inside the Leads page): the intro, the owner's mute and the table. */
 function enquiriesPanel({ rows, brokers, lang, owner, alertsOn, notice }) {
-  return html`${notice || ""}
+  return html`<div class="ui-form-col">${notice || ""}
 <p class="ui-muted portal-intro">${L(lang, "استفسارات Bayut وDubizzle وNawy. الاسم والرابط بس. لما تضيف الرقم وتحوّل للبروكر، الاستفسار بيبقى ليد.", "Enquiries from Bayut, Dubizzle and Nawy: name and link only. Add the phone and assign a broker, and it becomes a lead.")}</p>
 ${pasteBox(brokers, lang)}
 ${rows.length
   ? html`<ul class="portal-list">${rows.map((e) => enquiryRow(e, brokers, lang))}</ul>`
   : emptyState({ lang, text: L(lang, "مفيش استفسارات لسه.", "No enquiries yet."), retry: false })}
-${owner ? html`<form method="post" action="/app/portal-enquiries/alerts" class="ui-card ui-compact-form portal-alerts"><label><input type="checkbox" name="on" value="1" ${alertsOn ? "checked" : ""}> ${L(lang, "تنبيهات الاستفسارات ليا (إنت المالك بس)", "Enquiry alerts for me (the owner only)")}</label><button type="submit" class="ui-btn quiet sm">${L(lang, "حفظ", "Save")}</button></form>` : ""}`;
+${owner ? html`<form method="post" action="/app/portal-enquiries/alerts" class="ui-card ui-compact-form portal-alerts"><label><input type="checkbox" name="on" value="1" ${alertsOn ? "checked" : ""}> ${L(lang, "تنبيهات الاستفسارات ليا (إنت المالك بس)", "Enquiry alerts for me (the owner only)")}</label><button type="submit" class="ui-btn quiet sm">${L(lang, "حفظ", "Save")}</button></form>` : ""}</div>`;
 }
 
 /** Loads and renders the tab for a manager. */

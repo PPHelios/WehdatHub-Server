@@ -532,7 +532,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     const brokers = isManager(broker) ? await activeBrokers(pool, broker.agency_id) : null;
     const extraSources = await IntakeUrls.sourcesFor(pool, broker.agency_id);
     const campaigns = await Campaigns.pickList(pool, broker.agency_id);
-    return page(req, res, { title: L(lang, "ليد جديد", "New lead"), nav: "leads", body: html`${pageHeading({ title: L(lang, "ليد جديد", "New lead") })}${V.leadForm({ lang, csrf: req.session.csrf, brokers, extraSources, campaigns, ...opts })}` }, status);
+    return page(req, res, { title: L(lang, "ليد جديد", "New lead"), nav: "leads", body: html`<div class="ui-form-col wide">${pageHeading({ title: L(lang, "ليد جديد", "New lead") })}${V.leadForm({ lang, csrf: req.session.csrf, brokers, extraSources, campaigns, ...opts })}` }, status);
   };
 
   /** Prefill from shared or pasted text: the numbers written in it, no AI. */
@@ -931,7 +931,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
         too_many_requests: L(lang, `الحد الأقصى ${LeadRequests.MAX_REQUESTS} طلبات لليد؛ امسح واحد الأول.`, `At most ${LeadRequests.MAX_REQUESTS} requests per client; remove one first.`),
         too_many_requests_broker: L(lang, "وصلت للحد الأقصى: 30 طلب مفتوح. امسح طلب قديم الأول.", "You have 30 open requests, the maximum. Remove an old one first.")
       }[r.error] || ErrorText.ofOrGeneric(r.error, lang);
-      return leadPage(req, res, fresh, { status: 422, notice: `⚠️ ${why}` });
+      return leadPage(req, res, fresh, { status: 422, notice: `⚠️ ${why}</div>` });
     });
   }
 

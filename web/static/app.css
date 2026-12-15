@@ -2990,7 +2990,7 @@ main:has(.leadcard .pick:checked) { padding-block-end: 130px; }
 }
 
 /* Add and Edit use the same section cards, field sizes and review. */
-main:has(> #unit-form) > .uf-top, #unit-form { max-inline-size: 940px; margin-inline: auto; }
+main:has(> #unit-form) > .uf-top, #unit-form { max-inline-size: var(--form-wide); margin-inline: auto; }
 main:has(> #unit-form) > .uf-top { align-items: center; gap: 8px; margin-block-end: 12px; }
 main:has(> #unit-form) > .uf-top h1 { margin: 0; overflow-wrap: anywhere; }
 main:has(> #unit-form) > .uf-top a {

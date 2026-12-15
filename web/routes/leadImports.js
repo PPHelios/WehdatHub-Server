@@ -62,7 +62,7 @@ const who = (i, lang) => html`${i.name || L(lang, "بدون اسم", "No name")}
 function formBody(req, { error = null, assets = null } = {}) {
   const lang = langOf(req);
   const manager = isManager(req.session.broker);
-  return html`<h1>${L(lang, "تحميل ليدز من ملف", "Import leads from a file")}</h1>
+  return html`<div class="ui-form-col"><h1>${L(lang, "تحميل ليدز من ملف", "Import leads from a file")}</h1>
 ${error ? html`<p class="card notice bad" role="alert">⚠️ ${error}</p>` : ""}
 <form method="post" action="/app/leads/import" enctype="multipart/form-data" class="ui-card ui-form-page ui-compact-form import-form" data-progress data-people-grid data-grid-url="/app/leads/import/grid">
   <input type="hidden" name="_csrf" value="${req.session.csrf}">
@@ -74,7 +74,7 @@ ${error ? html`<p class="card notice bad" role="alert">⚠️ ${error}</p>` : ""
     : ""}
   <div data-pg-status hidden></div>
   <button type="submit" class="ui-btn import-go">${L(lang, "راجع الملف", "Review the file")}</button>
-</form>
+</form></div>
 ${assets ? html`<script src="${assets.url("zipread.js")}" defer></script><script src="${assets.url("xlsxread.js")}" defer></script><script src="${assets.url("peopleImport.js")}" defer></script>` : ""}`;
 }
 

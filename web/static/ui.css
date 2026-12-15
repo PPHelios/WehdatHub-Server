@@ -2037,6 +2037,9 @@ label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { bo
 
 /* A form that has a page of its own stays at a readable width. */
 .ui-form-page { max-inline-size: var(--form-max); }
+.ui-form-col { max-inline-size: var(--form-max); margin-inline: auto; }
+.ui-form-col.wide { max-inline-size: var(--form-wide); }
+.ui-form-col > .ui-form-page { max-inline-size: none; }
 .share-card { display: grid; gap: var(--ui-3); }
 .share-card h2, .share-card h3, .share-card p { margin: 0; }
 .share-card h3 { font-size: var(--t-body-ui); }
@@ -2101,7 +2104,7 @@ label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { bo
 .portal-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--ui-3); align-items: end; }
 .portal-form > .portal-msg { grid-column: 1 / -1; }
 .portal-form > .portal-go { grid-column: 1 / -1; justify-self: start; }
-.portal-list { list-style: none; margin: var(--ui-4) 0 0; padding: 0; display: grid; gap: var(--ui-3); max-inline-size: var(--form-max); }
+.portal-list { list-style: none; margin: var(--ui-4) 0 0; padding: 0; display: grid; gap: var(--ui-3); }
 .portal-list > .ui-card { margin: 0; display: grid; gap: var(--ui-3); }
 .portal-head, .portal-done { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-2); }
 .portal-unit { flex-wrap: wrap; align-items: center; gap: var(--ui-2); }
@@ -2110,5 +2113,5 @@ label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { bo
 .portal-link button { flex: none; white-space: nowrap; }
 .portal-assign { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--ui-2); align-items: center; }
 @media (max-width: 560px) { .portal-assign { grid-template-columns: minmax(0, 1fr); } .portal-assign > button { justify-self: start; } }
-.portal-alerts { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--ui-3); max-inline-size: var(--form-max); margin-block-start: var(--ui-4); }
+.portal-alerts { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--ui-3); margin-block-start: var(--ui-4); }
 @media (max-width: 560px) { .portal-form { grid-template-columns: minmax(0, 1fr); } }
