@@ -33,17 +33,19 @@ const page = Math.max(p95("http_req_duration{kind:page}") ?? 0, p95("http_req_du
 const search = p95("http_req_duration{kind:search}");
 const errors = rate("server_errors") ?? 0;
 const busy = rate("flyer_busy") ?? 0;
+const flows = rate("flow_failed") ?? 0;
 const checks = [
   ["pages", page < 800, `${Math.round(page)} ms`],
   ["search", (search ?? 0) < 1500, `${Math.round(search ?? 0)} ms`],
   ["errors", errors < 0.01, `${(errors * 100).toFixed(2)}%`],
   ["CPU", cpu === null || cpu < 70, cpu === null ? "n/a" : `${cpu.toFixed(0)}%`],
   ["memory", memMax === null || memMax < 10 * GB, memMax === null ? "n/a" : `${(memMax / GB).toFixed(2)} GB`],
-  ["flyers busy", busy < 0.1, `${(busy * 100).toFixed(1)}%`]
+  ["flyers busy", busy < 0.1, `${(busy * 100).toFixed(1)}%`],
+  ["saves and imports failed", flows < 0.05, `${(flows * 100).toFixed(1)}%`]
 ];
 const failed = checks.filter((c) => !c[1]).map((c) => c[0]);
 const line = `| ${label} | ${checks.map((c) => `${c[1] ? "" : "❌ "}${c[2]}`).join(" | ")} | ${count("http_reqs")} | ${count("rate_limited")} | ${failed.length ? "fail: " + failed.join(", ") : "pass"} |`;
-const head = "| Run | Pages p95 | Search p95 | Errors | CPU avg | Memory max | Flyers busy | Requests | Rate limited | Result |\n|---|---|---|---|---|---|---|---|---|---|";
+const head = "| Run | Pages p95 | Search p95 | Errors | CPU avg | Memory max | Flyers busy | Saves/imports failed | Requests | Rate limited | Result |\n|---|---|---|---|---|---|---|---|---|---|---|";
 
 const out = process.env.GITHUB_STEP_SUMMARY;
 let text = "";

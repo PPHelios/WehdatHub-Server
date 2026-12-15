@@ -136,17 +136,18 @@ echo "Data: $(grep -c '"sid"' <(tr '{' '\n' <"$OUT/users.json")) brokers signed 
 
 case $MODE in
   smoke)
-    SMOKE=1 k6run smoke 20 2m
+    SMOKE=1 k6run smoke 20 3m
     node "$ROOT/tests/load/judge.js" smoke "$OUT/k6-smoke.json" "$OUT/res-smoke.csv" --head --report
     health_after || fail "the server restarted or went down"
     slow_queries
     # The smoke run proves the test works: any server error or missing request kind fails it (speed is not judged here).
     node -e '
       const m = require(process.argv[1]).metrics;
-      const kinds = ["page", "search", "write", "ai", "telegram"].filter((k) => !(m[`http_req_duration{kind:${k}}`]?.values?.count > 0));
+      const kinds = ["page", "search", "write", "ai", "telegram", "import"].filter((k) => !(m[`http_req_duration{kind:${k}}`]?.values?.count > 0));
       if (kinds.length) { console.log("::error::no requests of kind: " + kinds.join(", ")); process.exit(1); }
       if ((m.server_errors?.values?.rate || 0) > 0) { console.log("::error::server errors: " + (m.server_errors.values.rate * 100).toFixed(1) + "%"); process.exit(1); }
-      const bad = (m.checks?.values?.fails || 0); console.log("checks failed: " + bad);' "$OUT/k6-smoke.json" || { grep -o 'server error: .*' "$OUT/k6-smoke.log" | head -n 20; docker logs app 2>&1 | grep -iE 'error|500' | head -n 20; exit 1; }
+      if ((m.flow_failed?.values?.rate || 0) > 0) { console.log("::error::saves or imports that did not finish: " + (m.flow_failed.values.rate * 100).toFixed(1) + "%"); process.exit(1); }
+      const bad = (m.checks?.values?.fails || 0); console.log("checks failed: " + bad);' "$OUT/k6-smoke.json" || { grep -oE '(server error|flow failed): .*' "$OUT/k6-smoke.log" | head -n 20; docker logs app 2>&1 | grep -iE 'error|500' | head -n 20; exit 1; }
     ;;
   steps)
     last=0; head=--head
