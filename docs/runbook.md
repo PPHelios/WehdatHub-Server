@@ -46,7 +46,8 @@ Secrets are set in Coolify (`wehdathub-app` → Environment Variables); `render.
 | `SLOW_QUERY_MS` | no | `1000` | Slow-query log threshold. |
 | `SLOW_REQUEST_MS` | no | `2000` | A website page slower than this is stored in the problem log (kind slow), one row per page per minute. |
 | `TELEGRAM_SEND_GAP_MS` | no | `40` | Smallest gap between Telegram sends, so a mass send stays under Telegram's limit of about 30 a second. |
-| `UPLOADS_IN_PARALLEL` | no | `4` | How many photo or file uploads the website handles at once; others are told to retry in a few seconds (keeps memory safe on the free plan). |
+| `UPLOADS_IN_PARALLEL` | no | `16` | How many photo or file uploads the website handles at once; others are told to retry in a few seconds (keeps memory safe: 16 is about 2.4 GB at worst). |
+| `AI_REQUESTS_PER_MINUTE` | no | `300` | Gemini calls per minute for the whole server, all features together; the rest wait in line. Keep it under the per-model limits in AI Studio (Dec 2026: Flash-Lite 4,000, 3.6 and 3.8 Flash 1,000). |
 | `WEBHOOK_ALLOW_UNSIGNED` | no | — | Local development only; ignored in production. |
 | `WEB_PUSH_PUBLIC_KEY` / `WEB_PUSH_PRIVATE_KEY` | yes | — | VAPID keys for website notifications (web push). Generate once: `node -e "console.log(require('web-push').generateVAPIDKeys())"`. Rotating them turns push off for every broker until they turn it on again in ⚙️ Settings. |
 | `LEAD_HASH_KEY` | yes | dev key outside production | Secret for the keyed hash (HMAC-SHA256) of an erased client's phone in `lead_erasures`, so a re-capture can say "this client asked to be deleted" without keeping the number. Generate once: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. Never rotate it casually: earlier erasures stop matching. |
