@@ -5,7 +5,6 @@ const Notifications = require("../../lib/notifications");
 const WebPush = require("../../lib/channels/webpush");
 const { getConfig } = require("../../config");
 const { html } = require("../html");
-const { panelTabs } = require("../views/tabs");
 const { sectionTabBar, shortcutList } = require("../views/ui");
 const { switchField } = require("../views/switches");
 const { fxForm, capsForm } = require("../views/agencySettings");
@@ -34,15 +33,16 @@ const hh = (h) => `${String(h).padStart(2, "0")}:00`;
 /** My profile photo: upload (re-encoded and stored in Supabase Storage, never on disk) or remove. */
 function avatarCard(lang, url, notice) {
   const msg = { saved: ["✅ الصورة اتحفظت.", "✅ Photo saved."], removed: ["الصورة اتشالت.", "Photo removed."], bad: ["❌ الصورة مش مفهومة. حمّل PNG أو JPG أو WebP أقل من 2 ميجا.", "❌ Unreadable image. Upload a PNG, JPG or WebP under 2 MB."], failed: ["❌ الصورة ماتحفظتش؛ جرّب تاني.", "❌ The photo was not saved; try again."] }[notice];
-  return html`<section class="card stack" id="profile-photo" data-profile-photo>
-  <h2>📷 ${L(lang, "صورتي", "My photo")}</h2>
+  return html`<section class="ui-card stack" id="profile-photo" data-profile-photo>
+  <h2>${L(lang, "صورتي", "My photo")}</h2>
+  <p class="muted">${L(lang, "بتظهر جنب اسمك.", "Shown next to your name.")}</p>
   ${msg ? html`<p class="notice" role="status" data-avatar-notice="${notice}">${L(lang, ...msg)}</p>` : ""}
-  <div class="avatar-form">${url ? html`<img src="${url}" alt="" data-avatar-img>` : html`<span class="muted" data-avatar-none>${L(lang, "لسه مفيش صورة.", "No photo yet.")}</span>`}
-  <form method="post" action="/app/settings/avatar" enctype="multipart/form-data" class="row">
+  <div class="avatar-form">${url ? html`<img src="${url}" alt="" data-avatar-img>` : html`<span class="avatar-empty" data-avatar-none role="img" aria-label="${L(lang, "لسه مفيش صورة.", "No photo yet.")}">${require("../icons").icon("photos", 24)}</span>`}
+  <form method="post" action="/app/settings/avatar" enctype="multipart/form-data" class="ui-row avatar-upload">
     <input type="file" name="photo" accept="image/png,image/jpeg,image/webp" required>
-    <button type="submit" class="secondary">${L(lang, "ارفع الصورة", "Upload photo")}</button>
+    <button type="submit" class="ui-btn quiet">${L(lang, "ارفع الصورة", "Upload photo")}</button>
   </form></div>
-  ${url ? html`<form method="post" action="/app/settings/avatar/remove"><button type="submit" class="link">${L(lang, "شيل الصورة", "Remove photo")}</button></form>` : ""}
+  ${url ? html`<form method="post" action="/app/settings/avatar/remove"><button type="submit" class="ui-btn quiet sm danger">${L(lang, "شيل الصورة", "Remove photo")}</button></form>` : ""}
 </section>`;
 }
 
@@ -53,16 +53,16 @@ async function loadBroker(pool, broker) {
 
 /** Managers: the agency's logo (shown on client pages and payment-schedule PDFs). */
 function brandSection(lang, agency, notice) {
-  return html`<section class="card stack" id="brand">
-  <h2>🏢 ${L(lang, "شعار الشركة", "Agency logo")}</h2>
+  return html`<section class="ui-card stack" id="brand">
+  <h2>${L(lang, "شعار الشركة", "Agency logo")}</h2>
   ${notice || ""}
   <p class="muted">${L(lang, "بيظهر للعملاء على صفحات الوحدات وجداول الدفع PDF مع اسم الشركة ورقم البروكر.", "Clients see it on unit pages and payment-schedule PDFs, with the agency's name and the broker's number.")}</p>
   ${agency.logo_url ? html`<img class="logo" src="${Storage.photoUrl(agency.logo_url)}" alt="" data-agency-logo>` : html`<p class="muted" data-agency-logo="none">${L(lang, "لسه مفيش شعار.", "No logo yet.")}</p>`}
   <form method="post" action="/app/settings/logo" enctype="multipart/form-data" class="row">
     <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" required>
-    <button type="submit" class="secondary">${L(lang, "تحميل الشعار", "Upload logo")}</button>
+    <button type="submit" class="ui-btn quiet">${L(lang, "تحميل الشعار", "Upload logo")}</button>
   </form>
-  ${agency.logo_url ? html`<form method="post" action="/app/settings/logo/remove" data-confirm="${L(lang, `تشيل شعار الشركة؟ مش هينفع ترجع.`, `Remove the agency logo? This can't be undone.`)}"><button type="submit" class="link">${L(lang, "شيل الشعار", "Remove the logo")}</button></form>` : ""}
+  ${agency.logo_url ? html`<form method="post" action="/app/settings/logo/remove" data-confirm="${L(lang, `تشيل شعار الشركة؟ مش هينفع ترجع.`, `Remove the agency logo? This can't be undone.`)}"><button type="submit" class="ui-btn quiet sm danger">${L(lang, "شيل الشعار", "Remove the logo")}</button></form>` : ""}
 </section>`;
 }
 
@@ -84,10 +84,15 @@ function notifyRow(k, policy, broker, lang, tgOn) {
     [pushChannel, L(lang, "إشعارات الموقع والتطبيق", "Website and app push"), true]
   ].filter(([, , show]) => show);
   const chFixed = fixed("channel");
-  return html`<div class="notify-row" data-notify="${k}"><label>${Notifications.KIND_LABELS[k][lang === "en" ? 1 : 0]}${lockNote}</label>
-  ${urgent ? html`<p class="muted small">${L(lang, "دايماً شغّال وفوري", "Always on and immediate")}</p>` : html`<div data-settings-autosave>${switchField({ name: `on_${k}`, value: "1", send0: true, on: eff.enabled, lang, disabled: fixed("on"), label: L(lang, "تشغيل", "On"), sentence: L(lang, "شغّله عشان توصلك التنبيهات دي.", "Turn on to get these alerts.") })}</div>`}
+  const name = Notifications.KIND_LABELS[k][lang === "en" ? 1 : 0];
+  return html`<div class="notify-row" data-notify="${k}">
+  ${urgent
+    ? html`<div class="notify-head"><b>${name}</b>${lockNote}<span class="muted small">${L(lang, "دايماً شغّال وفوري", "Always on and immediate")}</span></div>`
+    : html`<div data-settings-autosave>${switchField({ name: `on_${k}`, value: "1", send0: true, on: eff.enabled, lang, disabled: fixed("on"), label: html`${name}${lockNote}` })}</div>`}
+  <div class="notify-opts">
   <label>${L(lang, "القناة", "Channel")} <select name="ch_${k}" data-kind="${k}"${chFixed ? html` data-fixed` : ""}${chFixed || !eff.enabled ? html` disabled` : ""}${!chFixed ? html` data-settings-preference` : ""}>${chOpts.map(([v, text]) => html`<option value="${v}"${shownChannel === v ? html` selected` : ""}>${text}</option>`)}</select></label>
   ${urgent ? "" : html`<label>${L(lang, "التكرار", "How often")} <select name="fq_${k}" data-kind="${k}"${fixed("frequency") ? html` data-fixed` : ""}${fixed("frequency") || !eff.enabled ? html` disabled` : ""}${!fixed("frequency") ? html` data-settings-preference` : ""}>${[["immediate", L(lang, "فوري", "Immediately")], ["hourly", L(lang, "كل ساعة (ملخص)", "Hourly (summary)")], ["daily", L(lang, "يومياً ٩ الصبح (ملخص)", "Daily at 9 (summary)")]].map(([v, text]) => html`<option value="${v}"${eff.frequency === v ? html` selected` : ""}>${text}</option>`)}</select></label>`}
+  </div>
 </div>`;
 }
 
@@ -100,26 +105,42 @@ function ownerAlertsCard(lang, settings, { signupOpen = false } = {}) {
     ["medium", L(lang, "المتوسطة والعالية", "Medium and up")],
     ["high", L(lang, "العالية بس", "High only")]
   ];
-  return html`<form method="post" action="/app/settings/owner-alerts" class="card stack" id="owner-alerts" data-owner-alerts>
-  <h2>📣 ${L(lang, "تنبيهات ليا", "Alerts to me")}</h2>
+  return html`<form method="post" action="/app/settings/owner-alerts" class="ui-card stack" id="owner-alerts" data-owner-alerts>
+  <h2>${L(lang, "تنبيهات ليا", "Alerts to me")}</h2>
   <p class="muted">${L(lang, "اختار التنبيهات اللي توصلك عن التطبيق نفسه (تيليجرام والإشعارات).", "Choose which alerts about the app itself reach you (Telegram and notifications).")}</p>
   ${allOff ? html`<p class="notice bad" role="alert" data-owner-alerts-warning>⚠️ ${L(lang, "كل التنبيهات مقفولة. مش هيوصلك أي حاجة، حتى لو التطبيق وقع.", "Every alert is off. You will hear nothing, even if the app breaks.")}</p>` : ""}
   <label>${L(lang, "ابعتلي", "Send me")} <select name="minSeverity">${minOpts.map(([v, text]) => html`<option value="${v}"${settings.minSeverity === v ? html` selected` : ""}>${text}</option>`)}</select></label>
   ${OwnerAlerts.CATEGORIES.map((c) => switchField({ name: `on_${c.id}`, value: "1", send0: true, on: !settings.off.includes(c.id), lang, id: `oa-${c.id}`, label: html`${c[lang === "en" ? "en" : "ar"]} <span class="sev sev-${c.severity}">${OwnerAlerts.SEVERITY_LABELS[c.severity][en]}</span>` }))}
-  <h3>🏢 ${L(lang, "التسجيل", "Sign-ups")}</h3>
-  <p class="muted">${signupOpen ? L(lang, "التجربة المجانية مفتوحة.", "Free trial sign-up is open.") : L(lang, "التجربة المجانية مقفولة.", "Free trial sign-up is closed.")} <a href="/app/owner#signups">${L(lang, "غيّرها من هنا", "Change it here")}</a></p>
-  <button type="submit">${L(lang, "حفظ", "Save")}</button>
+  <h3>${L(lang, "التسجيل", "Sign-ups")}</h3>
+  <p class="muted">${signupOpen ? L(lang, "التجربة المجانية مفتوحة.", "Free trial sign-up is open.") : L(lang, "التجربة المجانية مقفولة.", "Free trial sign-up is closed.")} </p>
+  <div class="ui-row"><a class="ui-btn quiet sm" href="/app/owner#signups">${L(lang, "غيّر التسجيل", "Change sign-ups")}</a></div>
+  <button type="submit" class="ui-btn">${L(lang, "حفظ", "Save")}</button>
 </form>`;
 }
 
-/** Theme: light, dark or the phone's choice (the same buttons as the More page; web/static/app.js remembers it). */
-function appearanceCard(lang) {
-  return html`<section class="card stack" id="appearance">
-  <h2>🎨 ${L(lang, "المظهر", "Appearance")}</h2>
-  <div class="row" data-theme-row>
-    <button type="button" class="chip" data-theme-set="system">${L(lang, "النظام", "System")}</button>
-    <button type="button" class="chip" data-theme-set="light">${L(lang, "فاتح", "Light")}</button>
-    <button type="button" class="chip" data-theme-set="dark">${L(lang, "داكن", "Dark")}</button>
+/** Language and theme in one card: the site's language, the language for shared unit pages, and light/dark (web/static/app.js remembers the theme). */
+function languageCard(lang, { shareLang, shareSaved }) {
+  const opts = (v) => html`<option value="ar"${v !== "en" ? html` selected` : ""}>العربية</option><option value="en"${v === "en" ? html` selected` : ""}>English</option>`;
+  return html`<section class="ui-card stack" id="appearance">
+  <h2>${L(lang, "اللغة والشكل", "Language and theme")}</h2>
+  <div class="ui-fields">
+    <form class="ui-form stack" method="post" action="/app/settings/site-language" data-settings-language>
+      <label>${L(lang, "لغة الموقع ورسايل البوت", "Website and bot language")} <select name="lang">${opts(lang)}</select></label>
+      <button type="submit" class="ui-btn sm">${L(lang, "حفظ", "Save")}</button>
+    </form>
+    ${shareLang === null ? "" : html`<form class="ui-form stack" id="client-language" method="post" action="/app/settings/client-language" data-settings-language>
+      <label>${L(lang, "لغة الوحدات اللي بتشاركها", "Language for units you share")} <select name="lang">${opts(shareLang)}</select></label>
+      <p class="ui-form-hint">${L(lang, "العميل بيشوف صفحة الوحدة باللغة دي.", "Clients see shared unit pages in this language.")}</p>
+      <button type="submit" class="ui-btn sm">${L(lang, "حفظ", "Save")}</button>${shareSaved ? html`<span role="status">${L(lang, "اتحفظت.", "Saved.")}</span>` : ""}
+    </form>`}
+  </div>
+  <div class="stack" role="group" aria-labelledby="theme-label">
+    <p class="ui-form-hint" id="theme-label">${L(lang, "الشكل", "Theme")}</p>
+    <div class="ui-row" data-theme-row>
+      <button type="button" class="ui-chip" data-theme-set="system">${L(lang, "زي الجهاز", "Same as device")}</button>
+      <button type="button" class="ui-chip" data-theme-set="light">${L(lang, "فاتح", "Light")}</button>
+      <button type="button" class="ui-chip" data-theme-set="dark">${L(lang, "داكن", "Dark")}</button>
+    </div>
   </div>
 </section>`;
 }
@@ -137,7 +158,7 @@ async function agencySection({ pool, req, broker, lang, brandHtml }) {
   const { privacySection, brokerEditSection, leadScopeSection, dataEntryColdCallSection } = require("./dashboard");
   const owner = isAgencyOwner(broker);
   const [ag, scope, brokersWrite, seeAllLeads, deColdCall, deOwners] = await Promise.all([
-    pool.query("SELECT name, code_prefix, crm_settings, manager_can_renew_plan, manager_can_buy_credits FROM agencies WHERE id = $1", [broker.agency_id]).then((r) => r.rows[0] || {}),
+    pool.query("SELECT name, code_prefix, crm_settings FROM agencies WHERE id = $1", [broker.agency_id]).then((r) => r.rows[0] || {}),
     Privacy.scopeOf(pool, broker.agency_id),
     Rights.brokersMayWrite(pool, broker.agency_id),
     require("../../services/leadScope").brokersSeeAll(pool, broker.agency_id),
@@ -148,44 +169,21 @@ async function agencySection({ pool, req, broker, lang, brandHtml }) {
   const codeBad = req.query.codebad === "1";
   const codePrefix = codeBad ? String(req.query.typed ?? "").slice(0, 20) : ag.code_prefix || UnitCode.prefixFrom(ag.name || "");
   const csrf = req.session.csrf;
-  const billing = owner ? html`<form method="post" action="/app/settings/billing-permissions" class="card stack" id="billing-permissions">
-    <h2>💳 ${L(lang, "صلاحيات المديرين في الباقة والرصيد", "Manager permissions for plan and credits")}</h2>
-    <p class="muted">${L(lang, "حدد إيه اللي يقدر المديرين يعملوه في الباقة والرصيد.", "Control what managers can do regarding the plan and credits.")}</p>
-    <label class="check">
-      <input type="checkbox" name="renew_plan" value="1"${ag.manager_can_renew_plan ? html` checked` : ""}>
-      ${L(lang, "السماح للمديرين بتجديد الباقة والترقية", "Allow managers to renew the plan and upgrade")}
-    </label>
-    <label class="check">
-      <input type="checkbox" name="buy_credits" value="1"${ag.manager_can_buy_credits ? html` checked` : ""}>
-      ${L(lang, "السماح للمديرين بشراء باقات رصيد الذكاء الاصطناعي", "Allow managers to buy AI credit bundles")}
-    </label>
-    <div><button type="submit" class="button">${L(lang, "حفظ", "Save")}</button></div>
-  </form>
-  ` : "";
-  const panels = [
-    [L(lang, "بيانات الشركة", "Agency setup"), html`<div class="agency-panel">
-      ${owner ? brandHtml : ""}
-      ${capsForm({ lang, codePrefix, ret: "settings", id: "agency-caps", bad: codeBad })}
-    </div>`],
-    [owner ? L(lang, "الحسابات", "Billing") : L(lang, "أسعار العملات", "Currency rates"), html`<div class="agency-panel">
-      ${fxForm({ lang, rates, bad: req.query.fx === "bad", ret: "settings", id: "fx" })}
-      ${billing}
-    </div>`],
-    [L(lang, "الصلاحيات", "Permissions"), html`<div class="agency-panel">
-      ${owner ? html`
+  const perms = html`${owner ? html`
         ${privacySection(scope, lang, csrf, req.query.saved === "1" ? "saved" : null, owner, "settings")}
         ${brokerEditSection(brokersWrite, lang, csrf, owner, "settings")}
         ${leadScopeSection(seeAllLeads, lang, csrf, owner, "settings")}
         ${require("./owners").dataEntryOwnersSection(deOwners, lang, csrf)}
       ` : ""}
-      ${dataEntryColdCallSection(deColdCall, lang, csrf, true, "settings")}
-    </div>`]
-  ];
+      ${dataEntryColdCallSection(deColdCall, lang, csrf, true, "settings")}`;
   return html`<section id="agency" class="sect stack" data-settings-section="agency">
   ${req.query.saved === "1" ? html`<p class="card notice ok" role="status">✅ ${L(lang, "اتحفظت.", "Saved.")}</p>` : ""}
-  ${panelTabs("agency_settings", panels, { open: req.query.fx === "bad" ? 1 : 0 })}
+  <h2 class="sect-title">${L(lang, "بيانات الشركة", "Agency details")}</h2>
+  <div class="agency-panel">${owner ? brandHtml : ""}${capsForm({ lang, codePrefix, ret: "settings", id: "agency-caps", bad: codeBad })}${fxForm({ lang, rates, bad: req.query.fx === "bad", ret: "settings", id: "fx" })}</div>
+  <h2 class="sect-title">${L(lang, "مين يشوف ويعمل إيه", "Who can see and do what")}</h2>
+  <div class="agency-panel">${perms}</div>
+  <h2 class="sect-title">${L(lang, "تنبيهات الفريق والذكاء الاصطناعي", "Team alerts and AI")}</h2>
   <section class="ui-card stack" id="agency-links">
-    <h3>${L(lang, "التنبيهات والذكاء الاصطناعي", "Notifications and AI")}</h3>
     ${shortcutList([
       { href: "/app/team#notify-policy", glyph: "bell", title: L(lang, "تنبيهات الفريق", "Team notifications"), description: L(lang, "حدد التنبيهات توصل فين وكل قد إيه.", "Choose how and when team alerts arrive.") },
       { href: "/app/usage#ai-limits", glyph: "chart", title: L(lang, "استهلاك الذكاء الاصطناعي", "AI usage"), description: L(lang, "راجع الاستهلاك والحدود لكل شخص.", "Review usage and limits for each person."), data: { "ai-usage-link": "" } },
@@ -200,13 +198,21 @@ async function planSection({ pool, broker, lang }) {
   const Billing = require("../../services/billing");
   const Plans = require("../../domain/plans");
   const a = await Billing.allowance(pool, broker.agency_id);
+  const ag = (await pool.query("SELECT manager_can_renew_plan, manager_can_buy_credits FROM agencies WHERE id = $1", [broker.agency_id])).rows[0] || {};
   return html`<section id="plan" class="sect stack" data-settings-section="plan">
-  <h1 class="sect-title">💳 ${L(lang, "الباقة والفواتير", "Plan and billing")}</h1>
-  <div class="card stack" data-plan-summary>
+  <div class="ui-card stack" data-plan-summary>
+    <h2>${L(lang, "باقتك", "Your plan")}</h2>
     <p><strong>${Plans.planName(a.plan, lang)}</strong></p>
-    <p>${L(lang, `رصيد الذكاء الاصطناعي هذا الشهر: ${a.credits.used} من ${a.credits.limit}`, `AI credits this month: ${a.credits.used} of ${a.credits.limit}`)}</p>
+    <p class="muted">${L(lang, `رصيد الذكاء الاصطناعي الشهر ده: ${a.credits.used} من ${a.credits.limit}`, `AI credits this month: ${a.credits.used} of ${a.credits.limit}`)}</p>
     ${shortcutList([{ href: "/app/usage#plan", glyph: "chart", title: L(lang, "الباقة والدفع وطلب رصيد زيادة", "Plan, payments and more credits") }])}
   </div>
+  <form method="post" action="/app/settings/billing-permissions" class="ui-card stack" id="billing-permissions">
+    <h2>${L(lang, "المديرين والباقة", "Managers and the plan")}</h2>
+    <p class="muted">${L(lang, "حدد المديرين يقدروا يعملوا إيه في الباقة والرصيد.", "Choose what managers can do with the plan and credits.")}</p>
+    <label class="check"><input type="checkbox" name="renew_plan" value="1"${ag.manager_can_renew_plan ? html` checked` : ""}> ${L(lang, "يجددوا الباقة أو يرقّوها", "Renew or upgrade the plan")}</label>
+    <label class="check"><input type="checkbox" name="buy_credits" value="1"${ag.manager_can_buy_credits ? html` checked` : ""}> ${L(lang, "يشتروا رصيد ذكاء اصطناعي", "Buy AI credit bundles")}</label>
+    <div><button type="submit" class="ui-btn">${L(lang, "حفظ", "Save")}</button></div>
+  </form>
 </section>`;
 }
 
@@ -245,42 +251,35 @@ function register(web, { pool, page }) {
     const agencyHtml = manager ? await agencySection({ pool, req, broker, lang, brandHtml }) : "";
     const planHtml = owner ? await planSection({ pool, broker, lang }) : "";
     const sectionNav = sectionTabBar(L(lang, "أقسام الإعدادات", "Settings sections"), [
-      ["#me", L(lang, "التفضيلات", "Preferences")],
+      ["#me", L(lang, "حسابي", "My account")],
       ["#alerts", L(lang, "التنبيهات", "Notifications")],
-      ["#security", L(lang, "الأمان", "Security")],
       manager && ["#agency", L(lang, "الشركة", "Agency")],
-      owner && ["#plan", L(lang, "الباقة والفواتير", "Plan and billing")]
+      owner && ["#plan", L(lang, "الباقة والفواتير", "Plan and billing")],
+      ["#help", L(lang, "المساعدة", "Help")]
     ]);
     return page(req, res, {
       title: L(lang, "الإعدادات", "Settings"),
       nav: "settings",
-      body: html`<h1>⚙️ ${L(lang, "الإعدادات", "Settings")}</h1>
+      body: html`<div class="ui-form-col wide settings-page">
+<h1>${L(lang, "الإعدادات", "Settings")}</h1>
 ${sectionNav}
 ${saved ? html`<p class="card notice ok" role="status">✅ ${L(lang, "اتحفظت.", "Saved.")}</p>` : ""}
-${pushed === "ok" ? html`<p class="card notice ok" role="status">🔔 ${L(lang, "اتبعت إشعار تجربة.", "Test notification sent.")}</p>` : ""}
+${pushed === "ok" ? html`<p class="card notice ok" role="status">${L(lang, "اتبعت إشعار تجربة.", "Test notification sent.")}</p>` : ""}
 ${pushed === "none" ? html`<p class="card notice bad" role="status">${L(lang, "الإشعارات مش مفعلة على أي جهاز لسه.", "Notifications aren't on in any browser yet.")}</p>` : ""}
 <section id="me" class="sect stack" data-settings-section="me">
-${panelTabs("personal_settings", [
-  ...(!crm ? [[L(lang, "الصورة الشخصية", "Profile photo"), avatarCard(lang, avatarUrl, req.query.avatar)]] : []),
-  [L(lang, "اللغة والمظهر", "Language and appearance"), html`<div class="stack">
-${!dataEntry ? html`<form class="card row" id="client-language" method="post" action="/app/settings/client-language" data-settings-language><label>${L(lang, "لغة مشاركة الوحدات", "Default unit sharing language")} <select name="lang"><option value="ar"${req.cookies.aq_client_lang !== "en" ? html` selected` : ""}>العربية</option><option value="en"${req.cookies.aq_client_lang === "en" ? html` selected` : ""}>English</option></select></label><button type="submit" class="secondary">${L(lang, "احفظ", "Save")}</button>${req.query.clientLanguageSaved === "1" ? html`<span role="status">${L(lang, "اتحفظت.", "Saved.")}</span>` : ""}</form>` : ""}
-<form class="ui-card stack" method="post" action="/app/settings/site-language" data-settings-language>
-  <h2>🌐 ${L(lang, "اللغة", "Language")}</h2>
-  <label>${L(lang, "لغة الموقع ورسايل البوت", "Website and bot language")}
-    <select name="lang"><option value="ar"${lang === "ar" ? html` selected` : ""}>العربية</option><option value="en"${lang === "en" ? html` selected` : ""}>English</option></select>
-  </label>
-  <button type="submit" class="secondary small">${L(lang, "حفظ", "Save")}</button>
-</form>
-${appearanceCard(lang)}
-</div>`]
-], { open: req.query.avatar ? 0 : 1 })}
+${!crm ? avatarCard(lang, avatarUrl, req.query.avatar) : ""}
+${languageCard(lang, { shareLang: dataEntry ? null : req.cookies.aq_client_lang === "en" ? "en" : "ar", shareSaved: req.query.clientLanguageSaved === "1" })}
+${passkeySection({ enabled: await Passkeys.isEnabled(pool, broker), keys: await Passkeys.list(pool, broker), lang, notice: passkeyNotice ? L(lang, ...passkeyNotice) : null })}
+${crm ? "" : html`<section class="ui-card stack" id="delete-account">
+  <h2>${L(lang, "حذف الحساب", "Delete account")}</h2>
+  <p class="muted">${owner ? L(lang, "إنت مالك الشركة: الطلب بيبقى لحذف الشركة كلها، وبنأكد معاك بالإيميل الأول.", "You own the agency: the request is for the whole agency, and we confirm with you by email first.") : L(lang, "حسابك بيتقفل فورًا وبنمسح بياناته خلال ٣٠ يوم. بيانات الشركة بتفضل معاها.", "Your account closes at once and its data is deleted within 30 days. Agency data stays with the agency.")}</p>
+  <div class="ui-row"><a class="ui-btn quiet danger" href="/app/settings/delete-account" data-delete-account-link>${L(lang, "حذف الحساب", "Delete account")}</a></div>
+</section>`}
 </section>
 <section id="alerts" class="sect stack" data-settings-section="alerts">
-  ${panelTabs("notification_settings", [
-    [L(lang, "القنوات والتذكير", "Channels and reminders"), html`<div class="stack">
-<form method="post" action="/app/settings"${kinds.length ? "" : html` id="alert-preferences"`} class="card stack" data-savebar data-savebar-text="${L(lang, "في تغييرات لسه ما اتحفظتش", "Unsaved changes")}" data-savebar-save="${L(lang, "حفظ", "Save")}" data-savebar-discard="${L(lang, "تراجع", "Discard")}" data-savebar-leave="${L(lang, "في تغييرات ما اتحفظتش. تسيب الصفحة وتضيعها؟", "You have unsaved changes. Leave and lose them?")}">
+<form method="post" action="/app/settings"${kinds.length ? "" : html` id="alert-preferences"`} class="stack" data-savebar data-savebar-text="${L(lang, "في تغييرات لسه ما اتحفظتش", "Unsaved changes")}" data-savebar-save="${L(lang, "حفظ", "Save")}" data-savebar-discard="${L(lang, "تراجع", "Discard")}" data-savebar-leave="${L(lang, "في تغييرات ما اتحفظتش. تسيب الصفحة وتضيعها؟", "You have unsaved changes. Leave and lose them?")}">
   <input type="hidden" name="notifications_only" value="1">
-  ${kinds.length ? html`  <details class="ui-card fgroup" id="alert-preferences" open><summary>🔔 ${L(lang, "التنبيهات توصلك فين؟", "Where do alerts reach you?")}</summary>
+  ${kinds.length ? html`  <details class="ui-card fgroup" id="alert-preferences" open><summary>${L(lang, "التنبيهات توصلك فين؟", "Where do alerts reach you?")}</summary>
   <div class="fbody">
   <p class="muted">${L(
     lang,
@@ -290,76 +289,64 @@ ${appearanceCard(lang)}
   ${kinds.map((k) => notifyRow(k, policy, broker, lang, tgOn))}
   </div></details>
 ` : ""}
-  <section class="ui-card stack"><h2>⏰ ${L(lang, "تذكير المكالمات والمعاينات", "Reminders for calls and showings")}</h2>
+  <section class="ui-card stack"><h2>${L(lang, "تذكير المكالمات والمعاينات", "Reminders for calls and showings")}</h2>
   <p class="muted">${L(lang, "ابعتلي تذكير قبل الميعاد بكام؟ الاختيار واحد أو أكتر. الافتراضي ساعة. التذكير بيوصل حتى لو في ساعات الهدوء.", "Remind me this long before: one or more. Default one hour. Reminders arrive even during quiet hours.")}</p>
   <div class="row">${[30, 60, 120].map((m) => html`<label class="check"><input type="checkbox" name="rm_${m}" value="1"${(prefs.reminderMinutes || [60]).includes(m) ? html` checked` : ""}> ${m === 30 ? L(lang, "نص ساعة", "30 min") : m === 60 ? L(lang, "ساعة", "1 hour") : L(lang, "ساعتين", "2 hours")}</label>`)}</div></section>
-  <section class="ui-card stack"><h2>🌙 ${L(lang, "ساعات الهدوء (بتوقيت القاهرة)", "Quiet hours (Cairo time)")}</h2>
+  <section class="ui-card stack"><h2>${L(lang, "ساعات الهدوء (بتوقيت القاهرة)", "Quiet hours (Cairo time)")}</h2>
   <label class="check"><input type="checkbox" name="quiet_on" value="1"${prefs.quiet.enabled ? html` checked` : ""}> ${L(lang, "متبعتليش تنبيهات في الوقت ده (بتتجمع وتوصل بعده)", "Hold alerts during these hours (they arrive together after)")}</label>
   <div class="row">
     <label>${L(lang, "من", "From")} <select name="quiet_start">${HOURS.map((h) => html`<option value="${h}"${h === prefs.quiet.start ? html` selected` : ""}>${hh(h)}</option>`)}</select></label>
     <label>${L(lang, "لحد", "Until")} <select name="quiet_end">${HOURS.map((h) => html`<option value="${h}"${h === prefs.quiet.end ? html` selected` : ""}>${hh(h)}</option>`)}</select></label>
   </div></section>
-  <button type="submit">${L(lang, "حفظ", "Save")}</button>
+  <div><button type="submit" class="ui-btn">${L(lang, "حفظ", "Save")}</button></div>
 </form>
 ${crm ? ownerAlertsCard(lang, await OwnerAlerts.get(pool), { signupOpen: await require("../../services/signup").isOpen(pool) }) : ""}
 ${isAgencyOwner(broker) ? html`<form method="post" action="/app/settings/portal-alerts" class="ui-card stack" id="portal-alerts">
-  <h2>📩 ${L(lang, "تنبيهات استفسارات البوابات", "Portal enquiry alerts")}</h2>
+  <h2>${L(lang, "تنبيهات استفسارات البوابات", "Portal enquiry alerts")}</h2>
   ${switchField({ name: "on", value: "1", send0: true, on: !require("../../services/portalEnquiries").isMuted(broker), lang, label: L(lang, "بلغني لما يوصل استفسار من Bayut أو Dubizzle أو Nawy", "Tell me when a Bayut, Dubizzle or Nawy enquiry comes in"), sentence: L(lang, "ليك إنت بس. المديرين بيوصلهم دايماً.", "For you only. Managers always get them.") })}
-  <button type="submit" class="secondary">${L(lang, "حفظ", "Save")}</button>
+  <div><button type="submit" class="ui-btn sm">${L(lang, "حفظ", "Save")}</button></div>
 </form>` : ""}
-${dataEntry ? "" : html`<form method="post" action="/app/settings/quiet-line" class="card stack" id="quiet-line">
-  <h2>⏳ ${L(lang, "سطر «بقالك 60 يوم مكلمتوش»", "The \"60 days since you spoke\" line")}</h2>
+${dataEntry ? "" : html`<form method="post" action="/app/settings/quiet-line" class="ui-card stack" id="quiet-line">
+  <h2>${L(lang, "سطر «بقالك 60 يوم مكلمتوش»", "The \"60 days since you spoke\" line")}</h2>
   <label class="check"><input type="checkbox" name="on" value="1" data-settings-quick-line${broker.quiet_line !== false ? html` checked` : ""}> ${L(lang, "في تنبيه الوحدات المناسبة، قولي لو الليد بقاله 60 يوم أو أكتر من غير مكالمة", "In match alerts, tell me when I haven't spoken to the lead for 60 days or more")}</label>
-  <button type="submit" class="secondary">${L(lang, "حفظ", "Save")}</button>
+  <div><button type="submit" class="ui-btn sm">${L(lang, "حفظ", "Save")}</button></div>
 </form>`}
-</div>`],
-    [L(lang, "الجهاز ده", "This device"), html`
 <section class="ui-card stack" id="push" data-vapid="${key}" data-push-count="${pushes}">
-  <h2>📲 ${L(lang, "إشعارات الموقع على الجهاز ده", "Website notifications on this device")}</h2>
+  <h2>${L(lang, "إشعارات الموقع على الجهاز ده", "Website notifications on this device")}</h2>
   <p>${pushes
     ? L(lang, `مفعلة على ${pushes} جهاز.`, `On in ${pushes} browser(s).`)
     : L(lang, "مش مفعلة لسه.", "Not on yet.")}</p>
   ${key
-    ? html`<div class="row">
-    <button type="button" data-push="enable">${L(lang, "🔔 فعّل الإشعارات هنا", "🔔 Turn on here")}</button>
-    <button type="button" class="secondary" data-push="disable">${L(lang, "إيقاف هنا", "Turn off here")}</button>
+    ? html`<div class="ui-row">
+    <button type="button" class="ui-btn" data-push="enable">${L(lang, "فعّل الإشعارات هنا", "Turn on here")}</button>
+    <button type="button" class="ui-btn quiet" data-push="disable">${L(lang, "إيقاف هنا", "Turn off here")}</button>
   </div>
   <p class="muted" data-push-status></p>`
     : html`<p class="muted">${L(lang, "الإشعارات لسه مش متجهزة على السيرفر.", "Push isn't configured on the server yet.")}</p>`}
-  <form method="post" action="/app/push/test"><button type="submit" class="secondary">${L(lang, "ابعت إشعار تجربة", "Send a test notification")}</button></form>
+  <form method="post" action="/app/push/test"><button type="submit" class="ui-btn quiet sm">${L(lang, "ابعت إشعار تجربة", "Send a test notification")}</button></form>
   <p class="muted">${L(
     lang,
     "آيفون: افتح الموقع من Safari ← زرار المشاركة ← «إضافة إلى الشاشة الرئيسية»، وبعدين افتحه من الأيقونة وفعّل الإشعارات.",
     "iPhone: open the site in Safari → Share → \"Add to Home Screen\", then open it from the icon and turn notifications on."
   )}</p>
-</section>`]
-  ], { open: pushed ? 1 : 0 })}
+</section>
   <section class="ui-card">
     ${shortcutList([{ href: "/app/notifications", glyph: "bell", title: L(lang, "افتح التنبيهات", "Open inbox"), description: L(lang, "شوف كل التنبيهات اللي وصلتك.", "See all the notifications you’ve received.") }])}
   </section>
 </section>
-<section id="security" class="sect stack" data-settings-section="security">
-${panelTabs("security_settings", [[L(lang, "الحساب", "Account"), html`<div class="stack">
-${passkeySection({ enabled: await Passkeys.isEnabled(pool, broker), keys: await Passkeys.list(pool, broker), lang, notice: passkeyNotice ? L(lang, ...passkeyNotice) : null })}
-
-${crm ? "" : html`<section class="card stack" id="delete-account">
-  <h2>🗑️ ${L(lang, "حذف الحساب", "Delete account")}</h2>
-  <p class="muted">${owner ? L(lang, "إنت مالك الشركة: الطلب بيبقى لحذف الشركة كلها، وبنأكد معاك بالإيميل الأول.", "You own the agency: the request is for the whole agency, and we confirm with you by email first.") : L(lang, "حسابك بيتقفل فورًا وبنمسح بياناته خلال ٣٠ يوم. بيانات الشركة بتفضل معاها.", "Your account closes at once and its data is deleted within 30 days. Agency data stays with the agency.")}</p>
-  <div class="row"><a class="btn danger" href="/app/settings/delete-account" data-delete-account-link>${L(lang, "حذف الحساب", "Delete account")}</a></div>
-</section>`}
-</div>`], [L(lang, "المساعدة", "Support"), html`
-<section class="card stack" id="support">
-  <h2>${L(lang, "المساعدة", "Support")}</h2>
+${agencyHtml}
+${planHtml}
+<section id="help" class="sect stack" data-settings-section="help">
+<section class="ui-card stack" id="support">
   ${shortcutList([
-    { href: "/app/usage", glyph: "chart", title: L(lang, "الاستهلاك", "Usage") },
-    { href: "/app/guide", glyph: "help", title: L(lang, "افتح الدليل", "Open guide") },
-    !dataEntry && !crm && { href: "/app/report", glyph: "clipboard", title: L(lang, "بلّغ عن مشكلة", "Report a problem") },
+    { href: "/app/guide", glyph: "help", title: L(lang, "افتح الدليل", "Open guide"), description: L(lang, "إزاي تستخدم كل صفحة.", "How each page works.") },
+    { href: "/app/usage", glyph: "chart", title: L(lang, "الاستهلاك", "Usage"), description: L(lang, "رصيد الذكاء الاصطناعي اللي استخدمته.", "The AI credits you've used.") },
+    !dataEntry && !crm && { href: "/app/report", glyph: "clipboard", title: L(lang, "بلّغ عن مشكلة", "Report a problem"), description: L(lang, "قولنا إيه اللي مش شغّال.", "Tell us what isn't working.") },
     support && { href: support, glyph: "chat", title: L(lang, "كلّم حد من فريقنا", "Talk to support"), external: true }
   ])}
-</section>`]])}
 </section>
-${agencyHtml}
-${planHtml}`
+</section>
+</div>`
     });
   });
 

@@ -272,11 +272,11 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
 
 /** Settings → Agency → Permissions (agency owner): whether data entry sees and edits owners. VIP owners stay hidden either way. */
 function dataEntryOwnersSection(on, lang, csrf) {
-  return html`<section class="card stack" id="data-entry-owners">
+  return html`<section class="ui-card stack" id="data-entry-owners">
   <h2>${L(lang, "المُلّاك لإدخال البيانات", "Owners for data entry")}</h2>
   <form method="post" action="/app/owners/data-entry" class="stack"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="return" value="settings">
     ${switchField({ name: "on", value: "1", send0: true, on, lang, label: L(lang, "إدخال البيانات يشوف ويعدّل المُلّاك", "Allow data entry to see and edit owners"), sentence: L(lang, "المُلّاك الـ VIP بيفضلوا مخفيين.", "VIP owners stay hidden.") })}
-    <button type="submit" class="secondary">${L(lang, "حفظ", "Save")}</button>
+    <button type="submit" class="ui-btn sm">${L(lang, "حفظ", "Save")}</button>
   </form>
 </section>`;
 }

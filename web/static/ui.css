@@ -1674,8 +1674,8 @@ article.unit-detail > :is(p, details, details[data-price-history]) { margin-bloc
 @media (max-width: 420px) { .plan-meters { grid-template-columns: minmax(0, 1fr); } }
 
 .agency-panel, .ui-shortcuts { display: grid; gap: var(--ui-3); }
-.agency-panel { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
-.agency-panel > .card { min-inline-size: 0; margin: 0; align-content: start; }
+.agency-panel { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); align-items: start; }
+.agency-panel > :is(.card, .ui-card) { min-inline-size: 0; margin: 0; align-content: start; }
 .agency-panel > .card > h2 { font-size: var(--t-h); margin: 0; }
 .agency-panel button[type="submit"] { justify-self: start; }
 .agency-panel input[type="file"] { max-inline-size: 100%; }
@@ -2113,3 +2113,22 @@ label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { bo
 .portal-assign { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--ui-2); align-items: center; }
 @media (max-width: 560px) { .portal-assign { grid-template-columns: minmax(0, 1fr); } .portal-assign > button { justify-self: start; } }
 @media (max-width: 560px) { .portal-form { grid-template-columns: minmax(0, 1fr); } }
+/* Settings: one centred column; side-by-side fields inside a card; a quiet button that removes or deletes reads red. */
+.ui-btn.quiet.danger { color: var(--bad); }
+.ui-fields { display: grid; gap: var(--ui-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); align-items: start; }
+.settings-page .sect > .ui-card > h2, .settings-page .agency-panel > :is(.card, .ui-card) > h2 { font-size: var(--t-h); margin: 0; }
+.settings-page .sect-title { margin-block-start: var(--ui-3); }
+.settings-page .ui-card select { max-inline-size: 100%; }
+.settings-page .ui-card.stack, .settings-page .ui-card .stack { gap: var(--ui-3); }
+.settings-page .ui-card :is(p, h2, h3) { margin: 0; }
+.ui-fields > form { display: grid; gap: var(--ui-2); }
+.ui-fields > form > button { justify-self: start; }
+.avatar-empty { display: inline-grid; place-items: center; inline-size: 64px; block-size: 64px; border-radius: 50%; background: var(--ui-fill); color: var(--muted); }
+.avatar-upload { flex: 1 1 18rem; }
+.avatar-upload input[type="file"] { flex: 1 1 12rem; min-inline-size: 0; }
+.settings-page .notify-row { display: grid; gap: var(--ui-2); padding-block: var(--ui-3); border-block-start: var(--ui-hair); }
+.settings-page .notify-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-1) var(--ui-3); min-block-size: 44px; }
+.settings-page .notify-head .muted { margin-inline-start: auto; }
+.settings-page .notify-opts { display: grid; gap: var(--ui-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+@media (min-width: 560px) { .settings-page .notify-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .settings-page .notify-row { grid-template-columns: minmax(12rem, 1fr) minmax(0, 1.6fr); align-items: end; column-gap: var(--ui-4); } .settings-page .notify-head { flex-direction: column; align-items: flex-start; justify-content: center; } .settings-page .notify-head .muted { margin: 0; } }

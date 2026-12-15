@@ -23,7 +23,10 @@ const sections = (text) => [...text.matchAll(/data-settings-section="([a-z]+)"/g
 
 test("the owner sees all sections and the section links", async () => {
   const text = await get("owner");
-  expect(sections(text)).toEqual(["me", "alerts", "security", "agency", "plan"]);
+  expect(text).toMatch(/href="#help"/);
+  expect(text).toContain('id="billing-permissions"'); // what managers may buy sits under Plan and billing
+  expect(text.indexOf('id="billing-permissions"')).toBeGreaterThan(text.indexOf('data-settings-section="plan"'));
+  expect(sections(text)).toEqual(["me", "alerts", "agency", "plan", "help"]);
   expect(text).toMatch(/data-settings-nav/);
   expect(text).toMatch(/href="#agency"/);
   expect(text).toMatch(/href="#plan"/);
@@ -31,14 +34,14 @@ test("the owner sees all sections and the section links", async () => {
 
 test("a manager sees personal settings and Agency, not Plan and billing", async () => {
   const text = await get("admin");
-  expect(sections(text)).toEqual(["me", "alerts", "security", "agency"]);
+  expect(sections(text)).toEqual(["me", "alerts", "agency", "help"]);
   expect(text).not.toMatch(/href="#plan"/);
   expect(text).not.toMatch(/data-plan-summary/);
 });
 
 test("a broker sees only personal sections, with no agency forms", async () => {
   const text = await get("broker");
-  expect(sections(text)).toEqual(["me", "alerts", "security"]);
+  expect(sections(text)).toEqual(["me", "alerts", "help"]);
   expect(text).toContain('href="#alerts"');
   for (const k of ["data-fx-rates", "data-agency-caps", 'id="data-security"', 'id="broker-edit"']) expect(text).not.toContain(k);
 });
@@ -48,7 +51,7 @@ test("Me has language, the theme buttons, notifications, quiet hours and passkey
   expect(text).toMatch(/name="lang"/);
   expect(text).toMatch(/data-theme-set="dark"/);
   expect(text).toMatch(/name="quiet_start"/);
-  expect(text).toContain('name="notification_settings"');
+  expect(text).not.toContain('name="notification_settings"'); // one level of tabs: no tabs inside a section
   expect(text).toContain('id="alert-preferences"');
   const { agent } = await signIn(h, "broker");
   expect((await agent.get("/app/notifications")).text).toContain('href="/app/settings#alert-preferences"');

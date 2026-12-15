@@ -81,7 +81,7 @@ function dateTimeField({ label, value, slots }) {
 }
 
 function sectionTabBar(label, items) {
-  return html`<nav class="ui-tabbar" role="tablist" aria-label="${label}" data-settings-nav>
+  return html`<nav class="ui-tabbar hub-tabs" role="tablist" aria-label="${label}" data-settings-nav>
     ${items.filter(Boolean).map(([href, title], index) => html`<a href="${href}" role="tab" aria-selected="${index === 0 ? "true" : "false"}">${title}</a>`)}
   </nav>`;
 }
