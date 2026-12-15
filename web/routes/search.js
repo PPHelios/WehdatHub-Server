@@ -278,7 +278,7 @@ ${results}`
 
   // Voice search: the browser sends a note; the AI writes it down (counted against the agency's voice allowance), then
   // the page searches that text as if it were typed. The phone's own speech is the fallback on the page.
-  web.post("/search/voice", uploads([VOICE]), async (req, res) => {
+  web.post("/search/voice", uploads([VOICE], { pool: "ai" }), async (req, res) => {
     const lang = langOf(req);
     const { broker } = req.session;
     const voice = req.files && req.files.voice && req.files.voice[0];
