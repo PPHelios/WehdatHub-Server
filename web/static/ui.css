@@ -10,6 +10,8 @@
   --ui-sh-3: 0 24px 48px -16px color-mix(in srgb, var(--c-shade) 28%, transparent);
   --ui-fill: var(--soft);
   --ui-ease: cubic-bezier(.2, .8, .2, 1); --ui-ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ui-btn-raise: inset 0 1px 0 color-mix(in srgb, var(--on-brand) 35%, transparent), inset 0 -2px 0 color-mix(in srgb, var(--c-shade) 18%, transparent), 0 1px 2px color-mix(in srgb, var(--c-shade) 22%, transparent), 0 8px 20px -8px color-mix(in srgb, var(--brand-ink) 55%, transparent);
+  --ui-btn-press: inset 0 2px 4px color-mix(in srgb, var(--c-shade) 25%, transparent);
   --ui-d-1: 120ms; --ui-d-2: 200ms; --ui-d-3: 320ms; --ui-d-chart: 700ms;
 }
 :root[data-theme="dark"] { --ui-fill: var(--card-sub); --ui-sh-1: none; --ui-sh-2: 0 0 0 1px var(--line); --ui-sh-3: 0 24px 48px -16px color-mix(in srgb, var(--c-black) 60%, transparent); }
@@ -20,11 +22,13 @@
 .ui-row { display: flex; flex-wrap: wrap; gap: var(--ui-2); align-items: center; }
 .ui-muted { color: var(--muted); font-size: var(--t-sm); }
 
-.ui-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; white-space: nowrap; min-height: 40px; padding: 0 14px; border-radius: var(--radius-btn); border: 0; background: var(--action-fill, var(--brand-grad)); color: var(--on-brand); font: inherit; font-weight: 700; font-size: var(--t-sm); cursor: pointer; text-decoration: none; transition: transform var(--ui-d-1) var(--ui-ease), filter var(--ui-d-1); }
+.ui-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; white-space: nowrap; min-height: 40px; padding: 0 14px; border-radius: var(--radius-btn); border: 0; background: var(--action-fill, var(--brand-grad)); color: var(--on-brand); font: inherit; font-weight: 700; font-size: var(--t-sm); cursor: pointer; text-decoration: none; transition: transform var(--ui-d-1) var(--ui-ease), filter var(--ui-d-1), box-shadow var(--ui-d-1); }
 .ui-btn.quiet { background: var(--card); color: var(--ink); border: var(--ui-hair); }
 .ui-btn.sm { min-height: 34px; padding: 0 10px; font-size: var(--t-caption); }
 .ui-btn:hover { filter: brightness(1.06); }
 .ui-btn:active { transform: translateY(1px) scale(.98); }
+.ui-btn:not(.quiet):not(:disabled) { box-shadow: var(--ui-btn-raise); }
+.ui-btn:not(.quiet):not(:disabled):active { box-shadow: var(--ui-btn-press); }
 .ui-btn:focus-visible, .ui-iconbtn:focus-visible, .ui-seg a:focus-visible, .ui-tabs button:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
 .ui-iconbtn { display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px; border-radius: 50%; border: var(--ui-hair); background: var(--card); color: var(--ink); cursor: pointer; text-decoration: none; transition: background var(--ui-d-1); }
 .ui-iconbtn:hover { background: var(--ui-fill); }
@@ -1094,7 +1098,7 @@ main .ui-options [data-lang-switch] button { min-height:36px; padding:6px 12px; 
 .ads-workspace :is(fieldset,label) { min-inline-size: 0; }
 .ads-workspace label, .ads-options legend { font-size: var(--t-sm); }
 .ads-workspace label.stack { gap: 5px; font-weight: 600; }
-.ads-workspace button.ui-btn { justify-self: start; inline-size: auto; box-shadow: none; }
+.ads-workspace button.ui-btn { justify-self: start; inline-size: auto; }
 .ads-panels, .ads-copy, .ads-workspace [data-own-form] { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
 .ads-workspace [data-ad-style-form] { grid-template-columns: minmax(18rem, 34%) minmax(0,1fr); align-items: start; }
 .ads-copy { align-items: end; }
