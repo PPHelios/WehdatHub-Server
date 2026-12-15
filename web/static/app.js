@@ -890,25 +890,25 @@
           .finally(function () { langSelect.disabled = false; });
       });
     });
-    var quietLine = document.querySelector("#quiet-line [data-settings-quick-line]");
-    if (quietLine) {
-      var savedQuietLine = quietLine.checked;
-      var quietForm = quietLine.form;
-      var quietSubmit = quietForm.querySelector('button[type="submit"]');
-      if (quietSubmit) quietSubmit.hidden = true;
-      quietLine.addEventListener("change", function () {
-        var next = quietLine.checked;
-        quietLine.disabled = true;
-        post(quietForm.action, { on: next ? "1" : "0", autosave: "1" })
+    // One-switch cards save on change: the 60-days line and the owner's portal enquiry alerts.
+    document.querySelectorAll("#quiet-line [data-settings-quick-line], #portal-alerts input[role=switch]").forEach(function (box) {
+      var saved = box.checked;
+      var form = box.form;
+      var submit = form.querySelector('button[type="submit"]');
+      if (submit) submit.hidden = true;
+      box.addEventListener("change", function () {
+        var next = box.checked;
+        box.disabled = true;
+        post(form.action, { on: next ? "1" : "0", autosave: "1" })
           .then(function (r) {
             if (!r || r.status !== 204 || r.redirected) throw new Error("save failed");
-            savedQuietLine = next;
+            saved = next;
             toast(tr("Saved", "اتحفظ"), false);
           })
-          .catch(function () { quietLine.checked = savedQuietLine; toast(tr("Not saved. Try again.", "ما اتحفظش. جرّب تاني."), true); })
-          .finally(function () { quietLine.disabled = false; });
+          .catch(function () { box.checked = saved; toast(tr("Not saved. Try again.", "ما اتحفظش. جرّب تاني."), true); })
+          .finally(function () { box.disabled = false; });
       });
-    }
+    });
   })();
   // A short success line after a save (no links or fields in it) shows as the toast instead of at the page top.
   document.addEventListener("DOMContentLoaded", function () {

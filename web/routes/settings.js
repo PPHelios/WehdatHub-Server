@@ -302,9 +302,14 @@ ${appearanceCard(lang)}
   <button type="submit">${L(lang, "حفظ", "Save")}</button>
 </form>
 ${crm ? ownerAlertsCard(lang, await OwnerAlerts.get(pool), { signupOpen: await require("../../services/signup").isOpen(pool) }) : ""}
+${isAgencyOwner(broker) ? html`<form method="post" action="/app/settings/portal-alerts" class="ui-card stack" id="portal-alerts">
+  <h2>📩 ${L(lang, "تنبيهات استفسارات البوابات", "Portal enquiry alerts")}</h2>
+  ${switchField({ name: "on", value: "1", send0: true, on: !require("../../services/portalEnquiries").isMuted(broker), lang, label: L(lang, "بلغني لما يوصل استفسار من Bayut أو Dubizzle أو Nawy", "Tell me when a Bayut, Dubizzle or Nawy enquiry comes in"), sentence: L(lang, "ليك إنت بس. المديرين بيوصلهم دايماً.", "For you only. Managers always get them.") })}
+  <button type="submit" class="secondary">${L(lang, "حفظ", "Save")}</button>
+</form>` : ""}
 ${dataEntry ? "" : html`<form method="post" action="/app/settings/quiet-line" class="card stack" id="quiet-line">
   <h2>⏳ ${L(lang, "سطر «بقالك 60 يوم مكلمتوش»", "The \"60 days since you spoke\" line")}</h2>
-  <label class="check"><input type="checkbox" name="on" value="1" data-settings-quick-line${broker.quiet_line !== false ? html` checked` : ""}> ${L(lang, "في تنبيه الوحدات المناسبة، قولي لو الليد بقاله 60 يوم أو أكتر من غير مكالمة", "In match alerts, tell me when I haven't spoken to the client for 60 days or more")}</label>
+  <label class="check"><input type="checkbox" name="on" value="1" data-settings-quick-line${broker.quiet_line !== false ? html` checked` : ""}> ${L(lang, "في تنبيه الوحدات المناسبة، قولي لو الليد بقاله 60 يوم أو أكتر من غير مكالمة", "In match alerts, tell me when I haven't spoken to the lead for 60 days or more")}</label>
   <button type="submit" class="secondary">${L(lang, "حفظ", "Save")}</button>
 </form>`}
 </div>`],
@@ -444,6 +449,15 @@ ${planHtml}`
   });
 
   // From the browser's PushManager (web/static/app.js): endpoint and keys as form fields.
+  // The agency owner's own mute for portal enquiry alerts (services/portalEnquiries.js); managers always hear.
+  web.post("/settings/portal-alerts", async (req, res) => {
+    const on = [].concat(req.body.on ?? []).pop() === "1";
+    const r = await require("../../services/portalEnquiries").setAlerts(pool, req.session.broker, on);
+    if (r.error) return res.status(403).type("text/plain").send(L(langOf(req), "للمالك بس", "Owner only"));
+    if (req.body.autosave === "1") return res.sendStatus(204);
+    return res.redirect(303, "/app/settings?saved=1#portal-alerts");
+  });
+
   web.post("/settings/quiet-line", async (req, res) => {
     const { broker } = req.session;
     await pool.query("UPDATE brokers SET quiet_line = $3 WHERE id = $1 AND agency_id = $2", [broker.id, broker.agency_id, req.body.on === "1"]);

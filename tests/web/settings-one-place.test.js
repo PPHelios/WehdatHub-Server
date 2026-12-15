@@ -191,7 +191,7 @@ test("the browser's unit sharing language is independent of the interface langua
   const { agent, csrf } = await signIn(h, "broker");
   const saved = await agent.post("/app/settings/client-language").type("form").send({ _csrf: csrf, lang: "en" });
   expect(saved.status).toBe(303);
-  const unit = await agent.get("/app/units/UNIT-LANG?lang=ar");
+  const unit = await agent.get("/app/units/UNIT-LANG/share?lang=ar"); // the link form is on the unit's Create link page
   expect(unit.status).toBe(200);
   expect(unit.text).toMatch(/<html lang="ar"/);
   expect(unit.text).toMatch(/<select name="lang"[^>]*>[^<]*<option value="ar">[^<]*<\/option><option value="en" selected/);

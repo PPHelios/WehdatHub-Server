@@ -91,10 +91,22 @@ test("the owner's mute is for himself only: managers still hear; only the owner 
   expect(page.status).toBe(200);
   expect(page.text).toMatch(/Silent/);
   expect(page.text).not.toMatch(/class="chipbar/); // stage filters do not apply to incoming enquiries, so the tab hides them
-  expect(page.text).not.toMatch(/Enquiry alerts for me/); // the mute is the owner's own: managers don't see it
+  expect(page.text).not.toMatch(/portal-alerts/); // the owner's mute lives in Settings, not on the tab
   // Brokers never get the tab: it falls back to their ordinary lead list.
   expect((await brokerAgent.get("/app/leads?tab=portal")).text).not.toMatch(/Silent/);
-  expect((await agent.post("/app/portal-enquiries/alerts").set("X-CSRF-Token", csrf).type("form").send("on=1")).status).toBe(403);
+  expect((await agent.post("/app/settings/portal-alerts").set("X-CSRF-Token", csrf).type("form").send("on=1")).status).toBe(403);
+  expect((await agent.get("/app/settings")).text).not.toMatch(/id="portal-alerts"/); // a manager doesn't see the owner's mute
+});
+
+test("the agency owner mutes and unmutes their own portal enquiry alerts in Settings", async () => {
+  await h.seedBroker("owner");
+  const { agent, csrf } = await signIn(h, "owner");
+  expect((await agent.get("/app/settings")).text).toMatch(/id="portal-alerts"/);
+  const post = (body) => agent.post("/app/settings/portal-alerts").set("X-CSRF-Token", csrf).type("form").send(body);
+  expect((await post("on=0")).headers.location).toBe("/app/settings?saved=1#portal-alerts");
+  expect((await h.query("SELECT notify_prefs->'portal_muted' AS m FROM brokers WHERE id = $1", [h.BROKERS.owner.id]))[0].m).toBe(true);
+  await post("on=0&on=1");
+  expect((await h.query("SELECT notify_prefs->'portal_muted' AS m FROM brokers WHERE id = $1", [h.BROKERS.owner.id]))[0].m).toBe(false);
 });
 
 test("the paste box makes the lead from a portal message and the lead's phone; the broker can wait; other text shows an error", async () => {

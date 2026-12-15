@@ -2109,5 +2109,4 @@ label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { bo
 .portal-head, .portal-done { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-2); }
 .portal-assign { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--ui-2); align-items: center; }
 @media (max-width: 560px) { .portal-assign { grid-template-columns: minmax(0, 1fr); } .portal-assign > button { justify-self: start; } }
-.portal-alerts { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--ui-3); margin-block-start: var(--ui-4); }
 @media (max-width: 560px) { .portal-form { grid-template-columns: minmax(0, 1fr); } }

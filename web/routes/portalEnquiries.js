@@ -1,6 +1,6 @@
 // web/routes/portalEnquiries.js — "Portal enquiries", a tab of Leads (/app/leads?tab=portal): managers and the owner. Each enquiry from
 // Bayut, Dubizzle or Nawy: add the phone (it becomes a lead, the ad link in its log), and a broker now or later.
-// The owner can mute the alerts for himself only; managers always hear. Brokers never see it. The old address
+// The owner can mute the alerts for himself only, in Settings; managers always hear. Brokers never see it. The old address
 // /app/portal-enquiries redirects to the tab; the forms still post here and come back to it.
 "use strict";
 
@@ -60,33 +60,31 @@ function enquiryRow(e, brokers, lang) {
             <option value="round_robin">${L(lang, "وزّع بالدور", "Assign by round robin")}</option>
     ${brokers.map((b) => html`<option value="${b.id}">${b.name}</option>`)}
           </select>
-          <button type="submit" class="ui-btn sm">${L(lang, "أضف وحوّل", "Add and assign")}</button>
+          <button type="submit" class="ui-btn sm">${L(lang, "حوّل لليد", "Make a lead")}</button>
         </form>`;
   return html`<li class="ui-card portal-card" data-enquiry="${e.id}">
     <p class="portal-head"><strong>${e.client_name || "—"}</strong> <span class="uc-pill tone-neutral">${e.portal}</span> <span class="ui-muted" dir="ltr">${when(e.created_at, lang)}</span></p>
     ${action}</li>`;
 }
 
-/** The tab's content (inside the Leads page): the intro, the owner's mute and the table. */
-function enquiriesPanel({ rows, brokers, lang, owner, alertsOn, notice }) {
+/** The tab's content (inside the Leads page): the intro, the paste box and the enquiries. The owner's mute is in Settings. */
+function enquiriesPanel({ rows, brokers, lang, notice }) {
   return html`<div class="ui-form-col">${notice || ""}
 <p class="ui-muted portal-intro">${L(lang, "استفسارات Bayut وDubizzle وNawy. ضيف رقم الليد ويبقى ليد، ولينك الإعلان بيتسجل في سجل الليد.", "Enquiries from Bayut, Dubizzle and Nawy. Add the lead's phone and it becomes a lead; the ad link is saved in the lead's log.")}</p>
 ${pasteBox(brokers, lang)}
 ${rows.length
   ? html`<ul class="portal-list">${rows.map((e) => enquiryRow(e, brokers, lang))}</ul>`
   : emptyState({ lang, text: L(lang, "مفيش استفسارات لسه.", "No enquiries yet."), retry: false })}
-${owner ? html`<form method="post" action="/app/portal-enquiries/alerts" class="ui-card ui-compact-form portal-alerts"><label><input type="checkbox" name="on" value="1" ${alertsOn ? "checked" : ""}> ${L(lang, "تنبيهات الاستفسارات ليا (إنت المالك بس)", "Enquiry alerts for me (the owner only)")}</label><button type="submit" class="ui-btn quiet sm">${L(lang, "حفظ", "Save")}</button></form>` : ""}</div>`;
+</div>`;
 }
 
 /** Loads and renders the tab for a manager. */
 async function panel(pool, actor, lang, extra = {}) {
-  const [rows, brokers, me] = await Promise.all([
+  const [rows, brokers] = await Promise.all([
     Enquiries.list(pool, actor),
-    pool.query("SELECT id, name FROM brokers WHERE agency_id = $1 AND is_active ORDER BY name", [actor.agency_id]).then((r) => r.rows),
-    pool.query("SELECT notify_prefs FROM brokers WHERE id = $1", [actor.id]).then((r) => r.rows[0] || {})
+    pool.query("SELECT id, name FROM brokers WHERE agency_id = $1 AND is_active ORDER BY name", [actor.agency_id]).then((r) => r.rows)
   ]);
-  const alertsOn = !Enquiries.isMuted({ ...actor, notify_prefs: me.notify_prefs });
-  return enquiriesPanel({ rows, brokers, lang, owner: Authz.isAgencyOwner(actor), alertsOn, ...extra });
+  return enquiriesPanel({ rows, brokers, lang, ...extra });
 }
 
 /** The notice for ?done= / ?error= on the tab's address. */
@@ -141,13 +139,6 @@ function register(web, { pool }) {
     return res.redirect(303, back(`done=${done}`));
   });
 
-
-  web.post("/portal-enquiries/alerts", async (req, res) => {
-    const lang = langOf(req);
-    const r = await Enquiries.setAlerts(pool, req.session.broker, req.body.on === "1");
-    if (r.error) return res.status(403).type("text/plain").send(L(lang, "للمالك بس", "Owner only"));
-    return res.redirect(303, back("done=saved"));
-  });
 }
 
 module.exports = { register, panel, noticeFor };
