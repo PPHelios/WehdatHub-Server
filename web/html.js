@@ -136,7 +136,7 @@ const forBroker = (broker) => NavSpec.forBroker(broker, { rights: broker?.rights
 const webTab = (t) => ({ key: t.key, href: t.web, ar: t.label.ar, en: t.label.en, icon: t.icon, fab: Boolean(t.fab) });
 
 const WEB_TAB_LABELS = {
-  portal: { en: "New Leads", ar: "ليدز جدد" },
+  portal: { en: "Incoming", ar: "الليدز الواردة" },
   links: { en: "Shared Links", ar: "الروابط اللي اتبعتت" },
   insights: { en: "Price Insights", ar: "أسعار المتر" }
 };
@@ -207,7 +207,7 @@ function hubTabs(broker, lang, path) {
     if (prices) tabs.push(prices);
     if (ask) tabs.push({ ...ask, href: ask.href + "?mode=primary", en: "Ask about projects", ar: "اسأل عن المشاريع" });
   }
-  if (group?.key === "clients") {
+  if (group?.key === "inventory") {
     const compare = sections.find((section) => section.key === "search")?.items.find((item) => item.key === "compare");
     if (compare) tabs.push(compare);
   }

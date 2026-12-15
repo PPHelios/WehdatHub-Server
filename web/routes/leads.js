@@ -284,7 +284,7 @@ ${manager
     const owner = await UnitOwners.forLead(pool, broker, lead);
     return owner ? html`<p class="muted" data-lead-owner>🏠 ${L(lang, "هو كمان مالك وحدات", "Also a unit owner")}: <a href="/app/owners/${owner.id}">${phoneOrText(owner.name) || ""}</a> (${owner.units.length})</p>` : "";
   };
-  const flagButton = (n, lang) => (n === null ? "" : html`<a class="btn secondary small" href="/app/leads/needs-action" data-flag-count="${n}">${icon("bell", 16)} ${n}<span class="sr-only"> ${L(lang, "محتاجين مدير", "Needs my action")}</span></a>`);
+  const flagButton = (n, lang) => (n === null ? "" : html`<a class="ui-btn quiet" href="/app/leads/needs-action" data-flag-count="${n}">${icon("bell", 18)}<span class="ui-btn-text">${L(lang, "محتاجين مدير", "Needs my action")}</span> <b>${n}</b></a>`);
   // The lead's open requests (one per broker). Anyone who can see them sees them; "Mark done" only for those addressed to them.
   const flagBox = (lead, broker, requests, lang, csrf, path) => {
     const hasMine = requests.some((r) => r.mine);
@@ -433,11 +433,11 @@ ${rows.length
       after_viewing: L(lang, "بعد المعاينة", "After showing")
     };
     const tabLabel = (t) => extraLabels[t] || (
-      t === "all" ? L(lang, "الكل", "All") : t === "due_today" ? L(lang, "النهارده", "Due today") : t === "overdue" ? L(lang, "متأخرة", "Overdue") : t === "no_answer" ? L(lang, "ما ردوش", "No answer") : t === "no_next_step" ? L(lang, "من غير خطوة جاية", "No next step") : t === "private" ? L(lang, "⭐ VIP", "⭐ VIP") : t === "portal" ? L(lang, "📩 ليدز جدد", "📩 New Leads") : Stages.stageName(t, lang));
+      t === "all" ? L(lang, "الكل", "All") : t === "due_today" ? L(lang, "النهارده", "Due today") : t === "overdue" ? L(lang, "متأخرة", "Overdue") : t === "no_answer" ? L(lang, "ما ردوش", "No answer") : t === "no_next_step" ? L(lang, "من غير خطوة جاية", "No next step") : t === "private" ? L(lang, "⭐ VIP", "⭐ VIP") : t === "portal" ? L(lang, "📩 الليدز الواردة", "📩 Incoming") : Stages.stageLabel(t, lang));
     return page(req, res, {
       title: L(lang, "الليدز", "Leads"),
       nav: "leads",
-      body: html`<div class="lead-workspace" data-leads-live>${pageHeading({ title: L(lang, "الليدز", "Leads"), actions: html`${flagButton(flags, lang)}<a class="ui-btn quiet" href="/app/leads/board" aria-label="${L(lang, "لوحة الليدز", "Lead board")}">${icon("board", 18)}</a><a class="ui-btn quiet" href="/app/leads/import" aria-label="${L(lang, "تحميل من ملف", "Import a file")}">${icon("import", 18)}</a><a class="ui-btn" href="/app/leads/new">${icon("plus", 18)} ${L(lang, "ليد جديد", "New lead")}</a>` })}
+      body: html`<div class="lead-workspace" data-leads-live>${pageHeading({ title: L(lang, "الليدز", "Leads"), actions: html`${flagButton(flags, lang)}<a class="ui-btn quiet" href="/app/leads/board" aria-label="${L(lang, "لوحة الليدز", "Lead board")}">${icon("board", 18)}<span class="ui-btn-text" aria-hidden="true">${L(lang, "اللوحة", "Board")}</span></a><a class="ui-btn quiet" href="/app/leads/import" aria-label="${L(lang, "تحميل من ملف", "Import a file")}">${icon("import", 18)}<span class="ui-btn-text" aria-hidden="true">${L(lang, "استيراد", "Import")}</span></a><a class="ui-btn" href="/app/leads/new">${icon("plus", 18)} ${L(lang, "ليد جديد", "New lead")}</a>` })}
 <p class="card notice" data-leads-live-note hidden role="status">🔄 ${L(lang, "فيه تحديثات جديدة على الليدز.", "Leads updated.")} <a href="${qs({})}">${L(lang, "حدّث القايمة", "Refresh")}</a></p>
 ${/^L-\d{4,6}$/.test(String(req.query.erased || "")) ? html`<p class="card notice" role="status">🔒 ${L(lang, `الليد ${req.query.erased} اتمسح نهائياً.`, `Client ${req.query.erased} was erased for good.`)}</p>` : ""}
 ${outcome ? html`<p class="notice ${outcome[2] === "0" ? "ok" : "warn"}" role="status">${L(lang, `تمت معالجة ${outcome[1]}، وتعذّر تحديث ${outcome[2]}.`, `${outcome[1]} processed, ${outcome[2]} could not be updated.`)}</p>` : req.query.bulk === "invalid" ? html`<p class="notice warn" role="alert">${L(lang, "اختار ليدز وبروكر من القايمة.", "Select leads and an assignee from the list.")}</p>` : ""}
@@ -451,7 +451,7 @@ ${counters ? html`
   <a class="scard${tab === "due_today" ? " on" : ""}" data-counter="due_today" href="${qs({ tab: "due_today", page: "" })}"><span>${icon("calendar", 16)} ${L(lang, "النهارده", "Due today")}</span><b>${counters.due_today}</b></a>
   <a class="scard${tab === "no_answer" ? " on" : ""}" data-counter="no_answer" href="${qs({ tab: "no_answer", page: "" })}"><span>${icon("phone", 16)} ${L(lang, "ما ردوش", "No answer")}</span><b>${counters.no_answer}</b></a>` : ""}
 ${pipe && isAgencyOwner(broker) ? html`<a class="scard vip${tab === "private" ? " on" : ""}" href="${qs({ tab: "private", page: "" })}"${tab === "private" ? html` aria-current="page"` : ""}><span>${icon("star", 16)} ${L(lang, "VIP", "VIP")}</span><b>${pipe.vip}</b></a>` : ""}
-${pipe && manager ? html`<a class="scard portal${tab === "portal" ? " on" : ""}" href="${qs({ tab: "portal", page: "" })}"${tab === "portal" ? html` aria-current="page"` : ""}><span>${icon("inbox", 16)} ${L(lang, "ليدز جدد", "New Leads")}</span><b>${pipe.portal}</b></a>` : ""}
+${pipe && manager ? html`<a class="scard portal${tab === "portal" ? " on" : ""}" href="${qs({ tab: "portal", page: "" })}"${tab === "portal" ? html` aria-current="page"` : ""}><span>${icon("inbox", 16)} ${L(lang, "الليدز الواردة", "Incoming")}</span><b>${pipe.portal}</b></a>` : ""}
 </nav>` : ""}
 ${mayNudge(broker) && tab === "overdue" && rows.length > 1 ? html`<form method="post" action="/app/leads/nudge-overdue" data-confirm="${L(lang, "هيتبعت تنبيه لكل بروكر عنده متابعات متأخرة.", "Each broker with overdue follow-ups gets one nudge.")}"><button type="submit" class="secondary" data-nudge-all>🔔 ${L(lang, "نبّه الكل", "Nudge all")}</button></form>` : ""}
 ${unassigned > 1 ? html`<form method="post" action="/app/leads/distribute-unassigned" data-confirm="${L(lang, `هيتوزعوا ${Math.min(unassigned, Leads.DISTRIBUTE_BATCH)} ليد على البروكرز بالتساوي، وكل بروكر هيوصله إشعار واحد.`, `${Math.min(unassigned, Leads.DISTRIBUTE_BATCH)} leads will be spread evenly across brokers. Each broker gets one notification.`)}"><button type="submit" class="secondary" data-distribute>⚖️ ${L(lang, `وزّع بالتساوي (${unassigned} من غير بروكر)`, `Distribute evenly (${unassigned} unassigned)`)}</button></form>` : ""}
@@ -475,7 +475,7 @@ ${tab === "portal" ? "" : html`<form method="get" action="/app/leads" class="wor
   </div>
   <div class="row sheet-actions"><button type="submit">${L(lang, "تطبيق", "Apply")}</button><a class="btn secondary" href="/app/leads">${L(lang, "مسح", "Clear")}</a></div>` })}
 </form>`}
-<ul class="chipbar ui-filter-links"${pipe ? html` id="pipeline"` : ""} aria-label="${L(lang, "المراحل", "Stages")}">${(HOME_TABS.includes(tab) ? [...HOME_TABS, ...TABS] : TABS).filter((t) => t !== "private" && t !== "portal").map((t) => html`<li${Stages.STAGES.includes(t) ? html` data-stage="${t}"` : ""}><a href="${qs({ tab: t, page: "" })}"${t === tab ? html` aria-current="page"` : ""}>${tabLabel(t)}${pipe && Stages.STAGES.includes(t) ? html` <b>${pipe.stages[t]}</b>` : ""}</a></li>`)}</ul>
+<ul class="chipbar ui-filter-links"${pipe ? html` id="pipeline"` : ""} aria-label="${L(lang, "المراحل", "Stages")}">${(HOME_TABS.includes(tab) ? [...HOME_TABS, ...TABS] : TABS).filter((t) => t !== "private" && t !== "portal" && !(counters && ["due_today", "overdue", "no_answer"].includes(t))).map((t) => html`<li${Stages.STAGES.includes(t) ? html` data-stage="${t}"` : ""}><a href="${qs({ tab: t, page: "" })}"${t === tab ? html` aria-current="page"` : ""}>${tabLabel(t)}${pipe && Stages.STAGES.includes(t) ? html` <b>${pipe.stages[t]}</b>` : ""}</a></li>`)}</ul>
 
 ${tab === "portal" ? portalHtml : rows.length
   ? html`<nav class="ui-seg" aria-label="${L(lang, "طريقة العرض", "View")}"><a href="${qs({ view: "", page: "" })}"${table ? "" : html` aria-current="page"`}>${L(lang, "كروت", "Cards")}</a><a href="${qs({ view: "table", page: "" })}"${table ? html` aria-current="page"` : ""}>${L(lang, "جدول", "Table")}</a></nav>

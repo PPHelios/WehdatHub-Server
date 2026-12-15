@@ -405,6 +405,8 @@ ol.results:has(.leadcard) > li { min-inline-size: 0; max-inline-size: 100%; }
 :is(.ui-tabbar, .tabs > .ui-tabbar) > :is(a,label):hover, nav.seg > a:hover, .ui-owner-tabs .tab-bar > label:hover, .ui-owner-tabs .tab-bar > a:hover { background: var(--ui-fill); color: var(--ink); }
 nav.seg > a[aria-current="page"], nav.seg > button[aria-pressed="true"] { background: var(--action-fill, var(--brand)); border-color: transparent; color: var(--on-brand); box-shadow: none; }
 :is(.ui-tabbar, .tabs > .ui-tabbar) { border-block-end: var(--ui-hair); }
+/* Page tabs stay on one line on phones and scroll sideways. */
+@media (max-width: 720px) { .ui-tabbar.hub-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .ui-tabbar.hub-tabs::-webkit-scrollbar { display: none; } }
 :is(.ui-tabbar, .tabs > .ui-tabbar) > :is(a,label) { gap: 6px; border: 0; border-block-end: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); }
 .ui-tabbar > a:is([aria-current="page"],[aria-selected="true"]),
 .tabs :is(.t1:checked ~ .ui-tabbar .l1, .t2:checked ~ .ui-tabbar .l2, .t3:checked ~ .ui-tabbar .l3) {
@@ -2015,3 +2017,8 @@ main .today-info a.listrow { margin: 0; padding: 8px; background: transparent; }
 .cc-day { min-inline-size: 7em; }
 .cc-bar { flex: 1; block-size: 10px; accent-color: var(--c-mint-ink); }
 .flyer-img { max-inline-size: 100%; max-block-size: 70vh; inline-size: auto; block-size: auto; object-fit: contain; }
+
+/* Button text that shows on wide screens only; the icon stays on phones. */
+.ui-btn-text { margin-inline-start: 6px; }
+.ui-btn b { font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) { .ui-btn-text { display: none; } }

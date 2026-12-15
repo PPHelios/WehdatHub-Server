@@ -101,7 +101,7 @@ test("the paste box keeps a portal message (and makes the lead when phone and br
   const { agent, csrf } = await signIn(h, "admin");
   const page = await agent.get("/app/leads?tab=portal");
   expect(page.text).toMatch(/data-portal-paste/);
-  expect(page.text).toMatch(/ليدز جدد|New Leads/);
+  expect(page.text).toMatch(/الليدز الواردة|Incoming/);
   expect(page.text).toContain('value="round_robin"');
   expect(page.text).toMatch(/اقرأ الرسالة|Read message/);
   const post = (body) => agent.post("/app/portal-enquiries/paste").set("X-CSRF-Token", csrf).type("form").send(body);
