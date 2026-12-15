@@ -1329,42 +1329,23 @@ article.unit-detail {
   padding-block-end: 12px; border-block-end: 1px solid var(--line);
 }
 .unit-detail .unit-head h1 { padding: 0; border: 0; background: none; font-size: var(--t-heading); max-inline-size: 100%; }
-.unit-detail .unit-state::before { content: ""; inline-size: 6px; block-size: 6px; border-radius: 50%; background: currentColor; }
 .unit-detail .unit-confirmed { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: var(--t-sm); }
 .unit-detail .unit-overview { gap: 14px; grid-template-columns: minmax(0,1fr); }
 .unit-detail .car { margin: 0; max-inline-size: none; }
 .unit-detail .car-track { background: var(--card-sub); }
 .unit-detail .car-slide img { object-fit: contain; }
-.unit-detail .unit-no-media {
-  display: flex; gap: 8px; align-items: center; justify-content: center; background: var(--card-sub);
-  font-size: var(--t-sm); color: var(--muted); min-block-size: 60px; border-radius: var(--radius-field);
-}
 .unit-detail .unit-overview-facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; border: 0; padding: 0; }
 .unit-detail .unit-overview-facts h2 { margin: 0; font-size: var(--t-fluid-h); line-height: 1.4; }
 .unit-detail .unit-price { color: var(--brand-ink); font-size: var(--t-fluid-title); line-height: 1.25; font-variant-numeric: tabular-nums; }
 .unit-detail :is(.unit-specs, .unit-extra) { padding: 0; margin: 0; list-style: none; font-size: var(--t-sm); }
 .unit-detail .unit-specs { display: flex; flex-wrap: wrap; gap: 6px; }
-.unit-detail .unit-specs li { display: flex; align-items: center; gap: 6px; padding: 7px 10px; background: var(--brand-soft); color: var(--brand-ink); border-radius: 8px; font-weight: 600; }
 .unit-detail .unit-extra { display: grid; grid-template-columns: minmax(0,1fr); }
 .unit-detail .unit-extra li { display: flex; align-items: start; gap: 8px; padding-block: 8px; border-block-start: var(--ui-hair); }
 .unit-detail .unit-extra .ico { margin-block-start: 2px; color: var(--muted); }
 .unit-detail .ico { flex: none; }
 article.unit-detail > :is(p, details, details[data-price-history]) { margin-block: 0; font-size: var(--t-sm); }
-.unit-detail #unit-actions { gap: 8px; padding-block-start: 14px; margin: 0; }
-.unit-detail #unit-actions :is(.btn, button, .status-menu) {
-  min-inline-size: 0; min-height: 44px; height: auto; box-shadow: none; border-radius: var(--radius-field);
-  font-size: var(--t-sm); white-space: normal; text-align: center; line-height: 1.35;
-}
-.unit-detail #unit-actions :is(.btn, button) { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 8px; }
-.unit-detail #unit-actions > form > button.unit-delete { color: var(--bad-ink); }
-.unit-detail #unit-actions > form > button.unit-delete:hover { background: var(--bad-soft); }
 @media (min-width: 850px) {
-  .unit-detail .unit-overview { grid-template-columns: minmax(130px, 18%) minmax(0, 1fr); gap: 20px; }
-  .unit-detail .unit-no-media { align-self: stretch; flex-direction: column; min-block-size: 120px; }
   .unit-detail .unit-overview-photos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-}
-@media (min-width: 1024px) and (pointer: fine) {
-  .unit-detail #unit-actions :is(.btn, button, .status-menu) { min-height: 38px; }
 }
 
 /* The same report frame is used across the agency, including filtered and empty results. */
@@ -2031,7 +2012,40 @@ label:has(:is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]))
 label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { border-color: var(--bad); }
 
 /* Shared tag: one shape for every small label on a card (deal, type, finishing, Mine, payment, delivery, features). Tones only change colour. */
-.uc-pill, .unitcard .tags li, .unitcard .uc-feat li { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: var(--ui-r-pill); border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: var(--t-caption); font-weight: 600; line-height: 1.35; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.uc-pill, .unitcard .tags li, .unitcard .uc-feat li, .unit-specs > li { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: var(--ui-r-pill); border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: var(--t-caption); font-weight: 600; line-height: 1.35; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .unitcard .tags li.good { background: var(--ok-soft); border-color: var(--ok-line); color: var(--ok-ink); }
 .unitcard .uc-feat li { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--accent-ink); }
 .uc-pill.solid-code { border-color: transparent; }
+.uc-pill.tone-ok { background: var(--ok-soft); border-color: var(--ok-line); color: var(--ok-ink); }
+.uc-pill.tone-warn { background: var(--warn-soft); border-color: transparent; color: var(--warn-ink); }
+.uc-pill.tone-bad { background: var(--bad-soft); border-color: transparent; color: var(--bad-ink); }
+.uc-pill.tone-info, .uc-pill.tone-accent { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, transparent); color: var(--accent-ink); }
+.unit-specs > li { gap: 6px; padding: 4px 12px; font-size: var(--t-sm); }
+
+/* Shared menu: one button that opens a short list (Status, More). Drops below its button on wide screens, sits above the tab bar on phones. */
+.ui-menu { position: relative; }
+.ui-menu > summary { list-style: none; }
+.ui-menu > summary::-webkit-details-marker { display: none; }
+.ui-menu-list { display: grid; gap: 2px; padding: 6px; border: var(--ui-hair); border-radius: var(--radius-field); background: var(--card); box-shadow: var(--shadow); }
+.ui-menu:not([open]) > .ui-menu-list { display: none; }
+.ui-menu[open] > .ui-menu-list { position: absolute; z-index: 30; inset-inline-start: 0; top: calc(100% + 6px); min-inline-size: 220px; }
+.ui-menu-list form { display: contents; }
+.ui-menu .ui-menu-list :is(a, button) { display: flex; justify-content: flex-start; inline-size: 100%; min-inline-size: 0; margin: 0; box-shadow: none; transform: none; align-items: center; gap: 8px; min-block-size: 40px; padding: 0 10px; border: 0; border-radius: var(--radius-btn); background: none; color: var(--ink); font: inherit; font-size: var(--t-sm); font-weight: 600; text-align: start; text-decoration: none; cursor: pointer; }
+.ui-menu .ui-menu-list :is(a, button):hover { background: var(--card-sub); filter: none; }
+.ui-menu .ui-menu-list .unit-delete { color: var(--bad-ink); border-block-start: var(--ui-hair); border-radius: 0 0 var(--radius-btn) var(--radius-btn); }
+@media (max-width: 1023.98px) {
+  .ui-menu[open] > .ui-menu-list { position: fixed; inset-inline: 12px; top: auto; bottom: calc(var(--tabbar-h) + var(--bottom-safe) + 16px); max-block-size: 60vh; overflow-y: auto; min-inline-size: 0; z-index: 40; }
+}
+
+/* Unit page actions: a short row of shared buttons; the rest live in More. */
+.unit-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-block-start: 14px; border-block-start: var(--ui-hair); }
+.unit-actions > form { display: contents; }
+@media (max-width: 559.98px) { .unit-actions > a, .unit-actions > details, .unit-actions > form > details { flex: 1 1 calc(50% - 4px); } .unit-actions details > summary { inline-size: 100%; } }
+.unit-detail .unit-no-media { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border-radius: var(--radius-field); background: var(--card-sub); color: var(--muted); font-size: var(--t-sm); }
+.unit-detail .unit-no-media a { margin-inline-start: auto; color: var(--brand-ink); font-weight: 700; }
+.unit-detail .unit-owner { flex-wrap: wrap; }
+.unit-owner-move { margin-inline-start: auto; }
+.unit-owner-move > summary { list-style: none; cursor: pointer; color: var(--brand-ink); font-weight: 700; }
+.unit-owner-move > summary::-webkit-details-marker { display: none; }
+.unit-owner-move[open] { flex-basis: 100%; margin-inline-start: 0; padding: 10px; border-radius: var(--radius-field); background: var(--card-sub); }
+.unit-owner-move[open] > summary { margin-block-end: 8px; }

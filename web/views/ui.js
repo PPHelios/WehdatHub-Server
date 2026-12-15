@@ -1,7 +1,7 @@
 // web/views/ui.js — Builders for the ui-* look (KPI pill, card, segmented switch, table). No style attributes (CSP).
 "use strict";
 
-const { html } = require("../html");
+const { html, raw } = require("../html");
 const { icon } = require("../icons");
 const Charts = require("./charts");
 
@@ -98,4 +98,8 @@ function shortcutList(items) {
   return html`<div class="ui-shortcuts">${items.filter(Boolean).map(shortcutLink)}</div>`;
 }
 
-module.exports = { pageHeading, sectionTabBar, shortcutLink, shortcutList, recordFacts, dateTimeField, workspaceSearch, workspaceFilters, monthPeriods, kpi, card, seg, table, hbars, columns, tabBar, subTabs, periods, field, filterBar, ghostButton, kv };
+/** One button that opens a short list of actions: the same look for Status, More and any other overflow menu. */
+const menu = ({ label, ico = "more", items, cls = "", attrs = "" }) =>
+  html`<details class="ui-menu${cls ? ` ${cls}` : ""}"${raw(attrs ? ` ${attrs}` : "")}><summary class="ui-btn quiet">${icon(ico, 17)} ${label}</summary><div class="ui-menu-list">${items}</div></details>`;
+
+module.exports = { menu, pageHeading, sectionTabBar, shortcutLink, shortcutList, recordFacts, dateTimeField, workspaceSearch, workspaceFilters, monthPeriods, kpi, card, seg, table, hbars, columns, tabBar, subTabs, periods, field, filterBar, ghostButton, kv };

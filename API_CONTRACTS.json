@@ -3683,6 +3683,7 @@
       "assignee": ["l", "lang"]
     },
     "web/views/ui.js": {
+      "menu": ["params"],
       "pageHeading": ["params"],
       "sectionTabBar": ["label", "items"],
       "shortcutLink": ["params"],

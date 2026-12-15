@@ -50,7 +50,7 @@ const eventLine = (e, lang) => {
 async function unitOwnerBlock(pool, viewer, listing, lang, csrf) {
   const owner = listing.owner_id ? await Owners.getFor(pool, viewer, listing.owner_id) : null;
   const move = isManager(viewer)
-    ? html`<details><summary>${L(lang, "نقل الوحدة لمالك تاني", "Move to another owner")}</summary>
+    ? html`<details class="unit-owner-move"><summary>${L(lang, "غيّر المالك", "Change owner")}</summary>
   <form method="post" action="/app/units/${encodeURIComponent(listing.code)}/owner" class="stack" data-owner-move><input type="hidden" name="_csrf" value="${csrf}">
     <label>${L(lang, "كود الليد اللي اشتراها (L-0042)", "Lead who bought it (L-0042)")}<input name="lead" dir="ltr" placeholder="L-0042"></label>
     <p class="muted small">${L(lang, "أو مالك جديد:", "or a new owner:")}</p>

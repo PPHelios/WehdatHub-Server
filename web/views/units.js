@@ -75,10 +75,10 @@ function resultItem(l, lang = "ar", { selectable = false, ask = null, back = "",
 }
 
 /** Every fact (and, for brokers, the internal lines) as a list. */
-function factList(l, lang = "ar", { internal = true, overview = false, ownerProfile = null } = {}) {
+function factList(l, lang = "ar", { internal = true, overview = false, ownerProfile = null, ownerMove = "" } = {}) {
   // A linked owner already has a permission-checked profile. Keep the text fallback for unlinked units.
   const source = ownerProfile ? { ...l, details: { ...l.details, owner_name: null } } : l;
-  const lines = [...Describe.factLines(l, lang, { markMissing: internal }), ...(internal ? Describe.internalLines(source, lang) : [])].map(stripMarkdown);
+  const lines = [...Describe.factLines(l, lang, { markMissing: internal && !overview }), ...(internal ? Describe.internalLines(source, lang) : [])].map(stripMarkdown);
   const detail = (line) => {
     const contact = line.match(/^(📞 (?:Owner phone|تليفون المالك): |👤 (?:Owner|المالك): |🤝 (?:Co-broker|بروكر مشارك): )(.*)$/s);
     if (!contact) return line;
@@ -99,13 +99,14 @@ function factList(l, lang = "ar", { internal = true, overview = false, ownerProf
   return html`<h2>${headline}</h2>
     ${price ? html`<strong class="unit-price">${stripMarkdown(price)}</strong>` : ""}
     ${specs.length ? html`<ul class="unit-specs">${specs.map(([name, value]) => html`<li>${icon(name, 17)} ${value}</li>`)}</ul>` : ""}
-    ${rest.length || ownerProfile ? html`<ul class="unit-extra">
-      ${ownerProfile ? html`<li>${icon("leads", 16)} <span>${lang === "en" ? "Owner" : "المالك"}: ${ownerProfile}</span></li>` : ""}
+    ${rest.length || ownerProfile || ownerMove ? html`<ul class="unit-extra">
+      ${ownerProfile ? html`<li class="unit-owner">${icon("leads", 16)} <span>${lang === "en" ? "Owner" : "المالك"}: ${ownerProfile}</span>${ownerMove}</li>` : ""}
       ${rest.map((line) => {
       const name = icons[line.split(" ", 1)[0]];
       const content = detail(name === "units" ? line.replaceAll(" ❔ ", ": ") : line);
       return html`<li>${name ? icon(name, 16) : ""}<span>${name && typeof content === "string" ? content.slice(content.indexOf(" ") + 1) : content}</span></li>`;
-    })}</ul>` : ""}`;
+    })}
+      ${!ownerProfile && ownerMove ? html`<li class="unit-owner">${ownerMove}</li>` : ""}</ul>` : ""}`;
 }
 
 module.exports = { stripMarkdown, resultItem, factList, statusForm };
