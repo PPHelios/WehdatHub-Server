@@ -42,7 +42,7 @@ describe("wow 1: clients who want the unit", () => {
     await lead("rival", "01212345678", "Rival Client");
     const b = await signIn(h, "broker");
     const page = await b.agent.get("/app/units/HP-1");
-    expect(page.text).toMatch(/🔥 1 ليد[\s\S]*id="wanted"/);
+    expect(page.text).toMatch(/1 ليد عايزين الوحدة دي[\s\S]*id="wanted"/);
     expect(page.text).toContain('action="/app/leads/L-0001/send"');
     const send = await b.agent.post("/app/leads/L-0001/send").type("form").send({ _csrf: b.csrf, code: "HP-1" });
     expect(send.status).toBe(303);
@@ -81,7 +81,7 @@ describe("send to client and the hot signal", () => {
       const page = await request(h.app.app).get(path).set("User-Agent", ua);
       expect(page.status).toBe(200);
       expect(page.text).not.toContain(SENTINEL);
-      expect(page.text).not.toContain("01012345678");
+      expect(page.text.replace(/(placeholder="|like |زي )01012345678/g, "")).not.toContain("01012345678"); // the phone field's sample is not the lead
       expect(page.text).not.toContain("L-0001");
     }
     const lead1 = (await h.query("SELECT hot_at FROM leads WHERE id = $1", [l.id]))[0];

@@ -95,7 +95,7 @@ describe("owners entity cards", () => {
     expect(t).not.toContain("201011111111");
     expect(t).not.toContain("01011111111");
     expect(t).not.toContain("201022222222");
-    expect(t).toMatch(/ui-pill warn">⭐ VIP/);
+    expect(t).toMatch(/uc-pill tone-accent">⭐ VIP/);
     expect(t).toContain("⚠️ Slow payer");
     expect(t).toMatch(/href="\/app\/units\/new\?ownerId=[^"]+"/);
     expect(t).toMatch(/href="\/app\/owners\?page=1"/);

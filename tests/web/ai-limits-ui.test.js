@@ -51,6 +51,16 @@ test("the owner saves one choice: the mode, the default and a person's own limit
   expect((await settings()).d).toBe(40);
 });
 
+test("the manager permission switch supports fetch saves while form posts keep their redirect", async () => {
+  const owner = await signIn(h, "owner");
+  const r = await owner.agent.post("/app/usage/ai-limits/managers")
+    .set("X-Requested-With", "fetch")
+    .type("form")
+    .send({ _csrf: owner.csrf, allowed: "on" });
+  expect(r.status).toBe(204);
+  expect(await settings()).toMatchObject({ m: true });
+});
+
 test("a broker sees only their own card: no controls, no list, and a post is refused", async () => {
   const s = await signIn(h, "broker");
   const text = (await s.agent.get("/app/usage?lang=en")).text;

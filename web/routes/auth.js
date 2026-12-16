@@ -19,6 +19,7 @@ const { getConfig } = require("../../config");
 const S = require("../session");
 const { html } = require("../html");
 const { icon, MARK } = require("../icons");
+const { phoneField } = require("../views/phoneHelp");
 
 
 /** True only for the demo broker: the demo number inside the demo agency, while DEMO_LOGIN_ENABLED is "true". */
@@ -54,7 +55,7 @@ function loginForm({ pre, next, message = null, lang = "ar" }) {
   <form method="post" action="/app/login" class="stack">
     <input type="hidden" name="_csrf" value="${pre}">
     <input type="hidden" name="next" value="${next}">
-    <label>${L(lang, "رقم الموبايل", "Mobile number")} <input name="phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="01012345678" dir="ltr"></label>
+    ${phoneField(lang, { name: "phone", label: L(lang, "رقم الموبايل", "Mobile number"), required: true })}
     <button type="submit">${L(lang, "ابعتلي رابط الدخول", "Send me a sign-in link")}</button>
     <button type="submit" name="mode" value="code" class="secondary">${L(lang, "ابعتلي كود بدل الرابط", "Send me a code instead")}</button>
   </form>

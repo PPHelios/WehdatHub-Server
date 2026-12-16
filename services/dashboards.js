@@ -320,6 +320,22 @@ async function agencyDashboard(pool, manager, { webTrends = false, days = 30, fr
     la
   );
   const leads = leadRows[0].n;
+  // The same counts for the period just before (same length), for the "vs previous period" change on the top cards.
+  const prevSince = new Date(since.getTime() - (until.getTime() - since.getTime()));
+  const pa = [agencyId, prevSince.toISOString(), since.toISOString()];
+  const { rows: prevLeadRows } = await pool.query(
+    `SELECT count(*)::int AS n FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND created_at >= $2 AND created_at < $3${scope("assigned_broker_id", pa)}`,
+    pa
+  );
+  const pd = [agencyId, prevSince.toISOString(), since.toISOString()];
+  const { rows: prevDealRows } = await pool.query(
+    `SELECT count(*) FILTER (WHERE ${DealCounted.countedIn("d", "$2", "$3")})::int AS n,
+            coalesce(sum(d.commission_total) FILTER (WHERE ${DealCounted.countedIn("d", "$2", "$3")}), 0)::bigint AS commission
+       FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
+       WHERE ${Vis.leads("l")} AND d.agency_id = $1${scope("d.closing_broker_id", pd)}`,
+    pd
+  );
+  const previous = { leads: prevLeadRows[0].n, deals: prevDealRows[0].n, commission: Number(prevDealRows[0].commission) };
   // New leads per week (last 8 weeks, oldest first) and the period's top sources, for the bars on the page.
   // Each bar is 7 whole Cairo days ending today, so the list opened from a bar (whole days, end included) shows the same leads.
   const todayYmd = Stages.cairoDay(now);
@@ -430,6 +446,7 @@ async function agencyDashboard(pool, manager, { webTrends = false, days = 30, fr
     units: units[0],
     deals: { n: dealRows[0].n, commission: Number(dealRows[0].commission), expected: Number(dealRows[0].expected), value: Number(dealRows[0].value) },
     leads,
+    previous,
     board: mode === "solo" ? [] : board
   };
 }

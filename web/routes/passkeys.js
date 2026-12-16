@@ -15,20 +15,20 @@ const day = (d) => (d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Afr
 
 /** The Settings card. */
 function passkeySection({ enabled, keys, lang, notice = null }) {
-  return html`<section class="card stack" id="passkeys" data-passkeys-enabled="${enabled ? "yes" : "no"}">
-  <h2>🔑 ${L(lang, "الدخول ببصمة الإصبع أو الوجه (Passkey)", "Sign in with a passkey")}</h2>
+  return html`<section class="ui-card stack" id="passkeys" data-passkeys-enabled="${enabled ? "yes" : "no"}">
+  <h2>${L(lang, "الدخول ببصمة الإصبع أو الوجه (Passkey)", "Sign in with a passkey")}</h2>
   <p class="muted">${L(lang, "بدل رابط البوت، تدخل الموقع ببصمة الإصبع أو الوجه أو قفل الشاشة. مقفولة لحد ما تفتحها؛ لو قفلتها، كل الـ Passkeys بتاعتك بتتمسح.", "Instead of a bot link, sign in with your fingerprint, face or screen lock. Off until you turn it on; turning it off removes all your passkeys.")}</p>
   ${notice ? html`<p class="notice" data-passkey-notice>${notice}</p>` : ""}
   <form method="post" action="/app/settings/passkey" class="row"${enabled ? html` data-confirm="${L(lang, "لو قفلتها، كل الـ Passkeys بتاعتك هتتمسح. متأكد؟", "Turning this off removes all your passkeys. Are you sure?")}"` : ""}>
     <input type="hidden" name="enabled" value="${enabled ? "" : "on"}">
-    <button type="submit" class="${enabled ? "secondary" : ""}">${enabled ? L(lang, "اقفل الدخول بالـ Passkey", "Turn passkeys off") : L(lang, "افتح الدخول بالـ Passkey", "Turn passkeys on")}</button>
+    <button type="submit" class="ui-btn${enabled ? " quiet" : ""}">${enabled ? L(lang, "اقفل الدخول بالـ Passkey", "Turn passkeys off") : L(lang, "افتح الدخول بالـ Passkey", "Turn passkeys on")}</button>
   </form>
   ${enabled
-    ? html`<div class="row"><button type="button" data-passkey-register>➕ ${L(lang, "ضيف Passkey على الجهاز ده", "Add a passkey on this device")}</button></div>
+    ? html`<div class="ui-row"><button type="button" class="ui-btn quiet" data-passkey-register>${L(lang, "ضيف Passkey على الجهاز ده", "Add a passkey on this device")}</button></div>
   <p class="muted" data-passkey-status></p>
   ${keys.length
     ? html`<ul>${keys.map((k) => html`<li data-passkey="${k.id}">${k.label || L(lang, "جهاز", "Device")} · ${L(lang, "اتضاف", "added")} ${day(k.created_at)} · ${L(lang, "آخر دخول", "last used")} ${day(k.last_used_at)}${k.user_verified ? "" : html` <span class="muted" data-passkey-reverify>· ${L(lang, "اتضافت قبل ما نطلب بصمة أو قفل الشاشة. ضيفها تاني من الجهاز ده.", "Added before we asked for fingerprint or screen lock. Please add it again on this device.")}</span>`}
-      <form method="post" action="/app/passkeys/${k.id}/remove" class="inline" data-confirm="${L(lang, "تمسح الـ Passkey دي؟", "Remove this passkey?")}"><button type="submit" class="secondary">${L(lang, "امسح", "Remove")}</button></form></li>`)}</ul>`
+      <form method="post" action="/app/passkeys/${k.id}/remove" class="inline" data-confirm="${L(lang, "تمسح الـ Passkey دي؟", "Remove this passkey?")}"><button type="submit" class="ui-btn quiet sm danger">${L(lang, "امسح", "Remove")}</button></form></li>`)}</ul>`
     : html`<p class="muted">${L(lang, "مفيش Passkeys لسه.", "No passkeys yet.")}</p>`}`
     : ""}
 </section>`;

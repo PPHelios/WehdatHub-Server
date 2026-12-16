@@ -11,28 +11,30 @@ const back = (ret) => (ret ? html`<input type="hidden" name="return" value="${re
 
 /** The dollar and euro rates: { lang, rates: { USD, EUR }, bad, ret, id }. */
 function fxForm({ lang, rates = {}, bad = false, ret = null, id = null }) {
-  return html`<form method="post" action="/app/usage/fx" class="card stack" data-fx-rates data-savebar data-savebar-text="${L(lang, "في تغييرات لسه ما اتحفظتش", "Unsaved changes")}" data-savebar-save="${L(lang, "حفظ", "Save")}" data-savebar-discard="${L(lang, "تراجع", "Discard")}" data-savebar-leave="${L(lang, "في تغييرات ما اتحفظتش. تسيب الصفحة وتضيعها؟", "You have unsaved changes. Leave and lose them?")}" data-savebar-name="${L(lang, "سعر العملات", "Currency rates")}"${id ? html` id="${id}"` : ""}>${back(ret)}
+  return html`<form method="post" action="/app/usage/fx" class="ui-card stack" data-fx-rates data-savebar data-savebar-text="${L(lang, "في تغييرات لسه ما اتحفظتش", "Unsaved changes")}" data-savebar-save="${L(lang, "حفظ", "Save")}" data-savebar-discard="${L(lang, "تراجع", "Discard")}" data-savebar-leave="${L(lang, "في تغييرات ما اتحفظتش. تسيب الصفحة وتضيعها؟", "You have unsaved changes. Leave and lose them?")}" data-savebar-name="${L(lang, "سعر العملات", "Currency rates")}"${id ? html` id="${id}"` : ""}>${back(ret)}
   <h2>${L(lang, "أسعار العملات", "Currency rates")}</h2>
   ${bad ? html`<p class="bad" role="alert">${L(lang, "راجع رمز العملة وسعرها بالجنيه.", "Check the currency code and its rate in EGP.")}</p>` : ""}
   <p><strong>${L(lang, `السعر الافتراضي للدولار واليورو ${DEFAULT_RATE} جنيه لكل وحدة.`, `Default for USD and EUR: ${DEFAULT_RATE} EGP per unit.`)}</strong> ${L(lang, "تقدر تغير السعر هنا.", "You can change the rate here.")}</p>
+  <div class="ui-fields">
   <label>${L(lang, "الدولار (ج.م لكل دولار)", "USD (EGP per dollar)")} <input name="USD" inputmode="decimal" dir="ltr" placeholder="${DEFAULT_RATE}" value="${rates.USD ?? ""}" size="8"></label>
   <label>${L(lang, "اليورو (ج.م لكل يورو)", "EUR (EGP per euro)")} <input name="EUR" inputmode="decimal" dir="ltr" placeholder="${DEFAULT_RATE}" value="${rates.EUR ?? ""}" size="8"></label>
+  </div>
   <details><summary>${L(lang, "اضبط سعر عملة تانية للعمولات", "Set another reference rate for commissions")}</summary>
     <label>${L(lang, "رمز العملة", "Currency code")} <input name="referenceCurrency" maxlength="3" placeholder="SAR" dir="ltr"></label>
     <label>${L(lang, "ج.م لكل وحدة", "EGP per unit")} <input name="referenceRate" inputmode="decimal" dir="ltr"></label>
   </details>
-  <button type="submit">${L(lang, "حفظ السعر", "Save rates")}</button>
+  <div><button type="submit" class="ui-btn sm">${L(lang, "حفظ السعر", "Save rates")}</button></div>
 </form>`;
 }
 
 /** The unit code letters: { lang, codePrefix, ret, id }. */
 function capsForm({ lang, codePrefix = "", ret = null, id = null, bad = false }) {
-  return html`<form method="post" action="/app/usage/agency" class="card stack" data-agency-caps data-savebar data-savebar-text="${L(lang, "في تغييرات لسه ما اتحفظتش", "Unsaved changes")}" data-savebar-save="${L(lang, "حفظ", "Save")}" data-savebar-discard="${L(lang, "تراجع", "Discard")}" data-savebar-leave="${L(lang, "في تغييرات ما اتحفظتش. تسيب الصفحة وتضيعها؟", "You have unsaved changes. Leave and lose them?")}" data-savebar-name="${L(lang, "حروف الأكواد", "Code letters")}"${id ? html` id="${id}"` : ""}>${back(ret)}
+  return html`<form method="post" action="/app/usage/agency" class="ui-card stack" data-agency-caps data-savebar data-savebar-text="${L(lang, "في تغييرات لسه ما اتحفظتش", "Unsaved changes")}" data-savebar-save="${L(lang, "حفظ", "Save")}" data-savebar-discard="${L(lang, "تراجع", "Discard")}" data-savebar-leave="${L(lang, "في تغييرات ما اتحفظتش. تسيب الصفحة وتضيعها؟", "You have unsaved changes. Leave and lose them?")}" data-savebar-name="${L(lang, "حروف الأكواد", "Code letters")}"${id ? html` id="${id}"` : ""}>${back(ret)}
   <h2>${L(lang, "حروف أكواد الوحدات", "Unit code letters")}</h2>
   ${bad ? html`<p class="bad" role="alert" data-code-bad>❌ ${L(lang, "اتحفظش: الحروف لازم تكون من 1 لـ 4 حروف إنجليزي بس (زي NH)، من غير مسافات ولا رموز ولا حروف عربي.", "Not saved: use 1 to 4 English letters only (like NH), with no spaces, symbols or Arabic letters.")}</p>` : ""}
-  <label>${L(lang, "حروف أكواد الوحدات (مثال NH ← NH-V12)", "Unit code letters (e.g. NH → NH-V12)")} <input name="code_prefix" maxlength="4" pattern="[A-Za-z]{1,4}" dir="ltr" value="${codePrefix}"${bad ? html` aria-invalid="true"` : ""}></label>
+  <label>${L(lang, "الحروف (مثال NH ← NH-V12)", "Letters (e.g. NH → NH-V12)")} <input name="code_prefix" maxlength="4" pattern="[A-Za-z]{1,4}" dir="ltr" value="${codePrefix}"${bad ? html` aria-invalid="true"` : ""}></label>
   <p class="muted">${L(lang, "للوحدات اللي بتتضاف من غير كود. الأكواد القديمة مش بتتغير.", "For units added without a code. Existing codes don't change.")}</p>
-  <button type="submit">${L(lang, "حفظ", "Save")}</button>
+  <div><button type="submit" class="ui-btn sm">${L(lang, "حفظ", "Save")}</button></div>
 </form>`;
 }
 

@@ -101,3 +101,17 @@ test("search: units with the exact finishing come first, then the ones with a bl
   const res = await Search.runSearch(h.pool, h.AGENCY_A, { filters: { property_types: ["apartment"], finishing: ["semi_finished"] } }, { pageSize: 10 });
   expect(res.rows.map((r) => r.code)).toEqual(["S-EXACT", "S-BLANK"]);
 });
+
+test("web combines exact bedroom count, missing photos and age, including status counters", async () => {
+  await seedUnits();
+  await h.query("UPDATE listings SET bedrooms=3, updated_at=now()-interval '45 days' WHERE agency_id=$1", [h.AGENCY_A]);
+  await h.query("UPDATE listings SET bedrooms=2 WHERE agency_id=$1 AND code='VIL-01'", [h.AGENCY_A]);
+  await h.query("INSERT INTO listing_images (agency_id, listing_id, url, position) SELECT agency_id,id,'image.jpg',0 FROM listings WHERE agency_id=$1 AND code='APT-02'", [h.AGENCY_A]);
+  const { agent } = await signIn(h, "admin");
+  const path = "/app/units?lang=en&bedrooms=3&missingPhotos=1&staleDays=";
+  const page = await agent.get(path + "30").expect(200);
+  expect(codesOn(page.text)).toEqual(["APT-03"]);
+  expect(page.text).toContain('name="bedrooms" value="3"');
+  expect(page.text).toMatch(/status=sold&amp;bedrooms=3&amp;staleDays=30&amp;missingPhotos=1/);
+  expect(codesOn((await agent.get(path + "60").expect(200)).text)).toEqual([]);
+});

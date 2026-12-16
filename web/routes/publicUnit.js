@@ -31,6 +31,7 @@ const { html, layout } = require("../html");
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/;
 const CODE = /^[A-Za-z0-9][A-Za-z0-9_\-.]{1,29}$/;
 const { L } = require("../../lib/copy");
+const { phoneField } = require("../views/phoneHelp");
 const INTEREST_IP = { limit: 5, windowSec: 3600 };
 const INTEREST_LINK = { limit: 20, windowSec: 24 * 3600 };
 const PDF_IP = { limit: 20, windowSec: 3600 };
@@ -92,7 +93,7 @@ function interestForm(u, { action, error, values = {}, sent }) {
   <h2>🙋 ${L(lang, "مهتم بالوحدة دي؟", "Interested in this unit?")}</h2>
   ${error ? html`<p class="notice bad" role="alert">❌ ${INTEREST_ERRORS[error][lang === "en" ? 1 : 0]}</p>` : ""}
   <label>${L(lang, "الاسم", "Name")} <input name="name" required maxlength="80" autocomplete="name" value="${values.name || ""}"></label>
-  <label>${L(lang, "الموبايل", "Mobile")} <input name="phone" required inputmode="tel" autocomplete="tel" dir="ltr" maxlength="20" value="${values.phone || ""}"></label>
+  ${phoneField(lang, { name: "phone", label: L(lang, "الموبايل", "Mobile"), value: values.phone, required: true })}
   <label>${L(lang, "رسالة (اختياري)", "Message (optional)")} <textarea name="message" maxlength="500" rows="2">${values.message || ""}</textarea></label>
   <label class="hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
   <button type="submit">${L(lang, "ابعت", "Send")}</button>

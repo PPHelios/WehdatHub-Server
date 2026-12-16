@@ -76,6 +76,7 @@ ${head || ""}
 ${scripts ? html`<script src="${assets("htmx.min.js")}" defer></script>
 <script src="${assets("carousel.js")}" defer></script>
 <script src="${assets("app.js")}" defer></script>
+<script src="${assets("slots.js")}" defer></script>
 <script src="${assets("busy.js")}" defer></script>
 <script src="${assets("charts.js")}" defer></script>
 <script src="${assets("ui.js")}" defer></script>
@@ -87,7 +88,7 @@ ${scripts ? html`<script src="${assets("htmx.min.js")}" defer></script>
 ${broker ? html`<a class="skip-main" href="#main">${en ? "Skip to content" : "انتقل للمحتوى"}</a>` : ""}
 ${broker || nav || langSwitch ? topBar({ broker, nav, lang, unread, tab }) : ""}
 ${broker && planBanner ? html`<div class="plan-banner plan-${planBanner.phase}" role="alert" data-plan-banner="${planBanner.phase}">${planBanner.text}${planBanner.url ? html` <a href="${planBanner.url}">${planBanner.cta}</a>` : ""}</div>` : ""}
-<main id="main"${broker ? raw(' tabindex="-1"') : ""}>${broker ? html`${pageBar({ nav, lang, tab, path, crm })}${crm ? "" : hubTabs(broker, lang, path)}` : ""}${body}</main>
+<main id="main"${["leads", "requests"].includes(nav) || path.split("?")[0] === "/app/compare" ? raw(' class="clients-workspace"') : ""}${broker ? raw(' tabindex="-1"') : ""}>${broker ? html`${pageBar({ nav, lang, tab, path, crm, hubTab: !crm && onHubTab(broker, path) })}${crm ? "" : hubTabs(broker, lang, path)}` : ""}${body}</main>
 ${broker ? footer(broker, lang) : ""}
 ${broker ? (crm ? crmTabBar(tab, lang) : tabBar(broker, tab, lang)) : ""}
 ${broker ? sideMenu(broker, tab, lang, { crm, path }) : ""}
@@ -110,12 +111,14 @@ function screenTip(nav, lang) {
 }
 
 /** One slim row above the page: Back on pages below a bottom-bar place, and the screen's "?" tip. */
-function pageBar({ nav, lang, tab, path, crm = false }) {
+function pageBar({ nav, lang, tab, path, crm = false, hubTab = false }) {
   const en = lang === "en";
   // A bottom-bar place has no Back, except search results (Back returns to the search form).
   const [bare, query = ""] = String(path || "").split("?");
   const root = (crm ? CRM_ROOTS : TAB_ROOTS).has(bare.replace(/\/+$/, "") || "/app") && !(nav === "search" && /(^|&)(q|f)=/.test(query));
-  const back = nav && !root ? html`<a class="backlink" data-back href="${BACK[nav] || "/app/"}">${require("./icons").icon("back", 18)} ${en ? "Back" : "رجوع"}</a>` : "";
+  const results = nav === "search" && /(^|&)(q|f)=/.test(query);
+  // A page that is one of its section's tabs needs no Back (the tabs lead back), except search results.
+  const back = nav && !root && (!hubTab || results) ? html`<a class="backlink" data-back href="${BACK[nav] || "/app/"}">${require("./icons").icon("back", 18)} ${en ? "Back" : "رجوع"}</a>` : "";
   const tip = nav ? screenTip(nav, lang) : "";
   return back || tip ? html`<div class="pagebar">${back}${tip}</div>` : "";
 }
@@ -123,7 +126,7 @@ function pageBar({ nav, lang, tab, path, crm = false }) {
 function footer(broker, lang) {
   const en = lang === "en";
   const support = require("../services/onboarding").supportUrl();
-  return html`<footer class="foot muted"><a href="/app/report">${en ? "Report a problem" : "بلّغ عن مشكلة"}</a>${support ? html` · <a href="${support}" target="_blank" rel="noopener" data-support>${en ? "Talk to a person" : "كلّم حد من فريقنا"}</a>` : ""}</footer>`;
+  return html`<footer class="foot muted"><a href="/app/report">${require("./icons").icon("bug", 16)} ${en ? "Report a problem" : "بلّغ عن مشكلة"}</a>${support ? html` · <a href="${support}" target="_blank" rel="noopener" data-support>${en ? "Talk to a person" : "كلّم حد من فريقنا"}</a>` : ""}</footer>`;
 }
 
 // The menu of every role comes from lib/navSpec.js (the app reads the same data on /me): this file only draws it.
@@ -135,7 +138,7 @@ const forBroker = (broker) => NavSpec.forBroker(broker, { rights: broker?.rights
 const webTab = (t) => ({ key: t.key, href: t.web, ar: t.label.ar, en: t.label.en, icon: t.icon, fab: Boolean(t.fab) });
 
 const WEB_TAB_LABELS = {
-  portal: { en: "New Leads", ar: "ليدز جدد" },
+  portal: { en: "Incoming", ar: "الليدز الواردة" },
   links: { en: "Shared Links", ar: "الروابط اللي اتبعتت" },
   insights: { en: "Price Insights", ar: "أسعار المتر" }
 };
@@ -148,7 +151,7 @@ const WEB_SECTIONS = [
   ["Tracking", "المتابعة", ["links", "leases", "searches"]],
   ["Deals", "الصفقات", ["deals", "commissions"]],
   ["Team", "الفريق", ["team", "leadrules", "access", "addteammate"]],
-  ["Agency Reports", "تقارير الشركة", ["dashboard", "sources", "winloss", "market", "activity"]],
+  ["Agency Reports", "تقارير الشركة", ["dashboard", "winloss", "campaigns", "sources", "activity", "market"]],
   ["Notifications", "التنبيهات", ["notifications"]],
   ["Settings", "الإعدادات", ["settings", "usage", "guide", "report"]],
   ["Platform", "المنصة", ["owner", "ownermap", "ownerqueue", "ownerlibrary", "searchreview"]]
@@ -191,11 +194,15 @@ function moreGroups(broker) {
 
 const navFor = (broker) => moreGroups(broker).flatMap((g) => g.items.map((i) => ({ ...i, group: g.key })));
 
-function hubTabs(broker, lang, path) {
+/** The tabs of the page's hub section (Units: Units, Owners, Ads, Import, Compare), or none. */
+function hubTabItems(broker, path) {
   const sections = webSections(forBroker(broker));
   const current = currentWebItem(sections, path);
   const group = sections.find((section) => section.items.includes(current));
-  const tabs = [...(group?.items || [])];
+  // Settings and its subpages provide their own navigation.
+  if (group?.key === "settings") return null;
+  // Lead rules lives in a panel on Team. The menu can still link directly to that panel.
+  const tabs = (group?.items || []).filter((item) => item.key !== "leadrules");
   if (group?.key === "projects") {
     const items = sections.flatMap((section) => section.items);
     const prices = items.find((item) => item.key === "insights");
@@ -203,14 +210,27 @@ function hubTabs(broker, lang, path) {
     if (prices) tabs.push(prices);
     if (ask) tabs.push({ ...ask, href: ask.href + "?mode=primary", en: "Ask about projects", ar: "اسأل عن المشاريع" });
   }
-  if (group?.key === "clients") {
+  if (group?.key === "inventory") {
     const compare = sections.find((section) => section.key === "search")?.items.find((item) => item.key === "compare");
     if (compare) tabs.push(compare);
   }
-  if (tabs.length < 2) return "";
-  return html`<nav class="tabnav hub-tabs" aria-label="${lang === "en" ? "Related pages" : "صفحات مرتبطة"}">${tabs.map((item) =>
-    html`<a href="${item.href}"${item === current ? html` aria-current="page"` : ""}>${item[lang]}</a>`
-  )}</nav>`;
+  return tabs.length < 2 ? null : { tabs, group, current };
+}
+
+/** True on a page that is itself one of its hub's tabs: the tabs already lead back, so it needs no Back link. */
+function onHubTab(broker, path) {
+  const hub = broker ? hubTabItems(broker, path) : null;
+  const bare = String(path || "").split("?")[0].replace(/\/+$/, "");
+  return Boolean(hub && hub.tabs.some((item) => item.href.split("?")[0] === bare));
+}
+
+function hubTabs(broker, lang, path) {
+  const hub = hubTabItems(broker, path);
+  if (!hub) return "";
+  const { tabs, group, current } = hub;
+  return require("./views/ui").tabBar(lang === "en" ? "Related pages" : "صفحات مرتبطة",
+    tabs.map((item) => [item.href, item[lang], item === current]),
+    { cls: "hub-tabs", data: { hub: group.key } });
 }
 
 // The bottom bar: five places per role (lib/navSpec.js), the centre one is the role's main shortcut.
@@ -262,7 +282,7 @@ function sideMenu(broker, tab, lang, { crm = false, path = "" } = {}) {
 
   // Follow the app's primary destination order. Keep creation shortcuts together.
   const addUnitShortcut = canAddUnits && !dataEntry
-    ? { key: "addunit", itemKey: "addunit", href: "/app/units/new", icon: "plus", en: "Add a unit", ar: "إضافة وحدة" }
+    ? { key: "addunit", itemKey: "addunit", href: "/app/units/new", icon: "building", en: "Add a unit", ar: "إضافة وحدة" }
     : null;
   const roleShortcuts = nav.tabs
     .filter((t) => t.web && t.key !== "add" && t.key !== "more")
@@ -298,7 +318,7 @@ function sideMenu(broker, tab, lang, { crm = false, path = "" } = {}) {
     }
     const holds = m.items.includes(currentMenu);
     const open = holds || activeSection?.key === m.key;
-    return html`<details class="side-group" data-group="${m.key}"${open ? raw(" open") : ""}><summary aria-expanded="${open ? "true" : "false"}">${m.label[en ? "en" : "ar"]}</summary>${m.items.map((n) => link(n, n === currentMenu))}</details>`;
+    return html`<details class="side-group" data-group="${m.key}"${open ? raw(" open") : ""}><summary aria-expanded="${open ? "true" : "false"}">${icon(m.items[0].icon, 18)}<span>${m.label[en ? "en" : "ar"]}</span></summary>${m.items.map((n) => link(n, n === currentMenu))}</details>`;
   })}
 </nav>`;
 }
@@ -362,6 +382,8 @@ function topBar({ broker, nav, lang, unread = 0, tab = null }) {
   const TestRole = require("../lib/testRole");
   return html`<header class="top">
   ${brandLink(broker ? "/app/" : "/", lang, { label: true })}
+  ${broker && nav === "dashboard" ? html`<form class="desk-search" action="/app/search" role="search">${icon("search", 17)}<input name="q" type="search" aria-label="${en ? "Search inventory" : "بحث في الوحدات"}" placeholder="${en ? "Search inventory" : "بحث في الوحدات"}"></form>
+  <a class="desk-profile" href="/app/settings"><span>${Array.from(broker.name || "")[0]}</span>${broker.name}</a>` : ""}
   ${broker && TestRole.canSwitch(broker) ? testRoleForm(broker, lang) : ""}
   ${broker && TestRole.canSwitch(broker) ? testActForm(broker, lang) : ""}
   ${themeToggle(lang)}

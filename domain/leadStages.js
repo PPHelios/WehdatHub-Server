@@ -31,8 +31,8 @@ const WANTS_UNIT = ["buyer", "tenant"];
 
 const LAWFUL_BASES = ["client_request", "consent", "existing_client"];
 const BASIS_LABELS = {
-  client_request: ["الليد طلب التواصل", "The client asked to be contacted"],
-  consent: ["موافقة العميل", "The client's consent"],
+  client_request: ["الليد طلب التواصل", "The lead asked to be contacted"],
+  consent: ["موافقة العميل", "The lead's consent"],
   existing_client: ["عميل حالي للشركة", "An existing client of the agency"]
 };
 
@@ -63,6 +63,8 @@ const LOST_REASON_MAX = 200;
 
 const pick = (labels, key, lang) => (labels[key] ? labels[key][lang === "en" ? 1 : 0] : key);
 const stageLabel = (stage, lang) => pick(STAGE_LABELS, stage, lang);
+/** The stage name without its leading emoji, for chips and badges. */
+const stageName = (stage, lang) => stageLabel(stage, lang).replace(/^[^\p{L}\p{N}]+/u, "");
 const kindLabel = (kind, lang) => pick(KIND_LABELS, kind, lang);
 const basisLabel = (basis, lang) => pick(BASIS_LABELS, basis, lang);
 const isClosed = (stage) => CLOSED.includes(stage);
@@ -155,6 +157,7 @@ function toCairoLocal(at) {
 const stageAfterContact = (stage) => (stage === "new" ? "contacted" : stage);
 
 module.exports = {
+  stageName,
   STAGES,
   CLOSED,
   CLOSED_SQL,

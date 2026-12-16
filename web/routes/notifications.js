@@ -4,6 +4,8 @@
 const Notifications = require("../../lib/notifications");
 const { MANAGER_ROLES } = require("../../lib/authz");
 const { html } = require("../html");
+const { icon } = require("../icons");
+const Ui = require("../views/ui");
 const { refLabel } = require("../../domain/leadCard");
 
 const { L } = require("../../lib/copy");
@@ -19,6 +21,7 @@ const CHANNEL = {
   telegram: ["تيليجرام", "Telegram"],
   whatsapp: ["رسالة (قديم)", "Message (old)"], // rows from before WhatsApp stopped being a notification channel
   webpush: ["إشعار الموقع", "Web push"],
+  apppush: ["إشعار التطبيق", "App push"],
   inbox: ["الصندوق بس", "Inbox only"]
 };
 const REASON = {
@@ -32,12 +35,14 @@ const REASON = {
   not_linked: ["تيليجرام مش متوصل", "Telegram not linked"],
   switched_off: ["مقفولة من المدير", "switched off by a manager"],
   retry: ["هنحاول تاني", "will retry"],
+  send_failed: ["فشل الإرسال", "send failed"],
   batched: ["متجمعة مع غيرها", "batched"],
   policy_off: ["مقفولة من سياسة المكتب", "switched off by the office policy"],
   crm_owner: ["تنبيه المالك", "owner alert"]
 };
 const STATUS = {
   sent: ["اتبعت", "Sent"],
+  failed: ["فشل الإرسال", "Failed"],
   held: ["مستنية", "Waiting"],
   queued: ["في الانتظار", "Queued"],
   pending: ["جاري الإرسال", "Sending"],
@@ -56,35 +61,42 @@ function register(web, { pool, page }) {
     return page(req, res, {
       title: L(lang, "التنبيهات", "Notifications"),
       nav: "notifications",
-      body: html`<section id="inbox-panel"><h1>🔔 ${L(lang, "التنبيهات", "Notifications")}</h1>
-<div class="row">
-  <form method="post" action="/app/notifications/read-all"><button type="submit" class="secondary">${L(lang, "✓ علّم الكل مقروء", "✓ Mark all read")}</button></form>
-  ${rows.length ? html`<form method="post" action="/app/notifications/delete-all"><button type="submit" class="secondary danger" data-delete-all data-confirm="${L(lang, "تمسح كل التنبيهات؟", "Delete all notifications?")}">🗑 ${L(lang, "امسح الكل", "Delete all")}</button></form>` : ""}
-  <a class="btn secondary" href="/app/settings#alert-preferences">${L(lang, "⚙️ اختار القناة لكل تنبيه", "⚙️ Choose the channel per alert")}</a>
-  ${isManager(broker) ? html`<a class="btn secondary" href="/app/notifications/log">${L(lang, "📋 سجل التنبيهات", "📋 Notification log")}</a> <a class="btn secondary" href="/app/activity-log">${L(lang, "🗂️ سجل النشاط", "🗂️ Activity log")}</a>` : ""}
-</div>
+      body: html`<section id="inbox-panel" class="notifications-page">
+<header class="ui-card-head"><h1>${icon("bell", 22)} ${L(lang, "التنبيهات", "Notifications")}</h1></header>
+<section class="ui-card">
+  ${Ui.shortcutList([
+    { href: "/app/settings#alert-preferences", glyph: "settings", title: L(lang, "إعدادات التنبيهات", "Notification settings") },
+    isManager(broker) && { href: "/app/notifications/log", glyph: "clipboard", title: L(lang, "سجل التنبيهات", "Notification log") },
+    isManager(broker) && { href: "/app/activity-log", glyph: "chart", title: L(lang, "سجل النشاط", "Activity log") }
+  ])}
+</section>
+<nav class="ui-links" aria-label="${L(lang, "إجراءات التنبيهات", "Notification actions")}">
+  ${rows.length ? html`<form method="post" action="/app/notifications/read-all"><button type="submit" class="ui-btn quiet">${icon("check", 16)} ${L(lang, "علّم الكل مقروء", "Mark all read")}</button></form>
+  <form method="post" action="/app/notifications/delete-all"><button type="submit" class="ui-btn quiet danger" data-delete-all data-confirm="${L(lang, "تمسح كل التنبيهات؟", "Delete all notifications?")}">${icon("trash", 16)} ${L(lang, "امسح الكل", "Delete all")}</button></form>` : ""}
+</nav>
 ${rows.length
-  ? html`<ul class="inbox">${rows.map(
-      (r) => html`<li class="card${r.read_at ? "" : " unread"}" data-notification="${r.id}">
-  <strong>${r.title}</strong>${r.body ? html`<div class="pre">${r.body}</div>` : ""}
-  <div class="muted">${when(r.created_at)} · ${pick(CHANNEL, r.channel || "inbox", lang)}</div>
+  ? html`<ul class="ui-cards notifications-list">${rows.map(
+      (r) => html`<li class="ui-card notification-entry${r.read_at ? "" : " unread"}" data-notification="${r.id}">
+  <div class="notification-entry-head"><strong>${r.title}</strong>${!r.read_at ? html`<span class="ui-pill warn">${L(lang, "جديد", "Unread")}</span>` : ""}</div>
+  ${r.body ? html`<div class="pre">${r.body}</div>` : ""}
+  <div class="ui-card-sub"><time datetime="${new Date(r.created_at).toISOString()}" dir="ltr">${when(r.created_at)}</time> · ${pick(CHANNEL, r.channel || "inbox", lang)}</div>
+  <div class="ui-links notification-entry-actions">
   ${r.follow_up_ref
-    ? html`<div class="row">
-    <form method="post" action="/app/leads/${refLabel(r.follow_up_ref)}/follow-up/done"><button type="submit">${L(lang, "✅ خلصت", "✅ Done")}</button></form>
-    <form method="post" action="/app/leads/${refLabel(r.follow_up_ref)}/follow-up/postpone"><button type="submit" class="secondary">${L(lang, "📅 أجّل يوم", "📅 Postpone a day")}</button></form>
-  </div>`
+    ? html`<form method="post" action="/app/leads/${refLabel(r.follow_up_ref)}/follow-up/done"><button type="submit" class="ui-btn sm">${icon("check", 16)} ${L(lang, "خلصت", "Done")}</button></form>
+    <form method="post" action="/app/leads/${refLabel(r.follow_up_ref)}/follow-up/postpone"><button type="submit" class="ui-btn quiet sm">${icon("calendar", 16)} ${L(lang, "أجّل يوم", "Postpone a day")}</button></form>`
     : ""}
-  <form method="post" action="/app/notifications/${r.id}/delete${pageQuery}" hx-confirm="${L(lang, "تمسح التنبيه؟", "Delete this notification?")}" hx-post="/app/notifications/${r.id}/delete${pageQuery}" hx-target="#inbox-panel" hx-select="#inbox-panel" hx-select-oob="#inbox-bell" hx-swap="outerHTML" hx-sync="#inbox-panel:drop" data-no-lock><button type="submit" class="quiet danger small" data-delete-notification data-confirm="${L(lang, `تمسح التنبيه «${String(r.title || "").slice(0, 60)}»؟`, `Delete the notification “${String(r.title || "").slice(0, 60)}”?`)}">${L(lang, "امسح", "Delete")}</button></form>
   ${r.url
-    ? html`<form method="post" action="/app/notifications/${r.id}/open"><button type="submit" class="link">${L(lang, "افتح", "Open")}</button></form>`
+    ? html`<form method="post" action="/app/notifications/${r.id}/open"><button type="submit" class="ui-btn quiet sm">${L(lang, "افتح", "Open")}</button></form>`
     : ""}
   ${!r.read_at
     ? html`<form method="post" action="/app/notifications/${r.id}/read${pageQuery}" hx-post="/app/notifications/${r.id}/read${pageQuery}" hx-target="#inbox-panel" hx-select="#inbox-panel" hx-select-oob="#inbox-bell" hx-swap="outerHTML" hx-sync="#inbox-panel:drop" data-no-lock><button type="submit" class="link">${L(lang, "تم", "Mark read")}</button></form>`
       : ""}
+  <form method="post" action="/app/notifications/${r.id}/delete${pageQuery}" hx-confirm="${L(lang, "تمسح التنبيه؟", "Delete this notification?")}" hx-post="/app/notifications/${r.id}/delete${pageQuery}" hx-target="#inbox-panel" hx-select="#inbox-panel" hx-select-oob="#inbox-bell" hx-swap="outerHTML" hx-sync="#inbox-panel:drop" data-no-lock><button type="submit" class="quiet danger small" data-delete-notification data-confirm="${L(lang, `تمسح التنبيه «${String(r.title || "").slice(0, 60)}»؟`, `Delete the notification “${String(r.title || "").slice(0, 60)}”?`)}">${L(lang, "امسح", "Delete")}</button></form>
+</div>
 </li>`
     )}</ul>
-<p class="row">${n > 0 ? html`<a href="/app/notifications?page=${n - 1}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} ${more ? html`<a href="/app/notifications?page=${n + 1}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p>`
-  : html`<p class="card">${L(lang, "مفيش تنبيهات لسه. التنبيهات بتتجمع هنا دايماً، حتى اللي وصلتك على تيليجرام.", "No notifications yet. Every alert lands here, even the ones you got on Telegram.")}</p>`}</section>`
+<nav class="ui-table-foot" aria-label="${L(lang, "صفحات التنبيهات", "Notification pages")}">${n > 0 ? html`<a href="/app/notifications?page=${n - 1}">${L(lang, "→ الأحدث", "← Newer")}</a>` : html`<span></span>`} ${more ? html`<a href="/app/notifications?page=${n + 1}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</nav>`
+  : html`<div class="ui-card ui-empty">${icon("bell", 24)}<strong>${L(lang, "مفيش تنبيهات هنا", "No notifications here")}</strong><span>${L(lang, "التنبيهات الجديدة هتظهر هنا. تقدر تختار طريقة وصولها من إعدادات التنبيهات.", "New alerts will appear here. Choose how they reach you in Notification settings.")}</span></div>`}</section>`
     });
   });
 
@@ -138,22 +150,24 @@ ${rows.length
     return page(req, res, {
       title: L(lang, "سجل التنبيهات", "Notification log"),
       nav: "notifications",
-      body: html`<h1>📋 ${L(lang, "سجل التنبيهات", "Notification log")}</h1>
-<p class="muted">${L(lang, "كل تنبيه: مين استلمه، على أي قناة، وليه، واتبعت ولا لأ.", "Every alert: who got it, on which channel, why, and whether it went out.")}</p>
-<form method="get" action="/app/notifications/log" class="row" data-notification-filter>
-  <label>${L(lang, "من", "From")} <input type="date" name="from" value="${fromDay}"></label>
-  <label>${L(lang, "لغاية", "To")} <input type="date" name="to" value="${toDay}"></label>
-  <label>${L(lang, "مين", "Who")}
+      body: html`<section class="notifications-page notification-log">
+<header class="ui-card-head"><h1>${icon("clipboard", 22)} ${L(lang, "سجل التنبيهات", "Notification log")}</h1><a class="ui-btn quiet" href="/app/notifications">${icon("bell", 16)} ${L(lang, "صندوق التنبيهات", "Notification inbox")}</a></header>
+<form method="get" action="/app/notifications/log" class="ui-filter" data-notification-filter>
+  <label class="ui-field">${L(lang, "من", "From")} <input type="date" name="from" value="${fromDay}"></label>
+  <label class="ui-field">${L(lang, "لغاية", "To")} <input type="date" name="to" value="${toDay}"></label>
+  <label class="ui-field">${L(lang, "مين", "Who")}
     <select name="person"><option value="">${L(lang, "الكل", "Everyone")}</option>${people.map((p) => html`<option value="${p.id}"${p.id === person ? html` selected` : ""}>${p.name}</option>`)}</select></label>
   <button type="submit" class="secondary">${L(lang, "فلتر", "Filter")}</button>
+  ${fromDay || toDay || person ? html`<a class="btn secondary" href="/app/notifications/log">${L(lang, "امسح الفلاتر", "Clear filters")}</a>` : ""}
 </form>
 <div class="scroll"><table>
 <thead><tr><th>${L(lang, "الوقت", "Time")}</th><th>${L(lang, "البروكر", "Broker")}</th><th>${L(lang, "التنبيه", "Alert")}</th><th>${L(lang, "القناة", "Channel")}</th><th>${L(lang, "السبب", "Why")}</th><th>${L(lang, "الحالة", "Status")}</th></tr></thead>
 <tbody>${log.rows.map(
-        (r) => html`<tr data-log="${r.id}"><td>${when(r.created_at)}</td><td>${r.broker_name}</td><td>${r.title}</td><td>${pick(CHANNEL, r.channel || "inbox", lang)}</td><td>${pick(REASON, r.reason, lang)}</td><td>${pick(STATUS, r.status, lang)}</td></tr>`
+        (r) => html`<tr data-log="${r.id}"><td data-label="${L(lang, "الوقت", "Time")}" dir="ltr">${when(r.created_at)}</td><td data-label="${L(lang, "البروكر", "Broker")}">${r.broker_name}</td><td class="primary" data-label="${L(lang, "التنبيه", "Alert")}">${r.title}</td><td data-label="${L(lang, "القناة", "Channel")}">${pick(CHANNEL, r.channel || "inbox", lang)}</td><td data-label="${L(lang, "السبب", "Why")}">${pick(REASON, r.reason, lang)}</td><td data-label="${L(lang, "الحالة", "Status")}">${pick(STATUS, r.status, lang)}</td></tr>`
       )}</tbody>
 </table></div>
-<p class="row">${n > 0 ? html`<a href="${pageLink(n - 1)}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} ${log.more ? html`<a href="${pageLink(n + 1)}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p>`
+${log.rows.length ? "" : html`<div class="ui-empty">${L(lang, "مفيش تنبيهات مطابقة للفلاتر دي.", "No notifications match these filters.")}</div>`}
+<nav class="ui-table-foot" aria-label="${L(lang, "صفحات السجل", "Log pages")}">${n > 0 ? html`<a href="${pageLink(n - 1)}">${L(lang, "→ الأحدث", "← Newer")}</a>` : html`<span></span>`} ${log.more ? html`<a href="${pageLink(n + 1)}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</nav></section>`
     });
   });
 }

@@ -16,6 +16,7 @@ const { html } = require("../html");
 const { switchField, choiceField } = require("../views/switches");
 const AiLimits = require("../../services/aiUserLimits");
 const { tabs } = require("../views/tabs");
+const { panelTabs } = require("../views/tabs");
 const Ui = require("../views/ui");
 
 const { L } = require("../../lib/copy");
@@ -96,7 +97,7 @@ function aiLimitSections(lang, broker, lim, query = {}) {
       : html`<p data-ai-own-limit><strong>${T(`حدك في الذكاء الاصطناعي: ${m.allowance} الشهر ده، استهلكت ${m.used}`, `Your AI limit: ${m.allowance} this month, used ${m.used}`)}</strong></p>
   <progress aria-label="${T("استهلاكي", "My use")}" max="${m.allowance}" value="${Math.min(m.used, m.allowance)}"></progress>`
     : html`<p>${T(`استهلكت ${m.used} الشهر ده، من رصيد الشركة المشترك.`, `You used ${m.used} this month, from the agency's shared pool.`)}</p>`}
-  <p><a class="btn secondary small" href="/app/usage/log">${T("سجلي سطر بسطر", "My log, line by line")}</a></p>
+  ${Ui.shortcutList([{ href: "/app/usage/log", glyph: "clipboard", title: T("سجلي سطر بسطر", "My log, line by line") }])}
 </section>`;
   if (!manager) return mineCard;
   const can = lim.canEdit;
@@ -137,23 +138,34 @@ async function renderUsage(pool, page, req, res, extra = {}, status = 200) {
   const lim = await AiLimits.overview(pool, broker);
   const left = Math.max(0, ai.credits.limit - ai.credits.used);
   const planHtml = await require("./plan").sectionsFor(pool, req, extra);
+  const overview = html`<section class="ui-card ui-usage" data-ai-credits="${ai.credits.used}" data-ai-credits-limit="${ai.credits.limit}">
+  <div class="ui-card-head"><h2>🤖 ${L(lang, "رصيد الذكاء الاصطناعي (الشهر الحالي)", "AI credits (this month)")}</h2><span class="ui-dot ${left <= 0 ? "bad" : left * 5 <= ai.credits.limit ? "warn" : "ok"}">${left <= 0 ? L(lang, "خلص", "Used up") : left * 5 <= ai.credits.limit ? L(lang, "قرّب يخلص", "Running low") : L(lang, "تمام", "Fine")}</span></div>
+  <div class="ui-kpis ui-kpis-wrap">${Ui.kpi({ label: L(lang, "استهلكت", "Used"), value: ai.credits.used })}${Ui.kpi({ label: L(lang, "الحد", "Limit"), value: ai.credits.limit })}${Ui.kpi({ label: L(lang, "باقي", "Left"), value: left })}</div>
+  <div class="ui-prog"><span>${L(lang, `باقي ${left}`, `${left} left`)}</span><b dir="ltr">${ai.credits.used} / ${ai.credits.limit}</b><progress aria-label="${L(lang, "رصيد الذكاء الاصطناعي", "AI credits")}" max="${ai.credits.limit}" value="${Math.min(ai.credits.used, ai.credits.limit)}"></progress></div>
+  ${Ui.shortcutList([
+    { href: "/app/usage/log", glyph: "clipboard", title: L(lang, "سجل الاستخدام سطر بسطر", "Use log, line by line"), data: { "ai-log-link": "" } },
+    manager && { href: "#plan", glyph: "chart", title: L(lang, "الباقة والدفع ودعوة شركة", "Plan, payments and invite") }
+  ])}
+  ${creditTable(aiActions, lang)}
+</section>`;
+  const panels = [
+    [L(lang, "نظرة عامة", "Overview"), overview],
+    [manager ? L(lang, "استهلاك الفريق", "Team usage") : L(lang, "استهلاكي", "My usage"),
+      html`<div class="stack">${aiLimitSections(lang, broker, lim, req.query)}</div>`]
+  ];
+  // The plan and how to pay sit above the tabs for managers, so payment is easy to find on the website.
+  const open = req.query.ai ? 1 : 0;
   return page(req, res, {
     title: L(lang, "الاستهلاك", "Usage"),
     nav: "settings",
     body: html`<h1>${L(lang, "الاستهلاك", "Usage")}</h1>
 ${req.query.saved === "1" ? html`<p class="ui-card notice ok" role="status">✅ ${L(lang, "اتحفظت.", "Saved.")}</p>` : ""}
-${planHtml}
-<section class="ui-card ui-usage" data-ai-credits="${ai.credits.used}" data-ai-credits-limit="${ai.credits.limit}">
-  <div class="ui-card-head"><h2>🤖 ${L(lang, "رصيد الذكاء الاصطناعي (الشهر الحالي)", "AI credits (this month)")}</h2><span class="ui-dot ${left <= 0 ? "bad" : left * 5 <= ai.credits.limit ? "warn" : "ok"}">${left <= 0 ? L(lang, "خلص", "Used up") : left * 5 <= ai.credits.limit ? L(lang, "قرّب يخلص", "Running low") : L(lang, "تمام", "Fine")}</span></div>
-  <div class="ui-kpis ui-kpis-wrap">${Ui.kpi({ label: L(lang, "استهلكت", "Used"), value: ai.credits.used })}${Ui.kpi({ label: L(lang, "الحد", "Limit"), value: ai.credits.limit })}${Ui.kpi({ label: L(lang, "باقي", "Left"), value: left })}</div>
-  <div class="ui-prog"><span>${L(lang, `باقي ${left}`, `${left} left`)}</span><b dir="ltr">${ai.credits.used} / ${ai.credits.limit}</b><progress aria-label="${L(lang, "رصيد الذكاء الاصطناعي", "AI credits")}" max="${ai.credits.limit}" value="${Math.min(ai.credits.used, ai.credits.limit)}"></progress></div>
-  <p class="ui-row ui-mt"><a class="btn secondary small" href="/app/usage/log" data-ai-log-link>${L(lang, "سجل الاستخدام سطر بسطر", "Use log, line by line")}</a>${manager ? html`<a class="btn secondary small" href="#plan">${L(lang, "الباقة والدفع ودعوة شركة", "Plan, payments and invite")}</a>` : ""}</p>
-  ${creditTable(aiActions, lang)}
-</section>
-${aiLimitSections(lang, broker, lim, req.query)}
-${manager ? html`<p class="ui-card"><a class="btn secondary" href="/app/settings#agency" data-agency-settings-link>⚙️ ${L(lang, "إعدادات الشركة (الأسعار وحروف الأكواد) في صفحة الإعدادات", "Agency settings (rates, unit code letters) are on the Settings page")}</a></p>
-${isAgencyOwner(broker) ? html`<p class="ui-card"><a class="btn secondary" href="/app/usage/ai" data-ai-switches-link>🎚️ ${L(lang, "مفاتيح ميزات الذكاء الاصطناعي (تشغيل وإيقاف)", "AI feature switches (on and off)")}</a></p>` : ""}
-` : ""}`
+${manager ? planHtml : ""}
+${panelTabs("usage_sections", panels, { open })}
+${manager ? html`<section class="ui-card">${Ui.shortcutList([
+    { href: "/app/settings#agency", glyph: "settings", title: L(lang, "إعدادات الشركة", "Agency settings"), description: L(lang, "أسعار العملات وحروف أكواد الوحدات.", "Currency rates and unit code letters."), data: { "agency-settings-link": "" } },
+    isAgencyOwner(broker) && { href: "/app/usage/ai", glyph: "spark", title: L(lang, "مفاتيح ميزات الذكاء الاصطناعي", "AI feature switches"), data: { "ai-switches-link": "" } }
+  ])}</section>` : ""}`
   }, status);
 }
 
@@ -173,7 +185,7 @@ function register(web, { pool, page }) {
         .set({ "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="ai-usage-${log.month}.xlsx"` })
         .send(await AiLog.workbook(log, lang));
     }
-    return page(req, res, { title, nav: "settings", body: aiLogPage(lang, log, filters, base, title, (await Billing.allowance(pool, agencyId)).credits) });
+    return page(req, res, { title, nav: "settings", body: html`${aiLogPage(lang, log, filters, base, title, (await Billing.allowance(pool, agencyId)).credits)}` });
   };
   for (const xlsx of [false, true]) {
     web.get(`/usage/log${xlsx ? ".xlsx" : ""}`, (req, res) => {
@@ -227,6 +239,7 @@ ${t.features.map((f) => switchField({ name: `f_${f.key}`, on: f.on, lang, label:
   web.post("/usage/ai-limits/managers", async (req, res) => {
     const r = await AiLimits.setManagerCanEdit(pool, req.session.broker, req.body.allowed === "on");
     if (!r.ok) return res.status(403).type("text/plain").send(L(langOf(req), "لمالك الشركة بس", "Agency owner only"));
+    if (req.get("X-Requested-With") === "fetch") return res.sendStatus(204);
     return res.redirect(303, "/app/usage?ai=saved#ai-limits");
   });
 

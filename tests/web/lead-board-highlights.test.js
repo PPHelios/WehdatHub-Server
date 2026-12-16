@@ -28,7 +28,7 @@ test("VIP and Portal are cards with counts; the stage bar has only stages; the b
   const list = (await agent.get("/app/leads?lang=en")).text;
   expect(list).toMatch(/class="scard vip[^"]*"[^>]*>[\s\S]*?<b>1<\/b>/);
   expect(list).toMatch(/class="scard portal[^"]*"/);
-  const bar = list.match(/<ul class="chipbar"[\s\S]*?<\/ul>/)[0];
+  const bar = list.match(/<ul class="chipbar[^"]*"[\s\S]*?<\/ul>/)[0];
   expect(bar).not.toMatch(/tab=private/);
   expect(bar).not.toMatch(/tab=portal/);
   const board = (await agent.get("/app/leads/board?lang=en")).text;

@@ -26,9 +26,9 @@ function resultItem(l, lang = "ar", { selectable = false, ask = null, back = "",
   const title = [place, phase].filter((x, i, all) => x && !same(x, l.code) && !all.slice(0, i).some((y) => y && same(y, x))).join(" · ");
   const location = [l.district, l.city].filter((x, i, all) => x && !same(x, place || "") && !all.slice(0, i).some((y) => y && same(y, x))).join(" · ");
   const size = [
-    Describe.bedsLabel(l, lang) && { ico: "🛏️", text: Describe.bedsLabel(l, lang) },
-    Describe.bathsLabel(l, lang) && { ico: "🚿", text: Describe.bathsLabel(l, lang) },
-    Describe.areaLabel(l, lang) && { ico: "📐", text: Describe.areaLabel(l, lang) }
+    Describe.bedsLabel(l, lang) && { ico: "bed", text: Describe.bedsLabel(l, lang) },
+    Describe.bathsLabel(l, lang) && { ico: "bath", text: Describe.bathsLabel(l, lang) },
+    Describe.areaLabel(l, lang) && { ico: "area", text: Describe.areaLabel(l, lang) }
   ].filter(Boolean);
   const price = stripMarkdown(Describe.priceLabel(l, lang));
   const delivery = Delivery.formatDelivery(l, lang);
@@ -53,14 +53,14 @@ function resultItem(l, lang = "ar", { selectable = false, ask = null, back = "",
     <span class="uc-info">
       ${property || deal || finishing || mine ? html`<span class="uc-pills">
         ${deal ? html`<span class="uc-pill tone-primary" data-deal-type="${l.listing_type}">${deal}</span>` : ""}
-        ${property ? html`<span class="uc-pill tone-primary" data-property-type="${l.property_type}">${property}</span>` : ""}
-        ${finishing ? html`<span class="uc-finishing">${finishing}</span>` : ""}
+        ${property ? html`<span class="uc-pill tone-neutral" data-property-type="${l.property_type}">${property}</span>` : ""}
+        ${finishing ? html`<span class="uc-pill tone-neutral">${finishing}</span>` : ""}
         ${mine ? html`<span class="uc-pill tone-accent">${en ? "Mine" : "بتاعتي"}</span>` : ""}
       </span>` : ""}
       <strong class="uc-title">${title || html`<bdi dir="ltr">${l.code}</bdi>`}</strong>
       ${price ? html`<b class="uc-price">${price}</b>` : ""}
       ${location ? html`<span class="uc-sub">${icon("pin", 14)} ${location}</span>` : ""}
-      ${size.length ? html`<span class="uc-size">${size.map((fact) => html`<span><span aria-hidden="true">${fact.ico}</span> ${stripMarkdown(fact.text)}</span>`)}</span>` : ""}
+      ${size.length ? html`<span class="uc-size">${size.map((fact) => html`<span>${icon(fact.ico, 15)} ${stripMarkdown(fact.text)}</span>`)}</span>` : ""}
     </span>
     <span class="uc-chev" aria-hidden="true">${icon("back", 16)}</span>
   </a>
@@ -75,14 +75,38 @@ function resultItem(l, lang = "ar", { selectable = false, ask = null, back = "",
 }
 
 /** Every fact (and, for brokers, the internal lines) as a list. */
-function factList(l, lang = "ar", { internal = true } = {}) {
-  const lines = [...Describe.factLines(l, lang, { markMissing: internal }), ...(internal ? Describe.internalLines(l, lang) : [])].map(stripMarkdown);
-  return html`<ul class="facts">${lines.map((line) => {
+function factList(l, lang = "ar", { internal = true, overview = false, ownerProfile = null, ownerMove = "" } = {}) {
+  // A linked owner already has a permission-checked profile. Keep the text fallback for unlinked units.
+  const source = ownerProfile ? { ...l, details: { ...l.details, owner_name: null } } : l;
+  const lines = [...Describe.factLines(l, lang, { markMissing: internal && !overview }), ...(internal ? Describe.internalLines(source, lang) : [])].map(stripMarkdown);
+  const detail = (line) => {
     const contact = line.match(/^(📞 (?:Owner phone|تليفون المالك): |👤 (?:Owner|المالك): |🤝 (?:Co-broker|بروكر مشارك): )(.*)$/s);
-    if (!contact) return html`<li>${line}</li>`;
+    if (!contact) return line;
     const [, label, value] = contact;
-    return html`<li>${label}${label.startsWith("📞") ? phoneLtr(value) : phoneOrText(value)}</li>`;
-  })}</ul>`;
+    return html`${overview ? label.slice(label.indexOf(" ") + 1) : label}${label.startsWith("📞") ? phoneLtr(value) : phoneOrText(value)}`;
+  };
+  if (!overview) return html`<ul class="facts">${lines.map((line) => html`<li>${detail(line)}</li>`)}</ul>`;
+
+  // Use the same permission-filtered copy as the form, but don't infer the price from line order.
+  const headline = lines.shift().replace(/^🏠 /, "");
+  const price = Describe.priceLabel(l, lang);
+  const specs = [
+    ["area", Describe.areaLabel(l, lang)], ["bed", Describe.bedsLabel(l, lang)], ["bath", Describe.bathsLabel(l, lang)],
+    [l.is_ready ? "key" : "calendar", Delivery.formatDelivery(l, lang, { icon: false })]
+  ].filter(([, value]) => value);
+  const rest = lines.filter((line) => !/^(💰|📐|🔑|🗓) /u.test(line));
+  const icons = { "👤": "leads", "📞": "phone", "🤝": "team", "🔗": "link", "🏠": "pin", "📍": "pin", "🔢": "tag", "📝": "clipboard", "🏗️": "building", "🏢": "units", "✨": "spark", "🌳": "area", "💼": "deal", "💵": "money", "🏦": "card", "📆": "calendar" };
+  return html`<h2>${headline}</h2>
+    ${price ? html`<strong class="unit-price">${stripMarkdown(price)}</strong>` : ""}
+    ${specs.length ? html`<ul class="unit-specs">${specs.map(([name, value]) => html`<li>${icon(name, 17)} ${value}</li>`)}</ul>` : ""}
+    ${rest.length || ownerProfile || ownerMove ? html`<ul class="unit-extra">
+      ${ownerProfile ? html`<li class="unit-owner">${icon("leads", 16)} <span>${lang === "en" ? "Owner" : "المالك"}: ${ownerProfile}</span>${ownerMove}</li>` : ""}
+      ${rest.map((line) => {
+      const name = icons[line.split(" ", 1)[0]];
+      const content = detail(name === "units" ? line.replaceAll(" ❔ ", ": ") : line);
+      return html`<li>${name ? icon(name, 16) : ""}<span>${name && typeof content === "string" ? content.slice(content.indexOf(" ") + 1) : content}</span></li>`;
+    })}
+      ${!ownerProfile && ownerMove ? html`<li class="unit-owner">${ownerMove}</li>` : ""}</ul>` : ""}`;
 }
 
 module.exports = { stripMarkdown, resultItem, factList, statusForm };

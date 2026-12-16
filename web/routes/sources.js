@@ -1,4 +1,4 @@
-// web/routes/sources.js — "Lead sources" (managers, /app/sources): per source and month, leads, deals and commission, plus the
+// web/routes/sources.js — "Lead sources" (managers, /app/sources): per source and period, leads, deals and commission, plus the
 // automatic Facebook sources. What was spent is in campaigns (services/campaigns.js).
 "use strict";
 
@@ -7,15 +7,27 @@ const Intake = require("../../services/leadIntake");
 const Stages = require("../../domain/leadStages");
 const Commission = require("../../domain/commission");
 const { html } = require("../html");
+const Ui = require("../views/ui");
 
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const money = (n, lang) => (n === null || n === undefined ? "—" : Commission.money(n, lang));
 
-function shift(month, by) {
-  const [y, m] = month.split("-").map(Number);
-  const d = new Date(Date.UTC(y, m - 1 + by, 1));
-  return d.toISOString().slice(0, 7);
+const ymd = (d) => d.toISOString().slice(0, 10);
+
+/** The quick periods, as Cairo days: [key, from, to, Arabic, English]. */
+function presets(now = new Date()) {
+  const today = Stages.cairoDay(now);
+  const [y, m, d] = today.split("-").map(Number);
+  const at = (year, month, day) => ymd(new Date(Date.UTC(year, month - 1, day)));
+  return [
+    ["month", at(y, m, 1), today, "الشهر ده", "This month"],
+    ["last-month", at(y, m - 1, 1), at(y, m, 0), "الشهر اللي فات", "Last month"],
+    ["7", at(y, m, d - 6), today, "آخر 7 أيام", "Last 7 days"],
+    ["30", at(y, m, d - 29), today, "آخر 30 يوم", "Last 30 days"],
+    ["90", at(y, m, d - 89), today, "آخر 90 يوم", "Last 90 days"],
+    ["year", at(y, 1, 1), today, "السنة دي", "This year"]
+  ];
 }
 
 const OUTCOMES = {
@@ -49,40 +61,45 @@ function intakeSection(intakes, log, lang) {
 }
 
 function sourcesPage(r, lang, { notice = null, intakes = [], log = [] } = {}) {
-  const ym = r.month.slice(0, 7);
+  const from = Stages.cairoDay(new Date(r.since));
+  const to = Stages.cairoDay(new Date(Date.parse(r.until) - 1));
+  // The lists behind a number: same source, same instants.
+  const drill = (page, x, extra) => `/app/${page}?${new URLSearchParams({ ...extra, source: x.source, from: r.since, to: r.until })}`;
+  const count = (n, href, what) => (n ? html`<a href="${href}" data-drill="${what}">${n}</a>` : n);
   const name = (s) => (s === Sources.NONE ? L(lang, "من غير مصدر", "No source") : Stages.sourceLabel(s, lang));
   const down = intakes.filter((i) => i.status === "disconnected" && !i.revoked_at);
   const why = (i) => (Intake.REASONS[i.disconnect_reason] || Intake.REASONS.token_invalid)[lang === "en" ? 1 : 0];
-  return html`<h1>📣 ${L(lang, "مصادر الليدز", "Lead sources")}</h1>
+  const T = (ar, en) => L(lang, ar, en);
+  const periods = presets().map(([, f, t, ar, en]) => [`/app/sources?from=${f}&to=${t}`, T(ar, en), f === from && t === to]);
+  const rows = r.rows.slice().sort((a, b) => b.leads - a.leads);
+  const leadsChart = Ui.hbars(rows.filter((x) => x.leads > 0).slice(0, 8).map((x) => ({ label: name(x.source), value: x.leads, text: String(x.leads) })), {
+    title: T("الليدز حسب المصدر", "Leads by source"), name: "source-leads", heads: [T("المصدر", "Source"), T("ليدز", "Leads")], lang
+  });
+  return html`<div class="report-workspace"><h1>${T("مصادر الليدز", "Lead sources")}</h1>
 ${notice || ""}
 ${down.map((i) => html`<p class="card notice bad" role="alert" data-intake-banner>🔌 ${L(lang, `ربط «${i.name}» مع فيسبوك وقف: الليدز الجديدة مش بيوصلوا.`, `The "${i.name}" Facebook connection stopped: new leads are not arriving.`)} ${why(i)} <strong>${L(lang, "ابعت لدعم WehdatHub توصّل الصفحة تاني.", "Ask WehdatHub support to reconnect the Page.")}</strong></p>`)}
-<nav class="row" aria-label="${L(lang, "الشهر", "Month")}">
-  <a class="btn secondary" href="/app/sources?month=${shift(r.month, -1)}" aria-label="${L(lang, "الشهر اللي فات", "Previous month")}">‹</a>
-  <strong dir="ltr">${ym}</strong>
-  <a class="btn secondary" href="/app/sources?month=${shift(r.month, 1)}" aria-label="${L(lang, "الشهر اللي بعده", "Next month")}">›</a>
-</nav>
-<form method="get" action="/app/sources" class="row">
-  <label>${L(lang, "الشهر", "Month")} <input type="month" name="month" value="${ym}" required></label>
-  <button type="submit" class="secondary">${L(lang, "اعرض", "Apply filters")}</button>
-</form>
-<section class="card stack">
-  ${r.totals.leads || r.totals.deals ? "" : html`<p class="muted" data-empty>${L(lang, "مفيش ليدز في الشهر ده لسه. كل ليد بتسجّله بيتحسب على مصدره (فيسبوك، مكالمة، قائمة...) وهتشوف الصفقات والعمولة لكل مصدر هنا.", "No leads this month yet. Each lead you add counts under its source (Facebook, call, list…), and you see deals and commission per source here.")} <a href="/app/leads/new">${L(lang, "ضيف أول ليد", "Add your first lead")}</a></p>`}
-  <div class="scroll"><table>
-    <thead><tr><th>${L(lang, "المصدر", "Source")}</th><th>${L(lang, "ليدز", "Leads")}</th><th>${L(lang, "صفقات", "Deals")}</th><th>${L(lang, "عمولة الشركة", "Agency commission")}</th></tr></thead>
-    <tbody>${r.rows.map(
-      (x) => html`<tr data-source="${x.source}"><td>${name(x.source)}</td><td>${x.leads}</td><td>${x.deals}</td><td>${money(x.commission, lang)}</td></tr>`
-    )}</tbody>
-    <tfoot><tr data-total><th>${L(lang, "الإجمالي", "Total")}</th><th>${r.totals.leads}</th><th>${r.totals.deals}</th><th>${money(r.totals.commission, lang)}</th></tr></tfoot>
-  </table></div>
-  <p class="muted">${L(lang, "الليدز: اللي اتسجلوا في الشهر المعروض. الصفقات: اللي اتحسبت في الشهر المعروض (المشروعات لما تتوقّع، والريسيل والإيجار لما تتحصّل كلها) مع ليد من المصدر ده.", "Leads: added in the month shown. Deals: counted in the month shown (new-project deals when signed, resale and rent when fully collected) with a lead from that source.")}</p>
-</section>
-${intakeSection(intakes, log, lang)}`;
+${Ui.periods(T("الفترة", "Period"), periods)}
+${Ui.filterBar({ action: "/app/sources", fields: [Ui.field(T("من", "From"), html`<input type="date" name="from" value="${from}" required>`), Ui.field(T("إلى", "To"), html`<input type="date" name="to" value="${to}" required>`)], submit: T("اعرض", "Apply filters"), data: { sourceFilter: "" } })}
+<div class="ui-kpis" data-kpis>${Ui.kpi({ label: T("ليدز", "Leads"), value: r.totals.leads })}${Ui.kpi({ label: T("صفقات محسوبة", "Counted deals"), value: r.totals.deals })}${Ui.kpi({ label: T("عمولة الشركة", "Agency commission"), value: money(r.totals.commission, lang) })}</div>
+${!(r.totals.leads || r.totals.deals) ? Ui.card({ body: html`<div class="ui-empty" data-empty><p>${T("مفيش ليدز في الفترة دي لسه. سجّل أول ليد عشان تتابع المصادر والصفقات والعمولة.", "No leads in this period yet. Add a lead to start tracking sources, deals and commission.")}</p><a class="btn" href="/app/leads/new">${T("ضيف أول ليد", "Add your first lead")}</a></div>` }) : ""}
+${leadsChart ? Ui.card({ title: T("أعلى المصادر", "Top sources"), id: "source-chart", body: leadsChart }) : ""}
+${Ui.card({ title: T("الأداء حسب المصدر", "Performance by source"), id: "source-performance", body: Ui.table({
+  head: [T("المصدر", "Source"), T("ليدز", "Leads"), T("صفقات", "Deals"), T("عمولة الشركة", "Agency commission")],
+  body: html`${r.rows.map((x) => html`<tr data-source="${x.source}"><td class="primary">${name(x.source)}</td><td class="num" data-label="${T("ليدز", "Leads")}">${count(x.leads, drill("leads", x, {}), "leads")}</td><td class="num" data-label="${T("صفقات", "Deals")}">${count(x.deals, drill("deals", x, { counted: "1" }), "deals")}</td><td class="num" data-label="${T("عمولة الشركة", "Agency commission")}">${money(x.commission, lang)}</td></tr>`)}`,
+  foot: html`<tr data-total><th>${T("الإجمالي", "Total")}</th><th>${r.totals.leads}</th><th>${r.totals.deals}</th><th>${money(r.totals.commission, lang)}</th></tr>`
+})})}
+<p class="ui-muted">${T("الليدز: المسجّلة في الفترة. الصفقات: المحسوبة في الفترة (المشروعات عند التوقيع، والريسيل والإيجار بعد اكتمال التحصيل) مع ليد من المصدر.", "Leads are those added in this period. Deals are counted in this period (new projects when signed; resale and rent after full collection) and linked to a lead from the source.")}</p>
+${intakeSection(intakes, log, lang)}</div>`;
 }
 
 function register(web, { pool, page }) {
   const render = async (req, res, extra = {}, status = 200) => {
     const lang = langOf(req);
-    const r = await Sources.report(pool, req.session.broker, { month: req.body?.month || req.query.month });
+    // Nothing asked: this month so far. An old ?month= link still shows that whole month.
+    const [, from, to] = presets()[0];
+    const q = req.query;
+    let r = await Sources.report(pool, req.session.broker, q.from || q.to ? { from: q.from, to: q.to } : q.month ? { month: q.month } : { from, to });
+    if (r?.error) { status = 422; r = await Sources.report(pool, req.session.broker, { from, to }); }
     if (!r) return res.status(403).type("text/plain").send(L(lang, "للمديرين بس", "Managers only"));
     const agencyId = req.session.broker.agency_id;
     const [intakes, log] = await Promise.all([Intake.listForAgency(pool, agencyId), Intake.log(pool, agencyId, { limit: 20 })]);

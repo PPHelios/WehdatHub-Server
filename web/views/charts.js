@@ -42,18 +42,23 @@ const valuesTable = (rows, heads, lang) => html`<details data-chart-values><summ
  * Column chart of one number per row (oldest first). xKey is the label ("2026-11-09" shows as "11-09").
  * heads = [label column, value column] for the table; name = data-chart.
  */
+/** Shared fill for bars: each bar starts light and gets darker toward its end (colours set in ui.css, .ui-grad). */
+const barGrad = (id, vertical) => html`<svg class="ui-grad" width="0" height="0" aria-hidden="true" focusable="false"><defs><linearGradient id="${id}"${vertical ? html` x1="0" y1="1" x2="0" y2="0"` : ""}><stop class="g0" offset="0"/><stop class="g1" offset="1"/></linearGradient></defs></svg>`;
+
 function columns(series, key, { xKey = "day", title = "", name = key, heads = ["", ""], lang = "en" } = {}) {
   const short = (v) => (/^\d{4}-\d\d-\d\d$/.test(v) ? v.slice(5) : v);
-  const rows = (series || []).map((r) => ({ label: short(String(r[xKey])), value: Number(r[key]) || 0, text: r.text ?? fmt(r[key]) }));
+  const rows = (series || []).map((r) => ({ label: short(String(r[xKey])), href: r.href, value: Number(r[key]) || 0, text: r.text ?? fmt(r[key]) }));
   if (rows.length < 2) return "";
   const W = 300, base = 96, top = 20, n = rows.length, slot = W / n, bw = Math.min(28, slot * 0.6);
   const max = Math.max(1, ...rows.map((r) => r.value));
   const marks = rows.map((r, i) => {
     const h = r.value > 0 ? Math.max(3, Math.round((r.value / max) * (base - top))) : 0, cx = Math.round(slot * i + slot / 2), x = Math.round(cx - bw / 2);
-    return html`<g><rect class="track" x="${x}" y="0" width="${Math.round(bw)}" height="${base}" rx="6"></rect><rect class="bar${i === n - 1 ? " last" : ""}" data-i="${i}" x="${x}" y="${base - h}" width="${Math.round(bw)}" height="${h}" rx="4"><title>${r.label}: ${r.text}</title></rect><text class="axis" x="${cx}" y="${base - h - 4}" text-anchor="middle">${compact.format(r.value)}</text>${i === 0 || i === n - 1 ? html`<text class="axis" x="${i ? W : 0}" y="116" text-anchor="${i ? "end" : "start"}">${r.label}</text>` : ""}</g>`;
+    const showLabel = n <= 6 || i === 0 || i === n - 1;
+    const mark = html`<g><rect class="track" x="${x}" y="0" width="${Math.round(bw)}" height="${base}" rx="6"></rect><rect class="bar${i === n - 1 ? " last" : ""}" data-i="${i}" fill="url(#ui-col-${name})" x="${x}" y="${base - h}" width="${Math.round(bw)}" height="${h}" rx="4"><title>${r.label}: ${r.text}</title></rect>${showLabel ? html`<text class="axis column-value" x="${cx}" y="${base - h - 4}" text-anchor="middle">${compact.format(r.value)}</text><text class="axis column-label" x="${cx}" y="113" text-anchor="middle">${r.label}</text>` : ""}</g>`;
+    return r.href ? html`<a class="chart-link" href="${r.href}" aria-label="${r.label}: ${r.text}">${mark}<rect class="chart-target" x="${slot * i}" width="${slot}" height="${base}"><title>${r.label}: ${r.text}</title></rect></a>` : mark;
   });
   const label = `${title}: ${rows.map((r) => `${r.label} ${r.text}`).join(", ")}`;
-  return html`<figure class="ui-chart wide" data-chart="${name}"><svg viewBox="0 0 ${W} 120" role="img" aria-label="${label}" dir="ltr">${marks}</svg>${valuesTable(rows.map((r) => [r.label, r.text]), heads, lang)}</figure>`;
+  return html`<figure class="ui-chart wide" data-chart="${name}">${barGrad(`ui-col-${name}`, true)}<svg viewBox="0 0 ${W} 120" role="${rows.some(r => r.href) ? "group" : "img"}" aria-label="${label}" dir="ltr">${rows.some(r => r.href) ? html`<path class="chart-guides" d="M0 20H300 M0 58H300 M0 96H300"/>` : ""}${marks}</svg>${valuesTable(rows.map((r) => [r.href ? html`<a href="${r.href}">${r.label}</a>` : r.label, r.text]), heads, lang)}</figure>`;
 }
 
 /**
@@ -85,7 +90,7 @@ function hbars(rows, { title = "", name = "", heads = ["", ""], max = 8, lang = 
   const top = Math.max(1, ...list.map((r) => r.value));
   const text = (r) => r.text ?? fmt(r.value);
   const label = `${title}: ${list.map((r) => `${r.label} ${text(r)}`).join(", ")}`;
-  return html`<figure class="ui-chart" data-chart="${name}"><ul class="ui-hbars" role="img" aria-label="${label}">${list.map((r, i) => html`<li><span>${r.label}</span><svg viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true"><rect class="hbar" data-i="${i}" x="0" y="0" width="${Math.max(r.value > 0 ? 2 : 0, Math.round((r.value / top) * 100))}" height="14" rx="4"></rect></svg><b dir="ltr">${text(r)}</b></li>`)}</ul>${valuesTable(list.map((r) => [r.label, text(r)]), heads, lang)}</figure>`;
+  return html`<figure class="ui-chart" data-chart="${name}">${barGrad(`ui-hbar-${name}`)}<ul class="ui-hbars" role="img" aria-label="${label}">${list.map((r, i) => html`<li><span>${r.label}</span><svg viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true"><rect class="hbar" data-i="${i}" fill="url(#ui-hbar-${name})" x="0" y="0" width="${Math.max(r.value > 0 ? 2 : 0, Math.round((r.value / top) * 100))}" height="14" rx="4"></rect></svg><b dir="ltr">${text(r)}</b></li>`)}</ul>${valuesTable(list.map((r) => [r.label, text(r)]), heads, lang)}</figure>`;
 }
 
 /**
@@ -111,4 +116,36 @@ function combo(rows, { barKey, lineKey, names, title = "", name = "", heads = []
   return html`<figure class="ui-chart wide" data-chart="${name}"><svg viewBox="0 0 ${W} 124" role="img" aria-label="${label}" dir="ltr">${bars}<path class="line alt" pathLength="1" d="${path}"></path><line class="cross" x1="0" x2="0" y1="0" y2="${base}"></line><circle class="pt" r="4" cx="0" cy="0"></circle>${hits}<text class="axis" x="0" y="118" text-anchor="start">${list[0].label}</text><text class="axis" x="${W}" y="118" text-anchor="end">${list[n - 1].label}</text></svg><span class="ui-tip" aria-hidden="true"></span><ul class="ui-legend row"><li><i class="brand"></i><span>${names.bar}</span></li><li><i class="s2"></i><span>${names.line}</span></li></ul>${table}</figure>`;
 }
 
-module.exports = { bars, columns, segbar, hbars, combo };
+function sparkline(values, label) {
+  if (values?.length < 2 || !values?.some(Boolean)) return "";
+  const max = Math.max(1, ...values);
+  const points = values.map((v, i) => `${1 + i * 84 / Math.max(1, values.length - 1)},${29 - Math.round(v / max * 24)}`).join(" ");
+  return html`<svg class="metric-spark" viewBox="0 0 86 34" role="img" aria-label="${label}: ${values.join(", ")}"><title>${label}: ${values.join(", ")}</title><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+
+// Each point represents one complete seven-day date range, oldest first.
+function trendChart(rows, lang) {
+  const en = lang === "en";
+  const step = Math.max(1, Math.ceil(Math.max(...rows.flatMap(r => [r.value, r.previous])) / 4));
+  const x = i => 46 + i * 74;
+  const y = v => 190 - v * 42 / step;
+  const path = key => rows.map((r,i) => `${i ? "L" : "M"}${x(i)} ${y(r[key])}`).join(" ");
+  const current = en ? "Last 8 weeks" : "آخر ٨ أسابيع";
+  const previous = en ? "Previous 8 weeks" : "الـ٨ أسابيع السابقة";
+  return html`<div class="trend-key"><span>${current}</span><span>${previous}</span></div>
+  <figure class="ui-chart trend-chart" data-chart="dash-weekly">
+  <svg viewBox="0 0 610 230" dir="ltr" role="group" aria-label="${current}">
+    <defs><linearGradient id="lead-fill" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".20"/><stop offset="1" stop-color="currentColor" stop-opacity=".015"/></linearGradient></defs>
+    ${[0,1,2,3,4].map(i => html`<path class="chart-guides" d="M46 ${y(i*step)}H564"/><text x="34" y="${y(i*step)+5}" text-anchor="end">${compact.format(i*step)}</text>`)}
+    <path fill="url(#lead-fill)" d="${path("value")} L564 190H46Z"/>
+    <path class="comparison" d="${path("previous")}"/>
+    <path class="line" pathLength="1" d="${path("value")}"/>
+    ${rows.map((r,i) => html`<circle class="prior-dot" cx="${x(i)}" cy="${y(r.previous)}" r="4"/><circle class="trend-dot" cx="${x(i)}" cy="${y(r.value)}" r="5"/>
+    <text class="trend-date" text-anchor="middle" x="${x(i)}" y="217">${r.end}</text>`)}
+    <line class="cross" y1="14" y2="190"/><circle class="pt" r="6"/>
+    ${rows.map((r,i) => html`<a class="chart-link" href="${r.href}" aria-label="${r.label}: ${r.value}"><rect class="hit" data-x="${x(i)}" data-y="${y(r.value)}" data-label="${r.label}" data-value="${r.value} · ${previous}: ${r.previous}" x="${x(i)-35}" width="70" y="6" height="218"/></a>`)}
+  </svg><span class="ui-tip" aria-hidden="true"></span>
+  ${valuesTable(rows.map(r => [html`<a href="${r.href}">${r.label}</a>`, `${r.value} / ${r.previous}`]), [en ? "Week" : "الأسبوع", en ? "Current / previous" : "الحالي / السابق"], lang)}</figure>`;
+}
+
+module.exports = { sparkline, trendChart, bars, columns, segbar, hbars, combo };

@@ -21,25 +21,28 @@ afterAll(closeHarness);
 const get = async (who) => (await (await signIn(h, who)).agent.get("/app/settings?lang=en")).text;
 const sections = (text) => [...text.matchAll(/data-settings-section="([a-z]+)"/g)].map((m) => m[1]);
 
-test("the owner sees all three sections and the section links", async () => {
+test("the owner sees all sections and the section links", async () => {
   const text = await get("owner");
-  expect(sections(text)).toEqual(["me", "agency", "plan"]);
+  expect(text).toMatch(/href="#help"/);
+  expect(text).toContain('id="billing-permissions"'); // what managers may buy sits under Plan and billing
+  expect(text.indexOf('id="billing-permissions"')).toBeGreaterThan(text.indexOf('data-settings-section="plan"'));
+  expect(sections(text)).toEqual(["me", "alerts", "agency", "plan", "help"]);
   expect(text).toMatch(/data-settings-nav/);
   expect(text).toMatch(/href="#agency"/);
   expect(text).toMatch(/href="#plan"/);
 });
 
-test("a manager sees Me and Agency, not Plan and billing", async () => {
+test("a manager sees personal settings and Agency, not Plan and billing", async () => {
   const text = await get("admin");
-  expect(sections(text)).toEqual(["me", "agency"]);
+  expect(sections(text)).toEqual(["me", "alerts", "agency", "help"]);
   expect(text).not.toMatch(/href="#plan"/);
   expect(text).not.toMatch(/data-plan-summary/);
 });
 
-test("a broker sees Me only: no section links, no agency forms", async () => {
+test("a broker sees only personal sections, with no agency forms", async () => {
   const text = await get("broker");
-  expect(sections(text)).toEqual(["me"]);
-  expect(text).not.toMatch(/data-settings-nav/);
+  expect(sections(text)).toEqual(["me", "alerts", "help"]);
+  expect(text).toContain('href="#alerts"');
   for (const k of ["data-fx-rates", "data-agency-caps", 'id="data-security"', 'id="broker-edit"']) expect(text).not.toContain(k);
 });
 
@@ -48,7 +51,7 @@ test("Me has language, the theme buttons, notifications, quiet hours and passkey
   expect(text).toMatch(/name="lang"/);
   expect(text).toMatch(/data-theme-set="dark"/);
   expect(text).toMatch(/name="quiet_start"/);
-  expect(text).toContain('href="#alert-preferences"');
+  expect(text).not.toContain('name="notification_settings"'); // one level of tabs: no tabs inside a section
   expect(text).toContain('id="alert-preferences"');
   const { agent } = await signIn(h, "broker");
   expect((await agent.get("/app/notifications")).text).toContain('href="/app/settings#alert-preferences"');
@@ -89,6 +92,40 @@ test("a notification kind that is off shows its channels and frequency off", asy
   const row = text.split('data-notify="match"')[1].split('data-notify="')[0];
   expect(row).toMatch(/name="ch_match"[^>]* disabled/);
   expect(row).toMatch(/name="fq_match"[^>]* disabled/);
+});
+
+test("alert autosaves initialize missing preference maps and merge concurrent choices", async () => {
+  const s = await signIn(h, "broker");
+  const save = (name, value) => s.agent.post("/app/settings/preference").type("form").send({ _csrf: s.csrf, name, value });
+  const [first, second] = await Promise.all([
+    save("on_match", "0"),
+    save("fq_share_opened", "daily")
+  ]);
+  expect(first.status).toBe(204);
+  expect(second.status).toBe(204);
+  const [row] = await h.query("SELECT notify_prefs FROM brokers WHERE id = $1", [h.BROKERS.broker.id]);
+  expect(row.notify_prefs.on.match).toBe(false);
+  expect(row.notify_prefs.frequency.share_opened).toBe("daily");
+});
+
+test("alert autosaves reject unknown, locked, and invalid choices", async () => {
+  const s = await signIn(h, "broker");
+  const post = (name, value) => s.agent.post("/app/settings/preference").type("form").send({ _csrf: s.csrf, name, value });
+  expect((await post("on_not_a_kind", "1")).status).toBe(400);
+  expect((await post("on_match", "maybe")).status).toBe(400);
+  await h.query("UPDATE agencies SET notify_policy = $2::jsonb WHERE id = $1", [h.AGENCY_A, JSON.stringify({ match: { on: false, lock: "owner" } })]);
+  expect((await post("on_match", "1")).status).toBe(403);
+});
+
+test("sharing language and the 60-day line autosave with 204 while legacy form posts still redirect", async () => {
+  const s = await signIn(h, "broker");
+  const language = await s.agent.post("/app/settings/client-language").type("form").send({ _csrf: s.csrf, lang: "en", autosave: "1" });
+  expect(language.status).toBe(204);
+  expect(language.headers["set-cookie"]).toEqual(expect.arrayContaining([expect.stringContaining("aq_client_lang=en")]));
+  const quietLine = await s.agent.post("/app/settings/quiet-line").type("form").send({ _csrf: s.csrf, on: "0", autosave: "1" });
+  expect(quietLine.status).toBe(204);
+  const [broker] = await h.query("SELECT quiet_line FROM brokers WHERE id = $1", [h.BROKERS.broker.id]);
+  expect(broker.quiet_line).toBe(false);
 });
 
 test("the agency forms come back to Settings when asked to", async () => {
@@ -157,8 +194,8 @@ test("the browser's unit sharing language is independent of the interface langua
   const { agent, csrf } = await signIn(h, "broker");
   const saved = await agent.post("/app/settings/client-language").type("form").send({ _csrf: csrf, lang: "en" });
   expect(saved.status).toBe(303);
-  const unit = await agent.get("/app/units/UNIT-LANG?lang=ar");
+  const unit = await agent.get("/app/units/UNIT-LANG/share?lang=ar"); // the link form is on the unit's Create link page
   expect(unit.status).toBe(200);
   expect(unit.text).toMatch(/<html lang="ar"/);
-  expect(unit.text).toMatch(/<select name="lang">[^<]*<option value="ar">[^<]*<\/option><option value="en" selected/);
+  expect(unit.text).toMatch(/<select name="lang"[^>]*>[^<]*<option value="ar">[^<]*<\/option><option value="en" selected/);
 });

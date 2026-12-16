@@ -77,7 +77,7 @@ test("owner edits the caps on /app/owner; the plan page shows the meter", async 
     expect(r.status).toBe(200);
     expect((await Billing.planLimits(h.pool)).solo).toBe(200);
     const plan = await agent.get("/app/usage?lang=en");
-    expect(plan.text).toContain("Units (available, archived and sold)");
+    expect(plan.text).toContain("Unit count includes available, archived and sold units.");
     const b = await signIn(h, "broker");
     expect((await b.agent.post("/app/owner/credit-plans").type("form").send({ _csrf: b.csrf })).status).toBe(404);
   } finally {

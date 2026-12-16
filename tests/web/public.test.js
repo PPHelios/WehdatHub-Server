@@ -251,7 +251,7 @@ describe("sharing from the web app", () => {
     expect(r.text).toMatch(/https:\/\/wa\.me\/\?text=/);
     await ageLinks();
     await open(url.replace("http://localhost:3000", ""));
-    const page = await agent.get("/app/units/PUB-1");
+    const page = await agent.get("/app/units/PUB-1/share");
     expect(page.text).toMatch(/data-link-opens="1"/);
     const [link] = await h.query("SELECT channel, lang FROM share_links");
     expect(link).toEqual({ channel: "web", lang: "en" });
@@ -277,6 +277,6 @@ describe("sharing from the web app", () => {
     expect(client.text).not.toMatch(/data-team-view/);
     expect((await h.query("SELECT open_count FROM share_links"))[0].open_count).toBe(1);
     expect(await h.query("SELECT count(*)::int AS n FROM notifications WHERE kind = 'share_opened'")).toEqual([{ n: 1 }]);
-    expect((await agent.get("/app/units/PUB-1")).text).toMatch(/data-link-opens="1"/);
+    expect((await agent.get("/app/units/PUB-1/share")).text).toMatch(/data-link-opens="1"/);
   });
 });

@@ -56,6 +56,10 @@ test("the page: managers see the counts and no spend inputs; brokers 403; anothe
   const { agent } = await signIn(h, "admin");
   const page = await agent.get("/app/sources");
   expect(page.status).toBe(200);
+  expect(page.text).toContain('class="report-workspace"');
+  expect(page.text).toContain('data-kpis');
+  expect(page.text).toContain('data-chart="source-leads"');
+  expect(page.text).toContain('ui-table');
   expect(page.text).toMatch(/data-source="Facebook"/);
   expect(page.text).not.toMatch(/Sara Secret|01012345678|name="amount"/);
   const b = await signIn(h, "broker");
@@ -65,9 +69,47 @@ test("the page: managers see the counts and no spend inputs; brokers 403; anothe
   expect((await Sources.report(h.pool, rivalAdmin, { month: thisMonth() })).rows.find((x) => x.source === "Facebook")).toMatchObject({ leads: 1 });
 });
 
+test("the source report keeps its bilingual workspace and useful empty guidance", async () => {
+  await h.query("UPDATE brokers SET preferred_lang = 'ar' WHERE id = $1", [h.BROKERS.admin.id]);
+  const { agent } = await signIn(h, "admin");
+  const ar = await agent.get("/app/sources?from=2020-01-01&to=2020-01-31");
+  expect(ar.text).toContain("ضيف أول ليد");
+  expect(ar.text).toContain('class="ui-periods"');
+  await h.query("UPDATE brokers SET preferred_lang = 'en' WHERE id = $1", [h.BROKERS.admin.id]);
+  const english = await signIn(h, "admin");
+  const en = await english.agent.get("/app/sources?from=2020-01-01&to=2020-01-31");
+  expect(en.text).toContain("Add your first lead");
+  expect(en.text).toContain("Performance by source");
+});
+
 test("Sources counts only signed/collected deals", async () => {
   await seed({ counted: false });
   const { agent } = await signIn(h, "admin");
   const all = await agent.get("/app/sources").query({ month: thisMonth() });
   expect(all.text).toMatch(/data-total><th>[^<]+<\/th><th>4<\/th><th>0<\/th>/); // a pending deal counts nowhere
+});
+
+test("a tapped number opens the same rows: leads and deals of that source and period, on the app and the website", async () => {
+  await seed();
+  const api = require("supertest")(h.app.app);
+  const { agent } = await signIn(h, "admin");
+  const b = h.BROKERS.admin;
+  const code = await require("../../lib/webAuth").issueLoginCode(h.pool, { id: b.id, agency_id: b.agency_id });
+  const auth = (await api.post("/api/v1/auth/code/verify").send({ phone: b.phone, code })).body.token;
+  const get = (path, query) => api.get("/api/v1" + path).query(query).set("Authorization", "Bearer " + auth);
+  const today = Stages.cairoDay(new Date());
+  const report = (await get("/sources", { from: today.slice(0, 8) + "01", to: today })).body;
+  const range = { from: report.since, to: report.until };
+  for (const r of report.rows) {
+    const leads = (await get("/leads", { ...range, source: r.source, tab: "all" })).body;
+    expect([r.source, leads.items.length]).toEqual([r.source, r.leads]);
+    const deals = (await get("/deals", { ...range, source: r.source, closedOnly: "1" })).body;
+    expect([r.source, deals.items.length]).toEqual([r.source, r.deals]);
+  }
+  const page = (await agent.get("/app/sources")).text;
+  const hrefs = [...page.matchAll(/href="([^"]+)" data-drill="(leads|deals)"/g)].map((m) => m[1].replace(/&amp;/g, "&"));
+  expect(hrefs.length).toBeGreaterThan(2);
+  for (const href of hrefs) expect((await agent.get(href)).status).toBe(200);
+  expect((await agent.get("/app/sources?from=2026-05-02&to=2026-05-01")).status).toBe(422);
+  expect((await get("/sources", { from: "2026-05-02", to: "2026-05-01" })).status).toBe(422);
 });

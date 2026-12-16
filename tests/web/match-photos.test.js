@@ -1,4 +1,4 @@
-// tests/web/match-photos.test.js — Match photos: the server half (unit codes, one photo onto a unit, posts → group import)
+// tests/web/match-photos.test.js — WhatsApp post imports, code checks and removed standalone photo routes
 // The matching itself runs in the browser (tests/unit/chat-match.test.js); the old server-side zip import is gone.
 "use strict";
 
@@ -53,78 +53,15 @@ async function distinct(k) {
 
 const sendPhoto = (agent, csrf, url, buf) =>
   agent.post(url).set("X-CSRF-Token", csrf).attach("photo", buf, { filename: "photo.jpg", contentType: "image/jpeg" });
-const unitUrl = (code) => `/app/import/match/unit/${encodeURIComponent(code)}/photo`;
 const photosOf = (id) => h.query("SELECT url, phash::text AS phash FROM listing_images WHERE listing_id = $1 ORDER BY position", [id]);
 
-describe("unit codes", () => {
-  test("managers get the agency's codes with their photo counts; brokers are refused; other agencies' units never show", async () => {
-    const a = await h.insertListing({ code: "HP-1" });
-    await h.insertListing({ code: "HP-2" });
-    await h.insertListing({ code: "RIV-1", agency_id: h.AGENCY_B, broker_id: h.BROKERS.rival.id });
-    await h.query("INSERT INTO listing_images (listing_id, agency_id, position, url) VALUES ($1, $2, 0, $3)", [a.id, h.AGENCY_A, `${h.Storage.BASE}x.jpg`]);
-    const { agent } = await signIn(h, "manager");
-    const res = await agent.get("/app/import/match/units");
-    expect(res.status).toBe(200);
-    expect(res.body.units).toEqual([{ code: "HP-1", photos: 1 }, { code: "HP-2", photos: 0 }]);
-    expect(res.headers["cache-control"]).toMatch(/no-store/);
-    const broker = await signIn(h, "broker");
-    expect((await broker.agent.get("/app/import/match/units")).status).toBe(403);
-  });
-
-  test("a unit the agency owner marked private is hidden from the list and from photo uploads of a manager", async () => {
-    await h.insertListing({ code: "HP-SECRET", is_private: true });
-    const { agent, csrf } = await signIn(h, "manager");
-    expect((await agent.get("/app/import/match/units")).body.units).toEqual([]);
-    expect((await sendPhoto(agent, csrf, unitUrl("HP-SECRET"), await picture(0.2))).status).toBe(404);
-  });
-});
-
-describe("one photo onto a unit", () => {
-  test("it is stored with its hash on the unit; the same picture again is a duplicate; the 16th photo is refused", async () => {
-    const l = await h.insertListing({ code: "HP-1" });
-    const { agent, csrf } = await signIn(h, "manager");
-    const first = await sendPhoto(agent, csrf, unitUrl("hp-1"), await picture(0.2));
-    expect(first.body).toEqual({ ok: true });
-    const [img] = await photosOf(l.id);
-    expect(img.phash).toMatch(/^[01]{64}$/);
-    expect(h.Storage.objects.size).toBe(1);
-
-    // Resized and recompressed: still the same picture.
-    const again = await sendPhoto(agent, csrf, unitUrl("HP-1"), await sharp(await picture(0.2)).resize(120).jpeg({ quality: 40 }).toBuffer());
-    expect(again.body).toEqual({ dup: true });
-    expect(await photosOf(l.id)).toHaveLength(1);
-    expect(h.Storage.objects.size).toBe(1);
-
-    for (let k = 1; k < 15; k++) expect((await sendPhoto(agent, csrf, unitUrl("HP-1"), await distinct(100 + k))).body.ok).toBe(true);
-    expect((await sendPhoto(agent, csrf, unitUrl("HP-1"), await distinct(999))).body).toEqual({ full: true });
-    expect(await photosOf(l.id)).toHaveLength(15);
-    expect(h.Storage.objects.size).toBe(15);
-  });
-
-  test("a photo already on another active unit comes back flagged with that unit's code", async () => {
-    const other = await h.insertListing({ code: "HP-OLD" });
-    await h.insertListing({ code: "HP-NEW" });
-    const { agent, csrf } = await signIn(h, "manager");
-    await sendPhoto(agent, csrf, unitUrl("HP-OLD"), await picture(0.4));
-    expect((await photosOf(other.id))).toHaveLength(1);
-    const res = await sendPhoto(agent, csrf, unitUrl("HP-NEW"), await picture(0.4));
-    expect(res.body).toEqual({ ok: true, same_as: "HP-OLD" });
-  });
-
-  test("unknown or other agencies' codes, brokers, a missing or unreadable photo and a missing token are refused", async () => {
-    await h.insertListing({ code: "RIV-1", agency_id: h.AGENCY_B, broker_id: h.BROKERS.rival.id });
-    const { agent, csrf } = await signIn(h, "manager");
-    const jpg = await picture(0.3);
-    expect((await sendPhoto(agent, csrf, unitUrl("NOPE-1"), jpg)).status).toBe(404);
-    expect((await sendPhoto(agent, csrf, unitUrl("RIV-1"), jpg)).status).toBe(404);
-    await h.insertListing({ code: "HP-1" });
-    expect((await sendPhoto(agent, csrf, unitUrl("HP-1"), Buffer.from("not an image"))).status).toBe(422);
-    expect((await agent.post(unitUrl("HP-1")).set("X-CSRF-Token", csrf)).status).toBe(400);
-    expect((await agent.post(unitUrl("HP-1")).attach("photo", jpg, { filename: "p.jpg", contentType: "image/jpeg" })).status).toBe(403);
-    const broker = await signIn(h, "broker");
-    expect((await sendPhoto(broker.agent, broker.csrf, unitUrl("HP-1"), jpg)).status).toBe(403);
-    expect(h.Storage.objects.size).toBe(0);
-  });
+test("standalone photo import cannot list or change existing units", async () => {
+  const listing = await h.insertListing({ code: "HP-1" });
+  const { agent, csrf } = await signIn(h, "manager");
+  expect((await agent.get("/app/import/match/units")).status).toBe(404);
+  expect((await sendPhoto(agent, csrf, "/app/import/match/unit/HP-1/photo", await picture(0.2))).status).toBe(404);
+  expect(await photosOf(listing.id)).toHaveLength(0);
+  expect(h.Storage.objects.size).toBe(0);
 });
 
 describe("no codes: posts become a group import and the photos follow", () => {
@@ -199,7 +136,7 @@ describe("the page, and what is gone", () => {
     expect((await agent.post("/app/import/zip/start").set("X-CSRF-Token", csrf)).status).toBe(404);
   });
 
-  test("a zip sent to the pasted-posts form is sent to the photos tab instead of being read on the server", async () => {
+  test("a zip sent to the pasted-posts form is sent to WhatsApp import instead of being read on the server", async () => {
     const { agent, csrf } = await signIn(h, "manager");
     const res = await agent.post("/app/import/group").field("_csrf", csrf).attach("chat", Buffer.from([0x50, 0x4b, 3, 4, 0, 0, 0, 0]), { filename: "chat.zip", contentType: "application/zip" });
     expect(res.status).toBe(422);
@@ -239,7 +176,7 @@ describe("code check (one call after the zip is read) and data entry", () => {
     expect(res.body.codes["HP-1"].state).toBe("update");
     expect(res.body.codes["HP-SECRET"]).toEqual({ state: "taken" }); // a private unit is not shown to data entry at all: only that the code is taken
     // a photo onto a unit data entry may not change is refused
-    expect((await sendPhoto(agent, csrf, unitUrl("HP-SECRET"), await picture(0.3))).status).toBe(404);
+    expect(page.text).not.toMatch(/data-unit-url|data-units-url/);
     // Excel stays managers-only
     expect((await agent.post("/app/import/excel").set("X-CSRF-Token", csrf)).status).toBe(403);
   });

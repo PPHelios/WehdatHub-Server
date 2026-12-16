@@ -106,17 +106,18 @@ describe("chat import plan", () => {
     expect(Number(after[0].price_value)).toBe(8500000);
   });
 
-  test("the browser's step log is saved, the unit photo list and removal work, and brokers are refused", async () => {
+  test("the browser's step log is saved, standalone photo changes are unavailable, and brokers are refused", async () => {
     const a = await h.insertListing({ code: "HP-1" });
     await h.query("INSERT INTO listing_images (listing_id, agency_id, position, url) VALUES ($1, $2, 0, $3)", [a.id, h.AGENCY_A, `${h.Storage.BASE}x.jpg`]);
     const { agent, csrf } = await signIn(h, "manager");
     expect((await agent.post("/app/import/match/log").set("X-CSRF-Token", csrf).send({ steps: [{ step: "read_zip", ms: 120, ok: true }, { step: "upload", ms: 50, ok: false, error: "storage" }] })).body.ok).toBe(true);
     const steps = await h.query("SELECT status, error_code, metadata->>'step' AS step FROM operation_logs WHERE operation_type = 'chat_import_step' ORDER BY step");
     expect(steps.map((s) => [s.step, s.status])).toEqual([["read_zip", "ok"], ["upload", "error"]]);
-    const list = await agent.get("/app/import/match/unit/HP-1/photos");
-    expect(list.body.photos).toHaveLength(1);
-    const del = await agent.post("/app/import/match/unit/HP-1/photos/remove").set("X-CSRF-Token", csrf).send({ ids: [list.body.photos[0].id] });
-    expect(del.body.removed).toBe(1);
+    expect((await agent.get("/app/import/match/unit/HP-1/photos")).status).toBe(404);
+    const [image] = await h.query("SELECT id FROM listing_images WHERE listing_id = $1", [a.id]);
+    const del = await agent.post("/app/import/match/unit/HP-1/photos/remove").set("X-CSRF-Token", csrf).send({ ids: [image.id] });
+    expect(del.status).toBe(404);
+    expect(await h.query("SELECT id FROM listing_images WHERE listing_id = $1", [a.id])).toEqual([image]);
     const broker = await signIn(h, "broker");
     expect((await broker.agent.post("/app/import/match/plan").set("X-CSRF-Token", broker.csrf).send({ posts: POSTS })).status).toBe(403);
   });
