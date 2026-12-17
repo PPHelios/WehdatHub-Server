@@ -123,7 +123,14 @@ test("owner compares signed deals by agency, broker and team through the mobile 
     expect(second.nextOffset).toBeNull();
     expect(new Set([...first.items, ...second.items].map((item) => item.id)).size).toBe(22);
     expect(numbers(await ask("How many followups did Khaled do? And per how many leads?"))).toEqual([[22, 2]]);
-    expect(numbers(await ask("خالد عنده كام ليد؟"))[0][0]).toBe(S.leads.filter((l) => l.who === "broker").length);
+    // Open now first (no all-time total), then how many of them arrived in Home's period.
+    const held = await h.query("SELECT count(*) FILTER (WHERE stage NOT IN ('won','lost'))::int AS open, count(*)::int AS all FROM leads WHERE agency_id = $1 AND assigned_broker_id = $2", [h.AGENCY_A, h.BROKERS.broker.id]);
+    const homeContext = { scope: "agency", from: "2000-01-01T00:00:00.000Z", to: "2000-01-08T00:00:00.000Z" };
+    const inOldWeek = (await request(h.app.app).post("/api/v1/assistant/query").set("Authorization", `Bearer ${owner}`).send({ q: "خالد عنده كام ليد؟", lang: "ar", homeContext }).expect(200)).body;
+    expect(numbers(inOldWeek)).toEqual([[held[0].open, 0]]);
+    const fresh = metricCards(inOldWeek)[0].items[1].evidence;
+    expect((await evidence(fresh)).items).toEqual([]);
+    expect((await evidence({ kind: "assigned", ids: fresh.ids })).items.length).toBe(Math.min(held[0].all, 20));
     const responseTime = await ask("متوسط وقت الرد لخالد الشهر ده");
     expect(responseTime.headline).toContain("خالد منصور");
     const contacted = metricCards(responseTime)[0].items.find((item) => item.label === "ليدز اترد عليهم");

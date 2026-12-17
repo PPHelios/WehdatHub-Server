@@ -41,6 +41,7 @@ const SOURCES = {
   },
   assigned: {
     from: "leads l", agency: "l.agency_id", broker: "l.assigned_broker_id",
+    optionalAt: "l.created_at", // with from/to: only the ones that arrived in that window
     columns: "l.id, l.ref, l.name, l.created_at AS at", order: "at DESC, id DESC"
   },
   open: {
@@ -73,9 +74,10 @@ function queryParts(actor, filter) {
   const params = [actor.agency_id, ids];
   const predicates = [`${source.agency} = $1`, `($2::uuid[] IS NULL OR ${source.broker} = ANY($2::uuid[]))`, Vis.leads("l")];
   if (source.where) predicates.push(source.where);
-  if (source.at) {
+  const at = source.at || (filter.from ? source.optionalAt : null);
+  if (at) {
     params.push(filter.from, filter.to);
-    predicates.push(`${source.at} >= $3 AND ${source.at} < $4`);
+    predicates.push(`${at} >= $3 AND ${at} < $4`);
   }
   return { source, params, from: `FROM ${source.from} WHERE ${predicates.join(" AND ")}` };
 }
@@ -101,7 +103,7 @@ async function page(pool, actor, filter, offset) {
       !(filter.ids === null || (Array.isArray(filter.ids) && filter.ids.every((id) => typeof id === "string" && isId(id))))) {
     return { status: 422, error: "invalid_filter" };
   }
-  if (source.at) {
+  if (source.at || (source.optionalAt && filter.from)) {
     const start = typeof filter.from === "string" ? Date.parse(filter.from) : NaN;
     const end = typeof filter.to === "string" ? Date.parse(filter.to) : NaN;
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || (!OWN_KINDS.has(filter.kind) && end - start > MAX_RANGE_DAYS * DAY_MS)) { // calls and showings can be all time

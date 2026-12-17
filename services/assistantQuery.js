@@ -542,6 +542,8 @@ async function runCompare(pool, actor, previousContext, routeInfo, en) {
 
 const isoRange = (range) => ({ from: range.since.toISOString(), to: range.until.toISOString() });
 
+const PERIOD_ROUTES = new Set(["crm_team", "crm_broker", "crm_response_time", "crm_deals", "crm_win_loss", "crm_sources"]);
+
 async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText = "") {
   // "How many calls did I do": anyone sees their own numbers, nobody else's.
   // A plain broker naming themselves (any spelling) is a self question too.
@@ -1958,20 +1960,26 @@ async function runOwnerPerformance(pool, actor, { route, rosterKind, subjects, w
   if (leadActivity) {
     const [scope] = scopes;
     const [window] = windows;
-    const filter = leadActivity === "assigned"
-      ? { kind: leadActivity, ids: scope.ids }
-      : { kind: leadActivity, ids: scope.ids, from: window.from.toISOString(), to: window.to.toISOString() };
+    // "How many leads": the open load now, and how many of the current ones arrived in the period. No all-time total.
+    const assigned = leadActivity === "assigned";
+    const filter = { kind: leadActivity, ids: scope.ids, from: new Date(window.from).toISOString(), to: new Date(window.to).toISOString() };
     const counts = await Evidence.totals(pool, actor, filter);
-    if (leadActivity === "assigned") {
+    if (assigned) {
+      const open = await Evidence.totals(pool, actor, { kind: "open", ids: scope.ids });
+      const person = scope.ids?.length === 1 ? { broker: scope.ids[0] } : null;
+      const leadsLabel = en ? `${scope.label}'s leads` : `ليدز ${scope.label}`;
       return {
-        ...answer(`${scope.label} · ${counts.total} ${en ? "assigned leads" : "ليد متسجل باسمه"}`, en ? "Current assignments" : "التوزيع الحالي", [{
+        ...answer(`${scope.label} · ${open.n} ${en ? "open leads" : "ليد مفتوح"}`, en ? window.labelEn : window.labelAr, [{
           kind: "metric_row",
           items: [
-            { label: en ? "Assigned leads" : "الليدز المتوزعة", value: counts.total, evidence: filter },
-            { label: en ? "Open leads" : "الليدز المفتوحة", value: counts.open, evidence: { ...filter, kind: "open" } }
+            { label: en ? "Open now" : "مفتوحة دلوقتي", value: open.n, evidence: { kind: "open", ids: scope.ids } },
+            { label: en ? "New in this period" : "جديدة في الفترة", value: counts.total, evidence: filter }
           ]
         }]),
-        links: scope.ids?.length === 1 ? [{ label: en ? `${scope.label}'s leads` : `ليدز ${scope.label}`, screen: "LeadsList", params: { broker: scope.ids[0] } }] : []
+        links: person ? [
+          { label: leadsLabel, screen: "LeadsList", params: person },
+          ...(counts.total ? [{ label: en ? "New in this period" : "الجديدة في الفترة", screen: "LeadsList", params: { ...person, period: { days: "custom", from: filter.from, to: filter.to } } }] : [])
+        ] : []
       };
     }
     const created = leadActivity === "created";
@@ -2322,6 +2330,16 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   const routeInfo = Router.classifyAssistantQuery({ text: askedText, mode: safeMode, now, previousContext, allowFranco: !freeAi });
   routeInfo.selectedBroker = selectedBroker;
   routeInfo.sameAction = freeAi;
+  // No date in the words: period answers follow the period picked on Home. Snapshots (open, late, roster) stay "now".
+  if (!explicitDates && homeContext?.from && homeContext?.to) {
+    const picked = Router.resolveInterval({ from: homeContext.from, to: homeContext.to, now });
+    if (!picked.error) {
+      const label = answerDates({ since: picked.from, until: picked.to });
+      const period = { from: picked.from, to: picked.to, since: picked.from, until: picked.to, labelEn: label, labelAr: label };
+      if (PERIOD_ROUTES.has(routeInfo.route) && !routeInfo.windowInfo && !routeInfo.leadsOf) routeInfo.windowInfo = period;
+      if (routeInfo.leadActivity === "assigned") routeInfo.windows = [period];
+    }
+  }
   const nameOnly = /^[\p{L}\p{M}'-]+(?:\s+[\p{L}\p{M}'-]+){1,5}$/u.test(cleanText);
   const canLookupName = freeAi && safeMode === "auto" && !ViewGuard.active() && !Authz.isDataEntry(actor) && nameOnly
     && !HelperQuestions.safeSignals(dashboardQuestion).length;
