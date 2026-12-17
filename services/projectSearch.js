@@ -322,11 +322,13 @@ async function fromQuery(pool, broker, query = {}, { AI = null, paidByCaller = f
   const explicit = {};
   for (const k of [...Object.keys(EXPLICIT), "bed"]) if (query[k] !== undefined && query[k] !== "") explicit[k] = query[k];
   const filters = mergeExplicit(f, explicit);
+  // A chip reads the place's name, not its internal key.
+  const named = (p) => ({ ...p, key: require("../domain/places").placeName(p.kind, p.key)?.[broker.preferred_lang === "en" ? "en" : "ar"] ?? p.key });
   const chips = Object.entries(DROPS)
     .filter(([k]) => !dropped.includes(k))
     .map(([k, keys]) => [k, Object.fromEntries(keys.map((key) => [key, filters[key]]).filter(([, v]) => (Array.isArray(v) ? v.length : v != null)))])
     .filter(([, v]) => Object.keys(v).length)
-    .map(([key, value]) => ({ key, value }));
+    .map(([key, value]) => ({ key, value: value.places ? { ...value, places: value.places.map(named) } : value }));
   const lang = broker.preferred_lang === "en" ? "en" : "ar";
   const r = await search(pool, broker.agency_id, filters, { sort: query.sort, page: query.page, perPage: query.per, q, lang, developer: /^[0-9a-f-]{36}$/i.test(query.dev || "") ? query.dev : null, unitsOnly: query.units === "1" });
   let logId = null;

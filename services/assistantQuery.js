@@ -2855,7 +2855,12 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     // No Ask call follows a complete list, so it is a search and is charged as one.
     if (complete && !freeAi && !ViewGuard.active()) await require("./aiCharge").chargeSearch(pool, actor, cleanText, { voicePaid });
     const out = complete || noAi ? {} : await Assistant.ask(pool, actor, cleanText, { channel: "app", results: data, voicePaid, freeAi }).catch((err) => ({ error: err?.code || "ai" }));
-    const local = data ? AnswerLine.line(data, lang) : "";
+    let local = data ? AnswerLine.line(data, lang) : "";
+    // «مشاريع جديدة» names nothing to match on: say how many there are, not that there are none.
+    if (data && !data.total_projects && !data.chips?.length) {
+      const all = (await ProjectSearch.browse(pool, actor, {})).total_projects;
+      if (all) local = en ? `You have ${all} developer project(s). Open Projects, or ask by area or developer.` : `عندنا ${all} مشروع مطورين. افتح المشاريع، أو اسأل بالمنطقة أو المطور.`;
+    }
     const answerText = out.answer || local || (en ? "No matching project information found in your catalogue." : "مفيش معلومات مطابقة في كتالوج المشاريع.");
     const aiUsed = Boolean(out.answer && !out.error && out.question_id);
     // The app reads the project list again with the words as typed: part of this same action, so free.

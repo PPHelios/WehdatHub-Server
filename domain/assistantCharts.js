@@ -119,7 +119,7 @@ function priceRangeCard({ title, place, prices, budget = null, en, bins = 4, lin
     median,
     bins: buckets,
     ...(b ? { budget: b } : {}),
-    summary: `${title}: ${fmt(min)} – ${fmt(max)} ${pick(en, "EGP", "جنيه")}, ${pick(en, "المتوسط", "median")} ${fmt(median)} (${v.length} ${pick(en, "وحدة", "units")})${b ? ` · ${b.label}` : ""}`,
+    summary: `${title}: ${fmt(min)} – ${fmt(max)} ${pick(en, "جنيه", "EGP")}, ${pick(en, "المتوسط", "median")} ${fmt(median)} (${v.length} ${pick(en, "وحدة", "units")})${b ? ` · ${b.label}` : ""}`,
     ...(link ? { link } : {})
   };
 }

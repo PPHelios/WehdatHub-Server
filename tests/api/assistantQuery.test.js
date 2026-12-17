@@ -1034,3 +1034,19 @@ test("broker review with no time word is all time: old work counts, its tile ope
   expect(rows.body.items).toHaveLength(1);
   expect(calls(await ask("what did Broker One do today?")).value).toBe(0);
 });
+
+test("an Arabic price range is in جنيه, never EGP", () => {
+  const card = require("../../domain/assistantCharts").priceRangeCard({ title: "أسعار", prices: [1e6, 2e6, 3e6], en: false });
+  expect(card.summary).toContain("جنيه");
+  expect(card.summary).not.toContain("EGP");
+});
+
+test("«مشاريع جديدة» says how many projects there are, and a place chip reads the place's name", async () => {
+  await h.query("INSERT INTO projects (agency_id, name, name_en, district, city, status) VALUES ($1, 'ميڤيدا', 'Mivida', 'New Cairo', 'Cairo', 'selling')", [h.AGENCY_A]);
+  const hdr = await auth("admin"); // lang is en
+  const all = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "مشاريع جديدة", mode: "auto" });
+  expect(JSON.stringify(all.body)).toContain("You have 1 developer project(s)");
+  const there = await api().get("/api/v1/ask/results").set(hdr).query({ q: "مشاريع في القاهرة الجديدة" });
+  const chip = there.body.chips.find((c) => c.key === "place");
+  expect(chip.value.places[0].key).not.toBe("new_cairo");
+});
