@@ -261,7 +261,7 @@ test("Phase 5 commissions return claimable vs overdue split & byDeveloper, and s
     actor: { ...brokerRow, preferred_lang: "en" }, text: "How much was I paid this month?"
   });
   expect(answer.cards[0].items).toMatchObject([{ label: "Paid to you", value: expect.stringContaining("75.25 USD") }]);
-  expect(answer.cards[1]).toMatchObject({ kind: "bar_breakdown", rows: [{ valueLabel: "75.25 USD" }] });
+  expect(answer.cards).toHaveLength(1); // all in one week: no week-of-month bars
   expect((await api().post(moneyPath).set(mg).send({
     action: "schedule_payout", balanceId: balance.id, brokerId: brokerRow.id, scheduledOn: "2099-02-03"
   })).status).toBe(200);

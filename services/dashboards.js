@@ -87,7 +87,7 @@ async function brokerActivity(pool, agencyId, { since, until = new Date() }) {
     `SELECT assigned_broker_id AS broker_id,
             count(*)::int AS open,
             count(*) FILTER (WHERE stage NOT IN ${Stages.CLOSED_SQL} AND follow_up_status IS DISTINCT FROM 'open')::int AS no_next_step,
-            count(*) FILTER (WHERE stage <> 'new' AND coalesce(last_activity_at, updated_at, created_at) < $2)::int AS stale_open
+            count(*) FILTER (WHERE (stage <> 'new' OR last_contact_at IS NOT NULL) AND coalesce(last_activity_at, updated_at, created_at) < $2)::int AS stale_open
        FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND stage NOT IN ${Stages.CLOSED_SQL} GROUP BY 1`,
     [agencyId, staleCut]
   );

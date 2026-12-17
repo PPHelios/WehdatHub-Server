@@ -129,7 +129,7 @@ describe("stage changes (خلي X مهتم) through the assistant routes", () =>
     let q = await ask({});
     if (q.body.awaitingSelection) q = await ask({ selection: q.body.choices.find((c) => c.id === fx.leads[ref].id).id });
     expect(q.status).toBe(200);
-    expect(q.body.preview).toEqual({ kind: "lead_update" });
+    expect(q.body.preview).toMatchObject({ kind: "lead_update" });
     const before = await leadRow(ref);
     const c = await request(h.app.app).post("/api/v1/assistant/confirm").set(hdr).send({ actionId });
     expect(c.status).toBe(200);

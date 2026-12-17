@@ -461,8 +461,12 @@ async function runPrices(pool, actor, routeInfo, en, budget = null, rawText = ""
   const saleClean = cleanPriceRows(sale, "sale");
   const rentClean = cleanPriceRows(rent, "rent");
   const scopeLabel = typeWord ? `${typeWord} ` : "";
-  const saleRaw = Charts.priceRangeCard({ title: en ? `${scopeLabel}Sale prices in ${place}` : `أسعار بيع ${scopeLabel}في ${place}`, place, prices: saleClean.rows.map((r) => r.price_value), budget, en, link: { screen: "Prices", params: {} } });
-  const rentRaw = Charts.priceRangeCard({ title: en ? `${scopeLabel}Rent prices in ${place}` : `أسعار إيجار ${scopeLabel}في ${place}`, place, prices: rentClean.rows.map((r) => r.price_value), en, link: { screen: "Prices", params: {} } });
+  const typed = String(rawText).replace(/[؟?!.,]+/g, " ").trim().split(/\s+/);
+  const size = place.split(/\s+/).length;
+  const at = typed.findIndex((_, i) => Router.normalize(typed.slice(i, i + size).join(" ")) === Router.normalize(place));
+  const shownPlace = at < 0 ? place : typed.slice(at, at + size).join(" ");
+  const saleRaw = Charts.priceRangeCard({ title: en ? `${scopeLabel}Sale prices in ${shownPlace}` : `أسعار بيع ${scopeLabel}في ${shownPlace}`, place, prices: saleClean.rows.map((r) => r.price_value), budget, en, link: { screen: "Prices", params: {} } });
+  const rentRaw = Charts.priceRangeCard({ title: en ? `${scopeLabel}Rent prices in ${shownPlace}` : `أسعار إيجار ${scopeLabel}في ${shownPlace}`, place, prices: rentClean.rows.map((r) => r.price_value), en, link: { screen: "Prices", params: {} } });
   const saleCard = enrichPriceCard(saleRaw, saleClean, "sale");
   const rentCard = enrichPriceCard(rentRaw, rentClean, "rent");
   const shortPrice = (n) => n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(/\.0$/, "")}${en ? "M" : " م"}` : n >= 1e3 ? `${Math.round(n / 1e3)}${en ? "K" : " ألف"}` : String(Math.round(n));
@@ -514,7 +518,7 @@ async function runPrices(pool, actor, routeInfo, en, budget = null, rawText = ""
   ];
   const totalCount = (saleCard ? saleClean.rows.length : 0) + (rentCard ? rentClean.rows.length : 0);
   const headline = saleCard && rentCard
-    ? (en ? `Prices in ${place} (${totalCount} units)` : `أسعار ${scopeLabel}في ${place} (${totalCount} وحدة)`)
+    ? (en ? `Prices in ${shownPlace} (${totalCount} units)` : `أسعار ${scopeLabel}في ${shownPlace} (${totalCount} وحدة)`)
     : (saleCard || rentCard)?.summary || (en ? `Not enough ${typeWord ? `${typeWord} ` : ""}units in ${place} to draw a price range (need 3+).` : `مفيش ${typeWord || "وحدات"} كفاية في ${place} نرسم منها نطاق الأسعار (محتاج 3 على الأقل).`);
   return {
     intent: "crm_prices",
@@ -1444,7 +1448,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
           ? [{
               kind: "bar_breakdown",
               title: en ? "Oldest first" : "الأقدم الأول",
-              rows: old.items.map((u) => ({ key: u.code, label: `${u.code} · ${u.line}`, count: u.days, valueLabel: en ? `${u.days} d` : `${u.days} يوم`, link: { screen: "Unit", params: { code: u.code } } })),
+              rows: old.items.map((u) => ({ key: u.code, label: u.line.replace(/\u0060/g, ""), count: u.days, valueLabel: en ? `${u.days} d` : `${u.days} يوم`, link: { screen: "Unit", params: { code: u.code } } })),
               link: { screen: "UnitsList", params: { old: true } }
             }]
           : [])
@@ -2794,13 +2798,14 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   }
 
   if (routeInfo.route === "inventory_count") {
-    const marketLock = routeInfo.market || "resale";
+    // Every market unless one is named or locked: «كام شقة» counts what the company has.
+    const marketLock = routeInfo.market || (safeMode === "resale" ? "resale" : null);
     const searchCtx = ViewGuard.active() ? { lang } : { pool, AI, broker: actor, agency, lang, voicePaid, allowFranco: !freeAi, actionId };
     const unitText = Router.normalize(cleanText)
       .replace(/^(?:how many|count|total)\s+/i, "")
       .replace(/\b(?:available|do we have|we have|are there|in stock|in inventory)\b/gi, " ")
       .replace(/^(?:كام|كم|عدد)\s+/, "")
-      .replace(/\b(?:متاحه|متاح|عندنا|موجوده|موجود|في المخزون)\b/g, " ")
+      .replace(/(?<=^|\s)(?:متاحه|متاح|عندنا|موجوده|موجود|في المخزون)(?=\s|[؟?!.,]|$)/g, " ")
       .replace(/[؟?!.,]+$/g, "")
       .replace(/\s+/g, " ")
       .trim() || cleanText;
@@ -2836,7 +2841,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
         items: [{ label: en ? "Available units" : "وحدات متاحة", value: total, tone: total ? "ok" : "neutral" }]
       }],
       units: { status: items.length ? "results" : "none", total, marketLock, reading, f, items },
-      actions: total === 0 && marketLock === "resale" ? [{ kind: "pivot_mode", mode: "primary", label: en ? "Search Primary projects" : "دور في مشاريع المطورين (برايمري)" }] : [],
+      actions: total === 0 && marketLock !== "primary" ? [{ kind: "pivot_mode", mode: "primary", label: en ? "Search Primary projects" : "دور في مشاريع المطورين (برايمري)" }] : [],
       links: [{ label: en ? "Open all units" : "كل الوحدات", screen: "UnitsList", params: {} }],
       aiUsed: found.source === "ai"
     };

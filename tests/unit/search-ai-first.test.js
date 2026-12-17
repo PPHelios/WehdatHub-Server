@@ -32,7 +32,7 @@ test("a sure quick reading is still read by the AI, free of agency credits, and 
   expect(AI.calls).toHaveLength(1);
   expect(AI.calls[0].ctx.broker).toBeUndefined(); // no broker: no allowance check, no credit
   expect(r.local).toBeTruthy();
-  expect(r.disagree).toEqual(["price_max"]);
+  expect(r.disagree).toEqual(["listing_type", "price_max"]); // only the reading with a big budget says sale
 });
 
 test("a read the broker asked for is charged as before (the broker stays in the context)", async () => {

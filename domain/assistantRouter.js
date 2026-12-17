@@ -815,7 +815,7 @@ function classifyAssistantQuery({ text = "", mode = "auto", now = new Date(), pr
     return {
       route: "inventory_count",
       job: "inventory_count",
-      market: signals.market || "resale",
+      market: signals.market || null,
       exclusions: signals.exclusions
     };
   }

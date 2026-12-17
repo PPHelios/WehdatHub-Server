@@ -1065,7 +1065,7 @@ function searchWhere(f, where, add, now, slaOn = false) {
   if (f.created?.until) add("l.created_at < ?", f.created.until.toISOString());
   if (f.windowFrom && f.queue === "uncontacted") add("l.created_at >= ?", f.windowFrom);
   // Contacted, still open, nothing done for 14+ days (the home's stuck-leads card).
-  if (f.queue === "stuck") add(`l.stage <> 'new' AND l.stage NOT IN ${Stages.CLOSED_SQL} AND l.last_activity_at < ?`, new Date(now.getTime() - 14 * 86_400_000).toISOString(), where);
+  if (f.queue === "stuck") add(`(l.stage <> 'new' OR l.last_contact_at IS NOT NULL) AND l.stage NOT IN ${Stages.CLOSED_SQL} AND l.last_activity_at < ?`, new Date(now.getTime() - 14 * 86_400_000).toISOString(), where);
   if (f.queue === "unassigned") where.push(`l.assigned_broker_id IS NULL AND l.stage NOT IN ${Stages.CLOSED_SQL}`);
   if (f.queue === "uncontacted") where.push("l.stage = 'new' AND l.last_contact_at IS NULL");
   if (f.queue === "delayed-first-contact") {

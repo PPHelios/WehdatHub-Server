@@ -417,3 +417,13 @@ test("a closed follow-up is no longer the lead's next step", async () => {
   const done = await call("broker", "post", `/leads/${ref}/follow-up/complete`, { version: set.body.lead.version });
   expect(done.body.lead.nextFollowUpAt).toBeNull();
 });
+
+test("a lead tried with no answer stays new and still shows as stuck after two quiet weeks", async () => {
+  const ref = (await call("broker", "post", "/leads", { phone1: "01112340010", name: "Quiet Tried", lawfulBasis: "client_request" })).body.lead.ref;
+  const lead = (await call("broker", "get", `/leads/${ref}`)).body.lead;
+  const tried = await call("broker", "post", `/leads/${ref}/contacted`, { version: lead.version, outcome: "no_answer" });
+  expect(tried.body.lead.stage).toBe("new");
+  await h.pool.query("UPDATE leads SET last_activity_at = now() - interval '20 days' WHERE name = 'Quiet Tried'");
+  const stuck = await call("broker", "get", "/leads?queue=stuck");
+  expect(JSON.stringify(stuck.body)).toContain("Quiet Tried");
+});

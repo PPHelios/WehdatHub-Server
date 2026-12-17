@@ -275,7 +275,7 @@ const STOP = new Set(
     "ممكن", "تكرمت", "تكرم", "تدورلي", "تدور", "ادورلي", "بلاش", "اللي", "يا", "باشا", "بيه", "ريس", "هندسه", "استاذ", "اخي", "تمام", "طيب",
     "بسعر", "سعر", "ميزانيه", "ميزانيتي", "بميزانيه", "بادجت", "جنيه", "جنية", "جنيها", "الشهر", "شهريا", "شهري", "وصاله", "صاله",
     "مساحتها", "مساحه", "الاقل", "كومباوند", "كومبوند", "كمبوند", "كمبوندات", "كومباوندات", "قريبه", "ابغي", "ابي", "عندكم", "عندكو", "some", "and", "or", "of", "to", "is", "near", "around", "قريب", "جنب",
-    "more", "less", "than", "دولار", "يورو", "دولارات", "dollar", "dollars", "euro", "euros", "usd", "eur", "شقتين", "فيلتين", "وحدتين", "بدور", "دور", "البادجت", "بدجت", "بودجت", "الميزانيه", "بدوّر", "عاوزه", "عايزين", "محتاجه"
+    "more", "less", "than", "دولار", "يورو", "دولارات", "dollar", "dollars", "euro", "euros", "usd", "eur", "شقتين", "فيلتين", "وحدتين", "بدور", "دور", "الأول", "اول", "متاح", "متاحه", "كام", "جديد", "جديده", "الجديده", "البادجت", "بدجت", "بودجت", "الميزانيه", "بدوّر", "عاوزه", "عايزين", "محتاجه"
   ].map(normalizeSearch)
 );
 
@@ -1051,7 +1051,8 @@ const RENT_WORD = /(^| )(ايجار|للايجار|ايجارات|rent|rental|fo
 function enforceSaleForPayment(parsed, text) {
   const f = parsed?.filters;
   if (!f || f.listing_type === "sale") return parsed;
-  const pays = f.max_down_payment || f.max_installment || f.payment_installments || f.payment_years || (f.payment_down_pct !== null && f.payment_down_pct !== undefined);
+  // A budget of a million or more is a purchase too: no rent is asked for that way.
+  const pays = (!f.listing_type && f.price_max >= 1e6) || f.max_down_payment || f.max_installment || f.payment_installments || f.payment_years || (f.payment_down_pct !== null && f.payment_down_pct !== undefined);
   if (pays && !RENT_WORD.test(normalizeSearch(String(text || "")))) f.listing_type = "sale";
   return parsed;
 }
