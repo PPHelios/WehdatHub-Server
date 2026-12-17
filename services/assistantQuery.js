@@ -1270,7 +1270,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       cards: [
         {
           kind: "metric_row",
-          comparisonLabel: comparisonDates(prevRange(range), en),
+          ...(weightedAvg != null && weightedAvg < 60 && prevAvg != null && { comparisonLabel: comparisonDates(prevRange(range), en) }),
           items: [
             // The change is in minutes, so it is shown only while the value itself is.
             withDelta({ label: en ? "Average reply" : "متوسط الرد", value: dur(weightedAvg), evidence, tone: weightedAvg != null && weightedAvg <= 30 ? "ok" : "warn" }, weightedAvg != null && weightedAvg < 60 ? weightedAvg : null, prevAvg == null ? null : Number(prevAvg), true),
