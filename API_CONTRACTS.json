@@ -2698,6 +2698,7 @@
     },
     "services/portalEnquiries.js": {
       "capture": ["pool", "actor", "text", "params"],
+      "paste": ["pool", "actor", "params"],
       "list": ["pool", "actor"],
       "assign": ["pool", "actor", "id", "params"],
       "linkUnit": ["pool", "actor", "id", "unitCode"],

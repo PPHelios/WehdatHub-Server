@@ -137,6 +137,21 @@ async function linkUnit(pool, actor, id, unitCode) {
   return { outcome: "linked", code: listing.code };
 }
 
+/**
+ * A pasted enquiry with the client's phone (website and app): kept, then made a lead. The phone is needed; the broker is
+ * optional ("round_robin" uses the rotation, empty leaves it to the usual routing). A repeat within a day reuses the enquiry.
+ */
+async function paste(pool, actor, { message, phone, brokerId = "" } = {}) {
+  if (!Authz.isManager(actor)) return { error: "forbidden" };
+  if (!Phone.toE164(String(phone || "").trim())) return { error: "phone_invalid" };
+  const cap = await capture(pool, actor, String(message || "").slice(0, 4000));
+  if (cap.outcome === "forbidden" || cap.outcome === "not_enquiry") return { error: cap.outcome };
+  const id = cap.outcome === "repeat" ? cap.id : cap.enquiry.id;
+  const who = String(brokerId || "").trim();
+  const r = await assign(pool, actor, id, { phone, ...(who === "round_robin" ? { roundRobin: true } : { brokerId: who || null }) });
+  return { ...r, id, deduped: cap.outcome === "repeat" };
+}
+
 /** Whether this person has muted portal enquiry alerts for themselves (only the agency owner can, and only for himself). */
 function isMuted(person) {
   return Authz.isAgencyOwner(person) && Boolean(person?.notify_prefs?.portal_muted);
@@ -152,4 +167,4 @@ async function setAlerts(pool, actor, on) {
   return { outcome: "saved", on: Boolean(on) };
 }
 
-module.exports = { capture, list, assign, linkUnit, setAlerts, isMuted, unitFor };
+module.exports = { capture, paste, list, assign, linkUnit, setAlerts, isMuted, unitFor };

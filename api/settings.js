@@ -105,4 +105,20 @@ function registerLogo(api, { pool }) {
   });
 }
 
-module.exports = { register: (api, deps) => { register(api, deps); registerLogo(api, deps); registerOwnerAlerts(api, deps); } };
+// The agency owner's own portal enquiry alerts switch: the same service as the website's Settings (managers always hear).
+function registerPortalAlerts(api, { pool }) {
+  const Enquiries = require("../services/portalEnquiries");
+  api.get("/settings/portal-alerts", async (req, res) => {
+    const me = req.session.broker;
+    if (!Authz.isAgencyOwner(me)) return res.status(403).json({ error: "forbidden" });
+    const { rows } = await pool.query("SELECT notify_prefs FROM brokers WHERE id = $1 AND agency_id = $2", [me.id, me.agency_id]);
+    return res.json({ on: !Enquiries.isMuted({ ...me, notify_prefs: rows[0]?.notify_prefs || {} }) });
+  });
+  api.put("/settings/portal-alerts", async (req, res) => {
+    if (typeof req.body?.on !== "boolean") return res.status(422).json({ error: "invalid_update" });
+    const r = await Enquiries.setAlerts(pool, req.session.broker, req.body.on);
+    return r.error ? res.status(403).json({ error: r.error }) : res.json({ on: r.on });
+  });
+}
+
+module.exports = { register: (api, deps) => { register(api, deps); registerLogo(api, deps); registerOwnerAlerts(api, deps); registerPortalAlerts(api, deps); } };
