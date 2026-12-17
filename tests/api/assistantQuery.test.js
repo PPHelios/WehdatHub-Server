@@ -64,8 +64,9 @@ test("deterministic CRM queries spend 0 AI credits and return Option B cards + a
   const disc = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "who is not updating leads?", mode: "auto" });
   expect(disc.status).toBe(200);
   expect(disc.body).toMatchObject({ intent: "crm_discipline", aiUsed: false });
-  // Manager/owner sees teams compared, not the per-broker nudge list (that is for one team's lead).
-  expect(disc.body.cards.some((c) => c.kind === "broker_discipline")).toBe(false);
+  // Manager/owner gets both: the teams compared, then each broker tagged with their team.
+  expect(disc.body.cards.map((c) => c.kind)).toEqual(["bar_breakdown", "broker_discipline"]);
+  expect(disc.body.cards[1].rows.map((r) => r.teamLabel)).toContain("Team lead");
   const teams = disc.body.cards.find((c) => c.kind === "bar_breakdown");
   expect(teams.title).toBe("Teams by app updates"); // this admin's lang is en
   expect(teams.rows.map((r) => r.label)).toContain("Broker Two");

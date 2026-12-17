@@ -634,18 +634,26 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
   const board = allRows.filter((b) => (routeInfo.rankDeals || b.active !== false) && (!scopedBrokerIds || scopedBrokerIds.has(b.id)));
   const Discipline = require("../domain/discipline");
   const summary = Discipline.summarizeBoard(board);
-  // Owner/manager, whole agency: compare teams by update activity. The nudge list is for one team (team leads, or a named team).
-  let teamBars = null;
+  // Owner/manager, whole agency: the teams side by side, then the brokers, each tagged with their team.
+  let teamsCard = null;
   let teamGroups = [];
+  let withTeam = (rows) => rows;
   if (isManagerOrOwner(actor) && !targetTeamLeadId && (route === "crm_team" || route === "crm_discipline")) {
     const { rows: people } = await pool.query("SELECT id, name, role, team_lead_id FROM brokers WHERE agency_id = $1 AND is_active", [actor.agency_id]);
     const leadOf = new Map(people.map((p) => [p.id, p.team_lead_id]));
     const teams = people.filter((p) => String(p.role).toLowerCase() === "team_lead");
     teamGroups = teams.map((lead) => ({ lead, members: board.filter((b) => b.id === lead.id || leadOf.get(b.id) === lead.id) }));
-    teamBars = teamGroups.map(({ lead, members }) => {
+    const bars = teamGroups.map(({ lead, members }) => {
       const updates = members.reduce((n, b) => n + Number(b.updates || 0), 0);
       const lagging = members.filter((b) => b.discipline === "lagging" || b.discipline === "silent").length;
       return { key: String(lead.id), label: lead.name, count: updates, value: 0, valueLabel: `${updates} ${en ? "updates" : "تحديث"} · ${lagging} ${en ? "lagging" : "متأخر"}` };
+    });
+    if (bars.length) teamsCard = { kind: "bar_breakdown", title: en ? "Teams by app updates" : "الفرق بالتحديث", rows: bars, link: { screen: "Team", params: {} } };
+    const leadName = new Map(teams.map((t) => [t.id, t.name]));
+    withTeam = (rows) => rows.map((b) => {
+      const name = leadName.get(leadOf.get(b.id));
+      const teamLabel = leadName.has(b.id) ? (en ? "Team lead" : "قائد فريق") : name && (en ? `${name}'s team` : `فريق ${name}`);
+      return teamLabel ? { ...b, teamLabel } : b;
     });
   }
 
@@ -704,7 +712,6 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
     const leader = routeInfo.rankDeals && ranked[0];
     const dealCount = signedDeals?.count ?? agg.deals;
     const titlePrefix = teamLabel ? (en ? `${teamLabel}'s team` : `فريق ${teamLabel}`) : (en ? "Your team" : "فريقك");
-    const teamsCard = teamBars?.length ? { kind: "bar_breakdown", title: en ? "Teams by app updates" : "الفرق بالتحديث", rows: teamBars, link: { screen: "Team", params: {} } } : null;
     // "قارن الفرق": only the teams side by side, not one team's numbers.
     if (routeInfo.compareTeams && teamsCard) {
       // Same source as the recorded commission above: the deal's own total, by closing broker.
@@ -771,9 +778,8 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
             }]
           : []),
         ...(weekly ? [weekly] : []),
-        ...(teamBars
-          ? (teamsCard ? [teamsCard] : [])
-          : [{ kind: "broker_discipline", summary, rows: await withNudgeFlags(pool, actor, board.slice(0, 8)) }])
+        ...(teamsCard ? [teamsCard] : []),
+        { kind: "broker_discipline", summary, rows: withTeam(await withNudgeFlags(pool, actor, board.slice(0, 8))) }
       ],
       actions: [],
       links: [{ label: en ? "Team" : "الفريق", screen: "Team", params: {} }],
@@ -842,9 +848,10 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
       ? (en ? `${summary.silent} silent broker(s) · ${summary.lagging} lagging` : `${summary.silent} بروكر بدون تحديثات · ${summary.lagging} متأخر`)
       : (en ? `App updates: ${summary.consistent} consistent · ${summary.lagging} lagging` : `التزام التحديث: ${summary.consistent} منتظم · ${summary.lagging} متأخر`),
     windowLabel: en ? `${range.labelEn} · 48h silence check` : `${range.labelAr} · فحص 48 ساعة`,
-    cards: teamBars
-      ? (teamBars.length ? [{ kind: "bar_breakdown", title: en ? "Teams by app updates" : "الفرق بالتحديث", rows: teamBars, link: { screen: "Team", params: {} } }] : [])
-      : [{ kind: "broker_discipline", summary, rows: await withNudgeFlags(pool, actor, sorted.slice(0, 8)) }],
+    cards: [
+      ...(teamsCard ? [teamsCard] : []),
+      { kind: "broker_discipline", summary, rows: withTeam(await withNudgeFlags(pool, actor, sorted.slice(0, 8))) }
+    ],
     actions: [],
     links: isManagerOrOwner(actor) ? [{ label: en ? "Open Dashboard" : "افتح لوحة الأداء", screen: "Dashboard", params: dates(range) }] : [],
     aiUsed: false
