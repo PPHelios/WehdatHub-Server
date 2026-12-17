@@ -75,6 +75,7 @@ test("deterministic CRM queries spend 0 AI credits and return Option B cards + a
   expect(compare.body.cards.map((c) => c.kind)).toEqual(Array(5).fill("bar_breakdown"));
   expect(compare.body.cards.map((c) => c.title)).toEqual(["Deals", "Recorded commission", "Showings done", "Calls", "Teams by app updates"]);
   for (const c of compare.body.cards) expect(c.rows.map((r) => r.label)).toContain("Broker Two");
+  expect(compare.body.cards.map((c) => c.link.screen)).toEqual(["Deals", "Deals", "Team", "Team", "Team"]);
   expect(teams.rows.map((r) => r.valueLabel)).toEqual(expect.arrayContaining([expect.stringMatching(/^\d+ updates · \d+ lagging$/)]));
 });
 

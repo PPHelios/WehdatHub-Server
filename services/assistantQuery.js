@@ -723,7 +723,9 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
         [actor.agency_id, range.since.toISOString(), range.until.toISOString()]
       );
       const byCloser = new Map(closed.map((r) => [r.closing_broker_id, r]));
-      const teamCard = (title, valueOf, unit = "") => ({
+      // Deal numbers open the deals behind them; the rest open the team.
+      const dealsLink = { screen: "Deals", params: { ...dates(range), closedOnly: true } };
+      const teamCard = (title, valueOf, unit = "", link = { screen: "Team", params: {} }) => ({
         kind: "bar_breakdown",
         title,
         rows: teamGroups
@@ -732,11 +734,11 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
             return { key: String(lead.id), label: lead.name, count, valueLabel: `${count.toLocaleString("en-US")}${unit}` };
           })
           .sort((a, b) => b.count - a.count),
-        link: { screen: "Team", params: {} }
+        link
       });
       const cards = [
-        teamCard(en ? "Deals" : "الصفقات", (b) => byCloser.get(b.id)?.deals),
-        teamCard(en ? "Recorded commission" : "العمولة المسجلة", (b) => byCloser.get(b.id)?.commission, en ? " EGP" : " ج.م"),
+        teamCard(en ? "Deals" : "الصفقات", (b) => byCloser.get(b.id)?.deals, "", dealsLink),
+        teamCard(en ? "Recorded commission" : "العمولة المسجلة", (b) => byCloser.get(b.id)?.commission, en ? " EGP" : " ج.م", dealsLink),
         teamCard(en ? "Showings done" : "معاينات اتعملت", (b) => b.viewings),
         teamCard(en ? "Calls" : "المكالمات", (b) => b.calls),
         teamsCard
@@ -2011,9 +2013,16 @@ async function runOwnerPerformance(pool, actor, { route, rosterKind, subjects, w
       cards.push(chart);
     }
   }
+  // Open the compared dates. One broker or the whole agency opens the deals themselves, so the numbers match;
+  // the Deals screen has no filter for a team or several people, so those open the dashboard.
+  const span = { from: periods[0].from.toISOString(), to: periods[periods.length - 1].to.toISOString() };
+  const [only] = scopes;
+  const link = scopes.length === 1 && (!only.ids || only.ids.length === 1)
+    ? { label: en ? "View deals" : "شوف الصفقات", screen: "Deals", params: { ...span, closedOnly: true, ...(only.ids && { brokerId: only.ids[0], brokerRole: "closer" }) } }
+    : { label: en ? "Open dashboard" : "افتح لوحة الأداء", screen: "Dashboard", params: span };
   return {
     ...answer(en ? "Closed deal performance" : "أداء الصفقات المقفولة", en ? "Cairo dates" : "التواريخ بتوقيت القاهرة", cards),
-    links: [{ label: en ? "Open dashboard" : "افتح لوحة الأداء", screen: "Dashboard", params: {} }]
+    links: [link]
   };
 }
 
