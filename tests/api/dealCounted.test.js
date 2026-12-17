@@ -15,6 +15,7 @@ const AI = require("../../lib/ai");
 const AssistantQuery = require("../../services/assistantQuery");
 const Dash = require("../../services/dashboards");
 const Deals = require("../../services/deals");
+const DealMoney = require("../../services/dealMoney");
 const Leads = require("../../services/leads");
 const Targets = require("../../services/targets");
 const { cairoDay } = require("../../domain/leadStages");
@@ -91,7 +92,15 @@ test("resale: signed 0, paid 1 (on collected_at); rent paid 1; going back clears
   await h.query("UPDATE deals SET collected_at = now() WHERE id = $1", [resale.id]);
   await move(rent, "paid");
   expect(await dashboardCount()).toBe(2);
-  const back = await move(rent, "signed");
+  // Collected follows the money: it cannot be picked back to Signed; voiding the receipt takes it back.
+  const refused = await Deals.updateDeal(h.pool, await row("admin"), rent.ref, { status: "signed", confirmReopen: true });
+  expect(refused.error).toBe("status_from_money");
+  const [entry] = await h.query(
+    "SELECT e.id FROM deal_money_entries e JOIN deal_money_balances b ON b.id = e.balance_id WHERE b.deal_id = $1 AND e.kind = 'collection'", [rent.id]);
+  const voided = await DealMoney.command(h.pool, await row("admin"), rent.id, { action: "void_entry", entryId: entry.id, reason: "typed by mistake", idem: "dc-void" });
+  expect(voided.ok).toBe(true);
+  const back = await dealRow(rent.id);
+  expect(back.status).toBe("signed");
   expect(back.collected_at).toBeNull();
   expect(await dashboardCount()).toBe(1);
 });

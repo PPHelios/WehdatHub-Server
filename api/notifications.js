@@ -18,9 +18,8 @@ function register(api, { pool }) {
     res.set("Cache-Control", "no-store");
     // Managers: "mine" when the related lead is theirs, the related unit is theirs, or nothing related; else "agency".
     const manager = Authz.isManager(broker);
-    const scopeOf = (r) => (!r.has_lead && !r.has_unit) || r.lead_broker_id === broker.id || r.unit_broker_id === broker.id ? "mine" : "agency";
     return res.json({
-      items: rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, url: r.url, created_at: r.created_at, read: Boolean(r.read_at), ...(manager ? { scope: scopeOf(r) } : {}) })),
+      items: rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, url: r.url, created_at: r.created_at, read: Boolean(r.read_at), ...(manager ? { scope: Notifications.scopeOf(r, broker) } : {}) })),
       page,
       more,
       unread

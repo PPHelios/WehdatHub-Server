@@ -74,7 +74,7 @@ test("the source report keeps its bilingual workspace and useful empty guidance"
   const { agent } = await signIn(h, "admin");
   const ar = await agent.get("/app/sources?from=2020-01-01&to=2020-01-31");
   expect(ar.text).toContain("ضيف أول ليد");
-  expect(ar.text).toContain('class="ui-periods"');
+  expect(ar.text).toContain('data-source-filter');
   await h.query("UPDATE brokers SET preferred_lang = 'en' WHERE id = $1", [h.BROKERS.admin.id]);
   const english = await signIn(h, "admin");
   const en = await english.agent.get("/app/sources?from=2020-01-01&to=2020-01-31");

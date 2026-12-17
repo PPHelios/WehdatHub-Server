@@ -18,13 +18,21 @@ const phoneOf = (n) => `2010000${String(10000 + n).slice(-5)}`; // 12 digits, fa
 /** Removes what an earlier run made (only rows tagged as QA). */
 async function cleanOwned(pool, agencyId) {
   const qa = "SELECT id FROM leads WHERE agency_id = $1 AND name LIKE 'QA %' AND phone_e164 LIKE '2010000%'";
+  // A signed deal gets its agreed commission recorded (services/dealSides.js); QA deals have no receipts, so it goes with them.
+  const dropMoney = async (deals) => {
+    const balances = `SELECT id FROM deal_money_balances WHERE agency_id = $1 AND deal_id IN (SELECT id FROM deals WHERE agency_id = $1 AND ${deals})`;
+    await pool.query(`DELETE FROM deal_money_allocations WHERE agency_id = $1 AND balance_id IN (${balances})`, [agencyId]);
+    await pool.query(`DELETE FROM deal_money_balances WHERE agency_id = $1 AND id IN (${balances})`, [agencyId]);
+  };
   await pool.query(`DELETE FROM saved_searches WHERE agency_id = $1 AND lead_id IN (${qa})`, [agencyId]);
+  await dropMoney(`lead_id IN (${qa})`);
   await pool.query(`DELETE FROM deals WHERE agency_id = $1 AND lead_id IN (${qa})`, [agencyId]);
   await pool.query(`DELETE FROM viewings WHERE agency_id = $1 AND lead_id IN (${qa})`, [agencyId]);
   await pool.query(`DELETE FROM lead_events WHERE agency_id = $1 AND lead_id IN (${qa})`, [agencyId]);
   const l = await pool.query("DELETE FROM leads WHERE agency_id = $1 AND name LIKE 'QA %' AND phone_e164 LIKE '2010000%'", [agencyId]);
   const own = "SELECT id FROM listings WHERE agency_id = $1 AND details->>'owner_name' = 'QA Owner'";
   await pool.query(`DELETE FROM leases WHERE agency_id = $1 AND listing_id IN (${own})`, [agencyId]);
+  await dropMoney(`listing_id IN (${own})`);
   await pool.query(`DELETE FROM deals WHERE agency_id = $1 AND listing_id IN (${own})`, [agencyId]);
   const u = await pool.query("DELETE FROM listings WHERE agency_id = $1 AND details->>'owner_name' = 'QA Owner'", [agencyId]);
   return { leads: l.rowCount, units: u.rowCount };

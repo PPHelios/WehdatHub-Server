@@ -382,7 +382,8 @@ async function seedGolden(pool, { now = new Date() } = {}) {
       mode: "amount",
       amount: comm || 0,
       externalShare: external,
-      status,
+      // A deal with its own typed amount is signed first, so the automatic amount is not collected and can make way for it.
+      status: balAgreed != null && status === "paid" ? "signed" : status,
       closingBrokerId: actors[closer].id,
       shares,
       markSold: false,
@@ -390,6 +391,10 @@ async function seedGolden(pool, { now = new Date() } = {}) {
     }, { idemKey: `golden-${idKey}` });
     if (!r.deal) throw new Error(`Deal ${idKey} failed: ${JSON.stringify(r)}`);
     const d = r.deal;
+    if (balAgreed != null) {
+      await require("../services/dealSides").clearSideBalances(pool, gt.id, d.id);
+      if (status === "paid") await pool.query("UPDATE deals SET status = 'paid', collected_at = now() WHERE id = $1", [d.id]);
+    }
     if (closedAt) {
       await pool.query("UPDATE deals SET closed_at = $2, created_at = $2, signed_at = CASE WHEN signed_at IS NOT NULL THEN $2::timestamptz END, collected_at = CASE WHEN collected_at IS NOT NULL THEN $2::timestamptz END WHERE id = $1", [d.id, closedAt.toISOString()]);
     }

@@ -8,6 +8,7 @@ const { parseCommission } = require("../lib/deals");
 const Deals = require("../services/deals");
 const Money = require("../services/dealMoney");
 const Commissions = require("../services/commissions");
+const Sides = require("../services/dealSides");
 const Sources = require("../services/leadSources");
 const Enquiries = require("../services/portalEnquiries");
 const PortalParse = require("../domain/portalEnquiry");
@@ -116,8 +117,8 @@ function register(api, { pool }) {
     ]);
     // `allowed`: the statuses this person may choose for each deal now (forward, or cancel before paid; managers may reopen with a confirmation).
     if (closingScope === "team") return res.json({
-      items: list.rows.map(withCloserAvatar).map(({ id, ref, unit_code, status, market, deal_type, closed_at, closing_broker_name, closingBrokerAvatarUrl }) =>
-        ({ id, ref, unit_code, status, market, deal_type, closed_at, closing_broker_name, closingBrokerAvatarUrl, allowed: [] })),
+      items: list.rows.map(withCloserAvatar).map(({ id, ref, unit_code, status, market, deal_type, closed_at, closing_broker_name, closingBrokerAvatarUrl, partly_collected }) =>
+        ({ id, ref, unit_code, status, market, deal_type, closed_at, closing_broker_name, closingBrokerAvatarUrl, partly_collected, allowed: [] })),
       more: list.more, totals: [], statuses: Deals.STATUSES
     });
     const figures = await Deals.pageCommissionFigures(pool, b, list.rows, filterOpts.shareOnly);
@@ -155,7 +156,7 @@ function register(api, { pool }) {
     const b = req.session.broker;
     const body = req.body || {};
     const input = inputFromForm(body, b);
-    if (!input.mode && !input.financeDraft) return res.status(422).json({ error: "commission_missing" });
+    if (!input.mode && !input.sides && !input.financeDraft) return res.status(422).json({ error: "commission_missing" });
     const idem = /^[0-9a-f]{16}$/.test(String(body.idem || "")) ? `app:${b.id}:${body.idem}` : null;
     const r = await Deals.createDeal(pool, b, input, { idemKey: idem });
     if (r.ok) return res.json({ ok: true, ref: Deals.refLabel(r.deal.ref), duplicate: !!r.duplicate });
@@ -207,6 +208,14 @@ function register(api, { pool }) {
     const scope = { brokerId, teamLeadId, from: range.from, to: range.to, page: Math.max(0, parseInt(req.query.page, 10) || 0), size: PAGE };
     const out = kind === "resale" ? await Deals.resaleCommissions(pool, actor, scope) : await Commissions.pageCommissions(pool, actor, { status, developerId, overdue: req.query.overdue === "1", trackedOnly, ...scope });
     res.json({ kind, period: range.period, items: out.rows.map(withCloserAvatar), total: out.total, totals: out.totals, byDeveloper: out.byDeveloper || [], statuses: C.STATUSES });
+  });
+
+  // The money view (for those who record money): owed to the office, collected in the period, owed to brokers, developer claims.
+  api.get("/commissions/money", async (req, res) => {
+    const range = P.periodRange(req.query.period, req.query.at);
+    const out = await Sides.moneyView(pool, req.session.broker, { from: range.from, to: range.to });
+    if (out.error) return fail(res, out);
+    return res.json({ period: range.period, at: range.at, prevAt: range.prevAt, nextAt: range.nextAt, ...out });
   });
 
   api.get("/commissions/:id", managers, async (req, res) => {

@@ -4,6 +4,7 @@
 
 const { html, raw } = require("../html");
 const Ui = require("./ui");
+const { icon } = require("../icons");
 const Charts = require("./charts");
 const C = require("../../domain/campaigns");
 const Stages = require("../../domain/leadStages");
@@ -58,14 +59,14 @@ function filterBar(r, lang, all) {
   });
   const month = `${t.slice(0, 7)}-01`;
   presets.push([`/app/campaigns?${qs(r, { from: month, to: t })}`, L(lang, "الشهر ده", "This month"), r.range.from === month]);
-  return html`${Ui.periods(L(lang, "الفترة", "Period"), presets)}
-<form method="get" action="/app/campaigns" class="ui-filter" data-campaign-filter>
-  ${Ui.field(L(lang, "من", "From"), html`<input type="date" name="from" value="${r.range.from}" required>`)}
-  ${Ui.field(L(lang, "لحد", "To"), html`<input type="date" name="to" value="${r.range.to}" required>`)}
+  const picked = f.platforms.length + f.campaignIds.length;
+  return Ui.dateFilter({ action: "/app/campaigns", en: lang === "en", from: r.range.from, to: r.range.to, periods: presets, data: { "campaign-filter": "" },
+    more: html`<details class="ui-range"${picked ? raw(" open") : ""}><summary>${icon("funnel", 16)} ${L(lang, "المنصة والحملات", "Platform and campaigns")}${picked ? ` (${picked})` : ""}</summary>
+  <div class="ui-filter">
   <fieldset class="ui-checks"><legend>${L(lang, "المنصة", "Platform")}</legend>${r.platforms.map((p) => html`<label class="ui-check"><input type="checkbox" name="platform" value="${p}"${chk(f.platforms.includes(p))}><span>${plat(p, lang)}</span></label>`)}</fieldset>
   ${all.length ? html`<details class="ui-field"${f.campaignIds.length ? raw(" open") : ""}><summary>${L(lang, "حملات معيّنة", "Specific campaigns")}${f.campaignIds.length ? ` (${f.campaignIds.length})` : ""}</summary><fieldset class="ui-checks">${all.map((c) => html`<label class="ui-check"><input type="checkbox" name="campaign" value="${c.id}"${chk(f.campaignIds.includes(c.id))}><span>${c.name}</span></label>`)}</fieldset></details>` : ""}
-  <button type="submit">${L(lang, "اعرض", "Apply")}</button>
-</form>`;
+  <button type="submit" class="ui-btn">${L(lang, "اعرض", "Apply")}</button>
+  </div></details>` });
 }
 
 function kpis(r, lang) {
