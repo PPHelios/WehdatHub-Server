@@ -1373,6 +1373,7 @@
       "creditWarning": ["pool", "agencyId", "params"],
       "listInbox": ["pool", "broker", "params"],
       "unreadCount": ["pool", "broker"],
+      "scopeOf": ["r", "broker"],
       "markRead": ["pool", "broker", "id"],
       "dismiss": ["pool", "broker", "id"],
       "agencyLog": ["pool", "manager", "params"],
@@ -3683,6 +3684,7 @@
       "assignee": ["l", "lang"]
     },
     "web/views/ui.js": {
+      "friendlyTime": ["value", "lang", "now"],
       "menu": ["params"],
       "pageHeading": ["params"],
       "sectionTabBar": ["label", "items"],
