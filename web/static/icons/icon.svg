@@ -11,8 +11,8 @@
       <stop offset="100%" stop-color="#9E752A"/>
     </linearGradient>
     <linearGradient id="green" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#1A5647"/>
-      <stop offset="100%" stop-color="#0F3F34"/>
+      <stop offset="0%" stop-color="#087b62"/>
+      <stop offset="100%" stop-color="#096e61"/>
     </linearGradient>
   </defs>
   <rect width="512" height="512" rx="96" fill="url(#bg)"/>

@@ -58,9 +58,11 @@ img { max-width: 100%; }
 .top { position: sticky; inset-block-start: 0; z-index: 20; display: flex; align-items: center; gap: 6px; min-height: 58px; padding: 6px 14px; padding-block-start: max(6px, env(safe-area-inset-top, 0px)); background: var(--card); background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-block-end: 1px solid var(--line); }
 .top a { text-decoration: none; color: var(--ink); }
 .brand { display: inline-flex; align-items: center; gap: 9px; margin-inline-end: auto; font-weight: 800; font-size: var(--t-heading); letter-spacing: -0.01em; }
-.brand b { color: var(--brand); font-weight: 800; }
+.brand b { color: var(--c-action-1); font-weight: 800; } /* Hub/هب in the logo mint in both modes; Wehdat/وحدات in the text colour */
 .mark { color: var(--brand); }
 .brand .mark { width: 30px; height: 28px; flex: none; }
+.mk-g1 { stop-color: var(--c-action-1); } .mk-g2 { stop-color: var(--c-action-2); }
+.mk-y1 { stop-color: var(--c-logo-gold-1); } .mk-y2 { stop-color: var(--c-logo-gold-2); } .mk-y3 { stop-color: var(--c-logo-gold-3); }
 .iconbtn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--ink); box-shadow: none; transition: background 0.16s var(--ease), color 0.16s var(--ease); }
 button.iconbtn:hover:not(:disabled), .iconbtn[aria-current="page"], .iconbtn:hover { background: var(--soft); color: var(--brand-ink); filter: none; box-shadow: none; }
 .theme-toggle .ico-sun { display: none; }
@@ -2904,8 +2906,6 @@ main:has(.leadcard .pick:checked) { padding-block-end: 130px; }
 @media (prefers-reduced-motion: no-preference) {
   :root :is(.unitcard, .count, .scard, .bcard):active { transform: scale(0.97); }
 }
-:root[data-theme="dark"] .brand b, :root[data-theme="dark"] .brand .mark { color: var(--brand-ink); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .brand b, :root:not([data-theme="light"]) .brand .mark { color: var(--brand-ink); } }
 
 /* Inventory import source picker and upload controls. Leave the review editor full width. */
 .unit-import .import-sources { margin-block-start: 14px; }
