@@ -636,12 +636,13 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
   const summary = Discipline.summarizeBoard(board);
   // Owner/manager, whole agency: compare teams by update activity. The nudge list is for one team (team leads, or a named team).
   let teamBars = null;
+  let teamGroups = [];
   if (isManagerOrOwner(actor) && !targetTeamLeadId && (route === "crm_team" || route === "crm_discipline")) {
     const { rows: people } = await pool.query("SELECT id, name, role, team_lead_id FROM brokers WHERE agency_id = $1 AND is_active", [actor.agency_id]);
     const leadOf = new Map(people.map((p) => [p.id, p.team_lead_id]));
     const teams = people.filter((p) => String(p.role).toLowerCase() === "team_lead");
-    teamBars = teams.map((lead) => {
-      const members = board.filter((b) => b.id === lead.id || leadOf.get(b.id) === lead.id);
+    teamGroups = teams.map((lead) => ({ lead, members: board.filter((b) => b.id === lead.id || leadOf.get(b.id) === lead.id) }));
+    teamBars = teamGroups.map(({ lead, members }) => {
       const updates = members.reduce((n, b) => n + Number(b.updates || 0), 0);
       const lagging = members.filter((b) => b.discipline === "lagging" || b.discipline === "silent").length;
       return { key: String(lead.id), label: lead.name, count: updates, value: 0, valueLabel: `${updates} ${en ? "updates" : "تحديث"} · ${lagging} ${en ? "lagging" : "متأخر"}` };
@@ -706,7 +707,34 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
     const teamsCard = teamBars?.length ? { kind: "bar_breakdown", title: en ? "Teams by app updates" : "الفرق بالتحديث", rows: teamBars, link: { screen: "Team", params: {} } } : null;
     // "قارن الفرق": only the teams side by side, not one team's numbers.
     if (routeInfo.compareTeams && teamsCard) {
-      return { intent: "crm_team", headline: en ? "Teams compared" : "مقارنة الفرق", windowLabel: en ? range.labelEn : range.labelAr, cards: [teamsCard], actions: [], links: [{ label: en ? "Team" : "الفريق", screen: "Team", params: {} }], aiUsed: false };
+      // Same source as the recorded commission above: the deal's own total, by closing broker.
+      const { rows: closed } = await pool.query(
+        `SELECT closing_broker_id, count(*)::int AS deals, coalesce(sum(commission_total), 0) AS commission
+           FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
+          WHERE d.agency_id = $1 AND ${Vis.leads("l")} AND ${DealCounted.countedIn("d", "$2", "$3")}
+          GROUP BY 1`,
+        [actor.agency_id, range.since.toISOString(), range.until.toISOString()]
+      );
+      const byCloser = new Map(closed.map((r) => [r.closing_broker_id, r]));
+      const teamCard = (title, valueOf, unit = "") => ({
+        kind: "bar_breakdown",
+        title,
+        rows: teamGroups
+          .map(({ lead, members }) => {
+            const count = members.reduce((n, b) => n + Number(valueOf(b) || 0), 0);
+            return { key: String(lead.id), label: lead.name, count, valueLabel: `${count.toLocaleString("en-US")}${unit}` };
+          })
+          .sort((a, b) => b.count - a.count),
+        link: { screen: "Team", params: {} }
+      });
+      const cards = [
+        teamCard(en ? "Deals" : "الصفقات", (b) => byCloser.get(b.id)?.deals),
+        teamCard(en ? "Recorded commission" : "العمولة المسجلة", (b) => byCloser.get(b.id)?.commission, en ? " EGP" : " ج.م"),
+        teamCard(en ? "Showings done" : "معاينات اتعملت", (b) => b.viewings),
+        teamCard(en ? "Calls" : "المكالمات", (b) => b.calls),
+        teamsCard
+      ];
+      return { intent: "crm_team", headline: en ? "Teams compared" : "مقارنة الفرق", windowLabel: en ? range.labelEn : range.labelAr, cards, actions: [], links: [{ label: en ? "Team" : "الفريق", screen: "Team", params: {} }], aiUsed: false };
     }
     return {
       intent: "crm_team",
