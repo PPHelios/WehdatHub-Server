@@ -696,7 +696,7 @@ async function monthlySummary(db, actor, now = new Date(), range = null) {
               THEN floor((m.day - $2::date) / 7.0)::int END AS week,
               sum(m.amount_minor)::text AS amount
          FROM money_events m
-        WHERE m.day >= $2::date AND m.day < $3::date
+        WHERE m.metric = 'with_brokers' OR (m.day >= $2::date AND m.day < $3::date) -- held cash is a balance, however old
         GROUP BY GROUPING SETS ((metric, currency), (metric, currency, floor((m.day - $2::date) / 7.0)))
         ORDER BY metric, currency, week NULLS FIRST`,
       [actor.agency_id, from, to, manager, actor.id]
@@ -733,9 +733,9 @@ async function byBroker(db, actor, metric, now = new Date(), range = null) {
          JOIN brokers br ON br.id = e.created_by AND br.agency_id = e.agency_id
          LEFT JOIN LATERAL (SELECT sum(amount_minor) AS received FROM deal_money_handovers WHERE entry_id = e.id) h ON true
         WHERE e.agency_id = $1 AND e.kind = 'collection' AND e.confirmed_at IS NULL AND e.voided_at IS NULL
-          AND e.amount_minor > COALESCE(h.received, 0) AND e.on_date >= $2::date AND e.on_date < $3::date
+          AND e.amount_minor > COALESCE(h.received, 0)
         GROUP BY br.id, br.name, b.currency ORDER BY sum(e.amount_minor - COALESCE(h.received, 0)) DESC`,
-  [actor.agency_id, ...month]);
+  [actor.agency_id, ...(metric === "paid" ? month : [])]);
   return rows.map((row) => ({ id: row.id, name: row.name, total: `${decimalAmount(row.amount, row.currency)} ${row.currency}` }));
 }
 

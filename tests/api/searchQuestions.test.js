@@ -116,3 +116,12 @@ test("one person's deals are only that person's, however it is worded", async ()
     expect(count(r)).toBe(exact);
   }
 });
+
+test("company money follows the period picked on Home and offers no link to an empty list", async () => {
+  await h.query("DELETE FROM helper_actions");
+  const homeContext = { scope: "agency", from: "2000-01-01T00:00:00.000Z", to: "2000-01-08T00:00:00.000Z" };
+  const res = await api().post("/api/v1/assistant/query").set(hdr.o).send({ q: "الشركه اخدت كام", mode: "auto", lang: "ar", homeContext });
+  expect(res.body.windowLabel).toContain("2000-01-01");
+  expect(res.body.headline).toBe("الباقي للشركة: 0 ج.م");
+  expect(res.body.links).toEqual([]);
+});

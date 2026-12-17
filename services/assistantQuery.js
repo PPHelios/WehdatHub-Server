@@ -2365,8 +2365,8 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   const moneyAsk = safeMode !== "unit" && !Authz.isDataEntry(actor) ? readMoneyQuestion(Router.normalize(cleanText)) : null;
   if (moneyAsk) {
     const Money = require("./dealMoney");
-    // Cash still with brokers is a balance: every day counts. The rest follows Home's period, else this month.
-    const range = moneyAsk === "cash" ? { from: new Date("2000-01-01T00:00:00Z"), to: now } : homePeriod;
+    // Follows Home's period, else this month. Cash still with brokers is a balance, so no period applies to it.
+    const range = homePeriod;
     const summary = await Money.monthlySummary(pool, actor, now, range);
     const agencyScope = summary.scope === "agency";
     if (!agencyScope && (moneyAsk === "company" || moneyAsk === "brokers")) {
@@ -2486,12 +2486,12 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       windowLabel: en ? "This month" : "الشهر ده", aiUsed: false, actions: [],
       cards: [{ kind: "metric_row", items: [
         { label: en ? "Deals signed" : "الصفقات الموقعة", value: goal.target_deals ? `${goal.deals} / ${goal.target_deals}` : goal.deals },
-        { label: group ? (en ? "Deal commission" : "عمولة الصفقات") : (en ? "Commission brought" : "العمولة اللي جبتها"), value: goal.target_commission ? `${goal.commission} / ${goal.target_commission}` : goal.commission, unit: "EGP" },
+        { label: group ? (en ? "Deal commission" : "عمولة الصفقات") : (en ? "Commission brought" : "العمولة اللي جبتها"), value: goal.target_commission ? `${goal.commission.toLocaleString("en-US")} / ${goal.target_commission.toLocaleString("en-US")}` : goal.commission, unit: "EGP" },
         { label: en ? "Days left" : "الأيام المتبقية", value: goal.daysLeft }
       ] },
       ...[["deals", en ? "Deals" : "الصفقات", goal.deals, goal.target_deals], ["commission", en ? "Commission" : "العمولة", goal.commission, goal.target_commission]]
         .filter(([, , , target]) => target > 0)
-        .map(([key, label, count, target]) => ({ kind: "bar_breakdown", title: label, rows: [{ key, label, count, goal: target, valueLabel: `${count} / ${target}` }] }))], links: [...(noTarget ? [{ label: en ? "Set targets" : "حدد التارجت", screen: "Team", params: {} }] : []), { label: en ? "Open deals" : "افتح الصفقات", screen: "Deals",
+        .map(([key, label, count, target]) => ({ kind: "bar_breakdown", title: label, rows: [{ key, label, count, goal: target, valueLabel: `${count.toLocaleString("en-US")} / ${target.toLocaleString("en-US")}` }] }))], links: [...(noTarget ? [{ label: en ? "Set targets" : "حدد التارجت", screen: "Team", params: {} }] : []), { label: en ? "Open deals" : "افتح الصفقات", screen: "Deals",
         params: { from: start.toISOString(), to: now.toISOString(), closedOnly: true,
           ...(goal.scope === "personal" && Authz.isManager(actor) ? { brokerId: actor.id, brokerRole: "participant" } : {}) } }] };
   }
