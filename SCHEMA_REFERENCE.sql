@@ -1022,7 +1022,9 @@ CREATE TABLE IF NOT EXISTS public.deals (
   finance_draft boolean DEFAULT false NOT NULL,
   finance_reference_rates jsonb,
   signed_at timestamp with time zone,
-  collected_at timestamp with time zone
+  collected_at timestamp with time zone,
+  buyer_commission bigint,
+  seller_commission bigint
 );
 
 CREATE TABLE IF NOT EXISTS public.deal_splits (
@@ -2657,6 +2659,7 @@ ALTER TABLE deal_money_handovers ADD CONSTRAINT deal_money_handovers_amount_mino
 ALTER TABLE deal_splits ADD CONSTRAINT deal_splits_amount_check CHECK ((amount >= 0));
 ALTER TABLE deal_splits ADD CONSTRAINT deal_splits_finance_rate_pct_check CHECK (((finance_rate_pct >= (0)::numeric) AND (finance_rate_pct <= (100)::numeric)));
 ALTER TABLE deal_splits ADD CONSTRAINT deal_splits_pct_check CHECK (((pct >= (0)::numeric) AND (pct <= (100)::numeric)));
+ALTER TABLE deals ADD CONSTRAINT deals_buyer_commission_check CHECK ((buyer_commission >= 0));
 ALTER TABLE deals ADD CONSTRAINT deals_check CHECK (((external_share >= 0) AND (external_share <= commission_total)));
 ALTER TABLE deals ADD CONSTRAINT deals_client_name_check CHECK (((client_name IS NULL) OR (length(client_name) <= 120)));
 ALTER TABLE deals ADD CONSTRAINT deals_commission_mode_check CHECK ((commission_mode = ANY (ARRAY['amount'::text, 'pct'::text])));
@@ -2668,6 +2671,7 @@ ALTER TABLE deals ADD CONSTRAINT deals_market_check CHECK (((market IS NULL) OR 
 ALTER TABLE deals ADD CONSTRAINT deals_notes_check CHECK (((notes IS NULL) OR (length(notes) <= 1000)));
 ALTER TABLE deals ADD CONSTRAINT deals_price_check CHECK ((price > (0)::numeric));
 ALTER TABLE deals ADD CONSTRAINT deals_ref_check CHECK ((ref > 0));
+ALTER TABLE deals ADD CONSTRAINT deals_seller_commission_check CHECK ((seller_commission >= 0));
 ALTER TABLE deals ADD CONSTRAINT deals_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'signed'::text, 'paid'::text, 'cancelled'::text])));
 ALTER TABLE demo_requests ADD CONSTRAINT demo_requests_agency_name_check CHECK (((agency_name IS NULL) OR (length(agency_name) <= 120)));
 ALTER TABLE demo_requests ADD CONSTRAINT demo_requests_kind_check CHECK ((kind = ANY (ARRAY['trial'::text, 'demo'::text])));

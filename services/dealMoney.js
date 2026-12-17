@@ -160,40 +160,46 @@ async function addBalance(pool, actor, dealId, { payer, currency, amount, idem, 
         minor = BigInt(tracked.expected_amount) * 100n;
       }
     }
-    const { rows: splits } = await db.query(
-      `SELECT s.broker_id, s.amount::text, COALESCE(s.finance_rate_pct, b.commission_rate_pct, a.default_broker_rate_pct, 100)::text AS rate,
-              a.crm_settings->'fx' AS reference_rates
-         FROM deal_splits s JOIN brokers b ON b.id = s.broker_id AND b.agency_id = s.agency_id
-         JOIN agencies a ON a.id = s.agency_id
-        WHERE s.deal_id = $1 AND s.agency_id = $2`,
-      [dealId, actor.agency_id]
-    );
-    if (!splits.some((split) => split.broker_id === deal.closing_broker_id)) return { error: "state" };
-    const original = BigInt(deal.commission_total);
-    if (original <= 0n) return { error: "state" };
-    const external = minor * BigInt(deal.external_share) / original;
-    const allocations = splits.map((split) => ({ ...split, credit: minor * BigInt(split.amount) / original }));
-    const closer = allocations.find((allocation) => allocation.broker_id === deal.closing_broker_id);
-    closer.credit += minor - external - allocations.reduce((total, allocation) => total + allocation.credit, 0n);
-    const { rows } = await db.query(
-      `INSERT INTO deal_money_balances (agency_id, deal_id, payer, currency, agreed_minor, external_minor, idem_key, commission_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *, agreed_minor::text, external_minor::text`,
-      [actor.agency_id, dealId, payer, currency, minor.toString(), external.toString(), idem ?? null, commissionId]
-    );
-    for (const allocation of allocations) {
-      const rate = parseMinor(allocation.rate, "EGP");
-      const earnings = allocation.credit * rate / 10000n;
-      const reference = estimateEgp({ [currency]: allocation.credit }, deal.finance_reference_rates ?? allocation.reference_rates);
-      const creditEgp = reference.missing.length || BigInt(reference.totalMinor) > 9223372036854775807n ? null : reference.totalMinor;
-      await db.query(
-        `INSERT INTO deal_money_allocations (balance_id, agency_id, broker_id, credit_minor, rate_pct, earn_minor, credit_egp_minor, credit_egp_rate)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [rows[0].id, actor.agency_id, allocation.broker_id, allocation.credit.toString(), allocation.rate, earnings.toString(),
-          creditEgp, creditEgp === null ? null : currency === "EGP" ? "1" : reference.appliedRates[currency]]
-      );
-    }
-    return { ok: true, balance: rows[0] };
+    const written = await writeBalance(db, actor.agency_id, deal, { payer, currency, minor, idem, commissionId });
+    return written.error ? written : { ok: true, balance: written.balance };
   });
+}
+
+/** Writes one agreed amount and each broker's share of it (pro rata to the deal's shares; the closer takes the rounding). */
+async function writeBalance(db, agencyId, deal, { payer, currency, minor, idem = null, commissionId = null }) {
+  const { rows: splits } = await db.query(
+    `SELECT s.broker_id, s.amount::text, COALESCE(s.finance_rate_pct, b.commission_rate_pct, a.default_broker_rate_pct, 100)::text AS rate,
+            a.crm_settings->'fx' AS reference_rates
+       FROM deal_splits s JOIN brokers b ON b.id = s.broker_id AND b.agency_id = s.agency_id
+       JOIN agencies a ON a.id = s.agency_id
+      WHERE s.deal_id = $1 AND s.agency_id = $2`,
+    [deal.id, agencyId]
+  );
+  if (!splits.some((split) => split.broker_id === deal.closing_broker_id)) return { error: "state" };
+  const original = BigInt(deal.commission_total);
+  if (original <= 0n) return { error: "state" };
+  const external = minor * BigInt(deal.external_share) / original;
+  const allocations = splits.map((split) => ({ ...split, credit: minor * BigInt(split.amount) / original }));
+  const closer = allocations.find((allocation) => allocation.broker_id === deal.closing_broker_id);
+  closer.credit += minor - external - allocations.reduce((total, allocation) => total + allocation.credit, 0n);
+  const { rows } = await db.query(
+    `INSERT INTO deal_money_balances (agency_id, deal_id, payer, currency, agreed_minor, external_minor, idem_key, commission_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *, agreed_minor::text, external_minor::text`,
+    [agencyId, deal.id, payer, currency, minor.toString(), external.toString(), idem ?? null, commissionId]
+  );
+  for (const allocation of allocations) {
+    const rate = parseMinor(allocation.rate, "EGP");
+    const earnings = allocation.credit * rate / 10000n;
+    const reference = estimateEgp({ [currency]: allocation.credit }, deal.finance_reference_rates ?? allocation.reference_rates);
+    const creditEgp = reference.missing.length || BigInt(reference.totalMinor) > 9223372036854775807n ? null : reference.totalMinor;
+    await db.query(
+      `INSERT INTO deal_money_allocations (balance_id, agency_id, broker_id, credit_minor, rate_pct, earn_minor, credit_egp_minor, credit_egp_rate)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [rows[0].id, agencyId, allocation.broker_id, allocation.credit.toString(), allocation.rate, earnings.toString(),
+        creditEgp, creditEgp === null ? null : currency === "EGP" ? "1" : reference.appliedRates[currency]]
+    );
+  }
+  return { balance: rows[0] };
 }
 
 async function recordCollection(pool, actor, dealId, balanceId, input = {}, now = new Date()) {
@@ -500,10 +506,22 @@ async function setDueDate(pool, actor, dealId, { balanceId, dueOn } = {}) {
   });
 }
 
-function command(pool, actor, dealId, input) {
+// The moves that change how much is in: the deal's status follows them (services/dealSides.js syncStatus).
+const MOVES_MONEY = new Set(["add_balance", "link_developer", "collect", "confirm", "void_entry", "void_balance"]);
+
+async function command(pool, actor, dealId, input) {
+  const result = await runCommand(pool, actor, dealId, input);
+  if (result.ok && !result.duplicate && MOVES_MONEY.has(input.action)) {
+    await withTransaction(pool, (db) => require("./dealSides").syncStatus(db, actor.agency_id, dealId));
+  }
+  return result;
+}
+
+function runCommand(pool, actor, dealId, input) {
   // Dates typed with Arabic digits read the same as 0-9.
   for (const key of ["onDate", "receivedOn", "dueOn", "scheduledOn"]) if (typeof input[key] === "string") input = { ...input, [key]: latinDigits(input[key]).trim() };
   switch (input.action) {
+    case "receive_all": return require("./dealSides").receiveAll(pool, actor, dealId, input);
     case "add_balance": return addBalance(pool, actor, dealId, input);
     case "link_developer": return addBalance(pool, actor, dealId, { payer: "developer", currency: "EGP", linkDeveloper: true });
     case "collect": return recordCollection(pool, actor, dealId, input.balanceId, input);
@@ -799,4 +817,4 @@ async function pendingHandovers(db, actor) {
   return rows.map((row) => `D-${String(row.ref).padStart(4, "0")}`);
 }
 
-module.exports = { COLLECTED, DEVELOPER_COLLECTED, addBalance, recordCollection, confirmCollection, listBalances, listPersonalBalances, recordPayout, postponeCollection, command, monthlySummary, byBroker, dueFollowUps, upcomingPayouts, duePayouts, pendingHandovers, brokerRate, canRecordMoney, setMoneyPermission, moneyDeal, financeDefaults };
+module.exports = { COLLECTED, DEVELOPER_COLLECTED, PAYERS, lockDeal, writeBalance, addBalance, recordCollection, confirmCollection, listBalances, listPersonalBalances, recordPayout, postponeCollection, command, monthlySummary, byBroker, dueFollowUps, upcomingPayouts, duePayouts, pendingHandovers, brokerRate, canRecordMoney, setMoneyPermission, moneyDeal, financeDefaults };
