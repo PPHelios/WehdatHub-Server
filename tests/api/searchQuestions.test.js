@@ -141,6 +141,18 @@ test("report answers say the result in words and open the same days", async () =
   expect((await say("قارن أداء الشركة الشهر ده بالشهر اللي فات")).headline).toMatch(/مقابل/);
 });
 
+test("a month compares with the whole month before, and a period up to now is written in days", async () => {
+  const say = async (q, extra = {}) => (await api().post("/api/v1/assistant/query").set(hdr.o).send({ q, mode: "auto", lang: "en", ...extra })).body;
+  const { cairoDay } = require("../../domain/leadStages");
+  const [y, m] = cairoDay(new Date()).split("-").map(Number);
+  const ymd = (month, day) => new Date(Date.UTC(y, month, day)).toISOString().slice(0, 10);
+  const month = await say("month summary");
+  expect(month.cards[0].comparisonLabel).toBe(`Compared with ${ymd(m - 2, 1)} – ${ymd(m - 1, 0)}`);
+  const homeContext = { scope: "agency", from: "1999-12-31T22:00:00.000Z", to: new Date(Date.now() - 1000).toISOString() };
+  const home = await say("الشركه اخدت كام", { homeContext });
+  expect(home.windowLabel).not.toMatch(/\d\d:\d\d/);
+});
+
 test("Arabic answers name sources in Arabic", async () => {
   const body = (await api().post("/api/v1/assistant/query").set(hdr.o).send({ q: "ليدز فيسبوك الشهر ده", mode: "auto", lang: "ar" })).body;
   expect(body.headline).toContain("من فيسبوك");

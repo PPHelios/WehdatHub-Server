@@ -6,7 +6,7 @@ const Router = require("../domain/assistantRouter");
 const HelperQuestions = require("../domain/helperQuestions");
 const HelperAnswers = require("./helperAnswers");
 const Viewings = require("./viewings");
-const { cairoDay, stageLabel, toCairoLocal } = require("../domain/leadStages");
+const { cairoDay, cairoMidnight, stageLabel, toCairoLocal } = require("../domain/leadStages");
 const Stages = require("../domain/leadStages");
 const Authz = require("../lib/authz");
 const Segments = require("../domain/segments");
@@ -255,8 +255,14 @@ function didYouMean({ people, raw, queryText, en, sameAction }) {
   } : null;
 }
 
-/** The equal-length window right before `range`, for metric deltas. */
+/** The window right before `range`, for metric deltas: whole calendar months before whole months, else equal length. */
 function prevRange(range) {
+  const [first, next] = [range.since, range.until].map((date) => toCairoLocal(date).match(/^(\d{4})-(\d{2})-01T00:00$/));
+  if (first && next) {
+    const months = (next[1] - first[1]) * 12 + (next[2] - first[2]);
+    const since = cairoMidnight(new Date(Date.UTC(first[1], first[2] - 1 - months)).toISOString().slice(0, 10));
+    return { since, until: range.since };
+  }
   const span = range.until.getTime() - range.since.getTime();
   return { since: new Date(range.since.getTime() - span), until: new Date(range.since.getTime()) };
 }
@@ -267,7 +273,8 @@ const sourceName = (source, en) => (!en && require("../domain/leadStages").SOURC
 function answerDates(period) {
   const from = toCairoLocal(period.since);
   const to = toCairoLocal(period.until);
-  return from.endsWith("T00:00") && to.endsWith("T00:00")
+  // A window that starts or ends on a day boundary is read in days; only a few-hours window needs the clock.
+  return from.endsWith("T00:00") || to.endsWith("T00:00")
     // One day is written once, not as a range from itself to itself.
     ? [...new Set([cairoDay(period.since), cairoDay(new Date(period.until.getTime() - 1))])].join(" – ")
     : `${from.replace("T", " ")} – ${to.replace("T", " ")}`;
