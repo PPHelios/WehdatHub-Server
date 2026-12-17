@@ -167,15 +167,15 @@ describe("the pages", () => {
 
     const { agent } = await signIn(h, "admin");
     const all = (await agent.get("/app/commissions")).text;
-    expect(all).toMatch(/data-deal-totals[\s\S]*?Deals: <strong>1<\/strong>/);
-    expect(all).toMatch(/Commission: <strong>20,000/);
+    expect(all).toMatch(/data-deal-totals[\s\S]*?Deals<\/span><strong class="ui-kpi-val">1<\/strong>/);
+    expect(all).toMatch(/Commission<\/span><strong class="ui-kpi-val">20,000/);
 
     const byBroker = (await agent.get(`/app/commissions?broker=${colleague.id}`)).text;
-    expect(byBroker).toMatch(/Share in view: <strong>20,000/); // the primary deal is excluded
+    expect(byBroker).toMatch(/Share in view<\/span><strong class="ui-kpi-val">20,000/); // the primary deal is excluded
 
     await h.query("UPDATE brokers SET team_lead_id = $2 WHERE id = $1", [colleague.id, broker.id]);
     const byTeam = (await agent.get(`/app/commissions?team=${broker.id}`)).text;
-    expect(byTeam).toMatch(/Share in view: <strong>20,000/);
+    expect(byTeam).toMatch(/Share in view<\/span><strong class="ui-kpi-val">20,000/);
 
     const oldMonth = (await agent.get("/app/commissions?period=month&at=2020-01-15")).text;
     expect(oldMonth).toMatch(/No deals in this period/);
@@ -186,7 +186,7 @@ describe("the pages", () => {
 
     const colleagueView = (await signIn(h, "colleague")).agent;
     const mine = (await colleagueView.get("/app/commissions")).text;
-    expect(mine).toMatch(/data-deal-totals[\s\S]*?<strong>20,000/);
+    expect(mine).toMatch(/data-deal-totals[\s\S]*?<strong class="ui-kpi-val">20,000/);
     expect(mine).not.toMatch(/data-deal-amount>200,000/);
   });
 
@@ -203,12 +203,12 @@ describe("the pages", () => {
 
     const lead = (await signIn(h, "broker")).agent;
     const team = (await lead.get("/app/commissions")).text;
-    expect(team).toMatch(/data-deal-totals[\s\S]*?<strong>200,000/); // 120,000 (the lead) + 80,000 (the colleague)
+    expect(team).toMatch(/data-deal-totals[\s\S]*?<strong class="ui-kpi-val">200,000/); // 120,000 (the lead) + 80,000 (the colleague)
     expect(team).toMatch(/data-deal-commission=/);
     expect(team).not.toMatch(/name="team"/); // no team picker for a team lead
 
     const oneBroker = (await lead.get(`/app/commissions?broker=${colleague.id}`)).text;
-    expect(oneBroker).toMatch(/data-deal-totals[\s\S]*?<strong>80,000/);
+    expect(oneBroker).toMatch(/data-deal-totals[\s\S]*?<strong class="ui-kpi-val">80,000/);
   });
 
   test("resale tab pages 20 at a time", async () => {
