@@ -15,7 +15,7 @@ const MAX_PER_GROUP = 5;
 async function samples(pool, actor, role) {
   const leadFilter = role === "b" && (Authz.isManager(actor) || Authz.isTeamLead(actor)) ? { brokerId: actor.id } : {};
   const scope = Leads.scopeWhere(actor, await LeadScope.open(pool, actor), leadFilter);
-  const [client, area, member] = await Promise.all([
+  const [client, area, member, teams] = await Promise.all([
     role === "d" ? null : pool.query(
       `SELECT l.name FROM leads l LEFT JOIN brokers a ON a.id = l.assigned_broker_id AND a.agency_id = l.agency_id
         WHERE ${Vis.leads("l")} AND ${scope.where.join(" AND ")} AND l.name IS NOT NULL AND l.stage NOT IN ('won', 'lost')
@@ -30,11 +30,13 @@ async function samples(pool, actor, role) {
     role === "o" || role === "t" ? pool.query(
       `SELECT br.name FROM brokers br LEFT JOIN leads l ON l.assigned_broker_id = br.id AND l.agency_id = br.agency_id AND ${Vis.leads("l")}
         WHERE br.agency_id = $1 AND br.is_active AND br.id <> $2 AND br.role <> 'data_entry' AND ($3::boolean IS FALSE OR br.team_lead_id = $2)
-        GROUP BY br.id, br.name ORDER BY count(l.id) DESC, br.name LIMIT 1`, [actor.agency_id, actor.id, role === "t"]) : null
+        GROUP BY br.id, br.name ORDER BY count(l.id) DESC, br.name LIMIT 1`, [actor.agency_id, actor.id, role === "t"]) : null,
+    pool.query("SELECT 1 FROM brokers WHERE agency_id = $1 AND is_active AND role = 'team_lead' LIMIT 1", [actor.agency_id])
   ]);
   const at = area.rows[0];
   return {
     units: Boolean(at),
+    teams: teams.rows.length > 0,
     clients: role !== "d" && client.rows.length > 0,
     client: client?.rows[0]?.name,
     name: member?.rows[0]?.name,
@@ -49,6 +51,7 @@ async function forActor(pool, actor, { lang = "ar", scope } = {}) {
   const groups = [];
   for (const group of GROUPS) {
     if (group.id === "money" && role !== "o") continue;
+    if (group.id === "team" && !have.teams) continue;
     const need = group.id === "units" ? (have.units ? null : "unit") : ["day", "showings", "leads", "do"].includes(group.id) && !have.clients ? "client" : null;
     const items = [];
     for (const item of group.items) {

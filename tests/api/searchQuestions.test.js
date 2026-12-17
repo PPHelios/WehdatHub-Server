@@ -82,6 +82,16 @@ test("shortcuts name real people and places, and every one of them is answered",
   expect(failed).toEqual([]);
 });
 
+test("an agency without teams gets no team group", async () => {
+  const rows = await h.query("UPDATE brokers SET is_active = false WHERE role = 'team_lead' AND is_active RETURNING id");
+  try {
+    const { body } = await api().get("/api/v1/assistant/shortcuts").set(hdr.o);
+    expect(body.groups.map((g) => g.id)).not.toContain("team");
+  } finally {
+    await h.query("UPDATE brokers SET is_active = true WHERE id = ANY($1::uuid[])", [rows.map((r) => r.id)]);
+  }
+});
+
 test("an area with «new» in its name still means ready resale units, not developer projects", () => {
   const { classifyAssistantQuery } = require("../../domain/assistantRouter");
   for (const area of ["القاهرة الجديدة", "العاصمة الإدارية الجديدة", "مصر الجديدة"]) {
