@@ -28,3 +28,128 @@ test("signed-out /app/ does not crash (login page or redirect, never 500)", asyn
   const r = await request(h.app.app).get("/app/");
   expect(r.status).toBeLessThan(500);
 });
+
+test("Home refresh separates calls and showings, keeps personal scope and clears completed work", async () => {
+  const Leads = require("../../services/leads");
+  for (const [who, name, phones] of [["broker", "Home showing", "01034121011"], ["broker", "Home call", "01034121012"], ["colleague", "Other showing", "01034121013"]]) {
+    const [person] = await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS[who].id]);
+    await Leads.captureLead(h.pool, person, { name, phones });
+  }
+  await h.query("UPDATE leads SET follow_up_kind = CASE WHEN name = 'Home call' THEN 'call' ELSE 'viewing' END, follow_up_status = 'open', next_follow_up_at = now() - interval '2 hours'");
+  const { agent } = await signIn(h, "broker");
+  const refresh = () => agent.get("/app/?priorities=1&scope=agency").set("HX-Request", "true").expect(200);
+  const panel = await refresh();
+  expect(panel.text).not.toContain("<html");
+  expect(panel.text).toContain("tab=overdue_calls&amp;mine=1");
+  expect(panel.text).toContain("homeQueue=overdue&amp;scope=me");
+  const calendar = await agent.get("/app/calendar?homeQueue=overdue&scope=me").expect(200);
+  expect(calendar.text).toContain("Home showing");
+  expect(calendar.text).not.toMatch(/Other showing|Home call/);
+  await h.query("UPDATE leads SET next_follow_up_at = now() + interval '3 days'");
+  const rescheduled = await refresh();
+  expect(rescheduled.text).not.toMatch(/data-priority="overdue_/);
+  expect(rescheduled.text).toMatch(/data-priority="uncontacted".*?<b>2<\/b>/);
+  await h.query("UPDATE leads SET last_contact_at = now()");
+  expect((await refresh()).text).not.toContain("data-priority=");
+});
+
+test("a thousand overdue showings use bounded pages and independent priority counts", async () => {
+  const { agent } = await signIn(h, "admin");
+  await h.query(`INSERT INTO leads (agency_id, ref, name, phone_e164, phones, lawful_basis, stage, source, assigned_broker_id, follow_up_kind, follow_up_status, next_follow_up_at, created_at)
+    SELECT $1, 2000 + n, 'Sample ' || n, '+2010' || lpad(n::text, 8, '0'), ARRAY['+2010' || lpad(n::text, 8, '0')], 'client_request', 'new', 'manual', $2, 'viewing', 'open', now() - interval '1 hour', now() - interval '2 hours'
+    FROM generate_series(1, 1001) n`, [h.AGENCY_A, h.BROKERS.broker.id]);
+  const dashboard = await agent.get("/app/?priorities=1&scope=agency").set("HX-Request", "true").expect(200);
+  expect(dashboard.text).toMatch(/data-priority="overdue_viewings".*?<b>1001<\/b>/);
+  expect(dashboard.text).toMatch(/data-priority="waiting".*?<b>1001<\/b>/);
+  expect(dashboard.text).not.toContain('data-priority="overdue_calls"');
+  const path = "/app/calendar?homeQueue=overdue&scope=agency";
+  const first = await agent.get(path).expect(200);
+  expect(first.text.match(/class="calendar-time"/g)).toHaveLength(20);
+  expect(first.text).toContain("scope=agency&amp;page=1");
+  const last = await agent.get(path + "&page=50").expect(200);
+  expect(last.text.match(/class="calendar-time"/g)).toHaveLength(1);
+  expect(last.text).toContain("Sample 1001");
+  expect(last.text).not.toContain("scope=agency&amp;page=51");
+});
+
+test("Today pages through personal tasks without routing the next page to overdue calls", async () => {
+  const { agent } = await signIn(h, "broker");
+  await h.query(`INSERT INTO leads (agency_id, ref, name, phone_e164, phones, lawful_basis, stage, source, assigned_broker_id, follow_up_kind, follow_up_status, next_follow_up_at)
+    SELECT $1, 5000 + n, 'Task ' || n, '+2011' || lpad(n::text, 8, '0'), ARRAY['+2011' || lpad(n::text, 8, '0')], 'client_request', 'new', 'manual', $2, 'call', 'open', now() - interval '4 days'
+    FROM generate_series(1, 12) n`, [h.AGENCY_A, h.BROKERS.broker.id]);
+  const first = await agent.get("/app/").expect(200);
+  const next = first.text.match(/href="([^"]+tasks=1#my-tasks)"/);
+  expect(next).toBeTruthy();
+  const second = await agent.get(next[1].replaceAll("&amp;", "&").split("#")[0]).expect(200);
+  const refs = page => [...page.text.matchAll(/data-task="([^"]+)"/g)].map(m => m[1]);
+  expect(refs(first)).toHaveLength(8);
+  expect(refs(second).length).toBeGreaterThanOrEqual(4);
+  expect(refs(second).some(ref => refs(first).includes(ref))).toBe(false);
+});
+
+test("Home scopes and period links match mobile and preserve personal agenda filters", async () => {
+  await h.seedBroker("owner");
+  const { agent } = await signIn(h, "owner");
+  const home = await agent.get("/app/?scope=me&window=month&agenda=calls").expect(200);
+  expect(home.text).toContain('href="/app/?scope=agency&amp;window=month&amp;agenda=calls"');
+  expect(home.text).toContain('href="/app/?scope=me&amp;window=month&amp;agenda=calls" aria-current="page"');
+  expect(home.text).toContain('window=month&amp;agenda=viewings&amp;tasks=0#my-tasks');
+  const links = [...home.text.matchAll(/href="([^"]+)" data-performance="(\w+)"/g)];
+  expect(links.map(m => m[2])).toEqual(["leads", "primary", "resale", "leases"]);
+  for (const [, link, key] of links) {
+    const path = link.replaceAll("&amp;", "&");
+    expect(path).toContain(key === "leads" ? "mine=1" : "scope=me");
+    await agent.get(path).expect(200);
+  }
+  const broker = await signIn(h, "broker");
+  const personal = await broker.agent.get("/app/?scope=agency&window=bad").expect(200);
+  expect(personal.text).toContain("scope=me&amp;window=week");
+  expect(personal.text).not.toContain("scope=agency");
+  await broker.agent.get(links[1][1].replaceAll("&amp;", "&").replace("scope=me", "scope=agency")).expect(403);
+  const manager = await signIn(h, "admin");
+  const agency = await manager.agent.get("/app/?scope=me").expect(200);
+  expect(agency.text).toContain("scope=agency&amp;window=week");
+  expect(agency.text).not.toContain("scope=me&amp;window=");
+});
+
+test("web agenda highlights the next lead before paging and keeps calls separate", async () => {
+  const Today = require("../../services/today");
+  const now = new Date("2026-10-10T08:00:00Z");
+  const actor = (await h.query("SELECT * FROM brokers WHERE id=$1", [h.BROKERS.broker.id]))[0];
+  for (const [kind, name, phones, delay] of [["viewing", "Agenda showing", "01034121021", 60000], ["call", "Agenda call", "01034121022", 120000]]) {
+    const { lead } = await require("../../services/leads").captureLead(h.pool, actor, { name, phones });
+    await h.query("UPDATE leads SET follow_up_kind=$1, follow_up_status='open', next_follow_up_at=$2 WHERE id=$3", [kind, new Date(+now + delay), lead.id]);
+  }
+  const day = await Today.build(h.pool, actor, now, { agenda: "all", taskLimit: 1 });
+  expect(day.tasks[0]).toMatchObject({ name: "Agenda showing", kind: "viewing", nextViewing: true });
+  await h.query(`INSERT INTO viewings (agency_id, lead_id, broker_id, starts_at, place, lang, token_hash)
+    SELECT agency_id, id, assigned_broker_id, $1, 'Demo', 'en', 'test-home-booking' FROM leads WHERE name='Agenda call'`, [new Date(+now + 30000)]);
+  const booked = await Today.build(h.pool, actor, now, { agenda: "viewings" });
+  expect(booked.tasks[0]).toMatchObject({ name: "Agenda call", nextViewing: true, phone: "201034121022" });
+  expect(booked.tasks.filter(t => t.nextViewing)).toHaveLength(1);
+  const calls = await Today.build(h.pool, actor, now, { agenda: "calls" });
+  expect(calls.tasks.some(t => t.name === "Agenda call")).toBe(true);
+  expect(calls.tasks.some(t => t.name === "Agenda showing")).toBe(false);
+});
+
+test("team sales open a restricted list and exclude the team lead's own activity", async () => {
+  const member = (await h.query("SELECT * FROM brokers WHERE id=$1", [h.BROKERS.colleague.id]))[0];
+  await h.query("UPDATE brokers SET role='team_lead' WHERE id=$1", [h.BROKERS.admin.id]);
+  await h.query("UPDATE brokers SET team_lead_id=$1 WHERE id=$2", [h.BROKERS.admin.id, member.id]);
+  await h.insertListing({ code: "MINT-SALE", market: "resale" });
+  const { lead } = await require("../../services/leads").captureLead(h.pool, member, { phones: "01034121023", name: "Restricted buyer" });
+  const { deal } = await require("../../services/deals").createDeal(h.pool, member, { leadKey: lead.ref, unitCode: "MINT-SALE", price: 3000000, mode: "pct", pct: 2 });
+  await h.query("UPDATE deals SET status='paid', signed_at=now(), collected_at=now() WHERE id=$1", [deal.id]);
+  const { agent } = await signIn(h, "admin");
+  const team = await agent.get("/app/?scope=team").expect(200);
+  const link = team.text.match(/href="([^"]+)" data-performance="resale"/)[1].replaceAll("&amp;", "&");
+  expect(team.text).toContain("team=members");
+  expect(team.text).toContain("scope=me&amp;window=week");
+  const records = await agent.get(link).expect(200);
+  expect(records.text).toContain("data-team-closing");
+  expect(records.text).toContain("MINT-SALE");
+  expect(records.text).not.toMatch(/Restricted buyer|3,000,000|60,000/);
+  const mine = await agent.get(link.replace("scope=team", "scope=me")).expect(200);
+  expect(mine.text).not.toContain("MINT-SALE");
+  await agent.get(link.replace("scope=team", "scope=agency")).expect(403);
+});

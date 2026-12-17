@@ -4,6 +4,7 @@
 
 const Insights = require("../../services/priceInsights");
 const { html } = require("../html");
+const { icon } = require("../icons");
 const Ui = require("../views/ui");
 
 const { L } = require("../../lib/copy");
@@ -12,9 +13,9 @@ const num = (n) => Number(n).toLocaleString("en-US");
 
 function table(rows, lang, kind) {
   const list = rows.filter((r) => r.listing_type === kind);
-  const title = kind === "sale" ? L(lang, "🏷️ بيع (ج.م للمتر)", "🏷️ Sale (EGP per m²)") : L(lang, "🔑 إيجار (ج.م للمتر في الشهر)", "🔑 Rent (EGP per m² a month)");
+  const title = kind === "sale" ? L(lang, "بيع (ج.م للمتر)", "Sale (EGP per m²)") : L(lang, "إيجار (ج.م للمتر في الشهر)", "Rent (EGP per m² a month)");
   const T = (ar, en) => L(lang, ar, en);
-  return html`<section class="ui-card ui-usage" data-kind="${kind}"><div class="ui-card-head"><h2>${title}</h2></div>
+  return html`<section class="ui-card ui-usage" data-kind="${kind}"><div class="ui-card-head"><h2>${icon(kind === "sale" ? "tag" : "key", 18)} ${title}</h2></div>
   ${list.length
     ? html`${Ui.hbars(list.slice(0, 8).map((r) => ({ label: r.place, value: Number(r.median), text: num(r.median) })), { title, name: `median-${kind}`, heads: [T("المكان", "Place"), T("الوسيط", "Median")], lang })}
     ${Ui.table({
@@ -32,11 +33,12 @@ function register(web, { pool, page }) {
     return page(req, res, {
       title: L(lang, "أسعار المتر", "Prices per m²"),
       nav: "units",
-      body: html`<h1>📊 ${L(lang, "أسعار المتر", "Prices per m²")}</h1>
+      body: html`<div class="price-workspace"><header class="workspace-list-header row between"><h1>${icon("chart", 22)} ${L(lang, "أسعار المتر", "Prices per m²")}</h1>
+<a class="ui-btn quiet" href="/app/units">${icon("units", 16)} ${L(lang, "الوحدات", "Units")}</a></header>
 <div class="ui-kpis ui-kpis-wrap">${Ui.kpi({ label: L(lang, "أماكن للبيع", "Places for sale"), value: rows.filter((r) => r.listing_type === "sale").length })}${Ui.kpi({ label: L(lang, "أماكن للإيجار", "Places for rent"), value: rows.filter((r) => r.listing_type === "rent").length })}</div>
 <p class="ui-muted">${L(lang, `من الوحدات المتاحة عندك بس، لكل كمبوند أو منطقة فيها ${Insights.MIN_UNITS} وحدات أو أكتر. الوسيط = نص الوحدات أغلى ونصها أرخص، فوحدة سعرها غريب مبتبوظش الرقم.`, `From your own available units only, for each compound or area with ${Insights.MIN_UNITS} or more units. Median = half the units cost more and half less, so one odd price doesn't skew it.`)}</p>
 ${table(rows, lang, "sale")}
-${table(rows, lang, "rent")}`
+${table(rows, lang, "rent")}</div>`
     });
   });
 }

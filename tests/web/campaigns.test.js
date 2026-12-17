@@ -36,6 +36,7 @@ test("a manager adds a campaign, sees it with numbers and charts, edits and dele
 
   const page = await agent.get("/app/campaigns");
   expect(page.status).toBe(200);
+  expect(page.text).toContain('class="report-workspace"');
   expect(page.text).toMatch(new RegExp(`data-campaign="${id}"`));
   expect(page.text).toContain("data-kpis");
   expect(page.text).toMatch(/data-chart="platform-spend"/);

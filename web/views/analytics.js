@@ -6,6 +6,7 @@
 const { html } = require("../html");
 const { L } = require("../../lib/copy");
 const { TYPE_LABELS } = require("../../domain/describe");
+const UI = require("./ui");
 
 const num = (n, d = 0) => (n === null || n === undefined ? null : Number(n).toLocaleString("en-US", { maximumFractionDigits: d }));
 const when = (iso, lang = "en") => (iso ? `${new Date(iso).toLocaleString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", hour12: false })} (Cairo)` : "—");
@@ -111,10 +112,44 @@ ${reports(data.reports, lang)}`;
 
 /** The agency's page (/app/market): own funnel beside the market median, then the market reports for its places. */
 function agencyPage(data, lang) {
-  return html`<h1>📈 ${L(lang, "السوق", "Market")}</h1>
-<p class="muted">${L(lang, "أرقام مجمّعة ومجهولة من السوق، ومسار ليدز شركتك جنب الوسيط. بتتحدث كل ليلة.", "Anonymous aggregate market numbers, and your own lead funnel next to the median. Updated every night.")}</p>
+  const r = data.reports;
+  const n = (v) => Number(v || 0).toLocaleString("en-US");
+  const demandChart = UI.hbars(r.demand.filter((x) => !x.suppressed && x.searches !== null).map((x) => ({
+    label: `${placeName(x, lang)} · ${typeName(x.property_type, lang)}`,
+    value: Number(x.searches) || 0,
+  })).sort((a, b) => b.value - a.value), {
+    title: L(lang, "أكثر مجموعات الطلب بحثاً", "Most searched demand groups"), name: "market-demand",
+    heads: [L(lang, "المكان والنوع", "Place and type"), L(lang, "عمليات البحث", "Searches")], lang,
+  });
+  const sold = r.closing.reduce((sum, x) => sum + (Number(x.sold) || 0), 0);
+  const months = new Set([...data.marketFunnel, ...data.agencyFunnel].map((x) => x.month)).size;
+  const nav = UI.tabBar(L(lang, "تقارير السوق", "Market reports"), [
+    ["#an-funnel", L(lang, "مسار الليدز", "Lead funnel")],
+    ...(data.placesN ? [
+      ["#an-demand", L(lang, "الطلب", "Demand")],
+      ["#an-prices", L(lang, "الأسعار", "Prices")],
+      ["#an-close", L(lang, "الإغلاق", "Closings")],
+      ["#an-season", L(lang, "المواسم", "Seasonality")],
+    ] : []),
+  ]);
+  const empty = !data.placesN && !months
+    ? html`<section class="ui-card" data-market-empty><h2>${L(lang, "ابدأ بإضافة وحدات", "Start by adding units")}</h2><p class="muted">${L(lang, "هتظهر تقارير السوق للمناطق اللي عندك فيها وحدات لما تضيف وحدات بمنطقة معروفة. بيانات مسار الليدز هتظهر بعد تسجيل نشاط الشركة.", "Market reports appear for places where you have units once you add units in a known area. Lead funnel data appears after your agency activity is recorded.")}</p></section>`
+    : "";
+  return html`<div class="report-workspace market-report" data-market-report>
+<header class="workspace-list-header"><h1>${L(lang, "السوق", "Market")}</h1><p class="muted">${L(lang, "أرقام مجمّعة ومجهولة من السوق، ومسار ليدز شركتك جنب الوسيط. بتتحدث كل ليلة.", "Anonymous aggregate market numbers, and your own lead funnel next to the median. Updated nightly.")}</p></header>
+<div class="ui-kpis" aria-label="${L(lang, "ملخص السوق", "Market summary")}">
+  ${UI.kpi({ label: L(lang, "مناطق بها وحدات", "Places with units"), value: n(data.placesN) })}
+  ${UI.kpi({ label: L(lang, "مجموعات طلب مرصودة", "Demand groups tracked"), value: n(r.demand.length) })}
+  ${UI.kpi({ label: L(lang, "مناطق لها أسعار", "Places with pricing"), value: n(r.prices.length) })}
+  ${UI.kpi({ label: L(lang, "صفقات سوق مسجلة", "Recorded market closings"), value: n(sold) })}
+</div>
+${nav}
+${months ? html`<p class="muted" data-funnel-period>${L(lang, "أشهر مسار الليدز المتاحة", "Lead funnel months available")}: ${n(months)}</p>` : ""}
+${empty}
 ${funnelSection(data.marketFunnel, data.agencyFunnel, lang)}
-${data.placesN ? reports(data.reports, lang) : html`<section class="card"><p class="muted">${L(lang, "هتظهر تقارير السوق للمناطق اللي عندك فيها وحدات لما تضيف وحدات بمنطقة معروفة.", "Market reports appear for the places where you have units, once you add units in a known place.")}</p></section>`}`;
+${demandChart ? html`<section class="ui-card" aria-label="${L(lang, "رسم الطلب", "Demand chart")}"><div class="ui-card-head"><h2>${L(lang, "الطلب حسب المكان", "Demand by place")}</h2><span class="ui-card-sub">${L(lang, "مجموعات البيانات الكافية فقط", "Groups with enough data only")}</span></div>${demandChart}</section>` : ""}
+${data.placesN ? reports(r, lang) : ""}
+</div>`;
 }
 
 module.exports = { ownerTab, agencyPage, reports, funnelSection };

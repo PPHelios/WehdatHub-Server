@@ -866,6 +866,50 @@
   document.addEventListener("click", function (e) {
     if (e.target.closest && e.target.closest("[data-toast-box]")) e.target.closest("[data-toast-box]").hidden = true;
   });
+  // Standalone Settings preferences use their existing POST handlers with a narrow autosave marker.
+  (function () {
+    document.querySelectorAll("form[data-settings-language]").forEach(function (language) {
+      var langSelect = language.elements.lang;
+      var savedLang = langSelect.value;
+      var submit = language.querySelector('button[type="submit"]');
+      if (submit) submit.hidden = true;
+      langSelect.addEventListener("change", function () {
+        var next = langSelect.value;
+        langSelect.disabled = true;
+        post(language.action, { lang: next, autosave: "1" })
+          .then(function (r) {
+            if (!r || r.status !== 204 || r.redirected) throw new Error("save failed");
+            savedLang = next;
+            if (new URL(language.action).pathname === "/app/settings/site-language") {
+              location.assign("/app/settings?lang=" + next + "&saved=1#me");
+            } else {
+              toast(tr("Saved", "اتحفظ"), false);
+            }
+          })
+          .catch(function () { langSelect.value = savedLang; toast(tr("Not saved. Try again.", "ما اتحفظش. جرّب تاني."), true); })
+          .finally(function () { langSelect.disabled = false; });
+      });
+    });
+    // One-switch cards save on change: the 60-days line and the owner's portal enquiry alerts.
+    document.querySelectorAll("#quiet-line [data-settings-quick-line], #portal-alerts input[role=switch]").forEach(function (box) {
+      var saved = box.checked;
+      var form = box.form;
+      var submit = form.querySelector('button[type="submit"]');
+      if (submit) submit.hidden = true;
+      box.addEventListener("change", function () {
+        var next = box.checked;
+        box.disabled = true;
+        post(form.getAttribute("action"), { on: next ? "1" : "0", autosave: "1" })
+          .then(function (r) {
+            if (!r || r.status !== 204 || r.redirected) throw new Error("save failed");
+            saved = next;
+            toast(tr("Saved", "اتحفظ"), false);
+          })
+          .catch(function () { box.checked = saved; toast(tr("Not saved. Try again.", "ما اتحفظش. جرّب تاني."), true); })
+          .finally(function () { box.disabled = false; });
+      });
+    });
+  })();
   // A short success line after a save (no links or fields in it) shows as the toast instead of at the page top.
   document.addEventListener("DOMContentLoaded", function () {
     var main = document.getElementById("main");
@@ -897,6 +941,16 @@
     }
   }
   window.whShowError = showError;
+  // The duplicate check names a phone box the server could not read: mark that box so its note shows (ui.css), clear the rest.
+  document.addEventListener("htmx:afterSwap", function (e) {
+    var t = e.detail && e.detail.target;
+    if (!t || t.id !== "dup") return;
+    var form = t.closest("form") || document;
+    Array.prototype.forEach.call(form.querySelectorAll("input[name^='phone']"), function (box) {
+      if (t.querySelector("[data-bad-phone='" + box.name + "']")) box.setAttribute("aria-invalid", "true");
+      else box.removeAttribute("aria-invalid");
+    });
+  });
   document.addEventListener("DOMContentLoaded", function () { showError(null); });
   document.addEventListener("htmx:afterSwap", function (e) { if (e.detail && e.detail.target) showError(e.detail.target); });
   // htmx buttons (Fill from description, Review, duplicate check): say so when the server can't be reached.
@@ -987,7 +1041,7 @@
     });
   })();
   // The notifications page with nothing unread: close the phone's tray notifications and clear the icon counter.
-  if (location.pathname === "/app/notifications" && !document.querySelector(".inbox .unread")) {
+  if (document.getElementById("inbox-panel") && !document.querySelector("#inbox-bell [data-unread]")) {
     if (navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {});
     if ("serviceWorker" in navigator) navigator.serviceWorker.ready.then(function (reg) { return reg.getNotifications(); }).then(function (list) { list.forEach(function (n) { n.close(); }); }).catch(function () {});
   }
@@ -1556,7 +1610,7 @@
     var sw = e.target;
     if (!sw.matches || !sw.matches(".notify-row input[role=switch]")) return;
     var row = sw.closest(".notify-row");
-    var ctl = row.querySelectorAll("input[type=checkbox][name^=ch_], select[name^=fq_]");
+    var ctl = row.querySelectorAll("input[type=checkbox][name^=ch_], select[name^=ch_], select[name^=fq_]");
     for (var i = 0; i < ctl.length; i++) {
       var c = ctl[i];
       if (c.hasAttribute("data-fixed")) continue;
@@ -1569,6 +1623,47 @@
       }
     }
   });
+  // Alert preferences save one JSON field at a time, leaving reminders and quiet hours on their explicit Save.
+  (function () {
+    var controls = document.querySelectorAll(".notify-row [data-settings-preference], .notify-row [data-settings-autosave] input[role=switch]");
+    for (var i = 0; i < controls.length; i++) {
+      controls[i].dataset.settingsSaved = controls[i].matches("input[type=checkbox]") ? (controls[i].checked ? "1" : "0") : controls[i].value;
+    }
+    document.addEventListener("change", function (e) {
+      var el = e.target;
+      if (!el || el.dataset.settingsReverting) return;
+      var row = el.closest && el.closest(".notify-row");
+      if (!row) return;
+      var isSwitch = el.matches("input[role=switch]") && el.closest("[data-settings-autosave]");
+      if (!isSwitch && !el.hasAttribute("data-settings-preference")) return;
+      var name = el.name;
+      var value = isSwitch ? (el.checked ? "1" : "0") : el.value;
+      var previous = el.dataset.settingsSaved;
+      var wasDisabled = el.disabled;
+      el.disabled = true;
+      el.setAttribute("aria-busy", "true");
+      post("/app/settings/preference", { name: name, value: value })
+        .then(function (r) {
+          if (!r || r.status !== 204 || r.redirected) throw new Error("save failed");
+          el.dataset.settingsSaved = value;
+          window.whToast(tr("Saved", "اتحفظ"), false);
+        })
+        .catch(function () {
+          if (el.matches("input[type=checkbox]")) el.checked = previous === "1";
+          else el.value = previous;
+          if (isSwitch) {
+            el.dataset.settingsReverting = "1";
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+            delete el.dataset.settingsReverting;
+          }
+          window.whToast(tr("Not saved. Try again.", "ما اتحفظش. جرّب تاني."), true);
+        })
+        .finally(function () {
+          el.disabled = wasDisabled;
+          el.removeAttribute("aria-busy");
+        });
+    });
+  })();
   // Folded settings ([data-fold]): each card's first heading opens and closes it. All start closed except the first,
   // the one a #hash points into, and any holding a notice or an error.
   function initFold(box) {
@@ -2229,11 +2324,42 @@
   document.addEventListener("change", function (e) {
     var sw = e.target;
     var form = sw && sw.matches && sw.matches("input[role=switch]") && sw.closest("form[data-instant]");
-    if (!form) return;
+    if (!form || sw.disabled) return;
+    var body = new URLSearchParams(new FormData(form));
+    sw.disabled = true;
     sw.setAttribute("data-saving", "");
-    fetch(form.getAttribute("action"), { method: "POST", body: new URLSearchParams(new FormData(form)), headers: { "X-Requested-With": "fetch", "Accept": "application/json" }, credentials: "same-origin" })
-      .then(function (r) { if (!r.ok) throw new Error("save"); })
-      .catch(function () { sw.checked = !sw.checked; alert(form.getAttribute("data-instant-fail") || "Not saved"); })
-      .then(function () { sw.removeAttribute("data-saving"); });
+    sw.setAttribute("aria-busy", "true");
+    fetch(form.getAttribute("action"), { method: "POST", body: body, headers: { "X-Requested-With": "fetch" }, credentials: "same-origin", redirect: "error" })
+      .then(function (r) {
+        if (r.status !== 204) throw new Error("save");
+        window.whToast(document.documentElement.lang === "en" ? "Saved." : "اتحفظت.");
+      })
+      .catch(function () { sw.checked = !sw.checked; window.whToast(form.getAttribute("data-instant-fail"), true); })
+      .finally(function () {
+        sw.disabled = false;
+        sw.removeAttribute("data-saving");
+        sw.removeAttribute("aria-busy");
+      });
+  });
+})();
+
+// Refresh the small Home queue without replacing search input or interrupting a keyboard action.
+(function () {
+  if (!document.querySelector("[data-home-priorities]")) return;
+  function refresh() {
+    var panel = document.querySelector("[data-home-priorities]");
+    if (panel && !document.hidden && !panel.contains(document.activeElement)) {
+      panel.dispatchEvent(new Event("refreshPriorities"));
+    }
+  }
+  setInterval(refresh, 60000);
+  document.addEventListener("visibilitychange", refresh);
+  window.addEventListener("pageshow", function (event) { if (event.persisted) refresh(); });
+})();
+// Shared menus close when you tap outside them.
+(function () {
+  "use strict";
+  document.addEventListener("click", function (e) {
+    document.querySelectorAll("details.ui-menu[open]").forEach(function (m) { if (!m.contains(e.target)) m.open = false; });
   });
 })();

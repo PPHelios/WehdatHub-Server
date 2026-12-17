@@ -28,10 +28,15 @@ test("card shows the type badge in both languages", () => {
   expect(resultItem({ ...l, property_type: null }, "en").toString()).not.toContain("data-property-type");
 });
 
-test("details page shows the type pill", async () => {
-  await h.insertListing({ code: "D-1", property_type: "duplex" });
+test("details page shows the type pill and keeps price separate from project and measurements", async () => {
+  await h.insertListing({ code: "D-1", property_type: "duplex", details: { project: "Palm Gardens" }, bathrooms: 2 });
   const { agent } = await signIn(h, "manager");
-  expect((await agent.get("/app/units/D-1?lang=en")).text).toMatch(/data-property-type="duplex"[^>]*>Duplex</);
+  const page = (await agent.get("/app/units/D-1?lang=en")).text;
+  expect(page).toMatch(/data-property-type="duplex"[^>]*>Duplex</);
+  expect(page).toContain("No photos yet");
+  expect(page).toMatch(/class="unit-price">[^<]*EGP<\/strong>/);
+  expect(page).toContain("Palm Gardens");
+  expect(page.match(/2 baths/g)).toHaveLength(1);
   expect((await agent.get("/app/units/D-1?lang=ar")).text).toMatch(/data-property-type="duplex"[^>]*>دوبلكس</);
 });
 

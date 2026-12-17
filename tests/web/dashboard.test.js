@@ -44,6 +44,51 @@ async function seedActivity() {
 }
 
 describe("agency dashboard (7.2)", () => {
+  test("dashboard links keep the exact lead window and separate late calls, showings and first contact", async () => {
+    const b = await row("broker");
+    for (const [name, phones] of [["Late call", "01034121001"], ["Late showing", "01034121002"], ["Recent", "01034121003"]]) {
+      await Leads.captureLead(h.pool, b, { name, phones });
+    }
+    await Leads.captureLead(h.pool, await row("colleague"), { name: "Other agent", phones: "01034121004" });
+    await h.query("UPDATE leads SET created_at = now() - interval '2 hours', follow_up_kind = CASE WHEN name = 'Late call' THEN 'call' ELSE 'viewing' END, follow_up_status = 'open', next_follow_up_at = now() - interval '1 hour' WHERE name <> 'Recent'");
+    await h.query("UPDATE leads SET created_at = now() - interval '10 days' WHERE name = 'Late call'");
+    const { agent } = await signIn(h, "admin");
+    const dash = await agent.get("/app/dashboard?lang=en&days=7&broker=" + b.id).expect(200);
+    for (const [key, names] of [["leads", ["Recent", "Late showing"]], ["waiting", ["Late call", "Late showing"]], ["overdue", ["Late call"]], ["overdue-viewings", ["Late showing"]]]) {
+      const link = key === "leads" ? dash.text.match(/class="ui-metric-link" href="([^"]+)"/) : dash.text.match(new RegExp('data-kpi="' + key + '"><a[^>]*href="([^"]+)"'));
+      expect(link).toBeTruthy();
+      const path = link[1].replaceAll("&amp;", "&");
+      expect(path).toContain("broker=" + b.id);
+      const page = await agent.get(path).expect(200);
+      expect(page.text.match(/data-lead="/g)).toHaveLength(names.length);
+      for (const name of names) expect(page.text).toContain(name);
+      if (key === "leads") expect(page.text).toContain("data-created-range");
+    }
+    await agent.get("/app/leads?from=2026-12-10&to=2026-12-01").expect(422);
+  });
+  test("pipeline guides first use and distinguishes an empty broker filter", async () => {
+    const { agent } = await signIn(h, "admin");
+    const empty = await agent.get("/app/dashboard?lang=en").expect(200);
+    expect(empty.text).toMatch(/data-empty[\s\S]*?href="\/app\/leads\/new">Add a lead/);
+    const scoped = await agent.get("/app/dashboard?days=7&lang=en&broker=" + h.BROKERS.broker.id).expect(200);
+    expect(scoped.text).toContain('href="/app/dashboard?days=7">Show all');
+  });
+
+  test("first-contact queue excludes new, already contacted and unrelated leads", async () => {
+    await seedActivity();
+    const { agent } = await signIn(h, "admin");
+    const path = "/app/leads?queue=delayed-first-contact&lang=en";
+    const initial = await agent.get(path).expect(200);
+    expect(initial.text).not.toContain("data-lead=");
+    expect(initial.text).toContain("Clear filters");
+    expect((await agent.get(path + "&page=1").expect(200)).text).toContain("First page");
+    await h.query("UPDATE leads SET created_at = now() - interval '25 hours'");
+    const page = await agent.get(path).expect(200);
+    expect(page.text.match(/data-lead="/g)).toHaveLength(1);
+    expect(page.text).toContain("Omar Secret");
+    expect(page.text).toContain('name="queue" value="delayed-first-contact"');
+  });
+
   test("managers see the pipeline, totals and leaderboard of their own agency, without client names or phones", async () => {
     await seedActivity();
     const d = await Dash.agencyDashboard(h.pool, await row("admin"), { days: 30 });
@@ -61,6 +106,18 @@ describe("agency dashboard (7.2)", () => {
     expect(page.text).toMatch(/data-kpi="deals"[\s\S]*?<strong>1<\/strong>/);
     expect(page.text).not.toMatch(/Secret|01012345678|\+2010/);
     expect(page.text).not.toContain("Rival");
+  });
+
+  test("top cards compare with the period just before: previous counts and the change on the card", async () => {
+    await seedActivity();
+    const admin = await row("admin");
+    await h.pool.query("UPDATE leads SET created_at = now() - interval '40 days' WHERE id = (SELECT id FROM leads WHERE agency_id = $1 ORDER BY created_at LIMIT 1)", [admin.agency_id]);
+    const d = await Dash.agencyDashboard(h.pool, admin, { days: 30 });
+    expect(d.previous).toMatchObject({ leads: 1, deals: 0, commission: 0 });
+    const a = await signIn(h, "admin");
+    const page = await a.agent.get("/app/dashboard?days=30&lang=en");
+    expect(page.text).toMatch(/data-kpi="leads"[\s\S]*?class="ui-delta[^"]*"[^>]*>[^<]*%<\/span>[\s\S]*?vs the previous 30 days/);
+    expect(page.text).not.toMatch(/data-kpi="deals"[^]*?ui-delta[^]*?data-kpi="commission"/);
   });
 
   test("the team filter narrows every number to one broker and ignores a broker of another agency", async () => {
@@ -108,6 +165,26 @@ describe("agency dashboard (7.2)", () => {
     expect(all.leads).toBe(3); // 2 assigned + 1 unassigned
     expect(all.unassigned).toBe(1);
     expect(all.board.reduce((s, b) => s + b.leads, 0)).toBe(2);
+    const { agent } = await signIn(h, "admin");
+    const dashboard = await agent.get("/app/dashboard?lang=en&broker=" + h.BROKERS.broker.id).expect(200);
+    const open = async prefix => {
+      const href = dashboard.text.match(new RegExp('href="(/app/' + prefix + '[^"]+)"'))[1].replaceAll("&amp;", "&");
+      expect(href).toContain("broker=" + h.BROKERS.broker.id);
+      return (await agent.get(href).expect(200)).text;
+    };
+    const review = await open("units[?]dashboard=review");
+    expect(review).toContain('data-total="2"');
+    expect(review).toContain("OLD-1");
+    expect(review).toContain("HID-1");
+    expect(review).not.toContain("DEV-OLD");
+    const active = await open("units[?]dashboard=active");
+    expect(active).toContain("DEV-OLD");
+    expect(active).not.toMatch(/HID-1|VIL-08/);
+    const deals = await open("deals[?]counted=1");
+    expect(deals).toContain("VIL-08");
+    expect(deals).toContain("data-counted-deals");
+    await agent.get("/app/units?dashboard=active&broker=" + h.BROKERS.rival.id).expect(403);
+    await agent.get("/app/deals?counted=1&team=" + h.BROKERS.rival.id).expect(403);
     expect(all.units.stale).toBe(2); // OLD-1 + HID-1; DEV-OLD excluded
 
     const one = await Dash.agencyDashboard(h.pool, admin, { days: 30, brokerId: h.BROKERS.broker.id });

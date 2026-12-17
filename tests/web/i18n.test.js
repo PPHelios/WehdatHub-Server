@@ -75,7 +75,9 @@ test("every POST form on every page carries exactly one CSRF field, so plain for
     }
   }
   expect(missing).toEqual([]);
-  // A form posted exactly as the browser would (its own fields only) is accepted.
+  // A form posted exactly as the browser would (its own fields only) is accepted. Mark all read shows only with something to read.
+  const admin = h.BROKERS.admin;
+  await h.query(`INSERT INTO notifications (agency_id, broker_id, kind, dedupe_key, title) VALUES ($1, $2, 'match', 'csrf-check', 'x')`, [admin.agency_id, admin.id]);
   const inbox = await a.agent.get("/app/notifications");
   const form = inbox.text.match(/<form method="post" action="\/app\/notifications\/read-all">[\s\S]*?<\/form>/)[0];
   const token = form.match(/name="_csrf" value="([^"]+)"/)[1];

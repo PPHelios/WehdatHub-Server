@@ -30,7 +30,9 @@ test("the viewing form has an optional unit code and a message language picker",
   const page = (await s.agent.get("/app/leads/L-0001")).text;
   expect(page).toContain("كود الوحدة (اختياري)");
   expect(page).toContain('name="msg_lang"');
-  expect(page).toContain("/app/leads/L-0001/viewing/pick");
+  expect(page).not.toContain("/app/leads/L-0001/viewing/pick");
+  expect(page.match(/type="datetime-local" name="at"/g)).toHaveLength(2);
+  expect(page).toContain('href="/app/calendar" target="_blank"');
 });
 
 test("a viewing without a unit code is scheduled; the message has no unit line and uses the chosen language", async () => {
@@ -56,4 +58,21 @@ test("the time picker lists hours for the next week and links back to the form w
   expect(page).toMatch(/href="\/app\/leads\/L-0001\?at=\d{4}-\d{2}-\d{2}T\d{2}:00#viewing"/);
   const picked = await s.agent.get("/app/leads/L-0001?at=2030-05-03T17:00");
   expect(picked.text).toContain('value="2030-05-03T17:00"');
+});
+
+test("both forms get the broker's other bookings, and a follow-up is always a call", async () => {
+  await lead();
+  const other = (await Leads.captureLead(h.pool, h.BROKERS.broker, { name: "Omar Booked", phone: "01007654321", lawfulBasis: "client_request" }, { quiet: true })).lead;
+  const s = await signIn(h, "broker");
+  const at = Stages.toCairoLocal(Stages.cairoDayAt(new Date(), 2, 15));
+  for (const ref of ["L-0001", `L-${String(other.ref).padStart(4, "0")}`]) {
+    await s.agent.post(`/app/leads/${ref}/viewing`).set("X-CSRF-Token", s.csrf).type("form").send({ at, msg_lang: "en" });
+  }
+  const page = (await s.agent.get("/app/leads/L-0001")).text;
+  const data = page.match(/data-slots="([^"]*)"/g);
+  expect(data).toHaveLength(2);
+  expect(data[0]).toContain("Omar Booked");
+  expect(data[0]).not.toContain("Mona Adel");
+  expect(page).toContain('type="hidden" name="kind" value="call"');
+  expect(page).not.toContain('<select name="kind">');
 });

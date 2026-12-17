@@ -9,14 +9,24 @@ const Dash = require("../../services/dashboards");
 const Onboarding = require("../../services/onboarding");
 const Today = require("../../services/today");
 const TodayCards = require("../todayCards");
-
 /** Onboarding: the welcome card after the first sign-in, until the broker closes it. */
-function welcomeCard(w, en) {
-  return html`<section class="card welcome stack" data-welcome>
+function welcomeCard(w, en, canAdd) {
+  const s = w.progress;
+  const steps = w.steps.filter(step => canAdd || step.href !== "/app/units/new");
+  const next = !s ? null
+    : !s.hasUnit && canAdd ? ["/app/units/new", en ? "Add your first unit" : "ضيف أول وحدة"]
+    : !s.hasAsked ? ["/app/search", en ? "Try a property search" : "جرّب البحث عن وحدة"]
+    : s.hasUnit && !s.hasSharedLink ? ["/app/units", en ? "Choose a unit to share" : "اختار وحدة للمشاركة"]
+    : !s.telegramConnected ? ["/app/onboarding/telegram", en ? "Connect Telegram" : "اربط تليجرام"]
+    : null;
+  return html`<section class="ui-card welcome" data-welcome>
+  <div class="ui-card-head">
   <h2>${w.title}</h2>
-  <p class="muted">${en ? "Four steps and you're set:" : "أربع خطوات وتبقى جاهز:"}</p>
-  <ol>${w.steps.map((s) => html`<li><a href="${s.href}">${s.text}</a></li>`)}</ol>
-  <form method="post" action="/app/onboarding/welcome"><button type="submit">${en ? "Got it" : "تمام، فهمت"}</button></form>
+  <form method="post" action="/app/onboarding/welcome"><button class="ui-btn quiet sm" type="submit">${en ? "Got it" : "تمام، فهمت"}</button></form></div>
+  ${next ? html`<a class="ui-btn" data-next-step href="${next[0]}">${next[1]}</a>` : ""}
+  <details class="ui-mt"${next ? "" : raw(" open")}><summary>${en ? "All setup instructions" : "كل خطوات البداية"}</summary>
+  <ol>${steps.map((s) => html`<li><a href="${s.href}">${s.text}</a></li>`)}</ol>
+  </details>
 </section>`;
 }
 
@@ -99,8 +109,21 @@ ${sections.length ? html`<section class="card list"><ul class="rows">${sections.
     if (require("../../lib/authz").isCrmOwner(broker)) return crmHome(req, res);
     const en = broker.preferred_lang === "en";
     const now = new Date();
-    const [welcome, day] = await Promise.all([Onboarding.welcomeFor(pool, broker), Today.build(pool, broker, now).catch(Swallow.logged(pool, "home.brief", null))]);
-    return page(req, res, { title: en ? "Today" : "اليوم", body: require("../html").html`${require("../views/coach").coachTip("hubTabs", broker, en ? "en" : "ar")}${raw(String(todayPage({ broker, agency, welcome, day, now, en, csrf: req.session.csrf })))}` });
+    const work = TodayCards.priorities(pool, broker, now, req.query.scope, en, req.query.search === "1");
+    if (req.query.priorities === "1" && req.get("HX-Request") === "true") {
+      return res.set("Cache-Control", "private, no-store").type("html").send(String(await work));
+    }
+    const agenda = ["calls", "viewings"].includes(req.query.agenda) ? req.query.agenda : "all";
+    const window = ["today", "week", "month"].includes(req.query.window) ? req.query.window : "week";
+    const scope = Today.homeScope(broker, req.query.scope);
+    const taskPage = Math.min(10000, Math.max(0, parseInt(req.query.tasks, 10) || 0));
+    const [canAdd, actions, welcome, day, figures] = await Promise.all([
+      require("../../services/unitRights").mayWrite(pool, broker), work, Onboarding.welcomeFor(pool, broker),
+      Today.build(pool, broker, now, { taskOffset: taskPage * 8, taskLimit: 8, agenda, scope }).catch(Swallow.logged(pool, "home.brief", null)),
+      Today.performance(pool, broker, now, scope, window).catch(Swallow.logged(pool, "home.performance", null))
+    ]);
+    if (welcome) welcome.progress = await require("../../api/auth").onboardingOf(pool, broker).catch(Swallow.logged(pool, "home.setup", null));
+    return page(req, res, { title: en ? "Today" : "اليوم", body: require("../html").html`${require("../views/coach").coachTip("hubTabs", broker, en ? "en" : "ar")}${raw(String(todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, agenda, canAdd, scope, window, figures })))}` });
   });
 
   // Leases being tracked: the broker's own, a team lead's team, or all for managers (services/leases.js list).
@@ -109,10 +132,10 @@ ${sections.length ? html`<section class="card list"><ul class="rows">${sections.
     const rows = await require("../../services/leases").list(pool, req.session.broker);
     return page(req, res, {
       title: en ? "Leases" : "العقود",
-      body: html`<h1>🔑 ${en ? "Leases" : "العقود"}</h1>
+      body: html`<h1>${icon("key", 22)} ${en ? "Leases" : "العقود"}</h1>
 ${rows.length
-  ? html`<div class="stack" data-leases>${rows.map((z) => html`<a class="card task" href="/app/units/${encodeURIComponent(z.code)}#lease" data-lease-row="${z.code}"><div class="row between"><span><b>${z.code}</b> <span class="muted">${z.tenant_name || "—"} · ${z.broker_name || "—"}</span></span><span class="chip ${z.done ? "ok" : z.daysLeft <= 60 ? "late" : "new"}">${z.done ? "✅" : en ? `${z.daysLeft} days` : `${z.daysLeft} يوم`}</span></div><div class="muted small" dir="ltr">${z.end.toISOString().slice(0, 10)}</div></a>`)}</div>`
-  : html`<p class="card muted empty">${en ? "No leases yet. Add one after closing a rent deal." : "مفيش عقود لسه. ضيف عقد بعد ما تقفل صفقة إيجار."}</p>`}`
+  ? html`<div class="stack" data-leases>${rows.map((z) => html`<a class="ui-card tracking-record tracking-lease" href="/app/units/${encodeURIComponent(z.code)}#lease" data-lease-row="${z.code}"><div class="row between"><span class="tracking-title">${icon("key", 17)} <bdi><b>${z.code}</b></bdi> <span class="muted">${z.tenant_name || "—"} · ${z.broker_name || "—"}</span></span><span class="chip ${z.done ? "ok" : z.daysLeft <= 60 ? "late" : "new"}">${z.done ? "✅" : en ? `${z.daysLeft} days` : `${z.daysLeft} يوم`}</span></div><div class="muted small" dir="ltr">${z.end.toISOString().slice(0, 10)}</div></a>`)}</div>`
+  : html`<p class="card muted empty">${en ? "No leases yet. Add one from a rental unit’s details." : "مفيش عقود لسه. تقدر تضيف عقد من تفاصيل وحدة للإيجار."} <a class="ui-btn quiet" href="/app/units">${en ? "Browse units" : "عرض الوحدات"}</a></p>`}`
     });
   });
 }
@@ -121,7 +144,7 @@ const fmtTime = (d, en) => new Date(d).toLocaleTimeString(en ? "en-GB" : "ar-EG"
 const fmtDay = (d, en) => new Date(d).toLocaleDateString(en ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long" });
 
 /** Today: the broker's day at a glance (counts, then the people who need them now with Call and WhatsApp). */
-function todayPage({ broker, agency, welcome, day, now, en, csrf }) {
+function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, agenda, canAdd, scope, window, figures }) {
   const d = day || { counts: { followUpsToday: 0, viewings: 0, newLeads: 0 }, tasks: [], moreTasks: 0, cards: {} };
   const chips = {
     late: [en ? "Late" : "متأخرة", "bad", (t) => (t.at ? fmtDay(t.at, en) : "")],
@@ -134,39 +157,57 @@ function todayPage({ broker, agency, welcome, day, now, en, csrf }) {
     const [chip, cls, note] = chips[t.kind];
     return { ...t, chip: t.kind === "matches" ? (en ? `${t.matches} new matches` : `${t.matches} وحدة مناسبة`) : chip, dot: cls, note: note(t) };
   });
-  const total = tasks.length + d.moreTasks;
-  const shown = tasks.slice(0, 8);
+  const shown = tasks;
+  const taskLink = (index, filter = agenda) => `/app/?scope=${scope}&window=${window}&agenda=${filter}&tasks=${index}#my-tasks`;
+  const filters = [["all", en ? "All" : "الكل"], ["calls", en ? "Calls" : "مكالمات"], ["viewings", en ? "Viewings" : "معاينات"]];
+  const taskIcons = { viewing: "calendar", call: "phone", late: "bell", hot: "star", matches: "units" };
   const greet = en ? `Hello ${broker.name}` : `أهلاً ${broker.name}`;
   const count = (n, label, href, ic, cls = "") => isBlankFigure(n) ? "" : html`<a class="ui-kpi count ${cls}" href="${href}"><span class="ui-kpi-val"><strong data-count-to="${Number(n)}" data-count-key="home-${ic}">${n}</strong><span class="count-ico" aria-hidden="true">${icon(ic, 18)}</span></span><span class="ui-kpi-label">${label}</span></a>`;
-  return html`<section class="today-head">
+  return html`<section class="today-head home-header">
+  <div class="row between"><div class="grow"><h1>${greet}</h1>
   <span class="today-meta">${fmtDay(now, en)} · ${agency.name}</span>
-  <h1>${greet}</h1>
+  </div><a href="/app/leads/new" class="ui-btn">${icon("plus", 16)} ${en ? "Add lead" : "ضيف ليد"}</a></div>
   ${searchBar({ lang: en ? "en" : "ar", label: en ? "Search" : "بحث", placeholder: en ? "Search: 3-bed flat in New Cairo under 5M" : "دوّر: شقة 3 غرف في التجمع تحت 5 مليون" })}
 </section>
-<div class="counts ui-kpis ui-home-kpis">
-  ${count(d.counts.followUpsToday, en ? "Follow-ups today" : "متابعات النهارده", "/app/leads?tab=due_today&mine=1&anyKind=1", "calendar")}
-  ${count(d.counts.viewings, en ? "Showings" : "معاينات", "/app/leads?tab=due_today&mine=1&fu=viewing", "pin")}
-  ${count(d.counts.newLeads, en ? "New leads" : "ليدز جديدة", "/app/leads?queue=uncontacted&mine=1", "leads", d.counts.newLeads ? "hot" : "")}
+${TodayCards.performance({ broker, scope, window, agenda, figures, en })}
+<div class="ui-kpis ui-home-kpis home-summary" aria-label="${en ? "My work" : "شغلي"}">
+  ${count(d.counts.followUpsToday, en ? "My follow-ups today" : "متابعاتي النهارده", "/app/leads?tab=due_today&mine=1&anyKind=1", "calendar")}
+  ${count(d.counts.viewings, en ? "My showings today" : "معايناتي النهارده", "/app/leads?tab=due_today&mine=1&fu=viewing", "pin")}
+  ${count(d.counts.newLeads, en ? "My uncontacted leads" : "ليدز لسه مكلمتهاش", "/app/leads?queue=uncontacted&mine=1", "leads", d.counts.newLeads ? "hot" : "")}
 </div>
-${welcome && !shown.length ? welcomeCard(welcome, en) : ""}
+${welcome && !shown.length ? welcomeCard(welcome, en, canAdd) : ""}
 <div class="today-workspace">
-<section class="stack" data-today>
-  <div class="row between"><h2>${en ? "Needs you now" : "مطلوب منك دلوقتي"}</h2><a class="section-link" href="/app/leads?tab=overdue">${en ? "All" : "الكل"}</a></div>
+<section class="stack" id="my-tasks" data-today>
+  <div class="row between"><h2>${en ? "My agenda today" : "مواعيدي النهارده"}</h2>
+    <nav class="ui-seg agenda-tabs" aria-label="${en ? "Filter agenda" : "فلتر المواعيد"}">${filters.map(([key,label]) => html`<a href="${taskLink(0,key)}"${agenda === key ? raw(' aria-current="page"') : ""}>${label}</a>`)}</nav>
+  </div>
   ${shown.length
     ? shown.map(
-        (t) => html`<article class="card task" data-task="${t.ref}">
-    <div class="row between"><a class="grow" href="/app/leads/${t.ref}"><b>${t.name || t.ref}</b><span class="muted">${t.note}</span></a><span class="ui-dot ${t.dot}">${t.chip}</span></div>
+        (t) => html`<article class="card task" data-task="${t.ref}"${t.nextViewing ? raw(" data-next-viewing") : ""}>
+    <a class="grow" href="/app/leads/${t.ref}">
+      <span class="agenda-icon ${t.dot}">${icon(taskIcons[t.kind], 17)}</span>
+      <span><b>${t.name || t.ref}</b><span class="muted"><span class="ui-dot ${t.dot}">${t.nextViewing ? (en ? "Next viewing" : "المعاينة الجاية") : t.chip}</span> · <bdi>${t.note}</bdi></span></span>
+    </a>
     <div class="row actions">
-      ${t.phone ? html`<a class="btn call" href="tel:+${t.phone}">${icon("phone", 16)} ${en ? "Call" : "اتصال"}</a><a class="btn secondary" href="https://wa.me/${t.phone}" target="_blank" rel="noopener">${icon("chat", 16)} ${en ? "WhatsApp" : "واتساب"}</a>` : ""}
-      <a class="btn secondary" href="/app/leads/${t.ref}" aria-label="${en ? "Open" : "افتح"}">${icon("back", 20)}</a>
+      ${t.phone ? html`<a class="ui-iconbtn" href="tel:+${t.phone}" aria-label="${en ? "Call" : "اتصال"}" title="${en ? "Call" : "اتصال"}">${icon("phone", 16)}</a><a class="ui-iconbtn" href="https://wa.me/${t.phone}" target="_blank" rel="noopener" aria-label="${en ? "WhatsApp" : "واتساب"}" title="${en ? "WhatsApp" : "واتساب"}">${icon("chat", 16)}</a>` : ""}
+      <a class="ui-iconbtn" href="/app/leads/${t.ref}" aria-label="${en ? "Open" : "افتح"}">${icon("back", 17)}</a>
     </div>
   </article>`
       )
     : !day
       ? html`<div class="card empty" role="alert" data-today-error><p>${en ? "Could not load your day. Try again." : "معرفناش نحمّل يومك. جرّب تاني."}</p><button type="button" class="secondary" data-retry>🔄 ${en ? "Try again" : "جرّب تاني"}</button></div>`
-      : html`<p class="card muted empty">${en ? "Nothing waiting. Add a unit or a lead with the + button." : "مفيش حاجة مستنياك. ضيف وحدة أو ليد من زرار +."}</p>`}
-  ${total > shown.length ? html`<a class="btn secondary" href="/app/leads?tab=overdue">${en ? `${total - shown.length} more` : `${total - shown.length} كمان`}</a>` : ""}
+      : taskPage ? html`<a class="btn secondary" href="${taskLink(0)}">${en ? "Return to current tasks" : "ارجع للمهام الحالية"}</a>`
+      : agenda !== "all" ? html`<div class="ui-guidance"><p>${en ? "Nothing scheduled in this view." : "مفيش مواعيد هنا."}</p><a href="${taskLink(0,"all")}">${en ? "Show all" : "عرض الكل"}</a></div>`
+      : html`<div class="ui-card ui-guidance" data-empty>${icon("check", 22)}<strong>${en ? "No tasks waiting" : "مفيش مهام مستنياك"}</strong>
+        <p>${en ? "Add a lead and schedule the next follow-up." : "ضيف ليد وحدد ميعاد المتابعة."}</p>
+        <div class="ui-row"><a class="ui-btn" href="/app/leads/new">${en ? "Add a lead" : "إضافة ليد"}</a>${canAdd ? html`<a class="ui-btn quiet" href="/app/units/new">${en ? "Add a unit" : "إضافة وحدة"}</a>` : ""}</div></div>`}
+  ${shown.length && (taskPage || d.moreTasks) ? html`<nav class="row between" data-task-pages>
+    ${taskPage ? html`<a href="${taskLink(taskPage - 1)}">${en ? "Previous" : "السابق"}</a>` : ""}
+    ${d.moreTasks ? html`<a href="${taskLink(taskPage + 1)}">${en ? `Next · ${d.moreTasks} remaining` : `التالي · فاضل ${d.moreTasks}`}</a>` : ""}
+  </nav>` : ""}
+  <div class="row between agenda-links"><a class="section-link" href="/app/leads?tab=overdue_calls&mine=1">${en ? "Overdue calls" : "المكالمات المتأخرة"}</a><a class="section-link" href="/app/calendar">${en ? "Open calendar" : "افتح المواعيد"}</a></div>
 </section>
+${actions}
 <div class="today-overview">
 ${TodayCards.render(d.cards || {}, en)}
 ${d.coldCallDue ? html`<a class="card task" href="/app/cold-calls/${d.coldCallDue.sheetId}?calling=1" data-today-cold-due><div class="row between"><b>📞 ${en ? "Calls due now" : "مكالمات مستحقة دلوقتي"}</b><span class="chip new">${d.coldCallDue.due}</span></div><span class="muted">${en ? "Start calling" : "ابدأ الاتصال"}</span></a>` : ""}
@@ -184,7 +225,7 @@ ${(d.leases || []).length
   : ""}
 </div>
 </div>
-${welcome && shown.length ? welcomeCard(welcome, en) : ""}
+${welcome && shown.length ? welcomeCard(welcome, en, canAdd) : ""}
 ${Dash.isManager(broker)
   ? html`<div class="row shortcuts"><a class="btn secondary" href="/app/dashboard">${icon("chart", 20)} ${en ? "Agency dashboard" : "لوحة الشركة"}</a>${Dash.isOwner(broker) ? html`<a class="btn secondary" href="/app/owner">${icon("tools", 20)} ${en ? "App tracking" : "متابعة التطبيق"}</a>` : ""}</div>`
   : ""}`;

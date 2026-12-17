@@ -1,6 +1,4 @@
-// tests/browser/match-photos.test.js — The Match photos page in a real browser: a WhatsApp export zip is read, matched and
-// its photos shrunk and sent, with no zip ever reaching the server. Fake data, fake AI, no outside network.
-// Needs Chromium and Playwright. Run: npm run test:browser
+// WhatsApp imports attach selected photos to a review plan. The archive stays in the browser.
 "use strict";
 
 jest.mock("../../lib/whatsapp", () => require("../harness/fake-whatsapp"));
@@ -72,13 +70,7 @@ afterAll(async () => {
   await closeHarness();
 });
 
-// The page has two readers (WhatsApp import = posts, tab 2; photos for existing units = codes, tab 3): keep the one under test.
-async function showBox(pg, mode) {
-  await pg.click(`label[for=import_tab-${mode === "posts" ? 2 : 3}]`);
-  await pg.evaluate((m) => document.querySelectorAll("[data-cp]").forEach((b) => { if (b.querySelector("[data-cp-mode]").value !== m) b.remove(); }), mode);
-}
-
-async function openPage(mode = "codes") {
+async function openPage() {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 }, serviceWorkers: "block" });
   await ctx.route(/.*/, (route) => (LOCAL.test(route.request().url()) ? route.continue() : route.abort()));
   const pg = await ctx.newPage();
@@ -86,71 +78,47 @@ async function openPage(mode = "codes") {
   const errors = [];
   pg.on("pageerror", (e) => /^Transition was (aborted|skipped)/.test(e.message) ? undefined : errors.push(e.message));
   const zipUploads = [];
-  pg.on("request", (r) => { if (r.method() === "POST" && /application\/zip|\.zip/.test(`${r.headers()["content-type"] || ""}${r.postData() || ""}`.slice(0, 400))) zipUploads.push(r.url()); });
+  pg.on("request", (r) => {
+    if (r.method() !== "POST") return;
+    const body = r.postDataBuffer();
+    if (/application\/zip/.test(r.headers()["content-type"] || "") || body?.includes(Buffer.from([0x50, 0x4b, 3, 4]))) zipUploads.push(r.url());
+  });
   const br = h.BROKERS.manager;
   const token = await WebAuth.issueLoginToken(h.pool, { id: br.id, agency_id: br.agency_id });
   await pg.goto(`http://127.0.0.1:4573/app/login/confirm?t=${token}`);
   await pg.click("form button[type=submit], form input[type=submit]");
   await pg.waitForURL((u) => !u.pathname.includes("login"));
   await pg.goto("http://127.0.0.1:4573/app/import", { waitUntil: "networkidle" });
-  await showBox(pg, mode);
+  await pg.click("label[for=import_tab-2]");
   return { ctx, pg, errors, zipUploads };
 }
 
-test("with unit codes: the zip is read in the browser, photos are placed, the tray is filled by hand, then shrunk and sent", async () => {
-  for (const code of ["NH-V1", "NH-V2", "NH-V3", "NH-V4"]) await h.insertListing({ code });
+test("WhatsApp is the only photo reader and there is no standalone photo import", async () => {
+  const { ctx, pg, errors } = await openPage();
+  expect(await pg.locator("[data-cp]").count()).toBe(1);
+  expect(await pg.locator("label[for=import_tab-3], [data-unit-url], [data-units-url], [data-unit-remove-url]").count()).toBe(0);
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
+
+test("WhatsApp posts and photos go to review without uploading the archive", async () => {
   const { ctx, pg, errors, zipUploads } = await openPage();
   await pg.setInputFiles("[data-cp-file]", path.join(dir, "export.zip"));
   await pg.selectOption("[data-cp-range]", "custom");
   await pg.fill("[data-cp-since]", "2026-01-01");
   await pg.click("[data-cp-read]");
   await pg.waitForSelector("[data-cp-unit]");
-  const summary = await pg.textContent("[data-cp-summary]");
-  expect(summary).toMatch(/3 وحدة|3 units/);
-  const text = await pg.textContent("[data-cp-list]");
-  expect(text).toContain("NH-V1");
-  expect(await pg.$$("[data-cp-unit]")).toHaveLength(3);
-  // Ahmed's photo 5 is named in the chat but missing from the zip; Sara's photo 4 has no description: the tray.
-  expect(await pg.$$("[data-cp-group]")).toHaveLength(1);
-  await pg.fill("[data-cp-code]", "NH-V4");
-  await pg.dispatchEvent("[data-cp-code]", "change");
-  await pg.waitForSelector("[data-cp-unit='NH-V4']");
-
-  await pg.click("[data-cp-apply]");
-  await pg.waitForSelector("[data-cp-done]");
-  const photos = async (code) => (await h.query("SELECT i.url FROM listing_images i JOIN listings l ON l.id = i.listing_id WHERE l.code = $1", [code])).length;
-  expect([await photos("NH-V1"), await photos("NH-V2"), await photos("NH-V3"), await photos("NH-V4")]).toEqual([2, 1, 0, 1]);
-  // 2400 px camera photos were shrunk before they left the browser.
-  const sizes = await Promise.all([...h.Storage.objects.values()].map(async (b) => (await sharp(b).metadata()).width));
-  expect(Math.max(...sizes)).toBeLessThanOrEqual(1600);
-  expect(zipUploads).toEqual([]);
-  expect(errors).toEqual([]);
-
-  // Running the same export again adds nothing: the duplicates are recognised.
-  await pg.reload({ waitUntil: "networkidle" });
-  await showBox(pg, "codes");
-  await pg.setInputFiles("[data-cp-file]", path.join(dir, "export.zip"));
-  await pg.selectOption("[data-cp-range]", "custom");
-  await pg.fill("[data-cp-since]", "2026-01-01");
-  await pg.click("[data-cp-read]");
-  await pg.waitForSelector("[data-cp-unit]");
-  await pg.click("[data-cp-apply]");
-  await pg.waitForSelector("[data-cp-done]");
-  expect(await photos("NH-V1")).toBe(2);
-  await ctx.close();
-});
-
-test("with no codes: the posts and their photos become an import plan for review (parser first, photos to pick)", async () => {
-  const { ctx, pg, errors } = await openPage("posts");
-  await pg.setInputFiles("[data-cp-file]", path.join(dir, "export.zip"));
-  await pg.selectOption("[data-cp-range]", "custom");
-  await pg.fill("[data-cp-since]", "2026-01-01");
-  await pg.click("[data-cp-read]");
-  await pg.waitForSelector("[data-cp-unit]");
+  await pg.waitForSelector("[data-cp-strip] img");
+  expect(await pg.locator("[data-cp-post]").count()).toBeGreaterThan(0);
+  for (const width of [320, 1100]) {
+    await pg.setViewportSize({ width, height: 900 });
+    expect(await pg.locator("[data-cp-out]").evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
   // A post is ticked by default once its summary is read (the button counts the ticked units and is off at 0), so wait for it.
   await pg.waitForSelector("[data-cp-apply]:not([disabled])");
   await pg.click("[data-cp-apply]");
   await pg.waitForURL(/\/app\/import\/[0-9a-f-]{36}$/);
+  expect(zipUploads).toEqual([]);
   const page = await pg.content();
   expect(page).toMatch(/data-photo-pick="1"[\s\S]*name="keep_1"/);
   expect(errors).toEqual([]);

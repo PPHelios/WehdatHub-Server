@@ -64,6 +64,7 @@ test("report: totals, reasons, per broker and source; managers only", async () =
   const admin = await signIn(h, "admin");
   const page = await admin.agent.get("/app/winloss");
   expect(page.status).toBe(200);
+  expect(page.text).toContain('class="report-workspace"');
   expect(page.text).toContain('data-reason="price"');
   expect(page.text).toContain("too expensive");
   const b = await signIn(h, "broker");
@@ -87,6 +88,7 @@ test("custom Cairo date range returns the same counts on web and mobile", async 
   expect(web.status).toBe(200);
   expect(mobile.status).toBe(200);
   expect(mobile.body).toMatchObject({ won: 1, lost: 0 });
-  expect(web.text).toMatch(/data-kpi="won"[^]*?<strong>1<\/strong>/);
+  expect(web.text).toMatch(/data-kpi="won"[^]*?<strong[^>]*>1<\/strong>/);
   expect(web.text).not.toContain('data-kpi="lost"'); // a zero tile is hidden (isBlankFigure)
+  expect(web.text).toContain('class="report-workspace"');
 });

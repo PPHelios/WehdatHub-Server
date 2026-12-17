@@ -30,7 +30,7 @@ async function as(who) {
 }
 const row = async (who) => (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS[who].id]))[0];
 const today = () => Stages.cairoDay(new Date());
-const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+const daysAgo = (n) => Stages.cairoDay(new Date(Date.now() - n * 86400000)); // Cairo days, like today(): a UTC date is a day behind after 22:00 UTC
 const body = (o = {}) => ({ name: "Zayed launch", platform: "Facebook", startDate: daysAgo(10), endDate: daysAgo(-30), cost: "10,000", ...o });
 
 test("managers add, list, change and delete campaigns; brokers get 403; bad input gets 422", async () => {

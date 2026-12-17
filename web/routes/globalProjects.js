@@ -5,6 +5,7 @@
 const Dash = require("../../services/dashboards");
 const Lib = require("../../services/globalProjects");
 const { isManager } = require("../../lib/authz");
+const { pageHeading } = require("../views/ui");
 const { html } = require("../html");
 
 const { L } = require("../../lib/copy");
@@ -13,15 +14,15 @@ const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar
 const facts = (g) => [g.developer, g.region, g.status, g.unit_types].filter(Boolean).join(" · ");
 
 // Search box with name suggestions (a datalist, so it works without script), and previous/next links.
-const searchBox = (lang, action, q, suggestions) => html`<form method="get" action="${action}" class="row" role="search" data-library-search>
+const searchBox = (lang, action, q, suggestions) => html`<form method="get" action="${action}" class="ui-card row library-search" role="search" data-library-search>
   <input type="search" name="q" value="${q}" maxlength="80" list="library-suggestions" placeholder="${L(lang, "ابحث باسم المشروع أو المطور", "Search by name or developer")}" aria-label="${L(lang, "بحث", "Search")}">
   <datalist id="library-suggestions">${suggestions.map((n) => html`<option value="${n}"></option>`)}</datalist>
   <button type="submit" class="secondary small">${L(lang, "ابحث", "Search")}</button>
 </form>`;
 const pager = (lang, action, q, page, pages) => (pages <= 1 ? "" : html`<nav class="row" aria-label="${L(lang, "صفحات", "Pages")}" data-library-pages>
-  ${page > 1 ? html`<a href="${action}?q=${encodeURIComponent(q)}&page=${page - 1}">${L(lang, "السابقة", "Previous")}</a>` : ""}
+  ${page > 1 ? html`<a class="btn secondary small" href="${action}?q=${encodeURIComponent(q)}&page=${page - 1}">${L(lang, "السابقة", "Previous")}</a>` : ""}
   <span class="muted">${page} / ${pages}</span>
-  ${page < pages ? html`<a href="${action}?q=${encodeURIComponent(q)}&page=${page + 1}">${L(lang, "التالية", "Next")}</a>` : ""}
+  ${page < pages ? html`<a class="btn secondary small" href="${action}?q=${encodeURIComponent(q)}&page=${page + 1}">${L(lang, "التالية", "Next")}</a>` : ""}
 </nav>`);
 const askedPage = (req) => Math.max(1, Number.parseInt(req.query.page, 10) || 1);
 const askedQ = (req) => String(req.query.q || "").slice(0, 80);
@@ -63,13 +64,13 @@ function register(web, { pool, page }) {
     const q = askedQ(req);
     const { items, page: pageNo, pages, suggestions } = await Lib.listPage(pool, { agencyId: req.session.broker.agency_id, q, page: askedPage(req) });
     const msg = { copied: L(lang, "اتنسخ لمشاريعك.", "Copied to your projects."), duplicate: L(lang, "المشروع ده عندك بالفعل.", "You already have this project.") }[req.query.msg];
-    return page(req, res, { title: L(lang, "مكتبة المشاريع", "Project library"), nav: "catalogue", body: html`<h1>📚 ${L(lang, "مكتبة المشاريع", "Project library")}</h1>
+    return page(req, res, { title: L(lang, "مكتبة المشاريع", "Project library"), nav: "catalogue", body: html`${pageHeading({ title: L(lang, "مكتبة المشاريع", "Project library"), glyph: "book" })}
 ${msg ? html`<p class="ok" role="status">${msg}</p>` : ""}
 <p class="muted">${L(lang, "معلومات عامة بس. بتنسخ المشروع لمشاريعك وتعدّل عليه براحتك، ومحدش غيرك بيشوف التعديل.", "General facts only. Copy a project into yours and edit it freely; nobody else sees your changes.")}</p>
 ${searchBox(lang, "/app/library", q, suggestions)}
-${items.length ? html`<ul class="stack">${items.map((g) => html`<li class="card stack"><strong>${g.name}</strong> <span class="muted">${facts(g)}</span>
+${items.length ? html`<ul class="library-grid">${items.map((g) => html`<li class="ui-card library-item"><strong>${g.name}</strong> <span class="muted">${facts(g)}</span>
   ${g.facts ? html`<p>${g.facts}</p>` : ""}
-  ${g.used ? html`<span class="muted">${L(lang, "عندك نسخة", "You have a copy")}</span>` : html`<form method="post" action="/app/library/${g.id}/use"><button type="submit" class="small">${L(lang, "استخدم", "Use")}</button></form>`}</li>`)}</ul>` : html`<p class="muted">${q ? L(lang, "مفيش مشروع بالاسم ده.", "No project matches that search.") : L(lang, "المكتبة فاضية لسه.", "The library is empty for now.")}</p>`}
+  ${g.used ? html`<span class="muted">${L(lang, "عندك نسخة", "You have a copy")}</span>` : html`<form method="post" action="/app/library/${g.id}/use"><button type="submit" class="small">${L(lang, "انسخ لمشاريعك", "Copy to my projects")}</button></form>`}</li>`)}</ul>` : html`<p class="muted">${q ? L(lang, "مفيش مشروع بالاسم ده.", "No project matches that search.") : L(lang, "المكتبة فاضية لسه.", "The library is empty for now.")}</p>`}
 ${pager(lang, "/app/library", q, pageNo, pages)}` });
   }));
 
@@ -84,13 +85,13 @@ ${pager(lang, "/app/library", q, pageNo, pages)}` });
     const q = askedQ(req);
     const { items, page: pageNo, pages, suggestions } = await Lib.listPage(pool, { q, page: askedPage(req) });
     const msg = LIB_MSG(lang)[req.query.msg];
-    return page(req, res, { title: L(lang, "مكتبة المشاريع", "Project library"), nav: "ownerlibrary", body: html`<h1>📚 ${L(lang, "مكتبة المشاريع", "Project library")}</h1>
+    return page(req, res, { title: L(lang, "مكتبة المشاريع", "Project library"), nav: "ownerlibrary", body: html`${pageHeading({ title: L(lang, "مكتبة المشاريع", "Project library"), glyph: "book" })}
 ${msg ? html`<p class="${req.query.msg === "created" || req.query.msg === "saved" ? "ok" : "notice bad"} card" role="status">${msg}</p>` : ""}
 <p class="muted">${L(lang, "راجع كل مشروع وانشره. المنشور بس بيظهر للمكاتب. التعديل مابينشرش حاجة.", "Check each project, then publish it. Only published ones show to agencies. Editing never publishes.")}</p>
 <p><a class="btn secondary small" href="/app/owner/compound-ads">📣 ${L(lang, "وصف الكمبوندات للإعلانات", "Compound ad texts")}</a></p>
 <details class="card"><summary>➕ ${L(lang, "ضيف مشروع للمكتبة", "Add a project to the library")}</summary>${fieldsForm(lang, "/app/owner/library")}</details>
 ${searchBox(lang, "/app/owner/library", q, suggestions)}
-${items.length ? html`<ul class="stack">${items.map((g) => html`<li class="card stack"><strong>${g.name}</strong> <span class="muted">${facts(g)}</span> <span class="muted">${g.published ? L(lang, "منشور", "Published") : L(lang, "مسودة", "Draft")}</span>
+${items.length ? html`<ul class="library-grid">${items.map((g) => html`<li class="ui-card library-item"><strong>${g.name}</strong> <span class="muted">${facts(g)}</span> <span class="muted">${g.published ? L(lang, "منشور", "Published") : L(lang, "مسودة", "Draft")}</span>
   ${g.facts ? html`<p>${g.facts}</p>` : ""}
   <p class="row"><a class="btn secondary small" href="/app/owner/library/${g.id}/edit">${L(lang, "تعديل", "Edit")}</a>
   <form method="post" action="/app/owner/library/${g.id}/${g.published ? "hide" : "publish"}"><button type="submit" class="${g.published ? "secondary " : ""}small">${g.published ? L(lang, "اخفِ", "Hide") : L(lang, "انشر", "Publish")}</button></form></p></li>`)}</ul>` : html`<p class="muted">${q ? L(lang, "مفيش مشروع بالاسم ده.", "No project matches that search.") : L(lang, "المكتبة فاضية لسه.", "The library is empty for now.")}</p>`}
@@ -105,7 +106,7 @@ ${pager(lang, "/app/owner/library", q, pageNo, pages)}` });
   web.get("/owner/library/:id/edit", guard(Dash.isOwner, async (req, res, lang) => {
     const g = await Lib.getOne(pool, req.session.broker, req.params.id);
     if (!g) return res.status(404).send("Not found");
-    return page(req, res, { title: L(lang, "تعديل المشروع", "Edit project"), nav: "ownerlibrary", body: html`<h1>✏️ ${g.name}</h1>
+    return page(req, res, { title: L(lang, "تعديل المشروع", "Edit project"), nav: "ownerlibrary", body: html`${pageHeading({ title: g.name, glyph: "book" })}
 <p class="muted">${L(lang, "التعديل مابينشرش المشروع. النشر والإخفاء من صفحة المكتبة.", "Editing does not publish. Publish or hide from the library page.")}</p>
 ${fieldsForm(lang, `/app/owner/library/${g.id}/edit`, g)}` });
   }));

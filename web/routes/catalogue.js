@@ -3,6 +3,8 @@
 // Managers edit, brokers read (no developer contact, no internal notes). services/catalogue.js does the work.
 "use strict";
 
+const { pageHeading } = require("../views/ui");
+
 const Catalogue = require("../../services/catalogue");
 const PlanRules = require("../../services/planRules");
 const F = require("../../lib/financials");
@@ -101,6 +103,7 @@ function plansReadSection(lang, project, reading, query = {}) {
 
 
 const { L } = require("../../lib/copy");
+const { phoneField } = require("../views/phoneHelp");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const sel = (on) => (on ? html` selected` : "");
 /** May this file go to a client? (The rule of Catalogue.clientMaterials.) */
@@ -198,7 +201,7 @@ function developerForm(lang, d = {}, action = "/app/catalogue/developers") {
   <label>${L(lang, "الاسم بالإنجليزي (اختياري)", "Name in English (optional)")} <input name="name_en" maxlength="120" dir="ltr" value="${d.name_en || ""}"></label>
   <p class="muted">🔒 ${L(lang, "بيانات التواصل للمديرين بس، وعمرها ما بتظهر للعميل.", "The contact is for managers only and never shown to clients.")}</p>
   <label>${L(lang, "مسؤول المبيعات (اختياري)", "Sales contact (optional)")} <input name="contact_name" maxlength="120" value="${d.contact_name || ""}"></label>
-  <label>${L(lang, "تليفونه (اختياري)", "Phone (optional)")} <input name="contact_phone" maxlength="30" dir="ltr" inputmode="tel" value="${d.contact_phone || ""}"></label>
+  ${phoneField(lang, { name: "contact_phone", label: L(lang, "تليفونه (اختياري)", "Phone (optional)"), value: d.contact_phone })}
   <fieldset><legend>${L(lang, "معلومات عامة (اختياري، كلها نص حر)", "General information (optional, free text)")}</legend>
     <label>${L(lang, "عن الشركة", "About the company")} <textarea name="about" maxlength="2000" rows="2">${d.about || ""}</textarea></label>
     <label>${L(lang, "مشروعات سابقة (سطر لكل مشروع)", "Previous projects (one per line)")} <textarea name="past_projects" maxlength="2000" rows="3">${d.past_projects || ""}</textarea></label>
@@ -400,7 +403,7 @@ ${commissionTerms ? html`<h2 id="commission-area">🔐 ${L(lang, "العمولة
     [L(lang, "الوحدات", "Units"), unitsTab]
   ];
 return html`<p><a class="btn secondary small" href="/app/catalogue">‹ ${L(lang, "الكتالوج", "Catalogue")}</a></p>
-<h1>🏗️ ${lang === "en" ? p.name_en || p.name : p.name}</h1>
+${pageHeading({ title: lang === "en" ? p.name_en || p.name : p.name, glyph: "building" })}
 ${notice || ""}
 ${tabs("proj-tabs", phaseTabs)}`;
 }
@@ -469,7 +472,7 @@ function register(web, { pool, page, assets }) {
     const edit = Boolean(project);
     const base = edit ? `/app/catalogue/projects/${project.id}` : "/app/catalogue";
     const form = projectForm({ values: v, mode: edit ? "edit" : "new", action: edit ? base : "/app/catalogue/projects", lang, areas: l.areas, place, developer: dev, error: notice, cancelHref: base, sourceText: v.paste_text ?? (project ? project.source_text || "" : "") });
-    const body = html`<p><a class="btn secondary small" href="${base}">‹ ${edit ? project.name : L(lang, "الكتالوج", "Catalogue")}</a></p><div class="uf-top"><h1>${edit ? L(lang, "تعديل المشروع", "Edit project") : L(lang, "مشروع جديد", "New project")}</h1></div>${form}<script src="${assets.url("unitBox.js")}"></script><script src="${assets.url("projectForm.js")}"></script>`;
+    const body = html`<p><a class="btn secondary small" href="${base}">‹ ${edit ? project.name : L(lang, "الكتالوج", "Catalogue")}</a></p>${pageHeading({ title: edit ? L(lang, "تعديل المشروع", "Edit project") : L(lang, "مشروع جديد", "New project"), glyph: "building" })}${form}<script src="${assets.url("unitBox.js")}"></script><script src="${assets.url("projectForm.js")}"></script>`;
     return page(req, res, { title: edit ? project.name : L(lang, "مشروع جديد", "New project"), nav: "catalogue", body }, status);
   };
   const showNew = (req, res, notice = null, status = 200) => showForm(req, res, { notice, status });
@@ -562,7 +565,7 @@ function register(web, { pool, page, assets }) {
     const projects = await Catalogue.listProjects(pool, actor, { developerId: d.id });
     return page(req, res, {
       title: d.name,
-      body: html`<p><a class="btn secondary small" href="/app/catalogue">‹ ${L(lang, "الكتالوج", "Catalogue")}</a></p><h1>🏢 ${d.name}</h1>${notice || savedNotice(req) || ""}
+      body: html`<p><a class="btn secondary small" href="/app/catalogue">‹ ${L(lang, "الكتالوج", "Catalogue")}</a></p>${pageHeading({ title: d.name, glyph: "building" })}${notice || savedNotice(req) || ""}
 ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
 <section class="card"><h2>${L(lang, "مشاريعه", "Projects")}</h2>${projects.length ? html`<ul>${projects.map((p) => html`<li><a href="/app/catalogue/projects/${p.id}">${p.name}</a></li>`)}</ul>` : html`<p class="muted">—</p>`}</section>`
     }, status);
@@ -695,7 +698,7 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     }
     const money = (n) => Math.round(Number(n) || 0).toLocaleString(lang === "en" ? "en-US" : "ar-EG") + (lang === "en" ? " EGP" : " ج.م");
     const body = html`<section class="card stack" id="calculator" data-calculator>
-  <h1>🧮 ${L(lang, "حاسبة الأنظمة", "Payment calculator")} · ${data.project.name}</h1>
+  ${pageHeading({ title: L(lang, "حاسبة الأنظمة", "Payment calculator"), description: data.project.name, glyph: "calculator" })}
   <form method="get" action="/app/catalogue/projects/${data.project.id}/calculator" class="stack" data-calc>
     <label>${L(lang, "الوحدة", "Unit")} <select name="unit">${units.map((u) => html`<option value="${u.code}"${u.code === (unit && unit.code) ? " selected" : ""}>${u.code} · ${money(u.price_value)}</option>`)}</select></label>
     <div class="row">
@@ -758,7 +761,7 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     if (!plan) return notFound(req, res);
     return page(req, res, {
       title: plan.name,
-      body: html`<p><a class="btn secondary small" href="/app/catalogue/projects/${data.project.id}#plans">‹ ${data.project.name}</a></p><h1>💳 ${plan.name}</h1>${planForm(lang, data.project.id, data.phases, plan)}`
+      body: html`<p><a class="btn secondary small" href="/app/catalogue/projects/${data.project.id}#plans">‹ ${data.project.name}</a></p>${pageHeading({ title: plan.name, glyph: "building" })}${planForm(lang, data.project.id, data.phases, plan)}`
     });
   });
   web.post("/catalogue/projects/:id/materials", write((req) => Catalogue.saveMaterial(pool, actorOf(req), req.params.id, req.body), { show: showProject, done: (req) => `${projectUrl(req)}#materials` }));

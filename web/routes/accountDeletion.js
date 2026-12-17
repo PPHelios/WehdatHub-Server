@@ -32,7 +32,8 @@ function whatHappens(lang, scope) {
 }
 
 function confirmForm(lang, scope, error) {
-  return html`<h1>🗑️ ${L(lang, "حذف الحساب", "Delete account")}</h1>
+  return html`<p class="muted"><a href="/app/settings#delete-account">${L(lang, "الإعدادات · الحساب والأمان", "Settings · Account security")}</a></p>
+<h1>🗑️ ${L(lang, "حذف الحساب", "Delete account")}</h1>
 <section class="card stack" data-delete-account="${scope}">
   ${whatHappens(lang, scope)}
   ${error ? html`<p class="notice bad" role="alert">${error}</p>` : ""}
@@ -71,7 +72,7 @@ function register(web, { pool, page }) {
     return page(req, res, {
       title,
       nav: "settings",
-      body: html`<div class="card notice ok" role="status"><h1>✅ ${L(lang, "وصلنا طلب حذف الشركة", "We received your agency deletion request")}</h1><p>${L(lang, "هنكلمك على الإيميل نأكد قبل ما نمسح أي حاجة.", "We will email you to confirm before anything is deleted.")}</p><p><a class="btn secondary small" href="/app/settings">${L(lang, "ارجع للإعدادات", "Back to settings")}</a></p></div>`
+      body: html`<div class="card notice ok" role="status"><h1>✅ ${L(lang, "وصلنا طلب حذف الشركة", "We received your agency deletion request")}</h1><p>${L(lang, "هنكلمك على الإيميل نأكد قبل ما نمسح أي حاجة.", "We will email you to confirm before anything is deleted.")}</p><p><a class="btn secondary small" href="/app/settings#delete-account">${L(lang, "ارجع للحساب والأمان", "Back to Account security")}</a></p></div>`
     });
   });
 }

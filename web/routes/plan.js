@@ -11,6 +11,8 @@ const Plans = require("../../domain/plans");
 const { MANAGER_ROLES, isAgencyOwner } = require("../../lib/authz");
 const { html } = require("../html");
 const Credits = require("../../services/credits");
+const { icon } = require("../icons");
+const { field } = require("../views/ui");
 
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
@@ -65,9 +67,14 @@ function unitBanner(units, lang) {
     : L(lang, `الوحدات قربت تخلص: ${num(units.used)} من ${num(units.limit)} (${pct}%). بتتحسب المتاحة والمؤرشفة والمباعة. رقّي الباقة قبل ما توصل للحد.`, `Your units are almost full: ${num(units.used)} of ${num(units.limit)} (${pct}%). Available, archived and sold units all count. Upgrade before you reach the limit.`)}</p>`;
 }
 
-function meter(label, used, limit) {
+function meter(lang, key, label, used, limit) {
+  const unlimited = Number(limit) >= Plans.UNLIMITED;
   const pct = limit > 0 ? Math.min(100, Math.round((used * 100) / limit)) : 100;
-  return html`<div class="card tile" data-meter="${label[1].toLowerCase()}"><div class="muted">${label[0]}</div><strong>${num(used)} / ${Number(limit) >= Plans.UNLIMITED ? "∞" : num(limit)}</strong><progress max="100" value="${pct}">${pct}%</progress></div>`;
+  return html`<div class="card tile plan-meter" data-meter="${key}"><div class="muted">${label}</div><strong>${num(used)}${unlimited ? "" : ` / ${num(limit)}`}</strong>
+    <div class="plan-meter-status">${unlimited
+      ? html`<small class="muted">${L(lang, "من غير حد أقصى", "No limit")}</small>`
+      : html`<progress aria-label="${label}" max="100" value="${pct}">${pct}%</progress>`}</div>
+  </div>`;
 }
 
 function paymentCard(p, payTo, lang) {
@@ -105,11 +112,11 @@ const INVITED = {
 
 function referralSection(r, lang) {
   const text = L(lang, `جرّب WehdatHub لشركتك. سجّل بالكود ${r.code} وناخد إحنا الاتنين شهر مجاني لما تشترك: ${r.link}`, `Try WehdatHub for your agency. Sign up with code ${r.code} and we both get a free month when you subscribe: ${r.link}`);
-  return html`<section class="card stack" id="referral" data-referral="${r.code}">
+  return html`<section class="ui-card stack" id="referral" data-referral="${r.code}">
   <h2>🎁 ${L(lang, "ادعي شركة تانية", "Invite another agency")}</h2>
   <p>${L(lang, "لما الشركة اللي دعيتها تدفع أول باقة، إنتوا الاتنين تاخدوا شهر مجاني.", "When an agency you invite pays for its first plan, you both get a free month.")}</p>
   <p>${L(lang, "كود الدعوة", "Invite code")}: <strong dir="ltr">${r.code}</strong></p>
-  <label>${L(lang, "لينك التسجيل", "Sign-up link")} <span class="row"><input readonly dir="ltr" value="${r.link}" id="referral-link"> <button type="button" class="secondary" data-copy="#referral-link">📋 ${L(lang, "نسخ", "Copy")}</button></span></label>
+  <label>${L(lang, "لينك التسجيل", "Sign-up link")} <span class="row"><input readonly dir="ltr" value="${r.link}" id="referral-link"> <button type="button" class="secondary" data-copy="#referral-link">${icon("clipboard", 16)} ${L(lang, "نسخ", "Copy")}</button></span></label>
   <p><a class="btn secondary" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a></p>
   ${r.credit ? html`<p class="notice ok">${L(lang, `عندك ${r.credit} شهر مجاني هيتضاف لأول دفعة جاية.`, `You have ${r.credit} free month(s) that will be added to your next payment.`)}</p>` : ""}
   ${r.referredBy ? html`<p class="muted">${L(lang, `شركتك اتدعت من ${r.referredBy}`, `Your agency was invited by ${r.referredBy}`)}${r.rewarded ? "" : L(lang, " — أول دفعة ليك فيها شهر مجاني.", " — your first payment includes a free month.")}</p>` : ""}
@@ -127,24 +134,28 @@ function planSections({ a, requests = [], limits = {}, payments, payTo, lang, ma
   const curTier = Plans.tierOf(p.id);
   const lastMonths = Number(a.agency?.last_months) || 0;
   const priceTag = (x, m) => Billing.priceAt(a.agency, x.id, m, now) || { amount: Plans.priceFor(x, m), locked: false };
-  return html`<div id="plan" class="stack">
-<h2>${L(lang, "الباقة والدفع", "Plan & payment")}</h2>
+  return html`<div id="plan" class="stack plan-billing">
 ${notice || ""}
 ${unitBanner(a.units, lang)}
 ${created ? paymentCard(created, payTo, lang) : ""}
 ${(canRenew || canBuyCredits) && !created ? payMethodsCard(payTo, lang) : ""}
-<section class="card" data-plan="${p.id}" data-source="${a.source}">
-  <h2>${Plans.planName(p, lang)} · ${SOURCE[a.source][lang === "en" ? 1 : 0]}</h2>
-  ${a.until ? html`<p>${L(lang, "لحد", "Until")} <span dir="ltr">${day(a.until)}</span></p>` : ""}
-  <div class="grid">
-    ${meter([L(lang, "المستخدمين", "Users"), "seats"], a.seats.used, a.seats.limit)}
-    ${meter([L(lang, "الوحدات (المتاحة والمؤرشفة والمباعة)", "Units (available, archived and sold)"), "units"], a.units.used, a.units.limit)}
+<section class="ui-card stack plan-summary" data-plan="${p.id}" data-source="${a.source}">
+  <header class="plan-summary-head">
+    <div><p class="muted">${L(lang, "الباقة الحالية", "Current plan")}</p><h2>${Plans.planName(p, lang)}</h2></div>
+    <div class="plan-summary-status"><span class="ui-pill">${SOURCE[a.source][lang === "en" ? 1 : 0]}</span>
+      ${a.until ? html`<p class="muted">${L(lang, "لحد", "Until")} <time datetime="${day(a.until)}" dir="ltr">${day(a.until)}</time></p>` : ""}
+    </div>
+  </header>
+  <div class="grid plan-meters">
+    ${meter(lang, "seats", L(lang, "المستخدمين", "Users"), a.seats.used, a.seats.limit)}
+    ${meter(lang, "units", L(lang, "الوحدات (المتاحة والمؤرشفة والمباعة)", "Units (available, archived and sold)"), a.units.used, a.units.limit)}
   </div>
+  <p class="muted"><small>${L(lang, "عدد الوحدات بيشمل المتاحة والمؤرشفة والمباعة.", "Unit count includes available, archived and sold units.")}</small></p>
   <p class="muted" data-credit-split>${L(lang, `الرصيد: ${num(a.credits.plan)} من الباقة` + (a.credits.bundles ? ` + ${num(a.credits.bundles)} باقات زيادة` : "") + (a.credits.grants ? ` + ${num(a.credits.grants)} هدية من صاحب التطبيق` : ""), `Credits: ${num(a.credits.plan)} from the plan` + (a.credits.bundles ? ` + ${num(a.credits.bundles)} from bundles` : "") + (a.credits.grants ? ` + ${num(a.credits.grants)} granted by the app owner` : ""))}</p>
   <p class="muted">${L(lang, "لو الرصيد خلص، البحث والليدز والوحدات بيفضلوا شغالين يدوي؛ اللي بيقف هو قراءة الفويس والوصف بالذكاء الاصطناعي لحد أول الشهر. بياناتك مش بتتمسح أبداً.", "When an allowance runs out, search, clients and units keep working by hand; only AI reading of voice notes and descriptions stops until the month turns. Your data is never deleted.")}</p>
 </section>
 ${canRenew
-  ? html`<form method="post" action="/app/plan/pay" class="card stack">
+  ? html`<form method="post" action="/app/plan/pay" class="ui-card stack plan-picker">
   <h2>${L(lang, "اختار باقة", "Choose a plan")}</h2>
   ${running ? html`<p class="muted" data-plan-rules>${L(lang, "طول ما باقتك شغالة تقدر تجدد نفس الباقة بنفس المدة (بتبدأ بعد ما الحالية تخلص)، أو ترقّي لباقة أعلى بسعر متناسب مع الأيام اللي فاضلة. النزول لباقة أقل أو تغيير المدة بيكون بعد ما الفترة تخلص، ومفيش استرداد جزئي.", "While your plan runs you can renew the same plan for the same length (it starts after the current one ends) or upgrade to a higher plan, priced for the days left. A lower plan or another length can be chosen after the period ends; there are no partial refunds.")}</p>` : ""}
   <div class="plancards">${Plans.PLANS.filter((x) => Plans.periodsOf(x).length).map((x) => {
@@ -164,34 +175,49 @@ ${canRenew
       ${facts}
       ${periods.map((m, i) => {
         const t = priceTag(x, m);
-        return html`<label class="period" data-period="${m}"><input type="radio" name="choice" value="${x.id}:${m}" ${first && i === 0 ? "checked" : ""}> ${m === 1 ? L(lang, "شهر", "1 month") : L(lang, `${m} شهور`, `${m} months`)} · <span class="price">${num(t.amount)} <small>${L(lang, "ج.م", "EGP")}</small></span>${t.locked ? html` <small class="muted" data-price-locked>${L(lang, "(سعر مثبّت)", "(locked price)")}</small>` : ""}${m > 1 ? html` <small class="muted" data-per-month>(~${num(Plans.perMonth(t.amount, m))}${L(lang, "/شهر", "/mo")})</small>` : ""}</label>`;
+        return html`<label class="period" data-period="${m}">
+          <input type="radio" name="choice" value="${x.id}:${m}" ${first && i === 0 ? "checked" : ""}>
+          <span class="plan-period-summary">
+            <span>${m === 1 ? L(lang, "شهر", "1 month") : L(lang, `${m} شهور`, `${m} months`)}</span>
+            <span class="price">${num(t.amount)} <small>${L(lang, "ج.م", "EGP")}</small></span>
+            ${t.locked ? html`<small class="muted" data-price-locked>${L(lang, "سعر مثبّت", "Locked price")}</small>` : ""}
+            ${m > 1 ? html`<small class="muted" data-per-month>~${num(Plans.perMonth(t.amount, m))}${L(lang, "/شهر", "/mo")}</small>` : ""}
+          </span>
+        </label>`;
       })}</fieldset>`;
   })}</div>
   <input type="hidden" name="kind" value="plan">
   <button type="submit" class="primary" data-pay-submit>💳 ${L(lang, "هدفع", "I'll pay")}</button>
 </form>` : ""}
-${a.ladder || !canBuyCredits ? "" : html`<section class="card stack" data-bundles>
+${a.ladder || !canBuyCredits ? "" : html`<section class="ui-card stack" data-bundles>
   <h2>${L(lang, "رصيد زيادة (صالح ٣٠ يوم)", "Extra credits (valid 30 days)")}</h2>
-  ${Plans.BUNDLES.map(
+  <div class="plan-bundles">${Plans.BUNDLES.map(
     (x) => html`<form method="post" action="/app/plan/pay" class="row" data-bundle="${x.id}">
     <input type="hidden" name="kind" value="credit_bundle"><input type="hidden" name="bundle" value="${x.id}">
-    <span>${num(x.credits)} ${L(lang, "رصيد", "credits")} · ${num(x.priceEgp)} ${L(lang, "ج.م", "EGP")}</span>
+    <div><strong>${num(x.credits)} ${L(lang, "رصيد", "credits")}</strong><span class="muted">${num(x.priceEgp)} ${L(lang, "ج.م", "EGP")}</span></div>
     <button type="submit" class="secondary">${L(lang, "اشتري", "Buy")}</button>
   </form>`
-  )}
+  )}</div>
 </section>`}
-${a.ladder || !manager ? "" : html`<form method="post" action="/app/plan/credit-request" class="card stack" data-credit-request>
+${a.ladder || !manager ? "" : html`<form method="post" action="/app/plan/credit-request" class="ui-card stack" data-credit-request>
   <h2>${L(lang, "اطلب رصيد زيادة", "Ask for more credits")}</h2>
-  <p class="muted">${L(lang, "بتوصل لصاحب التطبيق على تيليجرام، وبيرد عليك هنا.", "The app owner gets it on Telegram and answers here.")}</p>
-  <label>${L(lang, "كام رصيد؟", "How many credits?")} <input name="credits" type="number" min="1" max="100000" required></label>
-  <label>${L(lang, "ملاحظة (اختياري)", "Note (optional)")} <input name="note" maxlength="300"></label>
+  <p class="muted">${L(lang, "الطلب بيروح لصاحب التطبيق للمراجعة. مش هيتم خصم أي مبلغ دلوقتي.", "The platform owner reviews your request. There is no charge when you submit it.")}</p>
+  <div class="plan-request-fields">
+    ${field(L(lang, "باقة الرصيد", "Credit bundle"), html`<select name="bundle" required>
+      <option value="">${L(lang, "اختار باقة", "Choose a bundle")}</option>
+      ${Plans.BUNDLES.map((x) => html`<option value="${x.id}">${num(x.credits)} ${L(lang, "رصيد", "credits")} · ${num(x.priceEgp)} ${L(lang, "ج.م", "EGP")}</option>`)}
+    </select>`)}
+    ${field(L(lang, "ملاحظة (اختياري)", "Note (optional)"), html`<input name="note" maxlength="300">`)}
+  </div>
   <button type="submit" class="secondary">${L(lang, "ابعت الطلب", "Send request")}</button>
   ${requests.length ? html`<table data-credit-requests><tbody>${requests.map((x) => html`<tr data-request="${x.id}"><td>${num(x.credits)}</td><td>${(REQUEST_STATUS[x.status] || REQUEST_STATUS.pending)[lang === "en" ? 1 : 0]}</td><td dir="ltr">${day(x.created_at)}</td></tr>`)}</tbody></table>` : ""}
 </form>`}
 ${!canRenew && !canBuyCredits ? html`<p class="muted">${L(lang, "صاحب الشركة بس يقدر يغيّر الباقة.", "Only the agency owner can change the plan.")}</p>` : ""}
 ${referral ? referralSection(referral, lang) : ""}
 ${payments.length
-  ? html`<section class="card"><h2>${L(lang, "المدفوعات", "Payments")}</h2><div class="scroll"><table><tbody>${payments.map(
+  ? html`<section class="ui-card stack plan-payments"><h2>${L(lang, "المدفوعات", "Payments")}</h2><div class="ui-table-wrap"><table class="ui-table"><thead><tr>
+  ${[L(lang, "المرجع", "Reference"), L(lang, "النوع", "Type"), L(lang, "المبلغ", "Amount"), L(lang, "الحالة", "Status"), L(lang, "التاريخ", "Date")].map((label) => html`<th scope="col">${label}</th>`)}
+</tr></thead><tbody>${payments.map(
       (x) => html`<tr data-ref="${x.reference}"><td dir="ltr">${x.reference}</td><td>${x.kind === "credit_bundle" ? L(lang, `رصيد زيادة ${num(Plans.bundleById(x.bundle_id)?.credits ?? 0)}`, `Extra credits ${num(Plans.bundleById(x.bundle_id)?.credits ?? 0)}`) : x.kind === "voice_pack" ? L(lang, "باقة فويس", "Voice pack") : x.kind === "upgrade" ? L(lang, `ترقية لـ ${Plans.planName(Plans.planById(x.plan), lang)}`, `Upgrade to ${Plans.planName(Plans.planById(x.plan), lang)}`) : `${Plans.planName(Plans.planById(x.plan), lang)} × ${x.months}`}</td><td>${num(x.amount_egp)} ${L(lang, "ج.م", "EGP")}</td><td>${STATUS[x.status][lang === "en" ? 1 : 0]}</td><td dir="ltr">${day(x.created_at)}</td></tr>`
     )}</tbody></table></div></section>`
   : ""}
@@ -221,7 +247,8 @@ function register(web, { pool, page }) {
     const lang = langOf(req);
     const broker = req.session.broker;
     if (!isAgencyOwner(broker)) return res.status(403).type("text/plain").send(ERRORS.forbidden[lang === "en" ? 1 : 0]);
-    const r = await Credits.requestMore(pool, broker, { credits: req.body.credits, note: req.body.note });
+    const credits = req.body.bundle === undefined ? req.body.credits : Plans.bundleById(req.body.bundle)?.credits;
+    const r = await Credits.requestMore(pool, broker, { credits, note: req.body.note });
     if (r.error) return render(req, res, { notice: html`<p class="card notice bad" role="alert">❌ ${(CREDIT_ERRORS[r.error] || CREDIT_ERRORS.credits)[lang === "en" ? 1 : 0]}</p>` }, r.error === "forbidden" ? 403 : 400);
     return render(req, res, { notice: html`<p class="card notice ok" role="status" data-credit-request-sent>✅ ${L(lang, "الطلب وصل لصاحب التطبيق.", "Your request reached the app owner.")}</p>` });
   });

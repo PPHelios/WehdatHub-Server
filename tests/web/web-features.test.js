@@ -34,7 +34,7 @@ test("counters link to late / due-today / no-answer lists and each row has call 
   const { agent } = await signIn(h, "broker");
   const page = await agent.get("/app/leads");
   expect(page.status).toBe(200);
-  expect(page.text).toMatch(/data-counter="overdue" href="\/app\/leads\?tab=overdue"><span>[^<]*<\/span><b>1<\/b>/);
+  expect(page.text).toMatch(/data-counter="overdue" href="\/app\/leads\?tab=overdue"><span>[\s\S]*?<\/span><b>1<\/b>/);
   expect(page.text).toContain('href="/app/leads?tab=due_today"');
   expect(page.text).toContain('href="/app/leads?tab=no_answer"');
   expect(page.text).toContain(`action="/app/leads/${ref(lead)}/contacted"`);

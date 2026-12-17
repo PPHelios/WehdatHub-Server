@@ -90,29 +90,44 @@ test("the owner's mute is for himself only: managers still hear; only the owner 
   const page = await agent.get("/app/leads?tab=portal");
   expect(page.status).toBe(200);
   expect(page.text).toMatch(/Silent/);
-  expect(page.text).toMatch(/data-stage|class="chipbar"/);
-  expect(page.text).not.toMatch(/Enquiry alerts for me/); // the mute is the owner's own: managers don't see it
+  expect(page.text).not.toMatch(/class="chipbar/); // stage filters do not apply to incoming enquiries, so the tab hides them
+  expect(page.text).not.toMatch(/portal-alerts/); // the owner's mute lives in Settings, not on the tab
   // Brokers never get the tab: it falls back to their ordinary lead list.
   expect((await brokerAgent.get("/app/leads?tab=portal")).text).not.toMatch(/Silent/);
-  expect((await agent.post("/app/portal-enquiries/alerts").set("X-CSRF-Token", csrf).type("form").send("on=1")).status).toBe(403);
+  expect((await agent.post("/app/settings/portal-alerts").set("X-CSRF-Token", csrf).type("form").send("on=1")).status).toBe(403);
+  expect((await agent.get("/app/settings")).text).not.toMatch(/id="portal-alerts"/); // a manager doesn't see the owner's mute
 });
 
-test("the paste box keeps a portal message (and makes the lead when phone and broker are given); other text shows an error", async () => {
+test("the agency owner mutes and unmutes their own portal enquiry alerts in Settings", async () => {
+  await h.seedBroker("owner");
+  const { agent, csrf } = await signIn(h, "owner");
+  expect((await agent.get("/app/settings")).text).toMatch(/id="portal-alerts"/);
+  const post = (body) => agent.post("/app/settings/portal-alerts").set("X-CSRF-Token", csrf).type("form").send(body);
+  expect((await post("on=0")).headers.location).toBe("/app/settings?saved=1#portal-alerts");
+  expect((await h.query("SELECT notify_prefs->'portal_muted' AS m FROM brokers WHERE id = $1", [h.BROKERS.owner.id]))[0].m).toBe(true);
+  await post("on=0&on=1");
+  expect((await h.query("SELECT notify_prefs->'portal_muted' AS m FROM brokers WHERE id = $1", [h.BROKERS.owner.id]))[0].m).toBe(false);
+});
+
+test("the paste box makes the lead from a portal message and the lead's phone; the broker can wait; other text shows an error", async () => {
   const { agent, csrf } = await signIn(h, "admin");
   const page = await agent.get("/app/leads?tab=portal");
   expect(page.text).toMatch(/data-portal-paste/);
-  expect(page.text).toMatch(/ليدز جدد|New Leads/);
+  expect(page.text).toMatch(/الليدز الواردة|Incoming/);
   expect(page.text).toContain('value="round_robin"');
   expect(page.text).toMatch(/اقرأ الرسالة|Read message/);
+  expect(page.text).not.toMatch(/portal-unit|portal-link/);
   const post = (body) => agent.post("/app/portal-enquiries/paste").set("X-CSRF-Token", csrf).type("form").send(body);
-  const bad = await post({ message: "hello there" });
+  const noPhone = await post({ message: sample("No Phone", "600000000") });
+  expect(noPhone.headers.location).toBe("/app/leads?tab=portal&error=phone_invalid");
+  const bad = await post({ message: "hello there", phone: "01012345679" });
   expect(bad.status).toBe(303);
   expect(bad.headers.location).toBe("/app/leads?tab=portal&error=not_enquiry");
   expect(await h.query("SELECT count(*)::int AS n FROM portal_enquiries")).toEqual([{ n: 0 }]);
-  const ok = await post({ message: sample("Pasted One", "611111111") });
-  expect(ok.headers.location).toBe("/app/leads?tab=portal&done=saved");
-  expect((await agent.get("/app/leads?tab=portal")).text).toMatch(/Pasted One/);
-  expect((await post({ message: sample("Pasted One", "611111111") })).headers.location).toBe("/app/leads?tab=portal&done=repeat");
+  const later = await post({ message: sample("Pasted One", "611111111"), phone: "01012345678" });
+  expect(later.headers.location).toBe("/app/leads?tab=portal&done=assigned");
+  expect((await h.query("SELECT name, assigned_broker_id, notes FROM leads WHERE phone_e164 = '+201012345678'"))[0]).toMatchObject({ name: "Pasted One", assigned_broker_id: null, notes: expect.stringContaining("611111111") });
+  expect((await post({ message: sample("Pasted One", "611111111"), phone: "01012345678" })).headers.location).toBe("/app/leads?tab=portal&error=already_assigned");
   const both = await post({ message: sample("Two Step", "622222222"), phone: "01012345680", broker_id: h.BROKERS.broker.id });
   expect(both.headers.location).toBe("/app/leads?tab=portal&done=assigned");
   expect((await h.query("SELECT name FROM leads WHERE phone_e164 = '+201012345680'"))[0].name).toBe("Two Step");

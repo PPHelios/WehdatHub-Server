@@ -1,10 +1,7 @@
-// web/static/chatphotos.js — "Match photos" page (/app/import, third tab). Everything happens in the browser: the zip is
-// read here, the chat text is matched here (ChatMatch), photos are shrunk here and sent one at a time. The server
-// only sees the photos (and, with no unit codes, the text of the posts that look like units).
+// WhatsApp import reads the export locally. Only reviewed posts and their selected photos go to the import plan.
 (function () {
   "use strict";
   if (!window.ZipRead || !window.ChatMatch) return;
-  // One instance per [data-cp] box: the WhatsApp import tab (posts, data-cp-mode=posts) and the photos-by-code tab.
   Array.prototype.forEach.call(document.querySelectorAll("[data-cp]"), function (root) {
 
   var lang = root.getAttribute("data-lang") === "en" ? "en" : "ar";
@@ -12,34 +9,34 @@
     ar: {
       lastImport: "آخر تحميل للشات ده:", sinceLast: "من آخر تحميل",
       pick: "اختار ملف الـ zip الأول.", reading: "جاري قراءة الملف…", noChat: "مفيش ملف الشات (.txt) جوه الـ zip.", badZip: "الملف مش zip سليم.", encrypted: "الملف عليه باسورد.",
-      noUnits: "مفيش وحدات في الشركة لسه. حمّل الشيت الأول أو اختار «اقرأ الوحدات من البوستات».", big: "الملف كبير والتليفون ممكن يقف. الأفضل تستخدم كمبيوتر.",
-      photos: "صورة", units: "وحدة", noPhotos: "وحدات من غير صور", tray: "صور مش متوزعة", unknown: "أكواد في الشات مش موجودة", pattern: "ترتيب الشات", p_photos_first: "الصور الأول وبعدها الوصف", p_text_first: "الوصف الأول وبعدها الصور", p_mixed: "مختلط (مفيش قاعدة واحدة)", p_unknown: "مش واضح",
-      reason_orphan: "مفيش وصف جنبها", reason_ambiguous: "بين وحدتين: اختار", reason_against_pattern: "عكس ترتيب الشات: اختار", reason_multi_code: "الرسالة فيها أكتر من كود: اختار", assign: "اكتب الكود", assigned: "اتوزعت على", skip: "سيبها",
-      overCap: "زيادة عن الحد (بتتساب)", existing: "فيها صور بالفعل", missing: "مش موجودة في الملف", use: "استخدم", omitted: "صور متحملتش في التصدير", skippedMedia: "فيديو أو ملفات اتتخطت", duplicates: "بوستات مكررة",
-      addNew: "ضيف الصور الجديدة بس", skipHave: "سيب الوحدات اللي فيها صور", apply: "ابدأ التحميل", cancel: "إلغاء", keepOpen: "سيب الصفحة مفتوحة والشاشة منورة لحد ما يخلص.",
+      big: "الملف كبير والتليفون ممكن يقف. الأفضل تستخدم كمبيوتر.",
+      photos: "صورة", units: "وحدة", tray: "صور مش متوزعة", pattern: "ترتيب الشات", p_photos_first: "الصور الأول وبعدها الوصف", p_text_first: "الوصف الأول وبعدها الصور", p_mixed: "مختلط (مفيش قاعدة واحدة)", p_unknown: "مش واضح",
+      reason_orphan: "مفيش وصف جنبها", reason_ambiguous: "بين وحدتين: اختار", reason_against_pattern: "عكس ترتيب الشات: اختار", reason_multi_code: "الرسالة فيها أكتر من كود: اختار", assigned: "اتوزعت على", skip: "سيبها",
+      overCap: "زيادة عن الحد (بتتساب)", missing: "مش موجودة في الملف", omitted: "صور متحملتش في التصدير", skippedMedia: "فيديو أو ملفات اتتخطت", duplicates: "بوستات مكررة",
+      apply: "ابدأ التحميل", cancel: "إلغاء", keepOpen: "سيب الصفحة مفتوحة والشاشة منورة لحد ما يخلص.",
       stageShrink: "تصغير وتحميل الصور", of: "من", left: "دقيقة متبقية تقريباً", done: "خلص", uploaded: "اتحملت", dup: "مكررة (موجودة)", full: "الوحدة اكتملت 15 صورة", unreadable: "مش قابلة للقراءة", failed: "فشلت", cancelled: "اتلغى",
-      seeUnits: "افتح الوحدات", seeReview: "افتح المراجعة", nothing: "مفيش صور لتحميلها.", noPosts: "ملقيناش بوستات فيها وحدات.", cap: "بنقرا لحد 40 بوست في المرة. غيّر التاريخ للباقي.", post: "بوست", tooMany: "اتجاوزت الحد", rateWait: "بنستنى شوية…", startFail: "مقدرناش نبدأ التحميل. جرب تاني.",
+      seeReview: "افتح المراجعة", noPosts: "ملقيناش بوستات فيها وحدات.", cap: "بنقرا لحد 40 بوست في المرة. غيّر التاريخ للباقي.", post: "بوست", tooMany: "اتجاوزت الحد", rateWait: "بنستنى شوية…", startFail: "مقدرناش نبدأ التحميل. جرب تاني.",
       aiUpTo: "ذكاء اصطناعي: حتى", aiCredits: "رصيد", aiOffLabel: "من غير ذكاء اصطناعي: قراءة بالقواعد بس", 
       codeChecking: "بنراجع الأكواد…", codeNew: "وحدة جديدة", codeUpdate: "الوحدة موجودة", codeSame: "مفيش تغيير", codeChanges: "هتتعدّل", codeOlder: "الوحدة أحدث من البوست", codeHas: "فيها صور", codeTaken: "الكود ده لوحدة مش من حقك تعدلها", codeDup: "نفس الكود في بوست", codeFail: "مقدرناش نراجع الأكواد دلوقتي: هتتراجع في المراجعة.",
       videos: "فيديو اتتخطى (مش بيتحمل)", videosTotal: "فيديو أو ملف اتتخطى ومش هيتحمل", pickNote: "اختار 15 صورة بس: أول 15 معلّمين، والباقي علّمه بإيدك. استخدم ◀ ▶ لترتيب الصور.", stageRead: "قراءة الملف", stageMatch: "توزيع الصور على البوستات", stagePosts: "قراءة بيانات الوحدات", stageUpload: "تحميل الصور", leaveWarn: "لو قفلت الصفحة التحميل هيقف.",
-      verify: "راجع الصور", swap: "بدّل الصور مع الوحدة اللي بعدها", full15: "الوحدة وصلت 15 صورة. شيل علامة صورة تانية أو شيل صورة قديمة.", oldPhotos: "صور الوحدة الحالية: علّم اللي تتشال", removeFail: "مقدرناش نشيل الصور القديمة", heicFail: "صور HEIC متحولتش", converted: "صور اتحولت من HEIC", aiOff: "الذكاء الاصطناعي مش متاح: القراءة بالقواعد بس.", errors: "أخطاء", planFail: "مقدرناش نقرا البوستات. جرب تاني.", edit: "تعديل", editDone: "تم", description: "الوصف", original: "الرسالة الأصلية", summaryLoading: "جاري قراءة بيانات الوحدة…", missingField: "ناقص", missingNote: "بيانات ناقصة: اضغط تعديل وكملها، وإلا الوحدة مش هتتضاف.",
+      verify: "راجع الصور", swap: "بدّل الصور مع الوحدة اللي بعدها", full15: "الوحدة وصلت 15 صورة. شيل علامة صورة تانية أو شيل صورة قديمة.", heicFail: "صور HEIC متحولتش", converted: "صور اتحولت من HEIC", aiOff: "الذكاء الاصطناعي مش متاح: القراءة بالقواعد بس.", errors: "أخطاء", planFail: "مقدرناش نقرا البوستات. جرب تاني.", edit: "تعديل", editDone: "تم", description: "الوصف", original: "الرسالة الأصلية", summaryLoading: "جاري قراءة بيانات الوحدة…", missingField: "ناقص", missingNote: "بيانات ناقصة: اضغط تعديل وكملها، وإلا الوحدة مش هتتضاف.",
       discard: "تجاهل", restore: "رجّع", restoreAll: "رجّع الكل", discardedWord: "متجاهلة", discardErrors: "تجاهل الوحدات اللي فيها أخطاء", selectValid: "اختار كل الصالح", unchangedSkipped: "صورة لوحدات مفيش فيها تغيير (اتساب)",
       sumLine: function (n, a, b, m, x, z) { return "هيتحفظ " + n + " وحدة (" + a + " جديدة، " + b + " تحديث) · هيتساب " + m + " (أخطاء " + x + "، متجاهلة " + z + "). الوحدات اللي مفيش فيها تغيير بتتساب لوحدها بعد القراءة."; }
     },
     en: {
       lastImport: "Last import of this chat:", sinceLast: "Since last import",
       pick: "Choose the zip file first.", reading: "Reading the file…", noChat: "No chat text (.txt) inside the zip.", badZip: "That is not a readable zip.", encrypted: "The zip is password-protected.",
-      noUnits: "There are no units in the agency yet. Import the sheet first or choose “Read units from the posts”.", big: "This file is big and a phone may stop. A computer is better.",
-      photos: "photos", units: "units", noPhotos: "Units with no photos", tray: "Photos not placed", unknown: "Codes in the chat that are not in the app", pattern: "Chat order", p_photos_first: "photos first, then the description", p_text_first: "description first, then photos", p_mixed: "mixed (no single rule)", p_unknown: "not clear",
-      reason_orphan: "no description next to it", reason_ambiguous: "between two units: choose", reason_against_pattern: "against the chat order: choose", reason_multi_code: "the message has several codes: choose", assign: "Type the code", assigned: "placed on", skip: "Leave out",
-      overCap: "over the limit (left out)", existing: "already has photos", missing: "missing from the file", use: "Use", omitted: "photos not included in the export", skippedMedia: "videos or files skipped", duplicates: "duplicate posts",
-      addNew: "Add new photos only", skipHave: "Skip units that already have photos", apply: "Start upload", cancel: "Cancel", keepOpen: "Keep this page open and the screen on until it finishes.",
+      big: "This file is big and a phone may stop. A computer is better.",
+      photos: "photos", units: "units", tray: "Photos not placed", pattern: "Chat order", p_photos_first: "photos first, then the description", p_text_first: "description first, then photos", p_mixed: "mixed (no single rule)", p_unknown: "not clear",
+      reason_orphan: "no description next to it", reason_ambiguous: "between two units: choose", reason_against_pattern: "against the chat order: choose", reason_multi_code: "the message has several codes: choose", assigned: "placed on", skip: "Leave out",
+      overCap: "over the limit (left out)", missing: "missing from the file", omitted: "photos not included in the export", skippedMedia: "videos or files skipped", duplicates: "duplicate posts",
+      apply: "Start upload", cancel: "Cancel", keepOpen: "Keep this page open and the screen on until it finishes.",
       stageShrink: "Shrinking and uploading photos", of: "of", left: "min left (about)", done: "Done", uploaded: "uploaded", dup: "duplicates (already there)", full: "unit already has 15 photos", unreadable: "unreadable", failed: "failed", cancelled: "Cancelled",
-      seeUnits: "Open units", seeReview: "Open the review", nothing: "No photos to upload.", noPosts: "No posts describing a unit were found.", cap: "Up to 40 posts at a time. Change the date for the rest.", post: "Post", tooMany: "over the limit", rateWait: "Waiting a moment…", startFail: "Could not start the import. Try again.",
+      seeReview: "Open the review", noPosts: "No posts describing a unit were found.", cap: "Up to 40 posts at a time. Change the date for the rest.", post: "Post", tooMany: "over the limit", rateWait: "Waiting a moment…", startFail: "Could not start the import. Try again.",
       aiUpTo: "AI: up to", aiCredits: "credits", aiOffLabel: "no AI: rules only", 
       codeChecking: "Checking the codes…", codeNew: "New unit", codeUpdate: "Unit already added", codeSame: "no change", codeChanges: "will change", codeOlder: "unit is newer than the post", codeHas: "already has photos", codeTaken: "Code belongs to a unit you can't change", codeDup: "Same code as post", codeFail: "Could not check the codes now: they are checked again in the review.",
       videos: "videos skipped (not uploaded)", videosTotal: "videos or files skipped and not uploaded", pickNote: "Choose 15 photos only: the first 15 are ticked, tick the others by hand. Use ◀ ▶ to put the photos in order.", stageRead: "Reading the file", stageMatch: "Placing photos on posts", stagePosts: "Reading the units", stageUpload: "Uploading photos", leaveWarn: "Closing this page stops the upload.",
-      verify: "Verify photos", swap: "Swap photos with the next unit", full15: "The unit is at 15 photos. Untick another photo or remove an old one.", oldPhotos: "The unit's current photos: tick the ones to remove", removeFail: "Could not remove the old photos", heicFail: "HEIC photos that could not be converted", converted: "photos converted from HEIC", aiOff: "AI is not available: read with the rules only.", errors: "Errors", planFail: "Could not read the posts. Try again.", edit: "Edit", editDone: "Done", description: "Description", original: "Original message", summaryLoading: "Reading the unit details…", missingField: "Missing", missingNote: "Details missing: press Edit and complete them, or the unit will not be added.",
+      verify: "Verify photos", swap: "Swap photos with the next unit", full15: "The unit is at 15 photos. Untick another photo or remove an old one.", heicFail: "HEIC photos that could not be converted", converted: "photos converted from HEIC", aiOff: "AI is not available: read with the rules only.", errors: "Errors", planFail: "Could not read the posts. Try again.", edit: "Edit", editDone: "Done", description: "Description", original: "Original message", summaryLoading: "Reading the unit details…", missingField: "Missing", missingNote: "Details missing: press Edit and complete them, or the unit will not be added.",
       discard: "Discard", restore: "Restore", restoreAll: "Restore all", discardedWord: "discarded", discardErrors: "Discard units with errors", selectValid: "Select all valid", unchangedSkipped: "photos of unchanged units (skipped)",
       sumLine: function (n, a, b, m, x, z) { return "Will save " + n + " units (" + a + " new, " + b + " updated) · skipping " + m + " (errors " + x + ", discarded " + z + "). Units with no changes are skipped automatically after reading."; }
     }
@@ -61,12 +58,16 @@
     (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
     return e;
   }
+  // Keep zero counts visible and put the number first in either language.
+  function metric(n, label) {
+    return el("span", { class: "cp-metric" }, [el("strong", { text: String(n) }), " " + label]);
+  }
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   var say = function (msg, bad) { out.textContent = ""; out.appendChild(el("p", { class: "card notice" + (bad ? " bad" : ""), role: "status", text: msg })); };
   // A stage with a real percentage (a bar and the number), so a long read never looks stuck.
   var stage = function (label, pct) {
     out.textContent = "";
-    out.appendChild(el("div", { class: "card stack", role: "status", "data-cp-stage": true }, [el("strong", { text: label + " · " + pct + "%" }), el("progress", { max: "100", value: String(pct) })]));
+    out.appendChild(el("div", { class: "card stack", role: "status", "data-cp-stage": true }, [el("strong", { text: label + " · " + pct + "%" }), el("progress", { max: "100", value: String(pct), "aria-label": label })]));
     return sleep(15);
   };
   var base = function (p) { return String(p).split("/").pop(); };
@@ -120,14 +121,7 @@
     var byName = {};
     var byLower = {};
     if (zip) zip.entries.forEach(function (e) { byName[base(e.name)] = e; byLower[base(e.name).toLowerCase()] = e; });
-    var mode = $("mode").value;
-    var units = null;
-    if (mode === "codes") {
-      var r = await fetch(root.getAttribute("data-units-url"), { credentials: "same-origin" });
-      units = r.ok ? (await r.json()).units : [];
-      if (!units.length) return say(TEXT.noUnits, true);
-    }
-    state = { file: file, zip: zip, text: text, byName: byName, byLower: byLower, mode: mode, units: units, aliases: {}, assigned: {}, pick: {}, files: {}, drops: {}, olds: {}, skipped: {}, discarded: {}, sumFailed: false, sumCache: {}, fields: {}, modal: null, codeInfo: null, codeState: null };
+    state = { file: file, zip: zip, text: text, byName: byName, byLower: byLower, assigned: {}, pick: {}, files: {}, skipped: {}, discarded: {}, sumFailed: false, sumCache: {}, fields: {}, modal: null, codeInfo: null, codeState: null };
     if (file.size > 1024 * 1024 * 1024 && /Mobi|Android|iPhone/i.test(navigator.userAgent)) state.bigWarn = true;
     await rememberChat(chatName, text);
     compute();
@@ -149,7 +143,7 @@
     var sameChat = state.chatFp === ChatFingerprint.chatFingerprint(name, ChatFingerprint.firstHeaderOf(text));
     state.chatFp = ChatFingerprint.chatFingerprint(name, ChatFingerprint.firstHeaderOf(text));
     var url = root.getAttribute("data-decisions-url");
-    if (!url || state.mode !== "posts") return;
+    if (!url) return;
     try {
       var r = await fetch(url + "?chat_fp=" + state.chatFp, { credentials: "same-origin" });
       var j = r.ok ? await r.json() : {};
@@ -166,10 +160,9 @@
   }
 
   function compute() {
-    var codes = state.units ? state.units.map(function (u) { return u.code; }) : null;
     var t0 = Date.now();
     state.res = ChatMatch.match(state.text, {
-      since: bounds().since, until: bounds().until, windowMin: Number($("window").value) || 10, sameSender: $("same").checked, pattern: $("pattern").value, codes: codes, aliases: state.aliases
+      since: bounds().since, until: bounds().until, windowMin: Number($("window").value) || 10, sameSender: $("same").checked, pattern: $("pattern").value
     });
     state.files = {};
     steps.push({ step: "match", ms: Date.now() - t0, ok: true, meta: { messages: state.res.stats.messages, photos: state.res.stats.photos, dividers: state.res.stats.dividers || 0, tray: state.res.tray.length } });
@@ -183,7 +176,7 @@
   // zip is read, so a post for an existing unit shows as an update (never as new) before anything is uploaded.
   var codeAsk = 0;
   function checkCodes() {
-    if (!state || state.res.mode !== "posts" || !root.getAttribute("data-codes-url")) return;
+    if (!state || !root.getAttribute("data-codes-url")) return;
     var codes = [];
     state.res.posts.forEach(function (p) { if (p.code && codes.indexOf(p.code) < 0) codes.push(p.code); });
     if (!codes.length) { state.codeState = "done"; return; }
@@ -215,9 +208,15 @@
     refs.slice(0, limit || refs.length).forEach(function (ref, k) {
       var entry = state.zip ? entryOf(ref.name) : null;
       var cell = el("label", { class: "thumb" });
-      var box1 = el("input", { type: "checkbox", checked: Boolean(entry) && pickOf(ref, k, room), disabled: !entry, on: { change: function (ev) {
+      var box1 = el("input", { type: "checkbox", "aria-label": ref.name, checked: Boolean(entry) && pickOf(ref, k, room), disabled: !entry, on: { change: function (ev) {
         var on = refs.filter(function (r, i) { return r.name !== ref.name && entryOf(r.name) && pickOf(r, i, room); }).length;
-        if (ev.target.checked && on >= room) { ev.target.checked = false; say(TEXT.full15, true); return; }
+        var limitNote = box.querySelector("[data-cp-limit]");
+        if (limitNote) limitNote.remove();
+        if (ev.target.checked && on >= room) {
+          ev.target.checked = false;
+          box.prepend(el("p", { class: "warn", "data-cp-limit": true, role: "alert", text: TEXT.full15 }));
+          return;
+        }
         state.pick[ref.name] = ev.target.checked;
         if (moveId) {
           var counter = root.querySelector('[data-cp-count="' + moveId + '"]');
@@ -234,19 +233,13 @@
       }
       if (moveId) {
         cell.appendChild(el("span", { class: "row move" }, [
-          el("button", { type: "button", class: "secondary small", "data-cp-move": "earlier", text: lang === "ar" ? "▶" : "◀", on: { click: function (ev) { ev.preventDefault(); movePhoto(moveId, refs, k, -1); } } }),
-          el("button", { type: "button", class: "secondary small", "data-cp-move": "later", text: lang === "ar" ? "◀" : "▶", on: { click: function (ev) { ev.preventDefault(); movePhoto(moveId, refs, k, 1); } } })
+          el("button", { type: "button", class: "secondary small", "data-cp-move": "earlier", "aria-label": lang === "ar" ? "قدّم الصورة" : "Move photo earlier", text: lang === "ar" ? "▶" : "◀", on: { click: function (ev) { ev.preventDefault(); movePhoto(moveId, refs, k, -1); } } }),
+          el("button", { type: "button", class: "secondary small", "data-cp-move": "later", "aria-label": lang === "ar" ? "أخّر الصورة" : "Move photo later", text: lang === "ar" ? "◀" : "▶", on: { click: function (ev) { ev.preventDefault(); movePhoto(moveId, refs, k, 1); } } })
         ]));
       }
       box.appendChild(cell);
     });
     return box;
-  }
-  function lazy(summary, refs, slots) {
-    var d = el("details", {}, [el("summary", { text: summary })]);
-    var filled = false;
-    d.addEventListener("toggle", function () { if (d.open && !filled) { filled = true; d.appendChild(thumbs(refs, 0, slots)); } });
-    return d;
   }
   var isHeic = function (name) { return /\.(heic|heif)$/i.test(String(name)); };
   // The preview of a HEIC photo needs the converter too; a browser that reads it natively shows it as it is.
@@ -268,7 +261,7 @@
   var summaryOf = function (x) { return state.sumCache[sumKey(x)] || null; };
   function loadSummaries() {
     var url = root.getAttribute("data-summary-url");
-    if (!url || !state || !state.res || state.res.mode !== "posts") return Promise.resolve();
+    if (!url || !state || !state.res) return Promise.resolve();
     var asked = [];
     var keys = [];
     state.res.posts.forEach(function (p) { var k = sumKey(p); if (!state.sumCache[k] && keys.indexOf(k) < 0) { keys.push(k); asked.push({ text: textOf(p), fields: fieldsOf(p) }); } });
@@ -283,7 +276,7 @@
   // ticked (the reason is on its card) until it is fixed. The person's own tick only counts when nothing blocks it. The server
   // checks everything again, so this is the first guard, never the only one.
   function blockOf(x) {
-    if (!state || state.res.mode !== "posts") return null;
+    if (!state) return null;
     var posts = state.res.posts;
     if (x.code) {
       var first = null;
@@ -322,9 +315,8 @@
     return box;
   }
 
-  var idOf = function (x) { return state.res.mode === "codes" ? x.code : String(x.i); };
+  var idOf = function (x) { return String(x.i); };
   var filesOf = function (x) { return state.files[idOf(x)] || x.files; };
-  var dropCount = function (id) { var d = state.drops[id] || {}; return Object.keys(d).filter(function (k) { return d[k]; }).length; };
   // The matcher was unsure about this unit's photos: the person swaps them with the next unit's in one click.
   function swapWithNext(list, k) {
     var a = list[k];
@@ -334,29 +326,6 @@
     state.files[idOf(b)] = fa;
     render();
   }
-  // The unit's current photos (loaded when opened): tick the ones to remove to make room for new ones.
-  function oldPhotos(code) {
-    var d = el("details", {}, [el("summary", { text: TEXT.oldPhotos })]);
-    var filled = false;
-    d.addEventListener("toggle", function () {
-      if (!d.open || filled) return;
-      filled = true;
-      fetch(root.getAttribute("data-unit-photos-url").replace("{code}", encodeURIComponent(code)), { credentials: "same-origin" })
-        .then(function (r) { return r.ok ? r.json() : { photos: [] }; })
-        .then(function (j) {
-          var box = el("div", { class: "row thumbs" });
-          (j.photos || []).forEach(function (ph) {
-            var on = Boolean((state.drops[code] || {})[ph.id]);
-            var cb = el("input", { type: "checkbox", checked: on, on: { change: function (ev) { state.drops[code] = state.drops[code] || {}; state.drops[code][ph.id] = ev.target.checked; render(); } } });
-            box.appendChild(el("label", { class: "thumb" }, [cb, el("img", { src: ph.url, alt: "", width: "64", height: "64", loading: "lazy" })]));
-          });
-          d.appendChild(box);
-        })
-        .catch(function () {});
-    });
-    return d;
-  }
-
   // The state of a post's code: update of an existing unit, a free code, a unit the person may not change, or a repeat in this zip.
   function codeBadge(x, list) {
     if (!x.code) return null;
@@ -446,69 +415,59 @@
     out.textContent = "";
     if (state.bigWarn) out.appendChild(el("p", { class: "card notice", text: TEXT.big }));
     var totalPhotos = 0;
-    var list = entries();
+    var list = r.posts;
     list.forEach(function (x) { totalPhotos += x.files.length; });
-    out.appendChild(el("p", { class: "card", "data-cp-summary": true, text: list.length + " " + TEXT.units + " · " + totalPhotos + " " + TEXT.photos + " · " + TEXT.pattern + ": " + TEXT["p_" + r.pattern] + (r.stats.omittedMedia ? " · " + r.stats.omittedMedia + " " + TEXT.omitted : "") + (r.stats.skippedMedia ? " · " + r.stats.skippedMedia + " " + TEXT.skippedMedia : "") + (r.stats.duplicates ? " · " + r.stats.duplicates + " " + TEXT.duplicates : "") }));
+    out.appendChild(el("div", { "data-cp-summary": true }, [
+      metric(list.length, TEXT.units), metric(totalPhotos, TEXT.photos),
+      r.stats.omittedMedia ? metric(r.stats.omittedMedia, TEXT.omitted) : null,
+      r.stats.skippedMedia ? metric(r.stats.skippedMedia, TEXT.skippedMedia) : null,
+      r.stats.duplicates ? metric(r.stats.duplicates, TEXT.duplicates) : null,
+      el("span", { class: "muted", text: TEXT.pattern + ": " + TEXT["p_" + r.pattern] })
+    ]));
+    if (!list.length) out.appendChild(el("p", { class: "card notice", role: "status", text: TEXT.noPosts }));
     if (r.stats.truncated) out.appendChild(el("p", { class: "muted", text: TEXT.cap }));
-    if (r.mode === "posts") out.appendChild(bulkBar());
+    out.appendChild(bulkBar());
 
-    var existing = {};
-    (state.units || []).forEach(function (u) { existing[u.code] = u.photos; });
     var ol = el("ol", { class: "results", "data-cp-list": true });
     var modalCtx = null;
     list.forEach(function (x, k) {
-      if (r.mode === "posts" && state.discarded[String(x.i)]) return;
-      var id = r.mode === "codes" ? x.code : String(x.i);
+      if (state.discarded[String(x.i)]) return;
+      var id = idOf(x);
       var seenRef = {};
       var refs = filesOf(x).concat(assignedTo(id)).filter(function (f) { if (seenRef[f.name]) return false; seenRef[f.name] = true; return true; });
-      var gallery = r.mode === "posts";
-      var slots = Math.max(0, MAXP - (existing[id] || 0) + dropCount(id));
+      var slots = MAXP;
       // The sender is often a phone number: keep it left-to-right inside Arabic text ("+20 111 161 6455", not "20 111 161 6455 +"). A name stays auto.
       var titleNode = function () {
-        var strong = el("strong", { text: r.mode === "codes" ? x.code : TEXT.post + " " + (k + 1) });
-        if (r.mode !== "codes" && x.sender) {
+        var strong = el("strong", { text: TEXT.post + " " + (k + 1) });
+        if (x.sender) {
           strong.appendChild(document.createTextNode(" · "));
           strong.appendChild(el("bdi", { dir: /^[+\d\s().-]+$/.test(x.sender) ? "ltr" : "auto", text: x.sender }));
         }
         return strong;
       };
-      var badge = gallery ? codeBadge(x, list) : null;
-      var picked = refs.filter(function (f, i) { return entryOf(f.name) && pickOf(f, i, slots); }).length;
-      var info = refs.length + " " + TEXT.photos + (existing[id] ? " · " + TEXT.existing + " (" + existing[id] + ")" : "") + (x.over ? " · " + x.over + " " + TEXT.overCap : "") + (refs.length > slots ? " · " + slots + " / " + MAXP : "") + (x.videos ? " · 🎞 " + x.videos + " " + TEXT.videos : "");
-      var editBtn = gallery ? el("button", { type: "button", class: "secondary small", "data-cp-edit": id, text: "✏️ " + TEXT.edit, on: { click: function () { state.modal = id; render(); } } }) : null;
+      var badge = codeBadge(x, list);
+      var info = refs.length + " " + TEXT.photos + (x.over ? " · " + x.over + " " + TEXT.overCap : "") + (refs.length > slots ? " · " + slots + " / " + MAXP : "") + (x.videos ? " · 🎞 " + x.videos + " " + TEXT.videos : "");
+      var editBtn = el("button", { type: "button", class: "secondary small", "data-cp-edit": id, text: "✏️ " + TEXT.edit, on: { click: function () { state.modal = id; render(); } } });
       var warnings = el("div", { class: "row uc-warns" }, [
         x.verify ? el("span", { class: "warn", "data-cp-verify": id, text: "⚠️ " + TEXT.verify }) : null,
         x.verify && list[k + 1] ? el("button", { type: "button", class: "secondary small", "data-cp-swap": id, text: "⇄ " + TEXT.swap, on: { click: function () { swapWithNext(list, k); } } }) : null
       ]);
-      if (gallery) {
-        if (state.modal === id) modalCtx = { id: id, x: x, refs: refs, slots: slots, k: k };
-        var reason = blockOf(x);
-        var discardBtn = el("button", { type: "button", class: "secondary small", "data-cp-discard": id, text: "🗑 " + TEXT.discard, on: { click: function () { state.discarded[id] = true; render(); } } });
-        ol.appendChild(el("li", { class: "card unit-card" + (reason ? " is-bad" : ""), "data-cp-unit": id }, [
-          el("div", { class: "uc-head" }, [
-            el("input", { type: "checkbox", "data-cp-pick": id, checked: isIncluded(x), disabled: Boolean(reason), title: reason || null, on: { change: function (ev) { state.skipped[id] = !ev.target.checked; refreshApply(); } } }),
-            el("div", { class: "uc-title" }, [badge, titleNode(), el("span", { class: "muted", text: info })]),
-            x.code ? el("span", { class: "uc-code", text: x.code }) : null,
-            editBtn,
-            discardBtn
-          ]),
-          reason ? el("div", { class: "uc-alert", role: "alert", "data-cp-block": id, text: "⛔ " + reason }) : null,
-          x.text ? summaryBox(x) : null,
-          x.text ? el("details", { class: "ie-original", "data-cp-original": id }, [el("summary", { text: "💬 " + TEXT.original }), el("p", { dir: "auto", text: origOf(x) })]) : null,
-          warnings,
-          refs.length ? miniStrip(refs, slots) : null
-        ]));
-        return;
-      }
-      ol.appendChild(el("li", { class: "card", "data-cp-unit": id }, [
-        el("div", { class: "row" }, [
-          el("input", { type: "checkbox", "data-cp-pick": id, checked: !state.skipped[id], on: { change: function (ev) { state.skipped[id] = !ev.target.checked; refreshApply(); } } }),
-          titleNode(),
-          el("span", { class: "muted", text: info })
+      if (state.modal === id) modalCtx = { id: id, x: x, refs: refs, slots: slots, k: k };
+      var reason = blockOf(x);
+      var discardBtn = el("button", { type: "button", class: "secondary small", "data-cp-discard": id, text: "🗑 " + TEXT.discard, on: { click: function () { state.discarded[id] = true; render(); } } });
+      ol.appendChild(el("li", { class: "card unit-card" + (reason ? " is-bad" : ""), "data-cp-unit": id }, [
+        el("div", { class: "uc-head" }, [
+          el("input", { type: "checkbox", "data-cp-pick": id, "aria-label": TEXT.post + " " + (k + 1), checked: isIncluded(x), disabled: Boolean(reason), title: reason || null, on: { change: function (ev) { state.skipped[id] = !ev.target.checked; refreshApply(); } } }),
+          el("div", { class: "uc-title" }, [badge, titleNode(), el("span", { class: "muted", text: info })]),
+          x.code ? el("span", { class: "uc-code", text: x.code }) : null,
+          editBtn,
+          discardBtn
         ]),
+        reason ? el("div", { class: "uc-alert", role: "alert", "data-cp-block": id, text: "⛔ " + reason }) : null,
+        x.text ? summaryBox(x) : null,
+        x.text ? el("details", { class: "ie-original", "data-cp-original": id }, [el("summary", { text: "💬 " + TEXT.original }), el("p", { dir: "auto", text: origOf(x) })]) : null,
         warnings,
-        refs.length ? lazy(refs.length + " " + TEXT.photos, refs, slots) : null,
-        r.mode === "codes" && existing[id] ? oldPhotos(id) : null
+        refs.length ? miniStrip(refs, slots) : null
       ]));
     });
     out.appendChild(ol);
@@ -524,29 +483,8 @@
       });
       out.appendChild(tray);
     }
-    if (r.unknownCodes && r.unknownCodes.length) {
-      out.appendChild(el("h3", { text: TEXT.unknown + " (" + r.unknownCodes.length + ")" }));
-      var ul = el("ul", { "data-cp-unknown": true });
-      r.unknownCodes.forEach(function (u) {
-        var li = el("li", {}, [el("code", { text: u.token })]);
-        u.suggestions.forEach(function (s) {
-          li.appendChild(el("button", { type: "button", class: "secondary", text: TEXT.use + " " + s, on: { click: function () { state.aliases[ChatMatch.normCode(u.token)] = s; compute(); } } }));
-        });
-        ul.appendChild(li);
-      });
-      out.appendChild(ul);
-    }
-    if (r.noPhotos && r.noPhotos.length) {
-      var d = el("details", {}, [el("summary", { text: TEXT.noPhotos + " (" + r.noPhotos.length + ")" })]);
-      d.appendChild(el("p", { class: "muted", text: r.noPhotos.slice(0, 300).join("، ") + (r.noPhotos.length > 300 ? " …" : "") }));
-      out.appendChild(d);
-    }
-    if (r.mode === "codes") {
-      var sel = el("select", { "data-cp-have": true }, [el("option", { value: "add", text: TEXT.addNew }), el("option", { value: "skip", text: TEXT.skipHave })]);
-      out.appendChild(el("label", {}, [sel]));
-    }
-    if (r.mode === "posts") out.appendChild(el("p", { class: "card notice", role: "status", "data-cp-save-line": true, text: saveLine() }));
-    out.appendChild(el("div", { class: "cp-actions" }, [el("button", { type: "button", "data-cp-apply": true, disabled: r.mode === "posts" && !includedPosts().length, text: applyLabel(), on: { click: apply } })]));
+    out.appendChild(el("p", { class: "card notice", role: "status", "data-cp-save-line": true, text: saveLine() }));
+    out.appendChild(el("div", { class: "cp-actions" }, [el("button", { type: "button", "data-cp-apply": true, disabled: !includedPosts().length, text: applyLabel(), on: { click: apply } })]));
   }
 
   // Posts mode, above the list: discard / select in bulk, and the posts thrown out (with Restore).
@@ -584,11 +522,11 @@
   }
 
   // The upload button says what AI may cost: up to the per-post credits × the posts ticked (only a post the normal reader cannot
-  // read is sent to AI), or that it is rules only. Units photos-by-code never use AI.
+  // read is sent to AI), or that it is rules only.
   var aiBox = function () { return $("ai"); };
   var aiOn = function () { return Boolean(aiBox() && aiBox().checked); };
   function applyLabel() {
-    if (!state || state.res.mode !== "posts") return TEXT.apply;
+    if (!state) return TEXT.apply;
     var n = includedPosts().length;
     var base = TEXT.apply + " (" + n + ")";
     if (!aiBox()) return base;
@@ -601,27 +539,13 @@
     var b = root.querySelector("[data-cp-apply]");
     if (b) {
       b.textContent = applyLabel();
-      if (state && state.res.mode === "posts") b.disabled = !includedPosts().length;
+      if (state) b.disabled = !includedPosts().length;
     }
     var line = root.querySelector("[data-cp-save-line]");
-    if (line && state && state.res.mode === "posts") line.textContent = saveLine();
+    if (line && state) line.textContent = saveLine();
   }
 
-  // The units (or posts) shown and sent: the matched ones, plus units that only got photos placed by hand.
-  function entries() {
-    var r = state.res;
-    if (r.mode !== "codes") return r.posts;
-    var have = {};
-    r.units.forEach(function (u) { have[u.code] = true; });
-    var extra = [];
-    Object.keys(state.assigned).forEach(function (gid) {
-      var code = state.assigned[gid].id;
-      if (!have[code]) { have[code] = true; extra.push({ code: code, files: [], messages: 0, over: 0 }); }
-    });
-    return r.units.concat(extra);
-  }
-
-  // A tray group is placed by typing a code (codes mode) or choosing a post (posts mode); the choice sticks by file name.
+  // Assign ambiguous photos to the chosen post by file name.
   function assignedTo(id) {
     var refs = [];
     Object.keys(state.assigned).forEach(function (gid) {
@@ -638,26 +562,10 @@
       else delete state.assigned[g.id];
       render();
     };
-    if (state.res.mode === "codes") {
-      var listId = "cp-codes";
-      if (!document.getElementById(listId)) {
-        var dl = el("datalist", { id: listId });
-        state.units.slice(0, 5000).forEach(function (u) { dl.appendChild(el("option", { value: u.code })); });
-        root.appendChild(dl);
-      }
-      var input = el("input", { type: "text", list: listId, placeholder: TEXT.assign, "data-cp-code": g.id });
-      input.addEventListener("change", function () {
-        var v = ChatMatch.normCode(input.value);
-        var hit = state.units.filter(function (u) { return ChatMatch.normCode(u.code) === v; })[0];
-        if (hit) done(hit.code);
-      });
-      wrap.appendChild(input);
-    } else {
-      var select = el("select", { "data-cp-post": g.id }, [el("option", { value: "", text: TEXT.skip })]);
-      state.res.posts.forEach(function (p, k) { select.appendChild(el("option", { value: String(p.i), text: TEXT.post + " " + (k + 1) + ": " + p.text.slice(0, 40) })); });
-      select.addEventListener("change", function () { done(select.value || null); });
-      wrap.appendChild(select);
-    }
+    var select = el("select", { "data-cp-post": g.id, "aria-label": TEXT.post }, [el("option", { value: "", text: TEXT.skip })]);
+    state.res.posts.forEach(function (p, k) { select.appendChild(el("option", { value: String(p.i), text: TEXT.post + " " + (k + 1) + ": " + p.text.slice(0, 40) })); });
+    select.addEventListener("change", function () { done(select.value || null); });
+    wrap.appendChild(select);
     var a = state.assigned[g.id];
     if (a) wrap.appendChild(el("span", { class: "muted", text: TEXT.assigned + " " + a.id }));
     return wrap;
@@ -725,23 +633,15 @@
     return { failed: true };
   }
 
-  // The work list: [{ ref, url }] in order; codes mode posts straight to the unit, posts mode to the import's post.
-  function plan() {
-    var r = state.res;
-    var have = $("have") ? $("have").value : "add";
+  // Photos stay in the chosen order within each post.
+  function plan(chosen) {
     var tasks = [];
     var gone = 0;
-    var picks = {};
-    if (r.mode === "codes") entries().forEach(function (u) { picks[u.code] = filesOf(u); });
-    else r.posts.forEach(function (p) { picks[String(p.i)] = filesOf(p); });
-    Object.keys(picks).forEach(function (id) {
-      if (r.mode === "posts" ? !includedPosts().some(function (x) { return String(x.i) === id; }) : state.skipped[id]) return;
-      var existing = r.mode === "codes" ? (state.units.filter(function (u) { return u.code === id; })[0] || {}).photos || 0 : 0;
-      if (existing && have === "skip") return;
+    chosen.forEach(function (post) {
+      var id = idOf(post);
       var seen = {};
-      var slots = Math.max(0, MAXP - existing + dropCount(id));
-      var refs = picks[id].concat(assignedTo(id)).filter(function (x) { if (seen[x.name]) return false; seen[x.name] = true; return true; });
-      refs = refs.filter(function (x, k) { return pickOf(x, k, slots); }).slice(0, slots);
+      var refs = filesOf(post).concat(assignedTo(id)).filter(function (x) { if (seen[x.name]) return false; seen[x.name] = true; return true; });
+      refs = refs.filter(function (x, k) { return pickOf(x, k, MAXP); }).slice(0, MAXP);
       refs.forEach(function (ref) {
         var entry = state.zip ? entryOf(ref.name) : null;
         if (!entry) gone++;
@@ -752,62 +652,45 @@
   }
 
   async function apply() {
-    var p = plan();
-    var postsMode = state.res.mode === "posts";
-    if (postsMode ? !includedPosts().length : !p.tasks.length) return say(TEXT.nothing, true);
+    var chosen = includedPosts();
+    if (!chosen.length) return;
+    var p = plan(chosen);
     var importId = null;
     var aiNote = null;
     var untouched = 0;
-    if (postsMode) {
-      var chosen = includedPosts();
-      var j0 = null;
-      await stage(TEXT.stagePosts + " (" + chosen.length + ")", 35);
-      try {
-        j0 = await timed("plan", async function () {
-          var r0 = await fetch(root.getAttribute("data-plan-url"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify({ filename: state.file.name, chat_fp: state.chatFp || null, ai: aiOn(), posts: chosen.map(function (x) { return { sender: x.sender, at: x.at, text: textOf(x), orig: origOf(x), fields: fieldsOf(x) }; }) }) });
-          var j = await r0.json().catch(function () { return {}; });
-          if (!r0.ok || !j.id) { var e = new Error(j.message || (r0.status === 422 ? TEXT.noPosts : TEXT.planFail)); e.code = j.error || "http_" + r0.status; throw e; }
-          return j;
-        }, { posts: chosen.length, ai: aiOn() });
-      } catch (err) {
-        flush();
-        return say(err.message || TEXT.planFail, true);
-      }
-      importId = j0.id;
-      aiNote = j0.message || null;
-      var index = {};
-      chosen.forEach(function (x, k) { index[String(x.i)] = k; });
-      // A post the plan found to be an existing unit with no changes (or not the person's) is not saved: its photos are not uploaded.
-      var kinds = j0.kinds || {};
-      var memory = j0.remembered || {};
-      var before = p.tasks.length;
-      // A post saved or discarded in an earlier import of this chat is not saved again: its photos are not uploaded either.
-      p.tasks = p.tasks.filter(function (t) { var row = String(index[t.id] + 1); var kd = kinds[row]; return kd !== "unchanged" && kd !== "forbidden" && memory[row] !== "saved" && memory[row] !== "discarded"; });
-      untouched = before - p.tasks.filter(function (t) { return index[t.id] !== undefined; }).length;
-      p.tasks = p.tasks.filter(function (t) { return index[t.id] !== undefined; }).map(function (t) { t.url = root.getAttribute("data-plan-photo-url").replace("{id}", importId).replace("{row}", index[t.id] + 1); return t; });
-    } else {
-      p.tasks.forEach(function (t) { t.url = root.getAttribute("data-unit-url").replace("{code}", encodeURIComponent(t.id)); });
-      var dropFail = 0;
-      var codesToClean = Object.keys(state.drops).filter(function (c) { return dropCount(c) && !state.skipped[c]; });
-      if (codesToClean.length) {
-        await timed("remove_old", async function () {
-          for (var q = 0; q < codesToClean.length; q++) {
-            var code = codesToClean[q];
-            var ids = Object.keys(state.drops[code]).filter(function (k) { return state.drops[code][k]; });
-            var rr = await fetch(root.getAttribute("data-unit-remove-url").replace("{code}", encodeURIComponent(code)), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify({ ids: ids }) }).catch(function () { return { ok: false }; });
-            if (!rr.ok) dropFail++;
-          }
-        }, { units: codesToClean.length });
-      }
+    var j0 = null;
+    await stage(TEXT.stagePosts + " (" + chosen.length + ")", 35);
+    try {
+      j0 = await timed("plan", async function () {
+        var r0 = await fetch(root.getAttribute("data-plan-url"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify({ filename: state.file.name, chat_fp: state.chatFp || null, ai: aiOn(), posts: chosen.map(function (x) { return { sender: x.sender, at: x.at, text: textOf(x), orig: origOf(x), fields: fieldsOf(x) }; }) }) });
+        var j = await r0.json().catch(function () { return {}; });
+        if (!r0.ok || !j.id) { var e = new Error(j.message || (r0.status === 422 ? TEXT.noPosts : TEXT.planFail)); e.code = j.error || "http_" + r0.status; throw e; }
+        return j;
+      }, { posts: chosen.length, ai: aiOn() });
+    } catch (err) {
+      flush();
+      return say(err.message || TEXT.planFail, true);
     }
-    run = { cancelled: false, done: 0, total: p.tasks.length, started: Date.now(), counts: { ok: 0, dup: 0, full: 0, unreadable: 0, failed: 0, heic: 0, missing: p.gone, skipped: untouched }, converted: 0, errors: {}, aiNote: aiNote, dropFail: typeof dropFail === "number" ? dropFail : 0, note: "" };
+    importId = j0.id;
+    aiNote = j0.message || null;
+    var index = {};
+    chosen.forEach(function (x, k) { index[String(x.i)] = k; });
+    // A post the plan found to be an existing unit with no changes (or not the person's) is not saved: its photos are not uploaded.
+    var kinds = j0.kinds || {};
+    var memory = j0.remembered || {};
+    var before = p.tasks.length;
+    // A post saved or discarded in an earlier import of this chat is not saved again: its photos are not uploaded either.
+    p.tasks = p.tasks.filter(function (t) { var row = String(index[t.id] + 1); var kd = kinds[row]; return kd !== "unchanged" && kd !== "forbidden" && memory[row] !== "saved" && memory[row] !== "discarded"; });
+    untouched = before - p.tasks.filter(function (t) { return index[t.id] !== undefined; }).length;
+    p.tasks = p.tasks.filter(function (t) { return index[t.id] !== undefined; }).map(function (t) { t.url = root.getAttribute("data-plan-photo-url").replace("{id}", importId).replace("{row}", index[t.id] + 1); return t; });
+    run = { cancelled: false, done: 0, total: p.tasks.length, started: Date.now(), counts: { ok: 0, dup: 0, full: 0, unreadable: 0, failed: 0, heic: 0, missing: p.gone, skipped: untouched }, converted: 0, errors: {}, aiNote: aiNote, note: "" };
     var wake = null;
     try { if (navigator.wakeLock) wake = await navigator.wakeLock.request("screen"); } catch (err) { wake = null; }
     out.textContent = "";
-    var bar = el("progress", { max: String(run.total), value: "0", "data-cp-progress": true });
+    var bar = el("progress", { max: String(run.total || 1), value: "0", "aria-label": TEXT.stageUpload, "data-cp-progress": true });
     var line = el("p", { "data-cp-progress-text": true });
-    var cancel = el("button", { type: "button", class: "secondary", text: TEXT.cancel, on: { click: function () { run.cancelled = true; } } });
-    var title = el("strong", { text: TEXT.stageUpload + " · 0%" });
+    var cancel = el("button", { type: "button", class: "secondary", text: TEXT.cancel, on: { click: function () { run.cancelled = true; cancel.disabled = true; cancel.textContent = lang === "ar" ? "جاري الإلغاء…" : "Cancelling…"; } } });
+    var title = el("strong", { role: "status", text: TEXT.stageUpload + " · 0%" });
     out.appendChild(el("div", { class: "card stack", "data-cp-upload": true }, [title, bar, line, el("p", { class: "muted", text: TEXT.keepOpen + " " + TEXT.leaveWarn }), cancel]));
     var leave = function (ev) { ev.preventDefault(); ev.returnValue = ""; return ""; };
     window.addEventListener("beforeunload", leave);
@@ -862,20 +745,20 @@
   function finish(importId) {
     var c = run.counts;
     out.textContent = "";
-    var parts = [[c.ok, TEXT.uploaded], [c.dup, TEXT.dup], [c.full, TEXT.full], [c.unreadable, TEXT.unreadable], [c.missing, TEXT.missing], [c.skipped, TEXT.unchangedSkipped], [c.failed, TEXT.failed]].filter(function (x) { return x[0]; }).map(function (x) { return x[0] + " " + x[1]; });
-    if (c.heic) parts.push(c.heic + " " + TEXT.heicFail);
-    if (run.converted) parts.push(run.converted + " " + TEXT.converted);
-    out.appendChild(el("p", { class: "card notice", role: "status", "data-cp-done": true, text: (run.cancelled ? TEXT.cancelled : TEXT.done) + ": " + parts.join(" · ") }));
+    var parts = [[c.ok, TEXT.uploaded], [c.dup, TEXT.dup], [c.full, TEXT.full], [c.unreadable, TEXT.unreadable], [c.missing, TEXT.missing], [c.skipped, TEXT.unchangedSkipped], [c.failed, TEXT.failed], [c.heic, TEXT.heicFail], [run.converted, TEXT.converted]]
+      .filter(function (x, i) { return i === 0 || x[0]; })
+      .map(function (x) { return metric(x[0], x[1]); });
+    out.appendChild(el("div", { role: "status", "data-cp-done": true }, [
+      el("h3", { text: run.cancelled ? TEXT.cancelled : TEXT.done })
+    ].concat(parts)));
     var errs = Object.keys(run.errors || {});
-    if (run.dropFail) errs.push(TEXT.removeFail);
     if (errs.length) out.appendChild(el("p", { class: "card notice bad", role: "alert", "data-cp-errors": true, text: TEXT.errors + ": " + errs.join(" · ") }));
     if (run.aiNote) out.appendChild(el("p", { class: "card notice", role: "status", text: TEXT.aiOff + " " + run.aiNote }));
     steps.push({ step: "upload", ms: Date.now() - run.started, ok: !(c.failed || errs.length), meta: { ok: c.ok, dup: c.dup, failed: c.failed, unreadable: c.unreadable, heic: c.heic, converted: run.converted, total: run.total } });
     flush();
-    if (importId) out.appendChild(el("a", { class: "btn", href: "/app/import/" + importId, text: TEXT.seeReview }));
-    else out.appendChild(el("a", { class: "btn", href: "/app/units", text: TEXT.seeUnits }));
+    out.appendChild(el("a", { class: "btn", href: "/app/import/" + importId, text: TEXT.seeReview }));
     // Anything that went wrong stays on screen; a clean run goes straight to the review.
-    if (importId && !run.cancelled && !errs.length && !c.failed && !c.heic) window.location.replace("/app/import/" + importId);
+    if (!run.cancelled && !errs.length && !c.failed && !c.heic) window.location.replace("/app/import/" + importId);
   }
 
   // The Read button is locked and shows a spinner until the unit list and the reading are done.

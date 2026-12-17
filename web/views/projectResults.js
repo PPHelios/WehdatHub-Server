@@ -52,7 +52,7 @@ function resultsView(lang, r, state) {
   const f = r.filters || {};
   return html`<section class="stack" data-ask-results>
   <div class="rchips">${(r.chips || []).map((c) => html`<a class="rchip" data-chip="${c.key}" data-track="chip_drop" data-detail="${c.key}" href="${link({ drop: [...dropped, c.key].join(",") })}">${CHIP_TEXT[c.key] ? CHIP_TEXT[c.key](c.value, lang) : c.key}</a>`)}${dropped.length ? html`<a class="rchip reset" href="${link({ drop: "" })}">${L(lang, "رجّع الفلاتر", "Reset filters")}</a>` : ""}</div>
-  <form method="get" action="${base}" class="rfilters" data-results-filters data-track="filter">
+  <form method="get" action="${base}" class="ui-card rfilters" data-results-filters data-track="filter">
     <input type="hidden" name="q" value="${q}"><input type="hidden" name="f" value="${r.token || ""}"><input type="hidden" name="sl" value="${r.log_id || ""}"><input type="hidden" name="sort" value="${sort}"><input type="hidden" name="drop" value="${drop || ""}">
     <label>${L(lang, "السعر من", "Price from")} <input name="pmin" inputmode="decimal" dir="ltr" size="9" value="${f.price_min ?? ""}"></label>
     <label>${L(lang, "لحد", "to")} <input name="pmax" inputmode="decimal" dir="ltr" size="9" value="${f.price_max ?? ""}"></label>

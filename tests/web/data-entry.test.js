@@ -24,7 +24,13 @@ test("data entry lands on units and is kept out of leads and imports", async () 
   const home = await agent.get("/app/");
   expect(home.status).toBe(303);
   expect(home.headers.location).toBe("/app/units");
-  expect((await agent.get("/app/units")).status).toBe(200);
+  const units = await agent.get("/app/units").expect(200);
+  expect(units.text).toContain("added=week");
+  await h.insertListing({ code: "MY-ENTRY", broker_id: h.BROKERS.colleague.id });
+  await h.insertListing({ code: "OTHER-ENTRY", broker_id: h.BROKERS.broker.id });
+  const own = await agent.get("/app/units?added=week").expect(200);
+  expect(own.text).toContain("MY-ENTRY");
+  expect(own.text).not.toContain("OTHER-ENTRY");
   expect((await agent.get("/app/leads")).status).toBe(303);
   expect((await agent.get("/app/deals")).status).toBe(303);
 });

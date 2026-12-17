@@ -257,6 +257,7 @@ function register(web, { pool, page }) {
       title: L(lang, "بحث", "Search"),
       nav: "search",
       body: html`${searchUrl ? html`<span data-search-url="${searchUrl}" hidden></span>` : ""}${searchBox(q, lang, { voice: req.query.voice === "1", market: filters?.market || market })}
+${!q && !req.query.f && !filters && !message && !market && !req.query.voice ? await require("../todayCards").priorities(pool, broker, new Date(), req.query.scope, lang === "en", true) : ""}
 ${refineForm(filters || {}, lang)}
 ${message ? html`<p class="card notice">${message}${message.startsWith("📝") ? html` <a href="/app/units/new">${L(lang, "إضافة وحدة", "Add a unit")}</a>` : ""}</p>` : ""}
 ${results}`
@@ -315,18 +316,19 @@ ${results}`
     return page(req, res, {
       title: L(lang, "البحث المحفوظ", "Saved searches"),
       nav: "search",
-      body: html`<h1>⭐ ${L(lang, "البحث المحفوظ", "Saved searches")}</h1>
+      body: html`<h1>${icon("star", 22)} ${L(lang, "البحث المحفوظ", "Saved searches")}</h1>
 ${items.length
   ? html`<ul class="results">${items.map(
-      ({ s, filters, total, fresh }) => html`<li class="card row" data-saved="${s.id}">
-  <a href="/app/searches/${s.id}"><strong>${s.alerts ? "🔔 " : ""}${s.name}</strong></a>
+      ({ s, filters, total, fresh }) => html`<li class="ui-card tracking-record" data-saved="${s.id}">
+  <a class="tracking-title" href="/app/searches/${s.id}">${icon(s.alerts ? "bell" : "star", 17)}<strong>${s.name}</strong></a>
   <span class="muted">${stripStars(formatInterpretation({ filters }, lang))}</span>
-  <span>${L(lang, `${total} وحدة`, `${total} unit(s)`)}</span>
+  <div class="tracking-footer"><div class="tracking-counts"><span class="ui-pill">${L(lang, `${total} وحدة`, `${total} unit(s)`)}</span>
   ${fresh ? html`<span class="ok" data-new="${fresh}">🆕 ${L(lang, `${fresh} جديد`, `${fresh} new`)}</span>` : ""}
-  <form method="post" action="/app/searches/${s.id}/delete" data-confirm="${L(lang, `تمسح البحث «${s.name}»؟ مش هينفع ترجع.`, `Delete the saved search “${s.name}”? This can't be undone.`)}"><button class="link" type="submit">${L(lang, "حذف", "Delete")}</button></form>
+  </div>
+  <form method="post" action="/app/searches/${s.id}/delete" data-confirm="${L(lang, `تمسح البحث «${s.name}»؟ مش هينفع ترجع.`, `Delete the saved search “${s.name}”? This can't be undone.`)}"><button class="ui-btn quiet tracking-danger" type="submit">${icon("trash", 16)} ${L(lang, "حذف", "Delete")}</button></form></div>
 </li>`
     )}</ul>`
-  : html`<p class="card">${L(lang, "مفيش بحث محفوظ لسه. ابحث واضغط «احفظ البحث».", "No saved searches yet. Search, then tap Save search.")}</p>`}`
+  : html`<p class="card">${L(lang, "مفيش بحث محفوظ لسه. ابحث واضغط «احفظ البحث».", "No saved searches yet. Run a search, then choose Save search.")} <a class="ui-btn quiet" href="/app/search">${L(lang, "ابدأ بحث", "Start a search")}</a></p>`}`
     });
   });
 
@@ -344,7 +346,7 @@ ${items.length
     return page(req, res, {
       title: rows[0].name,
       nav: "search",
-      body: html`<h1>⭐ ${rows[0].name}</h1>${resultsSection({ brokerId: broker.id, covers, res: out, filters, token, page: 1, lang, savedId: rows[0].id })}${refineForm(filters, lang)}`
+      body: html`<header class="row between tracking-header"><h1>${icon("star", 22)} ${rows[0].name}</h1><a class="ui-btn quiet" href="/app/searches">${L(lang, "البحث المحفوظ", "Saved searches")}</a></header>${resultsSection({ brokerId: broker.id, covers, res: out, filters, token, page: 1, lang, savedId: rows[0].id })}${refineForm(filters, lang)}`
     });
   });
 

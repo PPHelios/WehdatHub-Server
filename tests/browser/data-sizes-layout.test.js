@@ -60,6 +60,8 @@ const audit = (scrollers) => {
     if (!e.getClientRects().length || !(e.textContent || "").trim() || inScroller(e) || e.closest(".sr-only, [hidden], thead")) continue;
     const cs = getComputedStyle(e);
     if (cs.overflowX !== "hidden" && cs.overflowX !== "clip") continue;
+    // the laptop side menu folds to an icon rail: its labels are hidden on purpose (opacity 0, still read by screen readers) until hover or focus
+    if (e.matches(".sidemenu") && [...e.querySelectorAll(":is(a, summary) span")].every((s) => getComputedStyle(s).opacity === "0")) continue;
     if (e.scrollWidth > e.clientWidth + 2 && cs.textOverflow !== "ellipsis" && e.clientWidth > 0 && !e.matches("html, body")) out.push(`text cut off: ${label(e)} (${e.scrollWidth} > ${e.clientWidth})`);
   }
   // Controls on top of each other: visible links, buttons and fields whose boxes overlap (not parent/child, not fixed bars over content).

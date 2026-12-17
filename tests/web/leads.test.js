@@ -26,6 +26,24 @@ const leadRow = async (ref = 1) => (await h.query("SELECT * FROM leads WHERE ref
 const versionOf = (text) => Number((text.match(/name="version" value="(\d+)"/) || [])[1]);
 
 describe("the list", () => {
+  test("lead source appears on cards and the original creator is credited in both logs", async () => {
+    await capture("broker", { name: "Test prospect", source: "Instagram" });
+    await h.query("UPDATE leads SET assigned_broker_id = $1, follow_up_status = 'open', next_follow_up_at = now() - interval '2 hours' WHERE ref = 1", [h.BROKERS.colleague.id]);
+    const { agent } = await signIn(h, "admin");
+    const list = await agent.get("/app/leads?lang=en&tab=overdue").expect(200);
+    expect(list.text).not.toContain("Overdue follow-ups per broker");
+    expect(list.text).toContain(" · 1 late");
+    const card = list.text.split('data-lead="L-0001"')[1].split("</li>")[0];
+    expect(card).toContain("Instagram");
+    expect(card).not.toContain("Added by");
+    const creator = (await row("broker")).name;
+    const detail = await agent.get("/app/leads/L-0001?lang=en").expect(200);
+    expect(detail.text.split("</article>")[0]).not.toContain("Added by");
+    expect(detail.text.split('id="timeline"')[1]).toContain("Added by <bdi>" + creator);
+    const log = await agent.get("/app/leads/L-0001/history?lang=en").expect(200);
+    expect(log.text).toContain("Added by <bdi>" + creator);
+  });
+
   test("brokers see their own leads, managers all with the pipeline; the other agency nothing", async () => {
     await capture("broker", { name: "Sara Mine" });
     await capture("colleague", { phones: "01112345678", name: "Omar Theirs" });
@@ -98,7 +116,7 @@ describe("add a lead", () => {
     const n = await form(c.agent, "/app/leads/check", c.csrf, { phone1: "01012345678" });
     expect(n.text).toMatch(/زميل/);
     expect(n.text).not.toContain("Sara");
-    expect((await form(c.agent, "/app/leads/check", c.csrf, { phone1: "12" })).text).toMatch(/مش مظبوط/);
+    expect((await form(c.agent, "/app/leads/check", c.csrf, { phone1: "12" })).text).toMatch(/data-bad-phone="phone1"/);
   });
 
   test("validation: phone required, lawful basis required, at most one manager-only assignment", async () => {

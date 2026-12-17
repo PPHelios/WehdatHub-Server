@@ -65,6 +65,10 @@ test("a two-tab workbook is read in the browser and reviewed; the file itself ne
   await pg.click("form button[type=submit], form input[type=submit]");
   await pg.waitForURL((u) => !u.pathname.includes("login"));
   await pg.goto("http://127.0.0.1:4574/app/import", { waitUntil: "networkidle" });
+  expect(await pg.locator(".import-sources > .tab-bar label").count()).toBe(2);
+  for (const name of ["spreadsheet", "chat"]) {
+    expect(await pg.locator(`.import-sources use[href$="#i-${name}"]`).count()).toBe(1);
+  }
   await pg.setInputFiles("form[data-xi] input[type=file]", await makeWorkbook());
   await pg.click("form[data-xi] button[type=submit]");
   await pg.waitForURL(/\/app\/import\/[0-9a-f-]{36}$/);
@@ -72,6 +76,10 @@ test("a two-tab workbook is read in the browser and reviewed; the file itself ne
   expect(content).toMatch(/Villette/);
   expect(content).toMatch(/Mivida/);
   expect((content.match(/data-row="/g) || []).length).toBeGreaterThanOrEqual(6);
+  for (const width of [1100, 320]) {
+    await pg.setViewportSize({ width, height: 900 });
+    expect(await pg.locator(".sheet-review").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
   expect(uploads).toEqual([]);
   expect(errors).toEqual([]);
   await ctx.close();

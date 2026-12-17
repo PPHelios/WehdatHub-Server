@@ -34,7 +34,7 @@ function form(lang, { from, text = "", error = null }) {
 function register(web, { pool, page }) {
   web.get("/report", (req, res) => {
     const lang = langOf(req);
-    return page(req, res, { title: L(lang, "بلّغ عن مشكلة", "Report a problem"), body: form(lang, { from: fromPath(req) }) });
+    return page(req, res, { title: L(lang, "بلّغ عن مشكلة", "Report a problem"), body: html`${form(lang, { from: fromPath(req) })}` });
   });
 
   web.post("/report", async (req, res) => {
@@ -42,9 +42,9 @@ function register(web, { pool, page }) {
     const title = L(lang, "بلّغ عن مشكلة", "Report a problem");
     const text = String(req.body?.text || "").trim();
     const from = fromPath(req);
-    if (text.length < 3) return page(req, res, { title, body: form(lang, { from, text, error: L(lang, "اكتب وصف المشكلة.", "Please describe the problem.") }) }, 400);
+    if (text.length < 3) return page(req, res, { title, body: html`${form(lang, { from, text, error: L(lang, "اكتب وصف المشكلة.", "Please describe the problem.") })}` }, 400);
     const r = await ErrorReports.submitReport(pool, req.session.broker, { text, channel: "web", path: from || null, userAgent: req.get("user-agent") });
-    if (r.limited) return page(req, res, { title, body: form(lang, { from, text, error: L(lang, "بعت بلاغات كتير الساعة دي، حاول تاني بعد شوية.", "Too many reports this hour; try again later.") }) }, 429);
+    if (r.limited) return page(req, res, { title, body: html`${form(lang, { from, text, error: L(lang, "بعت بلاغات كتير الساعة دي، حاول تاني بعد شوية.", "Too many reports this hour; try again later.") })}` }, 429);
     return page(req, res, {
       title,
       body: html`<div class="card notice"><h1>✅ ${L(lang, "وصلنا البلاغ", "Report sent")} #R${r.id}</h1><p>${L(lang, "شكراً! هنبص عليه في أقرب وقت.", "Thank you! We'll look into it soon.")}</p><p><a class="btn secondary small" href="${from || "/app/"}">${L(lang, "ارجع", "Back")}</a></p></div>`

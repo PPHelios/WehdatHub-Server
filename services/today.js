@@ -159,24 +159,35 @@ function homeShowings(pool, viewer, asked, viewingTab, now) {
  * Disjoint by design: unassigned; waiting over 1 h (assigned, no first contact); calls still ahead today; overdue calls from any day.
  * newLeads = uncontacted leads created in the window (not a tile; the brief and the mobile client still read it).
  */
+/**
+ * The "what needs attention" counts for a scope: one definition for the app's home (homeKpis) and the website's Today
+ * list (web/todayCards.js), so both always show the same numbers.
+ */
+function attentionCounts(pool, viewer, now, scope) {
+  const Leads = require("./leads");
+  return Leads.countTabs(pool, viewer, homeLeadScope(viewer, scope), {
+    calls_today: Leads.HOME_CALL_TABS.calls_today,
+    overdue_calls: Leads.HOME_CALL_TABS.overdue_calls,
+    unassigned: { queue: "unassigned" },
+    waiting: { queue: "waiting-over-1h" },
+    viewings_today: Leads.HOME_CALL_TABS.viewings_today,
+    overdue_viewings: Leads.HOME_CALL_TABS.overdue_viewings,
+    uncontacted: { queue: "uncontacted" },
+    no_next_step: { noNextStep: true }
+  }, { now });
+}
+
 async function homeKpis(pool, viewer, now, window, scope) {
   const Leads = require("./leads");
   const range = Leads.windowFilter(window, now);
-  const base = homeLeadScope(viewer, scope);
-  const [tabs, newLeads] = await Promise.all([
-    Leads.countTabs(pool, viewer, base, {
-      calls: Leads.HOME_CALL_TABS.calls_today,
-      overdue: Leads.HOME_CALL_TABS.overdue_calls,
-      unassigned: { queue: "unassigned" },
-      waiting: { queue: "waiting-over-1h" },
-      viewingsToday: Leads.HOME_CALL_TABS.viewings_today,
-      overdueViewings: Leads.HOME_CALL_TABS.overdue_viewings,
-      uncontacted: { queue: "uncontacted" },
-      noNextStep: { noNextStep: true }
-    }, { now }),
-    Leads.listLeads(pool, viewer, { countOnly: true, ...base, queue: "uncontacted", ...range }, { now }).then((r) => r.total)
+  const [t, newLeads] = await Promise.all([
+    attentionCounts(pool, viewer, now, scope),
+    Leads.listLeads(pool, viewer, { countOnly: true, ...homeLeadScope(viewer, scope), queue: "uncontacted", ...range }, { now }).then((r) => r.total)
   ]);
-  return { ...tabs, newLeads };
+  return {
+    calls: t.calls_today, overdue: t.overdue_calls, unassigned: t.unassigned, waiting: t.waiting, viewingsToday: t.viewings_today,
+    overdueViewings: t.overdue_viewings, uncontacted: t.uncontacted, noNextStep: t.no_next_step, newLeads
+  };
 }
 
 // Use the calendar's one-row-per-lead rule before paging the web agenda.
@@ -562,4 +573,4 @@ async function overduePage(pool, viewer, offset) {
   return await oldUnits(pool, viewer, await scopeIds(pool, viewer), new Date(), 20, offset) || { total: 0, items: [] };
 }
 
-module.exports = { homeScope, homeLeadScope, build, tasksOf, oldUnitsFor, oldUnits, scopeIds, home, homeShowings, performance, overduePage, OLD_AFTER_DAYS };
+module.exports = { homeScope, homeLeadScope, attentionCounts, build, tasksOf, oldUnitsFor, oldUnits, scopeIds, home, homeShowings, performance, overduePage, OLD_AFTER_DAYS };
