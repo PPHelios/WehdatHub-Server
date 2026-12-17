@@ -48,7 +48,7 @@ a.ui-card, .ui-card.is-link { color: inherit; text-decoration: none; transition:
 /* ---------- KPI pills ---------- */
 .ui-kpis { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); gap: var(--ui-3); overflow-x: auto; scrollbar-width: none; padding-block: 2px; scroll-snap-type: x mandatory; }
 .ui-kpis::-webkit-scrollbar { display: none; }
-.ui-kpi { scroll-snap-align: start; display: grid; gap: 2px; padding: var(--ui-3) var(--ui-4); background: var(--card); border: var(--ui-hair); border-radius: var(--ui-r-lg); text-decoration: none; color: inherit; font-variant-numeric: tabular-nums; }
+.ui-kpi { scroll-snap-align: start; display: grid; gap: 8px; padding: var(--ui-4); box-shadow: var(--ui-sh-1); background: var(--card); border: var(--ui-hair); border-radius: var(--ui-r-lg); text-decoration: none; color: inherit; font-variant-numeric: tabular-nums; }
 .ui-kpi-val { white-space: nowrap; display: flex; align-items: center; gap: var(--ui-2); font-size: var(--t-kpi); font-weight: 700; line-height: 1.15; letter-spacing: -.01em; }
 .ui-kpi-label { color: var(--muted); font-size: var(--t-caption); line-height: 1.3; }
 .ui-delta { white-space: nowrap; display: inline-flex; align-items: center; padding: 1px 8px; border-radius: var(--ui-r-pill); font-size: var(--t-caption); font-weight: 700; letter-spacing: 0; background: var(--ui-fill); color: var(--muted); }
@@ -178,11 +178,11 @@ img.ui-avatar { object-fit: cover; background: var(--ui-fill); }
 .ui-chart .cross { stroke: var(--line-strong); stroke-width: 1; opacity: 0; transition: opacity var(--ui-d-1); }
 .ui-chart .pt { fill: var(--card); stroke: var(--chart-fill); stroke-width: 2; opacity: 0; transition: opacity var(--ui-d-1); }
 .ui-chart.is-hover .cross, .ui-chart.is-hover .pt { opacity: 1; }
-.ui-chart .bar, .ui-chart .hbar { fill: var(--chart-fill); }
+.ui-chart :is(.bar, .hbar):where(:not([fill])) { fill: var(--chart-fill); } /* a bar given a gradient keeps it */
 .ui-grad { position: absolute; inline-size: 0; block-size: 0; overflow: hidden; }
 .ui-grad .g0 { stop-color: color-mix(in srgb, var(--chart-fill) 30%, var(--card)); }
 .ui-grad .g1 { stop-color: var(--chart-fill); }
-.ui-chart .bar.last { fill: var(--accent); }
+.ui-chart .bar.last:where(:not([fill])) { fill: var(--accent); }
 .ui-chart .track { fill: var(--ui-fill); }
 .ui-chart .s1 { fill: var(--chart-1); } .ui-chart .s2 { fill: var(--chart-2); } .ui-chart .s3 { fill: var(--chart-3); } .ui-chart .s4 { fill: var(--chart-4); } .ui-chart .so { fill: var(--chart-other); }
 .ui-chart .sbad { fill: var(--bad); }
@@ -205,11 +205,6 @@ img.ui-avatar { object-fit: cover; background: var(--ui-fill); }
 .ui-legend .pct { color: var(--muted); min-inline-size: 3.5ch; text-align: end; }
 .ui-legend.row { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .ui-legend.row li { display: inline-flex; gap: 6px; }
-.ui-hbars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.ui-hbars li { display: grid; grid-template-columns: minmax(90px, 32%) 1fr auto; gap: 10px; align-items: center; font-size: var(--t-sm); }
-.ui-hbars li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ui-hbars li > b { font-variant-numeric: tabular-nums; min-inline-size: 6ch; text-align: end; }
-.ui-hbars svg { block-size: 14px; }
 .ui-tip { position: absolute; z-index: 5; pointer-events: none; padding: 6px 10px; border-radius: var(--ui-r-md); background: var(--inverse); color: var(--on-inverse); font-size: var(--t-caption); white-space: nowrap; font-variant-numeric: tabular-nums; translate: -50% calc(-100% - 10px); opacity: 0; transition: opacity var(--ui-d-1); }
 .ui-tip b { display: block; font-size: var(--t-sm); }
 .ui-chart.is-hover .ui-tip { opacity: 1; }
@@ -635,10 +630,10 @@ main .today-head.home-header h1 { margin: 0; color: var(--ink); font-size: var(-
 
 /* Dashboard workspace */
 .desk-search, .desk-profile { display: none; }
+body { --trend: var(--c-chart-1); --prior: var(--c-chart-3); } /* trend and comparison colours for every chart, not only the dashboard's */
 body:has(.agency-dashboard) {
   --line: color-mix(in srgb, var(--ink) 11%, var(--card));
   --ui-sh-1: 0 2px 4px color-mix(in srgb, var(--c-shade-green) 3%, transparent);
-  --trend: var(--c-chart-1); --prior: var(--c-chart-3);
 }
 :root[data-theme=light] body:has(.agency-dashboard) { background-color: var(--c-dash-bg); }
 @media (prefers-color-scheme: light) {
@@ -685,6 +680,10 @@ body:has(.agency-dashboard) {
 .ui-stage-bars [data-stage=future_opportunity] { --chart-fill: var(--c-stage-future); }
 .ui-stage-bars [data-stage=junk] { --chart-fill: var(--c-stage-junk); }
 .ui-source-bars li { --chart-fill: var(--c-chart-1); }
+.ui-source-bars li > span { overflow-wrap: anywhere; min-inline-size: 0; }
+.combo-chart .ui-legend { margin-block-end: var(--ui-2); }
+.ui-chart.segbar svg { block-size: var(--ui-3); }
+@media (max-width: 720px) { .combo-chart text { font-size: var(--t-jumbo); } .combo-chart .trend-date:nth-of-type(even) { display: none; } }
 .agency-dashboard #weekly { grid-area: auto; }
 .agency-dashboard .agency-dashboard-overview #funnel { grid-area: auto; }
 .agency-dashboard #team-snapshot .ui-table a { text-decoration: none; color: var(--ink); }
