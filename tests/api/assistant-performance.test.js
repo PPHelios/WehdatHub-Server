@@ -44,7 +44,7 @@ test("owner compares signed deals by agency, broker and team through the mobile 
     expect(agency.intent).toBe("crm_performance_compare");
     expect(agency.aiUsed).toBe(false);
     expect(numbers(agency)).toEqual([expected(previous), expected(current)]);
-    expect(metricCards(agency)[1].title).toContain(S.cal.today);
+    expect(metricCards(agency)[1].title).toMatch(new RegExp(`(– |· )${Number(S.cal.today.slice(8))} `));
     const dealRows = (await evidence(metricCards(agency)[1].items[0].evidence)).items;
     expect(dealRows).toHaveLength(expected(current)[0]);
     expect(dealRows.map((row) => row.status)).not.toContain("pending");
@@ -69,9 +69,9 @@ test("owner compares signed deals by agency, broker and team through the mobile 
 
     const year = await ask("أداء خالد الشهر ده مقارنة بنفس الشهر السنة اللي فاتت");
     expect(numbers(year)).toEqual([[0, 0, 0], expected(current, ["broker"])]);
-    expect(metricCards(year)[0].title).toMatch(/\d{4}-\d{2}-01 – \d{4}-\d{2}-\d{2}/);
+    expect(metricCards(year)[0].title).toMatch(/1 – \d{1,2} \S+ \d{4}$/);
 
-    expect(metricCards(individual)[1].comparisonLabel).toContain(S.cal.prevMonthStart);
+    expect(metricCards(individual)[1].comparisonLabel).toMatch(/1 – \d{2} \S+/);
     const ranking = await ask("مين قفل أكتر صفقات الشهر ده؟");
     expect(ranking.cards.find((card) => card.kind === "trend").points.reduce((n, point) => n + point.value, 0)).toBe(expected(current)[0]);
     expect((await ask(ranking.suggestions[0].q)).intent).toBe("crm_performance_compare");

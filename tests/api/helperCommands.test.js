@@ -345,3 +345,18 @@ describe("A note on a name shared with a closed client", () => {
     expect(await writes()).toEqual(before);
   });
 });
+
+describe("«مردش» and the confirm card", () => {
+  test("no answer is a try: the client stays new, and the card offers a call-back that reads as a reminder", async () => {
+    await h.query("UPDATE leads SET stage = 'new', last_contact_at = NULL WHERE id = $1", [leadId("L-0101")]);
+    const { actionId, out } = await submit("owner", "كلمت L-0101 ومردش");
+    expect(JSON.stringify(out.preview.rows)).not.toMatch(/\p{Extended_Pictographic}|🆕/u);
+    expect(out.preview).toMatchObject({ title: expect.any(String), ref: "L-0101", confirm: expect.any(String), done: expect.any(String) });
+    expect((await confirm("owner", actionId)).ok).toBe(true);
+    const [lead] = await h.query("SELECT stage, last_call_outcome FROM leads WHERE id = $1", [leadId("L-0101")]);
+    expect(lead).toEqual({ stage: "new", last_call_outcome: "no_answer" });
+    const next = await submit("owner", out.preview.next.q);
+    expect(next.out.preview.kind).toBe("helper_followup_set");
+    expect(JSON.stringify(next.out.preview.rows)).not.toMatch(/[٠-٩]/);
+  });
+});

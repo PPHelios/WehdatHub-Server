@@ -174,7 +174,15 @@ async function fixedPreview(pool, actor, text, { en, selection }) {
   const label = (value) => Stages.stageLabel(value, en ? "en" : "ar");
   const summary = [lead.name ? `${lead.name} (${lead.ref})` : lead.ref, changes.stage && `${label(lead.stage)} → ${label(changes.stage)}`, changes.lostReason, changes.note].filter(Boolean).join(" · ");
   return reply(summary, {
-    preview: { kind: "lead_update" },
+    preview: {
+      kind: "lead_update", name: lead.name || lead.ref, ...(lead.name && { ref: lead.ref }),
+      title: en ? "Update the client" : "تعديل العميل", confirm: en ? "Save the change" : "احفظ التعديل", done: en ? "Change saved" : "اتحفظ التعديل",
+      rows: [
+        changes.stage && { label: en ? "Stage" : "المرحلة", value: `${Stages.stageName(lead.stage, en ? "en" : "ar")} ${en ? "→" : "←"} ${Stages.stageName(changes.stage, en ? "en" : "ar")}` },
+        changes.lostReason && { label: en ? "Reason" : "السبب", value: changes.lostReason },
+        changes.note && { label: en ? "Note" : "ملاحظة", value: changes.note }
+      ].filter(Boolean)
+    },
     confirmPayload: { kind: "lead_update", leadId: lead.id, expectedVersion: lead.version, changes }
   });
 }

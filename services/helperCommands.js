@@ -249,12 +249,27 @@ async function previewOf(pool, actor, cmd, { en, selection, now }) {
   }
   const name = lead.name ? `${lead.name} (${lead.ref})` : lead.ref; // the number says which namesake will change
   const st = lead; // visibility-checked by candidatesFor (details: assignee and follow-up status)
-  const send = (headline, payload) => reply(headline, { preview: { kind: payload.kind }, confirmPayload: payload });
+  // The confirm card's own lines: what will change, and buttons named for the action.
+  const t = (ar, english) => (en ? english : ar);
+  const send = (headline, payload, card) => reply(headline, {
+    preview: { kind: payload.kind, name: lead.name || lead.ref, ...(lead.name && { ref: lead.ref }), ...card }, confirmPayload: payload });
   const base = { leadId: lead.id, expectedVersion: lead.version };
+  const when = (date) => Viewings.whenLabel(date, lang).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+  const stageName = (stage) => Stages.stageName(stage, lang);
+  const row = (label, value) => ({ label, value });
+  const move = (from, to) => `${from} ${en ? "→" : "←"} ${to}`;
+  const card = (title, confirm, done, rows = []) => ({ title, confirm, done, rows });
+  const at_ = (date) => row(t("الميعاد", "When"), when(date));
 
   if (cmd.kind === "helper_call") {
     const label = !cmd.outcome ? (en ? "call logged" : "مكالمة") : cmd.outcome === "answered" ? (en ? "answered" : "رد") : (en ? "no answer" : "مردش");
-    return send(`${name} · ${label}`, { kind: cmd.kind, ...base, outcome: cmd.outcome });
+    const missed = cmd.outcome === "no_answer";
+    const rows = cmd.outcome ? [row(t("النتيجة", "Result"), label)] : [];
+    if (lead.stage === "new") rows.push(row(t("المرحلة", "Stage"), missed ? `${stageName("new")} ${t("(زي ما هي)", "(unchanged)")}` : move(stageName("new"), stageName("contacted"))));
+    return send(`${name} · ${label}`, { kind: cmd.kind, ...base, outcome: cmd.outcome }, {
+      ...card(t("تسجيل مكالمة", "Log a call"), t("سجّل المكالمة", "Log the call"), t("اتسجلت المكالمة", "Call logged"), rows),
+      ...(missed && { next: { label: t("فكرني أكلمه بكرة", "Remind me tomorrow"), q: t(`فكرني أكلم ${lead.ref} بكرة الساعة 11 الصبح`, `remind me to call ${lead.ref} tomorrow at 11 am`) } })
+    });
   }
   if (cmd.kind === "helper_followup_set" || cmd.kind === "helper_viewing_set" || cmd.kind === "helper_viewing_move") {
     const at = cmd.when.at;
@@ -268,20 +283,28 @@ async function previewOf(pool, actor, cmd, { en, selection, now }) {
         [actor.agency_id, lead.id, Viewings.OPEN]
       );
       if (!old) return reply(en ? `${name} has no open showing.` : `${name} مفيش عليه معاينة مفتوحة.`);
-      return send(`${name} · ${Viewings.whenLabel(old.starts_at, lang)} → ${Viewings.whenLabel(at, lang)}`,
-        { kind: cmd.kind, ...base, at: at.toISOString(), listingId: old.listing_id, place: old.place });
+      return send(`${name} · ${move(when(old.starts_at), when(at))}`,
+        { kind: cmd.kind, ...base, at: at.toISOString(), listingId: old.listing_id, place: old.place },
+        card(t("تأجيل معاينة", "Move the showing"), t("أجّل المعاينة", "Move the showing"), t("المعاينة اتأجلت", "Showing moved"),
+          [row(t("من", "From"), when(old.starts_at)), row(t("إلى", "To"), when(at))]));
     }
-    return send(`${name} · ${Viewings.whenLabel(at, lang)}`, { kind: cmd.kind, ...base, at: at.toISOString(), note: cmd.when.note || null });
+    const showing = cmd.kind === "helper_viewing_set";
+    return send(`${name} · ${when(at)}`, { kind: cmd.kind, ...base, at: at.toISOString(), note: cmd.when.note || null },
+      showing ? card(t("حجز معاينة", "Book a showing"), t("احجز المعاينة", "Book the showing"), t("المعاينة اتحجزت", "Showing booked"), [at_(at)])
+        : card(t("تذكير بمكالمة", "Call reminder"), t("احفظ التذكير", "Save the reminder"), t("اتحفظ التذكير", "Reminder saved"),
+          [at_(at), ...(cmd.when.note ? [row(t("ملاحظة", "Note"), cmd.when.note)] : [])]));
   }
   if (cmd.kind === "helper_followup_done") {
     if (st.follow_up_status !== "open") return reply(en ? `${name} has no open follow-up.` : `${name} مفيش عليه متابعة مفتوحة.`);
-    return send(`${name} · ${en ? "follow-up done" : "خلصت المتابعة"}`, { kind: cmd.kind, ...base });
+    return send(`${name} · ${en ? "follow-up done" : "خلصت المتابعة"}`, { kind: cmd.kind, ...base },
+      card(t("قفل المتابعة", "Close the follow-up"), t("اقفل المتابعة", "Close it"), t("المتابعة اتقفلت", "Follow-up closed")));
   }
   if (cmd.kind === "helper_viewing_done") {
     if (st.follow_up_status !== "open" || st.follow_up_kind !== "viewing") {
       return reply(en ? `${name} has no open showing follow-up to complete.` : `${name} مفيش عليه متابعة معاينة مفتوحة.`);
     }
-    return send(`${name} · ${en ? "Mark showing complete" : "سجّل إن المعاينة تمت"}`, { kind: cmd.kind, ...base });
+    return send(`${name} · ${en ? "Mark showing complete" : "سجّل إن المعاينة تمت"}`, { kind: cmd.kind, ...base },
+      card(t("المعاينة تمت", "Showing done"), t("سجّل المعاينة", "Record the showing"), t("اتسجلت المعاينة", "Showing recorded")));
   }
   if (cmd.kind === "helper_viewing_cancel") {
     const { rows: [v] } = await pool.query(
@@ -289,7 +312,8 @@ async function previewOf(pool, actor, cmd, { en, selection, now }) {
       [actor.agency_id, lead.id, Viewings.OPEN]
     );
     if (!v) return reply(en ? `${name} has no open showing.` : `${name} مفيش عليه معاينة مفتوحة.`);
-    return send(`${name} · ${Viewings.whenLabel(v.starts_at, lang)}`, { kind: cmd.kind, leadId: lead.id, expectedVersion: lead.version, viewingId: v.id });
+    return send(`${name} · ${when(v.starts_at)}`, { kind: cmd.kind, leadId: lead.id, expectedVersion: lead.version, viewingId: v.id },
+      card(t("إلغاء معاينة", "Cancel the showing"), t("الغي المعاينة", "Cancel the showing"), t("المعاينة اتلغت", "Showing cancelled"), [at_(v.starts_at)]));
   }
   // Assign and nudge name a broker too; the client part is carried into the broker chooser.
   const clientPart = lead.id;
@@ -298,11 +322,13 @@ async function previewOf(pool, actor, cmd, { en, selection, now }) {
   const target = b.broker;
   if (cmd.kind === "helper_nudge") {
     if (st.assigned_broker_id !== target.id) return reply(en ? `${name} is not with ${target.name}.` : `${name} مش مع ${target.name}.`);
-    return send(`${target.name} · ${name}`, { kind: cmd.kind, leadId: lead.id });
+    return send(`${target.name} · ${name}`, { kind: cmd.kind, leadId: lead.id },
+      card(t("تذكير بروكر", "Remind a broker"), t("ابعت التذكير", "Send the reminder"), t("التذكير اتبعت", "Reminder sent"), [row(t("البروكر", "Broker"), target.name)]));
   }
   if (st.assigned_broker_id === target.id) return reply(en ? `${name} is already with ${target.name}.` : `${name} معاه ${target.name} أصلاً.`);
   const old = b.rows.find((r) => r.id === st.assigned_broker_id)?.name || (en ? "unassigned" : "من غير بروكر");
-  return send(`${name} · ${old} → ${target.name}`, { kind: "helper_assign", ...base, brokerId: target.id });
+  return send(`${name} · ${old} → ${target.name}`, { kind: "helper_assign", ...base, brokerId: target.id },
+    card(t("نقل العميل", "Move the client"), t("حوّل العميل", "Move the client"), t("العميل اتحوّل", "Client moved"), [row(t("من", "From"), old), row(t("إلى", "To"), target.name)]));
 }
 
 /** Runs one confirmed write through its owning service. requestId = the helper action id: a retry writes nothing. */

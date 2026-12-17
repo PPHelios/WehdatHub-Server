@@ -145,9 +145,10 @@ test("a month compares with the whole month before, and a period up to now is wr
   const say = async (q, extra = {}) => (await api().post("/api/v1/assistant/query").set(hdr.o).send({ q, mode: "auto", lang: "en", ...extra })).body;
   const { cairoDay } = require("../../domain/leadStages");
   const [y, m] = cairoDay(new Date()).split("-").map(Number);
-  const ymd = (month, day) => new Date(Date.UTC(y, month, day)).toISOString().slice(0, 10);
+  const name = new Date(Date.UTC(y, m - 2, 1)).toLocaleString("en-GB", { month: "long", timeZone: "UTC" });
+  const days = new Date(Date.UTC(y, m - 1, 0)).getUTCDate();
   const month = await say("month summary");
-  expect(month.cards[0].comparisonLabel).toBe(`Compared with ${ymd(m - 2, 1)} – ${ymd(m - 1, 0)}`);
+  expect(month.cards[0].comparisonLabel).toBe(`Compared with 1 – ${days} ${name}${m === 1 ? ` ${y - 1}` : ""}`);
   const homeContext = { scope: "agency", from: "1999-12-31T22:00:00.000Z", to: new Date(Date.now() - 1000).toISOString() };
   const home = await say("الشركه اخدت كام", { homeContext });
   expect(home.windowLabel).not.toMatch(/\d\d:\d\d/);

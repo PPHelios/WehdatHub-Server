@@ -946,7 +946,7 @@ test("a named command selects and confirms once on its original charge", async (
   const rejected = await query({ ...body, selection: "invalid" });
   expect(rejected.status).toBe(422);
   const preview = await query({ ...body, selection: first.id });
-  expect(preview.body.preview).toEqual({ kind: "lead_update" });
+  expect(preview.body.preview).toMatchObject({ kind: "lead_update" });
   expect(preview.body.confirmPayload).toBeUndefined();
   const confirm = () => api().post("/api/v1/assistant/confirm").set(hdr).send({ actionId: body.actionId });
   expect((await confirm()).body.ok).toBe(true);
@@ -1007,7 +1007,7 @@ test("confirmation recovers if the lead changed before the response status could
   const { lead } = await Leads.captureLead(h.pool, actor, { phones: "01088771172", name: "أحمد حسام" });
   const actionId = "helper-confirm-crash";
   const preview = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "انقل أحمد حسام للتفاوض", actionId });
-  expect(preview.body.preview).toEqual({ kind: "lead_update" });
+  expect(preview.body.preview).toMatchObject({ kind: "lead_update" });
   const appliedBeforeCrash = await Leads.applyUpdate(h.pool, actor, lead.id, { stage: "negotiation", version: lead.version, requestId: actionId });
   expect(appliedBeforeCrash.ok).toBe(true);
   await h.query("UPDATE helper_actions SET confirm_status = 'confirming', confirm_payload = confirm_payload || $2::jsonb WHERE action_id = $1",

@@ -270,18 +270,28 @@ function prevRange(range) {
 const rtlSafe = (text) => String(text).replace(/([A-Za-z][A-Za-z .'-]*)(?= · \d)/g, "$1\u200F");
 // Lead sources are stored in English; Arabic answers name them as the Sources screen does.
 const sourceName = (source, en) => (!en && require("../domain/leadStages").SOURCES.find(([key]) => key === source)?.[1]) || source;
-function answerDates(period) {
+// Days as people say them: "1 – 30 نوفمبر", with the year only when it is not this one.
+function dayRange(since, lastInstant, en) {
+  const parts = (date) => Object.fromEntries(new Intl.DateTimeFormat(en ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", day: "numeric", month: "long", year: "numeric" })
+    .formatToParts(date).map((p) => [p.type, p.value]));
+  const thisYear = parts(new Date()).year;
+  const [a, b] = [parts(since), parts(lastInstant)];
+  const monthYear = (p) => (p.year === thisYear ? p.month : `${p.month} ${p.year}`);
+  if (a.month === b.month && a.year === b.year) return `${a.day === b.day ? a.day : `${a.day} – ${b.day}`} ${monthYear(b)}`;
+  return `${a.day} ${monthYear(a)} – ${b.day} ${monthYear(b)}`;
+}
+function answerDates(period, en) {
   const from = toCairoLocal(period.since);
   const to = toCairoLocal(period.until);
   // A window that starts or ends on a day boundary is read in days; only a few-hours window needs the clock.
   return from.endsWith("T00:00") || to.endsWith("T00:00")
     // One day is written once, not as a range from itself to itself.
-    ? [...new Set([cairoDay(period.since), cairoDay(new Date(period.until.getTime() - 1))])].join(" – ")
+    ? dayRange(period.since, new Date(period.until.getTime() - 1), en)
     : `${from.replace("T", " ")} – ${to.replace("T", " ")}`;
 }
 
 function comparisonDates(period, en) {
-  return `${en ? "Compared with" : "مقارنة بـ"} ${answerDates(period)}`;
+  return `${en ? "Compared with" : "مقارنة بـ"} ${answerDates(period, en)}`;
 }
 /** Adds `delta` (now - before) and `deltaGood` (false when it moved the wrong way; `lowerBetter` flips it). */
 function withDelta(item, now, before, lowerBetter = false) {
@@ -2041,7 +2051,7 @@ async function runOwnerPerformance(pool, actor, { route, rosterKind, subjects, w
     ["value", en ? "Deal value" : "قيمة الصفقات", "EGP"],
     ["commission", en ? "Recorded commission" : "العمولة المسجلة", "EGP"]
   ];
-  const dates = (period) => `${cairoDay(period.from)} – ${period.inclusiveEndCairoDate}`;
+  const dates = (period) => dayRange(period.from, new Date(period.to.getTime() - 1), en);
   for (const scope of scopes) {
     let previous;
     let previousPeriod;
@@ -2229,7 +2239,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     const summary = await require("./homePerformance").coldOutputs(pool, actor, scope, filters);
     return {
       intent: "crm_cold_calls", modeUsed: safeMode, headline: en ? "Cold-call outputs" : "نتائج قوائم المكالمات",
-      windowLabel: answerDates(range),
+      windowLabel: answerDates(range, en),
       cards: [{ kind: "bar_breakdown", title: en ? "Cold-call outputs" : "نتائج قوائم المكالمات", rows: [["lead_created", en ? "Leads" : "ليدز", summary.leads], ["unit_created", en ? "Units" : "وحدات", summary.units]]
         .map(([kind, label, count]) => ({ key: kind, label, count, link: { screen: "ColdCallOutputs", params: { ...filters, kind } } })) }],
       actions: [], aiUsed: false,
@@ -2266,7 +2276,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       : figure.display;
     return {
       intent: "crm_commissions", modeUsed: safeMode, headline: title + ": " + value,
-      windowLabel: answerDates(resolved),
+      windowLabel: answerDates(resolved, en),
       cards: [{ kind: "metric_row", items: [{ label: title, value }] }], actions: [], aiUsed: false,
       links: [{ label: en ? "View matching records" : "شوف السجلات", screen: metric ? "CashActivity" : "Deals",
         params: metric ? { ...range, metric } : { ...range, closedOnly: true, bookedOnly: agency, shareOnly: !agency } }]
@@ -2286,7 +2296,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     const caption = metric === "leases" ? (en ? "Leases signed" : "عقود الإيجار الموقعة") : (en ? "Sales closed" : "المبيعات المقفولة");
     return {
       intent: "crm_deals", modeUsed: safeMode, headline: caption + ": " + series[metric].total,
-      windowLabel: answerDates(resolved),
+      windowLabel: answerDates(resolved, en),
       cards: [Charts.trendCard({ title: caption, en, points: series[metric].values.map((value, i) => ({ label: Router.addCairoDaysYmd(Stages.cairoDay(resolved.from), i), value })) })].filter(Boolean),
       actions: [], aiUsed: false,
       links: [{ label: en ? "View matching deals" : "شوف الصفقات", screen: "Deals",
@@ -2305,7 +2315,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       intent: "crm_leads",
       modeUsed: safeMode,
       headline: `${created ? (en ? "New agency leads by stage" : "ليدز الشركة الجديدة حسب المرحلة") : (en ? "Open agency leads by stage" : "ليدز الشركة المفتوحة حسب المرحلة")} · ${total}`,
-      windowLabel: created ? answerDates(created) : HelperAnswers.closedSummary(counts, en),
+      windowLabel: created ? answerDates(created, en) : HelperAnswers.closedSummary(counts, en),
       cards: [{ kind: "bar_breakdown", layout: "stages", title: en ? "Leads by stage" : "الليدز حسب المرحلة", rows: stages.map(({ stage, count }) => ({
         key: stage, label: stageLabel(stage, lang), count,
         link: { screen: "LeadsList", params: { tab: stage, ...(created ? { period: { days: "custom", from: created.since.toISOString(), to: created.until.toISOString() } } : {}) } }
@@ -2388,7 +2398,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   if (!explicitDates && homeContext?.from && homeContext?.to) {
     const picked = Router.resolveInterval({ from: homeContext.from, to: homeContext.to, now });
     if (!picked.error) {
-      const label = answerDates({ since: picked.from, until: picked.to });
+      const label = answerDates({ since: picked.from, until: picked.to }, en);
       const period = { from: picked.from, to: picked.to, since: picked.from, until: picked.to, labelEn: label, labelAr: label };
       if (PERIOD_ROUTES.has(routeInfo.route) && !routeInfo.windowInfo && !routeInfo.leadsOf) routeInfo.windowInfo = period;
       if (routeInfo.leadActivity === "assigned") routeInfo.windows = [period];
@@ -3039,8 +3049,8 @@ async function query(pool, params) {
   // The request language wins over the profile language for the answer text.
   if (params.lang === "en" || params.lang === "ar") params = { ...params, actor: { ...params.actor, preferred_lang: params.lang } };
   const r = await withAvatars(pool, params.actor, await queryInner(pool, params));
-  if (!r || r.error || r.intent === "lead_command" || r.awaitingSelection) return r;
   const actor = params.actor;
+  if (!r || r.error || r.intent === "lead_command" || r.awaitingSelection) return r;
   const role = Authz.isDataEntry(actor) ? "data_entry" : isManagerOrOwner(actor) ? "manager" : isTeamLead(actor) ? "team_lead" : "broker";
   const suggestions = Suggest.suggestionsFor({
     intent: r.notForRole ? "not_for_role" : r.intent,

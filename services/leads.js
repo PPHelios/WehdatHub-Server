@@ -774,7 +774,7 @@ function contactChange(lead, actor, now, outcome = null) {
   if (!lead.last_contact_at && lead.assigned_at && lead.assigned_broker_id === actor.id && lead.created_by_broker_id !== actor.id) {
     data.response_min = Rules.minutesBetween(lead.assigned_at, now);
   }
-  const fields = { last_contact_at: now.toISOString(), stage: Stages.stageAfterContact(lead.stage), response_due_at: null };
+  const fields = { last_contact_at: now.toISOString(), stage: outcome === "no_answer" ? lead.stage : Stages.stageAfterContact(lead.stage), response_due_at: null };
   // Any contact clears a stale no_answer; an explicit outcome (answered, no_answer) is kept as given.
   if (outcome) {
     fields.last_call_outcome = outcome;

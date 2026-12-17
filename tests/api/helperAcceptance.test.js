@@ -296,7 +296,7 @@ describe("Mona: her day and follow-ups", () => {
     expect(a.headline).toMatch(/· 3 مكالمة/);
     expect(a.links[0].params).toMatchObject({ tab: "calls_made_today", performer: WHO.mona });
     expect(a.windowLabel).toBe("Mona");
-    expect(a.headline).toContain("· Mona ·");
+    expect(a.headline.replace(/\u200F/g, "")).toContain("· Mona ·");
   });
 
   test("English: a broker cannot ask for a colleague's calls", async () => {
