@@ -224,3 +224,10 @@ test("weeks start Saturday; number words, years and month names are time words",
   expect(span("how is May doing")).toBeNull();
   expect(Router.classifyAssistantQuery({ text: "how many calls did I do in the last two weeks", mode: "auto", now })).toMatchObject({ route: "crm_broker", self: true });
 });
+
+test("Arabic deals questions keep the person and the area", () => {
+  const { classifyAssistantQuery } = require("../../domain/assistantRouter");
+  expect(classifyAssistantQuery({ text: "صفقات Mohamed Ahmed Zaki الشهر ده" }).brokerQuery).toBe("mohamed ahmed zaki");
+  expect(classifyAssistantQuery({ text: "صفقات في التجمع الخامس" }).areaQuery).toBe("التجمع الخامس");
+  expect(classifyAssistantQuery({ text: "صفقات في الشركه" }).areaQuery).toBeNull();
+});

@@ -986,7 +986,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
           "SELECT key FROM compound_synonyms WHERE kind = 'area' AND synonym_norm LIKE $1 LIMIT 1",
           [`%${aq}%`]
         );
-        areaKey = synRows[0]?.key || aq;
+        areaKey = (synRows[0]?.key || aq).replace(/_/g, " "); // synonyms say new_cairo, areas.name_key says "new cairo"
       }
     }
 
@@ -1358,7 +1358,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       actions: [],
       // Each link opens the screen that holds its part of the total: primary in Commissions, resale and rent in Deals.
       links: manager ? [
-        ...(sales.deals || rentals.deals ? [{ label: en ? "Open Deals" : "افتح الصفقات", screen: "Deals", params: { from: range.since.toISOString(), to: range.until.toISOString(), closedOnly: true } }] : []),
+        ...(sales.deals || rentals.deals ? [{ label: en ? "Open Deals" : "افتح الصفقات", screen: "Deals", params: { from: range.since.toISOString(), to: range.until.toISOString(), closedOnly: true, market: "resale" } }] : []),
         ...(Number(dev.count || 0) > 0 ? [{ label: en ? "Open Commissions" : "افتح العمولات", screen: "Commissions", params: { kind: "developers" } }] : [])
       ] : [],
       aiUsed: false
