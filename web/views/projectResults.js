@@ -47,7 +47,7 @@ function resultsView(lang, r, state) {
   };
   const dropped = r.dropped || [];
   const stat = r.total_projects
-    ? `${r.total_projects} ${L(lang, "مشروع", "projects")} · ${r.total_options} ${L(lang, "اختيار", "options")}`
+    ? `${r.total_projects} ${L(lang, "مشروع", "projects")}${r.total_options ? ` · ${r.total_options} ${L(lang, "اختيار", "options")}` : ""}`
     : L(lang, "مفيش مشروع بالمواصفات دي", "No project matches");
   const f = r.filters || {};
   return html`<section class="stack" data-ask-results>
