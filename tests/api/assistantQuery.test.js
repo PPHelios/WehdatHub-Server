@@ -58,10 +58,18 @@ test("deterministic CRM queries spend 0 AI credits and return Option B cards + a
   expect(unassignedCard.queue).toBe("unassigned");
   expect(unassignedCard.recommendedBrokers.map((b) => b.id)).toContain(h.BROKERS.colleague.id);
 
+  // Test data: Broker Two leads a team with Broker One, so the owner-wide view has a team to compare.
+  await h.query("UPDATE brokers SET role = 'team_lead' WHERE id = $1", [h.BROKERS.colleague.id]);
+  await h.query("UPDATE brokers SET team_lead_id = $1 WHERE id = $2", [h.BROKERS.colleague.id, h.BROKERS.broker.id]);
   const disc = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "who is not updating leads?", mode: "auto" });
   expect(disc.status).toBe(200);
   expect(disc.body).toMatchObject({ intent: "crm_discipline", aiUsed: false });
-  expect(disc.body.cards.some((c) => c.kind === "broker_discipline")).toBe(true);
+  // Manager/owner sees teams compared, not the per-broker nudge list (that is for one team's lead).
+  expect(disc.body.cards.some((c) => c.kind === "broker_discipline")).toBe(false);
+  const teams = disc.body.cards.find((c) => c.kind === "bar_breakdown");
+  expect(teams.title).toBe("Teams by app updates"); // this admin's lang is en
+  expect(teams.rows.map((r) => r.label)).toContain("Broker Two");
+  expect(teams.rows.map((r) => r.valueLabel)).toEqual(expect.arrayContaining([expect.stringMatching(/^\d+ updates · \d+ lagging$/)]));
 });
 
 test("resale mode locks strictly to resale and never mixes primary", async () => {
