@@ -29,7 +29,7 @@ const addDays = (ymd, n) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 864000
 
 function calendar(now = new Date()) {
   const today = ymdOf(now);
-  const dow = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7; // Monday = 0
+  const dow = (new Date(`${today}T00:00:00Z`).getUTCDay() + 1) % 7; // Saturday = 0
   const month = today.slice(0, 7);
   const prevMonth01 = `${addDays(`${month}-01`, -1).slice(0, 7)}-01`;
   return {

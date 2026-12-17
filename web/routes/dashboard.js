@@ -701,7 +701,7 @@ function weeklySection(d, lang, planMix = "") {
   <tbody>${d.weeks.map(
     (w) => html`<tr data-week="${w.week}"><td dir="ltr" class="primary">${w.week}</td><td class="num" data-label="${L(lang, "شركات نشطة", "Active agencies")}">${w.agencies}</td><td class="num" data-label="${L(lang, "بروكرز نشطين", "Active brokers")}">${w.brokers}</td><td class="num" data-label="${L(lang, "وحدات", "Units")}">${w.units}</td><td class="num" data-label="${L(lang, "ليدز", "Leads")}">${w.leads}</td><td class="num" data-label="${L(lang, "صفقات", "Deals")}">${w.deals}</td><td class="num" data-label="${L(lang, "أخطاء", "Errors")}">${w.errors}</td><td class="num" data-label="${L(lang, "بلاغات", "Bug reports")}">${w.reports}</td></tr>`
   )}</tbody></table></div></details>
-  <p class="muted">${L(lang, "نشط = استخدم البوت أو الموقع في الأسبوع الحالي (الأسبوع بيبدأ الاتنين).", "Active = used the bot or the website that week (weeks start on Monday).")}</p>
+  <p class="muted">${L(lang, "نشط = استخدم البوت أو الموقع في الأسبوع الحالي (الأسبوع بيبدأ السبت).", "Active = used the bot or the website that week (weeks start on Saturday).")}</p>
 </section>`;
 }
 

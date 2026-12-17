@@ -35,11 +35,6 @@ function addCairoDaysYmd(ymd, deltaDays) {
   return new Date(Date.UTC(y, m - 1, d + deltaDays)).toISOString().slice(0, 10);
 }
 
-function cairoWeekdayMon0(ymd) {
-  const [y, m, d] = ymd.split("-").map(Number);
-  return (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
-}
-
 function makeWindow({ key, from, to, kind = "calendar", inclusiveEndCairoDate = null, labelEn, labelAr }) {
   return { key, from, to, since: from, until: to, kind, inclusiveEndCairoDate, labelEn, labelAr };
 }
@@ -64,11 +59,26 @@ function normalize(raw) {
     .replace(/\s+/g, " ");
 }
 
+const NUMBER_WORDS = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  "تلات": 3, "تلاته": 3, "ثلاث": 3, "ثلاثه": 3, "اربع": 4, "اربعه": 4, "خمس": 5, "خمسه": 5, "ست": 6, "سته": 6,
+  "سبع": 7, "سبعه": 7, "تمن": 8, "تمان": 8, "ثمان": 8, "تسع": 9, "تسعه": 9, "عشر": 10, "عشره": 10
+};
+const NUMBER_WORD_RE = new RegExp(`(\\b(?:last|past)\\s+|(?:اخر|خلال)\\s+)(${Object.keys(NUMBER_WORDS).join("|")})(?=\\s+(?:hours?|days?|weeks?|months?|ساعه|ساعات|يوم|ايام|اسبوع|اسابيع|شهر|شهور|اشهر)(?![a-zء-ي]))`, "gi");
+// Only before a time unit, so a name such as "سبع" stays a name.
+const digitWords = (text) => text.replace(NUMBER_WORD_RE, (_, lead, word) => lead + NUMBER_WORDS[word.toLowerCase()]);
+
+// "same month last year" is a comparison period of its own, not "last year".
+const LAST_YEAR = "(?<!same month )\\blast year\\b|(?<!نفس الشهر )(?:السنه|العام) (?:اللي فاتت|اللي فات|الماضيه|الماضي)";
+const THIS_YEAR = "\\bthis year\\b|السنه دي|هذا العام|العام ده";
+// A month needs "in/during/في/خلال/شهر" before it, so a person called May or June stays a person.
+const NAMED_MONTH = `(?:\\b(?:in|during)|(?<![ء-ي])(?:في|خلال|شهر))\\s+(?:شهر\\s+)?(${MONTH_PATTERN})(?:\\s+(\\d{4}))?(?=\\s|$|[؟?!.,])`;
+
 /**
  * Extracts a strict Cairo [from, to) calendar interval from natural EN/AR text, or null when unstated.
  */
 function extractTimeWindow(raw, now = new Date()) {
-  const q = normalize(raw);
+  const q = digitWords(normalize(raw));
   const todayYmd = Stages.cairoDay(now);
   const todayStart = cairoMidnight(todayYmd);
   const tomorrowYmd = addCairoDaysYmd(todayYmd, 1);
@@ -148,7 +158,7 @@ function extractTimeWindow(raw, now = new Date()) {
     return resolveRangeFromYmds(`last_${w * 7}d`, startYmd, todayYmd, `Last ${w} weeks`, `آخر ${w} أسابيع`, "rolling");
   }
 
-  const daysMatch = q.replace(/(?:اخر|خلال)\s+(?:تلات|ثلاث)(?=\s+(?:يوم|ايام))/, "اخر 3").match(/(?:\b(?:last|past)\s+(\d+)\s+days?\b|(?:اخر)\s+(\d+)\s*(?:يوم|ايام))/);
+  const daysMatch = q.match(/(?:\b(?:last|past)\s+(\d+)\s+days?\b|(?:اخر)\s+(\d+)\s*(?:يوم|ايام))/);
   if (daysMatch) {
     const d = Math.min(MAX_RANGE_DAYS, Math.max(1, Number(daysMatch[1] || daysMatch[2])));
     const startYmd = addCairoDaysYmd(todayYmd, -(d - 1));
@@ -167,14 +177,14 @@ function extractTimeWindow(raw, now = new Date()) {
     return resolveRangeFromYmds("next_week", todayYmd, addCairoDaysYmd(todayYmd, 7), "Next 7 days", "الأسبوع الجاي", "calendar");
   }
   if (/\b(this week|weekly)\b|الاسبوع ده|هذا الاسبوع|اسبوعيا/.test(q)) {
-    const thisMonYmd = addCairoDaysYmd(todayYmd, -cairoWeekdayMon0(todayYmd));
-    return resolveRangeFromYmds("this_week", thisMonYmd, todayYmd, "This week", "الأسبوع ده", "calendar");
+    const weekStartYmd = addCairoDaysYmd(todayYmd, -Stages.cairoWeekBackDays(now));
+    return resolveRangeFromYmds("this_week", weekStartYmd, todayYmd, "This week", "الأسبوع ده", "calendar");
   }
   if (/\b(last week)\b|الاسبوع اللي فات|الاسبوع الماضي/.test(q)) {
-    const thisMonYmd = addCairoDaysYmd(todayYmd, -cairoWeekdayMon0(todayYmd));
-    const prevMonYmd = addCairoDaysYmd(thisMonYmd, -7);
-    const prevSunYmd = addCairoDaysYmd(thisMonYmd, -1);
-    return resolveRangeFromYmds("last_week", prevMonYmd, prevSunYmd, "Last week", "الأسبوع اللي فات", "calendar");
+    const weekStartYmd = addCairoDaysYmd(todayYmd, -Stages.cairoWeekBackDays(now));
+    const prevStartYmd = addCairoDaysYmd(weekStartYmd, -7);
+    const prevEndYmd = addCairoDaysYmd(weekStartYmd, -1);
+    return resolveRangeFromYmds("last_week", prevStartYmd, prevEndYmd, "Last week", "الأسبوع اللي فات", "calendar");
   }
   if (/\b(last month)\b|الشهر اللي فات|الشهر الماضي/.test(q)) {
     const py = curM === 1 ? curY - 1 : curY;
@@ -189,6 +199,20 @@ function extractTimeWindow(raw, now = new Date()) {
     const thisMonth01 = `${curY}-${pad2(curM)}-01`;
     const nextMonth01 = `${ny}-${pad2(nm)}-01`;
     return resolveRangeFromYmds("this_month", thisMonth01, addCairoDaysYmd(nextMonth01, -1), "This month", "الشهر ده", "calendar");
+  }
+  if (new RegExp(LAST_YEAR).test(q)) {
+    return resolveRangeFromYmds("last_year", `${curY - 1}-01-01`, `${curY - 1}-12-31`, "Last year", "السنة اللي فاتت", "calendar");
+  }
+  if (new RegExp(THIS_YEAR).test(q)) {
+    return resolveRangeFromYmds("this_year", `${curY}-01-01`, todayYmd, "This year", "السنة دي", "calendar");
+  }
+  const named = q.match(new RegExp(NAMED_MONTH));
+  if (named) {
+    const month = MONTHS.get(named[1]);
+    const year = named[2] ? Number(named[2]) : month > curM ? curY - 1 : curY;
+    const start = `${year}-${pad2(month)}-01`;
+    const end = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+    return resolveRangeFromYmds("named_month", start, end, start.slice(0, 7), start.slice(0, 7), "calendar");
   }
   if (/\b(tomorrow)\b|(?:^|\s)(?:بكره|غدا)(?=\s|[؟?!.,]|$)/.test(q)) {
     return makeWindow({ key: "tomorrow", from: tomorrowStart, to: cairoMidnight(addCairoDaysYmd(todayYmd, 2)), inclusiveEndCairoDate: tomorrowYmd, labelEn: "Tomorrow", labelAr: "بكرة" });
@@ -259,7 +283,7 @@ function extractSourceFilter(q) {
 }
 
 function stripWindowWords(raw) {
-  return String(raw || "")
+  return digitWords(String(raw || ""))
     .replace(PERFORMANCE_MONTHS_RE, "")
     .replace(new RegExp(`(?:من\\s+)?\\d{1,2}\\s*(?:-|–|—|to|through|لـ|ل|الي|حتي)\\s*\\d{1,2}\\s+(?:${MONTH_PATTERN})(?:\\s+\\d{4})?`, "gi"), "")
     .replace(new RegExp(`\\b(?:${MONTH_PATTERN})\\s+\\d{1,2}\\s*(?:-|–|—|to|through)\\s*(?:(?:${MONTH_PATTERN})\\s+)?\\d{1,2}(?:\\s*,?\\s*\\d{4})?\\b`, "gi"), "")
@@ -269,6 +293,7 @@ function stripWindowWords(raw) {
     .replace(/\b(today|tomorrow|yesterday|this week|last week|last 2 weeks|this month|last month|this morning|so far|past 7 days|last 7 days|weekly)\b/gi, "")
     .replace(/الاسبوع ده|هذا الاسبوع|الاسبوع اللي فات|الاسبوع الماضي|اخر اسبوعين|اسبوعين|الشهر ده|هذا الشهر|الشهر اللي فات|الشهر الماضي|اخر 7 ايام|اسبوعيا|الاسبوع الجاي|الاسبوع القادم|الاسبوع الجايه/g, "")
     .replace(/\bnext week\b/gi, "")
+    .replace(new RegExp(`${LAST_YEAR}|${THIS_YEAR}|${NAMED_MONTH}`, "gi"), "")
     .replace(/(?:^|\s)(?:النهارده|اليوم|بكره|غدا|امبارح|امس)(?=\s|[؟?!.,]|$)/g, "")
     .replace(/\b(in|on|during|for|within|في|خلال)(?:\s+the)?\s*$/i, "")
     .replace(/[؟?!.,]+$/g, "")

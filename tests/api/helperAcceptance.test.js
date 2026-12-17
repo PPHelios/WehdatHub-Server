@@ -229,13 +229,13 @@ describe("Owner: arrivals", () => {
     await expectHead("owner", await ask("owner", "جالنا كام ليد امبارح"), ["L-0102", "L-0106"]);
   });
 
-  // This week is Monday-to-today (Cairo), like Home: Mon 30 Nov – Sat 5 Dec, so L-0104 (Sun 29 Nov) belongs to last week.
-  test("جالنا كام ليد الاسبوع ده → 7 = L-0101, L-0102, L-0103, L-0105..L-0108", async () => {
-    await expectHead("owner", await ask("owner", "جالنا كام ليد الاسبوع ده"), ["L-0101", "L-0102", "L-0103", "L-0105", "L-0106", "L-0107", "L-0108"]);
+  // Weeks start Saturday (Cairo), like Home: the clock is Sat 5 Dec, so this week is today and last week is Sat 28 Nov – Fri 4 Dec.
+  test("جالنا كام ليد الاسبوع ده → 4 = L-0101, L-0105, L-0107, L-0108", async () => {
+    await expectHead("owner", await ask("owner", "جالنا كام ليد الاسبوع ده"), ["L-0101", "L-0105", "L-0107", "L-0108"]);
   });
 
-  test("جالنا كام ليد الاسبوع اللي فات → 4 = L-0104, L-0109, L-0110, L-0111 (Mon 23 – Sun 29 Nov)", async () => {
-    await expectHead("owner", await ask("owner", "جالنا كام ليد الاسبوع اللي فات"), ["L-0104", "L-0109", "L-0110", "L-0111"]);
+  test("جالنا كام ليد الاسبوع اللي فات → 5 = L-0102, L-0103, L-0104, L-0106, L-0109", async () => {
+    await expectHead("owner", await ask("owner", "جالنا كام ليد الاسبوع اللي فات"), ["L-0102", "L-0103", "L-0104", "L-0106", "L-0109"]);
   });
 });
 

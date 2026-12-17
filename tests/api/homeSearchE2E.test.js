@@ -79,8 +79,8 @@ const SHOWINGS = {
   abdallah: { 1: 1, 3: 2, 10: 2 },
   nour: { 0: 1, 6: 1 }
 };
-// Windows as day offsets from today (Saturday): this week = Mon 30 Nov..today, last week = Mon 23..Sun 29 Nov, this month = 1..5 Dec.
-const WIN = { today: [0, 0], yesterday: [1, 1], this_week: [0, 5], last_week: [6, 12], last3: [0, 2], last14: [0, 13], this_month: [0, 4], week7: [0, 6], last30: [0, 29] };
+// Windows as day offsets from today (Saturday): this week = today (Saturday starts the week), last week = Sat 28 Nov..Fri 4 Dec, this month = 1..5 Dec.
+const WIN = { today: [0, 0], yesterday: [1, 1], this_week: [0, 0], last_week: [1, 7], last3: [0, 2], last14: [0, 13], this_month: [0, 4], week7: [0, 6], last30: [0, 29] };
 const inWin = (ago, w) => ago >= WIN[w][0] && ago <= WIN[w][1];
 const sumWin = (series, w) => Object.entries(series).reduce((n, [ago, c]) => n + (inWin(Number(ago), w) ? c : 0), 0);
 const leadsCreated = (w, who) => LEADS.filter((l) => inWin(l[4], w) && (!who || l[3] === who)).length;
@@ -619,10 +619,10 @@ describe("2. windowed 'how many calls/showings did X do' questions", () => {
     });
   }
 
-  // bug 5: "this week" is Monday to today (Cairo) on Home too: the tile, its chart and its drill-down list agree with the assistant.
-  T("H01", "owner: Home 'this week' = Mon 30 Nov..today: chart total, new-leads tile and its list", async () => {
+  // bug 5: "this week" is Saturday to today (Cairo) on Home too: the tile, its chart and its drill-down list agree with the assistant.
+  T("H01", "owner: Home 'this week' = Sat 5 Dec: chart total, new-leads tile and its list", async () => {
     const home = (await get("owner", "today/home", { window: "week" })).body;
-    expect(home.newLeadsSeries.week.from).toBe("2026-11-29T22:00:00.000Z");
+    expect(home.newLeadsSeries.week.from).toBe("2026-12-04T22:00:00.000Z");
     expect(home.newLeadsSeries.week.total).toBe(leadsCreated("this_week"));
     const list = (await get("owner", "leads", { queue: "uncontacted", window: "week" })).body;
     expect(home.newLeads).toBe(list.total);

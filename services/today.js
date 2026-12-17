@@ -516,10 +516,10 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
   };
 }
 
-/** Time-series buckets of newly created leads (today = 6x4h, week = Monday..Sunday, month = 4 weeks from 1st of month) for the Home chart. */
+/** Time-series buckets of newly created leads (today = 6x4h, week = Saturday..Friday, month = 4 weeks from 1st of month) for the Home chart. */
 async function leadSeries(pool, viewer, scopeBrokerIds, now, selected = null) {
   const todayStart = new Date(Stages.cairoDayAt(now, 0, 0));
-  const weekStart = new Date(Stages.cairoDayAt(now, -Stages.cairoWeekBackDays(now), 0)); // Monday, like the assistant's "this week"
+  const weekStart = new Date(Stages.cairoDayAt(now, -Stages.cairoWeekBackDays(now), 0)); // Saturday, like the assistant's "this week"
   const monthStart = Stages.cairoMonthStart(now);
   const scopeSql = scopeBrokerIds ? " AND l.assigned_broker_id = ANY($6::uuid[])" : "";
   // Counts per bucket are grouped in SQL: only the bucket counts come back, never every lead row.

@@ -578,7 +578,13 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
       };
     }
   }
-  const range = resolveRange(windowInfo, now, 30);
+  // A broker review with no time word is the all-time profile; with a time word it stays that window.
+  const generalBrokerReview = route === "crm_broker" && !windowInfo && !routeInfo.leadsOf;
+  const range = resolveRange(
+    generalBrokerReview ? { since: new Date(0), until: Router.resolveInterval({ days: 1, now }).to, labelEn: "All time", labelAr: "كل الوقت" } : windowInfo,
+    now,
+    30
+  );
   let targetTeamLeadId = isTeamLead(actor) ? actor.id : null;
   let teamLabel = null;
   if (route === "crm_team" && isTeamLead(actor) && !isManagerOrOwner(actor) && teamQuery) {
@@ -638,7 +644,7 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
       const weeks = new Map();
       for (let week = firstWeek; week <= lastWeek; week = Router.addCairoDaysYmd(week, 7)) weeks.set(week, 0);
       const { rows } = await pool.query(
-        `SELECT closing_broker_id, to_char(date_trunc('week', ${DealCounted.countedAt("d")} AT TIME ZONE 'Africa/Cairo'), 'YYYY-MM-DD') AS week,
+        `SELECT closing_broker_id, ${Dash.weekBucket(DealCounted.countedAt("d"))} AS week,
                 count(*)::int AS deals, coalesce(sum(price), 0) AS value, coalesce(sum(commission_total), 0) AS commission
            FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
           WHERE d.agency_id = $1 AND ${Vis.leads("l")} AND ${DealCounted.countedIn("d", "$2", "$3")}
@@ -772,7 +778,8 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
       actions: [],
       links: [
         { label: en ? "Open team" : "الفريق", screen: "Team", params: {} },
-        { label: en ? "Dashboard" : "لوحة الأداء", screen: isManagerOrOwner(actor) ? "Dashboard" : "LeadsList", params: isManagerOrOwner(actor) ? dates(range) : {} }
+        // The dashboard stops at 5 years, so an all-time review can't open it with the same numbers.
+        ...(generalBrokerReview && isManagerOrOwner(actor) ? [] : [{ label: en ? "Dashboard" : "لوحة الأداء", screen: isManagerOrOwner(actor) ? "Dashboard" : "LeadsList", params: isManagerOrOwner(actor) ? dates(range) : {} }])
       ],
       nextContext: { job: "broker_activity", window: windowInfo || null },
       aiUsed: false

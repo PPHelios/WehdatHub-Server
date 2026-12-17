@@ -451,11 +451,13 @@ async function agencyDashboard(pool, manager, { webTrends = false, days = 30, fr
   };
 }
 
-/** Monday 00:00 Cairo of the week containing `at`. */
+/** Saturday 00:00 Cairo of the week containing `at`. */
 function weekStart(at) {
-  const dow = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Cairo", weekday: "short" }).format(at));
-  return Stages.cairoDayAt(at, -dow, 0);
+  return Stages.cairoDayAt(at, -Stages.cairoWeekBackDays(at), 0);
 }
+
+/** SQL: the Saturday (YYYY-MM-DD) of a timestamp's Cairo week; date_trunc's own week starts Monday. */
+const weekBucket = (col) => `to_char(date_trunc('week', (${col}) AT TIME ZONE 'Africa/Cairo' + INTERVAL '2 days') - INTERVAL '2 days', 'YYYY-MM-DD')`;
 
 /**
  * The owner's dashboard: weekly active agencies and brokers (anyone who used the bot or the website), units, leads and
@@ -465,19 +467,18 @@ async function ownerDashboard(pool, broker, { weeks = 8, now = new Date(), confi
   if (!isOwner(broker, config)) return null;
   const first = new Date(weekStart(now).getTime() - (weeks - 1) * 7 * DAY);
   // The week as text ("2026-11-09"): a timestamp without a zone would be read in the server's own time zone and miss the week it belongs to.
-  const bucket = (col) => `to_char(date_trunc('week', (${col}) AT TIME ZONE 'Africa/Cairo'), 'YYYY-MM-DD')`;
   const weekly = async (sql, extra = []) => (await pool.query(sql, [first.toISOString(), ...extra])).rows;
   const activity = await weekly(
-    `SELECT ${bucket("created_at")} AS week, count(DISTINCT agency_id)::int AS agencies, count(DISTINCT broker_id)::int AS brokers
+    `SELECT ${weekBucket("created_at")} AS week, count(DISTINCT agency_id)::int AS agencies, count(DISTINCT broker_id)::int AS brokers
        FROM operation_logs WHERE created_at >= $1 AND ${activeLog("", "$2")} GROUP BY 1`,
     [ownerIds(config)]
   );
-  const created = async (table, col = "created_at", extra = "") => weekly(`SELECT ${bucket(col)} AS week, count(*)::int AS n FROM ${table} WHERE ${col} >= $1 ${extra} GROUP BY 1`);
+  const created = async (table, col = "created_at", extra = "") => weekly(`SELECT ${weekBucket(col)} AS week, count(*)::int AS n FROM ${table} WHERE ${col} >= $1 ${extra} GROUP BY 1`);
   const units = await created("listings");
   const leads = await created("leads");
   const deals = await created("deals d", DealCounted.countedAt("d"), `AND ${DealCounted.counted("d")}`);
   const errors = await weekly(
-    `SELECT ${bucket("created_at")} AS week, count(*) FILTER (WHERE kind = 'error')::int AS errors, count(*) FILTER (WHERE kind = 'report')::int AS reports
+    `SELECT ${weekBucket("created_at")} AS week, count(*) FILTER (WHERE kind = 'error')::int AS errors, count(*) FILTER (WHERE kind = 'report')::int AS reports
        FROM error_events WHERE created_at >= $1 GROUP BY 1`
   );
   const key = (d) => new Date(d).toISOString().slice(0, 10);
@@ -600,4 +601,4 @@ async function ownerPeriod(pool, broker, p, config = getConfig()) {
   return { now, before };
 }
 
-module.exports = { drillScope, staleUnitsSql, activeLog, ownerIds, deliveryHealth, ownerPeriod, PERIODS, periodInterval, isOwner, isManager, brokerActivity, agencyDashboard, ownerDashboard, weekStart };
+module.exports = { drillScope, staleUnitsSql, activeLog, ownerIds, deliveryHealth, ownerPeriod, PERIODS, periodInterval, isOwner, isManager, brokerActivity, agencyDashboard, ownerDashboard, weekStart, weekBucket };

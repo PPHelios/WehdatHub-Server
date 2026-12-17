@@ -104,7 +104,7 @@ async function page(pool, actor, filter, offset) {
   if (source.at) {
     const start = typeof filter.from === "string" ? Date.parse(filter.from) : NaN;
     const end = typeof filter.to === "string" ? Date.parse(filter.to) : NaN;
-    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || end - start > MAX_RANGE_DAYS * DAY_MS) {
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || (!OWN_KINDS.has(filter.kind) && end - start > MAX_RANGE_DAYS * DAY_MS)) { // calls and showings can be all time
       return { status: 422, error: "invalid_filter" };
     }
     filter = { ...filter, from: new Date(start).toISOString(), to: new Date(end).toISOString() };

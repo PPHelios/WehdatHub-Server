@@ -2233,7 +2233,8 @@
       "brokerActivity": ["pool", "agencyId", "params"],
       "agencyDashboard": ["pool", "manager", "params"],
       "ownerDashboard": ["pool", "broker", "params"],
-      "weekStart": ["at"]
+      "weekStart": ["at"],
+      "weekBucket": ["col"]
     },
     "services/dealMoney.js": {
       "COLLECTED": "String",

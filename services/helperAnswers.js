@@ -19,7 +19,7 @@ const TABS = {
   viewings_today: "viewings_today", viewings_late: "overdue_viewings", fresh: "new"
 };
 const DAY_PARTS = ["calls_today", "calls_late", "followups_today", "viewings_today", "viewings_late"];
-// New-leads windows are the router's own (Monday-to-today for "this week", like Home); "custom" is the asker's words (last 3 days).
+// New-leads windows are the router's own (Saturday-to-today for "this week", like Home); "custom" is the asker's words (last 3 days).
 const WINDOW_WORDS = { today: "today", yesterday: "yesterday", week: "this week", previous_week: "last week", month: "this month" };
 
 const filterOf = (tab) => ({ stage: Stages.STAGES.includes(tab) ? tab : null, dueToday: tab === "due_today", overdue: tab === "overdue", ...Leads.HOME_CALL_TABS[tab] });
