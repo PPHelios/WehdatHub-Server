@@ -1653,17 +1653,17 @@ article.unit-detail > :is(p, details, details[data-price-history]) { margin-bloc
 
 /* Notifications: preserve a single chronological column at every viewport width. */
 .notifications-page { display: grid; gap: var(--ui-3); min-inline-size: 0; }
-.notifications-page > .ui-card-head { justify-content: space-between; margin-block-end: 0; }
-.notifications-page > .ui-card-head h1 { display: flex; align-items: center; gap: var(--ui-2); margin: 0; }
-.notifications-page .ui-table-foot:empty { display: none; }
-.notifications-page .ui-table-foot a { display: inline-flex; align-items: center; min-block-size: 44px; }
+.notifications-page > .ui-page-heading { margin-block-end: 0; }
+.notifications-page > .ui-page-heading h1 { display: flex; align-items: center; gap: var(--ui-2); }
+.notifications-bulk, .notifications-pager, .notification-entry-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-2); }
+.notifications-bulk { justify-content: flex-end; }
+.notifications-pager { justify-content: space-between; }
+.notifications-page > .sect-title { margin-block-start: var(--ui-2); }
 .notifications-page .notifications-list { grid-template-columns: minmax(0, 1fr); gap: var(--ui-2); }
 .notification-entry { display: grid; gap: var(--ui-2); min-inline-size: 0; overflow-wrap: anywhere; }
 .notification-entry.unread { border-inline-start: 4px solid var(--warn-ink); }
 .notification-entry-head { display: flex; align-items: start; justify-content: space-between; gap: var(--ui-2); }
 .notification-entry-head strong { min-inline-size: 0; }
-.notification-entry-actions { align-items: center; }
-.notification-entry-actions button { min-block-size: 36px; }
 .notification-entry-actions form { margin: 0; }
 .notification-log .scroll { max-inline-size: 100%; }
 

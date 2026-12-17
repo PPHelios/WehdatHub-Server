@@ -99,7 +99,24 @@ function shortcutList(items) {
 }
 
 /** One button that opens a short list of actions: the same look for Status, More and any other overflow menu. */
+// A short, friendly time in Cairo: "5 min ago", "Today 9:50 AM", "Yesterday 8:55 PM", else "12 Dec 9:50 AM" (the year only when it differs).
+const CAIRO = "Africa/Cairo";
+const cairoDay = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: CAIRO }).format(d);
+function friendlyTime(value, lang, now = new Date()) {
+  const d = new Date(value);
+  const en = lang === "en";
+  const locale = en ? "en-US" : "ar-EG-u-nu-latn";
+  const mins = Math.floor((now - d) / 60000);
+  if (mins >= 0 && mins < 60) return mins < 1 ? (en ? "Just now" : "دلوقتي") : en ? `${mins} min ago` : `من ${mins} دقيقة`;
+  const time = new Intl.DateTimeFormat(locale, { timeZone: CAIRO, hour: "numeric", minute: "2-digit" }).format(d);
+  if (cairoDay(d) === cairoDay(now)) return `${en ? "Today" : "النهارده"} ${time}`;
+  if (cairoDay(d) === cairoDay(new Date(now - 864e5))) return `${en ? "Yesterday" : "امبارح"} ${time}`;
+  const sameYear = cairoDay(d).slice(0, 4) === cairoDay(now).slice(0, 4);
+  const day = new Intl.DateTimeFormat(locale, { timeZone: CAIRO, day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) }).format(d);
+  return `${day} ${time}`;
+}
+
 const menu = ({ label, ico = "more", items, cls = "", attrs = "" }) =>
   html`<details class="ui-menu${cls ? ` ${cls}` : ""}"${raw(attrs ? ` ${attrs}` : "")}><summary class="ui-btn quiet">${icon(ico, 17)} ${label}</summary><div class="ui-menu-list">${items}</div></details>`;
 
-module.exports = { menu, pageHeading, sectionTabBar, shortcutLink, shortcutList, recordFacts, dateTimeField, workspaceSearch, workspaceFilters, monthPeriods, kpi, card, seg, table, hbars, columns, tabBar, subTabs, periods, field, filterBar, ghostButton, kv };
+module.exports = { friendlyTime, menu, pageHeading, sectionTabBar, shortcutLink, shortcutList, recordFacts, dateTimeField, workspaceSearch, workspaceFilters, monthPeriods, kpi, card, seg, table, hbars, columns, tabBar, subTabs, periods, field, filterBar, ghostButton, kv };
