@@ -260,6 +260,10 @@ function prevRange(range) {
   const span = range.until.getTime() - range.since.getTime();
   return { since: new Date(range.since.getTime() - span), until: new Date(range.since.getTime()) };
 }
+// A number after a Latin name reads backwards in Arabic ("Referral · 1" shows as "1 · Referral"); the mark keeps the order.
+const rtlSafe = (text) => String(text).replace(/([A-Za-z][A-Za-z .'-]*)(?= · \d)/g, "$1\u200F");
+// Lead sources are stored in English; Arabic answers name them as the Sources screen does.
+const sourceName = (source, en) => (!en && require("../domain/leadStages").SOURCES.find(([key]) => key === source)?.[1]) || source;
 function answerDates(period) {
   const from = toCairoLocal(period.since);
   const to = toCairoLocal(period.until);
@@ -1502,18 +1506,18 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       const dealsOf = new Map((report?.rows || []).map((r) => [r.source, r.deals]));
       const best = [...(report?.rows || [])].sort((a, b) => b.deals - a.deals || b.commission - a.commission || b.leads - a.leads)[0];
       const top = best?.deals
-        ? (en ? `Best source: ${best.source} · ${best.deals} deal(s) from ${best.leads} lead(s)` : `أحسن مصدر: ${best.source} · ${best.deals} صفقة من ${best.leads} ليد`)
+        ? (en ? `Best source: ${best.source} · ${best.deals} deal(s) from ${best.leads} lead(s)` : `أحسن مصدر: ${sourceName(best.source, en)} · ${best.deals} صفقة من ${best.leads} ليد`)
         : cntRows.length
           ? (en
             ? `Top source: ${cntRows[0].source} · ${cntRows[0].leads} of ${total} lead(s)${report ? " · no deals yet" : ""}`
-            : `أكتر مصدر: ${cntRows[0].source} · ${cntRows[0].leads} من ${total} ليد${report ? " · لسه مفيش صفقات" : ""}`)
+            : `أكتر مصدر: ${sourceName(cntRows[0].source, en)} · ${cntRows[0].leads} من ${total} ليد${report ? " · لسه مفيش صفقات" : ""}`)
           : (en ? "No new leads in this period" : "مفيش ليدز جديدة في الفترة دي");
       const match = sourceFilter ? cntRows.find((r) => r.source.toLowerCase() === sourceFilter.toLowerCase()) : null;
       const focusN = match ? Number(match.leads) : 0;
       return {
         intent: "crm_sources",
         headline: sourceFilter
-          ? (en ? `${focusN} lead(s) from ${sourceFilter} · ${range.labelEn}` : `${focusN} ليد من ${sourceFilter} · ${range.labelAr}`)
+          ? (en ? `${focusN} lead(s) from ${sourceFilter} · ${range.labelEn}` : `${focusN} ليد من ${sourceName(sourceFilter, en)} · ${range.labelAr}`)
           : top,
         windowLabel: en ? range.labelEn : range.labelAr,
         cards: [
@@ -1521,18 +1525,18 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
             kind: "metric_row",
             items: sourceFilter
               ? [
-                  { label: sourceFilter, value: focusN, tone: focusN ? "ok" : "neutral" },
+                  { label: sourceName(sourceFilter, en), value: focusN, tone: focusN ? "ok" : "neutral" },
                   { label: en ? "All sources" : "كل المصادر", value: total, tone: "neutral" }
                 ]
               : [{ label: en ? "Total leads" : "إجمالي الليدز", value: total, tone: "ok" }]
           },
-          ...[Charts.shareCard({ title: en ? "Source mix" : "توزيع المصادر", parts: cntRows.slice(0, 6).map((r) => ({ key: r.source, label: r.source, value: r.leads })), en })].filter(Boolean),
+          ...[Charts.shareCard({ title: en ? "Source mix" : "توزيع المصادر", parts: cntRows.slice(0, 6).map((r) => ({ key: r.source, label: sourceName(r.source, en), value: r.leads })), en })].filter(Boolean),
           ...(cntRows.length
             ? [{
                 kind: "bar_breakdown",
                 title: en ? "Leads by source" : "الليدز حسب المصدر",
                 rows: cntRows.slice(0, 6).map((r) => ({
-                  key: String(r.source), label: r.source, count: Number(r.leads || 0),
+                  key: String(r.source), label: sourceName(r.source, en), count: Number(r.leads || 0),
                   ...(dealsOf.get(r.source) ? { valueLabel: en ? `${r.leads} leads · ${dealsOf.get(r.source)} deals` : `${r.leads} ليد · ${dealsOf.get(r.source)} صفقة` } : {})
                 }))
               }]
@@ -1562,7 +1566,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     const rows = rep?.rows || [];
     const hit = sourceFilter ? rows.find((r) => r.source.toLowerCase() === sourceFilter.toLowerCase()) : null;
     const headline = hit
-      ? (en ? `${hit.leads} lead(s) from ${hit.source} this month (${hit.deals} deals)` : `${hit.leads} ليد من ${hit.source} الشهر ده (${hit.deals} صفقة)`)
+      ? (en ? `${hit.leads} lead(s) from ${hit.source} this month (${hit.deals} deals)` : `${hit.leads} ليد من ${sourceName(hit.source, en)} الشهر ده (${hit.deals} صفقة)`)
       : disconnected
         ? (en ? `${disconnected} lead intake disconnected · ${rep?.totals?.leads || 0} leads this month` : `${disconnected} قناة استقبال مفصولة · ${rep?.totals?.leads || 0} ليد الشهر ده`)
         : (en ? `Lead sources · ${rep?.totals?.leads || 0} leads (${rep?.totals?.deals || 0} deals)` : `مصادر الليدز · ${rep?.totals?.leads || 0} ليد (${rep?.totals?.deals || 0} صفقة)`);
@@ -1571,13 +1575,13 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       headline,
       windowLabel: rep?.month || "",
       cards: [
-        ...[Charts.shareCard({ title: en ? "Source mix" : "توزيع المصادر", parts: rows.slice(0, 6).map((r) => ({ key: String(r.source), label: r.source, value: r.leads })), en, link: { screen: "Sources", params: {} } })].filter(Boolean),
+        ...[Charts.shareCard({ title: en ? "Source mix" : "توزيع المصادر", parts: rows.slice(0, 6).map((r) => ({ key: String(r.source), label: sourceName(r.source, en), value: r.leads })), en, link: { screen: "Sources", params: {} } })].filter(Boolean),
         {
           kind: "bar_breakdown",
           title: en ? "By source" : "حسب المصدر",
           rows: (hit ? [hit, ...rows.filter((r) => r !== hit)] : rows).slice(0, 5).map((r) => ({
             key: String(r.source || "unknown"),
-            label: r.source,
+            label: sourceName(r.source, en),
             count: Number(r.leads || 0),
             valueLabel: `${r.leads} · ${r.deals}d`,
             commission: Number(r.commission || 0),
@@ -3059,7 +3063,7 @@ async function query(pool, params) {
       q: en ? "Compare agency performance this month vs last month" : "قارن أداء الشركة الشهر ده بالشهر اللي فات"
     });
   }
-  return { ...r, suggestions: r.clarifyKind === "units_or_clients" ? r.suggestions : [...(r.suggestions || []), ...suggestions].slice(0, 3) };
+  return { ...r, ...(!en && r.headline && { headline: rtlSafe(r.headline) }), suggestions: r.clarifyKind === "units_or_clients" ? r.suggestions : [...(r.suggestions || []), ...suggestions].slice(0, 3) };
 }
 
 module.exports = { query, withAvatars };

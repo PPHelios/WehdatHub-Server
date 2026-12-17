@@ -140,3 +140,8 @@ test("report answers say the result in words and open the same days", async () =
   expect(sources.links[0].params).toEqual({ from: homeContext.from, to: homeContext.to });
   expect((await say("قارن أداء الشركة الشهر ده بالشهر اللي فات")).headline).toMatch(/مقابل/);
 });
+
+test("Arabic answers name sources in Arabic", async () => {
+  const body = (await api().post("/api/v1/assistant/query").set(hdr.o).send({ q: "ليدز فيسبوك الشهر ده", mode: "auto", lang: "ar" })).body;
+  expect(body.headline).toContain("من فيسبوك");
+});
