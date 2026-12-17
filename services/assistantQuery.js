@@ -1500,7 +1500,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
         ? await LeadSources.report(pool, actor, { from: range.since.toISOString(), to: range.until.toISOString(), now })
         : null;
       const dealsOf = new Map((report?.rows || []).map((r) => [r.source, r.deals]));
-      const best = [...(report?.rows || [])].sort((a, b) => b.deals - a.deals || b.leads - a.leads)[0];
+      const best = [...(report?.rows || [])].sort((a, b) => b.deals - a.deals || b.commission - a.commission || b.leads - a.leads)[0];
       const top = best?.deals
         ? (en ? `Best source: ${best.source} · ${best.deals} deal(s) from ${best.leads} lead(s)` : `أحسن مصدر: ${best.source} · ${best.deals} صفقة من ${best.leads} ليد`)
         : cntRows.length
