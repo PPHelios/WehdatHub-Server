@@ -69,6 +69,10 @@ test("deterministic CRM queries spend 0 AI credits and return Option B cards + a
   const teams = disc.body.cards.find((c) => c.kind === "bar_breakdown");
   expect(teams.title).toBe("Teams by app updates"); // this admin's lang is en
   expect(teams.rows.map((r) => r.label)).toContain("Broker Two");
+  // "compare teams" shows only the teams side by side (no single-team numbers).
+  const compare = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "compare teams", mode: "auto" });
+  expect(compare.body.cards.map((c) => c.kind)).toEqual(["bar_breakdown"]);
+  expect(compare.body.cards[0].rows.map((r) => r.label)).toContain("Broker Two");
   expect(teams.rows.map((r) => r.valueLabel)).toEqual(expect.arrayContaining([expect.stringMatching(/^\d+ updates · \d+ lagging$/)]));
 });
 

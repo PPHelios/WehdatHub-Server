@@ -699,7 +699,7 @@ function classifyAssistantQuery({ text = "", mode = "auto", now = new Date(), pr
 
   // Owner's team comparison: every team side by side, not one team's list.
   if (/^(?:compare|قارن|مقارنه)\s+(?:the )?(?:teams?|الفرق|الفرق دي|التيمات)$|^مقارنه (?:بين )?الفرق$/.test(q.replace(/[؟?!.,،]+$/, "").trim())) {
-    return { route: "crm_team", teamQuery: "", windowInfo: extractTimeWindow(q, now) };
+    return { route: "crm_team", teamQuery: "", windowInfo: extractTimeWindow(q, now), compareTeams: true };
   }
   if (safeMode === "auto" || safeMode === "reports") {
     const performance = ownerLeadActivity(q, now) || ownerPerformance(q, now);

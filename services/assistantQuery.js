@@ -703,6 +703,11 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
     const leader = routeInfo.rankDeals && ranked[0];
     const dealCount = signedDeals?.count ?? agg.deals;
     const titlePrefix = teamLabel ? (en ? `${teamLabel}'s team` : `فريق ${teamLabel}`) : (en ? "Your team" : "فريقك");
+    const teamsCard = teamBars?.length ? { kind: "bar_breakdown", title: en ? "Teams by app updates" : "الفرق بالتحديث", rows: teamBars, link: { screen: "Team", params: {} } } : null;
+    // "قارن الفرق": only the teams side by side, not one team's numbers.
+    if (routeInfo.compareTeams && teamsCard) {
+      return { intent: "crm_team", headline: en ? "Teams compared" : "مقارنة الفرق", windowLabel: en ? range.labelEn : range.labelAr, cards: [teamsCard], actions: [], links: [{ label: en ? "Team" : "الفريق", screen: "Team", params: {} }], aiUsed: false };
+    }
     return {
       intent: "crm_team",
       headline: leader?.deals > 0
@@ -739,7 +744,7 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
           : []),
         ...(weekly ? [weekly] : []),
         ...(teamBars
-          ? (teamBars.length ? [{ kind: "bar_breakdown", title: en ? "Teams by app updates" : "الفرق بالتحديث", rows: teamBars, link: { screen: "Team", params: {} } }] : [])
+          ? (teamsCard ? [teamsCard] : [])
           : [{ kind: "broker_discipline", summary, rows: await withNudgeFlags(pool, actor, board.slice(0, 8)) }])
       ],
       actions: [],
