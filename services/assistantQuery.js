@@ -972,13 +972,15 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     let areaLabel = routeInfo.areaQuery || null;
     if (routeInfo.areaQuery) {
       const aq = Router.normalize(routeInfo.areaQuery);
+      // Arabic names and nicknames («التجمع الخامس») resolve the same way unit search does.
+      const known = await require("./areaSearch").scope(pool, [routeInfo.areaQuery]).catch(() => null);
       const { rows: arRows } = await pool.query(
-        "SELECT name_key, name_en FROM areas WHERE lower(name_key) = $1 OR lower(name_en) LIKE $2 LIMIT 1",
-        [aq, `%${aq}%`]
+        "SELECT name_key, name_en, name_ar FROM areas WHERE id = ANY($3::uuid[]) OR lower(name_key) = $1 OR lower(name_en) LIKE $2 ORDER BY (id = ANY($3::uuid[])) DESC LIMIT 1",
+        [aq, `%${aq}%`, known?.scope?.areas || []]
       );
       if (arRows[0]) {
         areaKey = arRows[0].name_key;
-        areaLabel = arRows[0].name_en || areaLabel;
+        areaLabel = (en ? arRows[0].name_en : arRows[0].name_ar) || areaLabel;
       } else {
         const { rows: synRows } = await pool.query(
           "SELECT key FROM compound_synonyms WHERE kind = 'area' AND synonym_norm LIKE $1 LIMIT 1",
@@ -1017,7 +1019,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     const rolePrefix = brokerName
       ? (brokerRole === "participant" ? (en ? `Involved in by ${brokerName}` : `بمشاركة ${brokerName}`) : (en ? `Closed by ${brokerName}` : `قفلها ${brokerName}`))
       : (en ? "Deals" : "الصفقات");
-    const mktPrefix = marketFilter ? (en ? `${marketFilter} · ` : `${marketFilter === "resale" ? "ريسيل" : "برايمري"} · `) : "";
+    const mktPrefix = (marketFilter ? (en ? `${marketFilter} · ` : `${marketFilter === "resale" ? "ريسيل" : "برايمري"} · `) : "") + (areaLabel ? `${areaLabel} · ` : "");
     const headline = en
       ? `${summary.deals} deal(s) · ${mktPrefix}${rolePrefix}`
       : `${summary.deals} صفقة · ${mktPrefix}${rolePrefix}`;
@@ -1354,7 +1356,11 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
         ...[Charts.shareCard({ title: en ? "Commission mix" : "توزيع العمولات", parts: lines.map((l) => ({ key: l.label, label: l.label, value: l.value })), en })].filter(Boolean)
       ],
       actions: [],
-      links: manager ? [{ label: en ? "Open Commissions" : "افتح العمولات", screen: "Commissions", params: { kind: "developers" } }] : [],
+      // Each link opens the screen that holds its part of the total: primary in Commissions, resale and rent in Deals.
+      links: manager ? [
+        ...(sales.deals || rentals.deals ? [{ label: en ? "Open Deals" : "افتح الصفقات", screen: "Deals", params: { from: range.since.toISOString(), to: range.until.toISOString(), closedOnly: true } }] : []),
+        ...(Number(dev.count || 0) > 0 ? [{ label: en ? "Open Commissions" : "افتح العمولات", screen: "Commissions", params: { kind: "developers" } }] : [])
+      ] : [],
       aiUsed: false
     };
   }

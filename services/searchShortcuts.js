@@ -64,7 +64,7 @@ async function forActor(pool, actor, { lang = "ar", scope } = {}) {
       items.push({ id: item.en, ar, en, need });
     }
     if (!items.length) continue;
-    groups.push({ id: group.id, title: { ar: group.ar, en: group.en }, command: Boolean(group.command),
+    groups.push({ id: group.id, title: role === "o" && group.id === "deals" ? { ar: "الصفقات", en: "Deals" } : { ar: group.ar, en: group.en }, command: Boolean(group.command),
       helpUrl: `${Links.appUrl("/guide", { tab: "questions", lang })}#q-${group.id}`, items: items.slice(0, MAX_PER_GROUP) });
   }
   return { groups };

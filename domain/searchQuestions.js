@@ -8,6 +8,7 @@ const q = (ar, en, who, getAr, getEn, extra = {}) => ({ ar, en, who, get: [getAr
 const short = { short: true };
 const ALL = "otbd";
 const SALES = "otb";
+const MINE = "tb"; // own money: the owner has the company questions instead
 
 const GROUPS = [
   { id: "units", ar: "البحث عن وحدات", en: "Search units", items: [
@@ -73,14 +74,14 @@ const GROUPS = [
   ] },
   { id: "deals", ar: "صفقاتي وفلوسي", en: "Deals and my money", items: [
     q("صفقات الشهر ده", "deals this month", SALES, "عدد الصفقات وقيمتها", "Number and value of deals", { ...short, also: [["صفقات الشهر اللي فات", "deals last month"]] }),
-    q("عمولتي الشهر ده", "my commission this month", SALES, "نصيبك من العمولات", "Your commission share", short),
-    q("عمولتي هتنزل امتى", "when is my next payout", SALES, "المبالغ الجاية ومواعيدها", "Coming payouts and their dates", short),
-    q("فاضلي كام على التارجت", "how far am I from my target", SALES, "وصلت لكام من التارجت", "Progress against your target", short),
+    q("عمولتي الشهر ده", "my commission this month", MINE, "نصيبك من العمولات", "Your commission share", short),
+    q("عمولتي هتنزل امتى", "when is my next payout", MINE, "المبالغ الجاية ومواعيدها", "Coming payouts and their dates", short),
+    q("فاضلي كام على التارجت", "how far am I from my target", MINE, "وصلت لكام من التارجت", "Progress against your target", short),
     q("صفقات في {area}", "deals in {area}", SALES, "صفقات المنطقة دي", "Deals in that area"),
     q("صفقات ريسيل الشهر ده", "resale deals this month", SALES, "صفقات الريسيل بس", "Resale deals only"),
     q("{name} قفل كام صفقة الشهر ده", "how many deals did {name} close this month", "o", "صفقات الشخص ده", "That person's deals", { also: [["صفقات {name} الشهر ده", "deals closed by {name} this month"]] }),
     q("كسبنا كام الشهر ده", "profit this month", SALES, "العمولة المكتسبة (للبروكر نصيبه بس)", "Commission earned (a broker sees their share)"),
-    q("اتدفع لي كام الشهر ده", "how much was I paid this month", SALES, "اللي اتدفع لك", "What was paid to you")
+    q("اتدفع لي كام الشهر ده", "how much was I paid this month", MINE, "اللي اتدفع لك", "What was paid to you")
   ] },
   { id: "money", ar: "فلوس الشركة", en: "Company money", items: [
     q("الشركه اخدت كام", "how much did the company get", "o", "المتحصل، والمدفوع، والباقي للشركة", "Collected, paid out, and what is left", short),

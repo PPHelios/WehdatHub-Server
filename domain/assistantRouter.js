@@ -400,15 +400,15 @@ function parseDealQuery(q, raw, now) {
   const namedCloser = stripped.match(/^(.+?)\s+(?:قفل|قفلت)\s+(?:كام|كم)\s+(?:صفقه|صفقات|ديل)/);
   const didClose = stripped.match(/\bdeals? did\s+(.+?)\s+(?:close|closed|make|do|sell)\b/i);
   // "صفقات منى": the word after "deals" is a person unless it names a kind of deal or the whole company.
-  const ofArabic = stripped.match(/^(?:ال)?صفقات\s+(?!(?:ال)?(?:ريسيل|برايمر|ايجار|بيع|مقفول|جديد|شرك|فريق|تيم|مكتب|كلها|بتاعت|بتوع)|في\s|كام)([ء-ي]+(?:\s+[ء-ي]+)?)$/);
+  const ofArabic = stripped.match(/^(?:ال)?صفقات\s+(?!(?:ال)?(?:ريسيل|برايمر|ايجار|بيع|مقفول|جديد|شرك|فريق|تيم|مكتب|كلها|بتاعت|بتوع)|في\s|كام)([a-zء-ي]+(?:\s+[a-zء-ي]+){0,3})$/);
   const rawBroker = namedCloser?.[1] || didClose?.[1] || ofArabic?.[1] || brEn1?.[1] || brEn2?.[1] || brEn3?.[1] || brAr?.[1] || null;
   if (rawBroker && !isGenericAgencySubject(rawBroker) && !/^(?:كام|كم|مين|who)\b|^(?:كام|كم|مين)\s/.test(rawBroker)) brokerQuery = rawBroker.trim();
 
   let areaQuery = null;
   const arEn = stripped.match(/\bin\s+([a-z\u0621-\u064a]+(?:\s+[a-z\u0621-\u064a]+)?)$/i);
-  const arAr = stripped.match(/\bفي\s+([a-z\u0621-\u064a]+(?:\s+[a-z\u0621-\u064a]+)?)$/i);
+  const arAr = stripped.match(/(?:^|\s)في\s+([a-z\u0621-\u064a]+(?:\s+[a-z\u0621-\u064a]+){0,2})$/i); // \b never matches before Arabic
   const candArea = (arEn?.[1] || arAr?.[1] || "").trim();
-  if (candArea && !/\b(resale|primary|deals?|involved)\b|ريسيل|برايمر/.test(candArea)) {
+  if (candArea && !/\b(resale|primary|deals?|involved)\b|ريسيل|برايمر|الشرك|المكتب|الفريق|التيم/.test(candArea)) {
     areaQuery = candArea;
   }
 
