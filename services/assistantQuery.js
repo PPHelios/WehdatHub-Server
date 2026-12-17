@@ -1377,7 +1377,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     const t = page?.totals || { count: 0, expected: 0, claimed: 0, paid: 0, outstanding: 0, overdue: 0, overdueAmount: 0 };
     return {
       intent: "crm_commissions",
-      headline: overdueOnly
+      headline: !Number(t.count || 0) ? (overdueOnly ? (en ? "No overdue developer commissions" : "مفيش عمولات مطورين متأخرة") : (en ? "No developer commissions recorded" : "لسه مفيش عمولات مطورين مسجلة")) : overdueOnly
         ? (en ? `Overdue developer commissions · ${Number(t.overdue || 0)} (${Number(t.overdueAmount || t.outstanding || 0).toLocaleString("en-US")} EGP)` : `عمولات مطورين متأخرة · ${Number(t.overdue || 0)} (${Number(t.overdueAmount || t.outstanding || 0).toLocaleString("en-US")} ج.م)`)
         : (en ? `Developer commissions · ${Number(t.outstanding || 0).toLocaleString("en-US")} EGP outstanding` : `عمولات المطورين · ${Number(t.outstanding || 0).toLocaleString("en-US")} ج.م مستحق`),
       windowLabel: selected ? (en ? selected.labelEn : selected.labelAr) : overdueOnly ? (en ? "Overdue developer claims" : "مطالبات متأخرة") : (en ? "All active commissions" : "كل العمولات القائمة"),
@@ -2330,6 +2330,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   const routeInfo = Router.classifyAssistantQuery({ text: askedText, mode: safeMode, now, previousContext, allowFranco: !freeAi });
   routeInfo.selectedBroker = selectedBroker;
   routeInfo.sameAction = freeAi;
+  let homePeriod = null;
   // No date in the words: period answers follow the period picked on Home. Snapshots (open, late, roster) stay "now".
   if (!explicitDates && homeContext?.from && homeContext?.to) {
     const picked = Router.resolveInterval({ from: homeContext.from, to: homeContext.to, now });
@@ -2338,6 +2339,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       const period = { from: picked.from, to: picked.to, since: picked.from, until: picked.to, labelEn: label, labelAr: label };
       if (PERIOD_ROUTES.has(routeInfo.route) && !routeInfo.windowInfo && !routeInfo.leadsOf) routeInfo.windowInfo = period;
       if (routeInfo.leadActivity === "assigned") routeInfo.windows = [period];
+      homePeriod = period;
     }
   }
   const nameOnly = /^[\p{L}\p{M}'-]+(?:\s+[\p{L}\p{M}'-]+){1,5}$/u.test(cleanText);
@@ -2363,44 +2365,56 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   const moneyAsk = safeMode !== "unit" && !Authz.isDataEntry(actor) ? readMoneyQuestion(Router.normalize(cleanText)) : null;
   if (moneyAsk) {
     const Money = require("./dealMoney");
-    const summary = await Money.monthlySummary(pool, actor, now);
+    // Cash still with brokers is a balance: every day counts. The rest follows Home's period, else this month.
+    const range = moneyAsk === "cash" ? { from: new Date("2000-01-01T00:00:00Z"), to: now } : homePeriod;
+    const summary = await Money.monthlySummary(pool, actor, now, range);
     const agencyScope = summary.scope === "agency";
     if (!agencyScope && (moneyAsk === "company" || moneyAsk === "brokers")) {
       return { intent: "clarify", modeUsed: safeMode, notForRole: true,
         headline: en ? "Company money is limited to managers." : "فلوس الشركة للمديرين وصاحب الشركة بس.",
         cards: [], actions: [], links: [], aiUsed: false };
     }
-    const links = [{ label: en ? "Open deals" : "افتح الصفقات", screen: "Deals", params: {} }];
+    // "284000.00 EGP" reads as "284,000 ج.م".
+    const pretty = (text) => String(text).replace(/(\d+)(\.\d+)? (EGP|USD|EUR)/g, (_, whole, cents = "", code) =>
+      `${Number(whole).toLocaleString("en-US")}${/^\.0*$/.test(cents) ? "" : cents} ${!en && code === "EGP" ? "ج.م" : code}`);
     const show = (figure) => {
       const amount = figure.original.join(" + ") || "0 EGP";
-      if (figure.egp.missing.length) return `${amount} · ${en ? "EGP estimate incomplete" : "تقدير الجنيه ناقص"}`;
-      return !figure.original.length || amount === figure.egp.display ? amount : `${amount} ≈ ${figure.egp.display}`;
+      if (figure.egp.missing.length) return `${pretty(amount)} · ${en ? "EGP estimate incomplete" : "تقدير الجنيه ناقص"}`;
+      return pretty(!figure.original.length || amount === figure.egp.display ? amount : `${amount} ≈ ${figure.egp.display}`);
     };
-    const answer = (headline, items, charts = []) => ({ intent: "crm_commissions", modeUsed: safeMode, headline,
-      windowLabel: summary.from.slice(0, 7), cards: [{ kind: "metric_row", items }, ...charts], actions: [], links, aiUsed: false });
+    const month = now.toISOString();
+    const when = moneyAsk === "cash" ? (en ? "Now" : "دلوقتي") : range ? range.labelAr : (en ? "This month" : "الشهر ده");
+    // The owner's totals open the entries behind them, over the same days.
+    const days = range ? { from: new Date(range.from).toISOString(), to: new Date(range.to).toISOString() }
+      : (({ start }) => ({ from: start.toISOString(), to: month }))(require("./targets").monthOf(now));
+    const cashLink = (metric, label) => Authz.isAgencyOwner(actor) && summary[metric].original.length
+      ? [{ label, screen: "CashActivity", params: { metric, ...days } }] : [];
+    const overview = [{ label: en ? "Open money" : "افتح الفلوس", screen: "Deals", params: { showMoneyOverview: true } }];
+    const answer = (headline, items, links, charts = []) => ({ intent: "crm_commissions", modeUsed: safeMode, headline,
+      windowLabel: when, cards: [...(items.length ? [{ kind: "metric_row", items }] : []), ...charts], actions: [], links, aiUsed: false });
 
     if (moneyAsk === "brokers") {
-      const people = await Money.byBroker(pool, actor, "paid", now);
-      return answer(en ? "Paid to brokers this month" : "البروكرز أخدوا الشهر ده", [
-        { label: en ? "Brokers paid" : "بروكرز اتدفعلهم", value: new Set(people.map((p) => p.id)).size },
-        ...people.map((p) => ({ label: p.name, value: p.total }))
-      ]);
+      const people = await Money.byBroker(pool, actor, "paid", now, range);
+      if (!people.length) return answer(en ? "Nothing paid to brokers in this period" : "لسه مفيش فلوس اتدفعت للبروكرز في الفترة دي", [], overview);
+      const ids = new Set(people.map((p) => p.id)).size;
+      return answer(en ? `Paid to ${ids} broker(s)` : `اتدفع لـ ${ids} بروكر`,
+        people.map((p) => ({ label: p.name, value: pretty(p.total) })), cashLink("paid", en ? "Payout entries" : "تفاصيل المدفوعات"));
     }
     if (moneyAsk === "cash") {
-      const people = agencyScope ? await Money.byBroker(pool, actor, "with_brokers", now) : [];
-      return answer(en ? "Client money not handed over yet" : "فلوس لسه متسلمتش للشركة", [
-        { label: agencyScope ? (en ? "Still with brokers" : "لسه مع البروكرز") : (en ? "Still with you" : "لسه معاك"), value: show(summary.with_brokers) },
-        ...people.map((p) => ({ label: p.name, value: p.total }))
-      ]);
+      const people = agencyScope ? await Money.byBroker(pool, actor, "with_brokers", now, range) : [];
+      const held = summary.with_brokers;
+      if (!held.original.length) return answer(en ? "No client money is waiting to be handed over" : "مفيش فلوس عملاء لسه متسلمتش للشركة", [], []);
+      return answer(`${agencyScope ? (en ? "Still with brokers" : "لسه مع البروكرز") : (en ? "Still with you" : "لسه معاك")}: ${show(held)}`,
+        people.map((p) => ({ label: p.name, value: pretty(p.total) })), overview);
     }
     if (moneyAsk === "company") {
       const left = !summary.received.egp.missing.length && !summary.paid.egp.missing.length
         ? BigInt(summary.received.egp.totalMinor) - BigInt(summary.paid.egp.totalMinor) : null;
-      return answer(en ? "Company money this month" : "فلوس الشركة الشهر ده", [
+      const net = left === null ? null : pretty(`${Number(left) / 100} EGP`);
+      return answer(net === null ? (en ? "Company money" : "فلوس الشركة") : (en ? `Left for the company: ${net}` : `الباقي للشركة: ${net}`), [
         { label: en ? "Collected" : "اتحصل", value: show(summary.received) },
-        { label: en ? "Paid to brokers and partners" : "اتدفع للبروكرز والشركا", value: show(summary.paid) },
-        ...(left === null ? [] : [{ label: en ? "Left for the company" : "الباقي للشركة", value: `${Number(left) / 100} EGP` }])
-      ]);
+        { label: en ? "Paid to brokers and partners" : "اتدفع للبروكرز والشركا", value: show(summary.paid) }
+      ], [...cashLink("received", en ? "Collection entries" : "تفاصيل التحصيل"), ...cashLink("paid", en ? "Payout entries" : "تفاصيل المدفوعات")]);
     }
     const items = [];
     const charts = [];
@@ -2410,30 +2424,29 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     ]) {
       const figure = summary[key];
       if (!figure) continue;
-      const amount = figure.original.join(" + ") || "0 EGP";
-      const value = figure.egp.missing.length
-        ? `${amount} · ${en ? "EGP estimate incomplete" : "تقدير الجنيه ناقص"}`
-        : amount === figure.egp.display ? amount : `${amount} ≈ ${figure.egp.display}`;
-      items.push({ label, value, tone: "neutral" });
+      items.push({ label, value: show(figure), tone: "neutral" });
       for (const currency of Object.keys(figure.amounts).slice(0, 3)) {
         const weeks = figure.weekly.filter((row) => row.currency === currency);
-        if (!weeks.length || weeks.some((row) => Number(row.amount) > Number.MAX_SAFE_INTEGER)) continue;
-        const month = new Intl.DateTimeFormat(en ? "en-EG" : "ar-EG-u-nu-latn", { month: "long", timeZone: "UTC" }).format(new Date(summary.from));
+        // Week-of-month bars only make sense for a calendar month with more than one week of entries.
+        if (range || weeks.length < 2 || weeks.some((row) => Number(row.amount) > Number.MAX_SAFE_INTEGER)) continue;
+        const monthName = new Intl.DateTimeFormat(en ? "en-EG" : "ar-EG-u-nu-latn", { month: "long", timeZone: "UTC" }).format(new Date(summary.from));
         const lastDay = new Date(Date.parse(summary.to) - 86400000).getUTCDate();
         charts.push({
           kind: "bar_breakdown", title: `${label} · ${currency}`,
           rows: weeks.map((row) => ({ key: `${currency}-${row.week}`,
-            label: `\u200e${row.week * 7 + 1}–${Math.min(row.week * 7 + 7, lastDay)}\u200e ${month}`,
-            count: Number(row.amount), valueLabel: `${row.amount} ${currency}` }))
+            label: `\u200e${row.week * 7 + 1}–${Math.min(row.week * 7 + 7, lastDay)}\u200e ${monthName}`,
+            count: Number(row.amount), valueLabel: pretty(`${row.amount} ${currency}`) }))
         });
       }
     }
     const held = summary.with_brokers;
     if (held.original.length) {
       items.push({ label: agencyScope ? (en ? "Collections still with brokers" : "تحصيل لسه مع الوسطاء") :
-        (en ? "Collections still with you" : "تحصيل لسه معاك"), value: held.original.join(" + ") });
+        (en ? "Collections still with you" : "تحصيل لسه معاك"), value: show(held) });
     }
-    return answer(en ? "Money this month" : "فلوس الشهر ده", items, charts);
+    const main = agencyScope ? summary.received : summary.paid;
+    return answer(`${agencyScope ? (en ? "Collected" : "حصّلنا") : (en ? "Paid to you" : "اتدفع لك")}: ${show(main)}`, items,
+      agencyScope && cashLink("received", "x").length ? [...cashLink("received", en ? "Collection entries" : "تفاصيل التحصيل"), ...cashLink("paid", en ? "Payout entries" : "تفاصيل المدفوعات")] : overview, charts);
   }
 
   if (safeMode === "auto" && !Authz.isDataEntry(actor) &&
@@ -2460,18 +2473,25 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     const Targets = require("./targets");
     const goal = await Targets.summary(pool, actor, { group, now });
     const { start } = Targets.monthOf(now);
-    const title = goal.scope === "agency" ? (en ? "Agency targets" : "أهداف الشركة")
+    const whose = goal.scope === "agency" ? (en ? "Agency targets" : "أهداف الشركة")
       : goal.scope === "team" ? (en ? "Team targets" : "أهداف الفريق") : (en ? "Your targets" : "أهدافك");
+    const noTarget = group && !goal.target_deals && !goal.target_commission;
+    const short = [
+      ...(goal.target_deals > goal.deals ? [`${goal.target_deals - goal.deals} ${en ? "deal(s)" : "صفقة"}`] : []),
+      ...(goal.target_commission > goal.commission ? [`${(goal.target_commission - goal.commission).toLocaleString("en-US")} ${en ? "EGP" : "ج.م"}`] : [])
+    ].join(en ? " and " : " و");
+    const title = !group ? whose : noTarget ? (en ? "No company target set yet" : "لسه مفيش تارجت للشركة")
+      : short ? (en ? `${short} to go` : `فاضل ${short}`) : (en ? "Target reached" : "التارجت اتحقق");
     return { intent: "crm_commissions", modeUsed: safeMode, headline: title,
       windowLabel: en ? "This month" : "الشهر ده", aiUsed: false, actions: [],
       cards: [{ kind: "metric_row", items: [
         { label: en ? "Deals signed" : "الصفقات الموقعة", value: goal.target_deals ? `${goal.deals} / ${goal.target_deals}` : goal.deals },
-        { label: en ? "Commission brought" : "العمولة اللي جبتها", value: goal.target_commission ? `${goal.commission} / ${goal.target_commission}` : goal.commission, unit: "EGP" },
+        { label: group ? (en ? "Deal commission" : "عمولة الصفقات") : (en ? "Commission brought" : "العمولة اللي جبتها"), value: goal.target_commission ? `${goal.commission} / ${goal.target_commission}` : goal.commission, unit: "EGP" },
         { label: en ? "Days left" : "الأيام المتبقية", value: goal.daysLeft }
       ] },
       ...[["deals", en ? "Deals" : "الصفقات", goal.deals, goal.target_deals], ["commission", en ? "Commission" : "العمولة", goal.commission, goal.target_commission]]
         .filter(([, , , target]) => target > 0)
-        .map(([key, label, count, target]) => ({ kind: "bar_breakdown", title: label, rows: [{ key, label, count, goal: target, valueLabel: `${count} / ${target}` }] }))], links: [{ label: en ? "Open deals" : "افتح الصفقات", screen: "Deals",
+        .map(([key, label, count, target]) => ({ kind: "bar_breakdown", title: label, rows: [{ key, label, count, goal: target, valueLabel: `${count} / ${target}` }] }))], links: [...(noTarget ? [{ label: en ? "Set targets" : "حدد التارجت", screen: "Team", params: {} }] : []), { label: en ? "Open deals" : "افتح الصفقات", screen: "Deals",
         params: { from: start.toISOString(), to: now.toISOString(), closedOnly: true,
           ...(goal.scope === "personal" && Authz.isManager(actor) ? { brokerId: actor.id, brokerRole: "participant" } : {}) } }] };
   }

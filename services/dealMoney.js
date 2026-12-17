@@ -655,11 +655,16 @@ async function schedulePayout(pool, actor, dealId, { balanceId, brokerId, schedu
   });
 }
 
-async function monthlySummary(db, actor, now = new Date()) {
+/** Cairo days [from, to) of this month, or of a picked range (a range ending mid-day includes that day). */
+function moneyDays(now, range) {
+  const { start, end } = range ? { start: range.from, end: new Date(new Date(range.to).getTime() - 1) } : monthOf(now);
+  const day = (d) => toCairoLocal(new Date(d)).slice(0, 10);
+  return [day(start), range ? day(new Date(new Date(`${day(end)}T12:00:00Z`).getTime() + 86400000)) : day(end)];
+}
+
+async function monthlySummary(db, actor, now = new Date(), range = null) {
   const manager = !isTeamLead(actor) && await canRecordMoney(db, actor);
-  const { start, end } = monthOf(now);
-  const from = toCairoLocal(start).slice(0, 10);
-  const to = toCairoLocal(end).slice(0, 10);
+  const [from, to] = moneyDays(now, range);
   const [{ rows }, { rows: [agency] }] = await Promise.all([
     db.query(
       `WITH money_events AS (
@@ -714,10 +719,9 @@ async function monthlySummary(db, actor, now = new Date()) {
 }
 
 /** This month's money per broker: what each was paid ("paid"), or client money each still holds ("with_brokers"). Managers only. */
-async function byBroker(db, actor, metric, now = new Date()) {
+async function byBroker(db, actor, metric, now = new Date(), range = null) {
   if (isTeamLead(actor) || !await canRecordMoney(db, actor)) return [];
-  const { start, end } = monthOf(now);
-  const month = [toCairoLocal(start).slice(0, 10), toCairoLocal(end).slice(0, 10)];
+  const month = moneyDays(now, range);
   const { rows } = await db.query(metric === "paid"
     ? `SELECT br.id, br.name, b.currency, sum(e.amount_minor)::text AS amount
          FROM deal_money_entries e JOIN deal_money_balances b ON b.id = e.balance_id AND b.agency_id = e.agency_id
