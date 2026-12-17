@@ -142,6 +142,8 @@ async function addBalance(pool, actor, dealId, { payer, currency, amount, idem, 
         ? { ok: true, balance: prior, duplicate: true } : { error: "conflict" };
     }
     if (!["signed", "paid"].includes(deal.status)) return { error: "state" };
+    // An amount typed by hand (or the developer tracker) replaces the automatic per-side amounts that have nothing recorded yet.
+    await require("./dealSides").clearSideBalances(db, actor.agency_id, dealId);
     let commissionId = null;
     if (payer === "developer") {
       const { rows: [tracked] } = await db.query(

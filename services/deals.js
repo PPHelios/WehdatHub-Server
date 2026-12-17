@@ -735,7 +735,11 @@ async function updateDeal(pool, actor, key, change = {}, { version = null, now =
       }
     }
     const cols = Object.keys(fields);
-    if (!cols.length) return collectAll ? { ok: true, deal } : { unchanged: true, deal };
+    if (!cols.length) {
+      // Nothing to write on the deal itself, but a stale page still conflicts before the money is recorded.
+      if (collectAll && version !== null && version !== undefined && version !== "" && Number(version) !== Number(deal.version)) return { conflict: true, deal };
+      return collectAll ? { ok: true, deal } : { unchanged: true, deal };
+    }
     const params = [deal.id, actor.agency_id, ...cols.map((c) => fields[c]), now.toISOString()];
     let sql = `UPDATE deals SET ${cols.map((c, i) => `${c} = $${i + 3}`).join(", ")}, updated_at = $${cols.length + 3}, version = version + 1 WHERE id = $1 AND agency_id = $2`;
     if (signingDraft || (version !== null && version !== undefined && version !== "")) {
