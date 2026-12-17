@@ -1395,8 +1395,8 @@ article.unit-detail > :is(p, details, details[data-price-history]) { margin-bloc
 .report-workspace .log-main summary, .report-workspace #new-campaign summary { cursor: pointer; color: var(--brand-ink); }
 .report-workspace #new-campaign { padding-block: 12px; }
 .report-workspace #new-campaign details[open] > summary { margin-block-end: 12px; }
-.report-workspace [data-campaign-filter] > fieldset { flex: 1 1 100%; }
-.report-workspace [data-campaign-filter] details.ui-field { align-self: center; }
+.ui-date-filter .ui-filter > fieldset { flex: 1 1 100%; }
+.ui-date-filter .ui-filter details.ui-field { align-self: center; }
 .report-workspace .ui-kpis > [data-kpi] .ui-kpi-val { font-size: var(--t-fluid-display); }
 .report-workspace [data-kpi="won"] .ui-kpi-val { color: var(--brand-ink); }
 .report-workspace [data-kpi="lost"] .ui-kpi-val { color: var(--bad-ink); }

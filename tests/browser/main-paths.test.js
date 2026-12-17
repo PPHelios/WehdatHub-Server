@@ -920,6 +920,7 @@ test("Win and loss date controls retain the selected range and flag reversed dat
   const { ctx, pg } = await openAs("admin");
   try {
     await pg.goto(BASE + "/app/winloss?lang=en");
+    await pg.getByText("Custom dates").click();
     const from = pg.getByLabel("From date");
     const to = pg.getByLabel("To date");
     const submit = pg.getByRole("button", { name: "Apply date range" });
@@ -942,13 +943,14 @@ test("Lead Sources applies a date range and a quick period on a phone", async ()
   try {
     await pg.goto(BASE + "/app/sources?lang=en");
     const filters = pg.locator('form[method="get"][action="/app/sources"]');
-    await filters.getByLabel("From").fill("2026-10-01");
-    await filters.getByLabel("To").fill("2026-10-31");
-    await filters.getByRole("button", { name: "Apply filters" }).click();
-    expect(await filters.getByLabel("From").inputValue()).toBe("2026-10-01");
+    await filters.getByText("Custom dates").click();
+    await filters.getByLabel("From date").fill("2026-10-01");
+    await filters.getByLabel("To date").fill("2026-10-31");
+    await filters.getByRole("button", { name: "Apply date range" }).click();
+    expect(await filters.getByLabel("From date").inputValue()).toBe("2026-10-01");
     expect(await filters.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     await pg.getByRole("link", { name: "Last month" }).click();
-    expect(await filters.getByLabel("From").inputValue()).toMatch(/-01$/);
+    expect(await filters.getByLabel("From date").inputValue()).toMatch(/-01$/);
     expect(await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   } finally {
     await ctx.close();

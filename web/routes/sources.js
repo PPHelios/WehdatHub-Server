@@ -78,8 +78,7 @@ function sourcesPage(r, lang, { notice = null, intakes = [], log = [] } = {}) {
   return html`<div class="report-workspace"><h1>${T("مصادر الليدز", "Lead sources")}</h1>
 ${notice || ""}
 ${down.map((i) => html`<p class="card notice bad" role="alert" data-intake-banner>🔌 ${L(lang, `ربط «${i.name}» مع فيسبوك وقف: الليدز الجديدة مش بيوصلوا.`, `The "${i.name}" Facebook connection stopped: new leads are not arriving.`)} ${why(i)} <strong>${L(lang, "ابعت لدعم WehdatHub توصّل الصفحة تاني.", "Ask WehdatHub support to reconnect the Page.")}</strong></p>`)}
-${Ui.periods(T("الفترة", "Period"), periods)}
-${Ui.filterBar({ action: "/app/sources", fields: [Ui.field(T("من", "From"), html`<input type="date" name="from" value="${from}" required>`), Ui.field(T("إلى", "To"), html`<input type="date" name="to" value="${to}" required>`)], submit: T("اعرض", "Apply filters"), data: { sourceFilter: "" } })}
+${Ui.dateFilter({ action: "/app/sources", en: lang === "en", from, to, periods, data: { "source-filter": "" } })}
 <div class="ui-kpis" data-kpis>${Ui.kpi({ label: T("ليدز", "Leads"), value: r.totals.leads })}${Ui.kpi({ label: T("صفقات محسوبة", "Counted deals"), value: r.totals.deals })}${Ui.kpi({ label: T("عمولة الشركة", "Agency commission"), value: money(r.totals.commission, lang) })}</div>
 ${!(r.totals.leads || r.totals.deals) ? Ui.card({ body: html`<div class="ui-empty" data-empty><p>${T("مفيش ليدز في الفترة دي لسه. سجّل أول ليد عشان تتابع المصادر والصفقات والعمولة.", "No leads in this period yet. Add a lead to start tracking sources, deals and commission.")}</p><a class="btn" href="/app/leads/new">${T("ضيف أول ليد", "Add your first lead")}</a></div>` }) : ""}
 ${leadsChart ? Ui.card({ title: T("أعلى المصادر", "Top sources"), id: "source-chart", body: leadsChart }) : ""}

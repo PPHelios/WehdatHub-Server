@@ -58,6 +58,22 @@ const field = (label, control) => html`<label class="ui-field"><span>${label}</s
 function filterBar({ action, method = "get", fields = [], submit, hidden = {}, data = {}, cls = "" }) {
   return html`<form method="${method}" action="${action}" class="ui-filter${cls ? ` ${cls}` : ""}"${dataAttrs(data)}>${Object.entries(hidden).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}${fields}<button type="submit">${submit}</button></form>`;
 }
+/**
+ * The dashboard's date filter, shared by every report: period buttons, then a "Custom dates" panel
+ * with From/To and one Apply button. periods = [[href, text, current]]; hidden = {name: value};
+ * `more` = extra controls inside the same form (after the dates); data = {hook: value}.
+ */
+function dateFilter({ action, en, periods, from = "", to = "", hidden = {}, more = "", data = {} }) {
+  const t = (ar, e) => (en ? e : ar);
+  const custom = !periods.some((p) => p[2]) && Boolean(from || to);
+  return html`<form method="get" action="${action}" class="ui-toolbar ui-date-filter"${dataAttrs(data)}>
+  <nav class="ui-seg" data-seg aria-label="${t("الفترة", "Period")}">${periods.map(([href, text, current]) => html`<a href="${href}"${current ? html` aria-current="page"` : ""}>${text}</a>`)}</nav>
+  ${Object.entries(hidden).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}
+  <details class="ui-range"${custom ? html` open` : ""}><summary>${icon("calendar", 16)} ${t("فترة مخصصة", "Custom dates")}</summary>
+  <div class="ui-filter">${field(t("من تاريخ", "From date"), html`<input type="date" name="from" value="${from}">`)}${field(t("لحد تاريخ", "To date"), html`<input type="date" name="to" value="${to}">`)}<button type="submit" class="ui-btn">${t("اعرض الفترة", "Apply date range")}</button></div>
+  </details>${more}
+</form>`;
+}
 /** Small quiet text button (e.g. refresh). */
 const ghostButton = (text, attrs = {}) => html`<button type="submit" class="ui-ghost"${dataAttrs(attrs)}>${text}</button>`;
 /** Key-value table: pairs [[label, value], …] with an aligned label column. */
@@ -119,4 +135,4 @@ function friendlyTime(value, lang, now = new Date()) {
 const menu = ({ label, ico = "more", items, cls = "", attrs = "" }) =>
   html`<details class="ui-menu${cls ? ` ${cls}` : ""}"${raw(attrs ? ` ${attrs}` : "")}><summary class="ui-btn quiet">${icon(ico, 17)} ${label}</summary><div class="ui-menu-list">${items}</div></details>`;
 
-module.exports = { friendlyTime, menu, pageHeading, sectionTabBar, shortcutLink, shortcutList, recordFacts, dateTimeField, workspaceSearch, workspaceFilters, monthPeriods, kpi, card, seg, table, hbars, columns, tabBar, subTabs, periods, field, filterBar, ghostButton, kv };
+module.exports = { friendlyTime, menu, pageHeading, sectionTabBar, shortcutLink, shortcutList, recordFacts, dateTimeField, workspaceSearch, workspaceFilters, monthPeriods, kpi, card, seg, table, hbars, columns, tabBar, subTabs, periods, field, filterBar, dateFilter, ghostButton, kv };

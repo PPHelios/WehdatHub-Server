@@ -146,20 +146,12 @@ function agencyPage(d, lang, { team = "", ai = "", settings = "", open = 0, unit
   return html`<div class="agency-dashboard report-workspace">
 <header class="agency-dashboard-head">
 <h1>${dashboardTitle(d, lang)}</h1>
-<form method="get" action="/app/dashboard" class="ui-toolbar" data-dash-filters>
-  ${UI.seg(L(lang, "الفترة", "Period"), [...Dash.PERIODS.map((p) => [`/app/dashboard?days=${p}${q}`, L(lang, `${p} يوم`, p === 1 ? "1 day" : `${p} days`)]), [`/app/dashboard?from=${thisYear().from}&to=${thisYear().to}${q}`, L(lang, "السنة دي", "This year")]], from === thisYear().from && to === thisYear().to ? `/app/dashboard?from=${from}&to=${to}${q}` : from || to ? "" : `/app/dashboard?days=${d.days}${q}`)}
-  <input type="hidden" name="days" value="${d.days}">
-  <details class="ui-range"${from || to ? html` open` : ""}><summary>${icon("calendar", 16)} ${L(lang, "فترة مخصصة", "Custom dates")}</summary>
-  <div class="ui-filter">
-    <label class="ui-field"><span>${L(lang, "من تاريخ", "From date")}</span><input type="date" name="from" value="${from}"></label>
-    <label class="ui-field"><span>${L(lang, "لحد تاريخ", "To date")}</span><input type="date" name="to" value="${to}"></label>
-    <button type="submit" class="ui-btn">${L(lang, "اعرض الفترة", "Apply date range")}</button>
-  </div>
-  </details>
+${UI.dateFilter({ action: "/app/dashboard", en: lang === "en", data: { "dash-filters": "" }, from, to, hidden: { days: d.days },
+  periods: [...Dash.PERIODS.map((p) => [`/app/dashboard?days=${p}${q}`, L(lang, `${p} يوم`, p === 1 ? "1 day" : `${p} days`), !from && !to && p === d.days]), [`/app/dashboard?from=${thisYear().from}&to=${thisYear().to}${q}`, L(lang, "السنة دي", "This year"), from === thisYear().from && to === thisYear().to]],
+  more: html`
   ${d.team.length ? html`<select name="broker" data-autosubmit aria-label="${L(lang, "البروكر", "Broker")}"><option value="">${L(lang, "كل الفريق", "Whole team")}</option>${d.team.map((b) => html`<option value="${b.id}"${b.id === d.brokerId ? html` selected` : ""}>${b.name}</option>`)}</select>` : ""}
   ${d.teamLeads.length ? html`<select name="team" data-autosubmit aria-label="${L(lang, "فريق تيم ليد", "Team lead's team")}"><option value="">${L(lang, "كل الشركة", "Whole agency")}</option>${d.teamLeads.map((t) => html`<option value="${t.id}"${t.id === d.teamLeadId ? html` selected` : ""}>${L(lang, `فريق ${t.name}`, `${t.name}'s team`)}</option>`)}</select>` : ""}
-  <noscript><button type="submit">${L(lang, "تطبيق", "Apply")}</button></noscript>
-</form>
+  <noscript><button type="submit">${L(lang, "تطبيق", "Apply")}</button></noscript>`})}
 </header>
 ${planWarning}
 ${unitWarning}

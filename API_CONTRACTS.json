@@ -3706,6 +3706,7 @@
       "periods": ["label", "items"],
       "field": ["label", "control"],
       "filterBar": ["params"],
+      "dateFilter": ["params"],
       "ghostButton": ["text", "attrs"],
       "kv": ["pairs"]
     },
