@@ -34,7 +34,8 @@ function statusMoveError(actor, from, to, { confirm = false } = {}) {
 /** The statuses this person may choose for a deal now (a manager may choose any, after a confirmation when it goes back). */
 function allowedStatuses(actor, from) {
   // Collected is never chosen: it follows the money (services/dealSides.js), so it is offered only while the deal is collected.
-  return STATUSES.filter((s) => s === from || (s !== "paid" && (Authz.isManager(actor) || statusMoveError(actor, from, s) === null)));
+  // Collected back to Signed is refused too (status_from_money): voiding a receipt does that.
+  return STATUSES.filter((s) => s === from || (s !== "paid" && !(from === "paid" && s === "signed") && (Authz.isManager(actor) || statusMoveError(actor, from, s) === null)));
 }
 const STATUS_LABELS = {
   pending: ["⏳ لسه", "⏳ Pending"],

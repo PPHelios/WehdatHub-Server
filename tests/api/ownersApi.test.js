@@ -171,9 +171,11 @@ test("Phase 5 commissions return claimable vs overdue split & byDeveloper, and s
   expect(brokerPrimary.body.totals).toBeNull();
   expect(brokerPrimary.body.items.find((row) => row.deal_id === dealOld.id)).toMatchObject({ my_share: 100000 });
 
-  const resaleDeal = (await DealsSvc.createDeal(h.pool, brokerRow, {
-    leadKey: leadOld.ref, price: 1000000, mode: "pct", pct: 2, status: "paid"
+  // Collected follows the money: the manager records the deal as collected (a receipt for all of it), closed by the broker.
+  const resaleDeal = (await DealsSvc.createDeal(h.pool, adminRow, {
+    leadKey: leadOld.ref, price: 1000000, mode: "pct", pct: 2, status: "paid", closingBrokerId: brokerRow.id
   })).deal;
+  expect(resaleDeal.status).toBe("paid");
   const brokerResale = await api().get("/api/v1/commissions?kind=resale&period=all").set(br);
   expect(brokerResale.body.items.map((row) => row.id)).not.toContain(dealOld.id);
   const resaleRow = brokerResale.body.items.find((row) => row.id === resaleDeal.id);

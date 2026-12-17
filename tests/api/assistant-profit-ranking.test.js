@@ -117,7 +117,8 @@ describe("profit answer (service): Primary, Resale sales, Rentals, Total", () =>
 
   test("a line with no data is hidden: no rent deal, no rent line", async () => {
     const { admin } = await seed();
-    await h.query("DELETE FROM deals WHERE deal_type = 'rent'");
+    // Money history cannot be deleted, so the rent deal is taken out by cancelling it.
+    await h.query("UPDATE deals SET status = 'cancelled', collected_at = NULL WHERE deal_type = 'rent'");
     const r = await AssistantQuery.query(h.pool, { AI, actor: admin, text: "how much profit this month?", mode: "auto", lang: "en" });
     expect(r.cards[0].items.map((i) => i.label)).toEqual(["Primary", "Resale sales", "Total"]);
   });
