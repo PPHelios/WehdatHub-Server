@@ -193,7 +193,8 @@ function extractTimeWindow(raw, now = new Date()) {
     const prevMonth01 = `${py}-${pad2(pm)}-01`;
     return resolveRangeFromYmds("last_month", prevMonth01, addCairoDaysYmd(thisMonth01, -1), "Last month", "الشهر اللي فات", "calendar");
   }
-  if (/\b(this month)\b|الشهر ده|هذا الشهر/.test(q)) {
+  // «ملخص الشهر» means this month; «... اللي فات» already matched above.
+  if (/\b(this month|month summary)\b|الشهر ده|هذا الشهر|ملخص الشهر/.test(q)) {
     const ny = curM === 12 ? curY + 1 : curY;
     const nm = curM === 12 ? 1 : curM + 1;
     const thisMonth01 = `${curY}-${pad2(curM)}-01`;

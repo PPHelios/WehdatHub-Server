@@ -125,3 +125,18 @@ test("company money follows the period picked on Home and offers no link to an e
   expect(res.body.headline).toBe("الباقي للشركة: 0 ج.م");
   expect(res.body.links).toEqual([]);
 });
+
+test("report answers say the result in words and open the same days", async () => {
+  const say = async (q, extra = {}) => (await api().post("/api/v1/assistant/query").set(hdr.o).send({ q, mode: "auto", lang: "ar", ...extra })).body;
+  const month = await say("ملخص الشهر");
+  expect(month.windowLabel).toBe("الشهر ده");
+  expect(month.headline).toMatch(/^نشاط الشركة: \d+ صفقة/);
+  const homeContext = { scope: "agency", from: "2000-01-01T00:00:00.000Z", to: "2000-01-08T00:00:00.000Z" };
+  const lost = await say("ليه بنخسر الصفقات", { homeContext });
+  expect(lost.headline).toBe("مفيش صفقات اتقفلت ولا اتخسرت في الفترة دي");
+  expect(lost.links[0].params).toEqual({ from: homeContext.from, to: homeContext.to });
+  const sources = await say("أحسن مصدر للليدز", { homeContext });
+  expect(sources.headline).toBe("مفيش ليدز جديدة في الفترة دي");
+  expect(sources.links[0].params).toEqual({ from: homeContext.from, to: homeContext.to });
+  expect((await say("قارن أداء الشركة الشهر ده بالشهر اللي فات")).headline).toMatch(/مقابل/);
+});

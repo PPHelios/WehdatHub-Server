@@ -1447,9 +1447,19 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     }
     const range = resolveRange(windowInfo, now, 90);
     const wl = await WinLoss.report(pool, actor, windowInfo ? { since: range.since, until: range.until, now } : { days: 90, now });
+    const lossLabel = (key) => require("../domain/winLoss").label(key, en ? "en" : "ar");
+    // The screen opens on the same days as the answer.
+    const wlParams = windowInfo ? dates(range) : {};
+    const headline = !wl?.lost
+      ? (wl?.won
+        ? (en ? `No lost deals in this period · ${wl.won} closed` : `مفيش صفقات خسرناها في الفترة دي · ${wl.won} اتقفلت`)
+        : (en ? "No deals closed or lost in this period" : "مفيش صفقات اتقفلت ولا اتخسرت في الفترة دي"))
+      : (en
+        ? `Top lost reason: ${wl.reasons?.[0] ? lossLabel(wl.reasons[0].key) : "—"} · win rate ${wl.rate}% (${wl.won} won · ${wl.lost} lost)`
+        : `أكتر سبب خسارة: ${wl.reasons?.[0] ? lossLabel(wl.reasons[0].key) : "—"} · نسبة القفل ${wl.rate}% (${wl.won} صفقة · ${wl.lost} ما تمّتش)`);
     return {
       intent: "crm_win_loss",
-      headline: en ? `Win rate: ${wl?.rate != null ? `${wl.rate}%` : "—"} (${wl?.won || 0} won · ${wl?.lost || 0} lost)` : `نسبة القفل: ${wl?.rate != null ? `${wl.rate}%` : "—"} (${wl?.won || 0} صفقة · ${wl?.lost || 0} ما تمّتش)`,
+      headline,
       windowLabel: en ? range.labelEn : range.labelAr,
       cards: [
         {
@@ -1460,17 +1470,17 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
             { label: en ? "Win rate" : "نسبة النجاح", value: wl?.rate != null ? `${wl.rate}%` : "—", tone: "neutral" }
           ]
         },
-        ...[Charts.shareCard({ title: en ? "Won vs lost" : "صفقات اتقفلت وصفقات ما تمّتش", parts: [{ key: "won", label: en ? "Won" : "اتقفلت", value: wl?.won }, { key: "lost", label: en ? "Lost" : "ما تمّتش", value: wl?.lost }], en, link: { screen: "WinLoss", params: {} } })].filter(Boolean),
+        ...[Charts.shareCard({ title: en ? "Won vs lost" : "صفقات اتقفلت وصفقات ما تمّتش", parts: [{ key: "won", label: en ? "Won" : "اتقفلت", value: wl?.won }, { key: "lost", label: en ? "Lost" : "ما تمّتش", value: wl?.lost }], en, link: { screen: "WinLoss", params: wlParams } })].filter(Boolean),
         ...(wl?.reasons?.length
           ? [{
               kind: "bar_breakdown",
               title: en ? "Top lost reasons" : "أسباب الخسارة",
-              rows: wl.reasons.slice(0, 5).map((r) => ({ key: r.key, label: r.key, count: r.n, valueLabel: `${r.n} (${r.pct}%)` }))
+              rows: wl.reasons.slice(0, 5).map((r) => ({ key: r.key, label: lossLabel(r.key), count: r.n, valueLabel: `${r.n} (${r.pct}%)` }))
             }]
           : [])
       ],
       actions: [],
-      links: [{ label: en ? "Win / Loss" : "تقرير الخسارة", screen: "WinLoss", params: {} }],
+      links: [{ label: en ? "Win / Loss" : "تقرير الخسارة", screen: "WinLoss", params: wlParams }],
       aiUsed: false
     };
   }
@@ -1485,13 +1495,26 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
         [actor.agency_id, range.since.toISOString(), range.until.toISOString()]
       );
       const total = cntRows.reduce((s, r) => s + Number(r.leads || 0), 0);
+      // Managers on the plan also see what each source closed, from the same report the Sources screen shows.
+      const report = allowsFeature(actor, "sources")
+        ? await LeadSources.report(pool, actor, { from: range.since.toISOString(), to: range.until.toISOString(), now })
+        : null;
+      const dealsOf = new Map((report?.rows || []).map((r) => [r.source, r.deals]));
+      const best = [...(report?.rows || [])].sort((a, b) => b.deals - a.deals || b.leads - a.leads)[0];
+      const top = best?.deals
+        ? (en ? `Best source: ${best.source} · ${best.deals} deal(s) from ${best.leads} lead(s)` : `أحسن مصدر: ${best.source} · ${best.deals} صفقة من ${best.leads} ليد`)
+        : cntRows.length
+          ? (en
+            ? `Top source: ${cntRows[0].source} · ${cntRows[0].leads} of ${total} lead(s)${report ? " · no deals yet" : ""}`
+            : `أكتر مصدر: ${cntRows[0].source} · ${cntRows[0].leads} من ${total} ليد${report ? " · لسه مفيش صفقات" : ""}`)
+          : (en ? "No new leads in this period" : "مفيش ليدز جديدة في الفترة دي");
       const match = sourceFilter ? cntRows.find((r) => r.source.toLowerCase() === sourceFilter.toLowerCase()) : null;
       const focusN = match ? Number(match.leads) : 0;
       return {
         intent: "crm_sources",
         headline: sourceFilter
           ? (en ? `${focusN} lead(s) from ${sourceFilter} · ${range.labelEn}` : `${focusN} ليد من ${sourceFilter} · ${range.labelAr}`)
-          : (en ? `${total} lead(s) by source · ${range.labelEn}` : `${total} ليد حسب المصدر · ${range.labelAr}`),
+          : top,
         windowLabel: en ? range.labelEn : range.labelAr,
         cards: [
           {
@@ -1508,12 +1531,15 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
             ? [{
                 kind: "bar_breakdown",
                 title: en ? "Leads by source" : "الليدز حسب المصدر",
-                rows: cntRows.slice(0, 6).map((r) => ({ key: String(r.source), label: r.source, count: Number(r.leads || 0) }))
+                rows: cntRows.slice(0, 6).map((r) => ({
+                  key: String(r.source), label: r.source, count: Number(r.leads || 0),
+                  ...(dealsOf.get(r.source) ? { valueLabel: en ? `${r.leads} leads · ${dealsOf.get(r.source)} deals` : `${r.leads} ليد · ${dealsOf.get(r.source)} صفقة` } : {})
+                }))
               }]
             : [])
         ],
         actions: [],
-        links: allowsFeature(actor, "sources") ? [{ label: en ? "Open Sources" : "افتح المصادر", screen: "Sources", params: {} }] : [],
+        links: allowsFeature(actor, "sources") ? [{ label: en ? "Open Sources" : "افتح المصادر", screen: "Sources", params: dates(range) }] : [],
         aiUsed: false
       };
     }
@@ -1570,7 +1596,9 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     const soon = await Leases.list(pool, actor, { soon: true, days, now }).catch(() => []);
     return {
       intent: "crm_leases",
-      headline: en ? `${soon.length} lease(s) ending within ${days} days` : `${soon.length} عقد إيجار هيخلص خلال ${days} يوم`,
+      headline: !soon.length
+        ? (en ? `No leases ending within ${days} days` : `مفيش عقود إيجار هتخلص خلال ${days} يوم`)
+        : en ? `${soon.length} lease(s) ending within ${days} days` : `${soon.length} عقد إيجار هيخلص خلال ${days} يوم`,
       windowLabel: en ? `Next ${days} days` : `الـ${days} يوم الجاية`,
       cards: [
         {
@@ -1600,6 +1628,8 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     // Booked = viewings due in the window, open or completed since; done = brokerActivity's completed viewings.
     // A team lead's or broker's own day counts only their own bookings (the broker scope).
     const booked = await bookedViewingsCount(pool, isManagerOrOwner(actor) ? actor : { ...actor, role: "broker" }, range);
+    const money = personal ? null : await Promise.all([range, prevRange(range)].map((r) =>
+      Deals.dealsSummary(pool, actor, { from: r.since, to: r.until, closedOnly: true })));
     const followUps = windowInfo.key === "today"
       ? (await Leads.listLeads(pool, actor, { countOnly: true, dueToday: true, ...(personal ? { brokerId: actor.id } : {}) }, { now })).total
       : null;
@@ -1607,7 +1637,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       intent: "crm_brief",
       headline: personal
         ? (en ? "Your activity" : "نشاطك")
-        : (en ? "Agency activity" : "نشاط الشركة"),
+        : (en ? `Agency activity: ${agg.deals} deals · ${agg.viewings} showings done · ${agg.calls} calls` : `نشاط الشركة: ${agg.deals} صفقة · ${agg.viewings} معاينة · ${agg.calls} مكالمة`),
       windowLabel: en ? range.labelEn : range.labelAr,
       cards: [
         {
@@ -1621,8 +1651,8 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
             withDelta({ label: en ? "Showings done" : "معاينات تمت", value: agg.viewings, tone: "neutral" }, agg.viewings, prevAgg.viewings),
             withDelta({ label: en ? "Updates" : "تحديثات", value: agg.updates, tone: "ok" }, agg.updates, prevAgg.updates),
             withDelta({ label: en ? "New leads" : "ليدز جديدة", value: agg.leads, tone: "neutral" }, agg.leads, prevAgg.leads),
-            withDelta({ label: en ? "Deals" : "صفقات", value: agg.deals, tone: agg.deals ? "ok" : "neutral" }, agg.deals, prevAgg.deals)
-
+            withDelta({ label: en ? "Deals" : "صفقات", value: agg.deals, tone: agg.deals ? "ok" : "neutral" }, agg.deals, prevAgg.deals),
+            ...(money ? [withDelta({ label: en ? "Deal commission" : "عمولة الصفقات", value: money[0].commissionTotal, unit: "EGP", tone: "neutral" }, money[0].commissionTotal, money[1].commissionTotal)] : [])
           ]
         }
       ],
@@ -2027,6 +2057,15 @@ async function runOwnerPerformance(pool, actor, { route, rosterKind, subjects, w
       cards.push(chart);
     }
   }
+  // One subject over two periods: say which way it went.
+  let verdict = null;
+  if (scopes.length === 1 && periods.length === 2) {
+    const [before, after] = cards.map((c) => c.items[0].value);
+    const diff = after - before;
+    verdict = en
+      ? `${after} closed deals vs ${before} · ${diff ? `${Math.abs(diff)} ${diff > 0 ? "more" : "fewer"}` : "same"}`
+      : `${after} صفقة مقابل ${before} · ${diff ? `${diff > 0 ? "أكتر" : "أقل"} بـ${Math.abs(diff)}` : "زي بعض"}`;
+  }
   // Open the compared dates. One broker or the whole agency opens the deals themselves, so the numbers match;
   // the Deals screen has no filter for a team or several people, so those open the dashboard.
   const span = { from: periods[0].from.toISOString(), to: periods[periods.length - 1].to.toISOString() };
@@ -2035,7 +2074,7 @@ async function runOwnerPerformance(pool, actor, { route, rosterKind, subjects, w
     ? { label: en ? "View deals" : "شوف الصفقات", screen: "Deals", params: { ...span, closedOnly: true, ...(only.ids && { brokerId: only.ids[0], brokerRole: "closer" }) } }
     : { label: en ? "Open dashboard" : "افتح لوحة الأداء", screen: "Dashboard", params: span };
   return {
-    ...answer(en ? "Closed deal performance" : "أداء الصفقات المقفولة", en ? "Cairo dates" : "التواريخ بتوقيت القاهرة", cards),
+    ...answer(verdict || (en ? "Closed deal performance" : "أداء الصفقات المقفولة"), en ? "Cairo dates" : "التواريخ بتوقيت القاهرة", cards),
     links: [link]
   };
 }
@@ -2316,7 +2355,10 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     const leases = await require("./leases").list(pool, actor, { expired: true, now });
     return {
       intent: "crm_leases", modeUsed: safeMode,
-      headline: en ? "Expired leases to review: " + leases.length : "عقود إيجار منتهية للمراجعة: " + leases.length,
+      headline: !leases.length
+        ? (en ? "No expired leases to review" : "مفيش عقود إيجار منتهية محتاجة مراجعة")
+        : en ? "Expired leases to review: " + leases.length : "عقود إيجار منتهية للمراجعة: " + leases.length,
+      windowLabel: en ? "Now" : "دلوقتي",
       cards: [{ kind: "metric_row", items: [{ label: en ? "Expired leases" : "عقود منتهية", value: leases.length, tone: leases.length ? "warn" : "ok" }] }], actions: [],
       links: [{ label: en ? "View expired leases" : "شوف العقود المنتهية", screen: "Leases", params: { expired: true } }],
       aiUsed: false
