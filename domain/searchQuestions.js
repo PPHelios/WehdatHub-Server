@@ -55,7 +55,8 @@ const GROUPS = [
   ] },
   { id: "team", ar: "الفريق", en: "My team", items: [
     q("{name} عمل إيه النهارده", "what did {name} do today", "ot", "مكالماته ومعايناته وصفقاته", "Their calls, showings and deals", { ...short, also: [["{name} عمل إيه الأسبوع ده", "what did {name} do this week"]] }),
-    q("شغل الفريق", "team performance", "ot", "أرقام الفريق", "The team's numbers", short),
+    q("شغل الفريق", "team performance", "t", "أرقام الفريق", "The team's numbers", short),
+    q("قارن الفرق", "compare teams", "o", "الفرق جنب بعض", "Teams side by side", short),
     q("ترتيب البروكرز", "broker ranking", "ot", "البروكرز مترتبين بالصفقات", "Brokers ranked by deals", { ...short, also: [["مين قفل أكتر", "who closed the most deals"]] }),
     q("مين متأخر في التحديث", "who is not updating", "ot", "مين بقاله فترة من غير تحديث", "Who has not updated lately", short),
     q("مين أبطأ واحد بيرد", "slowest response time", "ot", "وقت الرد لكل واحد", "Reply time per person", { ...short, also: [["وقت الرد الأسبوع ده", "response time this week"], ["مين رد النهارده", "who replied today"]] }),
