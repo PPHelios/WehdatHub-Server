@@ -23,8 +23,8 @@ test("§4.2 Owner agency hero booked commission (today/week/month) and default E
   const hMonth = await Today.home(ctx.h.pool, O, FIXED_NOW, { window: "month", scope: "agency" });
 
   expect(sumEgp(hToday.booked)).toBe(0);
-  // Week = Monday 21 Dec..today. D1 100,000 + D5 4,000 USD * 50 = 300,000 (D4 lease is Sunday 20 Dec: last week)
-  expect(sumEgp(hWeek.booked)).toBe(300000);
+  // Week = Saturday 19 Dec..today. D1 100,000 + D5 4,000 USD * 50 + D4 lease (Sunday 20 Dec) 20,000 = 320,000
+  expect(sumEgp(hWeek.booked)).toBe(320000);
   expect(hWeek.booked.missing).toEqual([]);
   expect(hMonth.booked.missing).toEqual([]);
   expect(hMonth.booked.currencies).toContainEqual(expect.objectContaining({ currency: "EUR", rate: "55", egp: "165000.00" }));
@@ -37,7 +37,7 @@ test("§4.2 Owner agency closings grid (today / week / month)", async () => {
   const hMonth = await Today.home(ctx.h.pool, O, FIXED_NOW, { window: "month", scope: "agency" });
 
   expect([hToday.closings.primary.total, hToday.closings.resale.total, hToday.closings.leases.total]).toEqual([1, 0, 0]);
-  expect([hWeek.closings.primary.total, hWeek.closings.resale.total, hWeek.closings.leases.total]).toEqual([1, 2, 0]);
+  expect([hWeek.closings.primary.total, hWeek.closings.resale.total, hWeek.closings.leases.total]).toEqual([1, 2, 1]);
   expect([hMonth.closings.primary.total, hMonth.closings.resale.total, hMonth.closings.leases.total]).toEqual([2, 4, 1]);
 });
 

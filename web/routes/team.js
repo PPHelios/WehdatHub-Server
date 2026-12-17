@@ -113,7 +113,7 @@ function rulesCard(rules, lang, ws = null) {
     ${Ui.field(L(lang, "أقصى عدد تحويلات لليد", "Most moves per lead"), html`<input name="max_jumps" type="number" min="1" max="${Rules.MAX_JUMPS}" value="${rules.max_jumps}">`)}
   </div>
   <fieldset><legend>${L(lang, "أيام الشغل", "Working days")}</legend>
-    <div class="row">${DAYS.map((d, i) => html`<label><input type="checkbox" name="days" value="${i}"${rules.days.includes(i) ? html` checked` : ""}> ${d[lang === "en" ? 1 : 0]}</label>`)}</div>
+    <div class="row">${[6, 0, 1, 2, 3, 4, 5].map((i) => [DAYS[i], i]).map(([d, i]) => html`<label><input type="checkbox" name="days" value="${i}"${rules.days.includes(i) ? html` checked` : ""}> ${d[lang === "en" ? 1 : 0]}</label>`)}</div>
   </fieldset>
   <p class="muted">${L(lang, "الليد اللي بتسجله لنفسك مش بيتحول. البروكر اللي في إجازة مش بياخد ليدز جديدة.", "A lead you add for yourself never moves. A broker who is away gets no new leads.")}</p>
   <button type="submit">${L(lang, "احفظ", "Save")}</button>

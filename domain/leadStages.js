@@ -121,11 +121,11 @@ function nextHourLocal(now = new Date()) {
 /** F9: today in Cairo as "YYYY-MM-DD". */
 const cairoDay = (now = new Date()) => toCairoLocal(now).slice(0, 10);
 
-/** Days since this week's Monday in Cairo (0 on Monday): "this week" is Monday to today everywhere. */
+/** Days since this week's Saturday in Cairo (0 on Saturday): Egypt's week, so "this week" is Saturday to today everywhere. */
 const cairoWeekBackDays = (now = new Date()) => {
   // No array destructuring: the app's jest loads this file through Babel, which would need @babel/runtime here.
   const p = cairoDay(now).split("-").map(Number);
-  return (new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay() + 6) % 7;
+  return (new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay() + 1) % 7;
 };
 
 /** First instant of the Cairo calendar month containing `now`. */

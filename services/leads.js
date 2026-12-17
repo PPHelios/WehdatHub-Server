@@ -1051,7 +1051,7 @@ function tabWhere(f, now, where, add) {
  * The home window (today, week = last 7 Cairo days, month = current Cairo calendar month) as one list filter, windowFrom:
  * for the uncontacted queue it is when the lead was created, for the follow-up tabs when the follow-up is due. Unknown window → no window.
  */
-const WINDOW_BACK_DAYS = { today: () => 0, week: Stages.cairoWeekBackDays }; // week = Monday to today (Cairo)
+const WINDOW_BACK_DAYS = { today: () => 0, week: Stages.cairoWeekBackDays }; // week = Saturday to today (Cairo)
 function windowFilter(window, now = new Date()) {
   if (window === "month") return { windowFrom: Stages.cairoMonthStart(now).toISOString() };
   if (!Object.hasOwn(WINDOW_BACK_DAYS, window)) return {};

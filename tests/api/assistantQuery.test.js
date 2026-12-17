@@ -1001,3 +1001,20 @@ test("confirmation recovers if the lead changed before the response status could
   expect((await h.query("SELECT id FROM lead_events WHERE lead_id = $1 AND data->>'request_id' = $2", [lead.id, actionId]))).toHaveLength(1);
   expect(await require("../../services/credits").usedThisMonth(h.pool, h.AGENCY_A)).toBe(1);
 });
+
+test("broker review with no time word is all time: old work counts, its tile opens, no 5-year dashboard link", async () => {
+  const b = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]))[0];
+  const { lead } = await Leads.captureLead(h.pool, b, { phones: "01055554444", name: "Old Call" });
+  await h.query("INSERT INTO lead_events (agency_id, lead_id, broker_id, kind, created_at) VALUES ($1, $2, $3, 'contacted', now() - interval '800 days')", [h.AGENCY_A, lead.id, b.id]);
+  const hdr = await auth("admin");
+  const ask = async (q) => (await api().post("/api/v1/assistant/query").set(hdr).send({ q, mode: "auto", lang: "en" })).body;
+  const calls = (body) => body.cards.find((c) => c.kind === "metric_row").items[0];
+
+  const all = await ask("how is Broker One doing?");
+  expect(calls(all).value).toBe(1);
+  expect(all.links.map((l) => l.screen)).not.toContain("Dashboard");
+  const rows = await api().post("/api/v1/assistant/evidence").set(hdr).send({ filter: calls(all).evidence, offset: 0 });
+  expect(rows.status).toBe(200);
+  expect(rows.body.items).toHaveLength(1);
+  expect(calls(await ask("what did Broker One do today?")).value).toBe(0);
+});

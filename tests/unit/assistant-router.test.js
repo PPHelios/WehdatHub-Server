@@ -88,10 +88,10 @@ describe("domain/assistantRouter.classifyAssistantQuery", () => {
     expect(twoWeeks.from.toISOString()).toBe("2026-11-06T22:00:00.000Z"); // 14 rolling days: Nov 7..20
     expect(twoWeeks.to.toISOString()).toBe("2026-11-20T22:00:00.000Z");
 
-    // 2026-11-20 is a Friday -> completed Mon-Sun last week is Mon 2026-11-09 .. Mon 2026-11-16 00:00 Cairo
+    // 2026-11-20 is a Friday -> completed Sat-Fri last week is Sat 2026-11-07 .. Sat 2026-11-14 00:00 Cairo
     const lastWeek = Router.extractTimeWindow("last week", now);
-    expect(lastWeek.from.toISOString()).toBe("2026-11-08T22:00:00.000Z"); // Nov 9 00:00 Cairo
-    expect(lastWeek.to.toISOString()).toBe("2026-11-15T22:00:00.000Z");   // Nov 16 00:00 Cairo
+    expect(lastWeek.from.toISOString()).toBe("2026-11-06T22:00:00.000Z"); // Nov 7 00:00 Cairo
+    expect(lastWeek.to.toISOString()).toBe("2026-11-13T22:00:00.000Z");   // Nov 14 00:00 Cairo
 
     const sinceYesterday = Router.extractTimeWindow("leads since yesterday", now);
     expect(sinceYesterday.from.toISOString()).toBe("2026-11-18T22:00:00.000Z"); // Nov 19 00:00 Cairo
@@ -206,4 +206,21 @@ describe("domain/assistantRouter.classifyAssistantQuery", () => {
     expect(Router.classifyAssistantQuery({ text: "brokers ranked by no next step", mode: "auto" })).toMatchObject({ route: "crm_stuck_brokers" });
     expect(Router.classifyAssistantQuery({ text: "مين البروكرز اللي عندهم عملاء بدون خطوة جاية", mode: "auto" })).toMatchObject({ route: "crm_stuck_brokers" });
   });
+});
+
+test("weeks start Saturday; number words, years and month names are time words", () => {
+  const now = new Date("2026-12-17T12:00:00+02:00"); // Thursday
+  const span = (q) => {
+    const w = Router.extractTimeWindow(q, now);
+    return w && [w.from, w.to].map((d) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(d));
+  };
+  expect(span("this week")).toEqual(["2026-12-12", "2026-12-18"]);
+  expect(span("last week")).toEqual(["2026-12-05", "2026-12-12"]);
+  expect(span("last seven days")).toEqual(span("last 7 days"));
+  expect(span("اخر ثلاثة ايام")).toEqual(span("last 3 days"));
+  expect(span("this year")).toEqual(["2026-01-01", "2026-12-18"]);
+  expect(span("السنة اللي فاتت")).toEqual(["2025-01-01", "2026-01-01"]);
+  expect(span("في نوفمبر")).toEqual(["2026-11-01", "2026-12-01"]);
+  expect(span("how is May doing")).toBeNull();
+  expect(Router.classifyAssistantQuery({ text: "how many calls did I do in the last two weeks", mode: "auto", now })).toMatchObject({ route: "crm_broker", self: true });
 });

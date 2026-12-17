@@ -51,8 +51,8 @@ const DEALS = [
 // ---- expected numbers, counted from the tables above -------------------------------------------------------------
 const byDay = (ago) => ago; // readability: a day offset is already "days ago"
 const inDays = (ago, from, to) => ago >= from && ago <= to;
-/** Calendar windows as day offsets: today 0..0, yesterday 1..1, this week = Mon 7 Dec..today (0..2), this month = 1..9 Dec (0..8). */
-const WIN = { today: [0, 0], yesterday: [1, 1], this_week: [0, 2], this_month: [0, 8], last3: [0, 2], last14: [0, 13] };
+/** Calendar windows as day offsets: today 0..0, yesterday 1..1, this week = Sat 5 Dec..today (0..4), this month = 1..9 Dec (0..8). */
+const WIN = { today: [0, 0], yesterday: [1, 1], this_week: [0, 4], this_month: [0, 8], last3: [0, 2], last14: [0, 13] };
 const OPEN_STAGES = ["new", "contacted", "interested", "viewing", "negotiation", "reservation", "future_opportunity"];
 const scoped = (who) => LEADS.filter((l) => !who || l.who === who);
 
