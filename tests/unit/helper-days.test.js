@@ -26,6 +26,8 @@ test("day and month dates, English and Egyptian Arabic", () => {
 
 test("the same weekday as today is asked (today or next week), never guessed", () => {
   expect(when("remind me to call Client Two on saturday at 3 pm")).toEqual({ ask: "weekday" });
+  // 9 am has gone by (it is noon), so only next week is possible.
+  expect(when("remind me to call Client Two on saturday at 9 am").at.toISOString()).toBe("2026-12-12T07:00:00.000Z");
 });
 
 test("a past date is asked, and an impossible date is asked", () => {

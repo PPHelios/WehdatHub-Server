@@ -111,9 +111,10 @@ function dayOf(phrase, now) {
 function whenOf(tail, now) {
   const m = TAIL.exec(String(tail || "").trim());
   if (!m) return { ask: "day" };
-  const day = dayOf(m[2], now);
-  if (day.ask) return { ask: day.ask };
+  let day = dayOf(m[2], now);
   const time = timeOf(m[3]);
+  if (day.ask === "weekday" && time && Stages.fromCairoLocal(`${Stages.cairoDay(now)}T${time.clock}`) <= now) day = { ymd: addCairoDaysYmd(Stages.cairoDay(now), 7) };
+  if (day.ask) return { ask: day.ask };
   if (!time) return { ask: "time" };
   return { at: Stages.fromCairoLocal(`${time.nextDay ? addCairoDaysYmd(day.ymd, 1) : day.ymd}T${time.clock}`), note: time.note };
 }
@@ -225,11 +226,14 @@ async function previewOf(pool, actor, cmd, { en, selection, now }) {
   const schedulable = ["helper_followup_set", "helper_viewing_set", "helper_viewing_move"].includes(cmd.kind);
   let askText = null;
   if (cmd.when && cmd.when.ask) {
+    // The example is a day that can still be booked.
+    const example = (days) => new Intl.DateTimeFormat(en ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "UTC", day: "numeric", month: en ? "short" : "long" })
+      .format(new Date(`${addCairoDaysYmd(Stages.cairoDay(now), days)}T12:00:00Z`));
     const ask = {
       day: en ? "Today or tomorrow?" : "النهارده ولا بكرة؟",
       time: en ? "What time? For example 3 pm." : "الساعة كام؟ مثلاً 3 العصر.",
-      past: en ? "That day has passed. Give an upcoming day, for example 12 Dec." : "اليوم ده عدّى. قولي يوم جاي، مثلاً 12 ديسمبر.",
-      weekday: en ? "Today or next week? Give the date, for example 12 Dec." : "النهارده ولا الأسبوع الجاي؟ قولي التاريخ، مثلاً 12 ديسمبر."
+      past: en ? `That day has passed. Give an upcoming day, for example ${example(1)}.` : `اليوم ده عدّى. قولي يوم جاي، مثلاً ${example(1)}.`,
+      weekday: en ? `Today or next week? Give the date, for example ${example(7)}.` : `النهارده ولا الأسبوع الجاي؟ قولي التاريخ، مثلاً ${example(7)}.`
     };
     askText = ask[cmd.when.ask];
     if (!schedulable) return reply(askText);
@@ -321,7 +325,10 @@ async function previewOf(pool, actor, cmd, { en, selection, now }) {
   if (b.reply) return b.reply;
   const target = b.broker;
   if (cmd.kind === "helper_nudge") {
-    if (st.assigned_broker_id !== target.id) return reply(en ? `${name} is not with ${target.name}.` : `${name} مش مع ${target.name}.`);
+    if (st.assigned_broker_id !== target.id) {
+      const holder = b.rows.find((r) => r.id === st.assigned_broker_id)?.name;
+      return reply(en ? `${name} is not with ${target.name}${holder ? `; ${holder} has them` : ""}.` : `${name} مش مع ${target.name}${holder ? `، ده مع ${holder}` : ""}.`);
+    }
     return send(`${target.name} · ${name}`, { kind: cmd.kind, leadId: lead.id },
       card(t("تذكير بروكر", "Remind a broker"), t("ابعت التذكير", "Send the reminder"), t("التذكير اتبعت", "Reminder sent"), [row(t("البروكر", "Broker"), target.name)]));
   }

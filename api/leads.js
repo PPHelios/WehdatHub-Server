@@ -41,7 +41,7 @@ function leadView(l) {
     lostReason: l.lost_reason || null,
     source: l.source || null,
     notes: l.notes || null,
-    nextFollowUpAt: l.next_follow_up_at ? new Date(l.next_follow_up_at).toISOString() : null,
+    nextFollowUpAt: l.follow_up_status === "open" && l.next_follow_up_at ? new Date(l.next_follow_up_at).toISOString() : null,
     followUpKind: l.follow_up_status === "open" ? l.follow_up_kind : null,
     followUpNote: l.follow_up_status === "open" ? l.follow_up_note || null : null,
     lastContactAt: l.last_contact_at ? new Date(l.last_contact_at).toISOString() : null,

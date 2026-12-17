@@ -409,3 +409,11 @@ test("paste retains a second phone the extractor missed without duplicating the 
   expect(r.body.aiFailed).toBeUndefined();
   expect(r.body.phones).toEqual(["01012345678", "01112345678"]);
 });
+
+test("a closed follow-up is no longer the lead's next step", async () => {
+  const ref = (await call("broker", "post", "/leads", { phone1: "01112340009", name: "Closed Step", lawfulBasis: "client_request" })).body.lead.ref;
+  const set = await call("broker", "post", `/leads/${ref}/follow-up`, { at: new Date(Date.now() + 3600 * 1000).toISOString(), kind: "call" });
+  expect(set.body.lead.nextFollowUpAt).toBeTruthy();
+  const done = await call("broker", "post", `/leads/${ref}/follow-up/complete`, { version: set.body.lead.version });
+  expect(done.body.lead.nextFollowUpAt).toBeNull();
+});
