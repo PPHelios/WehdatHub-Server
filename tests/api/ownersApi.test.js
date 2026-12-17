@@ -171,9 +171,13 @@ test("Phase 5 commissions return claimable vs overdue split & byDeveloper, and s
   expect(brokerPrimary.body.totals).toBeNull();
   expect(brokerPrimary.body.items.find((row) => row.deal_id === dealOld.id)).toMatchObject({ my_share: 100000 });
 
+  // A deal marked Collected before money was tracked: this test records its money by hand below, so the agreed amount
+  // made at signing (services/dealSides.js) is dropped and the status set the old way.
   const resaleDeal = (await DealsSvc.createDeal(h.pool, brokerRow, {
-    leadKey: leadOld.ref, price: 1000000, mode: "pct", pct: 2, status: "paid"
+    leadKey: leadOld.ref, price: 1000000, mode: "pct", pct: 2, status: "signed"
   })).deal;
+  await require("../../services/dealSides").clearSideBalances(h.pool, adminRow.agency_id, resaleDeal.id);
+  await h.query("UPDATE deals SET status = 'paid', collected_at = now() WHERE id = $1", [resaleDeal.id]);
   const brokerResale = await api().get("/api/v1/commissions?kind=resale&period=all").set(br);
   expect(brokerResale.body.items.map((row) => row.id)).not.toContain(dealOld.id);
   const resaleRow = brokerResale.body.items.find((row) => row.id === resaleDeal.id);

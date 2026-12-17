@@ -355,7 +355,16 @@ async function statementWorkbook(st, lang = "ar") {
  * One move on a commission: claimable | claim { invoice_no, invoice_url, claimed_on } | payment { amount, paid_on } |
  * registration { registered_on } | expected { amount } | cancel | reopen. Optimistic lock on version.
  */
-async function move(db, actor, id, action, input = {}, { now = new Date() } = {}) {
+async function move(db, actor, id, action, input = {}, opts = {}) {
+  const result = await moveCommission(db, actor, id, action, input, opts);
+  // A developer payment (or its removal, a cancel, a new expected amount) can complete the deal's money: its status follows.
+  if (result.ok && result.commission?.deal_id && ["payment", "remove_payment", "expected", "cancel", "reopen"].includes(action)) {
+    await withTransaction(db, (client) => require("./dealSides").syncStatus(client, actor.agency_id, result.commission.deal_id, opts.now));
+  }
+  return result;
+}
+
+async function moveCommission(db, actor, id, action, input = {}, { now = new Date() } = {}) {
   if (!isManager(actor)) return { error: "forbidden" };
   const c = await getCommission(db, actor, id);
   if (!c) return { error: "not_found" };

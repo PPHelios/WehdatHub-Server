@@ -73,16 +73,16 @@ function segbar(parts, { title = "", name = "", heads = ["", ""], lang = "en" } 
   const segs = rows.map((p, i) => {
     const w = (p.value / total) * W, at = x;
     x += w;
-    return html`<rect class="hbar ${p.cls}" data-i="${i}" x="${(at + (i ? 1.5 : 0)).toFixed(1)}" y="0" width="${Math.max(1, w - 3).toFixed(1)}" height="36" rx="8"><title>${p.label}: ${fmt(p.value)}</title></rect>`;
+    return html`<rect class="hbar ${p.cls}" data-i="${i}" x="${(at + (i ? 1.5 : 0)).toFixed(1)}" y="0" width="${Math.max(1, w - 3).toFixed(1)}" height="12" rx="3"><title>${p.label}: ${fmt(p.value)}</title></rect>`;
   });
   const label = `${title}: ${rows.map((p) => `${p.label} ${fmt(p.value)}`).join(", ")}`;
   const legend = rows.map((p) => html`<li><i class="${p.cls}"></i><span>${p.label}</span><b>${fmt(p.value)}</b><span class="pct">${Math.round((p.value / total) * 100)}%</span></li>`);
-  return html`<figure class="ui-chart mirror" data-chart="${name}"><svg viewBox="0 0 ${W} 36" preserveAspectRatio="none" role="img" aria-label="${label}" dir="ltr">${segs}</svg><ul class="ui-legend row">${legend}</ul>${valuesTable(rows.map((p) => [p.label, fmt(p.value)]), heads, lang)}</figure>`;
+  return html`<figure class="ui-chart mirror segbar" data-chart="${name}"><svg viewBox="0 0 ${W} 12" preserveAspectRatio="none" role="img" aria-label="${label}" dir="ltr">${segs}</svg><ul class="ui-legend row">${legend}</ul>${valuesTable(rows.map((p) => [p.label, fmt(p.value)]), heads, lang)}</figure>`;
 }
 
 /**
- * Horizontal bars, one per row [{ label, value, text? }], biggest first, at most `max` rows. Bars scale to the top row;
- * the label and the number are HTML text, so Arabic names shape correctly.
+ * Horizontal bars, one per row [{ label, value, text? }], biggest first, at most `max` rows: the same light-to-dark bars on a
+ * track as the dashboard's pipeline (ui-stage-bars). Bars scale to the top row; the label and the number are HTML text.
  */
 function hbars(rows, { title = "", name = "", heads = ["", ""], max = 8, lang = "en" } = {}) {
   const list = (rows || []).slice(0, max);
@@ -90,7 +90,7 @@ function hbars(rows, { title = "", name = "", heads = ["", ""], max = 8, lang = 
   const top = Math.max(1, ...list.map((r) => r.value));
   const text = (r) => r.text ?? fmt(r.value);
   const label = `${title}: ${list.map((r) => `${r.label} ${text(r)}`).join(", ")}`;
-  return html`<figure class="ui-chart" data-chart="${name}">${barGrad(`ui-hbar-${name}`)}<ul class="ui-hbars" role="img" aria-label="${label}">${list.map((r, i) => html`<li><span>${r.label}</span><svg viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true"><rect class="hbar" data-i="${i}" fill="url(#ui-hbar-${name})" x="0" y="0" width="${Math.max(r.value > 0 ? 2 : 0, Math.round((r.value / top) * 100))}" height="14" rx="4"></rect></svg><b dir="ltr">${text(r)}</b></li>`)}</ul>${valuesTable(list.map((r) => [r.label, text(r)]), heads, lang)}</figure>`;
+  return html`<figure class="ui-chart" data-chart="${name}"><ul class="ui-progs ui-stage-bars ui-source-bars" role="img" aria-label="${label}">${list.map((r) => html`<li class="ui-prog"><span>${r.label}</span><progress max="${top}" value="${Math.max(0, Number(r.value) || 0)}" aria-hidden="true"></progress><b dir="ltr">${text(r)}</b></li>`)}</ul>${valuesTable(list.map((r) => [r.label, text(r)]), heads, lang)}</figure>`;
 }
 
 /**
@@ -101,19 +101,20 @@ function hbars(rows, { title = "", name = "", heads = ["", ""], max = 8, lang = 
 function combo(rows, { barKey, lineKey, names, title = "", name = "", heads = [], lang = "en", fmtLine = fmt } = {}) {
   const list = (rows || []).map((r) => ({ label: String(r.label), b: Number(r[barKey]) || 0, l: Number(r[lineKey]) || 0 }));
   if (list.length < 2) return "";
-  const W = 300, base = 100, top = 14, n = list.length, slot = W / n, bw = Math.min(22, slot * 0.6);
-  const maxB = Math.max(1, ...list.map((r) => r.b)), maxL = Math.max(1, ...list.map((r) => r.l));
-  const cx = (i) => Math.round(slot * i + slot / 2);
+  // Drawn like the dashboard's trend chart: dashed guides with the bar scale on the side, light-to-dark bars on a track, a few dates.
+  const W = 1000, left = 52, right = 16, base = 200, top = 16, n = list.length, slot = (W - left - right) / n, bw = Math.min(26, slot * 0.6);
+  const step = Math.max(1, Math.ceil(Math.max(...list.map((r) => r.b)) / 4)), maxB = step * 4, maxL = Math.max(1, ...list.map((r) => r.l));
+  const cx = (i) => Math.round(left + slot * i + slot / 2);
+  const by = (v) => Math.round(base - (v / maxB) * (base - top));
   const ly = (v) => Math.round(base - (v / maxL) * (base - top));
-  const bars = list.map((r, i) => {
-    const h = r.b > 0 ? Math.max(3, Math.round((r.b / maxB) * (base - top))) : 0;
-    return html`<rect class="bar" data-i="${i}" x="${cx(i) - Math.round(bw / 2)}" y="${base - h}" width="${Math.round(bw)}" height="${h}" rx="3"></rect>`;
-  });
+  const every = Math.ceil(n / 8);
+  const guides = [0, 1, 2, 3, 4].map((i) => html`<path class="chart-guides" d="M${left} ${by(i * step)}H${W - right}"/><text x="${left - 12}" y="${by(i * step) + 5}" text-anchor="end">${compact.format(i * step)}</text>`);
+  const bars = list.map((r, i) => html`<rect class="track" x="${cx(i) - Math.round(bw / 2)}" y="${top}" width="${Math.round(bw)}" height="${base - top}" rx="6"></rect><rect class="bar" data-i="${i}" fill="url(#ui-combo-${name})" x="${cx(i) - Math.round(bw / 2)}" y="${by(r.b)}" width="${Math.round(bw)}" height="${base - by(r.b)}" rx="4"></rect>${(i % every === 0 && n - 1 - i >= every) || i === n - 1 ? html`<text class="trend-date" x="${cx(i)}" y="${base + 28}" text-anchor="middle">${r.label}</text>` : ""}`);
   const path = list.map((r, i) => `${i ? "L" : "M"}${cx(i)} ${ly(r.l)}`).join(" ");
-  const hits = list.map((r, i) => html`<rect class="hit" x="${Math.round(slot * i)}" y="0" width="${Math.ceil(slot)}" height="${base}" data-x="${cx(i)}" data-y="${ly(r.l)}" data-label="${r.label}" data-value="${names.line} ${fmtLine(r.l)} · ${names.bar} ${fmt(r.b)}"></rect>`);
+  const hits = list.map((r, i) => html`<rect class="hit" x="${Math.round(left + slot * i)}" y="0" width="${Math.ceil(slot)}" height="${base}" data-x="${cx(i)}" data-y="${ly(r.l)}" data-label="${r.label}" data-value="${names.line} ${fmtLine(r.l)} · ${names.bar} ${fmt(r.b)}"></rect>`);
   const label = `${title}: ${list.map((r) => `${r.label} ${names.line} ${fmtLine(r.l)}, ${names.bar} ${fmt(r.b)}`).join("; ")}`;
   const table = html`<details data-chart-values><summary>${lang === "en" ? "Values" : "الأرقام"}</summary><table class="ui-table"><thead><tr><th scope="col">${heads[0]}</th><th scope="col">${names.line}</th><th scope="col">${names.bar}</th></tr></thead><tbody>${list.map((r) => html`<tr><th scope="row" dir="auto">${r.label}</th><td dir="ltr">${fmtLine(r.l)}</td><td dir="ltr">${fmt(r.b)}</td></tr>`)}</tbody></table></details>`;
-  return html`<figure class="ui-chart wide" data-chart="${name}"><svg viewBox="0 0 ${W} 124" role="img" aria-label="${label}" dir="ltr">${bars}<path class="line alt" pathLength="1" d="${path}"></path><line class="cross" x1="0" x2="0" y1="0" y2="${base}"></line><circle class="pt" r="4" cx="0" cy="0"></circle>${hits}<text class="axis" x="0" y="118" text-anchor="start">${list[0].label}</text><text class="axis" x="${W}" y="118" text-anchor="end">${list[n - 1].label}</text></svg><span class="ui-tip" aria-hidden="true"></span><ul class="ui-legend row"><li><i class="brand"></i><span>${names.bar}</span></li><li><i class="s2"></i><span>${names.line}</span></li></ul>${table}</figure>`;
+  return html`<figure class="ui-chart trend-chart combo-chart" data-chart="${name}">${barGrad(`ui-combo-${name}`, true)}<ul class="ui-legend row"><li><i class="brand"></i><span>${names.bar}</span></li><li><i class="s2"></i><span>${names.line}</span></li></ul><svg viewBox="0 0 ${W} 240" role="img" aria-label="${label}" dir="ltr">${guides}${bars}<path class="line alt" pathLength="1" d="${path}"></path><line class="cross" x1="0" x2="0" y1="${top}" y2="${base}"></line><circle class="pt" r="5" cx="0" cy="0"></circle>${hits}</svg><span class="ui-tip" aria-hidden="true"></span>${table}</figure>`;
 }
 
 function sparkline(values, label) {

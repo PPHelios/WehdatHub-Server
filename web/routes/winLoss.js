@@ -21,11 +21,7 @@ function table(rows, head, name, lang) {
 
 function winLossPage(r, lang, { from, to }) {
   return html`<div class="report-workspace"><h1>${L(lang, "المكسب والخسارة", "Win and loss")}</h1>
-${UI.periods(L(lang, "الفترة", "Period"), [...WinLoss.PERIODS.map((p) => [`/app/winloss?days=${p}`, L(lang, `${p} يوم`, `${p} days`), p === r.days && !from && !to]), [`/app/winloss?from=${thisYear().from}&to=${thisYear().to}`, L(lang, "السنة دي", "This year"), from === thisYear().from && to === thisYear().to]])}
-${UI.filterBar({ action: "/app/winloss", submit: L(lang, "اعرض الفترة", "Apply date range"), fields: [
-  UI.field(L(lang, "من تاريخ", "From date"), html`<input type="date" name="from" value="${from}" required>`),
-  UI.field(L(lang, "لحد تاريخ", "To date"), html`<input type="date" name="to" value="${to}" required>`)
-] })}
+${UI.dateFilter({ action: "/app/winloss", en: lang === "en", from, to, periods: [...WinLoss.PERIODS.map((p) => [`/app/winloss?days=${p}`, L(lang, `${p} يوم`, `${p} days`), p === r.days && !from && !to]), [`/app/winloss?from=${thisYear().from}&to=${thisYear().to}`, L(lang, "السنة دي", "This year"), from === thisYear().from && to === thisYear().to]] })}
 ${r.error ? html`<p class="card notice bad" role="alert">${r.error === "range_too_large"
     ? L(lang, "اختار فترة ٥ سنين أو أقل.", "Choose a date range of 5 years or less.")
     : L(lang, "اختار تاريخ بداية ونهاية بالترتيب.", "Choose a valid start and end date in order.")}</p>` : html`<div class="ui-kpis" aria-label="${L(lang, "ملخص النتائج", "Results summary")}">

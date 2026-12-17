@@ -59,8 +59,8 @@ describe("charts.js helpers", () => {
   test("hbars: at most max rows, scaled to the top row, text shown as given", () => {
     const rows = Array.from({ length: 10 }, (_, i) => ({ label: `A${i}`, value: 10 - i, text: `$${10 - i}` }));
     const out = Charts.hbars(rows, { title: "AI cost", name: "ai-cost", max: 8, lang: "en" }).text;
-    expect(out.match(/<li>/g)).toHaveLength(8);
-    expect(out).toContain('width="100"');
+    expect(out.match(/<li class="ui-prog">/g)).toHaveLength(8);
+    expect(out).toContain('<progress max="10" value="10"');
     expect(out).toContain('role="img" aria-label="AI cost: A0 $10, A1 $9');
     expect(out).toContain("<b dir=\"ltr\">$3</b>");
     expect(out).not.toContain("A8");

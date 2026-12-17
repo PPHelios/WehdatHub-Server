@@ -85,35 +85,39 @@ test("a broker moves their deal forward but cannot move it back", async () => {
   const deal = await newDeal();
   const broker = await row("broker");
   expect((await Deals.updateDeal(h.pool, broker, deal.id, { status: "signed" })).ok).toBe(true);
-  expect((await Deals.updateDeal(h.pool, broker, deal.id, { status: "paid" })).ok).toBe(true);
+  // Collected follows the money: a broker who does not record money cannot set it.
+  expect((await Deals.updateDeal(h.pool, broker, deal.id, { status: "paid" })).error).toBe("status_from_money");
   const back = await Deals.updateDeal(h.pool, broker, deal.id, { status: "pending" });
   expect(back.error).toBe("status_backwards");
-  expect(await statusOf(deal.id)).toBe("paid");
+  expect(await statusOf(deal.id)).toBe("signed");
 });
 
-test("a manager reopening a paid deal needs the confirmation, then it is done and audited", async () => {
-  const deal = await newDeal("paid");
+test("a collected deal keeps its money; a manager reopening a signed deal needs the confirmation, then it is done and audited", async () => {
+  const collected = await newDeal("paid");
   const admin = await row("admin");
+  expect(await statusOf(collected.id)).toBe("paid");
+  expect((await Deals.updateDeal(h.pool, admin, collected.id, { status: "pending", confirmReopen: true })).error).toBe("money_balance_locked");
+  const deal = await newDeal("signed");
   const noTick = await Deals.updateDeal(h.pool, admin, deal.id, { status: "pending" });
   expect(noTick.error).toBe("confirm_reopen");
-  expect(await statusOf(deal.id)).toBe("paid");
+  expect(await statusOf(deal.id)).toBe("signed");
   const ok = await Deals.updateDeal(h.pool, admin, deal.id, { status: "pending", confirmReopen: true });
   expect(ok.ok).toBe(true);
   expect(await statusOf(deal.id)).toBe("pending");
   const audit = await h.query("SELECT payload FROM audit_logs WHERE action = 'deal_status_reopen'");
   expect(audit).toHaveLength(1);
-  expect(audit[0].payload).toMatchObject({ from: "paid", to: "pending" });
+  expect(audit[0].payload).toMatchObject({ from: "signed", to: "pending" });
 });
 
 test("the deal page asks for the tick and shows the sentence when it is missing", async () => {
-  const deal = await newDeal("paid");
+  const deal = await newDeal("signed");
   const a = await signIn(h, "admin");
   const ref = `D-${String(deal.ref).padStart(4, "0")}`;
   const res = await a.agent.post(`/app/deals/${ref}`).type("form").send({ _csrf: a.csrf, status: "pending", version: deal.version });
   expect(res.status).toBe(422);
   expect(res.text).toMatch(/This moves the deal back|هيرجّع الصفقة لورا/);
   expect(res.text).toMatch(/name="confirm_reopen"/);
-  expect(await statusOf(deal.id)).toBe("paid");
+  expect(await statusOf(deal.id)).toBe("signed");
   const done = await a.agent.post(`/app/deals/${ref}`).type("form").send({ _csrf: a.csrf, status: "pending", confirm_reopen: "1", version: deal.version });
   expect(done.status).toBe(303);
   expect(await statusOf(deal.id)).toBe("pending");

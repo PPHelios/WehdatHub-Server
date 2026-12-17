@@ -198,7 +198,8 @@ describe("F6-06 remove an agreed amount typed by mistake", () => {
     await h.seedBroker("rival");
     const rival = { ...h.BROKERS.rival, agency_id: h.AGENCY_B, role: "manager" };
     expect((await Money.command(h.pool, rival, deal.id, { action: "void_balance", balanceId: balance.id, reason: "x" })).error).toBe("not_found");
-    expect(await h.query("SELECT 1 FROM deal_money_balances")).toHaveLength(1);
+    // The deal's own commission balance (made when it was signed) and this one; the one with a receipt is still there.
+    expect(await h.query("SELECT 1 FROM deal_money_balances WHERE id = $1", [balance.id])).toHaveLength(1);
   });
 
   test("F6-20 collection amounts read 1,000 and Arabic digits; a retry with the same key records once", async () => {

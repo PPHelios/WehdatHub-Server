@@ -27,10 +27,11 @@ test("a manager can go back only after a confirmation", () => {
   expect(Deals.statusMoveError(manager, "pending", "signed")).toBe(null);
 });
 
-test("the choices offered: a broker sees the current status and the allowed moves only", () => {
-  expect(Deals.allowedStatuses(broker, "pending")).toEqual(["pending", "signed", "paid", "cancelled"]);
-  expect(Deals.allowedStatuses(broker, "signed")).toEqual(["signed", "paid", "cancelled"]);
+test("the choices offered: a broker sees the current status and the allowed moves only; Collected follows the money", () => {
+  expect(Deals.allowedStatuses(broker, "pending")).toEqual(["pending", "signed", "cancelled"]);
+  expect(Deals.allowedStatuses(broker, "signed")).toEqual(["signed", "cancelled"]);
   expect(Deals.allowedStatuses(broker, "paid")).toEqual(["paid"]);
   expect(Deals.allowedStatuses(broker, "cancelled")).toEqual(["cancelled"]);
-  expect(Deals.allowedStatuses(manager, "paid")).toEqual(["pending", "signed", "paid", "cancelled"]);
+  expect(Deals.allowedStatuses(manager, "signed")).toEqual(["pending", "signed", "cancelled"]);
+  expect(Deals.allowedStatuses(manager, "paid")).toEqual(["pending", "paid", "cancelled"]);
 });
