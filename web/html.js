@@ -137,48 +137,22 @@ const DESKTOP_ONLY = new Set(["import", "leadimport"]);
 const forBroker = (broker) => NavSpec.forBroker(broker, { rights: broker?.rights || null, workspace: broker?.workspace || null });
 const webTab = (t) => ({ key: t.key, href: t.web, ar: t.label.ar, en: t.label.en, icon: t.icon, fab: Boolean(t.fab) });
 
-const WEB_TAB_LABELS = {
-  portal: { en: "Incoming", ar: "الليدز الواردة" },
-  links: { en: "Shared Links", ar: "الروابط اللي اتبعتت" },
-  insights: { en: "Price Insights", ar: "أسعار المتر" }
-};
-
-const WEB_SECTIONS = [
-  ["Clients", "الليدز", ["leads", "calendar", "pipeline", "requests", "portal", "leadimport"]],
-  ["Inventory", "المخزون العقاري", ["units", "owners", "ads", "import"]],
-  ["Projects", "المشاريع", ["catalogue", "library"]],
-  ["Search", "البحث", ["search", "map", "compare", "insights", "ask"]],
-  ["Tracking", "المتابعة", ["links", "leases", "searches"]],
-  ["Deals", "الصفقات", ["deals", "commissions"]],
-  ["Team", "الفريق", ["team", "leadrules", "access", "addteammate"]],
-  ["Agency Reports", "تقارير الشركة", ["dashboard", "winloss", "campaigns", "sources", "activity", "market"]],
-  ["Notifications", "التنبيهات", ["notifications"]],
-  ["Settings", "الإعدادات", ["settings", "usage", "guide", "report"]],
-  ["Platform", "المنصة", ["owner", "ownermap", "ownerqueue", "ownerlibrary", "searchreview"]]
-];
-
 const TAB_ITEM_KEY = { leads: "leads", units: "units", team: "team", search: "search", owners: "owners", settings: "settings", dashboard: "dashboard", owner: "owner", alerts: "notifications" };
 
+/** The side menu's sections: navSpec's groups as they are, without the Add row (the side menu draws Add as its own button). */
+const webItem = (i) => ({ key: i.key, href: i.web, en: i.label.en, ar: i.label.ar, icon: i.icon, desktop: DESKTOP_ONLY.has(i.key), onBar: i.onBar });
 function webSections(nav) {
-  const items = new Map(nav.groups.flatMap((g) => g.items).filter((i) => i.web).map((i) => [i.key, i]));
-  return WEB_SECTIONS.map(([en, ar, keys]) => ({
-    key: en.toLowerCase().replace(/\s+/g, "-"),
-    label: { en, ar },
-    items: keys.map((key) => items.get(key)).filter(Boolean).map((i) => ({
-      key: i.key, href: i.key === "portal" ? "/app/leads?tab=portal" : i.web,
-      ...(WEB_TAB_LABELS[i.key] || i.label), icon: i.icon, desktop: DESKTOP_ONLY.has(i.key), onBar: i.onBar
-    }))
-  })).filter((section) => section.items.length);
+  return nav.groups.map((g) => ({ key: g.key, label: g.label, items: g.items.filter((i) => i.web && i.key !== "add").map(webItem) })).filter((section) => section.items.length);
 }
 
 function currentWebItem(sections, path) {
-  const [bare, query] = String(path || "").split("?");
+  const [bare, query = ""] = String(path || "").split("?");
   const current = bare.replace(/\/+$/, "");
   const items = sections.flatMap((section) => section.items);
-  if (current === "/app/leads" && new URLSearchParams(query).get("tab") === "portal") {
-    return items.find((item) => item.key === "portal");
-  }
-  return items.filter((item) => current === item.href || current.startsWith(item.href + "/"))
+  // An item whose link names a tab (?tab=portal) is current only on that tab.
+  const withQuery = items.find((item) => item.href.includes("?") && item.href === `${current}?${query}`);
+  if (withQuery) return withQuery;
+  return items.filter((item) => !item.href.includes("?") && (current === item.href || current.startsWith(item.href + "/")))
     .sort((a, b) => b.href.length - a.href.length)[0];
 }
 
@@ -196,24 +170,16 @@ const navFor = (broker) => moreGroups(broker).flatMap((g) => g.items.map((i) => 
 
 /** The tabs of the page's hub section (Units: Units, Owners, Ads, Import, Compare), or none. */
 function hubTabItems(broker, path) {
-  const sections = webSections(forBroker(broker));
+  const nav = forBroker(broker);
+  const sections = webSections(nav);
   const current = currentWebItem(sections, path);
   const group = sections.find((section) => section.items.includes(current));
   // Settings and its subpages provide their own navigation.
   if (group?.key === "settings") return null;
   // Lead rules lives in a panel on Team. The menu can still link directly to that panel.
   const tabs = (group?.items || []).filter((item) => item.key !== "leadrules");
-  if (group?.key === "projects") {
-    const items = sections.flatMap((section) => section.items);
-    const prices = items.find((item) => item.key === "insights");
-    const ask = items.find((item) => item.key === "ask");
-    if (prices) tabs.push(prices);
-    if (ask) tabs.push({ ...ask, href: ask.href + "?mode=primary", en: "Ask about projects", ar: "اسأل عن المشاريع" });
-  }
-  if (group?.key === "inventory") {
-    const compare = sections.find((section) => section.key === "search")?.items.find((item) => item.key === "compare");
-    if (compare) tabs.push(compare);
-  }
+  // The section's extra tabs from navSpec (the Projects hub: prices and the assistant on projects).
+  for (const x of (group && nav.hubExtras?.[group.key]) || []) if (x.web) tabs.push(webItem(x));
   return tabs.length < 2 ? null : { tabs, group, current };
 }
 

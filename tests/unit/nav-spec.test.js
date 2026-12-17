@@ -34,19 +34,21 @@ test("the centre button is the role's main shortcut, and only data entry has Add
 });
 
 test("groups come in the spec order and a group with no items for the role is left out", () => {
-  expect(groupsOf("broker")).toEqual(["clients", "listings", "find", "account"]);
-  expect(groupsOf("team_lead")).toEqual(["clients", "listings", "find", "agency", "account"]);
-  expect(groupsOf("manager")).toEqual(["clients", "listings", "find", "agency", "account"]);
-  expect(groupsOf("owner")).toEqual(["clients", "listings", "find", "agency", "account"]);
-  expect(groupsOf("data_entry")).toEqual(["clients", "listings", "find", "account"]);
+  const work = ["clients", "inventory", "projects", "search", "tracking", "deals"];
+  const mine = ["notifications", "settings"];
+  expect(groupsOf("broker")).toEqual([...work, ...mine]);
+  expect(groupsOf("team_lead")).toEqual([...work, "team", ...mine]);
+  expect(groupsOf("manager")).toEqual([...work, "team", "reports", ...mine]);
+  expect(groupsOf("owner")).toEqual([...work, "team", "reports", ...mine]);
+  expect(groupsOf("data_entry")).toEqual(["clients", "inventory", "search", ...mine]);
 });
 
 test("data entry: no Leases, Projects, Inbox, Leads or agency pages; menu is notifications, settings, guide plus its unit work", () => {
   const items = itemsOf("data_entry");
   for (const k of ["leases", "projects", "inbox", "leads", "deals", "dashboard", "team", "usage", "plan"]) expect(items).not.toContain(k);
   for (const k of ["notifications", "settings", "guide", "units", "search", "owners", "import", "waimport", "insights"]) expect(items).toContain(k); // Price per m² is open to every role (Haytham, 2026-11-16)
-  const account = Nav.forBroker(who("data_entry")).groups.find((g) => g.key === "account").items.map((i) => i.key);
-  expect(account).toEqual(["settings", "notifications", "guide"]);
+  const settings = Nav.forBroker(who("data_entry")).groups.find((g) => g.key === "settings").items.map((i) => i.key);
+  expect(settings).toEqual(["settings", "guide"]);
 });
 
 test("data entry sees Owners only while the agency allows it", () => {
@@ -89,7 +91,7 @@ test("the product owner (crm) has the tracking pages and its own account items o
     expect(nav.role).toBe("crm");
     expect(nav.tabs.map((t) => t.key)).toEqual(["home", "owner", "board", "alerts", "settings"]);
     expect(nav.tabs[2]).toMatchObject({ key: "board", fab: true });
-    expect(nav.groups.map((g) => g.key)).toEqual(["account", "platform"]);
+    expect(nav.groups.map((g) => g.key)).toEqual(["notifications", "settings", "platform"]);
     expect(nav.groups.find((g) => g.key === "platform").items.map((i) => i.key)).toEqual(["owner", "ownermap", "ownerqueue", "ownerlibrary", "searchreview"]);
   } finally {
     spy.mockRestore();
@@ -129,4 +131,15 @@ test("the roles are told apart: admin and manager are managers, an unknown role 
   expect(Nav.roleOf(who("team_lead"))).toBe("team_lead");
   expect(Nav.roleOf(who("whatever"))).toBe("broker");
   expect(Nav.roleOf(null)).toBe("broker");
+});
+
+test("Compare sits under Units (Inventory), and the Projects hub also opens prices and the assistant on projects", () => {
+  const nav = Nav.forBroker(who("manager"));
+  expect(nav.groups.find((g) => g.key === "inventory").items.map((i) => i.key)).toContain("compare");
+  expect(nav.groups.find((g) => g.key === "search").items.map((i) => i.key)).not.toContain("compare");
+  expect(nav.hubExtras.projects.map((x) => [x.key, x.web])).toEqual([["insights", "/app/insights"], ["ask", "/app/ask?mode=primary"]]);
+  // Every item belongs to exactly one section.
+  const all = Nav.SECTIONS.flatMap((s) => s[3]);
+  expect(new Set(all).size).toBe(all.length);
+  expect(Nav.ITEMS.every((i) => all.includes(i.key))).toBe(true);
 });
