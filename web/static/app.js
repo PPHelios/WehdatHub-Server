@@ -953,14 +953,24 @@
   });
   document.addEventListener("DOMContentLoaded", function () { showError(null); });
   document.addEventListener("htmx:afterSwap", function (e) { if (e.detail && e.detail.target) showError(e.detail.target); });
+  // The server's own sentence for a refusal (lib/errorText.js): a short plain text, or the `message` of a JSON error.
+  function serverSays(xhr) {
+    if (!xhr || !xhr.getResponseHeader) return "";
+    var ct = String(xhr.getResponseHeader("Content-Type") || "");
+    var text = String(xhr.responseText || "").trim();
+    if (ct.indexOf("application/json") === 0) {
+      try { text = String(JSON.parse(text).message || ""); } catch (err) { text = ""; }
+    } else if (ct.indexOf("text/plain") !== 0) text = "";
+    return text && text.length <= 200 ? text : "";
+  }
+  window.whServerSays = serverSays;
   // htmx buttons (Fill from description, Review, duplicate check): say so when the server can't be reached.
   document.addEventListener("htmx:responseError", function (e) {
     var xhr = e.detail && e.detail.xhr;
     var code = xhr ? xhr.status : 0;
     // The server's own reason (a short plain text) is shown as it is; anything else gets the generic line with the status.
-    var ct = xhr && xhr.getResponseHeader ? String(xhr.getResponseHeader("Content-Type") || "") : "";
-    var why = xhr && ct.indexOf("text/plain") === 0 ? String(xhr.responseText || "").trim() : "";
-    if (why && why.length <= 200) { toast(why, true); return; }
+    var why = serverSays(xhr);
+    if (why) { toast(why, true); return; }
     toast(EN ? "Something went wrong (" + code + "). Try again." : "حصلت مشكلة (" + code + "). جرب تاني.", true);
   });
   function unreachable(e) {
@@ -1109,7 +1119,7 @@
   }
   // htmx only swaps 2xx replies, so a refused move (409 etc.) leaves the board as it was; say so.
   document.addEventListener("htmx:responseError", function (e) {
-    if (e.target.closest && e.target.closest("[data-board] .bmove")) toast(EN ? "Not moved. Refresh and try again." : "ما اتنقلش. حدّث الصفحة وجرب تاني.", true);
+    if (e.target.closest && e.target.closest("[data-board] .bmove") && !window.whServerSays(e.detail && e.detail.xhr)) toast(EN ? "Not moved. Refresh and try again." : "ما اتنقلش. حدّث الصفحة وجرب تاني.", true);
   });
   // After a move, bring the moved card into view (the board's columns scroll sideways).
   document.addEventListener("htmx:afterSettle", function () {

@@ -25,7 +25,10 @@ const SHARED = [
   ["sign or change a deal", "web/routes/deals.js", "api/deals.js", "Deals.updateDeal("],
   ["paste a portal enquiry", "web/routes/portalEnquiries.js", "api/deals.js", "Enquiries.paste("],
   ["assign a portal enquiry", "web/routes/portalEnquiries.js", "api/deals.js", "Enquiries.assign("],
-  ["the owner's portal alerts switch", "web/routes/settings.js", "api/settings.js", "setAlerts("]
+  ["the owner's portal alerts switch", "web/routes/settings.js", "api/settings.js", "setAlerts("],
+  ["the language switch", "web/routes/settings.js", "api/auth.js", "setLanguage("],
+  ["the 60-days line in match alerts", "web/routes/settings.js", "api/settings.js", "setQuietLine("],
+  ["the notification choices", "web/routes/settings.js", "api/notificationSettings.js", "saveChoices("]
 ];
 
 test.each(SHARED)("%s: the website and the API both call the same service", (what, web, api, call) => {

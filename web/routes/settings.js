@@ -4,6 +4,7 @@
 const Notifications = require("../../lib/notifications");
 const WebPush = require("../../lib/channels/webpush");
 const { getConfig } = require("../../config");
+const MySettings = require("../../lib/mySettings");
 const { html } = require("../html");
 const { sectionTabBar, shortcutList } = require("../views/ui");
 const { switchField } = require("../views/switches");
@@ -367,7 +368,7 @@ ${planHtml}
       if (onValue === "0" || onValue === "1") on[k] = onValue === "1";
       if (["immediate", "hourly", "daily"].includes(req.body[`fq_${k}`])) frequency[k] = req.body[`fq_${k}`];
     }
-    await Notifications.savePrefs(pool, await loadBroker(pool, broker), {
+    await Notifications.saveChoices(pool, await loadBroker(pool, broker), {
       channels,
       on,
       frequency,
@@ -376,17 +377,14 @@ ${planHtml}
     });
     if (req.body.notifications_only === "1") return res.redirect(303, "/app/settings?saved=1#alerts");
     const lang = req.body.lang === "en" ? "en" : "ar";
-    if (lang !== broker.preferred_lang) {
-      await pool.query("UPDATE brokers SET preferred_lang = $3 WHERE id = $1 AND agency_id = $2", [broker.id, broker.agency_id, lang]);
-    }
+    if (lang !== broker.preferred_lang) await MySettings.setLanguage(pool, broker, lang);
     return res.redirect(303, "/app/settings?saved=1");
   });
 
   web.post("/settings/site-language", async (req, res) => {
     const { broker } = req.session;
-    const lang = req.body.lang;
-    if (!["ar", "en"].includes(lang)) return res.sendStatus(400);
-    await pool.query("UPDATE brokers SET preferred_lang = $3 WHERE id = $1 AND agency_id = $2", [broker.id, broker.agency_id, lang]);
+    const lang = await MySettings.setLanguage(pool, broker, req.body.lang);
+    if (!lang) return res.sendStatus(400);
     if (req.body.autosave === "1") return res.sendStatus(204);
     return res.redirect(303, `/app/settings?lang=${lang}&saved=1#me`);
   });
@@ -401,15 +399,15 @@ ${planHtml}
     const field = prefix === "on" ? "on" : prefix === "ch" ? "channel" : "frequency";
     const policyRow = await pool.query("SELECT notify_policy FROM agencies WHERE id = $1", [broker.agency_id]);
     const Policy = require("../../lib/notificationPolicy");
-    const effective = Policy.resolve(Policy.policyOf(policyRow.rows[0]), Notifications.ownChoiceOf(broker, kind), kind);
-    if (effective.lockedFields.includes(field) || (Policy.isUrgent(kind) && field !== "channel")) return res.sendStatus(403);
+    const refused = Notifications.refusal(Policy.policyOf(policyRow.rows[0]), broker, kind, field, req.body.value);
+    if (refused === "locked") return res.sendStatus(403);
+    if (refused) return res.sendStatus(400);
     let value;
     if (prefix === "on") {
       if (req.body.value !== "0" && req.body.value !== "1") return res.sendStatus(400);
       value = req.body.value === "1";
     } else if (prefix === "ch") {
       if (!Policy.CHANNELS.includes(req.body.value)) return res.sendStatus(400);
-      if (["both", "telegram"].includes(req.body.value) && !(getConfig().telegram.enabled && broker.telegram_chat_id)) return res.sendStatus(400);
       value = req.body.value;
     } else {
       if (!Policy.FREQUENCIES.includes(req.body.value)) return res.sendStatus(400);
@@ -447,7 +445,7 @@ ${planHtml}
 
   web.post("/settings/quiet-line", async (req, res) => {
     const { broker } = req.session;
-    await pool.query("UPDATE brokers SET quiet_line = $3 WHERE id = $1 AND agency_id = $2", [broker.id, broker.agency_id, req.body.on === "1"]);
+    await MySettings.setQuietLine(pool, broker, req.body.on === "1");
     if (req.body.autosave === "1") return res.sendStatus(204);
     return res.redirect(303, "/app/settings?saved=1#quiet-line");
   });

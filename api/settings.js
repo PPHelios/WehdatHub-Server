@@ -43,7 +43,7 @@ function register(api, { pool }) {
   api.post("/settings", async (req, res) => {
     const b = req.session.broker;
     const body = req.body || {};
-    if (typeof body.quietLine === "boolean") await pool.query("UPDATE brokers SET quiet_line = $3 WHERE id = $1 AND agency_id = $2", [b.id, b.agency_id, body.quietLine]);
+    if (typeof body.quietLine === "boolean") await require("../lib/mySettings").setQuietLine(pool, b, body.quietLine);
     if (body.secretDetails !== undefined) {
       if (!Authz.isAgencyOwner(b)) return res.status(403).json({ error: "forbidden" });
       const r = await Privacy.setScope(pool, b, String(body.secretDetails));

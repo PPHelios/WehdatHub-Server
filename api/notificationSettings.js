@@ -62,7 +62,7 @@ function register(api, { pool }) {
         if (!updated.rowCount) return false;
       }
       const { rows } = await client.query("SELECT notify_prefs, telegram_chat_id FROM brokers WHERE id = $1 AND agency_id = $2 FOR UPDATE", [broker.id, broker.agency_id]);
-      await Notifications.savePrefs(client, { ...broker, notify_prefs: rows[0]?.notify_prefs || {}, telegram_chat_id: rows[0]?.telegram_chat_id || null }, {
+      await Notifications.saveChoices(client, { ...broker, notify_prefs: rows[0]?.notify_prefs || {}, telegram_chat_id: rows[0]?.telegram_chat_id || null }, {
         channels,
         on,
         frequency,

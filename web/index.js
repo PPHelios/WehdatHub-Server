@@ -110,10 +110,7 @@ function mountWeb(app, { pool, config }) {
       if (q === "ar" || q === "en") {
         res.cookie("aq_lang", q, { path: "/app", maxAge: 365 * 24 * 3600 * 1000, sameSite: "lax", secure: Boolean(config.isProd), httpOnly: true });
         req.cookies.aq_lang = q;
-        if (req.session && req.session.broker.preferred_lang !== q) {
-          await pool.query("UPDATE brokers SET preferred_lang = $2 WHERE id = $1 AND agency_id = $3", [req.session.broker.id, q, req.session.broker.agency_id]);
-          req.session.broker.preferred_lang = q;
-        }
+        if (req.session && req.session.broker.preferred_lang !== q) await require("../lib/mySettings").setLanguage(pool, req.session.broker, q);
       }
       req.lang = req.session ? (req.session.broker.preferred_lang === "en" ? "en" : "ar") : req.cookies.aq_lang === "en" ? "en" : "ar";
       next();
@@ -121,6 +118,8 @@ function mountWeb(app, { pool, config }) {
       next(err);
     }
   });
+  // The server's error sentences, as the app gets them: a JSON error carries `message`, a bare refusal is that sentence.
+  web.use(require("../lib/errorText").middleware((req) => req.lang, { plainStatus: true }));
   // Sign-in pages are open; everything after them needs a session and a CSRF token on writes.
   for (const p of pages.PUBLIC) p.register(web, ctx);
   const priv = express.Router();
