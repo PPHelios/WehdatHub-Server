@@ -368,7 +368,7 @@ ol.results:has(.leadcard) > li { min-inline-size: 0; max-inline-size: 100%; }
 
 /* P28 transitions */
 @media (prefers-reduced-motion: no-preference) {
-  /* page-to-page fade stays off: see the note in app.css (it makes quick navigations race, and the browser tests fail) */
+  @view-transition { navigation: auto; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.15s; } /* fade only: no slide, so nothing to mirror in RTL */
 }
 
