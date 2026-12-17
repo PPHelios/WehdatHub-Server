@@ -971,7 +971,8 @@
     },
     "lib/dealForm.js": {
       "inputFromForm": ["body", "broker"],
-      "correctionFrom": ["body"]
+      "correctionFrom": ["body"],
+      "sidesFrom": ["body"]
     },
     "lib/dealScope.js": {
       "scopeIds": ["db", "actor", "params"],
@@ -2162,7 +2163,7 @@
       "statement": ["db", "actor", "developerId", "params"],
       "statementWorkbook": ["st", "lang"],
       "statusWord": ["s", "lang"],
-      "move": ["db", "actor", "id", "action", "input", "params"],
+      "move": ["db", "actor", "id", "action", "input", "opts"],
       "briefItems": ["db", "agencyId", "params"]
     },
     "services/compoundResolve.js": {
@@ -2237,6 +2238,9 @@
     "services/dealMoney.js": {
       "COLLECTED": "String",
       "DEVELOPER_COLLECTED": "String",
+      "PAYERS": "Set",
+      "lockDeal": ["db", "actor", "dealId"],
+      "writeBalance": ["db", "agencyId", "deal", "params"],
       "addBalance": ["pool", "actor", "dealId", "params"],
       "recordCollection": ["pool", "actor", "dealId", "balanceId", "input", "now"],
       "confirmCollection": ["pool", "actor", "dealId", "entryId", "input", "now"],
@@ -2256,6 +2260,16 @@
       "setMoneyPermission": ["db", "actor", "brokerId", "enabled"],
       "moneyDeal": ["db", "actor", "ref"],
       "financeDefaults": ["db", "actor", "input"]
+    },
+    "services/dealSides.js": {
+      "SIDES": "Array",
+      "fromSides": ["price", "sides"],
+      "ensureSideBalances": ["db", "agencyId", "dealId"],
+      "clearSideBalances": ["db", "agencyId", "dealId"],
+      "syncStatus": ["db", "agencyId", "dealId", "now"],
+      "collectAll": ["db", "actor", "dealId", "idem", "now"],
+      "receiveAll": ["pool", "actor", "dealId", "params", "now"],
+      "moneyView": ["db", "actor", "params"]
     },
     "services/deals.js": {
       "STATUSES": "Array",

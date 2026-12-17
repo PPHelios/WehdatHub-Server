@@ -83,6 +83,8 @@ test.each([["en", "01055501971"], ["ar", "01055501972"]])("commission handover a
   const [manager] = await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.admin.id]);
   const lead = (await Leads.captureLead(h.pool, closer, { phones: phone, name: "Finance browser test" })).lead;
   const { deal } = await Deals.createDeal(h.pool, closer, { leadKey: lead.ref, price: 2000000, mode: "pct", pct: 2, status: "signed" });
+  // Signing makes a client EGP balance; drop it so the forms below act on the USD balance only.
+  await require("../../services/dealSides").clearSideBalances(h.pool, manager.agency_id, deal.id);
   await Money.addBalance(h.pool, manager, deal.id, { payer: "seller", currency: "USD", amount: "100.25" });
   const ref = Deals.refLabel(deal.ref);
   const broker = await openAs("broker");
