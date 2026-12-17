@@ -76,7 +76,7 @@ async function openPage() {
   const pg = await ctx.newPage();
   pg.setDefaultTimeout(20000);
   const errors = [];
-  pg.on("pageerror", (e) => /^Transition was aborted/.test(e.message) ? undefined : errors.push(e.message));
+  pg.on("pageerror", (e) => /^Transition was (aborted|skipped)/.test(e.message) ? undefined : errors.push(e.message));
   const zipUploads = [];
   pg.on("request", (r) => {
     if (r.method() !== "POST") return;

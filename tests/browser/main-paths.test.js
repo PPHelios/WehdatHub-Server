@@ -61,7 +61,7 @@ async function openAs(who = "broker") {
   const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
   const pg = await ctx.newPage();
   const errors = [];
-  pg.on("pageerror", (e) => { if (/^Transition was aborted/.test(e.message)) return; errors.push(String(e.message || e)); CONSOLE.push(`pageerror ${e.message || e}`); });
+  pg.on("pageerror", (e) => { if (/^Transition was (aborted|skipped)/.test(e.message)) return; errors.push(String(e.message || e)); CONSOLE.push(`pageerror ${e.message || e}`); });
   pg.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") CONSOLE.push(`${m.type()} ${m.text().slice(0, 200)}`); });
   pg.on("requestfinished", async (r) => { if (/step-check/.test(r.url())) CHECKS.push(`${(await r.response())?.status()} ${(await (await r.response())?.text().catch(() => "")) ?.slice(0, 200)}`); });
   pg.on("requestfailed", (r) => { if (/step-check/.test(r.url())) CHECKS.push(`failed ${r.failure()?.errorText}`); });

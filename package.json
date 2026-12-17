@@ -20,8 +20,8 @@
     "test:jest": "node --experimental-vm-modules node_modules/jest/bin/jest.js --maxWorkers=4 --workerIdleMemoryLimit=1500MB --testPathIgnorePatterns /node_modules/ tests/e2e.test.js tests/browser/ tests/heavy/ tests/parsers/",
     "test:fast": "node --test tests/e2e.test.js tests/parsers/regression.test.js && node --experimental-vm-modules node_modules/jest/bin/jest.js --maxWorkers=4 --workerIdleMemoryLimit=1500MB tests/parity tests/security tests/contract-guard tests/visibility-guard tests/safeguards tests/api tests/unit tests/web/unit tests/web/search tests/web/data-entry",
     "test:heavy": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand tests/heavy",
-    "test:main-paths": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --testMatch \"**/tests/browser/main-paths.test.js\" --testPathIgnorePatterns /node_modules/",
-    "test:browser": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --testMatch \"**/tests/browser/**/*.test.js\" --testPathIgnorePatterns /node_modules/",
+    "test:main-paths": "WH_BROWSER=1 node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --testMatch \"**/tests/browser/main-paths.test.js\" --testPathIgnorePatterns /node_modules/",
+    "test:browser": "WH_BROWSER=1 node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --testMatch \"**/tests/browser/**/*.test.js\" --testPathIgnorePatterns /node_modules/",
     "test:ci": "npm run test:unit && npm run test:jest && npm run test:heavy",
     "test": "npm run audit:schema && npm run test:pipeline && npm run test:ci",
     "migrate": "node --env-file=.env scripts/migrate.js",
@@ -32,7 +32,8 @@
   "jest": {
     "testEnvironment": "node",
     "setupFiles": [
-      "<rootDir>/tests/harness/clean-env.js"
+      "<rootDir>/tests/harness/clean-env.js",
+      "<rootDir>/tests/harness/browser-no-fade.js"
     ],
     "testMatch": [
       "**/tests/**/*.test.js"
