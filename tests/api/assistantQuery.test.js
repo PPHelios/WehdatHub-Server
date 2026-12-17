@@ -222,7 +222,7 @@ test("owner Q&A answers windowed broker/team/agency activity, today viewings, fa
   expect(rt.body).toMatchObject({ intent: "crm_response_time", aiUsed: false });
   expect(rt.body.cards.some((c) => c.kind === "bar_breakdown")).toBe(true);
   // 4 leads at 5m vs 1 lead at 15m -> true overall median is 5, not unweighted average of per-broker medians (10).
-  expect(rt.body.cards[0].items.find((x) => /Median/i.test(x.label))?.value).toBe(5);
+  expect(rt.body.cards[0].items.find((x) => /Half replied/.test(x.label))?.value).toBe("5 min");
 });
 
 test("brief for last week counts viewings booked then, even after they were done; a replaced booking is not counted", async () => {
@@ -477,7 +477,8 @@ test("Wave 3 Task 4: opened links without follow-up, strict approaching SLA vs d
   const stuckRes = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "brokers ranked by no next step", mode: "reports" });
   expect(stuckRes.status).toBe(200);
   expect(stuckRes.body.intent).toBe("crm_stuck_brokers");
-  expect(stuckRes.body.cards[0].rows[0].name).toBe("Sara");
+  expect(stuckRes.body.cards[0].rows[0].label).toBe("Sara");
+  expect(stuckRes.body.cards[0].rows[0].link.screen).toBe("LeadsList");
 });
 
 test("Wave 3 Task 5: historical response activity vs waiting queue from yesterday", async () => {

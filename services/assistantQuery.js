@@ -778,8 +778,10 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
             }]
           : []),
         ...(weekly ? [weekly] : []),
-        ...(teamsCard ? [teamsCard] : []),
-        { kind: "broker_discipline", summary, rows: withTeam(await withNudgeFlags(pool, actor, board.slice(0, 8))) }
+        ...(routeInfo.rankDeals ? [] : [
+          ...(teamsCard ? [teamsCard] : []),
+          { kind: "broker_discipline", summary, rows: withTeam(await withNudgeFlags(pool, actor, board.slice(0, 8))) }
+        ])
       ],
       actions: [],
       links: [{ label: en ? "Team" : "الفريق", screen: "Team", params: {} }],
@@ -812,9 +814,16 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
         links: [{ label: `${title} · ${total}`, screen: "LeadsList", params: { broker: match.id } }], aiUsed: false
       };
     }
+    const asked = Router.normalize(cleanText || "");
+    const counted = !/\bhow many\b|(?:^|\s)كام\s/.test(asked) ? null
+      : /\bcalls?\b|مكالم/.test(asked) ? { n: Number(match.calls || 0), en: "calls", ar: Number(match.calls) >= 3 && Number(match.calls) <= 10 ? "مكالمات" : "مكالمة" }
+      : /\b(?:viewings?|showings?)\b|معاين/.test(asked) ? { n: Number(match.viewings || 0), en: "showings done", ar: Number(match.viewings) >= 3 && Number(match.viewings) <= 10 ? "معاينات" : "معاينة" }
+      : null;
     return {
       intent: "crm_broker",
-      headline: en ? `${match.name} · ${en ? range.labelEn : range.labelAr}` : `تقييم ${match.name} · ${range.labelAr}`,
+      headline: counted
+        ? `${match.name} · ${counted.n} ${en ? counted.en : counted.ar} · ${en ? range.labelEn : range.labelAr}`
+        : en ? `${match.name} · ${range.labelEn}` : `تقييم ${match.name} · ${range.labelAr}`,
       windowLabel: en ? range.labelEn : range.labelAr,
       cards: [
         { kind: "broker_scorecard", broker: match },
@@ -1242,27 +1251,38 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
     const weightedAvg = overallRow?.avg_min == null ? null : Number(overallRow.avg_min);
     const overallMed = overallRow?.med_min == null ? null : Number(overallRow.med_min);
     const showPerBroker = hasMultiBrokerScope(actor);
+    // "مين أبطأ واحد بيرد": answer with that person, slowest first.
+    const slowest = /\bslowest\b|ابطا/.test(Router.normalize(cleanText || ""));
+    if (slowest) rows.reverse();
+    const dur = (m) => m == null ? "—"
+      : m < 1 ? (en ? "under 1 min" : "أقل من دقيقة")
+      : m < 60 ? `${m} ${en ? "min" : "دقيقة"}`
+      : m < 1440 ? `${+(m / 60).toFixed(1)} ${en ? "hours" : "ساعة"}`
+      : `${+(m / 1440).toFixed(1)} ${en ? "days" : "يوم"}`;
     return {
       intent: "crm_response_time",
-      headline: (responseName ? `${responseName} · ` : "") + (weightedAvg != null
-        ? (en ? `Average first response: ${weightedAvg} min` : `متوسط أول رد: ${weightedAvg} دقيقة`)
-        : (en ? "No contacted leads in this window" : "مفيش ليدز اترد عليهم في الفترة دي")),
+      headline: (responseName ? `${responseName} · ` : "") + (weightedAvg == null
+        ? (en ? "No contacted leads in this window" : "مفيش ليدز اترد عليهم في الفترة دي")
+        : slowest && showPerBroker && rows.length > 1
+          ? (en ? `Slowest to reply: ${rows[0].broker_name} · ${dur(Number(rows[0].avg_min))}` : `أبطأ واحد بيرد: ${rows[0].broker_name} · ${dur(Number(rows[0].avg_min))}`)
+          : (en ? `Average first reply: ${dur(weightedAvg)}` : `متوسط أول رد: ${dur(weightedAvg)}`)),
       windowLabel: en ? range.labelEn : range.labelAr,
       cards: [
         {
           kind: "metric_row",
           comparisonLabel: comparisonDates(prevRange(range), en),
           items: [
-            withDelta({ label: en ? "Average (min)" : "المتوسط (د)", value: weightedAvg ?? "—", evidence, tone: weightedAvg != null && weightedAvg <= 30 ? "ok" : "warn" }, weightedAvg, prevAvg == null ? null : Number(prevAvg), true),
-            { label: en ? "Median (min)" : "المتوسط (د)", value: overallMed ?? "—", evidence, tone: "neutral" },
-            { label: en ? "Contacted" : "اتكلموا", value: totalResp, evidence, tone: "neutral" }
+            // The change is in minutes, so it is shown only while the value itself is.
+            withDelta({ label: en ? "Average reply" : "متوسط الرد", value: dur(weightedAvg), evidence, tone: weightedAvg != null && weightedAvg <= 30 ? "ok" : "warn" }, weightedAvg != null && weightedAvg < 60 ? weightedAvg : null, prevAvg == null ? null : Number(prevAvg), true),
+            { label: en ? "Half replied within" : "نص الردود خلال", value: dur(overallMed), evidence, tone: "neutral" },
+            { label: en ? "Leads answered" : "ليدز اترد عليهم", value: totalResp, evidence, tone: "neutral" }
           ]
         },
         ...(showPerBroker && rows.length
           ? [{
               kind: "bar_breakdown",
-              title: en ? "First contact by broker (average minutes)" : "أول تواصل لكل بروكر (متوسط الدقايق)",
-              rows: rows.map((r) => ({ key: String(r.broker_id), label: r.broker_name, count: Number(r.avg_min || 0), valueLabel: `${r.avg_min}m avg · ${r.med_min}m med` }))
+              title: en ? "Average first reply by broker" : "متوسط أول رد لكل بروكر",
+              rows: rows.map((r) => ({ key: String(r.broker_id), label: r.broker_name, count: Number(r.avg_min || 0), valueLabel: dur(Number(r.avg_min)), link: { screen: "LeadsList", params: { broker: r.broker_id } } }))
             }]
           : [])
       ],
@@ -1763,13 +1783,17 @@ async function runStuckBrokers(pool, actor, routeInfo, now, en) {
   const active = allRows
     .filter((b) => b.active !== false && (!scopedIds || scopedIds.has(b.id)))
     .sort((a, b) => Number(b.noNextStep || 0) - Number(a.noNextStep || 0) || Number(b.open || 0) - Number(a.open || 0) || a.name.localeCompare(b.name));
-  const Discipline = require("../domain/discipline");
-  const summary = Discipline.summarizeBoard(active);
+  const total = active.reduce((n, b) => n + Number(b.noNextStep || 0), 0);
+  const stuck = active.filter((b) => Number(b.noNextStep) > 0).slice(0, 8);
   return {
     intent: "crm_stuck_brokers",
-    headline: en ? `${summary.totalNoNextStep} open lead(s) without next step` : `${summary.totalNoNextStep} ليد مفتوح بدون خطوة جاية`,
-    windowLabel: en ? "Ranked by no-next-step count" : "مرتب حسب بدون خطوة جاية",
-    cards: [{ kind: "broker_discipline", summary, rows: active.slice(0, 8) }],
+    headline: en ? `${total} open lead(s) without next step` : `${total} ليد مفتوح بدون خطوة جاية`,
+    windowLabel: en ? "Open leads now" : "الليدز المفتوحة دلوقتي",
+    cards: stuck.length ? [{
+      kind: "bar_breakdown",
+      title: en ? "Without a next step, by broker" : "من غير خطوة جاية لكل بروكر",
+      rows: stuck.map((b) => ({ key: String(b.id), label: b.name, count: Number(b.noNextStep), link: { screen: "LeadsList", params: { broker: b.id } } }))
+    }] : [],
     actions: [],
     links: isManagerOrOwner(actor) ? [{ label: en ? "Open Dashboard" : "لوحة الأداء", screen: "Dashboard", params: dates(range) }] : [],
     aiUsed: false
@@ -1887,9 +1911,12 @@ async function runOwnerPerformance(pool, actor, { route, rosterKind, subjects, w
     const members = rosterKind === "teams" ? teams : brokers;
     const label = rosterKind === "teams" ? (en ? "Active teams" : "الفرق النشطة") : (en ? "Active brokers" : "البروكرز النشطين");
     const active = members.filter((b) => b.is_active).length;
-    return answer(`${label} · ${active}`, en ? "Current roster" : "الفريق الحالي", [
-      { kind: "metric_row", items: [{ label, value: active }, { label: en ? "Total on roster" : "الإجمالي المسجل", value: members.length }] }
-    ]);
+    return {
+      ...answer(`${label} · ${active}`, en ? "Current roster" : "الفريق الحالي", [
+        { kind: "metric_row", items: [{ label, value: active }, ...(members.length > active ? [{ label: en ? "Total on roster" : "الإجمالي المسجل", value: members.length }] : [])] }
+      ]),
+      links: [{ label: en ? "Team" : "الفريق", screen: "Team", params: {} }]
+    };
   }
 
   const scopes = [];
@@ -1928,13 +1955,16 @@ async function runOwnerPerformance(pool, actor, { route, rosterKind, subjects, w
       : { kind: leadActivity, ids: scope.ids, from: window.from.toISOString(), to: window.to.toISOString() };
     const counts = await Evidence.totals(pool, actor, filter);
     if (leadActivity === "assigned") {
-      return answer(`${scope.label} · ${counts.total} ${en ? "assigned leads" : "ليد متسجل باسمه"}`, en ? "Current assignments" : "التوزيع الحالي", [{
-        kind: "metric_row",
-        items: [
-          { label: en ? "Assigned leads" : "الليدز المتوزعة", value: counts.total, evidence: filter },
-          { label: en ? "Open leads" : "الليدز المفتوحة", value: counts.open, evidence: { ...filter, kind: "open" } }
-        ]
-      }]);
+      return {
+        ...answer(`${scope.label} · ${counts.total} ${en ? "assigned leads" : "ليد متسجل باسمه"}`, en ? "Current assignments" : "التوزيع الحالي", [{
+          kind: "metric_row",
+          items: [
+            { label: en ? "Assigned leads" : "الليدز المتوزعة", value: counts.total, evidence: filter },
+            { label: en ? "Open leads" : "الليدز المفتوحة", value: counts.open, evidence: { ...filter, kind: "open" } }
+          ]
+        }]),
+        links: scope.ids?.length === 1 ? [{ label: en ? `${scope.label}'s leads` : `ليدز ${scope.label}`, screen: "LeadsList", params: { broker: scope.ids[0] } }] : []
+      };
     }
     const created = leadActivity === "created";
     const label = created ? (en ? "Leads added" : "الليدز اللي اتضافت") : (en ? "Completed follow-ups" : "المتابعات اللي خلصت");

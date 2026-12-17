@@ -126,12 +126,12 @@ test("owner compares signed deals by agency, broker and team through the mobile 
     expect(numbers(await ask("خالد عنده كام ليد؟"))[0][0]).toBe(S.leads.filter((l) => l.who === "broker").length);
     const responseTime = await ask("متوسط وقت الرد لخالد الشهر ده");
     expect(responseTime.headline).toContain("خالد منصور");
-    const contacted = metricCards(responseTime)[0].items.find((item) => item.label === "اتكلموا");
+    const contacted = metricCards(responseTime)[0].items.find((item) => item.label === "ليدز اترد عليهم");
     const timed = await evidence(contacted.evidence);
     expect(timed.items).toHaveLength(contacted.value);
     expect(timed.items.every((row) => row.minutes >= 0)).toBe(true);
     expect((await ask("متوسط وقت الرد لتيم Team Lead One الشهر ده")).cards[1].rows.map((r) => r.label)).not.toContain("Broker Three");
-    expect(numbers(await ask("عندنا كام تيم؟"))).toEqual([[2, 2]]);
+    expect(numbers(await ask("عندنا كام تيم؟"))).toEqual([[2]]);
     expect(numbers(await ask("كام بروكر عندنا؟"))[0][0]).toBeGreaterThanOrEqual(3);
     expect((await ask("قارن أداء خالد الشهر ده بالشهر اللي فات", broker))).toMatchObject({ intent: "clarify", notForRole: true });
     expect((await ask("قارن أداء اسم مش موجود الشهر ده بالشهر اللي فات")).cards).toEqual([]);
