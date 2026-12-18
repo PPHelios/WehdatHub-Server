@@ -199,11 +199,6 @@ function loadConfig(env = process.env) {
     map: {
       tilesUrl: /^https:\/\/[^\s"'<>]+\.pmtiles(\?[^\s"'<>]*)?$/i.test(String(env.MAP_TILES_URL || "").trim()) ? String(env.MAP_TILES_URL).trim() : ""
     },
-    // Self-ping so Render Free doesn't sleep (lib/keepAwake.js). Off unless KEEP_AWAKE=true: free hours are capped.
-    keepAwake: {
-      enabled: /^(true|1|on|yes)$/i.test(String(env.KEEP_AWAKE || "").trim()),
-      hours: String(env.KEEP_AWAKE_HOURS || "6-1").trim()
-    },
     // How much the quick search reader must understand (place, type, budget: 0-3) before AI-first skips the AI. 4 = never skip.
     search: { aiFirstMinConfidence: int(env.SEARCH_AI_FIRST_MIN_CONFIDENCE, 3) },
     ai: {

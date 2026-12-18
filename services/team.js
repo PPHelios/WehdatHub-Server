@@ -52,7 +52,10 @@ async function teamBoard(pool, broker) {
   const { hidesAvatar } = require("../domain/avatars");
   const members = (
     await pool.query(
-      `SELECT id, name, role, away_until, team_lead_id, avatar_path FROM brokers
+      // A switched-off team lead leads nobody: their brokers read as "no team". The row is kept, so undo brings the team back.
+      `SELECT id, name, role, away_until, avatar_path,
+              (SELECT t.id FROM brokers t WHERE t.id = brokers.team_lead_id AND t.is_active) AS team_lead_id
+         FROM brokers
         WHERE agency_id = $1 AND is_active AND ($2::boolean OR id = $3 OR team_lead_id = $3)
         ORDER BY (id = $3) DESC, name`,
       [broker.agency_id, manager, broker.id]

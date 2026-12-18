@@ -169,3 +169,20 @@ test("a timed-out job that is still working is not started again until it ends (
   await s.tick({ now: T0 + 20 * 60000 });
   expect(starts).toBe(3);
 });
+
+test("a slow hourly job does not hold up an every-minute job", async () => {
+  let release;
+  const slow = { name: "lane_slow", everyMs: 3600000, run: () => new Promise((r) => (release = r)) };
+  let ran = 0;
+  const quick = { name: "lane_quick", everyMs: 60000, run: async () => void ran++ };
+  const s = createScheduler({ pool: db.pool, jobs: [slow, quick], tickMs: 50, enabled: true, log: quiet });
+  s.start();
+  try {
+    for (let i = 0; i < 100 && !(ran && release); i++) await new Promise((r) => setTimeout(r, 50));
+    expect(ran).toBe(1);
+    expect(release).toBeDefined();
+  } finally {
+    release?.();
+    await s.stop();
+  }
+});

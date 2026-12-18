@@ -1193,13 +1193,6 @@
     "lib/jobs.js": {
       "buildJobs": ["_deps"]
     },
-    "lib/keepAwake.js": {
-      "EVERY_MS": "Number",
-      "parseHours": ["spec"],
-      "cairoHour": ["now"],
-      "inWindow": ["hour", "params"],
-      "createKeepAwake": ["params"]
-    },
     "lib/leadIntake.js": {
       "extractLead": ["AI", "params"],
       "extractUpdate": ["AI", "params"],
@@ -1234,7 +1227,6 @@
       "viewingUrl": ["token"],
       "waRedirectUrl": ["token"],
       "guideUrl": ["lang"],
-      "healthUrl": [],
       "telegramWebhookUrl": [],
       "withQuery": ["path", "query"],
       "siteOrigin": [],
