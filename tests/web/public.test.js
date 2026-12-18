@@ -186,14 +186,23 @@ describe("opened alerts", () => {
     delete process.env.TELEGRAM_BOT_TOKEN;
     resetConfig();
   });
-  // WhatsApp is no alert channel: a linked broker gets the alert on Telegram.
-  const alerts = () => h.TG.outbox.filter((m) => m.method === "sendMessage" && /فتح رابط الوحدة|opened the link/.test(m.text || ""));
+  // Alerts go to the app and the website (never WhatsApp or Telegram): here, the website push.
+  const pushTo = (who) => `https://push.example.test/${h.BROKERS[who].id}`;
+  // Quiet hours off, so the alert goes out whatever time the suite runs.
+  const pushOn = async (...who) => {
+    for (const w of who) {
+      await h.Push.subscribe(h.pool, h.BROKERS[w]);
+      await h.query(`UPDATE brokers SET notify_prefs = '{"quiet":{"enabled":false}}' WHERE id = $1`, [h.BROKERS[w].id]);
+    }
+    h.Push.reset();
+  };
+  const alerts = () => h.Push.sent.filter((m) => /فتح #|Client opened/.test(m.raw)).map((m) => ({ endpoint: m.endpoint, text: m.raw }));
+  const titles = () => h.query("SELECT title FROM notifications WHERE kind = 'share_opened' ORDER BY id").then((r) => r.map((x) => x.title));
 
   test("a client's open alerts the broker who shared it, once per 6 hours; previews and colleagues do not count", async () => {
     await seedUnit();
     const path = await sharedLink();
-    await h.tgLink("broker", "colleague");
-    h.TG.outbox.length = 0;
+    await pushOn("broker", "colleague");
 
     // The broker's own share sheet fetches a preview with a browser agent right after the link is made: not counted.
     await open(path);
@@ -208,7 +217,8 @@ describe("opened alerts", () => {
     await open(path);
     await hit(path); // the same phone loading the page again within a second is one open, not two
     expect((await h.query("SELECT open_count FROM share_links"))[0].open_count).toBe(1);
-    expect(alerts()).toEqual([expect.objectContaining({ chatId: String(h.TG_IDS.broker), text: expect.stringMatching(/الليد فتح رابط الوحدة #PUB-1/) })]);
+    expect(alerts()).toEqual([expect.objectContaining({ endpoint: pushTo("broker"), text: expect.stringMatching(/الليد فتح #PUB-1/) })]);
+    expect((await titles())[0]).toMatch(/الليد فتح رابط الوحدة #PUB-1/);
     await open(path);
     expect(alerts()).toHaveLength(1);
 
@@ -222,20 +232,19 @@ describe("opened alerts", () => {
     await h.query("UPDATE notifications SET delivered_at = NOW() - INTERVAL '7 hours' WHERE kind = 'share_opened'");
     await open(path);
     expect(alerts()).toHaveLength(2);
-    expect(alerts()[1].text).toMatch(/\(3 مرات\)/);
-    const counted = await h.query("SELECT status, metadata->>'kind' AS kind FROM operation_logs WHERE operation_type = 'tg_outbound' AND metadata->>'kind' = 'notify_share_opened'");
-    expect(counted).toHaveLength(2);
+    expect((await titles())[1]).toMatch(/\(3 مرات\)/);
+    expect(h.TG.outbox.filter((m) => m.method === "sendMessage")).toHaveLength(0);
     expect(await h.query("SELECT count(*)::int AS n FROM operation_logs WHERE operation_type = 'share_opened'")).toEqual([{ n: 3 }]);
   });
 
   test("an English broker gets the alert in English; bot detection covers common previewers", async () => {
     await seedUnit({ broker_id: h.BROKERS.admin.id });
     const path = await sharedLink("PUB-1", "admin");
-    await h.tgLink("admin");
-    h.TG.outbox.length = 0;
+    await pushOn("admin");
     await ageLinks();
     await open(path);
-    expect(alerts()[0].text).toMatch(/Your client opened the link for #PUB-1/);
+    expect(alerts()[0].text).toMatch(/Client opened #PUB-1/);
+    expect((await titles())[0]).toMatch(/Your client opened the link for #PUB-1/);
     for (const ua of ["TelegramBot (like TwitterBot)", "Slackbot-LinkExpanding 1.0", "Mozilla/5.0 (compatible; Googlebot/2.1)", "", "curl/8.0"]) expect([ua, Share.isBot(ua)]).toEqual([ua, true]);
     expect(Share.isBot(BROWSER)).toBe(false);
   });

@@ -46,7 +46,8 @@ function register(api, { pool }) {
     for (const k of kinds) {
       const row = given[k];
       if (!row || typeof row !== "object") continue;
-      if (Notifications.CHANNELS.includes(row.channel)) channels[k] = row.channel;
+      const channel = row.channel === "telegram" ? "both" : row.channel; // an older app may still send Telegram
+      if (Notifications.CHANNELS.includes(channel)) channels[k] = channel;
       if (typeof row.on === "boolean") on[k] = row.on;
       if (Policy.FREQUENCIES.includes(row.frequency)) frequency[k] = row.frequency;
     }

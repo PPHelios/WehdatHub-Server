@@ -281,24 +281,26 @@ test("rate limits: per IP and per phone; bad numbers and the open switch", async
   expect((await submit({ phone: "01077770003" })).res.status).toBe(403);
 });
 
-test("Day 11 and Day 13 reminders reach the new owner on Telegram", async () => {
+test("Day 11 and Day 13 reminders reach the new owner as a push (never on Telegram)", async () => {
   const { token } = await submit();
   await botStart(8811, token);
   await h.tg(8811, contact("+201055556666", 8811));
   const [a] = await h.query("SELECT id FROM agencies WHERE name = 'Delta Homes'");
-  const [b] = await h.query("SELECT id FROM brokers WHERE agency_id = $1", [a.id]);
+  const [b] = await h.query("SELECT id, agency_id FROM brokers WHERE agency_id = $1", [a.id]);
+  const endpoint = await h.Push.subscribe(h.pool, b);
   // Fixed at 10:00 UTC (midday in Cairo) so the quiet-hours rule never holds the reminder back, whatever time CI runs.
   const start = new Date();
   start.setUTCHours(10, 0, 0, 0); // midday Cairo: the default quiet hours (22:00 to 08:00) would hold the message if the test ran at night
   let i = 0;
   for (const left of [3, 1]) {
     h.TG.reset();
+    h.Push.reset();
     const now = new Date(start.getTime() + i++ * DAY); // a day apart, so the 2-minute merge window does not hold the second one
     await h.query("UPDATE agencies SET trial_ends_at = $2 WHERE id = $1", [a.id, new Date(now.getTime() + left * DAY - 3600000).toISOString()]);
     const r = await BillingNotices.remindEnding(h.pool, { now });
     expect(r.sent).toBeGreaterThan(0);
-    const chat = h.TG.outbox.filter((e) => e.method === "sendMessage" && e.chatId === "8811");
-    expect(chat.map((e) => e.text).join("\n")).toMatch(/free trial ends|التجربة المجانية/);
+    expect(h.TG.outbox.filter((e) => e.method === "sendMessage" && e.chatId === "8811")).toHaveLength(0);
+    expect(h.Push.sent.filter((p) => p.endpoint === endpoint).map((p) => p.raw).join("\n")).toMatch(/free trial ends|التجربة المجانية/);
   }
   const keys = (await h.query("SELECT dedupe_key FROM notifications WHERE broker_id = $1 AND dedupe_key LIKE 'plan_end:%'", [b.id])).map((r) => r.dedupe_key.split(":").pop());
   expect(keys.sort()).toEqual(["1", "3"]);

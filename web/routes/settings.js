@@ -67,23 +67,23 @@ function brandSection(lang, agency, notice) {
 </section>`;
 }
 
+/** Where a notification can go: the website and the app, both by default (Telegram is not a notification channel). */
+const CHANNEL_OPTIONS = (lang) => [
+  ["both", L(lang, "التطبيق والموقع", "App and website")],
+  ["app", L(lang, "التطبيق بس", "App only")],
+  ["web", L(lang, "الموقع بس", "Website only")]
+];
+
 /** One notification's row: on/off, channel and frequency. A setting the owner or a manager locked is shown and not editable. */
-function notifyRow(k, policy, broker, lang, tgOn) {
+function notifyRow(k, policy, broker, lang) {
   const Policy = require("../../lib/notificationPolicy");
   const eff = Policy.resolve(policy, Notifications.ownChoiceOf(broker, k), k);
   const urgent = Policy.isUrgent(k);
   const by = eff.locked === "owner" ? L(lang, "المالك", "the owner") : L(lang, "المدير", "your manager");
-  const telegramLinked = tgOn && Boolean(broker.telegram_chat_id);
-  const shownChannel = eff.channel || Notifications.prefsOf(broker, { telegramLinked }).channels[k];
+  const shownChannel = eff.channel || Notifications.prefsOf(broker).channels[k];
   const lockNote = eff.locked ? html` <span class="muted small" data-locked-by="${eff.locked}">🔒 ${L(lang, `اتقفلت من ${by}`, `set by ${by}`)}</span>` : "";
   const fixed = (f) => eff.lockedFields.includes(f);
-  // With no linked Telegram, its saved choices fall back to push until the broker reconnects.
-  const pushChannel = !telegramLinked || shownChannel === "app" ? shownChannel : "web";
-  const chOpts = [
-    ["both", L(lang, "تيليجرام وإشعارات الموقع والتطبيق", "Telegram, website and app push"), telegramLinked],
-    ["telegram", L(lang, "تيليجرام بس", "Telegram only"), telegramLinked],
-    [pushChannel, L(lang, "إشعارات الموقع والتطبيق", "Website and app push"), true]
-  ].filter(([, , show]) => show);
+  const chOpts = CHANNEL_OPTIONS(lang);
   const chFixed = fixed("channel");
   const name = Notifications.KIND_LABELS[k][lang === "en" ? 1 : 0];
   return html`<div class="notify-row" data-notify="${k}">
@@ -230,8 +230,7 @@ function register(web, { pool, page }) {
   web.get("/settings", async (req, res) => {
     const lang = langOf(req);
     const broker = await loadBroker(pool, req.session.broker);
-    const tgOn = getConfig().telegram.enabled;
-    const prefs = Notifications.prefsOf(broker, { telegramLinked: tgOn && Boolean(broker.telegram_chat_id) });
+    const prefs = Notifications.prefsOf(broker);
     const opt = (k, v, label) => html`<option value="${v}"${prefs.channels[k] === v ? html` selected` : ""}>${label}</option>`;
     const pushes = await Notifications.pushCount(pool, broker);
     const key = getConfig().webPush.publicKey;
@@ -287,7 +286,7 @@ ${crm ? "" : html`<section class="ui-card stack" id="delete-account">
     "التنبيه بيوصل على القناة اللي اخترتها. لو تيليجرام مش متوصل أو فشل، بيوصل على الموقع أو التطبيق. وكله بيتسجل في 🔔.",
     "Each alert comes on the channel you choose. When Telegram is not linked or fails, it comes on the website or the app. All of them are kept in 🔔."
   )}</p>
-  ${kinds.map((k) => notifyRow(k, policy, broker, lang, tgOn))}
+  ${kinds.map((k) => notifyRow(k, policy, broker, lang))}
   </div></details>
 ` : ""}
   <section class="ui-card stack"><h2>${L(lang, "تذكير المكالمات والمعاينات", "Reminders for calls and showings")}</h2>
@@ -357,9 +356,8 @@ ${planHtml}
     // Accept the old checkbox payload too, for settings pages opened before the update.
     for (const k of Notifications.kindsFor(broker)) {
       const v = new Set([].concat(req.body[`ch_${k}`] ?? []).map(String));
-      const tg = v.has("telegram") || v.has("both");
-      const web = v.has("web") || v.has("both");
-      channels[k] = tg && (web || v.has("app")) ? "both" : tg ? "telegram" : v.has("app") ? "app" : web ? "web" : undefined;
+      const both = v.has("both") || v.has("telegram") || (v.has("web") && v.has("app"));
+      channels[k] = both ? "both" : v.has("app") ? "app" : v.has("web") ? "web" : undefined;
     }
     const on = {};
     const frequency = {};

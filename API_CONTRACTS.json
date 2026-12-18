@@ -1364,7 +1364,7 @@
       "DAILY_LABELS": "Object",
       "DEFAULT_QUIET": "Object",
       "MERGE_WINDOW_MS": "Number",
-      "prefsOf": ["broker", "params"],
+      "prefsOf": ["broker"],
       "REMINDER_MINUTES": "Array",
       "inQuietHours": ["prefs", "now"],
       "quietEnd": ["prefs", "now"],

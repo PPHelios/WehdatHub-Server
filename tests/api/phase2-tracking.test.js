@@ -81,6 +81,6 @@ test("P2-01 saving the reminder time keeps the other alert channels at their def
   const out = await Notifications.savePrefs(h.pool, mona, { reminderMinutes: [30] });
   expect(out.channels).toEqual({});
   const after = await broker(IDS.ACTORS.mona);
-  await Notifications.savePrefs(h.pool, after, { channels: { follow_up: "telegram" } });
-  expect((await broker(IDS.ACTORS.mona)).notify_prefs.channels).toEqual({ follow_up: "telegram" });
+  await Notifications.savePrefs(h.pool, after, { channels: { follow_up: "app" } });
+  expect((await broker(IDS.ACTORS.mona)).notify_prefs.channels).toEqual({ follow_up: "app" });
 });

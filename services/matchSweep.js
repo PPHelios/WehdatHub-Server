@@ -27,11 +27,9 @@ const LINES = 5;
 const BROKER_COLS = "id, agency_id, name, role, is_active, preferred_lang, phone_number, phone_normalized, notify_prefs, telegram_chat_id, quiet_line";
 const QUIET_DAYS = 60; // N3: "60 days since you spoke" on a client that fits
 
-/** The broker's daily ceiling: match alerts that go to Telegram cost nothing, so only a safety ceiling applies. */
+/** The broker's daily ceiling for match alerts (they go to the app and website push now, never Telegram). */
 function capFor(broker, dailyCap) {
-  const linked = Boolean(broker.telegram_chat_id);
-  const channel = Notifications.prefsOf(broker, { telegramLinked: linked }).channels.match;
-  return linked && (channel === "telegram" || channel === "both") ? Math.max(dailyCap, TELEGRAM_DAILY_CAP) : dailyCap;
+  return dailyCap;
 }
 
 const en = (b) => b?.preferred_lang === "en";

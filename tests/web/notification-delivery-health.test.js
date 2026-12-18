@@ -36,55 +36,7 @@ let seq = 0;
 const event = (over = {}) => ({ kind: "match", dedupeKey: `ev:${++seq}`, title: "🏠 VIL-08 fits your client", url: "/app/notifications", ...over });
 const brokerRow = async () => (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]))[0];
 const rowOf = async () => (await h.query("SELECT status, channel, reason, attempts, last_error, deliver_after FROM notifications WHERE broker_id = $1 ORDER BY id DESC LIMIT 1", [h.BROKERS.broker.id]))[0];
-const tgSent = () => h.TG.outbox.filter((e) => e.method === "sendMessage");
 const minutes = (n) => new Date(Date.now() + n * 60 * 1000);
-
-describe("Telegram failures", () => {
-  test("a rate limit (429) waits and is tried again, with no push in between; it then goes out", async () => {
-    await h.tgLink("broker");
-    await h.Push.subscribe(h.pool, h.BROKERS.broker);
-    h.TG.failSends({ code: 429, retryAfter: 1, times: 1 });
-    const r = await N.notifyBroker(h.pool, await brokerRow(), event());
-    expect(r).toMatchObject({ status: "queued", retry: true, attempts: 1 });
-    expect(await rowOf()).toMatchObject({ status: "queued", reason: "retry", attempts: 1, last_error: "tg_429" });
-    expect(h.Push.sent).toHaveLength(0);
-
-    expect(await N.deliverDue(h.pool, { now: minutes(1) })).toEqual({ delivered: 0, groups: 0 }); // not due yet
-    expect(await N.deliverDue(h.pool, { now: minutes(3) })).toMatchObject({ delivered: 1 });
-    expect(await rowOf()).toMatchObject({ status: "sent", channel: "telegram", attempts: 2 });
-    expect(tgSent()).toHaveLength(1);
-  });
-
-  test("after the last try it falls back to push; with no push either it is recorded as failed, not skipped", async () => {
-    await h.tgLink("broker");
-    h.TG.failSends({ code: 500 });
-    await N.notifyBroker(h.pool, await brokerRow(), event());
-    await N.deliverDue(h.pool, { now: minutes(3) });
-    expect(await rowOf()).toMatchObject({ status: "queued", attempts: 2 });
-    await N.deliverDue(h.pool, { now: minutes(30) });
-    // Third try: nothing left to try, no push set up.
-    expect(await rowOf()).toMatchObject({ status: "failed", reason: "send_failed", attempts: 3, last_error: "tg_500" });
-  });
-
-  test("after the last try a website push takes it (reason fallback, the error is kept)", async () => {
-    await h.tgLink("broker");
-    await h.Push.subscribe(h.pool, h.BROKERS.broker);
-    h.TG.failSends({ code: 502 });
-    await N.notifyBroker(h.pool, await brokerRow(), event());
-    await N.deliverDue(h.pool, { now: minutes(3) });
-    await N.deliverDue(h.pool, { now: minutes(30) });
-    expect(await rowOf()).toMatchObject({ status: "sent", channel: "webpush", reason: "fallback", last_error: "tg_502" });
-    expect(h.Push.sent).toHaveLength(1);
-  });
-
-  test("a chat that blocked the bot (403) is unreachable: skipped at once, not retried and not counted as a failure", async () => {
-    await h.tgLink("broker");
-    h.TG.failSends({ code: 403 });
-    await N.notifyBroker(h.pool, await brokerRow(), event());
-    expect(await rowOf()).toMatchObject({ status: "skipped", attempts: 1, last_error: "tg_403" });
-    expect(tgSent()).toHaveLength(0);
-  });
-});
 
 describe("website push failures", () => {
   const web = async () => {
@@ -170,14 +122,14 @@ describe("app push", () => {
 
 describe("rows stuck before they went out", () => {
   test("a pending row older than 5 minutes is sent by the next run and marked recovered; a fresh one is left alone", async () => {
-    await h.tgLink("broker");
+    await h.Push.subscribe(h.pool, h.BROKERS.broker);
     const b = h.BROKERS.broker;
     const add = (key, ago) =>
       h.query(`INSERT INTO notifications (agency_id, broker_id, kind, dedupe_key, title, created_at) VALUES ($1, $2, 'daily_brief', $3, '☀️ Your day', NOW() - $4::interval)`, [b.agency_id, b.id, key, ago]);
     await add("brief:old", "10 minutes");
     expect(await N.deliverDue(h.pool, { now: new Date() })).toMatchObject({ delivered: 1, recovered: 1 });
-    expect(await rowOf()).toMatchObject({ status: "sent", channel: "telegram", reason: "recovered" });
-    expect(tgSent()).toHaveLength(1);
+    expect(await rowOf()).toMatchObject({ status: "sent", channel: "webpush", reason: "recovered" });
+    expect(h.Push.sent).toHaveLength(1);
 
     await add("brief:fresh", "1 minute");
     expect(await N.deliverDue(h.pool, { now: new Date() })).toEqual({ delivered: 0, groups: 0 });
@@ -185,15 +137,15 @@ describe("rows stuck before they went out", () => {
   });
 
   test("one broker's failure does not stop the others in the same run", async () => {
-    await h.tgLink("broker", "colleague");
+    for (const who of ["broker", "colleague"]) await h.Push.subscribe(h.pool, h.BROKERS[who]);
     for (const who of ["broker", "colleague"]) {
       const b = h.BROKERS[who];
       await h.query(`INSERT INTO notifications (agency_id, broker_id, kind, dedupe_key, title, created_at) VALUES ($1, $2, 'match', $3, 'x', NOW() - interval '10 minutes')`, [b.agency_id, b.id, `k:${who}`]);
     }
-    h.TG.failSends({ code: 429, times: 1 }); // the first broker is queued for a retry, the second still goes out
+    h.Push.statuses.set(`https://push.example.test/${h.BROKERS.broker.id}`, 500); // the first broker is queued for a retry, the second still goes out
     const out = await N.deliverDue(h.pool, { now: new Date() });
     expect(out.groups).toBe(2);
-    expect(tgSent()).toHaveLength(1);
+    expect(h.Push.sent).toHaveLength(1);
     expect((await h.query("SELECT status FROM notifications ORDER BY status")).map((r) => r.status)).toEqual(["queued", "sent"]);
   });
 });

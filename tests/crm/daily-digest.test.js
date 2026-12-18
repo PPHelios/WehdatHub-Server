@@ -1,5 +1,5 @@
 // tests/crm/daily-digest.test.js — Morning brief (6.1) and manager evening digest (6.2) on a fixed clock: only inside
-// the Cairo window, once a day (also across two passes), Telegram first and never WhatsApp, empty briefs not sent, only
+// the Cairo window, once a day (also across two passes), pushed to the app or website and never WhatsApp, empty briefs not sent, only
 // the broker's own leads, the brief's buttons open the follow-ups and clients lists, and the digest's per-broker lines.
 "use strict";
 
@@ -42,8 +42,8 @@ async function lead(who, phones, name, fields = {}) {
 }
 const notes = (who, prefix) => h.query("SELECT kind, title, body, channel, status FROM notifications WHERE broker_id = $1 AND dedupe_key LIKE $2", [h.BROKERS[who].id, `${prefix}%`]);
 
-test("the brief lists today's viewings and calls, overdue, hot and uncontacted clients; Telegram, once a day", async () => {
-  await h.tgLink("broker");
+test("the brief lists today's viewings and calls, overdue, hot and uncontacted clients; pushed, once a day", async () => {
+  await h.Push.subscribe(h.pool, h.BROKERS.broker);
   const unit = await h.insertListing({ code: "HP-9" });
   await lead("broker", "01011111111", "Sara", { next_follow_up_at: "2026-11-04T12:00:00Z", follow_up_kind: "viewing", follow_up_status: "open", follow_up_listing_id: unit.id, stage: "viewing", last_contact_at: "2026-11-03T10:00:00Z" });
   await lead("broker", "01022222222", "Omar", { next_follow_up_at: "2026-11-04T14:00:00Z", follow_up_kind: "call", follow_up_status: "open", stage: "contacted", last_contact_at: "2026-11-03T10:00:00Z" });
@@ -57,7 +57,7 @@ test("the brief lists today's viewings and calls, overdue, hot and uncontacted c
   expect(r.sent).toBeGreaterThanOrEqual(1);
 
   const [n] = await notes("broker", "brief:");
-  expect(n).toMatchObject({ kind: "daily_brief", channel: "telegram", status: "sent" });
+  expect(n).toMatchObject({ kind: "daily_brief", channel: "webpush", status: "sent" });
   expect(n.title).toMatch(/صباح الخير يا Broker/);
   expect(n.body).toMatch(/معاينات النهارده \(1\)[\s\S]*L-0001 Sara · HP-9/);
   expect(n.body).toMatch(/مكالمات النهارده \(1\)[\s\S]*L-0002 Omar/);
@@ -65,8 +65,7 @@ test("the brief lists today's viewings and calls, overdue, hot and uncontacted c
   expect(n.body).toMatch(/ليدز مهتمين جداً[\s\S]*Mona/);
   expect(n.body).toMatch(/1 ليد جديد من غير تواصل/);
   expect(n.body).not.toMatch(/Colleague Client/);
-  const tg = h.TG.outbox.filter((m) => m.method === "sendMessage" && m.chatId === String(h.TG_IDS.broker)).pop();
-  expect(tg.keyboard ?? null).toBeNull();
+  expect(h.TG.outbox.filter((m) => m.chatId === String(h.TG_IDS.broker))).toHaveLength(0); // no Telegram
   expect(h.WA.outbox.filter((m) => m.to === h.BROKERS.broker.phone)).toHaveLength(0);
 
   // A second pass the same morning sends nothing more.
@@ -74,7 +73,7 @@ test("the brief lists today's viewings and calls, overdue, hot and uncontacted c
   expect(await notes("broker", "brief:")).toHaveLength(1);
 });
 
-test("a broker with nothing today gets no brief; one without Telegram never gets WhatsApp", async () => {
+test("a broker with nothing today gets no brief; never WhatsApp", async () => {
   await lead("colleague", "01066666666", "Nadia", { next_follow_up_at: "2026-11-04T12:00:00Z", follow_up_kind: "call", follow_up_status: "open", stage: "contacted", last_contact_at: "2026-11-03T10:00:00Z" });
   await Digest.sendBriefs(h.pool, { now: MORNING, agencyId: h.AGENCY_A });
   expect(await notes("broker", "brief:")).toHaveLength(0);
@@ -84,7 +83,7 @@ test("a broker with nothing today gets no brief; one without Telegram never gets
 });
 
 test("the manager digest: new leads by source, uncontacted, stage moves and deals per broker; managers only, once", async () => {
-  await h.tgLink("admin");
+  await h.Push.subscribe(h.pool, h.BROKERS.admin);
   const b = await row("broker");
   const l1 = await lead("broker", "01088888888", "Sara");
   await lead("colleague", "01099999999", "Omar");
@@ -98,7 +97,7 @@ test("the manager digest: new leads by source, uncontacted, stage moves and deal
   expect((await Digest.sendDigests(h.pool, { now: MORNING })).skipped).toBe(true);
   await Digest.sendDigests(h.pool, { now: EVENING, agencyId: h.AGENCY_A });
   const [n] = await notes("admin", "digest:");
-  expect(n).toMatchObject({ kind: "daily_digest", channel: "telegram" });
+  expect(n).toMatchObject({ kind: "daily_digest", channel: "webpush" });
   expect(n.title).toBe("🌙 Today at the agency"); // the admin reads English
   expect(n.body).toMatch(/New leads today: 2 \(Facebook 1/);
   expect(n.body).toMatch(/Stage moves: .*Interested 1/);

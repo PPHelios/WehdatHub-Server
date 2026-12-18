@@ -33,7 +33,7 @@ test("the owner's lock on a channel holds for everyone; a manager cannot change 
 
   await h.seedBroker("manager");
   const m = await signIn(h, "manager");
-  const r = await m.agent.post("/app/team/policy").type("form").send({ _csrf: m.csrf, ch_match: "telegram" });
+  const r = await m.agent.post("/app/team/policy").type("form").send({ _csrf: m.csrf, ch_match: "app" });
   expect(r.status).toBe(200);
   expect(r.text).toMatch(/owner has locked|المالك قفل/);
   expect((await h.query("SELECT notify_policy FROM agencies WHERE id = $1", [h.AGENCY_A]))[0].notify_policy.match).toEqual({ channel: "web", lock: "owner" });
@@ -66,7 +66,7 @@ test("a person sees a setting the owner locked as locked, and cannot change it",
   const b = await signIn(h, "broker");
   const page = (await b.agent.get("/app/settings?lang=en")).text;
   expect(page).toMatch(/data-locked-by="owner"/);
-  expect(page).toContain('<select name="ch_match" data-kind="match" data-fixed disabled><option value="web" selected>Website and app push</option>');
+  expect(page).toContain('<select name="ch_match" data-kind="match" data-fixed disabled><option value="both">App and website</option><option value="app">App only</option><option value="web" selected>Website only</option>');
 });
 
 test("the per-person notification panel is gone from the team card", async () => {

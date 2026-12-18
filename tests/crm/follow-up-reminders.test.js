@@ -30,7 +30,7 @@ afterAll(() => {
 });
 beforeEach(async () => {
   h = await createHarness();
-  await h.tgLink("broker"); // WhatsApp is no alert channel: Telegram is the default once linked
+  await h.Push.subscribe(h.pool, h.BROKERS.broker); // alerts go to the app and the website, never WhatsApp or Telegram
 });
 afterAll(closeHarness);
 
@@ -45,7 +45,6 @@ const openWindow = (who, at) =>
 const reminders = (who = "broker") =>
   h.query("SELECT title, body, status, lead_id, deliver_after, channel FROM notifications WHERE broker_id = $1 AND dedupe_key LIKE 'fu:%' ORDER BY id", [h.BROKERS[who].id]);
 const sentTo = (who) => h.TG.outbox.filter((m) => m.method === "sendMessage" && m.chatId === String(h.TG_IDS[who]));
-const ids = (m) => (m.keyboard ? m.keyboard.flat().map((b) => b.callback_data) : (m.buttons || []).map((b) => b.id)); // Telegram keyboard or WhatsApp buttons
 async function lead(who = "broker", phones = "01012345678", name = "Sara") {
   return (await Leads.captureLead(h.pool, await row(who), { phones, name })).lead;
 }
@@ -64,11 +63,10 @@ test("a date with no time means 10:00 Cairo; the reminder comes at 10:00, not be
   expect(await Reminders.remindDue(h.pool, { now: new Date(at.getTime() - 61 * 60000) })).toEqual({ reminded: 0, brokers: 0 });
   expect(await Reminders.remindDue(h.pool, { now: new Date(at.getTime() - 60 * 60000) })).toEqual({ reminded: 1, brokers: 1 });
   const [n] = await reminders();
-  expect(n).toMatchObject({ status: "sent", channel: "telegram", lead_id: l.id });
+  expect(n).toMatchObject({ status: "sent", channel: "webpush", lead_id: l.id });
   expect(n.title).toBe("📅 متابعة: Sara (L-0001)");
   expect(n.body).toContain("📝 ask about the budget");
-  const wa = sentTo("broker").pop();
-  expect(ids(wa)).toEqual([]); // no buttons: the bot no longer handles taps
+  expect(sentTo("broker")).toHaveLength(0); // nothing on Telegram
   // Once only.
   expect((await Reminders.remindDue(h.pool, { now: new Date(at.getTime() + 60000) })).reminded).toBe(0);
 });
@@ -222,8 +220,7 @@ test("Phase 4 scheduler replaces overlapping nudges, skips updated leads, and st
     [viewUpdated.id, vAt.toISOString(), new Date(vAt.getTime() + 30 * 60000).toISOString()]
   );
   expect(await Reminders.nudgePostViewing(h.pool, { now: new Date() })).toEqual({ nudged: 1, brokers: 1 });
-  const pvMsg = sentTo("broker").pop();
-  expect(ids(pvMsg)).toEqual([]);
+  expect(sentTo("broker")).toHaveLength(0); // pushed to the app and website, never Telegram
 
   // 3) 2h opened-link silence check fires once when no broker activity followed the link open.
   const linkLead = await lead("broker", "01055554444", "LinkSilent");
