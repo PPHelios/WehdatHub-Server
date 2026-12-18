@@ -165,6 +165,8 @@ function liveLeadsCard(live, en, csrf = "") {
     return html`<div class="ui-prog live-lead-time" data-tone="${tone}"><span>${left > 0 ? (en ? `Moves to a colleague in ${mins(left)}` : `هيتحول لزميل بعد ${mins(left)}`) : (en ? "Moving now" : "بيتحول دلوقتي")}</span>
       <progress max="${t.totalSeconds}" value="${t.secondsLeft}" aria-label="${en ? "Time left" : "الوقت الباقي"}"></progress></div>`;
   };
+  // Each write carries the version shown, so a change made meanwhile comes back as a conflict, not silently overwritten.
+  const hid = (it) => html`${hidden}<input type="hidden" name="version" value="${it.version ?? ""}">`;
   const row = (it) => html`<li class="live-lead" data-live-lead="${it.ref}">
     <a class="live-lead-head" href="${lead(it.ref)}"><b>${it.name}</b>${it.broker && !it.broker.me ? html` · <span>${it.broker.name}</span>` : ""}</a>
     <p class="muted small">${[it.source, it.want].filter(Boolean).join(" · ") || (en ? "New lead" : "ليد جديد")}</p>
@@ -172,13 +174,13 @@ function liveLeadsCard(live, en, csrf = "") {
     <div class="row actions">
       ${it.phone ? html`<a class="ui-iconbtn" href="tel:+${it.phone}" aria-label="${en ? "Call" : "اتصال"}" title="${en ? "Call" : "اتصال"}">${icon("phone", 16)}</a><a class="ui-iconbtn" href="https://wa.me/${it.phone}" target="_blank" rel="noopener" aria-label="${en ? "WhatsApp" : "واتساب"}" title="${en ? "WhatsApp" : "واتساب"}">${icon("chat", 16)}</a>` : ""}
       ${live.kind === "assign" ? html`
-        ${live.suggested ? html`<form method="post" action="${lead(it.ref)}/assign">${hidden}<input type="hidden" name="broker" value="${live.suggested.id}"><button class="ui-btn sm" type="submit">${en ? `Assign to ${live.suggested.name}` : `سلّمه لـ ${live.suggested.name}`}</button></form>` : ""}
+        ${live.suggested ? html`<form method="post" action="${lead(it.ref)}/assign">${hid(it)}<input type="hidden" name="broker" value="${live.suggested.id}"><button class="ui-btn sm" type="submit">${en ? `Assign to ${live.suggested.name}` : `سلّمه لـ ${live.suggested.name}`}</button></form>` : ""}
         <a class="ui-btn quiet sm" href="${lead(it.ref)}#assign">${en ? "Choose broker" : "اختار بروكر"}</a>
-        <form method="post" action="${lead(it.ref)}/claim">${hidden}<button class="ui-btn quiet sm" type="submit">${en ? "Take it" : "خده انت"}</button></form>`
+        <form method="post" action="${lead(it.ref)}/claim">${hid(it)}<button class="ui-btn quiet sm" type="submit">${en ? "Take it" : "خده انت"}</button></form>`
       : html`
-        <form method="post" action="${lead(it.ref)}/contacted">${hidden}<button class="ui-btn sm" type="submit">${en ? "I reached them" : "كلمته"}</button></form>
-        <form method="post" action="${lead(it.ref)}/contacted">${hidden}<input type="hidden" name="outcome" value="no_answer"><button class="ui-btn quiet sm" type="submit">${en ? "No answer" : "مردش"}</button></form>
-        ${it.broker && !it.broker.me ? html`<a class="ui-btn quiet sm" href="${lead(it.ref)}#assign">${en ? "Reassign" : "حوّله"}</a><form method="post" action="${lead(it.ref)}/claim">${hidden}<button class="ui-btn quiet sm" type="submit">${en ? "Take it" : "خده انت"}</button></form>` : ""}`}
+        <form method="post" action="${lead(it.ref)}/contacted">${hid(it)}<button class="ui-btn sm" type="submit">${en ? "I reached them" : "كلمته"}</button></form>
+        <form method="post" action="${lead(it.ref)}/contacted">${hid(it)}<input type="hidden" name="outcome" value="no_answer"><button class="ui-btn quiet sm" type="submit">${en ? "No answer" : "مردش"}</button></form>
+        ${it.broker && !it.broker.me ? html`<a class="ui-btn quiet sm" href="${lead(it.ref)}#assign">${en ? "Reassign" : "حوّله"}</a><form method="post" action="${lead(it.ref)}/claim">${hid(it)}<button class="ui-btn quiet sm" type="submit">${en ? "Take it" : "خده انت"}</button></form>` : ""}`}
     </div>
   </li>`;
   const title = live.kind === "assign" ? (en ? "Leads waiting for a broker" : "ليدز مستنية بروكر") : (en ? "New leads to contact" : "ليدز جديدة تكلمها");

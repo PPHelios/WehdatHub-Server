@@ -31,6 +31,17 @@ test("push payload: exactly title, body and an /app/ URL; phone numbers scrubbed
   expect(JSON.parse(WebPush.payloadOf({ title: "x", url: "//evil.example/app/" })).url).toBe("/app/notifications");
 });
 
+test("app push: a lead alert for its holder is data only, with the lead ref and the button words, nothing personal", () => {
+  const AppPush = require("../../lib/channels/apppush");
+  const p = AppPush.payloadOf({ title: "New lead for you: Sara 01012345678", url: "/app/leads/L-0001", push: { title: "🔔 New lead", body: "", buttons: { kind: "lead", ref: "L-0001", call: "Call", reached: "I reached them" } } });
+  expect(p.dataOnly).toBe(true);
+  expect(p.data).toEqual({ url: "/app/leads/L-0001", kind: "lead_alert", ref: "L-0001", title: "🔔 New lead", body: "", call: "Call", reached: "I reached them" });
+  expect(JSON.stringify(p)).not.toMatch(/Sara|01012345678/);
+  // Without buttons, or with a ref that is not a ref, it stays a plain alert.
+  expect(AppPush.payloadOf({ title: "x", push: { title: "y", buttons: { kind: "lead", ref: "../x y" } } }).dataOnly).toBeUndefined();
+  expect(AppPush.payloadOf({ title: "x", url: "/app/leads" }).data).toEqual({ url: "/app/leads" });
+});
+
 test("Text of a notification: title, body, the website link", () => {
   expect(Text.textOf({ title: "🔔 T", body: "B", url: "/app/notifications" })).toBe("🔔 T\nB\n🌐 http://localhost:3000/app/notifications");
   expect(Text.textOf({ title: "only" })).toBe("only");

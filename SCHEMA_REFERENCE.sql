@@ -315,6 +315,7 @@ BEGIN
   IF NEW.response_due_at IS DISTINCT FROM OLD.response_due_at
      OR NEW.assigned_broker_id IS DISTINCT FROM OLD.assigned_broker_id THEN
     NEW.sla_warning_sent_at := NULL;
+    NEW.sla_last_warning_sent_at := NULL;
   END IF;
   RETURN NEW;
 END;
@@ -955,6 +956,7 @@ CREATE TABLE IF NOT EXISTS public.leads (
   flagged_by uuid,
   follow_up_reminded_steps integer[] DEFAULT '{}'::integer[] NOT NULL,
   sla_warning_sent_at timestamp with time zone,
+  sla_last_warning_sent_at timestamp with time zone,
   post_viewing_nudged_at timestamp with time zone,
   link_silence_nudged_at timestamp with time zone,
   last_call_outcome text,

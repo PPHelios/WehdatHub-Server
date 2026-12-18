@@ -135,6 +135,7 @@ async function sendCard(pool, actor, lead, assigneeId, now) {
     body: Card.card(lead, { lang: en(b) ? "en" : "ar" }),
     url: leadUrl(lead),
     leadId: lead.id,
+    push: { buttons: Notifications.leadButtons(b, lead) },
     now
   });
   return [{ broker_id: b.id, kind: "assignment" }];
@@ -614,6 +615,12 @@ async function assignLead(pool, actor, key, toBrokerId, { version = null, now = 
 async function claimLead(pool, actor, key, { version = null, now = new Date() } = {}) {
   const workspace = await require("../lib/workspace").stateOf(pool, actor.agency_id, { role: actor.role });
   const broker = { ...actor, workspace };
+  // "Take it" for managers and team leads: the lead is assigned to themselves (the same rules as Assign), so it works in any
+  // office setup and on a team member's lead, not only on an open-pool lead.
+  if (Authz.isManager(actor) || Authz.isTeamLead(actor)) {
+    const found = await loadLead(pool, actor.agency_id, key);
+    if (found && !Authz.canClaimLead(broker, found)) return assignLead(pool, actor, key, actor.id, { version, now, notify: false });
+  }
   return withTransaction(pool, async (client) => {
     const lead = await loadLead(client, broker.agency_id, key, { forUpdate: true });
     if (!lead) return { error: "not_found" };

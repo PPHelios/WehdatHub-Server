@@ -21,7 +21,7 @@ async function pick(pool, viewer, filter, now, lang) {
   const { ids } = await Leads.listLeads(pool, viewer, { ...filter, idsOnly: true }, { now });
   if (!ids.length) return { total: 0, rows: [] };
   const { rows } = await pool.query(
-    `SELECT l.ref, l.name, l.phone_e164, l.source, l.assigned_broker_id, l.response_due_at, b.name AS broker_name,
+    `SELECT l.ref, l.version, l.name, l.phone_e164, l.source, l.assigned_broker_id, l.response_due_at, b.name AS broker_name,
             coalesce(l.assigned_at, l.created_at) AS since,
             (SELECT s.filters FROM saved_searches s WHERE s.lead_id = l.id AND s.agency_id = l.agency_id ORDER BY s.created_at DESC LIMIT 1) AS request,
             count(*) OVER ()::int AS total
@@ -38,6 +38,8 @@ function item(viewer, r, rules, now, lang) {
   const inHours = Rules.inWorkHours(rules, now);
   return {
     ref: Card.refLabel(r.ref),
+    // Sent back with Take it / I reached them, so a change made meanwhile is a conflict, not silently overwritten.
+    version: r.version,
     name: Card.displayName(r, lang),
     phone: r.phone_e164 || null,
     source: r.source ? Stages.sourceLabel(r.source, lang) : null,

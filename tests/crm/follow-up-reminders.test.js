@@ -210,6 +210,14 @@ test("Phase 4 scheduler replaces overlapping nudges, skips updated leads, and st
   await h.query("UPDATE leads SET assigned_at = $2, response_due_at = $3, created_at = $2, last_activity_at = $2 WHERE id = $1", [slaLead.id, start.toISOString(), due.toISOString()]);
   expect(await LeadRules.warnMidwaySla(h.pool, { now: new Date() })).toEqual({ warned: 1 });
   expect(await LeadRules.warnMidwaySla(h.pool, { now: new Date() })).toEqual({ warned: 0 });
+  // The last warning: nothing while more than 5 minutes are left, then once, a few minutes before the move.
+  expect(await LeadRules.warnLastSla(h.pool, { now: new Date() })).toEqual({ warned: 0 });
+  const nearEnd = new Date(due.getTime() - 3 * 60000);
+  expect(await LeadRules.warnLastSla(h.pool, { now: nearEnd })).toEqual({ warned: 1 });
+  expect(await LeadRules.warnLastSla(h.pool, { now: nearEnd })).toEqual({ warned: 0 });
+  const { rows: [last] } = await h.query("SELECT title, urgent FROM notifications WHERE dedupe_key LIKE 'sla_last:%' AND lead_id = $1", [slaLead.id]);
+  expect(last).toMatchObject({ urgent: true });
+  expect(last.title).toMatch(/Last warning|آخر تنبيه/);
   // Even after 25h untouched, nudgeUntouched must not double-notify when SLA rules are active.
   await h.query("UPDATE leads SET created_at = $2 WHERE id = $1", [slaLead.id, new Date(Date.now() - 25 * 3600 * 1000).toISOString()]);
   expect(await Reminders.nudgeUntouched(h.pool, { now: new Date() })).toEqual({ nudged: 0, brokers: 0 });

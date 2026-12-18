@@ -30,6 +30,18 @@ test("signed-in /app/ renders the home page (200)", async () => {
   expect(r.text).not.toContain("home-summary");
 });
 
+test("the owner on the agency view sees the team's numbers first and no agenda; on Me the agenda comes back", async () => {
+  await h.seedBroker("owner");
+  const { agent } = await signIn(h, "owner");
+  const agency = await agent.get("/app/?scope=agency").expect(200);
+  const at = (marker) => agency.text.indexOf(marker);
+  expect(at('id="my-tasks"')).toBe(-1);
+  expect(at("data-home-performance")).toBeGreaterThan(at("data-home-scope"));
+  const me = await agent.get("/app/?scope=me").expect(200);
+  expect(me.text.indexOf('id="my-tasks"')).toBeGreaterThan(-1);
+  expect(me.text.indexOf('id="my-tasks"')).toBeLessThan(me.text.indexOf("data-home-performance"));
+});
+
 test("signed-out /app/ does not crash (login page or redirect, never 500)", async () => {
   const r = await request(h.app.app).get("/app/");
   expect(r.status).toBeLessThan(500);

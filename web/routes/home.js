@@ -167,6 +167,10 @@ function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, a
   const filters = [["all", en ? "All" : "الكل"], ["calls", en ? "Calls" : "مكالمات"], ["viewings", en ? "Viewings" : "معاينات"]];
   const taskIcons = { viewing: "calendar", call: "phone", late: "bell", hot: "star", matches: "units" };
   const greet = en ? `Hello ${broker.name}` : `أهلاً ${broker.name}`;
+  // The owner looking at the whole agency has no agenda of their own here: the team's numbers come first, then what needs
+  // attention. A solo owner, or an owner on "Me", keeps the agenda like everyone else (the same rule as the app's home).
+  const ownerView = require("../../lib/authz").isAgencyOwner(broker) && scope === "agency";
+  const performanceSection = html`<section class="stack" data-home-performance>${TodayCards.performance({ broker, scope, window, agenda, figures, en })}</section>`;
   return html`<section class="today-head home-header">
   <div class="row between"><div class="grow"><h1>${greet}</h1>
   <span class="today-meta">${fmtDay(now, en)} · ${agency.name}</span>
@@ -176,8 +180,9 @@ function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, a
 ${TodayCards.liveLeadsCard(liveLeads, en, csrf)}
 ${TodayCards.performance({ broker, scope, window, agenda, figures, en, part: "scope" })}
 ${welcome && !shown.length ? welcomeCard(welcome, en, canAdd) : ""}
+${ownerView ? performanceSection : ""}
 <div class="today-workspace">
-<section class="stack" id="my-tasks" data-today>
+${ownerView ? "" : html`<section class="stack" id="my-tasks" data-today>
   <div class="row between"><h2>${en ? "My agenda today" : "مواعيدي النهارده"}</h2>
     <nav class="ui-seg agenda-tabs" aria-label="${en ? "Filter agenda" : "فلتر المواعيد"}">${filters.map(([key,label]) => html`<a href="${taskLink(0,key)}"${agenda === key ? raw(' aria-current="page"') : ""}>${label}</a>`)}</nav>
   </div>
@@ -206,7 +211,7 @@ ${welcome && !shown.length ? welcomeCard(welcome, en, canAdd) : ""}
     ${d.moreTasks ? html`<a href="${taskLink(taskPage + 1)}">${en ? `Next · ${d.moreTasks} remaining` : `التالي · فاضل ${d.moreTasks}`}</a>` : ""}
   </nav>` : ""}
   <div class="row between agenda-links"><a class="section-link" href="/app/leads?tab=overdue_calls&mine=1">${en ? "Overdue calls" : "المكالمات المتأخرة"}</a><a class="section-link" href="/app/calendar">${en ? "Open calendar" : "افتح المواعيد"}</a></div>
-</section>
+</section>`}
 ${actions}
 <div class="today-overview">
 ${TodayCards.render(d.cards || {}, en)}
@@ -225,7 +230,7 @@ ${(d.leases || []).length
   : ""}
 </div>
 </div>
-<section class="stack" data-home-performance>${TodayCards.performance({ broker, scope, window, agenda, figures, en })}</section>
+${ownerView ? "" : performanceSection}
 ${welcome && shown.length ? welcomeCard(welcome, en, canAdd) : ""}
 ${Dash.isManager(broker)
   ? html`<div class="row shortcuts"><a class="btn secondary" href="/app/dashboard">${icon("chart", 20)} ${en ? "Agency dashboard" : "لوحة الشركة"}</a>${Dash.isOwner(broker) ? html`<a class="btn secondary" href="/app/owner">${icon("tools", 20)} ${en ? "App tracking" : "متابعة التطبيق"}</a>` : ""}</div>`
