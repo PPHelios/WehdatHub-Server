@@ -631,9 +631,11 @@ test("catalogue media and facts adapt to the viewport and keep project tools rea
     expect(await pg.locator('select[name="mode"]').inputValue()).toBe("primary");
     await pg.goBack();
     await pg.locator("[data-present-link]").click();
+    await pg.waitForURL(/\/present(\?|$)/); // the click navigates; isVisible() does not wait for the new page
     expect(await pg.locator("[data-presentation]").isVisible()).toBe(true);
     await pg.goBack();
     await pg.locator("[data-calc-link]").click();
+    await pg.waitForURL(/\/calculator(\?|$)/);
     expect(new URL(pg.url()).pathname).toBe("/app/catalogue/projects/" + project.id + "/calculator");
   } finally {
     await ctx.close();
