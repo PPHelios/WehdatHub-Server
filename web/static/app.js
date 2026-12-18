@@ -1050,8 +1050,8 @@
       }).catch(function () { /* cancelled */ });
     });
   })();
-  // The notifications page with nothing unread: close the phone's tray notifications and clear the icon counter.
-  if (document.getElementById("inbox-panel") && !document.querySelector("#inbox-bell [data-unread]")) {
+  // Nothing unread (read here or in the app): close this device's shown notifications and clear the icon counter, on any page.
+  if (document.getElementById("inbox-bell") && !document.querySelector("#inbox-bell [data-unread]")) {
     if (navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {});
     if ("serviceWorker" in navigator) navigator.serviceWorker.ready.then(function (reg) { return reg.getNotifications(); }).then(function (list) { list.forEach(function (n) { n.close(); }); }).catch(function () {});
   }

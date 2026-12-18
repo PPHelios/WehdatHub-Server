@@ -1370,6 +1370,7 @@
       "quietEnd": ["prefs", "now"],
       "messageFor": ["rows", "lang"],
       "deliverRows": ["pool", "broker", "rows", "params"],
+      "syncRead": ["pool", "broker"],
       "notifyBroker": ["pool", "broker", "opts"],
       "withOutbox": ["pool", "now", "work"],
       "isolated": ["client", "work"],
