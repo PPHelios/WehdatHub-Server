@@ -753,8 +753,6 @@ main .home-summary .ui-kpi-val { justify-content:space-between; width:100%; }
 @media(prefers-reduced-motion:no-preference){
   .home-actions a,.ops-grid a,.home-summary a { transition:transform .2s,box-shadow .2s; }
   :is(.home-actions,.ops-grid,.home-summary) a:hover { transform:translateY(-3px); box-shadow:0 8px 16px color-mix(in srgb, var(--c-shade-green) 14%, transparent); }
-  .trend-chart .line { animation:trend-in .65s ease-out; }
-  @keyframes trend-in { from {stroke-dasharray:900;stroke-dashoffset:900} to {stroke-dasharray:900;stroke-dashoffset:0} }
 }
 main:has(.home-header) .home-header ~ .welcome { margin-block-start:16px; }
 @media(max-width:919px){ main .today-workspace .today-overview { margin-block-start:16px; } }
@@ -1950,8 +1948,9 @@ main .today-info a.listrow { margin: 0; padding: 8px; background: transparent; }
   main #my-tasks .task { padding-inline: 4px; }
 }
 @media(prefers-reduced-motion:no-preference) {
-  .has-tabbar .metric-spark polyline { stroke-dasharray: 300; animation: mint-draw .7s var(--ui-ease); }
-  @keyframes mint-draw { from { stroke-dashoffset: 300; } }
+  /* Sparklines draw from start to end when scrolled into view (web/static/charts.js adds .chart-armed / .chart-in). */
+  .metric-spark.chart-armed polyline { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .metric-spark.chart-armed.chart-in polyline { stroke-dashoffset: 0; transition: stroke-dashoffset var(--ui-d-chart) var(--ui-ease-out); }
 }
 
 /* ---------- Small shared helpers that replaced inline styles in pages (guide, cold calls, flyer) ---------- */

@@ -135,6 +135,7 @@ async function sendCard(pool, actor, lead, assigneeId, now) {
     body: Card.card(lead, { lang: en(b) ? "en" : "ar" }),
     url: leadUrl(lead),
     leadId: lead.id,
+    push: { buttons: Notifications.leadButtons(b, lead) },
     now
   });
   return [{ broker_id: b.id, kind: "assignment" }];
@@ -614,6 +615,12 @@ async function assignLead(pool, actor, key, toBrokerId, { version = null, now = 
 async function claimLead(pool, actor, key, { version = null, now = new Date() } = {}) {
   const workspace = await require("../lib/workspace").stateOf(pool, actor.agency_id, { role: actor.role });
   const broker = { ...actor, workspace };
+  // "Take it" for managers and team leads: the lead is assigned to themselves (the same rules as Assign), so it works in any
+  // office setup and on a team member's lead, not only on an open-pool lead.
+  if (Authz.isManager(actor) || Authz.isTeamLead(actor)) {
+    const found = await loadLead(pool, actor.agency_id, key);
+    if (found && !Authz.canClaimLead(broker, found)) return assignLead(pool, actor, key, actor.id, { version, now, notify: false });
+  }
   return withTransaction(pool, async (client) => {
     const lead = await loadLead(client, broker.agency_id, key, { forUpdate: true });
     if (!lead) return { error: "not_found" };
@@ -963,7 +970,10 @@ function scopeWhere(actor, seeAll, f) {
 
 const HOME_CALL_TABS = {
   calls_today: { upcoming: true, dueToday: true, callsOnly: true },
-  overdue_calls: { overdue: true, callsOnly: true },
+  // A late call after a showing is counted once, under "After showing" (after_viewing), not here too.
+  overdue_calls: { overdue: true, callsOnly: true, notAfterViewing: true },
+  // Clients who opened the links sent to them 3+ times in 48 hours (lib/shareLinks.js) and were not contacted since.
+  hot: { hot: true },
   viewings_today: { viewingTab: "today" },
   overdue_viewings: { viewingTab: "overdue" },
   calls_made_today: { callsMadeToday: true },
@@ -1032,6 +1042,8 @@ function tabWhere(f, now, where, add) {
   if (f.stage && Stages.STAGES.includes(f.stage)) add("l.stage = ?", f.stage, where);
   if (f.noNextStep) where.push(`l.follow_up_status IS DISTINCT FROM 'open' AND l.stage NOT IN ${Stages.CLOSED_SQL}`);
   if (f.rotation) where.push("l.response_due_at IS NOT NULL AND l.last_contact_at IS NULL AND l.stage = 'new'");
+  if (f.notAfterViewing) where.push("l.stage <> 'viewing'");
+  if (f.hot) add(`l.hot_at >= ? AND l.stage NOT IN ${Stages.CLOSED_SQL} AND (l.last_contact_at IS NULL OR l.last_contact_at < l.hot_at)`, new Date(now.getTime() - 48 * 3600 * 1000).toISOString(), where);
   if (f.afterViewing) add("l.stage = 'viewing' AND l.follow_up_status = 'open' AND l.next_follow_up_at IS NOT NULL AND l.next_follow_up_at < ?", now.toISOString(), where);
   if (f.noAnswer) where.push(`l.last_call_outcome = 'no_answer' AND l.stage NOT IN ${Stages.CLOSED_SQL}`);
   // windowFrom (a home window) moves the lower bound of the follow-up tabs: due from that day on.

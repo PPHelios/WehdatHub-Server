@@ -306,6 +306,15 @@ describe("changes, versions and undo", () => {
     expect((await Leads.undo(h.pool, B.colleague, r.eventId)).error).toBe("forbidden");
     expect((await Leads.undo(h.pool, B.admin, r.eventId)).lead.assigned_broker_id).toBe(B.broker.id);
   });
+
+  test("Take it: a manager takes a broker's lead to themselves in any office setup; a stale version is a conflict", async () => {
+    const { lead } = await capture("broker", { phones: "01012345678", name: "Sara" });
+    expect((await Leads.claimLead(h.pool, B.admin, lead.id, { version: lead.version + 5 })).conflict).toBe(true);
+    const r = await Leads.claimLead(h.pool, B.admin, lead.id, { version: lead.version });
+    expect(r.ok).toBe(true);
+    expect(r.lead.assigned_broker_id).toBe(B.admin.id);
+    expect((await Leads.claimLead(h.pool, B.colleague, lead.id, {})).error).toBe("forbidden");
+  });
 });
 
 describe("P6: a broker leaves", () => {

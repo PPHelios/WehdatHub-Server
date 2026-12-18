@@ -260,7 +260,8 @@ async function tellMove(pool, tell, { lead, from, to, rules }) {
     title: L(to, `🧑‍💼 ليد جديد ليك: ${Card.displayName(lead, "ar")} · ${ref}`, `🧑‍💼 New lead for you: ${Card.displayName(lead, "en")} · ${ref}`),
     body: [Card.card(lead, { lang: en(to) ? "en" : "ar" }), L(to, `⏱️ كلّمه في خلال ${mins} دقيقة شغل، وإلا هيتحول لزميل.`, `⏱️ Contact them within ${mins} working minutes, or they move to a colleague.`)].join("\n"),
     url: leadUrl(lead),
-    leadId: lead.id
+    leadId: lead.id,
+    push: { buttons: Notifications.leadButtons(to, lead) }
   });
   if (old) {
     await tell(old, {
@@ -369,7 +370,68 @@ async function warnMidwaySla(pool, { now = new Date(), limit = BATCH } = {}) {
         body: L(holder, "لسه متسجّلش تواصل أو تحديث. اتصرف دلوقتي قبل التحويل:", "No call or update logged yet. Act now before auto-reassignment:"),
         url: leadUrl(lead),
         leadId: lead.id,
+        push: { buttons: Notifications.leadButtons(holder, lead) },
         urgent: false
+      });
+      warned++;
+    }
+    return { warned };
+  });
+}
+
+// The last warning comes this many working minutes before the move (or at once, when less is left by the time it runs).
+const LAST_WARNING_MINUTES = 5;
+
+/**
+ * Last warning: a few working minutes before an uncontacted new lead moves to a colleague, its holder is told once more,
+ * so the lead is never lost without a final heads-up. Same skips as the midway warning, plus away or switched-off holders.
+ */
+async function warnLastSla(pool, { now = new Date(), limit = BATCH } = {}) {
+  return Notifications.withOutbox(pool, now, async (client, tell) => {
+    const { rows } = await client.query(
+      `SELECT l.*, a.lead_rules AS _lead_rules FROM leads l
+         JOIN agencies a ON a.id = l.agency_id
+        WHERE ${Vis.leads("l")}
+          AND l.stage = 'new'
+          AND l.last_contact_at IS NULL
+          AND l.assigned_broker_id IS NOT NULL
+          AND l.response_due_at IS NOT NULL
+          AND l.response_due_at > $1
+          AND l.sla_last_warning_sent_at IS NULL
+          AND l.follow_up_status IS DISTINCT FROM 'open'
+          AND coalesce(a.lead_rules->>'enabled', 'false') = 'true'
+        ORDER BY l.response_due_at, l.id LIMIT $2 FOR UPDATE OF l SKIP LOCKED`,
+      [now.toISOString(), limit]
+    );
+    const due = [];
+    for (const lead of rows) {
+      const rules = Rules.rulesOf(lead._lead_rules);
+      if (!Rules.inWorkHours(rules, now)) continue;
+      const startAt = lead.assigned_at || lead.created_at;
+      if (lead.last_activity_at && new Date(lead.last_activity_at).getTime() > new Date(startAt).getTime()) continue;
+      const workLeft = Rules.workMinutesBetween(rules, now, lead.response_due_at);
+      if (workLeft > LAST_WARNING_MINUTES) continue;
+      lead._workLeft = workLeft;
+      due.push(lead);
+    }
+    if (!due.length) return { warned: 0 };
+    // Stamped with the midway warning too: a short window never sends both one minute apart.
+    await client.query("UPDATE leads SET sla_last_warning_sent_at = $2, sla_warning_sent_at = coalesce(sla_warning_sent_at, $2) WHERE id = ANY($1::uuid[])", [due.map((r) => r.id), now.toISOString()]);
+    let warned = 0;
+    for (const lead of due) {
+      const holder = await brokerOf(client, lead.agency_id, lead.assigned_broker_id);
+      if (!holder || !holder.is_active || Rules.awayNow(holder, now)) continue;
+      const ref = Card.refLabel(lead.ref);
+      const minsLeft = Math.max(1, lead._workLeft);
+      await tell(holder, {
+        kind: "assignment",
+        dedupeKey: `sla_last:${lead.id}:${lead.version}`,
+        title: L(holder, `⏰ آخر تنبيه: ${Card.displayName(lead, "ar")} (${ref}) هيروح لزميل بعد ${minsLeft} د`, `⏰ Last warning: ${Card.displayName(lead, "en")} (${ref}) moves to a colleague in ${minsLeft} min`),
+        body: L(holder, "اتصل دلوقتي أو سجّل إنك كلّمته عشان يفضل معاك.", "Call now, or mark that you reached them, to keep this lead."),
+        url: leadUrl(lead),
+        leadId: lead.id,
+        push: { buttons: Notifications.leadButtons(holder, lead) },
+        urgent: true
       });
       warned++;
     }
@@ -383,9 +445,10 @@ const responseJob = () => ({
   everyMs: 60 * 1000,
   run: async ({ pool, now }) => {
     const d = new Date(now);
+    const last = await warnLastSla(pool, { now: d });
     const w = await warnMidwaySla(pool, { now: d });
     const m = await moveOverdue(pool, { now: d });
-    return { counts: { ...m, warned: w.warned } };
+    return { counts: { ...m, warned: w.warned, lastWarned: last.warned } };
   }
 });
 
@@ -460,7 +523,7 @@ async function speedToLead(pool, agencyId, { days = 30, since: sinceOpt = null, 
   return out;
 }
 
-module.exports = { SWITCHABLE, getRules, saveRules, deadlineFor, setAway, setSwitches, nextBroker, nextStep, advanceRotation,
+module.exports = { warnLastSla, SWITCHABLE, getRules, saveRules, deadlineFor, setAway, setSwitches, nextBroker, nextStep, advanceRotation,
   routingOf,
   saveRouting,
   routingList, warnMidwaySla, moveOverdue, responseJob, unassignedDigest, unassignedJob, speedToLead, cairoMidnight };

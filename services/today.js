@@ -158,9 +158,12 @@ const scopeName = (scope, en) => scope === "agency" ? (en ? "Agency" : "الشر
  */
 const ATTENTION = [
   { key: "overdue_calls", en: "Overdue calls", ar: "مكالمات متأخرة", list: { tab: "overdue_calls" }, icon: "phone" },
+  { key: "hot", en: "Hot clients", ar: "عملاء مهتمين جداً", list: { tab: "hot" }, icon: "star" },
   { key: "overdue_viewings", en: "Overdue showings", ar: "معاينات متأخرة", calendar: "overdue", icon: "calendar" },
+  { key: "after_viewing", en: "Follow up after a showing", ar: "متابعة بعد المعاينة", list: { tab: "after_viewing" }, icon: "calendar" },
   { key: "waiting", en: "Waiting over an hour for first contact", ar: "ليدز مستنية رد أكتر من ساعة", list: { queue: "waiting-over-1h" }, icon: "leads" },
   { key: "unassigned", en: "Assign new leads", ar: "وزّع الليدز من غير بروكر", list: { queue: "unassigned" }, icon: "team", agencyOnly: true },
+  { key: "quiet_brokers", en: "Brokers with no updates in 48 hours", ar: "بروكرز من غير تحديث من 48 ساعة", team: true, icon: "team", teamOnly: true },
   { key: "calls_today", en: "Calls left today", ar: "مكالمات باقي اليوم", list: { tab: "calls_today" }, icon: "phone" },
   { key: "viewings_today", en: "Showings left today", ar: "معاينات باقي اليوم", calendar: "today", icon: "calendar" },
   { key: "uncontacted", en: "Awaiting first contact", ar: "في انتظار أول تواصل", list: { queue: "uncontacted" }, icon: "leads" },
@@ -168,8 +171,8 @@ const ATTENTION = [
 ];
 
 function attentionItems(counts, scope, en) {
-  return ATTENTION.filter((a) => !a.agencyOnly || scope === "agency").map((a) =>
-    ({ key: a.key, label: en ? a.en : a.ar, count: counts?.[a.key] ?? 0, ...(a.list ? { list: a.list } : { calendar: a.calendar }), icon: a.icon }));
+  return ATTENTION.filter((a) => (!a.agencyOnly || scope === "agency") && (!a.teamOnly || scope !== "me")).map((a) =>
+    ({ key: a.key, label: en ? a.en : a.ar, count: counts?.[a.key] ?? 0, ...(a.list ? { list: a.list } : a.team ? { team: true } : { calendar: a.calendar }), icon: a.icon }));
 }
 
 function attentionOf(viewer, counts, scope, en) {
@@ -194,9 +197,9 @@ function homeShowings(pool, viewer, asked, viewingTab, now, brokerId = null) {
  * The "what needs attention" counts for a scope: one definition for the app's home (homeKpis) and the website's Today
  * list (web/todayCards.js), so both always show the same numbers.
  */
-function attentionCounts(pool, viewer, now, scope) {
+async function attentionCounts(pool, viewer, now, scope) {
   const Leads = require("./leads");
-  return Leads.countTabs(pool, viewer, homeLeadScope(viewer, scope), {
+  const [tabs, quiet] = await Promise.all([Leads.countTabs(pool, viewer, homeLeadScope(viewer, scope), {
     calls_today: Leads.HOME_CALL_TABS.calls_today,
     overdue_calls: Leads.HOME_CALL_TABS.overdue_calls,
     unassigned: { queue: "unassigned" },
@@ -204,8 +207,32 @@ function attentionCounts(pool, viewer, now, scope) {
     viewings_today: Leads.HOME_CALL_TABS.viewings_today,
     overdue_viewings: Leads.HOME_CALL_TABS.overdue_viewings,
     uncontacted: { queue: "uncontacted" },
-    no_next_step: { noNextStep: true }
-  }, { now });
+    no_next_step: { noNextStep: true },
+    hot: Leads.HOME_CALL_TABS.hot,
+    after_viewing: { afterViewing: true }
+  }, { now }), quietBrokers(pool, viewer, now, scope)]);
+  return { ...tabs, quiet_brokers: quiet };
+}
+
+/**
+ * Brokers in the viewer's scope (the agency for managers, a team lead's members) who logged no lead update in 48 hours.
+ * Only for those who look after others, on the agency or team view; 0 otherwise. Same update kinds as the dashboard.
+ */
+async function quietBrokers(pool, viewer, now, scope) {
+  if (scope === "me") return 0;
+  const manager = Authz.isManager(viewer);
+  if (!manager && !Authz.isTeamLead(viewer)) return 0;
+  const Discipline = require("../domain/discipline");
+  const team = manager ? "" : "AND b.team_lead_id = $4";
+  const args = [viewer.agency_id, new Date(now.getTime() - 48 * 3600 * 1000).toISOString(), Discipline.UPDATE_EVENT_KINDS, ...(manager ? [] : [viewer.id])];
+  const { rows } = await pool.query(
+    `SELECT count(*)::int AS n FROM brokers b
+      WHERE b.agency_id = $1 AND b.is_active AND b.role = 'broker' ${team}
+        AND NOT EXISTS (SELECT 1 FROM lead_events e WHERE e.agency_id = $1 AND e.broker_id = b.id AND e.undone_at IS NULL
+                         AND e.created_at >= $2 AND e.kind = ANY($3::text[]))`,
+    args
+  );
+  return rows[0].n;
 }
 
 async function homeKpis(pool, viewer, now, window, scope) {

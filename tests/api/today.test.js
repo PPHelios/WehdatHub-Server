@@ -484,13 +484,24 @@ test("home sends one ordered What needs attention list, the same one the website
   await h.query("UPDATE leads SET follow_up_status = 'open', next_follow_up_at = $1, follow_up_kind = 'call' WHERE name = 'Sara Late'", [new Date(Date.now() - 3 * 86400000).toISOString()]);
   const { attention } = (await home("broker")).body;
   expect(attention.scope).toBe("me");
-  expect(attention.items.map((a) => a.key)).toEqual(["overdue_calls", "overdue_viewings", "waiting", "calls_today", "viewings_today", "uncontacted", "no_next_step"]);
+  expect(attention.items.map((a) => a.key)).toEqual(["overdue_calls", "hot", "overdue_viewings", "after_viewing", "waiting", "calls_today", "viewings_today", "uncontacted", "no_next_step"]);
   expect(attention.items[0]).toMatchObject({ count: 1, list: { tab: "overdue_calls" } });
   const Today = require("../../services/today");
   const counts = await Today.attentionCounts(h.pool, await row("broker"), new Date(), "me");
   expect(Object.fromEntries(attention.items.map((a) => [a.key, a.count]))).toEqual(Object.fromEntries(attention.items.map((a) => [a.key, counts[a.key]])));
   const manager = (await home("admin")).body.attention;
   expect(manager.items.some((a) => a.key === "unassigned")).toBe(true);
+  expect(manager.items.find((a) => a.key === "quiet_brokers")).toMatchObject({ team: true });
+  expect(counts.quiet_brokers).toBe(0); // a broker's own view never counts colleagues
+
+  // A late call after a showing counts once, under After showing; a client who keeps opening links is hot until contacted.
+  await h.query("UPDATE leads SET stage = 'viewing' WHERE name = 'Sara Late'");
+  await Leads.captureLead(h.pool, await row("broker"), { phones: "01112345678", name: "Hot Client" });
+  await h.query("UPDATE leads SET hot_at = now() - interval '1 hour' WHERE name = 'Hot Client'");
+  const after = await Today.attentionCounts(h.pool, await row("broker"), new Date(), "me");
+  expect(after).toMatchObject({ overdue_calls: 0, after_viewing: 1, hot: 1 });
+  await h.query("UPDATE leads SET last_contact_at = now() WHERE name = 'Hot Client'");
+  expect((await Today.attentionCounts(h.pool, await row("broker"), new Date(), "me")).hot).toBe(0);
 });
 
 test("home's live lead card: a new lead waiting for the broker shows with the seconds left, the manager sees unassigned leads with a suggested broker", async () => {

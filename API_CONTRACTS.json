@@ -1339,6 +1339,7 @@
       "getConfig": []
     },
     "lib/notifications.js": {
+      "leadButtons": ["broker", "lead"],
       "aiCreditWarning": ["pool", "agencyId", "params"],
       "refusal": ["policy", "broker", "kind", "field", "value"],
       "saveChoices": ["pool", "broker", "input"],
@@ -2422,6 +2423,7 @@
       "LIVE_HOURS": "Number"
     },
     "services/leadRules.js": {
+      "warnLastSla": ["pool", "params"],
       "SWITCHABLE": "Array",
       "getRules": ["db", "agencyId"],
       "saveRules": ["pool", "manager", "input"],
