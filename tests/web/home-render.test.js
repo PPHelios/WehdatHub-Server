@@ -22,6 +22,12 @@ test("signed-in /app/ renders the home page (200)", async () => {
   const r = await agent.get("/app/");
   expect(r.status).toBe(200);
   expect(r.text).toContain("data-today");
+  // Fixed order: scope switch, then the agenda, then performance last; the old "My work" tiles are part of What needs attention now.
+  const at = (marker) => r.text.indexOf(marker);
+  expect(at("data-home-scope")).toBeGreaterThan(-1);
+  expect(at("data-home-scope")).toBeLessThan(at('id="my-tasks"'));
+  expect(at('id="my-tasks"')).toBeLessThan(at("data-home-performance"));
+  expect(r.text).not.toContain("home-summary");
 });
 
 test("signed-out /app/ does not crash (login page or redirect, never 500)", async () => {

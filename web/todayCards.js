@@ -117,14 +117,16 @@ function render(cards, en) {
   return infoCards(cards, en);
 }
 
-function performance({ broker, scope, window, agenda, figures, en }) {
+function performance({ broker, scope, window, agenda, figures, en, part }) {
   const link = (s, w) => `/app/?scope=${s}&window=${w}&agenda=${agenda}`;
   const primary = Today.homeScope(broker);
   const labels = en ? { agency: "Agency", team: "Team", me: "Me" } : { agency: "الشركة", team: "الفريق", me: "أنا" };
   const switcher = primary !== Today.homeScope(broker, "me")
     ? seg(en ? "Scope" : "نطاق العرض", [primary, "me"].map(s => [link(s, window), labels[s]]), link(scope, window))
     : html`<b>${labels[scope]}</b>`;
-  const controls = html`<div class="row between home-controls">${switcher}${monthPeriods(en, window, w => link(scope, w))}</div>`;
+  // The scope switch sits at the top of Today (it sets every card's scope); the period switch stays with the figures at the bottom.
+  if (part === "scope") return html`<div class="row between home-controls" data-home-scope>${switcher}</div>`;
+  const controls = html`<div class="row between home-controls"><h2>${en ? "Performance" : "الأداء"}</h2>${monthPeriods(en, window, w => link(scope, w))}</div>`;
   if (!figures) return html`${controls}<p role="alert">${en ? "Could not load performance." : "معرفناش نحمّل الأرقام."} <button class="ui-btn quiet" data-retry>${en ? "Retry" : "جرّب تاني"}</button></p>`;
   const { from, to } = figures.leads;
   const range = new URLSearchParams({ from, to });

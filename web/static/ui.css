@@ -605,10 +605,6 @@ main .today-head.home-header {
 main .today-head.home-header .today-meta { color: var(--muted); font-size: var(--t-sm); }
 main .today-head.home-header h1 { margin: 0; color: var(--ink); font-size: var(--t-fluid-title); overflow-wrap: anywhere; }
 .home-header .searchbox { min-inline-size: 0; width: 100%; box-sizing: border-box; }
-.home-summary { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
-.home-summary:not(:has(a)) { display: none; }
-.home-summary .ui-kpi { min-inline-size: 0; overflow-wrap: anywhere; }
-.home-summary .ui-kpi-val { white-space: normal; flex-wrap: wrap; }
 #my-tasks { scroll-margin-block-start: 90px; }
 #my-tasks .task .grow { min-inline-size: 0; overflow-wrap: anywhere; }
 @media (min-width: 920px) {

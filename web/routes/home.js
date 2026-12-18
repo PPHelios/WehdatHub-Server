@@ -1,7 +1,7 @@
 // web/routes/home.js — /app/ home of a signed-in broker
 "use strict";
 
-const { html, raw, navFor, isBlankFigure } = require("../html");
+const { html, raw, navFor } = require("../html");
 const Swallow = require("../../lib/swallow");
 const { icon } = require("../icons");
 const { searchBar } = require("../views/searchBar");
@@ -167,7 +167,6 @@ function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, a
   const filters = [["all", en ? "All" : "الكل"], ["calls", en ? "Calls" : "مكالمات"], ["viewings", en ? "Viewings" : "معاينات"]];
   const taskIcons = { viewing: "calendar", call: "phone", late: "bell", hot: "star", matches: "units" };
   const greet = en ? `Hello ${broker.name}` : `أهلاً ${broker.name}`;
-  const count = (n, label, href, ic, cls = "") => isBlankFigure(n) ? "" : html`<a class="ui-kpi count ${cls}" href="${href}"><span class="ui-kpi-val"><strong data-count-to="${Number(n)}" data-count-key="home-${ic}">${n}</strong><span class="count-ico" aria-hidden="true">${icon(ic, 18)}</span></span><span class="ui-kpi-label">${label}</span></a>`;
   return html`<section class="today-head home-header">
   <div class="row between"><div class="grow"><h1>${greet}</h1>
   <span class="today-meta">${fmtDay(now, en)} · ${agency.name}</span>
@@ -175,12 +174,7 @@ function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, a
   ${searchBar({ lang: en ? "en" : "ar", label: en ? "Search" : "بحث", placeholder: en ? "Search: 3-bed flat in New Cairo under 5M" : "دوّر: شقة 3 غرف في التجمع تحت 5 مليون" })}
 </section>
 ${TodayCards.liveLeadsCard(liveLeads, en, csrf)}
-${TodayCards.performance({ broker, scope, window, agenda, figures, en })}
-<div class="ui-kpis ui-home-kpis home-summary" aria-label="${en ? "My work" : "شغلي"}">
-  ${count(d.counts.followUpsToday, en ? "My follow-ups today" : "متابعاتي النهارده", "/app/leads?tab=due_today&mine=1&anyKind=1", "calendar")}
-  ${count(d.counts.viewings, en ? "My showings today" : "معايناتي النهارده", "/app/leads?tab=due_today&mine=1&fu=viewing", "pin")}
-  ${count(d.counts.newLeads, en ? "My uncontacted leads" : "ليدز لسه مكلمتهاش", "/app/leads?queue=uncontacted&mine=1", "leads", d.counts.newLeads ? "hot" : "")}
-</div>
+${TodayCards.performance({ broker, scope, window, agenda, figures, en, part: "scope" })}
 ${welcome && !shown.length ? welcomeCard(welcome, en, canAdd) : ""}
 <div class="today-workspace">
 <section class="stack" id="my-tasks" data-today>
@@ -231,6 +225,7 @@ ${(d.leases || []).length
   : ""}
 </div>
 </div>
+<section class="stack" data-home-performance>${TodayCards.performance({ broker, scope, window, agenda, figures, en })}</section>
 ${welcome && shown.length ? welcomeCard(welcome, en, canAdd) : ""}
 ${Dash.isManager(broker)
   ? html`<div class="row shortcuts"><a class="btn secondary" href="/app/dashboard">${icon("chart", 20)} ${en ? "Agency dashboard" : "لوحة الشركة"}</a>${Dash.isOwner(broker) ? html`<a class="btn secondary" href="/app/owner">${icon("tools", 20)} ${en ? "App tracking" : "متابعة التطبيق"}</a>` : ""}</div>`
