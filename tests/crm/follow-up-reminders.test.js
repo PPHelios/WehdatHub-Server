@@ -131,8 +131,15 @@ test("Done and Postpone on the website notification", async () => {
   expect(res.status).toBe(303);
   const fresh = await Leads.getLead(h.pool, await row("broker"), l.id);
   expect(new Date(fresh.next_follow_up_at).getTime()).toBe(due.getTime() + 24 * 3600 * 1000);
+  // The app's inbox gets the same lead, so it can show the same two buttons.
+  const request = require("supertest");
+  const code = await require("../../lib/webAuth").issueLoginCode(h.pool, { id: h.BROKERS.broker.id, agency_id: h.BROKERS.broker.agency_id });
+  const token = (await request(h.app.app).post("/api/v1/auth/code/verify").send({ phone: h.BROKERS.broker.phone, code })).body.token;
+  const appInbox = async () => (await request(h.app.app).get("/api/v1/notifications").set("Authorization", `Bearer ${token}`)).body.items;
+  expect((await appInbox()).map((i) => i.followUpRef)).toContain("L-0001");
   await b.agent.post("/app/leads/L-0001/follow-up/done").type("form").send({ _csrf: b.csrf });
   expect((await b.agent.get("/app/notifications")).text).not.toContain("follow-up/postpone");
+  expect((await appInbox()).every((i) => i.followUpRef === null)).toBe(true);
 });
 
 test("a reassigned lead reminds its new broker, also after the old one was reminded", async () => {
