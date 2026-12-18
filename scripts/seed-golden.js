@@ -388,7 +388,12 @@ async function seedGolden(pool, { now = new Date() } = {}) {
       shares,
       markSold: false,
       notes: `qa:${idKey}`,
-    }, { idemKey: `golden-${idKey}` });
+    }, {
+      idemKey: `golden-${idKey}`,
+      // A deal saved as paid records its collection when it is saved (money history can't be edited later), so save it on its closing day:
+      // the seed then never depends on the real date.
+      ...(closedAt && status === "paid" && balAgreed == null ? { now: closedAt } : {})
+    });
     if (!r.deal) throw new Error(`Deal ${idKey} failed: ${JSON.stringify(r)}`);
     const d = r.deal;
     if (balAgreed != null) {
@@ -397,8 +402,6 @@ async function seedGolden(pool, { now = new Date() } = {}) {
     }
     if (closedAt) {
       await pool.query("UPDATE deals SET closed_at = $2, created_at = $2, signed_at = CASE WHEN signed_at IS NOT NULL THEN $2::timestamptz END, collected_at = CASE WHEN collected_at IS NOT NULL THEN $2::timestamptz END WHERE id = $1", [d.id, closedAt.toISOString()]);
-      // A deal saved as paid records its collection on the real date; move it to the closing day so the seed never depends on the clock.
-      await pool.query("UPDATE deal_money_entries e SET on_date = $3::date, confirmed_at = $2::timestamptz FROM deal_money_balances b WHERE b.id = e.balance_id AND b.deal_id = $1 AND e.idem_key LIKE 'collection:%'", [d.id, closedAt.toISOString(), cairoDayYmd(closedAt)]);
     }
     if (balAgreed != null) {
       const { rows: [bal] } = await pool.query(
