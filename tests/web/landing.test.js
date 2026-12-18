@@ -56,9 +56,18 @@ test("GET / serves the static landing: #wh-data JSON with the live plans, no inl
   }
   expect(dataOf(ar.text).lang).toBeNull();
   // CSP: no inline <script> code, every script/stylesheet/font is a same-origin file that is served.
-  expect([...res.text.matchAll(/<script([^>]*)>/g)].filter((m) => !/\bsrc=|type="application\/json"/.test(m[1]))).toEqual([]);
+  // JSON data blocks (page data, schema.org for search engines) never run, so CSP allows them.
+  expect([...res.text.matchAll(/<script([^>]*)>/g)].filter((m) => !/\bsrc=|type="application\/(ld\+)?json"/.test(m[1]))).toEqual([]);
+  // Search engines: canonical address, both languages, and the plans as schema.org offers.
+  expect(res.text).toContain('<link rel="canonical" href="https://wehdathub.com/">');
+  expect(res.text).toContain('hreflang="en" href="https://wehdathub.com/?lang=en"');
+  const ld = JSON.parse(res.text.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  expect(ld["@type"]).toBe("SoftwareApplication");
+  expect(ld.offers.map((o) => o.name)).toEqual(["Solo", "Team", "Office", "Agency"]);
+  expect(res.text).not.toMatch(/__[A-Z]+__/);
   expect(res.text).not.toMatch(/<style\b/);
-  expect(res.text).not.toMatch(/(?:src|href)="https?:\/\//);
+  // Only the canonical and language links point at the public address; nothing loads from another site.
+  expect(res.text.replace(/<link rel="(?:canonical|alternate)"[^>]*>/g, "")).not.toMatch(/(?:src|href)="https?:\/\//);
   expect(res.headers["content-security-policy"]).toContain("script-src 'self'");
   const assets = [...res.text.matchAll(/(?:src|href)="(\/app\/static\/[^"]+)"/g)].map((m) => m[1]);
   expect(assets.length).toBeGreaterThanOrEqual(4);

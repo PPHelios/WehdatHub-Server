@@ -228,7 +228,10 @@ test("owner Q&A answers windowed broker/team/agency activity, today viewings, fa
 
 test("brief for last week counts viewings booked then, even after they were done; a replaced booking is not counted", async () => {
   const brokerRow = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]))[0];
-  const lastWeek = new Date(Date.now() - 7 * 24 * 3600 * 1000); // same weekday last week: always inside "last week"
+  // Tuesday 10:00 Cairo of last week (weeks start Saturday): the booking and its "done" an hour later both
+  // fall inside last week whatever time the test runs. "Now minus 7 days" broke in the hour before Saturday.
+  const Stages = require("../../domain/leadStages");
+  const lastWeek = Stages.cairoDayAt(new Date(), -(Stages.cairoWeekBackDays() + 4), 10);
   const doneAt = new Date(lastWeek.getTime() + 3600 * 1000).toISOString();
   const mk = async (phone, name) => (await Leads.captureLead(h.pool, brokerRow, { phones: phone, name })).lead;
   const booking = async (lead, status, token) => h.query(
