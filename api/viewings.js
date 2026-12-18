@@ -59,7 +59,9 @@ function register(api, { pool }) {
     const tomorrow = req.query.tomorrow === "1";
     const now = new Date();
     if (req.query.homeQueue === "today" || req.query.homeQueue === "overdue") {
-      const { rows } = await require("../services/today").homeShowings(pool, broker, req.query.scope, req.query.homeQueue, now);
+      // One broker's bar in an answer narrows the list; the lead list keeps it to what the viewer may see.
+      const one = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(String(req.query.broker || "")) ? String(req.query.broker) : null;
+      const { rows } = await require("../services/today").homeShowings(pool, broker, req.query.scope, req.query.homeQueue, now, one);
       return res.json({ items: rows.map((r) => ({
         id: Card.refLabel(r.ref), startsAt: iso(r.at), leadRef: Card.refLabel(r.ref), leadName: r.name,
         brokerName: r.broker_name, status: "", place: null, unitCode: null, proposedAt: null, clientNote: null

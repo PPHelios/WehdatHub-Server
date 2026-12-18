@@ -89,6 +89,18 @@ test("nudge one late client and all at once: managers only, with the 2-hour limi
   expect((await b.get("/app/leads?tab=overdue")).text).not.toContain("nudge-overdue");
 });
 
+test("late leads that are all yours offer no nudge, on the web list or the app home", async () => {
+  await lateLead("01012345681", "Mine", h.BROKERS.admin.id);
+  await lateLead("01012345682", "Mine too", h.BROKERS.admin.id);
+  const { agent } = await signIn(h, "admin");
+  const list = (await agent.get("/app/leads?tab=overdue")).text;
+  expect(list).not.toContain("nudge-overdue");
+  expect(list).not.toContain("/nudge\"");
+  const home = await require("../../services/today").home(h.pool, await row("admin"));
+  const late = home.priorities.find((p) => p.id === "overdue");
+  expect(late).toMatchObject({ canNudge: false, lead: { assigneeId: null } });
+});
+
 test("distribute unassigned leads evenly, with the batch size in the confirmation", async () => {
   const admin = await row("admin");
   for (const p of ["01012345671", "01012345672", "01012345673"]) await Leads.captureLead(h.pool, admin, { phones: p, name: "X" });

@@ -24,7 +24,7 @@ ${GROUPS.map((group) => html`<section class="card" id="q-${group.id}">
   <table class="qhelp">
     <thead><tr><th scope="col">${T(lang, ["اكتب", "Type"])}</th><th scope="col">${T(lang, ["هيطلع لك", "What you get"])}</th><th scope="col">${T(lang, ["مين يقدر", "Who"])}</th></tr></thead>
     <tbody>${group.items.map((item) => html`<tr>
-      <td><strong>${say(item.ar, item.en)}</strong>${(item.also || []).map(([ar, en]) => html`<br><span class="muted">${say(ar, en)}</span>`)}</td>
+      <td><strong>${say(item.ar, item.en)}</strong>${(item.also || []).filter(([ar, en]) => (lang === "en" ? en : ar)).map(([ar, en]) => html`<br><span class="muted">${say(ar, en)}</span>`)}</td>
       <td>${T(lang, item.get)}</td>
       <td class="muted">${who(lang, item.who)}</td>
     </tr>`)}</tbody>

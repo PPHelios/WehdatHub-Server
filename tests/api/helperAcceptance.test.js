@@ -85,7 +85,9 @@ function filterFor(params = {}) {
   };
 }
 
-async function refsFor(who, params) {
+async function refsFor(who, link) {
+  // Overdue showings open the calendar; its rows are the overdue-showings tab's.
+  const params = link.homeQueue === "overdue" ? { tab: "overdue_viewings", ...(link.broker ? { broker: link.broker } : {}) } : link;
   const { rows } = await Leads.listLeads(h.pool, await actorOf(who), filterFor(params), { now: CLOCK });
   return rows.map((r) => `L-${String(r.ref).padStart(4, "0")}`).sort(); // leads.ref is an integer; the fixture labels it L-NNNN
 }
@@ -107,7 +109,7 @@ async function expectRows(who, answer, expected) {
   const actual = {};
   for (const row of rows) actual[row.key] = { count: row.count, refs: await refsFor(who, row.link.params) };
   const want = Object.fromEntries(Object.entries(expected).map(([k, refs]) => [k, { count: refs.length, refs: sorted(refs) }]));
-  expect({ cards: answer.cards?.length ?? 0, rows: actual }).toEqual({ cards: 1, rows: want });
+  expect({ cards: answer.cards?.filter((c) => c.kind !== "stuck_leads" && c.title !== "جايين منين").length ?? 0, rows: actual }).toEqual({ cards: 1, rows: want });
 }
 
 const OPEN_FUNNEL = {
@@ -245,9 +247,10 @@ describe("Mona: her day and follow-ups", () => {
     await expectRows("mona", a, {
       calls_today: ["L-0109"],
       overdue_calls: ["L-0101", "L-0102"],
-      due_today: ["L-0101", "L-0109"],
       viewings_today: ["L-0103"]
     });
+    // The app draws Home's day list in place of the counts.
+    expect(a.widget).toBe("agenda");
   });
 
   test("مكالمات متأخرة (Mona) → L-0101, L-0102", async () => {
@@ -311,13 +314,66 @@ describe("Mona: her day and follow-ups", () => {
     }
   });
 
-  test("Clients called today (owner): 2 distinct leads, drill-down ids match", async () => {
+  test("'I called' is the asker's own, not the company's", async () => {
     const a = await ask("owner", "كلمت كام عميل النهارده؟");
+    expect(a.links[0].params.performer).toBeTruthy();
+  });
+
+  test("Calls answer lists each client called, and suggests call questions only", async () => {
+    const a = await ask("owner", "how many clients did we call today");
+    const list = a.cards.find((c) => c.kind === "stuck_leads");
+    expect(list.items.map((i) => i.ref).sort()).toEqual(["L-0101", "L-0105"]);
+    expect(list.items.every((i) => /\d:\d\d/.test(i.when) && i.note && i.assignee)).toBe(true);
+    const [calls, clients] = a.cards.find((c) => c.kind === "metric_row").items;
+    expect(clients.value).toBe(2);
+    expect(calls.value).toBeGreaterThanOrEqual(2);
+    expect(a.suggestions.map((s) => s.q)).toEqual(["عملت كام مكالمة النهارده", "مكالمات متأخرة", "مكالمات النهارده"]);
+  });
+
+  test("Clients called today (owner): 2 distinct leads, drill-down ids match", async () => {
+    const a = await ask("owner", "how many clients did we call today");
     expect(a.headline).toMatch(/· 2 عميل/);
     const [link] = a.links;
     expect(link.label).toMatch(/· 2$/);
     expect(await listedRefs("owner", link.params)).toEqual(["L-0101", "L-0105"]);
   });
+});
+
+test("A broker's bar on overdue showings opens only theirs, for a team lead too", async () => {
+  const open = async (broker) => (await request(h.app.app).get("/api/v1/viewings").query({ homeQueue: "overdue", scope: "team", broker }).set({ Authorization: `Bearer ${await tokenFor("dina")}` })).body.items.map((i) => i.leadRef);
+  expect(await open(IDS.ACTORS.sara)).toEqual(["L-0106"]);
+  expect(await open(IDS.ACTORS.mona)).toEqual([]);
+});
+
+test("A stage answer names its leads, and a queue says how long each has waited", async () => {
+  const stage = await ask("owner", "ليدز في التفاوض");
+  const list = stage.cards.find((c) => c.kind === "stuck_leads");
+  expect(list.items.map((i) => i.ref)).toContain("L-0103");
+  expect(list.items[0].note).toMatch(/آخر تواصل|لسه محدش كلمه/);
+  const waiting = await ask("owner", "ليدز مستنيين أكتر من ساعة");
+  for (const i of waiting.cards.find((c) => c.kind === "stuck_leads").items) expect(i.attentionSince).toBeTruthy();
+});
+
+test("New leads show where they came from, and Egyptian wordings reach the right answer", async () => {
+  const week = await ask("owner", "ليدز جديدة الأسبوع ده");
+  const source = week.cards.find((c) => c.title === "جايين منين");
+  expect(source.rows.reduce((n, r) => n + r.count, 0)).toBe(Number(week.headline.split(": ").pop()));
+  for (const [q, intent] of [["العملاء واقفين فين", "crm_leads"], ["مين قرب يتأخر", "crm_approaching_sla"], ["مين طالب شقة في التجمع", "crm_client_matches"],
+    ["مين ينفع له الوحدة A-100", "crm_client_matches"], ["L-0103", "lead_lookup"], ["العميل Sameer Ali", "lead_lookup"], ["فين Sameer Ali", "lead_lookup"]]) {
+    expect([q, (await ask("owner", q)).intent]).toEqual([q, intent]);
+  }
+});
+
+test("No answer offers an update request on the asker's own lead", async () => {
+  const me = (await actorOf("owner")).id;
+  const list = async () => (await ask("owner", "متابعات متأخرة")).cards.find((c) => c.kind === "stuck_leads");
+  const [first] = (await list()).items;
+  const [{ assigned_broker_id: holder }] = await h.query("SELECT assigned_broker_id FROM leads WHERE ref = $1", [Number(first.ref.slice(2))]);
+  await h.query("UPDATE leads SET assigned_broker_id = $1 WHERE ref = $2", [me, Number(first.ref.slice(2))]);
+  const mine = (await list()).items.find((i) => i.ref === first.ref);
+  await h.query("UPDATE leads SET assigned_broker_id = $1 WHERE ref = $2", [holder, Number(first.ref.slice(2))]);
+  expect(mine.assigneeId).toBeNull();
+  expect(mine.assignee).toBeTruthy();
 });
 
 describe("Viewings", () => {
@@ -329,6 +385,30 @@ describe("Viewings", () => {
 
   test("Dina overdue viewings: L-0106", async () => {
     await expectHead("dina", await ask("dina", "معاينات متأخرة"), ["L-0106"]);
+  });
+
+  test("Overdue showings answer lists each one with its own time", async () => {
+    const a = await ask("dina", "معاينات متأخرة");
+    const list = a.cards.find((c) => c.kind === "stuck_leads");
+    expect(list.items.map((i) => i.ref)).toEqual(["L-0106"]);
+    expect(list.items[0].when && list.items[0].note).toBeTruthy();
+    const link = a.links[0];
+    expect(link).toMatchObject({ screen: "Calendar", params: { homeQueue: "overdue" } });
+    const res = await request(h.app.app).get("/api/v1/viewings").query(link.params).set({ Authorization: `Bearer ${await tokenFor("dina")}` });
+    expect(res.body.items.map((i) => i.leadRef)).toEqual(["L-0106"]);
+  });
+
+  test("Who has showings: people first, then each showing with time; showing suggestions only", async () => {
+    const a = await ask("owner", "مين عنده معاينات النهارده");
+    const bars = a.cards.find((c) => c.kind === "bar_breakdown");
+    const list = a.cards.find((c) => c.kind === "stuck_leads");
+    expect(bars.rows.reduce((sum, r) => sum + r.count, 0)).toBe(list.total);
+    expect(bars.rows.every((r) => r.link.screen === "Calendar" && r.link.params.broker === r.key)).toBe(true);
+    expect(list.items.every((i) => /\d:\d\d/.test(i.when) && i.note)).toBe(true);
+    expect(a.suggestions.every((s) => /معاين/.test(s.q))).toBe(true);
+    // The asker's own client carries no id, so no "ask for update" on it.
+    const me = (await actorOf("owner")).id;
+    expect(list.items.some((i) => i.assigneeId === me)).toBe(false);
   });
 });
 

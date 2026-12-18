@@ -1193,7 +1193,7 @@ async function listLeads(pool, actor, f = {}, { now = new Date() } = {}) {
     const size = Math.min(100, Math.max(1, Number.parseInt(f.limit, 10) || PAGE));
     const paging = f.limit ? ` LIMIT $${args.push(size + 1)} OFFSET $${args.push(Math.max(0, Number.parseInt(f.offset, 10) || 0))}` : "";
     const { rows } = await pool.query(
-      `SELECT l.ref, l.name, a.name AS broker_name, ${f.showingRows === "agenda" && f.brokerId === actor.id ? "l.phone_e164," : ""} ${HOME_SHOWING_AT} AS at
+      `SELECT l.ref, l.name, l.stage, l.version, l.assigned_broker_id, a.name AS broker_name, ${f.showingRows === "agenda" && f.brokerId === actor.id ? "l.phone_e164," : ""} ${HOME_SHOWING_AT} AS at
        ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")} ORDER BY at, l.ref${paging}`, args
     );
     if (f.limit) return { rows: rows.slice(0, size), more: rows.length > size };
@@ -1425,7 +1425,8 @@ async function nudgeLead(pool, actor, refOrId, { now = new Date(), requestId = n
   if (!Authz.isManager(actor) && lead.assigned_broker_id !== actor.id && lead.assignee_team_lead_id !== actor.id) {
     return { error: "not_found" };
   }
-  if (!lead.assigned_broker_id || Stages.CLOSED.includes(lead.stage)) return { error: "invalid_update" };
+  // Nobody to ask, a closed lead, or your own (it would notify yourself).
+  if (!lead.assigned_broker_id || lead.assigned_broker_id === actor.id || Stages.CLOSED.includes(lead.stage)) return { error: "invalid_update" };
   const { rows: holderRows } = await pool.query(
     `SELECT ${BROKER_COLS} FROM brokers WHERE id = $1 AND agency_id = $2 AND is_active`,
     [lead.assigned_broker_id, actor.agency_id]
@@ -1467,6 +1468,7 @@ async function nudgeBroker(pool, actor, brokerId, { now = new Date() } = {}) {
   const target = rows[0];
   // A team lead only reaches their own team; anything else looks like it doesn't exist.
   if (!target || (!Authz.isManager(actor) && target.team_lead_id !== actor.id)) return { error: "not_found" };
+  if (target.id === actor.id) return { error: "invalid_update" };
   const RateLimit = require("../lib/rateLimit");
   const gate = await RateLimit.hit(pool, `broker_nudge:${target.id}`, { limit: 1, windowSec: 7200 });
   if (!gate.allowed) return { error: "too_many", retryAfterSec: gate.retryAfterSec };
@@ -1542,7 +1544,7 @@ async function distributeUnassigned(pool, actor, { now = new Date() } = {}) {
 async function nudgeOverdueBrokers(pool, actor, { now = new Date() } = {}) {
   if (!Authz.isManager(actor) && !Authz.isTeamLead(actor)) return { error: "forbidden" };
   const { rows } = await listLeads(pool, actor, { queue: "overdue", limit: 100 }, { now });
-  const brokerIds = [...new Set(rows.map((r) => r.assigned_broker_id).filter(Boolean))];
+  const brokerIds = [...new Set(rows.map((r) => r.assigned_broker_id).filter((id) => id && id !== actor.id))];
   let nudged = 0;
   let skipped = 0;
   for (const brokerId of brokerIds) {
