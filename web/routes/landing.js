@@ -32,6 +32,7 @@ function mountLanding(app, { pool, assets }) {
       plans: Plans.PLANS.map((p) => ({ id: p.id, name: p.name, seats: p.seats, units: p.units >= Plans.UNLIMITED ? "unlimited" : p.units, credits: p.credits, prices: p.prices })),
       bundles: Plans.BUNDLES.map((b) => ({ credits: b.credits, price: b.priceEgp })),
       trial: { days: solo.days, units: solo.units, credits: solo.credits },
+      photos: Array.from({ length: 7 }, (_, i) => assets.url(`landing/unit-${i}.webp`)),
       signupOpen,
       // null when the visitor gave no ?lang: the page then keeps the language they chose last.
       lang: req.query.lang === "en" || req.query.lang === "ar" ? req.query.lang : null,
@@ -39,6 +40,10 @@ function mountLanding(app, { pool, assets }) {
       err: FIELDS.has(req.query.err) ? req.query.err : null
     };
     const page = TEMPLATE.replace("__THEME__", assets.url("landing/theme-init.js"))
+      .replace("__RESIDENCE__", assets.url("landing/residence.webp"))
+      .replace("__THUMB__", data.photos[0])
+      .replaceAll("__PROJECT__", data.photos[5])
+      .replaceAll("__INTERIOR__", assets.url("landing/interior.webp"))
       .replace("__FONT__", assets.url("fonts/readex-400.woff2"))
       .replace("__CSS__", assets.url("landing/site.css"))
       .replace("__APPCSS__", assets.url("app.css"))

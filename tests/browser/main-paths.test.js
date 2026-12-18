@@ -32,6 +32,38 @@ afterAll(async () => {
   await closeHarness();
 });
 
+test.each([["en", 1440, true], ["ar", 375, false]])("landing tour, audience and signup availability in %s", async (lang, width, open) => {
+  const Signup = require("../../services/signup");
+  const ctx = await browser.newContext({ viewport: { width, height: 860 }, reducedMotion: "reduce" });
+  try {
+    await Signup.setOpen(h.pool, open);
+    const pg = await ctx.newPage();
+    const errors = [];
+    pg.on("pageerror", (e) => errors.push(e.message));
+    await pg.goto(`${BASE}/?lang=${lang}`);
+    expect(await pg.locator(".nav-in").evaluate((nav) => nav.scrollWidth <= nav.clientWidth)).toBe(true);
+    expect(await pg.locator(".actions .btn:visible").getAttribute("href")).toBe(open ? "/app/signup?lang=en" : "#book");
+    await pg.goto(`${BASE}/#try`);
+    expect(await pg.locator("#bkForm").isVisible()).toBe(true);
+    expect(await pg.locator("#f-team").isDisabled()).toBe(true);
+    await pg.goto(`${BASE}/?lang=${lang}`);
+    await pg.click(".watch");
+    await pg.click('#tour a[href="#gp"]');
+    await pg.waitForSelector("#gp .dev-sc.on iframe");
+    expect(await pg.locator(".grp:visible").count()).toBe(1);
+    await pg.click('#viewSeg [data-view="agency"]');
+    expect(await pg.locator("#g3").isVisible()).toBe(true);
+    await pg.click("#lang");
+    await pg.click(".actions .btn:visible");
+    expect(await pg.locator("#bkForm").getAttribute("action")).toBe(open ? "/try?lang=ar" : "/try?lang=en");
+    expect(await pg.locator("#f-team").isEnabled()).toBe(true);
+    expect(errors).toEqual([]);
+  } finally {
+    await ctx.close();
+    await Signup.setOpen(h.pool, false);
+  }
+});
+
 test.each([["en", "ltr"], ["ar", "rtl"]])("sign-up page is the install page, no form, QR hidden on mobile in %s", async (lang, dir) => {
   const Signup = require("../../services/signup");
   await Signup.setOpen(h.pool, true);

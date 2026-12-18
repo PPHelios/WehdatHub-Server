@@ -26,26 +26,38 @@ function applyLang(){
  const h=document.documentElement;h.lang=lang;h.dir=lang==='ar'?'rtl':'ltr';
  $$('[data-en]').forEach(e=>{if(e.dataset.ar==null)e.dataset.ar=e.textContent;e.textContent=lang==='en'?e.dataset.en:e.dataset.ar});
  $$('[data-lhref]').forEach(a=>{a.href=a.dataset.lhref+'?lang='+lang});
- $('#lang').textContent=lang==='en'?'عربي':'EN';
+ const form=$('#bkForm');
+ if(form)form.action='/try?lang='+lang;
+ $('#tour').setAttribute('aria-label',L('جولة في التطبيق','Product tour'));
+ $('#lang span').textContent=lang==='en'?'عربي':'EN';
  document.title=L('وحدات هب | سيستم العقارات للبروكر والشركات في مصر','WehdatHub | Real estate CRM for brokers and agencies in Egypt');
+ $('.voice-query').setAttribute('aria-label',L('شوف مثال للبحث بالصوت','See voice search in action'));
  $('#menuB').setAttribute('aria-label',L('القائمة','Menu'));
- $('#mqP').setAttribute('aria-label',L('إيقاف الحركة','Pause motion'));
  $$('[data-n]').forEach(e=>e.textContent=N(+e.dataset.n));
- buildMarquee();buildTabs();orderGroups();$$('.fx-v').forEach(e=>{if(e.closest('.fx-t.in'))e.textContent=N(+e.dataset.cu)+(lang==='ar'?'٪':'%')});renderBill();renderPlans();applyTheme(document.documentElement.dataset.theme==='light'?'light':'dark');
+ buildTabs();renderPlans();applyTheme(document.documentElement.dataset.theme==='light'?'light':'dark');
 }
-function orderGroups(){
- const ag=document.documentElement.dataset.view==='agency',g1=$('#g1'),g2=$('#g2'),g3=$('#g3'),gp=$('#gp'),seq=ag?[g3,g1,gp,g2]:[g1,gp,g2,g3];
- let ref=$('.mqs');seq.forEach(x=>{if(ref.nextElementSibling!==x)ref.after(x);ref=x});
- seq.filter(x=>ag||x!==g3).forEach((x,i)=>{$('.gn',x).textContent=lang==='ar'?N(i+1):'0'+(i+1);x.classList.toggle('alt',i%2===1);x.classList.toggle('dots',i%2===1)});
+function showTour(id){
+ const selected=GRP.find(g=>g.id===id);
+ if(!selected)return;
+ if(id==='g3'&&document.documentElement.dataset.view!=='agency')return;
+ GRP.forEach(g=>{
+  g.el.hidden=g!==selected;
+  $('#tour a[href="#'+g.id+'"]').setAttribute('aria-current',String(g===selected));
+ });
 }
-function titleGhost(){if(RM||!document.documentElement.classList.contains('loaded'))return null;const o=$$('.hero h1').find(h=>h.offsetParent);if(!o)return null;const g=o.cloneNode(true);g.classList.add('ghost');g.removeAttribute('data-only');g.style.top=o.offsetTop+'px';o.parentNode.appendChild(g);return g}
 function syncForm(v){const a=v==='agency';['f-agency','f-team'].forEach(i=>{const e=$('#'+i);if(e){e.disabled=!a;e.classList.remove('bad')}});const t=$('#f-team1');if(t)t.disabled=a;$$('#bkForm .err').forEach(e=>e.textContent='')}
-function setView(v){const gh=titleGhost();document.documentElement.dataset.view=v;if(gh){requestAnimationFrame(()=>gh.classList.add('go'));setTimeout(()=>gh.remove(),650);const n=$$('.hero h1').find(h=>h.offsetParent);if(n){n.classList.add('swap');setTimeout(()=>n.classList.remove('swap'),1500)}}cmpSel=-1;ls.set('wh_view',v);syncForm(v);$$('#viewSeg button,#viewSeg2 button').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v));period=v==='agency'?12:1;orderGroups();renderPlans()}
+function setView(v){
+ document.documentElement.dataset.view=v;
+ cmpSel=-1;ls.set('wh_view',v);syncForm(v);
+ $$('#viewSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===v));
+ $$('#viewSeg2 button').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v));
+ period=v==='agency'?12:1;
+ showTour(v==='agency'?'g3':'g1');
+ renderPlans();
+}
 function applyTheme(t){const h=document.documentElement;h.dataset.theme=t;$$('.amock iframe').forEach(f=>f.contentDocument&&f.contentDocument.documentElement.setAttribute('data-theme',t));const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#EEF3F1':'#060908';const b=$('#thm');b.setAttribute('aria-pressed',t==='light');b.setAttribute('aria-label',t==='light'?L('الوضع الغامق','Dark mode'):L('الوضع الفاتح','Light mode'));b.innerHTML=t==='light'?'<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>':'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'}
 
 /* ---------- demo engine (one timeline helper) ---------- */
-const demos=[];
-const io=new IntersectionObserver(es=>es.forEach(en=>{const d=en.target._d;d.vis=en.isIntersecting;if(d.vis){if(!d.manual)d.play()}else d.tok++}),{threshold:.15});
 function demo(el,o){
  const d={el,tok:0,vis:false,manual:false,mode:o.mode};el._d=d;
  el.insertAdjacentHTML('beforeend',`<div class="stage"></div><button class="replay" type="button">${ic('replay')}</button>`);
@@ -61,13 +73,13 @@ function demo(el,o){
  };
  d.rp.addEventListener('click',()=>{d.manual=false;d.play()});
  if(o.init)o.init(d);
- d.build();demos.push(d);if(!el.hasAttribute('data-g'))io.observe(el);
 }
-const rebuildAll=()=>demos.forEach(d=>{d.manual=false;d.tok++;d.build();if(d.vis)d.play()});
+function refreshTour(){
+ for(const g of GRP)if(g.vis)gAct(g,g.i);
+}
 
 /* ---------- shared UI builders ---------- */
 const LM=`<span class="lm" aria-hidden="true"><svg class="lmk" viewBox="0 0 154 160"><polygon points="10,20 32,55 32,150 10,150"/><polygon points="38,95 60,70 60,150 38,150"/><polygon class="gd" points="66,62 88,35 88,150 66,150"/><polygon points="94,70 116,95 116,150 94,150"/><polygon points="122,55 144,20 144,150 122,150"/></svg></span>`;
-const phone=(head,body,extra='')=>`<div class="phone"><i class="notch"></i><div class="screen"><div class="sh">${head}<span class="sh-lg">${LM}</span></div><div class="sb">${body}</div>${extra}</div></div>`;
 const hd=(s,t)=>`${s?`<small>${s}</small>`:''}<b>${t}</b>`;
 const kpi=(tone,l,v,h,tag='div',attr='')=>`<${tag} ${tag==='button'?'type="button"':''} class="kpi ${tone}" ${attr}><span class="l">${l}</span><span class="v" data-cu="${v}">${N(0)}</span><span class="h">${h}</span></${tag}>`;
 const hrow=(r,cls='')=>`<div class="hr ${r[4]?'urg':''} ${cls}"><span class="ic">${ic(r[0])}</span><span><b>${r[1]}</b><small>${r[2]}</small></span><span class="vl">${r[3]}</span></div>`;
@@ -76,38 +88,27 @@ const web=body=>`<div class="webp">${body}</div>`;
 
 const DEFS={};
 
-/* ---------- 1 hero ---------- */
-const POOL=()=>[
- ['bolt',L('ليد جديد من فيسبوك','New lead from Facebook'),L('مدينتي · ٣ غرف','Madinaty · 3 rooms'),L('الآن','Now'),1],
- ['clock',L('متابعة متأخرة','Overdue follow-up'),L('عرض سعر · محمد','Offer sent · Mohamed'),L('٢ س','2h')],
- ['pin',L('معاينة النهارده','Showing today'),L('التجمع · ٤:٣٠ م','New Cairo · 4:30 pm'),L('النهارده','Today')],
- ['phone',L('استفسار من Bayut','Bayut enquiry'),L('شقة ٣ غرف · ضيف الرقم','3-room flat · add the number'),L('جديد','New'),1],
- ['user',L('ليد مستني رد','Lead waiting for a reply'),L('الشيخ زايد · فيلا','Sheikh Zayed · villa'),L('١ س','1h')],
- ['bolt',L('ليد جديد من دوبيزل','New lead from Dubizzle'),L('٦ أكتوبر · دوبلكس','6th October · duplex'),L('الآن','Now'),1]];
-DEFS.hero={
- build(d){
-  const P=POOL();d.i=4;
-  d.st.innerHTML=`<div class="hv">${phone(hd(L('صباح الخير','Good morning'),L('الأولويات','Priorities')),`<div class="kg">${kpi('warn',L('ليدز مستنية رد','Waiting for a reply'),3,L('انتظار أكتر من ساعة','Waiting > 1h'))}${kpi('ok',L('معاينات النهارده','Today\'s showings'),2,L('النهارده','Today'))}${kpi('crit',L('مكالمات متأخرة','Overdue calls'),1,L('اتصل دلوقتي','Call them'))}${kpi('',L('مفيش تواصل (٢٤ س)','Not contacted in 24h'),4,L('ابدأ بيهم','Start with them'))}</div><div class="t">${L('الأولويات','Priorities')}</div><div class="rows">${P.slice(0,3).map(r=>hrow(r)).join('')}</div>`)}</div>`;
-  d.st.firstElementChild.setAttribute('role','img');d.st.firstElementChild.setAttribute('aria-label',L('شاشة الرئيسية في التطبيق','The app Home screen'));
- },
- async run(d,c){
-  cuAll(d.st);if(RM)return;
-  const P=POOL();
-  while(true){await c.wait(4000);const list=$('.rows',d.st);list.insertAdjacentHTML('afterbegin',hrow(P[d.i++%P.length],'in'));const last=list.lastElementChild;last.classList.add('out');setTimeout(()=>last.remove(),450)}
- }};
-
 /* ---------- units: voice commands / whatsapp / excel ---------- */
+const photo=(i,cls)=>`<img class="${cls}" src="${DATA.photos[i%DATA.photos.length]}" alt="">`;
 const UL=()=>[
- {d:L('بيع','Sale'),t:L('شقة','Apartment'),p:L('٣٫٨ مليون ج.م','3.8M EGP'),c:'A1031',a:155,g:['#1e6b52','#4B83D4']},
- {d:L('بيع','Sale'),t:L('شقة','Apartment'),p:L('٤٫٤ مليون ج.م','4.4M EGP'),c:'A1044',a:170,g:['#7a5a1e','#D9AD4B']},
- {d:L('بيع','Sale'),t:L('شقة','Apartment'),p:L('٤٫٩ مليون ج.م','4.9M EGP'),c:'A1052',a:160,g:['#2f4a7a','#6b8fd0']}];
-const ucard=(u,i)=>`<div class="uc" style="--k:${i}"><i class="uc-p" style="background:linear-gradient(135deg,${u.g[0]},${u.g[1]})"><span class="pill ok">${u.d}</span><span class="pill">${u.t}</span></i><div class="uc-c"><div class="uc-t"><b class="uc-pr">${u.p}</b><span class="uc-tag">${u.c}</span></div><b class="uc-n">${L('شقة ٣ غرف للبيع','3-room flat for sale')}</b><small>${L('التجمع الخامس','5th Settlement')}</small><div class="uc-f"><span>${ic('bed')}${N(3)}</span><span>${ic('bath')}${N(2)}</span><span>${ic('area')}${N(u.a)} ${L('م²','m²')}</span></div></div></div>`;
+ {price:3800000,c:'A1031',a:155,place:L('اللوتس','El Lotus')},
+ {price:4400000,c:'A1044',a:170,place:L('النرجس','El Narges')},
+ {price:4900000,c:'A1052',a:160,place:L('بيت الوطن','Beit Al Watan')}];
+// Follow mobile UnitCard: leading photo, price and code, location, facts and price per m².
+const ucard=(u,i)=>`<div class="uc" style="--k:${i}">
+ <div class="uc-p">${photo(i,'unit-photo')}<span class="pill">${L('بيع','Sale')}</span><span class="pill">${L('شقة','Apartment')}</span></div>
+ <div class="uc-c">
+  <div class="uc-t"><b class="uc-pr">${N(u.price)} <small>${EGP()}</small></b><span class="uc-tag">${u.c}</span></div>
+  <b class="uc-n">${u.place}</b><small>${L('التجمع الخامس · القاهرة الجديدة','5th Settlement · New Cairo')}</small>
+  <div class="uc-f"><span>${ic('bed')}${N(3)}</span><span>${ic('bath')}${N(2)}</span><span>${ic('area')}${N(u.a)} ${L('م²','m²')}</span></div>
+  <small>${N(Math.round(u.price/u.a))} ${EGP()}/${L('م²','m²')}</small>
+ </div></div>`;
 function voiceB(d){
  const F=[[L('المنطقة','Area'),L('مدينتي','Madinaty')],[L('النوع','Type'),L('شقة','Apartment')],[L('الغرف','Rooms'),N(3)],[L('المساحة','Size'),`${N(140)} ${L('م²','m²')}`],[L('السعر','Price'),`${N(4200000)} ${EGP()}`]];
- d.F=F;const TH=[['#1e6b52','#4B83D4'],['#7a5a1e','#D9AD4B'],['#2f4a7a','#6b8fd0'],['#4a2f6b','#4B83D4']];
+ d.F=F;
  d.st.innerHTML=scr(hd('',L('أوامر صوتية','Voice commands')),`<div class="cmps" data-testid="search-composer"><span class="md" aria-hidden="true">✨</span><span class="ph-t">${L('ابحث أو اسأل','Search or ask')}</span><button class="mc2" type="button" aria-label="${L('قول طلبك','Speak your request')}">${ic('mic')}</button></div><div class="mlab">${L('قول طلبك','Speak your request')}</div><div class="wave" style="height:22px">${Array.from({length:26},(_,i)=>`<i style="--i:${i}"></i>`).join('')}</div>
  <div class="ph on" data-p="0"><div class="t rcnt"></div><div class="rows ures"></div></div>
- <div class="ph" data-p="1"><div class="fg">${F.map((f,i)=>`<div class="fld${i===4?' w2':''}" data-i="${i}"><small>${f[0]}</small><b></b></div>`).join('')}</div><div class="rd">${L('أربعة مليون ومتين ألف جنيه','Four million two hundred thousand pounds')}</div><div class="ufm"><div class="ph-s"><span class="bt ap">${L('ضيف صور','Add photos')}</span><span class="bt" style="color:var(--ink)">${L('صوّر','Take photo')}</span></div><div class="ph-s">${TH.map(t=>`<i class="th2" style="--c1:${t[0]};--c2:${t[1]}"></i>`).join('')}<span class="ph-n" style="flex:1"><span class="pn">${N(0)}</span> / ${N(15)}</span></div></div><button class="btn-m" type="button" style="margin-block-start:auto">${L('حفظ','Save')}</button></div>`,`<div class="toast">${L('اتحفظت الوحدة','Unit saved')}</div>`);
+ <div class="ph" data-p="1"><div class="fg">${F.map((f,i)=>`<div class="fld${i===4?' w2':''}" data-i="${i}"><small>${f[0]}</small><b></b></div>`).join('')}</div><div class="rd">${L('أربعة مليون ومتين ألف جنيه','Four million two hundred thousand pounds')}</div><div class="ufm"><div class="ph-s"><span class="bt ap">${L('ضيف صور','Add photos')}</span><span class="bt" style="color:var(--ink)">${L('صوّر','Take photo')}</span></div><div class="ph-s">${[3,4,6,2].map(i=>photo(i,'th2')).join('')}<span class="ph-n" style="flex:1"><span class="pn">${N(0)}</span> / ${N(15)}</span></div></div><button class="btn-m" type="button" style="margin-block-start:auto">${L('حفظ','Save')}</button></div>`,`<div class="toast">${L('اتحفظت الوحدة','Unit saved')}</div>`);
 }
 async function voiceR(d,c){
  const s=d.st,mic=$('.mc2',s),pt=$('.ph-t',s),wv=$('.wave',s),show=i=>$$('.ph',s).forEach(p=>p.classList.toggle('on',+p.dataset.p===i));
@@ -116,7 +117,8 @@ async function voiceR(d,c){
  await say(L('عايز شقة ٣ أوض في التجمع تحت ٥ مليون','I want a 3-room flat in New Cairo under 5 million'));
  await c.wait(500);
  $('.rcnt',s).textContent=L(`${N(3)} وحدات مطابقة`,`${N(3)} matching units`);$('.ures',s).innerHTML=UL().map(ucard).join('');
- await c.wait(3200);
+ if(RM)return;
+ await c.wait(5200);
  pt.classList.remove('has');pt.textContent=L('ابحث أو اسأل','Search or ask');await c.wait(600);
  await say(L('ضيف شقة ١٤٠ متر في مدينتي، ٣ أوض، ٤٫٢ مليون','Add a 140 m flat in Madinaty, 3 rooms, 4.2 million'));
  await c.wait(400);show(1);
@@ -133,9 +135,9 @@ DEFS.voice={
 function waB(d){
  const S=[L('افتح الجروب ← المزيد ← تصدير الشات','Open the group ← More ← Export chat'),L('اختار «إرفاق الوسائط»','Choose "Attach media"'),L('شارك الملف مع التطبيق','Share the file with the app')];
  const ST=[L('فتح الملف','Open file'),L('قراية الشات','Reading chat'),L('ترتيب الصور','Arranging photos'),L('ربط الصور بالإعلانات','Matching photos to posts'),L('مراجعة الأكواد','Checking codes')];
- const PS=[[L('شقة ٣ غرف · مدينتي','3-room flat · Madinaty'),1,'#1e6b52','#4B83D4'],[L('فيلا · الشيخ زايد','Villa · Sheikh Zayed'),1,'#7a5a1e','#D9AD4B'],[L('دوبلكس · التجمع','Duplex · New Cairo'),0,'#2f4a7a','#6b8fd0'],[L('استوديو · ٦ أكتوبر','Studio · 6th October'),1,'#4a2f6b','#4B83D4'],[L('شقة ٢ غرفة · الرحاب','2-room flat · Rehab'),0,'#1e6b52','#34D399']];
+ const PS=[[L('شقة ٣ غرف · مدينتي','3-room flat · Madinaty'),1],[L('فيلا · الشيخ زايد','Villa · Sheikh Zayed'),1],[L('دوبلكس · التجمع','Duplex · New Cairo'),0],[L('استوديو · ٦ أكتوبر','Studio · 6th October'),1],[L('شقة ٢ غرفة · الرحاب','2-room flat · Rehab'),0]];
  d.base=10;
- d.st.innerHTML=scr(hd('',L('استيراد من واتساب','Import from WhatsApp')),`<div class="ph on" data-p="0">${S.map((s,i)=>`<div class="wa-s"><b>${N(i+1)}</b><span>${s}</span></div>`).join('')}<div class="wmsg" style="margin-block-start:6px"><small>${L('واتساب','WhatsApp')}</small>${L('وحدات_الشيخ_زايد.zip','units_chat.zip')}</div></div><div class="ph" data-p="1">${ST.slice(0,4).map(s=>`<div class="stg"><i></i>${s}</div>`).join('')}</div><div class="ph" data-p="2"><div style="display:flex;justify-content:space-between;align-items:center"><span class="t">${L('وحدات جاهزة للحفظ','Found')}</span><b class="mt" id="wcnt">${N(12)}</b></div>${PS.slice(0,3).map((p,i)=>`<button type="button" class="post pop ${p[1]?'on':''}" style="--k:${i};--c1:${p[2]};--c2:${p[3]}"><i class="th"></i><span><b>${p[0]}</b></span><span class="pill ${p[1]?'ok':'blue'}">${p[1]?L('وحدة جديدة','New unit'):L('موجودة عندك','Already yours')}</span><i class="tk"></i></button>`).join('')}<button class="btn-m wsave" type="button" style="margin-block-start:auto"><span id="wbtn"></span></button></div>`,`<div class="toast">${L('اتحفظت الوحدات','Units saved')}</div>`);
+ d.st.innerHTML=scr(hd('',L('استيراد من واتساب','Import from WhatsApp')),`<div class="ph on" data-p="0">${S.map((s,i)=>`<div class="wa-s"><b>${N(i+1)}</b><span>${s}</span></div>`).join('')}<div class="wmsg" style="margin-block-start:6px"><small>${L('واتساب','WhatsApp')}</small>${L('وحدات_الشيخ_زايد.zip','units_chat.zip')}</div></div><div class="ph" data-p="1">${ST.slice(0,4).map(s=>`<div class="stg"><i></i>${s}</div>`).join('')}</div><div class="ph" data-p="2"><div style="display:flex;justify-content:space-between;align-items:center"><span class="t">${L('وحدات جاهزة للحفظ','Found')}</span><b class="mt" id="wcnt">${N(12)}</b></div>${PS.slice(0,3).map((p,i)=>`<button type="button" class="post pop ${p[1]?'on':''}" style="--k:${i}">${photo([3,5,4][i],'th')}<span><b>${p[0]}</b></span><span class="pill ${p[1]?'ok':'blue'}">${p[1]?L('وحدة جديدة','New unit'):L('موجودة عندك','Already yours')}</span><i class="tk"></i></button>`).join('')}<button class="btn-m wsave" type="button" style="margin-block-start:auto"><span id="wbtn"></span></button></div>`,`<div class="toast">${L('اتحفظت الوحدات','Units saved')}</div>`);
  waCount(d);
 }
 function waCount(d){const n=d.base+$$('.post.on',d.st).length;$('#wcnt',d.st).textContent=N(n);$('#wbtn',d.st).textContent=L(`احفظ ${N(n)} وحدة`,`Save ${n} units`)}
@@ -154,7 +156,7 @@ function xlB(d){
 function xlImp(d){
  const a=$('.act',d.st);if(!a)return;
  a.innerHTML=`<div class="prog"><i></i></div><div class="t" style="margin-block-start:8px">${L('بيستورد...','Importing...')}</div>`;
- setTimeout(()=>{$('.prog i',a).style.setProperty('--w','100%')},30);
+ if(!RM)setTimeout(()=>$('.prog i',a)?.style.setProperty('--w','100%'),30);
  setTimeout(()=>{if(!d.st.contains(a))return;a.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="pill ok">${L('تم استيراد ٤٢ وحدة','42 units imported')}</span><button class="btn-l xu" type="button" style="width:auto;padding-inline:16px">${ic('undo').replace('<svg','<svg style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;margin-inline-end:6px"')}${L('تراجع','Undo')}</button></div>`},RM?0:1500);
 }
 async function xlR(d,c){
@@ -350,7 +352,7 @@ const PLAT=()=>[[L('فيسبوك','Facebook'),L('شقة للبيع في مدين
  [L('إنستجرام','Instagram'),L('بيتك الجديد في مدينتي ✨ ٣ غرف · ١٥٠ م² · تشطيب كامل. ٢٫٤ مليون بس. ابعتلي رسالة وحدد معاينتك. #مدينتي #شقق_للبيع','Your new home in Madinaty ✨ 3 rooms · 150 m² · full finishing. Just 2.4M. Message me to book a viewing. #madinaty #flatsforsale'),'1080×1350',132],
  [L('واتساب','WhatsApp'),L('أهلاً! عندي شقة ٣ غرف في مدينتي، ١٥٠ متر، تشطيب كامل بـ ٢٫٤ مليون جنيه. تحب أبعتلك الصور والتفاصيل؟','Hi! I have a 3-room flat in Madinaty, 150 m², full finishing, for 2.4 million EGP. Want me to send the photos and details?'),'1080×1080',112],
  [L('دوبيزل','Dubizzle'),L('شقة للبيع – مدينتي | ٣ غرف نوم | ١٥٠ م² | تشطيب سوبر لوكس | ٢٬٤٠٠٬٠٠٠ ج.م | متاحة للمعاينة فورًا. اتصل بنا لحجز ميعاد.','Flat for sale – Madinaty | 3 bedrooms | 150 m² | super lux finishing | EGP 2,400,000 | Available to view now. Call to book a time.'),'1280×960',104]];
-const unitCard=()=>`<div class="unit"><i></i><span><b>${L('شقة ٣ غرف في مدينتي','3-room flat in Madinaty')}</b><small>A1024${L('، ','  ')}${L('١٥٠ م² · ٢٫٤ مليون','150 m² · 2.4M')}</small></span></div>`;
+const unitCard=()=>`<div class="unit">${photo(3,'unit-thumb')}<span><b>${L('شقة ٣ غرف في مدينتي','3-room flat in Madinaty')}</b><small>A1024${L('، ','  ')}${L('١٥٠ م² · ٢٫٤ مليون','150 m² · 2.4M')}</small></span></div>`;
 function selPlat(d,i,now){
  const P=PLAT();d.pi=i;$$('.pc',d.st).forEach((x,j)=>x.setAttribute('aria-pressed',j===i));
  const pv=$('.pv2',d.st);pv.style.height=P[i][3]+'px';$('.sz',pv).innerHTML=P[i][0]+' – <bdi dir="ltr">'+P[i][2]+'</bdi>';
@@ -361,7 +363,7 @@ function mkLink(d){const s=$('.lres',d.st);s.innerHTML=`<div class="lnk"><code>$
 DEFS.ads={
  build(d){
   const P=PLAT();d.pi=0;
-  d.st.innerHTML=scr(hd('',L('جهّز إعلان','Prepare ad')),`<div class="pv2"><i class="bld"></i><i class="bld"></i><span class="lg">${LM}${L('وحدات هب','WehdatHub')}</span><span class="sz"></span></div><div class="lgt"><span>${L('لوجو الشركة على الصور','Agency logo on photos')}</span><button class="tog on" type="button" role="switch" aria-checked="true" aria-label="${L('لوجو الشركة على الصور','Agency logo on photos')}"></button></div><div class="chips">${P.map((p,i)=>`<button type="button" class="chip pc" aria-pressed="${i===0}">${p[0]}</button>`).join('')}</div><div class="adb" style="min-height:96px;font-size:12px;line-height:1.6" aria-live="polite"></div><button class="btn-m cp" type="button">${ic('copy').replace('<svg','<svg style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2"')}<span>${L('انسخ النص','Copy text')}</span></button>`);
+  d.st.innerHTML=scr(hd('',L('جهّز إعلان','Prepare ad')),`<div class="pv2">${photo(3,'unit-photo')}<span class="lg">${LM}${L('وحدات هب','WehdatHub')}</span><span class="sz"></span></div><div class="lgt"><span>${L('لوجو الشركة على الصور','Agency logo on photos')}</span><button class="tog on" type="button" role="switch" aria-checked="true" aria-label="${L('لوجو الشركة على الصور','Agency logo on photos')}"></button></div><div class="chips">${P.map((p,i)=>`<button type="button" class="chip pc" aria-pressed="${i===0}">${p[0]}</button>`).join('')}</div><div class="adb" style="min-height:96px;font-size:12px;line-height:1.6" aria-live="polite"></div><button class="btn-m cp" type="button">${ic('copy').replace('<svg','<svg style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2"')}<span>${L('انسخ النص','Copy text')}</span></button>`);
   setLogo(d,true);selPlat(d,0,false);
  },
  init(d){
@@ -376,7 +378,7 @@ DEFS.ads={
 DEFS.link={
  build(d){
   d.st.innerHTML=scr(hd('',L('وحدة','Unit')),`${unitCard()}<div class="rows"><div class="hr"><span class="ic">${ic('share')}</span><span><b>${L('شارك الوحدة','Share the unit')}</b><small>${L('لينك للعميل','A link for the client')}</small></span><span></span></div></div>`,`<div class="scrim open"></div><div class="sheet open"><h4>${L('اللينك لمين؟','Who is the link for?')}</h4><div class="fld"><small>${L('كود الليد (L-0042) أو رقم موبايل','Lead code (L-0042) or mobile number')}</small><input class="inp li" style="border:0;padding:0;min-height:26px;background:none" aria-label="${L('كود الليد','Lead code')}"></div><button class="btn-m mk" type="button">${L('اعمل اللينك','Make the link')}</button><div class="lres"></div></div>
-  <div class="cl-ov"><div class="sh">${hd('',L('موبايل العميل','Client\'s phone'))}</div><div class="cb"><div class="cl-wa"><span>${L('شقة ٣ غرف في مدينتي','3-room flat in Madinaty')}</span><code>${location.host}/s/k7Q2</code></div></div><div class="cl-pg"><div class="pic"></div><div class="bd"><b>${L('شقة ٣ غرف في مدينتي','3-room flat in Madinaty')}</b><span class="pr2">${L('٢٫٤ مليون ج.م','2.4M EGP')}</span><small style="color:var(--muted)">${L('١٥٠ م² · تشطيب كامل','150 m² · full finishing')}</small><span class="btn-m" style="margin-block-start:6px">${L('اتصل بالبروكر','Call the broker')}</span></div></div></div>
+  <div class="cl-ov"><div class="sh">${hd('',L('موبايل العميل','Client\'s phone'))}</div><div class="cb"><div class="cl-wa"><span>${L('شقة ٣ غرف في مدينتي','3-room flat in Madinaty')}</span><code>${location.host}/s/k7Q2</code></div></div><div class="cl-pg">${photo(3,'pic')}<div class="bd"><b>${L('شقة ٣ غرف في مدينتي','3-room flat in Madinaty')}</b><span class="pr2">${L('٢٫٤ مليون ج.م','2.4M EGP')}</span><small style="color:var(--muted)">${L('١٥٠ م² · تشطيب كامل','150 m² · full finishing')}</small><span class="btn-m" style="margin-block-start:6px">${L('اتصل بالبروكر','Call the broker')}</span></div></div></div>
   <div class="ntf"><b>${L('👀 الليد فتح #A1024','👀 Client opened #A1024')}</b><small>${L('👀 الليد فتح رابط الوحدة #A1024. وقت مناسب تتابع معاه.','👀 Your client opened the link for #A1024. A good moment to follow up.')}</small></div>`);
  },
  init(d){d.on('.mk',()=>{d.stop();mkLink(d)})},
@@ -442,7 +444,6 @@ const MPC=()=>{const ap=[L('شقة','Apartment')],vi=L('فيلا','Villa'),di=L(
  {id:'e',n:L('لافيستا','La Vista'),x:40,y:74,u:[['a','s',3,140,2700000],['v','s',4,280,8100000],['a','r',3,150,27000],['a','s',2,100,2200000],['a','r',2,95,21000]]},
  {id:'f',n:L('الأندلس','Al Andalus'),x:77,y:80,u:[['a','s',3,130,2300000],['a','r',3,135,24000]]}
 ].map((c,k)=>{c.d=di;c.u=c.u.map((u,i)=>({ty:u[0]==='v'?vi:ap[0],v:u[0],deal:u[1],r:u[2],a:u[3],p:u[4],code:'A'+(1101+k*10+i),g:k+i}));return c})};
-const MPG=[['#1e6b52','#4B83D4'],['#7a5a1e','#D9AD4B'],['#2f4a7a','#6b8fd0'],['#4a2f6b','#4B83D4'],['#1e6b52','#34D399']];
 const mpPrice=u=>u.deal==='s'?(u.p/1e6).toLocaleString(lang==='ar'?'ar-EG':'en-US',{maximumFractionDigits:1})+L(' مليون ج.م','M EGP'):N(u.p/1000)+L(' ألف ج.م / شهر','K EGP / month');
 function mpSvg(){
  const cols=[0,44,96,150,206,262,320],rows=[0,50,96,158,212,262,316,366,420],pk=['3,4','1,6','5,3','2,1'];let r=11;const rnd=()=>(r=r*16807%2147483647)/2147483647;let b='';
@@ -465,7 +466,7 @@ function mpUpd(d){
  $$('.mp-pin',s).forEach(p=>p.classList.toggle('sel',p.dataset.id===S.sel));
  const sh=$('.mp-sheet',s),c=C.find(c=>c.id===S.sel);sh.classList.toggle('open',!!c&&!S.panel);sh.classList.toggle('exp',S.exp);
  if(c){const us=c.u.filter(mt),ex=us[0];
-  sh.innerHTML=`<div class="mp-sh"><i class="mp-th" style="--c1:${MPG[ex.g%5][0]};--c2:${MPG[ex.g%5][1]}"></i><div class="mp-tx2"><b>${c.n}</b><small>${N(us.length)} ${L('وحدة متاحة','available')} · ${c.d}</small><span class="mp-ex">${L('مثال','Example')}${L('، ',' · ')}${mpPrice(ex)}</span></div><button class="mp-x" type="button" aria-label="${L('إغلاق','Close')}">${ic('x')}</button></div><div class="mp-ul">${us.map(u=>`<div class="mp-u"><i class="mp-th" style="--c1:${MPG[u.g%5][0]};--c2:${MPG[u.g%5][1]}"></i><div><b>${u.ty} · ${c.n}</b><div class="chips"><span class="pill ok">${u.ty}</span><span class="pill ok">${u.code}</span><span class="pill ${u.deal==='r'?'gold':'ok'}">${u.deal==='r'?L('إيجار','Rent'):L('بيع','Sale')}</span></div><small>${N(u.r)} ${L('غرف','rooms')}${L('، ',' · ')}${N(u.a)} ${L('م²','m²')}</small><strong>${mpPrice(u)}</strong></div></div>`).join('')}</div>`}
+  sh.innerHTML=`<div class="mp-sh">${photo(ex.g,"mp-th")}<div class="mp-tx2"><b>${c.n}</b><small>${N(us.length)} ${L('وحدة متاحة','available')} · ${c.d}</small><span class="mp-ex">${L('مثال','Example')}${L('، ',' · ')}${mpPrice(ex)}</span></div><button class="mp-x" type="button" aria-label="${L('إغلاق','Close')}">${ic('x')}</button></div><div class="mp-ul">${us.map(u=>`<div class="mp-u">${photo(u.g,"mp-th")}<div><b>${u.ty} · ${c.n}</b><div class="chips"><span class="pill ok">${u.ty}</span><span class="pill ok">${u.code}</span><span class="pill ${u.deal==='r'?'gold':'ok'}">${u.deal==='r'?L('إيجار','Rent'):L('بيع','Sale')}</span></div><small>${N(u.r)} ${L('غرف','rooms')}${L('، ',' · ')}${N(u.a)} ${L('م²','m²')}</small><strong>${mpPrice(u)}</strong></div></div>`).join('')}</div>`}
  const pn=$('.mp-pn',s);pn.classList.toggle('open',S.panel);
  $$('.mp-pn [data-r]',s).forEach(x=>x.setAttribute('aria-pressed',+x.dataset.r===(S.rooms||0)));
  $$('.mp-pn [data-t]',s).forEach(x=>x.setAttribute('aria-pressed',x.dataset.t===S.pt));
@@ -538,7 +539,7 @@ function renderPlans(){
  $('#planCards').className='plans n'+ps.length;$('#planCards').innerHTML=ps.map(p=>{const v=p.prices[period],f=strike(p,period),X=PX();
   const have=[1,6,12].filter(m=>p.prices[m]!=null).map(MLAB).join(L('، ',', '));
   const price=v==null?`<div class="na">${L('مش متاحة بالمدة دي','Not offered for this period')}<small>${L('متاحة: ','Available: ')}${have}</small></div>`:`${f?`<s class="was">${N(f)} ${EGP()}</s>`:'<s class="was gh">&nbsp;</s>'}<div class="pr"><b>${N(v)}</b><small>${EGP()}</small></div><div class="pu">${PER(period)}</div>${period>1?`<div class="eq">${L(`يعني ${N(Math.round(v/period))} ج.م في الشهر`,`That is ${N(Math.round(v/period))} EGP a month`)}</div>`:'<div class="eq"></div>'}${f?`<span class="save">${L('وفّر','Save')} ${N(f-v)} ${EGP()}</span>`:'<span class="save gh">&nbsp;</span>'}`;
-  const cta=ag||p.id!=='solo'&&p.id!=='team'?`<a class="btn btn-o" href="#book">${L('احجز عرض','Book a demo')}</a>`:`<a class="btn btn-p" href="/app/signup">${L('نزّل التطبيق وابدأ تجربة ١٤ يوم','Get the app — 14-day free trial')}</a>`;
+  const cta=!DATA.signupOpen||ag||p.id!=='solo'&&p.id!=='team'?`<a class="btn btn-o" href="#book">${L('احجز عرض','Book a demo')}</a>`:`<a class="btn btn-p" href="/app/signup?lang=${lang}">${L('جرّب ببلاش','Start free trial')}</a>`;
   const li=(i,x)=>`<li><span class="ci">${ic(i)}</span>${x}</li>`;
   return `<div class="pl"><h3>${PNM(p)}</h3><div class="pp">${price}</div><ul>${li('users',USR(p.seats))}${li('home',p.units==='unlimited'?L('وحدات بلا حدود','Unlimited units'):N(p.units)+' '+L('وحدة','units'))}${li('spark',N(p.credits)+' '+L('رصيد ذكي في الشهر','AI credits a month'))}${(PXI[p.id]||[]).map(k=>li('check',X[k])).join('')}</ul>${cta}</div>`}).join('');
  $('#aiUse').innerHTML=[[L('أوامر صوتية','Voice commands'),3],[L('طلب مكتوب','A typed request'),1]].map(u=>`<li><span>${u[0]}</span><b>${N(u[1])} ${L('رصيد',u[1]===1?'credit':'credits')}</b></li>`).join('');
@@ -559,16 +560,20 @@ function renderCmp(){
  const c=cmpSel;
  $('#cmpL').innerHTML='<div class="seg cmp-seg" role="tablist">'+ps.map((p,k)=>'<button type="button" role="tab" data-c="'+k+'" aria-selected="'+(k===cmpSel)+'">'+PNM(p)+'</button>').join('')+'</div><div class="cl-p"><div class="cl-hd"><b>'+PNM(ps[c])+'</b><span>'+price(ps[c])+' <em>'+PER(period)+'</em></span></div>'+G.map(g=>'<h5>'+g[0]+'</h5><ul>'+g[1].map(r=>'<li><span>'+r[0]+'</span>'+mk(r[1][c])+'</li>').join('')+'</ul>').join('')+'</div>';
 }
-/* ---------- marquee / slots / forms ---------- */
-const FEAT=[['أوامر صوتية','Voice commands'],['مشاركة من واتساب','Share from WhatsApp'],['استيراد Excel','Excel import'],['ليدز فيسبوك','Facebook leads'],['استفسارات المنصات','Portal enquiries'],['لوحة الليدز','Lead board'],['تكلفة الليد','Cost per lead'],['إعلانات جاهزة','Ready ads'],['لينك للعميل','Client link'],['طلبات العملاء','Client requests'],['قوايم مكالمات','Call lists'],['أهداف الشهر','Monthly targets'],['تنبيهات المتابعة','Follow-up nudges'],['مقارنة الوحدات','Compare units'],['الخريطة','Map'],['أسعار السوق','Market prices'],['عقود الإيجار','Leases'],['توزيع الليدز','Lead routing'],['صلاحيات الفريق','Team roles'],['سجل النشاط','Activity log']];
-function buildMarquee(){
- $$('.mq').forEach(r=>{const set=FEAT.filter((_,i)=>i%2===+r.dataset.row).map(f=>`<span class="mc">${lang==='ar'?f[0]:f[1]}</span>`).join('');
-  r.innerHTML=`<div class="track" style="animation-duration:${r.dataset.row==='0'?95:80}s">${set+set}<span style="display:contents" aria-hidden="true">${set+set}</span></div>`});
-}
+/* ---------- forms ---------- */
 function initForm(){
  const f=$('#bkForm');
- if(DATA.signupOpen===false)document.documentElement.classList.add('no-signup');
- if(DATA.sent){f.outerHTML=`<div class="card bk-ok" id="bkOk" role="status" tabindex="-1"><h3>${L('وصلنا طلبك','We got your request')}</h3><p>${L('فريق المبيعات هيكلمك خلال يوم عمل.','Our sales team will call you within one working day.')}</p></div>`;$('#bkOk').scrollIntoView();return}
+ if(!DATA.signupOpen){
+  document.documentElement.classList.add('no-signup');
+  $$('a[href="#book"]').forEach(el=>el.removeAttribute('data-only'));
+ }
+ // The install page links to #try when a store link is unavailable.
+ if(!DATA.signupOpen||location.hash==='#try'||DATA.sent||DATA.err){
+  $('.bk-h[data-only="solo"]').remove();
+  $('#try').removeAttribute('data-only');
+  $('.bk').removeAttribute('data-only');
+ }
+ if(DATA.sent){f.outerHTML=`<div class="card bk-ok" id="bkOk" role="status" tabindex="-1"><h3 data-ar="وصلنا طلبك" data-en="We got your request"></h3><p data-ar="فريق المبيعات هيكلمك خلال يوم عمل." data-en="Our sales team will call you within one working day."></p></div>`;applyLang();$('#bkOk').scrollIntoView();return}
  if(DATA.err){const n=DATA.err==='rate'?'phone':DATA.err;if(n==='agency'||n==='team')setView('agency');const m={name:['اكتب اسمك','Please enter your name'],phone:['اكتب رقم موبايل صحيح','Please enter a valid mobile number'],agency:['اكتب اسم الشركة','Please enter the agency name'],team:['اكتب عدد البروكرز','Please enter the number of brokers']}[n],e=$('#e-'+n),i=$('#f-'+n);
   if(DATA.err==='rate')e.textContent=L('طلبات كتير؛ جرب بعد شوية.','Too many requests; try again later.');else if(m)e.textContent=L(m[0],m[1]);
   if(i){i.classList.add('bad');i.setAttribute('aria-invalid',true)}}
@@ -579,7 +584,7 @@ function initForm(){
   chk('name',v('name').length>1,L('اكتب اسمك','Please enter your name'));
   if(ag)chk('agency',v('agency').length>1,L('اكتب اسم الشركة','Please enter the agency name'));
   chk('phone',/^(\+?20|0)?1[0125]\d{8}$/.test(ph),L('اكتب رقم موبايل صحيح','Please enter a valid mobile number'));
-  if(ag)chk('team',+v('team')>=1,L('اكتب عدد البروكرز','Please enter the number of brokers'));
+  if(ag)chk('team',/^\d{1,4}$/.test(v('team'))&&+v('team')>=1&&+v('team')<=1000,L('اكتب عدد البروكرز من ١ لـ ١٠٠٠','Enter 1 to 1,000 brokers'));
   if(bad.length){e.preventDefault();el(bad[0]).focus()}
  });
 }
@@ -637,16 +642,23 @@ function gAct(g,i){
 }
 function initGroups(){
  const rio=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');rio.unobserve(en.target)}}),{threshold:.35});$$('.gxh').forEach(e=>rio.observe(e));
- const fio=new IntersectionObserver(es=>es.forEach(en=>{if(!en.isIntersecting)return;$$('.fx-t',en.target).forEach(t=>{t.classList.add('in');$$('[data-cu]',t).forEach(e=>cu(e,+e.dataset.cu,1300,lang==='ar'?'٪':'%'))});fio.unobserve(en.target)}),{threshold:.2});$$('.fx').forEach(t=>fio.observe(t));
+ const fio=new IntersectionObserver(es=>es.forEach(en=>{
+  if(!en.isIntersecting)return;
+  $$('.fx-t',en.target).forEach(t=>t.classList.add('in'));
+  fio.unobserve(en.target);
+ }));
+ fio.observe($('.fx'));
  const fx=$('.fx');if(fx)fx.addEventListener('pointermove',e=>{const t=e.target.closest('.fx-t');if(!t)return;const r=t.getBoundingClientRect();t.style.setProperty('--mx',(e.clientX-r.left)+'px');t.style.setProperty('--my',(e.clientY-r.top)+'px')});
- const gio=new IntersectionObserver(es=>es.forEach(en=>{const g=en.target._g;g.vis=en.isIntersecting;g.el.classList.toggle('pz',!g.vis);if(g.vis)gAct(g,g.i);else{const d=$$('.dev-sc',g.dev)[g.i]._d;d.tok++;d.vis=false}}),{threshold:.3});
+ // Build only the selected preview when its section enters the viewport.
+ const gio=new IntersectionObserver(es=>es.forEach(en=>{const g=en.target._g;g.vis=en.isIntersecting;g.el.classList.toggle('pz',!g.vis);if(g.vis)gAct(g,g.i);else{const d=$$('.dev-sc',g.dev)[g.i]._d;d.tok++;d.vis=false}}),{threshold:.08});
  GRP.forEach(g=>{
   const el=g.el=$('#'+g.id);g.dev=$('.dev',el);g.all=[...g.t,...(g.x?[g.x]:[])];g.i=0;g.vis=false;g.stopped=false;el._g=g;
-  g.dev.innerHTML=`<i class="notch"></i><div class="dev-in"><div class="dev-bar"><i></i><i></i><i></i><span class="url"></span><span class="pill ok"></span></div><div class="dev-v">${g.all.map((t,j)=>`<div class="dv dev-sc${j?'':' on'}" data-demo="${t[0]}" data-g></div>`).join('')}</div></div>`;
+  g.dev.innerHTML=`<i class="notch"></i><div class="dev-in"><div class="dev-bar"><i></i><i></i><i></i><span class="url"></span><span class="pill ok"></span></div><div class="dev-v">${g.all.map((t,j)=>`<div class="dv dev-sc${j?'':' on'}" data-demo="${t[0]}"></div>`).join('')}</div></div>`;
   const stop=()=>{g.stopped=true;el.classList.add('stopped')},gx=$('.gx',el);
   $('.gt-l',el).addEventListener('click',e=>{const li=e.target.closest('li');if(!li)return;stop();gAct(g,+li.dataset.i)});
   $('.gt-l',el).addEventListener('animationend',e=>{if(e.animationName==='gtb'&&g.vis&&!g.stopped)gAct(g,(g.i+1)%g.t.length)});
-    g.dev.addEventListener('pointerdown',stop);
+  g.dev.addEventListener('pointerdown',stop);
+  gx.addEventListener('focusin',stop);
   gx.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')gx.classList.add('hov')});
   gx.addEventListener('pointerleave',()=>gx.classList.remove('hov'));
   gx.addEventListener('touchstart',()=>gx.classList.add('hov'),{passive:true});
@@ -656,26 +668,41 @@ function initGroups(){
 }
 
 /* ---------- boot ---------- */
-function heroFx(){
+function initScene(){
+ const bars=[5,10,16,9,20,27,14,7,11,17,9,5,12,20,25,15,9,14,20,12,6,9,16,11,5,8,13,6];
+ $('.voice-query .wave').innerHTML=bars.map((h,i)=>`<i style="height:${h}px;animation-delay:${i*.045}s"></i>`).join('');
+ const example=$('.example');
  if(RM||!matchMedia('(hover:hover)').matches)return;
- const hero=$('.hero'),au=$('.aurora'),cl=v=>Math.max(-1,Math.min(1,v));
- hero.addEventListener('pointermove',e=>{au.style.setProperty('--ax',(e.clientX/innerWidth-.5)*60);au.style.setProperty('--ay',(e.clientY/innerHeight-.5)*40);const p=$('.hv .phone',hero);if(p){const r=p.getBoundingClientRect();p.style.transform=`perspective(1000px) rotateY(${cl((e.clientX-r.left-r.width/2)/(innerWidth/2))*6}deg) rotateX(${-cl((e.clientY-r.top-r.height/2)/(innerHeight/2))*6}deg)`}});
- hero.addEventListener('pointerleave',()=>{const p=$('.hv .phone',hero);if(p)p.style.transform=''});
+ const hero=$('.hero');
+ hero.addEventListener('pointermove',e=>{
+  example.style.setProperty('--dx',((e.clientX/innerWidth-.5)*18)+'px');
+  example.style.setProperty('--dy',((e.clientY/innerHeight-.5)*14)+'px');
+ });
+ hero.addEventListener('pointerleave',()=>{example.style.removeProperty('--dx');example.style.removeProperty('--dy')});
 }
 function boot(){
  initGroups();applyLang();
- const v=ls.get('wh_view');setView(v==='agency'?'agency':'solo');
+ const agency=ls.get('wh_view')==='agency'||location.hash==='#g3';
+ setView(agency?'agency':'solo');
+ showTour(location.hash.slice(1));
+ addEventListener('hashchange',()=>showTour(location.hash.slice(1)));
+ document.addEventListener('click',e=>{
+  const link=e.target.closest('a[href^="#"]');
+  if(!link)return;
+  showTour(link.hash.slice(1));
+  if(link.classList.contains('voice-query'))gAct($('#g1')._g,0);
+ });
  $$('#viewSeg,#viewSeg2').forEach(s=>s.addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.view)}));
- $('#lang').addEventListener('click',()=>{lang=lang==='ar'?'en':'ar';ls.set('wh_lang',lang);applyLang();rebuildAll()});
+ $('#lang').addEventListener('click',()=>{lang=lang==='ar'?'en':'ar';ls.set('wh_lang',lang);applyLang();refreshTour()});
  const mb=$('#menuB'),mn=$('#menu');
  mb.addEventListener('click',()=>{const o=mn.hidden;mn.hidden=!o;mb.setAttribute('aria-expanded',o)});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!mn.hidden){mb.click();mb.focus()}});
  mn.addEventListener('click',e=>{if(e.target.closest('a')){mn.hidden=true;mb.setAttribute('aria-expanded',false)}});
- $('#mqP').addEventListener('click',e=>{const p=$('.mqs').classList.toggle('paused');e.currentTarget.setAttribute('aria-pressed',p);e.currentTarget.firstElementChild.innerHTML=p?'<path d="M7 5l12 7-12 7z"/>':'<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>'});
  initForm();$('#thm').addEventListener('click',()=>{const t=document.documentElement.dataset.theme==='light'?'dark':'light';ls.set('wh_theme',t);applyTheme(t)});$('#cmpL').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){cmpSel=+b.dataset.c;renderCmp()}});$('#bill').addEventListener('click',e=>{const b=e.target.closest('button');if(b){period=+b.dataset.p;swapPlans()}});
  $$('[data-demo]').forEach(el=>demo(el,DEFS[el.dataset.demo]));
  const rv=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');if(en.target.dataset.n)cu(en.target,+en.target.dataset.n,900)}}),{threshold:.15});
  $$('.head,.ft,.card:not(.hov)').forEach(e=>{e.classList.add('reveal');rv.observe(e)});
  
 }
-boot();heroFx();requestAnimationFrame(()=>requestAnimationFrame(()=>document.documentElement.classList.add('loaded')));
+boot();initScene();
 })();

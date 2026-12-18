@@ -12,6 +12,7 @@ const TYPES = {
   ".css": "text/css; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",
   ".svg": "image/svg+xml",
+  ".webp": "image/webp",
   ".png": "image/png",
   ".json": "application/json",
   ".csv": "text/csv; charset=utf-8",
@@ -21,6 +22,9 @@ const TYPES = {
 // Files served under /app/static/ (sw.js is served at /app/sw.js, filled in per version).
 const FILES = {
   // The public landing page at / (web/routes/landing.js): its own stylesheet, script and theme bootstrap; fonts are the shared ones above.
+  ...Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`landing/unit-${i}.webp`, path.join(STATIC_DIR, "landing", `unit-${i}.webp`)])),
+  "landing/residence.webp": path.join(STATIC_DIR, "landing", "residence.webp"),
+  "landing/interior.webp": path.join(STATIC_DIR, "landing", "interior.webp"),
   "landing/site.css": path.join(STATIC_DIR, "landing", "site.css"),
   "landing/site.js": path.join(STATIC_DIR, "landing", "site.js"),
   "landing/theme-init.js": path.join(STATIC_DIR, "landing", "theme-init.js"),
@@ -146,10 +150,9 @@ function loadAssets() {
   files["icons.svg"] = { body: sprite, type: TYPES[".svg"], hash: hash(sprite) };
   // brand.css is folded into app.css: one stylesheet request, tokens and faces first.
   const brand = Buffer.from(cssTokens() + face(400) + face(500) + face(600) + face(700));
-  const app = files["app.css"];
-  if (app) {
-    const merged = Buffer.concat([brand, app.body]);
-    files["app.css"] = { body: merged, type: TYPES[".css"], hash: hash(merged) };
+  for (const name of ["app.css", "landing/site.css"]) {
+    const merged = Buffer.concat([brand, files[name].body]);
+    files[name] = { body: merged, type: TYPES[".css"], hash: hash(merged) };
   }
   const version = hash(Buffer.from(Object.values(files).map((f) => f.hash).join(".")));
   const url = (name) => {
@@ -160,7 +163,7 @@ function loadAssets() {
   const swSource = fs
     .readFileSync(path.join(STATIC_DIR, "sw.js"), "utf8")
     .replace('"__VERSION__"', JSON.stringify(version))
-    .replace("= __ASSETS__;", `= ${JSON.stringify(Object.keys(files).filter((n) => !LAZY.has(n) && !n.startsWith("guide/")).map(url))};`);
+    .replace("= __ASSETS__;", `= ${JSON.stringify(Object.keys(files).filter((n) => !LAZY.has(n) && !n.startsWith("guide/") && !n.startsWith("landing/")).map(url))};`);
   return { files, version, url, swSource };
 }
 
