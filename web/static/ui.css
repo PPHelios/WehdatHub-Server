@@ -2141,3 +2141,49 @@ label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { bo
 .live-lead-time { --chart-fill: var(--mint); font-size: var(--t-caption); margin: 0; }
 .live-lead-time[data-tone="warn"] { --chart-fill: var(--warn); color: var(--warn-ink); }
 .live-lead-time[data-tone="bad"] { --chart-fill: var(--bad); color: var(--bad-ink); }
+
+/* ---------- Shared kit (web/views/kit): one look per component, options become classes ---------- */
+.ui-btn.danger:not(.quiet) { background: var(--bad); color: var(--on-bad); }
+.ui-btn[aria-disabled="true"], .ui-btn:disabled { opacity: .55; cursor: not-allowed; pointer-events: none; }
+.ui-btn[aria-busy="true"] { cursor: progress; }
+.ui-notice { display: flex; align-items: flex-start; gap: var(--ui-2); padding: var(--ui-3) var(--ui-4); margin-block: 0 var(--ui-3); border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: var(--ui-r-lg); background: var(--accent-soft); color: var(--ink); font-size: var(--t-sm); }
+.ui-notice.ok { background: var(--ok-soft); color: var(--ok-ink); }
+.ui-notice.bad { background: var(--bad-soft); color: var(--bad-ink); }
+.ui-notice.warn { background: var(--warn-soft); color: var(--warn-ink); }
+.ui-notice > .ico { flex: none; margin-block-start: 1px; }
+.ui-notice-body { flex: 1 1 auto; min-inline-size: 0; }
+.ui-notice-body p { margin: 0; }
+.ui-notice-body strong + p { margin-block-start: 2px; }
+.ui-notice-action { flex: none; }
+.ui-back { display: inline-flex; align-items: center; gap: 4px; margin-block-end: var(--ui-1); color: var(--muted); font-size: var(--t-sm); font-weight: 600; text-decoration: none; }
+.ui-back:hover { color: var(--ink); }
+[dir="ltr"] .ui-back .ico, [dir="ltr"] .ui-pager .is-prev .ico, [dir="rtl"] .ui-pager .is-next .ico { transform: scaleX(-1); }
+.ui-pager .is-next { flex-direction: row-reverse; }
+.ui-page-meta { display: flex; flex-wrap: wrap; gap: var(--ui-2); align-items: center; margin-block-start: var(--ui-1); color: var(--muted); font-size: var(--t-sm); }
+.ui-card-actions { display: flex; flex-wrap: wrap; gap: var(--ui-2); align-items: center; }
+.ui-card.is-ok { border-inline-start: 4px solid var(--ok); }
+.ui-card.is-bad { border-inline-start: 4px solid var(--bad); }
+.ui-card.is-warn { border-inline-start: 4px solid var(--warn); }
+.ui-card.is-info { border-inline-start: 4px solid var(--accent); }
+details.ui-card.is-collapsible > summary { cursor: pointer; list-style: none; margin-block-end: 0; }
+details.ui-card.is-collapsible > summary::-webkit-details-marker { display: none; }
+details.ui-card.is-collapsible[open] > summary { margin-block-end: var(--ui-3); }
+.ui-field.w-sm { flex: 0 1 10rem; max-inline-size: 12rem; }
+.ui-field.w-md { flex: 0 1 16rem; max-inline-size: 20rem; }
+.ui-field.w-lg { flex: 1 1 24rem; max-inline-size: 36rem; }
+.ui-field.w-full { flex: 1 1 100%; max-inline-size: none; }
+.ui-field:is(.w-sm, .w-md, .w-lg, .w-full) :is(input:not([type=checkbox], [type=radio]), select, textarea) { inline-size: 100%; box-sizing: border-box; }
+.ui-field > small.field-error.is-on { display: block; }
+.ui-req { color: var(--bad-ink); font-weight: 700; }
+.ui-check { display: inline-flex; align-items: flex-start; gap: var(--ui-2); font-size: var(--t-sm); color: var(--ink); cursor: pointer; }
+.ui-check > span { display: grid; gap: 2px; }
+.ui-form-actions { display: flex; flex-wrap: wrap; gap: var(--ui-2); align-items: center; margin-block-start: var(--ui-3); }
+.ui-form-actions.is-end { justify-content: flex-end; }
+.ui-form-actions.is-between { justify-content: space-between; }
+.ui-form-actions.is-center { justify-content: center; }
+.ui-pager { display: flex; flex-wrap: wrap; gap: var(--ui-2); align-items: center; justify-content: center; margin-block: var(--ui-3); }
+.ui-error-page { display: grid; justify-items: center; gap: var(--ui-2); max-inline-size: 36rem; margin: var(--ui-8) auto; padding: var(--ui-4); text-align: center; }
+.ui-error-page > .ico { color: var(--brand-ink); }
+.ui-error-page h1 { margin: 0; font-size: var(--t-title); }
+.ui-error-page > p { margin: 0; color: var(--muted); }
+.ui-error-code { font-size: var(--t-kpi); font-weight: 700; color: var(--brand-ink); }
