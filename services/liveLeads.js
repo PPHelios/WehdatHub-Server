@@ -12,6 +12,7 @@ const Card = require("../domain/leadCard");
 const Stages = require("../domain/leadStages");
 const SearchLink = require("../domain/searchLink");
 const Authz = require("../lib/authz");
+const Vis = require("../lib/visibility");
 
 const LIVE_HOURS = 24; // older uncontacted leads belong to the "Awaiting first contact" list, not the live card
 const SHOWN = 3;
@@ -25,7 +26,7 @@ async function pick(pool, viewer, filter, now, lang) {
             (SELECT s.filters FROM saved_searches s WHERE s.lead_id = l.id AND s.agency_id = l.agency_id ORDER BY s.created_at DESC LIMIT 1) AS request,
             count(*) OVER ()::int AS total
        FROM leads l LEFT JOIN brokers b ON b.id = l.assigned_broker_id AND b.agency_id = l.agency_id
-      WHERE l.id = ANY($1::uuid[]) AND coalesce(l.assigned_at, l.created_at) >= $2
+      WHERE l.id = ANY($1::uuid[]) AND coalesce(l.assigned_at, l.created_at) >= $2 AND ${Vis.leads("l")}
       ORDER BY coalesce(l.assigned_at, l.created_at) DESC, l.ref LIMIT $3`,
     [ids, new Date(now.getTime() - LIVE_HOURS * 3600_000).toISOString(), SHOWN]
   );
