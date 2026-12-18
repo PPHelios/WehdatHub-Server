@@ -56,6 +56,17 @@ test("a manager makes a broker a team lead, puts another broker in the team, the
   expect((await roleOf(B().broker.id)).team_lead_id).toBe(null);
 });
 
+test("a switched-off team lead's brokers show as no team, and undo brings the team back", async () => {
+  const manager = await as("manager");
+  await api().post(`/api/v1/team/${B().colleague.id}/team-role`).set(manager).send({ on: true });
+  await api().post(`/api/v1/team/${B().broker.id}/team`).set(manager).send({ teamLeadId: B().colleague.id });
+  const teamOf = async () => (await api().get("/api/v1/team").set(manager)).body.items.find((m) => m.id === B().broker.id).teamLeadId;
+  await api().post(`/api/v1/team/${B().colleague.id}/deactivate`).set(manager).send({});
+  expect(await teamOf()).toBe(null);
+  await api().post(`/api/v1/team/${B().colleague.id}/undo-deactivate`).set(manager).send({});
+  expect(await teamOf()).toBe(B().colleague.id);
+});
+
 test("brokers cannot change team roles or teams; nobody reaches another agency's people", async () => {
   const broker = await as("broker");
   expect((await api().post(`/api/v1/team/${B().colleague.id}/team-role`).set(broker).send({ on: true })).status).toBe(403);

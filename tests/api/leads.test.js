@@ -261,6 +261,13 @@ test("manual lead nudge notifies assigned broker, enforces team scope and 2h coo
   expect((await call("admin", "post", `/leads/${unassigned.ref}/nudge`)).status).toBe(422);
 });
 
+test("nobody is asked to update themselves: own lead and own broker row are refused", async () => {
+  const mine = (await call("admin", "post", "/leads", { phone1: "01077772222", name: "My Own" })).body.lead;
+  await h.query("UPDATE leads SET assigned_broker_id = $1 WHERE ref = $2", [h.BROKERS.admin.id, Number(mine.ref.slice(2))]);
+  expect((await call("admin", "post", `/leads/${mine.ref}/nudge`)).status).toBe(422);
+  expect((await call("admin", "post", `/brokers/${h.BROKERS.admin.id}/nudge`)).status).toBe(422);
+});
+
 test("bulk actions: distribute unassigned spreads leads evenly, nudge-overdue pings each overdue broker once", async () => {
   expect((await call("broker", "post", "/leads/distribute-unassigned")).status).toBe(403);
   expect((await call("broker", "post", "/leads/nudge-overdue")).status).toBe(403);

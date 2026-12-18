@@ -178,9 +178,10 @@ function attentionOf(viewer, counts, scope, en) {
 
 const homeLeadScope = (viewer, scope) => scope === "me" ? { brokerId: viewer.id } : scope === "team" ? { teamLeadId: "members" } : {};
 
-function homeShowings(pool, viewer, asked, viewingTab, now) {
+function homeShowings(pool, viewer, asked, viewingTab, now, brokerId = null) {
   return require("./leads").listLeads(pool, viewer, {
-    ...homeLeadScope(viewer, homeScope(viewer, asked)), viewingTab, showingRows: true
+    // One broker replaces the scope (the team scope would ignore it); listLeads still limits what the viewer sees.
+    ...(brokerId ? { brokerId } : homeLeadScope(viewer, homeScope(viewer, asked))), viewingTab, showingRows: true
   }, { now });
 }
 
@@ -369,10 +370,11 @@ async function withLeadActions(pool, viewer, priorities, now, memberIds = null) 
     const rec = p.id === "unassigned" && l ? await recommend(l.assigned_broker_id) : null;
     return {
       ...p,
-      canNudge,
+      // Your own leads are never nudged, so "nudge all" needs a late follow-up held by someone else.
+      canNudge: canNudge && (p.id !== "overdue" || (scopedRows || []).some((r) => r.assigned_broker_id && r.assigned_broker_id !== viewer.id)),
       canAssign,
       ...(oldestAt ? { oldestAt } : {}),
-      ...(l ? { lead: { ref: refLabel(l.ref), version: Number(l.version || 1), assigneeId: l.assigned_broker_id || null, dueAt: l.next_follow_up_at ? new Date(l.next_follow_up_at).toISOString() : null, lastAutoReminderAt: times.length ? new Date(Math.max(...times)).toISOString() : null, recommendedBroker: rec } } : {})
+      ...(l ? { lead: { ref: refLabel(l.ref), version: Number(l.version || 1), assigneeId: (l.assigned_broker_id !== viewer.id && l.assigned_broker_id) || null, dueAt: l.next_follow_up_at ? new Date(l.next_follow_up_at).toISOString() : null, lastAutoReminderAt: times.length ? new Date(Math.max(...times)).toISOString() : null, recommendedBroker: rec } } : {})
     };
   }));
 }

@@ -34,7 +34,7 @@ const NEXT = {
   unit_search: ["cheapest", "projects", "count"],
   inventory_count: ["units", "cheapest", "projects"],
   primary: ["units", "count", "villa"],
-  crm_leads: ["overdue", "unassigned", "viewings"],
+  crm_leads: ["overdue", "unassigned", "waiting"],
   crm_opened_no_followup: ["waiting", "overdue", "viewings"],
   crm_approaching_sla: ["waiting", "unassigned", "slowest"],
   crm_stuck_brokers: ["slowest", "discipline", "waiting"],

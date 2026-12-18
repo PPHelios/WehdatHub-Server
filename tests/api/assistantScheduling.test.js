@@ -54,7 +54,7 @@ test("a broker gets their own day, with follow-ups, but not monthly stats", asyn
   const today = await ask(hdr, { q: "today's summary", lang: "en" });
   expect(today.notForRole).toBeFalsy();
   expect(today.headline).toBe("Your activity");
-  expect(today.cards[0].items.map((i) => i.label)).toEqual(expect.arrayContaining(["Calls", "Showings booked", "Follow-ups due", "New leads"]));
+  expect(today.cards[0].items.map((i) => i.label)).toEqual(expect.arrayContaining(["Calls", "Showings booked", "Follow-ups still open", "New leads"]));
   expect((await ask(hdr, { q: "my stats this month", lang: "en" })).notForRole).toBe(true);
 });
 

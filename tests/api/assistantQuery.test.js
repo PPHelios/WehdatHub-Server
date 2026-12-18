@@ -635,7 +635,7 @@ test("chart gaps: compare from unitCodes, deltas, budget marker, broker avatar k
   const brief = await post({ q: "my activity today", mode: "reports" });
   // "Showings booked" has no delta on purpose: last window's bookings have since turned done/cancelled.
   const briefItems = brief.body.cards.find((c) => c.kind === "metric_row").items;
-  expect(briefItems.filter((i) => !/booked|محجوزة|Follow-ups due|متابعات النهارده/.test(i.label)).every((i) => typeof i.delta === "number")).toBe(true);
+  expect(briefItems.filter((i) => !/booked|محجوزة|Follow-ups still open|متابعات لسه مفتوحة/.test(i.label)).every((i) => typeof i.delta === "number")).toBe(true);
   expect(briefItems.some((i) => /booked|محجوزة/.test(i.label))).toBe(true);
   const rt = await post({ q: "response time this month" });
   if (rt.body.intent === "crm_response_time") {
@@ -832,7 +832,7 @@ test("helper questions: every number equals the list its link opens, in Egyptian
     expect([q, answer.intent]).toEqual([q, "crm_leads"]);
     const numbers = [
       ...answer.links.map((l) => ({ count: Number(l.label.split(" · ").pop()), params: l.params })),
-      ...answer.cards.flatMap((c) => c.rows.map((r) => ({ count: r.count, params: r.link.params })))
+      ...answer.cards.flatMap((c) => (c.rows || []).map((r) => ({ count: r.count, params: r.link.params })))
     ];
     for (const n of numbers) {
       expect([q, n.count]).toEqual([q, await listed(n.params)]);

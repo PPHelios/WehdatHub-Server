@@ -402,6 +402,9 @@ ${rows.length
     if (ReadCaps.answerTooDeep(res, broker, f.offset, 10000, lang)) return;
     const seeAll = await require("../../services/leadScope").open(pool, broker); // brokers see every lead: offer "mine only"
     const { rows, more } = tab === "portal" ? { rows: [], more: false } : await Leads.listLeads(pool, broker, f);
+    // "Nudge all" skips you, so it shows only when someone else holds a late follow-up (on any page).
+    const othersLate = tab === "overdue" && mayNudge(broker) && rows.length > 1
+      && (await Leads.queueByBroker(pool, broker, { queue: "overdue" })).byBroker.some((b) => b.id !== "none" && b.id !== broker.id);
     if (!(await ReadCaps.allowListRows(res, pool, broker, "leads", rows.length, lang))) return;
     const portalHtml = tab === "portal" ? await Portal.panel(pool, broker, lang, { notice: Portal.noticeFor(lang, req.query) }) : "";
     const pipe = manager ? await Leads.pipeline(pool, broker) : null;
@@ -456,7 +459,7 @@ ${counters ? html`
 ${pipe && isAgencyOwner(broker) ? html`<a class="scard vip${tab === "private" ? " on" : ""}" href="${qs({ tab: "private", page: "" })}"${tab === "private" ? html` aria-current="page"` : ""}><span>${icon("star", 16)} ${L(lang, "VIP", "VIP")}</span><b>${pipe.vip}</b></a>` : ""}
 ${pipe && manager ? html`<a class="scard portal${tab === "portal" ? " on" : ""}" href="${qs({ tab: "portal", page: "" })}"${tab === "portal" ? html` aria-current="page"` : ""}><span>${icon("inbox", 16)} ${L(lang, "الليدز الواردة", "Incoming")}</span><b>${pipe.portal}</b></a>` : ""}
 </nav>` : ""}
-${mayNudge(broker) && tab === "overdue" && rows.length > 1 ? html`<form method="post" action="/app/leads/nudge-overdue" data-confirm="${L(lang, "هيتبعت تنبيه لكل بروكر عنده متابعات متأخرة.", "Each broker with overdue follow-ups gets one nudge.")}"><button type="submit" class="secondary" data-nudge-all>🔔 ${L(lang, "نبّه الكل", "Nudge all")}</button></form>` : ""}
+${othersLate ? html`<form method="post" action="/app/leads/nudge-overdue" data-confirm="${L(lang, "هيتبعت تنبيه لكل بروكر عنده متابعات متأخرة.", "Each broker with overdue follow-ups gets one nudge.")}"><button type="submit" class="secondary" data-nudge-all>🔔 ${L(lang, "نبّه الكل", "Nudge all")}</button></form>` : ""}
 ${unassigned > 1 ? html`<form method="post" action="/app/leads/distribute-unassigned" data-confirm="${L(lang, `هيتوزعوا ${Math.min(unassigned, Leads.DISTRIBUTE_BATCH)} ليد على البروكرز بالتساوي، وكل بروكر هيوصله إشعار واحد.`, `${Math.min(unassigned, Leads.DISTRIBUTE_BATCH)} leads will be spread evenly across brokers. Each broker gets one notification.`)}"><button type="submit" class="secondary" data-distribute>⚖️ ${L(lang, `وزّع بالتساوي (${unassigned} من غير بروكر)`, `Distribute evenly (${unassigned} unassigned)`)}</button></form>` : ""}
 </div>
 ${tab === "portal" ? "" : html`<form method="get" action="/app/leads" class="workspace-filterbar">
@@ -483,8 +486,8 @@ ${tab === "portal" ? "" : html`<ul class="chipbar ui-filter-links"${pipe ? html`
 ${tab === "portal" ? portalHtml : rows.length
   ? html`<nav class="ui-seg" aria-label="${L(lang, "طريقة العرض", "View")}"><a href="${qs({ view: "", page: "" })}"${table ? "" : html` aria-current="page"`}>${L(lang, "كروت", "Cards")}</a><a href="${qs({ view: "table", page: "" })}"${table ? html` aria-current="page"` : ""}>${L(lang, "جدول", "Table")}</a></nav>
 ${table
-  ? html`<div class="ui-table-wrap ui-tall ui-mt"><table class="ui-table" data-leads-table><thead><tr><th scope="col">${L(lang, "الاسم", "Name")}</th><th scope="col">${L(lang, "المرحلة", "Stage")}</th><th scope="col">${L(lang, "الخطوة الجاية", "Next step")}</th><th scope="col">${L(lang, "المسؤول", "Assignee")}</th><th scope="col"><span class="sr-only">${L(lang, "إجراءات", "Actions")}</span></th></tr></thead><tbody>${rows.map((r) => V.leadTableRow(r, lang, { backTo: qs({ page: n || "" }), canNudge: mayNudge(broker), selectable: bulk && canReassignLead(broker, r, broker.id, broker.id, true) }))}</tbody></table></div>`
-  : html`<ol class="results">${rows.map((r) => V.leadRow(r, lang, { manager, backTo: qs({ page: n || "" }), canNudge: mayNudge(broker), selectable: bulk && canReassignLead(broker, r, broker.id, broker.id, true) }))}</ol>`}
+  ? html`<div class="ui-table-wrap ui-tall ui-mt"><table class="ui-table" data-leads-table><thead><tr><th scope="col">${L(lang, "الاسم", "Name")}</th><th scope="col">${L(lang, "المرحلة", "Stage")}</th><th scope="col">${L(lang, "الخطوة الجاية", "Next step")}</th><th scope="col">${L(lang, "المسؤول", "Assignee")}</th><th scope="col"><span class="sr-only">${L(lang, "إجراءات", "Actions")}</span></th></tr></thead><tbody>${rows.map((r) => V.leadTableRow(r, lang, { backTo: qs({ page: n || "" }), canNudge: mayNudge(broker) && r.assigned_broker_id !== broker.id, selectable: bulk && canReassignLead(broker, r, broker.id, broker.id, true) }))}</tbody></table></div>`
+  : html`<ol class="results">${rows.map((r) => V.leadRow(r, lang, { manager, backTo: qs({ page: n || "" }), canNudge: mayNudge(broker) && r.assigned_broker_id !== broker.id, selectable: bulk && canReassignLead(broker, r, broker.id, broker.id, true) }))}</ol>`}
 ${bulk ? html`<form method="post" action="/app/leads/bulk-assign" id="lead-bulk" class="bulkbar lead-bulk"><label>${L(lang, "تسليم الليدز المختارين", "Assign selected leads")} <select name="broker" required><option value="" disabled selected>${L(lang, "اختار بروكر", "Choose a broker")}</option>${targets.map((person) => html`<option value="${person.id}">${V.brokerLabel(person, lang)}</option>`)}</select></label><button type="submit" class="secondary">${L(lang, "سلّم", "Assign")}</button></form>` : ""}
 <p class="row between">${n > 0 ? html`<a class="btn secondary" href="${qs({ page: n - 1 })}">${L(lang, "→ السابق", "← Previous")}</a>` : html`<span></span>`} ${more ? html`<a class="btn secondary" href="${qs({ page: n + 1 })}">${L(lang, "التالي ←", "Next →")}</a>` : ""}</p>`
   : guidedEmpty(n > 0 ? {
@@ -688,7 +691,7 @@ ${V.leadHeader(lead, lang)}
 </section>
 </div>
 <div class="lead-actions"><form method="post" action="${path}/contacted">${hidden}<button type="submit" class="ui-btn quiet">${icon("check", 17)} ${L(lang, "كلمته", "I called")}</button><button type="submit" name="outcome" value="no_answer" class="ui-btn quiet" data-no-answer>${icon("phone", 17)} ${L(lang, "ما ردش", "No answer")}</button></form>
-  ${mayNudge(broker) && lead.assigned_broker_id && !Stages.isClosed(lead.stage) ? html`<form method="post" action="${path}/nudge"><input type="hidden" name="back_to" value="${path}"><button type="submit" class="ui-btn quiet" data-nudge-one>${icon("bell", 17)} ${L(lang, "اطلب تحديث من البروكر", "Ask the broker for an update")}</button></form>` : ""}
+  ${mayNudge(broker) && lead.assigned_broker_id && lead.assigned_broker_id !== broker.id && !Stages.isClosed(lead.stage) ? html`<form method="post" action="${path}/nudge"><input type="hidden" name="back_to" value="${path}"><button type="submit" class="ui-btn quiet" data-nudge-one>${icon("bell", 17)} ${L(lang, "اطلب تحديث من البروكر", "Ask the broker for an update")}</button></form>` : ""}
   <form method="post" action="${path}/draft" class="ui-action-hint">${hidden}<button type="submit" class="ui-btn quiet" data-ai="follow_up">${icon("chat", 17)} ${L(lang, "اكتبلي رسالة متابعة", "Draft a follow-up message")}</button>${tip(templatesFor(clientLangOf(lead, lang)).draft, lang)}</form>
   <a class="ui-btn quiet" href="/app/deals/new?lead=${Card.refLabel(lead.ref)}">${icon("deal", 17)} ${L(lang, "سجل صفقة", "Record deal")}</a></div>
 ${draft
