@@ -956,11 +956,11 @@ CREATE TABLE IF NOT EXISTS public.leads (
   flagged_by uuid,
   follow_up_reminded_steps integer[] DEFAULT '{}'::integer[] NOT NULL,
   sla_warning_sent_at timestamp with time zone,
-  sla_last_warning_sent_at timestamp with time zone,
   post_viewing_nudged_at timestamp with time zone,
   link_silence_nudged_at timestamp with time zone,
   last_call_outcome text,
-  campaign_id uuid
+  campaign_id uuid,
+  sla_last_warning_sent_at timestamp with time zone
 );
 
 CREATE TABLE IF NOT EXISTS public.lead_events (

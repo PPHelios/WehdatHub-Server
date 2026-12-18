@@ -1350,6 +1350,7 @@
       "CHANNELS": "Array",
       "KINDS_BY_ROLE": "Object",
       "kindsFor": ["broker"],
+      "leadButtons": ["broker", "lead"],
       "dailyKindsFor": ["broker"],
       "KIND_LABELS": "Object",
       "DAILY_KINDS": "Array",
