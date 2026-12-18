@@ -44,7 +44,7 @@ async function ask(role, template, lang) {
   const res = await api().post("/api/v1/assistant/query").set(hdr[role]).send({ q, mode: "auto", actionId: `sq-${++sent}-xxxxxxxx` });
   return { status: res.status, ...res.body };
 }
-const wordings = (item) => [[item.ar, item.en], ...(item.also || [])].flatMap(([ar, en]) => [["ar", ar], ["en", en]]);
+const wordings = (item) => [[item.ar, item.en], ...(item.also || [])].flatMap(([ar, en]) => [["ar", ar], ["en", en]]).filter(([, text]) => text);
 const answered = (r) => r.status === 200 && !r.notForRole && r.intent !== "clarify";
 
 test.each(GROUPS.map((g) => [g.id, g]))("%s: every wording is answered for the roles it is offered to", async (_id, group) => {
@@ -157,4 +157,14 @@ test("a month compares with the whole month before, and a period up to now is wr
 test("Arabic answers name sources in Arabic", async () => {
   const body = (await api().post("/api/v1/assistant/query").set(hdr.o).send({ q: "ليدز فيسبوك الشهر ده", mode: "auto", lang: "ar" })).body;
   expect(body.headline).toContain("من فيسبوك");
+});
+
+test("another wording gives the question's own answer; sentences that only look like one are left alone", async () => {
+  const same = async (said, question) => expect([said, (await ask("o", said, "ar")).headline]).toEqual([said, (await ask("o", question, "ar")).headline]);
+  await same("عدد ليدز منى", "منى عنده كام ليد");
+  await same("التارجت بتاعي", "فاضلي كام على التارجت");
+  await same("ذكرني أكلم {client} بكرة الساعة 4", "فكرني أكلم {client} بكرة الساعة 4");
+  const { readings } = require("../../domain/searchQuestions");
+  for (const said of ["overdue leads", "new leads", "leads", "متابعات متأخرة", "ليدز جديدة", "شقة في التجمع", "صفقات في التجمع", "how many deals this month"]) expect([said, readings(said).filter((r) => !r.slots.name && !r.slots.client)]).toEqual([said, []]);
+  for (const said of ["overdue leads", "resale deals", "how many deals this month"]) expect([said, (await ask("o", said, "en")).intent]).not.toEqual([said, "clarify"]);
 });

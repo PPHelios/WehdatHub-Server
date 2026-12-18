@@ -311,7 +311,7 @@ const UNASSIGNED_RE = /\bunassigned\b|\bunallocated\b|not assigned|no broker|wit
 const OVERDUE_RE = /\boverdue\b|(?:missed|late|pending) follow[ -]?ups?|(?:عملاء|العملاء|ليدز|الليدز|متابعات|المتابعات)\s*(?:ال)?متاخر(?:ين|ه)|متابعات (?:متاخره|فايته|عدت)|المتابعات اللي اتاخرت|عملاء عد[ىي] ميعادهم|مين (?:ال)?متاخر في (?:ال)?متابع|مين اتاخر في (?:ال)?متابع|(?:ال)?متابعات (?:اللي )?(?:فاتت|فاتتني|اتاخرت|عدت)|follow[ -]?ups? (?:i|we) (?:missed|forgot)|(?:late|behind) on follow[ -]?ups?|(?:late|missed) follow|follow[ -]?ups?.*(?:اتاخر|فاتت|متاخر)/;
 const UNCONTACTED_RE = /\buncontacted\b|not contacted|never contacted|no contact yet|not called yet|nobody called|haven'?t called|محدش كلم|لسه متكلموش|لسه محدش تواصل|محدش اتصل بيهم|لسه مفيش مكالمه/;
 const OPENED_NO_FU_RE = /(?:offer\s*links?|links?).*(?:opened|clicked|viewed).*(?:without|no)\s*follow|(?:opened|clicked|viewed)\s*(?:offer\s*)?links?.*(?:without|no)\s*follow|فتح(?:وا)?\s*(?:ال)?(?:لينك|الرابط|العرض).*(?:مفيش|بدون|محدش)\s*(?:متابع|تابع|كلم)|شافوا العرض ومحدش تابع|(?:viewed|opened|saw|seen) (?:the )?offers?.*(?:without|no)\s*follow/;
-const APPROACHING_SLA_RE = /\bapproaching\s*sla\b|close\s*to\s*sla|near\s*sla|sla\s*soon|about\s*to\s*breach|almost\s*overdue|قربوا\s*(?:علي|يكسروا|يعدوا|يخلصوا|يتاخروا)\s*(?:sla|وقت\s*الرد|المهله)?/;
+const APPROACHING_SLA_RE = /مين قرب يتاخر|\bapproaching\s*sla\b|close\s*to\s*sla|near\s*sla|sla\s*soon|about\s*to\s*breach|almost\s*overdue|قربوا\s*(?:علي|يكسروا|يعدوا|يخلصوا|يتاخروا)\s*(?:sla|وقت\s*الرد|المهله)?/;
 const STUCK_BROKERS_RE = /\b(?:brokers?|agents?|leads?)\b.*(?:no|missing)\s*next\s*step|ranked\s*by\s*no\s*next\s*step|no\s*follow[ -]?up\s*scheduled|بدون\s*(?:خطوه\s*جايه|متابعه\s*جايه)|من\s*غير\s*خطوه|مفيش\s*خطوه\s*جايه/;
 const RESPONSE_TIME_RE = /\b(response time|first response|reply time|avg response|average response|median response|fastest|slowest|who replied|who responded|speed to lead)\b|how fast.*(?:respond|reply)|وقت الرد|متوسط الرد|اول رد|اسرع (?:رد|واحد بيرد)|ابط[اأ] (?:رد|واحد بيرد)|سرعه الرد|بنرد.*قد ايه|مين رد/;
 const WIN_LOSS_RE = /\b(win\s*\/?\s*loss|win rate|conversion rate|closing rate|lost reasons?|why.*los(?:e|ing|t))\b|اسباب (?:ال)?خسار|ليه بنخسر|ليه (?:ال)?(?:عملاء|ليدز) (?:بتروح|بيروحوا|بيمشوا)|الصفقات اللي ضاعت|معدل القفل|نسبه القفل|نسبه النجاح|الخساير/;
@@ -440,7 +440,7 @@ const WHO_WANTS_RE = new RegExp([
   /\b(?:wh?ich|what|who(?:'s| is| are)?|show|list|any|find)\b.{0,25}\b(?:cl(?:ie|ei|e)nts?|leads?|buyers?|customers?)\b.{0,40}\b(?:wants?|needs?|looking|searching|interested|requests?|asked|waiting for|match(?:es|ing)?|fits?|suits?)\b/,
   /\b(?:clients?|leads?|buyers?) (?:looking|searching|who (?:want|need|looking)|interested)\b/,
   /\bclient requests?\b|\bmatching (?:clients?|leads?)\b|\bwho (?:wants?|needs?|is looking|looks?|is interested)\b/,
-  /مين من (?:ال)?(?:عملاء|ليدز)|(?:ال)?(?:عملاء|ليدز) (?:اللي |الي |ال)?(?:عايزين|عاوزين|محتاجين|بيدورو?ا?|طالبين|مهتمين)|طلبات (?:ال)?(?:عملاء|ليدز)|مين (?:عايز|عاوز|محتاج|بيدور|مهتم)/
+  /مين من (?:ال)?(?:عملاء|ليدز)|(?:ال)?(?:عملاء|ليدز) (?:اللي |الي |ال)?(?:عايزين|عاوزين|محتاجين|بيدورو?ا?|طالبين|مهتمين)|طلبات (?:ال)?(?:عملاء|ليدز)|مين (?:عايز|عاوز|محتاج|بيدور|مهتم|طالب)|تناسب مين|مين ينفع (?:له|ليه|لها|ليها)/
 ].map((r) => r.source).join("|"));
 const MY_CLIENT_RE = /\bmy clients?\b|\b(?:a |one |the )?client (?:wants?|needs?|is looking|looking|budget|has a budget|asks?)\b|عندي (?:عميل|ليد)|عميلي|ليدي|(?:عميل|ليد|زبون) (?:عايز|عاوز|محتاج|بيدور|ميزانيته|معاه|طالب)/;
 // «القاهرة الجديدة» is a place, not a new project.

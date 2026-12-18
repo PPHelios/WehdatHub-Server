@@ -35,6 +35,8 @@ const Suggest = require("../domain/assistantSuggestions");
 const Charts = require("../domain/assistantCharts");
 const Q = require("../domain/searchQuery");
 const Franco = require("../domain/franco");
+const SearchQuestions = require("../domain/searchQuestions");
+const Places = require("../domain/places");
 const isManagerOrOwner = (b) => Authz.isManager(b);
 const isTeamLead = (b) => Authz.isTeamLead(b);
 const langOf = (b) => (b?.preferred_lang === "en" ? "en" : "ar");
@@ -127,7 +129,8 @@ async function runCrmLeads(pool, actor, queueHint, en, urgencyNow = null, ownOnl
           assignee: l.assignee_name || null,
           assigneeId: l.assigned_broker_id || null,
           createdAt: l.created_at ? new Date(l.created_at).toISOString() : null,
-          ...(urgencyNow ? { attentionSince: queue === "overdue" ? l.next_follow_up_at : l.created_at } : {}),
+          // How long they have waited, shown on the row.
+          attentionSince: queue === "overdue" ? l.next_follow_up_at : l.created_at,
           lastAutoReminderAt: lastAutoReminderAt(l)
         }))
       },
@@ -1142,52 +1145,86 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       byBroker.set(id, e);
     }
     const showBrokers = hasMultiBrokerScope(actor);
-    const canNudge = (isManagerOrOwner(actor) || isTeamLead(actor)) && hasMultiBrokerScope(actor);
+    const canNudge = (isManagerOrOwner(actor) || isTeamLead(actor)) && showBrokers;
     const locale = en ? "en-GB" : "ar-EG-u-nu-latn";
     const lbl = en ? range.labelEn : range.labelAr;
-    const day = (at) => new Date(at).toLocaleString(locale, { timeZone: "Africa/Cairo", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    const fmt = (at, opts) => new Date(at).toLocaleString(locale, { timeZone: "Africa/Cairo", ...opts });
+    const clock = (at) => fmt(at, { hour: "numeric", minute: "2-digit" });
+    const dayOf = (at) => Stages.cairoDayAt(new Date(at), 0, 0).getTime();
+    // "النهارده 4:00 م", "بكرة …", else the date.
+    const relative = (at) => {
+      const near = [[0, en ? "today" : "النهارده"], [1, en ? "tomorrow" : "بكرة"]].find(([d]) => Stages.cairoDayAt(now, d, 0).getTime() === dayOf(at));
+      // The time never breaks from its am/pm in a wrapped headline.
+      return `${near ? near[1] : fmt(at, { weekday: "short", day: "numeric", month: "short" })} ${clock(at).replace(/\s/g, "\u00a0")}`;
+    };
+    const manyDays = range.until - range.since > 25 * 3600 * 1000;
     const subject = routeInfo.brokerName ? `${routeInfo.brokerName} · ` : "";
+    // "مين عنده معاينات": the answer is the people, with each one's calendar.
+    const who = showBrokers && !routeInfo.brokerId && !routeInfo.next && /^(?:who\b|مين )/.test(Router.normalize(cleanText || ""));
+    const people = [...byBroker.values()].filter((b) => b.id).sort((a, b) => b.n - a.n);
+    const n = rows.length;
+    const counted = n === 1 ? "معاينة واحدة محجوزة" : n === 2 ? "معاينتين محجوزين" : `${n} ${n <= 10 ? "معاينات" : "معاينة"} محجوزة`;
+    const agreed = !split.confirmed ? "" : en ? ` — ${split.confirmed} confirmed by the client` : ` · العميل أكّد ${split.confirmed}`;
+    const brokersAr = people.length === 1 ? "بروكر واحد عنده" : people.length === 2 ? "بروكرين عندهم" : `${people.length} ${people.length <= 10 ? "بروكرز" : "بروكر"} عندهم`;
     const headline = routeInfo.next
-      ? subject + (rows[0] ? `${en ? "Next showing" : "المعاينة الجاية"}: ${day(rows[0].at)} · ${rows[0].name || Card.refLabel(rows[0].ref)}` : en ? "No showing coming up" : "مفيش معاينة جاية")
-      : rows.length === 0
+      ? subject + (rows[0] ? `${en ? "Next showing" : "المعاينة الجاية"}: ${relative(rows[0].at)} · ${rows[0].name || Card.refLabel(rows[0].ref)}` : en ? "No showing coming up" : "مفيش معاينة جاية")
+      : n === 0
       ? subject + (en ? `No booked showings ${lbl}` : `مفيش معاينات محجوزة ${lbl}`)
-      : subject + (en
-      ? `${rows.length} booked showing(s) ${lbl}${split.confirmed ? ` — ${split.confirmed} confirmed by the client` : ""}`
-      : `${rows.length} معاينة محجوزة ${lbl}${split.confirmed ? ` — ${split.confirmed} الليد أكّد` : ""}`);
+      : who && people.length
+      ? (en ? `${people.length} broker(s) with showings ${lbl} — ${n} showing(s)` : `${brokersAr} معاينات ${lbl} · ${counted}`)
+      : subject + (en ? `${n} booked showing(s) ${lbl}${agreed}` : `${counted} ${lbl}${agreed}`);
+    // Suggestions stay on showings, without repeating the question just asked.
+    const tomorrow = !routeInfo.next && dayOf(range.since) === Stages.cairoDayAt(now, 1, 0).getTime();
+    const suggestions = [
+      tomorrow || routeInfo.next ? (en ? "showings today" : "معاينات النهارده") : (en ? "showings tomorrow" : "معاينات بكرة"),
+      en ? "overdue showings" : "معاينات متأخرة",
+      ...(routeInfo.next ? [] : [en ? "next showing" : "المعاينة الجاية امتى"])
+    ].map((q) => ({ label: q, q }));
     return {
       intent: "crm_viewings",
       headline,
       windowLabel: lbl,
-      cards: rows.length
+      cards: n
         ? [
-            {
+            { // The web shows these (it has no lead rows); the app drops them for the rows' own times.
               kind: "metric_row",
               items: [
-                { label: en ? "Showings" : "المعاينات", value: rows.length, tone: "ok" },
-                ...(showBrokers ? [{ label: en ? "Brokers active" : "بروكرز عندهم معاينات", value: byBroker.size - Number(byBroker.has(null)), tone: "neutral" }] : [])
+                { label: en ? "Showings" : "المعاينات", value: n, tone: "ok" },
+                ...(showBrokers ? [{ label: en ? "Brokers active" : "بروكرز عندهم معاينات", value: people.length, tone: "neutral" }] : [])
               ]
             },
+            ...(who && people.length ? [{
+              kind: "bar_breakdown",
+              title: en ? "By broker" : "حسب البروكر",
+              rows: people.map((b) => ({ key: b.id, label: b.label, count: b.n, link: { screen: "Calendar", params: calendar(b.id, b.label) } }))
+            }] : []),
             {
               kind: "stuck_leads",
               title: en ? "Booked showings" : "المعاينات المحجوزة",
               // No lead list holds exactly these (a viewing window is not a lead queue): the Calendar link opens them.
               queue: null,
-              total: rows.length,
+              total: n,
               split,
               recommendedBrokers: [],
               canAssign: false,
               canNudge,
               items: rows.slice(0, 30).map((l) => {
                 const at = new Date(l.at).toISOString();
-                const time = day(l.at);
                 const ref = `L-${String(l.ref).padStart(4, "0")}`;
+                // Your own client: no name repeated and no "ask for update" (it would ask yourself).
+                const own = l.assigned_broker_id === actor.id;
+                const passed = new Date(l.at) < now ? (en ? "Time passed" : "ميعادها فات") : "";
+                const nobody = own ? (en ? "Your client" : "عميلك") : l.assigned_broker_id ? "" : en ? "Unassigned" : "من غير بروكر";
                 return {
                   ref,
                   name: l.name || null,
-                  stage: [time, l.unit_code, stageLabel(l.stage, en ? "en" : "ar")].filter(Boolean).join(" · "),
+                  // Older builds read time and unit here; newer ones show `when` and `note`.
+                  stage: [fmt(l.at, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }), l.unit_code, stageLabel(l.stage, en ? "en" : "ar")].filter(Boolean).join(" · "),
+                  when: routeInfo.next ? relative(l.at) : manyDays ? `${fmt(l.at, { day: "numeric", month: "short" })} ${clock(l.at)}` : clock(l.at),
+                  note: [passed, nobody, l.place, l.unit_code].filter(Boolean).join(" · ") || (en ? "No place set" : "المكان متحددش"),
                   version: Number(l.version || 1),
-                  assignee: l.broker_name || null,
-                  assigneeId: l.assigned_broker_id || null,
+                  assignee: own ? null : l.broker_name || null,
+                  assigneeId: own ? null : l.assigned_broker_id || null,
                   createdAt: at,
                   at,
                   viewingState: l.viewing_state,
@@ -1199,6 +1236,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
         : [],
       actions: [],
       links: [{ label: en ? "Open Calendar" : "افتح التقويم", screen: "Calendar", params: calendar(routeInfo.brokerId, routeInfo.brokerName) }],
+      suggestions,
       aiUsed: false
     };
   }
@@ -1648,12 +1686,15 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
           (t, b) => ({ calls: t.calls + Number(b.calls || 0), viewings: t.viewings + Number(b.viewings || 0), updates: t.updates + Number(b.updates || 0), leads: t.leads + Number(b.leads || 0), deals: t.deals + Number(b.deals || 0) }),
           { calls: 0, viewings: 0, updates: 0, leads: 0, deals: 0 }
         );
-    const prevAgg = await sumActivity(prevRange(range));
+    // "Today" is compared with yesterday up to the same hour, not with all of yesterday.
+    const whole = prevRange(range);
+    const prior = windowInfo.key === "today" ? { ...whole, until: new Date(now.getTime() - DAY_MS) } : whole;
+    const prevAgg = await sumActivity(prior);
     const agg = await sumActivity(range);
     // Booked = viewings due in the window, open or completed since; done = brokerActivity's completed viewings.
     // A team lead's or broker's own day counts only their own bookings (the broker scope).
     const booked = await bookedViewingsCount(pool, isManagerOrOwner(actor) ? actor : { ...actor, role: "broker" }, range);
-    const money = personal ? null : await Promise.all([range, prevRange(range)].map((r) =>
+    const money = personal ? null : await Promise.all([range, prior].map((r) =>
       Deals.dealsSummary(pool, actor, { from: r.since, to: r.until, closedOnly: true })));
     const followUps = windowInfo.key === "today"
       ? (await Leads.listLeads(pool, actor, { countOnly: true, dueToday: true, ...(personal ? { brokerId: actor.id } : {}) }, { now })).total
@@ -1662,17 +1703,17 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
       intent: "crm_brief",
       headline: personal
         ? (en ? "Your activity" : "نشاطك")
-        : (en ? `Agency activity: ${agg.deals} deals · ${agg.viewings} showings done · ${agg.calls} calls` : `نشاط الشركة: ${agg.deals} صفقة · ${agg.viewings} معاينة · ${agg.calls} مكالمة`),
+        : (en ? `Agency activity: ${agg.deals} deals · ${booked} showings booked · ${agg.calls} calls` : `نشاط الشركة: ${agg.deals} صفقة · ${booked} معاينة محجوزة · ${agg.calls} مكالمة`),
       windowLabel: en ? range.labelEn : range.labelAr,
       cards: [
         {
           kind: "metric_row",
-          comparisonLabel: comparisonDates(prevRange(range), en),
+          comparisonLabel: `${comparisonDates(whole, en)}${windowInfo.key === "today" ? (en ? ", up to this hour" : " لحد نفس الساعة") : ""}`,
           items: [
             withDelta({ label: en ? "Calls" : "مكالمات", value: agg.calls, tone: "neutral" }, agg.calls, prevAgg.calls),
             // No delta: last window's bookings have since turned done/cancelled, so a comparison would mislead.
             { label: en ? "Showings booked" : "معاينات محجوزة", value: booked, tone: "neutral" },
-            ...(followUps === null ? [] : [{ label: en ? "Follow-ups due" : "متابعات النهارده", value: followUps, tone: "neutral" }]),
+            ...(followUps === null ? [] : [{ label: en ? "Follow-ups still open" : "متابعات لسه مفتوحة", value: followUps, tone: "neutral" }]),
             withDelta({ label: en ? "Showings done" : "معاينات تمت", value: agg.viewings, tone: "neutral" }, agg.viewings, prevAgg.viewings),
             withDelta({ label: en ? "Updates" : "تحديثات", value: agg.updates, tone: "ok" }, agg.updates, prevAgg.updates),
             withDelta({ label: en ? "New leads" : "ليدز جديدة", value: agg.leads, tone: "neutral" }, agg.leads, prevAgg.leads),
@@ -1739,7 +1780,7 @@ async function runOpenedNoFollowup(pool, actor, en) {
   const recommendedBrokers = canAssign ? await recommendedForAgency(pool, actor, new Set()) : [];
   return {
     intent: "crm_opened_no_followup",
-    headline: en ? `Offer link opened · ${total} without follow-up` : `اتفتح رابط العرض · ${total} بدون متابعة`,
+    headline: en ? `Offer link opened · ${total} without follow-up` : `فتحوا العرض ومحدش تابع · ${total}`,
     windowLabel: en ? "Offer link opened (grouped by client)" : "فتح رابط العرض (مجمّع حسب الليد)",
     cards: [
       ...(canNudge ? await HelperAnswers.byBroker(pool, actor, { queue: "opened-no-followup" }, { title: en ? "Opened, no follow-up" : "فتح العرض من غير متابعة", en, now: new Date() }) : []),
@@ -1757,6 +1798,7 @@ async function runOpenedNoFollowup(pool, actor, en) {
           version: Number(l.version || 1),
           assignee: l.assignee_name || null,
           assigneeId: l.assigned_broker_id || null,
+          ...(opened.get(l.id) ? { note: `${en ? "Opened" : "فتح العرض"} ${new Date(opened.get(l.id)).toLocaleString(en ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}` } : {}),
           createdAt: opened.get(l.id) ? new Date(opened.get(l.id)).toISOString() : null,
           lastAutoReminderAt: lastAutoReminderAt(l)
         }))
@@ -1777,11 +1819,13 @@ async function runApproachingSla(pool, actor, now, en) {
   const recommendedBrokers = canAssign ? await recommendedForAgency(pool, actor, new Set()) : [];
   return {
     intent: "crm_approaching_sla",
-    headline: rules.enabled
-      ? (en ? `${total} lead(s) approaching SLA deadline` : `${total} ليد قربوا على حد الـSLA`)
-      : (en ? `${total} lead(s) waiting 40–59 min (agency SLA off)` : `${total} ليد مستنيين 40–59 دقيقة (SLA مقفول)`),
+    headline: !total
+      ? (en ? "No lead is close to the reply limit" : "مفيش ليدز قربت على وقت الرد")
+      : rules.enabled
+      ? (en ? `${total} lead(s) close to the reply limit` : `${total} ليد قربوا على وقت الرد`)
+      : (en ? `${total} lead(s) waiting 40–59 min` : `${total} ليد مستنيين من 40 لـ 59 دقيقة`),
     windowLabel: rules.enabled ? (en ? "Agency SLA deadline" : "حسب قاعدة SLA") : (en ? "Waiting 40–59 min" : "انتظار 40–59 دقيقة"),
-    cards: [
+    cards: !total ? [] : [
       ...(canNudge ? await HelperAnswers.byBroker(pool, actor, { queue: "approaching-sla" }, { title: en ? "Near the deadline" : "قربوا على الميعاد", en, now: now }) : []),
       {
         kind: "stuck_leads",
@@ -1806,7 +1850,7 @@ async function runApproachingSla(pool, actor, now, en) {
       }
     ],
     actions: [],
-    links: [{ label: en ? "More details" : "تفاصيل أكتر", screen: "LeadsList", params: { queue: "approaching-sla" } }],
+    links: !total ? [] : [{ label: en ? "More details" : "تفاصيل أكتر", screen: "LeadsList", params: { queue: "approaching-sla" } }],
     aiUsed: false
   };
 }
@@ -1908,7 +1952,9 @@ async function runClientMatches(pool, actor, routeInfo, text, en) {
     }
     fits = (r) => ok.has(r);
   } else {
-    const want = Q.fallbackParse(require("../domain/franco").toArabic(text))?.filters || {};
+    // "مين من الليدز" is the question, not a place to look for.
+    const asked = require("../domain/franco").toArabic(text).replace(/مين\s+(?:(?:من\s+)?(?:ال)?(?:ليدز|عملاء)|بيدور(?:\s+(?:على|علي))?|طالب)\s*/, "");
+    const want = Q.fallbackParse(asked)?.filters || {};
     const keys = (f) => (f.places || []).map((p) => `${p.kind}:${p.key}`);
     // A range the request leaves empty is no constraint; the asked range and the request's range must overlap.
     const overlap = (rMin, rMax, wMin, wMax) => (rMax ?? Infinity) >= (wMin ?? 0) && (rMin ?? 0) <= (wMax ?? Infinity);
@@ -2124,13 +2170,31 @@ function clientLookupAnswer(rows, selection, safeMode, lang) {
   };
 }
 
+/** Another wording of a guide question, as that question. A named person, client or area must be real, so that
+ * "show leads" or "resale deals" are never read as someone called "show" or a place called "resale". */
+async function guideWording(pool, actor, text) {
+  for (const { question, slots } of SearchQuestions.readings(text)) {
+    if (slots.area) {
+      const found = Places.findPlaces(slots.area); // the whole slot must be a place
+      if (!found.places.length || found.rest) continue;
+    }
+    if (slots.name) {
+      const { rows } = await pool.query("SELECT id, name FROM brokers WHERE agency_id = $1 AND is_active", [actor.agency_id]);
+      if (!Router.findMatchingBrokers(rows, slots.name).length) continue;
+    }
+    if (slots.client && !(await Leads.findByName(pool, actor, slots.client)).length) continue;
+    return question;
+  }
+  return text;
+}
+
 async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto", previousContext = null, homeContext = null, now = new Date(), voicePaid = false, freeAi = false, noAi = false, selection = null, actionId = null }) {
   // No credits or read-only: the fixed answers still run, the AI never does (every AI call throws and the quick reader answers).
   if (noAi) AI = { generateWithCascade: async () => { throw Object.assign(new Error("no credits"), { code: "PLAN_QUOTA_EXCEEDED" }); } };
   const en = langOf(actor) === "en";
   const lang = en ? "en" : "ar";
   const safeMode = Router.MODES.includes(mode) ? mode : "auto";
-  const originalText = String(text || "").trim().slice(0, 500);
+  const originalText = await guideWording(pool, actor, String(text || "").trim().slice(0, 500));
   const askedText = selection === "unit:find" ? `وحدات: ${originalText}` : selection === "unit:clients" ? `ليدز: ${originalText}` : originalText;
   const cleanText = Router.splitForcePrefix(askedText).text; // "وحدات:" / "ليدز:" prefix cut off
   const selectedBroker = freeAi && typeof selection === "string" && selection.startsWith("broker:") ? selection.slice(7) : null;
@@ -2159,6 +2223,15 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
         ? await Leads.findByName(pool, actor, q)
         : (await Leads.listLeads(pool, actor, { q, limit: 10, nameLookup: true }, { now })).rows;
       return clientLookupAnswer(rows, selection, safeMode, lang);
+    }
+    // "هات/فين/العميل/ليد <name>" or a bare L-ref. Falls through when nobody matches: "فين" may mean something else.
+    const asked = /^(?:(?:(?:هات|فين)\s+)?(?:العميل|الليد|ليد)|هات|فين)\s+(.+?)[؟?]*$|^(L-\d+)$/i.exec(cleanText);
+    if (asked && !HelperQuestions.read(Router.normalize(cleanText))) {
+      const q = (asked[1] || asked[2]).trim();
+      const rows = /^L-\d+$/i.test(q)
+        ? (await Leads.listLeads(pool, actor, { q, limit: 10, nameLookup: true }, { now })).rows
+        : await Leads.findByName(pool, actor, q);
+      if (rows.length) return clientLookupAnswer(rows, selection, safeMode, lang);
     }
     if (/^(?:assign|reassign|remind me|nudge|log (?:a |the )?call|cancel (?:the |a )?(?:viewing|showing)|schedule (?:a |the )?(?:viewing|showing|follow[ -]?up)|عين|فكرني|حدد معاينه|الغي معاينه|خلصت متابعه|كلمت(?!\s+كام))(?:\s|$)/.test(Router.normalize(cleanText))) {
       return {
@@ -2216,10 +2289,16 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     };
     return {
       intent: "crm_leads", modeUsed: safeMode, headline: names[tab][en ? 0 : 1] + ": " + count.total,
-      cards: own ? [] : await HelperAnswers.byBroker(pool, actor, { ...filter, ...service.HOME_CALL_TABS[tab] }, { tab, title: names[tab][en ? 0 : 1], en, now }),
+      cards: [
+        ...(own ? [] : await HelperAnswers.byBroker(pool, actor, { ...filter, ...service.HOME_CALL_TABS[tab] }, { tab, title: names[tab][en ? 0 : 1], en, now })),
+        ...(tab === "overdue_viewings" ? await HelperAnswers.lateShowings(pool, actor, filter, { en, now }) : [])
+      ],
       actions: [], aiUsed: false,
-      links: count.total > 0 ? [{ label: `${names[tab][en ? 0 : 1]} · ${count.total}`, screen: "LeadsList",
-        params: { tab, label: names[tab][en ? 0 : 1], ...(member ? { team: "members" } : own ? { broker: actor.id } : {}) } }] : []
+      links: count.total > 0 ? [{ label: `${names[tab][en ? 0 : 1]} · ${count.total}`,
+        // Overdue showings open the calendar's own list, which has each showing's date.
+        ...(tab === "overdue_viewings"
+          ? HelperAnswers.lateCalendar(actor, names[tab][en ? 0 : 1], { own })
+          : { screen: "LeadsList", params: { tab, label: names[tab][en ? 0 : 1], ...(member ? { team: "members" } : own ? { broker: actor.id } : {}) } }) }] : []
     };
   }
   if (safeMode !== "unit" && Authz.isTeamLead(actor) &&
@@ -2741,7 +2820,8 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       modeUsed: safeMode, intent: "crm_owner_priorities", aiUsed: false,
       headline: active.length ? (en ? "Lead queues that need attention" : "ليدز محتاجة تدخلك") : (en ? "No urgent lead queues right now" : "مفيش قوائم ليدز عاجلة دلوقتي"),
       windowLabel: en ? "Current queues" : "القوائم الحالية",
-      cards: active.flatMap((result) => result.cards),
+      // Each broker chart names its queue: the app draws it inside that queue's row; older builds show it below, by title.
+      cards: active.flatMap((result) => result.cards.map((c) => (c.kind === "bar_breakdown" ? { ...c, queue: result.cards[0].queue, title: `${result.headline.split(" · ")[0]} ${en ? "by broker" : "حسب البروكر"}` } : c))),
       actions: [], links: active.flatMap((result) => result.links)
     };
   }
@@ -3051,6 +3131,8 @@ async function withAvatars(pool, actor, answer) {
     o.avatarHidden = hidesAvatar(b?.role);
     o.avatarUrl = o.avatarHidden ? null : require("../lib/supabase").photoUrl(b?.avatar_path);
   }
+  // Your own lead keeps your name but carries no holder id, so no app build offers "ask for update" from yourself.
+  for (const c of answer.cards) if (c.kind === "stuck_leads") for (const i of c.items || []) if (i.assigneeId === actor.id) i.assigneeId = null;
   return answer;
 }
 
@@ -3090,7 +3172,8 @@ async function query(pool, params) {
       q: en ? "Compare agency performance this month vs last month" : "قارن أداء الشركة الشهر ده بالشهر اللي فات"
     });
   }
-  return { ...r, ...(!en && r.headline && { headline: rtlSafe(r.headline) }), suggestions: r.clarifyKind === "units_or_clients" ? r.suggestions : [...(r.suggestions || []), ...suggestions].slice(0, 3) };
+  const again = String(params.text || "").trim();
+  return { ...r, ...(!en && r.headline && { headline: rtlSafe(r.headline) }), suggestions: r.clarifyKind === "units_or_clients" ? r.suggestions : [...(r.suggestions || []), ...suggestions].filter((s) => s.q !== again).slice(0, 3) };
 }
 
 module.exports = { query, withAvatars };

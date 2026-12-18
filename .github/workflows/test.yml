@@ -145,3 +145,29 @@ jobs:
             exit 1
           }
           tail -n 5 browser.log
+
+  # Production deploy, only after the tests passed on main. Needs the secrets COOLIFY_DEPLOY_URL (the resource's deploy
+  # webhook) and COOLIFY_TOKEN, and Coolify's own auto deploy switched off (docs/runbook.md). Without them it does nothing.
+  deploy:
+    needs: [test, browser]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.test.result == 'success' && (needs.browser.result == 'success' || needs.browser.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Ask Coolify to deploy
+        env:
+          DEPLOY_URL: ${{ secrets.COOLIFY_DEPLOY_URL }}
+          TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          if [ -z "$DEPLOY_URL" ] || [ -z "$TOKEN" ]; then
+            echo "::warning::Deploy secrets are not set; nothing was deployed from here."; exit 0
+          fi
+          # Coolify builds the newest main, not this commit: if newer code landed, its own run deploys after its tests.
+          git fetch --quiet origin main
+          if ! git diff --quiet "$GITHUB_SHA" origin/main -- . ':(exclude)docs/**' ':(exclude)**.md'; then
+            echo "Newer code is on main; leaving the deploy to its run."; exit 0
+          fi
+          curl --fail --silent --show-error -H "Authorization: Bearer $TOKEN" "$DEPLOY_URL"

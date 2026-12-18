@@ -37,6 +37,7 @@ const re = (body) => new RegExp(`^(?:${body})$`);
 const RULES = [
   { key: "overall", test: re(`(?:ايه )?(?:ال)?(?:حاله|وضع|موقف) ${L}(?: ايه)?|${L} status|(?:overall )?status of ${L}`) },
   { key: "funnel", test: re(`(?:(?:عندنا|عندي) )?(?:كام|كم) ${L} في (?:ال)?فانل`) },
+  { key: "funnel", test: re(`${L} واقفين فين|كل مرحله فيها كام(?: ${L})?`) },
   { key: "funnel", test: re(`(?:(?:عندنا|عندي) )?(?:كام|كم) ${L} (?:مفتوح|مفتوحه|مفتوحين)(?: (?:عندنا|عندي))?`) },
   { key: "funnel", test: re(`(?:ال)?(?:فانل|funnel|pipeline|بايبلاين)(?: ${L})?(?: عامل ايه)?|${L} (?:funnel|pipeline|status|by stage)|(?:ال)?(?:فانل|حاله|وضع|موقف|مراحل) ${L}(?: ايه| عامل(?:ين)? ايه)?|${L} (?:حسب المرحله|وصلوا لفين|في اني مرحله|status ايه)|(?:status|overview) of ${L}`) },
   { key: "day", test: re(`(?:(?:انا )?(?:عندي|ورايا|مطلوب مني|المطلوب مني) (?:ايه|اي)(?: (?:ال)?(?:مطلوب|شغل))?|(?:ايه|اي) (?:اللي )?(?:عندي|ورايا|المطلوب|مطلوب مني|المطلوب مني|شغلي))(?: (?:${TODAY}))?|(?:شغل|مهام|جدول|يوم)(?:ي)? (?:${TODAY})|(?:شغلي|مهامي|يومي)(?: (?:${TODAY}))?|what do i have(?: to do)?(?: today)?|my (?:day|tasks)(?: today)?|today'?s tasks`) },
@@ -46,11 +47,15 @@ const RULES = [
   { key: "followups_today", test: re(`(?:(?:ال)?(?:متابعات|فولو اب)(?: (?:${TODAY}))?|متابعاتي(?: (?:${TODAY}))?|follow[ -]?ups?(?: (?:for )?today)?|my follow[ -]?ups(?: today)?|today'?s follow[ -]?ups)`) }
 ];
 
-const NEW_LEADS = re(`(?:(?:فريقي|الفريق)\\s+)?(?:(?:فيه|في|هل فيه|عندنا|عندي|جالنا|جالي|جاله|دخل|دخلنا|نزل|اتضاف)\\s+)?(?:(?:كام|كم|عدد)\\s+)?(?:(?:${L})\\s+${NEW}|${NEW}\\s+(?:${L})|(?:${L})(?= (?:(?:اتضاف|اتضافت|اتضافوا) )?(?:${WHEN})$)|new (?:leads?|clients?))(?:\\s+(?:جت|دخلت|اتضاف|اتضافت|اتضافوا|عندنا|عندي))?(?:\\s+(?:${WHEN}))?|how many new (?:leads|clients)(?: (?:${WHEN}))?|(?:جالنا|جالي|دخلنا|دخل) كام (?:${L})(?: (?:${WHEN}))?`);
+const NEW_LEADS = re(`مين جالنا(?: (?:${WHEN}))?|(?:(?:فريقي|الفريق)\\s+)?(?:(?:فيه|في|هل فيه|عندنا|عندي|جالنا|جالي|جاله|دخل|دخلنا|نزل|اتضاف)\\s+)?(?:(?:كام|كم|عدد)\\s+)?(?:(?:${L})\\s+${NEW}|${NEW}\\s+(?:${L})|(?:${L})(?= (?:(?:اتضاف|اتضافت|اتضافوا) )?(?:${WHEN})$)|new (?:leads?|clients?))(?:\\s+(?:جت|دخلت|اتضاف|اتضافت|اتضافوا|عندنا|عندي))?(?:\\s+(?:${WHEN}))?|how many new (?:leads|clients)(?: (?:${WHEN}))?|(?:جالنا|جالي|دخلنا|دخل) كام (?:${L})(?: (?:${WHEN}))?`);
 // Stage entries and calls made today: looked up through HOME_CALL_TABS (leads.js), one entered_<stage> tab per stage.
 const ENTERED = Object.entries(STAGE_WORDS).map(([stage, words]) => [stage, re(`(?:كام |كم )?(?:${L} )?(?:اللي )?(?:دخل|دخلو|دخلوا|اتنقل|اتنقلوا) (?:في )?(?:${words}) (?:${TODAY})`)]);
 const CALLS_MADE = re(`(?:كام )?(?:مكالمه|مكالمات) (?:اتعملت|اتعمل|اتعملو|اتعملوا|اتكلمت|اتكلم) (?:${TODAY})`);
 const CLIENTS_CALLED = re(`(?:(?:كلمت|اتكلمت) كام (?:عميل|عملاء|ليد|ليدز)|كام (?:عميل|عملاء|ليد|ليدز) (?:كلمت|اتكلمت)) (?:${TODAY})`);
+// "عملت كام مكالمة" / "انا كام مكالمة عملت": the asker's own count today, not their whole report card.
+const MY_CALLS = re(`(?:انا )?(?:عملت (?:انا )?(?:كام|كم) (?:مكالمه|مكالمات)|(?:كام|كم) (?:مكالمه|مكالمات) عملت)(?: انا)? (?:${TODAY})`);
+// First-person "I called" (كلمت / اتكلمت) is the asker's own, as "did I call" is in English.
+const I_CALLED = /(?:^|\s)(?:كلمت|اتكلمت)(?=\s|$)/;
 // English call counts: "how many calls did Mona make today" (one person: a name, resolved by the caller), "calls made today".
 const CALLS_EN = [
   { test: re("how many calls (?:did|have) i (?:make|made|done|do) today|my calls made today"), metric: "calls", mine: true },
@@ -113,7 +118,8 @@ function read(text) {
   const bare = q.replace(/\s+(?:عندي|بتوعي|بتاعتي)$/, "").replace(/^my\s+(?=new|leads|clients|interested|calls)/, "");
   for (const r of RULES) if (r.test.test(q) || r.test.test(bare)) return { key: r.key, mine };
   if (CALLS_MADE.test(bare)) return { key: "calls_made", mine, metric: "calls" };
-  if (CLIENTS_CALLED.test(bare)) return { key: "calls_made", mine, metric: "clients" };
+  if (CLIENTS_CALLED.test(bare)) return { key: "calls_made", mine: mine || I_CALLED.test(bare), metric: "clients" };
+  if (MY_CALLS.test(bare)) return { key: "calls_made", mine: true, metric: "calls" };
   for (const c of CALLS_EN) {
     const m = c.test.exec(bare);
     if (m) return { key: "calls_made", mine: Boolean(c.mine), metric: c.metric, ...(c.person ? { person: m[1] } : {}) };

@@ -325,6 +325,7 @@ async function previewOf(pool, actor, cmd, { en, selection, now }) {
   if (b.reply) return b.reply;
   const target = b.broker;
   if (cmd.kind === "helper_nudge") {
+    if (target.id === actor.id) return reply(en ? "That is you: there is no one else to ask." : "ده انت، مفيش حد تاني تطلب منه تحديث.");
     if (st.assigned_broker_id !== target.id) {
       const holder = b.rows.find((r) => r.id === st.assigned_broker_id)?.name;
       return reply(en ? `${name} is not with ${target.name}${holder ? `; ${holder} has them` : ""}.` : `${name} مش مع ${target.name}${holder ? `، ده مع ${holder}` : ""}.`);
