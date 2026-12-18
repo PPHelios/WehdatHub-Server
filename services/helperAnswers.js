@@ -116,9 +116,9 @@ async function byBroker(pool, actor, filter, { tab, title, en, now }) {
   return [{
     kind: "bar_breakdown", title: en ? "By broker" : "حسب البروكر",
     // shortcut: every holder is listed, cap it when agencies pass ~30 brokers.
-    rows: rows.map((b) => ({ key: String(b.id), label: b.name, count: b.count, link: tab === "overdue_viewings" && b.id !== "none"
-      ? lateCalendar(actor, `${title} · ${b.name}`, { broker: String(b.id) })
-      : { screen: "LeadsList", params: { ...to, broker: String(b.id), label: `${title} · ${b.name}` } } }))
+    // Late showings: `calendar` sends newer apps to the dated list. Released apps drop its broker there, so they keep this lead list.
+    rows: rows.map((b) => ({ key: String(b.id), label: b.name, count: b.count, link: { screen: "LeadsList", params: { ...to, broker: String(b.id), label: `${title} · ${b.name}`,
+      ...(tab === "overdue_viewings" && b.id !== "none" ? { calendar: lateCalendar(actor, `${title} · ${b.name}`, { broker: String(b.id) }).params } : {}) } } }))
   }];
 }
 
@@ -290,7 +290,8 @@ async function lateShowings(pool, actor, filter, { en, now }) {
         when: new Date(r.at).toLocaleString(en ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }),
         note: own ? (en ? "Your client · no result recorded" : "عميلك · النتيجة متسجلتش")
           : r.assigned_broker_id ? (en ? "No result recorded" : "النتيجة متسجلتش") : en ? "Unassigned" : "من غير بروكر",
-        assignee: own ? null : r.broker_name || null, assigneeId: own ? null : r.assigned_broker_id || null,
+        // The name stays on your own: released apps read a missing one as "No broker".
+        assignee: r.broker_name || null, assigneeId: own ? null : r.assigned_broker_id || null,
         createdAt: new Date(r.at).toISOString()
       };
     })

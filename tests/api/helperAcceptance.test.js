@@ -345,6 +345,20 @@ test("A broker's bar on overdue showings opens only theirs, for a team lead too"
   expect(await open(IDS.ACTORS.mona)).toEqual([]);
 });
 
+test("A late-showings bar opens that broker's lead list, with the calendar for newer apps; your own row keeps your name", async () => {
+  const me = await actorOf("owner");
+  const [lead] = await h.query("SELECT ref, assigned_broker_id, follow_up_kind, follow_up_status, next_follow_up_at FROM leads WHERE ref = 101");
+  await h.query("UPDATE leads SET assigned_broker_id = $1, follow_up_kind = 'viewing', follow_up_status = 'open', next_follow_up_at = $2 WHERE ref = 101", [me.id, new Date(CLOCK - 86400000)]);
+  const a = await ask("owner", "معاينات متأخرة");
+  await h.query("UPDATE leads SET assigned_broker_id = $1, follow_up_kind = $2, follow_up_status = $3, next_follow_up_at = $4 WHERE ref = 101",
+    [lead.assigned_broker_id, lead.follow_up_kind, lead.follow_up_status, lead.next_follow_up_at]);
+  const bar = a.cards.find((c) => c.kind === "bar_breakdown").rows.find((r) => r.key === me.id);
+  expect(bar.link).toMatchObject({ screen: "LeadsList", params: { tab: "overdue_viewings", broker: me.id, calendar: { homeQueue: "overdue", broker: me.id } } });
+  const mine = a.cards.find((c) => c.kind === "stuck_leads").items.find((i) => i.ref === "L-0101");
+  expect(mine.assignee).toBeTruthy();
+  expect(mine.assigneeId).toBeNull();
+});
+
 test("A stage answer names its leads, and a queue says how long each has waited", async () => {
   const stage = await ask("owner", "ليدز في التفاوض");
   const list = stage.cards.find((c) => c.kind === "stuck_leads");
