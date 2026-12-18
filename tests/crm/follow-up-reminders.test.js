@@ -215,7 +215,7 @@ test("Phase 4 scheduler replaces overlapping nudges, skips updated leads, and st
   const nearEnd = new Date(due.getTime() - 3 * 60000);
   expect(await LeadRules.warnLastSla(h.pool, { now: nearEnd })).toEqual({ warned: 1 });
   expect(await LeadRules.warnLastSla(h.pool, { now: nearEnd })).toEqual({ warned: 0 });
-  const { rows: [last] } = await h.query("SELECT title, urgent FROM notifications WHERE dedupe_key LIKE 'sla_last:%' AND lead_id = $1", [slaLead.id]);
+  const [last] = await h.query("SELECT title, urgent FROM notifications WHERE dedupe_key LIKE 'sla_last:%' AND lead_id = $1", [slaLead.id]);
   expect(last).toMatchObject({ urgent: true });
   expect(last.title).toMatch(/Last warning|آخر تنبيه/);
   // Even after 25h untouched, nudgeUntouched must not double-notify when SLA rules are active.
