@@ -3743,6 +3743,59 @@
       "ghostButton": ["text", "attrs"],
       "kv": ["pairs"]
     },
+    "web/views/kit/attrs.js": {
+      "cx": ["parts"],
+      "dataAttrs": ["data"],
+      "extraAttrs": ["attrs"],
+      "common": ["params", "base"]
+    },
+    "web/views/kit/button.js": {
+      "button": ["params"],
+      "confirmButton": ["o"]
+    },
+    "web/views/kit/errorPage.js": {
+      "errorPage": ["params"]
+    },
+    "web/views/kit/field.js": {
+      "field": ["label", "control"],
+      "textInput": ["o"],
+      "select": ["o"],
+      "textarea": ["o"],
+      "checkbox": ["params"],
+      "formActions": ["params"]
+    },
+    "web/views/kit/heading.js": {
+      "pageHeading": ["params"],
+      "card": ["params"]
+    },
+    "web/views/kit/index.js": {
+      "button": ["params"],
+      "confirmButton": ["o"],
+      "notice": ["params"],
+      "pageHeading": ["params"],
+      "card": ["params"],
+      "field": ["label", "control"],
+      "textInput": ["o"],
+      "select": ["o"],
+      "textarea": ["o"],
+      "checkbox": ["params"],
+      "phoneField": ["lang", "params"],
+      "formActions": ["params"],
+      "pager": ["params"],
+      "emptyState": ["params"],
+      "tag": ["params"],
+      "chip": ["params"],
+      "errorPage": ["params"]
+    },
+    "web/views/kit/lists.js": {
+      "pager": ["params"],
+      "emptyState": ["params"],
+      "tag": ["params"],
+      "chip": ["params"]
+    },
+    "web/views/kit/notice.js": {
+      "notice": ["params"]
+    },
     "web/views/ownerBar.js": {
       "TABS": "Array",
       "SUBS": "Object",

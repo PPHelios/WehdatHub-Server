@@ -4,20 +4,16 @@
 const { html, raw } = require("../html");
 const { icon } = require("../icons");
 const Charts = require("./charts");
+// pageHeading, card and field now live in the shared kit (views/kit); re-exported here so existing pages keep working.
+const { pageHeading, card } = require("./kit/heading");
+const { field } = require("./kit/field");
 
 /** One KPI pill; `tone` (good|bad|warn) colours the delta and the delta text always stays visible. */
 function kpi({ label, value, delta = "", tone = "" }) {
   return html`<div class="ui-kpi" data-figure><span class="ui-kpi-label">${label}</span><strong class="ui-kpi-val">${value}${delta ? html` <span class="ui-delta${tone ? ` ${tone}` : ""}">${delta}</span>` : ""}</strong></div>`;
 }
 
-function pageHeading({ title, glyph, description = "", actions = "" }) {
-  return html`<header class="ui-page-heading"><div><h1>${glyph ? icon(glyph, 24) : ""}${title}</h1>${description ? html`<p class="muted">${description}</p>` : ""}</div>${actions ? html`<div class="row wrap">${actions}</div>` : ""}</header>`;
-}
 
-/** A titled card; `id` is optional. */
-function card({ title = "", sub = "", id = "", body = "" }) {
-  return html`<section class="ui-card"${id ? html` id="${id}"` : ""}>${title ? html`<div class="ui-card-head"><h2>${title}</h2>${sub ? html`<span class="ui-card-sub">${sub}</span>` : ""}</div>` : ""}${body}</section>`;
-}
 
 /** A switch between sibling pages: items [[href, label], …]. */
 function seg(label, items, current) {
@@ -52,8 +48,6 @@ const tabBar = (label, items, { cls = "", data } = {}) => navOf(cls ? `ui-tabbar
 const subTabs = (label, items) => navOf("ui-tabbar is-sub", label, items);
 /** Period chips (same border as the tabs, smaller). */
 const periods = (label, items) => navOf("ui-periods", label, items);
-/** A filter field: label over input. `control` is the ready input/select markup. */
-const field = (label, control) => html`<label class="ui-field"><span>${label}</span>${control}</label>`;
 /** One aligned filter bar: fields (from field()), one submit button, hidden = {name: value}; data = {hook: value}. */
 function filterBar({ action, method = "get", fields = [], submit, hidden = {}, data = {}, cls = "" }) {
   return html`<form method="${method}" action="${action}" class="ui-filter${cls ? ` ${cls}` : ""}"${dataAttrs(data)}>${Object.entries(hidden).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}${fields}<button type="submit">${submit}</button></form>`;
