@@ -1339,6 +1339,7 @@
       "getConfig": []
     },
     "lib/notifications.js": {
+      "leadButtons": ["broker", "lead"],
       "aiCreditWarning": ["pool", "agencyId", "params"],
       "refusal": ["policy", "broker", "kind", "field", "value"],
       "saveChoices": ["pool", "broker", "input"],
@@ -1350,7 +1351,6 @@
       "CHANNELS": "Array",
       "KINDS_BY_ROLE": "Object",
       "kindsFor": ["broker"],
-      "leadButtons": ["broker", "lead"],
       "dailyKindsFor": ["broker"],
       "KIND_LABELS": "Object",
       "DAILY_KINDS": "Array",
@@ -2423,6 +2423,7 @@
       "LIVE_HOURS": "Number"
     },
     "services/leadRules.js": {
+      "warnLastSla": ["pool", "params"],
       "SWITCHABLE": "Array",
       "getRules": ["db", "agencyId"],
       "saveRules": ["pool", "manager", "input"],
