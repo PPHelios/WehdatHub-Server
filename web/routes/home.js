@@ -110,6 +110,10 @@ ${sections.length ? html`<section class="card list"><ul class="rows">${sections.
     const en = broker.preferred_lang === "en";
     const now = new Date();
     const work = TodayCards.priorities(pool, broker, now, req.query.scope, en, req.query.search === "1");
+    const live = () => require("../../services/liveLeads").forHome(pool, broker, now).catch(Swallow.logged(pool, "home.live", null));
+    if (req.query.live === "1" && req.get("HX-Request") === "true") {
+      return res.set("Cache-Control", "private, no-store").type("html").send(String(TodayCards.liveLeadsCard(await live(), en, req.session.csrf)));
+    }
     if (req.query.priorities === "1" && req.get("HX-Request") === "true") {
       return res.set("Cache-Control", "private, no-store").type("html").send(String(await work));
     }
@@ -117,13 +121,14 @@ ${sections.length ? html`<section class="card list"><ul class="rows">${sections.
     const window = ["today", "week", "month"].includes(req.query.window) ? req.query.window : "week";
     const scope = Today.homeScope(broker, req.query.scope);
     const taskPage = Math.min(10000, Math.max(0, parseInt(req.query.tasks, 10) || 0));
-    const [canAdd, actions, welcome, day, figures] = await Promise.all([
+    const [canAdd, actions, welcome, day, figures, liveLeads] = await Promise.all([
       require("../../services/unitRights").mayWrite(pool, broker), work, Onboarding.welcomeFor(pool, broker),
       Today.build(pool, broker, now, { taskOffset: taskPage * 8, taskLimit: 8, agenda, scope }).catch(Swallow.logged(pool, "home.brief", null)),
-      Today.performance(pool, broker, now, scope, window).catch(Swallow.logged(pool, "home.performance", null))
+      Today.performance(pool, broker, now, scope, window).catch(Swallow.logged(pool, "home.performance", null)),
+      live()
     ]);
     if (welcome) welcome.progress = await require("../../api/auth").onboardingOf(pool, broker).catch(Swallow.logged(pool, "home.setup", null));
-    return page(req, res, { title: en ? "Today" : "اليوم", body: require("../html").html`${require("../views/coach").coachTip("hubTabs", broker, en ? "en" : "ar")}${raw(String(todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, agenda, canAdd, scope, window, figures })))}` });
+    return page(req, res, { title: en ? "Today" : "اليوم", body: require("../html").html`${require("../views/coach").coachTip("hubTabs", broker, en ? "en" : "ar")}${raw(String(todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, agenda, canAdd, scope, window, figures, liveLeads, csrf: req.session.csrf })))}` });
   });
 
   // Leases being tracked: the broker's own, a team lead's team, or all for managers (services/leases.js list).
@@ -144,7 +149,7 @@ const fmtTime = (d, en) => new Date(d).toLocaleTimeString(en ? "en-GB" : "ar-EG"
 const fmtDay = (d, en) => new Date(d).toLocaleDateString(en ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long" });
 
 /** Today: the broker's day at a glance (counts, then the people who need them now with Call and WhatsApp). */
-function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, agenda, canAdd, scope, window, figures }) {
+function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, agenda, canAdd, scope, window, figures, liveLeads = null, csrf = "" }) {
   const d = day || { counts: { followUpsToday: 0, viewings: 0, newLeads: 0 }, tasks: [], moreTasks: 0, cards: {} };
   const chips = {
     late: [en ? "Late" : "متأخرة", "bad", (t) => (t.at ? fmtDay(t.at, en) : "")],
@@ -169,6 +174,7 @@ function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, a
   </div><a href="/app/leads/new" class="ui-btn">${icon("plus", 16)} ${en ? "Add lead" : "ضيف ليد"}</a></div>
   ${searchBar({ lang: en ? "en" : "ar", label: en ? "Search" : "بحث", placeholder: en ? "Search: 3-bed flat in New Cairo under 5M" : "دوّر: شقة 3 غرف في التجمع تحت 5 مليون" })}
 </section>
+${TodayCards.liveLeadsCard(liveLeads, en, csrf)}
 ${TodayCards.performance({ broker, scope, window, agenda, figures, en })}
 <div class="ui-kpis ui-home-kpis home-summary" aria-label="${en ? "My work" : "شغلي"}">
   ${count(d.counts.followUpsToday, en ? "My follow-ups today" : "متابعاتي النهارده", "/app/leads?tab=due_today&mine=1&anyKind=1", "calendar")}

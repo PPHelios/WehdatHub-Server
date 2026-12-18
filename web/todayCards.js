@@ -14,28 +14,21 @@ const Authz = require("../lib/authz");
 async function priorities(pool, broker, now, asked, en, search = false) {
   if (Authz.isDataEntry(broker) || Authz.isCrmOwner(broker)) return "";
   const scope = Today.homeScope(broker, asked);
-  const scopeName = scope === "agency" ? (en ? "Agency" : "الشركة") : scope === "team" ? (en ? "Team" : "الفريق") : (en ? "Me" : "أنا");
   const suffix = scope === "team" ? "&team=members" : scope === "me" ? "&mine=1" : "";
   const counts = await Today.attentionCounts(pool, broker, now, scope).catch(Swallow.logged(pool, "home.priorities", null));
-  const items = [
-    ["overdue_calls", en ? "Overdue calls" : "مكالمات متأخرة", `/app/leads?tab=overdue_calls${suffix}`, "phone"],
-    ["overdue_viewings", en ? "Overdue showings" : "معاينات متأخرة", `/app/calendar?homeQueue=overdue&scope=${scope}`, "calendar"],
-    ["waiting", en ? "Waiting over an hour for first contact" : "ليدز مستنية رد أكتر من ساعة", `/app/leads?queue=waiting-over-1h${suffix}`, "leads"],
-    ...(scope === "agency" ? [["unassigned", en ? "Assign new leads" : "وزّع الليدز من غير بروكر", "/app/leads?queue=unassigned", "team"]] : []),
-    ["calls_today", en ? "Calls left today" : "مكالمات باقي اليوم", `/app/leads?tab=calls_today${suffix}`, "phone"],
-    ["viewings_today", en ? "Showings left today" : "معاينات باقي اليوم", `/app/calendar?homeQueue=today&scope=${scope}`, "calendar"]
-  ];
-  if (!search) items.push(
-    ["uncontacted", en ? "Awaiting first contact" : "في انتظار أول تواصل", "/app/leads?queue=uncontacted" + suffix, "leads"],
-    ["no_next_step", en ? "No next step" : "من غير خطوة جاية", "/app/leads?tab=no_next_step" + suffix, "check"]
-  );
+  // The same ordered list the app gets in /today/home (services/today.js attentionItems); zeros are hidden on both.
+  const { scopeName, scopes, items } = Today.attentionOf(broker, counts, scope, en);
+  const shown = (counts ? items : []).filter((a) => a.count > 0)
+    .filter((a) => !search || !["uncontacted", "no_next_step"].includes(a.key))
+    .map((a) => [a.key, a.label, a.list ? `/app/leads?${new URLSearchParams(a.list)}${suffix}` : `/app/calendar?homeQueue=${a.calendar}&scope=${scope}`, a.icon, a.count]);
   const path = search ? "/app/search" : "/app/";
-  const canSwitch = search && Today.homeScope(broker, "me") !== Today.homeScope(broker);
+  const scopeLabel = (s) => Today.scopeName(s, en);
+  // Today has its own scope switch at the top of the page; the Search page shows one here.
   return html`<section class="ui-card home-priorities" data-home-priorities hx-get="/app/?priorities=1&search=${search ? 1 : 0}&scope=${scope}" hx-select="[data-home-priorities]" hx-trigger="refreshPriorities" hx-swap="outerHTML" hx-sync="this:drop">
     <div class="ui-card-head"><h2>${en ? "What needs attention" : "محتاج متابعة"} · ${scopeName}</h2>
-    ${canSwitch ? html`<a href="${path}?scope=${scope === "me" ? Today.homeScope(broker) : "me"}">${scope === "me" ? (en ? "Show team" : "عرض الفريق") : (en ? "Show mine" : "عرض بتوعي")}</a>` : ""}</div>
+    ${search && scopes.length > 1 ? seg(en ? "Scope" : "النطاق", scopes.map((s) => [`${path}?scope=${s}`, scopeLabel(s)]), `${path}?scope=${scope}`) : ""}</div>
     ${!counts ? html`<p role="alert">${en ? "Could not load priorities." : "معرفناش نحمّل الأولويات."} <button type="button" class="ui-btn quiet" data-retry>${en ? "Retry" : "جرّب تاني"}</button></p>` :
-      items.some(([key]) => counts[key]) ? html`<div class="home-actions">${items.filter(([key]) => counts[key] || (!search && counts[key] === 0)).map(([key, label, href, symbol]) => html`<a href="${href}"${counts[key] ? html` data-priority="${key}"` : html` class="is-clear"`}>${icon(symbol, 18)}<span>${label}</span><b>${counts[key]}</b></a>`)}</div>` :
+      shown.length ? html`<div class="home-actions">${shown.map(([key, label, href, symbol, n]) => html`<a href="${href}" data-priority="${key}">${icon(symbol, 18)}<span>${label}</span><b>${n}</b></a>`)}</div>` :
       html`<p class="ui-muted">${en ? "No pending calls, showings or first-contact alerts." : "مفيش مكالمات أو معاينات مطلوبة النهارده أو تنبيهات تواصل."} <a href="/app/leads">${en ? "Plan a follow-up" : "حدد متابعة"}</a></p>`}
   </section>`;
 }
@@ -55,6 +48,15 @@ function oldUnitsCard(c, en, csrf = "", back = "/app/") {
   ${o.total > o.items.length ? html`<a class="btn secondary" href="/app/units?status=active&old=1">${en ? `${o.total - o.items.length} more` : `${o.total - o.items.length} كمان`}</a>` : ""}
   </div>
 </details>`;
+}
+
+/** "572750.00 EGP" -> "572,750 EGP": thousands commas, cents only when there are any (the app's fmtHomeMoney). */
+function moneyText(raw) {
+  return String(raw).replace(/(\d+(?:\.\d+)?)\s*([A-Z]{3})\b/g, (_, digits, currency) => {
+    const n = Number(digits);
+    if (!Number.isFinite(n)) return `${digits} ${currency}`;
+    return `${Number.isInteger(n) ? n.toLocaleString("en-US") : n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
+  });
 }
 
 function infoCards(c, en) {
@@ -78,9 +80,12 @@ function infoCards(c, en) {
     const figure = c.money.received ?? c.money.paid;
     const title = c.money.scope === "agency" ? (en ? "Agency collections this month" : "تحصيل الشركة الشهر ده") :
       (en ? "Paid to you this month" : "اتدفع لك الشهر ده");
-    const estimate = figure.egp.missing.length ? (en ? "EGP estimate incomplete" : "تقدير الجنيه ناقص") : `≈ ${figure.egp.display}`;
+    // Amounts with thousands commas; the EGP estimate only when another currency is in the total (as in the app).
+    const estimate = figure.egp.missing.length ? (en ? "EGP estimate incomplete" : "تقدير الجنيه ناقص") : `≈ ${moneyText(figure.egp.display)}`;
+    const amounts = figure.original.map(moneyText).join(" + ");
+    const foreign = figure.original.some((amount) => !amount.endsWith(" EGP"));
     rows.push(html`<li><a class="listrow" href="/app/deals?money=1#money-overview"><span class="today-card-label">${icon("money", 18)} ${title}</span>
-      <span class="muted">${figure.original.length ? `${figure.original.join(" + ")} · ${estimate}` : (en ? "No collections yet" : "لسه مفيش تحصيل")}</span></a></li>`);
+      <span class="muted" dir="ltr">${figure.original.length ? (foreign ? `${amounts} · ${estimate}` : amounts) : (en ? "No collections yet" : "لسه مفيش تحصيل")}</span></a></li>`);
   }
   for (const ref of c.moneyFollowUps || []) {
     rows.push(html`<li><a class="listrow" href="/app/deals/${encodeURIComponent(ref)}#deal-money">
@@ -90,7 +95,12 @@ function infoCards(c, en) {
     rows.push(html`<li><a class="listrow" href="/app/deals/${encodeURIComponent(ref)}#deal-money">
       <span class="today-card-label">${icon("money", 18)} ${en ? "Confirm handover" : "أكد الاستلام"}</span><span dir="ltr">${ref}</span></a></li>`);
   }
-  for (const ref of c.moneyPayouts || []) {
+  // More than two payouts read as one row (the same in the app), opening the money overview.
+  const payouts = c.moneyPayouts || [];
+  if (payouts.length > 2) {
+    rows.push(html`<li><a class="listrow" href="/app/deals?money=1#money-overview" data-payouts="${payouts.length}">
+      <span class="today-card-label">${icon("money", 18)} ${en ? `${payouts.length} commissions ready to pay` : `${payouts.length} عمولات جاهزة للصرف`}</span></a></li>`);
+  } else for (const ref of payouts) {
     rows.push(html`<li><a class="listrow" href="/app/deals/${encodeURIComponent(ref)}#deal-money">
       <span class="today-card-label">${icon("money", 18)} ${en ? "Payout ready" : "عمولة جاهزة للصرف"}</span><span dir="ltr">${ref}</span></a></li>`);
   }
@@ -132,4 +142,48 @@ function performance({ broker, scope, window, agenda, figures, en }) {
   })}</div>`;
 }
 
-module.exports = { priorities, render, oldUnitsCard, performance };
+/**
+ * The live lead card on Today (services/liveLeads.js, the same data as the app's home): brokers and team leads see new
+ * leads waiting for first contact with the working time left before they move; owners and managers see leads with no
+ * broker and the broker to suggest. Refreshes itself every 30 seconds.
+ */
+function liveLeadsCard(live, en, csrf = "") {
+  const shell = (inner) => html`<section class="ui-card live-leads" data-live-leads hx-get="/app/?live=1" hx-select="[data-live-leads]" hx-trigger="every 30s" hx-swap="outerHTML">${inner}</section>`;
+  if (!live?.items?.length) return shell("");
+  const hidden = html`<input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back_to" value="/app/">`;
+  const lead = (ref) => `/app/leads/${encodeURIComponent(ref)}`;
+  const mins = (n) => (en ? `${n} min` : `${n} دقيقة`);
+  const timerOf = (it) => {
+    const t = it.timer;
+    if (!t) return html`<p class="live-lead-time" data-tone="warn">${en ? `Waiting ${mins(it.waitingMinutes)}` : `مستني من ${mins(it.waitingMinutes)}`}</p>`;
+    if (!t.running) return html`<p class="live-lead-time">${en ? `Timer starts ${t.startsAt}` : `العداد يبدأ ${t.startsAt}`}</p>`;
+    const left = Math.ceil(t.secondsLeft / 60);
+    const share = t.totalSeconds ? t.secondsLeft / t.totalSeconds : 0;
+    const tone = share <= 0.1 ? "bad" : share <= 0.5 ? "warn" : "ok";
+    return html`<div class="ui-prog live-lead-time" data-tone="${tone}"><span>${left > 0 ? (en ? `Moves to a colleague in ${mins(left)}` : `هيتحول لزميل بعد ${mins(left)}`) : (en ? "Moving now" : "بيتحول دلوقتي")}</span>
+      <progress max="${t.totalSeconds}" value="${t.secondsLeft}" aria-label="${en ? "Time left" : "الوقت الباقي"}"></progress></div>`;
+  };
+  const row = (it) => html`<li class="live-lead" data-live-lead="${it.ref}">
+    <a class="live-lead-head" href="${lead(it.ref)}"><b>${it.name}</b>${it.broker && !it.broker.me ? html` · <span>${it.broker.name}</span>` : ""}</a>
+    <p class="muted small">${[it.source, it.want].filter(Boolean).join(" · ") || (en ? "New lead" : "ليد جديد")}</p>
+    ${live.kind === "assign" ? html`<p class="live-lead-time" data-tone="warn">${en ? `Waiting ${mins(it.waitingMinutes)}` : `مستني من ${mins(it.waitingMinutes)}`}</p>` : timerOf(it)}
+    <div class="row actions">
+      ${it.phone ? html`<a class="ui-iconbtn" href="tel:+${it.phone}" aria-label="${en ? "Call" : "اتصال"}" title="${en ? "Call" : "اتصال"}">${icon("phone", 16)}</a><a class="ui-iconbtn" href="https://wa.me/${it.phone}" target="_blank" rel="noopener" aria-label="${en ? "WhatsApp" : "واتساب"}" title="${en ? "WhatsApp" : "واتساب"}">${icon("chat", 16)}</a>` : ""}
+      ${live.kind === "assign" ? html`
+        ${live.suggested ? html`<form method="post" action="${lead(it.ref)}/assign">${hidden}<input type="hidden" name="broker" value="${live.suggested.id}"><button class="ui-btn sm" type="submit">${en ? `Assign to ${live.suggested.name}` : `سلّمه لـ ${live.suggested.name}`}</button></form>` : ""}
+        <a class="ui-btn quiet sm" href="${lead(it.ref)}#assign">${en ? "Choose broker" : "اختار بروكر"}</a>
+        <form method="post" action="${lead(it.ref)}/claim">${hidden}<button class="ui-btn quiet sm" type="submit">${en ? "Take it" : "خده انت"}</button></form>`
+      : html`
+        <form method="post" action="${lead(it.ref)}/contacted">${hidden}<button class="ui-btn sm" type="submit">${en ? "I reached them" : "كلمته"}</button></form>
+        <form method="post" action="${lead(it.ref)}/contacted">${hidden}<input type="hidden" name="outcome" value="no_answer"><button class="ui-btn quiet sm" type="submit">${en ? "No answer" : "مردش"}</button></form>
+        ${it.broker && !it.broker.me ? html`<a class="ui-btn quiet sm" href="${lead(it.ref)}#assign">${en ? "Reassign" : "حوّله"}</a><form method="post" action="${lead(it.ref)}/claim">${hidden}<button class="ui-btn quiet sm" type="submit">${en ? "Take it" : "خده انت"}</button></form>` : ""}`}
+    </div>
+  </li>`;
+  const title = live.kind === "assign" ? (en ? "Leads waiting for a broker" : "ليدز مستنية بروكر") : (en ? "New leads to contact" : "ليدز جديدة تكلمها");
+  return shell(html`<div class="ui-card-head"><h2>${title} · ${live.total}</h2>
+    ${live.kind === "assign" && live.total >= 2 ? html`<form method="post" action="/app/leads/distribute-unassigned"><input type="hidden" name="_csrf" value="${csrf}"><button class="ui-btn quiet sm" type="submit">${en ? "Distribute equally" : "وزّع بالتساوي"}</button></form>` : ""}</div>
+    <ul class="rows">${live.items.map(row)}</ul>
+    ${live.more ? html`<a class="ui-btn quiet sm" href="/app/leads?queue=${live.kind === "assign" ? "unassigned" : "uncontacted"}">${en ? `${live.more} more` : `${live.more} كمان`}</a>` : ""}`);
+}
+
+module.exports = { liveLeadsCard, moneyText, priorities, render, oldUnitsCard, performance };

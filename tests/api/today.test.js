@@ -478,3 +478,34 @@ test("app /today/home and web Today counts and performance agree for solo owner,
   const soloHome = (await request(h.app.app).get("/api/v1/today/home?scope=agency").set("Authorization", `Bearer ${await token("owner")}`)).body;
   expect(soloHome.scope).toBe("me");
 });
+
+test("home sends one ordered What needs attention list, the same one the website's Today shows", async () => {
+  await Leads.captureLead(h.pool, await row("broker"), { phones: "01012345678", name: "Sara Late" });
+  await h.query("UPDATE leads SET follow_up_status = 'open', next_follow_up_at = $1, follow_up_kind = 'call' WHERE name = 'Sara Late'", [new Date(Date.now() - 3 * 86400000).toISOString()]);
+  const { attention } = (await home("broker")).body;
+  expect(attention.scope).toBe("me");
+  expect(attention.items.map((a) => a.key)).toEqual(["overdue_calls", "overdue_viewings", "waiting", "calls_today", "viewings_today", "uncontacted", "no_next_step"]);
+  expect(attention.items[0]).toMatchObject({ count: 1, list: { tab: "overdue_calls" } });
+  const Today = require("../../services/today");
+  const counts = await Today.attentionCounts(h.pool, await row("broker"), new Date(), "me");
+  expect(Object.fromEntries(attention.items.map((a) => [a.key, a.count]))).toEqual(Object.fromEntries(attention.items.map((a) => [a.key, counts[a.key]])));
+  const manager = (await home("admin")).body.attention;
+  expect(manager.items.some((a) => a.key === "unassigned")).toBe(true);
+});
+
+test("home's live lead card: a new lead waiting for the broker shows with the seconds left, the manager sees unassigned leads with a suggested broker", async () => {
+  await h.query("UPDATE agencies SET lead_rules = $2::jsonb WHERE id = $1", [h.BROKERS.broker.agency_id, JSON.stringify({ enabled: true, wait_minutes: 30, start: 0, end: 24, days: [0, 1, 2, 3, 4, 5, 6] })]);
+  await Leads.captureLead(h.pool, await row("broker"), { phones: "01012345678", name: "Fresh Lead" });
+  await h.query("UPDATE leads SET assigned_at = now(), response_due_at = now() + interval '20 minutes' WHERE name = 'Fresh Lead'");
+  const live = (await home("broker")).body.liveLeads;
+  expect(live).toMatchObject({ kind: "countdown", total: 1, more: 0 });
+  expect(live.items[0]).toMatchObject({ name: "Fresh Lead", broker: { me: true }, timer: { totalSeconds: 1800, running: true } });
+  expect(live.items[0].timer.secondsLeft).toBeGreaterThan(17 * 60);
+  expect(live.items[0].timer.secondsLeft).toBeLessThanOrEqual(20 * 60);
+  expect((await home("colleague")).body.liveLeads).toBeNull();
+  await h.query("UPDATE leads SET assigned_broker_id = NULL WHERE name = 'Fresh Lead'");
+  const assign = (await home("admin")).body.liveLeads;
+  expect(assign).toMatchObject({ kind: "assign", total: 1 });
+  expect(assign.items[0].broker).toBeNull();
+  expect(assign.suggested).toEqual(expect.objectContaining({ id: expect.any(String), openLeads: expect.any(Number) }));
+});

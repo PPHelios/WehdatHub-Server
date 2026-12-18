@@ -64,7 +64,8 @@ const HOME_TABS = ["calls_today", "overdue_calls", "viewings_today", "overdue_vi
 const TABS = ["all", ...Stages.STAGES, "upcoming", "rotation", "after_viewing", "due_today", "overdue", "no_answer", "no_next_step", "private", "portal"];
 const mayNudge = (b) => isManager(b) || isTeamLead(b);
 /** A same-site list address to come back to after a one-click action (never an outside link). */
-const backTo = (v) => (/^\/app\/leads(?:[?#][^\s]*)?$/.test(String(v || "")) ? String(v) : "/app/leads");
+// A lead list, or Today ("/app/": the live lead card's buttons).
+const backTo = (v) => (/^\/app\/(?:leads)?(?:[?#][^\s]*)?$/.test(String(v || "")) ? String(v) : "/app/leads");
 const withParam = (url, k, v) => url.replace(/#.*$/, "") + (url.includes("?") ? "&" : "?") + `${k}=${encodeURIComponent(v)}`;
 const upload = uploads([VOICE], { pool: "ai" }); // voice notes are read by the AI: the AI pool of slots
 
@@ -900,6 +901,9 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       // One-click buttons on a list row: back to that list with a one-line result.
       if ((r.ok || r.unchanged) && path === "contacted" && req.body.back_to) {
         return res.redirect(303, withParam(backTo(req.body.back_to), req.body.outcome === "no_answer" ? "noanswer" : "called", Card.refLabel((r.lead || lead).ref)));
+      }
+      if ((r.ok || r.unchanged) && (path === "assign" || path === "claim") && req.body.back_to) {
+        return res.redirect(303, withParam(backTo(req.body.back_to), "assigned", Card.refLabel((r.lead || lead).ref)));
       }
       if (r.ok || r.unchanged) return res.redirect(303, `${V.leadPath(r.lead || lead)}?done=${typeof doneKey === "function" ? doneKey(req) : doneKey}${r.eventId ? `&undo=${r.eventId}` : ""}`);
       const fresh = (await Leads.getLead(pool, req.session.broker, lead.id)) || lead;

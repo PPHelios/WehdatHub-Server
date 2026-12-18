@@ -137,13 +137,43 @@ async function coldCallCallbacksFor(pool, viewer, now) {
 }
 
 /** Resolve Home scope before loading any performance metrics. */
-function homeScope(viewer, asked) {
+/** The home scopes a viewer may switch between, the default first. */
+function homeScopes(viewer) {
   const manager = Authz.isManager(viewer);
   const teamLead = Authz.isTeamLead(viewer);
   const solo = Authz.isAgencyOwner(viewer) && viewer.workspace?.mode === "solo";
-  const allowed = solo ? ["me"] : Authz.isAgencyOwner(viewer) ? ["agency", "me"] : manager ? ["agency"] : teamLead ? ["team", "me"] : ["me"];
-  const fallback = allowed[0];
-  return allowed.includes(asked) ? asked : fallback;
+  return solo ? ["me"] : Authz.isAgencyOwner(viewer) ? ["agency", "me"] : manager ? ["agency"] : teamLead ? ["team", "me"] : ["me"];
+}
+
+function homeScope(viewer, asked) {
+  const allowed = homeScopes(viewer);
+  return allowed.includes(asked) ? asked : allowed[0];
+}
+
+const scopeName = (scope, en) => scope === "agency" ? (en ? "Agency" : "الشركة") : scope === "team" ? (en ? "Team" : "الفريق") : (en ? "Me" : "أنا");
+
+/**
+ * "What needs attention": one ordered list for the website's Today and the app's home (overdue first, then today, then waiting work).
+ * Each item says which list it opens (a leads tab or queue, or the calendar's home queue); the client adds the scope.
+ */
+const ATTENTION = [
+  { key: "overdue_calls", en: "Overdue calls", ar: "مكالمات متأخرة", list: { tab: "overdue_calls" }, icon: "phone" },
+  { key: "overdue_viewings", en: "Overdue showings", ar: "معاينات متأخرة", calendar: "overdue", icon: "calendar" },
+  { key: "waiting", en: "Waiting over an hour for first contact", ar: "ليدز مستنية رد أكتر من ساعة", list: { queue: "waiting-over-1h" }, icon: "leads" },
+  { key: "unassigned", en: "Assign new leads", ar: "وزّع الليدز من غير بروكر", list: { queue: "unassigned" }, icon: "team", agencyOnly: true },
+  { key: "calls_today", en: "Calls left today", ar: "مكالمات باقي اليوم", list: { tab: "calls_today" }, icon: "phone" },
+  { key: "viewings_today", en: "Showings left today", ar: "معاينات باقي اليوم", calendar: "today", icon: "calendar" },
+  { key: "uncontacted", en: "Awaiting first contact", ar: "في انتظار أول تواصل", list: { queue: "uncontacted" }, icon: "leads" },
+  { key: "no_next_step", en: "No next step", ar: "من غير خطوة جاية", list: { tab: "no_next_step" }, icon: "check" }
+];
+
+function attentionItems(counts, scope, en) {
+  return ATTENTION.filter((a) => !a.agencyOnly || scope === "agency").map((a) =>
+    ({ key: a.key, label: en ? a.en : a.ar, count: counts?.[a.key] ?? 0, ...(a.list ? { list: a.list } : { calendar: a.calendar }), icon: a.icon }));
+}
+
+function attentionOf(viewer, counts, scope, en) {
+  return { scope, scopeName: scopeName(scope, en), scopes: homeScopes(viewer), items: attentionItems(counts, scope, en) };
 }
 
 const homeLeadScope = (viewer, scope) => scope === "me" ? { brokerId: viewer.id } : scope === "team" ? { teamLeadId: "members" } : {};
@@ -427,7 +457,7 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
   const nextViewing = tasksOf({ ...personal, overdue: [] }).find((task) => task.kind === "viewing" && task.at && new Date(task.at) >= now) || null;
   const newLeads = personal.uncontacted;
   // The home tiles are the list counts behind each tap (services/leads.js listLeads), so they match the list.
-  const kpi = await homeKpis(pool, viewer, now, window, scope);
+  const [kpi, liveLeads] = await Promise.all([homeKpis(pool, viewer, now, window, scope), require("./liveLeads").forHome(pool, viewer, now)]);
   // The viewer's own cards count the same tabs they open (HOME_CALL_TABS), so a card's number is its list's.
   const [overdue, calls] = await Promise.all([Leads.HOME_CALL_TABS.overdue_calls, Leads.HOME_CALL_TABS.calls_today]
     .map((tab) => count({ brokerId: viewer.id, ...tab })));
@@ -492,8 +522,14 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
     coldOutputs(pool, viewer, scope, newLeadsSeries[window]),
     commissionTrends
   ]);
+  const attention = attentionOf(viewer, {
+    overdue_calls: kpi.overdue, overdue_viewings: kpi.overdueViewings, waiting: kpi.waiting, unassigned: kpi.unassigned,
+    calls_today: kpi.calls, viewings_today: kpi.viewingsToday, uncontacted: kpi.uncontacted, no_next_step: kpi.noNextStep
+  }, scope, lang === "en");
   return {
     summary: { decisions: decisionsOf(priorities) },
+    attention,
+    liveLeads,
     hour, ops, tomorrowViewings, completed: progress?.rows[0].n,
     overdue: kpi.overdue, calls: kpi.calls, unassigned: kpi.unassigned, waitingOver1h: kpi.waiting, viewingsToday: kpi.viewingsToday, overdueViewings: kpi.overdueViewings, newLeads: kpi.newLeads, uncontacted: kpi.uncontacted, noNextStep: kpi.noNextStep, scope, nextViewing,
     intake, approvals, commissions, leasesSoon,
@@ -573,4 +609,4 @@ async function overduePage(pool, viewer, offset) {
   return await oldUnits(pool, viewer, await scopeIds(pool, viewer), new Date(), 20, offset) || { total: 0, items: [] };
 }
 
-module.exports = { homeScope, homeLeadScope, attentionCounts, build, tasksOf, oldUnitsFor, oldUnits, scopeIds, home, homeShowings, performance, overduePage, OLD_AFTER_DAYS };
+module.exports = { homeScope, homeScopes, scopeName, attentionItems, attentionOf, homeLeadScope, attentionCounts, build, tasksOf, oldUnitsFor, oldUnits, scopeIds, home, homeShowings, performance, overduePage, OLD_AFTER_DAYS };

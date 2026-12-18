@@ -2424,6 +2424,10 @@
       "whoWants": ["pool", "actor", "listing", "params"],
       "sendToClient": ["pool", "actor", "leadKey", "listing", "params"]
     },
+    "services/liveLeads.js": {
+      "forHome": ["pool", "viewer", "now"],
+      "LIVE_HOURS": "Number"
+    },
     "services/leadRules.js": {
       "SWITCHABLE": "Array",
       "getRules": ["db", "agencyId"],
@@ -2987,6 +2991,10 @@
     },
     "services/today.js": {
       "homeScope": ["viewer", "asked"],
+      "homeScopes": ["viewer"],
+      "scopeName": ["scope", "en"],
+      "attentionItems": ["counts", "scope", "en"],
+      "attentionOf": ["viewer", "counts", "scope", "en"],
       "homeLeadScope": ["viewer", "scope"],
       "attentionCounts": ["pool", "viewer", "now", "scope"],
       "build": ["pool", "viewer", "now", "params"],
@@ -3372,6 +3380,8 @@
       "safeNext": ["next"]
     },
     "web/todayCards.js": {
+      "liveLeadsCard": ["live", "en", "csrf"],
+      "moneyText": ["raw"],
       "priorities": ["pool", "broker", "now", "asked", "en", "search"],
       "render": ["cards", "en"],
       "oldUnitsCard": ["c", "en", "csrf", "back"],

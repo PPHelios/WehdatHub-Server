@@ -153,3 +153,20 @@ test("team sales open a restricted list and exclude the team lead's own activity
   expect(mine.text).not.toContain("MINT-SALE");
   await agent.get(link.replace("scope=team", "scope=agency")).expect(403);
 });
+
+test("Today's live lead card: a new lead shows with its countdown and contact buttons, and 'I reached them' returns to Today", async () => {
+  const Leads = require("../../services/leads");
+  const [person] = await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]);
+  await h.query("UPDATE agencies SET lead_rules = $2::jsonb WHERE id = $1", [person.agency_id, JSON.stringify({ enabled: true, wait_minutes: 30, start: 0, end: 24, days: [0, 1, 2, 3, 4, 5, 6] })]);
+  await Leads.captureLead(h.pool, person, { name: "Live card lead", phones: "01034121099" });
+  await h.query("UPDATE leads SET stage = 'new', last_contact_at = NULL, assigned_at = now(), response_due_at = now() + interval '25 minutes' WHERE name = 'Live card lead'");
+  const { agent, csrf } = await signIn(h, "broker");
+  const card = await agent.get("/app/?live=1").set("HX-Request", "true").expect(200);
+  expect(card.text).toContain("Live card lead");
+  expect(card.text).toMatch(/<progress max="1800" value="\d+"/);
+  const ref = card.text.match(/data-live-lead="([^"]+)"/)[1];
+  const done = await agent.post(`/app/leads/${ref}/contacted`).type("form").send({ _csrf: csrf, back_to: "/app/" });
+  expect(done.status).toBe(303);
+  expect(done.headers.location).toMatch(/^\/app\/\?called=/);
+  expect((await agent.get("/app/?live=1").set("HX-Request", "true").expect(200)).text).not.toContain("Live card lead");
+});
