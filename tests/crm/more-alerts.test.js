@@ -75,8 +75,8 @@ describe("price drops (6.5)", () => {
   });
 });
 
-describe("daily cap on Telegram (6.5)", () => {
-  test("the cap holds on WhatsApp but not for a broker whose match alerts go to Telegram", async () => {
+describe("daily cap on match alerts (6.5)", () => {
+  test("the cap holds for every broker; a Telegram link no longer lifts it (alerts go to the app and website)", async () => {
     await lead("broker", "01012345678");
     await lead("colleague", "01112345678");
     await h.tgLink("colleague");
@@ -85,7 +85,7 @@ describe("daily cap on Telegram (6.5)", () => {
       await run({ dailyCap: 2 });
     }
     expect(await alerts("broker")).toHaveLength(2);
-    expect(await alerts("colleague")).toHaveLength(3);
+    expect(await alerts("colleague")).toHaveLength(2);
   });
 });
 

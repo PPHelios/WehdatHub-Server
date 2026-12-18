@@ -77,6 +77,29 @@ test("the channel does nothing without Firebase set up, sends to the broker's ph
   expect((await h.pool.query("SELECT token FROM device_tokens")).rows.map((x) => x.token)).toEqual([TOKEN]);
 });
 
+test("read on one device clears the others: a read or delete sends the phones a quiet message with the unread count", async () => {
+  const N = require("../../lib/notifications");
+  const broker = h.BROKERS.broker;
+  await h.pool.query("INSERT INTO device_tokens (broker_id, agency_id, token, platform) VALUES ($1, $2, $3, 'android')", [broker.id, broker.agency_id, TOKEN]);
+  const { privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify({ project_id: "p", client_email: "x@p.iam.gserviceaccount.com", private_key: privateKey.export({ type: "pkcs8", format: "pem" }) });
+  resetConfig();
+  const seen = [];
+  AppPush.setSenderForTests(async (_sa, token, payload) => {
+    seen.push(payload);
+    return { ok: true };
+  });
+  const add = (key) => h.pool.query("INSERT INTO notifications (agency_id, broker_id, kind, title, dedupe_key, status) VALUES ($1, $2, 'system_alert', 'Hi', $3, 'sent') RETURNING id", [broker.agency_id, broker.id, key]).then((r) => r.rows[0].id);
+  const a = await add("rs:1");
+  const b = await add("rs:2");
+  await N.markRead(h.pool, broker, a);
+  expect(seen.pop()).toEqual({ quiet: true, data: { kind: "read_sync", unread: "1" } });
+  await N.markRead(h.pool, broker, a); // already read: nothing to sync
+  expect(seen).toHaveLength(0);
+  await N.dismiss(h.pool, broker, b);
+  expect(seen.pop().data.unread).toBe("0");
+});
+
 test("/config tells the app its Firebase identifiers only when they are set and well formed", async () => {
   expect((await api().get("/api/v1/config")).body.firebase).toBeNull();
   const ok = { apiKey: "k", appId: "1:2:android:3", projectId: "p", messagingSenderId: "2" };

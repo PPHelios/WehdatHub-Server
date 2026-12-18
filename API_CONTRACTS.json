@@ -1069,6 +1069,8 @@
       "of": ["code", "lang"],
       "ofField": ["field", "lang"],
       "ofOrGeneric": ["code", "lang"],
+      "middleware": ["langOf", "params"],
+      "STATUS_CODES": "Object",
       "CODES": "Array"
     },
     "lib/excel.js": {
@@ -1321,6 +1323,7 @@
     "lib/navSpec.js": {
       "ROLES": "Array",
       "GROUPS": "Array",
+      "SECTIONS": "Array",
       "ITEMS": "Array",
       "TABS": "Object",
       "roleOf": ["broker"],
@@ -1345,6 +1348,8 @@
     },
     "lib/notifications.js": {
       "aiCreditWarning": ["pool", "agencyId", "params"],
+      "refusal": ["policy", "broker", "kind", "field", "value"],
+      "saveChoices": ["pool", "broker", "input"],
       "brokersWithRoles": ["pool", "agencyId", "roles"],
       "ownChoiceOf": ["broker", "kind"],
       "effectiveFor": ["pool", "broker", "kind"],
@@ -1359,12 +1364,13 @@
       "DAILY_LABELS": "Object",
       "DEFAULT_QUIET": "Object",
       "MERGE_WINDOW_MS": "Number",
-      "prefsOf": ["broker", "params"],
+      "prefsOf": ["broker"],
       "REMINDER_MINUTES": "Array",
       "inQuietHours": ["prefs", "now"],
       "quietEnd": ["prefs", "now"],
       "messageFor": ["rows", "lang"],
       "deliverRows": ["pool", "broker", "rows", "params"],
+      "syncRead": ["pool", "broker"],
       "notifyBroker": ["pool", "broker", "opts"],
       "withOutbox": ["pool", "now", "work"],
       "isolated": ["client", "work"],
@@ -2419,6 +2425,10 @@
       "whoWants": ["pool", "actor", "listing", "params"],
       "sendToClient": ["pool", "actor", "leadKey", "listing", "params"]
     },
+    "services/liveLeads.js": {
+      "forHome": ["pool", "viewer", "now"],
+      "LIVE_HOURS": "Number"
+    },
     "services/leadRules.js": {
       "SWITCHABLE": "Array",
       "getRules": ["db", "agencyId"],
@@ -2698,6 +2708,7 @@
     },
     "services/portalEnquiries.js": {
       "capture": ["pool", "actor", "text", "params"],
+      "paste": ["pool", "actor", "params"],
       "list": ["pool", "actor"],
       "assign": ["pool", "actor", "id", "params"],
       "linkUnit": ["pool", "actor", "id", "unitCode"],
@@ -2981,6 +2992,10 @@
     },
     "services/today.js": {
       "homeScope": ["viewer", "asked"],
+      "homeScopes": ["viewer"],
+      "scopeName": ["scope", "en"],
+      "attentionItems": ["counts", "scope", "en"],
+      "attentionOf": ["viewer", "counts", "scope", "en"],
       "homeLeadScope": ["viewer", "scope"],
       "attentionCounts": ["pool", "viewer", "now", "scope"],
       "build": ["pool", "viewer", "now", "params"],
@@ -3366,6 +3381,8 @@
       "safeNext": ["next"]
     },
     "web/todayCards.js": {
+      "liveLeadsCard": ["live", "en", "csrf"],
+      "moneyText": ["raw"],
       "priorities": ["pool", "broker", "now", "asked", "en", "search"],
       "render": ["cards", "en"],
       "oldUnitsCard": ["c", "en", "csrf", "back"],
@@ -3596,6 +3613,11 @@
       "CHANNEL": "String",
       "publish": ["pool", "evt"],
       "subscribe": ["pool", "agencyId", "topic", "handler"]
+    },
+    "lib/mySettings.js": {
+      "pickLang": ["v"],
+      "setLanguage": ["pool", "broker", "value"],
+      "setQuietLine": ["pool", "broker", "on"]
     },
     "lib/peopleGrid.js": {
       "validateTabsPayload": ["tabsIn"],

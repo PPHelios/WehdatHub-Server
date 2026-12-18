@@ -1,4 +1,4 @@
-// tests/api/portal-enquiries.test.js — The app's portal enquiry screen: read (saves nothing), capture + assign, repeat, managers only, and /leads/extract's portal flag.
+// tests/api/portal-enquiries.test.js — The app's portal enquiry screen: read (saves nothing), paste (the website's rules: phone needed, broker optional), repeat, managers only, and /leads/extract's portal flag.
 "use strict";
 
 jest.mock("../../lib/whatsapp", () => require("../harness/fake-whatsapp"));
@@ -60,19 +60,24 @@ test("capture with phone and broker creates the lead; the same enquiry twice is 
   expect(first.body.leadRef).toMatch(/^L-/);
   const lead = (await h.query("SELECT * FROM leads WHERE phone_e164 = '+201012345678'"))[0];
   expect(lead).toMatchObject({ source: "Dubizzle", assigned_broker_id: broker.id });
-  const again = await call("admin", "post", "/portal-enquiries", { message: sample() });
-  expect(again.status).toBe(200);
-  expect(again.body).toMatchObject({ deduped: true, id: first.body.id, assigned: false });
+  const again = await call("admin", "post", "/portal-enquiries", { message: sample(), phone: "01012345678", brokerId: broker.id });
+  expect(again.status).toBe(422);
+  expect(again.body).toMatchObject({ deduped: true, id: first.body.id, assigned: false, error: "already_assigned" });
   expect(await count()).toBe(1);
 });
 
-test("capture alone keeps the enquiry open; bad phone and non-portal text are 422 and save nothing", async () => {
-  const open = await call("admin", "post", "/portal-enquiries", { message: sample("Nawy") });
-  expect(open.status).toBe(201);
-  expect(open.body).toMatchObject({ assigned: false, leadRef: null });
-  expect((await call("admin", "get", "/portal-enquiries")).body.items).toHaveLength(1);
-  expect((await call("admin", "post", "/portal-enquiries", { message: sample("Nawy", "Other", "603956661"), phone: "bad", brokerId: h.BROKERS.broker.id })).status).toBe(422);
-  expect((await call("admin", "post", "/portal-enquiries", { message: "hello" })).status).toBe(422);
+test("the phone is needed and the broker is optional, as on the website; bad text saves nothing", async () => {
+  const noPhone = await call("admin", "post", "/portal-enquiries", { message: sample("Nawy") });
+  expect(noPhone.status).toBe(422);
+  expect(noPhone.body.error).toBe("phone_invalid");
+  expect(noPhone.body.message).toBeTruthy();
+  expect((await call("admin", "post", "/portal-enquiries", { message: sample("Nawy"), phone: "bad" })).status).toBe(422);
+  expect((await call("admin", "post", "/portal-enquiries", { message: "hello", phone: "01012345678" })).status).toBe(422);
+  expect(await count()).toBe(0);
+  const later = await call("admin", "post", "/portal-enquiries", { message: sample("Nawy"), phone: "01012345679" });
+  expect(later.status).toBe(201);
+  expect(later.body).toMatchObject({ assigned: true, deduped: false });
+  expect(later.body.leadRef).toMatch(/^L-/);
   expect(await count()).toBe(1);
 });
 
@@ -102,8 +107,19 @@ test("/leads/extract flags a portal enquiry for managers without the AI; other t
 
 test("two enquiries without a parsed name on the same listing are not called repeats", async () => {
   const noName = "Hi Kenzy Emad,\nYou have received a new enquiry on Dubizzle.\nProperty Link: https://www.dubizzle.eg/pm/503956661/2662e7a7-7689-4a1c-9803-42d7977cf71a";
-  const a = await call("admin", "post", "/portal-enquiries", { message: noName });
-  const b = await call("admin", "post", "/portal-enquiries", { message: noName });
+  const a = await call("admin", "post", "/portal-enquiries", { message: noName, phone: "01012345671" });
+  const b = await call("admin", "post", "/portal-enquiries", { message: noName, phone: "01012345672" });
   expect([a.status, b.status]).toEqual([201, 201]);
   expect(await count()).toBe(2);
+});
+
+test("the agency owner's portal alerts switch: the same service as the website's Settings; others are refused", async () => {
+  await h.seedBroker("owner");
+  expect((await call("owner", "get", "/settings/portal-alerts")).body).toEqual({ on: true });
+  expect((await call("owner", "put", "/settings/portal-alerts", { on: false })).body).toEqual({ on: false });
+  expect((await h.query("SELECT notify_prefs->'portal_muted' AS m FROM brokers WHERE id = $1", [h.BROKERS.owner.id]))[0].m).toBe(true);
+  expect((await call("owner", "get", "/settings/portal-alerts")).body).toEqual({ on: false });
+  expect((await call("owner", "put", "/settings/portal-alerts", { on: "no" })).status).toBe(422);
+  expect((await call("admin", "put", "/settings/portal-alerts", { on: true })).status).toBe(403);
+  expect((await call("admin", "get", "/settings/portal-alerts")).status).toBe(403);
 });

@@ -229,7 +229,7 @@ function memberCard(b, lang, speed, today, now, viewer = null, teamLeads = []) {
 function policyCard({ policy, viewer, lang, notice = null }) {
   const Policy = require("../../lib/notificationPolicy");
   const owner = isAgencyOwner(viewer);
-  const chOpts = [["", L(lang, "هو يختار", "They choose")], ["both", L(lang, "تيليجرام وإشعارات الموقع والتطبيق", "Telegram, website and app push")], ["telegram", L(lang, "تيليجرام بس", "Telegram only")], ["web", L(lang, "إشعارات الموقع والتطبيق", "Website and app push")]];
+  const chOpts = [["", L(lang, "هو يختار", "They choose")], ["both", L(lang, "التطبيق والموقع", "App and website")], ["app", L(lang, "التطبيق بس", "App only")], ["web", L(lang, "الموقع بس", "Website only")]];
   const freqOpts = [["", L(lang, "هو يختار", "They choose")], ["immediate", L(lang, "فوري", "Immediately")], ["hourly", L(lang, "كل ساعة", "Hourly")], ["daily", L(lang, "يومياً ٩ الصبح", "Daily at 9")]];
   return html`<form id="notify-policy" method="post" action="/app/team/policy" class="ui-card stack ui-compact-form" data-notify-policy>
   <div class="ui-card-head"><h2>${icon("bell", 19)} ${L(lang, "الإشعارات للفريق كله", "Notifications for the whole team")}</h2></div>

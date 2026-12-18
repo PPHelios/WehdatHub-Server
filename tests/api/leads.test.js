@@ -418,6 +418,21 @@ test("a closed follow-up is no longer the lead's next step", async () => {
   expect(done.body.lead.nextFollowUpAt).toBeNull();
 });
 
+test("Postpone a day moves the open follow-up one day on, the same service as the website's button", async () => {
+  const ref = (await call("broker", "post", "/leads", { phone1: "01112340011", name: "Later Please", lawfulBasis: "client_request" })).body.lead.ref;
+  const at = new Date(Date.now() + 3600 * 1000).toISOString();
+  const set = await call("broker", "post", `/leads/${ref}/follow-up`, { at, kind: "call" });
+  const moved = await call("broker", "post", `/leads/${ref}/follow-up/postpone`, { version: set.body.lead.version });
+  expect(moved.status).toBe(200);
+  expect(new Date(moved.body.lead.nextFollowUpAt).getTime() - new Date(set.body.lead.nextFollowUpAt).getTime()).toBe(86400000);
+  // Nothing open: the server's sentence, as on the website.
+  await call("broker", "post", `/leads/${ref}/follow-up/complete`, { version: moved.body.lead.version });
+  const none = await call("broker", "post", `/leads/${ref}/follow-up/postpone`, {});
+  expect(none.status).toBe(422);
+  expect(none.body).toMatchObject({ error: "no_open_follow_up" });
+  expect(none.body.message).toBeTruthy();
+});
+
 test("a lead tried with no answer stays new and still shows as stuck after two quiet weeks", async () => {
   const ref = (await call("broker", "post", "/leads", { phone1: "01112340010", name: "Quiet Tried", lawfulBasis: "client_request" })).body.lead.ref;
   const lead = (await call("broker", "get", `/leads/${ref}`)).body.lead;

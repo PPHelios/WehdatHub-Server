@@ -456,6 +456,14 @@ function register(api, { pool }) {
     return answer(req, res, lead, await Leads.completeFollowUp(pool, req.session.broker, lead.id, { version }));
   });
 
+  // "Postpone a day": the same service as the website's button (moves the open follow-up one Cairo day on).
+  api.post("/leads/:ref/follow-up/postpone", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    const lead = await load(req, res);
+    if (!lead) return;
+    return answer(req, res, lead, await Leads.postponeFollowUp(pool, req.session.broker, lead.id, { days: 1, version: versionOf(req.body || {}) }));
+  });
+
   api.post("/leads/:ref/follow-up", async (req, res) => {
     if (!(await writeGate(req, res))) return;
     const lead = await load(req, res);

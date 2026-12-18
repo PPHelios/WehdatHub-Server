@@ -40,7 +40,7 @@ const used = (who, n, kind = "reply") =>
 const event = (over = {}) => ({ kind: "match", dedupeKey: `ev:${++seq}`, title: "🏠 VIL-08 fits your client", url: "/app/notifications", ...over });
 const rowsOf = (who) => h.query("SELECT kind, channel, reason, status FROM notifications WHERE broker_id = $1 ORDER BY id", [h.BROKERS[who].id]);
 
-describe("one notification, one channel (Q15): Telegram, website, app; WhatsApp is no channel", () => {
+describe("notifications go to the website and the app only (Dec 18): Telegram and WhatsApp are no channel", () => {
   beforeAll(() => {
     process.env.TELEGRAM_BOT_TOKEN = "123:test";
     resetConfig();
@@ -49,47 +49,37 @@ describe("one notification, one channel (Q15): Telegram, website, app; WhatsApp 
     delete process.env.TELEGRAM_BOT_TOKEN;
     resetConfig();
   });
-  const tgTo = (who) => h.TG.outbox.filter((e) => e.method === "sendMessage" && e.chatId === String(h.TG_IDS[who]));
 
-  test("a linked broker with no choice gets Telegram and the website push together; nothing on WhatsApp", async () => {
+  test("a broker with no choice gets both pushes, even with Telegram linked; nothing on Telegram or WhatsApp", async () => {
     await h.tgLink("broker");
     await h.Push.subscribe(h.pool, h.BROKERS.broker);
-    const r = await N.notifyBroker(h.pool, await brokerRow("broker"), event());
-    expect(r).toMatchObject({ channel: "telegram", reason: "chosen", status: "sent" });
-    expect(tgTo("broker")).toHaveLength(1);
-    expect(tgTo("broker")[0].text).toMatch(/VIL-08 fits your client/);
+    const b = await brokerRow("broker");
+    expect(N.prefsOf(b).channels.match).toBe("both");
+    const r = await N.notifyBroker(h.pool, b, event());
+    expect(r).toMatchObject({ channel: "webpush", reason: "chosen", status: "sent" });
     expect(h.Push.sent).toHaveLength(1);
+    expect(h.TG.outbox).toHaveLength(0);
     expect(h.WA.outbox).toHaveLength(0);
     expect(await h.query("SELECT 1 FROM operation_logs WHERE operation_type = 'wa_outbound'")).toEqual([]);
   });
 
-  test("an old saved WhatsApp choice reads as no choice: Telegram and website when linked, else the website", async () => {
-    await h.query(`UPDATE brokers SET notify_prefs = '{"channels":{"match":"whatsapp"},"quiet":{"enabled":false}}' WHERE id = $1`, [h.BROKERS.broker.id]);
+  test("old saved Telegram or WhatsApp choices read as both; saving them stores both", async () => {
+    await h.query(`UPDATE brokers SET notify_prefs = '{"channels":{"match":"whatsapp","assignment":"telegram"},"quiet":{"enabled":false}}' WHERE id = $1`, [h.BROKERS.broker.id]);
     const b = await brokerRow("broker");
-    expect(N.CHANNELS).not.toContain("whatsapp");
-    expect(N.prefsOf(b, { telegramLinked: false }).channels.match).toBe("web");
-    expect(N.prefsOf(b, { telegramLinked: true }).channels.match).toBe("both");
-    await h.Push.subscribe(h.pool, h.BROKERS.broker);
-    const r = await N.notifyBroker(h.pool, b, event());
-    expect(r).toMatchObject({ channel: "webpush", status: "sent" });
-    expect(h.WA.outbox).toHaveLength(0);
+    expect(N.CHANNELS).toEqual(["both", "web", "app"]);
+    expect(N.prefsOf(b).channels).toMatchObject({ match: "both", assignment: "both" });
+    await N.savePrefs(h.pool, b, { channels: { match: "telegram", share_opened: "whatsapp" }, quiet: { enabled: false } });
+    expect((await brokerRow("broker")).notify_prefs.channels).toMatchObject({ match: "both", share_opened: "both" });
   });
 
-  test("Telegram chosen but not linked: web push takes it once, reason not_linked", async () => {
+  test("app only sends no website push; website only does", async () => {
     await h.Push.subscribe(h.pool, h.BROKERS.broker);
-    const b = await brokerRow("broker");
-    await N.savePrefs(h.pool, b, { channels: { match: "telegram" }, quiet: { enabled: false } });
-    const r = await N.notifyBroker(h.pool, await brokerRow("broker"), event());
-    expect(r).toMatchObject({ channel: "webpush", reason: "not_linked", status: "sent" });
-    expect(h.TG.outbox).toHaveLength(0);
+    await N.savePrefs(h.pool, await brokerRow("broker"), { channels: { match: "app" }, quiet: { enabled: false } });
+    expect(await N.notifyBroker(h.pool, await brokerRow("broker"), event())).toMatchObject({ channel: "inbox", reason: "no_push", status: "skipped" });
+    expect(h.Push.sent).toHaveLength(0);
+    await N.savePrefs(h.pool, await brokerRow("broker"), { channels: { match: "web" }, quiet: { enabled: false } });
+    expect(await N.notifyBroker(h.pool, await brokerRow("broker"), event())).toMatchObject({ channel: "webpush", status: "sent" });
     expect(h.Push.sent).toHaveLength(1);
-    expect(h.WA.outbox).toHaveLength(0);
-  });
-
-  test("saving the old value 'whatsapp' from a form is refused: it is stored as the website", async () => {
-    const b = await brokerRow("broker");
-    await N.savePrefs(h.pool, b, { channels: { match: "whatsapp" }, quiet: { enabled: false } });
-    expect((await brokerRow("broker")).notify_prefs.channels.match).toBe("web");
   });
 
   test("website chosen and no push enabled: the inbox alone (status skipped, reason no_push)", async () => {
@@ -102,33 +92,33 @@ describe("one notification, one channel (Q15): Telegram, website, app; WhatsApp 
   });
 
   test("the same event twice notifies once", async () => {
-    await h.tgLink("broker");
+    await h.Push.subscribe(h.pool, h.BROKERS.broker);
     const b = await brokerRow("broker");
     const ev = event({ dedupeKey: "same" });
     await N.notifyBroker(h.pool, b, ev);
     expect(await N.notifyBroker(h.pool, b, ev)).toEqual({ duplicate: true });
     await Promise.all([N.notifyBroker(h.pool, b, ev), N.notifyBroker(h.pool, b, ev)]);
     expect(await rowsOf("broker")).toHaveLength(1);
-    expect(tgTo("broker")).toHaveLength(1);
+    expect(h.Push.sent).toHaveLength(1);
   });
 
   test("alerts of one kind within 2 minutes go out as one grouped message", async () => {
-    await h.tgLink("broker");
+    await h.Push.subscribe(h.pool, h.BROKERS.broker);
     const b = await brokerRow("broker");
     await N.notifyBroker(h.pool, b, event({ title: "first" }));
     const q1 = await N.notifyBroker(h.pool, b, event({ title: "second" }));
     const q2 = await N.notifyBroker(h.pool, b, event({ title: "third" }));
     expect(q1).toMatchObject({ queued: true });
     expect(q2).toMatchObject({ queued: true });
-    expect(tgTo("broker")).toHaveLength(1);
+    expect(h.Push.sent).toHaveLength(1);
     // Another kind is not merged.
     await N.notifyBroker(h.pool, b, event({ kind: "share_opened", title: "opened" }));
-    expect(tgTo("broker")).toHaveLength(2);
+    expect(h.Push.sent).toHaveLength(2);
 
     expect(await N.deliverDue(h.pool, { now: new Date(Date.now() + 60 * 1000) })).toEqual({ delivered: 0, groups: 0 });
     expect(await N.deliverDue(h.pool, { now: new Date(Date.now() + 3 * 60 * 1000) })).toEqual({ delivered: 2, groups: 1 });
-    const grouped = tgTo("broker")[2].text;
-    expect(grouped).toMatch(/🔔 2 تنبيهات\n• second\n• third/);
+    expect(h.Push.sent).toHaveLength(3);
+    expect(h.Push.sent[2].payload.title).toMatch(/🔔 2 تنبيهات/);
     const rows = await h.query("SELECT title, reason, status, merged_into IS NOT NULL AS merged FROM notifications WHERE broker_id = $1 ORDER BY id", [h.BROKERS.broker.id]);
     expect(rows.map((r) => [r.title, r.status])).toEqual([
       ["first", "sent"],
@@ -152,16 +142,16 @@ describe("one notification, one channel (Q15): Telegram, website, app; WhatsApp 
     await h.Push.subscribe(h.pool, h.BROKERS.broker);
     const out = await N.deliverDue(h.pool, { now: new Date("2026-11-04T06:01:00Z") });
     expect(out).toEqual({ delivered: 1, groups: 1 });
-    // Not linked to Telegram: the default is the website push.
+    // The default is both pushes; the website's is the one set up here.
     expect(await rowsOf("broker")).toEqual([{ kind: "match", channel: "webpush", reason: "chosen", status: "sent" }]);
   });
 
   test("an inactive broker is never messaged; the url must be an /app/ path", async () => {
-    await h.tgLink("broker");
+    await h.Push.subscribe(h.pool, h.BROKERS.broker);
     const b = { ...(await brokerRow("broker")), is_active: false };
     expect(await N.notifyBroker(h.pool, b, event())).toMatchObject({ status: "skipped" });
     expect(h.WA.outbox).toHaveLength(0);
-    expect(h.TG.outbox).toHaveLength(0);
+    expect(h.Push.sent).toHaveLength(0);
     await expect(N.notifyBroker(h.pool, await brokerRow("broker"), event({ url: "https://evil.example" }))).rejects.toThrow(/\/app\//);
   });
 });
@@ -229,10 +219,10 @@ describe("website: inbox, log, settings, usage, push", () => {
     expect(save.status).toBe(303);
     const [b] = await h.query("SELECT notify_prefs, preferred_lang FROM brokers WHERE id = $1", [h.BROKERS.broker.id]);
     expect(b.preferred_lang).toBe("en");
-    expect(b.notify_prefs.channels).toMatchObject({ match: "web", assignment: "web", follow_up: "web" });
+    expect(b.notify_prefs.channels).toMatchObject({ match: "web", assignment: "both", follow_up: "both" });
     expect(b.notify_prefs.quiet).toEqual({ enabled: true, start: 23, end: 7 });
     const again = await me.agent.get("/app/settings");
-    expect(again.text).toContain('<select name="ch_match" data-kind="match" data-settings-preference><option value="web" selected>Website and app push</option></select>');
+    expect(again.text).toContain('<select name="ch_match" data-kind="match" data-settings-preference><option value="both">App and website</option><option value="app">App only</option><option value="web" selected>Website only</option></select>');
     expect(again.text).not.toMatch(/\(free\)/);
     expect(again.text).not.toMatch(/WhatsApp \(uses credits\)|value="whatsapp"/);
   });

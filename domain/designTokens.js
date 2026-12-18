@@ -43,7 +43,9 @@ const PALETTE_LIGHT = Object.freeze({
   "chart-1": "#138975", "chart-2": "#8270d8", "chart-3": "#d89c40", "chart-4": "#407fc1",
   "stage-new": "#659ac1", "stage-contacted": "#408497", "stage-interested": "#268370", "stage-viewing": "#766ba9",
   "stage-negotiation": "#b28237", "stage-lost": "#b7675d", "stage-future": "#86a4a2", "stage-junk": "#97a19b",
-  "dash-bg": "#f5f5f1", "agenda-ok-soft": "#eeeafe", "agenda-ok-ink": "#7057b1"
+  "dash-bg": "#f5f5f1", "agenda-ok-soft": "#eeeafe", "agenda-ok-ink": "#7057b1",
+  // The logo (web/icons.js, icons/icon.svg, the app's Logo, icon and splash): mint bars are action-1 to action-2, the centre bar gold.
+  "logo-gold-1": "#e2c16a", "logo-gold-2": "#c29741", "logo-gold-3": "#9e752a"
 });
 const PALETTE = Object.freeze({
   light: PALETTE_LIGHT,

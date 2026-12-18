@@ -40,7 +40,7 @@ describe("merge: who may save what", () => {
   test("a manager cannot change what the owner locked; the owner can", () => {
     const current = { match: { channel: "web", lock: "owner" } };
     expect(P.merge(current, manager, { match: { channel: "telegram" } })).toEqual({ error: "owner_locked", kind: "match" });
-    expect(P.merge(current, owner, { match: { channel: "telegram", lock: "owner" } }).policy.match).toEqual({ channel: "telegram", lock: "owner" });
+    expect(P.merge(current, owner, { match: { channel: "app", lock: "owner" } }).policy.match).toEqual({ channel: "app", lock: "owner" });
   });
 
   test("a manager may lock or set what the owner has not locked", () => {

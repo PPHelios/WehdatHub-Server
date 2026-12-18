@@ -148,7 +148,7 @@ describe("turns on Telegram", () => {
   });
 });
 
-describe("notifications on Telegram (step 2)", () => {
+describe("notifications never go to Telegram (they go to the app and the website)", () => {
   const N = require("../../lib/notifications");
   beforeAll(() => {
     process.env.TELEGRAM_BOT_TOKEN = "123:test";
@@ -159,34 +159,30 @@ describe("notifications on Telegram (step 2)", () => {
     resetConfig();
   });
   let seq = 0;
-  const event = (over = {}) => ({ kind: "match", dedupeKey: `tg-ev:${++seq}`, title: "🏠 VIL-08 fits your client", url: "/app/notifications", ...over });
+  // Noon in Cairo: outside the default quiet hours, whatever time the suite runs.
+  const event = (over = {}) => ({ kind: "match", dedupeKey: `tg-ev:${++seq}`, title: "🏠 VIL-08 fits your client", url: "/app/notifications", now: new Date("2026-10-25T10:00:00Z"), ...over });
   const toChat = (who) => h.TG.outbox.filter((e) => e.method === "sendMessage" && e.chatId === String(h.TG_IDS[who]));
 
-  test("a linked broker with no choice gets alerts on Telegram: free, no WhatsApp, no credits", async () => {
+  test("a linked broker with no choice gets alerts as a push, never on Telegram or WhatsApp", async () => {
     await h.tgLink("broker");
+    await h.Push.subscribe(h.pool, h.BROKERS.broker);
     const r = await N.notifyBroker(h.pool, await row("broker"), event());
-    expect(r).toMatchObject({ channel: "telegram", status: "sent" });
-    expect(toChat("broker")).toHaveLength(1);
-    expect(toChat("broker")[0].text).toMatch(/VIL-08 fits your client/);
+    expect(r).toMatchObject({ channel: "webpush", status: "sent" });
+    expect(toChat("broker")).toHaveLength(0);
     expect(h.WA.outbox).toEqual([]);
-    expect(await h.query("SELECT 1 FROM operation_logs WHERE operation_type = 'wa_outbound'")).toEqual([]);
-    expect((await h.query("SELECT metadata->>'kind' AS kind FROM operation_logs WHERE operation_type = 'tg_outbound'"))[0].kind).toBe("notify_match");
   });
 
-  test("Telegram chosen but not linked: no Telegram, no WhatsApp; the website inbox keeps it", async () => {
+  test("an old Telegram choice reads as app and website; with no push the website inbox keeps it", async () => {
     await N.savePrefs(h.pool, h.BROKERS.broker, { channels: { match: "telegram" } });
-    // Noon in Cairo: outside the default quiet hours, whatever time the suite runs.
-    const r = await N.notifyBroker(h.pool, await row("broker"), event({ now: new Date("2026-10-25T10:00:00Z") }));
+    expect((await row("broker")).notify_prefs.channels.match).toBe("both");
+    const r = await N.notifyBroker(h.pool, await row("broker"), event());
     expect(r.channel).not.toBe("telegram");
     expect(h.TG.outbox).toEqual([]);
     expect(h.WA.outbox).toEqual([]);
-    const [n] = await h.query("SELECT channel, reason FROM notifications WHERE broker_id = $1", [h.BROKERS.broker.id]);
-    expect(n.reason).toBe("not_linked");
   });
 
-  test("an unlinked broker with no choice defaults to the website (WhatsApp is no channel)", async () => {
-    const prefs = N.prefsOf(await row("broker"), { telegramLinked: false });
-    expect(prefs.channels.match).toBe("web");
+  test("with no choice every broker defaults to app and website, linked or not", async () => {
+    expect(N.prefsOf(await row("broker"), { telegramLinked: false }).channels.match).toBe("both");
     expect(N.prefsOf(await row("broker"), { telegramLinked: true }).channels.match).toBe("both");
   });
 
@@ -201,12 +197,13 @@ describe("notifications on Telegram (step 2)", () => {
     expect(h.WA.outbox).toEqual([]);
   });
 
-  test("the settings page offers Telegram when the bot is on", async () => {
+  test("the settings page offers app and website, never Telegram", async () => {
     await h.tgLink("broker");
     const { signIn } = require("../harness/web");
     const me = await signIn(h, "broker");
     const page = await me.agent.get("/app/settings");
-    expect(page.text).toMatch(/<select name="ch_match"[^>]*><option value="both" selected>[^<]+<\/option><option value="telegram">[^<]+<\/option><option value="web">/);
+    expect(page.text).toMatch(/<select name="ch_match"[^>]*><option value="both" selected>[^<]+<\/option><option value="app">[^<]+<\/option><option value="web">/);
+    expect(page.text).not.toMatch(/<option value="telegram">/);
   });
 });
 

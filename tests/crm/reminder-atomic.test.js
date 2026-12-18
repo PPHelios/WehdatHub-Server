@@ -28,15 +28,15 @@ afterAll(() => {
 beforeEach(async () => {
   h = await createHarness();
   await h.query("DROP TRIGGER IF EXISTS zz_boom ON notifications");
-  await h.tgLink("broker");
-  await h.tgLink("colleague");
+  await h.Push.subscribe(h.pool, h.BROKERS.broker);
+  await h.Push.subscribe(h.pool, h.BROKERS.colleague);
 });
 afterAll(closeHarness);
 
 const row = async (who) => (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS[who].id]))[0];
 const day = (hour) => Stages.cairoDayAt(new Date(), 2, hour);
 const later = (d, minutes) => new Date(d.getTime() + minutes * 60000);
-const sentTo = (who) => h.TG.outbox.filter((m) => m.method === "sendMessage" && m.chatId === String(h.TG_IDS[who]));
+const sentTo = (who) => h.Push.sent.filter((m) => m.endpoint === `https://push.example.test/${h.BROKERS[who].id}`); // alerts are pushes now
 const buttonIds = (m) => (m.keyboard || []).flat().map((b) => b.callback_data);
 const rowsOf = (who) => h.query("SELECT * FROM notifications WHERE broker_id = $1 ORDER BY id", [h.BROKERS[who].id]);
 

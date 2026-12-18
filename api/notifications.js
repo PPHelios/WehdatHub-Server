@@ -4,12 +4,14 @@
 
 const Notifications = require("../lib/notifications");
 const Authz = require("../lib/authz");
+const { refLabel } = require("../domain/leadCard");
 const { addCairoDaysYmd, cairoMidnight } = require("../domain/assistantRouter");
 
 const PAGE = 20;
 
 function register(api, { pool }) {
-  // The broker's inbox, newest first. ?page=1.. ; `unread` is the badge number.
+  // The broker's inbox, newest first. ?page=1.. ; `unread` is the badge number. followUpRef: the lead of an open
+  // follow-up reminder (the website's Done / Postpone a day buttons), else null.
   api.get("/notifications", async (req, res) => {
     const { broker } = req.session;
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
@@ -19,7 +21,7 @@ function register(api, { pool }) {
     // Managers: "mine" when the related lead is theirs, the related unit is theirs, or nothing related; else "agency".
     const manager = Authz.isManager(broker);
     return res.json({
-      items: rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, url: r.url, created_at: r.created_at, read: Boolean(r.read_at), ...(manager ? { scope: Notifications.scopeOf(r, broker) } : {}) })),
+      items: rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, url: r.url, created_at: r.created_at, read: Boolean(r.read_at), followUpRef: r.follow_up_ref ? refLabel(r.follow_up_ref) : null, ...(manager ? { scope: Notifications.scopeOf(r, broker) } : {}) })),
       page,
       more,
       unread

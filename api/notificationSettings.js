@@ -46,7 +46,8 @@ function register(api, { pool }) {
     for (const k of kinds) {
       const row = given[k];
       if (!row || typeof row !== "object") continue;
-      if (Notifications.CHANNELS.includes(row.channel)) channels[k] = row.channel;
+      const channel = row.channel === "telegram" ? "both" : row.channel; // an older app may still send Telegram
+      if (Notifications.CHANNELS.includes(channel)) channels[k] = channel;
       if (typeof row.on === "boolean") on[k] = row.on;
       if (Policy.FREQUENCIES.includes(row.frequency)) frequency[k] = row.frequency;
     }
@@ -62,7 +63,7 @@ function register(api, { pool }) {
         if (!updated.rowCount) return false;
       }
       const { rows } = await client.query("SELECT notify_prefs, telegram_chat_id FROM brokers WHERE id = $1 AND agency_id = $2 FOR UPDATE", [broker.id, broker.agency_id]);
-      await Notifications.savePrefs(client, { ...broker, notify_prefs: rows[0]?.notify_prefs || {}, telegram_chat_id: rows[0]?.telegram_chat_id || null }, {
+      await Notifications.saveChoices(client, { ...broker, notify_prefs: rows[0]?.notify_prefs || {}, telegram_chat_id: rows[0]?.telegram_chat_id || null }, {
         channels,
         on,
         frequency,

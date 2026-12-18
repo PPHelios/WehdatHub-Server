@@ -605,10 +605,6 @@ main .today-head.home-header {
 main .today-head.home-header .today-meta { color: var(--muted); font-size: var(--t-sm); }
 main .today-head.home-header h1 { margin: 0; color: var(--ink); font-size: var(--t-fluid-title); overflow-wrap: anywhere; }
 .home-header .searchbox { min-inline-size: 0; width: 100%; box-sizing: border-box; }
-.home-summary { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
-.home-summary:not(:has(a)) { display: none; }
-.home-summary .ui-kpi { min-inline-size: 0; overflow-wrap: anywhere; }
-.home-summary .ui-kpi-val { white-space: normal; flex-wrap: wrap; }
 #my-tasks { scroll-margin-block-start: 90px; }
 #my-tasks .task .grow { min-inline-size: 0; overflow-wrap: anywhere; }
 @media (min-width: 920px) {
@@ -2135,3 +2131,13 @@ label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { bo
 .settings-page .notify-opts { display: grid; gap: var(--ui-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
 @media (min-width: 560px) { .settings-page .notify-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 900px) { .settings-page .notify-row { grid-template-columns: minmax(12rem, 1fr) minmax(0, 1.6fr); align-items: end; column-gap: var(--ui-4); } .settings-page .notify-head { flex-direction: column; align-items: flex-start; justify-content: center; } .settings-page .notify-head .muted { margin: 0; } }
+
+/* Today: the live lead card (web/todayCards.js liveLeadsCard); the bar turns amber at half time, red in the last tenth. */
+.live-leads:empty { display: none; }
+.live-lead { display: grid; gap: 6px; padding-block: 10px; border-block-end: var(--ui-hair); }
+.live-lead:last-child { border-block-end: 0; }
+.live-lead-head { color: var(--ink); text-decoration: none; }
+.live-lead .actions { flex-wrap: wrap; gap: 6px; }
+.live-lead-time { --chart-fill: var(--mint); font-size: var(--t-caption); margin: 0; }
+.live-lead-time[data-tone="warn"] { --chart-fill: var(--warn); color: var(--warn-ink); }
+.live-lead-time[data-tone="bad"] { --chart-fill: var(--bad); color: var(--bad-ink); }

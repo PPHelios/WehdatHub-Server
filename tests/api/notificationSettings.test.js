@@ -39,9 +39,9 @@ test("a broker sees only the alert kinds for their role, and saves channel, quie
   const saved = await api()
     .put("/api/v1/notification-settings")
     .set(auth(t))
-    .send({ kinds: { follow_up: { channel: "telegram", on: true } }, quiet: { enabled: false, start: 22, end: 8 }, reminderMinutes: [30, 120] });
+    .send({ kinds: { follow_up: { channel: "app", on: true } }, quiet: { enabled: false, start: 22, end: 8 }, reminderMinutes: [30, 120] });
   expect(saved.status).toBe(200);
-  expect(saved.body.kinds.follow_up.channel).toBe("telegram");
+  expect(saved.body.kinds.follow_up.channel).toBe("app");
   expect(saved.body.kinds.follow_up.on).toBe(true);
   expect(saved.body.kinds.follow_up.label.en).toBe("Follow-ups and showings");
   expect(saved.body.quiet.enabled).toBe(false);
@@ -75,4 +75,20 @@ test("the unit check switch belongs to data entry only: brokers, managers and ow
   await h.query("UPDATE agencies SET notify_policy = notify_policy || $2::jsonb WHERE id = $1", [h.AGENCY_A, JSON.stringify({ unit_check: { lock: "owner", on: false } })]);
   expect((await api().get(path).set(de)).body.agencyUnitChecks).toEqual({ enabled: false, locked: true });
   expect((await api().put(path).set(de).send({ agencyUnitChecks: true })).status).toBe(403);
+});
+
+test("a choice the office fixed is not saved from the app, as on the website", async () => {
+  await h.query("UPDATE agencies SET notify_policy = $2::jsonb WHERE id = $1", [h.AGENCY_A, JSON.stringify({ match: { lock: "owner", channel: "web" } })]);
+  const t = await login("broker");
+  const r = await api().put("/api/v1/notification-settings").set(auth(t)).send({ kinds: { match: { channel: "app", on: false } } });
+  expect(r.status).toBe(200);
+  expect(r.body.kinds.match.channel).toBe("web");
+  expect(r.body.kinds.match.locked).toBe("owner");
+  // The field the office left open still saves.
+  expect(r.body.kinds.match.on).toBe(false);
+  const stored = (await h.query("SELECT notify_prefs FROM brokers WHERE id = $1", [h.BROKERS.broker.id]))[0].notify_prefs;
+  expect(stored.channels?.match).not.toBe("app");
+  // Telegram is refused while it isn't linked, as on the website.
+  const tg = await api().put("/api/v1/notification-settings").set(auth(t)).send({ kinds: { follow_up: { channel: "telegram" } } });
+  expect(tg.body.kinds.follow_up.channel).not.toBe("telegram");
 });

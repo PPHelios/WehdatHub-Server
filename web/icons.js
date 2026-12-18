@@ -82,9 +82,15 @@ function icon(name, size = 24) {
   return raw(`<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="${SPRITE_URL}#i-${name}"/></svg>`);
 }
 
-/** WehdatHub mark: theme-aware green wings and a gold center. */
+/**
+ * WehdatHub mark, the same in light and dark: mint bars (action-1 to action-2) and a gold centre bar, all from
+ * domain/designTokens.js (stop colours set in app.css by class: the page's CSP allows no style attributes). The gradients use fixed ids; every copy on a page draws the same colours.
+ */
 const MARK = raw(
-  '<svg class="mark" viewBox="0 15 154 140" aria-hidden="true" focusable="false"><polygon points="10,20 32,55 32,150 10,150" fill="currentColor"/><polygon points="38,95 60,70 60,150 38,150" fill="currentColor"/><polygon points="66,62 88,35 88,150 66,150" fill="#C29741"/><polygon points="94,70 116,95 116,150 94,150" fill="currentColor"/><polygon points="122,55 144,20 144,150 122,150" fill="currentColor"/></svg>'
+  '<svg class="mark" viewBox="0 15 154 140" aria-hidden="true" focusable="false"><defs>' +
+    '<linearGradient id="wh-mark-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="mk-g1"/><stop offset="1" class="mk-g2"/></linearGradient>' +
+    '<linearGradient id="wh-mark-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="mk-y1"/><stop offset="0.52" class="mk-y2"/><stop offset="1" class="mk-y3"/></linearGradient></defs>' +
+    '<polygon points="10,20 32,55 32,150 10,150" fill="url(#wh-mark-green)"/><polygon points="38,95 60,70 60,150 38,150" fill="url(#wh-mark-green)"/><polygon points="66,62 88,35 88,150 66,150" fill="url(#wh-mark-gold)"/><polygon points="94,70 116,95 116,150 94,150" fill="url(#wh-mark-green)"/><polygon points="122,55 144,20 144,150 122,150" fill="url(#wh-mark-green)"/></svg>'
 );
 
 module.exports = { icon, MARK, PATHS, SPRITE };

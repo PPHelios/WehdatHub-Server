@@ -36,14 +36,15 @@ const notes = (who) => h.query("SELECT kind, title, body, channel FROM notificat
 const tgTo = (who) => h.TG.outbox.filter((m) => m.method === "sendMessage" && m.chatId === String(h.TG_IDS[who]));
 
 test("one stale unit: one question with Still available / Sold / Archive; fresh and developer units are left alone; once only", async () => {
+  await h.Push.subscribe(h.pool, h.BROKERS.broker);
   await unit("HP-1", 22);
   await unit("HP-2", 5);
   await unit("DEV-1", 40, { inventory_type: "developer_model" });
   expect(await UC.askStale(h.pool, { now: NOW })).toEqual({ asked: 1, brokers: 1 });
   const [n] = await notes("broker");
   expect(n.title).toBe("🤔 HP-1 لسه متاحة؟");
-  expect(n.channel).toBe("telegram");
-  expect(tgTo("broker").pop().keyboard ?? null).toBeNull();
+  expect(n.channel).toBe("webpush");
+  expect(tgTo("broker")).toHaveLength(0); // notifications never go to Telegram
   expect(h.WA.outbox).toHaveLength(0);
   expect((await UC.askStale(h.pool, { now: new Date(NOW.getTime() + 3600 * 1000) })).asked).toBe(0);
 });

@@ -6,7 +6,6 @@
 
 const Authz = require("../../lib/authz");
 const Enquiries = require("../../services/portalEnquiries");
-const Phone = require("../../domain/phone");
 const { html } = require("../html");
 
 const { emptyState } = require("../views/empty");
@@ -118,15 +117,7 @@ function register(web, { pool }) {
   // The paste box: keeps the message as an enquiry and makes it a lead in the same step; the ad link goes in the lead's log.
   web.post("/portal-enquiries/paste", async (req, res) => {
     if (!managersOnly(req, res)) return undefined;
-    const actor = req.session.broker;
-    const message = String(req.body.message || "").slice(0, 4000);
-    const phone = String(req.body.phone || "").trim();
-    const brokerId = String(req.body.broker_id || "").trim();
-    if (!Phone.toE164(phone)) return res.redirect(303, back("error=phone_invalid"));
-    const cap = await Enquiries.capture(pool, actor, message);
-    if (cap.outcome === "not_enquiry") return res.redirect(303, back("error=not_enquiry"));
-    if (cap.outcome !== "created" && cap.outcome !== "repeat") return res.redirect(303, back("error=error"));
-    const r = await Enquiries.assign(pool, actor, cap.outcome === "repeat" ? cap.id : cap.enquiry.id, { phone, ...assignment(brokerId) });
+    const r = await Enquiries.paste(pool, req.session.broker, { message: req.body.message, phone: req.body.phone, brokerId: req.body.broker_id });
     if (r.error) return res.redirect(303, back(`error=${encodeURIComponent(r.error)}`));
     return res.redirect(303, back(`done=${r.outcome === "created" ? "assigned" : r.outcome === "colleague" ? "colleague" : "merged"}`));
   });
