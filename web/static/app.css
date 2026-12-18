@@ -2868,12 +2868,12 @@ main:has(.leadcard .pick:checked) { padding-block-end: 130px; }
   details.sheet[open] > :not(summary) { animation: rise var(--dur) var(--ease); }
   .skeleton { background: linear-gradient(90deg, var(--soft) 25%, color-mix(in srgb, var(--soft) 55%, var(--card)) 50%, var(--soft) 75%); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; border-radius: var(--radius-field); color: transparent; }
   .chart-armed .bar { transform: scaleY(0); transform-origin: 50% 100%; transform-box: fill-box; }
-  .chart-armed.chart-in .bar { transform: none; transition: transform 500ms var(--ease); transition-delay: calc(var(--i, 0) * 30ms); }
+  .chart-armed.chart-in .bar { transform: none; transition: transform var(--ui-d-chart, 700ms) var(--ui-ease-out, ease-out); transition-delay: calc(var(--i, 0) * 30ms); }
   .meter.chart-armed > span { transform: scaleX(0); transform-origin: var(--grow-from, left center); }
   [dir="rtl"] .meter.chart-armed > span { --grow-from: right center; }
-  .meter.chart-armed.chart-in > span { transform: none; transition: transform 500ms var(--ease); }
+  .meter.chart-armed.chart-in > span { transform: none; transition: transform var(--ui-d-chart, 700ms) var(--ui-ease-out, ease-out); }
   .chart-armed .line { stroke-dasharray: 1; stroke-dashoffset: 1; }
-  .chart-armed.chart-in .line { stroke-dashoffset: 0; transition: stroke-dashoffset 500ms var(--ease); }
+  .chart-armed.chart-in .line { stroke-dashoffset: 0; transition: stroke-dashoffset var(--ui-d-chart, 700ms) var(--ui-ease-out, ease-out); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

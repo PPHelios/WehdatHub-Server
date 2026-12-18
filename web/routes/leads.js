@@ -60,7 +60,7 @@ const clientLangOf = (lead, lang) => (lead.lang === "en" || lead.lang === "ar" ?
 // The time picker's hours (Cairo) and a safe datetime-local value from a query string.
 const PICK_HOURS = [9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21];
 const validPicked = (v) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(v || "")) ? Stages.fromCairoLocal(v) : null);
-const HOME_TABS = ["calls_today", "overdue_calls", "viewings_today", "overdue_viewings"];
+const HOME_TABS = ["calls_today", "overdue_calls", "viewings_today", "overdue_viewings", "hot"];
 const TABS = ["all", ...Stages.STAGES, "upcoming", "rotation", "after_viewing", "due_today", "overdue", "no_answer", "no_next_step", "private", "portal"];
 const mayNudge = (b) => isManager(b) || isTeamLead(b);
 /** A same-site list address to come back to after a one-click action (never an outside link). */
@@ -436,7 +436,8 @@ ${rows.length
       overdue_viewings: L(lang, "معاينات متأخرة", "Overdue showings"),
       upcoming: L(lang, "متابعات جاية", "Upcoming"),
       rotation: L(lang, "روتيشن", "Rotation"),
-      after_viewing: L(lang, "بعد المعاينة", "After showing")
+      after_viewing: L(lang, "بعد المعاينة", "After showing"),
+      hot: L(lang, "عملاء مهتمين جداً", "Hot clients")
     };
     const tabLabel = (t) => extraLabels[t] || (
       t === "all" ? L(lang, "الكل", "All") : t === "due_today" ? L(lang, "النهارده", "Due today") : t === "overdue" ? L(lang, "متأخرة", "Overdue") : t === "no_answer" ? L(lang, "ما ردوش", "No answer") : t === "no_next_step" ? L(lang, "من غير خطوة جاية", "No next step") : t === "private" ? L(lang, "⭐ VIP", "⭐ VIP") : t === "portal" ? L(lang, "📩 الليدز الواردة", "📩 Incoming") : Stages.stageLabel(t, lang));

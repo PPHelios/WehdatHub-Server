@@ -20,7 +20,7 @@ async function priorities(pool, broker, now, asked, en, search = false) {
   const { scopeName, scopes, items } = Today.attentionOf(broker, counts, scope, en);
   const shown = (counts ? items : []).filter((a) => a.count > 0)
     .filter((a) => !search || !["uncontacted", "no_next_step"].includes(a.key))
-    .map((a) => [a.key, a.label, a.list ? `/app/leads?${new URLSearchParams(a.list)}${suffix}` : `/app/calendar?homeQueue=${a.calendar}&scope=${scope}`, a.icon, a.count]);
+    .map((a) => [a.key, a.label, a.list ? `/app/leads?${new URLSearchParams(a.list)}${suffix}` : a.team ? "/app/team" : `/app/calendar?homeQueue=${a.calendar}&scope=${scope}`, a.icon, a.count]);
   const path = search ? "/app/search" : "/app/";
   const scopeLabel = (s) => Today.scopeName(s, en);
   // Today has its own scope switch at the top of the page; the Search page shows one here.
