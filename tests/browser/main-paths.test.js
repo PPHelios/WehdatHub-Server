@@ -52,7 +52,9 @@ test.each([["en", 1440, true], ["ar", 375, false]])("landing tour, audience and 
     await pg.waitForSelector("#gp .dev-sc.on iframe");
     expect(await pg.locator(".grp:visible").count()).toBe(1);
     await pg.click('#viewSeg [data-view="agency"]');
-    expect(await pg.locator("#g3").isVisible()).toBe(true);
+    // The agency view opens on the office story ("Monday at the office").
+    expect(await pg.locator("#s4").isVisible()).toBe(true);
+    expect(await pg.locator(".grp:visible").count()).toBe(1);
     await pg.click("#lang");
     await pg.click(".actions .btn:visible");
     expect(await pg.locator("#bkForm").getAttribute("action")).toBe(open ? "/try?lang=ar" : "/try?lang=en");
