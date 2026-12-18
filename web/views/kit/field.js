@@ -11,11 +11,12 @@ const WIDTHS = new Set(["sm", "md", "lg", "full"]);
  * field({ label, control, hint, error, required, width: sm|md|lg|full, cls, data }): label, ready control markup,
  * an optional hint, and an error line that shows only when `error` is given.
  */
-function field(a, b) {
-  if (typeof a !== "object" || a === null || a.text !== undefined) return html`<label class="ui-field"><span>${a}</span>${b}</label>`;
-  const { label, control, hint = "", error = "", required = false, width = "md", cls = "", data } = a;
+function field(label, control) {
+  if (typeof label !== "object" || label === null || label.text !== undefined) return html`<label class="ui-field"><span>${label}</span>${control}</label>`;
+  const o = label;
+  const { hint = "", error = "", required = false, width = "md", cls = "", data } = o;
   if (!WIDTHS.has(width)) throw new Error(`kit.field: unknown width "${width}"`);
-  return html`<label${common({ cls, data }, "ui-field", `w-${width}`)}><span>${label}${required ? html` <b class="ui-req" aria-hidden="true">*</b>` : ""}</span>${control}${hint ? html`<small class="ui-form-hint">${hint}</small>` : ""}${error ? html`<small class="field-error is-on" role="alert">${error}</small>` : ""}</label>`;
+  return html`<label${common({ cls, data }, "ui-field", `w-${width}`)}><span>${o.label}${required ? html` <b class="ui-req" aria-hidden="true">*</b>` : ""}</span>${o.control}${hint ? html`<small class="ui-form-hint">${hint}</small>` : ""}${error ? html`<small class="field-error is-on" role="alert">${error}</small>` : ""}</label>`;
 }
 
 const boxAttrs = ({ name, required, error, placeholder, maxlength, dir, autocomplete, attrs }) =>
