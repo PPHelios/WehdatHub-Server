@@ -38,7 +38,7 @@ function applyLang(){
  $('.voice-query').setAttribute('aria-label',L('شوف مثال للبحث بالصوت','See voice search in action'));
  $('#menuB').setAttribute('aria-label',L('القائمة','Menu'));
  $$('[data-n]').forEach(e=>e.textContent=N(+e.dataset.n));
- buildTabs();renderPlans();applyTheme(document.documentElement.dataset.theme==='light'?'light':'dark');
+ renderHero();widgets();showCapture();buildTabs();renderPlans();applyTheme(document.documentElement.dataset.theme==='light'?'light':'dark');
 }
 const TOUR=['st','g1','gp','g2','g3'];
 function pickStory(id){
@@ -57,6 +57,8 @@ function setView(v){
  cmpSel=-1;ls.set('wh_view',v);syncForm(v);
  $$('#viewSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===v));
  $$('#viewSeg2 button').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v));
+ resetRole(v==='agency'?'manager':'broker');
+ report='web';gallery=v==='agency'?'web':'units';showCapture();
  period=v==='agency'?12:1;
  showTour(v==='agency'?'s4':'s1');
  renderPlans();
@@ -95,7 +97,9 @@ const web=body=>`<div class="webp">${body}</div>`;
 const DEFS={};
 
 /* ---------- units: voice commands / whatsapp / excel ---------- */
-const photo=(i,cls)=>`<img class="${cls}" src="${DATA.photos[i%DATA.photos.length]}" alt="">`;
+// Keep the same cover as each listing moves from search to sharing or an ad.
+const demoPhoto=i=>DATA.demos[[0,1,3,1,0,3,2][i%7]];
+const photo=(i,cls='')=>`<img class="${cls}" src="${demoPhoto(i)}" alt="">`;
 const UL=()=>[
  {price:3800000,c:'A1031',a:155,place:L('اللوتس','El Lotus')},
  {price:4400000,c:'A1044',a:170,place:L('النرجس','El Narges')},
@@ -184,10 +188,10 @@ DEFS.xl={
 
 const TD=()=>({
  w:[L('ليدز مستنية رد','Waiting for a reply'),[['user',L('ليد L-0042','Lead L-0042'),L('فيسبوك · مدينتي','Facebook · Madinaty'),L('٢ س','2h'),1],['user',L('ليد L-0045','Lead L-0045'),L('Bayut · التجمع','Bayut · New Cairo'),L('١ س','1h')],['user',L('ليد L-0047','Lead L-0047'),L('دوبيزل · الشيخ زايد','Dubizzle · Sheikh Zayed'),L('١ س','1h')]]],
- s:[L('معاينات النهارده','Today\'s showings'),[['pin',L('شقة ٣ غرف','3-room flat'),L('مدينتي','Madinaty'),L('١١:٠٠ ص','11:00 am')],['pin',L('فيلا','Villa'),L('التجمع','New Cairo'),L('٤:٣٠ م','4:30 pm')]]],
+ s:[L('معاينات النهارده','Today\'s showings'),[['pin',L('شقة ٣ غرف','3-room flat'),L('مدينتي','Madinaty'),L('١١:٠٠ ص','11:00 am')],['pin',L('فيلا','Villa'),L('التجمع','New Cairo'),L('٢:٠٠ م','2:00 pm')],['pin',L('شقة','Flat'),L('الشيخ زايد','Sheikh Zayed'),L('٤:٣٠ م','4:30 pm')]]],
  o:[L('مكالمات متأخرة','Overdue calls'),[['phone',L('ليد L-0031','Lead L-0031'),L('عرض سعر من ٣ أيام','Offer sent 3 days ago'),L('٣ أيام','3 days'),1]]],
  n:[L('مفيش تواصل (٢٤ س)','Not contacted in 24h'),[['clock',L('ليد L-0050','Lead L-0050'),L('ريفيرال · ٦ أكتوبر','Referral · 6th October'),L('١ يوم','1 day')],['clock',L('ليد L-0051','Lead L-0051'),L('فيسبوك · الرحاب','Facebook · Rehab'),L('١ يوم','1 day')],['clock',L('ليد L-0052','Lead L-0052'),L('Bayut · مدينتي','Bayut · Madinaty'),L('١ يوم','1 day')],['clock',L('ليد L-0053','Lead L-0053'),L('دوبيزل · التجمع','Dubizzle · New Cairo'),L('١ يوم','1 day')]]]});
-const BRK=()=>[{n:L('بروكر ١','Broker 1'),s:14,d:5,r:4},{n:L('بروكر ٢','Broker 2'),s:11,d:4,r:7},{n:L('بروكر ٣','Broker 3'),s:9,d:3,r:11},{n:L('بروكر ٤','Broker 4'),s:6,d:1,r:18}];
+const BRK=()=>[{n:L('أحمد','Ahmed'),s:14,d:5,r:4},{n:L('سلمى','Salma'),s:11,d:4,r:7},{n:L('عمر','Omar'),s:9,d:3,r:11},{n:L('نور','Nour'),s:6,d:1,r:18}];
 function setRank(d,m){
  const B=BRK(),ord=[...B].sort((a,b)=>m==='r'?a.r-b.r:b[m]-a[m]);
  $$('.rk',d.st).forEach((e,i)=>{const b=B[i];e.style.setProperty('--r',ord.indexOf(b));const v=b[m];e.style.setProperty('--w',(m==='r'?Math.max(8,100-v*4.5):v/15*100)+'%');$('b',e).textContent=m==='r'?`${N(v)} ${L('د','min')}`:N(v)});
@@ -201,7 +205,7 @@ DEFS.home={
  init(d){d.on('.kpi[data-k]',t=>{d.stop();openSheet(d,t.dataset.k)});d.on('.sx,.scrim',()=>{d.stop();closeSheet(d)})},
  build(d){
   const st=[[L('جديد','New'),18,'var(--brand)'],[L('اتكلمنا','Contacted'),12,'var(--ok)'],[L('مهتم','Interested'),9,'var(--brand-light)'],[L('معاينة','Showing'),7,'var(--warn)'],[L('تفاوض','Negotiation'),4,'var(--blue)'],[L('حجز','Reservation'),3,'var(--bad)'],[L('اتقفلت','Won'),2,'var(--brand)'],[L('ما تمّتش','Lost'),5,'var(--ok)']];
-  d.st.innerHTML=scr(hd(L('صباح الخير','Good morning'),L('الأولويات','Priorities')),`<div class="kg">${kpi('warn',L('ليدز مستنية رد','Waiting for a reply'),3,L('دوس للتفاصيل','Tap for details'),'button','data-k="w"')}${kpi('ok',L('معاينات النهارده','Today\'s showings'),2,L('دوس للتفاصيل','Tap for details'),'button','data-k="s"')}${kpi('crit',L('مكالمات متأخرة','Overdue calls'),1,L('دوس للتفاصيل','Tap for details'),'button','data-k="o"')}${kpi('',L('مفيش تواصل (٢٤ س)','Not contacted in 24h'),4,L('دوس للتفاصيل','Tap for details'),'button','data-k="n"')}</div>
+  d.st.innerHTML=scr(hd(L('صباح الخير','Good morning'),L('الأولويات','Priorities')),`<div class="kg">${kpi('warn',L('ليدز مستنية رد','Waiting for a reply'),3,L('دوس للتفاصيل','Tap for details'),'button','data-k="w"')}${kpi('ok',L('معاينات النهارده','Today\'s showings'),TD().s[1].length,L('دوس للتفاصيل','Tap for details'),'button','data-k="s"')}${kpi('crit',L('مكالمات متأخرة','Overdue calls'),1,L('دوس للتفاصيل','Tap for details'),'button','data-k="o"')}${kpi('',L('مفيش تواصل (٢٤ س)','Not contacted in 24h'),4,L('دوس للتفاصيل','Tap for details'),'button','data-k="n"')}</div>
   <div class="card cpt"><div class="t">${L('الليدز حسب المرحلة','Leads by stage')}</div><div class="sbar">${st.map(s=>`<i style="flex:${s[1]};background:${s[2]}"></i>`).join('')}</div><div class="sleg c">${st.slice(0,3).map(s=>`<div style="--c:${s[2]}"><span>${s[0]}</span><b>${N(s[1])}</b></div>`).join('')}</div></div>
   <div class="card cpt tgt"><div class="ring" style="width:64px;height:64px" role="img" aria-label="${L('هدف الشهر ٦٨٪','Monthly target 68%')}"><svg viewBox="0 0 100 100"><circle class="tr" cx="50" cy="50" r="42"/><circle class="pr" cx="50" cy="50" r="42"/></svg><b style="font-size:15px" data-cu="68" data-suf="${L('٪','%')}">${N(0)}</b></div><div class="mn"><div class="t">${L('هدف الشهر','Monthly target')}</div><div class="sl ok"><span>${L('اتحصل','Collected')}</span><b><span data-cu="1120000">0</span> ${EGP()}</b></div></div></div>`,`<div class="scrim"></div><div class="sheet"></div>`);
  },
@@ -277,8 +281,8 @@ DEFS.leads={
 /* round robin */
 DEFS.rr={
  build(d){
-  d.C=[4,2,3];d.last=-1;const B=[L('بروكر ١','Broker 1'),L('بروكر ٢','Broker 2'),L('بروكر ٣','Broker 3')];d.B=B;
-  d.st.innerHTML=scr(hd('',L('التوزيع بالدور','Round robin')),`<div class="rrs"><div class="rrc"><div class="t" style="font-size:15px;color:var(--ink)">${L('التوزيع بالدور','Round robin')}</div><div class="row"><span style="font-weight:500;font-size:13.5px">${L('وزّع الليدز الجديدة بالدور على البروكرز','Share new leads between brokers in turn')}</span><button class="tog on" type="button" role="switch" aria-checked="true" aria-label="${L('التوزيع بالدور','Round robin')}"></button></div><small>${L('اللي عنده أقل عدد ليدز مفتوحة بياخد الأول. لو العدد متساوي، التوزيع بيمشي بالدور.','The eligible broker with the fewest open leads goes first. Equal loads follow the rotation.')}</small></div>
+  d.C=[4,2,3];d.last=-1;const B=[L('أحمد','Ahmed'),L('سلمى','Salma'),L('عمر','Omar')];d.B=B;
+  d.st.innerHTML=scr(hd('',L('توزيع حسب ضغط الشغل','Workload distribution')),`<div class="rrs"><div class="rrc"><div class="t" style="font-size:15px;color:var(--ink)">${L('توزيع حسب ضغط الشغل','Workload distribution')}</div><div class="row"><span style="font-weight:500;font-size:13.5px">${L('وزّع الليدز الجديدة بالدور على البروكرز','Share new leads between brokers in turn')}</span><button class="tog on" type="button" role="switch" aria-checked="true" aria-label="${L('توزيع حسب ضغط الشغل','Workload distribution')}"></button></div><small>${L('اللي عنده أقل عدد ليدز مفتوحة بياخد الأول. لو العدد متساوي، التوزيع بيمشي بالدور.','The eligible broker with the fewest open leads goes first. Equal loads follow the rotation.')}</small></div>
   <div class="nlead"><span class="pill blue">Facebook</span><b class="nl">L-0061</b><span style="color:var(--muted)">${L('ليد جديد','New lead')}</span></div>
   ${B.map((b,i)=>`<div class="brk" data-i="${i}"><span class="av">${N(i+1)}</span><span><b>${b}</b><small>${L('ليدز مفتوحة','Open leads')}</small></span><span class="ct">${N(d.C[i])}</span></div>`).join('')}</div>`);
  },
@@ -294,7 +298,7 @@ DEFS.rr={
  }};
 /* privacy */
 const privHtml=()=>{
-  const B=[[L('بروكر ١','Broker 1'),[]],[L('بروكر ٢','Broker 2'),['L-0031','L-0034','L-0040']],[L('بروكر ٣','Broker 3'),[]]];
+  const B=[[L('أحمد','Ahmed'),[]],[L('سلمى','Salma'),['L-0031','L-0034','L-0040']],[L('عمر','Omar'),[]]];
   return `<div class="tm"><div class="t" style="font-size:14px;color:var(--ink)">${L('الفريق','Team')}</div>${B.map((b,i)=>`<div class="tmr" data-i="${i}"><span class="av">${N(i+1)}</span><span><b>${b[0]}</b><small>${i===1?L('٣ ليدز','3 leads'):L('نشط','Active')}</small></span>${i===1?`<button class="btn-l dx" type="button" style="width:auto;min-height:44px;padding-inline:14px;color:var(--bad-ink)">${L('إيقاف','Deactivate')}</button>`:`<span class="pill ok">${L('نشط','Active')}</span>`}</div>`).join('')}
   <div class="pool"><h6><span>${L('ليدز الشركة من غير بروكر','Company leads, no broker')}</span><b class="pc2">${N(0)}</b></h6><div class="lc"></div></div><div class="pill ok hid pf" style="align-self:flex-start">${L('الحساب اتقفل · خرج من التطبيق والموقع · مفيش حاجة اتمسحت','Account closed · signed out of the app and website · nothing deleted')}</div></div>`;
 };
@@ -358,11 +362,11 @@ DEFS.src={once:true,
  init(d){d.el.addEventListener('input',e=>{if(e.target.matches('.tbl input')){d.stop();calcRow(e.target.closest('tr'))}})},
  async run(d,c){if(RM)return;const s=d.st;await c.wait(1500);const i=$('tbody input',s);for(const v of [20000,22000,24000]){i.value=v;calcRow(i.closest('tr'));await c.wait(600)}}};
 /* ---------- 7 ads ---------- */
-const PLAT=()=>[[L('فيسبوك','Facebook'),L('شقة للبيع في مدينتي ٣ غرف • ١٥٠ متر • تشطيب كامل • دور تالت بإطلالة جاردن • السعر ٢٫٤ مليون جنيه. للمعاينة كلمني النهارده.','Flat for sale in Madinaty • 3 rooms • 150 m² • full finishing • 3rd floor, garden view • 2.4 million EGP. Call me today for a viewing.'),'1200×630',96],
- [L('إنستجرام','Instagram'),L('بيتك الجديد في مدينتي ✨ ٣ غرف · ١٥٠ م² · تشطيب كامل. ٢٫٤ مليون بس. ابعتلي رسالة وحدد معاينتك. #مدينتي #شقق_للبيع','Your new home in Madinaty ✨ 3 rooms · 150 m² · full finishing. Just 2.4M. Message me to book a viewing. #madinaty #flatsforsale'),'1080×1350',132],
- [L('واتساب','WhatsApp'),L('أهلاً! عندي شقة ٣ غرف في مدينتي، ١٥٠ متر، تشطيب كامل بـ ٢٫٤ مليون جنيه. تحب أبعتلك الصور والتفاصيل؟','Hi! I have a 3-room flat in Madinaty, 150 m², full finishing, for 2.4 million EGP. Want me to send the photos and details?'),'1080×1080',112],
- [L('دوبيزل','Dubizzle'),L('شقة للبيع – مدينتي | ٣ غرف نوم | ١٥٠ م² | تشطيب سوبر لوكس | ٢٬٤٠٠٬٠٠٠ ج.م | متاحة للمعاينة فورًا. اتصل بنا لحجز ميعاد.','Flat for sale – Madinaty | 3 bedrooms | 150 m² | super lux finishing | EGP 2,400,000 | Available to view now. Call to book a time.'),'1280×960',104]];
-const unitCard=()=>`<div class="unit">${photo(3,'unit-thumb')}<span><b>${L('شقة ٣ غرف في الشيخ زايد','3-room flat in Sheikh Zayed')}</b><small>A1061${L('، ','  ')}${L('١٦٥ م² · ٤٫٦ مليون','165 m² · 4.6M')}</small></span></div>`;
+const PLAT=()=>[[L('فيسبوك','Facebook'),L('شقة للبيع في مدينتي ٣ غرف • ١٤٠ متر • تشطيب كامل • دور تالت بإطلالة جاردن • السعر ٤٫٢ مليون جنيه. للمعاينة كلمني النهارده.','Flat for sale in Madinaty • 3 rooms • 140 m² • full finishing • 3rd floor, garden view • 4.2 million EGP. Call me today for a viewing.'),'1200×630',96],
+ [L('إنستجرام','Instagram'),L('بيتك الجديد في مدينتي ✨ ٣ غرف · ١٤٠ م² · تشطيب كامل. ٤٫٢ مليون بس. ابعتلي رسالة وحدد معاينتك. #مدينتي #شقق_للبيع','Your new home in Madinaty ✨ 3 rooms · 140 m² · full finishing. Just 4.2M. Message me to book a viewing. #madinaty #flatsforsale'),'1080×1350',132],
+ [L('واتساب','WhatsApp'),L('أهلاً! عندي شقة ٣ غرف في مدينتي، ١٤٠ متر، تشطيب كامل بـ ٤٫٢ مليون جنيه. تحب أبعتلك الصور والتفاصيل؟','Hi! I have a 3-room flat in Madinaty, 140 m², full finishing, for 4.2 million EGP. Want me to send the photos and details?'),'1080×1080',112],
+ [L('دوبيزل','Dubizzle'),L('شقة للبيع – مدينتي | ٣ غرف نوم | ١٤٠ م² | تشطيب كامل | ٤٬٢٠٠٬٠٠٠ ج.م | متاحة للمعاينة فورًا. اتصل بنا لحجز ميعاد.','Flat for sale – Madinaty | 3 bedrooms | 140 m² | full finishing | EGP 4,200,000 | Available to view now. Call to book a time.'),'1280×960',104]];
+const unitCard=()=>`<div class="unit">${photo(5,'unit-thumb')}<span><b>${L('شقة ٣ غرف في الشيخ زايد','3-room flat in Sheikh Zayed')}</b><small>A1061${L('، ','  ')}${L('١٦٥ م² · ٤٫٦ مليون','165 m² · 4.6M')}</small></span></div>`;
 function selPlat(d,i,now){
  const P=PLAT();d.pi=i;$$('.pc',d.st).forEach((x,j)=>x.setAttribute('aria-pressed',j===i));
  const pv=$('.pv2',d.st);pv.style.height=P[i][3]+'px';$('.sz',pv).innerHTML=P[i][0]+' – <bdi dir="ltr">'+P[i][2]+'</bdi>';
@@ -388,7 +392,7 @@ DEFS.ads={
 DEFS.link={
  build(d){
   d.st.innerHTML=scr(hd('',L('وحدة','Unit')),`${unitCard()}<div class="rows"><div class="hr"><span class="ic">${ic('share')}</span><span><b>${L('شارك الوحدة','Share the unit')}</b><small>${L('لينك للعميل','A link for the client')}</small></span><span></span></div></div>`,`<div class="scrim open"></div><div class="sheet open"><h4>${L('اللينك لمين؟','Who is the link for?')}</h4><div class="fld"><small>${L('كود الليد (L-0042) أو رقم موبايل','Lead code (L-0042) or mobile number')}</small><input class="inp li" style="border:0;padding:0;min-height:26px;background:none" aria-label="${L('كود الليد','Lead code')}"></div><button class="btn-m mk" type="button">${L('اعمل اللينك','Make the link')}</button><div class="lres"></div></div>
-  <div class="cl-ov"><div class="sh">${hd('',L('موبايل العميل','Client\'s phone'))}</div><div class="cb"><div class="cl-wa"><span>${L('شقة ٣ غرف في الشيخ زايد','3-room flat in Sheikh Zayed')}</span><code>${location.host}/s/k7Q2</code></div></div><div class="cl-pg">${photo(3,'pic')}<div class="bd"><b>${L('شقة ٣ غرف في الشيخ زايد','3-room flat in Sheikh Zayed')}</b><span class="pr2">${L('٤٫٦ مليون ج.م','4.6M EGP')}</span><small style="color:var(--muted)">${L('١٦٥ م² · تشطيب كامل','165 m² · full finishing')}</small><span class="btn-m" style="margin-block-start:6px">${L('اتصل بالبروكر','Call the broker')}</span></div></div></div>
+  <div class="cl-ov"><div class="sh">${hd('',L('موبايل العميل','Client\'s phone'))}</div><div class="cb"><div class="cl-wa"><span>${L('شقة ٣ غرف في الشيخ زايد','3-room flat in Sheikh Zayed')}</span><code>${location.host}/s/k7Q2</code></div></div><div class="cl-pg">${photo(5,'pic')}<div class="bd"><b>${L('شقة ٣ غرف في الشيخ زايد','3-room flat in Sheikh Zayed')}</b><span class="pr2">${L('٤٫٦ مليون ج.م','4.6M EGP')}</span><small style="color:var(--muted)">${L('١٦٥ م² · تشطيب كامل','165 m² · full finishing')}</small><span class="btn-m" style="margin-block-start:6px">${L('اتصل بالبروكر','Call the broker')}</span></div></div></div>
   <div class="ntf"><b>${L('👀 الليد فتح #A1061','👀 Client opened #A1061')}</b><small>${L('👀 الليد فتح رابط الوحدة #A1061. وقت مناسب تتابع معاه.','👀 Your client opened the link for #A1061. A good moment to follow up.')}</small></div>`);
  },
  init(d){d.on('.mk',()=>{d.stop();mkLink(d)})},
@@ -614,10 +618,12 @@ const clk=s=>{const m=Math.floor(s/60),x=s%60;return `${N(m)}:${x<10?N(0):''}${N
 const press=async(c,b)=>{b.classList.add('press');await c.wait(260);b.classList.remove('press')};
 // 1a: a Facebook lead lands and the home card starts its reply timer
 DEFS.nlead={
+ once:true,
+ init(d){d.on('.tmr-a button',()=>{d.stop();$('.tmr',d.st).innerHTML='<b>'+L('سجّل نتيجة التواصل عشان الليد يفضل معاك','Log the outcome to keep this lead')+'</b>';$('.ntf',d.st).classList.remove('on')})},
  build(d){
-  d.st.innerHTML=scr(hd(L('صباح الخير','Good morning'),L('الرئيسية','Home')),`<div class="tmr">
+  d.st.innerHTML=scr(hd(L('صباح الخير','Good morning'),L('الشاشة الرئيسية','Home screen')),`<div class="tmr">
   <div class="tmr-h"><span class="fb-i" aria-hidden="true">f</span><span><b>${L('ليد جديد من فيسبوك','New Facebook lead')}</b><small>${L('محمد · شقة ٣ غرف في مدينتي','Mohamed · 3-room flat in Madinaty')}</small></span></div>
-  <div class="tmr-t"><span>${L('اتصل في أول ١٥ دقيقة','Call within 15 minutes')}</span><b class="tmr-c">${clk(0)}</b></div>
+  <div class="tmr-t"><span>${L('اتصل في أول ١٥ دقيقة','Call within 15 minutes')}</span><b class="tmr-c">${clk(900)}</b></div>
   <div class="prog"><i></i></div>
   <div class="tmr-a"><button type="button" class="btn-m cl">${ic('phone')}${L('اتصل','Call')}</button><button type="button" class="btn-l">${ic('wa')}${L('واتساب','WhatsApp')}</button></div></div>
   <div class="t">${L('النهارده','Today')}</div><div class="rows">${hrow(['clock',L('معاينة ١٢:٣٠ م','Showing at 12:30 PM'),L('التجمع · شقة A1044','New Cairo · flat A1044'),''])}${hrow(['phone',L('متابعة ٤:٠٠ م','Follow-up at 4:00 PM'),L('سارة · فيلا في زايد','Sara · villa in Zayed'),''])}</div>`,
@@ -626,54 +632,127 @@ DEFS.nlead={
  async run(d,c){
   const s=d.st,card=$('.tmr',s);await c.wait(700);$('.ntf',s).classList.add('on');await c.wait(1800);$('.ntf',s).classList.remove('on');
   await c.wait(400);card.classList.add('on');await c.wait(600);
-  for(let t=0;t<=252;t+=12){$('.tmr-c',s).textContent=clk(t);$('.prog',s).style.setProperty('--w',Math.round(t/9)+'%');await c.wait(90)}
-  await c.wait(700);const b=$('.cl',s);await press(c,b);b.lastChild.textContent=L('بيتصل…','Calling…');await c.wait(2200);
+  for(let t=0;t<=240;t+=12){$('.tmr-c',s).textContent=clk(900-t);$('.prog',s).style.setProperty('--w',Math.round(100-t/9)+'%');await c.wait(90)}
+  await c.wait(900);
  }};
 // 1b: no answer, so pick the next action and its time
-DEFS.nact={
- build(d){
-  const O=[L('رد','Answered'),L('مردش','No answer'),L('معاودة اتصال','Call back')],A=[[ 'phone',L('اتصل تاني','Call again')],['wa',L('ابعت واتساب','Send WhatsApp')],['home',L('معاينة','Showing')]];
-  d.st.innerHTML=scr(hd(L('ليد','Lead'),L('محمد','Mohamed')),`<div class="cr"><span class="t">${L('المكالمة خلصت','Call ended')}</span><b>010 •••• 4521</b></div>
-  <div class="t">${L('حصل إيه؟','What happened?')}</div><div class="chips">${O.map((o,i)=>`<button type="button" class="chip" data-o="${i}">${o}</button>`).join('')}</div>
-  <div class="na"><div class="t">${L('الخطوة الجاية','Next action')}</div><div class="chips">${A.map((a,i)=>`<button type="button" class="chip" data-a="${i}">${ic(a[0])}${a[1]}</button>`).join('')}</div>
-  <div class="chips">${[L('بعد ساعتين','In 2 hours'),L('بكرة ١٠:٠٠ ص','Tomorrow 10:00 AM'),L('بعد يومين','In 2 days')].map((w,i)=>`<button type="button" class="chip" data-w="${i}">${w}</button>`).join('')}</div>
-  <button type="button" class="btn-m sv">${L('احفظ','Save')}</button></div><div class="res"></div>`);
- },
- init(d){d.on('.chip',t=>{d.stop();$$('.chip',t.parentNode).forEach(x=>x.setAttribute('aria-pressed',x===t));if(t.dataset.o)$('.na',d.st).classList.add('on')})},
- async run(d,c){
-  const s=d.st,pick=async q=>{const t=$(q,s);await c.wait(700);t.setAttribute('aria-pressed','true')};
-  await pick('[data-o="1"]');await c.wait(300);$('.na',s).classList.add('on');await pick('[data-a="0"]');await pick('[data-w="1"]');
-  await c.wait(600);await press(c,$('.sv',s));$('.na',s).classList.remove('on');
-  $('.res',s).innerHTML=hrow(['phone',L('اتصل بمحمد','Call Mohamed'),L('بكرة ١٠:٠٠ ص · هيوصلك تنبيه','Tomorrow 10:00 AM · you get a reminder'),`<span class="pill ok">${L('اتحفظ','Saved')}</span>`]);
-  await c.wait(2600);
- }};
-// 1c: next morning the follow-up is due, with the WhatsApp message already written
-DEFS.fup={
- build(d){
-  d.st.innerHTML=scr(hd(L('بكرة ١٠:٠٠ ص','Tomorrow 10:00 AM'),L('متابعة','Follow-up')),`<div class="hr urg"><span class="ic">${ic('phone')}</span><span><b>${L('اتصل بمحمد','Call Mohamed')}</b><small>${L('مردش امبارح ٩:٠٤ ص','No answer yesterday 9:04 AM')}</small></span><span class="pill warn">${L('دلوقتي','Now')}</span></div>
-  <div class="t">${L('رسالة جاهزة لو مردش تاني','A message ready if he doesn\'t pick up again')}</div><div class="wmsg fu"><span class="tt"></span></div>
-  <div class="tmr-a"><button type="button" class="btn-m">${ic('wa')}${L('راجع وابعت','Check and send')}</button><button type="button" class="btn-l">${ic('clock')}${L('أجّل','Later')}</button></div>`,
-  `<div class="ntf"><b>${L('🔔 ميعاد متابعة محمد','🔔 Time to follow up with Mohamed')}</b><small>${L('مردش امبارح. اتصل دلوقتي أو ابعت الرسالة الجاهزة.','No answer yesterday. Call now or send the ready message.')}</small></div>`);
- },
- async run(d,c){
-  const s=d.st;await c.wait(600);$('.ntf',s).classList.add('on');await c.wait(2000);$('.ntf',s).classList.remove('on');await c.wait(500);
-  await c.type($('.tt',s),L('أهلاً محمد، كلمتك امبارح بخصوص الشقة ٣ غرف في مدينتي. عندي كام اختيار مناسب، يناسبك نتكلم إمتى؟','Hi Mohamed, I called yesterday about the 3-room flat in Madinaty. I have a few good options. When suits you to talk?'),18);
-  await c.wait(2400);
- }};
-// 1d: the same alert on the website, cleared once seen on the phone
-DEFS.alert={
- build(d){
-  const R=[['bolt',L('ليد جديد من فيسبوك','New Facebook lead'),L('محمد · ٩:٠٠ ص','Mohamed · 9:00 AM')],['phone',L('ميعاد متابعة محمد','Follow up with Mohamed'),L('بكرة ١٠:٠٠ ص','Tomorrow 10:00 AM')],['user',L('العميل فتح اللينك','Client opened your link'),L('A1061 · من ٥ دقايق','A1061 · 5 minutes ago')]];
-  d.st.innerHTML=web(`<div class="al-w"><div class="al-b"><b>${L('الرئيسية','Home')}</b><span class="bell">${ic('bell')}<i class="dot">${N(3)}</i></span></div>
-  <div class="al-l"><div class="t">${L('التنبيهات','Notifications')}</div>${R.map((r,i)=>`<div class="hr al-r" data-i="${i}"><span class="ic">${ic(r[0])}</span><span><b>${r[1]}</b><small>${r[2]}</small></span><span class="pill">${L('جديد','New')}</span></div>`).join('')}</div>
-  <p class="al-n">${L('اللي تشوفه على الموبايل يتشال من الموقع، والعكس.','Seen on your phone? It clears on the website too, and back.')}</p></div>`);
- },
- async run(d,c){
-  const s=d.st;await c.wait(900);$('.al-l',s).classList.add('on');await c.wait(1400);
-  for(const r of $$('.al-r',s).slice(0,2)){r.classList.add('seen');$('.pill',r).textContent=L('اتشاف','Seen');const n=$('.dot',s);n.textContent=N(+(n.dataset.n=(n.dataset.n||3)-1));await c.wait(1100)}
-  await c.wait(2200);
- }};
-// 2b: a new unit matches a saved request
+
+let role='broker',arrived=false,done=false,detail='',gallery='web',report='web';
+function renderHero(){
+ $('#matches').innerHTML=`<b class="found">${L('٣ وحدات مطابقة','3 matching units')}</b>`+UL().map((u,i)=>`<span class="match-row"><img width="58" height="48" src="${demoPhoto(i)}" alt=""><strong>${u.place}</strong><span>${N(u.price)} ${EGP()}</span></span>`).join('');
+}
+function widgets(){
+ const visits=TD().s[1].map(([, ,place,time])=>time+' · '+place);
+ const team=role!=='broker';
+ const labels={
+  late:['phone',L('مكالمات متأخرة','Overdue calls'),[L('سارة · من ساعة','Sara · 1 hour late'),L('عمر · من نص ساعة','Omar · 30 min late')]],
+  waiting:['clock',L('مستنيين أول مكالمة','Awaiting first call'),[L('نور · من ساعتين','Nour · 2 hours'),L('علي · من ساعة ونص','Ali · 90 minutes')]],
+  visits:['pin',L('معاينات النهارده','Today’s showings'),team?visits.map((v,i)=>v+' · '+BRK()[[0,1,3][i]].n):visits.slice(0,2)],
+  goal:['bolt',L('تارجت الشهر','Monthly target'),[L('٣ من ٤ صفقات','3 of 4 deals'),L('١٥٠ ألف من ٢٠٠ ألف جنيه عمولة','EGP 150K of 200K commission')],L('٧٥٪','75%')],
+  assign:['users',L('ليدز من غير بروكر','Unassigned leads'),[L('ياسمين · فيسبوك','Yasmin · Facebook'),L('مروان · الموقع','Marwan · Website')]],
+  stuck:['user',L('ليدز واقفة','Stalled leads'),[L('نهى · تفاوض','Noha · Negotiation'),L('زياد · مهتم','Ziad · Interested')]],
+  approvals:['check',L('طلبات محتاجة موافقة','Pending approvals'),[L('أحمد · كشف تفاصيل المالك','Ahmed · Owner details')]]
+ };
+ const order={broker:['late','waiting','visits','goal'],lead:['waiting','late','stuck','visits'],manager:['assign','waiting','late','visits','approvals']}[role];
+ const action=role==='manager'?L('سلّم الليد لسلمى','Assign to Salma'):L('سجّل المكالمة','Log call');
+ const name={broker:L('أحمد','Ahmed'),lead:L('سلمى','Salma'),manager:L('جنى','Jana')}[role];
+ $('#roleHint').textContent={broker:L('ليد جديد؟ شوف الوقت المتبقي وسجّل مكالمتك من نفس الكارت.','See how much time is left and log the call right on the card.'),lead:L('تابع مين لسه مستني مكالمة من فريقك ومواعيد المعاينات.','See who is waiting for your team to call and check upcoming showings.'),manager:L('وزّع الليدز اللي ملهاش بروكر وراجع طلبات الفريق.','Assign unclaimed leads and review team requests.')}[role];
+ $('#incoming').textContent=arrived||done?L('جرّب تاني','Reset demo'):L('جرّب وصول ليد جديد','Simulate a new lead');
+ $$('#roles button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role===role));
+ if(arrived&&role==='manager')labels.assign[2].unshift(L('محمد · فيسبوك','Mohamed · Facebook'));
+ const active=labels[detail];
+ $('#smartPhone').innerHTML=`<div class="screen smart">
+ <div class="smart-top"><strong>${LM} ${L('وحدات هب','WehdatHub')}</strong>${ic('bell')}</div>
+ <strong>${L('أهلاً يا ','Welcome, ')}${name}</strong>
+ <div class="smart-top"><b>${L('النهارده','Today')}</b><span>${{broker:L('أنا','Me'),lead:L('الفريق','Team'),manager:L('الشركة','Agency')}[role]}</span></div>
+ <div aria-live="polite">${arrived?`<div class="live-demo"><b>${L('ليد جديد من فيسبوك','New Facebook lead')}</b><p>${L('محمد · شقة في مدينتي','Mohamed · Madinaty flat')}</p><strong>${role==='manager'?L('مستني توزيع','Unassigned'):L('باقي ٤ دقايق','4 minutes left')}</strong><button data-log>${action}</button></div>`:done?`<b>${role==='manager'?L('اتسلّم لسلمى','Assigned to Salma'):L('اتسجّلت المكالمة','Call logged')}</b>`:''}</div>
+ <b>${L('الأولويات','Priorities')}</b>
+ <div class="smart-grid">${order.map(k=>{const [icon,title,rows,count]=labels[k];return `<button data-widget="${k}"><strong>${count||N(rows.length)}${ic(icon)}</strong>${title}</button>`}).join('')}</div>
+ <div class="smart-search">${ic('mic')}${L('ابحث أو اسأل','Search or ask')}</div>
+ <div class="smart-nav" aria-hidden="true">${[['users',L('الفريق','Team')],['area',L('اللوحة','Dashboard')],['spark',L('بحث','Search')],['user',L('الليدز','Leads')],['funnel',L('المزيد','More')]].map(([i,t])=>`<span>${ic(i)}${t}</span>`).join('')}</div>
+ ${active?`<div class="smart-detail"><button data-back>${L('رجوع','Back')}</button><strong>${active[1]}</strong>${active[2].map(row=>`<p>${row}</p>`).join('')}</div>`:''}</div>`;
+}
+function resetRole(next){
+ role=next;arrived=done=false;detail='';widgets();
+}
+function showCapture(){
+ const choices={
+  web:[L('لوحة الشركة','Agency dashboard'),L('راجع الليدز والصفقات والعمولات على الموقع وعلى الموبايل.','Review leads, closed deals and commissions on desktop and mobile.')],
+  team:[L('أداء الفريق','Team performance'),L('قارن وقت الرد والمكالمات والمعاينات والصفقات لكل بروكر.','Compare response times, calls, showings and deals by broker.')],
+  targets:[L('تارجت كل بروكر','Individual targets'),L('شوف كل بروكر حقّق كام من تارجت الصفقات والعمولة الشهر ده.','See each broker’s progress against their monthly deal and commission targets.')],
+  campaigns:[L('الحملات','Campaigns'),L('راجع مصاريف الحملات وتكلفة الليد والصفقة قبل ما توزّع ميزانيتك.','Check spend and cost per lead and deal before allocating your budget.')],
+  units:[L('الوحدات','Inventory'),L('راجع صور الوحدات وأسعارها وفلتر المتاح للبيع أو الإيجار.','Browse photos and prices and filter homes for sale or rent.')],
+  projects:[L('مشاريع المطورين','Projects'),L('قارن مواعيد التسليم والمساحات وأنظمة السداد.','Compare delivery dates, areas and payment plans.')]
+ };
+ const agency=document.documentElement.dataset.view==='agency';
+ const keys=agency?Object.keys(choices):['units','projects'];
+ if(!keys.includes(gallery))gallery=keys[0];
+ $('#screenMenu').innerHTML=keys.map(k=>`<button data-shot="${k}" aria-pressed="${gallery===k}">${choices[k][0]}</button>`).join('');
+ $('#screenInfo').textContent=choices[gallery][1]+' '+L('دوس على الصورة عشان تكبّرها.','Select a screen to enlarge it.');
+ $('#reportRange').hidden=gallery!=='web';
+ $$('#reportRange button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.report===report));
+ if(gallery==='web'&&report!=='web')$('#screenInfo').textContent=report==='week'
+  ?L('آخر ٧ أيام على الموقع. دوس على الصورة عشان تكبّرها.','The last seven days on the web dashboard. Select the screen to enlarge it.')
+  :L('أداء عبد الله في آخر ٣٠ يوم. دوس على الصورة عشان تكبّرها.','Abdallah’s last 30 days on the web dashboard. Select the screen to enlarge it.');
+ const shots=gallery==='web'?(report==='web'?['web','dashboard']:[report]):gallery==='units'?['stock','units']:[gallery];
+ $('.tour-shots').innerHTML=shots.map(k=>`<button class="${['dashboard','units','projects'].includes(k)?'mobile-shot':'web-shot'}" data-zoom><img loading="lazy" src="${DATA.screens[k][lang]}" alt="${(choices[k]||choices[gallery])[0]} · ${['units','projects','dashboard'].includes(k)?L('الموبايل','Mobile'):L('الموقع','Web')}"></button>`).join('');
+}
+function initTourControls(){
+ $('#agencyPreview').onclick=()=>{
+  setView('agency');$('#captures').scrollIntoView({block:'start'});
+  $('#screenMenu button').focus({preventScroll:true});
+ };
+ $('#roles').onclick=e=>{if(e.target.dataset.role)resetRole(e.target.dataset.role)};
+ $('#incoming').onclick=()=>{
+  arrived=!arrived&&!done;done=false;detail='';widgets();
+  if(arrived&&innerWidth<=760)$('[data-log]').scrollIntoView({block:'center',behavior:RM?'instant':'smooth'});
+ };
+ $('#smartPhone').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const previous=detail;
+  detail=b.dataset.widget||'';
+  if(b.hasAttribute('data-log')){arrived=false;done=true}
+  widgets();
+  $(detail?'[data-back]':previous?`[data-widget="${previous}"]`:'#incoming').focus({preventScroll:true});
+ };
+ $('#reportRange').onclick=e=>{if(e.target.dataset.report){report=e.target.dataset.report;showCapture()}};
+ $('#screenMenu').onclick=e=>{
+  if(!e.target.dataset.shot)return;
+  gallery=e.target.dataset.shot;showCapture();$('#screenMenu [aria-pressed=true]').focus({preventScroll:true});
+ };
+ const modal=$('#enlarge');
+ modal.querySelector('button').onclick=()=>modal.close();
+ document.addEventListener('click',e=>{
+  const image=e.target.closest('[data-zoom]')?.querySelector('img');
+  if(!image)return;
+  const full=$('img',modal);modal.classList.toggle('wide',!image.closest('.mobile-shot'));full.src=image.src;full.alt=image.alt;modal.showModal();
+ });
+}
+
+function notificationScreen(title,rows){
+ return scr(hd(L('الشاشة الرئيسية','Home screen'),title),`<div class="notice-list">${rows.map(([who,what])=>`<div>${ic('bell')}<b>${who}</b><p>${what}</p></div>`).join('')}</div>`);
+}
+DEFS.warning={once:true,build(d){
+ d.st.innerHTML=notificationScreen(L('تنبيهات أحمد','Ahmed’s alerts'),[
+ [L('آخر تنبيه · باقي دقيقتين','Last warning · 2 minutes left'),L('محمد هيتحوّل لزميل لو مسجّلتش تواصل.','Log contact before Mohamed moves to a colleague.')],
+ [L('نص المهلة عدّى','Half the time has passed'),L('محمد لسه مستني مكالمتك.','Mohamed is waiting for your call.')],
+ [L('ليد جديد من فيسبوك','New Facebook lead'),L('محمد · شقة في مدينتي','Mohamed · Madinaty flat')]]);
+},run(){}};
+DEFS.handoff={once:true,build(d){
+ d.st.innerHTML=notificationScreen(L('تحويل الليد','Lead handoff'),[
+ [L('إشعار لسلمى','Salma’s notification'),L('ليد جديد ليكي · محمد، من فيسبوك','New lead for you · Mohamed from Facebook')],
+ [L('إشعار لأحمد','Ahmed’s notification'),L('الليد اتحوّل لسلمى.','The lead moved to Salma.')],
+ [L('إشعار للمدير','Manager notification'),L('الليد اتحوّل من أحمد لسلمى بعد انتهاء المهلة.','The lead moved from Ahmed to Salma when the response window expired.')]]);
+},run(){}};
+DEFS.supervisor={once:true,build(d){
+ d.st.innerHTML=notificationScreen(L('متابعة الفريق','Team activity'),[
+ [L('سلمى حدّدت متابعة','Salma set a follow-up'),L('محمد · بكرة الساعة ١٠ الصبح','Mohamed · Tomorrow at 10 am')],
+ [L('سلمى كلّمت محمد','Salma called Mohamed'),L('مهتم بشقة ٣ أوض في مدينتي','Interested in a 3-bedroom flat in Madinaty')]]);
+},run(){}};
+for(const key of ['targets','campaigns'])DEFS[key]={once:true,build(d){
+ d.st.innerHTML=`<button class="story-shot" data-zoom><img src="${DATA.screens[key][lang]}" alt="${key==='targets'?L('كبّر أهداف الشهر','Enlarge monthly targets'):L('كبّر تقرير الحملات','Enlarge campaign report')}"></button>`;
+},run(){}};
+
 DEFS.match={
  build(d){
   d.st.innerHTML=scr(hd(L('طلب L-0042','Request L-0042'),L('وحدة مطابقة','A match')),`<div class="uc-m">${photo(5,'unit-photo')}<span><b>${L('شقة ٣ غرف · الشيخ زايد','3-room flat · Sheikh Zayed')}</b><small>A1061 · ${N(4600000)} ${EGP()}</small></span></div>
@@ -700,14 +779,14 @@ DEFS.mprice={
 /* ---------- groups: tab list + ONE device per group ---------- */
 const STO=['s1','s2','s3','s4'];
 const GRP=[
- {id:'s1',t:[['nlead',11,0,'','s1a'],['nact',9,0,'','s1b'],['fup',11,0,'','s1c'],['alert',8,1,location.host+'/app','s1d']]},
- {id:'s2',t:[['req',11,0,'','s2a'],['match',8,0,'','s2b'],['link',12,0,'','s2c']]},
- {id:'s3',t:[['voice',16,0,'','s3a'],['mprice',8,0,'','s3b'],['ads',12,0,'','s3c']]},
- {id:'s4',t:[['rr',8,0,'','s4a'],['src',7,1,location.host+'/app/sources','s4b'],['board',7,1,location.host+'/app/leads/board','s4c'],['priv',8,0,'','s4d']]},
+ {id:'s1',t:[['nlead',6,0,'','s1a'],['warning',5,0,'','s1b'],['handoff',5,0,'','s1c'],['supervisor',5,0,'','s1d']]},
+ {id:'s2',t:[['req',7,0,'','s2a'],['match',6,0,'','s2b'],['link',12,0,'','s2c']]},
+ {id:'s3',t:[['voice',9,0,'','s3a'],['mprice',5,0,'','s3b'],['ads',7,0,'','s3c']]},
+ {id:'s4',t:[['showing',5,0,'','s4a'],['home',7,0,'','s4b'],['targets',5,1,location.host+'/app/dashboard','s4c'],['team',6,0,'','s4d'],['campaigns',6,1,location.host+'/app/campaigns','s4e']]},
  {id:'g1',t:[['voice',16],['wa',10],['map',14],['xl',9,1,location.host+'/app/units/import']]},
  {id:'gp',t:[['pask',11],['pinfo',9],['pplan',10],['pfiles',10]]},
  {id:'g2',t:[['home',9],['leads',16],['calls',10]]},
- {id:'g3',t:[['showing',6],['team',9]]}];
+ {id:'g3',t:[['showing',6],['team',9],['rr',9],['board',8,1,location.host+'/app/leads/board'],['src',8,1,location.host+'/app/sources'],['priv',8]]}];
 const GTX=()=>({
  voice:[L('قولها بصوتك: دوّر أو ضيف','Just say it: search or add'),L('اطلب أي حاجة بصوتك، التطبيق يفهم ويعمل','Ask by voice; the app understands and does it')],
  wa:[L('شيّر جروب الواتساب، والوحدات تتسجل لوحدها','Share a WhatsApp group. The units save themselves.'),L('اعمل تصدير للشات، وراجع واحفظ دفعة واحدة','Export the chat, then check and save in one go')],
@@ -726,25 +805,28 @@ const GTX=()=>({
  board:[L('كل ليد في مرحلته، اسحبه لما يتحرك','Every lead in its stage. Drag it when it moves.'),L('من الموقع: اسحب الكارت للمرحلة اللي بعدها','On the website: drag a card to the next stage')],
  showing:[L('مين عنده معاينة النهارده؟','Who has a showing today?'),L('معاينات الفريق كلها في مكان واحد','All the team\'s showings in one place')],
  team:[L('أداء الفريق، بالأرقام','Team performance, in numbers'),L('رتّب بالمعاينات أو الصفقات أو وقت الرد','Sort by showings, deals or response time')],
- rr:[L('الليدز بتتوزع بالدور على الفريق','New leads go to the team in turn'),L('اللي عنده أقل ليدز مفتوحة بياخد الأول','The broker with the fewest open leads goes first')],
+ rr:[L('وزّع الليدز حسب ضغط الشغل','Distribute leads by workload'),L('اللي عنده أقل ليدز مفتوحة بياخد الأول','The broker with the fewest open leads goes first')],
  src:[L('كل جنيه إعلان… جاب كام عميل وكام صفقة','Every ad pound: how many leads, how many deals.'),L('اكتب مصروف المصدر، والتكلفة تتحسب لوحدها','Type the spend; the cost is worked out for you')],
  priv:[L('البروكر يمشي، والليدز تفضل في شركتك','A broker leaves. The leads stay with your company.'),L('الحساب يتقفل فورًا، والليدز ترجع لمخزن الشركة','The account closes at once, and the leads go back to the pool')],
- s1a:[L('٩:٠٠ ص · ليد جديد من فيسبوك','9:00 AM · A new Facebook lead'),L('الكارت يظهر في الرئيسية والعداد يبدأ، عشان تتصل وهو لسه سخن','The card shows on your home screen and the timer starts, so you call while the lead is still warm')],
- s1b:[L('٩:٠٤ ص · مردش؟ اختار الخطوة الجاية','9:04 AM · No answer? Pick the next step'),L('سجّل اللي حصل بدوسة، وحدد هتعمل إيه وإمتى','Log what happened in one tap, then set what you do next and when')],
- s1c:[L('بكرة ١٠:٠٠ ص · التطبيق يفكرك','Tomorrow 10:00 AM · The app reminds you'),L('ومعاك رسالة واتساب مكتوبة من بيانات الليد، تراجعها وتبعتها','With a WhatsApp message already written from the lead\'s details, for you to check and send')],
- s1d:[L('التنبيه على الموبايل وعلى الموقع','The alert on your phone and the website'),L('اللي تشوفه في مكان يتشال من التاني','What you see in one place clears in the other')],
- s2a:[L('العميل عايز ٣ غرف في زايد تحت ٥ مليون','A client wants 3 rooms in Zayed under 5M'),L('مش عندك دلوقتي؟ سجّل الطلب بكلامك','Nothing fits yet? Save the request in your own words')],
- s2b:[L('بعد أسبوع · وحدة جديدة مطابقة','A week later · A new unit matches'),L('أول ما زميلك يضيف وحدة مناسبة، يوصلك تنبيه','The moment a colleague adds a unit that fits, you get an alert')],
- s2c:[L('ابعت اللينك، واعرف إمتى العميل فتحه','Send the link and know when the client opens it'),L('يوصلك إشعار، وتتصل في الوقت الصح','A notification reaches you, so you call at the right moment')],
- s3a:[L('مالك بيتصل عايز يبيع · ضيف الوحدة بصوتك','An owner calls to sell · Add the unit by voice'),L('وإنت على التليفون، قول التفاصيل والتطبيق يملا الخانات','While you\'re on the phone, say the details and the app fills the fields')],
- s3b:[L('السعر مناسب؟ شوف سعر المتر في الكمبوند','Is the price right? See the price per m² in the compound'),L('قبل ما تعلن، قارن بوحدات شركتك في نفس المكان','Before you list it, compare with your company\'s units there')],
- s3c:[L('الإعلان يتجهز بلوجو شركتك','The ad gets ready with your logo'),L('اختار المنصة، والنص والصورة يتجهزوا لوحدهم','Pick the platform; the text and photo get ready')],
- s4a:[L('الإثنين ٩ ص · ليدز الحملة تتوزع بالدور','Monday 9 AM · Campaign leads go out in turn'),L('اللي عنده أقل ليدز مفتوحة بياخد الأول','The broker with the fewest open leads goes first')],
- s4b:[L('الحملة جابت كام ليد وكام صفقة؟','How many leads and deals did the campaign bring?'),L('اكتب مصروف المصدر، والتكلفة تتحسب لوحدها','Type the spend; the cost is worked out for you')],
- s4c:[L('كل صفقة في مرحلتها','Every deal in its stage'),L('من الموقع: اسحب الكارت للمرحلة اللي بعدها','On the website: drag a card to the next stage')],
- s4d:[L('بروكر ساب الشركة؟ الليدز فضلت','A broker left? The leads stayed'),L('الحساب يتقفل فورًا، والليدز ترجع لمخزن الشركة','The account closes at once, and the leads go back to the pool')]
+ s1a:[L('ليد جديد وصل لأحمد','Ahmed gets a new lead'),L('أحمد جاله إشعار، وكارت محمد ظهر على الشاشة الرئيسية بالوقت المتبقي لأول مكالمة.','A notification and a home screen card show how much time Ahmed has to call Mohamed.')],
+ s1b:[L('الوقت بيخلص','Time is running out'),L('لو لسه مسجّلش تواصل، يجيله تنبيه في نص المهلة وتنبيه أخير قبل التحويل.','If no contact is logged, Ahmed gets a halfway warning and a final alert.')],
+ s1c:[L('محدش كلّمه؟ الليد يتحوّل','No call logged? Pass it on'),L('لو الشركة مفعّلة التحويل التلقائي، الليد يروح لزميل متاح بعد المهلة والمدير يجيله إشعار.','With automatic reassignment on, an available colleague takes over after the deadline. The manager gets an alert.')],
+ s1d:[L('التيم ليدر متابع','The team lead stays informed'),L('سلمى كلّمت محمد وحدّدت متابعة. التيم ليدر وصله تحديث وعارف مين لسه مستني مكالمة.','Salma logs a call and schedules a follow-up. Her team lead gets the update and can see who is still waiting.')],
+ s2a:[L('سجّل الطلب بكلامك','Save the request in your own words'),L('شقة ٣ أوض في زايد بأقل من ٥ مليون.','A three-bedroom flat in Zayed under EGP 5M.')],
+ s2b:[L('بعد أسبوع نزلت شقة مناسبة','A week later, a flat matches'),L('أول ما الشقة اتضافت، جالك تنبيه إنها مطابقة لطلب العميل.','As soon as the flat was added, you got a match alert.')],
+ s2c:[L('العميل فتح اللينك','The client opened your link'),L('ابعتله تفاصيل الشقة، وأول ما يفتحها يوصلك إشعار عشان تتابع معاه.','Share the listing and get notified when they open it so you can follow up.')],
+ s3a:[L('ضيف الشقة بصوتك','Add the flat by voice'),L('بعد المكالمة، قول تفاصيل الشقة وراجع البيانات قبل ما تحفظها.','After the call, dictate the details and review them before saving.')],
+ s3b:[L('السعر مناسب؟','Is the price right?'),L('قارن سعر المتر بالشقق اللي عندك في مدينتي.','Compare the price per square metre with your other Madinaty flats.')],
+ s3c:[L('جهّز الإعلان','Prepare the ad'),L('اختار المنصة وراجع النص والصورة بلوجو شركتك قبل النشر.','Choose a platform and review the copy and branded photo before posting.')],
+ s4a:[L('عندنا كام معاينة النهارده؟','How many showings today?'),L('شوف المواعيد، وكل معاينة مع مين وفين.','Check times, locations and the broker for each showing.')],
+ s4b:[L('مين لسه مستني مكالمة؟','Who is waiting for a call?'),L('دوس على كارت الليدز المستنية وشوف مين محتاج متابعة.','Open the waiting leads card to see who needs attention.')],
+ s4c:[L('مين قرب يحقّق التارجت؟','Who is close to target?'),L('كبّر الجدول وشوف كل بروكر حقّق كام من تارجت الصفقات والعمولة الشهر ده.','Enlarge the table to check each broker’s monthly deals and commission against their goals.')],
+ s4d:[L('مين بيقفل صفقات أكتر؟','Who closes the most deals?'),L('رتّب الفريق حسب المعاينات أو الصفقات أو سرعة الرد.','Rank brokers by showings, closed deals or response time.')],
+ s4e:[L('أنهي حملة جابت صفقات؟','Which campaign brought in deals?'),L('قارن عدد الليدز والصفقات والتكلفة قبل ما تزود الميزانية.','Compare leads, deals and costs before increasing spend.')]
 });
 function markTabs(g){
+ const toggle=$('.story-toggle',g.el);
+ if(toggle)toggle.textContent=g.paused?L('إعادة التشغيل','Replay'):L('إيقاف مؤقت','Pause');
  const ul=$('.gt-l',g.el),X=GTX(),c=X[g.all[g.i][4]||g.all[g.i][0]];
  $$('li',ul).forEach((li,j)=>{const on=j===g.i;li.classList.toggle('on',on);$('.gt-b',li).setAttribute('aria-pressed',on);if(on){const b=$('.gt-bar i',li);b.style.animation='none';b.offsetWidth;b.style.animation=''}});
   $('.gt-cur',g.el).innerHTML=`<b>${c[0]}</b><span>${c[1]}</span>`;
@@ -764,7 +846,7 @@ function buildTabs(){
  });
 }
 function gAct(g,i){
- g.i=i;const t=g.all[i];
+ g.i=i;g.paused=false;const t=g.all[i];
  g.dev.classList.toggle('web',!!t[2]);$('.url',g.dev).textContent=t[3]||'';
  $$('.dev-sc',g.dev).forEach((e,j)=>{const d=e._d;e.classList.toggle('on',j===i);d.tok++;if(j===i){d.vis=g.vis;d.manual=false;if(g.vis)d.play();else d.build()}else d.vis=false});
  markTabs(g);
@@ -779,12 +861,23 @@ function initGroups(){
  fio.observe($('.fx'));
  const fx=$('.fx');if(fx)fx.addEventListener('pointermove',e=>{const t=e.target.closest('.fx-t');if(!t)return;const r=t.getBoundingClientRect();t.style.setProperty('--mx',(e.clientX-r.left)+'px');t.style.setProperty('--my',(e.clientY-r.top)+'px')});
  // Build only the selected preview when its section enters the viewport.
- const gio=new IntersectionObserver(es=>es.forEach(en=>{const g=en.target._g;g.vis=en.isIntersecting;g.el.classList.toggle('pz',!g.vis);if(g.vis)gAct(g,g.i);else{const d=$$('.dev-sc',g.dev)[g.i]._d;d.tok++;d.vis=false}}),{threshold:.08});
+ const gio=new IntersectionObserver(es=>es.forEach(en=>{const g=en.target._g;g.vis=en.isIntersecting;g.el.classList.toggle('pz',!g.vis);if(g.vis){if(!g.paused)gAct(g,g.i)}else{const d=$$('.dev-sc',g.dev)[g.i]._d;d.tok++;d.vis=false}}),{threshold:.08});
  GRP.forEach(g=>{
   const el=g.el=$('#'+g.id);g.dev=$('.dev',el);g.all=[...g.t,...(g.x?[g.x]:[])];g.i=0;g.vis=false;g.stopped=false;el._g=g;
   g.dev.innerHTML=`<i class="notch"></i><div class="dev-in"><div class="dev-bar"><i></i><i></i><i></i><span class="url"></span><span class="pill ok"></span></div><div class="dev-v">${g.all.map((t,j)=>`<div class="dv dev-sc${j?'':' on'}" data-demo="${t[0]}"></div>`).join('')}</div></div>`;
   const stop=()=>{g.stopped=true;el.classList.add('stopped')},gx=$('.gx',el),go=k=>{stop();gAct(g,(g.i+k+g.t.length)%g.t.length)};
   gx.insertAdjacentHTML('beforeend',`<div class="gt-f"><button type="button" class="gt-pv"><svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><span class="gt-k" aria-live="polite"></span><span class="gt-dots" aria-hidden="true"></span><button type="button" class="gt-nx"><svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>`);
+  if(STO.includes(g.id)){
+   const toggle=document.createElement('button');
+   toggle.className='story-toggle';toggle.type='button';
+   $('.gt',el).append(toggle);
+   toggle.onclick=()=>{
+    g.paused=!g.paused;g.stopped=g.paused;
+    el.classList.toggle('stopped',g.stopped);
+    if(g.stopped)$$('.dev-sc',g.dev)[g.i]._d.stop();else gAct(g,g.i);
+    markTabs(g);
+   };
+  }
   $('.gt-pv',el).addEventListener('click',()=>go(-1));$('.gt-nx',el).addEventListener('click',()=>go(1));
   let sx=null;g.dev.addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});
   g.dev.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>50)go((dx<0)===(lang!=='ar')?1:-1)},{passive:true});
@@ -814,8 +907,9 @@ function initScene(){
  hero.addEventListener('pointerleave',()=>{example.style.removeProperty('--dx');example.style.removeProperty('--dy')});
 }
 function boot(){
- initGroups();applyLang();
- const agency=ls.get('wh_view')==='agency'||location.hash==='#g3'||location.hash==='#s4';
+ initTourControls();initGroups();applyLang();
+ const requestedView=new URLSearchParams(location.search).get('view');
+ const agency=(requestedView==='agency'||(requestedView!=='solo'&&ls.get('wh_view')==='agency'))||location.hash==='#g3'||location.hash==='#s4';
  setView(agency?'agency':'solo');
  showTour(location.hash.slice(1));
  addEventListener('hashchange',()=>showTour(location.hash.slice(1)));
@@ -823,7 +917,7 @@ function boot(){
   const link=e.target.closest('a[href^="#"]');
   if(!link)return;
   showTour(link.hash.slice(1));
-  if(link.classList.contains('voice-query'))gAct($('#g1')._g,0);
+  if(link.matches('.voice-query,#matches'))gAct($('#g1')._g,0);
  });
  $('#mqP').addEventListener('click',e=>{const b=e.currentTarget,p=$('.mqs').classList.toggle('paused');b.setAttribute('aria-pressed',p);b.setAttribute('aria-label',p?L('شغّل الحركة','Play motion'):L('إيقاف الحركة','Pause motion'));b.firstElementChild.innerHTML=p?'<path d="M7 5l12 7-12 7z"/>':'<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>'});
  $('#stPk').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)pickStory(b.dataset.s)});

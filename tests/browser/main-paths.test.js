@@ -52,7 +52,21 @@ test.each([["en", 1440, true], ["ar", 375, false]])("landing tour, audience and 
     await pg.waitForSelector("#gp .dev-sc.on iframe");
     expect(await pg.locator(".grp:visible").count()).toBe(1);
     await pg.click('#viewSeg [data-view="agency"]');
-    // The agency view opens on the office story ("Monday at the office").
+    // The agency story includes real dashboard screenshots for this language.
+    expect(await pg.locator(".match-row").count()).toBe(3);
+    await pg.click("#incoming");
+    await pg.click("[data-log]");
+    expect(await pg.locator("[data-log]").count()).toBe(0);
+    await pg.click('[data-role="lead"]');
+    await pg.click('[data-widget="visits"]');
+    expect(await pg.locator(".smart-detail p").count()).toBe(3);
+    await pg.click("[data-back]");
+    await pg.click('[data-report="week"]');
+    expect(await pg.locator("#captures [data-zoom] img").getAttribute("src")).toContain(`week-${lang}.webp`);
+    await pg.click('[data-shot="targets"]');
+    await pg.click("#captures [data-zoom]");
+    expect(await pg.locator("#enlarge img").getAttribute("src")).toContain(`targets-${lang}.webp`);
+    await pg.keyboard.press("Escape");
     expect(await pg.locator("#s4").isVisible()).toBe(true);
     expect(await pg.locator(".grp:visible").count()).toBe(1);
     await pg.click("#lang");

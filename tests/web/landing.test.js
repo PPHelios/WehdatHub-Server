@@ -46,6 +46,12 @@ test("GET / serves the static landing: #wh-data JSON with the live plans, no inl
   expect(data.trial.days).toBeGreaterThan(0);
   expect(typeof data.signupOpen).toBe("boolean");
   expect(data.sent).toBe(false);
+  for (const capture of Object.values(data.screens)) {
+    for (const lang of ["ar", "en"]) {
+      expect(capture[lang]).toContain(`-${lang}.webp`);
+      expect((await request(h.app.app).get(capture[lang])).type).toBe("image/webp");
+    }
+  }
   expect(data.err).toBeNull();
   const ar = await request(h.app.app).get("/");
   expect(ar.text).toContain('id="bkForm"');

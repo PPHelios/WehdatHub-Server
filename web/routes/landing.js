@@ -10,6 +10,7 @@ const express = require("express");
 const RateLimit = require("../../lib/rateLimit");
 const ErrorReports = require("../../lib/errorReports");
 const Phone = require("../../domain/phone");
+const { LANDING_SCREENS } = require("../assets");
 const Plans = require("../../domain/plans");
 const Signup = require("../../services/signup");
 const { securityHeaders, sameOrigin } = require("../security");
@@ -46,7 +47,9 @@ function mountLanding(app, { pool, assets }) {
       plans: Plans.PLANS.map((p) => ({ id: p.id, name: p.name, seats: p.seats, units: p.units >= Plans.UNLIMITED ? "unlimited" : p.units, credits: p.credits, prices: p.prices })),
       bundles: Plans.BUNDLES.map((b) => ({ credits: b.credits, price: b.priceEgp })),
       trial: { days: solo.days, units: solo.units, credits: solo.credits },
-      photos: Array.from({ length: 7 }, (_, i) => assets.url(`landing/unit-${i}.webp`)),
+      demos: Array.from({ length: 4 }, (_, i) => assets.url(`landing/demo-${i}.webp`)),
+      screens: Object.fromEntries(LANDING_SCREENS.map(name =>
+        [name, Object.fromEntries(["ar", "en"].map(lang => [lang, assets.url(`landing/${name}-${lang}.webp`)]))])),
       signupOpen,
       // null when the visitor gave no ?lang: the page then keeps the language they chose last.
       lang: req.query.lang === "en" || req.query.lang === "ar" ? req.query.lang : null,
@@ -55,8 +58,7 @@ function mountLanding(app, { pool, assets }) {
     };
     const page = TEMPLATE.replace("__THEME__", assets.url("landing/theme-init.js"))
       .replace("__RESIDENCE__", assets.url("landing/residence.webp"))
-      .replace("__THUMB__", data.photos[0])
-      .replaceAll("__PROJECT__", data.photos[5])
+      .replaceAll("__PROJECT__", data.demos[3])
       .replaceAll("__INTERIOR__", assets.url("landing/interior.webp"))
       .replace("__FONT__", assets.url("fonts/readex-400.woff2"))
       .replace("__CSS__", assets.url("landing/site.css"))
