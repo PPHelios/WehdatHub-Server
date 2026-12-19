@@ -188,3 +188,17 @@ test("Today's live lead card: a new lead shows with its countdown and contact bu
   expect(done.headers.location).toMatch(/^\/app\/\?called=/);
   expect((await agent.get("/app/?live=1").set("HX-Request", "true").expect(200)).text).not.toContain("Live card lead");
 });
+
+test("came / didn't come on a late showing closes it and goes to the next step", async () => {
+  const [{ ref, version }] = await h.query(`INSERT INTO leads (agency_id, ref, name, phone_e164, phones, lawful_basis, stage, source, assigned_broker_id, follow_up_kind, follow_up_status, next_follow_up_at)
+    VALUES ($1, 9001, 'Late Visit', '+201099990001', ARRAY['+201099990001'], 'client_request', 'new', 'manual', $2, 'viewing', 'open', now() - interval '30 days') RETURNING ref, version`, [h.AGENCY_A, h.BROKERS.broker.id]);
+  const { agent } = await signIn(h, "broker");
+  const list = await agent.get("/app/calendar?homeQueue=overdue&scope=me").expect(200);
+  const code = `L-${ref}`;
+  expect(list.text).toContain(`action="/app/leads/${code}/showing"`);
+  const csrf = /name="_csrf" value="([^"]+)"/.exec(list.text)[1];
+  const done = await agent.post(`/app/leads/${code}/showing`).type("form").send({ _csrf: csrf, version, came: "0" }).expect(303);
+  expect(done.headers.location).toBe(`/app/leads/${code}?done=showing_noshow#viewing`);
+  const [{ came }] = await h.query("SELECT e.data->>'came' AS came FROM lead_events e JOIN leads l ON l.id = e.lead_id WHERE l.ref = 9001 AND e.kind = 'follow_up_done'");
+  expect(came).toBe("false");
+});
