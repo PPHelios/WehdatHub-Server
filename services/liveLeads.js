@@ -1,7 +1,7 @@
 // services/liveLeads.js — The home's live lead card (web Today and the app's home send the same data).
 // Brokers and team leads: new leads given to them (a team lead also their team's) still waiting for first contact, with
 // the working seconds left before the lead moves on (domain/leadRules.js), or the minutes waited when the agency's
-// auto-move is off. Owners and managers: leads with no broker, newest first, with the broker to suggest (fewest open
+// auto-move is off. Owners and managers: leads with no broker, the newest then the longest waiting, with the broker to suggest (fewest open
 // leads, not away). The actions are the existing ones: POST /leads/:ref/contacted, /assign, /claim, /leads/distribute-unassigned.
 "use strict";
 
@@ -16,22 +16,23 @@ const Vis = require("../lib/visibility");
 
 const SHOWN = 3;
 
-// Every waiting lead counts, however old. Soonest to move on first (when the timer runs), then the longest waiting.
-async function pick(pool, viewer, filters, now, byDeadline) {
+// Every waiting lead counts, however old. `first` puts its leads on top; the longest waiting follow.
+const BY_DEADLINE = "l.response_due_at ASC NULLS LAST, "; // soonest to move on, when the timer runs
+const NEWEST_ONE = "(row_number() OVER (ORDER BY coalesce(l.assigned_at, l.created_at) DESC) = 1) DESC, "; // a fresh lead is never buried
+async function pick(pool, viewer, filters, now, first = "") {
   const found = await Promise.all(filters.map((f) => Leads.listLeads(pool, viewer, { ...f, idsOnly: true }, { now })));
   const ids = [...new Set(found.flatMap((r) => r.ids))];
   if (!ids.length) return { total: 0, rows: [] };
   const { rows } = await pool.query(
     `SELECT l.ref, l.version, l.name, l.phone_e164, l.source, l.assigned_broker_id, l.response_due_at, b.name AS broker_name,
             coalesce(l.assigned_at, l.created_at) AS since,
-            (SELECT s.filters FROM saved_searches s WHERE s.lead_id = l.id AND s.agency_id = l.agency_id ORDER BY s.created_at DESC LIMIT 1) AS request,
-            count(*) OVER ()::int AS total
+            (SELECT s.filters FROM saved_searches s WHERE s.lead_id = l.id AND s.agency_id = l.agency_id ORDER BY s.created_at DESC LIMIT 1) AS request
        FROM leads l LEFT JOIN brokers b ON b.id = l.assigned_broker_id AND b.agency_id = l.agency_id
       WHERE l.id = ANY($1::uuid[]) AND ${Vis.leads("l")}
-      ORDER BY ${byDeadline ? "l.response_due_at ASC NULLS LAST, " : ""}coalesce(l.assigned_at, l.created_at), l.ref LIMIT $2`,
+      ORDER BY ${first}coalesce(l.assigned_at, l.created_at), l.ref LIMIT $2`,
     [ids, SHOWN]
   );
-  return { total: rows[0]?.total || 0, rows };
+  return { total: ids.length, rows };
 }
 
 function item(viewer, r, rules, now, lang) {
@@ -80,13 +81,13 @@ async function forHome(pool, viewer, now = new Date(), { own = false } = {}) {
   const manager = Authz.isManager(viewer) && !solo && !own;
   const rules = await LeadRules.getRules(pool, viewer.agency_id);
   if (manager) {
-    const { total, rows } = await pick(pool, viewer, [{ queue: "unassigned" }], now, false);
+    const { total, rows } = await pick(pool, viewer, [{ queue: "unassigned" }], now, NEWEST_ONE);
     if (!total) return null;
     return { kind: "assign", items: rows.map((r) => item(viewer, r, rules, now, lang)), total, more: Math.max(0, total - rows.length), ...(await suggestions(pool, viewer.agency_id, now)) };
   }
   const filters = [{ queue: "uncontacted", brokerId: viewer.id }];
   if (Authz.isTeamLead(viewer) && !own) filters.push({ queue: "uncontacted", teamLeadId: "members" });
-  const { total, rows } = await pick(pool, viewer, filters, now, rules.enabled);
+  const { total, rows } = await pick(pool, viewer, filters, now, rules.enabled ? BY_DEADLINE : "");
   if (!total) return null;
   // A team lead can hand a lead to a teammate straight from the card.
   const choices = Authz.isTeamLead(viewer) && !solo ? await available(pool, viewer.agency_id, now, viewer.id) : [];

@@ -523,7 +523,7 @@ test("home's live lead card: a new lead waiting for the broker shows with the se
   expect(assign.suggested).toEqual(expect.objectContaining({ id: expect.any(String), openLeads: expect.any(Number) }));
 });
 
-test("live card keeps old leads, longest waiting first, and distribution can be previewed", async () => {
+test("live card keeps old leads, newest then longest waiting, and distribution can be previewed", async () => {
   // Distributing needs an office plan; an earlier test leaves the agency solo.
   await h.query("UPDATE agencies SET pilot = false, plan = 'team', paid_until = now() + interval '30 days' WHERE id = $1", [h.AGENCY_A]);
   PlanGuard.forget(h.AGENCY_A);
@@ -532,7 +532,8 @@ test("live card keeps old leads, longest waiting first, and distribution can be 
   for (let i = 0; i < 4; i++) await Leads.captureLead(h.pool, actor, { phones: "0101777000" + i, name: "Old " + i });
   await h.query("UPDATE leads SET assigned_broker_id = NULL, assigned_at = NULL, created_at = now() - ((900 - right(name, 1)::int) || ' days')::interval WHERE name LIKE 'Old %'");
   const live = (await home("admin")).body.liveLeads;
-  expect(live.items.map((i) => i.name)).toEqual(["Old 0", "Old 1", "Old 2"]);
+  expect(live.items.map((i) => i.name)).toEqual(["Old 3", "Old 0", "Old 1"]);
+  expect(live.total).toBeGreaterThanOrEqual(4);
   const auth = "Bearer " + await token("admin");
   const preview = await request(h.app.app).get("/api/v1/leads/distribute-unassigned").set("Authorization", auth);
   expect(preview.status).toBe(200);
