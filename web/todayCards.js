@@ -155,9 +155,13 @@ function liveLeadsCard(live, en, csrf = "") {
   const hidden = html`<input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back_to" value="/app/">`;
   const lead = (ref) => `/app/leads/${encodeURIComponent(ref)}`;
   const mins = (n) => (en ? `${n} min` : `${n} دقيقة`);
+  const waited = (n) => {
+    const text = n < 60 ? mins(n) : n < 1440 ? (en ? `${Math.floor(n / 60)} h` : `${Math.floor(n / 60)} ساعة`) : (en ? `${Math.floor(n / 1440)} days` : `${Math.floor(n / 1440)} يوم`);
+    return en ? `Waiting ${text}` : `مستني من ${text}`;
+  };
   const timerOf = (it) => {
     const t = it.timer;
-    if (!t) return html`<p class="live-lead-time" data-tone="warn">${en ? `Waiting ${mins(it.waitingMinutes)}` : `مستني من ${mins(it.waitingMinutes)}`}</p>`;
+    if (!t) return html`<p class="live-lead-time" data-tone="warn">${waited(it.waitingMinutes)}</p>`;
     if (!t.running) return html`<p class="live-lead-time">${en ? `Timer starts ${t.startsAt}` : `العداد يبدأ ${t.startsAt}`}</p>`;
     const left = Math.ceil(t.secondsLeft / 60);
     const share = t.totalSeconds ? t.secondsLeft / t.totalSeconds : 0;
@@ -170,7 +174,7 @@ function liveLeadsCard(live, en, csrf = "") {
   const row = (it) => html`<li class="live-lead" data-live-lead="${it.ref}">
     <a class="live-lead-head" href="${lead(it.ref)}"><b>${it.name}</b>${it.broker && !it.broker.me ? html` · <span>${it.broker.name}</span>` : ""}</a>
     <p class="muted small">${[it.source, it.want].filter(Boolean).join(" · ") || (en ? "New lead" : "ليد جديد")}</p>
-    ${live.kind === "assign" ? html`<p class="live-lead-time" data-tone="warn">${en ? `Waiting ${mins(it.waitingMinutes)}` : `مستني من ${mins(it.waitingMinutes)}`}</p>` : timerOf(it)}
+    ${live.kind === "assign" ? html`<p class="live-lead-time" data-tone="warn">${waited(it.waitingMinutes)}</p>` : timerOf(it)}
     <div class="row actions">
       ${it.phone ? html`<a class="ui-iconbtn" href="tel:+${it.phone}" aria-label="${en ? "Call" : "اتصال"}" title="${en ? "Call" : "اتصال"}">${icon("phone", 16)}</a><a class="ui-iconbtn" href="https://wa.me/${it.phone}" target="_blank" rel="noopener" aria-label="${en ? "WhatsApp" : "واتساب"}" title="${en ? "WhatsApp" : "واتساب"}">${icon("chat", 16)}</a>` : ""}
       ${live.kind === "assign" ? html`
