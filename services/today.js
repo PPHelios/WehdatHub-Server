@@ -181,10 +181,10 @@ function attentionOf(viewer, counts, scope, en) {
 
 const homeLeadScope = (viewer, scope) => scope === "me" ? { brokerId: viewer.id } : scope === "team" ? { teamLeadId: "members" } : {};
 
-function homeShowings(pool, viewer, asked, viewingTab, now, brokerId = null) {
+function homeShowings(pool, viewer, asked, viewingTab, now, brokerId = null, limit = null) {
   return require("./leads").listLeads(pool, viewer, {
     // One broker replaces the scope (the team scope would ignore it); listLeads still limits what the viewer sees.
-    ...(brokerId ? { brokerId } : homeLeadScope(viewer, homeScope(viewer, asked))), viewingTab, showingRows: true
+    ...(brokerId ? { brokerId } : homeLeadScope(viewer, homeScope(viewer, asked))), viewingTab, showingRows: true, limit
   }, { now });
 }
 
@@ -483,7 +483,7 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
         )
         : pool.query(
           `SELECT count(*)::int AS n FROM lead_events e JOIN leads l ON l.id = e.lead_id AND l.agency_id = e.agency_id
-            WHERE ${Vis.leads("l")} AND e.agency_id = $1 AND e.broker_id = ANY($2::uuid[])
+            WHERE ${Vis.leads("l")} AND e.agency_id = $1 AND COALESCE((e.data->>'credit')::uuid, e.broker_id) = ANY($2::uuid[])
               AND e.created_at >= $3 AND e.created_at < $4 AND e.kind = 'follow_up_done' AND e.undone_at IS NULL`,
           [viewer.agency_id, ids, since, tomorrow]
         )

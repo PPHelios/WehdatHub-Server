@@ -541,9 +541,12 @@ async function applyUpdate(pool, actor, key, u, { now = new Date() } = {}) {
         await step("follow_up_done", followUpDone(lead));
       } else {
         const at = await openShowingAt(client, actor.agency_id, lead.id);
-        if (!at || new Date(at) > now) return { error: "no_open_follow_up" };
+        if (!at || new Date(at) > now) return { error: "showing_recorded" };
         const isFollowUp = open && lead.follow_up_kind === "viewing" && new Date(lead.next_follow_up_at) <= now;
-        await step("follow_up_done", isFollowUp ? followUpDone(lead) : { fields: {}, data: { at: new Date(at).toISOString(), kind: "viewing" } });
+        const done = isFollowUp ? followUpDone(lead) : { fields: {}, data: { at: new Date(at).toISOString(), kind: "viewing" } };
+        // The showing counts for the lead's broker, whoever tapped; the history still names who tapped.
+        const credit = lead.assigned_broker_id && lead.assigned_broker_id !== actor.id ? { credit: lead.assigned_broker_id } : {};
+        await step("follow_up_done", { ...done, data: { ...done.data, ...credit } });
       }
     }
     if (u.contacted) {

@@ -156,7 +156,10 @@ function liveLeadsCard(live, en, csrf = "") {
   const lead = (ref) => `/app/leads/${encodeURIComponent(ref)}`;
   const mins = (n) => (en ? `${n} min` : `${n} دقيقة`);
   const waited = (n) => {
-    const text = n < 60 ? mins(n) : n < 1440 ? (en ? `${Math.floor(n / 60)} h` : `${Math.floor(n / 60)} ساعة`) : (en ? `${Math.floor(n / 1440)} days` : `${Math.floor(n / 1440)} يوم`);
+    // Egyptian counting: 1 ساعة, 2 ساعتين, 3-10 ساعات, 11+ ساعة.
+    const ar = (c, one, two, few) => (c === 1 ? one : c === 2 ? two : `${c} ${c <= 10 ? few : one}`);
+    const h = Math.floor(n / 60), d = Math.floor(n / 1440);
+    const text = n < 60 ? mins(n) : n < 1440 ? (en ? `${h} h` : ar(h, "ساعة", "ساعتين", "ساعات")) : (en ? `${d} days` : ar(d, "يوم", "يومين", "أيام"));
     return en ? `Waiting ${text}` : `مستني من ${text}`;
   };
   const timerOf = (it) => {

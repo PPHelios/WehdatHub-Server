@@ -2999,7 +2999,7 @@
       "oldUnits": ["pool", "v", "ids", "now", "limit", "offset"],
       "scopeIds": ["pool", "v"],
       "home": ["pool", "viewer", "now", "params"],
-      "homeShowings": ["pool", "viewer", "asked", "viewingTab", "now", "brokerId"],
+      "homeShowings": ["pool", "viewer", "asked", "viewingTab", "now", "brokerId", "limit"],
       "performance": ["pool", "viewer", "now", "scope", "window"],
       "overduePage": ["pool", "viewer", "offset"],
       "OLD_AFTER_DAYS": "Number"

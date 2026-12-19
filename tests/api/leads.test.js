@@ -445,10 +445,13 @@ test("a past booked showing closes even when the open follow-up is a call, which
   const body = { version: set.body.lead.version, note: "Came to the showing", showing: true };
   expect((await call("broker", "post", `/leads/${ref}/follow-up/complete`, body)).status).toBe(422);
   await h.query("INSERT INTO viewings (agency_id, lead_id, broker_id, starts_at, status, created_at, token_hash) SELECT agency_id, id, assigned_broker_id, now() - interval '1 day', 'confirmed', now() - interval '2 days', 'past-showing' FROM leads WHERE name = 'Booked Then Call'");
-  const done = await call("broker", "post", `/leads/${ref}/follow-up/complete`, body);
+  const done = await call("admin", "post", `/leads/${ref}/follow-up/complete`, body);
   expect(done.status).toBe(200);
   expect(done.body.lead.nextFollowUpAt).toBe(set.body.lead.nextFollowUpAt);
-  expect((await call("broker", "post", `/leads/${ref}/follow-up/complete`, { ...body, version: done.body.lead.version })).status).toBe(422);
+  expect((await call("broker", "post", `/leads/${ref}/follow-up/complete`, { ...body, version: done.body.lead.version })).body).toMatchObject({ error: "showing_recorded" });
+  // Recorded by a manager, counted for the lead's broker.
+  const [{ ok }] = await h.query("SELECT (e.data->>'credit')::uuid = l.assigned_broker_id AND e.broker_id <> l.assigned_broker_id AS ok FROM lead_events e JOIN leads l ON l.id = e.lead_id WHERE e.kind = 'follow_up_done' AND l.name = 'Booked Then Call'");
+  expect(ok).toBe(true);
 });
 
 test("Postpone a day moves the open follow-up one day on, the same service as the website's button", async () => {

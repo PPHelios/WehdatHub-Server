@@ -51,7 +51,7 @@ const SOURCES = {
   },
   followed_up: {
     from: "lead_events e JOIN leads l ON l.agency_id = e.agency_id AND l.id = e.lead_id", // vis:exempt: queryParts adds Vis.leads("l")
-    agency: "e.agency_id", broker: "e.broker_id", at: "e.created_at",
+    agency: "e.agency_id", broker: "coalesce((e.data->>'credit')::uuid, e.broker_id)", at: "e.created_at",
     where: "e.kind = 'follow_up_done' AND e.undone_at IS NULL",
     columns: "e.id, l.ref, l.name, e.created_at AS at", order: "at DESC, id DESC"
   }

@@ -81,6 +81,7 @@ test("showing drilldown returns the exact scheduled time regardless of lead stag
   expect(agency.body.items).toHaveLength(home.body.overdueViewings);
   expect(agency.body.items).toMatchObject([{ leadName: "Showing Client", startsAt: at }]);
   expect((await get("broker", "/api/v1/viewings?homeQueue=overdue&scope=agency")).body.items).toEqual([]);
+  expect((await get("admin", "/api/v1/viewings?homeQueue=overdue&scope=agency&limit=1")).body.items).toEqual(agency.body.items.slice(0, 1));
   const detail = await get("admin", "/api/v1/leads/" + agency.body.items[0].leadRef);
   expect(detail.body).toMatchObject({ showingAt: at, lead: { stage: "new" } });
   await Leads.completeFollowUp(h.pool, actor, lead.id);
