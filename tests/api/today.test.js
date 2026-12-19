@@ -167,7 +167,9 @@ test("home priorities rank Waiting > 1h and intake alerts, with the waiting item
   expect(brokerRes.body.priorities.map((p) => p.id)).toEqual(["waiting-over-1h"]);
   expect(brokerRes.body.priorities[0]).toMatchObject({ canNudge: false, canAssign: false });
   // Uncontacted leads under 1h are distinct from waiting-over-1h; with 0 fresh remaining, new-leads is omitted.
-  expect(brokerRes.body.newLeads).toBe(1);
+  // newLeads counts today's leads (Cairo day): from midnight to 2 AM the 2-hour-old lead is yesterday's.
+  const cairoDay = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(d);
+  expect(brokerRes.body.newLeads).toBe(cairoDay(new Date(twoHoursAgo)) === cairoDay(new Date()) ? 1 : 0);
 });
 
 test("team_lead new-leads priority keeps scoped uncontacted leads under 1h and excludes intake alerts when sources are gated", async () => {

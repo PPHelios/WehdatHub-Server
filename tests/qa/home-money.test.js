@@ -47,7 +47,7 @@ test("§4.2 Finance highlights: Owner sees cash + developer, Manager sees develo
   const B1 = ctx.seeded.actors.B1;
 
   const hO = await Today.home(ctx.h.pool, O, FIXED_NOW, { window: "week", scope: "agency" });
-  expect(sumEgp(hO.cash.received)).toBe(160000); // 60,000 EGP + 2,000 USD * 50
+  expect(sumEgp(hO.cash.received)).toBe(180000); // 60,000 EGP + 2,000 USD * 50 + D4 lease paid Sunday 20 Dec 20,000
   expect(sumEgp(hO.cash.paid)).toBe(20000);
   expect(hO.developer.overdue).toBe(1);
   expect(hO.developer.claimable).toBe(1);

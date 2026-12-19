@@ -388,7 +388,12 @@ async function seedGolden(pool, { now = new Date() } = {}) {
       shares,
       markSold: false,
       notes: `qa:${idKey}`,
-    }, { idemKey: `golden-${idKey}` });
+    }, {
+      idemKey: `golden-${idKey}`,
+      // A deal saved as paid records its collection when it is saved (money history can't be edited later), so save it on its closing day:
+      // the seed then never depends on the real date.
+      ...(closedAt && status === "paid" && balAgreed == null ? { now: closedAt } : {})
+    });
     if (!r.deal) throw new Error(`Deal ${idKey} failed: ${JSON.stringify(r)}`);
     const d = r.deal;
     if (balAgreed != null) {
