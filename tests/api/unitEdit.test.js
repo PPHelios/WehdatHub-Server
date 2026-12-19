@@ -191,7 +191,7 @@ test("lease, private details and project link from the app follow the same rules
   expect((await api().get("/api/v1/units/R-1/lease").set(auth)).body.lease).toBeNull();
   const bad = await api().post("/api/v1/units/R-1/lease").set(auth).send({ startDate: "nope", months: 12 });
   expect(bad.status).toBe(422);
-  const ok = await api().post("/api/v1/units/R-1/lease").set(auth).send({ startDate: "2026-01-01", months: 12, rent: 30000, tenantName: "Ali" });
+  const ok = await api().post("/api/v1/units/R-1/lease").set(auth).send({ startDate: "2026-01-01", months: 12, rent: 30000, tenantName: "Ali", tenantPhone: "01005556667" });
   expect(ok.status).toBe(200);
   expect((await api().get("/api/v1/units/R-1/lease").set(auth)).body.lease.months).toBe(12);
   expect((await api().post("/api/v1/units/R-1/lease").set(auth).send({ remove: true })).status).toBe(200);

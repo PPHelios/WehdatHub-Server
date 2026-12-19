@@ -7,7 +7,12 @@ const END_DAYS = [90, 60]; // 3 and 2 months before the end
 const INCREASE_DAYS = 30;
 const DAY = 24 * 3600 * 1000;
 
-const ymd = (d) => new Date(d).toISOString().slice(0, 10);
+// A DATE column arrives as local midnight (node-pg), computed dates are UTC midnight: each must give its own calendar day.
+const ymd = (d) => {
+  const x = new Date(d);
+  if (!(d instanceof Date) || (x.getUTCHours() === 0 && x.getUTCMinutes() === 0)) return x.toISOString().slice(0, 10);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+};
 const utcDate = (s) => new Date(`${ymd(s)}T00:00:00Z`);
 
 /** start + months (same day of month, clamped to the month's last day). */

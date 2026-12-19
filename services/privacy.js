@@ -139,7 +139,17 @@ async function eraseInTx(client, agencyId, lead, { byBrokerId = null, now = new 
   const phones = (lead.phones && lead.phones.length ? lead.phones : [lead.phone_e164]).filter(Boolean);
   // Portal enquiries and lease tenants keep a copy of the client's name/phone; the FK only unlinks them, so blank them here (this agency only).
   await client.query("UPDATE portal_enquiries SET client_name = NULL, phone_e164 = NULL, updated_at = $3 WHERE agency_id = $1 AND (lead_id = $2 OR phone_e164 = ANY($4::text[]))", [agencyId, lead.id, now.toISOString(), phones]);
-  await client.query("UPDATE leases SET tenant_name = NULL, updated_at = $3 WHERE agency_id = $1 AND tenant_lead_id = $2", [agencyId, lead.id, now.toISOString()]);
+  // Lease notes are free text about the client, and earlier terms keep a copy of the name and number: both go.
+  const erased = "data->>'tenant_lead_id' = $2 OR data->>'tenant_phone' = ANY($3::text[])";
+  // A term runs from the replacement before it to its own replacement: only that tenant's notes go.
+  await client.query(`DELETE FROM lease_notes n WHERE n.agency_id = $1 AND EXISTS (SELECT 1 FROM (
+      SELECT listing_id, data, created_at AS until, lag(created_at) OVER (PARTITION BY listing_id ORDER BY id) AS since FROM lease_history WHERE agency_id = $1
+      UNION ALL
+      SELECT z.listing_id, jsonb_build_object('tenant_lead_id', z.tenant_lead_id, 'tenant_phone', z.tenant_phone), NULL::timestamptz,
+             (SELECT max(h.created_at) FROM lease_history h WHERE h.agency_id = z.agency_id AND h.listing_id = z.listing_id) FROM leases z WHERE z.agency_id = $1
+    ) t WHERE t.listing_id = n.listing_id AND (${erased}) AND (t.since IS NULL OR n.created_at > t.since) AND (t.until IS NULL OR n.created_at <= t.until))`, [agencyId, lead.id, phones]);
+  await client.query(`DELETE FROM lease_history WHERE agency_id = $1 AND (${erased})`, [agencyId, lead.id, phones]);
+  await client.query("UPDATE leases SET tenant_name = NULL, tenant_phone = NULL, updated_at = $4 WHERE agency_id = $1 AND (tenant_lead_id::text = $2 OR tenant_phone = ANY($3::text[]))", [agencyId, lead.id, phones, now.toISOString()]);
   await client.query("DELETE FROM cold_call_rows WHERE agency_id = $1 AND converted_lead_id = $2", [agencyId, lead.id]);
   if (phones.length) {
     await client.query(

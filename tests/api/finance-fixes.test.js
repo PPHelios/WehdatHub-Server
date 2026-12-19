@@ -56,7 +56,7 @@ describe("F6-01 lease GET returns a plain date the form can save again", () => {
   test("GET then re-POST works", async () => {
     const broker = await login("broker");
     await h.insertListing({ code: "RENT-1", listing_type: "rent", broker_id: h.BROKERS.broker.id });
-    const saved = await request(h.app.app).post("/api/v1/units/RENT-1/lease").set(broker).send({ startDate: "2026-01-01", months: 12, rent: 15000 });
+    const saved = await request(h.app.app).post("/api/v1/units/RENT-1/lease").set(broker).send({ startDate: "2026-01-01", months: 12, rent: 15000, tenantPhone: "01005556667" });
     expect(saved.status).toBe(200);
     const got = await request(h.app.app).get("/api/v1/units/RENT-1/lease").set(broker);
     expect(got.body.lease.startDate).toBe("2026-01-01");
@@ -83,7 +83,7 @@ describe("leases: reminders, owner of the lease, prompt, dashboard", () => {
     await leaseFor("RENT-3", "2026-02-01");
     const listing = (await h.query("SELECT * FROM listings WHERE code = 'RENT-3'"))[0];
     const manager = await row("admin");
-    const out = await Leases.save(h.pool, manager, listing, { start_date: "2026-02-01", months: "12", rent: 9000 });
+    const out = await Leases.save(h.pool, manager, listing, { start_date: "2026-02-01", months: "12", rent: 9000, tenant_phone: "01005556667" });
     expect(out.ok).toBe(true);
     expect((await h.query("SELECT broker_id, rent FROM leases"))[0]).toMatchObject({ broker_id: h.BROKERS.broker.id, rent: 9000 });
   });
@@ -91,7 +91,7 @@ describe("leases: reminders, owner of the lease, prompt, dashboard", () => {
   test("F6-11 a handled or ended lease no longer blocks the add-lease prompt", async () => {
     await leaseFor("RENT-4", "2030-01-01");
     const actor = await row("broker");
-    const deal = { deal_type: "rent", unit_code: "RENT-4", closed_at: new Date(), price: 12000 };
+    const deal = { deal_type: "rent", unit_code: "RENT-4", closing_broker_id: actor.id, closed_at: new Date(), price: 12000 };
     expect(await Leases.promptFor(h.pool, actor, deal)).toBeNull(); // running lease: no prompt
     await h.query("UPDATE leases SET done_at = now(), done_kind = 'renewed'");
     expect(await Leases.promptFor(h.pool, actor, deal)).toMatchObject({ code: "RENT-4", rent: 12000 });

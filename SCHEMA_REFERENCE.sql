@@ -16,6 +16,8 @@ CREATE SEQUENCE IF NOT EXISTS public.error_events_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.lead_events_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.lead_intake_log_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.lead_matches_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.lease_history_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.lease_notes_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.leases_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.listing_code_seq;
 CREATE SEQUENCE IF NOT EXISTS public.listing_prices_id_seq;
@@ -1384,7 +1386,9 @@ CREATE TABLE IF NOT EXISTS public.leases (
   tenant_lead_id uuid,
   done_at timestamp with time zone,
   done_kind text,
-  done_note text
+  done_note text,
+  deal_id uuid,
+  tenant_phone text
 );
 
 CREATE TABLE IF NOT EXISTS public.lead_intakes (
@@ -2402,6 +2406,23 @@ CREATE TABLE IF NOT EXISTS public.account_deletion_requests (
   handled_at timestamp with time zone
 );
 
+CREATE TABLE IF NOT EXISTS public.lease_history (
+  id bigint DEFAULT nextval('lease_history_id_seq'::regclass) NOT NULL,
+  agency_id uuid NOT NULL,
+  listing_id uuid NOT NULL,
+  data jsonb NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.lease_notes (
+  id bigint DEFAULT nextval('lease_notes_id_seq'::regclass) NOT NULL,
+  agency_id uuid NOT NULL,
+  listing_id uuid NOT NULL,
+  broker_id uuid,
+  note text NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_pkey PRIMARY KEY (id);
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_pkey PRIMARY KEY (tab, period_days);
 ALTER TABLE agencies ADD CONSTRAINT agencies_pkey PRIMARY KEY (id);
@@ -2459,6 +2480,8 @@ ALTER TABLE lead_intakes ADD CONSTRAINT lead_intakes_pkey PRIMARY KEY (id);
 ALTER TABLE lead_matches ADD CONSTRAINT lead_matches_pkey PRIMARY KEY (id);
 ALTER TABLE lead_requests ADD CONSTRAINT lead_requests_pkey PRIMARY KEY (id);
 ALTER TABLE leads ADD CONSTRAINT leads_pkey PRIMARY KEY (id);
+ALTER TABLE lease_history ADD CONSTRAINT lease_history_pkey PRIMARY KEY (id);
+ALTER TABLE lease_notes ADD CONSTRAINT lease_notes_pkey PRIMARY KEY (id);
 ALTER TABLE leases ADD CONSTRAINT leases_pkey PRIMARY KEY (id);
 ALTER TABLE listing_images ADD CONSTRAINT listing_images_pkey PRIMARY KEY (id);
 ALTER TABLE listing_prices ADD CONSTRAINT listing_prices_pkey PRIMARY KEY (id);
@@ -2737,12 +2760,14 @@ ALTER TABLE leads ADD CONSTRAINT leads_phones_check CHECK (((cardinality(phones)
 ALTER TABLE leads ADD CONSTRAINT leads_ref_check CHECK ((ref > 0));
 ALTER TABLE leads ADD CONSTRAINT leads_source_check CHECK (((source IS NULL) OR (length(source) <= 60)));
 ALTER TABLE leads ADD CONSTRAINT leads_stage_check CHECK ((stage = ANY (ARRAY['new'::text, 'contacted'::text, 'interested'::text, 'viewing'::text, 'negotiation'::text, 'reservation'::text, 'won'::text, 'lost'::text, 'future_opportunity'::text, 'junk'::text])));
+ALTER TABLE lease_notes ADD CONSTRAINT lease_notes_note_check CHECK (((length(note) >= 1) AND (length(note) <= 500)));
 ALTER TABLE leases ADD CONSTRAINT leases_done_kind_check CHECK ((done_kind = ANY (ARRAY['renewed'::text, 'leaving'::text, 'relist'::text, 'dismissed'::text])));
 ALTER TABLE leases ADD CONSTRAINT leases_done_note_check CHECK (((done_note IS NULL) OR (length(done_note) <= 500)));
 ALTER TABLE leases ADD CONSTRAINT leases_increase_pct_check CHECK (((increase_pct IS NULL) OR ((increase_pct >= (0)::numeric) AND (increase_pct <= (100)::numeric))));
 ALTER TABLE leases ADD CONSTRAINT leases_months_check CHECK (((months >= 1) AND (months <= 120)));
 ALTER TABLE leases ADD CONSTRAINT leases_rent_check CHECK (((rent IS NULL) OR (rent >= (0)::numeric)));
 ALTER TABLE leases ADD CONSTRAINT leases_tenant_name_check CHECK (((tenant_name IS NULL) OR (length(tenant_name) <= 120)));
+ALTER TABLE leases ADD CONSTRAINT leases_tenant_phone_check CHECK (((tenant_phone IS NULL) OR (tenant_phone ~ '^\+[1-9][0-9]{7,14}$'::text)));
 ALTER TABLE listing_prices ADD CONSTRAINT listing_prices_price_check CHECK ((price > (0)::numeric));
 ALTER TABLE listing_prices ADD CONSTRAINT listing_prices_source_check CHECK ((source = ANY (ARRAY['sheet'::text, 'increase'::text, 'edit'::text, 'quick'::text])));
 ALTER TABLE listings ADD CONSTRAINT listings_compound_state_check CHECK (((compound_state IS NULL) OR (compound_state = 'needs_fix'::text)));
@@ -2981,8 +3006,14 @@ ALTER TABLE leads ADD CONSTRAINT leads_campaign_id_fkey FOREIGN KEY (campaign_id
 ALTER TABLE leads ADD CONSTRAINT leads_created_by_broker_id_fkey FOREIGN KEY (created_by_broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE leads ADD CONSTRAINT leads_flagged_by_fkey FOREIGN KEY (flagged_by) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE leads ADD CONSTRAINT leads_follow_up_listing_id_fkey FOREIGN KEY (follow_up_listing_id) REFERENCES listings(id) ON DELETE SET NULL;
+ALTER TABLE lease_history ADD CONSTRAINT lease_history_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
+ALTER TABLE lease_history ADD CONSTRAINT lease_history_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE CASCADE;
+ALTER TABLE lease_notes ADD CONSTRAINT lease_notes_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
+ALTER TABLE lease_notes ADD CONSTRAINT lease_notes_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
+ALTER TABLE lease_notes ADD CONSTRAINT lease_notes_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE CASCADE;
 ALTER TABLE leases ADD CONSTRAINT leases_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE leases ADD CONSTRAINT leases_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
+ALTER TABLE leases ADD CONSTRAINT leases_deal_id_fkey FOREIGN KEY (deal_id) REFERENCES deals(id) ON DELETE SET NULL;
 ALTER TABLE leases ADD CONSTRAINT leases_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE CASCADE;
 ALTER TABLE leases ADD CONSTRAINT leases_tenant_lead_id_fkey FOREIGN KEY (tenant_lead_id) REFERENCES leads(id) ON DELETE SET NULL;
 ALTER TABLE listing_images ADD CONSTRAINT listing_images_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
@@ -3197,6 +3228,8 @@ CREATE INDEX idx_leads_untouched ON public.leads USING btree (created_at) WHERE 
 CREATE INDEX leads_campaign_idx ON public.leads USING btree (agency_id, campaign_id, created_at) WHERE (campaign_id IS NOT NULL);
 CREATE INDEX leads_flagged ON public.leads USING btree (agency_id, flagged_at) WHERE (flagged_at IS NOT NULL);
 CREATE INDEX leads_private ON public.leads USING btree (agency_id) WHERE is_private;
+CREATE INDEX idx_lease_history_listing ON public.lease_history USING btree (agency_id, listing_id);
+CREATE INDEX idx_lease_notes_listing ON public.lease_notes USING btree (agency_id, listing_id, created_at DESC);
 CREATE INDEX idx_leases_agency ON public.leases USING btree (agency_id);
 CREATE INDEX leases_tenant_lead_idx ON public.leases USING btree (tenant_lead_id) WHERE (tenant_lead_id IS NOT NULL);
 CREATE INDEX listing_images_agency_idx ON public.listing_images USING btree (agency_id);

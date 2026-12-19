@@ -2536,6 +2536,8 @@
       "releaseBrokerLeads": ["pool", "agencyId", "brokerId", "params"]
     },
     "services/leases.js": {
+      "unassignedCount": ["db", "actor"],
+      "summary": ["db", "actor", "now", "scope"],
       "forListing": ["db", "listing"],
       "forTenant": ["db", "agencyId", "leadId"],
       "tenantChoices": ["db", "broker"],
@@ -2544,9 +2546,17 @@
       "upcoming": ["db", "manager", "params"],
       "remindDue": ["db", "params"],
       "reminderJob": [],
-      "done": ["db", "actor", "listing", "kind"],
+      "done": ["db", "actor", "listing", "kind", "params"],
+      "extend": ["db", "actor", "listing", "params"],
       "list": ["db", "actor", "params"],
-      "contacts": ["db", "actor", "listing", "lease"],
+      "contacts": ["db", "actor", "listing", "lease", "party"],
+      "canRead": ["db", "actor", "listing", "lease"],
+      "mayManage": ["db", "actor", "listing", "lease"],
+      "assignees": ["db", "manager"],
+      "assign": ["db", "manager", "params", "params"],
+      "addNote": ["db", "actor", "listing", "note"],
+      "notes": ["db", "listing"],
+      "extras": ["db", "lease"],
       "promptFor": ["db", "actor", "deal"],
       "KINDS": "Array"
     },

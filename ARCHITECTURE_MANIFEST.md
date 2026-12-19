@@ -160,6 +160,7 @@
   | `188_deal_sides.sql` | `deals.buyer_commission` and `deals.seller_commission` (optional; `commission_total` stays the sum). Signed and Collected deals with no money record get one agreed amount from the client, and Collected ones a receipt for all of it, so a deal's status can follow the money (`services/dealSides.js`). |
   | `189_sla_last_warning.sql` | `leads.sla_last_warning_sent_at`: the last warning a few minutes before a new lead's response time runs out (`services/leadRules.js` `warnLastSla`); `leads_reset_reminder_steps()` clears it with the other reminder stamps. |
   | `190_lease_dismissal.sql` | Adds the dismissed lease outcome and its reason (`leases.done_note`). |
+  | `191_lease_assign.sql` | Tenant number on a lease (`leases.tenant_phone`), earlier lease terms (`lease_history`) and lease follow-up notes (`lease_notes`). |
 
 * **Non-Blocking Port Binding:** The HTTP server (`app.listen`) must bind immediately to `process.env.PORT` to satisfy Render health probes within the platform's timeout window. Heavy initialization tasks (font loading, recovery routines) must run asynchronously in the background.
 * **Graceful Termination & Drain Protocol:** On `SIGTERM` or `SIGINT`, the service enters a draining state:

@@ -143,10 +143,10 @@ test("QA phase 1 (S9, G7): a manager gets a new start link for an unlinked membe
   }
 });
 
-test("QA phase 1 (G11): data entry cannot read leases (tenant names and phones)", async () => {
+test("QA phase 1 (G11): data entry sees only leases assigned to it", async () => {
   await h.pool.query("UPDATE brokers SET role = 'data_entry' WHERE id = $1", [B().colleague.id]);
   const de = await as("colleague");
-  expect((await api().get("/api/v1/leases").set(de)).status).toBe(403);
+  expect((await api().get("/api/v1/leases").set(de)).body.items).toEqual([]);
 });
 
 test("QA phase 1 (G2): deactivating ends the member's session for good; reactivating needs a fresh sign-in", async () => {

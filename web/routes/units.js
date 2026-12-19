@@ -105,35 +105,50 @@ function marketLine(m, listing, lang) {
 }
 
 /** The lease's buttons: message the tenant or the owner on WhatsApp, and mark the lease handled so the reminders stop. */
-function leaseActions(listing, lease, lang, csrf, contacts) {
+function leaseActions(listing, lease, lang, csrf, contacts, write) {
   const wa = (c, ar, en) => (c ? html`<a class="btn secondary btn-wa" href="https://wa.me/${c.phone}" target="_blank" rel="noopener" data-lease-wa>${icon("chat", 18)} ${L(lang, ar, en)}${c.name ? ` · ${c.name}` : ""}</a>` : "");
   const path = `/app/units/${encodeURIComponent(listing.code)}/lease/done`;
-  const kinds = [["renewed", "اتجدد", "Renewed"], ["leaving", "المستأجر ماشي", "Tenant leaving"], ["relist", "هنعرضها تاني", "Re-list"]];
-  return html`<div class="row actions" data-lease-actions>${wa(contacts.tenant, "واتساب المستأجر", "WhatsApp tenant")}${wa(contacts.owner, "واتساب المالك", "WhatsApp owner")}</div>
-  ${lease.done_at ? "" : html`<form method="post" action="${path}" class="row actions" data-lease-done><input type="hidden" name="_csrf" value="${csrf}">${kinds.map(([k, ar, en]) => html`<button type="submit" name="kind" value="${k}" class="secondary">✅ ${L(lang, ar, en)}</button>`)}</form>`}`;
+  const kinds = [["leaving", "المستأجر ماشي", "Tenant leaving"], ["relist", "هنعرضها تاني", "Re-list"]];
+  const post = (action) => `/app/units/${encodeURIComponent(listing.code)}/lease/${action}`;
+  const kit = require("../views/kit");
+  const end = LeaseRules.ymd(LeaseRules.endDate(lease));
+  const csrfField = html`<input type="hidden" name="_csrf" value="${csrf}">`;
+  const chat = html`<div class="row actions" data-lease-actions>${wa(contacts.tenant, "واتساب المستأجر", "WhatsApp tenant")}${wa(contacts.owner, "واتساب المالك", "WhatsApp owner")}</div>`;
+  if (!write) return chat;
+  return html`${chat}
+  ${lease.done_at ? "" : html`<form method="post" action="${path}" class="row actions" data-lease-done><input type="hidden" name="_csrf" value="${csrf}">${kinds.map(([k, ar, en]) => html`<button type="submit" name="kind" value="${k}" class="secondary">✅ ${L(lang, ar, en)}</button>`)}</form>`}
+  <form method="post" action="${post("extend")}" data-lease-extend>${csrfField}<input type="hidden" name="end" value="${end}">
+    ${kit.textInput({ name: "months", label: L(lang, "جدّد كام شهر", "Extend by (months)"), type: "number", value: "12", required: true, width: "sm" })}${kit.button({ label: L(lang, "جدّد العقد", "Extend the lease"), variant: "quiet" })}</form>
+  ${lease.done_at ? "" : html`<form method="post" action="${path}" data-lease-dismiss>${csrfField}<input type="hidden" name="end" value="${end}">
+    ${kit.textInput({ name: "note", label: L(lang, "سبب الإغلاق من غير تجديد", "Why close it without renewing"), required: true, maxlength: 500 })}${kit.button({ label: L(lang, "اقفل المتابعة", "Stop following up"), variant: "quiet", name: "kind", value: "dismissed" })}</form>`}
+  <form method="post" action="${post("note")}" data-lease-note>${csrfField}${kit.textInput({ name: "note", label: L(lang, "ملاحظة المتابعة", "Follow-up note"), required: true, maxlength: 500 })}${kit.button({ label: L(lang, "سجّل الملاحظة", "Save note"), variant: "quiet" })}</form>`;
 }
 
 /** N4: the lease card on a rent unit (who may edit it). */
-function leaseSection(listing, lease, lang, csrf, notice, tenants = [], contacts = { tenant: null, owner: null }, prefill = {}) {
+function leaseSection(listing, lease, lang, csrf, notice, tenants = [], contacts = { tenant: null, owner: null }, prefill = {}, extra = null, canRemove = true, write = true) {
   const end = lease ? LeaseRules.ymd(LeaseRules.endDate(lease)) : null;
-  const notes = { saved: L(lang, "✅ الإيجار اتحفظ.", "✅ Lease saved."), removed: L(lang, "الإيجار اتمسح.", "Lease removed."), bad_start_date: L(lang, "اختار تاريخ بداية.", "Choose a start date."), bad_months: L(lang, "المدة بالشهور من 1 لـ 120.", "Length in months, 1 to 120."), bad_rent: L(lang, "الإيجار مش مفهوم.", "The rent isn't valid."), bad_increase_pct: L(lang, "الزيادة من 0 لـ 100%.", "Increase from 0 to 100%."), bad_not_rent: L(lang, "الوحدة دي مش إيجار.", "This unit isn't for rent."), bad_bad_tenant: L(lang, "رقم الليد (L-…) مش موجود.", "That lead reference (L-…) doesn't exist.") };
+  const notes = { saved: L(lang, "✅ الإيجار اتحفظ.", "✅ Lease saved."), removed: L(lang, "الإيجار اتمسح.", "Lease removed."), bad_start_date: L(lang, "اختار تاريخ بداية.", "Choose a start date."), bad_months: L(lang, "المدة بالشهور من 1 لـ 120.", "Length in months, 1 to 120."), bad_rent: L(lang, "الإيجار مش مفهوم.", "The rent isn't valid."), bad_increase_pct: L(lang, "الزيادة من 0 لـ 100%.", "Increase from 0 to 100%."), bad_not_rent: L(lang, "الوحدة دي مش إيجار.", "This unit isn't for rent."), bad_bad_tenant: L(lang, "رقم الليد (L-…) مش موجود.", "That lead reference (L-…) doesn't exist."), bad_tenant_phone: L(lang, "رقم المستأجر مش صح.", "The tenant's number isn't valid."), bad_need_phone: L(lang, "محتاجين رقم المستأجر أو رقم المالك.", "Add the tenant's or the owner's number.") };
   return html`<section class="card stack" id="lease" data-lease="${lease ? "yes" : "no"}">
   <h2>${icon("key", 18)} ${L(lang, "عقد الإيجار والتذكير بالتجديد", "Lease and renewal reminders")}</h2>
   ${notice && notes[notice] ? html`<p class="notice" data-lease-notice="${notice}">${notes[notice]}</p>` : ""}
   <p class="muted">${L(lang, "سجل بداية العقد ومدته. التذكير بيوصل تلقائي قبل النهاية بـ 3 شهور وشهرين، لك ولقائد الفريق والمديرين، وقبل كل زيادة سنوية بـ 30 يوم.", "Enter the lease start and length. Reminders go out automatically 3 and 2 months before the end to you, your team lead and the managers, and 30 days before each yearly increase.")}</p>
   ${lease ? html`<p data-lease-end>${L(lang, `العقد بيخلص ${end}`, `The lease ends ${end}`)}${lease.done_at ? ` · ✅ ${L(lang, "تم التعامل", "Handled")}` : " · 🔔"}</p>` : ""}
-  ${lease ? leaseActions(listing, lease, lang, csrf, contacts) : ""}
-  <form method="post" action="/app/units/${encodeURIComponent(listing.code)}/lease" class="grid">
+  ${extra?.dealCancelled ? html`<p data-lease-cancelled><b>${L(lang, "الصفقة بتاعة العقد ده اتلغت.", "The deal behind this lease was cancelled.")}</b></p>` : ""}
+  ${lease ? leaseActions(listing, lease, lang, csrf, contacts, write) : ""}
+  ${extra?.notes.length ? html`<ul data-lease-notes>${extra.notes.map((n) => html`<li>${n.by ? `${n.by}: ` : ""}${n.note}</li>`)}</ul>` : ""}
+  ${extra?.history.length ? html`<details data-lease-history><summary>${L(lang, "عقود سابقة", "Earlier terms")}</summary><ul>${extra.history.map((h) => html`<li><bdi dir="ltr">${h.startDate}</bdi> · ${h.months} ${L(lang, "شهر", "months")}${h.tenantName ? ` · ${h.tenantName}` : ""}${h.rent ? ` · ${h.rent.toLocaleString("en-US")}` : ""}</li>`)}</ul></details>` : ""}
+  ${write ? html`<form method="post" action="/app/units/${encodeURIComponent(listing.code)}/lease" class="grid">
     <input type="hidden" name="_csrf" value="${csrf}">
     <label>${L(lang, "المستأجر: رقم الليد (L-0042) أو الاسم (اختياري)", "Tenant: lead ref (L-0042) or name (optional)")}<input name="tenant_name" maxlength="120" list="tenant-leads" autocomplete="off" value="${lease?.tenant_name || prefill.tenant || ""}"></label>
+    ${require("../views/kit").phoneField(lang, { name: "tenant_phone", label: L(lang, "رقم المستأجر", "Tenant number"), value: lease?.tenant_phone || "" })}
     <datalist id="tenant-leads">${tenants.map((t) => html`<option value="${t.label}"></option>`)}</datalist>
     <label>${L(lang, "بداية العقد", "Lease start")}<input type="date" name="start_date" required value="${lease ? LeaseRules.ymd(lease.start_date) : prefill.start || Stages.cairoDay()}"></label>
     <label>${L(lang, "المدة (شهور)", "Length (months)")}<input type="number" name="months" min="1" max="120" required value="${lease?.months || 12}"></label>
     <label>${L(lang, "الإيجار الشهري (اختياري)", "Monthly rent (optional)")}<input name="rent" inputmode="numeric" value="${lease?.rent ? Math.round(Number(lease.rent)) : prefill.rent || ""}"></label>
     <label>${L(lang, "الزيادة السنوية % (اختياري)", "Yearly increase % (optional)")}<input name="increase_pct" inputmode="decimal" value="${lease?.increase_pct ?? ""}"></label>
     <button type="submit">${L(lang, "حفظ", "Save")}</button>
-  </form>
-  ${lease ? html`<form method="post" action="/app/units/${encodeURIComponent(listing.code)}/lease" data-confirm="${L(lang, "تمسح العقد؟ التذكيرات هتقف.", "Remove the lease? Reminders will stop.")}"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="remove" value="1"><button type="submit" class="secondary">${L(lang, "امسح العقد", "Remove the lease")}</button></form>` : ""}
+  </form>` : ""}
+  ${lease && canRemove && write ? html`<form method="post" action="/app/units/${encodeURIComponent(listing.code)}/lease" data-confirm="${L(lang, "تمسح العقد؟ التذكيرات هتقف.", "Remove the lease? Reminders will stop.")}"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="remove" value="1"><button type="submit" class="secondary">${L(lang, "امسح العقد", "Remove the lease")}</button></form>` : ""}
 </section>`;
 }
 
@@ -501,25 +516,49 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
 
   async function leaseCard(req, broker, listing, lang) {
     const lease = await Leases.forListing(pool, listing);
+    if (lease ? !await Leases.canRead(pool, broker, listing, lease) : !Authz.canEdit(broker, listing) || Authz.isDataEntry(broker)) return "";
+    const write = await require("../../services/unitRights").mayWrite(pool, broker);
+    if (!lease && !write) return "";
     const contacts = lease ? await Leases.contacts(pool, broker, listing, lease) : { tenant: null, owner: null };
     const prefill = { tenant: String(req.query.lease_tenant || "").slice(0, 120), start: /^\d{4}-\d{2}-\d{2}$/.test(req.query.lease_start || "") ? req.query.lease_start : "", rent: String(req.query.lease_rent || "").replace(/[^0-9.]/g, "").slice(0, 12) };
-    return leaseSection(listing, lease, lang, req.session.csrf, req.query.lease, await Leases.tenantChoices(pool, broker), contacts, prefill);
+    const extra = lease ? { ...await Leases.extras(pool, lease), notes: await Leases.notes(pool, listing) } : null;
+    return leaseSection(listing, lease, lang, req.session.csrf, req.query.lease, await Leases.tenantChoices(pool, broker), contacts, prefill, extra, !Authz.isDataEntry(broker), write);
   }
+
+  // The owner's "brokers may not edit" switch covers lease changes, like the API.
+  const writesOff = async (broker) => !(await require("../../services/unitRights").mayWrite(pool, broker));
 
   web.post("/units/:code/lease/done", async (req, res, next) => {
     const { broker } = req.session;
     const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
     if (!listing || !Authz.canView(broker, listing)) return next();
-    const out = await Leases.done(pool, broker, listing, req.body.kind);
+    if (await writesOff(broker)) return res.status(403).send(L(langOf(req), "مش مسموح.", "Not allowed."));
+    const out = await Leases.done(pool, broker, listing, req.body.kind, { note: req.body.note, end: req.body.end });
     if (out.error === "forbidden") return res.status(403).send(L(langOf(req), "مش مسموح.", "Not allowed."));
     return res.redirect(303, `/app/units/${encodeURIComponent(listing.code)}?lease=${out.error ? `bad_${out.error}` : "saved"}#lease`);
   });
+
+  for (const [action, run] of [
+    ["extend", (broker, listing, body) => Leases.extend(pool, broker, listing, { months: Number(body.months), end: body.end })],
+    ["note", (broker, listing, body) => Leases.addNote(pool, broker, listing, body.note)]
+  ]) {
+    web.post(`/units/:code/lease/${action}`, async (req, res, next) => {
+      const { broker } = req.session;
+      const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
+      if (!listing || !Authz.canView(broker, listing)) return next();
+      if (await writesOff(broker)) return res.status(403).send(L(langOf(req), "مش مسموح.", "Not allowed."));
+      const out = await run(broker, listing, req.body);
+      if (out.error === "forbidden") return res.status(403).send(L(langOf(req), "مش مسموح.", "Not allowed."));
+      return res.redirect(303, `/app/units/${encodeURIComponent(listing.code)}?lease=${out.error ? `bad_${out.error}` : "saved"}#lease`);
+    });
+  }
 
   // N4: the lease of a rented unit, with opt-in renewal and increase reminders (services/leases.js).
   web.post("/units/:code/lease", async (req, res, next) => {
     const { broker } = req.session;
     const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
     if (!listing || !Authz.canView(broker, listing)) return next();
+    if (await writesOff(broker)) return res.status(403).send(L(langOf(req), "مش مسموح.", "Not allowed."));
     const out = req.body.remove === "1" ? await Leases.remove(pool, broker, listing) : await Leases.save(pool, broker, listing, req.body);
     if (out.error === "forbidden") return res.status(403).send(L(langOf(req), "مش مسموح.", "Not allowed."));
     return res.redirect(303, `/app/units/${encodeURIComponent(listing.code)}?lease=${out.error ? `bad_${out.error}` : req.body.remove === "1" ? "removed" : "saved"}#lease`);
@@ -675,7 +714,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
 </article>
 <div class="unit-sections">
 ${section(priv, Boolean(req.query.private))}
-${listing.listing_type === "rent" && Authz.canEdit(broker, listing) ? section(await leaseCard(req, broker, listing, lang), Boolean(req.query.lease || req.query.lease_tenant)) : ""}
+${listing.listing_type === "rent" ? section(await leaseCard(req, broker, listing, lang), Boolean(req.query.lease || req.query.lease_tenant)) : ""}
 ${listing.status === "active" && !Authz.isDataEntry(broker) ? section(await wantedSection(pool, broker, listing, lang, req.session.csrf)) : ""}
 </div>`
     });

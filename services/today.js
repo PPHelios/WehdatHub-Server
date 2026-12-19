@@ -285,7 +285,7 @@ async function build(pool, viewer, now = new Date(), { taskOffset = 0, taskLimit
     dataEntry && (await unitCheckOn(pool, viewer.agency_id)) ? oldUnits(pool, viewer, ids, now) : null,
     personal ? null : opsCard(pool, viewer, now, scope),
     personal ? null : approvalsCard(pool, viewer),
-    dataEntry ? [] : Leases.list(pool, viewer, { soon: true, now }),
+    Leases.list(pool, viewer, { soon: true, now, page: { limit: 5, offset: 0 } }),
     coldCallCallbacksFor(pool, viewer, now).catch(() => ({ total: 0, items: [] })),
     dataEntry ? null : require("./dealMoney").monthlySummary(pool, viewer, now),
     Results.dueCallsFor(pool, viewer, now).catch(() => null),
@@ -452,7 +452,9 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
       Owners.pendingFor(pool, viewer)
     ]);
     const priorities = Urgency.buildPriorities({ role: viewer.role, lang, overdueUnitsTotal: units?.total || 0, approvals: { names: renames.length } });
-    return { hour, units, priorities, coldCallDue, coldOutputs, unitsAdded: { from, to: now.toISOString(), total: added.rows[0].n }, summary: { decisions: decisionsOf(priorities) }, completed: recent?.rows[0].n };
+    // The leases assigned to them, so an ended one still has a way in.
+    const { leasesSoon, expiredLeases, nearestLeaseDays } = await require("./leases").summary(pool, viewer, now);
+    return { hour, units, priorities, leasesSoon, expiredLeases, nearestLeaseDays, coldCallDue, coldOutputs, unitsAdded: { from, to: now.toISOString(), total: added.rows[0].n }, summary: { decisions: decisionsOf(priorities) }, completed: recent?.rows[0].n };
   }
 
   const manager = Authz.isManager(viewer);
@@ -523,7 +525,7 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
   const commissions = com && (com.overdue.length || com.registrations.length)
     ? { overdue: com.overdue.length, registrations: com.registrations.length }
     : null;
-  const { leasesSoon, expiredLeases, nearestLeaseDays } = leaseSummary;
+  const { leasesSoon, expiredLeases, nearestLeaseDays, unassignedLeases } = leaseSummary;
   // The lead queues: the agency's for managers (and the solo owner), the team members' for a team lead; each carries its split by broker.
   const queues = teamLead && lists ? Object.fromEntries(Object.entries(lists).map(([k, q]) => [k, ofBrokers(q, memberIds)])) : lists;
   const agencyItems = queues && !solo ? {
@@ -611,6 +613,7 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
     closings,
     expiredLeases,
     nearestLeaseDays,
+    unassignedLeases,
     coldCallDue,
     coldCallCampaigns,
     coldOutputs: coldOutput,

@@ -77,6 +77,8 @@ async function merge(pool, manager, keepKey, dropKey, { confirm = "", now = new 
       moved[t] = r.rowCount;
     }
     for (const [t, c] of RELINK) await client.query(`UPDATE ${t} SET ${c} = $1 WHERE ${c} = $2 AND agency_id = $3`, [keep.id, drop.id, keep.agency_id]);
+    // Earlier lease terms keep the lead id too, so a later erasure still finds them.
+    await client.query("UPDATE lease_history SET data = jsonb_set(data, '{tenant_lead_id}', to_jsonb($1::text)) WHERE data->>'tenant_lead_id' = $2 AND agency_id = $3", [keep.id, drop.id, keep.agency_id]);
     // The other record goes before the kept one takes its numbers (one primary number per agency).
     await client.query("DELETE FROM leads WHERE " + Vis.leads("leads") + " AND id = $1", [drop.id]);
     const fu = f.follow_up || {};
