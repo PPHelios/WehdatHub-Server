@@ -10,6 +10,7 @@ const express = require("express");
 const RateLimit = require("../../lib/rateLimit");
 const ErrorReports = require("../../lib/errorReports");
 const Phone = require("../../domain/phone");
+const { MARK } = require("../icons");
 const { LANDING_SCREENS } = require("../assets");
 const Plans = require("../../domain/plans");
 const Signup = require("../../services/signup");
@@ -57,6 +58,7 @@ function mountLanding(app, { pool, assets }) {
       err: FIELDS.has(req.query.err) ? req.query.err : null
     };
     const page = TEMPLATE.replace("__THEME__", assets.url("landing/theme-init.js"))
+      .replace("__MARK__", () => String(MARK).replace('class="mark"', 'class="lmk"'))
       .replace("__RESIDENCE__", assets.url("landing/residence.webp"))
       .replaceAll("__PROJECT__", data.demos[3])
       .replaceAll("__INTERIOR__", assets.url("landing/interior.webp"))

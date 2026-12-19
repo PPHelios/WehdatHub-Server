@@ -20,7 +20,7 @@ const TYPES = {
 };
 
 // Files served under /app/static/ (sw.js is served at /app/sw.js, filled in per version).
-const LANDING_SCREENS = ["units", "projects", "dashboard", "web", "team", "targets", "stock", "campaigns", "week", "broker"];
+const LANDING_SCREENS = ["units", "projects", "dashboard", "web", "team", "targets", "stock", "campaigns", "platform", "campaign-table", "week", "broker"];
 const FILES = {
   // The public landing page at / (web/routes/landing.js): its own stylesheet, script and theme bootstrap; fonts are the shared ones above.
   ...Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`landing/unit-${i}.webp`, path.join(STATIC_DIR, "landing", `unit-${i}.webp`)])),

@@ -88,29 +88,35 @@ function charts(r, lang) {
     barKey: "leads", lineKey: "spend", names: { bar: L(lang, "ليدز", "Leads"), line: L(lang, "المصروف", "Spend") }, fmtLine: (n) => money(n, lang),
     title: L(lang, "المصروف والليدز", "Spend and leads"), name: "campaign-time", heads: [L(lang, "الفترة", "Period")], lang
   });
-  const parts = (key) => r.byPlatform.filter((p) => p[key] > 0).map((p, i) => ({ label: plat(p.platform, lang), value: p[key], cls: i < 4 ? `s${i + 1}` : "so" }));
+  const parts = (key) => r.byPlatform.map((p, i) => ({ label: plat(p.platform, lang), value: p[key], cls: i < 4 ? `s${i + 1}` : "so" }));
   const heads = [L(lang, "المنصة", "Platform"), L(lang, "القيمة", "Value")];
   const spendMix = Charts.segbar(parts("spend"), { title: L(lang, "فلوسك راحت فين", "Where the money went"), name: "platform-spend", heads, lang });
   const leadMix = Charts.segbar(parts("leads"), { title: L(lang, "الليدز جت منين", "Where the leads came from"), name: "platform-leads", heads, lang });
   const perLead = Ui.hbars(r.byPlatform.filter((p) => p.perLead).sort((a, b) => a.perLead - b.perLead).map((p) => ({ label: plat(p.platform, lang), value: p.perLead, text: money(p.perLead, lang) })), {
     title: L(lang, "تكلفة الليد لكل منصة", "Cost per lead by platform"), name: "platform-cpl", heads: [L(lang, "المنصة", "Platform"), L(lang, "التكلفة", "Cost")], lang
   });
+  const platformSummary = !spendMix && !leadMix && !perLead && r.byPlatform.length
+    ? Ui.table({
+      head: [heads[0], L(lang, "المصروف", "Spend"), L(lang, "ليدز", "Leads"), L(lang, "صفقات", "Deals")],
+      body: r.byPlatform.map(p => html`<tr><td class="primary">${plat(p.platform, lang)}</td><td data-label="${L(lang, "المصروف", "Spend")}">${money(p.spend, lang)}</td><td data-label="${L(lang, "ليدز", "Leads")}">${p.leads}</td><td data-label="${L(lang, "صفقات", "Deals")}">${p.deals}</td></tr>`)
+    }) : "";
   return html`
 ${time ? Ui.card({ title: L(lang, "المصروف والليدز مع الوقت", "Spend and leads over time"), id: "chart-time", body: time }) : ""}
-${spendMix || perLead ? Ui.card({
+${spendMix || leadMix || perLead || platformSummary ? Ui.card({
     title: L(lang, "حسب المنصة", "By platform"), id: "chart-platform",
-    body: html`<div class="ui-chart-grid">${spendMix ? html`<div class="ui-chart-cell"><p class="ui-chart-title">${L(lang, "فلوسك راحت فين", "Where the money went")}</p>${spendMix}</div>` : ""}${leadMix ? html`<div class="ui-chart-cell"><p class="ui-chart-title">${L(lang, "الليدز جت منين", "Where the leads came from")}</p>${leadMix}</div>` : ""}</div>${perLead ? html`<p class="ui-chart-title">${L(lang, "تكلفة الليد (الأرخص فوق)", "Cost per lead (cheapest first)")}</p>${perLead}` : ""}`
+    body: platformSummary || html`<div class="ui-chart-grid">${spendMix ? html`<div class="ui-chart-cell"><p class="ui-chart-title">${L(lang, "فلوسك راحت فين", "Where the money went")}</p>${spendMix}</div>` : ""}${leadMix ? html`<div class="ui-chart-cell"><p class="ui-chart-title">${L(lang, "الليدز جت منين", "Where the leads came from")}</p>${leadMix}</div>` : ""}</div>${perLead ? html`<p class="ui-chart-title">${L(lang, "تكلفة الليد (الأرخص فوق)", "Cost per lead (cheapest first)")}</p>${perLead}` : ""}`
   }) : ""}`;
 }
 
 function campaignTable(r, lang) {
   const T = (ar, en) => L(lang, ar, en);
   const rows = r.campaigns;
+  const maxSpend = rows.reduce((max, c) => Math.max(max, c.spend), 0);
   if (!rows.length) return html`<div class="ui-empty"><p>${T("لسه مفيش حملات في الفترة دي. ضيف حملة من فوق.", "No campaigns in this period yet. Add one above.")}</p></div>`;
   return Ui.table({
     head: [T("الحملة", "Campaign"), T("المنصة", "Platform"), T("المصروف", "Spend"), T("ليدز", "Leads"), T("تكلفة الليد", "Cost per lead"), T("صفقات", "Deals"), T("تكلفة الصفقة", "Cost per deal"), T("عمولة الشركة", "Agency commission"), T("الحكم", "Verdict")],
-    body: html`${rows.map((c) => html`<tr data-campaign="${c.id}"><td class="primary"><a href="/app/campaigns/${c.id}">${c.name}</a></td><td data-label="${T("المنصة", "Platform")}">${plat(c.platform, lang)}</td><td class="num" data-label="${T("المصروف", "Spend")}">${money(c.spend, lang)}</td><td class="num" data-label="${T("ليدز", "Leads")}">${c.leads}</td><td class="num" data-label="${T("تكلفة الليد", "Cost per lead")}">${money(c.perLead, lang)}</td><td class="num" data-label="${T("صفقات", "Deals")}">${c.deals}</td><td class="num" data-label="${T("تكلفة الصفقة", "Cost per deal")}">${money(c.perDeal, lang)}</td><td class="num" data-label="${T("عمولة الشركة", "Agency commission")}">${money(c.commission, lang)}</td><td data-label="${T("الحكم", "Verdict")}">${verdictChip(c.verdict, lang)}</td></tr>`)}`,
-    foot: html`<tr data-total><th scope="row">${T("الإجمالي", "Total")}</th><td></td><td class="num">${money(r.totals.spend, lang)}</td><td class="num">${r.totals.leads}</td><td class="num">${money(r.totals.perLead, lang)}</td><td class="num">${r.totals.deals}</td><td class="num">${money(r.totals.perDeal, lang)}</td><td class="num">${money(r.totals.commission, lang)}</td><td></td></tr>`
+    body: html`${rows.map((c) => html`<tr data-campaign="${c.id}"><td class="primary"><a href="/app/campaigns/${c.id}">${c.name}</a></td><td data-label="${T("المنصة", "Platform")}"><span class="ui-platform">${plat(c.platform, lang)}</span></td><td class="num" data-label="${T("المصروف", "Spend")}">${Ui.amountBar(money(c.spend, lang), c.spend, maxSpend)}</td><td class="num" data-label="${T("ليدز", "Leads")}">${c.leads}</td><td class="num" data-label="${T("تكلفة الليد", "Cost per lead")}">${money(c.perLead, lang)}</td><td class="num" data-label="${T("صفقات", "Deals")}">${c.deals}</td><td class="num" data-label="${T("تكلفة الصفقة", "Cost per deal")}">${money(c.perDeal, lang)}</td><td class="num" data-label="${T("عمولة الشركة", "Agency commission")}">${money(c.commission, lang)}</td><td data-label="${T("الحكم", "Verdict")}">${verdictChip(c.verdict, lang)}</td></tr>`)}`,
+    foot: html`<tr data-total><th class="primary" scope="row">${T("الإجمالي", "Total")}</th><td></td><td class="num" data-label="${T("المصروف", "Spend")}">${money(r.totals.spend, lang)}</td><td class="num" data-label="${T("ليدز", "Leads")}">${r.totals.leads}</td><td class="num" data-label="${T("تكلفة الليد", "Cost per lead")}">${money(r.totals.perLead, lang)}</td><td class="num" data-label="${T("صفقات", "Deals")}">${r.totals.deals}</td><td class="num" data-label="${T("تكلفة الصفقة", "Cost per deal")}">${money(r.totals.perDeal, lang)}</td><td class="num" data-label="${T("عمولة الشركة", "Agency commission")}">${money(r.totals.commission, lang)}</td><td></td></tr>`
   });
 }
 

@@ -24,19 +24,22 @@
 html { scroll-behavior: smooth; scroll-padding-block-start: 72px; } /* the sticky header (58px) must not cover what a link or focus jumps to */
 html, body { margin: 0; background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 /* Light workspace canvas and primary actions. Keep solid surface tokens for overlays. */
-:root[data-theme="light"] {
-  --workspace-wash: linear-gradient(125deg, var(--c-wash-1), var(--c-wash-2) 54%, var(--c-wash-3));
+/* Match the mobile header's 14% mint wash and 12% accent, including its RTL position. */
+:root {
+  --wash-start: 0%;
+  --workspace-wash: radial-gradient(ellipse 55% 420px at var(--wash-start) 0%, color-mix(in srgb, var(--c-action-1) 12%, transparent), transparent),
+    linear-gradient(160deg, color-mix(in srgb, var(--c-action-1) 14%, var(--bg)), var(--bg) 76%);
+  --header-fill: linear-gradient(115deg, color-mix(in srgb, var(--c-action-1) 24%, var(--bg)), color-mix(in srgb, var(--c-action-1) 12%, var(--bg)));
   --action-fill: linear-gradient(115deg, var(--c-action-1), var(--c-action-2));
   --mint-ink: var(--c-mint-ink);
 }
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    --workspace-wash: linear-gradient(125deg, var(--c-wash-1), var(--c-wash-2) 54%, var(--c-wash-3));
-    --action-fill: linear-gradient(115deg, var(--c-action-1), var(--c-action-2));
-    --mint-ink: var(--c-mint-ink);
-  }
+:root[dir="rtl"] { --wash-start: 100%; }
+:root[data-theme="dark"] { --workspace-wash: none; --header-fill: var(--glass); --action-fill: var(--brand-grad); --mint-ink: var(--brand-ink); --logo-plate: var(--c-white); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --workspace-wash: none; --header-fill: var(--glass); --action-fill: var(--brand-grad); --mint-ink: var(--brand-ink); --logo-plate: var(--c-white); }
 }
-body { background-image: var(--workspace-wash, none); min-height: 100vh; }
+body { background-image: var(--workspace-wash); background-size: 100% 100vh; background-repeat: no-repeat; min-height: 100vh; }
+body.has-tabbar > .top { background: var(--header-fill); }
 body { font-size: var(--t-body); line-height: 1.62; -webkit-text-size-adjust: 100%; overflow-x: hidden; }
 .skip-main { position: fixed; z-index: 1000; inset-block-start: 8px; inset-inline-start: 8px; padding: 10px 16px; border-radius: var(--radius-btn); background: var(--card); }
 .skip-main:not(:focus) { clip-path: inset(50%); }
@@ -58,7 +61,8 @@ img { max-width: 100%; }
 .top { position: sticky; inset-block-start: 0; z-index: 20; display: flex; align-items: center; gap: 6px; min-height: 58px; padding: 6px 14px; padding-block-start: max(6px, env(safe-area-inset-top, 0px)); background: var(--card); background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-block-end: 1px solid var(--line); }
 .top a { text-decoration: none; color: var(--ink); }
 .brand { display: inline-flex; align-items: center; gap: 9px; margin-inline-end: auto; font-weight: 800; font-size: var(--t-heading); letter-spacing: -0.01em; }
-.brand b { color: var(--c-action-1); font-weight: 800; } /* Hub/هب in the logo mint in both modes; Wehdat/وحدات in the text colour */
+a.brand:has(.mark) { color: var(--logo-ink); background: var(--logo-plate, transparent); border-radius: var(--radius-btn); padding: 4px 8px; }
+.brand b { color: var(--c-action-1); font-weight: 800; } /* Hub/هب in the logo mint in both modes; Wehdat/وحدات in fixed navy */
 .mark { color: var(--brand); }
 .brand .mark { width: 30px; height: 28px; flex: none; }
 .mk-g1 { stop-color: var(--c-action-1); } .mk-g2 { stop-color: var(--c-action-2); }

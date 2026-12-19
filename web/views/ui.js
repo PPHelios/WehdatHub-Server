@@ -30,6 +30,11 @@ function monthPeriods(en, window, link) {
   return seg(en ? "Period" : "الفترة", items.map(([key, label]) => [link(key), label]), window ? link(window) : "");
 }
 
+/** Compare like amounts within a column. The printed number remains the accessible value. */
+function amountBar(label, value, peak) {
+  return html`<span class="ui-amount">${label}${peak > 0 ? html`<progress aria-hidden="true" max="${peak}" value="${Math.max(0, value)}"></progress>` : ""}</span>`;
+}
+
 /** A table that turns into cards on a phone: head = column labels (rows put the same label in data-label on each non-primary td). */
 function table({ head = [], body, foot = "" }) {
   return html`<div class="ui-table-wrap" tabindex="0"><table class="ui-table">${head.length ? html`<thead><tr>${head.map((h) => html`<th scope="col">${h}</th>`)}</tr></thead>` : ""}<tbody>${body}</tbody>${foot ? html`<tfoot>${foot}</tfoot>` : ""}</table></div>`;
@@ -129,4 +134,4 @@ function friendlyTime(value, lang, now = new Date()) {
 const menu = ({ label, ico = "more", items, cls = "", attrs = "" }) =>
   html`<details class="ui-menu${cls ? ` ${cls}` : ""}"${raw(attrs ? ` ${attrs}` : "")}><summary class="ui-btn quiet">${icon(ico, 17)} ${label}</summary><div class="ui-menu-list">${items}</div></details>`;
 
-module.exports = { friendlyTime, menu, pageHeading, sectionTabBar, shortcutLink, shortcutList, recordFacts, dateTimeField, workspaceSearch, workspaceFilters, monthPeriods, kpi, card, seg, table, hbars, columns, tabBar, subTabs, periods, field, filterBar, dateFilter, ghostButton, kv };
+module.exports = { friendlyTime, menu, pageHeading, sectionTabBar, shortcutLink, shortcutList, recordFacts, dateTimeField, workspaceSearch, workspaceFilters, monthPeriods, amountBar, kpi, card, seg, table, hbars, columns, tabBar, subTabs, periods, field, filterBar, dateFilter, ghostButton, kv };

@@ -63,6 +63,11 @@ test.each([["en", 1440, true], ["ar", 375, false]])("landing tour, audience and 
     await pg.click("[data-back]");
     await pg.click('[data-report="week"]');
     expect(await pg.locator("#captures [data-zoom] img").getAttribute("src")).toContain(`week-${lang}.webp`);
+    await pg.click('[data-shot="campaigns"]');
+    const reports = await pg.locator("#captures [data-zoom] img").evaluateAll((images) => images.map((img) => img.src));
+    expect(reports).toHaveLength(3);
+    expect(reports[1]).toContain(`platform-${lang}.webp`);
+    expect(reports[2]).toContain(`campaign-table-${lang}.webp`);
     await pg.click('[data-shot="targets"]');
     await pg.click("#captures [data-zoom]");
     expect(await pg.locator("#enlarge img").getAttribute("src")).toContain(`targets-${lang}.webp`);

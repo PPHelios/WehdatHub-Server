@@ -117,7 +117,7 @@ function cssVars(colors = COLORS, shape = SHAPE, palette = PALETTE, type = TYPE)
   const darkSoftGradient = "linear-gradient(145deg, #34d3991c 0%, #34d3990d 100%)";
   return [
     "/* Generated from domain/designTokens.js */",
-    `:root { ${vars(colors.light)} ${pal(palette.light)} ${sizes} ${fonts} --brand-grad: ${brandGradient}; --brand-soft-grad: ${lightSoftGradient}; color-scheme: light; }`,
+    `:root { --logo-ink: ${colors.light.ink}; ${vars(colors.light)} ${pal(palette.light)} ${sizes} ${fonts} --brand-grad: ${brandGradient}; --brand-soft-grad: ${lightSoftGradient}; color-scheme: light; }`,
     `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { ${vars(colors.dark)} ${pal(palette.dark)} --brand-soft-grad: ${darkSoftGradient}; color-scheme: dark; } }`,
     `:root[data-theme="dark"] { ${vars(colors.dark)} ${pal(palette.dark)} --brand-soft-grad: ${darkSoftGradient}; color-scheme: dark; }`,
     ""

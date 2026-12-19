@@ -88,6 +88,7 @@ function refreshTour(){
 
 /* ---------- shared UI builders ---------- */
 const LM=`<span class="lm" aria-hidden="true"><svg class="lmk" viewBox="0 0 154 160"><polygon points="10,20 32,55 32,150 10,150"/><polygon points="38,95 60,70 60,150 38,150"/><polygon class="gd" points="66,62 88,35 88,150 66,150"/><polygon points="94,70 116,95 116,150 94,150"/><polygon points="122,55 144,20 144,150 122,150"/></svg></span>`;
+const mockLogo=()=>`<span class="mock-logo">${LM}<span>${L('وحدات ','Wehdat')}<b class="hubp">${L('هب','Hub')}</b></span></span>`;
 const hd=(s,t)=>`${s?`<small>${s}</small>`:''}<b>${t}</b>`;
 const kpi=(tone,l,v,h,tag='div',attr='')=>`<${tag} ${tag==='button'?'type="button"':''} class="kpi ${tone}" ${attr}><span class="l">${l}</span><span class="v" data-cu="${v}">${N(0)}</span><span class="h">${h}</span></${tag}>`;
 const hrow=(r,cls='')=>`<div class="hr ${r[4]?'urg':''} ${cls}"><span class="ic">${ic(r[0])}</span><span><b>${r[1]}</b><small>${r[2]}</small></span><span class="vl">${r[3]}</span></div>`;
@@ -377,7 +378,7 @@ function mkLink(d){const s=$('.lres',d.st);s.innerHTML=`<div class="lnk"><code>$
 DEFS.ads={
  build(d){
   const P=PLAT();d.pi=0;
-  d.st.innerHTML=scr(hd('',L('جهّز إعلان','Prepare ad')),`<div class="pv2">${photo(3,'unit-photo')}<span class="lg">${LM}${L('وحدات هب','WehdatHub')}</span><span class="sz"></span></div><div class="lgt"><span>${L('لوجو الشركة على الصور','Agency logo on photos')}</span><button class="tog on" type="button" role="switch" aria-checked="true" aria-label="${L('لوجو الشركة على الصور','Agency logo on photos')}"></button></div><div class="chips">${P.map((p,i)=>`<button type="button" class="chip pc" aria-pressed="${i===0}">${p[0]}</button>`).join('')}</div><div class="adb" style="min-height:96px;font-size:12px;line-height:1.6" aria-live="polite"></div><button class="btn-m cp" type="button">${ic('copy').replace('<svg','<svg style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2"')}<span>${L('انسخ النص','Copy text')}</span></button>`);
+  d.st.innerHTML=scr(hd('',L('جهّز إعلان','Prepare ad')),`<div class="pv2">${photo(3,'unit-photo')}<span class="lg">${mockLogo()}</span><span class="sz"></span></div><div class="lgt"><span>${L('لوجو الشركة على الصور','Agency logo on photos')}</span><button class="tog on" type="button" role="switch" aria-checked="true" aria-label="${L('لوجو الشركة على الصور','Agency logo on photos')}"></button></div><div class="chips">${P.map((p,i)=>`<button type="button" class="chip pc" aria-pressed="${i===0}">${p[0]}</button>`).join('')}</div><div class="adb" style="min-height:96px;font-size:12px;line-height:1.6" aria-live="polite"></div><button class="btn-m cp" type="button">${ic('copy').replace('<svg','<svg style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2"')}<span>${L('انسخ النص','Copy text')}</span></button>`);
   setLogo(d,true);selPlat(d,0,false);
  },
  init(d){
@@ -662,7 +663,7 @@ function widgets(){
  if(arrived&&role==='manager')labels.assign[2].unshift(L('محمد · فيسبوك','Mohamed · Facebook'));
  const active=labels[detail];
  $('#smartPhone').innerHTML=`<div class="screen smart">
- <div class="smart-top"><strong>${LM} ${L('وحدات هب','WehdatHub')}</strong>${ic('bell')}</div>
+ <div class="smart-top"><strong>${mockLogo()}</strong>${ic('bell')}</div>
  <strong>${L('أهلاً يا ','Welcome, ')}${name}</strong>
  <div class="smart-top"><b>${L('النهارده','Today')}</b><span>${{broker:L('أنا','Me'),lead:L('الفريق','Team'),manager:L('الشركة','Agency')}[role]}</span></div>
  <div aria-live="polite">${arrived?`<div class="live-demo"><b>${L('ليد جديد من فيسبوك','New Facebook lead')}</b><p>${L('محمد · شقة في مدينتي','Mohamed · Madinaty flat')}</p><strong>${role==='manager'?L('مستني توزيع','Unassigned'):L('باقي ٤ دقايق','4 minutes left')}</strong><button data-log>${action}</button></div>`:done?`<b>${role==='manager'?L('اتسلّم لسلمى','Assigned to Salma'):L('اتسجّلت المكالمة','Call logged')}</b>`:''}</div>
@@ -680,7 +681,7 @@ function showCapture(){
   web:[L('لوحة الشركة','Agency dashboard'),L('راجع الليدز والصفقات والعمولات على الموقع وعلى الموبايل.','Review leads, closed deals and commissions on desktop and mobile.')],
   team:[L('أداء الفريق','Team performance'),L('قارن وقت الرد والمكالمات والمعاينات والصفقات لكل بروكر.','Compare response times, calls, showings and deals by broker.')],
   targets:[L('تارجت كل بروكر','Individual targets'),L('شوف كل بروكر حقّق كام من تارجت الصفقات والعمولة الشهر ده.','See each broker’s progress against their monthly deal and commission targets.')],
-  campaigns:[L('الحملات','Campaigns'),L('راجع مصاريف الحملات وتكلفة الليد والصفقة قبل ما توزّع ميزانيتك.','Check spend and cost per lead and deal before allocating your budget.')],
+  campaigns:[L('الحملات','Campaigns'),L('قارن مصاريف كل منصة بالليدز اللي جابتها، وشوف تكلفة الصفقة في كل حملة.','Compare spend and leads by platform, then check the cost per deal for each campaign.')],
   units:[L('الوحدات','Inventory'),L('راجع صور الوحدات وأسعارها وفلتر المتاح للبيع أو الإيجار.','Browse photos and prices and filter homes for sale or rent.')],
   projects:[L('مشاريع المطورين','Projects'),L('قارن مواعيد التسليم والمساحات وأنظمة السداد.','Compare delivery dates, areas and payment plans.')]
  };
@@ -694,6 +695,12 @@ function showCapture(){
  if(gallery==='web'&&report!=='web')$('#screenInfo').textContent=report==='week'
   ?L('آخر ٧ أيام على الموقع. دوس على الصورة عشان تكبّرها.','The last seven days on the web dashboard. Select the screen to enlarge it.')
   :L('أداء عبد الله في آخر ٣٠ يوم. دوس على الصورة عشان تكبّرها.','Abdallah’s last 30 days on the web dashboard. Select the screen to enlarge it.');
+ const section=$('.tour-shots');
+ section.classList.toggle('campaign-shots',gallery==='campaigns');
+ if(gallery==='campaigns'){
+  section.innerHTML=campaignShots(['campaigns','platform','campaign-table']);
+  return;
+ }
  const shots=gallery==='web'?(report==='web'?['web','dashboard']:[report]):gallery==='units'?['stock','units']:[gallery];
  $('.tour-shots').innerHTML=shots.map(k=>`<button class="${['dashboard','units','projects'].includes(k)?'mobile-shot':'web-shot'}" data-zoom><img loading="lazy" src="${DATA.screens[k][lang]}" alt="${(choices[k]||choices[gallery])[0]} · ${['units','projects','dashboard'].includes(k)?L('الموبايل','Mobile'):L('الموقع','Web')}"></button>`).join('');
 }
@@ -749,8 +756,15 @@ DEFS.supervisor={once:true,build(d){
  [L('سلمى حدّدت متابعة','Salma set a follow-up'),L('محمد · بكرة الساعة ١٠ الصبح','Mohamed · Tomorrow at 10 am')],
  [L('سلمى كلّمت محمد','Salma called Mohamed'),L('مهتم بشقة ٣ أوض في مدينتي','Interested in a 3-bedroom flat in Madinaty')]]);
 },run(){}};
-for(const key of ['targets','campaigns'])DEFS[key]={once:true,build(d){
- d.st.innerHTML=`<button class="story-shot" data-zoom><img src="${DATA.screens[key][lang]}" alt="${key==='targets'?L('كبّر أهداف الشهر','Enlarge monthly targets'):L('كبّر تقرير الحملات','Enlarge campaign report')}"></button>`;
+function campaignShots(keys){
+ const titles={campaigns:L('أداء الحملات','Campaign overview'),platform:L('حسب المنصة','By platform'),'campaign-table':L('مقارنة الحملات','Compare campaigns')};
+ return keys.map(k=>`<button class="web-shot" data-zoom><img loading="lazy" src="${DATA.screens[k][lang]}" alt="${titles[k]}"></button>`).join('');
+}
+DEFS.campaigns={once:true,build(d){
+ d.st.innerHTML=`<div class="campaign-shots">${campaignShots(['platform','campaign-table'])}</div>`;
+},run(){}};
+DEFS.targets={once:true,build(d){
+ d.st.innerHTML=`<button class="story-shot" data-zoom><img src="${DATA.screens.targets[lang]}" alt="${L('كبّر أهداف الشهر','Enlarge monthly targets')}"></button>`;
 },run(){}};
 
 DEFS.match={
@@ -822,7 +836,7 @@ const GTX=()=>({
  s4b:[L('مين لسه مستني مكالمة؟','Who is waiting for a call?'),L('دوس على كارت الليدز المستنية وشوف مين محتاج متابعة.','Open the waiting leads card to see who needs attention.')],
  s4c:[L('مين قرب يحقّق التارجت؟','Who is close to target?'),L('كبّر الجدول وشوف كل بروكر حقّق كام من تارجت الصفقات والعمولة الشهر ده.','Enlarge the table to check each broker’s monthly deals and commission against their goals.')],
  s4d:[L('مين بيقفل صفقات أكتر؟','Who closes the most deals?'),L('رتّب الفريق حسب المعاينات أو الصفقات أو سرعة الرد.','Rank brokers by showings, closed deals or response time.')],
- s4e:[L('أنهي حملة جابت صفقات؟','Which campaign brought in deals?'),L('قارن عدد الليدز والصفقات والتكلفة قبل ما تزود الميزانية.','Compare leads, deals and costs before increasing spend.')]
+ s4e:[L('أنهي حملة جابت صفقات؟','Which campaign brought in deals?'),L('قارن تكلفة الليد حسب المنصة وشوف كل حملة جابت كام صفقة.','Compare lead costs by platform and deals by campaign.')]
 });
 function markTabs(g){
  const toggle=$('.story-toggle',g.el);
@@ -911,6 +925,9 @@ function boot(){
  const requestedView=new URLSearchParams(location.search).get('view');
  const agency=(requestedView==='agency'||(requestedView!=='solo'&&ls.get('wh_view')==='agency'))||location.hash==='#g3'||location.hash==='#s4';
  setView(agency?'agency':'solo');
+ if(agency&&location.hash==='#captures'&&new URLSearchParams(location.search).get('screen')==='campaigns'){
+  gallery='campaigns';showCapture();
+ }
  showTour(location.hash.slice(1));
  addEventListener('hashchange',()=>showTour(location.hash.slice(1)));
  document.addEventListener('click',e=>{

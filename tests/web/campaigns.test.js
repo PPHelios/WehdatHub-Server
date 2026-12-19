@@ -45,6 +45,7 @@ test("a manager adds a campaign, sees it with numbers and charts, edits and dele
   // filters: only Google
   const g = await agent.get("/app/campaigns").query({ platform: "Google", from: daysAgo(9), to: today() });
   expect(g.text).toMatch(/Google test/);
+  expect(g.text).toContain('id="chart-platform"');
   expect(g.text).not.toMatch(new RegExp(`data-campaign="${id}"`));
 
   const detail = await agent.get(`/app/campaigns/${id}`);

@@ -389,7 +389,6 @@ ol.results:has(.leadcard) > li { min-inline-size: 0; max-inline-size: 100%; }
 #agency-kpis { margin-block-start: var(--ui-3); }
 .ui-progs { list-style: none; margin: 0; padding: 0; }
 .ui-prog a { color: var(--ink); text-decoration: none; font-weight: 600; }
-#leaderboard .ui-table .medal { font-size: var(--t-heading); }
 #leaderboard .ui-table td.num { text-align: start; }
 #targets .ui-table td progress { min-inline-size: 90px; }
 .ui-card + .ui-card { margin-block-start: var(--ui-3); }
@@ -636,7 +635,7 @@ body:has(.agency-dashboard) {
   :root:not([data-theme=dark]) body:has(.agency-dashboard) { background-color: var(--c-dash-bg); }
 }
 @media (min-width: 1024px) {
-  body:has(.agency-dashboard,.home-header,.clients-workspace) .top { background: var(--card); min-height: 68px; gap: 10px; padding-inline: 24px; }
+  body:has(.agency-dashboard,.home-header,.clients-workspace) .top { background: var(--header-fill); min-height: 68px; gap: 10px; padding-inline: 24px; }
   .top:has(.desk-search) .brand { margin-inline-end: 0; flex: 0 0 auto; }
   .top .desk-search { display: flex; align-items: center; gap: 10px; width: min(25vw, 328px); min-width: 110px; color: var(--muted); border-radius: 10px; border: var(--ui-hair); background: var(--card-sub); margin-inline-end: auto; padding-inline: 12px; }
   .top .desk-search input { min-height: 36px; height: 36px; border: none; background: none; box-shadow: none; padding: 0; margin: 0; font-size: var(--t-sm); flex: 1; min-width: 0; }
@@ -675,6 +674,8 @@ body:has(.agency-dashboard) {
 .ui-stage-bars [data-stage=won] { --chart-fill: var(--trend); }
 .ui-stage-bars [data-stage=future_opportunity] { --chart-fill: var(--c-stage-future); }
 .ui-stage-bars [data-stage=junk] { --chart-fill: var(--c-stage-junk); }
+.ui-source-bars .ui-prog { grid-template-columns: minmax(0, 28%) minmax(0, 1fr) minmax(0, max-content); }
+.ui-source-bars .ui-prog b { max-inline-size: 14ch; overflow-wrap: anywhere; }
 .ui-source-bars li { --chart-fill: var(--c-chart-1); }
 .ui-source-bars li > span { overflow-wrap: anywhere; min-inline-size: 0; }
 .combo-chart .ui-legend { margin-block-end: var(--ui-2); }
@@ -1369,7 +1370,7 @@ article.unit-detail > :is(p, details, details[data-price-history]) { margin-bloc
 .report-workspace .ui-inbox b { min-inline-size: 32px; }
 .report-workspace .ui-table-wrap { max-inline-size: 100%; }
 .report-workspace .ui-table :is(th,td) { vertical-align: middle; }
-.report-workspace .ui-table tbody tr:hover { background: var(--card-sub); }
+
 @media (min-width: 1024px) and (pointer: fine) {
   .report-workspace .ui-filter :is(input:not([type=checkbox],[type=radio]), select, button, .btn),
   .report-workspace .ui-toolbar :is(select,summary,button) { block-size: 40px; min-block-size: 40px; padding-block: 6px; font-size: var(--t-sm); }
@@ -1825,10 +1826,41 @@ article.unit-detail > :is(p, details, details[data-price-history]) { margin-bloc
   --ui-filter-edge: color-mix(in srgb, var(--ink) 30%, var(--card));
   --card-edge: var(--line);
   --table-edge: var(--line);
-  --table-head-fill: color-mix(in srgb, var(--mint) 7%, var(--card));
+  --table-head-fill: color-mix(in srgb, var(--mint) 13%, var(--card));
   --table-head-weight: 600;
-  --table-cell-padding: 10px 12px;
-  --table-hover: color-mix(in srgb, var(--mint) 5%, var(--card));
+  --table-cell-padding: 13px 12px;
+  --table-hover: color-mix(in srgb, var(--mint) 10%, var(--card));
+}
+/* Report rows share the same identity, numeric emphasis and comparison bars. */
+.has-tabbar :is(.ui-table, .scroll > table) thead th { color: var(--brand-ink); font-weight: 700; }
+.has-tabbar .ui-table-wrap { box-shadow: var(--ui-sh-1); }
+.ui-table td.primary { font-weight: 650; overflow-wrap: anywhere; }
+.ui-table .ui-person strong { min-inline-size: 0; overflow-wrap: anywhere; }
+.ui-rank { background: var(--soft); color: var(--muted); font-variant-numeric: tabular-nums; }
+tr:nth-child(-n+3) .ui-rank { background: var(--action-fill); color: var(--on-brand); }
+tr:first-child .ui-rank { background: var(--c-logo-gold-1); color: var(--logo-ink); }
+.ui-platform { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: var(--t-caption); }
+.ui-platform::before { content: ""; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--chart-fill); }
+.ui-amount { display: inline-grid; gap: 5px; min-inline-size: 7ch; color: var(--brand-ink); font-weight: 700; }
+.ui-table td .ui-amount progress { block-size: 5px; inline-size: 0; min-inline-size: 100%; }
+.ui-table :is([data-broker], [data-campaign]) td.num { text-align: start; }
+.ui-table [data-broker] td.num:nth-child(2), .ui-table [data-campaign] td.num:nth-child(6) { font-weight: 700; }
+.ui-table tfoot :is(td,th) { background: var(--mint-fill); color: var(--brand-ink); font-weight: 700; }
+@media (min-width: 721px) {
+  .has-tabbar :is(.ui-table:not(.is-kv), .scroll > table) tbody tr:nth-child(even) { background: color-mix(in srgb, var(--mint) 4%, var(--card)); }
+  .has-tabbar :is(.ui-table:not(.is-kv), .scroll > table) tbody tr:is(:hover,:focus-within) { background: var(--table-hover); }
+  .ui-table tbody tr:last-child td { border-block-end: 0; }
+  .ui-table :is([data-broker],[data-campaign]) .primary { min-inline-size: 10rem; max-inline-size: 17rem; }
+  .has-tabbar .ui-table thead th { border-block-end-color: var(--brand-line); }
+}
+@media (max-width: 720px) {
+  .ui-table:not(.is-kv) tr { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; box-shadow: var(--ui-sh-1); }
+  .ui-table:not(.is-kv) td.primary { padding-block-end: 10px; border-block-end: 1px solid var(--brand-line); }
+  .ui-table:not(.is-kv) td.num { white-space: normal; overflow-wrap: anywhere; }
+  .ui-table tfoot td:empty { display: none; }
+  .ui-table tfoot th.primary { grid-column: 1 / -1; position: static; }
+  .ui-table tfoot tr { background: var(--mint-fill); }
+  .ui-table tfoot :is(th,td) { background: none; padding: 0; }
 }
 .has-tabbar .scroll:has(> table:not(.ui-table)) {
   max-inline-size: 100%; border: 1px solid var(--table-edge); border-radius: var(--ui-r-lg);
