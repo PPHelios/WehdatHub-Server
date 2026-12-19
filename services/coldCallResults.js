@@ -243,7 +243,9 @@ async function outcomeRows(pool, actor, sheetId, { kind, runId = null, from = nu
 async function dueCallsFor(pool, viewer, now = new Date()) {
   const { nextRow } = require("./coldCalls");
   const queue = await nextRow(pool, viewer, null, { now, countOnly: true });
-  return queue.due ? { due: queue.due, sheetId: queue.nextSheetId } : null;
+  // Kept while rows are still uncalled, so Home can show progress on a day with nothing due.
+  if (!queue.due && !queue.remaining) return null;
+  return { due: queue.due, sheetId: queue.nextSheetId, done: queue.worked, remaining: queue.remaining };
 }
 
 /** Home for owners and managers: each open run with attempted/eligible, results and overdue or stalled flags. */

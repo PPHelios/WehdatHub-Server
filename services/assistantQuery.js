@@ -2670,7 +2670,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       intent: "crm_cold_calls", modeUsed: safeMode,
       headline: (en ? "My due cold calls: " : "مكالماتي المستحقة: ") + (due?.due ?? 0),
       cards: [{ kind: "metric_row", items: [{ label: en ? "Due calls" : "مكالمات مستحقة", value: due?.due ?? 0 }] }], actions: [],
-      links: due ? [{ label: en ? "Start calling" : "ابدأ الاتصال", screen: "ColdCallSheet", params: { id: "all-due" } }] : [],
+      links: due?.due ? [{ label: en ? "Start calling" : "ابدأ الاتصال", screen: "ColdCallSheet", params: { id: "all-due" } }] : [],
       aiUsed: false
     };
   }

@@ -244,7 +244,8 @@ async function homeKpis(pool, viewer, now, window, scope) {
   ]);
   return {
     calls: t.calls_today, overdue: t.overdue_calls, unassigned: t.unassigned, waiting: t.waiting, viewingsToday: t.viewings_today,
-    overdueViewings: t.overdue_viewings, uncontacted: t.uncontacted, noNextStep: t.no_next_step, newLeads
+    overdueViewings: t.overdue_viewings, uncontacted: t.uncontacted, noNextStep: t.no_next_step, newLeads,
+    hot: t.hot, afterViewing: t.after_viewing, quietBrokers: t.quiet_brokers
   };
 }
 
@@ -338,8 +339,10 @@ async function leadSlaCounts(pool, viewer, ids, now) {
 /** The manager's agency lead queues (the home's agency items): each count and its split by broker (services/leads.js queueByBroker). */
 async function agencyQueues(pool, viewer, now) {
   const Leads = require("./leads");
-  const queues = { waiting: "waiting-over-1h", uncontactedOld: "delayed-first-contact", overdue: "overdue", newUnder1h: "new-under-1h" };
-  const entries = await Promise.all(Object.entries(queues).map(async ([k, queue]) => [k, await Leads.queueByBroker(pool, viewer, { queue }, { now })]));
+  const queues = { waiting: "waiting-over-1h", uncontactedOld: "delayed-first-contact", newUnder1h: "new-under-1h" };
+  // Overdue is the same list as the "Overdue calls" tile: its card and breakdown join that tile.
+  const filters = [...Object.entries(queues).map(([k, queue]) => [k, { queue }]), ["overdue", Leads.HOME_CALL_TABS.overdue_calls]];
+  const entries = await Promise.all(filters.map(async ([k, f]) => [k, await Leads.queueByBroker(pool, viewer, f, { now })]));
   return Object.fromEntries(entries);
 }
 
@@ -362,7 +365,7 @@ function summarizeIntake(channels = []) {
 const decisionsOf = (priorities) => priorities.filter((p) => p.urgency !== "low").length;
 
 // Home cards that are one lead queue: the list that card opens, so the top lead is the first one of that list.
-const QUEUE_OF = { unassigned: { queue: "unassigned" }, "waiting-over-1h": { queue: "waiting-over-1h" }, "uncontacted-old": { queue: "delayed-first-contact" }, overdue: { queue: "overdue" }, "new-leads": { queue: "new-under-1h" } };
+const QUEUE_OF = { unassigned: { queue: "unassigned" }, "waiting-over-1h": { queue: "waiting-over-1h" }, "uncontacted-old": { queue: "delayed-first-contact" }, "new-leads": { queue: "new-under-1h" } };
 
 /** Adds canNudge / canAssign (same rules as the assistant cards) and the top lead to the home cards that are a lead queue. */
 async function withLeadActions(pool, viewer, priorities, now, memberIds = null) {
@@ -383,7 +386,7 @@ async function withLeadActions(pool, viewer, priorities, now, memberIds = null) 
   };
   const stamps = ["follow_up_reminded_at", "nudged_at", "interest_nudged_at", "post_viewing_nudged_at", "link_silence_nudged_at", "sla_warning_sent_at"];
   return Promise.all(priorities.map(async (p) => {
-    const q = QUEUE_OF[p.id];
+    const q = p.id === "overdue" ? require("./leads").HOME_CALL_TABS.overdue_calls : QUEUE_OF[p.id];
     if (!q) return p;
     // A team lead's team item samples a member's lead (listLeads also returns the lead's own), so skip the rest.
     // Oldest first, so the card's lead and "oldest" age are the real oldest, not the newest 100 by activity.
@@ -406,6 +409,20 @@ async function withLeadActions(pool, viewer, priorities, now, memberIds = null) 
   }));
 }
 
+// Home tiles that move up to urgent when their oldest has waited this long. A hot lead leaves its list after 48 h, so one day; a lead is "stuck" at 14 days, so a week more.
+const AGING = { hot: ["hot_at", 1], after_viewing: ["next_follow_up_at", 1], stuck: ["last_activity_at", 21] };
+
+/** { oldestAt, aged } for one of those lists, or {} when it is empty. */
+async function ageOf(pool, viewer, key, filter, now) {
+  const [column, days] = AGING[key];
+  // shortcut: the oldest of the first 100 by the list's own order; a database min() when lists outgrow that.
+  const { rows } = await require("./leads").listLeads(pool, viewer, { ...filter, limit: 100, oldestFirst: true }, { now });
+  const times = rows.map((r) => r[column]).filter(Boolean).map((d) => new Date(d).getTime());
+  if (!times.length) return {};
+  const oldest = Math.min(...times);
+  return { oldestAt: new Date(oldest).toISOString(), aged: now.getTime() - oldest > days * 86_400_000 };
+}
+
 /** Search home, scoped independently of the displayed mobile role. */
 async function home(pool, viewer, now = new Date(), { window = "week", scope: asked = null } = {}) {
   const { hour } = Digest.cairoDay(now);
@@ -416,7 +433,7 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
   const lang = viewer.preferred_lang === "en" ? "en" : "ar";
   if (Authz.isDataEntry(viewer)) {
     const from = require("./leads").windowFilter(window, now).windowFrom;
-    const [units, recent, coldCallDue, added, coldOutputs] = await Promise.all([
+    const [units, recent, coldCallDue, added, coldOutputs, renames] = await Promise.all([
       (await unitCheckOn(pool, viewer.agency_id)) ? oldUnits(pool, viewer, ids, now, 3) : null,
       evening ? pool.query(
         `SELECT count(DISTINCT listing_code)::int AS n FROM operation_logs
@@ -430,9 +447,10 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
         " AND l.agency_id = $1 AND l.broker_id = $2 AND l.status = 'active' AND l.created_at >= $3 AND l.created_at < $4",
         [viewer.agency_id, viewer.id, from, now.toISOString()]
       ),
-      require("./homePerformance").coldOutputs(pool, viewer, "me", { from, to: now.toISOString() })
+      require("./homePerformance").coldOutputs(pool, viewer, "me", { from, to: now.toISOString() }),
+      Owners.pendingFor(pool, viewer)
     ]);
-    const priorities = Urgency.buildPriorities({ role: viewer.role, lang, overdueUnitsTotal: units?.total || 0 });
+    const priorities = Urgency.buildPriorities({ role: viewer.role, lang, overdueUnitsTotal: units?.total || 0, approvals: { names: renames.length } });
     return { hour, units, priorities, coldCallDue, coldOutputs, unitsAdded: { from, to: now.toISOString(), total: added.rows[0].n }, summary: { decisions: decisionsOf(priorities) }, completed: recent?.rows[0].n };
   }
 
@@ -486,7 +504,8 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
   const nextViewing = tasksOf({ ...personal, overdue: [] }).find((task) => task.kind === "viewing" && task.at && new Date(task.at) >= now) || null;
   const newLeads = personal.uncontacted;
   // The home tiles are the list counts behind each tap (services/leads.js listLeads), so they match the list.
-  const [kpi, liveLeads] = await Promise.all([homeKpis(pool, viewer, now, window, scope), require("./liveLeads").forHome(pool, viewer, now)]);
+  // "Me" is the broker's view: its live card is the viewer's own new leads, not the ones waiting for a broker.
+  const [kpi, liveLeads] = await Promise.all([homeKpis(pool, viewer, now, window, scope), require("./liveLeads").forHome(pool, viewer, now, { own: scope === "me" && !solo })]);
   // The viewer's own cards count the same tabs they open (HOME_CALL_TABS), so a card's number is its list's.
   const [overdue, calls] = await Promise.all([Leads.HOME_CALL_TABS.overdue_calls, Leads.HOME_CALL_TABS.calls_today]
     .map((tab) => count({ brokerId: viewer.id, ...tab })));
@@ -551,10 +570,27 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
     coldOutputs(pool, viewer, scope, newLeadsSeries[window]),
     commissionTrends
   ]);
+  // A manager's or team lead's "Me" also has their own stuck leads and tomorrow's showings, as a broker does.
+  const [myStuck, myTomorrow] = !solo && (manager || teamLead)
+    ? await Promise.all([count({ queue: "stuck", brokerId: viewer.id }), count({ queue: "viewings-tomorrow", brokerId: viewer.id })])
+    : [0, 0];
+  const mine = !solo && (manager || teamLead)
+    ? Urgency.mineItems({ overdue, calls, newLeads: personal.uncontacted, nextViewing, stuckLeads: myStuck, tomorrowViewings: myTomorrow, lang })
+    : [];
+  const stuckScope = teamLead && !solo && scope !== "me" ? { teamLeadId: "members" } : { brokerId: viewer.id };
+  const [hotAge, viewingAge, stuckAge] = await Promise.all([
+    kpi.hot ? ageOf(pool, viewer, "hot", { ...homeLeadScope(viewer, scope), ...Leads.HOME_CALL_TABS.hot }, now) : {},
+    kpi.afterViewing ? ageOf(pool, viewer, "after_viewing", { ...homeLeadScope(viewer, scope), afterViewing: true }, now) : {},
+    stuckLeads || myStuck ? ageOf(pool, viewer, "stuck", { ...stuckScope, queue: "stuck" }, now) : {}
+  ]);
+  const withStuckAge = (list) => list.map((p) => (p.id === "stuck-leads" ? { ...p, ...stuckAge } : p));
   const attention = attentionOf(viewer, {
     overdue_calls: kpi.overdue, overdue_viewings: kpi.overdueViewings, waiting: kpi.waiting, unassigned: kpi.unassigned,
-    calls_today: kpi.calls, viewings_today: kpi.viewingsToday, uncontacted: kpi.uncontacted, no_next_step: kpi.noNextStep
+    calls_today: kpi.calls, viewings_today: kpi.viewingsToday, uncontacted: kpi.uncontacted, no_next_step: kpi.noNextStep,
+    hot: kpi.hot, after_viewing: kpi.afterViewing, quiet_brokers: kpi.quietBrokers
   }, scope, lang === "en");
+  const ages = { hot: hotAge, after_viewing: viewingAge };
+  attention.items = attention.items.map((a) => ({ ...a, ...ages[a.key] }));
   return {
     summary: { decisions: decisionsOf(priorities) },
     attention,
@@ -574,10 +610,10 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
     coldCallCampaigns,
     coldOutputs: coldOutput,
     leadStages: range ? { pipeline, cohort: leadCohort, from: range.since.toISOString(), to: range.until.toISOString() } : null,
-    priorities: richPriorities,
+    priorities: withStuckAge(richPriorities),
     // The viewer's own items: the manager's and a team lead's (their follow-ups, calls, next viewing, uncontacted leads).
     // Brokers see theirs in priorities; the solo owner has one list.
-    mine: !solo && (manager || teamLead) ? Urgency.mineItems({ overdue, calls, newLeads: personal.uncontacted, nextViewing, lang }) : []
+    mine: withStuckAge(mine)
   };
 }
 

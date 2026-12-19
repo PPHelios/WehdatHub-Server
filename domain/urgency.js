@@ -87,12 +87,14 @@ function buildPriorities({
 }
 
 /** The manager's own items (`mine`): their overdue follow-ups, calls due today, next viewing and uncontacted new leads. */
-function mineItems({ overdue = 0, calls = 0, newLeads = 0, nextViewing = null, lang = "ar" } = {}) {
+function mineItems({ overdue = 0, calls = 0, newLeads = 0, nextViewing = null, stuckLeads = 0, tomorrowViewings = 0, lang = "ar" } = {}) {
   return [
     item("overdue", URGENCY.HIGH, overdue, { kind: "leads_tab", tab: "overdue_calls" }),
     viewingItem(nextViewing),
     item("calls", URGENCY.MEDIUM, calls, { kind: "leads_tab", tab: "calls_today" }),
-    item("new-leads", URGENCY.MEDIUM, newLeads, { kind: "queue", queue: "uncontacted" })
+    item("new-leads", URGENCY.MEDIUM, newLeads, { kind: "queue", queue: "uncontacted" }),
+    item("stuck-leads", URGENCY.MEDIUM, stuckLeads, { kind: "queue", queue: "stuck" }),
+    item("tomorrow-viewings", URGENCY.LOW, tomorrowViewings, { kind: "queue", queue: "viewings-tomorrow" })
   // mine: the list a card opens is filtered to the viewer's own leads (a manager's tabs and queues are agency-wide).
   ].filter(Boolean).map((p) => ({ ...p, action: p.action && { ...p.action, mine: true }, why: why(p.id, p.count, lang) }));
 }
@@ -101,7 +103,8 @@ function rank({
   role, ops, overdue, calls, newLeads, tomorrowViewings, nextViewing, waitingOver1h, intake, approvals, commissions, leasesSoon, overdueUnitsTotal, stuckLeads, newUnder1h, sharedUnassigned, solo
 }) {
   const group = roleGroup(role);
-  if (group === "data_entry") return [item("overdue-units", URGENCY.HIGH, overdueUnitsTotal, { kind: "units_old" })].filter(Boolean);
+  // Data entry decides owner name changes where the agency gives them the owners (services/unitOwners.js canDecide).
+  if (group === "data_entry") return [item("overdue-units", URGENCY.HIGH, overdueUnitsTotal, { kind: "units_old" }), item("owner-names", URGENCY.MEDIUM, approvals?.names, { kind: "screen", screen: "Owners" })].filter(Boolean);
 
   const waitingCount = Number(waitingOver1h || 0);
   const overdueCount = Number(ops?.overdue ?? overdue ?? 0);
@@ -136,7 +139,7 @@ function rank({
       waitingCount > 0
         ? item("waiting-over-1h", URGENCY.HIGH, waitingCount, { kind: "queue", queue: "waiting-over-1h" }, uncontactedOldCount > 0 ? { over24h: uncontactedOldCount } : undefined)
         : item("uncontacted-old", URGENCY.HIGH, uncontactedOldCount, { kind: "queue", queue: "delayed-first-contact" }),
-      item("overdue", URGENCY.HIGH, overdueCount, { kind: "leads_tab", tab: "overdue" }),
+      item("overdue", URGENCY.HIGH, overdueCount, { kind: "leads_tab", tab: "overdue_calls" }),
       item("new-leads", URGENCY.MEDIUM, newUnder1h, { kind: "queue", queue: "new-under-1h" }),
       item("intake", URGENCY.HIGH, intakeCount, { kind: "screen", screen: "Sources" }, { disconnected: Number(intake?.disconnected || 0), failed: Number(intake?.failed || 0) }),
       item("approvals", URGENCY.MEDIUM, approvals?.access, { kind: "screen", screen: "Requests" }),
@@ -160,7 +163,7 @@ function rank({
   if (group === "team_lead") {
     return [
       firstContactRow,
-      item("overdue", URGENCY.HIGH, overdueCount, { kind: "leads_tab", tab: "overdue" }),
+      item("overdue", URGENCY.HIGH, overdueCount, { kind: "leads_tab", tab: "overdue_calls" }),
       freshRow,
       item("stuck-leads", URGENCY.MEDIUM, stuckLeads, { kind: "queue", queue: "stuck", team: "members" }),
       item("tomorrow-viewings", URGENCY.LOW, tomorrowViewings, { kind: "queue", queue: "viewings-tomorrow" })

@@ -67,11 +67,11 @@ async function suggestions(pool, agencyId, now) {
 }
 
 /** → null (nothing live, or a role without the card) | { kind: "countdown" | "assign", items, total, more, suggested?, choices? } */
-async function forHome(pool, viewer, now = new Date()) {
+async function forHome(pool, viewer, now = new Date(), { own = false } = {}) {
   if (Authz.isDataEntry(viewer) || Authz.isCrmOwner(viewer)) return null;
   const lang = viewer.preferred_lang === "en" ? "en" : "ar";
   const solo = viewer.workspace?.mode === "solo";
-  const manager = Authz.isManager(viewer) && !solo;
+  const manager = Authz.isManager(viewer) && !solo && !own;
   const rules = await LeadRules.getRules(pool, viewer.agency_id);
   if (manager) {
     const { total, rows } = await pick(pool, viewer, { queue: "unassigned" }, now, lang);
@@ -80,7 +80,7 @@ async function forHome(pool, viewer, now = new Date()) {
   }
   const parts = await Promise.all([
     pick(pool, viewer, { queue: "uncontacted", brokerId: viewer.id }, now, lang),
-    Authz.isTeamLead(viewer) ? pick(pool, viewer, { queue: "uncontacted", teamLeadId: "members" }, now, lang) : { total: 0, rows: [] }
+    Authz.isTeamLead(viewer) && !own ? pick(pool, viewer, { queue: "uncontacted", teamLeadId: "members" }, now, lang) : { total: 0, rows: [] }
   ]);
   const total = parts[0].total + parts[1].total;
   if (!total) return null;

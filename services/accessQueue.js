@@ -30,7 +30,7 @@ async function summary(pool, actor, p, now = new Date()) {
 }
 
 /** Requests in the window by status (pending | approved | declined | all) and text (broker or unit code). → { rows, total } */
-async function list(pool, actor, { from, to, status = "pending", q = "", offset = 0, limit = 20 }) {
+async function list(pool, actor, { from, to, status = "pending", q = "", offset = 0, limit = 20, oldest = false }) {
   if (!isManager(actor)) return { rows: [], total: 0 };
   const w = ["r.agency_id = $1", "r.created_at >= $2", "r.created_at < $3"];
   const args = [actor.agency_id, from, to];
@@ -42,7 +42,7 @@ async function list(pool, actor, { from, to, status = "pending", q = "", offset 
   const { rows } = await pool.query(
     `SELECT r.id, r.status, r.created_at, r.decided_at, l.code, b.name AS broker_name, d.name AS decided_by_name, count(*) OVER()::int AS n
        FROM unit_access_requests r JOIN listings l ON l.id = r.listing_id JOIN brokers b ON b.id = r.broker_id LEFT JOIN brokers d ON d.id = r.decided_by
-      WHERE ${w.join(" AND ")} AND ${Vis.units("l")} ORDER BY (r.status = 'pending') DESC, r.created_at DESC LIMIT $${args.push(limit)} OFFSET $${args.push(offset)}`,
+      WHERE ${w.join(" AND ")} AND ${Vis.units("l")} ORDER BY (r.status = 'pending') DESC, r.created_at ${oldest ? "ASC" : "DESC"} LIMIT $${args.push(limit)} OFFSET $${args.push(offset)}`,
     args
   );
   return { rows, total: rows[0]?.n || 0 };

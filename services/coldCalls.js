@@ -650,6 +650,7 @@ async function nextRow(pool, actor, sheetId, { now = new Date(), countOnly = fal
      SELECT (SELECT count(*)::int FROM assigned) AS assigned,
             (SELECT count(*)::int FROM assigned WHERE last_called_at IS NOT NULL) AS worked,
             (SELECT count(*)::int FROM due) AS due,
+            (SELECT count(*)::int FROM assigned WHERE slot IS NOT NULL AND status = 'unworked') AS remaining,
             (SELECT count(*)::int FROM assigned WHERE slot IS NOT NULL AND status = 'call_back' AND callback_at > $4::timestamptz) AS scheduled,
             (SELECT count(*)::int FROM assigned
               WHERE status IN ('wrong_number', 'do_not_contact', 'removed')

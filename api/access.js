@@ -15,7 +15,9 @@ function register(api, { pool }) {
   api.get("/access-requests", guard, async (req, res) => {
     const status = [...Queue.STATUSES, "all"].includes(req.query.status) ? req.query.status : "pending";
     const page = Math.max(0, parseInt(req.query.page, 10) || 0);
-    const out = await Queue.list(pool, req.session.broker, { from: new Date(Date.now() - 90 * DAY), to: new Date(Date.now() + DAY), status, q: String(req.query.q || "").trim().slice(0, 60), offset: page * 20, limit: 20 });
+    // Waiting requests: all of them, longest wait first (the home tile counts and shows the same ones). History: 90 days.
+    const waiting = status === "pending";
+    const out = await Queue.list(pool, req.session.broker, { oldest: waiting, from: new Date(waiting ? 0 : Date.now() - 90 * DAY), to: new Date(Date.now() + DAY), status, q: String(req.query.q || "").trim().slice(0, 60), offset: page * 20, limit: 20 });
     res.json({ items: out.rows, total: out.total });
   });
 
