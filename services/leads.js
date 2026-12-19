@@ -1505,8 +1505,8 @@ async function nudgeBroker(pool, actor, brokerId, { now = new Date() } = {}) {
 /** Leads one press of "distribute" moves; the app reads it from GET /config (distributeBatch). */
 const DISTRIBUTE_BATCH = 100;
 
-/** Distributes up to DISTRIBUTE_BATCH unassigned active leads (oldest first) evenly across eligible brokers (fewest open leads first). Press again for more. */
-async function distributeUnassigned(pool, actor, { now = new Date() } = {}) {
+/** Distributes up to DISTRIBUTE_BATCH unassigned active leads (oldest first) evenly across eligible brokers (fewest open leads first). Press again for more. `preview` writes nothing and says who would get how many. */
+async function distributeUnassigned(pool, actor, { now = new Date(), preview = false } = {}) {
   const Segments = require("../domain/segments");
   if (!Authz.isManager(actor) && !Authz.isTeamLead(actor)) return { error: "forbidden" };
   if (actor.workspace && !Segments.allows(actor.workspace, "assignLeads")) return { error: "forbidden" };
@@ -1517,13 +1517,23 @@ async function distributeUnassigned(pool, actor, { now = new Date() } = {}) {
     && (Authz.isManager(actor) || b.id === actor.id || b.team_lead_id === actor.id));
   if (!eligible.length) return { error: "no_eligible_brokers" };
   const { rows } = await listLeads(pool, actor, { queue: "unassigned", limit: DISTRIBUTE_BATCH, oldestFirst: true }, { now });
-  if (!rows.length) return { assigned: 0 };
+  if (!preview && !rows.length) return { assigned: 0 };
   const loads = eligible.map((b) => ({ id: b.id, open: Number(b.open_leads || 0), name: b.name }));
+  const byLoad = (a, b) => a.open - b.open || String(a.name || "").localeCompare(String(b.name || ""));
+  if (preview) {
+    const counts = new Map();
+    for (let i = 0; i < rows.length; i++) {
+      loads.sort(byLoad);
+      loads[0].open += 1;
+      counts.set(loads[0], (counts.get(loads[0]) || 0) + 1);
+    }
+    return { total: rows.length, recipients: [...counts].map(([b, count]) => ({ id: b.id, name: b.name, count })) };
+  }
   const perBroker = new Map();
   let refused = 0;
   for (const lead of rows) {
     if (!loads.length) { refused += 1; continue; }
-    loads.sort((a, b) => a.open - b.open || String(a.name || "").localeCompare(String(b.name || "")));
+    loads.sort(byLoad);
     const target = loads[0];
     const r = await assignLead(pool, actor, lead.id, target.id, { version: lead.version, now, notify: false });
     if (!r.error && !r.conflict) {

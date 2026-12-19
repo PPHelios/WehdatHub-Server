@@ -165,6 +165,13 @@ function register(api, { pool }) {
     })) });
   });
 
+  // Before /leads/:ref. A GET, so an older server answers 404 instead of distributing.
+  api.get("/leads/distribute-unassigned", async (req, res) => {
+    const out = await Leads.distributeUnassigned(pool, req.session.broker, { preview: true });
+    if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
+    return res.set("Cache-Control", "private, no-store").json(out);
+  });
+
   api.get("/leads/:ref", async (req, res) => {
     const { broker } = req.session;
     const t = await Leads.timeline(pool, broker, req.params.ref, { limit: 20 });

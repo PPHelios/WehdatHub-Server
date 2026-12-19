@@ -2419,8 +2419,7 @@
       "sendToClient": ["pool", "actor", "leadKey", "listing", "params"]
     },
     "services/liveLeads.js": {
-      "forHome": ["pool", "viewer", "now", "params"],
-      "LIVE_HOURS": "Number"
+      "forHome": ["pool", "viewer", "now", "params"]
     },
     "services/leadRules.js": {
       "warnLastSla": ["pool", "params"],
