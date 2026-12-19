@@ -454,6 +454,21 @@ test("a past booked showing closes even when the open follow-up is a call, which
   expect(ok).toBe(true);
 });
 
+test("a no-show closes the showing but counts as neither a showing nor a call", async () => {
+  const ref = (await call("broker", "post", "/leads", { phone1: "01112340014", name: "Never Came", lawfulBasis: "client_request" })).body.lead.ref;
+  const set = await call("broker", "post", `/leads/${ref}/follow-up`, { at: new Date(Date.now() + 3600 * 1000).toISOString(), kind: "call" });
+  await h.query("INSERT INTO viewings (agency_id, lead_id, broker_id, starts_at, status, created_at, token_hash) SELECT agency_id, id, assigned_broker_id, now() - interval '1 day', 'confirmed', now() - interval '2 days', 'no-show' FROM leads WHERE name = 'Never Came'");
+  const [{ agency, broker }] = await h.query("SELECT agency_id AS agency, assigned_broker_id AS broker FROM leads WHERE name = 'Never Came'");
+  const counted = async () => (await require("../../services/dashboards").brokerActivity(h.pool, agency, { since: new Date(Date.now() - 86400000), until: new Date(Date.now() + 60000) })).find((b) => b.id === broker);
+  const before = await counted();
+  const done = await call("broker", "post", `/leads/${ref}/follow-up/complete`, { version: set.body.lead.version, showing: true, came: false });
+  expect(done.status).toBe(200);
+  const after = await counted();
+  expect([after.viewings, after.calls]).toEqual([before.viewings, before.calls]);
+  const card = await call("broker", "get", `/leads/${ref}`);
+  expect(card.body.timeline.map((e) => e.explanation)).toContain("العميل مجاش المعاينة");
+});
+
 test("Postpone a day moves the open follow-up one day on, the same service as the website's button", async () => {
   const ref = (await call("broker", "post", "/leads", { phone1: "01112340011", name: "Later Please", lawfulBasis: "client_request" })).body.lead.ref;
   const at = new Date(Date.now() + 3600 * 1000).toISOString();

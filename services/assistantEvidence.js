@@ -60,7 +60,7 @@ const SOURCES = {
 // One row per counted event, the same rules as dashboards.brokerActivity: calls = contacted + done follow-ups that are not showings.
 const ACTIVITY_ROWS = { ...SOURCES.followed_up, where: null };
 SOURCES.calls_made = { ...ACTIVITY_ROWS, where: callEventSql("e") };
-SOURCES.showings_done = { ...ACTIVITY_ROWS, where: "e.undone_at IS NULL AND ((e.kind = 'follow_up_done' AND e.data->>'kind' = 'viewing'))" };
+SOURCES.showings_done = { ...ACTIVITY_ROWS, where: "e.undone_at IS NULL AND ((e.kind = 'follow_up_done' AND e.data->>'kind' = 'viewing' AND e.data->>'came' IS DISTINCT FROM 'false'))" };
 const OWN_KINDS = new Set(["calls_made", "showings_done"]);
 
 function sourceFor(filter) {

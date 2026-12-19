@@ -546,7 +546,8 @@ async function applyUpdate(pool, actor, key, u, { now = new Date() } = {}) {
         const done = isFollowUp ? followUpDone(lead) : { fields: {}, data: { at: new Date(at).toISOString(), kind: "viewing" } };
         // The showing counts for the lead's broker, whoever tapped; the history still names who tapped.
         const credit = lead.assigned_broker_id && lead.assigned_broker_id !== actor.id ? { credit: lead.assigned_broker_id } : {};
-        await step("follow_up_done", { ...done, data: { ...done.data, ...credit } });
+        const noShow = u.came === false ? { came: false } : {}; // closes it without counting as a showing done
+        await step("follow_up_done", { ...done, data: { ...done.data, ...credit, ...noShow } });
       }
     }
     if (u.contacted) {
@@ -836,9 +837,9 @@ const followUpDone = (lead) => ({ fields: { follow_up_status: "done" }, data: { 
  * `note` (how it went) is saved with the completion in one transaction: both or neither, so a retry never writes it twice.
  * `showing` closes the past showing instead: it may be booked while the open follow-up is a call, which stays open.
  */
-async function completeFollowUp(pool, actor, key, { version = null, now = new Date(), requestId = null, note = null, showing = false } = {}) {
+async function completeFollowUp(pool, actor, key, { version = null, now = new Date(), requestId = null, note = null, showing = false, came = true } = {}) {
   const text = String(note ?? "").trim();
-  if (text || showing) return applyUpdate(pool, actor, key, { done: true, showing, note: text, version, requestId }, { now });
+  if (text || showing) return applyUpdate(pool, actor, key, { done: true, showing, came, note: text, version, requestId }, { now });
   return mutate(pool, actor, key, { kind: "follow_up_done", version, now, requestId }, (lead) =>
     lead.follow_up_status === "open" ? followUpDone(lead) : { error: "no_open_follow_up" }
   );

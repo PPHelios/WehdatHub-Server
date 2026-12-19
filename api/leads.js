@@ -187,7 +187,8 @@ function register(api, { pool }) {
       timeline: t.rows.filter((e) => !e.undone_at).map((e) => ({
         id: String(e.id), kind: e.kind, at: new Date(e.created_at).toISOString(), by: e.broker_name || null,
         text: e.data?.text || e.data?.note || null, stage: e.data?.stage || null,
-        ...(e.kind === "assigned" && e.data?.routing_reason ? { explanation: Card.routingExplanation(e.data, broker.preferred_lang) } : {})
+        ...(e.kind === "assigned" && e.data?.routing_reason ? { explanation: Card.routingExplanation(e.data, broker.preferred_lang) } : {}),
+        ...(e.kind === "follow_up_done" && e.data?.came === false ? { explanation: broker.preferred_lang === "en" ? "Did not come to the showing" : "العميل مجاش المعاينة" } : {})
       }))
     });
   });
@@ -460,7 +461,7 @@ function register(api, { pool }) {
     if (!lead) return;
     const version = req.body?.version;
     if (!Number.isSafeInteger(version) || version < 0) return res.status(422).json({ error: "invalid_update" });
-    return answer(req, res, lead, await Leads.completeFollowUp(pool, req.session.broker, lead.id, { version, note: req.body.note, showing: req.body.showing === true }));
+    return answer(req, res, lead, await Leads.completeFollowUp(pool, req.session.broker, lead.id, { version, note: req.body.note, showing: req.body.showing === true, came: req.body.came !== false }));
   });
 
   // "Postpone a day": the same service as the website's button (moves the open follow-up one Cairo day on).

@@ -14,7 +14,9 @@ function template({ lead, events = [], requests = [], viewing = null, broker = {
   const en = lang === "en";
   const name = firstName(lead?.name);
   const kinds = events.map((e) => e.kind);
-  const viewed = Boolean(viewing) || events.some((e) => e.kind === "follow_up_done" && e.data?.kind === "viewing");
+  // Newest first: a no-show as the latest showing result means the client has not seen it, whatever the calendar row says.
+  const shown = events.find((e) => e.kind === "follow_up_done" && e.data?.kind === "viewing");
+  const viewed = shown ? shown.data.came !== false : Boolean(viewing);
   const called = kinds.includes("contacted") || events.some((e) => e.kind === "follow_up_done" && e.data?.kind !== "viewing");
   const req = requests.length ? String(requestLine(requests[0].filters) || "").trim() : "";
   const unit = viewing ? `${viewing.code || ""}${viewing.compound ? (en ? " in " : " في ") + viewing.compound : ""}`.trim() : "";
