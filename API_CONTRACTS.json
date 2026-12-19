@@ -3113,6 +3113,7 @@
       "report": ["db", "manager", "params"]
     },
     "web/assets.js": {
+      "LANDING_SCREENS": "Array",
       "STATIC_DIR": "String",
       "FILES": "Object",
       "loadAssets": []
@@ -3727,6 +3728,7 @@
       "workspaceSearch": ["params"],
       "workspaceFilters": ["params"],
       "monthPeriods": ["en", "window", "link"],
+      "amountBar": ["label", "value", "peak"],
       "kpi": ["params"],
       "card": ["params"],
       "seg": ["label", "items", "current"],
