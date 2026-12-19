@@ -732,7 +732,7 @@ function initTourControls(){
  document.addEventListener('click',e=>{
   const image=e.target.closest('[data-zoom]')?.querySelector('img');
   if(!image)return;
-  const full=$('img',modal);modal.classList.toggle('wide',!image.closest('.mobile-shot'));full.src=image.src;full.alt=image.alt;modal.showModal();
+  const full=$('img',modal);full.src=image.src;full.alt=image.alt;modal.showModal();
  });
 }
 
