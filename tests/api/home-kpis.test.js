@@ -81,6 +81,7 @@ test("showing drilldown returns the exact scheduled time regardless of lead stag
   expect(agency.body.items).toHaveLength(home.body.overdueViewings);
   expect(agency.body.items).toMatchObject([{ leadName: "Showing Client", startsAt: at }]);
   expect((await get("broker", "/api/v1/viewings?homeQueue=overdue&scope=agency")).body.items).toEqual([]);
+  expect((await get("admin", "/api/v1/viewings?homeQueue=overdue&scope=agency&limit=1")).body.items).toEqual(agency.body.items.slice(0, 1));
   const detail = await get("admin", "/api/v1/leads/" + agency.body.items[0].leadRef);
   expect(detail.body).toMatchObject({ showingAt: at, lead: { stage: "new" } });
   await Leads.completeFollowUp(h.pool, actor, lead.id);
@@ -256,4 +257,24 @@ test("dashboard: overdue counts calls only, overdue viewings are their own count
   expect(d.overdueViewings).toBe(1);
   expect(await listTotal("admin", "tab=overdue_calls")).toBe(d.overdue);
   expect(await listTotal("admin", "tab=overdue_viewings")).toBe(d.overdueViewings);
+});
+
+test("a tile whose oldest waited too long is marked aged, and a manager's Me has their stuck leads", async () => {
+  await Leads.captureLead(h.pool, await row("admin"), { phones: "01012300011", name: "After Showing" });
+  await Leads.captureLead(h.pool, await row("admin"), { phones: "01012300012", name: "Stuck" });
+  await h.query("UPDATE leads SET assigned_broker_id = $1", [h.BROKERS.admin.id]);
+  await h.query("UPDATE leads SET stage = 'viewing', follow_up_status = 'open', follow_up_kind = 'call', next_follow_up_at = $1 WHERE name = 'After Showing'", [new Date(Date.now() - 2 * DAY).toISOString()]);
+  await h.query("UPDATE leads SET stage = 'viewing', last_activity_at = $1 WHERE name = 'Stuck'", [new Date(Date.now() - 15 * DAY).toISOString()]);
+  const home = await get("admin", "/api/v1/today/home?window=week");
+  const after = home.body.attention.items.find((a) => a.key === "after_viewing");
+  expect(after).toMatchObject({ count: 1, aged: true });
+  // Stuck for a day: listed, not yet urgent.
+  expect(home.body.mine.find((p) => p.id === "stuck-leads")).toMatchObject({ count: 1, aged: false });
+});
+
+test("data entry's home loads with the name changes they may decide", async () => {
+  await h.query("UPDATE brokers SET role = 'data_entry' WHERE id = $1", [h.BROKERS.colleague.id]);
+  const home = await get("colleague", "/api/v1/today/home?window=week");
+  expect(home.status).toBe(200);
+  expect(home.body.priorities.some((p) => p.id === "owner-names")).toBe(false);
 });

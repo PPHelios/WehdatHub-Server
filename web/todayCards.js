@@ -155,9 +155,16 @@ function liveLeadsCard(live, en, csrf = "") {
   const hidden = html`<input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back_to" value="/app/">`;
   const lead = (ref) => `/app/leads/${encodeURIComponent(ref)}`;
   const mins = (n) => (en ? `${n} min` : `${n} دقيقة`);
+  const waited = (n) => {
+    // Egyptian counting: 1 ساعة, 2 ساعتين, 3-10 ساعات, 11+ ساعة.
+    const ar = (c, one, two, few) => (c === 1 ? one : c === 2 ? two : `${c} ${c <= 10 ? few : one}`);
+    const h = Math.floor(n / 60), d = Math.floor(n / 1440);
+    const text = n < 60 ? mins(n) : n < 1440 ? (en ? `${h} h` : ar(h, "ساعة", "ساعتين", "ساعات")) : (en ? `${d} days` : ar(d, "يوم", "يومين", "أيام"));
+    return en ? `Waiting ${text}` : `مستني من ${text}`;
+  };
   const timerOf = (it) => {
     const t = it.timer;
-    if (!t) return html`<p class="live-lead-time" data-tone="warn">${en ? `Waiting ${mins(it.waitingMinutes)}` : `مستني من ${mins(it.waitingMinutes)}`}</p>`;
+    if (!t) return html`<p class="live-lead-time" data-tone="warn">${waited(it.waitingMinutes)}</p>`;
     if (!t.running) return html`<p class="live-lead-time">${en ? `Timer starts ${t.startsAt}` : `العداد يبدأ ${t.startsAt}`}</p>`;
     const left = Math.ceil(t.secondsLeft / 60);
     const share = t.totalSeconds ? t.secondsLeft / t.totalSeconds : 0;
@@ -170,17 +177,17 @@ function liveLeadsCard(live, en, csrf = "") {
   const row = (it) => html`<li class="live-lead" data-live-lead="${it.ref}">
     <a class="live-lead-head" href="${lead(it.ref)}"><b>${it.name}</b>${it.broker && !it.broker.me ? html` · <span>${it.broker.name}</span>` : ""}</a>
     <p class="muted small">${[it.source, it.want].filter(Boolean).join(" · ") || (en ? "New lead" : "ليد جديد")}</p>
-    ${live.kind === "assign" ? html`<p class="live-lead-time" data-tone="warn">${en ? `Waiting ${mins(it.waitingMinutes)}` : `مستني من ${mins(it.waitingMinutes)}`}</p>` : timerOf(it)}
+    ${live.kind === "assign" ? html`<p class="live-lead-time" data-tone="warn">${waited(it.waitingMinutes)}</p>` : timerOf(it)}
     <div class="row actions">
       ${it.phone ? html`<a class="ui-iconbtn" href="tel:+${it.phone}" aria-label="${en ? "Call" : "اتصال"}" title="${en ? "Call" : "اتصال"}">${icon("phone", 16)}</a><a class="ui-iconbtn" href="https://wa.me/${it.phone}" target="_blank" rel="noopener" aria-label="${en ? "WhatsApp" : "واتساب"}" title="${en ? "WhatsApp" : "واتساب"}">${icon("chat", 16)}</a>` : ""}
       ${live.kind === "assign" ? html`
         ${live.suggested ? html`<form method="post" action="${lead(it.ref)}/assign">${hid(it)}<input type="hidden" name="broker" value="${live.suggested.id}"><button class="ui-btn sm" type="submit">${en ? `Assign to ${live.suggested.name}` : `سلّمه لـ ${live.suggested.name}`}</button></form>` : ""}
         <a class="ui-btn quiet sm" href="${lead(it.ref)}#assign">${en ? "Choose broker" : "اختار بروكر"}</a>
-        <form method="post" action="${lead(it.ref)}/claim">${hid(it)}<button class="ui-btn quiet sm" type="submit">${en ? "Take it" : "خده انت"}</button></form>`
+        <form method="post" action="${lead(it.ref)}/claim">${hid(it)}<button class="ui-btn quiet sm" type="submit">${en ? "Take it" : "استلمه"}</button></form>`
       : html`
         <form method="post" action="${lead(it.ref)}/contacted">${hid(it)}<button class="ui-btn sm" type="submit">${en ? "I reached them" : "كلمته"}</button></form>
         <form method="post" action="${lead(it.ref)}/contacted">${hid(it)}<input type="hidden" name="outcome" value="no_answer"><button class="ui-btn quiet sm" type="submit">${en ? "No answer" : "مردش"}</button></form>
-        ${it.broker && !it.broker.me ? html`<a class="ui-btn quiet sm" href="${lead(it.ref)}#assign">${en ? "Reassign" : "حوّله"}</a><form method="post" action="${lead(it.ref)}/claim">${hid(it)}<button class="ui-btn quiet sm" type="submit">${en ? "Take it" : "خده انت"}</button></form>` : ""}`}
+        ${it.broker && !it.broker.me ? html`<a class="ui-btn quiet sm" href="${lead(it.ref)}#assign">${en ? "Reassign" : "حوّله"}</a><form method="post" action="${lead(it.ref)}/claim">${hid(it)}<button class="ui-btn quiet sm" type="submit">${en ? "Take it" : "استلمه"}</button></form>` : ""}`}
     </div>
   </li>`;
   const title = live.kind === "assign" ? (en ? "Leads waiting for a broker" : "ليدز مستنية بروكر") : (en ? "New leads to contact" : "ليدز جديدة تكلمها");

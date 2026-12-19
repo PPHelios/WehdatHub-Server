@@ -534,6 +534,22 @@ async function applyUpdate(pool, actor, key, u, { now = new Date() } = {}) {
       kinds.push({ kind, eventId: r.eventId });
     };
     const via = u.via || null;
+    if (u.done) {
+      const open = lead.follow_up_status === "open";
+      if (!u.showing) {
+        if (!open) return { error: "no_open_follow_up" };
+        await step("follow_up_done", followUpDone(lead));
+      } else {
+        const at = await openShowingAt(client, actor.agency_id, lead.id);
+        if (!at || new Date(at) > now) return { error: "showing_recorded" };
+        const isFollowUp = open && lead.follow_up_kind === "viewing" && new Date(lead.next_follow_up_at) <= now;
+        const done = isFollowUp ? followUpDone(lead) : { fields: {}, data: { at: new Date(at).toISOString(), kind: "viewing" } };
+        // The showing counts for the lead's broker, whoever tapped; the history still names who tapped.
+        const credit = lead.assigned_broker_id && lead.assigned_broker_id !== actor.id ? { credit: lead.assigned_broker_id } : {};
+        const noShow = u.came === false ? { came: false } : {}; // closes it without counting as a showing done
+        await step("follow_up_done", { ...done, data: { ...done.data, ...credit, ...noShow } });
+      }
+    }
     if (u.contacted) {
       const c = contactChange(lead, actor, now);
       await step("contacted", { fields: c.fields, data: { ...c.data, via } });
@@ -815,9 +831,17 @@ async function setFollowUp(pool, actor, key, { at, kind = "call", listingId = nu
   }));
 }
 
-async function completeFollowUp(pool, actor, key, { version = null, now = new Date(), requestId = null } = {}) {
+const followUpDone = (lead) => ({ fields: { follow_up_status: "done" }, data: { at: lead.next_follow_up_at, kind: lead.follow_up_kind || "call", note: lead.follow_up_note || null } });
+
+/**
+ * `note` (how it went) is saved with the completion in one transaction: both or neither, so a retry never writes it twice.
+ * `showing` closes the past showing instead: it may be booked while the open follow-up is a call, which stays open.
+ */
+async function completeFollowUp(pool, actor, key, { version = null, now = new Date(), requestId = null, note = null, showing = false, came = true } = {}) {
+  const text = String(note ?? "").trim();
+  if (text || showing) return applyUpdate(pool, actor, key, { done: true, showing, came, note: text, version, requestId }, { now });
   return mutate(pool, actor, key, { kind: "follow_up_done", version, now, requestId }, (lead) =>
-    lead.follow_up_status === "open" ? { fields: { follow_up_status: "done" }, data: { at: lead.next_follow_up_at, kind: lead.follow_up_kind || "call", note: lead.follow_up_note || null } } : { error: "no_open_follow_up" }
+    lead.follow_up_status === "open" ? followUpDone(lead) : { error: "no_open_follow_up" }
   );
 }
 
@@ -1505,8 +1529,8 @@ async function nudgeBroker(pool, actor, brokerId, { now = new Date() } = {}) {
 /** Leads one press of "distribute" moves; the app reads it from GET /config (distributeBatch). */
 const DISTRIBUTE_BATCH = 100;
 
-/** Distributes up to DISTRIBUTE_BATCH unassigned active leads (oldest first) evenly across eligible brokers (fewest open leads first). Press again for more. */
-async function distributeUnassigned(pool, actor, { now = new Date() } = {}) {
+/** Distributes up to DISTRIBUTE_BATCH unassigned active leads (oldest first) evenly across eligible brokers (fewest open leads first). Press again for more. `preview` writes nothing and says who would get how many. */
+async function distributeUnassigned(pool, actor, { now = new Date(), preview = false } = {}) {
   const Segments = require("../domain/segments");
   if (!Authz.isManager(actor) && !Authz.isTeamLead(actor)) return { error: "forbidden" };
   if (actor.workspace && !Segments.allows(actor.workspace, "assignLeads")) return { error: "forbidden" };
@@ -1517,13 +1541,23 @@ async function distributeUnassigned(pool, actor, { now = new Date() } = {}) {
     && (Authz.isManager(actor) || b.id === actor.id || b.team_lead_id === actor.id));
   if (!eligible.length) return { error: "no_eligible_brokers" };
   const { rows } = await listLeads(pool, actor, { queue: "unassigned", limit: DISTRIBUTE_BATCH, oldestFirst: true }, { now });
-  if (!rows.length) return { assigned: 0 };
+  if (!preview && !rows.length) return { assigned: 0 };
   const loads = eligible.map((b) => ({ id: b.id, open: Number(b.open_leads || 0), name: b.name }));
+  const byLoad = (a, b) => a.open - b.open || String(a.name || "").localeCompare(String(b.name || ""));
+  if (preview) {
+    const counts = new Map();
+    for (let i = 0; i < rows.length; i++) {
+      loads.sort(byLoad);
+      loads[0].open += 1;
+      counts.set(loads[0], (counts.get(loads[0]) || 0) + 1);
+    }
+    return { total: rows.length, recipients: [...counts].map(([b, count]) => ({ id: b.id, name: b.name, count })) };
+  }
   const perBroker = new Map();
   let refused = 0;
   for (const lead of rows) {
     if (!loads.length) { refused += 1; continue; }
-    loads.sort((a, b) => a.open - b.open || String(a.name || "").localeCompare(String(b.name || "")));
+    loads.sort(byLoad);
     const target = loads[0];
     const r = await assignLead(pool, actor, lead.id, target.id, { version: lead.version, now, notify: false });
     if (!r.error && !r.conflict) {

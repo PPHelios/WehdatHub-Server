@@ -51,7 +51,7 @@ const SOURCES = {
   },
   followed_up: {
     from: "lead_events e JOIN leads l ON l.agency_id = e.agency_id AND l.id = e.lead_id", // vis:exempt: queryParts adds Vis.leads("l")
-    agency: "e.agency_id", broker: "e.broker_id", at: "e.created_at",
+    agency: "e.agency_id", broker: "coalesce((e.data->>'credit')::uuid, e.broker_id)", at: "e.created_at",
     where: "e.kind = 'follow_up_done' AND e.undone_at IS NULL",
     columns: "e.id, l.ref, l.name, e.created_at AS at", order: "at DESC, id DESC"
   }
@@ -60,7 +60,7 @@ const SOURCES = {
 // One row per counted event, the same rules as dashboards.brokerActivity: calls = contacted + done follow-ups that are not showings.
 const ACTIVITY_ROWS = { ...SOURCES.followed_up, where: null };
 SOURCES.calls_made = { ...ACTIVITY_ROWS, where: callEventSql("e") };
-SOURCES.showings_done = { ...ACTIVITY_ROWS, where: "e.undone_at IS NULL AND ((e.kind = 'follow_up_done' AND e.data->>'kind' = 'viewing'))" };
+SOURCES.showings_done = { ...ACTIVITY_ROWS, where: "e.undone_at IS NULL AND ((e.kind = 'follow_up_done' AND e.data->>'kind' = 'viewing' AND e.data->>'came' IS DISTINCT FROM 'false'))" };
 const OWN_KINDS = new Set(["calls_made", "showings_done"]);
 
 function sourceFor(filter) {

@@ -121,6 +121,7 @@ function timelineLine(ev, lang) {
       case "follow_up_set":
         return `⏰ ${d.kind === "viewing" ? L(lang, "معاينة", "Showing") : L(lang, "متابعة", "Follow-up")} ${when(d.at)}`;
       case "follow_up_done":
+        if (d.came === false) return L(lang, "✖️ العميل مجاش المعاينة", "✖️ Did not come to the showing");
         return L(lang, "✔️ المتابعة خلصت", "✔️ Follow-up done");
       case "request_set":
         return L(lang, "🔎 الطلب اتحدث", "🔎 Request updated");

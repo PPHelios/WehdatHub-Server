@@ -91,3 +91,7 @@ describe("domain/urgency.buildPriorities", () => {
     expect(Urgency.mineItems({})).toEqual([]);
   });
 });
+
+test("data entry gets the owner name changes waiting for them", () => {
+  expect(require("../../domain/urgency").buildPriorities({ role: "data_entry", approvals: { names: 2 } }).map((p) => [p.id, p.count])).toEqual([["owner-names", 2]]);
+});

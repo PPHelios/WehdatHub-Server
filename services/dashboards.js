@@ -99,8 +99,8 @@ async function brokerActivity(pool, agencyId, { since, until = new Date() }) {
     b.staleOpen = Number(r.stale_open) || 0;
   }
   const { rows: events } = await pool.query(
-    `SELECT broker_id, kind, data->>'to' AS to_stage, data->>'kind' AS fu_kind, count(*)::int AS n FROM lead_events
-      WHERE agency_id = $1 AND created_at >= $2 AND created_at < $3 AND undone_at IS NULL AND kind IN ('contacted', 'stage', 'follow_up_done')
+    `SELECT COALESCE((data->>'credit')::uuid, broker_id) AS broker_id, kind, data->>'to' AS to_stage, data->>'kind' AS fu_kind, count(*)::int AS n FROM lead_events
+      WHERE agency_id = $1 AND created_at >= $2 AND created_at < $3 AND undone_at IS NULL AND kind IN ('contacted', 'stage', 'follow_up_done') AND data->>'came' IS DISTINCT FROM 'false'
       GROUP BY 1, 2, 3, 4`,
     args
   );
