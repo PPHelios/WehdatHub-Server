@@ -1670,7 +1670,7 @@ async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "
         }
       ],
       actions: [],
-      links: [{ label: en ? "Open Leases" : "افتح الإيجارات", screen: "Leases", params: {} }],
+      links: [{ label: en ? "Open Leases" : "افتح الإيجارات", screen: "Leases", params: days === 90 ? { soon: true } : {} }],
       aiUsed: false
     };
   }
