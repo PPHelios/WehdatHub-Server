@@ -204,6 +204,7 @@ async function attentionCounts(pool, viewer, now, scope) {
     overdue_calls: Leads.HOME_CALL_TABS.overdue_calls,
     unassigned: { queue: "unassigned" },
     waiting: { queue: "waiting-over-1h" },
+    waitingOver24h: { queue: "delayed-first-contact" },
     viewings_today: Leads.HOME_CALL_TABS.viewings_today,
     overdue_viewings: Leads.HOME_CALL_TABS.overdue_viewings,
     uncontacted: { queue: "uncontacted" },
@@ -243,7 +244,7 @@ async function homeKpis(pool, viewer, now, window, scope) {
     Leads.listLeads(pool, viewer, { countOnly: true, ...homeLeadScope(viewer, scope), queue: "uncontacted", ...range }, { now }).then((r) => r.total)
   ]);
   return {
-    calls: t.calls_today, overdue: t.overdue_calls, unassigned: t.unassigned, waiting: t.waiting, viewingsToday: t.viewings_today,
+    calls: t.calls_today, overdue: t.overdue_calls, unassigned: t.unassigned, waiting: t.waiting, waitingOver24h: t.waitingOver24h, viewingsToday: t.viewings_today,
     overdueViewings: t.overdue_viewings, uncontacted: t.uncontacted, noNextStep: t.no_next_step, newLeads,
     hot: t.hot, afterViewing: t.after_viewing, quietBrokers: t.quiet_brokers
   };
@@ -468,12 +469,12 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
   const Leads = require("./leads");
   // A card's number is the total of the list it opens.
   const count = (f) => Leads.listLeads(pool, viewer, { countOnly: true, ...f }, { now }).then((r) => r.total);
-  const [personal, ops, sla, approvals, leasesSoonList, intakeChannels, progress, nextDay, stuckLeads, lists, sharedQueue, newLeadsSeries] = await Promise.all([
+  const [personal, ops, sla, approvals, leaseSummary, intakeChannels, progress, nextDay, stuckLeads, lists, sharedQueue, newLeadsSeries] = await Promise.all([
     Digest.briefData(pool, viewer, now),
     opsCard(pool, viewer, now),
     leadSlaCounts(pool, viewer, sectionIds, now),
     approvalsCard(pool, viewer),
-    Leases.list(pool, viewer, { soon: true, now }).catch(() => []),
+    Leases.summary(pool, viewer, now, scope),
     sourcesAllowed ? Intake.listForAgency(pool, viewer.agency_id).catch(() => []) : [],
     evening ? (
       manager
@@ -507,8 +508,14 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
   // "Me" is the broker's view: its live card is the viewer's own new leads, not the ones waiting for a broker.
   const [kpi, liveLeads] = await Promise.all([homeKpis(pool, viewer, now, window, scope), require("./liveLeads").forHome(pool, viewer, now, { own: scope === "me" && !solo })]);
   // The viewer's own cards count the same tabs they open (HOME_CALL_TABS), so a card's number is its list's.
-  const [overdue, calls] = await Promise.all([Leads.HOME_CALL_TABS.overdue_calls, Leads.HOME_CALL_TABS.calls_today]
-    .map((tab) => count({ brokerId: viewer.id, ...tab })));
+  const personalTabs = {
+    ...(scope === "me" ? {} : { overdue_calls: Leads.HOME_CALL_TABS.overdue_calls, calls_today: Leads.HOME_CALL_TABS.calls_today }),
+    ...(!solo && (manager || teamLead) ? { stuck: { queue: "stuck" }, tomorrow: { queue: "viewings-tomorrow" } } : {})
+  };
+  const personalCounts = Object.keys(personalTabs).length
+    ? await Leads.countTabs(pool, viewer, { brokerId: viewer.id }, personalTabs, { now }) : {};
+  const overdue = scope === "me" ? kpi.overdue : personalCounts.overdue_calls;
+  const calls = scope === "me" ? kpi.calls : personalCounts.calls_today;
   const waitingOver1h = sla.waitingOver1h;
   const tomorrowViewings = nextDay?.rows[0].n;
   const intake = summarizeIntake(intakeChannels);
@@ -516,7 +523,7 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
   const commissions = com && (com.overdue.length || com.registrations.length)
     ? { overdue: com.overdue.length, registrations: com.registrations.length }
     : null;
-  const leasesSoon = leasesSoonList.length;
+  const { leasesSoon, expiredLeases, nearestLeaseDays } = leaseSummary;
   // The lead queues: the agency's for managers (and the solo owner), the team members' for a team lead; each carries its split by broker.
   const queues = teamLead && lists ? Object.fromEntries(Object.entries(lists).map(([k, q]) => [k, ofBrokers(q, memberIds)])) : lists;
   const agencyItems = queues && !solo ? {
@@ -554,13 +561,12 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
       require("./deals").commissionFigure(pool, viewer, { ...newLeadsSeries[window], ...commissionScope, ...filter }, window)))
       .then(([resale, primary]) => ({ resale, primary }))
     : null;
-  const [richPriorities, pipeline, leadCohort, targetProgress, closings, expiredLeases, coldCallDue, coldCallCampaigns, developer, cash, booked, coldOutput, commissionTrendsResult] = await Promise.all([
+  const [richPriorities, pipeline, leadCohort, targetProgress, closings, coldCallDue, coldCallCampaigns, developer, cash, booked, coldOutput, commissionTrendsResult] = await Promise.all([
     withLeadActions(pool, viewer, priorities, now, memberIds),
     range ? leadStages(pool, viewer, { now }) : null,
     range ? leadStages(pool, viewer, { created: range, now }) : null,
     advisoryTarget(pool, viewer, scope, now),
     closingSeries(pool, viewer, scope, newLeadsSeries[window]),
-    scope === "agency" ? require("./leases").list(pool, viewer, { expired: true, now }).then((rows) => rows.length) : null,
     scope === "me" ? require("./coldCallResults").dueCallsFor(pool, viewer, now) : null,
     scope === "agency" ? require("./coldCallResults").campaignCards(pool, viewer, now) : null,
     scope === "agency" ? developerPerformance(pool, viewer, { from: range.since.toISOString(), to: range.until.toISOString() }, now) : null,
@@ -571,9 +577,7 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
     commissionTrends
   ]);
   // A manager's or team lead's "Me" also has their own stuck leads and tomorrow's showings, as a broker does.
-  const [myStuck, myTomorrow] = !solo && (manager || teamLead)
-    ? await Promise.all([count({ queue: "stuck", brokerId: viewer.id }), count({ queue: "viewings-tomorrow", brokerId: viewer.id })])
-    : [0, 0];
+  const { stuck: myStuck = 0, tomorrow: myTomorrow = 0 } = personalCounts;
   const mine = !solo && (manager || teamLead)
     ? Urgency.mineItems({ overdue, calls, newLeads: personal.uncontacted, nextViewing, stuckLeads: myStuck, tomorrowViewings: myTomorrow, lang })
     : [];
@@ -596,7 +600,7 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
     attention,
     liveLeads,
     hour, ops, tomorrowViewings, completed: progress?.rows[0].n,
-    overdue: kpi.overdue, calls: kpi.calls, unassigned: kpi.unassigned, waitingOver1h: kpi.waiting, viewingsToday: kpi.viewingsToday, overdueViewings: kpi.overdueViewings, newLeads: kpi.newLeads, uncontacted: kpi.uncontacted, noNextStep: kpi.noNextStep, scope, nextViewing,
+    overdue: kpi.overdue, calls: kpi.calls, unassigned: kpi.unassigned, waitingOver1h: kpi.waiting, waitingOver24h: kpi.waitingOver24h, viewingsToday: kpi.viewingsToday, overdueViewings: kpi.overdueViewings, newLeads: kpi.newLeads, uncontacted: kpi.uncontacted, noNextStep: kpi.noNextStep, scope, nextViewing,
     intake, approvals, commissions, leasesSoon,
     newLeadsSeries,
     targetProgress,
@@ -606,6 +610,7 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
     commissionTrends: commissionTrendsResult,
     closings,
     expiredLeases,
+    nearestLeaseDays,
     coldCallDue,
     coldCallCampaigns,
     coldOutputs: coldOutput,
