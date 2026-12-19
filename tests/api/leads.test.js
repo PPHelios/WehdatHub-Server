@@ -425,6 +425,32 @@ test("a closed follow-up is no longer the lead's next step", async () => {
   expect(done.body.lead.nextFollowUpAt).toBeNull();
 });
 
+test("completing with a result saves both or neither, so a retry never writes the note twice", async () => {
+  const ref = (await call("broker", "post", "/leads", { phone1: "01112340012", name: "Came Once", lawfulBasis: "client_request" })).body.lead.ref;
+  const set = await call("broker", "post", `/leads/${ref}/follow-up`, { at: new Date(Date.now() + 3600 * 1000).toISOString(), kind: "call" });
+  const body = { version: set.body.lead.version, note: "Came to the showing" };
+  const done = await call("broker", "post", `/leads/${ref}/follow-up/complete`, body);
+  expect(done.status).toBe(200);
+  expect(done.body.lead.nextFollowUpAt).toBeNull();
+  expect((await call("broker", "post", `/leads/${ref}/follow-up/complete`, body)).status).toBe(409);
+  expect((await call("broker", "post", `/leads/${ref}/follow-up/complete`, { ...body, version: done.body.lead.version })).status).toBe(422);
+  const [{ n }] = await h.query("SELECT count(*)::int AS n FROM lead_events e JOIN leads l ON l.id = e.lead_id WHERE e.kind = 'note' AND l.name = 'Came Once'");
+  expect(n).toBe(1);
+});
+
+test("a past booked showing closes even when the open follow-up is a call, which stays", async () => {
+  const ref = (await call("broker", "post", "/leads", { phone1: "01112340013", name: "Booked Then Call", lawfulBasis: "client_request" })).body.lead.ref;
+  const at = new Date(Date.now() + 3600 * 1000).toISOString();
+  const set = await call("broker", "post", `/leads/${ref}/follow-up`, { at, kind: "call" });
+  const body = { version: set.body.lead.version, note: "Came to the showing", showing: true };
+  expect((await call("broker", "post", `/leads/${ref}/follow-up/complete`, body)).status).toBe(422);
+  await h.query("INSERT INTO viewings (agency_id, lead_id, broker_id, starts_at, status, created_at, token_hash) SELECT agency_id, id, assigned_broker_id, now() - interval '1 day', 'confirmed', now() - interval '2 days', 'past-showing' FROM leads WHERE name = 'Booked Then Call'");
+  const done = await call("broker", "post", `/leads/${ref}/follow-up/complete`, body);
+  expect(done.status).toBe(200);
+  expect(done.body.lead.nextFollowUpAt).toBe(set.body.lead.nextFollowUpAt);
+  expect((await call("broker", "post", `/leads/${ref}/follow-up/complete`, { ...body, version: done.body.lead.version })).status).toBe(422);
+});
+
 test("Postpone a day moves the open follow-up one day on, the same service as the website's button", async () => {
   const ref = (await call("broker", "post", "/leads", { phone1: "01112340011", name: "Later Please", lawfulBasis: "client_request" })).body.lead.ref;
   const at = new Date(Date.now() + 3600 * 1000).toISOString();

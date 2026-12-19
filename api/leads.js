@@ -460,7 +460,7 @@ function register(api, { pool }) {
     if (!lead) return;
     const version = req.body?.version;
     if (!Number.isSafeInteger(version) || version < 0) return res.status(422).json({ error: "invalid_update" });
-    return answer(req, res, lead, await Leads.completeFollowUp(pool, req.session.broker, lead.id, { version }));
+    return answer(req, res, lead, await Leads.completeFollowUp(pool, req.session.broker, lead.id, { version, note: req.body.note, showing: req.body.showing === true }));
   });
 
   // "Postpone a day": the same service as the website's button (moves the open follow-up one Cairo day on).

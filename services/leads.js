@@ -534,6 +534,18 @@ async function applyUpdate(pool, actor, key, u, { now = new Date() } = {}) {
       kinds.push({ kind, eventId: r.eventId });
     };
     const via = u.via || null;
+    if (u.done) {
+      const open = lead.follow_up_status === "open";
+      if (!u.showing) {
+        if (!open) return { error: "no_open_follow_up" };
+        await step("follow_up_done", followUpDone(lead));
+      } else {
+        const at = await openShowingAt(client, actor.agency_id, lead.id);
+        if (!at || new Date(at) > now) return { error: "no_open_follow_up" };
+        const isFollowUp = open && lead.follow_up_kind === "viewing" && new Date(lead.next_follow_up_at) <= now;
+        await step("follow_up_done", isFollowUp ? followUpDone(lead) : { fields: {}, data: { at: new Date(at).toISOString(), kind: "viewing" } });
+      }
+    }
     if (u.contacted) {
       const c = contactChange(lead, actor, now);
       await step("contacted", { fields: c.fields, data: { ...c.data, via } });
@@ -815,9 +827,17 @@ async function setFollowUp(pool, actor, key, { at, kind = "call", listingId = nu
   }));
 }
 
-async function completeFollowUp(pool, actor, key, { version = null, now = new Date(), requestId = null } = {}) {
+const followUpDone = (lead) => ({ fields: { follow_up_status: "done" }, data: { at: lead.next_follow_up_at, kind: lead.follow_up_kind || "call", note: lead.follow_up_note || null } });
+
+/**
+ * `note` (how it went) is saved with the completion in one transaction: both or neither, so a retry never writes it twice.
+ * `showing` closes the past showing instead: it may be booked while the open follow-up is a call, which stays open.
+ */
+async function completeFollowUp(pool, actor, key, { version = null, now = new Date(), requestId = null, note = null, showing = false } = {}) {
+  const text = String(note ?? "").trim();
+  if (text || showing) return applyUpdate(pool, actor, key, { done: true, showing, note: text, version, requestId }, { now });
   return mutate(pool, actor, key, { kind: "follow_up_done", version, now, requestId }, (lead) =>
-    lead.follow_up_status === "open" ? { fields: { follow_up_status: "done" }, data: { at: lead.next_follow_up_at, kind: lead.follow_up_kind || "call", note: lead.follow_up_note || null } } : { error: "no_open_follow_up" }
+    lead.follow_up_status === "open" ? followUpDone(lead) : { error: "no_open_follow_up" }
   );
 }
 
