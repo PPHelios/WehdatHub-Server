@@ -33,10 +33,8 @@ h2{font-size:clamp(26px,3.5vw,40px)}
 /* buttons */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 22px;border-radius:14px;font-weight:600;font-size:15px;transition:background .2s,transform .15s var(--ease),box-shadow .2s;border:1px solid transparent;text-align:center}
 .btn-p{background:var(--hero);color:var(--on-brand)}
-.btn-p:hover{background:var(--mint-h);box-shadow:0 8px 24px -8px color-mix(in srgb,var(--mint) 55%,transparent)}
 .btn-o{border-color:var(--line);color:var(--ink)}
-.btn-o:hover{background:var(--card);border-color:var(--line-2)}
-.btn:active{transform:scale(.97)}
+
 .btn-s{min-height:44px;padding:8px 16px;font-size:14px}
 /* seg */
 .seg{display:inline-flex;background:var(--card-2);border:1px solid var(--line);border-radius:14px;padding:3px;gap:2px}
@@ -454,7 +452,6 @@ circle.mp-mc{fill:var(--mp-mc);stroke:none}circle.mp-mf{fill:var(--mp-mf);stroke
 /* v7 plans */
 .bill{display:inline-flex;background:var(--card);border:1.5px solid var(--line-2);border-radius:18px;padding:5px;gap:4px;margin-block-end:30px;max-width:100%;box-shadow:0 10px 30px -18px var(--shd)}
 .bill button{min-height:48px;padding:6px 20px;border-radius:13px;font-size:15.5px;font-weight:600;color:var(--ink);display:inline-flex;gap:9px;align-items:center;justify-content:center;transition:background .25s var(--ease),color .2s,box-shadow .25s}
-.bill button:hover{background:var(--card-2)}
 .bill button[aria-selected=true]{background:var(--mint);color:var(--on-mint);box-shadow:0 8px 20px -8px color-mix(in srgb,var(--mint) 70%,transparent)}
 .dsc{font-style:normal;font-size:11.5px;font-weight:700;line-height:1;padding:5px 9px;border-radius:999px;background:#F2C04E;color:#2b1d00;white-space:nowrap}
 .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:22px;max-width:1180px;padding-block-start:18px;align-items:stretch}
@@ -741,7 +738,7 @@ html{scroll-padding-top:108px}
 .lmk polygon:nth-of-type(3){fill:url(#wh-mark-gold)}
 .logo .lword{font-size:var(--t-title);display:flex;gap:5px}
 :lang(en) .logo .lword{gap:0;letter-spacing:-.045em}
-.logo .hubp,.mock-logo .hubp{color:var(--c-action-1)}
+.logo .hubp,.mock-logo .hubp{color:var(--c-action-1);text-shadow:none}
 .links{margin-inline:auto;gap:clamp(8px,2vw,36px)}
 .links a,.login,.lang,.menu-b{display:grid;place-items:center;min-height:44px;transition:color .22s,background .22s}
 .links a:hover,.login:hover,.menu a:hover:not(.btn){color:var(--ok)}
@@ -844,8 +841,18 @@ html{scroll-padding-top:108px}
  .feature-photo{min-height:235px}
  .fx-t{padding:14px 0;column-gap:10px}
 }
-#plans .head{margin-inline:auto;max-width:100%}
-#plans h2{color:var(--brand-ink);font-size:var(--t-hero-lg)}
+#plans .head{margin-inline:auto;margin-block-end:32px}
+#plans h2{color:var(--ink);font-size:clamp(var(--t-display),4vw,calc(var(--t-jumbo)*1.5));line-height:1.38;font-weight:700;text-wrap:balance}
+#plans h2:lang(en){letter-spacing:-.035em}
+#plans h2 span{white-space:nowrap}
+#plans h2 span:last-child{position:relative}
+#plans h2 span:last-child::after{content:"";position:absolute;inset-inline:2%;bottom:min(-.3em,-13px);height:.095em;border-radius:1em;background:var(--hero)}
+#plans .plan-seg button{flex:1 0 auto;white-space:nowrap;padding-inline:16px}
+#plans .trial{margin-block-start:24px}
+#plans .trial:empty{display:none}
+#plans .plan-seg,#plans .bill{background:var(--bg);border:1px solid var(--line);border-radius:var(--radius-btn);padding:4px;gap:4px;box-shadow:none}
+#plans :is(.seg,.bill) button{border-radius:calc(var(--radius-btn) - 4px);font-weight:600}
+#plans :is(.seg,.bill) button[aria-selected=true]{background:var(--hero);color:var(--on-brand);box-shadow:none}
 #plans{background:var(--card)}
 .compare-plans summary{text-align:center;cursor:pointer;color:var(--mint);padding:16px}
 #book{background:var(--hero)}
@@ -949,11 +956,10 @@ html{scroll-padding-top:108px}
 .dev .ures .uc{flex:none}
 @media(max-width:390px){.dev .uc{grid-template-columns:84px 1fr}}
 /* v9: calmer colours, sticky tour, stories, step strip, marquee */
-:root{--page:var(--card);--warm:color-mix(in srgb,var(--warn-soft) 42%,var(--card));--p-h:var(--mint-h);--tour-h:64px}
-:root[data-theme=dark]{--page:var(--bg);--warm:color-mix(in srgb,var(--warn-soft) 55%,var(--bg));--p-h:var(--brand-hi)}
+:root{--page:var(--card);--warm:color-mix(in srgb,var(--warn-soft) 42%,var(--card));--tour-h:64px}
+:root[data-theme=dark]{--page:var(--bg);--warm:color-mix(in srgb,var(--warn-soft) 55%,var(--bg))}
 html{scroll-padding-top:calc(var(--navb,88px) + var(--tour-h) + 24px)}
 body{background:var(--page)}
-.btn-p:hover{background:var(--p-h)}
 .hero{background:var(--warm)}
 .scene::after{background:linear-gradient(var(--direction),var(--warm),color-mix(in srgb,var(--warm) 91%,transparent) 33%,transparent 64%)}
 .hero-note{position:absolute;inset-inline-end:2%;inset-block-end:3%;margin:0;padding:2px 10px;border-radius:999px;background:var(--glass);width:auto;flex-basis:auto}
@@ -1158,3 +1164,22 @@ html[data-theme=dark] #book .bk-h :is(h2,p){color:var(--ink)}
 #st .dev.web:has(.dev-sc.on[data-demo=campaigns]){height:auto;aspect-ratio:1/1;max-height:72svh}
 .mock-logo{display:inline-flex;align-items:center;gap:4px;color:var(--logo-ink)}
 .lmk polygon{stroke:none}
+
+/* Keep the gradient intact through pointer, keyboard and press states. */
+:is(.btn,.seg button,.bill button,.tour-options button,.story-toggle,.smart-detail button,#viewSeg button,#enlarge button){
+ transition:background-color .2s,color .2s,border-color .2s,box-shadow .2s,filter .2s,transform .18s var(--ease)
+}
+.btn .forward{transition:translate .22s var(--ease)}
+@media(hover:hover){
+ .btn-p:not(:disabled):hover{filter:brightness(1.09);box-shadow:0 6px 14px -6px var(--shd)}
+ :is(.btn-o,.seg button,.bill button,.tour-options button,.story-toggle,.smart-detail button,#viewSeg button,#enlarge button):not([aria-selected=true],[aria-pressed=true],:disabled):hover{
+  background-color:color-mix(in srgb,var(--mint) 16%,var(--card));border-color:var(--mint);color:var(--ink)
+ }
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .btn:not(:disabled):hover{transform:translateY(-2px)}
+ .btn:hover .forward{translate:calc(-3px * var(--d)) 0}
+}
+@media(prefers-reduced-motion:no-preference){
+ :is(.btn,.seg button,.bill button,.tour-options button,.story-toggle,.smart-detail button,#viewSeg button,#enlarge button):not(:disabled):active{transform:scale(.97);transition-duration:.09s}
+}

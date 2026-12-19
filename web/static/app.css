@@ -62,7 +62,7 @@ img { max-width: 100%; }
 .top a { text-decoration: none; color: var(--ink); }
 .brand { display: inline-flex; align-items: center; gap: 9px; margin-inline-end: auto; font-weight: 800; font-size: var(--t-heading); letter-spacing: -0.01em; }
 a.brand:has(.mark) { color: var(--logo-ink); text-shadow: var(--logo-shadow, none); padding: 4px 8px; }
-.brand b { color: var(--c-action-1); font-weight: 800; } /* Hub/هب in the logo mint in both modes; Wehdat/وحدات in fixed navy */
+.brand b { text-shadow: none; color: var(--c-action-1); font-weight: 800; } /* Hub/هب in the logo mint in both modes; Wehdat/وحدات in fixed navy */
 .mark { color: var(--brand); }
 .brand .mark { width: 30px; height: 28px; flex: none; }
 .mk-g1 { stop-color: var(--c-action-1); } .mk-g2 { stop-color: var(--c-action-2); }
