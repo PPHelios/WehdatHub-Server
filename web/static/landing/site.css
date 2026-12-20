@@ -935,6 +935,8 @@ h2 em::after{content:"";position:absolute;inset-inline:2%;bottom:min(-.3em,-13px
 :root[data-theme=light] .intro h1{color:var(--ink)}
 :root[data-theme=light] .intro h1 span:last-child{color:var(--mint)}
 .logo .lword{color:var(--logo-ink)}
+:root[data-theme="dark"] .logo .lword{color:var(--ink)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .logo .lword{color:var(--ink)}}
 .mic,.seg button[aria-selected=true]{background:var(--hero)}
 .dev .screen{background:var(--wash)}
 .dev:has(.dev-sc.on[data-demo="voice"]){width:350px;height:690px}
@@ -1153,6 +1155,8 @@ html[data-theme=dark] #book .bk-h :is(h2,p){color:var(--ink)}
 .dev .campaign-shots{height:100%;grid-template-rows:minmax(0,3fr) minmax(0,4fr);gap:10px;padding:8px;overflow:auto}
 #st .dev.web:has(.dev-sc.on[data-demo=campaigns]){height:auto;aspect-ratio:1/1;max-height:72svh}
 .mock-logo{display:inline-flex;align-items:center;gap:4px;color:var(--logo-ink)}
+:root[data-theme="dark"] .mock-logo{color:var(--ink)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .mock-logo{color:var(--ink)}}
 .lmk polygon{stroke:none}
 
 /* Keep the gradient intact through pointer, keyboard and press states. */
