@@ -865,7 +865,7 @@ main .workspace-filters .sheet-actions > :is(button,a) { flex:0 1 auto; min-inli
 .clients-workspace .leadcard .lc-top { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; }
 .clients-workspace .leadcard .lc-top strong { font-size: var(--t-body); }
 .clients-workspace .leadcard .lc-acts { align-self:flex-end; }
-.clients-workspace .leadcard .lc-acts .small { min-height:38px; border-radius:10px; font-size: var(--t-sm); box-shadow:none; }
+.clients-workspace .leadcard .lc-acts :is(.small, .sm) { min-height:38px; border-radius:10px; font-size: var(--t-sm); box-shadow:none; }
 .clients-workspace .leadcard .lc-call { margin-inline-start:auto; align-self:flex-end; width:40px; height:40px; border-radius:11px; }
 .clients-workspace .leadcard .pick { margin:0; width:24px; height:24px; }
 .clients-workspace .leadcard:has(.pick:checked) { box-shadow:inset 0 0 0 2px var(--brand-ink); }
@@ -887,7 +887,7 @@ main .workspace-filters .sheet-actions > :is(button,a) { flex:0 1 auto; min-inli
   main .workspace-filterbar { gap:8px; }
   main .workspace-filters summary { padding-inline:10px; }
   main .workspace-filterbar .searchbox input { font-size: var(--t-body); }
-  .clients-workspace .leadcard .lc-acts .small { min-height:44px; }
+  .clients-workspace .leadcard .lc-acts :is(.small, .sm) { min-height:44px; }
 }
 @media(prefers-reduced-motion:no-preference){
   .workspace-filters[open] > .grid { animation:home-reveal .2s ease-out; }
@@ -1052,11 +1052,11 @@ main .ui-options [data-lang-switch] button { min-height:36px; padding:6px 12px; 
 .leadcard .lead-card-actions { width:100%; margin-top:auto; border-top:var(--ui-hair); padding-top:12px; }
 .leadcard .lead-card-actions:not(:has(a,button)) { display:none; }
 .leadcard .lead-card-actions .lc-acts { gap:8px; }
-.clients-workspace .leadcard .lead-card-actions .lc-acts .small { min-height:40px; padding:8px 12px; }
+.clients-workspace .leadcard .lead-card-actions .lc-acts :is(.small, .sm) { min-height:40px; padding:8px 12px; }
 .leadcard .lc-main > .tags { align-items:center; margin:0; gap:8px 10px; }
 .leadcard .lc-main > .tags > .muted.small,
 .leadcard .lc-main .lead-source,
-.leadcard .lc-main .lead-followup > .small {
+.leadcard .lc-main .lead-followup > :is(.small, .sm) {
   display:inline-flex; align-items:center; gap:6px; font-size: var(--t-sm); line-height:1.5; min-width:0;
 }
 .leadcard .lc-main .lead-source { padding-inline-start:10px; border-inline-start:var(--ui-hair); }
@@ -1066,9 +1066,9 @@ main .ui-options [data-lang-switch] button { min-height:36px; padding:6px 12px; 
 }
 .clients-workspace .leadcard.is-overdue { border-inline-start:3px solid var(--bad-ink); }
 @media(max-width:600px),(pointer:coarse){
-  .clients-workspace .stage-choices .stage-choice,.clients-workspace .leadcard .lead-card-actions .lc-acts .small { min-height:44px; }
+  .clients-workspace .stage-choices .stage-choice,.clients-workspace .leadcard .lead-card-actions .lc-acts :is(.small, .sm) { min-height:44px; }
   .clients-workspace .leadcard .lc-call { width:44px; height:44px; }
-  .clients-workspace .leadcard .lead-card-actions .lc-acts .small { padding-inline:8px; }
+  .clients-workspace .leadcard .lead-card-actions .lc-acts :is(.small, .sm) { padding-inline:8px; }
 }
 
 /* Agency ads use the same tabs, fields and interactive cards as the CRM. */

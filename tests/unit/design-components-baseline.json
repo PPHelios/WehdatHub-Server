@@ -135,10 +135,10 @@
   "emoji": 19
  },
  "web/routes/leads.js": {
-  "oldClass": 51,
+  "oldClass": 42,
   "h1": 5,
-  "rawButton": 50,
-  "emoji": 120
+  "rawButton": 15,
+  "emoji": 108
  },
  "web/routes/legal.js": {
   "oldClass": 2,
@@ -308,10 +308,10 @@
   "emoji": 10
  },
  "web/views/leads.js": {
-  "oldClass": 29,
+  "oldClass": 20,
   "h1": 1,
-  "rawButton": 8,
-  "emoji": 15
+  "rawButton": 2,
+  "emoji": 13
  },
  "web/views/ownerOverview.js": {
   "oldClass": 6

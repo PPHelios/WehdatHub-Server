@@ -463,7 +463,7 @@ ol.results, ul.results { list-style: none; padding: 0; margin: 0; display: grid;
 [dir="rtl"] .uc-more > summary::after { transform: rotate(45deg); }
 [dir="rtl"] .uc-more[open] > summary::after { transform: rotate(-45deg); }
 .uc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 0; }
-.uc-actions .small { min-height: 40px; }
+.uc-actions :is(.small, .sm) { min-height: 40px; }
 .unitcard .tags { margin: 0; gap: 6px 8px; }
 .uc-feat {
   display: flex;
@@ -1104,7 +1104,7 @@ select.need { border: 2px solid var(--brand); }
 :is(.lead-workspace, .units-workspace, .owners-workspace) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .workspace-list-header h1 { margin: 0; }
 .workspace-list-header .btn { box-shadow: none; }
-.workspace-list-header .btn:not(.secondary, .quiet) { background: var(--action-fill, var(--brand)); }
+.workspace-list-header :is(.btn, .ui-btn):not(.secondary, .quiet) { background: var(--action-fill, var(--brand)); }
 .lead-workspace > :is(.chipbar, .ui-table-wrap, .results, .notice) { margin-block: 0; }
 .lead-queues, .lead-queues .lead-queue-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
 .lead-queues:not(:has(> *)) { display: none; }
@@ -1145,14 +1145,14 @@ select.need { border: 2px solid var(--brand); }
 .lead-workspace .leadcard .lc-acts { flex-basis: auto; }
 @media (min-width: 1024px) and (pointer: fine) {
   .lead-workspace .scard, .workspace-list-header .btn.small,
-  .lead-queues > form > button.secondary { min-block-size: 36px; padding-block: 5px; box-shadow: none; }
+  .lead-queues > form > button:is(.secondary, .quiet) { min-block-size: 36px; padding-block: 5px; box-shadow: none; }
   .workspace-filterbar .searchbox { min-block-size: 36px; }
   .workspace-filterbar .searchbox input, .workspace-filters summary { min-block-size: 34px; }
   .lead-workspace [data-leads-table] :is(th, td) { padding: 7px 10px; }
   .lead-workspace [data-leads-table] td.acts { white-space: normal; }
   .lead-workspace [data-leads-table] td.acts .lc-acts { display: inline-flex; flex-wrap: nowrap; vertical-align: middle; gap: 2px; }
-  .lead-workspace [data-leads-table] td.acts :is(button.small, a.ui-btn) { min-block-size: 30px; padding: 3px 7px; border-color: transparent; background: transparent; box-shadow: none; font-size: var(--t-caption); white-space: nowrap; }
-  .lead-workspace [data-leads-table] td.acts :is(button.small, a.ui-btn):hover { background: var(--brand-soft); color: var(--brand-ink); }
+  .lead-workspace [data-leads-table] td.acts :is(button.small, .ui-btn) { min-block-size: 30px; padding: 3px 7px; border-color: transparent; background: transparent; box-shadow: none; font-size: var(--t-caption); white-space: nowrap; }
+  .lead-workspace [data-leads-table] td.acts :is(button.small, .ui-btn):hover { background: var(--brand-soft); color: var(--brand-ink); }
 }
 
 /* Sale / Rent badge on every unit row (search, units, map list): an inline pill, not the bell's red counter. */
@@ -2846,7 +2846,7 @@ main:has(.leadcard .pick:checked) { padding-block-end: 130px; }
 /* Web feature pack: one-click call buttons on a lead row, first-time tips, the shared empty state, optimistic switches. */
 .leadcard { flex-wrap: wrap; }
 .lc-acts { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; margin: 0; }
-.lc-acts .small { min-height: 40px; }
+.lc-acts :is(.small, .sm) { min-height: 40px; }
 .empty [data-retry] { margin-top: 8px; }
 .coach { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; margin: 0 0 12px; border-radius: 14px; border: 1px solid var(--brand); background: var(--card); }
 .coach[hidden] { display: none; }
