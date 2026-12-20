@@ -22,6 +22,7 @@ let h, browser, server, leadRef, unitCode;
 
 beforeAll(async () => {
   h = await createHarness();
+  await h.seedBroker("owner");
   fs.mkdirSync(OUT, { recursive: true });
   unitCode = "SHOT-1";
   await h.insertListing({ code: unitCode, compound: "Palm Hills" });
