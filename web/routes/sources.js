@@ -10,6 +10,7 @@ const Segments = require("../../domain/segments");
 const { supportUrl } = require("../../services/onboarding");
 const { html } = require("../html");
 const Ui = require("../views/ui");
+const Kit = require("../views/kit");
 
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
@@ -56,7 +57,7 @@ function intakeSection(intakes, log, lang) {
       <h3>${i.name} · ${L(lang, "ربط فيسبوك وقف", "Facebook connection stopped")}</h3>
       <p>${reason} ${L(lang, "الليدز الجديدة من الصفحة مش هتوصل لحد ما الربط يرجع.", "New leads will not arrive until the connection is restored.")}</p>
       <p>${L(lang, "ابعت لدعم WehdatHub توصّل الصفحة تاني.", "Ask WehdatHub support to reconnect the Page.")}</p>
-      <a class="btn secondary" href="${support || "/app/settings#support"}">${L(lang, "تواصل مع الدعم لإعادة الربط", "Contact support to reconnect")}</a>
+      ${Kit.button({ href: support || "/app/settings#support", variant: "quiet", label: L(lang, "تواصل مع الدعم لإعادة الربط", "Contact support to reconnect") })}
     </div>`;
   })}
   <div class="scroll"><table>

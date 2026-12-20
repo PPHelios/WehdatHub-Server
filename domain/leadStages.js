@@ -11,7 +11,7 @@ const STAGE_LABELS = {
   reservation: ["🏷️ حجز / EOI", "🏷️ Reservation"],
   won: ["✅ اتقفلت", "✅ Won"],
   lost: ["❌ ما تمّتش", "❌ Lost"],
-  future_opportunity: ["🌱 قدام شوية", "🌱 Future opportunity"],
+  future_opportunity: ["🌱 فرصة مستقبلية", "🌱 Future opportunity"],
   junk: ["🗑️ سبام / رقم غلط", "🗑️ Junk"]
 };
 const CLOSED = ["won", "lost", "junk"];

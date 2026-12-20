@@ -246,7 +246,7 @@
  "web/routes/sources.js": {
   "oldClass": 4,
   "h1": 1,
-  "emoji": 2
+  "emoji": 1
  },
  "web/routes/team.js": {
   "oldClass": 56,
@@ -315,7 +315,7 @@
   "oldClass": 146,
   "h1": 7,
   "rawButton": 31,
-  "emoji": 42
+  "emoji": 41
  },
  "web/views/empty.js": {
   "oldClass": 2,

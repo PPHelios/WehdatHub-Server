@@ -3,6 +3,7 @@
 
 const { requestFields } = require("./leads");
 const { assignee } = require("./assignee");
+const Kit = require("./kit");
 
 const Phone = require("../../domain/phone");
 const ColdCallImport = require("../../domain/coldCallImport");
@@ -164,12 +165,12 @@ function sheetPage({ sheet, solo = false, rows, counts, runs = null, queue = nul
   <div class="row between wrap">
     <div class="grow"><h1>${sheet.title}</h1><p class="muted small">${sheet.source_label} · ${totalCount} ${L(lang, "رقم", "numbers")}</p></div>
     <div class="row wrap">
-      ${sheet.status === "active" || queue ? html`<a class="btn ${queue ? "secondary" : ""} small" href="/app/cold-calls/${sheet.id}${queue ? "" : "?calling=1"}">${queue ? L(lang, "كل الأرقام", "All rows") : L(lang, "مكالماتي", "My calls") + " (" + (next?.due ?? 0) + ")"}</a>` : ""}
+      ${sheet.status === "active" || queue ? Kit.button({ href: `/app/cold-calls/${sheet.id}${queue ? "" : "?calling=1"}`, variant: queue ? "quiet" : "main", size: "sm", label: queue ? L(lang, "كل الأرقام", "All rows") : L(lang, "مكالماتي", "My calls") + " (" + (next?.due ?? 0) + ")" }) : ""}
       <a class="btn secondary small" href="/app/cold-calls">${L(lang, "كل الشيتات", "All sheets")}</a>
     </div>
   </div>
   ${!queue && totalCount > 0 ? html`<div class="card stack"><div class="row between small"><span>${L(lang, "التقدم", "Progress")}</span><strong>${doneCount} / ${totalCount} (${pct}%)</strong></div><progress value="${doneCount}" max="${totalCount}"></progress></div>` : ""}
-  ${!queue && (runs || sheet.canManage) ? html`<details class="card"><summary>${L(lang, "خيارات الشيت", "Sheet options")}</summary><div class="stack">` : ""}
+  ${!queue && (runs || sheet.canManage) ? html`<details class="ui-card"><summary>${L(lang, "خيارات الشيت", "Sheet options")}</summary><div class="stack">` : ""}
   ${runs ? html`<p class="row"><a class="btn small secondary" href="/app/cold-calls/${sheet.id}/results">📊 ${L(lang, "النتايج", "Results")}</a> <a class="btn small secondary" href="/app/cold-calls/${sheet.id}/review">🧹 ${L(lang, "مراجعة الأرقام", "Review numbers")}</a></p>` : ""}
   ${runs ? html`<section class="card stack">
     <h2>${L(lang, "الحملات", "Campaigns")}</h2>
@@ -233,7 +234,7 @@ function sheetPage({ sheet, solo = false, rows, counts, runs = null, queue = nul
       ${r.converted_lead_ref ? html`<p class="small"><a href="/app/leads/${r.converted_lead_ref}">✅ ${r.converted_lead_ref}</a></p>` : ""}
       <div class="row wrap">
         ${dial ? html`<a class="btn small" href="${Phone.telUrl(dial)}" title="${L(lang, "اتصال", "Call")}" data-cc-call>📞 ${L(lang, "اتصال", "Call")}</a>` : ""}
-        ${whatsapp ? html`<a class="btn secondary small" href="${whatsapp}" rel="noopener noreferrer" target="_blank">${L(lang, "واتساب", "WhatsApp")}</a>` : ""}
+        ${whatsapp ? Kit.button({ href: whatsapp, variant: "quiet", size: "sm", label: L(lang, "واتساب", "WhatsApp"), attrs: { rel: "noopener noreferrer", target: "_blank" } }) : ""}
         ${r.canWork && !statusLocked && dial ? html`
           ${queue ? raw(`<details class="card" data-cc-log><summary><strong>📝 ${L(lang, "سجّل نتيجة المكالمة", "Log outcome")}</strong></summary>`) : ""}
           <form method="post" action="/app/cold-calls/rows/${r.id}/status" class="row" data-cc-ajax>
@@ -307,7 +308,7 @@ function sheetPage({ sheet, solo = false, rows, counts, runs = null, queue = nul
     : queue ? html`<section class="card stack" data-cc-empty>
       <strong>${queue.assigned === 0 ? L(lang, "مفيش أرقام متوزعة عليك في الشيت ده", "No numbers assigned to you in this sheet") : queue.scheduled || queue.retryTomorrow ? L(lang, "مفيش مكالمات عليك دلوقتي", "No calls due now") : L(lang, "خلّصت كل اللي عليك دلوقتي", "You’re caught up on due calls")}</strong>
       <p class="muted">${queue.assigned === 0 ? L(lang, "مكالماتي بتعرض الأرقام اللي عليك بس. اختار «كل الأرقام» عشان ترجع للشيت.", "Calling mode only shows numbers assigned to you. Choose All rows to return to the sheet.") : queue.scheduled || queue.retryTomorrow ? L(lang, "فيه مكالمات مجدولة أو محاولة تانية بكرة.", "Some calls are scheduled or can be retried tomorrow.") : L(lang, "تقدر تشوف كل الأرقام أو تستنى مواعيد المعاودة.", "Browse all rows or wait for scheduled callbacks.")}</p>
-      <a class="btn secondary" href="/app/cold-calls/${sheet.id}">${L(lang, "كل الأرقام", "All rows")}</a>
+      ${Kit.button({ href: `/app/cold-calls/${sheet.id}`, variant: "quiet", label: L(lang, "كل الأرقام", "All rows") })}
     </section>` : html`<p class="card muted">${L(lang, "مفيش أرقام في الفلتر ده. جرّب حالة تانية.", "No numbers in this filter. Try another status.")}</p>`}
 </div>
 ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : ""}`;
