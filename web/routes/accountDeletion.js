@@ -45,7 +45,7 @@ function confirmForm(lang, scope, error) {
     </label>
     <div class="row">
       <button type="submit" class="danger">${scope === "agency" ? L(lang, "اطلب حذف الشركة", "Request agency deletion") : L(lang, "احذف حسابي", "Delete my account")}</button>
-      <a class="btn secondary" href="/app/settings">${L(lang, "إلغاء", "Cancel")}</a>
+      ${Kit.button({ href: "/app/settings", label: L(lang, "إلغاء", "Cancel"), variant: "quiet" })}
     </div>
   </form>
 </section>`;
@@ -74,7 +74,7 @@ function register(web, { pool, page }) {
     return page(req, res, {
       title,
       nav: "settings",
-      body: html`<div class="card notice ok" role="status"><h1>✅ ${L(lang, "وصلنا طلب حذف الشركة", "We received your agency deletion request")}</h1><p>${L(lang, "هنكلمك على الإيميل نأكد قبل ما نمسح أي حاجة.", "We will email you to confirm before anything is deleted.")}</p><p><a class="btn secondary small" href="/app/settings#delete-account">${L(lang, "ارجع للحساب والأمان", "Back to Account security")}</a></p></div>`
+      body: html`<div class="card notice ok" role="status"><h1>✅ ${L(lang, "وصلنا طلب حذف الشركة", "We received your agency deletion request")}</h1><p>${L(lang, "هنكلمك على الإيميل نأكد قبل ما نمسح أي حاجة.", "We will email you to confirm before anything is deleted.")}</p><p>${Kit.button({ href: "/app/settings#delete-account", label: L(lang, "ارجع للحساب والأمان", "Back to Account security"), variant: "quiet", size: "sm" })}</p></div>`
     });
   });
 }

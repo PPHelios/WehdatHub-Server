@@ -3,7 +3,7 @@
 // timeout, and when the page comes back from the back/forward cache. Polling (hx-trigger "every …") and data-no-lock
 // elements never lock the page. Pages that use fetch themselves call whBusy.start(trigger) and the returned end().
 (function () {
-  var SEL = "button, input, select, textarea, a.btn, summary";
+  var SEL = "button, input, select, textarea, a.btn, a.ui-btn, summary";
   var depth = 0, off = [], timer = null, spun = [];
   function skip(el) { return !el || (el.closest && el.closest("[data-no-lock]")) || (el.getAttribute && /(^|\s)every\s/.test(el.getAttribute("hx-trigger") || "")); }
   function lock(trigger) {

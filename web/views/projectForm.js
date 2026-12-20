@@ -113,7 +113,7 @@ function projectForm({ values: v = {}, mode = "new", action, lang = "ar", areas 
 
   <div class="row uf-save" data-step="3" data-save-row>
     <button type="submit" data-project-save>${mode === "edit" ? L(lang, "حفظ المشروع", "Save project") : L(lang, "إضافة المشروع", "Add project")}</button>
-    <a class="btn secondary" href="${cancelHref}">${L(lang, "إلغاء", "Cancel")}</a>
+    ${Kit.button({ href: cancelHref, label: L(lang, "إلغاء", "Cancel"), variant: "quiet" })}
   </div>
 </form>`;
 }

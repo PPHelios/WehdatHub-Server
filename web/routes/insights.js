@@ -2,6 +2,8 @@
 // sale and rent apart, from the agency's own active units, shown only with at least 5 units (services/priceInsights.js).
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Insights = require("../../services/priceInsights");
 const { html } = require("../html");
 const { icon } = require("../icons");
@@ -22,7 +24,7 @@ function table(rows, lang, kind) {
       head: [T("المكان", "Place"), T("وحدات", "Units"), T("متوسط السعر", "Median"), T("من", "From"), T("لحد", "To")],
       body: html`${list.map((r) => html`<tr data-place="${r.place}"><td class="primary">${r.place}</td><td class="num" data-label="${T("وحدات", "Units")}">${r.units}</td><td class="num" data-label="${T("متوسط السعر", "Median")}"><strong>${num(r.median)}</strong></td><td class="num" data-label="${T("من", "From")}">${num(r.low)}</td><td class="num" data-label="${T("لحد", "To")}">${num(r.high)}</td></tr>`)}`
     })}`
-    : html`<div class="ui-empty" data-empty><p>${T(`مفيش مكان فيه ${Insights.MIN_UNITS} وحدات أو أكتر لسه.`, `No place has ${Insights.MIN_UNITS} or more units yet.`)}</p><p class="ui-muted">${T("سعر المتر بيظهر لما يبقى في نفس الكمبوند أو المنطقة وحدات كفاية للمقارنة. ضيف وحدات وهتظهر هنا لوحدها.", "The price per metre shows once a compound or area has enough units to compare. Add units and it appears on its own.")}</p><a class="btn" href="/app/units/new">${T("ضيف وحدة", "Add a unit")}</a></div>`}
+    : html`<div class="ui-empty" data-empty><p>${T(`مفيش مكان فيه ${Insights.MIN_UNITS} وحدات أو أكتر لسه.`, `No place has ${Insights.MIN_UNITS} or more units yet.`)}</p><p class="ui-muted">${T("سعر المتر بيظهر لما يبقى في نفس الكمبوند أو المنطقة وحدات كفاية للمقارنة. ضيف وحدات وهتظهر هنا لوحدها.", "The price per metre shows once a compound or area has enough units to compare. Add units and it appears on its own.")}</p>${Kit.button({ href: "/app/units/new", label: T("ضيف وحدة", "Add a unit") })}</div>`}
 </section>`;
 }
 

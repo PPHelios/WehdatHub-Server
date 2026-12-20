@@ -4,6 +4,8 @@
 // Tiles come from one .pmtiles file in Cloudflare R2 (MAP_TILES_URL); the browser reads only the pieces it shows.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const { pageHeading } = require("../views/ui");
 const { guidedEmpty } = require("../views/empty");
 const { icon } = require("../icons");
@@ -150,7 +152,7 @@ function placeForm(lang, p, areas = []) {
   <label>${L(lang, "أسماء تانية (بفاصلة)", "Other names (comma separated)")}<input name="aliases" value="${(v.aliases || []).join(", ")}" maxlength="400"></label>
   <label class="row"><input type="checkbox" name="verified" ${v.verified ? raw("checked") : ""}> ${L(lang, "راجعت الإحداثيات", "Coordinates checked")}</label>
   <p class="muted small">${L(lang, "ممكن تدوس على الخريطة تحت عشان تحط الدبوس.", "You can also tap the map below to drop the pin.")}</p>
-  <button type="submit">${L(lang, "حفظ", "Save")}</button>${v.id ? html` <a class="btn secondary" href="/app/owner/map">${L(lang, "إلغاء", "Cancel")}</a>` : ""}
+  <button type="submit">${L(lang, "حفظ", "Save")}</button>${v.id ? html` ${Kit.button({ href: "/app/owner/map", label: L(lang, "إلغاء", "Cancel"), variant: "quiet" })}` : ""}
 </form>`;
 }
 
@@ -186,10 +188,10 @@ async function ownerPage(req, pool, lang, tilesUrl) {
   const msg = String(req.query.msg || "");
   const err = ERRORS(lang)[String(req.query.err || "")];
   const notice = err ? html`<p class="warn" role="alert">${err}</p>` : msg ? html`<p class="ok" role="status">${L(lang, { saved: "اتحفظ.", deleted: "اتمسح.", alias: "اتضاف الاسم.", pinned: `اتحط ${req.query.n || 0} دبوس.`, moved: `اتنقل ${req.query.n || 0} دبوس.`, approved: "اتعتمد.", master: `اتعتمد ${req.query.n || 0} مكان.`, dismissed: `اتشالت من ${req.query.n || 0} وحدة.`, rechecked: `اتصلحت ${req.query.n || 0} وحدة.`, wouldfix: `هيتصلح ${req.query.n || 0} وحدة.`, seed: `اتضاف ${req.query.n || 0} مكان من القايمة.` }[msg] || "تمام.", { saved: "Saved.", deleted: "Deleted.", alias: "Name added.", pinned: `${req.query.n || 0} pins saved.`, moved: `${req.query.n || 0} pins moved.`, approved: "Approved.", master: `${req.query.n || 0} places approved from the master list.`, dismissed: `Removed from ${req.query.n || 0} units.`, rechecked: `${req.query.n || 0} units fixed.`, wouldfix: `${req.query.n || 0} units would be fixed.`, seed: `${req.query.n || 0} places added from the seed.` }[msg] || "Done.")}</p>` : "";
-  const next = list.rows.length === 50 ? html`<a class="btn secondary" href="/app/owner/map?q=${encodeURIComponent(q)}&p=${pageNo + 1}">${L(lang, "التالي", "Next")}</a>` : "";
+  const next = list.rows.length === 50 ? html`${Kit.button({ href: `/app/owner/map?q=${encodeURIComponent(q)}&p=${pageNo + 1}`, label: L(lang, "التالي", "Next"), variant: "quiet" })}` : "";
   return html`<h1>🗺️ ${L(lang, "أماكن الخريطة", "Map places")}</h1>
 ${notice}
-<p><a class="btn secondary small" href="/app/owner/map/find">📍 ${L(lang, "دوّر على الأماكن اللي من غير دبوس", "Find missing pins")}</a></p>
+<p>${Kit.button({ href: "/app/owner/map/find", label: L(lang, "دوّر على الأماكن اللي من غير دبوس", "Find missing pins"), variant: "quiet", size: "sm" })}</p>
 <p class="muted">${L(lang, `${list.total} مكان، ${list.verified} منهم مراجَع.`, `${list.total} places, ${list.verified} checked.`)}</p>
 ${placeForm(lang, editing, areaList)}
 <div class="map-view map-pick" data-map data-pick data-places="${JSON.stringify(allPins.places.filter((x) => x.approved && x.lat != null && x.id !== editing?.id).map((x) => ({ id: x.id, n: x.name_en || x.name_ar, lat: x.lat, lng: x.lng })))}" role="application" aria-label="${L(lang, "اختار مكان الدبوس", "Pick the pin")}" data-tiles="${tilesUrl}" data-i18n="${JSON.stringify(words(lang))}" data-lang="${lang}"></div>
@@ -197,7 +199,7 @@ ${placeForm(lang, editing, areaList)}
   <form method="get" action="/app/owner/map" class="row"><input type="search" name="q" value="${q}" aria-label="${L(lang, "ابحث", "Search")}" placeholder="${L(lang, "ابحث", "Search")}"><select name="v"><option value="">${L(lang, "الكل", "All")}</option><option value="1"${filter === true ? raw(" selected") : ""}>${L(lang, "مراجَع", "Checked")}</option><option value="0"${filter === false ? raw(" selected") : ""}>${L(lang, "لسه", "Not yet")}</option></select><button type="submit" class="secondary">${L(lang, "ابحث", "Search")}</button></form>
   <div class="scroll"><table><thead><tr><th>${L(lang, "الاسم", "Name")}</th><th>${L(lang, "المنطقة", "District")}</th><th>${L(lang, "الموقع", "Location")}</th><th></th></tr></thead>
   <tbody>${list.rows.map((p) => html`<tr data-place="${p.id}"><td>${p.name_en || ""}<br><span class="muted">${p.name_ar || ""}</span>${p.verified ? html` ✅` : ""}</td><td>${p.district || "—"}</td><td dir="ltr">${p.lat == null ? L(lang, "من غير مكان", "no pin yet") : `${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`}</td>
-    <td class="row"><a class="btn secondary small" href="/app/owner/map?edit=${p.id}#place-form">${L(lang, "تعديل", "Edit")}</a>
+    <td class="row">${Kit.button({ href: `/app/owner/map?edit=${p.id}#place-form`, label: L(lang, "تعديل", "Edit"), variant: "quiet", size: "sm" })}
     <form method="post" action="/app/owner/map/${p.id}/delete" data-confirm="${L(lang, "تمسح المكان ده؟", "Delete this place?")}"><button type="submit" class="secondary small">${L(lang, "امسح", "Delete")}</button></form></td></tr>`)}</tbody></table></div>
   ${next}
 </section>`;
@@ -313,7 +315,7 @@ ${reviewMap(lang, rows)}
 <form method="post" action="/app/owner/map/find" class="stack">
   <ul class="stack">${rows.map((r) => html`<li class="card row" data-row="${r.id}"><input type="checkbox" name="pick" value="" hidden data-custom="${r.id}">${r.pos ? html`<label><input type="checkbox" name="pick" value="${r.id},${r.pos.lat},${r.pos.lng}"> <strong>${r.name}</strong></label> <span class="muted">${r.units != null ? r.units + " " + L(lang, "وحدة", "units") + " · " : ""}${r.source === "osm" ? "OpenStreetMap" : "Google"} · ${badge(r)}</span> ${pinLinks(lang, r)} ${r.google_address ? html`<span class="muted small">${r.google_address}</span> ` : ""}<button type="submit" name="pick" class="small" value="${r.id},${r.pos.lat},${r.pos.lng}">${L(lang, "اعتمد ده بس", "Approve this one")}</button>` : html`<strong>${r.name}</strong> <span class="muted">${L(lang, "ملقيناش مكان. دوس على الخريطة أو حطه بإيدك.", "Not found. Tap the map to set a spot, or place it by hand.")} <a href="/app/owner/map?q=${encodeURIComponent(r.name)}">${L(lang, "تعديل", "Edit")}</a></span>`} <span class="muted small" data-custom-note="${r.id}" hidden></span></li>`)}</ul>
   <div class="row"><button type="submit">${L(lang, "اعتمد المحدد", "Approve ticked")}</button>
-  ${offset + 20 < found.total ? html`<a class="btn secondary" href="/app/owner/map/find?offset=${offset + 20}">${L(lang, "العشرين اللي بعدهم", "Next 20")}</a>` : ""}</div>
+  ${offset + 20 < found.total ? html`${Kit.button({ href: `/app/owner/map/find?offset=${offset + 20}`, label: L(lang, "العشرين اللي بعدهم", "Next 20"), variant: "quiet" })}` : ""}</div>
 </form>`;
     return res.type("html").send(String(fragment));
   }));

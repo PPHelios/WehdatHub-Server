@@ -1034,7 +1034,7 @@
   })();
   window.addEventListener("pageshow", function () {
     unlock();
-    var lk = document.querySelectorAll("a.btn.busy, a.btn.is-disabled");
+    var lk = document.querySelectorAll(":is(a.btn, a.ui-btn).busy, :is(a.btn, a.ui-btn).is-disabled");
     for (var i = 0; i < lk.length; i++) lk[i].classList.remove("busy", "is-disabled");
   });
   // Share the flyer image (the phone's share sheet) when the browser can; Download stays for the rest.
@@ -1059,13 +1059,13 @@
   // until the answer. A button whose form is not valid sends nothing, so it is not locked. Unlocked after 15 s at the latest.
   document.addEventListener("click", function (e) {
     // Button-style links (Edit, Compare, Send photos) show the same spinner while the next page loads.
-    var link = e.target && e.target.closest ? e.target.closest("a.btn") : null;
+    var link = e.target && e.target.closest ? e.target.closest("a.btn, a.ui-btn") : null;
     if (link && link.getAttribute("href") && link.getAttribute("href").charAt(0) !== "#" && !link.hasAttribute("target") && !link.hasAttribute("data-no-lock") && !(e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1)) {
       setTimeout(function () {
         link.classList.add("busy");
         // The flyer types: while one is loading the others cannot be tapped.
         var fl = link.closest("[data-flyer]");
-        if (fl) Array.prototype.forEach.call(fl.querySelectorAll("a.btn"), function (a) { if (a !== link) a.classList.add("is-disabled"); });
+        if (fl) Array.prototype.forEach.call(fl.querySelectorAll("a.btn, a.ui-btn"), function (a) { if (a !== link) a.classList.add("is-disabled"); });
       }, 0);
       setTimeout(unlock, 15000);
       return;

@@ -220,7 +220,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
     <p class="uf-private">${ICON.lock} ${L(lang, "بيانات المالك والعمولة والملاحظات مش بتظهر للعميل.", "Owner, commission and notes are never shown to clients.")}</p>
     <div class="grid">
     ${input("owner_name", L(lang, "المالك *", "Owner *"), v.owner_name, { dir: "auto" })}
-    ${input("owner_phone", L(lang, "تليفون المالك *", "Owner phone *"), v.owner_phone, { type: "tel", dir: "ltr" })}
+    ${Kit.phoneField(lang, { name: "owner_phone", label: L(lang, "تليفون المالك *", "Owner phone *"), value: v.owner_phone, cls: "req" })}
     <label class="check"><input type="checkbox" name="owner_name_from_phone" value="1"${chk(v.owner_name_from_phone)}>${L(lang, "مفيش اسم: استخدم التليفون كاسم", "No name: use the phone as the name")}</label>
     ${input("owner_lead", L(lang, "كود الليد لو المالك ليد عندك (L-0042)", "Lead code if the owner is your client (L-0042)"), v.owner_lead, { dir: "ltr", extra: ' placeholder="L-0042" list="lead-codes"' })}
     <details class="more"${[v.commission, v.co_broker, v.unit_no, v.address, v.pin].some(Boolean) ? raw(" open") : ""}><summary>${L(lang, "تفاصيل أكتر (عمولة، بروكر، عنوان، لوكيشن)", "More details (commission, co-broker, address, location)")}</summary><div class="grid">
@@ -257,7 +257,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
     ${duplicate
       ? html`<button type="submit" name="force" value="1">${icon("check", 17)} ${L(lang, "احفظ برضه", "Save anyway")}</button>`
       : html`<button type="submit" name="action" value="save" data-tg-main>${icon("check", 17)} ${mode === "edit" ? L(lang, "حفظ التعديلات", "Save changes") : L(lang, "حفظ", "Save")}</button>`}
-    ${mode === "edit" ? html`<a class="btn secondary" href="/app/units/${encodeURIComponent(code)}">${L(lang, "إلغاء", "Cancel")}</a>` : ""}
+    ${mode === "edit" ? html`${Kit.button({ href: `/app/units/${encodeURIComponent(code)}`, label: L(lang, "إلغاء", "Cancel"), variant: "quiet" })}` : ""}
   </div>
 </form>`;
 }

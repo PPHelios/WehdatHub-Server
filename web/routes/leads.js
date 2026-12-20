@@ -111,7 +111,7 @@ function viewingSection({ lead, viewing: v, unit, path, hidden, lang, slots, pic
     <p>${VIEWING_STATUS[v.status][lang === "en" ? 1 : 0]}</p>
     ${v.status === "reschedule" && v.client_proposed_at ? html`<p>${L(lang, "الميعاد اللي اقترحه", "Suggested time")}: <strong>${Viewings.whenLabel(v.client_proposed_at, lang)}</strong></p>` : ""}
     ${v.status === "reschedule" && v.client_note ? html`<p>💬 ${v.client_note}</p>` : ""}
-    ${open ? html`<div class="row"><a class="btn secondary" href="${path}/viewing.ics">📆 ${L(lang, "ضيفها للتقويم", "Add to my calendar")}</a><a class="btn secondary" href="${Viewings.googleCalendarUrl(entry)}" target="_blank" rel="noopener">Google Calendar</a></div>` : ""}
+    ${open ? html`<div class="row">${Kit.button({ href: `${path}/viewing.ics`, label: L(lang, "ضيفها للتقويم", "Add to my calendar"), variant: "quiet" })}<a class="btn secondary" href="${Viewings.googleCalendarUrl(entry)}" target="_blank" rel="noopener">Google Calendar</a></div>` : ""}
   </div>`
     : ""}
   <form method="post" action="${path}/viewing" class="grid ui-compact-form">${hidden}
@@ -321,7 +321,7 @@ ${manager
       nav: "leads",
       body: html`<h1>🙋 ${L(lang, "محتاجين قراري", "Needs my action")} (${rows.length})</h1>
 ${rows.length
-  ? html`<ul class="stack" data-flags>${rows.map((r) => html`<li class="card" data-lead="${Card.refLabel(r.ref)}"><p><b>${Card.displayName(r, lang)}</b> <span class="chip" dir="ltr">${Card.refLabel(r.ref)}</span></p><p>${r.request_note}</p><p class="muted small">${r.flagged_by_name || ""} · ${r.to_role === "owner" ? L(lang, "للمالك", "to the owner") : L(lang, "للمدير", "to a manager")} · ${V.when(r.requested_at, lang)}</p><div class="row"><a class="btn secondary" href="${V.leadPath(r)}">${L(lang, "افتح الليد", "Open lead")}</a></div><form method="post" action="${V.leadPath(r)}/flag/handle" class="row"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="version" value="${r.version}"><input name="reply" maxlength="500" placeholder="${L(lang, "رد (اختياري)", "Reply (optional)")}"><button type="submit">${L(lang, "✅ تم", "✅ Mark handled")}</button></form></li>`)}</ul>`
+  ? html`<ul class="stack" data-flags>${rows.map((r) => html`<li class="card" data-lead="${Card.refLabel(r.ref)}"><p><b>${Card.displayName(r, lang)}</b> <span class="chip" dir="ltr">${Card.refLabel(r.ref)}</span></p><p>${r.request_note}</p><p class="muted small">${r.flagged_by_name || ""} · ${r.to_role === "owner" ? L(lang, "للمالك", "to the owner") : L(lang, "للمدير", "to a manager")} · ${V.when(r.requested_at, lang)}</p><div class="row">${Kit.button({ href: `${V.leadPath(r)}`, label: L(lang, "افتح الليد", "Open lead"), variant: "quiet" })}</div><form method="post" action="${V.leadPath(r)}/flag/handle" class="row"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="version" value="${r.version}"><input name="reply" maxlength="500" placeholder="${L(lang, "رد (اختياري)", "Reply (optional)")}"><button type="submit">${L(lang, "✅ تم", "✅ Mark handled")}</button></form></li>`)}</ul>`
   : html`<p class="muted">${L(lang, "مفيش حاجة مستنياك.", "Nothing is waiting on you.")}</p>`}`
     });
   });
@@ -491,7 +491,7 @@ ${tab === "portal" ? "" : html`<form method="get" action="/app/leads" class="wor
     ? html`<label class="row"><input type="checkbox" name="mine" value="1"${f.mine ? html` checked` : ""}> ${L(lang, "الليدز بتوعي بس", "Assigned to me only")}</label>`
     : ""}
   </div>
-  <div class="row sheet-actions"><button type="submit">${L(lang, "تطبيق", "Apply")}</button><a class="btn secondary" href="/app/leads">${L(lang, "مسح", "Clear")}</a></div>` })}
+  <div class="row sheet-actions"><button type="submit">${L(lang, "تطبيق", "Apply")}</button>${Kit.button({ href: "/app/leads", label: L(lang, "مسح", "Clear"), variant: "quiet" })}</div>` })}
 </form>`}
 ${tab === "portal" ? "" : html`<ul class="chipbar ui-filter-links"${pipe ? html` id="pipeline"` : ""} aria-label="${L(lang, "المراحل", "Stages")}">${(HOME_TABS.includes(tab) ? [...HOME_TABS, ...TABS] : TABS).filter((t) => t !== "private" && t !== "portal" && !(counters && ["due_today", "overdue", "no_answer"].includes(t))).map((t) => html`<li${Stages.STAGES.includes(t) ? html` data-stage="${t}"` : ""}><a href="${qs({ tab: t, page: "" })}"${t === tab ? html` aria-current="page"` : ""}>${tabLabel(t)}${pipe && Stages.STAGES.includes(t) ? html` <b>${pipe.stages[t]}</b>` : ""}</a></li>`)}</ul>`}
 
@@ -501,7 +501,7 @@ ${table
   ? html`<div class="ui-table-wrap ui-tall ui-mt"><table class="ui-table" data-leads-table><thead><tr><th scope="col">${L(lang, "الاسم", "Name")}</th><th scope="col">${L(lang, "المرحلة", "Stage")}</th><th scope="col">${L(lang, "الخطوة الجاية", "Next step")}</th><th scope="col">${L(lang, "البروكر المسؤول", "Assignee")}</th><th scope="col"><span class="sr-only">${L(lang, "إجراءات", "Actions")}</span></th></tr></thead><tbody>${rows.map((r) => V.leadTableRow(r, lang, { backTo: qs({ page: n || "" }), canNudge: mayNudge(broker) && r.assigned_broker_id !== broker.id, selectable: bulk && canReassignLead(broker, r, broker.id, broker.id, true) }))}</tbody></table></div>`
   : html`<ol class="results">${rows.map((r) => V.leadRow(r, lang, { manager, backTo: qs({ page: n || "" }), canNudge: mayNudge(broker) && r.assigned_broker_id !== broker.id, selectable: bulk && canReassignLead(broker, r, broker.id, broker.id, true) }))}</ol>`}
 ${bulk ? html`<form method="post" action="/app/leads/bulk-assign" id="lead-bulk" class="bulkbar lead-bulk"><label>${L(lang, "تسليم الليدز المختارين", "Assign selected leads")} <select name="broker" required><option value="" disabled selected>${L(lang, "اختار بروكر", "Choose a broker")}</option>${targets.map((person) => html`<option value="${person.id}">${V.brokerLabel(person, lang)}</option>`)}</select></label><button type="submit" class="secondary">${L(lang, "سلّم", "Assign")}</button></form>` : ""}
-<p class="row between">${n > 0 ? html`<a class="btn secondary" href="${qs({ page: n - 1 })}">${L(lang, "→ السابق", "← Previous")}</a>` : html`<span></span>`} ${more ? html`<a class="btn secondary" href="${qs({ page: n + 1 })}">${L(lang, "التالي ←", "Next →")}</a>` : ""}</p>`
+<p class="row between">${n > 0 ? html`${Kit.button({ href: `${qs({ page: n - 1 })}`, label: L(lang, "السابق", "Previous"), variant: "quiet" })}` : html`<span></span>`} ${more ? html`${Kit.button({ href: `${qs({ page: n + 1 })}`, label: L(lang, "التالي", "Next"), variant: "quiet" })}` : ""}</p>`
   : guidedEmpty(n > 0 ? {
       symbol: "leads", title: L(lang, "الصفحة دي فاضية", "This page is empty"),
       text: L(lang, "ارجع لأول صفحة بنفس الفلاتر.", "Return to the first page with the same filters."),
@@ -795,7 +795,7 @@ ${manager
   </form>
 </section>
 <section class="card" id="privacy"><h2>🔒 ${L(lang, "بيانات الليد (للمدير)", "Client data (managers)")}</h2>
-  ${isAgencyOwner(broker) ? html`<p><a class="btn secondary" href="${path}/export">📦 ${L(lang, "تصدير بياناته (ملف مضغوط)", "Export their data (zip)")}</a></p>` : ""}
+  ${isAgencyOwner(broker) ? html`<p>${Kit.button({ href: `${path}/export`, label: L(lang, "تصدير بياناته (ملف مضغوط)", "Export their data (zip)"), variant: "quiet" })}</p>` : ""}
   <form method="post" action="${path}/erase" class="row">${hidden}
     <label>${L(lang, "للمسح النهائي اكتب آخر 4 أرقام من رقمه", "To erase for good, type the last 4 digits of their number")}<input name="confirm" inputmode="numeric" maxlength="4" pattern="[0-9٠-٩]{4}" required dir="ltr"></label>
     <button type="submit" class="danger">🗑️ ${L(lang, "امسح الليد", "Erase the client")}</button>
@@ -851,7 +851,7 @@ ${V.bottomBar(lead, lang, broker.name)}`
       title,
       nav: "leads",
       body: html`<h1>🕓 ${title}</h1>
-<p><a class="btn secondary small" href="/app/leads/${Card.refLabel(h.lead.ref)}">${L(lang, "→ رجوع لليد", "← Back to the lead")}</a></p>
+<p>${Kit.button({ href: `/app/leads/${Card.refLabel(h.lead.ref)}`, label: L(lang, "رجوع لليد", "Back to the lead"), variant: "quiet", size: "sm" })}</p>
 <form method="get" action="${base}" class="row" data-history-filter>
   <label>${L(lang, "من", "From")} <input type="date" name="from" value="${fromDay || ""}"></label>
   <label>${L(lang, "لغاية", "To")} <input type="date" name="to" value="${toDay || ""}"></label>
@@ -1016,12 +1016,12 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     for (let d = 0; d < 7; d++) {
       const day = new Date(start.getTime() + d * 86400000 + 12 * 3600000);
       const key = Stages.toCairoLocal(day).slice(0, 10);
-      days.push(html`<section class="card" data-day="${key}"><h2>${new Date(day).toLocaleDateString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "short" })}</h2><div class="row">${PICK_HOURS.map((h) => html`<a class="btn secondary small" href="${path}?at=${key}T${String(h).padStart(2, "0")}:00#viewing">${String(h).padStart(2, "0")}:00</a>`)}</div></section>`);
+      days.push(html`<section class="card" data-day="${key}"><h2>${new Date(day).toLocaleDateString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "short" })}</h2><div class="row">${PICK_HOURS.map((h) => html`${Kit.button({ href: `${path}?at=${key}T${String(h).padStart(2, "0")}:00#viewing`, label: html`${String(h).padStart(2, "0")}:00`, variant: "quiet", size: "sm" })}`)}</div></section>`);
     }
     return page(req, res, {
       title: L(lang, "اختار ميعاد المعاينة", "Pick the showing time"),
       nav: "leads",
-      body: html`<div class="row between"><h1>🗓️ ${L(lang, "اختار الميعاد", "Pick the time")}</h1><a class="btn secondary small" href="${path}#viewing">${L(lang, "رجوع", "Back")}</a></div><p class="muted small">${L(lang, "بتوقيت القاهرة. الضغطة بترجعك للمعاينة بالميعاد ده، وتقدر تعدّله.", "Cairo time. A tap takes you back to the showing with that time; you can still change it.")}</p>${days}`
+      body: html`<div class="row between"><h1>🗓️ ${L(lang, "اختار الميعاد", "Pick the time")}</h1>${Kit.button({ href: `${path}#viewing`, label: L(lang, "رجوع", "Back"), variant: "quiet", size: "sm" })}</div><p class="muted small">${L(lang, "بتوقيت القاهرة. الضغطة بترجعك للمعاينة بالميعاد ده، وتقدر تعدّله.", "Cairo time. A tap takes you back to the showing with that time; you can still change it.")}</p>${days}`
     });
   });
 

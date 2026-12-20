@@ -4,6 +4,8 @@
 // are warned about (domain/adWarnings.js), never blocked. Usage: usage_events (counts only), errors: lib/errorReports.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Authz = require("../../lib/authz");
 const RateLimit = require("../../lib/rateLimit");
 const UsageLog = require("../../lib/usageLog");
@@ -99,7 +101,7 @@ function register(web, { pool, page }) {
   </div>
   <p class="muted" data-ad-status aria-live="polite"></p>
 </section>
-<p class="row"><a class="btn secondary small" href="/app/units/${code}">${L(lang, "رجوع للوحدة", "Back to the unit")}</a>
+<p class="row">${Kit.button({ href: `/app/units/${code}`, label: L(lang, "رجوع للوحدة", "Back to the unit"), variant: "quiet", size: "sm" })}
 ${Authz.isManager(broker) ? html`<a class="btn secondary small" href="${listing.place_id ? `/app/ads/compounds/${listing.place_id}` : "/app/ads?tab=style"}" data-edit-ad-settings>✏️ ${listing.place_id ? L(lang, "عدّل وصف الكمبوند لشركتك", "Edit the compound text for your agency") : L(lang, "شكل الإعلان", "Ad style")}</a>` : ""}</p>`
     });
   });

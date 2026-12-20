@@ -2,6 +2,8 @@
 // Both pages have the same language switch. Static text only: no data is read.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const { BRAND } = require("../../domain/brand");
 const { securityHeaders } = require("../security");
 const { html, layout } = require("../html");
@@ -172,7 +174,7 @@ function pageBody(doc, lang, other) {
         : ""
     }</section>`
   );
-  return html`<nav class="top lp-top"><span class="brand">${lang === "en" ? BRAND.name : "وحدات هب"}</span><a class="logout" href="${base}?lang=${other}" data-lang-switch hreflang="${other}">${other === "en" ? "English" : "العربية"}</a><a class="btn small" href="/app/">${T(lang, ["دخول", "Sign in"])}</a></nav>
+  return html`<nav class="top lp-top"><span class="brand">${lang === "en" ? BRAND.name : "وحدات هب"}</span><a class="logout" href="${base}?lang=${other}" data-lang-switch hreflang="${other}">${other === "en" ? "English" : "العربية"}</a>${Kit.button({ href: "/app/", label: T(lang, ["دخول", "Sign in"]), size: "sm" })}</nav>
 <article class="card stack privacy reading-page">
   <h1>${T(lang, doc.title)}</h1>
   <p class="muted">${T(lang, doc.updated)}</p>

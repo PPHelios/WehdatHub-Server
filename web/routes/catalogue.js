@@ -404,7 +404,7 @@ ${commissionTerms ? html`<h2 id="commission-area">🔐 ${L(lang, "العمولة
     [L(lang, "ملفات للعملاء", "Client files"), filesTab],
     [L(lang, "الوحدات", "Units"), unitsTab]
   ];
-return html`<p><a class="btn secondary small" href="/app/catalogue">‹ ${L(lang, "مشاريع المطورين", "Catalogue")}</a></p>
+return html`<p>${Kit.button({ href: "/app/catalogue", label: L(lang, "مشاريع المطورين", "Catalogue"), icon: "back", variant: "quiet", size: "sm" })}</p>
 ${pageHeading({ title: lang === "en" ? p.name_en || p.name : p.name, glyph: "building" })}
 ${notice || ""}
 ${tabs("proj-tabs", phaseTabs)}`;
@@ -474,7 +474,7 @@ function register(web, { pool, page, assets }) {
     const edit = Boolean(project);
     const base = edit ? `/app/catalogue/projects/${project.id}` : "/app/catalogue";
     const form = projectForm({ values: v, mode: edit ? "edit" : "new", action: edit ? base : "/app/catalogue/projects", lang, areas: l.areas, place, developer: dev, error: notice, cancelHref: base, sourceText: v.paste_text ?? (project ? project.source_text || "" : "") });
-    const body = html`<p><a class="btn secondary small" href="${base}">‹ ${edit ? project.name : L(lang, "مشاريع المطورين", "Catalogue")}</a></p>${pageHeading({ title: edit ? L(lang, "تعديل المشروع", "Edit project") : L(lang, "مشروع جديد", "New project"), glyph: "building" })}${form}<script src="${assets.url("unitBox.js")}"></script><script src="${assets.url("projectForm.js")}"></script>`;
+    const body = html`<p>${Kit.button({ href: base, label: edit ? project.name : L(lang, "مشاريع المطورين", "Catalogue"), icon: "back", variant: "quiet", size: "sm" })}</p>${pageHeading({ title: edit ? L(lang, "تعديل المشروع", "Edit project") : L(lang, "مشروع جديد", "New project"), glyph: "building" })}${form}<script src="${assets.url("unitBox.js")}"></script><script src="${assets.url("projectForm.js")}"></script>`;
     return page(req, res, { title: edit ? project.name : L(lang, "مشروع جديد", "New project"), nav: "catalogue", body }, status);
   };
   const showNew = (req, res, notice = null, status = 200) => showForm(req, res, { notice, status });
@@ -567,7 +567,7 @@ function register(web, { pool, page, assets }) {
     const projects = await Catalogue.listProjects(pool, actor, { developerId: d.id });
     return page(req, res, {
       title: d.name,
-      body: html`<p><a class="btn secondary small" href="/app/catalogue">‹ ${L(lang, "مشاريع المطورين", "Catalogue")}</a></p>${pageHeading({ title: d.name, glyph: "building" })}${notice || savedNotice(req) || ""}
+      body: html`<p>${Kit.button({ href: "/app/catalogue", label: L(lang, "مشاريع المطورين", "Catalogue"), icon: "back", variant: "quiet", size: "sm" })}</p>${pageHeading({ title: d.name, glyph: "building" })}${notice || savedNotice(req) || ""}
 ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
 <section class="card"><h2>${L(lang, "مشاريعه", "Projects")}</h2>${projects.length ? html`<ul>${projects.map((p) => html`<li><a href="/app/catalogue/projects/${p.id}">${p.name}</a></li>`)}</ul>` : html`<p class="muted">—</p>`}</section>`
     }, status);
@@ -617,7 +617,7 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     const text = [lang === "en" ? p.name_en || p.name : p.name, ...files.map((m) => `${m.label}: ${Storage.photoUrl(m.url)}`)].join("\n");
     const body = html`<section class="card stack" data-copy-scope>
   ${files.length ? html`<p class="pre" dir="auto" data-send-text data-copy-src>${text}</p><p class="row"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener noreferrer" data-send-whatsapp>📤 ${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a> <button type="button" class="secondary small" data-copy="self" data-copy-fail="${L(lang, "مقدرتش أنسخ. حدد الكلام وانسخه بإيدك.", "Couldn't copy. Select the text and copy it yourself.")}">📋 ${L(lang, "انسخ الرسالة", "Copy message")}</button></p>` : html`<p>${L(lang, "علّم على ملف واحد على الأقل.", "Tick at least one file.")}</p>`}
-  <p><a class="btn secondary small" href="/app/catalogue/projects/${p.id}">${L(lang, "رجوع للمشروع", "Back to project")}</a></p>
+  <p>${Kit.button({ href: `/app/catalogue/projects/${p.id}`, label: L(lang, "رجوع للمشروع", "Back to project"), variant: "quiet", size: "sm" })}</p>
 </section>`;
     return page(req, res, { title: L(lang, "ابعت للعميل", "Send to client"), nav: "catalogue", body });
   });
@@ -660,8 +660,8 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
   </div>` : ""}
   ${files.length ? html`<div class="stack"><h2>${L(lang, "ملفات ولينكات", "Files and links")}</h2>
     <ul>${files.map((m) => html`<li><a href="${m.url}" target="_blank" rel="noopener noreferrer">${m.label}</a> · ${label2(KIND, m.kind, lang)}</li>`)}</ul></div>` : ""}
-  <p><a class="btn" href="/app/catalogue/projects/${p.id}/calculator">${L(lang, "احسب نظام سداد", "Calculate a payment plan")}</a></p>
-  <p><a class="btn secondary small" href="/app/catalogue/projects/${p.id}">${L(lang, "رجوع للمشروع", "Back to project")}</a></p>
+  <p>${Kit.button({ href: `/app/catalogue/projects/${p.id}/calculator`, label: L(lang, "احسب نظام سداد", "Calculate a payment plan") })}</p>
+  <p>${Kit.button({ href: `/app/catalogue/projects/${p.id}`, label: L(lang, "رجوع للمشروع", "Back to project"), variant: "quiet", size: "sm" })}</p>
 </section>`;
     return page(req, res, { title: `${lang === "en" ? p.name_en || p.name : p.name} · ${L(lang, "عرض", "Presentation")}`, nav: "catalogue", body });
   });
@@ -719,7 +719,7 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     ${extra ? html`<p><strong>${L(lang, "مصاريف اختيارية", "Optional fees")}:</strong> <span data-out="extra">${money(extra)}</span></p>` : ""}
     ${verdict.exception ? html`<p class="notice" role="status" data-out="warning">⚠️ ${L(lang, "النظام ده برا حدود المطور. محتاج مراجعة مدير.", "This plan is outside the developer's limits and needs a manager's review.")}</p>` : html`<p class="muted">${L(lang, "النظام داخل حدود المطور.", "Within the developer's limits.")}</p>`}
   </div>` : html`<p class="muted">${L(lang, "مفيش وحدات بسعر في المشروع.", "No priced units in this project.")}</p>`}
-  <p><a class="btn secondary small" href="/app/catalogue/projects/${data.project.id}">${L(lang, "رجوع للمشروع", "Back to project")}</a></p>
+  <p>${Kit.button({ href: `/app/catalogue/projects/${data.project.id}`, label: L(lang, "رجوع للمشروع", "Back to project"), variant: "quiet", size: "sm" })}</p>
   <script src="/app/static/calculator.js" defer></script>
 </section>`;
     return page(req, res, { title: `${L(lang, "حاسبة", "Calculator")} · ${data.project.name}`, nav: "catalogue", body });
@@ -763,7 +763,7 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     if (!plan) return notFound(req, res);
     return page(req, res, {
       title: plan.name,
-      body: html`<p><a class="btn secondary small" href="/app/catalogue/projects/${data.project.id}#plans">‹ ${data.project.name}</a></p>${pageHeading({ title: plan.name, glyph: "building" })}${planForm(lang, data.project.id, data.phases, plan)}`
+      body: html`<p>${Kit.button({ href: `/app/catalogue/projects/${data.project.id}#plans`, label: data.project.name, icon: "back", variant: "quiet", size: "sm" })}</p>${pageHeading({ title: plan.name, glyph: "building" })}${planForm(lang, data.project.id, data.phases, plan)}`
     });
   });
   web.post("/catalogue/projects/:id/materials", write((req) => Catalogue.saveMaterial(pool, actorOf(req), req.params.id, req.body), { show: showProject, done: (req) => `${projectUrl(req)}#materials` }));

@@ -93,7 +93,7 @@ ${r.items.length ? html`<div class="ads-heading"><h2>${L(lang, "وصف الكم�
       text: L(lang, "دوّر باسم الكمبوند بالعربي أو الإنجليزي في كل الكمبوندات.", "Search all compounds by their Arabic or English name."),
       href: link({ page: "1", filter: "all", q: "" }), label: L(lang, "كل الكمبوندات", "Browse all compounds")
     })}
-${r.pages > 1 ? html`<nav class="row" aria-label="${L(lang, "صفحات", "Pages")}">${r.page > 1 ? html`<a href="${link({ page: String(r.page - 1) })}">${L(lang, "السابقة", "Previous")}</a>` : ""}<span class="muted">${r.page} / ${r.pages}</span>${r.page < r.pages ? html`<a href="${link({ page: String(r.page + 1) })}">${L(lang, "التالية", "Next")}</a>` : ""}</nav>` : ""}`);
+${Kit.pager({ page: r.page, pages: r.pages, lang, link: (n) => link({ page: String(n) }) })}`);
   }
 
   // ---- Ad style tab --------------------------------------------------------------------------------------------------------
@@ -236,7 +236,7 @@ ${r.libraryUpdated ? html`<p class="card notice" data-library-updated>${L(lang, 
     : r.own ? readOnly(r.own) : ""}
 </section>
 ${sample ? html`<p><a class="btn secondary small" href="/app/units/${encodeURIComponent(sample)}/ad" data-try-ad>${icon("send", 16)} ${L(lang, `شوفه في إعلان ${sample}`, `See it in the ad for ${sample}`)}</a></p>` : ""}
-<p><a class="btn secondary small" href="${BASE}?tab=compounds">${L(lang, "رجوع للكمبوندات", "Back to compounds")}</a></p></div>` }, status);
+<p>${Kit.button({ href: `${BASE}?tab=compounds`, label: L(lang, "رجوع للكمبوندات", "Back to compounds"), variant: "quiet", size: "sm" })}</p></div>` }, status);
   }
 
   web.get("/ads/compounds/:placeId", guarded((req, res, lang, mode) => compoundView(req, res, lang, mode)));

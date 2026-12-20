@@ -4,6 +4,8 @@
 // version the page was opened at; a form saves once (its idem token).
 "use strict";
 
+const Kit = require("../views/kit");
+
 const crypto = require("crypto");
 const Deals = require("../../services/deals");
 const { parseCommission } = require("../../lib/deals");
@@ -88,7 +90,7 @@ function dealMoneySection({ lang, endpoint, hidden, data, writable, manager }) {
           ...(row.due_on ? [[t("ميعاد التحصيل", "Collection due"), due(row.due_on)]] : []),
           ...(row.remind_on ? [[t("المتابعة", "Follow-up"), due(row.remind_on)]] : [])
         ])}
-        ${writable ? html`${row.commission_id ? html`<a class="btn secondary" href="/app/commissions/${row.commission_id}">${t("تحصيل عمولة المطور", "Open developer collection")}</a>` : html`<details><summary>${t("التحصيل والمتابعة", "Collect or postpone")}</summary>
+        ${writable ? html`${row.commission_id ? html`${Kit.button({ href: `/app/commissions/${row.commission_id}`, label: t("تحصيل عمولة المطور", "Open developer collection"), variant: "quiet" })}` : html`<details><summary>${t("التحصيل والمتابعة", "Collect or postpone")}</summary>
           ${form("collect", html`${balance}${amountField()}`, t("سجل التحصيل", "Record collection"))}
           ${form("postpone", html`${balance}<label>${t("تاريخ المتابعة", "Follow-up date")} <input type="date" name="remindOn" required></label>`, t("أجل المتابعة", "Postpone follow-up"))}
           ${form("set_due_date", html`${balance}<label>${t("ميعاد التحصيل المتفق عليه", "Agreed due date")} <input type="date" name="dueOn" value="${row.due_on || ""}" required></label>`, t("حدد ميعاد التحصيل", "Set collection due date"))}
@@ -424,7 +426,7 @@ ${Ui.pageHeading({ title: html`<bdi>${Deals.refLabel(deal.ref)}</bdi>`, glyph: "
 ${leasePrompt
   ? html`<section class="ui-card" id="lease-prompt" data-lease-prompt><h2>${icon("key", 18)} ${L(lang, "الوحدة إيجار: ضيف بيانات العقد", "A rented unit: add the lease")}</h2>
   <p class="muted">${L(lang, "مدة العقد بتحدد تذكيرات التجديد (قبل النهاية بـ 3 شهور وشهرين) ليك وللمدير.", "The lease length sets the renewal reminders (3 and 2 months before the end) for you and the managers.")}</p>
-  <a class="btn" href="/app/units/${encodeURIComponent(leasePrompt.code)}?lease_tenant=${encodeURIComponent(leasePrompt.tenant || "")}&lease_start=${leasePrompt.startDate}&lease_rent=${leasePrompt.rent || ""}#lease">🔑 ${L(lang, "ضيف العقد", "Add the lease")}</a></section>`
+  ${Kit.button({ href: `/app/units/${encodeURIComponent(leasePrompt.code)}?lease_tenant=${encodeURIComponent(leasePrompt.tenant || "")}&lease_start=${leasePrompt.startDate}&lease_rent=${leasePrompt.rent || ""}#lease`, label: L(lang, "ضيف العقد", "Add the lease") })}</section>`
   : ""}
 <section class="ui-card deal-summary">
   <div class="ui-card-head"><h2>${L(lang, "بيانات الصفقة", "Deal overview")}</h2></div>

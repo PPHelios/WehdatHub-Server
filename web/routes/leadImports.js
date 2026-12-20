@@ -179,7 +179,7 @@ function resultBody(imp, lang, csrf) {
     <input type="hidden" name="_csrf" value="${csrf}">
     <button type="submit">${L(lang, "كمّل الاستيراد", "Resume import")}</button>
   </form>` : ""}
-  <a class="btn" href="/app/leads">👤 ${L(lang, "الليدز", "Leads")}</a>
+  ${Kit.button({ href: "/app/leads", label: L(lang, "الليدز", "Leads") })}
 </div>`;
 }
 

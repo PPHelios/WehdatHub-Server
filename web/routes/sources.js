@@ -95,7 +95,7 @@ function sourcesPage(r, lang, { notice = null, intakes = [], log = [] } = {}) {
 ${notice || ""}
 ${Ui.dateFilter({ action: "/app/sources", en: lang === "en", from, to, periods, data: { "source-filter": "" } })}
 <div class="ui-kpis" data-kpis>${Ui.kpi({ label: T("ليدز", "Leads"), value: r.totals.leads })}${Ui.kpi({ label: T("صفقات محسوبة", "Counted deals"), value: r.totals.deals })}${Ui.kpi({ label: T("عمولة الشركة", "Agency commission"), value: money(r.totals.commission, lang) })}</div>
-${!(r.totals.leads || r.totals.deals) ? Ui.card({ body: html`<div class="ui-empty" data-empty><p>${T("مفيش ليدز في الفترة دي لسه. سجّل أول ليد عشان تتابع المصادر والصفقات والعمولة.", "No leads in this period yet. Add a lead to start tracking sources, deals and commission.")}</p><a class="btn" href="/app/leads/new">${T("ضيف أول ليد", "Add your first lead")}</a></div>` }) : ""}
+${!(r.totals.leads || r.totals.deals) ? Ui.card({ body: html`<div class="ui-empty" data-empty><p>${T("مفيش ليدز في الفترة دي لسه. سجّل أول ليد عشان تتابع المصادر والصفقات والعمولة.", "No leads in this period yet. Add a lead to start tracking sources, deals and commission.")}</p>${Kit.button({ href: "/app/leads/new", label: T("ضيف أول ليد", "Add your first lead") })}</div>` }) : ""}
 ${leadsChart ? Ui.card({ title: T("أعلى المصادر", "Top sources"), id: "source-chart", body: leadsChart }) : ""}
 ${Ui.card({ title: T("الأداء حسب المصدر", "Performance by source"), id: "source-performance", body: Ui.table({
   head: [T("المصدر", "Source"), T("ليدز", "Leads"), T("صفقات", "Deals"), T("عمولة الشركة", "Agency commission")],

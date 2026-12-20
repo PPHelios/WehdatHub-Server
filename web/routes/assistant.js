@@ -5,6 +5,8 @@
 // answer, so they know what to add. Logic lives in services/assistant.js.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Assistant = require("../../services/assistant");
 const ProjectSearch = require("../../services/projectSearch");
 const AnswerLine = require("../../domain/projectAnswerLine");
@@ -117,9 +119,9 @@ ${report ? html`<section class="ui-card stack" data-assistant-report aria-live="
       const lead = /^L-\d+$/.test(item.ref || "") ? html`<a href="/app/leads/${item.ref}">${label}</a>` : label;
       return html`<li>${lead}${item.value != null ? html` · ${item.value}` : ""}</li>`;
     })}</ul>` : ""}</article>`)}
-  ${(report.links || []).some((l) => l.url) ? html`<p class="row wrap">${report.links.filter((l) => l.url).map((l) => html`<a class="btn small secondary" href="${l.url}">${l.label}</a>`)}</p>` : ""}
+  ${(report.links || []).some((l) => l.url) ? html`<p class="row wrap">${report.links.filter((l) => l.url).map((l) => html`${Kit.button({ href: l.url, label: l.label, variant: "quiet", size: "sm" })}`)}</p>` : ""}
   ${report.units?.items?.length ? html`<ul class="rows">${report.units.items.map((unit) => html`<li><a class="listrow" href="/app/units/${encodeURIComponent(unit.code)}">${unit.title || unit.code}</a></li>`)}</ul>` : ""}
-  ${report.units?.status === "results" && report.units.f ? html`<a class="btn secondary" href="/app/search?f=${encodeURIComponent(report.units.f)}">${L(lang, "كل النتائج", "All results")}</a>` : ""}
+  ${report.units?.status === "results" && report.units.f ? html`${Kit.button({ href: `/app/search?f=${encodeURIComponent(report.units.f)}`, label: L(lang, "كل النتائج", "All results"), variant: "quiet" })}` : ""}
   ${report.projects ? resultsView(lang, report.projects, { q: question, sort: report.projects.sort, base: "/app/ask/results", trackSrc: assets.url("askTrack.js") }) : ""}
   ${modeChoices.length ? html`<form method="post" action="/app/ask" class="row wrap" data-search-form aria-label="${L(lang, "اختيار وضع البحث", "Choose an assistant mode")}">
     <input type="hidden" name="q" value="${question}">

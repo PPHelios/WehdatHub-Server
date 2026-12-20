@@ -65,7 +65,7 @@ const minutes = (m, lang) => {
   return L(lang, `${Math.round(m / 1440)} يوم`, `${Math.round(m / 1440)} d`);
 };
 const notFound = (req, res, page) =>
-  page(req, res, { title: L(langOf(req), "غير موجود", "Not found"), body: html`<div class="card"><h1>🔍 ${L(langOf(req), "الصفحة غير موجودة", "Page not found")}</h1><p><a class="btn secondary small" href="/app/">${L(langOf(req), "الرئيسية", "Home")}</a></p></div>` }, 404);
+  page(req, res, { title: L(langOf(req), "غير موجود", "Not found"), body: html`<div class="card"><h1>🔍 ${L(langOf(req), "الصفحة غير موجودة", "Page not found")}</h1><p>${Kit.button({ href: "/app/", label: L(langOf(req), "الرئيسية", "Home"), variant: "quiet", size: "sm" })}</p></div>` }, 404);
 
 /** N6: this month's progress against each broker's target. */
 function targetsSection(rows, lang) {
@@ -643,7 +643,7 @@ ${a.payments.length ? html`<section class="card list"><h2>${L(lang, "المدف�
   <p class="muted">${a.suspended_at ? L(lang, `اتوقفت ${day(a.suspended_at)}. الرجوع بيرجّع نفس البروكرز اللي كانوا شغالين.`, `Suspended ${day(a.suspended_at)}. Resuming brings back the same brokers.`) : L(lang, "كل البروكرز بيقفوا عن الشغل (البيانات بتفضل كما هي) لحد ما ترجعها.", "Every broker stops working (all data stays) until you resume it.")}</p>
   <form method="post" action="/app/owner/agencies/${a.id}/${a.suspended_at ? "resume" : "suspend"}" data-confirm="${a.suspended_at ? L(lang, "ترجع الشركة؟", "Resume this agency?") : L(lang, `توقف ${a.name}؟`, `Suspend ${a.name}?`)}">${hidden}<button type="submit" class="${a.suspended_at ? "" : "danger"}">${a.suspended_at ? L(lang, "رجّع الشركة", "Resume") : L(lang, "أوقف الشركة", "Suspend")}</button></form>
 </section>
-<p><a class="btn secondary small" href="/app/owner/agencies/${a.id}/ai-log">${L(lang, "سجل الذكاء الاصطناعي", "AI log")}</a></p>`;
+<p>${Kit.button({ href: `/app/owner/agencies/${a.id}/ai-log`, label: L(lang, "سجل الذكاء الاصطناعي", "AI log"), variant: "quiet", size: "sm" })}</p>`;
 }
 
 /** Owner: an announcement to every manager, and the owner's own action log. */

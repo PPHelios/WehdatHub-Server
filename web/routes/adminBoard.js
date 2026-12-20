@@ -31,7 +31,7 @@ const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar
 const num = (n) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
 const when = (iso) => (iso ? `${new Date(iso).toLocaleString("en-GB", { timeZone: "Africa/Cairo", hour12: false })} (Cairo)` : "—");
 const notFound = (req, res, page) =>
-  page(req, res, { title: L(langOf(req), "غير موجود", "Not found"), body: html`<div class="card"><h1>🔍 ${L(langOf(req), "الصفحة غير موجودة", "Page not found")}</h1><p><a class="btn secondary small" href="/app/">${L(langOf(req), "الرئيسية", "Home")}</a></p></div>` }, 404);
+  page(req, res, { title: L(langOf(req), "غير موجود", "Not found"), body: html`<div class="card"><h1>🔍 ${L(langOf(req), "الصفحة غير موجودة", "Page not found")}</h1><p>${Kit.button({ href: "/app/", label: L(langOf(req), "الرئيسية", "Home"), variant: "quiet", size: "sm" })}</p></div>` }, 404);
 
 const kv = (pairs) => UI.kv(pairs.map(([k, v]) => [k, typeof v === "string" ? v : num(v)]));
 const table = (heads, rows, lang) => (rows.length

@@ -71,9 +71,9 @@ function pager(token, page, total, lang, sl = null, st = "active") {
   if (pages <= 1) return "";
   const link = (p) => `/app/search?f=${token}&page=${p}${st !== "active" ? `&st=${st}` : ""}${sl ? `&sl=${sl}` : ""}`;
   return html`<nav class="row" aria-label="pages">
-  ${page > 1 ? html`<a class="btn secondary" href="${link(page - 1)}">${L(lang, "→ السابق", "← Previous")}</a>` : ""}
+  ${page > 1 ? html`${Kit.button({ href: `${link(page - 1)}`, label: L(lang, "السابق", "Previous"), variant: "quiet" })}` : ""}
   <span class="muted">${page} / ${pages}</span>
-  ${page < pages ? html`<a class="btn secondary" href="${link(page + 1)}">${L(lang, "التالي ←", "Next →")}</a>` : ""}
+  ${page < pages ? html`${Kit.button({ href: `${link(page + 1)}`, label: L(lang, "التالي", "Next"), variant: "quiet" })}` : ""}
 </nav>`;
 }
 
@@ -276,7 +276,7 @@ ${results}`
       title: L(lang, "بحث", "Search"),
       nav: "search",
       body: html`<p class="card notice ${ok ? "ok" : "bad"}">${ok ? L(lang, "🚩 اتسجل. شكرا، هنراجعه.", "🚩 Reported. Thank you, we will review it.") : L(lang, "مش لاقي البحث ده.", "That search was not found.")}</p>
-<p><a class="btn secondary" href="/app/search">${L(lang, "بحث جديد", "New search")}</a></p>`
+<p>${Kit.button({ href: "/app/search", label: L(lang, "بحث جديد", "New search"), variant: "quiet" })}</p>`
     }, ok ? 200 : 404);
   });
 

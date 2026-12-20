@@ -12,7 +12,7 @@ const { unitBox } = require("./unitForm");
 const { cellsFromForm, boxValues, MANAGED } = require("../../domain/importEditorCells");
 
 const { L } = require("../../lib/copy");
-const { phoneHelp, phoneAttrs } = require("./phoneHelp");
+const { phoneField } = require("./phoneHelp");
 const pick = (pair, lang) => (pair ? (lang === "en" ? pair[1] : pair[0]) : "");
 
 const FURNISHING = [["furnished", ["مفروشة", "Furnished"]], ["semi_furnished", ["نص مفروش", "Semi-furnished"]], ["unfurnished", ["بدون فرش", "Unfurnished"]], ["ac_kitchen", ["تكييفات ومطبخ", "ACs & kitchen"]], ["ac", ["تكييفات", "ACs"]], ["kitchen", ["مطبخ", "Kitchen"]]];
@@ -65,7 +65,7 @@ function importEditor({ cells = {}, areas = [], place = null, lang = "ar", missi
       ${input("remaining_amount", L(lang, "المتبقي", "Remaining"))}
       ${input("installment_value", L(lang, "القسط", "Installment"))}
       ${input("owner_name", L(lang, "اسم المالك", "Owner name"), { dir: "auto" })}
-      ${input("owner_phone", L(lang, "تليفون المالك", "Owner phone"), { star: true, type: "tel", dir: "ltr", extra: ` inputmode="tel" maxlength="24" placeholder="01012345678"${phoneAttrs()}`, help: phoneHelp(lang) })}
+      ${phoneField(lang, { name: "c_owner_phone", label: lab(L(lang, "تليفون المالك", "Owner phone"), "owner_phone", true), value: v("owner_phone"), cls: wrap("owner_phone", true), data: { field: "owner_phone" } })}
     </div></details>
 </div>`;
 }

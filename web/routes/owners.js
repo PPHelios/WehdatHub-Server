@@ -90,7 +90,7 @@ function register(web, { pool, page }) {
       body: html`<div class="owners-workspace">
 <header class="workspace-list-header row between">
   <h1>${L(lang, "المُلّاك", "Owners")}</h1>
-  ${pendingCount ? html`<a class="btn secondary small" href="/app/owners/requests">${L(lang, "طلبات الأسماء", "Name requests")} (${pendingCount})</a>` : ""}
+  ${pendingCount ? html`${Kit.button({ href: "/app/owners/requests", label: html`${L(lang, "طلبات الأسماء", "Name requests")} (${pendingCount})`, variant: "quiet", size: "sm" })}` : ""}
 </header>
 <div class="owner-toolbar">
   <form method="get" action="/app/owners" class="workspace-filterbar">
@@ -115,7 +115,7 @@ ${list.rows.length
 </li>`;
     })}</ul>`
   : html`<p class="muted">${q || coldCallUnitless || onlyPrivate ? L(lang, "مفيش مُلّاك بالشروط دي.", "No matching owners.") : !canAdd ? L(lang, "مفيش مُلّاك لسه. اطلب من المسؤول يضيف بيانات المالك للوحدة.", "No owners yet. Ask a manager to add the owner’s details to a unit.") : L(lang, "مفيش مُلّاك لسه. المالك بيتضاف لما تضيف وحدة وتكتب رقمه.", "No owners yet. An owner is added when you add a unit and enter their phone.")} ${n ? html`<a href="${link({})}">${L(lang, "أول صفحة", "First page")}</a>` : q || coldCallUnitless || onlyPrivate ? html`<a href="/app/owners">${L(lang, "مسح الفلاتر", "Clear filters")}</a>` : !canAdd ? html`<a href="/app/units">${L(lang, "عرض الوحدات", "Browse units")}</a>` : html`<a href="/app/units/new">${L(lang, "ضيف وحدة", "Add a unit")}</a>`}</p>`}
-${n > 0 || list.more ? html`<div class="row">${n > 0 ? html`<a class="btn quiet small" href="${link({ page: n - 1 })}">${L(lang, "الأحدث", "Newer")}</a>` : ""} ${list.more ? html`<a class="btn quiet small" href="${link({ page: n + 1 })}">${L(lang, "الأقدم", "Older")}</a>` : ""}</div>` : ""}
+${n > 0 || list.more ? html`<div class="row">${n > 0 ? html`${Kit.button({ href: `${link({ page: n - 1 })}`, label: L(lang, "الأحدث", "Newer"), variant: "quiet", size: "sm" })}` : ""} ${list.more ? html`${Kit.button({ href: `${link({ page: n + 1 })}`, label: L(lang, "الأقدم", "Older"), variant: "quiet", size: "sm" })}` : ""}</div>` : ""}
 </div>`
     });
   });

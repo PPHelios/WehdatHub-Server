@@ -1,6 +1,8 @@
 // web/routes/home.js — /app/ home of a signed-in broker
 "use strict";
 
+const Kit = require("../views/kit");
+
 const { html, raw, navFor } = require("../html");
 const Swallow = require("../../lib/swallow");
 const { icon } = require("../icons");
@@ -225,7 +227,7 @@ ${ownerView ? "" : html`<section class="stack" id="my-tasks" data-today>
       )
     : !day
       ? html`<div class="card empty" role="alert" data-today-error><p>${en ? "Could not load your day. Try again." : "معرفناش نحمّل يومك. جرّب تاني."}</p><button type="button" class="secondary" data-retry>🔄 ${en ? "Try again" : "جرّب تاني"}</button></div>`
-      : taskPage ? html`<a class="btn secondary" href="${taskLink(0)}">${en ? "Return to current tasks" : "ارجع للمهام الحالية"}</a>`
+      : taskPage ? html`${Kit.button({ href: `${taskLink(0)}`, label: en ? "Return to current tasks" : "ارجع للمهام الحالية", variant: "quiet" })}`
       : agenda !== "all" ? html`<div class="ui-guidance"><p>${en ? "Nothing scheduled in this view." : "مفيش مواعيد هنا."}</p><a href="${taskLink(0,"all")}">${en ? "Show all" : "عرض الكل"}</a></div>`
       : html`<div class="ui-card ui-guidance" data-empty>${icon("check", 22)}<strong>${en ? "No tasks waiting" : "مفيش مهام مستنياك"}</strong>
         <p>${en ? "Add a lead and schedule the next follow-up." : "ضيف ليد وحدد ميعاد المتابعة."}</p>
@@ -258,7 +260,7 @@ ${(d.leases || []).length || unassignedLeases || require("../../lib/authz").isDa
 ${ownerView ? "" : performanceSection}
 ${welcome && shown.length ? welcomeCard(welcome, en, canAdd) : ""}
 ${Dash.isManager(broker)
-  ? html`<div class="row shortcuts"><a class="btn secondary" href="/app/dashboard">${icon("chart", 20)} ${en ? "Agency dashboard" : "ملخص الشركة"}</a>${Dash.isOwner(broker) ? html`<a class="btn secondary" href="/app/owner">${icon("tools", 20)} ${en ? "App tracking" : "متابعة التطبيق"}</a>` : ""}</div>`
+  ? html`<div class="row shortcuts">${Kit.button({ href: "/app/dashboard", label: en ? "Agency dashboard" : "ملخص الشركة", variant: "quiet", icon: "chart" })}${Dash.isOwner(broker) ? html`${Kit.button({ href: "/app/owner", label: en ? "App tracking" : "متابعة التطبيق", variant: "quiet", icon: "tools" })}` : ""}</div>`
   : ""}`;
 }
 

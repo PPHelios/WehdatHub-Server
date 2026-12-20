@@ -171,12 +171,12 @@ button.link.danger { background: none; color: var(--bad); }
 button:disabled, .btn[aria-disabled="true"] { opacity: 0.6; cursor: progress; }
 button.busy, button.htmx-request, form.htmx-request button[type=submit] { position: relative; color: transparent; pointer-events: none; }
 button.busy > *, button.htmx-request > *, form.htmx-request button[type=submit] > * { visibility: hidden; }
-a.btn.busy { position: relative; color: transparent !important; pointer-events: none; }
-a.btn.busy > * { visibility: hidden; }
-a.btn.busy::after { content: ""; position: absolute; inset-inline-start: 50%; inset-block-start: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border: 2px solid var(--on-brand); border-inline-end-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; }
+:is(a.btn, a.ui-btn).busy { position: relative; color: transparent !important; pointer-events: none; }
+:is(a.btn, a.ui-btn).busy > * { visibility: hidden; }
+:is(a.btn, a.ui-btn).busy::after { content: ""; position: absolute; inset-inline-start: 50%; inset-block-start: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border: 2px solid var(--on-brand); border-inline-end-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; }
 /* Light buttons: the spinner is drawn in the brand colour so it never disappears on a light background. */
-a.btn.secondary.busy::after { border-color: var(--brand-ink); border-inline-end-color: transparent; }
-a.btn.is-disabled { opacity: 0.5; pointer-events: none; }
+a.btn.secondary.busy::after, a.ui-btn.quiet.busy::after { border-color: var(--brand-ink); border-inline-end-color: transparent; }
+:is(a.btn, a.ui-btn).is-disabled { opacity: 0.5; pointer-events: none; }
 button.busy::after, button.htmx-request::after, form.htmx-request button[type=submit]::after { content: ""; position: absolute; inset-inline-start: 50%; inset-block-start: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border: 2px solid var(--on-brand); border-inline-end-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; }
 button.secondary.busy::after, button.secondary.htmx-request::after, form.htmx-request button.secondary[type=submit]::after, button.quiet.busy::after, button.quiet.htmx-request::after, button.link.busy::after, button.link.htmx-request::after, a.btn.quiet.busy::after { border-color: var(--brand-ink); border-inline-end-color: transparent; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

@@ -184,10 +184,10 @@ function leadHeader(lead, lang) {
 function bottomBar(lead, lang, brokerName = "") {
   const wa = Phone.waMeUrl(lead.phone_e164, L(lead.lang || lang, `أهلاً${lead.name ? ` ${lead.name}` : ""}، معاك ${brokerName}`, `Hello${lead.name ? ` ${lead.name}` : ""}, this is ${brokerName}`));
   return html`<nav class="bottom-bar" aria-label="${L(lang, "إجراءات", "Actions")}">
-  <a class="btn" href="${Phone.telUrl(lead.phone_e164)}">📞 ${L(lang, "اتصال", "Call")}</a>
+  ${Kit.button({ href: `${Phone.telUrl(lead.phone_e164)}`, label: L(lang, "اتصال", "Call") })}
   ${wa ? html`<a class="btn" href="${wa}" rel="noopener">💬 ${L(lang, "واتساب", "WhatsApp")}</a>` : ""}
-  <a class="btn secondary" href="#follow-up">📅 ${L(lang, "متابعة", "Follow-up")}</a>
-  <a class="btn secondary" href="#stage">🔄 ${L(lang, "المرحلة", "Stage")}</a>
+  ${Kit.button({ href: "#follow-up", label: L(lang, "متابعة", "Follow-up"), variant: "quiet" })}
+  ${Kit.button({ href: "#stage", label: L(lang, "المرحلة", "Stage"), variant: "quiet" })}
 </nav>`;
 }
 

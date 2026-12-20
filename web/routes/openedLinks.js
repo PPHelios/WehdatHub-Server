@@ -3,6 +3,8 @@
 // (web/html.js and web/index.js keep it out of their menu and paths).
 "use strict";
 
+const Kit = require("../views/kit");
+
 const OpenedLinks = require("../../services/openedLinks");
 const Card = require("../../domain/leadCard");
 const Authz = require("../../lib/authz");
@@ -37,7 +39,7 @@ function filtersForm({ f, lang, brokers, teamLeads, manager }) {
       ${manager ? sel("team", f.team || "", [["", L(lang, "كل الفرق", "All teams")], ...teamLeads.map((t) => [t.id, t.name])], L(lang, "الفريق", "Team")) : ""}
       ${manager ? sel("broker", f.broker || "", [["", L(lang, "كل البروكرز", "All brokers")], ...brokers.map((b) => [b.id, b.name])], L(lang, "البروكر", "Broker")) : ""}
     </div>
-    <div class="row sheet-actions"><button type="submit">${L(lang, "تطبيق", "Apply")}</button><a class="btn secondary" href="/app/links">${L(lang, "مسح", "Clear")}</a></div>
+    <div class="row sheet-actions"><button type="submit">${L(lang, "تطبيق", "Apply")}</button>${Kit.button({ href: "/app/links", label: L(lang, "مسح", "Clear"), variant: "quiet" })}</div>
   </details>
 </form>`;
 }
@@ -121,7 +123,7 @@ ${filtersForm({ f, lang, brokers, teamLeads, manager })}
 <p class="muted small" data-total="${out.total}">${L(lang, `${out.total} رابط`, `${out.total} link(s)`)}${out.pages > 1 ? L(lang, ` · صفحة ${out.page + 1} من ${out.pages}`, ` · page ${out.page + 1} of ${out.pages}`) : ""}</p>
 ${out.rows.length
   ? html`<ol class="results">${out.rows.map((r) => linkRow(r, lang))}</ol>
-<nav class="row" aria-label="${L(lang, "الصفحات", "Pages")}">${out.page > 0 ? html`<a class="btn secondary" href="${pageLink(out.page - 1)}">${L(lang, "→ السابق", "← Previous")}</a>` : html`<span></span>`}${out.page + 1 < out.pages ? html`<a class="btn secondary" href="${pageLink(out.page + 1)}">${L(lang, "التالي ←", "Next →")}</a>` : ""}</nav>`
+${Kit.pager({ page: out.page + 1, pages: out.pages, lang, link: (n) => pageLink(n - 1) })}`
   : emptyState({ lang, total0: true, text: L(lang, "مفيش روابط بالشروط دي.", "No links match.") })}`;
     return page(req, res, { title: L(lang, "اللينكات المرسلة", "Sent links"), nav: "links", body });
   });

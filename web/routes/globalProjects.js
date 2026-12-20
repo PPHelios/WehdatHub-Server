@@ -2,6 +2,8 @@
 // copy one into their agency; the CRM owner (/app/owner/library) publishes or hides each one. Copies are the agency's own.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Dash = require("../../services/dashboards");
 const Lib = require("../../services/globalProjects");
 const { isManager } = require("../../lib/authz");
@@ -20,9 +22,9 @@ const searchBox = (lang, action, q, suggestions) => html`<form method="get" acti
   <button type="submit" class="secondary small">${L(lang, "ابحث", "Search")}</button>
 </form>`;
 const pager = (lang, action, q, page, pages) => (pages <= 1 ? "" : html`<nav class="row" aria-label="${L(lang, "صفحات", "Pages")}" data-library-pages>
-  ${page > 1 ? html`<a class="btn secondary small" href="${action}?q=${encodeURIComponent(q)}&page=${page - 1}">${L(lang, "السابقة", "Previous")}</a>` : ""}
+  ${page > 1 ? html`${Kit.button({ href: `${action}?q=${encodeURIComponent(q)}&page=${page - 1}`, label: L(lang, "السابقة", "Previous"), variant: "quiet", size: "sm" })}` : ""}
   <span class="muted">${page} / ${pages}</span>
-  ${page < pages ? html`<a class="btn secondary small" href="${action}?q=${encodeURIComponent(q)}&page=${page + 1}">${L(lang, "التالية", "Next")}</a>` : ""}
+  ${page < pages ? html`${Kit.button({ href: `${action}?q=${encodeURIComponent(q)}&page=${page + 1}`, label: L(lang, "التالية", "Next"), variant: "quiet", size: "sm" })}` : ""}
 </nav>`);
 const askedPage = (req) => Math.max(1, Number.parseInt(req.query.page, 10) || 1);
 const askedQ = (req) => String(req.query.q || "").slice(0, 80);
@@ -88,12 +90,12 @@ ${pager(lang, "/app/library", q, pageNo, pages)}` });
     return page(req, res, { title: L(lang, "مكتبة المشاريع", "Project library"), nav: "ownerlibrary", body: html`${pageHeading({ title: L(lang, "مكتبة المشاريع", "Project library"), glyph: "book" })}
 ${msg ? html`<p class="${req.query.msg === "created" || req.query.msg === "saved" ? "ok" : "notice bad"} card" role="status">${msg}</p>` : ""}
 <p class="muted">${L(lang, "راجع كل مشروع وانشره. المنشور بس بيظهر للمكاتب. التعديل مابينشرش حاجة.", "Check each project, then publish it. Only published ones show to agencies. Editing never publishes.")}</p>
-<p><a class="btn secondary small" href="/app/owner/compound-ads">📣 ${L(lang, "وصف الكمبوندات للإعلانات", "Compound ad texts")}</a></p>
+<p>${Kit.button({ href: "/app/owner/compound-ads", label: L(lang, "وصف الكمبوندات للإعلانات", "Compound ad texts"), variant: "quiet", size: "sm" })}</p>
 <details class="card"><summary>➕ ${L(lang, "ضيف مشروع للمكتبة", "Add a project to the library")}</summary>${fieldsForm(lang, "/app/owner/library")}</details>
 ${searchBox(lang, "/app/owner/library", q, suggestions)}
 ${items.length ? html`<ul class="library-grid">${items.map((g) => html`<li class="ui-card library-item"><strong>${g.name}</strong> <span class="muted">${facts(g)}</span> <span class="muted">${g.published ? L(lang, "منشور", "Published") : L(lang, "مسودة", "Draft")}</span>
   ${g.facts ? html`<p>${g.facts}</p>` : ""}
-  <p class="row"><a class="btn secondary small" href="/app/owner/library/${g.id}/edit">${L(lang, "تعديل", "Edit")}</a>
+  <p class="row">${Kit.button({ href: `/app/owner/library/${g.id}/edit`, label: L(lang, "تعديل", "Edit"), variant: "quiet", size: "sm" })}
   <form method="post" action="/app/owner/library/${g.id}/${g.published ? "hide" : "publish"}"><button type="submit" class="${g.published ? "secondary " : ""}small">${g.published ? L(lang, "اخفِ", "Hide") : L(lang, "انشر", "Publish")}</button></form></p></li>`)}</ul>` : html`<p class="muted">${q ? L(lang, "مفيش مشروع بالاسم ده.", "No project matches that search.") : L(lang, "مفيش مشاريع مطورين لسه.", "The library is empty for now.")}</p>`}
 ${pager(lang, "/app/owner/library", q, pageNo, pages)}` });
   }));
