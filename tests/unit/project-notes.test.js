@@ -113,3 +113,28 @@ describe("offer layouts: prices in words, installments in words, price-only line
     expect(PN.parseUnits("سعر المتر 45 ألف")).toEqual([]);
   });
 });
+
+describe("property type parsing and filtering", () => {
+  test("parseUnits reads property_type from each offer line and keeps null when unstated", () => {
+    const units = PN.parseUnits("شقة 3 غرف 150 م سعرها = 4,000,000\nفيلا 300 م سعرها = 12,000,000\nيونت 110 م سعرها = 2,900,000");
+    expect(units.map((u) => u.property_type)).toEqual(["apartment", "villa", null]);
+  });
+
+  test("unitFits filters by property_types (plural) and excludes unknown type when a type is requested", () => {
+    const apt = { type: "apartment", area: 150, bedrooms: 3, price: 4000000 };
+    const villa = { type: "villa", area: 300, bedrooms: 5, price: 12000000 };
+    const unknown = { type: null, area: 150, bedrooms: 3, price: 4000000 };
+    expect(PN.unitFits(apt, { property_types: ["villa"] })).toBe(false);
+    expect(PN.unitFits(villa, { property_types: ["villa"] })).toBe(true);
+    expect(PN.unitFits(unknown, { property_types: ["villa"] })).toBe(false);
+    expect(PN.unitFits(unknown, { property_types: [] })).toBe(true);
+  });
+
+  test("Arabic بمقدم 10% parses payment_down_pct without leaking بمقدم into place_terms", () => {
+    const Q = require("../../domain/searchQuery");
+    const r = Q.fallbackParse("شقة في الشيخ زايد بمقدم 10% على 8 سنين");
+    expect(r.filters.payment_down_pct).toBe(10);
+    expect(r.filters.payment_years).toBe(8);
+    expect(r.filters.place_terms).not.toContain("بمقدم");
+  });
+});

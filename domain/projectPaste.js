@@ -17,19 +17,7 @@ const MAX_TEXT = 8000;
 const COMPANY = /\b(development|developments|developers|group|properties|real\s*estate|holding|investments?|urban|construction)\b/i;
 const NOT_NAME = new Set(["NEW LAUNCH", "LAUNCH", "EGP", "LE", "PAYMENT PLAN", "TOTAL PRICE", "FROM", "DISCOUNT", "AFTER DISCOUNT", "NEW", "VIP", "SOLD OUT"]);
 
-const TYPES = [
-  ["office", /(مكتب|مكاتب|office|إداري|اداري|administrative)/i],
-  ["clinic", /(عياده|عيادة|clinic|medical)/i],
-  ["shop", /(محل|محلات|shop|retail|تجاري)/i],
-  ["villa", /(فيلا|فيلات|villa)/i],
-  ["townhouse", /(تاون\s*هاوس|town\s*house)/i],
-  ["twin_villa", /(توين|twin)/i],
-  ["chalet", /(شاليه|chalet)/i],
-  ["duplex", /(دوبلكس|duplex)/i],
-  ["penthouse", /(بنتهاوس|penthouse)/i],
-  ["studio", /(ستوديو|studio)/i],
-  ["apartment", /(شقه|شقة|شقق|apartment)/i]
-];
+const TYPES = ProjectNotes.UNIT_TYPES;
 
 // Other facts a launch message states: [key, label ar, label en, pattern with the value in group 1].
 const FACTS = [

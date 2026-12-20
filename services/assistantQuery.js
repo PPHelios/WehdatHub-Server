@@ -2965,7 +2965,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
         source: aiUsed ? "ai" : "local",
         logId: data?.log_id || null
       }],
-      projects: data && data.total_projects > 0 ? { ...data, answer_line: local } : null,
+      projects: data && (data.total_projects > 0 || data.total_incomplete > 0) ? { ...data, answer_line: local } : null,
       actions: [],
       links: [{ label: en ? "Projects" : "المشاريع", screen: "Projects", params: {} }],
       aiUsed

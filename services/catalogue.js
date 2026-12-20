@@ -170,10 +170,9 @@ async function developerFromGlobal(db, actor, globalId) {
 async function listProjectsPage(db, actor, { q = "", page = 1, archived = false, place = null, features = [], developer = null, bedrooms = null, maxPrice = null } = {}) {
   const PER = 20;
   const term = String(q || "").trim().slice(0, 80);
-  const pattern = term ? `%${term.replace(/[%_\\]/g, (c) => `\\${c}`)}%` : null;
   const p = Math.max(1, Math.floor(Number(page) || 1));
-  // The place, features, developer, bedrooms and price boxes of the search (services/projectRows.js filters).
-  const extra = require("./projectRows").filters({ place, features, developer, bedrooms, maxPrice }, 6);
+  // Word-split normalized text search plus place, features, developer, bedrooms and price (services/projectRows.js filters).
+  const extra = require("./projectRows").filters({ q: term, place, features, developer, bedrooms, maxPrice }, 5, { devAlias: "d" });
   const { rows } = await db.query(
     `SELECT p.id, p.name, p.name_en, p.status, p.district, p.city, p.delivery_year, p.delivery_quarter, p.prices_updated_at,
             p.archived_at, p.developer_id, d.name AS developer_name_ar, d.name_en AS developer_name_en,
@@ -185,13 +184,12 @@ async function listProjectsPage(db, actor, { q = "", page = 1, archived = false,
             count(*) OVER()::int AS total
      FROM projects p LEFT JOIN developers d ON d.id = p.developer_id
      WHERE p.agency_id = $1 AND (p.archived_at IS NOT NULL) = $2
-       AND ($3::text IS NULL OR p.name ILIKE $3 OR p.name_en ILIKE $3 OR d.name ILIKE $3 OR p.search_text ILIKE $3)
        ${extra.where.map((w) => `AND ${w}`).join(" ")}
-     ORDER BY lower(p.name) LIMIT $4 OFFSET $5`,
-    [actor.agency_id, Boolean(archived), pattern, PER, (p - 1) * PER, ...extra.params]
+     ORDER BY lower(p.name) LIMIT $3 OFFSET $4`,
+    [actor.agency_id, Boolean(archived), PER, (p - 1) * PER, ...extra.params]
   );
   const total = rows[0]?.total ?? 0;
-  return { items: rows, total, page: p, pages: Math.max(1, Math.ceil(total / PER)) };
+  return { items: rows.map((r) => ({ ...r, offers_count: r.offers })), total, page: p, pages: Math.max(1, Math.ceil(total / PER)) };
 }
 
 async function listProjects(db, actor, { archived = false, developerId = null } = {}) {
@@ -275,7 +273,10 @@ async function saveProject(db, actor, input = {}) {
     if (c.error) return c;
   }
   const withRows = async (r) => {
-    if (!rowsGiven || !r.project) return r;
+    if (!r.project) return r;
+    // Keep notes-derived offers in step immediately so catalogue budget/bedroom filters never see stale or missing offers.
+    await require("./projectOffers").syncProject(db, actor.agency_id, r.project);
+    if (!rowsGiven) return r;
     const a = await ProjectRows.apply(db, actor, r.project.id, input);
     if (a.error) return a;
     const { rows } = await db.query("SELECT * FROM projects WHERE id = $1", [r.project.id]);

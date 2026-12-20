@@ -75,7 +75,36 @@ test("installment years and down payment: from the offer's own numbers or one sa
   expect(page.text).toContain("سنين التقسيط");
 });
 
-test("pages: the counts, the page size and the page clamp", async () => {
+  test("incomplete payment-plan matching keeps an offer with 8 years and unknown down even if another plan has 20% down", async () => {
+    const p = (await Catalogue.saveProject(h.pool, admin, { name: "PartialPay", notes: "شقة 120 م سعرها = 3,000,000 على 8 سنين", paste_text: "" })).project;
+    await Catalogue.savePlan(h.pool, admin, p.id, { name: "Alt20", down_payment_pct: "20", years: "10" });
+    const r = await search({ payment_years: 8, payment_down_pct: 10 });
+    expect(names(r)).not.toContain("PartialPay");
+    const inc = r.incomplete_projects.find((x) => x.name === "PartialPay");
+    expect(inc).toBeTruthy();
+    expect(inc.missing).toContain("down");
+  });
+
+  test("incomplete_projects paginate independently via incompletePage", async () => {
+    const made = [];
+    try {
+      for (let i = 1; i <= 5; i++) {
+        made.push((await Catalogue.saveProject(h.pool, admin, { name: `SparseInc-${i}`, district: "Obour", paste_text: "" })).project.id);
+      }
+      const p1 = await search({ place_terms: ["Obour"], area_min: 500 }, { perPage: 2, incompletePage: 1 });
+      const p2 = await search({ place_terms: ["Obour"], area_min: 500 }, { perPage: 2, incompletePage: 2 });
+      expect(p1.total_incomplete).toBeGreaterThanOrEqual(5);
+      expect(p1.incomplete_page).toBe(1);
+      expect(p1.incomplete_pages).toBeGreaterThanOrEqual(3);
+      expect(p1.incomplete_projects).toHaveLength(2);
+      expect(p2.incomplete_page).toBe(2);
+      expect(p2.incomplete_projects.map((x) => x.id)).not.toEqual(p1.incomplete_projects.map((x) => x.id));
+    } finally {
+      if (made.length) await h.query("DELETE FROM projects WHERE id = ANY($1::uuid[])", [made]);
+    }
+  });
+
+  test("pages: the counts, the page size and the page clamp", async () => {
   const far = await search({ place_terms: [AREA] }, { perPage: 4, page: 99 });
   expect(far.pages).toBe(3); // 11 projects in 4 a page
   expect(far.page).toBe(3);
@@ -126,8 +155,12 @@ test("the API and the website show the same grouped list, and a chip can be drop
   const api = await request(h.app.app).get("/api/v1/ask/results").query({ q, per: 5 }).set("Authorization", `Bearer ${tok}`);
   expect(api.status).toBe(200);
   expect(api.body).toMatchObject({ per_page: 5, sort: "best" });
-  expect(api.body.total_projects).toBeGreaterThanOrEqual(10);
-  expect(api.body.chips.map((c) => c.key)).toContain("place");
+  // Only the 8 projects confirmed as apartments match; OBOUR VILLAS (villa), JAZEEL (untyped offers) and Notes Only are excluded until "type" is dropped.
+  expect(api.body.total_projects).toBe(8);
+  expect(api.body.chips.map((c) => c.key)).toEqual(expect.arrayContaining(["place", "type"]));
+  const droppedType = await request(h.app.app).get("/api/v1/ask/results").query({ q, drop: "type" }).set("Authorization", `Bearer ${tok}`);
+  expect(droppedType.body.chips.map((c) => c.key)).not.toContain("type");
+  expect(droppedType.body.total_projects).toBe(11);
   const dropped = await request(h.app.app).get("/api/v1/ask/results").query({ q, drop: "place" }).set("Authorization", `Bearer ${tok}`);
   expect(dropped.body.chips.map((c) => c.key)).not.toContain("place");
   const { agent } = await signIn(h, "broker");

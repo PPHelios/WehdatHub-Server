@@ -25,6 +25,21 @@ function priceWords(raw) {
   return Math.round(base + extra);
 }
 
+const UNIT_TYPES = [
+  ["office", /(مكتب|مكاتب|office|إداري|اداري|administrative)/i],
+  ["clinic", /(عياده|عيادة|clinic|medical)/i],
+  ["shop", /(محل|محلات|shop|retail|تجاري)/i],
+  ["townhouse", /(تاون\s*هاوس|town\s*house)/i],
+  ["twin_villa", /(توين|twin)/i],
+  ["villa", /(فيلا|فيلات|villa)/i],
+  ["chalet", /(شاليه|chalet)/i],
+  ["duplex", /(دوبلكس|duplex)/i],
+  ["penthouse", /(بنتهاوس|penthouse)/i],
+  ["studio", /(ستوديو|studio)/i],
+  ["apartment", /(شقه|شقة|شقق|apartment)/i]
+];
+const unitTypeOf = (raw) => (UNIT_TYPES.find(([, re]) => re.test(String(raw || ""))) || [])[0] || null;
+
 const num = (s) => (s == null ? null : Number(String(s).replace(/[,\s٬]/g, "")) || null);
 
 /** The offers in one notes text: { area, floor, price, down, monthly, years, raw }, one per line that has a price and an area. */
@@ -52,7 +67,7 @@ function parseUnits(notes) {
     // No monthly installment written: estimate it from the rest (no interest), and keep it apart from a written one.
     const monthly_est = monthly == null && down != null && years ? Math.round((price - down) / (years * 12)) : null;
     const bedrooms = num((raw.match(/(\d)\s*(?:غرف|غرفه|غرفة|bed(?:room)?s?|br)(?![a-z])/i) || raw.match(/(?:غرف|غرفه|غرفة)\s*(\d)(?!\d)/) || [])[1]);
-    out.push({ area, floor, bedrooms, price, down, monthly, monthly_est, years, raw });
+    out.push({ area, floor, bedrooms, price, down, monthly, monthly_est, years, property_type: unitTypeOf(raw), raw });
   }
   return out;
 }
@@ -78,8 +93,12 @@ function matchesPlace(project, places) {
  * @param {Array<{project, units}>} projects parsed notes per project
  * @param {Object} f search filters (domain/searchQuery shape)
  */
-/** Does one offer fit the offer-level filters (area, bedrooms, price, installment, down payment)? Filters not set are not applied. */
+/** Does one offer fit the offer-level filters (type, area, bedrooms, price, installment, down payment)? Filters not set are not applied. */
 function unitFits(u, f = {}) {
+  if (Array.isArray(f.property_types) && f.property_types.length) {
+    const t = u.type ?? u.property_type ?? null;
+    if (!t || !f.property_types.includes(t)) return false;
+  }
   // One number asked ("أكتر من 120") is a minimum, the same meaning the search parser and unit search give it.
   if (f.area_min != null && f.area_max == null && u.area < f.area_min) return false;
   if (f.area_min != null && f.area_max != null && (u.area < f.area_min || u.area > f.area_max)) return false;
@@ -112,4 +131,4 @@ function matchUnits(projects, f = {}) {
   return hits.sort((a, b) => a.unit.price - b.unit.price);
 }
 
-module.exports = { parseUnits, matchUnits, unitFits, matchesPlace, LOCATION_ALIASES, NOTE_MAX };
+module.exports = { parseUnits, matchUnits, unitFits, matchesPlace, LOCATION_ALIASES, NOTE_MAX, UNIT_TYPES, unitTypeOf };

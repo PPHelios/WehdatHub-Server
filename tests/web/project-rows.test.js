@@ -115,6 +115,98 @@ describe("searching projects by the rows", () => {
     expect(await Catalogue.saveProject(h.pool, admin, { name: "Bad", down_pct_min: "120" })).toMatchObject({ error: "invalid", field: "down_pct_min" });
     expect(ProjectRows.number("1,5", 100)).toBe(15);
   });
+
+  test("budget and bedrooms must match the same offer row; price_from null falls back to offers", async () => {
+    const cairo = await area("New Cairo");
+    // Mixed: 1-bed at 3M and 3-bed at 8M -> must NOT match 3 beds under 5M
+    await Catalogue.saveProject(h.pool, admin, {
+      name: "MixedOffers",
+      area_id: cairo,
+      bedrooms: "1,3",
+      notes: "شقة 1 غرف 70 م سعرها = 3,000,000\nشقة 3 غرف 160 م سعرها = 8,000,000",
+      paste_text: ""
+    });
+    // Qualifying: 3-bed at 4.5M with NO price_from -> MUST match 3 beds under 5M
+    await Catalogue.saveProject(h.pool, admin, {
+      name: "FitOffer",
+      area_id: cairo,
+      bedrooms: "3",
+      notes: "شقة 3 غرف 140 م سعرها = 4,500,000",
+      paste_text: ""
+    });
+    // Save syncs notes-derived offers immediately: no manual sync() call needed before searching.
+    const names = async (q) => (await Catalogue.listProjectsPage(h.pool, admin, q)).items.map((x) => x.name);
+    expect(await names({ maxPrice: "5,000,000" })).toEqual(["FitOffer", "MixedOffers"]);
+    expect(await names({ bedrooms: 3, maxPrice: "5,000,000" })).toEqual(["FitOffer"]);
+  });
+
+  test("projectsWithOffers preserves property_type so villa filtering matches assistant/lead flows", async () => {
+    const cairo = await area("New Cairo");
+    await Catalogue.saveProject(h.pool, admin, {
+      name: "VillaNotes",
+      area_id: cairo,
+      notes: "فيلا 250 م سعرها = 3,000,000",
+      paste_text: ""
+    });
+    const list = await require("../../services/projectOffers").projectsWithOffers(h.pool, admin.agency_id);
+    const PN = require("../../domain/projectNotes");
+    expect(PN.matchUnits(list, { price_max: 4000000 }).map((x) => x.project.name)).toContain("VillaNotes");
+    expect(PN.matchUnits(list, { property_types: ["villa"], price_max: 4000000 }).map((x) => x.project.name)).toContain("VillaNotes");
+    expect(PN.matchUnits(list, { property_types: ["apartment"], price_max: 4000000 }).map((x) => x.project.name)).not.toContain("VillaNotes");
+  });
+
+  test("short search terms like single digits and letters are not dropped", async () => {
+    const cairo = await area("New Cairo");
+    await Catalogue.saveProject(h.pool, admin, { name: "District 5", area_id: cairo, paste_text: "" });
+    await Catalogue.saveProject(h.pool, admin, { name: "District 9", area_id: cairo, paste_text: "" });
+    const names = async (q) => (await Catalogue.listProjectsPage(h.pool, admin, { q })).items.map((x) => x.name);
+    expect(await names("District 5")).toEqual(["District 5"]);
+    expect(await names("Z 5")).toEqual([]);
+  });
+
+  test("catalogue q matches a developer's renamed name immediately", async () => {
+    const cairo = await area("New Cairo");
+    const dev = (await Catalogue.saveDeveloper(h.pool, admin, { name: "OldDevName" })).developer;
+    await Catalogue.saveProject(h.pool, admin, { name: "DevRenameProj", developer_id: dev.id, area_id: cairo, paste_text: "" });
+    await Catalogue.saveDeveloper(h.pool, admin, { id: dev.id, name: "NewBrandDev", name_en: "NewBrandEn" });
+    const names = async (q) => (await Catalogue.listProjectsPage(h.pool, admin, { q })).items.map((x) => x.name);
+    expect(await names("NewBrandDev")).toEqual(["DevRenameProj"]);
+    expect(await names("NewBrandEn")).toEqual(["DevRenameProj"]);
+  });
+
+  test("syncProject rolls back atomically if an offer insert fails mid-way", async () => {
+    const cairo = await area("New Cairo");
+    const p = (await Catalogue.saveProject(h.pool, admin, { name: "RollbackProj", area_id: cairo, notes: "شقة 120 م سعرها = 3,000,000", paste_text: "" })).project;
+    const before = await h.query("SELECT price FROM project_offers WHERE project_id = $1 AND source = 'notes'", [p.id]);
+    expect(before.map((r) => Number(r.price))).toEqual([3000000]);
+    const Offers = require("../../services/projectOffers");
+    const realConnect = h.pool.connect.bind(h.pool);
+    const spy = jest.spyOn(h.pool, "connect").mockImplementation(async () => {
+      const client = await realConnect();
+      const origQuery = client.query.bind(client);
+      let inserts = 0;
+      client.query = async (sql, params) => {
+        if (typeof sql === "string" && sql.includes("INSERT INTO project_offers") && ++inserts === 2) throw new Error("boom");
+        return origQuery(sql, params);
+      };
+      return client;
+    });
+    try {
+      await expect(Offers.syncProject(h.pool, admin.agency_id, { id: p.id, notes: "شقة 100 م سعرها = 2,000,000\nفيلا 300 م سعرها = 9,000,000", offers_hash: null })).rejects.toThrow("boom");
+    } finally {
+      spy.mockRestore();
+    }
+    const after = await h.query("SELECT price FROM project_offers WHERE project_id = $1 AND source = 'notes'", [p.id]);
+    expect(after.map((r) => Number(r.price))).toEqual([3000000]);
+  });
+
+  test("catalogue q splits multiple words and normalizes Arabic", async () => {
+    const cairo = await area("New Cairo");
+    await Catalogue.saveProject(h.pool, admin, { name: "أليجريا فيو", name_en: "Allegria View", area_id: cairo, paste_text: "" });
+    const names = async (q) => (await Catalogue.listProjectsPage(h.pool, admin, { q })).items.map((x) => x.name);
+    expect(await names("allegria cairo")).toEqual(["أليجريا فيو"]);
+    expect(await names("اليجريا القاهره")).toEqual(["أليجريا فيو"]);
+  });
 });
 
 describe("global developer names, private developer rows", () => {

@@ -615,7 +615,7 @@ function fallbackParse(text, { allowFranco = true } = {}) {
     }
   }
   const CAP = "(?:حدود |تحت |اقل من |under |max |less than |at most |below |up to |مش (?:عايز )?(?:اكتر|اكثر) من |بحد اقصي |حد اقصي |اقصي |لحد )?";
-  c = consume(hay, new RegExp(` و?(?:مقدم|دفعه اولي|دفعه مقدمه|down payment|downpayment) ${CAP}${MONEY} `));
+  c = consume(hay, new RegExp(` و?ب?(?:مقدم|دفعه اولي|دفعه مقدمه|down payment|downpayment) ${CAP}${MONEY} `));
   if (!c.m) c = consume(hay, / (\d+(?:\.\d+)?) (مليون|million|الف|k|thousand) (?:مقدم|دفعه اولي|down payment|downpayment) /); // "نص مليون مقدم": the amount comes first
   if (c.m) {
     f.max_down_payment = money(c.m[1], c.m[2]);
@@ -859,7 +859,7 @@ function fallbackParse(text, { allowFranco = true } = {}) {
 
   // Down payment as a percent: "مقدم ١٠٪" / "10% down". The sign is dropped by the normalizer, so the number must stand
   // alone (no money unit, which the rules above already took) and be at most 100.
-  c = consume(hay, / (مقدم|دفعه اولي|دفعه مقدمه|down payment|downpayment|down) (\d+(?:\.\d+)?) /);
+  c = consume(hay, / و?ب?(مقدم|دفعه اولي|دفعه مقدمه|down payment|downpayment|down) (\d+(?:\.\d+)?) /);
   if (c.m && downPct(c.m[2]) !== null) {
     f.payment_down_pct = downPct(c.m[2]);
     hay = c.hay;

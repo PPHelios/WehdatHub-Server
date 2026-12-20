@@ -208,23 +208,38 @@ async function promotePending(pool) {
  * q: words (all must be found in search_text or the name); place: one place id; features: all of them; developer: id;
  * bedrooms: one count; maxPrice: price from at most this.
  */
-function filters({ q = "", place = null, features = [], developer = null, bedrooms = null, maxPrice = null } = {}, startAt) {
+function filters({ q = "", place = null, features = [], developer = null, bedrooms = null, maxPrice = null } = {}, startAt, { devAlias = null } = {}) {
   const where = [];
   const params = [];
   const at = () => `$${startAt - 1 + params.length}`;
-  const words = normalizeSearch(q).split(/\s+/).filter((w) => w.length >= 2).slice(0, 6);
+  const words = normalizeSearch(q).split(/\s+/).filter(Boolean).slice(0, 6);
   for (const w of words) {
     params.push(`%${w.replace(/[%_\\]/g, (c) => `\\${c}`)}%`);
-    where.push(`(p.search_text ILIKE ${at()} OR p.name ILIKE ${at()} OR p.name_en ILIKE ${at()})`);
+    const devSql = devAlias ? ` OR ${devAlias}.name ILIKE ${at()} OR ${devAlias}.name_en ILIKE ${at()}` : "";
+    where.push(`(p.search_text ILIKE ${at()} OR p.name ILIKE ${at()} OR p.name_en ILIKE ${at()} OR p.developer_name ILIKE ${at()}${devSql})`);
   }
   if (isId(place)) { params.push(place); where.push(`${at()}::uuid = ANY(p.place_ids)`); }
   const keys = Features.sortKeys(list(features));
   if (keys.length) { params.push(keys); where.push(`p.feature_keys @> ${at()}::text[]`); }
   if (isId(developer)) { params.push(developer); where.push(`p.developer_id = ${at()}`); }
   const b = Number(bedrooms);
-  if (Number.isInteger(b) && b >= 1 && b <= 9) { params.push(b); where.push(`${at()}::smallint = ANY(p.bedroom_options)`); }
-  const mp = number(maxPrice, 5e9);
-  if (mp) { params.push(mp); where.push(`p.price_from <= ${at()}`); }
+  const validBed = Number.isInteger(b) && b >= 1 && b <= 9 ? b : null;
+  const mp = number(maxPrice, 5e9) || null;
+  if (validBed != null && mp != null) {
+    params.push(validBed);
+    const bAt = at();
+    params.push(mp);
+    const pAt = at();
+    where.push(`(EXISTS (SELECT 1 FROM project_offers o WHERE o.project_id = p.id AND o.agency_id = p.agency_id AND o.bedrooms = ${bAt}::smallint AND o.price <= ${pAt}) OR (NOT EXISTS (SELECT 1 FROM project_offers o WHERE o.project_id = p.id AND o.agency_id = p.agency_id) AND ${bAt}::smallint = ANY(p.bedroom_options) AND p.price_from <= ${pAt}))`);
+  } else if (mp != null) {
+    params.push(mp);
+    const pAt = at();
+    where.push(`(EXISTS (SELECT 1 FROM project_offers o WHERE o.project_id = p.id AND o.agency_id = p.agency_id AND o.price <= ${pAt}) OR (NOT EXISTS (SELECT 1 FROM project_offers o WHERE o.project_id = p.id AND o.agency_id = p.agency_id) AND p.price_from <= ${pAt}))`);
+  } else if (validBed != null) {
+    params.push(validBed);
+    const bAt = at();
+    where.push(`(${bAt}::smallint = ANY(p.bedroom_options) OR EXISTS (SELECT 1 FROM project_offers o WHERE o.project_id = p.id AND o.agency_id = p.agency_id AND o.bedrooms = ${bAt}::smallint))`);
+  }
   return { where, params };
 }
 

@@ -16,8 +16,10 @@ const SORTS = [
   ["big", "الأكبر", "Largest"],
   ["down", "أقل مقدم", "Lowest down payment"]
 ];
+const Describe = require("../../domain/describe");
 const CHIP_TEXT = {
   place: (v, lang) => `${L(lang, "المكان", "Place")}: ${[...(v.place_terms || []), ...(v.locations || [])].filter(Boolean).join("، ")}`,
+  type: (v, lang) => `${L(lang, "النوع", "Type")}: ${(v.property_types || []).map((t) => (Describe.TYPE_LABELS[t] ? Describe.TYPE_LABELS[t][lang === "en" ? 1 : 0] : t)).join("، ")}`,
   area: (v, lang) => `${L(lang, "المساحة", "Area")}: ${v.area_min != null && v.area_max != null ? `${v.area_min}-${v.area_max}` : v.area_min != null ? `${v.area_min}+` : `≤ ${v.area_max}`} ${L(lang, "م²", "m²")}`,
   price: (v, lang) => `${L(lang, "السعر", "Price")}: ${v.price_min != null ? money(v.price_min) : ""}${v.price_min != null && v.price_max != null ? " - " : v.price_max != null ? "≤ " : "+"}${v.price_max != null ? money(v.price_max) : ""}`,
   down: (v, lang) => `${L(lang, "المقدم لحد", "Down up to")} ${[v.max_down_payment != null && money(v.max_down_payment), v.payment_down_pct != null && `${v.payment_down_pct}%`].filter(Boolean).join(" · ")}`,
@@ -66,6 +68,10 @@ function resultsView(lang, r, state) {
   <div class="rbar"><strong data-results-count>${stat}</strong>
     <span class="rsorts" data-results-sort>${SORTS.map(([k, ar, en]) => html`<a class="rsort${r.sort === k ? " on" : ""}" data-track="sort" data-detail="${k}" href="${link({ sort: k })}">${L(lang, ar, en)}</a>`)}</span></div>
   ${r.projects.map((g) => projectCard(lang, g))}
+  ${(r.incomplete_projects || []).length ? html`<section class="stack" data-incomplete-projects><h3>${L(lang, `مشاريع تانية في نفس البحث (ناقصها تفاصيل) (${r.total_incomplete})`, `Other projects to check (missing details) (${r.total_incomplete})`)}</h3>
+    <p class="muted small">${L(lang, "المشاريع دي مش ضد طلبك بس في تفاصيل مش متسجلة لسه — افتح المشروع أو راجع الملاحظات.", "These projects don't conflict with your request, but some asked details aren't recorded yet — open them or check the notes.")}</p>
+    ${r.incomplete_projects.map((g) => html`<div class="stack">${(g.missing || []).length ? html`<p class="muted small" data-missing>${L(lang, "ناقص", "Missing")}: ${g.missing.map((k) => ({ type: L(lang, "النوع", "type"), price: L(lang, "السعر", "price"), area: L(lang, "المساحة", "area"), bedrooms: L(lang, "الغرف", "bedrooms"), down: L(lang, "المقدم", "down payment"), years: L(lang, "سنين التقسيط", "years"), installment: L(lang, "القسط", "installment") })[k] || k).join(L(lang, "، ", ", "))}</p>` : ""}${projectCard(lang, g)}</div>`)}
+    ${r.incomplete_pages > 1 ? html`<nav class="row" aria-label="${L(lang, "صفحات المشاريع غير المكتملة", "Incomplete project pages")}" data-incomplete-pages>${r.incomplete_page > 1 ? html`<a class="pill" href="${link({ page: String(r.page), inc_page: String(r.incomplete_page - 1) })}">${L(lang, "السابق", "Previous")}</a>` : ""}<span class="muted">${r.incomplete_page} / ${r.incomplete_pages}</span>${r.incomplete_page < r.incomplete_pages ? html`<a class="pill" href="${link({ page: String(r.page), inc_page: String(r.incomplete_page + 1) })}">${L(lang, "التالي", "Next")}</a>` : ""}</nav>` : ""}</section>` : ""}
   ${r.pages > 1 ? html`<nav class="row" aria-label="${L(lang, "الصفحات", "Pages")}" data-results-pages data-track="page">${r.page > 1 ? html`<a class="pill" href="${link({ page: String(r.page - 1) })}">${L(lang, "السابق", "Previous")}</a>` : ""}${pageWindow(r.page, r.pages).map((p) => (p === null ? html`<span class="muted">…</span>` : html`<a class="pill${p === r.page ? " on" : ""}" href="${link({ page: String(p) })}">${p}</a>`))}${r.page < r.pages ? html`<a class="pill" href="${link({ page: String(r.page + 1) })}">${L(lang, "التالي", "Next")}</a>` : ""}</nav>` : ""}
   ${r.log_id ? html`<details class="card" data-wrong-results><summary>${L(lang, "النتايج دي غلط؟", "Wrong results?")}</summary>
     <form method="post" action="/app/ask/report" class="stack"><input type="hidden" name="sl" value="${r.log_id}"><label>${L(lang, "إيه الغلط؟ (اختياري)", "What is wrong? (optional)")} <input name="note" maxlength="500"></label>

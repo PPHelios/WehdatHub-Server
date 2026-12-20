@@ -110,7 +110,7 @@ function sortKeys(g) {
  * @param {object} filters domain/searchQuery filters (place_terms, locations, places, features, area_*, price_*, max_down_payment, max_installment, payment_years, payment_down_pct, bedrooms_*)
  * @param {{ sort?: string, page?: number, perPage?: number, q?: string, explicit?: object, lang?: string, developer?: string }} opts
  */
-async function search(pool, agencyId, filters = {}, { sort = "best", page = 1, perPage = 10, q = "", explicit = {}, lang = "ar", developer = null, unitsOnly = false } = {}) {
+async function search(pool, agencyId, filters = {}, { sort = "best", page = 1, perPage = 10, incompletePage = 1, q = "", explicit = {}, lang = "ar", developer = null, unitsOnly = false } = {}) {
   let f = mergeExplicit(filters, explicit);
   // Projects are priced in EGP: a budget asked in dollars or euros is converted with the agency's rate (no rate set: nothing fits).
   const toEgp = f.currency && f.currency !== "EGP" ? (await require("./fx").loadRates(pool, agencyId))[f.currency] ?? null : 1;
@@ -123,9 +123,10 @@ async function search(pool, agencyId, filters = {}, { sort = "best", page = 1, p
   const per = Math.min(MAX_PER_PAGE, Math.max(1, Number(perPage) || 10));
   const places = placeVariants([...(f.locations || []), ...(f.places || []).map((p) => p.key), ...(f.place_terms || [])].map((p) => normalizeSearch(p)).filter(Boolean));
   const featureKeys = Features.sortKeys(f.features || []);
-  const offerLevel = OFFER_KEYS.some((k) => f[k] != null);
+  const hasTypes = Array.isArray(f.property_types) && f.property_types.length > 0;
+  const offerLevel = OFFER_KEYS.some((k) => f[k] != null) || hasTypes;
   const asked = places.length || featureKeys.length || offerLevel || developer;
-  const empty = { total_projects: 0, total_options: 0, page: 1, pages: 1, per_page: per, sort: order, projects: [] };
+  const empty = { total_projects: 0, total_options: 0, page: 1, pages: 1, per_page: per, sort: order, projects: [], total_incomplete: 0, incomplete_page: 1, incomplete_pages: 1, incomplete_projects: [] };
   if (!asked || f.listing_type === "rent") return empty;
 
   await (require("../lib/viewGuard").active() ? Promise.resolve() : Offers.sync(pool, agencyId));
@@ -158,6 +159,7 @@ async function search(pool, agencyId, filters = {}, { sort = "best", page = 1, p
   const placeIds = placeIdsOf(places, lists.areas);
   const numbers = requestNumbers(q);
   const groups = [];
+  const incomplete = [];
   for (const p of projects) {
     if (developer && p.developer_id !== developer) continue;
     if (places.length && !((p.place_ids || []).some((id) => placeIds.has(id)) || ProjectNotes.matchesPlace(p, places))) continue;
@@ -173,22 +175,34 @@ async function search(pool, agencyId, filters = {}, { sort = "best", page = 1, p
     );
     if (all.length) {
       // A project with unit details shows only if a unit fits what was asked about units; with none asked it shows its units.
-      if (offerLevel && !fitting.length) continue;
+      if (offerLevel && !fitting.length) {
+        if (!unitsOnly) {
+          const miss = missingForProject(p, all, plans, f, hasTypes);
+          if (miss) incomplete.push({ project: p, offers: [], offers_total: 0, matched: places.length ? ["place"] : [], missing: miss });
+        }
+        continue;
+      }
     } else if (offerLevel) {
       // No unit details: the project's own numbers answer what they can (price from, bedrooms); it is shown with its free text.
-      if (f.price_max != null && !(p.price_from != null && Number(p.price_from) <= f.price_max)) continue;
-      if (f.price_min != null && p.price_from != null && Number(p.price_from) < f.price_min) continue;
-      const beds = (p.bedroom_options || []).map(Number);
-      if (f.bedrooms_min != null && !beds.some((b) => b >= f.bedrooms_min && (f.bedrooms_max == null || b <= f.bedrooms_max))) continue;
-      if (f.area_min != null || f.area_max != null || f.max_installment != null) continue; // the project does not say
-      // Saved plans say how it is paid; without any, the project's summary numbers do.
-      const summary = plans.length ? {} : { years: n(p.years_max), pct: n(p.down_pct_min), down: projectDown(p) };
-      if (!payFits(n(p.price_from), summary, plans, f)) continue;
+      const strictOk =
+        (!hasTypes || (p.property_types || []).some((t) => f.property_types.includes(t))) &&
+        (f.price_max == null || (p.price_from != null && Number(p.price_from) <= f.price_max)) &&
+        (f.price_min == null || p.price_from == null || Number(p.price_from) >= f.price_min) &&
+        (f.bedrooms_min == null || (p.bedroom_options || []).map(Number).some((b) => b >= f.bedrooms_min && (f.bedrooms_max == null || b <= f.bedrooms_max))) &&
+        f.area_min == null && f.area_max == null && f.max_installment == null &&
+        payFits(n(p.price_from), plans.length ? {} : { years: n(p.years_max), pct: n(p.down_pct_min), down: projectDown(p) }, plans, f);
+      if (!strictOk) {
+        if (!unitsOnly) {
+          const miss = missingForProject(p, all, plans, f, hasTypes);
+          if (miss) incomplete.push({ project: p, offers: [], offers_total: 0, matched: places.length ? ["place"] : [], missing: miss });
+        }
+        continue;
+      }
     }
     if (unitsOnly && !fitting.length) continue;
     // Why it is listed: everything that was asked and that it satisfied (a project that fails any asked check is not here at all).
     const matched = [
-      places.length && "place", featureKeys.length && "features", developer && "developer",
+      places.length && "place", featureKeys.length && "features", developer && "developer", hasTypes && "type",
       (f.price_min != null || f.price_max != null) && "price", (f.area_min != null || f.area_max != null) && "area",
       (f.bedrooms_min != null || f.bedrooms_max != null) && "bedrooms", (f.max_down_payment != null || f.payment_down_pct != null) && "down", f.max_installment != null && "installment", f.payment_years != null && "years"
     ].filter(Boolean);
@@ -209,7 +223,85 @@ async function search(pool, agencyId, filters = {}, { sort = "best", page = 1, p
   const pages = Math.max(1, Math.ceil(groups.length / per));
   const at = Math.min(Math.max(1, Number(page) || 1), pages);
   const shown = groups.slice((at - 1) * per, at * per).map((g) => card(g, { lang, numbers }));
-  return { total_projects: groups.length, total_options: groups.reduce((s, g) => s + g.offers_total, 0), page: at, pages, per_page: per, sort: order, projects: shown };
+  incomplete.sort((a, b) => a.missing.length - b.missing.length || String(a.project.name).localeCompare(String(b.project.name)));
+  const incPages = Math.max(1, Math.ceil(incomplete.length / per));
+  const incAt = Math.min(Math.max(1, Number(incompletePage) || 1), incPages);
+  const shownIncomplete = incomplete.slice((incAt - 1) * per, incAt * per).map((g) => ({ ...card(g, { lang, numbers }), missing: g.missing }));
+  return { total_projects: groups.length, total_options: groups.reduce((s, g) => s + g.offers_total, 0), page: at, pages, per_page: per, sort: order, projects: shown, total_incomplete: incomplete.length, incomplete_page: incAt, incomplete_pages: incPages, incomplete_projects: shownIncomplete };
+}
+
+/**
+ * For a project that failed strict offer-level matching: returns the asked field names that are missing (so it may still fit),
+ * or null if its recorded data clearly violates at least one asked criterion.
+ */
+function missingForProject(p, all, plans, f, hasTypes) {
+  if (!all.length) {
+    const types = p.property_types || [];
+    const beds = (p.bedroom_options || []).map(Number);
+    if (hasTypes && types.length && !types.some((t) => f.property_types.includes(t))) return null;
+    if (f.price_max != null && p.price_from != null && Number(p.price_from) > f.price_max) return null;
+    if (f.price_min != null && p.price_from != null && Number(p.price_from) < f.price_min) return null;
+    if (f.bedrooms_min != null && beds.length && !beds.some((b) => b >= f.bedrooms_min && (f.bedrooms_max == null || b <= f.bedrooms_max))) return null;
+    const summary = plans.length ? [] : [{ years: n(p.years_max), pct: n(p.down_pct_min), down: projectDown(p) }];
+    const ways = [...summary, ...plans.map((pl) => ({ years: pl.years, pct: pl.pct, down: p.price_from != null ? Math.round((Number(p.price_from) * pl.pct) / 100) : null }))];
+    const payAsked = f.payment_years != null || f.payment_down_pct != null || f.max_down_payment != null;
+    if (payAsked && ways.length) {
+      const possible = ways.some((w) =>
+        (f.payment_years == null || w.years == null || w.years >= f.payment_years) &&
+        (f.payment_down_pct == null || w.pct == null || w.pct <= f.payment_down_pct + 0.05) &&
+        (f.max_down_payment == null || w.down == null || w.down <= f.max_down_payment)
+      );
+      if (!possible) return null;
+    }
+    const missing = [
+      hasTypes && !types.length && "type",
+      (f.price_min != null || f.price_max != null) && p.price_from == null && "price",
+      (f.area_min != null || f.area_max != null) && "area",
+      (f.bedrooms_min != null || f.bedrooms_max != null) && !beds.length && "bedrooms",
+      f.max_installment != null && "installment",
+      (f.max_down_payment != null || f.payment_down_pct != null) && !plans.length && p.down_pct_min == null && "down",
+      f.payment_years != null && !plans.length && p.years_max == null && "years"
+    ].filter(Boolean);
+    return missing.length ? missing : null;
+  }
+  let best = null;
+  for (const u of all) {
+    if (hasTypes && u.type && !f.property_types.includes(u.type)) continue;
+    if (f.area_min != null && u.area != null && u.area < f.area_min) continue;
+    if (f.area_max != null && u.area != null && u.area > f.area_max) continue;
+    if (f.bedrooms_min != null && u.bedrooms != null && u.bedrooms < f.bedrooms_min) continue;
+    if (f.bedrooms_max != null && f.bedrooms_min != null && f.bedrooms_max !== f.bedrooms_min && u.bedrooms != null && u.bedrooms > f.bedrooms_max) continue;
+    if (f.price_max != null && u.price != null && u.price > f.price_max) continue;
+    if (f.price_min != null && u.price != null && u.price < f.price_min) continue;
+    const mo = u.monthly ?? u.monthly_est;
+    if (f.max_installment != null && mo != null && mo > f.max_installment) continue;
+    const own = { years: u.years, down: u.down, pct: u.down != null && u.price ? (u.down / u.price) * 100 : null };
+    const ways = [own, ...plans.map((pl) => ({ years: pl.years, pct: pl.pct, down: u.price != null ? Math.round((u.price * pl.pct) / 100) : null }))];
+    const payAsked = f.payment_years != null || f.payment_down_pct != null || f.max_down_payment != null;
+    const payWays = ways.filter((w) =>
+      (f.payment_years == null || w.years == null || w.years >= f.payment_years) &&
+      (f.payment_down_pct == null || w.pct == null || w.pct <= f.payment_down_pct + 0.05) &&
+      (f.max_down_payment == null || w.down == null || w.down <= f.max_down_payment)
+    );
+    if (payAsked && !payWays.length) continue;
+    const baseMiss = [
+      hasTypes && !u.type && "type",
+      (f.area_min != null || f.area_max != null) && u.area == null && "area",
+      (f.bedrooms_min != null || f.bedrooms_max != null) && u.bedrooms == null && "bedrooms",
+      (f.price_min != null || f.price_max != null) && u.price == null && "price",
+      f.max_installment != null && mo == null && "installment"
+    ].filter(Boolean);
+    const payCandidates = payAsked ? payWays : [{}];
+    for (const w of payCandidates) {
+      const miss = [
+        ...baseMiss,
+        f.payment_years != null && w.years == null && "years",
+        (f.payment_down_pct != null && w.pct == null || f.max_down_payment != null && w.down == null) && "down"
+      ].filter(Boolean);
+      if (miss.length && (!best || miss.length < best.length)) best = miss;
+    }
+  }
+  return best;
 }
 
 /** One project's result: its facts, the offers that fit (at most 5, the count of all), and its free text when it has no unit details. */
@@ -289,7 +381,7 @@ async function browse(pool, actor, opts = {}) {
 }
 
 // The filters a chip stands for (a chip can be dropped with ?drop=place,area,price,down,inst).
-const DROPS = { place: ["locations", "places", "place_terms"], area: ["area_min", "area_max"], price: ["price_min", "price_max"], down: ["max_down_payment", "payment_down_pct"], years: ["payment_years"], inst: ["max_installment"], beds: ["bedrooms_min", "bedrooms_max"], features: ["features"] };
+const DROPS = { place: ["locations", "places", "place_terms"], type: ["property_types"], area: ["area_min", "area_max"], price: ["price_min", "price_max"], down: ["max_down_payment", "payment_down_pct"], years: ["payment_years"], inst: ["max_installment"], beds: ["bedrooms_min", "bedrooms_max"], features: ["features"] };
 
 /**
  * The results of a question as the website and the app both ask for them: the question's filters (minus dropped chips), the page's explicit
@@ -330,7 +422,7 @@ async function fromQuery(pool, broker, query = {}, { AI = null, paidByCaller = f
     .filter(([, v]) => Object.keys(v).length)
     .map(([key, value]) => ({ key, value: value.places ? { ...value, places: value.places.map(named) } : value }));
   const lang = broker.preferred_lang === "en" ? "en" : "ar";
-  const r = await search(pool, broker.agency_id, filters, { sort: query.sort, page: query.page, perPage: query.per, q, lang, developer: /^[0-9a-f-]{36}$/i.test(query.dev || "") ? query.dev : null, unitsOnly: query.units === "1" });
+  const r = await search(pool, broker.agency_id, filters, { sort: query.sort, page: query.page, perPage: query.per, incompletePage: query.inc_page, q, lang, developer: /^[0-9a-f-]{36}$/i.test(query.dev || "") ? query.dev : null, unitsOnly: query.units === "1" });
   let logId = null;
   if (parse && !ViewGuard.active()) {
     const SearchLog = require("./searchLog");
