@@ -105,7 +105,7 @@ function refineForm(filters, lang = "ar", { open = false, action = "/app/search"
   )}
     <label>${L(lang, "مميزات تانية (افصل بفاصلة)", "Other features (comma separated)")}<input name="other" value="${v.other}"></label>`)}
   ${group(L(lang, "كود الوحدة", "Unit code"), any(v.code), html`<label>${L(lang, "كود الوحدة", "Unit code")}<input name="code" value="${v.code}" dir="ltr"></label>`)}
-  <div class="row sheet-actions"><button type="submit">${submit || L(lang, "بحث", "Search")}</button>${clear ? html`${Kit.button({ href: clear, label: L(lang, "مسح", "Clear"), variant: "quiet" })}` : ""}</div>
+  <div class="row sheet-actions">${Kit.button({ label: submit || L(lang, "بحث", "Search") })}${clear ? html`${Kit.button({ href: clear, label: L(lang, "مسح", "Clear"), variant: "quiet" })}` : ""}</div>
 </form>
 ${placeList()}
 </details>`;

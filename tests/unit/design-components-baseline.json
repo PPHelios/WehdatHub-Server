@@ -117,10 +117,10 @@
   "emoji": 7
  },
  "web/routes/imports.js": {
-  "oldClass": 93,
+  "oldClass": 61,
   "h1": 7,
-  "rawButton": 38,
-  "emoji": 47
+  "rawButton": 6,
+  "emoji": 41
  },
  "web/routes/insights.js": {
   "h1": 1,
@@ -212,10 +212,10 @@
   "rawButton": 8
  },
  "web/routes/search.js": {
-  "oldClass": 31,
+  "oldClass": 29,
   "h1": 2,
-  "rawButton": 6,
-  "emoji": 29
+  "rawButton": 2,
+  "emoji": 28
  },
  "web/routes/searchReview.js": {
   "oldClass": 19,
@@ -303,10 +303,10 @@
   "emoji": 3
  },
  "web/views/coldCalls.js": {
-  "oldClass": 114,
+  "oldClass": 74,
   "h1": 7,
-  "rawButton": 31,
-  "emoji": 33
+  "rawButton": 3,
+  "emoji": 23
  },
  "web/views/importEditor.js": {
   "emoji": 10
@@ -344,8 +344,7 @@
   "rawButton": 1
  },
  "web/views/searchForm.js": {
-  "oldClass": 3,
-  "rawButton": 1
+  "oldClass": 3
  },
  "web/views/searchHelp.js": {
   "oldClass": 2

@@ -102,7 +102,7 @@ function understoodBlock({ meta = {}, source = null, filters, logId = null, q = 
   ${termWords ? html`<p class="muted small">${L(lang, "كلمات اتدور بيها كاسم مكان:", "Words searched as a place name:")} ${termWords}</p>` : ""}
   ${logId
     ? html`<div class="row">
-    <form method="post" action="/app/search/report" class="row"><input type="hidden" name="sl" value="${logId}"><button type="submit" class="secondary small" data-report>🚩 ${L(lang, "البحث ده غلط؟", "Wrong search?")}</button></form>
+    <form method="post" action="/app/search/report" class="row"><input type="hidden" name="sl" value="${logId}">${Kit.button({ label: L(lang, "البحث ده غلط؟", "Wrong search?"), variant: "quiet", size: "sm", data: { report: true } })}</form>
     ${canAsk && q ? html`<a class="btn secondary small" href="/app/search?q=${encodeURIComponent(q)}&ai=1&sl=${logId}${filters.market ? `&market=${encodeURIComponent(filters.market)}` : ""}" data-ask-ai data-ai="search_ai">🤖 ${L(lang, "ابحث تاني بالذكاء الاصطناعي", "Search again with AI")}</a>` : ""}
   </div>`
     : ""}
@@ -143,7 +143,7 @@ ${filters.code || st !== "active" || isDataEntry(Vis.viewer()) ? "" : html`<p><a
     <input type="hidden" name="f" value="${token}">
     <label>${L(lang, "اسم البحث", "Name")}<input name="name" required maxlength="80" value="${interp.slice(0, 80)}"></label>
     <label class="check"><input type="checkbox" name="alerts" value="1" data-alerts> ${L(lang, "نبهني لما وحدة جديدة تناسب (طلب ليد، بحد أقصى 30)", "Alert me when a new unit fits (a client request, 30 at most)")}</label>
-    <button type="submit" data-no-tg-main>${L(lang, "حفظ", "Save")}</button>
+    ${Kit.button({ label: L(lang, "حفظ", "Save"), data: { "no-tg-main": true } })}
   </form></details>`}</div>
   <ol class="results" start="${res.offset + 1}">${res.rows.map((r) => resultItem(r, lang, { thumb: covers.get(r.id), mine: Boolean(brokerId && r.broker_id === brokerId), ask: asks.get(r.id) || null, restore: restorable.has(r.code), badge: st === "active" ? "" : L(lang, STATUS_LABEL[st][0], STATUS_LABEL[st][1]), back: `/app/search?f=${token}${st !== "active" ? `&st=${st}` : ""}${page > 1 ? `&page=${page}` : ""}${sl ? `&sl=${sl}` : ""}` }))}</ol>
   ${pager(token, page, res.total, lang, sl, st)}
@@ -328,7 +328,7 @@ ${items.length
   <div class="tracking-footer"><div class="tracking-counts"><span class="ui-pill">${L(lang, `${total} وحدة`, `${total} unit(s)`)}</span>
   ${fresh ? html`<span class="ok" data-new="${fresh}">🆕 ${L(lang, `${fresh} جديد`, `${fresh} new`)}</span>` : ""}
   </div>
-  <form method="post" action="/app/searches/${s.id}/delete" data-confirm="${L(lang, `تمسح البحث «${s.name}»؟ مش هينفع ترجع.`, `Delete the saved search “${s.name}”? This can't be undone.`)}"><button class="ui-btn quiet tracking-danger" type="submit">${icon("trash", 16)} ${L(lang, "حذف", "Delete")}</button></form></div>
+  <form method="post" action="/app/searches/${s.id}/delete" data-confirm="${L(lang, `تمسح البحث «${s.name}»؟ مش هينفع ترجع.`, `Delete the saved search “${s.name}”? This can't be undone.`)}">${Kit.button({ label: L(lang, "حذف", "Delete"), variant: "quiet", icon: "trash", cls: "tracking-danger" })}</form></div>
 </li>`
     )}</ul>`
   : html`<p class="card">${L(lang, "مفيش بحث محفوظ لسه. ابحث ودوس «احفظ البحث».", "No saved searches yet. Run a search, then choose Save search.")} <a class="ui-btn quiet" href="/app/search">${L(lang, "ابدأ بحث", "Start a search")}</a></p>`}`
