@@ -92,6 +92,22 @@ test("an agency without teams gets no team group", async () => {
   }
 });
 
+test("shortcuts return personalized favorites, recent queries and suggested counts", async () => {
+  await h.query(
+    "INSERT INTO saved_searches (agency_id, broker_id, name, filters, alerts_enabled) VALUES ($1, $2, 'My Zayed search', '{\"bedrooms_min\":3}'::jsonb, false)",
+    [h.AGENCY_A, h.BROKERS.broker.id]
+  );
+  await h.query(
+    "INSERT INTO search_log (agency_id, broker_id, channel, query_text, source) VALUES ($1, $2, 'web', 'شقة في زايد', 'parser')",
+    [h.AGENCY_A, h.BROKERS.broker.id]
+  );
+  const { body } = await api().get("/api/v1/assistant/shortcuts").set(hdr.b);
+  expect(body.favorites.map((f) => f.name)).toContain("My Zayed search");
+  expect(body.recent).toContain("شقة في زايد");
+  expect(Array.isArray(body.suggested)).toBe(true);
+  expect(body.suggested.some((s) => s.id === "uncontacted" && s.count > 0)).toBe(true);
+});
+
 test("data entry with no active units still gets unit shortcuts marked need=unit", async () => {
   const rows = await h.query("UPDATE listings SET status = 'archived' WHERE status = 'active' RETURNING id");
   try {

@@ -13,9 +13,7 @@ const roleOf = (actor) => Authz.isDataEntry(actor) ? "d" : Authz.isTeamLead(acto
 const MAX_PER_GROUP = 5;
 const FALLBACK_AREA = ["التجمع", "New Cairo"];
 
-async function samples(pool, actor, role) {
-  const leadFilter = role === "b" && (Authz.isManager(actor) || Authz.isTeamLead(actor)) ? { brokerId: actor.id } : {};
-  const scope = Leads.scopeWhere(actor, await LeadScope.open(pool, actor), leadFilter);
+async function samples(pool, actor, role, scope) {
   const [client, area, member, teams] = await Promise.all([
     role === "d" ? null : pool.query(
       `SELECT l.name, l.assigned_broker_id FROM leads l LEFT JOIN brokers a ON a.id = l.assigned_broker_id AND a.agency_id = l.agency_id
@@ -47,10 +45,46 @@ async function samples(pool, actor, role) {
   };
 }
 
-/** { groups: [{ id, title, command, helpUrl, items: [{ id, ar, en, need }] }] }; `need` greys a question ('client'|'unit'). */
+async function extras(pool, actor, role, scope) {
+  const [favs, recent, counts] = await Promise.all([
+    pool.query(
+      `SELECT id, name, alerts_enabled FROM saved_searches
+        WHERE agency_id = $1 AND broker_id = $2 AND lead_id IS NULL AND fulfilled_at IS NULL
+        ORDER BY created_at DESC LIMIT $3`, [actor.agency_id, actor.id, MAX_PER_GROUP]),
+    pool.query(
+      `SELECT query_text AS q, max(created_at) AS last_at FROM search_log
+        WHERE agency_id = $1 AND broker_id = $2 AND btrim(query_text) <> ''
+        GROUP BY query_text ORDER BY last_at DESC LIMIT $3`, [actor.agency_id, actor.id, MAX_PER_GROUP]),
+    role === "d" ? null : pool.query(
+      `SELECT
+         count(*) FILTER (WHERE l.follow_up_status = 'open' AND l.next_follow_up_at IS NOT NULL AND l.next_follow_up_at < now())::int AS overdue,
+         count(*) FILTER (WHERE l.last_contact_at IS NULL AND l.stage NOT IN ('won', 'lost'))::int AS uncontacted,
+         count(*) FILTER (WHERE l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing'
+           AND (l.next_follow_up_at AT TIME ZONE 'Africa/Cairo')::date = (now() AT TIME ZONE 'Africa/Cairo')::date)::int AS showings
+       FROM leads l LEFT JOIN brokers a ON a.id = l.assigned_broker_id AND a.agency_id = l.agency_id
+       WHERE ${Vis.leads("l")} AND ${scope.where.join(" AND ")}`, scope.args)
+  ]);
+  const c = counts?.rows[0] || {};
+  const suggested = [];
+  if (c.overdue > 0) suggested.push({ id: "overdue", count: c.overdue, ar: `عندك ${c.overdue} متابعات متأخرة`, en: `${c.overdue} overdue follow-ups`, query: { ar: "مكالمات متأخرة", en: "overdue calls" } });
+  if (c.uncontacted > 0) suggested.push({ id: "uncontacted", count: c.uncontacted, ar: `${c.uncontacted} عملاء لسه محدش كلمهم`, en: `${c.uncontacted} uncontacted leads`, query: { ar: "عملاء لسه محدش كلمهم", en: "uncontacted leads" } });
+  if (c.showings > 0) suggested.push({ id: "showings", count: c.showings, ar: `عندك ${c.showings} معاينات النهارده`, en: `${c.showings} showings today`, query: { ar: "معاينات النهارده", en: "showings today" } });
+  return {
+    favorites: favs.rows.map((r) => ({ id: r.id, name: r.name, alerts: Boolean(r.alerts_enabled) })),
+    recent: recent.rows.map((r) => r.q),
+    suggested
+  };
+}
+
+/** { groups, favorites, recent, suggested }; `need` greys a question ('client'|'unit'). */
 async function forActor(pool, actor, { lang = "ar", scope } = {}) {
   const role = scope === "me" && !Authz.isDataEntry(actor) ? "b" : roleOf(actor);
-  const have = await samples(pool, actor, role);
+  const leadFilter = role === "b" && (Authz.isManager(actor) || Authz.isTeamLead(actor)) ? { brokerId: actor.id } : {};
+  const leadScope = Leads.scopeWhere(actor, await LeadScope.open(pool, actor), leadFilter);
+  const [have, more] = await Promise.all([
+    samples(pool, actor, role, leadScope),
+    extras(pool, actor, role, leadScope)
+  ]);
   const groups = [];
   for (const group of GROUPS) {
     if (group.id === "money" && role !== "o") continue;
@@ -71,7 +105,7 @@ async function forActor(pool, actor, { lang = "ar", scope } = {}) {
     groups.push({ id: group.id, title: role === "o" && group.id === "deals" ? { ar: "الصفقات", en: "Deals" } : { ar: group.ar, en: group.en }, command: Boolean(group.command),
       helpUrl: `${Links.appUrl("/guide", { tab: "questions", lang })}#q-${group.id}`, items: items.slice(0, MAX_PER_GROUP) });
   }
-  return { groups };
+  return { groups, ...more };
 }
 
 module.exports = { forActor };
