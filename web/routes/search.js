@@ -121,11 +121,63 @@ function askCard({ ask, filters, q, lang, understood, logId }) {
 </div>`;
 }
 
-function resultsSection({ brokerId, covers = new Map(), res, filters, token, page, lang, savedId = null, asks = new Map(), understood = "", sl = null, st = "active", switcher = "", restorable = new Set() }) {
+/** Honest zero-result alternatives counted from actual inventory (never auto-applied; broker clicks to choose). */
+async function zeroAlternatives(pool, agencyId, filters, { st, fx, lang }) {
+  if (filters.code || st !== "active") return [];
+  const fmt = (n) => {
+    const cur = filters.currency || "EGP";
+    const millions = n / 1e6;
+    if (cur === "EGP" && millions >= 1) {
+      const s = Number.isInteger(millions) ? String(millions) : millions.toFixed(1).replace(/\.0$/, "");
+      return lang === "en" ? `${s}M EGP` : `${s} مليون`;
+    }
+    return `${Math.round(n).toLocaleString("en-US")} ${cur}`;
+  };
+  const candidates = [];
+  if (filters.price_max > 0) {
+    const nextMax = Math.round(filters.price_max * 1.2);
+    candidates.push({
+      key: "budget",
+      filters: { ...filters, price_max: nextMax },
+      label: (n) => L(lang, `${arUnitsMatch(n)} لو زودت الميزانية لـ ${fmt(nextMax)}`, `${n} unit(s) with budget up to ${fmt(nextMax)}`)
+    });
+  }
+  if (filters.delivery_ready === true) {
+    candidates.push({
+      key: "ready",
+      filters: { ...filters, delivery_ready: null },
+      label: (n) => L(lang, `${arUnitsMatch(n)} لو شيلت شرط الاستلام الفوري`, `${n} unit(s) without ready-to-move`)
+    });
+  }
+  if ((filters.places && filters.places.length) || (filters.place_terms && filters.place_terms.length)) {
+    candidates.push({
+      key: "place",
+      filters: { ...filters, places: [], place_terms: [] },
+      label: (n) => L(lang, `${arUnitsMatch(n)} في مناطق تانية`, `${n} unit(s) in other areas`)
+    });
+  }
+  if (filters.bedrooms_min != null || filters.bedrooms_max != null) {
+    candidates.push({
+      key: "beds",
+      filters: { ...filters, bedrooms_min: null, bedrooms_max: null },
+      label: (n) => L(lang, `${arUnitsMatch(n)} بأي عدد غرف`, `${n} unit(s) with any bedroom count`)
+    });
+  }
+  const usable = candidates.filter((c) => Q.hasAnyFilter({ filters: c.filters }));
+  if (!usable.length) return [];
+  const counts = await Promise.all(usable.map((c) => Search.countByStatus(pool, agencyId, { filters: c.filters }, st, fx)));
+  return usable
+    .map((c, i) => ({ key: c.key, count: counts[i], href: `/app/search?f=${SearchLink.encodeFilters(c.filters)}`, text: c.label(counts[i]) }))
+    .filter((a) => a.count > 0)
+    .slice(0, 3);
+}
+
+function resultsSection({ brokerId, covers = new Map(), res, filters, token, page, lang, savedId = null, asks = new Map(), understood = "", sl = null, st = "active", switcher = "", restorable = new Set(), alternatives = [] }) {
   const interp = stripStars(formatInterpretation({ filters }, lang));
   const total = Math.min(res.total, Search.SNAPSHOT_MAX);
   if (!res.rows.length) {
-    return html`${understood}${switcher}<div class="card notice"><p>🔍 ${L(lang, "مفيش وحدات مطابقة لـ", "No units match")} <strong>${interp}</strong>. ${L(lang, "جرب ميزانية أوسع أو منطقة قريبة.", "Try a wider budget or a nearby area.")}</p>
+    return html`${understood}${switcher}<div class="card notice"><p>🔍 ${L(lang, "مفيش وحدات مطابقة لـ", "No units match")} <strong>${interp}</strong>.${alternatives.length ? "" : html` ${L(lang, "جرب ميزانية أوسع أو منطقة قريبة.", "Try a wider budget or a nearby area.")}`}</p>
+${alternatives.length ? html`<ul class="stack small" data-zero-alternatives>${alternatives.map((a) => html`<li><a href="${a.href}" data-alt="${a.key}">${a.text}</a></li>`)}</ul>` : ""}
 ${filters.code || st !== "active" || isDataEntry(Vis.viewer()) ? "" : html`<p><a class="btn secondary" href="/app/leads/new?request=${token}" data-save-request>🔔 ${L(lang, "احفظه طلب ليد", "Save as a client's request")}</a> <span class="muted">${L(lang, "وهتتبلغ أول ما تنزل وحدة تناسبه.", "You'll hear when a unit fits.")}</span></p>`}</div>`;
   }
   return html`<section id="results">
@@ -238,10 +290,16 @@ function register(web, { pool, page }) {
         (await Promise.all(others.map((other) => Search.countByStatus(pool, broker.agency_id, { filters }, other, out.fx)))).forEach((n, i) => (counts[others[i]] = n));
         switcher = statusSwitch({ token, st, counts, lang, sl: logId });
       }
-      const [covers, asks] = out.ask ? [] : await Promise.all([Store.coverImages(pool, broker.agency_id, out.rows), Privacy.askStates(pool, broker, out.rows)]);
+      const [covers, asks, alternatives] = out.ask
+        ? []
+        : await Promise.all([
+            Store.coverImages(pool, broker.agency_id, out.rows),
+            Privacy.askStates(pool, broker, out.rows),
+            out.rows.length ? [] : zeroAlternatives(pool, broker.agency_id, filters, { st, fx: out.fx, lang })
+          ]);
       results = out.ask
         ? askCard({ ask: out.ask, filters, q, lang, understood, logId })
-        : resultsSection({ brokerId: broker.id, covers, res: out, filters, token, page: pageNo, lang, asks, understood, sl: logId, st, switcher, restorable: new Set(st === "active" ? [] : out.rows.filter((r) => canEdit(broker, r)).map((r) => r.code)) });
+        : resultsSection({ brokerId: broker.id, covers, res: out, filters, token, page: pageNo, lang, asks, understood, sl: logId, st, switcher, restorable: new Set(st === "active" ? [] : out.rows.filter((r) => canEdit(broker, r)).map((r) => r.code)), alternatives });
       searchUrl = `/app/search?f=${token}${st !== "active" ? `&st=${st}` : ""}${pageNo > 1 ? `&page=${pageNo}` : ""}${q ? `&q=${encodeURIComponent(q)}` : ""}${logId ? `&sl=${logId}` : ""}`;
       logOperation(pool, {
         agency_id: broker.agency_id,

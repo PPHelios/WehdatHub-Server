@@ -63,6 +63,16 @@ describe("same filters, same units, same order as WhatsApp", () => {
     expect(webCodes(form.text)).toEqual(["MV-3B"]);
   });
 
+  test("zero-result search offers counted recovery alternatives without auto-relaxing", async () => {
+    await seedInventory();
+    const { agent } = await signIn(h, "broker");
+    const r = await agent.get("/app/search").query({ place: "Mountain View", bedrooms_min: 5, bedrooms_max: 5, price_max: 8000000 });
+    expect(r.status).toBe(200);
+    expect(webCodes(r.text)).toEqual([]);
+    expect(r.text).toContain("data-zero-alternatives");
+    expect(r.text).toContain('data-alt="beds"');
+  });
+
 });
 
 describe("see all", () => {
