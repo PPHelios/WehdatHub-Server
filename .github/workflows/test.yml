@@ -145,6 +145,14 @@ jobs:
             exit 1
           }
           tail -n 5 browser.log
+      - name: Keep the page pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/
+          if-no-files-found: ignore
+          retention-days: 7
 
   # Production deploy, only after the tests passed on main. Needs the secrets COOLIFY_DEPLOY_URL (the resource's deploy
   # webhook) and COOLIFY_TOKEN, and Coolify's own auto deploy switched off (docs/runbook.md). Without them it does nothing.
