@@ -1,7 +1,7 @@
 // web/views/searchHelp.js — The guide's "Questions" tab: every question search takes, from domain/searchQuestions.js.
 "use strict";
 
-const { html } = require("../html");
+const { html, raw } = require("../html");
 const { GROUPS } = require("../../domain/searchQuestions");
 
 const T = (lang, pair) => pair[lang === "en" ? 1 : 0];
@@ -16,11 +16,16 @@ const who = (lang, roles) => roles === "otbd" ? T(lang, ["الكل", "Everyone"]
 function searchHelpContent(lang) {
   const say = (ar, en) => html`<span dir="auto">${fill(lang, lang === "en" ? en : ar)}</span>`;
   return html`
-<section class="card">
-  <p>${T(lang, ["اكتب أو سجّل السؤال في البحث بالعربي أو بالإنجليزي. الأسماء والمناطق هنا أمثلة، اكتب أسماء الناس والأماكن عندك. أي حاجة بتغير بيانات بتتأكد منها الأول.", "Type or say any of these in search, in Arabic or English. Names and areas here are examples: use your own. Anything that changes data asks you to confirm first."])}</p>
+<section class="card qhelp-intro">
+  <p>${T(lang, [
+    "اكتب أو قول اللي عايزه في خانة البحث زي ما بتتكلم مع زميلك — بالعربي أو الإنجليزي. بدّل الأسماء والأماكن اللي في الأمثلة ببياناتك إنت. لو السؤال هيغيّر أي بيانات، الموقع هيسألك الأول قبل ما يحفظ.",
+    "Type or say what you need in the search bar just like you'd tell a colleague — in Arabic or English. Swap the example names and areas for your own. If a request changes any data, we'll ask you to confirm first."
+  ])}</p>
 </section>
-${GROUPS.map((group) => html`<section class="card" id="q-${group.id}">
-  <h2>${T(lang, [group.ar, group.en])}</h2>
+<div class="qhelp-groups">
+${GROUPS.map((group, i) => html`<details class="card qhelp-card" id="q-${group.id}"${i === 0 ? raw(" open") : ""}>
+  <summary><h2>${T(lang, [group.ar, group.en])}</h2></summary>
+  <div class="qhelp-scroll">
   <table class="qhelp">
     <thead><tr><th scope="col">${T(lang, ["اكتب", "Type"])}</th><th scope="col">${T(lang, ["هيطلع لك", "What you get"])}</th><th scope="col">${T(lang, ["مين يقدر", "Who"])}</th></tr></thead>
     <tbody>${group.items.map((item) => html`<tr>
@@ -29,7 +34,9 @@ ${GROUPS.map((group) => html`<section class="card" id="q-${group.id}">
       <td class="muted">${who(lang, item.who)}</td>
     </tr>`)}</tbody>
   </table>
-</section>`)}`;
+  </div>
+</details>`)}
+</div>`;
 }
 
 module.exports = { searchHelpContent };

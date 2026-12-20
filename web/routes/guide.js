@@ -608,7 +608,7 @@ function leadsGuideContent(lang, assets) {
 <section class="card" id="lead-create">
   <h2>➕ ${T(lang, ["الجزء 1: تسجيل ليد جديد وتظبيط رقم التليفون لوحده", "Part 1: New Lead Registration & Automatic Phone Formatting"])}</h2>
   <p>${T(lang, [
-    "يوفر WehdatHub طرقاً مرنة وسريعة لتسجيل الليدز الجديدة: عبر استمارة الموقع، أو بمشاركة جهة الاتصال من تليفونك، أو بإرسال رسالة أو فويس نوت لبوت تيليجرام ليقوم بفهم طلب الليد وتفاصيله فوراً.",
+    "في WehdatHub تقدر تسجل الليدز الجديدة بكذا طريقة سريعة: من الموقع، أو تبعت جهة الاتصال من تليفونك، أو تبعت رسالة أو فويس لبوت تيليجرام وهو هيفهم طلب الليد وتفاصيله على طول.",
     "WehdatHub supports flexible ways to register new clients: via the web form, sharing a contact from your phone, or sending a voice note or message to the Telegram bot."
   ])}</p>
 
@@ -625,7 +625,7 @@ function leadsGuideContent(lang, assets) {
 <section class="card" id="lead-guard">
   <h2>🛡️ ${T(lang, ["تنبيه الزملاء لما تسجل ليد متسجل قبل كده", "Smart Colleague Duplicate Alert When Entering Existing Leads"])}</h2>
   <p>${T(lang, [
-    "عندما تحاول إدخال رقم هاتف مسجل بالفعل مع زميل آخر في نفس الوكالة، ينبهك النظام فوراً لمنع التضارب وحماية خصوصية الجميع:",
+    "لما تيجي تدخل رقم تليفون متسجل قبل كده مع زميل تاني في نفس الشركة، الموقع بينبهك على طول عشان الشغل ميتلخبطش والكل يحفظ خصوصيته:",
     "When you enter a phone number already assigned to a colleague in your agency, the system alerts you immediately to keep work organized:"
   ])}</p>
 
@@ -640,7 +640,7 @@ function leadsGuideContent(lang, assets) {
 <section class="card" id="lead-undo">
   <h2>↩️ ${T(lang, ["الرجوع عن تعديلات الليد خلال 10 دقايق", "10-Minute Instant Undo for Any Lead Changes"])}</h2>
   <p>${T(lang, [
-    "كل إجراء يتخذه البروكر على الليد (تغيير المرحلة، تسجيل اتصال، تحديد موعد متابعة، أو كتابة ملاحظة) محمي بإمكانية التراجع الفوري لمدة 10 دقائق كاملة:",
+    "أي حاجة البروكر بيعملها على الليد (تغيير المرحلة، تسجيل مكالمة، ميعاد متابعة، أو ملاحظة) تقدر ترجع فيها على طول خلال 10 دقايق كاملة:",
     "Every lead action (stage transition, call logging, follow-up scheduling, notes) is protected by a 10-minute undo option:"
   ])}</p>
 
@@ -654,7 +654,7 @@ function leadsGuideContent(lang, assets) {
 <section class="card" id="lead-pod">
   <h2>👥 ${T(lang, ["متابعة الفريق وصلاحيات التيم ليد", "Team Follow-Up & Team Lead Tools"])}</h2>
   <p>${T(lang, [
-    "في الشركات التي تضم فرق عمل متعددة، يدعم WehdatHub تعيين رؤساء فرق لتسهيل المتابعة اليومية ومساندة البروكرز:",
+    "في الشركات اللي فيها أكتر من فريق، تقدر تعيّن تيم ليد لكل فريق عشان يتابع الشغل يوم بيوم ويساعد البروكرز:",
     "In agencies with multiple sales teams, WehdatHub supports Team Leads to manage daily follow-up and assist brokers:"
   ])}</p>
 
@@ -665,11 +665,11 @@ function leadsGuideContent(lang, assets) {
   ${shot("guide/lead-intake-04-team-lead-pod.png", T(lang, ["شاشة إدارة الفريق وصلاحيات التيم ليد في إعادة توزيع الليدز", "Sub-team pod management and team lead reassignment controls"]))}
 </section>
 
-<!-- القسم الثاني: منظور مدير ومالك الوكالة -->
+<!-- القسم الثاني: منظور مدير ومالك الشركة -->
 <section class="card" id="lead-pipeline">
   <h2>📊 ${T(lang, ["الجزء 2: مسار البيع الشامل ومتابعة الصفقات والكانبان", "Part 2: Sales Pipeline Overview, Deal Stages & Kanban Board"])}</h2>
   <p>${T(lang, [
-    "يمتلك مديرو الوكالة رؤية شاملة لكافة ليدز وصفقات الشركة من خلال لوحة تحكم تفاعلية وقائمة صفقات منظمة:",
+    "مديرين الشركة شايفين كل ليدز وصفقات الشركة في مكان واحد منظم:",
     "Agency managers maintain complete oversight through the pipeline dashboard and interactive Kanban board:"
   ])}</p>
 
@@ -685,7 +685,7 @@ function leadsGuideContent(lang, assets) {
 <section class="card" id="lead-rules">
   <h2>⏰ ${T(lang, ["مواعيد الشغل ومهلة الرد بتوقيت القاهرة والتحويل لوحده", "Working Hours, Cairo Response Timers & Auto-Reassignment"])}</h2>
   <p>${T(lang, [
-    "لضمان سرعة الاستجابة للليدز الجديدة وعدم إهمال أي ليد، يتيح النظام ضبط مواعيد العمل وقواعد التحويل التلقائي:",
+    "عشان تردوا على الليدز الجديدة بسرعة ومفيش ليد يتنسي، تقدر تظبط مواعيد الشغل وقواعد التحويل التلقائي:",
     "To maximize speed-to-lead and prevent forgotten inquiries, the system provides working hours and smart reassignment rules:"
   ])}</p>
 
@@ -703,7 +703,7 @@ function leadsGuideContent(lang, assets) {
 <section class="card" id="lead-away">
   <h2>🌴 ${T(lang, ["إجازات البروكرز وتفويتهم في التوزيع", "Broker Availability & Vacation Mode Management"])}</h2>
   <p>${T(lang, [
-    "عند قيام بروكر بأخذ إجازة، تتيح لوحة الإدارة تسجيل حالته كـ «في إجازة» لضمان عدم ضياع الليدز الجديدة:",
+    "لما بروكر ياخد إجازة، المدير يقدر يعلّمه «في إجازة» عشان الليدز الجديدة متروحش لحد مش موجود:",
     "When an agent takes leave, managers set their status to 'On leave' to keep customer service uninterrupted:"
   ])}</p>
 
@@ -718,25 +718,25 @@ function leadsGuideContent(lang, assets) {
 <section class="card" id="lead-privacy">
   <h2>🔒 ${T(lang, ["خصوصية الليدز وتصدير أو مسح بياناتهم لو طلبوا", "Client Privacy, Data Export & Erasing Upon Request"])}</h2>
   <p>${T(lang, [
-    "يلتزم WehdatHub بأعلى معايير حماية البيانات الشخصية، ويوفر لإدارة الوكالة أدوات واضحة وسهلة لحماية بيانات العملاء:",
+    "WehdatHub بيحافظ على خصوصية البيانات الشخصية، وبيدي لمديرين الشركة أدوات واضحة عشان يحموا بيانات العملاء:",
     "WehdatHub adheres to personal data protection standards, providing managers with clear tools to govern customer privacy:"
   ])}</p>
 
   <h3>${T(lang, ["1. تصدير كل بيانات العميل", "1. Exporting Complete Client Records"])}</h3>
   <p>${T(lang, [
-    "لو طلب العميل نسخة من بياناته، يحق لمدير الوكالة بنقرة واحدة تصدير ملف منظم بجميع تعاملات العميل وروابط الوحدات التي أرسلت له.",
+    "لو العميل طلب نسخة من بياناته، مدير الشركة يقدر بدوسة واحدة يطلّع ملف منظم بكل كلامه ولينكات الوحدات اللي اتبعتتله.",
     "If a client requests a copy of their data, managers can export an organized archive of all their requests and shared property links."
   ])}</p>
 
   <h3>${T(lang, ["2. مسح بيانات العميل نهائياً لو طلب", "2. Permanent Client Data Erasure Upon Request"])}</h3>
   <p>${T(lang, [
-    "عند رغبة العميل في حذف بياناته، يفتح المدير صفحة الليد ويختار «مسح نهائي» مع إدخال آخر 4 أرقام من موبايل العميل لتأكيد العملية. يتم حذف السجل بالكامل، ويتذكر النظام هذا الرقم المحذوف لتنبيه أي بروكر لو حاول إدخاله مستقبلاً بالخطأ.",
+    "لو العميل طلب يمسح بياناته، المدير يفتح صفحة الليد ويختار «مسح نهائي» ويكتب آخر 4 أرقام من موبايل العميل عشان يأكد. البيانات بتتمسح خالص، والموقع بيفضل فاكر الرقم ده عشان ينبه أي بروكر لو حاول يسجله تاني بعد كده بالغلط.",
     "When a client requests erasure, the manager chooses 'Erase for good' and confirms by entering the last 4 digits of the client's phone. The record is permanently deleted, and the system remembers the deletion to alert your team if anyone tries to re-enter it later."
   ])}</p>
 
   <h3>${T(lang, ["3. تنضيف الليدز القديمة اللي مفيش عليها شغل", "3. Cleaning Up Inactive Records"])}</h3>
   <p>${T(lang, [
-    "ينبه النظام مدير الوكالة بالليدز الذين لم يُسجل عليهم أي اتصال أو تفاعل منذ 18 شهراً كاملاً، لإتاحة تنظيف السجلات القديمة وإبقاء قاعدة البيانات منظمة وحديثة.",
+    "الموقع بينبه مدير الشركة بالليدز اللي مفيش عليهم أي مكالمة أو شغل من 18 شهر، عشان تنضفوا القايمة القديمة وتفضل البيانات متظبطة.",
     "The system alerts managers about dormant leads with zero activity for 18 months, allowing them to clean up old records and keep the database relevant."
   ])}</p>
   ${shot("guide/lead-manager-04-pdpl-governance.png", T(lang, ["الخصوصية وحماية بيانات العملاء والمسح النهائي", "Privacy governance, client data protection, and permanent erasure"]))}
@@ -748,45 +748,69 @@ function leadsGuideContent(lang, assets) {
 </section>`;
 }
 
-function guidePage(lang, broker, assets, activeTab = 0) {
-  const platformTabs = [
-    [
-      T(lang, ["📱 بوت تيليجرام والأوامر", "📱 Telegram Bot & Commands"]),
-      telegramGuideContent(lang, broker)
-    ],
-    [
-      T(lang, ["🏠 الوحدات والبحث", "🏠 Units & Search"]),
-      webGuideContent(lang, assets)
-    ],
-    [
-      T(lang, ["📊 إكسيل الوحدات", "📊 Excel Import"]),
-      excelGuideContent(lang, assets)
-    ],
-    [
-      T(lang, ["💬 شات واتساب", "💬 WhatsApp Intake"]),
-      chatGuideContent(lang, assets)
-    ],
-    [
-      T(lang, ["👥 إدارة الليدز (CRM)", "👥 Lead Intake & Management"]),
-      leadsGuideContent(lang, assets)
-    ],
-    [
-      T(lang, ["❓ الأسئلة", "❓ Questions"]),
-      searchHelpContent(lang)
-    ]
-  ];
+function telegramMinimalContent(lang) {
+  return html`<article class="manual-article">
+  <h1>${T(lang, ["تيليجرام (الدخول والتنبيهات)", "Telegram (sign-in & alerts)"])}</h1>
+  <p class="muted">${T(lang, [
+    "الشغل اليومي كله بقى على الموقع وتطبيق الموبايل. تيليجرام حالياً مخصص لربط الحساب والدخول والتنبيهات بس.",
+    "All daily work happens on the website and mobile app. Telegram is now focused on account linking, sign-in, and alerts."
+  ])}</p>
+  <ul class="manual-list">
+    <li>${T(lang, [
+      "«دخول» أو /login — بيبعتلك لينك دخول للموقع على الكمبيوتر.",
+      "\"login\" or /login — sends you a sign-in link for the website."
+    ])}</li>
+    <li>${T(lang, [
+      "«مساعدة» أو /help — بيعرض رسالة المساعدة السريعة.",
+      "\"help\" or /help — shows quick help."
+    ])}</li>
+    <li>${T(lang, [
+      "ربط الحساب: افتح اللينك اللي بيبعته مديرك من «فريقي» مرة واحدة عشان توصلك تنبيهاتك.",
+      "Link your account once using the link from your manager in \"Team\" to receive alerts."
+    ])}</li>
+    <li>${T(lang, [
+      "زرار القائمة في البوت @Wehdat_Hub_bot بيفتح الموقع داخل تيليجرام.",
+      "The menu button in @Wehdat_Hub_bot opens the website inside Telegram."
+    ])}</li>
+  </ul>
+</article>`;
+}
 
-  return html`
-<h1>📘 ${T(lang, ["دليل سريع", "Quick guide"])}</h1>
-<p class="muted">${T(lang, [
-  "اختر القسم الذي تريد استعراضه: دليل الموقع والوحدات، استيراد شيتات الإكسيل، سحب شات واتساب، إدارة الليدز ومسار المبيعات، بوت تيليجرام، أو كل أسئلة البحث.",
-  "Choose your guide: Website & Units, Excel Import, WhatsApp Chat Intake, CRM & Lead Management, Telegram Bot Commands, or every search question."
-])}</p>
-${panelTabs("guide_platform_tab", platformTabs, { open: activeTab, cls: "guide-tabs" })}`;
+function guidePage(lang, broker, assets, activeTab = 0, activeSlug = null) {
+  const Manual = require("../manualPages");
+  const en = lang === "en";
+  const langParam = en ? "&lang=en" : "";
+  const sidebarNav = html`<aside class="manual-nav" aria-label="${T(lang, ["أقسام الدليل", "Guide sections"])}">
+  <div class="manual-nav-group">
+    <p class="manual-nav-title">${T(lang, ["الدليل", "Guide"])}</p>
+    <a class="manual-nav-link${!activeSlug && activeTab === 5 ? " on" : ""}" href="/app/guide?tab=questions${langParam}">${T(lang, ["أسئلة البحث", "Search questions"])}</a>
+    ${Manual.PAGES.map((p) => html`<a class="manual-nav-link${activeSlug === p.slug ? " on" : ""}" href="/app/guide?page=${encodeURIComponent(p.slug)}${langParam}">${en ? p.label_en : p.label_ar}</a>`)}
+  </div>
+  <div class="manual-nav-group">
+    <p class="manual-nav-title">${T(lang, ["مرجع إضافي", "Extra reference"])}</p>
+    <a class="manual-nav-link${!activeSlug && activeTab === 0 ? " on" : ""}" href="/app/guide?tab=bot${langParam}">${T(lang, ["تيليجرام (الدخول والتنبيهات)", "Telegram (sign-in & alerts)"])}</a>
+  </div>
+</aside>`;
+
+  let content;
+  if (activeSlug) {
+    content = Manual.manualArticle(activeSlug, lang, assets);
+  } else if (activeTab === 5) {
+    content = html`<h1>${T(lang, ["أسئلة البحث", "Search questions"])}</h1>${searchHelpContent(lang)}`;
+  } else if (activeTab === 0) {
+    content = telegramMinimalContent(lang);
+  } else {
+    const map = { 1: webGuideContent(lang, assets), 2: excelGuideContent(lang, assets), 3: chatGuideContent(lang, assets), 4: leadsGuideContent(lang, assets) };
+    content = map[activeTab] || telegramMinimalContent(lang);
+  }
+
+  return html`<div class="manual-layout">${sidebarNav}<div class="manual-main">${content}</div></div>`;
 }
 
 function register(web, { page, assets }) {
   web.get("/guide", (req, res) => {
+    const Manual = require("../manualPages");
+    const slug = typeof req.query.page === "string" && Manual.BY_SLUG.has(req.query.page) ? req.query.page : null;
     let activeTab = 0;
     const t = req.query.tab;
     if (t === "units" || t === "web" || t === "1") activeTab = 1;
@@ -795,10 +819,12 @@ function register(web, { page, assets }) {
     else if (t === "leads" || t === "crm" || t === "4") activeTab = 4;
     else if (t === "questions" || t === "5") activeTab = 5;
 
+    const p = slug ? Manual.BY_SLUG.get(slug) : null;
+    const title = p ? (req.lang === "en" ? p.title_en : p.title_ar) : T(req.lang, ["دليل سريع", "Quick guide"]);
     return page(req, res, {
-      title: T(req.lang, ["دليل سريع", "Quick guide"]),
+      title,
       langSwitch: true,
-      body: html`<div class="reading-page">${guidePage(req.lang, req.session?.broker || null, assets, activeTab)}</div>`
+      body: html`<div class="guide-shell">${guidePage(req.lang, req.session?.broker || null, assets, activeTab, slug)}</div>`
     });
   });
 }
