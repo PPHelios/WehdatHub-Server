@@ -800,13 +800,14 @@ test("chat import keeps the source message beside the editor on desktop", async 
 test("public Guide and legal pages fit the viewport in both languages", async () => {
   const pg = await browser.newPage({ viewport: { width: 390, height: 844 } });
   try {
-    for (const [path, lang, dir] of [["/app/guide", "en", "ltr"], ["/privacy", "ar", "rtl"], ["/terms", "en", "ltr"]]) {
+    // The guide has a sidebar, so its box is wider than a one-column reading page.
+    for (const [path, lang, dir, box, max] of [["/app/guide", "en", "ltr", ".guide-shell", 1221], ["/privacy", "ar", "rtl", ".reading-page", 1000], ["/terms", "en", "ltr", ".reading-page", 1000]]) {
       expect((await pg.goto(BASE + path + "?lang=" + lang)).ok()).toBe(true);
-      const content = pg.locator(".reading-page");
+      const content = pg.locator(box);
       expect(await content.evaluate((el) => getComputedStyle(el).direction)).toBe(dir);
       expect((await content.boundingBox()).width).toBeLessThanOrEqual(390);
       await pg.setViewportSize({ width: 1440, height: 900 });
-      expect((await content.boundingBox()).width).toBeLessThan(1000);
+      expect((await content.boundingBox()).width).toBeLessThan(max);
       await pg.setViewportSize({ width: 390, height: 844 });
     }
   } finally {
