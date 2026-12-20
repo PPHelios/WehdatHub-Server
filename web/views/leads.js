@@ -2,6 +2,8 @@
 // the lead card with real Call and WhatsApp buttons, and the timeline. Every value goes through html``.
 "use strict";
 
+const Kit = require("./kit");
+
 const { icon } = require("../icons");
 const Card = require("../../domain/leadCard");
 const Stages = require("../../domain/leadStages");
@@ -110,7 +112,7 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
   <input type="hidden" name="_csrf" value="${csrf}">
   ${v.request ? html`<input type="hidden" name="request" value="${v.request}">` : ""}
   ${notice ? html`<p class="card notice">${notice}</p>` : ""}
-  ${error ? html`<p class="card notice bad" role="alert">${error}</p>` : ""}
+  ${error ? Kit.notice({ tone: "bad", text: error }) : ""}
   <section class="card stack">
     <h2>✨ ${L(lang, "املأ من الرسالة", "Fill from the message")}</h2>
     <label>${L(lang, "رسالة الليد (انسخها وحطّها هنا)", "The lead's message (paste it here)")}<textarea name="message" rows="4">${v.message || ""}</textarea></label>

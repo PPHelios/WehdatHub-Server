@@ -4,6 +4,8 @@
 // /app/portal-enquiries redirects to the tab; the forms still post here and come back to it.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Authz = require("../../lib/authz");
 const Enquiries = require("../../services/portalEnquiries");
 const { html } = require("../html");
@@ -89,8 +91,8 @@ async function panel(pool, actor, lang, extra = {}) {
 /** The notice for ?done= / ?error= on the tab's address. */
 function noticeFor(lang, query = {}) {
   const key = query.done;
-  if (key && NOTICES[key]) return html`<p class="card notice ok" role="status">${L(lang, NOTICES[key][0], NOTICES[key][1])}</p>`;
-  if (query.error) return html`<p class="card notice bad" role="alert">${L(lang, ERRORS[query.error]?.[0] || NOTICES.error[0], ERRORS[query.error]?.[1] || NOTICES.error[1])}</p>`;
+  if (key && NOTICES[key]) return Kit.notice({ tone: "ok", text: L(lang, NOTICES[key][0], NOTICES[key][1]) });
+  if (query.error) return Kit.notice({ tone: "bad", text: L(lang, ERRORS[query.error]?.[0] || NOTICES.error[0], ERRORS[query.error]?.[1] || NOTICES.error[1]) });
   return "";
 }
 

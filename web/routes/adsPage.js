@@ -5,6 +5,8 @@
 // The agency's owner and managers only (owner, 2026-11-28: not team leads); everyone else gets the ordinary 404. Prepare ad uses all of it.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Authz = require("../../lib/authz");
 const Watermark = require("../../lib/watermark");
 const CompoundAds = require("../../services/compoundAds");
@@ -56,7 +58,7 @@ function register(web, { pool, page }) {
 <p class="muted">${L(lang, "الإعدادات دي بتظهر في «جهّز إعلان» لكل البروكرز في الشركة.", "Manage the descriptions, ad text and photo branding your team uses in Prepare ad.")}</p>
 </header>${tabsNav(lang, tab)}${body}</div>` }, status);
   const savedNote = (req, lang) => (req.query.saved === "1" ? html`<p class="card ok" role="status">${icon("check", 16)} ${L(lang, "اتحفظ.", "Saved.")}</p>` : "");
-  const errorNote = (lang, error) => (error ? html`<p class="card notice bad" role="alert">${ERRORS[error] ? pick(ERRORS[error], lang) : error}</p>` : "");
+  const errorNote = (lang, error) => (error ? Kit.notice({ tone: "bad", text: ERRORS[error] ? pick(ERRORS[error], lang) : error }) : "");
 
   // ---- Compounds tab -------------------------------------------------------------------------------------------------------
   async function compoundsTab(req, res, lang) {

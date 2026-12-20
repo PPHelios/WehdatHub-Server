@@ -72,7 +72,7 @@ ${sheets.length
 
 function importForm({ brokers, lang, csrf, error = null, assets = null }) {
   return html`<h1>📥 ${L(lang, "رفع شيت لقائمة مكالمات", "Upload Cold Call sheet")}</h1>
-${error ? html`<p class="card notice bad" role="alert">⚠️ ${error}</p>` : ""}
+${error ? Kit.notice({ tone: "bad", text: error }) : ""}
 <form method="post" action="/app/cold-calls/import" enctype="multipart/form-data" class="card stack" data-people-grid data-grid-url="/app/cold-calls/import/grid" data-max-mb="${LIMITS.mb}">
   <input type="hidden" name="_csrf" value="${csrf}">
   <label>${L(lang, "اسم الشيت / الحملة", "Sheet / campaign title")}<input name="title" maxlength="120" required placeholder="${L(lang, "مثال: ميفيدا أكتوبر", "e.g. Mivida October")}"></label>

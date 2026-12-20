@@ -4,6 +4,8 @@
 // Every write goes through services/leads.js with the version the page was opened at: a change made meanwhile
 // (on WhatsApp or another tab) is a 409, never an overwrite.
 "use strict";
+
+const Kit = require("../views/kit");
 const { pageHeading, workspaceSearch, workspaceFilters, dateTimeField } = require("../views/ui");
 
 const Leads = require("../../services/leads");
@@ -152,8 +154,8 @@ async function duplicateNotice(pool, broker, body, lang) {
     if (found.lead) {
       return html`<p class="notice">📇 ${L(lang, "الرقم ده متسجل بالفعل:", "This number is already saved:")} <a href="${V.leadPath(found.lead)}">${Card.refLabel(found.lead.ref)} · ${phoneOrText(Card.displayName(found.lead, lang))}</a>. ${L(lang, "الحفظ هيضيف لليد ده.", "Saving adds to that lead.")}</p>`;
     }
-    if (found.elsewhere) return html`<p class="notice bad">👥 ${L(lang, "الرقم ده ليد مع زميل. لو حفظت، مديرك هيتبلّغ.", "This number is a colleague's client. If you save, your manager is told.")}</p>`;
-    if (await Leads.wasErased(pool, broker, e164)) return html`<p class="notice bad">🔒 ${L(lang, "الليد ده طلب قبل كده إن بياناته تتمسح.", "This client asked earlier for their data to be deleted.")}</p>`;
+    if (found.elsewhere) return Kit.notice({ tone: "bad", text: L(lang, "الرقم ده ليد مع زميل. لو حفظت، مديرك هيتبلّغ.", "This number is a colleague's client. If you save, your manager is told.") });
+    if (await Leads.wasErased(pool, broker, e164)) return Kit.notice({ tone: "bad", text: L(lang, "الليد ده طلب قبل كده إن بياناته تتمسح.", "This client asked earlier for their data to be deleted.") });
   }
   return "";
 }
@@ -271,7 +273,7 @@ ${result && (n || result.more) ? html`<nav class="row between">${n ? html`<a hre
       title: L(lang, "مراحل الليدز", "Lead board"),
       nav: "leads",
       body: html`<div class="pipeline-workspace"><header class="workspace-list-header row between"><h1>${L(lang, "مراحل الليدز", "Lead board")}</h1><div class="row">${flagButton(flags, lang)}<a class="ui-btn quiet" href="/app/leads">${icon("leads", 18)}<span class="ui-btn-text">${L(lang, "القايمة", "List")}</span></a></div></header>
-<div id="board" class="pipeline-board">${moved ? html`<p class="notice ok" role="status">✅ ${L(lang, `${moved} اتنقل.`, `${moved} moved.`)}${req.query.undo ? html` <a href="/app/leads/${moved}">${L(lang, "افتحه للتراجع", "Open it to undo")}</a>` : ""}</p>` : ""}
+<div id="board" class="pipeline-board">${moved ? Kit.notice({ tone: "ok", text: html`${L(lang, `${moved} اتنقل.`, `${moved} moved.`)}${req.query.undo ? html` <a href="/app/leads/${moved}">${L(lang, "افتحه للتراجع", "Open it to undo")}</a>` : ""}` }) : ""}
 <div class="pipeline-toolbar row">
 ${manager
   ? html`<form method="get" action="/app/leads/board" class="ui-compact-form board-filter"><select name="broker" data-autosubmit aria-label="${L(lang, "البروكر", "Broker")}"><option value="">${L(lang, "كل الفريق", "Whole team")}</option>${isAgencyOwner(broker) ? html`<option value="me"${req.query.broker === "me" ? html` selected` : ""}>${L(lang, "الليدز بتوعي", "Assigned to me")}</option>` : ""}<option value="none"${brokerId === "none" ? html` selected` : ""}>${L(lang, "مش متسلم", "Unassigned")}</option>${brokers.map((b) => html`<option value="${b.id}"${b.id === brokerId && req.query.broker !== "me" ? html` selected` : ""}>${b.name}</option>`)}</select><noscript><button type="submit">${L(lang, "تطبيق", "Apply")}</button></noscript></form>`

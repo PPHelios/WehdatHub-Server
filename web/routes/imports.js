@@ -1,6 +1,8 @@
 // web/routes/imports.js — Excel diff import, group import (forwarded posts / chat export) and bulk edit
 "use strict";
 
+const Kit = require("../views/kit");
+
 const express = require("express");
 const AI = require("../../lib/ai");
 const RateLimit = require("../../lib/rateLimit");
@@ -767,7 +769,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
     const lang = langOf(req);
     const { broker } = req.session;
     const gate = await RateLimit.hit(pool, `upload:broker:${broker.id}`, RateLimit.LIMITS.uploadBroker);
-    if (!gate.allowed) return importPage(req, res, importHub(req, { tab: 0, notice: html`<p class="card notice bad" role="alert">⏳ ${L(lang, "حملت ملفات كتير. استنى شوية.", "Too many uploads. Wait a moment.")}</p>` }), 429);
+    if (!gate.allowed) return importPage(req, res, importHub(req, { tab: 0, notice: Kit.notice({ tone: "bad", text: html`⏳ ${L(lang, "حملت ملفات كتير. استنى شوية.", "Too many uploads. Wait a moment.")}` }) }), 429);
     const file = (req.files?.sheet || [])[0];
     let sheet;
     if (file?.buffer && file.buffer.length > BIG_SERVER_SHEET) {
@@ -786,7 +788,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
         TOO_MANY_ROWS: L(lang, `أكتر من ${SheetGrid.MAX_TOTAL_ROWS} صف.`, `More than ${SheetGrid.MAX_TOTAL_ROWS} rows.`)
       }[err.code];
       if (!msg) throw err;
-      return importPage(req, res, importHub(req, { tab: 0, notice: html`<p class="card notice bad" role="alert">⚠️ ${msg}</p>` }), 422);
+      return importPage(req, res, importHub(req, { tab: 0, notice: Kit.notice({ tone: "bad", text: msg }) }), 422);
     }
     const missing = SheetImport.emptyRequired(sheet.rows);
     if (missing.length) {
@@ -851,7 +853,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
     const lang = langOf(req);
     const { broker } = req.session;
     const gate = await RateLimit.hit(pool, `upload:broker:${broker.id}`, RateLimit.LIMITS.uploadBroker);
-    if (!gate.allowed) return importPage(req, res, importHub(req, { tab: 1, notice: html`<p class="card notice bad" role="alert">⏳ ${L(lang, "حملت ملفات كتير. استنى شوية.", "Too many uploads. Wait a moment.")}</p>` }), 429);
+    if (!gate.allowed) return importPage(req, res, importHub(req, { tab: 1, notice: Kit.notice({ tone: "bad", text: html`⏳ ${L(lang, "حملت ملفات كتير. استنى شوية.", "Too many uploads. Wait a moment.")}` }) }), 429);
     const file = (req.files?.chat || [])[0];
     const text = [String(req.body.text || ""), await chatText(file)].filter((t) => t.trim()).join("\n\n\n");
     // The range: the same options as the app. "Since last import" needs the chat's remembered decisions (its fingerprint from the file name and first message).
@@ -863,7 +865,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
       return importPage(req, res, importHub(req, { tab: 1, notice: html`<p class="card notice bad" role="alert" data-import-error="zip">⚠️ ${L(lang, "الـ zip بالصور بيتفتح من الجزء الأول في الصفحة (استيراد من واتساب).", "A zip with photos goes in the file box at the top of this tab.")}</p>` }), 422);
     }
     if (!found.posts.length) {
-      return importPage(req, res, importHub(req, { tab: 1, notice: html`<p class="card notice bad" role="alert">🔍 ${L(lang, "ملقيناش بوستات فيها وحدات (سعر ومساحة أو غرف).", "No posts describing a unit (price and area or rooms) were found.")}</p>` }), 422);
+      return importPage(req, res, importHub(req, { tab: 1, notice: Kit.notice({ tone: "bad", text: L(lang, "ملقيناش بوستات فيها وحدات (سعر ومساحة أو غرف).", "No posts describing a unit (price and area or rooms) were found.") }) }), 422);
     }
     const id = await Imports.startGroupImport(pool, broker, found.posts, {
       AI,
@@ -1127,7 +1129,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
         ? await Imports.startApplyExcel(pool, broker, imp.id, { rows, lang, resolutions, photoChoices })
         : await Imports.applyGroup(pool, broker, imp.id, { rows, lang });
     if (!result) {
-      return importPage(req, res, html`<p class="card notice bad">⚠️ ${L(lang, "الاستيراد ده اتطبق قبل كده أو انتهت صلاحيته.", "This import was already applied or has expired.")} <a href="/app/import/${imp.id}">${L(lang, "عرض", "View")}</a></p>`, 409);
+      return importPage(req, res, Kit.notice({ tone: "bad", text: html`${L(lang, "الاستيراد ده اتطبق قبل كده أو انتهت صلاحيته.", "This import was already applied or has expired.")} <a href="/app/import/${imp.id}">${L(lang, "عرض", "View")}</a>` }), 409);
     }
     // A small import is finished before the page loads (no flash of the progress bar); a big one is left running and the page polls.
     if (imp.kind === "excel") {

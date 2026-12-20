@@ -4,6 +4,8 @@
 // price-list reading on per agency with its monthly pages (Release B C5).
 "use strict";
 
+const Kit = require("../views/kit");
+
 const { guidedEmpty } = require("../views/empty");
 const Period = require("../../lib/period");
 
@@ -210,7 +212,7 @@ ${d.sources && d.sources.length
 function privacySection(scope, lang, csrf, notice, canSwitch = false, ret = null) {
   return html`<section class="ui-card stack" id="data-security">
   <h2>${L(lang, "أمان البيانات", "Data security")}</h2>
-  ${notice === "saved" ? html`<p class="notice ok">${L(lang, "✅ اتحفظ.", "✅ Saved.")}</p>` : ""}
+  ${notice === "saved" ? Kit.notice({ tone: "ok", text: L(lang, "اتحفظ.", "Saved.") }) : ""}
   <form method="post" action="/app/dashboard/secret-details" class="stack"><input type="hidden" name="_csrf" value="${csrf}">${ret ? html`<input type="hidden" name="return" value="${ret}">` : ""}
     ${choiceField({ name: "scope", value: scope, disabled: !canSwitch, legend: L(lang, "مين يشوف المالك والعمولة ورقم الوحدة والعنوان واللوكيشن؟", "Who sees the owner, commission, unit number, address and pin?"), options: [{ value: "restricted", label: L(lang, "صاحب الوحدة والمديرين", "The unit's broker and managers") }, { value: "all", label: L(lang, "كل البروكرز في الشركة", "Every broker in the agency") }] })}
     <p class="muted small">${L(lang, "لو مقفولة، أي بروكر تاني يقدر يطلب يشوفها، وصاحب الوحدة أو مدير يوافق. كل طلب ورد بيتسجل.", "When closed, another broker can ask; the unit's broker or a manager answers. Every ask and answer is logged.")}</p>
@@ -826,7 +828,7 @@ function register(web, { pool, page }) {
     const range = (from || to) ? resolveInterval({ from, to, maxDays: MAX_FILTER_DAYS }) : null;
     if (range?.error && Dash.isManager(req.session.broker)) {
       const title = L(lang, "فترة التقرير", "Report period");
-      return page(req, res, { title, nav: "dashboard", body: html`<h1>${title}</h1><p class="card notice bad" role="alert">${L(lang, "اختار فترة صحيحة ٥ سنين أو أقل.", "Choose a valid date range of 5 years or less.")}</p><a href="/app/dashboard">${L(lang, "ارجع للوحة", "Back to dashboard")}</a>` }, 422);
+      return page(req, res, { title, nav: "dashboard", body: html`<h1>${title}</h1>${Kit.notice({ tone: "bad", text: L(lang, "اختار فترة صحيحة ٥ سنين أو أقل.", "Choose a valid date range of 5 years or less.") })}<a href="/app/dashboard">${L(lang, "ارجع للوحة", "Back to dashboard")}</a>` }, 422);
     }
     const d = await Dash.agencyDashboard(pool, req.session.broker, { webTrends: true, days: req.query.days, from, to, brokerId: String(req.query.broker || "") || null, teamLeadId: String(req.query.team || "") || null });
     if (!d) return res.status(403).type("text/plain").send(L(lang, "للمديرين بس", "Managers only"));
@@ -924,8 +926,8 @@ function register(web, { pool, page }) {
     const boards = { overview: await board("overview", "overview"), operations: await board("operations", "overview"), agencies: await board("agencies", "agencies"), content: await board("content", "admin") };
     return page(req, res, { title: L(langOf(req), "متابعة التطبيق", "App tracking"), nav: "owner", body: html`${ownerPage({ ...d, agencies: pg.ai.rows, recentErrors: pg.err.rows }, langOf(req), { overview, needs, billing: { signup, signups, payments, payTo, trials, lapsed, channels, csrf: req.session.csrf }, notice, reading, credits, referrals, intakes, openTab: tab, boards, boardDays, stuck: pg.stuck.rows, agencies: pg.ag.rows, log: pg.log.rows, pg, places, analytics, ov, charts: { plan: OwnerCharts.planMix(agencies, lg), ai: OwnerCharts.aiCost(d.agencies, lg) }, csrf: req.session.csrf })}` }, status);
   };
-  const ok = (text) => html`<p class="card notice ok" role="status">✅ ${text}</p>`;
-  const bad = (text) => html`<p class="card notice bad" role="alert">❌ ${text}</p>`;
+  const ok = (text) => Kit.notice({ tone: "ok", text: text });
+  const bad = (text) => Kit.notice({ tone: "bad", text: text });
   const ownerOnly = (handler) => async (req, res) => {
     if (!Dash.isOwner(req.session.broker)) return notFound(req, res, page);
     return handler(req, res, langOf(req));

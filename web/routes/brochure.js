@@ -4,6 +4,8 @@
 // work.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Brochure = require("../../services/brochure");
 const B = require("../../domain/brochure");
 const RateLimit = require("../../lib/rateLimit");
@@ -44,11 +46,11 @@ function highlightsSection(lang, manager, project, { reading = null, query = {} 
   const value = (k) => ((saved ? project.highlights[k] : suggested?.[k]) || []).join("\n");
   const facts = project.brochure?.facts || [];
   const notice = query.brochure_error
-    ? html`<p class="notice bad" role="alert">❌ ${errorText(query.brochure_error, lang)}${query.brochure_error === "ALLOWANCE" ? L(lang, ` محتاج ${Number(query.needed) || 0} وفاضل ${Number(query.left) || 0}.`, ` Needs ${Number(query.needed) || 0}, ${Number(query.left) || 0} left.`) : ""}</p>`
+    ? Kit.notice({ tone: "bad", text: html`${errorText(query.brochure_error, lang)}${query.brochure_error === "ALLOWANCE" ? L(lang, ` محتاج ${Number(query.needed) || 0} وفاضل ${Number(query.left) || 0}.`, ` Needs ${Number(query.needed) || 0}, ${Number(query.left) || 0} left.`) : ""}` })
     : query.brochure_read
-      ? html`<p class="notice ok" role="status">✅ ${L(lang, `اتقرا البروشور: ${facts.length} معلومة. راجع السطور المقترحة واحفظها.`, `Brochure read: ${facts.length} facts. Check the suggested lines and save them.`)}</p>`
+      ? Kit.notice({ tone: "ok", text: html`${L(lang, `اتقرا البروشور: ${facts.length} معلومة. راجع السطور المقترحة واحفظها.`, `Brochure read: ${facts.length} facts. Check the suggested lines and save them.`)}` })
       : query.highlights_saved
-        ? html`<p class="notice ok" role="status">✅ ${L(lang, "اتحفظت.", "Saved.")}</p>`
+        ? Kit.notice({ tone: "ok", text: L(lang, "اتحفظت.", "Saved.") })
         : "";
   return html`<section class="card stack" id="highlights">
   <h2>✨ ${L(lang, "أهم المميزات", "Highlights")}</h2>

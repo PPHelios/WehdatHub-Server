@@ -2,6 +2,8 @@
 // "refine and see all" (?f=<filters token> from WhatsApp links) and saved searches.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Switches = require("../../services/aiSwitches");
 const Shadow = require("../../services/searchShadow");
 const Search = require("../../services/search");
@@ -170,7 +172,7 @@ function register(web, { pool, page }) {
     // A search link (?f=) is the result of an earlier search: Back and reloads use it without asking the AI again.
     if (q && !req.query.f) {
       const gate = await RateLimit.hit(pool, `search:broker:${broker.id}`, RateLimit.LIMITS.searchBroker);
-      if (!gate.allowed) return page(req, res, { title: L(lang, "بحث", "Search"), nav: "search", body: html`${searchBox(q, lang, { market })}<p class="card notice bad">⏳ ${L(lang, "بحث كتير في دقيقة. استنى شوية.", "Too many searches in a minute. Wait a moment.")}</p>` }, 429);
+      if (!gate.allowed) return page(req, res, { title: L(lang, "بحث", "Search"), nav: "search", body: html`${searchBox(q, lang, { market })}${Kit.notice({ tone: "bad", text: html`⏳ ${L(lang, "بحث كتير في دقيقة. استنى شوية.", "Too many searches in a minute. Wait a moment.")}` })}` }, 429);
       const parsed = await Search.parseRequest(AI, { text: q, ctx: { ...searchCtx(req), voicePaid: Charge.voicePaid(req.query.vt, broker.id, q) }, forceAi, aiAllowed: await aiAllowed(req) });
       parse = parsed;
       source = parsed.source;

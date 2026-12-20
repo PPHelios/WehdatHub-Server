@@ -5,6 +5,8 @@
 // is), Edit then adopt (opens it in the editor), or Dismiss. Owner only: anyone else gets the ordinary 404. Plan: docs/plans/ad-studio.md.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Dash = require("../../services/dashboards");
 const Ads = require("../../services/compoundAds");
 const { warningsBox } = require("../views/adWarnings");
@@ -91,7 +93,7 @@ ${r.pages > 1 ? html`<nav class="row" aria-label="${L(lang, "صفحات", "Pages
     const notes = { adopted: L(lang, "✅ اتعتمدت في مشاريع المطورين.", "✅ Adopted into the library."), dismissed: L(lang, "اتجاهلت.", "Dismissed.") };
     return page(req, res, { title: name(c, lang), nav: "ownerlibrary", body: html`<h1>📣 ${name(c, lang)}</h1>
 <p class="muted">${[c.name_en, c.name_ar, c.developer, lang === "en" ? c.district_en : c.district_ar].filter(Boolean).join(" · ")}${c.version ? ` · v${c.version}` : ""}</p>
-${error ? html`<p class="card notice bad" role="alert">❌ ${ERRORS(lang)[error] || error}</p>` : ""}
+${error ? Kit.notice({ tone: "bad", text: ERRORS(lang)[error] || error }) : ""}
 ${notes[req.query.reviewed] ? html`<p class="card ok" role="status" data-reviewed="${req.query.reviewed}">${notes[req.query.reviewed]}</p>` : ""}
 ${saved && !(shown && Object.keys(shown).length) ? html`<p class="card ok" role="status">✅ ${L(lang, "اتحفظ.", "Saved.")}</p>` : ""}
 ${shown ? warningsBox(lang, shown, v, names) : ""}

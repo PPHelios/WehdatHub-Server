@@ -3,6 +3,8 @@
 // Managers edit, brokers read (no developer contact, no internal notes). services/catalogue.js does the work.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const { pageHeading } = require("../views/ui");
 
 const Catalogue = require("../../services/catalogue");
@@ -69,9 +71,9 @@ function plansReadSection(lang, project, reading, query = {}) {
   const draft = project.plans_draft;
   const err = query.plans_error ? PLAN_READ_ERRORS[query.plans_error] || PLAN_READ_ERRORS.AI_FAILED : null;
   const notice = err
-    ? html`<p class="notice bad" role="alert">❌ ${err[lang === "en" ? 1 : 0]}${query.plans_error === "ALLOWANCE" ? L(lang, ` محتاج ${Number(query.needed) || 0} وفاضل ${Number(query.left) || 0}.`, ` Needs ${Number(query.needed) || 0}, ${Number(query.left) || 0} left.`) : ""}</p>`
+    ? Kit.notice({ tone: "bad", text: html`${err[lang === "en" ? 1 : 0]}${query.plans_error === "ALLOWANCE" ? L(lang, ` محتاج ${Number(query.needed) || 0} وفاضل ${Number(query.left) || 0}.`, ` Needs ${Number(query.needed) || 0}, ${Number(query.left) || 0} left.`) : ""}` })
     : query.plans_saved
-      ? html`<p class="notice ok" role="status">✅ ${L(lang, `اتحفظ ${Number(query.plans_saved) || 0} نظام.`, `${Number(query.plans_saved) || 0} plan(s) saved.`)}${query.plans_failed ? html` ❌ ${L(lang, "مااتحفظش", "Not saved")}: ${String(query.plans_failed).slice(0, 200)}` : ""}</p>`
+      ? Kit.notice({ tone: "ok", text: html`${L(lang, `اتحفظ ${Number(query.plans_saved) || 0} نظام.`, `${Number(query.plans_saved) || 0} plan(s) saved.`)}${query.plans_failed ? html` ❌ ${L(lang, "مااتحفظش", "Not saved")}: ${String(query.plans_failed).slice(0, 200)}` : ""}` })
       : "";
   const preview = draft?.plans?.length
     ? html`<form method="post" action="${base}/plans/draft/apply" class="stack" data-plans-draft>
@@ -185,8 +187,8 @@ const errorText = (r, lang) => {
   const f = FIELD[r.field];
   return f ? f[lang === "en" ? 1 : 0] : L(lang, "في حاجة مش مظبوطة.", "Something is not right.");
 };
-const noticeBad = (text) => html`<p class="card notice bad" role="alert">❌ ${text}</p>`;
-const noticeOk = (text) => html`<p class="card notice ok" role="status">✅ ${text}</p>`;
+const noticeBad = (text) => Kit.notice({ tone: "bad", text: text });
+const noticeOk = (text) => Kit.notice({ tone: "ok", text: text });
 const label2 = (map, k, lang) => (map[k] || [k, k])[lang === "en" ? 1 : 0];
 const deliveryText = (p, lang) => (p.delivery_year ? `${p.delivery_quarter ? `Q${p.delivery_quarter} ` : ""}${p.delivery_year}` : L(lang, "مش محدد", "Not stated"));
 const devName = (p, lang) => (lang === "en" ? p.developer_name_en || p.developer_name_ar : p.developer_name_ar || p.developer_name_en) || "—";

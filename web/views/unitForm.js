@@ -1,6 +1,8 @@
 // web/views/unitForm.js — Add/edit form, the review panel (the only web surface with field warnings)
 "use strict";
 
+const Kit = require("./kit");
+
 const Describe = require("../../domain/describe");
 const Features = require("../../domain/features");
 const Rules = require("../../domain/fieldRules");
@@ -138,7 +140,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
   ${v.cc_row ? html`<input type="hidden" name="cc_row" value="${v.cc_row}">` : ""}
   <input type="hidden" name="save_key" value="${require("crypto").randomBytes(12).toString("base64url")}">
   ${notice ? html`<p class="card notice">${notice}</p>` : ""}
-  ${error ? html`<p class="card notice bad" role="alert">${error}</p>` : ""}
+  ${error ? Kit.notice({ tone: "bad", text: error }) : ""}
   ${mode === "edit" ? html`<input type="hidden" name="version" value="${version}"><input type="hidden" name="code" value="${code}">
   <nav class="uf-jump" aria-label="${L(lang, "أقسام الفورم", "Form sections")}">${steps.map((s, i) => html`<a href="#uf-${i + 1}" data-step-link="${i + 1}">${icon(symbols[i], 16)} ${s}</a>`)}</nav>` : ""}
 

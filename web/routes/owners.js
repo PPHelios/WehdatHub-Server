@@ -1,6 +1,8 @@
 // web/routes/owners.js — Unit owner profiles (services/unitOwners.js): the list, one profile with its units and history,
 // manager edits, and a manager moving a unit to another owner (a profile, a lead who bought it, or a new person).
 "use strict";
+
+const Kit = require("../views/kit");
 const { workspaceSearch } = require("../views/ui");
 
 const Owners = require("../../services/unitOwners");
@@ -173,8 +175,8 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
       title: owner.name || L(lang, "مالك", "Owner"),
       nav: "units",
       body: html`<article class="owner-card" data-owner-profile="${owner.id}">
-  ${req.query.saved ? html`<p class="notice ok">✅ ${L(lang, "اتحفظ", "Saved")}</p>` : ""}
-  ${req.query.requested ? html`<p class="notice ok">📝 ${L(lang, "طلب تعديل الاسم اتبعت للموافقة", "Name change sent for approval")}</p>` : ""}
+  ${req.query.saved ? Kit.notice({ tone: "ok", text: L(lang, "اتحفظ", "Saved") }) : ""}
+  ${req.query.requested ? Kit.notice({ tone: "ok", text: L(lang, "طلب تعديل الاسم اتبعت للموافقة", "Name change sent for approval") }) : ""}
   <div class="owner-profile-grid">
     <header class="card owner-summary">
       <div class="owner-identity"><div><h1>${phoneOrText(owner.name) || L(lang, "بدون اسم", "No name")}</h1>${owner.code ? html`<small><bdi dir="ltr">${owner.code}</bdi></small>` : ""}</div>${owner.is_private ? html`<span class="uc-pill tone-accent">⭐ ${L(lang, "VIP", "VIP")}</span>` : ""}</div>

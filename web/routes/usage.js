@@ -1,6 +1,8 @@
 // web/routes/usage.js — "My usage": WhatsApp message credits this month (mine, the agency's; managers: per broker, caps)
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Credits = require("../../lib/credits");
 const UnitCode = require("../../domain/unitCode");
 const { MANAGER_ROLES, isAgencyOwner } = require("../../lib/authz");
@@ -118,8 +120,8 @@ function aiLimitSections(lang, broker, lim, query = {}) {
   ${Ui.table({ head: [T("الشخص", "Person"), T("الحد (فاضي = الافتراضي)", "Limit (blank = default)"), T("استهلك الشهر ده", "Used this month")], body: peopleRows })}`;
   return html`${mineCard}<section class="ui-card stack ui-usage" id="ai-limits" data-ai-limits>
   <div class="ui-card-head"><h2>${T("الذكاء الاصطناعي لكل شخص", "AI use per person")}</h2></div>
-  ${query.ai === "saved" ? html`<p class="notice ok" role="status">✅ ${L(lang, "اتحفظ.", "Saved.")}</p>` : ""}
-  ${query.ai === "bad" ? html`<p class="notice bad" role="alert">❌ ${L(lang, "الرقم لازم يكون عدد صحيح من 0 لـ 1,000,000، أو فاضي.", "A limit must be a whole number from 0 to 1,000,000, or blank.")}</p>` : ""}
+  ${query.ai === "saved" ? Kit.notice({ tone: "ok", text: L(lang, "اتحفظ.", "Saved.") }) : ""}
+  ${query.ai === "bad" ? Kit.notice({ tone: "bad", text: L(lang, "الرقم لازم يكون عدد صحيح من 0 لـ 1,000,000، أو فاضي.", "A limit must be a whole number from 0 to 1,000,000, or blank.") }) : ""}
   ${can
     ? html`<form method="post" action="/app/usage/ai-limits" class="stack" data-ai-limits-form>${body}<button type="submit">${L(lang, "حفظ", "Save")}</button></form>`
     : html`<div class="stack" data-ai-limits-readonly>${body}<p class="ui-muted" data-ai-limits-locked>${L(lang, "مالك الشركة لم يسمح للمديرين بتغيير ده.", "The agency owner has not allowed managers to change this")}</p></div>`}
@@ -159,7 +161,7 @@ async function renderUsage(pool, page, req, res, extra = {}, status = 200) {
     title: L(lang, "الاستهلاك", "Usage"),
     nav: "settings",
     body: html`<h1>${L(lang, "الاستهلاك", "Usage")}</h1>
-${req.query.saved === "1" ? html`<p class="ui-card notice ok" role="status">✅ ${L(lang, "اتحفظت.", "Saved.")}</p>` : ""}
+${req.query.saved === "1" ? Kit.notice({ tone: "ok", text: L(lang, "اتحفظت.", "Saved.") }) : ""}
 ${manager ? planHtml : ""}
 ${panelTabs("usage_sections", panels, { open })}
 ${manager ? html`<section class="ui-card">${Ui.shortcutList([

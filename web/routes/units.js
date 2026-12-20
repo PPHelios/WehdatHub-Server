@@ -1,5 +1,7 @@
 // web/routes/units.js — Units in the web app: the agency's list and one unit's page (agency-scoped)
 "use strict";
+
+const Kit = require("../views/kit");
 const { pageHeading, monthPeriods, workspaceSearch, workspaceFilters, menu } = require("../views/ui");
 
 const Stages = require("../../domain/leadStages");
@@ -354,7 +356,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
       out = await Bulk.bulkUpdate(pool, broker, { codes: [].concat(req.body.code || []), action: req.body.action, pct: req.body.pct });
     } catch (err) {
       if (err.code !== "INVALID_BULK") throw err;
-      return unitsList(req, res, { code: 422, notice: html`<p class="card notice bad" role="alert">⚠️ ${L(lang, "اختار وحدات وإجراء صحيح (النسبة من -50% لـ +100%).", "Pick units and a valid action (percent from -50% to +100%).")}</p>` });
+      return unitsList(req, res, { code: 422, notice: Kit.notice({ tone: "bad", text: L(lang, "اختار وحدات وإجراء صحيح (النسبة من -50% لـ +100%).", "Pick units and a valid action (percent from -50% to +100%).") }) });
     }
     logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, operation_type: "web_bulk_edit", metadata: { action: req.body.action, pct: req.body.pct || null, updated: out.updated.length, forbidden: out.forbidden.length, conflicts: out.conflicts.length } });
     const line = (label, list) => (list.length ? html`<li data-outcome>${label}: ${list.length} <span class="muted">${list.join("، ")}</span></li>` : "");
@@ -424,7 +426,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
     const recipient = await Recipients.resolveRecipient(pool, broker, req.body.to);
     if (recipient.error) {
       const msg = recipient.error === "lead_not_found" ? L(lang, "الليد ده مش موجود عندك.", "No lead with that reference.") : L(lang, "رقم مش مظبوط (01xxxxxxxxx أو L-0042).", "That number isn't valid (01xxxxxxxxx or L-0042).");
-      return page(req, res, { title: listing.code, nav: "units", body: html`<h1>${listing.code}</h1><p class="card notice bad" role="alert">❌ ${msg}</p>${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}` }, 400);
+      return page(req, res, { title: listing.code, nav: "units", body: html`<h1>${listing.code}</h1>${Kit.notice({ tone: "bad", text: msg })}${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}` }, 400);
     }
     const fresh = await Share.createShareLink(pool, broker, listing, { channel: "web", lang: linkLang, recipient, source: "web", note: String(req.body.note || "").trim() || null });
     return page(req, res, { title: listing.code, nav: "units", body: html`<div class="ui-form-col"><h1>${listing.code}</h1>${await shareSection(broker, listing, lang, { ...fresh, lang: linkLang }, null, req.cookies.aq_client_lang)}<p class="ui-form-page"><a class="ui-btn quiet" href="/app/units/${encodeURIComponent(listing.code)}">${L(lang, "رجوع للوحدة", "Back to the unit")}</a></p></div>` });
@@ -461,7 +463,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
     ? html`<a href="${out.url}" target="_blank" rel="noopener" data-no-lock><img src="${out.url}" alt="" class="flyer-img" data-flyer-image></a>
   <div class="row"><button type="button" data-share-image="${out.url}" data-share-name="${listing.code}-flyer.jpg">📤 ${L(lang, "شارك الفلاير", "Share flyer")}</button> <a class="btn secondary" href="${out.url}" download="${listing.code}-flyer.jpg" target="_blank" rel="noopener" data-download-image data-download-name="${listing.code}-flyer.jpg">⬇️ ${L(lang, "نزّل الفلاير", "Download flyer")}</a>
   <a class="btn secondary" href="/app/units/${code}">${L(lang, "رجوع للوحدة", "Back to the unit")}</a></div>`
-    : html`<p class="notice bad">${out.error === "busy" || out.error === "rate" ? L(lang, "الفلاير مشغول دلوقتي. جرب بعد شوية.", "The flyer maker is busy. Try again in a moment.") : L(lang, "معرفناش نعمل الفلاير. جرب تاني.", "The flyer could not be made. Try again.")}</p>`}
+    : Kit.notice({ tone: "bad", text: out.error === "busy" || out.error === "rate" ? L(lang, "الفلاير مشغول دلوقتي. جرب بعد شوية.", "The flyer maker is busy. Try again in a moment.") : L(lang, "معرفناش نعمل الفلاير. جرب تاني.", "The flyer could not be made. Try again.") })}
 </section>`
     });
   });
@@ -573,7 +575,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
       const asked = await Privacy.hasPending(pool, broker, listing);
       return html`<section class="card private" id="private">
   <h2>${icon("lock", 18)} ${L(lang, "بيانات خاصة بالشركة", "Agency-only details")}</h2>
-  ${notice && notes[notice] ? html`<p class="notice ok">${notes[notice]}</p>` : ""}
+  ${notice && notes[notice] ? Kit.notice({ tone: "ok", text: notes[notice] }) : ""}
   <p class="muted">${L(lang, "المالك والعمولة ورقم الوحدة والعنوان واللوكيشن بيشوفهم صاحب الوحدة والمديرين بس.", "The owner, commission, unit number, address and pin are for the unit's broker and the managers.")}</p>
   ${asked
     ? html`<p class="chip new">${L(lang, "طلبت تشوفها، مستني الرد", "You asked; waiting for an answer")}</p>`

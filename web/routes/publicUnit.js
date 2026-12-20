@@ -4,6 +4,8 @@
 // a contact notice under Send (F19); honeypot and rate limits) makes a lead for the broker who shared the link (source "Unit link") and alerts them.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const express = require("express");
 const Swallow = require("../../lib/swallow");
 const Leads = require("../../services/leads");
@@ -91,7 +93,7 @@ function interestForm(u, { action, error, values = {}, sent }) {
   }
   return html`<form method="post" action="${action}" class="card stack" id="interest">
   <h2>🙋 ${L(lang, "مهتم بالوحدة دي؟", "Interested in this unit?")}</h2>
-  ${error ? html`<p class="notice bad" role="alert">❌ ${INTEREST_ERRORS[error][lang === "en" ? 1 : 0]}</p>` : ""}
+  ${error ? Kit.notice({ tone: "bad", text: INTEREST_ERRORS[error][lang === "en" ? 1 : 0] }) : ""}
   <label>${L(lang, "الاسم", "Name")} <input name="name" required maxlength="80" autocomplete="name" value="${values.name || ""}"></label>
   ${phoneField(lang, { name: "phone", label: L(lang, "الموبايل", "Mobile"), value: values.phone, required: true })}
   <label>${L(lang, "رسالة (اختياري)", "Message (optional)")} <textarea name="message" maxlength="500" rows="2">${values.message || ""}</textarea></label>

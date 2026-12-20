@@ -6,6 +6,8 @@
 // C9: a project linked to the developer's shared Google Sheet, checked daily (services/sheetSync.js).
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Stages = require("../../domain/leadStages");
 const PriceSheets = require("../../services/priceSheets");
 const PriceReading = require("../../services/priceReading");
@@ -280,21 +282,21 @@ function register(web, { pool, page }) {
 function pricesNotice(query, lang) {
   if (query.sheet_error) {
     const extra = query.sheet_error === "ALLOWANCE" ? L(lang, ` محتاج ${Number(query.needed) || 0} وفاضل ${Number(query.left) || 0}.`, ` Needs ${Number(query.needed) || 0}, ${Number(query.left) || 0} left.`) : "";
-    return html`<p class="card notice bad" role="alert">❌ ${(READ_ERRORS[query.sheet_error] || READ_ERRORS.NOT_XLSX)[lang === "en" ? 1 : 0]}${extra}</p>`;
+    return Kit.notice({ tone: "bad", text: html`${(READ_ERRORS[query.sheet_error] || READ_ERRORS.NOT_XLSX)[lang === "en" ? 1 : 0]}${extra}` });
   }
-  if (query.sync_error) return html`<p class="card notice bad" role="alert">❌ ${(SYNC_ERRORS[query.sync_error] || SYNC_ERRORS.sheet_fetch)[lang === "en" ? 1 : 0]}</p>`;
+  if (query.sync_error) return Kit.notice({ tone: "bad", text: (SYNC_ERRORS[query.sync_error] || SYNC_ERRORS.sheet_fetch)[lang === "en" ? 1 : 0] });
   if (query.sync) {
     const text = { removed: ["الربط اتشال.", "Link removed."], same: ["الشيت زي ما هو.", "The sheet hasn't changed."], no_changes: ["مفيش تغيير في الأسعار.", "No price changes."], applied: ["التغييرات اتطبقت من الشيت.", "Changes applied from the sheet."] }[query.sync];
-    if (text) return html`<p class="card notice ok" role="status">✅ ${text[lang === "en" ? 1 : 0]}</p>`;
+    if (text) return Kit.notice({ tone: "ok", text: text[lang === "en" ? 1 : 0] });
   }
-  if (query.increase_error) return html`<p class="card notice bad" role="alert">❌ ${query.increase_error === "pct" ? L(lang, "النسبة رقم بين -50 و 100 (ومش صفر).", "The % is a number from -50 to 100 (not zero).") : L(lang, "اختار اليوم.", "Pick the date.")}</p>`;
+  if (query.increase_error) return Kit.notice({ tone: "bad", text: query.increase_error === "pct" ? L(lang, "النسبة رقم بين -50 و 100 (ومش صفر).", "The % is a number from -50 to 100 (not zero).") : L(lang, "اختار اليوم.", "Pick the date.") });
   if (query.applied) {
     const [c, u, s] = String(query.applied).split(".").map((n) => Number(n) || 0);
-    return html`<p class="card notice ok" role="status">✅ ${L(lang, `اتطبق: ${c} جديد، ${u} اتغير، ${s} اتعلم مباع.`, `Applied: ${c} new, ${u} changed, ${s} marked sold.`)}</p>`;
+    return Kit.notice({ tone: "ok", text: html`${L(lang, `اتطبق: ${c} جديد، ${u} اتغير، ${s} اتعلم مباع.`, `Applied: ${c} new, ${u} changed, ${s} marked sold.`)}` });
   }
-  if (query.increased) return html`<p class="card notice ok" role="status">✅ ${L(lang, `اتطبقت على ${Number(query.increased) || 0} وحدة.`, `Applied to ${Number(query.increased) || 0} units.`)}</p>`;
-  if (query.scheduled) return html`<p class="card notice ok" role="status">✅ ${L(lang, "الزيادة اتسجلت وهتتطبق في ميعادها.", "Scheduled; it applies on its date.")}</p>`;
-  if (query.discarded) return html`<p class="card notice ok" role="status">✅ ${L(lang, "الشيت اتلغى.", "Sheet discarded.")}</p>`;
+  if (query.increased) return Kit.notice({ tone: "ok", text: html`${L(lang, `اتطبقت على ${Number(query.increased) || 0} وحدة.`, `Applied to ${Number(query.increased) || 0} units.`)}` });
+  if (query.scheduled) return Kit.notice({ tone: "ok", text: L(lang, "الزيادة اتسجلت وهتتطبق في ميعادها.", "Scheduled; it applies on its date.") });
+  if (query.discarded) return Kit.notice({ tone: "ok", text: L(lang, "الشيت اتلغى.", "Sheet discarded.") });
   return null;
 }
 

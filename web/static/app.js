@@ -605,10 +605,10 @@
       if (xhr.status < 400 && xhr.responseURL && xhr.responseURL !== location.href) { location.assign(xhr.responseURL); return; }
       // A refusal shows its message as an error in the form (already in the user's language) and keeps what was typed.
       if (xhr.status >= 400 && form.id !== "unit-form" && window.DOMParser) {
-        var nb = new DOMParser().parseFromString(xhr.responseText, "text/html").querySelector(".notice.bad[role=alert]");
+        var nb = new DOMParser().parseFromString(xhr.responseText, "text/html").querySelector(":is(.notice, .ui-notice).bad[role=alert]");
         if (nb) {
           if (box.parentNode) box.parentNode.removeChild(box);
-          var oldErr = form.querySelector(":scope > .notice.bad");
+          var oldErr = form.querySelector(":scope > :is(.notice, .ui-notice).bad");
           if (oldErr) oldErr.remove();
           form.insertBefore(document.importNode(nb, true), form.firstChild.nextSibling);
           for (var q = 0; q < controls.length; q++) controls[q].disabled = false;
@@ -623,9 +623,9 @@
         var nf = doc.getElementById("unit-form");
         if (nf) {
           if (box.parentNode) box.parentNode.removeChild(box);
-          var oldBanner = form.querySelector(":scope > .notice.bad");
+          var oldBanner = form.querySelector(":scope > :is(.notice, .ui-notice).bad");
           if (oldBanner) oldBanner.remove();
-          var newBanner = nf.querySelector(":scope > .notice.bad");
+          var newBanner = nf.querySelector(":scope > :is(.notice, .ui-notice).bad");
           if (newBanner) form.insertBefore(document.importNode(newBanner, true), form.firstChild.nextSibling);
           var nr = nf.querySelector("[data-auto-review]"), orv = form.querySelector("[data-auto-review]");
           if (nr && orv) orv.innerHTML = nr.innerHTML;
@@ -913,7 +913,7 @@
   // A short success line after a save (no links or fields in it) shows as the toast instead of at the page top.
   document.addEventListener("DOMContentLoaded", function () {
     var main = document.getElementById("main");
-    var n = main && main.querySelector(".notice.ok");
+    var n = main && main.querySelector(":is(.notice, .ui-notice).ok");
     if (!n || n.querySelector("a, input, button, form") || n.textContent.trim().length > 90) return;
     toast(n.textContent.replace(/\s+/g, " ").trim(), false);
     n.hidden = true;
@@ -926,7 +926,7 @@
     var scope = root && root.querySelector ? root : document.getElementById("main") || document;
     // The review panel's "still needed to save" list is a status the person asked for by reaching the last step, not a refusal:
     // it never toasts or scrolls (it used to jump down before anything was done).
-    var n = Array.prototype.find.call(scope.querySelectorAll(".notice.bad:not([hidden])"), function (x) { return !x.closest("[data-review]"); });
+    var n = Array.prototype.find.call(scope.querySelectorAll(":is(.notice, .ui-notice).bad:not([hidden])"), function (x) { return !x.closest("[data-review]"); });
     if (!n) return;
     // A list reads as "heading item · item" (a toast is one line: the items must not run together).
     var lis = n.querySelectorAll("li");

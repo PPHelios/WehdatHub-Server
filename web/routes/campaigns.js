@@ -2,6 +2,8 @@
 // leads, deals and cost per lead/deal per campaign and platform over any period, with filters (services/campaigns.js).
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Campaigns = require("../../services/campaigns");
 const V = require("../views/campaigns");
 const { html } = require("../html");
@@ -15,8 +17,8 @@ const toForm = (c) => ({ name: c.name, platform: c.platform, start_date: c.start
 
 function register(web, { pool, page }) {
   const forbidden = (res, lang) => res.status(403).type("text/plain").send(L(lang, "للمديرين بس", "Managers only"));
-  const bad = (lang, code) => html`<p class="card notice bad" role="alert">❌ ${V.errorText(code, lang)}</p>`;
-  const ok = (text) => html`<p class="card notice ok" role="status">✅ ${text}</p>`;
+  const bad = (lang, code) => Kit.notice({ tone: "bad", text: V.errorText(code, lang) });
+  const ok = (text) => Kit.notice({ tone: "ok", text: text });
 
   async function render(req, res, { notice = null, values = {}, error = null, status = 200 } = {}) {
     const lang = langOf(req);

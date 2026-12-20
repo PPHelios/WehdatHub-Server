@@ -1,6 +1,8 @@
 // web/routes/report.js — "Report a problem" (a broker's bug report to the owner) and the browser's script errors
 "use strict";
 
+const Kit = require("../views/kit");
+
 const ErrorReports = require("../../lib/errorReports");
 const RateLimit = require("../../lib/rateLimit");
 const { html } = require("../html");
@@ -24,7 +26,7 @@ function form(lang, { from, text = "", error = null }) {
   return html`<h1>🐞 ${L(lang, "بلّغ عن مشكلة", "Report a problem")}</h1>
 <form method="post" action="/app/report" class="card stack">
   <p class="muted">${L(lang, "اكتب اللي حصل واللي كنت متوقعه. بنشوف كل بلاغ ونرد عليك.", "Tell us what happened and what you expected. We read every report.")}</p>
-  ${error ? html`<p class="notice bad">${error}</p>` : ""}
+  ${error ? Kit.notice({ tone: "bad", text: error }) : ""}
   <textarea name="text" rows="6" maxlength="1000" required>${text}</textarea>
   <input type="hidden" name="from" value="${from}">
   <button type="submit">${L(lang, "ابعت البلاغ", "Send report")}</button>

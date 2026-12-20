@@ -4,6 +4,8 @@
 // email, what is deleted and what the agency keeps. Static text only: no data is read.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const AccountDeletion = require("../../services/accountDeletion");
 const { BRAND } = require("../../domain/brand");
 const { securityHeaders } = require("../security");
@@ -36,7 +38,7 @@ function confirmForm(lang, scope, error) {
 <h1>🗑️ ${L(lang, "حذف الحساب", "Delete account")}</h1>
 <section class="card stack" data-delete-account="${scope}">
   ${whatHappens(lang, scope)}
-  ${error ? html`<p class="notice bad" role="alert">${error}</p>` : ""}
+  ${error ? Kit.notice({ tone: "bad", text: error }) : ""}
   <form method="post" action="/app/settings/delete-account" class="stack">
     <label>${L(lang, "اكتب «حذف» أو DELETE للتأكيد", "Type DELETE (or حذف) to confirm")}
       <input name="confirm" autocomplete="off" required>
@@ -88,7 +90,7 @@ function mountPublic(app, { assets }) {
     const body = html`<nav class="top lp-top"><span class="brand">${lang === "en" ? BRAND.name : "وحدات هب"}</span><a class="logout" href="/delete-account?lang=${other}" hreflang="${other}">${other === "en" ? "English" : "العربية"}</a></nav>
 <article class="card stack privacy reading-page" data-delete-account-page>
   <h1>${title} · ${BRAND.name}</h1>
-  ${done ? html`<p class="notice ok" role="status">✅ ${L(lang, "حسابك اتقفل ووصلنا طلب الحذف. هنمسح بياناتك خلال ٣٠ يوم ونأكد بالإيميل.", "Your account is closed and we received your deletion request. We will delete your data within 30 days and confirm by email.")}</p>` : ""}
+  ${done ? Kit.notice({ tone: "ok", text: L(lang, "حسابك اتقفل ووصلنا طلب الحذف. هنمسح بياناتك خلال ٣٠ يوم ونأكد بالإيميل.", "Your account is closed and we received your deletion request. We will delete your data within 30 days and confirm by email.") }) : ""}
   <h2>${L(lang, "إزاي تطلب الحذف", "How to ask")}</h2>
   <ol>
     <li>${L(lang, "من التطبيق (أندرويد أو آيفون): الإعدادات ← إعدادات التطبيق ← «حذف الحساب».", "In the app (Android or iPhone): Settings → App settings → \"Delete account\".")}</li>

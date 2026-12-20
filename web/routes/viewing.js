@@ -3,6 +3,8 @@
 // the client confirm or ask for another time, and add it to a calendar. Never the client's own data.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Viewings = require("../../services/viewings");
 const Stages = require("../../domain/leadStages");
 const Phone = require("../../domain/phone");
@@ -70,7 +72,7 @@ function register(web, { pool, page }) {
     const v = await Viewings.byToken(pool, req.params.token);
     const lang = v ? langFor(req, v) : req.lang;
     if (!v || !Viewings.isLive(v)) return page(req, res, { title: title(lang), lang, body: gonePage(lang) }, v ? 410 : 404);
-    const notice = req.query.sent === "1" ? html`<p class="notice ok" role="status">${L(lang, "✅ وصل للبروكر. شكراً!", "✅ The broker has it. Thank you!")}</p>` : null;
+    const notice = req.query.sent === "1" ? Kit.notice({ tone: "ok", text: L(lang, "وصل للبروكر. شكراً!", "The broker has it. Thank you!") }) : null;
     return show(req, res, v, req.params.token, lang, { notice });
   });
 
@@ -80,11 +82,11 @@ function register(web, { pool, page }) {
     const lang = v ? langFor(req, v) : req.lang;
     if (!v || !Viewings.isLive(v)) return page(req, res, { title: title(lang), lang, body: gonePage(lang) }, v ? 410 : 404);
     const gate = await RateLimit.hit(pool, `viewing:${v.id}`, RESPOND);
-    if (!gate.allowed) return show(req, res, v, token, lang, { notice: html`<p class="notice bad" role="alert">${L(lang, "طلبات كتير؛ جرب بعد شوية.", "Too many requests; try again later.")}</p>` }, 429);
+    if (!gate.allowed) return show(req, res, v, token, lang, { notice: Kit.notice({ tone: "bad", text: L(lang, "طلبات كتير؛ جرب بعد شوية.", "Too many requests; try again later.") }) }, 429);
     const action = req.body?.action === "confirm" ? "confirm" : "reschedule";
     const proposedAt = req.body?.at ? Stages.fromCairoLocal(req.body.at) || new Date(NaN) : null;
     const r = await Viewings.respond(pool, token, { action, proposedAt, note: req.body?.note });
-    if (r.error === "time") return show(req, res, v, token, lang, { notice: html`<p class="notice bad" role="alert">${L(lang, "اختار ميعاد جاي أو اكتب ملاحظة.", "Pick a future time or write a note.")}</p>` }, 400);
+    if (r.error === "time") return show(req, res, v, token, lang, { notice: Kit.notice({ tone: "bad", text: L(lang, "اختار ميعاد جاي أو اكتب ملاحظة.", "Pick a future time or write a note.") }) }, 400);
     if (r.error) return page(req, res, { title: title(lang), lang, body: gonePage(lang) }, 410);
     return res.redirect(303, `/app/v/${token}?sent=1`);
   });

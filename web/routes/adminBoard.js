@@ -3,6 +3,8 @@
 // in services/adminBoard.js). Owner only: anyone else gets the ordinary 404. Numbers only, no client names or phones.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const AdminBoard = require("../../services/adminBoard");
 const Dash = require("../../services/dashboards");
 const { html } = require("../html");
@@ -220,16 +222,16 @@ ${periods}
     const tab = tabOf(req.body.tab);
     const r = await AdminBoard.refreshTab(pool, tab);
     const notice = r.error === "cooldown"
-      ? html`<p class="card notice bad" role="alert">❌ ${L(lang, "اتحدّثت من شوية. استنى شوية وجرّب تاني.", "Refreshed a moment ago. Wait a bit and try again.")}</p>`
-      : html`<p class="card notice ok" role="status">✅ ${L(lang, "اتحدّث.", "Refreshed.")}</p>`;
+      ? Kit.notice({ tone: "bad", text: L(lang, "اتحدّثت من شوية. استنى شوية وجرّب تاني.", "Refreshed a moment ago. Wait a bit and try again.") })
+      : Kit.notice({ tone: "ok", text: L(lang, "اتحدّث.", "Refreshed.") });
     return boardView(req, res, lang, { notice, status: r.error ? 429 : 200, tab, days: req.body.days });
   }));
 
   web.post("/owner/board/fixed-costs", ownerOnly(async (req, res, lang) => {
     const r = await AdminBoard.addFixedCost(pool, { month: req.body.month, label: req.body.label, amount: req.body.amount });
     const notice = r.error
-      ? html`<p class="card notice bad" role="alert">❌ ${L(lang, "راجع الشهر والبند والمبلغ.", "Check the month, label and amount.")}</p>`
-      : html`<p class="card notice ok" role="status">✅ ${L(lang, "اتضاف.", "Added.")}</p>`;
+      ? Kit.notice({ tone: "bad", text: L(lang, "راجع الشهر والبند والمبلغ.", "Check the month, label and amount.") })
+      : Kit.notice({ tone: "ok", text: L(lang, "اتضاف.", "Added.") });
     return boardView(req, res, lang, { notice, status: r.error ? 422 : 200, tab: "money", days: req.body.days });
   }));
 
@@ -237,8 +239,8 @@ ${periods}
     if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return notFound(req, res, page);
     const gone = await AdminBoard.deleteFixedCost(pool, req.params.id);
     const notice = gone
-      ? html`<p class="card notice ok" role="status">✅ ${L(lang, "اتمسح.", "Deleted.")}</p>`
-      : html`<p class="card notice bad" role="alert">❌ ${L(lang, "مش لاقيه.", "Not found.")}</p>`;
+      ? Kit.notice({ tone: "ok", text: L(lang, "اتمسح.", "Deleted.") })
+      : Kit.notice({ tone: "bad", text: L(lang, "مش لاقيه.", "Not found.") });
     return boardView(req, res, lang, { notice, status: gone ? 200 : 404, tab: "money" });
   }));
 }
