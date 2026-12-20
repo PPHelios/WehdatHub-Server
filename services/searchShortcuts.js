@@ -64,11 +64,12 @@ async function extras(pool, actor, role, scope) {
        FROM leads l LEFT JOIN brokers a ON a.id = l.assigned_broker_id AND a.agency_id = l.agency_id
        WHERE ${Vis.leads("l")} AND ${scope.where.join(" AND ")}`, scope.args)
   ]);
+  const arN = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : n <= 10 ? `${n} ${few}` : `${n} ${many}`);
   const c = counts?.rows[0] || {};
   const suggested = [];
-  if (c.overdue > 0) suggested.push({ id: "overdue", count: c.overdue, ar: `عندك ${c.overdue} متابعات متأخرة`, en: `${c.overdue} overdue follow-ups`, query: { ar: "مكالمات متأخرة", en: "overdue calls" } });
-  if (c.uncontacted > 0) suggested.push({ id: "uncontacted", count: c.uncontacted, ar: `${c.uncontacted} عملاء لسه محدش كلمهم`, en: `${c.uncontacted} uncontacted leads`, query: { ar: "عملاء لسه محدش كلمهم", en: "uncontacted leads" } });
-  if (c.showings > 0) suggested.push({ id: "showings", count: c.showings, ar: `عندك ${c.showings} معاينات النهارده`, en: `${c.showings} showings today`, query: { ar: "معاينات النهارده", en: "showings today" } });
+  if (c.overdue > 0) suggested.push({ id: "overdue", count: c.overdue, ar: `عندك ${arN(c.overdue, "متابعة متأخرة", "متابعتين متأخرين", "متابعات متأخرة", "متابعة متأخرة")}`, en: `${c.overdue} overdue follow-up${c.overdue === 1 ? "" : "s"}`, query: { ar: "مكالمات متأخرة", en: "overdue calls" } });
+  if (c.uncontacted > 0) suggested.push({ id: "uncontacted", count: c.uncontacted, ar: arN(c.uncontacted, "عميل لسه محدش كلمه", "عميلين لسه محدش كلمهم", "عملاء لسه محدش كلمهم", "عميل لسه محدش كلمهم"), en: `${c.uncontacted} uncontacted lead${c.uncontacted === 1 ? "" : "s"}`, query: { ar: "عملاء لسه محدش كلمهم", en: "uncontacted leads" } });
+  if (c.showings > 0) suggested.push({ id: "showings", count: c.showings, ar: `عندك ${arN(c.showings, "معاينة", "معاينتين", "معاينات", "معاينة")} النهارده`, en: `${c.showings} showing${c.showings === 1 ? "" : "s"} today`, query: { ar: "معاينات النهارده", en: "showings today" } });
   return {
     favorites: favs.rows.map((r) => ({ id: r.id, name: r.name, alerts: Boolean(r.alerts_enabled) })),
     recent: recent.rows.map((r) => r.q),

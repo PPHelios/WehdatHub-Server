@@ -172,10 +172,10 @@ function clientText(hits, lang = "ar") {
  * The offers in the notes of every active project of the agency that fit the filters, cheapest first. One query, no per-project limit,
  * so it stays correct for 100+ projects. Returns { total, hits, scanned }.
  */
-async function offersFor(pool, agencyId, filters = {}, { limit = 15 } = {}) {
-  const projects = await Offers.projectsWithOffers(pool, agencyId);
-  const hits = ProjectNotes.matchUnits(projects, filters);
-  return { total: hits.length, hits: hits.slice(0, limit), scanned: projects.length };
+async function offersFor(pool, agencyId, filters = {}, { limit = 15, projects = null } = {}) {
+  const list = projects || (await Offers.projectsWithOffers(pool, agencyId));
+  const hits = ProjectNotes.matchUnits(list, filters);
+  return { total: hits.length, hits: hits.slice(0, limit), scanned: list.length, projects: list };
 }
 
 /**

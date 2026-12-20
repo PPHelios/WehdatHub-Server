@@ -34,7 +34,7 @@ function searchHelpContent(lang, broker = null) {
     <input type="search" class="qhelp-search" data-qhelp-search aria-label="${T(lang, ["دور على سؤال أو كلمة", "Search questions"])}" placeholder="${T(lang, ["🔍 دور على سؤال أو كلمة...", "🔍 Search a question or keyword..."])}">
     ${myRole ? html`<button type="button" class="secondary small" data-qhelp-role aria-pressed="true" data-l-mine="${T(lang, ["أسئلتي بس", "My questions"])}" data-l-all="${T(lang, ["كل الأدوار", "All roles"])}">${T(lang, ["أسئلتي بس", "My questions"])}</button>` : ""}
   </div>
-  <div class="row wrap qhelp-chips" role="tablist" aria-label="${T(lang, ["الأقسام", "Categories"])}">
+  <div class="row wrap qhelp-chips" role="group" aria-label="${T(lang, ["الأقسام", "Categories"])}">
     <button type="button" class="qhelp-chip on" data-qhelp-cat="" aria-pressed="true">${T(lang, ["الكل", "All"])} <span class="muted" data-qhelp-total>${myRole ? GROUPS.reduce((s, g) => s + visibleCount(g), 0) : total}</span></button>
     ${GROUPS.map((g) => html`<button type="button" class="qhelp-chip" data-qhelp-cat="${g.id}" aria-pressed="false">${T(lang, [g.ar, g.en])} <span class="muted" data-qhelp-cat-count="${g.id}">${visibleCount(g)}</span></button>`)}
   </div>

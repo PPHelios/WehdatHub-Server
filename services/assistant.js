@@ -186,7 +186,7 @@ async function ask(pool, broker, question, { channel = "web", now = new Date(), 
   let incompleteOffers = null;
   if (!offers.total && Array.isArray(parsedFilters.property_types) && parsedFilters.property_types.length) {
     // Keep exact matching strict, but surface offers that fit every other condition and only lack a recorded unit type (e.g. "يونت").
-    const untyped = await ProjectAnswer.offersFor(pool, broker.agency_id, { ...parsedFilters, property_types: [] }, { limit: MAX_OFFER_LINES });
+    const untyped = await ProjectAnswer.offersFor(pool, broker.agency_id, { ...parsedFilters, property_types: [] }, { limit: MAX_OFFER_LINES, projects: offers.projects });
     const hits = untyped.hits.filter(({ unit: u }) => !(u.type ?? u.property_type));
     if (hits.length) {
       incompleteOffers = { total: hits.length, hits };
