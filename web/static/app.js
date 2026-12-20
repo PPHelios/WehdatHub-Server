@@ -1094,6 +1094,10 @@
     var panel = el && el.closest && el.closest(".tab-panel[data-tab]");
     var radio = panel && document.getElementById(panel.getAttribute("data-tab"));
     if (radio && !radio.checked) { radio.checked = true; el.scrollIntoView(); }
+    if (el && el.tagName === "DETAILS" && el.classList.contains("qhelp-card")) {
+      el.open = true;
+      el.scrollIntoView();
+    }
   }
   openTabFor(location.hash);
   window.addEventListener("hashchange", function () { openTabFor(location.hash); });

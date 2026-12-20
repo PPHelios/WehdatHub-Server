@@ -18,13 +18,13 @@ function searchHelpContent(lang) {
   return html`
 <section class="card qhelp-intro">
   <p>${T(lang, [
-    "اكتب أو قول اللي عايزه في خانة البحث زي ما بتتكلم مع زميلك — بالعربي أو الإنجليزي. بدّل الأسماء والأماكن اللي في الأمثلة ببياناتك إنت. لو السؤال هيغيّر أي بيانات، الموقع هيسألك الأول قبل ما يحفظ.",
-    "Type or say what you need in the search bar just like you'd tell a colleague — in Arabic or English. Swap the example names and areas for your own. If a request changes any data, we'll ask you to confirm first."
+    "اكتب أو قول اللي عايزه في خانة البحث زي ما بتتكلم مع زميلك — بالعربي أو الإنجليزي. بدّل الأسماء والأماكن اللي في الأمثلة ببياناتك إنت. لو السؤال هيغيّر أي بيانات، التطبيق بيسألك تأكد الأول قبل ما يحفظ (الأوامر اللي بتعدّل بيانات متاحة حالياً في تطبيق الموبايل).",
+    "Type or say what you need in the search bar just like you'd tell a colleague — in Arabic or English. Swap the example names and areas for your own. Actions that change data ask you to confirm before saving (currently available in the mobile app)."
   ])}</p>
 </section>
 <div class="qhelp-groups">
 ${GROUPS.map((group, i) => html`<details class="card qhelp-card" id="q-${group.id}"${i === 0 ? raw(" open") : ""}>
-  <summary><h2>${T(lang, [group.ar, group.en])}</h2></summary>
+  <summary><h2>${T(lang, [group.ar, group.en])}${group.command ? html` <span class="muted small">(${T(lang, ["تطبيق الموبايل · بتأكيد قبل الحفظ", "Mobile app · confirms before saving"])})</span>` : ""}</h2></summary>
   <div class="qhelp-scroll">
   <table class="qhelp">
     <thead><tr><th scope="col">${T(lang, ["اكتب", "Type"])}</th><th scope="col">${T(lang, ["هيطلع لك", "What you get"])}</th><th scope="col">${T(lang, ["مين يقدر", "Who"])}</th></tr></thead>

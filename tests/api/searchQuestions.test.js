@@ -92,6 +92,22 @@ test("an agency without teams gets no team group", async () => {
   }
 });
 
+test("data entry with no active units still gets unit shortcuts marked need=unit", async () => {
+  const rows = await h.query("UPDATE listings SET status = 'archived' WHERE status = 'active' RETURNING id");
+  try {
+    const { body } = await api().get("/api/v1/assistant/shortcuts").set(hdr.d);
+    const units = body.groups.find((g) => g.id === "units");
+    expect(units).toBeDefined();
+    expect(units.items.length).toBeGreaterThan(0);
+    for (const item of units.items) {
+      expect(item.need).toBe("unit");
+      expect(`${item.ar} ${item.en}`).not.toContain("{");
+    }
+  } finally {
+    await h.query("UPDATE listings SET status = 'active' WHERE id = ANY($1::uuid[])", [rows.map((r) => r.id)]);
+  }
+});
+
 test("an area with «new» in its name still means ready resale units, not developer projects", () => {
   const { classifyAssistantQuery } = require("../../domain/assistantRouter");
   for (const area of ["القاهرة الجديدة", "العاصمة الإدارية الجديدة", "مصر الجديدة"]) {

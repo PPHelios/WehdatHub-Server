@@ -11,6 +11,7 @@ const { GROUPS } = require("../domain/searchQuestions");
 
 const roleOf = (actor) => Authz.isDataEntry(actor) ? "d" : Authz.isTeamLead(actor) ? "t" : Authz.isManager(actor) ? "o" : "b";
 const MAX_PER_GROUP = 5;
+const FALLBACK_AREA = ["التجمع", "New Cairo"];
 
 async function samples(pool, actor, role) {
   const leadFilter = role === "b" && (Authz.isManager(actor) || Authz.isTeamLead(actor)) ? { brokerId: actor.id } : {};
@@ -58,10 +59,11 @@ async function forActor(pool, actor, { lang = "ar", scope } = {}) {
     const items = [];
     for (const item of group.items) {
       if (!item.short || !item.who.includes(role)) continue;
+      const area = have.area || (!have.units ? FALLBACK_AREA : null);
       const fill = (text, i) => text.replace(/\{name\}/g, have.name || "{name}").replace(/\{client\}/g, (item.en.startsWith("assign ") ? have.other : have.client) || (i ? "a client" : "عميل"))
-        .replace(/\{area\}/g, have.area ? have.area[i] : "{area}");
+        .replace(/\{area\}/g, area ? area[i] : "{area}");
       const [ar, en] = [fill(item.ar, 0), fill(item.en, 1)];
-      // No teammate or no area to name: leave the question out rather than show a blank.
+      // No teammate to name: leave the question out rather than show a blank.
       if (/\{(name|area)\}/.test(ar + en)) continue;
       items.push({ id: item.en, ar, en, need });
     }
