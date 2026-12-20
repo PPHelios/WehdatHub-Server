@@ -99,7 +99,7 @@ describe("undo the last applied Excel import", () => {
     // A hand edit that does not bump the version: only the value check sees it.
     await h.query("UPDATE listings SET price_value = 40000 WHERE code_norm = 'VR5'");
     const confirm = await agent.get(`${second.body.url}/undo`);
-    expect(confirm.text).toMatch(/VR5 \(اتعدلت بإيدك أو اتغيرت من تحميل تاني\)/);
+    expect(confirm.text).toMatch(/VR5 \(اتعدلت بإيدك أو اتغيرت من استيراد تاني\)/);
     await agent.post(`${second.body.url}/undo`).type("form").send({ _csrf: csrf });
     expect(Number((await unit("VR5")).price_value)).toBe(40000);
   });

@@ -11,7 +11,7 @@ describe("change descriptions are localized", () => {
     const ar = Object.fromEntries(Imports.describeChanges(before, patch, "ar").map((c) => [c.field, c]));
     expect(ar.property_type).toMatchObject({ from: "شقة", to: "دوبلكس" });
     expect(ar.listing_type).toMatchObject({ from: "بيع", to: "إيجار" });
-    expect(ar.finishing).toMatchObject({ from: "نصف تشطيب", to: "تشطيب كامل" });
+    expect(ar.finishing).toMatchObject({ from: "نص تشطيب", to: "تشطيب كامل" });
     const en = Object.fromEntries(Imports.describeChanges(before, patch, "en").map((c) => [c.field, c]));
     expect(en.property_type).toMatchObject({ from: "Apartment", to: "Duplex" });
     expect(en.listing_type).toMatchObject({ from: "Sale", to: "Rent" });

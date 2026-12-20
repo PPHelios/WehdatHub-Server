@@ -18,13 +18,13 @@ beforeEach(async () => {
 });
 afterAll(closeHarness);
 
-test("a team sees 'لوحة الشركة'; the same agency down to one user sees 'لوحتي'", async () => {
+test("a team sees 'ملخص الشركة'; the same agency down to one user sees 'ملخصي'", async () => {
   const { agent } = await signIn(h, "manager");
   const team = await agent.get("/app/dashboard");
-  expect(team.text).toContain("لوحة الشركة");
+  expect(team.text).toContain("ملخص الشركة");
   await h.query("UPDATE brokers SET is_active = false WHERE agency_id = $1 AND id <> $2", [h.BROKERS.manager.agency_id, h.BROKERS.manager.id]);
   Credits.clearSoloCache();
   const solo = await agent.get("/app/dashboard");
-  expect(solo.text).not.toContain("لوحة الشركة");
-  expect(solo.text).toContain("لوحتي");
+  expect(solo.text).not.toContain("ملخص الشركة");
+  expect(solo.text).toContain("ملخصي");
 });

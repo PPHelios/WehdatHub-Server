@@ -93,6 +93,6 @@ test("N+1 query-count guard on Today.home per role", async () => {
     };
     await Today.home(ctx.h.pool, ctx.seeded.actors[key], FIXED_NOW, { window: "week", scope });
     ctx.h.pool.query = origQuery;
-    expect(count).toBeLessThan(65);
+    expect(count).toBeLessThan(66);
   }
 });

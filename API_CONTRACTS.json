@@ -274,6 +274,7 @@
       "toLatinDigits": ["s"]
     },
     "domain/describe.js": {
+      "arUnitsMatch": ["n"],
       "internalLines": ["l", "lang"],
       "clientCopy": ["l", "broker", "params"],
       "paymentHint": ["l", "lang"],

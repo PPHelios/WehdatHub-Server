@@ -41,7 +41,7 @@ test("unit page: save a lease with reminders; reminders once each; managers see 
   const page = await agent.get("/app/units/RENT-1");
   expect(page.text).toContain('data-lease="no"');
   const start = new Date(Date.now() - 320 * 24 * 3600 * 1000).toISOString().slice(0, 10); // 12 months: ends in ~45 days
-  const saved = await agent.post("/app/units/RENT-1/lease").type("form").send({ _csrf: csrf, start_date: start, months: "12", rent: "20,000", increase_pct: "10", tenant_name: "Omar", remind: "1" });
+  const saved = await agent.post("/app/units/RENT-1/lease").type("form").send({ _csrf: csrf, start_date: start, months: "12", tenant_phone: "01001234567", rent: "20,000", increase_pct: "10", tenant_name: "Omar", remind: "1" });
   expect(saved.headers.location).toContain("lease=saved");
   expect((await agent.get("/app/units/RENT-1")).text).toContain("data-lease-end");
 
@@ -68,7 +68,7 @@ test("reminders are automatic, go to the managers too, and stop once the lease i
   await h.seedBroker("admin");
   const { agent, csrf } = await signIn(h, "broker");
   const start = new Date(Date.now() - 320 * 24 * 3600 * 1000).toISOString().slice(0, 10);
-  await agent.post("/app/units/RENT-2/lease").type("form").send({ _csrf: csrf, start_date: start, months: "12" });
+  await agent.post("/app/units/RENT-2/lease").type("form").send({ _csrf: csrf, start_date: start, months: "12", tenant_phone: "01001234567" });
   const [row] = await h.query("SELECT remind FROM leases");
   expect(row.remind).toBe(true);
   const done = await agent.post("/app/units/RENT-2/lease/done").type("form").send({ _csrf: csrf, kind: "leaving" });
@@ -82,7 +82,7 @@ test("a lease reminder also reaches a legacy admin, and the job reports counts",
   await h.seedBroker("admin");
   const { agent, csrf } = await signIn(h, "broker");
   const start = new Date(Date.now() - 320 * 24 * 3600 * 1000).toISOString().slice(0, 10);
-  await agent.post("/app/units/RENT-9/lease").type("form").send({ _csrf: csrf, start_date: start, months: "12" });
+  await agent.post("/app/units/RENT-9/lease").type("form").send({ _csrf: csrf, start_date: start, months: "12", tenant_phone: "01001234567" });
   const out = await Leases.reminderJob().run({ pool: h.pool, now: new Date() });
   expect(out.counts.sent).toBeGreaterThanOrEqual(2);
   const admin = await h.query("SELECT 1 FROM notifications WHERE broker_id = $1 AND dedupe_key LIKE 'lease:%'", [h.BROKERS.admin.id]);

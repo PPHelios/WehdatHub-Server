@@ -92,7 +92,7 @@ describe("the link comes from WhatsApp and opens a confirm page", () => {
     await h.query("UPDATE web_login_tokens SET expires_at = NOW() - INTERVAL '1 minute'");
     const r = await request(web()).get(`/app/login/confirm?t=${token}`);
     expect(r.status).toBe(410);
-    expect(r.text).toMatch(/الرابط ده انتهى/);
+    expect(r.text).toMatch(/اللينك ده انتهى/);
     expect((await request(web()).get("/app/login/confirm?t=nope")).status).toBe(410);
   });
 });

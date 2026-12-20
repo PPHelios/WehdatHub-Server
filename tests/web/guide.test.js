@@ -52,9 +52,9 @@ test("signed in, the guide shows each role only what it can use", async () => {
 test("R1-R4: GET /app/guide returns HTTP 200 across all 5 tabs in Arabic and English", async () => {
   const tabs = [
     { key: "bot", arTerm: "أوامر البوت", enTerm: "Bot commands" },
-    { key: "units", arTerm: "إضافة وحدة جديدة", enTerm: "How to Add a New Unit" },
+    { key: "units", arTerm: "إزاي تضيف وحدة جديدة", enTerm: "How to Add a New Unit" },
     { key: "excel", arTerm: "رفع ملف الإكسيل", enTerm: "Excel Workbooks" },
-    { key: "chat", arTerm: "أرشيف الشات", enTerm: "WhatsApp Export Archives" },
+    { key: "chat", arTerm: "ملف الشات", enTerm: "WhatsApp Export Archives" },
     { key: "leads", arTerm: "تسجيل الليد الجديد", enTerm: "New Lead Registration" }
   ];
 

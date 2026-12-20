@@ -54,7 +54,7 @@ describe("owner overview rows (markup)", () => {
   test("Arabic copy and no inline style attributes", () => {
     const out = String(View.rows("ar", ov(), "overview"));
     expect(out).toContain("التفعيل");
-    expect(out).toContain("مش كفاية البيانات لسه");
+    expect(out).toContain("البيانات لسه مش كفاية");
     expect(out).not.toMatch(/\sstyle=/);
   });
 

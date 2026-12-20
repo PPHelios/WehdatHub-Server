@@ -119,7 +119,7 @@ test("Discard is remembered, starts discarded in the next import with a per-post
   expect(payload.discarded).toEqual([3]);
   const page = await agent.get(`/app/import/${again.body.id}`);
   expect(page.text).toMatch(/data-discarded-bar/);
-  expect(page.text).toContain("1 وحدة متجاهلة (1 من تحميل قبل كده)");
+  expect(page.text).toContain("1 وحدة متجاهلة (1 من استيراد قبل كده)");
   expect(page.text).toMatch(/data-restore="3"/);
   expect(page.text).toMatch(/data-restore-all/);
 
@@ -174,7 +174,7 @@ describe("the import date range, as in the app", () => {
     expect(page.text).toMatch(/name="range"/);
     expect(page.text).toMatch(/data-cp-until/);
     expect(page.text).toMatch(/name="until"/);
-    expect(page.text).toContain("من آخر تحميل");
+    expect(page.text).toContain("من آخر استيراد");
   });
 
   test("all, custom since/until (until inclusive) and a plain since", async () => {

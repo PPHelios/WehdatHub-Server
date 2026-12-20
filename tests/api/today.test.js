@@ -167,9 +167,9 @@ test("home priorities rank Waiting > 1h and intake alerts, with the waiting item
   expect(brokerRes.body.priorities.map((p) => p.id)).toEqual(["waiting-over-1h"]);
   expect(brokerRes.body.priorities[0]).toMatchObject({ canNudge: false, canAssign: false });
   // Uncontacted leads under 1h are distinct from waiting-over-1h; with 0 fresh remaining, new-leads is omitted.
-  // newLeads counts today's leads (Cairo day): from midnight to 2 AM the 2-hour-old lead is yesterday's.
-  const cairoDay = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(d);
-  expect(brokerRes.body.newLeads).toBe(cairoDay(new Date(twoHoursAgo)) === cairoDay(new Date()) ? 1 : 0);
+  // newLeads is windowed to the Cairo week (from Saturday): just after it starts, the 2-hour-old lead is last week's.
+  const weekStart = require("../../services/leads").windowFilter("week").windowFrom;
+  expect(brokerRes.body.newLeads).toBe(twoHoursAgo >= weekStart ? 1 : 0);
 });
 
 test("team_lead new-leads priority keeps scoped uncontacted leads under 1h and excludes intake alerts when sources are gated", async () => {
@@ -260,7 +260,7 @@ test("shared-unassigned: a broker sees and lists the unassigned leads only while
   await share(true);
   const on = await home("broker");
   expect(on.body.priorities).toContainEqual(expect.objectContaining({
-    id: "shared-unassigned", count: 1, urgency: "medium", action: { kind: "queue", queue: "unassigned" }, why: "1 ليد من غير بروكر تقدر تاخده"
+    id: "shared-unassigned", count: 1, urgency: "medium", action: { kind: "queue", queue: "unassigned" }, why: "ليد من غير بروكر تقدر تاخده"
   }));
   expect((await queueList()).map((l) => l.name)).toEqual(["Loose Lead"]);
 
