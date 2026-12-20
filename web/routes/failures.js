@@ -1,6 +1,8 @@
 // web/routes/failures.js — Failed and refused actions (services/failures.js), CRM owner only.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Failures = require("../../services/failures");
 const LeadRules = require("../../services/leadRules");
 const Authz = require("../../lib/authz");
@@ -53,7 +55,7 @@ ${shown.length
       return html`<li class="listrow"><span><span class="sev sev-${info.severity}">${SEV[info.severity][lang === "en" ? 1 : 0]}</span> <b>${r.error_code || "?"}</b> <span class="muted">${r.operation_type}${r.metadata?.route ? ` · ${r.metadata.method || ""} ${r.metadata.route}` : ""}${r.listing_code ? ` · ${r.listing_code}` : ""}</span><br>${lang === "en" ? info.en : info.ar}<br><span class="muted">${r.agency_name || "—"} · ${r.broker_name || "—"}</span></span><span class="muted" dir="ltr">${when(r.created_at)}</span></li>`;
     })}</ul>`
   : html`<p class="muted">${L(lang, "مفيش أخطاء في الفترة دي. 🎉", "No failures in this period. 🎉")}</p>`}
-<p class="row">${n > 0 ? html`<a class="btn secondary" href="${link(n - 1)}">${L(lang, "السابق", "Newer")}</a>` : ""}${more ? html`<a class="btn secondary" href="${link(n + 1)}">${L(lang, "التالي", "Older")}</a>` : ""}</p>`
+<p class="row">${n > 0 ? html`${Kit.button({ href: `${link(n - 1)}`, label: L(lang, "السابق", "Newer"), variant: "quiet" })}` : ""}${more ? html`${Kit.button({ href: `${link(n + 1)}`, label: L(lang, "التالي", "Older"), variant: "quiet" })}` : ""}</p>`
     });
   });
 }

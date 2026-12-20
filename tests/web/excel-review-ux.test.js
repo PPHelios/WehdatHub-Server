@@ -36,7 +36,7 @@ test("the Save all button says how many units are added and changed, and saves e
   // VR1 now has another price (changed), VR3 and VR4 are new.
   const r = await post(agent, csrf, { filename: "RENT.xlsx", tabs: [tab("Villette", [unitRow(1, "VR", "30k"), unitRow(3, "VR"), unitRow(4, "VR")])] });
   const page = await agent.get(r.body.url);
-  expect(page.text).toMatch(/data-apply-all data-confirm="[^"]*(Add 2 new units and change 1 existing|هنضيف 2 وحدة جديدة ونعدّل 1 وحدة)/);
+  expect(page.text).toMatch(/data-apply-all[^>]*data-confirm="[^"]*(Add 2 new units and change 1 existing|هنضيف 2 وحدة جديدة ونعدّل 1 وحدة)/);
   expect(page.text).toMatch(/data-diff-download/);
   const diff = await agent.get(`${r.body.url}/diff.xlsx`).buffer(true).parse(binary);
   expect(diff.status).toBe(200);

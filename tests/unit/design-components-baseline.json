@@ -1,18 +1,16 @@
 {
  "web/index.js": {
-  "oldClass": 10,
-  "h1": 6,
-  "emoji": 9
+  "emoji": 1
  },
  "web/routes/accessRequests.js": {
   "h1": 1,
   "rawButton": 3
  },
  "web/routes/accountDeletion.js": {
-  "oldClass": 15,
+  "oldClass": 8,
   "h1": 3,
   "rawButton": 1,
-  "emoji": 3
+  "emoji": 2
  },
  "web/routes/activityLog.js": {
   "oldClass": 3,
@@ -20,47 +18,43 @@
   "rawButton": 4
  },
  "web/routes/adminBoard.js": {
-  "oldClass": 23,
+  "oldClass": 8,
   "h1": 2,
   "rawButton": 1,
-  "emoji": 7
+  "emoji": 1
  },
  "web/routes/ads.js": {
-  "oldClass": 24,
+  "oldClass": 21,
   "h1": 1,
   "rawButton": 6,
   "emoji": 7
  },
  "web/routes/adsPage.js": {
-  "oldClass": 29,
+  "oldClass": 23,
   "h1": 2,
-  "rawButton": 10
+  "rawButton": 9
  },
  "web/routes/assistant.js": {
-  "oldClass": 24,
-  "rawButton": 8,
-  "emoji": 6
+  "oldClass": 8,
+  "rawButton": 1,
+  "emoji": 5
  },
  "web/routes/auth.js": {
-  "oldClass": 23,
+  "oldClass": 17,
   "h1": 6,
   "rawButton": 5,
   "emoji": 9
  },
  "web/routes/brochure.js": {
-  "oldClass": 6,
+  "oldClass": 3,
   "rawButton": 2,
-  "emoji": 6
- },
- "web/routes/campaigns.js": {
-  "oldClass": 4,
-  "emoji": 2
+  "emoji": 3
  },
  "web/routes/catalogue.js": {
-  "oldClass": 75,
+  "oldClass": 32,
   "h1": 1,
-  "rawButton": 21,
-  "emoji": 41
+  "rawButton": 1,
+  "emoji": 35
  },
  "web/routes/catalogueUpdates.js": {
   "oldClass": 4,
@@ -73,63 +67,61 @@
   "rawButton": 15
  },
  "web/routes/compare.js": {
-  "oldClass": 10,
+  "oldClass": 7,
   "h1": 1,
-  "rawButton": 3,
-  "emoji": 3
+  "emoji": 2
  },
  "web/routes/compoundAds.js": {
-  "oldClass": 30,
+  "oldClass": 25,
   "h1": 2,
   "rawButton": 4,
-  "emoji": 11
- },
- "web/routes/dashboard.js": {
-  "oldClass": 112,
-  "h1": 5,
-  "rawButton": 43,
-  "emoji": 74
- },
- "web/routes/deals.js": {
-  "oldClass": 8,
-  "h1": 1,
-  "rawButton": 20,
   "emoji": 10
  },
- "web/routes/failures.js": {
+ "web/routes/dashboard.js": {
+  "oldClass": 99,
+  "h1": 5,
+  "rawButton": 43,
+  "emoji": 70
+ },
+ "web/routes/deals.js": {
   "oldClass": 5,
+  "h1": 1,
+  "rawButton": 20,
+  "emoji": 9
+ },
+ "web/routes/failures.js": {
+  "oldClass": 1,
   "h1": 1,
   "rawButton": 1,
   "emoji": 2
  },
  "web/routes/gallery.js": {
-  "oldClass": 7,
-  "rawButton": 3,
-  "emoji": 6
+  "oldClass": 4,
+  "rawButton": 2,
+  "emoji": 4
  },
  "web/routes/globalProjects.js": {
-  "oldClass": 16,
+  "oldClass": 4,
   "rawButton": 4,
-  "emoji": 2
+  "emoji": 1
  },
  "web/routes/guide.js": {
   "oldClass": 33,
   "emoji": 113
  },
  "web/routes/home.js": {
-  "oldClass": 34,
+  "oldClass": 28,
   "h1": 5,
   "rawButton": 12,
   "emoji": 7
  },
  "web/routes/imports.js": {
-  "oldClass": 103,
+  "oldClass": 61,
   "h1": 7,
-  "rawButton": 38,
-  "emoji": 50
+  "rawButton": 6,
+  "emoji": 41
  },
  "web/routes/insights.js": {
-  "oldClass": 1,
   "h1": 1,
   "rawButton": 1
  },
@@ -137,92 +129,90 @@
   "emoji": 3
  },
  "web/routes/leadImports.js": {
-  "oldClass": 16,
+  "oldClass": 11,
   "h1": 4,
   "rawButton": 6,
-  "emoji": 22
+  "emoji": 19
  },
  "web/routes/leads.js": {
-  "oldClass": 81,
+  "oldClass": 42,
   "h1": 5,
-  "rawButton": 55,
-  "emoji": 128
+  "rawButton": 15,
+  "emoji": 108
  },
  "web/routes/legal.js": {
-  "oldClass": 4,
+  "oldClass": 2,
   "h1": 1,
   "emoji": 2
  },
  "web/routes/map.js": {
-  "oldClass": 54,
+  "oldClass": 30,
   "h1": 4,
-  "rawButton": 17,
-  "emoji": 10
+  "rawButton": 5,
+  "emoji": 9
  },
  "web/routes/market.js": {
-  "oldClass": 4,
+  "oldClass": 1,
   "h1": 1,
   "emoji": 1
  },
  "web/routes/notifications.js": {
-  "oldClass": 3,
+  "oldClass": 1,
   "h1": 1,
   "rawButton": 19
  },
  "web/routes/openedLinks.js": {
-  "oldClass": 13,
+  "oldClass": 7,
   "h1": 1,
-  "rawButton": 4,
   "emoji": 2
  },
  "web/routes/owners.js": {
-  "oldClass": 28,
+  "oldClass": 17,
   "h1": 3,
   "rawButton": 11,
-  "emoji": 30
+  "emoji": 28
  },
  "web/routes/passkeys.js": {
   "oldClass": 1,
   "rawButton": 6
  },
  "web/routes/plan.js": {
-  "oldClass": 20,
+  "oldClass": 17,
   "rawButton": 5,
-  "emoji": 14
+  "emoji": 13
  },
  "web/routes/portalEnquiries.js": {
-  "oldClass": 5,
+  "oldClass": 1,
   "rawButton": 4,
   "emoji": 12
  },
  "web/routes/priceSheets.js": {
-  "oldClass": 33,
+  "oldClass": 8,
   "h1": 1,
-  "rawButton": 8,
-  "emoji": 29
+  "rawButton": 1,
+  "emoji": 20
  },
  "web/routes/publicUnit.js": {
-  "oldClass": 26,
+  "oldClass": 23,
   "h1": 4,
   "rawButton": 1,
-  "emoji": 28
+  "emoji": 26
  },
  "web/routes/report.js": {
-  "oldClass": 7,
+  "oldClass": 3,
   "h1": 2,
-  "rawButton": 1,
   "emoji": 2
  },
  "web/routes/requests.js": {
   "oldClass": 3,
   "h1": 1,
-  "rawButton": 10
+  "rawButton": 8
  },
  "web/routes/search.js": {
-  "oldClass": 39,
+  "oldClass": 29,
   "h1": 2,
-  "rawButton": 6,
-  "emoji": 29
+  "rawButton": 2,
+  "emoji": 28
  },
  "web/routes/searchReview.js": {
   "oldClass": 19,
@@ -231,49 +221,49 @@
   "emoji": 2
  },
  "web/routes/settings.js": {
-  "oldClass": 13,
+  "oldClass": 5,
   "h1": 1,
   "rawButton": 33,
-  "emoji": 22
+  "emoji": 20
  },
  "web/routes/signup.js": {
-  "oldClass": 5,
+  "oldClass": 4,
   "h1": 2,
   "rawButton": 1,
   "emoji": 1
  },
  "web/routes/sources.js": {
-  "oldClass": 4,
+  "oldClass": 3,
   "h1": 1,
   "emoji": 1
  },
  "web/routes/team.js": {
-  "oldClass": 56,
+  "oldClass": 24,
   "h1": 3,
-  "rawButton": 26,
-  "emoji": 40
+  "rawButton": 25,
+  "emoji": 28
  },
  "web/routes/unitForm.js": {
   "h1": 1,
   "emoji": 45
  },
  "web/routes/units.js": {
-  "oldClass": 72,
+  "oldClass": 48,
   "h1": 6,
-  "rawButton": 34,
-  "emoji": 33
+  "rawButton": 33,
+  "emoji": 31
  },
  "web/routes/usage.js": {
-  "oldClass": 8,
+  "oldClass": 5,
   "h1": 3,
   "rawButton": 4,
-  "emoji": 7
+  "emoji": 4
  },
  "web/routes/viewing.js": {
-  "oldClass": 14,
+  "oldClass": 7,
   "h1": 2,
   "rawButton": 2,
-  "emoji": 17
+  "emoji": 13
  },
  "web/routes/winLoss.js": {
   "oldClass": 2,
@@ -294,13 +284,11 @@
   "emoji": 4
  },
  "web/views/campaigns.js": {
-  "oldClass": 2,
   "h1": 2,
   "rawButton": 5
  },
  "web/views/catalogueList.js": {
-  "oldClass": 15,
-  "rawButton": 1
+  "oldClass": 6
  },
  "web/views/charts.js": {
   "oldClass": 1
@@ -311,24 +299,19 @@
   "emoji": 3
  },
  "web/views/coldCalls.js": {
-  "oldClass": 146,
+  "oldClass": 74,
   "h1": 7,
-  "rawButton": 31,
-  "emoji": 41
- },
- "web/views/empty.js": {
-  "oldClass": 2,
-  "rawButton": 5
+  "rawButton": 3,
+  "emoji": 23
  },
  "web/views/importEditor.js": {
-  "tel": 1,
   "emoji": 10
  },
  "web/views/leads.js": {
-  "oldClass": 36,
+  "oldClass": 20,
   "h1": 1,
-  "rawButton": 8,
-  "emoji": 18
+  "rawButton": 2,
+  "emoji": 13
  },
  "web/views/ownerOverview.js": {
   "oldClass": 6
@@ -342,7 +325,7 @@
   "oldClass": 4
  },
  "web/views/projectForm.js": {
-  "oldClass": 13,
+  "oldClass": 9,
   "rawButton": 2,
   "emoji": 1
  },
@@ -357,8 +340,7 @@
   "rawButton": 1
  },
  "web/views/searchForm.js": {
-  "oldClass": 5,
-  "rawButton": 1
+  "oldClass": 3
  },
  "web/views/searchHelp.js": {
   "oldClass": 2
@@ -374,9 +356,8 @@
   "rawButton": 6
  },
  "web/views/unitForm.js": {
-  "oldClass": 35,
-  "tel": 1,
-  "rawButton": 11
+  "oldClass": 5,
+  "rawButton": 3
  },
  "web/views/units.js": {
   "oldClass": 15,

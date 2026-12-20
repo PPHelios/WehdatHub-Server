@@ -1,6 +1,8 @@
 // web/routes/notifications.js — The website inbox (every notification, silently) and the managers' notification log
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Notifications = require("../../lib/notifications");
 const { MANAGER_ROLES } = require("../../lib/authz");
 const { html } = require("../html");
@@ -176,7 +178,7 @@ ${manager ? html`<section class="ui-card">
   <label class="ui-field">${L(lang, "مين", "Who")}
     <select name="person"><option value="">${L(lang, "الكل", "Everyone")}</option>${people.map((p) => html`<option value="${p.id}"${p.id === person ? html` selected` : ""}>${p.name}</option>`)}</select></label>
   <button type="submit" class="secondary">${L(lang, "فلتر", "Filter")}</button>
-  ${fromDay || toDay || person ? html`<a class="btn secondary" href="/app/notifications/log">${L(lang, "امسح الفلاتر", "Clear filters")}</a>` : ""}
+  ${fromDay || toDay || person ? html`${Kit.button({ href: "/app/notifications/log", label: L(lang, "امسح الفلاتر", "Clear filters"), variant: "quiet" })}` : ""}
 </form>
 <div class="scroll"><table>
 <thead><tr><th>${L(lang, "الوقت", "Time")}</th><th>${L(lang, "البروكر", "Broker")}</th><th>${L(lang, "التنبيه", "Alert")}</th><th>${L(lang, "القناة", "Channel")}</th><th>${L(lang, "السبب", "Why")}</th><th>${L(lang, "الحالة", "Status")}</th></tr></thead>

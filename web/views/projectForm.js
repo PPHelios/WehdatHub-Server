@@ -3,6 +3,8 @@
 // searchable developer list with "add a new one", and clear required (*) and optional fields.
 "use strict";
 
+const Kit = require("./kit");
+
 const Rules = require("../../domain/fieldRules");
 const Describe = require("../../domain/describe");
 const { html, raw } = require("../html");
@@ -45,7 +47,7 @@ function projectForm({ values: v = {}, mode = "new", action, lang = "ar", areas 
   };
   return html`<form id="project-form" method="post" action="${action}"${mode === "new" ? raw(' enctype="multipart/form-data"') : ""} class="stack uf${mode === "edit" ? " uf-edit" : ""}" data-progress data-project-form
     data-msg-read="${msgs.read}" data-msg-none="${msgs.none}" data-msg-check="${msgs.check}" data-msg-add="${msgs.add}" data-msg-new="${msgs.new}" data-msg-known="${msgs.known}" data-msg-open="${msgs.open}" data-labels="${msgs.labels}"${stepped ? html` data-steps="${steps.join("|")}" data-next="${L(lang, "التالي", "Next")}" data-prev="${L(lang, "رجوع", "Back")}"` : ""}>
-  ${error ? html`<p class="card notice bad" role="alert">${error}</p>` : ""}
+  ${error ? Kit.notice({ tone: "bad", text: error }) : ""}
   <p class="uf-legend muted">${L(lang, "الخانات اللي عليها * مطلوبة. الباقي اختياري: املأ اللي الرسالة بتقوله بس.", "Fields marked * are required. Everything else is optional: fill only what the message says.")}</p>
   ${mode === "edit" ? html`<nav class="uf-jump" aria-label="${L(lang, "أقسام الفورم", "Form sections")}">${steps.map((s, i) => html`<a href="#pf-${i + 1}" data-step-link="${i + 1}">${s}</a>`)}</nav>` : ""}
 
@@ -111,7 +113,7 @@ function projectForm({ values: v = {}, mode = "new", action, lang = "ar", areas 
 
   <div class="row uf-save" data-step="3" data-save-row>
     <button type="submit" data-project-save>${mode === "edit" ? L(lang, "حفظ المشروع", "Save project") : L(lang, "إضافة المشروع", "Add project")}</button>
-    <a class="btn secondary" href="${cancelHref}">${L(lang, "إلغاء", "Cancel")}</a>
+    ${Kit.button({ href: cancelHref, label: L(lang, "إلغاء", "Cancel"), variant: "quiet" })}
   </div>
 </form>`;
 }

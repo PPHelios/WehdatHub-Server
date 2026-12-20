@@ -3,6 +3,8 @@
 // runs in the background with a progress bar, and the template. Nothing is written before the apply.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const express = require("express");
 const RateLimit = require("../../lib/rateLimit");
 const Sheets = require("../../lib/sheets");
@@ -63,7 +65,7 @@ function formBody(req, { error = null, assets = null } = {}) {
   const lang = langOf(req);
   const manager = isManager(req.session.broker);
   return html`<div class="ui-form-col"><h1>${L(lang, "استيراد ليدز من ملف", "Import leads from a file")}</h1>
-${error ? html`<p class="card notice bad" role="alert">⚠️ ${error}</p>` : ""}
+${error ? Kit.notice({ tone: "bad", text: error }) : ""}
 <form method="post" action="/app/leads/import" enctype="multipart/form-data" class="ui-card ui-form-page ui-compact-form import-form" data-progress data-people-grid data-grid-url="/app/leads/import/grid">
   <input type="hidden" name="_csrf" value="${req.session.csrf}">
   <p class="ui-muted">${L(lang, "ملف CSV أو إكسيل (.xlsx)، لحد 5 ميجا و5,000 صف. لازم عمود الموبايل؛ الباقي اختياري. هنوريك كل صف هيعمل إيه قبل أي حفظ.", "A CSV or Excel (.xlsx) file, up to 5 MB and 5,000 rows. The phone column is required; the rest is optional. You see what each row will do before anything is saved.")}</p>
@@ -177,7 +179,7 @@ function resultBody(imp, lang, csrf) {
     <input type="hidden" name="_csrf" value="${csrf}">
     <button type="submit">${L(lang, "كمّل الاستيراد", "Resume import")}</button>
   </form>` : ""}
-  <a class="btn" href="/app/leads">👤 ${L(lang, "الليدز", "Leads")}</a>
+  ${Kit.button({ href: "/app/leads", label: L(lang, "الليدز", "Leads") })}
 </div>`;
 }
 
@@ -320,7 +322,7 @@ function register(web, { pool, page, assets = null }) {
     const imp = await Imports.loadImport(pool, broker, req.params.id);
     if (!imp || imp.kind !== "leads") return next();
     if (!(await LeadImports.startApply(pool, broker, imp.id))) {
-      return importPage(req, res, html`<p class="card notice bad">⚠️ ${L(lang, "الاستيراد ده اتطبق قبل كده أو انتهت صلاحيته.", "This import was already applied or has expired.")} <a href="/app/leads/import/${imp.id}">${L(lang, "عرض", "View")}</a></p>`, 409);
+      return importPage(req, res, Kit.notice({ tone: "bad", text: html`${L(lang, "الاستيراد ده اتطبق قبل كده أو انتهت صلاحيته.", "This import was already applied or has expired.")} <a href="/app/leads/import/${imp.id}">${L(lang, "عرض", "View")}</a>` }), 409);
     }
     return res.redirect(303, `/app/leads/import/${imp.id}`);
   });

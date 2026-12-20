@@ -2,6 +2,8 @@
 // "refine and see all" (?f=<filters token> from WhatsApp links) and saved searches.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Switches = require("../../services/aiSwitches");
 const Shadow = require("../../services/searchShadow");
 const Search = require("../../services/search");
@@ -69,9 +71,9 @@ function pager(token, page, total, lang, sl = null, st = "active") {
   if (pages <= 1) return "";
   const link = (p) => `/app/search?f=${token}&page=${p}${st !== "active" ? `&st=${st}` : ""}${sl ? `&sl=${sl}` : ""}`;
   return html`<nav class="row" aria-label="pages">
-  ${page > 1 ? html`<a class="btn secondary" href="${link(page - 1)}">${L(lang, "→ السابق", "← Previous")}</a>` : ""}
+  ${page > 1 ? html`${Kit.button({ href: `${link(page - 1)}`, label: L(lang, "السابق", "Previous"), variant: "quiet" })}` : ""}
   <span class="muted">${page} / ${pages}</span>
-  ${page < pages ? html`<a class="btn secondary" href="${link(page + 1)}">${L(lang, "التالي ←", "Next →")}</a>` : ""}
+  ${page < pages ? html`${Kit.button({ href: `${link(page + 1)}`, label: L(lang, "التالي", "Next"), variant: "quiet" })}` : ""}
 </nav>`;
 }
 
@@ -100,7 +102,7 @@ function understoodBlock({ meta = {}, source = null, filters, logId = null, q = 
   ${termWords ? html`<p class="muted small">${L(lang, "كلمات اتدور بيها كاسم مكان:", "Words searched as a place name:")} ${termWords}</p>` : ""}
   ${logId
     ? html`<div class="row">
-    <form method="post" action="/app/search/report" class="row"><input type="hidden" name="sl" value="${logId}"><button type="submit" class="secondary small" data-report>🚩 ${L(lang, "البحث ده غلط؟", "Wrong search?")}</button></form>
+    <form method="post" action="/app/search/report" class="row"><input type="hidden" name="sl" value="${logId}">${Kit.button({ label: L(lang, "البحث ده غلط؟", "Wrong search?"), variant: "quiet", size: "sm", data: { report: true } })}</form>
     ${canAsk && q ? html`<a class="btn secondary small" href="/app/search?q=${encodeURIComponent(q)}&ai=1&sl=${logId}${filters.market ? `&market=${encodeURIComponent(filters.market)}` : ""}" data-ask-ai data-ai="search_ai">🤖 ${L(lang, "ابحث تاني بالذكاء الاصطناعي", "Search again with AI")}</a>` : ""}
   </div>`
     : ""}
@@ -193,7 +195,7 @@ ${filters.code || st !== "active" || isDataEntry(Vis.viewer()) ? "" : html`<p><a
     <input type="hidden" name="f" value="${token}">
     <label>${L(lang, "اسم البحث", "Name")}<input name="name" required maxlength="80" value="${interp.slice(0, 80)}"></label>
     <label class="check"><input type="checkbox" name="alerts" value="1" data-alerts> ${L(lang, "نبهني لما وحدة جديدة تناسب (طلب ليد، بحد أقصى 30)", "Alert me when a new unit fits (a client request, 30 at most)")}</label>
-    <button type="submit" data-no-tg-main>${L(lang, "حفظ", "Save")}</button>
+    ${Kit.button({ label: L(lang, "حفظ", "Save"), data: { "no-tg-main": true } })}
   </form></details>`}</div>
   <ol class="results" start="${res.offset + 1}">${res.rows.map((r) => resultItem(r, lang, { thumb: covers.get(r.id), mine: Boolean(brokerId && r.broker_id === brokerId), ask: asks.get(r.id) || null, restore: restorable.has(r.code), badge: st === "active" ? "" : L(lang, STATUS_LABEL[st][0], STATUS_LABEL[st][1]), back: `/app/search?f=${token}${st !== "active" ? `&st=${st}` : ""}${page > 1 ? `&page=${page}` : ""}${sl ? `&sl=${sl}` : ""}` }))}</ol>
   ${pager(token, page, res.total, lang, sl, st)}
@@ -222,7 +224,7 @@ function register(web, { pool, page }) {
     // A search link (?f=) is the result of an earlier search: Back and reloads use it without asking the AI again.
     if (q && !req.query.f) {
       const gate = await RateLimit.hit(pool, `search:broker:${broker.id}`, RateLimit.LIMITS.searchBroker);
-      if (!gate.allowed) return page(req, res, { title: L(lang, "بحث", "Search"), nav: "search", body: html`${searchBox(q, lang, { market })}<p class="card notice bad">⏳ ${L(lang, "بحث كتير في دقيقة. استنى شوية.", "Too many searches in a minute. Wait a moment.")}</p>` }, 429);
+      if (!gate.allowed) return page(req, res, { title: L(lang, "بحث", "Search"), nav: "search", body: html`${searchBox(q, lang, { market })}${Kit.notice({ tone: "bad", text: html`⏳ ${L(lang, "بحث كتير في دقيقة. استنى شوية.", "Too many searches in a minute. Wait a moment.")}` })}` }, 429);
       const parsed = await Search.parseRequest(AI, { text: q, ctx: { ...searchCtx(req), voicePaid: Charge.voicePaid(req.query.vt, broker.id, q) }, forceAi, aiAllowed: await aiAllowed(req) });
       parse = parsed;
       source = parsed.source;
@@ -332,7 +334,7 @@ ${results}`
       title: L(lang, "بحث", "Search"),
       nav: "search",
       body: html`<p class="card notice ${ok ? "ok" : "bad"}">${ok ? L(lang, "🚩 اتسجل. شكرا، هنراجعه.", "🚩 Reported. Thank you, we will review it.") : L(lang, "مش لاقي البحث ده.", "That search was not found.")}</p>
-<p><a class="btn secondary" href="/app/search">${L(lang, "بحث جديد", "New search")}</a></p>`
+<p>${Kit.button({ href: "/app/search", label: L(lang, "بحث جديد", "New search"), variant: "quiet" })}</p>`
     }, ok ? 200 : 404);
   });
 
@@ -384,7 +386,7 @@ ${items.length
   <div class="tracking-footer"><div class="tracking-counts"><span class="ui-pill">${L(lang, `${total} وحدة`, `${total} unit(s)`)}</span>
   ${fresh ? html`<span class="ok" data-new="${fresh}">🆕 ${L(lang, `${fresh} جديد`, `${fresh} new`)}</span>` : ""}
   </div>
-  <form method="post" action="/app/searches/${s.id}/delete" data-confirm="${L(lang, `تمسح البحث «${s.name}»؟ مش هينفع ترجع.`, `Delete the saved search “${s.name}”? This can't be undone.`)}"><button class="ui-btn quiet tracking-danger" type="submit">${icon("trash", 16)} ${L(lang, "حذف", "Delete")}</button></form></div>
+  <form method="post" action="/app/searches/${s.id}/delete" data-confirm="${L(lang, `تمسح البحث «${s.name}»؟ مش هينفع ترجع.`, `Delete the saved search “${s.name}”? This can't be undone.`)}">${Kit.button({ label: L(lang, "حذف", "Delete"), variant: "quiet", icon: "trash", cls: "tracking-danger" })}</form></div>
 </li>`
     )}</ul>`
   : html`<p class="card">${L(lang, "مفيش بحث محفوظ لسه. ابحث ودوس «احفظ البحث».", "No saved searches yet. Run a search, then choose Save search.")} <a class="ui-btn quiet" href="/app/search">${L(lang, "ابدأ بحث", "Start a search")}</a></p>`}`

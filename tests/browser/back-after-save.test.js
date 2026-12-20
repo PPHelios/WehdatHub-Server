@@ -105,7 +105,7 @@ test("an error sent back on a long page is shown where the person is: toast and 
   await pg.click('button[type=submit][data-tg-main]');
   await pg.waitForLoadState("networkidle");
   const seen = await pg.evaluate(() => {
-    const n = document.querySelector("#main .notice.bad:not([hidden])");
+    const n = document.querySelector("#main :is(.notice, .ui-notice).bad:not([hidden])");
     const t = document.querySelector("[data-toast-box]");
     if (!n) return { notice: false };
     const r = n.getBoundingClientRect();

@@ -1,6 +1,8 @@
 // web/views/searchForm.js — The refine form: every search filter as a field, prefilled from filters
 "use strict";
 
+const Kit = require("./kit");
+
 const Describe = require("../../domain/describe");
 const Features = require("../../domain/features");
 const Places = require("../../domain/places");
@@ -103,7 +105,7 @@ function refineForm(filters, lang = "ar", { open = false, action = "/app/search"
   )}
     <label>${L(lang, "مميزات تانية (افصل بفاصلة)", "Other features (comma separated)")}<input name="other" value="${v.other}"></label>`)}
   ${group(L(lang, "كود الوحدة", "Unit code"), any(v.code), html`<label>${L(lang, "كود الوحدة", "Unit code")}<input name="code" value="${v.code}" dir="ltr"></label>`)}
-  <div class="row sheet-actions"><button type="submit">${submit || L(lang, "بحث", "Search")}</button>${clear ? html`<a class="btn secondary" href="${clear}">${L(lang, "مسح", "Clear")}</a>` : ""}</div>
+  <div class="row sheet-actions">${Kit.button({ label: submit || L(lang, "بحث", "Search") })}${clear ? html`${Kit.button({ href: clear, label: L(lang, "مسح", "Clear"), variant: "quiet" })}` : ""}</div>
 </form>
 ${placeList()}
 </details>`;

@@ -5,6 +5,8 @@
 // The agency's owner and managers only (owner, 2026-11-28: not team leads); everyone else gets the ordinary 404. Prepare ad uses all of it.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Authz = require("../../lib/authz");
 const Watermark = require("../../lib/watermark");
 const CompoundAds = require("../../services/compoundAds");
@@ -56,7 +58,7 @@ function register(web, { pool, page }) {
 <p class="muted">${L(lang, "الإعدادات دي بتظهر في «جهّز إعلان» لكل البروكرز في الشركة.", "Manage the descriptions, ad text and photo branding your team uses in Prepare ad.")}</p>
 </header>${tabsNav(lang, tab)}${body}</div>` }, status);
   const savedNote = (req, lang) => (req.query.saved === "1" ? html`<p class="card ok" role="status">${icon("check", 16)} ${L(lang, "اتحفظ.", "Saved.")}</p>` : "");
-  const errorNote = (lang, error) => (error ? html`<p class="card notice bad" role="alert">${ERRORS[error] ? pick(ERRORS[error], lang) : error}</p>` : "");
+  const errorNote = (lang, error) => (error ? Kit.notice({ tone: "bad", text: ERRORS[error] ? pick(ERRORS[error], lang) : error }) : "");
 
   // ---- Compounds tab -------------------------------------------------------------------------------------------------------
   async function compoundsTab(req, res, lang) {
@@ -91,7 +93,7 @@ ${r.items.length ? html`<div class="ads-heading"><h2>${L(lang, "وصف الكم�
       text: L(lang, "دوّر باسم الكمبوند بالعربي أو الإنجليزي في كل الكمبوندات.", "Search all compounds by their Arabic or English name."),
       href: link({ page: "1", filter: "all", q: "" }), label: L(lang, "كل الكمبوندات", "Browse all compounds")
     })}
-${r.pages > 1 ? html`<nav class="row" aria-label="${L(lang, "صفحات", "Pages")}">${r.page > 1 ? html`<a href="${link({ page: String(r.page - 1) })}">${L(lang, "السابقة", "Previous")}</a>` : ""}<span class="muted">${r.page} / ${r.pages}</span>${r.page < r.pages ? html`<a href="${link({ page: String(r.page + 1) })}">${L(lang, "التالية", "Next")}</a>` : ""}</nav>` : ""}`);
+${Kit.pager({ page: r.page, pages: r.pages, lang, link: (n) => link({ page: String(n) }) })}`);
   }
 
   // ---- Ad style tab --------------------------------------------------------------------------------------------------------
@@ -230,11 +232,11 @@ ${r.libraryUpdated ? html`<p class="card notice" data-library-updated>${L(lang, 
     <p class="muted small">${L(lang, "نسختكم بتوصل لـ WehdatHub للمراجعة، وممكن تتضاف للمكتبة من غير اسم الشركة.", "Your version reaches WehdatHub for review and may be added to the library without your agency's name.")}</p>
     <button type="submit" class="ui-btn">${L(lang, "احفظ نسختنا", "Save our version")}</button>
   </form>
-  ${r.own ? html`<form method="post" action="${BASE}/compounds/${lib.place_id}/reset" data-confirm="${L(lang, "نرجع لوصف WehdatHub ونمسح نسختنا؟", "Go back to the WehdatHub text and delete our version?")}"><button type="submit" class="link" data-reset-own>${L(lang, "ارجع لوصف WehdatHub", "Back to the WehdatHub version")}</button></form>` : ""}`
+  ${r.own ? html`<form method="post" action="${BASE}/compounds/${lib.place_id}/reset" data-confirm="${L(lang, "نرجع لوصف WehdatHub ونمسح نسختنا؟", "Go back to the WehdatHub text and delete our version?")}">${Kit.button({ label: L(lang, "ارجع لوصف WehdatHub", "Back to the WehdatHub version"), variant: "quiet", size: "sm", data: { "reset-own": true } })}</form>` : ""}`
     : r.own ? readOnly(r.own) : ""}
 </section>
 ${sample ? html`<p><a class="btn secondary small" href="/app/units/${encodeURIComponent(sample)}/ad" data-try-ad>${icon("send", 16)} ${L(lang, `شوفه في إعلان ${sample}`, `See it in the ad for ${sample}`)}</a></p>` : ""}
-<p><a class="btn secondary small" href="${BASE}?tab=compounds">${L(lang, "رجوع للكمبوندات", "Back to compounds")}</a></p></div>` }, status);
+<p>${Kit.button({ href: `${BASE}?tab=compounds`, label: L(lang, "رجوع للكمبوندات", "Back to compounds"), variant: "quiet", size: "sm" })}</p></div>` }, status);
   }
 
   web.get("/ads/compounds/:placeId", guarded((req, res, lang, mode) => compoundView(req, res, lang, mode)));

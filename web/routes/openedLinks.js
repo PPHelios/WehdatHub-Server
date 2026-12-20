@@ -3,6 +3,8 @@
 // (web/html.js and web/index.js keep it out of their menu and paths).
 "use strict";
 
+const Kit = require("../views/kit");
+
 const OpenedLinks = require("../../services/openedLinks");
 const Card = require("../../domain/leadCard");
 const Authz = require("../../lib/authz");
@@ -28,7 +30,7 @@ function filtersForm({ f, lang, brokers, teamLeads, manager }) {
   const sel = (name, value, options, label) =>
     html`<label>${label}<select name="${name}">${options.map(([v, text]) => html`<option value="${v}"${v === value ? html` selected` : ""}>${text}</option>`)}</select></label>`;
   return html`<form method="get" action="/app/links" class="stack" data-links-filters>
-  <div class="searchbox">${icon("search", 20)}<input name="q" value="${f.q}" dir="auto" aria-label="${L(lang, "بحث برقم أو اسم الليد أو كود الوحدة", "Search by number, lead name or unit code")}" placeholder="${L(lang, "رقم الليد، اسمه، أو كود الوحدة", "Client number, name or unit code")}"><button type="submit" class="sr-only">${L(lang, "بحث", "Search")}</button></div>
+  <div class="searchbox">${icon("search", 20)}<input name="q" value="${f.q}" dir="auto" aria-label="${L(lang, "بحث برقم أو اسم الليد أو كود الوحدة", "Search by number, lead name or unit code")}" placeholder="${L(lang, "رقم الليد، اسمه، أو كود الوحدة", "Client number, name or unit code")}">${Kit.button({ label: L(lang, "بحث", "Search"), cls: "sr-only" })}</div>
   <details class="card sheet"${f.status !== "all" || f.channel !== "all" || f.broker || f.team ? html` open` : ""}><summary>${L(lang, "الفلاتر", "Filters")}</summary>
     <div class="grid two">
       ${sel("status", f.status, Object.keys(STATUS_LABEL).map((k) => [k, L(lang, ...STATUS_LABEL[k])]), L(lang, "الحالة", "Status"))}
@@ -37,7 +39,7 @@ function filtersForm({ f, lang, brokers, teamLeads, manager }) {
       ${manager ? sel("team", f.team || "", [["", L(lang, "كل الفرق", "All teams")], ...teamLeads.map((t) => [t.id, t.name])], L(lang, "الفريق", "Team")) : ""}
       ${manager ? sel("broker", f.broker || "", [["", L(lang, "كل البروكرز", "All brokers")], ...brokers.map((b) => [b.id, b.name])], L(lang, "البروكر", "Broker")) : ""}
     </div>
-    <div class="row sheet-actions"><button type="submit">${L(lang, "تطبيق", "Apply")}</button><a class="btn secondary" href="/app/links">${L(lang, "مسح", "Clear")}</a></div>
+    <div class="row sheet-actions">${Kit.button({ label: L(lang, "تطبيق", "Apply") })}${Kit.button({ href: "/app/links", label: L(lang, "مسح", "Clear"), variant: "quiet" })}</div>
   </details>
 </form>`;
 }
@@ -57,7 +59,7 @@ function linkRow(r, lang) {
   ${r.devices > 1 ? html`<p class="small" data-devices="${r.devices}">📱 ${L(lang, `اتفتح من ${r.devices} أجهزة: ممكن اتبعت تاني`, `opened from ${r.devices} devices: it may have been forwarded`)}</p>` : ""}
   ${r.note ? html`<p class="muted small">📝 ${r.note}</p>` : ""}
   <p class="small"><b>${L(lang, `اتفتح ${r.open_count} مرة`, `Opened ${r.open_count} time(s)`)}</b>${r.last_opened_at ? html` · ${L(lang, "آخر مرة اتفتح", "last")} <span dir="ltr">${when(r.last_opened_at, lang)}</span>` : ""}</p>
-  <div class="tracking-actions"><form method="post" action="/app/links/${r.token_hash}/revoke" class="inline" data-confirm="${L(lang, "توقف الرابط ده؟ العميل مش هيقدر يفتحه تاني.", "Stop this link? The client will not be able to open it again.")}"><button type="submit" class="ui-btn quiet tracking-danger" data-revoke-link>${L(lang, "وقّف الرابط", "Stop this link")}</button></form></div>
+  <div class="tracking-actions"><form method="post" action="/app/links/${r.token_hash}/revoke" class="inline" data-confirm="${L(lang, "توقف الرابط ده؟ العميل مش هيقدر يفتحه تاني.", "Stop this link? The client will not be able to open it again.")}">${Kit.button({ label: L(lang, "وقّف الرابط", "Stop this link"), variant: "quiet", cls: "tracking-danger", data: { "revoke-link": true } })}</form></div>
   ${r.open_count > 0 ? html`<details class="tracking-history" data-opens-detail hx-get="/app/links/${r.token_hash}/opens" hx-trigger="toggle once" hx-target="this" hx-swap="beforeend"><summary>${L(lang, "سجل فتح الرابط", "Open history")}</summary></details>` : ""}
 </li>`;
 }
@@ -121,7 +123,7 @@ ${filtersForm({ f, lang, brokers, teamLeads, manager })}
 <p class="muted small" data-total="${out.total}">${L(lang, `${out.total} رابط`, `${out.total} link(s)`)}${out.pages > 1 ? L(lang, ` · صفحة ${out.page + 1} من ${out.pages}`, ` · page ${out.page + 1} of ${out.pages}`) : ""}</p>
 ${out.rows.length
   ? html`<ol class="results">${out.rows.map((r) => linkRow(r, lang))}</ol>
-<nav class="row" aria-label="${L(lang, "الصفحات", "Pages")}">${out.page > 0 ? html`<a class="btn secondary" href="${pageLink(out.page - 1)}">${L(lang, "→ السابق", "← Previous")}</a>` : html`<span></span>`}${out.page + 1 < out.pages ? html`<a class="btn secondary" href="${pageLink(out.page + 1)}">${L(lang, "التالي ←", "Next →")}</a>` : ""}</nav>`
+${Kit.pager({ page: out.page + 1, pages: out.pages, lang, link: (n) => pageLink(n - 1) })}`
   : emptyState({ lang, total0: true, text: L(lang, "مفيش روابط بالشروط دي.", "No links match.") })}`;
     return page(req, res, { title: L(lang, "اللينكات المرسلة", "Sent links"), nav: "links", body });
   });

@@ -2,6 +2,8 @@
 // active units and gets one link (/<agency>/compare/<token>) to send; the page shows client-safe facts side by side.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Compare = require("../../lib/compareLinks");
 const { html } = require("../html");
 
@@ -22,15 +24,15 @@ ${error ? html`<p class="notice bad card" data-compare-error="${error.code}">${e
 ${fresh
   ? html`<section class="card notice ok" id="compare-link"><h2>✅ ${L(lang, "اللينك جاهز", "The link is ready")}</h2>
   <p class="share-url" data-compare-url>${fresh.url}</p>
-  <p class="row"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(`${L(fresh.lang, "مقارنة الوحدات", "Unit comparison")} ${fresh.codes.join(" · ")}\n🔗 ${fresh.url}`)}" rel="noopener">${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a> <button type="button" class="secondary small" data-copy="[data-compare-url]" data-copy-fail="${L(lang, "مقدرتش أنسخ اللينك. حدده وانسخه بإيدك.", "Couldn't copy the link. Select it and copy it yourself.")}">🔗 ${L(lang, "انسخ اللينك", "Copy link")}</button></p></section>`
+  <p class="row"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(`${L(fresh.lang, "مقارنة الوحدات", "Unit comparison")} ${fresh.codes.join(" · ")}\n🔗 ${fresh.url}`)}" rel="noopener">${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a> ${Kit.button({ label: L(lang, "انسخ اللينك", "Copy link"), type: "button", variant: "quiet", size: "sm", data: { copy: "[data-compare-url]", "copy-fail": L(lang, "مقدرتش أنسخ اللينك. حدده وانسخه بإيدك.", "Couldn't copy the link. Select it and copy it yourself.") } })}</p></section>`
   : ""}
 <form method="post" action="/app/compare" class="card stack">
   <p class="muted">${L(lang, "اكتب كود 2 أو 3 وحدات متاحة. العميل بيشوف السعر وسعر المتر والمواصفات وأول نظام سداد والتسليم جنب بعض، من غير أي بيانات داخلية.", "Enter 2 or 3 available unit codes. The client sees price, price per m², details, the first payment plan and delivery side by side, with nothing internal.")}</p>
   <div class="compare-fields">${slots.map((c, i) => html`<input name="code" value="${c}" dir="ltr" size="10" placeholder="${L(lang, `كود ${i + 1}`, `Code ${i + 1}`)}" aria-label="${L(lang, `كود ${i + 1}`, `Code ${i + 1}`)}">`)}</div>
   <label>${L(lang, "لغة الصفحة", "Page language")} <select name="lang"><option value="ar">عربي</option><option value="en">English</option></select></label>
-  <button type="submit">${L(lang, "اعمل لينك المقارنة", "Make the comparison link")}</button>
+  ${Kit.button({ label: L(lang, "اعمل لينك المقارنة", "Make the comparison link") })}
 </form>
-${recent.length ? html`<section class="card"><h2>${L(lang, "مقارناتك", "Your comparisons")}</h2><ul class="muted">${recent.map((r) => html`<li data-compare-opens="${r.open_count}">${day(r.created_at)} · ${r.codes.join(" · ")} · ${L(lang, `اتفتح ${r.open_count} مرة`, `opened ${r.open_count} time(s)`)} <form method="post" action="/app/links/${r.token_hash}/revoke" class="inline" data-confirm="${L(lang, "توقف اللينك ده؟ العميل مش هيقدر يفتحه تاني.", "Stop this link? The client will not be able to open it again.")}"><button type="submit" class="link" data-revoke-link>${L(lang, "وقّف اللينك", "Stop this link")}</button></form></li>`)}</ul></section>` : ""}`
+${recent.length ? html`<section class="card"><h2>${L(lang, "مقارناتك", "Your comparisons")}</h2><ul class="muted">${recent.map((r) => html`<li data-compare-opens="${r.open_count}">${day(r.created_at)} · ${r.codes.join(" · ")} · ${L(lang, `اتفتح ${r.open_count} مرة`, `opened ${r.open_count} time(s)`)} <form method="post" action="/app/links/${r.token_hash}/revoke" class="inline" data-confirm="${L(lang, "توقف اللينك ده؟ العميل مش هيقدر يفتحه تاني.", "Stop this link? The client will not be able to open it again.")}">${Kit.button({ label: L(lang, "وقّف اللينك", "Stop this link"), variant: "quiet", danger: true, size: "sm", icon: "stop", data: { "revoke-link": true } })}</form></li>`)}</ul></section>` : ""}`
     }, status);
   };
 

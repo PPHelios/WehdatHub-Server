@@ -171,7 +171,7 @@ test.each([["en", "01055501971"], ["ar", "01055501972"]])("commission handover a
 /** What the page says right now (step error, refusal banner, save status, fields the browser refuses, a busy Next, the last
  * step checks and their answers), for failure messages. */
 const pageSays = (pg) => pg.evaluate(() => {
-  const out = [...document.querySelectorAll("#unit-form .notice.bad, [data-step-error], [data-save-status], .step-err")]
+  const out = [...document.querySelectorAll("#unit-form :is(.notice, .ui-notice).bad, [data-step-error], [data-save-status], .step-err")]
     .filter((n) => !n.hidden && n.textContent.trim()).map((n) => n.textContent.trim());
   const parts = [...document.querySelectorAll("#unit-form [data-step]")].filter((n) => !n.hidden);
   for (const f of parts.flatMap((p) => [...p.querySelectorAll("input, select, textarea")])) {

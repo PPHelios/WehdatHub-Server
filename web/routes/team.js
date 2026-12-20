@@ -6,6 +6,8 @@
 // clear. Logic lives in services/team.js.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Team = require("../../services/team");
 const LeadRules = require("../../services/leadRules");
 const Targets = require("../../services/targets");
@@ -35,11 +37,11 @@ const can = (viewer, feature) => !viewer?.workspace || Segments.allows(viewer.wo
 /** The upgrade card (owner only: brokers never see prices): the next plan up with more seats than now, its monthly price, and the pay link. */
 function upgradeCard(lang, seats) {
   const next = Plans.PLANS.filter((p) => p.seats > seats && p.priceEgp).sort((a, b) => a.seats - b.seats)[0];
-  if (!next) return html`<p class="card notice bad" role="alert">❌ ${errorText("seats", lang)}</p>`;
+  if (!next) return Kit.notice({ tone: "bad", text: errorText("seats", lang) });
   return html`<section class="ui-card stack" data-upgrade-card>
   <div class="ui-card-head"><h2>${icon("team", 20)} ${L(lang, "باقة فيها أماكن للفريق", "A plan with team seats")}</h2></div>
   <p>${L(lang, `عشان تضيف زميل محتاج باقة «${Plans.planName(next, "ar")}»: ${next.priceEgp} جنيه في الشهر لحد ${next.seats} أعضاء.`, `To add a teammate you need the ${Plans.planName(next, "en")} plan: ${next.priceEgp} EGP a month for up to ${next.seats} people.`)}</p>
-  <p><a class="btn" href="/app/usage#plan">${L(lang, "رقّي الباقة", "Upgrade your plan")}</a></p>
+  <p>${Kit.button({ href: "/app/usage#plan", label: L(lang, "رقّي الباقة", "Upgrade your plan") })}</p>
 </section>`;
 }
 const ROLE_LABEL = { broker: ["بروكر", "Broker"], manager: ["مدير", "Manager"], owner: ["مالك الشركة", "Agency owner"], admin: ["مدير", "Manager"], data_entry: ["مدخل بيانات", "Data entry"], team_lead: ["تيم ليد", "Team lead"] };
@@ -313,7 +315,7 @@ function register(web, { pool, page }) {
     const policy = Policy.policyOf((await pool.query("SELECT notify_policy FROM agencies WHERE id = $1", [req.session.broker.agency_id])).rows[0]);
     return page(req, res, { title: L(lang, "الفريق", "Team"), nav: "settings", body: teamPage({ team, lang, rules, speed, routing, viewer: req.session.broker, policy, ...extra }) }, status);
   };
-  const bad = (code, lang) => html`<p class="card notice bad" role="alert">❌ ${errorText(code, lang)}</p>`;
+  const bad = (code, lang) => Kit.notice({ tone: "bad", text: errorText(code, lang) });
 
   // A team lead sees their own team, read only: who is on it and each person's open, overdue and due-today leads.
   web.get("/team", async (req, res) => {
@@ -335,7 +337,7 @@ function register(web, { pool, page }) {
       return render(req, res, { notice: upgradeCard(lang, seats), invite: { name: String(req.body.name || "").slice(0, 80), phone: String(req.body.phone || "").slice(0, 20), role: req.body.role, lang: req.body.lang } }, 402);
     }
     if (r.error) return render(req, res, { notice: bad(r.error, lang), invite: { name: String(req.body.name || "").slice(0, 80), phone: String(req.body.phone || "").slice(0, 20), role: req.body.role, lang: req.body.lang } }, ["forbidden", "rank"].includes(r.error) ? 403 : 400);
-    const notice = html`<p class="card notice ok" role="status">✅ ${r.created ? L(lang, `اتضاف ${r.broker.name}.`, `${r.broker.name} added.`) : L(lang, `${r.broker.name} رجع للفريق.`, `${r.broker.name} is back on the team.`)}${r.noBot ? html` ${errorText("no_bot", lang)}` : ""}</p>`;
+    const notice = Kit.notice({ tone: "ok", text: html`${r.created ? L(lang, `اتضاف ${r.broker.name}.`, `${r.broker.name} added.`) : L(lang, `${r.broker.name} رجع للفريق.`, `${r.broker.name} is back on the team.`)}${r.noBot ? html` ${errorText("no_bot", lang)}` : ""}` });
     return render(req, res, { notice, link: r.url ? linkCard(r.broker, r.url, req.session.agency.name, lang) : null });
   });
 
@@ -353,7 +355,7 @@ function register(web, { pool, page }) {
     const r = await Team.setTeamStyle(pool, req.session.broker, String(req.body.style || ""));
     if (r.error) return render(req, res, { notice: bad(r.error, lang) }, r.error === "forbidden" ? 403 : 400);
     req.session.broker.workspace = await require("../../lib/workspace").stateOf(pool, req.session.broker.agency_id, { role: req.session.broker.role }).catch(() => req.session.broker.workspace);
-    return render(req, res, { notice: html`<p class="card notice ok" role="status">✅ ${L(lang, "اتحفظ.", "Saved.")}</p>` });
+    return render(req, res, { notice: Kit.notice({ tone: "ok", text: L(lang, "اتحفظ.", "Saved.") }) });
   });
   web.post("/team/collaboration", async (req, res) => {
     const { body } = req;
@@ -373,7 +375,7 @@ function register(web, { pool, page }) {
     const r = await Team.setTeamLeadRole(pool, req.session.broker, req.params.id, req.body.on === "1");
     if (r.error) return render(req, res, { notice: bad(r.error, lang) }, r.error === "forbidden" ? 403 : 400);
     logOperation(pool, { agency_id: req.session.broker.agency_id, broker_id: req.session.broker.id, operation_type: "team_lead_role", metadata: { broker_id: r.broker.id, from: r.from, to: r.to } });
-    return render(req, res, { notice: html`<p class="card notice ok" role="status">✅ ${L(lang, `${r.broker.name} بقى ${r.to === "team_lead" ? "تيم ليد" : "بروكر"}.`, `${r.broker.name} is now ${r.to === "team_lead" ? "a team lead" : "a broker"}.`)}</p>` });
+    return render(req, res, { notice: Kit.notice({ tone: "ok", text: html`${L(lang, `${r.broker.name} بقى ${r.to === "team_lead" ? "تيم ليد" : "بروكر"}.`, `${r.broker.name} is now ${r.to === "team_lead" ? "a team lead" : "a broker"}.`)}` }) });
   });
 
   web.post("/team/:id/team", async (req, res) => {
@@ -381,7 +383,7 @@ function register(web, { pool, page }) {
     if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return render(req, res, { notice: bad("not_found", lang) }, 404);
     const r = await Team.setTeam(pool, req.session.broker, req.params.id, /^[0-9a-f-]{36}$/i.test(String(req.body.team_lead_id || "")) ? req.body.team_lead_id : null);
     if (r.error) return render(req, res, { notice: bad(r.error, lang) }, r.error === "forbidden" ? 403 : 400);
-    return render(req, res, { notice: html`<p class="card notice ok" role="status">✅ ${L(lang, "الفريق اتحفظ.", "Team saved.")}</p>` });
+    return render(req, res, { notice: Kit.notice({ tone: "ok", text: L(lang, "الفريق اتحفظ.", "Team saved.") }) });
   });
 
   web.post("/team/:id/role", async (req, res) => {
@@ -396,7 +398,7 @@ function register(web, { pool, page }) {
     const r = await Team.changeRole(pool, owner, req.params.id, String(req.body.role || ""));
     if (r.error) return render(req, res, { notice: bad(r.error, lang) }, r.error === "forbidden" ? 403 : 400);
     logOperation(pool, { agency_id: owner.agency_id, broker_id: owner.id, operation_type: "team_role_change", metadata: { broker_id: r.broker.id, from: r.from, to: r.to } });
-    const notice = html`<p class="card notice ok" role="status">✅ ${L(lang, `${r.broker.name} بقى ${ROLE_LABEL[r.to][0]}.`, `${r.broker.name} is now: ${ROLE_LABEL[r.to][1]}.`)}</p>`;
+    const notice = Kit.notice({ tone: "ok", text: html`${L(lang, `${r.broker.name} بقى ${ROLE_LABEL[r.to][0]}.`, `${r.broker.name} is now: ${ROLE_LABEL[r.to][1]}.`)}` });
     return render(req, res, { notice });
   });
 
@@ -419,7 +421,7 @@ function register(web, { pool, page }) {
     const msg = r.rules.enabled
       ? L(lang, `✅ القاعدة شغالة: ${r.rules.wait_minutes} دقيقة في ساعات الشغل.`, `✅ The rule is on: ${r.rules.wait_minutes} minutes in working hours.`)
       : L(lang, "✅ اتحفظت؛ القاعدة مقفولة.", "✅ Saved; the rule is off.");
-    return render(req, res, { tab: 1, notice: html`<p class="card notice ok" role="status">${msg}</p>` });
+    return render(req, res, { tab: 1, notice: Kit.notice({ tone: "ok", text: msg }) });
   });
 
   web.post("/team/routing", async (req, res) => {
@@ -429,7 +431,7 @@ function register(web, { pool, page }) {
     const msg = r.routing.round_robin
       ? L(lang, "✅ اتحفظ: الليدز الجديدة بيتوزعوا بالترتيب ده.", "✅ Saved: new leads go round in this order.")
       : L(lang, "✅ اتحفظ: التوزيع بالدور مقفول؛ الليدز الجديدة بيفضلوا مع المديرين.", "✅ Saved: round robin is off; new leads stay with the managers.");
-    return render(req, res, { tab: 1, notice: html`<p class="card notice ok" role="status">${msg}</p>` });
+    return render(req, res, { tab: 1, notice: Kit.notice({ tone: "ok", text: msg }) });
   });
 
   web.post("/team/:id/away", async (req, res) => {
@@ -440,7 +442,7 @@ function register(web, { pool, page }) {
     const msg = r.broker.away_until
       ? L(lang, `✅ ${r.broker.name} في إجازة لحد ${cairoDay(r.broker.away_until)}: مفيش ليدز جديدة، وتذكيراته بتروح للمديرين.`, `✅ ${r.broker.name} is away until ${cairoDay(r.broker.away_until)}: no new leads, and their reminders go to the managers.`)
       : L(lang, `✅ ${r.broker.name} رجع.`, `✅ ${r.broker.name} is back.`);
-    return render(req, res, { notice: html`<p class="card notice ok" role="status">${msg}</p>` });
+    return render(req, res, { notice: Kit.notice({ tone: "ok", text: msg }) });
   });
 
   web.post("/team/:id/target", async (req, res) => {
@@ -448,7 +450,7 @@ function register(web, { pool, page }) {
     if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return render(req, res, { notice: bad("not_found", lang) }, 404);
     const r = await Targets.setTarget(pool, req.session.broker, req.params.id, { deals: req.body.deals, commission: req.body.commission });
     if (r.error) return render(req, res, { notice: bad(r.error, lang) }, r.error === "forbidden" ? 403 : 400);
-    return render(req, res, { notice: html`<p class="card notice ok" role="status">✅ ${L(lang, `هدف ${r.broker.name} اتحفظ.`, `${r.broker.name}'s target saved.`)}</p>` });
+    return render(req, res, { notice: Kit.notice({ tone: "ok", text: html`${L(lang, `هدف ${r.broker.name} اتحفظ.`, `${r.broker.name}'s target saved.`)}` }) });
   });
 
   web.post("/team/:id/commission-rate", async (req, res) => {
@@ -488,7 +490,7 @@ function register(web, { pool, page }) {
     }
     await pool.query("UPDATE agencies SET notify_policy = $2::jsonb WHERE id = $1", [actor.agency_id, JSON.stringify(merged.policy)]);
     logOperation(pool, { agency_id: actor.agency_id, broker_id: actor.id, operation_type: "notify_policy", metadata: { kinds: Object.keys(changes).length } });
-    return render(req, res, { tab: 1, notice: html`<p class="card notice ok" role="status">✅ ${L(lang, "الإشعارات اتحفظت للفريق كله.", "Notifications saved for the whole team.")}</p>` });
+    return render(req, res, { tab: 1, notice: Kit.notice({ tone: "ok", text: L(lang, "الإشعارات اتحفظت للفريق كله.", "Notifications saved for the whole team.") }) });
   });
 
   web.post("/team/:id/reactivate", async (req, res) => {
@@ -496,7 +498,7 @@ function register(web, { pool, page }) {
     if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return render(req, res, { notice: bad("not_found", lang), tab: 2 }, 404);
     const r = await Team.reactivate(pool, req.session.broker, req.params.id);
     if (r.error) return render(req, res, { notice: bad(r.error, lang), tab: 2 }, ["forbidden", "rank"].includes(r.error) ? 403 : 400);
-    return render(req, res, { notice: html`<p class="card notice ok" role="status">✅ ${L(lang, `${r.broker.name} رجع للفريق.`, `${r.broker.name} is back on the team.`)}</p>` });
+    return render(req, res, { notice: Kit.notice({ tone: "ok", text: html`${L(lang, `${r.broker.name} رجع للفريق.`, `${r.broker.name} is back on the team.`)}` }) });
   });
 
   // Permanent delete of a deactivated member. Audited first; refused when they still own deals or listings.
@@ -512,7 +514,7 @@ function register(web, { pool, page }) {
     }
     const r = await Team.remove(pool, m, req.params.id);
     if (r.error) return render(req, res, { notice: bad(r.error, lang), tab: 2 }, ["forbidden", "rank"].includes(r.error) ? 403 : 400);
-    return render(req, res, { tab: 2, notice: html`<p class="card notice ok" role="status">✅ ${L(lang, `${r.broker.name} اتمسح نهائي.`, `${r.broker.name} was deleted.`)}</p>` });
+    return render(req, res, { tab: 2, notice: Kit.notice({ tone: "ok", text: html`${L(lang, `${r.broker.name} اتمسح نهائي.`, `${r.broker.name} was deleted.`)}` }) });
   });
 
   // Undo of a deactivation (the message's "Undo" button): the broker comes back and gets the leads that deactivation released.
@@ -522,7 +524,7 @@ function register(web, { pool, page }) {
     const r = await Team.undoDeactivate(pool, req.session.broker, req.params.id);
     if (r.error) return render(req, res, { notice: bad(r.error, lang) }, ["forbidden", "rank"].includes(r.error) ? 403 : 400);
     return render(req, res, {
-      notice: html`<p class="card notice ok" role="status">↩️ ${L(lang, `${r.broker.name} رجع للفريق؛ ${r.restored} ليد اتسلموله تاني.`, `${r.broker.name} is back on the team; ${r.restored} lead(s) were given back.`)}</p>`
+      notice: Kit.notice({ tone: "ok", text: html`↩️ ${L(lang, `${r.broker.name} رجع للفريق؛ ${r.restored} ليد اتسلموله تاني.`, `${r.broker.name} is back on the team; ${r.restored} lead(s) were given back.`)}` })
     });
   });
 
@@ -532,7 +534,7 @@ function register(web, { pool, page }) {
     const r = await Team.deactivate(pool, req.session.broker, req.params.id);
     if (r.error) return render(req, res, { notice: bad(r.error, lang) }, ["forbidden", "rank"].includes(r.error) ? 403 : 400);
     return render(req, res, {
-      notice: html`<div class="card notice ok" role="status">✅ ${L(lang, `${r.broker.name} اتوقف؛ ${r.released} ليد رجعوا للمديرين.`, `${r.broker.name} deactivated; ${r.released} leads went back to the managers.`)} <form method="post" action="/app/team/${r.broker.id}/undo-deactivate" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}"><button type="submit" class="link">↩️ ${L(lang, "تراجع", "Undo")}</button></form></div>`
+      notice: html`<div class="card notice ok" role="status">✅ ${L(lang, `${r.broker.name} اتوقف؛ ${r.released} ليد رجعوا للمديرين.`, `${r.broker.name} deactivated; ${r.released} leads went back to the managers.`)} <form method="post" action="/app/team/${r.broker.id}/undo-deactivate" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}">${Kit.button({ label: L(lang, "تراجع", "Undo"), variant: "quiet", size: "sm", icon: "undo" })}</form></div>`
     });
   });
 }

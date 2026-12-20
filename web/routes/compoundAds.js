@@ -5,6 +5,8 @@
 // is), Edit then adopt (opens it in the editor), or Dismiss. Owner only: anyone else gets the ordinary 404. Plan: docs/plans/ad-studio.md.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Dash = require("../../services/dashboards");
 const Ads = require("../../services/compoundAds");
 const { warningsBox } = require("../views/adWarnings");
@@ -53,7 +55,7 @@ ${waiting && r.filter !== "pending" ? html`<p class="card notice" data-review-wa
 ${r.items.length ? html`<ul class="stack" data-compound-ads>${r.items.map((c) => html`<li class="card row"><a href="${BASE}/${c.place_id}${c.pending ? "#review" : ""}"><strong>${name(c, lang)}</strong></a>
   <span class="muted small">${lang === "en" ? c.district_en || "" : c.district_ar || ""}</span>
   <span class="chip small" data-status>${chip(c)}</span>${c.pending ? html` <span class="chip small" data-pending>${L(lang, `${c.pending} نسخة للمراجعة`, `${c.pending} to review`)}</span>` : ""}</li>`)}</ul>` : html`<p class="muted">${r.filter === "pending" ? L(lang, "مفيش نسخ مستنية مراجعة.", "Nothing waiting for review.") : L(lang, "مفيش نتايج.", "Nothing found.")}</p>`}
-${r.pages > 1 ? html`<nav class="row" aria-label="${L(lang, "صفحات", "Pages")}">${r.page > 1 ? html`<a href="${link({ page: String(r.page - 1) })}">${L(lang, "السابقة", "Previous")}</a>` : ""}<span class="muted">${r.page} / ${r.pages}</span>${r.page < r.pages ? html`<a href="${link({ page: String(r.page + 1) })}">${L(lang, "التالية", "Next")}</a>` : ""}</nav>` : ""}` });
+${Kit.pager({ page: r.page, pages: r.pages, lang, link: (n) => link({ page: String(n) }) })}` });
   }));
 
   /** The agency versions waiting for review: no agency name, each with Adopt / Edit then adopt / Dismiss. */
@@ -91,7 +93,7 @@ ${r.pages > 1 ? html`<nav class="row" aria-label="${L(lang, "صفحات", "Pages
     const notes = { adopted: L(lang, "✅ اتعتمدت في مشاريع المطورين.", "✅ Adopted into the library."), dismissed: L(lang, "اتجاهلت.", "Dismissed.") };
     return page(req, res, { title: name(c, lang), nav: "ownerlibrary", body: html`<h1>📣 ${name(c, lang)}</h1>
 <p class="muted">${[c.name_en, c.name_ar, c.developer, lang === "en" ? c.district_en : c.district_ar].filter(Boolean).join(" · ")}${c.version ? ` · v${c.version}` : ""}</p>
-${error ? html`<p class="card notice bad" role="alert">❌ ${ERRORS(lang)[error] || error}</p>` : ""}
+${error ? Kit.notice({ tone: "bad", text: ERRORS(lang)[error] || error }) : ""}
 ${notes[req.query.reviewed] ? html`<p class="card ok" role="status" data-reviewed="${req.query.reviewed}">${notes[req.query.reviewed]}</p>` : ""}
 ${saved && !(shown && Object.keys(shown).length) ? html`<p class="card ok" role="status">✅ ${L(lang, "اتحفظ.", "Saved.")}</p>` : ""}
 ${shown ? warningsBox(lang, shown, v, names) : ""}
@@ -104,7 +106,7 @@ ${adoptKey ? html`<p class="card notice" data-adopting>✏️ ${L(lang, "بتع�
   <button type="submit">${adoptKey ? L(lang, "احفظ واعتمد", "Save and adopt") : L(lang, "احفظ", "Save")}</button>
 </form>
 ${reviewSection(lang, c, queue, names)}
-<p><a class="btn secondary small" href="${BASE}">${L(lang, "رجوع للقائمة", "Back to the list")}</a></p>` }, status);
+<p>${Kit.button({ href: BASE, label: L(lang, "رجوع للقائمة", "Back to the list"), variant: "quiet", size: "sm" })}</p>` }, status);
   }
 
   web.get("/owner/compound-ads/:placeId", ownerOnly((req, res, lang) => editView(req, res, lang)));

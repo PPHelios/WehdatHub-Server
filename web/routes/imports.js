@@ -1,6 +1,8 @@
 // web/routes/imports.js — Excel diff import, group import (forwarded posts / chat export) and bulk edit
 "use strict";
 
+const Kit = require("../views/kit");
+
 const express = require("express");
 const AI = require("../../lib/ai");
 const RateLimit = require("../../lib/rateLimit");
@@ -171,7 +173,7 @@ function editDialogForm(imp, i, cells, lang, extra, { chat = false, missing = []
   ${i.kind === "invalid" && i.reasons?.length ? html`<div class="uc-alert" role="alert">⛔ ${i.reasons.join(" · ")}</div>` : ""}
   ${chat ? original : ""}
   ${importEditor({ cells, areas: extra.areas || [], place: (extra.places || new Map()).get(i.row) || null, lang, missing })}
-  <div class="row"><button type="submit">${L(lang, "احفظ التعديل وراجع تاني", "Save the edit and review again")}</button><button type="button" class="secondary" data-edit-close>${L(lang, "إغلاق", "Close")}</button></div>
+  <div class="row">${Kit.button({ label: L(lang, "احفظ التعديل وراجع تاني", "Save the edit and review again") })}${Kit.button({ label: L(lang, "إغلاق", "Close"), type: "button", variant: "quiet", data: { "edit-close": true } })}</div>
 </form>`;
 }
 
@@ -216,7 +218,7 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
   const editor = (i) => {
     if (!canEdit || doneRows.has(i.row)) return "";
     // A row with a problem gets a plain (not grey) button that says Fix: it is the one thing to press.
-    const open = i.kind === "invalid" ? html`<button type="button" class="small" data-edit-open="${i.row}" data-fix>${icon("edit", 16)} ${L(lang, "صلّح الصف ده", "Fix this row")}</button>` : html`<button type="button" class="secondary" data-edit-open="${i.row}">${icon("edit", 16)} ${L(lang, "تعديل", "Edit")}</button>`;
+    const open = i.kind === "invalid" ? html`${Kit.button({ label: L(lang, "صلّح الصف ده", "Fix this row"), type: "button", size: "sm", icon: "edit", data: { "edit-open": i.row, fix: true } })}` : html`${Kit.button({ label: L(lang, "تعديل", "Edit"), type: "button", variant: "quiet", icon: "edit", data: { "edit-open": i.row } })}`;
     if (structured) return open;
     const fields = [...new Set([...(i.needs || []), ...columns])];
     // What the row is missing comes first and the form opens on it; the other columns follow.
@@ -226,7 +228,7 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
   <dialog class="edit-dialog" data-edit-dialog="${i.row}"><div class="stack">
   <h2>✏️ ${L(lang, "تعديل الوحدة قبل الحفظ", "Edit the unit before saving")}</h2>
   ${fields.map((k) => field(i, k))}
-  <div class="row"><button type="submit" form="edit-${i.row}">${L(lang, "احفظ التعديل وراجع تاني", "Save the edit and review again")}</button><button type="button" class="secondary" data-edit-close>${L(lang, "إغلاق", "Close")}</button></div></div></dialog>`;
+  <div class="row">${Kit.button({ label: L(lang, "احفظ التعديل وراجع تاني", "Save the edit and review again"), attrs: { form: `edit-${i.row}` } })}${Kit.button({ label: L(lang, "إغلاق", "Close"), type: "button", variant: "quiet", data: { "edit-close": true } })}</div></div></dialog>`;
   };
   // A chat unit's Edit window: the standard unit controls (place search, chips, dropdowns). It is its own form, outside the apply form.
   // The message as it was sent, to compare with what was read (the plan keeps the whole post; older plans keep the first 600 letters).
@@ -253,7 +255,7 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
   // Move one photo to the unit before / after this one in the chat (the choices of both units are kept by chatreview.js).
   const moveToUnit = (i, k) => {
     const at = movable.indexOf(i.row);
-    const btn = (dir, to, icon, label) => (to === undefined ? "" : html`<button type="submit" class="secondary small" formaction="/app/import/${imp.id}/photo-move" formmethod="post" name="move" value="${i.row}:${k}:${dir}" data-photo-move title="${label}" aria-label="${label}">${icon}</button>`);
+    const btn = (dir, to, icon, label) => (to === undefined ? "" : html`${Kit.button({ label: icon, formaction: `/app/import/${imp.id}/photo-move`, name: "move", value: `${i.row}:${k}:${dir}`, variant: "quiet", size: "sm", data: { "photo-move": true }, attrs: { formmethod: "post", title: label, "aria-label": label } })}`);
     return html`<span class="row move-unit">${btn("prev", movable[at - 1], "⤴", L(lang, `انقلها لبوست ${movable[at - 1]}`, `Move to post ${movable[at - 1]}`))}${btn("next", movable[at + 1], "⤵", L(lang, `انقلها لبوست ${movable[at + 1]}`, `Move to post ${movable[at + 1]}`))}</span>`;
   };
   // A chat post's photos: tick the ones to keep, and (for a unit that will be updated) the ones it has to remove, up to 15.
@@ -272,7 +274,7 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
   <input type="hidden" name="picked_${i.row}" value="1" form="apply-form">
   <p>📷 ${L(lang, `${mine.length} صورة جديدة${have.length ? ` · الوحدة فيها ${have.length}` : ""} (الحد 15)`, `${mine.length} new photos${have.length ? ` · the unit has ${have.length}` : ""} (max 15)`)}</p>
   <p class="muted">${L(lang, "اسحب الصورة أو استخدم الأسهم لترتيبها: الأولى هي صورة الغلاف. علّم اللي تتحفظ (لحد 15).", "Drag a photo or use the arrows to order them: the first is the cover. Tick the ones to keep (up to 15).")}</p>
-  <ol class="photo-order photo-grid" data-sortable>${order.map((k, pos) => html`<li draggable="true"><label class="thumb"><input type="checkbox" form="apply-form" name="keep_${i.row}" value="${k}"${isOn(k, pos) ? raw(" checked") : ""}><img src="${mine[k].url}" alt="" width="96" height="96" loading="lazy">${mine[k].same_as ? html`<span class="warn">⚠️ ${mine[k].same_as}</span>` : ""}</label>${moveToUnit(i, k)}<span class="row move"><button type="button" class="secondary small" data-move="up" aria-label="${L(lang, "قبل", "Earlier")}">${lang === "en" ? "◀" : "▶"}</button><button type="button" class="secondary small" data-move="down" aria-label="${L(lang, "بعد", "Later")}">${lang === "en" ? "▶" : "◀"}</button></span></li>`)}</ol>
+  <ol class="photo-order photo-grid" data-sortable>${order.map((k, pos) => html`<li draggable="true"><label class="thumb"><input type="checkbox" form="apply-form" name="keep_${i.row}" value="${k}"${isOn(k, pos) ? raw(" checked") : ""}><img src="${mine[k].url}" alt="" width="96" height="96" loading="lazy">${mine[k].same_as ? html`<span class="warn">⚠️ ${mine[k].same_as}</span>` : ""}</label>${moveToUnit(i, k)}<span class="row move">${Kit.button({ label: lang === "en" ? "◀" : "▶", type: "button", variant: "quiet", size: "sm", data: { move: "up" }, attrs: { "aria-label": L(lang, "قبل", "Earlier") } })}${Kit.button({ label: lang === "en" ? "▶" : "◀", type: "button", variant: "quiet", size: "sm", data: { move: "down" }, attrs: { "aria-label": L(lang, "بعد", "Later") } })}</span></li>`)}</ol>
   ${have.length ? html`<details><summary>${L(lang, "صور الوحدة الحالية: علّم اللي تتشال", "The unit's current photos: tick the ones to remove")}</summary><div class="row thumbs">${have.map((x) => html`<label class="thumb"><input type="checkbox" form="apply-form" name="drop_${i.row}" value="${x.id}"${choice?.drop?.includes(x.id) ? raw(" checked") : ""}><img src="${x.url}" alt="" width="64" height="64" loading="lazy"><span class="muted">${L(lang, "شيل", "Remove")}</span></label>`)}</div></details>` : ""}
 </div>`;
   };
@@ -294,7 +296,7 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
   const ucLabel = (k) => (UC_LABEL[k] || CELL_LABEL[k] || Edits.FIELD_LABELS[k] || [k, k])[lang === "en" ? 1 : 0];
   const ucValue = (k, v) => (k === "listing_type" ? (v === "rent" ? L(lang, "إيجار", "Rent") : v === "sale" ? L(lang, "بيع", "Sale") : v) : contactValue(k, v));
   // Discard: this unit is thrown out of the review (kept in the plan, never saved, brought back from the bar above the list).
-  const discardBtn = (i) => (chat && !applied ? html`<button type="submit" class="secondary small" formaction="/app/import/${imp.id}/discard" formmethod="post" name="row" value="${i.row}" data-discard="${i.row}">🗑 ${L(lang, "استبعد", "Leave out")}</button>` : "");
+  const discardBtn = (i) => (chat && !applied ? html`${Kit.button({ label: L(lang, "استبعد", "Leave out"), formaction: `/app/import/${imp.id}/discard`, name: "row", value: i.row, variant: "quiet", size: "sm", data: { discard: i.row }, attrs: { formmethod: "post" } })}` : "");
   const chatCard = (i) => {
     const cells = cellsOf.get(i.row) || {};
     const bad = i.kind === "invalid";
@@ -345,7 +347,7 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
   ${stats.no_type
     ? html`<form method="post" action="/app/import/${imp.id}/batch" class="stack" data-batch-form="listing_type"><input type="hidden" name="action" value="listing_type">
     <p>${L(lang, `${stats.no_type} صف من غير بيع أو إيجار.`, `${stats.no_type} rows have no sale or rent.`)}${defaults?.file_type ? html` <span class="muted">${L(lang, "الملف اسمه بيقول", "The file name says")} ${defaults.file_type === "rent" ? L(lang, "إيجار", "rent") : L(lang, "بيع", "sale")}.</span>` : ""}</p>
-    <div class="row"><button name="value" value="rent" class="secondary">${L(lang, "كلهم إيجار", "All rent")}</button><button name="value" value="sale" class="secondary">${L(lang, "كلهم بيع", "All sale")}</button></div></form>`
+    <div class="row">${Kit.button({ label: L(lang, "كلهم إيجار", "All rent"), name: "value", value: "rent", variant: "quiet" })}${Kit.button({ label: L(lang, "كلهم بيع", "All sale"), name: "value", value: "sale", variant: "quiet" })}</div></form>`
     : ""}
   ${stats.several_prices
     ? html`<form method="post" action="/app/import/${imp.id}/batch" class="stack" data-batch-form="price_pick"><input type="hidden" name="action" value="price_pick">
@@ -373,19 +375,19 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
       <label data-word-val="finishing">${L(lang, "التشطيب", "Finishing")}<select name="v_finishing">${Imports.FINISHING_KEYS.map((k) => html`<option value="${k}"${val("finishing") === k ? raw(" selected" + mem) : ""}>${(Describe.FINISHING_LABELS[k] || [k, k])[lang === "en" ? 1 : 0]}</option>`)}</select></label>
       <label data-word-val="furnishing">${L(lang, "الفرش", "Furnishing")}<select name="v_furnishing">${Imports.FURNISHING_KEYS.map((k) => html`<option value="${k}"${val("furnishing") === k ? raw(" selected" + mem) : ""}>${(Describe.FURNISHING_LABELS[k] || [k, k])[lang === "en" ? 1 : 0]}</option>`)}</select></label>
       <label data-word-val="features">${L(lang, "الميزة", "Feature")}<input name="v_features" value="${val("features") || u.value}" maxlength="120"></label>
-      <button>${L(lang, `طبّق على ${u.count} صف`, `Apply to ${u.count} rows`)}</button></div></form>`;
+      ${Kit.button({ label: L(lang, `طبّق على ${u.count} صف`, `Apply to ${u.count} rows`) })}</div></form>`;
     })}</div>`
     : ""}
   ${stats.status_hints.length
     ? html`<form method="post" action="/app/import/${imp.id}/batch" class="stack" data-batch-form="status_words"><input type="hidden" name="action" value="status_words">
     <p>${L(lang, `ملاحظات ${stats.status_hints.reduce((n, h) => n + h.count, 0)} صف بتقول إن الوحدة اتأجرت أو اتباعت أو مش متاحة (${stats.status_hints.map((h) => `${h.count} ${h.status === "sold" ? "اتأجرت/اتباعت" : "مش متاحة"}`).join("، ")}). نسجلهم بالحالة دي؟`, `${stats.status_hints.reduce((n, h) => n + h.count, 0)} rows say in their notes the unit is rented, sold or not available (${stats.status_hints.map((h) => `${h.count} ${h.status === "sold" ? "rented or sold" : "not available"}`).join(", ")}). Save them with that status?`)}</p>
-    <div class="row"><button name="value" value="yes">${L(lang, "أيوه، سجلهم بالحالة", "Yes, save them with that status")}</button><button name="value" value="no" class="secondary">${L(lang, "لا، سيبهم متاحين", "No, leave them available")}</button></div>
+    <div class="row">${Kit.button({ label: L(lang, "أيوه، سجلهم بالحالة", "Yes, save them with that status"), name: "value", value: "yes" })}${Kit.button({ label: L(lang, "لا، سيبهم متاحين", "No, leave them available"), name: "value", value: "no", variant: "quiet" })}</div>
     <p class="muted"${stats.remembered.status_words !== undefined ? raw(' data-remembered="status"') : ""}>${stats.remembered.status_words !== undefined ? L(lang, `المرة اللي فاتت اخترت: ${stats.remembered.status_words ? "أيوه" : "لا"}. بنسألك كل مرة.`, `Last time you chose: ${stats.remembered.status_words ? "yes" : "no"}. We still ask each time.`) : L(lang, "إجابتك بتتحفظ كاقتراح للمرة الجاية.", "Your answer is kept as a suggestion for the next upload.")}</p></form>`
     : ""}
   ${Object.keys(stats.remembered).length
     ? html`<form method="post" action="/app/import/${imp.id}/batch" class="stack" data-prefs-used><input type="hidden" name="action" value="forget_prefs">
     <p class="muted">${L(lang, "اختياراتك القديمة ظاهرة كاقتراحات متحددة مسبقاً. مفيش حاجة بتتطبق من غير ما تدوس.", "Your earlier choices appear as pre-selected suggestions. Nothing is applied until you press a button.")}</p>
-    <button class="secondary">${L(lang, "امسح إجاباتي المحفوظة", "Reset my saved answers")}</button></form>`
+    ${Kit.button({ label: L(lang, "امسح إجاباتي المحفوظة", "Reset my saved answers"), variant: "quiet" })}</form>`
     : ""}
   ${stats.dollars
     ? html`<p data-usd-info>${L(lang, `${stats.dollars} صف بالدولار. بيتسجلوا بالدولار من غير تحويل، والبحث بيحولهم بسعر الشركة.`, `${stats.dollars} rows are priced in dollars. They are saved in dollars, not converted; search converts them at the agency rate.`)}</p>`
@@ -427,15 +429,15 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
       : "";
   const forgetBar =
     chat && !applied && imp.payload.chat_fp
-      ? html`<form method="post" action="/app/import/${imp.id}/forget-decisions" class="row" data-forget-form><button type="submit" class="secondary small" data-forget-decisions>🧹 ${L(lang, "امسح إجاباتي المحفوظة للشات ده", "Reset my saved answers for this chat")}</button></form>`
+      ? html`<form method="post" action="/app/import/${imp.id}/forget-decisions" class="row" data-forget-form>${Kit.button({ label: L(lang, "امسح إجاباتي المحفوظة للشات ده", "Reset my saved answers for this chat"), variant: "quiet", size: "sm", data: { "forget-decisions": true } })}</form>`
       : "";
   const discardedBar =
     chat && !applied && gone.size
       ? html`<form method="post" action="/app/import/${imp.id}/discard" class="card stack" data-discarded-bar><input type="hidden" name="on" value="0">
-  <div class="row"><span>🗑 ${L(lang, `${gone.size} وحدة متجاهلة${goneEarlier ? ` (${goneEarlier} من استيراد قبل كده)` : ""}`, `${gone.size} discarded${goneEarlier ? ` (${goneEarlier} discarded earlier)` : ""}`)}</span><button type="submit" name="scope" value="all" class="secondary small" data-restore-all>${L(lang, "رجّع الكل", "Put all back")}</button></div>
+  <div class="row"><span>🗑 ${L(lang, `${gone.size} وحدة متجاهلة${goneEarlier ? ` (${goneEarlier} من استيراد قبل كده)` : ""}`, `${gone.size} discarded${goneEarlier ? ` (${goneEarlier} discarded earlier)` : ""}`)}</span>${Kit.button({ label: L(lang, "رجّع الكل", "Put all back"), name: "scope", value: "all", variant: "quiet", size: "sm", data: { "restore-all": true } })}</div>
   <details><summary>${L(lang, "اعرضهم", "Show them")}</summary><ul>${[...gone].sort((a, b) => a - b).map((n) => {
     const c = (sheetRows || []).find((r) => r.rowNumber === n)?.cells || {};
-    return html`<li><span class="muted">${L(lang, "بوست", "Post")} ${n} · ${[c.property_type, c.compound].filter(Boolean).join(" · ")}</span> <button type="submit" name="row" value="${n}" class="secondary small" data-restore="${n}">↩️ ${L(lang, "رجّعها", "Put back")}</button></li>`;
+    return html`<li><span class="muted">${L(lang, "بوست", "Post")} ${n} · ${[c.property_type, c.compound].filter(Boolean).join(" · ")}</span> ${Kit.button({ label: L(lang, "رجّعها", "Put back"), name: "row", value: n, variant: "quiet", size: "sm", data: { restore: n } })}</li>`;
   })}</ul></details></form>`
       : "";
 
@@ -447,7 +449,7 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
   <p>${L(lang, "من غير تليفون المالك الوحدة مبتتسجلش. اكتب رقم واحد لكل الصفوف، أو صلّح كل صف لوحده.", "A unit cannot be saved without the owner's phone. Type one phone for all rows, or fix each row on its own.")}</p>
   ${extra.dataEntry ? "" : html`<form method="post" action="/app/import/${imp.id}/batch" class="stack" data-batch-form="owner_phone"><input type="hidden" name="action" value="owner_phone"><input type="hidden" name="_csrf" value="${extra.csrf || ""}">
   ${phoneField(lang, { name: "value", label: L(lang, "رقم تليفون المالك", "Owner phone"), required: true, autocomplete: "off" })}
-  <div class="row"><button name="scope" value="missing">${L(lang, "استخدمه للصفوف اللي من غير رقم", "Use it for rows with no phone")}</button><button name="scope" value="all" class="secondary">${L(lang, "استخدمه لكل الصفوف", "Use it for all rows")}</button></div></form>`}
+  <div class="row">${Kit.button({ label: L(lang, "استخدمه للصفوف اللي من غير رقم", "Use it for rows with no phone"), name: "scope", value: "missing" })}${Kit.button({ label: L(lang, "استخدمه لكل الصفوف", "Use it for all rows"), name: "scope", value: "all", variant: "quiet" })}</div></form>`}
 </section>`
       : "";
   const skippedTabs = chat ? [] : tabsNotRead(imp.payload);
@@ -474,7 +476,7 @@ ${kindNav}${tabsNav}
 ${savedBar}${discardedBar}
 <form method="post" action="/app/import/${imp.id}/apply" class="stack" id="apply-form">
 <button type="submit" hidden tabindex="-1" aria-hidden="true"></button><input type="hidden" name="back" value="${href({ page })}">
-${!applied ? html`<p class="row" data-pick-all><button type="button" class="secondary small" data-rows-valid>${L(lang, "اختار كل الصالح", "Select all valid")}</button><button type="button" class="secondary small" data-rows-none>${L(lang, "الغي الكل", "Select none")}</button>${chat && errorsN ? html`<button type="submit" class="secondary small" formaction="/app/import/${imp.id}/discard" formmethod="post" name="scope" value="errors" data-discard-errors>🗑 ${L(lang, `تجاهل الوحدات اللي فيها أخطاء (${errorsN})`, `Discard units with errors (${errorsN})`)}</button>` : ""}${counts.unchanged ? html`<a class="chip${hideSame ? " on" : ""}" href="${href({ hide_unchanged: hideSame ? null : "1" })}" data-hide-unchanged>${hideSame ? L(lang, `اعرض اللي مفيش تغيير (${counts.unchanged})`, `Show unchanged (${counts.unchanged})`) : L(lang, `اخفي اللي مفيش تغيير (${counts.unchanged})`, `Hide unchanged (${counts.unchanged})`)}</a>` : ""}${chat && counts.unchanged ? html`<button type="submit" class="secondary small" formaction="/app/import/${imp.id}/discard" formmethod="post" name="scope" value="unchanged" data-discard-unchanged>🗑 ${L(lang, `تجاهل الوحدات اللي مفيش تغيير فيها (${counts.unchanged})`, `Discard units with no changes (${counts.unchanged})`)}</button>` : ""}${chat ? html`<span class="muted">${L(lang, "الوحدات الناقصة أو اللي فيها أخطاء أو مفيش فيها تغيير مش بتتحفظ.", "Units with errors, missing details or no changes are not saved.")}</span>` : ""}</p>` : ""}
+${!applied ? html`<p class="row" data-pick-all>${Kit.button({ label: L(lang, "اختار كل الصالح", "Select all valid"), type: "button", variant: "quiet", size: "sm", data: { "rows-valid": true } })}${Kit.button({ label: L(lang, "الغي الكل", "Select none"), type: "button", variant: "quiet", size: "sm", data: { "rows-none": true } })}${chat && errorsN ? html`${Kit.button({ label: L(lang, `تجاهل الوحدات اللي فيها أخطاء (${errorsN})`, `Discard units with errors (${errorsN})`), formaction: `/app/import/${imp.id}/discard`, name: "scope", value: "errors", variant: "quiet", size: "sm", data: { "discard-errors": true }, attrs: { formmethod: "post" } })}` : ""}${counts.unchanged ? html`<a class="chip${hideSame ? " on" : ""}" href="${href({ hide_unchanged: hideSame ? null : "1" })}" data-hide-unchanged>${hideSame ? L(lang, `اعرض اللي مفيش تغيير (${counts.unchanged})`, `Show unchanged (${counts.unchanged})`) : L(lang, `اخفي اللي مفيش تغيير (${counts.unchanged})`, `Hide unchanged (${counts.unchanged})`)}</a>` : ""}${chat && counts.unchanged ? html`${Kit.button({ label: L(lang, `تجاهل الوحدات اللي مفيش تغيير فيها (${counts.unchanged})`, `Discard units with no changes (${counts.unchanged})`), formaction: `/app/import/${imp.id}/discard`, name: "scope", value: "unchanged", variant: "quiet", size: "sm", data: { "discard-unchanged": true }, attrs: { formmethod: "post" } })}` : ""}${chat ? html`<span class="muted">${L(lang, "الوحدات الناقصة أو اللي فيها أخطاء أو مفيش فيها تغيير مش بتتحفظ.", "Units with errors, missing details or no changes are not saved.")}</span>` : ""}</p>` : ""}
 ${section("review", (rows) => chat ? chatList(rows) : html`<table><thead><tr><th></th><th>${L(lang, "صف", "Row")}</th><th>${L(lang, "الكود", "Code")}</th><th>${L(lang, "الوحدة", "Unit")}</th></tr></thead><tbody>${rows.map(
   (i) => html`<tr data-row="${i.row}" data-card-kind="${i.kind}"><td>${box(i)}</td><td>${i.tab ? where(i) : i.row}</td><td>${i.code || L(lang, "(تلقائي)", "(auto)")}</td><td>${stripMarkdown(Describe.compactLine({ ...i.fields, code: "" }, lang).replace(/^``\s*·\s*/, ""))}
     <p class="warn" data-review-note>${i.code_taken ? L(lang, `الكود ${i.merge.code} موجود على وحدة تانية:`, `The code ${i.merge.code} is already on another unit:`) : L(lang, `شكلها نفس الوحدة ${i.dup_code}:`, `Looks like the same unit as ${i.dup_code}:`)} <span class="muted">${i.existing_line}</span></p>
@@ -499,7 +501,7 @@ ${!extra.dataEntry && (counts.invalid || 0) + (counts.forbidden || 0) ? html`<p 
   ${!applied && !chat && ((ready && (paged || tab)) || (!ready && counts.review)) ? html`<p class="muted" data-save-hint>${ready
     ? L(lang, "حفظ كل الجاهز بيشمل كل الصفحات. لو عايز تحفظ اختياراتك بس، استخدم زر حفظ الصفوف اللي علّمتها.", "Save all ready includes rows on other pages and tabs. To save only your selection, use Save the ticked rows.")
     : L(lang, "راجع الوحدات المتشابهة واختار الصفوف اللي عايز تحفظها.", "Review matching units and select the rows you want to save.")}</p>` : ""}
-  ${applied ? "" : html`<div class="row" data-save-actions>${!chat && ready ? html`<button type="submit" name="all" value="1" data-apply-all data-confirm="${confirmText}">${icon("check", 17)} ${L(lang, `احفظ كل الجاهز (${ready})`, `Save all ready (${ready})`)}</button>` : ""}<button type="submit" data-save-button${!chat && ready ? raw(' class="secondary"') : ""}${!chat ? html` data-confirm="${L(lang, "نحفظ الصفوف اللي علّمتها؟ تقدر تتراجع بعد كده.", "Save the ticked rows? You can undo it.")}"` : ""}${chat && !(readyNew + readyChanged) ? raw(" disabled") : ""}>${!chat && ready ? "" : icon("check", 17)}${L(lang, paged ? "احفظ الصفوف اللي علّمتها في الصفحة دي" : "احفظ الصفوف اللي علّمتها", paged ? "Save the ticked rows on this page" : "Save the ticked rows")}${chat ? html` (<span data-save-count>${readyNew + readyChanged}</span>)` : ""}</button></div>`}
+  ${applied ? "" : html`<div class="row" data-save-actions>${!chat && ready ? html`${Kit.button({ label: L(lang, `احفظ كل الجاهز (${ready})`, `Save all ready (${ready})`), name: "all", value: "1", confirm: confirmText, icon: "check", data: { "apply-all": true } })}` : ""}<button type="submit" data-save-button${!chat && ready ? raw(' class="secondary"') : ""}${!chat ? html` data-confirm="${L(lang, "نحفظ الصفوف اللي علّمتها؟ تقدر تتراجع بعد كده.", "Save the ticked rows? You can undo it.")}"` : ""}${chat && !(readyNew + readyChanged) ? raw(" disabled") : ""}>${!chat && ready ? "" : icon("check", 17)}${L(lang, paged ? "احفظ الصفوف اللي علّمتها في الصفحة دي" : "احفظ الصفوف اللي علّمتها", paged ? "Save the ticked rows on this page" : "Save the ticked rows")}${chat ? html` (<span data-save-count>${readyNew + readyChanged}</span>)` : ""}</button></div>`}
 </form>
 ${editForms}${chatDialogs}</div>`;
 }
@@ -566,7 +568,7 @@ function readingCard(imp, lang, extra) {
       <input type="hidden" name="_csrf" value="${extra.csrf || ""}"><input type="hidden" name="tab" value="${t.name}">
       ${t.cols.map((c) => html`<label>${colName(c)}<select name="map_${c.c}"><option value=""${c.k ? "" : raw(" selected")}>${L(lang, "— سيبه —", "— leave out —")}</option>${keys.map((k) => html`<option value="${k}"${c.k === k ? raw(" selected") : ""}>${fieldName(k)}</option>`)}</select></label>`)}
       <p class="muted">${L(lang, "الصفوف هتتقرا من الأول، وتعديلاتك على الصفحة دي هتتمسح.", "The rows are read again from the start, and your edits on this page are reset.")}</p>
-      <button type="submit" class="secondary">${L(lang, "اقرا التاب بالاختيارات دي", "Read the tab with these choices")}</button></form></details>` : ""}
+      ${Kit.button({ label: L(lang, "اقرا التاب بالاختيارات دي", "Read the tab with these choices"), variant: "quiet" })}</form></details>` : ""}
   </div>`)}
 </details>`;
 }
@@ -627,7 +629,7 @@ ${undecided ? html`<section class="card stack" data-group-listing-type><p>${L(la
   ${r?.error ? html`<p class="bad">❌ ${AiBlock.BLOCKS.includes(r.error) ? AiBlock.text(r.error, lang) : L(lang, "مقدرناش نقراه", "Could not be read")}</p>` : ""}
 </li>`;
   })}</ol>
-${applied ? "" : html`<button type="submit">✅ ${L(lang, "ضيف المختار", "Add the selected units")}</button>`}
+${applied ? "" : html`${Kit.button({ label: L(lang, "ضيف المختار", "Add the selected units") })}`}
 </form></div>`;
 }
 
@@ -687,7 +689,7 @@ function register(web, { pool, page, assets }) {
     </select></label>
     <label class="row"><input type="checkbox" data-cp-same checked> ${L(lang, "نفس الشخص اللي بعت الوصف بس", "Only photos from the same person as the description")}</label>
   </details>
-  <button type="button" data-cp-read>${icon("search", 16)} ${L(lang, "اقرأ الملف", "Read the file")}</button>
+  ${Kit.button({ label: L(lang, "اقرأ الملف", "Read the file"), type: "button", icon: "search", data: { "cp-read": true } })}
   <div data-cp-out></div>
 </div>`;
     const cpScripts = html`<script src="${assets.url("zipread.js")}"></script><script src="${assets.url("chatparse.js")}"></script><script src="${assets.url("chatmatch.js")}"></script><script src="${assets.url("chatfingerprint.js")}"></script><script src="${assets.url("unitBox.js")}"></script><script src="${assets.url("chatphotos.js")}"></script>`;
@@ -706,7 +708,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
   </label>
   <p class="muted">${L(lang, "المتصفح بيقرأ كل التابات. لو مفيش عمود للكمبوند، بنستخدم اسم التاب.", "Your browser reads every tab. If the compound column is missing, the tab name becomes the compound.")}</p>
   <p data-xi-status class="card notice" role="status" hidden></p>
-  <button type="submit">${icon("compare", 16)} ${L(lang, "قارن", "Compare")}</button>
+  ${Kit.button({ label: L(lang, "قارن", "Compare"), icon: "compare" })}
   <script src="${assets.url("zipread.js")}" defer></script><script src="${assets.url("xlsxread.js")}" defer></script><script src="${assets.url("ximport.js")}" defer></script>
 </form>`]]),
   [html`${icon("chat", 18)}${L(lang, "استيراد من واتساب", "WhatsApp import")}`, html`${err(1)}${chatUpload}
@@ -718,7 +720,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
       <label>${L(lang, "الصق البوستات (سيب سطرين فاضيين بين كل بوست)", "Paste the posts (two empty lines between posts)")}<textarea name="text" rows="6"></textarea></label>
       <label>${L(lang, "أو حمل تصدير الشات من واتساب (.txt)", "Or upload a WhatsApp chat export (.txt)")}<input type="file" name="chat" accept=".txt,text/plain"></label>
       <p class="muted">${L(lang, `بنقرا لحد ${Chat.MAX_POSTS} بوست في المرة، وبنعلّم المكرر.`, `Up to ${Chat.MAX_POSTS} posts at a time; duplicates are flagged.`)}</p>
-      <button type="submit">${L(lang, "اقرأ البوستات", "Read the posts")}</button>
+      ${Kit.button({ label: L(lang, "اقرأ البوستات", "Read the posts") })}
     </form>
   </details>`]
 ], { open: Math.max(0, tab - (dataEntry ? 1 : 0)), cls: "import-sources" })}${cpScripts}</div>`;
@@ -767,7 +769,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
     const lang = langOf(req);
     const { broker } = req.session;
     const gate = await RateLimit.hit(pool, `upload:broker:${broker.id}`, RateLimit.LIMITS.uploadBroker);
-    if (!gate.allowed) return importPage(req, res, importHub(req, { tab: 0, notice: html`<p class="card notice bad" role="alert">⏳ ${L(lang, "حملت ملفات كتير. استنى شوية.", "Too many uploads. Wait a moment.")}</p>` }), 429);
+    if (!gate.allowed) return importPage(req, res, importHub(req, { tab: 0, notice: Kit.notice({ tone: "bad", text: html`⏳ ${L(lang, "حملت ملفات كتير. استنى شوية.", "Too many uploads. Wait a moment.")}` }) }), 429);
     const file = (req.files?.sheet || [])[0];
     let sheet;
     if (file?.buffer && file.buffer.length > BIG_SERVER_SHEET) {
@@ -786,7 +788,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
         TOO_MANY_ROWS: L(lang, `أكتر من ${SheetGrid.MAX_TOTAL_ROWS} صف.`, `More than ${SheetGrid.MAX_TOTAL_ROWS} rows.`)
       }[err.code];
       if (!msg) throw err;
-      return importPage(req, res, importHub(req, { tab: 0, notice: html`<p class="card notice bad" role="alert">⚠️ ${msg}</p>` }), 422);
+      return importPage(req, res, importHub(req, { tab: 0, notice: Kit.notice({ tone: "bad", text: msg }) }), 422);
     }
     const missing = SheetImport.emptyRequired(sheet.rows);
     if (missing.length) {
@@ -851,7 +853,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
     const lang = langOf(req);
     const { broker } = req.session;
     const gate = await RateLimit.hit(pool, `upload:broker:${broker.id}`, RateLimit.LIMITS.uploadBroker);
-    if (!gate.allowed) return importPage(req, res, importHub(req, { tab: 1, notice: html`<p class="card notice bad" role="alert">⏳ ${L(lang, "حملت ملفات كتير. استنى شوية.", "Too many uploads. Wait a moment.")}</p>` }), 429);
+    if (!gate.allowed) return importPage(req, res, importHub(req, { tab: 1, notice: Kit.notice({ tone: "bad", text: html`⏳ ${L(lang, "حملت ملفات كتير. استنى شوية.", "Too many uploads. Wait a moment.")}` }) }), 429);
     const file = (req.files?.chat || [])[0];
     const text = [String(req.body.text || ""), await chatText(file)].filter((t) => t.trim()).join("\n\n\n");
     // The range: the same options as the app. "Since last import" needs the chat's remembered decisions (its fingerprint from the file name and first message).
@@ -863,7 +865,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
       return importPage(req, res, importHub(req, { tab: 1, notice: html`<p class="card notice bad" role="alert" data-import-error="zip">⚠️ ${L(lang, "الـ zip بالصور بيتفتح من الجزء الأول في الصفحة (استيراد من واتساب).", "A zip with photos goes in the file box at the top of this tab.")}</p>` }), 422);
     }
     if (!found.posts.length) {
-      return importPage(req, res, importHub(req, { tab: 1, notice: html`<p class="card notice bad" role="alert">🔍 ${L(lang, "ملقيناش بوستات فيها وحدات (سعر ومساحة أو غرف).", "No posts describing a unit (price and area or rooms) were found.")}</p>` }), 422);
+      return importPage(req, res, importHub(req, { tab: 1, notice: Kit.notice({ tone: "bad", text: L(lang, "ملقيناش بوستات فيها وحدات (سعر ومساحة أو غرف).", "No posts describing a unit (price and area or rooms) were found.") }) }), 422);
     }
     const id = await Imports.startGroupImport(pool, broker, found.posts, {
       AI,
@@ -952,7 +954,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
   </ul>
   <p class="muted">${L(lang, "الوحدات اللي اتمسحت بتفضل ١٠ أيام في «اتمسحت مؤخراً» وتقدر ترجعها.", "Deleted units stay 10 days in Recently deleted and can be restored.")}</p>
   <form method="post" action="/app/import/${imp.id}/undo" class="row">
-    <button type="submit" data-undo-confirm-button>${L(lang, "أيوه، تراجع", "Yes, undo")}</button>
+    ${Kit.button({ label: L(lang, "أيوه، تراجع", "Yes, undo"), data: { "undo-confirm-button": true } })}
     <a class="secondary button" href="/app/import/${imp.id}">${L(lang, "لا، ارجع", "No, go back")}</a>
   </form>
 </section>`);
@@ -1127,7 +1129,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
         ? await Imports.startApplyExcel(pool, broker, imp.id, { rows, lang, resolutions, photoChoices })
         : await Imports.applyGroup(pool, broker, imp.id, { rows, lang });
     if (!result) {
-      return importPage(req, res, html`<p class="card notice bad">⚠️ ${L(lang, "الاستيراد ده اتطبق قبل كده أو انتهت صلاحيته.", "This import was already applied or has expired.")} <a href="/app/import/${imp.id}">${L(lang, "عرض", "View")}</a></p>`, 409);
+      return importPage(req, res, Kit.notice({ tone: "bad", text: html`${L(lang, "الاستيراد ده اتطبق قبل كده أو انتهت صلاحيته.", "This import was already applied or has expired.")} <a href="/app/import/${imp.id}">${L(lang, "عرض", "View")}</a>` }), 409);
     }
     // A small import is finished before the page loads (no flash of the progress bar); a big one is left running and the page polls.
     if (imp.kind === "excel") {

@@ -3,6 +3,8 @@
 // fulfilled, delete it. Same service as the app (services/clientRequests.js).
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Requests = require("../../services/clientRequests");
 const Card = require("../../domain/leadCard");
 const { html } = require("../html");
@@ -62,7 +64,7 @@ ${out.items.length
 </li>`
     )}</ul>
 ${out.pages > 1
-  ? html`<nav class="ui-row" aria-label="pages">${out.page > 1 ? html`<a class="ui-btn quiet sm" href="${link(tab, out.page - 1)}">${L(lang, "→ السابق", "← Previous")}</a>` : ""}<span class="muted">${out.page} / ${out.pages}</span>${out.page < out.pages ? html`<a class="ui-btn quiet sm" href="${link(tab, out.page + 1)}">${L(lang, "التالي ←", "Next →")}</a>` : ""}</nav>`
+  ? Kit.pager({ page: out.page, pages: out.pages, lang, link: (n) => link(tab, n) })
   : ""}`
   : html`<p class="ui-card ui-muted" data-empty>${tab === "pending" ? L(lang, "مفيش طلبات مفتوحة. ضيف طلب وهبلغك أول ما تنزل وحدة تناسبه.", "No open requests. Add one and you'll hear when a unit that fits comes in.") : L(lang, "مفيش طلبات اتنفذت لسه.", "Nothing fulfilled yet.")}</p>`}`
     });

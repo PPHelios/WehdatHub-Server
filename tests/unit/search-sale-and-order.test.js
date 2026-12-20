@@ -50,7 +50,7 @@ test("Franco-Arabic and attached words are read", () => {
 test("the Telegram Main button never picks a button inside a closed box", () => {
   const fs = require("fs");
   expect(fs.readFileSync("web/static/app.js", "utf8")).toMatch(/closest\("details:not\(\[open\]\)"\)/);
-  expect(fs.readFileSync("web/routes/search.js", "utf8")).toMatch(/<button type="submit" data-no-tg-main>/);
+  expect(fs.readFileSync("web/routes/search.js", "utf8")).toMatch(/data: \{ "no-tg-main": true \}/);
 });
 
 test("the reading shows furnishing and finishing", () => {

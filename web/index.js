@@ -2,6 +2,8 @@
 // (Release 2). Server-rendered HTML + htmx; PWA with a service worker scoped to /app/.
 "use strict";
 
+const Kit = require("./views/kit");
+
 const Vis = require("../lib/visibility");
 const Swallow = require("../lib/swallow");
 const Authz = require("../lib/authz");
@@ -93,7 +95,7 @@ function mountWeb(app, { pool, config }) {
   web.get("/offline", (req, res) =>
     page(req, res, {
       title: "غير متصل / Offline",
-      body: html`<div class="card notice"><h1>📴 مفيش اتصال بالإنترنت</h1><p>الصفحة دي محتاجة إنترنت. أول ما الاتصال يرجع، حاول تاني.</p><p class="muted" lang="en" dir="ltr">You are offline. This page needs a connection.</p></div>`
+      body: Kit.errorPage({ glyph: "globe", title: "مفيش اتصال بالإنترنت", text: html`الصفحة دي محتاجة إنترنت. أول ما الاتصال يرجع، حاول تاني.<br><span lang="en" dir="ltr">You are offline. This page needs a connection.</span>`, data: { offline: true } })
     })
   );
 
@@ -185,8 +187,8 @@ function mountWeb(app, { pool, config }) {
 
   web.use((req, res) =>
     req.lang === "en"
-      ? page(req, res, { title: "Not found", body: html`<div class="card"><h1>🔍 Page not found</h1><p><a href="/app/">Home</a></p></div>` }, 404)
-      : page(req, res, { title: "غير موجود", body: html`<div class="card"><h1>🔍 الصفحة غير موجودة</h1><p><a href="/app/">الرئيسية</a></p></div>` }, 404)
+      ? page(req, res, { title: "Not found", body: Kit.errorPage({ code: 404, glyph: "search", title: "Page not found", action: Kit.button({ href: "/app/", label: "Home", icon: "home" }) }) }, 404)
+      : page(req, res, { title: "غير موجود", body: Kit.errorPage({ code: 404, glyph: "search", title: "الصفحة غير موجودة", action: Kit.button({ href: "/app/", label: "الرئيسية", icon: "home" }) }) }, 404)
   );
   // eslint-disable-next-line no-unused-vars
   web.use(async (err, req, res, _next) => {
@@ -194,15 +196,15 @@ function mountWeb(app, { pool, config }) {
     // or broken body) is the request's fault, not a bug.
     if (err.type === "entity.too.large") {
       const message = req.lang === "en" ? "File too large: remove tabs or columns you don't need." : "الملف كبير أوي: شيل التابات أو الأعمدة اللي مش محتاجها.";
-      return req.is("json") ? res.status(413).json({ message }) : page(req, res, { title: message, body: html`<div class="card notice bad"><h1>⚠️ ${message}</h1></div>` }, 413);
+      return req.is("json") ? res.status(413).json({ message }) : page(req, res, { title: message, body: Kit.errorPage({ code: 413, glyph: "import", title: message }) }, 413);
     }
     const ours = !(err.status >= 400 && err.status < 500);
     const id = ours ? await ErrorReports.capture(err, { pool, source: "web", broker: req.session?.broker || null, path: `${req.method} ${req.baseUrl}${req.path}` }) : null;
     const ref = id ? ` #E${id}` : "";
-    const report = req.session ? html`<p><a href="/app/report?from=${encodeURIComponent(req.baseUrl + req.path)}">${req.lang === "en" ? "🐞 Report a problem" : "🐞 بلّغ عن مشكلة"}</a></p>` : "";
+    const reportLink = req.session ? { href: `/app/report?from=${encodeURIComponent(req.baseUrl + req.path)}`, label: req.lang === "en" ? "Report a problem" : "بلّغ عن مشكلة" } : null;
     req.lang === "en"
-      ? page(req, res, { title: "Error", body: html`<div class="card notice bad"><h1>❌ A temporary error${ref}</h1><p>Try again in a moment.</p>${report}</div>` }, 500)
-      : page(req, res, { title: "خطأ", body: html`<div class="card notice bad"><h1>❌ حصل خطأ مؤقت${ref}</h1><p>حاول تاني بعد شوية.</p>${report}</div>` }, 500);
+      ? page(req, res, { title: "Error", body: Kit.errorPage({ code: 500, glyph: "bug", title: `A temporary error${ref}`, text: "Try again in a moment.", reportLink }) }, 500)
+      : page(req, res, { title: "خطأ", body: Kit.errorPage({ code: 500, glyph: "bug", title: `حصل خطأ مؤقت${ref}`, text: "حاول تاني بعد شوية.", reportLink }) }, 500);
   });
 
   // "/app" without the slash is outside the service worker scope; routing is not strict, so check the raw URL.

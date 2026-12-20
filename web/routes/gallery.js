@@ -3,6 +3,8 @@
 // units for an unsure layout, or delete. services/projectGallery.js does the work.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Gallery = require("../../services/projectGallery");
 const G = require("../../domain/gallery");
 const RateLimit = require("../../lib/rateLimit");
@@ -44,9 +46,9 @@ function gallerySection(lang, manager, data, { reading = null, query = {} } = {}
   const code = new Map(units.map((u) => [u.id, u.code]));
   const unsure = images.filter((i) => i.role === "layout" && i.match_status === "unsure");
   const notice = query.gallery_error
-    ? html`<p class="notice bad" role="alert">❌ ${T(ERRORS, query.gallery_error, lang)}</p>`
+    ? Kit.notice({ tone: "bad", text: T(ERRORS, query.gallery_error, lang) })
     : query.gallery_added
-      ? html`<p class="notice ok" role="status">✅ ${L(lang, `اتضاف ${Number(query.gallery_added) || 0}: ${Number(query.shared) || 0} لكل الوحدات، ${Number(query.matched) || 0} مخطط اتربط، ${Number(query.unsure) || 0} محتاج تراجعه.`, `${Number(query.gallery_added) || 0} added: ${Number(query.shared) || 0} for all units, ${Number(query.matched) || 0} layouts matched, ${Number(query.unsure) || 0} to check.`)}</p>`
+      ? Kit.notice({ tone: "ok", text: html`${L(lang, `اتضاف ${Number(query.gallery_added) || 0}: ${Number(query.shared) || 0} لكل الوحدات، ${Number(query.matched) || 0} مخطط اتربط، ${Number(query.unsure) || 0} محتاج تراجعه.`, `${Number(query.gallery_added) || 0} added: ${Number(query.shared) || 0} for all units, ${Number(query.matched) || 0} layouts matched, ${Number(query.unsure) || 0} to check.`)}` })
       : "";
   const visible = manager ? images : images.filter((i) => i.role !== "hidden");
   const thumb = (i) => (i.mime.startsWith("image/") ? html`<img src="${i.url}" alt="${T(KIND, i.kind, lang)}" loading="lazy" width="160">` : html`<span>📄 PDF</span>`);
@@ -70,7 +72,7 @@ function gallerySection(lang, manager, data, { reading = null, query = {} } = {}
           ? html`<details${i.match_status === "unsure" ? html` open` : ""}><summary>${L(lang, "الوحدات", "Units")}</summary>${units.map((u) => html`<label><input type="checkbox" name="unit" value="${u.id}"${(i.listing_ids || []).includes(u.id) ? html` checked` : ""}> ${u.code}${u.area_value ? ` · ${Number(u.area_value)} ${L(lang, "م²", "m²")}` : ""}${u.bedrooms !== null && u.bedrooms !== undefined ? ` · ${u.bedrooms}🛏` : ""}</label>`)}<input type="hidden" name="units_sent" value="1"></details>`
           : ""}
         <div class="row"><button type="submit" class="secondary">${L(lang, "حفظ", "Save")}</button>
-        <button type="submit" class="link danger" formaction="${base}/${i.id}/delete" data-confirm="${L(lang, "تمسح الصورة دي؟ مش هينفع ترجعها.", "Delete this photo? This can't be undone.")}">${L(lang, "حذف", "Delete")}</button></div>
+        ${Kit.confirmButton({ label: L(lang, "حذف", "Delete"), icon: "trash", formaction: `${base}/${i.id}/delete`, confirm: L(lang, "تمسح الصورة دي؟ مش هينفع ترجعها.", "Delete this photo? This can't be undone.") })}</div>
       </form>`
         : ""}
     </li>`

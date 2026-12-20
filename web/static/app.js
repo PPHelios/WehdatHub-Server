@@ -605,10 +605,10 @@
       if (xhr.status < 400 && xhr.responseURL && xhr.responseURL !== location.href) { location.assign(xhr.responseURL); return; }
       // A refusal shows its message as an error in the form (already in the user's language) and keeps what was typed.
       if (xhr.status >= 400 && form.id !== "unit-form" && window.DOMParser) {
-        var nb = new DOMParser().parseFromString(xhr.responseText, "text/html").querySelector(".notice.bad[role=alert]");
+        var nb = new DOMParser().parseFromString(xhr.responseText, "text/html").querySelector(":is(.notice, .ui-notice).bad[role=alert]");
         if (nb) {
           if (box.parentNode) box.parentNode.removeChild(box);
-          var oldErr = form.querySelector(":scope > .notice.bad");
+          var oldErr = form.querySelector(":scope > :is(.notice, .ui-notice).bad");
           if (oldErr) oldErr.remove();
           form.insertBefore(document.importNode(nb, true), form.firstChild.nextSibling);
           for (var q = 0; q < controls.length; q++) controls[q].disabled = false;
@@ -623,9 +623,9 @@
         var nf = doc.getElementById("unit-form");
         if (nf) {
           if (box.parentNode) box.parentNode.removeChild(box);
-          var oldBanner = form.querySelector(":scope > .notice.bad");
+          var oldBanner = form.querySelector(":scope > :is(.notice, .ui-notice).bad");
           if (oldBanner) oldBanner.remove();
-          var newBanner = nf.querySelector(":scope > .notice.bad");
+          var newBanner = nf.querySelector(":scope > :is(.notice, .ui-notice).bad");
           if (newBanner) form.insertBefore(document.importNode(newBanner, true), form.firstChild.nextSibling);
           var nr = nf.querySelector("[data-auto-review]"), orv = form.querySelector("[data-auto-review]");
           if (nr && orv) orv.innerHTML = nr.innerHTML;
@@ -806,7 +806,7 @@
       var all = document.querySelectorAll("[data-tg-main]");
       for (var i = 0; i < all.length; i++) if (shown(all[i])) return all[i];
       // No marked button: a page with exactly one primary save button in a POST form gets it as the Main button.
-      var subs = document.querySelectorAll("main form[method=post] button[type=submit]:not(.secondary):not(.link):not(.danger):not([data-confirm]):not([data-no-tg-main])");
+      var subs = document.querySelectorAll("main form[method=post] button[type=submit]:not(.secondary):not(.link):not(.quiet):not(.danger):not([data-confirm]):not([data-no-tg-main])");
       var ok = [];
       for (var j = 0; j < subs.length; j++) if (shown(subs[j])) ok.push(subs[j]);
       return ok.length === 1 ? ok[0] : null;
@@ -913,7 +913,7 @@
   // A short success line after a save (no links or fields in it) shows as the toast instead of at the page top.
   document.addEventListener("DOMContentLoaded", function () {
     var main = document.getElementById("main");
-    var n = main && main.querySelector(".notice.ok");
+    var n = main && main.querySelector(":is(.notice, .ui-notice).ok");
     if (!n || n.querySelector("a, input, button, form") || n.textContent.trim().length > 90) return;
     toast(n.textContent.replace(/\s+/g, " ").trim(), false);
     n.hidden = true;
@@ -926,7 +926,7 @@
     var scope = root && root.querySelector ? root : document.getElementById("main") || document;
     // The review panel's "still needed to save" list is a status the person asked for by reaching the last step, not a refusal:
     // it never toasts or scrolls (it used to jump down before anything was done).
-    var n = Array.prototype.find.call(scope.querySelectorAll(".notice.bad:not([hidden])"), function (x) { return !x.closest("[data-review]"); });
+    var n = Array.prototype.find.call(scope.querySelectorAll(":is(.notice, .ui-notice).bad:not([hidden])"), function (x) { return !x.closest("[data-review]"); });
     if (!n) return;
     // A list reads as "heading item · item" (a toast is one line: the items must not run together).
     var lis = n.querySelectorAll("li");
@@ -1034,7 +1034,7 @@
   })();
   window.addEventListener("pageshow", function () {
     unlock();
-    var lk = document.querySelectorAll("a.btn.busy, a.btn.is-disabled");
+    var lk = document.querySelectorAll(":is(a.btn, a.ui-btn).busy, :is(a.btn, a.ui-btn).is-disabled");
     for (var i = 0; i < lk.length; i++) lk[i].classList.remove("busy", "is-disabled");
   });
   // Share the flyer image (the phone's share sheet) when the browser can; Download stays for the rest.
@@ -1059,13 +1059,13 @@
   // until the answer. A button whose form is not valid sends nothing, so it is not locked. Unlocked after 15 s at the latest.
   document.addEventListener("click", function (e) {
     // Button-style links (Edit, Compare, Send photos) show the same spinner while the next page loads.
-    var link = e.target && e.target.closest ? e.target.closest("a.btn") : null;
+    var link = e.target && e.target.closest ? e.target.closest("a.btn, a.ui-btn") : null;
     if (link && link.getAttribute("href") && link.getAttribute("href").charAt(0) !== "#" && !link.hasAttribute("target") && !link.hasAttribute("data-no-lock") && !(e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1)) {
       setTimeout(function () {
         link.classList.add("busy");
         // The flyer types: while one is loading the others cannot be tapped.
         var fl = link.closest("[data-flyer]");
-        if (fl) Array.prototype.forEach.call(fl.querySelectorAll("a.btn"), function (a) { if (a !== link) a.classList.add("is-disabled"); });
+        if (fl) Array.prototype.forEach.call(fl.querySelectorAll("a.btn, a.ui-btn"), function (a) { if (a !== link) a.classList.add("is-disabled"); });
       }, 0);
       setTimeout(unlock, 15000);
       return;
@@ -1172,7 +1172,7 @@
         // An edit with nothing different from the saved unit has nothing to restore.
         if (isEdit && !restored) throw new Error("nothing");
         var note = document.createElement("p");
-        note.className = "card notice";
+        note.className = "ui-notice info";
         note.setAttribute("data-draft-note", "");
         note.textContent = (isEdit ? (EN ? "Your unsaved changes to this unit were restored. " : "رجّعنا تعديلاتك اللي ما اتحفظتش. ") : (EN ? "Your unfinished unit was restored. " : "رجّعنا الوحدة اللي ما كملتهاش. ")) + (EN ? "Photos and owner details are not kept. " : "الصور وبيانات المالك مش بتتحفظ. ");
         var discard = document.createElement("button");
@@ -1386,7 +1386,7 @@
     // If the review can't be loaded, Save stays closed and the page says so, with a button to check again.
     var reviewFailed = function (e) {
       if (!(e.target && e.target.hasAttribute && e.target.hasAttribute("data-auto-review") && unitFormEl.contains(e.target))) return;
-      e.target.innerHTML = '<section class="card" data-review-failed><p class="notice bad" role="alert">' + (EN ? "Couldn't check the details. Save is off until it works." : "مقدرناش نراجع البيانات. الحفظ مقفول لحد ما تنجح.") + ' <button type="button" class="secondary small" data-review-retry>' + (EN ? "Check again" : "راجع تاني") + '</button></p></section>';
+      e.target.innerHTML = '<section class="ui-card" data-review-failed><p class="ui-notice bad" role="alert">' + (EN ? "Couldn't check the details. Save is off until it works." : "مقدرناش نراجع البيانات. الحفظ مقفول لحد ما تنجح.") + ' <button type="button" class="ui-btn quiet sm" data-review-retry>' + (EN ? "Check again" : "راجع تاني") + '</button></p></section>';
       unitFormEl._stale = false;
       gateSave(unitFormEl);
     };

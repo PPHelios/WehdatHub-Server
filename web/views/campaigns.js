@@ -2,6 +2,8 @@
 // table), the new-campaign form and one campaign. Numbers only (no client names or phones). Same data as /api/v1/campaigns.
 "use strict";
 
+const Kit = require("./kit");
+
 const { html, raw } = require("../html");
 const Ui = require("./ui");
 const { icon } = require("../icons");
@@ -124,7 +126,7 @@ function campaignTable(r, lang) {
 function campaignForm({ lang, v = {}, action = "/app/campaigns", submit, error = null }) {
   const T = (ar, en) => L(lang, ar, en);
   return html`<form method="post" action="${action}" class="ui-filter" data-campaign-form>
-  ${error ? html`<p class="card notice bad" role="alert">${error}</p>` : ""}
+  ${error ? Kit.notice({ tone: "bad", text: error }) : ""}
   ${Ui.field(T("اسم الحملة", "Campaign name"), html`<input name="name" value="${v.name || ""}" maxlength="80" required>`)}
   ${Ui.field(T("المنصة", "Platform"), html`<select name="platform">${C.PLATFORMS.map((p) => html`<option value="${p}"${sel(v.platform === p)}>${plat(p, lang)}</option>`)}</select>`)}
   ${Ui.field(T("من", "From"), html`<input type="date" name="start_date" value="${v.start_date || ""}" required>`)}

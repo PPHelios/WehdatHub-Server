@@ -3,6 +3,8 @@
 // which card comes first; the QR code (server-side SVG of the store URL) is shown on desktop only (CSS). ?ref= shows the invite code.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Signup = require("../../services/signup");
 const Referrals = require("../../services/referrals");
 const Qr = require("../../lib/qr");
@@ -14,7 +16,7 @@ const { L } = require("../../lib/copy");
 function closedPage(lang) {
   return html`<div class="card auth"><h1>${L(lang, "التسجيل مقفول دلوقتي", "Sign-up is closed for now")}</h1>
 <p>${L(lang, "سيب بياناتك في فورم «احجز عرض مباشر» وهنكلمك.", "Leave your details in the \"Book a live demo\" form and we'll call you.")}</p>
-<p><a class="btn" href="/?lang=${lang}#try">${L(lang, "احجز عرض مباشر", "Book a live demo")}</a></p></div>`;
+<p>${Kit.button({ href: `/?lang=${lang}#try`, label: L(lang, "احجز عرض مباشر", "Book a live demo") })}</p></div>`;
 }
 
 const hostOf = (url) => new URL(url).hostname;

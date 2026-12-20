@@ -2,6 +2,8 @@
 // the lead card with real Call and WhatsApp buttons, and the timeline. Every value goes through html``.
 "use strict";
 
+const Kit = require("./kit");
+
 const { icon } = require("../icons");
 const Card = require("../../domain/leadCard");
 const Stages = require("../../domain/leadStages");
@@ -46,7 +48,7 @@ function leadRow(lead, lang, { manager = false, now = new Date(), selectable = f
   </a>
   <div class="lead-card-actions">
   ${Stages.isClosed(lead.stage) ? "" : callButtons(lead, lang, backTo)}
-  ${canNudge && overdue && lead.assigned_broker_id ? html`<form class="lc-acts" method="post" action="${leadPath(lead, "/nudge")}"><input type="hidden" name="back_to" value="${backTo}"><button type="submit" class="secondary small" title="${L(lang, "ابعت تذكير للبروكر", "Remind the broker")}">${icon("bell", 15)} ${L(lang, "ذكّره", "Remind")}</button></form>` : ""}
+  ${canNudge && overdue && lead.assigned_broker_id ? html`<form class="lc-acts" method="post" action="${leadPath(lead, "/nudge")}"><input type="hidden" name="back_to" value="${backTo}">${Kit.button({ label: L(lang, "ذكّره", "Remind"), variant: "quiet", size: "sm", icon: "bell", attrs: { title: L(lang, "ابعت تذكير للبروكر", "Remind the broker") } })}</form>` : ""}
   ${digits ? html`<a class="lc-call" href="tel:+${digits}" aria-label="${L(lang, "اتصال", "Call")} ${Card.displayName(lead, lang)}">${raw('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>')}</a>` : ""}
   </div>
 </li>`;
@@ -66,15 +68,15 @@ function leadTableRow(lead, lang, { now = new Date(), selectable = false, backTo
   <td data-label="${L(lang, "المرحلة", "Stage")}"><span class="ui-dot ${dotTone(lead.stage)}">${Stages.stageLabel(lead.stage, lang)}</span>${lead.hot_at ? html` <span class="ui-pill warn">${L(lang, "مهتم جداً", "Very interested")}</span>` : ""}</td>
   <td data-label="${L(lang, "الخطوة الجاية", "Next step")}" class="nowrap">${lead.follow_up_status === "open" ? html`<span class="${overdue ? "ui-overdue" : ""}">⏰ ${when(lead.next_follow_up_at, lang)}${overdue ? L(lang, " (متأخرة)", " (overdue)") : ""}</span>` : Stages.isClosed(lead.stage) ? dash : html`<span class="ui-muted">${L(lang, "مفيش خطوة جاية", "No next step")}</span>`}</td>
   <td data-label="${L(lang, "المسؤول", "Assignee")}">${assignee(lead, lang)}</td>
-  <td class="acts">${Stages.isClosed(lead.stage) ? "" : callButtons(lead, lang, backTo)}${canNudge && overdue && lead.assigned_broker_id ? html`<form class="lc-acts" method="post" action="${leadPath(lead, "/nudge")}"><input type="hidden" name="back_to" value="${backTo}"><button type="submit" class="secondary small" title="${L(lang, "ابعت تذكير للبروكر", "Remind the broker")}">${icon("bell", 15)} ${L(lang, "ذكّره", "Remind")}</button></form>` : ""}${digits ? html`<a class="ui-btn quiet sm" href="tel:+${digits}" aria-label="${L(lang, "اتصال", "Call")} ${Card.displayName(lead, lang)}">📞</a>` : ""}</td>
+  <td class="acts">${Stages.isClosed(lead.stage) ? "" : callButtons(lead, lang, backTo)}${canNudge && overdue && lead.assigned_broker_id ? html`<form class="lc-acts" method="post" action="${leadPath(lead, "/nudge")}"><input type="hidden" name="back_to" value="${backTo}">${Kit.button({ label: L(lang, "ذكّره", "Remind"), variant: "quiet", size: "sm", icon: "bell", attrs: { title: L(lang, "ابعت تذكير للبروكر", "Remind the broker") } })}</form>` : ""}${digits ? html`<a class="ui-btn quiet sm" href="tel:+${digits}" aria-label="${L(lang, "اتصال", "Call")} ${Card.displayName(lead, lang)}">📞</a>` : ""}</td>
 </tr>`;
 }
 
 /** One-click "I called" and "No answer" on a list row: the app's POST contacted with the outcome. */
 function callButtons(lead, lang, backTo) {
   return html`<form class="lc-acts" method="post" action="${leadPath(lead, "/contacted")}"><input type="hidden" name="version" value="${lead.version}"><input type="hidden" name="back_to" value="${backTo}">
-    <button type="submit" name="outcome" value="answered" class="secondary small" title="${L(lang, "سجّل إنك كلمته", "Mark as called")}">${icon("check", 15)} ${L(lang, "كلمته", "Called")}</button>
-    <button type="submit" name="outcome" value="no_answer" class="secondary small" title="${L(lang, "ما ردش", "No answer")}">${icon("phone", 15)} ${L(lang, "ما ردش", "No answer")}</button></form>`;
+    ${Kit.button({ label: L(lang, "كلمته", "Called"), name: "outcome", value: "answered", variant: "quiet", size: "sm", icon: "check", attrs: { title: L(lang, "سجّل إنك كلمته", "Mark as called") } })}
+    ${Kit.button({ label: L(lang, "ما ردش", "No answer"), name: "outcome", value: "no_answer", variant: "quiet", size: "sm", icon: "phone", attrs: { title: L(lang, "ما ردش", "No answer") } })}</form>`;
 }
 
 /** "Name · 3 open · away" for the assign lists, so a manager sees who is free. */
@@ -110,12 +112,12 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
   <input type="hidden" name="_csrf" value="${csrf}">
   ${v.request ? html`<input type="hidden" name="request" value="${v.request}">` : ""}
   ${notice ? html`<p class="card notice">${notice}</p>` : ""}
-  ${error ? html`<p class="card notice bad" role="alert">${error}</p>` : ""}
+  ${error ? Kit.notice({ tone: "bad", text: error }) : ""}
   <section class="card stack">
     <h2>✨ ${L(lang, "املأ من الرسالة", "Fill from the message")}</h2>
     <label>${L(lang, "رسالة الليد (انسخها وحطّها هنا)", "The lead's message (paste it here)")}<textarea name="message" rows="4">${v.message || ""}</textarea></label>
     <div class="row">
-      <button type="button" class="secondary" data-ai="clients_text" hx-post="/app/leads/extract" hx-encoding="multipart/form-data" hx-include="#lead-form" hx-target="#lead-form" hx-swap="outerHTML">✨ ${L(lang, "املأ من الرسالة", "Fill from message")}</button>
+      ${Kit.button({ label: L(lang, "املأ من الرسالة", "Fill from message"), type: "button", variant: "quiet", data: { ai: "clients_text" }, attrs: { "hx-post": "/app/leads/extract", "hx-encoding": "multipart/form-data", "hx-include": "#lead-form", "hx-target": "#lead-form", "hx-swap": "outerHTML" } })}
       <button type="button" class="secondary" data-ai="voice_clients" data-voice-target="#lead-form" data-voice-url="/app/leads/extract" data-stop="■ ${L(lang, "إيقاف وإرسال", "Stop and send")}" data-unsupported="${L(lang, "المتصفح ده مش بيدعم التسجيل", "Recording is not supported here")}">🎙️ ${L(lang, "سجّل فويس", "Record voice")} <span class="muted">(${L(lang, `${Credits.costOf("voice")} رصيد`, `${Credits.costOf("voice")} credits`)})</span></button>
       <span class="spinner" aria-hidden="true"></span>
     </div>
@@ -149,7 +151,7 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
     ${erased ? html`<label class="check"><input type="checkbox" name="allow_erased" value="1"> ${L(lang, "الليد طلب يتمسح قبل كده، وهو اللي كلمنا تاني", "The lead asked to be deleted before, and contacted us again")}</label>` : ""}
   </fieldset>
   </details>
-  <button type="submit" data-tg-main>💾 ${L(lang, "حفظ الليد", "Save the lead")}</button>
+  ${Kit.button({ label: L(lang, "حفظ الليد", "Save the lead"), data: { "tg-main": true } })}
 </form>`;
 }
 
@@ -182,10 +184,10 @@ function leadHeader(lead, lang) {
 function bottomBar(lead, lang, brokerName = "") {
   const wa = Phone.waMeUrl(lead.phone_e164, L(lead.lang || lang, `أهلاً${lead.name ? ` ${lead.name}` : ""}، معاك ${brokerName}`, `Hello${lead.name ? ` ${lead.name}` : ""}, this is ${brokerName}`));
   return html`<nav class="bottom-bar" aria-label="${L(lang, "إجراءات", "Actions")}">
-  <a class="btn" href="${Phone.telUrl(lead.phone_e164)}">📞 ${L(lang, "اتصال", "Call")}</a>
+  ${Kit.button({ href: `${Phone.telUrl(lead.phone_e164)}`, label: L(lang, "اتصال", "Call") })}
   ${wa ? html`<a class="btn" href="${wa}" rel="noopener">💬 ${L(lang, "واتساب", "WhatsApp")}</a>` : ""}
-  <a class="btn secondary" href="#follow-up">📅 ${L(lang, "متابعة", "Follow-up")}</a>
-  <a class="btn secondary" href="#stage">🔄 ${L(lang, "المرحلة", "Stage")}</a>
+  ${Kit.button({ href: "#follow-up", label: L(lang, "متابعة", "Follow-up"), variant: "quiet" })}
+  ${Kit.button({ href: "#stage", label: L(lang, "المرحلة", "Stage"), variant: "quiet" })}
 </nav>`;
 }
 

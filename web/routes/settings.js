@@ -1,6 +1,8 @@
 // web/routes/settings.js — A broker's settings: language, channel per notification kind, quiet hours, web push
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Notifications = require("../../lib/notifications");
 const WebPush = require("../../lib/channels/webpush");
 const { getConfig } = require("../../config");
@@ -178,7 +180,7 @@ async function agencySection({ pool, req, broker, lang, brandHtml }) {
       ` : ""}
       ${dataEntryColdCallSection(deColdCall, lang, csrf, true, "settings")}`;
   return html`<section id="agency" class="sect stack" data-settings-section="agency">
-  ${req.query.saved === "1" ? html`<p class="card notice ok" role="status">✅ ${L(lang, "اتحفظت.", "Saved.")}</p>` : ""}
+  ${req.query.saved === "1" ? Kit.notice({ tone: "ok", text: L(lang, "اتحفظت.", "Saved.") }) : ""}
   <h2 class="sect-title">${L(lang, "بيانات الشركة", "Agency details")}</h2>
   <div class="agency-panel">${owner ? brandHtml : ""}${capsForm({ lang, codePrefix, ret: "settings", id: "agency-caps", bad: codeBad })}${fxForm({ lang, rates, bad: req.query.fx === "bad", ret: "settings", id: "fx" })}</div>
   <h2 class="sect-title">${L(lang, "مين يشوف ويعمل إيه", "Who can see and do what")}</h2>
@@ -263,9 +265,9 @@ function register(web, { pool, page }) {
       body: html`<div class="ui-form-col wide settings-page">
 <h1>${L(lang, "الإعدادات", "Settings")}</h1>
 ${sectionNav}
-${saved ? html`<p class="card notice ok" role="status">✅ ${L(lang, "اتحفظت.", "Saved.")}</p>` : ""}
-${pushed === "ok" ? html`<p class="card notice ok" role="status">${L(lang, "اتبعت إشعار تجربة.", "Test notification sent.")}</p>` : ""}
-${pushed === "none" ? html`<p class="card notice bad" role="status">${L(lang, "الإشعارات مش مفعلة على أي جهاز لسه.", "Notifications aren't on in any browser yet.")}</p>` : ""}
+${saved ? Kit.notice({ tone: "ok", text: L(lang, "اتحفظت.", "Saved.") }) : ""}
+${pushed === "ok" ? Kit.notice({ tone: "ok", text: L(lang, "اتبعت إشعار تجربة.", "Test notification sent.") }) : ""}
+${pushed === "none" ? Kit.notice({ tone: "bad", text: L(lang, "الإشعارات مش مفعلة على أي جهاز لسه.", "Notifications aren't on in any browser yet.") }) : ""}
 <section id="me" class="sect stack" data-settings-section="me">
 ${!crm ? avatarCard(lang, avatarUrl, req.query.avatar) : ""}
 ${languageCard(lang, { shareLang: dataEntry ? null : req.cookies.aq_client_lang === "en" ? "en" : "ar", shareSaved: req.query.clientLanguageSaved === "1" })}

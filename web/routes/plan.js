@@ -4,6 +4,8 @@
 // get the agency's invite code and link (Release B N9: both agencies get a free month when the invited one pays).
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Billing = require("../../services/billing");
 const Referrals = require("../../services/referrals");
 const BillingNotices = require("../../services/billingNotices");
@@ -118,7 +120,7 @@ function referralSection(r, lang) {
   <p>${L(lang, "كود الدعوة", "Invite code")}: <strong dir="ltr">${r.code}</strong></p>
   <label>${L(lang, "لينك التسجيل", "Sign-up link")} <span class="row"><input readonly dir="ltr" value="${r.link}" id="referral-link"> <button type="button" class="secondary" data-copy="#referral-link">${icon("clipboard", 16)} ${L(lang, "نسخ", "Copy")}</button></span></label>
   <p><a class="btn secondary" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a></p>
-  ${r.credit ? html`<p class="notice ok">${L(lang, `عندك ${r.credit} شهر مجاني هيتضاف لأول دفعة جاية.`, `You have ${r.credit} free month(s) that will be added to your next payment.`)}</p>` : ""}
+  ${r.credit ? Kit.notice({ tone: "ok", text: html`${L(lang, `عندك ${r.credit} شهر مجاني هيتضاف لأول دفعة جاية.`, `You have ${r.credit} free month(s) that will be added to your next payment.`)}` }) : ""}
   ${r.referredBy ? html`<p class="muted">${L(lang, `شركتك اتدعت من ${r.referredBy}`, `Your agency was invited by ${r.referredBy}`)}${r.rewarded ? "" : L(lang, " — أول دفعة ليك فيها شهر مجاني.", " — your first payment includes a free month.")}</p>` : ""}
   ${r.invited.length
     ? html`<table><tbody>${r.invited.map((x) => html`<tr data-invited><td>${x.name}</td><td>${INVITED[x.referral_rewarded_at ? "rewarded" : x.approval][lang === "en" ? 1 : 0]}</td></tr>`)}</tbody></table>`
@@ -249,7 +251,7 @@ function register(web, { pool, page }) {
     if (!isAgencyOwner(broker)) return res.status(403).type("text/plain").send(ERRORS.forbidden[lang === "en" ? 1 : 0]);
     const credits = req.body.bundle === undefined ? req.body.credits : Plans.bundleById(req.body.bundle)?.credits;
     const r = await Credits.requestMore(pool, broker, { credits, note: req.body.note });
-    if (r.error) return render(req, res, { notice: html`<p class="card notice bad" role="alert">❌ ${(CREDIT_ERRORS[r.error] || CREDIT_ERRORS.credits)[lang === "en" ? 1 : 0]}</p>` }, r.error === "forbidden" ? 403 : 400);
+    if (r.error) return render(req, res, { notice: Kit.notice({ tone: "bad", text: (CREDIT_ERRORS[r.error] || CREDIT_ERRORS.credits)[lang === "en" ? 1 : 0] }) }, r.error === "forbidden" ? 403 : 400);
     return render(req, res, { notice: html`<p class="card notice ok" role="status" data-credit-request-sent>✅ ${L(lang, "الطلب وصل لصاحب التطبيق.", "Your request reached the app owner.")}</p>` });
   });
 

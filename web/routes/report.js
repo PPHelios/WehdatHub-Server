@@ -1,6 +1,8 @@
 // web/routes/report.js — "Report a problem" (a broker's bug report to the owner) and the browser's script errors
 "use strict";
 
+const Kit = require("../views/kit");
+
 const ErrorReports = require("../../lib/errorReports");
 const RateLimit = require("../../lib/rateLimit");
 const { html } = require("../html");
@@ -24,10 +26,10 @@ function form(lang, { from, text = "", error = null }) {
   return html`<h1>🐞 ${L(lang, "بلّغ عن مشكلة", "Report a problem")}</h1>
 <form method="post" action="/app/report" class="card stack">
   <p class="muted">${L(lang, "اكتب اللي حصل واللي كنت متوقعه. بنشوف كل بلاغ ونرد عليك.", "Tell us what happened and what you expected. We read every report.")}</p>
-  ${error ? html`<p class="notice bad">${error}</p>` : ""}
+  ${error ? Kit.notice({ tone: "bad", text: error }) : ""}
   <textarea name="text" rows="6" maxlength="1000" required>${text}</textarea>
   <input type="hidden" name="from" value="${from}">
-  <button type="submit">${L(lang, "ابعت البلاغ", "Send report")}</button>
+  ${Kit.button({ label: L(lang, "ابعت البلاغ", "Send report") })}
 </form>`;
 }
 
@@ -47,7 +49,7 @@ function register(web, { pool, page }) {
     if (r.limited) return page(req, res, { title, body: html`${form(lang, { from, text, error: L(lang, "بعت بلاغات كتير الساعة دي، حاول تاني بعد شوية.", "Too many reports this hour; try again later.") })}` }, 429);
     return page(req, res, {
       title,
-      body: html`<div class="card notice"><h1>✅ ${L(lang, "وصلنا البلاغ", "Report sent")} #R${r.id}</h1><p>${L(lang, "شكراً! هنبص عليه في أقرب وقت.", "Thank you! We'll look into it soon.")}</p><p><a class="btn secondary small" href="${from || "/app/"}">${L(lang, "ارجع", "Back")}</a></p></div>`
+      body: html`<div class="card notice"><h1>✅ ${L(lang, "وصلنا البلاغ", "Report sent")} #R${r.id}</h1><p>${L(lang, "شكراً! هنبص عليه في أقرب وقت.", "Thank you! We'll look into it soon.")}</p><p>${Kit.button({ href: `${from || "/app/"}`, label: L(lang, "ارجع", "Back"), variant: "quiet", size: "sm" })}</p></div>`
     });
   });
 
