@@ -1,0 +1,42 @@
+---
+title_ar: إزاي تضيف ليد وتتابع مراحله
+title_en: How to add a lead and track its stage
+section: leads
+route: /app/leads
+order: 2
+updated: 2026-12-20
+---
+
+# إزاي تضيف ليد وتتابع مراحله
+
+في الآخر العميل بيتسجل في «الليدز» وتقدر تتابع مكالماته ومواعيده ومراحله.
+
+1. افتح «الليدز» أو دوس «ليد جديد» من زرار الإضافة.
+   ![إضافة ليد](../../../web/static/guide/lead-intake-01-create-normalize.png)
+2. اكتب الاسم ورقم الموبايل أو الصق رسالة العميل.
+3. لو الرقم متسجل قبل كده، النظام هينبّهك عشان متعملش ليد مكرر.
+   ![تنبيه التكرار](../../../web/static/guide/lead-intake-02-duplicate-guard.png)
+4. من كارت الليد، سجّل المكالمة، حدد ميعاد المتابعة، أو غيّر المرحلة.
+   ![مراحل الليدز](../../../web/static/guide/lead-manager-01-pipeline-board.png)
+5. لليدز إعلانات فيسبوك، المدير يقدر يحمّل ملف CSV من «تحميل ليدز» على الكمبيوتر.
+6. لو محتاج مساعدة مدير، غيّر المرحلة لـ «محتاج مدير» واكتبله ملاحظة.
+
+**اللي بيحصل بعد كده:** كل متابعة ومكالمة بتتسجل في تاريخ الليد وبتظهر في التقارير.
+
+---
+
+# How to add a lead and track its stage
+
+At the end the client is saved under "Leads" and you can track calls, follow-ups, and stages.
+
+1. Open "Leads" or tap "New lead" from the Add button.
+   ![Add lead](../../../web/static/guide/lead-intake-01-create-normalize.png)
+2. Enter the name and phone, or paste the client's message.
+3. If the phone already exists, the app alerts you to avoid a duplicate.
+   ![Duplicate guard](../../../web/static/guide/lead-intake-02-duplicate-guard.png)
+4. From the lead card, log a call, set a follow-up date, or change the stage.
+   ![Pipeline board](../../../web/static/guide/lead-manager-01-pipeline-board.png)
+5. For Facebook ad leads, managers can upload the CSV from "Import leads" on desktop.
+6. If you need a manager's help, set the stage to "Needs manager" with a short note.
+
+**What happens after:** Every call and follow-up is saved in the lead's history and counts in reports.

@@ -133,6 +133,16 @@ const FILES = {
   "guide/lead-manager-04-pdpl-governance.png": path.join(STATIC_DIR, "guide", "lead-manager-04-pdpl-governance.png")
 };
 
+// Manual screenshots (docs/manual/_assets/*.png) served under /app/static/guide/manual/<file>.
+const MANUAL_ASSETS_DIR = path.join(__dirname, "..", "docs", "manual", "_assets");
+if (fs.existsSync(MANUAL_ASSETS_DIR)) {
+  for (const name of fs.readdirSync(MANUAL_ASSETS_DIR)) {
+    if (/\.(png|jpg|jpeg|webp|gif)$/i.test(name)) {
+      FILES[`guide/manual/${name}`] = path.join(MANUAL_ASSETS_DIR, name);
+    }
+  }
+}
+
 // Fetched when the Map page opens, not with every install of the app.
 const LAZY = new Set(["heic2any.js", "leaflet.js", "leaflet.css", "protomaps-leaflet.js", "map.js", "pinreview.js", "compare.js"]);
 
