@@ -6,7 +6,7 @@ const { html } = require("../html");
 const { L } = require("../../lib/copy");
 const num = (n) => Number(n).toLocaleString("en-US");
 const UNLIMITED = require("../../domain/plans").UNLIMITED;
-const cap = (n, lang) => (Number(n) >= UNLIMITED ? (lang === "en" ? "Unlimited" : "بلا حد") : num(n));
+const cap = (n, lang) => (Number(n) >= UNLIMITED ? (lang === "en" ? "Unlimited" : "من غير حد") : num(n));
 
 function quotaSection(items, lang) {
   return html`<section class="card" id="limits">

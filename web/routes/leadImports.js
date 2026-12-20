@@ -37,13 +37,13 @@ const TEMPLATE_HEADERS = [
   "Source / المصدر",
   "Budget / الميزانية",
   "Area or compound / المنطقة او الكمبوند",
-  "Property type / نوع العقار",
+  "Property type / نوع الوحدة",
   "Bedrooms / الغرف",
   "Sale or rent / بيع او ايجار",
   "Notes / ملاحظات",
   "Stage / المرحلة",
   "Assigned to / المسؤول",
-  "Lawful basis / الأساس القانوني"
+  "Lawful basis / سبب حفظ الرقم (إذن العميل)"
 ];
 
 const KIND_LABEL = {
@@ -62,7 +62,7 @@ const who = (i, lang) => html`${i.name || L(lang, "بدون اسم", "No name")}
 function formBody(req, { error = null, assets = null } = {}) {
   const lang = langOf(req);
   const manager = isManager(req.session.broker);
-  return html`<div class="ui-form-col"><h1>${L(lang, "تحميل ليدز من ملف", "Import leads from a file")}</h1>
+  return html`<div class="ui-form-col"><h1>${L(lang, "استيراد ليدز من ملف", "Import leads from a file")}</h1>
 ${error ? html`<p class="card notice bad" role="alert">⚠️ ${error}</p>` : ""}
 <form method="post" action="/app/leads/import" enctype="multipart/form-data" class="ui-card ui-form-page ui-compact-form import-form" data-progress data-people-grid data-grid-url="/app/leads/import/grid">
   <input type="hidden" name="_csrf" value="${req.session.csrf}">
@@ -95,13 +95,13 @@ const LEAD_FIELD_LABELS = {
   source: ["المصدر", "Source"],
   budget: ["الميزانية", "Budget"],
   location: ["المنطقة / الكمبوند", "Area / compound"],
-  property_type: ["نوع العقار", "Property type"],
+  property_type: ["نوع الوحدة", "Property type"],
   bedrooms: ["الغرف", "Bedrooms"],
   listing_type: ["بيع / إيجار", "Sale / rent"],
   notes: ["ملاحظات", "Notes"],
   stage: ["المرحلة", "Stage"],
   assigned: ["المسؤول", "Assigned to"],
-  lawful_basis: ["الأساس القانوني", "Lawful basis"]
+  lawful_basis: ["سبب حفظ الرقم (إذن العميل)", "Lawful basis"]
 };
 
 function readingCard(imp, req, lang) {
@@ -130,7 +130,7 @@ function planBody(imp, req) {
   const { counts } = imp.payload;
   const warn = (i) => (i.warnings?.length ? html`<div class="warn muted">${i.warnings.map((w) => LeadImport.warningLabel(w, lang)).join(" · ")}</div>` : "");
   const n = (counts.new || 0) + (counts.merge || 0);
-  return html`<h1>${L(lang, "مراجعة التحميل", "Review the import")} <span class="muted">${imp.filename || ""}</span></h1>
+  return html`<h1>${L(lang, "مراجعة الاستيراد", "Review the import")} <span class="muted">${imp.filename || ""}</span></h1>
 <p class="muted" data-counts>${ORDER.filter((k) => counts[k]).map((k) => `${L(lang, KIND_LABEL[k][0], KIND_LABEL[k][1]).split(" (")[0]}: ${counts[k]}`).join(" · ")}</p>
 ${readingCard(imp, req, lang)}
 ${section(imp, "new", lang, (i) => html`${who(i, lang)} · ${Stages.kindLabel(i.fields.kind, lang)}${i.fields.stage && i.fields.stage !== "new" ? ` · ${Stages.stageLabel(i.fields.stage, lang)}` : ""}${i.assignee_name ? ` · 🧑‍💼 ${i.assignee_name}` : ""}${warn(i)}`)}
@@ -151,7 +151,7 @@ ${n
 function progressBody(imp, lang) {
   const r = imp.result || { done: 0, total: 0 };
   return html`<div id="lead-import" class="card stack" hx-get="/app/leads/import/${imp.id}" hx-trigger="every 2s" hx-select="#lead-import" hx-swap="outerHTML">
-  <h1>⏳ ${L(lang, "جاري التحميل", "Importing")}</h1>
+  <h1>⏳ ${L(lang, "بنحمّل…", "Importing")}</h1>
   <progress max="${r.total || 1}" value="${r.done}"></progress>
   <p data-progress>${r.done} / ${r.total}</p>
 </div>`;
@@ -161,7 +161,7 @@ function resultBody(imp, lang, csrf) {
   const r = imp.result || {};
   const line = (label, n) => (n ? html`<li>${label}: ${n}</li>` : "");
   return html`<div id="lead-import" class="card notice" data-result>
-  <h1>${imp.status === "failed" ? `❌ ${L(lang, "التحميل وقف", "The import stopped")}` : `✅ ${L(lang, "اتحمّل", "Imported")}`}</h1>
+  <h1>${imp.status === "failed" ? `❌ ${L(lang, "الاستيراد وقف", "The import stopped")}` : `✅ ${L(lang, "اتحمّل", "Imported")}`}</h1>
   <ul>
     ${line(L(lang, "ليدز جديدة", "New leads"), r.created)}
     ${line(L(lang, "اتحدّثوا", "Updated"), r.merged)}
@@ -175,14 +175,14 @@ function resultBody(imp, lang, csrf) {
     <ul>${r.requestFailures.map((ref) => html`<li><a href="/app/leads/${Card.refLabel(ref)}">${Card.refLabel(ref)}</a></li>`)}</ul>` : ""}
   ${imp.status === "failed" && r.worker && new Date(imp.expires_at) > new Date() ? html`<form method="post" action="/app/leads/import/${imp.id}/apply">
     <input type="hidden" name="_csrf" value="${csrf}">
-    <button type="submit">${L(lang, "كمّل التحميل", "Resume import")}</button>
+    <button type="submit">${L(lang, "كمّل الاستيراد", "Resume import")}</button>
   </form>` : ""}
   <a class="btn" href="/app/leads">👤 ${L(lang, "الليدز", "Leads")}</a>
 </div>`;
 }
 
 function register(web, { pool, page, assets = null }) {
-  const importPage = (req, res, body, status = 200) => page(req, res, { title: L(langOf(req), "تحميل ليدز", "Import clients"), nav: "leads", body }, status);
+  const importPage = (req, res, body, status = 200) => page(req, res, { title: L(langOf(req), "استيراد ليدز", "Import clients"), nav: "leads", body }, status);
 
   web.get("/leads/import", (req, res) => importPage(req, res, formBody(req, { assets })));
 
@@ -305,9 +305,9 @@ function register(web, { pool, page, assets = null }) {
     if (imp.status === "ready") return importPage(req, res, planBody(imp, req));
     if (imp.status === "processing" && (new Date(imp.expires_at) <= new Date() || (!imp.result?.worker && Date.now() - new Date(imp.applied_at).getTime() >= 120_000))) {
       return importPage(req, res, html`<div id="lead-import" class="card notice bad">
-        <p>${L(lang, "التحميل وقف. راجع الليدز اللي اتضافت قبل ما ترفع الملف تاني.", "The import stopped. Check the leads already saved before uploading the file again.")}</p>
+        <p>${L(lang, "الاستيراد وقف. راجع الليدز اللي اتضافت قبل ما ترفع الملف تاني.", "The import stopped. Check the leads already saved before uploading the file again.")}</p>
         <p data-progress>${imp.result?.done || 0} / ${imp.result?.total || 0}</p>
-        <a href="/app/leads/import">${L(lang, "ارجع لتحميل الليدز", "Back to lead import")}</a>
+        <a href="/app/leads/import">${L(lang, "ارجع لاستيراد الليدز", "Back to lead import")}</a>
       </div>`);
     }
     if (imp.status === "processing" && imp.result?.worker) await LeadImports.startApply(pool, req.session.broker, imp.id);
@@ -320,7 +320,7 @@ function register(web, { pool, page, assets = null }) {
     const imp = await Imports.loadImport(pool, broker, req.params.id);
     if (!imp || imp.kind !== "leads") return next();
     if (!(await LeadImports.startApply(pool, broker, imp.id))) {
-      return importPage(req, res, html`<p class="card notice bad">⚠️ ${L(lang, "التحميل ده اتطبق قبل كده أو انتهت صلاحيته.", "This import was already applied or has expired.")} <a href="/app/leads/import/${imp.id}">${L(lang, "عرض", "View")}</a></p>`, 409);
+      return importPage(req, res, html`<p class="card notice bad">⚠️ ${L(lang, "الاستيراد ده اتطبق قبل كده أو انتهت صلاحيته.", "This import was already applied or has expired.")} <a href="/app/leads/import/${imp.id}">${L(lang, "عرض", "View")}</a></p>`, 409);
     }
     return res.redirect(303, `/app/leads/import/${imp.id}`);
   });

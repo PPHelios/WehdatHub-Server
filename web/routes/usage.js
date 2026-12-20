@@ -28,7 +28,7 @@ const ACTIONS = {
   add_unit: ["إضافة وحدة", "Add a unit"],
   edit: ["تعديل", "Edit"],
   quick_update: ["تحديث سريع", "Quick update"],
-  flyer: ["بروشور", "Flyer"],
+  flyer: ["فلاير", "Flyer"],
   client_copy: ["نص العميل", "Client copy"],
   crm: ["الليدز", "Clients (CRM)"],
   notification: ["تنبيهات", "Notifications"],
@@ -193,9 +193,9 @@ function register(web, { pool, page }) {
       return logFor(req, res, broker.agency_id, "/app/usage/log", L(langOf(req), "سجل استهلاك الذكاء الاصطناعي", "AI usage log"), xlsx, { onlyBroker: isManager(broker) ? null : broker.id });
     });
     web.get(`/owner/agencies/:id/ai-log${xlsx ? ".xlsx" : ""}`, async (req, res) => {
-      if (!Dash.isOwner(req.session.broker) || !/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).type("text/plain").send("Not found");
+      if (!Dash.isOwner(req.session.broker) || !/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).type("text/plain").send(L(langOf(req), "مش موجود", "Not found"));
       const { rows } = await pool.query("SELECT name FROM agencies WHERE id = $1", [req.params.id]);
-      if (!rows[0]) return res.status(404).type("text/plain").send("Not found");
+      if (!rows[0]) return res.status(404).type("text/plain").send(L(langOf(req), "مش موجود", "Not found"));
       return logFor(req, res, req.params.id, `/app/owner/agencies/${req.params.id}/ai-log`, `${L(langOf(req), "استهلاك الذكاء الاصطناعي", "AI usage")}: ${rows[0].name}`, xlsx);
     });
   }
@@ -205,7 +205,7 @@ function register(web, { pool, page }) {
   // 🎚️ The agency owner's AI feature switches: one per feature, a master switch per tab.
   web.get("/usage/ai", async (req, res) => {
     const { broker } = req.session;
-    if (!isAgencyOwner(broker)) return res.status(403).send("Agency owner only");
+    if (!isAgencyOwner(broker)) return res.status(403).send(L(langOf(req), "لمالك الشركة بس", "Agency owner only"));
     const lang = langOf(req);
     const sw = await Switches.forAgency(pool, broker.agency_id);
     return page(req, res, { title: L(lang, "ميزات الذكاء الاصطناعي", "AI features"), nav: "settings", body: html`<h1>${L(lang, "ميزات الذكاء الاصطناعي", "AI features")}</h1>
@@ -220,7 +220,7 @@ ${t.features.map((f) => switchField({ name: `f_${f.key}`, on: f.on, lang, label:
 
   web.post("/usage/ai", async (req, res) => {
     const { broker } = req.session;
-    if (!isAgencyOwner(broker)) return res.status(403).send("Agency owner only");
+    if (!isAgencyOwner(broker)) return res.status(403).send(L(langOf(req), "لمالك الشركة بس", "Agency owner only"));
     await Switches.save(pool, broker, req.body);
     return res.redirect(303, "/app/usage/ai?saved=1");
   });
@@ -245,7 +245,7 @@ ${t.features.map((f) => switchField({ name: `f_${f.key}`, on: f.on, lang, label:
 
   web.post("/usage/fx", async (req, res) => {
     const { broker } = req.session;
-    if (!isManager(broker)) return res.status(403).send("Managers only");
+    if (!isManager(broker)) return res.status(403).send(L(langOf(req), "للمديرين بس", "Managers only"));
     const out = await Fx.saveRates(pool, broker, {
       USD: req.body.USD, EUR: req.body.EUR, referenceCurrency: req.body.referenceCurrency, referenceRate: req.body.referenceRate
     });
@@ -255,7 +255,7 @@ ${t.features.map((f) => switchField({ name: `f_${f.key}`, on: f.on, lang, label:
 
   web.post("/usage/agency", async (req, res) => {
     const { broker } = req.session;
-    if (!isManager(broker)) return res.status(403).send("Managers only");
+    if (!isManager(broker)) return res.status(403).send(L(langOf(req), "للمديرين بس", "Managers only"));
     // A prefix that isn't 1–4 Latin letters is refused (QA round 4 #95): the current one stays, Settings says the rule and keeps what was typed.
     const prefix = UnitCode.cleanPrefix(req.body.code_prefix);
     if (!prefix) return res.redirect(303, `/app/settings?codebad=1&typed=${encodeURIComponent(String(req.body.code_prefix ?? "").slice(0, 20))}#agency-caps`);

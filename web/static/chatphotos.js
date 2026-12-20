@@ -7,19 +7,19 @@
   var lang = root.getAttribute("data-lang") === "en" ? "en" : "ar";
   var TEXT = {
     ar: {
-      lastImport: "آخر تحميل للشات ده:", sinceLast: "من آخر تحميل",
-      pick: "اختار ملف الـ zip الأول.", reading: "جاري قراءة الملف…", noChat: "مفيش ملف الشات (.txt) جوه الـ zip.", badZip: "الملف مش zip سليم.", encrypted: "الملف عليه باسورد.",
+      lastImport: "آخر استيراد للشات ده:", sinceLast: "من آخر استيراد",
+      pick: "اختار ملف الـ zip الأول.", reading: "بنقرا الملف…", noChat: "مفيش ملف الشات (.txt) جوه الـ zip.", badZip: "الملف مش zip سليم.", encrypted: "الملف عليه باسورد.",
       big: "الملف كبير والتليفون ممكن يقف. الأفضل تستخدم كمبيوتر.",
       photos: "صورة", units: "وحدة", tray: "صور مش متوزعة", pattern: "ترتيب الشات", p_photos_first: "الصور الأول وبعدها الوصف", p_text_first: "الوصف الأول وبعدها الصور", p_mixed: "مختلط (مفيش قاعدة واحدة)", p_unknown: "مش واضح",
       reason_orphan: "مفيش وصف جنبها", reason_ambiguous: "بين وحدتين: اختار", reason_against_pattern: "عكس ترتيب الشات: اختار", reason_multi_code: "الرسالة فيها أكتر من كود: اختار", assigned: "اتوزعت على", skip: "سيبها",
       overCap: "زيادة عن الحد (بتتساب)", missing: "مش موجودة في الملف", omitted: "صور متحملتش في التصدير", skippedMedia: "فيديو أو ملفات اتتخطت", duplicates: "بوستات مكررة",
-      apply: "ابدأ التحميل", cancel: "إلغاء", keepOpen: "سيب الصفحة مفتوحة والشاشة منورة لحد ما يخلص.",
-      stageShrink: "تصغير وتحميل الصور", of: "من", left: "دقيقة متبقية تقريباً", done: "خلص", uploaded: "اتحملت", dup: "مكررة (موجودة)", full: "الوحدة اكتملت 15 صورة", unreadable: "مش قابلة للقراءة", failed: "فشلت", cancelled: "اتلغى",
-      seeReview: "افتح المراجعة", noPosts: "ملقيناش بوستات فيها وحدات.", cap: "بنقرا لحد 40 بوست في المرة. غيّر التاريخ للباقي.", post: "بوست", tooMany: "اتجاوزت الحد", rateWait: "بنستنى شوية…", startFail: "مقدرناش نبدأ التحميل. جرب تاني.",
+      apply: "ابدأ الرفع", cancel: "إلغاء", keepOpen: "سيب الصفحة مفتوحة والشاشة منورة لحد ما يخلص.",
+      stageShrink: "تصغير ورفع الصور", of: "من", left: "دقيقة متبقية تقريباً", done: "خلص", uploaded: "اتحملت", dup: "مكررة (موجودة)", full: "الوحدة اكتملت 15 صورة", unreadable: "مش قابلة للقراءة", failed: "فشلت", cancelled: "اتلغى",
+      seeReview: "افتح المراجعة", noPosts: "ملقيناش بوستات فيها وحدات.", cap: "بنقرا لحد 40 بوست في المرة. غيّر التاريخ للباقي.", post: "بوست", tooMany: "اتجاوزت الحد", rateWait: "بنستنى شوية…", startFail: "مقدرناش نبدأ الرفع. جرب تاني.",
       aiUpTo: "ذكاء اصطناعي: حتى", aiCredits: "رصيد", aiOffLabel: "من غير ذكاء اصطناعي: قراءة بالقواعد بس", 
       codeChecking: "بنراجع الأكواد…", codeNew: "وحدة جديدة", codeUpdate: "الوحدة موجودة", codeSame: "مفيش تغيير", codeChanges: "هتتعدّل", codeOlder: "الوحدة أحدث من البوست", codeHas: "فيها صور", codeTaken: "الكود ده لوحدة مش من حقك تعدلها", codeDup: "نفس الكود في بوست", codeFail: "مقدرناش نراجع الأكواد دلوقتي: هتتراجع في المراجعة.",
-      videos: "فيديو اتتخطى (مش بيتحمل)", videosTotal: "فيديو أو ملف اتتخطى ومش هيتحمل", pickNote: "اختار 15 صورة بس: أول 15 معلّمين، والباقي علّمه بإيدك. استخدم ◀ ▶ لترتيب الصور.", stageRead: "قراءة الملف", stageMatch: "توزيع الصور على البوستات", stagePosts: "قراءة بيانات الوحدات", stageUpload: "تحميل الصور", leaveWarn: "لو قفلت الصفحة التحميل هيقف.",
-      verify: "راجع الصور", swap: "بدّل الصور مع الوحدة اللي بعدها", full15: "الوحدة وصلت 15 صورة. شيل علامة صورة تانية أو شيل صورة قديمة.", heicFail: "صور HEIC متحولتش", converted: "صور اتحولت من HEIC", aiOff: "الذكاء الاصطناعي مش متاح: القراءة بالقواعد بس.", errors: "أخطاء", planFail: "مقدرناش نقرا البوستات. جرب تاني.", edit: "تعديل", editDone: "تم", description: "الوصف", original: "الرسالة الأصلية", summaryLoading: "جاري قراءة بيانات الوحدة…", missingField: "ناقص", missingNote: "بيانات ناقصة: اضغط تعديل وكملها، وإلا الوحدة مش هتتضاف.",
+      videos: "فيديو اتتخطى (مش بيتحمل)", videosTotal: "فيديو أو ملف اتتخطى ومش هيتحمل", pickNote: "اختار 15 صورة بس: أول 15 معلّمين، والباقي علّمه بإيدك. استخدم ◀ ▶ لترتيب الصور.", stageRead: "قراءة الملف", stageMatch: "توزيع الصور على البوستات", stagePosts: "قراءة بيانات الوحدات", stageUpload: "رفع الصور", leaveWarn: "لو قفلت الصفحة الرفع هيقف.",
+      verify: "راجع الصور", swap: "بدّل الصور مع الوحدة اللي بعدها", full15: "الوحدة وصلت 15 صورة. شيل علامة صورة تانية أو شيل صورة قديمة.", heicFail: "صور HEIC متحولتش", converted: "صور اتحولت من HEIC", aiOff: "الذكاء الاصطناعي مش متاح: القراءة بالقواعد بس.", errors: "أخطاء", planFail: "مقدرناش نقرا البوستات. جرب تاني.", edit: "تعديل", editDone: "تم", description: "الوصف", original: "الرسالة الأصلية", summaryLoading: "بنقرا بيانات الوحدة…", missingField: "ناقص", missingNote: "بيانات ناقصة: دوس تعديل وكملها، وإلا الوحدة مش هتتضاف.",
       discard: "تجاهل", restore: "رجّع", restoreAll: "رجّع الكل", discardedWord: "متجاهلة", discardErrors: "تجاهل الوحدات اللي فيها أخطاء", selectValid: "اختار كل الصالح", unchangedSkipped: "صورة لوحدات مفيش فيها تغيير (اتساب)",
       sumLine: function (n, a, b, m, x, z) { return "هيتحفظ " + n + " وحدة (" + a + " جديدة، " + b + " تحديث) · هيتساب " + m + " (أخطاء " + x + "، متجاهلة " + z + "). الوحدات اللي مفيش فيها تغيير بتتساب لوحدها بعد القراءة."; }
     },
@@ -253,7 +253,7 @@
   var sumKey = function (x) { return textOf(x) + "|#|" + JSON.stringify(fieldsOf(x)); };
   // ---- unit summary (rules-only read of each post, from the server) -------------------------------------------------
   var LABELS = {
-    ar: { listing_type: "بيع / إيجار", property_type: "النوع", compound: "الكمبوند", district: "المنطقة", address: "العنوان", price_value: "السعر", area_value: "المساحة", bedrooms: "الغرف", bathrooms: "الحمامات", floor: "الدور", finishing: "التشطيب", delivery: "التسليم", down_payment_value: "المقدم", remaining_amount: "المتبقي", installment_value: "القسط", installment_frequency: "دورية القسط", features: "المميزات", owner_name: "المالك", owner_phone: "تليفون", code: "الكود", land_area: "مساحة الأرض", notes: "ملاحظات" },
+    ar: { listing_type: "بيع / إيجار", property_type: "النوع", compound: "الكمبوند", district: "المنطقة", address: "العنوان", price_value: "السعر", area_value: "المساحة", bedrooms: "الغرف", bathrooms: "الحمامات", floor: "الدور", finishing: "التشطيب", delivery: "التسليم", down_payment_value: "المقدم", remaining_amount: "المتبقي", installment_value: "القسط", installment_frequency: "نظام القسط", features: "المميزات", owner_name: "المالك", owner_phone: "تليفون", code: "الكود", land_area: "مساحة الأرض", notes: "ملاحظات" },
     en: { listing_type: "Sale / rent", property_type: "Type", compound: "Compound", district: "District", address: "Address", price_value: "Price", area_value: "Area", bedrooms: "Bedrooms", bathrooms: "Bathrooms", floor: "Floor", finishing: "Finishing", delivery: "Delivery", down_payment_value: "Down payment", remaining_amount: "Remaining", installment_value: "Installment", installment_frequency: "Frequency", features: "Features", owner_name: "Owner", owner_phone: "Phone", code: "Code", land_area: "Land area", notes: "Notes" }
   }[lang];
   var ORDER = ["listing_type", "property_type", "compound", "district", "address", "price_value", "area_value", "land_area", "bedrooms", "bathrooms", "floor", "finishing", "delivery", "down_payment_value", "remaining_amount", "installment_value", "installment_frequency", "features", "owner_name", "owner_phone"];
@@ -689,7 +689,7 @@
     out.textContent = "";
     var bar = el("progress", { max: String(run.total || 1), value: "0", "aria-label": TEXT.stageUpload, "data-cp-progress": true });
     var line = el("p", { "data-cp-progress-text": true });
-    var cancel = el("button", { type: "button", class: "secondary", text: TEXT.cancel, on: { click: function () { run.cancelled = true; cancel.disabled = true; cancel.textContent = lang === "ar" ? "جاري الإلغاء…" : "Cancelling…"; } } });
+    var cancel = el("button", { type: "button", class: "secondary", text: TEXT.cancel, on: { click: function () { run.cancelled = true; cancel.disabled = true; cancel.textContent = lang === "ar" ? "بنلغي…" : "Cancelling…"; } } });
     var title = el("strong", { role: "status", text: TEXT.stageUpload + " · 0%" });
     out.appendChild(el("div", { class: "card stack", "data-cp-upload": true }, [title, bar, line, el("p", { class: "muted", text: TEXT.keepOpen + " " + TEXT.leaveWarn }), cancel]));
     var leave = function (ev) { ev.preventDefault(); ev.returnValue = ""; return ""; };

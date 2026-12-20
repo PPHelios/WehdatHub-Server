@@ -157,7 +157,7 @@ ${filterBar(r, lang, all)}
 ${kpis(r, lang)}
 ${empty ? html`<div class="ui-empty"><p>${T("ضيف أول حملة وهتظهر هنا الأرقام والرسوم.", "Add your first campaign and the numbers and charts appear here.")}</p></div>` : charts(r, lang)}
 ${Ui.card({ title: T("الحملات", "Campaigns"), id: "campaigns", sub: r.noCampaign.leads ? T(`${r.noCampaign.leads} ليد من غير حملة (${r.noCampaignShare}%)`, `${r.noCampaign.leads} leads with no campaign (${r.noCampaignShare}%)`) : "", body: campaignTable(r, lang) })}
-<p class="ui-muted">${T("المصروف بيتقسم بالتساوي على أيام الحملة، وبيتحسب من الأيام اللي في الفترة بس. الليدز بتتحسب بتاريخ وصولها، والصفقات لما تتحسب (المشروعات لما تتوقّع، والريسيل والإيجار لما تتحصّل كلها).", "Spend is spread evenly over the campaign's days and only the days inside the period count. Leads count by arrival date; deals when counted (new-project deals when signed, resale and rent when fully collected).")} <a href="/app/sources">${T("تفاصيل المصادر", "Source details")}</a></p>`;
+<p class="ui-muted">${T("المصروف بيتقسم بالتساوي على أيام الحملة، وبيتحسب من الأيام اللي في الفترة بس. الليدز بتتحسب بتاريخ وصولها، والصفقات لما تتحسب (المشروعات لما العقد يتمضي، والريسيل والإيجار لما تتحصّل كلها).", "Spend is spread evenly over the campaign's days and only the days inside the period count. Leads count by arrival date; deals when counted (new-project deals when signed, resale and rent when fully collected).")} <a href="/app/sources">${T("تفاصيل المصادر", "Source details")}</a></p>`;
 }
 
 function detailPage({ d, lang, notice = null, form = null }) {

@@ -30,7 +30,7 @@ const CASES = {
       price_value: 10000000, down_payment_value: 4000000, remaining_amount: 6000000, installment_value: 250000, payment_frequency: "quarterly",
       installments_end: "2032-10-01", area_value: 200, bedrooms: 3, feature_keys: ["corner", "nanny_room"], details: { over_price: 500000, ...INTERNAL }
     },
-    ar: ["10 مليون", "المدفوع (كاش مطلوب): 4 مليون", "المتبقي أقساط: 6 مليون", "قسط ربع سنوي 250 ألف", "باقي 6 سنين", "الأوفر: 500 ألف", "ناصية", "غرفة مربية"],
+    ar: ["10 مليون", "المدفوع (المطلوب كاش): 4 مليون", "المتبقي أقساط: 6 مليون", "قسط ربع سنوي 250 ألف", "باقي 6 سنين", "الأوفر: 500 ألف", "ناصية", "غرفة مربية"],
     en: ["10M EGP", "Paid / cash required: 4M EGP", "Remaining installments: 6M EGP", "installment quarterly 250K EGP", "6 years left", "Over price: 500K EGP", "Corner unit", "Nanny room"],
     hint: "متبقي 6M"
   },
@@ -51,7 +51,7 @@ const CASES = {
       area_value: 260, bedrooms: 3, bathrooms: 4, finishing: "semi_finished", details: { land_area: 310, garden_area: 120, ...INTERNAL },
       feature_keys: ["north_facing", "private_garden"]
     },
-    ar: ["تاون هاوس للبيع في فيليت", "260م مباني", "الأرض 310م", "جنينة 120م", "3 غرف", "4 حمامات", "نصف تشطيب", "بحري", "جنينة خاصة"],
+    ar: ["تاون هاوس للبيع في فيليت", "260م مباني", "الأرض 310م", "جنينة 120م", "3 غرف", "4 حمامات", "نص تشطيب", "بحري", "جنينة خاصة"],
     en: ["Townhouse for sale in Villette", "260m² BUA", "Land 310m²", "Garden 120m²", "3 beds", "4 baths", "Semi-finished", "Private garden"],
     hint: "كاش",
     absent: [/الدور|Floor/]
@@ -127,7 +127,7 @@ describe.each(Object.entries(CASES))("%s", (name, c) => {
     for (const v of Object.values(x)) if (v) expect(v).not.toMatch(WARNING_RE);
     const ev = R.evaluate(c.l, { photoCount: 0 });
     const review = D.reviewCard(c.l, { warnings: ev.warnings, blockers: ev.blockers });
-    expect(review).toMatch(/⚠️ الصور غير مسجل/);
+    expect(review).toMatch(/⚠️ ناقص: الصور/);
   });
 
   test("search result: compact line, payment hint, features line", () => {

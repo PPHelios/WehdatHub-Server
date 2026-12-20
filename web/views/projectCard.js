@@ -15,7 +15,7 @@ const short = (n, lang) => {
   if (v >= 1e6) return `${Number((v / 1e6).toFixed(v >= 1e7 ? 1 : 2))}${L(lang, " مليون", "M")}`;
   return `${Math.round(v / 1000)}${L(lang, " ألف", "K")}`;
 };
-const STATUS = { launching: ["إطلاق جديد", "New launch"], selling: ["متاح", "Selling"], sold_out: ["اتباع", "Sold out"] };
+const STATUS = { launching: ["لونش جديد", "New launch"], selling: ["متاح", "Selling"], sold_out: ["اتباع بالكامل", "Sold out"] };
 const MATCH = {
   place: ["المكان", "place"], features: ["المميزات", "features"], developer: ["المطور", "developer"], price: ["السعر", "price"], area: ["المساحة", "area"],
   bedrooms: ["الغرف", "bedrooms"], down: ["المقدم", "down payment"], installment: ["القسط", "installment"], years: ["سنين التقسيط", "installment years"]
@@ -37,7 +37,7 @@ function projectCard(lang, g, { browse = false, send = !browse } = {}) {
   const quiet = [s.acres ? `${s.acres} ${L(lang, "فدان", "feddan")}` : null, (s.types || []).join(" · ") || null, g.delivery ? `${L(lang, "الاستلام", "Delivery")} ${g.delivery}` : null].filter(Boolean);
   const place = [g.place, g.governorate].filter(Boolean).join(" · ");
   const counts = browse
-    ? [g.offers_count ? `${g.offers_count} ${L(lang, "عرض وحدات", "unit offers")}` : null, g.units ? `${g.units} ${L(lang, "وحدة", "units")}` : null, g.plans ? `${g.plans} ${L(lang, "نظام سداد", "plans")}` : null].filter(Boolean).join(" · ") || L(lang, "مفيش تفاصيل وحدات لسه", "No unit details yet")
+    ? [g.offers_count ? `${g.offers_count} ${L(lang, "عرض متاح", "unit offers")}` : null, g.units ? `${g.units} ${L(lang, "وحدة", "units")}` : null, g.plans ? `${g.plans} ${L(lang, "نظام سداد", "plans")}` : null].filter(Boolean).join(" · ") || L(lang, "مفيش تفاصيل وحدات لسه", "No unit details yet")
     : "";
   return html`<article class="card pj-card${browse ? " pj-browse" : ""}" data-ask-project="${g.id}" data-project="${g.id}">
   <a class="pj-cover${g.cover_url ? "" : " pj-empty"}" href="${open}" data-track="open" data-detail="${g.id}" aria-label="${name}">
@@ -55,7 +55,7 @@ function projectCard(lang, g, { browse = false, send = !browse } = {}) {
       ? html`<p class="pj-counts" data-counts>${counts}</p>`
       : g.offers.length
         ? html`<div class="scroll"><table data-project-offers><thead><tr><th>${L(lang, "الوحدة", "Unit")}</th><th>${L(lang, "المساحة", "Area")}</th><th>${L(lang, "السعر", "Price")}</th><th>${L(lang, "المقدم", "Down")}</th><th>${L(lang, "القسط", "Monthly")}</th></tr></thead>
-        <tbody>${g.offers.map((u) => html`<tr><td>${[u.type, u.bedrooms != null ? `${u.bedrooms} ${L(lang, "غرف", "bed")}` : null, u.floor ? `${L(lang, "الدور", "floor")} ${u.floor}` : null].filter(Boolean).join(" · ") || "—"}</td><td dir="ltr">${u.area != null ? `${u.area} m²` : L(lang, "مش مكتوبة", "not written")}</td><td dir="ltr"><strong>${money(u.price)}</strong></td><td dir="ltr">${money(u.down)}</td><td dir="ltr">${u.monthly != null ? `${money(u.monthly)}${u.years ? ` × ${u.years}y` : ""}` : "—"}</td></tr>`)}</tbody></table></div>
+        <tbody>${g.offers.map((u) => html`<tr><td>${[u.type, u.bedrooms != null ? `${u.bedrooms} ${L(lang, "غرف", "bed")}` : null, u.floor ? `${L(lang, "الدور", "floor")} ${u.floor}` : null].filter(Boolean).join(" · ") || "—"}</td><td dir="${lang === "en" ? "ltr" : "auto"}">${u.area != null ? `${u.area} ${L(lang, "م²", "m²")}` : L(lang, "مش مكتوبة", "not written")}</td><td dir="ltr"><strong>${money(u.price)}</strong></td><td dir="ltr">${money(u.down)}</td><td dir="${lang === "en" ? "ltr" : "auto"}">${u.monthly != null ? `${money(u.monthly)}${u.years ? ` × ${u.years}${L(lang, " س", "y")}` : ""}` : "—"}</td></tr>`)}</tbody></table></div>
         ${g.offers_total > g.offers.length ? html`<p class="pj-counts">+ ${g.offers_total - g.offers.length} ${L(lang, "اختيارات تانية", "more options")} · <a href="${open}">${L(lang, "افتح المشروع", "Open the project")}</a></p>` : ""}`
         : g.free_text
           ? html`<p class="pre pj-free" data-project-free-text>${g.free_text}</p>`

@@ -143,9 +143,9 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
   <nav class="uf-jump" aria-label="${L(lang, "أقسام الفورم", "Form sections")}">${steps.map((s, i) => html`<a href="#uf-${i + 1}" data-step-link="${i + 1}">${icon(symbols[i], 16)} ${s}</a>`)}</nav>` : ""}
 
   <section class="card uf-card stack" data-step="1" id="uf-1">
-    ${head(icon(symbols[0], 17), steps[0], L(lang, "املأ البيانات بنفسك، أو استخدم إعلان واتساب أو تسجيل صوتي وراجع التفاصيل.", "Enter details below or start with a WhatsApp listing or voice note."))}
+    ${head(icon(symbols[0], 17), steps[0], L(lang, "املأ البيانات بنفسك، أو استخدم إعلان واتساب أو فويس وراجع التفاصيل.", "Enter details below or start with a WhatsApp listing or voice note."))}
     <div class="uf-assist">
-    <label>${L(lang, "نص الإعلان (اختياري)", "Listing text (optional)")}<textarea name="describe" rows="2" dir="auto" placeholder="${L(lang, "الصق الإعلان هنا", "Paste the listing here")}" data-ubox-source>${v.describe || ""}</textarea></label>
+    <label>${L(lang, "نص الإعلان (اختياري)", "Listing text (optional)")}<textarea name="describe" rows="2" dir="auto" placeholder="${L(lang, "حط الإعلان هنا", "Paste the listing here")}" data-ubox-source>${v.describe || ""}</textarea></label>
     <div class="row uf-fill">
       <button type="button" data-ai="unit_fill" hx-post="/app/units/extract" hx-encoding="multipart/form-data" hx-include="#unit-form" hx-target="#unit-form" hx-swap="outerHTML">${ICON.spark} ${L(lang, "املأ من النص", "Fill from text")}</button>
       <button type="button" class="secondary" data-ai="voice_unit_add" data-voice-target="#unit-form" data-voice-url="/app/units/extract" data-stop="■ ${L(lang, "إيقاف وإرسال", "Stop and send")}" data-unsupported="${L(lang, "المتصفح ده مش بيدعم التسجيل", "Recording is not supported here")}">${ICON.mic} ${L(lang, "سجّل فويس", "Record voice")} <span class="muted">(${voiceCost})</span></button>
@@ -166,12 +166,12 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
     ${input("price_value", L(lang, v.listing_type === "rent" ? "الإيجار الشهري *" : "السعر *", v.listing_type === "rent" ? "Monthly rent *" : "Price *"), v.price_value, { extra: html` inputmode="decimal" data-money placeholder="${L(lang, "8.5 مليون", "8.5M")}" data-label-sale="${L(lang, "السعر *", "Price *")}" data-label-rent="${L(lang, "الإيجار الشهري *", "Monthly rent *")}"` })}
     ${select("currency", L(lang, "العملة", "Currency"), v.currency, [["", "EGP"], ["USD", "USD"], ["EUR", "EUR"]])}
     ${select("rent_period", L(lang, "الإيجار", "Rent period"), v.rent_period, [["", "—"], ["monthly", L(lang, "شهري", "Monthly")], ["yearly", L(lang, "سنوي", "Yearly")]], { rule: { showIf: "listing_type=rent" } })}
-    ${input("area_value", L(lang, "المساحة م² * (المباني للفيلات)", "Area m² * (BUA for villas)"), v.area_value, { type: "number", extra: ' min="0" step="any"' })}
+    ${input("area_value", L(lang, "المساحة م² * (المباني للفلل)", "Area m² * (BUA for villas)"), v.area_value, { type: "number", extra: ' min="0" step="any"' })}
     ${input("bedrooms", L(lang, "الغرف *", "Bedrooms *"), v.bedrooms, { type: "number", extra: ' min="0"' })}
     ${input("bathrooms", L(lang, "الحمامات", "Bathrooms"), v.bathrooms, { type: "number", extra: ' min="0"' })}
     ${input("floor_level", L(lang, "الدور (0 = أرضي)", "Floor (0 = ground)"), v.floor_level, { type: "number", rule: { types: Rules.FIELD_TYPES.floor_level } })}
     ${select("finishing", L(lang, "التشطيب", "Finishing"), v.finishing, [["", "—"], ...Object.entries(Describe.FINISHING_LABELS).map(([k, p]) => [k, pick(p, lang)])])}
-    ${select("furnishing", L(lang, "الفرش", "Furnishing"), v.furnishing, [["", "—"], ["furnished", L(lang, "مفروشة", "Furnished")], ["semi_furnished", L(lang, "نصف فرش", "Semi-furnished")], ["unfurnished", L(lang, "بدون فرش", "Unfurnished")], ["ac_kitchen", L(lang, "تكييفات ومطبخ", "ACs & kitchen")], ["ac", L(lang, "تكييفات", "ACs")], ["kitchen", L(lang, "مطبخ", "Kitchen")]])}
+    ${select("furnishing", L(lang, "الفرش", "Furnishing"), v.furnishing, [["", "—"], ["furnished", L(lang, "مفروشة", "Furnished")], ["semi_furnished", L(lang, "نص مفروش", "Semi-furnished")], ["unfurnished", L(lang, "بدون فرش", "Unfurnished")], ["ac_kitchen", L(lang, "تكييفات ومطبخ", "ACs & kitchen")], ["ac", L(lang, "تكييفات", "ACs")], ["kitchen", L(lang, "مطبخ", "Kitchen")]])}
     ${input("land_area", L(lang, "مساحة الأرض م²", "Land area m²"), v.land_area, { type: "number", extra: ' min="0" step="any"', rule: { types: Rules.FIELD_TYPES.land_area } })}
     ${input("garden_area", L(lang, "الجنينة م²", "Garden m²"), v.garden_area, { type: "number", extra: html` min="0" step="any" data-feature-label="${Features.featureLabel("private_garden", lang)}"`, rule: { types: Rules.FIELD_TYPES.garden_area } })}
     ${input("roof_area", L(lang, "الروف م²", "Roof m²"), v.roof_area, { type: "number", extra: html` min="0" step="any" data-feature-label="${Features.featureLabel("roof", lang)}"`, rule: { types: Rules.FIELD_TYPES.roof_area } })}
@@ -189,10 +189,10 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
     <div class="tab-bar" role="tablist"><label for="pay-tab-resale" role="tab">${L(lang, "ريسيل بالتقسيط", "Resale with installments")}</label><label for="pay-tab-primary" role="tab">${L(lang, "من المطوّر", "Primary")}</label></div>` : ""}
     <div class="${isPrimary ? "tab-panel panel-resale" : ""}" role="tabpanel">
       <div class="grid">
-      ${input("down_payment_value", L(lang, "المدفوع (الكاش المطلوب)", "Paid (cash required)"), v.down_payment_value, { extra: ' inputmode="decimal" data-money' })}
+      ${input("down_payment_value", L(lang, "المدفوع (المطلوب كاش)", "Paid (cash required)"), v.down_payment_value, { extra: ' inputmode="decimal" data-money' })}
       ${input("remaining_amount", L(lang, "المتبقي أقساط", "Remaining installments"), v.remaining_amount, { extra: ' inputmode="decimal" data-money' })}
       ${input("installment_value", L(lang, "قيمة القسط", "Installment amount"), v.installment_value, { extra: ' inputmode="decimal" data-money' })}
-      ${select("payment_frequency", L(lang, "دورية القسط", "Frequency"), v.payment_frequency, freqOptions(lang))}
+      ${select("payment_frequency", L(lang, "نظام القسط", "Frequency"), v.payment_frequency, freqOptions(lang))}
       ${input("installments_end", L(lang, "آخر قسط", "Last installment"), v.installments_end, { type: "month" })}
       </div>
     </div>
@@ -208,7 +208,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
         (i) => html`<div class="grid">
       ${input(`plan_down_${i}`, L(lang, `نظام ${i}: مقدم %`, `Plan ${i}: down %`), v[`plan_down_${i}`], { type: "number", extra: ' min="0" max="100" step="any"' })}
       ${input(`plan_years_${i}`, L(lang, "سنين", "Years"), v[`plan_years_${i}`], { type: "number", extra: ' min="0" step="any"' })}
-      ${select(`plan_freq_${i}`, L(lang, "الدورية", "Frequency"), v[`plan_freq_${i}`], freqOptions(lang))}
+      ${select(`plan_freq_${i}`, L(lang, "نظام السداد", "Frequency"), v[`plan_freq_${i}`], freqOptions(lang))}
     </div>`
       )}
     </div>` : ""}
@@ -235,7 +235,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
 
   <section class="card uf-card" data-step="4" id="uf-photos"><h3 class="uf-sub">${icon("photos", 18)} ${L(lang, "الصور (حتى 15)", "Photos (up to 15)")}</h3>
     ${images.length
-      ? html`<p class="muted">${L(lang, "اسحب الصور (أو استخدم الأسهم) لترتيبها؛ الأولى هي الغلاف.", "Drag the photos (or use the arrows) to order them; the first is the cover.")}</p>
+      ? html`<p class="muted">${L(lang, "اسحب الصور (أو استخدم الأسهم) لترتيبها؛ أول صورة هي الغلاف.", "Drag the photos (or use the arrows) to order them; the first is the cover.")}</p>
     <ol data-sortable class="photo-order">${images.map(
           (i) => html`<li draggable="true" data-photo="${i.id}"><input type="hidden" name="photo_order" value="${i.id}"><img src="${i.url}" alt="" loading="lazy" data-wait>
       <span class="grow"><input type="checkbox" name="remove_photo" value="${i.id}" hidden><button type="button" class="secondary" data-remove-photo>${icon("trash", 16)} ${L(lang, "احذف", "Delete")}</button></span>
@@ -243,10 +243,10 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
         )}</ol>`
       : ""}
     <input type="file" name="photos" accept="image/*" multiple data-photo-tray aria-label="${L(lang, "صور الوحدة", "Unit photos")}">
-    <label class="muted">${L(lang, "أو الملف المضغوط من \"تحميل الكل\" في واتساب (صور الوحدة دي بس؛ الفيديوهات بتتشال):", "Or a zip from WhatsApp \"Download all\" (this unit's photos; videos are dropped):")} <input type="file" accept=".zip,application/zip" data-photo-zip></label>
+    <label class="muted">${L(lang, "أو الملف المضغوط من \"رفع الكل\" في واتساب (صور الوحدة دي بس؛ الفيديوهات بتتشال):", "Or a zip from WhatsApp \"Download all\" (this unit's photos; videos are dropped):")} <input type="file" accept=".zip,application/zip" data-photo-zip></label>
     <p class="notice warn" data-photo-note hidden></p>
     <ol data-sortable data-photo-preview class="photo-order" hidden></ol>
-    <p class="muted" data-photo-preview-hint hidden>${L(lang, "اسحب الصور (أو الأسهم) لترتيبها قبل الحفظ؛ الأولى هي الغلاف.", "Drag the photos (or arrows) to order them before saving; the first is the cover.")}</p>
+    <p class="muted" data-photo-preview-hint hidden>${L(lang, "اسحب الصور (أو الأسهم) لترتيبها قبل الحفظ؛ أول صورة هي الغلاف.", "Drag the photos (or arrows) to order them before saving; the first is the cover.")}</p>
     <label class="check" data-photo-manual-box><input type="checkbox" name="photo_manual" value="on" data-photo-manual> ${L(lang, "رتّبتها بنفسي: من غير ترتيب بالذكاء الاصطناعي (بيوفر رصيد الذكاء الاصطناعي)", "I ordered them myself: no AI ordering (saves AI credits)")}</label>
   </section>
 
@@ -278,7 +278,7 @@ function reviewPanel(evaluation, lang = "ar", { duplicate = null, catalogue = nu
   ${changes.length ? html`<div class="notice card" data-changes><strong>${icon("edit", 17)} ${L(lang, "اللي اتغير:", "What changed:")}</strong><ul>${changes.map((c) => html`<li data-change="${c.field}">${lang === "en" ? c.en : c.ar}: <span dir="ltr">${c.from} → ${c.to}</span></li>`)}</ul></div>` : ""}
   ${duplicate ? duplicateNotice(duplicate, lang) : catalogue ? catalogueNotice(catalogue, lang) : ""}
   ${warnings.length ? html`<ul class="warn">${warnings.map((w) => html`<li data-warning="${w.field}">${Rules.warningLine(w, lang)}</li>`)}</ul>
-  ${blockers.length ? "" : html`<label class="check ack"><input type="checkbox" name="warn_ack" value="1" data-warn-ack> ${L(lang, "راجعت التنبيهات وعايز أحفظ", "I checked the warnings and want to save")}</label><p class="muted" data-ack-hint>${L(lang, "زر الحفظ مقفول لحد ما تعلّم المربع ده.", "Save stays off until you tick this box.")}</p>`}` : ""}
+  ${blockers.length ? "" : html`<label class="check ack"><input type="checkbox" name="warn_ack" value="1" data-warn-ack> ${L(lang, "راجعت التنبيهات وعايز أحفظ", "I checked the warnings and want to save")}</label><p class="muted" data-ack-hint>${L(lang, "زرار الحفظ مقفول لحد ما تعلّم المربع ده.", "Save stays off until you tick this box.")}</p>`}` : ""}
   ${factList({ ...listing, code: listing.code || "—" }, lang)}
 </section>`;
 }

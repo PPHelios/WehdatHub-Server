@@ -122,7 +122,11 @@ function friendlyTime(value, lang, now = new Date()) {
   const en = lang === "en";
   const locale = en ? "en-US" : "ar-EG-u-nu-latn";
   const mins = Math.floor((now - d) / 60000);
-  if (mins >= 0 && mins < 60) return mins < 1 ? (en ? "Just now" : "دلوقتي") : en ? `${mins} min ago` : `من ${mins} دقيقة`;
+  if (mins >= 0 && mins < 60) {
+    if (mins < 1) return en ? "Just now" : "دلوقتي";
+    if (en) return `${mins} min ago`;
+    return mins === 1 ? "من دقيقة" : mins === 2 ? "من دقيقتين" : mins <= 10 ? `من ${mins} دقايق` : `من ${mins} دقيقة`;
+  }
   const time = new Intl.DateTimeFormat(locale, { timeZone: CAIRO, hour: "numeric", minute: "2-digit" }).format(d);
   if (cairoDay(d) === cairoDay(now)) return `${en ? "Today" : "النهارده"} ${time}`;
   if (cairoDay(d) === cairoDay(new Date(now - 864e5))) return `${en ? "Yesterday" : "امبارح"} ${time}`;

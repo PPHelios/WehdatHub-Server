@@ -35,7 +35,7 @@ function viewingPage(v, token, lang, { notice = null } = {}) {
   ${v.place ? html`<p>📍 ${v.place}</p>` : ""}
   <p data-status-line>${STATUS[v.status][lang === "en" ? 1 : 0]}</p>
   <div class="row">
-    <a class="btn secondary" href="/app/v/${token}/calendar.ics">📆 ${L(lang, "أضف للتقويم", "Add to calendar")}</a>
+    <a class="btn secondary" href="/app/v/${token}/calendar.ics">📆 ${L(lang, "ضيف للتقويم", "Add to calendar")}</a>
     <a class="btn secondary" href="${Viewings.googleCalendarUrl(entry)}" target="_blank" rel="noopener">Google Calendar</a>
     ${call ? html`<a class="btn secondary" href="tel:+${call}">📞 ${L(lang, "كلّم البروكر", "Call the broker")}</a>` : ""}
   </div>

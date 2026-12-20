@@ -33,7 +33,7 @@ function rejectForm(g, lang, csrf) {
   const route = g.kind === "compound" ? "places" : "areas";
   const also = g.items.filter((i) => i.id !== g.lead.id).map((i) => html`<input type="hidden" name="also" value="${i.id}">`);
   return html`<form method="post" action="/app/owner/${route}/${g.lead.id}/reject" class="row" data-reject-place><input type="hidden" name="_csrf" value="${csrf}">${also}
-  <input name="reason" required maxlength="200" placeholder="${L(lang, "سبب الرفض (بيوصل للسمسار)", "Reason (the broker is told)")}" aria-label="${L(lang, "سبب الرفض", "Reason")}"><button type="submit" class="secondary">✖ ${L(lang, "ارفض", "Reject")}</button></form>`;
+  <input name="reason" required maxlength="200" placeholder="${L(lang, "سبب الرفض (بيوصل للبروكر)", "Reason (the broker is told)")}" aria-label="${L(lang, "سبب الرفض", "Reason")}"><button type="submit" class="secondary">✖ ${L(lang, "ارفض", "Reject")}</button></form>`;
 }
 
 function mergeForms(g, lang, csrf) {

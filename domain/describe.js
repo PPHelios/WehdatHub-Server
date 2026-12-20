@@ -26,21 +26,21 @@ const TYPE_LABELS = {
   basement: ["بدروم", "Basement"],
   i_villa: ["آي فيلا", "I Villa"],
   twin_villa: ["توين فيلا", "Twin villa"],
-  maisonette: ["مازونيت", "Maisonette"],
+  maisonette: ["ميزونيت", "Maisonette"],
   roof: ["روف", "Roof unit"]
 };
 
 const FINISHING_LABELS = {
   core_and_shell: ["بدون تشطيب", "Core & shell"],
-  semi_finished: ["نصف تشطيب", "Semi-finished"],
+  semi_finished: ["نص تشطيب", "Semi-finished"],
   fully_finished: ["تشطيب كامل", "Fully finished"],
   super_lux: ["سوبر لوكس", "Super lux"],
-  ultra_super_lux: ["الترا سوبر لوكس", "Ultra super lux"]
+  ultra_super_lux: ["ألترا سوبر لوكس", "Ultra super lux"]
 };
 
 const FURNISHING_LABELS = {
   furnished: ["مفروشة", "Furnished"],
-  semi_furnished: ["نصف فرش", "Semi-furnished"],
+  semi_furnished: ["نص مفروش", "Semi-furnished"],
   unfurnished: ["بدون فرش", "Unfurnished"],
   ac_kitchen: ["تكييفات ومطبخ", "ACs & kitchen"],
   ac: ["تكييفات", "ACs"],
@@ -50,11 +50,13 @@ const FURNISHING_LABELS = {
 const FREQUENCY_LABELS = {
   monthly: ["شهري", "monthly"],
   quarterly: ["ربع سنوي", "quarterly"],
-  semi_annual: ["نصف سنوي", "semi-annual"],
+  semi_annual: ["نص سنوي", "semi-annual"],
   annual: ["سنوي", "annual"]
 };
 
 const pick = (pair, lang) => (pair ? (lang === "en" ? pair[1] : pair[0]) : null);
+const arYears = (y) => (y === 1 ? "سنة" : y === 2 ? "سنتين" : Number.isInteger(y) && y >= 3 && y <= 10 ? `${y} سنين` : `${y} سنة`);
+const arUnitsMatch = (n) => (n === 1 ? "وحدة واحدة مطابقة" : n === 2 ? "وحدتين مطابقين" : n >= 3 && n <= 10 ? `${n} وحدات مطابقة` : `${n} وحدة مطابقة`);
 const known = (v) => v !== null && v !== undefined && v !== "";
 const num = (v) => (known(v) && Number.isFinite(Number(v)) ? Number(v) : null);
 
@@ -184,7 +186,7 @@ function paymentLines(l, lang = "ar", { now = new Date() } = {}) {
   if (pcase === "resale_installments") {
     const paid = money(l.down_payment_value, lang, cur);
     const rem = money(l.remaining_amount, lang, cur);
-    if (paid) lines.push(`💵 ${en ? "Paid / cash required" : "المدفوع (كاش مطلوب)"}: ${paid}`);
+    if (paid) lines.push(`💵 ${en ? "Paid / cash required" : "المدفوع (المطلوب كاش)"}: ${paid}`);
     if (rem) lines.push(`🏦 ${en ? "Remaining installments" : "المتبقي أقساط"}: ${rem}`);
     const inst = money(l.installment_value, lang, cur);
     const freq = frequencyLabel(l.payment_frequency, lang);
@@ -192,7 +194,7 @@ function paymentLines(l, lang = "ar", { now = new Date() } = {}) {
     const sched = [
       inst && (freq ? `${en ? "installment" : "قسط"} ${freq} ${inst}` : `${en ? "installment" : "قسط"} ${inst}`),
       !inst && freq && (en ? `${freq} installments` : `أقساط ${freq}`),
-      yrs !== null && yrs > 0 && (en ? `${yrs} years left` : `باقي ${yrs} ${yrs <= 10 && yrs >= 3 ? "سنين" : "سنة"}`)
+      yrs !== null && yrs > 0 && (en ? `${yrs} years left` : `باقي ${arYears(yrs)}`)
     ].filter(Boolean);
     if (sched.length) lines.push(`📆 ${sched.join(" · ")}`);
   } else if (pcase === "primary") {
@@ -227,7 +229,7 @@ function planHint(p, lang = "ar") {
   if (known(p.down_payment_pct)) bits.push(en ? `${num(p.down_payment_pct)}% down` : `مقدم ${num(p.down_payment_pct)}%`);
   const y = num(p.years);
   if (y === 0) bits.push(en ? "cash" : "كاش");
-  else if (y) bits.push(en ? `${y} years` : `${y} ${y >= 3 && y <= 10 ? "سنين" : "سنة"}`);
+  else if (y) bits.push(en ? `${y} years` : arYears(y));
   const f = frequencyLabel(p.frequency, lang);
   if (f && y) bits.push(f);
   return bits.join(" · ");
@@ -298,17 +300,17 @@ function internalLines(l, lang = "ar") {
   return [
     d.owner_name && `👤 ${en ? "Owner" : "المالك"}: ${d.owner_name}`,
     d.owner_phone && `📞 ${en ? "Owner phone" : "تليفون المالك"}: ${d.owner_phone}`,
-    d.owner_lead && `🔗 ${en ? "Owner is client" : "المالك ليد"} ${d.owner_lead}`,
+    d.owner_lead && `🔗 ${en ? "Owner is client" : "المالك متسجل كليد"} ${d.owner_lead}`,
     d.commission && `💼 ${en ? "Commission" : "العمولة"}: ${d.commission}`,
     d.co_broker && `🤝 ${en ? "Co-broker" : "بروكر مشارك"}: ${d.co_broker}`,
     d.unit_no && `🔢 ${en ? "Unit no." : "رقم الوحدة"}: ${d.unit_no}`,
-    d.address && `🏠 ${en ? "Address (private: only you and managers see it)" : "العنوان (خاص: بس انت والمديرين بتشوفوه)"}: ${d.address}`,
+    d.address && `🏠 ${en ? "Address (private: only you and managers see it)" : "العنوان (خاص: ليك انت والمديرين بس)"}: ${d.address}`,
     l.lat != null && l.lng != null && `📍 https://maps.google.com/?q=${l.lat},${l.lng}`,
     d.notes && `📝 ${en ? "Notes" : "ملاحظات"}: ${d.notes}`
   ].filter(Boolean);
 }
 
-const STATUS_LABELS = { active: ["🟢 متاحة", "🟢 Available"], sold: ["🔴 مباعة", "🔴 Sold"], archived: ["📁 مؤرشفة", "📁 Archived"], draft: ["📝 مسودة", "📝 Draft"] };
+const STATUS_LABELS = { active: ["🟢 متاحة", "🟢 Available"], sold: ["🔴 اتباعت", "🔴 Sold"], archived: ["📁 أرشيف", "📁 Archived"], draft: ["📝 مسودة", "📝 Draft"] };
 
 function confirmedLine(l, lang = "ar") {
   if (!l.confirmed_at) return null;
@@ -338,19 +340,19 @@ function reviewCard(l, { warnings = [], blockers = [], lang = "ar" } = {}) {
     lines.push(
       onlyQuestion
         ? en ? "Tap an answer below." : "اختار الإجابة من الأزرار."
-        : en ? "Send the missing details (text or voice), then tap Review." : "ابعت الناقص (كتابة أو فويس) واضغط مراجعة."
+        : en ? "Send the missing details (text or voice), then tap Review." : "ابعت الناقص (كتابة أو فويس) ودوس مراجعة."
     );
   }
   if (warnings.length) lines.push("", ...warnings.map((w) => Rules.warningLine(w, lang)));
   if (!blockers.length) {
-    lines.push("", en ? "Tap *Confirm & Save*, or *Edit* to add details." : "اضغط *تأكيد وحفظ*، أو *تعديل* لإضافة تفاصيل.");
+    lines.push("", en ? "Tap *Confirm & Save*, or *Edit* to add details." : "دوس *تأكيد وحفظ*، أو *تعديل* لإضافة تفاصيل.");
   }
   return lines.join("\n");
 }
 
 /** Confirmation after a save: one message, the broker card. */
 function savedCard(l, { lang = "ar" } = {}) {
-  return `${lang === "en" ? "✅ *Saved*" : "✅ *تم الحفظ*"}\n${brokerCard(l, { lang })}`;
+  return `${lang === "en" ? "✅ *Saved*" : "✅ *اتحفظت*"}\n${brokerCard(l, { lang })}`;
 }
 
 
@@ -482,14 +484,14 @@ function resultCard(l, lang = "ar") {
 function searchResults(rows = [], { offset = 0, total = 0, lang = "ar" } = {}) {
   const en = lang === "en";
   const count = Number(total) || Number(rows[0]?.total_count) || rows.length;
-  const out = [en ? `🔍 ${count} matching unit(s)` : `🔍 ${count} وحدة مطابقة`, ""];
+  const out = [en ? `🔍 ${count} matching unit(s)` : `🔍 ${arUnitsMatch(count)}`, ""];
   rows.forEach((r, i) => out.push(`${offset + i + 1}. ${resultCard(r, lang)}`, ""));
   const more = offset + rows.length < count;
   out.push(
     more
       ? en
         ? "Send a code for details · tap More for the next results"
-        : "ابعت الكود للتفاصيل · اضغط المزيد لباقي النتائج"
+        : "ابعت الكود للتفاصيل · دوس المزيد لباقي النتائج"
       : en
       ? "Send a code for full details"
       : "ابعت الكود لعرض التفاصيل كاملة"
@@ -516,7 +518,7 @@ function planCopy(l, broker = {}, planIdOrYears = null, { lang = "ar" } = {}) {
 
   const [headline, ...facts] = factLines({ ...l, payment_terms: {} }, lang);
   const years = plan.years;
-  const name = years === 0 ? (en ? "Cash" : "كاش") : en ? `${years}-year plan` : `${years} ${years >= 3 && years <= 10 ? "سنين" : "سنة"}`;
+  const name = years === 0 ? (en ? "Cash" : "كاش") : en ? `${years}-year plan` : arYears(years);
   const lines = [
     `*${headline}*`,
     `🏷️ ${en ? "Code" : "كود"}: \`${l.code}\``,
@@ -581,6 +583,7 @@ function flyerModel(l, { agency = {}, broker = null, lang = "en" } = {}) {
 }
 
 module.exports = {
+  arUnitsMatch,
   internalLines,
   clientCopy,
   paymentHint,

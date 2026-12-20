@@ -64,7 +64,7 @@ async function commissionPeople(db, actor) {
 
 const ERRORS = {
   invoice_no: ["اكتب رقم الفاتورة.", "Enter the invoice number."],
-  invoice_url: ["رابط الفاتورة لازم يبدأ بـ https://", "The invoice link must start with https://"],
+  invoice_url: ["لينك الفاتورة لازم يبدأ بـ https://", "The invoice link must start with https://"],
   amount: ["المبلغ غلط.", "The amount is wrong."],
   registered_on: ["اكتب تاريخ التسجيل.", "Enter the registration date."],
   pct: ["النسبة من 0 لـ 20%.", "The rate is 0 to 20%."],
@@ -105,7 +105,7 @@ function termsSection(lang, projectId, terms, notice = "") {
       ${tiers.map((x) => html`<span class="row"><input name="tier_min" inputmode="numeric" dir="ltr" size="3" aria-label="${L(lang, "وحدات", "units")}" placeholder="${L(lang, "وحدات", "units")}" value="${x.min_units ?? ""}"> ${L(lang, "←", "→")} <input name="tier_pct" inputmode="decimal" dir="ltr" size="4" placeholder="%" value="${x.pct ?? ""}"></span>`)}
     </fieldset>
     <div class="row">
-      <label>${L(lang, "تتطالب بعد", "Claimable after")} <select name="claim_trigger">${opt("contract", L(lang, "العقد", "the contract"), t.claim_trigger || "contract")}${opt("down_payment", L(lang, "دفع المقدم", "the down payment"), t.claim_trigger)}${opt("paid_pct", L(lang, "دفع نسبة من السعر", "a % of the price paid"), t.claim_trigger)}</select></label>
+      <label>${L(lang, "تستحق بعد", "Claimable after")} <select name="claim_trigger">${opt("contract", L(lang, "العقد", "the contract"), t.claim_trigger || "contract")}${opt("down_payment", L(lang, "دفع المقدم", "the down payment"), t.claim_trigger)}${opt("paid_pct", L(lang, "دفع نسبة من السعر", "a % of the price paid"), t.claim_trigger)}</select></label>
       <label>${L(lang, "نسبة المدفوع %", "% paid")} <input name="claim_paid_pct" inputmode="decimal" dir="ltr" size="4" value="${t.claim_paid_pct ?? ""}"></label>
       <label>${L(lang, "المطور بيدفع خلال (يوم)", "Developer pays within (days)")} <input name="payment_days" inputmode="numeric" dir="ltr" size="4" value="${t.payment_days ?? 60}"></label>
       <label>${L(lang, "تسجيل العميل صالح (يوم)", "Client registration valid (days)")} <input name="registration_days" inputmode="numeric" dir="ltr" size="4" value="${t.registration_days ?? ""}"></label>
@@ -169,8 +169,8 @@ function register(web, { pool, page }) {
 
     const kindNav = Ui.tabBar(L(lang, "نوع العمولة", "Commission type"), [
       ...(operator ? [[link({ kind: "money", status: null, overdue: null, broker: null, team: null, page: 0 }), html`${icon("money", 17)} ${L(lang, "الفلوس", "Money")}`, kind === "money", { "commission-kind": "money" }]] : []),
-      [link({ kind: "resale", status: null, overdue: null, page: 0 }), html`${icon("deal", 17)} ${L(lang, "إعادة البيع", "Resale")}`, kind === "resale", { "commission-kind": "resale" }],
-      [link({ kind: "developers", page: 0 }), html`${icon("building", 17)} ${L(lang, "المطورين", "Developers")}`, kind === "developers", { "commission-kind": "developers" }]
+      [link({ kind: "resale", status: null, overdue: null, page: 0 }), html`${icon("deal", 17)} ${L(lang, "ريسيل", "Resale")}`, kind === "resale", { "commission-kind": "resale" }],
+      [link({ kind: "developers", page: 0 }), html`${icon("building", 17)} ${L(lang, "برايمري (المطورين)", "Developers")}`, kind === "developers", { "commission-kind": "developers" }]
     ]);
     const periodNav = html`<div class="ui-toolbar commission-period"><nav class="ui-seg" data-seg data-commission-period aria-label="${L(lang, "الفترة", "Period")}">
   ${["month", "week", "all"].map((v) => html`<a href="${link({ period: v, page: 0 })}"${v === range.period ? html` aria-current="page"` : ""}>${periodName[v]}</a>`)}
@@ -197,12 +197,12 @@ function register(web, { pool, page }) {
       return parts.length ? html`<bdi dir="ltr">${parts.join(" + ")}</bdi>` : html`<bdi dir="ltr">0</bdi>`;
     };
     const moneyBody = view ? html`<section class="ui-kpis ui-kpis-wrap ui-metrics" data-money-totals>
-  ${Ui.kpi({ label: L(lang, "للمكتب عند العملاء", "Owed to the office"), value: minor(view.totals.owed) })}
+  ${Ui.kpi({ label: L(lang, "للشركة عند العملاء", "Owed to the office"), value: minor(view.totals.owed) })}
   ${Ui.kpi({ label: range.period === "all" ? L(lang, "اتحصل", "Collected") : L(lang, "اتحصل في الفترة", "Collected in period"), value: minor(view.totals.collected) })}
-  ${Ui.kpi({ label: L(lang, "للوسطاء عند المكتب", "Owed to brokers"), value: minor(view.totals.brokers) })}
+  ${Ui.kpi({ label: L(lang, "للبروكرز عند الشركة", "Owed to brokers"), value: minor(view.totals.brokers) })}
   ${Ui.kpi({ label: L(lang, "مطالبات المطورين", "Developer claims"), value: minor(view.totals.developers) })}
 </section>
-${view.brokers.length ? html`<section class="ui-card" data-money-brokers><div class="ui-card-head"><h2>${L(lang, "المستحق لكل وسيط", "Owed to each broker")}</h2></div>
+${view.brokers.length ? html`<section class="ui-card" data-money-brokers><div class="ui-card-head"><h2>${L(lang, "المستحق لكل بروكر", "Owed to each broker")}</h2></div>
   ${Ui.recordFacts(view.brokers.map((b) => [b.name, minor(b.owed)]))}</section>` : ""}
 <section class="commission-list">${view.rows.length
   ? html`<div class="finance-grid">${view.rows.map((r) => html`<article class="finance-record ui-card" data-money-row="${r.dealId}">
@@ -302,8 +302,8 @@ ${notice}
 </section>
 <section class="ui-card stack commission-actions">
   <h2>${icon("money", 18)} ${L(lang, "إجراءات العمولة", "Commission actions")}</h2>
-  ${c.status === "expected" ? form("claimable", "", html`${icon("check", 16)} ${L(lang, "بقت جاهزة للمطالبة", "Mark claimable")}`) : ""}
-  ${["expected", "claimable"].includes(c.status) ? form("claim", html`${field(L(lang, "رقم الفاتورة", "Invoice number"), html`<input name="invoice_no" required maxlength="60" dir="ltr" size="10">`)}${field(L(lang, "رابط الفاتورة (اختياري)", "Invoice link (optional)"), html`<input name="invoice_url" type="url" inputmode="url" placeholder="https://" dir="ltr" size="20">`)}${field(L(lang, "تاريخ المطالبة (اختياري)", "Claim date (optional)"), html`<input type="date" name="claimed_on">`)}`, html`${icon("clipboard", 16)} ${L(lang, "سجّل المطالبة", "Record claim")}`) : ""}
+  ${c.status === "expected" ? form("claimable", "", html`${icon("check", 16)} ${L(lang, "بقت جاهزة للتحصيل", "Mark claimable")}`) : ""}
+  ${["expected", "claimable"].includes(c.status) ? form("claim", html`${field(L(lang, "رقم الفاتورة", "Invoice number"), html`<input name="invoice_no" required maxlength="60" dir="ltr" size="10">`)}${field(L(lang, "لينك الفاتورة (اختياري)", "Invoice link (optional)"), html`<input name="invoice_url" type="url" inputmode="url" placeholder="https://" dir="ltr" size="20">`)}${field(L(lang, "تاريخ المطالبة (اختياري)", "Claim date (optional)"), html`<input type="date" name="claimed_on">`)}`, html`${icon("clipboard", 16)} ${L(lang, "سجّل المطالبة", "Record claim")}`) : ""}
   ${open ? form("payment", html`${field(L(lang, "المبلغ", "Amount"), html`<input name="amount" required inputmode="numeric" dir="ltr" size="10">`)}${field(L(lang, "تاريخ الدفع", "Payment date"), html`<input type="date" name="paid_on" value="${Stages.cairoDay()}">`)}<label class="ui-field commission-confirm"><input type="checkbox" name="confirm_over" value="1"><span>${L(lang, "أأكد المبلغ الأكبر من المتوقع", "I confirm an amount above the expected")}</span></label>`, html`${icon("money", 16)} ${L(lang, "سجّل دفعة", "Record a payment")}`) : ""}
   ${(c.payments || []).length ? form("remove_payment", html`${field(L(lang, "سبب الإلغاء", "Reason for removing it"), html`<input name="reason" required maxlength="300">`)}`, html`${icon("undo", 16)} ${L(lang, "امسح آخر دفعة", "Remove the last payment")}`) : ""}
   ${open ? form("postpone", html`<label>${L(lang, "تاريخ المتابعة", "Follow-up date")} <input type="date" name="remind_on" value="${c.remind_on ? day(c.remind_on) : ""}" required></label>`, L(lang, "أجل المتابعة", "Postpone follow-up")) : ""}

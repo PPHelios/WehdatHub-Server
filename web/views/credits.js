@@ -9,9 +9,9 @@ const { L } = require("../../lib/copy");
 
 const FREE_ACTIONS = [
   ["صفحة اتقرت قبل كده من أي شركة، والفلاير", "A page any agency already read, and flyers"],
-  ["الصفحة التالية وتغيير الترتيب أو الحالة لنفس البحث", "More results, another order or status of the same search"],
-  ["الإضافة والتعديل من الموقع، تحميل إكسل أو CSV، لينك العميل، فلاتر البحث", "Adding and editing on the website, Excel or CSV import, client links, search filters"],
-  ["البحث بالكتابة لما الرصيد يخلص (بالمحلل المحلي)", "Typed search when credits run out (local parser)"]
+  ["باقي النتايج وتغيير الترتيب أو الحالة لنفس البحث", "More results, another order or status of the same search"],
+  ["الإضافة والتعديل من الموقع، استيراد إكسل أو CSV، لينك العميل، فلاتر البحث", "Adding and editing on the website, Excel or CSV import, client links, search filters"],
+  ["البحث العادي بالكتابة لما الرصيد يخلص", "Typed search when credits run out (local parser)"]
 ];
 
 /** The table of actions and their credits (actions = rows of credit_actions), plus what is always free. */

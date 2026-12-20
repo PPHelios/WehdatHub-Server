@@ -13,7 +13,7 @@ const pick = (pair, lang) => (pair ? (lang === "en" ? pair[1] : pair[0]) : "");
 const chk = (on) => (on ? raw(" checked") : "");
 const val = (v) => (v === null || v === undefined ? "" : String(v));
 const TYPES = ["apartment", "duplex", "penthouse", "studio", "villa", "townhouse", "twin_villa", "chalet", "office", "clinic", "shop", "commercial"].filter((t) => Rules.PROPERTY_TYPES.includes(t));
-const STATUS = { launching: ["إطلاق جديد", "New launch"], selling: ["متاح للبيع", "Selling"], sold_out: ["اتباع بالكامل", "Sold out"] };
+const STATUS = { launching: ["لونش جديد", "New launch"], selling: ["متاح للبيع", "Selling"], sold_out: ["اتباع بالكامل", "Sold out"] };
 const pill = (name, value, on, label) => html`<label class="pill"><input type="checkbox" name="${name}" value="${value}"${chk(on)}><span>${label}</span></label>`;
 const opt = (lang) => L(lang, " (اختياري)", " (optional)");
 
@@ -105,7 +105,7 @@ function projectForm({ values: v = {}, mode = "new", action, lang = "ar", areas 
       <label>${L(lang, "بروشور أو ملف (PDF أو صورة، لحد 25 ميجا)", "Brochure or file (PDF or photo, up to 25 MB)")} <input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label>
       <label>${L(lang, "أو لينك (Drive، موقع المطور...)", "Or a link (Drive, developer site…)")} <input name="material_url" type="url" dir="ltr" placeholder="https://"></label>
       <label class="check"><input type="checkbox" name="material_client_visible" value="1"> ${L(lang, "يظهر للعميل", "Show to clients")}</label>
-      <p class="muted small">${L(lang, "ملف أنظمة السداد (PDF أو إكسيل) بتحمله من صفحة المشروع بعد الحفظ، ويتقرا منه الأنظمة.", "A payment plans file (PDF or Excel) is uploaded on the project page after saving; the plans are read from it.")}</p>
+      <p class="muted small">${L(lang, "ملف أنظمة السداد (PDF أو إكسيل) بترفعه من صفحة المشروع بعد الحفظ، ويتقرا منه الأنظمة.", "A payment plans file (PDF or Excel) is uploaded on the project page after saving; the plans are read from it.")}</p>
     </fieldset>` : ""}
   </section>
 

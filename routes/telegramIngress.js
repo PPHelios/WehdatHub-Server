@@ -13,14 +13,14 @@ const ErrorReports = require("../lib/errorReports");
 
 const TG_COPY = {
   linkAsk:
-    "👋 أهلاً! عشان نوصّل حسابك اضغط «📱 ابعت رقمي» تحت (لازم يكون نفس الرقم المسجل في شركتك)، أو افتح رابط البداية اللي وصلك من مديرك.\n" +
+    "👋 أهلاً! عشان نوصّل حسابك دوس «📱 ابعت رقمي» تحت (لازم يكون نفس الرقم المسجل في شركتك)، أو افتح رابط البداية اللي وصلك من مديرك.\n" +
     "👋 Hi! To link your account, tap \"📱 Share my number\" below (the number your agency registered), or open the start link your manager sent you.",
   shareButton: "📱 ابعت رقمي / Share my number",
-  invalid: "⚠️ الرابط ده مش صالح أو اتستخدم قبل كده. اطلب رابط جديد من مديرك، أو اضغط «📱 ابعت رقمي».\n⚠️ This link is invalid or already used. Ask your manager for a new one, or tap \"📱 Share my number\".",
+  invalid: "⚠️ الرابط ده مش صالح أو اتستخدم قبل كده. اطلب رابط جديد من مديرك، أو دوس «📱 ابعت رقمي».\n⚠️ This link is invalid or already used. Ask your manager for a new one, or tap \"📱 Share my number\".",
   notOwn: "⚠️ ابعت رقمك إنت من زرار «📱 ابعت رقمي».\n⚠️ Please share your own number with the \"📱 Share my number\" button.",
   unknown: "⚠️ الرقم ده مش متسجل كبروكر في WehdatHub. كلم مدير شركتك.\n⚠️ This number isn't registered as a WehdatHub broker. Ask your agency admin.",
   trialShare: (phone) =>
-    `📱 عشان نتأكد إن الرقم رقمك، اضغط «📱 ابعت رقمي» تحت (لازم يكون ${phone}).
+    `📱 عشان نتأكد إن الرقم رقمك، دوس «📱 ابعت رقمي» تحت (لازم يكون ${phone}).
 📱 To verify it is your number, tap "📱 Share my number" below (it must be ${phone}).`,
   trialInvalid: "⚠️ رابط التسجيل ده مش صالح أو انتهى. ارجع للموقع وابدأ من جديد.\n⚠️ This sign-up link is invalid or expired. Go back to the website and start again.",
   trialClosed: "⚠️ التجربة دي اتقفلت. شوف التجارب المتاحة على الموقع.\n⚠️ This trial is closed. Check the website for available trials.",

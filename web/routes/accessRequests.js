@@ -62,10 +62,10 @@ function register(web, { pool, page }) {
       }) : out.rows.map(requestCard);
 
     return page(req, res, {
-      title: L(lang, "طلبات البيانات الخاصة", "Private data requests"),
+      title: L(lang, "طلبات كشف تفاصيل الوحدات", "Private data requests"),
       nav: "links",
       body: html`<section class="access-requests">
-<header class="access-head"><div><h1>${L(lang, "طلبات البيانات الخاصة", "Private data requests")}</h1><p class="ui-card-sub">${L(lang, "راجع طلبات رؤية بيانات المالك والعنوان، وردّ عليها من مكان واحد.", "Review and answer requests to see owner and address details in one place.")}</p></div></header>
+<header class="access-head"><div><h1>${L(lang, "طلبات كشف تفاصيل الوحدات", "Private data requests")}</h1><p class="ui-card-sub">${L(lang, "راجع طلبات رؤية بيانات المالك والعنوان، وردّ عليها من مكان واحد.", "Review and answer requests to see owner and address details in one place.")}</p></div></header>
 <details class="ui-card access-help" data-howto><summary>${L(lang, "إزاي أستخدم الصفحة دي؟", "How this page works")}</summary><p>${L(lang, "دي طلبات البروكرز لرؤية بيانات الوحدة الخاصة زي المالك والعنوان واللوكيشن. وافق أو ارفض، والبروكر بيتبلّغ. الموافقة بتفضل ٣٠ يوم.", "Brokers ask here to see private unit details such as the owner, address, and location. Approve or decline each request; the broker is notified. Approval lasts 30 days.")}</p>
 ${sum.canAnswer ? "" : html`<p class="ui-card-sub">${L(lang, "المديرين بيردوا على الطلبات؛ صاحب الشركة بيرد لو مفيش مدير.", "Managers answer requests; the agency owner answers when there is no manager.")}</p>`}</details>
 ${Period.tabs(PATH, params, p.key, lang)}
@@ -75,7 +75,7 @@ ${UI.kpi({ label: L(lang, "طلبات", "Asked"), value: n.asked, delta: Period.
 <div class="access-queue-head"><h2>${L(lang, "قائمة الطلبات", "Request queue")}</h2><span class="ui-pill ${sum.pending ? "warn" : "ok"}">${sum.pending} ${L(lang, "مستني", "waiting")}${sum.oldestHours != null ? ` · ${L(lang, `الأقدم من ${sum.oldestHours} ساعة`, `oldest ${sum.oldestHours} h`)}` : ""}</span></div>
 ${statusTabs}
 ${UI.filterBar({ action: PATH, hidden: { period: p.key, status: status === "pending" ? "" : status }, submit: L(lang, "فلتر", "Apply filters"), data: { filters: "" }, cls: "access-filters", fields: [
-  UI.field(L(lang, "كود الوحدة أو اسم السمسار", "Unit code or broker"), html`<input type="search" name="q" value="${text}" maxlength="60" placeholder="${L(lang, "كود الوحدة أو اسم السمسار", "Unit code or broker")}">`),
+  UI.field(L(lang, "كود الوحدة أو اسم البروكر", "Unit code or broker"), html`<input type="search" name="q" value="${text}" maxlength="60" placeholder="${L(lang, "كود الوحدة أو اسم البروكر", "Unit code or broker")}">`),
   html`<label class="ui-field access-changed"><span>${L(lang, "التغيير", "Activity")}</span><span class="access-check"><input type="checkbox" name="changed" value="1"${changed ? raw(" checked") : ""}> ${L(lang, "اتغير آخر يوم", "Changed in the last day")}</span></label>`
 ] })}
 <section class="access-list" data-requests aria-live="polite">${empty}</section>

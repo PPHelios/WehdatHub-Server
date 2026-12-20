@@ -161,7 +161,7 @@ const when = (d, lang) =>
 function summaryLines(u, lead, lang = "ar", { unitCode = null } = {}) {
   const en = lang === "en";
   const lines = [`👤 ${Card.displayName(lead, lang)} · ${Card.refLabel(lead.ref)} · ${Card.whoHint(lead, lang)}`];
-  if (u.contacted) lines.push(en ? "📞 Contacted" : "📞 اتكلمتوا");
+  if (u.contacted) lines.push(en ? "📞 Contacted" : "📞 اتكلمت معاه");
   if (u.stage && u.stage !== lead.stage) {
     const reason = u.stage === "lost" && u.lostReason ? ` (${u.lostReason})` : "";
     lines.push(`🔄 ${Stages.stageLabel(lead.stage, lang)} ${en ? "→" : "←"} ${Stages.stageLabel(u.stage, lang)}${reason}`);

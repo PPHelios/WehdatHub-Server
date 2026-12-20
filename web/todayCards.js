@@ -34,6 +34,7 @@ async function priorities(pool, broker, now, asked, en, search = false) {
 }
 
 const url = (code) => `/app/units/${encodeURIComponent(code)}`;
+const arCount = (n, one, two, few, many = one) => (n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${few}` : `${n} ${many}`);
 
 /** Old units: a row each opens the unit, with the unit's own Sold / Archive / Still available buttons there. */
 function oldUnitsCard(c, en, csrf = "", back = "/app/") {
@@ -44,7 +45,7 @@ function oldUnitsCard(c, en, csrf = "", back = "/app/") {
   <summary><h2>${en ? `Units to check (${o.total})` : `وحدات محتاجة مراجعة (${o.total})`}</h2></summary>
   <div class="stack">
   <p class="muted">${en ? "Nobody has confirmed these for 21 days. Mark each one: still available, sold or archived." : "محدش أكدها بقالها 21 يوم. اختار لكل وحدة: لسه متاحة، اتباعت، أو أرشيف."}</p>
-  <ul class="rows">${o.items.map((u) => html`<li><a class="listrow" href="${url(u.code)}"><span><b>${u.code}</b> · ${u.line}</span><span class="muted">${u.hidden ? (en ? "hidden" : "مخفية") : en ? `${u.days} days` : `${u.days} يوم`}</span></a>${u.hidden ? "" : statusForm(u.code, en, csrf, back)}</li>`)}</ul>
+  <ul class="rows">${o.items.map((u) => html`<li><a class="listrow" href="${url(u.code)}"><span><b>${u.code}</b> · ${u.line}</span><span class="muted">${u.hidden ? (en ? "hidden" : "مخفية") : en ? `${u.days} days` : arCount(u.days, "يوم", "يومين", "أيام")}</span></a>${u.hidden ? "" : statusForm(u.code, en, csrf, back)}</li>`)}</ul>
   ${o.total > o.items.length ? html`<a class="btn secondary" href="/app/units?status=active&old=1">${en ? `${o.total - o.items.length} more` : `${o.total - o.items.length} كمان`}</a>` : ""}
   </div>
 </details>`;
@@ -64,16 +65,16 @@ function infoCards(c, en) {
   if (c.target) {
     const t = c.target;
     const parts = [];
-    if (t.targetDeals) parts.push(en ? `${t.deals}/${t.targetDeals} deals` : `${t.deals}/${t.targetDeals} صفقات`);
+    if (t.targetDeals) parts.push(en ? `${t.deals}/${t.targetDeals} deals` : `${t.deals}/${t.targetDeals} ${t.targetDeals === 1 ? "صفقة" : t.targetDeals === 2 ? "صفقتين" : t.targetDeals <= 10 ? "صفقات" : "صفقة"}`);
     if (t.targetCommission) parts.push(`${t.commission.toLocaleString("en-US")}/${t.targetCommission.toLocaleString("en-US")} ${en ? "EGP" : "جنيه"}`);
-    rows.push(html`<li><a class="listrow" href="/app/deals"><span class="today-card-label">${icon("deal", 18)} ${en ? "This month" : "هدف الشهر"}: ${parts.join(" · ")}</span><span class="muted">${en ? `${t.daysLeft} days left` : `فاضل ${t.daysLeft} يوم`}</span></a></li>`);
+    rows.push(html`<li><a class="listrow" href="/app/deals"><span class="today-card-label">${icon("deal", 18)} ${en ? "This month" : "هدف الشهر"}: ${parts.join(" · ")}</span><span class="muted">${en ? `${t.daysLeft} days left` : `فاضل ${arCount(t.daysLeft, "يوم", "يومين", "أيام")}`}</span></a></li>`);
   }
   // The agency or team counts (no broker, overdue) are in "What needs attention" above, so they are not repeated here.
   if (c.commissions) {
     const m = c.commissions;
     const bits = [];
     if (m.overdue) bits.push(en ? `${m.overdue} overdue` : `${m.overdue} متأخرة`);
-    if (m.registrations) bits.push(en ? `${m.registrations} registrations about to lapse` : `${m.registrations} تسجيلات قربت تنتهي`);
+    if (m.registrations) bits.push(en ? `${m.registrations} registrations about to lapse` : arCount(m.registrations, "تسجيل قرب ينتهي", "تسجيلين قربوا ينتهوا", "تسجيلات قربت تنتهي", "تسجيل قرب ينتهي"));
     rows.push(html`<li><a class="listrow" href="/app/commissions"><span class="today-card-label">${icon("money", 18)} ${en ? "Commissions" : "العمولات"}: ${bits.join(" · ")}</span></a></li>`);
   }
   if (c.money) {
@@ -99,15 +100,15 @@ function infoCards(c, en) {
   const payouts = c.moneyPayouts || [];
   if (payouts.length > 2) {
     rows.push(html`<li><a class="listrow" href="/app/deals?money=1#money-overview" data-payouts="${payouts.length}">
-      <span class="today-card-label">${icon("money", 18)} ${en ? `${payouts.length} commissions ready to pay` : `${payouts.length} عمولات جاهزة للصرف`}</span></a></li>`);
+      <span class="today-card-label">${icon("money", 18)} ${en ? `${payouts.length} commissions ready to pay` : arCount(payouts.length, "عمولة جاهزة للصرف", "عمولتين جاهزين للصرف", "عمولات جاهزة للصرف")}</span></a></li>`);
   } else for (const ref of payouts) {
     rows.push(html`<li><a class="listrow" href="/app/deals/${encodeURIComponent(ref)}#deal-money">
       <span class="today-card-label">${icon("money", 18)} ${en ? "Payout ready" : "عمولة جاهزة للصرف"}</span><span dir="ltr">${ref}</span></a></li>`);
   }
   if (c.approvals) {
     const a = c.approvals;
-    if (a.access) rows.push(html`<li><a class="listrow" href="/app/access-requests"><span>🔒 ${en ? `${a.access} private-details requests waiting` : `${a.access} طلب بيانات مستني موافقتك`}</span></a></li>`);
-    if (a.names) rows.push(html`<li><a class="listrow" href="/app/owners"><span>✏️ ${en ? `${a.names} owner name changes waiting` : `${a.names} تعديل اسم مالك مستني موافقتك`}</span></a></li>`);
+    if (a.access) rows.push(html`<li><a class="listrow" href="/app/access-requests"><span>🔒 ${en ? `${a.access} private-details requests waiting` : arCount(a.access, "طلب بيانات مستني موافقتك", "طلبين بيانات مستنيين موافقتك", "طلبات بيانات مستنية موافقتك")}</span></a></li>`);
+    if (a.names) rows.push(html`<li><a class="listrow" href="/app/owners"><span>✏️ ${en ? `${a.names} owner name changes waiting` : arCount(a.names, "تعديل اسم مالك مستني موافقتك", "تعديلين اسم مالك مستنيين موافقتك", "تعديلات اسم مالك مستنية موافقتك")}</span></a></li>`);
   }
   return rows.length ? html`<section class="card today-info" data-today-card="info"><ul class="rows">${rows}</ul></section>` : "";
 }
@@ -154,22 +155,21 @@ function liveLeadsCard(live, en, csrf = "") {
   if (!live?.items?.length) return shell("");
   const hidden = html`<input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back_to" value="/app/">`;
   const lead = (ref) => `/app/leads/${encodeURIComponent(ref)}`;
-  const mins = (n) => (en ? `${n} min` : `${n} دقيقة`);
+  const mins = (n) => (en ? `${n} min` : arCount(n, "دقيقة", "دقيقتين", "دقايق"));
   const waited = (n) => {
     // Egyptian counting: 1 ساعة, 2 ساعتين, 3-10 ساعات, 11+ ساعة.
-    const ar = (c, one, two, few) => (c === 1 ? one : c === 2 ? two : `${c} ${c <= 10 ? few : one}`);
     const h = Math.floor(n / 60), d = Math.floor(n / 1440);
-    const text = n < 60 ? mins(n) : n < 1440 ? (en ? `${h} h` : ar(h, "ساعة", "ساعتين", "ساعات")) : (en ? `${d} days` : ar(d, "يوم", "يومين", "أيام"));
+    const text = n < 60 ? mins(n) : n < 1440 ? (en ? `${h} h` : arCount(h, "ساعة", "ساعتين", "ساعات")) : (en ? `${d} days` : arCount(d, "يوم", "يومين", "أيام"));
     return en ? `Waiting ${text}` : `مستني من ${text}`;
   };
   const timerOf = (it) => {
     const t = it.timer;
     if (!t) return html`<p class="live-lead-time" data-tone="warn">${waited(it.waitingMinutes)}</p>`;
-    if (!t.running) return html`<p class="live-lead-time">${en ? `Timer starts ${t.startsAt}` : `العداد يبدأ ${t.startsAt}`}</p>`;
+    if (!t.running) return html`<p class="live-lead-time">${en ? `Timer starts ${t.startsAt}` : `العداد هيبدأ ${t.startsAt}`}</p>`;
     const left = Math.ceil(t.secondsLeft / 60);
     const share = t.totalSeconds ? t.secondsLeft / t.totalSeconds : 0;
     const tone = share <= 0.1 ? "bad" : share <= 0.5 ? "warn" : "ok";
-    return html`<div class="ui-prog live-lead-time" data-tone="${tone}"><span>${left > 0 ? (en ? `Moves to a colleague in ${mins(left)}` : `هيتحول لزميل بعد ${mins(left)}`) : (en ? "Moving now" : "بيتحول دلوقتي")}</span>
+    return html`<div class="ui-prog live-lead-time" data-tone="${tone}"><span>${left > 0 ? (en ? `Moves to a colleague in ${mins(left)}` : `هيتحول لبروكر تاني بعد ${mins(left)}`) : (en ? "Moving now" : "بيتحول دلوقتي")}</span>
       <progress max="${t.totalSeconds}" value="${t.secondsLeft}" aria-label="${en ? "Time left" : "الوقت الباقي"}"></progress></div>`;
   };
   // Each write carries the version shown, so a change made meanwhile comes back as a conflict, not silently overwritten.

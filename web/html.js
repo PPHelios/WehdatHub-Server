@@ -85,7 +85,7 @@ ${scripts ? html`<script src="${assets("htmx.min.js")}" defer></script>
 <script src="${assets("voice.js")}" defer></script>` : ""}
 </head>
 <body${broker ? raw(' class="has-tabbar"') : ""}${aiOff.length ? raw(` data-ai-off="${aiOff.join(",")}" data-ai-off-hint="${lang === "en" ? "Switched off by your agency owner" : "مقفول من مالك الشركة"}"`) : ""}>
-${broker ? html`<a class="skip-main" href="#main">${en ? "Skip to content" : "انتقل للمحتوى"}</a>` : ""}
+${broker ? html`<a class="skip-main" href="#main">${en ? "Skip to content" : "روح للمحتوى"}</a>` : ""}
 ${broker || nav || langSwitch ? topBar({ broker, nav, lang, unread, tab }) : ""}
 ${broker && planBanner ? html`<div class="plan-banner plan-${planBanner.phase}" role="alert" data-plan-banner="${planBanner.phase}">${planBanner.text}${planBanner.url ? html` <a href="${planBanner.url}">${planBanner.cta}</a>` : ""}</div>` : ""}
 <main id="main"${["leads", "requests"].includes(nav) || path.split("?")[0] === "/app/compare" ? raw(' class="clients-workspace"') : ""}${broker ? raw(' tabindex="-1"') : ""}>${broker ? html`${pageBar({ nav, lang, tab, path, crm, hubTab: !crm && onHubTab(broker, path) })}${crm ? "" : hubTabs(broker, lang, path)}` : ""}${body}</main>
@@ -315,7 +315,7 @@ function crmTabBar(tab, lang) {
 function testRoleForm(broker, lang) {
   const en = lang === "en";
   const TestRole = require("../lib/testRole");
-  const names = { owner: en ? "Owner" : "مالك", manager: en ? "Manager" : "مدير", team_lead: en ? "Team lead" : "قائد فريق", broker: en ? "Broker" : "بروكر", data_entry: en ? "Data entry" : "مدخل بيانات" };
+  const names = { owner: en ? "Owner" : "مالك", manager: en ? "Manager" : "مدير", team_lead: en ? "Team lead" : "تيم ليد", broker: en ? "Broker" : "بروكر", data_entry: en ? "Data entry" : "مدخل بيانات" };
   return html`<form method="post" action="/app/test-role" class="test-role" data-test-role><label><span class="sr-only">${en ? "Test role" : "دور التجربة"}</span><select name="role" data-autosubmit>${TestRole.ROLES.map((r) => html`<option value="${r}"${r === ((broker.test_real || broker).home_role || (broker.test_real || broker).role) ? raw(" selected") : ""}>${names[r]}</option>`)}</select></label><noscript><button type="submit">✓</button></noscript></form>`;
 }
 
@@ -355,7 +355,7 @@ function topBar({ broker, nav, lang, unread = 0, tab = null }) {
   ${themeToggle(lang)}
   ${broker
     ? html`<a class="iconbtn bell" id="inbox-bell" href="/app/notifications" aria-label="${en ? "Notifications" : "التنبيهات"}${unread ? ` (${unread > 99 ? "99+" : unread})` : ""}"${nav === "notifications" ? raw(' aria-current="page"') : ""}>${icon("bell")}${unread ? html`<span class="badge" data-unread="${unread}">${unread > 99 ? "99+" : unread}</span>` : ""}</a>
-  <a class="iconbtn" href="${tab === "more" ? "/app/" : "/app/more"}" aria-label="${tab === "more" ? (en ? "Close menu" : "إغلاق القائمة") : (en ? "More" : "المزيد")}"${tab === "more" ? raw(' aria-current="page" data-menu-close') : ""}>${icon("more")}</a>`
+  <a class="iconbtn" href="${tab === "more" ? "/app/" : "/app/more"}" aria-label="${tab === "more" ? (en ? "Close menu" : "اقفل القائمة") : (en ? "More" : "المزيد")}"${tab === "more" ? raw(' aria-current="page" data-menu-close') : ""}>${icon("more")}</a>`
     : html`<a class="lang" data-lang-switch href="?lang=${en ? "ar" : "en"}" hreflang="${en ? "ar" : "en"}" lang="${en ? "ar" : "en"}">${en ? "عربي" : "English"}</a>`}
 </header>`;
 }

@@ -189,7 +189,7 @@ function register(web, { pool, page, assets = null }) {
   const writeGate = async (req, res) => {
     const gate = await RateLimit.hit(pool, `crm_write:broker:${req.session.broker.id}`, RateLimit.LIMITS.crmWriteBroker);
     if (gate.allowed) return true;
-    res.set("Retry-After", String(gate.retryAfterSec || 60)).status(429).send("Too many changes; try again in a minute.");
+    res.set("Retry-After", String(gate.retryAfterSec || 60)).status(429).send(L(langOf(req), "تعديلات كتير ورا بعض؛ جرب تاني بعد دقيقة.", "Too many changes; try again in a minute."));
     return false;
   };
 
@@ -268,15 +268,15 @@ ${result && (n || result.more) ? html`<nav class="row between">${n ? html`<a hre
     </li>`;
     };
     return page(req, res, {
-      title: L(lang, "لوحة الليدز", "Lead board"),
+      title: L(lang, "مراحل الليدز", "Lead board"),
       nav: "leads",
-      body: html`<div class="pipeline-workspace"><header class="workspace-list-header row between"><h1>${L(lang, "لوحة الليدز", "Lead board")}</h1><div class="row">${flagButton(flags, lang)}<a class="ui-btn quiet" href="/app/leads">${icon("leads", 18)}<span class="ui-btn-text">${L(lang, "القايمة", "List")}</span></a></div></header>
+      body: html`<div class="pipeline-workspace"><header class="workspace-list-header row between"><h1>${L(lang, "مراحل الليدز", "Lead board")}</h1><div class="row">${flagButton(flags, lang)}<a class="ui-btn quiet" href="/app/leads">${icon("leads", 18)}<span class="ui-btn-text">${L(lang, "القايمة", "List")}</span></a></div></header>
 <div id="board" class="pipeline-board">${moved ? html`<p class="notice ok" role="status">✅ ${L(lang, `${moved} اتنقل.`, `${moved} moved.`)}${req.query.undo ? html` <a href="/app/leads/${moved}">${L(lang, "افتحه للتراجع", "Open it to undo")}</a>` : ""}</p>` : ""}
 <div class="pipeline-toolbar row">
 ${manager
   ? html`<form method="get" action="/app/leads/board" class="ui-compact-form board-filter"><select name="broker" data-autosubmit aria-label="${L(lang, "البروكر", "Broker")}"><option value="">${L(lang, "كل الفريق", "Whole team")}</option>${isAgencyOwner(broker) ? html`<option value="me"${req.query.broker === "me" ? html` selected` : ""}>${L(lang, "الليدز بتوعي", "Assigned to me")}</option>` : ""}<option value="none"${brokerId === "none" ? html` selected` : ""}>${L(lang, "مش متسلم", "Unassigned")}</option>${brokers.map((b) => html`<option value="${b.id}"${b.id === brokerId && req.query.broker !== "me" ? html` selected` : ""}>${b.name}</option>`)}</select><noscript><button type="submit">${L(lang, "تطبيق", "Apply")}</button></noscript></form>`
   : ""}
-<details class="board-help"><summary class="ui-btn quiet sm">${icon("help", 15)} ${L(lang, "إزاي تغيّر المرحلة", "How to move leads")}</summary><p>${L(lang, "اسحب الليد لعمود تاني، أو اختار المرحلة واضغط «انقل». اختار «ما تمّتش» من صفحة الليد واكتب السبب.", "Drag a lead to another column, or choose Change stage and tap Move. Mark Lost from the lead page, where you can enter a reason.")}</p></details>
+<details class="board-help"><summary class="ui-btn quiet sm">${icon("help", 15)} ${L(lang, "إزاي تغيّر المرحلة", "How to move leads")}</summary><p>${L(lang, "اسحب الليد لعمود تاني، أو اختار المرحلة ودوس «انقل». اختار «ما تمّتش» من صفحة الليد واكتب السبب.", "Drag a lead to another column, or choose Change stage and tap Move. Mark Lost from the lead page, where you can enter a reason.")}</p></details>
 </div>
 <div class="board-wrap">
   <div class="board-controls">
@@ -296,7 +296,7 @@ ${manager
     const owner = await UnitOwners.forLead(pool, broker, lead);
     return owner ? html`<p class="muted" data-lead-owner>🏠 ${L(lang, "هو كمان مالك وحدات", "Also a unit owner")}: <a href="/app/owners/${owner.id}">${phoneOrText(owner.name) || ""}</a> (${owner.units.length})</p>` : "";
   };
-  const flagButton = (n, lang) => (n === null ? "" : html`<a class="ui-btn quiet" href="/app/leads/needs-action" data-flag-count="${n}">${icon("bell", 18)}<span class="ui-btn-text">${L(lang, "محتاجين مدير", "Needs my action")}</span> <b>${n}</b></a>`);
+  const flagButton = (n, lang) => (n === null ? "" : html`<a class="ui-btn quiet" href="/app/leads/needs-action" data-flag-count="${n}">${icon("bell", 18)}<span class="ui-btn-text">${L(lang, "محتاجين قراري", "Needs my action")}</span> <b>${n}</b></a>`);
   // The lead's open requests (one per broker). Anyone who can see them sees them; "Mark done" only for those addressed to them.
   const flagBox = (lead, broker, requests, lang, csrf, path) => {
     const hasMine = requests.some((r) => r.mine);
@@ -315,9 +315,9 @@ ${manager
     if (!rows) return next();
     const lang = langOf(req);
     return page(req, res, {
-      title: L(lang, "محتاجين مدير", "Needs my action"),
+      title: L(lang, "محتاجين قراري", "Needs my action"),
       nav: "leads",
-      body: html`<h1>🙋 ${L(lang, "محتاجين مدير", "Needs my action")} (${rows.length})</h1>
+      body: html`<h1>🙋 ${L(lang, "محتاجين قراري", "Needs my action")} (${rows.length})</h1>
 ${rows.length
   ? html`<ul class="stack" data-flags>${rows.map((r) => html`<li class="card" data-lead="${Card.refLabel(r.ref)}"><p><b>${Card.displayName(r, lang)}</b> <span class="chip" dir="ltr">${Card.refLabel(r.ref)}</span></p><p>${r.request_note}</p><p class="muted small">${r.flagged_by_name || ""} · ${r.to_role === "owner" ? L(lang, "للمالك", "to the owner") : L(lang, "للمدير", "to a manager")} · ${V.when(r.requested_at, lang)}</p><div class="row"><a class="btn secondary" href="${V.leadPath(r)}">${L(lang, "افتح الليد", "Open lead")}</a></div><form method="post" action="${V.leadPath(r)}/flag/handle" class="row"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="version" value="${r.version}"><input name="reply" maxlength="500" placeholder="${L(lang, "رد (اختياري)", "Reply (optional)")}"><button type="submit">${L(lang, "✅ تم", "✅ Mark handled")}</button></form></li>`)}</ul>`
   : html`<p class="muted">${L(lang, "مفيش حاجة مستنياك.", "Nothing is waiting on you.")}</p>`}`
@@ -444,22 +444,22 @@ ${rows.length
       viewings_today: L(lang, "معاينات النهارده", "Today’s showings"),
       overdue_viewings: L(lang, "معاينات متأخرة", "Overdue showings"),
       upcoming: L(lang, "متابعات جاية", "Upcoming"),
-      rotation: L(lang, "روتيشن", "Rotation"),
+      rotation: L(lang, "توزيع بالدور", "Rotation"),
       after_viewing: L(lang, "بعد المعاينة", "After showing"),
       hot: L(lang, "عملاء مهتمين جداً", "Hot clients")
     };
     const tabLabel = (t) => extraLabels[t] || (
-      t === "all" ? L(lang, "الكل", "All") : t === "due_today" ? L(lang, "النهارده", "Due today") : t === "overdue" ? L(lang, "متأخرة", "Overdue") : t === "no_answer" ? L(lang, "ما ردوش", "No answer") : t === "no_next_step" ? L(lang, "من غير خطوة جاية", "No next step") : t === "private" ? L(lang, "⭐ VIP", "⭐ VIP") : t === "portal" ? L(lang, "📩 الليدز الواردة", "📩 Incoming") : Stages.stageLabel(t, lang));
+      t === "all" ? L(lang, "الكل", "All") : t === "due_today" ? L(lang, "النهارده", "Due today") : t === "overdue" ? L(lang, "متأخرة", "Overdue") : t === "no_answer" ? L(lang, "ما ردوش", "No answer") : t === "no_next_step" ? L(lang, "من غير خطوة جاية", "No next step") : t === "private" ? L(lang, "⭐ VIP", "⭐ VIP") : t === "portal" ? L(lang, "📩 استفسارات المواقع", "📩 Incoming") : Stages.stageLabel(t, lang));
     return page(req, res, {
       title: L(lang, "الليدز", "Leads"),
       nav: "leads",
-      body: html`<div class="lead-workspace" data-leads-live>${pageHeading({ title: L(lang, "الليدز", "Leads"), actions: html`${flagButton(flags, lang)}<a class="ui-btn quiet" href="/app/leads/board" aria-label="${L(lang, "لوحة الليدز", "Lead board")}">${icon("board", 18)}<span class="ui-btn-text" aria-hidden="true">${L(lang, "اللوحة", "Board")}</span></a><a class="ui-btn quiet" href="/app/leads/import" aria-label="${L(lang, "تحميل من ملف", "Import a file")}">${icon("import", 18)}<span class="ui-btn-text" aria-hidden="true">${L(lang, "استيراد", "Import")}</span></a><a class="ui-btn" href="/app/leads/new">${icon("plus", 18)} ${L(lang, "ليد جديد", "New lead")}</a>` })}
+      body: html`<div class="lead-workspace" data-leads-live>${pageHeading({ title: L(lang, "الليدز", "Leads"), actions: html`${flagButton(flags, lang)}<a class="ui-btn quiet" href="/app/leads/board" aria-label="${L(lang, "مراحل الليدز", "Lead board")}">${icon("board", 18)}<span class="ui-btn-text" aria-hidden="true">${L(lang, "اللوحة", "Board")}</span></a><a class="ui-btn quiet" href="/app/leads/import" aria-label="${L(lang, "استيراد من ملف", "Import a file")}">${icon("import", 18)}<span class="ui-btn-text" aria-hidden="true">${L(lang, "استيراد", "Import")}</span></a><a class="ui-btn" href="/app/leads/new">${icon("plus", 18)} ${L(lang, "ليد جديد", "New lead")}</a>` })}
 <p class="card notice" data-leads-live-note hidden role="status">🔄 ${L(lang, "فيه تحديثات جديدة على الليدز.", "Leads updated.")} <a href="${qs({})}">${L(lang, "حدّث القايمة", "Refresh")}</a></p>
 ${/^L-\d{4,6}$/.test(String(req.query.erased || "")) ? html`<p class="card notice" role="status">🔒 ${L(lang, `الليد ${req.query.erased} اتمسح نهائياً.`, `Client ${req.query.erased} was erased for good.`)}</p>` : ""}
-${outcome ? html`<p class="notice ${outcome[2] === "0" ? "ok" : "warn"}" role="status">${L(lang, `تمت معالجة ${outcome[1]}، وتعذّر تحديث ${outcome[2]}.`, `${outcome[1]} processed, ${outcome[2]} could not be updated.`)}</p>` : req.query.bulk === "invalid" ? html`<p class="notice warn" role="alert">${L(lang, "اختار ليدز وبروكر من القايمة.", "Select leads and an assignee from the list.")}</p>` : ""}
+${outcome ? html`<p class="notice ${outcome[2] === "0" ? "ok" : "warn"}" role="status">${L(lang, `اتحدّث ${outcome[1]}، ومقدرناش نحدّث ${outcome[2]}.`, `${outcome[1]} processed, ${outcome[2]} could not be updated.`)}</p>` : req.query.bulk === "invalid" ? html`<p class="notice warn" role="alert">${L(lang, "اختار ليدز وبروكر من القايمة.", "Select leads and an assignee from the list.")}</p>` : ""}
 ${coachTip("leadSwipe", broker, lang)}${listNotice(req.query, lang)}
 ${created ? html`<p class="row" data-created-range>${L(lang, "ليدز جديدة", "New leads")} <bdi dir="ltr">${Stages.cairoDay(created.since)} – ${Stages.cairoDay(new Date(created.until.getTime() - 1))}</bdi> <a href="${qs({ from: "", to: "" })}">${L(lang, "إلغاء الفترة", "Clear dates")}</a></p>` : ""}
-${f.queue ? html`<p class="row" data-active-queue>${f.queue === "waiting-over-1h" ? L(lang, "ليدز مستنية رد أكتر من ساعة", "Waiting over an hour for first contact") : f.queue === "delayed-first-contact" ? L(lang, "ليدز مسندة من غير تواصل لأكتر من ٢٤ ساعة", "Assigned leads awaiting first contact for over 24 hours") : f.queue === "unassigned" ? L(lang, "من غير بروكر", "Unassigned") : L(lang, "ليدز جديدة من غير تواصل", "New leads not contacted")} <a href="${qs({ queue: "" })}">${L(lang, "إلغاء الفلتر", "Clear filter")}</a></p>` : ""}
+${f.queue ? html`<p class="row" data-active-queue>${f.queue === "waiting-over-1h" ? L(lang, "ليدز مستنية رد أكتر من ساعة", "Waiting over an hour for first contact") : f.queue === "delayed-first-contact" ? L(lang, "ليدز متسلمة من غير تواصل لأكتر من ٢٤ ساعة", "Assigned leads awaiting first contact for over 24 hours") : f.queue === "unassigned" ? L(lang, "من غير بروكر", "Unassigned") : L(lang, "ليدز جديدة من غير تواصل", "New leads not contacted")} <a href="${qs({ queue: "" })}">${L(lang, "إلغاء الفلتر", "Clear filter")}</a></p>` : ""}
 <div class="lead-queues">
 ${counters || pipe ? html`<nav class="special-cards lead-queue-filters"${counters ? html` data-counters` : ""} aria-label="${L(lang, "فلاتر الليدز", "Lead queues")}">
 ${counters ? html`
@@ -467,7 +467,7 @@ ${counters ? html`
   <a class="scard${tab === "due_today" ? " on" : ""}" data-counter="due_today" href="${qs({ tab: "due_today", page: "" })}"><span>${icon("calendar", 16)} ${L(lang, "النهارده", "Due today")}</span><b>${counters.due_today}</b></a>
   <a class="scard${tab === "no_answer" ? " on" : ""}" data-counter="no_answer" href="${qs({ tab: "no_answer", page: "" })}"><span>${icon("phone", 16)} ${L(lang, "ما ردوش", "No answer")}</span><b>${counters.no_answer}</b></a>` : ""}
 ${pipe && isAgencyOwner(broker) ? html`<a class="scard vip${tab === "private" ? " on" : ""}" href="${qs({ tab: "private", page: "" })}"${tab === "private" ? html` aria-current="page"` : ""}><span>${icon("star", 16)} ${L(lang, "VIP", "VIP")}</span><b>${pipe.vip}</b></a>` : ""}
-${pipe && manager ? html`<a class="scard portal${tab === "portal" ? " on" : ""}" href="${qs({ tab: "portal", page: "" })}"${tab === "portal" ? html` aria-current="page"` : ""}><span>${icon("inbox", 16)} ${L(lang, "الليدز الواردة", "Incoming")}</span><b>${pipe.portal}</b></a>` : ""}
+${pipe && manager ? html`<a class="scard portal${tab === "portal" ? " on" : ""}" href="${qs({ tab: "portal", page: "" })}"${tab === "portal" ? html` aria-current="page"` : ""}><span>${icon("inbox", 16)} ${L(lang, "استفسارات المواقع", "Incoming")}</span><b>${pipe.portal}</b></a>` : ""}
 </nav>` : ""}
 ${othersLate ? html`<form method="post" action="/app/leads/nudge-overdue" data-confirm="${L(lang, "هيتبعت تنبيه لكل بروكر عنده متابعات متأخرة.", "Each broker with overdue follow-ups gets one nudge.")}"><button type="submit" class="secondary" data-nudge-all>🔔 ${L(lang, "نبّه الكل", "Nudge all")}</button></form>` : ""}
 ${unassigned > 1 ? html`<form method="post" action="/app/leads/distribute-unassigned" data-confirm="${L(lang, `هيتوزعوا ${Math.min(unassigned, Leads.DISTRIBUTE_BATCH)} ليد على البروكرز بالتساوي، وكل بروكر هيوصله إشعار واحد.`, `${Math.min(unassigned, Leads.DISTRIBUTE_BATCH)} leads will be spread evenly across brokers. Each broker gets one notification.`)}"><button type="submit" class="secondary" data-distribute>⚖️ ${L(lang, `وزّع بالتساوي (${unassigned} من غير بروكر)`, `Distribute evenly (${unassigned} unassigned)`)}</button></form>` : ""}
@@ -482,7 +482,7 @@ ${tab === "portal" ? "" : html`<form method="get" action="/app/leads" class="wor
   <div class="grid two">
   <label><span>${L(lang, "النوع", "Type")}</span><select name="kind" aria-label="${L(lang, "النوع", "Type")}"><option value="">${L(lang, "كل الأنواع", "All types")}</option>${Stages.KINDS.map((k) => html`<option value="${k}"${req.query.kind === k ? html` selected` : ""}>${Stages.kindLabel(k, lang)}</option>`)}</select></label>
   <label><span>${L(lang, "المصدر", "Source")}</span><select name="source" aria-label="${L(lang, "المصدر", "Source")}"><option value="">${L(lang, "كل المصادر", "All sources")}</option>${f.source === "—" ? html`<option value="—" selected>${L(lang, "من غير مصدر", "No source")}</option>` : ""}${Stages.SOURCES.map(([en, ar]) => html`<option value="${en}"${f.source === en ? html` selected` : ""}>${lang === "en" ? en : ar}</option>`)}${extraSources.map((x) => html`<option value="${x}"${f.source === x ? html` selected` : ""}>${x}</option>`)}</select></label>
-  <label><span>${L(lang, "أضافه", "Added by")}</span><select name="createdBy" aria-label="${L(lang, "أضافه", "Added by")}"><option value="">${L(lang, "كل المُرسلين", "Added by anyone")}</option>${creators.map((c) => html`<option value="${c.id}"${f.createdBy === c.id ? html` selected` : ""}>${c.name}</option>`)}</select></label>
+  <label><span>${L(lang, "أضافه", "Added by")}</span><select name="createdBy" aria-label="${L(lang, "أضافه", "Added by")}"><option value="">${L(lang, "أي حد ضافه", "Added by anyone")}</option>${creators.map((c) => html`<option value="${c.id}"${f.createdBy === c.id ? html` selected` : ""}>${c.name}</option>`)}</select></label>
   ${manager
     ? html`<label><span>${L(lang, "البروكر", "Broker")}</span><select name="broker" aria-label="${L(lang, "البروكر", "Broker")}"><option value="">${L(lang, "كل البروكرز", "All brokers")}</option>${isAgencyOwner(broker) ? html`<option value="me"${req.query.broker === "me" ? html` selected` : ""}>${L(lang, "الليدز بتوعي", "Assigned to me")}${lateCount(broker.id)}</option>` : ""}<option value="none"${req.query.broker === "none" ? html` selected` : ""}>${L(lang, "مش متسلم", "Unassigned")}${lateCount(null)}</option>${brokers.map((b) => html`<option value="${b.id}"${req.query.broker === b.id ? html` selected` : ""}>${b.name}${lateCount(b.id)}</option>`)}</select></label>`
     : seeAll
@@ -496,7 +496,7 @@ ${tab === "portal" ? "" : html`<ul class="chipbar ui-filter-links"${pipe ? html`
 ${tab === "portal" ? portalHtml : rows.length
   ? html`<nav class="ui-seg" aria-label="${L(lang, "طريقة العرض", "View")}"><a href="${qs({ view: "", page: "" })}"${table ? "" : html` aria-current="page"`}>${L(lang, "كروت", "Cards")}</a><a href="${qs({ view: "table", page: "" })}"${table ? html` aria-current="page"` : ""}>${L(lang, "جدول", "Table")}</a></nav>
 ${table
-  ? html`<div class="ui-table-wrap ui-tall ui-mt"><table class="ui-table" data-leads-table><thead><tr><th scope="col">${L(lang, "الاسم", "Name")}</th><th scope="col">${L(lang, "المرحلة", "Stage")}</th><th scope="col">${L(lang, "الخطوة الجاية", "Next step")}</th><th scope="col">${L(lang, "المسؤول", "Assignee")}</th><th scope="col"><span class="sr-only">${L(lang, "إجراءات", "Actions")}</span></th></tr></thead><tbody>${rows.map((r) => V.leadTableRow(r, lang, { backTo: qs({ page: n || "" }), canNudge: mayNudge(broker) && r.assigned_broker_id !== broker.id, selectable: bulk && canReassignLead(broker, r, broker.id, broker.id, true) }))}</tbody></table></div>`
+  ? html`<div class="ui-table-wrap ui-tall ui-mt"><table class="ui-table" data-leads-table><thead><tr><th scope="col">${L(lang, "الاسم", "Name")}</th><th scope="col">${L(lang, "المرحلة", "Stage")}</th><th scope="col">${L(lang, "الخطوة الجاية", "Next step")}</th><th scope="col">${L(lang, "البروكر المسؤول", "Assignee")}</th><th scope="col"><span class="sr-only">${L(lang, "إجراءات", "Actions")}</span></th></tr></thead><tbody>${rows.map((r) => V.leadTableRow(r, lang, { backTo: qs({ page: n || "" }), canNudge: mayNudge(broker) && r.assigned_broker_id !== broker.id, selectable: bulk && canReassignLead(broker, r, broker.id, broker.id, true) }))}</tbody></table></div>`
   : html`<ol class="results">${rows.map((r) => V.leadRow(r, lang, { manager, backTo: qs({ page: n || "" }), canNudge: mayNudge(broker) && r.assigned_broker_id !== broker.id, selectable: bulk && canReassignLead(broker, r, broker.id, broker.id, true) }))}</ol>`}
 ${bulk ? html`<form method="post" action="/app/leads/bulk-assign" id="lead-bulk" class="bulkbar lead-bulk"><label>${L(lang, "تسليم الليدز المختارين", "Assign selected leads")} <select name="broker" required><option value="" disabled selected>${L(lang, "اختار بروكر", "Choose a broker")}</option>${targets.map((person) => html`<option value="${person.id}">${V.brokerLabel(person, lang)}</option>`)}</select></label><button type="submit" class="secondary">${L(lang, "سلّم", "Assign")}</button></form>` : ""}
 <p class="row between">${n > 0 ? html`<a class="btn secondary" href="${qs({ page: n - 1 })}">${L(lang, "→ السابق", "← Previous")}</a>` : html`<span></span>`} ${more ? html`<a class="btn secondary" href="${qs({ page: n + 1 })}">${L(lang, "التالي ←", "Next →")}</a>` : ""}</p>`
@@ -644,7 +644,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
       too_many_phones: L(lang, "3 أرقام بالكتير.", "At most 3 numbers."),
       name_too_long: L(lang, "الاسم طويل: 60 حرف بالكتير.", "The name is too long: 60 characters at most."),
       notes_too_long: L(lang, "الملاحظات طويلة: 1000 حرف بالكتير.", "The notes are too long: 1,000 characters at most."),
-      lawful_basis: L(lang, "اختار الأساس القانوني.", "Choose the lawful basis."),
+      lawful_basis: L(lang, "اختار سبب حفظ الرقم (إذن العميل).", "Choose the lawful basis."),
       assignee: L(lang, "البروكر مش موجود.", "Unknown broker."),
       assignee_away: L(lang, "البروكر ده في إجازة ومش بياخد ليدز جديدة.", "This broker is away and takes no new leads."),
       kind: L(lang, "النوع مش معروف.", "Unknown type.")
@@ -690,13 +690,13 @@ ${V.leadHeader(lead, lang)}
     ${Stages.STAGES.map(s => s === "lost"
       ? html`<details class="stage-loss"><summary class="ui-chip stage-choice"${lead.stage === s ? html` aria-current="step"` : ""}>${Stages.stageLabel(s, lang)}</summary>
         <form method="post" action="${path}/stage">${hidden}<input type="hidden" name="stage" value="lost">
-          <label>${L(lang, "سبب عدم إتمام الصفقة", "Why lost")}<input name="lost_reason" required pattern=".*\\S.*" maxlength="200" value="${lead.lost_reason || ""}"></label>
-          <button type="submit" class="ui-btn">${L(lang, "تأكيد الخسارة", "Confirm lost")}</button>
+          <label>${L(lang, "ليه الليد ما تمّش؟", "Why lost")}<input name="lost_reason" required pattern=".*\\S.*" maxlength="200" value="${lead.lost_reason || ""}"></label>
+          <button type="submit" class="ui-btn">${L(lang, "تأكيد إن الديل ما تمّش", "Confirm lost")}</button>
         </form></details>`
       : html`<button class="ui-chip stage-choice" form="change-stage" type="submit" name="stage" value="${s}" aria-pressed="${s === lead.stage ? "true" : "false"}"${s === lead.stage ? html` disabled` : ""}>${Stages.stageLabel(s, lang)}</button>`)}
   </div>
 </section>
-<section class="card" id="note"><h2>📝 ${L(lang, "تحديث للليد", "Add update")}</h2>
+<section class="card" id="note"><h2>📝 ${L(lang, "تحديث لليد", "Add update")}</h2>
   <form method="post" action="${path}/note" class="stack">${hidden}<textarea name="text" rows="2" maxlength="1000" required></textarea><button type="submit" class="secondary">${L(lang, "سجّل التحديث", "Save update")}</button></form>
 </section>
 </div>
@@ -726,7 +726,7 @@ ${manager ? html`<p class="muted" data-merge-hint>🔗 ${L(lang, "نفس الل�
   <input type="radio" name="lead_tab" id="lt-req" class="tab-radio">
   <input type="radio" name="lead_tab" id="lt-hist" class="tab-radio">
   ${manager ? html`<input type="radio" name="lead_tab" id="lt-more" class="tab-radio">` : ""}
-  <div class="tab-bar" role="tablist"><label for="lt-next" role="tab">${icon("check",16)} ${L(lang, "المتابعة", "Follow-up")}</label><label for="lt-showing" role="tab">${icon("building",16)} ${L(lang, "المعاينة", "Showing")}${viewing && Viewings.OPEN.includes(viewing.status) ? html` <span class="chip">${VIEWING_STATUS[viewing.status][lang === "en" ? 1 : 0]}</span>` : ""}</label><label for="lt-req" role="tab">${icon("inbox",16)} ${L(lang, "الطلبات", "Requests")}${requests.length ? ` (${requests.length})` : ""}</label><label for="lt-hist" role="tab">${icon("calendar",16)} ${L(lang, "السجل", "History")}</label>${manager ? html`<label for="lt-more" role="tab">${icon("team",16)} ${L(lang, "تحويل", "Reassign")}</label>` : ""}</div>
+  <div class="tab-bar" role="tablist"><label for="lt-next" role="tab">${icon("check",16)} ${L(lang, "المتابعة", "Follow-up")}</label><label for="lt-showing" role="tab">${icon("building",16)} ${L(lang, "المعاينة", "Showing")}${viewing && Viewings.OPEN.includes(viewing.status) ? html` <span class="chip">${VIEWING_STATUS[viewing.status][lang === "en" ? 1 : 0]}</span>` : ""}</label><label for="lt-req" role="tab">${icon("inbox",16)} ${L(lang, "الطلبات", "Requests")}${requests.length ? ` (${requests.length})` : ""}</label><label for="lt-hist" role="tab">${icon("calendar",16)} ${L(lang, "السجل", "History")}</label>${manager ? html`<label for="lt-more" role="tab">${icon("team",16)} ${L(lang, "تسليم لبروكر تاني", "Reassign")}</label>` : ""}</div>
   <div class="tab-panel" data-tab="lt-next">
 
 
@@ -927,7 +927,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       }
       if (r.error === "forbidden") return res.status(403).send(L(lang, "مش مسموح.", "Not allowed."));
       const why = {
-        lost_reason_required: L(lang, "اكتب سبب عدم إتمام الصفقة.", "Type why it was lost."),
+        lost_reason_required: L(lang, "اكتب ليه الليد ما تمّش.", "Type why it was lost."),
         follow_up_time: L(lang, "اختار تاريخ ووقت.", "Choose a date and time."),
         past: L(lang, "الميعاد ده عدّى؛ اختار ميعاد جاي.", "That time has passed; choose a future one."),
         follow_up_past: L(lang, "الميعاد ده عدّى؛ اختار ميعاد جاي.", "That time has passed; choose a future one."),
@@ -1044,12 +1044,12 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
   // PDPL (Q9): agency owners export a client's data (zip, 10 an hour); managers erase a client (the last 4 digits).
   web.get("/leads/:ref/export", async (req, res, next) => {
     const { broker } = req.session;
-    if (!isAgencyOwner(broker)) return res.status(403).send(L(langOf(req), "لصاحب المكتب بس.", "Agency owner only."));
+    if (!isAgencyOwner(broker)) return res.status(403).send(L(langOf(req), "لصاحب الشركة بس.", "Agency owner only."));
     const gate = await RateLimit.hit(pool, `lead_export:broker:${broker.id}`, RateLimit.LIMITS.leadExportBroker);
-    if (!gate.allowed) return res.set("Retry-After", String(gate.retryAfterSec || 3600)).status(429).send("Too many exports; try again later.");
+    if (!gate.allowed) return res.set("Retry-After", String(gate.retryAfterSec || 3600)).status(429).send(L(langOf(req), "طلبت تصدير كتير؛ جرب تاني بعد شوية.", "Too many exports; try again later."));
     const r = await Privacy.exportLead(pool, broker, req.params.ref);
     if (r.error === "not_found") return next();
-    if (r.error) return res.status(403).send("Not allowed.");
+    if (r.error) return res.status(403).send(L(langOf(req), "مش مسموح.", "Not allowed."));
     res.set("Cache-Control", "no-store").set("Content-Disposition", `attachment; filename="${r.filename}"`);
     return res.type("application/zip").send(r.zip);
   });
@@ -1064,7 +1064,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       const lead = await Leads.getLead(pool, broker, req.params.ref);
       return leadPage(req, res, lead, { status: 422, notice: L(lang, "⚠️ الأرقام مش مطابقة لآخر 4 أرقام من رقم الليد. محدش اتمسح.", "⚠️ Those aren't the last 4 digits of the client's number. Nothing was erased.") });
     }
-    if (r.error) return res.status(403).send("Not allowed.");
+    if (r.error) return res.status(403).send(L(lang, "مش مسموح.", "Not allowed."));
     return res.redirect(303, `/app/leads?erased=${Card.refLabel(r.ref)}`);
   });
 

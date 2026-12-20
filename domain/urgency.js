@@ -12,29 +12,33 @@ function roleGroup(role) {
   return "broker";
 }
 
-// One short reason per item, built from counts (no AI). [ar, en] templates; {n} is the count.
+const arForms = (n, one, two, few) => (n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${few}` : `${n} ${one}`);
+
+// One short reason per item, built from counts (no AI). [ar(n) | string, en template]
 const WHY = {
-  unassigned: ["{n} ليد جديد لسه ماتوزعوش على أي بروكر", "{n} new lead(s) not assigned to any broker yet"],
-  "waiting-over-1h": ["{n} ليد متوزع ولسه ماتسجلش أول تواصل من أكتر من ساعة", "{n} assigned lead(s) with no first contact logged (>1h)"],
-  "uncontacted-old": ["{n} ليد متوزع ولسه ماتسجلش أول تواصل من أكتر من 24 ساعة", "{n} assigned lead(s) with no first contact logged (>24h)"],
-  overdue: ["{n} متابعة معادها فات ولسه ماتسجّلش تحديث", "{n} follow-up(s) past due with no update logged"],
-  intake: ["{n} مشكلة في استقبال الليدز من القنوات", "{n} issue(s) receiving leads from channels"],
-  approvals: ["{n} طلب كشف تفاصيل مالك مستني موافقتك", "{n} owner-details access request(s) awaiting approval"],
-  "owner-names": ["{n} طلب تغيير اسم مالك مستني موافقة", "{n} owner name change(s) awaiting approval"],
-  commissions: ["{n} عمولة مطور مستحقة أو محتاجة متابعة", "{n} developer commission(s) needing follow-up"],
+  unassigned: [(n) => arForms(n, "ليد جديد لسه ماتوزعش على أي بروكر", "ليدين جداد لسه ماتوزعوش على أي بروكر", "ليدز جداد لسه ماتوزعوش على أي بروكر"), "{n} new lead(s) not assigned to any broker yet"],
+  "waiting-over-1h": [(n) => arForms(n, "ليد متوزع ولسه ماتسجلش أول تواصل من أكتر من ساعة", "ليدين متوزعين ولسه ماتسجلش أول تواصل من أكتر من ساعة", "ليدز متوزعين ولسه ماتسجلش أول تواصل من أكتر من ساعة"), "{n} assigned lead(s) with no first contact logged (>1h)"],
+  "uncontacted-old": [(n) => arForms(n, "ليد متوزع ولسه ماتسجلش أول تواصل من أكتر من 24 ساعة", "ليدين متوزعين ولسه ماتسجلش أول تواصل من أكتر من 24 ساعة", "ليدز متوزعين ولسه ماتسجلش أول تواصل من أكتر من 24 ساعة"), "{n} assigned lead(s) with no first contact logged (>24h)"],
+  overdue: [(n) => arForms(n, "متابعة معادها فات ولسه ماتسجّلش تحديث", "متابعتين معادهم فات ولسه ماتسجّلش تحديث", "متابعات معادهم فات ولسه ماتسجّلش تحديث"), "{n} follow-up(s) past due with no update logged"],
+  intake: [(n) => arForms(n, "مشكلة في استقبال الليدز من القنوات", "مشكلتين في استقبال الليدز من القنوات", "مشاكل في استقبال الليدز من القنوات"), "{n} issue(s) receiving leads from channels"],
+  approvals: [(n) => arForms(n, "طلب بيانات خاصة مستني موافقتك", "طلبين بيانات خاصة مستنيين موافقتك", "طلبات بيانات خاصة مستنية موافقتك"), "{n} owner-details access request(s) awaiting approval"],
+  "owner-names": [(n) => arForms(n, "طلب تغيير اسم مالك مستني موافقة", "طلبين تغيير اسم مالك مستنيين موافقة", "طلبات تغيير اسم مالك مستنية موافقة"), "{n} owner name change(s) awaiting approval"],
+  commissions: [(n) => arForms(n, "عمولة مطور مستحقة أو محتاجة متابعة", "عمولتين مطور مستحقين أو محتاجين متابعة", "عمولات مطور مستحقة أو محتاجة متابعة"), "{n} developer commission(s) needing follow-up"],
   "next-viewing": ["معاينة جاية قريب", "A showing is coming up"],
-  calls: ["{n} مكالمة مجدولة مطلوبة النهارده", "{n} scheduled call(s) due today"],
-  "new-leads": ["{n} ليد جديد لسه ماتسجلش أول تواصل", "{n} new lead(s) with no first contact logged"],
-  "leases-soon": ["{n} عقد إيجار قرب ينتهي", "{n} lease(s) ending soon"],
-  "tomorrow-viewings": ["{n} معاينة مجدولة بكرة", "{n} showing(s) scheduled tomorrow"],
-  "overdue-units": ["{n} وحدة ماتأكدتش بقالها 21 يوم", "{n} unit(s) unconfirmed for 21+ days"],
-  "stuck-leads": ["{n} ليد ماتحركش مرحلته من أكتر من 14 يوم", "{n} lead(s) with no stage move for 14+ days"],
-  "shared-unassigned": ["{n} ليد من غير بروكر تقدر تاخده", "{n} unassigned lead(s) you can take"]
+  calls: [(n) => arForms(n, "مكالمة مجدولة مطلوبة النهارده", "مكالمتين مجدولين مطلوبين النهارده", "مكالمات مجدولة مطلوبة النهارده"), "{n} scheduled call(s) due today"],
+  "new-leads": [(n) => arForms(n, "ليد جديد لسه ماتسجلش أول تواصل", "ليدين جداد لسه ماتسجلش أول تواصل", "ليدز جداد لسه ماتسجلش أول تواصل"), "{n} new lead(s) with no first contact logged"],
+  "leases-soon": [(n) => arForms(n, "عقد إيجار قرب ينتهي", "عقدين إيجار قربوا ينتهوا", "عقود إيجار قربت تنتهي"), "{n} lease(s) ending soon"],
+  "tomorrow-viewings": [(n) => arForms(n, "معاينة مجدولة بكرة", "معاينتين مجدولين بكرة", "معاينات مجدولة بكرة"), "{n} showing(s) scheduled tomorrow"],
+  "overdue-units": [(n) => arForms(n, "وحدة ماتأكدتش بقالها 21 يوم", "وحدتين ماتأكدوش بقالهم 21 يوم", "وحدات ماتأكدتش بقالها 21 يوم"), "{n} unit(s) unconfirmed for 21+ days"],
+  "stuck-leads": [(n) => arForms(n, "ليد ماتحركش مرحلته من أكتر من 14 يوم", "ليدين ماتحركوش مراحلهم من أكتر من 14 يوم", "ليدز ماتحركوش مراحلهم من أكتر من 14 يوم"), "{n} lead(s) with no stage move for 14+ days"],
+  "shared-unassigned": [(n) => arForms(n, "ليد من غير بروكر تقدر تاخده", "ليدين من غير بروكر تقدر تاخدهم", "ليدز من غير بروكر تقدر تاخدهم"), "{n} unassigned lead(s) you can take"]
 };
 
 function why(id, count, lang) {
   const t = WHY[id];
-  return t ? t[lang === "en" ? 1 : 0].replace("{n}", count) : "";
+  if (!t) return "";
+  if (lang === "en") return t[1].replace("{n}", count);
+  return typeof t[0] === "function" ? t[0](Number(count)) : t[0];
 }
 
 function item(id, urgency, count, action, extra) {

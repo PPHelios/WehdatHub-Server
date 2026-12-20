@@ -17,7 +17,7 @@ function trendDirection(values) {
   return { direction: changePct > 10 ? "rising" : changePct < -10 ? "falling" : "flat", changePct };
 }
 
-const DIR_LABEL = { rising: ["في صعود", "Rising"], falling: ["في نزول", "Falling"], flat: ["ثابت", "Flat"] };
+const DIR_LABEL = { rising: ["طالع", "Rising"], falling: ["نازل", "Falling"], flat: ["ثابت", "Flat"] };
 
 function trendCard({ title, points, en, link = null }) {
   const pts = (points || []).map((p) => ({ label: String(p.label ?? ""), value: Number(p.value) || 0 }));

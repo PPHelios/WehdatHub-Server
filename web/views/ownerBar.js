@@ -18,7 +18,7 @@ const boardLink = (tab, days, agency) => `/app/owner/board?tab=${tab}&days=${day
 // [sub key, ar, en, board tab or null (null = the page's own panel)]
 const SUBS = {
   money: [["payments", "المدفوعات", "Payments", null], ["costs", "التكاليف", "Costs", "money"], ["ai", "تكلفة الذكاء", "AI cost", "ai"]],
-  health: [["now", "دلوقتي", "Now", null], ["daily", "يوميًا والتحميل", "Daily and import", "health"], ["performance", "الأداء", "Performance", "performance"], ["search", "جودة البحث", "Search quality", "search"]]
+  health: [["now", "دلوقتي", "Now", null], ["daily", "يوميًا والاستيراد", "Daily and import", "health"], ["performance", "الأداء", "Performance", "performance"], ["search", "جودة البحث", "Search quality", "search"]]
 };
 
 /** The flat bar with `active` highlighted (links, for pages other than the radio-tab owner page). */

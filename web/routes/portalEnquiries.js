@@ -36,7 +36,7 @@ const when = (d, lang) => (d ? new Date(d).toLocaleString(lang === "en" ? "en-GB
 /** The paste box: the portal's message from WhatsApp and the lead's phone (a lead comes with a phone); the broker can be chosen later. */
 function pasteBox(brokers, lang) {
   return html`<form method="post" action="/app/portal-enquiries/paste" class="ui-card ui-form-page ui-compact-form portal-form" data-portal-paste>
-  <label for="portal-msg" class="portal-msg">${L(lang, "الزق رسالة البوابة هنا", "Paste the portal message here")}</label>
+  <label for="portal-msg" class="portal-msg">${L(lang, "حط رسالة الموقع هنا", "Paste the portal message here")}</label>
   <textarea class="portal-msg" id="portal-msg" name="message" rows="5" maxlength="4000" required placeholder="${L(lang, "انسخ رسالة الاستفسار من واتساب وحطّها هنا", "Paste the enquiry message you got on WhatsApp")}"></textarea>
   ${phoneField(lang, { name: "phone", label: L(lang, "رقم الليد *", "Lead phone *"), required: true })}
   <label>${L(lang, "البروكر (اختياري)", "Broker (optional)")}<select name="broker_id">
@@ -69,7 +69,7 @@ function enquiryRow(e, brokers, lang) {
 /** The tab's content (inside the Leads page): the intro, the paste box and the enquiries. The owner's mute is in Settings. */
 function enquiriesPanel({ rows, brokers, lang, notice }) {
   return html`<div class="ui-form-col">${notice || ""}
-<p class="ui-muted portal-intro">${L(lang, "استفسارات Bayut وDubizzle وNawy. ضيف رقم الليد ويبقى ليد، ولينك الإعلان بيتسجل في سجل الليد.", "Enquiries from Bayut, Dubizzle and Nawy. Add the lead's phone and it becomes a lead; the ad link is saved in the lead's log.")}</p>
+<p class="ui-muted portal-intro">${L(lang, "استفسارات Bayut وDubizzle وNawy. ضيف رقم العميل يتحول لليد، ولينك الإعلان بيتسجل في سجل الليد.", "Enquiries from Bayut, Dubizzle and Nawy. Add the lead's phone and it becomes a lead; the ad link is saved in the lead's log.")}</p>
 ${pasteBox(brokers, lang)}
 ${rows.length
   ? html`<ul class="portal-list">${rows.map((e) => enquiryRow(e, brokers, lang))}</ul>`

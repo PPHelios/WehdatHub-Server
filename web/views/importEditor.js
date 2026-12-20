@@ -15,7 +15,7 @@ const { L } = require("../../lib/copy");
 const { phoneHelp, phoneAttrs } = require("./phoneHelp");
 const pick = (pair, lang) => (pair ? (lang === "en" ? pair[1] : pair[0]) : "");
 
-const FURNISHING = [["furnished", ["مفروشة", "Furnished"]], ["semi_furnished", ["نصف فرش", "Semi-furnished"]], ["unfurnished", ["بدون فرش", "Unfurnished"]], ["ac_kitchen", ["تكييفات ومطبخ", "ACs & kitchen"]], ["ac", ["تكييفات", "ACs"]], ["kitchen", ["مطبخ", "Kitchen"]]];
+const FURNISHING = [["furnished", ["مفروشة", "Furnished"]], ["semi_furnished", ["نص مفروش", "Semi-furnished"]], ["unfurnished", ["بدون فرش", "Unfurnished"]], ["ac_kitchen", ["تكييفات ومطبخ", "ACs & kitchen"]], ["ac", ["تكييفات", "ACs"]], ["kitchen", ["مطبخ", "Kitchen"]]];
 
 /**
  * @param {{ cells: object, areas: object[], place: object|null, lang: string, missing?: string[] }} p
@@ -48,7 +48,7 @@ function importEditor({ cells = {}, areas = [], place = null, lang = "ar", missi
       ${input("price_value", purpose === "rent" ? L(lang, "الإيجار", "Rent") : L(lang, "السعر", "Price"), { star: true, extra: ` inputmode="decimal" data-money placeholder="${L(lang, "8.5 مليون", "8.5M")}"` })}
     </div>`)}
   ${sec("📐", L(lang, "المساحة والغرف", "Size and rooms"), html`<div class="ie-grid">
-    ${input("area_value", L(lang, "المساحة م² (المباني للفيلات)", "Area m² (BUA for villas)"), { star: true, type: "number", extra: ' min="0" step="any"' })}
+    ${input("area_value", L(lang, "المساحة م² (المباني للفلل)", "Area m² (BUA for villas)"), { star: true, type: "number", extra: ' min="0" step="any"' })}
     ${input("land_area", L(lang, "مساحة الأرض م²", "Land area m²"), { type: "number", extra: ' min="0" step="any"' })}
     ${input("bedrooms", L(lang, "الغرف", "Bedrooms"), { star: need.has("bedrooms") || ["apartment", "villa"].includes(Rules.unitKind(v("property_type"))), type: "number", extra: ' min="0"' })}
     ${input("bathrooms", L(lang, "الحمامات", "Bathrooms"), { type: "number", extra: ' min="0"' })}

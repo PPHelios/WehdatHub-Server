@@ -79,7 +79,7 @@ describe("safety", () => {
   test("a broken or tampered token is refused or reduced to known filters", async () => {
     const { agent } = await signIn(h, "broker");
     const bad = await agent.get("/app/search?f=%27%3B--");
-    expect(bad.text).toMatch(/رابط البحث ده مش صحيح/);
+    expect(bad.text).toMatch(/لينك البحث ده مش صحيح/);
     const tampered = Buffer.from(JSON.stringify({ price_max: "1; DROP TABLE listings", features: ["corner", "x'or'1"], places: [{ kind: "compound", key: "nope" }], agency_id: "b0000000-0000-0000-0000-00000000000b" })).toString("base64url");
     expect(SearchLink.decodeFilters(tampered)).toEqual(Q.canonical({ ...Q.emptyFilters(), features: ["corner"] }));
     expect((await agent.get(`/app/search?f=${tampered}`)).status).toBe(200);

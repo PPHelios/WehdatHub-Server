@@ -34,7 +34,7 @@ const words = (lang) => ({
   more: L(lang, "فيه وحدات أكتر في المكان ده، افتح البحث.", "More units here: open Search."),
   nothing: L(lang, "مفيش نتايج", "No matches"),
   mapOff: L(lang, "الخريطة مش متفعّلة لسه. كلّم مدير الحساب أو الدعم عشان تتفعّل، وفي الوقت ده دوّر على الوحدات من صفحة الوحدات.", "The map is not turned on yet. Ask your account manager or support to turn it on; meanwhile find units from the Units page."),
-  loadFail: L(lang, "الخريطة معملتش تحميل. جرّب تاني.", "The map did not load. Try again."),
+  loadFail: L(lang, "الخريطة ماحمّلتش. جرّب تاني.", "The map did not load. Try again."),
   egp: L(lang, "ج.م", "EGP"),
   k: L(lang, "ألف", "K"),
   m: L(lang, "مليون", "M"),
@@ -52,7 +52,7 @@ const ERRORS = (lang) => ({
   outside_egypt: L(lang, "الإحداثيات برة مصر.", "These coordinates are outside Egypt."),
   link_short: L(lang, "الرابط مختصر. افتحه في جوجل ماب وانسخ الرابط الكامل.", "That is a short link. Open it in Google Maps and copy the full link."),
   link_unreadable: L(lang, "مش قادر أقرأ الرابط ده.", "I can't read that link."),
-  duplicate: L(lang, "المكان ده موجود بالفعل. الأماكن المشابهة تحت، اضغط على واحد تعدله.", "That place already exists. The similar places are listed below: tap one to edit it."),
+  duplicate: L(lang, "المكان ده موجود بالفعل. الأماكن المشابهة تحت، دوس على واحد تعدله.", "That place already exists. The similar places are listed below: tap one to edit it."),
   missing: L(lang, "المكان مش موجود.", "That place was not found."),
   needs_area: L(lang, "اختار المنطقة. كل كمبوند لازم يكون ليه منطقة.", "Pick the area. Every compound needs one."),
   bad_subzone: L(lang, "المنطقة الفرعية مش تابعة للمنطقة دي.", "That sub-zone is not under this area.")
@@ -120,7 +120,7 @@ function drawerBody(lang, units, place, covers = new Map()) {
   if (!units.length) return html`<p class="muted">${words(lang).none}</p>`;
   return html`<ul class="map-units">${units.map((u) => {
     const price = Describe.money(u.price_value, lang) || u.price_display || "—";
-    const facts = [Describe.typeLabel(u, lang), u.bedrooms != null ? `${u.bedrooms} ${L(lang, "غرف", "bd")}` : "", u.area_value ? `${Math.round(u.area_value)} m²` : ""].filter(Boolean).join(" · ");
+    const facts = [Describe.typeLabel(u, lang), u.bedrooms != null ? `${u.bedrooms} ${L(lang, "غرف", "bd")}` : "", u.area_value ? `${Math.round(u.area_value)} ${L(lang, "م²", "m²")}` : ""].filter(Boolean).join(" · ");
     const kind = u.listing_type === "rent" ? "rent" : "sale";
     const cover = covers.get(u.id);
     return html`<li data-unit="${u.code}"><a href="/app/units/${encodeURIComponent(u.code)}" class="map-row">${cover ? html`<img class="map-thumb" src="${cover.thumb}" alt="" loading="lazy" width="88" height="66">` : ""}<span class="map-body"><span class="map-top"><strong dir="ltr">${u.code}</strong><span class="badge ${kind}" data-listing-type="${kind}">${kind === "rent" ? L(lang, "إيجار", "Rent") : L(lang, "بيع", "Sale")}</span></span><span class="map-facts">${facts}</span><span class="map-price">${price}</span></span></a></li>`;
@@ -295,7 +295,7 @@ function register(web, { pool, page, assets }) {
   const reviewMap = (lang, rows) => tiles()
     ? html`<div class="map-view" data-review data-tiles="${tiles()}" data-lang="${lang}" data-sat-key="${process.env.GOOGLE_MAPS_BROWSER_KEY || ""}" data-i18n="${JSON.stringify({ saved: L(lang, "المحفوظ", "Saved"), osm: "OpenStreetMap", google: "Google", mine: L(lang, "مكانك", "Your spot") })}" data-rows="${JSON.stringify(rows.map((r) => ({ id: r.id, name: r.name, saved: r.saved || null, osm: r.osm || null, google: r.google || null })))}" role="application" aria-label="${L(lang, "خريطة المراجعة", "Review map")}"></div>
 <img class="sat" data-sat alt="" hidden>
-<p class="muted small">${L(lang, "اختار مكان من القايمة عشان يظهر على الخريطة. اضغط على الخريطة لتحديد مكانك بإيدك.", "Pick a place in the list to see it on the map. Tap the map to set your own spot.")}</p>`
+<p class="muted small">${L(lang, "اختار مكان من القايمة عشان يظهر على الخريطة. دوس على الخريطة لتحديد مكانك بإيدك.", "Pick a place in the list to see it on the map. Tap the map to set your own spot.")}</p>`
     : "";
   // Missing pins: 20 places at a time; OpenStreetMap suggests, Google fills the gaps and checks; the owner approves each.
   web.get("/owner/map/find", ownerOnly(async (req, res, lang) => {
@@ -311,7 +311,7 @@ function register(web, { pool, page, assets }) {
     const fragment = html`<p class="muted">${found.total} ${L(lang, "مكان من غير دبوس. اختار اللي تعتمده.", "places have no pin. Tick the ones you approve.")}<br>${L(lang, "الخدمات:", "Services:")} OpenStreetMap ✓ · Google ${hasKey ? "✓ (key set)" : "✗ (no GOOGLE_MAPS_API_KEY)"} <a href="/app/owner/map/check">${L(lang, "راجع الدبابيس المحفوظة", "Check saved pins")}</a></p>
 ${reviewMap(lang, rows)}
 <form method="post" action="/app/owner/map/find" class="stack">
-  <ul class="stack">${rows.map((r) => html`<li class="card row" data-row="${r.id}"><input type="checkbox" name="pick" value="" hidden data-custom="${r.id}">${r.pos ? html`<label><input type="checkbox" name="pick" value="${r.id},${r.pos.lat},${r.pos.lng}"> <strong>${r.name}</strong></label> <span class="muted">${r.units != null ? r.units + " " + L(lang, "وحدة", "units") + " · " : ""}${r.source === "osm" ? "OpenStreetMap" : "Google"} · ${badge(r)}</span> ${pinLinks(lang, r)} ${r.google_address ? html`<span class="muted small">${r.google_address}</span> ` : ""}<button type="submit" name="pick" class="small" value="${r.id},${r.pos.lat},${r.pos.lng}">${L(lang, "اعتمد ده بس", "Approve this one")}</button>` : html`<strong>${r.name}</strong> <span class="muted">${L(lang, "ملقيناش مكان. اضغط على الخريطة أو حطه بإيدك.", "Not found. Tap the map to set a spot, or place it by hand.")} <a href="/app/owner/map?q=${encodeURIComponent(r.name)}">${L(lang, "تعديل", "Edit")}</a></span>`} <span class="muted small" data-custom-note="${r.id}" hidden></span></li>`)}</ul>
+  <ul class="stack">${rows.map((r) => html`<li class="card row" data-row="${r.id}"><input type="checkbox" name="pick" value="" hidden data-custom="${r.id}">${r.pos ? html`<label><input type="checkbox" name="pick" value="${r.id},${r.pos.lat},${r.pos.lng}"> <strong>${r.name}</strong></label> <span class="muted">${r.units != null ? r.units + " " + L(lang, "وحدة", "units") + " · " : ""}${r.source === "osm" ? "OpenStreetMap" : "Google"} · ${badge(r)}</span> ${pinLinks(lang, r)} ${r.google_address ? html`<span class="muted small">${r.google_address}</span> ` : ""}<button type="submit" name="pick" class="small" value="${r.id},${r.pos.lat},${r.pos.lng}">${L(lang, "اعتمد ده بس", "Approve this one")}</button>` : html`<strong>${r.name}</strong> <span class="muted">${L(lang, "ملقيناش مكان. دوس على الخريطة أو حطه بإيدك.", "Not found. Tap the map to set a spot, or place it by hand.")} <a href="/app/owner/map?q=${encodeURIComponent(r.name)}">${L(lang, "تعديل", "Edit")}</a></span>`} <span class="muted small" data-custom-note="${r.id}" hidden></span></li>`)}</ul>
   <div class="row"><button type="submit">${L(lang, "اعتمد المحدد", "Approve ticked")}</button>
   ${offset + 20 < found.total ? html`<a class="btn secondary" href="/app/owner/map/find?offset=${offset + 20}">${L(lang, "العشرين اللي بعدهم", "Next 20")}</a>` : ""}</div>
 </form>`;

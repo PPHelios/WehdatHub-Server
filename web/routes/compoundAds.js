@@ -62,13 +62,13 @@ ${r.pages > 1 ? html`<nav class="row" aria-label="${L(lang, "صفحات", "Pages
     const fields = (v) => html`<dl class="stack">${Ads.FIELDS.filter((f) => v[f]).map((f) => html`<dt class="muted small">${names[f]}</dt><dd dir="${f.endsWith("_ar") ? "rtl" : "ltr"}">${v[f]}</dd>`)}${v.hashtags?.length ? html`<dt class="muted small">${L(lang, "هاشتاجات", "Hashtags")}</dt><dd dir="auto">${v.hashtags.join(" ")}</dd>` : ""}</dl>`;
     return html`<section class="stack" id="review" data-review>
   <h2>📝 ${L(lang, "نسخ المكاتب للمراجعة", "Agency versions to review")}</h2>
-  <p class="muted small">${L(lang, `${queue.agencies} مكتب عامل نسخته للكمبوند ده. اسم المكتب مش ظاهر عشان المراجعة تبقى على النص بس.`, `${queue.agencies} agencies keep their own version of this compound. Agency names are hidden so the review is about the text only.`)}</p>
+  <p class="muted small">${L(lang, `${queue.agencies} مكتب عامل نسخته للكمبوند ده. اسم الشركة مش ظاهر عشان المراجعة تبقى على النص بس.`, `${queue.agencies} agencies keep their own version of this compound. Agency names are hidden so the review is about the text only.`)}</p>
   ${queue.pending.map((v, i) => html`<article class="card stack" data-review-item>
     <h3>${L(lang, `نسخة ${i + 1}`, `Version ${i + 1}`)} <span class="muted small">· ${new Date(v.updated_at).toISOString().slice(0, 10)}${v.based_on_version ? ` · ${L(lang, "مبنية على", "based on")} v${v.based_on_version}` : ""}</span></h3>
     ${Object.keys(v.warnings).length ? warningsBox(lang, v.warnings, v, names) : ""}
     ${fields(v)}
     <div class="row">
-      <form method="post" action="${BASE}/${c.place_id}/review"><input type="hidden" name="key" value="${v.key}"><input type="hidden" name="action" value="adopt"><button type="submit" data-adopt>✅ ${L(lang, "اعتمدها في المكتبة", "Adopt into the library")}</button></form>
+      <form method="post" action="${BASE}/${c.place_id}/review"><input type="hidden" name="key" value="${v.key}"><input type="hidden" name="action" value="adopt"><button type="submit" data-adopt>✅ ${L(lang, "اعتمدها في مشاريع المطورين", "Adopt into the library")}</button></form>
       <a class="btn secondary" href="${BASE}/${c.place_id}?from=${v.key}" data-edit-adopt>✏️ ${L(lang, "عدّل وبعدين اعتمد", "Edit, then adopt")}</a>
       <form method="post" action="${BASE}/${c.place_id}/review"><input type="hidden" name="key" value="${v.key}"><input type="hidden" name="action" value="dismiss"><button type="submit" class="secondary" data-dismiss>${L(lang, "تجاهل", "Dismiss")}</button></form>
     </div>
@@ -88,14 +88,14 @@ ${r.pages > 1 ? html`<nav class="row" aria-label="${L(lang, "صفحات", "Pages
     const saved = req.query.saved === "1";
     const shown = warnings || (saved ? Ads.warningsFor(c) : null);
     const area = (f, rows) => html`<label class="stack">${names[f]} <span class="muted small">(${Ads.MAX[f]})</span><textarea name="${f}" rows="${rows}" maxlength="${Ads.MAX[f]}" dir="${f.endsWith("_ar") ? "rtl" : "ltr"}">${v[f] || ""}</textarea></label>`;
-    const notes = { adopted: L(lang, "✅ اتعتمدت في المكتبة.", "✅ Adopted into the library."), dismissed: L(lang, "اتجاهلت.", "Dismissed.") };
+    const notes = { adopted: L(lang, "✅ اتعتمدت في مشاريع المطورين.", "✅ Adopted into the library."), dismissed: L(lang, "اتجاهلت.", "Dismissed.") };
     return page(req, res, { title: name(c, lang), nav: "ownerlibrary", body: html`<h1>📣 ${name(c, lang)}</h1>
 <p class="muted">${[c.name_en, c.name_ar, c.developer, lang === "en" ? c.district_en : c.district_ar].filter(Boolean).join(" · ")}${c.version ? ` · v${c.version}` : ""}</p>
 ${error ? html`<p class="card notice bad" role="alert">❌ ${ERRORS(lang)[error] || error}</p>` : ""}
 ${notes[req.query.reviewed] ? html`<p class="card ok" role="status" data-reviewed="${req.query.reviewed}">${notes[req.query.reviewed]}</p>` : ""}
 ${saved && !(shown && Object.keys(shown).length) ? html`<p class="card ok" role="status">✅ ${L(lang, "اتحفظ.", "Saved.")}</p>` : ""}
 ${shown ? warningsBox(lang, shown, v, names) : ""}
-${adoptKey ? html`<p class="card notice" data-adopting>✏️ ${L(lang, "بتعدّل نسخة مكتب: الحفظ هيعتمدها في المكتبة.", "You are editing an agency's version: saving adopts it into the library.")}</p>` : ""}
+${adoptKey ? html`<p class="card notice" data-adopting>✏️ ${L(lang, "بتعدّل نسخة مكتب: الحفظ هيعتمدها في مشاريع المطورين.", "You are editing an agency's version: saving adopts it into the library.")}</p>` : ""}
 <form method="post" action="${BASE}/${c.place_id}" class="stack card" data-compound-ad-form>
   ${adoptKey ? html`<input type="hidden" name="adopt_from" value="${adoptKey}">` : ""}
   ${area("short_ar", 3)}${area("short_en", 3)}${area("long_ar", 6)}${area("long_en", 6)}

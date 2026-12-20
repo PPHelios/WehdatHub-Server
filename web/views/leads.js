@@ -25,7 +25,7 @@ const leadPath = (lead, sub = "") => `/app/leads/${Card.refLabel(lead.ref)}${sub
 const stageTone = (stage) => (stage === "won" || stage === "new" ? "ok" : stage === "negotiation" || stage === "reservation" ? "warn" : stage === "lost" || stage === "junk" ? "neutral" : stage === "future_opportunity" ? "accent" : "");
 
 function leadSource(lead, lang) {
-  const source = Stages.sourceLabel(lead.source, lang) || L(lang, "غير محدد", "Not recorded");
+  const source = Stages.sourceLabel(lead.source, lang) || L(lang, "مش محدد", "Not recorded");
   return html`<span class="lead-source">${icon("tag", 14)} ${L(lang, "المصدر", "Source")} · <bdi>${source}</bdi></span>`;
 }
 
@@ -73,7 +73,7 @@ function leadTableRow(lead, lang, { now = new Date(), selectable = false, backTo
 /** One-click "I called" and "No answer" on a list row: the app's POST contacted with the outcome. */
 function callButtons(lead, lang, backTo) {
   return html`<form class="lc-acts" method="post" action="${leadPath(lead, "/contacted")}"><input type="hidden" name="version" value="${lead.version}"><input type="hidden" name="back_to" value="${backTo}">
-    <button type="submit" name="outcome" value="answered" class="secondary small" title="${L(lang, "اتسجل إنك كلمته", "Mark as called")}">${icon("check", 15)} ${L(lang, "كلمته", "Called")}</button>
+    <button type="submit" name="outcome" value="answered" class="secondary small" title="${L(lang, "سجّل إنك كلمته", "Mark as called")}">${icon("check", 15)} ${L(lang, "كلمته", "Called")}</button>
     <button type="submit" name="outcome" value="no_answer" class="secondary small" title="${L(lang, "ما ردش", "No answer")}">${icon("phone", 15)} ${L(lang, "ما ردش", "No answer")}</button></form>`;
 }
 
@@ -81,7 +81,8 @@ function callButtons(lead, lang, backTo) {
 function brokerLabel(b, lang, now = new Date()) {
   const away = b.away_until && new Date(b.away_until) > now;
   const n = Number(b.open_leads || 0);
-  return `${b.name} · ${L(lang, `${n} ليد مفتوح`, `${n} open`)}${away ? ` · ${L(lang, "في إجازة", "away")}` : ""}`;
+  const openAr = n === 1 ? "ليد واحد مفتوح" : n === 2 ? "ليدين مفتوحين" : n >= 3 && n <= 10 ? `${n} ليدز مفتوحين` : `${n} ليد مفتوح`;
+  return `${b.name} · ${L(lang, openAr, `${n} open`)}${away ? ` · ${L(lang, "في إجازة", "away")}` : ""}`;
 }
 
 function requestFields(lang, v = {}, { card = false } = {}) {
@@ -142,8 +143,8 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
   </details>
   </section>
   ${v.request ? "" : requestFields(lang, v, { card: true })}
-  <details class="card fgroup lawful"${erased || (v.lawful_basis && v.lawful_basis !== "client_request") ? raw(" open") : ""}><summary><span>${L(lang, "الأساس القانوني", "Lawful basis")}: <b>${Stages.basisLabel(v.lawful_basis || "client_request", lang)}</b></span></summary>
-  <fieldset class="stack"><legend class="sr-only">${L(lang, "الأساس القانوني *", "Lawful basis *")}</legend>
+  <details class="card fgroup lawful"${erased || (v.lawful_basis && v.lawful_basis !== "client_request") ? raw(" open") : ""}><summary><span>${L(lang, "سبب التواصل (إذن العميل)", "Lawful basis")}: <b>${Stages.basisLabel(v.lawful_basis || "client_request", lang)}</b></span></summary>
+  <fieldset class="stack"><legend class="sr-only">${L(lang, "سبب التواصل (إذن العميل) *", "Lawful basis *")}</legend>
     ${Stages.LAWFUL_BASES.map((b) => html`<label class="check"><input type="radio" name="lawful_basis" value="${b}"${chk((v.lawful_basis || "client_request") === b)} required> ${Stages.basisLabel(b, lang)}</label>`)}
     ${erased ? html`<label class="check"><input type="checkbox" name="allow_erased" value="1"> ${L(lang, "الليد طلب يتمسح قبل كده، وهو اللي كلمنا تاني", "The lead asked to be deleted before, and contacted us again")}</label>` : ""}
   </fieldset>
@@ -166,7 +167,7 @@ function leadHeader(lead, lang) {
   </div>
   ${require("./ui").recordFacts([
     [L(lang, "النوع", "Type"), Stages.kindLabel(lead.kind, lang)],
-    [L(lang, "المصدر", "Source"), Stages.sourceLabel(lead.source, lang) || L(lang, "غير محدد", "Not recorded")],
+    [L(lang, "المصدر", "Source"), Stages.sourceLabel(lead.source, lang) || L(lang, "مش محدد", "Not recorded")],
     [L(lang, "البروكر", "Broker"), assignee(lead, lang)],
     [L(lang, "الخطوة الجاية", "Next step"), next]
   ])}

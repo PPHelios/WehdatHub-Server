@@ -95,7 +95,7 @@ function mountPublic(app, { assets }) {
     <li>${L(lang, "من الموقع: سجّل دخول ← الإعدادات ← «حذف الحساب».", "On the website: sign in → Settings → \"Delete account\".")} <a href="/app/settings/delete-account">${L(lang, "افتح", "Open")}</a></li>
     <li>${L(lang, "أو ابعت إيميل من الإيميل المسجل على حسابك، واكتب اسمك ورقمك المسجل واسم الشركة:", "Or email us from your account's address, with your name, registered mobile and agency name:")} <a href="${mailto(lang)}">${CONTACT}</a></li>
   </ol>
-  <h2>${L(lang, "لو إنت عضو في شركة (بروكر، مدير، إدخال بيانات)", "If you are a member of an agency (broker, manager, data entry)")}</h2>
+  <h2>${L(lang, "لو إنت عضو في شركة (بروكر، مدير، مدخل بيانات)", "If you are a member of an agency (broker, manager, data entry)")}</h2>
   ${whatHappens(lang, "account")}
   <h2>${L(lang, "لو إنت مالك الشركة", "If you own the agency")}</h2>
   ${whatHappens(lang, "agency")}

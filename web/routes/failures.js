@@ -45,7 +45,7 @@ function register(web, { pool, page }) {
   <label>${L(lang, "الشركة", "Agency")} <select name="agency"><option value="">${L(lang, "الكل", "All")}</option>${f.agencies.map((a) => html`<option value="${a.id}"${a.id === agency ? html` selected` : ""}>${a.name}</option>`)}</select></label>
   <label>${L(lang, "مين", "Who")} <select name="person"><option value="">${L(lang, "الكل", "Everyone")}</option>${f.people.map((p) => html`<option value="${p.id}"${p.id === person ? html` selected` : ""}>${p.name}</option>`)}</select></label>
   <label>${L(lang, "الخطورة", "Severity")} <select name="severity"><option value="">${L(lang, "الكل", "All")}</option>${FailureInfo.SEVERITIES.map((s) => html`<option value="${s}"${s === severity ? html` selected` : ""}>${SEV[s][lang === "en" ? 1 : 0]}</option>`)}</select></label>
-  <button type="submit">${L(lang, "تصفية", "Filter")}</button>
+  <button type="submit">${L(lang, "فلتر", "Filter")}</button>
 </form>
 ${shown.length
   ? html`<ul class="rows">${shown.map((r) => {

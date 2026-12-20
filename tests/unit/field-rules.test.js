@@ -123,7 +123,7 @@ describe("Warnings (add/edit only)", () => {
 
   test("warning lines read 'غير مسجل'", () => {
     const [w] = R.evaluate({ ...base, finishing: "x", bathrooms: 2, floor_level: 1 }).warnings;
-    expect(R.warningLine(w, "ar")).toBe("⚠️ موعد التسليم (أو استلام فوري) غير مسجل");
+    expect(R.warningLine(w, "ar")).toBe("⚠️ ناقص: موعد التسليم (أو استلام فوري)");
     expect(R.warningLine(w, "en")).toBe("⚠️ Delivery (or ready to move) not recorded");
   });
 });

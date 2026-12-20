@@ -137,7 +137,7 @@ const ROW_TYPE = {
   cash_payment: ["دفع كاش", "Cash payment"],
   installment: ["قسط", "Installment"],
   milestone_installment: ["قسط على مرحلة", "Milestone installment"],
-  balloon: ["دفعة كبيرة", "Balloon payment"],
+  balloon: ["دفعة استلام / سنوية (بالون)", "Balloon payment"],
   maintenance: ["الصيانة", "Maintenance"]
 };
 const DUE = { delivery: ["عند الاستلام", "At delivery"], installments: ["مقسمة على الأقساط", "Split over installments"], contract: ["عند التعاقد", "At contract"] };
@@ -202,7 +202,7 @@ function developerForm(lang, d = {}, action = "/app/catalogue/developers") {
   <p class="muted">🔒 ${L(lang, "بيانات التواصل للمديرين بس، وعمرها ما بتظهر للعميل.", "The contact is for managers only and never shown to clients.")}</p>
   <label>${L(lang, "مسؤول المبيعات (اختياري)", "Sales contact (optional)")} <input name="contact_name" maxlength="120" value="${d.contact_name || ""}"></label>
   ${phoneField(lang, { name: "contact_phone", label: L(lang, "تليفونه (اختياري)", "Phone (optional)"), value: d.contact_phone })}
-  <fieldset><legend>${L(lang, "معلومات عامة (اختياري، كلها نص حر)", "General information (optional, free text)")}</legend>
+  <fieldset><legend>${L(lang, "معلومات عامة (اختياري — اكتب براحتك)", "General information (optional, free text)")}</legend>
     <label>${L(lang, "عن الشركة", "About the company")} <textarea name="about" maxlength="2000" rows="2">${d.about || ""}</textarea></label>
     <label>${L(lang, "مشروعات سابقة (سطر لكل مشروع)", "Previous projects (one per line)")} <textarea name="past_projects" maxlength="2000" rows="3">${d.past_projects || ""}</textarea></label>
     <label>${L(lang, "سجل التسليم والسمعة", "Delivery record and reputation")} <textarea name="delivery_record" maxlength="2000" rows="2">${d.delivery_record || ""}</textarea></label>
@@ -318,7 +318,7 @@ function projectPage(lang, manager, data, developers, { notice = null, prices = 
 ${manager ? html`<div class="row proj-actions"><a class="btn" href="${base}/edit" data-edit-project>${L(lang, "تعديل المشروع", "Edit project")}</a>
   <form method="post" action="${base}/archive" class="inline"><input type="hidden" name="archived" value="${p.archived_at ? "0" : "1"}"><button type="submit" class="secondary">${p.archived_at ? L(lang, "رجّعه من الأرشيف", "Restore") : L(lang, "أرشفة المشروع", "Archive project")}</button></form></div>` : ""}
 
-<h2 id="assistant-knows">🤖 ${L(lang, "اللي المساعد (اسأل) عارفه", "What the assistant (Ask) knows")}</h2>
+<h2 id="assistant-knows">🤖 ${L(lang, "معلومات المشروع للمساعد الذكي", "What the assistant (Ask) knows")}</h2>
 <p class="muted">${L(lang, "البروكرز بيشوفوا كل ده، والمساعد بيجاوب منه. مفيش هنا حاجة سرية: العمولة لوحدها تحت وللمديرين بس.", "Brokers see all of this and Ask answers from it. Nothing secret goes here: commission terms are kept apart below, managers only.")}</p>
 ${askContext ? html`<section class="card stack" id="ask-context" data-ask-context><h3>${L(lang, "اللي المساعد بيقراه عن المشروع ده", "What Ask reads about this project")}</h3>
   <ul class="ask-lines">${askContext.summary.split("\n").filter(Boolean).map((line) => html`<li>${line}</li>`)}</ul>
@@ -381,7 +381,7 @@ ${gallery || ""}
     </div>
     <input name="unit_type" maxlength="60" placeholder="${L(lang, "نوع الوحدة (للمخطط، اختياري)", "Unit type (for a layout, optional)")}" aria-label="${L(lang, "نوع الوحدة", "Unit type")}">
     <label><input type="checkbox" name="client_visible" value="1"> ${L(lang, "يظهر للعميل", "Show to clients")}</label>
-    <button type="submit" class="secondary">${L(lang, "تحميل", "Upload")}</button>
+    <button type="submit" class="secondary">${L(lang, "رفع", "Upload")}</button>
   </form>` : ""}
 </section>
 ${commissionTerms ? html`<h2 id="commission-area">🔐 ${L(lang, "العمولة (للمديرين بس)", "Commission (managers only)")}</h2>
@@ -402,7 +402,7 @@ ${commissionTerms ? html`<h2 id="commission-area">🔐 ${L(lang, "العمولة
     [L(lang, "ملفات للعملاء", "Client files"), filesTab],
     [L(lang, "الوحدات", "Units"), unitsTab]
   ];
-return html`<p><a class="btn secondary small" href="/app/catalogue">‹ ${L(lang, "الكتالوج", "Catalogue")}</a></p>
+return html`<p><a class="btn secondary small" href="/app/catalogue">‹ ${L(lang, "مشاريع المطورين", "Catalogue")}</a></p>
 ${pageHeading({ title: lang === "en" ? p.name_en || p.name : p.name, glyph: "building" })}
 ${notice || ""}
 ${tabs("proj-tabs", phaseTabs)}`;
@@ -472,7 +472,7 @@ function register(web, { pool, page, assets }) {
     const edit = Boolean(project);
     const base = edit ? `/app/catalogue/projects/${project.id}` : "/app/catalogue";
     const form = projectForm({ values: v, mode: edit ? "edit" : "new", action: edit ? base : "/app/catalogue/projects", lang, areas: l.areas, place, developer: dev, error: notice, cancelHref: base, sourceText: v.paste_text ?? (project ? project.source_text || "" : "") });
-    const body = html`<p><a class="btn secondary small" href="${base}">‹ ${edit ? project.name : L(lang, "الكتالوج", "Catalogue")}</a></p>${pageHeading({ title: edit ? L(lang, "تعديل المشروع", "Edit project") : L(lang, "مشروع جديد", "New project"), glyph: "building" })}${form}<script src="${assets.url("unitBox.js")}"></script><script src="${assets.url("projectForm.js")}"></script>`;
+    const body = html`<p><a class="btn secondary small" href="${base}">‹ ${edit ? project.name : L(lang, "مشاريع المطورين", "Catalogue")}</a></p>${pageHeading({ title: edit ? L(lang, "تعديل المشروع", "Edit project") : L(lang, "مشروع جديد", "New project"), glyph: "building" })}${form}<script src="${assets.url("unitBox.js")}"></script><script src="${assets.url("projectForm.js")}"></script>`;
     return page(req, res, { title: edit ? project.name : L(lang, "مشروع جديد", "New project"), nav: "catalogue", body }, status);
   };
   const showNew = (req, res, notice = null, status = 200) => showForm(req, res, { notice, status });
@@ -565,7 +565,7 @@ function register(web, { pool, page, assets }) {
     const projects = await Catalogue.listProjects(pool, actor, { developerId: d.id });
     return page(req, res, {
       title: d.name,
-      body: html`<p><a class="btn secondary small" href="/app/catalogue">‹ ${L(lang, "الكتالوج", "Catalogue")}</a></p>${pageHeading({ title: d.name, glyph: "building" })}${notice || savedNotice(req) || ""}
+      body: html`<p><a class="btn secondary small" href="/app/catalogue">‹ ${L(lang, "مشاريع المطورين", "Catalogue")}</a></p>${pageHeading({ title: d.name, glyph: "building" })}${notice || savedNotice(req) || ""}
 ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
 <section class="card"><h2>${L(lang, "مشاريعه", "Projects")}</h2>${projects.length ? html`<ul>${projects.map((p) => html`<li><a href="/app/catalogue/projects/${p.id}">${p.name}</a></li>`)}</ul>` : html`<p class="muted">—</p>`}</section>`
     }, status);
@@ -651,7 +651,7 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
   ${featureChips.length ? html`<p class="row">${featureChips.map((c) => html`<span class="chip">${c}</span>`)}</p>` : ""}
   ${unitTypes.length ? html`<div class="stack"><h2>${L(lang, "الوحدات المتاحة", "Available units")}</h2>
     ${unitTypes.map((t) => html`<div class="card"><strong>${require("../../domain/describe").typeLabel({ property_type: t.type }, lang)}${t.bedrooms ? ` · ${t.bedrooms} ${L(lang, "غرف", "bed")}` : ""}</strong>
-      <p>${L(lang, "من", "From")} ${money(t.from)} · ${t.count} ${L(lang, "وحدة", "units")}${t.areaMax ? ` · ${Math.round(t.areaMin)}–${Math.round(t.areaMax)} m²` : ""}</p></div>`)}
+      <p>${L(lang, "من", "From")} ${money(t.from)} · ${t.count} ${L(lang, "وحدة", "units")}${t.areaMax ? ` · ${Math.round(t.areaMin)}–${Math.round(t.areaMax)} ${L(lang, "م²", "m²")}` : ""}</p></div>`)}
   </div>` : ""}
   ${plans.length ? html`<div class="stack"><h2>${L(lang, "أنظمة السداد", "Payment plans")}</h2>
     ${plans.map((pl) => html`<div class="card"><strong>${pl.name}</strong><p>${L(lang, "المقدم", "Down payment")} ${Number(pl.down_payment_pct)}%${Number(pl.years) ? ` · ${Number(pl.years)} ${L(lang, "سنين", "years")}` : ""} · ${label2(FREQ, pl.frequency, lang)}</p></div>`)}

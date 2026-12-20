@@ -2587,7 +2587,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     }
     const held = summary.with_brokers;
     if (held.original.length) {
-      items.push({ label: agencyScope ? (en ? "Collections still with brokers" : "تحصيل لسه مع الوسطاء") :
+      items.push({ label: agencyScope ? (en ? "Collections still with brokers" : "تحصيل لسه مع البروكرز") :
         (en ? "Collections still with you" : "تحصيل لسه معاك"), value: show(held) });
     }
     const main = agencyScope ? summary.received : summary.paid;

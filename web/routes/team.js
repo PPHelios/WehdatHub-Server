@@ -42,7 +42,7 @@ function upgradeCard(lang, seats) {
   <p><a class="btn" href="/app/usage#plan">${L(lang, "رقّي الباقة", "Upgrade your plan")}</a></p>
 </section>`;
 }
-const ROLE_LABEL = { broker: ["بروكر", "Broker"], manager: ["مدير", "Manager"], owner: ["مالك الشركة", "Agency owner"], admin: ["مدير", "Manager"], data_entry: ["مدخل بيانات", "Data entry"], team_lead: ["قائد فريق", "Team lead"] };
+const ROLE_LABEL = { broker: ["بروكر", "Broker"], manager: ["مدير", "Manager"], owner: ["مالك الشركة", "Agency owner"], admin: ["مدير", "Manager"], data_entry: ["مدخل بيانات", "Data entry"], team_lead: ["تيم ليد", "Team lead"] };
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const INVITES = { limit: 30, windowSec: 24 * 3600 };
 const LINKS = { limit: 30, windowSec: 24 * 3600 };
@@ -65,7 +65,7 @@ const ERRORS = {
   active: ["البروكر لسه شغال؛ أوقفه الأول.", "The broker is still active; deactivate them first."],
   has_records: ["عنده صفقات أو وحدات؛ مينفعش يتمسح، سيبه موقوف.", "They have deals or listings, so they can't be deleted; leave them deactivated."],
   linked: ["البروكر مربوط بتيليجرام بالفعل.", "This broker is already on Telegram."],
-  rank: ["الأدمن والمالك يتداروا من الأدمن أو المالك بس.", "Only an admin or owner can manage an admin or owner."],
+  rank: ["المدير والمالك بيتحكم فيهم المدير أو المالك بس.", "Only an admin or owner can manage an admin or owner."],
   forbidden: ["للمديرين بس.", "Managers only."],
   audit: ["مقدرناش نسجّل العملية فمنفذتش. جرّب تاني بعد شوية.", "Could not record this action, so it was not done. Try again shortly."],
   wait_minutes: [`دقايق الانتظار من ${Rules.MIN_WAIT} لـ ${Rules.MAX_WAIT}.`, `Waiting minutes from ${Rules.MIN_WAIT} to ${Rules.MAX_WAIT}.`],
@@ -185,11 +185,11 @@ function cairoDay(d) {
 /** The agency owner moves a broker to manager or a manager back to broker. */
 // Team lead: a manager or the owner makes a broker a team lead, or takes the role back, and puts brokers under a team lead.
 function teamLeadForm(b, lang, teamLeads) {
-  if (b.role === "team_lead") return html`<form method="post" action="/app/team/${b.id}/team-role" data-confirm="${L(lang, "متأكد؟ الفريق اللي تحته هيتشال منه.", "Sure? The team under them is cleared.")}"><input type="hidden" name="on" value="0"><button type="submit" class="secondary">${L(lang, "⬇️ شيل دور قائد الفريق", "⬇️ Remove team lead role")}</button></form>`;
+  if (b.role === "team_lead") return html`<form method="post" action="/app/team/${b.id}/team-role" data-confirm="${L(lang, "متأكد؟ الفريق اللي تحته هيتشال منه.", "Sure? The team under them is cleared.")}"><input type="hidden" name="on" value="0"><button type="submit" class="secondary">${L(lang, "⬇️ شيل دور التيم ليد", "⬇️ Remove team lead role")}</button></form>`;
   if (b.role !== "broker") return "";
   const current = b.team_lead_id || "";
   const options = teamLeads.map((t) => html`<option value="${t.id}"${t.id === current ? html` selected` : ""}>${t.name}</option>`);
-  return html`<form method="post" action="/app/team/${b.id}/team" class="row"><label>${L(lang, "الفريق", "Team")} <select name="team_lead_id"><option value="">${L(lang, "من غير فريق", "No team")}</option>${options}</select></label><button type="submit" class="secondary">${L(lang, "احفظ الفريق", "Save team")}</button></form><form method="post" action="/app/team/${b.id}/team-role"><input type="hidden" name="on" value="1"><button type="submit" class="secondary">${L(lang, "⭐ خليه قائد فريق", "⭐ Make team lead")}</button></form>`;
+  return html`<form method="post" action="/app/team/${b.id}/team" class="row"><label>${L(lang, "الفريق", "Team")} <select name="team_lead_id"><option value="">${L(lang, "من غير فريق", "No team")}</option>${options}</select></label><button type="submit" class="secondary">${L(lang, "احفظ الفريق", "Save team")}</button></form><form method="post" action="/app/team/${b.id}/team-role"><input type="hidden" name="on" value="1"><button type="submit" class="secondary">${L(lang, "⭐ خليه تيم ليد", "⭐ Make team lead")}</button></form>`;
 }
 
 /** The agency owner moves a member between broker, manager and data entry (Team.changeRole; team lead has its own form). */
@@ -280,7 +280,7 @@ ${tabs("team_tab", [
   <form method="post" action="/app/team/invite" class="stack ui-compact-form">
   <label>${L(lang, "الاسم", "Name")} <input name="name" required maxlength="80" value="${invite?.name || ""}"></label>
   ${phoneField(lang, { name: "phone", label: L(lang, "الموبايل", "Mobile"), value: invite?.phone, required: true })}
-  <label>${L(lang, "الدور", "Role")} <select name="role"><option value="broker"${invite?.role === "broker" ? raw(" selected") : ""}>${L(lang, "بروكر", "Broker")}</option>${isAgencyOwner(viewer) ? html`<option value="manager">${L(lang, "مدير", "Manager")}</option>` : ""}${can(viewer, "teamLead") ? html`<option value="team_lead">${L(lang, "قائد فريق", "Team lead")}</option>` : ""}${can(viewer, "dataEntry") ? html`<option value="data_entry">${L(lang, "مدخل بيانات", "Data entry")}</option>` : ""}</select></label>
+  <label>${L(lang, "الدور", "Role")} <select name="role"><option value="broker"${invite?.role === "broker" ? raw(" selected") : ""}>${L(lang, "بروكر", "Broker")}</option>${isAgencyOwner(viewer) ? html`<option value="manager">${L(lang, "مدير", "Manager")}</option>` : ""}${can(viewer, "teamLead") ? html`<option value="team_lead">${L(lang, "تيم ليد", "Team lead")}</option>` : ""}${can(viewer, "dataEntry") ? html`<option value="data_entry">${L(lang, "مدخل بيانات", "Data entry")}</option>` : ""}</select></label>
   <label>${L(lang, "لغة البوت", "Bot language")} <select name="lang"><option value="ar">العربية</option><option value="en"${invite?.lang === "en" ? raw(" selected") : ""}>English</option></select></label>
   <button class="ui-btn" type="submit">${L(lang, "ضيف واعمل لينك تيليجرام", "Add and make a Telegram link")}</button>
   </form>
@@ -290,7 +290,7 @@ ${tabs("team_tab", [
 <p class="muted">${L(lang, "الإيقاف بيقفل دخوله فوراً وبيرجّع الليدز بتاعه للمديرين. الموقوفين في تاب «الموقوفين»: تقدر ترجّعهم أو تمسحهم نهائي.", "Deactivating signs them out at once and returns their leads to the managers. Deactivated members are in the Deactivated tab, where you can bring them back or delete them for good.")}</p>
 <p class="muted">${L(lang, "سرعة الرد: متوسط الدقايق من ما الليد يتسلم لحد أول مكالمة، للليدز اللي حد تاني سلّمهم.", "Speed to lead: median minutes from a lead being given to the first contact, for leads someone else gave them.")}</p>`],
   [L(lang, "توزيع الليدز والقواعد", "Lead rules"), html`${can(viewer, "leadRules") ? html`${routingCard(routing, lang)}${rulesCard(rules, lang, viewer?.workspace)}` : ""}${policyCard({ policy, viewer, lang })}`],
-  [L(lang, `الموقوفين (${team.length - active})`, `Deactivated (${team.length - active})`), html`<section class="team-section-head"><div><h2>${L(lang, "الأعضاء الموقوفون", "Deactivated members")}</h2><p class="muted">${L(lang, "تقدر ترجّع الحساب أو تمسحه نهائيًا لو ملوش صفقات أو وحدات.", "Restore an account or permanently remove it if it has no deals or listings.")}</p></div></section><ul class="members">${team.filter((b) => !b.is_active).map((b) => memberCard(b, lang, speed, today, now, viewer, []))}</ul>${team.length === active ? html`<p class="card guided-empty">${L(lang, "مفيش أعضاء موقوفين.", "No deactivated members.")}</p>` : ""}`]
+  [L(lang, `الموقوفين (${team.length - active})`, `Deactivated (${team.length - active})`), html`<section class="team-section-head"><div><h2>${L(lang, "الأعضاء الموقوفين", "Deactivated members")}</h2><p class="muted">${L(lang, "تقدر ترجّع الحساب أو تمسحه نهائيًا لو ملوش صفقات أو وحدات.", "Restore an account or permanently remove it if it has no deals or listings.")}</p></div></section><ul class="members">${team.filter((b) => !b.is_active).map((b) => memberCard(b, lang, speed, today, now, viewer, []))}</ul>${team.length === active ? html`<p class="card guided-empty">${L(lang, "مفيش أعضاء موقوفين.", "No deactivated members.")}</p>` : ""}`]
 ], { open: tab, cls: "ui-panel-tabs" })}</div>`;
 }
 
@@ -362,7 +362,7 @@ function register(web, { pool, page }) {
       if (body.complete === "1" || body[key] !== undefined) switches[key] = body[key] === "1";
     }
     const result = await Team.setCollaboration(pool, req.session.broker, switches);
-    if (result.error) return res.status(403).send(result.error);
+    if (result.error) return res.status(403).send(errorText(result.error, langOf(req)));
     return res.redirect(303, "/app/team");
   });
 
@@ -373,7 +373,7 @@ function register(web, { pool, page }) {
     const r = await Team.setTeamLeadRole(pool, req.session.broker, req.params.id, req.body.on === "1");
     if (r.error) return render(req, res, { notice: bad(r.error, lang) }, r.error === "forbidden" ? 403 : 400);
     logOperation(pool, { agency_id: req.session.broker.agency_id, broker_id: req.session.broker.id, operation_type: "team_lead_role", metadata: { broker_id: r.broker.id, from: r.from, to: r.to } });
-    return render(req, res, { notice: html`<p class="card notice ok" role="status">✅ ${L(lang, `${r.broker.name} بقى ${r.to === "team_lead" ? "قائد فريق" : "بروكر"}.`, `${r.broker.name} is now ${r.to === "team_lead" ? "a team lead" : "a broker"}.`)}</p>` });
+    return render(req, res, { notice: html`<p class="card notice ok" role="status">✅ ${L(lang, `${r.broker.name} بقى ${r.to === "team_lead" ? "تيم ليد" : "بروكر"}.`, `${r.broker.name} is now ${r.to === "team_lead" ? "a team lead" : "a broker"}.`)}</p>` });
   });
 
   web.post("/team/:id/team", async (req, res) => {

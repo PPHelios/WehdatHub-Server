@@ -1451,7 +1451,7 @@ async function convertRowToOwner(pool, actor, rowId, { name = undefined, notes =
         await Notifications.notifyBroker(pool, a, {
           kind: "manager_alert",
           dedupeKey: `cc_vip_match:${tx.vipOwner.id}:${rowId}`,
-          title: L(a, `⭐ ${actor.name || "وسيط"} طابق المالك VIP ${tx.vipOwner.code || ""} في قوائم المكالمات`, `⭐ ${actor.name || "A broker"} matched VIP owner ${tx.vipOwner.code || ""} in Cold Calls`),
+          title: L(a, `⭐ ${actor.name || "بروكر"} طابق المالك VIP ${tx.vipOwner.code || ""} في قوائم المكالمات`, `⭐ ${actor.name || "A broker"} matched VIP owner ${tx.vipOwner.code || ""} in Cold Calls`),
           body: L(a, "للعلم فقط. بيانات المالك السرية محمية.", "Information only. VIP owner details stay hidden."),
           url: `/app/owners/${tx.vipOwner.id}`,
           now

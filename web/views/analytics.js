@@ -35,8 +35,8 @@ function demandSection(r, lang) {
 function priceSection(r, lang) {
   const max = Math.max(1, ...r.prices.flatMap((x) => x.trend.map((t) => t.p50)));
   return html`<section class="card" id="an-prices"><h2>${L(lang, "سعر المتر حسب المنطقة", "Price per m² by place")}</h2>
-  <p class="muted">${L(lang, "الوسيط الشهري (ج.م للمتر) والاتجاه. الأرقام من الوحدات المعروضة (سعر الطلب).", "Monthly median (EGP per m²) and trend. From listed units (asking prices).")}</p>
-  ${wrap(r.prices.length ? html`<div class="scroll"><table><thead><tr><th>${L(lang, "المكان", "Place")}</th><th>${L(lang, "النوع", "Type")}</th><th>${L(lang, "الوسيط", "Median")}</th><th>${L(lang, "من – لحد", "Low – High")}</th><th>${L(lang, "الاتجاه (شهري)", "Trend (monthly)")}</th></tr></thead>
+  <p class="muted">${L(lang, "المتوسط الشهري (ج.م للمتر) والاتجاه. الأرقام من الوحدات المعروضة (سعر العرض).", "Monthly median (EGP per m²) and trend. From listed units (asking prices).")}</p>
+  ${wrap(r.prices.length ? html`<div class="scroll"><table><thead><tr><th>${L(lang, "المكان", "Place")}</th><th>${L(lang, "النوع", "Type")}</th><th>${L(lang, "المتوسط", "Median")}</th><th>${L(lang, "من – لحد", "Low – High")}</th><th>${L(lang, "الاتجاه (شهري)", "Trend (monthly)")}</th></tr></thead>
   <tbody>${r.prices.map((x) => html`<tr data-price><td>${placeName(x, lang)}</td><td>${typeName(x.property_type, lang)} · ${ltName(x.listing_type, lang)}</td><td><b>${num(x.last.p50)}</b></td><td dir="ltr">${num(x.last.p25)} – ${num(x.last.p75)}</td>
     <td>${x.trend.map((t) => html`<div class="small" dir="ltr">${t.month} ${bar(t.p50, max)} ${num(t.p50)}</div>`)}</td></tr>`)}</tbody></table></div>` : "", null, lang)}
 </section>`;
@@ -68,7 +68,7 @@ function funnelSection(market, own, lang, { title = null, picker = "" } = {}) {
   const ownBy = new Map(own.map((o) => [o.month, o]));
   const rateCell = (row, k) => (row && row.rates && row.rates[k] !== null && row.rates[k] !== undefined ? `${num(row.rates[k], 1)}%` : "—");
   return html`<section class="card" id="an-funnel"><h2>${L(lang, "مقارنة مسار الليدز", "Lead funnel benchmark")}</h2>
-  <p class="muted">${L(lang, "الشركة قصاد وسيط السوق. الوسيط مش بيظهر غير لما يكون فيه شركات كفاية.", "The agency against the market median. The median shows only when enough agencies stand behind it.")}</p>
+  <p class="muted">${L(lang, "الشركة قصاد متوسط السوق. المتوسط مش بيظهر غير لما يكون فيه شركات كفاية.", "The agency against the market median. The median shows only when enough agencies stand behind it.")}</p>
   ${picker}
   <h3>${title || L(lang, "شركتك", "Your agency")}</h3>
   ${wrap(months.length ? html`<div class="scroll"><table><thead><tr><th>${L(lang, "الشهر", "Month")}</th><th></th><th>${L(lang, "ليدز", "Leads")}</th>${RATES.map(([, ar, en]) => html`<th>${L(lang, ar, en)}</th>`)}<th>${L(lang, "دقايق لأول رد", "Minutes to first reply")}</th></tr></thead>
@@ -76,7 +76,7 @@ function funnelSection(market, own, lang, { title = null, picker = "" } = {}) {
     const o = ownBy.get(mo);
     const m = byMonth.get(mo);
     return html`<tr data-funnel="own" data-month="${mo}"><td dir="ltr" rowspan="2">${mo}</td><td>${L(lang, "الشركة", "Agency")}</td><td>${o ? num(o.leads) : "—"}</td>${RATES.map(([k]) => html`<td>${rateCell(o, k)}</td>`)}<td>${o && o.response_min !== null ? num(o.response_min, 1) : "—"}</td></tr>
-    <tr data-funnel="market" data-month="${mo}"><td>${L(lang, "وسيط السوق", "Market median")}</td><td>${m ? num(m.leads) : few(lang)}</td>${RATES.map(([k]) => html`<td>${m ? rateCell(m, k) : few(lang)}</td>`)}<td>${m && m.response_min !== null ? num(m.response_min, 1) : m ? "—" : few(lang)}</td></tr>`;
+    <tr data-funnel="market" data-month="${mo}"><td>${L(lang, "متوسط السوق", "Market median")}</td><td>${m ? num(m.leads) : few(lang)}</td>${RATES.map(([k]) => html`<td>${m ? rateCell(m, k) : few(lang)}</td>`)}<td>${m && m.response_min !== null ? num(m.response_min, 1) : m ? "—" : few(lang)}</td></tr>`;
   })}</tbody></table></div>` : "", null, lang)}
 </section>`;
 }
@@ -90,7 +90,7 @@ function ownerTab(data, st, lang, csrf) {
   const rowsLine = [
     ["search_daily", "مجموعات بحث متخزنة", "Search groups stored", "عمليات البحث متجمعة باليوم والمنطقة والنوع والغرف والميزانية.", "Searches grouped by day, place, type, bedrooms and budget."],
     ["market_daily", "أرقام سوق منشورة", "Market figures published", "صف لكل يوم ومنطقة ونوع وغرف، بس لما يبقى وراه ٥ شركات و١٠ وحدات على الأقل.", "One row per day, place, type and bedrooms, only with 5+ agencies and 10+ units behind it."],
-    ["funnel_monthly", "أرقام مسار الليدز الشهرية", "Monthly lead-funnel rows", "صف لكل شركة عن كل شهر، وصف وسيط السوق لما يبقى شركات كفاية.", "One row per agency per month, plus the market median row when enough agencies stand behind it."],
+    ["funnel_monthly", "أرقام مسار الليدز الشهرية", "Monthly lead-funnel rows", "صف لكل شركة عن كل شهر، وصف متوسط السوق لما يبقى شركات كفاية.", "One row per agency per month, plus the market median row when enough agencies stand behind it."],
     ["status_events", "تغييرات حالة متسجلة", "Status changes recorded", "كل تغيير حالة أو مسح لوحدة، وفيها وحدات اتباعت قبل التسجيل (تقريبي). مش استخدام.", "Each unit status change or delete, including earlier sold units added once (approximate). Not usage."],
     ["price_history", "أسعار متسجلة", "Prices recorded", "أول سعر لكل وحدة وكل تغيير بعده. مش استخدام.", "The first price of each unit and every change after it. Not usage."]
   ];
@@ -103,7 +103,7 @@ function ownerTab(data, st, lang, csrf) {
   <p class="row">${["market_daily", "funnel_monthly", "search_daily"].map((k) => html`<a class="btn secondary small" href="/app/owner/analytics/${k}.csv" data-csv="${k}">⬇ CSV · ${k}</a>`)}</p>
 </section>
 <section class="card" id="an-switches"><h2>${L(lang, "مين يشوف التحليلات", "Who sees analytics")}</h2>
-  <p class="muted">${L(lang, "لما تفتحها لشركة، مديرينها بس (مش البروكرز) بيشوفوا صفحة «السوق» بمسار الليدز بتوعهم جنب وسيط السوق.", "When on for an agency, only its managers (not brokers) see the Market page with their own funnel next to the market median.")}</p>
+  <p class="muted">${L(lang, "لما تفتحها لشركة، مديرينها بس (مش البروكرز) بيشوفوا صفحة «السوق» بمسار الليدز بتوعهم جنب متوسط السوق.", "When on for an agency, only its managers (not brokers) see the Market page with their own funnel next to the market median.")}</p>
   <table><tbody>${data.agencies.map((a) => html`<tr data-agency-switch="${a.id}"><td>${a.name}</td><td>${a.analytics_enabled ? "✅" : "—"}</td><td><form method="post" action="/app/owner/agencies/${a.id}/analytics"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="from" value="tab"><input type="hidden" name="on" value="${a.analytics_enabled ? "0" : "1"}"><button type="submit" class="secondary small">${a.analytics_enabled ? L(lang, "اقفل", "Turn off") : L(lang, "افتح", "Turn on")}</button></form></td></tr>`)}</tbody></table>
 </section>
 ${funnelSection(data.marketFunnel, data.agencyFunnel, lang, { title: picked ? picked.name : null, picker })}
@@ -136,11 +136,11 @@ function agencyPage(data, lang) {
     ? html`<section class="ui-card" data-market-empty><h2>${L(lang, "ابدأ بإضافة وحدات", "Start by adding units")}</h2><p class="muted">${L(lang, "هتظهر تقارير السوق للمناطق اللي عندك فيها وحدات لما تضيف وحدات بمنطقة معروفة. بيانات مسار الليدز هتظهر بعد تسجيل نشاط الشركة.", "Market reports appear for places where you have units once you add units in a known area. Lead funnel data appears after your agency activity is recorded.")}</p></section>`
     : "";
   return html`<div class="report-workspace market-report" data-market-report>
-<header class="workspace-list-header"><h1>${L(lang, "السوق", "Market")}</h1><p class="muted">${L(lang, "أرقام مجمّعة ومجهولة من السوق، ومسار ليدز شركتك جنب الوسيط. بتتحدث كل ليلة.", "Anonymous aggregate market numbers, and your own lead funnel next to the median. Updated nightly.")}</p></header>
+<header class="workspace-list-header"><h1>${L(lang, "السوق", "Market")}</h1><p class="muted">${L(lang, "أرقام مجمّعة ومجهولة من السوق، ومسار ليدز شركتك جنب المتوسط. بتتحدث كل ليلة.", "Anonymous aggregate market numbers, and your own lead funnel next to the median. Updated nightly.")}</p></header>
 <div class="ui-kpis" aria-label="${L(lang, "ملخص السوق", "Market summary")}">
-  ${UI.kpi({ label: L(lang, "مناطق بها وحدات", "Places with units"), value: n(data.placesN) })}
-  ${UI.kpi({ label: L(lang, "مجموعات طلب مرصودة", "Demand groups tracked"), value: n(r.demand.length) })}
-  ${UI.kpi({ label: L(lang, "مناطق لها أسعار", "Places with pricing"), value: n(r.prices.length) })}
+  ${UI.kpi({ label: L(lang, "مناطق فيها وحدات", "Places with units"), value: n(data.placesN) })}
+  ${UI.kpi({ label: L(lang, "مجموعات طلب متسجلة", "Demand groups tracked"), value: n(r.demand.length) })}
+  ${UI.kpi({ label: L(lang, "مناطق ليها أسعار", "Places with pricing"), value: n(r.prices.length) })}
   ${UI.kpi({ label: L(lang, "صفقات سوق مسجلة", "Recorded market closings"), value: n(sold) })}
 </div>
 ${nav}

@@ -32,6 +32,7 @@ const MAX_SPOKEN_SEARCH = 200;
 const FORM_KEYS = ["code", "listing_type", "market", "type", "place", "price_min", "price_max", "area_min", "area_max", "bedrooms_min", "bedrooms_max", "bathrooms_min", "floor_min", "floor_max", "finishing", "furnishing", "ready", "by_year", "cash", "installments", "max_down_payment", "max_installment", "feature", "other"];
 
 const { L } = require("../../lib/copy");
+const { arUnitsMatch } = require("../../domain/describe");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const stripStars = (s) => String(s || "").replace(/\*/g, "");
 
@@ -54,7 +55,7 @@ function statusSwitch({ token, st, counts, lang, sl = null }) {
 }
 
 function searchBox(q, lang, { voice = false, market = "" } = {}) {
-  const scopes = [["", "الكل", "All units"], ["resale", "ريسيل", "Resale"], ["primary", "من المطوّر", "Primary"]];
+  const scopes = [["", "الكل", "All units"], ["resale", "ريسيل", "Resale"], ["primary", "برايمري (من المطور)", "Primary"]];
   return html`<label class="row" data-search-scope>${L(lang, "نوع البحث", "Search scope")}
   <select name="market" form="inventory-search">${scopes.map(([value, ar, en]) => html`<option value="${value}"${value === market ? html` selected` : ""}>${L(lang, ar, en)}</option>`)}</select>
 </label>
@@ -132,7 +133,7 @@ ${filters.code || st !== "active" || isDataEntry(Vis.viewer()) ? "" : html`<p><a
   ${switcher}
   ${res.relaxed ? html`<p class="card notice warn">⚠️ ${L(lang, "ما لقيناش وحدات بكل المواصفات دي. دي أقرب اختيارات لـ", "No exact match — closest units for")} <strong>${interp}</strong></p>` : ""}
   ${res.rateMissing?.length ? html`<p class="card" role="status">⚠️ ${L(lang, "سعر الدولار/اليورو مش متسجل: حدده من «الاستخدام» عشان أسعار الوحدات بالعملة دي تتطابق.", "The dollar/euro rate is not set: set it under Usage so those prices match.")}</p>` : ""}
-  <div class="row between"><p class="muted">${L(lang, `${res.total} وحدة مطابقة`, `${res.total} matching unit(s)`)}${res.total > total ? L(lang, ` (أول ${total})`, ` (first ${total})`) : ""}</p>
+  <div class="row between"><p class="muted">${L(lang, arUnitsMatch(res.total), `${res.total} matching unit(s)`)}${res.total > total ? L(lang, ` (أول ${total})`, ` (first ${total})`) : ""}</p>
   ${savedId || isDataEntry(Vis.viewer())
     ? ""
     : html`<details class="savebox"><summary class="btn secondary small">${icon("star", 16)} ${L(lang, "احفظ البحث", "Save search")}</summary>
@@ -183,7 +184,7 @@ function register(web, { pool, page }) {
     } else if (req.query.f) {
       filters = SearchLink.decodeFilters(String(req.query.f));
       if (req.query.sl) logRow = await SearchLog.mine(pool, broker, String(req.query.sl));
-      if (!filters) message = L(lang, "⚠️ رابط البحث ده مش صحيح. ابحث من جديد.", "⚠️ This search link is not valid. Search again.");
+      if (!filters) message = L(lang, "⚠️ لينك البحث ده مش صحيح. ابحث من جديد.", "⚠️ This search link is not valid. Search again.");
     } else if (FORM_KEYS.some((k) => req.query[k] !== undefined && req.query[k] !== "")) {
       filters = SearchLink.filtersFromForm(req.query);
     }
@@ -294,7 +295,7 @@ ${results}`
       return res.json({ q: text, voiceToken: Charge.voiceToken(broker.id, text) });
     } catch (err) {
       const why = AiBlock.kindOf(err);
-      if (why !== "ai") return res.status(402).json({ error: `${AiBlock.text(why, lang, { owner: isAgencyOwner(broker) })} ${L(lang, "اضغط المايك تاني عشان صوت التليفون.", "Tap the mic again to use the phone's voice.")}`, fallback: true });
+      if (why !== "ai") return res.status(402).json({ error: `${AiBlock.text(why, lang, { owner: isAgencyOwner(broker) })} ${L(lang, "دوس على المايك تاني عشان صوت التليفون.", "Tap the mic again to use the phone's voice.")}`, fallback: true });
       return res.status(503).json({ error: L(lang, "الذكاء الاصطناعي مش متاح دلوقتي.", "The AI is unavailable right now."), fallback: true });
     }
   });
@@ -303,9 +304,9 @@ ${results}`
 
   web.post("/searches", async (req, res) => {
     const out = await Saved.save(pool, req.session.broker, { token: req.body.f, name: req.body.name, alerts: req.body.alerts });
-    if (out.error === "invalid") return res.status(400).send("A name and a valid search are required");
-    if (out.error === "limit") return res.status(409).send(`At most ${MAX_SAVED} saved searches`);
-    if (out.error === "limit_alerts") return res.status(409).send("You have 30 open requests, the maximum. Remove an old one first.");
+    if (out.error === "invalid") return res.status(400).send(L(langOf(req), "لازم تكتب اسم وبحث صحيح.", "A name and a valid search are required"));
+    if (out.error === "limit") return res.status(409).send(L(langOf(req), `الحد الأقصى ${MAX_SAVED} بحث محفوظ.`, `At most ${MAX_SAVED} saved searches`));
+    if (out.error === "limit_alerts") return res.status(409).send(L(langOf(req), "وصلت للحد الأقصى: 30 طلب مفتوح. امسح طلب قديم الأول.", "You have 30 open requests, the maximum. Remove an old one first."));
     return res.redirect(303, "/app/searches");
   });
 
@@ -328,7 +329,7 @@ ${items.length
   <form method="post" action="/app/searches/${s.id}/delete" data-confirm="${L(lang, `تمسح البحث «${s.name}»؟ مش هينفع ترجع.`, `Delete the saved search “${s.name}”? This can't be undone.`)}"><button class="ui-btn quiet tracking-danger" type="submit">${icon("trash", 16)} ${L(lang, "حذف", "Delete")}</button></form></div>
 </li>`
     )}</ul>`
-  : html`<p class="card">${L(lang, "مفيش بحث محفوظ لسه. ابحث واضغط «احفظ البحث».", "No saved searches yet. Run a search, then choose Save search.")} <a class="ui-btn quiet" href="/app/search">${L(lang, "ابدأ بحث", "Start a search")}</a></p>`}`
+  : html`<p class="card">${L(lang, "مفيش بحث محفوظ لسه. ابحث ودوس «احفظ البحث».", "No saved searches yet. Run a search, then choose Save search.")} <a class="ui-btn quiet" href="/app/search">${L(lang, "ابدأ بحث", "Start a search")}</a></p>`}`
     });
   });
 

@@ -26,7 +26,7 @@ function template({ lead, events = [], requests = [], viewing = null, broker = {
   let ctx;
   if (viewed) ctx = en ? `Thank you for your time at the showing${unit ? ` of ${unit}` : ""}.` : `شكراً على وقتك في المعاينة${unit ? ` (${unit})` : ""}.`;
   else if (called) ctx = en ? "Thank you for our call." : "شكراً على مكالمتنا.";
-  else if (lost) ctx = en ? "I wanted to check in in case you are still looking." : "حبيت أطمّن عليك لو لسه بتدور على وحدة.";
+  else if (lost) ctx = en ? "I wanted to check in in case you are still looking." : "حبيت أطمّن عليك لو لسه بتدور على حاجة مناسبة.";
   else ctx = en ? "I wanted to follow up with you." : "حبيت أتابع معاك.";
   const ask = req && stage !== "won" ? (en ? `I am still working on what you asked for (${req}).` : `وأنا شغال على طلبك (${req}).`) : "";
   const next =
@@ -35,8 +35,8 @@ function template({ lead, events = [], requests = [], viewing = null, broker = {
     : stage === "viewing" ? (en ? "Shall we confirm a time for the showing?" : "تحب نأكد معاد المعاينة؟")
     : stage === "negotiation" ? (en ? "Shall we go over the details together?" : "تحب نكمل في التفاصيل سوا؟")
     : stage === "reservation" ? (en ? "Shall we go over the next steps for your reservation?" : "تحب نراجع الخطوات الجاية لحجزك؟")
-    : stage === "future_opportunity" ? (en ? "Let me know whenever you are ready to look again." : "قولي أول ما تحب نرجع نشوف تاني.")
-    : stage === "interested" ? (en ? "Shall I send you more options that fit?" : "تحب أبعتلك خيارات تانية مناسبة؟")
+    : stage === "future_opportunity" ? (en ? "Let me know whenever you are ready to look again." : "كلمني أول ما تكون جاهز نكمّل تدوير.")
+    : stage === "interested" ? (en ? "Shall I send you more options that fit?" : "تحب أبعتلك اختيارات تانية مناسبة؟")
     : en ? "When is a good time to talk?" : "إمتى يناسبك نتكلم؟";
   const sign = [broker.name, agencyName].filter(Boolean).join(en ? ", " : " - ");
   return [`${open} ${ctx}`, ask, next, sign].filter(Boolean).join("\n").slice(0, MAX_TEXT);

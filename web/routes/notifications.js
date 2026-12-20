@@ -37,7 +37,7 @@ const REASON = {
   retry: ["هنحاول تاني", "will retry"],
   send_failed: ["فشل الإرسال", "send failed"],
   batched: ["متجمعة مع غيرها", "batched"],
-  policy_off: ["مقفولة من سياسة المكتب", "switched off by the office policy"],
+  policy_off: ["مقفولة من سياسة الشركة", "switched off by the office policy"],
   crm_owner: ["تنبيه المالك", "owner alert"]
 };
 const STATUS = {
@@ -45,7 +45,7 @@ const STATUS = {
   failed: ["فشل الإرسال", "Failed"],
   held: ["مستنية", "Waiting"],
   queued: ["في الانتظار", "Queued"],
-  pending: ["جاري الإرسال", "Sending"],
+  pending: ["بيتبعت…", "Sending"],
   skipped: ["ما اتبعتش", "Not sent"]
 };
 const pick = (map, key, lang) => (map[key] ? map[key][lang === "en" ? 1 : 0] : key || "—");

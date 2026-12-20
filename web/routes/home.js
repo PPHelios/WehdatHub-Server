@@ -76,8 +76,8 @@ ${sections.length ? html`<section class="card list"><ul class="rows">${sections.
   ${tile("/app/units/new", "mic", en ? "Add a unit" : "إضافة وحدة", en ? "Speak, paste a description, or fill the form" : "سجّل فويس، حط الوصف هنا، أو اكتب البيانات")}
   ${tile("/app/leads/new", "leads", en ? "New lead" : "ليد جديد", en ? "Paste the client's message or type it" : "انسخ رسالة الليد وحطّها هنا أو اكتبها")}
   ${tile("/app/deals/new", "deal", en ? "Record a deal" : "سجّل صفقة", en ? "Unit, client and commission" : "الوحدة والليد والعمولة")}
-  ${tile("/app/import", "import", en ? "Import units" : "تحميل وحدات", en ? "Excel sheet, group posts or chat export" : "شيت إكسيل، بوستات الجروبات أو تصدير الشات", "desktop-only")}
-  ${tile("/app/leads/import", "import", en ? "Import leads" : "تحميل ليدز", en ? "CSV or Excel from Facebook or your sheet" : "ملف من فيسبوك أو شيتك", "desktop-only")}
+  ${tile("/app/import", "import", en ? "Import units" : "استيراد وحدات", en ? "Excel sheet, group posts or chat export" : "شيت إكسيل، بوستات الجروبات أو تصدير الشات", "desktop-only")}
+  ${tile("/app/leads/import", "import", en ? "Import leads" : "استيراد ليدز", en ? "CSV or Excel from Facebook or your sheet" : "ملف من فيسبوك أو شيتك", "desktop-only")}
 </div>`
     });
   });
@@ -151,7 +151,7 @@ ${sections.length ? html`<section class="card list"><ul class="rows">${sections.
 ${refused ? kit.notice({ tone: "bad", text: refused, data: { "lease-error": true } }) : ""}
 ${people && (open || unassigned) ? html`<p>${kit.button({ href: `/app/leases${unassigned ? "" : "?unassigned=1"}`, variant: "quiet", size: "sm", label: unassigned ? (en ? "All leases" : "كل العقود") : `${en ? "Unassigned" : "من غير مسؤول"} (${open})` })}</p>` : ""}
 ${!rows.length
-  ? html`<p class="card muted empty">${en ? "No leases here yet." : "مفيش عقود هنا."} <a class="ui-btn quiet" href="/app/units">${en ? "Browse units" : "عرض الوحدات"}</a></p>`
+  ? html`<p class="card muted empty">${en ? "No leases here yet." : "مفيش عقود هنا."} <a class="ui-btn quiet" href="/app/units">${en ? "Browse units" : "شوف الوحدات"}</a></p>`
   : people
     ? html`<form method="post" action="/app/leases/assign" class="stack"><input type="hidden" name="_csrf" value="${req.session.csrf}">${unassigned ? html`<input type="hidden" name="unassigned" value="1">` : ""}${list}
 ${kit.select({ name: "brokerId", label: en ? "Assign the selected to" : "المسؤول", options: people.map((p) => [p.id, `${p.name} (${p.open_leads} ${en ? "leads" : "ليد"} · ${p.leases} ${en ? "leases" : "عقود"})${p.role === "data_entry" ? (en ? " · data entry" : " · مدخل بيانات") : ""}`]) })}
@@ -258,7 +258,7 @@ ${(d.leases || []).length || unassignedLeases || require("../../lib/authz").isDa
 ${ownerView ? "" : performanceSection}
 ${welcome && shown.length ? welcomeCard(welcome, en, canAdd) : ""}
 ${Dash.isManager(broker)
-  ? html`<div class="row shortcuts"><a class="btn secondary" href="/app/dashboard">${icon("chart", 20)} ${en ? "Agency dashboard" : "لوحة الشركة"}</a>${Dash.isOwner(broker) ? html`<a class="btn secondary" href="/app/owner">${icon("tools", 20)} ${en ? "App tracking" : "متابعة التطبيق"}</a>` : ""}</div>`
+  ? html`<div class="row shortcuts"><a class="btn secondary" href="/app/dashboard">${icon("chart", 20)} ${en ? "Agency dashboard" : "ملخص الشركة"}</a>${Dash.isOwner(broker) ? html`<a class="btn secondary" href="/app/owner">${icon("tools", 20)} ${en ? "App tracking" : "متابعة التطبيق"}</a>` : ""}</div>`
   : ""}`;
 }
 

@@ -36,7 +36,7 @@ const COLUMNS = [
   // Years before the amount: "Installment years" / "سنوات القسط" are the length, not the installment.
   ["installment_years", /(tenure|years|سنوات|سنين)/],
   ["installment_value", /(quarterly check|installment amount|installment|قيمه القسط|القسط)/],
-  ["payment_frequency", /(frequency|دوريه القسط)/],
+  ["payment_frequency", /(frequency|دوريه القسط|نظام القسط)/],
   ["price_value", /^(price|total price|asking price|selling price|sale price|rent|monthly rent|rent price|rental price|السعر|سعر|اجمالي السعر|السعر الاجمالي|سعر البيع|سعر الايجار|الايجار|ايجار|الايجار الشهري)( egp)?$/],
   // Anchored: "Area name" is a place (the district line below), not the size.
   ["area_value", /^(area|bua|built up area|built up|size|المساحه|مساحه|م2)( (sqm|sq m|m2|m|م2|م|متر|بالمتر|متر مربع|مربع))*$/],

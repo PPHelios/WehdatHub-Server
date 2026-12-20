@@ -21,7 +21,7 @@ const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : "—");
 const num = (n) => Number(n).toLocaleString("en-US");
 
 const SOURCE = {
-  pilot: ["تجربة الإطلاق: باقة المكتب مجاناً لحد نهاية التجربة", "Pilot: Office plan free until the pilot ends"],
+  pilot: ["تجربة الإطلاق: باقة الشركة مجاناً لحد نهاية التجربة", "Pilot: Office plan free until the pilot ends"],
   paid: ["مدفوعة", "Paid"],
   trial: ["تجربة مجانية", "Free trial"],
   free: ["الباقة المجانية", "Free plan"],
@@ -94,7 +94,7 @@ function payMethodsCard(payTo, lang) {
   return html`<section class="card notice stack" id="pay" data-pay-methods>
   <h2>💳 ${L(lang, "الدفع", "Payment")}</h2>
   <ol>
-    <li>${L(lang, "اختار الباقة والمدة تحت واضغط «هدفع».", "Choose a plan and length below and press “I'll pay”.")}</li>
+    <li>${L(lang, "اختار الباقة والمدة تحت ودوس «هدفع».", "Choose a plan and length below and press “I'll pay”.")}</li>
     <li>${L(lang, "حوّل المبلغ واكتب المرجع اللي هيظهرلك في ملاحظة التحويل.", "Transfer the amount and put the reference you get in the transfer note.")}</li>
     <li>${L(lang, "أول ما الفلوس توصل بنأكد الدفع والباقة تشتغل.", "As soon as the money arrives we confirm it and the plan starts.")}</li>
   </ol>

@@ -119,8 +119,8 @@ test("the review counts photos still waiting for Save, so it never says 'no phot
   const { agent, csrf } = await signIn(h, "broker");
   const none = await review(agent, csrf, { photo_pending: "0" });
   const waiting = await review(agent, csrf, { photo_pending: "2" });
-  expect(none.text).toMatch(/الصور غير مسجل|Photos not recorded|Photos/);
-  expect(waiting.text).not.toMatch(/الصور غير مسجل/);
+  expect(none.text).toMatch(/ناقص: الصور|Photos not recorded|Photos/);
+  expect(waiting.text).not.toMatch(/ناقص: الصور/);
   expect(waiting.text.length).toBeLessThan(none.text.length);
 });
 

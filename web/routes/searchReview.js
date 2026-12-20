@@ -18,7 +18,7 @@ const short = (v) => (v ? JSON.stringify(v).replace(/"[a-z_]+":(null|\[\]|""),?/
 const VIEWS = ["queue", "vocab", "cases"];
 // The old five tabs were merged into three; their links still work.
 const LEGACY = { words: "vocab", reports: "queue", audit: "queue", repeat: "queue" };
-const KIND_LABELS = (lang) => [["type", L(lang, "نوع وحدة", "Unit type")], ["feature", L(lang, "ميزة", "Feature")], ["place", L(lang, "كمبوند / منطقة", "Compound or area")], ["furnishing", L(lang, "تفريش", "Furnishing")], ["finishing", L(lang, "تشطيب", "Finishing")], ["listing_type", L(lang, "بيع / إيجار", "Sale or rent")]];
+const KIND_LABELS = (lang) => [["type", L(lang, "نوع وحدة", "Unit type")], ["feature", L(lang, "ميزة", "Feature")], ["place", L(lang, "كمبوند / منطقة", "Compound or area")], ["furnishing", L(lang, "الفرش", "Furnishing")], ["finishing", L(lang, "تشطيب", "Finishing")], ["listing_type", L(lang, "بيع / إيجار", "Sale or rent")]];
 const STATUSES = ["open", "done", "all"];
 const pct = (n, of) => (of ? `${Math.round((n / of) * 100)}%` : "—");
 const PATH = "/app/owner/searches";
@@ -90,7 +90,7 @@ ${r.rows.map((x) => html`<tr data-case="${x.id}" data-pass="${x.pass ? "1" : "0"
 <p><strong>${x.query_text}</strong> <span class="muted small">${x.reports ? html`<span class="badge" data-src="report">${L(lang, `بلاغ ×${x.reports}`, `report ×${x.reports}`)}</span> ` : ""}${x.findings ? html`<span class="badge" data-src="audit">${L(lang, `فحص الليل ×${x.findings}`, `nightly ×${x.findings}`)}</span> ` : ""}${x.reports + x.findings > 2 ? html`<span class="badge" data-src="repeat">${L(lang, `اتكرر ${x.reports + x.findings} مرات`, `seen ${x.reports + x.findings}×`)}</span> ` : ""}· ${L(lang, "نتايج", "results")}: ${x.total}${x.open_n ? "" : ` · ${L(lang, "اتقفل", "closed")}`}</span></p>
 <details><summary class="muted small">${L(lang, "افتح وصلّح", "Open and fix")}</summary>
 <form method="post" action="${PATH}/teach" class="stack" data-teach><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back" value="${here}"><input type="hidden" name="text" value="${x.query_text}">
-<label>${L(lang, "الكلمة اللي السمسار كتبها", "Word the broker used")}<input name="term" required></label>
+<label>${L(lang, "الكلمة اللي البروكر كتبها", "Word the broker used")}<input name="term" required></label>
 <label>${L(lang, "النوع", "Kind")}${kindSelect("place")}</label>
 <label>${L(lang, "تعني (الاسم الصح)", "Means (correct name)")}<input name="target" required></label>
 <div class="row"><button name="decision" value="preview" class="secondary">${L(lang, "معاينة التأثير", "Preview impact")}</button> <button name="decision" value="save">${L(lang, "علّم الكلمة", "Teach word")}</button></div></form>
@@ -112,7 +112,7 @@ ${r.rows.map((x) => html`<tr data-case="${x.id}" data-pass="${x.pass ? "1" : "0"
       body: html`${ownerBar(lang, "search")}
 <h1>${L(lang, "مراجعة البحث", "Search review")}</h1>
 <details class="card" data-howto${total === 0 && !text ? raw(" open") : ""}><summary>${L(lang, "إزاي أستخدمها؟", "How to use this page")}</summary>
-<p>${L(lang, "الأرقام فوق بتقول البحث ماشي كويس ولا لأ. ", "The figures show how search is doing. ")}<strong>${L(lang, "الطابور", "Queue")}</strong> ${L(lang, "فيه كل بحث فيه مشكلة (بلاغ من سمسار، فحص الليل، أو متكرر) مرة واحدة: افتحه وعلّم الكلمة (بنعرض الأثر قبل الحفظ) أو ضيفه كحالة اختبار لو القاعدة غلط، وبعدين «أعد الفحص». ", "has every problem search once (a broker report, the nightly check, or a repeat): open it and teach a word (the impact is shown before saving), or keep it as a test case when the rule is wrong, then Re-check. ")}<strong>${L(lang, "الكلمات", "Vocabulary")}</strong> ${L(lang, "كلمات الذكاء المقترحة والمعتمدة. ", "holds the words the AI proposed and the approved ones. ")}<strong>${L(lang, "حالات الاختبار", "Test cases")}</strong> ${L(lang, "بتتشغل كل مرة وبتبين نجحت ولا فشلت.", "run every time and show pass or fail.")}</p></details>
+<p>${L(lang, "الأرقام فوق بتقول البحث ماشي كويس ولا لأ. ", "The figures show how search is doing. ")}<strong>${L(lang, "الطابور", "Queue")}</strong> ${L(lang, "فيه كل بحث فيه مشكلة (بلاغ من بروكر، فحص الليل، أو متكرر) مرة واحدة: افتحه وعلّم الكلمة (بنعرض الأثر قبل الحفظ) أو ضيفه كحالة اختبار لو القاعدة غلط، وبعدين «أعد الفحص». ", "has every problem search once (a broker report, the nightly check, or a repeat): open it and teach a word (the impact is shown before saving), or keep it as a test case when the rule is wrong, then Re-check. ")}<strong>${L(lang, "الكلمات", "Vocabulary")}</strong> ${L(lang, "كلمات الذكاء المقترحة والمعتمدة. ", "holds the words the AI proposed and the approved ones. ")}<strong>${L(lang, "حالات الاختبار", "Test cases")}</strong> ${L(lang, "بتتشغل كل مرة وبتبين نجحت ولا فشلت.", "run every time and show pass or fail.")}</p></details>
 ${Period.tabs(PATH, params, p.key, lang)}
 <p class="muted small" data-last-checked>${L(lang, "آخر فحص ليل لحد", "Nightly check data up to")}: ${last}</p>
 <div class="grid" data-summary>

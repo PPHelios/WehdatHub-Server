@@ -79,7 +79,7 @@ const LABELS = {
   delivery: ["موعد التسليم", "Delivery date"],
   delivery_or_ready: ["موعد التسليم (أو استلام فوري)", "Delivery (or ready to move)"],
   installment_value: ["قيمة القسط", "Installment amount"],
-  payment_frequency: ["دورية القسط", "Installment frequency"],
+  payment_frequency: ["نظام القسط", "Installment frequency"],
   installments_end: ["تاريخ آخر قسط", "Last installment date"],
   installment_details: ["تفاصيل الأقساط (القسط، الدورية، آخر قسط)", "Installment details (amount, frequency, last date)"],
   installments_question: ["الباقي أقساط ولا السعر كاش؟", "Is the rest paid in installments, or is it a cash price?"],
@@ -242,9 +242,9 @@ function warningLine(w, lang = "ar") {
     const fmt = (n) => Number(n).toLocaleString("en-US");
     return lang === "en"
       ? `⚠️ Total ${fmt(m.total)} ≠ paid ${fmt(m.paid)} + remaining ${fmt(m.remaining)} (difference ${fmt(m.diff)})`
-      : `⚠️ الإجمالي ${fmt(m.total)} لا يساوي المدفوع ${fmt(m.paid)} + المتبقي ${fmt(m.remaining)} (الفرق ${fmt(m.diff)})`;
+      : `⚠️ الإجمالي ${fmt(m.total)} مش بيساوي المدفوع ${fmt(m.paid)} + المتبقي ${fmt(m.remaining)} (الفرق ${fmt(m.diff)})`;
   }
-  return lang === "en" ? `⚠️ ${w.label_en} not recorded` : `⚠️ ${w.label_ar} غير مسجل`;
+  return lang === "en" ? `⚠️ ${w.label_en} not recorded` : `⚠️ ناقص: ${w.label_ar}`;
 }
 
 /** One blocker line for the "still needed" list. */

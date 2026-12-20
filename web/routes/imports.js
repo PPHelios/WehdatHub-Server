@@ -39,7 +39,7 @@ const uploadChat = uploads([CHAT], { maxMb: 10, fieldSizeKb: 512 });
 for (const re of [/^\/import\/excel$/, /^\/import\/group$/]) Session.allowMultipart(re);
 
 const ImportTemplate = require("../../lib/importTemplate");
-const TEMPLATE_HEADERS = ["Code / الكود", "Compound / الكمبوند", "Property Type / النوع", "Purpose / بيع او ايجار", "Price / السعر", "Area (sqm) / المساحة", "Bedrooms / الغرف", "Bathrooms / الحمامات", "Floor / الدور", "Finishing / التشطيب", "Delivery / التسليم", "Paid / المدفوع", "Remaining / المتبقي", "Installment / القسط", "Frequency / دورية القسط", "Features / المميزات", "District / المنطقة", "Status / الحالة", "Owner / المالك", "Owner phone / تليفون المالك", "Notes / ملاحظات"];
+const TEMPLATE_HEADERS = ["Code / الكود", "Compound / الكمبوند", "Property Type / النوع", "Purpose / بيع او ايجار", "Price / السعر", "Area (sqm) / المساحة", "Bedrooms / الغرف", "Bathrooms / الحمامات", "Floor / الدور", "Finishing / التشطيب", "Delivery / التسليم", "Paid / المدفوع", "Remaining / المتبقي", "Installment / القسط", "Frequency / نظام القسط", "Features / المميزات", "District / المنطقة", "Status / الحالة", "Owner / المالك", "Owner phone / تليفون المالك", "Notes / ملاحظات"];
 
 /** A ZIP export with photos goes through the WhatsApp file picker. */
 const isZip = (b) => Buffer.isBuffer(b) && b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b;
@@ -290,7 +290,7 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
     { t: ["الدفع", "Payment"], keys: ["down_payment_value", "remaining_amount", "installment_value", "installment_frequency"] },
     { t: ["تواصل وملاحظات", "Contact and notes"], keys: ["owner_name", "owner_phone", "features", "notes"] }
   ];
-  const UC_LABEL = { district: ["المنطقة", "District"], floor: ["الدور", "Floor"], finishing: ["التشطيب", "Finishing"], delivery: ["التسليم", "Delivery"], bathrooms: ["الحمامات", "Bathrooms"], remaining_amount: ["المتبقي", "Remaining"], installment_value: ["القسط", "Installment"], installment_frequency: ["دورية القسط", "Frequency"], features: ["المميزات", "Features"] };
+  const UC_LABEL = { district: ["المنطقة", "District"], floor: ["الدور", "Floor"], finishing: ["التشطيب", "Finishing"], delivery: ["التسليم", "Delivery"], bathrooms: ["الحمامات", "Bathrooms"], remaining_amount: ["المتبقي", "Remaining"], installment_value: ["القسط", "Installment"], installment_frequency: ["نظام القسط", "Frequency"], features: ["المميزات", "Features"] };
   const ucLabel = (k) => (UC_LABEL[k] || CELL_LABEL[k] || Edits.FIELD_LABELS[k] || [k, k])[lang === "en" ? 1 : 0];
   const ucValue = (k, v) => (k === "listing_type" ? (v === "rent" ? L(lang, "إيجار", "Rent") : v === "sale" ? L(lang, "بيع", "Sale") : v) : contactValue(k, v));
   // Discard: this unit is thrown out of the review (kept in the plan, never saved, brought back from the bar above the list).
@@ -432,7 +432,7 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
   const discardedBar =
     chat && !applied && gone.size
       ? html`<form method="post" action="/app/import/${imp.id}/discard" class="card stack" data-discarded-bar><input type="hidden" name="on" value="0">
-  <div class="row"><span>🗑 ${L(lang, `${gone.size} وحدة متجاهلة${goneEarlier ? ` (${goneEarlier} من تحميل قبل كده)` : ""}`, `${gone.size} discarded${goneEarlier ? ` (${goneEarlier} discarded earlier)` : ""}`)}</span><button type="submit" name="scope" value="all" class="secondary small" data-restore-all>${L(lang, "رجّع الكل", "Put all back")}</button></div>
+  <div class="row"><span>🗑 ${L(lang, `${gone.size} وحدة متجاهلة${goneEarlier ? ` (${goneEarlier} من استيراد قبل كده)` : ""}`, `${gone.size} discarded${goneEarlier ? ` (${goneEarlier} discarded earlier)` : ""}`)}</span><button type="submit" name="scope" value="all" class="secondary small" data-restore-all>${L(lang, "رجّع الكل", "Put all back")}</button></div>
   <details><summary>${L(lang, "اعرضهم", "Show them")}</summary><ul>${[...gone].sort((a, b) => a - b).map((n) => {
     const c = (sheetRows || []).find((r) => r.rowNumber === n)?.cells || {};
     return html`<li><span class="muted">${L(lang, "بوست", "Post")} ${n} · ${[c.property_type, c.compound].filter(Boolean).join(" · ")}</span> <button type="submit" name="row" value="${n}" class="secondary small" data-restore="${n}">↩️ ${L(lang, "رجّعها", "Put back")}</button></li>`;
@@ -459,7 +459,7 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
   const tools = batch || readCard || forgetBar ? html`<details class="card stack" data-tools><summary>${icon("tools", 17)} ${chat ? L(lang, "أدوات", "Tools") : L(lang, "أدوات الشيت", "Sheet tools")}</summary>${batch}${readCard}${forgetBar}</details>` : "";
   return html`<div class="import-review ${chat ? "chat-review" : "sheet-review"}">
 <header class="workspace-list-header">
-  <h1>${applied && imp.result ? L(lang, "نتيجة التحميل", "Import results") : L(lang, "مراجعة التحميل", "Review the import")}</h1>
+  <h1>${applied && imp.result ? L(lang, "نتيجة الاستيراد", "Import results") : L(lang, "مراجعة الاستيراد", "Review the import")}</h1>
   ${imp.filename ? html`<bdi class="muted">${imp.filename}</bdi>` : ""}
 </header>
 ${!paged && items.length ? html`<ul data-counts>${KIND_ORDER.filter((k) => counts[k]).map((k) => html`<li data-summary-kind="${k}"><strong>${counts[k]}</strong> ${L(lang, ...KIND_LABEL[k])}</li>`)}</ul>` : ""}
@@ -494,7 +494,7 @@ ${section("forbidden", (rows) => html`<ul>${rows.map((i) => html`<li data-row="$
 ${section("unchanged", (rows) => html`<ul class="muted">${rows.map((i) => html`<li data-row="${i.row}">${where(i)} (${i.code}): ${L(lang, "نفس اللي في التطبيق، مفيش حاجة هتتغير (مش هتتحفظ ولا هتتلمس)", "Same as in the app, nothing to change (not saved or touched)")}${notesOf(i)} ${discardBtn(i)}</li>`)}</ul>`)}
 ${pager}
 ${!extra.dataEntry && (counts.invalid || 0) + (counts.forbidden || 0) ? html`<p class="row" data-failed-download><a class="secondary button" href="/app/import/${imp.id}/failed.xlsx" download>${icon("import", 16)} ${L(lang, `نزّل الصفوف اللي مش هتتسجل (${(counts.invalid || 0) + (counts.forbidden || 0)}) إكسيل بعمود السبب`, `Download the rows that will not import (${(counts.invalid || 0) + (counts.forbidden || 0)}) as Excel, with a Reason column`)}</a></p>` : ""}
-  ${!extra.dataEntry && !chat ? html`<p class="row" data-fixed-download><a class="secondary button" href="/app/import/${imp.id}/fixed.xlsx" download>${icon("import", 16)} ${L(lang, "نزّل الشيت بعد التعديلات (عشان ترفعه تاني من غير ما تتعدل كل مرة)", "Download the fixed sheet (upload it again later without fixing everything)")}</a></p>` : ""}
+  ${!extra.dataEntry && !chat ? html`<p class="row" data-fixed-download><a class="secondary button" href="/app/import/${imp.id}/fixed.xlsx" download>${icon("import", 16)} ${L(lang, "نزّل الشيت بعد التعديلات (عشان ترفعه تاني من غير ما تعدّل كل مرة)", "Download the fixed sheet (upload it again later without fixing everything)")}</a></p>` : ""}
   ${chat && !applied ? html`<p class="card notice" role="status" data-save-summary data-total="${items.length + gone.size}" data-errors="${errorsN}" data-unchanged="${counts.unchanged || 0}" data-discarded="${gone.size}">${summaryLine(lang, readyNew + readyChanged, readyNew, readyChanged, items.length + gone.size - readyNew - readyChanged, errorsN, counts.unchanged || 0, gone.size)}</p>` : ""}
   ${!applied && !chat && ((ready && (paged || tab)) || (!ready && counts.review)) ? html`<p class="muted" data-save-hint>${ready
     ? L(lang, "حفظ كل الجاهز بيشمل كل الصفحات. لو عايز تحفظ اختياراتك بس، استخدم زر حفظ الصفوف اللي علّمتها.", "Save all ready includes rows on other pages and tabs. To save only your selection, use Save the ticked rows.")
@@ -515,7 +515,7 @@ function resultCard(r, lang, undoId = null, left = 0) {
     ? html`<p class="notice ok" role="status" data-apply-summary>${icon("check", 18)} ${L(lang, `اتطبق ${(r.created || []).length + (r.updated || []).length} وحدة.`, `${(r.created || []).length + (r.updated || []).length} units applied.`)}</p>`
     : html`<p class="notice bad" role="alert" data-apply-summary>${L(lang, "مفيش وحدة اتطبقت. شوف السبب تحت.", "No unit was applied. See the reason below.")}</p>`}
   ${r.undone ?html`<p data-undone>${icon("undo", 16)} ${L(lang, "اتراجع عنه. الوحدات المتضافة اتمسحت، والمتعدلة رجعت لقيمها.", "Undone. Units it added are deleted; changed units are back to their earlier values.")}</p>` : ""}
-  ${undoId && !r.undone ? html`<p><a class="secondary button" href="/app/import/${undoId}/undo" data-undo-link>${icon("undo", 16)} ${L(lang, "تراجع عن التحميل ده", "Undo this import")}</a></p>` : ""}
+  ${undoId && !r.undone ? html`<p><a class="secondary button" href="/app/import/${undoId}/undo" data-undo-link>${icon("undo", 16)} ${L(lang, "تراجع عن الاستيراد ده", "Undo this import")}</a></p>` : ""}
   <ul>
     ${line(L(lang, "اتضافت", "Created"), r.created)}
     ${line(L(lang, "اتعدلت", "Updated"), r.updated)}
@@ -591,7 +591,7 @@ function groupPage(imp, lang, cut = 0) {
   const done = results.filter(Boolean).length;
   if (imp.status === "processing") {
     return html`<div id="group-status" hx-get="/app/import/${imp.id}" hx-trigger="every 2s" hx-select="#group-status" hx-swap="outerHTML" class="card">
-  <h1>${icon("chat", 21)} ${L(lang, "جاري قراءة البوستات", "Reading the posts")}</h1>
+  <h1>${icon("chat", 21)} ${L(lang, "بنقرا البوستات", "Reading the posts")}</h1>
   <progress max="${Math.max(1, posts.length)}" value="${done}" aria-label="${L(lang, "قراءة البوستات", "Reading posts")}"></progress>
   <p role="status">${done} / ${posts.length}</p></div>`;
   }
@@ -606,7 +606,7 @@ function groupPage(imp, lang, cut = 0) {
   const said = results.filter((r) => r && !r.error && r.fields?.listing_type).map((r) => r.fields.listing_type);
   const suggest = said.length && said.every((v) => v === said[0]) ? said[0] : null;
   const undecided = !applied && results.some((r) => r && !r.error && !r.fields?.listing_type);
-  return html`<div id="group-status"><h1>${icon("chat", 21)} ${L(lang, "تحميل من الجروب", "Group import")}</h1>
+  return html`<div id="group-status"><h1>${icon("chat", 21)} ${L(lang, "استيراد من الجروب", "Group import")}</h1>
 ${cut > 0 ? html`<p class="card notice" role="status" data-cut-notice>ℹ️ ${L(lang, `${cut} بوست مش متحمّلين لأن الحد ${Chat.MAX_POSTS} بوست.`, `${cut} posts were left out (limit ${Chat.MAX_POSTS}).`)}</p>` : ""}
 ${imp.result ? resultCard(imp.result, lang, imp.canUndo ? imp.id : null) : ""}
 ${undecided ? html`<section class="card stack" data-group-listing-type><p>${L(lang, "في بوستات مش مكتوب فيها بيع ولا إيجار. اختار للكل:", "Some posts do not say sale or rent. Choose for all of them:")}</p>
@@ -624,7 +624,7 @@ ${undecided ? html`<section class="card stack" data-group-listing-type><p>${L(la
   ${r?.duplicate ? html`<p class="warn">⚠️ ${L(lang, "شكلها نفس الوحدة", "Looks like the same unit as")} <a href="/app/units/${encodeURIComponent(r.duplicate)}">${r.duplicate}</a></p>` : ""}
   ${twin ? html`<p class="warn">⚠️ ${L(lang, `شكلها نفس الوحدة في بوست ${r.same_as + 1}`, `Looks like the same unit as post ${r.same_as + 1}`)}</p>` : ""}
   ${r && !r.ok && !r.error ? html`<p class="bad">⛔ ${r.blockers.join("، ")}</p>` : ""}
-  ${r?.error ? html`<p class="bad">❌ ${AiBlock.BLOCKS.includes(r.error) ? AiBlock.text(r.error, lang) : L(lang, "تعذرت قراءته", "Could not be read")}</p>` : ""}
+  ${r?.error ? html`<p class="bad">❌ ${AiBlock.BLOCKS.includes(r.error) ? AiBlock.text(r.error, lang) : L(lang, "مقدرناش نقراه", "Could not be read")}</p>` : ""}
 </li>`;
   })}</ol>
 ${applied ? "" : html`<button type="submit">✅ ${L(lang, "ضيف المختار", "Add the selected units")}</button>`}
@@ -642,7 +642,7 @@ function rangeControls(lang, { data = false, last = true } = {}) {
   const until = data ? raw("data-cp-until") : raw('name="until"');
   return html`<fieldset class="stack" data-range><legend>${L(lang, "حمّل البوستات من", "Import posts from")}</legend>
   <select ${sel} aria-label="${L(lang, "المدى", "Range")}">
-    ${last ? html`<option value="last"${data ? raw(" hidden disabled") : ""}>${L(lang, "من آخر تحميل", "Since last import")}</option>` : ""}
+    ${last ? html`<option value="last"${data ? raw(" hidden disabled") : ""}>${L(lang, "من آخر استيراد", "Since last import")}</option>` : ""}
     <option value="7">${L(lang, "آخر 7 أيام", "Last 7 days")}</option>
     <option value="30" selected>${L(lang, "آخر 30 يوم", "Last 30 days")}</option>
     <option value="90">${L(lang, "آخر 90 يوم", "Last 90 days")}</option>
@@ -654,7 +654,7 @@ function rangeControls(lang, { data = false, last = true } = {}) {
 }
 
 function register(web, { pool, page, assets }) {
-  const importPage = (req, res, body, status = 200) => page(req, res, { title: L(langOf(req), "تحميل", "Import"), nav: "import", body }, status);
+  const importPage = (req, res, body, status = 200) => page(req, res, { title: L(langOf(req), "استيراد", "Import"), nav: "import", body }, status);
 
   /**
    * Reopen the relevant tab on error (0 Excel, 1 WhatsApp) with the message above its form.
@@ -676,7 +676,7 @@ function register(web, { pool, page, assets }) {
     </label>
   </div>
   <p class="muted">${L(lang, "الملف بيتفتح في متصفحك. راجع الصور ورتّبها قبل الحفظ. بنحفظ الصور اللي تختارها بس، من غير فيديوهات.", "Your browser opens the file locally. Review and reorder photos before saving. Only selected photos are saved. Videos are skipped.")}</p>
-  <details class="stack" data-cp-advanced><summary>${icon("settings", 16)} ${L(lang, "إعدادات متقدمة", "Advanced")}</summary>
+  <details class="stack" data-cp-advanced><summary>${icon("settings", 16)} ${L(lang, "إعدادات إضافية", "Advanced")}</summary>
     <label>${L(lang, "أقصى فاصل بين الصور والوصف", "Longest gap between photos and description")}<select data-cp-window>
       <option value="5">5 ${L(lang, "دقايق", "minutes")}</option><option value="10" selected>10 ${L(lang, "دقايق", "minutes")}</option><option value="30">30 ${L(lang, "دقيقة", "minutes")}</option>
     </select></label>
@@ -692,7 +692,7 @@ function register(web, { pool, page, assets }) {
 </div>`;
     const cpScripts = html`<script src="${assets.url("zipread.js")}"></script><script src="${assets.url("chatparse.js")}"></script><script src="${assets.url("chatmatch.js")}"></script><script src="${assets.url("chatfingerprint.js")}"></script><script src="${assets.url("unitBox.js")}"></script><script src="${assets.url("chatphotos.js")}"></script>`;
     return html`<div class="unit-import">
-<header class="workspace-list-header"><h1>${L(lang, "تحميل وحدات", "Import units")}</h1></header>
+<header class="workspace-list-header"><h1>${L(lang, "استيراد وحدات", "Import units")}</h1></header>
 ${tabs("import_tab", [...(dataEntry ? [] : [
   [html`${icon("spreadsheet", 18)}${L(lang, "شيت إكسيل", "Excel sheet")}`, html`${err(0)}<form method="post" action="/app/import/excel" enctype="multipart/form-data" class="card stack" data-xi data-progress data-grid-url="/app/import/excel/grid">
   <input type="hidden" name="_csrf" value="${req.session.csrf}">
@@ -709,7 +709,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
   <button type="submit">${icon("compare", 16)} ${L(lang, "قارن", "Compare")}</button>
   <script src="${assets.url("zipread.js")}" defer></script><script src="${assets.url("xlsxread.js")}" defer></script><script src="${assets.url("ximport.js")}" defer></script>
 </form>`]]),
-  [html`${icon("chat", 18)}${L(lang, "تحميل من واتساب", "WhatsApp import")}`, html`${err(1)}${chatUpload}
+  [html`${icon("chat", 18)}${L(lang, "استيراد من واتساب", "WhatsApp import")}`, html`${err(1)}${chatUpload}
   <details class="card stack" data-paste-import>
     <summary>${L(lang, "من غير صور: الصق البوستات أو حمل شات (.txt)", "Without photos: paste the posts or upload a chat (.txt)")}</summary>
     <form method="post" action="/app/import/group" enctype="multipart/form-data" class="stack" data-progress>
@@ -744,10 +744,10 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
       ],
       text: [20],
       readme: [
-        ["الكود اختياري: لو فاضي النظام يعمله.", "Code is optional: left empty, the system makes one."],
+        ["الكود اختياري: لو فاضي هنعمله تلقائي.", "Code is optional: left empty, the system makes one."],
         ["لازم الكمبوند، النوع، بيع/إيجار، السعر والمساحة وتليفون المالك.", "Compound, property type, sale/rent, price, area and the owner phone are needed."],
         ["السعر يقبل «8.5 مليون» أو 8500000.", "Price accepts '8.5 million' or 8500000."],
-        ["التحميل للمديرين بس، وبتشوف كل صف هيعمل إيه قبل الحفظ.", "Import is for managers; you see what every row will do before anything is saved."]
+        ["الاستيراد للمديرين بس، وبتشوف كل صف هيعمل إيه قبل الحفظ.", "Import is for managers; you see what every row will do before anything is saved."]
       ]
     });
     res.type("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
@@ -792,7 +792,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
     if (missing.length) {
       const name = { code: L(lang, "الكود", "Code"), price_value: L(lang, "السعر", "Price"), area_value: L(lang, "المساحة", "Area") };
       const list = missing.map((k) => name[k] || k).join("، ");
-      return importPage(req, res, importHub(req, { tab: 0, notice: html`<p class="card notice bad" role="alert" data-import-error="empty-column">⚠️ ${L(lang, `العمود ده فاضي في كل الصفوف: ${list}. ملفش اتحفظ حاجة. ضيف القيم وحمل تاني.`, `These columns are empty on every row: ${list}. Nothing was saved. Fill them in and upload again.`)}</p>` }), 422);
+      return importPage(req, res, importHub(req, { tab: 0, notice: html`<p class="card notice bad" role="alert" data-import-error="empty-column">⚠️ ${L(lang, `العمود ده فاضي في كل الصفوف: ${list}. مفيش حاجة اتحفظت. ضيف القيم وحمل تاني.`, `These columns are empty on every row: ${list}. Nothing was saved. Fill them in and upload again.`)}</p>` }), 422);
     }
     const plan = await Imports.planExcel(pool, broker, sheet, { lang });
     const id = await Imports.savePlan(pool, broker, "excel", planPayload(plan, sheet, skippedTabsOf(sheet, sheet.skippedTabs), { rawTabs: sheet.rawTabs, byFileRow: sheet.rawTabs?.length === 1 }), { filename: String(file.originalname || "").slice(0, 120) });
@@ -839,7 +839,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
     const missing = SheetImport.emptyRequired(sheet.rows);
     if (missing.length) {
       const name = { code: L(lang, "الكود", "Code"), price_value: L(lang, "السعر", "Price"), area_value: L(lang, "المساحة", "Area") };
-      return say(422, L(lang, `العمود ده فاضي في كل الصفوف: ${missing.map((k) => name[k] || k).join("، ")}. ملفش اتحفظ حاجة.`, `These columns are empty on every row: ${missing.map((k) => name[k] || k).join(", ")}. Nothing was saved.`), { empty: missing });
+      return say(422, L(lang, `العمود ده فاضي في كل الصفوف: ${missing.map((k) => name[k] || k).join("، ")}. مفيش حاجة اتحفظت.`, `These columns are empty on every row: ${missing.map((k) => name[k] || k).join(", ")}. Nothing was saved.`), { empty: missing });
     }
     const plan = await Imports.planExcel(pool, broker, sheet, { lang });
     const id = await Imports.savePlan(pool, broker, "excel", planPayload(plan, sheet, skippedTabsOf(sheet, req.body?.skipped), { rawTabs: tabs }), { filename: String(req.body?.filename || "").slice(0, 120) });
@@ -860,7 +860,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
     const lastImportAt = range === "last" && chatFp ? (await Decisions.list(pool, broker.agency_id, chatFp)).last_import_at : null;
     const found = Chat.candidatePosts(text, ChatParse.rangeBounds(range, { lastImportAt, since: req.body.since, until: req.body.until }));
     if (file && isZip(file.buffer)) {
-      return importPage(req, res, importHub(req, { tab: 1, notice: html`<p class="card notice bad" role="alert" data-import-error="zip">⚠️ ${L(lang, "الـ zip بالصور بيتفتح من الجزء الأول في الصفحة (تحميل من واتساب).", "A zip with photos goes in the file box at the top of this tab.")}</p>` }), 422);
+      return importPage(req, res, importHub(req, { tab: 1, notice: html`<p class="card notice bad" role="alert" data-import-error="zip">⚠️ ${L(lang, "الـ zip بالصور بيتفتح من الجزء الأول في الصفحة (استيراد من واتساب).", "A zip with photos goes in the file box at the top of this tab.")}</p>` }), 422);
     }
     if (!found.posts.length) {
       return importPage(req, res, importHub(req, { tab: 1, notice: html`<p class="card notice bad" role="alert">🔍 ${L(lang, "ملقيناش بوستات فيها وحدات (سعر ومساحة أو غرف).", "No posts describing a unit (price and area or rooms) were found.")}</p>` }), 422);
@@ -941,16 +941,16 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
     if (!imp || !(await Imports.canUndo(pool, broker, imp))) return next();
     const plan = await Imports.undoPreview(pool, broker.agency_id, imp);
     const names = (list) => list.map((x) => x.code).join("، ");
-    const SKIP_WHY = { changed: ["اتعدلت بإيدك أو اتغيرت من تحميل تاني", "edited by hand or changed by a later import"] };
+    const SKIP_WHY = { changed: ["اتعدلت بإيدك أو اتغيرت من استيراد تاني", "edited by hand or changed by a later import"] };
     return importPage(req, res, html`<section class="card stack" data-undo-confirm>
-  <h1>${L(lang, "تراجع عن التحميل ده؟", "Undo this import?")}</h1>
-  <p>${L(lang, "ده واحد من آخر ١٠ تحميلات اتطبقت في آخر ٣٠ يوم. بيتراجع عن اللي هو كتبه بس، والوحدات اللي اتغيرت بعده متتلمسش.", "This is one of the last 10 imports applied in the last 30 days. It undoes only what it wrote; units changed since are left alone.")}</p>
+  <h1>${L(lang, "تراجع عن الاستيراد ده؟", "Undo this import?")}</h1>
+  <p>${L(lang, "ده واحد من آخر ١٠ عمليات استيراد اتطبقت في آخر ٣٠ يوم. بيتراجع عن اللي هو كتبه بس، والوحدات اللي اتغيرت بعده متتلمسش.", "This is one of the last 10 imports applied in the last 30 days. It undoes only what it wrote; units changed since are left alone.")}</p>
   <ul>
     ${plan.archive.length ? html`<li data-undo-archive>${L(lang, `هنمسح ${plan.archive.length} وحدة اتضافت (بتتحسب من الباقة تاني بعد المسح): `, `Delete ${plan.archive.length} units it added (they stop counting against your plan): `)}<span class="muted">${names(plan.archive)}</span></li>` : ""}
-    ${plan.restore.length ? html`<li data-undo-restore>${L(lang, `هرجّع ${plan.restore.length} وحدة اتعدلت لقيمها القديمة: `, `Put back the earlier values of ${plan.restore.length} units it changed: `)}<span class="muted">${names(plan.restore)}</span></li>` : ""}
-    ${plan.skipped.length ? html`<li data-undo-skipped>${L(lang, `${plan.skipped.length} وحدة متتلمسش: اتعدلت بعد التحميل أو اتشالت. مش هتتغير: `, `${plan.skipped.length} units are left alone: changed or removed since the import. They will not change: `)}<span class="muted">${plan.skipped.map((s) => `${s.code} (${L(lang, ...SKIP_WHY[s.reason])})`).join("، ")}</span></li>` : ""}
+    ${plan.restore.length ? html`<li data-undo-restore>${L(lang, `هنرجّع ${plan.restore.length} وحدة اتعدلت لقيمها القديمة: `, `Put back the earlier values of ${plan.restore.length} units it changed: `)}<span class="muted">${names(plan.restore)}</span></li>` : ""}
+    ${plan.skipped.length ? html`<li data-undo-skipped>${L(lang, `${plan.skipped.length} وحدة متتلمسش: اتعدلت بعد الاستيراد أو اتشالت. مش هتتغير: `, `${plan.skipped.length} units are left alone: changed or removed since the import. They will not change: `)}<span class="muted">${plan.skipped.map((s) => `${s.code} (${L(lang, ...SKIP_WHY[s.reason])})`).join("، ")}</span></li>` : ""}
   </ul>
-  <p class="muted">${L(lang, "الوحدات المتمسحة بتفضل ١٠ أيام في «اتمسحت مؤخراً» وتقدر ترجعها.", "Deleted units stay 10 days in Recently deleted and can be restored.")}</p>
+  <p class="muted">${L(lang, "الوحدات اللي اتمسحت بتفضل ١٠ أيام في «اتمسحت مؤخراً» وتقدر ترجعها.", "Deleted units stay 10 days in Recently deleted and can be restored.")}</p>
   <form method="post" action="/app/import/${imp.id}/undo" class="row">
     <button type="submit" data-undo-confirm-button>${L(lang, "أيوه، تراجع", "Yes, undo")}</button>
     <a class="secondary button" href="/app/import/${imp.id}">${L(lang, "لا، ارجع", "No, go back")}</a>
@@ -1127,7 +1127,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
         ? await Imports.startApplyExcel(pool, broker, imp.id, { rows, lang, resolutions, photoChoices })
         : await Imports.applyGroup(pool, broker, imp.id, { rows, lang });
     if (!result) {
-      return importPage(req, res, html`<p class="card notice bad">⚠️ ${L(lang, "التحميل ده اتطبق قبل كده أو انتهت صلاحيته.", "This import was already applied or has expired.")} <a href="/app/import/${imp.id}">${L(lang, "عرض", "View")}</a></p>`, 409);
+      return importPage(req, res, html`<p class="card notice bad">⚠️ ${L(lang, "الاستيراد ده اتطبق قبل كده أو انتهت صلاحيته.", "This import was already applied or has expired.")} <a href="/app/import/${imp.id}">${L(lang, "عرض", "View")}</a></p>`, 409);
     }
     // A small import is finished before the page loads (no flash of the progress bar); a big one is left running and the page polls.
     if (imp.kind === "excel") {

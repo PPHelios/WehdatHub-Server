@@ -42,7 +42,7 @@ const LIB_MSG = (lang) => ({
   empty: L(lang, "الاسم مطلوب.", "A name is required."),
   too_long: L(lang, "فيه خانة أطول من المسموح.", "A field is longer than allowed."),
   area: L(lang, "المساحة لازم تكون رقم.", "Area must be a number."),
-  duplicate: L(lang, "فيه مشروع بنفس الاسم في المكتبة.", "A project with this name is already in the library."),
+  duplicate: L(lang, "فيه مشروع بنفس الاسم في مشاريع المطورين.", "A project with this name is already in the library."),
   not_found: L(lang, "مالقيناش المشروع ده.", "That project was not found.")
 });
 
@@ -70,7 +70,7 @@ ${msg ? html`<p class="ok" role="status">${msg}</p>` : ""}
 ${searchBox(lang, "/app/library", q, suggestions)}
 ${items.length ? html`<ul class="library-grid">${items.map((g) => html`<li class="ui-card library-item"><strong>${g.name}</strong> <span class="muted">${facts(g)}</span>
   ${g.facts ? html`<p>${g.facts}</p>` : ""}
-  ${g.used ? html`<span class="muted">${L(lang, "عندك نسخة", "You have a copy")}</span>` : html`<form method="post" action="/app/library/${g.id}/use"><button type="submit" class="small">${L(lang, "انسخ لمشاريعك", "Copy to my projects")}</button></form>`}</li>`)}</ul>` : html`<p class="muted">${q ? L(lang, "مفيش مشروع بالاسم ده.", "No project matches that search.") : L(lang, "المكتبة فاضية لسه.", "The library is empty for now.")}</p>`}
+  ${g.used ? html`<span class="muted">${L(lang, "عندك نسخة", "You have a copy")}</span>` : html`<form method="post" action="/app/library/${g.id}/use"><button type="submit" class="small">${L(lang, "انسخ لمشاريعك", "Copy to my projects")}</button></form>`}</li>`)}</ul>` : html`<p class="muted">${q ? L(lang, "مفيش مشروع بالاسم ده.", "No project matches that search.") : L(lang, "مفيش مشاريع مطورين لسه.", "The library is empty for now.")}</p>`}
 ${pager(lang, "/app/library", q, pageNo, pages)}` });
   }));
 
@@ -94,7 +94,7 @@ ${searchBox(lang, "/app/owner/library", q, suggestions)}
 ${items.length ? html`<ul class="library-grid">${items.map((g) => html`<li class="ui-card library-item"><strong>${g.name}</strong> <span class="muted">${facts(g)}</span> <span class="muted">${g.published ? L(lang, "منشور", "Published") : L(lang, "مسودة", "Draft")}</span>
   ${g.facts ? html`<p>${g.facts}</p>` : ""}
   <p class="row"><a class="btn secondary small" href="/app/owner/library/${g.id}/edit">${L(lang, "تعديل", "Edit")}</a>
-  <form method="post" action="/app/owner/library/${g.id}/${g.published ? "hide" : "publish"}"><button type="submit" class="${g.published ? "secondary " : ""}small">${g.published ? L(lang, "اخفِ", "Hide") : L(lang, "انشر", "Publish")}</button></form></p></li>`)}</ul>` : html`<p class="muted">${q ? L(lang, "مفيش مشروع بالاسم ده.", "No project matches that search.") : L(lang, "المكتبة فاضية لسه.", "The library is empty for now.")}</p>`}
+  <form method="post" action="/app/owner/library/${g.id}/${g.published ? "hide" : "publish"}"><button type="submit" class="${g.published ? "secondary " : ""}small">${g.published ? L(lang, "اخفِ", "Hide") : L(lang, "انشر", "Publish")}</button></form></p></li>`)}</ul>` : html`<p class="muted">${q ? L(lang, "مفيش مشروع بالاسم ده.", "No project matches that search.") : L(lang, "مفيش مشاريع مطورين لسه.", "The library is empty for now.")}</p>`}
 ${pager(lang, "/app/owner/library", q, pageNo, pages)}` });
   }));
 
@@ -107,7 +107,7 @@ ${pager(lang, "/app/owner/library", q, pageNo, pages)}` });
     const g = await Lib.getOne(pool, req.session.broker, req.params.id);
     if (!g) return res.status(404).send("Not found");
     return page(req, res, { title: L(lang, "تعديل المشروع", "Edit project"), nav: "ownerlibrary", body: html`${pageHeading({ title: g.name, glyph: "book" })}
-<p class="muted">${L(lang, "التعديل مابينشرش المشروع. النشر والإخفاء من صفحة المكتبة.", "Editing does not publish. Publish or hide from the library page.")}</p>
+<p class="muted">${L(lang, "التعديل مابينشرش المشروع. النشر والإخفاء من صفحة مشاريع المطورين.", "Editing does not publish. Publish or hide from the library page.")}</p>
 ${fieldsForm(lang, `/app/owner/library/${g.id}/edit`, g)}` });
   }));
 

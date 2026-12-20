@@ -34,7 +34,7 @@ const ROLE = { shared: ["لكل الوحدات", "All units"], layout: ["مخط�
 const T = (map, k, lang) => (map[k] || [k, k])[lang === "en" ? 1 : 0];
 
 function layoutText(l, lang) {
-  return [l.label, l.unit_type, l.area ? `${l.area} m²` : null, l.bedrooms !== null && l.bedrooms !== undefined ? L(lang, `${l.bedrooms} غرف`, `${l.bedrooms} bed`) : null].filter(Boolean).join(" · ");
+  return [l.label, l.unit_type, l.area ? `${l.area} ${L(lang, "م²", "m²")}` : null, l.bedrooms !== null && l.bedrooms !== undefined ? L(lang, `${l.bedrooms} غرف`, `${l.bedrooms} bed`) : null].filter(Boolean).join(" · ");
 }
 
 /** The project page's gallery card. reading = the agency's document-reading usage (managers). */
@@ -67,7 +67,7 @@ function gallerySection(lang, manager, data, { reading = null, query = {} } = {}
         ? html`<form method="post" action="${base}/${i.id}" class="stack">
         <select name="role" aria-label="${L(lang, "الدور", "Role")}">${Object.keys(ROLE).map((r) => html`<option value="${r}"${r === i.role ? html` selected` : ""}>${T(ROLE, r, lang)}</option>`)}</select>
         ${i.role === "layout" && units.length
-          ? html`<details${i.match_status === "unsure" ? html` open` : ""}><summary>${L(lang, "الوحدات", "Units")}</summary>${units.map((u) => html`<label><input type="checkbox" name="unit" value="${u.id}"${(i.listing_ids || []).includes(u.id) ? html` checked` : ""}> ${u.code}${u.area_value ? ` · ${Number(u.area_value)} m²` : ""}${u.bedrooms !== null && u.bedrooms !== undefined ? ` · ${u.bedrooms}🛏` : ""}</label>`)}<input type="hidden" name="units_sent" value="1"></details>`
+          ? html`<details${i.match_status === "unsure" ? html` open` : ""}><summary>${L(lang, "الوحدات", "Units")}</summary>${units.map((u) => html`<label><input type="checkbox" name="unit" value="${u.id}"${(i.listing_ids || []).includes(u.id) ? html` checked` : ""}> ${u.code}${u.area_value ? ` · ${Number(u.area_value)} ${L(lang, "م²", "m²")}` : ""}${u.bedrooms !== null && u.bedrooms !== undefined ? ` · ${u.bedrooms}🛏` : ""}</label>`)}<input type="hidden" name="units_sent" value="1"></details>`
           : ""}
         <div class="row"><button type="submit" class="secondary">${L(lang, "حفظ", "Save")}</button>
         <button type="submit" class="link danger" formaction="${base}/${i.id}/delete" data-confirm="${L(lang, "تمسح الصورة دي؟ مش هينفع ترجعها.", "Delete this photo? This can't be undone.")}">${L(lang, "حذف", "Delete")}</button></div>
@@ -85,7 +85,7 @@ function gallerySection(lang, manager, data, { reading = null, query = {} } = {}
     <p class="muted">${L(lang, `بيبص على كل صورة أو صفحة ويحدد هي منظور أو خدمات أو مخطط عام أو مخطط وحدة. المخطط بيتقرا (النوع والمساحة والغرف) ويتربط بالوحدات المناسبة تلقائي، والصور المش مهمة بتتخفي. بيفيد لو رفعت بروشور PDF أو صور كتير مخلوطة. بيخصم من صفحات الشهر (فاضل ${reading.left}). من غيره كل الصور بتتضاف «لكل الوحدات» وتقدر تغيّر دور كل صورة بإيدك.`, `Looks at each photo or page and decides: render, amenity, master plan or unit layout. A layout is read (type, area, bedrooms) and attached to the matching units by itself, and unhelpful pages are hidden. Useful for a PDF brochure or many mixed images. It uses this month's pages (${reading.left} left). Without it every photo is added for all units and you can change each one's role by hand.`)}</p>`
       : html`<p class="muted">${L(lang, "قراءة الملفات مقفولة: الصور بتتضاف «لكل الوحدات» وتقدر تغيّر دور كل صورة.", "Document reading is off: photos are added for all units and you can change each one's role.")}</p>`}
     <p class="muted">${L(lang, "لمخطط الوحدة من غير ذكاء اصطناعي: سمّي الصورة بكود الوحدة أو بالمساحة (مثلاً «layout 120m 3BR») فتتربط لوحدها.", "For a unit layout without AI: name the photo with the unit code or the size (for example “layout 120m 3BR”) and it attaches by itself.")}</p>
-    <button type="submit" class="secondary">${L(lang, "تحميل", "Upload")}</button>
+    <button type="submit" class="secondary">${L(lang, "رفع", "Upload")}</button>
   </form>`
     : ""}
 </section>`;

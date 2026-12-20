@@ -49,15 +49,15 @@ function loginForm({ pre, next, message = null, lang = "ar" }) {
   <div class="auth-head">
     <span class="auth-mark" aria-hidden="true">${MARK}</span>
     <h1>${L(lang, "الدخول", "Sign in")}</h1>
-    <p class="muted">${L(lang, "اكتب رقم الموبايل المسجل وهيوصلك رابط الدخول على البوت.", "Enter your registered mobile and a sign-in link reaches you through the bot.")}</p>
+    <p class="muted">${L(lang, "اكتب رقم الموبايل المسجل وهيوصلك لينك الدخول على البوت.", "Enter your registered mobile and a sign-in link reaches you through the bot.")}</p>
   </div>
   ${message ? html`<p class="notice card">${message}</p>` : ""}
   <form method="post" action="/app/login" class="stack">
     <input type="hidden" name="_csrf" value="${pre}">
     <input type="hidden" name="next" value="${next}">
     ${phoneField(lang, { name: "phone", label: L(lang, "رقم الموبايل", "Mobile number"), required: true })}
-    <button type="submit">${L(lang, "ابعتلي رابط الدخول", "Send me a sign-in link")}</button>
-    <button type="submit" name="mode" value="code" class="secondary">${L(lang, "ابعتلي كود بدل الرابط", "Send me a code instead")}</button>
+    <button type="submit">${L(lang, "ابعتلي لينك الدخول", "Send me a sign-in link")}</button>
+    <button type="submit" name="mode" value="code" class="secondary">${L(lang, "ابعتلي كود بدل اللينك", "Send me a code instead")}</button>
   </form>
   <div id="passkey-login" class="stack" data-csrf="${pre}" data-next="${next}" hidden>
     <p class="or"><span>${L(lang, "أو", "or")}</span></p>
@@ -87,13 +87,13 @@ function codeForm({ pre, next, phone, message = null, lang = "ar" }) {
     <label>${L(lang, "الكود (6 أرقام)", "Code (6 digits)")} <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9٠-٩]{6}" maxlength="6" required dir="ltr"></label>
     <button type="submit">${L(lang, "دخول", "Sign in")}</button>
   </form>
-  <p class="muted"><a class="btn secondary small" href="/app/login">${L(lang, "ارجع وابعت رابط بدل كده", "Go back and send a link instead")}</a></p>
+  <p class="muted"><a class="btn secondary small" href="/app/login">${L(lang, "ارجع وابعت لينك بدل كده", "Go back and send a link instead")}</a></p>
 </div>`;
 }
 
 const expiredPage = (lang) => html`<div class="card notice bad">
-  <h1>⌛ ${L(lang, "الرابط ده انتهى أو اتستخدم قبل كده", "This link has expired or was already used")}</h1>
-  <p>${lang === "en" ? html`Send <strong>"login"</strong> to the WehdatHub bot for a new link.` : html`ابعت <strong>«دخول»</strong> لبوت WehdatHub عشان يوصلك رابط جديد.`}</p>
+  <h1>⌛ ${L(lang, "اللينك ده انتهى أو اتستخدم قبل كده", "This link has expired or was already used")}</h1>
+  <p>${lang === "en" ? html`Send <strong>"login"</strong> to the WehdatHub bot for a new link.` : html`ابعت <strong>«دخول»</strong> لبوت WehdatHub عشان يوصلك لينك جديد.`}</p>
   <p><a class="btn secondary small" href="/app/login">${L(lang, "صفحة الدخول", "Sign-in page")}</a></p>
 </div>`;
 
@@ -155,7 +155,7 @@ function register(web, { pool, page }) {
         lang: req.lang,
         message: L(
           req.lang,
-          "📲 لو الرقم ده مسجل، هيوصلك رابط الدخول على بوت تيليجرام خلال دقيقة. لو موصلش، ابعت «دخول» للبوت مباشرة.",
+          "📲 لو الرقم ده مسجل، هيوصلك لينك الدخول على بوت تيليجرام خلال دقيقة. لو موصلش، ابعت «دخول» للبوت مباشرة.",
           "📲 If this number is registered, a sign-in link reaches you through the Telegram bot within a minute. If not, send \"login\" to the bot directly."
         )
       })
@@ -171,7 +171,7 @@ function register(web, { pool, page }) {
   <h1>⏳ ${L(req.lang, "بنفتح WehdatHub…", "Opening WehdatHub…")}</h1>
   <p class="muted" data-tg-status hidden>${L(
     req.lang,
-    "افتح الموقع من زرار WehdatHub في بوت تيليجرام، أو ادخل برابط «دخول».",
+    "افتح الموقع من زرار WehdatHub في بوت تيليجرام، أو ادخل بلينك «دخول».",
     "Open the website from the WehdatHub button in the Telegram bot, or sign in with a \"login\" link."
   )} <a href="/app/login">${L(req.lang, "الدخول", "Sign in")}</a></p>
 </div>`
@@ -255,7 +255,7 @@ function register(web, { pool, page }) {
     // The token is in this URL: never send it to another site in a Referer.
     res.set("Referrer-Policy", "no-referrer");
     const broker = await WebAuth.peekLoginToken(pool, req.query.t);
-    if (!broker) return page(req, res, { title: L(req.lang, "الرابط انتهى", "Link expired"), langSwitch: true, body: expiredPage(req.lang) }, 410);
+    if (!broker) return page(req, res, { title: L(req.lang, "اللينك انتهى", "Link expired"), langSwitch: true, body: expiredPage(req.lang) }, 410);
     const pre = S.issuePreToken(req, res);
     const en = broker.preferred_lang === "en";
     return page(req, res, {
@@ -263,7 +263,7 @@ function register(web, { pool, page }) {
       lang: en ? "en" : "ar",
       body: html`<div class="card">
   <h1>${en ? `👋 Hello ${broker.name}` : `👋 أهلاً ${broker.name}`}</h1>
-  <p>${en ? "Tap to sign in to WehdatHub on this device (you stay signed in for 10 days)." : "اضغط للدخول على WehdatHub من الجهاز ده (هتفضل مسجل 10 أيام)."}</p>
+  <p>${en ? "Tap to sign in to WehdatHub on this device (you stay signed in for 10 days)." : "دوس للدخول على WehdatHub من الجهاز ده (هتفضل مسجل 10 أيام)."}</p>
   <form method="post" action="/app/login/confirm">
     <input type="hidden" name="_csrf" value="${pre}">
     <input type="hidden" name="t" value="${req.query.t}">
@@ -279,7 +279,7 @@ function register(web, { pool, page }) {
     const gate = await RateLimit.hit(pool, `login_confirm:ip:${req.ip}`, RateLimit.LIMITS.loginConfirmIp);
     if (!gate.allowed) return tooMany(page, req, res, gate);
     const broker = await WebAuth.consumeLoginToken(pool, req.body.t);
-    if (!broker) return page(req, res, { title: L(req.lang, "الرابط انتهى", "Link expired"), langSwitch: true, body: expiredPage(req.lang) }, 410);
+    if (!broker) return page(req, res, { title: L(req.lang, "اللينك انتهى", "Link expired"), langSwitch: true, body: expiredPage(req.lang) }, 410);
     // A new session id on every sign-in (no session fixation); an older session in this browser ends.
     if (req.sid) await WebAuth.revokeSession(pool, req.sid);
     const { sid } = await WebAuth.createSession(pool, broker, { userAgent: req.get("user-agent") });

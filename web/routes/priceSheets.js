@@ -58,7 +58,7 @@ const ROW_ERRORS = {
   status: ["حالة مش مفهومة (متاح / مباع)", "Unreadable status (available / sold)"]
 };
 const typeLabel = (t) => t || "—";
-const areaText = (e) => (e.area ? `${e.area}${e.area_to ? `–${e.area_to}` : ""} m²` : "—");
+const areaText = (e, lang) => (e.area ? `${e.area}${e.area_to ? `–${e.area_to}` : ""} ${L(lang, "م²", "m²")}` : "—");
 
 /** The project page's prices card (C2). */
 const SYNC_STATUS = {
@@ -101,7 +101,7 @@ function readForm(lang, base, reading) {
     <input type="hidden" name="confirmed" value="0" data-confirmed>
     <p class="muted" data-ai-estimate aria-live="polite">${L(lang, `كل صفحة = ${reading.credits_per_page} رصيد (المتبقي ${reading.credits_left}). اختار الملف والصفحات وهيظهر التكلفة بالظبط قبل ما تدوس.`, `Each page = ${reading.credits_per_page} credits (${reading.credits_left} left). Pick the file and pages and the exact cost shows before you press.`)}</p>
     <p class="muted" data-pages-left="${reading.left}">${L(lang, `افتح الملف واكتب أرقام صفحات جداول الأسعار بس (${Reading.MAX_PAGES} بالكتير). الرصيد يكفي لـ ${reading.left} صفحة الشهر الحالي. الذكاء الاصطناعي بينقل اللي مكتوب بس، وهتراجع كل حاجة قبل الحفظ.`, `Open the file and enter only the pages with price tables (at most ${Reading.MAX_PAGES}). Your credits cover ${reading.left} pages this month. The AI copies only what the page shows, and you check everything before it is saved.`)}</p>
-    <button type="submit" class="secondary">${L(lang, "اقرا ومعاينة", "Read and preview")} <span class="muted" data-estimate-cost></span></button>
+    <button type="submit" class="secondary">${L(lang, "اقرا وراجع قبل الحفظ", "Read and preview")} <span class="muted" data-estimate-cost></span></button>
   </form>`;
 }
 
@@ -142,10 +142,10 @@ function previewPage(lang, project, sheet) {
   const by = (a) => sheet.entries.filter((e) => e.action === a);
   const s = sheet.summary || {};
   const errText = (e) => (ROW_ERRORS[e] || [e, e])[lang === "en" ? 1 : 0];
-  const row = (e, extra = "") => html`<tr><td dir="ltr">${e.rowNumber ?? ""}</td><td dir="ltr">${e.dev_code || L(lang, "موديل", "Model")}</td><td>${typeLabel(e.property_type)}${e.bedrooms !== null && e.bedrooms !== undefined ? ` · ${e.bedrooms}` : ""}</td><td dir="ltr">${areaText(e)}</td>${extra}</tr>`;
+  const row = (e, extra = "") => html`<tr><td dir="ltr">${e.rowNumber ?? ""}</td><td dir="ltr">${e.dev_code || L(lang, "موديل", "Model")}</td><td>${typeLabel(e.property_type)}${e.bedrooms !== null && e.bedrooms !== undefined ? ` · ${e.bedrooms}` : ""}</td><td dir="ltr">${areaText(e, lang)}</td>${extra}</tr>`;
   const live = sheet.status === "preview";
   return html`<p><a class="btn secondary small" href="${base}#prices">‹ ${project.name}</a></p>
-<h1>🏷️ ${L(lang, "معاينة شيت الأسعار", "Price sheet preview")}</h1>
+<h1>🏷️ ${L(lang, "مراجعة شيت الأسعار", "Price sheet preview")}</h1>
 ${sheet.source === "ai" ? html`<p class="card notice" data-ai-sheet>🤖 ${L(lang, "الأسعار دي اتقرت بالذكاء الاصطناعي من الملف؛ راجعها مع الملف قبل التطبيق. رقم الصف = الصفحة × 1000 + الصف.", "These prices were read by AI from the file; check them against it before applying. Row number = page × 1000 + row.")}${sheet.summary?.ai?.failed?.length ? html` <strong>${L(lang, `صفحات متقرتش: ${sheet.summary.ai.failed.join("، ")}`, `Pages not read: ${sheet.summary.ai.failed.join(", ")}`)}</strong>` : ""}</p>` : ""}
 <p class="muted">${sheet.file_name || ""} · <span dir="ltr">${day(sheet.created_at)}</span>${live ? "" : html` · <strong>${sheet.status === "applied" ? L(lang, "اتطبق", "Applied") : L(lang, "اتلغى", "Discarded")}</strong>`}</p>
 <p data-summary>🆕 ${s.new || 0} ${L(lang, "جديد", "new")} · ✏️ ${s.changed || 0} ${L(lang, "متغير", "changed")} · ➖ ${s.removed || 0} ${L(lang, "مش موجود في الشيت", "no longer listed")} · ✅ ${s.same || 0} ${L(lang, "زي ما هو", "unchanged")} · ⚠️ ${(s.invalid || 0) + (s.repeated || 0)} ${L(lang, "صفوف فيها مشكلة", "rows with problems")}</p>

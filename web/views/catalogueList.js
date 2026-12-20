@@ -11,7 +11,7 @@ const { guidedEmpty } = require("./empty");
 const { projectCard } = require("./projectCard");
 
 const { L } = require("../../lib/copy");
-const STATUS = { launching: ["إطلاق جديد", "New launch"], selling: ["متاح", "Selling"], sold_out: ["اتباع", "Sold out"] };
+const STATUS = { launching: ["لونش جديد", "New launch"], selling: ["متاح", "Selling"], sold_out: ["اتباع بالكامل", "Sold out"] };
 const money = (n, lang) => {
   const v = Number(n);
   if (!(v > 0)) return null;
@@ -48,11 +48,11 @@ function listPage(lang, d) {
   return html`${pageHeading({ title: L(lang, "كتالوج المطورين", "Developer catalogue"), glyph: "building", actions: html`${manager && !state.archived ? html`<a class="btn" href="/app/catalogue/projects/new" data-new-project>${L(lang, "مشروع جديد", "New project")}</a>` : ""}${manager ? html`<a class="btn secondary" href="/app/library">${L(lang, "مكتبة المشاريع", "Project library")}</a><a class="btn secondary" href="/app/catalogue/updates" data-quick-updates>${L(lang, "تحديث سريع", "Quick update")}</a>` : ""}<a class="btn secondary" href="/app/catalogue${state.archived ? "" : "?archived=1"}">${state.archived ? L(lang, "المشاريع الحالية", "Current projects") : L(lang, "المؤرشفة", "Archived")}</a>` })}
 ${notice || ""}
 <form method="get" action="/app/catalogue" class="ui-card stack csearch" role="search" data-csearch data-url="/app/catalogue/search-box"
-  data-msg-places="${L(lang, "الأماكن", "Places")}" data-msg-features="${L(lang, "المميزات", "Features")}" data-msg-developers="${L(lang, "المطورين", "Developers")}" data-msg-projects="${L(lang, "المشاريع", "Projects")}" data-msg-text="${L(lang, "ابحث عن «%s» في كل التفاصيل", "Search “%s” in every detail")}">
+  data-msg-places="${L(lang, "الأماكن", "Places")}" data-msg-features="${L(lang, "المميزات", "Features")}" data-msg-developers="${L(lang, "المطورين", "Developers")}" data-msg-projects="${L(lang, "المشاريع", "Projects")}" data-msg-text="${L(lang, "دوّر على «%s» في كل التفاصيل", "Search “%s” in every detail")}">
   <div class="ubox">
     <div class="ubox-field" data-csearch-field>
       ${chips(lang, state, labels)}
-      <input type="search" class="ubox-input" name="pq" value="${state.pq || ""}" maxlength="80" autocomplete="off" data-csearch-input aria-label="${L(lang, "بحث", "Search")}" placeholder="${L(lang, "ابحث: مكان، ميزة، مطور، اسم مشروع…", "Search: a place, a feature, a developer, a project…")}">
+      <input type="search" class="ubox-input" name="pq" value="${state.pq || ""}" maxlength="80" autocomplete="off" data-csearch-input aria-label="${L(lang, "بحث", "Search")}" placeholder="${L(lang, "دوّر: مكان، ميزة، مطور، اسم مشروع…", "Search: a place, a feature, a developer, a project…")}">
     </div>
     <div class="ubox-list" data-csearch-list role="listbox" hidden></div>
   </div>

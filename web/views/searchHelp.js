@@ -5,7 +5,7 @@ const { html } = require("../html");
 const { GROUPS } = require("../../domain/searchQuestions");
 
 const T = (lang, pair) => pair[lang === "en" ? 1 : 0];
-const ROLE = { o: ["صاحب الشركة والمدير", "Owner and manager"], t: ["قائد الفريق", "Team lead"], b: ["البروكر", "Broker"], d: ["مدخل البيانات", "Data entry"] };
+const ROLE = { o: ["صاحب الشركة والمدير", "Owner and manager"], t: ["تيم ليد", "Team lead"], b: ["البروكر", "Broker"], d: ["مدخل البيانات", "Data entry"] };
 const EXAMPLE = { name: ["منى", "Mona"], client: ["أحمد", "Ahmed"], area: ["التجمع", "New Cairo"], code: ["A-100", "A-100"] };
 
 // The page is open to everyone, so names and places are made-up examples, never account data.

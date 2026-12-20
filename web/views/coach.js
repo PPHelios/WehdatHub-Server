@@ -9,7 +9,7 @@ const { L } = require("../../lib/copy");
 const TIPS = {
   hubTabs: ["اتنقّل بين الأقسام من هنا.", "Switch between sections from here."],
   leadSwipe: ["دوس على 📞 عشان تتصل، أو على ✓ عشان تسجّل مكالمة.", "Tap 📞 to call, or ✓ to log a call."],
-  mic: ["دوس مطوّل على الميكروفون وقول طلبك.", "Hold the mic and say what you need."]
+  mic: ["خليك دايس على المايك وقول طلبك.", "Hold the mic and say what you need."]
 };
 
 function coachTip(id, broker, lang) {

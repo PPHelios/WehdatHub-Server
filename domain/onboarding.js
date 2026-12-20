@@ -14,7 +14,7 @@ function welcome({ manager = false, telegram = false } = {}, lang = "ar") {
     { text: pick(["سجّل ليد برقمه، والبرنامج يفكرك تتابعه ويقولك لما تنزل وحدة تناسبه.", "Save a client by phone; you get follow-up reminders and units that fit them."], lang), href: "/app/leads" },
     { text: pick(["اعرف حدود باقتك: رسايل الذكاء الاصطناعي والفويس وقراية قوايم الأسعار والوحدات.", "Know your plan's limits: AI messages, voice notes, price-list reading and units."], lang), href: manager ? "/app/dashboard#limits" : "/app/plan" },
     manager && { text: pick(["حدد سعر الدولار واليورو من «الاستخدام» عشان أسعار الوحدات بالعملة دي تتطابق في البحث.", "Set the dollar and euro rates under Usage so dollar and euro unit prices match in search."], lang), href: "/app/usage" },
-    manager && { text: pick(["ضيف فريقك من «الفريق والقواعد».", "Invite your team from \"Team and rules\"."], lang), href: "/app/team" }
+    manager && { text: pick(["ضيف فريقك من «الفريق».", "Invite your team from \"Team and rules\"."], lang), href: "/app/team" }
   ].filter(Boolean);
   return { title: pick(["👋 أهلاً بيك في WehdatHub", "👋 Welcome to WehdatHub"], lang), steps };
 }
@@ -22,7 +22,7 @@ function welcome({ manager = false, telegram = false } = {}, lang = "ar") {
 /** The "?" tip of each main screen (by its nav key). */
 const TIPS = {
   search: [
-    ["اكتب طلب الليد بكلامك، أو اضغط المايك واتكلم: النوع، المكان، الغرف، السعر.", "Type the client's request in your own words, or tap the mic and speak: type, place, bedrooms, price."],
+    ["اكتب طلب الليد بكلامك، أو دوس على المايك واتكلم: النوع، المكان، الغرف، السعر.", "Type the client's request in your own words, or tap the mic and speak: type, place, bedrooms, price."],
     ["النتايج من وحدات شركتك والكتالوج بس.", "Results come from your agency's units and the catalogue only."],
     ["افتح الوحدة وابعت رابطها أو صورها للعميل.", "Open a unit to send its link or photos to the client."],
     ["مفيش نتيجة؟ احفظه طلب ليد ويوصلك تنبيه لما تنزل وحدة مناسبة.", "Nothing found? Save it as a client request and get alerted when a unit fits."]
@@ -36,7 +36,7 @@ const TIPS = {
   units: [
     ["كل وحدات شركتك المتاحة، ودوّر بالكود أو المكان.", "All your agency's available units; search by code or place."],
     ["افتح الوحدة للتعديل أو الفلاير أو إرسال الصور.", "Open a unit to edit it, make a flyer or send its photos."],
-    ["اللي اتباعت أو اتأرشف بيفضل في السجل ومش بيظهر للعملاء.", "Sold or archived units stay on record and are hidden from clients."]
+    ["اللي اتباعت أو اتأرشفت بيفضل في السجل ومش بيظهر للعملاء.", "Sold or archived units stay on record and are hidden from clients."]
   ],
   add: [
     ["اكتب التفاصيل أو سجّل فويس، والبرنامج يملا الخانات.", "Type the details or record a voice note; the form fills itself."],
@@ -56,14 +56,14 @@ const TIPS = {
     ["المديرين بيشوفوا صفقات الفريق كله.", "Managers see the whole team's deals."]
   ],
   import: [
-    ["حمل شيت إكسيل أو شات واتساب فيه وحداتك.", "Upload an Excel sheet or a WhatsApp chat with your units."],
+    ["ارفع شيت إكسيل أو شات واتساب فيه وحداتك.", "Upload an Excel sheet or a WhatsApp chat with your units."],
     ["راجع اللي اتقرا قبل الحفظ.", "Review what was read before saving."],
     ["الوحدات المكررة بتتعلّم عشان متتضافش مرتين.", "Duplicates are flagged so nothing is added twice."]
   ],
   catalogue: [
     ["مشاريع المطورين بأسعارها وأنظمة السداد.", "Developers' projects with prices and payment plans."],
-    ["المديرين بيحملوا شيت الأسعار والبروشور والصور.", "Managers upload price sheets, brochures and photos."],
-    ["قراية قوايم الأسعار (PDF وصور) بالذكاء الاصطناعي ليها حد صفحات شهري ومقفولة لحد ما صاحب التطبيق يفتحها؛ شيت إكسيل بيتقرا ببلاش.", "AI reading of price lists (PDF and photos) has a monthly page limit and is off until the app owner switches it on; an Excel sheet is read free."],
+    ["المديرين بيرفعوا شيت الأسعار والبروشور والصور.", "Managers upload price sheets, brochures and photos."],
+    ["قراية قوايم الأسعار (PDF وصور) بالذكاء الاصطناعي ليها حد صفحات شهري ومقفولة لحد ما إدارة المنصة تفتحها؛ شيت إكسيل بيتقرا ببلاش.", "AI reading of price lists (PDF and photos) has a monthly page limit and is off until the app owner switches it on; an Excel sheet is read free."],
     ["ابعت للعميل رابط المشروع أو الوحدة.", "Send the client the project or unit link."]
   ],
   commissions: [
@@ -74,7 +74,7 @@ const TIPS = {
   dashboard: [
     ["أرقام شركتك: وحدات، ليدز، صفقات.", "Your agency's numbers: units, clients, deals."],
     ["مين بيرد على الليدز أسرع ومين متأخر.", "Who answers clients fastest and who is late."],
-    ["اضغط على أي رقم تشوف تفاصيله.", "Tap any number for its details."]
+    ["دوس على أي رقم تشوف تفاصيله.", "Tap any number for its details."]
   ]
 };
 
@@ -108,7 +108,7 @@ function nudge(day, progress, lang = "ar") {
   const steps = [
     !progress.telegram && {
       title: ["📲 اربط تيليجرام", "📲 Link Telegram"],
-      body: ["من غير تيليجرام مش هتوصلك التنبيهات على موبايلك. افتح الإعدادات واضغط ربط تيليجرام.", "Without Telegram, alerts don't reach your phone. Open Settings and tap Link Telegram."],
+      body: ["من غير تيليجرام مش هتوصلك التنبيهات على موبايلك. افتح الإعدادات ودوس ربط تيليجرام.", "Without Telegram, alerts don't reach your phone. Open Settings and tap Link Telegram."],
       url: "/app/onboarding/telegram"
     },
     !progress.units && {

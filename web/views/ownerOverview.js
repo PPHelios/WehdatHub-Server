@@ -9,7 +9,7 @@ const { L } = require("../../lib/copy");
 const UI = require("./ui");
 const Charts = require("./charts");
 
-const notEnough = (lang) => L(lang, "مش كفاية البيانات لسه", "Not enough data yet");
+const notEnough = (lang) => L(lang, "البيانات لسه مش كفاية", "Not enough data yet");
 const pctOrCount = (r, lang) => (r.enough && r.pct !== null ? { value: `${r.pct}%`, delta: "" } : { value: `${r.part} / ${r.whole}`, delta: notEnough(lang) });
 const money = (n, lang) => `${Math.round(Number(n) || 0).toLocaleString("en-US")} ${L(lang, "جنيه", "EGP")}`;
 

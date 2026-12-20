@@ -50,7 +50,7 @@ function register(web, { pool, page, assets = null }) {
     const offset = Math.max(0, Number(req.query.offset) || 0);
     const out = await ColdCalls.listDoNotContact(pool, req.session.broker, { q, offset });
     if (out.error) return next();
-    return ccPage(req, res, L(lang, "ممنوع الاتصال", "Do not contact"), V.doNotContactPage({ ...out, q, offset, lang, csrf: req.session.csrf }));
+    return ccPage(req, res, L(lang, "أرقام ما تتكلمش", "Do not contact"), V.doNotContactPage({ ...out, q, offset, lang, csrf: req.session.csrf }));
   });
 
 

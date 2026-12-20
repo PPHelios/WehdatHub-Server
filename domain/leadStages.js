@@ -11,8 +11,8 @@ const STAGE_LABELS = {
   reservation: ["🏷️ حجز / EOI", "🏷️ Reservation"],
   won: ["✅ اتقفلت", "✅ Won"],
   lost: ["❌ ما تمّتش", "❌ Lost"],
-  future_opportunity: ["🌱 فرصة مستقبلية", "🌱 Future opportunity"],
-  junk: ["🗑️ سبام / غير صالح", "🗑️ Junk"]
+  future_opportunity: ["🌱 قدام شوية", "🌱 Future opportunity"],
+  junk: ["🗑️ سبام / رقم غلط", "🗑️ Junk"]
 };
 const CLOSED = ["won", "lost", "junk"];
 /** SQL list of closed stages, e.g. `stage NOT IN ${CLOSED_SQL}`: the one definition of an open lead. */
@@ -31,9 +31,9 @@ const WANTS_UNIT = ["buyer", "tenant"];
 
 const LAWFUL_BASES = ["client_request", "consent", "existing_client"];
 const BASIS_LABELS = {
-  client_request: ["الليد طلب التواصل", "The lead asked to be contacted"],
-  consent: ["موافقة العميل", "The lead's consent"],
-  existing_client: ["عميل حالي للشركة", "An existing client of the agency"]
+  client_request: ["العميل طلب نتواصل معاه", "The lead asked to be contacted"],
+  consent: ["بموافقة العميل", "The lead's consent"],
+  existing_client: ["عميل حالي في الشركة", "An existing client of the agency"]
 };
 
 const FOLLOW_UP_KINDS = ["call", "viewing"];
@@ -50,7 +50,7 @@ const SOURCES = [
   ["Bayut", "بيوت"],
   ["Nawy", "نوّي"],
   ["Referral", "ترشيح"],
-  ["Walk-in", "زيارة المكتب"],
+  ["Walk-in", "زيارة الشركة"],
   ["Call", "مكالمة"],
   ["Cold Call", "قائمة مكالمات"],
   ["Unit link", "لينك وحدة"]

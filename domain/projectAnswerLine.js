@@ -26,7 +26,7 @@ function line(r, lang = "ar") {
   const day = updated.length ? new Date(Math.max(...updated)).toISOString().slice(0, 10) : null;
   const name = (p) => (en ? p.name_en || p.name : p.name);
   const parts = [en ? `${r.total_projects} project${r.total_projects === 1 ? "" : "s"} match${r.total_projects === 1 ? "es" : ""} this search.` : `${r.total_projects} مشروع مناسب للبحث ده.`];
-  if (r.total_options) parts.push(en ? `${r.total_options} unit option${r.total_options === 1 ? "" : "s"} in all.` : `${r.total_options} اختيار وحدات إجمالًا.`);
+  if (r.total_options) parts.push(en ? `${r.total_options} unit option${r.total_options === 1 ? "" : "s"} in all.` : `${r.total_options} اختيار وحدات في الإجمالي.`);
   if (priced.length) {
     const lo = priced[0];
     const hi = priced[priced.length - 1];
@@ -36,7 +36,7 @@ function line(r, lang = "ar") {
     const n = r.projects.length - withUnits;
     parts.push(en ? `${n} on this page ${n === 1 ? "has" : "have"} no unit details yet.` : `${n} في الصفحة دي لسه مفيهاش تفاصيل وحدات.`);
   }
-  if (day) parts.push(en ? `Data last updated ${day}. Check before quoting.` : `آخر تحديث للبيانات ${day}. اتأكد قبل ما تقتبس.`);
+  if (day) parts.push(en ? `Data last updated ${day}. Check before quoting.` : `آخر تحديث للبيانات ${day}. اتأكد قبل ما تبلّغ العميل.`);
   return parts.join(" ");
 }
 

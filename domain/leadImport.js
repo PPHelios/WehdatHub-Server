@@ -226,8 +226,8 @@ const WARNING_LABELS = {
   too_many_phones: ["أكتر من 3 أرقام، اتاخد أول 3", "More than 3 numbers; the first 3 are kept"],
   kind: ["نوع الليد مش مفهوم (اتسجل مشتري)", "Unknown lead type (saved as buyer)"],
   stage: ["المرحلة مش مفهومة (اتسجل جديد)", "Unknown stage (saved as new)"],
-  lawful_basis: ["الأساس القانوني مش مفهوم (اتاخد اللي اخترته)", "Unknown lawful basis (the one you picked is used)"],
-  property_type: ["نوع العقار مش مفهوم", "Unknown property type"],
+  lawful_basis: ["سبب التواصل مش مفهوم (اتاخد اللي اخترته)", "Unknown lawful basis (the one you picked is used)"],
+  property_type: ["نوع الوحدة مش مفهوم", "Unknown property type"],
   budget: ["الميزانية مش مفهومة", "Budget not understood"],
   assigned: ["البروكر مش معروف", "Unknown broker"],
   assigned_away: ["البروكر في إجازة؛ مش هيتسلمله", "The broker is away; not given to them"]

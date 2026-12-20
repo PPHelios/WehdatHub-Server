@@ -199,7 +199,7 @@ describe("fill from a description or a voice note (same extraction as WhatsApp)"
     h.AI.respond(() => new Error("503 UNAVAILABLE"));
     const { agent, csrf } = await signIn(h, "broker");
     const r = await post(agent, "/app/units/extract", csrf, { describe: "x", compound: "Kept" }, { header: true });
-    expect(r.text).toMatch(/تعذر قراءة الوصف/);
+    expect(r.text).toMatch(/مقدرناش نقرا الوصف/);
     expect(r.text).toMatch(/value="Kept"/);
   });
 });

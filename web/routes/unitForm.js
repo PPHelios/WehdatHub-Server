@@ -109,7 +109,7 @@ const ownerNameError = (listing, body, lang) => {
   }
   return L10n(lang, "⚠️ اكتب اسم المالك، أو علّم \"استخدم التليفون كاسم\".", "⚠️ Enter the owner's name, or tick \"Use the phone as the name\".");
 };
-const pinError = (body, lang) => (String(body.pin || "").trim() && !pinFrom(body) ? L10n(lang, "⛔ اللوكيشن مش واضح. الصق لينك جوجل ماب أو الإحداثيات.", "⛔ The location isn't clear. Paste a Google Maps link or the coordinates.") : null);
+const pinError = (body, lang) => (String(body.pin || "").trim() && !pinFrom(body) ? L10n(lang, "⛔ اللوكيشن مش واضح. حط لينك جوجل ماب أو اللوكيشن.", "⛔ The location isn't clear. Paste a Google Maps link or the coordinates.") : null);
 const savePin = (client, listing, pin) => client.query("UPDATE listings SET lat = $3, lng = $4, updated_at = now() WHERE id = $1 AND agency_id = $2", [listing.id, listing.agency_id, pin?.lat ?? null, pin?.lng ?? null]);
 
 // An edit's review lists what is about to change (the main fields only), as "from → to".
@@ -286,8 +286,8 @@ function register(web, { pool, page, assets }) {
       }
       return send(200, Form.formFromUnit({ ...base, code: form.code }), {
         error: why !== "ai"
-          ? `${AiBlock.text(why, lang, { owner: Authz.isAgencyOwner(broker) })} ${L10n(lang, "املأ البيانات يدوياً هنا، من غير رصيد.", "Fill the fields by hand here, no credits needed.")}`
-          : L10n(lang, "❌ تعذر قراءة الوصف حالياً. املأ البيانات يدوياً أو حاول تاني.", "❌ Could not read the description right now. Fill the fields by hand or try again.")
+          ? `${AiBlock.text(why, lang, { owner: Authz.isAgencyOwner(broker) })} ${L10n(lang, "اكتب البيانات بنفسك هنا، من غير رصيد.", "Fill the fields by hand here, no credits needed.")}`
+          : L10n(lang, "❌ مقدرناش نقرا الوصف دلوقتي. اكتب البيانات بنفسك أو حاول تاني.", "❌ Could not read the description right now. Fill the fields by hand or try again.")
       });
     }
   });
@@ -404,7 +404,7 @@ function register(web, { pool, page, assets }) {
       return formPage(req, res, { mode: "new", values: { ...Form.formFromUnit({ ...ev.listing, code: form.code }), cc_row: ccRowId }, review: reviewPanel({ ...ev, listing: { ...ev.listing, code: form.code } }, lang, { duplicate }), error, duplicate }, status);
     };
     const tooLong = FormChecks.lengthBlockers(req.body, lang); if (tooLong.length) { ev.blockers.push(...tooLong); ev.ok = false; }
-    if (!ev.ok) return again(422, L10n(lang, "⛔ في بيانات ناقصة. كملها واضغط حفظ.", "⛔ Some required details are missing."));
+    if (!ev.ok) return again(422, L10n(lang, "⛔ في بيانات ناقصة. كملها ودوس حفظ.", "⛔ Some required details are missing."));
     if (warnTickMissing(ev, req.body)) return again(422, WARN_TICK_TEXT(lang));
     const nameError = ownerNameError(ev.listing, req.body, lang);
     if (nameError) return again(422, nameError);
@@ -426,7 +426,7 @@ function register(web, { pool, page, assets }) {
 
     // Photos that went straight to storage must all be there, the broker's own and unused (checked before any work).
     const staged = await Uploads.verify(pool, broker, keys);
-    if (staged.missing.length) return again(422, L10n(lang, "⚠️ صورة أو أكتر ما خلصش تحميلها. ضيفها تاني.", "⚠️ A photo did not finish uploading. Add it again."));
+    if (staged.missing.length) return again(422, L10n(lang, "⚠️ صورة أو أكتر ما خلصش رفعها. ضيفها تاني.", "⚠️ A photo did not finish uploading. Add it again."));
     // Already saved under this key (a repeat of a save whose answer was lost): no photo work, just the first result.
     const prior = await SaveKeys.lookup(pool, broker.agency_id, saveKey);
     if (prior) return res.redirect(303, `/app/units/${encodeURIComponent(prior)}?saved=1`);
@@ -482,7 +482,7 @@ function register(web, { pool, page, assets }) {
     }
     if (result.conflict) {
       Supabase.deleteStorageFiles(photos.urls).catch(Swallow.logged(pool, "unitForm.cleanupPhotos"));
-      return again(409, L10n(lang, `⚠️ الكود #${result.code} مستخدم لوحدة أخرى في الشركة. اكتب كود مختلف.`, `⚠️ Code #${result.code} is already used by another unit. Choose another code.`));
+      return again(409, L10n(lang, `⚠️ الكود #${result.code} مستخدم لوحدة تانية في الشركة. اكتب كود مختلف.`, `⚠️ Code #${result.code} is already used by another unit. Choose another code.`));
     }
     logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, listing_code: result.listing.code, operation_type: "web_unit_create", total_duration_ms: Date.now() - t0, image_process_ms: photos.imageMs, storage_upload_ms: photos.uploadMs, db_ms: Date.now() - tDb, metadata: { photos: photos.urls.length + staged.paths.length, direct: staged.paths.length, photo_failures: photos.failed, save_key: Boolean(saveKey) } });
     await keepNewPlace(req.body);
@@ -571,10 +571,10 @@ function register(web, { pool, page, assets }) {
         : out.tooMany
         ? L10n(lang, `⚠️ الحد الأقصى ${MAX_PHOTOS} صورة للوحدة.`, `⚠️ At most ${MAX_PHOTOS} photos per unit.`)
         : out.photoMissing
-        ? L10n(lang, "⚠️ صورة أو أكتر ما خلصش تحميلها. ضيفها تاني.", "⚠️ A photo did not finish uploading. Add it again.")
+        ? L10n(lang, "⚠️ صورة أو أكتر ما خلصش رفعها. ضيفها تاني.", "⚠️ A photo did not finish uploading. Add it again.")
         : out.photosUsed
         ? L10n(lang, "⚠️ الصور دي اتستخدمت في حفظ تاني. ضيفها تاني.", "⚠️ These photos were used by another save. Add them again.")
-        : L10n(lang, "⛔ في بيانات ناقصة. كملها واضغط حفظ.", "⛔ Some required details are missing.");
+        : L10n(lang, "⛔ في بيانات ناقصة. كملها ودوس حفظ.", "⛔ Some required details are missing.");
       return formPage(
         req,
         res,

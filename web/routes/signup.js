@@ -41,7 +41,7 @@ function installPage(lang, { android, ios, ref, platform }) {
     <p class="muted">${L(lang, "التسجيل بيتم من التطبيق.", "Sign-up happens in the app.")}</p>
     <ol>
       <li>${L(lang, "نزّل التطبيق", "Download the app")}</li>
-      <li>${L(lang, "اضغط «ابدأ تجربة مجانية»", "Tap \"Start free trial\"")}</li>
+      <li>${L(lang, "دوس «ابدأ تجربة مجانية»", "Tap \"Start free trial\"")}</li>
       <li>${L(lang, "أكّد رقمك على تيليجرام", "Confirm your number on Telegram")}</li>
     </ol>
     ${ref ? html`<p>🎁 ${L(lang, "كود الدعوة بتاعك:", "Your invite code:")} <b dir="ltr">${ref}</b>. ${L(lang, "اكتبه وإنت بتسجل في التطبيق.", "Type it when you sign up in the app.")}</p>` : ""}

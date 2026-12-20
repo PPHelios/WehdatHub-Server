@@ -51,7 +51,7 @@ const FACT_ICONS = [
   { test: /تشطيب|finishing/i, icon: "✨", ar: "التشطيب", en: "Finishing" },
   { test: /تسليم|delivery/i, icon: "🔑", ar: "التسليم", en: "Delivery" },
   { test: /فرش|furnishing/i, icon: "🛋️", ar: "الفرش", en: "Furnishing" },
-  { test: /جاردن|حوش|garden/i, icon: "🌳", ar: "الجنينة", en: "Garden" },
+  { test: /جاردن|حوش|garden/i, icon: "🌳", ar: "الحديقة", en: "Garden" },
   { test: /روف|سطح|roof/i, icon: "🌇", ar: "الروف", en: "Roof" },
   { test: /جراج|parking|garage/i, icon: "🚗", ar: "الجراج", en: "Parking" }
 ];
@@ -117,7 +117,7 @@ function plansSection(u, { base, plan = null, schedule = null }) {
   const lang = u.lang;
   if (!u.plans.length) return "";
   return html`<section class="card" id="plans">
-  <h2>💳 ${L(lang, "خطط الدفع", "Payment plans")}</h2>
+  <h2>💳 ${L(lang, "أنظمة السداد", "Payment plans")}</h2>
   ${u.plans.map((p) => html`<div class="card${plan === p.index ? " notice" : ""}" data-plan="${p.index}">
     <h3>${p.name}</h3>
     <ul>
@@ -128,11 +128,11 @@ function plansSection(u, { base, plan = null, schedule = null }) {
       ${p.summary.maintenance ? html`<li>${L(lang, "الصيانة", "Maintenance")} ${p.summary.maintenance_pct}%: ${money(p.summary.maintenance, lang, p.currency)}</li>` : ""}
       ${p.fees.map((f) => html`<li>${f.label}: ${money(f.amount, lang, f.currency)} · ${L(lang, "الميعاد غير محدد", "Due date unspecified")}</li>`)}
     </ul>
-    <p class="row"><a class="btn secondary" href="${base}&plan=${p.index}#plans">🧮 ${L(lang, "جدول الدفع", "Payment schedule")}</a> <a class="btn secondary" href="${base.replace("?", "/schedule.pdf?")}&plan=${p.index}" data-schedule-pdf="${p.index}">📄 PDF</a></p>
+    <p class="row"><a class="btn secondary" href="${base}&plan=${p.index}#plans">🧮 ${L(lang, "جدول الأقساط", "Payment schedule")}</a> <a class="btn secondary" href="${base.replace("?", "/schedule.pdf?")}&plan=${p.index}" data-schedule-pdf="${p.index}">📄 PDF</a></p>
   </div>`)}
   ${schedule ? html`<div class="scroll" data-schedule="${plan}"><table><thead><tr><th>#</th><th>${L(lang, "الميعاد", "Due")}</th><th>${L(lang, "البند", "Item")}</th><th>${L(lang, "المبلغ", "Amount")}</th>${schedule.totals.maintenance_scheduled ? html`<th>${L(lang, "الصيانة", "Maintenance")}</th>` : ""}</tr></thead>
     <tbody>${schedule.rows.map((r) => html`<tr><td>${r.n}</td><td dir="ltr">${r.date}</td><td>${r.label}</td><td>${money(r.amount, lang, schedule.plan.currency)}</td>${schedule.totals.maintenance_scheduled ? html`<td>${r.maintenance ? money(r.maintenance, lang, schedule.plan.currency) : "—"}</td>` : ""}</tr>`)}</tbody></table></div>
-    <p class="muted">${L(lang, "جدول استرشادي محسوب من النهارده، مش عقد. الأسعار والخطط ممكن تتغير.", "An indicative schedule counted from today, not a contract. Prices and plans may change.")}</p>` : ""}
+    <p class="muted">${L(lang, "جدول تقريبي (للتوضيح) محسوب من النهارده، مش عقد. الأسعار والخطط ممكن تتغير.", "An indicative schedule counted from today, not a contract. Prices and plans may change.")}</p>` : ""}
 </section>`;
 }
 
@@ -310,7 +310,7 @@ function mountPublic(app, { pool, assets }) {
   function teamNotice(lang) {
     return html`<p class="notice warn" data-team-view>${L(
       lang,
-      "👁 إنت داخل على حساب المكتب، فالفتحة دي مش بتتحسب ومفيش تنبيه. التنبيه بيوصل لما العميل يفتحها. عشان تجرب، افتح الرابط في نافذة خاصة (Incognito) أو من موبايل تاني.",
+      "👁 إنت داخل على حساب الشركة، فالفتحة دي مش بتتحسب ومفيش تنبيه. التنبيه بيوصل لما العميل يفتحها. عشان تجرب، افتح الرابط في نافذة خاصة (متصفح مخفي) أو من موبايل تاني.",
       "👁 You are signed in to this agency, so this visit is not counted and no alert is sent. You get the alert when a client opens it. To test, open the link in a private (incognito) window or on another phone."
     )}</p>`;
   }

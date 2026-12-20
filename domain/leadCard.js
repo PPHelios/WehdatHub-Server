@@ -86,7 +86,7 @@ function card(lead, { lang = "ar", assigneeName = null, request = null } = {}) {
 function routingExplanation(d, lang) {
   if (!d?.to_name) return null;
   if (d.routing_reason === "team_lead_fallback") {
-    return L(lang, `اتسلم لـ ${d.to_name}، قائد الفريق، عشان مفيش بروكر متاح في الفريق`, `Assigned to ${d.to_name}, the team lead, because no team broker was available`);
+    return L(lang, `اتسلم لـ ${d.to_name}، التيم ليد، عشان مفيش بروكر متاح في الفريق`, `Assigned to ${d.to_name}, the team lead, because no team broker was available`);
   }
   if (!Number.isInteger(d.open_leads)) return null;
   if (d.routing_reason === "fewest_open_team") {
@@ -158,10 +158,11 @@ function whoHint(lead, lang = "ar", now = new Date()) {
   const digits = String((lead.phones || [])[0] || "").replace(/\D/g, "");
   const parts = digits ? [`…${digits.slice(-4)}`] : [];
   const at = lead.last_contact_at ? new Date(lead.last_contact_at) : null;
-  if (!at) parts.push(L(lang, "لسه ماتكلمتوش", "not contacted yet"));
+  if (!at) parts.push(L(lang, "لسه محدش كلمه", "not contacted yet"));
   else {
     const days = Math.max(0, Math.floor((now - at) / 86400000));
-    parts.push(days === 0 ? L(lang, "النهارده", "today") : days === 1 ? L(lang, "امبارح", "yesterday") : L(lang, `من ${days} يوم`, `${days} days ago`));
+    const ago = days === 2 ? "من يومين" : days >= 3 && days <= 10 ? `من ${days} أيام` : `من ${days} يوم`;
+    parts.push(days === 0 ? L(lang, "النهارده", "today") : days === 1 ? L(lang, "امبارح", "yesterday") : L(lang, ago, `${days} days ago`));
   }
   return parts.join(" · ");
 }

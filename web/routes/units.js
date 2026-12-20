@@ -131,7 +131,7 @@ function leaseSection(listing, lease, lang, csrf, notice, tenants = [], contacts
   return html`<section class="card stack" id="lease" data-lease="${lease ? "yes" : "no"}">
   <h2>${icon("key", 18)} ${L(lang, "عقد الإيجار والتذكير بالتجديد", "Lease and renewal reminders")}</h2>
   ${notice && notes[notice] ? html`<p class="notice" data-lease-notice="${notice}">${notes[notice]}</p>` : ""}
-  <p class="muted">${L(lang, "سجل بداية العقد ومدته. التذكير بيوصل تلقائي قبل النهاية بـ 3 شهور وشهرين، لك ولقائد الفريق والمديرين، وقبل كل زيادة سنوية بـ 30 يوم.", "Enter the lease start and length. Reminders go out automatically 3 and 2 months before the end to you, your team lead and the managers, and 30 days before each yearly increase.")}</p>
+  <p class="muted">${L(lang, "سجل بداية العقد ومدته. التذكير بيوصل تلقائي قبل النهاية بـ 3 شهور وشهرين، لك وللتيم ليد والمديرين، وقبل كل زيادة سنوية بـ 30 يوم.", "Enter the lease start and length. Reminders go out automatically 3 and 2 months before the end to you, your team lead and the managers, and 30 days before each yearly increase.")}</p>
   ${lease ? html`<p data-lease-end>${L(lang, `العقد بيخلص ${end}`, `The lease ends ${end}`)}${lease.done_at ? ` · ✅ ${L(lang, "تم التعامل", "Handled")}` : " · 🔔"}</p>` : ""}
   ${extra?.dealCancelled ? html`<p data-lease-cancelled><b>${L(lang, "الصفقة بتاعة العقد ده اتلغت.", "The deal behind this lease was cancelled.")}</b></p>` : ""}
   ${lease ? leaseActions(listing, lease, lang, csrf, contacts, write) : ""}
@@ -242,7 +242,7 @@ ${oldOnly ? html`<p class="card notice" data-old-filter>${L(lang, "الوحدا�
 ${dashboard ? html`<div class="ui-card" data-dashboard-units><strong>${review ? L(lang, "وحدات محتاجة تأكيد", "Units to confirm") : L(lang, "وحدات متاحة", "Active units")} · ${scope.name || L(lang, "كل الشركة", "Whole agency")}</strong>
 ${review ? html`<p>${L(lang, "راجع الوحدات اللي عدّى عليها ٢١ يوم والوحدات المخفية تلقائيًا قبل تأكيد الإتاحة.", "Check units unconfirmed for 21 days and automatically hidden units before confirming availability.")}</p>` : ""}
 <a href="/app/units">${L(lang, "كل الوحدات", "All units")}</a></div>` : html`<nav class="units-status ui-filter-links" aria-label="${L(lang, "الحالة", "Status")}">
-  ${tab("active", L(lang, "نشطة", "Active"), statusCounts.active || 0)}${tab("sold", L(lang, "مباعة", "Sold"), statusCounts.sold || 0)}${tab("archived", L(lang, "مؤرشفة", "Archived"), statusCounts.archived || 0)}${Authz.isManager(broker) ? tab("deleted", html`${icon("trash", 15)} ${L(lang, "المحذوفة", "Recently deleted")}`) : ""}
+  ${tab("active", L(lang, "متاحة", "Active"), statusCounts.active || 0)}${tab("sold", L(lang, "مباعة", "Sold"), statusCounts.sold || 0)}${tab("archived", L(lang, "مؤرشفة", "Archived"), statusCounts.archived || 0)}${Authz.isManager(broker) ? tab("deleted", html`${icon("trash", 15)} ${L(lang, "المحذوفة", "Recently deleted")}`) : ""}
 </nav>`}
 <form method="get" action="/app/units" class="workspace-filterbar" data-unit-filters>
   ${dashboard ? Object.entries({ dashboard, ...scope.params }).map(([key, value]) => html`<input type="hidden" name="${key}" value="${value}">`) : ""}
@@ -293,10 +293,10 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
   web.post("/units/:code/colleague", async (req, res) => {
     const { broker } = req.session;
     const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
-    if (!listing) return res.status(404).send("Not found");
+    if (!listing) return res.status(404).send(L(langOf(req), "مش موجود", "Not found"));
     const out = await Store.editColleagueUnit(pool, broker, listing, req.body);
-    if (out.forbidden) return res.status(403).send("Not allowed");
-    if (out.conflict) return res.status(409).send("This unit changed. Reload it and try again.");
+    if (out.forbidden) return res.status(403).send(L(langOf(req), "مش مسموح", "Not allowed"));
+    if (out.conflict) return res.status(409).send(L(langOf(req), "الوحدة دي اتغيرت. حدّث الصفحة وجرب تاني.", "This unit changed. Reload it and try again."));
     if (out.error) return res.status(422).send(out.error);
     return res.redirect(303, `/app/units/${encodeURIComponent(listing.code)}`);
   });
@@ -305,7 +305,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
   web.post("/units/:code/delete", async (req, res) => {
     const { broker } = req.session;
     const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
-    if (!listing || !Authz.canView(broker, listing)) return res.status(404).type("text/plain").send("Not found");
+    if (!listing || !Authz.canView(broker, listing)) return res.status(404).type("text/plain").send(L(langOf(req), "مش موجود", "Not found"));
     const out = await UnitDelete.softDelete(pool, broker, listing.id);
     if (out.error) return res.status(out.error === "forbidden" ? 403 : 400).type("text/plain").send(out.error);
     logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, listing_code: listing.code, operation_type: "unit_soft_delete", metadata: {} });
@@ -316,7 +316,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
   web.post("/units/:code/restore", async (req, res) => {
     const { broker } = req.session;
     const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
-    if (!listing) return res.status(404).type("text/plain").send("Not found");
+    if (!listing) return res.status(404).type("text/plain").send(L(langOf(req), "مش موجود", "Not found"));
     const out = await UnitDelete.restore(pool, broker, listing.id);
     if (out.error) return res.status(out.error === "forbidden" ? 403 : 400).type("text/plain").send(out.error);
     logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, listing_code: listing.code, operation_type: "unit_restore", metadata: {} });
@@ -327,19 +327,19 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
   web.post("/units/:code/status", async (req, res) => {
     const { broker } = req.session;
     const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
-    if (!listing || !Authz.canView(broker, listing)) return res.status(404).type("text/plain").send("Not found");
+    if (!listing || !Authz.canView(broker, listing)) return res.status(404).type("text/plain").send(L(langOf(req), "مش موجود", "Not found"));
     const status = String(req.body.status || "");
     // Back to the page that posted (the review lists), only inside the app.
     const back = appBack(req.body.back);
-    if (!["active", "sold", "archived"].includes(status)) return res.status(400).type("text/plain").send("Unknown status");
-    if (listing.status === "deleted") return res.status(400).type("text/plain").send("Unit is deleted");
-    if (!Authz.canEdit(broker, listing)) return res.status(403).type("text/plain").send("Not allowed");
-    if (!(await require("../../services/unitRights").mayWrite(pool, broker))) return res.status(403).type("text/plain").send("Not allowed: the agency owner switched off unit changes for brokers");
+    if (!["active", "sold", "archived"].includes(status)) return res.status(400).type("text/plain").send(L(langOf(req), "حالة مش معروفة", "Unknown status"));
+    if (listing.status === "deleted") return res.status(400).type("text/plain").send(L(langOf(req), "الوحدة محذوفة", "Unit is deleted"));
+    if (!Authz.canEdit(broker, listing)) return res.status(403).type("text/plain").send(L(langOf(req), "مش مسموح", "Not allowed"));
+    if (!(await require("../../services/unitRights").mayWrite(pool, broker))) return res.status(403).type("text/plain").send(L(langOf(req), "مش مسموح: مالك الشركة قفل تعديل الوحدات للبروكرز.", "Not allowed: the agency owner switched off unit changes for brokers"));
     // "Still available" on an active unit: an empty patch still sets confirmed_at (same as the app).
     if (listing.status !== status || status === "active") {
       const changed = listing.status !== status;
       const out = await Store.applyListingPatch(pool, broker, { listing, patch: changed ? { status } : {} });
-      if (out.conflict) return res.status(409).type("text/plain").send("Changed by someone else, try again");
+      if (out.conflict) return res.status(409).type("text/plain").send(L(langOf(req), "اتعدلت من شخص تاني، جرب تاني.", "Changed by someone else, try again"));
       logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, listing_code: listing.code, operation_type: changed ? `listing_status_${status}` : "listing_confirmed", metadata: { from: listing.status } });
     }
     return res.redirect(303, back || `/app/units/${encodeURIComponent(listing.code)}?saved=1`);
@@ -490,7 +490,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
   <label>${L(lang, "لغة الرسالة", "Message language")} <select data-msg-lang><option value="ar"${messageLang === "en" ? "" : raw(" selected")}>العربية</option><option value="en"${messageLang === "en" ? raw(" selected") : ""}>English</option></select></label>
   <button type="button" data-share-media>📤 ${L(lang, `ابعت ${images.length} صور (واتساب أو أي تطبيق)`, `Send ${images.length} photos (WhatsApp or any app)`)}</button>
   <p class="muted" data-share-status></p>
-  <p class="muted">${L(lang, "لو الزرار مش شغال على جهازك: اضغط على الصورة مطولاً واحفظها، أو ابعت رابط الوحدة.", "If the button doesn't work on this device: long-press a photo to save it, or send the unit link.")}</p>`
+  <p class="muted">${L(lang, "لو الزرار مش شغال على جهازك: دوس على الصورة مطولاً واحفظها، أو ابعت رابط الوحدة.", "If the button doesn't work on this device: long-press a photo to save it, or send the unit link.")}</p>`
     : html`<p class="muted">${L(lang, "مفيش صور للوحدة دي.", "This unit has no photos.")}</p>`}
 </section>
 <p><a class="btn secondary small" href="/app/units/${code}">${L(lang, "رجوع للوحدة", "Back to the unit")}</a></p>`
@@ -664,7 +664,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
     const images = await imagesOf(pool, listing, { photosOnly: !(Authz.isManager(broker) || listing.broker_id === broker.id) });
     const market = listing.status === "active" ? await Insights.forUnit(pool, listing) : null;
     const [project, prices] = await Promise.all([Catalogue.projectForUnit(pool, listing), PriceSheets.history(pool, listing)]);
-    const status = { active: L(lang, "نشطة", "Active"), sold: L(lang, "مباعة", "Sold"), archived: L(lang, "مؤرشفة", "Archived"), deleted: L(lang, "محذوفة", "Deleted") }[listing.status] || listing.status;
+    const status = { active: L(lang, "متاحة", "Active"), sold: L(lang, "مباعة", "Sold"), archived: L(lang, "مؤرشفة", "Archived"), deleted: L(lang, "محذوفة", "Deleted") }[listing.status] || listing.status;
     const conf = Describe.compactLine({ code: "", confirmed_at: listing.confirmed_at }, lang).match(/✅ \S+/);
     const view = await Privacy.forBroker(pool, broker, listing);
     const owner = !view.hidden && (!Authz.isDataEntry(broker) || (await Owners.dataEntryOwnersOn(pool, broker.agency_id))) ? await unitOwnerBlock(pool, broker, listing, lang, req.session.csrf) : {};
@@ -685,7 +685,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
       title: listing.code,
       nav: "units",
       body: html`<article class="card unit-card unit-detail" data-code="${listing.code}">
-  ${req.query.saved ? html`<div class="notice card ok" data-saved>${icon("check", 17)} ${L(lang, "تم الحفظ", "Saved")} <a class="ui-btn quiet sm" href="/app/units/new">${icon("plus", 17)} ${L(lang, "ضيف وحدة تانية", "Add another unit")}</a></div>` : ""}
+  ${req.query.saved ? html`<div class="notice card ok" data-saved>${icon("check", 17)} ${L(lang, "اتحفظت", "Saved")} <a class="ui-btn quiet sm" href="/app/units/new">${icon("plus", 17)} ${L(lang, "ضيف وحدة تانية", "Add another unit")}</a></div>` : ""}
   <div class="unit-head"><h1 dir="ltr">${listing.code}</h1><span class="uc-pill unit-state tone-${({ active: "ok", sold: "info", deleted: "bad" })[listing.status] || "neutral"}">${status}</span>${listing.property_type && Describe.TYPE_LABELS[String(listing.property_type).toLowerCase()] ? html`<span class="uc-pill" data-property-type="${listing.property_type}">${Describe.typeLabel(listing, lang)}</span>` : ""}${listing.is_private ? html`<span class="uc-pill tone-accent">⭐ VIP</span>` : ""}${conf ? html`<span class="unit-confirmed">${icon("check", 15)} ${conf[0].slice(2)}</span>` : ""}</div>
   <div class="unit-overview${images.length ? " unit-overview-photos" : ""}">
     ${images.length ? carousel(images.map((i) => i.url), lang) : html`<p class="unit-no-media">${icon("photos", 17)} ${L(lang, "مفيش صور للوحدة", "No photos yet")}${canEdit ? html` <a class="ui-btn quiet sm" href="${base}/edit#uf-photos">${icon("plus", 15)} ${L(lang, "ضيف صور", "Add photos")}</a>` : ""}</p>`}
@@ -708,7 +708,7 @@ ${pages > 1 ? html`<p class="row between">${pageNo > 0 ? html`<a class="btn seco
     ${canEdit ? html`<a class="ui-btn" href="${base}/edit">${icon("edit", 17)} ${L(lang, "تعديل", "Edit")}</a>` : ""}
     ${callOwner ? html`<a class="ui-btn quiet" href="tel:+${callOwner}" data-call-owner>${icon("phone", 17)} ${L(lang, "كلّم المالك", "Call owner")}</a>` : ""}
     ${canEdit && listing.status !== "deleted" ? html`<form method="post" action="${base}/status" data-unit-status><input type="hidden" name="_csrf" value="${req.session.csrf}">
-      ${menu({ label: L(lang, "غيّر الحالة", "Change status"), ico: "pulse", cls: "status-menu", items: [["active", L(lang, "نشطة", "Active")], ["sold", L(lang, "مباعة", "Sold")], ["archived", L(lang, "مؤرشفة", "Archived")]].filter(([v]) => v !== listing.status).map(([v, t]) => html`<button type="submit" name="status" value="${v}">${t}</button>`) })}</form>` : ""}
+      ${menu({ label: L(lang, "غيّر الحالة", "Change status"), ico: "pulse", cls: "status-menu", items: [["active", L(lang, "متاحة", "Active")], ["sold", L(lang, "مباعة", "Sold")], ["archived", L(lang, "مؤرشفة", "Archived")]].filter(([v]) => v !== listing.status).map(([v, t]) => html`<button type="submit" name="status" value="${v}">${t}</button>`) })}</form>` : ""}
     ${moreItems.length ? menu({ label: L(lang, "المزيد", "More"), items: moreItems, attrs: "data-unit-more" }) : ""}
   </div>
 </article>

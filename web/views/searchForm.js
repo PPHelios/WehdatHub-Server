@@ -69,7 +69,7 @@ function refineForm(filters, lang = "ar", { open = false, action = "/app/search"
   <div class="pills" role="group" aria-label="${L(lang, "بيع / إيجار", "Sale / rent")}">
     ${pill("radio", "listing_type", "", !v.listing_type, L(lang, "الكل", "Any"))}${pill("radio", "listing_type", "sale", v.listing_type === "sale", L(lang, "بيع", "Sale"))}${pill("radio", "listing_type", "rent", v.listing_type === "rent", L(lang, "إيجار", "Rent"))}
     <span class="sep"></span>
-    ${pill("radio", "market", "", !v.market, L(lang, "الكل", "Any"))}${pill("radio", "market", "resale", v.market === "resale", L(lang, "ريسيل", "Resale"))}${pill("radio", "market", "primary", v.market === "primary", L(lang, "من المطوّر", "Primary"))}
+    ${pill("radio", "market", "", !v.market, L(lang, "الكل", "Any"))}${pill("radio", "market", "resale", v.market === "resale", L(lang, "ريسيل", "Resale"))}${pill("radio", "market", "primary", v.market === "primary", L(lang, "برايمري (من المطور)", "Primary"))}
   </div>
   <label>${L(lang, "المكان (كمبوند، مطور أو منطقة)", "Place (compound, developer or area)")}<input name="place" value="${v.place}" list="places" autocomplete="off" data-place-suggest></label>
   <div class="pills" role="group" aria-label="${L(lang, "النوع", "Type")}">
@@ -77,24 +77,24 @@ function refineForm(filters, lang = "ar", { open = false, action = "/app/search"
   </div>
   <div class="grid two">
     ${numberField("price_min", L(lang, "السعر من", "Price from"), v.price_min)}
-    ${numberField("price_max", L(lang, "السعر حتى", "Price up to"), v.price_max)}
+    ${numberField("price_max", L(lang, "السعر لحد", "Price up to"), v.price_max)}
   </div>
   ${group(L(lang, "المساحة والغرف والدور", "Size, rooms and floor"), any(v.area_min, v.area_max, v.bedrooms_min, v.bedrooms_max, v.bathrooms_min, v.floor_min, v.floor_max), html`<div class="grid two">
     ${numberField("area_min", L(lang, "المساحة من (م²)", "Area from (m²)"), v.area_min)}
-    ${numberField("area_max", L(lang, "المساحة حتى (م²)", "Area up to (m²)"), v.area_max)}
+    ${numberField("area_max", L(lang, "المساحة لحد (م²)", "Area up to (m²)"), v.area_max)}
     ${numberField("bedrooms_min", L(lang, "غرف من", "Bedrooms from"), v.bedrooms_min)}
-    ${numberField("bedrooms_max", L(lang, "غرف حتى", "Bedrooms up to"), v.bedrooms_max)}
-    ${numberField("bathrooms_min", L(lang, "حمامات على الأقل", "Bathrooms at least"), v.bathrooms_min)}
+    ${numberField("bedrooms_max", L(lang, "غرف لحد", "Bedrooms up to"), v.bedrooms_max)}
+    ${numberField("bathrooms_min", L(lang, "الحمامات (من أول)", "Bathrooms at least"), v.bathrooms_min)}
     ${numberField("floor_min", L(lang, "الدور من", "Floor from"), v.floor_min)}
-    ${numberField("floor_max", L(lang, "الدور حتى", "Floor up to"), v.floor_max)}
+    ${numberField("floor_max", L(lang, "الدور لحد", "Floor up to"), v.floor_max)}
   </div>`)}
   ${group(L(lang, "التشطيب والفرش", "Finishing and furnishing"), any(v.finishing, v.furnishing), html`${select("finishing", L(lang, "التشطيب", "Finishing"), (v.finishing || [])[0] || "", [["", L(lang, "الكل", "Any")], ...Object.entries(Describe.FINISHING_LABELS).map(([k, pair]) => [k, pick(pair, lang)])])}
-  ${select("furnishing", L(lang, "الفرش", "Furnishing"), v.furnishing, [["", L(lang, "الكل", "Any")], ["furnished", L(lang, "مفروشة", "Furnished")], ["semi_furnished", L(lang, "نصف فرش", "Semi-furnished")], ["unfurnished", L(lang, "بدون فرش", "Unfurnished")], ["ac_kitchen", L(lang, "تكييفات ومطبخ", "ACs & kitchen")], ["ac", L(lang, "تكييفات", "ACs")], ["kitchen", L(lang, "مطبخ", "Kitchen")]])}`)}
+  ${select("furnishing", L(lang, "الفرش", "Furnishing"), v.furnishing, [["", L(lang, "الكل", "Any")], ["furnished", L(lang, "مفروشة", "Furnished")], ["semi_furnished", L(lang, "نص مفروش", "Semi-furnished")], ["unfurnished", L(lang, "بدون فرش", "Unfurnished")], ["ac_kitchen", L(lang, "تكييفات ومطبخ", "ACs & kitchen")], ["ac", L(lang, "تكييفات", "ACs")], ["kitchen", L(lang, "مطبخ", "Kitchen")]])}`)}
   ${group(L(lang, "التسليم والدفع", "Delivery and payment"), any(v.ready, v.by_year, v.cash, v.installments, v.max_down_payment, v.max_installment), html`<div class="pills">
     ${pill("checkbox", "ready", "1", v.ready, L(lang, "استلام فوري", "Ready to move"))}${pill("checkbox", "cash", "1", v.cash, L(lang, "كاش", "Cash"))}${pill("checkbox", "installments", "1", v.installments, L(lang, "تقسيط", "Installments"))}
   </div>
   <div class="grid two">
-    ${numberField("by_year", L(lang, "تسليم قبل سنة", "Delivery by year"), v.by_year)}
+    ${numberField("by_year", L(lang, "الاستلام لحد سنة", "Delivery by year"), v.by_year)}
     ${numberField("max_down_payment", L(lang, "أقصى مقدم", "Max down payment"), v.max_down_payment)}
     ${numberField("max_installment", L(lang, "أقصى قسط", "Max installment"), v.max_installment)}
   </div>`)}
