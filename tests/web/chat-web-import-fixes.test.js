@@ -25,11 +25,11 @@ afterAll(closeHarness);
 test("W02: a refused upload (422) is shown inside the form, not followed as a page", async () => {
   const js = read("app.js");
   expect(js).toMatch(/xhr\.status < 400 && xhr\.responseURL/);
-  expect(js).toMatch(/xhr\.status >= 400 && form\.id !== "unit-form"[\s\S]*notice\.bad\[role=alert\]/);
+  expect(js).toMatch(/xhr\.status >= 400 && form\.id !== "unit-form"[\s\S]*ui-notice\)\.bad\[role=alert\]/);
   const { agent, csrf } = await signIn(h, "manager");
   const r = await agent.post("/app/import/group").field("_csrf", csrf).field("range", "custom").field("since", "2999-01-01").attach("chat", Buffer.from(["[24/10/2026, 10:15:32] Ali: شقة للبيع في ميفيدا 200 متر 3 غرف السعر 12 مليون", "[24/10/2026, 10:16:00] Sara: تمام"].join("\n")), { filename: "chat.txt", contentType: "text/plain" });
   expect(r.status).toBe(422);
-  expect(r.text).toMatch(/role="alert"[^>]*>🔍/);
+  expect(r.text).toMatch(/class="ui-notice bad" role="alert"/);
 });
 
 test("W03: the paste form does not offer Since last import (no earlier import is known there)", async () => {

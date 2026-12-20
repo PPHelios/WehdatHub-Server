@@ -328,7 +328,7 @@ describe("owner checks before the final save", () => {
   test("required labels carry a star and the req outline, and the review loads by itself", async () => {
     const { agent } = await signIn(h, "broker");
     const page = await agent.get("/app/units/new?lang=en");
-    expect(page.text).toMatch(/<label class="req">Owner phone \*/);
+    expect(page.text).toMatch(/<label class="ui-phone req">Owner phone \*/);
     expect(page.text).toMatch(/<label class="req">Owner \*/);
     expect(page.text).toMatch(/data-auto-review/);
     expect(page.text).not.toMatch(/hx-post="\/app\/units\/review"[^>]*>📋/);
