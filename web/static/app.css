@@ -2711,7 +2711,7 @@ body:not(.has-tabbar) .savebar { inset-block-end: 0; padding-block-end: calc(10p
 }
 
 /* The review's "still needed to save" list is a checklist, not a refusal: calm colours, items are tappable. */
-[data-review] .notice.bad, [data-review] .notice.bad.card { background: var(--brand-soft); color: var(--ink); border-color: color-mix(in srgb, var(--brand) 18%, transparent); }
+[data-review] .notice.bad, [data-review] .notice.bad.card, [data-review] .ui-notice.bad { background: var(--brand-soft); color: var(--ink); border-color: color-mix(in srgb, var(--brand) 18%, transparent); }
 [data-review] li[data-blocker] { cursor: pointer; }
 
 /* Lead page: the rarely used rows (message language, VIP, merge hint) fold into one line; the update box sits under the stage. */
@@ -3015,7 +3015,7 @@ main:has(> #unit-form) > .uf-top a {
 #unit-form .uf-jump a { min-block-size: 44px; }
 #unit-form .uf-jump a:hover { background: var(--brand-soft); color: var(--brand-ink); }
 #unit-form .uf-jump .ico, #unit-form .uf-sub .ico { color: var(--brand-ink); flex: none; }
-#unit-form .card { min-inline-size: 0; margin: 0; box-shadow: var(--shadow-sm); border-color: var(--line); }
+#unit-form :is(.card, .ui-card) { min-inline-size: 0; margin: 0; box-shadow: var(--shadow-sm); border-color: var(--line); }
 #unit-form .uf-card, #unit-form [data-review] {
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: clamp(12px, 2vw, 20px); scroll-margin-block-start: 9rem;
 }

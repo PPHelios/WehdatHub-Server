@@ -1168,7 +1168,7 @@
         // An edit with nothing different from the saved unit has nothing to restore.
         if (isEdit && !restored) throw new Error("nothing");
         var note = document.createElement("p");
-        note.className = "card notice";
+        note.className = "ui-notice info";
         note.setAttribute("data-draft-note", "");
         note.textContent = (isEdit ? (EN ? "Your unsaved changes to this unit were restored. " : "رجّعنا تعديلاتك اللي ما اتحفظتش. ") : (EN ? "Your unfinished unit was restored. " : "رجّعنا الوحدة اللي ما كملتهاش. ")) + (EN ? "Photos and owner details are not kept. " : "الصور وبيانات المالك مش بتتحفظ. ");
         var discard = document.createElement("button");
@@ -1382,7 +1382,7 @@
     // If the review can't be loaded, Save stays closed and the page says so, with a button to check again.
     var reviewFailed = function (e) {
       if (!(e.target && e.target.hasAttribute && e.target.hasAttribute("data-auto-review") && unitFormEl.contains(e.target))) return;
-      e.target.innerHTML = '<section class="card" data-review-failed><p class="notice bad" role="alert">' + (EN ? "Couldn't check the details. Save is off until it works." : "مقدرناش نراجع البيانات. الحفظ مقفول لحد ما تنجح.") + ' <button type="button" class="secondary small" data-review-retry>' + (EN ? "Check again" : "راجع تاني") + '</button></p></section>';
+      e.target.innerHTML = '<section class="ui-card" data-review-failed><p class="ui-notice bad" role="alert">' + (EN ? "Couldn't check the details. Save is off until it works." : "مقدرناش نراجع البيانات. الحفظ مقفول لحد ما تنجح.") + ' <button type="button" class="ui-btn quiet sm" data-review-retry>' + (EN ? "Check again" : "راجع تاني") + '</button></p></section>';
       unitFormEl._stale = false;
       gateSave(unitFormEl);
     };
