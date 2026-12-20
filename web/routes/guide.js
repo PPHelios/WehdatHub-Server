@@ -1,19 +1,13 @@
-// web/routes/guide.js — The user guide and FAQ: /app/guide, open to everyone (signed in or not, in the
-// website and the Telegram Mini App), Arabic or English with the usual ?lang= switch.
-// Features 6 tabs:
-// 1. Telegram Bot & Commands (📱 تيليجرام والأوامر)
-// 2. Units & Search (🏠 الوحدات والبحث)
-// 3. Excel Import (📊 إكسيل الوحدات)
-// 4. WhatsApp Chat Intake (💬 شات واتساب)
-// 5. Lead Intake & Management (CRM) (👥 إدارة العملاء)
-// 6. Search questions (❓ الأسئلة), from domain/searchQuestions.js
+// web/routes/guide.js — The user guide: /app/guide, open to everyone (signed in or not, in the website and the
+// Telegram Mini App), Arabic or English with the usual ?lang= switch. A sidebar lists the pages: limits and the
+// reader's role (the default), the manual pages (web/manualPages.js), search questions and Telegram.
 "use strict";
 
 const { html } = require("../html");
-const Words = require("../../domain/commandWords");
 const Authz = require("../../lib/authz");
 const { panelTabs } = require("../views/tabs");
 const { searchHelpContent } = require("../views/searchHelp");
+const { pageHeading } = require("../views/kit");
 
 const T = (lang, pair) => pair[lang === "en" ? 1 : 0];
 
@@ -124,20 +118,6 @@ const SECTIONS = [
   }
 ];
 
-const FAQ = [
-  [["البحث بالصوت بيوقف لوحده؟", "Does voice search stop by itself?"], ["صوت التليفون بيوقف بعد سكتة. الذكاء بيسجّل لحد ما تدوس على المايك تاني، فدوس عشان يبدأ يدور.", "The phone's voice stops after a pause. The AI records until you tap the mic again, so tap it to start the search."]],
-  [["إيه اللي بيحصل لو الرصيد خلص؟", "What happens when credits run out?"], ["المايك بيرجع يستخدم صوت التليفون، والبحث بالكتابة شغال زي ما هو.", "The mic falls back to your phone's voice, and typed search keeps working."]],
-  [["هل بياناتي بيشوفها حد من شركة تانية؟", "Can another agency see my data?"], ["لأ. كل شركة شايفة وحداتها وليدزها بس.", "No. Every agency sees only its own units and clients."]],
-  [["العميل بيشوف إيه لما أبعتله لينك وحدة؟", "What does a client see when I send a unit link?"], ["صفحة فيها الصور والتفاصيل ورقم تواصل الشركة، من غير أي بيانات داخلية. لو الوحدة اتباعت اللينك بيقول إنها مبقتش متاحة.", "A page with the photos, the details and the agency's contact number, with no internal data. If the unit is sold the link says it's no longer available."]],
-  [["الليد طلب يمسح بياناته؛ أعمل إيه؟", "A client asked us to delete their data. What do I do?"], ["المدير يفتح الليد على الموقع ويختار «مسح نهائي» ويكتب آخر ٤ أرقام من رقمه. وتقدر تصدّر بياناته الأول لو طلبها.", "A manager opens the client on the website, chooses \"Erase for good\" and types the last 4 digits of their number. You can export their data first if they ask for it."]],
-  [["مين بيشوف البيانات الخاصة للوحدة؟", "Who sees a unit's private details?"], ["البروكر بتاع الوحدة والمديرين. أي بروكر تاني بيطلبها، والمدير بيرد، وكل طلب بيتسجل.", "The unit's broker and the managers. Any other broker asks, a manager answers, and every request is logged."]],
-  [["المدير بيشوف الوحدات الخاصة بمالك الشركة؟", "Can managers see units the agency owner marked private?"], ["لأ. الوحدة الخاصة مخفية عن أي حد غير مالك الشركة، حتى المديرين.", "No. A private unit is hidden from everyone except the agency owner, managers included."]],
-  [["البوت فهم غلط؛ أصلّحه إزاي؟", "The bot got something wrong. How do I fix it?"], ["قبل الحفظ دوس «✏️ تعديل». بعد الحفظ: «تعديل الكود السعر ٩٫٥ مليون» أو من الموقع.", "Before saving tap \"✏️ Edit\". After saving: \"edit CODE price 9.5M\" or use the website."]],
-  [["في حاجة مش شغالة.", "Something isn't working."], ["ابعت «عطل» واللي حصل للبوت، أو «🐞 بلّغ عن مشكلة» تحت أي صفحة. هيوصلك رقم البلاغ.", "Send \"bug\" and what happened to the bot, or use \"🐞 Report a problem\" at the bottom of any page. You get a report number."]],
-  [["ليه تيليجرام مش واتساب؟", "Why Telegram and not WhatsApp?"], ["تيليجرام بيوصلك التنبيهات، وتقدر تستقبلها كمان على الموقع والتطبيق. واتساب للتواصل مع العملاء.", "You can get alerts on Telegram, the website and the phone app. WhatsApp is for talking to clients."]],
-  [["الموقع بطيء أول ما بفتحه.", "The website is slow the first time I open it."], ["في فترة التجربة السيرفر بينام لما محدش بيستخدمه، وأول فتحة ممكن تاخد دقيقة.", "During the trial the server sleeps when nobody uses it, so the first load can take up to a minute."]]
-];
-
 const WEB_FAQ = [
   [["العميل يقدر يشوف رقم تليفون المالك؟", "Will clients ever see the owner's phone number?"], ["لأ خالص. لينكات الوحدات اللي بتبعتها بتعرض صور الوحدة والمواصفات والسعر بس، من غير أي أرقام تليفونات أو بيانات داخلية.", "Never. Client links that you share only display property photos, specifications and pricing. Internal notes and owner contacts remain strictly private to your agency."]],
   [["أعمل إيه لو ملقيتش اسم الكمبوند في القايمة؟", "What if I don't find the compound in the dropdown?"], ["اكتب اسم الكمبوند ودوس Enter، وهيتسجل ككمبوند جديد لوحده في حساب شركتك.", "Simply type the compound name and press Enter. The system will register it as a new compound in your agency account automatically."]],
@@ -166,56 +146,19 @@ const LEADS_FAQ = [
   [["لو الليد طلب يمسح بياناته نهائياً، نعمل إيه؟", "What if a client asks us to delete their data?"] , ["المدير يفتح صفحة الليد ويختار «مسح نهائي» ويأكد. البيانات بتتمسح خالص، ولو أي زميل حاول يسجل نفس الرقم بعد كده الموقع بينبهه لوحده.", "A manager opens the client page, chooses 'Erase for good', and confirms. The record is permanently deleted, and the system alerts your team if anyone tries to re-enter the same number later."]]
 ];
 
-/** A command's words as <code> chips. */
-function commandWords(c, lang) {
-  const arg = (en) => (en ? c.argEn || c.arg : c.arg);
-  const chip = (w, en) => html`<code dir="${en ? "ltr" : "rtl"}">${w}${arg(en) ? ` ${arg(en)}` : ""}</code>`;
-  const words = lang === "en" ? (c.en.length ? c.en : [c.enHint].filter(Boolean)).map((w) => chip(w, true)) : [...c.ar.map((w) => chip(w, false)), ...c.en.map((w) => chip(w, true))];
-  const example = lang === "en" ? c.exampleEn || c.example : c.example;
-  return words.length ? html`${words.map((x, i) => html`${i ? " / " : ""}${x}`)}` : html`<code dir="auto">${example}</code>`;
-}
-
 function visibleSections(broker) {
   if (Authz.isCrmOwner(broker)) return SECTIONS.filter((s) => s.id === "start" || s.who === "crm");
   return SECTIONS.filter((s) => (s.who === "crm" ? false : !s.who || (s.who === "manager" ? !broker || Authz.isManager(broker) : !Authz.isDataEntry(broker))));
 }
 
-function visibleGroups(broker) {
-  if (Authz.isCrmOwner(broker)) return [];
-  return Words.grouped()
-    .filter((g) => !(g.id === "leads" && Authz.isDataEntry(broker)))
-    .map((g) => ({ ...g, commands: g.commands.filter((c) => !c.manager || !broker || Authz.isManager(broker)) }))
-    .filter((g) => g.commands.length);
-}
-
-/** 1. Telegram Bot Guide Content */
-function telegramGuideContent(lang, broker) {
-  const sections = visibleSections(broker);
-  const crm = Authz.isCrmOwner(broker);
-  return html`
-<nav class="card row" aria-label="${T(lang, ["المحتوى", "Contents"])}">
-  ${crm ? "" : html`<a href="#commands">📖 ${T(lang, ["الأوامر", "Commands"])}</a>`}
-  ${sections.map((s) => html`<a href="#${s.id}">${T(lang, s.title)}</a>`)}
-  <a href="#faq">❓ ${T(lang, ["أسئلة شائعة", "FAQ"])}</a>
-</nav>
-
-${crm ? "" : html`<section class="card" id="commands">
-  <h2>📖 ${T(lang, ["أوامر البوت", "Bot commands"])}</h2>
-  <p class="muted">${T(lang, ["العربي بأي طريقة كتابة (أ/ا، ة/ه، ى/ي زي بعض) والإنجليزي كابيتال أو سمول.", "English words work in any case. Arabic words work in any spelling (switch the guide to Arabic to see them)."])}</p>
-  ${visibleGroups(broker).map((g) => html`<h3>${T(lang, g.title)}</h3><div class="scroll"><table data-commands="${g.id}"><tbody>${g.commands.map((c) => html`<tr><td>${commandWords(c, lang)}</td><td>${T(lang, c.help)}${c.manager ? T(lang, [" (للمديرين)", " (managers)"]) : ""}</td></tr>`)}</tbody></table></div>`)}
-</section>`}
-
-${sections.map(
-  (s) => html`<section class="card" id="${s.id}">
+/** Limits and the sections for the reader's role. */
+function sectionsContent(lang, broker) {
+  return html`${pageHeading({ title: T(lang, SECTIONS_TITLE) })}${visibleSections(broker).map(
+    (s) => html`<section class="ui-card" id="${s.id}">
   <h2>${T(lang, s.title)}</h2>
   <ul>${s.items.map((i) => html`<li>${T(lang, i)}</li>`)}</ul>
 </section>`
-)}
-
-${crm ? "" : html`<section class="card" id="faq">
-  <h2>❓ ${T(lang, ["أسئلة شائعة", "FAQ"])}</h2>
-  ${FAQ.map(([q, a]) => html`<details><summary>${T(lang, q)}</summary><p>${T(lang, a)}</p></details>`)}
-</section>`}`;
+  )}`;
 }
 
 /** 2. Website Guide & Add/Edit Units Content */
@@ -750,7 +693,7 @@ function leadsGuideContent(lang, assets) {
 
 function telegramMinimalContent(lang) {
   return html`<article class="manual-article">
-  <h1>${T(lang, ["تيليجرام (الدخول والتنبيهات)", "Telegram (sign-in & alerts)"])}</h1>
+  ${pageHeading({ title: T(lang, ["تيليجرام (الدخول والتنبيهات)", "Telegram (sign-in & alerts)"]) })}
   <p class="muted">${T(lang, [
     "الشغل اليومي كله بقى على الموقع وتطبيق الموبايل. تيليجرام حالياً مخصص لربط الحساب والدخول والتنبيهات بس.",
     "All daily work happens on the website and mobile app. Telegram is now focused on account linking, sign-in, and alerts."
@@ -776,13 +719,16 @@ function telegramMinimalContent(lang) {
 </article>`;
 }
 
-function guidePage(lang, broker, assets, activeTab = 0, activeSlug = null) {
+const SECTIONS_TITLE = ["الحدود ودليل دورك", "Limits and your role"];
+
+function guidePage(lang, broker, assets, activeTab = 6, activeSlug = null) {
   const Manual = require("../manualPages");
   const en = lang === "en";
   const langParam = en ? "&lang=en" : "";
   const sidebarNav = html`<aside class="manual-nav" aria-label="${T(lang, ["أقسام الدليل", "Guide sections"])}">
   <div class="manual-nav-group">
     <p class="manual-nav-title">${T(lang, ["الدليل", "Guide"])}</p>
+    <a class="manual-nav-link${!activeSlug && activeTab === 6 ? " on" : ""}" href="/app/guide${en ? "?lang=en" : ""}">${T(lang, SECTIONS_TITLE)}</a>
     <a class="manual-nav-link${!activeSlug && activeTab === 5 ? " on" : ""}" href="/app/guide?tab=questions${langParam}">${T(lang, ["أسئلة البحث", "Search questions"])}</a>
     ${Manual.PAGES.map((p) => html`<a class="manual-nav-link${activeSlug === p.slug ? " on" : ""}" href="/app/guide?page=${encodeURIComponent(p.slug)}${langParam}">${en ? p.label_en : p.label_ar}</a>`)}
   </div>
@@ -795,8 +741,10 @@ function guidePage(lang, broker, assets, activeTab = 0, activeSlug = null) {
   let content;
   if (activeSlug) {
     content = Manual.manualArticle(activeSlug, lang, assets);
+  } else if (activeTab === 6) {
+    content = sectionsContent(lang, broker);
   } else if (activeTab === 5) {
-    content = html`<h1>${T(lang, ["أسئلة البحث", "Search questions"])}</h1>${searchHelpContent(lang)}`;
+    content = html`${pageHeading({ title: T(lang, ["أسئلة البحث", "Search questions"]) })}${searchHelpContent(lang)}`;
   } else if (activeTab === 0) {
     content = telegramMinimalContent(lang);
   } else {
@@ -811,9 +759,10 @@ function register(web, { page, assets }) {
   web.get("/guide", (req, res) => {
     const Manual = require("../manualPages");
     const slug = typeof req.query.page === "string" && Manual.BY_SLUG.has(req.query.page) ? req.query.page : null;
-    let activeTab = 0;
+    let activeTab = 6;
     const t = req.query.tab;
-    if (t === "units" || t === "web" || t === "1") activeTab = 1;
+    if (t === "bot" || t === "0") activeTab = 0;
+    else if (t === "units" || t === "web" || t === "1") activeTab = 1;
     else if (t === "excel" || t === "2") activeTab = 2;
     else if (t === "chat" || t === "3") activeTab = 3;
     else if (t === "leads" || t === "crm" || t === "4") activeTab = 4;
@@ -829,4 +778,4 @@ function register(web, { page, assets }) {
   });
 }
 
-module.exports = { register, SECTIONS, FAQ };
+module.exports = { register, SECTIONS };

@@ -3232,10 +3232,15 @@
     "web/routes/globalProjects.js": {
       "register": ["web", "params"]
     },
+    "web/manualPages.js": {
+      "PAGES": "Array",
+      "BY_SLUG": "Map",
+      "manualArticle": ["slug", "lang", "assets"],
+      "LABELS": "Object"
+    },
     "web/routes/guide.js": {
       "register": ["web", "params"],
-      "SECTIONS": "Array",
-      "FAQ": "Array"
+      "SECTIONS": "Array"
     },
     "web/routes/home.js": {
       "register": ["web", "params"]

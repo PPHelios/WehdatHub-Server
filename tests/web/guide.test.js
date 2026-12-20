@@ -34,7 +34,6 @@ test("signed out: the guide opens in Arabic by default and in English with ?lang
   // Signed out sees the general sections; the app owner's own section shows only to them.
   for (const s of Guide.SECTIONS.filter((x) => x.who !== "crm")) expect(en.text).toContain(`id="${s.id}"`);
   expect(en.text).not.toContain('id="crm"');
-  expect((en.text.match(/<details>/g) || []).length).toBe(Guide.FAQ.length);
 });
 
 test("signed in, the guide shows each role only what it can use", async () => {
@@ -49,9 +48,9 @@ test("signed in, the guide shows each role only what it can use", async () => {
   expect((await request(h.app.app).get("/app/guide?lang=en")).text).toContain('id="start"');
 });
 
-test("R1-R4: GET /app/guide returns HTTP 200 across all 5 tabs in Arabic and English", async () => {
+test("R1-R4: GET /app/guide returns HTTP 200 across the reference tabs in Arabic and English", async () => {
   const tabs = [
-    { key: "bot", arTerm: "أوامر البوت", enTerm: "Bot commands" },
+    { key: "bot", arTerm: "تيليجرام (الدخول والتنبيهات)", enTerm: "sign-in &amp; alerts" },
     { key: "units", arTerm: "إزاي تضيف وحدة جديدة", enTerm: "How to Add a New Unit" },
     { key: "excel", arTerm: "رفع ملف الإكسيل", enTerm: "Excel Workbooks" },
     { key: "chat", arTerm: "ملف الشات", enTerm: "WhatsApp Export Archives" },
@@ -74,11 +73,11 @@ test("R1-R4: GET /app/guide returns HTTP 200 across all 5 tabs in Arabic and Eng
 
 test("R5: all static guide images resolve with HTTP 200 without broken links", async () => {
   const assets = loadAssets();
-  const guideRes = await request(h.app.app).get("/app/guide?lang=en");
-  expect(guideRes.status).toBe(200);
+  let pages = "";
+  for (const tab of ["excel", "chat", "leads"]) pages += (await request(h.app.app).get(`/app/guide?tab=${tab}&lang=en`)).text;
 
   // Extract all img src attributes
-  const imgMatches = [...guideRes.text.matchAll(/<img[^>]+src="([^">]+)"/g)].map((m) => m[1]);
+  const imgMatches = [...pages.matchAll(/<img[^>]+src="([^">]+)"/g)].map((m) => m[1]);
   expect(imgMatches.length).toBeGreaterThanOrEqual(16);
 
   // Expected 16 new visual screenshots

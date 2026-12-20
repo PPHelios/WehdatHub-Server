@@ -113,9 +113,8 @@
   "emoji": 2
  },
  "web/routes/guide.js": {
-  "oldClass": 37,
-  "h1": 1,
-  "emoji": 140
+  "oldClass": 33,
+  "emoji": 113
  },
  "web/routes/home.js": {
   "oldClass": 34,
