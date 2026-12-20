@@ -17,16 +17,17 @@ const Signup = require("./signup");
 const Plans = require("../domain/plans");
 const TgLink = require("../lib/tgLink");
 const Referrals = require("./referrals");
-const WebAuth = require("../lib/webAuth");
 const { withTransaction } = require("../lib/db");
 const { getConfig } = require("../config");
 
 const DAY = 24 * 3600 * 1000;
 const TOKEN_PREFIX = "su_";
+const LOGIN_TOKEN_PREFIX = "li_";
 const TTL_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
 const LIMITS = { ip: { limit: 5, windowSec: 3600 }, phone: { limit: 3, windowSec: 3600 }, global: { limit: 500, windowSec: 86400 } };
 const sha256 = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
+const isLoginToken = (t) => typeof t === "string" && /^li_[A-Za-z0-9_-]{20,60}$/.test(t);
 
 /** Rate gates shared by the app API and the web form: per IP, per phone, and a global daily cap. { allowed, retryAfterSec } */
 async function gate(pool, ip, phoneDigits) {
@@ -74,21 +75,22 @@ async function start(pool, input = {}, { now = new Date(), username = getConfig(
   const { rows: taken } = await pool.query("SELECT 1 FROM brokers WHERE phone_normalized = $1", [digits]);
   if (taken.length) return { error: "phone_taken" };
   const token = TOKEN_PREFIX + crypto.randomBytes(24).toString("base64url");
+  const pollToken = channel === "whatsapp" ? crypto.randomBytes(24).toString("base64url") : undefined;
   await pool.query("DELETE FROM trial_signups WHERE phone_e164 = $1 AND used_at IS NULL", [`+${digits}`]);
   await pool.query(
     `WITH signup AS (
-       INSERT INTO trial_signups (token_hash, phone_e164, agency_name, owner_name, lang, referred_by, expires_at, tier)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id
+       INSERT INTO trial_signups (token_hash, poll_token_hash, phone_e164, agency_name, owner_name, lang, referred_by, expires_at, tier)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id
      )
      INSERT INTO trial_funnel (signup_id, tier, offered_days, offered_credits, started_at)
-     SELECT id, $8, $9, $10, $11 FROM signup`,
-    [sha256(token), `+${digits}`, agencyName, name, lang, referrer ? referrer.id : null, new Date(now.getTime() + TTL_MS).toISOString(), tier,
+     SELECT id, $9, $10, $11, $12 FROM signup`,
+    [sha256(token), pollToken ? sha256(pollToken) : null, `+${digits}`, agencyName, name, lang, referrer ? referrer.id : null, new Date(now.getTime() + TTL_MS).toISOString(), tier,
       settings.tiers[tier].days, settings.tiers[tier].credits, now.toISOString()]
   );
   const url = channel === "whatsapp"
     ? `https://wa.me/${waDigits}?text=${encodeURIComponent(`VERIFY ${token}`)}`
     : TgLink.startLink(username, token);
-  return { ok: true, token, channel, url, phone: `+${digits}` };
+  return { ok: true, token, pollToken, channel, url, phone: `+${digits}` };
 }
 
 /** Bot step 1: /start su_<token>. { ok, signup } or { error: invalid|expired|locked|trial_used|has_account }. */
@@ -122,6 +124,8 @@ async function activateSignup(pool, s, { telegramUserId = null, telegramChatId =
   const digits = s.phone_e164.slice(1);
   try {
     return await withTransaction(pool, async (client) => {
+      const current = await client.query("SELECT id FROM trial_signups WHERE id = $1 AND used_at IS NULL FOR UPDATE", [s.id]);
+      if (!current.rows.length) return { error: "invalid" };
       const settings = await Signup.trialSettings(client);
       const tier = settings.tiers[s.tier || "solo"];
       if (!settings.enabled || !tier.enabled) return { error: "closed" };
@@ -145,7 +149,7 @@ async function activateSignup(pool, s, { telegramUserId = null, telegramChatId =
         [a[0].id, digits, s.owner_name, s.lang, telegramUserId, telegramChatId]
       );
       await client.query("INSERT INTO trial_claims (phone_e164, telegram_id, agency_id) VALUES ($1, $2, $3)", [s.phone_e164, telegramUserId, a[0].id]);
-      await client.query("UPDATE trial_signups SET used_at = NOW() WHERE id = $1", [s.id]);
+      await client.query("UPDATE trial_signups SET used_at = NOW(), verified_broker_id = $2 WHERE id = $1", [s.id, telegramUserId === null ? b[0].id : null]);
       await client.query(
         "UPDATE trial_funnel SET verified_at = $2, agency_id = $3, granted_days = $4, granted_credits = $5 WHERE signup_id = $1",
         [s.id, now.toISOString(), a[0].id, tier.days, tier.credits]
@@ -179,7 +183,7 @@ async function verifyContact(pool, contact, ids, { now = new Date() } = {}) {
 
 /**
  * WhatsApp send-first fallback: broker sends "VERIFY <token>" from their own WhatsApp number.
- * Verifies senderPhone matches the pending signup and returns { ok, agency, broker, trialDays, loginCode }.
+ * Verifies senderPhone matches the pending signup and returns { ok, agency, broker, trialDays }.
  */
 async function verifyWhatsApp(pool, token, senderPhone, { now = new Date() } = {}) {
   if (!isSignupToken(token)) return { error: "invalid" };
@@ -193,16 +197,109 @@ async function verifyWhatsApp(pool, token, senderPhone, { now = new Date() } = {
     const { rows: inc } = await pool.query("UPDATE trial_signups SET attempts = attempts + 1 WHERE id = $1 RETURNING attempts", [s.id]);
     return { error: inc[0].attempts >= MAX_ATTEMPTS ? "locked" : "mismatch" };
   }
-  const res = await activateSignup(pool, s, { telegramUserId: null, telegramChatId: null, now });
-  if (!res.ok) return res;
-  const loginCode = await WebAuth.issueLoginCode(pool, res.broker);
-  return { ...res, loginCode };
+  const result = await activateSignup(pool, s, { now });
+  if (!result.ok) await pool.query("DELETE FROM trial_signups WHERE id = $1 AND used_at IS NULL", [s.id]);
+  return result;
+}
+
+/** App poll for zero-outbound WhatsApp signup verification. Consumes poll_token_hash once verified. */
+async function consumeVerifiedSignup(pool, pollToken, { now = new Date() } = {}) {
+  if (typeof pollToken !== "string" || pollToken.length < 20) return { status: "expired" };
+  const hash = sha256(pollToken);
+  const { rows } = await pool.query(
+    "SELECT id, verified_broker_id, expires_at, attempts, used_at FROM trial_signups WHERE poll_token_hash = $1 LIMIT 1",
+    [hash]
+  );
+  const s = rows[0];
+  if (!s) return { status: "expired" };
+  if (s.attempts >= MAX_ATTEMPTS || new Date(s.expires_at) <= now) return { status: "expired" };
+  if (s.verified_broker_id) {
+    const { rows: claimed } = await pool.query(
+      "UPDATE trial_signups SET poll_token_hash = NULL WHERE id = $1 AND poll_token_hash = $2 RETURNING verified_broker_id",
+      [s.id, hash]
+    );
+    if (!claimed[0]) return { status: "expired" };
+    const { rows: b } = await pool.query(
+      "SELECT id, agency_id, name, phone_number, phone_normalized, role, preferred_lang FROM brokers WHERE id = $1 AND is_active = true LIMIT 1",
+      [claimed[0].verified_broker_id]
+    );
+    return b[0] ? { status: "verified", broker: b[0] } : { status: "expired" };
+  }
+  return { status: "pending" };
+}
+
+/** Zero-outbound inbound WhatsApp login for returning users (LOGIN li_<token>). */
+async function startWaLogin(pool, phone, { waNumber = process.env.WHATSAPP_BUSINESS_PHONE || "", now = new Date() } = {}) {
+  const digits = Phone.normalizePhone(phone);
+  const waDigits = Phone.normalizePhone(waNumber);
+  if (!waDigits) return { error: "whatsapp_off" };
+  if (!digits || !Phone.isEgyptMobile(digits)) return { error: "phone" };
+  const token = LOGIN_TOKEN_PREFIX + crypto.randomBytes(24).toString("base64url");
+  const pollToken = crypto.randomBytes(24).toString("base64url");
+  await pool.query("DELETE FROM wa_login_requests WHERE phone_normalized = $1 AND used_at IS NULL", [digits]);
+  await pool.query(
+    `INSERT INTO wa_login_requests (token_hash, poll_token_hash, phone_normalized, expires_at)
+     VALUES ($1, $2, $3, $4)`,
+    [sha256(token), sha256(pollToken), digits, new Date(now.getTime() + TTL_MS).toISOString()]
+  );
+  return { ok: true, token, pollToken, url: `https://wa.me/${waDigits}?text=${encodeURIComponent(`LOGIN ${token}`)}` };
+}
+
+async function verifyWaLogin(pool, token, senderPhone, { now = new Date() } = {}) {
+  if (!isLoginToken(token)) return { error: "invalid" };
+  const { rows } = await pool.query("SELECT * FROM wa_login_requests WHERE token_hash = $1 AND used_at IS NULL", [sha256(token)]);
+  const r = rows[0];
+  if (!r) return { error: "invalid" };
+  if (new Date(r.expires_at) <= now) return { error: "expired" };
+  if (r.attempts >= MAX_ATTEMPTS) return { error: "locked" };
+  const shared = Phone.normalizePhone(senderPhone);
+  if (!shared || shared !== r.phone_normalized) {
+    const { rows: inc } = await pool.query("UPDATE wa_login_requests SET attempts = attempts + 1 WHERE id = $1 RETURNING attempts", [r.id]);
+    return { error: inc[0].attempts >= MAX_ATTEMPTS ? "locked" : "mismatch" };
+  }
+  const { rows: b } = await pool.query(
+    "SELECT id, agency_id, name, phone_number, phone_normalized, role, preferred_lang FROM brokers WHERE phone_normalized = $1 AND is_active = true LIMIT 1",
+    [shared]
+  );
+  if (!b[0]) {
+    await pool.query("UPDATE wa_login_requests SET used_at = NOW() WHERE id = $1", [r.id]);
+    return { error: "not_found" };
+  }
+  await pool.query("UPDATE wa_login_requests SET verified_broker_id = $2, used_at = NOW() WHERE id = $1", [r.id, b[0].id]);
+  return { ok: true, broker: b[0] };
+}
+
+async function consumeWaLogin(pool, pollToken, { now = new Date() } = {}) {
+  if (typeof pollToken !== "string" || pollToken.length < 20) return { status: "expired" };
+  const hash = sha256(pollToken);
+  const { rows } = await pool.query(
+    "SELECT id, verified_broker_id, expires_at, attempts, used_at FROM wa_login_requests WHERE poll_token_hash = $1 LIMIT 1",
+    [hash]
+  );
+  const r = rows[0];
+  if (!r) return { status: "expired" };
+  if (r.attempts >= MAX_ATTEMPTS || new Date(r.expires_at) <= now) return { status: "expired" };
+  if (r.used_at && !r.verified_broker_id) return { status: "not_found" };
+  if (r.verified_broker_id) {
+    const { rows: claimed } = await pool.query(
+      "UPDATE wa_login_requests SET poll_token_hash = NULL WHERE id = $1 AND poll_token_hash = $2 RETURNING verified_broker_id",
+      [r.id, hash]
+    );
+    if (!claimed[0]) return { status: "expired" };
+    const { rows: b } = await pool.query(
+      "SELECT id, agency_id, name, phone_number, phone_normalized, role, preferred_lang FROM brokers WHERE id = $1 AND is_active = true LIMIT 1",
+      [claimed[0].verified_broker_id]
+    );
+    return b[0] ? { status: "verified", broker: b[0] } : { status: "expired" };
+  }
+  return { status: "pending" };
 }
 
 /** Drops finished and long-expired pending signups (privacy job). */
 async function purge(pool) {
-  const { rowCount } = await pool.query("DELETE FROM trial_signups WHERE used_at IS NOT NULL OR expires_at < NOW() - INTERVAL '1 day'");
+  const { rowCount } = await pool.query("DELETE FROM trial_signups WHERE (used_at IS NOT NULL AND (poll_token_hash IS NULL OR expires_at <= NOW())) OR expires_at < NOW() - INTERVAL '1 day'");
+  await pool.query("DELETE FROM wa_login_requests WHERE expires_at < NOW() - INTERVAL '1 day'");
   return rowCount || 0;
 }
 
-module.exports = { TOKEN_PREFIX, TTL_MS, MAX_ATTEMPTS, LIMITS, gate, isSignupToken, claimed, start, begin, pendingFor, verifyContact, verifyWhatsApp, purge };
+module.exports = { TOKEN_PREFIX, LOGIN_TOKEN_PREFIX, TTL_MS, MAX_ATTEMPTS, LIMITS, gate, isSignupToken, isLoginToken, claimed, start, begin, pendingFor, verifyContact, verifyWhatsApp, consumeVerifiedSignup, startWaLogin, verifyWaLogin, consumeWaLogin, purge };

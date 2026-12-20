@@ -34,6 +34,7 @@ CREATE SEQUENCE IF NOT EXISTS public.unit_access_requests_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.unit_owner_events_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.unit_reference_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.usage_events_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.wa_login_requests_id_seq;
 
 CREATE OR REPLACE FUNCTION public.agencies_set_slug()
  RETURNS trigger
@@ -2028,7 +2029,9 @@ CREATE TABLE IF NOT EXISTS public.trial_signups (
   expires_at timestamp with time zone NOT NULL,
   used_at timestamp with time zone,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
-  tier text DEFAULT 'solo'::text NOT NULL
+  tier text DEFAULT 'solo'::text NOT NULL,
+  poll_token_hash text,
+  verified_broker_id uuid
 );
 
 CREATE TABLE IF NOT EXISTS public.chat_import_decisions (
@@ -2423,6 +2426,18 @@ CREATE TABLE IF NOT EXISTS public.lease_notes (
   created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.wa_login_requests (
+  id bigint DEFAULT nextval('wa_login_requests_id_seq'::regclass) NOT NULL,
+  token_hash text NOT NULL,
+  poll_token_hash text,
+  phone_normalized text NOT NULL,
+  verified_broker_id uuid,
+  attempts smallint DEFAULT 0 NOT NULL,
+  expires_at timestamp with time zone NOT NULL,
+  used_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_pkey PRIMARY KEY (id);
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_pkey PRIMARY KEY (tab, period_days);
 ALTER TABLE agencies ADD CONSTRAINT agencies_pkey PRIMARY KEY (id);
@@ -2535,6 +2550,7 @@ ALTER TABLE unit_photo_uploads ADD CONSTRAINT unit_photo_uploads_pkey PRIMARY KE
 ALTER TABLE unit_reference ADD CONSTRAINT unit_reference_pkey PRIMARY KEY (id);
 ALTER TABLE usage_events ADD CONSTRAINT usage_events_pkey PRIMARY KEY (id);
 ALTER TABLE viewings ADD CONSTRAINT viewings_pkey PRIMARY KEY (id);
+ALTER TABLE wa_login_requests ADD CONSTRAINT wa_login_requests_pkey PRIMARY KEY (id);
 ALTER TABLE web_imports ADD CONSTRAINT web_imports_pkey PRIMARY KEY (id);
 ALTER TABLE web_login_tokens ADD CONSTRAINT web_login_tokens_pkey PRIMARY KEY (token_hash);
 ALTER TABLE web_rate_limits ADD CONSTRAINT web_rate_limits_pkey PRIMARY KEY (bucket, window_start);
@@ -2574,8 +2590,11 @@ ALTER TABLE search_aliases ADD CONSTRAINT search_aliases_term_target_key UNIQUE 
 ALTER TABLE search_reports ADD CONSTRAINT search_reports_search_log_id_broker_id_key UNIQUE (search_log_id, broker_id);
 ALTER TABLE trial_claims ADD CONSTRAINT trial_claims_phone_key UNIQUE (phone_e164);
 ALTER TABLE trial_claims ADD CONSTRAINT trial_claims_telegram_key UNIQUE (telegram_id);
+ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_poll_token_hash_key UNIQUE (poll_token_hash);
 ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_token_hash_key UNIQUE (token_hash);
 ALTER TABLE viewings ADD CONSTRAINT viewings_token_hash_key UNIQUE (token_hash);
+ALTER TABLE wa_login_requests ADD CONSTRAINT wa_login_requests_poll_token_hash_key UNIQUE (poll_token_hash);
+ALTER TABLE wa_login_requests ADD CONSTRAINT wa_login_requests_token_hash_key UNIQUE (token_hash);
 ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_scope_check CHECK ((scope = ANY (ARRAY['account'::text, 'agency'::text])));
 ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_source_check CHECK ((source = ANY (ARRAY['app'::text, 'web'::text])));
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_period_days_check CHECK ((period_days = ANY (ARRAY[1, 7, 30])));
@@ -2878,6 +2897,7 @@ ALTER TABLE viewings ADD CONSTRAINT viewings_client_note_check CHECK (((client_n
 ALTER TABLE viewings ADD CONSTRAINT viewings_lang_check CHECK ((lang = ANY (ARRAY['ar'::text, 'en'::text])));
 ALTER TABLE viewings ADD CONSTRAINT viewings_place_check CHECK (((place IS NULL) OR (length(place) <= 200)));
 ALTER TABLE viewings ADD CONSTRAINT viewings_status_check CHECK ((status = ANY (ARRAY['proposed'::text, 'confirmed'::text, 'reschedule'::text, 'cancelled'::text])));
+ALTER TABLE wa_login_requests ADD CONSTRAINT wa_login_requests_phone_normalized_check CHECK ((length(phone_normalized) <= 20));
 ALTER TABLE web_imports ADD CONSTRAINT web_imports_kind_check CHECK ((kind = ANY (ARRAY['excel'::text, 'group'::text, 'leads'::text, 'cold_calls'::text])));
 ALTER TABLE web_imports ADD CONSTRAINT web_imports_status_check CHECK ((status = ANY (ARRAY['processing'::text, 'ready'::text, 'applying'::text, 'applied'::text, 'failed'::text])));
 ALTER TABLE web_login_tokens ADD CONSTRAINT web_login_tokens_channel_check CHECK ((channel = ANY (ARRAY['whatsapp'::text, 'web'::text, 'code'::text])));
@@ -3113,6 +3133,7 @@ ALTER TABLE telegram_link_tokens ADD CONSTRAINT telegram_link_tokens_broker_id_f
 ALTER TABLE trial_claims ADD CONSTRAINT trial_claims_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE SET NULL;
 ALTER TABLE trial_funnel ADD CONSTRAINT trial_funnel_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE SET NULL;
 ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_referred_by_fkey FOREIGN KEY (referred_by) REFERENCES agencies(id) ON DELETE SET NULL;
+ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_verified_broker_id_fkey FOREIGN KEY (verified_broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE unit_access_requests ADD CONSTRAINT unit_access_requests_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE unit_access_requests ADD CONSTRAINT unit_access_requests_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE unit_access_requests ADD CONSTRAINT unit_access_requests_decided_by_fkey FOREIGN KEY (decided_by) REFERENCES brokers(id) ON DELETE SET NULL;
@@ -3132,6 +3153,7 @@ ALTER TABLE viewings ADD CONSTRAINT viewings_agency_id_fkey FOREIGN KEY (agency_
 ALTER TABLE viewings ADD CONSTRAINT viewings_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE viewings ADD CONSTRAINT viewings_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE;
 ALTER TABLE viewings ADD CONSTRAINT viewings_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE SET NULL;
+ALTER TABLE wa_login_requests ADD CONSTRAINT wa_login_requests_verified_broker_id_fkey FOREIGN KEY (verified_broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE web_imports ADD CONSTRAINT web_imports_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE web_imports ADD CONSTRAINT web_imports_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE web_login_tokens ADD CONSTRAINT web_login_tokens_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
@@ -3344,6 +3366,7 @@ CREATE INDEX unit_reference_agency_idx ON public.unit_reference USING btree (age
 CREATE INDEX usage_events_agency_event ON public.usage_events USING btree (agency_id, event, created_at DESC);
 CREATE INDEX usage_events_time ON public.usage_events USING btree (created_at);
 CREATE INDEX idx_viewings_lead ON public.viewings USING btree (agency_id, lead_id, created_at DESC);
+CREATE INDEX wa_login_requests_phone_idx ON public.wa_login_requests USING btree (phone_normalized) WHERE (used_at IS NULL);
 CREATE INDEX idx_web_imports_broker ON public.web_imports USING btree (agency_id, broker_id, created_at DESC);
 CREATE INDEX idx_web_login_tokens_broker ON public.web_login_tokens USING btree (broker_id, created_at DESC);
 CREATE INDEX idx_web_sessions_broker ON public.web_sessions USING btree (broker_id);

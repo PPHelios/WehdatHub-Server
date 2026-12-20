@@ -76,7 +76,7 @@ function requireAuth(req, res, next) {
  * @param {import("express").Express} app
  * @param {Object} deps - { pool, config }
  */
-function mountApi(app, { pool }) {
+function mountApi(app, { pool, config }) {
   const api = express.Router();
   api.use((_req, res, next) => {
     res.set({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
@@ -91,7 +91,7 @@ function mountApi(app, { pool }) {
   );
   api.use(withMessages());
   api.use(loadBearer(pool));
-  require("./auth").register(api, { pool });
+  require("./auth").register(api, { pool, config });
   require("./bankSmsWebhook").register(api, { pool });
 
   const priv = express.Router();

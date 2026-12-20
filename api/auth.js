@@ -7,7 +7,7 @@ const { hidesAvatar } = require("../domain/avatars");
 const RateLimit = require("../lib/rateLimit");
 const Phone = require("../domain/phone");
 const Onboarding = require("../lib/onboarding");
-const { notifyPreferred } = require("../lib/dispatcher");
+const { notifyTelegram } = require("../lib/dispatcher");
 const { logOperation: logOp } = require("../lib/db");
 const Audit = require("../services/audit");
 const { t } = require("../lib/copy");
@@ -57,11 +57,13 @@ async function onboardingOf(pool, b) {
   };
 }
 
-function register(api, { pool }) {
-  api.get("/auth/trial-options", async (_req, res) => {
+function register(api, { pool, config = require("../config").getConfig() }) {
+  const waNumber = config.whatsapp.enabled ? Phone.normalizePhone(process.env.WHATSAPP_BUSINESS_PHONE || "") : "";
+  api.get("/auth/trial-options", async (req, res) => {
     const Signup = require("../services/signup");
     const settings = await Signup.trialSettings(pool);
-    const waAvailable = Boolean(Phone.normalizePhone(process.env.WHATSAPP_BUSINESS_PHONE || ""));
+    // Older clients wait for an outgoing WhatsApp code that is no longer sent.
+    const waAvailable = Boolean(waNumber) && req.query.waPoll === "1";
     return res.json({ ...settings, waAvailable });
   });
 
@@ -74,12 +76,50 @@ function register(api, { pool }) {
     const name = String(body.name || "").trim().slice(0, 80);
     const agency = String(body.agency || "").trim().slice(0, 120) || (tier === "solo" ? name : "");
     const channel = body.channel === "whatsapp" ? "whatsapp" : "telegram";
-    const r = await TrialSignup.start(pool, { agency, name, phone: body.phone, lang: body.lang, tier, referral: body.referral, channel });
+    const r = await TrialSignup.start(pool, { agency, name, phone: body.phone, lang: body.lang, tier, referral: body.referral, channel }, { waNumber });
     if (r.error) {
       const status = r.error === "closed" ? 403 : r.error === "phone_taken" || r.error === "trial_used" ? 409 : r.error === "telegram_off" || r.error === "whatsapp_off" ? 503 : 422;
       return res.status(status).json({ error: r.error });
     }
-    return res.json({ ok: true, channel: r.channel, verifyUrl: r.url, phone: r.phone, codeMinutes: WebAuth.LOGIN_CODE_TTL_MINUTES });
+    return res.json({ ok: true, channel: r.channel, verifyUrl: r.url, pollToken: r.pollToken, phone: r.phone, codeMinutes: WebAuth.LOGIN_CODE_TTL_MINUTES });
+  });
+
+  api.post("/auth/signup/status", async (req, res) => {
+    const ipGate = await RateLimit.hit(pool, `signup_poll:ip:${req.ip}`, { limit: 120, windowSec: 300 });
+    if (!ipGate.allowed) return res.set("Retry-After", String(ipGate.retryAfterSec)).status(429).json({ error: "too_many" });
+    const TrialSignup = require("../services/trialSignup");
+    const r = await TrialSignup.consumeVerifiedSignup(pool, req.body?.pollToken);
+    if (r.status !== "verified") return res.json({ status: r.status });
+    const { sid, expiresAt } = await WebAuth.createSession(pool, r.broker, { userAgent: req.get("user-agent") });
+    const session = await WebAuth.getSession(pool, sid);
+    logOperation(pool, { agency_id: r.broker.agency_id, broker_id: r.broker.id, operation_type: "api_signup_wa_poll", metadata: { ip: req.ip } });
+    return res.json({ status: "verified", token: sid, expiresAt, broker: brokerView(session.broker), agency: agencyView(session.agency) });
+  });
+
+  api.post("/auth/whatsapp-login/start", async (req, res) => {
+    const ipGate = await RateLimit.hit(pool, `login_request:ip:${req.ip}`, RateLimit.LIMITS.loginRequestIp);
+    if (!ipGate.allowed) return res.set("Retry-After", String(ipGate.retryAfterSec)).status(429).json({ error: "too_many" });
+    const phone = Phone.normalizePhone(req.body?.phone);
+    if (phone) {
+      const phoneGate = await RateLimit.hit(pool, `login_request:phone:${phone}`, RateLimit.LIMITS.loginRequestPhone);
+      if (!phoneGate.allowed) return res.set("Retry-After", String(phoneGate.retryAfterSec)).status(429).json({ error: "too_many" });
+    }
+    const TrialSignup = require("../services/trialSignup");
+    const r = await TrialSignup.startWaLogin(pool, req.body?.phone, { waNumber });
+    if (r.error) return res.status(r.error === "whatsapp_off" ? 503 : 422).json({ error: r.error });
+    return res.json({ ok: true, loginUrl: r.url, pollToken: r.pollToken, expiresMinutes: Math.round(TrialSignup.TTL_MS / 60000) });
+  });
+
+  api.post("/auth/whatsapp-login/status", async (req, res) => {
+    const ipGate = await RateLimit.hit(pool, `wa_login_poll:ip:${req.ip}`, { limit: 120, windowSec: 300 });
+    if (!ipGate.allowed) return res.set("Retry-After", String(ipGate.retryAfterSec)).status(429).json({ error: "too_many" });
+    const TrialSignup = require("../services/trialSignup");
+    const r = await TrialSignup.consumeWaLogin(pool, req.body?.pollToken);
+    if (r.status !== "verified") return res.json({ status: r.status });
+    const { sid, expiresAt } = await WebAuth.createSession(pool, r.broker, { userAgent: req.get("user-agent") });
+    const session = await WebAuth.getSession(pool, sid);
+    logOperation(pool, { agency_id: r.broker.agency_id, broker_id: r.broker.id, operation_type: "api_login_wa_poll", metadata: { ip: req.ip } });
+    return res.json({ status: "verified", token: sid, expiresAt, broker: brokerView(session.broker), agency: agencyView(session.agency) });
   });
 
   api.post("/auth/code/request", async (req, res) => {
@@ -94,7 +134,7 @@ function register(api, { pool }) {
       if (broker && !isDemoBroker(process.env, broker)) {
         const code = await WebAuth.issueLoginCode(pool, broker);
         const lang = broker.preferred_lang || "ar";
-        const sent = await notifyPreferred(broker, t("web_login_code", lang, { code, minutes: WebAuth.LOGIN_CODE_TTL_MINUTES }), { pool, kind: "web_login_link", action: "sign_in" });
+        const sent = await notifyTelegram(broker, t("web_login_code", lang, { code, minutes: WebAuth.LOGIN_CODE_TTL_MINUTES }), { pool, kind: "web_login_link", action: "sign_in" });
         logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, operation_type: "api_login_code_request", status: sent ? "success" : "dropped" });
       }
     }

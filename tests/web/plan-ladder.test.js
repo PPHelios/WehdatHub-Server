@@ -516,7 +516,7 @@ describe("notifications along the ladder (owner and managers; brokers at read-on
     expect(brokerSteps.sort()).toEqual(["blocked", "ro_start"]);
     const [n] = await h.query("SELECT title FROM notifications WHERE dedupe_key LIKE '%:ro_start' AND broker_id = $1", [h.BROKERS.broker.id]);
     expect(n.title).not.toMatch(/EGP|ج\.م|\/app\/usage/);
-    expect(n.title).toMatch(/مديرك|manager/);
+    expect(n.title).toMatch(/للقراءة بس|read-only/);
   });
 
   test("a job that ran late sends only the tightest step still due", async () => {

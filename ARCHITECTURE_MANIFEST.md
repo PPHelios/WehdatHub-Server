@@ -161,6 +161,7 @@
   | `189_sla_last_warning.sql` | `leads.sla_last_warning_sent_at`: the last warning a few minutes before a new lead's response time runs out (`services/leadRules.js` `warnLastSla`); `leads_reset_reminder_steps()` clears it with the other reminder stamps. |
   | `190_lease_dismissal.sql` | Adds the dismissed lease outcome and its reason (`leases.done_note`). |
   | `191_lease_assign.sql` | Tenant number on a lease (`leases.tenant_phone`), earlier lease terms (`lease_history`) and lease follow-up notes (`lease_notes`). |
+  | `192_wa_verify_poll.sql` | `trial_signups.poll_token_hash` / `verified_broker_id` and `wa_login_requests` (RLS on) for zero-outbound inbound WhatsApp verification and returning login polling. |
 
 * **Non-Blocking Port Binding:** The HTTP server (`app.listen`) must bind immediately to `process.env.PORT` to satisfy Render health probes within the platform's timeout window. Heavy initialization tasks (font loading, recovery routines) must run asynchronously in the background.
 * **Graceful Termination & Drain Protocol:** On `SIGTERM` or `SIGINT`, the service enters a draining state:

@@ -74,6 +74,8 @@ test("happy path: app sign-up -> Telegram link -> own contact -> approved trial 
 
   const out = await h.tg(8801, contact("+201055556666", 8801));
   expect(texts(out)).toMatch(/\/app\/login\/confirm\?t=/);
+  expect(out.find((entry) => entry.text?.includes("/app/usage#plan"))?.text).toMatch(/payment instructions/);
+  expect(texts(ask)).not.toContain("/app/usage#plan");
   const [a] = await h.query("SELECT id, plan, approval, pilot, trial_ends_at, paid_until FROM agencies WHERE name = 'Delta Homes'");
   expect(a).toMatchObject({ plan: "trial", approval: "approved", pilot: false, paid_until: null });
   expect(Math.round((new Date(a.trial_ends_at) - Date.now()) / DAY)).toBe(Plans.TRIAL.days);
@@ -302,7 +304,10 @@ test("Day 11 and Day 13 reminders reach the new owner as a push (never on Telegr
     expect(h.TG.outbox.filter((e) => e.method === "sendMessage" && e.chatId === "8811")).toHaveLength(0);
     expect(h.Push.sent.filter((p) => p.endpoint === endpoint).map((p) => p.raw).join("\n")).toMatch(/free trial ends|التجربة المجانية/);
   }
-  const keys = (await h.query("SELECT dedupe_key FROM notifications WHERE broker_id = $1 AND dedupe_key LIKE 'plan_end:%'", [b.id])).map((r) => r.dedupe_key.split(":").pop());
+  const notices = await h.query("SELECT dedupe_key, title, body, url FROM notifications WHERE broker_id = $1 AND dedupe_key LIKE 'plan_end:%'", [b.id]);
+  expect(notices.every(({ url }) => url === null)).toBe(true);
+  expect(notices.map(({ title, body }) => `${title} ${body}`).join(" ")).not.toMatch(/Plan page|صفحة الباقة/);
+  const keys = notices.map((r) => r.dedupe_key.split(":").pop());
   expect(keys.sort()).toEqual(["1", "3"]);
 });
 

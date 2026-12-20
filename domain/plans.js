@@ -82,8 +82,8 @@ function unitLimitText(limit, lang = "ar") {
   const n = Number(limit.limit).toLocaleString("en-US");
   const name = planName(limit.plan, lang);
   return lang === "en"
-    ? `⛔ Your ${name} plan holds ${n} units (available, archived and sold) and you have reached it. Delete units you no longer need, or upgrade from the Plan page (/app/plan).`
-    : `⛔ وصلت للحد الأقصى لباقة ${name}: ${n} وحدة (المتاحة والمؤرشفة والمباعة). امسح الوحدات اللي مش محتاجها، أو رقّي الباقة من صفحة الباقة (/app/plan).`;
+    ? `⛔ Your ${name} plan holds ${n} units (available, archived and sold) and you have reached it. Remove units you no longer need to add more.`
+    : `⛔ وصلت للحد الأقصى لباقة ${name}: ${n} وحدة (المتاحة والمؤرشفة والمباعة). امسح الوحدات اللي مش محتاجها عشان تضيف تاني.`;
 }
 
 module.exports = { isTrialPlan, TRIAL_TEAM_SEATS, TRIAL_PHOTO_CAP, UNLIMITED, unitLimitText, hydrate, periodsOf, priceFor, perMonth, tierOf, EXTRA_SEAT, ALL, PLANS, FREE, TRIAL_PLAN, BUNDLES, TRIAL, planById, planName, bundleById };

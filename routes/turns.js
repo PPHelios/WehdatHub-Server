@@ -49,16 +49,15 @@ function createTurnPipeline({ pool, config, tapGuard, state }) {
           const verifyToken = WaOwnerOnly.extractTrialVerifyToken(message);
           if (verifyToken) {
             const TrialSignup = require("../services/trialSignup");
-            const WebAuth = require("../lib/webAuth");
-            const { t } = require("../lib/copy");
-            WaOwnerOnly.allowTrialReply(message.from);
-            const res = await TrialSignup.verifyWhatsApp(pool, verifyToken, message.from);
-            if (res.ok) {
-              const msg = t("web_login_code", res.broker.preferred_lang || "ar", { code: res.loginCode, minutes: WebAuth.LOGIN_CODE_TTL_MINUTES });
-              await WA.sendWhatsAppText(message.from, msg).catch(() => {});
-            } else if (res.error === "mismatch") {
-              await WA.sendWhatsAppText(message.from, "⚠️ ابعت الرسالة من نفس رقم الموبايل اللي سجلته في التطبيق.").catch(() => {});
-            }
+            // Zero outbound WhatsApp: verify sender phone silently; the app polls /auth/signup/status.
+            await TrialSignup.verifyWhatsApp(pool, verifyToken, message.from).catch(() => {});
+            continue;
+          }
+          const loginToken = WaOwnerOnly.extractLoginVerifyToken(message);
+          if (loginToken) {
+            const TrialSignup = require("../services/trialSignup");
+            // Zero outbound WhatsApp: verify sender phone silently; the app polls /auth/whatsapp-login/status.
+            await TrialSignup.verifyWaLogin(pool, loginToken, message.from).catch(() => {});
             continue;
           }
           // WhatsApp serves the CRM owner's number only, and only login and help (lib/waOwnerOnly.js). Others get nothing.

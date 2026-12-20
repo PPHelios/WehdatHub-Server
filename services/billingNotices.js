@@ -7,16 +7,15 @@ const Notifications = require("../lib/notifications");
 const ErrorReports = require("../lib/errorReports");
 const Billing = require("./billing");
 const Plans = require("../domain/plans");
-const Authz = require("../lib/authz");
-const { MANAGER_ROLES } = Authz;
+const { MANAGER_ROLES } = require("../lib/authz");
 
 const L = (b, ar, en) => (b.preferred_lang === "en" ? en : ar);
 const day = (d) => new Date(d).toISOString().slice(0, 10);
 
-async function toManagers(pool, agencyId, { dedupeKey, title, body, now = new Date() }) {
+async function toManagers(pool, agencyId, { dedupeKey, title, body, url = "/app/usage#plan", now = new Date() }) {
   let n = 0;
   for (const m of await Notifications.managersOf(pool, agencyId)) {
-    await Notifications.notifyBroker(pool, m, { kind: "manager_alert", dedupeKey, title: title(m), body: body ? body(m) : "", url: "/app/usage#plan", now });
+    await Notifications.notifyBroker(pool, m, { kind: "manager_alert", dedupeKey, title: title(m), body: body ? body(m) : "", url, now });
     n++;
   }
   return n;
@@ -85,11 +84,12 @@ async function remindEnding(pool, { now = new Date() } = {}) {
     if (!due) continue;
     const left = (m) => (due.days === 1 ? L(m, "فاضل يوم", "1 day left") : L(m, `فاضل ${due.days} أيام`, `${due.days} days left`));
     sent += await toManagers(pool, a.id, {
+      url: null,
       dedupeKey: `plan_end:${a.id}:${day(end)}:${due.days}`,
       title: (m) =>
         paid
-          ? L(m, `⏳ باقتك بتخلص ${day(end)} (${left(m)}). جدّدها من صفحة الباقة.`, `⏳ Your plan ends on ${day(end)} (${left(m)}). Renew it from the Plan page.`)
-          : L(m, `⏳ التجربة المجانية بتخلص ${day(end)} (${left(m)}). اختار باقة من صفحة الباقة عشان تكمّل.`, `⏳ Your free trial ends on ${day(end)} (${left(m)}). Pick a plan on the Plan page to carry on.`),
+          ? L(m, `⏳ باقتك بتخلص ${day(end)} (${left(m)}).`, `⏳ Your plan ends on ${day(end)} (${left(m)}).`)
+          : L(m, `⏳ التجربة المجانية بتخلص ${day(end)} (${left(m)}).`, `⏳ Your free trial ends on ${day(end)} (${left(m)}).`),
       body: (m) => L(m, "بياناتك مش بتتمسح أبداً.", "Your data is never deleted."),
       now
     });
@@ -105,35 +105,33 @@ async function toBrokers(pool, agencyId, { dedupeKey, title, now = new Date() })
   );
   let n = 0;
   for (const b of rows) {
-    await Notifications.notifyBroker(pool, b, { kind: "system_alert", dedupeKey, title: title(b), url: "/app/", now });
+    await Notifications.notifyBroker(pool, b, { kind: "system_alert", dedupeKey, title: title(b), now });
     n++;
   }
   return n;
 }
 
-// What each step of the expiry ladder says (services/billing.js ladderNotices). Managers and the owner get the Plan page and the
-// date; a broker gets "ask your manager" and no prices. Never a threat: the data is never deleted.
+// Status copy is shared by web and mobile notifications.
 function ladderText(id, kind, l, m) {
   const ro = day(l.graceEnd);
   const block = day(l.readonlyEnd);
   const graceDays = Math.round((l.graceEnd - l.end) / 86400000);
-  const renew = (b) => (Authz.isManager(b) ? L(b, "جدّد من صفحة الباقة.", "Renew on the Plan page.") : L(b, "اطلب من مديرك يجدّد الباقة.", "Ask your manager to renew the plan."));
   const safe = (b) => L(b, "بياناتك محفوظة ومش بتتمسح، وتقدر تصدّرها.", "Your data is safe, never deleted, and you can export it.");
   switch (id) {
     case "grace":
-      return L(m, `⏳ باقتك خلصت. عندك ${graceDays} أيام سماح لحد ${ro}: كل حاجة شغالة. ${renew(m)}`, `⏳ Your plan ended. You have ${graceDays} days of grace until ${ro}: everything still works. ${renew(m)}`);
+      return L(m, `⏳ باقتك خلصت. عندك ${graceDays} أيام سماح لحد ${ro}: كل حاجة شغالة.`, `⏳ Your plan ended. You have ${graceDays} days of grace until ${ro}: everything still works.`);
     case "ro_eve":
-      return L(m, `⏳ بكرة (${ro}) الحساب هيبقى للقراءة بس: مفيش إضافة ولا تعديل ولا ذكاء اصطناعي. ${renew(m)}`, `⏳ Tomorrow (${ro}) the account becomes read-only: no adding, editing or AI. ${renew(m)}`);
+      return L(m, `⏳ بكرة (${ro}) الحساب هيبقى للقراءة بس: مفيش إضافة ولا تعديل ولا ذكاء اصطناعي.`, `⏳ Tomorrow (${ro}) the account becomes read-only: no adding, editing or AI.`);
     case "ro_start":
-      return L(m, `🔒 الحساب بقى للقراءة بس: تقدر تشوف وتبحث وتصدّر. هيتوقف يوم ${block}. ${renew(m)}`, `🔒 The account is now read-only: you can view, search and export. It stops on ${block}. ${renew(m)}`);
+      return L(m, `🔒 الحساب بقى للقراءة بس: تقدر تشوف وتبحث وتصدّر. هيتوقف يوم ${block}.`, `🔒 The account is now read-only: you can view, search and export. It stops on ${block}.`);
     case "ro_notice":
-      return L(m, `🔒 التجربة خلصت والحساب بقى للقراءة بس لحد ${block}. ${Authz.isManager(m) ? "اختار باقة من صفحة الباقة عشان تكمّل." : renew(m)}`, `🔒 The trial ended and the account is read-only until ${block}. ${Authz.isManager(m) ? "Pick a plan on the Plan page to carry on." : renew(m)}`);
+      return L(m, `🔒 التجربة خلصت والحساب بقى للقراءة بس لحد ${block}.`, `🔒 The trial ended and the account is read-only until ${block}.`);
     case "block_3":
-      return L(m, `⛔ الحساب هيتوقف بعد 3 أيام (${block}). ${renew(m)}`, `⛔ The account stops in 3 days (${block}). ${renew(m)}`);
+      return L(m, `⛔ الحساب هيتوقف بعد 3 أيام (${block}).`, `⛔ The account stops in 3 days (${block}).`);
     case "block_1":
-      return L(m, `⛔ آخر يوم: الحساب هيتوقف بكرة (${block}). ${renew(m)}`, `⛔ Last day: the account stops tomorrow (${block}). ${renew(m)}`);
+      return L(m, `⛔ آخر يوم: الحساب هيتوقف بكرة (${block}).`, `⛔ Last day: the account stops tomorrow (${block}).`);
     default:
-      return L(m, `⛔ الحساب اتوقف لحد التجديد. ${safe(m)} ${renew(m)}`, `⛔ The account is stopped until it is renewed. ${safe(m)} ${renew(m)}`);
+      return L(m, `⛔ الحساب اتوقف. ${safe(m)}`, `⛔ Access to the account is paused. ${safe(m)}`);
   }
 }
 
@@ -149,7 +147,7 @@ async function remindLapsed(pool, { now = new Date() } = {}) {
     if (!due) continue;
     const { notice, ladder: l } = due;
     const key = `plan_ladder:${a.id}:${day(l.end)}:${day(l.graceEnd)}:${notice.id}`;
-    sent += await toManagers(pool, a.id, { dedupeKey: key, title: (m) => ladderText(notice.id, l.kind, l, m), body: (m) => L(m, "بياناتك مش بتتمسح أبداً.", "Your data is never deleted."), now });
+    sent += await toManagers(pool, a.id, { dedupeKey: key, url: null, title: (m) => ladderText(notice.id, l.kind, l, m), body: (m) => L(m, "بياناتك مش بتتمسح أبداً.", "Your data is never deleted."), now });
     if (notice.brokers) sent += await toBrokers(pool, a.id, { dedupeKey: key, title: (b) => ladderText(notice.id, l.kind, l, b), now });
   }
   return { sent };
@@ -174,12 +172,13 @@ async function warnUnits(pool, { now = new Date() } = {}) {
     const st = await Billing.unitStatus(pool, id, { now });
     if (!st.level) continue;
     sent += await toManagers(pool, id, {
+      url: null,
       dedupeKey: `units_warn:${st.plan.id}:${st.level}`,
       title: (m) =>
         st.level >= 100
           ? L(m, `📦 وصلت للحد الأقصى للوحدات: ${st.used} من ${st.limit}`, `📦 Unit limit reached: ${st.used} of ${st.limit}`)
           : L(m, `📦 الوحدات قربت تخلص: ${st.used} من ${st.limit} (${st.level}%)`, `📦 Units are almost full: ${st.used} of ${st.limit} (${st.level}%)`),
-      body: (m) => L(m, "بتتحسب المتاحة والمؤرشفة والمباعة. رقّي الباقة من صفحة الباقة قبل ما توصل للحد.", "Available, archived and sold units all count. Upgrade from the Plan page before you hit the limit."),
+      body: (m) => L(m, "بتتحسب المتاحة والمؤرشفة والمباعة.", "Available, archived and sold units all count."),
       now
     });
   }

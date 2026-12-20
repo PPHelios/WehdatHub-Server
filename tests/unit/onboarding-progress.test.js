@@ -38,7 +38,7 @@ describe("Onboarding progress on GET /api/v1/me", () => {
       { waNumber: "201099990000" }
     );
     const verified = await TrialSignup.verifyWhatsApp(h.pool, started.token, "201077778888");
-    const authRes = await request(h.app.app).post("/api/v1/auth/code/verify").send({ phone: "01077778888", code: verified.loginCode });
+    const authRes = await request(h.app.app).post("/api/v1/auth/signup/status").send({ pollToken: started.pollToken });
     const token = authRes.body.token;
 
     const me1 = await request(h.app.app).get("/api/v1/me").set("Authorization", `Bearer ${token}`);

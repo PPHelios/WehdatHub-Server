@@ -32,7 +32,7 @@ afterEach(async () => {
 
 describe("API trial-options, solo/team signup, and WhatsApp send-first webhook", () => {
   test("GET /api/v1/auth/trial-options reflects dashboard settings dynamically", async () => {
-    const r1 = await request(h.app.app).get("/api/v1/auth/trial-options");
+    const r1 = await request(h.app.app).get("/api/v1/auth/trial-options?waPoll=1");
     expect(r1.status).toBe(200);
     expect(r1.body.enabled).toBe(true);
     expect(r1.body.tiers.solo.enabled).toBe(true);
@@ -48,7 +48,7 @@ describe("API trial-options, solo/team signup, and WhatsApp send-first webhook",
       team_days: "14",
       team_credits: "120"
     });
-    const r2 = await request(h.app.app).get("/api/v1/auth/trial-options");
+    const r2 = await request(h.app.app).get("/api/v1/auth/trial-options?waPoll=1");
     expect(r2.status).toBe(200);
     expect(r2.body.tiers.solo.days).toBe(7);
     expect(r2.body.tiers.solo.credits).toBe(40);
@@ -77,13 +77,9 @@ describe("API trial-options, solo/team signup, and WhatsApp send-first webhook",
       entry: [{ changes: [{ value: { messages: [{ id: "m1", from: "201055556666", type: "text", text: { body: `VERIFY ${token}` } }] } }] }]
     });
 
-    const sent = h.WA.outbox || [];
-    expect(sent.length).toBeGreaterThanOrEqual(1);
-    const bodyText = sent[sent.length - 1].text || "";
-    const codeMatch = bodyText.match(/\b(\d{6})\b/);
-    expect(codeMatch).not.toBeNull();
-
-    const verifyRes = await request(h.app.app).post("/api/v1/auth/code/verify").send({ phone: "01055556666", code: codeMatch[1] });
+    expect(h.WA.outbox).toEqual([]);
+    const verifyRes = await request(h.app.app).post("/api/v1/auth/signup/status").send({ pollToken: waRes.body.pollToken });
+    expect(verifyRes.body.status).toBe("verified");
     expect(verifyRes.status).toBe(200);
     expect(verifyRes.body.token).toBeTruthy();
   });
