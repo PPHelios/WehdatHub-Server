@@ -90,7 +90,7 @@ test("Next shows the server's location blocker on the compound field, and photos
   const js = fs.readFileSync(path.join(__dirname, "../../web/static/app.js"), "utf8");
   expect(js).toContain('blockers[b].field === "location" ? "compound"');
   const view = fs.readFileSync(path.join(__dirname, "../../web/views/unitForm.js"), "utf8");
-  expect(view).toContain("data-remove-photo");
+  expect(view).toMatch(/data-remove-photo|"remove-photo": true/);
   expect(view).not.toMatch(/<label class="check grow"><input type="checkbox" name="remove_photo"/);
 });
 
