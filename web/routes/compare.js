@@ -2,6 +2,8 @@
 // active units and gets one link (/<agency>/compare/<token>) to send; the page shows client-safe facts side by side.
 "use strict";
 
+const Kit = require("../views/kit");
+
 const Compare = require("../../lib/compareLinks");
 const { html } = require("../html");
 
@@ -30,7 +32,7 @@ ${fresh
   <label>${L(lang, "لغة الصفحة", "Page language")} <select name="lang"><option value="ar">عربي</option><option value="en">English</option></select></label>
   <button type="submit">${L(lang, "اعمل لينك المقارنة", "Make the comparison link")}</button>
 </form>
-${recent.length ? html`<section class="card"><h2>${L(lang, "مقارناتك", "Your comparisons")}</h2><ul class="muted">${recent.map((r) => html`<li data-compare-opens="${r.open_count}">${day(r.created_at)} · ${r.codes.join(" · ")} · ${L(lang, `اتفتح ${r.open_count} مرة`, `opened ${r.open_count} time(s)`)} <form method="post" action="/app/links/${r.token_hash}/revoke" class="inline" data-confirm="${L(lang, "توقف اللينك ده؟ العميل مش هيقدر يفتحه تاني.", "Stop this link? The client will not be able to open it again.")}"><button type="submit" class="link" data-revoke-link>${L(lang, "وقّف اللينك", "Stop this link")}</button></form></li>`)}</ul></section>` : ""}`
+${recent.length ? html`<section class="card"><h2>${L(lang, "مقارناتك", "Your comparisons")}</h2><ul class="muted">${recent.map((r) => html`<li data-compare-opens="${r.open_count}">${day(r.created_at)} · ${r.codes.join(" · ")} · ${L(lang, `اتفتح ${r.open_count} مرة`, `opened ${r.open_count} time(s)`)} <form method="post" action="/app/links/${r.token_hash}/revoke" class="inline" data-confirm="${L(lang, "توقف اللينك ده؟ العميل مش هيقدر يفتحه تاني.", "Stop this link? The client will not be able to open it again.")}">${Kit.button({ label: L(lang, "وقّف اللينك", "Stop this link"), variant: "quiet", danger: true, size: "sm", icon: "stop", data: { "revoke-link": true } })}</form></li>`)}</ul></section>` : ""}`
     }, status);
   };
 

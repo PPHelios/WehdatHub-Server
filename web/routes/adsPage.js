@@ -232,7 +232,7 @@ ${r.libraryUpdated ? html`<p class="card notice" data-library-updated>${L(lang, 
     <p class="muted small">${L(lang, "نسختكم بتوصل لـ WehdatHub للمراجعة، وممكن تتضاف للمكتبة من غير اسم الشركة.", "Your version reaches WehdatHub for review and may be added to the library without your agency's name.")}</p>
     <button type="submit" class="ui-btn">${L(lang, "احفظ نسختنا", "Save our version")}</button>
   </form>
-  ${r.own ? html`<form method="post" action="${BASE}/compounds/${lib.place_id}/reset" data-confirm="${L(lang, "نرجع لوصف WehdatHub ونمسح نسختنا؟", "Go back to the WehdatHub text and delete our version?")}"><button type="submit" class="link" data-reset-own>${L(lang, "ارجع لوصف WehdatHub", "Back to the WehdatHub version")}</button></form>` : ""}`
+  ${r.own ? html`<form method="post" action="${BASE}/compounds/${lib.place_id}/reset" data-confirm="${L(lang, "نرجع لوصف WehdatHub ونمسح نسختنا؟", "Go back to the WehdatHub text and delete our version?")}">${Kit.button({ label: L(lang, "ارجع لوصف WehdatHub", "Back to the WehdatHub version"), variant: "quiet", size: "sm", data: { "reset-own": true } })}</form>` : ""}`
     : r.own ? readOnly(r.own) : ""}
 </section>
 ${sample ? html`<p><a class="btn secondary small" href="/app/units/${encodeURIComponent(sample)}/ad" data-try-ad>${icon("send", 16)} ${L(lang, `شوفه في إعلان ${sample}`, `See it in the ad for ${sample}`)}</a></p>` : ""}

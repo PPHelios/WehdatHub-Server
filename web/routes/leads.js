@@ -120,7 +120,7 @@ function viewingSection({ lead, viewing: v, unit, path, hidden, lang, slots, pic
     <label>${L(lang, "كود الوحدة (اختياري)", "Unit code (optional)")}<input name="unit" dir="ltr" value="${(open && v.code) || unit?.code || ""}"></label>
     <label>${L(lang, "لغة الرسالة للعميل", "Message language")}<select name="msg_lang"><option value="ar"${msgLang === "ar" ? html` selected` : ""}>العربية</option><option value="en"${msgLang === "en" ? html` selected` : ""}>English</option></select></label>
     <label>${L(lang, "المكان", "Place")}<input name="place" maxlength="200" value="${(open && v.place) || unit?.mapsUrl || ""}" placeholder="${L(lang, "مثلاً: بوابة 3، هايد بارك", "e.g. Gate 3, Hyde Park")}"></label>
-    ${unit?.mapsUrl ? "" : html`<p class="muted small">${L(lang, "اختياري: ابعت للعميل مكان المقابلة.", "Optional: send the client the meeting point.")} <button type="button" class="link" data-my-location data-fail="${L(lang, "مقدرناش نجيب مكانك.", "Couldn't get your location.")}" hidden>${L(lang, "استخدم مكاني دلوقتي", "Use where I am now")}</button></p>`}
+    ${unit?.mapsUrl ? "" : html`<p class="muted small">${L(lang, "اختياري: ابعت للعميل مكان المقابلة.", "Optional: send the client the meeting point.")} ${Kit.button({ label: L(lang, "استخدم مكاني دلوقتي", "Use where I am now"), type: "button", variant: "quiet", size: "sm", icon: "pin", data: { "my-location": true, fail: L(lang, "مقدرناش نجيب مكانك.", "Couldn't get your location.") }, attrs: { hidden: true } })}</p>`}
     <div class="row"><button type="submit">📲 ${v ? L(lang, "ابعت ميعاد جديد للعميل", "Send a new time to the client") : L(lang, "ابعت الميعاد للعميل على واتساب", "Send the time to the client on WhatsApp")}</button>${tip(templatesFor(clientLangOf(lead, lang)).viewing, lang)}</div>
   </form>
 </section>`;
@@ -682,7 +682,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
         title: `${Card.refLabel(lead.ref)} · ${Card.displayName(lead, lang)}`,
         nav: "leads",
         body: html`${notice ? html`<div class="card notice${status >= 400 ? " bad" : ""}" role="status">${notice}${undoEvent
-          ? html` <form method="post" action="${path}/undo" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="event" value="${undoEvent}"><button type="submit" class="link">↩️ ${L(lang, "تراجع", "Undo")}</button></form>`
+          ? html` <form method="post" action="${path}/undo" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="event" value="${undoEvent}">${Kit.button({ label: L(lang, "تراجع", "Undo"), variant: "quiet", size: "sm", icon: "undo" })}</form>`
           : ""}</div>` : ""}
 ${V.leadHeader(lead, lang)}
 <div class="lead-edit-grid">
@@ -718,7 +718,7 @@ ${require("../../lib/authz").canClaimLead(broker, lead) ? html`<form method="pos
 ${flagBox(lead, broker, await Leads.openRequestsOn(pool, broker, lead.id), lang, req.session.csrf, path)}
 ${await ownerLine(lead, broker, lang)}
 <details class="card lead-extra ui-options"><summary>⚙️ ${L(lang, "خيارات تانية", "More options")}</summary>
-<form method="post" action="${path}/lang" class="row" data-lang-switch>${hidden}<span class="muted small">🌐 ${L(lang, "لغة الرسائل للعميل", "Client message language")}</span>${["ar", "en"].map((code) => html`<button type="submit" name="lang" value="${code}" class="${lead.lang === code ? "btn small" : "secondary small"}" aria-pressed="${lead.lang === code ? "true" : "false"}">${code === "en" ? L(lang, "إنجليزي", "English") : L(lang, "عربي", "Arabic")}</button>`)}${lead.lang ? html`<button type="submit" name="lang" value="" class="link small">${L(lang, "استخدم لغة البروكر", "Use the broker's language")}</button>` : html`<span class="muted small">${L(lang, "دلوقتي: لغة البروكر", "Now: the broker's language")}</span>`}</form>
+<form method="post" action="${path}/lang" class="row" data-lang-switch>${hidden}<span class="muted small">🌐 ${L(lang, "لغة الرسائل للعميل", "Client message language")}</span>${["ar", "en"].map((code) => html`<button type="submit" name="lang" value="${code}" class="${lead.lang === code ? "btn small" : "secondary small"}" aria-pressed="${lead.lang === code ? "true" : "false"}">${code === "en" ? L(lang, "إنجليزي", "English") : L(lang, "عربي", "Arabic")}</button>`)}${lead.lang ? html`${Kit.button({ label: L(lang, "استخدم لغة البروكر", "Use the broker's language"), name: "lang", value: "", variant: "quiet", size: "sm" })}` : html`<span class="muted small">${L(lang, "دلوقتي: لغة البروكر", "Now: the broker's language")}</span>`}</form>
 ${isAgencyOwner(broker) ? html`<form method="post" action="${path}/portfolio" class="row" data-portfolio><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="value" value="${lead.is_private ? "0" : "1"}"><button type="submit" class="secondary">${lead.is_private ? L(lang, "⭐ شيل الـ VIP", "Remove VIP") : L(lang, "⭐ خليه VIP", "Make VIP")}</button>${lead.is_private ? html`<span class="badge">⭐ ${L(lang, "VIP", "VIP")}</span>` : ""}</form>` : ""}
 ${manager ? html`<p class="muted" data-merge-hint>🔗 ${L(lang, "نفس الليد متسجل برقم تاني؟", "Same client saved under another number?")} <a href="#merge">${L(lang, "ادمج السجلين", "Merge the two records")}</a></p>` : ""}
 </details>
@@ -758,10 +758,10 @@ ${Stages.WANTS_UNIT.includes(lead.kind) || requests.length
   ${requests.length
     ? html`<ul>${requests.map(
         (r) => html`<li data-request="${r.id}">${Card.requestSummary(r.filters, lang)} · <a href="/app/search?f=${SearchLink.encodeFilters(r.filters)}">🏠 ${r.matches.total} ${L(lang, "وحدة مناسبة", "fit now")}</a>${r.alerts_enabled ? ` · 🔔` : ""}
-  <form method="post" action="${path}/requests/delete" class="inline" data-confirm="${L(lang, `تمسح الطلب «${Card.requestSummary(r.filters, lang)}»؟ مش هينفع ترجع.`, `Remove the request “${Card.requestSummary(r.filters, lang)}”? This can't be undone.`)}">${hidden}<input type="hidden" name="request" value="${r.id}"><button type="submit" class="link">🗑️ ${L(lang, "امسح", "Remove")}</button></form>
+  <form method="post" action="${path}/requests/delete" class="inline" data-confirm="${L(lang, `تمسح الطلب «${Card.requestSummary(r.filters, lang)}»؟ مش هينفع ترجع.`, `Remove the request “${Card.requestSummary(r.filters, lang)}”? This can't be undone.`)}">${hidden}<input type="hidden" name="request" value="${r.id}">${Kit.button({ label: L(lang, "امسح", "Remove"), variant: "quiet", danger: true, size: "sm", icon: "trash" })}</form>
   ${r.matches.rows.length
     ? html`<ul>${r.matches.rows.slice(0, 3).map(
-        (u) => html`<li data-match="${u.code}"><a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a> <form method="post" action="${path}/send" class="inline" target="_blank">${hidden}<input type="hidden" name="code" value="${u.code}"><button type="submit" class="link">💬 ${L(lang, "ابعت للعميل", "Send to client")}</button></form> ${tip(templatesFor(clientLangOf(lead, lang)).unit, lang)}</li>`
+        (u) => html`<li data-match="${u.code}"><a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a> <form method="post" action="${path}/send" class="inline" target="_blank">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "ابعت للعميل", "Send to client"), variant: "quiet", size: "sm", icon: "chat" })}</form> ${tip(templatesFor(clientLangOf(lead, lang)).unit, lang)}</li>`
       )}</ul>`
     : ""}</li>`
       )}</ul>`

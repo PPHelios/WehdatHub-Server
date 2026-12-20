@@ -32,9 +32,9 @@
   "emoji": 7
  },
  "web/routes/adsPage.js": {
-  "oldClass": 27,
+  "oldClass": 26,
   "h1": 2,
-  "rawButton": 10
+  "rawButton": 9
  },
  "web/routes/assistant.js": {
   "oldClass": 24,
@@ -53,9 +53,9 @@
   "emoji": 3
  },
  "web/routes/catalogue.js": {
-  "oldClass": 69,
+  "oldClass": 64,
   "h1": 1,
-  "rawButton": 21,
+  "rawButton": 16,
   "emoji": 37
  },
  "web/routes/catalogueUpdates.js": {
@@ -69,9 +69,9 @@
   "rawButton": 15
  },
  "web/routes/compare.js": {
-  "oldClass": 10,
+  "oldClass": 9,
   "h1": 1,
-  "rawButton": 3,
+  "rawButton": 2,
   "emoji": 3
  },
  "web/routes/compoundAds.js": {
@@ -99,8 +99,8 @@
   "emoji": 2
  },
  "web/routes/gallery.js": {
-  "oldClass": 5,
-  "rawButton": 3,
+  "oldClass": 4,
+  "rawButton": 2,
   "emoji": 4
  },
  "web/routes/globalProjects.js": {
@@ -139,10 +139,10 @@
   "emoji": 20
  },
  "web/routes/leads.js": {
-  "oldClass": 78,
+  "oldClass": 72,
   "h1": 5,
-  "rawButton": 55,
-  "emoji": 125
+  "rawButton": 50,
+  "emoji": 122
  },
  "web/routes/legal.js": {
   "oldClass": 4,
@@ -192,9 +192,9 @@
   "emoji": 12
  },
  "web/routes/priceSheets.js": {
-  "oldClass": 17,
+  "oldClass": 16,
   "h1": 1,
-  "rawButton": 8,
+  "rawButton": 7,
   "emoji": 21
  },
  "web/routes/publicUnit.js": {
@@ -244,19 +244,19 @@
   "emoji": 1
  },
  "web/routes/team.js": {
-  "oldClass": 26,
+  "oldClass": 25,
   "h1": 3,
-  "rawButton": 26,
-  "emoji": 29
+  "rawButton": 25,
+  "emoji": 28
  },
  "web/routes/unitForm.js": {
   "h1": 1,
   "emoji": 45
  },
  "web/routes/units.js": {
-  "oldClass": 66,
+  "oldClass": 65,
   "h1": 6,
-  "rawButton": 34,
+  "rawButton": 33,
   "emoji": 31
  },
  "web/routes/usage.js": {

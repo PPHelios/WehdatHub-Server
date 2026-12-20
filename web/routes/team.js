@@ -534,7 +534,7 @@ function register(web, { pool, page }) {
     const r = await Team.deactivate(pool, req.session.broker, req.params.id);
     if (r.error) return render(req, res, { notice: bad(r.error, lang) }, ["forbidden", "rank"].includes(r.error) ? 403 : 400);
     return render(req, res, {
-      notice: html`<div class="card notice ok" role="status">✅ ${L(lang, `${r.broker.name} اتوقف؛ ${r.released} ليد رجعوا للمديرين.`, `${r.broker.name} deactivated; ${r.released} leads went back to the managers.`)} <form method="post" action="/app/team/${r.broker.id}/undo-deactivate" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}"><button type="submit" class="link">↩️ ${L(lang, "تراجع", "Undo")}</button></form></div>`
+      notice: html`<div class="card notice ok" role="status">✅ ${L(lang, `${r.broker.name} اتوقف؛ ${r.released} ليد رجعوا للمديرين.`, `${r.broker.name} deactivated; ${r.released} leads went back to the managers.`)} <form method="post" action="/app/team/${r.broker.id}/undo-deactivate" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}">${Kit.button({ label: L(lang, "تراجع", "Undo"), variant: "quiet", size: "sm", icon: "undo" })}</form></div>`
     });
   });
 }
