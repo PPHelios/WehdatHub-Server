@@ -683,7 +683,9 @@
       "unitFits": ["u", "f"],
       "matchesPlace": ["project", "places"],
       "LOCATION_ALIASES": "Object",
-      "NOTE_MAX": "Number"
+      "NOTE_MAX": "Number",
+      "UNIT_TYPES": "Array",
+      "unitTypeOf": ["raw"]
     },
     "domain/projectPaste.js": {
       "read": ["input"]
@@ -1753,7 +1755,7 @@
       "outboundAllowed": ["to"],
       "isOwnerNumber": ["raw"],
       "extractTrialVerifyToken": ["message"],
-      "allowTrialReply": ["to", "ttlMs"],
+      "extractLoginVerifyToken": ["message"],
       "HELP": "Object"
     },
     "lib/webAuth.js": {
@@ -2800,6 +2802,7 @@
     },
     "services/projectOffers.js": {
       "sync": ["pool", "agencyId"],
+      "syncProject": ["db", "agencyId", "project"],
       "projectsWithOffers": ["pool", "agencyId"],
       "hashOf": ["notes"]
     },
@@ -2813,7 +2816,7 @@
       "apply": ["pool", "actor", "projectId", "input"],
       "rebuild": ["pool", "agencyId"],
       "promotePending": ["pool"],
-      "filters": ["params", "startAt"],
+      "filters": ["params", "startAt", "params"],
       "searchText": ["pool", "projectId"],
       "placeOf": ["pool", "params"],
       "columns": ["input"],
@@ -3019,17 +3022,23 @@
     },
     "services/trialSignup.js": {
       "TOKEN_PREFIX": "String",
+      "LOGIN_TOKEN_PREFIX": "String",
       "TTL_MS": "Number",
       "MAX_ATTEMPTS": "Number",
       "LIMITS": "Object",
       "gate": ["pool", "ip", "phoneDigits"],
       "isSignupToken": ["t"],
+      "isLoginToken": ["t"],
       "claimed": ["db", "params"],
       "start": ["pool", "input", "params"],
       "begin": ["pool", "token", "ids", "params"],
       "pendingFor": ["pool", "userId"],
       "verifyContact": ["pool", "contact", "ids", "params"],
       "verifyWhatsApp": ["pool", "token", "senderPhone", "params"],
+      "consumeVerifiedSignup": ["pool", "pollToken", "params"],
+      "startWaLogin": ["pool", "phone", "params"],
+      "verifyWaLogin": ["pool", "token", "senderPhone", "params"],
+      "consumeWaLogin": ["pool", "pollToken", "params"],
       "purge": ["pool"]
     },
     "services/unitChecks.js": {
@@ -3497,7 +3506,7 @@
       "placeList": []
     },
     "web/views/searchHelp.js": {
-      "searchHelpContent": ["lang"]
+      "searchHelpContent": ["lang", "broker"]
     },
     "web/views/switches.js": {
       "switchField": ["params"],

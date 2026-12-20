@@ -179,7 +179,7 @@ function resultsSection({ brokerId, covers = new Map(), res, filters, token, pag
   const total = Math.min(res.total, Search.SNAPSHOT_MAX);
   if (!res.rows.length) {
     return html`${understood}${switcher}<div class="card notice"><p>🔍 ${L(lang, "مفيش وحدات مطابقة لـ", "No units match")} <strong>${interp}</strong>.${alternatives.length ? "" : html` ${L(lang, "جرب ميزانية أوسع أو منطقة قريبة.", "Try a wider budget or a nearby area.")}`}</p>
-${alternatives.length ? html`<ul class="stack small" data-zero-alternatives>${alternatives.map((a) => html`<li><a href="${a.href}" data-alt="${a.key}">${a.text}</a></li>`)}</ul>` : ""}
+${alternatives.length ? html`<ul class="stack ui-note" data-zero-alternatives>${alternatives.map((a) => html`<li><a href="${a.href}" data-alt="${a.key}">${a.text}</a></li>`)}</ul>` : ""}
 ${filters.code || st !== "active" || isDataEntry(Vis.viewer()) ? "" : html`<p><a class="btn secondary" href="/app/leads/new?request=${token}" data-save-request>🔔 ${L(lang, "احفظه طلب ليد", "Save as a client's request")}</a> <span class="muted">${L(lang, "وهتتبلغ أول ما تنزل وحدة تناسبه.", "You'll hear when a unit fits.")}</span></p>`}</div>`;
   }
   return html`<section id="results">
