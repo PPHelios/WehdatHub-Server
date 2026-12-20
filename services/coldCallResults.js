@@ -294,7 +294,7 @@ async function askCampaign(pool, actor, text, { en = false, now = new Date() } =
   if (!CAMPAIGN_Q.test(q) || AD_Q.test(q)) return null;
   const base = { modeUsed: "auto", windowLabel: "", actions: [], aiUsed: false };
   if (!isManager(actor)) {
-    return { ...base, intent: "clarify", headline: en ? "Campaign results are for owners and managers. Your due calls are on Home." : "نتايج الحملات للمالك والمديرين. مكالماتك المستحقة في الرئيسية.", cards: [], links: [] };
+    return { ...base, intent: "clarify", headline: en ? "Campaign results are for owners and managers. Your due calls are on Home." : "نتايج الحملات للمالك والمديرين. هتلاقي المكالمات اللي جه وقتها في الرئيسية.", cards: [], links: [] };
   }
   const { rows: runs } = await pool.query(
     `SELECT r.id, r.sheet_id, r.started_at, r.closed_at, c.name AS campaign_name, s.title AS sheet_title

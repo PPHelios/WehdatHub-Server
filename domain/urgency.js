@@ -117,7 +117,7 @@ function rank({
 
   // The lone owner (lib/workspace.js mode "solo"): one list, no agency split, no unassigned leads (they are all theirs).
   if (solo) {
-    const intakeCount = Number(intake?.disconnected || 0) + Number(intake?.failed || 0);
+    const intakeCount = Number(intake?.disconnected || 0);
     const commissionsCount = Number(commissions?.overdue || 0) + Number(commissions?.registrations || 0);
     return [
       item("overdue", URGENCY.HIGH, overdueCount, { kind: "leads_tab", tab: "overdue_calls" }),
@@ -128,7 +128,8 @@ function rank({
       item("calls", URGENCY.MEDIUM, calls, { kind: "leads_tab", tab: "calls_today" }),
       item("new-leads", URGENCY.MEDIUM, newUnder1h, { kind: "queue", queue: "new-under-1h" }),
       item("stuck-leads", URGENCY.MEDIUM, stuckLeads, { kind: "queue", queue: "stuck", mine: true }),
-      item("intake", URGENCY.HIGH, intakeCount, { kind: "screen", screen: "Sources" }, { disconnected: Number(intake?.disconnected || 0), failed: Number(intake?.failed || 0) }),
+      item("intake", URGENCY.HIGH, intakeCount, { kind: "intake" }, { channels: JSON.stringify(intake?.channels || []) }),
+      item("intake-failed", URGENCY.LOW, intake?.failed, { kind: "intake" }, { failedChannels: JSON.stringify(intake?.failedChannels || []) }),
       item("commissions", URGENCY.MEDIUM, commissionsCount, { kind: "screen", screen: "Commissions" }, { overdue: Number(commissions?.overdue || 0), registrations: Number(commissions?.registrations || 0) }),
       item("leases-soon", URGENCY.LOW, leasesSoon, { kind: "screen", screen: "Leases", soon: true }),
       item("tomorrow-viewings", URGENCY.LOW, tomorrowViewings, { kind: "queue", queue: "viewings-tomorrow" })
@@ -136,7 +137,7 @@ function rank({
   }
 
   if (group === "manager") {
-    const intakeCount = Number(intake?.disconnected || 0) + Number(intake?.failed || 0);
+    const intakeCount = Number(intake?.disconnected || 0);
     const commissionsCount = Number(commissions?.overdue || 0) + Number(commissions?.registrations || 0);
     return [
       item("unassigned", URGENCY.HIGH, ops?.unassigned, { kind: "queue", queue: "unassigned" }),
@@ -145,7 +146,8 @@ function rank({
         : item("uncontacted-old", URGENCY.HIGH, uncontactedOldCount, { kind: "queue", queue: "delayed-first-contact" }),
       item("overdue", URGENCY.HIGH, overdueCount, { kind: "leads_tab", tab: "overdue_calls" }),
       item("new-leads", URGENCY.MEDIUM, newUnder1h, { kind: "queue", queue: "new-under-1h" }),
-      item("intake", URGENCY.HIGH, intakeCount, { kind: "screen", screen: "Sources" }, { disconnected: Number(intake?.disconnected || 0), failed: Number(intake?.failed || 0) }),
+      item("intake", URGENCY.HIGH, intakeCount, { kind: "intake" }, { channels: JSON.stringify(intake?.channels || []) }),
+      item("intake-failed", URGENCY.LOW, intake?.failed, { kind: "intake" }, { failedChannels: JSON.stringify(intake?.failedChannels || []) }),
       item("approvals", URGENCY.MEDIUM, approvals?.access, { kind: "screen", screen: "Requests" }),
       item("owner-names", URGENCY.MEDIUM, approvals?.names, { kind: "screen", screen: "Owners" }),
       item("commissions", URGENCY.MEDIUM, commissionsCount, { kind: "screen", screen: "Commissions" }, { overdue: Number(commissions?.overdue || 0), registrations: Number(commissions?.registrations || 0) }),

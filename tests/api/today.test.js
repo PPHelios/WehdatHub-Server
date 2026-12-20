@@ -152,7 +152,7 @@ test("home priorities rank Waiting > 1h and intake alerts, with the waiting item
 
   const mgrRes = await home("admin");
   expect(mgrRes.status).toBe(200);
-  expect(mgrRes.body).toMatchObject({ waitingOver1h: 1, intake: { disconnected: 1, failed: 0 } });
+  expect(mgrRes.body).toMatchObject({ waitingOver1h: 1, intake: { disconnected: 1, failed: 0, channels: [{ name: "FB Page 1", reason: "token_invalid" }] } });
   expect(mgrRes.body.priorities.map((p) => p.id)).toEqual(["waiting-over-1h", "intake"]);
   const [mgrWaiting, mgrIntake] = mgrRes.body.priorities;
   expect(mgrWaiting).toMatchObject({ canNudge: true, canAssign: true, byBroker: [{ id: broker.id, name: expect.any(String), count: 1 }], lead: { ref: expect.any(String), version: expect.any(Number), assigneeId: broker.id, lastAutoReminderAt: null } });
@@ -197,7 +197,7 @@ test("team_lead new-leads priority keeps scoped uncontacted leads under 1h and e
   const Today = require("../../services/today");
   const teamTierViewer = { ...(await row("admin")), workspace: { tier: "team", mode: "team", members: 3, keep: [] } };
   const gatedHome = await Today.home(h.pool, teamTierViewer);
-  expect(gatedHome.intake).toEqual({ disconnected: 0, failed: 0 });
+  expect(gatedHome.intake).toEqual({ disconnected: 0, failed: 0, channels: [] });
   expect(gatedHome.priorities.map((p) => p.id)).not.toContain("intake");
 });
 
@@ -541,4 +541,26 @@ test("live card keeps old leads, newest then longest waiting, and distribution c
   expect(preview.body.recipients.reduce((n, r) => n + r.count, 0)).toBe(preview.body.total);
   const [{ n }] = await h.query("SELECT count(*)::int AS n FROM leads WHERE name LIKE 'Old %' AND assigned_broker_id IS NULL");
   expect(n).toBe(4);
+});
+
+test("Home separates recent failed submissions from disconnected, revoked and recovered intakes", async () => {
+  // Earlier tests can change the agency plan; sources requires the agency tier.
+  await h.query("UPDATE agencies SET pilot = true WHERE id = $1", [h.AGENCY_A]);
+  require("../../lib/planGuard").forget(h.AGENCY_A);
+  require("../../lib/workspace").forget(h.AGENCY_A);
+  const insert = async (name, status, revoked = false) => (await h.query(
+    "INSERT INTO lead_intakes (agency_id, source, name, token_hash, token_hint, status, revoked_at) VALUES ($1, 'facebook', $2, $2, 'hint', $3, CASE WHEN $4 THEN now() ELSE NULL END) RETURNING id",
+    [h.AGENCY_A, name, status, revoked]
+  ))[0].id;
+  const active = await insert("Active", "active");
+  const down = await insert("Down", "disconnected");
+  await insert("Revoked", "disconnected", true);
+  for (const [id, outcome, ext, age] of [
+    [active, "error", "retry", "2 hours"], [active, "created", "retry", "1 hour"],
+    [active, "invalid", null, "1 hour"], [active, "error", null, "2 days"],
+    [down, "error", null, "1 hour"]
+  ]) await h.query("INSERT INTO lead_intake_log (intake_id, agency_id, outcome, external_id, received_at) VALUES ($1, $2, $3, $4, now() - $5::interval)", [id, h.AGENCY_A, outcome, ext, age]);
+  const res = await home("admin");
+  expect(res.body.intake).toMatchObject({ disconnected: 1, failed: 1, channels: [{ id: down, name: "Down" }], failedChannels: [{ id: active, name: "Active", count: 1 }] });
+  expect(res.body.priorities.find(p => p.id === "intake-failed")).toMatchObject({ urgency: "low", count: 1 });
 });

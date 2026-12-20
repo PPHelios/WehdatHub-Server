@@ -2001,6 +2001,9 @@ main .today-info a.listrow { margin: 0; padding: 8px; background: transparent; }
 .cc-split-part[data-i="5"] { fill: var(--c-stage-negotiation); }
 .cc-day { min-inline-size: 7em; }
 .cc-bar { flex: 1; block-size: 10px; accent-color: var(--c-mint-ink); }
+.cc-row-title { gap: 0; min-inline-size: 0; overflow-wrap: anywhere; }
+.cc-row-options > .stack { margin-block-start: var(--sp-md); }
+.cc-row-options { border-block-start: 1px solid var(--line); padding-block-start: var(--sp-sm); }
 .flyer-img { max-inline-size: 100%; max-block-size: 70vh; inline-size: auto; block-size: auto; object-fit: contain; }
 
 /* Button text that shows on wide screens only; the icon stays on phones. */

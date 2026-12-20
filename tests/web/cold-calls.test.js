@@ -369,6 +369,15 @@ test("calling queue offers Log outcome, Save and next / stay, and asks about the
   const page = await brk.agent.get(`/app/cold-calls/${sheet.id}?calling=1`);
   expect(page.text).toContain("data-cc-log");
   expect(page.text).toContain("data-cc-call");
+  expect(page.text).toContain("data-cc-queue");
+  expect(page.text).toContain("جرّب بكرة");
+  expect(page.text).not.toContain(`/app/cold-calls/${sheet.id}?status=unworked`);
+  const mgr = await signIn(h, "manager");
+  const unassigned = await mgr.agent.get(`/app/cold-calls/${sheet.id}?calling=1`);
+  expect(unassigned.text).toContain("مفيش أرقام متوزعة عليك في الشيت ده");
+  const all = await brk.agent.get(`/app/cold-calls/${sheet.id}`);
+  expect(all.text).toContain(`/app/cold-calls/${sheet.id}?status=wrong_number`);
+  expect(all.text).toContain("رقم غلط (0)");
   expect(page.text).toContain('name="after" value="stay"');
   const [first] = await h.query("SELECT id, version FROM cold_call_rows WHERE sheet_id = $1 AND row_num = 1", [sheet.id]);
   await ColdCalls.convertRowToOwner(h.pool, broker, first.id, { version: first.version });

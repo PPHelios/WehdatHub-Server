@@ -360,7 +360,7 @@ test("no-answer retries start the next Cairo day, stop after three in a run, and
     const at = new Date(late.getTime() + i * 86400000);
     const out = await ColdCalls.updateRowStatus(h.pool, broker, record.id, { status: "no_answer", version }, { now: at });
     version = out.row.version;
-    expect((await ColdCalls.nextRow(h.pool, broker, sheet.id, { now: new Date(at.getTime() + 10 * 60000) })).row).toBeNull();
+    expect(await ColdCalls.nextRow(h.pool, broker, sheet.id, { now: new Date(at.getTime() + 10 * 60000) })).toMatchObject({ row: null, retryTomorrow: i < 2 ? 1 : 0 });
     if (i < 2) expect((await ColdCalls.nextRow(h.pool, broker, sheet.id, { now: new Date(nextCairoDay.getTime() + i * 86400000) })).row?.id).toBe(record.id);
   }
   const later = new Date("2026-03-10T10:00:00Z");

@@ -41,7 +41,7 @@ function register(web, { pool, page, assets = null }) {
       ColdCalls.canManageImport(pool, broker)
     ]);
     const next = await ColdCalls.nextRow(pool, broker, null);
-    return ccPage(req, res, L(lang, "قوائم المكالمات", "Cold calls"), V.sheetsPage({ sheets, canUpload, canManageList: Authz.isManager(broker), next, lang, status, offset }));
+    return ccPage(req, res, L(lang, "قوائم المكالمات", "Cold calls"), V.sheetsPage({ sheets, personal: Authz.isBroker(broker) || broker.workspace?.mode === "solo", canUpload, canManageList: Authz.isManager(broker), next, lang, status, offset }));
   });
 
   web.get("/cold-calls/do-not-contact", async (req, res, next) => {
@@ -230,7 +230,7 @@ function register(web, { pool, page, assets = null }) {
       req,
       res,
       data.sheet.title,
-      V.sheetPage({ ...data, queue, next: queue ? null : await ColdCalls.nextRow(pool, broker, data.sheet.id), runs: Authz.isManager(broker) ? (await ColdCallRuns.listRuns(pool, broker, req.params.id)).runs : null, runError: req.query.runError, status, offset, brokers, canRoundRobin, isDataEntry: Authz.isDataEntry(broker), requestWarning: req.query.requestWarning === "1", undo: /^[0-9a-f-]{36}$/i.test(String(req.query.undo || "")) && /^\d+$/.test(String(req.query.v || "")) ? { rowId: req.query.undo, version: Number(req.query.v), callbackCancelled: req.query.cbCancelled === "1", otherSheets: Number(req.query.other) || 0, dnc: req.query.kind === "dnc" } : null, canUnblock: Authz.isManager(broker), unitPrompt, lang, csrf: req.session.csrf, assets })
+      V.sheetPage({ ...data, solo: broker.workspace?.mode === "solo", queue, next: queue ? null : await ColdCalls.nextRow(pool, broker, data.sheet.id), runs: Authz.isManager(broker) ? (await ColdCallRuns.listRuns(pool, broker, req.params.id)).runs : null, runError: req.query.runError, status, offset, brokers, canRoundRobin, isDataEntry: Authz.isDataEntry(broker), requestWarning: req.query.requestWarning === "1", undo: /^[0-9a-f-]{36}$/i.test(String(req.query.undo || "")) && /^\d+$/.test(String(req.query.v || "")) ? { rowId: req.query.undo, version: Number(req.query.v), callbackCancelled: req.query.cbCancelled === "1", otherSheets: Number(req.query.other) || 0, dnc: req.query.kind === "dnc" } : null, canUnblock: Authz.isManager(broker), unitPrompt, lang, csrf: req.session.csrf, assets })
     );
   });
 

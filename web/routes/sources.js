@@ -6,6 +6,8 @@ const Sources = require("../../services/leadSources");
 const Intake = require("../../services/leadIntake");
 const Stages = require("../../domain/leadStages");
 const Commission = require("../../domain/commission");
+const Segments = require("../../domain/segments");
+const { supportUrl } = require("../../services/onboarding");
 const { html } = require("../html");
 const Ui = require("../views/ui");
 
@@ -47,9 +49,24 @@ function intakeSection(intakes, log, lang) {
   const at = (d) => (d ? Stages.toCairoLocal(d).replace("T", " ") : "—");
   return html`<section class="card" id="intake">
   <h2>📨 ${L(lang, "مصادر أوتوماتيك", "Automatic sources")}</h2>
+  ${intakes.filter(i => i.status === "disconnected" && !i.revoked_at).map(i => {
+    const reason = (Intake.REASONS[i.disconnect_reason] || Intake.REASONS.token_invalid)[lang === "en" ? 1 : 0];
+    const support = supportUrl();
+    return html`<div class="card notice bad" id="intake-${i.id}" data-intake-detail data-intake-banner>
+      <h3>${i.name} · ${L(lang, "ربط فيسبوك وقف", "Facebook connection stopped")}</h3>
+      <p>${reason} ${L(lang, "الليدز الجديدة من الصفحة مش هتوصل لحد ما الربط يرجع.", "New leads will not arrive until the connection is restored.")}</p>
+      <p>${L(lang, "ابعت لدعم WehdatHub توصّل الصفحة تاني.", "Ask WehdatHub support to reconnect the Page.")}</p>
+      <a class="btn secondary" href="${support || "/app/settings#support"}">${L(lang, "تواصل مع الدعم لإعادة الربط", "Contact support to reconnect")}</a>
+    </div>`;
+  })}
   <div class="scroll"><table>
   <thead><tr><th>${L(lang, "الاسم", "Name")}</th><th>${L(lang, "المصدر", "Source")}</th><th>${L(lang, "آخر ليد", "Last lead")}</th><th>${L(lang, "30 يوم", "30 days")}</th></tr></thead>
   <tbody>${intakes.map((i) => html`<tr data-intake="${i.id}"><td>${i.name}${i.revoked_at ? html` <span class="muted">(${L(lang, "متوقف", "stopped")})</span>` : i.status === "disconnected" ? html` <span class="bad">(${L(lang, "واقف", "disconnected")})</span>` : ""}</td><td>${Stages.sourceLabel(i.source, lang)}</td><td dir="ltr">${at(i.last_lead_at)}</td><td>${i.created_30}${i.failed_30 ? html` · <span class="bad">${i.failed_30} ${L(lang, "فشل", "failed")}</span>` : ""}</td></tr>`)}</tbody></table></div>
+  ${intakes.some(i => !i.revoked_at && i.status !== "disconnected" && i.failed_recent > 0) ? html`<div id="intake-failures">
+    <h3>${L(lang, "طلبات ليدز فشلت آخر 24 ساعة", "Failed lead submissions in the last 24 hours")}</h3>
+    <ul>${intakes.filter(i => !i.revoked_at && i.status !== "disconnected" && i.failed_recent > 0).map(i => html`<li>${i.name} · ${i.failed_recent}</li>`)}</ul>
+    <a href="${supportUrl() || "/app/settings#support"}">${L(lang, "تواصل مع الدعم لو المشكلة مستمرة", "Contact support if the issue continues")}</a>
+  </div>` : ""}
   ${log.length
     ? html`<h3>${L(lang, "آخر الطلبات", "Latest requests")}</h3><div class="scroll"><table>
   <thead><tr><th>${L(lang, "الوقت", "Time")}</th><th>${L(lang, "المصدر", "Source")}</th><th>${L(lang, "النتيجة", "Result")}</th><th>${L(lang, "الليد", "Lead")}</th></tr></thead>
@@ -67,8 +84,6 @@ function sourcesPage(r, lang, { notice = null, intakes = [], log = [] } = {}) {
   const drill = (page, x, extra) => `/app/${page}?${new URLSearchParams({ ...extra, source: x.source, from: r.since, to: r.until })}`;
   const count = (n, href, what) => (n ? html`<a href="${href}" data-drill="${what}">${n}</a>` : n);
   const name = (s) => (s === Sources.NONE ? L(lang, "من غير مصدر", "No source") : Stages.sourceLabel(s, lang));
-  const down = intakes.filter((i) => i.status === "disconnected" && !i.revoked_at);
-  const why = (i) => (Intake.REASONS[i.disconnect_reason] || Intake.REASONS.token_invalid)[lang === "en" ? 1 : 0];
   const T = (ar, en) => L(lang, ar, en);
   const periods = presets().map(([, f, t, ar, en]) => [`/app/sources?from=${f}&to=${t}`, T(ar, en), f === from && t === to]);
   const rows = r.rows.slice().sort((a, b) => b.leads - a.leads);
@@ -77,7 +92,6 @@ function sourcesPage(r, lang, { notice = null, intakes = [], log = [] } = {}) {
   });
   return html`<div class="report-workspace"><h1>${T("مصادر الليدز", "Lead sources")}</h1>
 ${notice || ""}
-${down.map((i) => html`<p class="card notice bad" role="alert" data-intake-banner>🔌 ${L(lang, `ربط «${i.name}» مع فيسبوك وقف: الليدز الجديدة مش بيوصلوا.`, `The "${i.name}" Facebook connection stopped: new leads are not arriving.`)} ${why(i)} <strong>${L(lang, "ابعت لدعم WehdatHub توصّل الصفحة تاني.", "Ask WehdatHub support to reconnect the Page.")}</strong></p>`)}
 ${Ui.dateFilter({ action: "/app/sources", en: lang === "en", from, to, periods, data: { "source-filter": "" } })}
 <div class="ui-kpis" data-kpis>${Ui.kpi({ label: T("ليدز", "Leads"), value: r.totals.leads })}${Ui.kpi({ label: T("صفقات محسوبة", "Counted deals"), value: r.totals.deals })}${Ui.kpi({ label: T("عمولة الشركة", "Agency commission"), value: money(r.totals.commission, lang) })}</div>
 ${!(r.totals.leads || r.totals.deals) ? Ui.card({ body: html`<div class="ui-empty" data-empty><p>${T("مفيش ليدز في الفترة دي لسه. سجّل أول ليد عشان تتابع المصادر والصفقات والعمولة.", "No leads in this period yet. Add a lead to start tracking sources, deals and commission.")}</p><a class="btn" href="/app/leads/new">${T("ضيف أول ليد", "Add your first lead")}</a></div>` }) : ""}
@@ -94,6 +108,8 @@ ${intakeSection(intakes, log, lang)}</div>`;
 function register(web, { pool, page }) {
   const render = async (req, res, extra = {}, status = 200) => {
     const lang = langOf(req);
+    const broker = req.session.broker;
+    if (broker.workspace && !Segments.allows(broker.workspace, "sources")) return res.status(403).type("text/plain").send(L(lang, "المصادر مش متاحة في الباقة", "Sources are unavailable on this plan"));
     // Nothing asked: this month so far. An old ?month= link still shows that whole month.
     const [, from, to] = presets()[0];
     const q = req.query;

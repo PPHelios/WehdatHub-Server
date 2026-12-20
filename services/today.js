@@ -354,12 +354,12 @@ const ofBrokers = (q, brokerIds) => {
 };
 
 function summarizeIntake(channels = []) {
-  return channels.reduce((acc, ch) => {
-    if (ch.revoked_at) return acc;
-    if (ch.status === "disconnected") acc.disconnected += 1;
-    acc.failed += Number(ch.failed_30 || 0);
-    return acc;
-  }, { disconnected: 0, failed: 0 });
+  const active = channels.filter((ch) => !ch.revoked_at);
+  const down = active.filter((ch) => ch.status === "disconnected")
+    .map((ch) => ({ id: ch.id, name: ch.name || ch.page_name, reason: ch.disconnect_reason || "token_invalid" }));
+  const failedChannels = active.filter((ch) => ch.status !== "disconnected" && Number(ch.failed_recent) > 0)
+    .map((ch) => ({ id: ch.id, name: ch.name, count: Number(ch.failed_recent) }));
+  return { disconnected: down.length, failed: failedChannels.reduce((n, ch) => n + ch.count, 0), channels: down, ...(failedChannels.length ? { failedChannels } : {}) };
 }
 
 /** Things that need a decision: every high or medium item (low ones are housekeeping). */
@@ -682,4 +682,4 @@ async function overduePage(pool, viewer, offset) {
   return await oldUnits(pool, viewer, await scopeIds(pool, viewer), new Date(), 20, offset) || { total: 0, items: [] };
 }
 
-module.exports = { homeScope, homeScopes, scopeName, attentionItems, attentionOf, homeLeadScope, attentionCounts, build, tasksOf, oldUnitsFor, oldUnits, scopeIds, home, homeShowings, performance, overduePage, OLD_AFTER_DAYS };
+module.exports = { summarizeIntake, homeScope, homeScopes, scopeName, attentionItems, attentionOf, homeLeadScope, attentionCounts, build, tasksOf, oldUnitsFor, oldUnits, scopeIds, home, homeShowings, performance, overduePage, OLD_AFTER_DAYS };

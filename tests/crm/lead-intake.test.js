@@ -289,7 +289,7 @@ describe("Graph errors", () => {
     [{ code: 190, error_subcode: 460 }, "password_changed"],
     [{ code: 190, error_subcode: 492 }, "removed"],
     [{ code: 190, error_subcode: 459 }, "checkpoint"],
-    [{ code: 190, error_subcode: 463 }, "token_invalid"],
+    [{ code: 190, error_subcode: 463 }, "token_expired"],
     [{ code: 190, error_subcode: 467 }, "token_invalid"],
     [{ code: 190 }, "token_invalid"],
     [{ code: 200 }, "permission"],
@@ -438,6 +438,17 @@ describe("owner tab", () => {
     expect(sources).toMatch(/data-intake-banner/);
     expect(sources).toContain("Ask WehdatHub support to reconnect the Page");
     const [intake] = await h.query("SELECT id FROM lead_intakes");
+    expect(sources).toContain(`id="intake-${intake.id}"`);
+    expect(sources).toContain("Contact support to reconnect");
+    const admin = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.admin.id]))[0];
+    const cards = require("../../web/todayCards");
+    const priorities = String(await cards.priorities(h.pool, { ...admin, id: h.BROKERS.manager.id, role: "manager" }, new Date(), "agency", true));
+    expect(priorities).toContain(`/app/sources#intake-${intake.id}`);
+    expect(priorities).toContain("password");
+    const gated = { ...admin, id: h.BROKERS.manager.id, role: "manager", workspace: { tier: "solo", mode: "solo", members: 1, keep: [] } };
+    expect(String(await cards.priorities(h.pool, gated, new Date(), "me", true))).not.toContain("#intake-");
+    const broker = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]))[0];
+    expect(String(await cards.priorities(h.pool, broker, new Date(), "me", true))).not.toContain("#intake-");
     const done = await agent.post(`/app/owner/intake/${intake.id}/token`).type("form").send({ _csrf: csrf, page_token: TOKEN });
     expect(done.status).toBe(200);
     expect(done.text).not.toMatch(/data-intake-banner/);

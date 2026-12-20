@@ -459,6 +459,9 @@ function sanitizeRowForViewer(actor, row, sheet, crossMap, ownerMap = null) {
     notes: Authz.canViewColdCallNotes(actor, row, sheet) ? row.notes : null,
     assigned_broker_id: row.assigned_broker_id,
     assignee_name: row.assignee_name || null,
+    assignee_avatar_hidden: require("../domain/avatars").hidesAvatar(row.assignee_role),
+    assignee_avatar_url: row.assignee_avatar_path && !require("../domain/avatars").hidesAvatar(row.assignee_role)
+      ? require("../lib/supabase").photoUrl(row.assignee_avatar_path) : null,
     status: row.status,
     callback_at: row.callback_at,
     last_called_at: row.last_called_at,
@@ -582,7 +585,7 @@ async function getSheet(pool, actor, sheetId, { status = null, limit = 50, offse
   const leadJoin = Authz.isDataEntry(actor) ? "" : `LEFT JOIN leads l ON l.id = r.converted_lead_id AND l.agency_id = r.agency_id AND ${Vis.leads("l")}`;
   const leadSel = Authz.isDataEntry(actor) ? "" : ", l.ref AS converted_lead_ref";
   const { rows } = await pool.query(
-    `SELECT r.*, ${callSlotSql("r")} AS call_slot, a.name AS assignee_name, a.team_lead_id AS assignee_team_lead_id, uo.is_private AS converted_owner_private${leadSel}
+    `SELECT r.*, ${callSlotSql("r")} AS call_slot, a.name AS assignee_name, a.avatar_path AS assignee_avatar_path, a.role AS assignee_role, a.team_lead_id AS assignee_team_lead_id, uo.is_private AS converted_owner_private${leadSel}
        FROM cold_call_rows r
        LEFT JOIN brokers a ON a.id = r.assigned_broker_id AND a.agency_id = r.agency_id
        LEFT JOIN unit_owners uo ON uo.id = r.converted_owner_id AND uo.agency_id = r.agency_id
@@ -627,13 +630,13 @@ async function nextRow(pool, actor, sheetId, { now = new Date(), countOnly = fal
          FROM cold_call_rows r
          JOIN cold_call_sheets s ON s.agency_id = r.agency_id AND s.id = r.sheet_id AND s.status = 'active'
         WHERE r.agency_id = $1 AND ($2::uuid IS NULL OR r.sheet_id = $2) AND r.assigned_broker_id = $3
-     ), due AS (
+     ), eligible AS (
        SELECT a.* FROM assigned a
         WHERE a.slot IS NOT NULL AND (
           (a.status = 'call_back' AND a.callback_at <= $4::timestamptz)
           OR ((a.status = 'unworked'
                OR (a.status = 'no_answer' AND a.no_answer_count < $5
-                   AND (a.last_called_at AT TIME ZONE 'Africa/Cairo')::date < ($4::timestamptz AT TIME ZONE 'Africa/Cairo')::date))
+                   AND a.last_called_at IS NOT NULL))
               -- An open callback on another row for the same person is the follow-up; skip duplicates.
               AND NOT EXISTS (
                 SELECT 1 FROM cold_call_rows o
@@ -643,13 +646,18 @@ async function nextRow(pool, actor, sheetId, { now = new Date(), countOnly = fal
                    AND (o.phone_e164 IN (a.phone_e164, a.phone2_e164) OR o.phone2_e164 IN (a.phone_e164, a.phone2_e164))))
         )
      )
-     , next AS (
+     , due AS (
+       SELECT * FROM eligible WHERE status <> 'no_answer' OR
+         (last_called_at AT TIME ZONE 'Africa/Cairo')::date < ($4::timestamptz AT TIME ZONE 'Africa/Cairo')::date
+     ), next AS (
        SELECT id, sheet_id FROM due ORDER BY CASE status WHEN 'call_back' THEN 0 WHEN 'no_answer' THEN 1 ELSE 2 END,
            callback_at NULLS LAST, row_num, id LIMIT 1
      )
      SELECT (SELECT count(*)::int FROM assigned) AS assigned,
             (SELECT count(*)::int FROM assigned WHERE last_called_at IS NOT NULL) AS worked,
             (SELECT count(*)::int FROM due) AS due,
+            (SELECT count(*)::int FROM eligible WHERE status = 'no_answer' AND
+              (last_called_at AT TIME ZONE 'Africa/Cairo')::date = ($4::timestamptz AT TIME ZONE 'Africa/Cairo')::date) AS "retryTomorrow",
             (SELECT count(*)::int FROM assigned WHERE slot IS NOT NULL AND status = 'unworked') AS remaining,
             (SELECT count(*)::int FROM assigned WHERE slot IS NOT NULL AND status = 'call_back' AND callback_at > $4::timestamptz) AS scheduled,
             (SELECT count(*)::int FROM assigned
@@ -669,7 +677,7 @@ async function getRow(pool, actor, rowId) {
   const leadJoin = Authz.isDataEntry(actor) ? "" : `LEFT JOIN leads l ON l.id = r.converted_lead_id AND l.agency_id = r.agency_id AND ${Vis.leads("l")}`;
   const leadSel = Authz.isDataEntry(actor) ? "" : ", l.ref AS converted_lead_ref";
   const { rows } = await pool.query(
-    `SELECT r.*, ${callSlotSql("r")} AS call_slot, a.name AS assignee_name, a.team_lead_id AS assignee_team_lead_id, uo.is_private AS converted_owner_private${leadSel}
+    `SELECT r.*, ${callSlotSql("r")} AS call_slot, a.name AS assignee_name, a.avatar_path AS assignee_avatar_path, a.role AS assignee_role, a.team_lead_id AS assignee_team_lead_id, uo.is_private AS converted_owner_private${leadSel}
        FROM cold_call_rows r
        LEFT JOIN brokers a ON a.id = r.assigned_broker_id AND a.agency_id = r.agency_id
        LEFT JOIN unit_owners uo ON uo.id = r.converted_owner_id AND uo.agency_id = r.agency_id

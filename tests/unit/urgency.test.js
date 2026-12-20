@@ -47,6 +47,7 @@ describe("domain/urgency.buildPriorities", () => {
       "overdue",
       "new-leads",
       "intake",
+      "intake-failed",
       "approvals",
       "owner-names",
       "commissions",
@@ -54,7 +55,8 @@ describe("domain/urgency.buildPriorities", () => {
     ]);
     expect(out.find((p) => p.id === "waiting-over-1h").extra).toEqual({ over24h: 1 });
     expect(out.find((p) => p.id === "new-leads")).toMatchObject({ count: 5, urgency: "medium", action: { kind: "queue", queue: "new-under-1h" } });
-    expect(out.find((p) => p.id === "intake")).toMatchObject({ count: 3, urgency: "high", action: { kind: "screen", screen: "Sources" } });
+    expect(out.find((p) => p.id === "intake")).toMatchObject({ count: 1, urgency: "high", action: { kind: "intake" } });
+    expect(out.find((p) => p.id === "intake-failed")).toMatchObject({ count: 2, urgency: "low", action: { kind: "intake" } });
     expect(out.find((p) => p.id === "approvals")).toMatchObject({ count: 1, action: { kind: "screen", screen: "Requests" } });
     expect(out.find((p) => p.id === "owner-names")).toMatchObject({ count: 1, action: { kind: "screen", screen: "Owners" } });
   });

@@ -72,7 +72,7 @@ const graphDetail = (r) => `graph ${r.status}${r.err?.code ? ` #${r.err.code}${r
 function classify(r) {
   const code = Number(r.err?.code);
   const sub = Number(r.err?.subcode);
-  if (code === 190) return { kind: "disconnect", reason: sub === 460 ? "password_changed" : sub === 492 ? "removed" : sub === 459 ? "checkpoint" : "token_invalid" };
+  if (code === 190) return { kind: "disconnect", reason: sub === 460 ? "password_changed" : sub === 492 ? "removed" : sub === 459 ? "checkpoint" : sub === 463 ? "token_expired" : "token_invalid" };
   if ([10, 200, 283].includes(code)) return { kind: "disconnect", reason: "permission" };
   if (r.err?.code === "decrypt") return { kind: "other" };
   if (!r.status || r.status >= 500 || [4, 17, 32, 613].includes(code)) return { kind: "transient" };
@@ -84,6 +84,7 @@ const REASONS = {
   password_changed: ["صاحب الصفحة غيّر باسورد فيسبوك.", "The Page owner changed their Facebook password."],
   removed: ["الشخص اللي رابط الصفحة اتشال من الصفحة أو فقد صلاحيته عليها.", "The person who connected the Page was removed from it or lost access."],
   checkpoint: ["فيسبوك عايز الشخص اللي رابط الصفحة يأكد هويته.", "Facebook needs the person who connected the Page to confirm their identity."],
+  token_expired: ["صلاحية ربط الصفحة بفيسبوك خلصت.", "The Facebook Page access token expired."],
   token_invalid: ["ربط الصفحة بفيسبوك بقى مش شغال (التوكن خلص أو اتلغى).", "The Page connection to Facebook stopped working (the token expired or was cancelled)."],
   permission: ["صلاحية الليدز على الصفحة ناقصة.", "The Page's leads permission is missing."]
 };
@@ -381,7 +382,11 @@ async function receiveFor(pool, intake, body, { now = new Date(), test = false }
 async function listForAgency(pool, agencyId) {
   const { rows } = await pool.query(
     `SELECT ${PUBLIC.split(", ").map((c) => "i." + c).join(", ")}, (SELECT count(*)::int FROM lead_intake_log g WHERE g.intake_id = i.id AND g.outcome = 'created' AND g.received_at > now() - interval '30 days') AS created_30,
-            (SELECT count(*)::int FROM lead_intake_log g WHERE g.intake_id = i.id AND g.outcome IN ('invalid', 'error') AND g.received_at > now() - interval '30 days') AS failed_30
+            (SELECT count(*)::int FROM lead_intake_log g WHERE g.intake_id = i.id AND g.outcome IN ('invalid', 'error') AND g.received_at > now() - interval '30 days') AS failed_30,
+            (SELECT count(*)::int FROM lead_intake_log g WHERE g.intake_id = i.id AND g.outcome IN ('invalid', 'error') AND g.received_at > now() - interval '24 hours'
+              AND NOT EXISTS (SELECT 1 FROM lead_intake_log ok WHERE g.external_id IS NOT NULL AND ok.intake_id = g.intake_id
+                AND ok.external_id = g.external_id AND ok.outcome IN ('created', 'merged', 'colleague', 'repeat')
+                AND ok.received_at >= g.received_at)) AS failed_recent
        FROM lead_intakes i WHERE i.agency_id = $1 ORDER BY i.revoked_at NULLS FIRST, i.created_at`,
     [agencyId]
   );

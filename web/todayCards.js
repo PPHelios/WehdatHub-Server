@@ -10,17 +10,33 @@ const { statusForm } = require("./views/units");
 const Today = require("../services/today");
 const Swallow = require("../lib/swallow");
 const Authz = require("../lib/authz");
+const Segments = require("../domain/segments");
+const Intake = require("../services/leadIntake");
+const { L } = require("../lib/copy");
 
 async function priorities(pool, broker, now, asked, en, search = false) {
   if (Authz.isDataEntry(broker) || Authz.isCrmOwner(broker)) return "";
   const scope = Today.homeScope(broker, asked);
   const suffix = scope === "team" ? "&team=members" : scope === "me" ? "&mine=1" : "";
-  const counts = await Today.attentionCounts(pool, broker, now, scope).catch(Swallow.logged(pool, "home.priorities", null));
+  const sourcesAllowed = Authz.isManager(broker) && (!broker.workspace || Segments.allows(broker.workspace, "sources"));
+  const [counts, channels] = await Promise.all([
+    Today.attentionCounts(pool, broker, now, scope).catch(Swallow.logged(pool, "home.priorities", null)),
+    sourcesAllowed ? Intake.listForAgency(pool, broker.agency_id).catch(Swallow.logged(pool, "home.intake", [])) : []
+  ]);
+  const intake = Today.summarizeIntake(channels);
+  const lang = en ? "en" : "ar";
+  const intakeRows = [
+    ...intake.channels.map(c => {
+      const reason = (Intake.REASONS[c.reason] || Intake.REASONS.token_invalid)[en ? 1 : 0];
+      return ["intake", `${L(lang, "ربط فيسبوك وقف", "Facebook connection stopped")} · ${c.name} · ${reason}`, `/app/sources#intake-${c.id}`, "link", 1];
+    })
+  ];
+  const failedRow = intake.failed ? [["intake-failed", L(lang, "طلبات ليدز فشلت آخر 24 ساعة", "Failed lead submissions in the last 24 hours"), "/app/sources#intake-failures", "link", intake.failed]] : [];
   // The same ordered list the app gets in /today/home (services/today.js attentionItems); zeros are hidden on both.
   const { scopeName, scopes, items } = Today.attentionOf(broker, counts, scope, en);
-  const shown = (counts ? items : []).filter((a) => a.count > 0)
+  const shown = [...intakeRows, ...(counts ? items : []).filter((a) => a.count > 0)
     .filter((a) => !search || !["uncontacted", "no_next_step"].includes(a.key))
-    .map((a) => [a.key, a.label, a.list ? `/app/leads?${new URLSearchParams(a.list)}${suffix}` : a.team ? "/app/team" : `/app/calendar?homeQueue=${a.calendar}&scope=${scope}`, a.icon, a.count]);
+    .map((a) => [a.key, a.label, a.list ? `/app/leads?${new URLSearchParams(a.list)}${suffix}` : a.team ? "/app/team" : `/app/calendar?homeQueue=${a.calendar}&scope=${scope}`, a.icon, a.count]), ...failedRow];
   const path = search ? "/app/search" : "/app/";
   const scopeLabel = (s) => Today.scopeName(s, en);
   // Today has its own scope switch at the top of the page; the Search page shows one here.

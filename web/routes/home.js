@@ -239,7 +239,7 @@ ${ownerView ? "" : html`<section class="stack" id="my-tasks" data-today>
 ${actions}
 <div class="today-overview">
 ${TodayCards.render(d.cards || {}, en)}
-${d.coldCallDue?.due ? html`<a class="card task" href="/app/cold-calls/${d.coldCallDue.sheetId}?calling=1" data-today-cold-due><div class="row between"><b>📞 ${en ? "Calls due now" : "مكالمات مستحقة دلوقتي"}</b><span class="chip new">${d.coldCallDue.due}</span></div><span class="muted">${en ? "Start calling" : "ابدأ الاتصال"}</span></a>` : ""}
+${d.coldCallDue?.due ? html`<a class="card task" href="/app/cold-calls/${d.coldCallDue.sheetId}?calling=1" data-today-cold-due><div class="row between"><b>📞 ${en ? "Calls due now" : "مكالمات جه وقتها"}</b><span class="chip new">${d.coldCallDue.due}</span></div><span class="muted">${en ? "Start calling" : "ابدأ الاتصال"}</span></a>` : ""}
 ${(d.coldCallCampaigns || []).length
   ? html`<section class="stack" data-today-campaigns><div class="row between"><h2>📊 ${en ? "Campaigns" : "الحملات"}</h2><a href="/app/cold-calls">${en ? "All" : "الكل"}</a></div>
   ${d.coldCallCampaigns.map((c) => html`<a class="card task" href="/app/cold-calls/${c.sheetId}/results?run=${c.runId}" data-today-campaign="${c.runId}"><div class="row between"><b>${c.campaign}</b><span class="muted">${c.sheet}</span></div><span class="small">${c.attempted}${c.eligible != null ? ` / ${c.eligible}` : ""} ${en ? "called" : "اتكلموا"} · ${c.newLeads} ${en ? "leads" : "ليد"} · ${c.ownersAdded} ${en ? "owners" : "مالك"} · ${c.unitsCreated} ${en ? "units" : "وحدة"}</span>${c.overdue ? html` <span class="chip late">${c.overdue} ${en ? "overdue" : "متأخرة"}</span>` : ""}${c.stalled ? html` <span class="chip late">${en ? "Stalled" : "واقفة"}</span>` : ""}</a>`)}</section>`
