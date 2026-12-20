@@ -89,22 +89,17 @@ function register(web, { pool, page, assets }) {
 ${saved ? html`<p class="notice ok card" data-info-saved>✅ ${L(lang, `اتضافت المعلومة على ${saved.kind === "unit" ? "الوحدة" : "المشروع"} ${saved.name}. المساعد هيستخدمها من دلوقتي.`, `Added to ${saved.kind === "unit" ? "unit" : "project"} ${saved.name}. The assistant will use it from now on.`)}</p>` : ""}
 ${error ? html`<p class="notice bad card" data-assistant-error="${error}">${AiBlock.BLOCKS.includes(error) ? AiBlock.text(error, lang, { owner: isAgencyOwner(req.session.broker) }) : (ERRORS[error] || ERRORS.ai)[lang === "en" ? 1 : 0]}</p>` : ""}
 <form method="post" action="/app/ask" class="ui-card stack assistant-compose" data-search-form>
-  <label>${L(lang, "سؤالك", "Your question")}
-  <textarea name="q" rows="3" maxlength="${A.MAX_QUESTION}" required placeholder="${L(lang, "مثلا: امتى استلام بادية؟ مين من الليدز عايز 3 أوض في زايد؟ ورايا إيه النهارده؟", "e.g. When is Badya's delivery? Which of my clients want 3 bedrooms in Zayed? What's due today?")}">${mode ? "" : question}</textarea></label>
-  <button type="submit" data-ai="ask" data-no-tg-main>${L(lang, "اسأل", "Ask")} <span class="btn-cost">(${L(lang, `${Credits.costOf("assistant")} رصيد`, `${Credits.costOf("assistant")} credits`)})</span><span class="spin" aria-hidden="true"></span></button>
-</form>
-<details class="ui-card assistant-modes"${mode ? html` open` : ""}>
-  <summary>${L(lang, "اختار وضع البحث", "Choose a search mode")}</summary>
-<form method="post" action="/app/ask" class="assistant-mode-form">
-  <label>${L(lang, "وضع البحث", "Assistant mode")}
-    <select name="mode">${MODES.map((value) => html`<option value="${value}"${value === (mode || "auto") ? html` selected` : ""}>${L(lang, ...MODE_LABELS[value])}</option>`)}</select>
-  </label>
   ${report?.nextContext ? html`<input type="hidden" name="context" value="${JSON.stringify(report.nextContext)}">` : ""}
-  <label>${L(lang, "اكتب طلبك", "Your request")}
-    <input name="q" maxlength="${A.MAX_QUESTION}" required value="${mode && !report ? question : ""}">
-  </label>
-  <button type="submit">${L(lang, "ابحث", "Search")}</button>
-</form></details>
+  <label>${L(lang, "سؤالك", "Your question")}
+  <textarea name="q" rows="3" maxlength="${A.MAX_QUESTION}" required placeholder="${L(lang, "مثلا: امتى استلام بادية؟ مين من الليدز عايز 3 أوض في زايد؟ ورايا إيه النهارده؟", "e.g. When is Badya's delivery? Which of my clients want 3 bedrooms in Zayed? What's due today?")}">${question}</textarea></label>
+  <div class="row wrap between assistant-compose-bar">
+    <label class="row assistant-mode-pick">${L(lang, "الوضع", "Mode")}
+      <select name="mode">${MODES.map((value) => html`<option value="${value}"${value === (mode || "auto") ? html` selected` : ""}>${L(lang, ...MODE_LABELS[value])}</option>`)}</select>
+    </label>
+    <button type="submit" data-ai="ask" data-no-tg-main>${L(lang, "اسأل", "Ask")}<span class="spin" aria-hidden="true"></span></button>
+  </div>
+  <p class="muted small">${L(lang, `تلقائي بيبدأ ببلاش، ولو احتاج ذكاء اصطناعي بيحسب ${Credits.costOf("assistant")} رصيد.`, `Auto starts free and only uses ${Credits.costOf("assistant")} credits if AI is needed.`)}</p>
+</form>
 ${report ? html`<section class="ui-card stack" data-assistant-report aria-live="polite"><p class="muted">${question}</p><h2>${report.headline}</h2>
   ${feedbackForm({ question, intent: report.intent, route: report.modeUsed, lang })}
   ${report.windowLabel ? html`<p class="muted">${report.windowLabel}</p>` : ""}
@@ -155,7 +150,10 @@ ${missed
     }, status);
   };
 
-  web.get("/ask", (req, res) => show(req, res, { mode: MODES.includes(req.query.mode) ? req.query.mode : "" }));
+  web.get("/ask", (req, res) => show(req, res, {
+    question: String(req.query.q || "").trim().slice(0, A.MAX_QUESTION),
+    mode: MODES.includes(req.query.mode) ? req.query.mode : ""
+  }));
 
   // "Wrong results?" on the grouped list: the same report as unit search's "Wrong search" (both readings are in the log row; the owner reviews it).
   web.post("/ask/report", async (req, res) => {

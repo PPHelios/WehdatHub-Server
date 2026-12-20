@@ -744,7 +744,7 @@ function guidePage(lang, broker, assets, activeTab = 6, activeSlug = null) {
   } else if (activeTab === 6) {
     content = sectionsContent(lang, broker);
   } else if (activeTab === 5) {
-    content = html`${pageHeading({ title: T(lang, ["أسئلة البحث", "Search questions"]) })}${searchHelpContent(lang)}`;
+    content = html`${pageHeading({ title: T(lang, ["أسئلة البحث", "Search questions"]) })}${searchHelpContent(lang, broker)}`;
   } else if (activeTab === 0) {
     content = telegramMinimalContent(lang);
   } else {

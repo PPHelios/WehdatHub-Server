@@ -213,6 +213,15 @@ test("website: grouped results by project with chips, sort and pages; 'more than
   expect(noArea.text).toContain("Obour P1");
 });
 
+test("GET /app/ask prefills the single unified form with mode=auto by default", async () => {
+  const { agent } = await signIn(h, "admin");
+  const res = await agent.get("/app/ask").query({ q: "calls today", mode: "auto" });
+  expect(res.status).toBe(200);
+  expect(res.text).toContain("calls today</textarea>");
+  expect(res.text).toContain('<option value="auto" selected>');
+  expect(res.text).not.toContain("assistant-mode-form");
+});
+
 test("website Reports uses the structured CRM assistant without calling AI", async () => {
   const { lead } = await Leads.captureLead(h.pool, await row("broker"), { phones: ["01088881111"], name: "Waiting fixture" });
   await h.query("UPDATE leads SET created_at = now() - interval '2 hours' WHERE id = $1", [lead.id]);

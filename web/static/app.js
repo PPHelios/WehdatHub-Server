@@ -2377,3 +2377,74 @@
     document.querySelectorAll("details.ui-menu[open]").forEach(function (m) { if (!m.contains(e.target)) m.open = false; });
   });
 })();
+// Interactive Questions guide (/app/guide?tab=questions): live search, category chips and role filter.
+(function () {
+  "use strict";
+  var root = document.querySelector("[data-qhelp-root]");
+  if (!root) return;
+  var input = root.querySelector("[data-qhelp-search]");
+  var roleBtn = root.querySelector("[data-qhelp-role]");
+  var cats = root.querySelectorAll("[data-qhelp-cat]");
+  var groups = root.querySelectorAll("[data-qhelp-group]");
+  var empty = root.querySelector("[data-qhelp-empty]");
+  var totalEl = root.querySelector("[data-qhelp-total]");
+  var myRole = root.getAttribute("data-qhelp-my-role") || "";
+  var onlyMine = Boolean(myRole);
+  var activeCat = "";
+
+  function apply() {
+    var q = ((input && input.value) || "").trim().toLowerCase();
+    var grandTotal = 0;
+    var shownTotal = 0;
+    for (var i = 0; i < groups.length; i++) {
+      var group = groups[i];
+      var id = group.getAttribute("data-qhelp-group");
+      var items = group.querySelectorAll("[data-qhelp-item]");
+      var roleCount = 0;
+      var matchCount = 0;
+      for (var j = 0; j < items.length; j++) {
+        var item = items[j];
+        var roleOk = !onlyMine || !myRole || item.getAttribute("data-who").indexOf(myRole) >= 0;
+        if (roleOk) roleCount++;
+        var textOk = !q || item.getAttribute("data-search").indexOf(q) >= 0;
+        var show = roleOk && textOk;
+        item.hidden = !show;
+        if (show) matchCount++;
+      }
+      grandTotal += roleCount;
+      var badge = root.querySelector('[data-qhelp-cat-count="' + id + '"]');
+      if (badge) badge.textContent = String(roleCount);
+      var catOk = !activeCat || activeCat === id;
+      var showGroup = catOk && matchCount > 0;
+      group.hidden = !showGroup;
+      if (showGroup) {
+        shownTotal += matchCount;
+        if (q || activeCat) group.open = true;
+      }
+    }
+    if (totalEl) totalEl.textContent = String(grandTotal);
+    if (empty) empty.hidden = shownTotal > 0;
+  }
+
+  if (input) input.addEventListener("input", apply);
+  if (roleBtn) {
+    roleBtn.addEventListener("click", function () {
+      onlyMine = !onlyMine;
+      roleBtn.setAttribute("aria-pressed", onlyMine ? "true" : "false");
+      roleBtn.textContent = roleBtn.getAttribute(onlyMine ? "data-l-mine" : "data-l-all");
+      apply();
+    });
+  }
+  for (var c = 0; c < cats.length; c++) {
+    cats[c].addEventListener("click", function () {
+      activeCat = this.getAttribute("data-qhelp-cat") || "";
+      for (var k = 0; k < cats.length; k++) {
+        var on = cats[k] === this;
+        cats[k].classList.toggle("on", on);
+        cats[k].setAttribute("aria-pressed", on ? "true" : "false");
+      }
+      apply();
+    });
+  }
+  apply();
+})();

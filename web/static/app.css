@@ -3083,9 +3083,23 @@ main:has(> #unit-form) > .uf-top a {
 .manual-shot img { display: block; width: auto; height: auto; max-width: 100%; max-height: 75vh; object-fit: contain; }
 .qhelp-intro { margin-block: 0 var(--sp-md); padding: var(--sp-md) var(--sp-lg); border-inline-start: 4px solid var(--brand); }
 .qhelp-intro p { margin: 0; line-height: 1.65; }
+.qhelp-toolbar { margin-block: 0 var(--sp-md); gap: var(--sp-sm); }
+.qhelp-controls { gap: var(--sp-sm); align-items: center; }
+.qhelp-search { flex: 1 1 14rem; min-inline-size: 0; }
+.qhelp-chips { gap: var(--sp-xs); }
+.qhelp-chip { display: inline-flex; align-items: center; gap: var(--sp-xs); padding: var(--sp-xs) var(--sp-sm); border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font-size: var(--t-body-sm); cursor: pointer; }
+.qhelp-chip.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-ink); font-weight: 600; }
+.qhelp-empty { margin-block: 0 var(--sp-md); text-align: center; }
 .qhelp-groups { display: flex; flex-direction: column; gap: var(--sp-sm); }
 .qhelp-card { margin-block: 0; }
 .qhelp-card > summary h2 { margin: 0; font-size: var(--t-heading); }
+.qhelp-list { list-style: none; margin: var(--sp-sm) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-sm); }
+.qhelp-item { padding: var(--sp-sm) var(--sp-md); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); display: flex; flex-direction: column; gap: var(--sp-xs); }
+.qhelp-item-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--sp-xs) var(--sp-sm); }
+.qhelp-item-get { margin: 0; }
+.qhelp-actions { gap: var(--sp-xs); align-items: center; }
+.qhelp-also > summary { cursor: pointer; }
+.qhelp-also ul { margin: var(--sp-xs) 0 0; padding-inline-start: var(--sp-lg); display: flex; flex-direction: column; gap: var(--sp-xs); }
 .qhelp-scroll { overflow-x: auto; }
 .qhelp td, .qhelp th { padding: 10px 12px; vertical-align: top; }
 @media (max-width: 820px) {
