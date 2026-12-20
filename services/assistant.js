@@ -180,11 +180,28 @@ async function ask(pool, broker, question, { channel = "web", now = new Date(), 
   const scopes = A.scopesOf(q);
   const { blocks, dates, named } = await projectBlocks(pool, broker, q, scopes);
   // Offers written in any project's notes that fit the question (every active project is scanned, so 100+ projects work).
-  const offers = await ProjectAnswer.offersFor(pool, broker.agency_id, Q.fallbackParse(q).filters, { limit: MAX_OFFER_LINES });
-  const offerReply = offers.total ? ProjectAnswer.notesReply(offers.hits, lang) : null;
+  const parsedFilters = Q.fallbackParse(q).filters;
+  const offers = await ProjectAnswer.offersFor(pool, broker.agency_id, parsedFilters, { limit: MAX_OFFER_LINES });
+  let offerReply = offers.total ? ProjectAnswer.notesReply(offers.hits, lang) : null;
+  let incompleteOffers = null;
+  if (!offers.total && Array.isArray(parsedFilters.property_types) && parsedFilters.property_types.length) {
+    // Keep exact matching strict, but surface offers that fit every other condition and only lack a recorded unit type (e.g. "يونت").
+    const untyped = await ProjectAnswer.offersFor(pool, broker.agency_id, { ...parsedFilters, property_types: [] }, { limit: MAX_OFFER_LINES });
+    const hits = untyped.hits.filter(({ unit: u }) => !(u.type ?? u.property_type));
+    if (hits.length) {
+      incompleteOffers = { total: hits.length, hits };
+      const lead = lang === "en"
+        ? "No exact match — the unit type isn't specified on these offers, but they fit the rest of your criteria:"
+        : "مفيش تطابق كامل لأن نوع الوحدة مش متحدد في العروض دي، لكن دي عروض مطابقة لباقي الشروط:";
+      offerReply = `${lead}\n${ProjectAnswer.notesReply(hits, lang)}`;
+    }
+  }
   if (offers.total) {
     blocks.push({ title: `Offers written in project notes, ${offers.total} fit (agency data; check before quoting)`, as_of: cairoDay(now), text: offers.hits.map(({ project: p, unit: u }) => `- ${p.name}${p.name_en ? ` (${p.name_en})` : ""}, ${[p.district, p.city].filter(Boolean).join(" ")}: ${u.raw} [notes updated ${cairoDay(new Date(p.updated_at || now))}]`).join("\n") });
     for (const { project: p } of offers.hits) if (!dates.some((d) => d.project === p.name)) dates.push({ project: p.name, prices: null, brochure: null, plans: null, notes: cairoDay(new Date(p.updated_at || now)) });
+  } else if (incompleteOffers) {
+    blocks.push({ title: `Offers written in project notes matching other criteria with unit type not specified (${incompleteOffers.total}; check before quoting)`, as_of: cairoDay(now), text: incompleteOffers.hits.map(({ project: p, unit: u }) => `- ${p.name}${p.name_en ? ` (${p.name_en})` : ""}, ${[p.district, p.city].filter(Boolean).join(" ")}: ${u.raw} [type not specified; notes updated ${cairoDay(new Date(p.updated_at || now))}]`).join("\n") });
+    for (const { project: p } of incompleteOffers.hits) if (!dates.some((d) => d.project === p.name)) dates.push({ project: p.name, prices: null, brochure: null, plans: null, notes: cairoDay(new Date(p.updated_at || now)) });
   }
   // The projects that fit the question by their details (place, bedrooms, price from, down payment, offers): the same grouped search the results list
   // shows (services/projectSearch.js; the caller passes it so the question is read and logged once). The model answers from them, and a "not found" can
