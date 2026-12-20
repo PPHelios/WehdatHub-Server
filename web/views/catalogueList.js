@@ -62,7 +62,7 @@ ${notice || ""}
   <div class="row wrap">
     <label>${L(lang, "الغرف", "Bedrooms")} <select name="bed"><option value="">—</option>${[1, 2, 3, 4, 5, 6].map((n) => html`<option value="${n}"${String(state.bed) === String(n) ? raw(" selected") : ""}>${n}</option>`)}</select></label>
     <label>${L(lang, "السعر لحد (ج.م)", "Price up to (EGP)")} <input name="max" inputmode="decimal" dir="ltr" size="10" value="${state.max || ""}" placeholder="5,000,000"></label>
-    <button type="submit">${L(lang, "بحث", "Search")}</button>
+    ${Kit.button({ label: L(lang, "بحث", "Search") })}
     ${filtered ? html`${Kit.button({ href: `/app/catalogue${state.archived ? "?archived=1" : ""}`, label: L(lang, "مسح البحث", "Clear"), variant: "quiet" })}` : ""}
   </div>
 </form>

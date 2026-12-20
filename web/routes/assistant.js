@@ -55,8 +55,8 @@ function feedbackForm({ question, intent, route, lang }) {
   return html`<form method="post" action="/app/ask/feedback" class="row wrap" data-feedback hx-post="/app/ask/feedback" hx-swap="outerHTML" aria-label="${L(lang, "إيه المشكلة في الإجابة؟", "What was wrong with the answer?")}">
   <input type="hidden" name="q" value="${question}"><input type="hidden" name="intent" value="${intent || ""}"><input type="hidden" name="route" value="${route || ""}">
   <span class="muted small">${L(lang, "الإجابة مش كويسة؟", "Not a good answer?")}</span>
-  <button type="submit" name="reason" value="wrong" class="secondary small">${L(lang, "الإجابة غلط", "Wrong answer")}</button>
-  <button type="submit" name="reason" value="not_asked" class="secondary small">${L(lang, "مش ده اللي سألت عنه", "Not what I asked")}</button></form>`;
+  ${Kit.button({ label: L(lang, "الإجابة غلط", "Wrong answer"), name: "reason", value: "wrong", variant: "quiet", size: "sm" })}
+  ${Kit.button({ label: L(lang, "مش ده اللي سألت عنه", "Not what I asked"), name: "reason", value: "not_asked", variant: "quiet", size: "sm" })}</form>`;
 }
 
 function answerCard(out, question, lang) {
@@ -69,7 +69,7 @@ function answerCard(out, question, lang) {
   ${out.source === "local" ? html`<p class="muted small" data-answer-local>${L(lang, "الرد ده متكتب من بيانات الشركة مباشرة (المساعد الذكي مش متاح دلوقتي).", "This answer is written straight from the agency's data (the AI is not available right now).")}</p>` : ""}
   ${dates ? html`<p class="muted" data-answer-dates>${dates}</p>` : ""}
   ${feedbackForm({ question, intent: "ask", route: out.source || "ai", lang })}
-  ${forClient ? html`<p class="row"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(out.answer)}" target="_blank" rel="noopener noreferrer" data-send-whatsapp>📤 ${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a> <button type="button" class="secondary small" data-copy="self" data-copy-fail="${L(lang, "مقدرتش أنسخ. حدد الكلام وانسخه بإيدك.", "Couldn't copy. Select the text and copy it yourself.")}">📋 ${L(lang, "انسخ الرسالة", "Copy message")}</button></p>` : ""}
+  ${forClient ? html`<p class="row"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(out.answer)}" target="_blank" rel="noopener noreferrer" data-send-whatsapp>📤 ${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a> ${Kit.button({ label: L(lang, "انسخ الرسالة", "Copy message"), type: "button", variant: "quiet", size: "sm", data: { copy: "self", "copy-fail": L(lang, "مقدرتش أنسخ. حدد الكلام وانسخه بإيدك.", "Couldn't copy. Select the text and copy it yourself.") } })}</p>` : ""}
 </section>`;
 }
 
@@ -105,7 +105,7 @@ ${error ? html`<p class="notice bad card" data-assistant-error="${error}">${AiBl
   <label>${L(lang, "اكتب طلبك", "Your request")}
     <input name="q" maxlength="${A.MAX_QUESTION}" required value="${mode && !report ? question : ""}">
   </label>
-  <button type="submit">${L(lang, "ابحث", "Search")}</button>
+  ${Kit.button({ label: L(lang, "ابحث", "Search") })}
 </form></details>
 ${report ? html`<section class="ui-card stack" data-assistant-report aria-live="polite"><p class="muted">${question}</p><h2>${report.headline}</h2>
   ${feedbackForm({ question, intent: report.intent, route: report.modeUsed, lang })}
@@ -125,12 +125,12 @@ ${report ? html`<section class="ui-card stack" data-assistant-report aria-live="
   ${report.projects ? resultsView(lang, report.projects, { q: question, sort: report.projects.sort, base: "/app/ask/results", trackSrc: assets.url("askTrack.js") }) : ""}
   ${modeChoices.length ? html`<form method="post" action="/app/ask" class="row wrap" data-search-form aria-label="${L(lang, "اختيار وضع البحث", "Choose an assistant mode")}">
     <input type="hidden" name="q" value="${question}">
-    ${modeChoices.map((item) => html`<button type="submit" class="secondary small" name="mode" value="${item.mode}">${item.label}</button>`)}
+    ${modeChoices.map((item) => html`${Kit.button({ label: item.label, name: "mode", value: item.mode, variant: "quiet", size: "sm" })}`)}
   </form>` : ""}
   ${followUps.length ? html`<form method="post" action="/app/ask" class="row wrap" aria-label="${L(lang, "أسئلة متابعة", "Follow-up questions")}">
     <input type="hidden" name="mode" value="${mode || "auto"}">
     ${report.nextContext ? html`<input type="hidden" name="context" value="${JSON.stringify(report.nextContext)}">` : ""}
-    ${followUps.map((item) => html`<button type="submit" class="secondary small" name="q" value="${item.q}">${item.label}</button>`)}
+    ${followUps.map((item) => html`${Kit.button({ label: item.label, name: "q", value: item.q, variant: "quiet", size: "sm" })}`)}
   </form>` : ""}
 </section>` : ""}
 ${out ? answerCard(out, question, lang) : ""}
@@ -147,7 +147,7 @@ ${missed
         <label>${L(lang, "المشروع", "Project")} <select name="project"><option value="">—</option>${projects.map((p) => html`<option value="${p.id}">${p.name}</option>`)}</select></label>
         <label>${L(lang, "أو كود الوحدة", "Or unit code")} <input name="unit" dir="ltr" maxlength="40" placeholder="NH-V12"></label>
         <label>${L(lang, "المعلومة", "The information")} <textarea name="text" rows="2" maxlength="500" required></textarea></label>
-        <button type="submit" class="secondary">${L(lang, "احفظ", "Save")}</button>
+        ${Kit.button({ label: L(lang, "احفظ", "Save"), variant: "quiet" })}
       </form>
     </details></li>`
       )}</ul>`

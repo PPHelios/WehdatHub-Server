@@ -87,10 +87,10 @@ function syncForm(lang, base, project) {
       <label>${L(lang, "لينك الشيت (متشارك «أي حد معاه اللينك»)", "Sheet link (shared with \"anyone with the link\")")} <input name="url" type="url" dir="ltr" maxlength="500" value="${s.url || ""}" placeholder="https://docs.google.com/spreadsheets/d/…"></label>
       <label class="check"><input type="checkbox" name="auto_apply" value="1"${s.auto_apply ? html` checked` : ""}> ${L(lang, "طبّق التغييرات لوحدها (من غير ما أراجع)", "Apply changes on their own (without my review)")}</label>
       <p class="muted">${L(lang, "بنقرا الشيت مرة كل يوم. لو اتغير بتجيلك معاينة تراجعها، أو بيتطبق لوحده لو علّمت فوق. الوحدات اللي اختفت من الشيت مش بتتعلم مباعة لوحدها أبداً. سيبه فاضي عشان تشيل الربط.", "We read the sheet once a day. When it changes you get a preview to review, or it applies on its own if ticked. Units that disappear from the sheet are never marked sold automatically. Leave it empty to remove the link.")}</p>
-      <button type="submit" class="secondary">${L(lang, "احفظ الربط", "Save link")}</button>
+      ${Kit.button({ label: L(lang, "احفظ الربط", "Save link"), variant: "quiet" })}
     </form>
     ${s.id ? html`<p data-sync-status="${s.status || "never"}">${L(lang, "آخر مراجعة", "Last check")}: <span dir="ltr">${s.checked_at ? Stages.toCairoLocal(s.checked_at).replace("T", " ") : "—"}</span>${status ? ` · ${status}` : ""}${s.status === "error" && SYNC_ERRORS[s.error] ? ` (${SYNC_ERRORS[s.error][lang === "en" ? 1 : 0]})` : ""}${s.status === "preview" && s.sheet_id ? html` · <a href="${base}/sheets/${s.sheet_id}">${L(lang, "راجع", "Review")}</a>` : ""}</p>
-    <form method="post" action="${base}/sheet-sync/check"><button type="submit" class="secondary">${L(lang, "راجع دلوقتي", "Check now")}</button></form>` : ""}
+    <form method="post" action="${base}/sheet-sync/check">${Kit.button({ label: L(lang, "راجع دلوقتي", "Check now"), variant: "quiet" })}</form>` : ""}
   </details>`;
 }
 
@@ -123,7 +123,7 @@ function pricesSection(lang, manager, { project, units, sheets, increases, phase
     <label>${L(lang, "حمل شيت المطور (.xlsx أو CSV)", "Upload the developer's sheet (.xlsx or CSV)")} <input type="file" name="sheet" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></label>
     <p class="muted">${L(lang, "الأعمدة: كود الوحدة، النوع، المبنى أو المرحلة، الدور، المساحة (أو من–إلى)، الغرف، الحديقة، الروف، السعر، الحالة. صف من غير كود = موديل «يبدأ من». هتشوف الجديد والمتغير قبل أي حفظ.", "Columns: unit code, type, building or phase, floor, area (or from–to), bedrooms, garden, roof, price, status. A row without a code is a model (\"from\" price). You see what is new and what changed before anything is saved.")}</p>
     <p class="muted">${L(lang, "المطلوب في كل صف: السعر بس.", "Required in each row: the price only.")} <a href="/app/static/samples/price-sheet-sample.csv" download>${L(lang, "نزّل شيت مثال", "Download a sample sheet")}</a></p>
-    <button type="submit" class="secondary">${L(lang, "معاينة الشيت", "Preview the sheet")}</button>
+    ${Kit.button({ label: L(lang, "معاينة الشيت", "Preview the sheet"), variant: "quiet" })}
   </form>
   ${readForm(lang, base, reading)}
   ${syncForm(lang, base, project)}
@@ -131,7 +131,7 @@ function pricesSection(lang, manager, { project, units, sheets, increases, phase
     <label>${L(lang, "زيادة معلنة %", "Announced change %")} <input name="pct" required inputmode="decimal" dir="ltr" size="5" placeholder="7"></label>
     <label>${L(lang, "من يوم", "From")} <input name="effective_on" type="date" required value="${Stages.cairoDay()}"></label>
     ${phases.length ? html`<label>${L(lang, "المرحلة", "Phase")} <select name="phase_id"><option value="">${L(lang, "كل المشروع", "Whole project")}</option>${phases.map((p) => html`<option value="${p.id}">${p.name}</option>`)}</select></label>` : ""}
-    <button type="submit" class="secondary">${L(lang, "سجّل الزيادة", "Schedule it")}</button>
+    ${Kit.button({ label: L(lang, "سجّل الزيادة", "Schedule it"), variant: "quiet" })}
   </form>
   <p class="muted">${L(lang, "في اليوم ده كل وحدات المشروع (أو المرحلة) المتاحة بتزيد بالنسبة دي، مقربة لأقرب 1,000. اكتب -5 للتخفيض.", "On that date every available unit of the project (or phase) moves by that %, rounded to the nearest 1,000. Type -5 for a cut.")}</p>` : ""}
   ${increases.length ? html`<ul>${increases.map((i) => html`<li data-increase="${i.id}" data-increase-status="${i.status}">${Number(i.pct) > 0 ? "+" : ""}${Number(i.pct)}% · <span dir="ltr">${day(i.effective_on)}</span>${i.phase_name ? ` · ${i.phase_name}` : ""} · ${i.status === "applied" ? L(lang, `اتطبقت على ${i.units ?? 0} وحدة`, `applied to ${i.units ?? 0} units`) : L(lang, "مستنية ميعادها", "scheduled")}${manager && i.status === "scheduled" ? html` <form method="post" action="${base}/increases/${i.id}/cancel" class="inline" data-confirm="${L(lang, `تلغي زيادة ${Number(i.pct)}%؟ مش هينفع ترجع.`, `Cancel the ${Number(i.pct)}% increase? This can't be undone.`)}">${Kit.button({ label: L(lang, "إلغاء", "Cancel"), variant: "quiet", size: "sm" })}</form>` : ""}</li>`)}</ul>` : ""}
@@ -157,9 +157,9 @@ ${by("new").length ? html`<section class="card"><h2>🆕 ${L(lang, "وحدات �
 ${by("changed").length ? html`<section class="card"><h2>✏️ ${L(lang, "اتغيرت", "Changed")}</h2><div class="scroll"><table><thead><tr><th>#</th><th>${L(lang, "كود المطور", "Developer code")}</th><th>${L(lang, "النوع", "Type")}</th><th>${L(lang, "المساحة", "Area")}</th><th>${L(lang, "السعر", "Price")}</th><th>${L(lang, "الحالة", "Status")}</th></tr></thead><tbody>${by("changed").map((e) => row(e, html`<td data-changed="${e.code}">${money(e.old_price, lang)} → <strong>${money(e.price, lang)}</strong></td><td>${e.sold ? L(lang, "🔴 مباعة", "🔴 Sold") : e.old_status === "sold" ? L(lang, "🟢 رجعت متاحة", "🟢 Available again") : ""}</td>`))}</tbody></table></div></section>` : ""}
 ${by("removed").length ? html`<section class="card"><h2>➖ ${L(lang, "مش موجودة في الشيت الجديد", "No longer listed")}</h2><p class="muted">${L(lang, "علّم اللي اتباعت عشان تختفي من البحث. اللي مش متعلم بيفضل زي ما هو.", "Tick the ones that sold so they leave search. Unticked ones stay as they are.")}</p><ul>${by("removed").map((e) => html`<li><label><input type="checkbox" name="sold" value="${e.listing_id}"${live ? "" : " disabled"}> ${e.code}${e.dev_code ? ` · ${e.dev_code}` : ""} · ${typeLabel(e.property_type)} · ${money(e.old_price, lang)}</label></li>`)}</ul></section>` : ""}
 ${by("invalid").length || by("repeated").length ? html`<section class="card"><h2>⚠️ ${L(lang, "صفوف مش هتتحفظ", "Rows that will not be saved")}</h2><ul>${by("invalid").map((e) => html`<li data-invalid-row="${e.rowNumber}">${L(lang, "صف", "Row")} ${e.rowNumber}: ${errText(e.error)}</li>`)}${by("repeated").map((e) => html`<li data-repeated-row="${e.rowNumber}">${L(lang, "صف", "Row")} ${e.rowNumber}: ${L(lang, `الكود ${e.dev_code || ""} متكرر في الشيت`, `code ${e.dev_code || ""} appears twice in the sheet`)}</li>`)}</ul></section>` : ""}
-${live ? html`<button type="submit">✅ ${L(lang, "تطبيق الشيت", "Apply the sheet")}</button>` : ""}
+${live ? html`${Kit.button({ label: L(lang, "تطبيق الشيت", "Apply the sheet") })}` : ""}
 </form>
-${live ? html`<form method="post" action="${base}/sheets/${sheet.id}/discard" data-confirm="${L(lang, `تلغي الشيت ${sheet.file_name || ""}؟ مش هينفع ترجع.`, `Discard the sheet ${sheet.file_name || ""}? This can't be undone.`)}"><button type="submit" class="secondary">${L(lang, "إلغاء الشيت", "Discard")}</button></form>` : ""}`;
+${live ? html`<form method="post" action="${base}/sheets/${sheet.id}/discard" data-confirm="${L(lang, `تلغي الشيت ${sheet.file_name || ""}؟ مش هينفع ترجع.`, `Discard the sheet ${sheet.file_name || ""}? This can't be undone.`)}">${Kit.button({ label: L(lang, "إلغاء الشيت", "Discard"), variant: "quiet" })}</form>` : ""}`;
 }
 
 function register(web, { pool, page }) {

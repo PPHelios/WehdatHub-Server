@@ -29,7 +29,7 @@ function form(lang, { from, text = "", error = null }) {
   ${error ? Kit.notice({ tone: "bad", text: error }) : ""}
   <textarea name="text" rows="6" maxlength="1000" required>${text}</textarea>
   <input type="hidden" name="from" value="${from}">
-  <button type="submit">${L(lang, "ابعت البلاغ", "Send report")}</button>
+  ${Kit.button({ label: L(lang, "ابعت البلاغ", "Send report") })}
 </form>`;
 }
 
