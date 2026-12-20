@@ -65,11 +65,11 @@ test("20 a page with the total, and Previous/Next keep the filters", async () =>
   expect(p0).toMatch(/data-total="45"/);
   expect(p0).toMatch(/45 unit\(s\) · page 1 of 3/);
   expect(codesOn(p0)).toHaveLength(20);
-  expect(p0).toMatch(/href="\/app\/units\?[^"]*compound=Palm\+Hills[^"]*page=1"[^>]*>Next/);
+  expect(p0).toMatch(/href="\/app\/units\?[^"]*compound=Palm\+Hills[^"]*page=1">(?:<svg[\s\S]*?<\/svg>)?Next/);
   const p2 = (await a.agent.get("/app/units?lang=en&compound=Palm%20Hills&page=2")).text;
   expect(codesOn(p2)).toHaveLength(5);
   expect(p2).toMatch(/Previous/);
-  expect(p2).not.toMatch(/Next →/);
+  expect(p2).not.toMatch(/is-next/);
 });
 
 test("the finishing migration maps old entries to the fixed list and blanks the rest", async () => {
