@@ -2770,7 +2770,7 @@ ALTER TABLE leads ADD CONSTRAINT leads_follow_up_kind_check CHECK ((follow_up_ki
 ALTER TABLE leads ADD CONSTRAINT leads_follow_up_status_check CHECK ((follow_up_status = ANY (ARRAY['open'::text, 'done'::text])));
 ALTER TABLE leads ADD CONSTRAINT leads_kind_check CHECK ((kind = ANY (ARRAY['buyer'::text, 'tenant'::text, 'seller'::text, 'landlord'::text])));
 ALTER TABLE leads ADD CONSTRAINT leads_lang_check CHECK ((lang = ANY (ARRAY['ar'::text, 'en'::text])));
-ALTER TABLE leads ADD CONSTRAINT leads_last_call_outcome_check CHECK (((last_call_outcome IS NULL) OR (last_call_outcome = ANY (ARRAY['answered'::text, 'no_answer'::text]))));
+ALTER TABLE leads ADD CONSTRAINT leads_last_call_outcome_check CHECK (((last_call_outcome IS NULL) OR (last_call_outcome = ANY (ARRAY['answered'::text, 'no_answer'::text, 'busy'::text, 'interested'::text, 'not_interested'::text, 'wrong_number'::text, 'call_later'::text]))));
 ALTER TABLE leads ADD CONSTRAINT leads_lawful_basis_check CHECK ((lawful_basis = ANY (ARRAY['client_request'::text, 'consent'::text, 'existing_client'::text])));
 ALTER TABLE leads ADD CONSTRAINT leads_name_check CHECK (((name IS NULL) OR (length(name) <= 120)));
 ALTER TABLE leads ADD CONSTRAINT leads_notes_check CHECK (((notes IS NULL) OR (length(notes) <= 4000)));
