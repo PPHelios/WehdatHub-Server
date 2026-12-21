@@ -2862,9 +2862,6 @@
     "services/quickFill.js": {
       "draftFromText": ["pool", "text", "lang"]
     },
-    "services/quotas.js": {
-      "forAgency": ["db", "agencyId", "params"]
-    },
     "services/referrals.js": {
       "BONUS_MONTHS": "Number",
       "normalize": ["code"],
@@ -3557,9 +3554,6 @@
     "web/views/projectResults.js": {
       "resultsView": ["lang", "r", "state"],
       "pageWindow": ["page", "pages"]
-    },
-    "web/views/quotas.js": {
-      "quotaSection": ["items", "lang"]
     },
     "web/views/searchBar.js": {
       "searchBar": ["params"]
