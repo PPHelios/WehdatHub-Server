@@ -138,7 +138,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Run browser tests (errors only)
         run: |
-          npm run test:browser > browser.log 2>&1 || {
+          timeout 17m npm run test:browser -- --verbose > browser.log 2>&1 || {
             grep -E '^(FAIL|not ok)|  ●|Error:|✕' browser.log | head -300
             echo '--- last 120 lines ---'
             tail -n 120 browser.log
