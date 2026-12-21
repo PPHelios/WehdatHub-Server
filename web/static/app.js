@@ -2575,10 +2575,11 @@
     var target = document.getElementById(decodeURIComponent(hash.slice(1)));
     if (!target) return false;
     var panel = target.closest ? target.closest(".tab-panel[data-tab]") : null;
-    if (panel) {
-      var radio = document.getElementById(panel.getAttribute("data-tab"));
-      if (radio && radio.type === "radio") radio.checked = true;
-    }
+    // Only a target inside a closed tab needs help; any other anchor (the skip link to #main) keeps the browser's own
+    // jump, which also moves keyboard focus.
+    if (!panel) return false;
+    var radio = document.getElementById(panel.getAttribute("data-tab"));
+    if (radio && radio.type === "radio") radio.checked = true;
     requestAnimationFrame(function () { target.scrollIntoView({ behavior: "smooth", block: "start" }); });
     return true;
   }
