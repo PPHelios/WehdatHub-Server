@@ -31,7 +31,7 @@ const PAGE = 20;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TABS = ["all", ...Stages.STAGES, "due_today", "overdue", "no_next_step", "upcoming", "rotation", "after_viewing", "no_answer", ...Object.keys(Leads.HOME_CALL_TABS)];
 
-function leadView(l) {
+function leadView(l, lastAttemptAt) {
   return {
     ref: Card.refLabel(l.ref),
     name: l.name || null,
@@ -46,6 +46,7 @@ function leadView(l) {
     followUpKind: !Stages.isClosed(l.stage) && l.follow_up_status === "open" ? l.follow_up_kind : null,
     followUpNote: !Stages.isClosed(l.stage) && l.follow_up_status === "open" ? l.follow_up_note || null : null,
     lastContactAt: l.last_contact_at ? new Date(l.last_contact_at).toISOString() : null,
+    lastAttemptAt: lastAttemptAt !== undefined ? lastAttemptAt : (l.last_attempt_at ? new Date(l.last_attempt_at).toISOString() : null),
     lastCallOutcome: l.last_call_outcome || null,
     assignee: l.assignee_name || null,
     assigneeId: l.assigned_broker_id || null,
@@ -56,6 +57,23 @@ function leadView(l) {
     createdByName: l.creator_name || null,
     version: l.version
   };
+}
+
+/** Latest non-undone contacted event timestamp per lead, scoped to agency and lead ids (no N+1). */
+async function loadLastAttempts(pool, agencyId, leads) {
+  const ids = [...new Set(leads.map((l) => l && l.id).filter(Boolean))];
+  if (!ids.length) return new Map();
+  const { rows } = await pool.query(
+    `SELECT lead_id, MAX(created_at) AS last_attempt_at
+       FROM lead_events
+      WHERE agency_id = $1
+        AND lead_id = ANY($2::uuid[])
+        AND kind = 'contacted'
+        AND undone_at IS NULL
+      GROUP BY lead_id`,
+    [agencyId, ids]
+  );
+  return new Map(rows.map((r) => [r.lead_id, r.last_attempt_at ? new Date(r.last_attempt_at).toISOString() : null]));
 }
 
 const ERRORS = {
@@ -73,9 +91,13 @@ function register(api, { pool }) {
   };
   /** A service result → the answer: the changed lead, a 409 with the latest lead, or the error. */
   const answer = async (req, res, lead, r) => {
-    if (r.conflict) return res.status(409).json({ error: "conflict", lead: leadView((await Leads.getLead(pool, req.session.broker, lead.id)) || lead) });
+    const viewWithAttempt = async (target) => {
+      const attempts = await loadLastAttempts(pool, req.session.broker.agency_id, [target]);
+      return leadView(target, attempts.get(target.id) || null);
+    };
+    if (r.conflict) return res.status(409).json({ error: "conflict", lead: await viewWithAttempt((await Leads.getLead(pool, req.session.broker, lead.id)) || lead) });
     if (r.error) return res.status(ERRORS[r.error] || 422).json({ error: r.error });
-    return res.json({ lead: leadView(r.lead || lead), undoEventId: r.eventId || null });
+    return res.json({ lead: await viewWithAttempt(r.lead || lead), undoEventId: r.eventId || null });
   };
   const tabFilter = (tab) => ({ stage: Stages.STAGES.includes(tab) ? tab : null, dueToday: tab === "due_today", overdue: tab === "overdue", noNextStep: tab === "no_next_step", upcoming: tab === "upcoming", rotation: tab === "rotation", afterViewing: tab === "after_viewing", noAnswer: tab === "no_answer", ...Leads.HOME_CALL_TABS[tab] });
   const readFilters = (query) => ({
@@ -108,7 +130,8 @@ function register(api, { pool }) {
     const { rows, more, total } = await Leads.listLeads(pool, broker, { ...tabFilter(tab), ...filters, limit: PAGE, offset });
     const cap = await ReadCaps.takeListRows(pool, broker, "leads", rows.length);
     if (!cap.allowed) return res.set("Retry-After", String(cap.retryAfterSec)).status(429).json({ error: "daily_cap" });
-    res.json({ items: rows.map(leadView), more, total, offset, limit: PAGE });
+    const attempts = await loadLastAttempts(pool, broker.agency_id, rows);
+    res.json({ items: rows.map((row) => leadView(row, attempts.get(row.id) || null)), more, total, offset, limit: PAGE });
   });
 
   // The number on every tab, from the start (same filters as the list, with the search text).
@@ -206,13 +229,14 @@ function register(api, { pool }) {
     const { broker } = req.session;
     const t = await Leads.timeline(pool, broker, req.params.ref, { limit: 20 });
     if (!t) return res.status(404).json({ error: "not_found" });
-    const [showingAt, viewing] = await Promise.all([
+    const [showingAt, viewing, attempts] = await Promise.all([
       Leads.openShowingAt(pool, broker.agency_id, t.lead.id),
-      Viewings.latestFor(pool, broker.agency_id, t.lead.id)
+      Viewings.latestFor(pool, broker.agency_id, t.lead.id),
+      loadLastAttempts(pool, broker.agency_id, [t.lead])
     ]);
     const nextAction = NextAction.forLead(t.lead, { viewing, showingAt, lang: broker.preferred_lang === "en" ? "en" : "ar" });
     res.json({
-      lead: leadView(t.lead),
+      lead: leadView(t.lead, attempts.get(t.lead.id) || null),
       showingAt: showingAt ? new Date(showingAt).toISOString() : null,
       nextAction,
       canClaim: Authz.canClaimLead(broker, t.lead),
@@ -370,9 +394,20 @@ function register(api, { pool }) {
     const lead = await load(req, res);
     if (!lead) return;
     const b = req.body || {};
-    const out = await LeadMerge.merge(pool, req.session.broker, lead.id, String(b.other || "").trim(), { confirm: String(b.confirm || "").trim() });
-    if (out.error) return res.status(out.error === "forbidden" ? 403 : out.error === "not_found" ? 404 : 422).json({ error: out.error });
-    return res.json({ lead: leadView(out.lead) });
+    const out = await LeadMerge.merge(pool, req.session.broker, lead.id, String(b.other || "").trim(), {
+      confirm: String(b.confirm || "").trim(),
+      keepVersion: b.keepVersion ?? b.version,
+      dropVersion: b.dropVersion,
+      assigneeChoice: b.assigneeChoice || null,
+      followUpChoice: b.followUpChoice || null,
+      note: b.note || null
+    });
+    if (out.error) {
+      const status = out.error === "forbidden" ? 403 : out.error === "not_found" ? 404 : out.error === "stale" ? 409 : 422;
+      return res.status(status).json({ error: out.error });
+    }
+    const attempts = await loadLastAttempts(pool, req.session.broker.agency_id, [out.lead]);
+    return res.json({ lead: leadView(out.lead, attempts.get(out.lead.id) || null) });
   });
   api.post("/leads/:ref/erase", async (req, res) => {
     if (!Authz.isManager(req.session.broker)) return res.status(403).json({ error: "forbidden" });
