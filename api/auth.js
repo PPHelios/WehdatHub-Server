@@ -59,11 +59,25 @@ async function onboardingOf(pool, b) {
 
 function register(api, { pool, config = require("../config").getConfig() }) {
   const waNumber = config.whatsapp.enabled ? Phone.normalizePhone(process.env.WHATSAPP_BUSINESS_PHONE || "") : "";
+  // Sign-in/sign-up codes: the session is only ever returned here, for the code plus the starting device's poll token.
+  const codeError = (res, error) => res.status({ whatsapp_off: 503, closed: 403, trial_used: 409, phone_taken: 409, expired: 410 }[error] || 401).json({ error: error === "wrong_code" || error === "invalid" ? "invalid_code" : error });
+  const confirmGate = async (req, res) => {
+    const g = await RateLimit.hit(pool, `login_confirm:ip:${req.ip}`, RateLimit.LIMITS.loginConfirmIp);
+    if (!g.allowed) res.set("Retry-After", String(g.retryAfterSec)).status(429).json({ error: "too_many" });
+    return g.allowed;
+  };
+  const openSession = async (req, res, broker, operation) => {
+    const { sid, expiresAt } = await WebAuth.createSession(pool, broker, { userAgent: req.get("user-agent") });
+    const session = await WebAuth.getSession(pool, sid);
+    logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, operation_type: operation, metadata: { ip: req.ip } });
+    return res.json({ status: "verified", token: sid, expiresAt, broker: brokerView(session.broker), agency: agencyView(session.agency) });
+  };
+
   api.get("/auth/trial-options", async (req, res) => {
     const Signup = require("../services/signup");
     const settings = await Signup.trialSettings(pool);
-    // Older clients wait for an outgoing WhatsApp code that is no longer sent.
-    const waAvailable = Boolean(waNumber) && req.query.waPoll === "1";
+    // Only apps that can take a typed code ask with waCode=1; older ones (waPoll=1) get false and hide the button.
+    const waAvailable = Boolean(waNumber) && req.query.waCode === "1" && (await require("../services/waUsage").authAvailable(pool));
     return res.json({ ...settings, waAvailable });
   });
 
@@ -76,6 +90,7 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     const name = String(body.name || "").trim().slice(0, 80);
     const agency = String(body.agency || "").trim().slice(0, 120) || (tier === "solo" ? name : "");
     const channel = body.channel === "whatsapp" ? "whatsapp" : "telegram";
+    if (channel === "whatsapp" && body.flow !== "code") return res.status(503).json({ error: "whatsapp_off" });
     const r = await TrialSignup.start(pool, { agency, name, phone: body.phone, lang: body.lang, tier, referral: body.referral, channel }, { waNumber });
     if (r.error) {
       const status = r.error === "closed" ? 403 : r.error === "phone_taken" || r.error === "trial_used" ? 409 : r.error === "telegram_off" || r.error === "whatsapp_off" ? 503 : 422;
@@ -85,23 +100,26 @@ function register(api, { pool, config = require("../config").getConfig() }) {
   });
 
   api.post("/auth/signup/status", async (req, res) => {
-    const ipGate = await RateLimit.hit(pool, `signup_poll:ip:${req.ip}`, { limit: 120, windowSec: 300 });
-    if (!ipGate.allowed) return res.set("Retry-After", String(ipGate.retryAfterSec)).status(429).json({ error: "too_many" });
     const TrialSignup = require("../services/trialSignup");
-    const r = await TrialSignup.consumeVerifiedSignup(pool, req.body?.pollToken);
-    if (r.status !== "verified") return res.json({ status: r.status });
-    const { sid, expiresAt } = await WebAuth.createSession(pool, r.broker, { userAgent: req.get("user-agent") });
-    const session = await WebAuth.getSession(pool, sid);
-    logOperation(pool, { agency_id: r.broker.agency_id, broker_id: r.broker.id, operation_type: "api_signup_wa_poll", metadata: { ip: req.ip } });
-    return res.json({ status: "verified", token: sid, expiresAt, broker: brokerView(session.broker), agency: agencyView(session.agency) });
+    const gate = await TrialSignup.pollGate(pool, req.ip, req.body?.pollToken);
+    if (!gate.allowed) return res.set("Retry-After", String(gate.retryAfterSec)).status(429).json({ error: "too_many" });
+    return res.json(await TrialSignup.signupStatus(pool, req.body?.pollToken));
+  });
+
+  api.post("/auth/signup/verify", async (req, res) => {
+    if (!(await confirmGate(req, res))) return undefined;
+    const r = await require("../services/trialSignup").confirmSignup(pool, req.body?.pollToken, req.body?.code);
+    return r.ok ? openSession(req, res, r.broker, "api_signup_wa_code") : codeError(res, r.error);
   });
 
   api.post("/auth/whatsapp-login/start", async (req, res) => {
+    if (req.body?.flow !== "code") return res.status(503).json({ error: "whatsapp_off" });
     const ipGate = await RateLimit.hit(pool, `login_request:ip:${req.ip}`, RateLimit.LIMITS.loginRequestIp);
     if (!ipGate.allowed) return res.set("Retry-After", String(ipGate.retryAfterSec)).status(429).json({ error: "too_many" });
     const phone = Phone.normalizePhone(req.body?.phone);
     if (phone) {
-      const phoneGate = await RateLimit.hit(pool, `login_request:phone:${phone}`, RateLimit.LIMITS.loginRequestPhone);
+      // Phone + IP: a stranger cannot use up someone else's number.
+      const phoneGate = await RateLimit.hit(pool, `login_request:phone:${phone}:ip:${req.ip}`, RateLimit.LIMITS.loginRequestPhone);
       if (!phoneGate.allowed) return res.set("Retry-After", String(phoneGate.retryAfterSec)).status(429).json({ error: "too_many" });
     }
     const TrialSignup = require("../services/trialSignup");
@@ -111,15 +129,16 @@ function register(api, { pool, config = require("../config").getConfig() }) {
   });
 
   api.post("/auth/whatsapp-login/status", async (req, res) => {
-    const ipGate = await RateLimit.hit(pool, `wa_login_poll:ip:${req.ip}`, { limit: 120, windowSec: 300 });
-    if (!ipGate.allowed) return res.set("Retry-After", String(ipGate.retryAfterSec)).status(429).json({ error: "too_many" });
     const TrialSignup = require("../services/trialSignup");
-    const r = await TrialSignup.consumeWaLogin(pool, req.body?.pollToken);
-    if (r.status !== "verified") return res.json({ status: r.status });
-    const { sid, expiresAt } = await WebAuth.createSession(pool, r.broker, { userAgent: req.get("user-agent") });
-    const session = await WebAuth.getSession(pool, sid);
-    logOperation(pool, { agency_id: r.broker.agency_id, broker_id: r.broker.id, operation_type: "api_login_wa_poll", metadata: { ip: req.ip } });
-    return res.json({ status: "verified", token: sid, expiresAt, broker: brokerView(session.broker), agency: agencyView(session.agency) });
+    const gate = await TrialSignup.pollGate(pool, req.ip, req.body?.pollToken);
+    if (!gate.allowed) return res.set("Retry-After", String(gate.retryAfterSec)).status(429).json({ error: "too_many" });
+    return res.json(await TrialSignup.loginStatus(pool, req.body?.pollToken));
+  });
+
+  api.post("/auth/whatsapp-login/verify", async (req, res) => {
+    if (!(await confirmGate(req, res))) return undefined;
+    const r = await require("../services/trialSignup").confirmWaLogin(pool, req.body?.pollToken, req.body?.code);
+    return r.ok ? openSession(req, res, r.broker, "api_login_wa_code") : codeError(res, r.error);
   });
 
   api.post("/auth/code/request", async (req, res) => {

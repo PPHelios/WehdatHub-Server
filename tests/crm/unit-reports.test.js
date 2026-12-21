@@ -85,10 +85,9 @@ test("match actions (shortlist/dismiss with reason), pause/resume alerts, fulfil
   expect((await Requests.setMatchStatus(h.pool, broker, l.id, unit.id, { status: "shortlisted" })).ok).toBe(true);
   expect(await Requests.setMatchStatus(h.pool, broker, l.id, unit.id, { status: "dismissed", dismissReason: "Too far from gate" })).toMatchObject({ ok: true, status: "dismissed", dismissReason: "Too far from gate" });
 
-  // Pause hides from default whoWants; includePaused surfaces it with paused: true.
+  // A paused request still counts in whoWants, marked paused.
   expect((await Requests.setAlertsEnabled(h.pool, broker, l.id, reqId, false)).alertsEnabled).toBe(false);
-  expect((await Requests.whoWants(h.pool, broker, unit)).total).toBe(0);
-  const withPaused = await Requests.whoWants(h.pool, broker, unit, { includePaused: true });
+  const withPaused = await Requests.whoWants(h.pool, broker, unit);
   expect(withPaused.total).toBe(1);
   expect(withPaused.leads[0].paused).toBe(true);
 

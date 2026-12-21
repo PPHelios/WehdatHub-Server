@@ -99,7 +99,7 @@ async function brokerActivity(pool, agencyId, { since, until = new Date() }) {
     `SELECT assigned_broker_id AS broker_id,
             count(*)::int AS open,
             count(*) FILTER (WHERE stage NOT IN ${Stages.CLOSED_SQL} AND follow_up_status IS DISTINCT FROM 'open')::int AS no_next_step,
-            count(*) FILTER (WHERE (stage <> 'new' OR last_contact_at IS NOT NULL) AND coalesce(last_activity_at, updated_at, created_at) < $2)::int AS stale_open
+            count(*) FILTER (WHERE (stage <> 'new' OR last_contact_at IS NOT NULL OR last_call_outcome IS NOT NULL) AND coalesce(last_activity_at, updated_at, created_at) < $2)::int AS stale_open
        FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND stage NOT IN ${Stages.CLOSED_SQL} GROUP BY 1`,
     [agencyId, staleCut]
   );
@@ -293,8 +293,8 @@ async function agencyDashboard(pool, manager, { webTrends = false, days = 30, fr
   const uScope = ids ? ` AND assigned_broker_id = ANY($${ua.push(ids)}::uuid[])` : "";
   const { rows: un } = await pool.query(
     `SELECT count(*) FILTER (WHERE assigned_broker_id IS NULL AND stage NOT IN ${Stages.CLOSED_SQL})::int AS unassigned,
-            count(*) FILTER (WHERE stage = 'new' AND last_contact_at IS NULL${uScope})::int AS uncontacted,
-            count(*) FILTER (WHERE assigned_broker_id IS NOT NULL AND stage = 'new' AND last_contact_at IS NULL AND created_at < $3${uScope})::int AS "waitingOver1h",
+            count(*) FILTER (WHERE ${Stages.neverTriedSql()}${uScope})::int AS uncontacted,
+            count(*) FILTER (WHERE assigned_broker_id IS NOT NULL AND ${Stages.neverTriedSql()} AND created_at < $3${uScope})::int AS "waitingOver1h",
             count(*) FILTER (WHERE stage NOT IN ${Stages.CLOSED_SQL} AND follow_up_status = 'open' AND COALESCE(follow_up_kind, 'call') = 'call' AND next_follow_up_at < $2${uScope})::int AS overdue
        FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1`,
     ua
@@ -303,6 +303,8 @@ async function agencyDashboard(pool, manager, { webTrends = false, days = 30, fr
 
   // Overdue viewings are their own tile: the same lead count the leads list's overdue-viewings tab shows.
   const overdueViewings = (await Leads.listLeads(pool, manager, { countOnly: true, ...(who ? { brokerId: who } : {}), ...(lead ? { teamLeadId: lead.id } : {}), ...Leads.HOME_CALL_TABS.overdue_viewings }, { now })).total;
+  // Tried and not reached: not "uncontacted", so they get their own number, from the list it opens.
+  const noAnswer = (await Leads.listLeads(pool, manager, { countOnly: true, noAnswer: true, ...(who ? { brokerId: who } : {}), ...(lead ? { teamLeadId: lead.id } : {}) }, { now })).total;
   const { rows: units } = await pool.query(
     `SELECT count(*) FILTER (WHERE status = 'active')::int AS active,
             count(*) FILTER (WHERE ${staleUnitsSql})::int AS stale
@@ -361,7 +363,8 @@ async function agencyDashboard(pool, manager, { webTrends = false, days = 30, fr
   const prevWeekStarts = Array.from({ length: 8 }, (_, i) => addCairoDaysYmd(thisSatYmd, -(15 - i) * 7));
   const queryStartYmd = webTrends ? prevWeekStarts[0] : weekStarts[0];
   const queryStart = Stages.cairoMidnight(queryStartYmd);
-  const wa = [agencyId, queryStart.toISOString(), until.toISOString()];
+  // The charts show the last 8 weeks up to today, whatever period is picked.
+  const wa = [agencyId, queryStart.toISOString(), now.toISOString()];
   const { rows: wk } = await pool.query(
     `SELECT ${weekBucket("created_at")} AS wk, count(*)::int AS n
        FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND created_at >= $2 AND created_at < $3${scope("assigned_broker_id", wa)} GROUP BY 1`,
@@ -372,7 +375,7 @@ async function agencyDashboard(pool, manager, { webTrends = false, days = 30, fr
   let trends;
   if (webTrends) {
     const start = Stages.cairoMidnight(weekStarts[0]);
-    const params = [agencyId, start.toISOString(), until.toISOString()];
+    const params = [agencyId, start.toISOString(), now.toISOString()];
     const counted = DealCounted.countedAt("d");
     const { rows } = await pool.query(
       `SELECT ${weekBucket(counted)} AS wk,
@@ -475,6 +478,7 @@ async function agencyDashboard(pool, manager, { webTrends = false, days = 30, fr
     pipeline,
     ...un[0],
     overdueViewings,
+    noAnswer,
     units: units[0],
     deals: { n: dealRows[0].n, commission: Number(dealRows[0].commission), expected: Number(dealRows[0].expected), value: Number(dealRows[0].value) },
     leads,
@@ -637,52 +641,49 @@ async function ownerPeriod(pool, broker, p, config = getConfig()) {
 /**
  * Manager visibility into neglected leads, future opportunities, reopened leads, and lost reasons (agency-scoped, no PII).
  */
-async function recoverySummary(pool, manager, { since = null, until = null, now = new Date() } = {}) {
+async function recoverySummary(pool, manager, { since = null, until = null, now = new Date(), brokerId = null, teamLeadId = null } = {}) {
   if (!isManager(manager)) return null;
   const staleBefore = new Date(now.getTime() - 14 * 86_400_000).toISOString();
-  const countsParams = [manager.agency_id, staleBefore];
-  const countsDate = [];
-  const reasonParams = [manager.agency_id];
-  const reasonDate = [];
-  const reopenParams = [manager.agency_id];
-  const reopenDate = [];
-  if (since) {
-    const s = new Date(since).toISOString();
-    countsParams.push(s); countsDate.push(`updated_at >= $${countsParams.length}`);
-    reasonParams.push(s); reasonDate.push(`updated_at >= $${reasonParams.length}`);
-    reopenParams.push(s); reopenDate.push(`created_at >= $${reopenParams.length}`);
-  }
-  if (until) {
-    const u = new Date(until).toISOString();
-    countsParams.push(u); countsDate.push(`updated_at < $${countsParams.length}`);
-    reasonParams.push(u); reasonDate.push(`updated_at < $${reasonParams.length}`);
-    reopenParams.push(u); reopenDate.push(`created_at < $${reopenParams.length}`);
-  }
-  const lostCountsWhere = countsDate.length ? ` AND ${countsDate.join(" AND ")}` : "";
-  const lostReasonWhere = reasonDate.length ? ` AND ${reasonDate.join(" AND ")}` : "";
-  const reopenWhere = reopenDate.length ? ` AND ${reopenDate.join(" AND ")}` : "";
+  // The dashboard's broker or team filter (ids agencyDashboard already checked); every query stays inside the agency.
+  const ids = brokerId ? [brokerId] : teamLeadId ? await teamIds(pool, manager.agency_id, teamLeadId) : null;
+  const build = (...first) => {
+    const params = [manager.agency_id, ...first];
+    const scope = ids ? ` AND leads.assigned_broker_id = ANY($${params.push(ids)}::uuid[])` : "";
+    const period = (col) => [since && `${col} >= $${params.push(new Date(since).toISOString())}`, until && `${col} < $${params.push(new Date(until).toISOString())}`]
+      .filter(Boolean).map((x) => ` AND ${x}`).join("");
+    return { params, scope, period };
+  };
+  // A lost lead belongs to the period it was lost in (its stage event), not the one it was last edited in.
+  const lostAt = `coalesce((SELECT max(e.created_at) FROM lead_events e WHERE e.agency_id = leads.agency_id AND e.lead_id = leads.id
+      AND e.kind = 'stage' AND e.data->>'to' = 'lost' AND e.undone_at IS NULL), leads.created_at)`;
+  const c = build(staleBefore);
+  const lostCountsWhere = c.period(lostAt);
+  const l = build();
+  const lostReasonWhere = l.period(lostAt);
+  const e = build();
+  const reopenWhere = e.period("e.created_at");
 
   const [counts, reasons, reopened] = await Promise.all([
     pool.query(
       `SELECT count(*) FILTER (WHERE stage = 'lost'${lostCountsWhere})::int AS lost_total,
               count(*) FILTER (WHERE stage = 'future_opportunity')::int AS future_opportunity,
               count(*) FILTER (WHERE stage NOT IN ${Stages.CLOSED_SQL} AND follow_up_status IS DISTINCT FROM 'open' AND last_activity_at < $2)::int AS neglected
-         FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1`,
-      countsParams
+         FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1${c.scope}`,
+      c.params
     ),
     pool.query(
       `SELECT COALESCE(NULLIF(trim(lost_reason), ''), 'unspecified') AS reason, count(*)::int AS count
-         FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND stage = 'lost'${lostReasonWhere}
+         FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND stage = 'lost'${l.scope}${lostReasonWhere}
         GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 10`,
-      reasonParams
+      l.params
     ),
     pool.query(
-      `SELECT count(*)::int AS n FROM lead_events
-        WHERE agency_id = $1 AND kind = 'stage'
-          AND data->>'from' IN ('lost', 'junk')
-          AND data->>'to' NOT IN ${Stages.CLOSED_SQL}
-          AND undone_at IS NULL${reopenWhere}`,
-      reopenParams
+      `SELECT count(*)::int AS n FROM lead_events e JOIN leads ON leads.id = e.lead_id AND leads.agency_id = e.agency_id
+        WHERE ${Vis.leads("leads")} AND leads.agency_id = $1 AND e.agency_id = $1 AND e.kind = 'stage'
+          AND e.data->>'from' IN ('lost', 'junk')
+          AND e.data->>'to' NOT IN ${Stages.CLOSED_SQL}
+          AND e.undone_at IS NULL${e.scope}${reopenWhere}`,
+      e.params
     )
   ]);
   const r = counts.rows[0] || {};

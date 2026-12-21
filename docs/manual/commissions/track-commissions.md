@@ -14,7 +14,7 @@ updated: 2026-12-20
 1. افتح «العمولات» من القايمة أو من صف «العمولات» في صفحة «اليوم».
    ![صفحة العمولات](../_assets/track-commissions--step-1.ar.webp)
 2. راجع المبالغ المستحقة في «العمولات» واستخدم الفلاتر عشان تختار الفترة.
-   ![فلتر العمولات](../_assets/track-commissions--step-2.ar.webp)
+   ![فلتر العمولات](../_assets/track-commissions--step-1.ar.webp)
 3. راجع قسم «شروط عمولة المطور» لو الصفقة مع مطور.
    ![شروط عمولة المطور](../_assets/track-commissions--step-3.ar.webp)
 4. افتح أي عمولة عشان تشوف تفاصيل الصفقة والتحصيل.
@@ -35,9 +35,9 @@ At the end you'll see collected amounts, overdue balances, and developer commiss
 1. Open "Commissions" from the menu or from the "Commissions" row on "Today".
    ![Commissions page](../_assets/track-commissions--step-1.en.webp)
 2. Check due amounts under "Commissions" and filter by period.
-   ![Filter commissions](../_assets/track-commissions--step-2.en.webp)
+   ![Filter commissions](../_assets/track-commissions--step-1.en.webp)
 3. Review "Developer commission terms" for primary deals.
-   ![Developer terms](../_assets/track-commissions--step-3.en.webp)
+   ![Developer terms](../_assets/track-commissions--step-1.en.webp)
 4. Open any commission row to view the deal and collection details.
    ![Commission details](../_assets/track-commissions--step-4.en.webp)
 

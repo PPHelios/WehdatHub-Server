@@ -16,6 +16,7 @@ describe("Graph API retry policy (plan Part 2 D)", () => {
     // These tests cover the transport (retries, drops), not who may be messaged: the owner-only check has its own tests.
     process.env.WHATSAPP_OWNER_ONLY = "false";
     WA = require("../../lib/whatsapp");
+    WA.setReserve(async () => true);
     calls = 0;
   });
   afterEach(() => {
@@ -41,6 +42,22 @@ describe("Graph API retry policy (plan Part 2 D)", () => {
     };
     const res = await WA.sendWhatsAppText("201000000001", "hi");
     expect(res.messages[0].id).toBe("w1");
+    expect(calls).toBe(2);
+  });
+
+  test("every attempt is counted, retries included; a refused or missing count sends nothing", async () => {
+    let counted = 0;
+    WA.setReserve(async () => ++counted > 0);
+    global.fetch = async () => (++calls === 1
+      ? { ok: false, status: 503, headers: { get: () => "0.01" }, json: async () => ({}) }
+      : { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ messages: [{ id: "w1" }] }) });
+    await WA.sendWhatsAppText("201000000001", "hi");
+    expect(counted).toBe(2);
+    for (const fn of [null, async () => false, async () => { throw new Error("db down"); }]) {
+      WA.setReserve(fn);
+      expect(await WA.sendWhatsAppText("201000000001", "hi")).toBeNull();
+      expect(await WA.sendWhatsAppAuthCode("201000000001", "123456")).toBe("capped");
+    }
     expect(calls).toBe(2);
   });
 
@@ -84,6 +101,7 @@ describe("owner-only outbound guard (lib/waOwnerOnly.js)", () => {
     process.env.WHATSAPP_ALLOWED_NUMBER = "201055881114";
     jest.resetModules();
     const WA = require("../../lib/whatsapp");
+    WA.setReserve(async () => true);
     global.fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({ messages: [{ id: "w" }] }) }));
     expect(await WA.sendWhatsAppText("201000000001", "hi")).toBeNull();
     expect(global.fetch).not.toHaveBeenCalled();

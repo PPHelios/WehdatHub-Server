@@ -139,7 +139,7 @@ function register(api, { pool }) {
     return res.status(out.grouped ? 200 : 201).json(out);
   });
   api.get("/unit-reports", async (req, res) => {
-    const out = await require("../services/unitReports").listOpen(pool, req.session.broker);
+    const out = await require("../services/unitReports").listOpen(pool, req.session.broker, { offset: req.query.offset });
     if (out.error) return res.status(403).json({ error: out.error });
     return res.json(out);
   });
@@ -428,7 +428,7 @@ function register(api, { pool }) {
       if (staged.missing.length) return { rollback: true, photoMissing: true };
       if (photos.failed) return { rollback: true, uploadFailed: true };
       if (!(await Uploads.attach(client, broker, keys))) return { rollback: true, photosUsed: true };
-      const left = (await client.query("SELECT count(*)::int AS n FROM listing_images WHERE listing_id = $1 AND NOT (id = ANY($2::uuid[]))", [listing.id, removeIds])).rows[0].n;
+      const left = (await client.query(`SELECT count(*)::int AS n FROM listing_images WHERE listing_id = $1 AND NOT (id = ANY($2::uuid[])) AND ${Store.SHOWABLE}`, [listing.id, removeIds])).rows[0].n;
       if (left + photos.urls.length + keys.length > MAX_PHOTOS) return { rollback: true, tooMany: true };
       const removed = await Store.removePhotos(client, listing, removeIds);
       await Store.addPhotos(client, listing, [...staged.paths, ...photos.urls]);

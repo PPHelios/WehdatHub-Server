@@ -159,7 +159,7 @@ function whoHint(lead, lang = "ar", now = new Date()) {
   const digits = String((lead.phones || [])[0] || "").replace(/\D/g, "");
   const parts = digits ? [`…${digits.slice(-4)}`] : [];
   const at = lead.last_contact_at ? new Date(lead.last_contact_at) : null;
-  if (!at) parts.push(L(lang, "لسه محدش كلمه", "not contacted yet"));
+  if (!at) parts.push(lead.last_call_outcome ? L(lang, "اتجرب ومردش", "tried, no answer") : L(lang, "لسه محدش كلمه", "not contacted yet"));
   else {
     const days = Math.max(0, Math.floor((now - at) / 86400000));
     const ago = days === 2 ? "من يومين" : days >= 3 && days <= 10 ? `من ${days} أيام` : `من ${days} يوم`;

@@ -15,11 +15,11 @@ Secrets are set in Coolify (`wehdathub-app` → Environment Variables); `render.
 | `TELEGRAM_WEBHOOK_SECRET` | with the token | — | A random string (`node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`) given to `setWebhook`; Telegram echoes it in `X-Telegram-Bot-Api-Secret-Token` and every other request is refused. The server registers the webhook with it on every start (`lib/tgSetup.js`), so changing it only needs a redeploy. |
 | `TELEGRAM_BOT_USERNAME` | with the token | — | The bot's @username (without @), used to build the brokers' `t.me/<bot>?start=…` start links. |
 | `WHATSAPP_ENABLED` | no | on | `false` (or `0`/`off`/`no`) switches the WhatsApp bot off: the webhook answers 200 and does nothing, nothing is sent on WhatsApp (alerts go to web push and the website inbox), and the `WHATSAPP_*` variables stop being required. Unset or empty = on. Clients' `wa.me` links and share pages don't depend on it. |
-| `WHATSAPP_ALLOWED_NUMBER` | no | `01055881114` | The only number WhatsApp talks to (the CRM owner's; national or international form). Other senders get no reply, and nothing is sent on WhatsApp to any other number. Both checks are in `lib/waOwnerOnly.js`. |
+| `WHATSAPP_ALLOWED_NUMBER` | no | `01055881114` | The only number WhatsApp talks to (the CRM owner's; national or international form). Other senders get no reply, and nothing is sent on WhatsApp to any other number. Both checks are in `lib/waOwnerOnly.js`. The one exception: a sign-in/sign-up code replying to a number's own message. |
 | `TRUST_PROXY_HOPS` | no | `1` in production, `0` otherwise | How many reverse proxies sit in front of the app (0-5). `req.ip`, used by every per-IP rate limit (sign-up, login code), takes the client address that many hops from the right of `X-Forwarded-For`; extra hops a client sends are ignored. |
 | `APP_ANDROID_URL` | no | — | `https://` link to the Android app (Play listing or a public APK). Shown on the sign-up page `/app/signup`, with a QR code. Unset = "coming soon". Sign-up happens in the app; `/app/signup` is only the install page. |
 | `APP_IOS_URL` | no | — | `https://` link to the iPhone app (App Store or public TestFlight). Same page and rules as `APP_ANDROID_URL`. |
-| `WHATSAPP_BUSINESS_PHONE` | no | `201099990000` | The business WhatsApp number shown on sign-up so a trial user can message it (used by `api/auth.js` and `services/trialSignup.js`). Empty hides the WhatsApp option. |
+| `WHATSAPP_BUSINESS_PHONE` | no | `201099990000` | The business WhatsApp number shown on sign-up so a trial user can message it (used by `api/auth.js` and `services/trialSignup.js`). Empty hides the WhatsApp option; the owner switch must be on too (see "WhatsApp sign-in with a code"). |
 | `TEST_SWITCH_PHONE` | no | (unset) | The test number that may switch its own role on the website (owner, manager, broker, data entry). Off unless `TEST_SWITCH_AGENCY_ID` is also set. The CRM admin number is never allowed. |
 | `TEST_SWITCH_AGENCY_ID` | no | (unset) | The ID of the test agency the role switch works in (the POC test agency). Off unless `TEST_SWITCH_PHONE` is also set. |
 | `TEST_SWITCH_VIEW_AGENCY_ID` | no | (unset) | Optional. The other agency (for example NCH) the test number may view on the website, read-only, with a switch. Nothing is written there, and Telegram and jobs stay on the test agency. |
@@ -369,3 +369,15 @@ If Meta blocks or restricts the bot's number:
 **Submit the Meta message templates now** (Meta Business → WhatsApp Manager → Message templates): the Release 4 morning brief and the "still available?" check are sent outside the 24-hour window, which only approved templates allow, and approval can take days. Submit:
 * the morning brief and the "still available?" check (Release 4);
 * **utility** templates for the follow-up reminder and the match alert, for brokers who chose WhatsApp for those notifications, so they arrive even when the broker hasn't written to the bot for 24 hours (today they fall back to web push or the inbox).
+
+## WhatsApp sign-in with a code
+
+**Flow.** The user enters a number; the device keeps a secret poll token. The user sends the ready message (`LOGIN li_…` or `VERIFY su_…`) from that number. The server replies on WhatsApp with a 6-digit code (10 minutes, stored as a hash, one per request). The code is typed on the device that started: only the code and that device's token together open a session or create the trial. The status check reports progress only. API: `POST /api/v1/auth/whatsapp-login/{start,status,verify}` and `/auth/signup`, `/auth/signup/{status,verify}`; start needs `flow: "code"` (old apps get `whatsapp_off`), and `trial-options` answers `waAvailable` only to `?waCode=1`.
+
+**Limits.** 5 wrong codes per request; 5 codes per number per day; status 200 per 15 minutes per token and 1,200 per 5 minutes per IP; sign-in start per phone + IP.
+
+**Monthly cap.** Every WhatsApp message (each attempt, retries included) is reserved in `wa_usage` before it is sent and never given back. Sign-in/sign-up stops at 900, everything at 950 (`services/waUsage.js`). If the database cannot count, nothing is sent. The month is `Africa/Cairo`; Meta resets in the messaging account's time zone, so check that setting and change `TIME_ZONE` if it differs.
+
+**Switch.** Owner page, Agencies tab: "WhatsApp sign-in and sign-up". Off by default, works at once without a deploy, and is checked again when a code is confirmed.
+
+**Compare with Meta** (before switching on, then monthly): read the delivered service messages for the business number in WhatsApp Manager. If Meta's figure is higher, raise ours: `UPDATE wa_usage SET total = <Meta> WHERE month = date_trunc('month', NOW() AT TIME ZONE 'Africa/Cairo')::date AND total < <Meta>;`

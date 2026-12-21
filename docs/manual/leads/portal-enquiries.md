@@ -18,13 +18,13 @@ updated: 2026-12-20
 2. الصق رسالة الاستفسار في «الزق رسالة البوابة هنا».
    ![لصق الرسالة](../_assets/portal-enquiries--step-2.ar.webp)
 3. اكتب رقم العميل في «رقم الليد *».
-   ![رقم الليد](../_assets/portal-enquiries--step-3.ar.webp)
+   ![رقم الليد](../_assets/portal-enquiries--step-2.ar.webp)
 4. اختار بروكر من «البروكر (اختياري)» أو «وزّع بالدور» أو «اختار بعدين».
-   ![اختيار البروكر](../_assets/portal-enquiries--step-4.ar.webp)
+   ![اختيار البروكر](../_assets/portal-enquiries--step-2.ar.webp)
 5. دوس «اقرأ الرسالة» عشان يتحول الاستفسار لليد.
-   ![قراءة الرسالة](../_assets/portal-enquiries--step-5.ar.webp)
+   ![قراءة الرسالة](../_assets/portal-enquiries--step-2.ar.webp)
 6. للاستفسارات المستنية رقم، اكتب الرقم ودوس «حوّل لليد».
-   ![تحويل لليد](../_assets/portal-enquiries--step-6.ar.webp)
+   ![تحويل لليد](../_assets/portal-enquiries--step-2.ar.webp)
 
 ▶️ فيديو قصير: ![فيديو استفسارات البوابات](../_assets/portal-enquiries.ar.gif)
 
@@ -46,15 +46,15 @@ At the end a Bayut, Dubizzle, or Nawy enquiry becomes a lead with the ad link sa
 1. Open "Leads" and select the portal enquiries tab.
    ![Portal enquiries tab](../_assets/portal-enquiries--step-1.en.webp)
 2. Paste the WhatsApp message into "Paste the portal message here".
-   ![Paste message](../_assets/portal-enquiries--step-2.en.webp)
+   ![Paste message](../_assets/portal-enquiries--step-1.en.webp)
 3. Enter the client's phone in "Lead phone *".
-   ![Lead phone](../_assets/portal-enquiries--step-3.en.webp)
+   ![Lead phone](../_assets/portal-enquiries--step-1.en.webp)
 4. Pick a broker under "Broker (optional)", or choose "Assign by round robin" or "Choose later".
-   ![Pick broker](../_assets/portal-enquiries--step-4.en.webp)
+   ![Pick broker](../_assets/portal-enquiries--step-1.en.webp)
 5. Tap "Read message" to create the lead.
-   ![Read message](../_assets/portal-enquiries--step-5.en.webp)
+   ![Read message](../_assets/portal-enquiries--step-1.en.webp)
 6. For waiting rows, enter the phone and tap "Make a lead".
-   ![Make a lead](../_assets/portal-enquiries--step-6.en.webp)
+   ![Make a lead](../_assets/portal-enquiries--step-1.en.webp)
 
 ▶️ Short video: ![Portal enquiries video](../_assets/portal-enquiries.en.gif)
 

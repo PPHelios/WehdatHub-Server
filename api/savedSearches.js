@@ -15,7 +15,7 @@ function register(api, { pool }) {
   api.post("/saved-searches", async (req, res) => {
     const out = await Saved.save(pool, req.session.broker, { token: req.body?.f, name: req.body?.name, alerts: req.body?.alerts });
     if (out.error) return res.status(out.error === "limit" || out.error === "limit_alerts" ? 409 : 422).json({ error: out.error });
-    return res.json({ ok: true, id: out.id });
+    return res.json({ ok: true, id: out.id, ...(out.alertsBlocked ? { alertsBlocked: out.alertsBlocked } : {}) });
   });
   // Opens one: its units now (the first page), and marks them as seen so "new" counts from here.
   api.get("/saved-searches/:id", async (req, res) => {

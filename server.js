@@ -36,6 +36,9 @@ function createApp({ pool, config = getConfig(), jobs, tapGuard = TapGuard.creat
   const APP_SECRET = config.whatsapp.appSecret;
   const VERIFY_TOKEN = config.whatsapp.verifyToken;
 
+  // Every WhatsApp message is counted against the monthly cap before it is sent (lib/whatsapp.js refuses without this).
+  require("./lib/whatsapp").setReserve((auth) => require("./services/waUsage").reserve(pool, { auth }));
+
   // Drain Protocol State (Distributed Multi-Pod Invariant)
   const state = { inFlight: 0, isDraining: false };
   // tapGuard drops repeated button taps (double taps, re-taps while a slow review runs): lib/tapGuard.js.

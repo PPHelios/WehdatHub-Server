@@ -239,7 +239,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
     ${images.length
       ? html`<p class="muted">${L(lang, "اسحب الصور (أو استخدم الأسهم) لترتيبها؛ أول صورة هي الغلاف.", "Drag the photos (or use the arrows) to order them; the first is the cover.")}</p>
     <ol data-sortable class="photo-order">${images.map(
-          (i) => html`<li draggable="true" data-photo="${i.id}"><input type="hidden" name="photo_order" value="${i.id}"><img src="${i.url}" alt="" loading="lazy" data-wait>
+          (i) => html`<li draggable="true" data-photo="${i.id}"${["document", "unrelated"].includes(i.role) ? html` data-internal` : ""}><input type="hidden" name="photo_order" value="${i.id}"><img src="${i.url}" alt="" loading="lazy" data-wait>
       <span class="grow"><input type="checkbox" name="remove_photo" value="${i.id}" hidden>${Kit.button({ label: L(lang, "احذف", "Delete"), type: "button", variant: "quiet", icon: "trash", data: { "remove-photo": true } })}</span>
       ${Kit.button({ label: "↑", type: "button", variant: "quiet", size: "sm", data: { move: "up" }, attrs: { "aria-label": L(lang, "لفوق", "Up") } })}${Kit.button({ label: "↓", type: "button", variant: "quiet", size: "sm", data: { move: "down" }, attrs: { "aria-label": L(lang, "لتحت", "Down") } })}</li>`
         )}</ol>`

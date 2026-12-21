@@ -7,13 +7,16 @@ const crypto = require("crypto");
 const ProjectNotes = require("../domain/projectNotes");
 const { withTransaction } = require("../lib/db");
 
-const hashOf = (notes) => crypto.createHash("md5").update(`v2:${String(notes || "")}`).digest("hex");
+const hashOf = (notes) => crypto.createHash("md5").update(`v3:${String(notes || "")}`).digest("hex");
 const n = (v) => (v == null ? null : Number(v));
 
 async function runSyncProject(client, agencyId, project) {
-  const hash = hashOf(project.notes);
-  if (project.offers_hash === hash) return false;
-  const units = ProjectNotes.parseUnits(project.notes);
+  // The row lock makes a second search wait; it then sees the fresh hash instead of inserting the same offers again.
+  const { rows: [now] } = await client.query("SELECT notes, offers_hash FROM projects WHERE id = $1 AND agency_id = $2 FOR UPDATE", [project.id, agencyId]);
+  if (!now) return false;
+  const hash = hashOf(now.notes);
+  if (now.offers_hash === hash) return false;
+  const units = ProjectNotes.parseUnits(now.notes);
   await client.query("DELETE FROM project_offers WHERE project_id = $1 AND agency_id = $2 AND source = 'notes'", [project.id, agencyId]);
   for (const u of units) {
     await client.query(

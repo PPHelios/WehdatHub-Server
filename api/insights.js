@@ -57,14 +57,6 @@ function register(api, { pool }) {
     });
   });
 
-  api.get("/attention", async (req, res) => {
-    const scope = ["agency", "team", "me"].includes(req.query.scope) ? req.query.scope : null;
-    const brokerId = String(req.query.broker || "") || null;
-    const teamLeadId = String(req.query.team || "") || null;
-    const data = await SmartAttention.build(pool, req.session.broker, { scope, brokerId, teamLeadId, now: new Date() });
-    return res.json(data);
-  });
-
   api.get("/insights/prices", async (req, res) => res.json({ minUnits: Insights.MIN_UNITS, items: await Insights.byPlace(pool, req.session.broker.agency_id) }));
 
   api.get("/insights/winloss", async (req, res) => {

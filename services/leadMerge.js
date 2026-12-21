@@ -99,10 +99,12 @@ async function merge(pool, manager, keepKey, dropKey, { confirm = "", now = new 
     const dv = parseVer(dropVersion);
     if (Number.isNaN(kv) || Number.isNaN(dv)) return { error: "stale" };
     if ((kv !== null && kv !== Number(keep.version)) || (dv !== null && dv !== Number(drop.version))) return { error: "stale" };
-    if ((hasAssigneeConflict || hasFollowUpConflict) && (kv === null || dv === null)) return { error: "stale" };
-
-    if (hasAssigneeConflict && !aChoice) return { error: "assignee_choice_required" };
-    if (hasFollowUpConflict && !fChoice) return { error: "follow_up_choice_required" };
+    // Installed apps send no versions and no choices: for them the old rule stands, the kept record wins.
+    if (kv !== null || dv !== null || aChoice || fChoice) {
+      if ((hasAssigneeConflict || hasFollowUpConflict) && (kv === null || dv === null)) return { error: "stale" };
+      if (hasAssigneeConflict && !aChoice) return { error: "assignee_choice_required" };
+      if (hasFollowUpConflict && !fChoice) return { error: "follow_up_choice_required" };
+    }
 
     const handoverNote = typeof note === "string" ? note.trim() : "";
     if (handoverNote.length > 1000) return { error: "note_too_long" };
@@ -125,6 +127,13 @@ async function merge(pool, manager, keepKey, dropKey, { confirm = "", now = new 
     await client.query("UPDATE lease_history SET data = jsonb_set(data, '{tenant_lead_id}', to_jsonb($1::text)) WHERE data->>'tenant_lead_id' = $2 AND agency_id = $3", [keep.id, drop.id, keep.agency_id]);
     // The other record goes before the kept one takes its numbers (one primary number per agency).
     await client.query("DELETE FROM leads WHERE " + Vis.leads("leads") + " AND id = $1", [drop.id]);
+    // A closed client has no showing to go to, the dropped record's ones included.
+    if (Stages.isClosed(f.stage)) {
+      await client.query(
+        "UPDATE viewings SET status = 'cancelled', updated_at = $3 WHERE agency_id = $1 AND lead_id = $2 AND status IN ('proposed', 'confirmed', 'reschedule')",
+        [keep.agency_id, keep.id, now.toISOString()]
+      );
+    }
     const fu = f.follow_up || {};
     const { rows } = await client.query(
       `UPDATE leads SET phones = $2, name = $3, source = $4, lang = $5, notes = $6, stage = $7, lost_reason = $8, assigned_broker_id = $9,
@@ -145,8 +154,8 @@ async function merge(pool, manager, keepKey, dropKey, { confirm = "", now = new 
       from_name: drop.name || null,
       phones_added: f.phones.filter((p) => !(keep.phones || []).includes(p)).length,
       moved,
-      ...(hasAssigneeConflict ? { assignee_choice: aChoice, kept_assignee_id: f.assigned_broker_id, from_assignee_id: drop.assigned_broker_id } : {}),
-      ...(hasFollowUpConflict ? { follow_up_choice: fChoice } : {})
+      ...(hasAssigneeConflict ? { assignee_choice: aChoice || "keep", kept_assignee_id: f.assigned_broker_id, from_assignee_id: drop.assigned_broker_id } : {}),
+      ...(hasFollowUpConflict ? { follow_up_choice: fChoice || "keep" } : {})
     };
     await client.query("INSERT INTO lead_events (agency_id, lead_id, broker_id, kind, data, created_at) VALUES ($1, $2, $3, 'merged', $4, $5)", [keep.agency_id, keep.id, manager.id, JSON.stringify(data), now.toISOString()]);
     const addNote = (text, via) => client.query(

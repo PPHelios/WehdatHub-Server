@@ -2070,7 +2070,11 @@ CREATE TABLE IF NOT EXISTS public.trial_signups (
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   tier text DEFAULT 'solo'::text NOT NULL,
   poll_token_hash text,
-  verified_broker_id uuid
+  verified_broker_id uuid,
+  code_hash text,
+  code_expires_at timestamp with time zone,
+  code_attempts smallint DEFAULT 0 NOT NULL,
+  fail_reason text
 );
 
 CREATE TABLE IF NOT EXISTS public.chat_import_decisions (
@@ -2474,7 +2478,11 @@ CREATE TABLE IF NOT EXISTS public.wa_login_requests (
   attempts smallint DEFAULT 0 NOT NULL,
   expires_at timestamp with time zone NOT NULL,
   used_at timestamp with time zone,
-  created_at timestamp with time zone DEFAULT now() NOT NULL
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  code_hash text,
+  code_expires_at timestamp with time zone,
+  code_attempts smallint DEFAULT 0 NOT NULL,
+  fail_reason text
 );
 
 CREATE TABLE IF NOT EXISTS public.unit_reports (
@@ -2491,6 +2499,13 @@ CREATE TABLE IF NOT EXISTS public.unit_reports (
   resolved_by uuid,
   resolved_at timestamp with time zone,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.wa_usage (
+  month date NOT NULL,
+  total integer DEFAULT 0 NOT NULL,
+  auth integer DEFAULT 0 NOT NULL,
   updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
@@ -2608,6 +2623,7 @@ ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_pkey PRIMARY KEY (id);
 ALTER TABLE usage_events ADD CONSTRAINT usage_events_pkey PRIMARY KEY (id);
 ALTER TABLE viewings ADD CONSTRAINT viewings_pkey PRIMARY KEY (id);
 ALTER TABLE wa_login_requests ADD CONSTRAINT wa_login_requests_pkey PRIMARY KEY (id);
+ALTER TABLE wa_usage ADD CONSTRAINT wa_usage_pkey PRIMARY KEY (month);
 ALTER TABLE web_imports ADD CONSTRAINT web_imports_pkey PRIMARY KEY (id);
 ALTER TABLE web_login_tokens ADD CONSTRAINT web_login_tokens_pkey PRIMARY KEY (token_hash);
 ALTER TABLE web_rate_limits ADD CONSTRAINT web_rate_limits_pkey PRIMARY KEY (bucket, window_start);

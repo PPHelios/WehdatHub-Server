@@ -252,6 +252,9 @@ async function remindDue(pool, { now = new Date(), limit = BATCH } = {}) {
           AND leads.assigned_broker_id IS NOT NULL
           AND leads.stage NOT IN ${Stages.CLOSED_SQL}
           AND (leads.follow_up_status = 'open' AND leads.follow_up_kind = 'viewing' AND leads.next_follow_up_at = v.starts_at) IS NOT TRUE
+          -- A showing marked done keeps its booking row (services/leads.js HOME_SHOWING_AT).
+          AND NOT EXISTS (SELECT 1 FROM lead_events e WHERE e.agency_id = leads.agency_id AND e.lead_id = leads.id AND e.kind = 'follow_up_done'
+            AND e.undone_at IS NULL AND e.data->>'kind' = 'viewing' AND e.created_at >= v.created_at)
           AND EXISTS (
             SELECT 1 FROM unnest(coalesce(
               (SELECT array_agg(m) FROM unnest($3::int[]) AS allowed(m)
@@ -323,7 +326,7 @@ async function nudgeUntouched(pool, { now = new Date(), limit = BATCH } = {}) {
   const select = async (client) => {
     const { rows } = await client.query(
       `SELECT l.id, l.agency_id, l.assigned_broker_id FROM leads l
-        WHERE ${Vis.leads("l")} AND l.stage = 'new' AND l.last_contact_at IS NULL AND l.nudged_at IS NULL AND l.assigned_broker_id IS NOT NULL
+        WHERE ${Vis.leads("l")} AND ${Stages.neverTriedSql("l.")} AND l.nudged_at IS NULL AND l.assigned_broker_id IS NOT NULL
           AND l.follow_up_status IS DISTINCT FROM 'open'
           AND l.response_due_at IS NULL
           AND coalesce(l.response_jumps, 0) = 0

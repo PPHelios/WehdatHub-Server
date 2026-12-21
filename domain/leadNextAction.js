@@ -56,7 +56,7 @@ function forLead(lead, { viewing = null, showingAt, lang = "ar", now = new Date(
   const fuKind = openFu ? (lead.follow_up_kind === "viewing" ? "viewing" : "call") : null;
 
   const rawOpenViewing = viewing && VIEWING_OPEN.includes(viewing.status) ? viewing : null;
-  // When showingAt is explicitly passed as null (from Leads.openShowingAt), any proposed/confirmed viewing already has its outcome recorded.
+  // When showingAt is passed as null (Leads.openShowingAt found none), any proposed/confirmed viewing already has its outcome recorded.
   const openViewing = rawOpenViewing && (rawOpenViewing.status === "reschedule" || showingAt === undefined || Boolean(iso(showingAt))) ? rawOpenViewing : null;
   const viewAt = openViewing ? iso(openViewing.starts_at) : iso(showingAt);
   const viewMs = viewAt ? Date.parse(viewAt) : null;

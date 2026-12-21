@@ -45,7 +45,11 @@ async function samples(pool, actor, role, scope) {
   };
 }
 
-async function extras(pool, actor, role, scope) {
+async function extras(pool, actor, role, leadFilter) {
+  // A team lead's "overdue calls" and "showings" answers list the team's brokers, not the lead's own.
+  const tabs = role === "t" ? { teamLeadId: "members" } : leadFilter;
+  // Each number is the lead list its answer opens (services/leads.js), so the two cannot differ.
+  const total = (filter, who = tabs) => Leads.listLeads(pool, actor, { ...who, ...filter, countOnly: true }).then((r) => r.total);
   const [favs, recent, counts] = await Promise.all([
     pool.query(
       `SELECT id, name, alerts_enabled FROM saved_searches
@@ -55,21 +59,15 @@ async function extras(pool, actor, role, scope) {
       `SELECT query_text AS q, max(created_at) AS last_at FROM search_log
         WHERE agency_id = $1 AND broker_id = $2 AND btrim(query_text) <> ''
         GROUP BY query_text ORDER BY last_at DESC LIMIT $3`, [actor.agency_id, actor.id, MAX_PER_GROUP]),
-    role === "d" ? null : pool.query(
-      `SELECT
-         count(*) FILTER (WHERE l.follow_up_status = 'open' AND l.next_follow_up_at IS NOT NULL AND l.next_follow_up_at < now())::int AS overdue,
-         count(*) FILTER (WHERE l.last_contact_at IS NULL AND l.stage NOT IN ('won', 'lost'))::int AS uncontacted,
-         count(*) FILTER (WHERE l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing'
-           AND (l.next_follow_up_at AT TIME ZONE 'Africa/Cairo')::date = (now() AT TIME ZONE 'Africa/Cairo')::date)::int AS showings
-       FROM leads l LEFT JOIN brokers a ON a.id = l.assigned_broker_id AND a.agency_id = l.agency_id
-       WHERE ${Vis.leads("l")} AND ${scope.where.join(" AND ")}`, scope.args)
+    role === "d" ? null : Promise.all([total(Leads.HOME_CALL_TABS.overdue_calls), total({ queue: "uncontacted" }, leadFilter), total(Leads.HOME_CALL_TABS.viewings_today)])
   ]);
   const arN = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : n <= 10 ? `${n} ${few}` : `${n} ${many}`);
-  const c = counts?.rows[0] || {};
+  const [overdue, uncontacted, showings] = counts || [];
+  const c = { overdue, uncontacted, showings };
   const suggested = [];
   if (c.overdue > 0) suggested.push({ id: "overdue", count: c.overdue, ar: `عندك ${arN(c.overdue, "متابعة متأخرة", "متابعتين متأخرين", "متابعات متأخرة", "متابعة متأخرة")}`, en: `${c.overdue} overdue follow-up${c.overdue === 1 ? "" : "s"}`, query: { ar: "مكالمات متأخرة", en: "overdue calls" } });
   if (c.uncontacted > 0) suggested.push({ id: "uncontacted", count: c.uncontacted, ar: arN(c.uncontacted, "عميل لسه محدش كلمه", "عميلين لسه محدش كلمهم", "عملاء لسه محدش كلمهم", "عميل لسه محدش كلمهم"), en: `${c.uncontacted} uncontacted lead${c.uncontacted === 1 ? "" : "s"}`, query: { ar: "عملاء لسه محدش كلمهم", en: "uncontacted leads" } });
-  if (c.showings > 0) suggested.push({ id: "showings", count: c.showings, ar: `عندك ${arN(c.showings, "معاينة", "معاينتين", "معاينات", "معاينة")} النهارده`, en: `${c.showings} showing${c.showings === 1 ? "" : "s"} today`, query: { ar: "معاينات النهارده", en: "showings today" } });
+  if (c.showings > 0) suggested.push({ id: "showings", count: c.showings, ar: `عندك ${arN(c.showings, "معاينة", "معاينتين", "معاينات", "معاينة")} النهارده`, en: `${c.showings} showing${c.showings === 1 ? "" : "s"} today`, query: { ar: "معاينات باقي النهارده", en: "showings left today" } });
   return {
     favorites: favs.rows.map((r) => ({ id: r.id, name: r.name, alerts: Boolean(r.alerts_enabled) })),
     recent: recent.rows.map((r) => r.q),
@@ -84,7 +82,7 @@ async function forActor(pool, actor, { lang = "ar", scope } = {}) {
   const leadScope = Leads.scopeWhere(actor, await LeadScope.open(pool, actor), leadFilter);
   const [have, more] = await Promise.all([
     samples(pool, actor, role, leadScope),
-    extras(pool, actor, role, leadScope)
+    extras(pool, actor, role, leadFilter)
   ]);
   const groups = [];
   for (const group of GROUPS) {

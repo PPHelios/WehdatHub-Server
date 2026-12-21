@@ -182,7 +182,7 @@ async function sweep(pool, { now = new Date(), watermark = {}, dailyCap = DAILY_
                     alerted_rent_period = n.rent_period,
                     alerted_at = CASE
                       WHEN (COALESCE(p.alerted_currency, n.currency) = n.currency
-                            AND p.alerted_rent_period IS NOT DISTINCT FROM n.rent_period
+                            AND COALESCE(p.alerted_rent_period, n.rent_period) IS NOT DISTINCT FROM n.rent_period
                             AND n.price <= p.alerted_price * (1 - $5::numeric / 100))
                       THEN $4::timestamptz ELSE m.alerted_at END
                FROM prev p JOIN next n ON n.id = p.listing_id
@@ -195,7 +195,7 @@ async function sweep(pool, { now = new Date(), watermark = {}, dailyCap = DAILY_
                 )
               RETURNING m.listing_id, p.alerted_price AS was,
                 (COALESCE(p.alerted_currency, n.currency) = n.currency
-                 AND p.alerted_rent_period IS NOT DISTINCT FROM n.rent_period
+                 AND COALESCE(p.alerted_rent_period, n.rent_period) IS NOT DISTINCT FROM n.rent_period
                  AND n.price <= p.alerted_price * (1 - $5::numeric / 100)) AS is_drop)
            SELECT listing_id, was FROM upd WHERE is_drop`,
           [r.id, known.map((f) => f.id), known.map((f) => f.price_value), now.toISOString(), DROP_MIN_PCT, known.map(curOf), known.map(periodOf)]

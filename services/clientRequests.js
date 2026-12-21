@@ -99,14 +99,14 @@ async function add(pool, actor, { q, filters, lead: leadText, alerts = true } = 
     const out = await Saved.save(pool, actor, { token: SearchLink.encodeFilters(f), name, alerts, clientRequest: true });
     if (out.error === "limit_alerts" || out.error === "limit") return { error: "too_many_requests_broker" };
     if (out.error) return { error: "invalid" };
-    return { ok: true, id: out.id, lead: null };
+    return { ok: true, id: out.id, lead: null, ...(out.alertsBlocked ? { alertsBlocked: out.alertsBlocked } : {}) };
   }
   let lead = Card.parseRef(key) ? await Leads.getLead(pool, actor, key) : null;
   if (!lead) lead = (await Leads.findByPhone(pool, actor, key)).lead;
   if (!lead) return { error: "lead_not_found" };
   const r = await LeadRequests.saveRequest(pool, actor, lead.id, f, { alerts });
   if (r.error) return { error: r.error === "not_found" ? "lead_not_found" : r.error === "request_empty" ? "invalid" : r.error };
-  return { ok: true, id: r.request.id, lead: { ref: Card.refLabel(lead.ref), name: lead.name || "" } };
+  return { ok: true, id: r.request.id, lead: { ref: Card.refLabel(lead.ref), name: lead.name || "" }, ...(r.alertsBlocked ? { alertsBlocked: r.alertsBlocked } : {}) };
 }
 
 module.exports = { PAGE, list, add, remove, fulfil };

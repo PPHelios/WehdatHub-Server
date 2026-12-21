@@ -24,6 +24,7 @@ const Commission = require("../../domain/commission");
 const Billing = require("../../services/billing");
 const BillingNotices = require("../../services/billingNotices");
 const Signup = require("../../services/signup");
+const WaUsage = require("../../services/waUsage");
 const { switchField, choiceField } = require("../views/switches");
 const PlaceReview = require("../../services/placeReview");
 const Referrals = require("../../services/referrals");
@@ -154,12 +155,13 @@ function agencyPage(d, lang, { team = "", leasesCard = "", open = 0, unitWarning
     ["waiting", d.mode !== "solo" && d.waitingOver1h, L(lang, "ليدز مستنية رد أكتر من ساعة", "Waiting over an hour for first contact"), `/app/leads?queue=waiting-over-1h${q}`],
     ["overdue-viewings", d.overdueViewings, L(lang, "معاينات متأخرة", "Overdue showings"), `/app/leads?tab=overdue_viewings${q}`],
     ["uncontacted", d.uncontacted, L(lang, "ليدز جديدة من غير تواصل", "New leads nobody called"), `/app/leads?queue=uncontacted${q}`],
+    ["no-answer", d.noAnswer, L(lang, "اتجرب ومردش", "Tried, no answer"), `/app/leads?tab=no_answer${q}`],
     ["no-next-step", d.disciplineSummary?.totalNoNextStep, L(lang, "ليدز من غير خطوة جاية", "Leads without a next step"), `/app/leads?tab=no_next_step${q}`],
     ["overdue", d.overdue, L(lang, "مكالمات متأخرة", "Overdue calls"), `/app/leads?tab=overdue_calls${q}`],
     ["unassigned", d.unassigned, q ? L(lang, "ليدز من غير بروكر · كل الشركة", "Unassigned · whole agency") : L(lang, "ليدز من غير بروكر", "Leads with no broker"), "/app/leads?queue=unassigned"],
     ["stale", d.units.stale, L(lang, "وحدات محتاجة تأكيد (21 يوم)", "Units to confirm (21 days)"), `/app/units?dashboard=review${q}`]
   ].filter(([key]) => key !== "unassigned" || d.mode !== "solo" || d.unassigned > 0);
-  const actionIcons = { waiting: "bell", "overdue-viewings": "calendar", uncontacted: "phone", "no-next-step": "clipboard", overdue: "phone", unassigned: "leads", stale: "units" };
+  const actionIcons = { waiting: "bell", "overdue-viewings": "calendar", uncontacted: "phone", "no-answer": "phone", "no-next-step": "clipboard", overdue: "phone", unassigned: "leads", stale: "units" };
   const maxStage = Math.max(0, ...Object.values(d.pipeline));
   return html`<div class="agency-dashboard report-workspace">
 <header class="agency-dashboard-head">
@@ -333,9 +335,29 @@ function newAgencySection(lang, csrf) {
 
 const day10 = (x) => new Date(x).toISOString().slice(0, 10);
 
+// The owner's WhatsApp sign-in/sign-up switch and this month's message count against Meta's free 1,000.
+function whatsappAuthSection(w, lang) {
+  const [y, m] = w.month.split("-").map(Number);
+  const reset = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+  const stopped = w.total >= WaUsage.AUTH_CAP;
+  const body = html`<form method="post" action="/app/owner/signup/whatsapp" class="stack">
+    ${switchField({ name: "enabled", value: "1", on: w.enabled, lang, id: "whatsapp-auth-switch", label: L(lang, "الدخول والتسجيل بواتساب", "WhatsApp sign-in and sign-up") })}
+    ${Kit.button({ variant: "quiet", label: L(lang, "احفظ", "Save") })}
+  </form>
+  <p data-wa-used="${w.total}">${L(lang, `استخدمت ${w.total} من ${WaUsage.FREE} رسالة الشهر ده`, `${w.total} of ${WaUsage.FREE} messages used this month`)}</p>
+  <p class="muted">${L(lang, `أكواد الدخول: ${w.auth} · رسائل تانية: ${w.total - w.auth}`, `Sign-in codes: ${w.auth} · Other messages: ${w.total - w.auth}`)}</p>
+  <p class="muted">${L(lang, `الأكواد بتقف عند ${WaUsage.AUTH_CAP}، وكل الرسائل عند ${WaUsage.TOTAL_CAP}. العداد بيرجع صفر يوم`, `Codes stop at ${WaUsage.AUTH_CAP}, all messages at ${WaUsage.TOTAL_CAP}. The count resets on`)} <span dir="ltr">${reset}</span></p>
+  ${w.total >= WaUsage.WARN_AT
+    ? html`<p><span class="ui-dot ${stopped ? "bad" : "warn"}">${stopped
+      ? L(lang, "متوقف: وصلنا للحد، الدخول والتسجيل بواتساب مقفولين لحد أول الشهر.", "Stopped: the limit is reached. WhatsApp sign-in and sign-up are off until the month resets.")
+      : L(lang, "قربنا من الحد الشهري.", "Close to the monthly limit.")}</span></p>`
+    : ""}`;
+  return Kit.card({ id: "whatsapp-auth", title: L(lang, "الدخول بواتساب", "WhatsApp sign-in"), body });
+}
+
 function signupSections(b, lang) {
   const day = day10;
-  return html`${b.csrf !== undefined ? newAgencySection(lang, b.csrf) : ""}<section class="card" id="signups">
+  return html`${b.csrf !== undefined ? newAgencySection(lang, b.csrf) : ""}${b.whatsapp ? whatsappAuthSection(b.whatsapp, lang) : ""}<section class="card" id="signups">
   <h2>🏢 ${L(lang, "التسجيل", "Sign-up")}</h2>
   <p><a href="/app/owner/board?tab=health&days=30#trial-funnel">${L(lang, "متابعة التجارب واستخدام المميزات", "Trial funnel and feature use")}</a></p>
   <form method="post" action="/app/owner/signup" class="stack" data-signup-form>
@@ -859,11 +881,11 @@ function register(web, { pool, page }) {
     const SmartAttention = require("../../services/smartAttention");
     const recoveryRange = Dash.periodInterval({ days: req.query.days, from, to });
     const [leases, targets, allowance, smartAttention, recovery] = await Promise.all([
-      Leases.upcoming(pool, req.session.broker),
+      Leases.upcoming(pool, req.session.broker, { brokerId: d.brokerId, teamLeadId: d.teamLeadId }),
       Targets.progress(pool, req.session.broker.agency_id),
       Billing.allowance(pool, req.session.broker.agency_id),
       SmartAttention.build(pool, req.session.broker, { brokerId: d.brokerId, teamLeadId: d.teamLeadId, dashboard: d, lang }),
-      Dash.recoverySummary(pool, req.session.broker, { since: recoveryRange?.from || null, until: recoveryRange?.to || null })
+      Dash.recoverySummary(pool, req.session.broker, { since: recoveryRange.since, until: recoveryRange.until, brokerId: d.brokerId, teamLeadId: d.teamLeadId })
     ]);
     return page(req, res, { title: dashboardTitle(d, lang), nav: "dashboard", body: html`${agencyPage(d, lang, {
       from, to, smartAttention, recovery,
@@ -940,6 +962,7 @@ function register(web, { pool, page }) {
     const cell = (ar, en, k) => UI.kpi({ label: L(langOf(req), ar, en), value: pf.now[k], delta: Period.change(pf.now[k], pf.before[k], langOf(req)), tone: tone(k) });
     const strip = html`<section data-owner-period>${Period.tabs("/app/owner", { period: per.key }, per.key, langOf(req))}<div class="ui-kpis" id="owner-kpis">${cell("شركات نشطة", "Active agencies", "agencies")}${cell("بروكرز نشطين", "Active brokers", "brokers")}${cell("وحدات جديدة", "New units", "units")}${cell("ليدز جديدة", "New leads", "leads")}${cell("صفقات", "Deals", "deals")}${cell("أخطاء", "Errors", "errors")}${cell("بلاغات", "Reports", "reports")}</div></section>`;
     const [signup, signups, payments, payTo, trials, reading, referrals, intakes, stuck, credits, lapsed] = await Promise.all([Signup.trialSettings(pool), Signup.pending(pool), Billing.pendingPayments(pool), Billing.payTo(pool), Billing.trialAgencies(pool), PriceReading.overview(pool), Referrals.overview(pool), Intake.tracking(pool), Onboarding.stuckList(pool), Credits.ownerOverview(pool), Billing.lapsedAgencies(pool)]);
+    const whatsapp = { ...(await WaUsage.usage(pool)), enabled: await WaUsage.switchOn(pool) };
     const [agencies, log, places, channels] = await Promise.all([OwnerAgencies.list(pool), OwnerAgencies.auditLog(pool), PlaceReview.queue(pool), Billing.paymentChannels(pool)]);
     const ov = await OwnerOverview.load(pool, { agencies, jobs: d.jobs, lastActive: new Map(d.agencies.filter((a) => a.id).map((a) => [a.id, a.lastActive])) });
     const anPick = /^[0-9a-f-]{36}$/i.test(String(req.query.an_agency || "")) ? String(req.query.an_agency) : null;
@@ -953,7 +976,7 @@ function register(web, { pool, page }) {
     const boardDays = AdminBoardView.daysOf(req.query.days);
     const board = (tab, ownerTab) => AdminBoardView.embed(pool, lg, { tab, ownerTab, days: boardDays, csrf: req.session.csrf });
     const boards = { overview: await board("overview", "overview"), operations: await board("operations", "overview"), agencies: await board("agencies", "agencies"), content: await board("content", "admin") };
-    return page(req, res, { title: L(langOf(req), "متابعة التطبيق", "App tracking"), nav: "owner", body: html`${ownerPage({ ...d, agencies: pg.ai.rows, recentErrors: pg.err.rows }, langOf(req), { overview, needs, billing: { signup, signups, payments, payTo, trials, lapsed, channels, csrf: req.session.csrf }, notice, reading, credits, referrals, intakes, openTab: tab, boards, boardDays, stuck: pg.stuck.rows, agencies: pg.ag.rows, log: pg.log.rows, pg, places, analytics, ov, charts: { plan: OwnerCharts.planMix(agencies, lg), ai: OwnerCharts.aiCost(d.agencies, lg) }, csrf: req.session.csrf })}` }, status);
+    return page(req, res, { title: L(langOf(req), "متابعة التطبيق", "App tracking"), nav: "owner", body: html`${ownerPage({ ...d, agencies: pg.ai.rows, recentErrors: pg.err.rows }, langOf(req), { overview, needs, billing: { whatsapp, signup, signups, payments, payTo, trials, lapsed, channels, csrf: req.session.csrf }, notice, reading, credits, referrals, intakes, openTab: tab, boards, boardDays, stuck: pg.stuck.rows, agencies: pg.ag.rows, log: pg.log.rows, pg, places, analytics, ov, charts: { plan: OwnerCharts.planMix(agencies, lg), ai: OwnerCharts.aiCost(d.agencies, lg) }, csrf: req.session.csrf })}` }, status);
   };
   const ok = (text) => Kit.notice({ tone: "ok", text: text });
   const bad = (text) => Kit.notice({ tone: "bad", text: text });
@@ -965,6 +988,14 @@ function register(web, { pool, page }) {
   const uuidParam = (req) => (/^[0-9a-f-]{36}$/i.test(req.params.id) ? req.params.id : null);
 
   web.get("/owner", (req, res) => ownerView(req, res));
+
+  web.post("/owner/signup/whatsapp", ownerOnly(async (req, res, lang) => {
+    const { id, agency_id } = req.session.broker;
+    const enabled = req.body.enabled === "1";
+    await Audit.recordStrict(pool, { agencyId: agency_id, brokerId: id, action: "whatsapp_auth_switch", payload: { enabled } });
+    await WaUsage.setSwitch(pool, enabled, id);
+    return ownerView(req, res, ok(enabled ? L(lang, "الدخول والتسجيل بواتساب اتفتحوا.", "WhatsApp sign-in and sign-up are on.") : L(lang, "الدخول والتسجيل بواتساب اتقفلوا.", "WhatsApp sign-in and sign-up are off.")));
+  }));
 
   // One agency's page and its controls (plan, suspend), and an announcement to every manager.
   const agencyView = async (req, res, lang, notice = null, status = 200) => {

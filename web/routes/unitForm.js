@@ -297,7 +297,7 @@ function register(web, { pool, page, assets }) {
     const lang = langOf(req);
     const existing = req.body.version ? await editable(pool, req.session.broker, req.body.code) : null;
     const removeIds = [].concat(req.body.remove_photo || []);
-    const current = existing ? (await imagesOf(pool, existing)).filter((i) => !removeIds.includes(i.id)).length : 0;
+    const current = existing ? (await imagesOf(pool, existing, { photosOnly: true })).filter((i) => !removeIds.includes(i.id)).length : 0;
     const form = Form.unitFromForm(req.body);
     const ev = evaluate({ existing, form, lang, photoCount: current + filesOf(req, "photos").length + Uploads.keysOf(req.body).length + pendingOf(req) });
     ev.blockers = FormChecks.explainInvalid([...ev.blockers, ...(await extraBlockers(ev.listing, req.body, lang, { isNew: !existing, existing }))], req.body, lang);
@@ -514,7 +514,7 @@ function register(web, { pool, page, assets }) {
       const key = await SaveKeys.claim(client, broker.agency_id, saveKey, "edit");
       if (!key.first) return { rollback: true, repeat: key.code || listing.code };
       if (!Authz.canEdit(broker, listing)) return { rollback: true, forbidden: true };
-      const { rows } = await client.query("SELECT count(*)::int AS n FROM listing_images WHERE listing_id = $1 AND NOT (id = ANY($2::uuid[]))", [listing.id, removeIds]);
+      const { rows } = await client.query(`SELECT count(*)::int AS n FROM listing_images WHERE listing_id = $1 AND NOT (id = ANY($2::uuid[])) AND ${Store.SHOWABLE}`, [listing.id, removeIds]);
       const photoCount = rows[0].n + photos.urls.length + keys.length + (checkOnly ? pendingOf(req) : 0);
       const ev = evaluate({ existing: listing, form, lang, photoCount });
       const tooLong = FormChecks.lengthBlockers(req.body, lang); if (tooLong.length) { ev.blockers.push(...tooLong); ev.ok = false; }

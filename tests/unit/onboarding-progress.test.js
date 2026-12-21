@@ -24,6 +24,7 @@ beforeAll(() => {
 beforeEach(async () => {
   h = await createHarness();
   await Signup.setOpen(h.pool, true);
+  await require("../../services/waUsage").setSwitch(h.pool, true);
 });
 
 afterEach(async () => {
@@ -37,8 +38,10 @@ describe("Onboarding progress on GET /api/v1/me", () => {
       { agency: "Nora", name: "Nora", phone: "01077778888", lang: "ar", tier: "solo", channel: "whatsapp" },
       { waNumber: "201099990000" }
     );
-    const verified = await TrialSignup.verifyWhatsApp(h.pool, started.token, "201077778888");
-    const authRes = await request(h.app.app).post("/api/v1/auth/signup/status").send({ pollToken: started.pollToken });
+    await TrialSignup.verifyWhatsApp(h.pool, started.token, "201077778888");
+    const code = h.WA.outbox.pop().text.match(/\b\d{6}\b/)[0];
+    const authRes = await request(h.app.app).post("/api/v1/auth/signup/verify").send({ pollToken: started.pollToken, code });
+    const verified = { agency: authRes.body.agency, broker: authRes.body.broker };
     const token = authRes.body.token;
 
     const me1 = await request(h.app.app).get("/api/v1/me").set("Authorization", `Bearer ${token}`);

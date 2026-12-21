@@ -42,13 +42,13 @@ At the end you'll see new leads waiting for a call, today's agenda, and key numb
 1. Open the "Today" page from the main menu.
    ![Today page](../_assets/today-follow-ups--step-1.en.webp)
 2. Under "New leads to contact", tap the Phone or WhatsApp icon to reach the client.
-   ![New leads](../_assets/today-follow-ups--step-2.en.webp)
+   ![New leads](../_assets/today-follow-ups--step-1.en.webp)
 3. After calling, tap "I reached them" or "No answer" to stop the timer.
    ![Call outcome](../_assets/today-follow-ups--step-3.en.webp)
 4. If you are a manager or owner, under "Leads waiting for a broker" tap "Assign to …", "Choose broker", or "Distribute equally".
    ![Assign leads](../_assets/today-follow-ups--step-4.en.webp)
 5. Under "My agenda today", switch between "All", "Calls", and "Viewings" to organize your day.
-   ![My agenda today](../_assets/today-follow-ups--step-5.en.webp)
+   ![My agenda today](../_assets/today-follow-ups--step-3.en.webp)
 6. Check "What needs attention" and "Performance" to track leads, sales, and signed leases.
    ![Priorities and performance](../_assets/today-follow-ups--step-6.en.webp)
 

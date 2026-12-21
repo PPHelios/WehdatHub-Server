@@ -465,7 +465,8 @@ function register(api, { pool }) {
     if (!lead) return;
     const b = req.session.broker;
     const unit = await Store.findByCode(pool, b.agency_id, String((req.body || {}).code || ""));
-    const r = await LeadRequests.sendToClient(pool, b, lead.id, unit, { lang: req.body?.lang === "en" ? "en" : "ar" });
+    // Apps with a confirm step send `confirm: true` and then call /send/confirm; older apps are recorded here.
+    const r = await LeadRequests.sendToClient(pool, b, lead.id, unit, { lang: req.body?.lang === "en" ? "en" : "ar", record: req.body?.confirm !== true });
     if (r.ok) return res.json({ url: r.url });
     return res.status(r.error === "forbidden" ? 403 : 422).json({ error: r.error || "unit" });
   });

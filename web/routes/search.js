@@ -367,7 +367,7 @@ ${results}`
     if (out.error === "invalid") return res.status(400).send(L(langOf(req), "لازم تكتب اسم وبحث صحيح.", "A name and a valid search are required"));
     if (out.error === "limit") return res.status(409).send(L(langOf(req), `الحد الأقصى ${MAX_SAVED} بحث محفوظ.`, `At most ${MAX_SAVED} saved searches`));
     if (out.error === "limit_alerts") return res.status(409).send(L(langOf(req), "وصلت للحد الأقصى: 30 طلب مفتوح. امسح طلب قديم الأول.", "You have 30 open requests, the maximum. Remove an old one first."));
-    return res.redirect(303, "/app/searches");
+    return res.redirect(303, out.alertsBlocked ? "/app/searches?alertsOff=1" : "/app/searches");
   });
 
   web.get("/searches", async (req, res) => {
@@ -378,6 +378,7 @@ ${results}`
       title: L(lang, "البحث المحفوظ", "Saved searches"),
       nav: "search",
       body: html`<h1>${icon("star", 22)} ${L(lang, "البحث المحفوظ", "Saved searches")}</h1>
+${req.query.alertsOff ? Kit.notice({ tone: "warn", text: L(lang, ...Saved.ALERTS_OFF) }) : ""}
 ${items.length
   ? html`<ul class="results">${items.map(
       ({ s, filters, total, fresh }) => html`<li class="ui-card tracking-record" data-saved="${s.id}">

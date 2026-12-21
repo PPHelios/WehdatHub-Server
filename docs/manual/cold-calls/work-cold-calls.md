@@ -22,7 +22,7 @@ updated: 2026-12-20
 4. لو ظهرتلك «مراجعة الأرقام»، صحّح أي رقم مش مظبوط قبل الاتصال.
    ![مراجعة الأرقام](../_assets/work-cold-calls--step-4.ar.webp)
 5. افتح الشيت وابدأ الاتصال، أو ادخل من «مكالمات مستحقة دلوقتي» في صفحة «اليوم».
-   ![بدء الاتصال](../_assets/work-cold-calls--step-5.ar.webp)
+   ![بدء الاتصال](../_assets/work-cold-calls--step-4.ar.webp)
 6. تابع «النتايج» وشوف قائمة «ممنوع الاتصال» عشان متكلمش حد طلب توقف المكالمات.
    ![النتايج وممنوع الاتصال](../_assets/work-cold-calls--step-6.ar.webp)
 
@@ -48,9 +48,9 @@ At the end you can upload a call sheet, review numbers, start calling, and track
 3. On "Review sheet", check the rows before saving.
    ![Review sheet](../_assets/work-cold-calls--step-3.en.webp)
 4. If "Review numbers" opens, fix any unclear numbers before calling.
-   ![Review numbers](../_assets/work-cold-calls--step-4.en.webp)
+   ![Review numbers](../_assets/work-cold-calls--step-1.en.webp)
 5. Open a sheet to start calling, or tap "Calls due now" on "Today".
-   ![Start calling](../_assets/work-cold-calls--step-5.en.webp)
+   ![Start calling](../_assets/work-cold-calls--step-1.en.webp)
 6. Open "Results" and check "Do not contact" so you skip numbers that opted out.
    ![Results and Do not contact](../_assets/work-cold-calls--step-6.en.webp)
 

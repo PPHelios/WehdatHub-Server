@@ -82,10 +82,12 @@ test("document photos are hidden from a colleague but shown to the unit's own br
   await h.query("INSERT INTO listing_images (listing_id, agency_id, url, position, role) VALUES ($1, $2, 'p/plain.jpg', 0, NULL), ($1, $2, 'p/contract.jpg', 1, 'document')", [rows[0].id, rows[0].agency_id]);
   await h.query("UPDATE agencies SET crm_settings = COALESCE(crm_settings, '{}'::jsonb) || '{\"secret_details\":\"all\"}'::jsonb WHERE id = $1", [rows[0].agency_id]);
   const mine = await api().get("/api/v1/units/A-1").set(await login("broker"));
-  expect(mine.body.images).toHaveLength(2);
+  expect(mine.body.images).toHaveLength(1);
+  expect(mine.body.internalFiles).toHaveLength(1);
   const other = await api().get("/api/v1/units/A-1").set(await login("colleague"));
   expect(other.status).toBe(200);
   expect(other.body.images).toHaveLength(1);
+  expect(other.body.internalFiles).toBeUndefined();
 });
 
 test("app demo sign-in: the demo code works, and asking for a code sends nothing to the demo number", async () => {

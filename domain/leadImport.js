@@ -28,7 +28,7 @@ const COLUMNS = [
   ["notes", /^(notes|note|comments|remarks|ملاحظات|ملاحظه|تعليق)$/],
   ["stage", /^(stage|status|pipeline|المرحله|الحاله)$/],
   ["assigned", /^(assigned|assigned to|broker|agent|owner|sales|المسوول|البروكر|البروكر|السمسار|متسلم ل|مسند الي)$/],
-  ["lawful_basis", /^(lawful basis|basis|consent|legal basis|الاساس القانوني|الموافقه)$/]
+  ["lawful_basis", /^(lawful basis|basis|consent|legal basis|الاساس القانوني|الموافقه|سبب التواصل)$/]
 ];
 const KEYS = COLUMNS.map(([k]) => k);
 
@@ -46,6 +46,7 @@ function canonicalSource(v) {
   const t = normalizeSearch(v);
   if (!t) return null;
   const hit = Stages.SOURCES.find(([en, ar]) => normalizeSearch(en) === t || normalizeSearch(ar) === t);
+  if (t === "زياره المكتب") return "Walk-in"; // the old screen name of "زيارة الشركة"
   return hit ? hit[0] : platformSource(v) || text(v, 60);
 }
 

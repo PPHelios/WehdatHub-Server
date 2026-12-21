@@ -34,6 +34,7 @@ beforeEach(async () => {
   h.TG.reset();
   h.WA.reset();
   await Signup.setOpen(h.pool, true);
+  await require("../../services/waUsage").setSwitch(h.pool, true);
   api = (method, path) => request(h.app.app)[method](`/api/v1${path}`);
 });
 afterEach(() => closeHarness(h));
@@ -44,6 +45,7 @@ const waVerify = (from, token, verb = "VERIFY") =>
   h.app.handleWebhookBody({ entry: [{ changes: [{ value: { messages: [{ id: "m" + Math.random(), from, type: "text", text: { body: `${verb} ${token}` } }] } }] }] });
 const contact = (phone, userId) => ({ contact: { phone_number: phone, first_name: "X", user_id: userId } });
 const code6 = (text) => (String(text).match(/\b(\d{6})\b/) || [])[1];
+const waCode = () => code6(h.WA.outbox.filter((e) => e.type === "authCode").pop()?.text);
 
 async function loginAndHome(phone, code) {
   const v = await api("post", "/auth/code/verify").send({ phone, code });
@@ -55,7 +57,7 @@ async function loginAndHome(phone, code) {
 
 test("trial-options, Telegram solo signup, start link + contact, agency/owner/plan/dates, code login, empty Home", async () => {
   expect((await api("get", "/auth/trial-options")).body.waAvailable).toBe(false);
-  const opts = await api("get", "/auth/trial-options?waPoll=1");
+  const opts = await api("get", "/auth/trial-options?waCode=1");
   expect(opts.body).toMatchObject({ enabled: true, waAvailable: true });
   const r = await signup({ name: "Nora", phone: "01022223333", tier: "solo", channel: "telegram" });
   expect(r.status).toBe(200);
@@ -78,17 +80,16 @@ test("trial-options, Telegram solo signup, start link + contact, agency/owner/pl
   expect(JSON.stringify(home)).not.toMatch(/:-\d|NaN/);
 });
 
-test("WhatsApp team signup: VERIFY from the same number activates the Team trial silently and signs in via poll", async () => {
-  const r = await signup({ name: "Omar", agency: "Delta", phone: "01055556666", tier: "team", channel: "whatsapp" });
+test("WhatsApp team signup: VERIFY from the same number sends a code, and the code activates the Team trial", async () => {
+  const r = await signup({ name: "Omar", agency: "Delta", phone: "01055556666", tier: "team", channel: "whatsapp", flow: "code" });
   expect(r.status).toBe(200);
   expect(r.body.verifyUrl).toContain("https://wa.me/201099990000?text=");
   expect(r.body.pollToken).toBeTruthy();
   await waVerify("201055556666", tokenOf(decodeURIComponent(r.body.verifyUrl)));
-  expect(h.WA.outbox).toEqual([]);
+  const polled = await api("post", "/auth/signup/verify").send({ pollToken: r.body.pollToken, code: waCode() });
+  expect(polled.status).toBe(200);
   const [a] = await h.query("SELECT plan, approval FROM agencies WHERE name = 'Delta'");
   expect(a).toMatchObject({ plan: "trial_team", approval: "approved" });
-  const polled = await api("post", "/auth/signup/status").send({ pollToken: r.body.pollToken });
-  expect(polled.status).toBe(200);
   expect(polled.body.status).toBe("verified");
   expect(polled.body.broker.role).toBe("owner");
   const again = await signup({ name: "Omar", phone: "+20 105 555 6666", tier: "solo" }, "10.0.0.2");
@@ -96,7 +97,7 @@ test("WhatsApp team signup: VERIFY from the same number activates the Team trial
 });
 
 test("WhatsApp VERIFY: other number, expired, reused and made-up tokens activate nothing; non-owner chat stays ignored", async () => {
-  const r = await signup({ name: "Sara", phone: "01033334444", tier: "solo", channel: "whatsapp" });
+  const r = await signup({ name: "Sara", phone: "01033334444", tier: "solo", channel: "whatsapp", flow: "code" });
   const token = tokenOf(decodeURIComponent(r.body.verifyUrl));
   await waVerify("201288887777", token);
   expect(await h.query("SELECT 1 FROM agencies WHERE name = 'Sara'")).toEqual([]);
@@ -104,6 +105,7 @@ test("WhatsApp VERIFY: other number, expired, reused and made-up tokens activate
   expect((await TrialSignup.verifyWhatsApp(h.pool, token, "201033334444")).error).toBe("expired");
   await h.query("UPDATE trial_signups SET expires_at = NOW() + INTERVAL '10 minutes'");
   expect((await TrialSignup.verifyWhatsApp(h.pool, token, "201033334444")).ok).toBe(true);
+  expect((await TrialSignup.confirmSignup(h.pool, r.body.pollToken, waCode())).ok).toBe(true);
   expect((await TrialSignup.verifyWhatsApp(h.pool, token, "201033334444")).error).toBe("invalid");
   expect((await TrialSignup.verifyWhatsApp(h.pool, "su_" + "a".repeat(32), "201033334444")).error).toBe("invalid");
   h.WA.reset();
@@ -117,7 +119,7 @@ test("WhatsApp VERIFY: other number, expired, reused and made-up tokens activate
 
 test("an existing broker number cannot be signed up", async () => {
   const [{ phone_normalized: existing }] = await h.query("SELECT phone_normalized FROM brokers LIMIT 1");
-  const r = await signup({ name: "Mallory", phone: existing, tier: "solo", channel: "whatsapp" });
+  const r = await signup({ name: "Mallory", phone: existing, tier: "solo", channel: "whatsapp", flow: "code" });
   expect([409, 422]).toContain(r.status);
   expect(await h.query("SELECT 1 FROM trial_signups")).toEqual([]);
 });
@@ -174,31 +176,29 @@ test("markup in agency names is stored as typed and escaped where it is rendered
   }
 });
 
-test("WhatsApp login stays silent with signup closed and resolves unknown numbers only after verification", async () => {
+test("WhatsApp login works with signup closed and reports an unknown number only after its own message", async () => {
   await Signup.setOpen(h.pool, false);
-  for (const [phone, expected] of [[h.BROKERS.broker.phone, "verified"], ["201055556666", "not_found"]]) {
-    const start = await api("post", "/auth/whatsapp-login/start").send({ phone }).expect(200);
+  for (const [phone, expected] of [[h.BROKERS.broker.phone, "code_sent"], ["201055556666", "not_found"]]) {
+    const start = await api("post", "/auth/whatsapp-login/start").send({ phone, flow: "code" }).expect(200);
     const poll = () => api("post", "/auth/whatsapp-login/status").send({ pollToken: start.body.pollToken });
-    expect((await poll()).body.status).toBe("pending");
+    expect((await poll()).body).toEqual({ status: "pending" });
     const token = new URL(start.body.loginUrl).searchParams.get("text").split(" ")[1];
     await waVerify(phone, token, "LOGIN");
-    const result = await poll();
-    expect(result.body.status).toBe(expected);
-    if (expected === "verified") {
-      expect(result.body.broker.id).toBe(h.BROKERS.broker.id);
+    expect((await poll()).body).toEqual({ status: expected });
+    if (expected === "code_sent") {
+      const done = await api("post", "/auth/whatsapp-login/verify").send({ pollToken: start.body.pollToken, code: waCode() }).expect(200);
+      expect(done.body.broker.id).toBe(h.BROKERS.broker.id);
       expect((await poll()).body.status).toBe("expired");
-    } else expect(result.body.token).toBeUndefined();
+    }
   }
-  await api("post", "/auth/code/request").send({ phone: h.BROKERS.broker.phone });
-  expect(h.WA.outbox).toEqual([]);
 });
 
 test("a configured number cannot enable verification when the webhook is disabled", async () => {
   const config = require("../../config").getConfig();
   const { app } = require("../../server").createApp({ pool: h.pool, config: { ...config, whatsapp: { ...config.whatsapp, enabled: false } } });
   const client = request(app);
-  expect((await client.get("/api/v1/auth/trial-options?waPoll=1")).body.waAvailable).toBe(false);
-  const body = { name: "Nora", phone: "01055556666", channel: "whatsapp" };
+  expect((await client.get("/api/v1/auth/trial-options?waCode=1")).body.waAvailable).toBe(false);
+  const body = { name: "Nora", phone: "01055556666", channel: "whatsapp", flow: "code" };
   await client.post("/api/v1/auth/signup").send(body).expect(503);
   await client.post("/api/v1/auth/whatsapp-login/start").send(body).expect(503);
 });

@@ -16,11 +16,11 @@ updated: 2026-12-20
 2. اختار المشروع عشان تشوف «المراحل» و«أنظمة السداد» و«وحدات المشروع».
    ![تفاصيل المشروع](../_assets/browse-catalogue--step-2.ar.webp)
 3. دوس «حاسبة الأنظمة» عشان تحسب الأقساط للعميل.
-   ![حاسبة الأنظمة](../_assets/browse-catalogue--step-3.ar.webp)
+   ![حاسبة الأنظمة](../_assets/browse-catalogue--step-2.ar.webp)
 4. راجع «ملفات ولينكات» لو محتاج بروشور أو ملفات المشروع.
-   ![ملفات ولينكات](../_assets/browse-catalogue--step-4.ar.webp)
+   ![ملفات ولينكات](../_assets/browse-catalogue--step-2.ar.webp)
 5. دوس «ابعت للعميل» عشان تجهّز رسالة منظمة ومناسبة للعميل.
-   ![ابعت للعميل](../_assets/browse-catalogue--step-5.ar.webp)
+   ![ابعت للعميل](../_assets/browse-catalogue--step-2.ar.webp)
 
 ▶️ فيديو قصير: ![فيديو الكتالوج](../_assets/browse-catalogue.ar.gif)
 
@@ -38,13 +38,13 @@ At the end you can view project details, calculate payment plans, and send a cle
 1. Open the projects catalogue from the menu.
    ![Catalogue page](../_assets/browse-catalogue--step-1.en.webp)
 2. Choose a project to see "Phases", "Payment plans", and "Project units".
-   ![Project details](../_assets/browse-catalogue--step-2.en.webp)
+   ![Project details](../_assets/browse-catalogue--step-1.en.webp)
 3. Open "Payment calculator" to work out the installments.
-   ![Payment calculator](../_assets/browse-catalogue--step-3.en.webp)
+   ![Payment calculator](../_assets/browse-catalogue--step-1.en.webp)
 4. Check "Files and links" if you need brochures or project sheets.
-   ![Files and links](../_assets/browse-catalogue--step-4.en.webp)
+   ![Files and links](../_assets/browse-catalogue--step-1.en.webp)
 5. Tap "Send to client" to prepare a ready-to-share message.
-   ![Send to client](../_assets/browse-catalogue--step-5.en.webp)
+   ![Send to client](../_assets/browse-catalogue--step-1.en.webp)
 
 ▶️ Short video: ![Catalogue video](../_assets/browse-catalogue.en.gif)
 

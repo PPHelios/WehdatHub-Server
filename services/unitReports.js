@@ -61,21 +61,23 @@ async function openForListings(pool, agencyId, listingIds) {
   return out;
 }
 
-/** Managers & data entry review open reports for their agency. */
-async function listOpen(pool, actor) {
+const PAGE = 100;
+
+/** Managers & data entry review open reports for their agency, 100 a page. */
+async function listOpen(pool, actor, { offset = 0 } = {}) {
   if (!Authz.isManager(actor) && !Authz.isDataEntry(actor)) return { error: "forbidden" };
   const { rows } = await pool.query(
     `SELECT r.id, r.listing_id, l.code, l.title, r.kind, r.suggested_price, r.suggested_currency, r.note, r.report_count,
-            r.created_at, r.updated_at, b.name AS reported_by_name
+            r.created_at, r.updated_at, b.name AS reported_by_name, count(*) OVER()::int AS total
        FROM unit_reports r
        JOIN listings l ON l.id = r.listing_id AND l.agency_id = r.agency_id
        JOIN brokers b ON b.id = r.reported_by AND b.agency_id = r.agency_id
       WHERE ${Vis.units("l")} AND r.agency_id = $1 AND r.status = 'open'
-      ORDER BY r.updated_at DESC
-      LIMIT 100`,
-    [actor.agency_id]
+      ORDER BY r.updated_at DESC, r.id
+      LIMIT ${PAGE} OFFSET $2`,
+    [actor.agency_id, Math.max(0, Math.min(Number.parseInt(offset, 10) || 0, 100000))]
   );
-  return { ok: true, items: rows };
+  return { ok: true, total: rows[0]?.total || 0, items: rows.map(({ total, ...r }) => r) };
 }
 
 /** Close an open report as resolved or dismissed (managers & data entry only). */
@@ -92,4 +94,4 @@ async function resolve(pool, actor, reportId, { status = "resolved", now = new D
   return rows[0] ? { ok: true, report: rows[0] } : { error: "not_found" };
 }
 
-module.exports = { KINDS, report, openForListings, listOpen, resolve };
+module.exports = { KINDS, PAGE, report, openForListings, listOpen, resolve };

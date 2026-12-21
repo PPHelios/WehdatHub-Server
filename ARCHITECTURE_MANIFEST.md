@@ -168,6 +168,8 @@
   | `196_lead_matches_price_basis.sql` | Adds `alerted_currency` and `alerted_rent_period` to `lead_matches` so currency or monthly/yearly switches never trigger false price-drop alerts. |
   | `197_unit_reports.sql` | Adds `unit_reports` (RLS on, one open report per agency/listing/kind) for broker price-change / sold / unavailable reports reviewed by data entry and managers. |
   | `198_lead_matches_actions.sql` | Adds `shortlisted` status, `dismiss_reason`, and `updated_at` to `lead_matches`. |
+  | `199_flyer_cache_documents.sql` | Clears `flyer_cache` on units whose only images are internal (`document` / `unrelated`), so old flyers with contracts are made again. |
+  | `200_wa_codes_usage.sql` | WhatsApp sign-in/sign-up with a typed code (`code_hash`, `code_expires_at`, `code_attempts`, `fail_reason`), monthly message counter `wa_usage`; clears old poll tokens. |
 
 * **Non-Blocking Port Binding:** The HTTP server (`app.listen`) must bind immediately to `process.env.PORT` to satisfy Render health probes within the platform's timeout window. Heavy initialization tasks (font loading, recovery routines) must run asynchronously in the background.
 * **Graceful Termination & Drain Protocol:** On `SIGTERM` or `SIGINT`, the service enters a draining state:

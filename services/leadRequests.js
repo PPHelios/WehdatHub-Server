@@ -32,10 +32,11 @@ function captureFilters(criteria, kind, token) {
   if (typeof rawPlace !== "string" || !["string", "number"].includes(typeof rawBudget)) return { error: "request_invalid" };
   const place = rawPlace.trim();
   const budget = normalizeDigits(String(rawBudget)).trim();
-  const listTypes = Array.isArray(rawTypes)
-    ? [...new Set(rawTypes.filter((t) => typeof t === "string" && t.trim()).map((t) => t.trim()))]
-    : (typeof type === "string" && type.trim() ? [type.trim()] : []);
   if (rawTypes !== null && !Array.isArray(rawTypes)) return { error: "request_invalid" };
+  const one = typeof type === "string" ? type.trim() : "";
+  let listTypes = [...new Set((rawTypes || []).filter((t) => typeof t === "string" && t.trim()).map((t) => t.trim()))];
+  // Older apps edit only `type` and send the stored `types` back: the corrected single type wins.
+  if (one && !listTypes.includes(one)) listTypes = [one];
   if (!place && !listTypes.length && !budget) return {};
   if (place.length > 120 ||
       listTypes.some((t) => !PROPERTY_TYPES.includes(t)) ||
@@ -263,18 +264,17 @@ async function removeRequest(pool, actor, leadKey, requestId) {
 }
 
 /**
- * "🔥 N clients want this unit": the agency's open leads with an alerting request this unit fits (the same SQL as
- * search, on this unit only). The count is the agency's; the leads listed are only those the broker may see.
+ * "🔥 N clients want this unit": the agency's open leads with an open request (alerting or not) this unit fits (the
+ * same SQL as search, on this unit only). The count is the agency's; the leads listed are only those the broker may see.
  * @returns {Promise<{ total, leads: [{ id, ref, name, phone_e164 }], others }>}
  */
-async function whoWants(pool, actor, listing, { cap = null, lang = null, includePaused = false } = {}) {
+async function whoWants(pool, actor, listing, { cap = null, lang = null } = {}) {
   if (!listing?.id || listing.agency_id !== actor.agency_id) return { total: 0, leads: [], others: 0 };
-  const alertClause = includePaused ? "" : " AND s.alerts_enabled";
   const { rows } = await pool.query(
     `SELECT s.filters, s.alerts_enabled, l.id, l.ref, l.name, l.phone_e164, l.agency_id, l.assigned_broker_id, b.team_lead_id AS assignee_team_lead_id
        FROM saved_searches s JOIN leads l ON l.id = s.lead_id AND l.agency_id = s.agency_id
        LEFT JOIN brokers b ON b.id = l.assigned_broker_id AND b.agency_id = l.agency_id
-      WHERE ${Vis.leads("l")} AND s.agency_id = $1${alertClause} AND s.fulfilled_at IS NULL AND l.stage NOT IN ${Stages.CLOSED_SQL}
+      WHERE ${Vis.leads("l")} AND s.agency_id = $1 AND s.fulfilled_at IS NULL AND l.stage NOT IN ${Stages.CLOSED_SQL}
       ORDER BY l.last_activity_at DESC, s.id LIMIT $2`,
     [actor.agency_id, cap === null ? null : cap + 1]
   );
@@ -293,10 +293,11 @@ async function whoWants(pool, actor, listing, { cap = null, lang = null, include
 
 /**
  * "Send to client / ابعت للعميل": the client copy and a share link that carries the lead (so the client's opens
- * count for the hot signal), as a wa.me link to the client's number; a match_sent event; the match marked sent.
+ * count for the hot signal), as a wa.me link to the client's number. `record` (apps without a confirm step) also
+ * marks the match sent; otherwise confirmShared does that.
  * @returns {Promise<{ ok, url, lead } | { error: "not_found"|"forbidden"|"unit" }>}
  */
-async function sendToClient(pool, actor, leadKey, listing, { lang = "ar", now = new Date() } = {}) {
+async function sendToClient(pool, actor, leadKey, listing, { lang = "ar", now = new Date(), record = false } = {}) {
   const lead = await Leads.getLead(pool, actor, leadKey);
   if (!lead) return { error: "not_found" };
   if (!Authz.canEditLead(actor, lead)) return { error: "forbidden" };
@@ -307,8 +308,44 @@ async function sendToClient(pool, actor, leadKey, listing, { lang = "ar", now = 
   const { url } = await ShareLinks.createShareLink(pool, actor, listing, { channel: "whatsapp", lang: clientLang, leadId: lead.id, source: "lead", recipient: { phone: Phone.normalizePhone(lead.phone_e164), leadId: lead.id } });
   const text = `${T.formatClientListingText(listing, actor, clientLang)}\n\n🔗 ${clientLang === "en" ? "Photos and details" : "الصور والتفاصيل"}: ${url}`;
   const wa = Phone.waMeUrl(lead.phone_e164, text);
-  // Only prepare the WhatsApp share link here; mark sent & log timeline only in confirmShared.
-  return { ok: true, url: wa, lead };
+  return { ok: true, url: wa, lead: record ? await markSent(pool, actor, lead, listing, now) : lead };
+}
+
+/** Records a match the sweep never wrote (requests with alerts off), on the named request or the lead's oldest. → false without one */
+async function insertMatch(pool, actor, lead, listingId, { status, reason = null, searchId = null, ts }) {
+  const { rows } = await pool.query(
+    searchId
+      ? "SELECT id FROM saved_searches WHERE id = $1 AND agency_id = $2 AND lead_id = $3 AND fulfilled_at IS NULL"
+      : "SELECT id FROM saved_searches WHERE agency_id = $1 AND lead_id = $2 AND fulfilled_at IS NULL ORDER BY created_at, id LIMIT 1",
+    searchId ? [searchId, actor.agency_id, lead.id] : [actor.agency_id, lead.id]
+  );
+  if (!rows[0]) return false;
+  await pool.query(
+    `INSERT INTO lead_matches (agency_id, lead_id, search_id, listing_id, status, dismiss_reason, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+     ON CONFLICT (search_id, listing_id) DO UPDATE
+       SET status = EXCLUDED.status, dismiss_reason = EXCLUDED.dismiss_reason, updated_at = EXCLUDED.updated_at`,
+    [actor.agency_id, lead.id, rows[0].id, listingId, status, reason, ts]
+  );
+  return true;
+}
+
+/** Marks the match sent and writes one match_sent event (none if it was already sent). → the lead */
+async function markSent(pool, actor, lead, listing, now) {
+  const ts = now.toISOString();
+  const { rows } = await pool.query(
+    "SELECT status FROM lead_matches WHERE agency_id = $1 AND lead_id = $2 AND listing_id = $3",
+    [actor.agency_id, lead.id, listing.id]
+  );
+  if (rows.length) {
+    await pool.query(
+      "UPDATE lead_matches SET status = 'sent_to_client', updated_at = $4 WHERE agency_id = $1 AND lead_id = $2 AND listing_id = $3",
+      [actor.agency_id, lead.id, listing.id, ts]
+    );
+  } else await insertMatch(pool, actor, lead, listing.id, { status: "sent_to_client", ts });
+  if (rows.some((r) => r.status === "sent_to_client")) return lead;
+  const ev = await Leads.logMatchSent(pool, actor, lead.id, listing, { now });
+  return ev.lead || lead;
 }
 
 async function confirmShared(pool, actor, leadKey, listing, { now = new Date() } = {}) {
@@ -317,11 +354,7 @@ async function confirmShared(pool, actor, leadKey, listing, { now = new Date() }
   if (!Authz.canEditLead(actor, lead)) return { error: "forbidden" };
   if (!listing || listing.agency_id !== actor.agency_id) return { error: "unit" };
   const ts = now.toISOString();
-  await pool.query(
-    "UPDATE lead_matches SET status = 'sent_to_client', updated_at = $4 WHERE agency_id = $1 AND lead_id = $2 AND listing_id = $3",
-    [actor.agency_id, lead.id, listing.id, ts]
-  );
-  const ev = await Leads.logMatchSent(pool, actor, lead.id, listing, { now });
+  const after = await markSent(pool, actor, lead, listing, now);
   // Confirmed share = available for resale/rental only; primary/developer catalogue stays separate.
   const isPrimary = listing.inventory_type === "developer_model" || Boolean(listing.is_primary_developer);
   if (!isPrimary) {
@@ -330,7 +363,7 @@ async function confirmShared(pool, actor, leadKey, listing, { now = new Date() }
       [actor.agency_id, listing.id, ts]
     );
   }
-  return { ok: true, refreshedAvailability: !isPrimary, lead: ev.lead || lead };
+  return { ok: true, refreshedAvailability: !isPrimary, lead: after };
 }
 
 async function setMatchStatus(pool, actor, leadKey, listingId, { status, dismissReason = null, searchId = null, now = new Date() } = {}) {
@@ -350,23 +383,8 @@ async function setMatchStatus(pool, actor, leadKey, listingId, { status, dismiss
           WHERE agency_id = $1 AND lead_id = $2 AND listing_id = $3`,
     validSearch ? [actor.agency_id, lead.id, listingId, status, reason, ts, validSearch] : [actor.agency_id, lead.id, listingId, status, reason, ts]
   );
-  if (!rowCount) {
-    // Create the match record on demand (e.g. requests with alerts disabled skip baseline rows).
-    const { rows: reqRows } = await pool.query(
-      validSearch
-        ? "SELECT id FROM saved_searches WHERE id = $1 AND agency_id = $2 AND lead_id = $3 AND fulfilled_at IS NULL"
-        : "SELECT id FROM saved_searches WHERE agency_id = $1 AND lead_id = $2 AND fulfilled_at IS NULL ORDER BY created_at, id LIMIT 1",
-      validSearch ? [validSearch, actor.agency_id, lead.id] : [actor.agency_id, lead.id]
-    );
-    if (!reqRows[0]) return { error: "match_not_found" };
-    await pool.query(
-      `INSERT INTO lead_matches (agency_id, lead_id, search_id, listing_id, status, dismiss_reason, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
-       ON CONFLICT (search_id, listing_id) DO UPDATE
-         SET status = EXCLUDED.status, dismiss_reason = EXCLUDED.dismiss_reason, updated_at = EXCLUDED.updated_at`,
-      [actor.agency_id, lead.id, reqRows[0].id, listingId, status, reason, ts]
-    );
-  }
+  // No row yet (requests with alerts disabled skip baseline rows): create it on demand.
+  if (!rowCount && !(await insertMatch(pool, actor, lead, listingId, { status, reason, searchId: validSearch, ts }))) return { error: "match_not_found" };
   return { ok: true, status, dismissReason: reason };
 }
 
@@ -385,14 +403,25 @@ async function setAlertsEnabled(pool, actor, leadKey, requestId, enabled, { now 
     const elig = alertEligibility(rows[0].filters);
     if (!elig.ok) return { error: "alerts_blocked", alertsBlocked: elig.missing };
   }
-  await withTransaction(pool, async (client) => {
+  const full = await withTransaction(pool, async (client) => {
+    if (want) {
+      const { rows: [s] } = await client.query("SELECT broker_id, alerts_enabled FROM saved_searches WHERE id = $1 AND agency_id = $2 FOR UPDATE", [requestId, actor.agency_id]);
+      if (s && !s.alerts_enabled) {
+        const Saved = require("./savedSearches");
+        // The same per-broker lock savedSearches.save takes, so the two paths cannot pass the limit together.
+        await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`saved_search:${s.broker_id}`]);
+        if ((await Saved.alertingCount(client, { agency_id: actor.agency_id, id: s.broker_id })) >= Saved.MAX_ALERTING) return true;
+      }
+    }
     await client.query(
       "UPDATE saved_searches SET alerts_enabled = $4, updated_at = $5 WHERE id = $1 AND agency_id = $2 AND lead_id = $3",
       [requestId, actor.agency_id, lead.id, want, now.toISOString()]
     );
     // Establish baseline when turning alerts on (preserving any existing broker actions).
     if (want) await recordBaseline(client, actor.agency_id, lead.id, requestId, SearchLink.sanitizeFilters(rows[0].filters), now);
+    return false;
   });
+  if (full) return { error: "too_many_requests_broker" };
   return { ok: true, alertsEnabled: want };
 }
 

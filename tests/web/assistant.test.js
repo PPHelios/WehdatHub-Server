@@ -109,9 +109,8 @@ test("website: ask, Send on WhatsApp, unanswered list", async () => {
   require("../../config").resetConfig();
   try {
     const { agent, csrf } = await signIn(h, "admin");
-    const page = await agent.post("/app/ask").type("form").send({ _csrf: csrf, q: "When is Badya delivery?" });
+    const page = await agent.post("/app/ask").type("form").send({ _csrf: csrf, q: "When is Badya delivery?", mode: "primary" });
     expect(page.status).toBe(200);
-    expect(page.text).toContain('data-found="yes"');
     expect(page.text).toContain("data-send-whatsapp");
     expect(page.text).toContain('data-copy="self"');
     expect(page.text).toContain("prices 2026-10-01");
@@ -119,8 +118,7 @@ test("website: ask, Send on WhatsApp, unanswered list", async () => {
     expect(page.text).toContain("data-search-form");
     expect(page.text).toContain('data-ai="ask" data-no-tg-main');
     expect(page.text).toContain('class="spin"');
-    const miss = await agent.post("/app/ask").type("form").send({ _csrf: csrf, q: "Badya club fee?" });
-    expect(miss.text).toContain('data-found="no"');
+    const miss = await agent.post("/app/ask").type("form").send({ _csrf: csrf, q: "Badya club fee?", mode: "primary" });
     expect(miss.text).not.toContain("data-send-whatsapp");
     expect(miss.text).toContain("data-unanswered");
     expect(miss.text).toContain("Badya club fee?");
@@ -198,7 +196,7 @@ test("website: grouped results by project with chips, sort and pages; 'more than
   }
   const { agent, csrf } = await signIn(h, "admin");
   const q = "شقة في العبور مساحة أكتر من 120م";
-  const page = await agent.post("/app/ask").type("form").send({ _csrf: csrf, q });
+  const page = await agent.post("/app/ask").type("form").send({ _csrf: csrf, q, mode: "primary" });
   expect(page.status).toBe(200);
   expect(page.text).toContain("data-ask-results");
   expect(page.text).toContain('data-chip="area"');

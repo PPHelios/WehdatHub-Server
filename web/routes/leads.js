@@ -115,7 +115,7 @@ function viewingSection({ lead, viewing: v, unit, path, hidden, lang, slots, pic
     <div class="row" data-viewing-outcomes>
       <form method="post" action="${path}/stage" class="inline">${hidden}<input type="hidden" name="stage" value="negotiation">${Kit.button({ label: L(lang, "مهتم (تفاوض)", "Interested → Negotiation"), variant: "quiet" })}</form>
       <form method="post" action="${path}/stage" class="inline">${hidden}<input type="hidden" name="stage" value="interested">${Kit.button({ label: L(lang, "عايز بدايل", "Needs alternatives"), variant: "quiet" })}</form>
-      <a class="ui-btn quiet" href="#follow-up">${L(lang, "محتاج وقت", "Needs time")}</a>
+      ${Kit.button({ href: "#follow-up", label: L(lang, "محتاج وقت", "Needs time"), variant: "quiet" })}
       <form method="post" action="${path}/showing" class="inline">${hidden}<input type="hidden" name="came" value="0">${Kit.button({ label: L(lang, "مجاش المعاينة", "Didn't attend"), variant: "quiet" })}</form>
     </div>` : ""}
   </div>`
@@ -590,11 +590,11 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     return { place: b.request_place, type: arr[0] || "", ...(arr.length > 1 ? { types: arr } : {}), budget: b.request_budget, currency: b.request_currency };
   };
   const missingAlertMsg = (missing, lang) => {
-    if (missing.includes("location")) return L(lang, "🔕 اختار الكمبوند أو المنطقة الفرعية عشان نفعّل التنبيهات.", "🔕 Choose a compound or subarea to turn on alerts.");
-    if (missing.includes("budget")) return L(lang, "🔕 حدّد أقصى ميزانية عشان نبلغك بالوحدات المناسبة.", "🔕 Set a maximum budget to get notified of matching units.");
-    if (missing.includes("property_type")) return L(lang, "🔕 اختار نوع الوحدة عشان نفعّل التنبيهات.", "🔕 Pick at least one unit type to turn on alerts.");
-    if (missing.includes("listing_type")) return L(lang, "🔕 حدّد بيع أو إيجار عشان نفعّل التنبيهات.", "🔕 Choose buy or rent to turn on alerts.");
-    return L(lang, "🔕 التنبيهات واقفة لحد ما تكمل المطلوب.", "🔕 Alerts off until required details are set.");
+    if (missing.includes("location")) return L(lang, "اختار الكمبوند أو المنطقة الفرعية عشان نفعّل التنبيهات.", "Choose a compound or subarea to turn on alerts.");
+    if (missing.includes("budget")) return L(lang, "حدّد أقصى ميزانية عشان نبلغك بالوحدات المناسبة.", "Set a maximum budget to get notified of matching units.");
+    if (missing.includes("property_type")) return L(lang, "اختار نوع الوحدة عشان نفعّل التنبيهات.", "Pick at least one unit type to turn on alerts.");
+    if (missing.includes("listing_type")) return L(lang, "حدّد بيع أو إيجار عشان نفعّل التنبيهات.", "Choose buy or rent to turn on alerts.");
+    return L(lang, "التنبيهات واقفة لحد ما تكمل المطلوب.", "Alerts off until required details are set.");
   };
 
   web.post("/leads/request-preview", async (req, res) => {
@@ -603,7 +603,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     const b = req.body || {};
     const kind = Stages.KINDS.includes(b.kind) ? b.kind : "buyer";
     const { filters, error } = LeadRequests.captureFilters(requestCriteriaOf(b), kind, b.request);
-    if (error) return res.type("html").send(String(html`<p class="muted small">${L(lang, "راجع مكان الوحدة أو الميزانية — حفظ الليد لسه شغال عادي.", "Check the location or budget — saving the lead still works normally.")}</p>`));
+    if (error) return res.type("html").send(String(html`<p class="ui-form-hint">${L(lang, "راجع مكان الوحدة أو الميزانية — حفظ الليد لسه شغال عادي.", "Check the location or budget — saving the lead still works normally.")}</p>`));
     if (!filters) return res.type("html").send("");
     const Fx = require("../../services/fx");
     const [matches, fxStatus] = await Promise.all([
@@ -615,9 +615,9 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
       ? L(lang, ` · السعر بيتحسب على الافتراضي (55) لحد ما الإدارة تحدّثه`, ` · Calculated at default rate (55) until updated`)
       : "";
     const status = elig.ok
-      ? L(lang, "🔔 التنبيهات هتشتغل على الطلب ده", "🔔 Alerts will turn on for this request")
+      ? L(lang, "التنبيهات هتشتغل على الطلب ده", "Alerts will turn on for this request")
       : missingAlertMsg(elig.missing, lang);
-    return res.type("html").send(String(html`<p class="muted small">${Card.requestSummary(filters, lang)} · <strong>${matches.total}</strong> ${L(lang, "وحدة مناسبة دلوقتي", "matching now")}${fxNote}<br>${status}</p>`));
+    return res.type("html").send(String(html`<p class="ui-form-hint">${Card.requestSummary(filters, lang)} · <strong>${matches.total}</strong> ${L(lang, "وحدة مناسبة دلوقتي", "matching now")}${fxNote}<br>${status}</p>`));
   });
 
   // ✨ Fill from the message or a voice note: one lead_extraction call; the form keeps what the AI left empty.
@@ -700,7 +700,15 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
   /* The lead page                                                       */
   /* ------------------------------------------------------------------ */
 
-  async function leadPage(req, res, lead, { notice = null, status = 200, undoEvent = null, draft = null } = {}) {
+  /** The merge form's choices, only for a real conflict: who keeps the client and which follow-up stays. */
+  function mergeChoices({ keep, drop, conflicts }, lang) {
+    const group = (name, legend, text) => html`<fieldset class="row"><legend class="muted">${legend}</legend>${[["keep", keep], ["drop", drop]].map(([value, record]) => html`<label><input type="radio" name="${name}" value="${value}" required> <bdi>${record.ref}</bdi> · ${text(record)}</label>`)}</fieldset>`;
+    return html`<input type="hidden" name="keepVersion" value="${keep.version}"><input type="hidden" name="dropVersion" value="${drop.version}">
+    ${conflicts.includes("assignee") ? group("assigneeChoice", L(lang, "مين هيمسك العميل؟", "Who keeps the client?"), (r) => r.assignedBrokerName || "—") : ""}
+    ${conflicts.includes("follow_up") ? group("followUpChoice", L(lang, "أنهي متابعة تفضل؟", "Which follow-up stays?"), (r) => html`${r.followUpKind === "viewing" ? L(lang, "معاينة", "Showing") : L(lang, "مكالمة", "Call")} · ${V.when(r.nextFollowUpAt, lang)}`) : ""}`;
+  }
+
+  async function leadPage(req, res, lead, { notice = null, status = 200, undoEvent = null, draft = null, mergeWith = null } = {}) {
     const lang = langOf(req);
     const { broker } = req.session;
     const manager = isManager(broker);
@@ -716,7 +724,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     const unit = lead.follow_up_listing_id ? (await pool.query("SELECT * FROM listings WHERE " + Vis.units("listings") + " AND id = $1 AND agency_id = $2", [lead.follow_up_listing_id, broker.agency_id])).rows[0] : null;
     // The viewing place starts from the unit's agency-only pin when this broker may see it.
     if (unit && (await UnitPrivacy.canSee(pool, broker, unit))) unit.mapsUrl = UnitPrivacy.mapsUrl(await UnitPrivacy.pinOf(pool, unit));
-    const mergeOther = manager && req.query.merge_other ? String(req.query.merge_other).trim() : "";
+    const mergeOther = manager ? String(mergeWith || req.query.merge_other || "").trim() : "";
     const mergePreview = mergeOther ? await LeadMerge.preview(pool, broker, lead.id, mergeOther) : null;
     const path = V.leadPath(lead);
     const slots = await pickerData(pool, broker, lead, lang);
@@ -732,7 +740,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
           : ""}</div>` : ""}
 ${V.leadHeader(lead, lang)}
 ${V.nextActionCard(require("../../domain/leadNextAction").forLead(lead, { viewing, showingAt, lang }), lead, lang)}
-${handoverEvent ? html`<div class="card notice" data-handover-note><strong>${L(lang, "ملاحظة التسليم", "Handover note")}:</strong> <span class="pre">${handoverEvent.data.handover_note}</span></div>` : ""}
+${handoverEvent ? Kit.notice({ tone: "info", live: false, title: L(lang, "ملاحظة التسليم", "Handover note"), text: html`<span class="pre">${handoverEvent.data.handover_note}</span>`, data: { "handover-note": true } }) : ""}
 <div class="lead-edit-grid">
 <section class="card stageform" id="stage"><h2>${L(lang, "المرحلة", "Stage")}</h2>
   <form method="post" action="${path}/stage" id="change-stage">${hidden}</form>
@@ -742,7 +750,7 @@ ${handoverEvent ? html`<div class="card notice" data-handover-note><strong>${L(l
         <form method="post" action="${path}/stage">${hidden}<input type="hidden" name="stage" value="lost">
           <label>${L(lang, "ليه الليد ما تمّش؟", "Why lost")}<input name="lost_reason" list="lost-reason-presets" required pattern=".*\\S.*" maxlength="200" value="${lead.lost_reason || ""}"></label>
           <datalist id="lost-reason-presets">${Stages.LOST_REASONS.map(([, ar, en]) => html`<option value="${lang === "en" ? en : ar}"></option>`)}</datalist>
-          <p class="muted small">${L(lang, "لو هيأجّل الشرا بس لسه مهتم، اختار «قدام شوية» بدل «ما تمّتش».", "If they're just postponing, use 'Future opportunity' instead of 'Lost'.")}</p>
+          <p class="ui-form-hint">${L(lang, "لو هيأجّل الشرا بس لسه مهتم، اختار «قدام شوية» بدل «ما تمّتش».", "If they're just postponing, use 'Future opportunity' instead of 'Lost'.")}</p>
           ${Kit.button({ label: L(lang, "تأكيد إن الديل ما تمّش", "Confirm lost") })}
         </form></details>`
       : html`<button class="ui-chip stage-choice" form="change-stage" type="submit" name="stage" value="${s}" aria-pressed="${s === lead.stage ? "true" : "false"}"${s === lead.stage ? html` disabled` : ""}>${Stages.stageLabel(s, lang)}</button>`)}
@@ -812,11 +820,11 @@ ${Stages.WANTS_UNIT.includes(lead.kind) || requests.length
         (r) => {
           const elig = LeadRequests.alertEligibility(r.filters);
           const alertLabel = r.alerts_enabled
-            ? html` · 🔔 ${L(lang, "التنبيهات شغالة", "Alerts on")}`
-            : html` · <span class="muted small">${elig.ok ? L(lang, "🔕 التنبيهات متوقفة", "🔕 Alerts paused") : missingAlertMsg(elig.missing, lang)}</span>`;
+            ? html` · ${Kit.tag({ text: L(lang, "التنبيهات شغالة", "Alerts on"), tone: "ok", icon: "bell" })}`
+            : html` · <span class="ui-muted">${elig.ok ? L(lang, "التنبيهات متوقفة", "Alerts paused") : missingAlertMsg(elig.missing, lang)}</span>`;
           return html`<li data-request="${r.id}">${Card.requestSummary(r.filters, lang)} · <a href="/app/search?f=${SearchLink.encodeFilters(r.filters)}">🏠 ${r.matches.total} ${L(lang, "وحدة مناسبة", "fit now")}</a>${alertLabel}
-  ${r.alerts_enabled ? html`<form method="post" action="${path}/requests/alerts" class="inline">${hidden}<input type="hidden" name="request" value="${r.id}"><input type="hidden" name="enabled" value="0"><button type="submit" class="link">⏸ ${L(lang, "وقّف التنبيهات", "Pause alerts")}</button></form>` : elig.ok ? html`<form method="post" action="${path}/requests/alerts" class="inline">${hidden}<input type="hidden" name="request" value="${r.id}"><input type="hidden" name="enabled" value="1"><button type="submit" class="link">▶ ${L(lang, "شغّل التنبيهات", "Resume alerts")}</button></form>` : ""}
-  <form method="post" action="${path}/requests/fulfil" class="inline">${hidden}<input type="hidden" name="request" value="${r.id}"><button type="submit" class="link">✅ ${L(lang, "اتنفذ", "Fulfilled")}</button></form>
+  ${r.alerts_enabled ? html`<form method="post" action="${path}/requests/alerts" class="inline">${hidden}<input type="hidden" name="request" value="${r.id}"><input type="hidden" name="enabled" value="0">${Kit.button({ label: L(lang, "وقّف التنبيهات", "Pause alerts"), variant: "quiet", size: "sm" })}</form>` : elig.ok ? html`<form method="post" action="${path}/requests/alerts" class="inline">${hidden}<input type="hidden" name="request" value="${r.id}"><input type="hidden" name="enabled" value="1">${Kit.button({ label: L(lang, "شغّل التنبيهات", "Resume alerts"), variant: "quiet", size: "sm" })}</form>` : ""}
+  <form method="post" action="${path}/requests/fulfil" class="inline">${hidden}<input type="hidden" name="request" value="${r.id}">${Kit.button({ label: L(lang, "اتنفذ", "Fulfilled"), variant: "quiet", size: "sm", icon: "check" })}</form>
   <form method="post" action="${path}/requests/delete" class="inline" data-confirm="${L(lang, `تمسح الطلب «${Card.requestSummary(r.filters, lang)}»؟ مش هينفع ترجع.`, `Remove the request “${Card.requestSummary(r.filters, lang)}”? This can't be undone.`)}">${hidden}<input type="hidden" name="request" value="${r.id}">${Kit.button({ label: L(lang, "امسح", "Remove"), variant: "quiet", danger: true, size: "sm", icon: "trash" })}</form>
   ${r.matches.rows.length
     ? html`<ul>${r.matches.rows.slice(0, 3).map(
@@ -829,7 +837,7 @@ ${Stages.WANTS_UNIT.includes(lead.kind) || requests.length
             u.compound || u.district || "",
             isPrimary ? L(lang, "سعر مطور", "Developer catalogue") : (days !== null ? (days === 0 ? L(lang, "اتحدثت النهاردة", "Updated today") : L(lang, `آخر تحديث من ${days} يوم`, `Last updated ${days}d ago`)) : "")
           ].filter(Boolean).join(" · ");
-          return html`<li data-match="${u.code}"><a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a>${meta ? html` <span class="muted small">· ${meta}</span>` : ""} <form method="post" action="${path}/send" class="inline" target="_blank">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "ابعت للعميل", "Send to client"), variant: "quiet", size: "sm", icon: "chat" })}</form> <form method="post" action="${path}/send/confirm" class="inline">${hidden}<input type="hidden" name="code" value="${u.code}"><button type="submit" class="link">✓ ${L(lang, "اتأكدت إنها اتبعتت", "Confirm sent")}</button></form> ${tip(templatesFor(clientLangOf(lead, lang)).unit, lang)}</li>`;
+          return html`<li data-match="${u.code}"><a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a>${meta ? html` <span class="ui-muted">· ${meta}</span>` : ""} <form method="post" action="${path}/send" class="inline" target="_blank">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "ابعت للعميل", "Send to client"), variant: "quiet", size: "sm", icon: "chat" })}</form> <form method="post" action="${path}/send/confirm" class="inline">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "اتأكدت إنها اتبعتت", "Confirm sent"), variant: "quiet", size: "sm", icon: "check" })}</form> ${tip(templatesFor(clientLangOf(lead, lang)).unit, lang)}</li>`;
         }
       )}</ul>`
     : ""}</li>`;
@@ -861,13 +869,11 @@ ${manager
   <p class="muted">${L(lang, "لو الليد ده متسجل مرتين برقمين مختلفين: اكتب رقم السجل التاني (L-…) مرتين، وكل حاجة فيه (أرقامه، تاريخه، طلباته، معايناته، صفقاته) هتتنقل هنا، والسجل التاني هيتمسح. مش هينفع تتراجع بعد كده.", "If this client is saved twice under two numbers: type the other record's reference (L-…) twice; everything on it (numbers, history, requests, showings, deals) moves here and the other record is deleted. This can't be undone.")}</p>
   <form method="get" action="${path}#merge" class="row">
     <label>${L(lang, "معاينة التعارضات", "Preview conflicts")}<input name="merge_other" dir="ltr" placeholder="L-0042" size="8" value="${mergeOther}"></label>
-    <button type="submit" class="secondary">${L(lang, "اعرض التعارضات", "Check conflicts")}</button>
+    ${Kit.button({ label: L(lang, "اعرض التعارضات", "Check conflicts"), variant: "quiet" })}
   </form>
-  ${mergePreview?.ok ? html`<div class="notice${mergePreview.conflicts.length ? " warn" : " ok"}" data-merge-preview>
-    <p><strong>${mergePreview.conflicts.length ? L(lang, "راجع التعارضات قبل الدمج:", "Review conflicts before merging:") : L(lang, "مفيش تعارضات — جاهز للدمج.", "No conflicts — ready to merge.")}</strong></p>
-    ${mergePreview.conflicts.length ? html`<ul>${mergePreview.conflicts.map((c) => html`<li>${({ stage: L(lang, `المرحلة: ${Stages.stageLabel(mergePreview.keep.stage, lang)} / ${Stages.stageLabel(mergePreview.drop.stage, lang)} → ${Stages.stageLabel(mergePreview.result.stage, lang)}`, `Stage: ${Stages.stageLabel(mergePreview.keep.stage, lang)} / ${Stages.stageLabel(mergePreview.drop.stage, lang)} → ${Stages.stageLabel(mergePreview.result.stage, lang)}`), assignee: L(lang, "الليد متسلم لبروكرين مختلفين", "Assigned to two different brokers"), follow_up: L(lang, "السجلين عندهم متابعة مفتوحة (هتفضل متابعة السجل ده)", "Both have open follow-ups (this record's stays active)"), phones_overflow: L(lang, "أكتر من 3 أرقام (الباقي هيتحفظ كملاحظة)", "More than 3 phone numbers (extras saved as a note)") })[c] || c}</li>`)}</ul>` : ""}
-  </div>` : mergePreview?.error ? html`<p class="bad-text">${L(lang, "مش لاقيين السجل التاني أو مش ينفع تدمجه.", "Other record not found or cannot be merged.")}</p>` : ""}
+  ${mergePreview?.ok ? Kit.notice({ tone: mergePreview.conflicts.length ? "warn" : "ok", data: { "merge-preview": true }, title: mergePreview.conflicts.length ? L(lang, "راجع التعارضات قبل الدمج:", "Review conflicts before merging:") : L(lang, "مفيش تعارضات — جاهز للدمج.", "No conflicts — ready to merge."), text: mergePreview.conflicts.map((c) => ({ stage: L(lang, `المرحلة: ${Stages.stageLabel(mergePreview.keep.stage, lang)} / ${Stages.stageLabel(mergePreview.drop.stage, lang)} → ${Stages.stageLabel(mergePreview.result.stage, lang)}`, `Stage: ${Stages.stageLabel(mergePreview.keep.stage, lang)} / ${Stages.stageLabel(mergePreview.drop.stage, lang)} → ${Stages.stageLabel(mergePreview.result.stage, lang)}`), assignee: L(lang, "الليد متسلم لبروكرين مختلفين", "Assigned to two different brokers"), follow_up: L(lang, "السجلين عندهم متابعة مفتوحة", "Both have open follow-ups"), phones_overflow: L(lang, "أكتر من 3 أرقام (الباقي هيتحفظ كملاحظة)", "More than 3 phone numbers (extras saved as a note)") })[c] || c).join(" · ") }) : mergePreview?.error ? html`<p class="bad-text">${L(lang, "مش لاقيين السجل التاني أو مش ينفع تدمجه.", "Other record not found or cannot be merged.")}</p>` : ""}
   <form method="post" action="${path}/merge" class="row">${hidden}
+    ${mergePreview?.ok ? mergeChoices(mergePreview, lang) : ""}
     <label>${L(lang, "السجل التاني", "The other record")}<input name="other" required dir="ltr" placeholder="L-0042" size="8" value="${mergePreview?.ok ? mergePreview.drop.ref : ""}"></label>
     <label>${L(lang, "اكتبه تاني للتأكيد", "Type it again to confirm")}<input name="confirm" required dir="ltr" size="8"></label>
     ${Kit.button({ label: L(lang, "ادمج هنا", "Merge into this one"), danger: true })}
@@ -959,11 +965,11 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       note: L(lang, "✅ التحديث اتسجّل.", "✅ Update saved."),
       contacted: L(lang, "📞 اتسجل إنك كلمته.", "📞 Marked as contacted."),
       no_answer: L(lang, "📵 اتسجل إنه ما ردش.", "📵 Marked as no answer."),
-      busy: L(lang, "⏳ اتسجل إن الخط مشغول — حدّد ميعاد متابعة.", "⏳ Marked as busy — schedule a callback."),
-      call_later: L(lang, "📞 اتسجل إنه طلب نكلمه بعدين — حدّد ميعاد.", "📞 Marked as call later — pick a time."),
-      interested: L(lang, "👍 اتسجل إنه مهتم.", "👍 Marked as interested."),
-      not_interested: L(lang, "📝 اتسجل إنه مش مهتم — اقفل الليد بسبب لو خلصت.", "📝 Marked as not interested — mark lost with a reason if done."),
-      wrong_number: L(lang, "🗑️ اتسجل إنه رقم غلط — تقدر تحوله سبام.", "🗑️ Marked as wrong number — you can mark it junk."),
+      busy: L(lang, "اتسجل إن الخط مشغول — حدّد ميعاد متابعة.", "Marked as busy — schedule a callback."),
+      call_later: L(lang, "اتسجل إنه طلب نكلمه بعدين — حدّد ميعاد.", "Marked as call later — pick a time."),
+      interested: L(lang, "اتسجل إنه مهتم.", "Marked as interested."),
+      not_interested: L(lang, "اتسجل إنه مش مهتم — اقفل الليد بسبب لو خلصت.", "Marked as not interested — mark lost with a reason if done."),
+      wrong_number: L(lang, "اتسجل إنه رقم غلط — تقدر تحوله سبام.", "Marked as wrong number — you can mark it junk."),
       assigned: L(lang, "✅ اتسلم.", "✅ Assigned."),
       undone: L(lang, "↩️ اتلغى.", "↩️ Undone."),
       merged: L(lang, "🔗 السجلين اتدمجوا في سجل واحد.", "🔗 The two records are now one."),
@@ -976,7 +982,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     };
     const key = req.query.saved ? "saved" : req.query.known ? "known" : req.query.done;
     const closedKnown = req.query.known && req.query.closed
-      ? L(lang, "⚠️ العميل ده كان مقفول قبل كده واتضاف له الاستفسار الجديد. راجع المرحلة وحدّد متابعة جديدة لو هتكمل معاه.", "⚠️ This returning client was closed before; the new inquiry was added. Review the stage and schedule a fresh follow-up.")
+      ? L(lang, "العميل ده كان مقفول قبل كده واتضاف له الاستفسار الجديد. راجع المرحلة وحدّد متابعة جديدة لو هتكمل معاه.", "This returning client was closed before; the new inquiry was added. Review the stage and schedule a fresh follow-up.")
       : null;
     return leadPage(req, res, lead, { notice: req.query.requestWarning ? L(lang, "الليد اتحفظ، لكن الطلب متحفظش. راجع تبويب الطلبات.", "Lead saved, but the client request could not be saved. Check the Requests tab.") : closedKnown || done[key] || null, undoEvent: /^\d+$/.test(String(req.query.undo || "")) ? req.query.undo : null });
   });
@@ -1097,8 +1103,6 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     const lead = await loadOr404(req, next);
     if (!lead) return;
     const lang = langOf(req);
-    const mergeOther = manager && req.query.merge_other ? String(req.query.merge_other).trim() : "";
-    const mergePreview = mergeOther ? await LeadMerge.preview(pool, broker, lead.id, mergeOther) : null;
     const path = V.leadPath(lead);
     const days = [];
     const start = Stages.fromCairoLocal(Stages.toCairoLocal(new Date()).slice(0, 10) + "T00:00");
@@ -1172,11 +1176,17 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     const lead = await loadOr404(req, next);
     if (!lead) return;
     const lang = langOf(req);
-    const out = await LeadMerge.merge(pool, actor(req), lead.id, String(req.body.other || "").trim(), { confirm: String(req.body.confirm || "").trim() });
+    const other = String(req.body.other || "").trim();
+    // The page always sends the version it showed, so a real conflict is never decided without a choice.
+    const out = await LeadMerge.merge(pool, actor(req), lead.id, other, {
+      confirm: String(req.body.confirm || "").trim(), keepVersion: req.body.keepVersion ?? req.body.version, dropVersion: req.body.dropVersion,
+      assigneeChoice: req.body.assigneeChoice, followUpChoice: req.body.followUpChoice
+    });
     if (out.error === "forbidden") return res.status(403).send(L(lang, "للمديرين بس.", "Managers only."));
     if (out.error) {
-      const why = { not_found: L(lang, "مش لاقيين السجل التاني.", "The other record wasn't found."), same: L(lang, "ده نفس السجل.", "That's this same record."), confirm: L(lang, "التأكيد مش مطابق لرقم السجل التاني.", "The confirmation doesn't match the other record's reference.") }[out.error];
-      return leadPage(req, res, lead, { status: 422, notice: `⚠️ ${why}` });
+      const why = { not_found: L(lang, "مش لاقيين السجل التاني.", "The other record wasn't found."), same: L(lang, "ده نفس السجل.", "That's this same record."), confirm: L(lang, "التأكيد مش مطابق لرقم السجل التاني.", "The confirmation doesn't match the other record's reference.") }[out.error] || ErrorText.ofOrGeneric(out.error, lang);
+      // mergeWith shows the two records side by side again, with the choices.
+      return leadPage(req, res, lead, { status: 422, notice: `⚠️ ${why}`, mergeWith: other });
     }
     return res.redirect(303, `${V.leadPath(out.lead)}?done=merged`);
   });

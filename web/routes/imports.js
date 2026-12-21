@@ -597,7 +597,9 @@ ${!extra.dataEntry && (counts.invalid || 0) + (counts.forbidden || 0) ? html`<p 
   ${!applied && !chat && ((ready && (paged || tab)) || (!ready && counts.review)) ? html`<p class="muted" data-save-hint>${ready
     ? L(lang, "حفظ كل الجاهز بيشمل كل الصفحات. لو عايز تحفظ اختياراتك بس، استخدم زر حفظ الصفوف اللي علّمتها.", "Save all ready includes rows on other pages and tabs. To save only your selection, use Save the ticked rows.")
     : L(lang, "راجع الوحدات المتشابهة واختار الصفوف اللي عايز تحفظها.", "Review matching units and select the rows you want to save.")}</p>` : ""}
-  ${!applied && !chat && unconfirmedSensitiveCols(imp.payload).length ? html`<p class="ui-notice bad" role="alert" data-needs-mapping-confirm>${L(lang, "في أعمدة حساسة (سعر / كود / مالك / عملة) اتعرفت بالتخمين. راجعها ودوس «اقرا التاب بالاختيارات دي» عشان تأكدها قبل الحفظ.", "Some sensitive columns (price / code / owner / currency) were inferred from cell values. Review and confirm them before saving.")}</p>` : ""}
+  ${!applied && !chat && unconfirmedSensitiveCols(imp.payload).length ? html`<p class="ui-notice bad" role="alert" data-needs-mapping-confirm>${Array.isArray(imp.payload.grid?.tabs)
+    ? L(lang, "في أعمدة حساسة (سعر / كود / مالك / عملة) اتعرفت بالتخمين. راجعها ودوس «اقرا التاب بالاختيارات دي» عشان تأكدها قبل الحفظ.", "Some sensitive columns (price / code / owner / currency) were inferred from cell values. Review and confirm them before saving.")
+    : L(lang, "في أعمدة حساسة (سعر / كود / مالك / عملة) اتعرفت بالتخمين. راجعها تحت ودوس «الأعمدة صح» قبل الحفظ.", "Some sensitive columns (price / code / owner / currency) were inferred from cell values. Check them below and press “Columns are right” before saving.")}</p>` : ""}
   ${applied ? "" : html`<div class="row" data-save-actions>${!chat && ready ? html`${Kit.button({ label: L(lang, `احفظ كل الجاهز (${ready})`, `Save all ready (${ready})`), name: "all", value: "1", confirm: confirmText, disabled: !!unconfirmedSensitiveCols(imp.payload).length, icon: "check", data: { "apply-all": true } })}` : ""}<button type="submit" data-save-button${!chat && ready ? raw(' class="secondary"') : ""}${!chat ? html` data-confirm="${L(lang, "نحفظ الصفوف اللي علّمتها؟ تقدر تتراجع بعد كده.", "Save the ticked rows? You can undo it.")}"` : ""}${(chat && !(readyNew + readyChanged)) || (!chat && unconfirmedSensitiveCols(imp.payload).length) ? raw(" disabled") : ""}>${!chat && ready ? "" : icon("check", 17)}${L(lang, paged ? "احفظ الصفوف اللي علّمتها في الصفحة دي" : "احفظ الصفوف اللي علّمتها", paged ? "Save the ticked rows on this page" : "Save the ticked rows")}${chat ? html` (<span data-save-count>${readyNew + readyChanged}</span>)` : ""}</button></div>`}
 </form>
 ${editForms}${chatDialogs}</div>`;
@@ -659,6 +661,8 @@ function readingCard(imp, lang, extra) {
   const confirmedTabs = new Set(Array.isArray(imp.payload.mapping_confirmed_tabs) ? imp.payload.mapping_confirmed_tabs : []);
   const needsReview = (t, c) => Boolean(c.k && isInferred(c) && SENSITIVE_GUESSED.has(c.k) && !confirmedTabs.has(t.name));
   const reviewCount = infos.reduce((n, t) => n + (t.cols || []).filter((c) => needsReview(t, c)).length, 0);
+  // A file too big to keep its raw tabs cannot be re-read, but its guessed columns can still be confirmed.
+  const canConfirmOnly = reviewCount > 0 && imp.status === "ready" && !Array.isArray(imp.payload.grid?.tabs) && Imports.appliedRows(imp).size === 0 && !extra.dataEntry;
   const statusChip = (t, c) => {
     if (!c.k) return html`<span class="muted">—</span>`;
     if (needsReview(t, c)) return html`<span class="ui-chip tone-warn" data-map-review>${L(lang, "مراجعة", "Review")}</span>`;
@@ -681,6 +685,9 @@ function readingCard(imp, lang, extra) {
       <p class="muted">${L(lang, "تعديلاتك اليدوية بتفضل محفوظة، والأعمدة اللي مغيرتش قراءتها بس هي اللي بتتقرا تاني.", "Your manual edits are kept; only untouched columns on this tab are re-read.")}</p>
       ${Kit.button({ label: L(lang, "اقرا التاب بالاختيارات دي", "Read the tab with these choices"), variant: "quiet" })}</form></details>` : ""}
   </div>`)}
+  ${canConfirmOnly
+    ? html`<form method="post" action="/app/import/${imp.id}/mapping" data-confirm-columns><input type="hidden" name="_csrf" value="${extra.csrf || ""}"><input type="hidden" name="confirm_columns" value="1">${Kit.button({ label: L(lang, "الأعمدة صح", "Columns are right"), icon: "check" })}</form>`
+    : ""}
 </details>`;
 }
 
@@ -993,7 +1000,14 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
     const { broker } = req.session;
     const imp = await Imports.loadImport(pool, broker, req.params.id);
     const grid = imp?.payload?.grid;
-    if (!imp || imp.kind !== "excel" || imp.status !== "ready" || !Array.isArray(grid?.tabs) || new Date(imp.expires_at) <= new Date() || Imports.appliedRows(imp).size) return next();
+    if (!imp || imp.kind !== "excel" || imp.status !== "ready" || new Date(imp.expires_at) <= new Date() || Imports.appliedRows(imp).size) return next();
+    if (!Array.isArray(grid?.tabs)) {
+      if (req.body?.confirm_columns !== "1") return next();
+      const names = [...new Set(unconfirmedSensitiveCols(imp.payload).map((x) => x.tab))];
+      const confirmed = [...new Set([...(imp.payload.mapping_confirmed_tabs || []), ...names])];
+      await pool.query("UPDATE web_imports SET payload = jsonb_set(payload, '{mapping_confirmed_tabs}', $2::jsonb) WHERE id = $1 AND status = 'ready'", [imp.id, JSON.stringify(confirmed)]);
+      return res.redirect(303, `/app/import/${imp.id}`);
+    }
     const info = (imp.payload.tabs || []).find((t) => t.name === String(req.body?.tab ?? ""));
     if (!info) return next();
     const allowed = new Set(SheetImport.COLUMNS.map(([k]) => k));

@@ -10,6 +10,11 @@ const { withTransaction } = require("../lib/db");
 
 const MAX_SAVED = 50;
 const MAX_ALERTING = 30; // open client requests (alerting searches, tied to a lead or not) per broker
+// Shown wherever a request is saved with alerts asked for but too broad to have them.
+const ALERTS_OFF = [
+  "🔕 اتحفظ من غير تنبيهات. التنبيهات بتشتغل لما تحدد كمبوند أو منطقة فرعية، ونوع الوحدة، والميزانية.",
+  "🔕 Saved with alerts off. Alerts turn on when you pick a compound or subarea, a unit type and a budget."
+];
 const UUID = /^[0-9a-f-]{36}$/;
 const mine = "agency_id = $1 AND broker_id = $2 AND lead_id IS NULL AND fulfilled_at IS NULL";
 
@@ -92,4 +97,4 @@ async function remove(pool, broker, id) {
   return r.rowCount > 0;
 }
 
-module.exports = { run, MAX_ALERTING, alertingCount, MAX_SAVED, save, list, get, markSeen, remove };
+module.exports = { ALERTS_OFF, run, MAX_ALERTING, alertingCount, MAX_SAVED, save, list, get, markSeen, remove };

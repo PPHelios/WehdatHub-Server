@@ -246,13 +246,12 @@
   // Passkeys (R6): add one in Settings (#passkeys), sign in with one on the sign-in page (#passkey-login).
   // Registration sends getPublicKey() (SPKI) and getAuthenticatorData(), so the server parses no CBOR.
   var hasPasskeys = !!(window.PublicKeyCredential && navigator.credentials);
-  // Inbound WhatsApp login polling: checks /app/login/whatsapp/status until verified, expired, or unrecoverable error.
+  // WhatsApp sign-in: shows progress until the code is sent. It never signs in; the typed code does.
   (function () {
     var box = document.querySelector("[data-wa-login-poll]");
     if (!box) return;
     var token = box.getAttribute("data-poll-token");
     var csrf = box.getAttribute("data-csrf");
-    var next = box.getAttribute("data-next") || "/app/";
     var ttlMin = parseInt(box.getAttribute("data-expires-minutes"), 10) || 15;
     var deadline = Date.now() + ttlMin * 60000;
     var statusEl = box.querySelector("[data-wa-status]");
@@ -260,47 +259,56 @@
     var stopped = false;
     var failures = 0;
     var maxFailures = 5;
-    var stop = function (attr, fallback) {
+    var say = function (key) {
+      if (statusEl) statusEl.textContent = box.getAttribute("data-" + key + "-msg") || key;
+    };
+    var stop = function (key) {
       stopped = true;
-      if (statusEl) statusEl.textContent = box.getAttribute(attr) || fallback;
+      say(key);
       if (retryEl) retryEl.hidden = false;
     };
     var poll = function () {
       if (stopped) return;
       var remaining = deadline - Date.now();
-      if (remaining <= 0) return stop("data-expired-msg", "Expired");
-      if (document.hidden) return setTimeout(poll, 2500);
+      if (remaining <= 0) return stop("expired");
+      if (document.hidden) return setTimeout(poll, 5000);
       var ac = typeof AbortController === "function" ? new AbortController() : null;
       var reqTimer = ac ? setTimeout(function () { ac.abort(); }, Math.min(10000, remaining)) : null;
       fetch("/app/login/whatsapp/status", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ _csrf: csrf, pollToken: token, next: next }),
+        body: new URLSearchParams({ _csrf: csrf, pollToken: token }),
         signal: ac ? ac.signal : undefined
       }).then(function (r) {
         if (reqTimer) clearTimeout(reqTimer);
-        if (r.status === 403) { stop("data-csrf-msg", "Session expired. Please try again."); return null; }
-        if (r.status === 429) { stop("data-ratelimit-msg", "Too many attempts. Please wait and try again."); return null; }
+        if (r.status === 403) { stop("csrf"); return null; }
+        if (r.status === 429) { setTimeout(poll, (parseInt(r.headers.get("Retry-After"), 10) || 30) * 1000); return null; }
         if (!r.ok) throw new Error("http_" + r.status);
         failures = 0;
         return r.json();
       }).then(function (data) {
         if (!data || stopped) return;
-        if (data.status === "verified") { stopped = true; location.assign(data.next || next); return; }
-        if (data.status === "expired") return stop("data-expired-msg", "Expired");
-        if (data.status === "not_found") return stop("data-notfound-msg", "Not found");
-        setTimeout(poll, 2500);
+        if (data.status === "code_sent") {
+          stopped = true;
+          say("code_sent");
+          var input = box.querySelector("input[name=code]");
+          if (input) input.focus();
+          return;
+        }
+        if (data.status === "pending") return setTimeout(poll, 5000);
+        if (data.status === "mismatch") { say("mismatch"); return setTimeout(poll, 5000); }
+        stop(data.status);
       }).catch(function () {
         if (reqTimer) clearTimeout(reqTimer);
         if (stopped) return;
-        if (Date.now() >= deadline) return stop("data-expired-msg", "Expired");
+        if (Date.now() >= deadline) return stop("expired");
         failures += 1;
-        if (failures >= maxFailures) return stop("data-error-msg", "Connection error. Please try again.");
-        setTimeout(poll, 4000);
+        if (failures >= maxFailures) return stop("error");
+        setTimeout(poll, 5000);
       });
     };
-    setTimeout(poll, 2000);
+    setTimeout(poll, 3000);
   })();
   function pkSay(box, t) { var p = box && box.querySelector("[data-passkey-status]"); if (p) p.textContent = t; }
   document.addEventListener("DOMContentLoaded", function () {
@@ -1024,7 +1032,7 @@
   document.addEventListener("DOMContentLoaded", function () {
     var main = document.getElementById("main");
     var n = main && main.querySelector(":is(.notice, .ui-notice).ok");
-    if (!n || n.querySelector("a, input, button, form") || n.textContent.trim().length > 90) return;
+    if (!n || n.hasAttribute("tabindex") /* saveBar.js focused it */ || n.querySelector("a, input, button, form") || n.textContent.trim().length > 90) return;
     toast(n.textContent.replace(/\s+/g, " ").trim(), false);
     n.hidden = true;
   });

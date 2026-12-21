@@ -87,7 +87,7 @@ async function clientFit(pool, broker, question) {
 async function leadBlock(pool, broker, question, scopes) {
   const manager = isManager(broker);
   const { rows } = await pool.query(
-    `SELECT l.id, l.ref, l.name, l.stage, l.kind, l.notes, l.next_follow_up_at, l.follow_up_status, l.last_contact_at, l.source, b.name AS broker_name,
+    `SELECT l.id, l.ref, l.name, l.stage, l.kind, l.notes, l.next_follow_up_at, l.follow_up_status, l.last_contact_at, l.last_call_outcome, l.source, b.name AS broker_name,
             (SELECT array_agg(s.filters) FROM saved_searches s WHERE s.lead_id = l.id AND s.agency_id = l.agency_id) AS requests
        FROM leads l LEFT JOIN brokers b ON b.id = l.assigned_broker_id
       WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND ($2 OR l.assigned_broker_id = $3) AND l.stage NOT IN ${Stages.CLOSED_SQL}
@@ -107,7 +107,7 @@ async function leadBlock(pool, broker, question, scopes) {
         manager && l.broker_name ? `broker ${l.broker_name}` : null,
         req ? `wants: ${req}` : null,
         l.follow_up_status === "open" && l.next_follow_up_at ? `next follow-up ${new Date(l.next_follow_up_at).toISOString().slice(0, 16).replace("T", " ")} UTC` : null,
-        l.last_contact_at ? `last contact ${cairoDay(new Date(l.last_contact_at))}` : "never contacted",
+        l.last_contact_at ? `last contact ${cairoDay(new Date(l.last_contact_at))}` : l.last_call_outcome ? "tried, no answer" : "never contacted",
         named.includes(l) && l.notes ? `notes: ${String(l.notes).slice(0, 400)}` : null
       ]
         .filter(Boolean)
@@ -186,10 +186,12 @@ async function ask(pool, broker, question, { channel = "web", now = new Date(), 
   let incompleteOffers = null;
   if (!offers.total && Array.isArray(parsedFilters.property_types) && parsedFilters.property_types.length) {
     // Keep exact matching strict, but surface offers that fit every other condition and only lack a recorded unit type (e.g. "يونت").
-    const untyped = await ProjectAnswer.offersFor(pool, broker.agency_id, { ...parsedFilters, property_types: [] }, { limit: MAX_OFFER_LINES, projects: offers.projects });
-    const hits = untyped.hits.filter(({ unit: u }) => !(u.type ?? u.property_type));
+    const untyped = await ProjectAnswer.offersFor(pool, broker.agency_id, { ...parsedFilters, property_types: [] }, { limit: Infinity, projects: offers.projects });
+    // Keep the untyped ones before cutting, or cheaper typed offers push them off the list.
+    const all = untyped.hits.filter(({ unit: u }) => !(u.type ?? u.property_type));
+    const hits = all.slice(0, MAX_OFFER_LINES);
     if (hits.length) {
-      incompleteOffers = { total: hits.length, hits };
+      incompleteOffers = { total: all.length, hits };
       const lead = lang === "en"
         ? "No exact match — the unit type isn't specified on these offers, but they fit the rest of your criteria:"
         : "مفيش تطابق كامل لأن نوع الوحدة مش متحدد في العروض دي، لكن دي عروض مطابقة لباقي الشروط:";

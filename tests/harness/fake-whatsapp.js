@@ -41,6 +41,16 @@ module.exports = {
   sendWhatsAppDocument: async (to, buffer, filename, caption = "") =>
     record("document", to, { filename, caption, size: buffer ? buffer.length : 0, buffer }),
   uploadWhatsAppMedia: async () => `media.up.${++uploadSeq}`,
+  setReserve: () => {},
+  sendWhatsAppAuthCode: async (to, text) => {
+    const forced = failures.get("authCode"); // failNext("authCode", "capped" | "send_failed")
+    if (forced) {
+      failures.delete("authCode");
+      return forced;
+    }
+    record("authCode", to, { text });
+    return "sent";
+  },
   markAsRead: async (msgId, opts = {}) => {
     receipts.push({ msgId, typing: Boolean(opts.typing) });
     return true;

@@ -612,8 +612,7 @@ async function assignLead(pool, actor, key, toBrokerId, { version = null, now = 
   if (!Authz.canReassignLead(actor, found, target ? target.team_lead_id : null, target ? target.id : null, agencyOpen)) return { error: "forbidden" };
   const deadline = target && target.id !== actor.id ? await LeadRules.deadlineFor(pool, actor.agency_id, now) : null;
   const handoverNote = cleanText(note, NOTE_MAX);
-  const runAssign = async (client = null) => {
-    const res = await mutate(pool, actor, key, { kind: "assigned", version, manage: false, now, requestId, client, takeUnassigned: agencyOpen }, (lead) =>
+  const r = await mutate(pool, actor, key, { kind: "assigned", version, manage: false, now, requestId, takeUnassigned: agencyOpen }, (lead) =>
       lead.assigned_broker_id === (target?.id || null)
         ? { unchanged: true }
         : {
@@ -621,18 +620,12 @@ async function assignLead(pool, actor, key, toBrokerId, { version = null, now = 
               assigned_broker_id: target?.id || null,
               follow_up_reminded_at: null,
               assigned_at: target ? now.toISOString() : null,
-              response_due_at: deadline && lead.stage === "new" && !lead.last_contact_at ? deadline.toISOString() : null,
+              response_due_at: deadline && Stages.neverTried(lead) ? deadline.toISOString() : null,
               response_jumps: 0
             },
             data: { from: lead.assigned_broker_id, to: target?.id || null, to_name: target?.name || null, ...(handoverNote ? { handover_note: handoverNote } : {}) }
           }
-    );
-    if (client && res.ok && !res.replay && handoverNote) {
-      await addEvent(client, res.lead, actor.id, "note", { text: handoverNote, handover: true, assigned_event_id: res.eventId }, now);
-    }
-    return res;
-  };
-  const r = handoverNote ? await withTransaction(pool, runAssign) : await runAssign();
+  );
   if (r.ok && !r.replay && target) {
     await pool.query("UPDATE saved_searches SET broker_id = $3, updated_at = $4 WHERE agency_id = $1 AND lead_id = $2 AND fulfilled_at IS NULL", [actor.agency_id, r.lead.id, target.id, now.toISOString()]);
   }
@@ -852,7 +845,7 @@ async function setFollowUp(pool, actor, key, { at, kind = "call", listingId = nu
     const u = await (client || pool).query("SELECT 1 FROM listings WHERE " + Vis.units("listings") + " AND id = $1 AND agency_id = $2", [listingId, actor.agency_id]);
     if (!u.rows.length) return { error: "unit_not_found" };
   }
-  return mutate(pool, actor, key, { kind: "follow_up_set", version, now, requestId, client }, () => ({
+  return mutate(pool, actor, key, { kind: "follow_up_set", version, now, requestId, client }, (lead) => (Stages.isClosed(lead.stage) ? { error: "lead_closed" } : {
     fields: { next_follow_up_at: when.toISOString(), follow_up_kind: kind, follow_up_listing_id: listingId, follow_up_note: cleanText(note, 300), follow_up_status: "open", follow_up_reminded_at: null },
     data: { at: when.toISOString(), kind, listing_id: listingId }
   }));
@@ -1092,11 +1085,11 @@ function tabWhere(f, now, where, add) {
   if (f.enteredStage) add(`l.id IN (SELECT e.lead_id FROM lead_events e WHERE e.agency_id = $1 AND e.kind = 'stage' AND e.undone_at IS NULL AND ${todayRange()} AND e.data->>'to' = ?)`, f.enteredStage, where);
   if (f.stage && Stages.STAGES.includes(f.stage)) add("l.stage = ?", f.stage, where);
   if (f.noNextStep) where.push(`l.follow_up_status IS DISTINCT FROM 'open' AND l.stage NOT IN ${Stages.CLOSED_SQL}`);
-  if (f.rotation) where.push("l.response_due_at IS NOT NULL AND l.last_contact_at IS NULL AND l.stage = 'new'");
+  if (f.rotation) where.push(`l.response_due_at IS NOT NULL AND ${Stages.neverTriedSql("l.")}`);
   if (f.notAfterViewing) where.push("l.stage <> 'viewing'");
   if (f.hot) add(`l.hot_at >= ? AND l.stage NOT IN ${Stages.CLOSED_SQL} AND (l.last_contact_at IS NULL OR l.last_contact_at < l.hot_at)`, new Date(now.getTime() - 48 * 3600 * 1000).toISOString(), where);
   if (f.afterViewing) add("l.stage = 'viewing' AND l.follow_up_status = 'open' AND l.next_follow_up_at IS NOT NULL AND l.next_follow_up_at < ?", now.toISOString(), where);
-  if (f.noAnswer) where.push(`l.last_call_outcome = 'no_answer' AND l.stage NOT IN ${Stages.CLOSED_SQL}`);
+  if (f.noAnswer) where.push(`l.last_call_outcome IN (${Stages.UNREACHED_OUTCOMES.map((o) => `'${o}'`).join(", ")}) AND l.stage NOT IN ${Stages.CLOSED_SQL}`);
   // windowFrom (a home window) moves the lower bound of the follow-up tabs: due from that day on.
   if (f.overdue) {
     add(`l.stage NOT IN ${Stages.CLOSED_SQL} AND l.follow_up_status = 'open' AND l.next_follow_up_at < ?`, now.toISOString(), where);
@@ -1130,18 +1123,18 @@ function searchWhere(f, where, add, now, slaOn = false) {
   // Contacted, still open, nothing done for 14+ days (the home's stuck-leads card).
   if (f.queue === "stuck") add(`(l.stage <> 'new' OR l.last_contact_at IS NOT NULL OR l.last_call_outcome IS NOT NULL) AND l.stage NOT IN ${Stages.CLOSED_SQL} AND l.last_activity_at < ?`, new Date(now.getTime() - 14 * 86_400_000).toISOString(), where);
   if (f.queue === "unassigned") where.push(`l.assigned_broker_id IS NULL AND l.stage NOT IN ${Stages.CLOSED_SQL}`);
-  if (f.queue === "uncontacted") where.push("l.stage = 'new' AND l.last_contact_at IS NULL");
+  if (f.queue === "uncontacted") where.push(Stages.neverTriedSql("l."));
   if (f.queue === "delayed-first-contact") {
-    add("l.assigned_broker_id IS NOT NULL AND l.stage = 'new' AND l.last_contact_at IS NULL AND l.created_at < ?", new Date(now.getTime() - 86_400_000).toISOString());
+    add(`l.assigned_broker_id IS NOT NULL AND ${Stages.neverTriedSql("l.")} AND l.created_at < ?`, new Date(now.getTime() - 86_400_000).toISOString());
   }
   if (f.queue === "waiting-over-1h") {
-    add("l.assigned_broker_id IS NOT NULL AND l.stage = 'new' AND l.last_contact_at IS NULL AND l.created_at < ?", new Date(now.getTime() - 3_600_000).toISOString());
+    add(`l.assigned_broker_id IS NOT NULL AND ${Stages.neverTriedSql("l.")} AND l.created_at < ?`, new Date(now.getTime() - 3_600_000).toISOString());
   }
   // The other side of waiting-over-1h: assigned new leads under an hour old (the home's agency "new leads" card).
   if (f.queue === "new-under-1h") {
-    add("l.assigned_broker_id IS NOT NULL AND l.stage = 'new' AND l.last_contact_at IS NULL AND l.created_at >= ?", new Date(now.getTime() - 3_600_000).toISOString());
+    add(`l.assigned_broker_id IS NOT NULL AND ${Stages.neverTriedSql("l.")} AND l.created_at >= ?`, new Date(now.getTime() - 3_600_000).toISOString());
   }
-  if (f.queue === "late-response") add("l.stage = 'new' AND l.last_contact_at IS NULL AND l.response_due_at <= ?", now.toISOString());
+  if (f.queue === "late-response") add(`${Stages.neverTriedSql("l.")} AND l.response_due_at <= ?`, now.toISOString());
   if (f.queue === "viewings-tomorrow") {
     add("l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing' AND l.next_follow_up_at >= ?", Stages.cairoDayAt(now, 1, 0).toISOString());
     add("l.next_follow_up_at < ?", Stages.cairoDayAt(now, 2, 0).toISOString());
@@ -1150,10 +1143,10 @@ function searchWhere(f, where, add, now, slaOn = false) {
   // The assistant's "approaching SLA" and "offer link opened, no follow-up" cards tap through to exactly these lists.
   if (f.queue === "approaching-sla") {
     if (slaOn) {
-      add("l.stage = 'new' AND l.last_contact_at IS NULL AND l.response_due_at > ?", now.toISOString(), where);
+      add(`${Stages.neverTriedSql("l.")} AND l.response_due_at > ?`, now.toISOString(), where);
       add("l.response_due_at <= ?", new Date(now.getTime() + 1_800_000).toISOString(), where);
     } else {
-      add("l.assigned_broker_id IS NOT NULL AND l.stage = 'new' AND l.last_contact_at IS NULL AND l.created_at > ?", new Date(now.getTime() - 3_600_000).toISOString(), where);
+      add(`l.assigned_broker_id IS NOT NULL AND ${Stages.neverTriedSql("l.")} AND l.created_at > ?`, new Date(now.getTime() - 3_600_000).toISOString(), where);
       add("l.created_at <= ?", new Date(now.getTime() - 2_400_000).toISOString(), where);
     }
   }

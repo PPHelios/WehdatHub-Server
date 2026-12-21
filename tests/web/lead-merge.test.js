@@ -133,7 +133,7 @@ test("merge preview reports stage, assignee, follow_up, and phone overflow confl
   expect(p.result.stage).toBe("negotiation");
   const merge = options => LeadMerge.merge(h.pool, admin, a.id, b.id, { confirm: p.drop.ref, ...options });
   const versions = { keepVersion: p.keep.version, dropVersion: p.drop.version };
-  expect((await merge({})).error).toBe("stale");
+  expect((await merge({ assigneeChoice: "keep", followUpChoice: "keep" })).error).toBe("stale");
   expect((await merge(versions)).error).toBe("assignee_choice_required");
   expect((await merge({ ...versions, assigneeChoice: "keep" })).error).toBe("follow_up_choice_required");
   const choices = { ...versions, assigneeChoice: "keep", followUpChoice: "drop" };

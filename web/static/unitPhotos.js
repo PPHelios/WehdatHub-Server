@@ -31,7 +31,7 @@
   var uploading = function (x) { return x.state === "queued" || x.state === "working"; };
   // Photos already on the unit (edit form) that are not marked for deletion count toward the limit too.
   function existing() {
-    return Array.prototype.filter.call(tray.form.querySelectorAll("input[name=remove_photo]"), function (b) { return !b.checked; }).length;
+    return Array.prototype.filter.call(tray.form.querySelectorAll("input[name=remove_photo]"), function (b) { return !b.checked && !b.closest("[data-internal]"); }).length;
   }
   function room() { return Math.max(0, MAX - existing() - kept()); }
 
@@ -550,9 +550,9 @@
       busy = false;
       lock(false);
       resetButton(sub);
-      var oldBanner = form.querySelector(":scope > .notice.bad");
+      var oldBanner = form.querySelector(":scope > :is(.notice, .ui-notice).bad");
       if (oldBanner) oldBanner.remove();
-      var newBanner = fresh.querySelector(":scope > .notice.bad");
+      var newBanner = fresh.querySelector(":scope > :is(.notice, .ui-notice).bad");
       if (newBanner) form.insertBefore(document.importNode(newBanner, true), form.firstChild.nextSibling);
       var nr = fresh.querySelector("[data-auto-review]"), orv = form.querySelector("[data-auto-review]");
       var ticked = form.querySelector("[data-warn-ack]");

@@ -12,7 +12,8 @@ tests
 test-results
 coverage
 qa
-docs
+docs/*
+!docs/manual
 *.log
 *.md
 Dockerfile

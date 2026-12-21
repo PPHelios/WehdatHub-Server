@@ -22,7 +22,7 @@ updated: 2026-12-20
 5. تابع «فلوس الشهر ده» و«التحصيل» عشان تشوف اللي اتحصل واللي لسه باقي.
    ![فلوس الشهر والتحصيل](../_assets/record-deal--step-5.ar.webp)
 6. لو في رقم محتاج تعديل، المدير يقدر يعدّله من «تصحيح (للمدير)».
-   ![تصحيح الصفقة](../_assets/record-deal--step-6.ar.webp)
+   ![تصحيح الصفقة](../_assets/record-deal--step-4.ar.webp)
 
 ▶️ فيديو قصير: ![فيديو الصفقات](../_assets/record-deal.ar.gif)
 
@@ -48,7 +48,7 @@ At the end the deal is saved under "Deals" so you can follow its status and comm
 5. Check "Money this month" and collections to see what is paid and what remains.
    ![Money this month](../_assets/record-deal--step-5.en.webp)
 6. If a figure needs a change, a manager can update it under "Correction (manager)".
-   ![Manager correction](../_assets/record-deal--step-6.en.webp)
+   ![Manager correction](../_assets/record-deal--step-4.en.webp)
 
 ▶️ Short video: ![Deals video](../_assets/record-deal.en.gif)
 

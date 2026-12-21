@@ -20,7 +20,7 @@ function renderItem(item, lang) {
       <strong>${item.title}</strong>
     </div>
     <p class="muted ui-note">${item.detail}</p>
-    <a class="ui-smart-link" href="${item.action.href}">${item.actionLabel} ${lang === "en" ? "→" : "←"}</a>
+    ${item.action.href ? html`<a class="ui-smart-link" href="${item.action.href}">${item.actionLabel} ${lang === "en" ? "→" : "←"}</a>` : ""}
   </li>`;
 }
 

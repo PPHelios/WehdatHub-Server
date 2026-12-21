@@ -29,6 +29,9 @@ const CALL_OUTCOME_LABELS = {
 };
 const UNREACHED_OUTCOMES = ["no_answer", "busy"];
 const callOutcomeLabel = (outcome, lang) => pick(CALL_OUTCOME_LABELS, outcome, lang);
+/** Never tried: a new lead nobody reached or called (a "no answer" or "busy" is a try). `p` is the SQL table prefix. */
+const neverTriedSql = (p = "") => `${p}stage = 'new' AND ${p}last_contact_at IS NULL AND ${p}last_call_outcome IS NULL`;
+const neverTried = (lead) => lead.stage === "new" && !lead.last_contact_at && !lead.last_call_outcome;
 
 const KINDS = ["buyer", "tenant", "seller", "landlord"];
 const KIND_LABELS = {
@@ -185,6 +188,8 @@ module.exports = {
   CALL_OUTCOMES,
   CALL_OUTCOME_LABELS,
   UNREACHED_OUTCOMES,
+  neverTriedSql,
+  neverTried,
   callOutcomeLabel,
   KINDS,
   WANTS_UNIT,

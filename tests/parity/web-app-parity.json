@@ -119,6 +119,7 @@
  "/add-teammate": "web-only: upgrade card of a lone owner (the app's invite screen is InviteScreen)",
  "/team": "api:/team",
  "/tg": "web-only: Telegram mini app entry",
+ "/unit-reports": "api:/unit-reports",
  "/units": "api:/units",
  "/units-export.xlsx": "web-only: spreadsheet download",
  "/units/:code": "api:/units/:code",

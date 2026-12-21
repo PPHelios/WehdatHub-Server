@@ -88,7 +88,8 @@ function brokerLabel(b, lang, now = new Date()) {
   return `${b.name} · ${L(lang, openAr, `${n} open`)}${away ? ` · ${L(lang, "في إجازة", "away")}` : ""}`;
 }
 
-const PREVIEW = 'hx-post="/app/leads/request-preview" data-no-lock hx-trigger="change, keyup delay:400ms" hx-target="#request-preview" hx-include="#lead-form"';
+const PREVIEW_ATTRS = { "hx-post": "/app/leads/request-preview", "data-no-lock": true, "hx-trigger": "change, keyup delay:400ms", "hx-target": "#request-preview", "hx-include": "#lead-form" };
+const PREVIEW = Object.entries(PREVIEW_ATTRS).map(([k, v]) => (v === true ? k : `${k}="${v}"`)).join(" ");
 
 function placeOptions(lang) {
   return Object.keys(Places.COMPOUNDS).map((key) => Places.placeName("compound", key)?.[lang === "en" ? "en" : "ar"]).filter(Boolean);
@@ -104,11 +105,11 @@ function requestFields(lang, v = {}, { card = false } = {}) {
       <label><span class="request-sale-budget">${L(lang, "أقصى سعر شراء", "Maximum purchase price")}</span><span class="request-rent-budget">${L(lang, "أقصى إيجار شهري", "Maximum monthly rent")}</span><input name="request_budget" dir="ltr" inputmode="numeric" maxlength="12" value="${v.request_budget || ""}" ${raw(PREVIEW)}></label>
       <label>${L(lang, "العملة", "Currency")}<select name="request_currency" ${raw(PREVIEW)}>${["EGP", "USD", "EUR"].map((currency) => html`<option${sel(v.request_currency === currency)}>${currency}</option>`)}</select></label>
     </div>
-    <fieldset class="stack"><legend class="small">${L(lang, "نوع الوحدة (تقدر تختار أكتر من نوع)", "Unit type (pick one or more)")}</legend>
-      <div class="pills">${PROPERTY_TYPES.map((type) => html`<label class="pill"><input type="checkbox" name="request_type" value="${type}"${chk(selectedTypes.includes(type))} ${raw(PREVIEW)}><span>${typeLabel({ property_type: type }, lang)}</span></label>`)}</div>
+    <fieldset class="stack"><legend class="ui-form-hint">${L(lang, "نوع الوحدة (تقدر تختار أكتر من نوع)", "Unit type (pick one or more)")}</legend>
+      <div class="pills">${PROPERTY_TYPES.map((type) => Kit.checkbox({ name: "request_type", value: type, checked: selectedTypes.includes(type), label: typeLabel({ property_type: type }, lang), attrs: PREVIEW_ATTRS }))}</div>
     </fieldset>
     <div id="request-preview" aria-live="polite"></div>
-    <p class="muted small">${L(lang, "التنبيهات بتشتغل لما تحدد كمبوند أو منطقة فرعية، نوع وحدة، وميزانية (الطلب الأوسع بيتحفظ من غير تنبيهات).", "Alerts turn on when you pick a compound or subarea, a unit type, and a budget (broader requests save with alerts off).")}</p>`;
+    <p class="ui-form-hint">${L(lang, "التنبيهات بتشتغل لما تحدد كمبوند أو منطقة فرعية، نوع وحدة، وميزانية (الطلب الأوسع بيتحفظ من غير تنبيهات).", "Alerts turn on when you pick a compound or subarea, a unit type, and a budget (broader requests save with alerts off).")}</p>`;
   if (card) return html`<section class="card stack lead-request-fields"><h2>${title}</h2>${body}</section>`;
   return html`<details class="fgroup lead-request-fields"${v.request_place || v.request_type || v.request_budget ? raw(" open") : ""}>
     <summary>${title}</summary>
@@ -196,22 +197,22 @@ function leadHeader(lead, lang) {
 /** Deterministic next-action card (domain/leadNextAction.js). */
 function nextActionCard(nextAction, lead, lang) {
   if (!nextAction) return "";
+  const link = (href, label, variant = "quiet", icon) => Kit.button({ href, label, variant, size: "sm", icon });
   const cta = nextAction.action === "call" && lead.phone_e164
-    ? html`<a class="btn small" href="${Phone.telUrl(lead.phone_e164)}">${icon("phone", 14)} ${L(lang, "اتصال", "Call")}</a> <a class="btn secondary small" href="#follow-up">${L(lang, "تحديد ميعاد", "Schedule")}</a>`
+    ? html`${link(Phone.telUrl(lead.phone_e164), L(lang, "اتصال", "Call"), "main", "phone")} ${link("#follow-up", L(lang, "تحديد ميعاد", "Schedule"))}`
     : nextAction.action === "schedule_viewing"
-      ? html`<a class="btn secondary small" href="#viewing">${L(lang, "تفاصيل المعاينة", "Viewing details")}</a>`
+      ? link("#viewing", L(lang, "تفاصيل المعاينة", "Viewing details"))
       : nextAction.action === "record_outcome"
-        ? html`<a class="btn secondary small" href="#viewing">${L(lang, "تسجيل النتيجة", "Record outcome")}</a>`
+        ? link("#viewing", L(lang, "تسجيل النتيجة", "Record outcome"))
         : nextAction.action === "schedule_follow_up"
-          ? html`<a class="btn secondary small" href="#follow-up">${L(lang, "حدّد متابعة", "Schedule follow-up")}</a>`
+          ? link("#follow-up", L(lang, "حدّد متابعة", "Schedule follow-up"))
           : "";
-  const toneClass = nextAction.tone === "bad" ? "tone-bad" : nextAction.tone === "warn" ? "tone-warn" : nextAction.tone === "ok" ? "tone-ok" : "tone-accent";
-  return html`<section class="card" id="next-action" data-next-action="${nextAction.code}">
-  <div class="lc-top"><span class="uc-pill ${toneClass}">${nextAction.code === "closed" ? L(lang, "ملخص الإغلاق", "Closure") : L(lang, "الخطوة الجاية", "Next action")}</span>${nextAction.at ? html`<span class="muted small">${when(nextAction.at, lang)}</span>` : ""}</div>
+  const tone = { bad: "bad", warn: "warn", ok: "ok" }[nextAction.tone] || "info";
+  return Kit.card({ id: "next-action", data: { "next-action": nextAction.code }, body: html`
+  <div class="lc-top">${Kit.tag({ text: nextAction.code === "closed" ? L(lang, "ملخص الإغلاق", "Closure") : L(lang, "الخطوة الجاية", "Next action"), tone })}${nextAction.at ? html`<span class="ui-muted">${when(nextAction.at, lang)}</span>` : ""}</div>
   <p><strong>${nextAction.title}</strong></p>
-  ${nextAction.reason ? html`<p class="muted small">${nextAction.reason}</p>` : ""}
-  ${cta ? html`<div>${cta}</div>` : ""}
-</section>`;
+  ${nextAction.reason ? html`<p class="ui-muted">${nextAction.reason}</p>` : ""}
+  ${cta ? html`<div class="row">${cta}</div>` : ""}` });
 }
 
 /** Fixed bottom bar (mobile first): Call · WhatsApp · Follow-up · Stage. */
