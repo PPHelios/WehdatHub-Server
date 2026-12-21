@@ -83,7 +83,7 @@ function workspaceSearch({ id, action, value, label, placeholder, lang, ltr = fa
 }
 
 function workspaceFilters({ active, lang, body }) {
-  return html`<details class="workspace-filters"${active ? html` open` : ""}><summary>${require("../icons").icon("funnel",16)} ${lang === "en" ? "Filters" : "الفلاتر"}${active ? html` <span class="chip">${active}</span>` : ""}</summary>${body}</details>`;
+  return html`<details class="workspace-filters"${active ? html` open` : ""}><summary>${require("../icons").icon("funnel",16)} ${lang === "en" ? "Filters" : "الفلاتر"}${active ? html` <span class="ui-pill info">${active}</span>` : ""}</summary><div class="workspace-filters-panel">${body}</div></details>`;
 }
 
 function recordFacts(items) {

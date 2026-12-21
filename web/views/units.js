@@ -16,6 +16,14 @@ function statusForm(code, en, csrf, back = "") {
 const stripMarkdown = (s) => String(s || "").replace(/[*`_]/g, "");
 
 /** The web listing card with web controls for bulk selection, access and status. */
+
+/** The card price: the amount large, the scale and currency ("M EGP", "مليون ج.م", "/ month") smaller beside it. */
+function priceLine(price) {
+  const m = /^([\d.,]+[MK]?)\s*(.*)$/.exec(String(price));
+  if (!m) return html`<b class="uc-price">${price}</b>`;
+  return html`<b class="uc-price"><bdi class="uc-amt" dir="ltr">${m[1]}</bdi>${m[2] ? html` <span class="uc-unit">${m[2]}</span>` : ""}</b>`;
+}
+
 function resultItem(l, lang = "ar", { selectable = false, ask = null, back = "", badge = "", restore = false, thumb = null, mine = false, actions = null } = {}) {
   const en = lang === "en";
   // The place and its phase on the card: "Madinaty · B10".
@@ -58,7 +66,7 @@ function resultItem(l, lang = "ar", { selectable = false, ask = null, back = "",
         ${mine ? html`<span class="uc-pill tone-accent">${en ? "Mine" : "بتاعتي"}</span>` : ""}
       </span>` : ""}
       <strong class="uc-title">${title || html`<bdi dir="ltr">${l.code}</bdi>`}</strong>
-      ${price ? html`<b class="uc-price">${price}</b>` : ""}
+      ${price ? priceLine(price) : ""}
       ${location ? html`<span class="uc-sub">${icon("pin", 14)} ${location}</span>` : ""}
       ${size.length ? html`<span class="uc-size">${size.map((fact) => html`<span>${icon(fact.ico, 15)} ${stripMarkdown(fact.text)}</span>`)}</span>` : ""}
     </span>
