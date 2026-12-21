@@ -2898,7 +2898,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     const reading = found.parsed?.filters ? String(formatInterpretation(found.parsed, lang) || "").replace(/\*/g, "") : "";
     const f = found.parsed?.filters ? SearchLink.encodeFilters(found.parsed.filters) : null;
     const photos = rows.length
-      ? (await pool.query("SELECT DISTINCT ON (listing_id) listing_id, url FROM listing_images WHERE listing_id = ANY($1::uuid[]) AND agency_id = $2 ORDER BY listing_id, position", [rows.map((r) => r.id), actor.agency_id])).rows
+      ? (await pool.query("SELECT DISTINCT ON (listing_id) listing_id, url FROM listing_images WHERE listing_id = ANY($1::uuid[]) AND agency_id = $2 AND (role IS NULL OR role NOT IN ('document', 'unrelated')) ORDER BY listing_id, position", [rows.map((r) => r.id), actor.agency_id])).rows
       : [];
     const photoOf = new Map(photos.map((p) => [p.listing_id, Storage.photoUrl(p.url)]));
     const thumbOf = new Map(photos.map((p) => [p.listing_id, Storage.thumbUrl(p.url)]));
@@ -3016,7 +3016,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   });
   const rows = Array.isArray(found.rows) ? found.rows : [];
   const photos = rows.length
-    ? (await pool.query("SELECT DISTINCT ON (listing_id) listing_id, url FROM listing_images WHERE listing_id = ANY($1::uuid[]) AND agency_id = $2 ORDER BY listing_id, position", [rows.map((r) => r.id), actor.agency_id])).rows
+    ? (await pool.query("SELECT DISTINCT ON (listing_id) listing_id, url FROM listing_images WHERE listing_id = ANY($1::uuid[]) AND agency_id = $2 AND (role IS NULL OR role NOT IN ('document', 'unrelated')) ORDER BY listing_id, position", [rows.map((r) => r.id), actor.agency_id])).rows
     : [];
   const photoOf = new Map(photos.map((p) => [p.listing_id, Storage.photoUrl(p.url)]));
   const thumbOf = new Map(photos.map((p) => [p.listing_id, Storage.thumbUrl(p.url)]));

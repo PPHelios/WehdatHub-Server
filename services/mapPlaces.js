@@ -152,7 +152,7 @@ async function unitsAt(pool, broker, placeId, query = {}, limit = 40) {
     return (
       await pool.query(
         `SELECT l.id, l.code, l.title, l.property_type, l.listing_type, l.bedrooms, l.bathrooms, l.area_value, l.price_value, l.price_display, l.details, l.compound, l.compound_en,
-                (SELECT li.url FROM listing_images li WHERE li.listing_id = l.id AND li.agency_id = l.agency_id ORDER BY li.position LIMIT 1) AS photo
+                (SELECT li.url FROM listing_images li WHERE li.listing_id = l.id AND li.agency_id = l.agency_id AND (li.role IS NULL OR li.role NOT IN ('document', 'unrelated')) ORDER BY li.position LIMIT 1) AS photo
            FROM listings l
           WHERE ${filterSql(fx)} AND ${Vis.units("l")} AND l.subzone_id = $10 AND coalesce(btrim(l.compound), '') = '' AND coalesce(btrim(l.compound_en), '') = ''
           ORDER BY l.created_at DESC LIMIT ${Math.min(Math.max(1, limit), 100)}`,
@@ -176,7 +176,7 @@ async function unitsAt(pool, broker, placeId, query = {}, limit = 40) {
   if (!compounds.size && !compoundsEn.size) return [];
   const { rows } = await pool.query(
     `SELECT l.id, l.code, l.title, l.property_type, l.listing_type, l.bedrooms, l.bathrooms, l.area_value, l.price_value, l.price_display, l.details, l.compound, l.compound_en,
-            (SELECT li.url FROM listing_images li WHERE li.listing_id = l.id AND li.agency_id = l.agency_id ORDER BY li.position LIMIT 1) AS photo
+            (SELECT li.url FROM listing_images li WHERE li.listing_id = l.id AND li.agency_id = l.agency_id AND (li.role IS NULL OR li.role NOT IN ('document', 'unrelated')) ORDER BY li.position LIMIT 1) AS photo
        FROM listings l
       WHERE ${filterSql(fx)} AND ${Vis.units("l")} AND (l.compound = ANY($10::text[]) OR l.compound_en = ANY($11::text[]))
       ORDER BY l.created_at DESC

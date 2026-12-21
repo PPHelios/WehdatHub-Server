@@ -65,7 +65,7 @@ async function prepare(pool, listing, broker, input) {
   const opts = AdText.normalizeOptions(input);
   const { ctx, agency, source } = await contextFor(pool, listing, broker);
   const ad = AdText.buildAd(listing, ctx, opts);
-  const { rows: images } = await pool.query("SELECT id FROM listing_images WHERE listing_id = $1 AND agency_id = $2 ORDER BY position", [listing.id, listing.agency_id]);
+  const { rows: images } = await pool.query(`SELECT id FROM listing_images WHERE listing_id = $1 AND agency_id = $2 AND ${Store.SHOWABLE} ORDER BY position`, [listing.id, listing.agency_id]);
   return { opts, ad, warnings: warningsFor(ad.text, listing, broker, agency), hooks: AdText.hooksFor(listing, ctx.signals), images, hasLogo: Boolean(agency.logo_url), platform: AdText.PLATFORMS[opts.platform], agency, source };
 }
 
@@ -79,7 +79,7 @@ async function photo(pool, broker, { code, id, fit: fitIn, logo: logoIn }, { cha
   if (!isUuid(id)) return null;
   const listing = await Store.findByCode(pool, broker.agency_id, code);
   if (!listing || !Authz.canView(broker, listing)) return null;
-  const { rows } = await pool.query("SELECT url FROM listing_images WHERE id = $1 AND listing_id = $2 AND agency_id = $3", [id, listing.id, listing.agency_id]);
+  const { rows } = await pool.query(`SELECT url FROM listing_images WHERE id = $1 AND listing_id = $2 AND agency_id = $3 AND ${Store.SHOWABLE}`, [id, listing.id, listing.agency_id]);
   const file = rows[0] ? await Storage.downloadListingImage(rows[0].url) : null;
   if (!file) return null;
   const fit = Object.hasOwn(Watermark.FITS, fitIn) ? fitIn : "original";
@@ -124,7 +124,7 @@ async function logoPreview(pool, broker, query, { path }) {
   const gate = await RateLimit.hit(pool, `adphoto:${broker.id}`, PHOTO_LIMIT).catch(() => ({ allowed: true }));
   if (!agency.logo_url || !gate.allowed) return null;
   try {
-    const { rows } = await pool.query(`SELECT i.url FROM listing_images i JOIN listings l ON l.id = i.listing_id WHERE i.agency_id = $1 AND l.status = 'active' AND ${Vis.units("l")} ORDER BY l.updated_at DESC, i.position LIMIT 1`, [broker.agency_id]);
+    const { rows } = await pool.query(`SELECT i.url FROM listing_images i JOIN listings l ON l.id = i.listing_id WHERE i.agency_id = $1 AND l.status = 'active' AND (i.role IS NULL OR i.role NOT IN ('document', 'unrelated')) AND ${Vis.units("l")} ORDER BY l.updated_at DESC, i.position LIMIT 1`, [broker.agency_id]);
     const file = rows[0] ? await Storage.downloadListingImage(rows[0].url).catch(() => null) : null;
     const sharp = require("sharp");
     const sample = file?.buffer || (await sharp({ create: { width: 1080, height: 1080, channels: 3, background: { r: 200, g: 205, b: 210 } } }).jpeg().toBuffer());

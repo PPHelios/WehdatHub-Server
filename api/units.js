@@ -200,10 +200,13 @@ function register(api, { pool }) {
     // findByCode carries the visibility rule: a private unit is a 404 for everyone but the agency owner.
     const found = await Store.findByCode(pool, broker.agency_id, req.params.code);
     if (!found) return res.status(404).json({ error: "not_found" });
-    // Photos marked as documents or unrelated (contracts, receipts, screenshots) are only for managers and the unit's own broker.
+    // Keep internal attachments (contracts, receipts, unrelated screenshots) out of the client-shareable gallery.
     const docsToo = Authz.isManager(broker) || found.broker_id === broker.id;
-    const [{ rows: images }, mayWrite, priceComparison] = await Promise.all([
-      pool.query(`SELECT id, url, position FROM listing_images WHERE listing_id = $1 AND agency_id = $2${docsToo ? "" : " AND (role IS NULL OR role NOT IN ('document', 'unrelated'))"} ORDER BY position`, [found.id, broker.agency_id]),
+    const [{ rows: images }, { rows: internalRows }, mayWrite, priceComparison] = await Promise.all([
+      pool.query(`SELECT id, url, position FROM listing_images WHERE listing_id = $1 AND agency_id = $2 AND ${Store.SHOWABLE} ORDER BY position`, [found.id, broker.agency_id]),
+      docsToo
+        ? pool.query("SELECT id, url, position, role FROM listing_images WHERE listing_id = $1 AND agency_id = $2 AND role IN ('document', 'unrelated') ORDER BY position", [found.id, broker.agency_id])
+        : Promise.resolve({ rows: [] }),
       Authz.canEdit(broker, found) && Rights.mayWrite(pool, broker),
       require("../services/priceInsights").forUnit(pool, found).catch(() => null)
     ]);
@@ -218,7 +221,8 @@ function register(api, { pool }) {
       ...(canEditColleague ? { colleagueEdit: { version: found.version, description: found.description || "" } } : {}),
       ...(priceComparison ? { priceComparison } : {}),
       features: found.feature_keys || [],
-      images: images.map((i) => ({ id: i.id, url: Storage.photoUrl(i.url), position: i.position }))
+      images: images.map((i) => ({ id: i.id, url: Storage.photoUrl(i.url), position: i.position })),
+      ...(internalRows.length ? { internalFiles: internalRows.map((i) => ({ id: i.id, url: Storage.photoUrl(i.url), position: i.position, role: i.role })) } : {})
     });
   });
 

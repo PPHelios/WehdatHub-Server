@@ -523,7 +523,7 @@ ${Kit.pager({ page: pageNo + 1, pages, lang, link: (n) => link({ page: n - 1 }) 
     if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return next();
     const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
     if (!listing || !Authz.canView(broker, listing)) return next();
-    const { rows } = await pool.query("SELECT url FROM listing_images WHERE id = $1 AND listing_id = $2 AND agency_id = $3", [
+    const { rows } = await pool.query(`SELECT url FROM listing_images WHERE id = $1 AND listing_id = $2 AND agency_id = $3 AND ${Store.SHOWABLE}`, [
       req.params.id,
       listing.id,
       listing.agency_id

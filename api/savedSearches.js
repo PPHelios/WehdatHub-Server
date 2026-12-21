@@ -25,7 +25,7 @@ function register(api, { pool }) {
     const out = await Saved.run(pool, b.agency_id, saved.filters, { pageSize: PAGE });
     await Saved.markSeen(pool, saved.id, out.ids);
     const photos = out.rows.length
-      ? (await pool.query("SELECT DISTINCT ON (listing_id) listing_id, url FROM listing_images WHERE listing_id = ANY($1::uuid[]) AND agency_id = $2 ORDER BY listing_id, position", [out.rows.map((r) => r.id), b.agency_id])).rows
+      ? (await pool.query("SELECT DISTINCT ON (listing_id) listing_id, url FROM listing_images WHERE listing_id = ANY($1::uuid[]) AND agency_id = $2 AND (role IS NULL OR role NOT IN ('document', 'unrelated')) ORDER BY listing_id, position", [out.rows.map((r) => r.id), b.agency_id])).rows
       : [];
     const photoOf = new Map(photos.map((p) => [p.listing_id, p.url]));
     return res.json({ name: saved.name, total: out.total, items: out.rows.map((r) => ({ ...unitView(r), mine: r.broker_id === b.id, photo: photoOf.has(r.id) ? Storage.photoUrl(photoOf.get(r.id)) : null, thumb: photoOf.has(r.id) ? Storage.thumbUrl(photoOf.get(r.id)) : null })) });

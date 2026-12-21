@@ -300,7 +300,7 @@ async function sendToClient(pool, actor, leadKey, listing, { lang = "ar", now = 
   const lead = await Leads.getLead(pool, actor, leadKey);
   if (!lead) return { error: "not_found" };
   if (!Authz.canEditLead(actor, lead)) return { error: "forbidden" };
-  if (!listing || listing.agency_id !== actor.agency_id || listing.status !== "active") return { error: "unit" };
+  if (!listing || listing.agency_id !== actor.agency_id || require("../lib/shareLinks").unshareable(listing)) return { error: "unit" };
   const clientLang = lead.lang || lang;
   const T = require("../lib/text");
   const ShareLinks = require("../lib/shareLinks");
