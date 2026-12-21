@@ -102,7 +102,25 @@ function preEndBanner(allowance, lang) {
   return html`<div class="ui-notice warn" role="status" data-plan-pre-end><strong>${title}</strong> ${Kit.button({ href: "/app/billing", label: isTrial ? L(lang, "اختار باقة وادفع", "Choose a plan and pay") : L(lang, "جدّد وادفع", "Renew and pay"), attrs: { "data-plan-pay-link": "" } })}</div>`;
 }
 
-function agencyPage(d, lang, { team = "", leasesCard = "", open = 0, unitWarning = "", planWarning = "", from = "", to = "", smartAttention = null } = {}) {
+function recoveryCard(r, lang) {
+  if (!r || (!r.neglected && !r.futureOpportunity && !r.reopened && !r.lostTotal)) return "";
+  const reasons = (r.lostReasons || []).length
+    ? html`<ul class="ui-inbox">${r.lostReasons.map((x) => html`<li><span>${x.reason === "unspecified" ? L(lang, "بدون سبب", "Unspecified") : x.reason}</span><b>${x.count}</b></li>`)}</ul>`
+    : "";
+  return UI.card({
+    title: L(lang, "المتابعة والاسترداد", "Recovery & neglected leads"),
+    id: "recovery-summary",
+    sub: L(lang, "أسباب الخسارة والليدز المهملة (14+ يوم بدون متابعة)", "Loss reasons & quiet leads (14+ days without follow-up)"),
+    body: html`${UI.recordFacts([
+      [L(lang, "مهملة (14+ يوم)", "Neglected (14+ days)"), String(r.neglected)],
+      [L(lang, "قدام شوية", "Future opportunity"), String(r.futureOpportunity)],
+      [L(lang, "اتفتحت تاني", "Reopened"), String(r.reopened)],
+      [L(lang, "ما تمّتش", "Lost"), String(r.lostTotal)]
+    ])}${reasons}`
+  });
+}
+
+function agencyPage(d, lang, { team = "", leasesCard = "", open = 0, unitWarning = "", planWarning = "", from = "", to = "", smartAttention = null, recovery = null } = {}) {
   const { smartAttentionCard } = require("../views/smartAttention");
   const maxCommission = d.board.reduce((max, broker) => Math.max(max, broker.commission), 0);
   // count: a whole number to count up (the <strong> stays the text a test or a no-script reader sees).
@@ -162,6 +180,7 @@ ${unitWarning}
   <a class="ui-metric-link" href="/app/units?dashboard=active${q}">${kpi(L(lang, "وحدات متاحة", "Active units"), d.units.active, "units", d.units.active)}</a>
 </div>
 ${smartAttentionCard(smartAttention, lang)}
+${recoveryCard(recovery, lang)}
 ${tabs("dash_tab", d.mode === "solo" ? [
   [L(lang, "ملخص شغلي", "My overview"), html`<div class="agency-dashboard-overview">
 ${UI.card({ title: L(lang, "أولوياتي دلوقتي", "My priorities"), id: "needs-action", sub: L(lang, "الحالة الحالية بغض النظر عن الفترة", "Current workload across all dates"), body: todo.some(([, n]) => n)
@@ -838,9 +857,16 @@ function register(web, { pool, page }) {
     const d = await Dash.agencyDashboard(pool, req.session.broker, { webTrends: true, days: req.query.days, from, to, brokerId: String(req.query.broker || "") || null, teamLeadId: String(req.query.team || "") || null });
     if (!d) return res.status(403).type("text/plain").send(L(lang, "للمديرين بس", "Managers only"));
     const SmartAttention = require("../../services/smartAttention");
-    const [leases, targets, allowance, smartAttention] = await Promise.all([Leases.upcoming(pool, req.session.broker), Targets.progress(pool, req.session.broker.agency_id), Billing.allowance(pool, req.session.broker.agency_id), SmartAttention.build(pool, req.session.broker, { brokerId: d.brokerId, teamLeadId: d.teamLeadId, dashboard: d, lang })]);
+    const recoveryRange = Dash.periodInterval({ days: req.query.days, from, to });
+    const [leases, targets, allowance, smartAttention, recovery] = await Promise.all([
+      Leases.upcoming(pool, req.session.broker),
+      Targets.progress(pool, req.session.broker.agency_id),
+      Billing.allowance(pool, req.session.broker.agency_id),
+      SmartAttention.build(pool, req.session.broker, { brokerId: d.brokerId, teamLeadId: d.teamLeadId, dashboard: d, lang }),
+      Dash.recoverySummary(pool, req.session.broker, { since: recoveryRange?.from || null, until: recoveryRange?.to || null })
+    ]);
     return page(req, res, { title: dashboardTitle(d, lang), nav: "dashboard", body: html`${agencyPage(d, lang, {
-      from, to, smartAttention,
+      from, to, smartAttention, recovery,
       team: html`${targetsSection([...targets.values()], lang)}`,
       leasesCard: leaseEnds(leases || [], lang),
       open: 0,

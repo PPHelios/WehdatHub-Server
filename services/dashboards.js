@@ -634,4 +634,65 @@ async function ownerPeriod(pool, broker, p, config = getConfig()) {
   return { now, before };
 }
 
-module.exports = { drillScope, staleUnitsSql, activeLog, ownerIds, deliveryHealth, ownerPeriod, PERIODS, periodInterval, previousInterval, isOwner, isManager, brokerActivity, agencyDashboard, ownerDashboard, weekStart, weekBucket };
+/**
+ * Manager visibility into neglected leads, future opportunities, reopened leads, and lost reasons (agency-scoped, no PII).
+ */
+async function recoverySummary(pool, manager, { since = null, until = null, now = new Date() } = {}) {
+  if (!isManager(manager)) return null;
+  const staleBefore = new Date(now.getTime() - 14 * 86_400_000).toISOString();
+  const countsParams = [manager.agency_id, staleBefore];
+  const countsDate = [];
+  const reasonParams = [manager.agency_id];
+  const reasonDate = [];
+  const reopenParams = [manager.agency_id];
+  const reopenDate = [];
+  if (since) {
+    const s = new Date(since).toISOString();
+    countsParams.push(s); countsDate.push(`updated_at >= $${countsParams.length}`);
+    reasonParams.push(s); reasonDate.push(`updated_at >= $${reasonParams.length}`);
+    reopenParams.push(s); reopenDate.push(`created_at >= $${reopenParams.length}`);
+  }
+  if (until) {
+    const u = new Date(until).toISOString();
+    countsParams.push(u); countsDate.push(`updated_at < $${countsParams.length}`);
+    reasonParams.push(u); reasonDate.push(`updated_at < $${reasonParams.length}`);
+    reopenParams.push(u); reopenDate.push(`created_at < $${reopenParams.length}`);
+  }
+  const lostCountsWhere = countsDate.length ? ` AND ${countsDate.join(" AND ")}` : "";
+  const lostReasonWhere = reasonDate.length ? ` AND ${reasonDate.join(" AND ")}` : "";
+  const reopenWhere = reopenDate.length ? ` AND ${reopenDate.join(" AND ")}` : "";
+
+  const [counts, reasons, reopened] = await Promise.all([
+    pool.query(
+      `SELECT count(*) FILTER (WHERE stage = 'lost'${lostCountsWhere})::int AS lost_total,
+              count(*) FILTER (WHERE stage = 'future_opportunity')::int AS future_opportunity,
+              count(*) FILTER (WHERE stage NOT IN ${Stages.CLOSED_SQL} AND follow_up_status IS DISTINCT FROM 'open' AND last_activity_at < $2)::int AS neglected
+         FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1`,
+      countsParams
+    ),
+    pool.query(
+      `SELECT COALESCE(NULLIF(trim(lost_reason), ''), 'unspecified') AS reason, count(*)::int AS count
+         FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND stage = 'lost'${lostReasonWhere}
+        GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 10`,
+      reasonParams
+    ),
+    pool.query(
+      `SELECT count(*)::int AS n FROM lead_events
+        WHERE agency_id = $1 AND kind = 'stage'
+          AND data->>'from' IN ('lost', 'junk')
+          AND data->>'to' NOT IN ${Stages.CLOSED_SQL}
+          AND undone_at IS NULL${reopenWhere}`,
+      reopenParams
+    )
+  ]);
+  const r = counts.rows[0] || {};
+  return {
+    lostTotal: r.lost_total || 0,
+    futureOpportunity: r.future_opportunity || 0,
+    neglected: r.neglected || 0,
+    reopened: reopened.rows[0]?.n || 0,
+    lostReasons: reasons.rows
+  };
+}
+
+module.exports = { drillScope, staleUnitsSql, activeLog, ownerIds, deliveryHealth, ownerPeriod, PERIODS, periodInterval, previousInterval, isOwner, isManager, brokerActivity, agencyDashboard, ownerDashboard, recoverySummary, weekStart, weekBucket };
