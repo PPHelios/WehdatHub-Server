@@ -17,15 +17,18 @@ const MOVE = ["lead_events", "saved_searches", "lead_matches", "share_links", "v
 // Optional links that would only SET NULL when the dropped lead goes: point them at the kept lead instead.
 const RELINK = [["portal_enquiries", "lead_id"], ["leases", "tenant_lead_id"], ["lead_intake_log", "lead_id"], ["cold_call_rows", "converted_lead_id"]];
 
-const rank = (s) => (s === "won" ? 100 : s === "lost" ? -1 : Stages.STAGES.indexOf(s));
+const STAGE_RANK = { won: 100, reservation: 50, negotiation: 40, viewing: 30, interested: 20, contacted: 10, new: 0, future_opportunity: -1, lost: -2, junk: -3 };
+const rank = (s) => (s in STAGE_RANK ? STAGE_RANK[s] : -10);
 
 /** The kept lead's fields after the merge (pure). */
 function mergedFields(keep, drop) {
   const phones = [...new Set([...(keep.phones || []), ...(drop.phones || [])])];
   const extra = phones.slice(MAX_PHONES);
   const stage = rank(drop.stage) > rank(keep.stage) ? drop.stage : keep.stage;
+  const closed = Stages.isClosed(stage);
   const later = (a, b) => (!a ? b || null : !b ? a : new Date(a) > new Date(b) ? a : b);
-  const takeFollowUp = keep.follow_up_status !== "open" && drop.follow_up_status === "open";
+  const takeFollowUp = !closed && keep.follow_up_status !== "open" && drop.follow_up_status === "open";
+  const clearFollowUp = closed && keep.follow_up_status === "open";
   const notes = [keep.notes, drop.notes].filter(Boolean).join("\n—\n").slice(0, 4000) || null;
   return {
     phones: phones.slice(0, MAX_PHONES),
@@ -39,6 +42,7 @@ function mergedFields(keep, drop) {
     assigned_broker_id: keep.assigned_broker_id || drop.assigned_broker_id || null,
     last_contact_at: later(keep.last_contact_at, drop.last_contact_at),
     hot_at: later(keep.hot_at, drop.hot_at),
+    clearFollowUp,
     follow_up: takeFollowUp ? { next_follow_up_at: drop.next_follow_up_at, follow_up_kind: drop.follow_up_kind, follow_up_listing_id: drop.follow_up_listing_id, follow_up_note: drop.follow_up_note, follow_up_status: "open" } : null
   };
 }
@@ -85,14 +89,16 @@ async function merge(pool, manager, keepKey, dropKey, { confirm = "", now = new 
     const { rows } = await client.query(
       `UPDATE leads SET phones = $2, name = $3, source = $4, lang = $5, notes = $6, stage = $7, lost_reason = $8, assigned_broker_id = $9,
               last_contact_at = $10, hot_at = $11,
-              next_follow_up_at = CASE WHEN $12 THEN $13::timestamptz ELSE next_follow_up_at END,
-              follow_up_kind = CASE WHEN $12 THEN $14 ELSE follow_up_kind END,
-              follow_up_listing_id = CASE WHEN $12 THEN $15::uuid ELSE follow_up_listing_id END,
-              follow_up_note = CASE WHEN $12 THEN $16 ELSE follow_up_note END,
-              follow_up_status = CASE WHEN $12 THEN 'open' ELSE follow_up_status END,
+              next_follow_up_at = CASE WHEN $12 THEN $13::timestamptz WHEN $18 THEN NULL ELSE next_follow_up_at END,
+              follow_up_kind = CASE WHEN $12 THEN $14 WHEN $18 THEN NULL ELSE follow_up_kind END,
+              follow_up_listing_id = CASE WHEN $12 THEN $15::uuid WHEN $18 THEN NULL ELSE follow_up_listing_id END,
+              follow_up_note = CASE WHEN $12 THEN $16 WHEN $18 THEN NULL ELSE follow_up_note END,
+              follow_up_status = CASE WHEN $12 THEN 'open' WHEN $18 THEN NULL ELSE follow_up_status END,
+              follow_up_reminded_at = CASE WHEN $12 OR $18 THEN NULL ELSE follow_up_reminded_at END,
+              follow_up_reminded_steps = CASE WHEN $12 OR $18 THEN '{}'::int[] ELSE follow_up_reminded_steps END,
               version = version + 1, updated_at = $17, last_activity_at = $17
         WHERE id = $1 RETURNING *`,
-      [keep.id, f.phones, f.name, f.source, f.lang, f.notes, f.stage, f.lost_reason, f.assigned_broker_id, f.last_contact_at, f.hot_at, Boolean(f.follow_up), fu.next_follow_up_at || null, fu.follow_up_kind || null, fu.follow_up_listing_id || null, fu.follow_up_note || null, now.toISOString()]
+      [keep.id, f.phones, f.name, f.source, f.lang, f.notes, f.stage, f.lost_reason, f.assigned_broker_id, f.last_contact_at, f.hot_at, Boolean(f.follow_up), fu.next_follow_up_at || null, fu.follow_up_kind || null, fu.follow_up_listing_id || null, fu.follow_up_note || null, now.toISOString(), Boolean(f.clearFollowUp)]
     );
     const data = { from_ref: drop.ref, from_name: drop.name || null, phones_added: f.phones.filter((p) => !(keep.phones || []).includes(p)).length, moved };
     await client.query("INSERT INTO lead_events (agency_id, lead_id, broker_id, kind, data, created_at) VALUES ($1, $2, $3, 'merged', $4, $5)", [keep.agency_id, keep.id, manager.id, JSON.stringify(data), now.toISOString()]);
@@ -109,4 +115,41 @@ async function merge(pool, manager, keepKey, dropKey, { confirm = "", now = new 
   });
 }
 
-module.exports = { MAX_PHONES, mergedFields, merge };
+/** Pure preview of conflicts between two duplicate lead records before merging. */
+function previewFields(keep, drop) {
+  const result = mergedFields(keep, drop);
+  const conflicts = [];
+  if (keep.stage !== drop.stage) conflicts.push("stage");
+  if (keep.assigned_broker_id && drop.assigned_broker_id && keep.assigned_broker_id !== drop.assigned_broker_id) conflicts.push("assignee");
+  if (keep.follow_up_status === "open" && drop.follow_up_status === "open") conflicts.push("follow_up");
+  if (result.extra.length > 0) conflicts.push("phones_overflow");
+  const summary = (l) => ({
+    ref: Card.refLabel(l.ref),
+    name: l.name || null,
+    stage: l.stage,
+    assignedBrokerId: l.assigned_broker_id || null,
+    followUpOpen: l.follow_up_status === "open",
+    nextFollowUpAt: l.follow_up_status === "open" && l.next_follow_up_at ? new Date(l.next_follow_up_at).toISOString() : null,
+    phones: l.phones || []
+  });
+  return { keep: summary(keep), drop: summary(drop), result, conflicts };
+}
+
+/** Loads two leads and returns a merge conflict preview without changing anything. */
+async function preview(pool, manager, keepKey, dropKey) {
+  if (!isManager(manager)) return { error: "forbidden" };
+  const load = async (key) => {
+    const ref = Card.parseRef(key) || (/^\d+$/.test(String(key)) ? Number(key) : null);
+    const byId = /^[0-9a-f-]{36}$/i.test(String(key));
+    if (!ref && !byId) return null;
+    const { rows } = await pool.query(`SELECT * FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND ${byId ? "id = $2" : "ref = $2"}`, [manager.agency_id, byId ? key : ref]);
+    return rows[0] || null;
+  };
+  const keep = await load(keepKey);
+  const drop = await load(dropKey);
+  if (!keep || !drop) return { error: "not_found" };
+  if (keep.id === drop.id) return { error: "same" };
+  return { ok: true, ...previewFields(keep, drop) };
+}
+
+module.exports = { MAX_PHONES, mergedFields, previewFields, preview, merge };

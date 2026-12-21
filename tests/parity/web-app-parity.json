@@ -57,6 +57,7 @@
  "/leads/:ref": "api:/leads/:ref",
  "/leads/:ref/export": "api:/leads/:ref/export",
  "/leads/:ref/history": "api:/leads/:ref",
+ "/leads/:ref/merge/preview": "api:/leads/:ref/merge/preview",
  "/leads/:ref/viewing.ics": "api:/leads/:ref/viewing.ics",
  "/leads/:ref/viewing/pick": "api:/viewings",
  "/leads/board": "api:/leads/counts",

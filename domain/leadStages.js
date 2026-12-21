@@ -17,7 +17,18 @@ const STAGE_LABELS = {
 const CLOSED = ["won", "lost", "junk"];
 /** SQL list of closed stages, e.g. `stage NOT IN ${CLOSED_SQL}`: the one definition of an open lead. */
 const CLOSED_SQL = `(${CLOSED.map((x) => `'${x}'`).join(", ")})`;
-const CALL_OUTCOMES = ["answered", "no_answer"];
+const CALL_OUTCOMES = ["answered", "no_answer", "busy", "interested", "not_interested", "wrong_number", "call_later"];
+const CALL_OUTCOME_LABELS = {
+  answered: ["رد واتكلمنا", "Answered"],
+  no_answer: ["ما ردش", "No answer"],
+  busy: ["مشغول", "Busy"],
+  interested: ["مهتم", "Interested"],
+  not_interested: ["مش مهتم", "Not interested"],
+  wrong_number: ["رقم غلط", "Wrong number"],
+  call_later: ["كلّمني بعدين", "Call later"]
+};
+const UNREACHED_OUTCOMES = ["no_answer", "busy"];
+const callOutcomeLabel = (outcome, lang) => pick(CALL_OUTCOME_LABELS, outcome, lang);
 
 const KINDS = ["buyer", "tenant", "seller", "landlord"];
 const KIND_LABELS = {
@@ -60,6 +71,16 @@ const sourceLabel = (source, lang) => {
   return hit ? hit[lang === "en" ? 0 : 1] : source || "";
 };
 const LOST_REASON_MAX = 200;
+const LOST_REASONS = [
+  ["price_too_high", "السعر عالي عليه", "Price too high"],
+  ["budget_changed", "الميزانية اتغيّرت", "Budget changed"],
+  ["bought_elsewhere", "اشترى من مكان تاني", "Bought elsewhere"],
+  ["postponed", "أجّل الشرا", "Postponed purchase"],
+  ["no_match", "ملقيناش حاجة مناسبة", "Couldn't find suitable property"],
+  ["no_response", "مبقاش بيرد", "Stopped responding"],
+  ["financing", "عنده مشكلة في التمويل", "Financing issue"],
+  ["other", "سبب تاني", "Other"]
+];
 
 const pick = (labels, key, lang) => (labels[key] ? labels[key][lang === "en" ? 1 : 0] : key);
 const stageLabel = (stage, lang) => pick(STAGE_LABELS, stage, lang);
@@ -162,6 +183,9 @@ module.exports = {
   CLOSED,
   CLOSED_SQL,
   CALL_OUTCOMES,
+  CALL_OUTCOME_LABELS,
+  UNREACHED_OUTCOMES,
+  callOutcomeLabel,
   KINDS,
   WANTS_UNIT,
   LAWFUL_BASES,
@@ -172,6 +196,8 @@ module.exports = {
   kindLabel,
   basisLabel,
   isClosed,
+  LOST_REASON_MAX,
+  LOST_REASONS,
   stageError,
   stageAfterContact,
   cairoOffsetMinutes,

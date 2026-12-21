@@ -180,6 +180,27 @@ function leadHeader(lead, lang) {
 </article>`;
 }
 
+/** Deterministic next-action card (domain/leadNextAction.js). */
+function nextActionCard(nextAction, lead, lang) {
+  if (!nextAction) return "";
+  const cta = nextAction.action === "call" && lead.phone_e164
+    ? html`<a class="btn small" href="${Phone.telUrl(lead.phone_e164)}">${icon("phone", 14)} ${L(lang, "اتصال", "Call")}</a> <a class="btn secondary small" href="#follow-up">${L(lang, "تحديد ميعاد", "Schedule")}</a>`
+    : nextAction.action === "schedule_viewing"
+      ? html`<a class="btn secondary small" href="#viewing">${L(lang, "تفاصيل المعاينة", "Viewing details")}</a>`
+      : nextAction.action === "record_outcome"
+        ? html`<a class="btn secondary small" href="#viewing">${L(lang, "تسجيل النتيجة", "Record outcome")}</a>`
+        : nextAction.action === "schedule_follow_up"
+          ? html`<a class="btn secondary small" href="#follow-up">${L(lang, "حدّد متابعة", "Schedule follow-up")}</a>`
+          : "";
+  const toneClass = nextAction.tone === "bad" ? "tone-bad" : nextAction.tone === "warn" ? "tone-warn" : nextAction.tone === "ok" ? "tone-ok" : "tone-accent";
+  return html`<section class="card" id="next-action" data-next-action="${nextAction.code}">
+  <div class="lc-top"><span class="uc-pill ${toneClass}">${nextAction.code === "closed" ? L(lang, "ملخص الإغلاق", "Closure") : L(lang, "الخطوة الجاية", "Next action")}</span>${nextAction.at ? html`<span class="muted small">${when(nextAction.at, lang)}</span>` : ""}</div>
+  <p><strong>${nextAction.title}</strong></p>
+  ${nextAction.reason ? html`<p class="muted small">${nextAction.reason}</p>` : ""}
+  ${cta ? html`<div>${cta}</div>` : ""}
+</section>`;
+}
+
 /** Fixed bottom bar (mobile first): Call · WhatsApp · Follow-up · Stage. */
 function bottomBar(lead, lang, brokerName = "") {
   const wa = Phone.waMeUrl(lead.phone_e164, L(lead.lang || lang, `أهلاً${lead.name ? ` ${lead.name}` : ""}، معاك ${brokerName}`, `Hello${lead.name ? ` ${lead.name}` : ""}, this is ${brokerName}`));
@@ -212,4 +233,4 @@ function timelineList(rows, lang, { more = false, lead }) {
 </section>`;
 }
 
-module.exports = { brokerLabel, callButtons, requestFields, leadRow, leadTableRow, leadForm, leadHeader, bottomBar, timelineEvents, timelineList, leadPath, when };
+module.exports = { brokerLabel, callButtons, requestFields, leadRow, leadTableRow, leadForm, leadHeader, nextActionCard, bottomBar, timelineEvents, timelineList, leadPath, when };

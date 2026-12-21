@@ -408,3 +408,65 @@ describe("countTabs: one statement, same numbers as listLeads per tab", () => {
     expect(nonZero).toBeGreaterThan(40);
   });
 });
+
+test("closing a lead clears its open follow-up and undo restores it", async () => {
+  const { lead } = await capture("broker", { phones: "01055551234", name: "Close FollowUp" });
+  const fuAt = new Date(Date.now() + 86400 * 1000);
+  const f = await Leads.setFollowUp(h.pool, B.broker, lead.id, { at: fuAt, kind: "call", note: "call back" });
+  expect(f.ok).toBe(true);
+  const closed = await Leads.setStage(h.pool, B.broker, lead.id, { stage: "lost", lostReason: "bought elsewhere" });
+  expect(closed.ok).toBe(true);
+  expect(closed.lead).toMatchObject({ stage: "lost", follow_up_status: null, next_follow_up_at: null, follow_up_kind: null, follow_up_note: null });
+  const undone = await Leads.undo(h.pool, B.broker, closed.eventId);
+  expect(undone.ok).toBe(true);
+  expect(undone.lead).toMatchObject({ stage: "new", follow_up_status: "open", follow_up_kind: "call", follow_up_note: "call back" });
+  expect(new Date(undone.lead.next_follow_up_at).getTime()).toBe(fuAt.getTime());
+});
+
+test("call outcomes: unreached keeps last_contact_at null while clearing SLA; interested advances stage", async () => {
+  const { lead } = await capture("broker", { phones: "01055556789", name: "Outcome Lead" });
+  const deadline = new Date(Date.now() + 3600 * 1000).toISOString();
+  await h.query("UPDATE leads SET response_due_at = $2 WHERE id = $1", [lead.id, deadline]);
+
+  const busy = await Leads.markContacted(h.pool, B.broker, lead.id, { outcome: "busy" });
+  expect(busy.ok).toBe(true);
+  expect(busy.lead).toMatchObject({ stage: "new", last_call_outcome: "busy", last_contact_at: null, response_due_at: null });
+
+  const interested = await Leads.markContacted(h.pool, B.broker, lead.id, { outcome: "interested" });
+  expect(interested.ok).toBe(true);
+  expect(interested.lead.stage).toBe("interested");
+  expect(interested.lead.last_call_outcome).toBe("interested");
+  expect(interested.lead.last_contact_at).not.toBeNull();
+});
+
+test("returning inquiry on a closed lead sets wasClosed; reassignment stores handover_note", async () => {
+  const { lead } = await capture("broker", { phones: "01055559876", name: "Returning Closed" });
+  await Leads.setStage(h.pool, B.broker, lead.id, { stage: "lost", lostReason: "bought elsewhere" });
+  const again = await capture("broker", { phones: "01055559876", name: "Returning Closed" });
+  expect(again.outcome).toBe("merged");
+  expect(again.wasClosed).toBe(true);
+  expect(again.previousStage).toBe("lost");
+
+  const moved = await Leads.assignLead(h.pool, B.admin, lead.id, B.colleague.id, { note: "Promised payment plan update tomorrow" });
+  expect(moved.ok).toBe(true);
+  const events = await eventsOf(lead.id);
+  const assignedEv = events.filter((e) => e.kind === "assigned").at(-1);
+  expect(assignedEv.data.handover_note).toBe("Promised payment plan update tomorrow");
+});
+
+test("recoverySummary reports lost reasons, neglected, future_opportunity, and reopened counts for managers only", async () => {
+  const Dashboards = require("../../services/dashboards");
+  const a = (await capture("broker", { phones: "01066661111", name: "Lost A" })).lead;
+  const b = (await capture("broker", { phones: "01066662222", name: "Lost B" })).lead;
+  const c = (await capture("broker", { phones: "01066663333", name: "Future C" })).lead;
+  const d = (await capture("broker", { phones: "01066664444", name: "Neglected D" })).lead;
+  await Leads.setStage(h.pool, B.broker, a.id, { stage: "lost", lostReason: "Price too high" });
+  await Leads.setStage(h.pool, B.broker, b.id, { stage: "lost", lostReason: "Price too high" });
+  await Leads.setStage(h.pool, B.broker, b.id, { stage: "interested" }); // reopened
+  await Leads.setStage(h.pool, B.broker, c.id, { stage: "future_opportunity" });
+  await h.query("UPDATE leads SET last_activity_at = now() - interval '20 days' WHERE id = $1", [d.id]);
+
+  expect(await Dashboards.recoverySummary(h.pool, B.broker)).toBeNull();
+  const sum = await Dashboards.recoverySummary(h.pool, B.admin, { since: new Date(Date.now() - 86400_000), until: new Date(Date.now() + 86400_000) });
+  expect(sum).toMatchObject({ lostTotal: 1, futureOpportunity: 1, neglected: 1, reopened: 1, lostReasons: [{ reason: "Price too high", count: 1 }] });
+});

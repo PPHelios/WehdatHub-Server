@@ -31,8 +31,9 @@ const FROM_LEADS = "FROM leads l LEFT JOIN brokers a ON a.id = l.assigned_broker
 
 // The fields each reversible event changes; undo puts them back.
 const FOLLOW_UP_FIELDS = ["next_follow_up_at", "follow_up_kind", "follow_up_listing_id", "follow_up_note", "follow_up_status", "follow_up_reminded_at"];
+const CLEAR_FOLLOW_UP = { next_follow_up_at: null, follow_up_kind: null, follow_up_listing_id: null, follow_up_note: null, follow_up_status: null, follow_up_reminded_at: null };
 const REVERSIBLE = {
-  stage: ["stage", "lost_reason"],
+  stage: ["stage", "lost_reason", ...FOLLOW_UP_FIELDS],
   contacted: ["stage", "last_contact_at", "response_due_at", "last_call_outcome"],
   follow_up_set: FOLLOW_UP_FIELDS,
   follow_up_done: FOLLOW_UP_FIELDS,
@@ -299,7 +300,7 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
           ...(routedBroker && routedBroker.id === nextAssignee ? { routing_reason: routedBroker.routing_reason, open_leads: routedBroker.open_leads } : {})
         }, now);
       }
-      return attachRequest(client, { outcome: "merged", lead: rows[0], claimed: becameAssigned });
+      return attachRequest(client, { outcome: "merged", lead: rows[0], claimed: becameAssigned, wasClosed: Stages.isClosed(existing.stage), previousStage: existing.stage });
     }
 
     // The number still belongs to this agency when the matching lead is private.
@@ -356,7 +357,8 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
   if (!lead) return { outcome: "colleague", notified: [], colleagueLead: null };
   const ref = Card.refLabel(lead.ref);
   let notified = [];
-  if (quiet || txClient) return res.outcome === "colleague" ? { outcome: "colleague", lead: { id: lead.id, ref: lead.ref, assigned_broker_id: lead.assigned_broker_id }, notified } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), notified, ...(res.requestError ? { requestError: res.requestError } : {}) };
+  const mergeMeta = res.outcome === "merged" ? { wasClosed: Boolean(res.wasClosed), previousStage: res.previousStage || lead.stage } : {};
+  if (quiet || txClient) return res.outcome === "colleague" ? { outcome: "colleague", lead: { id: lead.id, ref: lead.ref, assigned_broker_id: lead.assigned_broker_id }, notified } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), ...mergeMeta, notified, ...(res.requestError ? { requestError: res.requestError } : {}) };
   if (res.outcome === "created" || res.claimed) {
     const assigneeName = assignee && assignee !== actor.id ? (await brokerById(pool, actor.agency_id, assignee))?.name : null;
     notified = await alertManagers(pool, actor, {
@@ -393,7 +395,7 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
       require("../lib/liveEvents").publish(pool, { agencyId: actor.agency_id, topic: "lead", id: lead.id }).catch(() => {});
     }
   } catch {}
-  return res.outcome === "colleague" ? { outcome: "colleague", notified, colleagueLead: lead } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), notified, ...(res.requestError ? { requestError: res.requestError } : {}) };
+  return res.outcome === "colleague" ? { outcome: "colleague", notified, colleagueLead: lead } : { outcome: res.outcome, lead, claimed: Boolean(res.claimed), ...mergeMeta, notified, ...(res.requestError ? { requestError: res.requestError } : {}) };
 }
 
 /* ---------------------------------------------------------------------- */
@@ -472,9 +474,9 @@ async function mutateInTransaction(pool, actor, key, { kind, version = null, man
  */
 async function syncOpenViewings(client, agencyId, leadId, kind, data, now) {
   const open = "agency_id = $1 AND lead_id = $2 AND status IN ('proposed', 'confirmed', 'reschedule')";
-  if (kind === "follow_up_set" && data?.postponed && data.at) {
+  if (kind === "follow_up_set" && data?.kind === "viewing" && data?.postponed && data.at) {
     await client.query(`UPDATE viewings SET starts_at = $3, updated_at = $4 WHERE ${open}`, [agencyId, leadId, data.at, now.toISOString()]);
-  } else if ((kind === "follow_up_set" && !data?.postponed) || (kind === "stage" && Stages.isClosed(data?.to))) {
+  } else if ((kind === "follow_up_set" && data?.kind === "viewing" && !data?.postponed) || (kind === "stage" && Stages.isClosed(data?.to))) {
     await client.query(`UPDATE viewings SET status = 'cancelled', updated_at = $3 WHERE ${open}`, [agencyId, leadId, now.toISOString()]);
   }
 }
@@ -556,7 +558,8 @@ async function applyUpdate(pool, actor, key, u, { now = new Date() } = {}) {
     }
     if (u.stage) {
       const reason = u.stage === "lost" ? cleanText(u.lostReason || "—", 200) : null;
-      if (lead.stage !== u.stage || (lead.lost_reason || null) !== reason) await step("stage", { fields: { stage: u.stage, lost_reason: reason }, data: { from: lead.stage, to: u.stage, lost_reason: reason, via } });
+      const closeFu = Stages.isClosed(u.stage) && lead.follow_up_status === "open" ? CLEAR_FOLLOW_UP : {};
+      if (lead.stage !== u.stage || (lead.lost_reason || null) !== reason) await step("stage", { fields: { stage: u.stage, lost_reason: reason, ...closeFu }, data: { from: lead.stage, to: u.stage, lost_reason: reason, via } });
     }
     if (u.followUp) {
       const f = u.followUp;
@@ -578,7 +581,8 @@ async function applyUpdate(pool, actor, key, u, { now = new Date() } = {}) {
 async function recordDeal(client, actor, leadId, { dealId, ref, price, unitCode }, now = new Date()) {
   const lead = await loadLead(client, actor.agency_id, leadId, { forUpdate: true });
   if (!lead) return null;
-  return applyChange(client, actor, lead, "deal", { fields: { stage: "won", lost_reason: null }, data: { deal_id: dealId, ref, price, unit_code: unitCode, from: lead.stage } }, now);
+  const closeFu = lead.follow_up_status === "open" ? CLEAR_FOLLOW_UP : {};
+  return applyChange(client, actor, lead, "deal", { fields: { stage: "won", lost_reason: null, ...closeFu }, data: { deal_id: dealId, ref, price, unit_code: unitCode, from: lead.stage } }, now);
 }
 
 /** Undoes a set of events (newest first); stops at the first that can't be undone. */
@@ -592,7 +596,7 @@ async function undoMany(pool, actor, eventIds, { now = new Date() } = {}) {
 }
 
 /** Managers only: assign to a broker of the agency, or back to the unassigned pool (null). */
-async function assignLead(pool, actor, key, toBrokerId, { version = null, now = new Date(), notify = true, requestId = null } = {}) {
+async function assignLead(pool, actor, key, toBrokerId, { version = null, now = new Date(), notify = true, requestId = null, note = null } = {}) {
   const denied = await require("../lib/entitlements").assertAllowed(pool, actor, "assignLeads");
   if (denied) return denied;
   let target = null;
@@ -607,6 +611,7 @@ async function assignLead(pool, actor, key, toBrokerId, { version = null, now = 
   const agencyOpen = await LeadScope.open(pool, actor);
   if (!Authz.canReassignLead(actor, found, target ? target.team_lead_id : null, target ? target.id : null, agencyOpen)) return { error: "forbidden" };
   const deadline = target && target.id !== actor.id ? await LeadRules.deadlineFor(pool, actor.agency_id, now) : null;
+  const handoverNote = cleanText(note, NOTE_MAX);
   const r = await mutate(pool, actor, key, { kind: "assigned", version, manage: false, now, requestId, takeUnassigned: agencyOpen }, (lead) =>
     lead.assigned_broker_id === (target?.id || null)
       ? { unchanged: true }
@@ -618,7 +623,7 @@ async function assignLead(pool, actor, key, toBrokerId, { version = null, now = 
             response_due_at: deadline && lead.stage === "new" && !lead.last_contact_at ? deadline.toISOString() : null,
             response_jumps: 0
           },
-          data: { from: lead.assigned_broker_id, to: target?.id || null, to_name: target?.name || null }
+          data: { from: lead.assigned_broker_id, to: target?.id || null, to_name: target?.name || null, ...(handoverNote ? { handover_note: handoverNote } : {}) }
         }
   );
   if (r.ok && !r.replay && target && target.id !== actor.id) await pool.query("UPDATE brokers SET last_lead_at = $2 WHERE id = $1", [target.id, now.toISOString()]);
@@ -656,7 +661,8 @@ async function setStage(pool, actor, key, { stage, lostReason = null, version = 
   return mutate(pool, actor, key, { kind: "stage", version, now }, (lead) => {
     const reason = stage === "lost" ? cleanText(lostReason, 200) : null;
     if (lead.stage === stage && (lead.lost_reason || null) === reason) return { unchanged: true };
-    return { fields: { stage, lost_reason: reason }, data: { from: lead.stage, to: stage, lost_reason: reason } };
+    const closeFu = Stages.isClosed(stage) && lead.follow_up_status === "open" ? CLEAR_FOLLOW_UP : {};
+    return { fields: { stage, lost_reason: reason, ...closeFu }, data: { from: lead.stage, to: stage, lost_reason: reason } };
   });
 }
 
@@ -797,12 +803,23 @@ function contactChange(lead, actor, now, outcome = null) {
   if (!lead.last_contact_at && lead.assigned_at && lead.assigned_broker_id === actor.id && lead.created_by_broker_id !== actor.id) {
     data.response_min = Rules.minutesBetween(lead.assigned_at, now);
   }
-  const fields = { last_contact_at: now.toISOString(), stage: outcome === "no_answer" ? lead.stage : Stages.stageAfterContact(lead.stage), response_due_at: null };
-  // Any contact clears a stale no_answer; an explicit outcome (answered, no_answer) is kept as given.
+  const unreached = outcome && Stages.UNREACHED_OUTCOMES.includes(outcome);
+  const nextStage = unreached || outcome === "call_later"
+    ? lead.stage
+    : outcome === "interested" && ["new", "contacted"].includes(lead.stage)
+      ? "interested"
+      : Stages.stageAfterContact(lead.stage);
+  // Keep last_contact_at unchanged when the client wasn't reached (no_answer/busy), while still ending the first-response SLA clock.
+  const fields = {
+    ...(unreached ? {} : { last_contact_at: now.toISOString() }),
+    stage: nextStage,
+    response_due_at: null
+  };
+  // Any reached contact clears a stale retry outcome; an explicit outcome is kept as given.
   if (outcome) {
     fields.last_call_outcome = outcome;
     data.outcome = outcome;
-  } else if (lead.last_call_outcome === "no_answer") fields.last_call_outcome = "answered";
+  } else if (["no_answer", "busy", "call_later"].includes(lead.last_call_outcome)) fields.last_call_outcome = "answered";
   return { fields, data };
 }
 
@@ -1101,7 +1118,7 @@ function searchWhere(f, where, add, now, slaOn = false) {
   if (f.created?.until) add("l.created_at < ?", f.created.until.toISOString());
   if (f.windowFrom && f.queue === "uncontacted") add("l.created_at >= ?", f.windowFrom);
   // Contacted, still open, nothing done for 14+ days (the home's stuck-leads card).
-  if (f.queue === "stuck") add(`(l.stage <> 'new' OR l.last_contact_at IS NOT NULL) AND l.stage NOT IN ${Stages.CLOSED_SQL} AND l.last_activity_at < ?`, new Date(now.getTime() - 14 * 86_400_000).toISOString(), where);
+  if (f.queue === "stuck") add(`(l.stage <> 'new' OR l.last_contact_at IS NOT NULL OR l.last_call_outcome IS NOT NULL) AND l.stage NOT IN ${Stages.CLOSED_SQL} AND l.last_activity_at < ?`, new Date(now.getTime() - 14 * 86_400_000).toISOString(), where);
   if (f.queue === "unassigned") where.push(`l.assigned_broker_id IS NULL AND l.stage NOT IN ${Stages.CLOSED_SQL}`);
   if (f.queue === "uncontacted") where.push("l.stage = 'new' AND l.last_contact_at IS NULL");
   if (f.queue === "delayed-first-contact") {

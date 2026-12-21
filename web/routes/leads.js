@@ -111,7 +111,13 @@ function viewingSection({ lead, viewing: v, unit, path, hidden, lang, slots, pic
     <p>${VIEWING_STATUS[v.status][lang === "en" ? 1 : 0]}</p>
     ${v.status === "reschedule" && v.client_proposed_at ? html`<p>${L(lang, "الميعاد اللي اقترحه", "Suggested time")}: <strong>${Viewings.whenLabel(v.client_proposed_at, lang)}</strong></p>` : ""}
     ${v.status === "reschedule" && v.client_note ? html`<p>💬 ${v.client_note}</p>` : ""}
-    ${open ? html`<div class="row">${Kit.button({ href: `${path}/viewing.ics`, label: L(lang, "ضيفها للتقويم", "Add to my calendar"), variant: "quiet" })}<a class="btn secondary" href="${Viewings.googleCalendarUrl(entry)}" target="_blank" rel="noopener">Google Calendar</a></div>` : ""}
+    ${open ? html`<div class="row">${Kit.button({ href: `${path}/viewing.ics`, label: L(lang, "ضيفها للتقويم", "Add to my calendar"), variant: "quiet" })}<a class="btn secondary" href="${Viewings.googleCalendarUrl(entry)}" target="_blank" rel="noopener">Google Calendar</a></div>
+    <div class="row" data-viewing-outcomes>
+      <form method="post" action="${path}/stage" class="inline">${hidden}<input type="hidden" name="stage" value="negotiation">${Kit.button({ label: L(lang, "مهتم (تفاوض)", "Interested → Negotiation"), variant: "quiet" })}</form>
+      <form method="post" action="${path}/stage" class="inline">${hidden}<input type="hidden" name="stage" value="interested">${Kit.button({ label: L(lang, "عايز بدايل", "Needs alternatives"), variant: "quiet" })}</form>
+      <a class="ui-btn quiet" href="#follow-up">${L(lang, "محتاج وقت", "Needs time")}</a>
+      <form method="post" action="${path}/showing" class="inline">${hidden}<input type="hidden" name="came" value="0">${Kit.button({ label: L(lang, "مجاش المعاينة", "Didn't attend"), variant: "quiet" })}</form>
+    </div>` : ""}
   </div>`
     : ""}
   <form method="post" action="${path}/viewing" class="grid ui-compact-form">${hidden}
@@ -632,7 +638,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     });
     const warning = r.requestError ? "&requestWarning=1" : "";
     if (r.outcome === "created") return res.redirect(303, `${V.leadPath(r.lead)}?saved=1${warning}`);
-    if (r.outcome === "merged") return res.redirect(303, `${V.leadPath(r.lead)}?known=1${warning}`);
+    if (r.outcome === "merged") return res.redirect(303, `${V.leadPath(r.lead)}?known=1${r.wasClosed ? "&closed=1" : ""}${warning}`);
     if (r.outcome === "colleague") {
       return formPage(req, res, { values: {}, notice: L(lang, "👥 الليد ده متسجل مع زميل. مديرك اتبلّغ وهو هيقرر.", "👥 This client is already registered with a colleague. Your manager has been told and will decide.") }, 409);
     }
@@ -672,6 +678,8 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     const unit = lead.follow_up_listing_id ? (await pool.query("SELECT * FROM listings WHERE " + Vis.units("listings") + " AND id = $1 AND agency_id = $2", [lead.follow_up_listing_id, broker.agency_id])).rows[0] : null;
     // The viewing place starts from the unit's agency-only pin when this broker may see it.
     if (unit && (await UnitPrivacy.canSee(pool, broker, unit))) unit.mapsUrl = UnitPrivacy.mapsUrl(await UnitPrivacy.pinOf(pool, unit));
+    const mergeOther = manager && req.query.merge_other ? String(req.query.merge_other).trim() : "";
+    const mergePreview = mergeOther ? await LeadMerge.preview(pool, broker, lead.id, mergeOther) : null;
     const path = V.leadPath(lead);
     const slots = await pickerData(pool, broker, lead, lang);
     const hidden = html`<input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="version" value="${lead.version}">`;
@@ -685,6 +693,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
           ? html` <form method="post" action="${path}/undo" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="event" value="${undoEvent}">${Kit.button({ label: L(lang, "تراجع", "Undo"), variant: "quiet", size: "sm", icon: "undo" })}</form>`
           : ""}</div>` : ""}
 ${V.leadHeader(lead, lang)}
+${V.nextActionCard(require("../../domain/leadNextAction").forLead(lead, { viewing, lang }), lead, lang)}
 <div class="lead-edit-grid">
 <section class="card stageform" id="stage"><h2>${L(lang, "المرحلة", "Stage")}</h2>
   <form method="post" action="${path}/stage" id="change-stage">${hidden}</form>
@@ -692,7 +701,9 @@ ${V.leadHeader(lead, lang)}
     ${Stages.STAGES.map(s => s === "lost"
       ? html`<details class="stage-loss"><summary class="ui-chip stage-choice"${lead.stage === s ? html` aria-current="step"` : ""}>${Stages.stageLabel(s, lang)}</summary>
         <form method="post" action="${path}/stage">${hidden}<input type="hidden" name="stage" value="lost">
-          <label>${L(lang, "ليه الليد ما تمّش؟", "Why lost")}<input name="lost_reason" required pattern=".*\\S.*" maxlength="200" value="${lead.lost_reason || ""}"></label>
+          <label>${L(lang, "ليه الليد ما تمّش؟", "Why lost")}<input name="lost_reason" list="lost-reason-presets" required pattern=".*\\S.*" maxlength="200" value="${lead.lost_reason || ""}"></label>
+          <datalist id="lost-reason-presets">${Stages.LOST_REASONS.map(([, ar, en]) => html`<option value="${lang === "en" ? en : ar}"></option>`)}</datalist>
+          <p class="muted small">${L(lang, "لو هيأجّل الشرا بس لسه مهتم، اختار «قدام شوية» بدل «ما تمّتش».", "If they're just postponing, use 'Future opportunity' instead of 'Lost'.")}</p>
           ${Kit.button({ label: L(lang, "تأكيد إن الديل ما تمّش", "Confirm lost") })}
         </form></details>`
       : html`<button class="ui-chip stage-choice" form="change-stage" type="submit" name="stage" value="${s}" aria-pressed="${s === lead.stage ? "true" : "false"}"${s === lead.stage ? html` disabled` : ""}>${Stages.stageLabel(s, lang)}</button>`)}
@@ -702,7 +713,7 @@ ${V.leadHeader(lead, lang)}
   <form method="post" action="${path}/note" class="stack">${hidden}<textarea name="text" rows="2" maxlength="1000" required></textarea>${Kit.button({ label: L(lang, "سجّل التحديث", "Save update"), variant: "quiet" })}</form>
 </section>
 </div>
-<div class="lead-actions"><form method="post" action="${path}/contacted">${hidden}${Kit.button({ label: L(lang, "كلمته", "I called"), variant: "quiet", icon: "check" })}${Kit.button({ label: L(lang, "ما ردش", "No answer"), name: "outcome", value: "no_answer", variant: "quiet", icon: "phone", data: { "no-answer": true } })}</form>
+<div class="lead-actions"><form method="post" action="${path}/contacted">${hidden}${Kit.button({ label: L(lang, "كلمته", "I called"), variant: "quiet", icon: "check" })}${Kit.button({ label: L(lang, "ما ردش", "No answer"), name: "outcome", value: "no_answer", variant: "quiet", icon: "phone", data: { "no-answer": true } })}${Kit.button({ label: Stages.callOutcomeLabel("busy", lang), name: "outcome", value: "busy", variant: "quiet" })}${Kit.button({ label: Stages.callOutcomeLabel("call_later", lang), name: "outcome", value: "call_later", variant: "quiet" })}${Kit.button({ label: Stages.callOutcomeLabel("interested", lang), name: "outcome", value: "interested", variant: "quiet" })}${Kit.button({ label: Stages.callOutcomeLabel("not_interested", lang), name: "outcome", value: "not_interested", variant: "quiet" })}${Kit.button({ label: Stages.callOutcomeLabel("wrong_number", lang), name: "outcome", value: "wrong_number", variant: "quiet" })}</form>
   ${mayNudge(broker) && lead.assigned_broker_id && lead.assigned_broker_id !== broker.id && !Stages.isClosed(lead.stage) ? html`<form method="post" action="${path}/nudge"><input type="hidden" name="back_to" value="${path}">${Kit.button({ label: L(lang, "اطلب تحديث من البروكر", "Ask the broker for an update"), variant: "quiet", icon: "bell", data: { "nudge-one": true } })}</form>` : ""}
   <form method="post" action="${path}/draft" class="ui-action-hint">${hidden}${Kit.button({ label: L(lang, "اكتبلي رسالة متابعة", "Draft a follow-up message"), variant: "quiet", icon: "chat", data: { ai: "follow_up" } })}${tip(templatesFor(clientLangOf(lead, lang)).draft, lang)}</form>
   <a class="ui-btn quiet" href="/app/deals/new?lead=${Card.refLabel(lead.ref)}">${icon("deal", 17)} ${L(lang, "سجل صفقة", "Record deal")}</a></div>
@@ -781,6 +792,7 @@ ${manager && (!broker.workspace || require("../../domain/segments").allows(broke
   ? html`<section class="card" id="assign"><h2>🧑‍💼 ${L(lang, "تسليم لبروكر", "Assign")}</h2>
   <form method="post" action="${path}/assign" class="row">${hidden}
     <select name="broker"><option value="">${L(lang, "مش متسلم لحد", "Unassigned")}</option>${brokers.map((b) => html`<option value="${b.id}"${b.id === lead.assigned_broker_id ? html` selected` : ""}>${V.brokerLabel(b, lang)}</option>`)}</select>
+    <input name="note" maxlength="500" placeholder="${L(lang, "ملاحظة تسليم (اختياري)", "Handover note (optional)")}">
     ${Kit.button({ label: L(lang, "تسليم", "Assign") })}
   </form>
 </section>`
@@ -788,8 +800,16 @@ ${manager && (!broker.workspace || require("../../domain/segments").allows(broke
 ${manager
   ? html`<section class="card" id="merge"><h2>🔗 ${L(lang, "دمج ليد مكرر", "Merge a duplicate")}</h2>
   <p class="muted">${L(lang, "لو الليد ده متسجل مرتين برقمين مختلفين: اكتب رقم السجل التاني (L-…) مرتين، وكل حاجة فيه (أرقامه، تاريخه، طلباته، معايناته، صفقاته) هتتنقل هنا، والسجل التاني هيتمسح. مش هينفع تتراجع بعد كده.", "If this client is saved twice under two numbers: type the other record's reference (L-…) twice; everything on it (numbers, history, requests, showings, deals) moves here and the other record is deleted. This can't be undone.")}</p>
+  <form method="get" action="${path}#merge" class="row">
+    <label>${L(lang, "معاينة التعارضات", "Preview conflicts")}<input name="merge_other" dir="ltr" placeholder="L-0042" size="8" value="${mergeOther}"></label>
+    <button type="submit" class="secondary">${L(lang, "اعرض التعارضات", "Check conflicts")}</button>
+  </form>
+  ${mergePreview?.ok ? html`<div class="notice${mergePreview.conflicts.length ? " warn" : " ok"}" data-merge-preview>
+    <p><strong>${mergePreview.conflicts.length ? L(lang, "راجع التعارضات قبل الدمج:", "Review conflicts before merging:") : L(lang, "مفيش تعارضات — جاهز للدمج.", "No conflicts — ready to merge.")}</strong></p>
+    ${mergePreview.conflicts.length ? html`<ul>${mergePreview.conflicts.map((c) => html`<li>${({ stage: L(lang, `المرحلة: ${Stages.stageLabel(mergePreview.keep.stage, lang)} / ${Stages.stageLabel(mergePreview.drop.stage, lang)} → ${Stages.stageLabel(mergePreview.result.stage, lang)}`, `Stage: ${Stages.stageLabel(mergePreview.keep.stage, lang)} / ${Stages.stageLabel(mergePreview.drop.stage, lang)} → ${Stages.stageLabel(mergePreview.result.stage, lang)}`), assignee: L(lang, "الليد متسلم لبروكرين مختلفين", "Assigned to two different brokers"), follow_up: L(lang, "السجلين عندهم متابعة مفتوحة (هتفضل متابعة السجل ده)", "Both have open follow-ups (this record's stays active)"), phones_overflow: L(lang, "أكتر من 3 أرقام (الباقي هيتحفظ كملاحظة)", "More than 3 phone numbers (extras saved as a note)") })[c] || c}</li>`)}</ul>` : ""}
+  </div>` : mergePreview?.error ? html`<p class="bad-text">${L(lang, "مش لاقيين السجل التاني أو مش ينفع تدمجه.", "Other record not found or cannot be merged.")}</p>` : ""}
   <form method="post" action="${path}/merge" class="row">${hidden}
-    <label>${L(lang, "السجل التاني", "The other record")}<input name="other" required dir="ltr" placeholder="L-0042" size="8"></label>
+    <label>${L(lang, "السجل التاني", "The other record")}<input name="other" required dir="ltr" placeholder="L-0042" size="8" value="${mergePreview?.ok ? mergePreview.drop.ref : ""}"></label>
     <label>${L(lang, "اكتبه تاني للتأكيد", "Type it again to confirm")}<input name="confirm" required dir="ltr" size="8"></label>
     ${Kit.button({ label: L(lang, "ادمج هنا", "Merge into this one"), danger: true })}
   </form>
@@ -880,6 +900,11 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       note: L(lang, "✅ التحديث اتسجّل.", "✅ Update saved."),
       contacted: L(lang, "📞 اتسجل إنك كلمته.", "📞 Marked as contacted."),
       no_answer: L(lang, "📵 اتسجل إنه ما ردش.", "📵 Marked as no answer."),
+      busy: L(lang, "⏳ اتسجل إن الخط مشغول — حدّد ميعاد متابعة.", "⏳ Marked as busy — schedule a callback."),
+      call_later: L(lang, "📞 اتسجل إنه طلب نكلمه بعدين — حدّد ميعاد.", "📞 Marked as call later — pick a time."),
+      interested: L(lang, "👍 اتسجل إنه مهتم.", "👍 Marked as interested."),
+      not_interested: L(lang, "📝 اتسجل إنه مش مهتم — اقفل الليد بسبب لو خلصت.", "📝 Marked as not interested — mark lost with a reason if done."),
+      wrong_number: L(lang, "🗑️ اتسجل إنه رقم غلط — تقدر تحوله سبام.", "🗑️ Marked as wrong number — you can mark it junk."),
       assigned: L(lang, "✅ اتسلم.", "✅ Assigned."),
       undone: L(lang, "↩️ اتلغى.", "↩️ Undone."),
       merged: L(lang, "🔗 السجلين اتدمجوا في سجل واحد.", "🔗 The two records are now one."),
@@ -891,7 +916,10 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       viewing: L(lang, "✅ المعاينة اتحفظت. الرقم ده أرضي، ابعت اللينك بنفسك.", "✅ Showing saved. This number is a landline; send the link yourself.")
     };
     const key = req.query.saved ? "saved" : req.query.known ? "known" : req.query.done;
-    return leadPage(req, res, lead, { notice: req.query.requestWarning ? L(lang, "الليد اتحفظ، لكن الطلب متحفظش. راجع تبويب الطلبات.", "Lead saved, but the client request could not be saved. Check the Requests tab.") : done[key] || null, undoEvent: /^\d+$/.test(String(req.query.undo || "")) ? req.query.undo : null });
+    const closedKnown = req.query.known && req.query.closed
+      ? L(lang, "⚠️ العميل ده كان مقفول قبل كده واتضاف له الاستفسار الجديد. راجع المرحلة وحدّد متابعة جديدة لو هتكمل معاه.", "⚠️ This returning client was closed before; the new inquiry was added. Review the stage and schedule a fresh follow-up.")
+      : null;
+    return leadPage(req, res, lead, { notice: req.query.requestWarning ? L(lang, "الليد اتحفظ، لكن الطلب متحفظش. راجع تبويب الطلبات.", "Lead saved, but the client request could not be saved. Check the Requests tab.") : closedKnown || done[key] || null, undoEvent: /^\d+$/.test(String(req.query.undo || "")) ? req.query.undo : null });
   });
 
   /** One write: the service result → redirect with Undo, or the page again with a 409/422/403. */
@@ -1010,6 +1038,8 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     const lead = await loadOr404(req, next);
     if (!lead) return;
     const lang = langOf(req);
+    const mergeOther = manager && req.query.merge_other ? String(req.query.merge_other).trim() : "";
+    const mergePreview = mergeOther ? await LeadMerge.preview(pool, broker, lead.id, mergeOther) : null;
     const path = V.leadPath(lead);
     const days = [];
     const start = Stages.fromCairoLocal(Stages.toCairoLocal(new Date()).slice(0, 10) + "T00:00");
@@ -1040,8 +1070,8 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     const outcome = req.body.outcome || null;
     if (outcome && !Stages.CALL_OUTCOMES.includes(outcome)) return { error: "invalid_update" };
     return Leads.markContacted(pool, actor(req), lead.id, { outcome, version });
-  }, (req) => (req.body.outcome === "no_answer" ? "no_answer" : "contacted"));
-  write("assign", (req, lead, version) => Leads.assignLead(pool, actor(req), lead.id, req.body.broker || null, { version }), "assigned");
+  }, (req) => (req.body.outcome && Stages.CALL_OUTCOMES.includes(req.body.outcome) && req.body.outcome !== "answered" ? req.body.outcome : "contacted"));
+  write("assign", (req, lead, version) => Leads.assignLead(pool, actor(req), lead.id, req.body.broker || null, { version, note: req.body.note }), "assigned");
   write("claim", (req, lead, version) => Leads.claimLead(pool, actor(req), lead.id, { version }), "assigned");
   // PDPL (Q9): agency owners export a client's data (zip, 10 an hour); managers erase a client (the last 4 digits).
   web.get("/leads/:ref/export", async (req, res, next) => {
@@ -1072,6 +1102,13 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
 
   // "Send to client": a share link with the lead, then WhatsApp opens on the client's chat with the message ready.
   // N8: managers merge a duplicate record into this one (services/leadMerge.js).
+  web.get("/leads/:ref/merge/preview", async (req, res, next) => {
+    const lead = await loadOr404(req, next);
+    if (!lead) return;
+    const out = await LeadMerge.preview(pool, actor(req), lead.id, String(req.query.other || "").trim());
+    if (out.error) return res.status(out.error === "forbidden" ? 403 : out.error === "not_found" ? 404 : 422).json({ error: out.error });
+    return res.json(out);
+  });
   web.post("/leads/:ref/merge", async (req, res, next) => {
     const lead = await loadOr404(req, next);
     if (!lead) return;

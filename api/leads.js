@@ -5,6 +5,7 @@
 
 const Leads = require("../services/leads");
 const Card = require("../domain/leadCard");
+const NextAction = require("../domain/leadNextAction");
 const { hidesAvatar } = require("../domain/avatars");
 const Stages = require("../domain/leadStages");
 const RateLimit = require("../lib/rateLimit");
@@ -41,9 +42,9 @@ function leadView(l) {
     lostReason: l.lost_reason || null,
     source: l.source || null,
     notes: l.notes || null,
-    nextFollowUpAt: l.follow_up_status === "open" && l.next_follow_up_at ? new Date(l.next_follow_up_at).toISOString() : null,
-    followUpKind: l.follow_up_status === "open" ? l.follow_up_kind : null,
-    followUpNote: l.follow_up_status === "open" ? l.follow_up_note || null : null,
+    nextFollowUpAt: !Stages.isClosed(l.stage) && l.follow_up_status === "open" && l.next_follow_up_at ? new Date(l.next_follow_up_at).toISOString() : null,
+    followUpKind: !Stages.isClosed(l.stage) && l.follow_up_status === "open" ? l.follow_up_kind : null,
+    followUpNote: !Stages.isClosed(l.stage) && l.follow_up_status === "open" ? l.follow_up_note || null : null,
     lastContactAt: l.last_contact_at ? new Date(l.last_contact_at).toISOString() : null,
     lastCallOutcome: l.last_call_outcome || null,
     assignee: l.assignee_name || null,
@@ -176,10 +177,15 @@ function register(api, { pool }) {
     const { broker } = req.session;
     const t = await Leads.timeline(pool, broker, req.params.ref, { limit: 20 });
     if (!t) return res.status(404).json({ error: "not_found" });
-    const showingAt = await Leads.openShowingAt(pool, broker.agency_id, t.lead.id);
+    const [showingAt, viewing] = await Promise.all([
+      Leads.openShowingAt(pool, broker.agency_id, t.lead.id),
+      Viewings.latestFor(pool, broker.agency_id, t.lead.id)
+    ]);
+    const nextAction = NextAction.forLead(t.lead, { viewing, showingAt, lang: broker.preferred_lang === "en" ? "en" : "ar" });
     res.json({
       lead: leadView(t.lead),
       showingAt: showingAt ? new Date(showingAt).toISOString() : null,
+      nextAction,
       canClaim: Authz.canClaimLead(broker, t.lead),
       canCollaborate: !Authz.canEditLead(broker, t.lead) && Authz.canCollaborateLead(broker, t.lead),
       canWork: Authz.canEditLead(broker, t.lead),
@@ -259,7 +265,7 @@ function register(api, { pool }) {
       campaignId: /^[0-9a-f-]{36}$/i.test(String(b.campaignId || "")) ? b.campaignId : undefined
     });
     if (r.outcome === "created") return res.status(201).json({ outcome: "created", lead: leadView(r.lead), requestError: r.requestError });
-    if (r.outcome === "merged") return res.json({ outcome: "merged", lead: leadView(r.lead), requestError: r.requestError });
+    if (r.outcome === "merged") return res.json({ outcome: "merged", lead: leadView(r.lead), wasClosed: Boolean(r.wasClosed), previousStage: r.previousStage || r.lead.stage, requestError: r.requestError });
     if (r.outcome === "colleague") return res.status(409).json({ error: "colleague" });
     if (r.outcome === "erased_before") return res.status(409).json({ error: "erased_before" });
     return res.status(ERRORS[r.error] || 422).json({ error: r.error || "invalid" });
@@ -294,9 +300,17 @@ function register(api, { pool }) {
     if (!lead) return;
     const b = req.body || {};
     if (b.brokerId && !UUID.test(String(b.brokerId))) return res.status(422).json({ error: "assignee" });
-    return answer(req, res, lead, await Leads.assignLead(pool, req.session.broker, lead.id, b.brokerId || null, { version: versionOf(b) }));
+    return answer(req, res, lead, await Leads.assignLead(pool, req.session.broker, lead.id, b.brokerId || null, { version: versionOf(b), note: b.note }));
   });
 
+  // Managers preview conflicts before merging two duplicate records.
+  api.get("/leads/:ref/merge/preview", async (req, res) => {
+    const lead = await load(req, res);
+    if (!lead) return;
+    const out = await LeadMerge.preview(pool, req.session.broker, lead.id, String(req.query.other || "").trim());
+    if (out.error) return res.status(out.error === "forbidden" ? 403 : out.error === "not_found" ? 404 : 422).json({ error: out.error });
+    return res.json(out);
+  });
   // Managers merge a duplicate record into this one; they erase a client (typing the last 4 digits). Same services as the website.
   api.post("/leads/:ref/merge", async (req, res) => {
     if (!(await writeGate(req, res))) return;
