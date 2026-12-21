@@ -27,12 +27,11 @@ test("one list for an agency: AI credits, units, users", async () => {
   expect(by.credits).toMatchObject({ used: 0, limit: 6000 });
 });
 
-test("the manager dashboard shows the limits; brokers can't open it; the guide explains them", async () => {
+test("the manager dashboard links to the limits; brokers can't open it; the guide explains them", async () => {
   const { agent } = await signIn(h, "admin");
   const dash = await agent.get("/app/dashboard?lang=en");
   expect(dash.status).toBe(200);
-  expect(dash.text).toContain('id="limits"');
-  for (const k of ["credits", "units", "seats"]) expect(dash.text).toContain(`data-quota="${k}"`);
+  expect(dash.text).toContain('href="/app/usage"'); // limits now live on the usage page (Dec 21)
   await h.seedBroker("owner");
   const plan = await (await signIn(h, "owner")).agent.get("/app/usage?lang=en"); // the credit request is the agency owner's
   expect(plan.text).toContain("data-credit-table");
