@@ -58,4 +58,16 @@ describe("leadNextAction.forLead", () => {
     // 9. Stage guidance for other active stages.
     expect(NextAction.forLead({ stage: "negotiation", last_contact_at: hours(-3) }, { now, lang: "en" })).toMatchObject({ code: "stage_guidance", title: "Follow up on offer" });
   });
+
+  test("completed viewing (explicit showingAt: null) does not resurface, while reschedule still does", () => {
+    expect(NextAction.forLead(
+      { stage: "viewing", last_contact_at: hours(-3) },
+      { viewing: { status: "confirmed", starts_at: hours(-2) }, showingAt: null, now }
+    ).code).toBe("stage_guidance");
+
+    expect(NextAction.forLead(
+      { stage: "viewing", last_contact_at: hours(-3) },
+      { viewing: { status: "reschedule", starts_at: hours(4), client_note: "tomorrow" }, showingAt: null, now }
+    ).code).toBe("viewing_reschedule");
+  });
 });

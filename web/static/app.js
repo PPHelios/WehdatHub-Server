@@ -2558,3 +2558,31 @@
   }
   apply();
 })();
+
+// Activate the enclosing CSS radio tab panel when jumping to an in-page anchor (e.g. #viewing, #follow-up, #merge).
+(function () {
+  "use strict";
+  function revealAnchor(hash) {
+    if (!hash || hash.length < 2) return false;
+    var target = document.getElementById(decodeURIComponent(hash.slice(1)));
+    if (!target) return false;
+    var panel = target.closest ? target.closest(".tab-panel[data-tab]") : null;
+    if (panel) {
+      var radio = document.getElementById(panel.getAttribute("data-tab"));
+      if (radio && radio.type === "radio") radio.checked = true;
+    }
+    requestAnimationFrame(function () { target.scrollIntoView({ behavior: "smooth", block: "start" }); });
+    return true;
+  }
+  document.addEventListener("click", function (e) {
+    var link = e.target.closest ? e.target.closest('a[href^="#"]') : null;
+    if (!link) return;
+    var href = link.getAttribute("href");
+    if (revealAnchor(href)) {
+      if (history && history.replaceState) history.replaceState(null, "", href);
+      e.preventDefault();
+    }
+  });
+  window.addEventListener("hashchange", function () { revealAnchor(location.hash); });
+  document.addEventListener("DOMContentLoaded", function () { if (location.hash) revealAnchor(location.hash); });
+})();

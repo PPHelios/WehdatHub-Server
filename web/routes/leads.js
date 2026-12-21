@@ -674,6 +674,8 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     for (const r of requests) r.matches = await LeadRequests.currentMatches(pool, broker.agency_id, r.filters, { limit: 3 });
     const brokers = manager ? await activeBrokers(pool, broker.agency_id) : [];
     const viewing = await Viewings.latestFor(pool, broker.agency_id, lead.id);
+    const showingAt = await Leads.openShowingAt(pool, broker.agency_id, lead.id);
+    const handoverEvent = tl ? tl.rows.find((e) => !e.undone_at && e.kind === "assigned" && e.data?.handover_note) : null;
     const leases = await Leases.forTenant(pool, broker.agency_id, lead.id);
     const unit = lead.follow_up_listing_id ? (await pool.query("SELECT * FROM listings WHERE " + Vis.units("listings") + " AND id = $1 AND agency_id = $2", [lead.follow_up_listing_id, broker.agency_id])).rows[0] : null;
     // The viewing place starts from the unit's agency-only pin when this broker may see it.
@@ -693,7 +695,8 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
           ? html` <form method="post" action="${path}/undo" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="event" value="${undoEvent}">${Kit.button({ label: L(lang, "تراجع", "Undo"), variant: "quiet", size: "sm", icon: "undo" })}</form>`
           : ""}</div>` : ""}
 ${V.leadHeader(lead, lang)}
-${V.nextActionCard(require("../../domain/leadNextAction").forLead(lead, { viewing, lang }), lead, lang)}
+${V.nextActionCard(require("../../domain/leadNextAction").forLead(lead, { viewing, showingAt, lang }), lead, lang)}
+${handoverEvent ? html`<div class="card notice" data-handover-note><strong>${L(lang, "ملاحظة التسليم", "Handover note")}:</strong> <span class="pre">${handoverEvent.data.handover_note}</span></div>` : ""}
 <div class="lead-edit-grid">
 <section class="card stageform" id="stage"><h2>${L(lang, "المرحلة", "Stage")}</h2>
   <form method="post" action="${path}/stage" id="change-stage">${hidden}</form>
@@ -713,7 +716,7 @@ ${V.nextActionCard(require("../../domain/leadNextAction").forLead(lead, { viewin
   <form method="post" action="${path}/note" class="stack">${hidden}<textarea name="text" rows="2" maxlength="1000" required></textarea>${Kit.button({ label: L(lang, "سجّل التحديث", "Save update"), variant: "quiet" })}</form>
 </section>
 </div>
-<div class="lead-actions"><form method="post" action="${path}/contacted">${hidden}${Kit.button({ label: L(lang, "كلمته", "I called"), variant: "quiet", icon: "check" })}${Kit.button({ label: L(lang, "ما ردش", "No answer"), name: "outcome", value: "no_answer", variant: "quiet", icon: "phone", data: { "no-answer": true } })}${Kit.button({ label: Stages.callOutcomeLabel("busy", lang), name: "outcome", value: "busy", variant: "quiet" })}${Kit.button({ label: Stages.callOutcomeLabel("call_later", lang), name: "outcome", value: "call_later", variant: "quiet" })}${Kit.button({ label: Stages.callOutcomeLabel("interested", lang), name: "outcome", value: "interested", variant: "quiet" })}${Kit.button({ label: Stages.callOutcomeLabel("not_interested", lang), name: "outcome", value: "not_interested", variant: "quiet" })}${Kit.button({ label: Stages.callOutcomeLabel("wrong_number", lang), name: "outcome", value: "wrong_number", variant: "quiet" })}</form>
+<div class="lead-actions">${Stages.isClosed(lead.stage) ? "" : html`<form method="post" action="${path}/contacted">${hidden}${Kit.button({ label: L(lang, "كلمته", "I called"), variant: "quiet", icon: "check" })}${Kit.button({ label: L(lang, "ما ردش", "No answer"), name: "outcome", value: "no_answer", variant: "quiet", icon: "phone", data: { "no-answer": true } })}${Kit.button({ label: Stages.callOutcomeLabel("busy", lang), name: "outcome", value: "busy", variant: "quiet" })}${Kit.button({ label: Stages.callOutcomeLabel("call_later", lang), name: "outcome", value: "call_later", variant: "quiet" })}${Kit.button({ label: Stages.callOutcomeLabel("interested", lang), name: "outcome", value: "interested", variant: "quiet" })}${Kit.button({ label: Stages.callOutcomeLabel("not_interested", lang), name: "outcome", value: "not_interested", variant: "quiet" })}${Kit.button({ label: Stages.callOutcomeLabel("wrong_number", lang), name: "outcome", value: "wrong_number", variant: "quiet" })}</form>`}
   ${mayNudge(broker) && lead.assigned_broker_id && lead.assigned_broker_id !== broker.id && !Stages.isClosed(lead.stage) ? html`<form method="post" action="${path}/nudge"><input type="hidden" name="back_to" value="${path}">${Kit.button({ label: L(lang, "اطلب تحديث من البروكر", "Ask the broker for an update"), variant: "quiet", icon: "bell", data: { "nudge-one": true } })}</form>` : ""}
   <form method="post" action="${path}/draft" class="ui-action-hint">${hidden}${Kit.button({ label: L(lang, "اكتبلي رسالة متابعة", "Draft a follow-up message"), variant: "quiet", icon: "chat", data: { ai: "follow_up" } })}${tip(templatesFor(clientLangOf(lead, lang)).draft, lang)}</form>
   <a class="ui-btn quiet" href="/app/deals/new?lead=${Card.refLabel(lead.ref)}">${icon("deal", 17)} ${L(lang, "سجل صفقة", "Record deal")}</a></div>
@@ -744,14 +747,16 @@ ${manager ? html`<p class="muted" data-merge-hint>🔗 ${L(lang, "نفس الل�
 
 
 <section class="card" id="follow-up"><h2>📅 ${L(lang, "المتابعة", "Follow-up")}</h2>
-  <p class="ui-form-hint">${L(lang, "حدد تذكير للمتابعة من غير ما تبعت رسالة للعميل.", "Set a reminder without messaging the client.")}</p>
+  ${Stages.isClosed(lead.stage)
+    ? html`<p class="muted" data-closed-scheduling>${L(lang, "الليد ده مقفول — غيّر المرحلة فوق لو عايز تفتحه وتجدول متابعة.", "This lead is closed — change the stage above to reopen and schedule a follow-up.")}</p>`
+    : html`<p class="ui-form-hint">${L(lang, "حدد تذكير للمتابعة من غير ما تبعت رسالة للعميل.", "Set a reminder without messaging the client.")}</p>
   <form method="post" action="${path}/follow-up" class="stack ui-compact-form" id="follow-up-form">${hidden}
     ${dateTimeField({ label: L(lang, "التاريخ والوقت بتوقيت القاهرة", "Date and time (Cairo)"), value: lead.follow_up_status === "open" ? Stages.toCairoLocal(lead.next_follow_up_at) : Stages.nextHourLocal(), slots })}<input type="hidden" name="kind" value="call">
     <label>${L(lang, "ملاحظة", "Note")}<input name="note" maxlength="300" value="${lead.follow_up_status === "open" ? lead.follow_up_note || "" : ""}"></label>
   </form>
   <div class="ui-row fu-actions">${Kit.button({ label: L(lang, "حفظ المتابعة", "Save follow-up"), attrs: { form: "follow-up-form" } })}
   ${lead.follow_up_status === "open" ? html`<form method="post" action="${path}/follow-up/done">${hidden}${Kit.button({ label: L(lang, "المتابعة خلصت", "Follow-up done"), variant: "quiet", icon: "check" })}</form>
-  <form method="post" action="${path}/follow-up/postpone">${hidden}${Kit.button({ label: L(lang, "أجّل يوم", "Postpone a day"), variant: "quiet", icon: "calendar" })}</form>` : ""}</div>
+  <form method="post" action="${path}/follow-up/postpone">${hidden}${Kit.button({ label: L(lang, "أجّل يوم", "Postpone a day"), variant: "quiet", icon: "calendar" })}</form>` : ""}</div>`}
 </section>
 
 ${leases.length

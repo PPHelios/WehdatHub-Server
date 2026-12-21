@@ -85,6 +85,12 @@ async function merge(pool, manager, keepKey, dropKey, { confirm = "", now = new 
     await client.query("UPDATE lease_history SET data = jsonb_set(data, '{tenant_lead_id}', to_jsonb($1::text)) WHERE data->>'tenant_lead_id' = $2 AND agency_id = $3", [keep.id, drop.id, keep.agency_id]);
     // The other record goes before the kept one takes its numbers (one primary number per agency).
     await client.query("DELETE FROM leads WHERE " + Vis.leads("leads") + " AND id = $1", [drop.id]);
+    if (Stages.isClosed(f.stage)) {
+      await client.query(
+        "UPDATE viewings SET status = 'cancelled', updated_at = $3 WHERE agency_id = $1 AND lead_id = $2 AND status IN ('proposed', 'confirmed', 'reschedule')",
+        [keep.agency_id, keep.id, now.toISOString()]
+      );
+    }
     const fu = f.follow_up || {};
     const { rows } = await client.query(
       `UPDATE leads SET phones = $2, name = $3, source = $4, lang = $5, notes = $6, stage = $7, lost_reason = $8, assigned_broker_id = $9,

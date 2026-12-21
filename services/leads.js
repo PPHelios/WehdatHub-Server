@@ -30,8 +30,8 @@ const LEAD_COLS = "l.*, a.name AS assignee_name, a.role AS assignee_role, a.avat
 const FROM_LEADS = "FROM leads l LEFT JOIN brokers a ON a.id = l.assigned_broker_id AND a.agency_id = l.agency_id LEFT JOIN brokers tl ON tl.id = a.team_lead_id AND tl.agency_id = l.agency_id LEFT JOIN brokers c ON c.id = l.created_by_broker_id AND c.agency_id = l.agency_id"; // vis:exempt: every use adds Vis.leads("l") to its WHERE
 
 // The fields each reversible event changes; undo puts them back.
-const FOLLOW_UP_FIELDS = ["next_follow_up_at", "follow_up_kind", "follow_up_listing_id", "follow_up_note", "follow_up_status", "follow_up_reminded_at"];
-const CLEAR_FOLLOW_UP = { next_follow_up_at: null, follow_up_kind: null, follow_up_listing_id: null, follow_up_note: null, follow_up_status: null, follow_up_reminded_at: null };
+const FOLLOW_UP_FIELDS = ["next_follow_up_at", "follow_up_kind", "follow_up_listing_id", "follow_up_note", "follow_up_status", "follow_up_reminded_at", "follow_up_reminded_steps"];
+const CLEAR_FOLLOW_UP = { next_follow_up_at: null, follow_up_kind: null, follow_up_listing_id: null, follow_up_note: null, follow_up_status: null, follow_up_reminded_at: null, follow_up_reminded_steps: [] };
 const REVERSIBLE = {
   stage: ["stage", "lost_reason", ...FOLLOW_UP_FIELDS],
   contacted: ["stage", "last_contact_at", "response_due_at", "last_call_outcome"],
@@ -476,7 +476,7 @@ async function syncOpenViewings(client, agencyId, leadId, kind, data, now) {
   const open = "agency_id = $1 AND lead_id = $2 AND status IN ('proposed', 'confirmed', 'reschedule')";
   if (kind === "follow_up_set" && data?.kind === "viewing" && data?.postponed && data.at) {
     await client.query(`UPDATE viewings SET starts_at = $3, updated_at = $4 WHERE ${open}`, [agencyId, leadId, data.at, now.toISOString()]);
-  } else if ((kind === "follow_up_set" && data?.kind === "viewing" && !data?.postponed) || (kind === "stage" && Stages.isClosed(data?.to))) {
+  } else if ((kind === "follow_up_set" && data?.kind === "viewing" && !data?.postponed) || kind === "deal" || (kind === "stage" && Stages.isClosed(data?.to))) {
     await client.query(`UPDATE viewings SET status = 'cancelled', updated_at = $3 WHERE ${open}`, [agencyId, leadId, now.toISOString()]);
   }
 }
@@ -561,10 +561,10 @@ async function applyUpdate(pool, actor, key, u, { now = new Date() } = {}) {
       const closeFu = Stages.isClosed(u.stage) && lead.follow_up_status === "open" ? CLEAR_FOLLOW_UP : {};
       if (lead.stage !== u.stage || (lead.lost_reason || null) !== reason) await step("stage", { fields: { stage: u.stage, lost_reason: reason, ...closeFu }, data: { from: lead.stage, to: u.stage, lost_reason: reason, via } });
     }
-    if (u.followUp) {
+    if (u.followUp && !Stages.isClosed(lead.stage)) {
       const f = u.followUp;
       await step("follow_up_set", {
-        fields: { next_follow_up_at: f.at.toISOString(), follow_up_kind: f.kind, follow_up_listing_id: f.listingId || null, follow_up_note: null, follow_up_status: "open", follow_up_reminded_at: null },
+        fields: { next_follow_up_at: f.at.toISOString(), follow_up_kind: f.kind, follow_up_listing_id: f.listingId || null, follow_up_note: null, follow_up_status: "open", follow_up_reminded_at: null, follow_up_reminded_steps: [] },
         data: { at: f.at.toISOString(), kind: f.kind, listing_id: f.listingId || null, via }
       });
     }

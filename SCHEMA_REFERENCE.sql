@@ -456,6 +456,39 @@ AS $function$
     '[^0-9a-z\u0621-\u064A\u0660-\u0669\u0671-\u06D3-]+', ' ', 'g'))
 $function$;
 
+CREATE OR REPLACE FUNCTION public.reset_lead_viewing_reminders()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+BEGIN
+  IF NEW.assigned_broker_id IS DISTINCT FROM OLD.assigned_broker_id THEN
+    UPDATE viewings
+       SET reminded_steps = '{}',
+           reminded_at = NULL
+     WHERE agency_id = NEW.agency_id
+       AND lead_id = NEW.id
+       AND status IN ('proposed', 'confirmed');
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.reset_viewing_reminders()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+BEGIN
+  IF NEW.starts_at IS DISTINCT FROM OLD.starts_at
+     OR NEW.lead_id IS DISTINCT FROM OLD.lead_id THEN
+    NEW.reminded_steps := '{}';
+    NEW.reminded_at := NULL;
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.set_listing_image_agency_id()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -1123,7 +1156,9 @@ CREATE TABLE IF NOT EXISTS public.viewings (
   client_note text,
   responded_at timestamp with time zone,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
-  updated_at timestamp with time zone DEFAULT now() NOT NULL
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  reminded_steps integer[] DEFAULT '{}'::integer[] NOT NULL,
+  reminded_at timestamp with time zone
 );
 
 CREATE TABLE IF NOT EXISTS public.developers (
@@ -3366,6 +3401,7 @@ CREATE INDEX unit_reference_agency_idx ON public.unit_reference USING btree (age
 CREATE INDEX usage_events_agency_event ON public.usage_events USING btree (agency_id, event, created_at DESC);
 CREATE INDEX usage_events_time ON public.usage_events USING btree (created_at);
 CREATE INDEX idx_viewings_lead ON public.viewings USING btree (agency_id, lead_id, created_at DESC);
+CREATE INDEX viewings_reminder_due_idx ON public.viewings USING btree (agency_id, starts_at, id) WHERE (status = ANY (ARRAY['proposed'::text, 'confirmed'::text]));
 CREATE INDEX wa_login_requests_phone_idx ON public.wa_login_requests USING btree (phone_normalized) WHERE (used_at IS NULL);
 CREATE INDEX idx_web_imports_broker ON public.web_imports USING btree (agency_id, broker_id, created_at DESC);
 CREATE INDEX web_imports_batch_id_idx ON public.web_imports USING btree (agency_id, broker_id, (((payload -> 'batch'::text) ->> 'id'::text))) WHERE ((kind = 'excel'::text) AND (((payload -> 'batch'::text) ->> 'id'::text) IS NOT NULL));
@@ -3384,6 +3420,7 @@ CREATE TRIGGER trg_deal_splits_same_agency BEFORE INSERT OR UPDATE ON public.dea
 CREATE CONSTRAINT TRIGGER trg_deal_total_balance AFTER INSERT OR UPDATE OF commission_total, external_share ON public.deals DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION deal_shares_balance();
 CREATE TRIGGER trg_deals_same_agency BEFORE INSERT OR UPDATE OF agency_id, lead_id, listing_id, closing_broker_id ON public.deals FOR EACH ROW EXECUTE FUNCTION deals_same_agency();
 CREATE TRIGGER trg_leads_reset_reminder_steps BEFORE UPDATE ON public.leads FOR EACH ROW EXECUTE FUNCTION leads_reset_reminder_steps();
+CREATE TRIGGER trg_leads_reset_viewing_reminders AFTER UPDATE OF assigned_broker_id ON public.leads FOR EACH ROW WHEN ((new.assigned_broker_id IS DISTINCT FROM old.assigned_broker_id)) EXECUTE FUNCTION reset_lead_viewing_reminders();
 CREATE TRIGGER trg_leads_same_agency BEFORE INSERT OR UPDATE OF agency_id, assigned_broker_id, created_by_broker_id, follow_up_listing_id ON public.leads FOR EACH ROW EXECUTE FUNCTION leads_same_agency();
 CREATE TRIGGER trg_set_listing_image_agency_id BEFORE INSERT ON public.listing_images FOR EACH ROW EXECUTE FUNCTION set_listing_image_agency_id();
 CREATE TRIGGER listings_analytics_price_ins AFTER INSERT ON public.listings FOR EACH ROW EXECUTE FUNCTION analytics_listing_price();
@@ -3393,6 +3430,7 @@ CREATE TRIGGER listings_subzone BEFORE INSERT OR UPDATE OF area_id, subzone_id O
 CREATE TRIGGER trg_listings_search_document BEFORE INSERT OR UPDATE ON public.listings FOR EACH ROW EXECUTE FUNCTION listings_search_document();
 CREATE TRIGGER trg_update_listings_timestamp BEFORE UPDATE ON public.listings FOR EACH ROW EXECUTE FUNCTION listings_touch_updated_at();
 CREATE TRIGGER map_places_subzone BEFORE INSERT OR UPDATE OF area_id, subzone_id ON public.map_places FOR EACH ROW EXECUTE FUNCTION area_subzone_check();
+CREATE TRIGGER trg_viewings_reset_reminders BEFORE UPDATE OF starts_at, lead_id ON public.viewings FOR EACH ROW EXECUTE FUNCTION reset_viewing_reminders();
 
 CREATE OR REPLACE VIEW public.agency_outbound_daily AS
 SELECT agency_id,

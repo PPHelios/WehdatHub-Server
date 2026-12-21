@@ -164,6 +164,7 @@
   | `192_wa_verify_poll.sql` | `trial_signups.poll_token_hash` / `verified_broker_id` and `wa_login_requests` (RLS on) for zero-outbound inbound WhatsApp verification and returning login polling. |
   | `193_web_imports_batch_idx.sql` | Partial index `web_imports_batch_id_idx` on `(agency_id, broker_id, (payload->'batch'->>'id'))` for fast lookup of split Excel import batch parts. |
   | `194_call_outcomes.sql` | Expands `leads_last_call_outcome_check` with `busy`, `interested`, `not_interested`, `wrong_number`, and `call_later`. |
+  | `195_viewing_reminders.sql` | Adds independent `reminded_steps` and `reminded_at` tracking on `viewings` with reset triggers so calls and viewings receive separate reminders without duplicates. |
 
 * **Non-Blocking Port Binding:** The HTTP server (`app.listen`) must bind immediately to `process.env.PORT` to satisfy Render health probes within the platform's timeout window. Heavy initialization tasks (font loading, recovery routines) must run asynchronously in the background.
 * **Graceful Termination & Drain Protocol:** On `SIGTERM` or `SIGINT`, the service enters a draining state:

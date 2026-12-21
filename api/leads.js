@@ -192,7 +192,7 @@ function register(api, { pool }) {
       canAssign: (!broker.workspace || require("../domain/segments").allows(broker.workspace, "assignLeads")) && (Authz.isManager(broker) || (Authz.isTeamLead(broker) && Authz.canEditLead(broker, t.lead))),
       timeline: t.rows.filter((e) => !e.undone_at).map((e) => ({
         id: String(e.id), kind: e.kind, at: new Date(e.created_at).toISOString(), by: e.broker_name || null,
-        text: e.data?.text || e.data?.note || null, stage: e.data?.stage || null,
+        text: e.data?.text || e.data?.note || e.data?.handover_note || null, stage: e.data?.stage || null,
         ...(e.kind === "assigned" && e.data?.routing_reason ? { explanation: Card.routingExplanation(e.data, broker.preferred_lang) } : {}),
         ...(e.kind === "follow_up_done" && e.data?.came === false ? { explanation: broker.preferred_lang === "en" ? "Did not come to the showing" : "العميل مجاش المعاينة" } : {})
       }))
