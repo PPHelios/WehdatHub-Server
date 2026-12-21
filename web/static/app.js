@@ -246,6 +246,62 @@
   // Passkeys (R6): add one in Settings (#passkeys), sign in with one on the sign-in page (#passkey-login).
   // Registration sends getPublicKey() (SPKI) and getAuthenticatorData(), so the server parses no CBOR.
   var hasPasskeys = !!(window.PublicKeyCredential && navigator.credentials);
+  // Inbound WhatsApp login polling: checks /app/login/whatsapp/status until verified, expired, or unrecoverable error.
+  (function () {
+    var box = document.querySelector("[data-wa-login-poll]");
+    if (!box) return;
+    var token = box.getAttribute("data-poll-token");
+    var csrf = box.getAttribute("data-csrf");
+    var next = box.getAttribute("data-next") || "/app/";
+    var ttlMin = parseInt(box.getAttribute("data-expires-minutes"), 10) || 15;
+    var deadline = Date.now() + ttlMin * 60000;
+    var statusEl = box.querySelector("[data-wa-status]");
+    var retryEl = box.querySelector("[data-wa-retry]");
+    var stopped = false;
+    var failures = 0;
+    var maxFailures = 5;
+    var stop = function (attr, fallback) {
+      stopped = true;
+      if (statusEl) statusEl.textContent = box.getAttribute(attr) || fallback;
+      if (retryEl) retryEl.hidden = false;
+    };
+    var poll = function () {
+      if (stopped) return;
+      var remaining = deadline - Date.now();
+      if (remaining <= 0) return stop("data-expired-msg", "Expired");
+      if (document.hidden) return setTimeout(poll, 2500);
+      var ac = typeof AbortController === "function" ? new AbortController() : null;
+      var reqTimer = ac ? setTimeout(function () { ac.abort(); }, Math.min(10000, remaining)) : null;
+      fetch("/app/login/whatsapp/status", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ _csrf: csrf, pollToken: token, next: next }),
+        signal: ac ? ac.signal : undefined
+      }).then(function (r) {
+        if (reqTimer) clearTimeout(reqTimer);
+        if (r.status === 403) { stop("data-csrf-msg", "Session expired. Please try again."); return null; }
+        if (r.status === 429) { stop("data-ratelimit-msg", "Too many attempts. Please wait and try again."); return null; }
+        if (!r.ok) throw new Error("http_" + r.status);
+        failures = 0;
+        return r.json();
+      }).then(function (data) {
+        if (!data || stopped) return;
+        if (data.status === "verified") { stopped = true; location.assign(data.next || next); return; }
+        if (data.status === "expired") return stop("data-expired-msg", "Expired");
+        if (data.status === "not_found") return stop("data-notfound-msg", "Not found");
+        setTimeout(poll, 2500);
+      }).catch(function () {
+        if (reqTimer) clearTimeout(reqTimer);
+        if (stopped) return;
+        if (Date.now() >= deadline) return stop("data-expired-msg", "Expired");
+        failures += 1;
+        if (failures >= maxFailures) return stop("data-error-msg", "Connection error. Please try again.");
+        setTimeout(poll, 4000);
+      });
+    };
+    setTimeout(poll, 2000);
+  })();
   function pkSay(box, t) { var p = box && box.querySelector("[data-passkey-status]"); if (p) p.textContent = t; }
   document.addEventListener("DOMContentLoaded", function () {
     var box = document.getElementById("passkey-login");
@@ -698,6 +754,60 @@
   document.addEventListener("dragend", function () {
     if (dragged && dragged.parentNode) dragged.parentNode.dispatchEvent(new CustomEvent("sorted", { bubbles: true }));
     dragged = null;
+  });
+  // Shared drag-and-drop file picker ([data-dropzone]): used by unit and lead imports.
+  function updateDropzone(zone) {
+    var input = zone.querySelector("input[type=file]");
+    var picked = zone.querySelector("[data-dropzone-picked]");
+    var nameEl = zone.querySelector("[data-dropzone-name]");
+    var sizeEl = zone.querySelector("[data-dropzone-size]");
+    var file = input && input.files && input.files[0];
+    if (!picked) return;
+    if (!file) { picked.hidden = true; zone.classList.remove("has-file"); return; }
+    nameEl.textContent = file.name;
+    sizeEl.textContent = file.size >= 1048576 ? (file.size / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(file.size / 1024)) + " KB";
+    picked.hidden = false;
+    zone.classList.add("has-file");
+  }
+  document.addEventListener("dragenter", function (e) {
+    var z = e.target.closest && e.target.closest("[data-dropzone]");
+    if (!z) return;
+    e.preventDefault();
+    z.classList.add("is-over");
+  });
+  document.addEventListener("dragover", function (e) {
+    var z = e.target.closest && e.target.closest("[data-dropzone]");
+    if (!z) return;
+    e.preventDefault();
+    z.classList.add("is-over");
+  });
+  document.addEventListener("dragleave", function (e) {
+    var z = e.target.closest && e.target.closest("[data-dropzone]");
+    if (z && (!e.relatedTarget || !z.contains(e.relatedTarget))) z.classList.remove("is-over");
+  });
+  document.addEventListener("drop", function (e) {
+    var z = e.target.closest && e.target.closest("[data-dropzone]");
+    if (!z) return;
+    e.preventDefault();
+    z.classList.remove("is-over");
+    var input = z.querySelector("input[type=file]");
+    if (!input || !e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+    input.files = e.dataTransfer.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  document.addEventListener("change", function (e) {
+    var z = e.target.closest && e.target.closest("[data-dropzone]");
+    if (z && e.target.type === "file") updateDropzone(z);
+  });
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest && e.target.closest("[data-dropzone-clear]");
+    if (!btn) return;
+    var z = btn.closest("[data-dropzone]");
+    var input = z && z.querySelector("input[type=file]");
+    if (!input) return;
+    input.value = "";
+    updateDropzone(z);
+    input.click();
   });
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-sortable] [data-move]");

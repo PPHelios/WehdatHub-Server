@@ -156,7 +156,33 @@ test("owner settings control new tier offers, verification and the granted allow
     const landing = JSON.parse((await anon.get("/?lang=en")).text.match(/id="wh-data">([\s\S]*?)<\/script>/)[1]);
     expect(landing.signupOpen).toBe(true);
     expect(landing.trial.days).toBe(14);
-    expect((await anon.get("/app/signup?lang=en")).text).toMatch(/Get the app/); // an open tier: the install page, not the closed notice
+    expect(landing.trial.solo).toMatchObject({ enabled: false, days: 14, credits: 80 });
+    expect(landing.trial.team).toMatchObject({ enabled: true, days: 9, credits: 175 });
+    const signupHtml = (await anon.get("/app/signup?lang=en")).text;
+    expect(signupHtml).toMatch(/Get the app/); // an open tier: the install page, not the closed notice
+    expect(signupHtml).not.toContain('data-trial-tier="solo"');
+    expect(signupHtml).toContain('data-trial-tier="team"');
+    expect(signupHtml).toContain("175 AI credits");
+    expect(signupHtml).toContain("data-after-trial");
+    expect(signupHtml).toContain("data-trial-faq");
+    // iPhone visitor when only Android URL is configured should see "coming soon" in the hero, not Google Play.
+    const prevAndroid = process.env.APP_ANDROID_URL;
+    const prevIos = process.env.APP_IOS_URL;
+    process.env.APP_ANDROID_URL = "https://play.google.com/store/apps/details?id=com.wehdathub";
+    delete process.env.APP_IOS_URL;
+    resetConfig();
+    try {
+      const iphoneHtml = (await anon.get("/app/signup?lang=en").set("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)")).text;
+      expect(iphoneHtml).toContain("data-hero-download-soon");
+      expect(iphoneHtml).toContain("iPhone app is coming soon");
+      expect(iphoneHtml).not.toContain("Get it on Google Play");
+    } finally {
+      if (prevAndroid === undefined) delete process.env.APP_ANDROID_URL;
+      else process.env.APP_ANDROID_URL = prevAndroid;
+      if (prevIos === undefined) delete process.env.APP_IOS_URL;
+      else process.env.APP_IOS_URL = prevIos;
+      resetConfig();
+    }
     expect((await submit({ tier: "solo" })).res.status).toBe(403);
     expect(texts(await h.tg(8813, contact("+201155556666", 8813)))).toMatch(/trial is closed/);
     const { token } = await submit({ tier: "team" });

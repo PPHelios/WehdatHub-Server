@@ -122,13 +122,17 @@ function register(api, { pool }) {
     });
     const figures = await Deals.pageCommissionFigures(pool, b, list.rows, filterOpts.shareOnly);
     return res.json({ items: list.rows.map((r) => ({
-      ...withCloserAvatar(dealForViewer(r, b)), commissionFigure: figures.get(r.id), allowed: Deals.allowedStatuses(b, r.status)
+      ...withCloserAvatar(dealForViewer(r, b)), commissionFigure: figures.get(r.id),
+      allowed: Authz.canEditDeal(b, r) ? Deals.allowedStatuses(b, r.status) : []
     })), more: list.more, totals, summary: list.summary, ...(dealSummary ? { dealSummary: summaryForViewer(dealSummary, b) } : {}), ...(commissionFigure ? { commissionFigure } : {}), statuses: Deals.STATUSES });
   });
 
   api.get("/deals/:ref", async (req, res) => {
     const deal = await Deals.getDeal(pool, req.session.broker, req.params.ref);
-    if (!deal) return res.status(404).json({ error: "not_found" });
+    if (!deal) {
+      const teamDeal = await Deals.getTeamDealSummary(pool, req.session.broker, req.params.ref);
+      return teamDeal ? res.json({ deal: teamDeal, editable: false, readOnly: true, leasePrompt: null }) : res.status(404).json({ error: "not_found" });
+    }
     const editable = Authz.canEditDeal(req.session.broker, deal);
     return res.json({ deal: dealForViewer(deal, req.session.broker), editable, leasePrompt: editable ? await Leases.promptFor(pool, req.session.broker, deal) : null });
   });
@@ -137,7 +141,10 @@ function register(api, { pool }) {
     const actor = req.session.broker;
     const operatorDeal = await Money.moneyDeal(pool, actor, req.params.ref);
     const deal = operatorDeal || await Deals.getDeal(pool, actor, req.params.ref);
-    if (!deal) return fail(res, { error: "not_found" });
+    if (!deal) {
+      const teamDeal = await Deals.getTeamDealSummary(pool, actor, req.params.ref);
+      return teamDeal ? res.json({ ok: true, balances: [], personal: [], teamSummary: teamDeal }) : fail(res, { error: "not_found" });
+    }
     const result = await (operatorDeal ? Money.listBalances : Money.listPersonalBalances)(pool, actor, deal.id);
     return result.ok ? res.json(result) : fail(res, result);
   });

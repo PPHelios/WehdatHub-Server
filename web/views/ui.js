@@ -7,6 +7,7 @@ const Charts = require("./charts");
 // pageHeading, card and field now live in the shared kit (views/kit); re-exported here so existing pages keep working.
 const { pageHeading, card } = require("./kit/heading");
 const { field } = require("./kit/field");
+const { button } = require("./kit/button");
 
 /** One KPI pill; `tone` (good|bad|warn) colours the delta and the delta text always stays visible. */
 function kpi({ label, value, delta = "", tone = "" }) {
@@ -138,4 +139,23 @@ function friendlyTime(value, lang, now = new Date()) {
 const menu = ({ label, ico = "more", items, cls = "", attrs = "" }) =>
   html`<details class="ui-menu${cls ? ` ${cls}` : ""}"${raw(attrs ? ` ${attrs}` : "")}><summary class="ui-btn quiet">${icon(ico, 17)} ${label}</summary><div class="ui-menu-list">${items}</div></details>`;
 
-module.exports = { friendlyTime, menu, pageHeading, sectionTabBar, shortcutLink, shortcutList, recordFacts, dateTimeField, workspaceSearch, workspaceFilters, monthPeriods, amountBar, kpi, card, seg, table, hbars, columns, tabBar, subTabs, periods, field, filterBar, dateFilter, ghostButton, kv };
+/** Accessible drag-and-drop file picker shared by unit and lead imports. */
+function fileDropzone({ name, accept, label, hint = "", lang, required = true }) {
+  const en = lang === "en";
+  return html`<div class="ui-dropzone" data-dropzone>
+  <label class="ui-dropzone-label">
+    ${icon("import", 20)}
+    <strong>${label}</strong>
+    ${hint ? html`<span class="muted">${hint}</span>` : ""}
+    <span class="ui-dropzone-cta">${en ? "Drag a file here or click to choose" : "اسحب الملف هنا أو اضغط لاختياره"}</span>
+    <input type="file" name="${name}" accept="${accept}"${required ? raw(" required") : ""}>
+  </label>
+  <div class="ui-dropzone-picked" data-dropzone-picked hidden>
+    <bdi data-dropzone-name></bdi>
+    <span class="muted" data-dropzone-size></span>
+    ${button({ label: en ? "Replace" : "تغيير", type: "button", variant: "quiet", size: "sm", attrs: { "data-dropzone-clear": "" } })}
+  </div>
+</div>`;
+}
+
+module.exports = { fileDropzone, friendlyTime, menu, pageHeading, sectionTabBar, shortcutLink, shortcutList, recordFacts, dateTimeField, workspaceSearch, workspaceFilters, monthPeriods, amountBar, kpi, card, seg, table, hbars, columns, tabBar, subTabs, periods, field, filterBar, dateFilter, ghostButton, kv };

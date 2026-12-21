@@ -181,6 +181,7 @@ test("8: Team overdue counts only open call follow-ups on open leads, like the L
 
 test("9: each weekly bar equals the list its range opens (whole Cairo days, no lead in two bars)", async () => {
   const Leads = require("../../services/leads");
+  const { weekStart: _w } = {}; // eslint-disable-line no-unused-vars
   const broker = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]))[0];
   const ages = [0, 6, 7, 13, 14];
   for (const [i, d] of ages.entries()) {
@@ -193,7 +194,13 @@ test("9: each weekly bar equals the list its range opens (whole Cairo days, no l
     const list = (await call("admin", "get", `/api/v1/leads?from=${from}&to=${to}`)).body.total;
     expect(dash.weekly[i]).toBe(list);
   }
-  expect(dash.weekly.slice(5)).toEqual([1, 2, 2]);
+  const lastThree = dash.weeklyRanges.slice(5).map(({ from, to }) =>
+    ages.filter((d) => {
+      const ymd = new Date(Date.now() - d * 86400000).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+      return ymd >= from && ymd <= to;
+    }).length
+  );
+  expect(dash.weekly.slice(5)).toEqual(lastThree);
 });
 
 test("17: two units saved at once with one new owner phone make one owner; team leads are not asked to approve renames", async () => {

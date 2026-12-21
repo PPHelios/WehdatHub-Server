@@ -2968,6 +2968,16 @@ main:has(.leadcard .pick:checked) { padding-block-end: 130px; }
 .sheet-review [data-batch-form="status_words"] > p:first-of-type::before { content: none; }
 .sheet-review [data-mapping-form] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
 .sheet-review [data-mapping-form] > :is(button, p) { grid-column: 1 / -1; justify-self: start; }
+.sheet-review .mapping-preview { width: 100%; border-collapse: collapse; display: block; overflow-x: auto; }
+.sheet-review .mapping-preview :is(th, td) { padding: 6px 10px; border-block-end: 1px solid var(--line); text-align: start; white-space: nowrap; }
+.sheet-review .mapping-preview th { color: var(--muted); font-weight: 600; }
+.ui-dropzone { border: 1.5px dashed var(--line); border-radius: var(--radius-field); background: var(--card-sub); padding: 16px; display: grid; gap: 10px; text-align: center; transition: border-color 120ms, background 120ms; }
+.ui-dropzone:is(.is-over, :focus-within) { border-color: var(--brand-line); background: var(--brand-soft); }
+.ui-dropzone-label { position: relative; display: grid; gap: 6px; justify-items: center; cursor: pointer; }
+.ui-dropzone-label input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.ui-dropzone-cta { color: var(--brand-ink); font-weight: 600; }
+.ui-dropzone-picked { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding-block-start: 8px; border-block-start: 1px solid var(--line); }
+.ui-dropzone.has-file .ui-dropzone-label { padding-block-end: 4px; }
 .sheet-review [data-row] :is([data-edit-open], [data-fix]) { justify-self: start; }
 .sheet-review [data-row]:has(input[name="rows"]:checked) { border-color: var(--brand-line); background: var(--brand-soft); }
 .sheet-review [data-kind] tr[data-row] { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); }

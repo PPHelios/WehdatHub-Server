@@ -44,10 +44,17 @@ function mountLanding(app, { pool, assets }) {
     const { enabled, tiers } = await Signup.trialSettings(pool);
     const signupOpen = enabled && Object.values(tiers).some((tier) => tier.enabled);
     const solo = tiers.solo;
+    const team = tiers.team;
     const data = {
       plans: Plans.PLANS.map((p) => ({ id: p.id, name: p.name, seats: p.seats, units: p.units >= Plans.UNLIMITED ? "unlimited" : p.units, credits: p.credits, prices: p.prices })),
       bundles: Plans.BUNDLES.map((b) => ({ credits: b.credits, price: b.priceEgp })),
-      trial: { days: solo.days, units: solo.units, credits: solo.credits },
+      trial: {
+        days: solo.days,
+        units: solo.units,
+        credits: solo.credits,
+        solo: { enabled: solo.enabled, days: solo.days, seats: solo.seats, units: solo.units, credits: solo.credits },
+        team: { enabled: team.enabled, days: team.days, seats: team.seats, units: team.units, credits: team.credits }
+      },
       demos: Array.from({ length: 4 }, (_, i) => assets.url(`landing/demo-${i}.webp`)),
       screens: Object.fromEntries(LANDING_SCREENS.map(name =>
         [name, Object.fromEntries(["ar", "en"].map(lang => [lang, assets.url(`landing/${name}-${lang}.webp`)]))])),

@@ -35,27 +35,81 @@ function card(lang, os, url, withQr) {
 </section>`;
 }
 
-function installPage(lang, { android, ios, ref, platform }) {
+const num = (n) => Number(n).toLocaleString("en-US");
+
+function trialTierCard(lang, key, tier) {
+  const isTeam = key === "team";
+  return html`<section class="ui-card stack" data-trial-tier="${key}">
+  <h2>${isTeam ? L(lang, "لو معاك فريق", "With a team") : L(lang, "لو شغال لوحدك", "Working solo")}</h2>
+  <ul>
+    <li><strong>${num(tier.days)}</strong> ${L(lang, "يوم مجانًا", "days free")}</li>
+    <li>${tier.seats === 1 ? L(lang, "حساب واحد", "1 user") : L(lang, `لحد ${num(tier.seats)} مستخدمين`, `Up to ${num(tier.seats)} users`)}</li>
+    <li>${L(lang, `${num(tier.units)} وحدة`, `${num(tier.units)} units`)}</li>
+    <li>${L(lang, `${num(tier.credits)} رصيد ذكاء اصطناعي طول التجربة`, `${num(tier.credits)} AI credits for the trial`)}</li>
+  </ul>
+</section>`;
+}
+
+function installPage(lang, { android, ios, ref, platform, tiers, waAvailable }) {
   const cards = [["android", android], ["ios", ios]].filter(([, url]) => url).sort(([a], [b]) => (b === platform) - (a === platform));
-  return html`<div class="ui-install">
+  const matchedCard = platform === "desktop" ? cards[0] || null : cards.find(([os]) => os === platform) || null;
+  const openTiers = [["solo", tiers.solo], ["team", tiers.team]].filter(([, t]) => t && t.enabled);
+  const comingSoon = platform === "ios"
+    ? L(lang, "نسخة الآيفون هتكون متاحة قريب.", "The iPhone app is coming soon.")
+    : L(lang, "نسخة الأندرويد هتكون متاحة قريب.", "The Android app is coming soon.");
+  return html`<div class="ui-install stack">
   <div class="card auth stack">
-    <h1>${L(lang, "نزّل التطبيق وابدأ تجربتك", "Get the app and start your trial")}</h1>
-    <p class="muted">${L(lang, "التسجيل بيتم من التطبيق.", "Sign-up happens in the app.")}</p>
-    <ol>
-      <li>${L(lang, "نزّل التطبيق", "Download the app")}</li>
-      <li>${L(lang, "دوس «ابدأ تجربة مجانية»", "Tap \"Start free trial\"")}</li>
-      <li>${L(lang, "أكّد رقمك على تيليجرام", "Confirm your number on Telegram")}</li>
-    </ol>
+    ${Kit.pageHeading({ title: L(lang, "جرّب وحدات هَب مجانًا", "Try WehdatHub free") })}
+    <p class="muted">${L(lang, "نظّم وحداتك وعملاءك ومتابعاتك من مكان واحد. ابدأ من غير فيزا أو أي التزام.", "Organize your units, leads and follow-ups in one place. Start with no credit card and no commitment.")}</p>
+    ${matchedCard
+      ? html`<div class="row" data-hero-download>
+      ${Kit.button({ href: platform === "desktop" ? "#install" : matchedCard[1], label: platform === "desktop" ? L(lang, "نزّل التطبيق وابدأ تجربتك", "Download the app to start") : L(lang, `نزّل من ${buttonLabel(lang, matchedCard[0], matchedCard[1])}`, `Get it on ${buttonLabel(lang, matchedCard[0], matchedCard[1])}`), attrs: platform === "desktop" ? {} : { rel: "noopener" } })}
+      ${Kit.button({ href: "/app/login?next=%2Fapp%2Fbilling", variant: "quiet", label: L(lang, "تسجيل الدخول", "Sign in") })}
+    </div>`
+      : cards.length
+        ? html`<div class="stack" data-hero-download-soon>
+      <p class="muted">${comingSoon}</p>
+      <div class="row">
+        ${Kit.button({ href: `/?lang=${lang}#try`, label: L(lang, "احجز عرض مباشر", "Book a live demo") })}
+        ${Kit.button({ href: "/app/login?next=%2Fapp%2Fbilling", variant: "quiet", label: L(lang, "تسجيل الدخول", "Sign in") })}
+      </div>
+    </div>`
+        : ""}
     ${ref ? html`<p>🎁 ${L(lang, "كود الدعوة بتاعك:", "Your invite code:")} <b dir="ltr">${ref}</b>. ${L(lang, "اكتبه وإنت بتسجل في التطبيق.", "Type it when you sign up in the app.")}</p>` : ""}
   </div>
+  ${openTiers.length ? html`<div class="ui-grid" data-trial-tiers>${openTiers.map(([key, tier]) => trialTierCard(lang, key, tier))}</div>` : ""}
+  <div class="ui-card stack">
+    <h2>${L(lang, "ابدأ في ٣ خطوات", "Start in 3 steps")}</h2>
+    <ol class="stack">
+      <li><strong>${L(lang, "نزّل التطبيق", "Download the app")}</strong></li>
+      <li><strong>${L(lang, "اختار تجربة مجانية", "Tap \"Start free trial\"")}</strong> — ${L(lang, "سجّل اسمك ورقم موبايلك واختار لو شغال لوحدك أو معاك فريق.", "Enter your name and mobile number and pick solo or team.")}</li>
+      <li><strong>${L(lang, "أكّد رقمك وابدأ", "Confirm your number and start")}</strong> — ${waAvailable
+        ? L(lang, "بننصحك بتيليجرام عشان الدخول والتنبيهات أسهل. ولو مش عندك تيليجرام، تقدر تأكّد رقمك عن طريق واتساب.", "We recommend Telegram for easier sign-in and alerts. If you don't use Telegram, you can confirm your number via WhatsApp.")
+        : L(lang, "بننصحك بتيليجرام عشان الدخول والتنبيهات يبقوا أسهل.", "We recommend Telegram for easier sign-in and alerts.")}</li>
+    </ol>
+  </div>
   ${cards.length
-    ? html`<div class="ui-grid">${cards.map(([os, url]) => card(lang, os, url, platform === "desktop"))}</div>`
+    ? html`<div class="ui-grid" id="install">${cards.map(([os, url]) => card(lang, os, url, platform === "desktop"))}</div>`
     : html`<p class="card notice">${L(lang, "التطبيق جاي قريب.", "The app is coming soon.")} <a href="/?lang=${lang}#try">${L(lang, "احجز عرض مباشر", "Book a live demo")}</a></p>`}
+  <section class="ui-card stack" data-after-trial>
+    <h2>${L(lang, "بعد التجربة إيه اللي هيحصل؟", "What happens after the trial?")}</h2>
+    <p class="muted">${L(lang, "لو حابب تكمّل، اختار الباقة المناسبة ليك من حسابك على الموقع. مفيش تجديد تلقائي أو خصم من غير موافقتك، وبياناتك مش بتتمسح.", "If you want to continue, choose a plan from your account on the website. There is no auto-renewal or surprise charge, and your data is never deleted.")}</p>
+    <div class="row">
+      ${Kit.button({ href: `/?lang=${lang}#plans`, variant: "quiet", label: L(lang, "شوف الباقات والأسعار", "See plans & pricing") })}
+      ${Kit.button({ href: "/app/login?next=%2Fapp%2Fbilling", label: L(lang, "عندك حساب؟ تسجيل الدخول وإدارة الاشتراك", "Already have an account? Sign in & manage billing") })}
+    </div>
+  </section>
+  <section class="ui-card stack" data-trial-faq>
+    <h2>${L(lang, "أسئلة سريعة", "Quick FAQs")}</h2>
+    <details><summary>${L(lang, "يعني إيه رصيد الذكاء الاصطناعي؟", "What are AI credits?")}</summary><p class="muted">${L(lang, "الرصيد بتستخدمه لما تطلب من الذكاء الاصطناعي يساعدك، زي إنه يحوّل فويس أو وصف مكتوب لبيانات وحدة. كل عملية ليها تكلفة تقدر تشوفها من صفحة الاستهلاك.", "Credits are used when AI helps you, like turning a voice note or text message into a unit listing. Each action's cost is listed on your Usage page.")}</p></details>
+    <details><summary>${L(lang, "لو الرصيد خلص، الحساب هيقف؟", "Does my account stop if credits run out?")}</summary><p class="muted">${L(lang, "لأ، طول ما اشتراكك أو تجربتك شغّالة تقدر تضيف وحدات يدوي، وتبحث وتتابع عملاءك. ولو محتاج ذكاء اصطناعي تقدر تشحن رصيد إضافي من الموقع.", "No. While your plan or trial is active you can still add units manually, search and follow up with leads. You can buy extra AI credits anytime from the website.")}</p></details>
+    <details><summary>${L(lang, "رصيد التجربة بيتجدد كل شهر؟", "Do trial credits reset monthly?")}</summary><p class="muted">${L(lang, "لأ، رصيد التجربة متاح مرة واحدة طول فترة التجربة. أما الباقات المدفوعة فليها رصيد شهري حسب الباقة.", "No, trial credits are one pool for the entire trial. Paid plans include a monthly credit pool.")}</p></details>
+  </section>
 </div>`;
 }
 
 function register(web, { pool, page }) {
-  const title = (lang) => L(lang, "نزّل التطبيق", "Get the app");
+  const title = (lang) => L(lang, "نزّل التطبيق وابدأ تجربتك", "Get the app & start your trial");
 
   // The old web form is gone: a stale POST gets a clean 404, not the login 401.
   web.post("/signup", (_req, res) => res.sendStatus(404));
@@ -64,10 +118,12 @@ function register(web, { pool, page }) {
     const lang = req.lang;
     const { enabled, tiers } = await Signup.trialSettings(pool);
     if (!enabled || !Object.values(tiers).some((tier) => tier.enabled)) return page(req, res, { title: title(lang), langSwitch: true, body: closedPage(lang) });
+    const cfg = getConfig();
+    const waAvailable = Boolean(cfg.whatsapp.enabled && process.env.WHATSAPP_BUSINESS_PHONE);
     const ua = req.get("user-agent") || "";
     const platform = /Android/i.test(ua) ? "android" : /iPhone|iPad|iPod/i.test(ua) ? "ios" : "desktop";
     res.set("Vary", "User-Agent");
-    return page(req, res, { title: title(lang), langSwitch: true, body: installPage(lang, { ...getConfig().appInstall, ref: Referrals.normalize(req.query.ref), platform }) });
+    return page(req, res, { title: title(lang), langSwitch: true, body: installPage(lang, { ...cfg.appInstall, ref: Referrals.normalize(req.query.ref), platform, tiers, waAvailable }) });
   });
 }
 

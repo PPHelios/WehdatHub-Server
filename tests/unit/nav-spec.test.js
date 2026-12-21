@@ -69,7 +69,7 @@ test("Plan & payment is a web-only menu row for managers and the owner (paying i
   for (const role of ["manager", "owner"]) expect(itemsOf(role)).toContain("plan");
   for (const role of ["broker", "team_lead"]) expect(itemsOf(role)).not.toContain("plan");
   const plan = Nav.forBroker(who("owner")).groups.flatMap((g) => g.items).find((i) => i.key === "plan");
-  expect(plan.web).toBe("/app/usage#plan");
+  expect(plan.web).toBe("/app/billing");
   expect(plan.app).toBeNull();
 });
 

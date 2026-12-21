@@ -37,6 +37,7 @@ describe("tabs", () => {
     expect(c.price_value).toBe("22k");
     expect(c.code).toBe("NC2");
     expect(c.area_value).toBe("152m");
+    expect(sheet.tabs[0].cols.find((col) => col.k === "price_value").src).toBe("shifted");
   });
 
   test("a tab with no header row has its columns recognised by what they hold", () => {
@@ -46,7 +47,32 @@ describe("tabs", () => {
     const sheet = buildSheet([{ name: "El Patio", rows: data }]);
     expect(sheet.tabs[0].mode).toBe("content");
     const c = sheet.rows[0].cells;
-    expect(c).toMatchObject({ owner_name: "Ahmed Hassan", owner_phone: "01001000000", property_type: "apartment", price_value: "30k", area_value: "120 m", code: "AB-1", compound: "El Patio" });
+    expect(c).toMatchObject({ owner_phone: "01001000000", property_type: "apartment", price_value: "30k", area_value: "120 m", code: "AB-1", compound: "El Patio" });
+    expect(c.owner_name).toBeUndefined();
+  });
+
+  test("an unnamed column containing 'Ready' or repeated single status words is not guessed as owner_name", () => {
+    const sheet = buildSheet([{ name: "Units", rows: [
+      row(1, "code", "price", "area", null),
+      row(2, "A1", "5m", 120, "Ready"),
+      row(3, "A2", "6m", 130, "Ready"),
+      row(4, "A3", "7m", 140, "Ready")
+    ] }]);
+    expect(sheet.rows[0].cells.owner_name).toBeUndefined();
+    const mixed = buildSheet([{ name: "Units", rows: [
+      row(1, "code", "price", "area", null),
+      row(2, "A1", "5m", 120, "Ready"),
+      row(3, "A2", "6m", 130, "Available"),
+      row(4, "A3", "7m", 140, "Super Lux")
+    ] }]);
+    expect(mixed.rows[0].cells.owner_name).toBeUndefined();
+    const furnished = buildSheet([{ name: "Units", rows: [
+      row(1, "code", "price", "area", null),
+      row(2, "A1", "5m", 120, "fully furnished"),
+      row(3, "A2", "6m", 130, "semi furnished"),
+      row(4, "A3", "7m", 140, "core and shell")
+    ] }]);
+    expect(furnished.rows[0].cells.owner_name).toBeUndefined();
   });
 
   test("a row with fewer than two real values is dropped, a punctuation-only cell counts as empty, hidden-name tabs are not places", () => {

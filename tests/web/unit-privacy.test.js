@@ -67,7 +67,7 @@ test("the agency owner can open secret details to every broker; managers and bro
   expect((await manager.agent.post("/app/dashboard/secret-details").type("form").send({ _csrf: manager.csrf, scope: "all" })).status).toBe(403);
   await h.seedBroker("owner");
   const admin = await signIn(h, "owner");
-  expect((await admin.agent.get("/app/dashboard")).text).toContain('id="data-security"');
+  expect((await admin.agent.get("/app/settings")).text).toContain('id="data-security"');
   expect((await admin.agent.post("/app/dashboard/secret-details").type("form").send({ _csrf: admin.csrf, scope: "all" })).status).toBe(303);
   expect(await page(other.agent)).toContain("Mr Secret");
 });

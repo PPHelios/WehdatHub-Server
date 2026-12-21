@@ -21,6 +21,7 @@ const Session = require("../session");
 const { uploads } = require("../uploads");
 const { icon } = require("../icons");
 const { html, raw, phoneLtr } = require("../html");
+const { fileDropzone } = require("../views/ui");
 
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
@@ -70,7 +71,7 @@ ${error ? Kit.notice({ tone: "bad", text: error }) : ""}
   <input type="hidden" name="_csrf" value="${req.session.csrf}">
   <p class="ui-muted">${L(lang, "ملف CSV أو إكسيل (.xlsx)، لحد 5 ميجا و5,000 صف. لازم عمود الموبايل؛ الباقي اختياري. هنوريك كل صف هيعمل إيه قبل أي حفظ.", "A CSV or Excel (.xlsx) file, up to 5 MB and 5,000 rows. The phone column is required; the rest is optional. You see what each row will do before anything is saved.")}</p>
   <a class="ui-btn quiet sm import-template" href="/app/leads/import/template.xlsx" download>${icon("spreadsheet", 15)} ${L(lang, "نزّل النموذج", "Download the template")}</a>
-  <input type="file" name="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+  ${fileDropzone({ name: "file", accept: ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", label: L(lang, "ملف الليدز", "Leads file"), hint: L(lang, "CSV أو XLSX · لحد 5 ميجا و5,000 صف", "CSV or XLSX · up to 5 MB and 5,000 rows"), lang })}
   ${manager
     ? html`<label class="check"><input type="checkbox" name="round_robin" value="1"> ${L(lang, "وزّع الليدز اللي مالهمش بروكر على الأقل في عدد الليدز المفتوحة، وبالدور لو العدد متساوي", "Assign new clients without a broker to the least-loaded brokers, rotating when loads are equal")}</label>`
     : ""}

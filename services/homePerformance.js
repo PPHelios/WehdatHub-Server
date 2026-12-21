@@ -25,11 +25,17 @@ async function advisoryTarget(pool, actor, scope, now = new Date()) {
 
 async function closingSeries(pool, actor, scope, range) {
   const Vis = require("../lib/visibility");
-  const previousStart = new Date(2 * Date.parse(range.from) - Date.parse(range.to)).toISOString();
-  const args = [actor.agency_id, range.from, range.to, previousStart];
+  const fromMs = Date.parse(range.from);
+  const toMs = Date.parse(range.to);
+  const span = Math.max(0, toMs - fromMs);
+  const sameDayToday = Stages.cairoDay(new Date(fromMs)) === Stages.cairoDay(new Date(toMs)) &&
+    Stages.toCairoLocal(new Date(fromMs)).endsWith("T00:00");
+  const prevSinceDate = sameDayToday ? Stages.cairoDayAt(new Date(fromMs), -1, 0) : new Date(fromMs - span);
+  const prevUntilDate = sameDayToday ? new Date(Math.min(prevSinceDate.getTime() + span, fromMs)) : new Date(fromMs);
+  const args = [actor.agency_id, range.from, range.to, prevSinceDate.toISOString(), prevUntilDate.toISOString()];
   const DealCounted = require("../lib/dealCounted");
   const at = DealCounted.countedAt("d");
-  const where = ["d.agency_id = $1", DealCounted.counted("d"), `${at} >= $4 AND ${at} < $3`];
+  const where = ["d.agency_id = $1", DealCounted.counted("d"), `((${at} >= $2 AND ${at} < $3) OR (${at} >= $4 AND ${at} < $5))`];
   require("../lib/homeClosingScope").addClosingScope(where, args, actor, scope);
   const { rows } = await pool.query(
     `SELECT (${at} AT TIME ZONE 'Africa/Cairo')::date::text AS day, ${at} >= $2 AS current,

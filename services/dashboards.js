@@ -32,6 +32,18 @@ const activeLog = (alias, p) => {
 
 const periodOf = (days) => (PERIODS.includes(Number(days)) ? Number(days) : 30);
 
+/** Previous comparison window for [since, until): for "today so far" (days=1, no custom dates) compares against yesterday's equivalent elapsed Cairo period. */
+function previousInterval({ days = 30, from = null, to = null, since, until, now = new Date() }) {
+  const period = periodOf(days);
+  const span = Math.max(0, until.getTime() - since.getTime());
+  if (!from && !to && period === 1) {
+    const prevSince = Stages.cairoDayAt(now, -1, 0);
+    const prevUntil = new Date(Math.min(prevSince.getTime() + span, since.getTime()));
+    return { prevSince, prevUntil };
+  }
+  return { prevSince: new Date(since.getTime() - span), prevUntil: since };
+}
+
 /**
  * Per-broker figures for one agency over [since, until): leads assigned, contacted, moved forward, viewings, deals,
  * commission share (deal_splits), units added, and the median minutes from a new lead to its first contact.
@@ -316,18 +328,22 @@ async function agencyDashboard(pool, manager, { webTrends = false, days = 30, fr
   // Headline new leads counts agency-wide leads (including unassigned leads, while broker/team scopes narrow it).
   const la = [agencyId, since.toISOString(), until.toISOString()];
   const { rows: leadRows } = await pool.query(
-    `SELECT count(*)::int AS n FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND created_at >= $2 AND created_at < $3${scope("assigned_broker_id", la)}`,
+    `SELECT count(*)::int AS n,
+            count(*) FILTER (WHERE stage = 'won')::int AS won
+       FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND created_at >= $2 AND created_at < $3${scope("assigned_broker_id", la)}`,
     la
   );
   const leads = leadRows[0].n;
-  // The same counts for the period just before (same length), for the "vs previous period" change on the top cards.
-  const prevSince = new Date(since.getTime() - (until.getTime() - since.getTime()));
-  const pa = [agencyId, prevSince.toISOString(), since.toISOString()];
+  const cohortWon = leadRows[0].won || 0;
+  const cohortConversion = leads > 0 ? Math.round((cohortWon / leads) * 1000) / 10 : null;
+  // The same counts for the equivalent previous period, for the "vs previous period" change on the top cards.
+  const { prevSince, prevUntil } = previousInterval({ days, from, to, since, until, now });
+  const pa = [agencyId, prevSince.toISOString(), prevUntil.toISOString()];
   const { rows: prevLeadRows } = await pool.query(
     `SELECT count(*)::int AS n FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND created_at >= $2 AND created_at < $3${scope("assigned_broker_id", pa)}`,
     pa
   );
-  const pd = [agencyId, prevSince.toISOString(), since.toISOString()];
+  const pd = [agencyId, prevSince.toISOString(), prevUntil.toISOString()];
   const { rows: prevDealRows } = await pool.query(
     `SELECT count(*) FILTER (WHERE ${DealCounted.countedIn("d", "$2", "$3")})::int AS n,
             coalesce(sum(d.commission_total) FILTER (WHERE ${DealCounted.countedIn("d", "$2", "$3")}), 0)::bigint AS commission
@@ -336,41 +352,57 @@ async function agencyDashboard(pool, manager, { webTrends = false, days = 30, fr
     pd
   );
   const previous = { leads: prevLeadRows[0].n, deals: prevDealRows[0].n, commission: Number(prevDealRows[0].commission) };
-  // New leads per week (last 8 weeks, oldest first) and the period's top sources, for the bars on the page.
-  // Each bar is 7 whole Cairo days ending today, so the list opened from a bar (whole days, end included) shows the same leads.
+  // New leads per Saturday-Friday Cairo week (last 8 weeks, oldest first), matching Egypt's business week.
+  // The current week is marked partial when today is before Friday.
   const todayYmd = Stages.cairoDay(now);
-  const weekStart = Stages.cairoDayAt(new Date(`${addCairoDaysYmd(todayYmd, -(webTrends ? 16 : 8) * 7 + 1)}T12:00:00Z`), 0, 0);
-  const wa = [agencyId, todayYmd, weekStart.toISOString()];
+  const thisSatStart = weekStart(now);
+  const thisSatYmd = Stages.cairoDay(thisSatStart);
+  const weekStarts = Array.from({ length: 8 }, (_, i) => addCairoDaysYmd(thisSatYmd, -(7 - i) * 7));
+  const prevWeekStarts = Array.from({ length: 8 }, (_, i) => addCairoDaysYmd(thisSatYmd, -(15 - i) * 7));
+  const queryStartYmd = webTrends ? prevWeekStarts[0] : weekStarts[0];
+  const queryStart = Stages.cairoMidnight(queryStartYmd);
+  const wa = [agencyId, queryStart.toISOString(), until.toISOString()];
   const { rows: wk } = await pool.query(
-    `SELECT floor(($2::date - (created_at AT TIME ZONE 'Africa/Cairo')::date) / 7.0)::int AS ago, count(*)::int AS n
-       FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND created_at >= $3${scope("assigned_broker_id", wa)} GROUP BY 1`,
+    `SELECT ${weekBucket("created_at")} AS wk, count(*)::int AS n
+       FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND created_at >= $2 AND created_at < $3${scope("assigned_broker_id", wa)} GROUP BY 1`,
     wa
   );
-  const weekly = Array.from({ length: 8 }, (_, i) => wk.find((r) => r.ago === 7 - i)?.n || 0);
+  const wkMap = new Map(wk.map((r) => [r.wk, r.n]));
+  const weekly = weekStarts.map((sat) => wkMap.get(sat) || 0);
   let trends;
   if (webTrends) {
-    const start = Stages.cairoDayAt(new Date(`${addCairoDaysYmd(todayYmd, -55)}T12:00:00Z`), 0, 0);
-    const params = [agencyId, todayYmd, start.toISOString()];
+    const start = Stages.cairoMidnight(weekStarts[0]);
+    const params = [agencyId, start.toISOString(), until.toISOString()];
     const counted = DealCounted.countedAt("d");
     const { rows } = await pool.query(
-      `SELECT floor(($2::date - (${counted} AT TIME ZONE 'Africa/Cairo')::date) / 7.0)::int AS ago,
-              count(*)::int AS deals, sum(d.commission_total) AS commission, 0 AS units
+      `SELECT ${weekBucket(counted)} AS wk,
+              count(*)::int AS deals, coalesce(sum(d.commission_total), 0)::bigint AS commission, 0 AS units
          FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
-        WHERE d.agency_id = $1 AND ${Vis.leads("l")} AND ${DealCounted.counted("d")} AND ${counted} >= $3${scope("d.closing_broker_id", params)}
+        WHERE d.agency_id = $1 AND ${Vis.leads("l")} AND ${DealCounted.counted("d")} AND ${counted} >= $2 AND ${counted} < $3${scope("d.closing_broker_id", params)}
         GROUP BY 1
         UNION ALL
-       SELECT floor(($2::date - (created_at AT TIME ZONE 'Africa/Cairo')::date) / 7.0)::int, 0, 0, count(*)::int
-         FROM listings WHERE agency_id = $1 AND ${Vis.units("listings")} AND status = 'active' AND created_at >= $3${scope("broker_id", params)}
+       SELECT ${weekBucket("created_at")} AS wk, 0, 0, count(*)::int
+         FROM listings WHERE agency_id = $1 AND ${Vis.units("listings")} AND status = 'active' AND created_at >= $2 AND created_at < $3${scope("broker_id", params)}
         GROUP BY 1`, params);
-    const series = key => Array.from({ length: 8 }, (_, i) => rows.reduce((sum, r) => sum + (r.ago === 7 - i ? Number(r[key]) : 0), 0));
-    trends = { leads: weekly, previous: Array.from({ length: 8 }, (_, i) => wk.find(r => r.ago === 15 - i)?.n || 0),
-      deals: series("deals"), commission: series("commission"), units: series("units") };
+    const series = (key) => weekStarts.map((sat) => rows.reduce((sum, r) => sum + (r.wk === sat ? Number(r[key]) : 0), 0));
+    trends = {
+      leads: weekly,
+      previous: prevWeekStarts.map((sat) => wkMap.get(sat) || 0),
+      deals: series("deals"),
+      commission: series("commission"),
+      units: series("units")
+    };
   }
-  const weeklyRanges = Array.from({ length: 8 }, (_, i) => {
-    const ago = 7 - i;
-    const from = addCairoDaysYmd(todayYmd, -(ago + 1) * 7 + 1);
-    const to = addCairoDaysYmd(todayYmd, -ago * 7);
-    return { from, to, label: `${from.slice(5, 7)}/${from.slice(8, 10)}–${to.slice(5, 7)}/${to.slice(8, 10)}` };
+  const weeklyRanges = weekStarts.map((from, i) => {
+    const fri = addCairoDaysYmd(from, 6);
+    const isPartial = i === 7 && todayYmd < fri;
+    const to = isPartial ? todayYmd : fri;
+    return {
+      from,
+      to,
+      label: `${from.slice(5, 7)}/${from.slice(8, 10)}–${to.slice(5, 7)}/${to.slice(8, 10)}`,
+      ...(isPartial ? { partial: true } : {})
+    };
   });
   const sa = [agencyId, since.toISOString(), until.toISOString()];
   const { rows: sources } = await pool.query(
@@ -388,8 +420,8 @@ async function agencyDashboard(pool, manager, { webTrends = false, days = 30, fr
     return acc;
   }, { disconnected: 0, failed: 0 });
   const disciplineSummary = Discipline.summarizeBoard(mode === "solo" ? [] : board);
-  // The tile opens the "no next step" list, which also holds unassigned leads: count it with the same filter and scope.
-  if (mode !== "solo") disciplineSummary.totalNoNextStep = (await Leads.listLeads(pool, manager, { countOnly: true, noNextStep: true, ...(who ? { brokerId: who } : {}), ...(lead ? { teamLeadId: lead.id } : {}) }, { now })).total;
+  // The tile opens the "no next step" list, which also holds unassigned leads: count it with the same filter and scope (including solo).
+  disciplineSummary.totalNoNextStep = (await Leads.listLeads(pool, manager, { countOnly: true, noNextStep: true, ...(who ? { brokerId: who } : {}), ...(lead ? { teamLeadId: lead.id } : {}) }, { now })).total;
   const ccArgs = [agencyId, since.toISOString(), until.toISOString()];
   const ccScope = scope("last_called_by", ccArgs);
   const [{ rows: ccAgg }, { rows: ccCallers }] = await Promise.all([
@@ -446,6 +478,7 @@ async function agencyDashboard(pool, manager, { webTrends = false, days = 30, fr
     units: units[0],
     deals: { n: dealRows[0].n, commission: Number(dealRows[0].commission), expected: Number(dealRows[0].expected), value: Number(dealRows[0].value) },
     leads,
+    conversion: { total: leads, won: cohortWon, rate: cohortConversion },
     previous,
     board: mode === "solo" ? [] : board
   };
@@ -601,4 +634,4 @@ async function ownerPeriod(pool, broker, p, config = getConfig()) {
   return { now, before };
 }
 
-module.exports = { drillScope, staleUnitsSql, activeLog, ownerIds, deliveryHealth, ownerPeriod, PERIODS, periodInterval, isOwner, isManager, brokerActivity, agencyDashboard, ownerDashboard, weekStart, weekBucket };
+module.exports = { drillScope, staleUnitsSql, activeLog, ownerIds, deliveryHealth, ownerPeriod, PERIODS, periodInterval, previousInterval, isOwner, isManager, brokerActivity, agencyDashboard, ownerDashboard, weekStart, weekBucket };

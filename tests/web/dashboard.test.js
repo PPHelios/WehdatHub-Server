@@ -117,7 +117,39 @@ describe("agency dashboard (7.2)", () => {
     const a = await signIn(h, "admin");
     const page = await a.agent.get("/app/dashboard?days=30&lang=en");
     expect(page.text).toMatch(/data-kpi="leads"[\s\S]*?class="ui-delta[^"]*"[^>]*>[^<]*%<\/span>[\s\S]*?vs the previous 30 days/);
-    expect(page.text).not.toMatch(/data-kpi="deals"[^]*?ui-delta[^]*?data-kpi="commission"/);
+    expect(page.text).toMatch(/data-kpi="deals"[\s\S]*?data-delta-new>New activity<\/span>/);
+  });
+
+  test("yesterday comparison matches equivalent elapsed Cairo hours, weekly ranges follow Sat-Fri weeks, and solo counts no-next-step leads", async () => {
+    // Tuesday 2026-12-22 10:00 Cairo (UTC+2 -> 08:00Z)
+    const now = new Date("2026-12-22T08:00:00Z");
+    const today = Dash.periodInterval({ days: 1, now });
+    const prev = Dash.previousInterval({ days: 1, since: today.since, until: today.until, now });
+    expect(today.since.toISOString()).toBe("2026-12-21T22:00:00.000Z"); // 2026-12-22 00:00 Cairo
+    expect(prev.prevSince.toISOString()).toBe("2026-12-20T22:00:00.000Z"); // 2026-12-21 00:00 Cairo
+    expect(prev.prevUntil.toISOString()).toBe("2026-12-21T08:00:00.000Z"); // 2026-12-21 10:00 Cairo
+
+    const admin = await row("admin");
+    const d = await Dash.agencyDashboard(h.pool, admin, { days: 1, now, webTrends: true });
+    expect(d.weeklyRanges).toHaveLength(8);
+    expect(d.weeklyRanges[7]).toMatchObject({ from: "2026-12-19", to: "2026-12-22", partial: true }); // Saturday -> Tuesday
+    expect(d.weeklyRanges[6]).toMatchObject({ from: "2026-12-12", to: "2026-12-18" }); // Saturday -> Friday
+    expect(d.weeklyRanges[6].partial).toBeUndefined();
+
+    // Solo mode still counts leads without a next step.
+    const soloLead = (await Leads.captureLead(h.pool, admin, { phones: "01055550001", name: "Solo No Step" })).lead;
+    await h.query("UPDATE leads SET follow_up_status = NULL WHERE id = $1", [soloLead.id]);
+    const solo = await Dash.agencyDashboard(h.pool, { ...admin, workspace: { mode: "solo", tier: "solo", members: 1 } }, { days: 30, now });
+    expect(solo.disciplineSummary.totalNoNextStep).toBe(1);
+
+    // Web keeps zero-value KPIs visible and uses custom date range in the leaderboard title.
+    const { agent } = await signIn(h, "admin");
+    const zeroPage = await agent.get("/app/dashboard?lang=en&from=2026-12-01&to=2026-12-10").expect(200);
+    expect(zeroPage.text).toContain('data-kpi="leads"');
+    expect(zeroPage.text).toContain('data-kpi="deals"');
+    expect(zeroPage.text).toContain('data-kpi="commission"');
+    expect(zeroPage.text).toContain('data-kpi="units"');
+    expect(zeroPage.text).toContain("Leaderboard (2026-12-01 – 2026-12-10)");
   });
 
   test("the team filter narrows every number to one broker and ignores a broker of another agency", async () => {
@@ -305,10 +337,12 @@ describe("owner dashboard (5.4)", () => {
   });
 });
 
-test("the agency dashboard shows AI use per person for managers, numbers only", async () => {
+test("the agency dashboard links to Settings and AI usage instead of occupying primary tabs", async () => {
   const mgr = await signIn(h, "admin");
   const r = await mgr.agent.get("/app/dashboard");
   expect(r.status).toBe(200);
-  expect(r.text).toContain("data-ai-people");
+  expect(r.text).toContain('href="/app/settings"');
+  expect(r.text).toContain('href="/app/usage"');
+  expect(r.text).not.toContain('data-ai-people');
   expect(r.text).not.toMatch(/\b01\d{9}\b/);
 });

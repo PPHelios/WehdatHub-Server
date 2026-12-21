@@ -26,6 +26,7 @@ const Session = require("../session");
 const { uploads } = require("../uploads");
 const { html, raw, phoneLtr, phoneOrText } = require("../html");
 const { tabs } = require("../views/tabs");
+const { fileDropzone } = require("../views/ui");
 const { icon } = require("../icons");
 const { importEditor, cellsFromForm } = require("../views/importEditor");
 const { stripMarkdown } = require("../views/units");
@@ -50,7 +51,7 @@ const isZip = (b) => Buffer.isBuffer(b) && b.length >= 4 && b[0] === 0x50 && b[1
 const isOle = (b) => Buffer.isBuffer(b) && b.length >= 8 && b.readUInt32BE(0) === 0xd0cf11e0 && b.readUInt32BE(4) === 0xa1b11ae1;
 
 const GRID_KEEP_BYTES = 2.5 * 1024 * 1024; // the raw tabs are kept with the plan (for "change how a tab is read") when they are no bigger than this
-const SKIP_REASONS = new Set(["hidden", "too_big", "missing", "empty"]);
+const SKIP_REASONS = new Set(["hidden", "too_big", "missing", "empty", "cols_cut"]);
 
 /** The tabs not read: those the browser left out (hidden, empty, too big) and those with no known columns. */
 function skippedTabsOf(sheet, fromBrowser = []) {
@@ -63,9 +64,98 @@ function skippedTabsOf(sheet, fromBrowser = []) {
 }
 
 /** What is stored with a plan besides the plan itself: the sheet, the tabs not read, and (when small enough) the raw tabs. */
-function planPayload(plan, sheet, skippedTabs, { rawTabs = null, overrides = null, byFileRow = false } = {}) {
+function planPayload(plan, sheet, skippedTabs, { rawTabs = null, overrides = null, byFileRow = false, batch = null, confirmedTabs = null } = {}) {
   const grid = rawTabs && JSON.stringify(rawTabs).length <= GRID_KEEP_BYTES ? { grid: { tabs: rawTabs, by_file_row: byFileRow } } : {};
-  return { ...plan, rows: sheet.rows, columns: sheet.mapped, skipped: sheet.skipped || [], tabs: sheet.tabs, defaults: sheet.defaults, skipped_tabs: skippedTabs, ...grid, ...(overrides ? { overrides } : {}) };
+  const tabsList = Array.isArray(confirmedTabs) && confirmedTabs.length ? { mapping_confirmed_tabs: [...new Set(confirmedTabs)] } : {};
+  return { ...plan, rows: sheet.rows, columns: sheet.mapped, skipped: sheet.skipped || [], tabs: sheet.tabs, defaults: sheet.defaults, skipped_tabs: skippedTabs, ...grid, ...(overrides ? { overrides } : {}), ...(batch ? { batch } : {}), ...tabsList };
+}
+
+const SENSITIVE_GUESSED = new Set(["price_value", "owner_name", "owner_phone", "code", "currency"]);
+const isInferred = (c) => c && (c.src === "content" || c.src === "shifted");
+/** Sensitive columns inferred by content heuristics or header shifting on tabs not yet confirmed. */
+function unconfirmedSensitiveCols(payload) {
+  if (!payload || payload.source === "chat") return [];
+  const confirmed = new Set(Array.isArray(payload.mapping_confirmed_tabs) ? payload.mapping_confirmed_tabs : []);
+  const out = [];
+  for (const t of Array.isArray(payload.tabs) ? payload.tabs : []) {
+    if (confirmed.has(t.name)) continue;
+    for (const c of t.cols || []) {
+      if (c.k && isInferred(c) && SENSITIVE_GUESSED.has(c.k)) out.push({ tab: t.name, col: c });
+    }
+  }
+  return out;
+}
+
+/** Validates optional multi-part batch metadata sent by ximport.js. */
+function parseBatch(rawBatch) {
+  if (!rawBatch || typeof rawBatch !== "object") return null;
+  const id = String(rawBatch.id || "");
+  const index = Number(rawBatch.index);
+  const total = Number(rawBatch.total);
+  if (!/^[0-9a-f-]{16,40}$/i.test(id)) return null;
+  if (!Number.isInteger(index) || !Number.isInteger(total) || total < 2 || total > 20 || index < 1 || index > total) return null;
+  return { id, index, total };
+}
+
+/** Loads sibling parts of a split Excel upload belonging to the same agency and broker. */
+async function loadBatchParts(pool, broker, batchId) {
+  if (!batchId) return [];
+  const { rows } = await pool.query(
+    `SELECT id, filename, status,
+            ((result->'undone') IS NOT NULL AND (result->'undone') <> 'null'::jsonb AND (result->'undone') <> 'false'::jsonb) AS undone,
+            jsonb_array_length(COALESCE(payload->'rows', '[]'::jsonb)) AS rows_count,
+            (payload->'batch'->>'index')::int AS part_index,
+            (payload->'batch'->>'total')::int AS part_total,
+            payload->'counts' AS counts
+     FROM web_imports
+     WHERE agency_id = $1 AND broker_id = $2
+       AND kind = 'excel'
+       AND payload->'batch'->>'id' = $3
+       AND expires_at > now()
+     ORDER BY (payload->'batch'->>'index')::int ASC, created_at ASC`,
+    [broker.agency_id, broker.id, batchId]
+  );
+  return rows;
+}
+
+/** Unified workspace card for multi-part large Excel uploads. */
+function batchWorkspaceCard(imp, parts, lang) {
+  const b = imp.payload?.batch;
+  if (!b || !Array.isArray(parts) || !parts.length) return "";
+  const total = b.total || parts.length;
+  const byIdx = new Map(parts.map((p) => [Number(p.part_index), p]));
+  const statusOf = (p) => {
+    if (!p) return { cls: "chip tone-warn", label: L(lang, "لسه مترفعش", "Missing / failed") };
+    if (p.undone) return { cls: "chip tone-warn", label: L(lang, "اتراجع عنه", "Undone") };
+    if (p.status === "applied") return { cls: "chip good", label: L(lang, "اتحفظ", "Saved") };
+    if (p.status === "applying") return { cls: "chip", label: L(lang, "بيتحفظ…", "Saving…") };
+    const c = p.counts || {};
+    if (c.invalid || c.review) return { cls: "chip tone-warn", label: L(lang, "محتاج مراجعة", "Needs review") };
+    return { cls: "chip", label: L(lang, "مستني", "Pending") };
+  };
+  const nextPart = parts.find((p) => p.id !== imp.id && p.status !== "applied" && Number(p.part_index) > Number(b.index))
+    || parts.find((p) => p.id !== imp.id && p.status !== "applied");
+  const savedCount = parts.filter((p) => p.status === "applied" && !p.undone).length;
+  return html`<section class="ui-card stack" data-import-batch="${b.id}">
+  <div class="row between">
+    <h2>${L(lang, `استيراد ملف كبير (${savedCount} من ${total} اتحفظوا)`, `Large file import (${savedCount} of ${total} saved)`)}</h2>
+    ${nextPart ? html`<a class="button ui-note" href="/app/import/${nextPart.id}" data-continue-batch>${L(lang, `كمّل جزء ${nextPart.part_index}`, `Continue part ${nextPart.part_index}`)}</a>` : ""}
+  </div>
+  <table class="mapping-preview"><thead><tr><th>${L(lang, "الجزء", "Part")}</th><th>${L(lang, "الصفوف", "Rows")}</th><th>${L(lang, "الحالة", "Status")}</th><th></th></tr></thead><tbody>
+  ${Array.from({ length: total }, (_, i) => {
+    const idx = i + 1;
+    const p = byIdx.get(idx);
+    const st = statusOf(p);
+    const current = p && p.id === imp.id;
+    return html`<tr data-batch-part="${idx}"${current ? raw(' aria-current="true"') : ""}>
+      <td>${idx} / ${total}${current ? html` <span class="muted">(${L(lang, "مفتوح", "open")})</span>` : ""}</td>
+      <td>${p ? p.rows_count : "—"}</td>
+      <td><span class="${st.cls}">${st.label}</span></td>
+      <td>${p && !current ? html`<a class="button secondary small" href="/app/import/${p.id}">${L(lang, "افتح", "Open")}</a>` : ""}</td>
+    </tr>`;
+  })}
+  </tbody></table>
+</section>`;
 }
 
 /** A chat export uploaded as .txt → its text. */
@@ -160,7 +250,8 @@ const SKIP_WHY = {
   too_big: ["كبير أوي", "too big"],
   missing: ["مش موجود في الملف", "not found in the file"],
   empty: ["فاضي", "empty"],
-  no_columns: ["مفيش أعمدة معروفة", "no known columns"]
+  no_columns: ["مفيش أعمدة معروفة", "no known columns"],
+  cols_cut: ["أكتر من 80 عمود — الأعمدة الزيادة اتسابت", "more than 80 columns — extra columns were skipped"]
 };
 /** The tabs of the file that were not read, with why: [{ name, reason }] from the browser's read and the mapping. */
 const tabsNotRead = (payload) => (Array.isArray(payload.skipped_tabs) ? payload.skipped_tabs : []);
@@ -192,7 +283,7 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
     if (k === "changed" && !chat) {
       return html`<details class="card" data-kind="changed"${paged ? raw(" open") : ""}><summary>${icon("edit", 16)} ${L(lang, `اللي هيتغير (${n})`, `What will change (${n})`)}</summary>${extra.dataEntry ? "" : html`<p class="row" data-diff-download><a class="secondary button" href="/app/import/${imp.id}/diff.xlsx" download>${icon("import", 16)} ${L(lang, "نزّل التغييرات إكسيل", "Download the changes as Excel")}</a></p>`}${body(rows)}</details>`;
     }
-    return html`<section class="card" data-kind="${k}"><h2>${L(lang, KIND_LABEL[k][0], KIND_LABEL[k][1])} (${n})</h2>${body(rows)}</section>`;
+    return html`<section class="ui-card" id="kind-${k}" data-kind="${k}"><h2>${L(lang, KIND_LABEL[k][0], KIND_LABEL[k][1])} (${n})</h2>${body(rows)}</section>`;
   };
   const notesOf = (i) => (i.notes?.length ? html`<div class="warn muted" data-notes="${i.row}">${i.notes.join(" · ")}</div>` : "");
   // Editing is per row: a small form outside the apply form (forms cannot nest), its inputs joined by the form attribute.
@@ -453,9 +544,11 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
 </section>`
       : "";
   const skippedTabs = chat ? [] : tabsNotRead(imp.payload);
-  const skippedLine = skippedTabs.length
-    ? html`<p class="card muted" data-tabs-not-read>📑 ${L(lang, "تابات متقراتش", "Tabs not read")}: ${skippedTabs.map((t) => `${t.name || "—"} (${L(lang, ...(SKIP_WHY[t.reason] || [t.reason, t.reason]))})`).join(L(lang, "، ", ", "))}</p>`
-    : "";
+  const colsCutTabs = skippedTabs.filter((t) => t.reason === "cols_cut");
+  const unreadTabs = skippedTabs.filter((t) => t.reason !== "cols_cut");
+  const skippedLine = html`${colsCutTabs.length ? html`<p class="ui-notice bad" role="status" data-cols-cut>${L(lang, "بعض التابات فيها أكتر من 80 عمود — الأعمدة الزيادة اتسابت", "Some tabs have more than 80 columns — extra columns were skipped")}: ${colsCutTabs.map((t) => t.name || "—").join(L(lang, "، ", ", "))}</p>` : ""}${unreadTabs.length
+    ? html`<p class="ui-card muted" data-tabs-not-read>${L(lang, "تابات متقراتش", "Tabs not read")}: ${unreadTabs.map((t) => `${t.name || "—"} (${L(lang, ...(SKIP_WHY[t.reason] || [t.reason, t.reason]))})`).join(L(lang, "، ", ", "))}</p>`
+    : ""}`;
   const readCard = chat ? "" : readingCard(imp, lang, extra);
   // The batch card, "how we read your file" and the chat's reset bar: one closed box so the page opens on the units.
   const tools = batch || readCard || forgetBar ? html`<details class="card stack" data-tools><summary>${icon("tools", 17)} ${chat ? L(lang, "أدوات", "Tools") : L(lang, "أدوات الشيت", "Sheet tools")}</summary>${batch}${readCard}${forgetBar}</details>` : "";
@@ -465,11 +558,14 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
   ${imp.filename ? html`<bdi class="muted">${imp.filename}</bdi>` : ""}
 </header>
 ${!paged && items.length ? html`<ul data-counts>${KIND_ORDER.filter((k) => counts[k]).map((k) => html`<li data-summary-kind="${k}"><strong>${counts[k]}</strong> ${L(lang, ...KIND_LABEL[k])}</li>`)}</ul>` : ""}
-${imp.result ? resultCard(imp.result, lang, imp.canUndo ? imp.id : null, applied ? 0 : ready) : ""}
+${batchWorkspaceCard(imp, extra.batchParts, lang)}
+${!applied && !chat && counts.invalid && kind !== "invalid" ? html`<p class="row"><a class="button ui-note" href="${paged ? href({ kind: "invalid", page: 1 }) : "#kind-invalid"}" data-fix-first>${L(lang, `صلّح الأخطاء الأول (${counts.invalid})`, `Fix errors first (${counts.invalid})`)}</a></p>` : ""}
+${imp.result ? resultCard(imp.result, lang, imp.canUndo ? imp.id : null, applied ? 0 : ready, !extra.dataEntry && !chat ? imp.id : null) : ""}
 ${noPhoneCard}${skippedLine}
 ${query.batch_error === "bad_phone" ? html`<p class="card notice bad" role="alert" data-batch-error="bad_phone">⚠️ ${L(lang, "الرقم مش صحيح. اكتب رقم زي 01012345678، أو رقم أجنبي بـ + وكود الدولة.", "That number is not valid. Type a number like 01012345678, or a foreign one with + and the country code.")}</p>` : ""}
 ${query.batch_error === "conflict" || query.edit_conflict ? html`<p class="card notice bad" role="alert" data-edit-conflict>⚠️ ${L(lang, "الخطة اتغيرت وانت بتعدل. افتح التعديل تاني وجرب.", "The plan changed while you were editing. Open the edit again and try once more.")}</p>` : ""}
 ${query.mapping === "empty" ? html`<p class="card notice bad" role="alert" data-mapping-error>⚠️ ${L(lang, "بالاختيار ده السعر أو المساحة بقوا فاضيين في كل الصفوف. رجّعنا القراءة زي ما كانت.", "With that choice price or area would be empty on every row. We kept the earlier reading.")}</p>` : ""}
+${query.mapping === "confirm" ? html`<p class="ui-notice bad" role="alert" data-mapping-confirm-error>${L(lang, "راجع وأكد قراءة الأعمدة الحساسة الأول قبل ما تحفظ.", "Review and confirm the inferred sensitive columns before saving.")}</p>` : ""}
 ${query.batch ? html`<p class="card notice ${Number(query.batch) ? "ok" : "bad"}" role="${Number(query.batch) ? "status" : "alert"}" data-batch-done id="batch-done" tabindex="-1">${L(lang, `اتغير ${Number(query.batch) || 0} صف.`, `${Number(query.batch) || 0} rows changed.`)}</p>` : ""}
 ${tools}
 ${kindNav}${tabsNav}
@@ -501,23 +597,29 @@ ${!extra.dataEntry && (counts.invalid || 0) + (counts.forbidden || 0) ? html`<p 
   ${!applied && !chat && ((ready && (paged || tab)) || (!ready && counts.review)) ? html`<p class="muted" data-save-hint>${ready
     ? L(lang, "حفظ كل الجاهز بيشمل كل الصفحات. لو عايز تحفظ اختياراتك بس، استخدم زر حفظ الصفوف اللي علّمتها.", "Save all ready includes rows on other pages and tabs. To save only your selection, use Save the ticked rows.")
     : L(lang, "راجع الوحدات المتشابهة واختار الصفوف اللي عايز تحفظها.", "Review matching units and select the rows you want to save.")}</p>` : ""}
-  ${applied ? "" : html`<div class="row" data-save-actions>${!chat && ready ? html`${Kit.button({ label: L(lang, `احفظ كل الجاهز (${ready})`, `Save all ready (${ready})`), name: "all", value: "1", confirm: confirmText, icon: "check", data: { "apply-all": true } })}` : ""}<button type="submit" data-save-button${!chat && ready ? raw(' class="secondary"') : ""}${!chat ? html` data-confirm="${L(lang, "نحفظ الصفوف اللي علّمتها؟ تقدر تتراجع بعد كده.", "Save the ticked rows? You can undo it.")}"` : ""}${chat && !(readyNew + readyChanged) ? raw(" disabled") : ""}>${!chat && ready ? "" : icon("check", 17)}${L(lang, paged ? "احفظ الصفوف اللي علّمتها في الصفحة دي" : "احفظ الصفوف اللي علّمتها", paged ? "Save the ticked rows on this page" : "Save the ticked rows")}${chat ? html` (<span data-save-count>${readyNew + readyChanged}</span>)` : ""}</button></div>`}
+  ${!applied && !chat && unconfirmedSensitiveCols(imp.payload).length ? html`<p class="ui-notice bad" role="alert" data-needs-mapping-confirm>${L(lang, "في أعمدة حساسة (سعر / كود / مالك / عملة) اتعرفت بالتخمين. راجعها ودوس «اقرا التاب بالاختيارات دي» عشان تأكدها قبل الحفظ.", "Some sensitive columns (price / code / owner / currency) were inferred from cell values. Review and confirm them before saving.")}</p>` : ""}
+  ${applied ? "" : html`<div class="row" data-save-actions>${!chat && ready ? html`${Kit.button({ label: L(lang, `احفظ كل الجاهز (${ready})`, `Save all ready (${ready})`), name: "all", value: "1", confirm: confirmText, disabled: !!unconfirmedSensitiveCols(imp.payload).length, icon: "check", data: { "apply-all": true } })}` : ""}<button type="submit" data-save-button${!chat && ready ? raw(' class="secondary"') : ""}${!chat ? html` data-confirm="${L(lang, "نحفظ الصفوف اللي علّمتها؟ تقدر تتراجع بعد كده.", "Save the ticked rows? You can undo it.")}"` : ""}${(chat && !(readyNew + readyChanged)) || (!chat && unconfirmedSensitiveCols(imp.payload).length) ? raw(" disabled") : ""}>${!chat && ready ? "" : icon("check", 17)}${L(lang, paged ? "احفظ الصفوف اللي علّمتها في الصفحة دي" : "احفظ الصفوف اللي علّمتها", paged ? "Save the ticked rows on this page" : "Save the ticked rows")}${chat ? html` (<span data-save-count>${readyNew + readyChanged}</span>)` : ""}</button></div>`}
 </form>
 ${editForms}${chatDialogs}</div>`;
 }
 
 /** The "Applied" card. `left`: units of the plan still to apply (the plan stays open after a partial Apply). */
-function resultCard(r, lang, undoId = null, left = 0) {
+function resultCard(r, lang, undoId = null, left = 0, importId = null) {
   const line = (label, list, fmt = String) => (list && list.length ? html`<li><details${list.length <= 5 || list === r.failed ? raw(" open") : ""}><summary>${label}: ${list.length}</summary><bdi class="muted">${list.map(fmt).join(L(lang, "، ", ", "))}</bdi></details></li>` : "");
   // A failed unit says why ("NH-1: owner phone is missing"); results saved before that held the code alone.
   const failed = (f) => Imports.failedLine(f, lang);
+  const createdN = (r.created || []).length;
+  const updatedN = (r.updated || []).length;
+  const totalApplied = createdN + updatedN;
+  const rejectedN = (r.failed || []).length + (r.blocked || []).length;
   return html`<div class="card notice" data-result id="import-result" tabindex="-1">
   <h2>${L(lang, "ملخص الحفظ", "Save summary")}</h2>
-  ${r.undone ? "" : (r.created || []).length + (r.updated || []).length
-    ? html`<p class="notice ok" role="status" data-apply-summary>${icon("check", 18)} ${L(lang, `اتطبق ${(r.created || []).length + (r.updated || []).length} وحدة.`, `${(r.created || []).length + (r.updated || []).length} units applied.`)}</p>`
-    : html`<p class="notice bad" role="alert" data-apply-summary>${L(lang, "مفيش وحدة اتطبقت. شوف السبب تحت.", "No unit was applied. See the reason below.")}</p>`}
-  ${r.undone ?html`<p data-undone>${icon("undo", 16)} ${L(lang, "اتراجع عنه. الوحدات المتضافة اتمسحت، والمتعدلة رجعت لقيمها.", "Undone. Units it added are deleted; changed units are back to their earlier values.")}</p>` : ""}
-  ${undoId && !r.undone ? html`<p><a class="secondary button" href="/app/import/${undoId}/undo" data-undo-link>${icon("undo", 16)} ${L(lang, "تراجع عن الاستيراد ده", "Undo this import")}</a></p>` : ""}
+  ${r.undone ? "" : totalApplied
+    ? html`<p class="ui-notice ok" role="status" data-apply-summary>${icon("check", 18)} ${L(lang, `تم استيراد ${totalApplied} وحدة بنجاح — ضفنا ${createdN} جديدة وعدّلنا ${updatedN}.`, `${totalApplied} units applied — ${createdN} added and ${updatedN} updated.`)}</p>`
+    : html`<p class="ui-notice bad" role="alert" data-apply-summary>${L(lang, "مفيش وحدة اتطبقت. شوف السبب تحت.", "No unit was applied. See the reason below.")}</p>`}
+  ${r.undone ? html`<p data-undone>${icon("undo", 16)} ${L(lang, "اتراجع عنه. الوحدات المتضافة اتمسحت، والمتعدلة رجعت لقيمها.", "Undone. Units it added are deleted; changed units are back to their earlier values.")}</p>` : ""}
+  ${(undoId && !r.undone) || (importId && rejectedN) ? html`<p class="row">${undoId && !r.undone ? html`<a class="secondary button" href="/app/import/${undoId}/undo" data-undo-link>${icon("undo", 16)} ${L(lang, "تراجع عن الاستيراد ده", "Undo this import")}</a>` : ""}${importId && rejectedN ? html`<a class="secondary button" href="/app/import/${importId}/failed.xlsx" download data-receipt-failed>${icon("import", 16)} ${L(lang, `نزّل الصفوف المرفوضة (${rejectedN})`, `Download rejected rows (${rejectedN})`)}</a>` : ""}</p>` : ""}
+  ${undoId && !r.undone ? html`<p class="muted">${L(lang, "تقدر تتراجع خلال 30 يوم (آخر 10 عمليات استيراد).", "Undo is available for 30 days (last 10 imports).")}</p>` : ""}
   <ul>
     ${line(L(lang, "اتضافت", "Created"), r.created)}
     ${line(L(lang, "اتعدلت", "Updated"), r.updated)}
@@ -554,20 +656,29 @@ function readingCard(imp, lang, extra) {
   const colName = (c) => c.h || `${L(lang, "عمود", "Column")} ${c.c}`;
   const canChange = imp.status === "ready" && Array.isArray(imp.payload.grid?.tabs) && Imports.appliedRows(imp).size === 0 && !extra.dataEntry;
   const keys = [...new Set(SheetImport.COLUMNS.map(([k]) => k))];
-  return html`<details class="card stack" data-read-card><summary>${icon("search-check", 16)} ${L(lang, "إزاي قرينا الملف", "How we read your file")}</summary>
+  const confirmedTabs = new Set(Array.isArray(imp.payload.mapping_confirmed_tabs) ? imp.payload.mapping_confirmed_tabs : []);
+  const needsReview = (t, c) => Boolean(c.k && isInferred(c) && SENSITIVE_GUESSED.has(c.k) && !confirmedTabs.has(t.name));
+  const reviewCount = infos.reduce((n, t) => n + (t.cols || []).filter((c) => needsReview(t, c)).length, 0);
+  const statusChip = (t, c) => {
+    if (!c.k) return html`<span class="muted">—</span>`;
+    if (needsReview(t, c)) return html`<span class="ui-chip tone-warn" data-map-review>${L(lang, "مراجعة", "Review")}</span>`;
+    if (isInferred(c)) return html`<span class="ui-chip" data-map-guess>${L(lang, "تلقائي", "Guessed")}</span>`;
+    return html`<span class="ui-chip good">✓</span>`;
+  };
+  return html`<details class="ui-card stack" data-read-card${reviewCount ? raw(" open") : ""}><summary>${icon("search-check", 16)} ${L(lang, "إزاي قرينا الملف", "How we read your file")}${reviewCount ? html` · <span class="ui-chip tone-warn">${reviewCount} ${L(lang, "محتاجة مراجعة", "to review")}</span>` : ""}</summary>
   ${infos.map((t) => html`<div class="stack" data-read-tab="${t.name}">
     <h3>${t.name || "—"} <span class="muted">${t.rows || 0} ${L(lang, "صف", "rows")}</span></h3>
-    <p class="row">${(t.cols || []).filter((c) => c.k).map((c) => html`<span class="chip good" data-col-map="${c.k}">${colName(c)} → ${fieldName(c.k)}</span>`)}</p>
+    ${(t.cols || []).length ? html`<table class="mapping-preview"><thead><tr><th>${L(lang, "عمود الإكسيل", "Excel column")}</th><th>${L(lang, "مثال", "Sample")}</th><th>${L(lang, "اتعرف كـ", "Recognized as")}</th><th>${L(lang, "الحالة", "Status")}</th></tr></thead><tbody>${t.cols.map((c) => html`<tr${c.k ? html` data-col-map="${c.k}"` : ""}><td>${colName(c)}</td><td class="muted" dir="auto">${c.sample || "—"}</td><td>${c.k ? fieldName(c.k) : html`<span class="muted">${L(lang, "مش متعرف", "Unmapped")}</span>`}</td><td>${statusChip(t, c)}</td></tr>`)}</tbody></table>` : ""}
     ${t.ignored?.length ? html`<p class="muted" data-ignored>${L(lang, "أعمدة اتساب (منعرفهاش)", "Columns left out (not known)")}: ${t.ignored.join("، ")}</p>` : ""}
     ${t.shifted ? html`<p class="muted" data-shifted>${L(lang, "العناوين كانت مزحزحة عن أعمدتها، فرتبناها حسب اللي جواها.", "The headers were shifted off their columns, so we matched them by what the columns hold.")}</p>` : ""}
     ${t.compound_from_tab ? html`<p class="muted" data-compound-from-tab>${L(lang, `مفيش عمود كمبوند: خدنا اسم التاب «${t.name}» ككمبوند.`, `No compound column: the tab name “${t.name}” is used as the compound.`)}</p>` : ""}
     ${t.mode === "content" || t.mode === "headers+content" ? html`<p class="muted" data-mode>${L(lang, "بعض الأعمدة معرفناهاش من عنوانها، عرفناها من اللي مكتوب فيها.", "Some columns were recognised by what they hold, not by a header.")}</p>` : ""}
     ${canChange && (t.cols || []).length
-      ? html`<details><summary>${L(lang, "غيّر قراءة التاب ده", "Change how this tab is read")}</summary>
+      ? html`<details${reviewCount && t.cols.some((c) => needsReview(t, c)) ? raw(" open") : ""}><summary>${L(lang, "غيّر قراءة التاب ده", "Change how this tab is read")}</summary>
       <form method="post" action="/app/import/${imp.id}/mapping" class="stack" data-mapping-form>
       <input type="hidden" name="_csrf" value="${extra.csrf || ""}"><input type="hidden" name="tab" value="${t.name}">
       ${t.cols.map((c) => html`<label>${colName(c)}<select name="map_${c.c}"><option value=""${c.k ? "" : raw(" selected")}>${L(lang, "— سيبه —", "— leave out —")}</option>${keys.map((k) => html`<option value="${k}"${c.k === k ? raw(" selected") : ""}>${fieldName(k)}</option>`)}</select></label>`)}
-      <p class="muted">${L(lang, "الصفوف هتتقرا من الأول، وتعديلاتك على الصفحة دي هتتمسح.", "The rows are read again from the start, and your edits on this page are reset.")}</p>
+      <p class="muted">${L(lang, "تعديلاتك اليدوية بتفضل محفوظة، والأعمدة اللي مغيرتش قراءتها بس هي اللي بتتقرا تاني.", "Your manual edits are kept; only untouched columns on this tab are re-read.")}</p>
       ${Kit.button({ label: L(lang, "اقرا التاب بالاختيارات دي", "Read the tab with these choices"), variant: "quiet" })}</form></details>` : ""}
   </div>`)}
 </details>`;
@@ -702,10 +813,8 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
     <h2>${L(lang, "قارن الشيت بالمخزون", "Compare with inventory")}</h2>
     <a class="btn secondary small" href="/app/import/template.xlsx" download>${icon("import", 16)} ${L(lang, "نزّل النموذج", "Download template")}</a>
   </div>
-  <p class="muted">${L(lang, "اختار شيت التصدير أو استخدم النموذج. هتراجع الوحدات الجديدة والتغييرات قبل الحفظ.", "Choose an exported sheet or use the template. Review new units and changes before saving.")}</p>
-  <label><span>${L(lang, "ملف الوحدات", "Inventory file")} <bdi>XLSX / CSV</bdi></span>
-    <input type="file" name="sheet" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required>
-  </label>
+  <p class="muted">${L(lang, "مخزونك الحالي مش هيتغير إلا بعد ما تراجع وتأكد الحفظ.", "Your existing inventory stays unchanged until you review and confirm.")}</p>
+  ${fileDropzone({ name: "sheet", accept: ".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv", label: L(lang, "ملف الوحدات", "Inventory file"), hint: L(lang, "XLSX أو CSV · لحد 30,000 صف، 60 تاب و80 عمود (CSV لحد 5 ميجا)", "XLSX or CSV · up to 30,000 rows, 60 tabs & 80 columns (CSV up to 5 MB)"), lang })}
   <p class="muted">${L(lang, "المتصفح بيقرأ كل التابات. لو مفيش عمود للكمبوند، بنستخدم اسم التاب.", "Your browser reads every tab. If the compound column is missing, the tab name becomes the compound.")}</p>
   <p data-xi-status class="card notice" role="status" hidden></p>
   ${Kit.button({ label: L(lang, "قارن", "Compare"), icon: "compare" })}
@@ -843,8 +952,9 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
       const name = { code: L(lang, "الكود", "Code"), price_value: L(lang, "السعر", "Price"), area_value: L(lang, "المساحة", "Area") };
       return say(422, L(lang, `العمود ده فاضي في كل الصفوف: ${missing.map((k) => name[k] || k).join("، ")}. مفيش حاجة اتحفظت.`, `These columns are empty on every row: ${missing.map((k) => name[k] || k).join(", ")}. Nothing was saved.`), { empty: missing });
     }
+    const batch = parseBatch(req.body?.batch);
     const plan = await Imports.planExcel(pool, broker, sheet, { lang });
-    const id = await Imports.savePlan(pool, broker, "excel", planPayload(plan, sheet, skippedTabsOf(sheet, req.body?.skipped), { rawTabs: tabs }), { filename: String(req.body?.filename || "").slice(0, 120) });
+    const id = await Imports.savePlan(pool, broker, "excel", planPayload(plan, sheet, skippedTabsOf(sheet, req.body?.skipped), { rawTabs: tabs, batch }), { filename: String(req.body?.filename || "").slice(0, 120) });
     logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, operation_type: "web_import_plan", metadata: { kind: "excel", rows: sheet.rows.length, tabs: sheet.tabs.length, counts: plan.counts } });
     return res.json({ url: `/app/import/${id}` });
   });
@@ -904,9 +1014,31 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
     }
     if (SheetImport.emptyRequired(sheet.rows).length) return res.redirect(303, `/app/import/${imp.id}?mapping=empty`);
     if (grid.by_file_row) for (const r of [...sheet.rows, ...sheet.skipped]) r.rowNumber = r.sheetRow;
+    // Keep prior inline edits and batch fixes: full row on other tabs, manual cells on the remapped tab.
+    const prevByKey = new Map((imp.payload.rows || []).filter((r) => r.tab).map((r) => [`${r.tab}\0${r.sheetRow}`, r]));
+    for (let i = 0; i < sheet.rows.length; i++) {
+      const row = sheet.rows[i];
+      const prev = prevByKey.get(`${row.tab}\0${row.sheetRow}`);
+      if (!prev) continue;
+      if (row.tab !== info.name) {
+        sheet.rows[i] = { ...prev, rowNumber: row.rowNumber };
+      } else if (prev.manual && Object.keys(prev.manual).length) {
+        const cells = { ...row.cells };
+        for (const [k, v] of Object.entries(prev.manual)) {
+          if (v === null) delete cells[k];
+          else cells[k] = v;
+        }
+        sheet.rows[i] = { ...row, cells, manual: prev.manual };
+      }
+    }
     const plan = await Imports.planExcel(pool, broker, sheet, { lang });
     const old = imp.payload.skipped_tabs || [];
-    const payload = planPayload(plan, sheet, [...old.filter((t) => t.reason !== "no_columns"), ...skippedTabsOf(sheet)], { rawTabs: grid.tabs, overrides, byFileRow: grid.by_file_row });
+    const beforeInf = new Set((info.cols || []).filter((c) => c.k && isInferred(c) && SENSITIVE_GUESSED.has(c.k)).map((c) => `${c.c}:${c.k}`));
+    const afterTab = (sheet.tabs || []).find((t) => t.name === info.name);
+    const newInferred = (afterTab?.cols || []).some((c) => c.k && isInferred(c) && SENSITIVE_GUESSED.has(c.k) && !beforeInf.has(`${c.c}:${c.k}`));
+    const prevConfirmed = Array.isArray(imp.payload.mapping_confirmed_tabs) ? imp.payload.mapping_confirmed_tabs : [];
+    const confirmedTabs = newInferred ? prevConfirmed.filter((name) => name !== info.name) : [...new Set([...prevConfirmed, info.name])];
+    const payload = planPayload(plan, sheet, [...old.filter((t) => t.reason !== "no_columns"), ...skippedTabsOf(sheet)], { rawTabs: grid.tabs, overrides, byFileRow: grid.by_file_row, batch: imp.payload.batch || null, confirmedTabs });
     await pool.query("UPDATE web_imports SET payload = $2::jsonb WHERE id = $1 AND status = 'ready'", [imp.id, JSON.stringify(payload)]);
     return res.redirect(303, `/app/import/${imp.id}`);
   });
@@ -923,7 +1055,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
     web.get(path, managersOnly, async (req, res, next) => {
       const imp = await Imports.loadImport(pool, req.session.broker, req.params.id);
       if (!imp || imp.kind !== "excel") return next();
-      const { buffer } = await build(imp.payload, { lang: langOf(req) });
+      const { buffer } = await build(imp.payload, { lang: langOf(req), result: imp.result });
       return res
         .set({ "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="${filename}"`, "Cache-Control": "no-store" })
         .send(buffer);
@@ -1021,7 +1153,8 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
       // its button is pressed, with its own place chip, so the page itself needs no place lookups: they were one query per compound.
       const areas = await require("../../services/areas").approvedAreas(pool).catch(() => []);
       const places = new Map();
-      return importPage(req, res, html`${excelPlanPage(imp, lang, req.query || {}, { typePlaces, areas, places, stats, csrf: req.session.csrf, dataEntry: isDataEntry(req.session.broker) })}<script src="${assets.url("unitBox.js")}"></script><script src="${assets.url("chatreview.js")}"></script><script src="${assets.url("wordfields.js")}"></script>`);
+      const batchParts = imp.payload?.batch?.id ? await loadBatchParts(pool, req.session.broker, imp.payload.batch.id) : [];
+      return importPage(req, res, html`${excelPlanPage(imp, lang, req.query || {}, { typePlaces, areas, places, stats, batchParts, csrf: req.session.csrf, dataEntry: isDataEntry(req.session.broker) })}<script src="${assets.url("unitBox.js")}"></script><script src="${assets.url("chatreview.js")}"></script><script src="${assets.url("wordfields.js")}"></script>`);
     }
     return importPage(req, res, groupPage(imp, lang, Math.min(9999, Number(req.query.cut) || 0)));
   });
@@ -1109,6 +1242,9 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
     const { broker } = req.session;
     const imp = await Imports.loadImport(pool, broker, req.params.id);
     if (!imp || imp.kind === "leads") return next();
+    if (imp.kind === "excel" && unconfirmedSensitiveCols(imp.payload).length) {
+      return res.redirect(303, `/app/import/${imp.id}?mapping=confirm`);
+    }
     const done = imp.kind === "excel" ? Imports.appliedRows(imp) : new Set();
     const rows = req.body.all === "1" && imp.kind === "excel" ? (imp.payload.items || []).filter((i) => Imports.isReadyRow(imp, i, done)).map((i) => i.row) : [].concat(req.body.rows || []);
     // Chat imports: per row the choice (merge or a new code) and the photos to keep or remove.

@@ -100,6 +100,128 @@ describe("the review page of an Excel plan", () => {
     expect(after.rows[0].cells.notes).toBe(2);
     expect(after.rows[0].cells.bedrooms).toBeUndefined();
   });
+
+  test("remapping a tab preserves manual edits on that tab while re-reading untouched columns, and warns on cols_cut", async () => {
+    const { agent, csrf } = await signIn(h, "manager");
+    const head = ["code", "compound", "type", "purpose", "price", "area", "bedrooms", "owner phone"];
+    const r = await post(agent, csrf, {
+      filename: "inv.xlsx",
+      tabs: [grid("Hyde Park", head, [["MP-2", "Hyde Park", "apartment", "sale", 5000000, 100, 2, "01012345678"]])],
+      skipped: [{ name: "Hyde Park", reason: "cols_cut" }]
+    });
+    const review = await agent.get(r.body.url);
+    expect(review.text).toMatch(/data-cols-cut/);
+    expect(review.text).toMatch(/class="mapping-preview"/);
+    expect(review.text).toMatch(/5000000/);
+
+    // Manually edit owner_phone on row 1 while ALSO submitting unchanged bedrooms, then remap bedrooms → notes.
+    await agent.post(`${r.body.url}/edit/1`).type("form").send({ _csrf: csrf, c_owner_phone: "01199999999", c_bedrooms: "2" });
+    const [{ payload: before }] = await h.query("SELECT payload FROM web_imports WHERE id = $1", [r.body.url.split("/").pop()]);
+    const bedCol = before.tabs[0].cols.find((c) => c.k === "bedrooms").c;
+    const ok = await agent.post(`${r.body.url}/mapping`).type("form").send({ _csrf: csrf, tab: "Hyde Park", [`map_${bedCol}`]: "notes" });
+    expect(ok.status).toBe(303);
+    const [{ payload: after }] = await h.query("SELECT payload FROM web_imports WHERE id = $1", [r.body.url.split("/").pop()]);
+    expect(after.rows[0].cells.notes).toBe(2);
+    expect(after.rows[0].cells.bedrooms).toBeUndefined();
+    expect(after.rows[0].cells.owner_phone).toBe("01199999999");
+  });
+
+  test("undone batch part shows Undone instead of Saved, and sensitive guessed columns require confirmation", async () => {
+    const { agent, csrf } = await signIn(h, "manager");
+    const batchId = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+    const head = ["code", "compound", "type", "purpose", "price", "area", ""];
+    const p1 = await post(agent, csrf, {
+      filename: "b.xlsx (part 1 of 2)",
+      batch: { id: batchId, index: 1, total: 2 },
+      tabs: [grid("Hyde Park", head, [
+        ["SG-1", "Hyde Park", "apartment", "sale", 5000000, 100, "01012345678"],
+        ["SG-2", "Hyde Park", "apartment", "sale", 6000000, 120, "01098765432"]
+      ])]
+    });
+    const p1Id = p1.body.url.split("/").pop();
+    const review = await agent.get(p1.body.url);
+    expect(review.text).toMatch(/data-needs-mapping-confirm/);
+    const blocked = await agent.post(`${p1.body.url}/apply`).type("form").send({ _csrf: csrf, all: "1" });
+    expect(blocked.headers.location).toMatch(/mapping=confirm/);
+
+    // Confirming via /mapping unlocks apply.
+    await agent.post(`${p1.body.url}/mapping`).type("form").send({ _csrf: csrf, tab: "Hyde Park" });
+    const unlocked = await agent.get(p1.body.url);
+    expect(unlocked.text).not.toMatch(/data-needs-mapping-confirm/);
+
+    // Mark p1 as applied+undone using the REAL object shape written by undoExcel() and verify no HTTP 500.
+    await h.query("UPDATE web_imports SET status = 'applied', result = '{\"undone\": {\"at\": \"2026-12-21T08:00:00Z\", \"by\": \"b1\", \"archived\": [], \"restored\": [], \"skipped\": []}}'::jsonb WHERE id = $1", [p1Id]);
+    const ws = await agent.get(p1.body.url);
+    expect(ws.status).toBe(200);
+    expect(ws.text).toMatch(/Undone|اتراجع عنه/);
+    expect(ws.text).toMatch(/0 of 2 saved|0 من 2 اتحفظوا/);
+  });
+
+  test("confirming one tab does not approve sensitive inferred columns on another tab", async () => {
+    const { agent, csrf } = await signIn(h, "manager");
+    const head = ["code", "compound", "type", "purpose", "price", "area", ""];
+    const r = await post(agent, csrf, {
+      filename: "two.xlsx",
+      tabs: [
+        grid("TabA", head, [["TA-1", "Hyde Park", "apartment", "sale", 5000000, 100, "01012345678"], ["TA-2", "Hyde Park", "apartment", "sale", 6000000, 120, "01098765432"]]),
+        grid("TabB", head, [["TB-1", "Mivida", "apartment", "sale", 7000000, 140, "01112345678"], ["TB-2", "Mivida", "apartment", "sale", 8000000, 160, "01198765432"]])
+      ]
+    });
+    // Confirm only TabA.
+    await agent.post(`${r.body.url}/mapping`).type("form").send({ _csrf: csrf, tab: "TabA" });
+    const blocked = await agent.post(`${r.body.url}/apply`).type("form").send({ _csrf: csrf, all: "1" });
+    expect(blocked.headers.location).toMatch(/mapping=confirm/);
+    // Confirm TabB too → now unlocked.
+    await agent.post(`${r.body.url}/mapping`).type("form").send({ _csrf: csrf, tab: "TabB" });
+    const unlocked = await agent.get(r.body.url);
+    expect(unlocked.text).not.toMatch(/data-needs-mapping-confirm/);
+  });
+
+  test("ignoring an explicit owner_phone column that causes another column to be inferred requires confirmation again", async () => {
+    const { agent, csrf } = await signIn(h, "manager");
+    const head = ["code", "compound", "type", "purpose", "price", "area", "owner phone", ""];
+    const r = await post(agent, csrf, {
+      filename: "phones.xlsx",
+      tabs: [grid("Hyde Park", head, [
+        ["PH-1", "Hyde Park", "apartment", "sale", 5000000, 100, "01012345678", "01200000001"],
+        ["PH-2", "Hyde Park", "apartment", "sale", 6000000, 120, "01098765432", "01200000002"]
+      ])]
+    });
+    const [{ payload: before }] = await h.query("SELECT payload FROM web_imports WHERE id = $1", [r.body.url.split("/").pop()]);
+    const phoneCol = before.tabs[0].cols.find((c) => c.k === "owner_phone").c;
+    // Ignore the original owner_phone → unnamed column gets newly inferred as owner_phone.
+    await agent.post(`${r.body.url}/mapping`).type("form").send({ _csrf: csrf, tab: "Hyde Park", [`map_${phoneCol}`]: "" });
+    const blocked = await agent.post(`${r.body.url}/apply`).type("form").send({ _csrf: csrf, all: "1" });
+    expect(blocked.headers.location).toMatch(/mapping=confirm/);
+    // Second submit confirms the newly inferred mapping.
+    await agent.post(`${r.body.url}/mapping`).type("form").send({ _csrf: csrf, tab: "Hyde Park" });
+    const unlocked = await agent.get(r.body.url);
+    expect(unlocked.text).not.toMatch(/data-needs-mapping-confirm/);
+  });
+
+  test("split Excel upload parts share one unified workspace with Continue action and missing-part status", async () => {
+    const { agent, csrf } = await signIn(h, "manager");
+    const head = ["code", "compound", "type", "purpose", "price", "area", "owner phone"];
+    const batchId = "11111111-2222-4333-8444-555555555555";
+    const p1 = await post(agent, csrf, {
+      filename: "big.xlsx (part 1 of 3)",
+      batch: { id: batchId, index: 1, total: 3 },
+      tabs: [grid("Hyde Park", head, [["BP-1", "Hyde Park", "apartment", "sale", 5000000, 100, "01012345678"]])]
+    });
+    const p2 = await post(agent, csrf, {
+      filename: "big.xlsx (part 2 of 3)",
+      batch: { id: batchId, index: 2, total: 3 },
+      tabs: [grid("Hyde Park", head, [["BP-2", "Hyde Park", "apartment", "sale", 6000000, 120, "01012345678"]])]
+    });
+    expect(p1.status).toBe(200);
+    expect(p2.status).toBe(200);
+    const page = await agent.get(p1.body.url);
+    expect(page.text).toContain(`data-import-batch="${batchId}"`);
+    expect(page.text).toMatch(/data-batch-part="1"/);
+    expect(page.text).toMatch(/data-batch-part="2"/);
+    expect(page.text).toMatch(/data-batch-part="3"/);
+    expect(page.text).toContain(`href="${p2.body.url}" data-continue-batch`);
+  });
 });
 
 describe("Apply in the background", () => {

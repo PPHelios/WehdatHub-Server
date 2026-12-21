@@ -229,6 +229,7 @@ async function quietBrokers(pool, viewer, now, scope) {
   const { rows } = await pool.query(
     `SELECT count(*)::int AS n FROM brokers b
       WHERE b.agency_id = $1 AND b.is_active AND b.role = 'broker' ${team}
+        AND EXISTS (SELECT 1 FROM leads l WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.assigned_broker_id = b.id AND l.stage NOT IN ${Stages.CLOSED_SQL})
         AND NOT EXISTS (SELECT 1 FROM lead_events e WHERE e.agency_id = $1 AND e.broker_id = b.id AND e.undone_at IS NULL
                          AND e.created_at >= $2 AND e.kind = ANY($3::text[]))`,
     args
