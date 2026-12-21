@@ -32,6 +32,9 @@ const FROM_LEADS = "FROM leads l LEFT JOIN brokers a ON a.id = l.assigned_broker
 // The fields each reversible event changes; undo puts them back.
 const FOLLOW_UP_FIELDS = ["next_follow_up_at", "follow_up_kind", "follow_up_listing_id", "follow_up_note", "follow_up_status", "follow_up_reminded_at", "follow_up_reminded_steps"];
 const CLEAR_FOLLOW_UP = { next_follow_up_at: null, follow_up_kind: null, follow_up_listing_id: null, follow_up_note: null, follow_up_status: null, follow_up_reminded_at: null, follow_up_reminded_steps: [] };
+/** A booked showing that still waits for the day (services/viewings.js OPEN). */
+const OPEN_VIEWING = ["proposed", "confirmed", "reschedule"];
+
 const REVERSIBLE = {
   stage: ["stage", "lost_reason", ...FOLLOW_UP_FIELDS],
   contacted: ["stage", "last_contact_at", "response_due_at", "last_call_outcome"],
@@ -477,8 +480,15 @@ async function syncOpenViewings(client, agencyId, leadId, kind, data, now) {
   if (kind === "follow_up_set" && data?.kind === "viewing" && data?.postponed && data.at) {
     await client.query(`UPDATE viewings SET starts_at = $3, updated_at = $4 WHERE ${open}`, [agencyId, leadId, data.at, now.toISOString()]);
   } else if ((kind === "follow_up_set" && data?.kind === "viewing" && !data?.postponed) || kind === "deal" || (kind === "stage" && Stages.isClosed(data?.to))) {
-    await client.query(`UPDATE viewings SET status = 'cancelled', updated_at = $3 WHERE ${open}`, [agencyId, leadId, now.toISOString()]);
+    // The cancelled showings and their status are returned, so undo of this change can bring them back.
+    const { rows } = await client.query(
+      `UPDATE viewings v SET status = 'cancelled', updated_at = $3 FROM (SELECT id, status FROM viewings WHERE ${open} FOR UPDATE) o
+        WHERE v.id = o.id RETURNING v.id, o.status`,
+      [agencyId, leadId, now.toISOString()]
+    );
+    return rows.map((r) => ({ id: r.id, status: r.status }));
   }
+  return [];
 }
 
 /**
@@ -503,8 +513,8 @@ async function applyChange(client, actor, lead, kind, c, now) {
     [lead.id, actor.agency_id, ...cols.map((col) => fields[col]), now.toISOString()]
   );
   const prev = Object.fromEntries((REVERSIBLE[kind] || cols).map((col) => [col, lead[col] instanceof Date ? lead[col].toISOString() : (lead[col] ?? null)]));
-  const eventId = await addEvent(client, lead, actor.id, kind, { ...c.data, prev, version: rows[0].version }, now);
-  await syncOpenViewings(client, actor.agency_id, lead.id, kind, c.data, now);
+  const cancelled = await syncOpenViewings(client, actor.agency_id, lead.id, kind, c.data, now);
+  const eventId = await addEvent(client, lead, actor.id, kind, { ...c.data, prev, version: rows[0].version, ...(cancelled.length ? { cancelled_viewings: cancelled } : {}) }, now);
   return { lead: rows[0], eventId };
 }
 
@@ -940,6 +950,17 @@ async function undo(pool, actor, eventId, { now = new Date() } = {}) {
     );
     await client.query("UPDATE lead_events SET undone_at = $3 WHERE id = $1 AND agency_id = $2", [ev.id, actor.agency_id, now.toISOString()]);
     await addEvent(client, lead, actor.id, "undo", { event_id: ev.id, kind: ev.kind }, now);
+    // The showings that change cancelled come back as they were; one booked in its place since is cancelled instead.
+    const back = Array.isArray(ev.data.cancelled_viewings) ? ev.data.cancelled_viewings.filter((v) => v && v.id && OPEN_VIEWING.includes(v.status)) : [];
+    if (back.length) {
+      await client.query(
+        "UPDATE viewings SET status = 'cancelled', updated_at = $4 WHERE agency_id = $1 AND lead_id = $2 AND status IN ('proposed', 'confirmed', 'reschedule') AND created_at >= $3 AND NOT (id = ANY($5::uuid[]))",
+        [actor.agency_id, lead.id, new Date(ev.created_at).toISOString(), now.toISOString(), back.map((v) => v.id)]
+      );
+      for (const v of back) {
+        await client.query("UPDATE viewings SET status = $4, updated_at = $3 WHERE id = $1 AND agency_id = $2 AND lead_id = $5 AND status = 'cancelled'", [v.id, actor.agency_id, now.toISOString(), v.status, lead.id]);
+      }
+    }
     let after = upd.rows[0];
     const freed = await reopenedFields(client, lead, { stage: after.stage });
     if (freed && after.assigned_broker_id === lead.assigned_broker_id) {

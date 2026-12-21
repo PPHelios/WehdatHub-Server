@@ -199,3 +199,23 @@ test("the client's showing page never shows a broker who left: it shows the agen
   expect(v.broker_name).toBeNull();
   expect(v.broker_phone).toBe("0221111111");
 });
+
+test("undoing a close brings back the showing it cancelled; undoing a replaced showing brings back the old one", async () => {
+  const Viewings = require("../../services/viewings");
+  const lead = await capture("broker", "01012345679");
+  const me = await row(B().broker.id);
+  const at = new Date(Date.now() + 2 * 86400000);
+  const first = await Viewings.schedule(h.pool, me, lead.id, { at });
+  expect(first.ok).toBe(true);
+  const closed = await Leads.setStage(h.pool, me, lead.id, { stage: "lost", lostReason: "price" });
+  expect((await h.pool.query("SELECT status FROM viewings WHERE id = $1", [first.viewing.id])).rows[0].status).toBe("cancelled");
+  expect((await Leads.undo(h.pool, me, closed.eventId)).ok).toBe(true);
+  expect((await h.pool.query("SELECT status FROM viewings WHERE id = $1", [first.viewing.id])).rows[0].status).toBe("proposed");
+
+  const second = await Viewings.schedule(h.pool, me, lead.id, { at: new Date(at.getTime() + 3600000) });
+  const setEvent = (await h.pool.query("SELECT id FROM lead_events WHERE lead_id = $1 AND kind = 'follow_up_set' ORDER BY id DESC LIMIT 1", [lead.id])).rows[0].id;
+  expect((await Leads.undo(h.pool, me, setEvent)).ok).toBe(true);
+  const statuses = Object.fromEntries((await h.pool.query("SELECT id, status FROM viewings WHERE lead_id = $1", [lead.id])).rows.map((r) => [r.id, r.status]));
+  expect(statuses[first.viewing.id]).toBe("proposed");
+  expect(statuses[second.viewing.id]).toBe("cancelled");
+});
