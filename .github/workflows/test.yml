@@ -178,4 +178,4 @@ jobs:
           if ! git diff --quiet "$GITHUB_SHA" origin/main -- . ':(exclude)docs/**' ':(exclude)**.md'; then
             echo "Newer code is on main; leaving the deploy to its run."; exit 0
           fi
-          curl --fail --silent --show-error -H "Authorization: Bearer $TOKEN" "$DEPLOY_URL"
+          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $TOKEN" "$DEPLOY_URL"
