@@ -149,6 +149,18 @@ async function merge(pool, manager, keepKey, dropKey, { confirm = "", now = new 
         WHERE id = $1 RETURNING *`,
       [keep.id, f.phones, f.name, f.source, f.lang, f.notes, f.stage, f.lost_reason, f.assigned_broker_id, f.last_contact_at, f.hot_at, Boolean(f.follow_up), fu.next_follow_up_at || null, fu.follow_up_kind || null, fu.follow_up_listing_id || null, fu.follow_up_note || null, now.toISOString(), Boolean(f.clearFollowUp)]
     );
+    // One client, one open showing: the one the kept follow-up points to (else the newest booked) stays, the other is cancelled.
+    if (!Stages.isClosed(f.stage)) {
+      const merged = rows[0];
+      const showing = merged.follow_up_status === "open" && merged.follow_up_kind === "viewing" ? merged.next_follow_up_at : null;
+      await client.query(
+        `UPDATE viewings SET status = 'cancelled', updated_at = $3
+          WHERE agency_id = $1 AND lead_id = $2 AND status IN ('proposed', 'confirmed', 'reschedule')
+            AND id <> (SELECT id FROM viewings WHERE agency_id = $1 AND lead_id = $2 AND status IN ('proposed', 'confirmed', 'reschedule')
+                        ORDER BY (starts_at = $4::timestamptz) IS TRUE DESC, created_at DESC, id DESC LIMIT 1)`,
+        [keep.agency_id, keep.id, now.toISOString(), showing ? new Date(showing).toISOString() : null]
+      );
+    }
     const data = {
       from_ref: drop.ref,
       from_name: drop.name || null,
