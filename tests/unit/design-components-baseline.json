@@ -333,9 +333,6 @@
   "oldClass": 5,
   "rawButton": 2
  },
- "web/views/quotas.js": {
-  "oldClass": 2
- },
  "web/views/searchBar.js": {
   "rawButton": 1
  },
