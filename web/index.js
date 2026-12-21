@@ -128,6 +128,18 @@ function mountWeb(app, { pool, config }) {
   priv.use(Session.noStore, Session.requireBroker);
   priv.use(require("../lib/failureLog").middleware(pool));
   priv.use(Session.verifyCsrf);
+  // A page a person opened but may not see ("Managers only") gets the shared error page, not a bare line of text.
+  priv.use((req, res, next) => {
+    if (req.method !== "GET" || req.get("HX-Request")) return next();
+    const send = res.send.bind(res);
+    res.send = (body) => {
+      res.send = send;
+      if (res.statusCode !== 403 || typeof body !== "string" || body.length > 300 || /^\s*</.test(body) || /json/.test(String(res.get("Content-Type") || ""))) return send(body);
+      const home = req.lang === "en" ? "Home" : "الرئيسية";
+      return page(req, res, { title: body, body: Kit.errorPage({ code: 403, glyph: "lock", title: body, action: Kit.button({ href: "/app/", label: home, icon: "home" }) }) }, 403);
+    };
+    next();
+  });
   // A repeated one-time request ID (double tap, retry, re-sent form) is answered without running the action again.
   priv.use(RequestIds.middleware);
   // The test number acting as another person of the test agency (the user picker in the top bar).

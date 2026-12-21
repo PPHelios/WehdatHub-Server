@@ -71,6 +71,11 @@ test.each([["owner", "en", { width: 1366, height: 900 }], ["broker", "ar", { wid
       const res = await pg.goto(`${BASE}${url}`, { waitUntil: "networkidle" }).catch(() => null);
       if (!res || res.status() >= 500) broken.push(`${url} ${res ? res.status() : "no answer"}`);
       await pg.screenshot({ path: path.join(OUT, `${lang}-${who}-${name}.png`), fullPage: true }).catch(() => {});
+      // The filters panel, open, where a list has one.
+      if (["units", "leads", "owners"].includes(name) && (await pg.locator(".workspace-filters summary").count())) {
+        await pg.locator(".workspace-filters summary").first().click();
+        await pg.screenshot({ path: path.join(OUT, `${lang}-${who}-${name}-filters.png`) }).catch(() => {});
+      }
     }
   } finally {
     await ctx.close();
