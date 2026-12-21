@@ -292,6 +292,24 @@ ${Kit.pager({ page: pageNo + 1, pages, lang, link: (n) => link({ page: n - 1 }) 
   }
   web.get("/units", (req, res) => unitsList(req, res));
 
+  web.post("/units/:code/report", async (req, res) => {
+    const { broker } = req.session;
+    const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
+    if (!listing) return res.status(404).send(L(langOf(req), "مش موجود", "Not found"));
+    const out = await require("../../services/unitReports").report(pool, broker, listing, {
+      kind: req.body.kind,
+      suggestedPrice: req.body.suggested_price,
+      suggestedCurrency: req.body.suggested_currency,
+      note: req.body.note
+    });
+    if (out.error) return res.status(out.error === "not_found" ? 404 : 422).send(L(langOf(req), "راجع بيانات البلاغ.", "Check the report details."));
+    return res.redirect(303, `/app/units/${encodeURIComponent(listing.code)}?reported=1`);
+  });
+  web.post("/unit-reports/:id/resolve", async (req, res) => {
+    const out = await require("../../services/unitReports").resolve(pool, req.session.broker, req.params.id, { status: req.body.status || "resolved" });
+    if (out.error) return res.status(out.error === "forbidden" ? 403 : 404).send(L(langOf(req), "مش مسموح.", "Not allowed."));
+    return res.redirect(303, req.body.back_to || "/app/units");
+  });
   web.post("/units/:code/colleague", async (req, res) => {
     const { broker } = req.session;
     const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
@@ -704,6 +722,19 @@ ${Kit.pager({ page: pageNo + 1, pages, lang, link: (n) => link({ page: n - 1 }) 
     <label>${L(lang, "الحالة", "Status")} <select name="status">${[["active", "متاحة", "Available"], ["sold", "اتباعت أو اتأجرت", "Sold or rented"], ["archived", "أرشيف", "Archived"]].map(([status, ar, en]) => html`<option value="${status}"${listing.status === status ? html` selected` : ""}>${L(lang, ar, en)}</option>`)}</select></label>
     <button>${L(lang, "احفظ", "Save")}</button>
   </form></details>` : ""}
+  ${(() => {
+    const isPrimary = listing.inventory_type === "developer_model" || Boolean(listing.is_primary_developer);
+    if (isPrimary || canEdit || Authz.canEditSharedUnit(broker, listing) || listing.status === "deleted") return "";
+    return html`<details class="card"><summary>${L(lang, "بلّغ عن تغيير سعر أو بيع", "Report price change / Sold")}</summary>
+    <form method="post" action="/app/units/${encodeURIComponent(listing.code)}/report" class="stack">
+      <input type="hidden" name="_csrf" value="${req.session.csrf}">
+      <label>${L(lang, "نوع البلاغ", "Report type")} <select name="kind"><option value="price_change">${L(lang, "السعر اتغير", "Price changed")}</option><option value="sold">${L(lang, "اتباعت أو اتأجرت", "Sold or rented")}</option><option value="unavailable">${L(lang, "مش متاحة حالياً", "Unavailable")}</option></select></label>
+      <label>${L(lang, "السعر الجديد (لو اتغير)", "New price (if changed)")} <input name="suggested_price" type="number" min="1" step="any"></label>
+      <label>${L(lang, "العملة", "Currency")} <select name="suggested_currency"><option value="EGP">EGP</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label>
+      <label>${L(lang, "ملاحظة (اختياري)", "Note (optional)")} <input name="note" maxlength="500"></label>
+      <button type="submit">${L(lang, "ابعت للمراجعة", "Send for review")}</button>
+    </form></details>`;
+  })()}
   ${market ? marketLine(market, listing, lang) : ""}
   ${historyLine(prices, lang)}
   <div class="unit-actions" id="unit-actions">

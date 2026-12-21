@@ -248,8 +248,9 @@ function register(api, { pool }) {
     res.json(await overviewOf(req));
   });
   api.get("/fx", managers, async (req, res) => {
-    const rates = await Fx.loadRates(pool, req.session.broker.agency_id);
-    res.json({ rates, missing: await Fx.missingRates(pool, req.session.broker.agency_id, rates) });
+    const { rates, saved, usingDefault } = await Fx.loadRateStatus(pool, req.session.broker.agency_id);
+    const activeDefault = await Fx.missingRates(pool, req.session.broker.agency_id, saved);
+    res.json({ rates, saved, usingDefault, activeUsingDefault: activeDefault, missing: activeDefault });
   });
   api.post("/fx", managers, async (req, res) => {
     const { USD, EUR, referenceCurrency, referenceRate } = req.body || {};

@@ -28,7 +28,10 @@ async function save(pool, broker, { token, name, alerts = false, clientRequest =
   const filters = SearchLink.decodeFilters(String(token || ""));
   const label = String(name || "").trim().slice(0, 80);
   if (!filters || !Q.hasAnyFilter({ filters }) || !label) return { error: "invalid" };
+  const LeadRequests = require("./leadRequests");
   const wantAlerts = alerts === true || alerts === "1" || alerts === "on" || alerts === "true";
+  const elig = wantAlerts ? LeadRequests.alertEligibility(filters) : { ok: true, missing: [] };
+  const effectiveAlerts = wantAlerts && elig.ok;
   const out = await run(pool, broker.agency_id, filters);
   // One save at a time per broker: the limits are checked and the row is written under the same lock, and the same name and
   // filters saved again (a retry after a lost answer) gives the saved one back instead of a copy.
@@ -38,28 +41,22 @@ async function save(pool, broker, { token, name, alerts = false, clientRequest =
     if (same.rows.length) return { rows: same.rows, existing: true };
     const n = (await db.query(`SELECT count(*)::int AS n FROM saved_searches WHERE ${mine}`, [broker.agency_id, broker.id])).rows[0].n;
     if (n >= MAX_SAVED) return { error: "limit" };
-    if (wantAlerts && (await db.query("SELECT count(*)::int AS n FROM saved_searches WHERE agency_id = $1 AND broker_id = $2 AND alerts_enabled", [broker.agency_id, broker.id])).rows[0].n >= MAX_ALERTING) return { error: "limit_alerts" };
+    if (effectiveAlerts && (await db.query("SELECT count(*)::int AS n FROM saved_searches WHERE agency_id = $1 AND broker_id = $2 AND alerts_enabled AND fulfilled_at IS NULL", [broker.agency_id, broker.id])).rows[0].n >= MAX_ALERTING) return { error: "limit_alerts" };
     return db.query(
       "INSERT INTO saved_searches (agency_id, broker_id, name, filters, seen_ids, last_run_at, alerts_enabled, is_client_request) VALUES ($1, $2, $3, $4::jsonb, $5::uuid[], NOW(), $6, $7) RETURNING id",
-      [broker.agency_id, broker.id, label, JSON.stringify(filters), out.ids, wantAlerts, clientRequest]
+      [broker.agency_id, broker.id, label, JSON.stringify(filters), out.ids, effectiveAlerts, clientRequest]
     );
   });
   if (ins.error) return { error: ins.error };
   if (ins.existing) return { ok: true, id: ins.rows[0].id };
-  // What already fits is recorded as seen, so only units that newly fit alert the broker.
-  if (wantAlerts && out.ids.length) {
-    await pool.query(
-      `INSERT INTO lead_matches (agency_id, lead_id, search_id, listing_id, status, created_at)
-       SELECT $1, NULL, $2, unnest($3::uuid[]), 'new', now() ON CONFLICT (search_id, listing_id) DO NOTHING`,
-      [broker.agency_id, ins.rows[0].id, out.ids]
-    );
-  }
-  return { ok: true, id: ins.rows[0].id };
+  // What already fits is recorded as seen (all matches, no 100-unit cap), so only units that newly fit alert the broker.
+  if (effectiveAlerts) await LeadRequests.recordBaseline(pool, broker.agency_id, null, ins.rows[0].id, filters);
+  return { ok: true, id: ins.rows[0].id, ...(wantAlerts && !elig.ok ? { alertsBlocked: elig.missing } : {}) };
 }
 
 /** The broker's open client requests: every alerting search of theirs, tied to a lead or not. */
 async function alertingCount(pool, broker) {
-  const { rows } = await pool.query("SELECT count(*)::int AS n FROM saved_searches WHERE agency_id = $1 AND broker_id = $2 AND alerts_enabled", [broker.agency_id, broker.id]);
+  const { rows } = await pool.query("SELECT count(*)::int AS n FROM saved_searches WHERE agency_id = $1 AND broker_id = $2 AND alerts_enabled AND fulfilled_at IS NULL", [broker.agency_id, broker.id]);
   return rows[0].n;
 }
 

@@ -612,20 +612,30 @@ async function assignLead(pool, actor, key, toBrokerId, { version = null, now = 
   if (!Authz.canReassignLead(actor, found, target ? target.team_lead_id : null, target ? target.id : null, agencyOpen)) return { error: "forbidden" };
   const deadline = target && target.id !== actor.id ? await LeadRules.deadlineFor(pool, actor.agency_id, now) : null;
   const handoverNote = cleanText(note, NOTE_MAX);
-  const r = await mutate(pool, actor, key, { kind: "assigned", version, manage: false, now, requestId, takeUnassigned: agencyOpen }, (lead) =>
-    lead.assigned_broker_id === (target?.id || null)
-      ? { unchanged: true }
-      : {
-          fields: {
-            assigned_broker_id: target?.id || null,
-            follow_up_reminded_at: null,
-            assigned_at: target ? now.toISOString() : null,
-            response_due_at: deadline && lead.stage === "new" && !lead.last_contact_at ? deadline.toISOString() : null,
-            response_jumps: 0
-          },
-          data: { from: lead.assigned_broker_id, to: target?.id || null, to_name: target?.name || null, ...(handoverNote ? { handover_note: handoverNote } : {}) }
-        }
-  );
+  const runAssign = async (client = null) => {
+    const res = await mutate(pool, actor, key, { kind: "assigned", version, manage: false, now, requestId, client, takeUnassigned: agencyOpen }, (lead) =>
+      lead.assigned_broker_id === (target?.id || null)
+        ? { unchanged: true }
+        : {
+            fields: {
+              assigned_broker_id: target?.id || null,
+              follow_up_reminded_at: null,
+              assigned_at: target ? now.toISOString() : null,
+              response_due_at: deadline && lead.stage === "new" && !lead.last_contact_at ? deadline.toISOString() : null,
+              response_jumps: 0
+            },
+            data: { from: lead.assigned_broker_id, to: target?.id || null, to_name: target?.name || null, ...(handoverNote ? { handover_note: handoverNote } : {}) }
+          }
+    );
+    if (client && res.ok && !res.replay && handoverNote) {
+      await addEvent(client, res.lead, actor.id, "note", { text: handoverNote, handover: true, assigned_event_id: res.eventId }, now);
+    }
+    return res;
+  };
+  const r = handoverNote ? await withTransaction(pool, runAssign) : await runAssign();
+  if (r.ok && !r.replay && target) {
+    await pool.query("UPDATE saved_searches SET broker_id = $3, updated_at = $4 WHERE agency_id = $1 AND lead_id = $2 AND fulfilled_at IS NULL", [actor.agency_id, r.lead.id, target.id, now.toISOString()]);
+  }
   if (r.ok && !r.replay && target && target.id !== actor.id) await pool.query("UPDATE brokers SET last_lead_at = $2 WHERE id = $1", [target.id, now.toISOString()]);
   if (r.ok && !r.replay && notify) r.notified = await sendCard(pool, actor, r.lead, target?.id, now);
   if (r.ok && !r.replay && !target && !Authz.isManager(actor)) r.notified = r.notified.concat(await alertManagersReturned(pool, actor, r.lead, now));

@@ -427,7 +427,7 @@ function buildSearchQuery(agencyId, parsedOrFilters, { limit = SNAPSHOT_MAX, off
     FROM listings l
     WHERE ${Vis.units("l")} AND ${where.join("\n      AND ")}
     ORDER BY ${rank} ${sortRank}${bedRank} ${typeRank} ${exactFirst} ${installmentRank}${priceRank}l.confirmed_at DESC NULLS LAST, l.created_at DESC, l.id DESC
-    LIMIT ${add(limit)} OFFSET ${add(offset)}`;
+    ${limit === null ? "" : `LIMIT ${add(limit)} OFFSET ${add(offset)}`}`;
   return { sql, params };
 }
 
@@ -460,7 +460,7 @@ async function runSearch(pool, agencyId, parsed, { pageSize = PAGE_SIZE, offset 
       parsed.filters.place_terms = (parsed.filters.place_terms || []).map((t) => String(t).split(" ").filter((w) => !used.has(w)).join(" ")).filter(Boolean);
     }
   }
-  const fx = await Fx.loadRates(pool, agencyId);
+  const { rates: fx, saved: savedFx } = await Fx.loadRateStatus(pool, agencyId);
   let { sql, params } = buildSearchQuery(agencyId, parsed, { fx, status });
   let { rows } = await pool.query(sql, params);
   if (!rows.length && !parsed.filters.code) {
@@ -494,7 +494,7 @@ async function runSearch(pool, agencyId, parsed, { pageSize = PAGE_SIZE, offset 
     }
     if (ask) {
       const total = restRows.length ? Number(restRows[0].total_count) : 0;
-      const rateMissing = await Fx.missingRates(pool, agencyId, fx);
+      const rateMissing = await Fx.missingRates(pool, agencyId, savedFx);
       return { rows: [], ids: [], total: 0, relaxed: false, ignoredTerms: [], rateMissing, dbMs: Date.now() - t0, ask: { terms: [...new Set(unknown)], withoutTotal: total } };
     }
     if (restRows.length || (rows.length && unusedPlaceWords.length)) {
@@ -506,7 +506,7 @@ async function runSearch(pool, agencyId, parsed, { pageSize = PAGE_SIZE, offset 
     }
   }
   const total = rows.length ? Number(rows[0].total_count) : 0;
-  const rateMissing = await Fx.missingRates(pool, agencyId, fx);
+  const rateMissing = await Fx.missingRates(pool, agencyId, savedFx);
   return { rows: rows.slice(offset, offset + pageSize), ids: rows.map((r) => r.id), total, relaxed, ignoredTerms, rateMissing, fx, dbMs: Date.now() - t0, ask: null };
 }
 

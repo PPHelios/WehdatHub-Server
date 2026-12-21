@@ -106,3 +106,89 @@ test("paste suggestions prefill editable criteria only when no search restrictio
   expect(Requests.captureSuggestion({ ...HP, bedrooms_min: 3 }, "buyer", "en")).toBeNull();
   expect(Requests.captureSuggestion({ ...HP, listing_type: "rent" }, "buyer", "en")).toBeNull();
 });
+
+test("alerts require buy/rent, subarea or compound, unit type and budget; broad requests save with alerts off", async () => {
+  const b = await row("broker");
+  const l = await lead();
+  expect(Requests.alertEligibility({ listing_type: "sale", places: [{ kind: "area", key: "new_cairo" }], property_types: ["apartment"], price_max: 5000000 })).toEqual({ ok: false, missing: ["location"] });
+  expect(Requests.alertEligibility({ listing_type: "sale", places: [{ kind: "compound", key: "hyde_park" }], price_max: 5000000 })).toEqual({ ok: false, missing: ["property_type"] });
+  expect(Requests.alertEligibility({ listing_type: "sale", places: [{ kind: "compound", key: "hyde_park" }], property_types: ["apartment"] })).toEqual({ ok: false, missing: ["budget"] });
+  expect(Requests.alertEligibility({ places: [{ kind: "compound", key: "hyde_park" }], property_types: ["apartment"], price_max: 5000000 })).toEqual({ ok: false, missing: ["listing_type"] });
+  expect(Requests.alertEligibility({ listing_type: "sale", area_scope: { subzones: ["11111111-1111-1111-1111-111111111111"] }, property_types: ["apartment"], price_max: 5000000 })).toEqual({ ok: true, missing: [] });
+
+  const broad = await Requests.saveRequest(h.pool, b, l.id, { places: [{ kind: "area", key: "new_cairo" }], property_types: ["apartment"], price_max: 5000000 });
+  expect(broad.ok).toBe(true);
+  expect(broad.request.alerts_enabled).toBe(false);
+  expect(broad.alertsBlocked).toEqual(["location"]);
+});
+
+test("FX loadRateStatus flags unset USD and EUR as using default 55", async () => {
+  const Fx = require("../../services/fx");
+  const status = await Fx.loadRateStatus(h.pool, h.AGENCY_A);
+  expect(status.rates).toEqual({ USD: 55, EUR: 55 });
+  expect(status.usingDefault).toEqual(["USD", "EUR"]);
+  expect(await Fx.missingRates(h.pool, h.AGENCY_A, status.saved)).toEqual([]);
+});
+
+test("captureFilters supports multi-select unit types and preserves single-type compatibility", () => {
+  const multi = Requests.captureFilters({ place: "Hyde Park", types: ["apartment", "duplex"], budget: "9000000" }, "buyer");
+  expect(multi.filters.property_types).toEqual(["apartment", "duplex"]);
+  expect(Requests.alertEligibility(multi.filters)).toEqual({ ok: true, missing: [] });
+  const bad = Requests.captureFilters({ place: "Hyde Park", types: ["apartment", "spaceship"] }, "buyer");
+  expect(bad).toEqual({ error: "request_invalid" });
+});
+
+test("review fixes: disabled alerts skip baseline, editing invalid disables alerts, paused stays paused, dismissed hidden, sendToClient waits for confirmShared", async () => {
+  const u1 = await h.insertListing({ code: "RV-1", compound: "Hyde Park", price_value: 8e6 });
+  const b = await row("broker");
+  const l = await lead();
+
+  // Disabled (broad) request records zero baseline rows.
+  const broad = await Requests.saveRequest(h.pool, b, l.id, { places: [{ kind: "area", key: "new_cairo" }], property_types: ["apartment"], price_max: 9e6 });
+  expect(broad.request.alerts_enabled).toBe(false);
+  expect((await h.query("SELECT count(*)::int AS n FROM lead_matches WHERE search_id = $1", [broad.request.id]))[0].n).toBe(0);
+
+  // Valid alerting request -> edit to broad disables alerts automatically.
+  const valid = await Requests.saveRequest(h.pool, b, l.id, HP);
+  expect(valid.request.alerts_enabled).toBe(true);
+  const edited = await Requests.saveRequest(h.pool, b, l.id, { places: [{ kind: "area", key: "new_cairo" }], property_types: ["apartment"], price_max: 9e6 }, { requestId: valid.request.id });
+  expect(edited.request.alerts_enabled).toBe(false);
+
+  // Deliberately paused valid request stays paused after edit.
+  const valid2 = await Requests.saveRequest(h.pool, b, l.id, { ...HP, price_max: 10e6 });
+  await Requests.setAlertsEnabled(h.pool, b, l.id, valid2.request.id, false);
+  const editedPaused = await Requests.saveRequest(h.pool, b, l.id, { ...HP, price_max: 11e6 }, { requestId: valid2.request.id });
+  expect(editedPaused.request.alerts_enabled).toBe(false);
+
+  // Dismissed match is hidden by default from currentMatches({ searchId }) and visible with includeDismissed.
+  await Requests.setMatchStatus(h.pool, b, l.id, u1.id, { status: "dismissed", dismissReason: "Client rejected" });
+  expect((await Requests.currentMatches(h.pool, b.agency_id, valid2.request.filters, { searchId: valid2.request.id })).rows.map((x) => x.code)).not.toContain("RV-1");
+  expect((await Requests.currentMatches(h.pool, b.agency_id, valid2.request.filters, { searchId: valid2.request.id, includeDismissed: true })).rows.map((x) => x.code)).toContain("RV-1");
+
+  // sendToClient only prepares link; confirmShared marks sent_to_client and logs timeline event.
+  const sentPrep = await Requests.sendToClient(h.pool, b, l.id, u1);
+  expect(sentPrep.ok).toBe(true);
+  expect((await h.query("SELECT status FROM lead_matches WHERE search_id = $1 AND listing_id = $2", [valid2.request.id, u1.id]))[0].status).toBe("dismissed");
+  expect((await h.query("SELECT count(*)::int AS n FROM lead_events WHERE lead_id = $1 AND kind = 'match_sent'", [l.id]))[0].n).toBe(0);
+  const confirmed = await Requests.confirmShared(h.pool, b, l.id, u1);
+  expect(confirmed.ok).toBe(true);
+  expect((await h.query("SELECT status FROM lead_matches WHERE search_id = $1 AND listing_id = $2", [valid2.request.id, u1.id]))[0].status).toBe("sent_to_client");
+  expect((await h.query("SELECT count(*)::int AS n FROM lead_events WHERE lead_id = $1 AND kind = 'match_sent'", [l.id]))[0].n).toBe(1);
+});
+
+test("shortlist/dismiss work when alerts are disabled, and dismissed non-matching units do not corrupt counts", async () => {
+  const activeFit = await h.insertListing({ code: "FIT-1", compound: "Hyde Park", price_value: 8e6 });
+  const soldDismissed = await h.insertListing({ code: "OLD-DIS", compound: "Hyde Park", price_value: 8e6, status: "sold" });
+  const b = await row("broker");
+  const l = await lead();
+  const broad = await Requests.saveRequest(h.pool, b, l.id, { places: [{ kind: "area", key: "new_cairo" }], property_types: ["apartment"], price_max: 9e6 });
+  expect(broad.request.alerts_enabled).toBe(false);
+
+  // Creates lead_matches row on demand even though alerts are disabled and no baseline exists.
+  expect((await Requests.setMatchStatus(h.pool, b, l.id, activeFit.id, { status: "shortlisted", searchId: broad.request.id })).ok).toBe(true);
+  expect((await Requests.setMatchStatus(h.pool, b, l.id, soldDismissed.id, { status: "dismissed", searchId: broad.request.id })).ok).toBe(true);
+
+  const got = await Requests.currentMatches(h.pool, b.agency_id, broad.request.filters, { searchId: broad.request.id });
+  expect(got.total).toBe(1);
+  expect(got.rows.map((r) => r.code)).toEqual(["FIT-1"]);
+});

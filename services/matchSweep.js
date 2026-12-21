@@ -127,12 +127,21 @@ async function sweep(pool, { now = new Date(), watermark = {}, dailyCap = DAILY_
     byAgency.get(u.agency_id).push(u.id);
   }
 
-  const perBroker = new Map(); // broker id → [{ lead, listing }]
+  const perBroker = new Map(); // broker id → { agencyId, hits, seen }
+  const pushHit = (brokerId, agencyId, hit) => {
+    if (!perBroker.has(brokerId)) perBroker.set(brokerId, { agencyId, hits: [], seen: new Set() });
+    const entry = perBroker.get(brokerId);
+    const key = hit.lead ? `${hit.lead.id}:${hit.listing.id}:${hit.drop ? "drop" : "new"}` : `standalone:${hit.request}:${hit.listing.id}`;
+    if (entry.seen.has(key)) return;
+    entry.seen.add(key);
+    entry.hits.push(hit);
+  };
+  const { hasMandatorySpecs } = require("./leadRequests");
   for (const [agencyId, ids] of byAgency) {
     const { rows: requests } = await pool.query(
       `SELECT s.id, s.filters, s.broker_id, l.id AS lead_id, l.ref, l.name, l.phone_e164, l.assigned_broker_id, l.stage, l.last_contact_at, l.created_at AS lead_created_at
          FROM saved_searches s JOIN leads l ON l.id = s.lead_id AND l.agency_id = s.agency_id
-        WHERE ${Vis.leads("l")} AND s.agency_id = $1 AND s.alerts_enabled AND l.stage NOT IN ${Stages.CLOSED_SQL}`,
+        WHERE ${Vis.leads("l")} AND s.agency_id = $1 AND s.alerts_enabled AND s.fulfilled_at IS NULL AND l.stage NOT IN ${Stages.CLOSED_SQL}`,
       [agencyId]
     );
     counts.requests += requests.length;
@@ -140,29 +149,56 @@ async function sweep(pool, { now = new Date(), watermark = {}, dailyCap = DAILY_
     for (const r of requests) try {
       const filters = SearchLink.sanitizeFilters(r.filters);
       const { sql, params } = Search.buildSearchQuery(agencyId, { filters }, { onlyIds: ids, limit: BATCH, fx });
-      const { rows: fits } = await pool.query(sql, params);
+      const { rows: rawFits } = await pool.query(sql, params);
+      const fits = rawFits.filter((u) => hasMandatorySpecs(filters, u));
       if (!fits.length) continue;
+      // Only mark alerted when assigned to an active broker; unassigned matches stay 'new' with alerted_at NULL.
+      const to = r.assigned_broker_id;
+      const curOf = (f) => String(f.details?.currency || "EGP").toUpperCase();
+      const periodOf = (f) => (f.listing_type === "rent" ? String(f.details?.rent_period || "monthly").toLowerCase() : null);
       const { rows: fresh } = await pool.query(
-        `INSERT INTO lead_matches (agency_id, lead_id, search_id, listing_id, status, created_at, alerted_at, alerted_price)
-         SELECT $1, $2, $3, f.id, 'alerted', $5, $5, f.price FROM unnest($4::uuid[], $6::numeric[]) AS f(id, price)
+        `INSERT INTO lead_matches (agency_id, lead_id, search_id, listing_id, status, created_at, alerted_at, alerted_price, alerted_currency, alerted_rent_period)
+         SELECT $1, $2, $3, f.id, $7, $5, CASE WHEN $7 = 'alerted' THEN $5::timestamptz ELSE NULL END, f.price, f.currency, f.rent_period
+           FROM unnest($4::uuid[], $6::numeric[], $8::text[], $9::text[]) AS f(id, price, currency, rent_period)
          ON CONFLICT (search_id, listing_id) DO NOTHING RETURNING listing_id`,
-        [agencyId, r.lead_id, r.id, fits.map((f) => f.id), now.toISOString(), fits.map((f) => f.price_value ?? null)]
+        [agencyId, r.lead_id, r.id, fits.map((f) => f.id), now.toISOString(), fits.map((f) => f.price_value ?? null), to ? "alerted" : "new", fits.map(curOf), fits.map(periodOf)]
       );
       const freshIds = new Set(fresh.map((f) => f.listing_id));
-      // Already matched: a price 2%+ below what the broker last heard is a price drop (once per drop).
+      // Already matched: a price 2%+ below what the broker last heard in the same currency and rent period is a price drop.
       const known = fits.filter((f) => !freshIds.has(f.id) && Number(f.price_value) > 0);
       const drops = new Map();
       if (known.length) {
         const { rows: dropped } = await pool.query(
           `WITH prev AS (
-             SELECT id, listing_id, alerted_price FROM lead_matches
+             SELECT id, listing_id, alerted_price, alerted_currency, alerted_rent_period FROM lead_matches
               WHERE search_id = $1 AND listing_id = ANY($2::uuid[]) AND status <> 'dismissed' AND alerted_price > 0
-              FOR UPDATE)
-           UPDATE lead_matches m SET alerted_price = f.price, alerted_at = $4
-             FROM prev, unnest($2::uuid[], $3::numeric[]) AS f(id, price)
-            WHERE m.id = prev.id AND f.id = prev.listing_id AND f.price <= prev.alerted_price * (1 - $5::numeric / 100)
-           RETURNING m.listing_id, prev.alerted_price AS was`,
-          [r.id, known.map((f) => f.id), known.map((f) => f.price_value), now.toISOString(), DROP_MIN_PCT]
+              FOR UPDATE),
+           next AS (
+             SELECT * FROM unnest($2::uuid[], $3::numeric[], $6::text[], $7::text[]) AS f(id, price, currency, rent_period)),
+           upd AS (
+             UPDATE lead_matches m
+                SET alerted_price = n.price,
+                    alerted_currency = n.currency,
+                    alerted_rent_period = n.rent_period,
+                    alerted_at = CASE
+                      WHEN (COALESCE(p.alerted_currency, n.currency) = n.currency
+                            AND p.alerted_rent_period IS NOT DISTINCT FROM n.rent_period
+                            AND n.price <= p.alerted_price * (1 - $5::numeric / 100))
+                      THEN $4::timestamptz ELSE m.alerted_at END
+               FROM prev p JOIN next n ON n.id = p.listing_id
+              WHERE m.id = p.id
+                AND (
+                  COALESCE(p.alerted_currency, n.currency) <> n.currency
+                  OR p.alerted_rent_period IS DISTINCT FROM n.rent_period
+                  OR (p.alerted_currency IS NULL AND n.currency IS NOT NULL)
+                  OR n.price <= p.alerted_price * (1 - $5::numeric / 100)
+                )
+              RETURNING m.listing_id, p.alerted_price AS was,
+                (COALESCE(p.alerted_currency, n.currency) = n.currency
+                 AND p.alerted_rent_period IS NOT DISTINCT FROM n.rent_period
+                 AND n.price <= p.alerted_price * (1 - $5::numeric / 100)) AS is_drop)
+           SELECT listing_id, was FROM upd WHERE is_drop`,
+          [r.id, known.map((f) => f.id), known.map((f) => f.price_value), now.toISOString(), DROP_MIN_PCT, known.map(curOf), known.map(periodOf)]
         );
         for (const d of dropped) drops.set(d.listing_id, Number(d.was));
       }
@@ -171,13 +207,11 @@ async function sweep(pool, { now = new Date(), watermark = {}, dailyCap = DAILY_
       counts.drops += drops.size;
       // Only the lead's current broker: an unassigned lead is the managers' (they see its matches on the lead page),
       // never the broker who saved the request before it was taken away.
-      const to = r.assigned_broker_id;
       if (!to) continue;
-      if (!perBroker.has(to)) perBroker.set(to, { agencyId, hits: [] });
       const lead = { id: r.lead_id, ref: r.ref, name: r.name, phone_e164: r.phone_e164, last_contact_at: r.last_contact_at, created_at: r.lead_created_at };
       for (const f of fits) {
-        if (freshIds.has(f.id)) perBroker.get(to).hits.push({ lead, listing: f });
-        else if (drops.has(f.id)) perBroker.get(to).hits.push({ lead, listing: f, drop: { from: drops.get(f.id), to: Number(f.price_value) } });
+        if (freshIds.has(f.id)) pushHit(to, agencyId, { lead, listing: f, searchId: r.id });
+        else if (drops.has(f.id)) pushHit(to, agencyId, { lead, listing: f, searchId: r.id, drop: { from: drops.get(f.id), to: Number(f.price_value) } });
       }
     } catch (err) {
       counts.errors++; // one bad request must not block the watermark for every agency
@@ -185,15 +219,16 @@ async function sweep(pool, { now = new Date(), watermark = {}, dailyCap = DAILY_
     }
   }
 
-  // Client requests that are not tied to a lead: only new units alert (no price-drop memory is kept for them).
+  // Client requests that are not tied to a lead: only new units alert (no price-drop comparison runs for them).
   for (const [agencyId, ids] of byAgency) {
-    const { rows: own } = await pool.query("SELECT id, name, filters, broker_id FROM saved_searches WHERE agency_id = $1 AND alerts_enabled AND lead_id IS NULL", [agencyId]);
+    const { rows: own } = await pool.query("SELECT id, name, filters, broker_id FROM saved_searches WHERE agency_id = $1 AND alerts_enabled AND fulfilled_at IS NULL AND lead_id IS NULL", [agencyId]);
     counts.requests += own.length;
     const fx = own.length ? await Fx.loadRates(pool, agencyId) : {};
     for (const r of own) try {
       const filters = SearchLink.sanitizeFilters(r.filters);
       const { sql, params } = Search.buildSearchQuery(agencyId, { filters }, { onlyIds: ids, limit: BATCH, fx });
-      const { rows: fits } = await pool.query(sql, params);
+      const { rows: rawOwn } = await pool.query(sql, params);
+      const fits = rawOwn.filter((u) => hasMandatorySpecs(filters, u));
       if (!fits.length) continue;
       const { rows: fresh } = await pool.query(
         `INSERT INTO lead_matches (agency_id, lead_id, search_id, listing_id, status, created_at, alerted_at, alerted_price)
@@ -204,8 +239,7 @@ async function sweep(pool, { now = new Date(), watermark = {}, dailyCap = DAILY_
       if (!fresh.length) continue;
       counts.matches += fresh.length;
       const freshIds = new Set(fresh.map((f) => f.listing_id));
-      if (!perBroker.has(r.broker_id)) perBroker.set(r.broker_id, { agencyId, hits: [] });
-      for (const f of fits) if (freshIds.has(f.id)) perBroker.get(r.broker_id).hits.push({ lead: null, request: r.name, listing: f });
+      for (const f of fits) if (freshIds.has(f.id)) pushHit(r.broker_id, agencyId, { lead: null, request: r.name, listing: f, searchId: r.id });
     } catch (err) {
       counts.errors++;
       console.warn("Match sweep request failed:", r.id, err.message);
@@ -213,12 +247,27 @@ async function sweep(pool, { now = new Date(), watermark = {}, dailyCap = DAILY_
   }
 
   const sweepKey = now.toISOString();
+  const markUnalerted = async (agencyId, hits) => {
+    const searchIds = hits.filter((x) => !x.drop && x.searchId).map((x) => x.searchId);
+    const listingIds = hits.filter((x) => !x.drop && x.searchId).map((x) => x.listing.id);
+    if (!searchIds.length) return;
+    await pool.query(
+      `UPDATE lead_matches m SET status = 'new', alerted_at = NULL
+         FROM unnest($2::uuid[], $3::uuid[]) AS u(search_id, listing_id)
+        WHERE m.agency_id = $1 AND m.search_id = u.search_id AND m.listing_id = u.listing_id AND m.status = 'alerted'`,
+      [agencyId, searchIds, listingIds]
+    );
+  };
   for (const [brokerId, { agencyId, hits }] of perBroker) {
     const { rows } = await pool.query(`SELECT ${BROKER_COLS} FROM brokers WHERE id = $1 AND agency_id = $2`, [brokerId, agencyId]);
     const broker = rows[0];
-    if (!broker || !broker.is_active) continue;
-    // The cap: the matches stay on the lead page; only the message is skipped.
+    if (!broker || !broker.is_active) {
+      await markUnalerted(agencyId, hits);
+      continue;
+    }
+    // The cap: the matches stay on the lead page as 'new' (not alerted); only the message is skipped.
     if ((await sentToday(pool, broker.id, now)) >= capFor(broker, dailyCap)) {
+      await markUnalerted(agencyId, hits);
       counts.capped++;
       continue;
     }
@@ -226,6 +275,7 @@ async function sweep(pool, { now = new Date(), watermark = {}, dailyCap = DAILY_
       await alertBroker(pool, broker, hits, { now, sweepKey });
       counts.alerts++;
     } catch (err) {
+      await markUnalerted(agencyId, hits);
       counts.errors++; // the saved row stays pending and deliverDue resends it
       console.warn("Match alert failed:", broker.id, err.message);
     }

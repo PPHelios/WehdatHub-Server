@@ -122,6 +122,32 @@ function register(api, { pool }) {
     }
     return res.json({ ok: true, status });
   });
+  api.post("/units/:code/report", async (req, res) => {
+    const b = req.session.broker;
+    const listing = await unitFor(req, res);
+    if (!listing) return;
+    const Reports = require("../services/unitReports");
+    const body = req.body || {};
+    const out = await Reports.report(pool, b, listing, {
+      kind: body.kind,
+      suggestedPrice: body.suggestedPrice,
+      suggestedCurrency: body.suggestedCurrency,
+      note: body.note
+    });
+    if (out.error) return res.status(out.error === "not_found" ? 404 : 422).json({ error: out.error });
+    logOperation(pool, { agency_id: b.agency_id, broker_id: b.id, listing_code: listing.code, operation_type: `unit_report_${body.kind}`, metadata: { grouped: out.grouped } });
+    return res.status(out.grouped ? 200 : 201).json(out);
+  });
+  api.get("/unit-reports", async (req, res) => {
+    const out = await require("../services/unitReports").listOpen(pool, req.session.broker);
+    if (out.error) return res.status(403).json({ error: out.error });
+    return res.json(out);
+  });
+  api.post("/unit-reports/:id/resolve", async (req, res) => {
+    const out = await require("../services/unitReports").resolve(pool, req.session.broker, req.params.id, { status: (req.body || {}).status || "resolved" });
+    if (out.error) return res.status(out.error === "forbidden" ? 403 : out.error === "not_found" ? 404 : 422).json({ error: out.error });
+    return res.json(out);
+  });
   api.post("/units/:code/delete", async (req, res) => {
     const b = req.session.broker;
     const listing = await unitFor(req, res);

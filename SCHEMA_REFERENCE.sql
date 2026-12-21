@@ -1026,7 +1026,11 @@ CREATE TABLE IF NOT EXISTS public.lead_matches (
   status text DEFAULT 'new'::text NOT NULL,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   alerted_at timestamp with time zone,
-  alerted_price numeric(14,0)
+  alerted_price numeric(14,0),
+  alerted_currency text,
+  alerted_rent_period text,
+  dismiss_reason text,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.deals (
@@ -2473,6 +2477,23 @@ CREATE TABLE IF NOT EXISTS public.wa_login_requests (
   created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.unit_reports (
+  id uuid DEFAULT gen_random_uuid() NOT NULL,
+  agency_id uuid NOT NULL,
+  listing_id uuid NOT NULL,
+  reported_by uuid NOT NULL,
+  kind text NOT NULL,
+  suggested_price numeric(14,0),
+  suggested_currency text,
+  note text,
+  report_count integer DEFAULT 1 NOT NULL,
+  status text DEFAULT 'open'::text NOT NULL,
+  resolved_by uuid,
+  resolved_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_pkey PRIMARY KEY (id);
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_pkey PRIMARY KEY (tab, period_days);
 ALTER TABLE agencies ADD CONSTRAINT agencies_pkey PRIMARY KEY (id);
@@ -2583,6 +2604,7 @@ ALTER TABLE unit_owner_events ADD CONSTRAINT unit_owner_events_pkey PRIMARY KEY 
 ALTER TABLE unit_owners ADD CONSTRAINT unit_owners_pkey PRIMARY KEY (id);
 ALTER TABLE unit_photo_uploads ADD CONSTRAINT unit_photo_uploads_pkey PRIMARY KEY (key);
 ALTER TABLE unit_reference ADD CONSTRAINT unit_reference_pkey PRIMARY KEY (id);
+ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_pkey PRIMARY KEY (id);
 ALTER TABLE usage_events ADD CONSTRAINT usage_events_pkey PRIMARY KEY (id);
 ALTER TABLE viewings ADD CONSTRAINT viewings_pkey PRIMARY KEY (id);
 ALTER TABLE wa_login_requests ADD CONSTRAINT wa_login_requests_pkey PRIMARY KEY (id);
@@ -2797,7 +2819,7 @@ ALTER TABLE lead_intakes ADD CONSTRAINT lead_intakes_name_check CHECK (((length(
 ALTER TABLE lead_intakes ADD CONSTRAINT lead_intakes_quiet_days_check CHECK (((quiet_days >= 1) AND (quiet_days <= 60)));
 ALTER TABLE lead_intakes ADD CONSTRAINT lead_intakes_source_check CHECK (((length(source) >= 1) AND (length(source) <= 60)));
 ALTER TABLE lead_intakes ADD CONSTRAINT lead_intakes_status_check CHECK ((status = ANY (ARRAY['active'::text, 'disconnected'::text])));
-ALTER TABLE lead_matches ADD CONSTRAINT lead_matches_status_check CHECK ((status = ANY (ARRAY['new'::text, 'alerted'::text, 'sent_to_client'::text, 'dismissed'::text])));
+ALTER TABLE lead_matches ADD CONSTRAINT lead_matches_status_check CHECK ((status = ANY (ARRAY['new'::text, 'alerted'::text, 'shortlisted'::text, 'sent_to_client'::text, 'dismissed'::text])));
 ALTER TABLE lead_requests ADD CONSTRAINT lead_requests_to_role_check CHECK ((to_role = ANY (ARRAY['manager'::text, 'owner'::text])));
 ALTER TABLE leads ADD CONSTRAINT leads_check CHECK (((stage <> 'lost'::text) OR (lost_reason IS NOT NULL)));
 ALTER TABLE leads ADD CONSTRAINT leads_check1 CHECK ((phone_e164 = phones[1]));
@@ -2928,6 +2950,9 @@ ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_tier_check CHECK ((tier =
 ALTER TABLE unit_access_requests ADD CONSTRAINT unit_access_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'declined'::text])));
 ALTER TABLE unit_owner_events ADD CONSTRAINT unit_owner_events_kind_check CHECK ((kind = ANY (ARRAY['created'::text, 'edited'::text, 'note'::text, 'flag'::text, 'unit_linked'::text, 'unit_moved_in'::text, 'unit_moved_out'::text, 'rename_requested'::text, 'rename_approved'::text, 'rename_rejected'::text])));
 ALTER TABLE unit_photo_uploads ADD CONSTRAINT unit_photo_uploads_key_check CHECK (((length(key) >= 8) AND (length(key) <= 64)));
+ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_kind_check CHECK ((kind = ANY (ARRAY['price_change'::text, 'sold'::text, 'unavailable'::text])));
+ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_status_check CHECK ((status = ANY (ARRAY['open'::text, 'resolved'::text, 'dismissed'::text])));
+ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_suggested_currency_check CHECK (((suggested_currency IS NULL) OR (suggested_currency = ANY (ARRAY['EGP'::text, 'USD'::text, 'EUR'::text]))));
 ALTER TABLE viewings ADD CONSTRAINT viewings_client_note_check CHECK (((client_note IS NULL) OR (length(client_note) <= 300)));
 ALTER TABLE viewings ADD CONSTRAINT viewings_lang_check CHECK ((lang = ANY (ARRAY['ar'::text, 'en'::text])));
 ALTER TABLE viewings ADD CONSTRAINT viewings_place_check CHECK (((place IS NULL) OR (length(place) <= 200)));
@@ -3182,6 +3207,10 @@ ALTER TABLE unit_owners ADD CONSTRAINT unit_owners_created_by_fkey FOREIGN KEY (
 ALTER TABLE unit_photo_uploads ADD CONSTRAINT unit_photo_uploads_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE unit_photo_uploads ADD CONSTRAINT unit_photo_uploads_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE unit_reference ADD CONSTRAINT unit_reference_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
+ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
+ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE CASCADE;
+ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_reported_by_fkey FOREIGN KEY (reported_by) REFERENCES brokers(id) ON DELETE CASCADE;
+ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_resolved_by_fkey FOREIGN KEY (resolved_by) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE usage_events ADD CONSTRAINT usage_events_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE usage_events ADD CONSTRAINT usage_events_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE viewings ADD CONSTRAINT viewings_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
@@ -3398,6 +3427,8 @@ CREATE INDEX unit_owners_phones ON public.unit_owners USING gin (phones);
 CREATE INDEX idx_unit_photo_uploads_broker ON public.unit_photo_uploads USING btree (broker_id, created_at DESC);
 CREATE INDEX idx_unit_photo_uploads_state ON public.unit_photo_uploads USING btree (attached_at, created_at);
 CREATE INDEX unit_reference_agency_idx ON public.unit_reference USING btree (agency_id, purged_at DESC);
+CREATE INDEX unit_reports_agency_status_idx ON public.unit_reports USING btree (agency_id, status, updated_at DESC);
+CREATE UNIQUE INDEX unit_reports_open_uniq ON public.unit_reports USING btree (agency_id, listing_id, kind) WHERE (status = 'open'::text);
 CREATE INDEX usage_events_agency_event ON public.usage_events USING btree (agency_id, event, created_at DESC);
 CREATE INDEX usage_events_time ON public.usage_events USING btree (created_at);
 CREATE INDEX idx_viewings_lead ON public.viewings USING btree (agency_id, lead_id, created_at DESC);

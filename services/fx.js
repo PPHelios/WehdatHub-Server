@@ -11,9 +11,20 @@ const LOG_MAX = 20;
 
 /** Effective rates, including the default for currencies the agency has not set. */
 async function loadRates(db, agencyId) {
+  const { rates } = await loadRateStatus(db, agencyId);
+  return rates;
+}
+
+/** Effective rates plus which currencies are still using DEFAULT_RATE (not yet saved by the agency). */
+async function loadRateStatus(db, agencyId) {
   const { rows } = await db.query("SELECT crm_settings->'fx' AS fx FROM agencies WHERE id = $1", [agencyId]);
-  const rates = F.ratesFrom(rows[0]?.fx);
-  return { USD: rates.USD ?? F.DEFAULT_RATE, EUR: rates.EUR ?? F.DEFAULT_RATE };
+  const saved = F.ratesFrom(rows[0]?.fx);
+  const usingDefault = F.CURRENCIES.filter((c) => saved[c] === null);
+  return {
+    rates: { USD: saved.USD ?? F.DEFAULT_RATE, EUR: saved.EUR ?? F.DEFAULT_RATE },
+    saved,
+    usingDefault
+  };
 }
 
 /** The currencies (of those in the agency's active units) that have no rate yet. */
@@ -65,4 +76,4 @@ async function saveRates(db, broker, input) {
 }
 
 
-module.exports = { loadRates, missingRates, saveRates };
+module.exports = { loadRates, loadRateStatus, missingRates, saveRates };

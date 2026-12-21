@@ -584,6 +584,42 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
 
   web.post("/leads/check", async (req, res) => res.type("html").send(String(await duplicateNotice(pool, req.session.broker, req.body, langOf(req)))));
 
+  const requestCriteriaOf = (b = {}) => {
+    const raw = b.request_type;
+    const arr = Array.isArray(raw) ? raw.filter(Boolean) : (raw ? [raw] : []);
+    return { place: b.request_place, type: arr[0] || "", ...(arr.length > 1 ? { types: arr } : {}), budget: b.request_budget, currency: b.request_currency };
+  };
+  const missingAlertMsg = (missing, lang) => {
+    if (missing.includes("location")) return L(lang, "🔕 اختار الكمبوند أو المنطقة الفرعية عشان نفعّل التنبيهات.", "🔕 Choose a compound or subarea to turn on alerts.");
+    if (missing.includes("budget")) return L(lang, "🔕 حدّد أقصى ميزانية عشان نبلغك بالوحدات المناسبة.", "🔕 Set a maximum budget to get notified of matching units.");
+    if (missing.includes("property_type")) return L(lang, "🔕 اختار نوع الوحدة عشان نفعّل التنبيهات.", "🔕 Pick at least one unit type to turn on alerts.");
+    if (missing.includes("listing_type")) return L(lang, "🔕 حدّد بيع أو إيجار عشان نفعّل التنبيهات.", "🔕 Choose buy or rent to turn on alerts.");
+    return L(lang, "🔕 التنبيهات واقفة لحد ما تكمل المطلوب.", "🔕 Alerts off until required details are set.");
+  };
+
+  web.post("/leads/request-preview", async (req, res) => {
+    const lang = langOf(req);
+    const { broker } = req.session;
+    const b = req.body || {};
+    const kind = Stages.KINDS.includes(b.kind) ? b.kind : "buyer";
+    const { filters, error } = LeadRequests.captureFilters(requestCriteriaOf(b), kind, b.request);
+    if (error) return res.type("html").send(String(html`<p class="muted small">${L(lang, "راجع مكان الوحدة أو الميزانية — حفظ الليد لسه شغال عادي.", "Check the location or budget — saving the lead still works normally.")}</p>`));
+    if (!filters) return res.type("html").send("");
+    const Fx = require("../../services/fx");
+    const [matches, fxStatus] = await Promise.all([
+      LeadRequests.currentMatches(pool, broker.agency_id, filters, { limit: 1 }),
+      Fx.loadRateStatus(pool, broker.agency_id)
+    ]);
+    const elig = LeadRequests.alertEligibility(filters);
+    const fxNote = filters.currency && filters.currency !== "EGP" && fxStatus.usingDefault.includes(filters.currency)
+      ? L(lang, ` · السعر بيتحسب على الافتراضي (55) لحد ما الإدارة تحدّثه`, ` · Calculated at default rate (55) until updated`)
+      : "";
+    const status = elig.ok
+      ? L(lang, "🔔 التنبيهات هتشتغل على الطلب ده", "🔔 Alerts will turn on for this request")
+      : missingAlertMsg(elig.missing, lang);
+    return res.type("html").send(String(html`<p class="muted small">${Card.requestSummary(filters, lang)} · <strong>${matches.total}</strong> ${L(lang, "وحدة مناسبة دلوقتي", "matching now")}${fxNote}<br>${status}</p>`));
+  });
+
   // ✨ Fill from the message or a voice note: one lead_extraction call; the form keeps what the AI left empty.
   web.post("/leads/extract", upload, async (req, res) => {
     const lang = langOf(req);
@@ -614,7 +650,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
       const suggestion = !values.request && !values.request_place && !values.request_type && !values.request_budget
         ? LeadRequests.captureSuggestion(ex.request, values.kind || "buyer", lang) : null;
       if (suggestion) {
-        Object.assign(values, { request_place: suggestion.place, request_type: suggestion.type, request_budget: suggestion.budget, request_currency: suggestion.currency });
+        Object.assign(values, { request_place: suggestion.place, request_type: suggestion.types || suggestion.type, request_budget: suggestion.budget, request_currency: suggestion.currency });
       }
       if (ex.note && !values.notes) values.notes = [ex.note, ex.request ? `🔎 ${Card.requestSummary(ex.request, lang)}` : ""].filter(Boolean).join("\n");
       else if (ex.request && !values.notes) values.notes = `🔎 ${Card.requestSummary(ex.request, lang)}`;
@@ -634,8 +670,8 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     const r = await Leads.captureLead(pool, broker, {
       ...inputOf(req.body, isManager(broker)),
       requestToken: values.request,
-      requestCriteria: { place: values.request_place, type: values.request_type, budget: values.request_budget, currency: values.request_currency }
-    });
+      requestCriteria: requestCriteriaOf(values)
+    }, { keepLeadOnRequestError: true });
     const warning = r.requestError ? "&requestWarning=1" : "";
     if (r.outcome === "created") return res.redirect(303, `${V.leadPath(r.lead)}?saved=1${warning}`);
     if (r.outcome === "merged") return res.redirect(303, `${V.leadPath(r.lead)}?known=1${r.wasClosed ? "&closed=1" : ""}${warning}`);
@@ -671,7 +707,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     const beforeId = /^\d+$/.test(String(req.query.before || "")) ? req.query.before : null;
     const tl = await Leads.timeline(pool, broker, lead.id, { beforeId });
     const requests = await LeadRequests.listRequests(pool, broker, lead);
-    for (const r of requests) r.matches = await LeadRequests.currentMatches(pool, broker.agency_id, r.filters, { limit: 3 });
+    for (const r of requests) r.matches = await LeadRequests.currentMatches(pool, broker.agency_id, r.filters, { limit: 3, searchId: r.id });
     const brokers = manager ? await activeBrokers(pool, broker.agency_id) : [];
     const viewing = await Viewings.latestFor(pool, broker.agency_id, lead.id);
     const showingAt = await Leads.openShowingAt(pool, broker.agency_id, lead.id);
@@ -773,13 +809,31 @@ ${Stages.WANTS_UNIT.includes(lead.kind) || requests.length
   ? html`<section class="card" id="requests"><h2>🔎 ${L(lang, "طلبات الليد", "Requests")} (${requests.length}/${LeadRequests.MAX_REQUESTS})</h2>
   ${requests.length
     ? html`<ul>${requests.map(
-        (r) => html`<li data-request="${r.id}">${Card.requestSummary(r.filters, lang)} · <a href="/app/search?f=${SearchLink.encodeFilters(r.filters)}">🏠 ${r.matches.total} ${L(lang, "وحدة مناسبة", "fit now")}</a>${r.alerts_enabled ? ` · 🔔` : ""}
+        (r) => {
+          const elig = LeadRequests.alertEligibility(r.filters);
+          const alertLabel = r.alerts_enabled
+            ? html` · 🔔 ${L(lang, "التنبيهات شغالة", "Alerts on")}`
+            : html` · <span class="muted small">${elig.ok ? L(lang, "🔕 التنبيهات متوقفة", "🔕 Alerts paused") : missingAlertMsg(elig.missing, lang)}</span>`;
+          return html`<li data-request="${r.id}">${Card.requestSummary(r.filters, lang)} · <a href="/app/search?f=${SearchLink.encodeFilters(r.filters)}">🏠 ${r.matches.total} ${L(lang, "وحدة مناسبة", "fit now")}</a>${alertLabel}
+  ${r.alerts_enabled ? html`<form method="post" action="${path}/requests/alerts" class="inline">${hidden}<input type="hidden" name="request" value="${r.id}"><input type="hidden" name="enabled" value="0"><button type="submit" class="link">⏸ ${L(lang, "وقّف التنبيهات", "Pause alerts")}</button></form>` : elig.ok ? html`<form method="post" action="${path}/requests/alerts" class="inline">${hidden}<input type="hidden" name="request" value="${r.id}"><input type="hidden" name="enabled" value="1"><button type="submit" class="link">▶ ${L(lang, "شغّل التنبيهات", "Resume alerts")}</button></form>` : ""}
+  <form method="post" action="${path}/requests/fulfil" class="inline">${hidden}<input type="hidden" name="request" value="${r.id}"><button type="submit" class="link">✅ ${L(lang, "اتنفذ", "Fulfilled")}</button></form>
   <form method="post" action="${path}/requests/delete" class="inline" data-confirm="${L(lang, `تمسح الطلب «${Card.requestSummary(r.filters, lang)}»؟ مش هينفع ترجع.`, `Remove the request “${Card.requestSummary(r.filters, lang)}”? This can't be undone.`)}">${hidden}<input type="hidden" name="request" value="${r.id}">${Kit.button({ label: L(lang, "امسح", "Remove"), variant: "quiet", danger: true, size: "sm", icon: "trash" })}</form>
   ${r.matches.rows.length
     ? html`<ul>${r.matches.rows.slice(0, 3).map(
-        (u) => html`<li data-match="${u.code}"><a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a> <form method="post" action="${path}/send" class="inline" target="_blank">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "ابعت للعميل", "Send to client"), variant: "quiet", size: "sm", icon: "chat" })}</form> ${tip(templatesFor(clientLangOf(lead, lang)).unit, lang)}</li>`
+        (u) => {
+          const isPrimary = u.inventory_type === "developer_model" || Boolean(u.is_primary_developer);
+          const upd = u.updated_at || u.confirmed_at || u.created_at;
+          const days = !isPrimary && upd ? Math.max(0, Math.floor((Date.now() - new Date(upd).getTime()) / (24 * 3600 * 1000))) : null;
+          const meta = [
+            u.price_display || "",
+            u.compound || u.district || "",
+            isPrimary ? L(lang, "سعر مطور", "Developer catalogue") : (days !== null ? (days === 0 ? L(lang, "اتحدثت النهاردة", "Updated today") : L(lang, `آخر تحديث من ${days} يوم`, `Last updated ${days}d ago`)) : "")
+          ].filter(Boolean).join(" · ");
+          return html`<li data-match="${u.code}"><a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a>${meta ? html` <span class="muted small">· ${meta}</span>` : ""} <form method="post" action="${path}/send" class="inline" target="_blank">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "ابعت للعميل", "Send to client"), variant: "quiet", size: "sm", icon: "chat" })}</form> <form method="post" action="${path}/send/confirm" class="inline">${hidden}<input type="hidden" name="code" value="${u.code}"><button type="submit" class="link">✓ ${L(lang, "اتأكدت إنها اتبعتت", "Confirm sent")}</button></form> ${tip(templatesFor(clientLangOf(lead, lang)).unit, lang)}</li>`;
+        }
       )}</ul>`
-    : ""}</li>`
+    : ""}</li>`;
+        }
       )}</ul>`
     : html`<p class="muted">${L(lang, "مفيش طلب لسه. ضيف طلب وهبلغك أول ما تنزل وحدة تناسبه.", "No request yet. Add one and you'll hear when a unit that fits comes in.")}</p>`}
   ${requests.length < LeadRequests.MAX_REQUESTS
@@ -1150,6 +1204,25 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
   write("lang", (req, lead, version) => Leads.setLang(pool, actor(req), lead.id, req.body.lang, { version }), "lang");
   write("requests", (req, lead) => LeadRequests.saveRequest(pool, actor(req), lead.id, SearchLink.filtersFromForm(req.body)), "request");
   write("requests/delete", (req, lead) => LeadRequests.removeRequest(pool, actor(req), lead.id, req.body.request), "request_removed");
+  write("requests/alerts", (req, lead) => LeadRequests.setAlertsEnabled(pool, actor(req), lead.id, req.body.request, req.body.enabled === "1" || req.body.enabled === "true"), "request");
+  write("requests/fulfil", (req, lead) => LeadRequests.fulfilRequest(pool, actor(req), lead.id, req.body.request), "request_removed");
+  web.post("/leads/:ref/send/confirm", async (req, res, next) => {
+    if (!(await writeGate(req, res))) return;
+    const lead = await loadOr404(req, next);
+    if (!lead) return;
+    const unit = await Store.findByCode(pool, actor(req).agency_id, String(req.body.code || ""));
+    const r = await LeadRequests.confirmShared(pool, actor(req), lead.id, unit);
+    if (r.error === "forbidden") return res.status(403).send(L(langOf(req), "مش مسموح.", "Not allowed."));
+    return res.redirect(303, `${V.leadPath(lead)}?saved=1#requests`);
+  });
+  web.post("/leads/:ref/matches/status", async (req, res, next) => {
+    if (!(await writeGate(req, res))) return;
+    const lead = await loadOr404(req, next);
+    if (!lead) return;
+    const unit = await Store.findByCode(pool, actor(req).agency_id, String(req.body.code || ""));
+    if (unit) await LeadRequests.setMatchStatus(pool, actor(req), lead.id, unit.id, { status: req.body.status, dismissReason: req.body.reason });
+    return res.redirect(303, `${V.leadPath(lead)}#requests`);
+  });
   write(
     "undo",
     async (req) => {

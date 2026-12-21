@@ -159,10 +159,39 @@ function register(api, { pool }) {
     }))) return res.status(422).json({ error: "invalid_filters" });
     return res.json({ requests: await Promise.all(requests.map(async (request) => {
       const filters = filtersFor(request);
-      const matches = await LeadRequests.currentMatches(pool, broker.agency_id, filters, { limit: 5 });
+      const includeDismissed = req.query.includeDismissed === "1" || req.query.includeDismissed === "true";
+      const matches = await LeadRequests.currentMatches(pool, broker.agency_id, filters, { limit: 5, searchId: request.id, includeDismissed });
+      const unitIds = matches.rows.map((u) => u.id);
+      const [pendingByUnit, statusRows] = await Promise.all([
+        require("../services/unitReports").openForListings(pool, broker.agency_id, unitIds),
+        unitIds.length
+          ? pool.query("SELECT listing_id, status FROM lead_matches WHERE agency_id = $1 AND search_id = $2 AND listing_id = ANY($3::uuid[])", [broker.agency_id, request.id, unitIds]).then((r) => r.rows)
+          : Promise.resolve([])
+      ]);
+      const statusByUnit = new Map(statusRows.map((s) => [s.listing_id, s.status]));
       const criteria = Object.fromEntries(keys.map((key) => [key, filters[key] ?? null]));
+      const elig = LeadRequests.alertEligibility(filters);
+      const nowMs = Date.now();
       return { id: request.id, summary: Card.requestSummary(filters, lang), criteria, total: matches.total,
-        items: matches.rows.map((unit) => ({ code: unit.code, title: unit.title })) };
+        alertsEnabled: Boolean(request.alerts_enabled), alertsBlocked: elig.missing,
+        items: matches.rows.map((unit) => {
+          const isPrimary = unit.inventory_type === "developer_model" || Boolean(unit.is_primary_developer);
+          const updatedAt = unit.updated_at || unit.confirmed_at || unit.created_at || null;
+          const updatedDaysAgo = !isPrimary && updatedAt ? Math.max(0, Math.floor((nowMs - new Date(updatedAt).getTime()) / (24 * 3600 * 1000))) : null;
+          const pendingReports = (pendingByUnit.get(unit.id) || []).length;
+          return {
+            code: unit.code,
+            title: unit.title,
+            priceDisplay: unit.price_display || null,
+            compound: unit.compound || null,
+            area: unit.district || unit.city || null,
+            updatedAt: updatedAt ? new Date(updatedAt).toISOString() : null,
+            updatedDaysAgo,
+            isPrimary,
+            pendingReports,
+            matchStatus: statusByUnit.get(unit.id) || null
+          };
+        }) };
     })) });
   });
 
@@ -263,7 +292,7 @@ function register(api, { pool }) {
       allowErased: b.allowErased === true,
       assignTo,
       campaignId: /^[0-9a-f-]{36}$/i.test(String(b.campaignId || "")) ? b.campaignId : undefined
-    });
+    }, { keepLeadOnRequestError: true });
     if (r.outcome === "created") return res.status(201).json({ outcome: "created", lead: leadView(r.lead), requestError: r.requestError });
     if (r.outcome === "merged") return res.json({ outcome: "merged", lead: leadView(r.lead), wasClosed: Boolean(r.wasClosed), previousStage: r.previousStage || r.lead.stage, requestError: r.requestError });
     if (r.outcome === "colleague") return res.status(409).json({ error: "colleague" });
@@ -271,19 +300,43 @@ function register(api, { pool }) {
     return res.status(ERRORS[r.error] || 422).json({ error: r.error || "invalid" });
   });
 
+  api.post("/leads/request-preview", async (req, res) => {
+    const broker = req.session.broker;
+    const lang = broker.preferred_lang === "en" ? "en" : "ar";
+    const kind = Stages.KINDS.includes(req.body?.kind) ? req.body.kind : "buyer";
+    const { filters, error } = LeadRequests.captureFilters(req.body?.requestCriteria, kind, req.body?.token);
+    if (error) return res.status(422).json({ error });
+    if (!filters) return res.json({ ok: true, empty: true, total: 0, summary: "", alertsEligible: false, alertsBlocked: ["location", "property_type", "budget"], usingDefaultFx: [] });
+    const Fx = require("../services/fx");
+    const [matches, fxStatus] = await Promise.all([
+      LeadRequests.currentMatches(pool, broker.agency_id, filters, { limit: 1 }),
+      Fx.loadRateStatus(pool, broker.agency_id)
+    ]);
+    const elig = LeadRequests.alertEligibility(filters);
+    return res.json({
+      ok: true,
+      empty: false,
+      total: matches.total,
+      summary: Card.requestSummary(filters, lang),
+      alertsEligible: elig.ok,
+      alertsBlocked: elig.missing,
+      usingDefaultFx: fxStatus.usingDefault
+    });
+  });
+
   api.post("/leads/:ref/client-requests", async (req, res) => {
     if (!(await writeGate(req, res))) return;
     const lead = await load(req, res);
     if (!lead) return;
     const actor = req.session.broker;
-    const { filters, error } = LeadRequests.captureFilters(req.body?.requestCriteria, lead.kind);
+    const { filters, error } = LeadRequests.captureFilters(req.body?.requestCriteria, lead.kind, req.body?.token);
     if (!filters) return res.status(422).json({ error: error || "request_empty" });
     const result = await LeadRequests.saveRequest(pool, actor, lead.id, filters);
     if (result.error) {
       const status = { forbidden: 403, not_found: 404, too_many_requests: 409, too_many_requests_broker: 409 };
       return res.status(status[result.error] || 422).json({ error: result.error });
     }
-    return res.status(201).json({ id: result.request.id });
+    return res.status(201).json({ id: result.request.id, alertsEnabled: Boolean(result.request.alerts_enabled), ...(result.alertsBlocked ? { alertsBlocked: result.alertsBlocked } : {}) });
   });
 
   api.post("/leads/:ref/claim", async (req, res) => {
@@ -380,6 +433,44 @@ function register(api, { pool }) {
     const r = await LeadRequests.sendToClient(pool, b, lead.id, unit, { lang: req.body?.lang === "en" ? "en" : "ar" });
     if (r.ok) return res.json({ url: r.url });
     return res.status(r.error === "forbidden" ? 403 : 422).json({ error: r.error || "unit" });
+  });
+  api.post("/leads/:ref/send/confirm", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    const lead = await load(req, res);
+    if (!lead) return;
+    const b = req.session.broker;
+    const unit = await Store.findByCode(pool, b.agency_id, String((req.body || {}).code || ""));
+    const r = await LeadRequests.confirmShared(pool, b, lead.id, unit);
+    if (r.ok) return res.json(r);
+    return res.status(r.error === "forbidden" ? 403 : 422).json({ error: r.error || "unit" });
+  });
+  api.post("/leads/:ref/matches/status", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    const lead = await load(req, res);
+    if (!lead) return;
+    const b = req.session.broker;
+    const body = req.body || {};
+    const unit = await Store.findByCode(pool, b.agency_id, String(body.code || ""));
+    if (!unit) return res.status(404).json({ error: "unit" });
+    const r = await LeadRequests.setMatchStatus(pool, b, lead.id, unit.id, { status: body.status, dismissReason: body.dismissReason, searchId: body.searchId || null });
+    if (r.ok) return res.json(r);
+    return res.status(r.error === "forbidden" ? 403 : r.error === "match_not_found" || r.error === "not_found" ? 404 : 422).json({ error: r.error });
+  });
+  api.post("/leads/:ref/client-requests/:id/alerts", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    const lead = await load(req, res);
+    if (!lead) return;
+    const r = await LeadRequests.setAlertsEnabled(pool, req.session.broker, lead.id, req.params.id, Boolean((req.body || {}).enabled));
+    if (r.ok) return res.json(r);
+    return res.status(r.error === "forbidden" ? 403 : r.error === "not_found" ? 404 : 422).json(r);
+  });
+  api.post("/leads/:ref/client-requests/:id/fulfil", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    const lead = await load(req, res);
+    if (!lead) return;
+    const r = await LeadRequests.fulfilRequest(pool, req.session.broker, lead.id, req.params.id);
+    if (r.ok) return res.json(r);
+    return res.status(r.error === "forbidden" ? 403 : 404).json({ error: r.error });
   });
 
   // Ask manager: a broker asks managers (or the owner) for help on a lead; a manager marks it handled with an optional reply.
