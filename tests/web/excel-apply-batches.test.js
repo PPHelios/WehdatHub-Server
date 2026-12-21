@@ -200,7 +200,7 @@ describe("Apply cost (#12)", () => {
     jest.spyOn(console, "warn").mockImplementation(() => {});
     const res = await Imports.applyExcel(h.pool, broker, id, { rows: rowsOf(p, "new"), lang: "en" });
     expect(res.created).toHaveLength(5);
-    expect(res.failed).toEqual([{ code: expect.stringMatching(/row \d+/), reason: "error" }]);
+    expect(res.failed).toEqual([{ row: expect.any(Number), code: expect.stringMatching(/row \d+/), reason: "error" }]);
     expect(await units()).toHaveLength(5);
   });
 
@@ -238,7 +238,7 @@ describe("limit and failures (#19, #21)", () => {
     let n = 0;
     jest.spyOn(Store, "createListing").mockImplementation((db, b, o) => (++n === 1 ? Promise.resolve({ owner_required: true }) : real(db, b, o)));
     const res = await Imports.applyExcel(h.pool, broker, id, { rows: rowsOf(p, "new"), lang: "en" });
-    expect(res.failed).toEqual([{ code: expect.any(String), reason: "owner_required" }]);
+    expect(res.failed).toEqual([{ row: expect.any(Number), code: expect.any(String), reason: "owner_required" }]);
     expect(Imports.failedLine(res.failed[0], "en")).toMatch(/Owner phone is missing or not valid/);
     expect(Imports.failedLine(res.failed[0], "ar")).toMatch(/تليفون المالك/);
     expect(Imports.failedLine("NH-1", "en")).toBe("NH-1");

@@ -11,6 +11,8 @@ const FINISHING = ["core_and_shell", "semi_finished", "fully_finished", "super_l
 const FURNISHING = ["furnished", "semi_furnished", "unfurnished", "ac_kitchen", "ac", "kitchen"];
 const FREQUENCIES = ["monthly", "quarterly", "semi_annual", "annual"];
 const PLAN_ROWS = 3;
+// Maps unitFromForm().payment_terms → the 0-based form row each plan came from without adding enumerable keys.
+const FORM_PLAN_SLOTS = new WeakMap();
 
 // Columns and detail keys the form owns (everything else on the row is kept as it is).
 const FORM_COLUMNS = [
@@ -71,6 +73,7 @@ function unitFromForm(body = {}) {
   const market = oneOf(body.market, ["resale", "primary"]) || "resale";
   const ready = checked(body.is_ready);
   const plans = [];
+  const planSlots = [];
   for (let i = 1; i <= PLAN_ROWS; i++) {
     const p = {
       plan_id: `p${plans.length + 1}`,
@@ -79,7 +82,10 @@ function unitFromForm(body = {}) {
       frequency: oneOf(body[`plan_freq_${i}`], FREQUENCIES),
       delivery_pct: null
     };
-    if (p.down_payment_pct !== null || p.years !== null) plans.push(p);
+    if (p.down_payment_pct !== null || p.years !== null) {
+      plans.push(p);
+      planSlots.push(i - 1);
+    }
   }
   const year = int(body.delivery_year);
   const out = {
@@ -143,7 +149,42 @@ function unitFromForm(body = {}) {
   } else if (out.listing_type === "sale") {
     out.details.rent_period = null;
   }
+  if (market === "primary" && out.listing_type !== "rent") FORM_PLAN_SLOTS.set(out.payment_terms, planSlots);
   return out;
+}
+
+function nextPlanId(used) {
+  let n = 1;
+  while (used.has(`p${n}`)) n++;
+  return `p${n}`;
+}
+
+function mergePlans(existingPlans, formPlans, slots) {
+  if (!Array.isArray(existingPlans) || !existingPlans.length) return formPlans;
+  // Match by form row slot so edits keep each plan's stable identity, delivery_pct and extra metadata.
+  const shown = existingPlans.slice(0, PLAN_ROWS);
+  const hidden = existingPlans.slice(PLAN_ROWS);
+  const usedIds = new Set(existingPlans.map((p) => p?.plan_id).filter(Boolean));
+  const merged = formPlans.map((p, idx) => {
+    const slot = slots ? slots[idx] : idx;
+    const prev = slot >= 0 && slot < shown.length ? shown[slot] : null;
+    if (prev) {
+      const id = prev.plan_id ?? nextPlanId(usedIds);
+      usedIds.add(id);
+      return {
+        ...prev,
+        plan_id: id,
+        down_payment_pct: p.down_payment_pct,
+        years: p.years,
+        frequency: p.frequency,
+        delivery_pct: prev.delivery_pct ?? p.delivery_pct ?? null
+      };
+    }
+    const id = usedIds.has(p.plan_id) ? nextPlanId(usedIds) : p.plan_id;
+    usedIds.add(id);
+    return { ...p, plan_id: id };
+  });
+  return [...merged, ...hidden];
 }
 
 /**
@@ -158,8 +199,14 @@ function composeFromForm({ existing = null, form, lang = "ar" }) {
   composed.features_other = form.features_other;
   composed.market = form.market;
   composed.inventory_type = form.market === "primary" ? "primary_unit" : existing?.inventory_type && existing.inventory_type !== "primary_unit" ? existing.inventory_type : "resale_unit";
-  // Payment terms: the form owns plans, cash price and maintenance terms; other stored terms stay.
-  composed.payment_terms = form.market === "primary" ? { ...(existing?.payment_terms || {}), ...form.payment_terms } : {};
+  // Payment terms: the form owns the rows it shows (1..PLAN_ROWS), cash price and maintenance terms; other stored terms stay.
+  composed.payment_terms = form.market === "primary" && form.listing_type !== "rent"
+    ? {
+        ...(existing?.payment_terms || {}),
+        ...form.payment_terms,
+        plans: mergePlans(existing?.payment_terms?.plans, form.payment_terms?.plans || [], FORM_PLAN_SLOTS.get(form.payment_terms))
+      }
+    : {};
   const details = { ...(existing?.details || {}) };
   for (const k of FORM_DETAILS) {
     if (form.details[k] === null || form.details[k] === undefined) delete details[k];

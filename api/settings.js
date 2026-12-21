@@ -11,7 +11,13 @@ const Team = require("../services/team");
 const Privacy = require("../services/unitPrivacy");
 const OwnerAlerts = require("../lib/ownerAlerts");
 const AgencyLogo = require("../services/agencyLogo");
+const Storage = require("../lib/supabase");
+const Segments = require("../domain/segments");
+const UnitCode = require("../domain/unitCode");
 const { uploads } = require("../web/uploads");
+
+const canWs = (ws, feature) => !ws || Segments.allows(ws, feature);
+const isSoloWs = (ws) => ws?.mode === "solo";
 
 function register(api, { pool }) {
   api.get("/settings", async (req, res) => {
@@ -19,22 +25,36 @@ function register(api, { pool }) {
     const { rows } = await pool.query("SELECT quiet_line FROM brokers WHERE id = $1 AND agency_id = $2", [b.id, b.agency_id]);
     const owner = Authz.isAgencyOwner(b);
     const manager = Authz.isManager(b);
-    const coldCall = manager ? await ColdCallScope.permissions(pool, b.agency_id) : null;
+    const ws = b.workspace;
+    const solo = isSoloWs(ws);
+    const showColdCall = manager && canWs(ws, "dataEntry");
+    const showPrivacy = owner && !solo && canWs(ws, "privateUnits");
+    const showBrokerEdit = owner && canWs(ws, "brokersEdit");
+    const showLeadScope = owner && canWs(ws, "seeAll");
+    const showDeOwners = owner && canWs(ws, "dataEntry");
+    const coldCall = showColdCall ? await ColdCallScope.permissions(pool, b.agency_id) : null;
+    const agRow = manager ? (await pool.query("SELECT name, code_prefix, logo_url FROM agencies WHERE id = $1", [b.agency_id])).rows[0] || {} : null;
+    const codePrefix = manager ? (agRow?.code_prefix || UnitCode.prefixFrom(agRow?.name || "")) : undefined;
+    const hasTeamSwitch = showColdCall || showBrokerEdit || showLeadScope || showDeOwners;
     res.json({
       quietLine: rows[0]?.quiet_line !== false,
+      ...(owner ? { logoUrl: agRow?.logo_url ? Storage.photoUrl(agRow.logo_url) : null } : {}),
+      ...(manager ? { codePrefix } : {}),
       // Who sees a unit's secret details: "restricted" (its broker and managers) or "all". Only the agency owner changes it.
-      ...(owner ? { secretDetails: await Privacy.scopeOf(pool, b.agency_id) } : {}),
-      switches: manager ? {
-        dataEntryColdCallUpload: coldCall.upload,
-        dataEntryColdCallAssign: coldCall.assign,
+      ...(showPrivacy ? { secretDetails: await Privacy.scopeOf(pool, b.agency_id) } : {}),
+      switches: hasTeamSwitch ? {
+        ...(showColdCall ? {
+          dataEntryColdCallUpload: coldCall.upload,
+          dataEntryColdCallAssign: coldCall.assign
+        } : {}),
         ...(owner ? {
-          brokersMayWrite: await Rights.brokersMayWrite(pool, b.agency_id),
-          dataEntryOwners: await UnitOwners.dataEntryOwnersOn(pool, b.agency_id),
-          brokersSeeAllLeads: await LeadScope.brokersSeeAll(pool, b.agency_id),
-          dataEntryColdCallManage: coldCall.upload && coldCall.assign,
-          ...(b.workspace?.tier === "team" && b.workspace.members > 1 ? {
-            brokersWorkSharedLeads: Boolean(b.workspace.brokersWorkSharedLeads),
-            brokersEditColleagueUnits: Boolean(b.workspace.brokersEditColleagueUnits)
+          ...(showBrokerEdit ? { brokersMayWrite: await Rights.brokersMayWrite(pool, b.agency_id) } : {}),
+          ...(showDeOwners ? { dataEntryOwners: await UnitOwners.dataEntryOwnersOn(pool, b.agency_id) } : {}),
+          ...(showLeadScope ? { brokersSeeAllLeads: await LeadScope.brokersSeeAll(pool, b.agency_id) } : {}),
+          ...(showColdCall ? { dataEntryColdCallManage: coldCall.upload && coldCall.assign } : {}),
+          ...(ws?.tier === "team" && ws.members > 1 ? {
+            brokersWorkSharedLeads: Boolean(ws.brokersWorkSharedLeads),
+            brokersEditColleagueUnits: Boolean(ws.brokersEditColleagueUnits)
           } : {})
         } : {})
       } : null
@@ -68,6 +88,14 @@ function register(api, { pool }) {
       }
     }
     res.json({ ok: true });
+  });
+  api.post("/settings/code-prefix", async (req, res) => {
+    const b = req.session.broker;
+    if (!Authz.isManager(b)) return res.status(403).json({ error: "forbidden" });
+    const prefix = UnitCode.cleanPrefix(req.body?.codePrefix);
+    if (!prefix) return res.status(422).json({ error: "invalid_code_prefix" });
+    await pool.query("UPDATE agencies SET code_prefix = $2 WHERE id = $1", [b.agency_id, prefix]);
+    return res.json({ ok: true, codePrefix: prefix });
   });
 }
 

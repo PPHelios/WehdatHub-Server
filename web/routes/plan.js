@@ -80,27 +80,28 @@ function meter(lang, key, label, used, limit) {
 }
 
 function paymentCard(p, payTo, lang) {
-  return html`<section class="card notice" data-payment="${p.reference}">
-  <h2>💳 ${L(lang, "ادفع كده", "How to pay")}</h2>
-  <p>${L(lang, "المبلغ", "Amount")}: <strong>${num(p.amount_egp)} ${L(lang, "ج.م", "EGP")}</strong></p>
-  <p>${L(lang, "اكتب المرجع ده في ملاحظة التحويل", "Put this reference in the transfer note")}: <strong dir="ltr">${p.reference}</strong></p>
-  ${payTo.instapay ? html`<p>InstaPay: <strong dir="ltr">${payTo.instapay}</strong></p>` : ""}
+  return html`<section class="ui-notice stack" data-payment="${p.reference}">
+  <h2>${L(lang, "خطوات إتمام الدفع", "Complete your payment")}</h2>
+  <p>${L(lang, "طلب الدفع اتسجّل بنجاح. حوّل المبلغ واكتب رقم المرجع في ملاحظات التحويل. أول ما نأكد استلام المبلغ، اشتراكك أو رصيدك هيتفعّل.", "Your payment request is recorded. Transfer the exact amount and include the reference in the transfer note. Once we confirm receipt, your plan or credits activate.")}</p>
+  <p class="row" data-copy-scope><span>${L(lang, "المبلغ", "Amount")}:</span> <strong data-copy-src dir="ltr">${num(p.amount_egp)}</strong> <span>${L(lang, "ج.م", "EGP")}</span> ${Kit.button({ label: L(lang, "نسخ", "Copy"), icon: "clipboard", variant: "quiet", size: "sm", attrs: { "data-copy": "self" } })}</p>
+  <p class="row" data-copy-scope><span>${L(lang, "رقم المرجع (في ملاحظات التحويل)", "Reference (in transfer note)")}:</span> <strong data-copy-src dir="ltr">${p.reference}</strong> ${Kit.button({ label: L(lang, "نسخ", "Copy"), icon: "clipboard", variant: "quiet", size: "sm", attrs: { "data-copy": "self" } })}</p>
+  ${payTo.instapay ? html`<p class="row" data-copy-scope><span>InstaPay:</span> <strong data-copy-src dir="ltr">${payTo.instapay}</strong> ${Kit.button({ label: L(lang, "نسخ", "Copy"), icon: "clipboard", variant: "quiet", size: "sm", attrs: { "data-copy": "self" } })}</p>` : ""}
   ${payTo.bank ? html`<p>${L(lang, "تحويل بنكي", "Bank transfer")}: <span dir="auto">${payTo.bank}</span></p>` : ""}
   ${!payTo.instapay && !payTo.bank ? html`<p class="muted">${L(lang, "تفاصيل الدفع هتوصلك مننا قريب.", "We'll send you the payment details shortly.")}</p>` : ""}
-  <p class="muted">${L(lang, "أول ما الفلوس توصل بنأكد الدفع وتتبلغ.", "As soon as the money arrives we confirm it and you'll be told.")}</p>
+  <p class="muted">${L(lang, "الحالة: مستني التأكيد — أول ما الفلوس توصل بنأكد الدفع وتتبلغ.", "Status: Waiting for confirmation — as soon as the money arrives we confirm it and notify you.")}</p>
 </section>`;
 }
 
 /** Always on top of the plan section for whoever may pay: where to send the money and the three steps, so paying is never hidden. */
 function payMethodsCard(payTo, lang) {
-  return html`<section class="card notice stack" id="pay" data-pay-methods>
-  <h2>💳 ${L(lang, "الدفع", "Payment")}</h2>
+  return html`<section class="ui-notice stack" id="pay" data-pay-methods>
+  <h2>${L(lang, "الدفع في ٣ خطوات", "Pay in 3 steps")}</h2>
   <ol>
-    <li>${L(lang, "اختار الباقة والمدة تحت ودوس «هدفع».", "Choose a plan and length below and press “I'll pay”.")}</li>
-    <li>${L(lang, "حوّل المبلغ واكتب المرجع اللي هيظهرلك في ملاحظة التحويل.", "Transfer the amount and put the reference you get in the transfer note.")}</li>
-    <li>${L(lang, "أول ما الفلوس توصل بنأكد الدفع والباقة تشتغل.", "As soon as the money arrives we confirm it and the plan starts.")}</li>
+    <li>${L(lang, "اختار الباقة أو باقة الرصيد تحت وراجع السعر والمدة.", "Choose a plan or credit bundle below and review the amount and duration.")}</li>
+    <li>${L(lang, "اعمل التحويل بالمبلغ بالظبط واكتب رقم المرجع اللي هيظهرلك في ملاحظات التحويل.", "Transfer the exact amount and put the reference you receive in the transfer note.")}</li>
+    <li>${L(lang, "تابع حالة الدفع لحد ما نأكد استلام المبلغ ويتفعّل اشتراكك أو رصيدك.", "Track the status below until we confirm receipt and activate your plan or credits.")}</li>
   </ol>
-  ${payTo.instapay ? html`<p>InstaPay: <strong dir="ltr">${payTo.instapay}</strong></p>` : ""}
+  ${payTo.instapay ? html`<p class="row" data-copy-scope><span>InstaPay:</span> <strong data-copy-src dir="ltr">${payTo.instapay}</strong> ${Kit.button({ label: L(lang, "نسخ", "Copy"), icon: "clipboard", variant: "quiet", size: "sm", attrs: { "data-copy": "self" } })}</p>` : ""}
   ${payTo.bank ? html`<p>${L(lang, "تحويل بنكي", "Bank transfer")}: <span dir="auto">${payTo.bank}</span></p>` : ""}
 </section>`;
 }
@@ -129,18 +130,31 @@ function referralSection(r, lang) {
 }
 
 /** The plan part of the Usage page (managers and the owner): plan in force, seats and units, payment, bundles, credit requests, invite code, payments. */
-function planSections({ a, requests = [], limits = {}, payments, payTo, lang, manager, canRenew = manager, canBuyCredits = manager, referral = null, notice = null, created = null, quotes = {}, now = new Date() }) {
+function planSections({ a, requests = [], limits = {}, payments, payTo, lang, manager, canRenew = manager, canBuyCredits = manager, referral = null, notice = null, created = null, quotes = {}, from = "", now = new Date() }) {
   const p = a.plan;
   // While a paid period runs: the same plan for the same length (renewal) or a higher plan (upgrade, pro-rated); nothing else.
   const running = a.source === "paid";
   const curTier = Plans.tierOf(p.id);
   const lastMonths = Number(a.agency?.last_months) || 0;
   const priceTag = (x, m) => Billing.priceAt(a.agency, x.id, m, now) || { amount: Plans.priceFor(x, m), locked: false };
+  const pendingOpen = !created ? payments.filter((x) => x.status === "pending") : [];
+  const creditsLeft = Math.max(0, a.credits.limit - a.credits.used);
+  const creditsPct = a.credits.limit > 0 ? Math.min(100, Math.round((a.credits.used * 100) / a.credits.limit)) : 100;
+  const activeBundleExpiries = payments
+    .filter((x) => x.kind === "credit_bundle" && x.status === "confirmed" && x.confirmed_at)
+    .map((x) => new Date(new Date(x.confirmed_at).getTime() + 30 * 86400000))
+    .filter((d) => d > now)
+    .sort((x, y) => x - y);
+  const nextBundleExpiry = activeBundleExpiries[0] || null;
+  const fromField = from === "billing" ? html`<input type="hidden" name="from" value="billing">` : "";
+  const creditHelp = a.source === "trial"
+    ? L(lang, "رصيد التجربة متاح مرة واحدة طول فترة التجربة (مش بيتجدد شهريًا). لو خلص، تقدر تضيف وحدات يدوي وتبحث وتتابع عملاءك عادي، أو تشحن رصيد إضافي للذكاء الاصطناعي. بياناتك مش بتتمسح أبداً.", "Trial credits are one pool for the whole trial (they do not reset monthly). When they run out, manual units, search and leads keep working; you can buy extra AI credits anytime. Your data is never deleted.")
+    : L(lang, "لو الرصيد خلص، البحث والليدز والوحدات بيفضلوا شغالين يدوي؛ اللي بيقف هو استخدام الذكاء الاصطناعي لحد أول الشهر أو لحد ما تشحن رصيد إضافي. بياناتك مش بتتمسح أبداً.", "When credits run out, search, clients and units keep working by hand; only AI actions pause until the month turns or you buy extra credits. Your data is never deleted.");
   return html`<div id="plan" class="stack plan-billing">
 ${notice || ""}
 ${unitBanner(a.units, lang)}
-${created ? paymentCard(created, payTo, lang) : ""}
-${(canRenew || canBuyCredits) && !created ? payMethodsCard(payTo, lang) : ""}
+${created ? paymentCard(created, payTo, lang) : pendingOpen.length ? pendingOpen.map((op) => paymentCard(op, payTo, lang)) : ""}
+${(canRenew || canBuyCredits) && !created && !pendingOpen.length ? payMethodsCard(payTo, lang) : ""}
 <section class="ui-card stack plan-summary" data-plan="${p.id}" data-source="${a.source}">
   <header class="plan-summary-head">
     <div><p class="muted">${L(lang, "الباقة الحالية", "Current plan")}</p><h2>${Plans.planName(p, lang)}</h2></div>
@@ -151,14 +165,29 @@ ${(canRenew || canBuyCredits) && !created ? payMethodsCard(payTo, lang) : ""}
   <div class="grid plan-meters">
     ${meter(lang, "seats", L(lang, "المستخدمين", "Users"), a.seats.used, a.seats.limit)}
     ${meter(lang, "units", L(lang, "الوحدات (المتاحة والمؤرشفة والمباعة)", "Units (available, archived and sold)"), a.units.used, a.units.limit)}
+    <div class="ui-card tile plan-meter" data-meter="credits" data-credits-left="${creditsLeft}">
+      <div class="muted">${L(lang, "رصيد الذكاء الاصطناعي المتبقي", "AI credits remaining")}</div>
+      <strong>${L(lang, `متبقي ${num(creditsLeft)} من ${num(a.credits.limit)}`, `${num(creditsLeft)} left of ${num(a.credits.limit)}`)}</strong>
+      <div class="plan-meter-status"><progress aria-label="${L(lang, "رصيد الذكاء الاصطناعي", "AI credits")}" max="100" value="${creditsPct}">${creditsPct}%</progress></div>
+      <small class="muted">${a.source === "trial"
+        ? L(lang, `استخدمت ${num(a.credits.used)} خلال التجربة`, `Used ${num(a.credits.used)} during the trial`)
+        : L(lang, `استخدمت ${num(a.credits.used)} الشهر ده`, `Used ${num(a.credits.used)} this month`)}</small>
+      ${nextBundleExpiry ? html`<small class="muted" data-bundle-expiry="${day(nextBundleExpiry)}">${activeBundleExpiries.length > 1
+        ? L(lang, `أقرب موعد لانتهاء صلاحية رصيد إضافي: ${day(nextBundleExpiry)}`, `Earliest extra credit expiry: ${day(nextBundleExpiry)}`)
+        : L(lang, `باقة الرصيد الإضافي صالحة لحد ${day(nextBundleExpiry)}`, `Extra credits valid until ${day(nextBundleExpiry)}`)}</small>` : ""}
+    </div>
   </div>
   <p class="muted"><small>${L(lang, "عدد الوحدات بيشمل المتاحة والمؤرشفة والمباعة.", "Unit count includes available, archived and sold units.")}</small></p>
   <p class="muted" data-credit-split>${L(lang, `الرصيد: ${num(a.credits.plan)} من الباقة` + (a.credits.bundles ? ` + ${num(a.credits.bundles)} باقات زيادة` : "") + (a.credits.grants ? ` + ${num(a.credits.grants)} هدية من صاحب التطبيق` : ""), `Credits: ${num(a.credits.plan)} from the plan` + (a.credits.bundles ? ` + ${num(a.credits.bundles)} from bundles` : "") + (a.credits.grants ? ` + ${num(a.credits.grants)} granted by the app owner` : ""))}</p>
-  <p class="muted">${L(lang, "لو الرصيد خلص، البحث والليدز والوحدات بيفضلوا شغالين يدوي؛ اللي بيقف هو قراءة الفويس والوصف بالذكاء الاصطناعي لحد أول الشهر. بياناتك مش بتتمسح أبداً.", "When an allowance runs out, search, clients and units keep working by hand; only AI reading of voice notes and descriptions stops until the month turns. Your data is never deleted.")}</p>
+  <p class="muted">${creditHelp}</p>
+  ${canRenew || canBuyCredits ? html`<div class="row">
+    ${canRenew ? Kit.button({ href: "#plan-picker", label: running ? L(lang, "جدّد اشتراكك", "Renew subscription") : L(lang, "اشترك في باقة", "Subscribe to a plan") }) : ""}
+    ${!a.ladder && canBuyCredits ? Kit.button({ href: "#credits", variant: "quiet", label: L(lang, "اشحن رصيد ذكاء اصطناعي", "Top up AI credits") }) : ""}
+  </div>` : ""}
 </section>
 ${canRenew
-  ? html`<form method="post" action="/app/plan/pay" class="ui-card stack plan-picker">
-  <h2>${L(lang, "اختار باقة", "Choose a plan")}</h2>
+  ? html`<form method="post" action="/app/plan/pay" class="ui-card stack plan-picker" id="plan-picker">
+  <h2>${running ? L(lang, "الاشتراك والتجديد", "Subscription & renewal") : L(lang, "اختار باقة", "Choose a plan")}</h2>
   ${running ? html`<p class="muted" data-plan-rules>${L(lang, "طول ما باقتك شغالة تقدر تجدد نفس الباقة بنفس المدة (بتبدأ بعد ما الحالية تخلص)، أو ترقّي لباقة أعلى بسعر متناسب مع الأيام اللي فاضلة. النزول لباقة أقل أو تغيير المدة بيكون بعد ما الفترة تخلص، ومفيش استرداد جزئي.", "While your plan runs you can renew the same plan for the same length (it starts after the current one ends) or upgrade to a higher plan, priced for the days left. A lower plan or another length can be chosen after the period ends; there are no partial refunds.")}</p>` : ""}
   <div class="plancards">${Plans.PLANS.filter((x) => Plans.periodsOf(x).length).map((x) => {
     const tier = Plans.tierOf(x.id);
@@ -189,21 +218,24 @@ ${canRenew
       })}</fieldset>`;
   })}</div>
   <input type="hidden" name="kind" value="plan">
-  <button type="submit" class="primary" data-pay-submit>💳 ${L(lang, "هدفع", "I'll pay")}</button>
+  ${fromField}
+  ${Kit.button({ type: "submit", label: running ? L(lang, "تأكيد طلب التجديد", "Request renewal payment") : L(lang, "تأكيد طلب الاشتراك", "Request plan payment"), attrs: { "data-pay-submit": "" } })}
 </form>` : ""}
-${a.ladder || !canBuyCredits ? "" : html`<section class="ui-card stack" data-bundles>
-  <h2>${L(lang, "رصيد زيادة (صالح ٣٠ يوم)", "Extra credits (valid 30 days)")}</h2>
+${a.ladder || !canBuyCredits ? "" : html`<section class="ui-card stack" id="credits" data-bundles>
+  <h2>${L(lang, "شحن رصيد ذكاء اصطناعي إضافي (صالح ٣٠ يوم)", "Top up AI credits (valid 30 days)")}</h2>
+  <p class="muted">${L(lang, "شحن الرصيد خاص باستخدام الذكاء الاصطناعي بس: لا يجدّد الاشتراك ولا يغيّر حد الوحدات أو المستخدمين.", "Credit top-ups are for AI actions only: they do not renew your subscription or change unit/user limits.")}</p>
   <div class="plan-bundles">${Plans.BUNDLES.map(
     (x) => html`<form method="post" action="/app/plan/pay" class="row" data-bundle="${x.id}">
-    <input type="hidden" name="kind" value="credit_bundle"><input type="hidden" name="bundle" value="${x.id}">
+    <input type="hidden" name="kind" value="credit_bundle"><input type="hidden" name="bundle" value="${x.id}">${fromField}
     <div><strong>${num(x.credits)} ${L(lang, "رصيد", "credits")}</strong><span class="muted">${num(x.priceEgp)} ${L(lang, "ج.م", "EGP")}</span></div>
-    <button type="submit" class="secondary">${L(lang, "اشتري", "Buy")}</button>
+    ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "اطلب شحن الرصيد", "Request top-up") })}
   </form>`
   )}</div>
 </section>`}
 ${a.ladder || !manager ? "" : html`<form method="post" action="/app/plan/credit-request" class="ui-card stack" data-credit-request>
-  <h2>${L(lang, "اطلب رصيد زيادة", "Ask for more credits")}</h2>
-  <p class="muted">${L(lang, "الطلب بيروح لصاحب التطبيق للمراجعة. مش هيتم خصم أي مبلغ دلوقتي.", "The platform owner reviews your request. There is no charge when you submit it.")}</p>
+  ${fromField}
+  <h2>${L(lang, "اطلب رصيد زيادة من الإدارة", "Request extra credits from platform owner")}</h2>
+  <p class="muted">${L(lang, "ده طلب مراجعة مجاني لصاحب التطبيق (مش شراء باقة رصيد). مش هيتم خصم أي مبلغ دلوقتي.", "This is a free review request to the platform owner (not a paid bundle). There is no charge when you submit it.")}</p>
   <div class="plan-request-fields">
     ${field(L(lang, "باقة الرصيد", "Credit bundle"), html`<select name="bundle" required>
       <option value="">${L(lang, "اختار باقة", "Choose a bundle")}</option>
@@ -214,6 +246,20 @@ ${a.ladder || !manager ? "" : html`<form method="post" action="/app/plan/credit-
   <button type="submit" class="secondary">${L(lang, "ابعت الطلب", "Send request")}</button>
   ${requests.length ? html`<table data-credit-requests><tbody>${requests.map((x) => html`<tr data-request="${x.id}"><td>${num(x.credits)}</td><td>${(REQUEST_STATUS[x.status] || REQUEST_STATUS.pending)[lang === "en" ? 1 : 0]}</td><td dir="ltr">${day(x.created_at)}</td></tr>`)}</tbody></table>` : ""}
 </form>`}
+<section class="ui-card stack" data-billing-faq>
+  <h2>${L(lang, "الفرق بين الاشتراك وشحن الرصيد", "Subscription vs. credit top-up")}</h2>
+  <div class="ui-table-wrap"><table class="ui-table">
+    <thead><tr><th scope="col">${L(lang, "البند", "Detail")}</th><th scope="col">${L(lang, "الاشتراك", "Subscription")}</th><th scope="col">${L(lang, "شحن الرصيد", "Credit top-up")}</th></tr></thead>
+    <tbody>
+      <tr><td>${L(lang, "الغرض", "Purpose")}</td><td>${L(lang, "تشغيل حسابك والاستفادة من مميزات الباقة", "Keep your account active with full plan features")}</td><td>${L(lang, "استخدام إضافي للذكاء الاصطناعي", "Extra AI usage")}</td></tr>
+      <tr><td>${L(lang, "يشمل", "Includes")}</td><td>${L(lang, "مستخدمين ووحدات ورصيد ذكاء اصطناعي", "Users, units & monthly AI credits")}</td><td>${L(lang, "رصيد ذكاء اصطناعي إضافي بس", "Extra AI credits only")}</td></tr>
+      <tr><td>${L(lang, "الصلاحية", "Validity")}</td><td>${L(lang, "حسب مدة الاشتراك", "For the subscription period")}</td><td>${L(lang, "٣٠ يوم من تأكيد الدفع", "30 days from confirmation")}</td></tr>
+      <tr><td>${L(lang, "بيجدّد الاشتراك؟", "Extends plan?")}</td><td>${L(lang, "نعم", "Yes")}</td><td>${L(lang, "لأ", "No")}</td></tr>
+    </tbody>
+  </table></div>
+  <details><summary>${L(lang, "هل شحن الرصيد بيجدّد الاشتراك؟", "Does topping up credits renew my plan?")}</summary><p class="muted">${L(lang, "لأ، شحن الرصيد خاص بالذكاء الاصطناعي بس. تجديد الاشتراك بيتم بشكل منفصل من قسم الاشتراك والتجديد.", "No, credit top-ups are for AI only. Renew your plan separately under Subscription & renewal.")}</p></details>
+  <details><summary>${L(lang, "لو الرصيد خلص، الحساب هيقف؟", "Does my account stop if credits run out?")}</summary><p class="muted">${L(lang, "لأ، طول ما اشتراكك أو تجربتك شغّالة تقدر تضيف وحدات يدوي، وتبحث وتتابع عملاءك. ولو محتاج ذكاء اصطناعي اشحن رصيد إضافي.", "No. While your plan or trial is active, manual units, search and leads keep working. Top up credits whenever you need AI.")}</p></details>
+</section>
 ${!canRenew && !canBuyCredits ? html`<p class="muted">${L(lang, "صاحب الشركة بس يقدر يغيّر الباقة.", "Only the agency owner can change the plan.")}</p>` : ""}
 ${referral ? referralSection(referral, lang) : ""}
 ${payments.length
@@ -240,10 +286,31 @@ async function sectionsFor(pool, req, extra = {}) {
 }
 
 function register(web, { pool, page }) {
-  const render = (req, res, extra = {}, status = 200) => require("./usage").renderUsage(pool, page, req, res, extra, status);
+  const renderBilling = async (req, res, extra = {}, status = 200) => {
+    const lang = langOf(req);
+    const planHtml = await sectionsFor(pool, req, { ...extra, from: "billing" });
+    return page(req, res, {
+      title: L(lang, "الاشتراك والرصيد", "Billing & credits"),
+      nav: "settings",
+      body: html`${Kit.pageHeading({ title: L(lang, "الاشتراك والرصيد", "Billing & credits") })}
+<p class="muted">${L(lang, "إدارة اشتراكك، التجديد، شحن رصيد الذكاء الاصطناعي ومتابعة حالة مدفوعاتك.", "Manage your subscription, renewals, AI credit top-ups and payment status.")} <a href="/app/usage">${L(lang, "شوف تفاصيل الاستهلاك", "View detailed usage")}</a></p>
+${planHtml}`
+    }, status);
+  };
+  const render = (req, res, extra = {}, status = 200) => {
+    const isBilling = req.body?.from === "billing" || /\/app\/billing(?:[?#]|$)/.test(String(req.get("referer") || ""));
+    return isBilling ? renderBilling(req, res, extra, status) : require("./usage").renderUsage(pool, page, req, res, extra, status);
+  };
 
-  // The plan lives on the Usage page now; old links and bookmarks land there.
-  web.get("/plan", (req, res) => res.redirect(303, "/app/usage#plan"));
+  // Dedicated authenticated billing & credits page for managers and agency owners.
+  web.get("/billing", async (req, res) => {
+    const lang = langOf(req);
+    if (!isManager(req.session.broker)) return res.status(403).type("text/plain").send(ERRORS.forbidden[lang === "en" ? 1 : 0]);
+    return renderBilling(req, res);
+  });
+
+  // Old /app/plan links and bookmarks land on the dedicated billing page.
+  web.get("/plan", (req, res) => res.redirect(303, "/app/billing"));
 
   web.post("/plan/credit-request", async (req, res) => {
     const lang = langOf(req);

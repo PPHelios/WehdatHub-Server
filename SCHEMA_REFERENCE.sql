@@ -3368,6 +3368,7 @@ CREATE INDEX usage_events_time ON public.usage_events USING btree (created_at);
 CREATE INDEX idx_viewings_lead ON public.viewings USING btree (agency_id, lead_id, created_at DESC);
 CREATE INDEX wa_login_requests_phone_idx ON public.wa_login_requests USING btree (phone_normalized) WHERE (used_at IS NULL);
 CREATE INDEX idx_web_imports_broker ON public.web_imports USING btree (agency_id, broker_id, created_at DESC);
+CREATE INDEX web_imports_batch_id_idx ON public.web_imports USING btree (agency_id, broker_id, (((payload -> 'batch'::text) ->> 'id'::text))) WHERE ((kind = 'excel'::text) AND (((payload -> 'batch'::text) ->> 'id'::text) IS NOT NULL));
 CREATE INDEX idx_web_login_tokens_broker ON public.web_login_tokens USING btree (broker_id, created_at DESC);
 CREATE INDEX idx_web_sessions_broker ON public.web_sessions USING btree (broker_id);
 

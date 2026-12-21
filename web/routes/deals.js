@@ -488,7 +488,30 @@ ${manager
     const deal = await Deals.getDeal(pool, req.session.broker, req.params.ref);
     if (!deal) {
       const finance = await DealMoney.moneyDeal(pool, req.session.broker, req.params.ref);
-      return finance ? moneyPage(req, res, finance) : next();
+      if (finance) return moneyPage(req, res, finance);
+      const teamDeal = await Deals.getTeamDealSummary(pool, req.session.broker, req.params.ref);
+      if (teamDeal) {
+        const lang = langOf(req);
+        const ref = Deals.refLabel(teamDeal.ref);
+        return page(req, res, {
+          title: `${ref} · ${L(lang, "صفقة فريق", "Team deal")}`,
+          nav: "deals",
+          body: html`${Ui.pageHeading({ title: html`<bdi>${ref}</bdi>`, glyph: "deal", actions: dealBadge(teamDeal.status, lang) })}
+<section class="ui-card deal-summary" data-team-deal-summary>
+  <div class="ui-card-head"><h2>${L(lang, "ملخص صفقة الفريق (للقراءة فقط)", "Team deal summary (read-only)")}</h2></div>
+  <div class="ui-kpis ui-kpis-wrap ui-metrics">
+    ${Ui.kpi({ label: L(lang, "نصيب الفريق", "Team share"), value: money(teamDeal.team_share, lang) })}
+  </div>
+  ${Ui.recordFacts([
+    [L(lang, "الوحدة", "Unit"), html`<bdi dir="ltr">${teamDeal.unit_code || dash}</bdi>`],
+    [L(lang, "نوع الصفقة", "Deal type"), teamDeal.deal_type === "rent" ? L(lang, "إيجار", "Rent") : L(lang, "بيع", "Sale")],
+    [L(lang, "التاريخ", "Closed"), html`<bdi dir="ltr">${when(teamDeal.closed_at)}</bdi>`],
+    [L(lang, "اللي قفل الصفقة", "Closing broker"), teamDeal.closing_broker_name || dash]
+  ])}
+</section>`
+        });
+      }
+      return next();
     }
     // The message names the status the deal has now (QA round 4 #32).
     const lang = langOf(req);

@@ -20,6 +20,7 @@
 
 .ui-mt { margin-block-start: var(--ui-3); }
 .ui-row { display: flex; flex-wrap: wrap; gap: var(--ui-2); align-items: center; }
+.ui-row-between { justify-content: space-between; }
 .ui-muted { color: var(--muted); font-size: var(--t-sm); }
 
 .ui-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; white-space: nowrap; min-height: 40px; padding: 0 14px; border-radius: var(--radius-btn); border: 0; background: var(--action-fill, var(--brand-grad)); color: var(--on-brand); font: inherit; font-weight: 700; font-size: var(--t-sm); cursor: pointer; text-decoration: none; transition: transform var(--ui-d-1) var(--ui-ease), filter var(--ui-d-1), box-shadow var(--ui-d-1); }
@@ -2223,3 +2224,13 @@ details.ui-card.is-collapsible[open] > summary { margin-block-end: var(--ui-3); 
 .ui-error-code { font-size: var(--t-kpi); font-weight: 700; color: var(--brand-ink); }
 /* The back arrow points to the start edge in both languages (the drawn arrow points right, the Arabic start). */
 [dir="ltr"] .ui-btn:not(.is-next) .ico:has(use[href$="#i-back"]) { transform: scaleX(-1); }
+.ui-smart-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.ui-smart-item { display: grid; gap: var(--ui-1); padding-block: var(--ui-2); }
+.ui-smart-item + .ui-smart-item { border-block-start: var(--ui-hair); }
+.ui-smart-item p { margin: 0; }
+.ui-smart-head { display: flex; align-items: center; gap: var(--ui-2); }
+.ui-smart-link { justify-self: start; color: var(--brand-ink); font-size: var(--t-sm); font-weight: 700; text-decoration: none; }
+.ui-smart-link:hover { text-decoration: underline; }
+.ui-smart-more { margin-block-start: var(--ui-1); }
+.ui-smart-more > summary { cursor: pointer; color: var(--brand-ink); font-size: var(--t-sm); font-weight: 700; padding-block: var(--ui-1); }
+.dash-foot-links { margin-block: var(--ui-2) 0; }

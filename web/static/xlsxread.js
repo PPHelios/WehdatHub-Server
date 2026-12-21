@@ -58,6 +58,7 @@
   /** One sheet's XML → the rows that have values: [{ n: sheet row number, v: [value | null, …] }] (column A first). */
   function parseSheet(xml, shared, onRow) {
     const rows = [];
+    let colsCut = false;
     const rowRe = /<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g;
     let rm;
     let seq = 0;
@@ -76,7 +77,10 @@
         const ref = /\br="([A-Z]+)\d+"/.exec(cm[1]);
         if (!ref) continue;
         const col = colIndex(ref[1]);
-        if (col >= MAX_COLS) continue;
+        if (col >= MAX_COLS) {
+          if (/<v>[\s\S]*?\S[\s\S]*?<\/v>|<t\b[^>]*>[\s\S]*?\S[\s\S]*?<\/t>/.test(cm[2])) colsCut = true;
+          continue;
+        }
         const type = (/\bt="(\w+)"/.exec(cm[1]) || [])[1] || "n";
         let val = null;
         if (type === "inlineStr") val = textOf(cm[2]);
@@ -98,12 +102,13 @@
         any = true;
       }
       if (any) {
+        if (rows.length >= MAX_ROWS_PER_TAB) throw fail("TOO_LARGE", "The file is too large");
         rows.push({ n, v: Array.from(v, (x) => (x === undefined ? null : x)) });
-        if (rows.length >= MAX_ROWS_PER_TAB) break;
       }
     }
     fillMergedDown(xml, rows);
     onRow?.(seq, 1);
+    if (colsCut) Object.defineProperty(rows, "colsCut", { value: true });
     return rows;
   }
 
@@ -210,25 +215,38 @@
       xml = null;
       rowsBefore += rowsInTab;
       bytesBefore += t.entry.size;
-      if (rows.length) tabs.push({ name: t.name, rows });
+      if (rows.length) tabs.push(rows.colsCut ? { name: t.name, rows, colsCut: true } : { name: t.name, rows });
       else skipped.push({ name: t.name, reason: "empty" });
     }
     onProgress?.({ tabsDone: plan.length, tabsTotal: plan.length, rowsDone: rowsBefore, rowsTotal: rowsBefore, bytesDone: bytesTotal, bytesTotal, name: "" });
     return { tabs, skipped };
   }
 
-  /** The header row (the row among the first 10 with the most text cells, earliest on a tie) and the rows above it. */
+  // Whole normalized header cells (EN + AR, incl. bilingual "Code / الكود") so property descriptions never masquerade as a header row.
+  const HEADER_WORD = /^(?:code|unit\s*code|compound|project|price|asking|rent|sale|selling\s*price|monthly\s*rent|area|size|bua|sqm|m2|type|unit\s*type|property\s*type|bed|beds|bedrooms?|bath|baths|bathrooms?|floor|finish(?:ing)?|delivery|status|notes?|desc(?:ription)?|descibation|details?|deatils|owner|owner\s*name|owner\s*phone|phone|mobile|mobile\s*number|whatsapp|number|name|district|area\s*name|location|address|down|down\s*payment|payment|installments?|installment\s*years|frequency|years?|rooms?|listing|listing\s*type|purpose|furnish(?:ed|ing)?|features?|commission|remaining|paid|كود|الكود|كمبوند|الكمبوند|مشروع|المشروع|سعر|السعر|سعر\s*البيع|ايجار|إيجار|الإيجار|بيع|للبيع|للايجار|بيع\s*او\s*ايجار|مساح[ةه]|المساح[ةه]|نوع|النوع|نوع\s*الوحدة|غرف|الغرف|غرف\s*نوم|حمام|حمامات|الحمامات|دور|الدور|تشطيب|التشطيب|تسليم|التسليم|حال[ةه]|الحال[ةه]|ملاحظات|الملاحظات|وصف|الوصف|تفاصيل|التفاصيل|مالك|المالك|اسم\s*المالك|تليفون|التليفون|تليفون\s*المالك|موبايل|الموبايل|هاتف|الهاتف|واتس|واتساب|اسم|الاسم|منطق[ةه]|المنطق[ةه]|موقع|الموقع|عنوان|العنوان|مقدم|المقدم|قسط|القسط|نظام\s*القسط|سنوات\s*القسط|فرش|الفرش|مميزات|المميزات|متبقي|المتبقي|مدفوع|المدفوع)$/i;
+
+  const isHeaderCell = (x) => {
+    if (typeof x !== "string") return false;
+    const clean = x.trim().replace(/[:*#]+$/g, "").replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
+    if (!clean || clean.length > 60) return false;
+    if (HEADER_WORD.test(clean)) return true;
+    const parts = clean.split(/\s*\/\s*/).map((p) => p.trim()).filter(Boolean);
+    return parts.length >= 2 && parts.length <= 3 && parts.every((p) => p.length <= 40 && HEADER_WORD.test(p));
+  };
+
+  /** The header row (row among the first 10 with the most exact header cells, >= 2) and rows above it; empty if none looks like a header. */
   function headerRows(rows) {
     let best = 0;
-    let at = 0;
+    let at = -1;
     for (let i = 0; i < Math.min(10, rows.length); i++) {
-      const n = rows[i].v.filter((x) => typeof x === "string").length;
-      if (n > best) {
-        best = n;
+      let hits = 0;
+      for (const x of rows[i].v) if (isHeaderCell(x)) hits++;
+      if (hits > best) {
+        best = hits;
         at = i;
       }
     }
-    return rows.slice(0, at + 1);
+    return best >= 2 ? rows.slice(0, at + 1) : [];
   }
 
   /**

@@ -29,7 +29,36 @@ const uploadAvatar = uploads([{ name: "photo", maxCount: 1, accept: /^image\/(pn
 Session.allowMultipart(/^\/settings\/avatar$/);
 
 const { L } = require("../../lib/copy");
+const Segments = require("../../domain/segments");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
+const canWs = (ws, feature) => !ws || Segments.allows(ws, feature);
+const isSoloWs = (ws) => ws?.mode === "solo";
+const SOURCE_LABEL = {
+  pilot: ["تجريبي للشركاء", "Pilot"],
+  paid: ["شغّال", "Active"],
+  trial: ["فترة تجربة", "Trial"],
+  free: ["مجانية", "Free"],
+  grace: ["فترة سماح", "Grace period"],
+  readonly: ["للقراءة بس", "Read-only"],
+  blocked: ["متوقفة", "Stopped"]
+};
+const cairoDay = (d) => (d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) : null);
+function daysUntilCairo(d) {
+  if (!d) return null;
+  const nowDay = new Date(`${cairoDay(new Date())}T00:00:00Z`);
+  const endDay = new Date(`${cairoDay(d)}T00:00:00Z`);
+  return Math.max(0, Math.round((endDay - nowDay) / 86400000));
+}
+function planMeter(label, used, limit, lang, { remainingText = null } = {}) {
+  const unlimited = limit >= 1000000;
+  const pct = !unlimited && limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+  const right = unlimited ? `${used.toLocaleString("en-US")} / ${L(lang, "بلا حد", "Unlimited")}` : `${used.toLocaleString("en-US")} / ${limit.toLocaleString("en-US")}`;
+  return html`<div class="stack">
+    <div class="ui-row ui-row-between"><strong>${label}</strong><span class="muted ui-note" dir="ltr">${right}</span></div>
+    ${unlimited ? "" : html`<progress aria-label="${label}" max="100" value="${pct}">${pct}%</progress>`}
+    ${remainingText ? html`<p class="muted ui-note">${remainingText}</p>` : ""}
+  </div>`;
+}
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const hh = (h) => `${String(h).padStart(2, "0")}:00`;
 
@@ -160,62 +189,81 @@ async function agencySection({ pool, req, broker, lang, brandHtml }) {
   const FxDomain = require("../../domain/fx");
   const { privacySection, brokerEditSection, leadScopeSection, dataEntryColdCallSection } = require("./dashboard");
   const owner = isAgencyOwner(broker);
+  const ws = broker.workspace;
+  const solo = isSoloWs(ws);
+  const showPrivacy = owner && !solo && canWs(ws, "privateUnits");
+  const showBrokerEdit = owner && canWs(ws, "brokersEdit");
+  const showLeadScope = owner && canWs(ws, "seeAll");
+  const showDeOwners = owner && canWs(ws, "dataEntry");
+  const showDeColdCall = canWs(ws, "dataEntry");
+  const showTeamNotify = canWs(ws, "teamPage");
   const [ag, scope, brokersWrite, seeAllLeads, deColdCall, deOwners] = await Promise.all([
     pool.query("SELECT name, code_prefix, crm_settings FROM agencies WHERE id = $1", [broker.agency_id]).then((r) => r.rows[0] || {}),
-    Privacy.scopeOf(pool, broker.agency_id),
-    Rights.brokersMayWrite(pool, broker.agency_id),
-    require("../../services/leadScope").brokersSeeAll(pool, broker.agency_id),
-    require("../../services/coldCallScope").permissions(pool, broker.agency_id),
-    owner ? require("../../services/unitOwners").dataEntryOwnersOn(pool, broker.agency_id) : false
+    showPrivacy ? Privacy.scopeOf(pool, broker.agency_id) : "restricted",
+    showBrokerEdit ? Rights.brokersMayWrite(pool, broker.agency_id) : true,
+    showLeadScope ? require("../../services/leadScope").brokersSeeAll(pool, broker.agency_id) : true,
+    showDeColdCall ? require("../../services/coldCallScope").permissions(pool, broker.agency_id) : null,
+    showDeOwners ? require("../../services/unitOwners").dataEntryOwnersOn(pool, broker.agency_id) : false
   ]);
   const rates = FxDomain.ratesFrom(ag.crm_settings?.fx);
   const codeBad = req.query.codebad === "1";
   const codePrefix = codeBad ? String(req.query.typed ?? "").slice(0, 20) : ag.code_prefix || UnitCode.prefixFrom(ag.name || "");
   const csrf = req.session.csrf;
-  const perms = html`${owner ? html`
-        ${privacySection(scope, lang, csrf, req.query.saved === "1" ? "saved" : null, owner, "settings")}
-        ${brokerEditSection(brokersWrite, lang, csrf, owner, "settings")}
-        ${leadScopeSection(seeAllLeads, lang, csrf, owner, "settings")}
-        ${require("./owners").dataEntryOwnersSection(deOwners, lang, csrf)}
-      ` : ""}
-      ${dataEntryColdCallSection(deColdCall, lang, csrf, true, "settings")}`;
+  const hasPerms = showPrivacy || showBrokerEdit || showLeadScope || showDeOwners || showDeColdCall;
+  const perms = hasPerms ? html`${showPrivacy ? privacySection(scope, lang, csrf, req.query.saved === "1" ? "saved" : null, owner, "settings") : ""}
+        ${showBrokerEdit ? brokerEditSection(brokersWrite, lang, csrf, owner, "settings") : ""}
+        ${showLeadScope ? leadScopeSection(seeAllLeads, lang, csrf, owner, "settings") : ""}
+        ${showDeOwners ? require("./owners").dataEntryOwnersSection(deOwners, lang, csrf) : ""}
+      ${showDeColdCall ? dataEntryColdCallSection(deColdCall, lang, csrf, true, "settings") : ""}` : "";
   return html`<section id="agency" class="sect stack" data-settings-section="agency">
   ${req.query.saved === "1" ? Kit.notice({ tone: "ok", text: L(lang, "اتحفظت.", "Saved.") }) : ""}
-  <h2 class="sect-title">${L(lang, "بيانات الشركة", "Agency details")}</h2>
+  <h2 class="sect-title">${solo ? L(lang, "بيانات شغلي", "My business") : L(lang, "بيانات الشركة", "Agency details")}</h2>
   <div class="agency-panel">${owner ? brandHtml : ""}${capsForm({ lang, codePrefix, ret: "settings", id: "agency-caps", bad: codeBad })}${fxForm({ lang, rates, bad: req.query.fx === "bad", ret: "settings", id: "fx" })}</div>
-  <h2 class="sect-title">${L(lang, "مين يشوف ويعمل إيه", "Who can see and do what")}</h2>
-  <div class="agency-panel">${perms}</div>
-  <h2 class="sect-title">${L(lang, "إشعارات الفريق والذكاء الاصطناعي", "Team alerts and AI")}</h2>
+  ${hasPerms ? html`<h2 class="sect-title">${L(lang, "مين يشوف ويعمل إيه", "Who can see and do what")}</h2>
+  <div class="agency-panel">${perms}</div>` : ""}
+  <h2 class="sect-title">${solo ? L(lang, "الذكاء الاصطناعي", "AI usage and features") : L(lang, "إشعارات الفريق والذكاء الاصطناعي", "Team alerts and AI")}</h2>
   <section class="ui-card stack" id="agency-links">
     ${shortcutList([
-      { href: "/app/team#notify-policy", glyph: "bell", title: L(lang, "إشعارات الفريق", "Team notifications"), description: L(lang, "حدد الإشعارات توصل فين وكل قد إيه.", "Choose how and when team alerts arrive.") },
-      { href: "/app/usage#ai-limits", glyph: "chart", title: L(lang, "استهلاك الذكاء الاصطناعي", "AI usage"), description: L(lang, "راجع الاستهلاك والحدود لكل شخص.", "Review usage and limits for each person."), data: { "ai-usage-link": "" } },
-      owner && { href: "/app/usage/ai", glyph: "spark", title: L(lang, "ميزات الذكاء الاصطناعي", "AI features"), description: L(lang, "حدد الميزات المتاحة لشركتك.", "Manage which AI features your agency can use.") }
+      showTeamNotify && { href: "/app/team#notify-policy", glyph: "bell", title: L(lang, "إشعارات الفريق", "Team notifications"), description: L(lang, "حدد الإشعارات توصل فين وكل قد إيه.", "Choose how and when team alerts arrive.") },
+      { href: "/app/usage#ai-limits", glyph: "chart", title: L(lang, "استهلاك الذكاء الاصطناعي", "AI usage"), description: solo ? L(lang, "راجع استهلاكك الشهري.", "Review your monthly usage.") : L(lang, "راجع الاستهلاك والحدود لكل شخص.", "Review usage and limits for each person."), data: { "ai-usage-link": "" } },
+      owner && { href: "/app/usage/ai", glyph: "spark", title: L(lang, "ميزات الذكاء الاصطناعي", "AI features"), description: solo ? L(lang, "حدد الميزات المتاحة ليك.", "Manage which AI features are on.") : L(lang, "حدد الميزات المتاحة لشركتك.", "Manage which AI features your agency can use.") },
+      !solo && isManager(broker) && { href: "/app/units-export.xlsx", glyph: "download", title: L(lang, "تنزيل كل الوحدات (إكسيل)", "Download all units (Excel)"), description: L(lang, "نسخة كاملة للمديرين، وكل تنزيل بيتسجل.", "Full export for managers; every download is logged.") }
     ])}
   </section>
 </section>`;
 }
 
-/** The Plan and billing section (the agency owner): this month's plan and credits, with the places to pay and ask for more. */
+/** The Plan and billing section (the agency owner): this month's plan, capacity and credits, with the places to pay and ask for more. */
 async function planSection({ pool, broker, lang }) {
   const Billing = require("../../services/billing");
   const Plans = require("../../domain/plans");
   const a = await Billing.allowance(pool, broker.agency_id);
   const ag = (await pool.query("SELECT manager_can_renew_plan, manager_can_buy_credits FROM agencies WHERE id = $1", [broker.agency_id])).rows[0] || {};
+  const solo = isSoloWs(broker.workspace);
+  const en = lang === "en" ? 1 : 0;
+  const srcLabel = SOURCE_LABEL[a.source]?.[en];
+  const until = cairoDay(a.until);
+  const daysLeft = daysUntilCairo(a.until);
+  const creditRem = Math.max(0, a.credits.limit - a.credits.used);
+  const unitRem = a.units.limit >= 1000000 ? null : Math.max(0, a.units.limit - a.units.used);
+  const extraCredits = (Number(a.credits.bundles) || 0) + (Number(a.credits.grants) || 0);
   return html`<section id="plan" class="sect stack" data-settings-section="plan">
   <div class="ui-card stack" data-plan-summary>
-    <h2>${L(lang, "باقتك", "Your plan")}</h2>
-    <p><strong>${Plans.planName(a.plan, lang)}</strong></p>
+    <div class="ui-row ui-row-between"><h2>${L(lang, "باقتك", "Your plan")}</h2>${srcLabel ? html`<span class="ui-chip">${srcLabel}</span>` : ""}</div>
+    <p><strong>${Plans.planName(a.plan, lang)}</strong>${until ? html` <span class="muted ui-note">· ${L(lang, `لحد ${until}`, `Until ${until}`)}${daysLeft !== null ? ` (${L(lang, `فاضل ${daysLeft} يوم`, `${daysLeft} days left`)})` : ""}</span>` : ""}</p>
     <p class="muted">${L(lang, `رصيد الذكاء الاصطناعي الشهر ده: ${a.credits.used} من ${a.credits.limit}`, `AI credits this month: ${a.credits.used} of ${a.credits.limit}`)}</p>
-    ${shortcutList([{ href: "/app/usage#plan", glyph: "chart", title: L(lang, "الباقة والدفع وطلب رصيد زيادة", "Plan, payments and more credits") }])}
+    ${planMeter(L(lang, "الوحدات", "Units"), a.units.used, a.units.limit, lang, { remainingText: unitRem !== null ? L(lang, `فاضل ${unitRem.toLocaleString("en-US")} وحدة`, `${unitRem.toLocaleString("en-US")} units remaining`) : null })}
+    ${planMeter(L(lang, "رصيد الذكاء الاصطناعي", "AI credits"), a.credits.used, a.credits.limit, lang, { remainingText: `${L(lang, `الرصيد المتبقي: ${creditRem.toLocaleString("en-US")}`, `${creditRem.toLocaleString("en-US")} credits remaining`)}${extraCredits > 0 ? ` · ${L(lang, `(${extraCredits.toLocaleString("en-US")} رصيد إضافي مضاف)`, `(${extraCredits.toLocaleString("en-US")} extra added to pool)`)}` : ""}` })}
+    <p class="muted ui-note">${L(lang, `الأعضاء: ${a.seats.used} من ${a.seats.limit}`, `Team members: ${a.seats.used} of ${a.seats.limit}`)}</p>
+    ${shortcutList([{ href: "/app/billing", glyph: "chart", title: L(lang, "الباقة والدفع وطلب رصيد زيادة", "Plan, payments and more credits") }])}
   </div>
-  <form method="post" action="/app/settings/billing-permissions" class="ui-card stack" id="billing-permissions">
+  ${solo ? "" : html`<form method="post" action="/app/settings/billing-permissions" class="ui-card stack" id="billing-permissions">
     <h2>${L(lang, "المديرين والباقة", "Managers and the plan")}</h2>
     <p class="muted">${L(lang, "حدد المديرين يقدروا يعملوا إيه في الباقة والرصيد.", "Choose what managers can do with the plan and credits.")}</p>
     <label class="check"><input type="checkbox" name="renew_plan" value="1"${ag.manager_can_renew_plan ? html` checked` : ""}> ${L(lang, "يجددوا الباقة أو يرقّوها", "Renew or upgrade the plan")}</label>
     <label class="check"><input type="checkbox" name="buy_credits" value="1"${ag.manager_can_buy_credits ? html` checked` : ""}> ${L(lang, "يشتروا رصيد ذكاء اصطناعي", "Buy AI credit bundles")}</label>
     <div><button type="submit" class="ui-btn">${L(lang, "حفظ", "Save")}</button></div>
-  </form>
+  </form>`}
 </section>`;
 }
 
@@ -252,12 +300,13 @@ function register(web, { pool, page }) {
     const brandHtml = manager && agency ? brandSection(lang, agency, logoNotice ? html`<p class="notice" data-logo-notice="${req.query.logo}">${L(lang, ...logoNotice)}</p>` : "") : "";
     const agencyHtml = manager ? await agencySection({ pool, req, broker, lang, brandHtml }) : "";
     const planHtml = owner ? await planSection({ pool, broker, lang }) : "";
+    const solo = isSoloWs(broker.workspace);
     const sectionNav = sectionTabBar(L(lang, "أقسام الإعدادات", "Settings sections"), [
       ["#me", L(lang, "حسابي", "My account")],
       ["#alerts", L(lang, "الإشعارات", "Notifications")],
-      manager && ["#agency", L(lang, "الشركة", "Agency")],
-      owner && ["#plan", L(lang, "الباقة والفواتير", "Plan and billing")],
-      ["#help", L(lang, "المساعدة", "Help")]
+      manager && ["#agency", solo ? L(lang, "بيانات شغلي", "My business") : L(lang, "إعدادات الشركة", "Agency settings")],
+      owner && ["#plan", L(lang, "باقتي والاستهلاك", "Plan and usage")],
+      ["#help", L(lang, "المساعدة والدعم", "Help and support")]
     ]);
     return page(req, res, {
       title: L(lang, "الإعدادات", "Settings"),
@@ -279,6 +328,14 @@ ${crm ? "" : html`<section class="ui-card stack" id="delete-account">
 </section>`}
 </section>
 <section id="alerts" class="sect stack" data-settings-section="alerts">
+<section class="ui-card stack" id="delivery-status" data-delivery-status>
+  <h2>${L(lang, "حالة وصول الإشعارات", "Notification delivery status")}</h2>
+  <div class="stack">
+    <div class="ui-row ui-row-between"><span>${L(lang, "تيليجرام", "Telegram")}</span><span class="ui-chip">${broker.telegram_chat_id ? L(lang, "متوصّل", "Connected") : L(lang, "مش متوصّل", "Not connected")}</span></div>
+    <div class="ui-row ui-row-between"><span>${L(lang, "إشعارات المتصفح", "Browser notifications")}</span><span class="ui-chip">${pushes ? L(lang, `مفعلة (${pushes})`, `Enabled (${pushes})`) : L(lang, "مقفولة", "Disabled")}</span></div>
+  </div>
+  <form method="post" action="/app/push/test">${Kit.button({ label: L(lang, "ابعت إشعار تجربة", "Send test notification"), type: "submit", variant: "quiet", size: "sm" })}</form>
+</section>
 <form method="post" action="/app/settings"${kinds.length ? "" : html` id="alert-preferences"`} class="stack" data-savebar data-savebar-text="${L(lang, "في تغييرات لسه ما اتحفظتش", "Unsaved changes")}" data-savebar-save="${L(lang, "حفظ", "Save")}" data-savebar-discard="${L(lang, "تراجع", "Discard")}" data-savebar-leave="${L(lang, "في تغييرات ما اتحفظتش. تسيب الصفحة وتضيعها؟", "You have unsaved changes. Leave and lose them?")}">
   <input type="hidden" name="notifications_only" value="1">
   ${kinds.length ? html`  <details class="ui-card fgroup" id="alert-preferences" open><summary>${L(lang, "الإشعارات توصلك فين؟", "Where do alerts reach you?")}</summary>

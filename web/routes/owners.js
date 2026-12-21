@@ -277,7 +277,7 @@ function dataEntryOwnersSection(on, lang, csrf) {
   return html`<section class="ui-card stack" id="data-entry-owners">
   <h2>${L(lang, "المُلّاك لمدخل البيانات", "Owners for data entry")}</h2>
   <form method="post" action="/app/owners/data-entry" class="stack"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="return" value="settings">
-    ${switchField({ name: "on", value: "1", send0: true, on, lang, label: L(lang, "مدخل البيانات يشوف ويعدّل المُلّاك", "Allow data entry to see and edit owners"), sentence: L(lang, "المُلّاك الـ VIP بيفضلوا مخفيين.", "VIP owners stay hidden.") })}
+    ${switchField({ name: "on", value: "1", send0: true, on, lang, label: L(lang, "مدخل البيانات يشوف ويعدّل المُلّاك", "Allow data entry to see and edit owners"), sentence: L(lang, "لو فعّلت الاختيار ده، مدخل البيانات هيقدر يشوف ويعدّل أرقام وبيانات المُلّاك (ماعدا الـ VIP).", "If enabled, data entry can view and edit owner phone numbers and details (VIP owners stay hidden).") })}
     <button type="submit" class="ui-btn sm">${L(lang, "حفظ", "Save")}</button>
   </form>
 </section>`;

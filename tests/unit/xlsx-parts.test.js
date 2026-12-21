@@ -69,3 +69,49 @@ test("no part is above the per-import row cap", () => {
   const tabs = [tab("A", data(4000)), tab("B", data(4500)), tab("C", data(700)), tab("D", data(9000))];
   for (const p of XlsxRead.splitParts(tabs)) expect(p.reduce((n, t) => n + t.rows.length, 0)).toBeLessThanOrEqual(XlsxRead.PART_ROWS);
 });
+
+test("a text-heavy data row is not mistaken for a header and repeated in later parts", () => {
+  const head = { n: 1, v: ["code", "price", "area", "type"] };
+  const body = Array.from({ length: 6000 }, (_, i) => ({
+    n: i + 2,
+    v: ["U" + i, 5000000 + i, 150, "apartment", "Hyde Park", "Super Lux", "Ready", "Ahmed", "Note " + i]
+  }));
+  const parts = XlsxRead.splitParts([{ name: "Units", rows: [head, ...body] }]);
+  expect(parts).toHaveLength(2);
+  expect(parts[1][0].rows[0]).toEqual(head);
+  expect(parts[1][0].rows[1].n).toBe(body[4999].n);
+});
+
+test("a headerless tab does not repeat a data row in later parts", () => {
+  const body = Array.from({ length: 6000 }, (_, i) => ({
+    n: i + 1,
+    v: ["Ahmed " + i, "01001234567", "apartment", "5m", "120m", "AB-" + i]
+  }));
+  const parts = XlsxRead.splitParts([{ name: "NoHead", rows: body }]);
+  expect(parts).toHaveLength(2);
+  expect(parts[1][0].rows[0].n).toBe(body[5000].n);
+});
+
+test("property description cells containing header words are not mistaken for a header row", () => {
+  const head = { n: 1, v: ["code", "price", "area"] };
+  const body = Array.from({ length: 5000 }, (_, i) => ({
+    n: i + 2,
+    v: ["U" + i, 5000000 + i, 150, "2 bedrooms, pool view", "price negotiable", "ground floor"]
+  }));
+  const parts = XlsxRead.splitParts([{ name: "Units", rows: [head, ...body] }]);
+  expect(parts).toHaveLength(2);
+  expect(parts[1][0].rows[0]).toEqual(head);
+  expect(parts[1][0].rows[1].n).toBe(body[4999].n);
+});
+
+test("bilingual template headers are carried into part 2 on large imports", () => {
+  const head = { n: 1, v: ["Code / الكود", "Compound / الكمبوند", "Property Type / النوع", "Purpose / بيع او ايجار", "Price / السعر", "Area (sqm) / المساحة", "Owner phone / تليفون المالك"] };
+  const body = Array.from({ length: 5000 }, (_, i) => ({
+    n: i + 2,
+    v: ["T-" + i, "Hyde Park", "شقة", "بيع", 5000000 + i, 150, "01012345678"]
+  }));
+  const parts = XlsxRead.splitParts([{ name: "Inventory", rows: [head, ...body] }]);
+  expect(parts).toHaveLength(2);
+  expect(parts[1][0].rows[0]).toEqual(head);
+  expect(parts[1][0].rows[1].n).toBe(body[4999].n);
+});

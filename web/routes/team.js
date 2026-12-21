@@ -41,7 +41,7 @@ function upgradeCard(lang, seats) {
   return html`<section class="ui-card stack" data-upgrade-card>
   <div class="ui-card-head"><h2>${icon("team", 20)} ${L(lang, "باقة فيها أماكن للفريق", "A plan with team seats")}</h2></div>
   <p>${L(lang, `عشان تضيف زميل محتاج باقة «${Plans.planName(next, "ar")}»: ${next.priceEgp} جنيه في الشهر لحد ${next.seats} أعضاء.`, `To add a teammate you need the ${Plans.planName(next, "en")} plan: ${next.priceEgp} EGP a month for up to ${next.seats} people.`)}</p>
-  <p>${Kit.button({ href: "/app/usage#plan", label: L(lang, "رقّي الباقة", "Upgrade your plan") })}</p>
+  <p>${Kit.button({ href: "/app/billing", label: L(lang, "رقّي الباقة", "Upgrade your plan") })}</p>
 </section>`;
 }
 const ROLE_LABEL = { broker: ["بروكر", "Broker"], manager: ["مدير", "Manager"], owner: ["مالك الشركة", "Agency owner"], admin: ["مدير", "Manager"], data_entry: ["مدخل بيانات", "Data entry"], team_lead: ["تيم ليد", "Team lead"] };

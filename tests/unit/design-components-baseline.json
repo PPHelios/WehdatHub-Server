@@ -78,10 +78,10 @@
   "emoji": 10
  },
  "web/routes/dashboard.js": {
-  "oldClass": 99,
+  "oldClass": 92,
   "h1": 5,
   "rawButton": 43,
-  "emoji": 70
+  "emoji": 67
  },
  "web/routes/deals.js": {
   "oldClass": 5,
@@ -116,10 +116,10 @@
   "emoji": 7
  },
  "web/routes/imports.js": {
-  "oldClass": 61,
+  "oldClass": 58,
   "h1": 7,
   "rawButton": 6,
-  "emoji": 41
+  "emoji": 40
  },
  "web/routes/insights.js": {
   "h1": 1,
@@ -177,9 +177,9 @@
   "rawButton": 6
  },
  "web/routes/plan.js": {
-  "oldClass": 17,
-  "rawButton": 5,
-  "emoji": 13
+  "oldClass": 12,
+  "rawButton": 3,
+  "emoji": 10
  },
  "web/routes/portalEnquiries.js": {
   "oldClass": 1,
@@ -228,7 +228,7 @@
  },
  "web/routes/signup.js": {
   "oldClass": 4,
-  "h1": 2,
+  "h1": 1,
   "rawButton": 1,
   "emoji": 1
  },

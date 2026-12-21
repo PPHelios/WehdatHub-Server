@@ -20,7 +20,9 @@ async function read(pool, broker) {
     items[k] = { label: { ar: Notifications.KIND_LABELS[k][0], en: Notifications.KIND_LABELS[k][1] }, on: eff.enabled !== false, channel: eff.channel || prefs.channels[k], frequency: eff.frequency || "immediate", locked: eff.locked || null, urgent: Policy.isUrgent(k) };
   }
   return {
-    kinds: items, reminderMinutes: prefs.reminderMinutes, quiet: prefs.quiet, telegramLinked: Boolean(me.telegram_chat_id),
+    kinds: items, reminderMinutes: prefs.reminderMinutes, quiet: prefs.quiet,
+    telegramLinked: Boolean(me.telegram_chat_id),
+    browserPushCount: await Notifications.pushCount(pool, broker),
     ...(Authz.isDataEntry(broker) ? { agencyUnitChecks: { enabled: policy.unit_check?.on !== false, locked: !Policy.mayChange(broker, policy.unit_check) } } : {})
   };
 }

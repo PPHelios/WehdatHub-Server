@@ -88,3 +88,92 @@ describe("roof unit type", () => {
     expect(composed.feature_keys).toContain("roof");
   });
 });
+
+describe("primary payment plan preservation", () => {
+  const existing = {
+    market: "primary",
+    listing_type: "sale",
+    property_type: "apartment",
+    price_value: 9000000,
+    area_value: 120,
+    bedrooms: 3,
+    payment_terms: {
+      plans: [
+        { plan_id: "p1", down_payment_pct: 5, years: 7, frequency: "quarterly", delivery_pct: 10 },
+        { plan_id: "p2", down_payment_pct: 10, years: 8, frequency: "quarterly", delivery_pct: 5 },
+        { plan_id: "p3", down_payment_pct: 15, years: 9, frequency: "semi_annual", delivery_pct: null },
+        { plan_id: "p4", down_payment_pct: 20, years: 10, frequency: "annual", delivery_pct: 15 }
+      ]
+    }
+  };
+
+  test("editing an unrelated field preserves all 4 plans and delivery percentages", () => {
+    const body = { ...Form.formFromUnit(existing), price_value: "9500000" };
+    const composed = Form.composeFromForm({ existing, form: Form.unitFromForm(body) });
+    expect(composed.price_value).toBe(9500000);
+    expect(composed.payment_terms.plans).toEqual(existing.payment_terms.plans);
+  });
+
+  test("clearing a shown plan row removes only that row while keeping other delivery_pct and hidden plans", () => {
+    const body = { ...Form.formFromUnit(existing), plan_down_2: "", plan_years_2: "", plan_freq_2: "" };
+    const composed = Form.composeFromForm({ existing, form: Form.unitFromForm(body) });
+    expect(composed.payment_terms.plans).toEqual([
+      existing.payment_terms.plans[0],
+      existing.payment_terms.plans[2],
+      existing.payment_terms.plans[3]
+    ]);
+  });
+
+  test("switching a primary unit to rent clears all plans including hidden ones", () => {
+    const body = { ...Form.formFromUnit(existing), listing_type: "rent" };
+    const composed = Form.composeFromForm({ existing, form: Form.unitFromForm(body) });
+    expect(composed.payment_terms).toEqual({});
+  });
+
+  test("editing a plan's years preserves its delivery_pct, plan_id and extra metadata", () => {
+    const rich = {
+      ...existing,
+      payment_terms: {
+        plans: [
+          { plan_id: "p1", down_payment_pct: 5, years: 6, frequency: "quarterly", delivery_pct: 10, discount_pct: 5, milestones: [{ pct: 5, month: 6 }], fees: { club: 50000 } },
+          { plan_id: "p2", down_payment_pct: 10, years: 7, frequency: "quarterly", delivery_pct: 5 }
+        ]
+      }
+    };
+    const body = { ...Form.formFromUnit(rich), plan_years_1: "10" };
+    const composed = Form.composeFromForm({ existing: rich, form: Form.unitFromForm(body) });
+    expect(composed.payment_terms.plans[0]).toEqual({
+      ...rich.payment_terms.plans[0],
+      years: 10
+    });
+    expect(composed.payment_terms.plans[1]).toEqual(rich.payment_terms.plans[1]);
+  });
+
+  test("deleting the first plan and modifying the third keeps unique stable plan_ids", () => {
+    const body = { ...Form.formFromUnit(existing), plan_down_1: "", plan_years_1: "", plan_freq_1: "", plan_years_3: "10" };
+    const composed = Form.composeFromForm({ existing, form: Form.unitFromForm(body) });
+    const ids = composed.payment_terms.plans.map((p) => p.plan_id);
+    expect(ids).toEqual(["p2", "p3", "p4"]);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(composed.payment_terms.plans[1]).toEqual({ ...existing.payment_terms.plans[2], years: 10 });
+  });
+
+  test("deleting row 1 and adding a new plan in an empty row 3 avoids colliding with p2", () => {
+    const two = {
+      ...existing,
+      payment_terms: {
+        plans: [
+          { plan_id: "p1", down_payment_pct: 5, years: 6, frequency: "quarterly", delivery_pct: 10 },
+          { plan_id: "p2", down_payment_pct: 10, years: 7, frequency: "quarterly", delivery_pct: 5 }
+        ]
+      }
+    };
+    const body = {
+      ...Form.formFromUnit(two),
+      plan_down_1: "", plan_years_1: "", plan_freq_1: "",
+      plan_down_3: "20", plan_years_3: "12", plan_freq_3: "annual"
+    };
+    const composed = Form.composeFromForm({ existing: two, form: Form.unitFromForm(body) });
+    expect(composed.payment_terms.plans.map((p) => p.plan_id)).toEqual(["p2", "p3"]);
+  });
+});

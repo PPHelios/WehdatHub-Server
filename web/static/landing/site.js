@@ -33,6 +33,7 @@ function applyLang(){
  $('#features-marquee').setAttribute('aria-label',L('المميزات','Features'));
  const mp=$('#mqP');mp.setAttribute('aria-label',mp.getAttribute('aria-pressed')==='true'?L('شغّل الحركة','Play motion'):L('إيقاف الحركة','Pause motion'));
  buildMarquee();
+ numberStories();
  $('#lang span').textContent=lang==='en'?'عربي':'EN';
  document.title=L('وحدات هب | برنامج العقارات للبروكر والشركات في مصر','WehdatHub | Real estate CRM for brokers and agencies in Egypt');
  $('.voice-query').setAttribute('aria-label',L('شوف مثال للبحث بالصوت','See voice search in action'));
@@ -41,8 +42,12 @@ function applyLang(){
  renderHero();widgets();showCapture();buildTabs();renderPlans();applyTheme(document.documentElement.dataset.theme==='light'?'light':'dark');
 }
 const TOUR=['st','g1','gp','g2','g3'];
+function numberStories(){
+ const solo=document.documentElement.dataset.view==='solo';
+ $$('#stPk button').filter(b=>!solo||!b.dataset.only).forEach((b,i)=>$('b',b).textContent=N(i+1));
+}
 function pickStory(id){
- if(id==='s4'&&document.documentElement.dataset.view!=='agency')id='s1';
+ if((id==='s1'||id==='s4')&&document.documentElement.dataset.view!=='agency')id='s2';
  STO.forEach(s=>{$('#'+s).hidden=s!==id;$('#stPk [data-s="'+s+'"]').setAttribute('aria-selected',String(s===id))});
 }
 function showTour(id){
@@ -60,7 +65,8 @@ function setView(v){
  resetRole(v==='agency'?'manager':'broker');
  report='web';gallery=v==='agency'?'web':'units';showCapture();
  period=v==='agency'?12:1;
- showTour(v==='agency'?'s4':'s1');
+ numberStories();
+ showTour(v==='agency'?'s4':'s2');
  renderPlans();
 }
 function applyTheme(t){const h=document.documentElement;h.dataset.theme=t;$$('.amock iframe').forEach(f=>f.contentDocument&&f.contentDocument.documentElement.setAttribute('data-theme',t));const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#EEF3F1':'#060908';const b=$('#thm');b.setAttribute('aria-pressed',t==='light');b.setAttribute('aria-label',t==='light'?L('الوضع الغامق','Dark mode'):L('الوضع الفاتح','Light mode'));b.innerHTML=t==='light'?'<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>':'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'}
@@ -520,9 +526,9 @@ DEFS.map={
   S.sel=null;S.rooms=0;S.pt='';u();await c.wait(1000);
  }};
 /* ---------- feature marquee ---------- */
-const FEAT=[['أوامر صوتية','Voice commands'],['استيراد من واتساب','WhatsApp import'],['استيراد Excel','Excel import'],['ليدز فيسبوك','Facebook leads'],['عداد الليد الجديد','New-lead timer'],['الخطوة الجاية','Next actions'],['متابعة تلقائية','Auto follow-up'],['تنبيهات على الموبايل والموقع','Alerts on phone and web'],['طلبات العملاء والمطابقة','Client requests that match units'],['سعر السوق للمنطقة','Market prices by area'],['إعلانات جاهزة','Ready ads'],['لينك للعميل','Client link'],['قوايم مكالمات','Call lists'],['لوحة الليدز','Lead board'],['الخريطة','Map'],['مقارنة الوحدات','Compare units'],['مشاريع المطورين','New projects'],['جداول السداد','Payment schedules'],['الصفقات والعمولات','Deals and commissions'],['أهداف الشهر','Monthly targets'],['عقود الإيجار','Leases'],['توزيع الليدز بالدور','Round robin'],['تكلفة الليد','Cost per lead'],['صلاحيات الفريق','Team roles'],['سجل النشاط','Activity log'],['تطبيق تليجرام المصغّر','Telegram mini app']];
+const FEAT=[['أوامر صوتية','Voice commands'],['استيراد من واتساب','WhatsApp import'],['استيراد Excel','Excel import'],['ليدز فيسبوك','Facebook leads'],['عداد الليد الجديد','New-lead timer'],['الخطوة الجاية','Next actions'],['متابعة تلقائية','Auto follow-up'],['تنبيهات على الموبايل والموقع','Alerts on phone and web'],['طلبات العملاء والمطابقة','Client requests that match units'],['سعر السوق للمنطقة','Market prices by area'],['إعلانات جاهزة','Ready ads'],['لينك للعميل','Client link'],['قوايم مكالمات','Call lists'],['لوحة الليدز','Lead board'],['الخريطة','Map'],['مقارنة الوحدات','Compare units'],['مشاريع المطورين','New projects'],['جداول السداد','Payment schedules'],['الصفقات والعمولات','Deals and commissions'],['أهداف الشهر','Monthly targets'],['عقود الإيجار','Leases'],['توزيع الليدز بالدور','Round robin','agency'],['تكلفة الليد','Cost per lead','agency'],['صلاحيات الفريق','Team roles','agency'],['سجل النشاط','Activity log'],['تطبيق تليجرام المصغّر','Telegram mini app']];
 function buildMarquee(){
- $$('.mq').forEach(r=>{const set=FEAT.filter((_,i)=>i%2===+r.dataset.row).map(f=>`<span class="mc">${lang==='ar'?f[0]:f[1]}</span>`).join('');
+ $$('.mq').forEach(r=>{const set=FEAT.filter((_,i)=>i%2===+r.dataset.row).map(f=>`<span class="mc"${f[2]?' data-only="agency"':''}>${lang==='ar'?f[0]:f[1]}</span>`).join('');
   r.innerHTML=`<div class="track">${set+set}<span class="mq-dup" aria-hidden="true">${set+set}</span></div>`});
 }
 /* ---------- plans ---------- */
@@ -558,13 +564,19 @@ function swapPlans(){
 function renderPlans(){
  const ag=document.documentElement.dataset.view==='agency',D=WH(),ps=visPlans();renderBill();
  const t=D.trial,tc=(n,t2)=>`<span class="tc"><b>${N(n)}</b> <span>${t2}</span></span>`;
- $('.trial').innerHTML=`<span class="tl">${L('فترة التجربة:','Free trial:')}</span>${tc(t.days,L('يوم ببلاش','days free'))}${tc(t.units,L('وحدة','units'))}${tc(t.credits,L('رصيد الذكاء الاصطناعي','AI credits'))}<span class="tc"><span>${L('من غير فيزا','No credit card needed')}</span></span>`;
+ const tier=(ag?t.team:t.solo)||t;
+ const trialOpen=DATA.signupOpen&&tier.enabled!==false;
+ $('#trialFaq').hidden=!trialOpen;
+ $('.trial').innerHTML=trialOpen
+  ?`<span class="tl">${L('فترة التجربة:','Free trial:')}</span>${tc(tier.days,L('يوم ببلاش','days free'))}${ag&&tier.seats?tc(tier.seats,L('مستخدمين','users')):''}${tc(tier.units,L('وحدة','units'))}${tc(tier.credits,ag?L('رصيد للفريق','shared AI credits'):L('رصيد للذكاء الاصطناعي','AI credits'))}<span class="tc"><span>${L('من غير كارت بنكي','No credit card needed')}</span></span>`
+  :'';
  $('#planCards').className='plans n'+ps.length;$('#planCards').innerHTML=ps.map(p=>{const v=p.prices[period],f=strike(p,period),X=PX();
   const have=[1,6,12].filter(m=>p.prices[m]!=null).map(MLAB).join(L('، ',', '));
   // A monthly-only plan keeps its card at 6 or 12 months: show its monthly price and say it's monthly only.
   const mOnly=v==null&&p.prices[1]!=null&&!p.prices[6]&&!p.prices[12];
   const price=mOnly?`<s class="was gh">&nbsp;</s><div class="pr"><b>${N(p.prices[1])}</b><small>${EGP()}</small></div><div class="pu">${PER(1)}</div><div class="eq">${L('شهري بس','Monthly only')}</div><span class="save gh">&nbsp;</span>`:v==null?`<div class="na">${L('مش متاحة بالمدة دي','Not offered for this period')}<small>${L('متاحة: ','Available: ')}${have}</small></div>`:`${f?`<s class="was">${N(f)} ${EGP()}</s>`:'<s class="was gh">&nbsp;</s>'}<div class="pr"><b>${N(v)}</b><small>${EGP()}</small></div><div class="pu">${PER(period)}</div>${period>1?`<div class="eq">${L(`يعني ${N(Math.round(v/period))} ج.م في الشهر`,`That is ${N(Math.round(v/period))} EGP a month`)}</div>`:'<div class="eq"></div>'}${f?`<span class="save">${L('وفّر','Save')} ${N(f-v)} ${EGP()}</span>`:'<span class="save gh">&nbsp;</span>'}`;
-  const cta=!DATA.signupOpen||ag||p.id!=='solo'&&p.id!=='team'?`<a class="btn btn-o" href="#book">${L('احجز عرض','Book a demo')}</a>`:`<a class="btn btn-p" href="/app/signup?lang=${lang}">${L('جرّب ببلاش','Start free trial')}</a>`;
+  const tierOpen=p.id==='solo'?(!t.solo||t.solo.enabled!==false):p.id==='team'?(!t.team||t.team.enabled!==false):false;
+  const cta=!DATA.signupOpen||ag||!tierOpen?`<a class="btn btn-o" href="#book">${L('احجز عرض','Book a demo')}</a>`:`<a class="btn btn-p" href="/app/signup?lang=${lang}">${L('جرّب ببلاش','Start free trial')}</a>`;
   const li=(i,x)=>`<li><span class="ci">${ic(i)}</span>${x}</li>`;
   return `<div class="pl"><h3>${PNM(p)}</h3><div class="pp">${price}</div><ul>${li('users',USR(p.seats))}${li('home',p.units==='unlimited'?L('وحدات بلا حدود','Unlimited units'):N(p.units)+' '+L('وحدة','units'))}${li('spark',N(p.credits)+' '+L('رصيد الذكاء الاصطناعي في الشهر','AI credits a month'))}${(PXI[p.id]||[]).map(k=>li('check',X[k])).join('')}</ul>${cta}</div>`}).join('');
  $('#aiUse').innerHTML=[[L('أوامر صوتية','Voice commands'),3],[L('طلب مكتوب','A typed request'),1]].map(u=>`<li><span>${u[0]}</span><b>${N(u[1])} ${L('رصيد',u[1]===1?'credit':'credits')}</b></li>`).join('');
@@ -670,7 +682,7 @@ function widgets(){
  <b>${L('الأولويات','Priorities')}</b>
  <div class="smart-grid">${order.map(k=>{const [icon,title,rows,count]=labels[k];return `<button data-widget="${k}"><strong>${count||N(rows.length)}${ic(icon)}</strong>${title}</button>`}).join('')}</div>
  <div class="smart-search">${ic('mic')}${L('ابحث أو اسأل','Search or ask')}</div>
- <div class="smart-nav" aria-hidden="true">${[['users',L('الفريق','Team')],['area',L('اللوحة','Dashboard')],['spark',L('بحث','Search')],['user',L('الليدز','Leads')],['funnel',L('المزيد','More')]].map(([i,t])=>`<span>${ic(i)}${t}</span>`).join('')}</div>
+ <div class="smart-nav" aria-hidden="true">${[document.documentElement.dataset.view==='agency'?['users',L('الفريق','Team')]:['home',L('وحداتي','My units')],['area',L('اللوحة','Dashboard')],['spark',L('بحث','Search')],['user',L('الليدز','Leads')],['funnel',L('المزيد','More')]].map(([i,t])=>`<span>${ic(i)}${t}</span>`).join('')}</div>
  ${active?`<div class="smart-detail"><button data-back>${L('رجوع','Back')}</button><strong>${active[1]}</strong>${active[2].map(row=>`<p>${row}</p>`).join('')}</div>`:''}</div>`;
 }
 function resetRole(next){
@@ -938,7 +950,24 @@ function boot(){
  });
  $('#mqP').addEventListener('click',e=>{const b=e.currentTarget,p=$('.mqs').classList.toggle('paused');b.setAttribute('aria-pressed',p);b.setAttribute('aria-label',p?L('شغّل الحركة','Play motion'):L('إيقاف الحركة','Pause motion'));b.firstElementChild.innerHTML=p?'<path d="M7 5l12 7-12 7z"/>':'<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>'});
  $('#stPk').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)pickStory(b.dataset.s)});
- const nav=$('.nav'),nb=()=>document.documentElement.style.setProperty('--navb',Math.round(nav.getBoundingClientRect().bottom)+'px');nb();addEventListener('resize',nb);
+ const nav=$('.nav'),tourBar=$('#tour');
+ function fitPhones(){
+  const root=document.documentElement.style;
+  const bottom=Math.ceil(nav.getBoundingClientRect().bottom);
+  const sticky=getComputedStyle(tourBar).position==='sticky';
+  const height=document.documentElement.clientHeight-bottom;
+  const available=Math.max(1,height-(sticky?tourBar.offsetHeight+72:24));
+  root.setProperty('--navb',bottom+'px');
+  // The interactive home preview sits above the sticky tour bar.
+  root.setProperty('--home-scale',Math.min(.88,Math.max(1,height-40)/680,innerWidth*.88/338));
+  root.setProperty('--tour-space',available+'px');
+  root.setProperty('--phone-scale',Math.min(.86,available/620,innerWidth*.88/350));
+ }
+ fitPhones();
+ addEventListener('resize',fitPhones);
+ const barSize=new ResizeObserver(fitPhones);
+ barSize.observe(nav);
+ barSize.observe(tourBar);
  // The tour bar only sticks while its open section is on screen, so it never covers plans, questions or the footer.
  const tb=$('#tour'),tg=()=>{const v=TOUR.map(t=>$('#'+t)).find(e=>!e.hidden);if(tb&&v)tb.classList.toggle('gone',v.getBoundingClientRect().bottom<tb.getBoundingClientRect().bottom+40)};addEventListener('scroll',tg,{passive:true});tg();
  $$('#viewSeg,#viewSeg2').forEach(s=>s.addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.view)}));

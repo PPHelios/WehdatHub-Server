@@ -167,7 +167,7 @@ describe("the pages", () => {
 
     const { agent } = await signIn(h, "admin");
     const all = (await agent.get("/app/commissions")).text;
-    expect(all).toMatch(/data-deal-totals[\s\S]*?Deals<\/span><strong class="ui-kpi-val">1<\/strong>/);
+    expect(all).toMatch(/data-deal-totals[\s\S]*?Collected deals<\/span><strong class="ui-kpi-val">1<\/strong>/);
     expect(all).toMatch(/Commission<\/span><strong class="ui-kpi-val">20,000/);
 
     const byBroker = (await agent.get(`/app/commissions?broker=${colleague.id}`)).text;

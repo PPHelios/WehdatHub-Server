@@ -173,7 +173,7 @@ describe("AI credits along the ladder", () => {
       const err = await Billing.checkAllowance(h.pool, h.AGENCY_A).catch((e) => e);
       expect(err).toMatchObject({ code: "PLAN_EXPIRED", phase });
       expect(AiBlock.kindOf(err)).toBe("plan");
-      expect(AiBlock.text("plan", "en", { owner: true })).toContain("/app/usage#plan");
+      expect(AiBlock.text("plan", "en", { owner: true })).toContain("/app/billing");
       expect(AiBlock.text("plan", "en", { owner: false })).toMatch(/manager/);
       expect(AiBlock.BLOCKS).toContain(AiBlock.kindOf(err));
     }
@@ -336,7 +336,7 @@ describe("the central guard (web, API, bot, links)", () => {
     expect(exp.status).toBe(200);
     for (const path of ["/app/units/new", "/app/leads/new", "/app/import", `/app/units/${unit.code}/edit`, `/app/units/${unit.code}/flyer`]) {
       const r = await o.agent.get(path).redirects(0);
-      expect([path, r.status, r.headers.location]).toEqual([path, 303, "/app/usage#plan"]);
+      expect([path, r.status, r.headers.location]).toEqual([path, 303, "/app/billing"]);
     }
     for (const [path, body] of [
       ["/app/units/new", {}],
@@ -385,7 +385,7 @@ describe("the central guard (web, API, bot, links)", () => {
     await endedAgo(15);
     for (const path of ["/app/", "/app/units", "/app/leads", "/app/search", "/app/dashboard"]) {
       const r = await o.agent.get(path).redirects(0);
-      expect([path, r.status, r.headers.location]).toEqual([path, 303, "/app/usage#plan"]);
+      expect([path, r.status, r.headers.location]).toEqual([path, 303, "/app/billing"]);
     }
     const usage = await o.agent.get("/app/usage?lang=en");
     expect(usage.status).toBe(200);

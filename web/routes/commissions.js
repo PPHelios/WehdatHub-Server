@@ -19,6 +19,7 @@ const { isManager, isTeamLead } = require("../../lib/authz");
 const { isId, teamIds } = require("../../lib/dealScope");
 const { html, isBlankFigure } = require("../html");
 const Ui = require("../views/ui");
+const Kit = require("../views/kit");
 const { icon } = require("../icons");
 const { guidedEmpty } = require("../views/empty");
 
@@ -168,7 +169,7 @@ function register(web, { pool, page }) {
     const filters = filterArgs.fields.length ? Ui.filterBar(filterArgs) : "";
 
     const kindNav = Ui.tabBar(L(lang, "نوع العمولة", "Commission type"), [
-      ...(operator ? [[link({ kind: "money", status: null, overdue: null, broker: null, team: null, page: 0 }), html`${icon("money", 17)} ${L(lang, "الفلوس", "Money")}`, kind === "money", { "commission-kind": "money" }]] : []),
+      ...(operator ? [[link({ kind: "money", status: null, overdue: null, broker: null, team: null, page: 0 }), html`${icon("money", 17)} ${L(lang, "التحصيل والصرف", "Collections & payouts")}`, kind === "money", { "commission-kind": "money" }]] : []),
       [link({ kind: "resale", status: null, overdue: null, page: 0 }), html`${icon("deal", 17)} ${L(lang, "ريسيل", "Resale")}`, kind === "resale", { "commission-kind": "resale" }],
       [link({ kind: "developers", page: 0 }), html`${icon("building", 17)} ${L(lang, "برايمري (المطورين)", "Developers")}`, kind === "developers", { "commission-kind": "developers" }]
     ]);
@@ -177,19 +178,22 @@ function register(web, { pool, page }) {
   </nav>${range.period !== "all" ? html`<div class="row commission-range"><a class="ui-btn quiet sm" href="${link({ at: range.prevAt, page: 0 })}" aria-label="${L(lang, "السابق", "Previous")}">${L(lang, "→", "←")}</a><bdi dir="ltr">${range.fromDay} – ${range.toDay}</bdi><a class="ui-btn quiet sm" href="${link({ at: range.nextAt, page: 0 })}" aria-label="${L(lang, "التالي", "Next")}">${L(lang, "←", "→")}</a></div>` : ""}</div>`;
 
     const figure = (label, value) => isBlankFigure(value) ? "" : Ui.kpi({ label, value });
-    const resaleBody = html`${totals?.deals || totals?.expected ? html`<section class="ui-kpis ui-kpis-wrap ui-metrics" data-deal-totals>
-  ${figure(L(lang, "صفقات", "Deals"), totals.deals)}
-  ${figure(L(lang, "موقّعة لسه ما اتحصلتش", "Signed, not collected yet"), money(totals.expected, lang))}
+    const fxRates = Object.entries(totals?.appliedRates || {});
+    const fxNote = fxRates.length ? html`<p class="ui-muted" data-fx-note>${L(lang, "التقدير بالجنيه", "EGP estimate")} · <bdi dir="ltr">${fxRates.map(([cur, rate]) => `1 ${cur} = ${rate} EGP`).join(" · ")}</bdi></p>` : "";
+    const resaleBody = html`${totals?.deals || totals?.expected || totals?.collected || totals?.outstandingAll ? html`<section class="ui-kpis ui-kpis-wrap ui-metrics" data-deal-totals>
+  ${figure(L(lang, "صفقات اتحصّلت", "Collected deals"), totals.deals)}
+  ${figure(L(lang, "تحصيل مؤكد في الفترة", "Confirmed collections"), money(totals.collected ?? totals.amount, lang))}
+  ${figure(L(lang, "باقي للتحصيل (الكل)", "Still to collect (all time)"), money(totals.outstandingAll ?? totals.expected, lang))}
   ${figure(L(lang, "حجم المبيعات", "Volume"), money(totals.volume, lang))}
   ${figure(amountLabel, money(totals.amount, lang))}
-</section>` : ""}
+</section>${fxNote}${totals?.outstandingAll > 0 || totals?.expected > 0 ? html`<p>${Kit.button({ href: "/app/deals?status=signed", label: L(lang, "اعرض الصفقات الموقّعة / التحصيل الجزئي", "View signed & partially collected deals"), icon: "deal", variant: "quiet", size: "sm" })}</p>` : ""}` : ""}
 <section class="commission-list">${shown.length
   ? html`<div class="finance-grid">${shown.map((r) => html`<article class="finance-record ui-card" data-deal-commission="${r.id}">
     <header class="row between finance-record-head"><h3>${icon("deal", 17)} <a class="finance-record-link" href="/app/deals/${Deals.refLabel(r.ref)}">${Deals.refLabel(r.ref)}</a></h3></header>
     ${Ui.kpi({ label: amountLabel, value: html`<span data-deal-amount>${tdMoney(r.amount, lang)}</span>` })}
     ${Ui.recordFacts([[L(lang, "التاريخ", "Closed"), html`<bdi dir="ltr">${day(r.counted_at || r.closed_at)}</bdi>`], [L(lang, "الوحدة", "Unit"), html`<bdi dir="ltr">${r.unit_code || dash}</bdi>`], [L(lang, "العميل", "Client"), r.client_name || dash], ...(manager ? [[L(lang, "اللي قفل", "Closed by"), r.closing_broker_name || dash]] : []), [L(lang, "السعر", "Price"), tdMoney(r.price, lang)]])}
   </article>`)}</div>${pager}`
-  : guidedEmpty({ symbol: "money", title: L(lang, "مفيش صفقات في الفترة دي.", "No deals in this period."), text: L(lang, "العمولة بتظهر لما تسجّل صفقة من صفحة الليد، وتتحسب لما الصفقة تتمضي أو تتحصّل.", "Commission shows once you record a deal from a lead, and counts when the deal is signed or collected."), href: "/app/deals", label: L(lang, "روح للصفقات", "Go to deals") })}</section>`;
+  : guidedEmpty({ symbol: "money", title: totals?.expected > 0 || totals?.outstandingAll > 0 ? L(lang, "لسه مفيش صفقات اتحصّلت بالكامل في الفترة دي.", "No deals have been fully collected in this period yet.") : L(lang, "مفيش صفقات في الفترة دي.", "No deals in this period."), text: L(lang, "العمولة بتظهر لما تسجّل صفقة من صفحة الليد، وتتحسب لما الصفقة تتمضي أو تتحصّل.", "Commission shows once you record a deal from a lead, and counts when the deal is signed or collected."), href: "/app/deals", label: L(lang, "روح للصفقات", "Go to deals") })}</section>`;
 
     const payers = { client: L(lang, "العميل", "Client"), buyer: L(lang, "المشتري", "Buyer"), seller: L(lang, "البائع", "Seller"), developer: L(lang, "المطور", "Developer"), other: L(lang, "جهة أخرى", "Other") };
     const minor = (totalsByCurrency) => {
@@ -233,10 +237,11 @@ ${manager && shown.length ? html`<nav class="finance-statements" aria-label="${L
   </article>`)}</div>${pager}`
     : guidedEmpty({ symbol: "money", title: L(lang, "مفيش عمولات مطورين هنا", "No developer commissions here"), text: L(lang, "اعرض كل الفترات أو راجع حالة العمولة والفلاتر.", "Show all time or review the status and filters."), href: link({ period: "all", status: null, overdue: null, page: 0 }), label: L(lang, "كل الفترات", "Show all time") })}</section>`;
 
+    const pageTitle = manager || operator ? L(lang, "العمولات", "Commissions") : lead ? L(lang, "عمولات الفريق", "Team commissions") : L(lang, "عمولاتي", "My commissions");
     return page(req, res, {
-      title: L(lang, "العمولات", "Commissions"),
+      title: pageTitle,
       nav: "deals",
-      body: html`${Ui.pageHeading({ title: L(lang, "العمولات", "Commissions"), glyph: "money" })}
+      body: html`${Ui.pageHeading({ title: pageTitle, glyph: "money" })}
 ${kindNav}
 ${periodNav}
 ${kind === "money" ? "" : filters}

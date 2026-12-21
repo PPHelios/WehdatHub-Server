@@ -56,4 +56,27 @@ describe("failedRowsWorkbook", () => {
     expect(rows[0][header.length - 1]).toBe("Owner phone is required");
     expect(header.slice(2, -1).every((h) => keyOf(h))).toBe(true);
   });
+
+  test("includes apply-time result.failed rows alongside preview rejections", async () => {
+    const out = await failedRowsWorkbook(plan, { lang: "en", result: { failed: [{ code: "APPLY-9", reason: "DB timeout" }] } });
+    const { header, rows } = await read(out.buffer);
+    expect(out.count).toBe(2);
+    expect(rows[1][header.length - 1]).toBe("DB timeout");
+  });
+
+  test("preserves both apply-time failures when two rows share the same unit code", async () => {
+    const multi = {
+      ...plan,
+      rows: [
+        { rowNumber: 1, tab: "T", sheetRow: 2, cells: { code: "DUP-1", price_value: 1000 } },
+        { rowNumber: 2, tab: "T", sheetRow: 3, cells: { code: "DUP-1", price_value: 2000 } }
+      ],
+      items: [
+        { row: 1, tab: "T", sheet_row: 2, code: "DUP-1", kind: "new" },
+        { row: 2, tab: "T", sheet_row: 3, code: "DUP-1", kind: "new" }
+      ]
+    };
+    const out = await failedRowsWorkbook(multi, { lang: "en", result: { failed: [{ row: 1, code: "DUP-1", reason: "err1" }, { row: 2, code: "DUP-1", reason: "err2" }] } });
+    expect(out.count).toBe(2);
+  });
 });

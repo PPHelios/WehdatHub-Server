@@ -167,7 +167,37 @@ test("the owner's Plan section shows the plan and credits with the link to pay",
   const text = await get("owner");
   expect(text).toMatch(/data-plan-summary/);
   expect(text).toMatch(/AI credits this month: \d+ of \d+/);
-  expect(text).toMatch(/href="\/app\/usage#plan"/);
+  expect(text).toMatch(/href="\/app\/billing"/);
+  expect(text).toMatch(/Units/);
+  expect(text).toMatch(/Team members:/);
+  expect(text).toMatch(/data-delivery-status/);
+});
+
+test("a solo owner sees My business, no team permission cards, and no team notifications link", async () => {
+  await h.query("UPDATE agencies SET plan = 'solo', pilot = false WHERE id = $1", [h.AGENCY_A]);
+  await h.query("DELETE FROM brokers WHERE agency_id = $1 AND id <> $2", [h.AGENCY_A, h.BROKERS.owner.id]);
+  require("../../lib/workspace").forget(h.AGENCY_A);
+  require("../../lib/planGuard").forget(h.AGENCY_A);
+  const text = await get("owner");
+  expect(text).toContain("My business");
+  expect(text).not.toContain('href="/app/team#notify-policy"');
+  expect(text).not.toContain('id="broker-edit"');
+  expect(text).not.toContain('id="lead-scope"');
+  expect(text).not.toContain('id="data-entry-owners"');
+  expect(text).not.toContain('id="data-entry-cold-call"');
+  expect(text).not.toContain('id="billing-permissions"');
+});
+
+test("a downgraded solo-plan agency with multiple active members keeps team permissions visible", async () => {
+  await h.query("UPDATE agencies SET plan = 'solo', pilot = false WHERE id = $1", [h.AGENCY_A]);
+  await h.seedBroker("broker");
+  require("../../lib/workspace").forget(h.AGENCY_A);
+  require("../../lib/planGuard").forget(h.AGENCY_A);
+  const text = await get("owner");
+  expect(text).toContain('href="/app/team#notify-policy"');
+  expect(text).toContain('id="broker-edit"');
+  expect(text).toContain('id="billing-permissions"');
+  expect(text).not.toContain("My business");
 });
 
 test("QA round 4 #95: a bad unit code is refused with the rule, keeps what was typed, shows no Saved, and the old letters stay", async () => {

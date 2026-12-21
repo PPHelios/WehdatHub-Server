@@ -298,6 +298,26 @@ async function getDeal(pool, actor, key) {
   return deal;
 }
 
+/** Read-only restricted summary for a team lead viewing a pod member's deal without personal share. */
+async function getTeamDealSummary(pool, actor, key) {
+  if (!Authz.isTeamLead(actor) || Authz.isManager(actor)) return null;
+  const ref = typeof key === "number" ? key : parseRef(key);
+  const where = ref ? "d.ref = $3" : UUID.test(String(key)) ? "d.id = $3" : null;
+  if (!where) return null;
+  const ids = await scopeIds(pool, actor);
+  const { rows } = await pool.query(
+    `SELECT d.id, d.ref, d.unit_code, d.market, d.deal_type, d.status, d.closed_at, d.signed_at, d.collected_at,
+            b.name AS closing_broker_name,
+            COALESCE((SELECT SUM(sa.amount) FROM deal_splits sa WHERE sa.deal_id = d.id AND sa.broker_id = ANY($2::uuid[])), 0)::numeric AS team_share
+       FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
+       LEFT JOIN brokers b ON b.id = d.closing_broker_id AND b.agency_id = d.agency_id
+      WHERE ${Vis.leads("l")} AND d.agency_id = $1 AND ${where} AND ${inScopeSql(2)} AND NOT d.finance_draft`,
+    [actor.agency_id, ids, ref || key]
+  );
+  if (!rows[0]) return null;
+  return { ...rows[0], team_share: Number(rows[0].team_share), teamSummary: true };
+}
+
 function buildDealWhere(actor, { status = null, from = null, to = null, brokerId = null, brokerRole = "closer", market = null, area = null, source = null, dealType = null, excludeCancelled = false, closedOnly = false, closingScope = null, bookedOnly = false, shareOnly = false, closerOnly = false } = {}) {
   const manager = Authz.isManager(actor);
   const params = [actor.agency_id, actor.id];
@@ -411,7 +431,7 @@ async function listDeals(pool, actor, { closerIds = null, status = null, limit =
   }
   params.push(limit + 1, offset);
   const { rows } = await pool.query(
-    `SELECT d.id, d.ref, d.unit_code, d.market, d.area_key, d.area_label, d.deal_type, d.price, d.commission_total, d.external_share, d.status, d.closed_at, d.signed_at, d.collected_at, ${DealCounted.countedAt("d")} AS counted_at, d.client_name, d.finance_draft, d.version,
+    `SELECT d.id, d.agency_id, d.ref, d.unit_code, d.market, d.area_key, d.area_label, d.deal_type, d.price, d.commission_total, d.external_share, d.status, d.closed_at, d.signed_at, d.collected_at, ${DealCounted.countedAt("d")} AS counted_at, d.client_name, d.finance_draft, d.version,
             d.closing_broker_id, b.name AS closing_broker_name, b.avatar_path AS closing_broker_avatar_path, b.role AS closing_broker_role, l.ref AS lead_ref,
             EXISTS (SELECT 1 FROM leases z WHERE z.agency_id = d.agency_id AND z.listing_id = d.listing_id AND z.done_at IS NULL
               AND (z.start_date + make_interval(months => z.months))::date >= (now() AT TIME ZONE 'Africa/Cairo')::date) AS has_active_lease,
@@ -575,25 +595,88 @@ async function resaleCommissions(pool, actor, { brokerId = null, teamLeadId = nu
   const params = [actor.agency_id, ids];
   const scope = ["d.agency_id = $1", "d.market IS DISTINCT FROM 'primary'", `($2::uuid[] IS NULL OR ${inScopeSql(2)})`];
   const where = [...scope, DealCounted.counted("d")]; // collected (paid) resale/rent only
-  const waiting = [...scope, "d.status = 'signed'", "NOT d.finance_draft"]; // signed, money not fully in yet = expected
+  const waitingAll = [...scope, "d.status = 'signed'", "NOT d.finance_draft"]; // all-time signed, not fully collected yet
+  const waiting = [...waitingAll];
   if (from && to) {
     params.push(from, to);
     where.push(`${DealCounted.countedAt("d")} >= $${params.length - 1} AND ${DealCounted.countedAt("d")} < $${params.length}`);
     waiting.push(`d.signed_at >= $${params.length - 1} AND d.signed_at < $${params.length}`);
   }
+  const { COLLECTED } = require("./dealMoney");
+  const { estimateEgp } = require("../domain/dealMoney");
   const fromWhere = `FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
       WHERE ${Vis.leads("l")} AND ${where.join(" AND ")}`;
-  const t = await pool.query(
-    `SELECT count(*)::int AS deals, COALESCE(SUM(d.price), 0)::numeric AS volume, COALESCE(SUM(${scopeAmountSql(2)}), 0)::numeric AS amount ${fromWhere}`,
-    params
+  // For scoped viewers (broker/team), prorate balance figures by their share of commission_total.
+  const scaleSql = `(CASE WHEN $2::uuid[] IS NULL OR NULLIF(d.commission_total, 0) IS NULL THEN 1
+    ELSE LEAST(1, COALESCE((SELECT SUM(sa.amount) FROM deal_splits sa WHERE sa.deal_id = d.id AND sa.broker_id = ANY($2::uuid[])), 0)::numeric / NULLIF(d.commission_total, 0)) END)`;
+  const hasBalanceSql = `EXISTS (SELECT 1 FROM deal_money_balances b WHERE b.deal_id = d.id AND b.agency_id = d.agency_id)`;
+  const periodCashFilter = from && to
+    ? `e.on_date >= ($${params.length - 1}::timestamptz AT TIME ZONE 'Africa/Cairo')::date AND e.on_date < ($${params.length}::timestamptz AT TIME ZONE 'Africa/Cairo')::date`
+    : "true";
+  const balSum = (dateClause, statusClause) => pool.query(
+    `SELECT cb.currency, COALESCE(SUM(cb.collected * cb.scale), 0)::bigint::text AS collected_minor,
+            COALESCE(SUM(GREATEST(0, cb.agreed_minor - cb.all_collected) * cb.scale), 0)::bigint::text AS outstanding_minor
+       FROM (
+         SELECT b.id, b.currency, b.agreed_minor, ${scaleSql} AS scale,
+                COALESCE(sum(CASE WHEN e.confirmed_at IS NOT NULL THEN e.amount_minor
+                  ELSE (SELECT COALESCE(sum(h.amount_minor), 0) FROM deal_money_handovers h WHERE h.entry_id = e.id) END) FILTER (WHERE ${dateClause}), 0) AS collected,
+                ${COLLECTED} AS all_collected
+           FROM deals d
+           LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
+           JOIN deal_money_balances b ON b.deal_id = d.id AND b.agency_id = d.agency_id
+           LEFT JOIN deal_money_entries e ON e.balance_id = b.id AND e.agency_id = b.agency_id AND e.kind = 'collection' AND e.voided_at IS NULL
+          WHERE ${Vis.leads("l")} AND ${statusClause.join(" AND ")}
+          GROUP BY d.id, b.id, b.currency, b.agreed_minor
+       ) cb
+      GROUP BY cb.currency`,
+    statusClause === waitingAll ? params.slice(0, 2) : params
   );
-  const e = await pool.query(
-    `SELECT COALESCE(SUM(${scopeAmountSql(2)}), 0)::numeric AS amount FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
-      WHERE ${Vis.leads("l")} AND ${waiting.join(" AND ")}`,
-    params
+  const legacyCollectedSql = (clause) => pool.query(
+    `SELECT COALESCE(SUM(${scopeAmountSql(2)}), 0)::numeric AS amount
+       FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
+      WHERE ${Vis.leads("l")} AND ${clause.join(" AND ")} AND NOT ${hasBalanceSql}`,
+    clause === waitingAll ? params.slice(0, 2) : params
   );
-  // amount = received (collected); expected = signed, not yet collected.
-  const totals = { deals: t.rows[0].deals, volume: Number(t.rows[0].volume), amount: Number(t.rows[0].amount), expected: Number(e.rows[0].amount) };
+  const [{ rows: [agency] }, t, balPeriod, balWaitPeriod, balWaitAll, legCollected, legWaitPeriod, legWaitAll] = await Promise.all([
+    pool.query("SELECT crm_settings->'fx' AS rates FROM agencies WHERE id = $1", [actor.agency_id]),
+    pool.query(
+      `SELECT count(*)::int AS deals, COALESCE(SUM(d.price), 0)::numeric AS volume, COALESCE(SUM(${scopeAmountSql(2)}), 0)::numeric AS amount ${fromWhere}`,
+      params
+    ),
+    balSum(periodCashFilter, [...scope, "NOT d.finance_draft", "d.status IN ('signed', 'paid')"]),
+    balSum("true", waiting),
+    balSum("true", waitingAll),
+    legacyCollectedSql(where),
+    legacyCollectedSql(waiting),
+    legacyCollectedSql(waitingAll)
+  ]);
+  const toMinorMap = (rows, field, legacyEgp) => {
+    const map = {};
+    for (const row of rows) {
+      if (BigInt(row[field] || "0") !== 0n) map[row.currency] = row[field];
+    }
+    const legMinor = BigInt(Math.round(Number(legacyEgp.rows[0]?.amount || 0))) * 100n;
+    if (legMinor !== 0n) map.EGP = (BigInt(map.EGP || "0") + legMinor).toString();
+    return map;
+  };
+  const collectedByCurrency = toMinorMap(balPeriod.rows, "collected_minor", legCollected);
+  const expectedByCurrency = toMinorMap(balWaitPeriod.rows, "outstanding_minor", legWaitPeriod);
+  const outstandingAllByCurrency = toMinorMap(balWaitAll.rows, "outstanding_minor", legWaitAll);
+  const colEst = estimateEgp(collectedByCurrency, agency?.rates);
+  const expEst = estimateEgp(expectedByCurrency, agency?.rates);
+  const outEst = estimateEgp(outstandingAllByCurrency, agency?.rates);
+  const collected = Math.round(Number(colEst.totalMinor) / 100);
+  const expected = Math.round(Number(expEst.totalMinor) / 100);
+  const outstandingAll = Math.round(Number(outEst.totalMinor) / 100);
+  const fxMissing = [...new Set([...colEst.missing, ...expEst.missing, ...outEst.missing])];
+  const appliedRates = { ...colEst.appliedRates, ...expEst.appliedRates, ...outEst.appliedRates };
+  // amount = fully collected deal commission in period; collected = actual confirmed cash in period (EGP estimate);
+  // expected = remaining unpaid on period-signed deals; outstandingAll = all-time remaining unpaid.
+  const totals = {
+    deals: t.rows[0].deals, volume: Number(t.rows[0].volume), amount: Number(t.rows[0].amount),
+    expected, collected, outstandingAll,
+    collectedByCurrency, expectedByCurrency, outstandingAllByCurrency, fxMissing, appliedRates
+  };
   const { rows } = await pool.query(
     `SELECT d.id, d.ref, d.unit_code, d.deal_type, d.price, d.status, d.closed_at, ${DealCounted.countedAt("d")} AS counted_at, d.client_name, d.closing_broker_id,
             d.commission_total, d.external_share, b.name AS closing_broker_name, b.avatar_path AS closing_broker_avatar_path, b.role AS closing_broker_role,
@@ -791,4 +874,4 @@ async function updateDeal(pool, actor, key, change = {}, { version = null, now =
   });
 }
 
-module.exports = { STATUSES, statusMoveError, allowedStatuses, refLabel, parseRef, statusLabel, prepare, createDeal, getDeal, listDeals, dealsSummary, commissionFigure, pageCommissionFigures, resaleCommissions, monthlyTotals, updateDeal };
+module.exports = { STATUSES, statusMoveError, allowedStatuses, refLabel, parseRef, statusLabel, prepare, createDeal, getDeal, getTeamDealSummary, listDeals, dealsSummary, commissionFigure, pageCommissionFigures, resaleCommissions, monthlyTotals, updateDeal };

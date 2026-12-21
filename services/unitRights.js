@@ -39,6 +39,7 @@ async function rights(pool, broker) {
   const write = await mayWrite(pool, broker);
   const manager = Authz.isManager(broker);
   const dataEntry = Authz.isDataEntry(broker);
+  const recordMoney = broker?.agency_id ? await require("./dealMoney").canRecordMoney(pool, broker) : false;
   return {
     addUnits: write,
     editUnits: write,
@@ -50,7 +51,8 @@ async function rights(pool, broker) {
     manager,
     agencyOwner: Authz.isAgencyOwner(broker),
     dataEntry,
-    teamLead: Authz.isTeamLead(broker)
+    teamLead: Authz.isTeamLead(broker),
+    recordMoney
   };
 }
 

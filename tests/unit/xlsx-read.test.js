@@ -95,3 +95,16 @@ test("progress follows the bytes of the tabs (known from the zip directory) and 
   expect(events[0].bytesTotal).toBeGreaterThan(0);
   expect(events[events.length - 1].bytesDone).toBe(events[0].bytesTotal);
 });
+
+test("more than 30000 non-empty rows in one tab throws TOO_LARGE instead of truncating silently", () => {
+  const rowsXml = Array.from({ length: 30001 }, (_, i) => `<row r="${i + 1}"><c r="A${i + 1}"><v>${i + 1}</v></c></row>`).join("");
+  const xml = `<worksheet><sheetData>${rowsXml}</sheetData></worksheet>`;
+  expect(() => XlsxRead.parseSheet(xml, [])).toThrow(expect.objectContaining({ code: "TOO_LARGE" }));
+});
+
+test("non-empty cell beyond column 80 sets colsCut flag so the user can be warned", () => {
+  const xml = `<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c><c r="CC1"><v>99</v></c></row></sheetData></worksheet>`;
+  const rows = XlsxRead.parseSheet(xml, []);
+  expect(rows).toHaveLength(1);
+  expect(rows.colsCut).toBe(true);
+});

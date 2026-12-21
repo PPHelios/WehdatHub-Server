@@ -184,7 +184,7 @@ test("the plan lives on the Usage page: /app/plan redirects there, managers and 
   const o = await signIn(h, "owner");
   const old = await o.agent.get("/app/plan").redirects(0);
   expect(old.status).toBe(303);
-  expect(old.headers.location).toBe("/app/usage#plan");
+  expect(old.headers.location).toBe("/app/billing");
   const page = await o.agent.get("/app/usage?lang=en");
   expect(page.text).toContain('id="plan"');
   expect(page.text).toContain("data-credit-table");
@@ -340,4 +340,34 @@ test("the owner extends a trial by 7 or 14 days, also after it ended; pilots and
   expect((await a.agent.post(`/app/owner/trials/${h.AGENCY_A}/extend`).type("form").send({ _csrf: a.csrf, days: "7" })).status).toBe(400);
   const broker = await signIn(h, "broker");
   expect((await broker.agent.post(`/app/owner/trials/${h.AGENCY_B}/extend`).type("form").send({ _csrf: broker.csrf, days: "7" })).status).toBe(404);
+});
+
+test("/app/billing is dedicated to owners/managers, shows FAQs and keeps open pending payment instructions visible", async () => {
+  const b = await signIn(h, "broker");
+  expect((await b.agent.get("/app/billing")).status).toBe(403);
+
+  await h.seedBroker("owner");
+  const o = await signIn(h, "owner");
+  const created = await o.agent.post("/app/plan/pay").type("form").send({ _csrf: o.csrf, kind: "plan", choice: "solo:1" });
+  expect(created.status).toBe(200);
+  const [p] = await h.query("SELECT reference FROM payments WHERE agency_id = $1 AND status = 'pending' ORDER BY created_at DESC LIMIT 1", [h.AGENCY_A]);
+
+  const page = await o.agent.get("/app/billing?lang=en");
+  expect(page.status).toBe(200);
+  expect(page.text).toContain("Billing &amp; credits");
+  expect(page.text).toContain('data-billing-faq');
+  expect(page.text).toContain('data-meter="credits"');
+  expect(page.text).toContain('data-credits-left=');
+  expect(page.text).toContain('id="plan-picker"');
+  expect(page.text).toContain('id="credits"');
+  expect(page.text).toContain(`data-payment="${p.reference}"`);
+  expect(page.text).toContain('name="from" value="billing"');
+
+  const fromBilling = await o.agent.post("/app/plan/pay").type("form").send({ _csrf: o.csrf, kind: "plan", choice: "team:1", from: "billing" });
+  expect(fromBilling.status).toBe(200);
+  expect(fromBilling.text).toContain("Billing &amp; credits");
+
+  // Blocked account can still open /app/billing to renew.
+  await h.query("UPDATE agencies SET pilot = false, paid_until = NOW() - INTERVAL '40 days', trial_ends_at = NULL WHERE id = $1", [h.AGENCY_A]);
+  expect((await o.agent.get("/app/billing?lang=en")).status).toBe(200);
 });

@@ -208,8 +208,8 @@ test("profile photo: upload to storage (no disk), show, remove", async () => {
 test("single switches save at once (data-instant) and the empty state has Try again", async () => {
   await h.seedBroker("owner");
   const { agent } = await signIn(h, "owner");
-  const dash = (await agent.get("/app/dashboard")).text;
-  expect(dash).toMatch(/action="\/app\/dashboard\/brokers-edit-units"[^>]*data-instant/);
+  const settings = (await agent.get("/app/settings")).text;
+  expect(settings).toMatch(/action="\/app\/dashboard\/brokers-edit-units"[^>]*data-instant/);
   const js = require("fs").readFileSync(require("path").join(__dirname, "../../web/static/app.js"), "utf8");
   expect(js).toContain("form[data-instant]");
   const { agent: b } = await signIn(h, "broker");

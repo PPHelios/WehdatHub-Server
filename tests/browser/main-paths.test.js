@@ -41,6 +41,11 @@ test.each([["en", 1440, true], ["ar", 375, false]])("landing tour, audience and 
     const errors = [];
     pg.on("pageerror", (e) => errors.push(e.message));
     await pg.goto(`${BASE}/?lang=${lang}`);
+    expect(await pg.locator(".ai h3:visible").textContent()).toBe(lang === "en" ? "Your AI credits" : "رصيدك للذكاء الاصطناعي");
+    expect(await pg.locator("#roles").isVisible()).toBe(false);
+    expect(await pg.locator("#s2").isVisible()).toBe(true);
+    expect(await pg.locator(".trial").isVisible()).toBe(open);
+    expect(await pg.locator(".trial").textContent()).not.toMatch(/team|فريق/i);
     expect(await pg.locator(".nav-in").evaluate((nav) => nav.scrollWidth <= nav.clientWidth)).toBe(true);
     expect(await pg.locator(".actions .btn:visible").getAttribute("href")).toBe(open ? "/app/signup?lang=en" : "#book");
     await pg.goto(`${BASE}/#try`);
@@ -52,6 +57,8 @@ test.each([["en", 1440, true], ["ar", 375, false]])("landing tour, audience and 
     await pg.waitForSelector("#gp .dev-sc.on iframe");
     expect(await pg.locator(".grp:visible").count()).toBe(1);
     await pg.click('#viewSeg [data-view="agency"]');
+    expect(await pg.locator(".ai .lead:visible").textContent()).toMatch(/company owner|صاحب الشركة/);
+    expect(await pg.locator("#roles").isVisible()).toBe(true);
     // The agency story includes real dashboard screenshots for this language.
     expect(await pg.locator(".match-row").count()).toBe(3);
     await pg.click("#incoming");

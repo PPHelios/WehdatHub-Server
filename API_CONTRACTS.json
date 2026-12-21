@@ -2231,6 +2231,7 @@
       "ownerPeriod": ["pool", "broker", "p", "config"],
       "PERIODS": "Array",
       "periodInterval": ["params"],
+      "previousInterval": ["params"],
       "isOwner": ["broker", "config"],
       "isManager": ["b"],
       "brokerActivity": ["pool", "agencyId", "params"],
@@ -2285,6 +2286,7 @@
       "prepare": ["pool", "actor", "input"],
       "createDeal": ["pool", "actor", "input", "params"],
       "getDeal": ["pool", "actor", "key"],
+      "getTeamDealSummary": ["pool", "actor", "key"],
       "listDeals": ["pool", "actor", "params"],
       "dealsSummary": ["pool", "actor", "opts"],
       "commissionFigure": ["pool", "actor", "opts", "window"],
@@ -2999,6 +3001,16 @@
       "changeRole": ["pool", "owner", "brokerId", "newRole"],
       "setTeamLeadRole": ["pool", "manager", "brokerId", "on"],
       "setTeam": ["pool", "manager", "brokerId", "teamLeadId"]
+    },
+    "services/smartAttention.js": {
+      "build": ["pool", "actor", "params"],
+      "countStaleUnits": ["pool", "actor", "params"],
+      "MIN_MONTH_DAYS_FOR_PACE": "Number",
+      "PACE_GAP_PCT": "Number",
+      "POSITIVE_TARGET_PCT": "Number",
+      "BOTTLENECK_MIN_TOTAL": "Number",
+      "BOTTLENECK_MIN_SHARE": "Number",
+      "RESPONSE_MIN_OBS": "Number"
     },
     "services/today.js": {
       "summarizeIntake": ["channels"],
@@ -3743,7 +3755,11 @@
     "web/views/assignee.js": {
       "assignee": ["l", "lang"]
     },
+    "web/views/smartAttention.js": {
+      "smartAttentionCard": ["attention", "lang"]
+    },
     "web/views/ui.js": {
+      "fileDropzone": ["params"],
       "friendlyTime": ["value", "lang", "now"],
       "menu": ["params"],
       "pageHeading": ["params"],

@@ -803,7 +803,7 @@ async function runApply(pool, broker, imp, req, fresh) {
       urls.forEach((u) => used.add(u));
       result.photos = (result.photos || 0) + urls.length;
     } catch (err) {
-      result.failed.push({ code: listing.code, reason: "photos" });
+      result.failed.push({ row: item.row, code: listing.code, reason: "photos" });
       console.warn("Chat import photos failed:", err.message);
     }
   };
@@ -819,7 +819,7 @@ async function runApply(pool, broker, imp, req, fresh) {
       result.undo.changed.push({ code: res.listing.code, before: item.merge?.before || item.before || {}, after, version: res.listing.version, updated_at: res.listing.updated_at });
       await withPhotos(item, res.listing);
     } else if (res.outcome === "conflict") result.conflicts.push(item.merge?.code || item.code);
-    else result.failed.push({ code: item.merge?.code || item.code, reason: res.outcome === "forbidden" ? "forbidden" : "missing" });
+    else result.failed.push({ row: item.row, code: item.merge?.code || item.code, reason: res.outcome === "forbidden" ? "forbidden" : "missing" });
   };
 
   let shared = null;
@@ -858,7 +858,7 @@ async function runApply(pool, broker, imp, req, fresh) {
           shared.left = left;
           shared.used = usedCount;
           console.warn("Excel apply row failed:", err.message);
-          result.failed.push({ code: label(item), reason: "error" });
+          result.failed.push({ row: item.row, code: label(item), reason: "error" });
           handled++;
           processed++;
           continue;
@@ -877,8 +877,8 @@ async function runApply(pool, broker, imp, req, fresh) {
           handled--;
           processed--;
           break;
-        } else if (res.owner_required || res.owner_name_required) result.failed.push({ code: label(item), reason: res.owner_required ? "owner_required" : "owner_name_required" });
-        else if (res.forbidden) result.failed.push({ code: label(item), reason: "forbidden" });
+        } else if (res.owner_required || res.owner_name_required) result.failed.push({ row: item.row, code: label(item), reason: res.owner_required ? "owner_required" : "owner_name_required" });
+        else if (res.forbidden) result.failed.push({ row: item.row, code: label(item), reason: "forbidden" });
         else result.conflicts.push(res.code);
       }
       await shared.codes.finish();
@@ -1092,6 +1092,7 @@ async function editExcelRow(pool, broker, id, rowNumber, cells, { lang = "ar" } 
   const at = Array.isArray(items) ? items.findIndex((i) => i.row === Number(rowNumber)) : -1;
   if (!target || at < 0) return false;
   const oldType = target.cells.property_type;
+  const manual = { ...(target.manual || {}) };
   for (const [key, v] of Object.entries(cells || {})) {
     if (!EDITABLE.has(key)) continue;
     if (key === "code") {
@@ -1099,11 +1100,14 @@ async function editExcelRow(pool, broker, id, rowNumber, cells, { lang = "ar" } 
       delete target.code_odd;
     }
     const value = String(v ?? "").slice(0, MAX_CELL).trim();
+    const changed = String(target.cells[key] ?? "").trim() !== value;
     // A value the person changed is theirs now, no longer "read from text".
-    if (target.from_text && String(target.cells[key] ?? "") !== value) target.from_text = target.from_text.filter((k) => k !== key);
+    if (target.from_text && changed) target.from_text = target.from_text.filter((k) => k !== key);
     if (value) target.cells[key] = value;
     else delete target.cells[key];
+    if (changed) manual[key] = value || null;
   }
+  target.manual = manual;
   // A type word the app did not know, fixed by hand in the review, is learned for the next upload.
   const newType = SheetImport.propertyType(target.cells.property_type);
   if (typeKey(oldType) && !SheetImport.propertyType(oldType) && newType) await savePrefs(pool, broker.agency_id, { types: { [typeKey(oldType)]: newType } });
@@ -1258,6 +1262,7 @@ async function batchExcel(pool, broker, id, { action, value, scope = "missing", 
     for (const r of rows) {
       if (scope === "all" || !cellText(r, "listing_type").trim()) {
         r.cells.listing_type = value;
+        r.manual = { ...(r.manual || {}), listing_type: value };
         touched++;
       }
     }
@@ -1269,6 +1274,7 @@ async function batchExcel(pool, broker, id, { action, value, scope = "missing", 
     for (const r of rows) {
       if (scope === "all" || !cellText(r, "owner_phone").trim()) {
         r.cells.owner_phone = String(value).trim().slice(0, 40);
+        r.manual = { ...(r.manual || {}), owner_phone: r.cells.owner_phone };
         touched++;
       }
     }
@@ -1280,6 +1286,7 @@ async function batchExcel(pool, broker, id, { action, value, scope = "missing", 
       if (!v) continue;
       original(r, cellText(r, "price_value"));
       r.cells.price_value = v;
+      r.manual = { ...(r.manual || {}), price_value: v, notes: r.cells.notes };
       touched++;
     }
   } else if (action === "type_map" && parseWordChoice(value) && typeKey(from)) {
@@ -1287,24 +1294,35 @@ async function batchExcel(pool, broker, id, { action, value, scope = "missing", 
     for (const r of rows) {
       if (typeKey(r.cells.property_type) === typeKey(from) && !SheetImport.propertyType(r.cells.property_type)) {
         const word = String(r.cells.property_type).replace(/\s+/g, " ").trim();
+        const m = { ...(r.manual || {}) };
         if (choice.field === "compound") {
           // The word in the type column is a place: the person says it is the unit's compound (as typed, or the one picked from the
           // place search), so it replaces the tab-name guess.
           r.cells.compound = choice.payload || word;
           delete r.cells.property_type;
+          m.compound = r.cells.compound;
+          m.property_type = null;
         } else if (choice.field === "notes" || choice.field === "ignore") {
           // Not a type and not a place (a typo, a note): dropped from the type, kept in the notes.
           r.cells.notes = [r.cells.notes, word].filter(Boolean).join(" · ");
           delete r.cells.property_type;
+          m.notes = r.cells.notes;
+          m.property_type = null;
         } else if (choice.field === "floor" || choice.field === "finishing" || choice.field === "furnishing") {
           r.cells[choice.field] = choice.payload || word;
           delete r.cells.property_type;
+          m[choice.field] = r.cells[choice.field];
+          m.property_type = null;
         } else if (choice.field === "features") {
           r.cells.features = [r.cells.features, choice.payload || word].filter(Boolean).join("، ");
           delete r.cells.property_type;
+          m.features = r.cells.features;
+          m.property_type = null;
         } else {
           r.cells.property_type = choice.payload;
+          m.property_type = choice.payload;
         }
+        r.manual = m;
         touched++;
       }
     }
