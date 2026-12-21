@@ -564,3 +564,27 @@ test("Home separates recent failed submissions from disconnected, revoked and re
   expect(res.body.intake).toMatchObject({ disconnected: 1, failed: 1, channels: [{ id: down, name: "Down" }], failedChannels: [{ id: active, name: "Active", count: 1 }] });
   expect(res.body.priorities.find(p => p.id === "intake-failed")).toMatchObject({ urgency: "low", count: 1 });
 });
+
+describe("Home phase 1: a section that fails says so", () => {
+  const Today = require("../../services/today");
+  test.each([
+    ["leases", () => jest.spyOn(require("../../services/leases"), "list")],
+    ["money", () => jest.spyOn(require("../../services/dealMoney"), "monthlySummary")],
+    ["coldCalls", () => jest.spyOn(require("../../services/coldCallResults"), "dueCallsFor")],
+    ["agenda", () => jest.spyOn(require("../../services/dailyDigest"), "briefData")]
+  ])("%s failing alone is the only section in failed", async (name, spy) => {
+    const s = spy().mockRejectedValueOnce(new Error("boom"));
+    try {
+      const out = await Today.build(h.pool, await row("broker"), new Date());
+      expect(out.failed).toEqual([name]);
+    } finally {
+      s.mockRestore();
+    }
+  });
+
+  test("nothing failing gives an empty failed list on /today", async () => {
+    const r = await get("broker");
+    expect(r.status).toBe(200);
+    expect(r.body.failed).toEqual([]);
+  });
+});

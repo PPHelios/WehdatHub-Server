@@ -4,6 +4,8 @@
 // the unit's own buttons).
 "use strict";
 
+const Swallow = require("../lib/swallow");
+
 const Digest = require("./dailyDigest");
 const Leases = require("./leases");
 const Owners = require("./unitOwners");
@@ -274,28 +276,38 @@ async function agendaTasks(pool, viewer, now, d, filter) {
 }
 
 /** Today for one person: { counts, tasks, moreTasks, cards, coldCallCallbacks }. The app (api/today.js) and the website (web/routes/home.js) both use it. */
+/** The sections of Today/Home that load separately; `failed` lists the ones that could not load, in this order. */
+const SECTIONS = ["agenda", "ops", "approvals", "leases", "money", "oldUnits", "coldCalls"];
+
 async function build(pool, viewer, now = new Date(), { taskOffset = 0, taskLimit = MAX_TASKS, agenda, scope } = {}) {
   const dataEntry = Authz.isDataEntry(viewer);
-  const d = dataEntry
-    ? { viewings: [], calls: [], overdue: [], matches: [], hot: [], uncontacted: 0, target: null, commissions: null }
-    : await Digest.briefData(pool, viewer, now);
+  // Each section loads on its own: one that fails is logged and named in `failed`, so the screen says so instead of looking empty.
+  const failedSet = new Set();
+  const part = (name, run, fallback) => Promise.resolve().then(run).catch((err) => {
+    failedSet.add(name);
+    return Swallow.logged(pool, `today.${name}`, fallback)(err);
+  });
+  const EMPTY = { viewings: [], calls: [], overdue: [], matches: [], hot: [], uncontacted: 0, target: null, commissions: null };
+  const d = dataEntry ? EMPTY : await part("agenda", () => Digest.briefData(pool, viewer, now), EMPTY);
   const personal = agenda && scope === "me" && homeScope(viewer) !== "me";
   const ids = await scopeIds(pool, viewer);
   const Results = require("./coldCallResults");
   const [old, ops, approvals, leases, coldCallCallbacks, money, coldCallDue, coldCallCampaigns, tasks] = await Promise.all([
-    dataEntry && (await unitCheckOn(pool, viewer.agency_id)) ? oldUnits(pool, viewer, ids, now) : null,
-    personal ? null : opsCard(pool, viewer, now, scope),
-    personal ? null : approvalsCard(pool, viewer),
-    Leases.list(pool, viewer, { soon: true, now, page: { limit: 5, offset: 0 } }),
-    coldCallCallbacksFor(pool, viewer, now).catch(() => ({ total: 0, items: [] })),
-    dataEntry ? null : require("./dealMoney").monthlySummary(pool, viewer, now),
-    Results.dueCallsFor(pool, viewer, now).catch(() => null),
-    personal ? null : Results.campaignCards(pool, viewer, now).catch(() => null),
-    agenda && !dataEntry ? agendaTasks(pool, viewer, now, d, agenda) : tasksOf(d)
+    dataEntry && (await unitCheckOn(pool, viewer.agency_id)) ? part("oldUnits", () => oldUnits(pool, viewer, ids, now), null) : null,
+    personal ? null : part("ops", () => opsCard(pool, viewer, now, scope), null),
+    personal ? null : part("approvals", () => approvalsCard(pool, viewer), null),
+    part("leases", () => Leases.list(pool, viewer, { soon: true, now, page: { limit: 5, offset: 0 } }), []),
+    part("coldCalls", () => coldCallCallbacksFor(pool, viewer, now), { total: 0, items: [] }),
+    dataEntry ? null : part("money", () => require("./dealMoney").monthlySummary(pool, viewer, now), null),
+    part("coldCalls", () => Results.dueCallsFor(pool, viewer, now), null),
+    personal ? null : part("coldCalls", () => Results.campaignCards(pool, viewer, now), null),
+    part("agenda", () => (agenda && !dataEntry ? agendaTasks(pool, viewer, now, d, agenda) : tasksOf(d)), [])
   ]);
+  const failed = SECTIONS.filter((k) => failedSet.has(k));
   const t = d.target;
   const com = d.commissions;
   return {
+    failed,
     counts: { followUpsToday: d.calls.length + d.viewings.length, viewings: d.viewings.length, newLeads: d.uncontacted, coldCallCallbacks: coldCallCallbacks.total },
     tasks: tasks.slice(taskOffset, taskOffset + taskLimit),
     coldCallCallbacks: coldCallCallbacks.items,
@@ -683,4 +695,4 @@ async function overduePage(pool, viewer, offset) {
   return await oldUnits(pool, viewer, await scopeIds(pool, viewer), new Date(), 20, offset) || { total: 0, items: [] };
 }
 
-module.exports = { summarizeIntake, homeScope, homeScopes, scopeName, attentionItems, attentionOf, homeLeadScope, attentionCounts, build, tasksOf, oldUnitsFor, oldUnits, scopeIds, home, homeShowings, performance, overduePage, OLD_AFTER_DAYS };
+module.exports = { summarizeIntake, homeScope, homeScopes, scopeName, attentionItems, attentionOf, homeLeadScope, attentionCounts, build, SECTIONS, tasksOf, oldUnitsFor, oldUnits, scopeIds, home, homeShowings, performance, overduePage, OLD_AFTER_DAYS };

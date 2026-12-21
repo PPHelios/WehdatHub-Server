@@ -202,3 +202,53 @@ test("came / didn't come on a late showing closes it and goes to the next step",
   const [{ came }] = await h.query("SELECT e.data->>'came' AS came FROM lead_events e JOIN leads l ON l.id = e.lead_id WHERE l.ref = 9001 AND e.kind = 'follow_up_done'");
   expect(came).toBe("false");
 });
+
+describe("Home phase 1: tell the truth when something fails", () => {
+  const Digest = require("../../services/dailyDigest");
+  const Leases = require("../../services/leases");
+
+  test("a failed agenda shows the failure line with retry, never the all-clear", async () => {
+    const s = jest.spyOn(Digest, "briefData").mockRejectedValue(new Error("boom"));
+    try {
+      const { agent } = await signIn(h, "broker");
+      const r = await agent.get("/app/?lang=en").expect(200);
+      expect(r.text).toMatch(/data-section-error="agenda"/);
+      expect(r.text).toMatch(/role="alert"/);
+      expect(r.text).toMatch(/data-retry/);
+      expect(r.text).not.toMatch(/data-empty\b/);
+    } finally {
+      s.mockRestore();
+    }
+  });
+
+  test("the owner's company view shows a failed section too", async () => {
+    await h.seedBroker("owner");
+    const s = jest.spyOn(Leases, "list").mockRejectedValue(new Error("boom"));
+    try {
+      const { agent } = await signIn(h, "owner");
+      const r = await agent.get("/app/?scope=agency").expect(200);
+      expect(r.text).toMatch(/data-section-error="leases"/);
+    } finally {
+      s.mockRestore();
+    }
+  });
+
+  test("an empty calls filter says no calls, an empty showings filter says no showings", async () => {
+    const { agent } = await signIn(h, "broker");
+    expect((await agent.get("/app/?agenda=calls").expect(200)).text).toMatch(/data-empty-calls/);
+    expect((await agent.get("/app/?agenda=viewings").expect(200)).text).toMatch(/data-empty-viewings/);
+  });
+
+  test("the late-calls link follows the scope", async () => {
+    await h.seedBroker("owner");
+    const owner = await signIn(h, "owner");
+    expect((await owner.agent.get("/app/?scope=me").expect(200)).text).toContain("tab=overdue_calls&amp;mine=1");
+    await h.query("UPDATE brokers SET role = 'team_lead' WHERE id = $1", [h.BROKERS.colleague.id]);
+    try {
+      const lead = await signIn(h, "colleague");
+      expect((await lead.agent.get("/app/?scope=team").expect(200)).text).toContain("tab=overdue_calls&amp;team=members");
+    } finally {
+      await h.query("UPDATE brokers SET role = 'broker' WHERE id = $1", [h.BROKERS.colleague.id]);
+    }
+  });
+});
