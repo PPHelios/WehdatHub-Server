@@ -85,7 +85,11 @@ test("new link for an unlinked broker; deactivate (not self) returns their leads
   expect((await h.query("SELECT is_active FROM brokers WHERE id = $1", [h.BROKERS.broker.id]))[0].is_active).toBe(false);
   expect((await h.query("SELECT assigned_broker_id FROM leads"))[0].assigned_broker_id).toBeNull();
 
-  const back = await a.agent.post("/app/team/invite").type("form").send({ _csrf: a.csrf, name: "Broker One", phone: `0${h.BROKERS.broker.phone.slice(2)}`, role: "broker" });
+  // A returning number asks first: same person?
+  const ask = await a.agent.post("/app/team/invite").type("form").send({ _csrf: a.csrf, name: "Broker One", phone: `0${h.BROKERS.broker.phone.slice(2)}`, role: "broker", lang: "en" });
+  expect(ask.status).toBe(409);
+  expect(ask.text).toMatch(/belonged to Broker One/);
+  const back = await a.agent.post("/app/team/invite").type("form").send({ _csrf: a.csrf, name: "Broker One", phone: `0${h.BROKERS.broker.phone.slice(2)}`, role: "broker", same_person: "1" });
   expect(back.status).toBe(200);
   expect((await h.query("SELECT is_active FROM brokers WHERE id = $1", [h.BROKERS.broker.id]))[0].is_active).toBe(true);
 });
@@ -236,7 +240,8 @@ describe("QA round 4: undo a deactivation, role refusal", () => {
     const id = h.BROKERS.broker.id;
     const off = await a.agent.post(`/app/team/${id}/deactivate`).type("form").send({ _csrf: a.csrf, lang: "en" });
     expect(off.text).toContain(`/app/team/${id}/undo-deactivate`);
-    expect(off.text).toMatch(/Undo/);
+    expect(off.text).toMatch(/Restore with leads nobody has taken/);
+    expect(off.text).toMatch(/2 leads need someone/);
     expect(await leadsOf(id)).toEqual([]);
     const undo = await a.agent.post(`/app/team/${id}/undo-deactivate`).type("form").send({ _csrf: a.csrf, lang: "en" });
     expect(undo.status).toBe(200);

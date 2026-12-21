@@ -890,6 +890,8 @@
       "callEventSql": ["e"]
     },
     "lib/authz.js": {
+      "mayActOnMember": ["actor", "target"],
+      "memberDenied": ["db", "actor", "brokerId"],
       "isBroker": ["broker"],
       "MANAGER_ROLES": "Array",
       "DATA_ENTRY_ROLE": "String",
@@ -2564,7 +2566,8 @@
       "brokersWithLoad": ["pool", "agencyId"],
       "creatorsFor": ["pool", "agencyId"],
       "timeline": ["pool", "actor", "key", "params"],
-      "releaseBrokerLeads": ["pool", "agencyId", "brokerId", "params"]
+      "releaseBrokerLeads": ["db", "agencyId", "brokerId", "params"],
+      "alertReleased": ["pool", "agencyId", "gone", "released", "now"]
     },
     "services/leases.js": {
       "unassignedCount": ["db", "actor"],

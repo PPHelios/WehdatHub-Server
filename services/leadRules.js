@@ -65,6 +65,9 @@ async function setAway(pool, manager, brokerId, day, { now = new Date() } = {}) 
     until = cairoMidnight(String(day));
     if (until.getTime() <= now.getTime() || until.getTime() > now.getTime() + 366 * DAY) return { error: "away_date" };
   }
+  if (!UUID_RE.test(String(brokerId || ""))) return { error: "not_found" };
+  const rank = await require("../lib/authz").memberDenied(pool, manager, brokerId);
+  if (rank) return rank;
   const { rows } = await pool.query("UPDATE brokers SET away_until = $3 WHERE id = $1 AND agency_id = $2 AND is_active RETURNING id, name, away_until", [
     brokerId,
     manager.agency_id,
@@ -76,6 +79,9 @@ async function setAway(pool, manager, brokerId, day, { now = new Date() } = {}) 
 /** The managers' switches: kinds a broker gets in the inbox only (never sent). */
 async function setSwitches(pool, manager, brokerId, off) {
   if (!isManager(manager)) return { error: "forbidden" };
+  if (!UUID_RE.test(String(brokerId || ""))) return { error: "not_found" };
+  const rank = await require("../lib/authz").memberDenied(pool, manager, brokerId);
+  if (rank) return rank;
   const clean = [...new Set([].concat(off ?? []).filter((k) => SWITCHABLE.includes(k)))];
   const { rows } = await pool.query(
     "UPDATE brokers SET notify_prefs = notify_prefs || jsonb_build_object('off', $3::jsonb) WHERE id = $1 AND agency_id = $2 RETURNING id, name",

@@ -194,7 +194,8 @@ The database runs on PostgreSQL (Supabase) with the `pg_trgm`, `pgcrypto` and `u
   - `slug` is the first path segment of public unit pages. It is derived once from the Latin letters and digits of the name (`domain/slug.js` `baseSlug`, SQL twin `agency_slug_base`; Arabic-only or reserved names get `agency-<id prefix>`), or set in the onboarding file, and it never changes on rename, so shared links survive. Reserved first segments (`RESERVED_SLUGS`: app, api, auth, webhook, health, static, …) can never be slugs.
 * **`brokers`**: Identity and WhatsApp phone mapping.
   - *Invariant:* Always reference `brokers.phone_number` and `brokers.phone_normalized`. Lookups must match against `phone_normalized`.
-  - Columns: `id`, `agency_id`, `name`, `phone_number`, `phone_normalized`, `contact_phone`, `role`, `is_active`, `preferred_lang`, `last_active_at`.
+  - Columns: `id`, `agency_id`, `name`, `phone_number`, `phone_normalized`, `contact_phone`, `role`, `is_active`, `preferred_lang`, `last_active_at`, `former_phone`.
+  - A suspended member's number can be released (migration 201): `phone_number` becomes NULL and the old value moves to `former_phone`; such a record cannot be restored. Active members always have a `phone_number`.
 * **`projects`**: Master developer portfolios (`id`, `agency_id`, `name`, `developer_name`, `location`, `district`, `city`, `collateral`, `media`).
 
 #### B. Inventory & Media

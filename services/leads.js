@@ -481,7 +481,20 @@ async function syncOpenViewings(client, agencyId, leadId, kind, data, now) {
   }
 }
 
+/**
+ * A closed lead that opens again while its holder is suspended goes back to the pool (a closed lead stays with whoever closed
+ * it; an open one is never held by someone who has left). Adds the fields to the change and notes it in the event.
+ */
+async function reopenedFields(client, lead, fields) {
+  if (!("stage" in fields) || !lead.assigned_broker_id || !Stages.isClosed(lead.stage) || Stages.isClosed(fields.stage)) return null;
+  const { rows } = await client.query("SELECT is_active FROM brokers WHERE id = $1 AND agency_id = $2", [lead.assigned_broker_id, lead.agency_id]);
+  if (rows[0]?.is_active) return null;
+  return { assigned_broker_id: null, assigned_at: null, response_due_at: null };
+}
+
 async function applyChange(client, actor, lead, kind, c, now) {
+  const freed = await reopenedFields(client, lead, c.fields || {});
+  if (freed) c = { ...c, fields: { ...c.fields, ...freed }, data: { ...c.data, released_from: lead.assigned_broker_id } };
   const fields = c.fields || {};
   const cols = Object.keys(fields);
   const { rows } = await client.query(
@@ -612,7 +625,7 @@ async function assignLead(pool, actor, key, toBrokerId, { version = null, now = 
   if (!Authz.canReassignLead(actor, found, target ? target.team_lead_id : null, target ? target.id : null, agencyOpen)) return { error: "forbidden" };
   const deadline = target && target.id !== actor.id ? await LeadRules.deadlineFor(pool, actor.agency_id, now) : null;
   const handoverNote = cleanText(note, NOTE_MAX);
-  const r = await mutate(pool, actor, key, { kind: "assigned", version, manage: false, now, requestId, takeUnassigned: agencyOpen }, (lead) =>
+  const change = (lead) =>
       lead.assigned_broker_id === (target?.id || null)
         ? { unchanged: true }
         : {
@@ -624,8 +637,13 @@ async function assignLead(pool, actor, key, toBrokerId, { version = null, now = 
               response_jumps: 0
             },
             data: { from: lead.assigned_broker_id, to: target?.id || null, to_name: target?.name || null, ...(handoverNote ? { handover_note: handoverNote } : {}) }
-          }
-  );
+          };
+  const r = await withTransaction(pool, async (client) => {
+    // The assignee is read again under a lock: someone suspended meanwhile is refused (their suspension waits for this, or this for it).
+    if (target && !(await client.query("SELECT is_active FROM brokers WHERE id = $1 AND agency_id = $2 FOR SHARE", [target.id, actor.agency_id])).rows[0]?.is_active) return { error: "assignee" };
+    return mutateInTransaction(pool, actor, key, { kind: "assigned", version, manage: false, now, requestId, client, takeUnassigned: agencyOpen }, change);
+  });
+  if (r.ok && !r.replay && !r.lead.is_private) await tellTeamLead(pool, actor, r.lead, "assigned", r.eventId, now);
   if (r.ok && !r.replay && target) {
     await pool.query("UPDATE saved_searches SET broker_id = $3, updated_at = $4 WHERE agency_id = $1 AND lead_id = $2 AND fulfilled_at IS NULL", [actor.agency_id, r.lead.id, target.id, now.toISOString()]);
   }
@@ -922,7 +940,12 @@ async function undo(pool, actor, eventId, { now = new Date() } = {}) {
     );
     await client.query("UPDATE lead_events SET undone_at = $3 WHERE id = $1 AND agency_id = $2", [ev.id, actor.agency_id, now.toISOString()]);
     await addEvent(client, lead, actor.id, "undo", { event_id: ev.id, kind: ev.kind }, now);
-    return { ok: true, lead: upd.rows[0] };
+    let after = upd.rows[0];
+    const freed = await reopenedFields(client, lead, { stage: after.stage });
+    if (freed && after.assigned_broker_id === lead.assigned_broker_id) {
+      after = (await client.query("UPDATE leads SET assigned_broker_id = NULL, assigned_at = NULL, response_due_at = NULL WHERE id = $1 AND agency_id = $2 RETURNING *", [lead.id, actor.agency_id])).rows[0];
+    }
+    return { ok: true, lead: after };
   });
 }
 
@@ -1400,36 +1423,43 @@ async function historyPeople(pool, actor) {
 /* ---------------------------------------------------------------------- */
 
 /** Their leads go to the unassigned pool; the managers get one notification with the count. */
-async function releaseBrokerLeads(pool, agencyId, brokerId, { actorId = null, now = new Date() } = {}) {
-  const released = await withTransaction(pool, async (client) => {
+async function releaseBrokerLeads(db, agencyId, brokerId, { actorId = null, now = new Date(), inTransaction = false } = {}) {
+  const run = async (client) => {
+    // Only open leads go back to the pool: closed ones (won, lost) stay with the person who closed them.
     const { rows } = await client.query(
-      `UPDATE leads SET assigned_broker_id = NULL, assigned_at = NULL, response_due_at = NULL, updated_at = $3, version = version + 1
-        WHERE agency_id = $1 AND assigned_broker_id = $2 RETURNING id`,
+      `UPDATE leads SET assigned_broker_id = NULL, assigned_at = NULL, response_due_at = NULL, follow_up_reminded_steps = '{}', updated_at = $3, version = version + 1
+        WHERE agency_id = $1 AND assigned_broker_id = $2 AND stage NOT IN ${Stages.CLOSED_SQL} RETURNING id`,
       [agencyId, brokerId, now.toISOString()]
     );
     if (rows.length) {
+      const ids = rows.map((r) => r.id);
+      // Whoever picks them up (or the managers meanwhile) is reminded again about the booked showings.
+      await client.query("UPDATE viewings SET reminded_steps = '{}' WHERE agency_id = $1 AND lead_id = ANY($2::uuid[]) AND status IN ('proposed', 'confirmed', 'reschedule')", [agencyId, ids]);
       await client.query(
         `INSERT INTO lead_events (agency_id, lead_id, broker_id, kind, data, created_at)
          SELECT $1, id, $2, 'assigned', jsonb_build_object('from', $3::text, 'to', NULL, 'reason', 'deactivated'), $4 FROM unnest($5::uuid[]) AS id`,
-        [agencyId, actorId, brokerId, now.toISOString(), rows.map((r) => r.id)]
+        [agencyId, actorId, brokerId, now.toISOString(), ids]
       );
     }
     return rows.length;
-  });
-  if (released) {
-    const gone = await brokerById(pool, agencyId, brokerId);
-    for (const m of await Notifications.managersOf(pool, agencyId)) {
-      await Notifications.notifyBroker(pool, m, {
-        kind: "manager_alert",
-        dedupeKey: `leads_released:${brokerId}:${now.toISOString()}`,
-        title: L(m, `🧑‍💼 ${released} ليد محتاجين يتسلموا`, `🧑‍💼 ${released} lead(s) to reassign`),
-        body: L(m, `كانوا مع ${gone?.name || "—"} (اتوقف حسابه).`, `They were with ${gone?.name || "—"} (deactivated).`),
-        url: "/app/leads?broker=none",
-        now
-      });
-    }
-  }
+  };
+  const released = inTransaction ? await run(db) : await withTransaction(db, run);
+  if (released && !inTransaction) await alertReleased(db, agencyId, await brokerById(db, agencyId, brokerId), released, now);
   return { count: released };
+}
+
+/** The managers hear once that a member's leads need someone (sent after the release is committed). */
+async function alertReleased(pool, agencyId, gone, released, now = new Date()) {
+  for (const m of await Notifications.managersOf(pool, agencyId)) {
+    await Notifications.notifyBroker(pool, m, {
+      kind: "manager_alert",
+      dedupeKey: `leads_released:${gone?.id}:${now.toISOString()}`,
+      title: L(m, `🧑‍💼 ${released} ليد محتاجين يتسلموا`, `🧑‍💼 ${released} lead(s) to reassign`),
+      body: L(m, `كانوا مع ${gone?.name || "—"} (اتوقف حسابه).`, `They were with ${gone?.name || "—"} (deactivated).`),
+      url: "/app/leads?broker=none",
+      now
+    });
+  }
 }
 
 /**
@@ -1438,7 +1468,7 @@ async function releaseBrokerLeads(pool, agencyId, brokerId, { actorId = null, no
  * has handed to someone since stays where it is. Marks each release event undone_at and logs a new 'assigned' event.
  * @returns {Promise<{ count: number }>}
  */
-async function restoreBrokerLeads(pool, agencyId, brokerId, { actorId = null, now = new Date() } = {}) {
+async function restoreBrokerLeads(pool, agencyId, brokerId, { actorId = null, now = new Date(), since = null } = {}) {
   const count = await withTransaction(pool, async (client) => {
     const { rows: ev } = await client.query(
       `SELECT e.id, e.lead_id FROM lead_events e
@@ -1446,11 +1476,12 @@ async function restoreBrokerLeads(pool, agencyId, brokerId, { actorId = null, no
         WHERE e.agency_id = $1 AND e.kind = 'assigned' AND e.undone_at IS NULL
           AND e.data->>'reason' = 'deactivated' AND e.data->>'from' = $2::text AND e.data->'to' = 'null'::jsonb
           AND l.assigned_broker_id IS NULL
+          AND ($3::timestamptz IS NULL OR e.created_at >= $3::timestamptz)
           AND e.created_at = (SELECT max(x.created_at) FROM lead_events x
                                WHERE x.agency_id = $1 AND x.kind = 'assigned' AND x.undone_at IS NULL AND x.data->>'reason' = 'deactivated' AND x.data->>'from' = $2::text)
           AND e.id = (SELECT max(y.id) FROM lead_events y WHERE y.agency_id = e.agency_id AND y.lead_id = e.lead_id AND y.kind = 'assigned')
         FOR UPDATE OF l`,
-      [agencyId, brokerId]
+      [agencyId, brokerId, since ? new Date(since).toISOString() : null]
     );
     if (!ev.length) return 0;
     const ids = ev.map((r) => r.lead_id);
@@ -1719,5 +1750,6 @@ module.exports = {
   brokersWithLoad,
   creatorsFor,
   timeline,
-  releaseBrokerLeads
+  releaseBrokerLeads,
+  alertReleased
 };

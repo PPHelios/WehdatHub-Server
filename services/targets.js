@@ -33,6 +33,9 @@ async function setTarget(db, manager, brokerId, { deals, commission }) {
   const c = parseTarget(commission, 1e12);
   if (Number.isNaN(d)) return { error: "target_deals" };
   if (Number.isNaN(c)) return { error: "target_commission" };
+  if (!/^[0-9a-f-]{36}$/i.test(String(brokerId || ""))) return { error: "not_found" };
+  const denied = await require("../lib/authz").memberDenied(db, manager, brokerId);
+  if (denied) return denied;
   const { rows } = await db.query("UPDATE brokers SET target_deals = $3, target_commission = $4 WHERE id = $1 AND agency_id = $2 RETURNING id, name, target_deals, target_commission", [brokerId, manager.agency_id, d, c]);
   return rows[0] ? { ok: true, broker: rows[0] } : { error: "not_found" };
 }

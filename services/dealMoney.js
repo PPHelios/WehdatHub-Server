@@ -54,6 +54,8 @@ async function brokerRate(db, actor, brokerId, input) {
   let sql = `SELECT ${fields} FROM brokers WHERE agency_id = $1 AND id = $2 AND is_active`;
   const params = [actor.agency_id, brokerId];
   if (input !== undefined) {
+    const rank = await require("../lib/authz").memberDenied(db, actor, brokerId);
+    if (rank) return rank;
     const rate = String(input.rate ?? "").trim();
     const minor = rate ? parseMinor(rate, "EGP") : null;
     if (rate && (minor === null || minor > 10000n)) return { error: "invalid_rate" };

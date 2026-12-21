@@ -575,7 +575,7 @@ CREATE TABLE IF NOT EXISTS public.agencies (
 CREATE TABLE IF NOT EXISTS public.brokers (
   id uuid DEFAULT gen_random_uuid() NOT NULL,
   agency_id uuid NOT NULL,
-  phone_number text NOT NULL,
+  phone_number text,
   name text NOT NULL,
   contact_phone text,
   role text DEFAULT 'broker'::text NOT NULL,
@@ -602,7 +602,8 @@ CREATE TABLE IF NOT EXISTS public.brokers (
   avatar_path text,
   avatar_updated_at timestamp with time zone,
   commission_rate_pct numeric(5,2),
-  can_record_money boolean DEFAULT false NOT NULL
+  can_record_money boolean DEFAULT false NOT NULL,
+  former_phone text
 );
 
 CREATE TABLE IF NOT EXISTS public.listings (

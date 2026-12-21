@@ -65,9 +65,10 @@ const ERRORS = {
   style: ["الاختيار مش مظبوط.", "That choice isn't valid."],
   seats: ["مقاعد الباقة كلها مستخدمة؛ رقّي الباقة من صفحة الباقة.", "Every seat on your plan is taken; upgrade from the Plan page."],
   active: ["البروكر لسه شغال؛ أوقفه الأول.", "The broker is still active; deactivate them first."],
-  has_records: ["عنده صفقات أو وحدات؛ مينفعش يتمسح، سيبه موقوف.", "They have deals or listings, so they can't be deleted; leave them deactivated."],
+  has_records: ["الحساب ده اتستخدم قبل كده؛ مينفعش يتمسح، سيبه موقوف.", "This account has been used, so it can't be deleted; leave it suspended."],
   linked: ["البروكر مربوط بتيليجرام بالفعل.", "This broker is already on Telegram."],
-  rank: ["المدير والمالك بيتحكم فيهم المدير أو المالك بس.", "Only an admin or owner can manage an admin or owner."],
+  rank: ["المالك بس هو اللي يقدر يتحكم في المديرين.", "Only the owner can manage managers."],
+  number_moved: ["الرقم ده بقى مع حد تاني. ابعت دعوة جديدة.", "This number is now used elsewhere. Send a new invite."],
   forbidden: ["للمديرين بس.", "Managers only."],
   audit: ["مقدرناش نسجّل العملية فمنفذتش. جرّب تاني بعد شوية.", "Could not record this action, so it was not done. Try again shortly."],
   wait_minutes: [`دقايق الانتظار من ${Rules.MIN_WAIT} لـ ${Rules.MAX_WAIT}.`, `Waiting minutes from ${Rules.MIN_WAIT} to ${Rules.MAX_WAIT}.`],
@@ -180,6 +181,23 @@ function memberTools(b, lang, today, viewer) {
 </details>`;
 }
 
+/** The number belonged to someone who left: is the person being invited the same one? Both answers resend the same invite. */
+function formerChoice(name, body, csrf, lang) {
+  const keep = ["name", "phone", "role", "lang"].map((k) => html`<input type="hidden" name="${k}" value="${String(body[k] || "").slice(0, 80)}">`);
+  const choice = (value, label, variant) => html`<form method="post" action="/app/team/invite" class="inline"><input type="hidden" name="_csrf" value="${csrf}">${keep}<input type="hidden" name="same_person" value="${value}">${Kit.button({ label, variant, size: "sm" })}</form>`;
+  return html`<div class="card notice warn" role="alert" data-former-member>${L(lang, `الرقم ده كان مع ${name}. هو نفس الشخص؟`, `This number belonged to ${name}. Same person?`)}
+  <div class="ui-row">${choice("1", L(lang, "أيوه، رجّعه", "Yes, bring them back"), "main")} ${choice("0", L(lang, "لأ، شخص جديد", "No, new person"), "quiet")}</div></div>`;
+}
+
+/** "{n} leads need someone" with Arabic zero, one, two, 3-10 and 11+ forms. */
+function needSomeone(n, lang) {
+  if (lang === "en") return n ? `${n} lead${n === 1 ? "" : "s"} need${n === 1 ? "s" : ""} someone.` : "No open leads needed moving.";
+  if (!n) return "مفيش ليدز مفتوحة كانت معاه.";
+  if (n === 1) return "فيه ليد واحد محتاج حد يستلمه.";
+  if (n === 2) return "فيه ليدين محتاجين حد يستلمهم.";
+  return `فيه ${n} ${n <= 10 ? "ليدز" : "ليد"} محتاجين حد يستلمهم.`;
+}
+
 function cairoDay(d) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(d));
 }
@@ -214,16 +232,17 @@ function memberCard(b, lang, speed, today, now, viewer = null, teamLeads = []) {
     <div><dt>${L(lang, "آخر نشاط", "Last active")}</dt><dd dir="ltr">${when(b.last_active_at)}</dd></div>
     <div><dt>${L(lang, "سرعة الرد", "Speed to lead")}</dt><dd data-speed>${speedCell(speed.get(b.id), lang)}</dd></div>
   </dl>
-  ${b.is_active && !b.telegram || !b.is_active ? html`<div class="ui-entity-acts m-actions">
+  ${b.canManage === false ? "" : html`${b.is_active && !b.telegram || !b.is_active ? html`<div class="ui-entity-acts m-actions">
   ${b.is_active && !b.telegram ? html`<form method="post" action="/app/team/${b.id}/link"><button type="submit" class="secondary">🔗 ${L(lang, "لينك جديد", "New link")}</button></form>` : ""}
-  ${b.is_active ? "" : html`<form method="post" action="/app/team/${b.id}/reactivate"><button type="submit">↩️ ${L(lang, "رجّعه للفريق", "Reactivate member")}</button></form>`}
+  ${b.is_active || !b.phone_number ? "" : html`<form method="post" action="/app/team/${b.id}/undo-deactivate"><button type="submit">↩️ ${L(lang, "رجّعه ومعاه الليدز اللي لسه محدش استلمها", "Restore with leads nobody has taken")}</button></form>`}
+  ${b.is_active || b.phone_number ? "" : html`<p class="muted">${errorText("number_moved", lang)}</p>`}
   </div>` : ""}
   <details class="member-manage"><summary>${L(lang, b.is_active ? "إدارة العضو" : "خيارات العضو", b.is_active ? "Manage member" : "Member options")}</summary>
     ${isAgencyOwner(viewer) && b.is_active && b.id !== viewer.id && ["broker", "manager", "data_entry"].includes(b.role) ? roleForm(b, lang, viewer) : ""}
     ${b.is_active && b.id !== viewer?.id && MANAGER_ROLES.includes(String(viewer?.role || "").toLowerCase()) && can(viewer, "teamLead") ? teamLeadForm(b, lang, teamLeads) : ""}
     ${memberTools(b, lang, today, viewer)}
-    ${b.is_active ? html`<form method="post" action="/app/team/${b.id}/deactivate" data-confirm="${L(lang, "متأكد؟ عملاؤه هيرجعوا للمدير.", "Sure? Their leads go back to the managers.")}"><button type="submit" class="secondary">⛔ ${L(lang, "إيقاف العضو", "Deactivate member")}</button></form>` : html`<form method="post" action="/app/team/${b.id}/delete" data-confirm="${L(lang, "مسح نهائي ومينفعش يتراجع. متأكد؟", "Delete for good? This cannot be undone.")}"><button type="submit" class="secondary danger">🗑️ ${L(lang, "مسح نهائي", "Delete for good")}</button></form>`}
-  </details>
+    ${b.is_active ? html`<form method="post" action="/app/team/${b.id}/deactivate" data-confirm="${L(lang, "متأكد؟ الليدز المفتوحة هتستنى حد يستلمها.", "Sure? Open leads will wait for someone to take them.")}"><button type="submit" class="secondary">⛔ ${L(lang, "إيقاف العضو", "Deactivate member")}</button></form>` : html`<form method="post" action="/app/team/${b.id}/delete" data-confirm="${L(lang, "مسح نهائي ومينفعش يتراجع. متأكد؟", "Delete for good? This cannot be undone.")}"><button type="submit" class="secondary danger">🗑️ ${L(lang, "مسح نهائي", "Delete for good")}</button></form>`}
+  </details>`}
 </li>`;
 }
 
@@ -331,7 +350,8 @@ function register(web, { pool, page }) {
     if (!MANAGER_ROLES.includes(String(manager.role || "").toLowerCase())) return forbidden(req, res);
     const rl = await RateLimit.hit(pool, `team_invite:agency:${manager.agency_id}`, INVITES);
     if (!rl.allowed) return render(req, res, { notice: bad("rate", lang) }, 429);
-    const r = await Team.invite(pool, manager, { name: req.body.name, phone: req.body.phone, role: req.body.role, lang: req.body.lang });
+    const r = await Team.invite(pool, manager, { name: req.body.name, phone: req.body.phone, role: req.body.role, lang: req.body.lang, samePerson: req.body.same_person });
+    if (r.error === "former_member") return render(req, res, { notice: formerChoice(r.name, req.body, req.session.csrf, lang) }, 409);
     if (r.error === "seats" && isAgencyOwner(manager)) {
       const seats = (await require("../../services/billing").allowance(pool, manager.agency_id)).seats.limit;
       return render(req, res, { notice: upgradeCard(lang, seats), invite: { name: String(req.body.name || "").slice(0, 80), phone: String(req.body.phone || "").slice(0, 20), role: req.body.role, lang: req.body.lang } }, 402);
@@ -534,7 +554,7 @@ function register(web, { pool, page }) {
     const r = await Team.deactivate(pool, req.session.broker, req.params.id);
     if (r.error) return render(req, res, { notice: bad(r.error, lang) }, ["forbidden", "rank"].includes(r.error) ? 403 : 400);
     return render(req, res, {
-      notice: html`<div class="card notice ok" role="status">✅ ${L(lang, `${r.broker.name} اتوقف؛ ${r.released} ليد رجعوا للمديرين.`, `${r.broker.name} deactivated; ${r.released} leads went back to the managers.`)} <form method="post" action="/app/team/${r.broker.id}/undo-deactivate" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}">${Kit.button({ label: L(lang, "تراجع", "Undo"), variant: "quiet", size: "sm", icon: "undo" })}</form></div>`
+      notice: html`<div class="card notice ok" role="status">✅ ${L(lang, "الحساب اتوقف.", "Account suspended.")} ${needSomeone(r.released, lang)}${r.released ? html` ${Kit.button({ href: "/app/leads?broker=none", label: L(lang, "وزّعهم دلوقتي", "Assign them now"), size: "sm" })}` : ""} <form method="post" action="/app/team/${r.broker.id}/undo-deactivate" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}">${Kit.button({ label: L(lang, "رجّعه ومعاه الليدز اللي لسه محدش استلمها", "Restore with leads nobody has taken"), variant: "quiet", size: "sm", icon: "undo" })}</form></div>`
     });
   });
 }

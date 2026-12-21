@@ -133,14 +133,15 @@ async function cancel(pool, actor, viewingId, { version = null, requestId = null
 async function byToken(db, token) {
   if (!/^[A-Za-z0-9_-]{20,40}$/.test(String(token || ""))) return null;
   const { rows } = await db.query(
+    // The client page names an active holder or booker only; when both have left it shows the agency and the agency's phone.
     `SELECT v.*, a.name AS agency_name,
             COALESCE(ba.name, bb.name) AS broker_name,
-            COALESCE(ba.contact_phone, ba.phone_number, bb.contact_phone, bb.phone_number) AS broker_phone,
+            COALESCE(ba.contact_phone, ba.phone_number, bb.contact_phone, bb.phone_number, a.phone) AS broker_phone,
             l.code, l.property_type, l.compound, l.district, l.area_value
        FROM viewings v JOIN agencies a ON a.id = v.agency_id
        LEFT JOIN leads ld ON ld.id = v.lead_id AND ld.agency_id = v.agency_id
        LEFT JOIN brokers ba ON ba.id = ld.assigned_broker_id AND ba.agency_id = v.agency_id AND ba.is_active
-       LEFT JOIN brokers bb ON bb.id = v.broker_id AND bb.agency_id = v.agency_id
+       LEFT JOIN brokers bb ON bb.id = v.broker_id AND bb.agency_id = v.agency_id AND bb.is_active
        LEFT JOIN listings l ON l.id = v.listing_id
       WHERE ${Vis.allUnits()} AND v.token_hash = $1`,
     [tokenHash(token)]
@@ -185,8 +186,18 @@ async function alertBroker(pool, v, now) {
     "SELECT b.*, l.ref, l.name AS lead_name FROM leads l JOIN brokers b ON b.agency_id = l.agency_id AND b.id = COALESCE(l.assigned_broker_id, $1) WHERE " + Vis.leads("l") + " AND l.id = $2 AND b.is_active",
     [v.broker_id, v.lead_id]
   );
-  const b = rows[0];
-  if (!b) return;
+  if (!rows[0]) {
+    // Nobody active holds or booked it (they left): every manager and the owner hear it, a private lead the owner only.
+    const { rows: [lead] } = await pool.query("SELECT ref, name AS lead_name, is_private FROM leads l WHERE " + Vis.allLeads() + " AND l.id = $1 AND l.agency_id = $2", [v.lead_id, v.agency_id]);
+    if (!lead) return;
+    const managers = (await require("../lib/notifications").managersOf(pool, v.agency_id)).filter((m) => !lead.is_private || String(m.role).toLowerCase() === "owner");
+    for (const m of managers) await tellOne(pool, { ...m, ref: lead.ref, lead_name: lead.lead_name }, v, now);
+    return;
+  }
+  await tellOne(pool, rows[0], v, now);
+}
+
+async function tellOne(pool, b, v, now) {
   const lang = b.preferred_lang === "en" ? "en" : "ar";
   const ref = `L-${String(b.ref).padStart(4, "0")}`;
   const who = b.lead_name ? `${ref} · ${b.lead_name}` : ref;
