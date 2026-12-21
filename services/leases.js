@@ -130,16 +130,18 @@ async function remove(db, actor, listing) {
 }
 
 /** Lease ends in the next `days` days for the agency (managers): [{ code, tenant_name, end, broker_name, remind }]. */
-async function upcoming(db, manager, { days = 90, now = new Date() } = {}) {
+async function upcoming(db, manager, { days = 90, now = new Date(), brokerId = null, teamLeadId = null } = {}) {
   if (!isManager(manager)) return null;
+  const params = [manager.agency_id];
+  const filter = personFilter(params, { brokerId, teamLeadId });
   const { rows } = await db.query(
     `SELECT z.*, l.code, b.name AS broker_name FROM leases z JOIN listings l ON l.id = z.listing_id LEFT JOIN brokers b ON b.id = z.broker_id
-      WHERE ${Vis.units("l")} AND z.agency_id = $1 AND z.done_at IS NULL`,
-    [manager.agency_id]
+      WHERE ${Vis.units("l")} AND l.status <> 'deleted' AND z.agency_id = $1 AND z.done_at IS NULL ${filter}`,
+    params
   );
   const today = Date.parse(`${cairoDay(now)}T00:00:00Z`);
   return rows
-    .map((r) => ({ code: r.code, tenant_name: r.tenant_name, broker_name: r.broker_name, remind: r.remind, rent: r.rent === null ? null : Number(r.rent), end: Lz.endDate(r) }))
+    .map((r) => ({ code: r.code, tenant_name: r.tenant_name, broker_id: r.broker_id, broker_name: r.broker_name, remind: r.remind, rent: r.rent === null ? null : Number(r.rent), end: Lz.endDate(r) }))
     .filter((r) => r.end.getTime() >= today && r.end.getTime() <= today + days * 24 * 3600 * 1000)
     .sort((a, b) => a.end - b.end);
 }
@@ -257,6 +259,14 @@ async function extend(db, actor, listing, { months, end } = {}) {
   return { error: !lease ? "no_lease" : Lz.ymd(Lz.endDate(lease)) !== end ? "stale" : "months" };
 }
 
+// The dashboard's broker or team filter, shared by the card, the insight and the list so their numbers agree. $1 is the agency.
+function personFilter(params, { brokerId, teamLeadId }) {
+  if (brokerId) return `AND z.broker_id = $${params.push(brokerId)}`;
+  if (!teamLeadId) return "";
+  const n = params.push(teamLeadId);
+  return `AND z.broker_id IN (SELECT id FROM brokers WHERE agency_id = $1 AND (id = $${n} OR team_lead_id = $${n}))`;
+}
+
 function listScope(actor, scope) {
   const mgr = isManager(actor);
   const scoped = scope === "me" || scope === "team";
@@ -298,11 +308,13 @@ async function summary(db, actor, now, scope) {
  * The leases this person tracks, soonest end first: the broker's own, a team lead's team, all for managers.
  * [{ code, tenant_name, tenant_ref, broker_name, rent, end, daysLeft, done, doneKind }]; `soon` keeps only the ones ending within 90 days and not handled.
  */
-async function list(db, actor, { soon = false, expired = false, days = 90, now = new Date(), page, scope, unassigned = false } = {}) {
+async function list(db, actor, { soon = false, expired = false, days = 90, now = new Date(), page, scope, unassigned = false, brokerId = null, teamLeadId = null } = {}) {
   if (unassigned && !isManager(actor)) return [];
   if (scope === "team" && !isTeamLead(actor)) return [];
   const day = cairoDay(now);
   const { params, scopeFilter, endDate } = listScope(actor, scope);
+  // Only a manager may look at another person's leases; anyone else keeps their own scope.
+  const person = isManager(actor) ? personFilter(params, { brokerId, teamLeadId }) : "";
   const dayParam = soon || expired ? `$${params.push(day)}::date` : null;
   const dateFilter = expired ? `${endDate} < ${dayParam}` : soon ? `${endDate} BETWEEN ${dayParam} AND ${dayParam} + $${params.push(days)}::int` : null;
   const paging = page ? `LIMIT $${params.push(page.limit)} OFFSET $${params.push(page.offset)}` : "";
@@ -315,7 +327,7 @@ async function list(db, actor, { soon = false, expired = false, days = 90, now =
        FROM leases z JOIN listings l ON l.id = z.listing_id AND l.agency_id = z.agency_id
        LEFT JOIN brokers b ON b.id = z.broker_id AND b.agency_id = z.agency_id LEFT JOIN leads ld ON ld.id = z.tenant_lead_id AND ld.agency_id = z.agency_id
        LEFT JOIN unit_owners o ON o.id = l.owner_id AND o.agency_id = z.agency_id AND ${Vis.owners("o")}
-      WHERE ${Vis.units("l")} AND l.status <> 'deleted' AND z.agency_id = $1 ${scopeFilter}
+      WHERE ${Vis.units("l")} AND l.status <> 'deleted' AND z.agency_id = $1 ${scopeFilter} ${person}
         ${unassigned ? `AND z.done_at IS NULL AND ${UNASSIGNED}` : ""}
         ${dayParam ? `AND z.done_at IS NULL AND ${dateFilter}` : ""}
       ORDER BY ${endDate}, l.id ${paging}`,
@@ -344,7 +356,8 @@ async function list(db, actor, { soon = false, expired = false, days = 90, now =
 async function contacts(db, actor, listing, lease, party) {
   const out = { tenant: null, owner: null };
   const ReadCaps = require("../lib/readCaps");
-  const take = async () => (await ReadCaps.takeOwnerPhones(db, actor, 1, { channel: "contacts", ref: listing.code })).allowed;
+  // `once`: reopening the same lease today costs nothing more.
+  const take = async (once) => (await ReadCaps.takeOwnerPhones(db, actor, 1, { channel: "contacts", ref: listing.code, once })).allowed;
   const digits = (p) => String(p).replace(/\D/g, "");
   if (party !== "owner" && (lease?.tenant_lead_id || lease?.tenant_phone)) {
     const { rows } = lease.tenant_lead_id ? await db.query(`SELECT l.name, l.ref, l.phone_e164, l.agency_id, l.assigned_broker_id, a.team_lead_id AS assignee_team_lead_id
@@ -352,13 +365,13 @@ async function contacts(db, actor, listing, lease, party) {
     const lead = rows[0];
     const phone = lead?.phone_e164 || lease.tenant_phone;
     // The lead's page stays with whoever may open it; the lease only hands over the name and number.
-    if (phone && (!isDataEntry(actor) || await take())) {
+    if (phone && (!isDataEntry(actor) || await take(`tenant:${lease.id}`))) {
       out.tenant = { name: lead ? lead.name || null : lease.tenant_name, ref: lead && canViewLead(actor, lead, await require("./leadScope").open(db, actor)) ? Card.refLabel(lead.ref) : null, phone: digits(phone) };
     }
   }
   if (party !== "tenant") {
     const owner = await ownerContact(db, actor, listing);
-    if (owner && await take()) out.owner = { name: owner.name, phone: digits(owner.phone) };
+    if (owner && await take(listing.owner_id || listing.id)) out.owner = { name: owner.name, phone: digits(owner.phone) };
   }
   return out;
 }
@@ -388,7 +401,7 @@ async function assignees(db, manager) {
 
 /**
  * Hands leases to one person (brokerId), or shares them equally (distribute: fewest leases first, brokers and team leads not away).
- * One notification per person. → { assigned } | { error }
+ * One notification per person. → { assigned, kept? } (kept = private leases that stayed) | { error }
  */
 async function assign(db, manager, { codes, brokerId, distribute } = {}, { now = new Date() } = {}) {
   if (!isManager(manager)) return { error: "forbidden" };
@@ -398,12 +411,18 @@ async function assign(db, manager, { codes, brokerId, distribute } = {}, { now =
   const pool = distribute ? people.filter((p) => ["broker", "team_lead", "agent"].includes(p.role) && !p.away) : people.filter((p) => p.id === brokerId);
   if (!pool.length) return { error: "assignee" };
   const { rows } = await db.query(
-    `SELECT z.id, z.broker_id, l.code, l.is_private FROM leases z JOIN listings l ON l.id = z.listing_id AND l.agency_id = z.agency_id
+    `SELECT z.id, z.broker_id, z.done_at, l.code, l.is_private FROM leases z JOIN listings l ON l.id = z.listing_id AND l.agency_id = z.agency_id
       WHERE ${Vis.units("l")} AND l.status <> 'deleted' AND z.agency_id = $1 AND l.code = ANY($2::text[])
       ORDER BY (z.start_date + z.months * interval '1 month'), z.id`,
     [manager.agency_id, codes]
   );
   const loads = pool.map((p) => ({ ...p }));
+  // Share as if the selected leases were in nobody's hands. A private one only the owner may take stays counted where it is.
+  const ownerInPool = loads.some((p) => p.role === "owner");
+  for (const z of rows) {
+    const holder = !z.done_at && (!z.is_private || ownerInPool) && loads.find((p) => p.id === z.broker_id);
+    if (holder) holder.leases -= 1;
+  }
   const given = new Map();
   let kept = 0;
   for (const z of rows) {
@@ -411,7 +430,7 @@ async function assign(db, manager, { codes, brokerId, distribute } = {}, { now =
     const to = loads[0];
     // Only the agency owner can see a private unit.
     if (z.is_private && to.role !== "owner") { kept += 1; continue; }
-    if (to.id === z.broker_id) continue;
+    if (to.id === z.broker_id) { to.leases += 1; continue; }
     await db.query("UPDATE leases SET broker_id = $2, updated_at = now() WHERE id = $1 AND agency_id = $3", [z.id, to.id, manager.agency_id]);
     to.leases += 1;
     given.set(to.id, [...(given.get(to.id) || []), z.code]);
@@ -424,8 +443,8 @@ async function assign(db, manager, { codes, brokerId, distribute } = {}, { now =
       body: list.slice(0, 10).join("، "), url: "/app/leases"
     }), now);
   }
-  if (!given.size && kept) return { error: "lease_private" };
-  return { assigned: [...given.values()].reduce((n, l) => n + l.length, 0) };
+  if (kept && kept === rows.length) return { error: "lease_private" };
+  return { assigned: [...given.values()].reduce((n, l) => n + l.length, 0), ...(kept && { kept }) };
 }
 
 async function tellPeople(db, agencyId, where, params, message, now = new Date()) {

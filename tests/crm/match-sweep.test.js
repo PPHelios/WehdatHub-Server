@@ -122,7 +122,10 @@ test("the daily cap holds; the matches are still recorded", async () => {
     await run({ dailyCap: 2 });
   }
   expect(await alerts()).toHaveLength(2);
-  expect(await matched()).toHaveLength(3);
+  const all = await matched();
+  expect(all).toHaveLength(3);
+  expect(all.filter((m) => m.status === "new")).toHaveLength(1);
+  expect(all.filter((m) => m.status === "alerted")).toHaveLength(2);
 });
 
 test("the sweep finds the same units as search for the same filters", async () => {
@@ -154,13 +157,56 @@ test("another agency's unit never alerts, and their requests never see ours", as
   expect(rows.every((r) => r.agency_id === r.unit_agency)).toBe(true);
 });
 
-test("the alert goes to the lead's current broker after a reassignment", async () => {
+test("the alert goes to the lead's current broker after a reassignment and syncs request ownership", async () => {
   const l = await lead();
   await Leads.assignLead(h.pool, await row("admin"), l.id, h.BROKERS.colleague.id);
+  const [reqRow] = await h.query("SELECT broker_id FROM saved_searches WHERE lead_id = $1", [l.id]);
+  expect(reqRow.broker_id).toBe(h.BROKERS.colleague.id);
   await h.insertListing({ code: "HP-1", compound: "Hyde Park" });
   await run();
   expect(await alerts("broker")).toHaveLength(0);
   expect(await alerts("colleague")).toHaveLength(1);
+});
+
+test("overlapping requests on one lead deduplicate the same unit in the alert", async () => {
+  const l = (await Leads.captureLead(h.pool, await row("broker"), { phones: "01012345678", name: "Sara" })).lead;
+  await Requests.saveRequest(h.pool, await row("broker"), l.id, HP);
+  await Requests.saveRequest(h.pool, await row("broker"), l.id, { ...HP, price_max: 12000000 });
+  await h.insertListing({ code: "HP-DEDUPE", compound: "Hyde Park", price_value: 8e6, area_value: 150 });
+  await run();
+  const [a] = await alerts();
+  expect(a.body.split("\n")).toHaveLength(1);
+});
+
+test("saving a request baselines more than 200 existing matches so editing match #201 does not false-alert", async () => {
+  await h.query(`INSERT INTO listings (agency_id, broker_id, code, title, listing_type, property_type, compound, compound_key, price_value, status)
+    SELECT $1, $2, 'BULK-' || n, 'Unit', 'sale', 'apartment', 'Hyde Park', 'hyde_park', 8000000, 'active' FROM generate_series(1, 205) n`,
+    [h.AGENCY_A, h.BROKERS.broker.id]);
+  await lead();
+  const [{ n }] = await h.query("SELECT count(*)::int AS n FROM lead_matches");
+  expect(n).toBe(205);
+  await h.query("UPDATE listings SET title = 'Edited', updated_at = NOW() WHERE code = 'BULK-205'");
+  expect((await run()).alerts).toBe(0);
+});
+
+test("automatic alerts exclude units missing mandatory requested specs (e.g. unknown bedrooms)", async () => {
+  await lead("broker", "01012345678", { ...HP, bedrooms_min: 3 });
+  await h.insertListing({ code: "NO-BED", compound: "Hyde Park", price_value: 8e6, bedrooms: null });
+  await h.insertListing({ code: "HAS-BED", compound: "Hyde Park", price_value: 8e6, bedrooms: 3 });
+  await run();
+  const got = await matched();
+  expect(got.map((m) => m.code)).toEqual(["HAS-BED"]);
+});
+
+test("a unit missing bedrooms when the request was saved alerts once bedrooms are filled in later", async () => {
+  const missing = await h.insertListing({ code: "LATER-3", compound: "Hyde Park", price_value: 8e6, bedrooms: null });
+  await lead("broker", "01012345678", { ...HP, bedrooms_min: 3 });
+  // Not recorded in baseline because bedrooms was NULL.
+  expect((await h.query("SELECT count(*)::int AS n FROM lead_matches WHERE listing_id = $1", [missing.id]))[0].n).toBe(0);
+  // Fill in bedrooms = 3: now alerts exactly once.
+  await h.query("UPDATE listings SET bedrooms = 3, updated_at = NOW() WHERE id = $1", [missing.id]);
+  expect((await run()).alerts).toBe(1);
+  expect((await matched()).map((m) => m.code)).toEqual(["LATER-3"]);
 });
 
 test("a lead moved back to the unassigned pool alerts nobody (not the broker who saved the request)", async () => {

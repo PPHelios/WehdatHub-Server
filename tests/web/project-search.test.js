@@ -209,18 +209,15 @@ describe("AI first, parser second, both kept", () => {
       throw new Error(`unexpected ${call.operation}`);
     });
     const { agent, csrf } = await signIn(h, "broker");
-    const res = await agent.post("/app/ask").set("X-CSRF-Token", csrf).type("form").send({ q: "شقة رخيصة في العبور الجديدة" });
+    const res = await agent.post("/app/ask").set("X-CSRF-Token", csrf).type("form").send({ q: "شقة رخيصة في العبور الجديدة", mode: "primary" });
     expect(res.status).toBe(200);
     expect(res.text).toContain("Two projects are under 3 million.");
     const log = (await h.query("SELECT channel, source, local_filters, ai_filters, used_filters FROM search_log WHERE channel = 'ask' ORDER BY created_at DESC LIMIT 1"))[0];
     expect(log).toMatchObject({ channel: "ask", source: "ai" });
     expect(log.ai_filters.price_max).toBe(3000000);
     expect(log.local_filters).toBeTruthy(); // the parser's own reading, kept for the comparison
-    const q = (await h.query("SELECT ai_answer, local_answer, answer_source, search_log_id FROM assistant_questions ORDER BY created_at DESC LIMIT 1"))[0];
-    expect(q.answer_source).toBe("ai");
-    expect(q.ai_answer).toBe("Two projects are under 3 million.");
-    expect(q.local_answer).toContain("مشروع مناسب");
-    expect(q.search_log_id).toBeTruthy();
+    const [q] = await h.query("SELECT channel, found FROM assistant_questions ORDER BY created_at DESC LIMIT 1");
+    expect(q).toMatchObject({ channel: "web", found: true });
     // Page and sort links carry the reading: following one reads and logs nothing again.
     const before = (await h.query("SELECT count(*)::int AS n FROM search_log WHERE channel = 'ask'"))[0].n;
     const link = res.text.match(/href="(\/app\/ask\/results\?[^"]*sort=cheap[^"]*)"/)[1].replace(/&amp;/g, "&");
@@ -229,16 +226,13 @@ describe("AI first, parser second, both kept", () => {
     expect((await h.query("SELECT count(*)::int AS n FROM search_log WHERE channel = 'ask'"))[0].n).toBe(before);
   });
 
-  test("with the AI unavailable the parser's reading and the line written from the data are the answer, and it is logged as local", async () => {
+  test("with the AI unavailable the parser's reading and the line written from the data are the answer, and the search is logged as not from the AI", async () => {
     FakeAI.reset();
     FakeAI.respond(() => new Error("quota"));
     const { agent, csrf } = await signIn(h, "broker");
-    const res = await agent.post("/app/ask").set("X-CSRF-Token", csrf).type("form").send({ q: "شقة في العبور الجديدة" });
+    const res = await agent.post("/app/ask").set("X-CSRF-Token", csrf).type("form").send({ q: "شقة في العبور الجديدة", mode: "primary" });
     expect(res.status).toBe(200);
-    expect(res.text).toContain("data-answer-local");
-    expect(res.text).toContain("مشروع مناسب للبحث ده");
-    const q = (await h.query("SELECT ai_answer, answer_source FROM assistant_questions ORDER BY created_at DESC LIMIT 1"))[0];
-    expect(q).toMatchObject({ ai_answer: null, answer_source: "local" });
+    expect(res.text).toMatch(/data-copy-src>[^<]*JAZEEL RESIDENCE/);
     expect((await h.query("SELECT source FROM search_log WHERE channel = 'ask' ORDER BY created_at DESC LIMIT 1"))[0].source).not.toBe("ai");
   });
 });
@@ -353,7 +347,7 @@ describe("Ask answers from the projects that fit, never 'not in our data' over a
       throw new Error(`unexpected ${call.operation}`);
     });
     const { agent, csrf } = await signIn(h, "broker");
-    const res = await agent.post("/app/ask").set("X-CSRF-Token", csrf).type("form").send({ q: "apartment in el obour, 3 bedrooms and price less than 4m" });
+    const res = await agent.post("/app/ask").set("X-CSRF-Token", csrf).type("form").send({ q: "apartment in el obour, 3 bedrooms and price less than 4m", mode: "primary" });
     expect(res.status).toBe(200);
     expect(prompt).toContain("Projects in the catalogue that fit the question");
     expect(prompt).toContain("ZEN OBOUR");

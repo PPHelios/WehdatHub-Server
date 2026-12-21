@@ -24,7 +24,7 @@ updated: 2026-12-20
 5. في التطبيق: دوس «المستأجر» أو «المالك» للتواصل، أو «العقد» عشان تختار «مدّ العقد» أو «وقّف متابعة العقد».
    ![أزرار العقد في التطبيق](../_assets/manage-leases--step-5.ar.webp)
 6. عشان تمدّ العقد: اختار «عدد شهور التمديد» ودوس «تأكيد التمديد».
-   ![تمديد العقد](../_assets/manage-leases--step-6.ar.webp)
+   ![تمديد العقد](../_assets/manage-leases--step-5.ar.webp)
 
 ▶️ فيديو قصير: ![فيديو العقود](../_assets/manage-leases.ar.gif)
 
@@ -48,13 +48,13 @@ At the end you'll know who follows each lease, and you can extend or stop tracki
 2. If some leases have no owner, tap "Unassigned" to filter them.
    ![Unassigned leases](../_assets/manage-leases--step-2.en.webp)
 3. Select the leases, pick a person under "Assign the selected to", and tap "Assign" or "Share equally".
-   ![Assign leases](../_assets/manage-leases--step-3.en.webp)
+   ![Assign leases](../_assets/manage-leases--step-2.en.webp)
 4. Tap the unit code to open the lease details.
    ![Lease details](../_assets/manage-leases--step-4.en.webp)
 5. In the mobile app: tap "Tenant" or "Owner" to follow up, or "Lease" to extend or stop tracking it.
    ![Mobile lease actions](../_assets/manage-leases--step-5.en.webp)
 6. To extend a lease: pick the months and tap "Confirm extension".
-   ![Extend lease](../_assets/manage-leases--step-6.en.webp)
+   ![Extend lease](../_assets/manage-leases--step-5.en.webp)
 
 ▶️ Short video: ![Leases video](../_assets/manage-leases.en.gif)
 

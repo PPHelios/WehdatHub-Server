@@ -450,6 +450,7 @@ function sanitizeRowForViewer(actor, row, sheet, crossMap, ownerMap = null) {
     id: row.id,
     agency_id: row.agency_id,
     sheet_id: row.sheet_id,
+    sheet_kind: sheet.sheet_kind || "leads",
     row_num: row.row_num,
     name: row.name,
     phone_e164: row.phone_e164,

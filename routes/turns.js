@@ -47,17 +47,14 @@ function createTurnPipeline({ pool, config, tapGuard, state }) {
       for (const change of entry?.changes || []) {
         for (const message of change?.value?.messages || []) {
           const verifyToken = WaOwnerOnly.extractTrialVerifyToken(message);
-          if (verifyToken) {
+          const loginToken = verifyToken ? null : WaOwnerOnly.extractLoginVerifyToken(message);
+          if (verifyToken || loginToken) {
+            // The sender proved the number: reply with a 6-digit code to type on the device that started.
             const TrialSignup = require("../services/trialSignup");
-            // Zero outbound WhatsApp: verify sender phone silently; the app polls /auth/signup/status.
-            await TrialSignup.verifyWhatsApp(pool, verifyToken, message.from).catch(() => {});
-            continue;
-          }
-          const loginToken = WaOwnerOnly.extractLoginVerifyToken(message);
-          if (loginToken) {
-            const TrialSignup = require("../services/trialSignup");
-            // Zero outbound WhatsApp: verify sender phone silently; the app polls /auth/whatsapp-login/status.
-            await TrialSignup.verifyWaLogin(pool, loginToken, message.from).catch(() => {});
+            const verify = verifyToken ? TrialSignup.verifyWhatsApp : TrialSignup.verifyWaLogin;
+            await verify(pool, verifyToken || loginToken, message.from).catch((err) =>
+              ErrorReports.capture(err, { pool, source: "webhook", msgId: message.id, metadata: { type: verifyToken ? "wa_signup_verify" : "wa_login_verify" } })
+            );
             continue;
           }
           // WhatsApp serves the CRM owner's number only, and only login and help (lib/waOwnerOnly.js). Others get nothing.

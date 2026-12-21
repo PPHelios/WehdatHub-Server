@@ -269,7 +269,7 @@ async function stageLeads(pool, actor, stage, total, { en, own, now }) {
     canNudge: !own && !Stages.isClosed(stage) && (Authz.isManager(actor) || Authz.isTeamLead(actor)),
     items: rows.map((l) => ({
       ref: `L-${String(l.ref).padStart(4, "0")}`, name: l.name || null, stage: l.stage, version: Number(l.version || 1),
-      note: l.last_contact_at ? `${en ? "Last contact" : "آخر تواصل"} ${day(l.last_contact_at)}` : en ? "Not contacted yet" : "لسه محدش كلمه",
+      note: l.last_contact_at ? `${en ? "Last contact" : "آخر تواصل"} ${day(l.last_contact_at)}` : l.last_call_outcome ? (en ? "Tried, no answer" : "اتجرب ومردش") : en ? "Not contacted yet" : "لسه محدش كلمه",
       assignee: l.assignee_name || null, assigneeId: l.assigned_broker_id || null, createdAt: null
     }))
   };

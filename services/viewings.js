@@ -133,10 +133,14 @@ async function cancel(pool, actor, viewingId, { version = null, requestId = null
 async function byToken(db, token) {
   if (!/^[A-Za-z0-9_-]{20,40}$/.test(String(token || ""))) return null;
   const { rows } = await db.query(
-    `SELECT v.*, a.name AS agency_name, b.name AS broker_name, COALESCE(b.contact_phone, b.phone_number) AS broker_phone,
+    `SELECT v.*, a.name AS agency_name,
+            COALESCE(ba.name, bb.name) AS broker_name,
+            COALESCE(ba.contact_phone, ba.phone_number, bb.contact_phone, bb.phone_number) AS broker_phone,
             l.code, l.property_type, l.compound, l.district, l.area_value
        FROM viewings v JOIN agencies a ON a.id = v.agency_id
-       LEFT JOIN brokers b ON b.id = v.broker_id
+       LEFT JOIN leads ld ON ld.id = v.lead_id AND ld.agency_id = v.agency_id
+       LEFT JOIN brokers ba ON ba.id = ld.assigned_broker_id AND ba.agency_id = v.agency_id AND ba.is_active
+       LEFT JOIN brokers bb ON bb.id = v.broker_id AND bb.agency_id = v.agency_id
        LEFT JOIN listings l ON l.id = v.listing_id
       WHERE ${Vis.allUnits()} AND v.token_hash = $1`,
     [tokenHash(token)]

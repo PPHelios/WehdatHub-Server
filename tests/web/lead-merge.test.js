@@ -91,3 +91,54 @@ test("a broker adding the number of the owner's private lead is told it is with 
   expect(await alerts()).toBe(before);
   expect((await h.query("SELECT count(*)::int AS n FROM lead_events WHERE lead_id = $1 AND kind = 'inquiry'", [vip.id]))[0].n).toBe(1);
 });
+
+test("merge stage ranking never lets junk or future_opportunity downgrade an active lead", () => {
+  const cases = [
+    ["negotiation", "junk", "negotiation"],
+    ["reservation", "future_opportunity", "reservation"],
+    ["interested", "lost", "interested"],
+    ["won", "junk", "won"],
+    ["future_opportunity", "lost", "future_opportunity"],
+    ["lost", "junk", "lost"]
+  ];
+  for (const [keepStage, dropStage, want] of cases) {
+    expect(LeadMerge.mergedFields({ stage: keepStage }, { stage: dropStage }).stage).toBe(want);
+    expect(LeadMerge.mergedFields({ stage: dropStage }, { stage: keepStage }).stage).toBe(want);
+  }
+  // A closed merged stage clears keep's open follow-up and never adopts drop's.
+  const closed = LeadMerge.mergedFields(
+    { stage: "interested", follow_up_status: "open" },
+    { stage: "won", follow_up_status: "open", next_follow_up_at: new Date().toISOString() }
+  );
+  expect(closed.stage).toBe("won");
+  expect(closed.follow_up).toBeNull();
+  expect(closed.clearFollowUp).toBe(true);
+});
+
+test("merge preview reports stage, assignee, follow_up, and phone overflow conflicts", async () => {
+  const broker = await row("broker");
+  const colleague = await row("colleague");
+  const admin = await row("admin");
+  const a = (await Leads.captureLead(h.pool, broker, { phones: ["01011112222", "01022223333"], name: "Sara A" })).lead;
+  const b = (await Leads.captureLead(h.pool, colleague, { phones: ["01033334444", "01044445555"], name: "Sara B" })).lead;
+  await Leads.setStage(h.pool, broker, a.id, { stage: "negotiation" });
+  await Leads.setStage(h.pool, colleague, b.id, { stage: "contacted" });
+  await Leads.setFollowUp(h.pool, broker, a.id, { at: new Date(Date.now() + 86400000), kind: "call" });
+  await Leads.setFollowUp(h.pool, colleague, b.id, { at: new Date(Date.now() + 2 * 86400000), kind: "call" });
+
+  expect((await LeadMerge.preview(h.pool, broker, a.id, "L-0002")).error).toBe("forbidden");
+  const p = await LeadMerge.preview(h.pool, admin, a.id, "L-0002");
+  expect(p.ok).toBe(true);
+  expect(p.conflicts).toEqual(expect.arrayContaining(["stage", "assignee", "follow_up", "phones_overflow"]));
+  expect(p.result.stage).toBe("negotiation");
+  const merge = options => LeadMerge.merge(h.pool, admin, a.id, b.id, { confirm: p.drop.ref, ...options });
+  const versions = { keepVersion: p.keep.version, dropVersion: p.drop.version };
+  expect((await merge({ assigneeChoice: "keep", followUpChoice: "keep" })).error).toBe("stale");
+  expect((await merge(versions)).error).toBe("assignee_choice_required");
+  expect((await merge({ ...versions, assigneeChoice: "keep" })).error).toBe("follow_up_choice_required");
+  const choices = { ...versions, assigneeChoice: "keep", followUpChoice: "drop" };
+  expect((await merge({ ...choices, dropVersion: p.drop.version - 1 })).error).toBe("stale");
+  const result = await merge(choices);
+  expect(result.lead.assigned_broker_id).toBe(broker.id);
+  expect(new Date(result.lead.next_follow_up_at).toISOString()).toBe(p.drop.nextFollowUpAt);
+});

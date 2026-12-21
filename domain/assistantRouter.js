@@ -272,7 +272,7 @@ const SOURCE_ALIASES = [
   ["Bayut", /\bbayut\b|بيوت/],
   ["Nawy", /\bnawy\b|نوي/],
   ["Referral", /\breferral\b|ترشيح/],
-  ["Walk-in", /\bwalk[- ]?in\b|زياره المكتب/],
+  ["Walk-in", /\bwalk[- ]?in\b|زياره (?:المكتب|الشركه)/],
   ["Unit link", /\bunit link\b|لينك وحده/]
 ];
 

@@ -180,6 +180,8 @@ describe("searching projects by the rows", () => {
     const before = await h.query("SELECT price FROM project_offers WHERE project_id = $1 AND source = 'notes'", [p.id]);
     expect(before.map((r) => Number(r.price))).toEqual([3000000]);
     const Offers = require("../../services/projectOffers");
+    // The notes are read from the row under a lock, so the new text is stored first.
+    await h.query("UPDATE projects SET notes = $2 WHERE id = $1", [p.id, "شقة 100 م سعرها = 2,000,000\nفيلا 300 م سعرها = 9,000,000"]);
     const realConnect = h.pool.connect.bind(h.pool);
     const spy = jest.spyOn(h.pool, "connect").mockImplementation(async () => {
       const client = await realConnect();

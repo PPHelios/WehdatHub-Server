@@ -5,6 +5,7 @@
 
 const Leads = require("../services/leads");
 const Card = require("../domain/leadCard");
+const NextAction = require("../domain/leadNextAction");
 const { hidesAvatar } = require("../domain/avatars");
 const Stages = require("../domain/leadStages");
 const RateLimit = require("../lib/rateLimit");
@@ -30,7 +31,7 @@ const PAGE = 20;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TABS = ["all", ...Stages.STAGES, "due_today", "overdue", "no_next_step", "upcoming", "rotation", "after_viewing", "no_answer", ...Object.keys(Leads.HOME_CALL_TABS)];
 
-function leadView(l) {
+function leadView(l, lastAttemptAt) {
   return {
     ref: Card.refLabel(l.ref),
     name: l.name || null,
@@ -41,10 +42,11 @@ function leadView(l) {
     lostReason: l.lost_reason || null,
     source: l.source || null,
     notes: l.notes || null,
-    nextFollowUpAt: l.follow_up_status === "open" && l.next_follow_up_at ? new Date(l.next_follow_up_at).toISOString() : null,
-    followUpKind: l.follow_up_status === "open" ? l.follow_up_kind : null,
-    followUpNote: l.follow_up_status === "open" ? l.follow_up_note || null : null,
+    nextFollowUpAt: !Stages.isClosed(l.stage) && l.follow_up_status === "open" && l.next_follow_up_at ? new Date(l.next_follow_up_at).toISOString() : null,
+    followUpKind: !Stages.isClosed(l.stage) && l.follow_up_status === "open" ? l.follow_up_kind : null,
+    followUpNote: !Stages.isClosed(l.stage) && l.follow_up_status === "open" ? l.follow_up_note || null : null,
     lastContactAt: l.last_contact_at ? new Date(l.last_contact_at).toISOString() : null,
+    lastAttemptAt: lastAttemptAt !== undefined ? lastAttemptAt : (l.last_attempt_at ? new Date(l.last_attempt_at).toISOString() : null),
     lastCallOutcome: l.last_call_outcome || null,
     assignee: l.assignee_name || null,
     assigneeId: l.assigned_broker_id || null,
@@ -55,6 +57,23 @@ function leadView(l) {
     createdByName: l.creator_name || null,
     version: l.version
   };
+}
+
+/** Latest non-undone contacted event timestamp per lead, scoped to agency and lead ids (no N+1). */
+async function loadLastAttempts(pool, agencyId, leads) {
+  const ids = [...new Set(leads.map((l) => l && l.id).filter(Boolean))];
+  if (!ids.length) return new Map();
+  const { rows } = await pool.query(
+    `SELECT lead_id, MAX(created_at) AS last_attempt_at
+       FROM lead_events
+      WHERE agency_id = $1
+        AND lead_id = ANY($2::uuid[])
+        AND kind = 'contacted'
+        AND undone_at IS NULL
+      GROUP BY lead_id`,
+    [agencyId, ids]
+  );
+  return new Map(rows.map((r) => [r.lead_id, r.last_attempt_at ? new Date(r.last_attempt_at).toISOString() : null]));
 }
 
 const ERRORS = {
@@ -72,9 +91,13 @@ function register(api, { pool }) {
   };
   /** A service result → the answer: the changed lead, a 409 with the latest lead, or the error. */
   const answer = async (req, res, lead, r) => {
-    if (r.conflict) return res.status(409).json({ error: "conflict", lead: leadView((await Leads.getLead(pool, req.session.broker, lead.id)) || lead) });
+    const viewWithAttempt = async (target) => {
+      const attempts = await loadLastAttempts(pool, req.session.broker.agency_id, [target]);
+      return leadView(target, attempts.get(target.id) || null);
+    };
+    if (r.conflict) return res.status(409).json({ error: "conflict", lead: await viewWithAttempt((await Leads.getLead(pool, req.session.broker, lead.id)) || lead) });
     if (r.error) return res.status(ERRORS[r.error] || 422).json({ error: r.error });
-    return res.json({ lead: leadView(r.lead || lead), undoEventId: r.eventId || null });
+    return res.json({ lead: await viewWithAttempt(r.lead || lead), undoEventId: r.eventId || null });
   };
   const tabFilter = (tab) => ({ stage: Stages.STAGES.includes(tab) ? tab : null, dueToday: tab === "due_today", overdue: tab === "overdue", noNextStep: tab === "no_next_step", upcoming: tab === "upcoming", rotation: tab === "rotation", afterViewing: tab === "after_viewing", noAnswer: tab === "no_answer", ...Leads.HOME_CALL_TABS[tab] });
   const readFilters = (query) => ({
@@ -107,7 +130,8 @@ function register(api, { pool }) {
     const { rows, more, total } = await Leads.listLeads(pool, broker, { ...tabFilter(tab), ...filters, limit: PAGE, offset });
     const cap = await ReadCaps.takeListRows(pool, broker, "leads", rows.length);
     if (!cap.allowed) return res.set("Retry-After", String(cap.retryAfterSec)).status(429).json({ error: "daily_cap" });
-    res.json({ items: rows.map(leadView), more, total, offset, limit: PAGE });
+    const attempts = await loadLastAttempts(pool, broker.agency_id, rows);
+    res.json({ items: rows.map((row) => leadView(row, attempts.get(row.id) || null)), more, total, offset, limit: PAGE });
   });
 
   // The number on every tab, from the start (same filters as the list, with the search text).
@@ -158,10 +182,39 @@ function register(api, { pool }) {
     }))) return res.status(422).json({ error: "invalid_filters" });
     return res.json({ requests: await Promise.all(requests.map(async (request) => {
       const filters = filtersFor(request);
-      const matches = await LeadRequests.currentMatches(pool, broker.agency_id, filters, { limit: 5 });
+      const includeDismissed = req.query.includeDismissed === "1" || req.query.includeDismissed === "true";
+      const matches = await LeadRequests.currentMatches(pool, broker.agency_id, filters, { limit: 5, searchId: request.id, includeDismissed });
+      const unitIds = matches.rows.map((u) => u.id);
+      const [pendingByUnit, statusRows] = await Promise.all([
+        require("../services/unitReports").openForListings(pool, broker.agency_id, unitIds),
+        unitIds.length
+          ? pool.query("SELECT listing_id, status FROM lead_matches WHERE agency_id = $1 AND search_id = $2 AND listing_id = ANY($3::uuid[])", [broker.agency_id, request.id, unitIds]).then((r) => r.rows)
+          : Promise.resolve([])
+      ]);
+      const statusByUnit = new Map(statusRows.map((s) => [s.listing_id, s.status]));
       const criteria = Object.fromEntries(keys.map((key) => [key, filters[key] ?? null]));
+      const elig = LeadRequests.alertEligibility(filters);
+      const nowMs = Date.now();
       return { id: request.id, summary: Card.requestSummary(filters, lang), criteria, total: matches.total,
-        items: matches.rows.map((unit) => ({ code: unit.code, title: unit.title })) };
+        alertsEnabled: Boolean(request.alerts_enabled), alertsBlocked: elig.missing,
+        items: matches.rows.map((unit) => {
+          const isPrimary = unit.inventory_type === "developer_model" || Boolean(unit.is_primary_developer);
+          const updatedAt = unit.updated_at || unit.confirmed_at || unit.created_at || null;
+          const updatedDaysAgo = !isPrimary && updatedAt ? Math.max(0, Math.floor((nowMs - new Date(updatedAt).getTime()) / (24 * 3600 * 1000))) : null;
+          const pendingReports = (pendingByUnit.get(unit.id) || []).length;
+          return {
+            code: unit.code,
+            title: unit.title,
+            priceDisplay: unit.price_display || null,
+            compound: unit.compound || null,
+            area: unit.district || unit.city || null,
+            updatedAt: updatedAt ? new Date(updatedAt).toISOString() : null,
+            updatedDaysAgo,
+            isPrimary,
+            pendingReports,
+            matchStatus: statusByUnit.get(unit.id) || null
+          };
+        }) };
     })) });
   });
 
@@ -176,17 +229,23 @@ function register(api, { pool }) {
     const { broker } = req.session;
     const t = await Leads.timeline(pool, broker, req.params.ref, { limit: 20 });
     if (!t) return res.status(404).json({ error: "not_found" });
-    const showingAt = await Leads.openShowingAt(pool, broker.agency_id, t.lead.id);
+    const [showingAt, viewing, attempts] = await Promise.all([
+      Leads.openShowingAt(pool, broker.agency_id, t.lead.id),
+      Viewings.latestFor(pool, broker.agency_id, t.lead.id),
+      loadLastAttempts(pool, broker.agency_id, [t.lead])
+    ]);
+    const nextAction = NextAction.forLead(t.lead, { viewing, showingAt, lang: broker.preferred_lang === "en" ? "en" : "ar" });
     res.json({
-      lead: leadView(t.lead),
+      lead: leadView(t.lead, attempts.get(t.lead.id) || null),
       showingAt: showingAt ? new Date(showingAt).toISOString() : null,
+      nextAction,
       canClaim: Authz.canClaimLead(broker, t.lead),
       canCollaborate: !Authz.canEditLead(broker, t.lead) && Authz.canCollaborateLead(broker, t.lead),
       canWork: Authz.canEditLead(broker, t.lead),
       canAssign: (!broker.workspace || require("../domain/segments").allows(broker.workspace, "assignLeads")) && (Authz.isManager(broker) || (Authz.isTeamLead(broker) && Authz.canEditLead(broker, t.lead))),
       timeline: t.rows.filter((e) => !e.undone_at).map((e) => ({
         id: String(e.id), kind: e.kind, at: new Date(e.created_at).toISOString(), by: e.broker_name || null,
-        text: e.data?.text || e.data?.note || null, stage: e.data?.stage || null,
+        text: e.data?.text || e.data?.note || e.data?.handover_note || null, stage: e.data?.stage || null,
         ...(e.kind === "assigned" && e.data?.routing_reason ? { explanation: Card.routingExplanation(e.data, broker.preferred_lang) } : {}),
         ...(e.kind === "follow_up_done" && e.data?.came === false ? { explanation: broker.preferred_lang === "en" ? "Did not come to the showing" : "العميل مجاش المعاينة" } : {})
       }))
@@ -257,12 +316,36 @@ function register(api, { pool }) {
       allowErased: b.allowErased === true,
       assignTo,
       campaignId: /^[0-9a-f-]{36}$/i.test(String(b.campaignId || "")) ? b.campaignId : undefined
-    });
+    }, { keepLeadOnRequestError: true });
     if (r.outcome === "created") return res.status(201).json({ outcome: "created", lead: leadView(r.lead), requestError: r.requestError });
-    if (r.outcome === "merged") return res.json({ outcome: "merged", lead: leadView(r.lead), requestError: r.requestError });
+    if (r.outcome === "merged") return res.json({ outcome: "merged", lead: leadView(r.lead), wasClosed: Boolean(r.wasClosed), previousStage: r.previousStage || r.lead.stage, requestError: r.requestError });
     if (r.outcome === "colleague") return res.status(409).json({ error: "colleague" });
     if (r.outcome === "erased_before") return res.status(409).json({ error: "erased_before" });
     return res.status(ERRORS[r.error] || 422).json({ error: r.error || "invalid" });
+  });
+
+  api.post("/leads/request-preview", async (req, res) => {
+    const broker = req.session.broker;
+    const lang = broker.preferred_lang === "en" ? "en" : "ar";
+    const kind = Stages.KINDS.includes(req.body?.kind) ? req.body.kind : "buyer";
+    const { filters, error } = LeadRequests.captureFilters(req.body?.requestCriteria, kind, req.body?.token);
+    if (error) return res.status(422).json({ error });
+    if (!filters) return res.json({ ok: true, empty: true, total: 0, summary: "", alertsEligible: false, alertsBlocked: ["location", "property_type", "budget"], usingDefaultFx: [] });
+    const Fx = require("../services/fx");
+    const [matches, fxStatus] = await Promise.all([
+      LeadRequests.currentMatches(pool, broker.agency_id, filters, { limit: 1 }),
+      Fx.loadRateStatus(pool, broker.agency_id)
+    ]);
+    const elig = LeadRequests.alertEligibility(filters);
+    return res.json({
+      ok: true,
+      empty: false,
+      total: matches.total,
+      summary: Card.requestSummary(filters, lang),
+      alertsEligible: elig.ok,
+      alertsBlocked: elig.missing,
+      usingDefaultFx: fxStatus.usingDefault
+    });
   });
 
   api.post("/leads/:ref/client-requests", async (req, res) => {
@@ -270,14 +353,14 @@ function register(api, { pool }) {
     const lead = await load(req, res);
     if (!lead) return;
     const actor = req.session.broker;
-    const { filters, error } = LeadRequests.captureFilters(req.body?.requestCriteria, lead.kind);
+    const { filters, error } = LeadRequests.captureFilters(req.body?.requestCriteria, lead.kind, req.body?.token);
     if (!filters) return res.status(422).json({ error: error || "request_empty" });
     const result = await LeadRequests.saveRequest(pool, actor, lead.id, filters);
     if (result.error) {
       const status = { forbidden: 403, not_found: 404, too_many_requests: 409, too_many_requests_broker: 409 };
       return res.status(status[result.error] || 422).json({ error: result.error });
     }
-    return res.status(201).json({ id: result.request.id });
+    return res.status(201).json({ id: result.request.id, alertsEnabled: Boolean(result.request.alerts_enabled), ...(result.alertsBlocked ? { alertsBlocked: result.alertsBlocked } : {}) });
   });
 
   api.post("/leads/:ref/claim", async (req, res) => {
@@ -294,18 +377,37 @@ function register(api, { pool }) {
     if (!lead) return;
     const b = req.body || {};
     if (b.brokerId && !UUID.test(String(b.brokerId))) return res.status(422).json({ error: "assignee" });
-    return answer(req, res, lead, await Leads.assignLead(pool, req.session.broker, lead.id, b.brokerId || null, { version: versionOf(b) }));
+    return answer(req, res, lead, await Leads.assignLead(pool, req.session.broker, lead.id, b.brokerId || null, { version: versionOf(b), note: b.note }));
   });
 
+  // Managers preview conflicts before merging two duplicate records.
+  api.get("/leads/:ref/merge/preview", async (req, res) => {
+    const lead = await load(req, res);
+    if (!lead) return;
+    const out = await LeadMerge.preview(pool, req.session.broker, lead.id, String(req.query.other || "").trim());
+    if (out.error) return res.status(out.error === "forbidden" ? 403 : out.error === "not_found" ? 404 : 422).json({ error: out.error });
+    return res.json(out);
+  });
   // Managers merge a duplicate record into this one; they erase a client (typing the last 4 digits). Same services as the website.
   api.post("/leads/:ref/merge", async (req, res) => {
     if (!(await writeGate(req, res))) return;
     const lead = await load(req, res);
     if (!lead) return;
     const b = req.body || {};
-    const out = await LeadMerge.merge(pool, req.session.broker, lead.id, String(b.other || "").trim(), { confirm: String(b.confirm || "").trim() });
-    if (out.error) return res.status(out.error === "forbidden" ? 403 : out.error === "not_found" ? 404 : 422).json({ error: out.error });
-    return res.json({ lead: leadView(out.lead) });
+    const out = await LeadMerge.merge(pool, req.session.broker, lead.id, String(b.other || "").trim(), {
+      confirm: String(b.confirm || "").trim(),
+      keepVersion: b.keepVersion ?? b.version,
+      dropVersion: b.dropVersion,
+      assigneeChoice: b.assigneeChoice || null,
+      followUpChoice: b.followUpChoice || null,
+      note: b.note || null
+    });
+    if (out.error) {
+      const status = out.error === "forbidden" ? 403 : out.error === "not_found" ? 404 : out.error === "stale" ? 409 : 422;
+      return res.status(status).json({ error: out.error });
+    }
+    const attempts = await loadLastAttempts(pool, req.session.broker.agency_id, [out.lead]);
+    return res.json({ lead: leadView(out.lead, attempts.get(out.lead.id) || null) });
   });
   api.post("/leads/:ref/erase", async (req, res) => {
     if (!Authz.isManager(req.session.broker)) return res.status(403).json({ error: "forbidden" });
@@ -363,9 +465,48 @@ function register(api, { pool }) {
     if (!lead) return;
     const b = req.session.broker;
     const unit = await Store.findByCode(pool, b.agency_id, String((req.body || {}).code || ""));
-    const r = await LeadRequests.sendToClient(pool, b, lead.id, unit, { lang: req.body?.lang === "en" ? "en" : "ar" });
+    // Apps with a confirm step send `confirm: true` and then call /send/confirm; older apps are recorded here.
+    const r = await LeadRequests.sendToClient(pool, b, lead.id, unit, { lang: req.body?.lang === "en" ? "en" : "ar", record: req.body?.confirm !== true });
     if (r.ok) return res.json({ url: r.url });
     return res.status(r.error === "forbidden" ? 403 : 422).json({ error: r.error || "unit" });
+  });
+  api.post("/leads/:ref/send/confirm", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    const lead = await load(req, res);
+    if (!lead) return;
+    const b = req.session.broker;
+    const unit = await Store.findByCode(pool, b.agency_id, String((req.body || {}).code || ""));
+    const r = await LeadRequests.confirmShared(pool, b, lead.id, unit);
+    if (r.ok) return res.json(r);
+    return res.status(r.error === "forbidden" ? 403 : 422).json({ error: r.error || "unit" });
+  });
+  api.post("/leads/:ref/matches/status", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    const lead = await load(req, res);
+    if (!lead) return;
+    const b = req.session.broker;
+    const body = req.body || {};
+    const unit = await Store.findByCode(pool, b.agency_id, String(body.code || ""));
+    if (!unit) return res.status(404).json({ error: "unit" });
+    const r = await LeadRequests.setMatchStatus(pool, b, lead.id, unit.id, { status: body.status, dismissReason: body.dismissReason, searchId: body.searchId || null });
+    if (r.ok) return res.json(r);
+    return res.status(r.error === "forbidden" ? 403 : r.error === "match_not_found" || r.error === "not_found" ? 404 : 422).json({ error: r.error });
+  });
+  api.post("/leads/:ref/client-requests/:id/alerts", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    const lead = await load(req, res);
+    if (!lead) return;
+    const r = await LeadRequests.setAlertsEnabled(pool, req.session.broker, lead.id, req.params.id, Boolean((req.body || {}).enabled));
+    if (r.ok) return res.json(r);
+    return res.status(r.error === "forbidden" ? 403 : r.error === "not_found" ? 404 : 422).json(r);
+  });
+  api.post("/leads/:ref/client-requests/:id/fulfil", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    const lead = await load(req, res);
+    if (!lead) return;
+    const r = await LeadRequests.fulfilRequest(pool, req.session.broker, lead.id, req.params.id);
+    if (r.ok) return res.json(r);
+    return res.status(r.error === "forbidden" ? 403 : 404).json({ error: r.error });
   });
 
   // Ask manager: a broker asks managers (or the owner) for help on a lead; a manager marks it handled with an optional reply.

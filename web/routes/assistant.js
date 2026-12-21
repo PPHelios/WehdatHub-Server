@@ -1,7 +1,7 @@
 // web/routes/assistant.js — "Ask" (Release B, C10 + N1): the assistant on the website. The broker asks about a project,
 // their clients, follow-ups or units; the answer comes from the agency's own data only, with the data dates, or says it
-// is not in our data. A web answer (owner switch) is shown apart, labelled unverified, with its source links. A found
-// answer about a project has a "Send on WhatsApp" button. Managers also see the recent questions the data could not
+// is not in our data. A web answer (owner switch) is shown apart, labelled unverified, with its source links. An answer
+// from project data has "Send on WhatsApp" and "Copy" buttons. Managers also see the recent questions the data could not
 // answer, so they know what to add. Logic lives in services/assistant.js.
 "use strict";
 
@@ -9,7 +9,6 @@ const Kit = require("../views/kit");
 
 const Assistant = require("../../services/assistant");
 const ProjectSearch = require("../../services/projectSearch");
-const AnswerLine = require("../../domain/projectAnswerLine");
 const AssistantQuery = require("../../services/assistantQuery");
 const RateLimit = require("../../lib/rateLimit");
 const Credits = require("../../services/credits");
@@ -43,8 +42,8 @@ const ERRORS = {
 };
 
 /** Grouped results for a question (services/projectSearch.js; the app asks GET /api/ask/results for the same list). */
-async function resultsBlock(pool, broker, query, lang, assets, { paidByCaller = false } = {}) {
-  const r = await ProjectSearch.fromQuery(pool, broker, query, { AI, paidByCaller });
+async function resultsBlock(pool, broker, query, lang, assets) {
+  const r = await ProjectSearch.fromQuery(pool, broker, query, { AI });
   const explicit = {};
   for (const k of ["pmin", "pmax", "amin", "amax", "dmax", "imax", "bed", "units"]) if (query[k] !== undefined && query[k] !== "") explicit[k] = String(query[k]);
   return { data: r, view: resultsView(lang, r, { q: String(query.q || "").trim().slice(0, 500), sort: r.sort, drop: String(query.drop || ""), explicit, base: "/app/ask/results", trackSrc: assets ? assets.url("askTrack.js") : null }) };
@@ -59,22 +58,13 @@ function feedbackForm({ question, intent, route, lang }) {
   ${Kit.button({ label: L(lang, "مش ده اللي سألت عنه", "Not what I asked"), name: "reason", value: "not_asked", variant: "quiet", size: "sm" })}</form>`;
 }
 
-function answerCard(out, question, lang) {
-  const al = out.lang;
-  const dates = out.found ? Assistant.datesLine(out.dates || [], al) : "";
-  const forClient = out.found && out.dates?.length;
-  return html`<section class="ui-card stack" data-assistant-answer data-found="${out.found ? "yes" : "no"}" data-copy-scope>
-  <p class="muted">❓ ${question}</p>
-  <p class="pre" data-answer-text data-copy-src>${out.answer}</p>
-  ${out.source === "local" ? html`<p class="muted small" data-answer-local>${L(lang, "الرد ده متكتب من بيانات الشركة مباشرة (المساعد الذكي مش متاح دلوقتي).", "This answer is written straight from the agency's data (the AI is not available right now).")}</p>` : ""}
-  ${dates ? html`<p class="muted" data-answer-dates>${dates}</p>` : ""}
-  ${feedbackForm({ question, intent: "ask", route: out.source || "ai", lang })}
-  ${forClient ? html`<p class="row"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(out.answer)}" target="_blank" rel="noopener noreferrer" data-send-whatsapp>📤 ${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a> ${Kit.button({ label: L(lang, "انسخ الرسالة", "Copy message"), type: "button", variant: "quiet", size: "sm", data: { copy: "self", "copy-fail": L(lang, "مقدرتش أنسخ. حدد الكلام وانسخه بإيدك.", "Couldn't copy. Select the text and copy it yourself.") } })}</p>` : ""}
-</section>`;
+/** "Send on WhatsApp" and "Copy" under an answer taken from project data. */
+function shareButtons(answer, lang) {
+  return html`<p class="row wrap"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(answer)}" target="_blank" rel="noopener noreferrer" data-send-whatsapp>📤 ${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a> ${Kit.button({ label: L(lang, "انسخ الرسالة", "Copy message"), type: "button", variant: "quiet", size: "sm", data: { copy: "self", "copy-fail": L(lang, "مقدرتش أنسخ. حدد الكلام وانسخه بإيدك.", "Couldn't copy. Select the text and copy it yourself.") } })}</p>`;
 }
 
 function register(web, { pool, page, assets }) {
-  const show = async (req, res, { question = "", out = null, error = null, saved = null, results = null, report = null, mode = "" } = {}, status = 200) => {
+  const show = async (req, res, { question = "", error = null, saved = null, results = null, report = null, mode = "" } = {}, status = 200) => {
     const lang = langOf(req);
     const broker = req.session.broker;
     const modeChoices = (report?.actions || []).filter((item) => item.kind === "pivot_mode" && MODES.includes(item.mode));
@@ -105,10 +95,11 @@ ${error ? html`<p class="notice bad card" data-assistant-error="${error}">${AiBl
 ${report ? html`<section class="ui-card stack" data-assistant-report aria-live="polite"><p class="muted">${question}</p><h2>${report.headline}</h2>
   ${feedbackForm({ question, intent: report.intent, route: report.modeUsed, lang })}
   ${report.windowLabel ? html`<p class="muted">${report.windowLabel}</p>` : ""}
-  ${(report.cards || []).map((card) => html`<article class="assistant-answer-part">${card.title ? html`<h3>${card.title}</h3>` : ""}
-    ${card.answer ? html`<p class="pre">${card.answer}</p>` : ""}
+  ${(report.cards || []).map((card) => html`<article class="assistant-answer-part" data-copy-scope>${card.title ? html`<h3>${card.title}</h3>` : ""}
+    ${card.answer ? html`<p class="pre" data-copy-src>${card.answer}</p>` : ""}
     ${card.dataDates ? html`<p class="muted">${card.dataDates}</p>` : ""}
     ${card.summary ? html`<p>${card.summary}</p>` : ""}
+    ${report.intent === "primary" && card.found && card.answer && (card.dataDates || report.projects) ? shareButtons(card.answer, lang) : ""}
     ${card.items?.length ? html`<ul>${card.items.map((item) => {
       const label = item.label || item.name || item.ref || "";
       const lead = /^L-\d+$/.test(item.ref || "") ? html`<a href="/app/leads/${item.ref}">${label}</a>` : label;
@@ -128,7 +119,6 @@ ${report ? html`<section class="ui-card stack" data-assistant-report aria-live="
     ${followUps.map((item) => html`${Kit.button({ label: item.label, name: "q", value: item.q, variant: "quiet", size: "sm" })}`)}
   </form>` : ""}
 </section>` : ""}
-${out ? answerCard(out, question, lang) : ""}
 ${results || ""}
 ${missed
   ? html`<section class="ui-card stack" data-unanswered><h2>${L(lang, "أسئلة ملقيناش ردها في بياناتنا", "Questions our data could not answer")}</h2>
@@ -198,36 +188,20 @@ ${missed
     if (!question) return show(req, res, { error: "empty" }, 400);
     const broker = req.session.broker;
     const lang = langOf(req);
-    const mode = req.body.mode;
-    if (MODES.includes(mode)) {
-      const gate = await RateLimit.hit(pool, `search:broker:${broker.id}`, RateLimit.LIMITS.searchBroker);
-      if (!gate.allowed) return show(req, res, { question, mode, error: "rate" }, 429);
-      let previousContext = null;
-      if (typeof req.body.context === "string" && req.body.context.length <= 8192) {
-        try {
-          const context = JSON.parse(req.body.context);
-          if (context && typeof context === "object" && !Array.isArray(context)) previousContext = context;
-        } catch {
-          // A missing or stale browser form can start a fresh report.
-        }
+    const mode = MODES.includes(req.body.mode) ? req.body.mode : "auto";
+    const gate = await RateLimit.hit(pool, `search:broker:${broker.id}`, RateLimit.LIMITS.searchBroker);
+    if (!gate.allowed) return show(req, res, { question, mode, error: "rate" }, 429);
+    let previousContext = null;
+    if (typeof req.body.context === "string" && req.body.context.length <= 8192) {
+      try {
+        const context = JSON.parse(req.body.context);
+        if (context && typeof context === "object" && !Array.isArray(context)) previousContext = context;
+      } catch {
+        // A missing or stale browser form can start a fresh report.
       }
-      const report = await AssistantQuery.query(pool, { AI, actor: broker, agency: req.session.agency, text: question, mode, previousContext, lang });
-      return show(req, res, { question, mode, report: report.error ? null : report, error: report.error });
     }
-    // The AI answers first and code writes the same kind of line from the results second; both are kept for the comparison. With the AI off or out of
-    // credit the line written from the results is the answer.
-    // The results are read first (once, logged) and given to Ask, so the answer and the list never disagree.
-    const block = await resultsBlock(pool, broker, { q: question }, lang, assets, { paidByCaller: true }).catch(() => null);
-    const out = await Assistant.ask(pool, broker, question, { channel: "web", results: block ? block.data : null });
-    const local = block ? AnswerLine.line(block.data, lang) : "";
-    // No question_id = the AI did not answer (the older code-only answers have none): the line written from the results stands in.
-    if (out.error || !out.question_id) {
-      if (out.error === "empty" || !block || !block.data.total_projects) return out.error ? show(req, res, { question, error: out.error }, out.error === "empty" ? 400 : 200) : show(req, res, { question, out, results: block && block.view });
-      await Assistant.noteAnswers(pool, broker, { question, local, source: "local", logId: block.data.log_id, found: true });
-      return show(req, res, { question, out: { answer: local, found: true, lang, dates: [], source: "local" }, results: block.view });
-    }
-    await Assistant.noteAnswers(pool, broker, { questionId: out.question_id, ai: out.answer, local, source: "ai", logId: block && block.data.log_id });
-    return show(req, res, { question, out, results: block && block.view });
+    const report = await AssistantQuery.query(pool, { AI, actor: broker, agency: req.session.agency, text: question, mode, previousContext, lang });
+    return show(req, res, { question, mode, report: report.error ? null : report, error: report.error });
   });
 
   // The grouped results alone: pages, sort and removable filter chips (links, so no script is needed).

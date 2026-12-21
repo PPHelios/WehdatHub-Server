@@ -230,7 +230,7 @@ function filters({ q = "", place = null, features = [], developer = null, bedroo
     const bAt = at();
     params.push(mp);
     const pAt = at();
-    where.push(`(EXISTS (SELECT 1 FROM project_offers o WHERE o.project_id = p.id AND o.agency_id = p.agency_id AND o.bedrooms = ${bAt}::smallint AND o.price <= ${pAt}) OR (NOT EXISTS (SELECT 1 FROM project_offers o WHERE o.project_id = p.id AND o.agency_id = p.agency_id) AND ${bAt}::smallint = ANY(p.bedroom_options) AND p.price_from <= ${pAt}))`);
+    where.push(`(EXISTS (SELECT 1 FROM project_offers o WHERE o.project_id = p.id AND o.agency_id = p.agency_id AND (o.bedrooms = ${bAt}::smallint OR (o.bedrooms IS NULL AND ${bAt}::smallint = ANY(p.bedroom_options))) AND o.price <= ${pAt}) OR (NOT EXISTS (SELECT 1 FROM project_offers o WHERE o.project_id = p.id AND o.agency_id = p.agency_id) AND ${bAt}::smallint = ANY(p.bedroom_options) AND p.price_from <= ${pAt}))`);
   } else if (mp != null) {
     params.push(mp);
     const pAt = at();

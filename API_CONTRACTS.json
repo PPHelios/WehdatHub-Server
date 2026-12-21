@@ -447,6 +447,9 @@
       "buildLeadPrompt": ["lang", "fence"],
       "normalizeLeadExtraction": ["raw"]
     },
+    "domain/leadNextAction.js": {
+      "forLead": ["lead", "params"]
+    },
     "domain/leadRules.js": {
       "DEFAULTS": "Object",
       "MIN_WAIT": "Number",
@@ -467,6 +470,11 @@
       "CLOSED": "Array",
       "CLOSED_SQL": "String",
       "CALL_OUTCOMES": "Array",
+      "CALL_OUTCOME_LABELS": "Object",
+      "UNREACHED_OUTCOMES": "Array",
+      "neverTriedSql": ["p"],
+      "neverTried": ["lead"],
+      "callOutcomeLabel": ["outcome", "lang"],
       "KINDS": "Array",
       "WANTS_UNIT": "Array",
       "LAWFUL_BASES": "Array",
@@ -477,6 +485,8 @@
       "kindLabel": ["kind", "lang"],
       "basisLabel": ["basis", "lang"],
       "isClosed": ["stage"],
+      "LOST_REASON_MAX": "Number",
+      "LOST_REASONS": "Array",
       "stageError": ["stage", "lostReason"],
       "stageAfterContact": ["stage"],
       "cairoOffsetMinutes": ["at"],
@@ -1268,6 +1278,7 @@
       "extractPropertyDetails": ["aiShim", "params"]
     },
     "lib/listingStore.js": {
+      "SHOWABLE": "String",
       "findCatalogueMatch": ["db", "agencyId", "l", "params"],
       "photosOf": ["db", "listing", "params"],
       "coverImages": ["db", "agencyId", "listings"],
@@ -1751,6 +1762,7 @@
       "viewer": []
     },
     "lib/waOwnerOnly.js": {
+      "sendAuthCode": ["to", "text"],
       "inboundAllowed": ["message"],
       "outboundAllowed": ["to"],
       "isOwnerNumber": ["raw"],
@@ -1785,7 +1797,9 @@
       "downloadWhatsAppMedia": ["mediaId"],
       "uploadWhatsAppMedia": ["buffer", "opts"],
       "markAsRead": ["msgId", "opts"],
-      "safeTruncate": ["str", "maxChars"]
+      "safeTruncate": ["str", "maxChars"],
+      "setReserve": ["fn"],
+      "sendWhatsAppAuthCode": ["to", "text"]
     },
     "lib/workspace.js": {
       "stateOf": ["pool", "agencyId", "params"],
@@ -2237,6 +2251,7 @@
       "brokerActivity": ["pool", "agencyId", "params"],
       "agencyDashboard": ["pool", "manager", "params"],
       "ownerDashboard": ["pool", "broker", "params"],
+      "recoverySummary": ["pool", "manager", "params"],
       "weekStart": ["at"],
       "weekBucket": ["col"]
     },
@@ -2322,6 +2337,7 @@
     },
     "services/fx.js": {
       "loadRates": ["db", "agencyId"],
+      "loadRateStatus": ["db", "agencyId"],
       "missingRates": ["db", "agencyId", "rates"],
       "saveRates": ["db", "broker", "input"]
     },
@@ -2408,10 +2424,15 @@
     },
     "services/leadMerge.js": {
       "MAX_PHONES": "Number",
-      "mergedFields": ["keep", "drop"],
+      "mergedFields": ["keep", "drop", "params"],
+      "previewFields": ["keep", "drop"],
+      "preview": ["pool", "manager", "keepKey", "dropKey"],
       "merge": ["pool", "manager", "keepKey", "dropKey", "params"]
     },
     "services/leadRequests.js": {
+      "hasMandatorySpecs": ["f", "u"],
+      "alertEligibility": ["rawFilters"],
+      "recordBaseline": ["db", "agencyId", "leadId", "searchId", "filters", "now", "params"],
       "captureFilters": ["criteria", "kind", "token"],
       "captureSuggestion": ["rawFilters", "kind", "lang"],
       "saveCapturedRequest": ["client", "actor", "lead", "filters", "now"],
@@ -2422,7 +2443,11 @@
       "saveRequest": ["pool", "actor", "leadKey", "rawFilters", "params"],
       "removeRequest": ["pool", "actor", "leadKey", "requestId"],
       "whoWants": ["pool", "actor", "listing", "params"],
-      "sendToClient": ["pool", "actor", "leadKey", "listing", "params"]
+      "sendToClient": ["pool", "actor", "leadKey", "listing", "params"],
+      "confirmShared": ["pool", "actor", "leadKey", "listing", "params"],
+      "setMatchStatus": ["pool", "actor", "leadKey", "listingId", "params"],
+      "setAlertsEnabled": ["pool", "actor", "leadKey", "requestId", "enabled", "params"],
+      "fulfilRequest": ["pool", "actor", "leadKey", "requestId", "params"]
     },
     "services/liveLeads.js": {
       "forHome": ["pool", "viewer", "now", "params"]
@@ -2850,6 +2875,7 @@
       "overview": ["db"]
     },
     "services/savedSearches.js": {
+      "ALERTS_OFF": "Array",
       "run": ["pool", "agencyId", "filters", "params"],
       "MAX_ALERTING": "Number",
       "alertingCount": ["pool", "broker"],
@@ -3044,10 +3070,13 @@
       "pendingFor": ["pool", "userId"],
       "verifyContact": ["pool", "contact", "ids", "params"],
       "verifyWhatsApp": ["pool", "token", "senderPhone", "params"],
-      "consumeVerifiedSignup": ["pool", "pollToken", "params"],
+      "signupStatus": ["pool", "pollToken", "params"],
+      "confirmSignup": ["pool", "pollToken", "code", "params"],
       "startWaLogin": ["pool", "phone", "params"],
       "verifyWaLogin": ["pool", "token", "senderPhone", "params"],
-      "consumeWaLogin": ["pool", "pollToken", "params"],
+      "loginStatus": ["pool", "pollToken", "params"],
+      "confirmWaLogin": ["pool", "pollToken", "code", "params"],
+      "pollGate": ["pool", "ip", "pollToken"],
       "purge": ["pool"]
     },
     "services/unitChecks.js": {
@@ -3112,6 +3141,14 @@
       "hasPending": ["pool", "broker", "listing"],
       "decide": ["pool", "actor", "listing", "requestId", "approve"]
     },
+    "services/unitReports.js": {
+      "KINDS": "Array",
+      "PAGE": "Number",
+      "report": ["pool", "actor", "listing", "params"],
+      "openForListings": ["pool", "agencyId", "listingIds"],
+      "listOpen": ["pool", "actor", "params"],
+      "resolve": ["pool", "actor", "reportId", "params"]
+    },
     "services/unitRights.js": {
       "limitedByAgency": ["broker"],
       "brokersMayWrite": ["db", "agencyId"],
@@ -3137,6 +3174,19 @@
       "calendarEntry": ["v", "params"],
       "ics": ["v", "entry", "params"],
       "googleCalendarUrl": ["entry"]
+    },
+    "services/waUsage.js": {
+      "AUTH_CAP": "Number",
+      "TOTAL_CAP": "Number",
+      "FREE": "Number",
+      "WARN_AT": "Number",
+      "monthOf": ["now"],
+      "reserve": ["db", "params"],
+      "usage": ["db", "params"],
+      "setting": ["db"],
+      "switchOn": ["db"],
+      "setSwitch": ["db", "enabled", "by"],
+      "authAvailable": ["db", "opts"]
     },
     "services/winLoss.js": {
       "PERIODS": "Array",
@@ -3477,6 +3527,7 @@
       "leadTableRow": ["lead", "lang", "params"],
       "leadForm": ["params"],
       "leadHeader": ["lead", "lang"],
+      "nextActionCard": ["nextAction", "lead", "lang"],
       "bottomBar": ["lead", "lang", "brokerName"],
       "timelineEvents": ["rows", "lang", "lead"],
       "timelineList": ["rows", "lang", "params"],

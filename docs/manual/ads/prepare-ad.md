@@ -16,7 +16,7 @@ updated: 2026-12-20
 1. افتح «الإعلانات» من القايمة.
    ![صفحة الإعلانات](../_assets/prepare-ad--step-1.ar.webp)
 2. في «الكمبوندات»، راجع وصف الكمبوندات أو اعمل «نسختنا» لو عايز تعدل الوصف.
-   ![تبويب الكمبوندات](../_assets/prepare-ad--step-2.ar.webp)
+   ![تبويب الكمبوندات](../_assets/prepare-ad--step-1.ar.webp)
 3. في «شكل الإعلان»، اختار المقدمة والخاتمة وسطر عن الشركة والفقرات اللي تظهر.
    ![تبويب شكل الإعلان](../_assets/prepare-ad--step-3.ar.webp)
 4. في «اللوجو على الصور»، اختار مكان اللوجو وحجمه وشفافيته.
@@ -43,7 +43,7 @@ At the end you get a ready-to-post ad with your agency logo on the photos.
 1. Open "Ads" from the menu.
    ![Ads page](../_assets/prepare-ad--step-1.en.webp)
 2. Under "Compounds", check compound descriptions or customize your own version.
-   ![Compounds tab](../_assets/prepare-ad--step-2.en.webp)
+   ![Compounds tab](../_assets/prepare-ad--step-1.en.webp)
 3. Under "Ad style", set the intro, closing line, agency bio, and block order.
    ![Ad style tab](../_assets/prepare-ad--step-3.en.webp)
 4. Under "Logo on photos", pick the logo corner, size, and opacity.

@@ -18,6 +18,7 @@ const TgInit = require("../../domain/tgInitData");
 const TgLink = require("../../lib/tgLink");
 const Passkeys = require("../../services/passkeys");
 const TrialSignup = require("../../services/trialSignup");
+const WaUsage = require("../../services/waUsage");
 const { getConfig } = require("../../config");
 const S = require("../session");
 const { html } = require("../html");
@@ -47,7 +48,7 @@ const tooMany = (page, req, res, gate) => {
 
 const waNumberOf = () => (getConfig().whatsapp.enabled ? Phone.normalizePhone(process.env.WHATSAPP_BUSINESS_PHONE || "") : "");
 
-function loginForm({ pre, next, message = null, lang = "ar", waAvailable = Boolean(waNumberOf()) }) {
+function loginForm({ pre, next, message = null, lang = "ar", waAvailable = false }) {
   const bot = getConfig().telegram.botUsername;
   const botUrl = /^[A-Za-z0-9_]{5,32}$/.test(bot || "") ? `https://t.me/${bot}` : null;
   return html`<div class="card auth">
@@ -77,18 +78,48 @@ function loginForm({ pre, next, message = null, lang = "ar", waAvailable = Boole
 </div>`;
 }
 
-function waLoginPage({ pre, next, url, pollToken, expiresMinutes, lang = "ar" }) {
-  return html`<div class="ui-card auth stack" data-wa-login-poll data-poll-token="${pollToken}" data-csrf="${pre}" data-next="${next}" data-expires-minutes="${expiresMinutes}" data-expired-msg="${L(lang, "الطلب انتهى. ارجع وحاول تاني.", "This request expired. Go back and try again.")}" data-notfound-msg="${L(lang, "ملقيناش حساب مسجل بالرقم ده.", "We couldn't find an account for this number.")}" data-csrf-msg="${L(lang, "الجلسة انتهت. ارجع وابدأ الدخول من الأول.", "Your session expired. Go back and start sign-in again.")}" data-ratelimit-msg="${L(lang, "محاولات كتير في وقت قصير. استنى شوية وحاول تاني.", "Too many attempts. Wait a moment and try again.")}" data-error-msg="${L(lang, "حصلت مشكلة في الاتصال. اتأكد من النت وجرّب تاني.", "Connection error. Check your internet and try again.")}">
+const codeInput = (lang) => html`<label>${L(lang, "الكود (6 أرقام)", "Code (6 digits)")} <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9٠-٩]{6}" maxlength="6" required dir="ltr"></label>`;
+
+const waOffText = (lang) => L(lang, "الدخول بواتساب مش متاح دلوقتي. ادخل بتيليجرام.", "WhatsApp sign-in isn't available right now. Use Telegram.");
+
+// What the typed-code screen says for a progress status or a refused code.
+function waText(lang, key) {
+  const texts = {
+    code_sent: ["بعتنالك الكود على واتساب. صالح 10 دقايق.", "We sent your code on WhatsApp. It works for 10 minutes."],
+    mismatch: ["الرسالة جت من رقم تاني. ابعتها من الرقم اللي كتبته.", "The message came from another number. Send it from the number you entered."],
+    wrong_code: ["الكود مش صح. راجعه وجرّب تاني.", "That code isn't right. Check it and try again."],
+    locked: ["جربت 5 مرات. ابدأ من الأول عشان يوصلك كود جديد.", "That was 5 tries. Start again to get a new code."],
+    too_many: ["طلبت أكواد كتير النهارده. ادخل بتيليجرام أو جرّب بكرة.", "Too many codes today. Use Telegram or try tomorrow."],
+    send_failed: ["معرفناش نبعت الكود. ابدأ من الأول أو ادخل بتيليجرام.", "We couldn't send the code. Start again or use Telegram."],
+    expired: ["الطلب انتهى. ابدأ من الأول.", "This request expired. Start again."],
+    not_found: ["ملقيناش حساب مسجل بالرقم ده.", "We couldn't find an account for this number."]
+  };
+  return texts[key] ? L(lang, ...texts[key]) : waOffText(lang);
+}
+
+// url: the ready WhatsApp message (first view, which also polls). Without it: a wrong or dead code, shown after a submit.
+function waLoginPage({ pre, next, url = null, pollToken, expiresMinutes, lang = "ar", error = null }) {
+  const again = `/app/login?next=${encodeURIComponent(next)}`;
+  const dead = error && error !== "wrong_code";
+  const msg = (key) => waText(lang, key);
+  return html`<div class="ui-card auth stack"${url ? html` data-wa-login-poll data-poll-token="${pollToken}" data-csrf="${pre}" data-expires-minutes="${expiresMinutes}" data-code_sent-msg="${msg("code_sent")}" data-mismatch-msg="${msg("mismatch")}" data-not_found-msg="${msg("not_found")}" data-capped-msg="${msg("capped")}" data-send_failed-msg="${msg("send_failed")}" data-too_many-msg="${msg("too_many")}" data-locked-msg="${msg("locked")}" data-expired-msg="${msg("expired")}" data-csrf-msg="${L(lang, "الجلسة انتهت. ارجع وابدأ الدخول من الأول.", "Your session expired. Go back and start sign-in again.")}" data-error-msg="${L(lang, "حصلت مشكلة في الاتصال. اتأكد من النت وجرّب تاني.", "Connection error. Check your internet and try again.")}"` : ""}>
   <div class="auth-head">
     <span class="auth-mark" aria-hidden="true">${MARK}</span>
     ${Kit.pageHeading({ title: L(lang, "أكّد دخولك على واتساب", "Confirm sign-in on WhatsApp") })}
-    <p class="muted">${L(lang, `دوس الزرار تحت وابعت الرسالة اللي هتظهرلك من نفس رقم موبايلك المسجل. صالح ${expiresMinutes} دقيقة.`, `Tap below and send the pre-filled message from your registered mobile number. Valid for ${expiresMinutes} minutes.`)}</p>
+    ${url ? html`<p class="muted">${L(lang, "ابعت الرسالة الجاهزة من نفس الرقم، وهيوصلك كود على واتساب. اكتبه هنا.", "Send the ready message from the same number. You'll get a code on WhatsApp. Type it here.")}</p>` : ""}
   </div>
-  ${Kit.button({ href: url, label: L(lang, "افتح واتساب وابعت الرسالة", "Open WhatsApp & send message"), attrs: { target: "_blank", rel: "noopener", "data-wa-open": "" } })}
-  <p class="muted" role="status" data-wa-status>${L(lang, "مستنيين رسالتك… الصفحة هتفتح لوحدها أول ما الرسالة توصل.", "Waiting for your message… this page will sign you in automatically.")}</p>
+  ${url ? Kit.button({ href: url, label: L(lang, "افتح واتساب وابعت الرسالة", "Open WhatsApp & send message"), attrs: { target: "_blank", rel: "noopener", "data-wa-open": "" } }) : ""}
+  ${url ? html`<p class="muted" role="status" data-wa-status>${L(lang, "مستنيين رسالتك…", "Waiting for your message…")}</p>` : Kit.notice({ tone: "bad", text: msg(error) })}
+  ${dead ? "" : html`<form method="post" action="/app/login/whatsapp/verify" class="stack">
+    <input type="hidden" name="_csrf" value="${pre}">
+    <input type="hidden" name="next" value="${next}">
+    <input type="hidden" name="pollToken" value="${pollToken}">
+    ${codeInput(lang)}
+    ${Kit.button({ label: L(lang, "دخول", "Sign in") })}
+  </form>`}
   <p class="row">
-    ${Kit.button({ href: `/app/login?next=${encodeURIComponent(next)}`, variant: "quiet", size: "sm", label: L(lang, "حاول تاني", "Try again"), attrs: { "data-wa-retry": "", hidden: "" } })}
-    ${Kit.button({ href: `/app/login?next=${encodeURIComponent(next)}`, variant: "quiet", size: "sm", label: L(lang, "رجوع", "Back") })}
+    ${Kit.button({ href: again, variant: "quiet", size: "sm", label: L(lang, "حاول تاني", "Try again"), attrs: { "data-wa-retry": "", ...(dead ? {} : { hidden: "" }) } })}
+    ${Kit.button({ href: again, variant: "quiet", size: "sm", label: L(lang, "رجوع", "Back") })}
   </p>
 </div>`;
 }
@@ -106,7 +137,7 @@ function codeForm({ pre, next, phone, message = null, lang = "ar" }) {
     <input type="hidden" name="_csrf" value="${pre}">
     <input type="hidden" name="next" value="${next}">
     <input type="hidden" name="phone" value="${phone}">
-    <label>${L(lang, "الكود (6 أرقام)", "Code (6 digits)")} <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9٠-٩]{6}" maxlength="6" required dir="ltr"></label>
+    ${codeInput(lang)}
     <button type="submit">${L(lang, "دخول", "Sign in")}</button>
   </form>
   <p class="muted">${Kit.button({ href: "/app/login", label: L(lang, "ارجع وابعت لينك بدل كده", "Go back and send a link instead"), variant: "quiet", size: "sm" })}</p>
@@ -120,10 +151,12 @@ const expiredPage = (lang) => html`<div class="card notice bad">
 </div>`;
 
 function register(web, { pool, page }) {
-  web.get("/login", S.noStore, (req, res) => {
+  const waOn = async () => Boolean(waNumberOf()) && (await WaUsage.authAvailable(pool));
+
+  web.get("/login", S.noStore, async (req, res) => {
     if (req.session) return res.redirect(303, S.safeNext(req.query.next));
     const pre = S.issuePreToken(req, res);
-    return page(req, res, { title: L(req.lang, "الدخول", "Sign in"), langSwitch: true, body: loginForm({ pre, next: S.safeNext(req.query.next), lang: req.lang }) });
+    return page(req, res, { title: L(req.lang, "الدخول", "Sign in"), langSwitch: true, body: loginForm({ pre, next: S.safeNext(req.query.next), lang: req.lang, waAvailable: await waOn() }) });
   });
 
   // Asking for a link on the web: the answer is the same whether or not the number is registered.
@@ -133,7 +166,8 @@ function register(web, { pool, page }) {
     if (!ipGate.allowed) return tooMany(page, req, res, ipGate);
     const phone = Onboarding.normalizeEgyptMobile(req.body.phone) || String(req.body.phone || "").replace(/\D/g, "");
     if (phone.length >= 8) {
-      const phoneGate = await RateLimit.hit(pool, `login_request:phone:${phone}`, RateLimit.LIMITS.loginRequestPhone);
+      // WhatsApp: per phone + IP, so a stranger cannot use up someone else's number.
+      const phoneGate = await RateLimit.hit(pool, `login_request:phone:${phone}${req.body.mode === "whatsapp" ? `:ip:${req.ip}` : ""}`, RateLimit.LIMITS.loginRequestPhone);
       if (!phoneGate.allowed) return tooMany(page, req, res, phoneGate);
       if (req.body.mode === "whatsapp") {
         const waNumber = waNumberOf();
@@ -141,9 +175,9 @@ function register(web, { pool, page }) {
         const pre = S.issuePreToken(req, res);
         if (r.error) {
           const msg = r.error === "whatsapp_off"
-            ? L(req.lang, "الدخول عن طريق واتساب مش متاح دلوقتي.", "WhatsApp sign-in isn't available right now.")
+            ? waOffText(req.lang)
             : L(req.lang, "اكتب رقم موبايل مصري صحيح.", "Enter a valid Egyptian mobile number.");
-          return page(req, res, { title: L(req.lang, "الدخول", "Sign in"), langSwitch: true, body: loginForm({ pre, next: S.safeNext(req.body.next), lang: req.lang, message: msg }) }, r.error === "whatsapp_off" ? 503 : 422);
+          return page(req, res, { title: L(req.lang, "الدخول", "Sign in"), langSwitch: true, body: loginForm({ pre, next: S.safeNext(req.body.next), lang: req.lang, message: msg, waAvailable: await waOn() }) }, r.error === "whatsapp_off" ? 503 : 422);
         }
         return page(req, res, {
           title: L(req.lang, "الدخول بواتساب", "WhatsApp sign-in"),
@@ -184,11 +218,13 @@ function register(web, { pool, page }) {
       });
     }
     const pre = S.issuePreToken(req, res);
+    const waAvailable = await waOn();
     return page(req, res, {
       title: L(req.lang, "الدخول", "Sign in"),
       langSwitch: true,
       body: loginForm({
         pre,
+        waAvailable,
         next: S.safeNext(req.body.next),
         lang: req.lang,
         message: L(
@@ -200,18 +236,31 @@ function register(web, { pool, page }) {
     });
   });
 
-  // Polling endpoint for inbound WhatsApp sign-in (same zero-outbound flow as the mobile app).
+  // WhatsApp sign-in progress (never a session); the typed code below signs in.
   web.post("/login/whatsapp/status", S.noStore, async (req, res) => {
     if (!S.verifyPreToken(req)) return res.status(403).json({ error: "csrf" });
-    const ipGate = await RateLimit.hit(pool, `wa_login_poll:ip:${req.ip}`, { limit: 120, windowSec: 300 });
-    if (!ipGate.allowed) return res.set("Retry-After", String(ipGate.retryAfterSec)).status(429).json({ error: "too_many" });
-    const r = await TrialSignup.consumeWaLogin(pool, req.body?.pollToken);
-    if (r.status !== "verified") return res.json({ status: r.status });
+    const gate = await TrialSignup.pollGate(pool, req.ip, req.body?.pollToken);
+    if (!gate.allowed) return res.set("Retry-After", String(gate.retryAfterSec)).status(429).json({ error: "too_many" });
+    return res.json(await TrialSignup.loginStatus(pool, req.body?.pollToken));
+  });
+
+  web.post("/login/whatsapp/verify", S.noStore, async (req, res) => {
+    res.set("Referrer-Policy", "no-referrer");
+    if (!S.verifyPreToken(req)) return res.status(403).send("Invalid or missing CSRF token");
+    const ipGate = await RateLimit.hit(pool, `login_confirm:ip:${req.ip}`, RateLimit.LIMITS.loginConfirmIp);
+    if (!ipGate.allowed) return tooMany(page, req, res, ipGate);
+    const next = S.safeNext(req.body.next);
+    const r = await TrialSignup.confirmWaLogin(pool, req.body.pollToken, req.body.code);
+    if (!r.ok) {
+      logOperation(pool, { operation_type: "web_login_wa_code", status: "failed", metadata: { ip: req.ip } });
+      const pre = S.issuePreToken(req, res);
+      return page(req, res, { title: L(req.lang, "الدخول بواتساب", "WhatsApp sign-in"), langSwitch: true, body: waLoginPage({ pre, next, pollToken: String(req.body.pollToken || ""), lang: req.lang, error: r.error }) }, 422);
+    }
     if (req.sid) await WebAuth.revokeSession(pool, req.sid);
     const { sid } = await WebAuth.createSession(pool, r.broker, { userAgent: req.get("user-agent") });
     S.setSessionCookie(res, sid);
-    logOperation(pool, { agency_id: r.broker.agency_id, broker_id: r.broker.id, operation_type: "web_login_wa_poll", metadata: { ip: req.ip } });
-    return res.json({ status: "verified", next: S.safeNext(req.body?.next) });
+    logOperation(pool, { agency_id: r.broker.agency_id, broker_id: r.broker.id, operation_type: "web_login_wa_code", metadata: { ip: req.ip } });
+    return res.redirect(303, next || "/app/");
   });
 
   // Mini App: the website opened from the Telegram bot. The page hands Telegram's signed initData (from the URL

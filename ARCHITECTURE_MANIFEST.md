@@ -163,6 +163,13 @@
   | `191_lease_assign.sql` | Tenant number on a lease (`leases.tenant_phone`), earlier lease terms (`lease_history`) and lease follow-up notes (`lease_notes`). |
   | `192_wa_verify_poll.sql` | `trial_signups.poll_token_hash` / `verified_broker_id` and `wa_login_requests` (RLS on) for zero-outbound inbound WhatsApp verification and returning login polling. |
   | `193_web_imports_batch_idx.sql` | Partial index `web_imports_batch_id_idx` on `(agency_id, broker_id, (payload->'batch'->>'id'))` for fast lookup of split Excel import batch parts. |
+  | `194_call_outcomes.sql` | Expands `leads_last_call_outcome_check` with `busy`, `interested`, `not_interested`, `wrong_number`, and `call_later`. |
+  | `195_viewing_reminders.sql` | Adds independent `reminded_steps` and `reminded_at` tracking on `viewings` with reset triggers so calls and viewings receive separate reminders without duplicates. |
+  | `196_lead_matches_price_basis.sql` | Adds `alerted_currency` and `alerted_rent_period` to `lead_matches` so currency or monthly/yearly switches never trigger false price-drop alerts. |
+  | `197_unit_reports.sql` | Adds `unit_reports` (RLS on, one open report per agency/listing/kind) for broker price-change / sold / unavailable reports reviewed by data entry and managers. |
+  | `198_lead_matches_actions.sql` | Adds `shortlisted` status, `dismiss_reason`, and `updated_at` to `lead_matches`. |
+  | `199_flyer_cache_documents.sql` | Clears `flyer_cache` on units whose only images are internal (`document` / `unrelated`), so old flyers with contracts are made again. |
+  | `200_wa_codes_usage.sql` | WhatsApp sign-in/sign-up with a typed code (`code_hash`, `code_expires_at`, `code_attempts`, `fail_reason`), monthly message counter `wa_usage`; clears old poll tokens. |
 
 * **Non-Blocking Port Binding:** The HTTP server (`app.listen`) must bind immediately to `process.env.PORT` to satisfy Render health probes within the platform's timeout window. Heavy initialization tasks (font loading, recovery routines) must run asynchronously in the background.
 * **Graceful Termination & Drain Protocol:** On `SIGTERM` or `SIGINT`, the service enters a draining state:

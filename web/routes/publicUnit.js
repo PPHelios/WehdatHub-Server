@@ -43,7 +43,8 @@ const money = (n, lang, currency = "EGP") => `${num(n)} ${currency === "EGP" ? L
 const INTEREST_ERRORS = {
   name: ["اكتب اسمك.", "Enter your name."],
   phone: ["اكتب رقم موبايل صحيح.", "Enter a valid mobile number."],
-  rate: ["طلبات كتير؛ جرب بعد شوية.", "Too many requests; try again later."]
+  rate: ["طلبات كتير؛ جرب بعد شوية.", "Too many requests; try again later."],
+  no_contact: ["مفيش حد متاح يرد على الطلب دلوقتي. جرب تكلم الشركة على طول.", "No one is available to receive requests right now. Please contact the agency directly."]
 };
 
 const FACT_ICONS = [
@@ -419,7 +420,8 @@ function mountPublic(app, { pool, assets }) {
     const broker = resolved.broker?.is_active
       ? resolved.broker
       : await Leads.firstActiveManager(pool, listing.agency_id);
-    if (listing.status !== "active" || !broker) return render(req, res, ctx, {}, 410);
+    if (listing.status !== "active") return render(req, res, ctx, {}, 410);
+    if (!broker) return render(req, res, ctx, { error: "no_contact", values }, 503);
     // A bot filled the hidden field: look successful, keep nothing.
     if (body.website) return done();
     if (!values.name) return render(req, res, ctx, { error: "name", values }, 400);

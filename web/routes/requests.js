@@ -36,6 +36,7 @@ function register(web, { pool, page }) {
       title: L(lang, "طلبات الليدز", "Client requests"),
       nav: "requests",
       body: html`<h1>${L(lang, "طلبات الليدز", "Client requests")}</h1>
+${req.query.alertsOff ? Kit.notice({ tone: "warn", text: L(lang, ...require("../../services/savedSearches").ALERTS_OFF) }) : ""}
 ${err ? html`<p class="notice" role="alert" data-error>${err[lang === "en" ? 1 : 0]}</p>` : ""}
 <details class="card sheet"${req.query.error ? " open" : ""}>
   <summary><span class="ui-row">${icon("plus", 18)} ${L(lang, "طلب جديد", "New request")}</span></summary>
@@ -73,6 +74,7 @@ ${out.pages > 1
   web.post("/requests", async (req, res) => {
     const out = await Requests.add(pool, req.session.broker, { q: req.body.q, lead: req.body.lead });
     if (out.error) return res.redirect(303, `/app/requests?error=${out.error}`);
+    if (out.alertsBlocked) return res.redirect(303, "/app/requests?alertsOff=1");
     return res.redirect(303, out.lead ? `/app/leads/${out.lead.ref}#requests` : "/app/requests");
   });
 

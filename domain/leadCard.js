@@ -109,8 +109,9 @@ function timelineLine(ev, lang) {
         return d.colleague ? L(lang, "📨 زميل حاول يسجله تاني", "📨 A colleague tried to add them again") : L(lang, "📨 سأل تاني", "📨 Asked again");
       case "assigned": {
         const explanation = routingExplanation(d, lang);
-        if (explanation) return `🧑‍💼 ${explanation}`;
-        return d.to_name ? L(lang, `🧑‍💼 اتسلم لـ ${d.to_name}`, `🧑‍💼 Assigned to ${d.to_name}`) : L(lang, "🧑‍💼 رجع للمجموعة", "🧑‍💼 Back to the unassigned pool");
+        const note = d.handover_note ? ` — ${d.handover_note}` : "";
+        if (explanation) return `🧑‍💼 ${explanation}${note}`;
+        return (d.to_name ? L(lang, `🧑‍💼 اتسلم لـ ${d.to_name}`, `🧑‍💼 Assigned to ${d.to_name}`) : L(lang, "🧑‍💼 رجع للمجموعة", "🧑‍💼 Back to the unassigned pool")) + note;
       }
       case "stage":
         return `➡️ ${Stages.stageLabel(d.to, lang)}${d.lost_reason ? ` (${d.lost_reason})` : ""}`;
@@ -158,7 +159,7 @@ function whoHint(lead, lang = "ar", now = new Date()) {
   const digits = String((lead.phones || [])[0] || "").replace(/\D/g, "");
   const parts = digits ? [`…${digits.slice(-4)}`] : [];
   const at = lead.last_contact_at ? new Date(lead.last_contact_at) : null;
-  if (!at) parts.push(L(lang, "لسه محدش كلمه", "not contacted yet"));
+  if (!at) parts.push(lead.last_call_outcome ? L(lang, "اتجرب ومردش", "tried, no answer") : L(lang, "لسه محدش كلمه", "not contacted yet"));
   else {
     const days = Math.max(0, Math.floor((now - at) / 86400000));
     const ago = days === 2 ? "من يومين" : days >= 3 && days <= 10 ? `من ${days} أيام` : `من ${days} يوم`;

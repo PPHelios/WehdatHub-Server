@@ -73,6 +73,26 @@ describe("price drops (6.5)", () => {
     await h.query("UPDATE listings SET price_value = 7000000, updated_at = NOW() WHERE code = 'HP-1'");
     expect((await run()).drops).toBe(0);
   });
+
+  test("switching currency or rent period refreshes the baseline without firing a false price drop", async () => {
+    await lead();
+    await h.insertListing({ code: "FX-1", compound: "Hyde Park", price_value: 8.8e6, details: { currency: "EGP" } });
+    expect((await run()).matches).toBe(1);
+    // Switch EGP 8.8M -> USD 150k (~8.25M at default 55): huge raw-number drop, zero false drop alert.
+    await h.query("UPDATE listings SET price_value = 150000, details = '{\"currency\":\"USD\"}'::jsonb, updated_at = NOW() WHERE code = 'FX-1'");
+    expect((await run()).drops).toBe(0);
+    // Now a genuine 5% drop within USD fires once.
+    await h.query("UPDATE listings SET price_value = 142000, updated_at = NOW() WHERE code = 'FX-1'");
+    expect((await run()).drops).toBe(1);
+
+    const rentFilters = { listing_type: "rent", property_types: ["apartment"], places: [{ kind: "compound", key: "hyde_park" }], price_max: 40000 };
+    await lead("colleague", "01112345678", rentFilters);
+    await h.insertListing({ code: "RENT-P", compound: "Hyde Park", listing_type: "rent", price_value: 360000, details: { rent_period: "yearly" } });
+    expect((await run()).matches).toBe(1);
+    // Switch yearly 360k -> monthly 25k: huge raw-number drop, zero false drop alert.
+    await h.query("UPDATE listings SET price_value = 25000, details = '{\"rent_period\":\"monthly\"}'::jsonb, updated_at = NOW() WHERE code = 'RENT-P'");
+    expect((await run()).drops).toBe(0);
+  });
 });
 
 describe("daily cap on match alerts (6.5)", () => {

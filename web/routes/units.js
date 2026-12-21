@@ -41,6 +41,9 @@ const Vis = require("../../lib/visibility");
 
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
+const UnitReports = require("../../services/unitReports");
+const REPORT_KINDS = { price_change: ["السعر اتغير", "Price changed"], sold: ["اتباعت أو اتأجرت", "Sold or rented"], unavailable: ["مش متاحة حالياً", "Unavailable"] };
+const seesReports = (broker) => Authz.isManager(broker) || Authz.isDataEntry(broker);
 const STATUSES = ["active", "sold", "archived"];
 const UNITS_PAGE = 20;
 const { PROPERTY_TYPES } = require("../../domain/fieldRules");
@@ -55,7 +58,7 @@ const { FURNISHING_STATUSES, FINISHING_STATUSES } = require("../../domain/furnis
 
 // photosOnly: leave out contract / unrelated photos (the unit page for other brokers, and anything sent to a client).
 async function imagesOf(pool, listing, { photosOnly = false } = {}) {
-  const { rows } = await pool.query(`SELECT id, url, position FROM listing_images WHERE listing_id = $1 AND agency_id = $2${photosOnly ? " AND (role IS NULL OR role NOT IN ('document', 'unrelated'))" : ""} ORDER BY position`, [
+  const { rows } = await pool.query(`SELECT id, url, position, role FROM listing_images WHERE listing_id = $1 AND agency_id = $2${photosOnly ? " AND (role IS NULL OR role NOT IN ('document', 'unrelated'))" : ""} ORDER BY position`, [
     listing.id,
     listing.agency_id
   ]);
@@ -227,6 +230,7 @@ function register(web, { pool, page }) {
     const opt = (v, cur, label) => html`<option value="${v}"${v === cur ? html` selected` : ""}>${label}</option>`;
     const lab = (map, key) => (lang === "en" ? map[key][1] : map[key][0]);
     const pages = Math.max(1, Math.ceil(total / UNITS_PAGE));
+    const reports = seesReports(broker) ? (await UnitReports.listOpen(pool, broker)).total : 0;
     // A data entry person has no Today: the units nobody has confirmed (agency-wide) sit above their list instead.
     const oldStrip = Authz.isDataEntry(broker) && status === "active" && !(Number(req.query.page) > 0) ? TodayCards.oldUnitsCard({ oldUnits: await Today.oldUnitsFor(pool, broker) }, lang === "en", req.session.csrf, req.originalUrl) : "";
     return page(req, res, {
@@ -271,6 +275,7 @@ ${review ? html`<p>${L(lang, "راجع الوحدات اللي عدّى عليه
 <div class="row units-shortcuts small">
   <a class="ui-chip" href="${link({ mine: mine ? "" : "1", page: "" })}"${mine ? html` aria-pressed="true"` : ""}>${icon(mine ? "check" : "leads", 16)} ${L(lang, "وحداتي بس", "Mine only")}</a>
   ${Authz.isAgencyOwner(broker) ? html`<a class="ui-chip" href="${link({ private: onlyPrivate ? "" : "1", page: "" })}"${onlyPrivate ? html` aria-pressed="true"` : ""}>⭐ ${L(lang, "VIP", "VIP")}</a>` : ""}
+  ${reports ? html`<a class="ui-chip" href="/app/unit-reports" data-unit-reports>${icon("bell", 16)} ${L(lang, "بلاغات الوحدات", "Unit reports")} <span class="unit-count">${reports}</span></a>` : ""}
   <a class="ui-btn quiet" href="/app/insights">${icon("chart", 17)} ${L(lang, "أسعار المتر", "Prices per m²")}</a>
 </div>
 ${rows.length
@@ -292,6 +297,48 @@ ${Kit.pager({ page: pageNo + 1, pages, lang, link: (n) => link({ page: n - 1 }) 
   }
   web.get("/units", (req, res) => unitsList(req, res));
 
+  web.post("/units/:code/report", async (req, res) => {
+    const { broker } = req.session;
+    const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
+    if (!listing) return res.status(404).send(L(langOf(req), "مش موجود", "Not found"));
+    const out = await require("../../services/unitReports").report(pool, broker, listing, {
+      kind: req.body.kind,
+      suggestedPrice: req.body.suggested_price,
+      suggestedCurrency: req.body.suggested_currency,
+      note: req.body.note
+    });
+    if (out.error) return res.status(out.error === "not_found" ? 404 : 422).send(L(langOf(req), "راجع بيانات البلاغ.", "Check the report details."));
+    return res.redirect(303, `/app/units/${encodeURIComponent(listing.code)}?reported=1`);
+  });
+  web.get("/unit-reports", async (req, res) => {
+    const lang = langOf(req);
+    const { broker } = req.session;
+    if (!seesReports(broker)) return res.status(403).send(L(lang, "مش مسموح.", "Not allowed."));
+    const pageNo = Math.max(1, Math.min(parseInt(req.query.page, 10) || 1, 1000));
+    const { items, total } = await UnitReports.listOpen(pool, broker, { offset: (pageNo - 1) * UnitReports.PAGE });
+    const action = (r, status, label, variant, glyph) => html`<form method="post" action="/app/unit-reports/${r.id}/resolve"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="status" value="${status}">${Kit.button({ label, variant, size: "sm", icon: glyph })}</form>`;
+    return page(req, res, {
+      title: L(lang, "بلاغات الوحدات", "Unit reports"),
+      nav: "units",
+      body: html`${Kit.pageHeading({ title: L(lang, "بلاغات الوحدات", "Unit reports"), glyph: "bell", back: { href: "/app/units", label: L(lang, "الوحدات", "Units") } })}
+${items.length
+  ? html`<p class="ui-muted">${L(lang, `${total} بلاغ مفتوح. «تمام اتحل» مش بيغيّر حاجة في الوحدة.`, `${total} open report(s). "Resolved" does not change the unit.`)}</p>
+<ul class="results">${items.map((r) => html`<li data-report="${r.id}">${Kit.card({ as: "div", cls: "tracking-record", body: html`
+  <a class="tracking-title" href="/app/units/${encodeURIComponent(r.code)}"><strong><bdi dir="ltr">${r.code}</bdi>${r.title ? html` · ${r.title}` : ""}</strong></a>
+  <span class="ui-pill">${L(lang, ...REPORT_KINDS[r.kind])}</span>
+  ${r.suggested_price ? html`<span>${L(lang, "السعر المقترح", "Suggested price")}: ${Describe.money(Number(r.suggested_price), lang, r.suggested_currency || "EGP")}</span>` : ""}
+  ${r.note ? html`<span>${r.note}</span>` : ""}
+  <span class="ui-muted">${L(lang, "آخر بلاغ من", "Reported by")} <bdi>${r.reported_by_name}</bdi>${r.report_count > 1 ? L(lang, ` · اتبلغ ${r.report_count} مرات`, ` · reported ${r.report_count} times`) : ""}</span>
+  <div class="row">${action(r, "resolved", L(lang, "تمام اتحل", "Resolved"), undefined, "check")}${action(r, "dismissed", L(lang, "تجاهل", "Dismiss"), "quiet", "trash")}</div>` })}</li>`)}</ul>
+${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, link: (n) => `/app/unit-reports?page=${n}` })}`
+  : emptyState({ lang, total0: true, text: L(lang, "مفيش بلاغات مفتوحة.", "No open reports."), action: Kit.button({ href: "/app/units", label: L(lang, "رجوع للوحدات", "Back to units") }) })}`
+    });
+  });
+  web.post("/unit-reports/:id/resolve", async (req, res) => {
+    const out = await require("../../services/unitReports").resolve(pool, req.session.broker, req.params.id, { status: req.body.status || "resolved" });
+    if (out.error) return res.status(out.error === "forbidden" ? 403 : 404).send(L(langOf(req), "مش مسموح.", "Not allowed."));
+    return res.redirect(303, "/app/unit-reports");
+  });
   web.post("/units/:code/colleague", async (req, res) => {
     const { broker } = req.session;
     const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
@@ -505,7 +552,7 @@ ${Kit.pager({ page: pageNo + 1, pages, lang, link: (n) => link({ page: n - 1 }) 
     if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return next();
     const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
     if (!listing || !Authz.canView(broker, listing)) return next();
-    const { rows } = await pool.query("SELECT url FROM listing_images WHERE id = $1 AND listing_id = $2 AND agency_id = $3", [
+    const { rows } = await pool.query(`SELECT url FROM listing_images WHERE id = $1 AND listing_id = $2 AND agency_id = $3 AND ${Store.SHOWABLE}`, [
       req.params.id,
       listing.id,
       listing.agency_id
@@ -687,6 +734,7 @@ ${Kit.pager({ page: pageNo + 1, pages, lang, link: (n) => link({ page: n - 1 }) 
       title: listing.code,
       nav: "units",
       body: html`<article class="card unit-card unit-detail" data-code="${listing.code}">
+  ${req.query.reported ? Kit.notice({ tone: "ok", text: L(lang, "بلاغك وصل للمدير.", "Your report reached the manager.") }) : ""}
   ${req.query.saved ? html`<div class="notice card ok" data-saved>${icon("check", 17)} ${L(lang, "اتحفظت", "Saved")} <a class="ui-btn quiet sm" href="/app/units/new">${icon("plus", 17)} ${L(lang, "ضيف وحدة تانية", "Add another unit")}</a></div>` : ""}
   <div class="unit-head"><h1 dir="ltr">${listing.code}</h1><span class="uc-pill unit-state tone-${({ active: "ok", sold: "info", deleted: "bad" })[listing.status] || "neutral"}">${status}</span>${listing.property_type && Describe.TYPE_LABELS[String(listing.property_type).toLowerCase()] ? html`<span class="uc-pill" data-property-type="${listing.property_type}">${Describe.typeLabel(listing, lang)}</span>` : ""}${listing.is_private ? html`<span class="uc-pill tone-accent">⭐ VIP</span>` : ""}${conf ? html`<span class="unit-confirmed">${icon("check", 15)} ${conf[0].slice(2)}</span>` : ""}</div>
   <div class="unit-overview${images.length ? " unit-overview-photos" : ""}">
@@ -704,6 +752,19 @@ ${Kit.pager({ page: pageNo + 1, pages, lang, link: (n) => link({ page: n - 1 }) 
     <label>${L(lang, "الحالة", "Status")} <select name="status">${[["active", "متاحة", "Available"], ["sold", "اتباعت أو اتأجرت", "Sold or rented"], ["archived", "أرشيف", "Archived"]].map(([status, ar, en]) => html`<option value="${status}"${listing.status === status ? html` selected` : ""}>${L(lang, ar, en)}</option>`)}</select></label>
     <button>${L(lang, "احفظ", "Save")}</button>
   </form></details>` : ""}
+  ${(() => {
+    const isPrimary = listing.inventory_type === "developer_model" || Boolean(listing.is_primary_developer);
+    if (isPrimary || canEdit || Authz.canEditSharedUnit(broker, listing) || listing.status === "deleted") return "";
+    return Kit.card({ collapsible: true, title: L(lang, "بلّغ عن تغيير سعر أو بيع", "Report price change / Sold"), body: html`
+    <form method="post" action="/app/units/${encodeURIComponent(listing.code)}/report" class="stack">
+      <input type="hidden" name="_csrf" value="${req.session.csrf}">
+      <label>${L(lang, "نوع البلاغ", "Report type")} <select name="kind"><option value="price_change">${L(lang, "السعر اتغير", "Price changed")}</option><option value="sold">${L(lang, "اتباعت أو اتأجرت", "Sold or rented")}</option><option value="unavailable">${L(lang, "مش متاحة حالياً", "Unavailable")}</option></select></label>
+      <label>${L(lang, "السعر الجديد (لو اتغير)", "New price (if changed)")} <input name="suggested_price" type="number" min="1" step="any"></label>
+      <label>${L(lang, "العملة", "Currency")} <select name="suggested_currency"><option value="EGP">EGP</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label>
+      <label>${L(lang, "ملاحظة (اختياري)", "Note (optional)")} <input name="note" maxlength="500"></label>
+      ${Kit.button({ label: L(lang, "ابعت للمراجعة", "Send for review") })}
+    </form>` });
+  })()}
   ${market ? marketLine(market, listing, lang) : ""}
   ${historyLine(prices, lang)}
   <div class="unit-actions" id="unit-actions">

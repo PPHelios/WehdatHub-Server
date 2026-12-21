@@ -52,10 +52,12 @@ describe("Aqar Prime large: /api/v1/catalogue", () => {
     const r = await get("/api/v1/catalogue", { bed: "3", max: "5000000" });
     expect(r.status).toBe(200);
     const ids = r.body.projects.items.map((p) => p.id);
-    // Verify in DB that every returned project genuinely has a single offer with bedrooms = 3 AND price <= 5M
+    // One offer must be within budget and be 3 bedrooms, or give no count while its project lists 3 (FIX_PLAN 4.12).
     if (ids.length) {
       const check = await h.query(
-        `SELECT DISTINCT project_id FROM project_offers WHERE agency_id = $1 AND project_id = ANY($2::uuid[]) AND bedrooms = 3 AND price <= 5000000`,
+        `SELECT DISTINCT o.project_id FROM project_offers o JOIN projects p ON p.id = o.project_id
+          WHERE o.agency_id = $1 AND o.project_id = ANY($2::uuid[]) AND o.price <= 5000000
+            AND (o.bedrooms = 3 OR (o.bedrooms IS NULL AND 3 = ANY(p.bedroom_options)))`,
         [agencyId, ids]
       );
       expect(check.map((x) => x.project_id).sort()).toEqual([...ids].sort());

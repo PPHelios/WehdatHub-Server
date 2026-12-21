@@ -18,9 +18,9 @@ updated: 2026-12-20
 3. اكتب المواصفات اللي العميل عايزها في «العميل عايز إيه؟».
    ![مواصفات الطلب](../_assets/client-requests--step-3.ar.webp)
 4. لو الطلب لليد مسجّل، اكتب الكود أو الرقم في «الليد (اختياري): الكود أو الموبايل».
-   ![ربط الليد](../_assets/client-requests--step-4.ar.webp)
+   ![ربط الليد](../_assets/client-requests--step-3.ar.webp)
 5. دوس «حفظ الطلب».
-   ![حفظ الطلب](../_assets/client-requests--step-5.ar.webp)
+   ![حفظ الطلب](../_assets/client-requests--step-3.ar.webp)
 6. راجع طلباتك تحت «الحالية»، ولما الطلب يخلص علّمه عشان ينتقل لـ «اتنفذت».
    ![الطلبات الحالية](../_assets/client-requests--step-6.ar.webp)
 
@@ -42,11 +42,11 @@ At the end the request is saved under "Client requests" and you get an alert whe
 2. Tap "New request".
    ![New request](../_assets/client-requests--step-2.en.webp)
 3. Type what the client wants under "What does the client want?".
-   ![Request details](../_assets/client-requests--step-3.en.webp)
+   ![Request details](../_assets/client-requests--step-2.en.webp)
 4. If the request is for an existing client, enter their code or phone in "Client (optional): reference or phone".
-   ![Link client](../_assets/client-requests--step-4.en.webp)
+   ![Link client](../_assets/client-requests--step-2.en.webp)
 5. Tap "Save the request".
-   ![Save request](../_assets/client-requests--step-5.en.webp)
+   ![Save request](../_assets/client-requests--step-2.en.webp)
 6. Track open items under "Pending"; once fulfilled, they move to the fulfilled tab.
    ![Pending requests](../_assets/client-requests--step-6.en.webp)
 

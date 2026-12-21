@@ -9,6 +9,7 @@ const Card = require("../../domain/leadCard");
 const Stages = require("../../domain/leadStages");
 const Phone = require("../../domain/phone");
 const { PROPERTY_TYPES } = require("../../domain/fieldRules");
+const Places = require("../../domain/places");
 const { typeLabel } = require("../../domain/describe");
 const { phoneField } = require("./phoneHelp");
 const CHECK = 'hx-post="/app/leads/check" data-no-lock hx-trigger="change" hx-target="#dup" hx-include="#lead-form"';
@@ -87,15 +88,28 @@ function brokerLabel(b, lang, now = new Date()) {
   return `${b.name} · ${L(lang, openAr, `${n} open`)}${away ? ` · ${L(lang, "في إجازة", "away")}` : ""}`;
 }
 
+const PREVIEW_ATTRS = { "hx-post": "/app/leads/request-preview", "data-no-lock": true, "hx-trigger": "change, keyup delay:400ms", "hx-target": "#request-preview", "hx-include": "#lead-form" };
+const PREVIEW = Object.entries(PREVIEW_ATTRS).map(([k, v]) => (v === true ? k : `${k}="${v}"`)).join(" ");
+
+function placeOptions(lang) {
+  return Object.keys(Places.COMPOUNDS).map((key) => Places.placeName("compound", key)?.[lang === "en" ? "en" : "ar"]).filter(Boolean);
+}
+
 function requestFields(lang, v = {}, { card = false } = {}) {
-  const title = L(lang, "الليد بيدور على إيه؟ (اختياري)", "What is the lead looking for? (optional)");
+  const title = L(lang, "طلب العميل (اختياري)", "Client request (optional)");
   // On the add form it shows open for a buyer or tenant, as in the app (app.css hides it for a seller or landlord).
+  const selectedTypes = Array.isArray(v.request_type) ? v.request_type : (v.request_type ? [v.request_type] : []);
   const body = html`<div class="fbody grid">
-      <label>${L(lang, "المنطقة أو الكمبوند", "Area or compound")}<input name="request_place" maxlength="120" value="${v.request_place || ""}"></label>
-      <label>${L(lang, "نوع الوحدة", "Unit type")}<select name="request_type"><option value="">—</option>${PROPERTY_TYPES.map((type) => html`<option value="${type}"${sel(v.request_type === type)}>${typeLabel({ property_type: type }, lang)}</option>`)}</select></label>
-      <label><span class="request-sale-budget">${L(lang, "أقصى سعر شراء", "Maximum purchase price")}</span><span class="request-rent-budget">${L(lang, "أقصى إيجار شهري", "Maximum monthly rent")}</span><input name="request_budget" dir="ltr" inputmode="numeric" maxlength="12" value="${v.request_budget || ""}"></label>
-      <label>${L(lang, "العملة", "Currency")}<select name="request_currency">${["EGP", "USD", "EUR"].map((currency) => html`<option${sel(v.request_currency === currency)}>${currency}</option>`)}</select></label>
-    </div>`;
+      <label>${L(lang, "المنطقة أو الكمبوند", "Area or compound")}<input name="request_place" list="request-place-list" maxlength="120" value="${v.request_place || ""}" ${raw(PREVIEW)}></label>
+      <datalist id="request-place-list">${placeOptions(lang).map((name) => html`<option value="${name}"></option>`)}</datalist>
+      <label><span class="request-sale-budget">${L(lang, "أقصى سعر شراء", "Maximum purchase price")}</span><span class="request-rent-budget">${L(lang, "أقصى إيجار شهري", "Maximum monthly rent")}</span><input name="request_budget" dir="ltr" inputmode="numeric" maxlength="12" value="${v.request_budget || ""}" ${raw(PREVIEW)}></label>
+      <label>${L(lang, "العملة", "Currency")}<select name="request_currency" ${raw(PREVIEW)}>${["EGP", "USD", "EUR"].map((currency) => html`<option${sel(v.request_currency === currency)}>${currency}</option>`)}</select></label>
+    </div>
+    <fieldset class="stack"><legend class="ui-form-hint">${L(lang, "نوع الوحدة (تقدر تختار أكتر من نوع)", "Unit type (pick one or more)")}</legend>
+      <div class="pills">${PROPERTY_TYPES.map((type) => Kit.checkbox({ name: "request_type", value: type, checked: selectedTypes.includes(type), label: typeLabel({ property_type: type }, lang), attrs: PREVIEW_ATTRS }))}</div>
+    </fieldset>
+    <div id="request-preview" aria-live="polite"></div>
+    <p class="ui-form-hint">${L(lang, "التنبيهات بتشتغل لما تحدد كمبوند أو منطقة فرعية، نوع وحدة، وميزانية (الطلب الأوسع بيتحفظ من غير تنبيهات).", "Alerts turn on when you pick a compound or subarea, a unit type, and a budget (broader requests save with alerts off).")}</p>`;
   if (card) return html`<section class="card stack lead-request-fields"><h2>${title}</h2>${body}</section>`;
   return html`<details class="fgroup lead-request-fields"${v.request_place || v.request_type || v.request_budget ? raw(" open") : ""}>
     <summary>${title}</summary>
@@ -117,7 +131,7 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
     <h2>✨ ${L(lang, "املأ من الرسالة", "Fill from the message")}</h2>
     <label>${L(lang, "رسالة الليد (انسخها وحطّها هنا)", "The lead's message (paste it here)")}<textarea name="message" rows="4">${v.message || ""}</textarea></label>
     <div class="row">
-      ${Kit.button({ label: L(lang, "املأ من الرسالة", "Fill from message"), type: "button", variant: "quiet", data: { ai: "clients_text" }, attrs: { "hx-post": "/app/leads/extract", "hx-encoding": "multipart/form-data", "hx-include": "#lead-form", "hx-target": "#lead-form", "hx-swap": "outerHTML" } })}
+      ${Kit.button({ label: L(lang, "حوّل الكلام لطلب", "Convert message to request"), type: "button", variant: "quiet", data: { ai: "clients_text" }, attrs: { "hx-post": "/app/leads/extract", "hx-encoding": "multipart/form-data", "hx-include": "#lead-form", "hx-target": "#lead-form", "hx-swap": "outerHTML" } })}
       <button type="button" class="secondary" data-ai="voice_clients" data-voice-target="#lead-form" data-voice-url="/app/leads/extract" data-stop="■ ${L(lang, "إيقاف وإرسال", "Stop and send")}" data-unsupported="${L(lang, "المتصفح ده مش بيدعم التسجيل", "Recording is not supported here")}">🎙️ ${L(lang, "سجّل فويس", "Record voice")} <span class="muted">(${L(lang, `${Credits.costOf("voice")} رصيد`, `${Credits.costOf("voice")} credits`)})</span></button>
       <span class="spinner" aria-hidden="true"></span>
     </div>
@@ -180,6 +194,27 @@ function leadHeader(lead, lang) {
 </article>`;
 }
 
+/** Deterministic next-action card (domain/leadNextAction.js). */
+function nextActionCard(nextAction, lead, lang) {
+  if (!nextAction) return "";
+  const link = (href, label, variant = "quiet", icon) => Kit.button({ href, label, variant, size: "sm", icon });
+  const cta = nextAction.action === "call" && lead.phone_e164
+    ? html`${link(Phone.telUrl(lead.phone_e164), L(lang, "اتصال", "Call"), "main", "phone")} ${link("#follow-up", L(lang, "تحديد ميعاد", "Schedule"))}`
+    : nextAction.action === "schedule_viewing"
+      ? link("#viewing", L(lang, "تفاصيل المعاينة", "Viewing details"))
+      : nextAction.action === "record_outcome"
+        ? link("#viewing", L(lang, "تسجيل النتيجة", "Record outcome"))
+        : nextAction.action === "schedule_follow_up"
+          ? link("#follow-up", L(lang, "حدّد متابعة", "Schedule follow-up"))
+          : "";
+  const tone = { bad: "bad", warn: "warn", ok: "ok" }[nextAction.tone] || "info";
+  return Kit.card({ id: "next-action", data: { "next-action": nextAction.code }, body: html`
+  <div class="lc-top">${Kit.tag({ text: nextAction.code === "closed" ? L(lang, "ملخص الإغلاق", "Closure") : L(lang, "الخطوة الجاية", "Next action"), tone })}${nextAction.at ? html`<span class="ui-muted">${when(nextAction.at, lang)}</span>` : ""}</div>
+  <p><strong>${nextAction.title}</strong></p>
+  ${nextAction.reason ? html`<p class="ui-muted">${nextAction.reason}</p>` : ""}
+  ${cta ? html`<div class="row">${cta}</div>` : ""}` });
+}
+
 /** Fixed bottom bar (mobile first): Call · WhatsApp · Follow-up · Stage. */
 function bottomBar(lead, lang, brokerName = "") {
   const wa = Phone.waMeUrl(lead.phone_e164, L(lead.lang || lang, `أهلاً${lead.name ? ` ${lead.name}` : ""}، معاك ${brokerName}`, `Hello${lead.name ? ` ${lead.name}` : ""}, this is ${brokerName}`));
@@ -212,4 +247,4 @@ function timelineList(rows, lang, { more = false, lead }) {
 </section>`;
 }
 
-module.exports = { brokerLabel, callButtons, requestFields, leadRow, leadTableRow, leadForm, leadHeader, bottomBar, timelineEvents, timelineList, leadPath, when };
+module.exports = { brokerLabel, callButtons, requestFields, leadRow, leadTableRow, leadForm, leadHeader, nextActionCard, bottomBar, timelineEvents, timelineList, leadPath, when };

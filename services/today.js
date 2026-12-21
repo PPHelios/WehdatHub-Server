@@ -332,7 +332,7 @@ async function leadSlaCounts(pool, viewer, ids, now) {
     `SELECT count(*) FILTER (WHERE l.assigned_broker_id IS NOT NULL AND l.created_at < $2)::int AS waiting_over_1h,
             count(*) FILTER (WHERE $3::boolean OR l.assigned_broker_id IS NOT NULL)::int AS uncontacted
        FROM leads l
-      WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.stage = 'new' AND l.last_contact_at IS NULL${ids ? " AND l.assigned_broker_id = ANY($4::uuid[])" : ""}`,
+      WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND ${Stages.neverTriedSql("l.")}${ids ? " AND l.assigned_broker_id = ANY($4::uuid[])" : ""}`,
     args
   );
   return { waitingOver1h: rows[0].waiting_over_1h, uncontacted: rows[0].uncontacted };

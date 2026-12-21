@@ -92,7 +92,7 @@
       if (!window.confirm(msg)) e.preventDefault();
     }, true);
     // After a save: bring the "Saved" notice into view.
-    var ok = document.querySelector(".notice.ok[role=status]");
+    var ok = Array.prototype.find.call(document.querySelectorAll(":is(.notice, .ui-notice).ok[role=status]"), function (n) { return n.offsetParent; });
     if (ok && /[?&]saved=1/.test(location.search)) {
       ok.setAttribute("tabindex", "-1");
       try { ok.scrollIntoView({ block: "start" }); ok.focus({ preventScroll: true }); } catch (e) {}

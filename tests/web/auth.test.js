@@ -225,7 +225,7 @@ describe("asking for a link on the web", () => {
     expect(textOf(await h.text("colleague", "دخول"))).toMatch(/طلبت روابط دخول كتير/);
   });
 
-  test("inbound WhatsApp sign-in fallback polls until verified and sets a session cookie", async () => {
+  test("WhatsApp sign-in: the poll never signs in; the typed code sets the session cookie", async () => {
     const { resetConfig } = require("../../config");
     const TrialSignup = require("../../services/trialSignup");
     const prevEnabled = process.env.WHATSAPP_ENABLED;
@@ -233,6 +233,7 @@ describe("asking for a link on the web", () => {
     process.env.WHATSAPP_ENABLED = "true";
     process.env.WHATSAPP_BUSINESS_PHONE = "201099998888";
     resetConfig();
+    await require("../../services/waUsage").setSwitch(h.pool, true);
     try {
       const agent = request.agent(web());
       const form = await agent.get("/app/login?lang=en");
@@ -244,22 +245,30 @@ describe("asking for a link on the web", () => {
       expect(start.text).toContain('data-wa-retry');
       expect(start.text).toContain('href="/app/login?next=%2Fapp%2Fbilling"');
       expect(start.text).toContain("data-csrf-msg=");
-      expect(start.text).toContain("data-ratelimit-msg=");
       expect(start.text).toContain("data-error-msg=");
       const pollToken = start.text.match(/data-poll-token="([^"]+)"/)[1];
       const waUrl = start.text.match(/href="(https:\/\/wa\.me\/[^"]+)"/)[1];
       const loginToken = decodeURIComponent(waUrl).match(/LOGIN (li_[A-Za-z0-9_-]+)/)[1];
-      const csrf = start.text.match(/data-csrf="([^"]+)"/)[1];
+      let csrf = start.text.match(/data-csrf="([^"]+)"/)[1];
 
       const pending = await agent.post("/app/login/whatsapp/status").type("form").send({ _csrf: csrf, pollToken, next: "/app/billing" });
       expect(pending.status).toBe(200);
       expect(pending.body).toEqual({ status: "pending" });
+      expect(pending.headers["set-cookie"] || []).not.toEqual(expect.arrayContaining([expect.stringMatching(/^aq_sid=/)]));
 
       expect((await TrialSignup.verifyWaLogin(h.pool, loginToken, "201000000001")).ok).toBe(true);
       const done = await agent.post("/app/login/whatsapp/status").type("form").send({ _csrf: csrf, pollToken, next: "/app/billing" });
-      expect(done.status).toBe(200);
-      expect(done.body).toEqual({ status: "verified", next: "/app/billing" });
-      expect(done.headers["set-cookie"].find((c) => c.startsWith("aq_sid="))).toBeTruthy();
+      expect(done.body).toEqual({ status: "code_sent" });
+      const code = h.WA.outbox.filter((e) => e.type === "authCode").pop().text.match(/\b\d{6}\b/)[0];
+      const typed = (value) => agent.post("/app/login/whatsapp/verify").type("form").send({ _csrf: csrf, pollToken, next: "/app/billing", code: value });
+      const bad = await typed(code === "000000" ? "111111" : "000000");
+      expect(bad.status).toBe(422);
+      expect(bad.text).toContain("That code isn&#39;t right");
+      csrf = preOf(bad.text);
+      const ok = await typed(code);
+      expect(ok.status).toBe(303);
+      expect(ok.headers.location).toBe("/app/billing");
+      expect(ok.headers["set-cookie"].find((c) => c.startsWith("aq_sid="))).toBeTruthy();
     } finally {
       if (prevEnabled === undefined) delete process.env.WHATSAPP_ENABLED;
       else process.env.WHATSAPP_ENABLED = prevEnabled;

@@ -32,11 +32,10 @@ async function token(who) {
 }
 const call = async (who, method, path) =>
   request(h.app.app)[method](`/api/v1${path}`).set("Authorization", `Bearer ${await token(who)}`);
+const attention = async (scope = {}) => SmartAttention.build(h.pool, await row("admin"), scope);
 
 test("empty workspace returns all-clear Smart Attention with zero items", async () => {
-  const res = await call("admin", "get", "/attention");
-  expect(res.status).toBe(200);
-  expect(res.body).toMatchObject({ scope: "agency", allClear: true, total: 0, top: [], items: [] });
+  expect(await attention()).toMatchObject({ scope: "agency", allClear: true, total: 0, top: [], items: [] });
 });
 
 test("actionable counts match the exact drill-down lead list counts", async () => {
@@ -115,23 +114,20 @@ test("manager broker/team filters keep exact Smart Attention count parity and re
   await h.query("UPDATE brokers SET team_lead_id = $1 WHERE id = $2", [colleague.id, broker.id]);
 
   // Broker scope sees ONLY broker's 1 overdue call, not colleague's.
-  const bRes = await call("admin", "get", `/attention?broker=${broker.id}`);
-  expect(bRes.status).toBe(200);
-  const bOverdue = bRes.body.items.find((x) => x.id === "overdue_calls");
+  const bRes = await attention({ brokerId: broker.id });
+  const bOverdue = bRes.items.find((x) => x.id === "overdue_calls");
   expect(bOverdue.count).toBe(1);
   expect(bOverdue.action.params).toMatchObject({ tab: "overdue_calls", broker: broker.id });
 
   // Team scope sees BOTH team lead + member (2 overdue calls) and scopes stale_units params.
-  const tRes = await call("admin", "get", `/attention?team=${colleague.id}`);
-  expect(tRes.status).toBe(200);
-  const tOverdue = tRes.body.items.find((x) => x.id === "overdue_calls");
+  const tRes = await attention({ teamLeadId: colleague.id });
+  const tOverdue = tRes.items.find((x) => x.id === "overdue_calls");
   expect(tOverdue.count).toBe(2);
   expect(tOverdue.action.params).toMatchObject({ tab: "overdue_calls", team: colleague.id });
 
   // Foreign broker ID is ignored safely (falls back to agency scope, never leaks rival data).
-  const fRes = await call("admin", "get", `/attention?broker=${h.BROKERS.rival.id}`);
-  expect(fRes.status).toBe(200);
-  expect(fRes.body.scope).toBe("agency");
+  const fRes = await attention({ brokerId: h.BROKERS.rival.id });
+  expect(fRes.scope).toBe("agency");
 });
 
 test("broker bottleneck detects concentration >= 60% with exact drill-down parity", async () => {
@@ -144,9 +140,8 @@ test("broker bottleneck detects concentration >= 60% with exact drill-down parit
   const c = (await Leads.captureLead(h.pool, colleague, { phones: "01088880009", name: "C1" })).lead;
   await h.query("UPDATE leads SET follow_up_status = NULL WHERE id = $1", [c.id]);
 
-  const res = await call("admin", "get", "/attention");
-  expect(res.status).toBe(200);
-  const bottleneck = res.body.items.find((x) => x.id === "broker_bottleneck");
+  const res = await attention();
+  const bottleneck = res.items.find((x) => x.id === "broker_bottleneck");
   expect(bottleneck).toBeTruthy();
   expect(bottleneck.count).toBe(4);
   expect(bottleneck.action.params).toMatchObject({ tab: "no_next_step", broker: broker.id });

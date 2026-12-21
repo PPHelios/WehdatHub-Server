@@ -456,6 +456,39 @@ AS $function$
     '[^0-9a-z\u0621-\u064A\u0660-\u0669\u0671-\u06D3-]+', ' ', 'g'))
 $function$;
 
+CREATE OR REPLACE FUNCTION public.reset_lead_viewing_reminders()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+BEGIN
+  IF NEW.assigned_broker_id IS DISTINCT FROM OLD.assigned_broker_id THEN
+    UPDATE viewings
+       SET reminded_steps = '{}',
+           reminded_at = NULL
+     WHERE agency_id = NEW.agency_id
+       AND lead_id = NEW.id
+       AND status IN ('proposed', 'confirmed');
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.reset_viewing_reminders()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+BEGIN
+  IF NEW.starts_at IS DISTINCT FROM OLD.starts_at
+     OR NEW.lead_id IS DISTINCT FROM OLD.lead_id THEN
+    NEW.reminded_steps := '{}';
+    NEW.reminded_at := NULL;
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.set_listing_image_agency_id()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -993,7 +1026,11 @@ CREATE TABLE IF NOT EXISTS public.lead_matches (
   status text DEFAULT 'new'::text NOT NULL,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   alerted_at timestamp with time zone,
-  alerted_price numeric(14,0)
+  alerted_price numeric(14,0),
+  alerted_currency text,
+  alerted_rent_period text,
+  dismiss_reason text,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.deals (
@@ -1123,7 +1160,9 @@ CREATE TABLE IF NOT EXISTS public.viewings (
   client_note text,
   responded_at timestamp with time zone,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
-  updated_at timestamp with time zone DEFAULT now() NOT NULL
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  reminded_steps integer[] DEFAULT '{}'::integer[] NOT NULL,
+  reminded_at timestamp with time zone
 );
 
 CREATE TABLE IF NOT EXISTS public.developers (
@@ -2031,7 +2070,11 @@ CREATE TABLE IF NOT EXISTS public.trial_signups (
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   tier text DEFAULT 'solo'::text NOT NULL,
   poll_token_hash text,
-  verified_broker_id uuid
+  verified_broker_id uuid,
+  code_hash text,
+  code_expires_at timestamp with time zone,
+  code_attempts smallint DEFAULT 0 NOT NULL,
+  fail_reason text
 );
 
 CREATE TABLE IF NOT EXISTS public.chat_import_decisions (
@@ -2435,7 +2478,35 @@ CREATE TABLE IF NOT EXISTS public.wa_login_requests (
   attempts smallint DEFAULT 0 NOT NULL,
   expires_at timestamp with time zone NOT NULL,
   used_at timestamp with time zone,
-  created_at timestamp with time zone DEFAULT now() NOT NULL
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  code_hash text,
+  code_expires_at timestamp with time zone,
+  code_attempts smallint DEFAULT 0 NOT NULL,
+  fail_reason text
+);
+
+CREATE TABLE IF NOT EXISTS public.unit_reports (
+  id uuid DEFAULT gen_random_uuid() NOT NULL,
+  agency_id uuid NOT NULL,
+  listing_id uuid NOT NULL,
+  reported_by uuid NOT NULL,
+  kind text NOT NULL,
+  suggested_price numeric(14,0),
+  suggested_currency text,
+  note text,
+  report_count integer DEFAULT 1 NOT NULL,
+  status text DEFAULT 'open'::text NOT NULL,
+  resolved_by uuid,
+  resolved_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.wa_usage (
+  month date NOT NULL,
+  total integer DEFAULT 0 NOT NULL,
+  auth integer DEFAULT 0 NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_pkey PRIMARY KEY (id);
@@ -2548,9 +2619,11 @@ ALTER TABLE unit_owner_events ADD CONSTRAINT unit_owner_events_pkey PRIMARY KEY 
 ALTER TABLE unit_owners ADD CONSTRAINT unit_owners_pkey PRIMARY KEY (id);
 ALTER TABLE unit_photo_uploads ADD CONSTRAINT unit_photo_uploads_pkey PRIMARY KEY (key);
 ALTER TABLE unit_reference ADD CONSTRAINT unit_reference_pkey PRIMARY KEY (id);
+ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_pkey PRIMARY KEY (id);
 ALTER TABLE usage_events ADD CONSTRAINT usage_events_pkey PRIMARY KEY (id);
 ALTER TABLE viewings ADD CONSTRAINT viewings_pkey PRIMARY KEY (id);
 ALTER TABLE wa_login_requests ADD CONSTRAINT wa_login_requests_pkey PRIMARY KEY (id);
+ALTER TABLE wa_usage ADD CONSTRAINT wa_usage_pkey PRIMARY KEY (month);
 ALTER TABLE web_imports ADD CONSTRAINT web_imports_pkey PRIMARY KEY (id);
 ALTER TABLE web_login_tokens ADD CONSTRAINT web_login_tokens_pkey PRIMARY KEY (token_hash);
 ALTER TABLE web_rate_limits ADD CONSTRAINT web_rate_limits_pkey PRIMARY KEY (bucket, window_start);
@@ -2762,7 +2835,7 @@ ALTER TABLE lead_intakes ADD CONSTRAINT lead_intakes_name_check CHECK (((length(
 ALTER TABLE lead_intakes ADD CONSTRAINT lead_intakes_quiet_days_check CHECK (((quiet_days >= 1) AND (quiet_days <= 60)));
 ALTER TABLE lead_intakes ADD CONSTRAINT lead_intakes_source_check CHECK (((length(source) >= 1) AND (length(source) <= 60)));
 ALTER TABLE lead_intakes ADD CONSTRAINT lead_intakes_status_check CHECK ((status = ANY (ARRAY['active'::text, 'disconnected'::text])));
-ALTER TABLE lead_matches ADD CONSTRAINT lead_matches_status_check CHECK ((status = ANY (ARRAY['new'::text, 'alerted'::text, 'sent_to_client'::text, 'dismissed'::text])));
+ALTER TABLE lead_matches ADD CONSTRAINT lead_matches_status_check CHECK ((status = ANY (ARRAY['new'::text, 'alerted'::text, 'shortlisted'::text, 'sent_to_client'::text, 'dismissed'::text])));
 ALTER TABLE lead_requests ADD CONSTRAINT lead_requests_to_role_check CHECK ((to_role = ANY (ARRAY['manager'::text, 'owner'::text])));
 ALTER TABLE leads ADD CONSTRAINT leads_check CHECK (((stage <> 'lost'::text) OR (lost_reason IS NOT NULL)));
 ALTER TABLE leads ADD CONSTRAINT leads_check1 CHECK ((phone_e164 = phones[1]));
@@ -2770,7 +2843,7 @@ ALTER TABLE leads ADD CONSTRAINT leads_follow_up_kind_check CHECK ((follow_up_ki
 ALTER TABLE leads ADD CONSTRAINT leads_follow_up_status_check CHECK ((follow_up_status = ANY (ARRAY['open'::text, 'done'::text])));
 ALTER TABLE leads ADD CONSTRAINT leads_kind_check CHECK ((kind = ANY (ARRAY['buyer'::text, 'tenant'::text, 'seller'::text, 'landlord'::text])));
 ALTER TABLE leads ADD CONSTRAINT leads_lang_check CHECK ((lang = ANY (ARRAY['ar'::text, 'en'::text])));
-ALTER TABLE leads ADD CONSTRAINT leads_last_call_outcome_check CHECK (((last_call_outcome IS NULL) OR (last_call_outcome = ANY (ARRAY['answered'::text, 'no_answer'::text]))));
+ALTER TABLE leads ADD CONSTRAINT leads_last_call_outcome_check CHECK (((last_call_outcome IS NULL) OR (last_call_outcome = ANY (ARRAY['answered'::text, 'no_answer'::text, 'busy'::text, 'interested'::text, 'not_interested'::text, 'wrong_number'::text, 'call_later'::text]))));
 ALTER TABLE leads ADD CONSTRAINT leads_lawful_basis_check CHECK ((lawful_basis = ANY (ARRAY['client_request'::text, 'consent'::text, 'existing_client'::text])));
 ALTER TABLE leads ADD CONSTRAINT leads_name_check CHECK (((name IS NULL) OR (length(name) <= 120)));
 ALTER TABLE leads ADD CONSTRAINT leads_notes_check CHECK (((notes IS NULL) OR (length(notes) <= 4000)));
@@ -2893,6 +2966,9 @@ ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_tier_check CHECK ((tier =
 ALTER TABLE unit_access_requests ADD CONSTRAINT unit_access_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'declined'::text])));
 ALTER TABLE unit_owner_events ADD CONSTRAINT unit_owner_events_kind_check CHECK ((kind = ANY (ARRAY['created'::text, 'edited'::text, 'note'::text, 'flag'::text, 'unit_linked'::text, 'unit_moved_in'::text, 'unit_moved_out'::text, 'rename_requested'::text, 'rename_approved'::text, 'rename_rejected'::text])));
 ALTER TABLE unit_photo_uploads ADD CONSTRAINT unit_photo_uploads_key_check CHECK (((length(key) >= 8) AND (length(key) <= 64)));
+ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_kind_check CHECK ((kind = ANY (ARRAY['price_change'::text, 'sold'::text, 'unavailable'::text])));
+ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_status_check CHECK ((status = ANY (ARRAY['open'::text, 'resolved'::text, 'dismissed'::text])));
+ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_suggested_currency_check CHECK (((suggested_currency IS NULL) OR (suggested_currency = ANY (ARRAY['EGP'::text, 'USD'::text, 'EUR'::text]))));
 ALTER TABLE viewings ADD CONSTRAINT viewings_client_note_check CHECK (((client_note IS NULL) OR (length(client_note) <= 300)));
 ALTER TABLE viewings ADD CONSTRAINT viewings_lang_check CHECK ((lang = ANY (ARRAY['ar'::text, 'en'::text])));
 ALTER TABLE viewings ADD CONSTRAINT viewings_place_check CHECK (((place IS NULL) OR (length(place) <= 200)));
@@ -3147,6 +3223,10 @@ ALTER TABLE unit_owners ADD CONSTRAINT unit_owners_created_by_fkey FOREIGN KEY (
 ALTER TABLE unit_photo_uploads ADD CONSTRAINT unit_photo_uploads_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE unit_photo_uploads ADD CONSTRAINT unit_photo_uploads_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE unit_reference ADD CONSTRAINT unit_reference_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
+ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
+ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE CASCADE;
+ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_reported_by_fkey FOREIGN KEY (reported_by) REFERENCES brokers(id) ON DELETE CASCADE;
+ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_resolved_by_fkey FOREIGN KEY (resolved_by) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE usage_events ADD CONSTRAINT usage_events_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE usage_events ADD CONSTRAINT usage_events_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE viewings ADD CONSTRAINT viewings_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
@@ -3363,9 +3443,12 @@ CREATE INDEX unit_owners_phones ON public.unit_owners USING gin (phones);
 CREATE INDEX idx_unit_photo_uploads_broker ON public.unit_photo_uploads USING btree (broker_id, created_at DESC);
 CREATE INDEX idx_unit_photo_uploads_state ON public.unit_photo_uploads USING btree (attached_at, created_at);
 CREATE INDEX unit_reference_agency_idx ON public.unit_reference USING btree (agency_id, purged_at DESC);
+CREATE INDEX unit_reports_agency_status_idx ON public.unit_reports USING btree (agency_id, status, updated_at DESC);
+CREATE UNIQUE INDEX unit_reports_open_uniq ON public.unit_reports USING btree (agency_id, listing_id, kind) WHERE (status = 'open'::text);
 CREATE INDEX usage_events_agency_event ON public.usage_events USING btree (agency_id, event, created_at DESC);
 CREATE INDEX usage_events_time ON public.usage_events USING btree (created_at);
 CREATE INDEX idx_viewings_lead ON public.viewings USING btree (agency_id, lead_id, created_at DESC);
+CREATE INDEX viewings_reminder_due_idx ON public.viewings USING btree (agency_id, starts_at, id) WHERE (status = ANY (ARRAY['proposed'::text, 'confirmed'::text]));
 CREATE INDEX wa_login_requests_phone_idx ON public.wa_login_requests USING btree (phone_normalized) WHERE (used_at IS NULL);
 CREATE INDEX idx_web_imports_broker ON public.web_imports USING btree (agency_id, broker_id, created_at DESC);
 CREATE INDEX web_imports_batch_id_idx ON public.web_imports USING btree (agency_id, broker_id, (((payload -> 'batch'::text) ->> 'id'::text))) WHERE ((kind = 'excel'::text) AND (((payload -> 'batch'::text) ->> 'id'::text) IS NOT NULL));
@@ -3384,6 +3467,7 @@ CREATE TRIGGER trg_deal_splits_same_agency BEFORE INSERT OR UPDATE ON public.dea
 CREATE CONSTRAINT TRIGGER trg_deal_total_balance AFTER INSERT OR UPDATE OF commission_total, external_share ON public.deals DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION deal_shares_balance();
 CREATE TRIGGER trg_deals_same_agency BEFORE INSERT OR UPDATE OF agency_id, lead_id, listing_id, closing_broker_id ON public.deals FOR EACH ROW EXECUTE FUNCTION deals_same_agency();
 CREATE TRIGGER trg_leads_reset_reminder_steps BEFORE UPDATE ON public.leads FOR EACH ROW EXECUTE FUNCTION leads_reset_reminder_steps();
+CREATE TRIGGER trg_leads_reset_viewing_reminders AFTER UPDATE OF assigned_broker_id ON public.leads FOR EACH ROW WHEN ((new.assigned_broker_id IS DISTINCT FROM old.assigned_broker_id)) EXECUTE FUNCTION reset_lead_viewing_reminders();
 CREATE TRIGGER trg_leads_same_agency BEFORE INSERT OR UPDATE OF agency_id, assigned_broker_id, created_by_broker_id, follow_up_listing_id ON public.leads FOR EACH ROW EXECUTE FUNCTION leads_same_agency();
 CREATE TRIGGER trg_set_listing_image_agency_id BEFORE INSERT ON public.listing_images FOR EACH ROW EXECUTE FUNCTION set_listing_image_agency_id();
 CREATE TRIGGER listings_analytics_price_ins AFTER INSERT ON public.listings FOR EACH ROW EXECUTE FUNCTION analytics_listing_price();
@@ -3393,6 +3477,7 @@ CREATE TRIGGER listings_subzone BEFORE INSERT OR UPDATE OF area_id, subzone_id O
 CREATE TRIGGER trg_listings_search_document BEFORE INSERT OR UPDATE ON public.listings FOR EACH ROW EXECUTE FUNCTION listings_search_document();
 CREATE TRIGGER trg_update_listings_timestamp BEFORE UPDATE ON public.listings FOR EACH ROW EXECUTE FUNCTION listings_touch_updated_at();
 CREATE TRIGGER map_places_subzone BEFORE INSERT OR UPDATE OF area_id, subzone_id ON public.map_places FOR EACH ROW EXECUTE FUNCTION area_subzone_check();
+CREATE TRIGGER trg_viewings_reset_reminders BEFORE UPDATE OF starts_at, lead_id ON public.viewings FOR EACH ROW EXECUTE FUNCTION reset_viewing_reminders();
 
 CREATE OR REPLACE VIEW public.agency_outbound_daily AS
 SELECT agency_id,

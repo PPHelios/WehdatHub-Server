@@ -5,6 +5,7 @@
 
 const Vis = require("../lib/visibility");
 const Store = require("../lib/listingStore");
+const Dash = require("../services/dashboards");
 const { phaseOf, PHASE_NAME_COLS } = require("../lib/unitPhase");
 const Storage = require("../lib/supabase");
 const UnitFilters = require("../domain/unitFilters");
@@ -76,14 +77,19 @@ function register(api, { pool }) {
   api.get("/units", async (req, res) => {
     const { broker } = req.session;
     const q = req.query;
-    const status = oneOf(q.status, STATUSES) || "active";
+    // dashboard=review: the manager dashboard's "units to confirm", the same list as the website (stale or auto-hidden).
+    const review = q.dashboard === "review";
+    const scope = review ? await Dash.drillScope(pool, broker, q) : null;
+    if (review && !scope) return res.status(403).json({ error: "forbidden" });
+    const status = (!review && oneOf(q.status, STATUSES)) || "active";
     const limit = Math.max(1, Math.min(parseInt(q.limit, 10) || 20, MAX_LIMIT));
     const offset = Math.max(0, Math.min(parseInt(q.offset, 10) || 0, 100000));
     if (offset > ReadCaps.maxOffset(broker, 100000)) return res.status(403).json({ error: "too_deep" });
     const args = [broker.agency_id];
     const where = ["listings.agency_id = $1"];
     // Filters: one reader for the website and the app (domain/unitFilters.js).
-    const f = UnitFilters.read(q, { isOwner: Authz.isAgencyOwner(broker), status });
+    // Older apps get `old` only; with `dashboard` it would drop the auto-hidden units.
+    const f = UnitFilters.read(review ? { ...q, old: undefined } : q, { isOwner: Authz.isAgencyOwner(broker), status });
     UnitFilters.appendTo(where, args, UnitFilters.conditions(f, { brokerId: broker.id, alias: "listings", compound: q.compound ? String(q.compound).slice(0, 120) : "" }));
     if (q.addedFrom || q.addedTo) {
       const range = require("../domain/assistantRouter").resolveInterval({ from: q.addedFrom, to: q.addedTo });
@@ -95,18 +101,21 @@ function register(api, { pool }) {
     if (q.missingPhotos === "true" || q.missingPhotos === "1") {
       where.push("NOT EXISTS (SELECT 1 FROM listing_images i WHERE i.listing_id = listings.id AND i.agency_id = listings.agency_id AND (i.role IS NULL OR i.role NOT IN ('document', 'unrelated')))");
     }
+    if (scope?.ids) where.push("listings.broker_id = ANY($" + args.push(scope.ids) + "::uuid[])");
     // The three status counts use every filter except the status itself, so the tabs show their numbers from the start.
     const byStatus = (await pool.query(`SELECT listings.status AS s, count(*)::int AS n FROM listings WHERE ${Vis.units("listings")} AND ${where.join(" AND ")} AND listings.status IN ('active', 'sold', 'archived') GROUP BY listings.status`, args)).rows;
     const counts = { active: 0, sold: 0, archived: 0 };
     for (const r of byStatus) counts[r.s] = r.n;
-    args.push(status);
-    const cond = `${where.join(" AND ")} AND listings.status = $${args.length}`;
+    args.push(review ? new Date(Date.now() - UnitFilters.OLD_AFTER_DAYS * 24 * 3600 * 1000).toISOString() : status);
+    const statusSql = review ? "(" + Dash.staleUnitsSql.replace("$2", "$" + args.length) + ")" : `listings.status = $${args.length}`;
+    const cond = `${where.join(" AND ")} AND ${statusSql}`;
+    if (review) Object.assign(counts, { active: (await pool.query(`SELECT count(*)::int AS n FROM listings WHERE ${Vis.units("listings")} AND ${cond}`, args)).rows[0].n, sold: 0, archived: 0 });
     const total = counts[status];
     const { rows } = await pool.query(
       `SELECT ${COLS},
               (SELECT li.url FROM listing_images li WHERE li.listing_id = listings.id AND li.agency_id = listings.agency_id AND (li.role IS NULL OR li.role NOT IN ('document', 'unrelated')) ORDER BY li.position LIMIT 1) AS photo
        FROM listings WHERE ${Vis.units("listings")} AND ${cond}
-       ORDER BY listings.confirmed_at DESC NULLS LAST, listings.created_at DESC, listings.id DESC LIMIT ${limit} OFFSET ${offset}`,
+       ORDER BY ${review ? "COALESCE(listings.confirmed_at, listings.updated_at, listings.created_at), listings.id" : "listings.confirmed_at DESC NULLS LAST, listings.created_at DESC, listings.id DESC"} LIMIT ${limit} OFFSET ${offset}`,
       args
     );
     const cap = await ReadCaps.takeListRows(pool, broker, "units", rows.length);
@@ -200,10 +209,13 @@ function register(api, { pool }) {
     // findByCode carries the visibility rule: a private unit is a 404 for everyone but the agency owner.
     const found = await Store.findByCode(pool, broker.agency_id, req.params.code);
     if (!found) return res.status(404).json({ error: "not_found" });
-    // Photos marked as documents or unrelated (contracts, receipts, screenshots) are only for managers and the unit's own broker.
+    // Keep internal attachments (contracts, receipts, unrelated screenshots) out of the client-shareable gallery.
     const docsToo = Authz.isManager(broker) || found.broker_id === broker.id;
-    const [{ rows: images }, mayWrite, priceComparison] = await Promise.all([
-      pool.query(`SELECT id, url, position FROM listing_images WHERE listing_id = $1 AND agency_id = $2${docsToo ? "" : " AND (role IS NULL OR role NOT IN ('document', 'unrelated'))"} ORDER BY position`, [found.id, broker.agency_id]),
+    const [{ rows: images }, { rows: internalRows }, mayWrite, priceComparison] = await Promise.all([
+      pool.query(`SELECT id, url, position FROM listing_images WHERE listing_id = $1 AND agency_id = $2 AND ${Store.SHOWABLE} ORDER BY position`, [found.id, broker.agency_id]),
+      docsToo
+        ? pool.query("SELECT id, url, position, role FROM listing_images WHERE listing_id = $1 AND agency_id = $2 AND role IN ('document', 'unrelated') ORDER BY position", [found.id, broker.agency_id])
+        : Promise.resolve({ rows: [] }),
       Authz.canEdit(broker, found) && Rights.mayWrite(pool, broker),
       require("../services/priceInsights").forUnit(pool, found).catch(() => null)
     ]);
@@ -212,13 +224,15 @@ function register(api, { pool }) {
       ...unitView(found),
       ...(await phaseOf(pool, found.subzone_id)),
       mine: found.broker_id === broker.id,
+      isPrimary: found.inventory_type === "developer_model" || Boolean(found.is_primary_developer),
       canEdit: Boolean(mayWrite),
       canDelete: Authz.canDeleteUnit(broker, found),
       canEditColleague,
       ...(canEditColleague ? { colleagueEdit: { version: found.version, description: found.description || "" } } : {}),
       ...(priceComparison ? { priceComparison } : {}),
       features: found.feature_keys || [],
-      images: images.map((i) => ({ id: i.id, url: Storage.photoUrl(i.url), position: i.position }))
+      images: images.map((i) => ({ id: i.id, url: Storage.photoUrl(i.url), position: i.position })),
+      ...(internalRows.length ? { internalFiles: internalRows.map((i) => ({ id: i.id, url: Storage.photoUrl(i.url), position: i.position, role: i.role })) } : {})
     });
   });
 

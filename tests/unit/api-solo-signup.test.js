@@ -24,6 +24,7 @@ beforeEach(async () => {
   h = await createHarness();
   h.WA.reset();
   await Signup.setOpen(h.pool, true);
+  await require("../../services/waUsage").setSwitch(h.pool, true);
 });
 
 afterEach(async () => {
@@ -32,7 +33,7 @@ afterEach(async () => {
 
 describe("API trial-options, solo/team signup, and WhatsApp send-first webhook", () => {
   test("GET /api/v1/auth/trial-options reflects dashboard settings dynamically", async () => {
-    const r1 = await request(h.app.app).get("/api/v1/auth/trial-options?waPoll=1");
+    const r1 = await request(h.app.app).get("/api/v1/auth/trial-options?waCode=1");
     expect(r1.status).toBe(200);
     expect(r1.body.enabled).toBe(true);
     expect(r1.body.tiers.solo.enabled).toBe(true);
@@ -48,7 +49,7 @@ describe("API trial-options, solo/team signup, and WhatsApp send-first webhook",
       team_days: "14",
       team_credits: "120"
     });
-    const r2 = await request(h.app.app).get("/api/v1/auth/trial-options?waPoll=1");
+    const r2 = await request(h.app.app).get("/api/v1/auth/trial-options?waCode=1");
     expect(r2.status).toBe(200);
     expect(r2.body.tiers.solo.days).toBe(7);
     expect(r2.body.tiers.solo.credits).toBe(40);
@@ -66,7 +67,7 @@ describe("API trial-options, solo/team signup, and WhatsApp send-first webhook",
     expect(tgRes.body.channel).toBe("telegram");
     expect(tgRes.body.verifyUrl).toContain("https://t.me/Wehdat_Hub_bot?start=su_");
 
-    const waRes = await request(h.app.app).post("/api/v1/auth/signup").send({ name: "Omar", phone: "01055556666", tier: "solo", channel: "whatsapp" });
+    const waRes = await request(h.app.app).post("/api/v1/auth/signup").send({ name: "Omar", phone: "01055556666", tier: "solo", channel: "whatsapp", flow: "code" });
     expect(waRes.status).toBe(200);
     expect(waRes.body.ok).toBe(true);
     expect(waRes.body.channel).toBe("whatsapp");
@@ -77,8 +78,8 @@ describe("API trial-options, solo/team signup, and WhatsApp send-first webhook",
       entry: [{ changes: [{ value: { messages: [{ id: "m1", from: "201055556666", type: "text", text: { body: `VERIFY ${token}` } }] } }] }]
     });
 
-    expect(h.WA.outbox).toEqual([]);
-    const verifyRes = await request(h.app.app).post("/api/v1/auth/signup/status").send({ pollToken: waRes.body.pollToken });
+    const code = h.WA.outbox[0].text.match(/\b\d{6}\b/)[0];
+    const verifyRes = await request(h.app.app).post("/api/v1/auth/signup/verify").send({ pollToken: waRes.body.pollToken, code });
     expect(verifyRes.body.status).toBe("verified");
     expect(verifyRes.status).toBe(200);
     expect(verifyRes.body.token).toBeTruthy();

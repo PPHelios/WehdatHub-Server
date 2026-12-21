@@ -462,7 +462,7 @@ async function unassignedDigest(pool, { now = new Date() } = {}) {
             min(l.created_at) FILTER (WHERE l.assigned_broker_id IS NULL) AS oldest
        FROM leads l
       WHERE ${Vis.leads("l")} AND l.stage NOT IN ${Stages.CLOSED_SQL}
-        AND (l.assigned_broker_id IS NULL OR (l.stage = 'new' AND l.last_contact_at IS NULL))
+        AND (l.assigned_broker_id IS NULL OR (${Stages.neverTriedSql("l.")}))
       GROUP BY l.agency_id`
   );
   // Keyed by the Cairo day and the two counts: the hourly job repeats an unchanged digest at most once a day, and a changed count sends at once.

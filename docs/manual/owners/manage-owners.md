@@ -44,7 +44,7 @@ At the end you can find any owner, check their units, and move a unit to a new o
 1. Open "Owners" from the menu.
    ![Owners page](../_assets/manage-owners--step-1.en.webp)
 2. Type the name or phone in the search box to find an owner.
-   ![Search owners](../_assets/manage-owners--step-2.en.webp)
+   ![Search owners](../_assets/manage-owners--step-1.en.webp)
 3. Tap an owner's name to open their profile, units, and history.
    ![Owner profile](../_assets/manage-owners--step-3.en.webp)
 4. To move a unit: open the unit and tap "Change owner".

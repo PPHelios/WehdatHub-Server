@@ -2272,7 +2272,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   const liveTabs = {
     "today's calls": "calls_today", "today’s calls": "calls_today", "calls due today": "calls_today",
     "overdue calls": "overdue_calls", "what calls are overdue": "overdue_calls",
-    "overdue viewings": "overdue_viewings", "overdue showings": "overdue_viewings", "مكالمات النهارده": "calls_today",
+    "showings left today": "viewings_today", "معاينات باقي النهارده": "viewings_today", "overdue viewings": "overdue_viewings", "overdue showings": "overdue_viewings", "مكالمات النهارده": "calls_today",
     "مكالمات متاخره": "overdue_calls", "مكالمات متأخرة": "overdue_calls"
   };
   if (safeMode !== "unit" && !Authz.isDataEntry(actor) && Object.hasOwn(liveTabs, queueText)) {
@@ -2898,7 +2898,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     const reading = found.parsed?.filters ? String(formatInterpretation(found.parsed, lang) || "").replace(/\*/g, "") : "";
     const f = found.parsed?.filters ? SearchLink.encodeFilters(found.parsed.filters) : null;
     const photos = rows.length
-      ? (await pool.query("SELECT DISTINCT ON (listing_id) listing_id, url FROM listing_images WHERE listing_id = ANY($1::uuid[]) AND agency_id = $2 ORDER BY listing_id, position", [rows.map((r) => r.id), actor.agency_id])).rows
+      ? (await pool.query("SELECT DISTINCT ON (listing_id) listing_id, url FROM listing_images WHERE listing_id = ANY($1::uuid[]) AND agency_id = $2 AND (role IS NULL OR role NOT IN ('document', 'unrelated')) ORDER BY listing_id, position", [rows.map((r) => r.id), actor.agency_id])).rows
       : [];
     const photoOf = new Map(photos.map((p) => [p.listing_id, Storage.photoUrl(p.url)]));
     const thumbOf = new Map(photos.map((p) => [p.listing_id, Storage.thumbUrl(p.url)]));
@@ -2934,7 +2934,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
       && data.projects.every((p) => p.offers_total > 0 && p.offers?.length > 0 && p.offers.every((o) => o.price > 0));
     // No Ask call follows a complete list, so it is a search and is charged as one.
     if (complete && !freeAi && !ViewGuard.active()) await require("./aiCharge").chargeSearch(pool, actor, cleanText, { voicePaid });
-    const out = complete || noAi ? {} : await Assistant.ask(pool, actor, cleanText, { channel: "app", results: data, voicePaid, freeAi }).catch((err) => ({ error: err?.code || "ai" }));
+    const out = complete || noAi ? {} : await Assistant.ask(pool, actor, cleanText, { channel: "web" /* the table allows web, telegram, whatsapp only */, results: data, voicePaid, freeAi }).catch((err) => ({ error: err?.code || "ai" }));
     let local = data ? AnswerLine.line(data, lang) : "";
     // «مشاريع جديدة» names nothing to match on: say how many there are, not that there are none.
     if (data && !data.total_projects && !data.chips?.length) {
@@ -3016,7 +3016,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   });
   const rows = Array.isArray(found.rows) ? found.rows : [];
   const photos = rows.length
-    ? (await pool.query("SELECT DISTINCT ON (listing_id) listing_id, url FROM listing_images WHERE listing_id = ANY($1::uuid[]) AND agency_id = $2 ORDER BY listing_id, position", [rows.map((r) => r.id), actor.agency_id])).rows
+    ? (await pool.query("SELECT DISTINCT ON (listing_id) listing_id, url FROM listing_images WHERE listing_id = ANY($1::uuid[]) AND agency_id = $2 AND (role IS NULL OR role NOT IN ('document', 'unrelated')) ORDER BY listing_id, position", [rows.map((r) => r.id), actor.agency_id])).rows
     : [];
   const photoOf = new Map(photos.map((p) => [p.listing_id, Storage.photoUrl(p.url)]));
   const thumbOf = new Map(photos.map((p) => [p.listing_id, Storage.thumbUrl(p.url)]));

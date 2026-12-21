@@ -124,7 +124,7 @@ async function findBrokerBottleneck(pool, actor, { teamMemberIds = null } = {}) 
       WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.assigned_broker_id IS NOT NULL
         AND l.stage NOT IN ${require("../domain/leadStages").CLOSED_SQL}
         AND l.follow_up_status IS DISTINCT FROM 'open'${scope}
-      GROUP BY 1, 2 ORDER BY 3 DESC, 2 LIMIT 5`,
+      GROUP BY 1, 2 ORDER BY 3 DESC, 2`,
     args
   );
   const total = rows.reduce((s, r) => s + r.n, 0);
@@ -200,7 +200,7 @@ async function build(pool, actor, { scope = null, brokerId = null, teamLeadId = 
   const sq = scopeQuery({ brokerId: effectiveBrokerId, teamLeadId: effectiveTeamLeadId });
   const isAgencyScope = !solo && !effectiveBrokerId && !effectiveTeamLeadId && Authz.isManager(actor);
 
-  const [counts, staleUnits, staleMatched, bottleneck, respTrend, targetSummary, rawLeases] = await Promise.all([
+  const [counts, staleUnits, staleMatched, bottleneck, respTrend, targetSummary, upcomingLeases] = await Promise.all([
     effectiveBrokerId || effectiveTeamLeadId
       ? scopedAttentionCounts(pool, actor, now, checked)
       : Today.attentionCounts(pool, actor, now, resolvedScope),
@@ -210,19 +210,12 @@ async function build(pool, actor, { scope = null, brokerId = null, teamLeadId = 
       ? findBrokerBottleneck(pool, actor, { teamMemberIds: checked.teamMemberIds })
       : Promise.resolve(null),
     responseTimeTrend(pool, actor, { brokerId: effectiveBrokerId, teamMemberIds: checked.teamMemberIds, now }),
-    Targets.summary(pool, actor, { now, group: isAgencyScope }).catch(() => null),
-    Leases.upcoming(pool, actor).catch(() => [])
+    // A filtered view has no target of its own: never show the viewer's beside someone else's numbers.
+    effectiveBrokerId || effectiveTeamLeadId ? null : Targets.summary(pool, actor, { now, group: isAgencyScope }).catch(() => null),
+    Leases.upcoming(pool, actor, { brokerId: effectiveBrokerId, teamLeadId: effectiveTeamLeadId, now }).catch(() => [])
   ]);
-  const upcomingLeases = Array.isArray(rawLeases)
-    ? rawLeases.filter((l) => effectiveBrokerId
-      ? l.broker_id === effectiveBrokerId
-      : checked.teamMemberIds
-        ? checked.teamMemberIds.includes(l.broker_id)
-        : true)
-    : [];
-
   const items = [];
-  const push = ({ id, category, severity, priority, count = null, title, detail, actionLabel, href, screen, params }) => {
+  const push = ({ id, category, severity, priority, count = null, title, detail, actionLabel, href = null, screen = null, params = {} }) => {
     items.push({ id, category, severity, priority, count, title, detail, actionLabel, action: { href, screen, params } });
   };
 
@@ -355,7 +348,8 @@ async function build(pool, actor, { scope = null, brokerId = null, teamLeadId = 
       actionLabel: pick(userLang, "أكد الوحدات", "Confirm units"),
       href: `/app/units${toQueryString({ dashboard: "review", ...sq })}`,
       screen: "UnitsList",
-      params: { old: true }
+      // `old` is what installed apps read.
+      params: { dashboard: "review", ...sq, old: true }
     });
   }
 
@@ -405,9 +399,12 @@ async function build(pool, actor, { scope = null, brokerId = null, teamLeadId = 
         `Comparing the last 14 days to the prior 14 days (${respTrend.obs}+ contacted leads).`
       ),
       actionLabel: pick(userLang, "راجع الأداء", "Review performance"),
-      href: `/app/dashboard${toQueryString({ days: 30, ...sq })}#leaderboard`,
-      screen: "Dashboard",
-      params: { tab: "team", ...(effectiveTeamLeadId ? { scope: `team:${effectiveTeamLeadId}` } : {}) }
+      // A solo broker has no leaderboard to open: the insight stays as plain text.
+      ...(solo ? {} : {
+        href: `/app/dashboard${toQueryString({ days: 30, ...sq })}#leaderboard`,
+        screen: "Dashboard",
+        params: { tab: "team", ...(effectiveTeamLeadId ? { scope: `team:${effectiveTeamLeadId}` } : {}) }
+      })
     });
   }
 
@@ -418,6 +415,8 @@ async function build(pool, actor, { scope = null, brokerId = null, teamLeadId = 
       ? Targets.pct(targetSummary.commission, targetSummary.target_commission)
       : Targets.pct(targetSummary.deals, targetSummary.target_deals);
     const elapsedPct = Math.round((month.dayOf / Math.max(1, month.days)) * 100);
+    // The counted-deals list needs its period, or it answers with an error.
+    const range = { from: month.start.toISOString(), to: now.toISOString() };
     if (pct !== null && pct >= POSITIVE_TARGET_PCT) {
       push({
         id: "target_ahead",
@@ -428,9 +427,9 @@ async function build(pool, actor, { scope = null, brokerId = null, teamLeadId = 
         title: pick(userLang, `وصلت لـ ${pct}% من تارجت الشهر`, `Reached ${pct}% of monthly target`),
         detail: pick(userLang, `عدّى ${elapsedPct}% من الشهر وباقي ${targetSummary.daysLeft} يوم.`, `${elapsedPct}% of the month elapsed with ${targetSummary.daysLeft} days left.`),
         actionLabel: pick(userLang, "عرض التقدم", "View progress"),
-        href: "/app/deals?counted=1",
+        href: `/app/deals${toQueryString({ counted: 1, ...range })}`,
         screen: "Deals",
-        params: { closedOnly: true }
+        params: { closedOnly: true, ...range }
       });
     } else if (pct !== null && month.dayOf >= MIN_MONTH_DAYS_FOR_PACE && pct < elapsedPct - PACE_GAP_PCT) {
       push({
@@ -442,9 +441,9 @@ async function build(pool, actor, { scope = null, brokerId = null, teamLeadId = 
         title: pick(userLang, `محقق ${pct}% من التارجت وعدّى ${elapsedPct}% من الشهر`, `${pct}% of target achieved with ${elapsedPct}% of month gone`),
         detail: pick(userLang, `الأداء متأخر عن وتيرة الشهر وباقي ${targetSummary.daysLeft} يوم.`, `Currently behind expected monthly pace with ${targetSummary.daysLeft} days left.`),
         actionLabel: pick(userLang, "راجع الصفقات", "Review deals"),
-        href: "/app/deals?counted=1",
+        href: `/app/deals${toQueryString({ counted: 1, ...range })}`,
         screen: "Deals",
-        params: { closedOnly: true }
+        params: { closedOnly: true, ...range }
       });
     }
   }
@@ -466,7 +465,7 @@ async function build(pool, actor, { scope = null, brokerId = null, teamLeadId = 
     });
   }
 
-  if (Array.isArray(upcomingLeases) && upcomingLeases.length > 0) {
+  if (upcomingLeases?.length > 0) {
     push({
       id: "leases_ending",
       category: "opportunity",
@@ -476,9 +475,9 @@ async function build(pool, actor, { scope = null, brokerId = null, teamLeadId = 
       title: plural(userLang, upcomingLeases.length, "عقد إيجار بيخلص خلال 90 يوم", "عقدين إيجار بيخلصوا خلال 90 يوم", "عقود إيجار بتخلص خلال 90 يوم", "عقد إيجار بيخلص خلال 90 يوم", "lease ending in the next 90 days", "leases ending in the next 90 days"),
       detail: pick(userLang, "فرصة تجديد مع المستأجر أو إعادة تسويق الوحدة مع المالك.", "Renewal or re-listing opportunity with current owners and tenants."),
       actionLabel: pick(userLang, "راجع العقود", "Review leases"),
-      href: "/app/dashboard#lease-ends",
+      href: `/app/dashboard${toQueryString(sq)}#lease-ends`,
       screen: "Leases",
-      params: {}
+      params: { soon: true, ...sq }
     });
   }
 

@@ -70,7 +70,7 @@ async function briefData(pool, broker, now) {
     [...args, new Date(now.getTime() - HOT_DAYS * 24 * 3600 * 1000).toISOString()]
   );
   const fresh = await pool.query(
-    `SELECT count(*)::int AS n FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND assigned_broker_id = $2 AND stage = 'new' AND last_contact_at IS NULL`,
+    `SELECT count(*)::int AS n FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND assigned_broker_id = $2 AND ${Stages.neverTriedSql()}`,
     args
   );
   // C8: managers also hear about overdue developer commissions (every 7 days) and client registrations about to lapse.
@@ -114,7 +114,7 @@ async function opsFor(pool, person, now) {
   const u = team ? "$4" : "$3";
   const { rows } = await pool.query(
     `SELECT count(*) FILTER (WHERE l.assigned_broker_id IS NULL AND ${team ? "false" : "true"})::int AS unassigned,
-            count(*) FILTER (WHERE l.assigned_broker_id IS NOT NULL AND l.stage = 'new' AND l.last_contact_at IS NULL AND l.created_at < ${u})::int AS uncontacted_old,
+            count(*) FILTER (WHERE l.assigned_broker_id IS NOT NULL AND ${Stages.neverTriedSql("l.")} AND l.created_at < ${u})::int AS uncontacted_old,
             count(*) FILTER (WHERE COALESCE(l.follow_up_kind, 'call') = 'call' AND l.follow_up_status = 'open' AND l.next_follow_up_at < ${d})::int AS overdue
        FROM leads l WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.stage NOT IN ${Stages.CLOSED_SQL} ${scope}`,
     args
@@ -201,7 +201,7 @@ async function digestData(pool, agencyId, now, teamLeadId = null) {
   const ua = [agencyId, new Date(now.getTime() - 24 * 3600 * 1000).toISOString()];
   const untouched = await pool.query(
     `SELECT count(*)::int AS n, count(*) FILTER (WHERE created_at < $2)::int AS old FROM leads
-      WHERE ${Vis.leads("leads")} AND agency_id = $1 AND stage = 'new' AND last_contact_at IS NULL${within("assigned_broker_id", ua)}`,
+      WHERE ${Vis.leads("leads")} AND agency_id = $1 AND ${Stages.neverTriedSql()}${within("assigned_broker_id", ua)}`,
     ua
   );
   const fa = [agencyId];

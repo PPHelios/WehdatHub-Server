@@ -192,3 +192,36 @@ test("the web calendar filters Cairo tomorrow and shows only the signed-in broke
   await h.query("UPDATE leads SET assigned_broker_id = $1 WHERE id = $2", [h.BROKERS.colleague.id, tomorrow.id]);
   expect((await agent.get("/app/calendar?tomorrow=1")).text).not.toContain("Tomorrow Calendar");
 });
+
+test("scheduling or postponing a call leaves an open viewing untouched", async () => {
+  const l = await lead({ name: "Call Alongside Viewing" });
+  const viewingAt = future(2);
+  const s = await Viewings.schedule(h.pool, broker(), l.id, { at: viewingAt });
+  expect(s.ok).toBe(true);
+  await h.query("UPDATE viewings SET status = 'confirmed' WHERE id = $1", [s.viewing.id]);
+
+  const callAt = future(1);
+  const f = await Leads.setFollowUp(h.pool, broker(), l.id, { at: callAt, kind: "call" });
+  expect(f.ok).toBe(true);
+  const afterCall = await Viewings.byToken(h.pool, tokenOf(s.url));
+  expect(afterCall.status).toBe("confirmed");
+  expect(new Date(afterCall.starts_at).getTime()).toBe(viewingAt.getTime());
+
+  const p = await Leads.postponeFollowUp(h.pool, broker(), l.id, { days: 1 });
+  expect(p.ok).toBe(true);
+  const afterPostpone = await Viewings.byToken(h.pool, tokenOf(s.url));
+  expect(afterPostpone.status).toBe("confirmed");
+  expect(new Date(afterPostpone.starts_at).getTime()).toBe(viewingAt.getTime());
+});
+
+test("reassigned lead's viewing invite shows the current active broker while keeping the creator", async () => {
+  const l = await lead({ name: "Reassigned Viewing" });
+  const s = await Viewings.schedule(h.pool, broker(), l.id, { at: future(2) });
+  expect(s.ok).toBe(true);
+  await Leads.assignLead(h.pool, h.BROKERS.admin, l.id, h.BROKERS.colleague.id);
+  const [colleagueRow] = await h.query("SELECT name, COALESCE(contact_phone, phone_number) AS phone FROM brokers WHERE id = $1", [h.BROKERS.colleague.id]);
+  const v = await Viewings.byToken(h.pool, tokenOf(s.url));
+  expect(v.broker_id).toBe(broker().id);
+  expect(v.broker_name).toBe(colleagueRow.name);
+  expect(v.broker_phone).toBe(colleagueRow.phone);
+});

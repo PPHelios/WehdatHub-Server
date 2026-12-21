@@ -7,6 +7,7 @@ const { canView } = require("../lib/authz");
 const Rights = require("../services/unitRights");
 
 const iso = (d) => d.toISOString().slice(0, 10);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function register(api, { pool }) {
   api.get("/leases", async (req, res) => {
@@ -15,7 +16,9 @@ function register(api, { pool }) {
     if (req.query.offset !== undefined && (!Number.isSafeInteger(offset) || offset < 0)) return res.status(400).json({ error: "invalid_offset" });
     const page = req.query.offset === undefined ? undefined : { offset, limit: limit + 1 };
     if (req.query.scope !== undefined && !["me", "team", "agency"].includes(req.query.scope)) return res.status(400).json({ error: "invalid_scope" });
-    const items = await Leases.list(pool, req.session.broker, { soon: req.query.soon === "1", expired: req.query.expired === "1", page, scope: req.query.scope, unassigned: req.query.unassigned === "1" });
+    const [brokerId, teamLeadId] = ["broker", "team"].map((k) => String(req.query[k] || "") || null);
+    if ([brokerId, teamLeadId].some((id) => id && !UUID_RE.test(id))) return res.status(400).json({ error: "invalid_scope" });
+    const items = await Leases.list(pool, req.session.broker, { brokerId, teamLeadId, soon: req.query.soon === "1", expired: req.query.expired === "1", page, scope: req.query.scope, unassigned: req.query.unassigned === "1" });
     const nextOffset = page && items.length > limit ? offset + limit : null;
     if (nextOffset !== null) items.pop();
     res.json({ items: items.map((r) => ({ ...r, end: iso(r.end) })), ...(page && { nextOffset }) });

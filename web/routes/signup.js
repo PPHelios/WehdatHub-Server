@@ -119,7 +119,7 @@ function register(web, { pool, page }) {
     const { enabled, tiers } = await Signup.trialSettings(pool);
     if (!enabled || !Object.values(tiers).some((tier) => tier.enabled)) return page(req, res, { title: title(lang), langSwitch: true, body: closedPage(lang) });
     const cfg = getConfig();
-    const waAvailable = Boolean(cfg.whatsapp.enabled && process.env.WHATSAPP_BUSINESS_PHONE);
+    const waAvailable = Boolean(cfg.whatsapp.enabled && process.env.WHATSAPP_BUSINESS_PHONE) && (await require("../../services/waUsage").authAvailable(pool));
     const ua = req.get("user-agent") || "";
     const platform = /Android/i.test(ua) ? "android" : /iPhone|iPad|iPod/i.test(ua) ? "ios" : "desktop";
     res.set("Vary", "User-Agent");

@@ -147,10 +147,12 @@ ${sections.length ? html`<section class="card list"><ul class="rows">${sections.
     const card = (z) => html`<a class="ui-card tracking-record tracking-lease" href="/app/units/${encodeURIComponent(z.code)}#lease" data-lease-row="${z.code}"><div class="row between"><span class="tracking-title">${icon("key", 17)} <bdi><b>${z.code}</b></bdi> <span class="muted">${z.tenant_name || "—"} · ${z.unassigned ? (en ? "No one following" : "من غير مسؤول") : z.broker_name}</span></span><span class="chip ${z.done ? "ok" : z.daysLeft <= 60 ? "late" : "new"}">${z.done ? "✅" : en ? `${z.daysLeft} days` : `${z.daysLeft} يوم`}</span></div><div class="muted small">${z.ownerName ? `${en ? "Owner" : "المالك"}: ${z.ownerName} · ` : ""}<bdi dir="ltr">${z.end.toISOString().slice(0, 10)}</bdi></div></a>`;
     const list = html`<div class="stack" data-leases>${rows.map((z, i) => (people && !z.done ? html`${kit.checkbox({ name: "codes", value: z.code, checked: unassigned && i < 200, label: z.code })}${card(z)}` : card(z)))}</div>`;
     const refused = ["codes", "assignee", "lease_private", "lease_too_many"].includes(req.query.error) ? require("../../lib/errorText").of(req.query.error, en ? "en" : "ar") : "";
+    const kept = /^[1-9]\d{0,2}$/.test(String(req.query.kept || "")) ? Number(req.query.kept) : 0;
     return page(req, res, {
       title: en ? "Leases" : "العقود",
       body: html`<h1>${icon("key", 22)} ${en ? "Leases" : "العقود"}</h1>
 ${refused ? kit.notice({ tone: "bad", text: refused, data: { "lease-error": true } }) : ""}
+${kept ? kit.notice({ tone: "warn", text: en ? `${kept} private lease${kept === 1 ? "" : "s"} stayed where ${kept === 1 ? "it was" : "they were"}` : kept === 1 ? "عقد خاص فضل مكانه" : kept === 2 ? "عقدين خاصين فضلوا مكانهم" : kept <= 10 ? `${kept} عقود خاصة فضلت مكانها` : `${kept} عقد خاص فضلوا مكانهم`, data: { "lease-kept": true } }) : ""}
 ${people && (open || unassigned) ? html`<p>${kit.button({ href: `/app/leases${unassigned ? "" : "?unassigned=1"}`, variant: "quiet", size: "sm", label: unassigned ? (en ? "All leases" : "كل العقود") : `${en ? "Unassigned" : "من غير مسؤول"} (${open})` })}</p>` : ""}
 ${!rows.length
   ? html`<p class="card muted empty">${en ? "No leases here yet." : "مفيش عقود هنا."} <a class="ui-btn quiet" href="/app/units">${en ? "Browse units" : "شوف الوحدات"}</a></p>`
@@ -166,7 +168,7 @@ ${kit.formActions({ primary: kit.button({ label: en ? "Assign" : "حدد الم�
     if (!(await require("../../services/unitRights").mayWrite(pool, req.session.broker))) return res.status(403).send(req.session.broker.preferred_lang === "en" ? "Not allowed." : "مش مسموح.");
     const out = await require("../../services/leases").assign(pool, req.session.broker, { codes: [].concat(req.body.codes || []), brokerId: req.body.brokerId, distribute: req.body.distribute === "1" });
     if (out.error === "forbidden") return res.sendStatus(403);
-    const query = [req.body.unassigned === "1" && "unassigned=1", out.error && `error=${out.error}`].filter(Boolean).join("&");
+    const query = [req.body.unassigned === "1" && "unassigned=1", out.error && `error=${out.error}`, out.kept && `kept=${out.kept}`].filter(Boolean).join("&");
     return res.redirect(303, `/app/leases${query ? `?${query}` : ""}`);
   });
 }

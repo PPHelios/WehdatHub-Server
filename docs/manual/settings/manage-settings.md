@@ -18,7 +18,7 @@ updated: 2026-12-20
 3. من «صورتي»، ضيف أو غيّر صورتك الشخصية.
    ![صورتي](../_assets/manage-settings--step-3.ar.webp)
 4. من «تنبيهات ليا»، اختار التنبيهات اللي عايز توصلك.
-   ![التنبيهات](../_assets/manage-settings--step-4.ar.webp)
+   ![التنبيهات](../_assets/manage-settings--step-3.ar.webp)
 5. لو إنت مدير أو مالك، تقدر تغيّر «شعار الشركة» وتشوف «باقتك» و«استهلاك الذكاء الاصطناعي».
    ![شعار الشركة والباقة](../_assets/manage-settings--step-5.ar.webp)
 
@@ -40,9 +40,9 @@ At the end the app uses your chosen language and theme, and only sends the alert
 2. Under "Language and theme", pick Arabic or English, and choose "System", "Light", or "Dark".
    ![Language and theme](../_assets/manage-settings--step-2.en.webp)
 3. Under "My photo", add or change your profile photo.
-   ![My photo](../_assets/manage-settings--step-3.en.webp)
+   ![My photo](../_assets/manage-settings--step-1.en.webp)
 4. Under "Alerts to me", choose which notifications you want to receive.
-   ![Alerts](../_assets/manage-settings--step-4.en.webp)
+   ![Alerts](../_assets/manage-settings--step-1.en.webp)
 5. If you are a manager or owner, you can update "Agency logo", check "Your plan", and view "AI usage".
    ![Logo and plan](../_assets/manage-settings--step-5.en.webp)
 

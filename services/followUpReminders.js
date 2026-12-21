@@ -141,15 +141,54 @@ const leadMessages = (build, prefix, field, now) => async (client, broker, leads
 const stampLeads = (sql, now, order) => async (client, leads) =>
   (await client.query(sql, [leads.map((r) => r.id), now.toISOString()])).rows.sort(order);
 
+/** The notification for one broker's independent due viewings (no leadId so call quick actions are not attached). */
+function viewingReminderMessage(broker, viewings) {
+  const msg = reminderMessage(broker, viewings);
+  return { ...msg, leadId: null, ...(viewings.length > 1 ? { url: "/app/leads" } : {}) };
+}
+
 /** How far ahead of a follow-up the job looks: the longest lead time anyone can pick. */
 const LOOK_AHEAD_MIN = 120;
 
-/** Claims and reminds the due follow-ups, one reminder per lead time the broker asked for. → { reminded, brokers } */
+async function resolveReminderRecipient(client, owners, row) {
+  // A private (VIP) lead is seen by the agency owner only (lib/visibility.js): its reminder goes to the owner, never to another broker.
+  if (!row.is_private) return row.assigned_broker_id;
+  if (!owners.has(row.agency_id)) {
+    owners.set(
+      row.agency_id,
+      (await client.query("SELECT id FROM brokers WHERE agency_id = $1 AND is_active AND lower(role) = 'owner' ORDER BY created_at LIMIT 1", [row.agency_id])).rows[0]?.id || null
+    );
+  }
+  return owners.get(row.agency_id);
+}
+
+function dueReminderSteps(sentSteps, brokerPrefs, atDate, now) {
+  const sent = sentSteps || [];
+  const minutes = Notifications.prefsOf({ notify_prefs: brokerPrefs }).reminderMinutes;
+  const at = new Date(atDate).getTime();
+  // The lead times whose moment has come and that were not sent yet. A follow-up booked late gets all of them in one message.
+  const passed = minutes.filter((m) => !sent.includes(m) && at - m * 60000 <= now.getTime());
+  if (!passed.length) return null;
+  return { passed, steps: [...new Set([...sent, ...passed])].sort((a, b) => a - b) };
+}
+
+async function attachListings(client, rows) {
+  const unitIds = [...new Set(rows.map((l) => l.follow_up_listing_id).filter(Boolean))];
+  const units = unitIds.length
+    ? (await client.query("SELECT * FROM listings WHERE " + Vis.units("listings") + " AND id = ANY($1::uuid[])", [unitIds])).rows
+    : [];
+  const byKey = new Map(units.map((u) => [`${u.agency_id}:${u.id}`, u]));
+  for (const l of rows) l.listing = byKey.get(`${l.agency_id}:${l.follow_up_listing_id}`) || null;
+}
+
+/** Claims and reminds the due follow-ups and independent open viewings, one reminder per lead time the broker asked for. → { reminded, brokers } */
 async function remindDue(pool, { now = new Date(), limit = BATCH } = {}) {
+  const lookAhead = new Date(now.getTime() + LOOK_AHEAD_MIN * 60000).toISOString();
+  const nowIso = now.toISOString();
   const select = async (client) => {
     const { rows } = await client.query(
       `SELECT leads.*, b.notify_prefs AS broker_prefs FROM leads
-         JOIN brokers b ON b.id = leads.assigned_broker_id
+         JOIN brokers b ON b.id = leads.assigned_broker_id AND b.agency_id = leads.agency_id
         WHERE ${Vis.allLeads()} AND leads.follow_up_status = 'open' AND leads.next_follow_up_at <= $1
           AND leads.assigned_broker_id IS NOT NULL AND leads.stage NOT IN ${Stages.CLOSED_SQL}
           AND EXISTS (
@@ -160,38 +199,103 @@ async function remindDue(pool, { now = new Date(), limit = BATCH } = {}) {
                AND leads.next_follow_up_at <= $4::timestamptz + m * interval '1 minute'
           )
         ORDER BY leads.next_follow_up_at, leads.id LIMIT $2 FOR UPDATE OF leads SKIP LOCKED`,
-      [new Date(now.getTime() + LOOK_AHEAD_MIN * 60000).toISOString(), limit, Notifications.REMINDER_MINUTES, now.toISOString()]
+      [lookAhead, limit, Notifications.REMINDER_MINUTES, nowIso]
     );
     const out = [];
     const owners = new Map();
     for (const r of rows) {
-      // A private (VIP) lead is seen by the agency owner only (lib/visibility.js): its reminder goes to the owner, never to another broker.
-      if (r.is_private) {
-        if (!owners.has(r.agency_id)) owners.set(r.agency_id, (await client.query("SELECT id FROM brokers WHERE agency_id = $1 AND is_active AND lower(role) = 'owner' ORDER BY created_at LIMIT 1", [r.agency_id])).rows[0]?.id || null);
-        if (!owners.get(r.agency_id)) continue;
-      }
-      const sent = r.follow_up_reminded_steps || [];
-      const minutes = Notifications.prefsOf({ notify_prefs: r.broker_prefs }).reminderMinutes;
-      const at = new Date(r.next_follow_up_at).getTime();
-      // The lead times whose moment has come and that were not sent yet. A follow-up booked late gets all of them in one message.
-      const passed = minutes.filter((m) => !sent.includes(m) && at - m * 60000 <= now.getTime());
-      if (!passed.length) continue;
-      const steps = [...new Set([...sent, ...passed])].sort((a, b) => a - b);
+      const recipientId = await resolveReminderRecipient(client, owners, r);
+      if (!recipientId) continue;
+      const due = dueReminderSteps(r.follow_up_reminded_steps, r.broker_prefs, r.next_follow_up_at, now);
+      if (!due) continue;
       delete r.broker_prefs;
-      out.push({ ...r, ...(r.is_private ? { assigned_broker_id: owners.get(r.agency_id) } : {}), steps, reminder_key: `${new Date(r.next_follow_up_at).toISOString()}#${passed.join("-")}` });
+      out.push({ ...r, assigned_broker_id: recipientId, steps: due.steps, reminder_key: `${new Date(r.next_follow_up_at).toISOString()}#${due.passed.join("-")}` });
     }
-    const unitIds = [...new Set(out.map((l) => l.follow_up_listing_id).filter(Boolean))];
-    const units = unitIds.length ? (await client.query("SELECT * FROM listings WHERE " + Vis.units("listings") + " AND id = ANY($1::uuid[])", [unitIds])).rows : [];
-    const byId = new Map(units.map((u) => [u.id, u]));
-    for (const l of out) l.listing = byId.get(l.follow_up_listing_id) || null;
+    await attachListings(client, out);
     return out;
   };
   const stamp = async (client, leads) => {
-    for (const l of leads) await client.query("UPDATE leads SET follow_up_reminded_steps = $2::int[], follow_up_reminded_at = $3 WHERE id = $1", [l.id, l.steps, now.toISOString()]);
+    for (const l of leads) {
+      await client.query("UPDATE leads SET follow_up_reminded_steps = $2::int[], follow_up_reminded_at = $3 WHERE id = $1 AND agency_id = $4", [l.id, l.steps, nowIso, l.agency_id]);
+      if (l.follow_up_kind === "viewing" && l.next_follow_up_at) {
+        await client.query(
+          `UPDATE viewings
+              SET reminded_steps = (
+                    SELECT coalesce(array_agg(DISTINCT s ORDER BY s), '{}')
+                      FROM unnest(reminded_steps || $3::int[]) AS s
+                  ),
+                  reminded_at = GREATEST(reminded_at, $4::timestamptz)
+            WHERE agency_id = $1 AND lead_id = $2
+              AND status IN ('proposed', 'confirmed')
+              AND starts_at = $5`,
+          [l.agency_id, l.id, l.steps, nowIso, l.next_follow_up_at]
+        );
+      }
+    }
     return leads;
   };
+  const selectViewings = async (client) => {
+    const { rows } = await client.query(
+      `SELECT leads.*,
+              v.id AS viewing_id,
+              v.listing_id AS viewing_listing_id,
+              v.starts_at AS viewing_starts_at,
+              v.reminded_steps,
+              b.notify_prefs AS broker_prefs
+         FROM viewings v
+         JOIN leads ON leads.id = v.lead_id AND leads.agency_id = v.agency_id
+         JOIN brokers b ON b.id = leads.assigned_broker_id AND b.agency_id = leads.agency_id
+        WHERE ${Vis.allLeads()}
+          AND v.status IN ('proposed', 'confirmed')
+          AND v.starts_at > $4::timestamptz
+          AND v.starts_at <= $1
+          AND leads.assigned_broker_id IS NOT NULL
+          AND leads.stage NOT IN ${Stages.CLOSED_SQL}
+          AND (leads.follow_up_status = 'open' AND leads.follow_up_kind = 'viewing' AND leads.next_follow_up_at = v.starts_at) IS NOT TRUE
+          -- A showing marked done keeps its booking row (services/leads.js HOME_SHOWING_AT).
+          AND NOT EXISTS (SELECT 1 FROM lead_events e WHERE e.agency_id = leads.agency_id AND e.lead_id = leads.id AND e.kind = 'follow_up_done'
+            AND e.undone_at IS NULL AND e.data->>'kind' = 'viewing' AND e.created_at >= v.created_at)
+          AND EXISTS (
+            SELECT 1 FROM unnest(coalesce(
+              (SELECT array_agg(m) FROM unnest($3::int[]) AS allowed(m)
+                WHERE b.notify_prefs->'reminder_minutes' @> jsonb_build_array(m)), ARRAY[60])) AS chosen(m)
+             WHERE NOT (m = ANY(v.reminded_steps))
+               AND v.starts_at <= $4::timestamptz + m * interval '1 minute'
+          )
+        ORDER BY v.starts_at, v.id LIMIT $2 FOR UPDATE OF v SKIP LOCKED`,
+      [lookAhead, limit, Notifications.REMINDER_MINUTES, nowIso]
+    );
+    const out = [];
+    const owners = new Map();
+    for (const r of rows) {
+      const recipientId = await resolveReminderRecipient(client, owners, r);
+      if (!recipientId) continue;
+      const due = dueReminderSteps(r.reminded_steps, r.broker_prefs, r.viewing_starts_at, now);
+      if (!due) continue;
+      delete r.broker_prefs;
+      out.push({
+        ...r,
+        assigned_broker_id: recipientId,
+        follow_up_listing_id: r.viewing_listing_id,
+        next_follow_up_at: r.viewing_starts_at,
+        follow_up_kind: "viewing",
+        follow_up_note: null,
+        steps: due.steps,
+        reminder_key: `${new Date(r.viewing_starts_at).toISOString()}#${due.passed.join("-")}`
+      });
+    }
+    await attachListings(client, out);
+    return out;
+  };
+  const stampViewings = async (client, viewings) => {
+    for (const v of viewings) {
+      await client.query("UPDATE viewings SET reminded_steps = $2::int[], reminded_at = $3 WHERE id = $1 AND agency_id = $4", [v.viewing_id, v.steps, nowIso, v.agency_id]);
+    }
+    return viewings;
+  };
   const r = await sweep(pool, now, { select, stamp, messages: leadMessages(reminderMessage, "fu", "reminder_key", now) });
-  return { reminded: r.count, brokers: r.brokers };
+  const v = await sweep(pool, now, { select: selectViewings, stamp: stampViewings, messages: leadMessages(viewingReminderMessage, "vw", "reminder_key", now) });
+  return { reminded: r.count + v.count, brokers: r.brokers + v.brokers };
 }
 
 /** The nudge for one broker's untouched new leads. */
@@ -222,7 +326,7 @@ async function nudgeUntouched(pool, { now = new Date(), limit = BATCH } = {}) {
   const select = async (client) => {
     const { rows } = await client.query(
       `SELECT l.id, l.agency_id, l.assigned_broker_id FROM leads l
-        WHERE ${Vis.leads("l")} AND l.stage = 'new' AND l.last_contact_at IS NULL AND l.nudged_at IS NULL AND l.assigned_broker_id IS NOT NULL
+        WHERE ${Vis.leads("l")} AND ${Stages.neverTriedSql("l.")} AND l.nudged_at IS NULL AND l.assigned_broker_id IS NOT NULL
           AND l.follow_up_status IS DISTINCT FROM 'open'
           AND l.response_due_at IS NULL
           AND coalesce(l.response_jumps, 0) = 0

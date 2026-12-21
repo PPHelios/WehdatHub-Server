@@ -18,11 +18,11 @@ updated: 2026-12-20
 2. في «أعضاء الفريق»، راجع الأعضاء النشطين أو «الموقوفين».
    ![أعضاء الفريق](../_assets/manage-team--step-2.ar.webp)
 3. افتح «مين ياخد الليدز الجديدة» عشان تحدد البروكرز اللي يستلموا الليدز.
-   ![توزيع الليدز](../_assets/manage-team--step-3.ar.webp)
+   ![توزيع الليدز](../_assets/manage-team--step-1.ar.webp)
 4. ظبط «قاعدة الرد على الليدز» عشان تحدد الوقت قبل ما الليد يتحول لزميل تاني.
-   ![قاعدة الرد](../_assets/manage-team--step-4.ar.webp)
+   ![قاعدة الرد](../_assets/manage-team--step-1.ar.webp)
 5. راجع «صلاحيات التعاون» و«طريقة شغل الفريق» و«الإشعارات للفريق كله».
-   ![إعدادات الفريق](../_assets/manage-team--step-5.ar.webp)
+   ![إعدادات الفريق](../_assets/manage-team--step-2.ar.webp)
 
 ▶️ فيديو قصير: ![فيديو الفريق](../_assets/manage-team.ar.gif)
 
@@ -42,13 +42,13 @@ At the end your team is set up and incoming leads follow the distribution rules 
 1. Open "Team" from the menu.
    ![Team page](../_assets/manage-team--step-1.en.webp)
 2. Under "Team members", check active members or the "Deactivated" tab.
-   ![Team members](../_assets/manage-team--step-2.en.webp)
+   ![Team members](../_assets/manage-team--step-1.en.webp)
 3. Open "Who gets new leads" to pick which brokers receive new leads.
-   ![Who gets new leads](../_assets/manage-team--step-3.en.webp)
+   ![Who gets new leads](../_assets/manage-team--step-1.en.webp)
 4. Set "Lead response" rules for the time before a lead moves to a colleague.
-   ![Lead response](../_assets/manage-team--step-4.en.webp)
+   ![Lead response](../_assets/manage-team--step-1.en.webp)
 5. Review "Collaboration permissions", "How the team works", and "Notifications for everyone".
-   ![Team settings](../_assets/manage-team--step-5.en.webp)
+   ![Team settings](../_assets/manage-team--step-1.en.webp)
 
 ▶️ Short video: ![Team video](../_assets/manage-team.en.gif)
 
