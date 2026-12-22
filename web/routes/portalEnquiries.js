@@ -46,7 +46,7 @@ function pasteBox(brokers, lang) {
     <option value="round_robin">${L(lang, "وزّع بالدور", "Assign by round robin")}</option>
     ${brokers.map((b) => html`<option value="${b.id}">${b.name}</option>`)}
   </select></label>
-  <button type="submit" class="ui-btn portal-go">${icon("inbox", 16)} ${L(lang, "اقرأ الرسالة", "Read message")}</button>
+  ${Kit.button({ type: "submit", cls: "portal-go", icon: "inbox", label: L(lang, "اقرأ الرسالة", "Read message") })}
 </form>`;
 }
 
@@ -61,7 +61,7 @@ function enquiryRow(e, brokers, lang) {
             <option value="round_robin">${L(lang, "وزّع بالدور", "Assign by round robin")}</option>
     ${brokers.map((b) => html`<option value="${b.id}">${b.name}</option>`)}
           </select>
-          <button type="submit" class="ui-btn sm">${L(lang, "حوّل لليد", "Make a lead")}</button>
+          ${Kit.button({ type: "submit", size: "sm", label: L(lang, "حوّل لليد", "Make a lead") })}
         </form>`;
   return html`<li class="ui-card portal-card" data-enquiry="${e.id}">
     <p class="portal-head"><strong>${e.client_name || "—"}</strong> <span class="uc-pill tone-neutral">${e.portal}</span> <span class="ui-muted" dir="ltr">${when(e.created_at, lang)}</span></p>

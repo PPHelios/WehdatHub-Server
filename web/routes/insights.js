@@ -35,8 +35,7 @@ function register(web, { pool, page }) {
     return page(req, res, {
       title: L(lang, "أسعار المتر", "Prices per m²"),
       nav: "units",
-      body: html`<div class="price-workspace"><header class="workspace-list-header row between"><h1>${icon("chart", 22)} ${L(lang, "أسعار المتر", "Prices per m²")}</h1>
-<a class="ui-btn quiet" href="/app/units">${icon("units", 16)} ${L(lang, "الوحدات", "Units")}</a></header>
+      body: html`<div class="price-workspace">${Kit.pageHeading({ title: L(lang, "أسعار المتر", "Prices per m²"), glyph: "chart", actions: Kit.button({ href: "/app/units", label: L(lang, "الوحدات", "Units"), icon: "units", variant: "quiet" }) })}
 <div class="ui-kpis ui-kpis-wrap">${Ui.kpi({ label: L(lang, "أماكن للبيع", "Places for sale"), value: rows.filter((r) => r.listing_type === "sale").length })}${Ui.kpi({ label: L(lang, "أماكن للإيجار", "Places for rent"), value: rows.filter((r) => r.listing_type === "rent").length })}</div>
 <p class="ui-muted">${L(lang, `من الوحدات المتاحة عندك بس، لكل كمبوند أو منطقة فيها ${Insights.MIN_UNITS} وحدات أو أكتر. المتوسط = نص الوحدات أغلى ونصها أرخص، فوحدة سعرها غريب مبتبوظش الرقم.`, `From your own available units only, for each compound or area with ${Insights.MIN_UNITS} or more units. Median = half the units cost more and half less, so one odd price doesn't skew it.`)}</p>
 ${table(rows, lang, "sale")}

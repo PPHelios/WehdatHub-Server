@@ -24,8 +24,8 @@ const GROUPS = [
     q("الوحدات اللي متحدثتش", "stale units", ALL, "وحدات محتاجة تأكيد", "Units that need confirming", { also: [["وحدات قديمة", "units not updated"], ["الوحدات اللي محتاجة تحديث", "outdated units"]] })
   ] },
   { id: "primary", ar: "برايمري", en: "Primary", mode: "primary", items: [
-    q("مشاريع جديدة", "new projects", SALES, "مشاريع المطورين", "Developer projects", { ...short, also: [["المشاريع الجديدة", "developer projects"], ["مشاريع المطورين", "latest projects"], ["ايه الجديد من المطورين", "show new projects"]] }),
-    q("مشاريع في {area}", "projects in {area}", SALES, "مشاريع المطورين في المنطقة", "Developer projects in that area", { ...short, also: [["مشاريع المطورين في {area}", "developer projects in {area}"], ["المشاريع اللي في {area}", "new projects in {area}"]] })
+    q("مشاريع برايمري", "primary projects", SALES, "مشاريع المطورين", "Developer projects", { ...short, also: [["المشاريع البرايمري", "off plan projects"], ["مشاريع من المطور", "latest primary projects"], ["ايه الجديد برايمري", "show new primary projects"]] }),
+    q("مشاريع برايمري في {area}", "primary projects in {area}", SALES, "مشاريع المطورين في المنطقة", "Developer projects in that area", { ...short, also: [["مشاريع من المطور في {area}", "off plan projects in {area}"], ["المشاريع البرايمري اللي في {area}", "new primary projects in {area}"]] })
   ] },
   { id: "day", ar: "يومي", en: "My day", items: [
     q("مكالمات النهارده", "calls today", SALES, "العملاء اللي ميعاد مكالمتهم النهارده", "Clients due a call today", { ...short, also: [["هكلم مين النهارده", "who should I call today"], ["متابعات النهارده", "follow-ups today"], ["", "calls for today"]] }),

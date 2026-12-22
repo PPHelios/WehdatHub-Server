@@ -13,6 +13,7 @@ const Session = require("../session");
 const { isManager } = require("../../lib/authz");
 const { uploads } = require("../uploads");
 const { html } = require("../html");
+const { icon } = require("../icons");
 
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
@@ -52,24 +53,24 @@ function highlightsSection(lang, manager, project, { reading = null, query = {} 
       : query.highlights_saved
         ? Kit.notice({ tone: "ok", text: L(lang, "اتحفظت.", "Saved.") })
         : "";
-  return html`<section class="card stack" id="highlights">
-  <h2>✨ ${L(lang, "أهم المميزات", "Highlights")}</h2>
+  return html`<section class="ui-card stack" id="highlights">
+  <h2>${icon("spark", 18)} ${L(lang, "أهم المميزات", "Highlights")}</h2>
   ${notice}
   ${lines.length ? html`<ul data-highlights>${lines.map((l) => html`<li>${l}</li>`)}</ul>` : html`<p class="muted">${L(lang, "لسه مفيش.", "None yet.")}</p>`}
   ${manager
     ? html`<form method="post" action="${base}/highlights" class="stack" data-highlights-form>
-    ${suggested ? html`<p class="muted" data-suggested>🤖 ${L(lang, "سطور مقترحة من البروشور، مش محفوظة ولا ظاهرة للعملاء لسه. عدّلها واحفظ.", "Lines suggested from the brochure; not saved or shown to clients yet. Edit and save.")}</p>` : ""}
+    ${suggested ? html`<p class="muted" data-suggested>${icon("spark", 15)} ${L(lang, "سطور مقترحة من البروشور، مش محفوظة ولا ظاهرة للعملاء لسه. عدّلها واحفظ.", "Lines suggested from the brochure; not saved or shown to clients yet. Edit and save.")}</p>` : ""}
     <label>${L(lang, "بالعربي (سطر لكل ميزة، 5 بالكتير)", "Arabic (one per line, up to 5)")} <textarea name="ar" rows="5" maxlength="900">${value("ar")}</textarea></label>
     <label>${L(lang, "بالإنجليزي (اختياري)", "English (optional)")} <textarea name="en" rows="5" maxlength="900" dir="ltr">${value("en")}</textarea></label>
     <p class="muted">${L(lang, "بتظهر في صفحة المشروع وفي صفحة الوحدة اللي بتبعتها للعميل.", "They show on the project page and on the unit page you send to clients.")}</p>
-    <button type="submit" class="secondary">${L(lang, "احفظ المميزات", "Save highlights")}</button>
+    ${Kit.button({ label: L(lang, "احفظ المميزات", "Save highlights"), variant: "quiet" })}
   </form>
   ${reading?.enabled
     ? html`<form method="post" action="${base}/brochure" enctype="multipart/form-data" class="stack" data-brochure-read>
-    <label>🤖 ${L(lang, "اقرا البروشور (PDF أو صور)", "Read the brochure (PDF or photos)")} <input type="file" name="doc" accept="application/pdf,image/jpeg,image/png,image/webp" multiple required></label>
+    <label>${icon("book", 15)} ${L(lang, "اقرا البروشور (PDF أو صور)", "Read the brochure (PDF or photos)")} <input type="file" name="doc" accept="application/pdf,image/jpeg,image/png,image/webp" multiple required></label>
     <label>${L(lang, "الصفحات", "Pages")} <input name="pages" dir="ltr" placeholder="1-6" maxlength="40"></label>
     <p class="muted">${L(lang, `${B.MAX_PAGES} صفحات بالكتير، من صفحات الشهر (فاضل ${reading.left}). المعلومات اللي في البروشور بس بتتحفظ للمشروع، ومنها بنقترح السطور.`, `At most ${B.MAX_PAGES} pages, from this month's pages (${reading.left} left). Only what the brochure states is kept for the project, and the lines are suggested from it.`)}</p>
-    <button type="submit" class="secondary">${L(lang, "اقرا واقترح", "Read and suggest")}</button>
+    ${Kit.button({ label: L(lang, "اقرا واقترح", "Read and suggest"), variant: "quiet" })}
   </form>`
     : ""}
   ${facts.length

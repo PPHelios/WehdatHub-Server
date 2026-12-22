@@ -35,8 +35,8 @@ function whatHappens(lang, scope) {
 
 function confirmForm(lang, scope, error) {
   return html`<p class="muted"><a href="/app/settings#delete-account">${L(lang, "الإعدادات · الحساب والأمان", "Settings · Account security")}</a></p>
-<h1>🗑️ ${L(lang, "حذف الحساب", "Delete account")}</h1>
-<section class="card stack" data-delete-account="${scope}">
+${Kit.pageHeading({ title: L(lang, "حذف الحساب", "Delete account"), glyph: "trash" })}
+<section class="ui-card stack" data-delete-account="${scope}">
   ${whatHappens(lang, scope)}
   ${error ? Kit.notice({ tone: "bad", text: error }) : ""}
   <form method="post" action="/app/settings/delete-account" class="stack">
@@ -44,7 +44,7 @@ function confirmForm(lang, scope, error) {
       <input name="confirm" autocomplete="off" required>
     </label>
     <div class="row">
-      <button type="submit" class="danger">${scope === "agency" ? L(lang, "اطلب حذف الشركة", "Request agency deletion") : L(lang, "احذف حسابي", "Delete my account")}</button>
+      ${Kit.button({ label: scope === "agency" ? L(lang, "اطلب حذف الشركة", "Request agency deletion") : L(lang, "احذف حسابي", "Delete my account"), danger: true })}
       ${Kit.button({ href: "/app/settings", label: L(lang, "إلغاء", "Cancel"), variant: "quiet" })}
     </div>
   </form>
@@ -65,8 +65,8 @@ function register(web, { pool, page }) {
     const scope = AccountDeletion.scopeOf(broker);
     const out = await AccountDeletion.requestDeletion(pool, broker, { source: "web", confirm: req.body?.confirm });
     if (out.error === "confirm") return page(req, res, { title, nav: "settings", body: confirmForm(lang, scope, L(lang, "اكتب كلمة التأكيد زي ما هي.", "Type the confirm word exactly.")) }, 400);
-    if (out.error === "acting") return page(req, res, { title, body: html`<div class="card notice bad">${L(lang, "مينفعش وإنت بتجرب بحساب حد تاني.", "Not while acting as someone else.")}</div>` }, 403);
-    if (out.error) return page(req, res, { title, body: html`<div class="card notice bad">${L(lang, "مقدرناش نسجل الطلب. ابعتلنا على ", "We could not record the request. Email ")}<a href="${mailto(lang)}">${CONTACT}</a></div>` }, 500);
+    if (out.error === "acting") return page(req, res, { title, body: Kit.notice({ tone: "bad", text: L(lang, "مينفعش وإنت بتجرب بحساب حد تاني.", "Not while acting as someone else.") }) }, 403);
+    if (out.error) return page(req, res, { title, body: Kit.notice({ tone: "bad", text: html`${L(lang, "مقدرناش نسجل الطلب. ابعتلنا على ", "We could not record the request. Email ")}<a href="${mailto(lang)}">${CONTACT}</a>` }) }, 500);
     if (out.scope === "account") {
       Session.clearSessionCookie(res);
       return res.redirect(303, `/delete-account?lang=${lang}&done=account`);
@@ -74,7 +74,12 @@ function register(web, { pool, page }) {
     return page(req, res, {
       title,
       nav: "settings",
-      body: html`<div class="card notice ok" role="status"><h1>✅ ${L(lang, "وصلنا طلب حذف الشركة", "We received your agency deletion request")}</h1><p>${L(lang, "هنكلمك على الإيميل نأكد قبل ما نمسح أي حاجة.", "We will email you to confirm before anything is deleted.")}</p><p>${Kit.button({ href: "/app/settings#delete-account", label: L(lang, "ارجع للحساب والأمان", "Back to Account security"), variant: "quiet", size: "sm" })}</p></div>`
+      body: Kit.notice({
+        tone: "ok",
+        title: L(lang, "وصلنا طلب حذف الشركة", "We received your agency deletion request"),
+        text: L(lang, "هنكلمك على الإيميل نأكد قبل ما نمسح أي حاجة.", "We will email you to confirm before anything is deleted."),
+        action: Kit.button({ href: "/app/settings#delete-account", label: L(lang, "ارجع للحساب والأمان", "Back to Account security"), variant: "quiet", size: "sm" })
+      })
     });
   });
 }
@@ -88,8 +93,8 @@ function mountPublic(app, { assets }) {
     const title = L(lang, "حذف الحساب", "Delete your account");
     res.set("Cache-Control", done ? "no-store" : "public, max-age=3600");
     const body = html`<nav class="top lp-top"><span class="brand">${lang === "en" ? BRAND.name : "وحدات هب"}</span><a class="logout" href="/delete-account?lang=${other}" hreflang="${other}">${other === "en" ? "English" : "العربية"}</a></nav>
-<article class="card stack privacy reading-page" data-delete-account-page>
-  <h1>${title} · ${BRAND.name}</h1>
+<article class="ui-card stack privacy reading-page" data-delete-account-page>
+  ${Kit.pageHeading({ title: `${title} · ${BRAND.name}` })}
   ${done ? Kit.notice({ tone: "ok", text: L(lang, "حسابك اتقفل ووصلنا طلب الحذف. هنمسح بياناتك خلال ٣٠ يوم ونأكد بالإيميل.", "Your account is closed and we received your deletion request. We will delete your data within 30 days and confirm by email.") }) : ""}
   <h2>${L(lang, "إزاي تطلب الحذف", "How to ask")}</h2>
   <ol>

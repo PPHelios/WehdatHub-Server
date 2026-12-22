@@ -65,8 +65,8 @@ function refineForm(filters, lang = "ar", { open = false, action = "/app/search"
   const groups = [...new Set(Features.FEATURES.map((f) => f.group))];
   const n = countSet(v);
   const any = (...vals) => vals.some((x) => (Array.isArray(x) ? x.length : x !== "" && x !== false && x != null));
-  return html`<details class="card sheet"${open ? raw(" open") : ""}>
-<summary>${summary || html`${L(lang, "الفلاتر", "Filters")}${n ? html` <span class="chip">${n}</span>` : ""}`}</summary>
+  return html`<details class="ui-card sheet"${open ? raw(" open") : ""}>
+<summary>${summary || html`${L(lang, "الفلاتر", "Filters")}${n ? html` ${Kit.tag({ text: n })}` : ""}`}</summary>
 <form method="${method}" action="${action}" class="stack">${hidden}
   <div class="pills" role="group" aria-label="${L(lang, "بيع / إيجار", "Sale / rent")}">
     ${pill("radio", "listing_type", "", !v.listing_type, L(lang, "الكل", "Any"))}${pill("radio", "listing_type", "sale", v.listing_type === "sale", L(lang, "بيع", "Sale"))}${pill("radio", "listing_type", "rent", v.listing_type === "rent", L(lang, "إيجار", "Rent"))}

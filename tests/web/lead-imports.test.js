@@ -133,7 +133,7 @@ describe("apply", () => {
     for (let i = 1; i <= 6; i++) lines.push(`Client ${i},0105555555${i},`);
     const id = idOf(await send(agent, csrf, lines.join("\n"), { roundRobin: true }));
     const page = await agent.get(`/app/leads/import/${id}`);
-    expect(page.text).toContain("🧑‍💼 Broker Two");
+    expect(page.text).toContain("With: Broker Two");
     await apply(agent, csrf, id);
     const counts = await h.query("SELECT assigned_broker_id AS b, count(*)::int AS n FROM leads GROUP BY 1 ORDER BY 1");
     expect(counts).toEqual([

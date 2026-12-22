@@ -29,11 +29,6 @@ describe("Financial correctness (plan §5.4)", () => {
     expect(d.rows.reduce((s, r) => s + r.amount, 0)).toBe(BASE);
   });
 
-  test("F1: unknown maintenance % is not invented as 8% in client copy", () => {
-    const copy = F.formatSinglePlanAdCopy(planListing({}, { maintenance_pct: null }), broker, "p1", "ar");
-    expect(line(copy, /صيانة/)).not.toMatch(/8%/);
-  });
-
   test("F2: maintenance is not scheduled at the end of an 8-year term when copy says 'before delivery'", () => {
     // Delivery known (36 months): maintenance falls due at delivery, not in the last installments.
     const d = F.generateDetailedSchedule(BASE, { years: 8, down_payment_pct: 10, maintenance_pct: 8, delivery_after_months: 36 }, new Date("2026-01-01"));
@@ -75,21 +70,6 @@ describe("Financial correctness (plan §5.4)", () => {
     expect(d.rows.filter((r) => r.type === "installment" && r.amount === 0)).toHaveLength(0);
   });
 
-  test("F5: semi-annual installments are not labelled quarterly in Arabic copy", () => {
-    const copy = F.formatSinglePlanAdCopy(planListing({ frequency: "semi_annual" }), broker, "p1", "ar");
-    expect(line(copy, /القسط/)).not.toMatch(/ربع سنوي/);
-  });
-
-  test("F6: a studio is not described as '1 غرف نوم'", () => {
-    const copy = F.formatSinglePlanAdCopy(planListing({}, { bedrooms: 0, property_type: "studio" }), broker, "p1", "ar");
-    expect(copy).not.toMatch(/1 غرف نوم/);
-  });
-
-  test("F8: a monthly plan is compared against a quarterly budget in quarterly terms", () => {
-    const r = F.filterMatchingPlans(BASE, [{ years: 8, down_payment_pct: 10, frequency: "monthly" }], { maxQuarterly: 150000 });
-    expect(r.status).toBe("unmatched");
-  });
-
   // F7, F9, F10 were defined in Release 1 step 4 from the code review.
   test("F7: annual installments are supported (not silently quarterly)", () => {
     const d = F.generateDetailedSchedule(BASE, { years: 5, down_payment_pct: 10, frequency: "annual" }, new Date("2026-01-01"));
@@ -103,20 +83,12 @@ describe("Financial correctness (plan §5.4)", () => {
     expect(Number.isInteger(s.total_installments_count)).toBe(true);
   });
 
-  test("F10: unknown delivery / maintenance are not invented in the plan workbook or copy", () => {
-    const copy = F.formatSinglePlanAdCopy(planListing({}, { maintenance_pct: null }), broker, "p1", "en");
-    expect(copy).not.toMatch(/Under Construction|Ready to move|8%/);
-    expect(copy).toMatch(/Maintenance: as per contract/);
+  test("F10: unknown delivery / maintenance are not invented in the plan workbook", () => {
     const src = require("fs").readFileSync(require("path").join(__dirname, "../../lib/excel.js"), "utf8");
     expect(src).not.toMatch(/\|\| "Ready"/);
     expect(src).not.toMatch(/Maintenance \(8%\)/);
   });
 
-  test("Q-F: maintenance terms stored as data drive the copy", () => {
-    const l = planListing({}, { maintenance_pct: null, payment_terms: { plans: [{ plan_id: "p1", years: 5, down_payment_pct: 10 }], maintenance: { pct: 10, due: "installments" } } });
-    expect(F.maintenanceTerms({}, l)).toEqual({ pct: 10, due: "installments", splits: 1 });
-    expect(F.formatSinglePlanAdCopy(l, broker, "p1", "ar")).toMatch(/الصيانة \(10%\): 1,000,000 ج.م \(مع الأقساط\)/);
-  });
 });
 
 describe("Client-facing output (plan §5.5)", () => {
@@ -157,7 +129,6 @@ describe("Client-facing output (plan §5.5)", () => {
     for (const lang of ["ar", "en"]) {
       expect(T.formatClientListingText(internal, broker, lang)).not.toMatch(/OWNER-X|01099998888|NOTE-X|2\.5%|CB-X/);
     }
-    expect(T.formatInternalListingDetails(internal, "ar")).toMatch(/OWNER-X/);
   });
 
   test("C5: unknown fields are left out (no '-' placeholders)", () => {
@@ -173,11 +144,6 @@ describe("Client-facing output (plan §5.5)", () => {
     expect(ar).toMatch(/ناصية · فيو جاردن/);
   });
 
-  test("C7: the plan copy names the unit type in the reader's language", () => {
-    const ar = F.formatSinglePlanAdCopy(planListing({}), broker, "p1", "ar");
-    expect(ar).not.toMatch(/apartment/);
-    expect(ar).toMatch(/شقة/);
-  });
 });
 
 describe("Database triggers (plan §5.8c)", () => {

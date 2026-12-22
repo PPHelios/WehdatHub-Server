@@ -49,7 +49,7 @@ describe("scheduling a viewing", () => {
     expect(r.headers.location).toBeUndefined();
     expect(r.text).toMatch(/data-copy-src/);
     expect(r.text).toMatch(/data-copy="self"/);
-    const wa = r.text.match(/href="(https:\/\/wa\.me\/201001234567\?text=[^"]+)" target="_blank"[^>]*data-draft-send/)[1];
+    const wa = r.text.match(/data-draft-send target="_blank"[^>]*href="(https:\/\/wa\.me\/201001234567\?text=[^"]+)"/)[1];
     const text = decodeURIComponent(wa);
     expect(text).toMatch(/أهلاً Mona/);
     expect(text).toMatch(/Hyde Park/);

@@ -78,9 +78,9 @@ function pager(token, page, total, lang, sl = null, st = "active") {
 }
 
 const SOURCE_NOTE = {
-  parser: ["⚡ قراءة سريعة، من غير ذكاء اصطناعي", "⚡ Read by the quick reader, no AI used"],
-  ai: ["🤖 قرأها الذكاء الاصطناعي", "🤖 Read by the AI"],
-  fallback: ["⚡ القراءة السريعة (الذكاء الاصطناعي مش متاح دلوقتي)", "⚡ Quick reader (the AI is not available right now)"]
+  parser: ["قراءة سريعة، من غير ذكاء اصطناعي", "Read by the quick reader, no AI used"],
+  ai: ["قرأها الذكاء الاصطناعي", "Read by the AI"],
+  fallback: ["القراءة السريعة (الذكاء الاصطناعي مش متاح دلوقتي)", "Quick reader (the AI is not available right now)"]
 };
 
 /**
@@ -93,17 +93,17 @@ function understoodBlock({ meta = {}, source = null, filters, logId = null, q = 
   const unapplied = meta.unapplied || [];
   const termWords = (filters.places || []).length ? "" : (filters.place_terms || []).join("، ");
   const guesses = meta.guesses || [];
-  return html`<div class="card understood" data-understood>
-  <p><strong>🔎 ${L(lang, "فهمت إنك بتدور على", "I understood")}:</strong> ${interp || L(lang, "(مفيش فلتر)", "(no filter)")}</p>
-  ${note ? html`<p class="muted small">${L(lang, note[0], note[1])}</p>` : ""}
-  ${unapplied.length ? html`<p class="small" data-unapplied>⚠️ ${L(lang, "ما اتطبقش (الفلاتر مش بتدعمه):", "Not applied (filters cannot say it):")} <strong>${unapplied.join("، ")}</strong></p>` : ""}
-  ${guesses.length ? html`<p class="muted small" data-guesses>🔤 ${guesses.map((g) => L(lang, `ملقيتش «${g.typed}». دي نتايج «${g.as}»، لو مش قصدك صحّح الكلمة.`, `Couldn't find «${g.typed}». Showing «${g.as}». Is that what you meant? If not, fix the word.`)).join(" ")}</p>` : ""}
-  ${ignored.length ? html`<p class="small" data-ignored>ℹ️ ${L(lang, "مفيش عندي", "I could not match")} <strong>${ignored.join("، ")}</strong> ${L(lang, "في المخزون، فدورت من غيرها.", "in your inventory, so I searched without it.")}</p>` : ""}
-  ${termWords ? html`<p class="muted small">${L(lang, "كلمات اتدور بيها كاسم مكان:", "Words searched as a place name:")} ${termWords}</p>` : ""}
+  return html`<div class="ui-card understood" data-understood>
+  <p><strong>${icon("search", 15)} ${L(lang, "فهمت إنك بتدور على", "I understood")}:</strong> ${interp || L(lang, "(مفيش فلتر)", "(no filter)")}</p>
+  ${note ? html`<p class="muted ui-small">${L(lang, note[0], note[1])}</p>` : ""}
+  ${unapplied.length ? html`<p class="ui-small" data-unapplied>${icon("bell", 14)} ${L(lang, "ما اتطبقش (الفلاتر مش بتدعمه):", "Not applied (filters cannot say it):")} <strong>${unapplied.join("، ")}</strong></p>` : ""}
+  ${guesses.length ? html`<p class="muted ui-small" data-guesses>${guesses.map((g) => L(lang, `ملقيتش «${g.typed}». دي نتايج «${g.as}»، لو مش قصدك صحّح الكلمة.`, `Couldn't find «${g.typed}». Showing «${g.as}». Is that what you meant? If not, fix the word.`)).join(" ")}</p>` : ""}
+  ${ignored.length ? html`<p class="ui-small" data-ignored>${icon("help", 14)} ${L(lang, "مفيش عندي", "I could not match")} <strong>${ignored.join("، ")}</strong> ${L(lang, "في المخزون، فدورت من غيرها.", "in your inventory, so I searched without it.")}</p>` : ""}
+  ${termWords ? html`<p class="muted ui-small">${L(lang, "كلمات اتدور بيها كاسم مكان:", "Words searched as a place name:")} ${termWords}</p>` : ""}
   ${logId
     ? html`<div class="row">
     <form method="post" action="/app/search/report" class="row"><input type="hidden" name="sl" value="${logId}">${Kit.button({ label: L(lang, "البحث ده غلط؟", "Wrong search?"), variant: "quiet", size: "sm", data: { report: true } })}</form>
-    ${canAsk && q ? html`<a class="btn secondary small" href="/app/search?q=${encodeURIComponent(q)}&ai=1&sl=${logId}${filters.market ? `&market=${encodeURIComponent(filters.market)}` : ""}" data-ask-ai data-ai="search_ai">🤖 ${L(lang, "ابحث تاني بالذكاء الاصطناعي", "Search again with AI")}</a>` : ""}
+    ${canAsk && q ? Kit.button({ href: `/app/search?q=${encodeURIComponent(q)}&ai=1&sl=${logId}${filters.market ? `&market=${encodeURIComponent(filters.market)}` : ""}`, label: L(lang, "ابحث تاني بالذكاء الاصطناعي", "Search again with AI"), icon: "spark", variant: "quiet", size: "sm", data: { "ask-ai": true, ai: "search_ai" } }) : ""}
   </div>`
     : ""}
 </div>`;
@@ -115,11 +115,11 @@ function askCard({ ask, filters, q, lang, understood, logId }) {
   const words = (ask.terms || []).map((w) => `«${w}»`).join("، ");
   const nums = (ask.numbers || []).map((w) => `«${w}»`).join("، ");
   const go = `/app/search?q=${encodeURIComponent(q)}&drop=1${filters.market ? `&market=${encodeURIComponent(filters.market)}` : ""}${logId ? `&sl=${logId}` : ""}`;
-  return html`${understood}<div class="card notice warn" data-ask-unknown>
-  ${words ? html`<p>❓ ${L(lang, "مش عارف", "I do not know")} <strong>${words}</strong>.</p>` : ""}
-  ${nums ? html`<p>❓ ${L(lang, "الذكاء الاصطناعي مش متاح دلوقتي ومقدرتش أعرف الرقم", "The AI is not available right now and I could not tell what")} <strong>${nums}</strong> ${L(lang, "ده إيه (سعر؟ قسط؟).", "is (price? installment?).")}</p>` : ""}
+  return html`${understood}<div class="ui-card ui-notice warn" data-ask-unknown>
+  ${words ? html`<p>${icon("help", 15)} ${L(lang, "مش عارف", "I do not know")} <strong>${words}</strong>.</p>` : ""}
+  ${nums ? html`<p>${icon("help", 15)} ${L(lang, "الذكاء الاصطناعي مش متاح دلوقتي ومقدرتش أعرف الرقم", "The AI is not available right now and I could not tell what")} <strong>${nums}</strong> ${L(lang, "ده إيه (سعر؟ قسط؟).", "is (price? installment?).")}</p>` : ""}
   <p>${L(lang, `فيه ${ask.withoutTotal} وحدة من غيرها. أبحث من غيرها ولا تكتبها تاني بالشكل الصح؟`, `${ask.withoutTotal} unit(s) fit without it. Search without it, or retype with the spelling you mean.`)}</p>
-  <p><a class="btn" href="${go}" data-search-without>${L(lang, "ابحث من غيرها", "Search without it")}</a></p>
+  <p>${Kit.button({ href: go, label: L(lang, "ابحث من غيرها", "Search without it"), data: { "search-without": true } })}</p>
 </div>`;
 }
 
@@ -178,19 +178,19 @@ function resultsSection({ brokerId, covers = new Map(), res, filters, token, pag
   const interp = stripStars(formatInterpretation({ filters }, lang));
   const total = Math.min(res.total, Search.SNAPSHOT_MAX);
   if (!res.rows.length) {
-    return html`${understood}${switcher}<div class="card notice"><p>🔍 ${L(lang, "مفيش وحدات مطابقة لـ", "No units match")} <strong>${interp}</strong>.${alternatives.length ? "" : html` ${L(lang, "جرب ميزانية أوسع أو منطقة قريبة.", "Try a wider budget or a nearby area.")}`}</p>
+    return html`${understood}${switcher}<div class="ui-card ui-notice"><p>${icon("search", 15)} ${L(lang, "مفيش وحدات مطابقة لـ", "No units match")} <strong>${interp}</strong>.${alternatives.length ? "" : html` ${L(lang, "جرب ميزانية أوسع أو منطقة قريبة.", "Try a wider budget or a nearby area.")}`}</p>
 ${alternatives.length ? html`<ul class="stack ui-note" data-zero-alternatives>${alternatives.map((a) => html`<li><a href="${a.href}" data-alt="${a.key}">${a.text}</a></li>`)}</ul>` : ""}
-${filters.code || st !== "active" || isDataEntry(Vis.viewer()) ? "" : html`<p><a class="btn secondary" href="/app/leads/new?request=${token}" data-save-request>🔔 ${L(lang, "احفظه طلب ليد", "Save as a client's request")}</a> <span class="muted">${L(lang, "وهتتبلغ أول ما تنزل وحدة تناسبه.", "You'll hear when a unit fits.")}</span></p>`}</div>`;
+${filters.code || st !== "active" || isDataEntry(Vis.viewer()) ? "" : html`<p>${Kit.button({ href: `/app/leads/new?request=${token}`, label: L(lang, "احفظه طلب ليد", "Save as a client's request"), icon: "bell", variant: "quiet", data: { "save-request": true } })} <span class="muted">${L(lang, "وهتتبلغ أول ما تنزل وحدة تناسبه.", "You'll hear when a unit fits.")}</span></p>`}</div>`;
   }
   return html`<section id="results">
   ${understood}
   ${switcher}
-  ${res.relaxed ? html`<p class="card notice warn">⚠️ ${L(lang, "ما لقيناش وحدات بكل المواصفات دي. دي أقرب اختيارات لـ", "No exact match — closest units for")} <strong>${interp}</strong></p>` : ""}
-  ${res.rateMissing?.length ? html`<p class="card" role="status">⚠️ ${L(lang, "سعر الدولار/اليورو مش متسجل: حدده من «الاستخدام» عشان أسعار الوحدات بالعملة دي تتطابق.", "The dollar/euro rate is not set: set it under Usage so those prices match.")}</p>` : ""}
+  ${res.relaxed ? Kit.notice({ tone: "warn", text: html`${L(lang, "ما لقيناش وحدات بكل المواصفات دي. دي أقرب اختيارات لـ", "No exact match — closest units for")} <strong>${interp}</strong>` }) : ""}
+  ${res.rateMissing?.length ? Kit.notice({ tone: "warn", text: L(lang, "سعر الدولار/اليورو مش متسجل: حدده من «الاستخدام» عشان أسعار الوحدات بالعملة دي تتطابق.", "The dollar/euro rate is not set: set it under Usage so those prices match.") }) : ""}
   <div class="row between"><p class="muted">${L(lang, arUnitsMatch(res.total), `${res.total} matching unit(s)`)}${res.total > total ? L(lang, ` (أول ${total})`, ` (first ${total})`) : ""}</p>
   ${savedId || isDataEntry(Vis.viewer())
     ? ""
-    : html`<details class="savebox"><summary class="btn secondary small">${icon("star", 16)} ${L(lang, "احفظ البحث", "Save search")}</summary>
+    : html`<details class="savebox"><summary class="ui-btn quiet sm">${icon("star", 16)} ${L(lang, "احفظ البحث", "Save search")}</summary>
     <form method="post" action="/app/searches" class="row">
     <input type="hidden" name="f" value="${token}">
     <label>${L(lang, "اسم البحث", "Name")}<input name="name" required maxlength="80" value="${interp.slice(0, 80)}"></label>
@@ -325,7 +325,7 @@ function register(web, { pool, page }) {
       body: html`${searchUrl ? html`<span data-search-url="${searchUrl}" hidden></span>` : ""}${searchBox(q, lang, { voice: req.query.voice === "1", market: filters?.market || market })}
 ${!q && !req.query.f && !filters && !message && !market && !req.query.voice ? await require("../todayCards").priorities(pool, broker, new Date(), req.query.scope, lang === "en", true) : ""}
 ${refineForm(filters || {}, lang)}
-${message ? html`<p class="card notice">${message}${message.startsWith("📝") ? html` <a href="/app/units/new">${L(lang, "إضافة وحدة", "Add a unit")}</a>` : ""}</p>` : ""}
+${message ? Kit.notice({ tone: "info", text: html`${message}${message.startsWith("📝") ? html` <a href="/app/units/new">${L(lang, "إضافة وحدة", "Add a unit")}</a>` : ""}` }) : ""}
 ${results}`
     });
   });
@@ -338,7 +338,7 @@ ${results}`
     return page(req, res, {
       title: L(lang, "بحث", "Search"),
       nav: "search",
-      body: html`<p class="card notice ${ok ? "ok" : "bad"}">${ok ? L(lang, "🚩 اتسجل. شكرا، هنراجعه.", "🚩 Reported. Thank you, we will review it.") : L(lang, "مش لاقي البحث ده.", "That search was not found.")}</p>
+      body: html`${Kit.notice({ tone: ok ? "ok" : "bad", text: ok ? L(lang, "اتسجل. شكرا، هنراجعه.", "Reported. Thank you, we will review it.") : L(lang, "مش لاقي البحث ده.", "That search was not found.") })}
 <p>${Kit.button({ href: "/app/search", label: L(lang, "بحث جديد", "New search"), variant: "quiet" })}</p>`
     }, ok ? 200 : 404);
   });
@@ -382,20 +382,20 @@ ${results}`
     return page(req, res, {
       title: L(lang, "البحث المحفوظ", "Saved searches"),
       nav: "search",
-      body: html`<h1>${icon("star", 22)} ${L(lang, "البحث المحفوظ", "Saved searches")}</h1>
+      body: html`${Kit.pageHeading({ title: L(lang, "البحث المحفوظ", "Saved searches"), glyph: "star" })}
 ${req.query.alertsOff ? Kit.notice({ tone: "warn", text: L(lang, ...Saved.ALERTS_OFF) }) : ""}
 ${items.length
   ? html`<ul class="results">${items.map(
       ({ s, filters, total, fresh }) => html`<li class="ui-card tracking-record" data-saved="${s.id}">
   <a class="tracking-title" href="/app/searches/${s.id}">${icon(s.alerts ? "bell" : "star", 17)}<strong>${s.name}</strong></a>
   <span class="muted">${stripStars(formatInterpretation({ filters }, lang))}</span>
-  <div class="tracking-footer"><div class="tracking-counts"><span class="ui-pill">${L(lang, `${total} وحدة`, `${total} unit(s)`)}</span>
-  ${fresh ? html`<span class="ok" data-new="${fresh}">🆕 ${L(lang, `${fresh} جديد`, `${fresh} new`)}</span>` : ""}
+  <div class="tracking-footer"><div class="tracking-counts">${Kit.tag({ text: L(lang, `${total} وحدة`, `${total} unit(s)`) })}
+  ${fresh ? html`<span class="ok" data-new="${fresh}">${Kit.tag({ tone: "ok", text: L(lang, `${fresh} جديد`, `${fresh} new`) })}</span>` : ""}
   </div>
   <form method="post" action="/app/searches/${s.id}/delete" data-confirm="${L(lang, `تمسح البحث «${s.name}»؟ مش هينفع ترجع.`, `Delete the saved search “${s.name}”? This can't be undone.`)}">${Kit.button({ label: L(lang, "حذف", "Delete"), variant: "quiet", icon: "trash", cls: "tracking-danger" })}</form></div>
 </li>`
     )}</ul>`
-  : html`<p class="card">${L(lang, "مفيش بحث محفوظ لسه. ابحث ودوس «احفظ البحث».", "No saved searches yet. Run a search, then choose Save search.")} <a class="ui-btn quiet" href="/app/search">${L(lang, "ابدأ بحث", "Start a search")}</a></p>`}`
+  : Kit.emptyState({ lang, text: L(lang, "مفيش بحث محفوظ لسه. ابحث ودوس «احفظ البحث».", "No saved searches yet. Run a search, then choose Save search."), retry: false, action: Kit.button({ href: "/app/search", label: L(lang, "ابدأ بحث", "Start a search"), variant: "quiet" }) })}`
     });
   });
 
@@ -413,7 +413,7 @@ ${items.length
     return page(req, res, {
       title: rows[0].name,
       nav: "search",
-      body: html`<header class="row between tracking-header"><h1>${icon("star", 22)} ${rows[0].name}</h1><a class="ui-btn quiet" href="/app/searches">${L(lang, "البحث المحفوظ", "Saved searches")}</a></header>${resultsSection({ brokerId: broker.id, covers, res: out, filters, token, page: 1, lang, savedId: rows[0].id })}${refineForm(filters, lang)}`
+      body: html`<header class="row between tracking-header">${Kit.pageHeading({ title: rows[0].name, glyph: "star" })}${Kit.button({ href: "/app/searches", label: L(lang, "البحث المحفوظ", "Saved searches"), variant: "quiet", size: "sm" })}</header>${resultsSection({ brokerId: broker.id, covers, res: out, filters, token, page: 1, lang, savedId: rows[0].id })}${refineForm(filters, lang)}`
     });
   });
 

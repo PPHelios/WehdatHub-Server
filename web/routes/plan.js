@@ -64,15 +64,15 @@ function unitBanner(units, lang) {
   const level = units.level ?? Billing.unitLevel(units);
   if (!level) return "";
   const pct = Math.min(100, Math.round((units.used * 100) / units.limit));
-  return html`<p class="card notice ${level >= 100 ? "bad" : "warn"}" role="status" data-unit-warning="${level}">📦 ${level >= 100
+  return Kit.notice({ tone: level >= 100 ? "bad" : "warn", text: level >= 100
     ? L(lang, `وصلت للحد الأقصى للوحدات: ${num(units.used)} من ${num(units.limit)}. رقّي الباقة عشان تضيف وحدات جديدة.`, `You have reached your unit limit: ${num(units.used)} of ${num(units.limit)}. Upgrade to add more units.`)
-    : L(lang, `الوحدات قربت تخلص: ${num(units.used)} من ${num(units.limit)} (${pct}%). بتتحسب المتاحة والمؤرشفة والمباعة. رقّي الباقة قبل ما توصل للحد.`, `Your units are almost full: ${num(units.used)} of ${num(units.limit)} (${pct}%). Available, archived and sold units all count. Upgrade before you reach the limit.`)}</p>`;
+    : L(lang, `الوحدات قربت تخلص: ${num(units.used)} من ${num(units.limit)} (${pct}%). بتتحسب المتاحة والمؤرشفة والمباعة. رقّي الباقة قبل ما توصل للحد.`, `Your units are almost full: ${num(units.used)} of ${num(units.limit)} (${pct}%). Available, archived and sold units all count. Upgrade before you reach the limit.`), data: { "unit-warning": level } });
 }
 
 function meter(lang, key, label, used, limit) {
   const unlimited = Number(limit) >= Plans.UNLIMITED;
   const pct = limit > 0 ? Math.min(100, Math.round((used * 100) / limit)) : 100;
-  return html`<div class="card tile plan-meter" data-meter="${key}"><div class="muted">${label}</div><strong>${num(used)}${unlimited ? "" : ` / ${num(limit)}`}</strong>
+  return html`<div class="ui-card tile plan-meter" data-meter="${key}"><div class="muted">${label}</div><strong>${num(used)}${unlimited ? "" : ` / ${num(limit)}`}</strong>
     <div class="plan-meter-status">${unlimited
       ? html`<small class="muted">${L(lang, "من غير حد أقصى", "No limit")}</small>`
       : html`<progress aria-label="${label}" max="100" value="${pct}">${pct}%</progress>`}</div>
@@ -119,8 +119,8 @@ function referralSection(r, lang) {
   <h2>🎁 ${L(lang, "ادعي شركة تانية", "Invite another agency")}</h2>
   <p>${L(lang, "لما الشركة اللي دعيتها تدفع أول باقة، إنتوا الاتنين تاخدوا شهر مجاني.", "When an agency you invite pays for its first plan, you both get a free month.")}</p>
   <p>${L(lang, "كود الدعوة", "Invite code")}: <strong dir="ltr">${r.code}</strong></p>
-  <label>${L(lang, "لينك التسجيل", "Sign-up link")} <span class="row"><input readonly dir="ltr" value="${r.link}" id="referral-link"> <button type="button" class="secondary" data-copy="#referral-link">${icon("clipboard", 16)} ${L(lang, "نسخ", "Copy")}</button></span></label>
-  <p><a class="btn secondary" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a></p>
+  <label>${L(lang, "لينك التسجيل", "Sign-up link")} <span class="row"><input readonly dir="ltr" value="${r.link}" id="referral-link"> ${Kit.button({ label: L(lang, "نسخ", "Copy"), icon: "clipboard", variant: "quiet", attrs: { "data-copy": "#referral-link" } })}</span></label>
+  <p>${Kit.button({ href: `https://wa.me/?text=${encodeURIComponent(text)}`, variant: "quiet", label: L(lang, "ابعته على واتساب", "Send on WhatsApp"), attrs: { target: "_blank", rel: "noopener" } })}</p>
   ${r.credit ? Kit.notice({ tone: "ok", text: html`${L(lang, `عندك ${r.credit} شهر مجاني هيتضاف لأول دفعة جاية.`, `You have ${r.credit} free month(s) that will be added to your next payment.`)}` }) : ""}
   ${r.referredBy ? html`<p class="muted">${L(lang, `شركتك اتدعت من ${r.referredBy}`, `Your agency was invited by ${r.referredBy}`)}${r.rewarded ? "" : L(lang, " — أول دفعة ليك فيها شهر مجاني.", " — your first payment includes a free month.")}</p>` : ""}
   ${r.invited.length
@@ -198,7 +198,7 @@ ${canRenew
       return html`<fieldset class="plancard" data-plan-card="${x.id}" data-upgrade-card><legend><strong>${Plans.planName(x, lang)}</strong></legend>
       ${facts}
       ${q ? html`<p data-upgrade-quote="${q.amount}">${L(lang, "الترقية دلوقتي", "Upgrade now")}: <span class="price">${num(q.amount)} <small>${L(lang, "ج.م", "EGP")}</small></span> <small class="muted">${L(lang, `لـ ${q.detail.remainingDays} يوم فاضلين. تاريخ نهاية الباقة مش بيتغير.`, `for the ${q.detail.remainingDays} days left. Your end date does not change.`)}</small></p>
-      <button type="submit" name="choice" value="upgrade:${x.id}" class="secondary" data-upgrade-to="${x.id}">${L(lang, "رقّي", "Upgrade")}</button>` : ""}</fieldset>`;
+      ${Kit.button({ type: "submit", variant: "quiet", name: "choice", value: `upgrade:${x.id}`, label: L(lang, "رقّي", "Upgrade"), attrs: { "data-upgrade-to": x.id } })}` : ""}</fieldset>`;
     }
     const periods = running && curTier >= 0 && lastMonths && Plans.priceFor(x, lastMonths) ? [lastMonths] : Plans.periodsOf(x);
     const first = x.id === (a.source === "paid" ? p.id : "office");
@@ -243,7 +243,7 @@ ${a.ladder || !manager ? "" : html`<form method="post" action="/app/plan/credit-
     </select>`)}
     ${field(L(lang, "ملاحظة (اختياري)", "Note (optional)"), html`<input name="note" maxlength="300">`)}
   </div>
-  <button type="submit" class="secondary">${L(lang, "ابعت الطلب", "Send request")}</button>
+  ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "ابعت الطلب", "Send request") })}
   ${requests.length ? html`<table data-credit-requests><tbody>${requests.map((x) => html`<tr data-request="${x.id}"><td>${num(x.credits)}</td><td>${(REQUEST_STATUS[x.status] || REQUEST_STATUS.pending)[lang === "en" ? 1 : 0]}</td><td dir="ltr">${day(x.created_at)}</td></tr>`)}</tbody></table>` : ""}
 </form>`}
 <section class="ui-card stack" data-billing-faq>
@@ -319,7 +319,7 @@ ${planHtml}`
     const credits = req.body.bundle === undefined ? req.body.credits : Plans.bundleById(req.body.bundle)?.credits;
     const r = await Credits.requestMore(pool, broker, { credits, note: req.body.note });
     if (r.error) return render(req, res, { notice: Kit.notice({ tone: "bad", text: (CREDIT_ERRORS[r.error] || CREDIT_ERRORS.credits)[lang === "en" ? 1 : 0] }) }, r.error === "forbidden" ? 403 : 400);
-    return render(req, res, { notice: html`<p class="card notice ok" role="status" data-credit-request-sent>✅ ${L(lang, "الطلب وصل لصاحب التطبيق.", "Your request reached the app owner.")}</p>` });
+    return render(req, res, { notice: Kit.notice({ tone: "ok", text: L(lang, "الطلب وصل لصاحب التطبيق.", "Your request reached the app owner."), data: { "credit-request-sent": "" } }) });
   });
 
   web.post("/plan/pay", async (req, res) => {
@@ -333,7 +333,7 @@ ${planHtml}`
     const r = await Billing.requestPayment(pool, broker, upgrade ? { kind: "upgrade", plan: cPlan === "upgrade" ? cMonths : req.body.plan } : { kind: req.body.kind, plan: cPlan || req.body.plan, months: cMonths || req.body.months, bundle: req.body.bundle });
     if (r.error) {
       const msg = (r.error === "lapsed" && upgrade ? UPGRADE_LAPSED : ERRORS[r.error] || ERRORS.plan)[lang === "en" ? 1 : 0];
-      return render(req, res, { notice: html`<p class="card notice bad" role="alert" data-plan-error="${r.error}">❌ ${msg}</p>` }, r.error === "forbidden" ? 403 : 400);
+      return render(req, res, { notice: Kit.notice({ tone: "bad", text: msg, data: { "plan-error": r.error } }) }, r.error === "forbidden" ? 403 : 400);
     }
     BillingNotices.paymentRequested(r.payment, r.agency, broker, pool);
     return render(req, res, { created: r.payment });

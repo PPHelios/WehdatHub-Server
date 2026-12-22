@@ -161,6 +161,6 @@ describe("unit page sections", () => {
     expect(closed).toMatch(/<details class="acc"><summary>[\s\S]*?<\/summary>/);
     expect(closed).not.toMatch(/<details class="acc" open>/);
     const asked = (await agent.get("/app/units/BD-1?private=saved")).text;
-    expect(asked).toMatch(/<details class="acc" open><summary>[\s\S]*?<\/summary><div class="acc-body"><section class="card private/);
+    expect(asked).toMatch(/<details class="acc" open><summary>[\s\S]*?<\/summary><div class="acc-body"><section class="ui-card private/);
   });
 });

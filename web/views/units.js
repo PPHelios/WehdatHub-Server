@@ -2,6 +2,7 @@
 "use strict";
 
 const Describe = require("../../domain/describe");
+const Kit = require("./kit");
 const { html, phoneLtr, phoneOrText } = require("../html");
 const { icon } = require("../icons");
 const Delivery = require("../../domain/delivery");
@@ -11,7 +12,7 @@ const UNIT_STATUS_BUTTONS = [["active", "متاحة", "Available"], ["sold", "ا
 /** The three status buttons as a form that posts one status (back = the page to return to). */
 function statusForm(code, en, csrf, back = "") {
   const href = `/app/units/${encodeURIComponent(code)}`;
-  return html`<form method="post" action="${href}/status" class="uc-actions" data-unit-status-row><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back" value="${back}">${UNIT_STATUS_BUTTONS.map(([v, ar, enLabel]) => html`<button type="submit" name="status" value="${v}" class="secondary small" data-set-status="${v}">${en ? enLabel : ar}</button>`)}</form>`;
+  return html`<form method="post" action="${href}/status" class="uc-actions" data-unit-status-row><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back" value="${back}">${UNIT_STATUS_BUTTONS.map(([v, ar, enLabel]) => Kit.button({ label: en ? enLabel : ar, name: "status", value: v, variant: "quiet", size: "sm", data: { "set-status": v } }))}</form>`;
 }
 const stripMarkdown = (s) => String(s || "").replace(/[*`_]/g, "");
 
@@ -48,9 +49,9 @@ function resultItem(l, lang = "ar", { selectable = false, ask = null, back = "",
   const href = `/app/units/${encodeURIComponent(l.code)}`;
   // Review rows (the 21-day list) pass `actions` = { csrf, can(row), back }: the status buttons fold under a details block.
   const acts = actions && l.status !== "deleted" && actions.can(l) ? statusForm(l.code, en, actions.csrf, actions.back) : "";
-  const body = html`${pay || delivery ? html`<ul class="tags">${pay ? html`<li>${stripMarkdown(pay)}</li>` : ""}${delivery ? html`<li class="chip good">${stripMarkdown(delivery)}</li>` : ""}</ul>` : ""}
+  const body = html`${pay || delivery ? html`<ul class="tags">${pay ? html`<li>${stripMarkdown(pay)}</li>` : ""}${delivery ? html`<li>${Kit.tag({ tone: "ok", text: stripMarkdown(delivery) })}</li>` : ""}</ul>` : ""}
     ${tags.length ? html`<ul class="uc-feat">${tags.map((t) => html`<li>${t}</li>`)}</ul>` : ""}`;
-  return html`<li class="card result unitcard${selectable ? " inventory-unitcard" : ""}" data-code="${l.code}">
+  return html`<li class="ui-card result unitcard${selectable ? " inventory-unitcard" : ""}" data-code="${l.code}">
   ${selectable ? html`<input class="pick" type="checkbox" name="code" value="${l.code}" form="bulk" aria-label="${l.code}">` : ""}
   <a class="uc-main" href="${href}">
     <span class="uc-photo${thumb ? "" : " uc-no-photo"}">
@@ -73,11 +74,11 @@ function resultItem(l, lang = "ar", { selectable = false, ask = null, back = "",
     <span class="uc-chev" aria-hidden="true">${icon("back", 16)}</span>
   </a>
   ${actions ? html`<details class="uc-more" data-unit-more><summary>${en ? "Details" : "التفاصيل"}</summary>${body}${acts}</details>` : body}
-  ${restore ? html`<form method="post" action="/app/units/bulk" class="row"><input type="hidden" name="code" value="${l.code}"><input type="hidden" name="action" value="available"><button type="submit" class="secondary small" data-mark-available>🟢 ${en ? "Mark available again" : "رجّعها متاحة"}</button></form>` : ""}
+  ${restore ? html`<form method="post" action="/app/units/bulk" class="row"><input type="hidden" name="code" value="${l.code}"><input type="hidden" name="action" value="available">${Kit.button({ label: en ? "Mark available again" : "رجّعها متاحة", variant: "quiet", size: "sm", icon: "check", data: { "mark-available": true } })}</form>` : ""}
   ${ask === "ask"
-    ? html`<form method="post" action="${href}/access" class="row"><input type="hidden" name="back" value="${back}"><button type="submit" class="secondary small" data-ask-details>🔒 ${en ? "Ask for private details" : "اطلب البيانات الخاصة"}</button></form>`
+    ? html`<form method="post" action="${href}/access" class="row"><input type="hidden" name="back" value="${back}">${Kit.button({ label: en ? "Ask for private details" : "اطلب البيانات الخاصة", variant: "quiet", size: "sm", icon: "lock", data: { "ask-details": true } })}</form>`
     : ask === "pending"
-      ? html`<p class="muted small" data-ask-pending>🔒 ${en ? "Requested. A manager will answer." : "اتطلبت. المدير هيرد."}</p>`
+      ? html`<p class="muted ui-small" data-ask-pending>${icon("lock", 14)} ${en ? "Requested. A manager will answer." : "اتطلبت. المدير هيرد."}</p>`
       : ""}
 </li>`;
 }

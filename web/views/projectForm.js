@@ -51,14 +51,14 @@ function projectForm({ values: v = {}, mode = "new", action, lang = "ar", areas 
   <p class="uf-legend muted">${L(lang, "الخانات اللي عليها * مطلوبة. الباقي اختياري: املأ اللي الرسالة بتقوله بس.", "Fields marked * are required. Everything else is optional: fill only what the message says.")}</p>
   ${mode === "edit" ? html`<nav class="uf-jump" aria-label="${L(lang, "أقسام الفورم", "Form sections")}">${steps.map((s, i) => html`<a href="#pf-${i + 1}" data-step-link="${i + 1}">${s}</a>`)}</nav>` : ""}
 
-  <section class="card uf-card stack" data-step="1" id="pf-1">
+  <section class="ui-card uf-card stack" data-step="1" id="pf-1">
     ${head(1, steps[0], L(lang, "انسخ إعلان المطوّر من واتساب وحطّه هنا، وهنقرا منه الاسم والمكان والأرقام. مجاني، من غير رصيد.", "Paste the developer's message (a WhatsApp ad) and we read the name, place and numbers from it. Free, no credits."))}
     <label>${L(lang, "رسالة المطور", "The developer's message")}${opt(lang)}<textarea name="paste_text" rows="4" data-ubox-source data-project-source maxlength="8000">${sourceText}</textarea></label>
     <div class="row uf-fill">
-      <button type="button" data-project-read>${ICON.spark} ${L(lang, "اقرا الرسالة", "Read the message")}</button>
+      ${Kit.button({ type: "button", icon: "spark", label: L(lang, "اقرا الرسالة", "Read the message"), data: { "project-read": "" } })}
       <span class="muted small" data-project-found role="status"></span>
     </div>
-    <p class="notice" data-project-known hidden></p>
+    <p class="ui-notice" data-project-known hidden></p>
     <div class="grid">
       ${input("name", L(lang, "اسم المشروع *", "Project name *"), v.name || "", { extra: ' required maxlength="120"' })}
       ${input("name_en", L(lang, `الاسم بالإنجليزي${opt(lang)}`, `Name in English${opt(lang)}`), v.name_en || "", { dir: "ltr", extra: ' maxlength="120"' })}
@@ -67,7 +67,7 @@ function projectForm({ values: v = {}, mode = "new", action, lang = "ar", areas 
     <p class="muted small">${L(lang, "المنطقة مطلوبة: اختار المنطقة أو المنطقة الفرعية (والمحافظة بتظهر منها). منطقة فرعية مش في القائمة تقدر تطلبها: بتفضل ليك لحد ما مالك النظام يوافق عليها. المميزات اختيارية: اللي بيتوفر في وحدات المشروع (روف، جنينة...).", "The area is required: pick the area or sub-area (the governorate follows from it). A sub-area that is not on the list can be requested: it is yours only until the CRM owner approves it. Features are optional: what the project's units offer (roof, garden…).")}</p>
   </section>
 
-  <section class="card uf-card stack" data-step="2" id="pf-2">
+  <section class="ui-card uf-card stack" data-step="2" id="pf-2">
     ${head(2, steps[1], L(lang, "كلها اختيارية. اللي مش مكتوب في الرسالة سيبه فاضي ومتخمنش.", "All optional. Leave blank what the message does not say; do not guess."))}
     <div class="grid">
       ${select("status", L(lang, `الحالة${opt(lang)}`, `Status${opt(lang)}`), v.status || "selling", Object.entries(STATUS).map(([k, t]) => [k, pick(t, lang)]))}
@@ -89,7 +89,7 @@ function projectForm({ values: v = {}, mode = "new", action, lang = "ar", areas 
     </div>
   </section>
 
-  <section class="card uf-card stack" data-step="3" id="pf-3">
+  <section class="ui-card uf-card stack" data-step="3" id="pf-3">
     ${head(3, steps[2], L(lang, "اختار المطور من القايمة أو ضيف واحد جديد، وضيف صور لو معاك.", "Pick the developer from the list or add a new one, and add photos if you have them."))}
     <div class="ubox devbox" data-devbox data-url="/app/catalogue/developers/suggest">
       <label for="dev-input">${L(lang, `المطور${opt(lang)}`, `Developer${opt(lang)}`)}</label>
@@ -112,7 +112,7 @@ function projectForm({ values: v = {}, mode = "new", action, lang = "ar", areas 
   </section>
 
   <div class="row uf-save" data-step="3" data-save-row>
-    <button type="submit" data-project-save>${mode === "edit" ? L(lang, "حفظ المشروع", "Save project") : L(lang, "إضافة المشروع", "Add project")}</button>
+    ${Kit.button({ type: "submit", label: mode === "edit" ? L(lang, "حفظ المشروع", "Save project") : L(lang, "إضافة المشروع", "Add project"), data: { "project-save": "" } })}
     ${Kit.button({ href: cancelHref, label: L(lang, "إلغاء", "Cancel"), variant: "quiet" })}
   </div>
 </form>`;

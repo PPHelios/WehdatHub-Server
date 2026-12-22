@@ -23,12 +23,12 @@ test("the commissions period arrows follow the language", async () => {
   const ar = (await agent.get("/app/commissions?lang=ar")).text;
   const en = (await agent.get("/app/commissions?lang=en")).text;
   if (ar.includes('aria-label="السابق"')) {
-    expect(ar).toContain('aria-label="السابق">→<');
-    expect(ar).toContain('aria-label="التالي">←<');
+    expect(ar).toMatch(/aria-label="السابق"[^>]*>→</);
+    expect(ar).toMatch(/aria-label="التالي"[^>]*>←</);
   }
   if (en.includes('aria-label="Previous"')) {
-    expect(en).toContain('aria-label="Previous">←<');
-    expect(en).toContain('aria-label="Next">→<');
+    expect(en).toMatch(/aria-label="Previous"[^>]*>←</);
+    expect(en).toMatch(/aria-label="Next"[^>]*>→</);
   }
 });
 

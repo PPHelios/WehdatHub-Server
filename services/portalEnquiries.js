@@ -93,7 +93,7 @@ async function assign(pool, actor, id, { phone, brokerId, roundRobin = false }) 
   const notes = [`${enquiry.portal} enquiry: ${enquiry.link}`, unit ? `Unit: ${unit.code}` : null].filter(Boolean).join("\n");
   const res = await Leads.captureLead(pool, actor, {
     phones: [e164],
-    name: enquiry.client_name,
+    name: enquiry.client_name?.slice(0, 60), // older rows keep up to 120; captureLead takes 60
     source: enquiry.portal,
     notes,
     assignTo: next?.id || brokerId || null,

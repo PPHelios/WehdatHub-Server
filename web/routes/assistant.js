@@ -20,7 +20,7 @@ const A = require("../../domain/assistant");
 const { isManager, isAgencyOwner } = require("../../lib/authz");
 const AiBlock = require("../../lib/aiBlock");
 const { html } = require("../html");
-const { pageHeading } = require("../views/ui");
+const { icon } = require("../icons");
 const { coachTip } = require("../views/coach");
 const ApiAssistant = require("../../api/assistant");
 
@@ -77,14 +77,14 @@ async function resultsBlock(pool, broker, query, lang, assets) {
 function feedbackForm({ question, intent, route, lang }) {
   return html`<form method="post" action="/app/ask/feedback" class="row wrap" data-feedback hx-post="/app/ask/feedback" hx-swap="outerHTML" aria-label="${L(lang, "إيه المشكلة في الإجابة؟", "What was wrong with the answer?")}">
   <input type="hidden" name="q" value="${question}"><input type="hidden" name="intent" value="${intent || ""}"><input type="hidden" name="route" value="${route || ""}">
-  <span class="muted small">${L(lang, "الإجابة مش كويسة؟", "Not a good answer?")}</span>
+  <span class="muted ui-small">${L(lang, "الإجابة مش كويسة؟", "Not a good answer?")}</span>
   ${Kit.button({ label: L(lang, "الإجابة غلط", "Wrong answer"), name: "reason", value: "wrong", variant: "quiet", size: "sm" })}
   ${Kit.button({ label: L(lang, "مش ده اللي سألت عنه", "Not what I asked"), name: "reason", value: "not_asked", variant: "quiet", size: "sm" })}</form>`;
 }
 
 /** "Send on WhatsApp" and "Copy" under an answer taken from project data. */
 function shareButtons(answer, lang) {
-  return html`<p class="row wrap"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(answer)}" target="_blank" rel="noopener noreferrer" data-send-whatsapp>📤 ${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a> ${Kit.button({ label: L(lang, "انسخ الرسالة", "Copy message"), type: "button", variant: "quiet", size: "sm", data: { copy: "self", "copy-fail": L(lang, "مقدرتش أنسخ. حدد الكلام وانسخه بإيدك.", "Couldn't copy. Select the text and copy it yourself.") } })}</p>`;
+  return html`<p class="row wrap">${Kit.button({ label: L(lang, "ابعته على واتساب", "Send on WhatsApp"), icon: "send", href: `https://wa.me/?text=${encodeURIComponent(answer)}`, attrs: { target: "_blank", rel: "noopener noreferrer" }, data: { "send-whatsapp": true } })} ${Kit.button({ label: L(lang, "انسخ الرسالة", "Copy message"), type: "button", variant: "quiet", size: "sm", data: { copy: "self", "copy-fail": L(lang, "مقدرتش أنسخ. حدد الكلام وانسخه بإيدك.", "Couldn't copy. Select the text and copy it yourself.") } })}</p>`;
 }
 
 function register(web, { pool, page, assets }) {
@@ -99,12 +99,12 @@ function register(web, { pool, page, assets }) {
     return page(req, res, {
       title: L(lang, "اسأل", "Ask"),
       nav: "ask",
-      body: html`${coachTip("mic", broker, lang)}<div class="assistant-workspace">${pageHeading({
+      body: html`${coachTip("mic", broker, lang)}<div class="assistant-workspace">${Kit.pageHeading({
   title: L(lang, "اسأل المساعد", "Ask the assistant"), glyph: "chat",
   description: L(lang, "اسأل عن المشاريع والأسعار والوحدات وعملاءك ومتابعاتك. المساعد بيرد من بيانات الشركة وبيوضح تاريخها.", "Ask about projects, prices, units, clients, or follow-ups. Answers use your agency’s data and show its date.")
 })}
-${saved ? html`<p class="notice ok card" data-info-saved>✅ ${L(lang, `اتضافت المعلومة على ${saved.kind === "unit" ? "الوحدة" : "المشروع"} ${saved.name}. المساعد هيستخدمها من دلوقتي.`, `Added to ${saved.kind === "unit" ? "unit" : "project"} ${saved.name}. The assistant will use it from now on.`)}</p>` : ""}
-${error ? html`<p class="notice bad card" data-assistant-error="${error}">${AiBlock.BLOCKS.includes(error) ? AiBlock.text(error, lang, { owner: isAgencyOwner(req.session.broker) }) : (ERRORS[error] || ERRORS.ai)[lang === "en" ? 1 : 0]}</p>` : ""}
+${saved ? Kit.notice({ tone: "ok", data: { "info-saved": true }, text: L(lang, `اتضافت المعلومة على ${saved.kind === "unit" ? "الوحدة" : "المشروع"} ${saved.name}. المساعد هيستخدمها من دلوقتي.`, `Added to ${saved.kind === "unit" ? "unit" : "project"} ${saved.name}. The assistant will use it from now on.`) }) : ""}
+${error ? Kit.notice({ tone: "bad", data: { "assistant-error": error }, text: AiBlock.BLOCKS.includes(error) ? AiBlock.text(error, lang, { owner: isAgencyOwner(req.session.broker) }) : (ERRORS[error] || ERRORS.ai)[lang === "en" ? 1 : 0] }) : ""}
 <form method="post" action="/app/ask" class="ui-card stack assistant-compose" data-search-form>
   ${report?.nextContext ? html`<input type="hidden" name="context" value="${JSON.stringify(report.nextContext)}">` : ""}
   <label>${L(lang, "سؤالك", "Your question")}
@@ -153,7 +153,7 @@ ${missed
   ${missed.length
     ? html`<ul class="assistant-missed">${missed.map(
         (m) => html`<li data-question="${m.id}">${day(m.created_at)} · ${m.broker_name || "—"}: ${m.question}
-    <details><summary>➕ ${L(lang, "ضيف الإجابة", "Add the answer")}</summary>
+    <details><summary>${icon("plus", 15)} ${L(lang, "ضيف الإجابة", "Add the answer")}</summary>
       <form method="post" action="/app/ask/info" class="stack">
         <input type="hidden" name="question" value="${m.id}">
         <label>${L(lang, "المشروع", "Project")} <select name="project"><option value="">—</option>${projects.map((p) => html`<option value="${p.id}">${p.name}</option>`)}</select></label>
@@ -199,7 +199,7 @@ ${missed
     const gate = await RateLimit.hit(pool, `search:broker:${broker.id}`, RateLimit.LIMITS.searchBroker);
     if (!gate.allowed) return res.status(429).type("text/plain").send(ERRORS.rate[lang === "en" ? 1 : 0]);
     await ApiAssistant.saveMiss(pool, broker, { q, lang, intent: req.body.intent, route: req.body.route || null, verdict: "down", reason });
-    return res.type("html").send(String(html`<p class="muted small" role="status" data-feedback-thanks>🙏 ${L(lang, "شكرًا، هنحسّنها", "Thanks, we will improve it")}</p>`));
+    return res.type("html").send(String(html`<p class="muted ui-small" role="status" data-feedback-thanks>${icon("check", 15)} ${L(lang, "شكرًا، هنحسّنها", "Thanks, we will improve it")}</p>`));
   });
 
   web.post("/ask/info", async (req, res) => {

@@ -1,4 +1,6 @@
 # FEATURE_REGISTRY.md
+
+> 2026-12-22: unused functions from older bot flows were deleted. Names below that no longer exist in the code are history.
 ## Canonical Matrix of Capabilities, Invariants & Safeguards
 
 This registry documents every user-facing capability, command, interactive callback, and operational lifecycle handler in the WehdatHub engine. Any code refactor or modification MUST preserve the behaviors, validations, and response contracts cataloged below.

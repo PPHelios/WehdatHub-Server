@@ -244,7 +244,7 @@ describe("F20 uploaded files", () => {
     expect(up.status).toBe(303);
     const page = await agent.get(url);
     expect(page.text).toContain("data-material-upload");
-    expect(page.text).toContain("📎 Zed Brochure");
+    expect(page.text).toContain("Zed Brochure");
     mats = await h.query("SELECT * FROM project_materials WHERE project_id = $1 AND kind = 'layout'", [project.id]);
     expect(mats[0]).toMatchObject({ unit_type: "3BR", client_visible: true });
 

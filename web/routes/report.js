@@ -23,8 +23,8 @@ function fromPath(req) {
 }
 
 function form(lang, { from, text = "", error = null }) {
-  return html`<h1>🐞 ${L(lang, "بلّغ عن مشكلة", "Report a problem")}</h1>
-<form method="post" action="/app/report" class="card stack">
+  return html`${Kit.pageHeading({ title: L(lang, "بلّغ عن مشكلة", "Report a problem"), glyph: "bug" })}
+<form method="post" action="/app/report" class="ui-card stack">
   <p class="muted">${L(lang, "اكتب اللي حصل واللي كنت متوقعه. بنشوف كل بلاغ ونرد عليك.", "Tell us what happened and what you expected. We read every report.")}</p>
   ${error ? Kit.notice({ tone: "bad", text: error }) : ""}
   <textarea name="text" rows="6" maxlength="1000" required>${text}</textarea>
@@ -49,7 +49,12 @@ function register(web, { pool, page }) {
     if (r.limited) return page(req, res, { title, body: html`${form(lang, { from, text, error: L(lang, "بعت بلاغات كتير الساعة دي، حاول تاني بعد شوية.", "Too many reports this hour; try again later.") })}` }, 429);
     return page(req, res, {
       title,
-      body: html`<div class="card notice"><h1>✅ ${L(lang, "وصلنا البلاغ", "Report sent")} #R${r.id}</h1><p>${L(lang, "شكراً! هنبص عليه في أقرب وقت.", "Thank you! We'll look into it soon.")}</p><p>${Kit.button({ href: `${from || "/app/"}`, label: L(lang, "ارجع", "Back"), variant: "quiet", size: "sm" })}</p></div>`
+      body: html`${Kit.notice({
+        tone: "ok",
+        title: L(lang, `وصلنا البلاغ #R${r.id}`, `Report sent #R${r.id}`),
+        text: L(lang, "شكراً! هنبص عليه في أقرب وقت.", "Thank you! We'll look into it soon."),
+        action: Kit.button({ href: `${from || "/app/"}`, label: L(lang, "ارجع", "Back"), variant: "quiet", size: "sm" })
+      })}`
     });
   });
 

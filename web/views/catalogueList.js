@@ -8,7 +8,6 @@ const Features = require("../../domain/features");
 const Describe = require("../../domain/describe");
 const { html, raw } = require("../html");
 const { ICON } = require("./unitForm");
-const { pageHeading } = require("./ui");
 const { guidedEmpty } = require("./empty");
 const { projectCard } = require("./projectCard");
 
@@ -47,7 +46,7 @@ function listPage(lang, d) {
   const { projects, projPage, devPage, state, labels, notice, manager, developerForm } = d;
   const filtered = Boolean(state.pq || state.pl || (state.f || []).length || state.dev || state.bed || state.max);
   const page = (n) => `${qs(state)}${qs(state) ? "&" : "?"}pp=${n}`;
-  return html`${pageHeading({ title: L(lang, "كتالوج المطورين", "Developer catalogue"), glyph: "building", actions: html`${manager && !state.archived ? html`<a class="btn" href="/app/catalogue/projects/new" data-new-project>${L(lang, "مشروع جديد", "New project")}</a>` : ""}${manager ? html`${Kit.button({ href: "/app/library", label: L(lang, "مكتبة المشاريع", "Project library"), variant: "quiet" })}<a class="btn secondary" href="/app/catalogue/updates" data-quick-updates>${L(lang, "تحديث سريع", "Quick update")}</a>` : ""}${Kit.button({ href: `/app/catalogue${state.archived ? "" : "?archived=1"}`, label: state.archived ? L(lang, "المشاريع الحالية", "Current projects") : L(lang, "المؤرشفة", "Archived"), variant: "quiet" })}` })}
+  return html`${Kit.pageHeading({ title: L(lang, "كتالوج المطورين", "Developer catalogue"), glyph: "building", actions: html`${manager && !state.archived ? Kit.button({ href: "/app/catalogue/projects/new", label: L(lang, "مشروع جديد", "New project"), data: { "new-project": true } }) : ""}${manager ? html`${Kit.button({ href: "/app/library", label: L(lang, "مكتبة المشاريع", "Project library"), variant: "quiet" })}${Kit.button({ href: "/app/catalogue/updates", label: L(lang, "تحديث سريع", "Quick update"), variant: "quiet", data: { "quick-updates": true } })}` : ""}${Kit.button({ href: `/app/catalogue${state.archived ? "" : "?archived=1"}`, label: state.archived ? L(lang, "المشاريع الحالية", "Current projects") : L(lang, "المؤرشفة", "Archived"), variant: "quiet" })}` })}
 ${notice || ""}
 <form method="get" action="/app/catalogue" class="ui-card stack csearch" role="search" data-csearch data-url="/app/catalogue/search-box"
   data-msg-places="${L(lang, "الأماكن", "Places")}" data-msg-features="${L(lang, "المميزات", "Features")}" data-msg-developers="${L(lang, "المطورين", "Developers")}" data-msg-projects="${L(lang, "المشاريع", "Projects")}" data-msg-text="${L(lang, "دوّر على «%s» في كل التفاصيل", "Search “%s” in every detail")}">
@@ -67,7 +66,7 @@ ${notice || ""}
   </div>
 </form>
 <section class="stack" aria-label="${L(lang, "المشاريع", "Projects")}">
-  <h2>${state.archived ? L(lang, "مؤرشفة", "Archived") : L(lang, "المشاريع", "Projects")} <span class="muted small">(${projPage.total_projects})</span></h2>
+  <h2>${state.archived ? L(lang, "مؤرشفة", "Archived") : L(lang, "المشاريع", "Projects")} <span class="muted ui-small">(${projPage.total_projects})</span></h2>
   ${projects.length ? html`<div class="pj-grid">${projects.map((p) => projectCard(lang, p, { browse: true }))}</div>` : guidedEmpty({
     symbol: "building",
     title: filtered ? L(lang, "مفيش مشروع بالبحث ده", "No matching projects") : L(lang, "مفيش مشاريع هنا لسه", "No projects here yet"),
@@ -80,7 +79,7 @@ ${notice || ""}
 <section class="ui-card stack">
   <h2>${L(lang, "المطورين", "Developers")}</h2>
   ${devPage.items.length
-    ? html`<ul class="dev-list">${devPage.items.map((x) => html`<li data-developer="${x.id}"><a href="${qsDev(x.id)}">${x.name}</a>${x.name_en ? html` <span class="muted">${x.name_en}</span>` : ""} <span class="muted small">· ${x.projects} ${L(lang, "مشروع", "projects")}</span>${manager ? html` ${Kit.button({ href: `/app/catalogue/developers/${x.id}`, label: L(lang, "تعديل", "Edit"), variant: "quiet", size: "sm" })}` : ""}</li>`)}</ul>
+    ? html`<ul class="dev-list">${devPage.items.map((x) => html`<li data-developer="${x.id}"><a href="${qsDev(x.id)}">${x.name}</a>${x.name_en ? html` <span class="muted">${x.name_en}</span>` : ""} <span class="muted ui-small">· ${x.projects} ${L(lang, "مشروع", "projects")}</span>${manager ? html` ${Kit.button({ href: `/app/catalogue/developers/${x.id}`, label: L(lang, "تعديل", "Edit"), variant: "quiet", size: "sm" })}` : ""}</li>`)}</ul>
       ${Kit.pager({ page: devPage.page, pages: devPage.pages, lang, label: L(lang, "صفحات المطورين", "Developer pages"), link: (n) => `/app/catalogue?dp=${n}` })}`
     : html`<p class="muted">${L(lang, "لسه مفيش مطورين. بيتضافوا وإنت بتضيف مشروع.", "No developers yet. They are added as you add a project.")}</p>`}
   ${manager ? html`<details><summary>${L(lang, "مطور جديد", "New developer")}</summary>${developerForm}</details>` : ""}

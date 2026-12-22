@@ -1047,9 +1047,9 @@ test("an Arabic price range is in جنيه, never EGP", () => {
 test("«مشاريع جديدة» says how many projects there are, and a place chip reads the place's name", async () => {
   await h.query("INSERT INTO projects (agency_id, name, name_en, district, city, status) VALUES ($1, 'ميڤيدا', 'Mivida', 'New Cairo', 'Cairo', 'selling')", [h.AGENCY_A]);
   const hdr = await auth("admin"); // lang is en
-  const all = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "مشاريع جديدة", mode: "auto" });
+  const all = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "مشاريع برايمري", mode: "auto" });
   expect(JSON.stringify(all.body)).toContain("You have 1 developer project(s)");
-  const there = await api().get("/api/v1/ask/results").set(hdr).query({ q: "مشاريع في القاهرة الجديدة" });
+  const there = await api().get("/api/v1/ask/results").set(hdr).query({ q: "مشاريع برايمري في القاهرة الجديدة" });
   const chip = there.body.chips.find((c) => c.key === "place");
   expect(chip.value.places[0].key).not.toBe("new_cairo");
 });

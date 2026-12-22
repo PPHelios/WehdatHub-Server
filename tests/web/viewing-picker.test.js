@@ -43,7 +43,7 @@ test("a viewing without a unit code is scheduled; the message has no unit line a
   expect(r.status).toBe(200);
   const [v] = await h.query("SELECT listing_id, place, status FROM viewings");
   expect(v).toMatchObject({ listing_id: null, place: "Gate 3", status: "proposed" });
-  expect(r.text).toMatch(/href="https:\/\/wa\.me\/[^"]+"[^>]*data-draft-send/);
+  expect(r.text).toMatch(/data-draft-send[^>]*href="https:\/\/wa\.me\/[^"]+"/);
   const message = decodeURIComponent(r.text.match(/data-copy-src>([^<]*)</)[1]);
   expect(message).toContain("Your showing:");
   expect(message).not.toContain("🏠");
