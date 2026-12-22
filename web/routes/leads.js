@@ -241,8 +241,10 @@ function register(web, { pool, page, assets = null }) {
       ...Today.homeLeadScope(broker, scope), viewingTab: homeQueue, showingRows: true, limit: PAGE, offset: n * PAGE
     }, { now }) : null;
     if (result && !(await ReadCaps.allowListRows(res, pool, broker, "leads", result.rows.length, lang))) return;
-    const rows = result ? result.rows.map(row => ({ ...row, starts_at: row.at })) : await Viewings.listForBroker(pool, broker, { from, to });
-    const queuePath = `/app/calendar?homeQueue=${homeQueue}&scope=${scope}`;
+    const rows = result ? result.rows.map(row => ({ ...row, starts_at: row.at })) : await Viewings.listForBroker(pool, broker, { from, to, limit: PAGE, offset: n * PAGE });
+    const hasMore = result ? result.more : Boolean(rows.hasMore);
+    const queuePath = homeQueue ? `/app/calendar?homeQueue=${homeQueue}&scope=${scope}` : `/app/calendar${tomorrow ? "?tomorrow=1" : ""}`;
+    const pageSep = queuePath.includes("?") ? "&" : "?";
     const locale = lang === "en" ? "en-GB" : "ar-EG";
     const day = new Intl.DateTimeFormat(locale, { timeZone: "Africa/Cairo", dateStyle: "full" });
     const time = new Intl.DateTimeFormat(locale, { timeZone: "Africa/Cairo", timeStyle: "short" });
@@ -254,18 +256,21 @@ function register(web, { pool, page, assets = null }) {
     }
     const title = L(lang, "التقويم والمعاينات", "Calendar & showings");
     const status = {
-      proposed: L(lang, "مستني التأكيد", "Awaiting confirmation"),
-      confirmed: L(lang, "اتأكدت", "Confirmed"),
-      reschedule: L(lang, "محتاج ميعاد تاني", "Reschedule requested")
+      proposed: L(lang, "متحدد", "Scheduled"),
+      confirmed: L(lang, "مؤكّد", "Confirmed"),
+      reschedule: L(lang, "محتاج ميعاد تاني", "Reschedule requested"),
+      attended: L(lang, "العميل حضر", "Attended"),
+      no_show: L(lang, "العميل ماحضرش", "No-show"),
+      cancelled: L(lang, "اتلغت", "Cancelled")
     };
-    const statusTone = { proposed: "tone-warn", confirmed: "tone-ok", reschedule: "tone-bad" };
+    const statusTone = { proposed: "tone-neutral", confirmed: "tone-ok", reschedule: "tone-warn", attended: "tone-ok", no_show: "tone-bad", cancelled: "tone-neutral" };
     return page(req, res, {
       title, nav: "leads",
       body: html`<h1>${title}</h1>
 <nav class="seg" aria-label="${title}"><a href="/app/calendar"${!tomorrow && !homeQueue ? html` aria-current="page"` : ""}>${L(lang, "المعاينات الجاية", "Upcoming")}</a><a href="/app/calendar?tomorrow=1"${tomorrow ? html` aria-current="page"` : ""}>${L(lang, "بكرة", "Tomorrow")}</a></nav>
 ${homeQueue ? html`<h2>${homeQueue === "today" ? L(lang, "معاينات النهارده", "Today’s showings") : L(lang, "معاينات متأخرة", "Overdue showings")}</h2>` : ""}
 ${groups.size ? [...groups].map(([label, entries]) => html`<section class="ui-card cal-day"><h2>${label}</h2><ul class="cal-list">${entries.map((row) => html`<li><a class="cal-row" href="${V.leadPath(row)}"><b class="calendar-time">${time.format(new Date(row.starts_at))}</b><span class="cal-who"><span><strong>${row.name || Card.refLabel(row.ref)}</strong>${row.name ? html` <bdi dir="ltr" class="ui-muted">${Card.refLabel(row.ref)}</bdi>` : ""}</span>${row.place || row.code ? html`<span class="ui-muted cal-place">${row.place || ""}${row.place && row.code ? " · " : ""}${row.code ? html`<bdi dir="ltr">${row.code}</bdi>` : ""}</span>` : ""}</span>${homeQueue ? html`<span class="ui-muted">${row.broker_name}</span>` : html`<span class="uc-pill ${statusTone[row.status] || "tone-neutral"}">${status[row.status]}</span>`}</a>${homeQueue === "overdue" ? showingButtons(row, req.session.csrf, lang) : ""}</li>`)}</ul></section>`) : guidedEmpty({ symbol: "calendar", title: L(lang, "مفيش معاينات في الفترة دي.", "No showings in this period."), text: L(lang, "افتح ليد واحجز له معاينة، وهتظهر هنا مع الوقت والمكان.", "Open a lead to book a showing. Its time and location will appear here."), href: "/app/leads", label: L(lang, "روح للليدز", "Go to leads") })}
-${result && (n || result.more) ? html`<nav class="row between">${n ? html`<a href="${queuePath}&amp;page=${n - 1}">${L(lang, "السابق", "Previous")}</a>` : ""}${result.more ? html`<a href="${queuePath}&amp;page=${n + 1}">${L(lang, "التالي", "Next")}</a>` : ""}</nav>` : ""}`
+${n || hasMore ? html`<nav class="row between">${n ? html`<a href="${queuePath}${pageSep}page=${n - 1}">${L(lang, "→ السابق", "← Previous")}</a>` : ""}${hasMore ? html`<a href="${queuePath}${pageSep}page=${n + 1}">${L(lang, "التالي ←", "Next →")}</a>` : ""}</nav>` : ""}`
     });
   });
 
@@ -1149,7 +1154,8 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     });
   });
 
-  write("follow-up/done", (req, lead, version) => Leads.completeFollowUp(pool, actor(req), lead.id, { version }), "follow_up_done");
+  const expectedOf = (b) => (b?.expected_at || b?.expected_kind || b?.expected_event_id ? { at: b.expected_at || null, kind: b.expected_kind || null, eventId: b.expected_event_id || null } : null);
+  write("follow-up/done", (req, lead, version) => Leads.completeFollowUp(pool, actor(req), lead.id, { version, expected: expectedOf(req.body) }), "follow_up_done");
   write("showing", async (req, lead, version) => {
     const came = req.body.came !== "0";
     const note = came ? L(langOf(req), "العميل حضر المعاينة", "The client came to the showing") : L(langOf(req), "العميل مجاش المعاينة", "The client did not come to the showing");
@@ -1157,7 +1163,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     // Straight to the next step, as in the app: a follow-up after a visit, a new showing time after a no-show.
     return r.ok ? { ...r, redirect: `${V.leadPath(r.lead)}?done=${came ? "showing_came#follow-up" : "showing_noshow#viewing"}` } : r;
   });
-  write("follow-up/postpone", (req, lead, version) => Leads.postponeFollowUp(pool, actor(req), lead.id, { days: 1, version }), "follow_up");
+  write("follow-up/postpone", (req, lead, version) => Leads.postponeFollowUp(pool, actor(req), lead.id, { days: 1, version, expected: expectedOf(req.body) }), "follow_up");
   write("note", (req, lead, version) => Leads.addNote(pool, actor(req), lead.id, req.body.text, { version }), "note");
   // Same call as the app: POST contacted with an optional outcome ("answered" or "no_answer"; anything else is refused).
   write("contacted", (req, lead, version) => {

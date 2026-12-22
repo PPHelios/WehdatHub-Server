@@ -78,6 +78,7 @@ async function loadLastAttempts(pool, agencyId, leads) {
 
 const ERRORS = {
   phone_required: 422, phone_invalid: 422, name_too_long: 422, notes_too_long: 422, too_many_phones: 422, lawful_basis: 422, kind: 422, assignee: 422, assignee_away: 422,
+  stale_occurrence: 409,
   lost_reason_required: 422, follow_up_time: 422, past: 422, note_empty: 422, note_too_long: 422, unknown_stage: 422, follow_up_past: 422, time_missing: 422, unit_not_found: 422,
   invalid_update: 422, forbidden: 403, not_found: 404, too_many: 429
 };
@@ -596,13 +597,21 @@ function register(api, { pool }) {
     return answer(req, res, lead, r);
   });
 
+  const expectedOf = (b) => {
+    const at = b?.expectedAt || b?.expected_at || null;
+    const kind = b?.expectedKind || b?.expected_kind || null;
+    const eventId = b?.expectedEventId || b?.expected_event_id || null;
+    if (!at && !kind && !eventId) return null;
+    return { at, kind, eventId };
+  };
+
   api.post("/leads/:ref/follow-up/complete", async (req, res) => {
     if (!(await writeGate(req, res))) return;
     const lead = await load(req, res);
     if (!lead) return;
     const version = req.body?.version;
     if (!Number.isSafeInteger(version) || version < 0) return res.status(422).json({ error: "invalid_update" });
-    return answer(req, res, lead, await Leads.completeFollowUp(pool, req.session.broker, lead.id, { version, note: req.body.note, showing: req.body.showing === true, came: req.body.came !== false }));
+    return answer(req, res, lead, await Leads.completeFollowUp(pool, req.session.broker, lead.id, { version, note: req.body.note, showing: req.body.showing === true, came: req.body.came !== false, expected: expectedOf(req.body) }));
   });
 
   // "Postpone a day": the same service as the website's button (moves the open follow-up one Cairo day on).
@@ -610,7 +619,7 @@ function register(api, { pool }) {
     if (!(await writeGate(req, res))) return;
     const lead = await load(req, res);
     if (!lead) return;
-    return answer(req, res, lead, await Leads.postponeFollowUp(pool, req.session.broker, lead.id, { days: 1, version: versionOf(req.body || {}) }));
+    return answer(req, res, lead, await Leads.postponeFollowUp(pool, req.session.broker, lead.id, { days: 1, version: versionOf(req.body || {}), expected: expectedOf(req.body) }));
   });
 
   api.post("/leads/:ref/follow-up", async (req, res) => {

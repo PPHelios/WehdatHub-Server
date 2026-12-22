@@ -497,6 +497,7 @@
       "cairoDayAt": ["now", "daysAhead", "hour"],
       "fromCairoLocal": ["text"],
       "toCairoLocal": ["at"],
+      "addCairoDays": ["at", "days"],
       "nextHourLocal": ["now"],
       "cairoDay": ["now"],
       "cairoMidnight": ["ymd"],
@@ -2521,7 +2522,6 @@
       "scopeWhere": ["actor", "seeAll", "f"],
       "openShowingAt": ["pool", "agencyId", "leadId"],
       "HOME_CALL_TABS": "Object",
-      "HOME_SHOWING_AT": "String",
       "DISTRIBUTE_BATCH": "Number",
       "windowFilter": ["window", "now"],
       "nudgeLead": ["pool", "actor", "refOrId", "params"],
@@ -2572,7 +2572,8 @@
       "creatorsFor": ["pool", "agencyId"],
       "timeline": ["pool", "actor", "key", "params"],
       "releaseBrokerLeads": ["db", "agencyId", "brokerId", "params"],
-      "alertReleased": ["pool", "agencyId", "gone", "released", "now"]
+      "alertReleased": ["pool", "agencyId", "gone", "released", "now"],
+      "HOME_SHOWING_AT": "String"
     },
     "services/leases.js": {
       "unassignedCount": ["db", "actor"],
@@ -3177,6 +3178,7 @@
       "latestFor": ["db", "agencyId", "leadId"],
       "schedule": ["pool", "actor", "leadKey", "params"],
       "cancel": ["pool", "actor", "viewingId", "params"],
+      "recordOutcome": ["pool", "actor", "viewingId", "params"],
       "byToken": ["db", "token"],
       "isLive": ["v", "now"],
       "respond": ["pool", "token", "params"],

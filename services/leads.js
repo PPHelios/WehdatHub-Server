@@ -572,7 +572,19 @@ async function applyUpdate(pool, actor, key, u, { now = new Date() } = {}) {
         // The showing counts for the lead's broker, whoever tapped; the history still names who tapped.
         const credit = lead.assigned_broker_id && lead.assigned_broker_id !== actor.id ? { credit: lead.assigned_broker_id } : {};
         const noShow = u.came === false ? { came: false } : {}; // closes it without counting as a showing done
-        await step("follow_up_done", { ...done, data: { ...done.data, ...credit, ...noShow } });
+        const { rows: [updatedViewing] } = await client.query(
+          `WITH target AS (
+             SELECT id, status FROM viewings
+              WHERE agency_id = $1 AND lead_id = $2 AND status = ANY($5) AND starts_at = $6
+              ORDER BY created_at DESC LIMIT 1 FOR UPDATE
+           )
+           UPDATE viewings v SET status = $3, updated_at = $4
+             FROM target t WHERE v.id = t.id
+           RETURNING t.id AS viewing_id, t.status AS prev_viewing_status`,
+          [actor.agency_id, lead.id, u.came === false ? "no_show" : "attended", now.toISOString(), OPEN_VIEWING, at]
+        );
+        const viewingMeta = updatedViewing ? { viewing_id: updatedViewing.viewing_id, prev_viewing_status: updatedViewing.prev_viewing_status } : {};
+        await step("follow_up_done", { ...done, data: { ...done.data, ...viewingMeta, ...credit, ...noShow } });
       }
     }
     if (u.contacted) {
@@ -874,35 +886,91 @@ async function setFollowUp(pool, actor, key, { at, kind = "call", listingId = nu
     if (!u.rows.length) return { error: "unit_not_found" };
   }
   return mutate(pool, actor, key, { kind: "follow_up_set", version, now, requestId, client }, (lead) => (Stages.isClosed(lead.stage) ? { error: "lead_closed" } : {
-    fields: { next_follow_up_at: when.toISOString(), follow_up_kind: kind, follow_up_listing_id: listingId, follow_up_note: cleanText(note, 300), follow_up_status: "open", follow_up_reminded_at: null },
+    fields: { next_follow_up_at: when.toISOString(), follow_up_kind: kind, follow_up_listing_id: listingId, follow_up_note: cleanText(note, 300), follow_up_status: "open", follow_up_reminded_at: null, follow_up_reminded_steps: [] },
     data: { at: when.toISOString(), kind, listing_id: listingId }
   }));
 }
 
 const followUpDone = (lead) => ({ fields: { follow_up_status: "done" }, data: { at: lead.next_follow_up_at, kind: lead.follow_up_kind || "call", note: lead.follow_up_note || null } });
 
+/** Returns "stale_occurrence" when a reminder card's target no longer matches the lead's current open follow-up. */
+async function checkExpectedFollowUp(client, lead, expected) {
+  if (!expected) return null;
+  if (lead.follow_up_status !== "open" || !lead.next_follow_up_at) return "stale_occurrence";
+  if (expected.kind && (lead.follow_up_kind || "call") !== expected.kind) return "stale_occurrence";
+  if (expected.at && new Date(lead.next_follow_up_at).getTime() !== new Date(expected.at).getTime()) return "stale_occurrence";
+  if (expected.eventId) {
+    const { rows: [latest] } = await client.query(
+      `SELECT id FROM lead_events
+        WHERE agency_id = $1 AND lead_id = $2 AND kind = 'follow_up_set' AND undone_at IS NULL
+          AND COALESCE(data->>'independent', 'false') <> 'true'
+        ORDER BY id DESC LIMIT 1`,
+      [lead.agency_id, lead.id]
+    );
+    if (!latest || String(latest.id) !== String(expected.eventId)) return "stale_occurrence";
+  }
+  return null;
+}
+
 /**
  * `note` (how it went) is saved with the completion in one transaction: both or neither, so a retry never writes it twice.
  * `showing` closes the past showing instead: it may be booked while the open follow-up is a call, which stays open.
  */
-async function completeFollowUp(pool, actor, key, { version = null, now = new Date(), requestId = null, note = null, showing = false, came = true } = {}) {
+async function completeFollowUp(pool, actor, key, { version = null, now = new Date(), requestId = null, note = null, showing = false, came = true, expected = null } = {}) {
   const text = String(note ?? "").trim();
-  if (text || showing) return applyUpdate(pool, actor, key, { done: true, showing, came, note: text, version, requestId }, { now });
-  return mutate(pool, actor, key, { kind: "follow_up_done", version, now, requestId }, (lead) =>
-    lead.follow_up_status === "open" ? followUpDone(lead) : { error: "no_open_follow_up" }
-  );
+  if ((text || showing) && !expected) return applyUpdate(pool, actor, key, { done: true, showing, came, note: text, version, requestId }, { now });
+  return withTransaction(pool, async (client) => {
+    const lead = await getLead(client, actor, key);
+    if (!lead) return { error: "not_found" };
+    if (!Authz.canEditLead(actor, lead)) return { error: "forbidden" };
+    const locked = await loadLead(client, actor.agency_id, lead.id, { forUpdate: true });
+    if (!locked) return { error: "not_found" };
+    const stale = await checkExpectedFollowUp(client, locked, expected);
+    if (stale) return { error: stale };
+    return mutate(pool, actor, locked.id, { kind: "follow_up_done", version, now, requestId, client }, (cur) =>
+      cur.follow_up_status === "open" ? followUpDone(cur) : { error: "no_open_follow_up" }
+    );
+  });
 }
 
-/** "📅 Postpone": the open follow-up moves `days` Cairo days on at the same time of day (past now), kind and unit kept. */
-async function postponeFollowUp(pool, actor, key, { days = 1, version = null, now = new Date() } = {}) {
-  return mutate(pool, actor, key, { kind: "follow_up_set", version, now }, (lead) => {
-    if (lead.follow_up_status !== "open" || !lead.next_follow_up_at) return { error: "no_open_follow_up" };
-    let at = new Date(new Date(lead.next_follow_up_at).getTime() + days * DAY_MS);
-    while (at <= now) at = new Date(at.getTime() + DAY_MS);
-    return {
-      fields: { next_follow_up_at: at.toISOString(), follow_up_reminded_at: null },
-      data: { at: at.toISOString(), kind: lead.follow_up_kind, listing_id: lead.follow_up_listing_id, postponed: true }
-    };
+/** "📅 Postpone": the open follow-up moves `days` Cairo calendar days on at the same local time (past now), kind and unit kept. */
+async function postponeFollowUp(pool, actor, key, { days = 1, version = null, now = new Date(), expected = null } = {}) {
+  return withTransaction(pool, async (client) => {
+    const visible = await getLead(client, actor, key);
+    if (!visible) return { error: "not_found" };
+    if (!Authz.canEditLead(actor, visible)) return { error: "forbidden" };
+    const locked = await loadLead(client, actor.agency_id, visible.id, { forUpdate: true });
+    if (!locked) return { error: "not_found" };
+    const stale = await checkExpectedFollowUp(client, locked, expected);
+    if (stale) return { error: stale };
+    if (locked.follow_up_status !== "open" || !locked.next_follow_up_at) return { error: "no_open_follow_up" };
+    const oldAt = locked.next_follow_up_at;
+    let newAt = Stages.addCairoDays(oldAt, days);
+    while (newAt <= now) newAt = Stages.addCairoDays(newAt, 1);
+    let viewingId = null;
+    if (locked.follow_up_kind === "viewing") {
+      const { rows: [v] } = await client.query(
+        `SELECT id FROM viewings
+          WHERE agency_id = $1 AND lead_id = $2 AND status = ANY($3) AND starts_at = $4
+          ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
+        [locked.agency_id, locked.id, OPEN_VIEWING, oldAt]
+      );
+      viewingId = v?.id || null;
+    }
+    const out = await mutate(pool, actor, locked.id, { kind: "follow_up_set", version, now, client }, (cur) => ({
+      fields: { next_follow_up_at: newAt.toISOString(), follow_up_reminded_at: null, follow_up_reminded_steps: [] },
+      data: { at: newAt.toISOString(), kind: cur.follow_up_kind, listing_id: cur.follow_up_listing_id, postponed: true, ...(viewingId ? { viewing_id: viewingId } : {}) }
+    }));
+    if (out.ok && !out.replay && viewingId) {
+      await client.query(
+        `UPDATE viewings
+            SET starts_at = $3, status = 'proposed', client_proposed_at = NULL, client_note = NULL,
+                responded_at = NULL, reminded_steps = '{}', reminded_at = NULL, updated_at = $4
+          WHERE id = $1 AND agency_id = $2`,
+        [viewingId, locked.agency_id, newAt.toISOString(), now.toISOString()]
+      );
+    }
+    return out;
   });
 }
 
@@ -949,6 +1017,12 @@ async function undo(pool, actor, eventId, { now = new Date() } = {}) {
       [lead.id, actor.agency_id, ...cols.map((col) => prev[col]), now.toISOString()]
     );
     await client.query("UPDATE lead_events SET undone_at = $3 WHERE id = $1 AND agency_id = $2", [ev.id, actor.agency_id, now.toISOString()]);
+    if (ev.kind === "follow_up_done" && ev.data?.viewing_id && ev.data?.prev_viewing_status) {
+      await client.query(
+        "UPDATE viewings SET status = $3, updated_at = $4 WHERE id = $1 AND agency_id = $2 AND status IN ('attended', 'no_show')",
+        [ev.data.viewing_id, actor.agency_id, ev.data.prev_viewing_status, now.toISOString()]
+      );
+    }
     await addEvent(client, lead, actor.id, "undo", { event_id: ev.id, kind: ev.kind }, now);
     // The showings that change cancelled come back as they were; one booked in its place since is cancelled instead.
     // A showing booking (a viewing follow-up) undone is cancelled too, the first one on a lead included: otherwise the
@@ -1325,9 +1399,21 @@ async function listLeads(pool, actor, f = {}, { now = new Date() } = {}) {
   if (f.showingRows && f.viewingTab) {
     const size = Math.min(100, Math.max(1, Number.parseInt(f.limit, 10) || PAGE));
     const paging = f.limit ? ` LIMIT $${args.push(size + 1)} OFFSET $${args.push(Math.max(0, Number.parseInt(f.offset, 10) || 0))}` : "";
+    const openParam = `$${args.push(OPEN_VIEWING)}`;
     const { rows } = await pool.query(
-      `SELECT l.ref, l.name, l.stage, l.version, l.assigned_broker_id, a.name AS broker_name, ${f.showingRows === "agenda" && f.brokerId === actor.id ? "l.phone_e164," : ""} ${HOME_SHOWING_AT} AS at
-       ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")} ORDER BY at, l.ref${paging}`, args
+      `SELECT l.ref, l.name, l.stage, l.version, l.assigned_broker_id, a.name AS broker_name,
+              ${f.showingRows === "agenda" && f.brokerId === actor.id ? "l.phone_e164," : ""}
+              ${HOME_SHOWING_AT} AS at,
+              sv.id AS viewing_id, sv.status AS viewing_status, sv.place AS viewing_place, su.code AS viewing_unit_code
+       ${FROM_LEADS}
+       LEFT JOIN LATERAL (
+         SELECT v.id, v.status, v.place, v.listing_id FROM viewings v
+          WHERE v.agency_id = l.agency_id AND v.lead_id = l.id AND v.status = ANY(${openParam}::text[])
+          ORDER BY v.starts_at LIMIT 1
+       ) sv ON TRUE
+       LEFT JOIN listings su ON su.id = sv.listing_id AND su.agency_id = l.agency_id AND ${Vis.units("su")}
+       WHERE ${Vis.leads("l")} AND ${where.join(" AND ")} ORDER BY at, l.ref${paging}`,
+      args
     );
     if (f.limit) return { rows: rows.slice(0, size), more: rows.length > size };
     return { rows, total: rows.length };

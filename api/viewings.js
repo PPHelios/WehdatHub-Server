@@ -63,8 +63,8 @@ function register(api, { pool }) {
       const one = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(String(req.query.broker || "")) ? String(req.query.broker) : null;
       const { rows } = await require("../services/today").homeShowings(pool, broker, req.query.scope, req.query.homeQueue, now, one, req.query.limit);
       return res.json({ items: rows.map((r) => ({
-        id: Card.refLabel(r.ref), startsAt: iso(r.at), leadRef: Card.refLabel(r.ref), leadName: r.name,
-        brokerName: r.broker_name, status: "", place: null, unitCode: null, proposedAt: null, clientNote: null
+        id: r.viewing_id || Card.refLabel(r.ref), startsAt: iso(r.at), leadRef: Card.refLabel(r.ref), leadName: r.name,
+        brokerName: r.broker_name, status: r.viewing_status || (req.query.homeQueue === "overdue" ? "proposed" : ""), place: r.viewing_place || null, unitCode: r.viewing_unit_code || null, proposedAt: null, clientNote: null
       })) });
     }
     const from = tomorrow ? Stages.cairoDayAt(now, 1, 0) : new Date(req.query.from || Stages.cairoDayAt(now, 0, 0));
@@ -79,10 +79,27 @@ function register(api, { pool }) {
         items: found.map((r) => ({ id: Card.refLabel(r.ref), startsAt: iso(r.at), place: r.place || null, status: r.viewing_state === "booked" ? "proposed" : r.viewing_state, proposedAt: null, clientNote: null, leadRef: Card.refLabel(r.ref), leadName: r.name, unitCode: r.unit_code, brokerName: r.broker_name }))
       });
     }
-    const rows = await Viewings.listForBroker(pool, broker, { from, to });
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 200, 1), 200);
+    const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+    const rows = await Viewings.listForBroker(pool, broker, { from, to, limit, offset });
     return res.json({
-      items: rows.map((r) => ({ id: r.id, startsAt: iso(r.starts_at), place: r.place, status: r.status, proposedAt: iso(r.client_proposed_at), clientNote: r.client_note, leadRef: Card.refLabel(r.ref), leadName: r.name, unitCode: r.code }))
+      items: rows.map((r) => ({ id: r.id, startsAt: iso(r.starts_at), place: r.place, status: r.status, proposedAt: iso(r.client_proposed_at), clientNote: r.client_note, leadRef: Card.refLabel(r.ref), leadName: r.name, unitCode: r.code })),
+      offset,
+      hasMore: Boolean(rows.hasMore)
     });
+  });
+
+  // Records a past viewing outcome directly on the viewing row (attended / no_show).
+  api.post("/viewings/:id/outcome", async (req, res) => {
+    const { broker } = req.session;
+    if (!(await RateLimit.apiGate(pool, res, `crm_write:broker:${broker.id}`, RateLimit.LIMITS.crmWriteBroker))) return;
+    const b = req.body || {};
+    const version = b.version === undefined || b.version === null || b.version === "" ? null : Number(b.version);
+    const requestId = typeof b.requestId === "string" && /^[A-Za-z0-9-]{8,64}$/.test(b.requestId) ? b.requestId : null;
+    const r = await Viewings.recordOutcome(pool, broker, req.params.id, { outcome: b.outcome, note: b.note, version, requestId });
+    if (r.conflict) return res.status(409).json({ error: "conflict", lead: leadView(r.lead) });
+    if (r.error) return res.status(ERRORS[r.error] || 422).json({ error: r.error });
+    return res.json({ ok: true, replay: Boolean(r.replay), viewing: r.viewing ? { id: r.viewing.id, startsAt: iso(r.viewing.starts_at), place: r.viewing.place, status: r.viewing.status } : null, lead: leadView(r.lead) });
   });
 
   // The client links this broker has shared, newest first, with how many times each was opened.
