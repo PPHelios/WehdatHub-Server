@@ -13,7 +13,7 @@ const Authz = require("../lib/authz");
 const Links = require("../lib/links");
 const Phone = require("../domain/phone");
 const Describe = require("../domain/describe");
-const { notifyBroker } = require("../lib/notifications");
+const { notifyBroker, REMINDER_MINUTES } = require("../lib/notifications");
 const Vis = require("../lib/visibility");
 const { withTransaction } = require("../lib/db");
 
@@ -176,8 +176,22 @@ async function respond(pool, token, { action, proposedAt = null, note = null, no
     ));
   }
   if (!rows.length) return { error: "gone" };
+  if (action !== "confirm") await askBrokerToRebook(pool, v, now);
   await alertBroker(pool, { ...v, ...rows[0] }, now).catch((err) => console.error("Showing alert failed:", err.message));
   return { ok: true, viewing: { ...v, ...rows[0] } };
+}
+
+/**
+ * The appointment's follow-up becomes a call due now: the old time is not reminded, and the request shows in the broker's
+ * tasks. Its reminder steps are marked done because alertBroker sends the message.
+ */
+async function askBrokerToRebook(pool, v, now) {
+  await pool.query(
+    `UPDATE leads SET follow_up_kind = 'call', next_follow_up_at = $4, follow_up_reminded_steps = $5::int[],
+            follow_up_note = concat_ws(' · ', 'العميل طلب ميعاد تاني للمعاينة / Client asked for another viewing time', follow_up_note)
+      WHERE id = $1 AND agency_id = $2 AND follow_up_status = 'open' AND follow_up_kind = 'viewing' AND next_follow_up_at = $3`,
+    [v.lead_id, v.agency_id, v.starts_at, now.toISOString(), REMINDER_MINUTES]
+  );
 }
 
 async function alertBroker(pool, v, now) {
