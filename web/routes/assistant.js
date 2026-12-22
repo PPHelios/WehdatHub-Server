@@ -15,6 +15,7 @@ const Credits = require("../../services/credits");
 const AI = require("../../lib/ai");
 const { resultsView } = require("../views/projectResults");
 const { MODES } = require("../../domain/assistantRouter");
+const SearchShortcuts = require("../../services/searchShortcuts");
 const A = require("../../domain/assistant");
 const { isManager, isAgencyOwner } = require("../../lib/authz");
 const AiBlock = require("../../lib/aiBlock");
@@ -31,11 +32,34 @@ const MODE_LABELS = {
   primary: ["برايمري", "Primary"],
   reports: ["التقارير", "Reports"]
 };
+// Commands change data and are confirmed in the app; on the website they are only named as such, never run.
+const COMMAND_RE = /^\s*(?:remind me|add (?:a )?note|book |schedule |(?:re)?assign |move .+ to |mark .+ done|called |فكرني|ضيف ملاحظ|اكتب ملاحظ|سجل ملاحظ|احجز |حدد معاين|حول |انقل |كلمت (?!كام|كم)|اتصلت )/i;
+
+/** The app's quick questions, without commands (and without favourites or recent searches). */
+function quickSearch(shortcuts, lang) {
+  const groups = shortcuts.groups.filter((g) => !g.command).map((g) => ({ ...g, items: g.items.filter((i) => !i.need) })).filter((g) => g.items.length);
+  return html`<details class="ui-card stack" data-quick-search><summary>${L(lang, "بحث سريع", "Quick search")}</summary>
+  ${groups.map((g) => html`<h3>${L(lang, g.title.ar, g.title.en)}</h3><div class="row wrap">${g.items.map((item) => html`<form method="post" action="/app/ask" data-search-form>
+    <input type="hidden" name="mode" value="${item.mode}">${Kit.button({ label: lang === "en" ? item.en : item.ar, name: "q", value: lang === "en" ? item.en : item.ar, variant: "quiet", size: "sm" })}</form>`)}</div>`)}
+</details>`;
+}
+
+/** Words or numbers the unit search could not place, shown with the answer so no condition is dropped silently. */
+function notApplied(units, question, lang) {
+  const word = (t) => String(t?.term ?? t?.typed ?? t);
+  const terms = [...new Set([...(units.ask?.terms || []), ...(units.ask?.numbers || []), ...(units.ignoredTerms || []), ...(units.unapplied || [])].map(word))].filter(Boolean);
+  if (!terms.length) return "";
+  const market = units.marketLock ? `&market=${encodeURIComponent(units.marketLock)}` : "";
+  return html`<div class="card notice warn" data-ask-unknown><p>❓ ${L(lang, "متطبقش على البحث:", "Not applied to this search:")} <strong>${terms.join("، ")}</strong></p>
+  ${units.status === "ask" ? html`<p><a class="btn" href="/app/search?q=${encodeURIComponent(question)}&drop=1${market}">${L(lang, "ابحث من غيرها", "Search without it")}</a></p>` : ""}</div>`;
+}
+
 const day = (d) => new Date(d).toISOString().slice(0, 10);
 
 const ERRORS = {
   rate: ["استنى شوية وجرب تاني.", "Too many requests. Wait a moment and try again."],
   empty: ["اكتب سؤالك.", "Write your question."],
+  command: ["الأوامر اللي بتغيّر بيانات بتتنفذ من تطبيق الموبايل، أو من صفحة العميل هنا.", "Commands that change data run in the mobile app, or from the client's page here."],
   info: ["مش لاقي المشروع أو الوحدة دي.", "That project or unit wasn't found."],
   notes_full: ["الملاحظات وصلت للحد (4000 حرف). اختصرها من صفحة المشروع الأول.", "These notes are full (4,000 characters). Trim them on the project page first."],
   ai: ["المساعد مش متاح دلوقتي، جرب كمان شوية.", "The assistant is not available right now; try again shortly."]
@@ -71,6 +95,7 @@ function register(web, { pool, page, assets }) {
     const followUps = (report?.suggestions || []).filter((item) => item.q);
     const missed = isManager(broker) ? await Assistant.unanswered(pool, broker) : null;
     const projects = missed?.length ? (await pool.query("SELECT id, name FROM projects WHERE agency_id = $1 AND archived_at IS NULL ORDER BY name LIMIT 200", [broker.agency_id])).rows : [];
+    const shortcuts = await SearchShortcuts.forActor(pool, broker, { lang });
     return page(req, res, {
       title: L(lang, "اسأل", "Ask"),
       nav: "ask",
@@ -92,6 +117,7 @@ ${error ? html`<p class="notice bad card" data-assistant-error="${error}">${AiBl
   </div>
   <p class="muted ui-note">${L(lang, `تلقائي بيبدأ ببلاش، ولو احتاج ذكاء اصطناعي بيحسب ${Credits.costOf("assistant")} رصيد.`, `Auto starts free and only uses ${Credits.costOf("assistant")} credits if AI is needed.`)}</p>
 </form>
+${quickSearch(shortcuts, lang)}
 ${report ? html`<section class="ui-card stack" data-assistant-report aria-live="polite"><p class="muted">${question}</p><h2>${report.headline}</h2>
   ${feedbackForm({ question, intent: report.intent, route: report.modeUsed, lang })}
   ${report.windowLabel ? html`<p class="muted">${report.windowLabel}</p>` : ""}
@@ -106,6 +132,7 @@ ${report ? html`<section class="ui-card stack" data-assistant-report aria-live="
       return html`<li>${lead}${item.value != null ? html` · ${item.value}` : ""}</li>`;
     })}</ul>` : ""}</article>`)}
   ${(report.links || []).some((l) => l.url) ? html`<p class="row wrap">${report.links.filter((l) => l.url).map((l) => html`${Kit.button({ href: l.url, label: l.label, variant: "quiet", size: "sm" })}`)}</p>` : ""}
+  ${report.units ? notApplied(report.units, question, lang) : ""}
   ${report.units?.items?.length ? html`<ul class="rows">${report.units.items.map((unit) => html`<li><a class="listrow" href="/app/units/${encodeURIComponent(unit.code)}">${unit.title || unit.code}</a></li>`)}</ul>` : ""}
   ${report.units?.status === "results" && report.units.f ? html`${Kit.button({ href: `/app/search?f=${encodeURIComponent(report.units.f)}`, label: L(lang, "كل النتائج", "All results"), variant: "quiet" })}` : ""}
   ${report.projects ? resultsView(lang, report.projects, { q: question, sort: report.projects.sort, base: "/app/ask/results", trackSrc: assets.url("askTrack.js") }) : ""}
@@ -191,6 +218,7 @@ ${missed
     const mode = MODES.includes(req.body.mode) ? req.body.mode : "auto";
     const gate = await RateLimit.hit(pool, `search:broker:${broker.id}`, RateLimit.LIMITS.searchBroker);
     if (!gate.allowed) return show(req, res, { question, mode, error: "rate" }, 429);
+    if (COMMAND_RE.test(question)) return show(req, res, { question, mode, error: "command" });
     let previousContext = null;
     if (typeof req.body.context === "string" && req.body.context.length <= 8192) {
       try {

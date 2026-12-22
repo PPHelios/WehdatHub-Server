@@ -9,6 +9,7 @@ const MIN_UNITS = 5;
 const PLACE = "COALESCE(NULLIF(trim(compound), ''), NULLIF(trim(district), ''))";
 const BASE = `agency_id = $1 AND status = 'active' AND listing_type IN ('sale', 'rent') AND price_value > 0 AND area_value >= 20
   AND coalesce(details->>'currency', 'EGP') = 'EGP'`; // a USD/EUR unit never enters an EGP median
+// Resale and Primary prices are never compared: the overview is Resale, one unit is compared within its own market.
 
 /** All groups with enough units: [{ place, listing_type, units, median, low, high }], busiest first. */
 async function byPlace(db, agencyId, { minUnits = MIN_UNITS } = {}) {
@@ -16,7 +17,7 @@ async function byPlace(db, agencyId, { minUnits = MIN_UNITS } = {}) {
     `SELECT ${PLACE} AS place, listing_type, count(*)::int AS units,
             round(percentile_cont(0.5) WITHIN GROUP (ORDER BY price_value / area_value))::bigint AS median,
             round(min(price_value / area_value))::bigint AS low, round(max(price_value / area_value))::bigint AS high
-       FROM listings WHERE ${Vis.units("listings")} AND ${BASE} AND ${PLACE} IS NOT NULL
+       FROM listings WHERE ${Vis.units("listings")} AND ${BASE} AND market = 'resale' AND ${PLACE} IS NOT NULL
       GROUP BY 1, 2 HAVING count(*) >= $2
       ORDER BY count(*) DESC, 1, 2`,
     [agencyId, minUnits]
@@ -58,8 +59,8 @@ async function forUnit(db, listing, { minUnits = MIN_UNITS } = {}) {
     const { rows } = await db.query(
       `SELECT count(*)::int AS units, round(percentile_cont(0.5) WITHIN GROUP (ORDER BY price_value / area_value))::bigint AS median
          FROM listings WHERE ${Vis.units("listings")} AND ${BASE} AND ${PLACE} = $2 AND listing_type = $3 AND id IS DISTINCT FROM $4
-          AND ($5::text IS NULL OR finishing = $5) AND ($6::text IS NULL OR ${EXTRAS} = $6)`,
-      [listing.agency_id, place, listing.listing_type, listing.id || null, like.finishing, like.extras]
+          AND ($5::text IS NULL OR finishing = $5) AND ($6::text IS NULL OR ${EXTRAS} = $6) AND market = $7`,
+      [listing.agency_id, place, listing.listing_type, listing.id || null, like.finishing, like.extras, listing.market || "resale"]
     );
     const g = rows[0];
     if (!g || g.units < minUnits) continue;

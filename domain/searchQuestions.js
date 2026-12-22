@@ -11,7 +11,7 @@ const SALES = "otb";
 const MINE = "tb"; // own money: the owner has the company questions instead
 
 const GROUPS = [
-  { id: "units", ar: "البحث عن وحدات", en: "Search units", items: [
+  { id: "units", ar: "وحدات ريسيل", en: "Resale units", mode: "resale", items: [
     q("شقة ٣ غرف في {area}", "3 bedroom apartment in {area}", ALL, "وحدات مطابقة بالصور", "Matching units with photos", { ...short, also: [["شقة 3 اوض في {area}", "3 bed apartment in {area}"], ["عايز شقة ٣ غرف في {area}", "3br apartment in {area}"], ["شقق تلات غرف في {area}", "apartments with 3 bedrooms in {area}"]] }),
     q("فيلا للبيع في {area}", "villa for sale in {area}", ALL, "فلل للبيع هناك", "Villas for sale there", { ...short, also: [["", "villas for sale in {area}"]] }),
     q("شقة للإيجار في {area}", "apartment for rent in {area}", ALL, "شقق للإيجار هناك", "Apartments for rent there", { ...short, also: [["شقق ايجار في {area}", "apartments for rent in {area}"], ["عايز شقة ايجار في {area}", "rent an apartment in {area}"], ["شقة إيجار {area}", "flat for rent in {area}"]] }),
@@ -21,9 +21,11 @@ const GROUPS = [
     q("شقق الأرخص الأول", "apartments cheapest first", ALL, "الوحدات مترتبة من الأرخص", "Units sorted from the cheapest", { also: [["ارخص شقق", "apartments lowest price first"], ["أرخص شقة عندنا", "sort apartments by price"]] }),
     q("كام شقة متاحة", "how many apartments", SALES, "عدد الشقق المتاحة", "How many apartments are available", { also: [["كام شقة عندنا متاحة", "how many apartments do we have"]] }),
     q("كام فيلا في {area}", "how many villas in {area}", SALES, "عدد الفلل هناك", "How many villas are there", { also: [["كام فيلا متاحة في {area}", "how many villas do we have in {area}"]] }),
-    q("مشاريع جديدة", "new projects", SALES, "مشاريع المطورين", "Developer projects", { also: [["المشاريع الجديدة", "developer projects"], ["مشاريع المطورين", "latest projects"], ["ايه الجديد من المطورين", "show new projects"]] }),
-    q("مشاريع في {area}", "projects in {area}", SALES, "مشاريع المطورين في المنطقة", "Developer projects in that area", { also: [["مشاريع المطورين في {area}", "developer projects in {area}"], ["المشاريع اللي في {area}", "new projects in {area}"]] }),
     q("الوحدات اللي متحدثتش", "stale units", ALL, "وحدات محتاجة تأكيد", "Units that need confirming", { also: [["وحدات قديمة", "units not updated"], ["الوحدات اللي محتاجة تحديث", "outdated units"]] })
+  ] },
+  { id: "primary", ar: "برايمري", en: "Primary", mode: "primary", items: [
+    q("مشاريع جديدة", "new projects", SALES, "مشاريع المطورين", "Developer projects", { ...short, also: [["المشاريع الجديدة", "developer projects"], ["مشاريع المطورين", "latest projects"], ["ايه الجديد من المطورين", "show new projects"]] }),
+    q("مشاريع في {area}", "projects in {area}", SALES, "مشاريع المطورين في المنطقة", "Developer projects in that area", { ...short, also: [["مشاريع المطورين في {area}", "developer projects in {area}"], ["المشاريع اللي في {area}", "new projects in {area}"]] })
   ] },
   { id: "day", ar: "يومي", en: "My day", items: [
     q("مكالمات النهارده", "calls today", SALES, "العملاء اللي ميعاد مكالمتهم النهارده", "Clients due a call today", { ...short, also: [["هكلم مين النهارده", "who should I call today"], ["متابعات النهارده", "follow-ups today"], ["", "calls for today"]] }),

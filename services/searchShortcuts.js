@@ -56,7 +56,9 @@ async function extras(pool, actor, role, leadFilter) {
         WHERE agency_id = $1 AND broker_id = $2 AND lead_id IS NULL AND fulfilled_at IS NULL
         ORDER BY created_at DESC LIMIT $3`, [actor.agency_id, actor.id, MAX_PER_GROUP]),
     pool.query(
-      `SELECT query_text AS q, max(created_at) AS last_at FROM search_log
+      `SELECT query_text AS q, max(created_at) AS last_at,
+              (array_agg(CASE WHEN channel = 'ask' THEN 'primary' ELSE used_filters->>'market' END ORDER BY created_at DESC))[1] AS market
+         FROM search_log
         WHERE agency_id = $1 AND broker_id = $2 AND btrim(query_text) <> ''
         GROUP BY query_text ORDER BY last_at DESC LIMIT $3`, [actor.agency_id, actor.id, MAX_PER_GROUP]),
     role === "d" ? null : Promise.all([total(Leads.HOME_CALL_TABS.overdue_calls), total({ queue: "uncontacted" }, leadFilter), total(Leads.HOME_CALL_TABS.viewings_today)])
@@ -71,6 +73,7 @@ async function extras(pool, actor, role, leadFilter) {
   return {
     favorites: favs.rows.map((r) => ({ id: r.id, name: r.name, alerts: Boolean(r.alerts_enabled) })),
     recent: recent.rows.map((r) => r.q),
+    recentModes: Object.fromEntries(recent.rows.map((r) => [r.q, ["resale", "primary"].includes(r.market) ? r.market : "auto"])),
     suggested
   };
 }
@@ -98,7 +101,9 @@ async function forActor(pool, actor, { lang = "ar", scope } = {}) {
       const [ar, en] = [fill(item.ar, 0), fill(item.en, 1)];
       // No teammate to name: leave the question out rather than show a blank.
       if (/\{(name|area)\}/.test(ar + en)) continue;
-      items.push({ id: item.en, ar, en, need });
+      // The mode the app or web must send with it. Prices and counts are reports, which only Auto routes.
+      const reportQ = /^(?:prices|how many)\b/.test(item.en);
+      items.push({ id: item.en, ar, en, need, mode: group.command || reportQ ? "auto" : group.mode || "auto" });
     }
     if (!items.length) continue;
     groups.push({ id: group.id, title: role === "o" && group.id === "deals" ? { ar: "الصفقات", en: "Deals" } : { ar: group.ar, en: group.en }, command: Boolean(group.command),

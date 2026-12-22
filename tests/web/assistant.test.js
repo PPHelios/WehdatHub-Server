@@ -288,3 +288,11 @@ test("web assistant can switch a CRM question from Primary to Reports", async ()
   expect(report.status).toBe(200);
   expect(report.text).toContain("Leads waiting &gt; 1h");
 });
+
+test("Ask offers quick questions by market and never runs a command", async () => {
+  const { agent, csrf } = await signIn(h, "admin");
+  const page = await agent.get("/app/ask");
+  expect(page.text).toContain("data-quick-search");
+  const res = await agent.post("/app/ask").type("form").send({ _csrf: csrf, q: "remind me to call Sara tomorrow at 4", mode: "auto" });
+  expect(res.text).toContain('data-assistant-error="command"');
+});

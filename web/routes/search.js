@@ -57,9 +57,9 @@ function statusSwitch({ token, st, counts, lang, sl = null }) {
 }
 
 function searchBox(q, lang, { voice = false, market = "" } = {}) {
-  const scopes = [["", "الكل", "All units"], ["resale", "ريسيل", "Resale"], ["primary", "برايمري (من المطور)", "Primary"]];
+  const scopes = [["resale", "ريسيل", "Resale"], ["primary", "وحدات برايمري", "Primary units"]];
   return html`<label class="row" data-search-scope>${L(lang, "نوع البحث", "Search scope")}
-  <select name="market" form="inventory-search">${scopes.map(([value, ar, en]) => html`<option value="${value}"${value === market ? html` selected` : ""}>${L(lang, ar, en)}</option>`)}</select>
+  <select name="market" form="inventory-search">${scopes.map(([value, ar, en]) => html`<option value="${value}"${value === (market || "resale") ? html` selected` : ""}>${L(lang, ar, en)}</option>`)}</select>
 </label>
 ${searchBar({ lang, q, id: "inventory-search", float: true, voiceStart: voice, label: L(lang, "اكتب طلبك زي ما بتكتبه للبوت", "Type your request as you would to the bot"), placeholder: L(lang, "شقة 3 غرف في التجمع تحت 9 مليون", "3-bedroom apartment in New Cairo under 9M") })}
 <p class="row between small"><span class="muted">${L(lang, "اكتب أو اتكلم زي ما بتكلم البوت.", "Type or speak as you would to the bot.")}</span><a href="/app/searches">${icon("star", 16)} ${L(lang, "البحث المحفوظ", "Saved searches")}</a></p>
@@ -229,7 +229,11 @@ function register(web, { pool, page }) {
       parse = parsed;
       source = parsed.source;
       const intent = Q.classifyIntent(parsed.parsed);
-      if (intent === "search") filters = market ? { ...parsed.parsed.filters, market } : parsed.parsed.filters;
+      // One market per search: the words win over the picker, the picker over the Resale default. A unit code finds either.
+      if (intent === "search") {
+        const read = parsed.parsed.filters;
+        filters = read.code ? read : { ...read, market: read.market || market || "resale" };
+      }
       else
         message =
           intent === "listing"
@@ -241,6 +245,7 @@ function register(web, { pool, page }) {
       if (!filters) message = L(lang, "⚠️ لينك البحث ده مش صحيح. ابحث من جديد.", "⚠️ This search link is not valid. Search again.");
     } else if (FORM_KEYS.some((k) => req.query[k] !== undefined && req.query[k] !== "")) {
       filters = SearchLink.filtersFromForm(req.query);
+      if (filters?.code) delete filters.market;
     }
     if (filters && !Q.hasAnyFilter({ filters })) {
       filters = null;
