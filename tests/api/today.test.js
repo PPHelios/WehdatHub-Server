@@ -30,7 +30,10 @@ async function token(who) {
 const get = async (who) => request(h.app.app).get("/api/v1/today").set("Authorization", `Bearer ${await token(who)}`);
 const home = async (who, scope = "") => request(h.app.app).get(`/api/v1/today/home${scope ? `?scope=${scope}` : ""}`).set({ Authorization: `Bearer ${await token(who)}` });
 const allTiles = (b) => [...b.tiles.urgent, ...b.tiles.rest];
-const tileKeys = (b) => allTiles(b).map((t) => [t.key, t.count]);
+// Leads with no next step and brokers quiet for 48h come from the harness's seeded people in almost every test;
+// these lists check the lead queues, so they leave those two tiles out (the last test here counts them too).
+const BACKGROUND = new Set(["no_next_step", "quiet_brokers"]);
+const tileKeys = (b) => allTiles(b).filter((t) => !BACKGROUND.has(t.key)).map((t) => [t.key, t.count]);
 const tileOf = (b, key) => allTiles(b).find((t) => t.key === key);
 
 test("Today needs a sign-in", async () => {
@@ -313,7 +316,7 @@ test("owner home: company tiles with byBroker, personal ones only on Me, zero ti
     byBroker: [{ id: owner.id, name: "Agency Owner", count: 1 }, { id: broker.id, name: "Broker One", count: 1 }]
   });
   expect(overdue.lead.dueAt).toEqual(expect.any(String));
-  expect(res.body.tiles.rest.map((t) => [t.key, t.count])).toEqual([["calls_today", 1]]);
+  expect(res.body.tiles.rest.filter((t) => !BACKGROUND.has(t.key)).map((t) => [t.key, t.count])).toEqual([["calls_today", 1]]);
   const me = await home("owner", "me");
   expect(tileKeys(me.body)).toEqual([["overdue_calls", 1]]);
 });
@@ -360,7 +363,8 @@ test("every home lead card counts exactly the list it opens", async () => {
   await add("01077773333", "Late Viewing", `stage = 'viewing', follow_up_status = 'open', follow_up_kind = 'viewing', next_follow_up_at = '${old40}'`);
   const auth = { Authorization: `Bearer ${await token("broker")}` };
   const cards = allTiles((await home("broker")).body).filter((t) => t.open?.leads);
-  expect(cards.map((t) => t.key).sort()).toEqual(["overdue_calls", "stuck"]);
+  // The late showing is also a late after-showing follow-up; the stuck lead has no next step.
+  expect(cards.map((t) => t.key).sort()).toEqual(["after_viewing", "no_next_step", "overdue_calls", "stuck"]);
   for (const t of cards) {
     const list = await request(h.app.app).get("/api/v1/leads").query({ ...t.open.leads, broker: broker.id }).set(auth);
     expect([t.key, list.body.items.length]).toEqual([t.key, t.count]);
