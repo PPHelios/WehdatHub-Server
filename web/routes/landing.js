@@ -18,6 +18,7 @@ const { securityHeaders, sameOrigin } = require("../security");
 
 const TRY_IP = { limit: 5, windowSec: 3600 };
 const TEMPLATE = fs.readFileSync(path.join(__dirname, "..", "landing", "index.html"), "utf8");
+const GUIDE_TEMPLATE = fs.readFileSync(path.join(__dirname, "..", "landing", "guide.html"), "utf8");
 const FIELDS = new Set(["name", "phone", "agency", "team", "rate"]);
 
 /** JSON for a <script type="application/json"> block: "<" escaped so the data can never close the tag. */
@@ -58,28 +59,34 @@ function guidePage([slug, screen, ar, english], en, assets) {
   const url = SITE + guidePath(slug, en);
   const preview = assets.url(`landing/${screen}-${lang}.webp`);
   const home = "/?lang=" + lang;
-  return `<!doctype html>
-<html lang="${lang}" dir="${en ? "ltr" : "rtl"}"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title}</title><meta name="description" content="${description}">
-<link rel="canonical" href="${url}">
-<link rel="alternate" hreflang="ar" href="${SITE + guidePath(slug)}">
-<link rel="alternate" hreflang="en" href="${SITE + guidePath(slug, true)}">
-<meta property="og:title" content="${title}"><meta property="og:description" content="${description}">
-<meta property="og:url" content="${url}"><meta property="og:image" content="${SITE + preview}">
-<script src="${assets.url("landing/theme-init.js")}"></script>
-<link rel="stylesheet" href="${assets.url("landing/site.css")}"></head>
-<body><div class="wrap guide-bar">
-<a class="logo" href="${home}"><span class="lm" aria-hidden="true">${String(MARK).replace('class="mark"', 'class="lmk"')}</span><b class="lword">${brand}</b></a>
-<a class="btn btn-o btn-s" href="${guidePath(slug, !en)}" lang="${en ? "ar" : "en"}">${en ? "عربي" : "English"}</a></div>
-<main><article class="wrap guide-story">
-<div><a href="${home}#feature-guides">${en ? "All feature guides" : "كل المميزات"}</a>
-<h1>${heading}</h1><p class="lead">${description}</p>
-<ol>${steps.map(step => `<li>${step}</li>`).join("")}</ol>
-<p class="guide-tip"><strong>${en ? "Broker tip" : "نصيحة للبروكر"}</strong> ${tip}</p>
-<a class="btn btn-p" href="${home}#plans">${en ? "Compare plans" : "قارن الباقات"}</a></div>
-<figure><img src="${preview}" alt=""><figcaption>${en ? "Illustrative preview. Features vary by plan and role." : "صورة توضيحية. المميزات بتختلف حسب الباقة وصلاحياتك."}</figcaption></figure>
-</article>${guideLinks(en, slug)}</main></body></html>`;
+  const values = {
+    __LANG__: lang,
+    __DIR__: en ? "ltr" : "rtl",
+    __TITLE__: title,
+    __DESCRIPTION__: description,
+    __URL__: url,
+    __AR_URL__: SITE + guidePath(slug),
+    __EN_URL__: SITE + guidePath(slug, true),
+    __IMAGE__: SITE + preview,
+    __THEME_INIT__: assets.url("landing/theme-init.js"),
+    __STYLESHEET__: assets.url("landing/site.css"),
+    __HOME__: home,
+    __MARK__: String(MARK).replace('class="mark"', 'class="lmk"'),
+    __BRAND__: brand,
+    __SWITCH_URL__: guidePath(slug, !en),
+    __SWITCH_LANG__: en ? "ar" : "en",
+    __SWITCH_LABEL__: en ? "عربي" : "English",
+    __ALL_GUIDES__: en ? "All feature guides" : "كل المميزات",
+    __HEADING__: heading,
+    __STEPS__: steps.map((step) => `<li>${step}</li>`).join(""),
+    __TIP_LABEL__: en ? "Broker tip" : "نصيحة للبروكر",
+    __TIP__: tip,
+    __PLANS_LABEL__: en ? "Compare plans" : "قارن الباقات",
+    __PREVIEW__: preview,
+    __CAPTION__: en ? "Illustrative preview. Features vary by plan and role." : "صورة توضيحية. المميزات بتختلف حسب الباقة وصلاحياتك.",
+    __LINKS__: guideLinks(en, slug)
+  };
+  return GUIDE_TEMPLATE.replace(/__[A-Z_]+__/g, (k) => values[k]);
 }
 
 function mountGuides(app) {

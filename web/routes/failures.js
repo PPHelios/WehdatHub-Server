@@ -39,22 +39,21 @@ function register(web, { pool, page }) {
       title: L(lang, "الأخطاء والرفض", "Failures"),
       nav: "notifications",
       body: html`${ownerBar(lang, "admin")}
-<h1>${L(lang, "الأخطاء والعمليات المرفوضة", "Failed and refused actions")}</h1>
-<p class="muted">${L(lang, `كل عملية فشلت أو اترفضت، بالسبب.`, `Recorded failures and refusals, with their reasons.`)}</p>
-<form method="get" action="/app/failures" class="card row">
+${Kit.pageHeading({ title: L(lang, "الأخطاء والعمليات المرفوضة", "Failed and refused actions"), description: L(lang, `كل عملية فشلت أو اترفضت، بالسبب.`, `Recorded failures and refusals, with their reasons.`) })}
+<form method="get" action="/app/failures" class="ui-card row wrap">
   <label>${L(lang, "من", "From")} <input type="date" name="from" value="${fromDay}"></label>
   <label>${L(lang, "لغاية", "To")} <input type="date" name="to" value="${toDay}"></label>
   <label>${L(lang, "الشركة", "Agency")} <select name="agency"><option value="">${L(lang, "الكل", "All")}</option>${f.agencies.map((a) => html`<option value="${a.id}"${a.id === agency ? html` selected` : ""}>${a.name}</option>`)}</select></label>
   <label>${L(lang, "مين", "Who")} <select name="person"><option value="">${L(lang, "الكل", "Everyone")}</option>${f.people.map((p) => html`<option value="${p.id}"${p.id === person ? html` selected` : ""}>${p.name}</option>`)}</select></label>
   <label>${L(lang, "الخطورة", "Severity")} <select name="severity"><option value="">${L(lang, "الكل", "All")}</option>${FailureInfo.SEVERITIES.map((s) => html`<option value="${s}"${s === severity ? html` selected` : ""}>${SEV[s][lang === "en" ? 1 : 0]}</option>`)}</select></label>
-  <button type="submit">${L(lang, "فلتر", "Filter")}</button>
+  ${Kit.button({ label: L(lang, "فلتر", "Filter") })}
 </form>
 ${shown.length
   ? html`<ul class="rows">${shown.map((r) => {
       const info = FailureInfo.describe(r.operation_type, r.error_code);
       return html`<li class="listrow"><span><span class="sev sev-${info.severity}">${SEV[info.severity][lang === "en" ? 1 : 0]}</span> <b>${r.error_code || "?"}</b> <span class="muted">${r.operation_type}${r.metadata?.route ? ` · ${r.metadata.method || ""} ${r.metadata.route}` : ""}${r.listing_code ? ` · ${r.listing_code}` : ""}</span><br>${lang === "en" ? info.en : info.ar}<br><span class="muted">${r.agency_name || "—"} · ${r.broker_name || "—"}</span></span><span class="muted" dir="ltr">${when(r.created_at)}</span></li>`;
     })}</ul>`
-  : html`<p class="muted">${L(lang, "مفيش أخطاء في الفترة دي. 🎉", "No failures in this period. 🎉")}</p>`}
+  : html`<p class="muted">${L(lang, "مفيش أخطاء في الفترة دي.", "No failures in this period.")}</p>`}
 <p class="row">${n > 0 ? html`${Kit.button({ href: `${link(n - 1)}`, label: L(lang, "السابق", "Newer"), variant: "quiet" })}` : ""}${more ? html`${Kit.button({ href: `${link(n + 1)}`, label: L(lang, "التالي", "Older"), variant: "quiet" })}` : ""}</p>`
     });
   });

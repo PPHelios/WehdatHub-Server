@@ -29,6 +29,7 @@ const { RESERVED_SLUGS } = require("../../domain/slug");
 const Session = require("../session");
 const { securityHeaders, sameOrigin } = require("../security");
 const { html, layout } = require("../html");
+const { icon } = require("../icons");
 
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/;
 const CODE = /^[A-Za-z0-9][A-Za-z0-9_\-.]{1,29}$/;
@@ -48,59 +49,60 @@ const INTEREST_ERRORS = {
 };
 
 const FACT_ICONS = [
-  { test: /مساحة|area/i, icon: "📐", ar: "المساحة", en: "Area" },
-  { test: /غرف|نوم|حمام|bed|bath/i, icon: "🛏️", ar: "الغرف والحمامات", en: "Rooms & Baths" },
-  { test: /دور|floor/i, icon: "🏢", ar: "الدور", en: "Floor" },
-  { test: /تشطيب|finishing/i, icon: "✨", ar: "التشطيب", en: "Finishing" },
-  { test: /تسليم|delivery/i, icon: "🔑", ar: "التسليم", en: "Delivery" },
-  { test: /فرش|furnishing/i, icon: "🛋️", ar: "الفرش", en: "Furnishing" },
-  { test: /جاردن|حوش|garden/i, icon: "🌳", ar: "الحديقة", en: "Garden" },
-  { test: /روف|سطح|roof/i, icon: "🌇", ar: "الروف", en: "Roof" },
-  { test: /جراج|parking|garage/i, icon: "🚗", ar: "الجراج", en: "Parking" }
+  { test: /مساحة|area/i, icon: "area", ar: "المساحة", en: "Area" },
+  { test: /غرف|نوم|حمام|bed|bath/i, icon: "bed", ar: "الغرف والحمامات", en: "Rooms & Baths" },
+  { test: /دور|floor/i, icon: "building", ar: "الدور", en: "Floor" },
+  { test: /تشطيب|finishing/i, icon: "spark", ar: "التشطيب", en: "Finishing" },
+  { test: /تسليم|delivery/i, icon: "key", ar: "التسليم", en: "Delivery" },
+  { test: /فرش|furnishing/i, icon: "home", ar: "الفرش", en: "Furnishing" },
+  { test: /جاردن|حوش|garden/i, icon: "sun", ar: "الحديقة", en: "Garden" },
+  { test: /روف|سطح|roof/i, icon: "pin", ar: "الروف", en: "Roof" },
+  { test: /جراج|parking|garage/i, icon: "tag", ar: "الجراج", en: "Parking" }
 ];
 
 function formatFactItem(f, lang) {
   const en = lang === "en";
-  let icon = "";
+  let iconName = "";
   let label = "";
   let value = f;
   const emojiMatch = f.match(/^([\p{Extended_Pictographic}\u200d\ufe0f]+)\s*(.*)$/u);
-  if (emojiMatch) {
-    icon = emojiMatch[1];
-    value = emojiMatch[2];
-  }
+  if (emojiMatch) value = emojiMatch[2];
   const colon = value.indexOf(":");
   if (colon !== -1) {
     label = value.slice(0, colon).trim();
     value = value.slice(colon + 1).trim();
   }
-  const textForLookup = (label || f).toLowerCase();
+  const textForLookup = (label || value || f).toLowerCase();
   for (const item of FACT_ICONS) {
     if (item.test.test(textForLookup)) {
-      if (!icon) icon = item.icon;
+      iconName = item.icon;
       if (!label) label = en ? item.en : item.ar;
       break;
     }
   }
   if (!label) label = en ? "Specification" : "المواصفات";
-  return html`<li><div class="fact-head">${icon ? html`<span class="fact-ico">${icon}</span>` : ""}<span class="fact-lbl">${label}</span></div><strong class="fact-val">${value}</strong></li>`;
+  return html`<li><div class="fact-head">${iconName ? html`<span class="fact-ico">${icon(iconName, 14)}</span>` : ""}<span class="fact-lbl">${label}</span></div><strong class="fact-val">${value}</strong></li>`;
 }
 
 function interestForm(u, { action, error, values = {}, sent }) {
   const lang = u.lang;
   if (sent) {
-    return html`<section class="card notice ok" id="interest" role="status"><h2>✅ ${L(lang, "وصلنا طلبك", "We got your request")}</h2>
-  <p>${L(lang, "هنكلمك قريب بخصوص الوحدة دي.", "We'll call you soon about this unit.")}</p></section>`;
+    return Kit.notice({
+      tone: "ok",
+      title: L(lang, "وصلنا طلبك", "We got your request"),
+      text: L(lang, "هنكلمك قريب بخصوص الوحدة دي.", "We'll call you soon about this unit."),
+      attrs: { id: "interest" }
+    });
   }
-  return html`<form method="post" action="${action}" class="card stack" id="interest">
-  <h2>🙋 ${L(lang, "مهتم بالوحدة دي؟", "Interested in this unit?")}</h2>
+  return html`<form method="post" action="${action}" class="ui-card stack" id="interest">
+  <h2>${icon("leads", 18)} ${L(lang, "مهتم بالوحدة دي؟", "Interested in this unit?")}</h2>
   ${error ? Kit.notice({ tone: "bad", text: INTEREST_ERRORS[error][lang === "en" ? 1 : 0] }) : ""}
   <label>${L(lang, "الاسم", "Name")} <input name="name" required maxlength="80" autocomplete="name" value="${values.name || ""}"></label>
   ${phoneField(lang, { name: "phone", label: L(lang, "الموبايل", "Mobile"), value: values.phone, required: true })}
   <label>${L(lang, "رسالة (اختياري)", "Message (optional)")} <textarea name="message" maxlength="500" rows="2">${values.message || ""}</textarea></label>
   <label class="hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
-  <button type="submit">${L(lang, "ابعت", "Send")}</button>
-  <p class="muted small">${L(lang, "لما تبعت، بتوافق إن الشركة تتواصل معاك بخصوص الوحدة دي وتحفظ اسمك ورقمك عشان المتابعة.", "By sending, you agree the agency may contact you about this unit and keep your name and number for that.")}</p>
+  ${Kit.button({ label: L(lang, "ابعت", "Send") })}
+  <p class="muted ui-small">${L(lang, "لما تبعت، بتوافق إن الشركة تتواصل معاك بخصوص الوحدة دي وتحفظ اسمك ورقمك عشان المتابعة.", "By sending, you agree the agency may contact you about this unit and keep your name and number for that.")}</p>
 </form>`;
 }
 
@@ -119,9 +121,9 @@ ${u.agency.name ? html`<meta property="og:site_name" content="${u.agency.name}">
 function plansSection(u, { base, plan = null, schedule = null }) {
   const lang = u.lang;
   if (!u.plans.length) return "";
-  return html`<section class="card" id="plans">
-  <h2>💳 ${L(lang, "أنظمة السداد", "Payment plans")}</h2>
-  ${u.plans.map((p) => html`<div class="card${plan === p.index ? " notice" : ""}" data-plan="${p.index}">
+  return html`<section class="ui-card" id="plans">
+  <h2>${icon("card", 18)} ${L(lang, "أنظمة السداد", "Payment plans")}</h2>
+  ${u.plans.map((p) => html`<div class="ui-card${plan === p.index ? " is-info" : ""}" data-plan="${p.index}">
     <h3>${p.name}</h3>
     <ul>
       <li>${L(lang, "المقدم", "Down payment")} ${p.down_payment_pct}%: <strong>${money(p.summary.down_payment, lang, p.currency)}</strong></li>
@@ -131,7 +133,7 @@ function plansSection(u, { base, plan = null, schedule = null }) {
       ${p.summary.maintenance ? html`<li>${L(lang, "الصيانة", "Maintenance")} ${p.summary.maintenance_pct}%: ${money(p.summary.maintenance, lang, p.currency)}</li>` : ""}
       ${p.fees.map((f) => html`<li>${f.label}: ${money(f.amount, lang, f.currency)} · ${L(lang, "الميعاد غير محدد", "Due date unspecified")}</li>`)}
     </ul>
-    <p class="row">${Kit.button({ href: `${base}&plan=${p.index}#plans`, label: L(lang, "جدول الأقساط", "Payment schedule"), variant: "quiet" })} <a class="btn secondary" href="${base.replace("?", "/schedule.pdf?")}&plan=${p.index}" data-schedule-pdf="${p.index}">📄 PDF</a></p>
+    <p class="row wrap">${Kit.button({ href: `${base}&plan=${p.index}#plans`, label: L(lang, "جدول الأقساط", "Payment schedule"), variant: "quiet" })} ${Kit.button({ href: `${base.replace("?", "/schedule.pdf?")}&plan=${p.index}`, label: "PDF", icon: "book", variant: "quiet", data: { "schedule-pdf": p.index } })}</p>
   </div>`)}
   ${schedule ? html`<div class="scroll" data-schedule="${plan}"><table><thead><tr><th>#</th><th>${L(lang, "الميعاد", "Due")}</th><th>${L(lang, "البند", "Item")}</th><th>${L(lang, "المبلغ", "Amount")}</th>${schedule.totals.maintenance_scheduled ? html`<th>${L(lang, "الصيانة", "Maintenance")}</th>` : ""}</tr></thead>
     <tbody>${schedule.rows.map((r) => html`<tr><td>${r.n}</td><td dir="ltr">${r.date}</td><td>${r.label}</td><td>${money(r.amount, lang, schedule.plan.currency)}</td>${schedule.totals.maintenance_scheduled ? html`<td>${r.maintenance ? money(r.maintenance, lang, schedule.plan.currency) : "—"}</td>` : ""}</tr>`)}</tbody></table></div>
@@ -143,9 +145,9 @@ function projectSection(u) {
   const lang = u.lang;
   const p = u.project;
   if (!p || (!p.name && !p.links.length)) return "";
-  return html`<section class="card" id="project"><h2>🏗️ ${p.name || ""}</h2>
-  ${p.highlights?.length ? html`<ul data-public-highlights>${p.highlights.map((l) => html`<li>✨ ${l}</li>`)}</ul>` : ""}
-  ${p.delivery ? html`<p>🔑 ${L(lang, "التسليم", "Delivery")}: <span dir="ltr">${p.delivery}</span></p>` : ""}
+  return html`<section class="ui-card" id="project"><h2>${icon("building", 18)} ${p.name || ""}</h2>
+  ${p.highlights?.length ? html`<ul data-public-highlights>${p.highlights.map((l) => html`<li>${icon("spark", 14)} ${l}</li>`)}</ul>` : ""}
+  ${p.delivery ? html`<p>${icon("key", 15)} ${L(lang, "التسليم", "Delivery")}: <span dir="ltr">${p.delivery}</span></p>` : ""}
   ${p.links.length ? html`<ul>${p.links.map((m) => html`<li><a href="${m.url}" target="_blank" rel="noopener noreferrer">${m.label}</a></li>`)}</ul>` : ""}
 </section>`;
 }
@@ -153,21 +155,21 @@ function projectSection(u) {
 function unitBody(u, { otherLangUrl, interest = null, plans = {} }) {
   const lang = u.lang;
   if (u.status !== "active") {
-    return html`<article class="card" data-public-unit="${u.code}">
-  <h1>${L(lang, "الوحدة دي مبقتش متاحة", "This unit is no longer available")}</h1>
+    return html`<article class="ui-card" data-public-unit="${u.code}">
+  ${Kit.pageHeading({ title: L(lang, "الوحدة دي مبقتش متاحة", "This unit is no longer available"), glyph: "home" })}
   <p>${L(lang, "تواصل مع الشركة لوحدات مشابهة.", "Contact the agency for similar units.")}</p>
   ${u.agency.name ? html`<p><strong>${u.agency.name}</strong>${u.agency.phone ? html` · <a href="tel:${u.agency.phone}" dir="ltr">${u.agency.phone}</a>` : ""}</p>` : ""}
 </article>`;
   }
   const wa = u.contact?.phone ? `https://wa.me/${u.contact.phone.replace(/\D/g, "")}?text=${encodeURIComponent(`${L(lang, "استفسار عن الوحدة", "About unit")} ${u.code}`)}` : null;
-  return html`<article class="card" data-public-unit="${u.code}">
+  return html`<article class="ui-card" data-public-unit="${u.code}">
   <header class="row">
     ${u.agency.logo_url ? html`<img class="logo" src="${u.agency.logo_url}" alt="">` : ""}
     <strong>${u.agency.name || ""}</strong>
     <a class="muted" href="${otherLangUrl}" hreflang="${lang === "en" ? "ar" : "en"}">${lang === "en" ? "عربي" : "English"}</a>
   </header>
-  <h1>${u.headline}</h1>
-  ${u.price ? html`<p class="line"><strong>💰 ${u.price}</strong></p>` : ""}
+  ${Kit.pageHeading({ title: u.headline })}
+  ${u.price ? html`<p class="line"><strong>${icon("money", 18)} ${u.price}</strong></p>` : ""}
   ${carousel(u.images, lang)}
   <ul class="facts">${u.facts.map((f) => formatFactItem(f, lang))}</ul>
   ${u.features.length ? html`<ul class="tags">${u.features.map((f) => html`<li>${f}</li>`)}</ul>` : ""}
@@ -176,11 +178,11 @@ function unitBody(u, { otherLangUrl, interest = null, plans = {} }) {
   ${projectSection(u)}
   ${plansSection(u, plans)}
   ${u.contact
-    ? html`<section class="card notice"><h2>📞 ${L(lang, "للمعاينة والاستفسار", "For showings and details")}</h2>
+    ? html`<section class="ui-card ui-notice info"><h2>${icon("phone", 18)} ${L(lang, "للمعاينة والاستفسار", "For showings and details")}</h2>
     <p>${u.contact.name || ""}</p>
-    <div class="row">
-      ${u.contact.phone ? html`<a class="btn" href="tel:${u.contact.phone}" dir="ltr">${u.contact.phone}</a>` : ""}
-      ${wa ? html`<a class="btn secondary" href="${wa}" rel="noopener">WhatsApp</a>` : ""}
+    <div class="row wrap">
+      ${u.contact.phone ? Kit.button({ href: `tel:${u.contact.phone}`, label: html`<span dir="ltr">${u.contact.phone}</span>`, icon: "phone" }) : ""}
+      ${wa ? Kit.button({ href: wa, label: "WhatsApp", variant: "quiet", icon: "send", attrs: { rel: "noopener" } }) : ""}
     </div></section>`
     : ""}
   ${u.contact && interest ? interestForm(u, interest) : ""}
@@ -192,13 +194,13 @@ function compareBody(units, { agency, contact, lang, otherLangUrl }) {
   const wa = contact?.phone ? `https://wa.me/${contact.phone.replace(/\D/g, "")}?text=${encodeURIComponent(`${L(lang, "استفسار عن الوحدات", "About units")} ${units.map((u) => u.code).join(", ")}`)}` : null;
   const row = (label, cell) => html`<tr><th scope="row">${label}</th>${units.map((u) => html`<td>${u.status === "active" ? cell(u) : html`<span class="muted">${L(lang, "مبقتش متاحة", "No longer available")}</span>`}</td>`)}</tr>`;
   const plan = (u) => u.plans[0];
-  return html`<article class="card" data-compare="${units.map((u) => u.code).join(",")}">
+  return html`<article class="ui-card" data-compare="${units.map((u) => u.code).join(",")}">
   <header class="row">
     ${agency.logo_url ? html`<img class="logo" src="${agency.logo_url}" alt="">` : ""}
     <strong>${agency.name || ""}</strong>
     <a class="muted" href="${otherLangUrl}" hreflang="${lang === "en" ? "ar" : "en"}">${lang === "en" ? "عربي" : "English"}</a>
   </header>
-  <h1>⚖️ ${L(lang, "مقارنة الوحدات", "Unit comparison")}</h1>
+  ${Kit.pageHeading({ title: L(lang, "مقارنة الوحدات", "Unit comparison"), glyph: "compare" })}
   <div class="scroll"><table class="compare">
     <thead><tr><th></th>${units.map((u) => html`<th scope="col" data-compare-unit="${u.code}">${u.images[0] ? html`<img src="${u.images[0]}" alt="" loading="lazy" class="thumb"><br>` : ""}${u.headline}<br><span class="muted" dir="ltr">${u.code}</span></th>`)}</tr></thead>
     <tbody>
@@ -211,11 +213,11 @@ function compareBody(units, { agency, contact, lang, otherLangUrl }) {
     </tbody>
   </table></div>
   ${contact
-    ? html`<section class="card notice"><h2>📞 ${L(lang, "للمعاينة والاستفسار", "For showings and details")}</h2>
+    ? html`<section class="ui-card ui-notice info"><h2>${icon("phone", 18)} ${L(lang, "للمعاينة والاستفسار", "For showings and details")}</h2>
     <p>${contact.name || ""}</p>
-    <div class="row">
-      ${contact.phone ? html`<a class="btn" href="tel:${contact.phone}" dir="ltr">${contact.phone}</a>` : ""}
-      ${wa ? html`<a class="btn secondary" href="${wa}" rel="noopener">WhatsApp</a>` : ""}
+    <div class="row wrap">
+      ${contact.phone ? Kit.button({ href: `tel:${contact.phone}`, label: html`<span dir="ltr">${contact.phone}</span>`, icon: "phone" }) : ""}
+      ${wa ? Kit.button({ href: wa, label: "WhatsApp", variant: "quiet", icon: "send", attrs: { rel: "noopener" } }) : ""}
     </div></section>`
     : ""}
 </article>`;
@@ -243,7 +245,7 @@ function mountPublic(app, { pool, assets }) {
     res
       .status(404)
       .type("html")
-      .send(String(layout({ assets: assets.url, title: "غير موجود", scripts: false, manifest: false, body: html`<div class="card"><h1>🔍 الصفحة غير موجودة</h1><p class="muted">Page not found.</p></div>` })));
+      .send(String(layout({ assets: assets.url, title: "غير موجود", scripts: false, manifest: false, body: Kit.errorPage({ code: "404", title: "الصفحة غير موجودة", text: "Page not found.", glyph: "search" }) })));
 
   /** The link behind /:slug/:code?s=, or null (unknown, revoked or expired). Sends the 404/429 itself when it returns null. */
   async function load(req, res) {
@@ -311,11 +313,15 @@ function mountPublic(app, { pool, assets }) {
   }
 
   function teamNotice(lang) {
-    return html`<p class="notice warn" data-team-view>${L(
-      lang,
-      "👁 إنت داخل على حساب الشركة، فالفتحة دي مش بتتحسب ومفيش تنبيه. التنبيه بيوصل لما العميل يفتحها. عشان تجرب، افتح الرابط في نافذة خاصة (متصفح مخفي) أو من موبايل تاني.",
-      "👁 You are signed in to this agency, so this visit is not counted and no alert is sent. You get the alert when a client opens it. To test, open the link in a private (incognito) window or on another phone."
-    )}</p>`;
+    return Kit.notice({
+      tone: "warn",
+      data: { "team-view": true },
+      text: L(
+        lang,
+        "إنت داخل على حساب الشركة، فالفتحة دي مش بتتحسب ومفيش تنبيه. التنبيه بيوصل لما العميل يفتحها. عشان تجرب، افتح الرابط في نافذة خاصة (متصفح مخفي) أو من موبايل تاني.",
+        "You are signed in to this agency, so this visit is not counted and no alert is sent. You get the alert when a client opens it. To test, open the link in a private (incognito) window or on another phone."
+      )
+    });
   }
 
   function plansView(unit, listing, base, planParam, lang) {

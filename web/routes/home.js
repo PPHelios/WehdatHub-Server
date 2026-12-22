@@ -26,8 +26,8 @@ function welcomeCard(w, en, canAdd) {
   return html`<section class="ui-card welcome" data-welcome>
   <div class="ui-card-head">
   <h2>${w.title}</h2>
-  <form method="post" action="/app/onboarding/welcome"><button class="ui-btn quiet sm" type="submit">${en ? "Got it" : "تمام، فهمت"}</button></form></div>
-  ${next ? html`<a class="ui-btn" data-next-step href="${next[0]}">${next[1]}</a>` : ""}
+  <form method="post" action="/app/onboarding/welcome">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: en ? "Got it" : "تمام، فهمت" })}</form></div>
+  ${next ? Kit.button({ href: next[0], label: next[1], attrs: { "data-next-step": "" } }) : ""}
   <details class="ui-mt"${next ? "" : raw(" open")}><summary>${en ? "All setup instructions" : "كل خطوات البداية"}</summary>
   <ol>${steps.map((s) => html`<li><a href="${s.href}">${s.text}</a></li>`)}</ol>
   </details>
@@ -53,15 +53,15 @@ function register(web, { pool, page }) {
     const row = (href, ic, label, extra = "", cls = "") => html`<li${cls ? raw(` class="${cls}"`) : ""}><a class="listrow" href="${href}"${extra}>${icon(ic)}<span>${label}</span></a></li>`;
     return page(req, res, {
       title: en ? "More" : "المزيد",
-      body: html`<h1>${en ? "More" : "المزيد"}</h1>
-<a class="card more-profile" href="/app/settings"><span class="more-avatar" aria-hidden="true">${[...(broker.name || "?")][0]}</span><span><strong>${broker.name}</strong><span class="muted">${req.session.agency?.name}</span></span></a>
-${sections.length ? html`<section class="card list"><ul class="rows">${sections.map((n) => row(n.href, n.icon, en ? n.en : n.ar, "", n.desktop ? "desktop-only" : ""))}</ul></section>` : ""}
-<section class="card list"><ul class="rows">
+      body: html`${Kit.pageHeading({ title: en ? "More" : "المزيد" })}
+<a class="ui-card more-profile" href="/app/settings"><span class="more-avatar" aria-hidden="true">${[...(broker.name || "?")][0]}</span><span><strong>${broker.name}</strong><span class="muted">${req.session.agency?.name}</span></span></a>
+${sections.length ? html`<section class="ui-card list"><ul class="rows">${sections.map((n) => row(n.href, n.icon, en ? n.en : n.ar, "", n.desktop ? "desktop-only" : ""))}</ul></section>` : ""}
+<section class="ui-card list"><ul class="rows">
   <li><a class="listrow" data-lang-switch href="?lang=${en ? "ar" : "en"}" hreflang="${en ? "ar" : "en"}" lang="${en ? "ar" : "en"}">${icon("globe")}<span>${en ? "عربي" : "English"}</span></a></li>
   <li><div class="listrow theme-row" data-theme-row>${icon("sun")}<span>${en ? "Appearance" : "المظهر"}</span><span class="row">
-    <button type="button" class="chip" data-theme-set="system">${en ? "System" : "النظام"}</button>
-    <button type="button" class="chip" data-theme-set="light">${en ? "Light" : "فاتح"}</button>
-    <button type="button" class="chip" data-theme-set="dark">${en ? "Dark" : "داكن"}</button></span></div></li>
+    ${Kit.chip({ text: en ? "System" : "النظام", attrs: { "data-theme-set": "system" } })}
+    ${Kit.chip({ text: en ? "Light" : "فاتح", attrs: { "data-theme-set": "light" } })}
+    ${Kit.chip({ text: en ? "Dark" : "داكن", attrs: { "data-theme-set": "dark" } })}</span></div></li>
 
   ${support ? html`<li><a class="listrow" href="${support}" target="_blank" rel="noopener" data-support>${icon("support")}<span>${en ? "Talk to a person" : "كلّم حد من فريقنا"}</span></a></li>` : ""}
   <li><form method="post" action="/app/logout" class="logout"><button type="submit" class="listrow danger">${icon("logout")}<span>${en ? "Sign out" : "خروج"}</span></button></form></li>
@@ -74,7 +74,7 @@ ${sections.length ? html`<section class="card list"><ul class="rows">${sections.
     const tile = (href, ic, title, sub, cls = "") => html`<a class="tile-link${cls ? " " + cls : ""}" href="${href}">${icon(ic, 28)}<span><b>${title}</b><span class="muted">${sub}</span></span></a>`;
     return page(req, res, {
       title: en ? "Add" : "إضافة",
-      body: html`<h1>${en ? "Add" : "إضافة"}</h1>
+      body: html`${Kit.pageHeading({ title: en ? "Add" : "إضافة" })}
 <div class="tiles">
   ${tile("/app/units/new", "mic", en ? "Add a unit" : "إضافة وحدة", en ? "Speak, paste a description, or fill the form" : "سجّل فويس، حط الوصف هنا، أو اكتب البيانات")}
   ${tile("/app/leads/new", "leads", en ? "New lead" : "ليد جديد", en ? "Paste the client's message or type it" : "انسخ رسالة الليد وحطّها هنا أو اكتبها")}
@@ -91,14 +91,14 @@ ${sections.length ? html`<section class="card list"><ul class="rows">${sections.
     const when = (d) => new Date(d).toLocaleString(en ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", dateStyle: "short", timeStyle: "short" });
     return page(req, res, {
       title: en ? "App" : "التطبيق",
-      body: html`<h1>${en ? "WehdatHub app" : "تطبيق WehdatHub"}</h1>
+      body: html`${Kit.pageHeading({ title: en ? "WehdatHub app" : "تطبيق WehdatHub" })}
 <div class="tiles">
   <a class="tile-link" href="/app/owner">${icon("chart", 28)}<span><b>${en ? "Tracking" : "المتابعة"}</b><span class="muted">${en ? "Agencies, plans, credits, payments" : "الشركات والباقات والرصيد والمدفوعات"}</span></span></a>
   <a class="tile-link" href="/app/failures">${icon("gauge", 28)}<span><b>${en ? "Failures" : "الأخطاء"}</b><span class="muted">${en ? "Failed and refused actions, with reasons" : "العمليات اللي فشلت أو اترفضت بالسبب"}</span></span></a>
   <a class="tile-link" href="/app/owner/board">${icon("gauge", 28)}<span><b>${en ? "Board" : "اللوحة"}</b><span class="muted">${en ? "Money, AI, performance, search, operations" : "الفلوس والذكاء الاصطناعي والأداء والبحث والتشغيل"}</span></span></a>
 </div>
-<section class="card" data-app-alerts>
-  <h2>🚨 ${en ? "Latest app alerts" : "آخر تنبيهات التطبيق"}</h2>
+<section class="ui-card" data-app-alerts>
+  <h2>${en ? "Latest app alerts" : "آخر تنبيهات التطبيق"}</h2>
   ${alerts.length
     ? html`<ul class="rows">${alerts.map((a) => html`<li><a class="listrow" href="/app/notifications"><span>${a.title}</span><span class="muted" dir="ltr">${when(a.created_at)}</span></a></li>`)}</ul>`
     : html`<p class="muted">${en ? "Nothing to report." : "مفيش حاجة تستدعي الانتباه."}</p>`}
@@ -156,18 +156,18 @@ ${sections.length ? html`<section class="card list"><ul class="rows">${sections.
     const scope = ["agency", "team", "me"].includes(req.query.scope) ? req.query.scope : undefined;
     const rows = await Leases.list(pool, broker, { unassigned, expired: status === "expired", soon: status === "soon", scope });
     const open = people ? (unassigned ? rows.length : rows.filter((z) => z.unassigned && !z.done).length) : 0;
-    const card = (z) => html`<a class="ui-card tracking-record tracking-lease" href="/app/units/${encodeURIComponent(z.code)}#lease" data-lease-row="${z.code}"><div class="row between"><span class="tracking-title">${icon("key", 17)} <bdi><b>${z.code}</b></bdi> <span class="muted">${z.tenant_name || "—"} · ${z.unassigned ? (en ? "No one following" : "من غير مسؤول") : z.broker_name}</span></span><span class="chip ${z.done ? "ok" : z.daysLeft <= 60 ? "late" : "new"}">${z.done ? "✅" : en ? `${z.daysLeft} days` : `${z.daysLeft} يوم`}</span></div><div class="muted small">${z.ownerName ? `${en ? "Owner" : "المالك"}: ${z.ownerName} · ` : ""}<bdi dir="ltr">${z.end.toISOString().slice(0, 10)}</bdi></div></a>`;
+    const card = (z) => html`<a class="ui-card tracking-record tracking-lease" href="/app/units/${encodeURIComponent(z.code)}#lease" data-lease-row="${z.code}"><div class="row between"><span class="tracking-title">${icon("key", 17)} <bdi><b>${z.code}</b></bdi> <span class="muted">${z.tenant_name || "—"} · ${z.unassigned ? (en ? "No one following" : "من غير مسؤول") : z.broker_name}</span></span><span class="ui-pill ${z.done ? "ok" : z.daysLeft <= 60 ? "bad" : "info"}">${z.done ? icon("check", 14) : en ? `${z.daysLeft} days` : `${z.daysLeft} يوم`}</span></div><div class="muted small">${z.ownerName ? `${en ? "Owner" : "المالك"}: ${z.ownerName} · ` : ""}<bdi dir="ltr">${z.end.toISOString().slice(0, 10)}</bdi></div></a>`;
     const list = html`<div class="stack" data-leases>${rows.map((z, i) => (people && !z.done ? html`${kit.checkbox({ name: "codes", value: z.code, checked: unassigned && i < 200, label: z.code })}${card(z)}` : card(z)))}</div>`;
     const refused = ["codes", "assignee", "lease_private", "lease_too_many"].includes(req.query.error) ? require("../../lib/errorText").of(req.query.error, en ? "en" : "ar") : "";
     const kept = /^[1-9]\d{0,2}$/.test(String(req.query.kept || "")) ? Number(req.query.kept) : 0;
     return page(req, res, {
       title: en ? "Leases" : "العقود",
-      body: html`<h1>${icon("key", 22)} ${en ? "Leases" : "العقود"}</h1>
+      body: html`${Kit.pageHeading({ title: en ? "Leases" : "العقود", glyph: "key" })}
 ${refused ? kit.notice({ tone: "bad", text: refused, data: { "lease-error": true } }) : ""}
 ${kept ? kit.notice({ tone: "warn", text: en ? `${kept} private lease${kept === 1 ? "" : "s"} stayed where ${kept === 1 ? "it was" : "they were"}` : kept === 1 ? "عقد خاص فضل مكانه" : kept === 2 ? "عقدين خاصين فضلوا مكانهم" : kept <= 10 ? `${kept} عقود خاصة فضلت مكانها` : `${kept} عقد خاص فضلوا مكانهم`, data: { "lease-kept": true } }) : ""}
 ${people && (open || unassigned) ? html`<p>${kit.button({ href: `/app/leases${unassigned ? "" : "?unassigned=1"}`, variant: "quiet", size: "sm", label: unassigned ? (en ? "All leases" : "كل العقود") : `${en ? "Unassigned" : "من غير مسؤول"} (${open})` })}</p>` : ""}
 ${!rows.length
-  ? html`<p class="card muted empty">${en ? "No leases here yet." : "مفيش عقود هنا."} <a class="ui-btn quiet" href="/app/units">${en ? "Browse units" : "شوف الوحدات"}</a></p>`
+  ? Kit.emptyState({ lang: en ? "en" : "ar", text: en ? "No leases here yet." : "مفيش عقود هنا.", retry: false, action: kit.button({ href: "/app/units", variant: "quiet", label: en ? "Browse units" : "شوف الوحدات" }) })
   : people
     ? html`<form method="post" action="/app/leases/assign" class="stack"><input type="hidden" name="_csrf" value="${req.session.csrf}">${unassigned ? html`<input type="hidden" name="unassigned" value="1">` : ""}${list}
 ${kit.select({ name: "brokerId", label: en ? "Assign the selected to" : "المسؤول", options: people.map((p) => [p.id, `${p.name} (${p.open_leads} ${en ? "leads" : "ليد"} · ${p.leases} ${en ? "leases" : "عقود"})${p.role === "data_entry" ? (en ? " · data entry" : " · مدخل بيانات") : ""}`]) })}
@@ -246,9 +246,9 @@ function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, a
   const company = Dash.isManager(broker) && scope === "agency";
   const entry = require("../../lib/authz").isDataEntry(broker);
   return html`<section class="today-head home-header">
-  <div class="row between"><div class="grow"><h1>${greet}</h1>
+  <div class="row between"><div class="grow">${Kit.pageHeading({ title: greet })}
   <span class="today-meta">${fmtDay(now, en)} · ${agency.name}</span>
-  </div><a href="/app/leads/new" class="ui-btn">${icon("plus", 16)} ${en ? "Add lead" : "ضيف ليد"}</a></div>
+  </div>${Kit.button({ href: "/app/leads/new", icon: "plus", label: en ? "Add lead" : "ضيف ليد" })}</div>
   ${searchBar({ lang: en ? "en" : "ar", label: en ? "Search" : "بحث", placeholder: en ? "Search: 3-bed flat in New Cairo under 5M" : "دوّر: شقة 3 غرف في التجمع تحت 5 مليون" })}
 </section>
 ${reminderRow}
@@ -262,7 +262,7 @@ ${ownerView ? "" : html`<section class="stack" id="my-tasks" data-today hx-get="
   </div>
   ${shown.length
     ? shown.map(
-        (t) => html`<article class="card task" data-task="${t.ref}"${t.nextViewing ? raw(" data-next-viewing") : ""}>
+        (t) => html`<article class="ui-card task" data-task="${t.ref}"${t.nextViewing ? raw(" data-next-viewing") : ""}>
     <a class="grow" href="/app/leads/${t.ref}">
       <span class="agenda-icon ${t.dot}">${icon(taskIcons[t.kind], 17)}</span>
       <span><b>${t.name || t.ref}</b><span class="muted"><span class="ui-dot ${t.dot}">${t.nextViewing ? (en ? "Next viewing" : "المعاينة الجاية") : t.chip}</span> · <bdi>${t.note}</bdi></span></span>
@@ -281,7 +281,7 @@ ${ownerView ? "" : html`<section class="stack" id="my-tasks" data-today hx-get="
       : failed.size ? html`<div class="ui-guidance"><p>${en ? "Nothing due in your agenda." : "مفيش مواعيد مطلوبة."}</p></div>`
       : html`<div class="ui-card ui-guidance" data-empty>${icon("check", 22)}<strong>${en ? "No tasks waiting" : "مفيش مهام مستنياك"}</strong>
         <p>${en ? "Add a lead and schedule the next follow-up." : "ضيف ليد وحدد ميعاد المتابعة."}</p>
-        <div class="ui-row"><a class="ui-btn" href="/app/leads/new">${en ? "Add a lead" : "إضافة ليد"}</a>${canAdd ? html`<a class="ui-btn quiet" href="/app/units/new">${en ? "Add a unit" : "إضافة وحدة"}</a>` : ""}</div></div>`}
+        <div class="ui-row">${Kit.button({ href: "/app/leads/new", label: en ? "Add a lead" : "إضافة ليد" })}${canAdd ? Kit.button({ href: "/app/units/new", variant: "quiet", label: en ? "Add a unit" : "إضافة وحدة" }) : ""}</div></div>`}
   ${shown.length && (taskPage || d.moreTasks) ? html`<nav class="row between" data-task-pages>
     ${taskPage ? html`<a href="${taskLink(taskPage - 1)}">${en ? "Previous" : "السابق"}</a>` : ""}
     ${d.moreTasks ? html`<a href="${taskLink(taskPage + 1)}">${en ? `Next · ${d.moreTasks} remaining` : `التالي · فاضل ${d.moreTasks}`}</a>` : ""}
@@ -293,19 +293,19 @@ ${company ? TodayCards.liveLeadsCard(liveLeads, en, csrf, scope, back) : ""}
 <div class="today-overview">
 ${["ops", "approvals", "money", "oldUnits", "coldCalls"].filter((k) => failed.has(k)).map(sectionError)}
 ${TodayCards.render(d.cards || {}, en)}
-${d.coldCallDue?.due ? html`<a class="card task" href="/app/cold-calls/${d.coldCallDue.sheetId}?calling=1" data-today-cold-due><div class="row between"><b>📞 ${en ? "Calls due now" : "مكالمات جه وقتها"}</b><span class="chip new">${d.coldCallDue.due}</span></div><span class="muted">${en ? "Start calling" : "ابدأ الاتصال"}</span></a>` : ""}
+${d.coldCallDue?.due ? html`<a class="ui-card task" href="/app/cold-calls/${d.coldCallDue.sheetId}?calling=1" data-today-cold-due><div class="row between"><b>${icon("phone", 16)} ${en ? "Calls due now" : "مكالمات جه وقتها"}</b><span class="ui-pill info">${d.coldCallDue.due}</span></div><span class="muted">${en ? "Start calling" : "ابدأ الاتصال"}</span></a>` : ""}
 ${(d.coldCallCampaigns || []).length
-  ? html`<section class="stack" data-today-campaigns><div class="row between"><h2>📊 ${en ? "Campaigns" : "الحملات"}</h2><a href="/app/cold-calls">${en ? "All" : "الكل"}</a></div>
-  ${d.coldCallCampaigns.map((c) => html`<a class="card task" href="/app/cold-calls/${c.sheetId}/results?run=${c.runId}" data-today-campaign="${c.runId}"><div class="row between"><b>${c.campaign}</b><span class="muted">${c.sheet}</span></div><span class="small">${c.attempted}${c.eligible != null ? ` / ${c.eligible}` : ""} ${en ? "called" : "اتكلموا"} · ${c.newLeads} ${en ? "leads" : "ليد"} · ${c.ownersAdded} ${en ? "owners" : "مالك"} · ${c.unitsCreated} ${en ? "units" : "وحدة"}</span>${c.overdue ? html` <span class="chip late">${c.overdue} ${en ? "overdue" : "متأخرة"}</span>` : ""}${c.stalled ? html` <span class="chip late">${en ? "Stalled" : "واقفة"}</span>` : ""}</a>`)}</section>`
+  ? html`<section class="stack" data-today-campaigns><div class="row between"><h2>${en ? "Campaigns" : "الحملات"}</h2><a href="/app/cold-calls">${en ? "All" : "الكل"}</a></div>
+  ${d.coldCallCampaigns.map((c) => html`<a class="ui-card task" href="/app/cold-calls/${c.sheetId}/results?run=${c.runId}" data-today-campaign="${c.runId}"><div class="row between"><b>${c.campaign}</b><span class="muted">${c.sheet}</span></div><span class="small">${c.attempted}${c.eligible != null ? ` / ${c.eligible}` : ""} ${en ? "called" : "اتكلموا"} · ${c.newLeads} ${en ? "leads" : "ليد"} · ${c.ownersAdded} ${en ? "owners" : "مالك"} · ${c.unitsCreated} ${en ? "units" : "وحدة"}</span>${c.overdue ? html` <span class="ui-pill bad">${c.overdue} ${en ? "overdue" : "متأخرة"}</span>` : ""}${c.stalled ? html` <span class="ui-pill bad">${en ? "Stalled" : "واقفة"}</span>` : ""}</a>`)}</section>`
   : ""}
 ${(d.coldCallCallbacks || []).length
-  ? html`<section class="stack" data-today-cold-callbacks><div class="row between"><h2>📞 ${en ? "Cold call callbacks" : "معاودة اتصال (قوائم المكالمات)"}</h2><a href="/app/cold-calls">${en ? "All" : "الكل"}</a></div>
-  ${(d.coldCallCallbacks || []).slice(0, 5).map((c) => html`<article class="card task" data-cold-callback="${c.id}"><div class="row between"><a class="grow" href="/app/cold-calls/${c.sheetId}"><b>${c.name || c.sheetTitle}</b><span class="muted">${c.callbackAt ? fmtTime(c.callbackAt, en) : ""}</span></a><span class="chip ${c.overdue ? "late" : "new"}">${c.overdue ? (en ? "Late" : "متأخرة") : (en ? "Call back" : "اتصال")}</span></div><div class="row actions">${c.phone ? html`<a class="btn call" href="tel:+${c.phone}">${icon("phone", 16)} ${en ? "Call" : "اتصال"}</a>` : ""}<a class="btn secondary" href="/app/cold-calls/${c.sheetId}" aria-label="${en ? "Open" : "افتح"}">${icon("back", 20)}</a></div></article>`)}</section>`
+  ? html`<section class="stack" data-today-cold-callbacks><div class="row between"><h2>${en ? "Cold call callbacks" : "معاودة اتصال (قوائم المكالمات)"}</h2><a href="/app/cold-calls">${en ? "All" : "الكل"}</a></div>
+  ${(d.coldCallCallbacks || []).slice(0, 5).map((c) => html`<article class="ui-card task" data-cold-callback="${c.id}"><div class="row between"><a class="grow" href="/app/cold-calls/${c.sheetId}"><b>${c.name || c.sheetTitle}</b><span class="muted">${c.callbackAt ? fmtTime(c.callbackAt, en) : ""}</span></a><span class="ui-pill ${c.overdue ? "bad" : "info"}">${c.overdue ? (en ? "Late" : "متأخرة") : (en ? "Call back" : "اتصال")}</span></div><div class="row actions">${c.phone ? Kit.button({ href: `tel:+${c.phone}`, icon: "phone", label: en ? "Call" : "اتصال", cls: "call" }) : ""}${Kit.button({ href: `/app/cold-calls/${c.sheetId}`, variant: "quiet", icon: "back", label: en ? "Open" : "افتح", attrs: { "aria-label": en ? "Open" : "افتح" } })}</div></article>`)}</section>`
   : ""}
 ${entry && failed.has("leases") ? sectionError("leases") : ""}
 ${entry
-  ? html`<section class="stack" data-today-leases><div class="row between"><h2>🔑 ${(d.leases || []).length ? (en ? "Leases ending soon" : "عقود قربت تخلص") : (en ? "Leases" : "عقود الإيجار")}</h2><a href="/app/leases">${en ? "All" : "الكل"}</a></div>
-  ${(d.leases || []).slice(0, 5).map((z) => html`<a class="card task" href="/app/units/${encodeURIComponent(z.code)}#lease" data-lease-soon="${z.code}"><div class="row between"><span><b>${z.code}</b> <span class="muted">${z.tenant || ""}</span></span><span class="chip ${z.daysLeft <= 60 ? "late" : "new"}">${en ? `${z.daysLeft} days` : `${z.daysLeft} يوم`}</span></div></a>`)}
+  ? html`<section class="stack" data-today-leases><div class="row between"><h2>${(d.leases || []).length ? (en ? "Leases ending soon" : "عقود قربت تخلص") : (en ? "Leases" : "عقود الإيجار")}</h2><a href="/app/leases">${en ? "All" : "الكل"}</a></div>
+  ${(d.leases || []).slice(0, 5).map((z) => html`<a class="ui-card task" href="/app/units/${encodeURIComponent(z.code)}#lease" data-lease-soon="${z.code}"><div class="row between"><span><b>${z.code}</b> <span class="muted">${z.tenant || ""}</span></span><span class="ui-pill ${z.daysLeft <= 60 ? "bad" : "info"}">${en ? `${z.daysLeft} days` : `${z.daysLeft} يوم`}</span></div></a>`)}
   ${unassignedLeases ? kit.button({ href: "/app/leases?unassigned=1", variant: "quiet", label: `${en ? "Unassigned" : "من غير مسؤول"} (${unassignedLeases})` }) : ""}</section>`
   : ""}
 </div>

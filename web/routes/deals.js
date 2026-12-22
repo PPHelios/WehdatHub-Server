@@ -53,7 +53,7 @@ function dealMoneySection({ lang, endpoint, hidden, data, writable, manager }) {
   const form = (action, fields, button) => html`<form action="${endpoint}" method="post" class="row">${hidden}
     <input type="hidden" name="moneyAction" value="${action}">
     <input type="hidden" name="idem" value="${crypto.randomUUID()}">
-    ${fields}<button type="submit" class="ui-btn">${button}</button></form>`;
+    ${fields}${Kit.button({ type: "submit", label: button })}</form>`;
   const amountField = (value = "", required = true) => html`<label>${t("المبلغ", "Amount")} <input name="amount" inputmode="decimal" value="${value}" ${required ? "required" : ""}></label>`;
   const amount = (value) => html`<bdi dir="ltr">${value}</bdi>`;
   const due = (date) => html`<time dir="ltr" datetime="${date}">${date}</time>`;
@@ -177,20 +177,20 @@ function moneyOverview(lang, summary, goal, ownTarget, defaults, { drill = false
       <form method="post" action="/app/deals/money-target" class="row">
         <label>${l("عدد الصفقات", "Deals a month")} <input name="deals" value="${ownTarget.target_deals ?? ""}" inputmode="numeric"></label>
         <label>${l("العمولة (جنيه)", "Commission brought (EGP)")} <input name="commission" value="${ownTarget.target_commission ?? ""}" inputmode="numeric"></label>
-        <button type="submit">${l("احفظ الهدف", "Save target")}</button>
+        ${Kit.button({ type: "submit", label: l("احفظ الهدف", "Save target") })}
       </form></details>` : ""}
     ${defaults ? html`<details><summary>${l("إعدادات العمولة", "Commission defaults")}</summary>
       <form method="post" action="/app/deals/finance-defaults" class="row">
         ${[["resale", l("بيع ريسيل", "Resale")], ["rental", l("إيجار", "Rental")], ["developer", l("بيع مطور", "Developer sale")]]
           .map(([key, label]) => html`<label>${label} <input name="${key}" value="${defaults.presets[key] || ""}" placeholder="2%"></label>`)}
         <label>${l("نسبة نصيب البروكر (%)", "Default broker earnings rate (%)")} <input name="defaultRate" inputmode="decimal" value="${defaults.defaultRate ?? ""}"></label>
-        <button type="submit">${l("احفظ الإعدادات", "Save defaults")}</button>
+        ${Kit.button({ type: "submit", label: l("احفظ الإعدادات", "Save defaults") })}
       </form></details>` : ""}
     ${[[summary.received, l("تحصيل الشركة", "Agency collections"), "received"],
        [summary.paid, summary.scope === "agency" ? l("مدفوعات الشركة", "Agency payouts") : l("اتدفع لك", "Paid to you"), "paid"],
        [summary.with_brokers, summary.scope === "agency" ? l("تحصيل الشهر لسه مع البروكرز", "This month's collections still with brokers") : l("تحصيل الشهر لسه معاك", "This month's collections still with you")]]
       .filter(([figure]) => figure?.original.length).map(([figure, label, metric]) => html`<div class="stack ui-money-fig">
-        <div class="ui-mini-head"><span>${label}</span>${drill && metric ? html`<a class="ui-btn quiet sm" data-money-drill="${metric}" href="/app/deals/cash?metric=${metric}&from=${summary.from}&to=${summary.to}">${l("افتح القايمة بالتواريخ", "Open the dated list")} ›</a>` : ""}</div>
+        <div class="ui-mini-head"><span>${label}</span>${drill && metric ? Kit.button({ href: `/app/deals/cash?metric=${metric}&from=${summary.from}&to=${summary.to}`, variant: "quiet", size: "sm", label: `${l("افتح القايمة بالتواريخ", "Open the dated list")} ›`, data: { "money-drill": metric } }) : ""}</div>
         <p dir="ltr" class="ui-money-total">${figure.original.join(" + ") || "0 EGP"}
           ${figure.egp.missing.length ? l("· تقدير الجنيه ناقص", "· EGP estimate incomplete")
             : figure.original.length && figure.original.join(" + ") !== figure.egp.display ? `≈ ${figure.egp.display}` : ""}</p>
@@ -242,11 +242,11 @@ function register(web, { pool, page }) {
     return page(req, res, {
       title: L(lang, "الصفقات", "Deals"),
       nav: "deals",
-      body: html`${Ui.pageHeading({ title: L(lang, "الصفقات", "Deals"), glyph: "deal", actions: html`<a class="ui-btn quiet" href="/app/deals?money=1#money-overview">${icon("chart", 16)} ${L(lang, "فلوس الشهر ده", "Money this month")}</a><a class="ui-btn" href="/app/deals/new">${icon("plus", 16)} ${L(lang, "سجّل صفقة", "Record deal")}</a>` })}
+      body: html`${Ui.pageHeading({ title: L(lang, "الصفقات", "Deals"), glyph: "deal", actions: html`${Kit.button({ href: "/app/deals?money=1#money-overview", variant: "quiet", icon: "chart", label: L(lang, "فلوس الشهر ده", "Money this month") })}${Kit.button({ href: "/app/deals/new", icon: "plus", label: L(lang, "سجّل صفقة", "Record deal") })}` })}
 ${overview ? moneyOverview(lang, ...overview, { drill: isAgencyOwner(broker) }) : ""}
 ${counted ? html`<section class="ui-card" data-counted-deals><h2>${homeLabel || L(lang, "الصفقات المحتسبة", "Counted deals")} · ${scope.name || L(lang, "كل الشركة", "Whole agency")}${source ? html` · ${source === "—" ? L(lang, "من غير مصدر", "No source") : Stages.sourceLabel(source, lang)}` : ""}</h2>
 <p><bdi dir="ltr">${Stages.cairoDay(interval.since)} – ${Stages.cairoDay(new Date(interval.until.getTime() - 1))}</bdi> · ${L(lang, "حسب تاريخ احتساب الصفقة", "By date counted")}</p>
-<a class="ui-btn quiet" href="/app/deals">${L(lang, "كل الصفقات", "All deals")}</a></section>` : html`<section class="ui-deals ui-card" id="totals"><div class="ui-card-head"><h2>${icon("chart", 18)} ${manager ? L(lang, "إجمالي الشهور", "Monthly totals") : L(lang, "نصيبك كل شهر", "Your share per month")}</h2></div>
+${Kit.button({ href: "/app/deals", variant: "quiet", label: L(lang, "كل الصفقات", "All deals") })}</section>` : html`<section class="ui-deals ui-card" id="totals"><div class="ui-card-head"><h2>${icon("chart", 18)} ${manager ? L(lang, "إجمالي الشهور", "Monthly totals") : L(lang, "نصيبك كل شهر", "Your share per month")}</h2></div>
 ${totals.length
   ? html`<div class="ui-kpis ui-kpis-wrap ui-metrics">${Ui.kpi({ label: L(lang, `صفقات ${monthLabel(totals[0].month)}`, `Deals in ${monthLabel(totals[0].month)}`), value: totals[0].deals })}${manager
       ? html`${Ui.kpi({ label: L(lang, "العمولة", "Commission"), value: money(totals[0].commission, lang) })}${Ui.kpi({ label: L(lang, "للشركة", "Agency"), value: money(totals[0].agency, lang) })}`
@@ -279,10 +279,10 @@ ${rows.length
           [L(lang, "السعر", "Price"), cell(d.price, lang)],
           ...(manager ? [[L(lang, "اللي قفل", "Closed by"), d.closing_broker_name || dash], ...(d.my_share === null || d.my_share === undefined ? [] : [[L(lang, "نصيبك", "Your share"), cell(d.my_share, lang)]])] : [])
         ])}
-        <footer><a class="ui-btn quiet" href="/app/deals/${ref}" aria-label="${L(lang, "تفاصيل الصفقة", "Deal details")} ${ref}">${icon("deal", 16)} ${L(lang, "تفاصيل الصفقة", "Deal details")}</a></footer>
+        <footer>${Kit.button({ href: `/app/deals/${ref}`, variant: "quiet", icon: "deal", label: L(lang, "تفاصيل الصفقة", "Deal details"), attrs: { "aria-label": `${L(lang, "تفاصيل الصفقة", "Deal details")} ${ref}` } })}</footer>
       </article>`;
     })}</div>
-    ${n || more ? html`<nav class="row finance-pagination" aria-label="${L(lang, "صفحات الصفقات", "Deal pages")}">${n > 0 ? html`<a class="ui-btn quiet" href="${pageLink(n - 1)}">${L(lang, "الأحدث", "Newer")}</a>` : ""}<span>${L(lang, "صفحة", "Page")} ${n + 1}</span>${more ? html`<a class="ui-btn quiet" href="${pageLink(n + 1)}">${L(lang, "الأقدم", "Older")}</a>` : ""}</nav>` : ""}
+    ${n || more ? html`<nav class="row finance-pagination" aria-label="${L(lang, "صفحات الصفقات", "Deal pages")}">${n > 0 ? Kit.button({ href: pageLink(n - 1), variant: "quiet", label: L(lang, "الأحدث", "Newer") }) : ""}<span>${L(lang, "صفحة", "Page")} ${n + 1}</span>${more ? Kit.button({ href: pageLink(n + 1), variant: "quiet", label: L(lang, "الأقدم", "Older") }) : ""}</nav>` : ""}
   </section>`
   : counted || status || n ? guidedEmpty({ symbol: "funnel", title: L(lang, "مفيش صفقات هنا", "No deals here"), text: L(lang, "راجع الفترة أو اعرض كل الصفقات.", "Review the date range or show all deals."), href: n ? pageLink(0) : "/app/deals", label: n ? L(lang, "أول صفحة", "First page") : L(lang, "كل الصفقات", "All deals") }) : ""}
 <p class="muted small">${L(lang, "تقدر كمان تسجل الصفقة من صفحة الليد، أو تبعت للبوت مثلاً: صفقة L-0042 VIL-08 8.5 مليون عمولة 2%", "You can also record a deal from the lead's page, or send the bot a message like: deal L-0042 VIL-08 8.5M commission 2%")}</p>`
@@ -306,9 +306,9 @@ ${rows.length
       body: html`${Ui.pageHeading({ title: metric === "received" ? L(lang, "تحصيل الشركة", "Agency collections") : L(lang, "مدفوعات الشركة", "Agency payouts"), glyph: "chart" })}
 <p class="muted" dir="ltr">${String(req.query.from).slice(0, 10)} → ${String(req.query.to).slice(0, 10)}</p>
 ${out.items.length
-  ? html`<ul class="list finance-grid" data-cash-list>${out.items.map((row) => html`<li class="ui-card finance-record">${Ui.kpi({ label: row.day, value: html`<bdi dir="ltr">${row.amount} ${row.currency}</bdi>` })}<a class="ui-btn quiet" href="/app/deals/${Deals.refLabel(row.ref)}">${icon("deal", 16)} ${Deals.refLabel(row.ref)}</a></li>`)}</ul>`
+  ? html`<ul class="list finance-grid" data-cash-list>${out.items.map((row) => html`<li class="ui-card finance-record">${Ui.kpi({ label: row.day, value: html`<bdi dir="ltr">${row.amount} ${row.currency}</bdi>` })}${Kit.button({ href: `/app/deals/${Deals.refLabel(row.ref)}`, variant: "quiet", icon: "deal", label: Deals.refLabel(row.ref) })}</li>`)}</ul>`
   : emptyState({ lang, text: L(lang, "مفيش حركات في الفترة دي.", "No entries in this period.") })}
-<p class="row finance-pagination">${offset > 0 ? html`<a class="ui-btn quiet" href="${here(Math.max(0, offset - 30))}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} ${out.more ? html`<a class="ui-btn quiet" href="${here(offset + 30)}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p>
+<p class="row finance-pagination">${offset > 0 ? Kit.button({ href: here(Math.max(0, offset - 30)), variant: "quiet", label: L(lang, "→ الأحدث", "← Newer") }) : ""} ${out.more ? Kit.button({ href: here(offset + 30), variant: "quiet", label: L(lang, "الأقدم ←", "Older →") }) : ""}</p>
 `
     });
   });
@@ -360,7 +360,7 @@ ${out.items.length
       title: L(lang, "صفقة جديدة", "New deal"),
       nav: "deals",
       body: html`<div class="ui-form-col wide">${Ui.pageHeading({ title: L(lang, "صفقة جديدة", "New deal"), glyph: "deal" })}
-${notice ? html`<div class="card notice bad" role="alert">${notice}</div>` : ""}
+${notice ? Kit.notice({ tone: "bad", text: notice }) : ""}
 <form method="post" action="/app/deals/new" class="ui-card stack deal-form">
   <input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="idem" value="${v.idem || crypto.randomBytes(8).toString("hex")}">
   <label>${L(lang, "الليد", "Lead")}<input name="lead" required dir="ltr" value="${v.lead}" list="deal-leads" autocomplete="off" placeholder="${L(lang, "اكتب الاسم أو L-…", "Type a name or L-…")}"></label>
@@ -393,7 +393,7 @@ ${notice ? html`<div class="card notice bad" role="alert">${notice}</div>` : ""}
   <label>${L(lang, "ملاحظات", "Notes")}<textarea name="notes" maxlength="1000">${v.notes || ""}</textarea></label>
   <p class="muted">${L(lang, "المسودة بتسيب العميل والوحدة زي ما هما. بعد تأكيد التوقيع الديل بيتقفل والعميل بيتسجّل إنه اشترى.", "A draft leaves the client and unit as they are. Confirming the signing marks the client Won.")}</p>
   ${confirmBoxes(values, warning, lang)}
-  <button type="submit" class="ui-btn" data-tg-main>${L(lang, "سجل الصفقة", "Save the deal")}</button>
+  ${Kit.button({ type: "submit", label: L(lang, "سجل الصفقة", "Save the deal"), data: { "tg-main": "" } })}
 </form></div>`
     }, status);
   }
@@ -433,7 +433,7 @@ ${notice ? html`<div class="card notice bad" role="alert">${notice}</div>` : ""}
     return page(req, res, {
       title: `${Deals.refLabel(deal.ref)} · ${L(lang, "صفقة", "Deal")}`,
       nav: "deals",
-      body: html`${notice ? html`<div class="card notice${status >= 400 ? " bad" : ""}" role="status">${notice}</div>` : ""}
+      body: html`${notice ? Kit.notice({ tone: status >= 400 ? "bad" : "info", text: notice }) : ""}
 ${Ui.pageHeading({ title: html`<bdi>${Deals.refLabel(deal.ref)}</bdi>`, glyph: "deal", actions: dealBadge(deal.status, lang) })}
 ${leasePrompt
   ? html`<section class="ui-card" id="lease-prompt" data-lease-prompt><h2>${icon("key", 18)} ${L(lang, "الوحدة إيجار: ضيف بيانات العقد", "A rented unit: add the lease")}</h2>
@@ -470,7 +470,7 @@ ${editable
     ${["signed", "paid"].includes(deal.status) && deal.listing_id ? html`<label class="check"><input type="checkbox" name="relist_unit" value="1"> ${L(lang, "رجّع الوحدة متاحة في السوق (لو بتتلغي)", "Put unit back on market (when cancelling)")}</label>` : ""}
     ${manager ? html`<label class="check"><input type="checkbox" name="confirm_reopen" value="1"> ${L(lang, "أأكد (لو الصفقة هترجع لورا)", "I confirm (if the deal goes back)")}</label>` : ""}
     ${confirmBoxes(req.body, warning, lang)}
-    <button type="submit" class="ui-btn">${L(lang, "حفظ", "Save")}</button>
+    ${Kit.button({ type: "submit", label: L(lang, "حفظ", "Save") })}
   </form></section>`
   : ""}
 ${manager
@@ -481,7 +481,7 @@ ${manager
     ${Ui.field(L(lang, "بروكر خارجي: نسبة أو مبلغ", "External broker: a % or an amount"), html`<input name="external" value="${Number(deal.external_share) || ""}">`)}
     ${Ui.field(L(lang, "من المشتري (اختياري)", "From the buyer (optional)"), html`<input name="buyer_commission" value="${Number(deal.buyer_commission) || ""}">`)}
     ${Ui.field(L(lang, "من البائع (اختياري)", "From the seller (optional)"), html`<input name="seller_commission" value="${Number(deal.seller_commission) || ""}">`)}
-    <button type="submit" class="ui-btn">${L(lang, "صحح", "Correct")}</button>
+    ${Kit.button({ type: "submit", label: L(lang, "صحح", "Correct") })}
   </form></section>`
   : ""}`
     }, status);
@@ -495,7 +495,7 @@ ${manager
     const section = dealMoneySection({ lang, endpoint: `/app/deals/${ref}`,
       hidden: html`<input type="hidden" name="_csrf" value="${req.session.csrf}">`,
       data: balances, manager: false, writable: ["signed", "paid"].includes(deal.status) });
-    return page(req, res, { title: ref, nav: "deals", body: html`<h1>${ref}</h1>${notice ? html`<p role="status">${notice}</p>` : ""}${section}` }, status);
+    return page(req, res, { title: ref, nav: "deals", body: html`${Kit.pageHeading({ title: ref })}${notice ? Kit.notice({ tone: "info", text: notice }) : ""}${section}` }, status);
   }
 
   web.get("/deals/:ref", async (req, res, next) => {

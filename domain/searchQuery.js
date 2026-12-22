@@ -14,6 +14,7 @@ const { normalizeSearch, foldLetters } = require("./searchText");
 const { mapFurnishing, mapFinishing } = require("./furnishingStatus");
 const { readFurnishing } = require("./read/furnishing");
 const { PROPERTY_TYPES } = require("./fieldRules");
+const MarketText = require("./marketText");
 
 const FINISHING_KEYS = ["core_and_shell", "semi_finished", "fully_finished", "super_lux", "ultra_super_lux"];
 // Furnishing status values; "ac_kitchen" is both, "ac" and "kitchen" one (Haytham 2026-11-04).
@@ -537,6 +538,9 @@ function fallbackParse(text, { allowFranco = true } = {}) {
     .replace(/ (?:ejar|egar|igar|ijar|e7gar|eigar) /g, " ايجار ")
     .replace(/ (?:lel ?bay3|lel ?beya3|lel ?bei3|lelbay3|lelbei3) /g, " للبيع ")
     .replace(/ (?:fe|fi|fel|fil|fee) /g, " في ");
+  // Shared strict market reader: run before "off plan" is rewritten to "تحت الانشاء".
+  const marketSignals = MarketText.parseMarketSignals(hay);
+  if (marketSignals.market) f.market = marketSignals.market;
   // English words written in Arabic letters.
   hay = hay
     .replace(/ (ابارتمنت|ابارتمنتس|أبارتمنت|ابرتمنت) /g, " شقه ")
@@ -570,10 +574,7 @@ function fallbackParse(text, { allowFranco = true } = {}) {
   c = consume(hay, / (للبيع|بيع|for sale|sale) /);
   if (c.m && !f.listing_type) f.listing_type = "sale";
   hay = c.hay;
-  // The same market words Ask uses (domain/assistantRouter.js). Resale is read last: it wins over a developer's plan.
-  if (/ (برايمري|primary|من المطور|developer|اول سكن|off plan) /.test(hay)) f.market = "primary";
-  if (/ (ريسيل|resale|secondary|second hand|اعاده بيع|من المالك) /.test(hay)) f.market = "resale";
-  hay = hay.replace(/ (ريسيل|resale|secondary|second hand|اعاده بيع|من المالك|برايمري|primary|من المطور|اول سكن|off plan) /g, " ");
+  hay = MarketText.stripMarketWords(hay);
 
   // Bedrooms / bathrooms (digits or Egyptian number words).
   const n = (s) => (/^\d+$/.test(s) ? Number(s) : AR_NUMBER_WORDS[s] ?? null);

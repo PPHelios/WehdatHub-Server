@@ -19,7 +19,7 @@ const facts = (g) => [g.developer, g.region, g.status, g.unit_types].filter(Bool
 const searchBox = (lang, action, q, suggestions) => html`<form method="get" action="${action}" class="ui-card row library-search" role="search" data-library-search>
   <input type="search" name="q" value="${q}" maxlength="80" list="library-suggestions" placeholder="${L(lang, "ابحث باسم المشروع أو المطور", "Search by name or developer")}" aria-label="${L(lang, "بحث", "Search")}">
   <datalist id="library-suggestions">${suggestions.map((n) => html`<option value="${n}"></option>`)}</datalist>
-  <button type="submit" class="secondary small">${L(lang, "ابحث", "Search")}</button>
+  ${Kit.button({ label: L(lang, "ابحث", "Search"), variant: "quiet", size: "sm" })}
 </form>`;
 const pager = (lang, action, q, page, pages) => (pages <= 1 ? "" : html`<nav class="row" aria-label="${L(lang, "صفحات", "Pages")}" data-library-pages>
   ${page > 1 ? html`${Kit.button({ href: `${action}?q=${encodeURIComponent(q)}&page=${page - 1}`, label: L(lang, "السابقة", "Previous"), variant: "quiet", size: "sm" })}` : ""}
@@ -36,7 +36,7 @@ const fieldsForm = (lang, action, g = {}) => html`<form method="post" action="${
   <label>${L(lang, "أنواع الوحدات", "Unit types")} <input name="unit_types" maxlength="300" value="${g.unit_types || ""}"></label>
   <label>${L(lang, "المساحة (فدان)", "Area (acres)")} <input name="area_acres" inputmode="decimal" dir="ltr" value="${g.area_acres ?? ""}"></label>
   <label>${L(lang, "معلومات عامة", "General facts")} <textarea name="facts" rows="4" maxlength="2000">${g.facts || ""}</textarea></label>
-  <button type="submit">${L(lang, "احفظ", "Save")}</button>
+  ${Kit.button({ label: L(lang, "احفظ", "Save") })}
 </form>`;
 const LIB_MSG = (lang) => ({
   created: L(lang, "اتضاف المشروع للمكتبة كمسودة. انشره لما تكون راضي عنه.", "Added to the library as a draft. Publish it when you are happy with it."),
@@ -72,7 +72,7 @@ ${msg ? html`<p class="ok" role="status">${msg}</p>` : ""}
 ${searchBox(lang, "/app/library", q, suggestions)}
 ${items.length ? html`<ul class="library-grid">${items.map((g) => html`<li class="ui-card library-item"><strong>${g.name}</strong> <span class="muted">${facts(g)}</span>
   ${g.facts ? html`<p>${g.facts}</p>` : ""}
-  ${g.used ? html`<span class="muted">${L(lang, "عندك نسخة", "You have a copy")}</span>` : html`<form method="post" action="/app/library/${g.id}/use"><button type="submit" class="small">${L(lang, "انسخ لمشاريعك", "Copy to my projects")}</button></form>`}</li>`)}</ul>` : html`<p class="muted">${q ? L(lang, "مفيش مشروع بالاسم ده.", "No project matches that search.") : L(lang, "مفيش مشاريع مطورين لسه.", "The library is empty for now.")}</p>`}
+  ${g.used ? html`<span class="muted">${L(lang, "عندك نسخة", "You have a copy")}</span>` : html`<form method="post" action="/app/library/${g.id}/use">${Kit.button({ label: L(lang, "انسخ لمشاريعك", "Copy to my projects"), size: "sm" })}</form>`}</li>`)}</ul>` : html`<p class="muted">${q ? L(lang, "مفيش مشروع بالاسم ده.", "No project matches that search.") : L(lang, "مفيش مشاريع مطورين لسه.", "The library is empty for now.")}</p>`}
 ${pager(lang, "/app/library", q, pageNo, pages)}` });
   }));
 
@@ -88,15 +88,15 @@ ${pager(lang, "/app/library", q, pageNo, pages)}` });
     const { items, page: pageNo, pages, suggestions } = await Lib.listPage(pool, { q, page: askedPage(req) });
     const msg = LIB_MSG(lang)[req.query.msg];
     return page(req, res, { title: L(lang, "مكتبة المشاريع", "Project library"), nav: "ownerlibrary", body: html`${pageHeading({ title: L(lang, "مكتبة المشاريع", "Project library"), glyph: "book" })}
-${msg ? html`<p class="${req.query.msg === "created" || req.query.msg === "saved" ? "ok" : "notice bad"} card" role="status">${msg}</p>` : ""}
+${msg ? Kit.notice({ tone: req.query.msg === "created" || req.query.msg === "saved" ? "ok" : "bad", text: msg }) : ""}
 <p class="muted">${L(lang, "راجع كل مشروع وانشره. المنشور بس بيظهر للمكاتب. التعديل مابينشرش حاجة.", "Check each project, then publish it. Only published ones show to agencies. Editing never publishes.")}</p>
 <p>${Kit.button({ href: "/app/owner/compound-ads", label: L(lang, "وصف الكمبوندات للإعلانات", "Compound ad texts"), variant: "quiet", size: "sm" })}</p>
-<details class="card"><summary>➕ ${L(lang, "ضيف مشروع للمكتبة", "Add a project to the library")}</summary>${fieldsForm(lang, "/app/owner/library")}</details>
+<details class="ui-card"><summary>${L(lang, "ضيف مشروع للمكتبة", "Add a project to the library")}</summary>${fieldsForm(lang, "/app/owner/library")}</details>
 ${searchBox(lang, "/app/owner/library", q, suggestions)}
 ${items.length ? html`<ul class="library-grid">${items.map((g) => html`<li class="ui-card library-item"><strong>${g.name}</strong> <span class="muted">${facts(g)}</span> <span class="muted">${g.published ? L(lang, "منشور", "Published") : L(lang, "مسودة", "Draft")}</span>
   ${g.facts ? html`<p>${g.facts}</p>` : ""}
   <p class="row">${Kit.button({ href: `/app/owner/library/${g.id}/edit`, label: L(lang, "تعديل", "Edit"), variant: "quiet", size: "sm" })}
-  <form method="post" action="/app/owner/library/${g.id}/${g.published ? "hide" : "publish"}"><button type="submit" class="${g.published ? "secondary " : ""}small">${g.published ? L(lang, "اخفِ", "Hide") : L(lang, "انشر", "Publish")}</button></form></p></li>`)}</ul>` : html`<p class="muted">${q ? L(lang, "مفيش مشروع بالاسم ده.", "No project matches that search.") : L(lang, "مفيش مشاريع مطورين لسه.", "The library is empty for now.")}</p>`}
+  <form method="post" action="/app/owner/library/${g.id}/${g.published ? "hide" : "publish"}">${Kit.button({ label: g.published ? L(lang, "اخفِ", "Hide") : L(lang, "انشر", "Publish"), variant: g.published ? "quiet" : "main", size: "sm" })}</form></p></li>`)}</ul>` : html`<p class="muted">${q ? L(lang, "مفيش مشروع بالاسم ده.", "No project matches that search.") : L(lang, "مفيش مشاريع مطورين لسه.", "The library is empty for now.")}</p>`}
 ${pager(lang, "/app/owner/library", q, pageNo, pages)}` });
   }));
 

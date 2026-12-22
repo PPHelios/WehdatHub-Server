@@ -35,16 +35,16 @@ function register(web, { pool, page }) {
     return page(req, res, {
       title: L(lang, "طلبات الليدز", "Client requests"),
       nav: "requests",
-      body: html`<h1>${L(lang, "طلبات الليدز", "Client requests")}</h1>
+      body: html`${Kit.pageHeading({ title: L(lang, "طلبات الليدز", "Client requests") })}
 ${req.query.alertsOff ? Kit.notice({ tone: "warn", text: L(lang, ...require("../../services/savedSearches").ALERTS_OFF) }) : ""}
-${err ? html`<p class="notice" role="alert" data-error>${err[lang === "en" ? 1 : 0]}</p>` : ""}
-<details class="card sheet"${req.query.error ? " open" : ""}>
+${err ? Kit.notice({ tone: "bad", text: err[lang === "en" ? 1 : 0], data: { error: "" } }) : ""}
+<details class="ui-card sheet"${req.query.error ? " open" : ""}>
   <summary><span class="ui-row">${icon("plus", 18)} ${L(lang, "طلب جديد", "New request")}</span></summary>
   <form method="post" action="/app/requests" class="ui-compact-form request-form" data-add-request>
     <input type="hidden" name="_csrf" value="${csrf}">
     <label class="request-q">${L(lang, "العميل عايز إيه؟", "What does the client want?")}<input name="q" required maxlength="300" placeholder="${L(lang, "شقة ٣ غرف في التجمع لحد ٥ مليون", "3-bedroom apartment in New Cairo up to 5 million")}"></label>
     <label>${L(lang, "الليد (اختياري): الكود أو الموبايل", "Client (optional): reference or phone")}<input name="lead" maxlength="40" dir="ltr" placeholder="L-0042 / 01012345678"></label>
-    <button type="submit" class="ui-btn">${L(lang, "حفظ الطلب", "Save the request")}</button>
+    ${Kit.button({ type: "submit", label: L(lang, "حفظ الطلب", "Save the request") })}
   </form>
 </details>
 <nav class="seg" aria-label="${L(lang, "طلبات الليدز", "Client requests")}" data-request-tabs>
@@ -58,9 +58,9 @@ ${out.items.length
   ${it.lead ? html`<a class="ui-chip request-lead" href="/app/leads/${it.lead.ref}" data-lead-link><bdi dir="ltr">${it.lead.ref}</bdi> · ${Card.displayName({ name: it.lead.name, phone_e164: it.lead.phone_e164 }, lang)}</a>` : html`<span class="ui-muted">${L(lang, "من غير ليد", "No client linked")}</span>`}
   <p class="ui-muted request-meta">${broker.id && it.broker_name && req.query.all !== "0" ? html`<bdi>${it.broker_name}</bdi> · ` : ""}${day(it.fulfilled_at || it.created_at)}</p>
   <div class="ui-row request-actions">
-    ${tab === "pending" ? html`<a class="ui-btn quiet sm" href="/app/search?f=${it.token}">${icon("home", 15)} ${it.matches} ${L(lang, "وحدة مناسبة", "fit now")}</a>` : html`<a class="ui-btn quiet sm" href="/app/search?f=${it.token}">${icon("search", 15)} ${L(lang, "ابحث تاني", "Search again")}</a>`}
-    ${tab === "pending" ? html`<form method="post" action="/app/requests/${it.id}/fulfil"><input type="hidden" name="_csrf" value="${csrf}"><button type="submit" class="ui-btn quiet sm">${icon("check", 15)} ${L(lang, "اتنفذ", "Mark fulfilled")}</button></form>` : ""}
-    <form method="post" action="/app/requests/${it.id}/delete" class="request-delete" data-confirm="${L(lang, `تمسح الطلب «${summary(it)}»؟ مش هينفع ترجع.`, `Delete the request “${summary(it)}”? This can't be undone.`)}"><input type="hidden" name="_csrf" value="${csrf}"><button type="submit" class="ui-btn quiet sm" aria-label="${L(lang, "امسح الطلب", "Delete the request")}">${icon("trash", 15)} ${L(lang, "امسح", "Delete")}</button></form>
+    ${tab === "pending" ? Kit.button({ href: `/app/search?f=${it.token}`, variant: "quiet", size: "sm", icon: "home", label: `${it.matches} ${L(lang, "وحدة مناسبة", "fit now")}` }) : Kit.button({ href: `/app/search?f=${it.token}`, variant: "quiet", size: "sm", icon: "search", label: L(lang, "ابحث تاني", "Search again") })}
+    ${tab === "pending" ? html`<form method="post" action="/app/requests/${it.id}/fulfil"><input type="hidden" name="_csrf" value="${csrf}">${Kit.button({ type: "submit", variant: "quiet", size: "sm", icon: "check", label: L(lang, "اتنفذ", "Mark fulfilled") })}</form>` : ""}
+    <form method="post" action="/app/requests/${it.id}/delete" class="request-delete" data-confirm="${L(lang, `تمسح الطلب «${summary(it)}»؟ مش هينفع ترجع.`, `Delete the request “${summary(it)}”? This can't be undone.`)}"><input type="hidden" name="_csrf" value="${csrf}">${Kit.button({ type: "submit", variant: "quiet", size: "sm", icon: "trash", label: L(lang, "امسح", "Delete"), attrs: { "aria-label": L(lang, "امسح الطلب", "Delete the request") } })}</form>
   </div>
 </li>`
     )}</ul>

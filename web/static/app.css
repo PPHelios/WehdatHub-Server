@@ -412,7 +412,6 @@ button.recording:not(.sb-act) { background: var(--bad); color: var(--c-white); }
 .btn.call { background: var(--ok); color: var(--on-ok); }
 .btn.call:hover { box-shadow: 0 4px 12px color-mix(in srgb, var(--ok) 30%, transparent); color: var(--on-ok); }
 .chip { white-space: nowrap; }
-.empty { text-align: center; padding: 24px 16px; }
 .shortcuts { margin-top: 12px; }
 .shortcuts .btn { flex: 1; }
 .welcome { margin-top: 16px; }
@@ -684,7 +683,7 @@ body:has(input.pick:checked) .bulkbar { display: flex; }
 .grid label:has(input[type="datetime-local"]), .grid label:has(input[type="date"]), .grid label:has(textarea) { grid-column: 1 / -1; }
 .leadhead h1 { margin: 0; font-size: var(--t-title); }
 .leadhead p { margin: 6px 0; }
-ol.results > li.card { margin: 0; }
+ol.results > li:is(.card, .ui-card) { margin: 0; }
 details.sheet { padding-block: 4px; }
 .grid > button[type="submit"], .grid > button:not([type]) { grid-column: 1 / -1; }
 
@@ -2427,6 +2426,12 @@ ol.results { gap: 12px; margin-top: 12px; }
 .btn[data-lease-wa],
 a.btn[href*="wa.me"],
 a.btn[href*="whatsapp"],
+.ui-btn.btn-wa,
+.ui-btn.whatsapp,
+.ui-btn[data-send-whatsapp],
+.ui-btn[data-lease-wa],
+a.ui-btn[href*="wa.me"],
+a.ui-btn[href*="whatsapp"],
 button[data-send-whatsapp] {
   background: var(--c-whatsapp);
   color: var(--c-on-whatsapp);
@@ -2441,13 +2446,19 @@ button[data-send-whatsapp] {
 .btn[data-lease-wa]:hover,
 a.btn[href*="wa.me"]:hover,
 a.btn[href*="whatsapp"]:hover,
+.ui-btn.btn-wa:hover,
+.ui-btn.whatsapp:hover,
+.ui-btn[data-send-whatsapp]:hover,
+.ui-btn[data-lease-wa]:hover,
+a.ui-btn[href*="wa.me"]:hover,
+a.ui-btn[href*="whatsapp"]:hover,
 button[data-send-whatsapp]:hover {
   background: var(--c-whatsapp-hi);
   color: var(--c-on-whatsapp);
   border-color: var(--c-whatsapp-hi);
   box-shadow: 0 4px 14px color-mix(in srgb, var(--c-whatsapp) 38%, transparent);
 }
-@media (hover: hover) { .btn-wa:hover, .btn.whatsapp:hover, .btn[data-send-whatsapp]:hover, .btn[data-lease-wa]:hover, a.btn[href*="wa.me"]:hover, a.btn[href*="whatsapp"]:hover, button[data-send-whatsapp]:hover { transform: translateY(-1px); } }
+@media (hover: hover) { .btn-wa:hover, .btn.whatsapp:hover, .btn[data-send-whatsapp]:hover, .btn[data-lease-wa]:hover, a.btn[href*="wa.me"]:hover, a.btn[href*="whatsapp"]:hover, .ui-btn.btn-wa:hover, .ui-btn.whatsapp:hover, .ui-btn[data-send-whatsapp]:hover, .ui-btn[data-lease-wa]:hover, a.ui-btn[href*="wa.me"]:hover, a.ui-btn[href*="whatsapp"]:hover, button[data-send-whatsapp]:hover { transform: translateY(-1px); } }
 
 /* 3. Search & Filter Sheet (web/routes/search.js, web/views/searchForm.js) */
 details.card.sheet {
@@ -2846,7 +2857,6 @@ main:has(.leadcard .pick:checked) { padding-block-end: 130px; }
 .leadcard { flex-wrap: wrap; }
 .lc-acts { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; margin: 0; }
 .lc-acts :is(.small, .sm) { min-height: 40px; }
-.empty [data-retry] { margin-top: 8px; }
 .coach { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; margin: 0 0 12px; border-radius: 14px; border: 1px solid var(--brand); background: var(--card); }
 .coach[hidden] { display: none; }
 .sw input[data-saving] ~ .sw-track { opacity: 0.6; }
@@ -2896,7 +2906,7 @@ main:has(.leadcard .pick:checked) { padding-block-end: 130px; }
 :root .leadcard.is-overdue { border-inline-start: 4px solid var(--bad-ink); }
 :root .leadcard:active { opacity: 0.84; transform: none; }
 :root .lc-top strong { font-weight: 800; }
-:root .lc-main .muted.small { font-size: var(--t-caption); }
+:root .lc-main .muted:is(.small, .ui-small) { font-size: var(--t-caption); }
 /* Numbers: display 28 on home tiles, title 22 on KPI cards. */
 :root .count strong { font-size: var(--t-display); font-weight: 700; }
 :root .kpi strong { font-size: var(--t-title); font-weight: 700; }

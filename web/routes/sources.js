@@ -48,12 +48,12 @@ const OUTCOMES = {
 function intakeSection(intakes, log, lang) {
   if (!intakes.length) return "";
   const at = (d) => (d ? Stages.toCairoLocal(d).replace("T", " ") : "—");
-  return html`<section class="card" id="intake">
-  <h2>📨 ${L(lang, "مصادر أوتوماتيك", "Automatic sources")}</h2>
+  return html`<section class="ui-card" id="intake">
+  <h2>${L(lang, "مصادر أوتوماتيك", "Automatic sources")}</h2>
   ${intakes.filter(i => i.status === "disconnected" && !i.revoked_at).map(i => {
     const reason = (Intake.REASONS[i.disconnect_reason] || Intake.REASONS.token_invalid)[lang === "en" ? 1 : 0];
     const support = supportUrl();
-    return html`<div class="card notice bad" id="intake-${i.id}" data-intake-detail data-intake-banner>
+    return html`<div class="ui-card ui-notice bad" id="intake-${i.id}" data-intake-detail data-intake-banner>
       <h3>${i.name} · ${L(lang, "ربط فيسبوك وقف", "Facebook connection stopped")}</h3>
       <p>${reason} ${L(lang, "الليدز الجديدة من الصفحة مش هتوصل لحد ما الربط يرجع.", "New leads will not arrive until the connection is restored.")}</p>
       <p>${L(lang, "ابعت لدعم WehdatHub توصّل الصفحة تاني.", "Ask WehdatHub support to reconnect the Page.")}</p>
@@ -91,7 +91,7 @@ function sourcesPage(r, lang, { notice = null, intakes = [], log = [] } = {}) {
   const leadsChart = Ui.hbars(rows.filter((x) => x.leads > 0).slice(0, 8).map((x) => ({ label: name(x.source), value: x.leads, text: String(x.leads) })), {
     title: T("الليدز حسب المصدر", "Leads by source"), name: "source-leads", heads: [T("المصدر", "Source"), T("ليدز", "Leads")], lang
   });
-  return html`<div class="report-workspace"><h1>${T("مصادر الليدز", "Lead sources")}</h1>
+  return html`<div class="report-workspace">${Kit.pageHeading({ title: T("مصادر الليدز", "Lead sources"), glyph: "funnel" })}
 ${notice || ""}
 ${Ui.dateFilter({ action: "/app/sources", en: lang === "en", from, to, periods, data: { "source-filter": "" } })}
 <div class="ui-kpis" data-kpis>${Ui.kpi({ label: T("ليدز", "Leads"), value: r.totals.leads })}${Ui.kpi({ label: T("صفقات محسوبة", "Counted deals"), value: r.totals.deals })}${Ui.kpi({ label: T("عمولة الشركة", "Agency commission"), value: money(r.totals.commission, lang) })}</div>

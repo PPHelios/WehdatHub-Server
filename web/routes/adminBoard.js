@@ -31,7 +31,7 @@ const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar
 const num = (n) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
 const when = (iso) => (iso ? `${new Date(iso).toLocaleString("en-GB", { timeZone: "Africa/Cairo", hour12: false })} (Cairo)` : "—");
 const notFound = (req, res, page) =>
-  page(req, res, { title: L(langOf(req), "غير موجود", "Not found"), body: html`<div class="card"><h1>🔍 ${L(langOf(req), "الصفحة غير موجودة", "Page not found")}</h1><p>${Kit.button({ href: "/app/", label: L(langOf(req), "الرئيسية", "Home"), variant: "quiet", size: "sm" })}</p></div>` }, 404);
+  page(req, res, { title: L(langOf(req), "غير موجود", "Not found"), body: Kit.errorPage({ code: "404", title: L(langOf(req), "الصفحة غير موجودة", "Page not found"), glyph: "search", action: Kit.button({ href: "/app/", label: L(langOf(req), "الرئيسية", "Home"), variant: "quiet", size: "sm" }) }) }, 404);
 
 const kv = (pairs) => UI.kv(pairs.map(([k, v]) => [k, typeof v === "string" ? v : num(v)]));
 const table = (heads, rows, lang) => (rows.length
@@ -41,7 +41,7 @@ const table = (heads, rows, lang) => (rows.length
 function trialFunnel(trials, lang) {
   const tierName = (tier) => tier === "team" ? L(lang, "فريق", "Team") : L(lang, "سولو", "Solo");
   const withRate = (n, denominator) => denominator ? `${num(n)} / ${num(denominator)} (${num(100 * n / denominator)}%)` : "—";
-  return html`<section class="card" id="trial-funnel">
+  return html`<section class="ui-card" id="trial-funnel">
     <h3>${L(lang, "متابعة التجارب", "Trial funnel")}</h3>
     <p class="muted">${L(lang, "الأرقام حسب تاريخ قبول كل محاولة تسجيل على الموقع. أول استخدام يعني بحث أو إضافة وحدة أو ليد أو استخدام ميزة مسجّلة. نشاط اليوم السابع بيتحسب للتجارب اللي عدى عليها ٧ أيام قبل ما تخلص أو تتحول لاشتراك مدفوع.", "Grouped by the date of each accepted website sign-up attempt. First use means a search, a unit or lead created, or a successful tracked feature action. Day 7 includes agencies that stayed on trial for seven full days.")}</p>
     ${table([
@@ -54,7 +54,7 @@ function trialFunnel(trials, lang) {
       withRate(r.verified, r.opened), withRate(r.activated, r.verified), withRate(r.day7, r.day7_eligible),
       r.tier === "team" ? withRate(r.teammate, r.verified) : "—", withRate(r.paid, r.verified)
     ]), lang)}
-    <p class="muted small">${L(lang, "الزميل بيتحسب لما يربط تيليجرام أو يستخدم ميزة مسجّلة خلال التجربة. الاشتراك المدفوع بيتحسب لحد وقت تحديث التقرير.", "A teammate counts after linking Telegram or using a tracked feature during the trial. Confirmed subscription payments count through the report refresh time.")}</p>
+    <p class="muted ui-small">${L(lang, "الزميل بيتحسب لما يربط تيليجرام أو يستخدم ميزة مسجّلة خلال التجربة. الاشتراك المدفوع بيتحسب لحد وقت تحديث التقرير.", "A teammate counts after linking Telegram or using a tracked feature during the trial. Confirmed subscription payments count through the report refresh time.")}</p>
     <h4>${L(lang, "استخدام المميزات أثناء التجربة", "Feature use during the trial")}</h4>
     ${table([
       L(lang, "التجربة", "Trial"), L(lang, "الحدث", "Event"), L(lang, "الشركات", "Agencies"),
@@ -108,13 +108,13 @@ ${table([L(lang, "الحدث", "Event"), L(lang, "مرات", "Times"), L(lang, "
     };
     return html`${kv([[L(lang, "المدفوع (ج.م)", "Paid in (EGP)"), data.paidInEgp], [L(lang, "تكلفة الذكاء (ج.م تقريبًا)", "AI cost (EGP, est.)"), data.aiEgp], [L(lang, "مكالمات الذكاء", "AI calls"), data.aiCalls], [L(lang, "شركات نشطة", "Active agencies"), data.agencies], [L(lang, "بروكرز نشطين", "Active brokers"), data.brokers], [L(lang, "وحدات جديدة", "New units"), data.units], [L(lang, "ليدز جديدة", "New leads"), data.leads], [L(lang, "أخطاء", "Errors"), data.errors]], lang)}
 ${adoption ? html`<h3>${L(lang, "استخدام المميزات", "Feature adoption")}</h3>
-<p class="muted small">${L(lang, "الحسابات المفعّلة", "Enabled broker accounts")} ${num(adoption.enabled)}. ${L(lang, "الاستخدام المتكرر يغطي الفترة دي واللي قبلها.", "Repeat use means use in this period and the preceding period of the same length.")}</p>
+<p class="muted ui-small">${L(lang, "الحسابات المفعّلة", "Enabled broker accounts")} ${num(adoption.enabled)}. ${L(lang, "الاستخدام المتكرر يغطي الفترة دي واللي قبلها.", "Repeat use means use in this period and the preceding period of the same length.")}</p>
 ${table([L(lang, "المميزة", "Feature"), L(lang, "بروكرز", "Brokers"), L(lang, "شركات", "Agencies"), L(lang, "استخدام متكرر", "Repeat brokers")],
   adoption.features.map((r) => [featureNames[r.feature], num(r.brokers), num(r.agencies), num(r.returned)]), lang)}` : ""}`;
   }
   if (tab === "money") {
     return html`${kv([[L(lang, "المدفوع (ج.م)", "Paid in (EGP)"), data.paidInEgp], [L(lang, "تكلفة الذكاء (ج.م)", "AI cost (EGP)"), data.aiEgp], [L(lang, "تكاليف ثابتة (ج.م)", "Fixed costs (EGP)"), data.fixedEgp], [L(lang, "الصافي (ج.م)", "Net (EGP)"), data.netEgp], [L(lang, "مدفوعات مستنية", "Payments waiting"), data.pendingPayments]], lang)}
-<p class="muted small">${L(lang, "تكلفة الذكاء تقديرية بسعر الدولار المحدد في الإعدادات (ADMIN_USD_EGP). التكاليف الثابتة هي اللي بتضيفها في تبويب التكاليف.", "AI cost is an estimate at ADMIN_USD_EGP; fixed costs are the ones you add in the Costs tab.")}</p>`;
+<p class="muted ui-small">${L(lang, "تكلفة الذكاء تقديرية بسعر الدولار المحدد في الإعدادات (ADMIN_USD_EGP). التكاليف الثابتة هي اللي بتضيفها في تبويب التكاليف.", "AI cost is an estimate at ADMIN_USD_EGP; fixed costs are the ones you add in the Costs tab.")}</p>`;
   }
   if (tab === "ai") {
     const list = data.agencies.filter((a) => !agency || a.id === agency);
@@ -167,7 +167,7 @@ async function embed(pool, lang, { tab, ownerTab, days = 7, csrf }) {
   days = AdminBoard.PERIODS.includes(Number(days)) ? Number(days) : 7;
   const stored = await AdminBoard.readTab(pool, tab, days);
   const chips = UI.periods(L(lang, "الفترة", "Period"), AdminBoard.PERIODS.map((d) => [`/app/owner?tab=${ownerTab}&days=${d}`, PERIOD_LABEL(lang)[d], d === days, { period: d }]));
-  return html`<section class="card" data-board="${tab}"><h2>${L(lang, TAB_LABELS[tab][0], TAB_LABELS[tab][1])}</h2>${chips}${refreshForm(lang, csrf, tab, days, stored)}${stored ? tabBody(tab, stored.data, lang, { days }) : html`<p class="muted">${L(lang, "الرقم لسه متحسبش. دوس تحديث.", "Not computed yet. Press refresh.")}</p>`}</section>`;
+  return html`<section class="ui-card" data-board="${tab}"><h2>${L(lang, TAB_LABELS[tab][0], TAB_LABELS[tab][1])}</h2>${chips}${refreshForm(lang, csrf, tab, days, stored)}${stored ? tabBody(tab, stored.data, lang, { days }) : html`<p class="muted">${L(lang, "الرقم لسه متحسبش. دوس تحديث.", "Not computed yet. Press refresh.")}</p>`}</section>`;
 }
 
 function register(web, { pool, page }) {
@@ -192,14 +192,14 @@ function register(web, { pool, page }) {
     const subnav = Bar.SUBS[ownerTab] ? Bar.subRow(lang, ownerTab, sub, days, agency) : "";
     const periods = UI.periods(L(lang, "الفترة", "Period"), AdminBoard.PERIODS.map((d) => [link(tab, d, agency), PERIOD_LABEL(lang)[d], d === days, { period: d }]));
     const body = stored ? tabBody(tab, stored.data, lang, { agency, days }) : html`<p class="muted">${L(lang, "الرقم لسه متحسبش. دوس تحديث.", "Not computed yet. Press refresh.")}</p>`;
-    const fixed = tab === "money" ? html`<section class="card" id="fixed-costs">
+    const fixed = tab === "money" ? html`<section class="ui-card" id="fixed-costs">
   <h3>${L(lang, "تكاليف ثابتة", "Fixed costs")}</h3>
   ${UI.filterBar({ action: "/app/owner/board/fixed-costs", method: "post", hidden: { _csrf: csrf, days }, data: { "fixed-cost": "" }, submit: L(lang, "ضيف", "Add"), fields: [
     UI.field(L(lang, "الشهر", "Month"), html`<input type="month" name="month" required>`),
     UI.field(L(lang, "البند", "Label"), html`<input name="label" required maxlength="120" placeholder="${L(lang, "مثال: Render", "e.g. Render")}">`),
     UI.field(L(lang, "المبلغ (ج.م)", "Amount (EGP)"), html`<input name="amount" type="number" min="0" step="any" required>`)
   ] })}
-  ${table([L(lang, "الشهر", "Month"), L(lang, "البند", "Label"), L(lang, "ج.م", "EGP"), ""], money.map((c) => [c.month, c.label, num(c.amount), html`<form method="post" action="/app/owner/board/fixed-costs/${c.id}/delete" data-confirm="${L(lang, "تمسح البند ده؟", "Delete this cost?")}"><input type="hidden" name="_csrf" value="${csrf}"><button type="submit" class="ui-ghost">${L(lang, "امسح", "Delete")}</button></form>`]), lang)}
+  ${table([L(lang, "الشهر", "Month"), L(lang, "البند", "Label"), L(lang, "ج.م", "EGP"), ""], money.map((c) => [c.month, c.label, num(c.amount), html`<form method="post" action="/app/owner/board/fixed-costs/${c.id}/delete" data-confirm="${L(lang, "تمسح البند ده؟", "Delete this cost?")}"><input type="hidden" name="_csrf" value="${csrf}">${Kit.button({ label: L(lang, "امسح", "Delete"), variant: "quiet", danger: true, size: "sm" })}</form>`]), lang)}
 </section>` : "";
     const agencyPick = ["ai", "agencies"].includes(tab) ? UI.filterBar({ action: PATH, hidden: { tab, days }, submit: L(lang, "اعرض", "Show"), fields: [UI.field(L(lang, "الشركة", "Agency"), html`<select name="agency" data-autosubmit><option value="">${L(lang, "كل الشركات", "All agencies")}</option>${agencies.map((a) => html`<option value="${a.id}"${a.id === agency ? html` selected` : ""}>${a.name}</option>`)}</select>`)] }) : "";
     const refresh = refreshForm(lang, csrf, tab, days, stored);
@@ -208,7 +208,7 @@ function register(web, { pool, page }) {
       body: html`${bar}<h1 class="sr-only">${L(lang, "لوحة المالك", "Owner board")}</h1>${subnav}
 ${notice || ""}
 ${periods}
-<section class="card" data-board="${tab}">
+<section class="ui-card" data-board="${tab}">
   ${agencyPick}${refresh}
   ${body}
   ${fixed}

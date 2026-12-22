@@ -14,7 +14,7 @@ const { html, raw } = require("../html");
 const { L } = require("../../lib/copy");
 
 function closedPage(lang) {
-  return html`<div class="card auth"><h1>${L(lang, "التسجيل مقفول دلوقتي", "Sign-up is closed for now")}</h1>
+  return html`<div class="ui-card auth">${Kit.pageHeading({ title: L(lang, "التسجيل مقفول دلوقتي", "Sign-up is closed for now") })}
 <p>${L(lang, "سيب بياناتك في فورم «احجز عرض مباشر» وهنكلمك.", "Leave your details in the \"Book a live demo\" form and we'll call you.")}</p>
 <p>${Kit.button({ href: `/?lang=${lang}#try`, label: L(lang, "احجز عرض مباشر", "Book a live demo") })}</p></div>`;
 }
@@ -30,7 +30,7 @@ function card(lang, os, url, withQr) {
   const name = os === "android" ? L(lang, "أندرويد", "Android") : L(lang, "آيفون", "iPhone");
   return html`<section class="ui-card" data-install="${os}">
   <h2>${name}</h2>
-  <a class="ui-btn" href="${url}" rel="noopener" data-store="${os}">${buttonLabel(lang, os, url)}</a>
+  ${Kit.button({ href: url, label: buttonLabel(lang, os, url), data: { store: os }, attrs: { rel: "noopener" } })}
   ${withQr ? html`<figure class="ui-qr-wrap" data-qr>${raw(Qr.toSvg(url, name))}<figcaption>${L(lang, "صوّر الكود بموبايلك", "Scan with your phone")}</figcaption></figure>` : ""}
 </section>`;
 }
@@ -58,7 +58,7 @@ function installPage(lang, { android, ios, ref, platform, tiers, waAvailable }) 
     ? L(lang, "نسخة الآيفون هتكون متاحة قريب.", "The iPhone app is coming soon.")
     : L(lang, "نسخة الأندرويد هتكون متاحة قريب.", "The Android app is coming soon.");
   return html`<div class="ui-install stack">
-  <div class="card auth stack">
+  <div class="ui-card auth stack">
     ${Kit.pageHeading({ title: L(lang, "جرّب وحدات هَب مجانًا", "Try WehdatHub free") })}
     <p class="muted">${L(lang, "نظّم وحداتك وعملاءك ومتابعاتك من مكان واحد. ابدأ من غير فيزا أو أي التزام.", "Organize your units, leads and follow-ups in one place. Start with no credit card and no commitment.")}</p>
     ${matchedCard
@@ -90,7 +90,7 @@ function installPage(lang, { android, ios, ref, platform, tiers, waAvailable }) 
   </div>
   ${cards.length
     ? html`<div class="ui-grid" id="install">${cards.map(([os, url]) => card(lang, os, url, platform === "desktop"))}</div>`
-    : html`<p class="card notice">${L(lang, "التطبيق جاي قريب.", "The app is coming soon.")} <a href="/?lang=${lang}#try">${L(lang, "احجز عرض مباشر", "Book a live demo")}</a></p>`}
+    : Kit.notice({ tone: "info", text: html`${L(lang, "التطبيق جاي قريب.", "The app is coming soon.")} <a href="/?lang=${lang}#try">${L(lang, "احجز عرض مباشر", "Book a live demo")}</a>` })}
   <section class="ui-card stack" data-after-trial>
     <h2>${L(lang, "بعد التجربة إيه اللي هيحصل؟", "What happens after the trial?")}</h2>
     <p class="muted">${L(lang, "لو حابب تكمّل، اختار الباقة المناسبة ليك من حسابك على الموقع. مفيش تجديد تلقائي أو خصم من غير موافقتك، وبياناتك مش بتتمسح.", "If you want to continue, choose a plan from your account on the website. There is no auto-renewal or surprise charge, and your data is never deleted.")}</p>

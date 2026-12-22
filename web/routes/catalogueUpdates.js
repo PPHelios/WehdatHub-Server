@@ -8,7 +8,7 @@ const RateLimit = require("../../lib/rateLimit");
 const Session = require("../session");
 const { isManager } = require("../../lib/authz");
 const { uploads, VOICE } = require("../uploads");
-const { pageHeading } = require("../views/ui");
+const Kit = require("../views/kit");
 const { html } = require("../html");
 
 const { L } = require("../../lib/copy");
@@ -23,16 +23,16 @@ const when = (d) => (d ? require("../../domain/leadStages").toCairoLocal(d).repl
 function updateCard(u, lang, { csrf = "", now = new Date(), changed = null } = {}) {
   const c = Updates.card(u, lang);
   const base = `/app/catalogue/updates/${u.id}`;
-  const form = (action, label, cls = "secondary") =>
-    html`<form method="post" action="${base}/${action}" class="inline"><input type="hidden" name="_csrf" value="${csrf}"><button type="submit" class="${cls}" data-cu-${action}>${label}</button></form>`;
+  const form = (action, label, variant = "quiet", glyph = "") =>
+    html`<form method="post" action="${base}/${action}" class="inline"><input type="hidden" name="_csrf" value="${csrf}">${Kit.button({ label, variant, icon: glyph, data: { [`cu-${action}`]: true } })}</form>`;
   return html`<section class="ui-card stack" id="cu-result" data-update="${u.id}" data-update-status="${u.status}">
   <h2>${c.title}</h2>
   <p class="muted">«${u.input}»</p>
   <ul>${c.lines.map((l) => html`<li>${l}</li>`)}</ul>
-  ${changed !== null ? html`<p class="notice ok" data-cu-changed="${changed}">✅ ${L(lang, `اتطبق على ${changed} وحدة.`, `Applied to ${changed} units.`)}${u.action === "increase" && !u.payload?.now ? L(lang, " الزيادة هتتطبق في ميعادها.", " The increase applies on its date.") : ""}</p>` : ""}
+  ${changed !== null ? Kit.notice({ tone: "ok", data: { "cu-changed": changed }, text: `${L(lang, `اتطبق على ${changed} وحدة.`, `Applied to ${changed} units.`)}${u.action === "increase" && !u.payload?.now ? L(lang, " الزيادة هتتطبق في ميعادها.", " The increase applies on its date.") : ""}` }) : ""}
   <div class="row wrap">
-    ${u.status === "preview" ? html`${form("apply", `✅ ${L(lang, "تطبيق", "Apply")}`, "")}${form("discard", `❌ ${L(lang, "إلغاء", "Discard")}`)}` : ""}
-    ${Updates.canUndo(u, now) ? form("undo", `↩️ ${L(lang, "تراجع", "Undo")}`) : html`<span class="muted">${L(lang, ...STATUS[u.status])}</span>`}
+    ${u.status === "preview" ? html`${form("apply", L(lang, "تطبيق", "Apply"), "main", "check")}${form("discard", L(lang, "إلغاء", "Discard"), "quiet", "stop")}` : ""}
+    ${Updates.canUndo(u, now) ? form("undo", L(lang, "تراجع", "Undo"), "quiet", "undo") : html`<span class="muted">${L(lang, ...STATUS[u.status])}</span>`}
   </div>
 </section>`;
 }
@@ -41,8 +41,8 @@ function inputCard(lang, text = "") {
   return html`<form method="post" action="/app/catalogue/updates" class="ui-card stack assistant-compose" id="cu-form">
   <label>${L(lang, "التحديث (زي ما بتقوله)", "The update (as you would say it)")}<textarea name="text" rows="2" maxlength="1000" placeholder="${L(lang, "زيادة 7% على بادية من الشهر الجاي", "7% increase on Badya from next month")}">${text}</textarea></label>
   <div class="row wrap">
-    <button type="submit">⚡ ${L(lang, "اقرأ التحديث", "Read the update")}</button>
-    <button type="button" class="secondary" data-ai="voice_catalogue" data-voice-target="#cu-result" data-voice-url="/app/catalogue/updates" data-stop="■ ${L(lang, "إيقاف وإرسال", "Stop and send")}" data-unsupported="${L(lang, "المتصفح ده مش بيدعم التسجيل", "Recording is not supported here")}">🎙️ ${L(lang, "سجّل فويس", "Record voice")}</button>
+    ${Kit.button({ label: L(lang, "اقرأ التحديث", "Read the update"), icon: "spark" })}
+    ${Kit.button({ label: L(lang, "سجّل فويس", "Record voice"), type: "button", variant: "quiet", icon: "mic", data: { ai: "voice_catalogue", "voice-target": "#cu-result", "voice-url": "/app/catalogue/updates", stop: `■ ${L(lang, "إيقاف وإرسال", "Stop and send")}`, unsupported: L(lang, "المتصفح ده مش بيدعم التسجيل", "Recording is not supported here") } })}
   </div>
   <p class="muted">${L(lang, "أمثلة: «B12-304 اتباعت»، «تخفيض 5% على المرحلة 2 في بادية من 1/12»، «خطة جديدة 5% مقدم 8 سنين على بادية»، «سعر B12-304 9.5 مليون». هتشوف عدد الوحدات ومثال قبل أي تغيير.", "Examples: \"B12-304 sold\", \"5% cut on Phase 2 of Badya from 1/12\", \"new plan 5% down 8 years on Badya\", \"price B12-304 9.5M\". You see the unit count and an example before anything changes.")}</p>
 </form>`;
@@ -50,7 +50,7 @@ function inputCard(lang, text = "") {
 
 function register(web, { pool, page }) {
   const forbidden = (req, res) => res.status(403).type("text/plain").send(L(langOf(req), "للمديرين بس", "Managers only"));
-  const errorCard = (out, lang) => html`<section class="ui-card stack" id="cu-result"><p class="notice bad" data-cu-error="${out.error}">${Updates.errorText(out, lang)}</p></section>`;
+  const errorCard = (out, lang) => html`<section class="ui-card stack" id="cu-result">${Kit.notice({ tone: "bad", data: { "cu-error": out.error }, text: Updates.errorText(out, lang) })}</section>`;
 
   const show = async (req, res, result = "", status = 200, text = "") => {
     const lang = langOf(req);
@@ -59,7 +59,7 @@ function register(web, { pool, page }) {
     return page(req, res, {
       title: L(lang, "تحديث سريع للكتالوج", "Quick catalogue update"),
       nav: "catalogue",
-      body: html`${pageHeading({ title: L(lang, "تحديث سريع للكتالوج", "Quick catalogue update"), glyph: "building" })}
+      body: html`${Kit.pageHeading({ title: L(lang, "تحديث سريع للكتالوج", "Quick catalogue update"), glyph: "building" })}
 
 ${inputCard(lang, text)}
 ${result || html`<section id="cu-result"></section>`}
@@ -98,7 +98,7 @@ ${recent.length ? html`<section class="ui-card stack"><h2>${L(lang, "آخر ال
     const u = await Updates.getUpdate(pool, actor, req.params.id);
     if (!u) return next();
     const changed = req.query.changed !== undefined ? Number(req.query.changed) || 0 : null;
-    const notice = req.query.undone !== undefined ? html`<p class="notice ok" data-cu-undone="${req.query.undone}">↩️ ${L(langOf(req), `اترجع ${req.query.undone} وحدة.`, `${req.query.undone} units restored.`)}${Number(req.query.skipped) ? L(langOf(req), ` (${req.query.skipped} اتغيرت بعدها، سبناها)`, ` (${req.query.skipped} changed since, left as they are)`) : ""}</p>` : "";
+    const notice = req.query.undone !== undefined ? Kit.notice({ tone: "ok", data: { "cu-undone": req.query.undone }, text: `${L(langOf(req), `اترجع ${req.query.undone} وحدة.`, `${req.query.undone} units restored.`)}${Number(req.query.skipped) ? L(langOf(req), ` (${req.query.skipped} اتغيرت بعدها، سبناها)`, ` (${req.query.skipped} changed since, left as they are)`) : ""}` }) : "";
     return show(req, res, html`${notice}${updateCard(u, langOf(req), { csrf: req.session.csrf, changed })}`);
   });
 

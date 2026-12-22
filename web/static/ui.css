@@ -22,6 +22,7 @@
 .ui-row { display: flex; flex-wrap: wrap; gap: var(--ui-2); align-items: center; }
 .ui-row-between { justify-content: space-between; }
 .ui-muted { color: var(--muted); font-size: var(--t-sm); }
+.ui-small { font-size: var(--t-body-sm); }
 
 .ui-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; white-space: nowrap; min-height: 40px; padding: 0 14px; border-radius: var(--radius-btn); border: 0; background: var(--action-fill, var(--brand-grad)); color: var(--on-brand); font: inherit; font-weight: 700; font-size: var(--t-sm); cursor: pointer; text-decoration: none; transition: transform var(--ui-d-1) var(--ui-ease), filter var(--ui-d-1), box-shadow var(--ui-d-1); }
 .ui-btn.quiet { background: var(--card); color: var(--ink); border: var(--ui-hair); }
@@ -303,7 +304,7 @@ a[data-trial-tile] { text-decoration: none; color: inherit; }
 @media (max-width: 380px) { .ui-home-kpis .count-ico { display: none; } }
 
 /* P13 owner */
-[data-owner-period] { display: grid; gap: var(--ui-3); }
+[data-owner-period] { display: grid; gap: var(--ui-3); margin-block-end: var(--ui-3); }
 #owner-kpis { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); overflow: visible; scroll-snap-type: none; align-content: start; }
 #owner-kpis .ui-kpi { align-content: start; }
 .ui-owner-tabs .ui-table-wrap { margin-block: var(--ui-2); }
@@ -393,7 +394,7 @@ ol.results:has(.leadcard) > li { min-inline-size: 0; max-inline-size: 100%; }
 #leaderboard .ui-table td.num { text-align: start; }
 #targets .ui-table td progress { min-inline-size: 90px; }
 .ui-card + .ui-card { margin-block-start: var(--ui-3); }
-:is(.ui-cards, .ui-grid) > .ui-card + .ui-card { margin-block-start: 0; } /* the grid gap spaces cards; a margin would push every card but the first down */
+:is(.ui-cards, .ui-grid, .results, .owner-profile-grid, .grid, .stack) > .ui-card + .ui-card { margin-block-start: 0; } /* the grid gap spaces cards; a margin would push every card but the first down */
 .agency-dashboard .agency-dashboard-head { grid-template-columns: minmax(0, 1fr); }
 .agency-dashboard .agency-dashboard-head form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
 .agency-dashboard .agency-dashboard-head form > .row { flex-wrap: wrap; align-items: end; }
@@ -478,10 +479,10 @@ button.ui-ghost:hover:not(:disabled) { background: var(--ui-fill); color: var(--
 .ui-table-wrap:has(+ .ui-table-foot) { max-block-size: none; }
 #payments > form:first-child { margin-block-end: var(--ui-3); }
 /* Figure cards inside .grid (search review, access requests, Facebook intake): label over number, same height, same look as the KPI pills. */
-.grid:has(> .card[data-figure]) { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: stretch; margin-block: var(--ui-3); }
-.grid > .card[data-figure] { display: grid; align-content: start; gap: 2px; margin: 0; padding: var(--ui-3) var(--ui-4); box-shadow: none; }
-.grid > .card[data-figure] > span.muted:first-child { font-size: var(--t-caption); line-height: 1.3; }
-.grid > .card[data-figure] > strong { font-size: var(--t-kpi); font-weight: 700; line-height: 1.15; }
+.grid:has(> :is(.card, .ui-card)[data-figure]) { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: stretch; margin-block: var(--ui-3); }
+.grid > :is(.card, .ui-card)[data-figure] { display: grid; align-content: start; gap: 2px; margin: 0; padding: var(--ui-3) var(--ui-4); box-shadow: none; }
+.grid > :is(.card, .ui-card)[data-figure] > span.muted:first-child { font-size: var(--t-caption); line-height: 1.3; }
+.grid > :is(.card, .ui-card)[data-figure] > strong { font-size: var(--t-kpi); font-weight: 700; line-height: 1.15; }
 .ui-field, form.row > label:not(:has(> input[type=checkbox])) { grid-template-columns: minmax(0, 1fr); }
 .ui-filter :is(input, select) { min-inline-size: 0; max-inline-size: 100%; }
 .ui-filter > a.btn { flex: 0 0 auto; align-self: flex-end; display: inline-flex; align-items: center; min-block-size: 44px; box-sizing: border-box; margin: 0; }
@@ -2190,6 +2191,10 @@ label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { bo
 .ui-notice-body p { margin: 0; }
 .ui-notice-body strong + p { margin-block-start: 2px; }
 .ui-notice-action { flex: none; }
+.ui-card.ui-notice { display: grid; gap: var(--ui-2); align-items: stretch; }
+.ui-card.ui-notice > :is(h2, h3, p, ul) { margin: 0; }
+.acc-body > .ui-card, .proj-fold > .ui-card { border: 0; padding: 0; box-shadow: none; background: transparent; border-radius: 0; }
+.acc-body > .ui-card + .ui-card, .proj-fold > .ui-card + .ui-card { margin-block-start: var(--ui-3); }
 .ui-back { display: inline-flex; align-items: center; gap: 4px; margin-block-end: var(--ui-1); color: var(--muted); font-size: var(--t-sm); font-weight: 600; text-decoration: none; }
 .ui-back:hover { color: var(--ink); }
 [dir="ltr"] .ui-back .ico, [dir="ltr"] .ui-pager .is-prev .ico, [dir="rtl"] .ui-pager .is-next .ico { transform: scaleX(-1); }
@@ -2200,8 +2205,14 @@ label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { bo
 .ui-card.is-bad { border-inline-start: 4px solid var(--bad); }
 .ui-card.is-warn { border-inline-start: 4px solid var(--warn); }
 .ui-card.is-info { border-inline-start: 4px solid var(--accent); }
-details.ui-card.is-collapsible > summary { cursor: pointer; list-style: none; margin-block-end: 0; }
-details.ui-card.is-collapsible > summary::-webkit-details-marker { display: none; }
+details.ui-card > summary { cursor: pointer; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; list-style: none; }
+details.ui-card > summary::-webkit-details-marker { display: none; }
+details.ui-card > summary::after { content: ""; inline-size: 8px; block-size: 8px; border-inline-end: 2px solid var(--muted); border-block-end: 2px solid var(--muted); transform: rotate(-45deg); transition: transform 0.18s var(--ui-ease); flex: none; margin-inline-start: auto; margin-inline-end: 4px; }
+details.ui-card[open] > summary::after { transform: rotate(45deg); }
+[dir="rtl"] details.ui-card > summary::after { transform: rotate(45deg); }
+[dir="rtl"] details.ui-card[open] > summary::after { transform: rotate(-45deg); }
+details.ui-card[open] > summary { margin-block-end: var(--ui-3); }
+details.ui-card.is-collapsible > summary { margin-block-end: 0; }
 details.ui-card.is-collapsible[open] > summary { margin-block-end: var(--ui-3); }
 .ui-field.w-sm { flex: 0 1 10rem; max-inline-size: 12rem; }
 .ui-field.w-md { flex: 0 1 16rem; max-inline-size: 20rem; }

@@ -67,7 +67,7 @@ function filterBar(r, lang, all) {
   <div class="ui-filter">
   <fieldset class="ui-checks"><legend>${L(lang, "المنصة", "Platform")}</legend>${r.platforms.map((p) => html`<label class="ui-check"><input type="checkbox" name="platform" value="${p}"${chk(f.platforms.includes(p))}><span>${plat(p, lang)}</span></label>`)}</fieldset>
   ${all.length ? html`<details class="ui-field"${f.campaignIds.length ? raw(" open") : ""}><summary>${L(lang, "حملات معيّنة", "Specific campaigns")}${f.campaignIds.length ? ` (${f.campaignIds.length})` : ""}</summary><fieldset class="ui-checks">${all.map((c) => html`<label class="ui-check"><input type="checkbox" name="campaign" value="${c.id}"${chk(f.campaignIds.includes(c.id))}><span>${c.name}</span></label>`)}</fieldset></details>` : ""}
-  <button type="submit" class="ui-btn">${L(lang, "اعرض", "Apply")}</button>
+  ${Kit.button({ type: "submit", label: L(lang, "اعرض", "Apply") })}
   </div></details>` });
 }
 
@@ -133,7 +133,7 @@ function campaignForm({ lang, v = {}, action = "/app/campaigns", submit, error =
   ${Ui.field(T("لحد", "Until"), html`<input type="date" name="end_date" value="${v.end_date || ""}" required>`)}
   ${Ui.field(T("التكلفة الكلية (ج.م)", "Total cost (EGP)"), html`<input name="cost" inputmode="numeric" dir="ltr" value="${v.cost ?? ""}" required>`)}
   ${Ui.field(T("ملاحظة (اختياري)", "Note (optional)"), html`<input name="note" value="${v.note || ""}" maxlength="300">`)}
-  <button type="submit">${submit}</button>
+  ${Kit.button({ type: "submit", label: submit })}
 </form>`;
 }
 
@@ -151,7 +151,7 @@ const errorText = (code, lang) => (ERRORS[code] ? L(lang, ...ERRORS[code]) : L(l
 function analyticsPage({ r, all, lang, notice = null, form = "" }) {
   const T = (ar, en) => L(lang, ar, en);
   const empty = !r.campaigns.length && !r.totals.leads;
-  return html`<h1>${T("الحملات", "Campaigns")}</h1>
+  return html`${Kit.pageHeading({ title: T("الحملات", "Campaigns") })}
 ${notice || ""}
 <section class="ui-card" id="new-campaign"><details${form.error ? raw(" open") : ""}><summary><strong>＋ ${T("حملة جديدة", "New campaign")}</strong></summary>${form.html}</details></section>
 ${r.insights.length ? html`<section class="ui-card" id="insights"><div class="ui-card-head"><h2>${T("اللي تلاحظه", "Worth a look")}</h2></div><ul class="ui-insights">${r.insights.map((i) => html`<li data-insight="${i.kind}">${insightText(i, lang)}</li>`)}</ul></section>` : ""}
@@ -167,8 +167,8 @@ function detailPage({ d, lang, notice = null, form = null }) {
   const c = d.campaign;
   const stage = (s) => Stages.stageLabel(s, lang);
   const ref = (n) => `L-${String(n).padStart(4, "0")}`;
-  return html`<h1>${c.name}</h1>
-<p><a class="ui-btn quiet" href="/app/campaigns">‹ ${T("كل الحملات", "All campaigns")}</a></p>
+  return html`${Kit.pageHeading({ title: c.name })}
+<p>${Kit.button({ href: "/app/campaigns", variant: "quiet", label: `‹ ${T("كل الحملات", "All campaigns")}` })}</p>
 ${notice || ""}
 <div class="ui-kpis" data-kpis>${Ui.kpi({ label: T("المصروف", "Spend"), value: money(c.spend, lang) })}${Ui.kpi({ label: T("ليدز", "Leads"), value: num(c.leads) })}${Ui.kpi({ label: T("تكلفة الليد", "Cost per lead"), value: money(c.perLead, lang) })}${Ui.kpi({ label: T("صفقات", "Deals"), value: num(c.deals) })}${Ui.kpi({ label: T("تكلفة الصفقة", "Cost per deal"), value: money(c.perDeal, lang) })}</div><p>${verdictChip(c.verdict, lang)}</p>
 ${Ui.card({ title: T("تعديل الحملة", "Edit the campaign"), body: form })}
@@ -178,7 +178,7 @@ ${Ui.card({
       ? Ui.table({ head: [T("الليد", "Lead"), T("المرحلة", "Stage"), T("التاريخ", "Day")], body: html`${d.leads.map((l) => html`<tr data-lead="${ref(l.ref)}"><td class="primary"><a href="/app/leads/${ref(l.ref)}" dir="ltr">${ref(l.ref)}</a></td><td data-label="${T("المرحلة", "Stage")}">${stage(l.stage)}</td><td data-label="${T("التاريخ", "Day")}" dir="ltr">${l.day}</td></tr>`)}` })
       : html`<div class="ui-empty"><p>${T("لسه مفيش ليدز مربوطة بالحملة دي.", "No leads linked to this campaign yet.")}</p></div>`
   })}
-<form method="post" action="/app/campaigns/${c.id}/delete" data-confirm="${T("تمسح الحملة؟ الليدز هتفضل من غير حملة.", "Delete this campaign? Its leads stay, with no campaign.")}"><button type="submit" class="danger">${T("امسح الحملة", "Delete the campaign")}</button></form>`;
+<form method="post" action="/app/campaigns/${c.id}/delete" data-confirm="${T("تمسح الحملة؟ الليدز هتفضل من غير حملة.", "Delete this campaign? Its leads stay, with no campaign.")}">${Kit.button({ type: "submit", variant: "quiet", danger: true, label: T("امسح الحملة", "Delete the campaign") })}</form>`;
 }
 
 module.exports = { analyticsPage, detailPage, campaignForm, errorText, delta, insightText };
