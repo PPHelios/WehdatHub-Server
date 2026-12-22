@@ -66,7 +66,10 @@ test("Home refresh separates calls and showings, keeps personal scope and clears
   await h.query("UPDATE leads SET next_follow_up_at = now() + interval '3 days'");
   const rescheduled = await refresh();
   expect(rescheduled.text).not.toMatch(/data-priority="overdue_/);
-  expect(rescheduled.text).toMatch(/data-priority="uncontacted".*?<b>2<\/b>/);
+  // Two new leads under an hour old are the live card's on Me, not a tile, so nothing else needs attention.
+  expect(rescheduled.text).toContain("data-all-clear");
+  await h.query("UPDATE leads SET created_at = now() - interval '2 hours'");
+  expect((await refresh()).text).toMatch(/data-tiles="urgent".*?data-priority="waiting".*?<b>2<\/b>/s);
   await h.query("UPDATE leads SET last_contact_at = now()");
   expect((await refresh()).text).not.toContain("data-priority=");
 });
@@ -124,10 +127,11 @@ test("Home scopes and period links match mobile and preserve personal agenda fil
   expect(personal.text).toContain("scope=me&amp;window=week");
   expect(personal.text).not.toContain("scope=agency");
   await broker.agent.get(links[1][1].replaceAll("&amp;", "&").replace("scope=me", "scope=agency")).expect(403);
+  // A manager has Company and Me too, and keeps the Me they asked for.
   const manager = await signIn(h, "admin");
-  const agency = await manager.agent.get("/app/?scope=me").expect(200);
-  expect(agency.text).toContain("scope=agency&amp;window=week");
-  expect(agency.text).not.toContain("scope=me&amp;window=");
+  const mine = await manager.agent.get("/app/?scope=me").expect(200);
+  expect(mine.text).toContain("scope=agency&amp;window=week");
+  expect(mine.text).toMatch(/href="\/app\/\?scope=me&amp;window=week[^"]*" aria-current="page"/);
 });
 
 test("web agenda highlights the next lead before paging and keeps calls separate", async () => {
@@ -205,7 +209,6 @@ test("came / didn't come on a late showing closes it and goes to the next step",
 
 describe("Home phase 1: tell the truth when something fails", () => {
   const Digest = require("../../services/dailyDigest");
-  const Leases = require("../../services/leases");
 
   test("a failed agenda shows the failure line with retry, never the all-clear", async () => {
     const s = jest.spyOn(Digest, "briefData").mockRejectedValue(new Error("boom"));
@@ -223,11 +226,12 @@ describe("Home phase 1: tell the truth when something fails", () => {
 
   test("the owner's company view shows a failed section too", async () => {
     await h.seedBroker("owner");
-    const s = jest.spyOn(Leases, "list").mockRejectedValue(new Error("boom"));
+    // Leases are a tile on the company view (no leases list there), so the money section stands in.
+    const s = jest.spyOn(require("../../services/dealMoney"), "monthlySummary").mockRejectedValue(new Error("boom"));
     try {
       const { agent } = await signIn(h, "owner");
       const r = await agent.get("/app/?scope=agency").expect(200);
-      expect(r.text).toMatch(/data-section-error="leases"/);
+      expect(r.text).toMatch(/data-section-error="money"/);
     } finally {
       s.mockRestore();
     }
@@ -242,16 +246,22 @@ describe("Home phase 1: tell the truth when something fails", () => {
     expect((await agent.get("/app/?agenda=viewings").expect(200)).text).toMatch(/data-empty-viewings/);
   });
 
-  test("the late-calls link follows the scope", async () => {
+  test("the late-calls link follows the scope; Team has no agenda, only the tile", async () => {
     await h.seedBroker("owner");
     const owner = await signIn(h, "owner");
     expect((await owner.agent.get("/app/?scope=me").expect(200)).text).toContain("tab=overdue_calls&amp;mine=1");
     await h.query("UPDATE brokers SET role = 'team_lead' WHERE id = $1", [h.BROKERS.colleague.id]);
+    await h.query("UPDATE brokers SET team_lead_id = $1 WHERE id = $2", [h.BROKERS.colleague.id, h.BROKERS.broker.id]);
     try {
-      const lead = await signIn(h, "colleague");
-      expect((await lead.agent.get("/app/?scope=team").expect(200)).text).toContain("tab=overdue_calls&amp;team=members");
+      const [member] = await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]);
+      const { lead } = await require("../../services/leads").captureLead(h.pool, member, { name: "Member late", phones: "01034121031" });
+      await h.query("UPDATE leads SET stage = 'contacted', follow_up_kind = 'call', follow_up_status = 'open', next_follow_up_at = now() - interval '2 days' WHERE id = $1", [lead.id]);
+      const teamLead = await signIn(h, "colleague");
+      const team = (await teamLead.agent.get("/app/?scope=team").expect(200)).text;
+      expect(team).toContain("tab=overdue_calls&amp;team=members");
+      expect(team).not.toContain('id="my-tasks"');
     } finally {
-      await h.query("UPDATE brokers SET role = 'broker' WHERE id = $1", [h.BROKERS.colleague.id]);
+      await h.query("UPDATE brokers SET role = 'broker', team_lead_id = NULL WHERE id IN ($1, $2)", [h.BROKERS.colleague.id, h.BROKERS.broker.id]);
     }
   });
 });

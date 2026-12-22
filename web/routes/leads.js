@@ -403,7 +403,7 @@ ${rows.length
       teamLeadId: req.query.team === "members" && require("../../lib/authz").isTeamLead(broker) ? "members" : manager && UUID.test(String(req.query.team || "")) ? String(req.query.team) : null,
       mine: req.query.mine === "1",
       // Today's tiles: the same predicate as their number (uncontacted new leads, today's showings, any kind of follow-up).
-      queue: ["uncontacted", "unassigned", "delayed-first-contact", "waiting-over-1h"].includes(req.query.queue) ? req.query.queue : undefined,
+      queue: ["uncontacted", "unassigned", "delayed-first-contact", "waiting-over-1h", "new-under-1h", "stuck", "viewings-tomorrow"].includes(req.query.queue) ? req.query.queue : undefined,
       followKind: req.query.fu === "viewing" ? "viewing" : undefined,
       anyKind: req.query.anyKind === "1",
       stage: Stages.STAGES.includes(tab) ? tab : null,
@@ -467,7 +467,14 @@ ${/^L-\d{4,6}$/.test(String(req.query.erased || "")) ? html`<p class="card notic
 ${outcome ? html`<p class="notice ${outcome[2] === "0" ? "ok" : "warn"}" role="status">${L(lang, `اتحدّث ${outcome[1]}، ومقدرناش نحدّث ${outcome[2]}.`, `${outcome[1]} processed, ${outcome[2]} could not be updated.`)}</p>` : req.query.bulk === "invalid" ? html`<p class="notice warn" role="alert">${L(lang, "اختار ليدز وبروكر من القايمة.", "Select leads and an assignee from the list.")}</p>` : ""}
 ${coachTip("leadSwipe", broker, lang)}${listNotice(req.query, lang)}
 ${created ? html`<p class="row" data-created-range>${L(lang, "ليدز جديدة", "New leads")} <bdi dir="ltr">${Stages.cairoDay(created.since)} – ${Stages.cairoDay(new Date(created.until.getTime() - 1))}</bdi> <a href="${qs({ from: "", to: "" })}">${L(lang, "إلغاء الفترة", "Clear dates")}</a></p>` : ""}
-${f.queue ? html`<p class="row" data-active-queue>${f.queue === "waiting-over-1h" ? L(lang, "ليدز مستنية رد أكتر من ساعة", "Waiting over an hour for first contact") : f.queue === "delayed-first-contact" ? L(lang, "ليدز متسلمة من غير تواصل لأكتر من ٢٤ ساعة", "Assigned leads awaiting first contact for over 24 hours") : f.queue === "unassigned" ? L(lang, "من غير بروكر", "Unassigned") : L(lang, "ليدز جديدة من غير تواصل", "New leads not contacted")} <a href="${qs({ queue: "" })}">${L(lang, "إلغاء الفلتر", "Clear filter")}</a></p>` : ""}
+${f.queue ? html`<p class="row" data-active-queue>${({
+  "waiting-over-1h": L(lang, "ليدز مستنية رد أكتر من ساعة", "Waiting over an hour for first contact"),
+  "delayed-first-contact": L(lang, "ليدز متسلمة من غير تواصل لأكتر من ٢٤ ساعة", "Assigned leads awaiting first contact for over 24 hours"),
+  unassigned: L(lang, "من غير بروكر", "Unassigned"),
+  "new-under-1h": L(lang, "ليدز جديدة مستنية أول تواصل", "New leads to contact"),
+  stuck: L(lang, "ليدز متابعتها واقفة", "Stuck leads"),
+  "viewings-tomorrow": L(lang, "معاينات بكرة", "Showings tomorrow")
+})[f.queue] || L(lang, "ليدز جديدة من غير تواصل", "New leads not contacted")} <a href="${qs({ queue: "" })}">${L(lang, "إلغاء الفلتر", "Clear filter")}</a></p>` : ""}
 <div class="lead-queues">
 ${counters || pipe ? html`<nav class="special-cards lead-queue-filters"${counters ? html` data-counters` : ""} aria-label="${L(lang, "فلاتر الليدز", "Lead queues")}">
 ${counters ? html`

@@ -14,40 +14,48 @@ const Segments = require("../domain/segments");
 const Intake = require("../services/leadIntake");
 const { L } = require("../lib/copy");
 
-async function priorities(pool, broker, now, asked, en, search = false) {
-  if (Authz.isDataEntry(broker) || Authz.isCrmOwner(broker)) return "";
-  const scope = Today.homeScope(broker, asked);
+/** Where a tile goes on the website: its exact list, in the Home's scope. */
+function tileHref(open, scope) {
+  if (!open) return "/app/";
   const suffix = scope === "team" ? "&team=members" : scope === "me" ? "&mine=1" : "";
-  const sourcesAllowed = Authz.isManager(broker) && (!broker.workspace || Segments.allows(broker.workspace, "sources"));
-  const [counts, channels] = await Promise.all([
-    Today.attentionCounts(pool, broker, now, scope).catch(Swallow.logged(pool, "home.priorities", null)),
-    sourcesAllowed ? Intake.listForAgency(pool, broker.agency_id).catch(Swallow.logged(pool, "home.intake", null)) : []
-  ]);
-  // A source list that could not load says so: it never reads as "all connected".
-  const intake = Today.summarizeIntake(channels || []);
+  if (open.leads) return `/app/leads?${new URLSearchParams(open.leads)}${suffix}`;
+  if (open.calendar) return `/app/calendar?homeQueue=${open.calendar}&scope=${scope}`;
+  const SCREENS = { sources: "/app/sources", team: "/app/team", "access-requests": "/app/access-requests", owners: "/app/owners", commissions: "/app/commissions" };
+  if (open.screen) return `${SCREENS[open.screen] || "/app/"}${open.anchor ? `#${open.anchor}` : ""}`;
+  return "/app/";
+}
+
+const TILE_ICON = { intake: "link", intake_failed: "link", unassigned: "team", claimable: "team", waiting: "leads", new_leads: "leads", overdue_calls: "phone", calls_today: "phone", hot: "star", after_viewing: "calendar", stuck: "leads", no_next_step: "check", overdue_viewings: "calendar", viewings_today: "calendar", tomorrow: "calendar", quiet_brokers: "team", approvals: "lock", owner_names: "lock", commissions: "money", leases: "key" };
+
+/**
+ * "What needs attention": the server's tiles (services/today.js homeTiles), urgent first, drawn as they come. A list that could
+ * not load says so; it never reads as all clear.
+ */
+async function priorities(pool, broker, now, asked, en, search = false) {
+  if (Authz.isCrmOwner(broker)) return "";
+  const scope = Today.homeScope(broker, asked);
+  const tiles = await Today.homeTiles(pool, broker, now, scope).catch(Swallow.logged(pool, "home.priorities", null));
   const lang = en ? "en" : "ar";
-  const intakeRows = [
-    ...intake.channels.map(c => {
-      const reason = (Intake.REASONS[c.reason] || Intake.REASONS.token_invalid)[en ? 1 : 0];
-      return ["intake", `${L(lang, "ربط فيسبوك وقف", "Facebook connection stopped")} · ${c.name} · ${reason}`, `/app/sources#intake-${c.id}`, "link", 1];
-    })
-  ];
-  const sourcesDown = channels === null ? [["intake-unknown", L(lang, "مش قادرين نعرض حالة مصادر الليدز دلوقتي.", "We can't show your lead sources right now."), "/app/sources", "link", "!"]] : [];
-  const failedRow = intake.failed ? [["intake-failed", L(lang, "طلبات ليدز فشلت آخر 24 ساعة", "Failed lead submissions in the last 24 hours"), "/app/sources#intake-failures", "link", intake.failed]] : [];
-  // The same ordered list the app gets in /today/home (services/today.js attentionItems); zeros are hidden on both.
-  const { scopeName, scopes, items } = Today.attentionOf(broker, counts, scope, en);
-  const shown = [...sourcesDown, ...intakeRows, ...(counts ? items : []).filter((a) => a.count > 0)
-    .filter((a) => !search || !["uncontacted", "no_next_step"].includes(a.key))
-    .map((a) => [a.key, a.label, a.list ? `/app/leads?${new URLSearchParams(a.list)}${suffix}` : a.team ? "/app/team" : `/app/calendar?homeQueue=${a.calendar}&scope=${scope}`, a.icon, a.count]), ...failedRow];
+  const entry = Authz.isDataEntry(broker);
+  const oldest = (t) => (t.oldestAt ? html`<span class="ui-muted small-line">${en ? "Oldest: " : "الأقدم من "}${waitedFor((now.getTime() - new Date(t.oldestAt).getTime()) / 60000, en)}</span>` : "");
+  const leaseRow = (t) => {
+    const parts = [["expired", L(lang, "انتهت", "Expired"), "/app/leases?status=expired"], ["soon", L(lang, "قربت تنتهي", "Ending soon"), "/app/leases?status=soon"], ["unassigned", L(lang, "من غير مسؤول", "No one following"), "/app/leases?unassigned=1"]]
+      .filter(([k]) => t.leases?.[k]);
+    return html`<div class="home-tile" data-priority="leases">${icon("key", 18)}<span>${t.label}</span><span class="home-tile-links">${parts.map(([k, label, href]) => html`<a href="${href}${k === "unassigned" ? "" : `&scope=${scope}`}">${label} <b>${t.leases[k]}</b></a>`)}</span></div>`;
+  };
+  const row = (t) => (t.key === "leases" ? leaseRow(t) : html`<a href="${tileHref(t.open, scope)}" data-priority="${t.key}">${icon(TILE_ICON[t.key] || "leads", 18)}<span>${t.label}${oldest(t)}</span><b>${t.count}</b></a>`);
+  // Data entry keeps its own leases section on Home; the tile would show them twice.
+  const keep = (list) => list.filter((t) => !(entry && t.key === "leases")).filter((t) => !search || !["no_next_step"].includes(t.key));
+  const urgent = tiles ? keep(tiles.urgent) : [];
+  const rest = tiles ? keep(tiles.rest) : [];
+  const scopeName = Today.scopeName(scope, en), scopes = Today.homeScopes(broker);
   const path = search ? "/app/search" : "/app/";
-  const scopeLabel = (s) => Today.scopeName(s, en);
-  // Today has its own scope switch at the top of the page; the Search page shows one here.
   return html`<section class="ui-card home-priorities" data-home-priorities hx-get="/app/?priorities=1&search=${search ? 1 : 0}&scope=${scope}" hx-select="[data-home-priorities]" hx-trigger="refreshPriorities" hx-swap="outerHTML" hx-sync="this:drop">
     <div class="ui-card-head"><h2>${en ? "What needs attention" : "محتاج متابعة"} · ${scopeName}</h2>
-    ${search && scopes.length > 1 ? seg(en ? "Scope" : "النطاق", scopes.map((s) => [`${path}?scope=${s}`, scopeLabel(s)]), `${path}?scope=${scope}`) : ""}</div>
-    ${!counts ? html`<p role="alert">${en ? "Could not load priorities." : "معرفناش نحمّل الأولويات."} <button type="button" class="ui-btn quiet" data-retry>${en ? "Retry" : "جرّب تاني"}</button></p>` :
-      shown.length ? html`<div class="home-actions">${shown.map(([key, label, href, symbol, n]) => html`<a href="${href}" data-priority="${key}">${icon(symbol, 18)}<span>${label}</span><b>${n}</b></a>`)}</div>` :
-      html`<p class="ui-muted">${en ? "No pending calls, showings or first-contact alerts." : "مفيش مكالمات أو معاينات مطلوبة النهارده أو تنبيهات تواصل."} <a href="/app/leads">${en ? "Plan a follow-up" : "حدد متابعة"}</a></p>`}
+    ${search && scopes.length > 1 ? seg(en ? "Scope" : "النطاق", scopes.map((s) => [`${path}?scope=${s}`, Today.scopeName(s, en)]), `${path}?scope=${scope}`) : ""}</div>
+    ${!tiles ? html`<p role="alert">${en ? "We can't show what needs attention right now." : "مش قادرين نعرض اللي محتاج متابعة دلوقتي."} <button type="button" class="ui-btn quiet" data-retry>${en ? "Try again" : "جرّب تاني"}</button></p>`
+      : urgent.length || rest.length ? html`${urgent.length ? html`<h3 class="home-urgent-head">${en ? "Urgent" : "عاجل"}</h3><div class="home-actions" data-tiles="urgent">${urgent.map(row)}</div>` : ""}${rest.length ? html`<div class="home-actions" data-tiles="rest">${rest.map(row)}</div>` : ""}`
+      : html`<p class="ui-muted" data-all-clear>${en ? "Nothing needs attention right now." : "مفيش حاجة محتاجة متابعة دلوقتي."}</p>`}
   </section>`;
 }
 
@@ -87,14 +95,7 @@ function infoCards(c, en) {
     if (t.targetCommission) parts.push(`${t.commission.toLocaleString("en-US")}/${t.targetCommission.toLocaleString("en-US")} ${en ? "EGP" : "جنيه"}`);
     rows.push(html`<li><a class="listrow" href="/app/deals"><span class="today-card-label">${icon("deal", 18)} ${en ? "This month" : "هدف الشهر"}: ${parts.join(" · ")}</span><span class="muted">${en ? `${t.daysLeft} days left` : `فاضل ${arCount(t.daysLeft, "يوم", "يومين", "أيام")}`}</span></a></li>`);
   }
-  // The agency or team counts (no broker, overdue) are in "What needs attention" above, so they are not repeated here.
-  if (c.commissions) {
-    const m = c.commissions;
-    const bits = [];
-    if (m.overdue) bits.push(en ? `${m.overdue} overdue` : `${m.overdue} متأخرة`);
-    if (m.registrations) bits.push(en ? `${m.registrations} registrations about to lapse` : arCount(m.registrations, "تسجيل قرب ينتهي", "تسجيلين قربوا ينتهوا", "تسجيلات قربت تنتهي", "تسجيل قرب ينتهي"));
-    rows.push(html`<li><a class="listrow" href="/app/commissions"><span class="today-card-label">${icon("money", 18)} ${en ? "Commissions" : "العمولات"}: ${bits.join(" · ")}</span></a></li>`);
-  }
+  // Commissions, access requests and owner-name requests are tiles in "What needs attention" above, so they are not repeated here.
   if (c.money) {
     const figure = c.money.received ?? c.money.paid;
     const title = c.money.scope === "agency" ? (en ? "Agency collections this month" : "تحصيل الشركة الشهر ده") :
@@ -122,11 +123,6 @@ function infoCards(c, en) {
   } else for (const ref of payouts) {
     rows.push(html`<li><a class="listrow" href="/app/deals/${encodeURIComponent(ref)}#deal-money">
       <span class="today-card-label">${icon("money", 18)} ${en ? "Payout ready" : "عمولة جاهزة للصرف"}</span><span dir="ltr">${ref}</span></a></li>`);
-  }
-  if (c.approvals) {
-    const a = c.approvals;
-    if (a.access) rows.push(html`<li><a class="listrow" href="/app/access-requests"><span>🔒 ${en ? `${a.access} private-details requests waiting` : arCount(a.access, "طلب بيانات مستني موافقتك", "طلبين بيانات مستنيين موافقتك", "طلبات بيانات مستنية موافقتك")}</span></a></li>`);
-    if (a.names) rows.push(html`<li><a class="listrow" href="/app/owners"><span>✏️ ${en ? `${a.names} owner name changes waiting` : arCount(a.names, "تعديل اسم مالك مستني موافقتك", "تعديلين اسم مالك مستنيين موافقتك", "تعديلات اسم مالك مستنية موافقتك")}</span></a></li>`);
   }
   return rows.length ? html`<section class="card today-info" data-today-card="info"><ul class="rows">${rows}</ul></section>` : "";
 }
@@ -168,10 +164,11 @@ function performance({ broker, scope, window, agenda, figures, en, part }) {
  * leads waiting for first contact with the working time left before they move; owners and managers see leads with no
  * broker and the broker to suggest. Refreshes itself every 30 seconds.
  */
-function liveLeadsCard(live, en, csrf = "") {
-  const shell = (inner) => html`<section class="ui-card live-leads" data-live-leads hx-get="/app/?live=1" hx-select="[data-live-leads]" hx-trigger="every 30s" hx-swap="outerHTML">${inner}</section>`;
+function liveLeadsCard(live, en, csrf = "", scope = "") {
+  const q = scope ? `&scope=${encodeURIComponent(scope)}` : "";
+  const shell = (inner) => html`<section class="ui-card live-leads" data-live-leads hx-get="/app/?live=1${q}" hx-select="[data-live-leads]" hx-trigger="every 30s" hx-swap="outerHTML">${inner}</section>`;
   if (!live?.items?.length) return shell("");
-  const hidden = html`<input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back_to" value="/app/">`;
+  const hidden = html`<input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back_to" value="/app/${q ? `?${q.slice(1)}` : ""}">`;
   const lead = (ref) => `/app/leads/${encodeURIComponent(ref)}`;
   const mins = (n) => (en ? `${n} min` : arCount(n, "دقيقة", "دقيقتين", "دقايق"));
   const waited = (n) => (en ? `Waiting ${waitedFor(n, en)}` : `مستني من ${waitedFor(n, en)}`);

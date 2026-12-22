@@ -8,6 +8,7 @@ const Swallow = require("../../lib/swallow");
 const { icon } = require("../icons");
 const { searchBar } = require("../views/searchBar");
 const kit = require("../views/kit");
+const { arCount } = require("../../domain/arabicCount");
 const Dash = require("../../services/dashboards");
 const Onboarding = require("../../services/onboarding");
 const Today = require("../../services/today");
@@ -113,9 +114,12 @@ ${sections.length ? html`<section class="card list"><ul class="rows">${sections.
     const en = broker.preferred_lang === "en";
     const now = new Date();
     const work = TodayCards.priorities(pool, broker, now, req.query.scope, en, req.query.search === "1");
-    const live = () => require("../../services/liveLeads").forHome(pool, broker, now).catch(Swallow.logged(pool, "home.live", null));
+    // The live card follows the Home's scope: on Me only the viewer's own new leads (the app's rule).
+    const homeScope = Today.homeScope(broker, req.query.scope);
+    const solo = broker.workspace?.mode === "solo";
+    const live = () => require("../../services/liveLeads").forHome(pool, broker, now, { own: homeScope === "me" && !solo }).catch(Swallow.logged(pool, "home.live", null));
     if (req.query.live === "1" && req.get("HX-Request") === "true") {
-      return res.set("Cache-Control", "private, no-store").type("html").send(String(TodayCards.liveLeadsCard(await live(), en, req.session.csrf)));
+      return res.set("Cache-Control", "private, no-store").type("html").send(String(TodayCards.liveLeadsCard(await live(), en, req.session.csrf, homeScope)));
     }
     if (req.query.priorities === "1" && req.get("HX-Request") === "true") {
       return res.set("Cache-Control", "private, no-store").type("html").send(String(await work));
@@ -124,15 +128,16 @@ ${sections.length ? html`<section class="card list"><ul class="rows">${sections.
     const window = ["today", "week", "month"].includes(req.query.window) ? req.query.window : "week";
     const scope = Today.homeScope(broker, req.query.scope);
     const taskPage = Math.min(10000, Math.max(0, parseInt(req.query.tasks, 10) || 0));
-    const [canAdd, actions, welcome, day, figures, liveLeads, unassignedLeases] = await Promise.all([
+    const [canAdd, actions, welcome, day, figures, liveLeads, unassignedLeases, reminder] = await Promise.all([
       require("../../services/unitRights").mayWrite(pool, broker), work, Onboarding.welcomeFor(pool, broker),
       Today.build(pool, broker, now, { taskOffset: taskPage * 8, taskLimit: 8, agenda, scope }).catch(Swallow.logged(pool, "home.brief", null)),
       Today.performance(pool, broker, now, scope, window).catch(Swallow.logged(pool, "home.performance", null)),
       live(),
-      require("../../services/leases").unassignedCount(pool, broker).catch(Swallow.logged(pool, "home.unassigned", null))
+      require("../../services/leases").unassignedCount(pool, broker).catch(Swallow.logged(pool, "home.unassigned", null)),
+      scope === "me" ? null : Today.reminderFor(pool, broker, now).catch(Swallow.logged(pool, "home.reminder", null))
     ]);
     if (welcome) welcome.progress = await require("../../api/auth").onboardingOf(pool, broker).catch(Swallow.logged(pool, "home.setup", null));
-    return page(req, res, { title: en ? "Today" : "اليوم", body: require("../html").html`${require("../views/coach").coachTip("hubTabs", broker, en ? "en" : "ar")}${raw(String(todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, agenda, canAdd, scope, window, figures, liveLeads, unassignedLeases, csrf: req.session.csrf })))}` });
+    return page(req, res, { title: en ? "Today" : "اليوم", body: require("../html").html`${require("../views/coach").coachTip("hubTabs", broker, en ? "en" : "ar")}${raw(String(todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, agenda, canAdd, scope, window, figures, liveLeads, unassignedLeases, reminder, csrf: req.session.csrf })))}` });
   });
 
   // Leases being tracked: the broker's own, a team lead's team, or all for managers (services/leases.js list).
@@ -142,7 +147,10 @@ ${sections.length ? html`<section class="card list"><ul class="rows">${sections.
     const Leases = require("../../services/leases");
     const people = await Leases.assignees(pool, broker);
     const unassigned = Boolean(people) && req.query.unassigned === "1";
-    const rows = await Leases.list(pool, broker, { unassigned });
+    // Home's leases tile opens exactly its list: expired, ending soon, or nobody following, in the Home's scope.
+    const status = ["expired", "soon"].includes(req.query.status) ? req.query.status : null;
+    const scope = ["agency", "team", "me"].includes(req.query.scope) ? req.query.scope : undefined;
+    const rows = await Leases.list(pool, broker, { unassigned, expired: status === "expired", soon: status === "soon", scope });
     const open = people ? (unassigned ? rows.length : rows.filter((z) => z.unassigned && !z.done).length) : 0;
     const card = (z) => html`<a class="ui-card tracking-record tracking-lease" href="/app/units/${encodeURIComponent(z.code)}#lease" data-lease-row="${z.code}"><div class="row between"><span class="tracking-title">${icon("key", 17)} <bdi><b>${z.code}</b></bdi> <span class="muted">${z.tenant_name || "—"} · ${z.unassigned ? (en ? "No one following" : "من غير مسؤول") : z.broker_name}</span></span><span class="chip ${z.done ? "ok" : z.daysLeft <= 60 ? "late" : "new"}">${z.done ? "✅" : en ? `${z.daysLeft} days` : `${z.daysLeft} يوم`}</span></div><div class="muted small">${z.ownerName ? `${en ? "Owner" : "المالك"}: ${z.ownerName} · ` : ""}<bdi dir="ltr">${z.end.toISOString().slice(0, 10)}</bdi></div></a>`;
     const list = html`<div class="stack" data-leases>${rows.map((z, i) => (people && !z.done ? html`${kit.checkbox({ name: "codes", value: z.code, checked: unassigned && i < 200, label: z.code })}${card(z)}` : card(z)))}</div>`;
@@ -192,7 +200,7 @@ const fmtTime = (d, en) => new Date(d).toLocaleTimeString(en ? "en-GB" : "ar-EG"
 const fmtDay = (d, en) => new Date(d).toLocaleDateString(en ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long" });
 
 /** Today: the broker's day at a glance (counts, then the people who need them now with Call and WhatsApp). */
-function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, agenda, canAdd, scope, window, figures, liveLeads = null, unassignedLeases = 0, csrf = "" }) {
+function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, agenda, canAdd, scope, window, figures, liveLeads = null, unassignedLeases = 0, reminder = null, csrf = "" }) {
   // Nothing is filled in silently: a whole brief that failed marks every section as failed, so none reads as "all clear".
   const d = day || { failed: Today.SECTIONS, counts: { followUpsToday: 0, viewings: 0, newLeads: 0 }, tasks: [], moreTasks: 0, cards: {} };
   const failed = new Set(d.failed || []);
@@ -214,20 +222,25 @@ function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, a
   const filters = [["all", en ? "All" : "الكل"], ["calls", en ? "Calls" : "مكالمات"], ["viewings", en ? "Viewings" : "معاينات"]];
   const taskIcons = { viewing: "calendar", call: "phone", late: "bell", hot: "star", matches: "units" };
   const greet = en ? `Hello ${broker.name}` : `أهلاً ${broker.name}`;
-  // The owner looking at the whole agency has no agenda of their own here: the team's numbers come first, then what needs
-  // attention. A solo owner, or an owner on "Me", keeps the agenda like everyone else (the same rule as the app's home).
-  const ownerView = require("../../lib/authz").isAgencyOwner(broker) && scope === "agency";
+  // Team and Company have no agenda: only the viewer's own showing within the hour, labelled Me. "Me" keeps the agenda
+  // (the same rule as the app's home).
+  const ownerView = scope !== "me";
+  const mins = reminder ? Math.max(0, Math.round((new Date(reminder.at).getTime() - now.getTime()) / 60000)) : 0;
+  const reminderRow = reminder ? html`<a class="ui-card home-reminder" href="/app/leads/${encodeURIComponent(reminder.ref)}" data-home-reminder>${icon("calendar", 18)}<span>${en ? "Me · Showing with " : "أنا · معاينة مع "}<bdi>${reminder.name || reminder.ref}</bdi> ${mins === 0 ? (en ? "now" : "دلوقتي") : en ? `in ${mins} min` : `بعد ${arCount(mins, "دقيقة", "دقيقتين", "دقايق", "دقيقة")}`}</span></a>` : "";
   const performanceSection = html`<section class="stack" data-home-performance>${TodayCards.performance({ broker, scope, window, agenda, figures, en })}</section>`;
+  // Company view: the live card of leads waiting for a broker sits under what needs attention, not above it.
+  const company = Dash.isManager(broker) && scope === "agency";
+  const entry = require("../../lib/authz").isDataEntry(broker);
   return html`<section class="today-head home-header">
   <div class="row between"><div class="grow"><h1>${greet}</h1>
   <span class="today-meta">${fmtDay(now, en)} · ${agency.name}</span>
   </div><a href="/app/leads/new" class="ui-btn">${icon("plus", 16)} ${en ? "Add lead" : "ضيف ليد"}</a></div>
   ${searchBar({ lang: en ? "en" : "ar", label: en ? "Search" : "بحث", placeholder: en ? "Search: 3-bed flat in New Cairo under 5M" : "دوّر: شقة 3 غرف في التجمع تحت 5 مليون" })}
 </section>
-${TodayCards.liveLeadsCard(liveLeads, en, csrf)}
+${reminderRow}
+${company ? "" : TodayCards.liveLeadsCard(liveLeads, en, csrf, scope)}
 ${TodayCards.performance({ broker, scope, window, agenda, figures, en, part: "scope" })}
 ${welcome && !shown.length ? welcomeCard(welcome, en, canAdd) : ""}
-${ownerView ? performanceSection : ""}
 <div class="today-workspace">
 ${ownerView ? "" : html`<section class="stack" id="my-tasks" data-today>
   <div class="row between"><h2>${en ? "My agenda today" : "مواعيدي النهارده"}</h2>
@@ -262,6 +275,7 @@ ${ownerView ? "" : html`<section class="stack" id="my-tasks" data-today>
   <div class="row between agenda-links"><a class="section-link" href="/app/leads?tab=overdue_calls${scope === "team" ? "&team=members" : scope === "me" ? "&mine=1" : ""}">${en ? "Overdue calls" : "المكالمات المتأخرة"}</a><a class="section-link" href="/app/calendar">${en ? "Open calendar" : "افتح المواعيد"}</a></div>
 </section>`}
 ${actions}
+${company ? TodayCards.liveLeadsCard(liveLeads, en, csrf, scope) : ""}
 <div class="today-overview">
 ${["ops", "approvals", "money", "oldUnits", "coldCalls"].filter((k) => failed.has(k)).map(sectionError)}
 ${TodayCards.render(d.cards || {}, en)}
@@ -274,15 +288,15 @@ ${(d.coldCallCallbacks || []).length
   ? html`<section class="stack" data-today-cold-callbacks><div class="row between"><h2>📞 ${en ? "Cold call callbacks" : "معاودة اتصال (قوائم المكالمات)"}</h2><a href="/app/cold-calls">${en ? "All" : "الكل"}</a></div>
   ${(d.coldCallCallbacks || []).slice(0, 5).map((c) => html`<article class="card task" data-cold-callback="${c.id}"><div class="row between"><a class="grow" href="/app/cold-calls/${c.sheetId}"><b>${c.name || c.sheetTitle}</b><span class="muted">${c.callbackAt ? fmtTime(c.callbackAt, en) : ""}</span></a><span class="chip ${c.overdue ? "late" : "new"}">${c.overdue ? (en ? "Late" : "متأخرة") : (en ? "Call back" : "اتصال")}</span></div><div class="row actions">${c.phone ? html`<a class="btn call" href="tel:+${c.phone}">${icon("phone", 16)} ${en ? "Call" : "اتصال"}</a>` : ""}<a class="btn secondary" href="/app/cold-calls/${c.sheetId}" aria-label="${en ? "Open" : "افتح"}">${icon("back", 20)}</a></div></article>`)}</section>`
   : ""}
-${failed.has("leases") ? sectionError("leases") : ""}
-${(d.leases || []).length || unassignedLeases || require("../../lib/authz").isDataEntry(broker)
+${entry && failed.has("leases") ? sectionError("leases") : ""}
+${entry
   ? html`<section class="stack" data-today-leases><div class="row between"><h2>🔑 ${(d.leases || []).length ? (en ? "Leases ending soon" : "عقود قربت تخلص") : (en ? "Leases" : "عقود الإيجار")}</h2><a href="/app/leases">${en ? "All" : "الكل"}</a></div>
   ${(d.leases || []).slice(0, 5).map((z) => html`<a class="card task" href="/app/units/${encodeURIComponent(z.code)}#lease" data-lease-soon="${z.code}"><div class="row between"><span><b>${z.code}</b> <span class="muted">${z.tenant || ""}</span></span><span class="chip ${z.daysLeft <= 60 ? "late" : "new"}">${en ? `${z.daysLeft} days` : `${z.daysLeft} يوم`}</span></div></a>`)}
   ${unassignedLeases ? kit.button({ href: "/app/leases?unassigned=1", variant: "quiet", label: `${en ? "Unassigned" : "من غير مسؤول"} (${unassignedLeases})` }) : ""}</section>`
   : ""}
 </div>
 </div>
-${ownerView ? "" : performanceSection}
+${performanceSection}
 ${welcome && shown.length ? welcomeCard(welcome, en, canAdd) : ""}
 ${Dash.isManager(broker)
   ? html`<div class="row shortcuts">${Kit.button({ href: "/app/dashboard", label: en ? "Agency dashboard" : "ملخص الشركة", variant: "quiet", icon: "chart" })}${Dash.isOwner(broker) ? html`${Kit.button({ href: "/app/owner", label: en ? "App tracking" : "متابعة التطبيق", variant: "quiet", icon: "tools" })}` : ""}</div>`

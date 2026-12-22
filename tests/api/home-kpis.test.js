@@ -60,13 +60,14 @@ test("manager and broker: each tile equals the list total behind its tap, for ev
   expect(mine.body.waitingOver1h).toBe(await listTotal("broker", "queue=waiting-over-1h"));
 });
 
-test("scope: a manager stays in Agency and a broker stays in Me", async () => {
+test("scope: a manager switches between Company and Me, and a broker stays in Me", async () => {
   await Leads.captureLead(h.pool, await row("colleague"), { phones: "01012300003", name: "Only Colleague" });
   await h.query("UPDATE leads SET created_at = $1 WHERE name = $2", [new Date(Date.now() - 2 * HOUR).toISOString(), "Only Colleague"]);
   const agency = await get("admin", "/api/v1/today/home?window=week&scope=agency");
   const me = await get("admin", "/api/v1/today/home?window=week&scope=me");
   expect(agency.body.waitingOver1h).toBeGreaterThanOrEqual(1);
-  expect(me.body).toMatchObject({ scope: "agency", waitingOver1h: agency.body.waitingOver1h });
+  // Me is the manager's own leads: the colleague's waiting lead is not there.
+  expect(me.body).toMatchObject({ scope: "me", waitingOver1h: 0 });
   const broker = await get("broker", "/api/v1/today/home?window=week&scope=agency");
   expect(broker.body.scope).toBe("me");
 });
@@ -266,15 +267,17 @@ test("a tile whose oldest waited too long is marked aged, and a manager's Me has
   await h.query("UPDATE leads SET stage = 'viewing', follow_up_status = 'open', follow_up_kind = 'call', next_follow_up_at = $1 WHERE name = 'After Showing'", [new Date(Date.now() - 2 * DAY).toISOString()]);
   await h.query("UPDATE leads SET stage = 'viewing', last_activity_at = $1 WHERE name = 'Stuck'", [new Date(Date.now() - 15 * DAY).toISOString()]);
   const home = await get("admin", "/api/v1/today/home?window=week");
-  const after = home.body.attention.items.find((a) => a.key === "after_viewing");
-  expect(after).toMatchObject({ count: 1, aged: true });
-  // Stuck for a day: listed, not yet urgent.
-  expect(home.body.mine.find((p) => p.id === "stuck-leads")).toMatchObject({ count: 1, aged: false });
+  // Two days late: the after-showing tile has moved up into urgent.
+  expect(home.body.tiles.urgent.find((t) => t.key === "after_viewing")).toMatchObject({ count: 1, tone: "urgent" });
+  // Stuck for 15 days: listed on Me, not yet urgent (that starts at 21).
+  const me = await get("admin", "/api/v1/today/home?window=week&scope=me");
+  expect(me.body.tiles.rest.find((t) => t.key === "stuck")).toMatchObject({ count: 1, tone: "normal" });
 });
 
 test("data entry's home loads with the name changes they may decide", async () => {
   await h.query("UPDATE brokers SET role = 'data_entry' WHERE id = $1", [h.BROKERS.colleague.id]);
   const home = await get("colleague", "/api/v1/today/home?window=week");
   expect(home.status).toBe(200);
-  expect(home.body.priorities.some((p) => p.id === "owner-names")).toBe(false);
+  expect(home.body.failed).toEqual([]);
+  expect([...home.body.tiles.urgent, ...home.body.tiles.rest].some((t) => t.key === "owner_names")).toBe(false);
 });

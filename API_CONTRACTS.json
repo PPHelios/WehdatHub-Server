@@ -845,10 +845,10 @@
       "safeSignals": ["text"]
     },
     "domain/urgency.js": {
-      "URGENCY": "Object",
       "roleGroup": ["role"],
-      "buildPriorities": ["params"],
-      "mineItems": ["params"]
+      "homeTiles": ["params"],
+      "homeColumn": ["params"],
+      "TILE_ORDER": "Object"
     },
     "domain/vocabulary.js": {
       "TYPE_TERMS": "Object",
@@ -3044,12 +3044,12 @@
       "RESPONSE_MIN_OBS": "Number"
     },
     "services/today.js": {
+      "homeTiles": ["pool", "viewer", "now", "asked", "pre"],
+      "reminderFor": ["pool", "viewer", "now"],
       "summarizeIntake": ["channels"],
       "homeScope": ["viewer", "asked"],
       "homeScopes": ["viewer"],
       "scopeName": ["scope", "en"],
-      "attentionItems": ["counts", "scope", "en"],
-      "attentionOf": ["viewer", "counts", "scope", "en"],
       "homeLeadScope": ["viewer", "scope"],
       "attentionCounts": ["pool", "viewer", "now", "scope"],
       "build": ["pool", "viewer", "now", "params"],
@@ -3472,7 +3472,7 @@
       "safeNext": ["next"]
     },
     "web/todayCards.js": {
-      "liveLeadsCard": ["live", "en", "csrf"],
+      "liveLeadsCard": ["live", "en", "csrf", "scope"],
       "moneyText": ["raw"],
       "priorities": ["pool", "broker", "now", "asked", "en", "search"],
       "render": ["cards", "en"],

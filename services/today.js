@@ -144,7 +144,7 @@ function homeScopes(viewer) {
   const manager = Authz.isManager(viewer);
   const teamLead = Authz.isTeamLead(viewer);
   const solo = Authz.isAgencyOwner(viewer) && viewer.workspace?.mode === "solo";
-  return solo ? ["me"] : Authz.isAgencyOwner(viewer) ? ["agency", "me"] : manager ? ["agency"] : teamLead ? ["team", "me"] : ["me"];
+  return solo ? ["me"] : manager ? ["agency", "me"] : teamLead ? ["team", "me"] : ["me"];
 }
 
 function homeScope(viewer, asked) {
@@ -153,33 +153,6 @@ function homeScope(viewer, asked) {
 }
 
 const scopeName = (scope, en) => scope === "agency" ? (en ? "Agency" : "الشركة") : scope === "team" ? (en ? "Team" : "الفريق") : (en ? "Me" : "أنا");
-
-/**
- * "What needs attention": one ordered list for the website's Today and the app's home (overdue first, then today, then waiting work).
- * Each item says which list it opens (a leads tab or queue, or the calendar's home queue); the client adds the scope.
- */
-const ATTENTION = [
-  { key: "overdue_calls", en: "Overdue calls", ar: "مكالمات متأخرة", list: { tab: "overdue_calls" }, icon: "phone" },
-  { key: "hot", en: "Hot clients", ar: "عملاء مهتمين جداً", list: { tab: "hot" }, icon: "star" },
-  { key: "overdue_viewings", en: "Overdue showings", ar: "معاينات متأخرة", calendar: "overdue", icon: "calendar" },
-  { key: "after_viewing", en: "Follow up after a showing", ar: "متابعة بعد المعاينة", list: { tab: "after_viewing" }, icon: "calendar" },
-  { key: "waiting", en: "Waiting over an hour for first contact", ar: "ليدز مستنية رد أكتر من ساعة", list: { queue: "waiting-over-1h" }, icon: "leads" },
-  { key: "unassigned", en: "Assign new leads", ar: "وزّع الليدز من غير بروكر", list: { queue: "unassigned" }, icon: "team", agencyOnly: true },
-  { key: "quiet_brokers", en: "Brokers with no updates in 48 hours", ar: "بروكرز من غير تحديث من 48 ساعة", team: true, icon: "team", teamOnly: true },
-  { key: "calls_today", en: "Calls left today", ar: "مكالمات باقي اليوم", list: { tab: "calls_today" }, icon: "phone" },
-  { key: "viewings_today", en: "Showings left today", ar: "معاينات باقي اليوم", calendar: "today", icon: "calendar" },
-  { key: "uncontacted", en: "Awaiting first contact", ar: "في انتظار أول تواصل", list: { queue: "uncontacted" }, icon: "leads" },
-  { key: "no_next_step", en: "No next step", ar: "من غير خطوة جاية", list: { tab: "no_next_step" }, icon: "check" }
-];
-
-function attentionItems(counts, scope, en) {
-  return ATTENTION.filter((a) => (!a.agencyOnly || scope === "agency") && (!a.teamOnly || scope !== "me")).map((a) =>
-    ({ key: a.key, label: en ? a.en : a.ar, count: counts?.[a.key] ?? 0, ...(a.list ? { list: a.list } : a.team ? { team: true } : { calendar: a.calendar }), icon: a.icon }));
-}
-
-function attentionOf(viewer, counts, scope, en) {
-  return { scope, scopeName: scopeName(scope, en), scopes: homeScopes(viewer), items: attentionItems(counts, scope, en) };
-}
 
 const homeLeadScope = (viewer, scope) => scope === "me" ? { brokerId: viewer.id } : scope === "team" ? { teamLeadId: "members" } : {};
 
@@ -337,23 +310,10 @@ async function oldUnitsFor(pool, viewer, now = new Date()) {
   return oldUnits(pool, viewer, await scopeIds(pool, viewer), now);
 }
 
-async function leadSlaCounts(pool, viewer, ids, now) {
-  const args = [viewer.agency_id, new Date(now.getTime() - 3600 * 1000).toISOString(), !ids];
-  if (ids) args.push(ids);
-  const { rows } = await pool.query(
-    `SELECT count(*) FILTER (WHERE l.assigned_broker_id IS NOT NULL AND l.created_at < $2)::int AS waiting_over_1h,
-            count(*) FILTER (WHERE $3::boolean OR l.assigned_broker_id IS NOT NULL)::int AS uncontacted
-       FROM leads l
-      WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND ${Stages.neverTriedSql("l.")}${ids ? " AND l.assigned_broker_id = ANY($4::uuid[])" : ""}`,
-    args
-  );
-  return { waitingOver1h: rows[0].waiting_over_1h, uncontacted: rows[0].uncontacted };
-}
-
 /** The manager's agency lead queues (the home's agency items): each count and its split by broker (services/leads.js queueByBroker). */
 async function agencyQueues(pool, viewer, now) {
   const Leads = require("./leads");
-  const queues = { waiting: "waiting-over-1h", uncontactedOld: "delayed-first-contact", newUnder1h: "new-under-1h" };
+  const queues = { waiting: "waiting-over-1h", newUnder1h: "new-under-1h" };
   // Overdue is the same list as the "Overdue calls" tile: its card and breakdown join that tile.
   const filters = [...Object.entries(queues).map(([k, queue]) => [k, { queue }]), ["overdue", Leads.HOME_CALL_TABS.overdue_calls]];
   const entries = await Promise.all(filters.map(async ([k, f]) => [k, await Leads.queueByBroker(pool, viewer, f, { now })]));
@@ -375,14 +335,14 @@ function summarizeIntake(channels = []) {
   return { disconnected: down.length, failed: failedChannels.reduce((n, ch) => n + ch.count, 0), channels: down, ...(failedChannels.length ? { failedChannels } : {}) };
 }
 
-/** Things that need a decision: every high or medium item (low ones are housekeeping). */
-const decisionsOf = (priorities) => priorities.filter((p) => p.urgency !== "low").length;
-
 // Home cards that are one lead queue: the list that card opens, so the top lead is the first one of that list.
 const QUEUE_OF = { unassigned: { queue: "unassigned" }, "waiting-over-1h": { queue: "waiting-over-1h" }, "uncontacted-old": { queue: "delayed-first-contact" }, "new-leads": { queue: "new-under-1h" } };
 
-/** Adds canNudge / canAssign (same rules as the assistant cards) and the top lead to the home cards that are a lead queue. */
-async function withLeadActions(pool, viewer, priorities, now, memberIds = null) {
+/**
+ * Adds canNudge / canAssign (same rules as the assistant cards) and the oldest lead to the app's tiles that are a lead queue.
+ * One lead per tile, in the Home's scope (lens); a late-calls nudge needs one held by someone else (the tile's byBroker).
+ */
+async function withLeadActions(pool, viewer, items, now, lens = {}) {
   const Leads = require("./leads");
   const LeadRules = require("./leadRules");
   const lead = Authz.isManager(viewer) || Authz.isTeamLead(viewer);
@@ -399,42 +359,121 @@ async function withLeadActions(pool, viewer, priorities, now, memberIds = null) 
     return pick ? { id: pick.id, name: pick.name } : null;
   };
   const stamps = ["follow_up_reminded_at", "nudged_at", "interest_nudged_at", "post_viewing_nudged_at", "link_silence_nudged_at", "sla_warning_sent_at"];
-  return Promise.all(priorities.map(async (p) => {
-    const q = p.id === "overdue" ? require("./leads").HOME_CALL_TABS.overdue_calls : QUEUE_OF[p.id];
+  return Promise.all(items.map(async (p) => {
+    const q = p.id === "overdue" ? { ...Leads.HOME_CALL_TABS.overdue_calls, oldestFirst: "next_follow_up_at" } : QUEUE_OF[p.id];
     if (!q) return p;
-    // A team lead's team item samples a member's lead (listLeads also returns the lead's own), so skip the rest.
-    // Oldest first, so the card's lead and "oldest" age are the real oldest, not the newest 100 by activity.
-    const { rows } = await Leads.listLeads(pool, viewer, { ...q, limit: 100, oldestFirst: true }, { now });
-    const scopedRows = memberIds ? rows?.filter((r) => memberIds.includes(r.assigned_broker_id)) : rows;
-    const l = scopedRows?.[0];
-    const ageKey = p.id === "overdue" ? "next_follow_up_at" : "created_at";
-    const ageMs = (scopedRows || []).map((r) => r[ageKey]).filter(Boolean).map((d) => new Date(d).getTime());
-    const oldestAt = ageMs.length ? new Date(Math.min(...ageMs)).toISOString() : null;
+    const { rows } = await Leads.listLeads(pool, viewer, { oldestFirst: true, ...lens, ...q, limit: 1 }, { now });
+    const l = rows?.[0];
     const times = l ? stamps.map((k) => l[k]).filter(Boolean).map((d) => new Date(d).getTime()) : [];
     const rec = p.id === "unassigned" && l ? await recommend(l.assigned_broker_id) : null;
+    const othersHold = p.byBroker ? p.byBroker.some((b) => b.id !== viewer.id) : Boolean(l?.assigned_broker_id && l.assigned_broker_id !== viewer.id);
     return {
       ...p,
       // Your own leads are never nudged, so "nudge all" needs a late follow-up held by someone else.
-      canNudge: canNudge && (p.id !== "overdue" || (scopedRows || []).some((r) => r.assigned_broker_id && r.assigned_broker_id !== viewer.id)),
+      canNudge: canNudge && (p.id !== "overdue" || othersHold),
       canAssign,
-      ...(oldestAt ? { oldestAt } : {}),
       ...(l ? { lead: { ref: refLabel(l.ref), version: Number(l.version || 1), assigneeId: (l.assigned_broker_id !== viewer.id && l.assigned_broker_id) || null, dueAt: l.next_follow_up_at ? new Date(l.next_follow_up_at).toISOString() : null, lastAutoReminderAt: times.length ? new Date(Math.max(...times)).toISOString() : null, recommendedBroker: rec } } : {})
     };
   }));
 }
 
-// Home tiles that move up to urgent when their oldest has waited this long. A hot lead leaves its list after 48 h, so one day; a lead is "stuck" at 14 days, so a week more.
-const AGING = { hot: ["hot_at", 1], after_viewing: ["next_follow_up_at", 1], stuck: ["last_activity_at", 21] };
+/** The list each tile opens, before the scope is added (the clients add mine/team as the scope says). */
+const TILE_OPEN = {
+  intake: { screen: "sources" },
+  intake_failed: { screen: "sources", anchor: "intake-failures" },
+  unassigned: { leads: { queue: "unassigned" } },
+  claimable: { leads: { queue: "unassigned" } },
+  waiting: { leads: { queue: "waiting-over-1h" } },
+  new_leads: { leads: { queue: "new-under-1h" } },
+  overdue_calls: { leads: { tab: "overdue_calls" } },
+  calls_today: { leads: { tab: "calls_today" } },
+  hot: { leads: { tab: "hot" } },
+  after_viewing: { leads: { tab: "after_viewing" } },
+  stuck: { leads: { queue: "stuck" } },
+  no_next_step: { leads: { tab: "no_next_step" } },
+  overdue_viewings: { calendar: "overdue" },
+  viewings_today: { calendar: "today" },
+  tomorrow: { leads: { queue: "viewings-tomorrow" } },
+  quiet_brokers: { screen: "team" },
+  approvals: { screen: "access-requests" },
+  owner_names: { screen: "owners" },
+  commissions: { screen: "commissions" },
+  leases: { leases: { expired: { status: "expired" }, soon: { status: "soon" }, unassigned: { unassigned: true } } }
+};
 
-/** { oldestAt, aged } for one of those lists, or {} when it is empty. */
-async function ageOf(pool, viewer, key, filter, now) {
-  const [column, days] = AGING[key];
-  // shortcut: the oldest of the first 100 by the list's own order; a database min() when lists outgrow that.
-  const { rows } = await require("./leads").listLeads(pool, viewer, { ...filter, limit: 100, oldestFirst: true }, { now });
-  const times = rows.map((r) => r[column]).filter(Boolean).map((d) => new Date(d).getTime());
-  if (!times.length) return {};
-  const oldest = Math.min(...times);
-  return { oldestAt: new Date(oldest).toISOString(), aged: now.getTime() - oldest > days * 86_400_000 };
+/**
+ * The Home tiles for one scope: the only source for web and app (domain/urgency.js homeTiles decides the order and words).
+ * Every count is the total of the list its tile opens, in the same scope. → { urgent, rest }
+ * pre: what home() already read for this viewer (approvals, channels, leases, commissions), so it is not read twice.
+ */
+async function homeTiles(pool, viewer, now = new Date(), asked = null, pre = {}) {
+  const Leads = require("./leads");
+  const lang = viewer.preferred_lang === "en" ? "en" : "ar";
+  const scope = homeScope(viewer, asked);
+  const solo = viewer.workspace?.mode === "solo";
+  const column = Urgency.homeColumn({ role: viewer.role, scope, solo });
+  const evening = Digest.cairoDay(now).hour >= 17;
+  if (column === "entry") {
+    const [names, leases] = await Promise.all([Owners.pendingFor(pool, viewer), Leases.summary(pool, viewer, now)]);
+    return Urgency.homeTiles({ column, counts: { owner_names: names.length }, leases: leaseTile(leases), open: TILE_OPEN, now, lang });
+  }
+  const manager = Authz.isManager(viewer);
+  const lens = homeLeadScope(viewer, scope);
+  const T = Leads.HOME_CALL_TABS;
+  const company = column === "company";
+  const canTake = column === "me" && !manager && viewer.workspace?.brokersWorkSharedLeads === true
+    && Authz.canClaimLead(viewer, { agency_id: viewer.agency_id, assigned_broker_id: null, stage: "new", is_private: false });
+  const sourcesAllowed = (company || solo) && manager && (!viewer.workspace || Segments.allows(viewer.workspace, "sources"));
+  const [tabs, claimable, quiet, approvals, channels, leaseSummary, commissions] = await Promise.all([
+    Leads.countTabs(pool, viewer, lens, {
+      overdue_calls: T.overdue_calls, calls_today: T.calls_today, viewings_today: T.viewings_today, overdue_viewings: T.overdue_viewings,
+      hot: T.hot, after_viewing: { afterViewing: true }, no_next_step: { noNextStep: true },
+      unassigned: { queue: "unassigned" }, waiting: { queue: "waiting-over-1h" }, waitingOverDay: { queue: "delayed-first-contact" },
+      new_leads: { queue: "new-under-1h" }, stuck: { queue: "stuck" }, tomorrow: { queue: "viewings-tomorrow" }
+    }, { now, oldest: { overdue_calls: "next_follow_up_at", after_viewing: "next_follow_up_at", hot: "hot_at", stuck: "last_activity_at", unassigned: "created_at", waiting: "created_at", new_leads: "created_at" } }),
+    canTake ? Leads.countTabs(pool, viewer, {}, { claimable: { queue: "unassigned" } }, { now, oldest: { claimable: "created_at" } }) : null,
+    quietBrokers(pool, viewer, now, scope),
+    company ? (pre.approvals !== undefined ? pre.approvals : approvalsCard(pool, viewer)) : null,
+    sourcesAllowed ? (pre.channels !== undefined ? pre.channels : Intake.listForAgency(pool, viewer.agency_id)) : [],
+    pre.leases !== undefined ? pre.leases : Leases.summary(pool, viewer, now, scope === "agency" || solo ? "agency" : scope),
+    (company || solo) && manager ? (pre.commissions !== undefined ? pre.commissions : require("./commissions").briefItems(pool, viewer.agency_id, { now })) : null
+  ]);
+  // A late showing's age comes from the first row of its own list (a min() there would repeat a costly subquery).
+  // Agency-wide leases nobody follows show in company and solo only.
+  const leases = { ...leaseSummary, unassignedLeases: company || solo ? leaseSummary.unassignedLeases : 0 };
+  const lateShowing = tabs.overdue_viewings ? (await homeShowings(pool, viewer, scope, "overdue", now, null, 1)).rows?.[0] : null;
+  const intake = summarizeIntake(channels || []);
+  const counts = {
+    ...tabs,
+    unassigned: company ? tabs.unassigned : 0,
+    claimable: claimable?.claimable || 0,
+    quiet_brokers: quiet,
+    approvals: approvals?.access || 0,
+    owner_names: approvals?.names || 0,
+    intake: intake.disconnected,
+    intake_failed: intake.failed,
+    commissions: Number(commissions?.overdue?.length || 0) + Number(commissions?.registrations?.length || 0)
+  };
+  const oldest = {
+    overdue_calls: tabs.overdue_callsOldest, after_viewing: tabs.after_viewingOldest, hot: tabs.hotOldest, stuck: tabs.stuckOldest,
+    unassigned: tabs.unassignedOldest, waiting: tabs.waitingOldest, new_leads: tabs.new_leadsOldest, claimable: claimable?.claimableOldest,
+    overdue_viewings: lateShowing?.at || null
+  };
+  for (const k of Object.keys(oldest)) if (!oldest[k]) delete oldest[k];
+  return Urgency.homeTiles({ column, counts, oldest, leases: leaseTile(leases), waitingOverDay: tabs.waitingOverDay > 0, canTake, evening, open: TILE_OPEN, now, lang });
+}
+
+/** Leases are urgent when one expired or ends within 7 days; their three numbers stay apart. */
+const leaseTile = (l) => l ? { expired: l.expiredLeases || 0, soon: l.leasesSoon || 0, unassigned: l.unassignedLeases || 0, endingWithin7: l.nearestLeaseDays !== null && l.nearestLeaseDays !== undefined && l.nearestLeaseDays <= 7 } : null;
+
+/**
+ * The viewer's own next showing from now to an hour ahead (both ends included), soonest first, across midnight; shown on Team
+ * and Company, which have no agenda. → { ref, name, at } | null
+ */
+async function reminderFor(pool, viewer, now = new Date()) {
+  const { rows } = await require("./leads").listLeads(pool, viewer, { brokerId: viewer.id, viewingTab: "soon", showingRows: true, limit: 1 }, { now });
+  const r = rows?.[0];
+  return r ? { ref: refLabel(r.ref), name: r.name || null, at: new Date(r.at).toISOString() } : null;
 }
 
 /** Search home, scoped independently of the displayed mobile role. */
@@ -464,10 +503,11 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
       require("./homePerformance").coldOutputs(pool, viewer, "me", { from, to: now.toISOString() }),
       Owners.pendingFor(pool, viewer)
     ]);
-    const priorities = Urgency.buildPriorities({ role: viewer.role, lang, overdueUnitsTotal: units?.total || 0, approvals: { names: renames.length } });
+    void renames;
+    const tiles = await homeTiles(pool, viewer, now).catch(Swallow.logged(pool, "today.tiles", null));
     // The leases assigned to them, so an ended one still has a way in.
     const { leasesSoon, expiredLeases, nearestLeaseDays } = await require("./leases").summary(pool, viewer, now);
-    return { hour, units, priorities, leasesSoon, expiredLeases, nearestLeaseDays, coldCallDue, coldOutputs, unitsAdded: { from, to: now.toISOString(), total: added.rows[0].n }, summary: { decisions: decisionsOf(priorities) }, completed: recent?.rows[0].n };
+    return { hour, units, tiles, failed: tiles ? [] : ["tiles"], leasesSoon, expiredLeases, nearestLeaseDays, coldCallDue, coldOutputs, unitsAdded: { from, to: now.toISOString(), total: added.rows[0].n }, completed: recent?.rows[0].n };
   }
 
   const manager = Authz.isManager(viewer);
@@ -477,17 +517,11 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
   const memberIds = teamLead ? ids.filter((x) => x !== viewer.id) : null;
   const sectionIds = teamLead ? memberIds : ids;
   const scope = homeScope(viewer, asked);
-  // A broker may take an unassigned lead where the agency lets brokers work shared leads (the claim rule: POST /leads/:ref/claim).
-  const shared = !manager && viewer.workspace?.brokersWorkSharedLeads === true
-    && Authz.canClaimLead(viewer, { agency_id: viewer.agency_id, assigned_broker_id: null, stage: "new", is_private: false });
   const sourcesAllowed = manager && (!viewer.workspace || Segments.allows(viewer.workspace, "sources"));
   const Leads = require("./leads");
-  // A card's number is the total of the list it opens.
-  const count = (f) => Leads.listLeads(pool, viewer, { countOnly: true, ...f }, { now }).then((r) => r.total);
-  const [personal, ops, sla, approvals, leaseSummary, intakeChannels, progress, nextDay, stuckLeads, lists, sharedQueue, newLeadsSeries] = await Promise.all([
+  const [personal, ops, approvals, leaseSummary, intakeChannels, progress, nextDay, lists, newLeadsSeries] = await Promise.all([
     Digest.briefData(pool, viewer, now),
     opsCard(pool, viewer, now),
-    leadSlaCounts(pool, viewer, sectionIds, now),
     approvalsCard(pool, viewer),
     Leases.summary(pool, viewer, now, scope),
     sourcesAllowed ? Intake.listForAgency(pool, viewer.agency_id).catch(() => []) : [],
@@ -512,26 +546,18 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
           AND l.next_follow_up_at >= $3 AND l.next_follow_up_at < $4`,
       [viewer.agency_id, sectionIds, tomorrow, Stages.cairoDayAt(now, 2, 0).toISOString()]
     ) : null,
-    manager && !solo ? 0 : count({ queue: "stuck", ...(teamLead && !solo ? { teamLeadId: "members" } : { brokerId: viewer.id }) }),
-    manager || teamLead ? agencyQueues(pool, viewer, now) : null,
-    shared ? Leads.queueByBroker(pool, viewer, { queue: "unassigned" }, { now }) : null,
+    // On Me the tiles are the viewer's own: no agency or team split.
+    (manager || teamLead) && scope !== "me" ? agencyQueues(pool, viewer, now) : null,
     leadSeries(pool, viewer, scope === "agency" ? null : scope === "team" ? memberIds : [viewer.id], now)
   ]);
   const nextViewing = tasksOf({ ...personal, overdue: [] }).find((task) => task.kind === "viewing" && task.at && new Date(task.at) >= now) || null;
-  const newLeads = personal.uncontacted;
   // The home tiles are the list counts behind each tap (services/leads.js listLeads), so they match the list.
   // "Me" is the broker's view: its live card is the viewer's own new leads, not the ones waiting for a broker.
-  const [kpi, liveLeads] = await Promise.all([homeKpis(pool, viewer, now, window, scope), require("./liveLeads").forHome(pool, viewer, now, { own: scope === "me" && !solo })]);
-  // The viewer's own cards count the same tabs they open (HOME_CALL_TABS), so a card's number is its list's.
-  const personalTabs = {
-    ...(scope === "me" ? {} : { overdue_calls: Leads.HOME_CALL_TABS.overdue_calls, calls_today: Leads.HOME_CALL_TABS.calls_today }),
-    ...(!solo && (manager || teamLead) ? { stuck: { queue: "stuck" }, tomorrow: { queue: "viewings-tomorrow" } } : {})
-  };
-  const personalCounts = Object.keys(personalTabs).length
-    ? await Leads.countTabs(pool, viewer, { brokerId: viewer.id }, personalTabs, { now }) : {};
-  const overdue = scope === "me" ? kpi.overdue : personalCounts.overdue_calls;
-  const calls = scope === "me" ? kpi.calls : personalCounts.calls_today;
-  const waitingOver1h = sla.waitingOver1h;
+  const [kpi, liveLeads, reminder] = await Promise.all([
+    homeKpis(pool, viewer, now, window, scope),
+    require("./liveLeads").forHome(pool, viewer, now, { own: scope === "me" && !solo }),
+    scope === "me" ? null : reminderFor(pool, viewer, now).catch(Swallow.logged(pool, "today.reminder", null))
+  ]);
   const tomorrowViewings = nextDay?.rows[0].n;
   const intake = summarizeIntake(intakeChannels);
   const com = personal.commissions;
@@ -543,31 +569,16 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
   const queues = teamLead && lists ? Object.fromEntries(Object.entries(lists).map(([k, q]) => [k, ofBrokers(q, memberIds)])) : lists;
   const agencyItems = queues && !solo ? {
     "waiting-over-1h": queues.waiting,
-    "uncontacted-old": queues.uncontactedOld,
     overdue: queues.overdue,
     "new-leads": queues.newUnder1h
   } : {};
-  const leadOps = teamLead ? { overdue: queues.overdue.total }
-    : manager ? { unassigned: ops?.unassigned || 0, uncontactedOld: queues.uncontactedOld.total, overdue: queues.overdue.total } : ops;
-  const priorities = Urgency.buildPriorities({
-    role: viewer.role,
-    ops: leadOps,
-    overdue,
-    calls,
-    newLeads: sla.uncontacted,
-    tomorrowViewings,
-    nextViewing,
-    waitingOver1h: manager ? queues.waiting.total : waitingOver1h,
-    newUnder1h: manager ? queues.newUnder1h.total : 0,
-    intake,
-    approvals,
-    commissions,
-    leasesSoon,
-    stuckLeads,
-    sharedUnassigned: sharedQueue?.total || 0,
-    solo,
-    lang
-  }).map((p) => (agencyItems[p.id] ? { ...p, byBroker: agencyItems[p.id].byBroker } : p));
+  // The tiles: one list decided here for web and app (homeTiles). A failure is named in `failed`, never an empty "all clear".
+  // The same leases scope homeTiles would ask for (the solo owner's tiles read the agency's).
+  const pre = { approvals, channels: intakeChannels, commissions: manager ? personal.commissions : null, ...(solo && scope !== "agency" ? {} : { leases: leaseSummary }) };
+  const tiles = await homeTiles(pool, viewer, now, scope, pre).catch(Swallow.logged(pool, "today.tiles", null));
+  const ACTION_ID = { unassigned: "unassigned", waiting: "waiting-over-1h", new_leads: "new-leads", overdue_calls: "overdue" };
+  const actionItems = tiles ? [...tiles.urgent, ...tiles.rest].filter((t) => ACTION_ID[t.key])
+    .map((t) => ({ id: ACTION_ID[t.key], key: t.key, byBroker: agencyItems[ACTION_ID[t.key]]?.byBroker })) : [];
   const { leadStages, advisoryTarget, closingSeries, developerPerformance, cashActivity, bookedCommission, personalCommission, coldOutputs } = require("./homePerformance");
   const range = scope === "agency" ? { since: new Date(Leads.windowFilter(window, now).windowFrom), until: now } : null;
   const commissionScope = scope === "agency" || solo ? { closingScope: "agency" } : scope === "me" ? { shareOnly: true } : null;
@@ -576,8 +587,8 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
       require("./deals").commissionFigure(pool, viewer, { ...newLeadsSeries[window], ...commissionScope, ...filter }, window)))
       .then(([resale, primary]) => ({ resale, primary }))
     : null;
-  const [richPriorities, pipeline, leadCohort, targetProgress, closings, coldCallDue, coldCallCampaigns, developer, cash, booked, coldOutput, commissionTrendsResult] = await Promise.all([
-    withLeadActions(pool, viewer, priorities, now, memberIds),
+  const [tileActions, pipeline, leadCohort, targetProgress, closings, coldCallDue, coldCallCampaigns, developer, cash, booked, coldOutput, commissionTrendsResult] = await Promise.all([
+    withLeadActions(pool, viewer, actionItems, now, homeLeadScope(viewer, scope)),
     range ? leadStages(pool, viewer, { now }) : null,
     range ? leadStages(pool, viewer, { created: range, now }) : null,
     advisoryTarget(pool, viewer, scope, now),
@@ -591,28 +602,20 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
     coldOutputs(pool, viewer, scope, newLeadsSeries[window]),
     commissionTrends
   ]);
-  // A manager's or team lead's "Me" also has their own stuck leads and tomorrow's showings, as a broker does.
-  const { stuck: myStuck = 0, tomorrow: myTomorrow = 0 } = personalCounts;
-  const mine = !solo && (manager || teamLead)
-    ? Urgency.mineItems({ overdue, calls, newLeads: personal.uncontacted, nextViewing, stuckLeads: myStuck, tomorrowViewings: myTomorrow, lang })
-    : [];
-  const stuckScope = teamLead && !solo && scope !== "me" ? { teamLeadId: "members" } : { brokerId: viewer.id };
-  const [hotAge, viewingAge, stuckAge] = await Promise.all([
-    kpi.hot ? ageOf(pool, viewer, "hot", { ...homeLeadScope(viewer, scope), ...Leads.HOME_CALL_TABS.hot }, now) : {},
-    kpi.afterViewing ? ageOf(pool, viewer, "after_viewing", { ...homeLeadScope(viewer, scope), afterViewing: true }, now) : {},
-    stuckLeads || myStuck ? ageOf(pool, viewer, "stuck", { ...stuckScope, queue: "stuck" }, now) : {}
-  ]);
-  const withStuckAge = (list) => list.map((p) => (p.id === "stuck-leads" ? { ...p, ...stuckAge } : p));
-  const attention = attentionOf(viewer, {
-    overdue_calls: kpi.overdue, overdue_viewings: kpi.overdueViewings, waiting: kpi.waiting, unassigned: kpi.unassigned,
-    calls_today: kpi.calls, viewings_today: kpi.viewingsToday, uncontacted: kpi.uncontacted, no_next_step: kpi.noNextStep,
-    hot: kpi.hot, after_viewing: kpi.afterViewing, quiet_brokers: kpi.quietBrokers
-  }, scope, lang === "en");
-  const ages = { hot: hotAge, after_viewing: viewingAge };
-  attention.items = attention.items.map((a) => ({ ...a, ...ages[a.key] }));
+  // The app's inline actions (assign, nudge) ride on their tiles.
+  const actionOf = Object.fromEntries(tileActions.map((a) => [a.key, a]));
+  const decorate = (t) => {
+    const a = actionOf[t.key];
+    if (!a) return t;
+    const byBroker = agencyItems[ACTION_ID[t.key]]?.byBroker;
+    return { ...t, canNudge: a.canNudge, canAssign: a.canAssign, ...(a.lead ? { lead: a.lead } : {}), ...(byBroker ? { byBroker } : {}) };
+  };
+  const attention = { scope, scopeName: scopeName(scope, lang === "en"), scopes: homeScopes(viewer) };
   return {
-    summary: { decisions: decisionsOf(priorities) },
+    tiles: tiles ? { urgent: tiles.urgent.map(decorate), rest: tiles.rest.map(decorate) } : null,
+    failed: tiles ? [] : ["tiles"],
     attention,
+    reminder,
     liveLeads,
     hour, ops, tomorrowViewings, completed: progress?.rows[0].n,
     overdue: kpi.overdue, calls: kpi.calls, unassigned: kpi.unassigned, waitingOver1h: kpi.waiting, waitingOver24h: kpi.waitingOver24h, viewingsToday: kpi.viewingsToday, overdueViewings: kpi.overdueViewings, newLeads: kpi.newLeads, uncontacted: kpi.uncontacted, noNextStep: kpi.noNextStep, scope, nextViewing,
@@ -630,11 +633,7 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
     coldCallDue,
     coldCallCampaigns,
     coldOutputs: coldOutput,
-    leadStages: range ? { pipeline, cohort: leadCohort, from: range.since.toISOString(), to: range.until.toISOString() } : null,
-    priorities: withStuckAge(richPriorities),
-    // The viewer's own items: the manager's and a team lead's (their follow-ups, calls, next viewing, uncontacted leads).
-    // Brokers see theirs in priorities; the solo owner has one list.
-    mine: withStuckAge(mine)
+    leadStages: range ? { pipeline, cohort: leadCohort, from: range.since.toISOString(), to: range.until.toISOString() } : null
   };
 }
 
@@ -695,4 +694,4 @@ async function overduePage(pool, viewer, offset) {
   return await oldUnits(pool, viewer, await scopeIds(pool, viewer), new Date(), 20, offset) || { total: 0, items: [] };
 }
 
-module.exports = { summarizeIntake, homeScope, homeScopes, scopeName, attentionItems, attentionOf, homeLeadScope, attentionCounts, build, SECTIONS, tasksOf, oldUnitsFor, oldUnits, scopeIds, home, homeShowings, performance, overduePage, OLD_AFTER_DAYS };
+module.exports = { homeTiles, reminderFor, summarizeIntake, homeScope, homeScopes, scopeName, homeLeadScope, attentionCounts, build, SECTIONS, tasksOf, oldUnitsFor, oldUnits, scopeIds, home, homeShowings, performance, overduePage, OLD_AFTER_DAYS };

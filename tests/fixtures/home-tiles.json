@@ -1,0 +1,72 @@
+{
+  "_about": "Shared Home tile cases (plans/HOME_WORKFLOW_PLAN.md phase 2). Each case is the input to domain/urgency.js homeTiles and the tile keys it must return, urgent then rest. The app's tile tests read the same file.",
+  "now": "2026-12-22T10:00:00Z",
+  "cases": [
+    {
+      "name": "company: a broken source first, then the owner's order; zero tiles hidden",
+      "input": { "column": "company", "counts": { "waiting": 2, "intake": 1, "unassigned": 3, "calls_today": 4, "hot": 0 } },
+      "urgent": ["intake", "unassigned", "waiting"],
+      "rest": ["calls_today"]
+    },
+    {
+      "name": "company keeps its order when a lead has waited a full day",
+      "input": { "column": "company", "counts": { "unassigned": 1, "waiting": 1 }, "waitingOverDay": true },
+      "urgent": ["unassigned", "waiting"],
+      "rest": []
+    },
+    {
+      "name": "team: a lead waiting a full day jumps to the front",
+      "input": { "column": "team", "counts": { "overdue_calls": 2, "waiting": 1 }, "waitingOverDay": true },
+      "urgent": ["waiting", "overdue_calls"],
+      "rest": []
+    },
+    {
+      "name": "me: new leads hide while none waits too long; claimable only when the broker can take",
+      "input": { "column": "me", "counts": { "new_leads": 3, "claimable": 2 } },
+      "urgent": [],
+      "rest": []
+    },
+    {
+      "name": "me: new leads show beside a waiting one; claimable shows when the broker can take",
+      "input": { "column": "me", "counts": { "new_leads": 3, "waiting": 1, "claimable": 2 }, "canTake": true },
+      "urgent": ["waiting", "new_leads", "claimable"],
+      "rest": []
+    },
+    {
+      "name": "hot and after-showing move up after a day; stuck after three weeks",
+      "input": { "column": "me", "counts": { "hot": 1, "after_viewing": 1, "stuck": 2 }, "oldest": { "hot": "2026-12-21T08:00:00Z", "after_viewing": "2026-12-22T08:00:00Z", "stuck": "2026-11-20T10:00:00Z" } },
+      "urgent": ["hot", "stuck"],
+      "rest": ["after_viewing"]
+    },
+    {
+      "name": "tomorrow's showings show only in the evening",
+      "input": { "column": "team", "counts": { "tomorrow": 2 } },
+      "urgent": [],
+      "rest": []
+    },
+    {
+      "name": "tomorrow's showings in the evening",
+      "input": { "column": "team", "counts": { "tomorrow": 2 }, "evening": true },
+      "urgent": [],
+      "rest": ["tomorrow"]
+    },
+    {
+      "name": "leases: urgent when one expired, normal when only some end soon",
+      "input": { "column": "solo", "leases": { "expired": 1, "soon": 0, "unassigned": 0 } },
+      "urgent": ["leases"],
+      "rest": []
+    },
+    {
+      "name": "leases ending later are not urgent",
+      "input": { "column": "solo", "leases": { "expired": 0, "soon": 2, "unassigned": 0, "endingWithin7": false } },
+      "urgent": [],
+      "rest": ["leases"]
+    },
+    {
+      "name": "data entry: owner names and leases only",
+      "input": { "column": "entry", "counts": { "owner_names": 2, "waiting": 5 } },
+      "urgent": ["owner_names"],
+      "rest": []
+    }
+  ]
+}
