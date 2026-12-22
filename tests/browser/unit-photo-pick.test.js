@@ -168,13 +168,7 @@ test("a picked photo is uploaded only at Save, reduced in the browser; the form 
     }
     await route.fulfill({ status: 200, headers: CORS, body: "{}" });
   });
-  const diag = [];
-  pg.on("console", (m) => diag.push(`console ${m.type()} ${m.text()}`.slice(0, 300)));
-  pg.on("pageerror", (e) => diag.push(`pageerror ${e.message}`.slice(0, 300)));
-  pg.on("response", (r) => { if (!r.url().includes("/static/")) diag.push(`resp ${r.status()} ${r.request().method()} ${r.url()}`.slice(0, 200)); });
-  pg.on("requestfailed", (r) => diag.push(`reqfail ${r.url()} ${r.failure()?.errorText}`.slice(0, 200)));
   await pg.reload({ waitUntil: "networkidle" });
-  diag.push(`after reload review=${await pg.locator("[data-review]").count()} url=${pg.url()}`);
   await pg.setInputFiles("input[data-photo-tray]", [{ name: "big.png", mimeType: "image/png", buffer: big }]);
   await pg.waitForSelector("[data-photo-preview] li");
   // Picking uploads nothing: the review is told one photo waits for Save (so it never says "no photos").
@@ -182,11 +176,7 @@ test("a picked photo is uploaded only at Save, reduced in the browser; the form 
   expect(await pg.locator('input[name="photo_pending"]').inputValue()).toBe("1");
   expect(await pg.locator('input[name="photo_keys"]').count()).toBe(0);
   expect(await pg.locator('input[data-photo-tray]').evaluate((i) => i.files.length)).toBe(0);
-  try { await pg.waitForSelector("[data-review]", { timeout: 20000 }); } catch (e) {
-    const area = await pg.evaluate(() => { const f = document.querySelector("#unit-form"); const r = f && f.querySelector("[data-auto-review], [hx-post*='review']"); return (r ? r.outerHTML : (f ? f.innerHTML.slice(-1500) : document.body.innerHTML.slice(0, 1500))).slice(0, 1500); });
-    console.log("DIAG " + JSON.stringify(diag) + " AREA " + area.replace(/\s+/g, " "));
-    throw e;
-  }
+  await pg.waitForSelector("[data-review]");
   if (await pg.locator("[data-warn-ack]").count()) await pg.check("[data-warn-ack]");
   await pg.click("[data-save-row] button[type=submit]");
   await pg.waitForURL(/saved=1/, { timeout: 30000 });
