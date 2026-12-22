@@ -2888,7 +2888,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   }
   if (routeInfo.route === "crm_prices") {
     // Budget: stated in the question (local parser, no AI) or carried from the search before.
-    const budget = Q.fallbackParse(cleanText)?.filters?.price_max || (previousContext?.market === "resale" && Number(previousContext.maxPrice)) || null;
+    const budget = Q.fallbackParse(cleanText)?.filters?.price_max || (previousContext?.market !== "primary" && Number(previousContext?.maxPrice)) || null;
     return { modeUsed: safeMode, ...(await runPrices(pool, actor, routeInfo, en, budget, cleanText)) };
   }
   if (routeInfo.route === "compare") {

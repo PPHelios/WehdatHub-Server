@@ -8,8 +8,8 @@ const POOL = {
   units: ["شقق ٣ غرف في التجمع", "شقة ٣ غرف في التجمع", "3-bed in New Cairo", "3 bedroom apartment in New Cairo", "d"],
   villa: ["فيلا في الساحل", "فيلا في الساحل", "Villas on the coast", "villa in north coast", "d"],
   count: ["كام شقة متاحة؟", "كام شقة متاحة", "How many apartments?", "how many apartments", ""],
-  projects: ["شوف المشاريع الجديدة", "مشاريع جديدة", "See new projects", "new projects", "d"],
-  projectsCairo: ["مشاريع في التجمع", "مشاريع في التجمع", "Projects in New Cairo", "projects in New Cairo", "d"],
+  projects: ["شوف المشاريع الجديدة", "مشاريع جديدة", "See new projects", "new projects", ""],
+  projectsCairo: ["مشاريع في التجمع", "مشاريع في التجمع", "Projects in New Cairo", "projects in New Cairo", ""],
   brief: ["ملخص النهارده", "ملخص النهارده", "Today's summary", "today's summary", ""],
   waiting: ["ليدز مستنيين أكتر من ساعة", "ليدز مستنيين أكتر من ساعة", "Leads waiting 1h+", "leads waiting over 1h", ""],
   overdue: ["متابعات متأخرة", "متابعات متأخرة", "Overdue follow-ups", "overdue follow-ups", ""],
@@ -70,7 +70,7 @@ function suggestionsFor({ intent, kind, role, lang, solo, context } = {}) {
   const base = kind === "none" ? ["projects", "count", "villa"] : NEXT[intent] || [];
   const out = [];
   // After a Primary answer no chip searches units: that would be the other market.
-  const unitChips = intent === "primary" ? ["units", "villa", "cheapest", "count"] : [];
+  const unitChips = intent === "primary" && !de ? ["units", "villa", "cheapest", "count"] : [];
   for (const id of [...base, ...DEFAULTS[r]]) {
     const [la, qa, le, qe, flags] = POOL[id];
     if (out.some((s) => s.id === id) || unitChips.includes(id) || (de && !flags.includes("d")) || (solo && flags.includes("t")) || (r !== "manager" && flags.includes("m"))) continue;
