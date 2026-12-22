@@ -234,6 +234,9 @@ describe("Home phase 1: tell the truth when something fails", () => {
   });
 
   test("an empty calls filter says no calls, an empty showings filter says no showings", async () => {
+    // Earlier tests in this file leave follow-ups on this broker: start from none.
+    await h.query("UPDATE leads SET follow_up_status = NULL, next_follow_up_at = NULL WHERE assigned_broker_id = $1", [h.BROKERS.broker.id]);
+    await h.query("UPDATE viewings SET status = 'cancelled' WHERE broker_id = $1", [h.BROKERS.broker.id]);
     const { agent } = await signIn(h, "broker");
     expect((await agent.get("/app/?agenda=calls").expect(200)).text).toMatch(/data-empty-calls/);
     expect((await agent.get("/app/?agenda=viewings").expect(200)).text).toMatch(/data-empty-viewings/);
