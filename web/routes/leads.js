@@ -78,7 +78,9 @@ const VIEWING_STATUS = {
   proposed: ["⏳ اتبعتت للعميل، مستنية تأكيده", "⏳ Sent to the client, waiting for confirmation"],
   confirmed: ["✅ الليد أكّد", "✅ The client confirmed"],
   reschedule: ["🔁 الليد عايز ميعاد تاني", "🔁 The client asks for another time"],
-  cancelled: ["اتلغت (اتعمل ميعاد أحدث)", "Replaced by a newer showing"]
+  cancelled: ["اتلغت (اتعمل ميعاد أحدث)", "Replaced by a newer showing"],
+  attended: ["العميل حضر", "The client came"],
+  no_show: ["العميل ماحضرش", "The client did not come"]
 };
 
 /** The data for the date and hour picker: the broker's other bookings for the coming year. */
@@ -241,8 +243,10 @@ function register(web, { pool, page, assets = null }) {
       ...Today.homeLeadScope(broker, scope), viewingTab: homeQueue, showingRows: true, limit: PAGE, offset: n * PAGE
     }, { now }) : null;
     if (result && !(await ReadCaps.allowListRows(res, pool, broker, "leads", result.rows.length, lang))) return;
-    const rows = result ? result.rows.map(row => ({ ...row, starts_at: row.at })) : await Viewings.listForBroker(pool, broker, { from, to });
-    const queuePath = `/app/calendar?homeQueue=${homeQueue}&scope=${scope}`;
+    const rows = result ? result.rows.map(row => ({ ...row, starts_at: row.at })) : await Viewings.listForBroker(pool, broker, { from, to, limit: PAGE, offset: n * PAGE });
+    const hasMore = result ? result.more : Boolean(rows.hasMore);
+    const queuePath = homeQueue ? `/app/calendar?homeQueue=${homeQueue}&scope=${scope}` : `/app/calendar${tomorrow ? "?tomorrow=1" : ""}`;
+    const pageSep = queuePath.includes("?") ? "&" : "?";
     const locale = lang === "en" ? "en-GB" : "ar-EG";
     const day = new Intl.DateTimeFormat(locale, { timeZone: "Africa/Cairo", dateStyle: "full" });
     const time = new Intl.DateTimeFormat(locale, { timeZone: "Africa/Cairo", timeStyle: "short" });
@@ -254,18 +258,21 @@ function register(web, { pool, page, assets = null }) {
     }
     const title = L(lang, "التقويم والمعاينات", "Calendar & showings");
     const status = {
-      proposed: L(lang, "مستني التأكيد", "Awaiting confirmation"),
-      confirmed: L(lang, "اتأكدت", "Confirmed"),
-      reschedule: L(lang, "محتاج ميعاد تاني", "Reschedule requested")
+      proposed: L(lang, "متحدد", "Scheduled"),
+      confirmed: L(lang, "مؤكّد", "Confirmed"),
+      reschedule: L(lang, "محتاج ميعاد تاني", "Reschedule requested"),
+      attended: L(lang, "العميل حضر", "Attended"),
+      no_show: L(lang, "العميل ماحضرش", "No-show"),
+      cancelled: L(lang, "اتلغت", "Cancelled")
     };
-    const statusTone = { proposed: "tone-warn", confirmed: "tone-ok", reschedule: "tone-bad" };
+    const statusTone = { proposed: "tone-neutral", confirmed: "tone-ok", reschedule: "tone-warn", attended: "tone-ok", no_show: "tone-bad", cancelled: "tone-neutral" };
     return page(req, res, {
       title, nav: "leads",
       body: html`<h1>${title}</h1>
 <nav class="seg" aria-label="${title}"><a href="/app/calendar"${!tomorrow && !homeQueue ? html` aria-current="page"` : ""}>${L(lang, "المعاينات الجاية", "Upcoming")}</a><a href="/app/calendar?tomorrow=1"${tomorrow ? html` aria-current="page"` : ""}>${L(lang, "بكرة", "Tomorrow")}</a></nav>
 ${homeQueue ? html`<h2>${homeQueue === "today" ? L(lang, "معاينات النهارده", "Today’s showings") : L(lang, "معاينات متأخرة", "Overdue showings")}</h2>` : ""}
 ${groups.size ? [...groups].map(([label, entries]) => html`<section class="ui-card cal-day"><h2>${label}</h2><ul class="cal-list">${entries.map((row) => html`<li><a class="cal-row" href="${V.leadPath(row)}"><b class="calendar-time">${time.format(new Date(row.starts_at))}</b><span class="cal-who"><span><strong>${row.name || Card.refLabel(row.ref)}</strong>${row.name ? html` <bdi dir="ltr" class="ui-muted">${Card.refLabel(row.ref)}</bdi>` : ""}</span>${row.place || row.code ? html`<span class="ui-muted cal-place">${row.place || ""}${row.place && row.code ? " · " : ""}${row.code ? html`<bdi dir="ltr">${row.code}</bdi>` : ""}</span>` : ""}</span>${homeQueue ? html`<span class="ui-muted">${row.broker_name}</span>` : html`<span class="uc-pill ${statusTone[row.status] || "tone-neutral"}">${status[row.status]}</span>`}</a>${homeQueue === "overdue" ? showingButtons(row, req.session.csrf, lang) : ""}</li>`)}</ul></section>`) : guidedEmpty({ symbol: "calendar", title: L(lang, "مفيش معاينات في الفترة دي.", "No showings in this period."), text: L(lang, "افتح ليد واحجز له معاينة، وهتظهر هنا مع الوقت والمكان.", "Open a lead to book a showing. Its time and location will appear here."), href: "/app/leads", label: L(lang, "روح للليدز", "Go to leads") })}
-${result && (n || result.more) ? html`<nav class="row between">${n ? html`<a href="${queuePath}&amp;page=${n - 1}">${L(lang, "السابق", "Previous")}</a>` : ""}${result.more ? html`<a href="${queuePath}&amp;page=${n + 1}">${L(lang, "التالي", "Next")}</a>` : ""}</nav>` : ""}`
+${n || hasMore ? html`<nav class="row between">${n ? html`<a href="${queuePath}${pageSep}page=${n - 1}">${L(lang, "→ السابق", "← Previous")}</a>` : ""}${hasMore ? html`<a href="${queuePath}${pageSep}page=${n + 1}">${L(lang, "التالي ←", "Next →")}</a>` : ""}</nav>` : ""}`
     });
   });
 
@@ -590,7 +597,16 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     return { message: text, phone1: phones[0] ? Phone.displayPhone(phones[0]) : "", phone2: phones[1] ? Phone.displayPhone(phones[1]) : "" };
   };
 
-  web.get("/leads/new", (req, res) => {
+  web.get("/leads/new", async (req, res) => {
+    // From an owner's profile: the name and phone are filled here, so neither travels in the address.
+    const { broker } = req.session;
+    if (req.query.owner && !require("../../lib/authz").isDataEntry(broker)) {
+      const owner = await UnitOwners.getFor(pool, broker, String(req.query.owner));
+      const phone = owner?.phones?.[0];
+      if (phone && (await require("../../lib/readCaps").takeOwnerPhones(pool, broker, 1, { channel: "web", ref: owner.code || null, once: owner.id })).allowed) {
+        return formPage(req, res, { values: { name: owner.name || "", phone1: Phone.displayPhone(`+${phone}`) } });
+      }
+    }
     // Wow 2: "🔔 Save as client request" from a search with no results carries the search here.
     const filters = req.query.request ? SearchLink.decodeFilters(String(req.query.request)) : null;
     if (filters && Q.hasAnyFilter({ filters })) {
@@ -735,7 +751,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     ${conflicts.includes("follow_up") ? group("followUpChoice", L(lang, "أنهي متابعة تفضل؟", "Which follow-up stays?"), (r) => html`${r.followUpKind === "viewing" ? L(lang, "معاينة", "Showing") : L(lang, "مكالمة", "Call")} · ${V.when(r.nextFollowUpAt, lang)}`) : ""}`;
   }
 
-  async function leadPage(req, res, lead, { notice = null, status = 200, undoEvent = null, draft = null, mergeWith = null } = {}) {
+  async function leadPage(req, res, lead, { notice = null, status = 200, undoEvent = null, draft = null, mergeWith = null, liveDeal = false } = {}) {
     const lang = langOf(req);
     const { broker } = req.session;
     const manager = isManager(broker);
@@ -773,9 +789,10 @@ ${handoverEvent ? Kit.notice({ tone: "info", live: false, title: L(lang, "ملا
   <form method="post" action="${path}/stage" id="change-stage">${hidden}</form>
   <div class="stage-choices" role="group" aria-label="${L(lang, "المرحلة", "Stage")}">
     ${Stages.STAGES.map(s => s === "lost"
-      ? html`<details class="stage-loss"><summary class="ui-chip stage-choice"${lead.stage === s ? html` aria-current="step"` : ""}>${Stages.stageLabel(s, lang)}</summary>
+      ? html`<details class="stage-loss"${liveDeal ? html` open` : ""}><summary class="ui-chip stage-choice"${lead.stage === s ? html` aria-current="step"` : ""}>${Stages.stageLabel(s, lang)}</summary>
         <form method="post" action="${path}/stage">${hidden}<input type="hidden" name="stage" value="lost">
-          <label>${L(lang, "ليه الليد ما تمّش؟", "Why lost")}<input name="lost_reason" list="lost-reason-presets" required pattern=".*\\S.*" maxlength="200" value="${lead.lost_reason || ""}"></label>
+          <label>${L(lang, "ليه الليد ما تمّش؟", "Why lost")}<input name="lost_reason" list="lost-reason-presets" required pattern=".*\\S.*" maxlength="200" value="${(liveDeal && req.body.lost_reason) || lead.lost_reason || ""}"></label>
+          ${liveDeal ? html`<label class="check"><input type="checkbox" name="confirm_live_deal" value="1" required> ${L(lang, "أيوه، سجّلها ما تمّتش والصفقة تفضل زي ما هي", "Yes, mark it lost and keep the deal")}</label>` : ""}
           <datalist id="lost-reason-presets">${Stages.LOST_REASONS.map(([, ar, en]) => html`<option value="${lang === "en" ? en : ar}"></option>`)}</datalist>
           <p class="ui-form-hint">${L(lang, "لو هيأجّل الشرا بس لسه مهتم، اختار «قدام شوية» بدل «ما تمّتش».", "If they're just postponing, use 'Future opportunity' instead of 'Lost'.")}</p>
           ${Kit.button({ label: L(lang, "تأكيد إن الديل ما تمّش", "Confirm lost") })}
@@ -1051,6 +1068,10 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       if (r.conflict) {
         return leadPage(req, res, fresh, { status: 409, notice: L(lang, "⚠️ الليد اتعدل من مكان تاني (واتساب أو صفحة تانية) بعد ما فتحت الصفحة. دي آخر نسخة؛ عيد التعديل.", "⚠️ This lead was changed elsewhere (WhatsApp or another tab) after you opened the page. This is the latest version; make your change again.") });
       }
+      if (r.warning) {
+        const refs = (r.deals || []).map((d) => `D-${String(d.ref).padStart(4, "0")}`).join(", ");
+        return leadPage(req, res, fresh, { status: 409, notice: `${ErrorText.ofOrGeneric(r.warning, lang)}${refs ? ` (${refs})` : ""}`, liveDeal: r.warning === "lead_has_live_deal" });
+      }
       if (r.error === "forbidden") return res.status(403).send(L(lang, "مش مسموح.", "Not allowed."));
       const why = {
         lost_reason_required: L(lang, "اكتب ليه الليد ما تمّش.", "Type why it was lost."),
@@ -1067,6 +1088,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
         no_open_follow_up: L(lang, "مفيش متابعة مفتوحة.", "No open follow-up."),
         assignee: L(lang, "البروكر مش موجود.", "Unknown broker."),
         assignee_away: L(lang, "البروكر ده في إجازة ومش بياخد ليدز جديدة.", "This broker is away and takes no new leads."),
+        previous_broker_suspended: L(lang, "الوسيط السابق موقوف. الليد هيفضل مع الوسيط الحالي.", "The previous broker is suspended. The lead stays with its current broker."),
         undo_expired: L(lang, "التراجع متاح 10 دقايق بس.", "Undo is only available for 10 minutes."),
         undo_blocked: L(lang, "مش ممكن التراجع: الليد اتعدل بعدها.", "Can't undo: the lead changed since."),
         already_undone: L(lang, "اتلغى قبل كده.", "Already undone."),
@@ -1086,7 +1108,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
   write(
     "stage",
     async (req, lead, version) => {
-      return Leads.setStage(pool, actor(req), lead.id, { stage: req.body.stage, lostReason: req.body.lost_reason, version });
+      return Leads.setStage(pool, actor(req), lead.id, { stage: req.body.stage, lostReason: req.body.lost_reason, version, confirmLiveDeal: req.body.confirm_live_deal === "1" });
     },
     "stage"
   );
@@ -1149,7 +1171,8 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     });
   });
 
-  write("follow-up/done", (req, lead, version) => Leads.completeFollowUp(pool, actor(req), lead.id, { version }), "follow_up_done");
+  const expectedOf = (b) => (b?.expected_at || b?.expected_kind || b?.expected_event_id ? { at: b.expected_at || null, kind: b.expected_kind || null, eventId: b.expected_event_id || null } : null);
+  write("follow-up/done", (req, lead, version) => Leads.completeFollowUp(pool, actor(req), lead.id, { version, expected: expectedOf(req.body) }), "follow_up_done");
   write("showing", async (req, lead, version) => {
     const came = req.body.came !== "0";
     const note = came ? L(langOf(req), "العميل حضر المعاينة", "The client came to the showing") : L(langOf(req), "العميل مجاش المعاينة", "The client did not come to the showing");
@@ -1157,7 +1180,11 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     // Straight to the next step, as in the app: a follow-up after a visit, a new showing time after a no-show.
     return r.ok ? { ...r, redirect: `${V.leadPath(r.lead)}?done=${came ? "showing_came#follow-up" : "showing_noshow#viewing"}` } : r;
   });
-  write("follow-up/postpone", (req, lead, version) => Leads.postponeFollowUp(pool, actor(req), lead.id, { days: 1, version }), "follow_up");
+  write("follow-up/postpone", async (req, lead, version) => {
+    const r = await Leads.postponeFollowUp(pool, actor(req), lead.id, { days: 1, version, expected: expectedOf(req.body) });
+    if (!r.ok || r.lead.follow_up_kind !== "viewing") return r;
+    return { ...r, draft: { ...Viewings.movedNotice(r.lead, actor(req), langOf(req)), heading: L(langOf(req), "المعاينة اتأجلت. ابعت للعميل الميعاد الجديد", "Showing moved. Send the client the new time") } };
+  }, "follow_up");
   write("note", (req, lead, version) => Leads.addNote(pool, actor(req), lead.id, req.body.text, { version }), "note");
   // Same call as the app: POST contacted with an optional outcome ("answered" or "no_answer"; anything else is refused).
   write("contacted", (req, lead, version) => {

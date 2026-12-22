@@ -26,13 +26,25 @@ const unitStatus = (status, lang) => ({
   archived: L(lang, "مؤرشفة", "Archived")
 })[status] || status;
 
+const contactLabels = (lang) => ({
+  answered: L(lang, "اتصلت ورد", "Called: answered"),
+  no_answer: L(lang, "اتصلت ومردش", "Called: no answer"),
+  whatsapp: L(lang, "واتساب", "WhatsApp"),
+  meeting: L(lang, "مقابلة", "Meeting"),
+  follow_up: L(lang, "متابعة بعدين", "Follow up later")
+});
+
 const eventLine = (e, lang) => {
   const d = e.data || {};
   switch (e.kind) {
     case "created":
       return L(lang, "🆕 اتسجل", "🆕 Added");
     case "edited":
-      return html`${L(lang, "✏️ الاسم:", "✏️ Name:")} ${phoneOrText(d.name || "")}`;
+      if (d.name) return html`${L(lang, "✏️ الاسم:", "✏️ Name:")} ${phoneOrText(d.name)}`;
+      // Old and new numbers are only sent to those who may see them.
+      return d.phone_to
+        ? html`${L(lang, "الموبايل اتغير:", "Phone changed:")} <bdi dir="ltr">${d.phone_from ? `+${d.phone_from} → ` : ""}+${d.phone_to}</bdi>`
+        : L(lang, "الموبايل اتغير", "Phone changed");
     case "note":
       return `📝 ${d.text || L(lang, "(اتمسحت الملاحظة)", "(note cleared)")}`;
     case "flag":
@@ -43,6 +55,12 @@ const eventLine = (e, lang) => {
       return L(lang, `⬅️ وحدة اتنقلت له: ${d.code}`, `⬅️ Unit moved to them: ${d.code}`);
     case "unit_moved_out":
       return L(lang, `➡️ وحدة اتنقلت منه: ${d.code}`, `➡️ Unit moved away: ${d.code}`);
+    case "contact":
+      return `${contactLabels(lang)[d.type] || d.type}${d.note ? `: ${d.note}` : ""}`;
+    case "phone_requested":
+      return L(lang, "طلب تغيير الموبايل", "Phone change requested");
+    case "phone_rejected":
+      return L(lang, "اترفض تغيير الموبايل", "Phone change rejected");
     default:
       return e.kind;
   }
@@ -152,6 +170,7 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
   web.post("/owners/requests/:id", async (req, res, next) => {
     const r = await Owners.decideRequest(pool, req.session.broker, req.params.id, req.body.decision === "approve");
     if (r.error === "forbidden") return res.status(403).send(L(langOf(req), "مش مسموحلك.", "Not allowed."));
+    if (r.error === "duplicate") return res.status(409).type("text").send(L(langOf(req), "الرقم ده بقى متسجل على مالك تاني. ارفض الطلب.", "This number now belongs to another owner. Reject the request."));
     if (r.error) return next();
     return res.redirect(303, "/app/owners/requests");
   });
@@ -176,7 +195,7 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
       nav: "units",
       body: html`<article class="owner-card" data-owner-profile="${owner.id}">
   ${req.query.saved ? Kit.notice({ tone: "ok", text: L(lang, "اتحفظ", "Saved") }) : ""}
-  ${req.query.requested ? Kit.notice({ tone: "ok", text: L(lang, "طلب تعديل الاسم اتبعت للموافقة", "Name change sent for approval") }) : ""}
+  ${req.query.requested ? Kit.notice({ tone: "ok", text: L(lang, "طلب التعديل اتبعت للموافقة", "Change sent for approval") }) : ""}
   <div class="owner-profile-grid">
     <header class="card owner-summary">
       <div class="owner-identity"><div><h1>${phoneOrText(owner.name) || L(lang, "بدون اسم", "No name")}</h1>${owner.code ? html`<small><bdi dir="ltr">${owner.code}</bdi></small>` : ""}</div>${owner.is_private ? html`<span class="uc-pill tone-accent">⭐ ${L(lang, "VIP", "VIP")}</span>` : ""}</div>
@@ -184,9 +203,12 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
       ${owner.flag ? html`<p class="notice warn">⚠️ ${owner.flag}</p>` : ""}
       ${owner.notes ? html`<p class="owner-notes">${owner.notes}</p>` : ""}
       ${lead && !isDataEntry(broker) ? html`<p data-owner-lead>🔗 ${L(lang, "هو كمان ليد", "Also a lead")}: <a href="/app/leads/L-${String(lead.ref).padStart(4, "0")}"><bdi dir="ltr">L-${String(lead.ref).padStart(4, "0")}</bdi></a></p>` : ""}
+      ${!lead && !isDataEntry(broker) && (owner.phones || []).length ? html`<p><a href="/app/leads/new?owner=${owner.id}" data-owner-create-lead>${L(lang, "اعمله ليد", "Create lead")}</a></p>` : ""}
     </header>
     <section class="card owner-units-panel">
       <h2>${L(lang, "وحداته", "Units")} <span class="ui-pill">${owner.units.length}</span></h2>
+      <p data-owner-summary>${["active", "sold", "rented"].map((s) => `${unitStatus(s, lang)}: ${owner.units.filter((u) => u.status === s).length}`).join(" · ")}</p>
+      ${!owner.is_private || isAgencyOwner(broker) ? html`<p><a href="/app/units/new?ownerId=${owner.id}" data-owner-add-unit>${L(lang, "ضيف وحدة", "Add unit")}</a></p>` : ""}
       <ul data-owner-units>${owner.units.map((u) => html`<li><a class="owner-unit-link" href="/app/units/${encodeURIComponent(u.code)}">
         <span>${u.compound ? html`<strong>${u.compound}</strong><small><bdi dir="ltr">${u.code}</bdi></small>` : html`<strong><bdi dir="ltr">${u.code}</bdi></strong>`}</span>
         <span class="ui-pill">${unitStatus(u.status, lang)}${u.is_private ? html` <span aria-label="${L(lang, "وحدة خاصة", "Private unit")}">🔒</span>` : ""}</span>
@@ -199,6 +221,11 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
     <p class="muted small">${L(lang, "الـ VIP بيخفي المالك وبياناته من كل حد غيرك. اختار الوحدات اللي تتخفي كمان:", "VIP hides the owner and their details from everyone but you. Choose which of their units to hide too:")}</p>
     ${owner.units.map((u) => html`<label class="row"><input type="checkbox" name="units" value="${u.code}" checked> ${u.code}${u.is_private ? " 🔒" : ""}</label>`)}
     <button type="submit" class="secondary">${L(lang, "⭐ خليه VIP", "Make VIP")}</button></form>` : ""}
+  ${owner.last_contacted_at ? html`<p data-owner-last-contact>${L(lang, "آخر تواصل", "Last contacted")}: ${stamp(owner.last_contacted_at, lang)}</p>` : ""}
+  ${owner.canEdit ? html`<details class="acc"><summary>${L(lang, "سجّل تواصل", "Log contact")}</summary><div class="acc-body"><form method="post" action="/app/owners/${owner.id}/contact" class="stack" data-owner-contact><input type="hidden" name="_csrf" value="${req.session.csrf}">
+    <label>${L(lang, "النتيجة", "Result")}<select name="type">${Object.entries(contactLabels(lang)).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select></label>
+    <label>${L(lang, "ملاحظة (اختياري)", "Note (optional)")}<input name="note" dir="auto" maxlength="500"></label>
+    ${Kit.button({ label: L(lang, "حفظ", "Save") })}</form></div></details>` : ""}
   ${owner.canEdit
     ? html`<details class="acc"><summary>${L(lang, "تعديل", "Edit")}</summary><div class="acc-body">
   <form method="post" action="/app/owners/${owner.id}" class="stack" data-owner-edit><input type="hidden" name="_csrf" value="${req.session.csrf}">
@@ -223,10 +250,18 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
     const r = await Owners.edit(pool, req.session.broker, req.params.id, req.body);
     const lang = langOf(req);
     if (r.error === "forbidden") return res.status(403).send(L(lang, "مش مسموحلك تعدّل ده.", "You cannot edit this owner."));
+    if (r.error === "duplicate" && !r.existingId) return res.status(409).type("text").send(L(lang, "الرقم ده متسجل قبل كده. كلّم مديرك.", "This number is already registered. Contact your manager."));
     if (r.error === "duplicate") return res.status(409).type("html").send(String(html`<p>${L(lang, "الموبايل ده موجود على مالك تاني:", "This phone already belongs to another owner:")} <a href="/app/owners/${r.existingId}">${phoneOrText(r.existingName) || L(lang, "بدون اسم", "No name")}</a></p>`));
     if (r.error === "bad_phone") return res.status(422).type("text").send(L(lang, "الموبايل مش صح.", "The phone is not valid."));
     if (r.error) return next();
     return res.redirect(303, `/app/owners/${req.params.id}?${r.name_requested ? "requested=1" : "saved=1"}`);
+  });
+
+  web.post("/owners/:id/contact", async (req, res, next) => {
+    const r = await Owners.logContact(pool, req.session.broker, req.params.id, req.body);
+    if (r.error === "forbidden") return res.status(403).send(L(langOf(req), "مش مسموحلك.", "Not allowed."));
+    if (r.error) return next();
+    return res.redirect(303, `/app/owners/${req.params.id}?saved=1`);
   });
 
   // The agency owner marks a profile private or public again.

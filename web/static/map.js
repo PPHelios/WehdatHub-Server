@@ -190,6 +190,7 @@
 
     function load(first) {
       var id = ++pending;
+      drawerReq++; // the open list belongs to the old filters: it is asked for again with the new pins
       root.classList.add("is-busy"); // the map shows a spinner while the pins load
       fetch("/app/map/pins?" + query(), { credentials: "same-origin", headers: { Accept: "application/json" } })
         .then(function (r) { return r.json(); })
@@ -207,32 +208,55 @@
             saved = null;
             var hit = sp && pinsData.concat(idleData).filter(function (p) { return p.id === sp; })[0];
             if (hit) openDrawer(hit, true);
+          } else if (openId !== null) {
+            var open = pinsData.concat(idleData).filter(function (p) { return p.id === openId; })[0];
+            if (open) openDrawer(open, true); else closeDrawer();
           }
           remember();
         })
-        .catch(function () { countEl.textContent = tr.loadFail || ""; })
+        .catch(function () {
+          if (id !== pending) return;
+          countEl.textContent = tr.loadFail || "";
+          if (openId !== null) drawerBody.textContent = tr.loadFail || "";
+        })
         .finally(function () { if (id === pending) root.classList.remove("is-busy"); });
     }
 
+    var drawerReq = 0, closeTimer = null; // only the newest place's answer is shown
     function openDrawer(p, quiet) {
+      var id = ++drawerReq;
+      clearTimeout(closeTimer);
       drawerTitle.textContent = lang === "en" ? p.name_en || p.name_ar : p.name_ar || p.name_en;
       drawerBody.innerHTML = "";
       drawer.hidden = false;
       requestAnimationFrame(function () { drawer.classList.add("open"); });
       var q = query();
       fetch("/app/map/place/" + p.id + (q ? "?" + q : ""), { credentials: "same-origin" })
-        .then(function (r) { return r.text(); })
-        .then(function (h) { drawerBody.innerHTML = h; })
-        .catch(function () { drawerBody.textContent = tr.loadFail || ""; });
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(function (h) {
+          if (id !== drawerReq) return;
+          drawerBody.innerHTML = h;
+          var shown = drawerBody.querySelectorAll("[data-unit]").length;
+          if (shown && p.n > shown) {
+            var note = document.createElement("p");
+            note.className = "muted small";
+            note.setAttribute("data-drawer-limit", "");
+            note.textContent = lang === "en" ? "Showing " + shown + " of " + p.n + " matching units" : "معروض " + shown + " من " + p.n + " وحدة مطابقة";
+            drawerBody.insertBefore(note, drawerBody.firstChild);
+          }
+        })
+        .catch(function () { if (id === drawerReq) drawerBody.textContent = tr.loadFail || ""; });
       if (!quiet) map.panTo([p.lat, p.lng]);
       openId = p.id;
       remember();
     }
     function closeDrawer() {
+      drawerReq++;
       drawer.classList.remove("open");
       openId = null;
       remember();
-      setTimeout(function () { drawer.hidden = true; }, 200);
+      clearTimeout(closeTimer);
+      closeTimer = setTimeout(function () { drawer.hidden = true; }, 200);
     }
     app.querySelector("[data-drawer-close]").addEventListener("click", closeDrawer);
     map.on("click", closeDrawer);

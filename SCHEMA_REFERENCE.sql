@@ -936,7 +936,10 @@ CREATE TABLE IF NOT EXISTS public.notifications (
   buttons jsonb,
   push jsonb,
   urgent boolean DEFAULT false NOT NULL,
-  claimed_at timestamp with time zone
+  claimed_at timestamp with time zone,
+  target_viewing_id uuid,
+  target_at timestamp with time zone,
+  target_kind text
 );
 
 CREATE TABLE IF NOT EXISTS public.push_subscriptions (
@@ -2876,11 +2879,11 @@ ALTER TABLE map_places ADD CONSTRAINT map_places_lat_check CHECK (((lat >= (21):
 ALTER TABLE map_places ADD CONSTRAINT map_places_lng_check CHECK (((lng >= (24)::double precision) AND (lng <= (37)::double precision)));
 ALTER TABLE map_places ADD CONSTRAINT map_places_source_check CHECK ((source = ANY (ARRAY['seed'::text, 'manual'::text])));
 ALTER TABLE notifications ADD CONSTRAINT notifications_channel_check CHECK ((channel = ANY (ARRAY['whatsapp'::text, 'webpush'::text, 'inbox'::text, 'telegram'::text, 'apppush'::text])));
-ALTER TABLE notifications ADD CONSTRAINT notifications_reason_check CHECK ((reason = ANY (ARRAY['chosen'::text, 'fallback'::text, 'no_credits'::text, 'window_closed'::text, 'quiet_hours'::text, 'merged'::text, 'no_push'::text, 'not_linked'::text, 'switched_off'::text, 'batched'::text, 'policy_off'::text, 'retry'::text, 'send_failed'::text, 'recovered'::text])));
+ALTER TABLE notifications ADD CONSTRAINT notifications_reason_check CHECK ((reason = ANY (ARRAY['chosen'::text, 'fallback'::text, 'no_credits'::text, 'window_closed'::text, 'quiet_hours'::text, 'merged'::text, 'no_push'::text, 'not_linked'::text, 'switched_off'::text, 'batched'::text, 'policy_off'::text, 'retry'::text, 'send_failed'::text, 'recovered'::text, 'obsolete'::text, 'dismissed'::text])));
 ALTER TABLE notifications ADD CONSTRAINT notifications_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'held'::text, 'queued'::text, 'sent'::text, 'failed'::text, 'skipped'::text])));
 ALTER TABLE notifications ADD CONSTRAINT notifications_url_check CHECK (((url IS NULL) OR (url ~~ '/app/%'::text)));
 ALTER TABLE ops_daily ADD CONSTRAINT ops_daily_kind_check CHECK ((kind = ANY (ARRAY['job'::text, 'route'::text])));
-ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_kind_check CHECK ((kind = 'rename'::text));
+ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_kind_check CHECK ((kind = ANY (ARRAY['rename'::text, 'phone'::text])));
 ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])));
 ALTER TABLE passkey_challenges ADD CONSTRAINT passkey_challenges_kind_check CHECK ((kind = ANY (ARRAY['register'::text, 'login'::text])));
 ALTER TABLE payments ADD CONSTRAINT payments_amount_egp_check CHECK ((amount_egp > 0));
@@ -2965,7 +2968,7 @@ ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_owner_name_check CHECK ((
 ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_phone_e164_check CHECK ((length(phone_e164) <= 20));
 ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_tier_check CHECK ((tier = ANY (ARRAY['solo'::text, 'team'::text])));
 ALTER TABLE unit_access_requests ADD CONSTRAINT unit_access_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'declined'::text])));
-ALTER TABLE unit_owner_events ADD CONSTRAINT unit_owner_events_kind_check CHECK ((kind = ANY (ARRAY['created'::text, 'edited'::text, 'note'::text, 'flag'::text, 'unit_linked'::text, 'unit_moved_in'::text, 'unit_moved_out'::text, 'rename_requested'::text, 'rename_approved'::text, 'rename_rejected'::text])));
+ALTER TABLE unit_owner_events ADD CONSTRAINT unit_owner_events_kind_check CHECK ((kind = ANY (ARRAY['created'::text, 'edited'::text, 'note'::text, 'flag'::text, 'unit_linked'::text, 'unit_moved_in'::text, 'unit_moved_out'::text, 'rename_requested'::text, 'rename_approved'::text, 'rename_rejected'::text, 'phone_requested'::text, 'phone_rejected'::text, 'contact'::text])));
 ALTER TABLE unit_photo_uploads ADD CONSTRAINT unit_photo_uploads_key_check CHECK (((length(key) >= 8) AND (length(key) <= 64)));
 ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_kind_check CHECK ((kind = ANY (ARRAY['price_change'::text, 'sold'::text, 'unavailable'::text])));
 ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_status_check CHECK ((status = ANY (ARRAY['open'::text, 'resolved'::text, 'dismissed'::text])));
@@ -2973,7 +2976,7 @@ ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_suggested_currency_check CH
 ALTER TABLE viewings ADD CONSTRAINT viewings_client_note_check CHECK (((client_note IS NULL) OR (length(client_note) <= 300)));
 ALTER TABLE viewings ADD CONSTRAINT viewings_lang_check CHECK ((lang = ANY (ARRAY['ar'::text, 'en'::text])));
 ALTER TABLE viewings ADD CONSTRAINT viewings_place_check CHECK (((place IS NULL) OR (length(place) <= 200)));
-ALTER TABLE viewings ADD CONSTRAINT viewings_status_check CHECK ((status = ANY (ARRAY['proposed'::text, 'confirmed'::text, 'reschedule'::text, 'cancelled'::text])));
+ALTER TABLE viewings ADD CONSTRAINT viewings_status_check CHECK ((status = ANY (ARRAY['proposed'::text, 'confirmed'::text, 'reschedule'::text, 'cancelled'::text, 'attended'::text, 'no_show'::text])));
 ALTER TABLE wa_login_requests ADD CONSTRAINT wa_login_requests_phone_normalized_check CHECK ((length(phone_normalized) <= 20));
 ALTER TABLE web_imports ADD CONSTRAINT web_imports_kind_check CHECK ((kind = ANY (ARRAY['excel'::text, 'group'::text, 'leads'::text, 'cold_calls'::text])));
 ALTER TABLE web_imports ADD CONSTRAINT web_imports_status_check CHECK ((status = ANY (ARRAY['processing'::text, 'ready'::text, 'applying'::text, 'applied'::text, 'failed'::text])));
@@ -3135,6 +3138,7 @@ ALTER TABLE map_places ADD CONSTRAINT map_places_subzone_id_fkey FOREIGN KEY (su
 ALTER TABLE notifications ADD CONSTRAINT notifications_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE notifications ADD CONSTRAINT notifications_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE notifications ADD CONSTRAINT notifications_merged_into_fkey FOREIGN KEY (merged_into) REFERENCES notifications(id) ON DELETE SET NULL;
+ALTER TABLE notifications ADD CONSTRAINT notifications_target_viewing_id_fkey FOREIGN KEY (target_viewing_id) REFERENCES viewings(id) ON DELETE SET NULL;
 ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_decided_by_fkey FOREIGN KEY (decided_by) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE SET NULL;

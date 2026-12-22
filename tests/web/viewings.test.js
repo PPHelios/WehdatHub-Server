@@ -225,3 +225,15 @@ test("reassigned lead's viewing invite shows the current active broker while kee
   expect(v.broker_name).toBe(colleagueRow.name);
   expect(v.broker_phone).toBe(colleagueRow.phone);
 });
+
+test("asking for another time replaces the appointment follow-up with a call to make now", async () => {
+  await h.insertListing({ code: "HP-7" });
+  const l = await lead();
+  const at = future();
+  const r = await Viewings.schedule(h.pool, broker(), l.ref, { at, listingCode: "HP-7", version: l.version });
+  const token = r.url.split("/app/v/")[1];
+  expect((await Viewings.respond(h.pool, token, { action: "reschedule", note: "بعد المغرب" })).ok).toBe(true);
+  const [row] = await h.query("SELECT follow_up_kind, next_follow_up_at FROM leads WHERE id = $1", [l.id]);
+  expect(row.follow_up_kind).toBe("call");
+  expect(new Date(row.next_follow_up_at).getTime()).toBeLessThan(at.getTime());
+});

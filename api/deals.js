@@ -162,10 +162,11 @@ function register(api, { pool }) {
     const b = req.session.broker;
     const body = req.body || {};
     const input = inputFromForm(body, b);
-    if (!input.mode && !input.sides && !input.financeDraft) return res.status(422).json({ error: "commission_missing" });
+    if (!input.mode && !input.sides && input.status !== "pending") return res.status(422).json({ error: "commission_missing" });
     const idem = /^[0-9a-f]{16}$/.test(String(body.idem || "")) ? `app:${b.id}:${body.idem}` : null;
     const r = await Deals.createDeal(pool, b, input, { idemKey: idem });
     if (r.ok) return res.json({ ok: true, ref: Deals.refLabel(r.deal.ref), duplicate: !!r.duplicate });
+    if (r.warning) return res.status(409).json({ warning: r.warning, deals: r.deals || [], message: require("../lib/errorText").of(r.warning, b.preferred_lang || "ar") });
     return res.status(r.error === "forbidden" ? 403 : r.error === "unit_conflict" ? 409 : 422).json({ error: r.error || "failed" });
   });
 
@@ -187,14 +188,22 @@ function register(api, { pool }) {
     const deal = await Deals.getDeal(pool, b, req.params.ref);
     if (!deal) return res.status(404).json({ error: "not_found" });
     const body = req.body || {};
-    const signing = deal.finance_draft && body.status === "signed";
+    const signing = (deal.finance_draft || deal.status === "pending") && body.status === "signed";
     const commission = signing && String(body.commission || "").trim() ? parseCommission(String(body.commission)) : null;
     if (signing && body.commission && !commission) return fail(res, { error: "commission_missing" });
     const r = await Deals.updateDeal(pool, b, deal.id, {
-      status: body.status, confirmReopen: body.confirm === true || body.confirm === "1",
+      status: body.status,
+      confirmReopen: body.confirm === true || body.confirm === "1",
+      confirmDuplicate: body.confirmDuplicate === true || body.confirmDuplicate === "1" || body.confirm_duplicate === "1",
+      confirmLeadSecondUnit: body.confirmLeadSecondUnit === true || body.confirmLeadSecondUnit === "1" || body.confirm_lead_second_unit === "1",
+      confirmRestoreCommission: body.confirmRestoreCommission === true || body.confirmRestoreCommission === "1" || body.confirm_restore_commission === "1",
+      relistUnit: body.relistUnit === true || body.relistUnit === "1" || body.relist_unit === "1",
+      restoreLead: body.restoreLead === undefined ? true : !(body.restoreLead === false || body.restoreLead === "0"),
+      idemKey: typeof body.idem === "string" && /^[\w-]{8,64}$/.test(body.idem) ? body.idem : undefined,
       markSold: signing && (body.markSold === true || body.markSold === "1"), ...commission
     }, { version: body.version ?? deal.version });
-    return r.ok || r.unchanged ? res.json({ ok: true }) : r.conflict ? res.status(409).json({ error: "conflict" }) : fail(res, r);
+    if (r.warning) return res.status(409).json({ warning: r.warning, deals: r.deals || [], message: require("../lib/errorText").of(r.warning, b.preferred_lang || "ar") });
+    return r.ok || r.unchanged ? res.json({ ok: true, ...(r.cancelledCommissionId ? { cancelledCommissionId: r.cancelledCommissionId } : {}) }) : r.conflict ? res.status(409).json({ error: "conflict" }) : fail(res, r);
   });
 
   api.get("/commissions", async (req, res) => {

@@ -21,7 +21,16 @@ function register(api, { pool }) {
     // Managers: "mine" when the related lead is theirs, the related unit is theirs, or nothing related; else "agency".
     const manager = Authz.isManager(broker);
     return res.json({
-      items: rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, url: r.url, created_at: r.created_at, read: Boolean(r.read_at), followUpRef: r.follow_up_ref ? refLabel(r.follow_up_ref) : null, ...(manager ? { scope: Notifications.scopeOf(r, broker) } : {}) })),
+      items: rows.map((r) => ({
+        id: r.id, kind: r.kind, title: r.title, body: r.body, url: r.url, created_at: r.created_at, read: Boolean(r.read_at),
+        followUpRef: r.follow_up_ref ? refLabel(r.follow_up_ref) : null,
+        targetViewingId: r.target_viewing_id || null,
+        targetEventId: r.target_event_id || null,
+        targetAt: r.target_at ? new Date(r.target_at).toISOString() : null,
+        targetKind: r.target_kind || null,
+        phone: r.follow_up_ref && r.target_phone ? r.target_phone : null,
+        ...(manager ? { scope: Notifications.scopeOf(r, broker) } : {})
+      })),
       page,
       more,
       unread

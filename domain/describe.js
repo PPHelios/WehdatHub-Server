@@ -310,7 +310,11 @@ function internalLines(l, lang = "ar") {
   ].filter(Boolean);
 }
 
-const STATUS_LABELS = { active: ["🟢 متاحة", "🟢 Available"], sold: ["🔴 اتباعت", "🔴 Sold"], archived: ["📁 أرشيف", "📁 Archived"], draft: ["📝 مسودة", "📝 Draft"] };
+const STATUS_LABELS = { active: ["🟢 متاحة", "🟢 Available"], sold: ["🔴 اتباعت", "🔴 Sold"], rented: ["🔴 اتأجرت", "🔴 Rented"], archived: ["📁 أرشيف", "📁 Archived"], draft: ["📝 مسودة", "📝 Draft"] };
+function statusLabel(l, lang = "ar") {
+  const key = l?.status === "sold" && l?.listing_type === "rent" ? "rented" : (l?.status || "active");
+  return pick(STATUS_LABELS[key] || STATUS_LABELS.active, lang);
+}
 
 function confirmedLine(l, lang = "ar") {
   if (!l.confirmed_at) return null;
@@ -322,7 +326,7 @@ function confirmedLine(l, lang = "ar") {
 
 /** Broker card: code, status, every fact, internal data. */
 function brokerCard(l, { lang = "ar" } = {}) {
-  const status = pick(STATUS_LABELS[l.status || "active"], lang);
+  const status = statusLabel(l, lang);
   const head = [`🔑 \`${l.code}\``, status, confirmedLine(l, lang)].filter(Boolean).join(" · ");
   return [head, ...factLines(l, lang, { markMissing: true }), ...internalLines(l, lang)].join("\n");
 }

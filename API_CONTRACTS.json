@@ -497,6 +497,7 @@
       "cairoDayAt": ["now", "daysAhead", "hour"],
       "fromCairoLocal": ["text"],
       "toCairoLocal": ["at"],
+      "addCairoDays": ["at", "days"],
       "nextHourLocal": ["now"],
       "cairoDay": ["now"],
       "cairoMidnight": ["ymd"],
@@ -2521,7 +2522,6 @@
       "scopeWhere": ["actor", "seeAll", "f"],
       "openShowingAt": ["pool", "agencyId", "leadId"],
       "HOME_CALL_TABS": "Object",
-      "HOME_SHOWING_AT": "String",
       "DISTRIBUTE_BATCH": "Number",
       "windowFilter": ["window", "now"],
       "nudgeLead": ["pool", "actor", "refOrId", "params"],
@@ -2556,6 +2556,8 @@
       "setLang": ["pool", "actor", "key", "lang", "params"],
       "undoMany": ["pool", "actor", "eventIds", "params"],
       "recordDeal": ["client", "actor", "leadId", "params", "now"],
+      "liveDealsForLead": ["client", "agencyId", "leadId", "excludeDealId"],
+      "restoreDealStage": ["client", "actor", "leadId", "params"],
       "undo": ["pool", "actor", "eventId", "params"],
       "noteRequest": ["pool", "actor", "key", "filters", "params"],
       "logMatchSent": ["pool", "actor", "key", "listing", "params"],
@@ -2572,7 +2574,8 @@
       "creatorsFor": ["pool", "agencyId"],
       "timeline": ["pool", "actor", "key", "params"],
       "releaseBrokerLeads": ["db", "agencyId", "brokerId", "params"],
-      "alertReleased": ["pool", "agencyId", "gone", "released", "now"]
+      "alertReleased": ["pool", "agencyId", "gone", "released", "now"],
+      "HOME_SHOWING_AT": "String"
     },
     "services/leases.js": {
       "unassignedCount": ["db", "actor"],
@@ -3104,8 +3107,10 @@
       "purgeJob": []
     },
     "services/unitOwners.js": {
+      "CONTACT_TYPES": "Array",
+      "logContact": ["pool", "viewer", "ownerId", "params"],
       "nextCode": ["db", "agencyId"],
-      "requestRename": ["db", "broker", "owner", "newName", "params"],
+      "requestRename": ["db", "broker", "owner", "newName", "opts"],
       "approversFor": ["db", "owner"],
       "canDecide": ["pool", "viewer", "owner"],
       "pendingFor": ["pool", "viewer"],
@@ -3113,6 +3118,7 @@
       "suggest": ["pool", "viewer", "q", "params"],
       "warnVipLink": ["db", "broker", "owner", "listing"],
       "findByPhone": ["db", "agencyId", "phone"],
+      "findVisibleByPhone": ["db", "viewer", "phone"],
       "findOrCreate": ["db", "agencyId", "params"],
       "renameFromDraft": ["db", "broker", "phone", "name", "params"],
       "syncFromListing": ["db", "broker", "listing", "params"],
@@ -3177,6 +3183,8 @@
       "latestFor": ["db", "agencyId", "leadId"],
       "schedule": ["pool", "actor", "leadKey", "params"],
       "cancel": ["pool", "actor", "viewingId", "params"],
+      "recordOutcome": ["pool", "actor", "viewingId", "params"],
+      "movedNotice": ["lead", "actor", "fallback"],
       "byToken": ["db", "token"],
       "isLive": ["v", "now"],
       "respond": ["pool", "token", "params"],

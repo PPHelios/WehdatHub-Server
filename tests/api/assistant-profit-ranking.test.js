@@ -221,3 +221,18 @@ describe("ranking board: deal count and EGP value per broker", () => {
     expect(board.rows[0].valueLabel).toMatch(/^3 · [\d,]+ ج\.م$/);
   });
 });
+
+test("collected on a developer-commission unit saves as Signed; a second live deal on a unit asks, then saves when confirmed", async () => {
+  const { admin, broker } = await seed();
+  const [bd] = await h.query("SELECT d.status FROM deals d WHERE d.agency_id = $1 AND d.unit_code = 'BD-1'", [admin.agency_id]);
+  expect(bd.status).toBe("signed");
+  const lead = (await Leads.captureLead(h.pool, broker, { phones: "01099990099", name: "Again" })).lead;
+  const input = { leadKey: lead.ref, unitCode: "RS-1", mode: "pct", pct: 2, closingBrokerId: broker.id, status: "signed" };
+  expect(await Deals.createDeal(h.pool, admin, input)).toMatchObject({ warning: "duplicate_live_unit" });
+  const web = await require("../harness/web").signIn(h, "admin");
+  const body = { _csrf: web.csrf, lead: `L-${String(lead.ref).padStart(4, "0")}`, unit: "RS-1", commission: "2%", status: "signed" };
+  const asked = await web.agent.post("/app/deals/new").type("form").send(body);
+  expect(asked.status).toBe(409);
+  expect(asked.text).toContain('name="confirm_duplicate"');
+  expect((await web.agent.post("/app/deals/new").type("form").send({ ...body, confirm_duplicate: "1" })).status).toBe(303);
+});

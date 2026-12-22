@@ -110,12 +110,22 @@ async function refreshExpected(db, deal, { force = false } = {}) {
 async function onDealChanged(db, deal, opts = {}) {
   if (deal.status === "cancelled") {
     await db.query("UPDATE commissions SET status = 'cancelled', updated_at = now(), version = version + 1 WHERE deal_id = $1 AND status IN ('expected', 'claimable', 'claimed')", [deal.id]);
-    return;
+    return { cancelled: true };
   }
-  const c = (await db.query("SELECT id FROM commissions WHERE deal_id = $1", [deal.id])).rows[0];
+  const c = (await db.query("SELECT id, status, claimed_at, paid_amount FROM commissions WHERE deal_id = $1 AND agency_id = $2 FOR UPDATE", [deal.id, deal.agency_id])).rows[0];
   if (!c) {
     await ensureForDeal(db, deal);
-    return;
+    return {};
+  }
+  if (c.status === "cancelled") {
+    if (!opts.restoreCancelled) return { cancelledCommissionId: c.id };
+    const terms = (await db.query("SELECT claim_trigger FROM commission_terms WHERE project_id = (SELECT project_id FROM commissions WHERE id = $1)", [c.id])).rows[0];
+    const nextStatus = Number(c.paid_amount) > 0 ? "partial" : c.claimed_at ? "claimed" : (terms?.claim_trigger === "contract" && ["signed", "paid"].includes(deal.status)) ? "claimable" : "expected";
+    await db.query(
+      "UPDATE commissions SET status = $2, claimable_at = CASE WHEN $2 = 'claimable' AND claimable_at IS NULL THEN now() ELSE claimable_at END, updated_at = now(), version = version + 1 WHERE id = $1",
+      [c.id, nextStatus]
+    );
+    return { restoredCommissionId: c.id };
   }
   await refreshExpected(db, deal, opts);
   if (["signed", "paid"].includes(deal.status)) {
@@ -125,6 +135,7 @@ async function onDealChanged(db, deal, opts = {}) {
       [deal.id]
     );
   }
+  return {};
 }
 
 /** Deals recorded before the tracker (or before their project was set up) get their row. */

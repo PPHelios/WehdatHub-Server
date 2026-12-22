@@ -40,7 +40,9 @@ const REASON = {
   send_failed: ["فشل الإرسال", "send failed"],
   batched: ["متجمعة مع غيرها", "batched"],
   policy_off: ["مقفولة من سياسة الشركة", "switched off by the office policy"],
-  crm_owner: ["تنبيه المالك", "owner alert"]
+  crm_owner: ["تنبيه المالك", "owner alert"],
+  obsolete: ["الميعاد اتغيّر أو اتلغى", "appointment changed or cancelled"],
+  dismissed: ["التنبيه اتمسح", "notification dismissed"]
 };
 const STATUS = {
   sent: ["اتبعت", "Sent"],
@@ -72,10 +74,13 @@ function register(web, { pool, page }) {
   ${r.body ? html`<div class="pre">${r.body}</div>` : ""}
   <time class="ui-card-sub" datetime="${new Date(r.created_at).toISOString()}" title="${when(r.created_at)}">${Ui.friendlyTime(r.created_at, lang)}</time>
   <div class="notification-entry-actions">
-  ${r.follow_up_ref
-    ? html`<form method="post" action="/app/leads/${refLabel(r.follow_up_ref)}/follow-up/done"><button type="submit" class="ui-btn sm">${icon("check", 16)} ${L(lang, "خلصت", "Done")}</button></form>
-    <form method="post" action="/app/leads/${refLabel(r.follow_up_ref)}/follow-up/postpone"><button type="submit" class="ui-btn quiet sm">${icon("calendar", 16)} ${L(lang, "أجّل يوم", "Postpone a day")}</button></form>`
-    : ""}
+  ${r.follow_up_ref && r.target_kind === "viewing"
+    ? html`${r.target_phone ? Kit.button({ href: `tel:+${r.target_phone}`, label: L(lang, "اتصل بالعميل", "Call client"), size: "sm", icon: "phone" }) : ""}
+    ${Kit.button({ href: `/app/leads/${refLabel(r.follow_up_ref)}#viewing`, label: L(lang, "غيّر الميعاد", "Reschedule"), variant: "quiet", size: "sm", icon: "calendar" })}`
+    : r.follow_up_ref
+      ? html`<form method="post" action="/app/leads/${refLabel(r.follow_up_ref)}/follow-up/done"><input type="hidden" name="expected_at" value="${r.target_at ? new Date(r.target_at).toISOString() : ""}"><input type="hidden" name="expected_kind" value="${r.target_kind || "call"}"><input type="hidden" name="expected_event_id" value="${r.target_event_id || ""}"><button type="submit" class="ui-btn sm">${icon("check", 16)} ${L(lang, "خلصت", "Done")}</button></form>
+      <form method="post" action="/app/leads/${refLabel(r.follow_up_ref)}/follow-up/postpone"><input type="hidden" name="expected_at" value="${r.target_at ? new Date(r.target_at).toISOString() : ""}"><input type="hidden" name="expected_kind" value="${r.target_kind || "call"}"><input type="hidden" name="expected_event_id" value="${r.target_event_id || ""}"><button type="submit" class="ui-btn quiet sm">${icon("calendar", 16)} ${L(lang, "أجّل يوم", "Postpone a day")}</button></form>`
+      : ""}
   ${r.url
     ? html`<form method="post" action="/app/notifications/${r.id}/open"><button type="submit" class="ui-btn sm${r.follow_up_ref ? " quiet" : ""}">${L(lang, "افتح", "Open")}</button></form>`
     : ""}

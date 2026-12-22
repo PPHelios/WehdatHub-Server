@@ -58,6 +58,29 @@ const cleanText = (v, max) => {
 };
 
 class DealConflict extends Error {}
+const isLive = (status) => status === "signed" || status === "paid";
+const isReusableModel = (unit) => unit?.inventory_type === "developer_model";
+
+async function findLiveConflicts(client, agencyId, { leadId = null, listingId = null, excludeDealId = null } = {}) {
+  const sameUnitDeals = [];
+  const otherUnitLeadDeals = [];
+  if (listingId) {
+    const params = [agencyId, listingId];
+    let sql = "SELECT id, ref, status, deal_type, unit_code, closed_at FROM deals WHERE agency_id = $1 AND listing_id = $2 AND status IN ('signed', 'paid')";
+    if (excludeDealId) { params.push(excludeDealId); sql += " AND id <> $3"; }
+    sameUnitDeals.push(...(await client.query(`${sql} ORDER BY created_at DESC LIMIT 5`, params)).rows);
+  }
+  if (leadId) {
+    const params = [agencyId, leadId];
+    let sql = "SELECT id, ref, status, deal_type, unit_code, listing_id, closed_at FROM deals WHERE agency_id = $1 AND lead_id = $2 AND status IN ('signed', 'paid')";
+    if (excludeDealId) { params.push(excludeDealId); sql += " AND id <> $3"; }
+    const rows = (await client.query(`${sql} ORDER BY created_at DESC LIMIT 5`, params)).rows;
+    if (listingId) {
+      otherUnitLeadDeals.push(...rows.filter((r) => r.listing_id && r.listing_id !== listingId));
+    }
+  }
+  return { sameUnitDeals, otherUnitLeadDeals };
+}
 
 async function activeBroker(db, agencyId, id) {
   if (!id || !UUID.test(String(id))) return null;
@@ -104,12 +127,16 @@ async function prepare(pool, actor, input = {}) {
   if (sides?.error) return { error: sides.error };
   if (sides) input = { ...input, mode: sides.mode, pct: sides.pct, amount: sides.amount };
   const money = Commission.compute({ price, mode: input.mode, pct: input.pct, amount: input.amount, external: input.external, closingBrokerId: closer.id, splits });
-  const errors = input.financeDraft && !input.mode ? money.errors.filter((error) => error !== "commission_missing") : money.errors;
+  const targetStatus = input.status === "paid" ? "paid" : STATUSES.includes(input.status) && input.status !== "cancelled" ? input.status : "pending";
+  const errors = targetStatus === "pending" && !input.mode ? money.errors.filter((error) => error !== "commission_missing") : money.errors;
   if (errors.length) return { error: errors[0], errors };
 
-  const mayMarkSold = Boolean(unit && unit.status === "active" && Authz.canEdit(actor, unit));
-  if (!input.financeDraft && input.markSold === true && unit && !mayMarkSold) return { error: unit.status === "active" ? "unit_not_yours" : "unit_not_active", code: unit.code };
-  const markSold = input.markSold === undefined ? mayMarkSold : Boolean(input.markSold) && mayMarkSold;
+  if (targetStatus === "paid" && !(await require("./dealMoney").canRecordMoney(pool, actor))) {
+    return { error: "status_from_money" };
+  }
+  const mayMarkSold = Boolean(unit && unit.status === "active" && !isReusableModel(unit) && Authz.canEdit(actor, unit));
+  if (isLive(targetStatus) && input.markSold === true && unit && !mayMarkSold) return { error: unit.status === "active" ? "unit_not_yours" : "unit_not_active", code: unit.code };
+  const markSold = isLive(targetStatus) && (input.markSold === undefined ? mayMarkSold : Boolean(input.markSold) && mayMarkSold);
   const dealType = ["sale", "rent"].includes(input.dealType) ? input.dealType : unit?.listing_type === "rent" || lead.kind === "tenant" ? "rent" : "sale";
   let market = null;
   if (unit) {
@@ -161,10 +188,12 @@ async function prepare(pool, actor, input = {}) {
       closingBrokerId: closer.id,
       markSold,
       mayMarkSold,
-      financeDraft: input.financeDraft === true,
+      financeDraft: input.financeDraft === true && targetStatus === "pending",
       // Collected is not typed: asking for it records the whole commission as received (createDeal), when this person records money.
-      status: input.financeDraft ? "pending" : input.status === "paid" ? "signed" : STATUSES.includes(input.status) && input.status !== "cancelled" ? input.status : "pending",
-      collectAll: !input.financeDraft && input.status === "paid",
+      status: targetStatus === "paid" ? "signed" : targetStatus,
+      collectAll: targetStatus === "paid",
+      confirmDuplicate: input.confirmDuplicate === true,
+      confirmLeadSecondUnit: input.confirmLeadSecondUnit === true,
       notes: cleanText(input.notes, 1000)
     },
     input
@@ -187,12 +216,26 @@ async function createDeal(pool, actor, input, { idemKey = null, unitVersion = nu
   const d = prep.draft;
   try {
     return await withTransaction(pool, async (client) => {
-      // One writer per lead: a second tap waits here, then finds the first deal.
+      // Consistent lock order: lead first, then physical listing.
       const locked = await client.query("SELECT id, stage FROM leads WHERE " + Vis.leads("leads") + " AND id = $1 AND agency_id = $2 FOR UPDATE", [d.leadId, actor.agency_id]);
       if (!locked.rows.length) return { error: "lead_not_found" };
       if (idemKey) {
         const dup = await client.query("SELECT * FROM deals WHERE agency_id = $1 AND idem_key = $2", [actor.agency_id, idemKey]);
         if (dup.rows[0]) return { ok: true, deal: dup.rows[0], duplicate: true };
+      }
+      let lockedUnit = null;
+      if (d.listingId && d.unitCode) {
+        lockedUnit = await Store.findByCode(client, actor.agency_id, d.unitCode, { forUpdate: true });
+      }
+      if (isLive(d.status)) {
+        if (d.collectAll && !(await require("./dealMoney").canRecordMoney(client, actor))) return { error: "status_from_money" };
+        const conflicts = await findLiveConflicts(client, actor.agency_id, { leadId: d.leadId, listingId: d.listingId });
+        if (d.listingId && !isReusableModel(lockedUnit) && conflicts.sameUnitDeals.length && !d.confirmDuplicate) {
+          return { warning: "duplicate_live_unit", deals: conflicts.sameUnitDeals.map((r) => ({ id: r.id, ref: refLabel(r.ref), status: r.status, deal_type: r.deal_type, closed_at: r.closed_at })) };
+        }
+        if (conflicts.otherUnitLeadDeals.length && !d.confirmLeadSecondUnit) {
+          return { warning: "lead_other_unit_live", deals: conflicts.otherUnitLeadDeals.map((r) => ({ id: r.id, ref: refLabel(r.ref), status: r.status, unit_code: r.unit_code })) };
+        }
       }
       const lead = await Leads.getLead(client, actor, d.leadId);
       const seq = await client.query("UPDATE agencies SET deal_ref_seq = GREATEST(deal_ref_seq, COALESCE((SELECT max(ref) FROM deals WHERE agency_id = $1), 0)) + 1 WHERE id = $1 RETURNING deal_ref_seq", [actor.agency_id]);
@@ -236,21 +279,28 @@ async function createDeal(pool, actor, input, { idemKey = null, unitVersion = nu
       for (const s of d.shares) {
         await client.query("INSERT INTO deal_splits (deal_id, agency_id, broker_id, pct, amount) VALUES ($1, $2, $3, $4, $5)", [deal.id, actor.agency_id, s.brokerId, s.pct, s.amount]);
       }
-      if (d.financeDraft) return { ok: true, deal };
-      if (["signed", "paid"].includes(deal.status)) await snapshotFinanceRates(client, deal);
+      if (!isLive(deal.status)) {
+        if (!deal.finance_draft) await require("./commissions").ensureForDeal(client, deal);
+        return { ok: true, deal };
+      }
+      await snapshotFinanceRates(client, deal);
       // C8: a deal on a catalogue unit gets its developer commission row.
       await require("./commissions").ensureForDeal(client, deal);
       await Sides.ensureSideBalances(client, actor.agency_id, deal.id);
-      if (d.collectAll && await require("./dealMoney").canRecordMoney(client, actor)) {
+      if (d.collectAll) {
         await Sides.collectAll(client, actor, deal.id, `new-${deal.id}`, now);
-        Object.assign(deal, (await client.query("SELECT status, collected_at, version FROM deals WHERE id = $1", [deal.id])).rows[0]);
+        // With a developer commission still owed the deal stays Signed; it turns Collected when that money arrives.
+        Object.assign(deal, (await client.query("SELECT status, collected_at, version FROM deals WHERE id = $1 AND agency_id = $2", [deal.id, actor.agency_id])).rows[0]);
       }
-      await Leads.recordDeal(client, actor, d.leadId, { dealId: deal.id, ref: deal.ref, price: d.price, unitCode: d.unitCode }, now);
-      if (d.markSold) {
-        const listing = await Store.findByCode(client, actor.agency_id, d.unitCode, { forUpdate: true });
-        const res = listing ? await Store.applyListingPatch(client, actor, { listing, patch: { status: "sold" }, expectedVersion: unitVersion ?? d.unitVersion }) : { conflict: true };
+      let closedListingId = null;
+      let closedListingVersion = null;
+      if (d.markSold && lockedUnit && !isReusableModel(lockedUnit)) {
+        const res = await Store.applyListingPatch(client, actor, { listing: lockedUnit, patch: { status: "sold" }, expectedVersion: unitVersion ?? d.unitVersion });
         if (!res.listing) throw new DealConflict(res.forbidden ? "unit_not_yours" : "unit_conflict");
+        closedListingId = res.listing.id;
+        closedListingVersion = res.listing.version;
       }
+      await Leads.recordDeal(client, actor, d.leadId, { dealId: deal.id, ref: deal.ref, price: d.price, unitCode: d.unitCode, closedListingId, closedListingVersion }, now);
       return { ok: true, deal };
     });
   } catch (err) {
@@ -777,15 +827,29 @@ async function updateDeal(pool, actor, key, change = {}, { version = null, now =
     for (const s of computed.shares) if (!(await activeBroker(pool, actor.agency_id, s.brokerId)) && s.brokerId !== deal.closing_broker_id) return { error: "broker_not_found" };
   }
   return withTransaction(pool, async (client) => {
+    const { rows: [lockedDeal] } = await client.query("SELECT * FROM deals WHERE id = $1 AND agency_id = $2 FOR UPDATE", [deal.id, actor.agency_id]);
+    if (!lockedDeal) return { error: "not_found" };
+    if ((signingDraft || (version !== null && version !== undefined && version !== "")) && Number(version ?? lockedDeal.version) !== Number(lockedDeal.version)) {
+      return { conflict: true, deal: lockedDeal };
+    }
+    const nextStatus = change.status !== undefined ? change.status : lockedDeal.status;
+    const enteringLive = !isLive(lockedDeal.status) && isLive(nextStatus);
+    const leavingLive = isLive(lockedDeal.status) && !isLive(nextStatus);
+
+    // All refusal checks MUST happen before any destructive update (including clearSideBalances).
     if (money || (moved && ["pending", "cancelled"].includes(change.status))) {
-      await client.query("SELECT id FROM deals WHERE id = $1 AND agency_id = $2 FOR UPDATE", [deal.id, actor.agency_id]);
-      // The per-side amounts with nothing recorded yet are made again from the corrected deal; anything recorded locks the money.
-      await Sides.clearSideBalances(client, actor.agency_id, deal.id);
       const { rows: [balance] } = await client.query(
         "SELECT 1 FROM deal_money_balances WHERE deal_id = $1 AND agency_id = $2 LIMIT 1",
         [deal.id, actor.agency_id]
       );
-      if (balance && money) return { error: "money_balance_locked" };
+      if (balance && money) {
+        const { rows: [nonEmpty] } = await client.query(
+          `SELECT 1 FROM deal_money_balances b WHERE b.deal_id = $1 AND b.agency_id = $2
+            AND (b.idem_key NOT LIKE 'side:%' OR EXISTS (SELECT 1 FROM deal_money_entries e WHERE e.balance_id = b.id AND e.agency_id = b.agency_id)) LIMIT 1`,
+          [deal.id, actor.agency_id]
+        );
+        if (nonEmpty) return { error: "money_balance_locked" };
+      }
       if (balance && moved) {
         const { rows: [entry] } = await client.query(
           `SELECT 1 FROM deal_money_balances b JOIN deal_money_entries e ON e.balance_id = b.id AND e.agency_id = b.agency_id
@@ -794,18 +858,34 @@ async function updateDeal(pool, actor, key, change = {}, { version = null, now =
         );
         if (entry) return { error: "money_balance_locked" };
       }
+      await Sides.clearSideBalances(client, actor.agency_id, deal.id);
     }
+
+    let lockedUnit = null;
+    if ((enteringLive || leavingLive) && lockedDeal.listing_id && lockedDeal.unit_code) {
+      lockedUnit = await Store.findByCode(client, actor.agency_id, lockedDeal.unit_code, { forUpdate: true });
+    }
+    if (enteringLive) {
+      const conflicts = await findLiveConflicts(client, actor.agency_id, { leadId: lockedDeal.lead_id, listingId: lockedDeal.listing_id, excludeDealId: lockedDeal.id });
+      if (lockedDeal.listing_id && !isReusableModel(lockedUnit) && conflicts.sameUnitDeals.length && change.confirmDuplicate !== true) {
+        return { warning: "duplicate_live_unit", deals: conflicts.sameUnitDeals.map((r) => ({ id: r.id, ref: refLabel(r.ref), status: r.status, deal_type: r.deal_type, closed_at: r.closed_at })) };
+      }
+      if (conflicts.otherUnitLeadDeals.length && change.confirmLeadSecondUnit !== true) {
+        return { warning: "lead_other_unit_live", deals: conflicts.otherUnitLeadDeals.map((r) => ({ id: r.id, ref: refLabel(r.ref), status: r.status, unit_code: r.unit_code })) };
+      }
+    }
+
     const fields = {};
     if (change.status !== undefined) fields.status = change.status;
     if (signingDraft) Object.assign(fields, { finance_draft: false, closed_at: now.toISOString() });
-    if (moved) Object.assign(fields, DealCounted.statusDates(change.status, deal, now)); // signed_at / collected_at; cleared on going back or cancelling
+    if (moved) Object.assign(fields, DealCounted.statusDates(change.status, lockedDeal, now)); // signed_at / collected_at; cleared on going back or cancelling
     if (change.notes !== undefined) fields.notes = cleanText(change.notes, 1000);
     if (computed) {
-      const mode = change.mode ?? deal.commission_mode;
+      const mode = change.mode ?? lockedDeal.commission_mode;
       Object.assign(fields, {
-        price: Number(change.price ?? deal.price),
+        price: Number(change.price ?? lockedDeal.price),
         commission_mode: mode,
-        commission_pct: mode === "pct" ? Number(change.pct ?? deal.commission_pct) : null,
+        commission_pct: mode === "pct" ? Number(change.pct ?? lockedDeal.commission_pct) : null,
         commission_total: computed.total,
         external_share: computed.external
       });
@@ -813,24 +893,19 @@ async function updateDeal(pool, actor, key, change = {}, { version = null, now =
       if (change.sides !== undefined) Object.assign(fields, { buyer_commission: sides?.buyer ?? null, seller_commission: sides?.seller ?? null });
       else {
         // The commission alone corrected: a deal paid by one side keeps that side; a split between both goes back to one amount.
-        const only = Sides.SIDES.filter((side) => Number(deal[`${side}_commission`]) > 0);
+        const only = Sides.SIDES.filter((side) => Number(lockedDeal[`${side}_commission`]) > 0);
         Object.assign(fields, { buyer_commission: only.length === 1 && only[0] === "buyer" ? computed.total : null, seller_commission: only.length === 1 && only[0] === "seller" ? computed.total : null });
       }
     }
     const cols = Object.keys(fields);
+    let updated = lockedDeal;
     if (!cols.length) {
-      // Nothing to write on the deal itself, but a stale page still conflicts before the money is recorded.
-      if (collectAll && version !== null && version !== undefined && version !== "" && Number(version) !== Number(deal.version)) return { conflict: true, deal };
-      return collectAll ? { ok: true, deal } : { unchanged: true, deal };
+      if (!collectAll) return { unchanged: true, deal: lockedDeal };
+    } else {
+      const params = [deal.id, actor.agency_id, ...cols.map((c) => fields[c]), now.toISOString()];
+      const sql = `UPDATE deals SET ${cols.map((c, i) => `${c} = $${i + 3}`).join(", ")}, updated_at = $${cols.length + 3}, version = version + 1 WHERE id = $1 AND agency_id = $2 RETURNING *`;
+      updated = (await client.query(sql, params)).rows[0];
     }
-    const params = [deal.id, actor.agency_id, ...cols.map((c) => fields[c]), now.toISOString()];
-    let sql = `UPDATE deals SET ${cols.map((c, i) => `${c} = $${i + 3}`).join(", ")}, updated_at = $${cols.length + 3}, version = version + 1 WHERE id = $1 AND agency_id = $2`;
-    if (signingDraft || (version !== null && version !== undefined && version !== "")) {
-      params.push(Number(version ?? deal.version));
-      sql += ` AND version = $${params.length}`;
-    }
-    const upd = await client.query(`${sql} RETURNING *`, params);
-    if (!upd.rows[0]) return { conflict: true, deal };
     if (computed) {
       const { rows: prior } = await client.query("SELECT broker_id, finance_rate_pct FROM deal_splits WHERE deal_id = $1 AND agency_id = $2", [deal.id, actor.agency_id]);
       const rates = new Map(prior.map((row) => [row.broker_id, row.finance_rate_pct]));
@@ -839,35 +914,52 @@ async function updateDeal(pool, actor, key, change = {}, { version = null, now =
         await client.query("INSERT INTO deal_splits (deal_id, agency_id, broker_id, pct, amount, finance_rate_pct) VALUES ($1, $2, $3, $4, $5, $6)", [deal.id, actor.agency_id, s.brokerId, s.pct, s.amount, rates.get(s.brokerId) ?? null]);
       }
     }
-    if ((moved || computed) && ["signed", "paid"].includes(upd.rows[0].status)) await snapshotFinanceRates(client, upd.rows[0]);
-    if (signingDraft) {
-      const lead = await Leads.getLead(client, actor, deal.lead_id);
-      if (!lead || !Authz.canEditLead(actor, lead)) throw new DealConflict("forbidden");
-      await Leads.recordDeal(client, actor, deal.lead_id, { dealId: deal.id, ref: deal.ref, price: upd.rows[0].price, unitCode: deal.unit_code }, now);
-      if (change.markSold === true && deal.listing_id && deal.deal_type === "sale") {
-        const listing = await Store.findByCode(client, actor.agency_id, deal.unit_code, { forUpdate: true });
-        if (!listing || listing.id !== deal.listing_id || listing.status !== "active") throw new DealConflict("unit_conflict");
-        if (!Authz.canEdit(actor, listing)) throw new DealConflict("unit_not_yours");
-        const patched = await Store.applyListingPatch(client, actor, { listing, patch: { status: "sold" }, expectedVersion: listing.version });
+    if ((moved || computed) && isLive(updated.status)) await snapshotFinanceRates(client, updated);
+    if (enteringLive) {
+      const lead = await Leads.loadLead(client, actor.agency_id, lockedDeal.lead_id, { forUpdate: true });
+      if (!lead) throw new DealConflict("lead_not_found");
+      if (signingDraft && !Authz.canEditLead(actor, lead)) throw new DealConflict("forbidden");
+      let closedListingId = null;
+      let closedListingVersion = null;
+      if (change.markSold === true && lockedDeal.listing_id && !isReusableModel(lockedUnit)) {
+        if (!lockedUnit || lockedUnit.id !== lockedDeal.listing_id || lockedUnit.status !== "active") throw new DealConflict("unit_conflict");
+        if (!Authz.canEdit(actor, lockedUnit)) throw new DealConflict("unit_not_yours");
+        const patched = await Store.applyListingPatch(client, actor, { listing: lockedUnit, patch: { status: "sold" }, expectedVersion: lockedUnit.version });
+        if (!patched.listing) throw new DealConflict("unit_conflict");
+        closedListingId = patched.listing.id;
+        closedListingVersion = patched.listing.version;
+      }
+      await Leads.recordDeal(client, actor, lockedDeal.lead_id, { dealId: deal.id, ref: lockedDeal.ref, price: updated.price, unitCode: lockedDeal.unit_code, closedListingId, closedListingVersion }, now);
+    }
+    if (leavingLive) {
+      if (change.relistUnit === true && lockedUnit && lockedUnit.id === lockedDeal.listing_id) {
+        if (lockedUnit.status !== "sold") throw new DealConflict("unit_conflict");
+        if (!Authz.canEdit(actor, lockedUnit)) throw new DealConflict("unit_not_yours");
+        const otherLive = await findLiveConflicts(client, actor.agency_id, { listingId: lockedDeal.listing_id, excludeDealId: lockedDeal.id });
+        if (otherLive.sameUnitDeals.length) throw new DealConflict("duplicate_live_unit");
+        const patched = await Store.applyListingPatch(client, actor, { listing: lockedUnit, patch: { status: "active" }, expectedVersion: lockedUnit.version });
         if (!patched.listing) throw new DealConflict("unit_conflict");
       }
+      if (change.restoreLead !== false && lockedDeal.lead_id) {
+        await Leads.restoreDealStage(client, actor, lockedDeal.lead_id, { dealId: deal.id, now });
+      }
     }
-    if ((fields.status !== undefined || computed) && !upd.rows[0].finance_draft) await require("./commissions").onDealChanged(client, upd.rows[0], { force: Boolean(computed) });
+    let commissionInfo = {};
+    if ((fields.status !== undefined || computed) && !updated.finance_draft) {
+      commissionInfo = (await require("./commissions").onDealChanged(client, updated, { force: Boolean(computed), restoreCancelled: change.confirmRestoreCommission === true })) || {};
+    }
     if (fields.status !== undefined || computed) {
       await Sides.ensureSideBalances(client, actor.agency_id, deal.id);
       await Sides.syncStatus(client, actor.agency_id, deal.id, now);
     }
-    if (backwards) {
-      await require("./audit").record(client, { agencyId: actor.agency_id, brokerId: actor.id, action: "deal_status_reopen", severity: "info", targetType: "deal", targetId: deal.id, payload: { ref: refLabel(deal.ref), from: deal.status, to: change.status } });
+    if (collectAll) {
+      await Sides.collectAll(client, actor, deal.id, change.idemKey || `status-${deal.id}-v${lockedDeal.version}`, now);
+      updated = (await client.query("SELECT * FROM deals WHERE id = $1 AND agency_id = $2", [deal.id, actor.agency_id])).rows[0];
     }
-    return { ok: true, deal: upd.rows[0] };
-  }).then(async (result) => {
-    if (!collectAll || !result.ok) return result;
-    return withTransaction(pool, async (client) => {
-      await Sides.collectAll(client, actor, deal.id, `status-${deal.id}-${now.getTime()}`, now);
-      const { rows } = await client.query("SELECT * FROM deals WHERE id = $1 AND agency_id = $2", [deal.id, actor.agency_id]);
-      return { ok: true, deal: rows[0] };
-    });
+    if (backwards) {
+      await require("./audit").record(client, { agencyId: actor.agency_id, brokerId: actor.id, action: "deal_status_reopen", severity: "info", targetType: "deal", targetId: deal.id, payload: { ref: refLabel(deal.ref), from: lockedDeal.status, to: change.status } });
+    }
+    return { ok: true, deal: updated, ...(commissionInfo.cancelledCommissionId ? { cancelledCommissionId: commissionInfo.cancelledCommissionId } : {}) };
   }).catch((error) => {
     if (error instanceof DealConflict) return { error: error.message };
     throw error;
