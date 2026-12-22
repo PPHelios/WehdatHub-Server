@@ -134,7 +134,7 @@ test("Home's unassigned card points at the oldest unassigned lead", async () => 
   await h.pool.query("UPDATE leads SET assigned_broker_id = NULL, created_at = now() - interval '5 days' WHERE agency_id = $1 AND ref = $2", [h.AGENCY_A, Number(older.slice(2))]);
   await h.pool.query("UPDATE leads SET assigned_broker_id = NULL WHERE agency_id = $1 AND ref = $2", [h.AGENCY_A, Number(newer.slice(2))]);
   const home = await call("manager", "get", "/today/home");
-  const card = home.body.priorities.find((p) => p.id === "unassigned");
+  const card = home.body.tiles.urgent.find((t) => t.key === "unassigned");
   expect(card.lead.ref).toBe(older);
 });
 

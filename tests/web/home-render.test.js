@@ -127,10 +127,11 @@ test("Home scopes and period links match mobile and preserve personal agenda fil
   expect(personal.text).toContain("scope=me&amp;window=week");
   expect(personal.text).not.toContain("scope=agency");
   await broker.agent.get(links[1][1].replaceAll("&amp;", "&").replace("scope=me", "scope=agency")).expect(403);
+  // A manager has Company and Me too, and keeps the Me they asked for.
   const manager = await signIn(h, "admin");
-  const agency = await manager.agent.get("/app/?scope=me").expect(200);
-  expect(agency.text).toContain("scope=agency&amp;window=week");
-  expect(agency.text).not.toContain("scope=me&amp;window=");
+  const mine = await manager.agent.get("/app/?scope=me").expect(200);
+  expect(mine.text).toContain("scope=agency&amp;window=week");
+  expect(mine.text).toMatch(/href="\/app\/\?scope=me&amp;window=week[^"]*" aria-current="page"/);
 });
 
 test("web agenda highlights the next lead before paging and keeps calls separate", async () => {
@@ -208,7 +209,6 @@ test("came / didn't come on a late showing closes it and goes to the next step",
 
 describe("Home phase 1: tell the truth when something fails", () => {
   const Digest = require("../../services/dailyDigest");
-  const Leases = require("../../services/leases");
 
   test("a failed agenda shows the failure line with retry, never the all-clear", async () => {
     const s = jest.spyOn(Digest, "briefData").mockRejectedValue(new Error("boom"));
@@ -226,11 +226,12 @@ describe("Home phase 1: tell the truth when something fails", () => {
 
   test("the owner's company view shows a failed section too", async () => {
     await h.seedBroker("owner");
-    const s = jest.spyOn(Leases, "list").mockRejectedValue(new Error("boom"));
+    // Leases are a tile on the company view (no leases list there), so the money section stands in.
+    const s = jest.spyOn(require("../../services/dealMoney"), "monthlySummary").mockRejectedValue(new Error("boom"));
     try {
       const { agent } = await signIn(h, "owner");
       const r = await agent.get("/app/?scope=agency").expect(200);
-      expect(r.text).toMatch(/data-section-error="leases"/);
+      expect(r.text).toMatch(/data-section-error="money"/);
     } finally {
       s.mockRestore();
     }

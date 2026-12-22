@@ -404,8 +404,9 @@ const TILE_OPEN = {
 /**
  * The Home tiles for one scope: the only source for web and app (domain/urgency.js homeTiles decides the order and words).
  * Every count is the total of the list its tile opens, in the same scope. → { urgent, rest }
+ * pre: what home() already read for this viewer (approvals, channels, leases, commissions), so it is not read twice.
  */
-async function homeTiles(pool, viewer, now = new Date(), asked = null) {
+async function homeTiles(pool, viewer, now = new Date(), asked = null, pre = {}) {
   const Leads = require("./leads");
   const lang = viewer.preferred_lang === "en" ? "en" : "ar";
   const scope = homeScope(viewer, asked);
@@ -432,10 +433,10 @@ async function homeTiles(pool, viewer, now = new Date(), asked = null) {
     }, { now, oldest: { overdue_calls: "next_follow_up_at", after_viewing: "next_follow_up_at", hot: "hot_at", stuck: "last_activity_at", unassigned: "created_at", waiting: "created_at", new_leads: "created_at" } }),
     canTake ? Leads.countTabs(pool, viewer, {}, { claimable: { queue: "unassigned" } }, { now, oldest: { claimable: "created_at" } }) : null,
     quietBrokers(pool, viewer, now, scope),
-    company ? approvalsCard(pool, viewer) : null,
-    sourcesAllowed ? Intake.listForAgency(pool, viewer.agency_id) : [],
-    Leases.summary(pool, viewer, now, scope === "agency" || solo ? "agency" : scope),
-    (company || solo) && manager ? require("./commissions").briefItems(pool, viewer.agency_id, { now }) : null
+    company ? (pre.approvals !== undefined ? pre.approvals : approvalsCard(pool, viewer)) : null,
+    sourcesAllowed ? (pre.channels !== undefined ? pre.channels : Intake.listForAgency(pool, viewer.agency_id)) : [],
+    pre.leases !== undefined ? pre.leases : Leases.summary(pool, viewer, now, scope === "agency" || solo ? "agency" : scope),
+    (company || solo) && manager ? (pre.commissions !== undefined ? pre.commissions : require("./commissions").briefItems(pool, viewer.agency_id, { now })) : null
   ]);
   // A late showing's age comes from the first row of its own list (a min() there would repeat a costly subquery).
   // Agency-wide leases nobody follows show in company and solo only.
@@ -572,7 +573,9 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
     "new-leads": queues.newUnder1h
   } : {};
   // The tiles: one list decided here for web and app (homeTiles). A failure is named in `failed`, never an empty "all clear".
-  const tiles = await homeTiles(pool, viewer, now, scope).catch(Swallow.logged(pool, "today.tiles", null));
+  // The same leases scope homeTiles would ask for (the solo owner's tiles read the agency's).
+  const pre = { approvals, channels: intakeChannels, commissions: manager ? personal.commissions : null, ...(solo && scope !== "agency" ? {} : { leases: leaseSummary }) };
+  const tiles = await homeTiles(pool, viewer, now, scope, pre).catch(Swallow.logged(pool, "today.tiles", null));
   const ACTION_ID = { unassigned: "unassigned", waiting: "waiting-over-1h", new_leads: "new-leads", overdue_calls: "overdue" };
   const actionItems = tiles ? [...tiles.urgent, ...tiles.rest].filter((t) => ACTION_ID[t.key])
     .map((t) => ({ id: ACTION_ID[t.key], key: t.key, byBroker: agencyItems[ACTION_ID[t.key]]?.byBroker })) : [];

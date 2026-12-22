@@ -2812,9 +2812,11 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   }
   if (routeInfo.route === "crm_owner_priorities") {
     const home = await require("./today").home(pool, actor, now);
-    const queueById = { unassigned: "unassigned", "waiting-over-1h": "waiting-over-1h", overdue: "overdue", "uncontacted-old": "delayed-first-contact" };
-    const priorities = home.priorities.filter((item) => item.count > 0 && Object.hasOwn(queueById, item.id)).slice(0, 3);
-    const queues = await Promise.all(priorities.map((item) => runCrmLeads(pool, actor, queueById[item.id], en, now)));
+    // The Home tiles in their order (services/today.js homeTiles); the lead queues among them.
+    const queueByTile = { unassigned: "unassigned", waiting: "waiting-over-1h", overdue_calls: "overdue" };
+    const tiles = home.tiles ? [...home.tiles.urgent, ...home.tiles.rest] : [];
+    const priorities = tiles.filter((t) => t.count > 0 && Object.hasOwn(queueByTile, t.key)).slice(0, 3);
+    const queues = await Promise.all(priorities.map((t) => runCrmLeads(pool, actor, queueByTile[t.key], en, now)));
     const active = queues.filter((result) => result.cards[0].total > 0);
     return {
       modeUsed: safeMode, intent: "crm_owner_priorities", aiUsed: false,
