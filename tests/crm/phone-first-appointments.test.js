@@ -266,13 +266,13 @@ test("postponing a showing hands the broker the new time to send", async () => {
   expect(moved.wa).toContain("wa.me/201001112231");
 });
 
-test("migration 202 keeps Done / Postpone on a reminder sent before the release", async () => {
+test("migration 203 keeps Done / Postpone on a reminder sent before the release", async () => {
   const actor = await brokerRow();
   const { lead } = await leadOf("01001112232");
   const now = new Date();
   await Leads.setFollowUp(h.pool, actor, lead.id, { at: new Date(now.getTime() + 3600000), now });
   await h.pool.query("INSERT INTO notifications (agency_id, broker_id, kind, dedupe_key, title, body, lead_id, status, created_at) VALUES ($1, $2, 'follow_up', 'fu:0123456789abcdef0123', 't', '', $3, 'sent', $4)", [actor.agency_id, actor.id, lead.id, now.toISOString()]);
-  const sql = fs.readFileSync(path.join(__dirname, "../../db/migrations/202_phone_first_viewings_and_inbox.sql"), "utf8");
+  const sql = fs.readFileSync(path.join(__dirname, "../../db/migrations/203_phone_first_viewings_and_inbox.sql"), "utf8");
   await h.pool.query(sql.slice(sql.indexOf("UPDATE notifications n")));
   const { rows: items } = await Notifications.listInbox(h.pool, actor);
   expect(items[0]).toMatchObject({ target_kind: "call", follow_up_ref: lead.ref });

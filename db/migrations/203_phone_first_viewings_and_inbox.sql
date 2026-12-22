@@ -1,4 +1,4 @@
--- 202_phone_first_viewings_and_inbox.sql — Phone-first viewing outcomes and typed reminder occurrence targets on notifications.
+-- 203_phone_first_viewings_and_inbox.sql — Phone-first viewing outcomes and typed reminder occurrence targets on notifications.
 -- Expands viewings.status to hold attended / no_show directly, and lets inbox reminders bind actions to one exact occurrence.
 
 ALTER TABLE viewings DROP CONSTRAINT IF EXISTS viewings_status_check;
