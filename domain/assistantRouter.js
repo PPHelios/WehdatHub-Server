@@ -387,7 +387,7 @@ function parseMarketSignals(q) {
     .replace(/\s+/g, " ")
     .trim();
   const hasResale = RESALE_EXPLICIT_RE.test(strippedExcl);
-  const hasPrimary = PRIMARY_CLEAR_RE.test(strippedExcl) || (!hasResale && PRIMARY_SOFT_RE.test(strippedExcl) && !UNIT_TYPE_RE.test(strippedExcl));
+  const hasPrimary = PRIMARY_CLEAR_RE.test(strippedExcl) || (!hasResale && PRIMARY_SOFT_RE.test(strippedExcl) && !UNIT_TYPE_RE.test(strippedExcl) && !COMMISSIONS_RE.test(strippedExcl));
   let market = null;
   if (exclusions.includes("primary") || (hasResale && !hasPrimary)) market = "resale";
   else if (exclusions.includes("resale") || (hasPrimary && !hasResale)) market = "primary";

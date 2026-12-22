@@ -50,8 +50,8 @@ function notApplied(units, question, lang) {
   const terms = [...new Set([...(units.ask?.terms || []), ...(units.ask?.numbers || []), ...(units.ignoredTerms || []), ...(units.unapplied || [])].map(word))].filter(Boolean);
   if (!terms.length) return "";
   const market = units.marketLock ? `&market=${encodeURIComponent(units.marketLock)}` : "";
-  return html`<div class="card notice warn" data-ask-unknown><p>❓ ${L(lang, "متطبقش على البحث:", "Not applied to this search:")} <strong>${terms.join("، ")}</strong></p>
-  ${units.status === "ask" ? html`<p><a class="btn" href="/app/search?q=${encodeURIComponent(question)}&drop=1${market}">${L(lang, "ابحث من غيرها", "Search without it")}</a></p>` : ""}</div>`;
+  const action = units.status === "ask" ? Kit.button({ href: `/app/search?q=${encodeURIComponent(question)}&drop=1${market}`, label: L(lang, "ابحث من غيرها", "Search without it") }) : "";
+  return Kit.notice({ tone: "warn", title: L(lang, "متطبقش على البحث:", "Not applied to this search:"), text: terms.join("، "), action, attrs: { "data-ask-unknown": "" } });
 }
 
 const day = (d) => new Date(d).toISOString().slice(0, 10);

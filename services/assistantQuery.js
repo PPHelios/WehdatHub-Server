@@ -2473,7 +2473,9 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   if (freeAi && francoWords.some((word) => /\d/.test(word) && Object.hasOwn(Franco.LEXICON, word))) {
     return { intent: "clarify", modeUsed: safeMode, headline: en ? "Write your question in Arabic or English." : "اكتب سؤالك بالعربي أو بالإنجليزي.", cards: [], actions: [], links: [], aiUsed: false };
   }
-  if (previousContext?.mode && previousContext.mode !== safeMode) previousContext = null;
+  // A follow-up never crosses markets: a locked mode drops the other market's result, and Auto drops a Primary-locked one.
+  const before = ["resale", "primary"].includes(previousContext?.mode) ? previousContext.mode : previousContext?.market;
+  if ((["resale", "primary"].includes(safeMode) && before && before !== safeMode) || (safeMode === "auto" && previousContext?.mode === "primary")) previousContext = null;
   const routeInfo = Router.classifyAssistantQuery({ text: askedText, mode: safeMode, now, previousContext, allowFranco: !freeAi });
   routeInfo.selectedBroker = selectedBroker;
   routeInfo.sameAction = freeAi;
