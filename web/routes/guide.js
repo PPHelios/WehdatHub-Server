@@ -14,72 +14,49 @@ const T = (lang, pair) => pair[lang === "en" ? 1 : 0];
 const SECTIONS = [
   {
     id: "start",
-    title: ["🚀 البداية", "🚀 Getting started"],
+    title: ["🚀 ابدأ من هنا", "🚀 Start here"],
     items: [
-      ["مديرك يضيفك من «فريقي» ويبعتلك لينك تيليجرام. دوس عليه مرة واحدة وحسابك يتربط بالبوت @Wehdat_Hub_bot.", "Your manager adds you from \"My team\" and sends you a Telegram link. Tap it once and your account is linked to the @Wehdat_Hub_bot bot."],
-      ["زرار القائمة في البوت بيفتح الموقع جوه تيليجرام وإنت داخل على طول.", "The menu button in the bot opens the website inside Telegram, already signed in."],
-      ["على الكمبيوتر: ابعت «دخول» أو /login للبوت وهيوصلك لينك دخول للموقع.", "On a computer: send \"login\" or /login to the bot and you get a sign-in link for the website."],
-      ["ابعت «مساعدة» أو /help في أي وقت عشان تشوف كل الأوامر.", "Send \"help\" or /help any time to see every command."]
-    ]
-  },
-  {
-    id: "limits",
-    title: ["🚦 الحدود والرصيد", "🚦 Limits and credits"],
-    items: [
-      ["باقتك ليها رصيد شهري واحد للذكاء الاصطناعي لكل الشركة (طلب نصي ١، فويس ٣، صفحة ملف جديدة ١٠، والفلاير ببلاش)، وعدد وحدات متاحة، وعدد مستخدمين. لو الرصيد خلص: الإضافة والبحث بيفضلوا شغالين من الموقع. الوحدات المباعة والمؤرشفة مش بتتحسب.", "Your plan has one monthly AI credit pool for the whole agency (text request 1, voice note 3, a new document page 10; flyers are free), a number of available units and a number of users. When credits run out, adding and searching on the website still work. Sold and archived units don't count."],
-      ["قراية قوايم الأسعار (PDF وصور) بالذكاء الاصطناعي ليها حد صفحات شهري ومقفولة لحد ما صاحب التطبيق يفتحها. الصفحة اللي اتقرت قبل كده ببلاش، وشيت الإكسيل بيتقرا ببلاش.", "AI reading of price lists (PDF and photos) has a monthly page limit and is off until the app owner switches it on. A page read before is free, and an Excel sheet is read free."],
-      ["ردود المساعد من الإنترنت اختيارية، ليها حد شهري، ومكتوب عليها غير مؤكد. الرد من بيانات شركتك مش بيتحسب منها.", "Assistant web answers are optional, have a monthly limit and are labelled unverified. Answers from your agency's data don't use it."],
-      ["المدير يشوف كل الحدود وكام استهلكت من ملخص الشركة، وصفحة الباقة فيها الأسعار والترقية. لو الحد خلص، كل حاجة بتفضل شغالة بإيدك وبياناتك مش بتتمسح.", "Managers see every limit and how much is used on the agency dashboard; the Plan page has prices and upgrades. When a limit is reached everything keeps working by hand and your data is never deleted."]
+      ["شغلك اليومي كله على الموقع وتطبيق الموبايل.", "All your daily work is on the website and the mobile app."],
+      ["ابدأ يومك من «اليوم»: الليدز الجديدة، ومتابعاتك، ومعايناتك.", "Start your day on \"Today\": new leads, your follow-ups and your showings."],
+      ["تيليجرام للدخول والتنبيهات بس.", "Telegram is only for sign-in and alerts."],
+      ["عايز خطوات بالتفصيل؟ اختار الموضوع من قايمة الدليل.", "Need step-by-step help? Pick a topic from the guide menu."]
     ]
   },
   {
     id: "units",
     title: ["🏠 الوحدات", "🏠 Units"],
     items: [
-      ["ابعت «إضافة»، بعدين الصور، بعدين فويس أو رسالة بالتفاصيل (الكمبوند، المساحة، السعر، الغرف)، واكتب «تم». البوت يوريك فهم إيه وتأكد.", "Send \"add\", then the photos, then a voice note or a message with the details (compound, area, price, bedrooms), and send \"done\". The bot shows what it understood for you to confirm."],
-      ["كل وحدة بتاخد كود قصير زي NH-V12 (حروف الشركة + نوع الوحدة + رقم). ابعت الكود في أي وقت يطلعلك الكارت.", "Every unit gets a short code like NH-V12 (agency letters + unit type + number). Send the code any time to get its card."],
-      ["وانت بتضيف وحدة، ابعت جهة اتصال المالك (Share contact) وهتتحط كاسم ورقم المالك في المراجعة، من غير ما يتعمل ليد. المالك بيتسجل كبروفايل مالك لما تحفظ.", "While adding a unit, share the owner's contact: it fills the owner's name and phone on the review, and no lead is created. The owner is saved as an owner profile when you save the unit."],
-      ["من الكارت: تعديل، تم البيع، أرشفة، لينك الوحدة للعميل، فلاير.", "From the card: edit, mark sold, archive, a client link, a flyer."],
-      ["لو وحدة متعدلتش ٢١ يوم، البوت يسألك «لسه متاحة؟». لو محدش رد لحد ٣٠ يوم بتتخفى من البحث (مش بتتمسح).", "If a unit hasn't changed for 21 days the bot asks \"still available?\". With no answer by day 30 it is hidden from search (never deleted)."],
-      ["الاستيراد (شيت إكسيل، جروب، أو شات متصدّر بالصور) للمديرين بس، من الموقع: «الوحدات ← استيراد». قبل الحفظ بتشوف كل صف هيعمل إيه. القالب فيه أمثلة، والأعمدة الحمرا مطلوبة والرمادي اختياري.", "Importing (an Excel sheet, a group post, or an exported chat with photos) is for managers only, on the website under Units → Import. You see what every row will do before anything is saved. The template has samples: red columns are mandatory, grey ones optional."],
-      ["البيانات الخاصة (المالك، رقم الوحدة، العنوان، اللوكيشن، العمولة) بتظهر للبروكر بتاع الوحدة والمديرين بس. بروكر تاني يدوس «🔒 اطلب البيانات» على نتيجة البحث أو الكارت؛ المدير بيرد، ولو الشركة فتحت البيانات للكل مفيش طلبات.", "Secret details (owner, unit number, address, location, commission) show to the unit's broker and managers only. Another broker taps \"🔒 Ask for private details\" on a search result or card; a manager answers. If the agency opened them to all brokers, there are no requests."],
-      ["مالك الشركة ممكن يعلّم وحدة «خاصة»: بتتخفى من البحث والقوايم لأي حد غيره، حتى المديرين.", "The agency owner can mark a unit private: it is hidden from search and lists for everyone else, managers included."],
-      ["مالك الوحدة (البروفايل) متسجل لوحده بمكالماته ومتابعاته، ومتربط بوحداته. المدير يقدر يعدّل المالك، أو ينقل الوحدة لمالك تاني، أو لعميل اشترى.", "Each unit owner has their own profile, separate from clients, listing their units. A manager can edit the owner, move a unit to another owner, or to a client who bought it."]
+      ["ضيف وحدة من زرار الإضافة. بتاخد كود قصير زي NH-V12.", "Add a unit from the Add button. It gets a short code like NH-V12."],
+      ["من صفحة الوحدة: تعديل، تم البيع، أرشفة، لينك للعميل، فلاير.", "From the unit page: edit, mark sold, archive, client link, flyer."],
+      ["بيانات المالك والعنوان والعمولة بتظهر لبروكر الوحدة والمديرين بس، إلا لو الشركة فتحتها للكل.", "Owner, address and commission show only to the unit's broker and managers, unless the agency opens them to all."]
     ]
   },
   {
     id: "search",
     title: ["🔍 البحث", "🔍 Search"],
     items: [
-      ["اكتب أو سجّل اللي العميل عايزه بكلامك: «شقة في التجمع ٣ غرف تحت ١٠ مليون».", "Type or say what the client wants in your own words: \"apartment in New Cairo, 3 beds, under 10M\"."],
-      ["النتايج بتيجي بصورة لكل وحدة؛ دوس على وحدة تشوف صورها وتفاصيلها.", "Results come with a photo per unit; tap one to see its photos and details."],
-      ["«شوف الكل» بيفتح نفس البحث على الموقع عشان تفلتر أكتر.", "\"See all\" opens the same search on the website to filter further."]
+      ["اكتب اللي العميل عايزه بكلامك: «شقة في التجمع ٣ غرف تحت ١٠ مليون».", "Type what the client wants in your own words: \"apartment in New Cairo, 3 beds, under 10M\"."],
+      ["البحث بيطلع ريسيل. لمشاريع المطورين قول «برايمري».", "Search shows resale. Say \"primary\" for developer projects."]
     ]
   },
   {
     id: "clients",
     who: "leads",
-    title: ["👤 الليدز", "👤 Clients"],
+    title: ["👤 الليدز", "👤 Leads"],
     items: [
-      ["ابعت «ليد» ومعاه رسالة الليد أو فويس، أو حوّل رسالته، أو ابعت رقمه. البوت يعمل كارت الليد بعد ما تأكد.", "Send \"lead\" with the client's message or a voice note, forward their message, or send their number. The bot makes the client's card once you confirm."],
-      ["ليدز إعلانات فيسبوك: المدير يرفع ملف CSV من Meta Leads Center في «الليدز ← استيراد».", "Facebook ad leads: a manager uploads the Meta Leads Center CSV under \"Leads → Import\"."],
-      ["أزرار الكارت: 📞 كلمته، 📅 متابعة، 🔄 المرحلة. كل مرحلة بتتسجل في التقارير.", "Card buttons: 📞 Called, 📅 Follow-up, 🔄 Stage. Every stage counts in the reports."],
-      ["محتاج مدير في ليد؟ من الكارت دوس 🔄 المرحلة واختار «🙋 محتاج مدير»، واكتب للمدير محتاج إيه (اختياري، أو ابعت من غير ملاحظة). المديرين بيتبلغوا فوراً.", "Need a manager on a client? From the card tap 🔄 Stage and choose \"🙋 Needs manager\", then write what you need (optional, or send it without a note). The managers are alerted straight away."],
-      ["أو قول في فويس أو اكتب «محتاج المدير في ليد أحمد»، والبوت يعرضلك التأكيد قبل ما يحفظ.", "Or say or type \"I need my manager on Ahmed's lead\"; the bot shows you a confirmation before it saves."],
-      ["المدير بيشوف الليد في «محتاجين مدير»، وبيقدر يكتب رد اختياري ويعلّمه «اتعالج»، والبروكر بيوصله الرد.", "The manager sees it under \"Needs manager\", can write an optional reply and mark it handled; the broker gets the reply."],
-      ["ليد واحد ليه طلب مفتوح واحد بس؛ لو محتاج تاني، المدير الأول يعلّم اللي قبله اتعالج.", "A client has one open flag at a time; once the manager marks it handled, you can flag again."],
-      ["احفظ طلب الليد («طلب» + اللي عايزه) وأول ما تنزل وحدة تناسبه أو سعرها ينزل هتتبلغ.", "Save the client's request (\"request\" + what they want) and you hear as soon as a unit fits or drops its price."],
-      ["«عملائي» و«متابعات» بيجيبولك قوايمك في أي وقت.", "\"leads\" and \"followups\" bring up your lists any time."]
+      ["ضيف ليد من زرار الإضافة، بالاسم والرقم.", "Add a lead from the Add button with a name and phone."],
+      ["بعد المكالمة سجّل «ردوا» أو «ما ردش» وحدد الخطوة الجاية.", "After a call, record \"Reached\" or \"No answer\" and set the next step."],
+      ["احجز المعاينة من صفحة الليد، وتابعها من «التقويم والمعاينات».", "Book a showing from the lead page and follow it in \"Calendar & showings\"."],
+      ["محتاج مديرك؟ غيّر المرحلة لـ «محتاج مدير».", "Need your manager? Change the stage to \"Needs manager\"."]
     ]
   },
   {
     id: "daily",
     who: "leads",
-    title: ["⏰ رسايل اليوم", "⏰ Daily messages"],
+    title: ["⏰ التنبيهات", "⏰ Alerts"],
     items: [
-      ["الصبح (٩–١٢): ملخص متابعاتك والليدز بتوعك الجديدة.", "Morning (9–12): your follow-ups and new clients."],
-      ["المسا (٧–١٠) للمديرين: ملخص يوم الشركة.", "Evening (7–10), managers: the agency's day."],
-      ["من «الإعدادات» تختار القناة لكل نوع تنبيه وساعات الهدوء؛ التنبيهات اللي بتيجي وقت الهدوء بتتجمع في رسالة واحدة بعده.", "In Settings you pick the channel for each alert and your quiet hours; alerts during quiet hours arrive together in one message afterwards."]
+      ["الصبح بيوصلك ملخص متابعاتك والليدز الجديدة.", "Each morning you get your follow-ups and new leads."],
+      ["من «الإعدادات» تختار التنبيهات وساعات الهدوء.", "In Settings, choose your alerts and quiet hours."]
     ]
   },
   {
@@ -87,9 +64,8 @@ const SECTIONS = [
     who: "crm",
     title: ["🛠️ لمالك التطبيق", "🛠️ For the app owner"],
     items: [
-      ["«متابعة التطبيق» و«اللوحة»: أرقام التطبيق كله (الشركات، الفلوس، الذكاء الاصطناعي، الأداء، جودة البحث، التشغيل). أرقام بس، من غير أسماء ليدز أو تليفونات.", "\"Tracking\" and \"Board\": numbers for the whole app (agencies, money, AI, performance, search quality, operations). Numbers only, no client names or phones."],
-      ["تنبيهات التطبيق بتوصلك لو الأخطاء زادت فجأة، أو مكالمات الذكاء الاصطناعي بتفشل، أو شركة قربت تخلص رصيدها، أو دفعة مستنية أكتر من يوم. التنبيه الواحد مش بيتكرر قبل ٦ ساعات.", "App alerts reach you when errors jump, AI calls start failing, an agency nears the end of its credits, or a payment waits over a day. The same alert is not repeated within 6 hours."],
-      ["الأرقام دي بتتظبط من إعدادات السيرفر: SYSTEM_ALERT_ERRORS_PER_HOUR وSYSTEM_ALERT_AI_FAIL_PCT وSYSTEM_ALERT_QUOTA_PCT وSYSTEM_ALERT_PAYMENT_HOURS وSYSTEM_ALERT_COOLDOWN_HOURS.", "The numbers are server settings: SYSTEM_ALERT_ERRORS_PER_HOUR, SYSTEM_ALERT_AI_FAIL_PCT, SYSTEM_ALERT_QUOTA_PCT, SYSTEM_ALERT_PAYMENT_HOURS and SYSTEM_ALERT_COOLDOWN_HOURS."]
+      ["«متابعة التطبيق» و«اللوحة»: أرقام التطبيق كله، من غير أسماء ليدز أو تليفونات.", "\"Tracking\" and \"Board\": numbers for the whole app, with no lead names or phones."],
+      ["تنبيهات التطبيق بتوصلك لو الأخطاء زادت، أو الذكاء الاصطناعي فشل، أو في دفعة مستنية.", "You are alerted when errors jump, AI calls fail or a payment is waiting."]
     ]
   },
   {
@@ -97,23 +73,26 @@ const SECTIONS = [
     who: "manager",
     title: ["👥 للمديرين", "👥 For managers"],
     items: [
-      ["«فريقي»: ضيف بروكر، اعمله لينك تيليجرام، أو أوقفه (عملاؤه بيرجعوا للمديرين).", "\"My team\": add a broker, make their Telegram link, or deactivate them (their clients come back to the managers)."],
-      ["«ملخص الشركة»: الليدز والصفقات والعمولة وترتيب البروكرز لآخر ٧ أو ٣٠ أو ٩٠ يوم.", "\"Agency dashboard\": leads, deals, commission and the broker leaderboard for the last 7, 30 or 90 days."],
-      ["حوّل ليد لبروكر: «حول L-0042 لـ سارة».", "Hand a client to a broker: \"assign L-0042 to Sara\"."],
-      ["«سجل النشاط» (من القايمة): كل اللي اتعمل في الشركة لآخر ٩٠ يوم؛ طلبات البيانات الخاصة والتعديلات بتتسجل هنا.", "\"Activity log\" (in the menu): everything done in the agency for the last 90 days; requests for private details and edits are recorded there."],
-      ["طلبات البيانات الخاصة بيرد عليها أي مدير؛ ولو مفيش مدير غير مالك الشركة، المالك هو اللي بيرد.", "Any manager can answer a private-details request; if the agency has no manager other than its owner, the owner answers."],
-      ["مالك الشركة (أول حساب اتسجل للشركة): بيدير الخطة والدفع، وبيضيف أو بيشيل المديرين، وبيحدد هل البيانات الخاصة مفتوحة للكل أو للمديرين بس، وبيعلّم الوحدات الخاصة. وبيشوف كل اللي المديرين بيشوفوه.", "The agency owner (the first account of the agency): manages the plan and payments, adds or removes managers, chooses whether secret details are open to all brokers or to managers only, and marks units private. Sees everything the managers see."]
+      ["من «الفريق»: ضيف بروكر أو أوقفه. ليدزه المفتوحة بتستنى لحد ما توزّعها.", "In \"Team\", add or deactivate a broker. Their open leads wait until you assign them."],
+      ["وزّع الليدز اللي مستنية من «اليوم».", "Assign waiting leads from \"Today\"."],
+      ["مالك الشركة بس هو اللي يقدر يعلّم ليد أو وحدة أو مالك «خاص».", "Only the agency owner can make a lead, unit or unit owner private."]
+    ]
+  },
+  {
+    id: "limits",
+    title: ["🚦 حدود الباقة", "🚦 Plan limits"],
+    items: [
+      ["باقتك ليها رصيد ذكاء اصطناعي شهري للشركة، وعدد وحدات ومستخدمين.", "Your plan has a monthly AI credit pool, a unit limit and a user limit."],
+      ["لو الرصيد خلص، الإضافة والبحث بيفضلوا شغالين من غير الذكاء، وبياناتك مش بتتمسح.", "When credits run out, adding and searching still work without AI, and your data is never deleted."],
+      ["المدير يشوف الاستهلاك والترقية من صفحة الباقة.", "Managers see usage and upgrades on the Plan page."]
     ]
   },
   {
     id: "voice",
     title: ["🎙️ البحث بالصوت", "🎙️ Voice search"],
     items: [
-      ["دوس على المايك جنب خانة البحث مرة عشان يبدأ، واتكلم، ودوس تاني عشان يقف ويدور. الصوت بيتكتب بالذكاء الاصطناعي ويتحسب من رصيد الفويس بتاع شركتك.", "Tap the mic beside the search box once to start, speak, then tap again to stop and search. The AI writes the speech down and it counts against your agency's voice allowance."],
-      ["Enter على الكيبورد (أو زرار «بحث» على الآيفون) بيدور على الكلام المكتوب بس، ومبيفتحش المايك.", "Enter on the keyboard (or the Go key on iPhone) searches what you typed and never starts the mic."],
-      ["لو مسمعناش حاجة بيقولك «مسمعناش كويس». لو الصوت فيه دوشة، الذكاء بيكتب أحسن تخمين وممكن يغلط، فراجع الكلام قبل ما تفتح النتايج.", "If nothing is heard, it says \"Couldn't hear you\". With noise, the AI writes its best guess, which can be wrong, so check the search before you act on the results."],
-      ["لو الذكاء الاصطناعي مش متاح أو رصيد الشركة خلص، دوس على المايك تاني وهيستخدم صوت التليفون بتاعك بدل الذكاء. صوت التليفون بيقف لوحده بعد سكتة ويدور على اللي اتسمع.", "If the AI is down or your agency is out of credits, tap the mic again and your phone's own voice is used instead. The phone's voice stops by itself after a pause and searches what it heard."],
-      ["المايك بيطلب إذن الميكروفون أول مرة بس؛ لو كل مرة بيطلبه، اسمح له من إعدادات المتصفح أو التيليجرام.", "The microphone asks for permission the first time only; if it asks every time, allow it in your browser or Telegram settings."]
+      ["دوس المايك، اتكلم، ودوس تاني عشان يدور.", "Tap the mic, speak, then tap again to search."],
+      ["راجع الكلام المكتوب قبل ما تعتمد على النتايج.", "Check the written words before you rely on the results."]
     ]
   }
 ];
@@ -719,7 +698,7 @@ function telegramMinimalContent(lang) {
 </article>`;
 }
 
-const SECTIONS_TITLE = ["الحدود ودليل دورك", "Limits and your role"];
+const SECTIONS_TITLE = ["ابدأ من هنا", "Start here"];
 
 function guidePage(lang, broker, assets, activeTab = 6, activeSlug = null) {
   const Manual = require("../manualPages");

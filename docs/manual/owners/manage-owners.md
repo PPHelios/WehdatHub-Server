@@ -13,6 +13,13 @@ updated: 2026-12-20
 
 **قبل ما تبدأ:** المدير هو اللي بيوافق على تعديل الأسماء، ومالك الشركة بس اللي بيشوف الوحدات الخاصة.
 
+**من ملف المالك كمان تقدر:**
+- «سجّل تواصل»: النتيجة وملاحظة، وبيظهر «آخر تواصل».
+- «اعمله ليد» لو المالك عايز يشتري أو يأجّر.
+- «ضيف وحدة» جديدة باسمه.
+- «خليه VIP» (مالك الشركة بس) عشان يختفي عن باقي الفريق.
+- تغيير رقم الموبايل من البروكر بيستنى موافقة المدير.
+
 1. افتح «المُلّاك» من القايمة.
    ![صفحة المُلّاك](../_assets/manage-owners--step-1.ar.webp)
 2. اكتب الاسم أو الرقم في «بحث عن مالك» عشان تلاقيه.
@@ -40,6 +47,13 @@ updated: 2026-12-20
 At the end you can find any owner, check their units, and move a unit to a new owner or a client who bought it.
 
 **Before you start:** Managers approve name-change requests; only the agency owner sees private listings.
+
+**From the owner profile you can also:**
+- "Log contact": pick a result and add a note; "Last contacted" updates.
+- "Create lead" if the owner wants to buy or rent.
+- "Add unit" under their name.
+- "Make VIP" (agency owner only) to hide them from the rest of the team.
+- A broker's phone-number change waits for a manager's approval.
 
 1. Open "Owners" from the menu.
    ![Owners page](../_assets/manage-owners--step-1.en.webp)
