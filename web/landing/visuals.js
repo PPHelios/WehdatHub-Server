@@ -20,7 +20,7 @@ const screens = {
   "client-sharing": ["link", "معاينة رابط العرض|Public listing preview", "شقة للبيع في التجمع|Apartment for sale in New Cairo", [
     ["bed", "٣ غرف · ١٤٥ م²|3 beds · 145 m²", "النرجس · متشطبة|Narges · finished", "٥٫٦ مليون ج.م.|EGP 5.6m"]
   ], "photo"],
-  "payment-plans": ["calculator", "حاسبة التقسيط|Installment calculator", "سعر الوحدة ٨٬٠٠٠٬٠٠٠ ج.م.|Unit price EGP 8,000,000", [
+  "payment-plans": ["money", "حاسبة التقسيط|Installment calculator", "سعر الوحدة ٨٬٠٠٠٬٠٠٠ ج.م.|Unit price EGP 8,000,000", [
     ["money", "المقدم ١٠٪|Down payment 10%", "مبلغ الحجز والمقدم في المثال|Upfront in this example", "٨٠٠٬٠٠٠ ج.م.|EGP 800,000"],
     ["calendar", "المبلغ المتبقي|Remaining amount", "قبل مصاريف الصيانة والاستلام|Before maintenance and handover fees", "٧٬٢٠٠٬٠٠٠ ج.م.|EGP 7,200,000"],
     ["spreadsheet", "جدول الدفعات|Payment schedule", "تنزيل جدول الدفعات إكسيل|Download the schedule to Excel", "Excel"]
@@ -52,7 +52,7 @@ const screens = {
     ["units", "شقة في سرايات المعادي|Apartment in Maadi Sarayat", "١٣٠ م² · غرفتين|130 m² · 2 beds", "٢٥ ألف ج.م. شهريًا|EGP 25k / month"]
   ]],
   "project-questions": ["catalogue", "بحث المشروعات|Project search", "إيه أنظمة السداد المتسجلة لمشروع وادي النخيل؟|Which plans are recorded for Palm Valley?", [
-    ["calculator", "أنظمة السداد|Payment plans", "المقدم ١٠٪ · التقسيط على ٦ سنين|10% down · 6 years", "من بيانات المشروع|Project record"],
+    ["calendar", "أنظمة السداد|Payment plans", "المقدم ١٠٪ · التقسيط على ٦ سنين|10% down · 6 years", "من بيانات المشروع|Project record"],
     ["help", "وديعة الصيانة|Maintenance deposit", "مفيش مبلغ مسجّل|Amount not recorded", "راجع المطوّر|Check with developer", "warn"]
   ]],
   "client-search": ["spark", "اسأل وحدات هب|Ask WehdatHub", "مين من عملائي بيدوّر على شقة ٣ غرف في زايد؟|Which of my clients want a three-bedroom apartment in Zayed?", [
