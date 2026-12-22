@@ -252,7 +252,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
     <label class="check" data-photo-manual-box><input type="checkbox" name="photo_manual" value="on" data-photo-manual> ${L(lang, "رتّبتها بنفسي: من غير ترتيب بالذكاء الاصطناعي (بيوفر رصيد الذكاء الاصطناعي)", "I ordered them myself: no AI ordering (saves AI credits)")}</label>
   </section>
 
-  <div id="review" data-step="4" data-auto-review hx-post="/app/units/review" hx-trigger="review-run" hx-sync="this:replace" hx-encoding="multipart/form-data" hx-include="#unit-form" hx-target="this" hx-swap="innerHTML">${review || ""}</div>
+  <div id="review" data-step="4" data-auto-review hx-post="/app/units/review" hx-trigger="${stepped ? "review-run" : "review-run, load"}" hx-sync="this:replace" hx-encoding="multipart/form-data" hx-include="#unit-form" hx-target="this" hx-swap="innerHTML">${review || ""}</div>
   <div class="row uf-save" data-step="4" data-save-row>
     ${duplicate
       ? html`${Kit.button({ label: L(lang, "احفظ برضه", "Save anyway"), name: "force", value: "1", icon: "check" })}`

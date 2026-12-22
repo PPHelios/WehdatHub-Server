@@ -1491,7 +1491,8 @@
     var stale = function () {
       unitFormEl._stale = true;
       gateSave(unitFormEl);
-      if (!unitFormEl.querySelector("[data-review]")) return; // the review has not been shown yet (earlier steps)
+      // A stepped form shows no review before its last step; an edit page always has one, even if the first is still loading.
+      if (!unitFormEl.querySelector("[data-review]") && unitFormEl.hasAttribute("data-steps")) return;
       clearTimeout(rvTimer);
       rvTimer = setTimeout(function () { runReview(unitFormEl); }, 700);
     };
@@ -1512,10 +1513,8 @@
     document.addEventListener("htmx:sendError", reviewFailed);
     unitFormEl.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("[data-review-retry]")) runReview(unitFormEl); });
     unitFormEl.addEventListener("change", function (e) { if (e.target && e.target.hasAttribute && e.target.hasAttribute("data-warn-ack")) gateSave(unitFormEl); });
-    // An edit page (not stepped) shows its review at once and keeps it current while the form is changed.
-    if (!unitFormEl.hasAttribute("data-steps")) {
-      setTimeout(function () { runReview(unitFormEl); }, 0);
-    }
+    // An edit page (not stepped) shows its review at once (its own hx-trigger "load", which htmx fires once it has set the
+    // element up: a trigger sent from here could arrive before that and be lost) and keeps it current while the form changes.
     // The form can't be touched while a button's request runs (the automatic review is quiet).
     document.addEventListener("htmx:beforeRequest", function (e) {
       if (e.target && e.target.hasAttribute && e.target.hasAttribute("data-auto-review")) return;
