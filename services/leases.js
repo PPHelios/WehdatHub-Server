@@ -182,7 +182,7 @@ async function recipients(db, z) {
 /** Sends the due reminders once (to the broker, the team lead and the managers). */
 async function remindDue(db, { now = new Date() } = {}) {
   const { rows } = await db.query(
-    `SELECT z.*, l.code, l.status, l.is_private FROM leases z JOIN listings l ON l.id = z.listing_id WHERE ${Vis.allUnits()} AND l.status <> 'deleted' AND z.remind AND z.done_at IS NULL`
+    `SELECT z.*, z.start_date::text AS start_key, l.code, l.status, l.is_private FROM leases z JOIN listings l ON l.id = z.listing_id WHERE ${Vis.allUnits()} AND l.status <> 'deleted' AND z.remind AND z.done_at IS NULL`
   );
   const today = cairoDay(now);
   let sent = 0;
@@ -191,8 +191,16 @@ async function remindDue(db, { now = new Date() } = {}) {
       sent += await Notifications.withOutbox(db, now, async (client, tell) => {
         const to = await recipients(client, z);
         if (!to.length) return 0; // nobody to tell: leave it unclaimed for the next run
-        // Claim first, so two instances never send twice.
-        const claim = await client.query("UPDATE leases SET reminded = array_append(reminded, $2) WHERE id = $1 AND NOT ($2 = ANY(reminded)) RETURNING id", [z.id, r.key]);
+        // Claim first, so two instances never send twice, and only while the lease is still what was read above
+        // (not extended, closed, handed to someone else or made private in the meantime).
+        const claim = await client.query(
+          `UPDATE leases z SET reminded = array_append(z.reminded, $2)
+            WHERE z.id = $1 AND NOT ($2 = ANY(z.reminded)) AND z.remind AND z.done_at IS NULL
+              AND z.start_date::text = $3 AND z.months = $4 AND z.broker_id IS NOT DISTINCT FROM $5
+              AND EXISTS (SELECT 1 FROM listings l WHERE ${Vis.allUnits()} AND l.id = z.listing_id AND l.status <> 'deleted' AND l.is_private IS NOT DISTINCT FROM $6)
+            RETURNING z.id`,
+          [z.id, r.key, z.start_key, z.months, z.broker_id, z.is_private]
+        );
         if (!claim.rows[0]) return 0;
         for (const broker of to) {
           const t = reminderText(z, r, broker.preferred_lang === "en" ? "en" : "ar");

@@ -3118,6 +3118,7 @@
       "suggest": ["pool", "viewer", "q", "params"],
       "warnVipLink": ["db", "broker", "owner", "listing"],
       "findByPhone": ["db", "agencyId", "phone"],
+      "findVisibleByPhone": ["db", "viewer", "phone"],
       "findOrCreate": ["db", "agencyId", "params"],
       "renameFromDraft": ["db", "broker", "phone", "name", "params"],
       "syncFromListing": ["db", "broker", "listing", "params"],

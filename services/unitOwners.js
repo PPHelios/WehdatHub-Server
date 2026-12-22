@@ -35,6 +35,12 @@ async function findByPhone(db, agencyId, phone) {
   return rows[0] || null;
 }
 
+/** findByPhone, only when this person may open that profile: a typed number must not reveal someone else's saved owner. */
+async function findVisibleByPhone(db, viewer, phone) {
+  const found = await findByPhone(db, viewer.agency_id, phone);
+  return found && (isAgencyOwner(viewer) || (await getFor(db, viewer, found.id))) ? found : null;
+}
+
 /** The agency's next owner code (O-0042): a counter on the agency row, so two saves at once never get the same number. */
 async function nextCode(db, agencyId) {
   // The counter never hands out a number at or below the highest existing owner code, so imports or resets cannot clash.
@@ -617,4 +623,4 @@ async function suggest(pool, viewer, q, { limit = 8 } = {}) {
   return list.rows.map((o) => ({ id: o.id, code: o.code, name: o.name, ...(wide && !byCode && o.phones?.[0] ? { phone: `+${o.phones[0]}` } : {}) }));
 }
 
-module.exports = { CONTACT_TYPES, logContact, nextCode, requestRename, approversFor, canDecide, pendingFor, decideRequest, suggest, warnVipLink, findByPhone, findOrCreate, renameFromDraft, syncFromListing, hideOwnerDetails, restoreOwnerDetails, getFor, listFor, history, edit, canEditOwner, remove, reassign, leadFor, forLead, dataEntryOwnersOn, setDataEntryOwners };
+module.exports = { CONTACT_TYPES, logContact, nextCode, requestRename, approversFor, canDecide, pendingFor, decideRequest, suggest, warnVipLink, findByPhone, findVisibleByPhone, findOrCreate, renameFromDraft, syncFromListing, hideOwnerDetails, restoreOwnerDetails, getFor, listFor, history, edit, canEditOwner, remove, reassign, leadFor, forLead, dataEntryOwnersOn, setDataEntryOwners };
