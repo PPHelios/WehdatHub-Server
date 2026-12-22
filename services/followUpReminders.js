@@ -212,6 +212,9 @@ async function remindDue(pool, { now = new Date(), limit = BATCH } = {}) {
         WHERE ${Vis.allLeads()} AND leads.follow_up_status = 'open' AND leads.next_follow_up_at <= $1
           AND (leads.assigned_broker_id IS NOT NULL OR leads.next_follow_up_at >= $5::timestamptz)
           AND leads.stage NOT IN ${Stages.CLOSED_SQL}
+          -- The client asked for another time: the old slot is not reminded. A follow-up moved since then is.
+          AND NOT (leads.follow_up_kind IS NOT DISTINCT FROM 'viewing' AND EXISTS (SELECT 1 FROM viewings v
+                WHERE v.agency_id = leads.agency_id AND v.lead_id = leads.id AND v.status = 'reschedule' AND v.starts_at = leads.next_follow_up_at))
           AND EXISTS (
             SELECT 1 FROM unnest(coalesce(
               (SELECT array_agg(m) FROM unnest($3::int[]) AS allowed(m)
