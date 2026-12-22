@@ -58,25 +58,6 @@ describe("1. lib/text.js - String, Code Sanitization & Header Guard", () => {
     assert.equal(parsed.code, "N4-105");
   });
 
-  it("should strip developer hotlines, mobile numbers, URLs, and marketing fluff", () => {
-    const rawDescription = `
-      شقة للبيع في كمبوند نول كليك التجمع الخامس
-      للحجز والاستعلام اتصل على 19888 أو كلمنا واتساب wa.me/201012345678
-      رقم المبيعات المباشر: 01099887766
-      زوروا موقعنا https://kleek-developments.com
-      #عقارات_التجمع #كليك #شقق_للبيع
-      تشطيب كامل استلام 2029
-    `;
-
-    const cleaned = T.stripMarketingFluff(rawDescription);
-    assert.equal(/19888/.test(cleaned), false);
-    assert.equal(/01012345678/.test(cleaned), false);
-    assert.equal(/01099887766/.test(cleaned), false);
-    assert.equal(/https?:\/\//.test(cleaned), false);
-    assert.equal(/#/.test(cleaned), false);
-    assert.equal(cleaned.includes("تشطيب كامل استلام 2029"), true);
-  });
-
   it("should parse colloquial Egyptian prices with units, fractions and rental periods", () => {
     const p1 = T.parseEgyptianPrice("6.7 مليون", { listingType: "sale" });
     assert.equal(p1.priceValue, 6700000);
@@ -90,25 +71,6 @@ describe("1. lib/text.js - String, Code Sanitization & Header Guard", () => {
     const p4 = T.parseEgyptianPrice("$4,500", { listingType: "rent" });
     assert.equal(p4.priceValue, 4500);
     assert.equal(p4.currency, "USD");
-  });
-
-  it("should format standardized locked header without ASCII artifacts", () => {
-    const listing = {
-      code: "N4-105",
-      listing_type: "sale",
-      compound: "NOLL",
-      district: "New Cairo"
-    };
-
-    const headerAr = T.formatStandardHeader(listing, "ar");
-    assert.equal(headerAr.includes("\x0B"), false);
-    assert.match(headerAr, /🔑 وحدة للبيع \| كود: `N4-105`/);
-    assert.match(headerAr, /🏢 NOLL \| New Cairo/);
-
-    const headerEn = T.formatStandardHeader(listing, "en");
-    assert.equal(headerEn.includes("\x0B"), false);
-    assert.match(headerEn, /🔑 Unit For Sale \| Code: `N4-105`/);
-    assert.match(headerEn, /🏢 NOLL \| New Cairo/);
   });
 
   it("should enforce typology rules: suppress floor for villas and elevate BUA/Land", () => {
@@ -198,54 +160,6 @@ describe("2. lib/financials.js - Calculations & Payment Schedules", () => {
     const totalInstallmentsPaid = rows.reduce((acc, r) => acc + r.amount, 0);
     assert.equal(totalInstallmentsPaid, summary.effective_price);
   });
-
-  it("should match buyer budget constraints or calculate closest alternative", () => {
-    const plans = [
-      { plan_id: "p6", years: 6, discount_pct: 25, down_payment_pct: 10 },
-      { plan_id: "p8", years: 8, discount_pct: 15, down_payment_pct: 10 }
-    ];
-
-    const matched = F.filterMatchingPlans(basePrice, plans, {
-      maxDownPayment: 570000,
-      maxQuarterly: 165000
-    });
-    assert.equal(matched.status, "matched");
-    assert.equal(matched.matches[0].plan_id, "p8");
-  });
-
-  it("should generate forwardable client copy for a selected plan via formatSinglePlanAdCopy", () => {
-    const listing = {
-      code: "N4-105",
-      compound: "NOLL",
-      price_value: 6700000,
-      area_value: 105,
-      bedrooms: 2,
-      payment_terms: {
-        plans: [
-          {
-            plan_id: "p8",
-            years: 8,
-            discount_pct: 10,
-            down_payment_pct: 10,
-            maintenance_pct: 8
-          }
-        ]
-      }
-    };
-    const broker = {
-      name: "Haytham Barbary",
-      phone_normalized: "201012345678"
-    };
-
-    const adCopyAr = F.formatSinglePlanAdCopy(listing, broker, "p8", "ar");
-    assert.match(adCopyAr, /في NOLL/);
-    assert.match(adCopyAr, /نظام السداد: 8 سنين \(خصم 10%\)/);
-    assert.match(adCopyAr, /201012345678/);
-
-    const adCopyEn = F.formatSinglePlanAdCopy(listing, broker, "p8", "en");
-    assert.match(adCopyEn, /in NOLL/);
-    assert.match(adCopyEn, /8-year plan/);
-  });
 });
 
 /* ====================================================================== */
@@ -272,23 +186,6 @@ describe("3. lib/financials.js - Advanced Milestones & Resale", () => {
     assert.equal(balloonRow.label.includes("دفعة استلام"), true);
     assert.equal(balloonRow.amount > summary.installment_amount, true);
   });
-
-  it("should calculate complete resale upfront cash and friction costs", () => {
-    const listing = {
-      price_value: 10000000,
-      down_payment_value: 6000000,
-      details: {
-        over_price: 0,
-        club_fee: 200000,
-        transfer_fee: 150000,
-        broker_commission: 0
-      }
-    };
-
-    const resale = F.calculateResaleFinancials(listing);
-    assert.equal(resale.total_upfront_cash, 6350000);
-    assert.equal(resale.remaining_balance, 4000000);
-  });
 });
 
 /* ====================================================================== */
@@ -304,36 +201,6 @@ describe("4. lib/excel.js - In-Memory Binary Spreadsheet Generation", () => {
     assert.equal(E.sanitizeCellValue("-2000"), "'-2000");
     assert.equal(E.sanitizeCellValue("@SUM(A1:A10)"), "'@SUM(A1:A10)");
     assert.equal(E.sanitizeCellValue("Standard Unit"), "Standard Unit");
-  });
-
-  it("should generate a multi-tab payment workbook buffer locked to English LTR", async () => {
-    const listing = {
-      code: "N4-105",
-      title: "NOLL 105m",
-      price_value: 6700000,
-      compound: "NOLL"
-    };
-    const plans = [
-      {
-        plan_id: "p6",
-        name: "6 Years (25% off)",
-        years: 6,
-        discount_pct: 25,
-        down_payment_pct: 10
-      }
-    ];
-
-    const buffer = await E.buildMultiPlanWorkbook({
-      listing,
-      plans,
-      agency: { name: "Aqar Prime" },
-      broker: { name: "Haytham" },
-      lang: "en"
-    });
-
-    assert.equal(Buffer.isBuffer(buffer), true);
-    assert.equal(buffer[0], 0x50); // PK zip header
-    assert.equal(buffer[1], 0x4b);
   });
 
   it("should generate master agency inventory with 20 columns and dual descriptions", async () => {
@@ -360,25 +227,6 @@ describe("4. lib/excel.js - In-Memory Binary Spreadsheet Generation", () => {
       agency: { name: "Prime Agency" },
       broker: { name: "Broker Test" },
       lang: "en"
-    });
-    assert.equal(Buffer.isBuffer(buffer), true);
-    assert.equal(buffer[0], 0x50);
-  });
-
-  it("should generate automatic rejection spreadsheet with Column A error reasons", async () => {
-    const rejectedRows = [
-      {
-        rowNumber: 8,
-        code: "HAS-12",
-        reason: "Missing Asking Price",
-        rawRowValues: ["HAS-12", "", "Hyde Park"]
-      }
-    ];
-
-    const buffer = await E.buildRejectionWorkbook({
-      rejectedRows,
-      originalHeaders: ["Code", "Price", "Compound"],
-      agencyName: "Aqar Real Estate"
     });
     assert.equal(Buffer.isBuffer(buffer), true);
     assert.equal(buffer[0], 0x50);

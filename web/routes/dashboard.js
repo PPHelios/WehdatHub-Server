@@ -204,7 +204,7 @@ ${UI.card({ title: L(lang, "المراحل دلوقتي", "Pipeline now"), id: "
   symbol: "leads", title: L(lang, "ابدأ بأول ليد", "Start with your first lead"),
   text: L(lang, "سجّل بيانات العميل وحدد ميعاد المتابعة عشان يظهر هنا.", "Add a contact to see their stage here, then schedule a follow-up."),
   href: "/app/leads/new", label: L(lang, "إضافة ليد", "Add a lead")
-}) : html`<ul class="ui-progs ui-stage-bars">${Stages.STAGES.map((s) => html`<li class="ui-prog" data-stage="${s}"><a href="/app/leads?tab=${s}${q}">${Stages.stageLabel(s, lang).replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, "")}</a><b>${d.pipeline[s]}</b><progress aria-label="${Stages.stageLabel(s, lang)}" max="${maxStage}" value="${d.pipeline[s]}"></progress></li>`)}</ul>` })}
+}) : html`<ul class="ui-progs ui-stage-bars">${Stages.STAGES.map((s) => html`<li class="ui-prog" data-stage="${s}"><a href="/app/leads?tab=${s}${q}">${Stages.stageLabel(s, lang)}</a><b>${d.pipeline[s]}</b><progress aria-label="${Stages.stageLabel(s, lang)}" max="${maxStage}" value="${d.pipeline[s]}"></progress></li>`)}</ul>` })}
 ${leasesCard}
 </div>`],
   [L(lang, "عمولاتي", "My earnings"), html`<div class="agency-dashboard-overview">
@@ -239,7 +239,7 @@ ${UI.card({ title: L(lang, "المراحل دلوقتي", "Pipeline now"), id: "
   symbol: "leads", title: L(lang, "ابدأ بأول ليد", "Start with your first lead"),
   text: L(lang, "سجّل بيانات العميل وحدد ميعاد المتابعة عشان يظهر هنا.", "Add a contact to see their stage here, then schedule a follow-up."),
   href: "/app/leads/new", label: L(lang, "إضافة ليد", "Add a lead")
-}) : html`<ul class="ui-progs ui-stage-bars">${Stages.STAGES.map((s) => html`<li class="ui-prog" data-stage="${s}"><a href="/app/leads?tab=${s}${q}">${Stages.stageLabel(s, lang).replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, "")}</a><b>${d.pipeline[s]}</b><progress aria-label="${Stages.stageLabel(s, lang)}" max="${maxStage}" value="${d.pipeline[s]}"></progress></li>`)}</ul>` })}
+}) : html`<ul class="ui-progs ui-stage-bars">${Stages.STAGES.map((s) => html`<li class="ui-prog" data-stage="${s}"><a href="/app/leads?tab=${s}${q}">${Stages.stageLabel(s, lang)}</a><b>${d.pipeline[s]}</b><progress aria-label="${Stages.stageLabel(s, lang)}" max="${maxStage}" value="${d.pipeline[s]}"></progress></li>`)}</ul>` })}
 ${d.coldCalls && (d.coldCalls.worked || d.coldCalls.converted || d.coldCalls.callbacks)
   ? UI.card({ title: L(lang, "قوائم المكالمات", "Cold calling"), id: "cold-calls-dash", body: html`<p class="muted">${L(lang, "اتكلمت", "Worked")}: <b>${d.coldCalls.worked}</b> · ${L(lang, "معاودة اتصال", "Callbacks")}: <b>${d.coldCalls.callbacks}</b> · ${L(lang, "تحولت لليدز", "Converted")}: <b>${d.coldCalls.converted}</b> (${d.coldCalls.conversionPct}%)</p>
   ${(d.coldCalls.byCaller || []).length ? UI.table({ head: [L(lang, "البروكر", "Broker"), L(lang, "اتكلمت", "Worked"), L(lang, "تحولت لليدز", "Converted")], body: d.coldCalls.byCaller.map((c) => html`<tr><td class="primary">${c.name}</td><td class="num" data-label="${L(lang, "اتكلمت", "Worked")}">${c.worked}</td><td class="num" data-label="${L(lang, "تحولت لليدز", "Converted")}">${c.converted}</td></tr>`) }) : ""}` })

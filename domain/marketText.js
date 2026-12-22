@@ -15,7 +15,7 @@ function normalizeMarketText(raw) {
 }
 
 const PRIMARY_RE = /\b(?:primary|off[- ]?plan)\b|برايمري|من المطور|اوف بلان/;
-const RESALE_RE = /\b(?:resale|re[- ]sale|secondary|second[- ]hand)\b|ريسيل|ري سيل|اعاده (?:ال)?بيع|سكند هاند|من (?:ال)?مالك|تكمله (?:ال)?اقساط/;
+const RESALE_RE = /\b(?:resale|re[- ]sale|secondary|second[- ]hand)\b|ريسيل|ري سيل|اعاده (?:ال)?بيع|سكند هاند|من (?:ال)?مالك/;
 const EXCLUDE_PRIMARY_RE = /(?:^|\s)(?:no|not|exclude|without)\s+(?:primary|developers?|projects?)\b|مفيش\s+برايمري|بدون\s+برايمري|مش\s+برايمري|غير\s+برايمري/;
 const EXCLUDE_RESALE_RE = /(?:^|\s)(?:no|not|exclude|without)\s+resale\b|مفيش\s+ريسيل|بدون\s+ريسيل|مش\s+ريسيل|غير\s+ريسيل/;
 const MARKET_WORDS_RE = / (?:ريسيل|ري سيل|resale|re[- ]sale|secondary|second[- ]hand|اعاده (?:ال)?بيع|سكند هاند|من (?:ال)?مالك|برايمري|primary|من المطور|off[- ]?plan|اوف بلان) /g;

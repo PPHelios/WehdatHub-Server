@@ -287,7 +287,7 @@ ${n || hasMore ? html`<nav class="row between">${n ? html`<a href="${queuePath}$
     const cols = await Promise.all(Stages.STAGES.map(async (s) => [s, await Leads.listLeads(pool, broker, { stage: s, brokerId, limit: Stages.isClosed(s) ? 10 : 40, offset: 0 })]));
     const brokers = manager ? await activeBrokers(pool, broker.agency_id) : [];
     const moved = /^L-\d{4,6}$/.test(String(req.query.moved || "")) ? req.query.moved : null;
-    const stageText = (stage) => Stages.stageName(stage, lang);
+    const stageText = (stage) => Stages.stageLabel(stage, lang);
     const count = (result) => `${result.rows.length}${result.more ? "+" : ""}`;
     // The card just moved keeps one view-transition name, so the browser glides it into its new column.
     const card = (l) => {

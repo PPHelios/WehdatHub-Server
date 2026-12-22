@@ -17,7 +17,10 @@ function parseCookies(header) {
     const i = part.indexOf("=");
     if (i < 1) continue;
     const k = part.slice(0, i).trim();
-    if (!(k in out)) out[k] = decodeURIComponent(part.slice(i + 1).trim());
+    if (k in out) continue;
+    const v = part.slice(i + 1).trim();
+    // A broken % escape must not break the page.
+    try { out[k] = decodeURIComponent(v); } catch { out[k] = v; }
   }
   return out;
 }

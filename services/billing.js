@@ -256,7 +256,7 @@ async function unitStatus(db, agencyId, { now = new Date() } = {}) {
  * has used their own allowance (err.kind "user"; services/aiUserLimits.js). Both must pass: the pool still caps the agency. Only AI calls are checked, so searches fall back to the local
  * parser and the website forms keep working with no AI when the credits are gone.
  */
-async function checkAllowance(db, agencyId, { now = new Date(), brokerId = null, includeReserved = true, needed = 1 } = {}) {
+async function checkAllowance(db, agencyId, { now = new Date(), brokerId = null, includeReserved = true, needed = 1, warnDb = db } = {}) {
   const agency = await agencyRow(db, agencyId);
   const eff = effectivePlan(agency, now);
   // Read-only and blocked: no AI at all. Callers fall back to the local parser / forms and say how to pay (lib/aiBlock.js kind "plan").
@@ -268,7 +268,7 @@ async function checkAllowance(db, agencyId, { now = new Date(), brokerId = null,
   }
   const pool = await creditState(db, agency, eff, { now, includeReserved });
   const used = pool.used;
-  warnLevel(db, agencyId, used, pool.total, now);
+  warnLevel(warnDb, agencyId, used, pool.total, now);
   if (used + needed > pool.total) {
     const err = new Error(eff.source === "grace" ? "AI credits used up for the grace period" : eff.source === "trial" ? "AI credits of the trial used up" : "AI credits used up for the month");
     err.code = "PLAN_QUOTA_EXCEEDED";
@@ -300,7 +300,8 @@ async function checkAllowance(db, agencyId, { now = new Date(), brokerId = null,
 async function reserveAgencyCredits(pool, { agencyId, brokerId = null, credits = 1, now = new Date(), runner }) {
   return withTransaction(pool, async (client) => {
     await client.query("SELECT id FROM agencies WHERE id = $1 FOR UPDATE", [agencyId]);
-    await checkAllowance(client, agencyId, { now, brokerId, includeReserved: true, needed: credits });
+    // The warning goes out on the pool: it must not depend on this transaction.
+    await checkAllowance(client, agencyId, { now, brokerId, includeReserved: true, needed: credits, warnDb: pool });
     return runner(client);
   });
 }

@@ -24,16 +24,8 @@ const S = require("../session");
 const { html } = require("../html");
 const { icon, MARK } = require("../icons");
 const { phoneField } = require("../views/phoneHelp");
+const { isDemoBroker } = require("../../lib/testRole");
 
-
-/** True only for the demo broker: the demo number inside the demo agency, while DEMO_LOGIN_ENABLED is "true". */
-function isDemoBroker(env, broker) {
-  if (String(env.DEMO_LOGIN_ENABLED || "").toLowerCase() !== "true") return false;
-  if (!env.DEMO_LOGIN_PHONE || !broker) return false;
-  const phone = Phone.normalizePhone(env.DEMO_LOGIN_PHONE);
-  if (!phone || String(broker.phone_normalized || "") !== phone) return false;
-  return String(broker.agency_id) === String(env.DEMO_LOGIN_AGENCY_ID || "").trim();
-}
 
 const tooMany = (page, req, res, gate) => {
   res.set("Retry-After", String(gate.retryAfterSec));
@@ -160,8 +152,8 @@ function register(web, { pool, page }) {
     if (!ipGate.allowed) return tooMany(page, req, res, ipGate);
     const phone = Onboarding.normalizeEgyptMobile(req.body.phone) || String(req.body.phone || "").replace(/\D/g, "");
     if (phone.length >= 8) {
-      // WhatsApp: per phone + IP, so a stranger cannot use up someone else's number.
-      const phoneGate = await RateLimit.hit(pool, `login_request:phone:${phone}${req.body.mode === "whatsapp" ? `:ip:${req.ip}` : ""}`, RateLimit.LIMITS.loginRequestPhone);
+      // Per phone + IP, so a stranger cannot use up someone else's number.
+      const phoneGate = await RateLimit.hit(pool, `login_request:phone:${phone}:ip:${req.ip}`, RateLimit.LIMITS.loginRequestPhone);
       if (!phoneGate.allowed) return tooMany(page, req, res, phoneGate);
       if (req.body.mode === "whatsapp") {
         const waNumber = waNumberOf();

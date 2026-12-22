@@ -2030,8 +2030,8 @@ article[data-public-unit] #plans tbody tr:hover {
   background: color-mix(in srgb, var(--brand) 10%, transparent);
 }
 /* Executive Royal Dark Blue broker contact CTA card on public unit & compare pages */
-article[data-public-unit] > section.card.notice:not(#interest),
-article[data-compare] > section.card.notice {
+article[data-public-unit] > section.ui-card.ui-notice:not(#interest),
+article[data-compare] > section.ui-card.ui-notice {
   margin-top: 26px;
   padding: 24px 26px;
   border-radius: 20px;
@@ -2041,26 +2041,26 @@ article[data-compare] > section.card.notice {
   color: var(--c-on-hero);
   box-shadow: 0 12px 32px color-mix(in srgb, var(--c-shade) 42%, transparent), inset 0 1px 0 color-mix(in srgb, var(--c-white) 12%, transparent);
 }
-article[data-public-unit] > section.card.notice:not(#interest) h2,
-article[data-compare] > section.card.notice h2 {
+article[data-public-unit] > section.ui-card.ui-notice:not(#interest) h2,
+article[data-compare] > section.ui-card.ui-notice h2 {
   color: var(--c-on-hero);
   margin: 0 0 8px;
   font-size: var(--t-lead);
   font-weight: 800;
 }
-article[data-public-unit] > section.card.notice:not(#interest) p,
-article[data-compare] > section.card.notice p {
+article[data-public-unit] > section.ui-card.ui-notice:not(#interest) p,
+article[data-compare] > section.ui-card.ui-notice p {
   color: var(--c-hero-muted);
   margin: 0 0 18px;
   font-weight: 600;
   font-size: var(--t-body);
 }
-article[data-public-unit] > section.card.notice:not(#interest) .row,
-article[data-compare] > section.card.notice .row {
+article[data-public-unit] > section.ui-card.ui-notice:not(#interest) .row,
+article[data-compare] > section.ui-card.ui-notice .row {
   gap: 12px;
 }
-article[data-public-unit] > section.card.notice:not(#interest) .row .btn,
-article[data-compare] > section.card.notice .row .btn {
+article[data-public-unit] > section.ui-card.ui-notice:not(#interest) .row .ui-btn,
+article[data-compare] > section.ui-card.ui-notice .row .ui-btn {
   flex: 1 1 160px;
   min-height: 48px;
   border-radius: 12px;
@@ -2069,19 +2069,19 @@ article[data-compare] > section.card.notice .row .btn {
   box-shadow: 0 4px 14px color-mix(in srgb, var(--c-black) 25%, transparent);
   transition: transform 0.16s var(--ease), box-shadow 0.16s var(--ease);
 }
-article[data-public-unit] > section.card.notice:not(#interest) .row .btn:hover,
-article[data-compare] > section.card.notice .row .btn:hover {
+article[data-public-unit] > section.ui-card.ui-notice:not(#interest) .row .ui-btn:hover,
+article[data-compare] > section.ui-card.ui-notice .row .ui-btn:hover {
   box-shadow: 0 6px 20px color-mix(in srgb, var(--c-black) 35%, transparent);
 }
-@media (hover: hover) { article[data-public-unit] > section.card.notice:not(#interest) .row .btn:hover, article[data-compare] > section.card.notice .row .btn:hover { transform: translateY(-2px); } }
-article[data-public-unit] > section.card.notice:not(#interest) .btn.secondary,
-article[data-compare] > section.card.notice .btn.secondary {
+@media (hover: hover) { article[data-public-unit] > section.ui-card.ui-notice:not(#interest) .row .ui-btn:hover, article[data-compare] > section.ui-card.ui-notice .row .ui-btn:hover { transform: translateY(-2px); } }
+article[data-public-unit] > section.ui-card.ui-notice:not(#interest) .ui-btn.quiet,
+article[data-compare] > section.ui-card.ui-notice .ui-btn.quiet {
   background: color-mix(in srgb, var(--c-whatsapp) 15%, transparent);
   color: var(--c-white);
   border: 1px solid color-mix(in srgb, var(--c-whatsapp) 45%, transparent);
 }
-article[data-public-unit] > section.card.notice:not(#interest) .btn.secondary:hover,
-article[data-compare] > section.card.notice .btn.secondary:hover {
+article[data-public-unit] > section.ui-card.ui-notice:not(#interest) .ui-btn.quiet:hover,
+article[data-compare] > section.ui-card.ui-notice .ui-btn.quiet:hover {
   background: color-mix(in srgb, var(--c-whatsapp) 26%, transparent);
   border-color: color-mix(in srgb, var(--c-whatsapp) 70%, transparent);
 }
@@ -2680,7 +2680,7 @@ ul.timeline > li[data-event*="viewing"]::before { background: var(--accent); box
   .pj-card:hover,
   article[data-public-unit] > ul.facts li:hover,
   article[data-public-unit] #plans [data-plan]:hover,
-  article[data-public-unit] > section.card.notice:not(#interest) .row .btn:hover, article[data-compare] > section.card.notice .row .btn:hover,
+  article[data-public-unit] > section.ui-card.ui-notice:not(#interest) .row .ui-btn:hover, article[data-compare] > section.ui-card.ui-notice .row .ui-btn:hover,
   article[data-public-unit] > form#interest button[type="submit"]:hover,
   .btn-wa:hover, .btn.whatsapp:hover, .btn[data-send-whatsapp]:hover, .btn[data-lease-wa]:hover, a.btn[href*="wa.me"]:hover, a.btn[href*="whatsapp"]:hover, button[data-send-whatsapp]:hover,
   .pill:hover span { transform: none !important; }

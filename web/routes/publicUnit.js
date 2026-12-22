@@ -97,7 +97,7 @@ function interestForm(u, { action, error, values = {}, sent }) {
   return html`<form method="post" action="${action}" class="ui-card stack" id="interest">
   <h2>${icon("leads", 18)} ${L(lang, "مهتم بالوحدة دي؟", "Interested in this unit?")}</h2>
   ${error ? Kit.notice({ tone: "bad", text: INTEREST_ERRORS[error][lang === "en" ? 1 : 0] }) : ""}
-  <label>${L(lang, "الاسم", "Name")} <input name="name" required maxlength="80" autocomplete="name" value="${values.name || ""}"></label>
+  <label>${L(lang, "الاسم", "Name")} <input name="name" required maxlength="60" autocomplete="name" value="${values.name || ""}"></label>
   ${phoneField(lang, { name: "phone", label: L(lang, "الموبايل", "Mobile"), value: values.phone, required: true })}
   <label>${L(lang, "رسالة (اختياري)", "Message (optional)")} <textarea name="message" maxlength="500" rows="2">${values.message || ""}</textarea></label>
   <label class="hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
@@ -420,7 +420,7 @@ function mountPublic(app, { pool, assets }) {
     const { resolved, token, lang } = ctx;
     const { listing, agency } = resolved;
     const body = req.body || {};
-    const values = { name: String(body.name || "").trim().slice(0, 80), phone: String(body.phone || "").trim().slice(0, 20), message: String(body.message || "").trim().slice(0, 500) };
+    const values = { name: String(body.name || "").trim().slice(0, 60), phone: String(body.phone || "").trim().slice(0, 20), message: String(body.message || "").trim().slice(0, 500) };
     const done = () => res.redirect(303, `/${agency.slug}/${encodeURIComponent(listing.code)}?s=${encodeURIComponent(token)}&lang=${lang}&sent=1#interest`);
     // The sharing broker left: the request goes to an active manager instead of being lost.
     const broker = resolved.broker?.is_active

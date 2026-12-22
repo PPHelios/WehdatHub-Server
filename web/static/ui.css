@@ -304,7 +304,7 @@ a[data-trial-tile] { text-decoration: none; color: inherit; }
 @media (max-width: 380px) { .ui-home-kpis .count-ico { display: none; } }
 
 /* P13 owner */
-[data-owner-period] { display: grid; gap: var(--ui-3); margin-block-end: var(--ui-3); }
+[data-owner-period] { display: grid; gap: var(--ui-3); margin-block: var(--ui-3); }
 #owner-kpis { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); overflow: visible; scroll-snap-type: none; align-content: start; }
 #owner-kpis .ui-kpi { align-content: start; }
 .ui-owner-tabs .ui-table-wrap { margin-block: var(--ui-2); }
@@ -2191,8 +2191,8 @@ label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { bo
 .ui-notice-body p { margin: 0; }
 .ui-notice-body strong + p { margin-block-start: 2px; }
 .ui-notice-action { flex: none; }
-.ui-card.ui-notice { display: grid; gap: var(--ui-2); align-items: stretch; }
-.ui-card.ui-notice > :is(h2, h3, p, ul) { margin: 0; }
+.ui-card.ui-notice, .ui-notice.stack, .ui-notice:has(> :is(h2, p, ul, ol)) { display: grid; gap: var(--ui-2); align-items: stretch; }
+.ui-card.ui-notice > :is(h2, h3, p, ul), .ui-notice:has(> :is(h2, p)) > :is(h2, p) { margin: 0; }
 .acc-body > .ui-card, .proj-fold > .ui-card { border: 0; padding: 0; box-shadow: none; background: transparent; border-radius: 0; }
 .acc-body > .ui-card + .ui-card, .proj-fold > .ui-card + .ui-card { margin-block-start: var(--ui-3); }
 .ui-back { display: inline-flex; align-items: center; gap: 4px; margin-block-end: var(--ui-1); color: var(--muted); font-size: var(--t-sm); font-weight: 600; text-decoration: none; }

@@ -181,23 +181,27 @@ async function eraseLead(pool, actor, key, { confirm = "", now = new Date() } = 
 
 /**
  * Q8: leads with no activity for 18 months are erased (in batches); managers get one warning a day listing how many
- * go within 30 days.
+ * go within 30 days. A tenant is kept until their lease ends (or is dismissed).
  */
 async function retentionSweep(pool, { now = new Date(), batch = BATCH } = {}) {
   const cutoff = monthsAgo(now, RETENTION_MONTHS);
-  const { rows } = await pool.query("SELECT * FROM leads WHERE " + Vis.allLeads() + " AND last_activity_at < $1 ORDER BY last_activity_at LIMIT $2", [cutoff.toISOString(), batch]);
+  const today = Stages.cairoDay(now);
+  const noLease = (p) => `NOT EXISTS (SELECT 1 FROM leases z WHERE z.agency_id = leads.agency_id AND z.done_kind IS DISTINCT FROM 'dismissed'
+      AND (z.start_date + z.months * interval '1 month')::date >= $${p}::date
+      AND (z.tenant_lead_id = leads.id OR z.tenant_phone = leads.phone_e164 OR z.tenant_phone = ANY(leads.phones)))`;
+  const { rows } = await pool.query("SELECT * FROM leads WHERE " + Vis.allLeads() + ` AND last_activity_at < $1 AND ${noLease(3)} ORDER BY last_activity_at LIMIT $2`, [cutoff.toISOString(), batch, today]);
   let erased = 0;
   for (const lead of rows) {
     await withTransaction(pool, async (client) => {
-      const locked = await client.query("SELECT 1 FROM leads WHERE " + Vis.allLeads() + " AND id = $1 AND last_activity_at < $2 FOR UPDATE SKIP LOCKED", [lead.id, cutoff.toISOString()]);
+      const locked = await client.query("SELECT 1 FROM leads WHERE " + Vis.allLeads() + ` AND id = $1 AND last_activity_at < $2 AND ${noLease(3)} FOR UPDATE SKIP LOCKED`, [lead.id, cutoff.toISOString(), today]);
       if (!locked.rows.length) return;
       await eraseInTx(client, lead.agency_id, lead, { now });
       erased++;
     });
   }
   const soon = await pool.query(
-    "SELECT agency_id, count(*)::int AS n FROM leads WHERE " + Vis.allLeads() + " AND last_activity_at < $1 AND last_activity_at >= $2 GROUP BY agency_id",
-    [new Date(cutoff.getTime() + WARN_DAYS * DAY_MS).toISOString(), cutoff.toISOString()]
+    "SELECT agency_id, count(*)::int AS n FROM leads WHERE " + Vis.allLeads() + ` AND last_activity_at < $1 AND last_activity_at >= $2 AND ${noLease(3)} GROUP BY agency_id`,
+    [new Date(cutoff.getTime() + WARN_DAYS * DAY_MS).toISOString(), cutoff.toISOString(), today]
   );
   const day = Stages.toCairoLocal(now).slice(0, 10);
   let warned = 0;

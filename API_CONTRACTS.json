@@ -17,6 +17,7 @@
       "estimateCostUsd": ["model", "tokensIn", "tokensOut", "prices", "now"],
       "publicUrl": ["path"]
     },
+    "domain/marketText.js": { "parseMarketSignals": ["raw"], "stripMarketWords": ["hay"] },
     "domain/arabicCount.js": {
       "arCount": ["n", "one", "two", "few", "many"],
       "waited": ["minutes", "en"]
@@ -469,7 +470,6 @@
       "cairo": ["at"]
     },
     "domain/leadStages.js": {
-      "stageName": ["stage", "lang"],
       "STAGES": "Array",
       "CLOSED": "Array",
       "CLOSED_SQL": "String",
@@ -927,7 +927,6 @@
     "lib/buttons.js": {
       "BUTTONS": "Object",
       "QUICK_ROWS": "Array",
-      "quickSections": ["code", "lang"],
       "cardButtons": ["listing", "lang"]
     },
     "lib/catalogueBot.js": {
@@ -966,16 +965,13 @@
     },
     "lib/credits.js": {
       "isSolo": ["pool", "agencyId"],
-      "isSoloCached": ["pool", "agencyId"],
       "clearSoloCache": [],
       "LOGIN_KINDS": "Array",
-      "HINT_LEVELS": "Array",
       "monthKey": ["now"],
       "dayKey": ["now"],
       "check": [],
       "canNotify": ["state"],
       "allowsSend": ["state", "kind"],
-      "hintLevel": ["state"],
       "usage": ["pool", "agencyId", "params"]
     },
     "lib/db.js": {
@@ -1038,25 +1034,14 @@
       "getDraft": ["pool", "brokerId", "sessionType"],
       "createDraft": ["pool", "brokerId", "agencyId", "brokerPhoneNormalized", "sessionType"],
       "clearDraft": ["pool", "brokerId", "sessionType"],
-      "appendText": ["pool", "brokerId", "text", "sessionType"],
-      "photoNote": ["pool", "broker", "lang"],
-      "claimLimitWarning": ["pool", "brokerId", "sessionType"],
-      "appendVoice": ["pool", "brokerId", "params", "sessionType"],
-      "appendMedia": ["pool", "brokerId", "params", "sessionType"],
       "reviewDraft": ["broker", "ctx"],
-      "answerInstallments": ["broker", "ctx", "yes"],
-      "answerOwner": ["broker", "ctx", "choice"],
-      "answerCompound": ["broker", "ctx", "choice"],
       "commitStagedReview": ["broker", "ctx"],
       "commitDraftToDatabase": ["broker", "_draft", "ctx"]
     },
     "lib/edits.js": {
       "quickUpdate": ["broker", "params", "ctx"],
       "startEdit": ["broker", "code", "ctx", "params"],
-      "appendToEdit": ["broker", "ctx", "params"],
       "reviewEdit": ["broker", "ctx"],
-      "confirmEdit": ["broker", "ctx"],
-      "cancelEdit": ["broker", "ctx"],
       "getEditSession": ["pool", "brokerId"],
       "diffPatch": ["listing", "composed"],
       "localPatch": ["texts"],
@@ -1096,8 +1081,6 @@
     },
     "lib/excel.js": {
       "buildAgencyInventoryWorkbook": ["params"],
-      "buildMultiPlanWorkbook": ["params"],
-      "buildRejectionWorkbook": ["params"],
       "sanitizeCellValue": ["val"]
     },
     "lib/failureInfo.js": {
@@ -1117,10 +1100,7 @@
       "addMonths": ["date", "months"],
       "formatDate": ["d"],
       "calculatePlanSummary": ["basePrice", "plan"],
-      "filterMatchingPlans": ["basePrice", "plans", "constraints"],
-      "generateDetailedSchedule": ["basePrice", "plan", "startDate"],
-      "calculateResaleFinancials": ["listing"],
-      "formatSinglePlanAdCopy": ["listing", "broker", "selectedPlanIdOrYears", "lang"]
+      "generateDetailedSchedule": ["basePrice", "plan", "startDate"]
     },
     "lib/flyer.js": {
       "generateFlyerBuffer": ["params"],
@@ -1128,7 +1108,6 @@
       "fetchFlyerAssets": ["params"],
       "renderOffThread": ["payload"],
       "stopFlyerWorker": [],
-      "renderFlyerOnDemand": ["broker", "code", "_flyerLang", "theme", "ctx"],
       "flyerUrlFor": ["pool", "broker", "listing", "params"],
       "loadFont": ["filename"],
       "buildFlyerModel": ["params"],
@@ -1219,16 +1198,12 @@
       "extractUpdate": ["AI", "params"],
       "cardButtons": ["lead", "lang", "params"],
       "cardText": ["lead", "lang", "params"],
-      "handleContacts": ["broker", "message", "ctx"],
       "lookupPhone": ["broker", "text", "ctx"],
-      "offerForward": ["broker", "text", "ctx"],
       "leadCommand": ["broker", "params", "ctx"],
       "collect": ["broker", "text", "ctx"],
-      "collectVoice": ["broker", "transcript", "ctx"],
       "myLeads": ["broker", "ctx"],
       "followUps": ["broker", "ctx"],
       "openRef": ["broker", "ref", "ctx"],
-      "offerUpdate": ["broker", "text", "ctx"],
       "requestCommand": ["broker", "params", "ctx"],
       "requestButton": ["pool", "broker", "filters", "lang"],
       "assignCommand": ["broker", "params", "ctx"]
@@ -1392,7 +1367,6 @@
       "deliverDue": ["pool", "params"],
       "deliverJob": [],
       "managersOf": ["pool", "agencyId"],
-      "creditWarning": ["pool", "agencyId", "params"],
       "listInbox": ["pool", "broker", "params"],
       "unreadCount": ["pool", "broker"],
       "scopeOf": ["r", "broker"],
@@ -1532,21 +1506,16 @@
       "TYPE_AR": "Object",
       "SEARCH_PROMPT": "String",
       "ENRICH_PROMPT": "String",
-      "normalizeParsed": ["raw"],
       "hasAnyFilter": ["parsed"],
       "buildSearchQuery": ["agencyId", "parsed", "opts"],
       "fallbackParse": ["text", "params"],
       "formatInterpretation": ["parsed", "lang"],
       "estimateCostUsd": ["usage", "model"],
-      "parseSearchRequest": ["aiShim", "params"],
-      "enrichLocation": ["aiShim", "params"],
-      "expandAmenitySynonyms": ["term"],
       "normalizeKeywords": ["list", "max"],
       "normalizeTerm": ["t"],
       "handleSearchMessage": ["broker", "text", "ctx", "params"],
       "handleButton": ["broker", "id", "ctx"],
-      "handleMore": ["broker", "ctx"],
-      "handleStatus": ["broker", "status", "ctx"]
+      "handleMore": ["broker", "ctx"]
     },
     "lib/secretBox.js": {
       "encrypt": ["plain", "params"],
@@ -1566,7 +1535,6 @@
       "resolveShareLink": ["pool", "slug", "code", "token"],
       "recordOpen": ["pool", "resolved", "params"],
       "leadOpened": ["pool", "leadId", "listing"],
-      "clientCopyWithLink": ["pool", "broker", "listing", "lang", "copyText"],
       "linksFor": ["pool", "broker", "listing"]
     },
     "lib/sheetGrid.js": {
@@ -1630,13 +1598,11 @@
       "configured": [],
       "call": ["method", "params", "params"],
       "sendMessage": ["chatId", "html", "params"],
-      "editMessage": ["chatId", "messageId", "html", "params"],
       "sendPhoto": ["chatId", "photo", "captionHtml", "params"],
       "sendMediaGroup": ["chatId", "urls", "captionHtml"],
       "sendDocument": ["chatId", "buffer", "filename", "captionHtml"],
       "answerCallback": ["callbackQueryId", "text"],
       "sendTyping": ["chatId"],
-      "downloadFile": ["fileId", "mimeHint"],
       "setWebhook": ["url", "secret"],
       "setCommands": ["commands", "languageCode"]
     },
@@ -1664,8 +1630,6 @@
       "parseExplicitUnitCode": ["text"],
       "cleanArabicText": ["inputText"],
       "normalizeAr": ["input"],
-      "stripMarketingFluff": ["rawText"],
-      "cleanFeaturesList": ["features"],
       "detectCurrency": ["text"],
       "normalizePriceInput": ["str"],
       "parseMoney": ["raw", "opts"],
@@ -1673,17 +1637,8 @@
       "parseEgyptianPriceLegacy": ["rawText", "opts"],
       "formatAbbreviatedPrice": ["val", "currency", "lang", "listingType"],
       "parseEgyptianPrice": ["rawText", "opts"],
-      "parsePrice": ["raw", "params"],
-      "formatPrice": ["n", "lang", "currency"],
       "priceText": ["listing", "lang"],
-      "formatStandardHeader": ["listing", "lang"],
       "formatClientListingText": ["listing", "broker", "lang"],
-      "formatDraftReviewCard": ["draft", "_parsedPrice", "_validationResult", "lang"],
-      "formatInternalListingDetails": ["listing", "lang"],
-      "formatSearchResults": ["rows", "params"],
-      "listingsToCsv": ["rows"],
-      "getHelpMessage": ["lang", "ws"],
-      "toEnglishSpec": ["value", "category"],
       "isVillaTypology": ["propertyType"],
       "isStudioTypology": ["propertyType", "bedrooms"],
       "COMPOUND_MAP": "Object",
@@ -1744,12 +1699,9 @@
       "sleep": ["ms"],
       "normalizePhone": ["p"],
       "sha1": ["s"],
-      "hashListingCode": ["code"],
       "withTimeout": ["promise", "ms", "label"],
       "createLimiter": ["concurrency", "params"],
-      "createSerializer": [],
       "createRateGate": ["perMinute"],
-      "cleanAudioMime": ["raw"],
       "isValidZipBuffer": ["buf"]
     },
     "lib/viewGuard.js": {
@@ -1801,7 +1753,6 @@
       "sendWhatsAppImage": ["recipient", "mediaIdOrUrl", "caption"],
       "sendWhatsAppReaction": ["recipient", "messageId", "emoji"],
       "sendWhatsAppDocument": ["recipient", "buffer", "filename", "caption"],
-      "downloadWhatsAppMedia": ["mediaId"],
       "uploadWhatsAppMedia": ["buffer", "opts"],
       "markAsRead": ["msgId", "opts"],
       "safeTruncate": ["str", "maxChars"],
@@ -2102,7 +2053,6 @@
       "syncUnits": ["db", "projectId"],
       "linkUnits": ["db", "actor", "projectId", "params"],
       "unlinkUnit": ["db", "actor", "projectId", "listingId"],
-      "linkResale": ["db", "actor", "listing", "projectId"],
       "saveMaterial": ["db", "actor", "projectId", "input"],
       "uploadMaterial": ["db", "actor", "projectId", "file", "input"],
       "setMaterialVisibility": ["db", "actor", "projectId", "materialId", "visible"],

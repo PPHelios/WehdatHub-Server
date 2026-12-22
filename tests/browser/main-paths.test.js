@@ -1181,7 +1181,7 @@ test("Lead cards and details keep the source and creator in their own places", a
       expect(await card.locator(".lead-source").textContent()).toContain(lang === "ar" ? "إنستجرام" : "Instagram");
       await pg.evaluate(() => document.fonts.ready);
       expect(await card.locator(".tags").evaluate(el => getComputedStyle(el).alignItems)).toBe("center");
-      const calendarOffset = await card.locator(".lead-followup > .small").evaluate(el => {
+      const calendarOffset = await card.locator(".lead-followup > .ui-small").evaluate(el => {
         const icon = el.querySelector("svg").getBoundingClientRect();
         const range = document.createRange();
         range.selectNodeContents(Array.from(el.childNodes).find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim()));
