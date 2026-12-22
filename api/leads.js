@@ -77,7 +77,7 @@ async function loadLastAttempts(pool, agencyId, leads) {
 }
 
 const ERRORS = {
-  phone_required: 422, phone_invalid: 422, name_too_long: 422, notes_too_long: 422, too_many_phones: 422, lawful_basis: 422, kind: 422, assignee: 422, assignee_away: 422,
+  phone_required: 422, phone_invalid: 422, name_too_long: 422, notes_too_long: 422, too_many_phones: 422, lawful_basis: 422, kind: 422, assignee: 422, assignee_away: 422, previous_broker_suspended: 409,
   stale_occurrence: 409,
   lost_reason_required: 422, follow_up_time: 422, past: 422, note_empty: 422, note_too_long: 422, unknown_stage: 422, follow_up_past: 422, time_missing: 422, unit_not_found: 422,
   invalid_update: 422, forbidden: 403, not_found: 404, too_many: 429
@@ -97,8 +97,9 @@ function register(api, { pool }) {
       return leadView(target, attempts.get(target.id) || null);
     };
     if (r.conflict) return res.status(409).json({ error: "conflict", lead: await viewWithAttempt((await Leads.getLead(pool, req.session.broker, lead.id)) || lead) });
+    if (r.warning) return res.status(409).json({ warning: r.warning, deals: r.deals || [], message: require("../lib/errorText").of(r.warning, req.session.broker.preferred_lang || "ar"), lead: await viewWithAttempt(r.lead || lead) });
     if (r.error) return res.status(ERRORS[r.error] || 422).json({ error: r.error });
-    return res.json({ lead: await viewWithAttempt(r.lead || lead), undoEventId: r.eventId || null });
+    return res.json({ lead: await viewWithAttempt(r.lead || lead), undoEventId: r.eventId || null, ...(r.moved ? { moved: r.moved } : {}) });
   };
   const tabFilter = (tab) => ({ stage: Stages.STAGES.includes(tab) ? tab : null, dueToday: tab === "due_today", overdue: tab === "overdue", noNextStep: tab === "no_next_step", upcoming: tab === "upcoming", rotation: tab === "rotation", afterViewing: tab === "after_viewing", noAnswer: tab === "no_answer", ...Leads.HOME_CALL_TABS[tab] });
   const readFilters = (query) => ({
@@ -557,7 +558,7 @@ function register(api, { pool }) {
     const lead = await load(req, res);
     if (!lead) return;
     const b = req.body || {};
-    return answer(req, res, lead, await Leads.setStage(pool, req.session.broker, lead.id, { stage: b.stage, lostReason: b.lostReason, version: versionOf(b) }));
+    return answer(req, res, lead, await Leads.setStage(pool, req.session.broker, lead.id, { stage: b.stage, lostReason: b.lostReason, version: versionOf(b), confirmLiveDeal: b.confirmLiveDeal === true || b.confirmLiveDeal === "1" }));
   });
 
   api.post("/leads/:ref/update", async (req, res) => {
@@ -619,7 +620,10 @@ function register(api, { pool }) {
     if (!(await writeGate(req, res))) return;
     const lead = await load(req, res);
     if (!lead) return;
-    return answer(req, res, lead, await Leads.postponeFollowUp(pool, req.session.broker, lead.id, { days: 1, version: versionOf(req.body || {}), expected: expectedOf(req.body) }));
+    const r = await Leads.postponeFollowUp(pool, req.session.broker, lead.id, { days: 1, version: versionOf(req.body || {}), expected: expectedOf(req.body) });
+    // A moved showing: the message the broker can send the client with the new time.
+    if (r.ok && r.lead.follow_up_kind === "viewing") r.moved = Viewings.movedNotice(r.lead, req.session.broker);
+    return answer(req, res, lead, r);
   });
 
   api.post("/leads/:ref/follow-up", async (req, res) => {

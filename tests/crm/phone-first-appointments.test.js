@@ -14,6 +14,9 @@ const Viewings = require("../../services/viewings");
 const Reminders = require("../../services/followUpReminders");
 const Notifications = require("../../lib/notifications");
 const Stages = require("../../domain/leadStages");
+const { signIn } = require("../harness/web");
+const fs = require("fs");
+const path = require("path");
 
 jest.setTimeout(90000);
 
@@ -204,4 +207,73 @@ test("listForBroker paginates past 200 records without omissions or duplicates",
   expect(page2).toHaveLength(1);
   expect(page2.hasMore).toBe(false);
   expect(new Set([...page1, ...page2].map((r) => r.id)).size).toBe(201);
+});
+
+const refOf = (lead) => `L-${String(lead.ref).padStart(4, "0")}`;
+// A showing that already happened: it can only be booked ahead, so book it and move it back.
+async function pastShowing(actor, lead) {
+  await Viewings.schedule(h.pool, actor, lead.id, { at: new Date(Date.now() + 30 * 60000) });
+  const back = new Date(Date.now() - 30 * 60000).toISOString();
+  await h.pool.query("UPDATE viewings SET starts_at = $1 WHERE lead_id = $2", [back, lead.id]);
+  await h.pool.query("UPDATE leads SET next_follow_up_at = $1 WHERE id = $2", [back, lead.id]);
+}
+
+test("the lead page still opens after the showing is marked Came", async () => {
+  const b = await signIn(h, "broker");
+  const actor = await brokerRow();
+  const { lead } = await leadOf("01001112228");
+  await pastShowing(actor, lead);
+  const { version } = await Leads.getLead(h.pool, actor, lead.id);
+  await b.agent.post(`/app/leads/${refOf(lead)}/showing`).type("form").send({ _csrf: b.csrf, version, came: "1" });
+  expect((await b.agent.get(`/app/leads/${refOf(lead)}`)).status).toBe(200);
+});
+
+test("a shared-team colleague can still postpone, complete and record a showing", async () => {
+  await h.pool.query(`UPDATE agencies SET pilot = false, plan = 'team', paid_until = now() + interval '30 days', crm_settings = crm_settings || '{"brokers_see_all_leads":true,"brokers_work_shared_leads":true,"team_workflow_configured":true}'::jsonb WHERE id = $1`, [h.AGENCY_A]);
+  require("../../lib/planGuard").forget(h.AGENCY_A);
+  require("../../lib/workspace").forgetAll();
+  const holder = await brokerRow();
+  const { rows: [colleague] } = await h.pool.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.colleague.id]);
+  const { lead } = await leadOf("01001112229");
+  await Leads.setFollowUp(h.pool, holder, lead.id, { at: new Date(Date.now() + 3600000) });
+  expect(await Leads.postponeFollowUp(h.pool, colleague, lead.id)).toMatchObject({ ok: true });
+  expect((await Leads.completeFollowUp(h.pool, colleague, lead.id)).ok).toBe(true);
+  await pastShowing(holder, lead);
+  const { rows: [v] } = await h.pool.query("SELECT id FROM viewings WHERE lead_id = $1", [lead.id]);
+  expect((await Viewings.recordOutcome(h.pool, colleague, v.id, { outcome: "attended" })).ok).toBe(true);
+});
+
+test("a held alert about a private lead still reaches the owner", async () => {
+  await h.seedBroker("owner");
+  const { rows: [owner] } = await h.pool.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.owner.id]);
+  const { lead } = await leadOf("01001112230");
+  await h.pool.query("UPDATE leads SET is_private = true WHERE id = $1", [lead.id]);
+  const now = new Date();
+  await h.pool.query("INSERT INTO notifications (agency_id, broker_id, kind, dedupe_key, title, body, lead_id, status, deliver_after, created_at) VALUES ($1, $2, 'assignment', 'k-private', 't', '', $3, 'held', $4, $4)", [owner.agency_id, owner.id, lead.id, now.toISOString()]);
+  await Notifications.deliverDue(h.pool, { now: new Date(now.getTime() + 60000) });
+  const { rows: [n] } = await h.pool.query("SELECT status, reason FROM notifications WHERE dedupe_key = 'k-private'");
+  expect(n.reason).not.toBe("dismissed");
+});
+
+test("postponing a showing hands the broker the new time to send", async () => {
+  const actor = await brokerRow();
+  const { lead } = await leadOf("01001112231");
+  await Viewings.schedule(h.pool, actor, lead.id, { at: new Date(Date.now() + 3600000) });
+  const out = await Leads.postponeFollowUp(h.pool, actor, lead.id);
+  const moved = Viewings.movedNotice(out.lead, actor);
+  expect(moved.text).toContain(Viewings.whenLabel(out.lead.next_follow_up_at, "ar"));
+  expect(moved.wa).toContain("wa.me/201001112231");
+});
+
+test("migration 202 keeps Done / Postpone on a reminder sent before the release", async () => {
+  const actor = await brokerRow();
+  const { lead } = await leadOf("01001112232");
+  const now = new Date();
+  await Leads.setFollowUp(h.pool, actor, lead.id, { at: new Date(now.getTime() + 3600000), now });
+  await h.pool.query("INSERT INTO notifications (agency_id, broker_id, kind, dedupe_key, title, body, lead_id, status, created_at) VALUES ($1, $2, 'follow_up', 'fu:0123456789abcdef0123', 't', '', $3, 'sent', $4)", [actor.agency_id, actor.id, lead.id, now.toISOString()]);
+  const sql = fs.readFileSync(path.join(__dirname, "../../db/migrations/202_phone_first_viewings_and_inbox.sql"), "utf8");
+  await h.pool.query(sql.slice(sql.indexOf("UPDATE notifications n")));
+  const { rows: items } = await Notifications.listInbox(h.pool, actor);
+  expect(items[0]).toMatchObject({ target_kind: "call", follow_up_ref: lead.ref });
+  expect(items[0].target_event_id).toBeTruthy();
 });

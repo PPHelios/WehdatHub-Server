@@ -61,6 +61,14 @@ function clientMessage({ lead, actor, listing, at, place, url, lang }) {
     .join("\n");
 }
 
+/** What to send the client after a showing moved: { text, wa (null for a landline) }. */
+function movedNotice(lead, actor, fallback = "ar") {
+  const lang = lead.lang || fallback;
+  const when = whenLabel(lead.next_follow_up_at, lang);
+  const text = [L(lang, `ميعاد المعاينة اتغيّر: ${when}`, `Your showing moved to: ${when}`), L(lang, "الميعاد ده مناسب لحضرتك؟", "Does this time work for you?"), actor.name ? `— ${actor.name}` : null].filter(Boolean).join("\n");
+  return { text, wa: Phone.waMeUrl(lead.phone_e164, text) };
+}
+
 /**
  * Schedules a viewing: the lead's follow-up becomes this viewing, earlier open viewings of the lead are replaced, and
  * the client's wa.me link comes back ({ ok, viewing, url (the page), wa (wa.me, null for a landline) } or { error }).
@@ -152,11 +160,14 @@ async function recordOutcome(pool, actor, viewingId, { outcome, note = null, ver
   if (!rows.length) return { error: "not_found" };
   const visible = await Leads.getLead(pool, actor, rows[0].lead_id);
   if (!visible) return { error: "not_found" };
-  if (!Authz.canEditLead(actor, visible)) return { error: "forbidden" };
+  // Same people as the "Came" button (applyUpdate): the holder, managers, and colleagues in a shared team.
+  if (!Authz.isManager(actor)) actor = { ...actor, workspace: await require("../lib/workspace").stateOf(pool, actor.agency_id, { role: actor.role }) };
+  const mayRecord = (l) => Authz.canEditLead(actor, l) || Authz.canCollaborateLead(actor, l);
+  if (!mayRecord(visible)) return { error: "forbidden" };
   return withTransaction(pool, async (client) => {
     const lead = await Leads.loadLead(client, actor.agency_id, visible.id, { forUpdate: true });
     if (!lead) return { error: "not_found" };
-    if (!Authz.canEditLead(actor, lead)) return { error: "forbidden" };
+    if (!mayRecord(lead)) return { error: "forbidden" };
     if (requestId) {
       const done = await client.query("SELECT data FROM lead_events WHERE agency_id = $1 AND lead_id = $2 AND data->>'request_id' = $3 LIMIT 1", [actor.agency_id, lead.id, requestId]);
       if (done.rows.length) {
@@ -410,4 +421,4 @@ async function scheduled(pool, actor, range, { brokerId = null } = {}) {
   return rows;
 }
 
-module.exports = { slots, scheduled, viewingScope, OPEN, listForBroker, whenLabel, unitLabel, clientMessage, latestFor, schedule, cancel, recordOutcome, byToken, isLive, respond, calendarEntry, ics, googleCalendarUrl };
+module.exports = { slots, scheduled, viewingScope, OPEN, listForBroker, whenLabel, unitLabel, clientMessage, latestFor, schedule, cancel, recordOutcome, movedNotice, byToken, isLive, respond, calendarEntry, ics, googleCalendarUrl };

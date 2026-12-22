@@ -592,6 +592,10 @@ async function applyUpdate(pool, actor, key, u, { now = new Date() } = {}) {
       await step("contacted", { fields: c.fields, data: { ...c.data, via } });
     }
     if (u.stage) {
+      if (u.stage === "lost" && !u.confirmLiveDeal && lead.stage !== "lost") {
+        const live = await liveDealsForLead(client, actor.agency_id, lead.id);
+        if (live.length) return { warning: "lead_has_live_deal", deals: live, lead };
+      }
       const reason = u.stage === "lost" ? cleanText(u.lostReason || "—", 200) : null;
       const closeFu = Stages.isClosed(u.stage) && lead.follow_up_status === "open" ? CLEAR_FOLLOW_UP : {};
       if (lead.stage !== u.stage || (lead.lost_reason || null) !== reason) await step("stage", { fields: { stage: u.stage, lost_reason: reason, ...closeFu }, data: { from: lead.stage, to: u.stage, lost_reason: reason, via } });
@@ -613,21 +617,78 @@ async function applyUpdate(pool, actor, key, u, { now = new Date() } = {}) {
 }
 
 /** Inside the deal's transaction (services/deals.js): the lead is won, with a "deal" event (not undoable). */
-async function recordDeal(client, actor, leadId, { dealId, ref, price, unitCode }, now = new Date()) {
+async function recordDeal(client, actor, leadId, { dealId, ref, price, unitCode, closedListingId = null, closedListingVersion = null }, now = new Date()) {
   const lead = await loadLead(client, actor.agency_id, leadId, { forUpdate: true });
   if (!lead) return null;
+  let originalStage = lead.stage;
+  let originalLostReason = lead.lost_reason || null;
+  if (lead.stage === "won") {
+    const { rows: [prev] } = await client.query(
+      "SELECT data FROM lead_events WHERE agency_id = $1 AND lead_id = $2 AND kind = 'deal' AND undone_at IS NULL ORDER BY id DESC LIMIT 1",
+      [actor.agency_id, lead.id]
+    );
+    if (prev?.data?.original_stage && prev.data.original_stage !== "won") {
+      originalStage = prev.data.original_stage;
+      originalLostReason = prev.data.original_lost_reason ?? null;
+    } else if (prev?.data?.from && prev.data.from !== "won") {
+      originalStage = prev.data.from;
+      originalLostReason = prev.data.prev?.lost_reason ?? null;
+    }
+  }
   const closeFu = lead.follow_up_status === "open" ? CLEAR_FOLLOW_UP : {};
-  return applyChange(client, actor, lead, "deal", { fields: { stage: "won", lost_reason: null, ...closeFu }, data: { deal_id: dealId, ref, price, unit_code: unitCode, from: lead.stage } }, now);
+  const meta = {
+    deal_id: dealId, ref, price, unit_code: unitCode,
+    from: lead.stage, original_stage: originalStage, original_lost_reason: originalLostReason,
+    ...(closedListingId ? { closed_listing_id: closedListingId, closed_listing_version: closedListingVersion } : {})
+  };
+  return applyChange(client, actor, lead, "deal", { fields: { stage: "won", lost_reason: null, ...closeFu }, data: meta }, now);
 }
 
-/** Undoes a set of events (newest first); stops at the first that can't be undone. */
+/** Active (signed/paid) deals on a lead, used to warn before manual Lost or before restoring stage on cancel. */
+async function liveDealsForLead(client, agencyId, leadId, excludeDealId = null) {
+  const params = [agencyId, leadId];
+  let sql = "SELECT id, ref, status, unit_code, deal_type FROM deals WHERE agency_id = $1 AND lead_id = $2 AND status IN ('signed', 'paid')";
+  if (excludeDealId) { params.push(excludeDealId); sql += " AND id <> $3"; }
+  return (await client.query(`${sql} ORDER BY created_at DESC LIMIT 5`, params)).rows;
+}
+
+/** Inside a deal cancellation/reversal transaction: restore the stage before the first continuous live deal, if no other live deal remains. */
+async function restoreDealStage(client, actor, leadId, { dealId, fromStage = null, lostReason = null, now = new Date() } = {}) {
+  const lead = await loadLead(client, actor.agency_id, leadId, { forUpdate: true });
+  if (!lead || lead.stage !== "won") return { skipped: "not_won", lead };
+  const remaining = await liveDealsForLead(client, actor.agency_id, leadId, dealId);
+  if (remaining.length) return { skipped: "other_live_deals", remaining, lead };
+  const { rows: [lastDeal] } = await client.query(
+    "SELECT id, data FROM lead_events WHERE agency_id = $1 AND lead_id = $2 AND kind = 'deal' AND undone_at IS NULL AND data->>'deal_id' = $3 ORDER BY id DESC LIMIT 1",
+    [actor.agency_id, leadId, dealId]
+  );
+  // Preserve any later independent stage change (e.g. someone manually moved the lead after the deal event).
+  if (lastDeal) {
+    const { rows: laterStage } = await client.query(
+      "SELECT 1 FROM lead_events WHERE agency_id = $1 AND lead_id = $2 AND id > $3 AND kind = 'stage' AND undone_at IS NULL LIMIT 1",
+      [actor.agency_id, leadId, lastDeal.id]
+    );
+    if (laterStage.length) return { skipped: "later_stage_change", lead };
+  }
+  const target = fromStage || lastDeal?.data?.original_stage || lastDeal?.data?.from || null;
+  if (!target || target === "won" || !Stages.STAGES.includes(target)) return { skipped: "unknown_stage", lead };
+  const reason = target === "lost" ? (lostReason ?? lastDeal?.data?.original_lost_reason ?? "—") : null;
+  return applyChange(client, actor, lead, "stage", {
+    fields: { stage: target, lost_reason: reason },
+    data: { deal_id: dealId, from: lead.stage, to: target, lost_reason: reason, via: "deal_cancel" }
+  }, now);
+}
+
+/** Undoes a set of events (newest first); stops at the first that can't be undone and reports which succeeded. */
 async function undoMany(pool, actor, eventIds, { now = new Date() } = {}) {
   let last = null;
+  const undone = [];
   for (const id of [...eventIds].sort((a, b) => Number(b) - Number(a))) {
     last = await undo(pool, actor, id, { now });
-    if (!last.ok) return last;
+    if (!last.ok) return { ...last, undone };
+    undone.push(id);
   }
-  return last || { error: "not_found" };
+  return last ? { ...last, undone } : { error: "not_found", undone };
 }
 
 /** Managers only: assign to a broker of the agency, or back to the unassigned pool (null). */
@@ -698,14 +759,25 @@ async function claimLead(pool, actor, key, { version = null, now = new Date() } 
   });
 }
 
-async function setStage(pool, actor, key, { stage, lostReason = null, version = null, now = new Date() } = {}) {
+async function setStage(pool, actor, key, { stage, lostReason = null, version = null, now = new Date(), confirmLiveDeal = false } = {}) {
   const err = Stages.stageError(stage, lostReason);
   if (err) return { error: err };
-  return mutate(pool, actor, key, { kind: "stage", version, now }, (lead) => {
-    const reason = stage === "lost" ? cleanText(lostReason, 200) : null;
-    if (lead.stage === stage && (lead.lost_reason || null) === reason) return { unchanged: true };
-    const closeFu = Stages.isClosed(stage) && lead.follow_up_status === "open" ? CLEAR_FOLLOW_UP : {};
-    return { fields: { stage, lost_reason: reason, ...closeFu }, data: { from: lead.stage, to: stage, lost_reason: reason } };
+  return withTransaction(pool, async (client) => {
+    const visible = await getLead(client, actor, key);
+    if (!visible) return { error: "not_found" };
+    if (!Authz.canEditLead(actor, visible)) return { error: "forbidden" };
+    const locked = await loadLead(client, actor.agency_id, visible.id, { forUpdate: true });
+    if (!locked) return { error: "not_found" };
+    if (stage === "lost" && !confirmLiveDeal && locked.stage !== "lost") {
+      const live = await liveDealsForLead(client, actor.agency_id, locked.id);
+      if (live.length) return { warning: "lead_has_live_deal", deals: live, lead: locked };
+    }
+    return mutate(pool, actor, locked.id, { kind: "stage", version, now, client }, (lead) => {
+      const reason = stage === "lost" ? cleanText(lostReason, 200) : null;
+      if (lead.stage === stage && (lead.lost_reason || null) === reason) return { unchanged: true };
+      const closeFu = Stages.isClosed(stage) && lead.follow_up_status === "open" ? CLEAR_FOLLOW_UP : {};
+      return { fields: { stage, lost_reason: reason, ...closeFu }, data: { from: lead.stage, to: stage, lost_reason: reason } };
+    });
   });
 }
 
@@ -922,7 +994,6 @@ async function completeFollowUp(pool, actor, key, { version = null, now = new Da
   return withTransaction(pool, async (client) => {
     const lead = await getLead(client, actor, key);
     if (!lead) return { error: "not_found" };
-    if (!Authz.canEditLead(actor, lead)) return { error: "forbidden" };
     const locked = await loadLead(client, actor.agency_id, lead.id, { forUpdate: true });
     if (!locked) return { error: "not_found" };
     const stale = await checkExpectedFollowUp(client, locked, expected);
@@ -938,7 +1009,6 @@ async function postponeFollowUp(pool, actor, key, { days = 1, version = null, no
   return withTransaction(pool, async (client) => {
     const visible = await getLead(client, actor, key);
     if (!visible) return { error: "not_found" };
-    if (!Authz.canEditLead(actor, visible)) return { error: "forbidden" };
     const locked = await loadLead(client, actor.agency_id, visible.id, { forUpdate: true });
     if (!locked) return { error: "not_found" };
     const stale = await checkExpectedFollowUp(client, locked, expected);
@@ -990,11 +1060,20 @@ async function teamLeadMayUndoAssign(client, actor, ev) {
 async function undo(pool, actor, eventId, { now = new Date() } = {}) {
   if (!/^\d+$/.test(String(eventId))) return { error: "not_found" };
   return withTransaction(pool, async (client) => {
-    const { rows } = await client.query("SELECT * FROM lead_events WHERE id = $1 AND agency_id = $2 FOR UPDATE", [eventId, actor.agency_id]);
+    // Match assignLead/suspend lock order: lock the target (previous) broker FOR SHARE before locking the lead.
+    const { rows: [peek] } = await client.query("SELECT kind, lead_id, data->'prev'->>'assigned_broker_id' AS prev_broker_id FROM lead_events WHERE id = $1 AND agency_id = $2", [eventId, actor.agency_id]);
+    if (!peek) return { error: "not_found" };
+    let lockedPrevActive = true;
+    const lockedPrevId = peek.kind === "assigned" ? peek.prev_broker_id || null : null;
+    if (lockedPrevId) {
+      const { rows: [prevBroker] } = await client.query("SELECT is_active FROM brokers WHERE id = $1 AND agency_id = $2 FOR SHARE", [lockedPrevId, actor.agency_id]);
+      lockedPrevActive = Boolean(prevBroker?.is_active);
+    }
+    const lead = await loadLead(client, actor.agency_id, peek.lead_id, { forUpdate: true });
+    if (!lead) return { error: "not_found" };
+    const { rows } = await client.query("SELECT * FROM lead_events WHERE id = $1 AND agency_id = $2 AND lead_id = $3 FOR UPDATE", [eventId, actor.agency_id, lead.id]);
     const ev = rows[0];
     if (!ev) return { error: "not_found" };
-    const lead = await loadLead(client, actor.agency_id, ev.lead_id, { forUpdate: true });
-    if (!lead) return { error: "not_found" };
     if (ev.kind === "assigned") {
       // A team lead may cancel their own reassignment when the assignee it restores is in their team (or nobody).
       if (!Authz.canManageLeads(actor) && !(await teamLeadMayUndoAssign(client, actor, ev))) return { error: "forbidden" };
@@ -1009,6 +1088,11 @@ async function undo(pool, actor, eventId, { now = new Date() } = {}) {
       [actor.agency_id, lead.id, ev.id]
     );
     if (later.rows.length) return { conflict: true, lead };
+    // Refuse restoring an open assignment to a suspended or missing broker before changing anything.
+    if (ev.kind === "assigned") {
+      const prevBrokerId = ev.data?.prev?.assigned_broker_id || null;
+      if (prevBrokerId && (prevBrokerId !== lockedPrevId || !lockedPrevActive)) return { error: "previous_broker_suspended", lead };
+    }
     const prev = ev.data.prev || {};
     const cols = Object.keys(prev);
     const upd = await client.query(
@@ -1876,6 +1960,8 @@ module.exports = {
   setLang,
   undoMany,
   recordDeal,
+  liveDealsForLead,
+  restoreDealStage,
   undo,
   noteRequest,
   logMatchSent,

@@ -78,7 +78,9 @@ const VIEWING_STATUS = {
   proposed: ["⏳ اتبعتت للعميل، مستنية تأكيده", "⏳ Sent to the client, waiting for confirmation"],
   confirmed: ["✅ الليد أكّد", "✅ The client confirmed"],
   reschedule: ["🔁 الليد عايز ميعاد تاني", "🔁 The client asks for another time"],
-  cancelled: ["اتلغت (اتعمل ميعاد أحدث)", "Replaced by a newer showing"]
+  cancelled: ["اتلغت (اتعمل ميعاد أحدث)", "Replaced by a newer showing"],
+  attended: ["✅ العميل حضر", "✅ The client came"],
+  no_show: ["العميل ماحضرش", "The client did not come"]
 };
 
 /** The data for the date and hour picker: the broker's other bookings for the coming year. */
@@ -1056,6 +1058,10 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       if (r.conflict) {
         return leadPage(req, res, fresh, { status: 409, notice: L(lang, "⚠️ الليد اتعدل من مكان تاني (واتساب أو صفحة تانية) بعد ما فتحت الصفحة. دي آخر نسخة؛ عيد التعديل.", "⚠️ This lead was changed elsewhere (WhatsApp or another tab) after you opened the page. This is the latest version; make your change again.") });
       }
+      if (r.warning) {
+        const refs = (r.deals || []).map((d) => `D-${String(d.ref).padStart(4, "0")}`).join(", ");
+        return leadPage(req, res, fresh, { status: 409, notice: `⚠️ ${ErrorText.ofOrGeneric(r.warning, lang)}${refs ? ` (${refs})` : ""}` });
+      }
       if (r.error === "forbidden") return res.status(403).send(L(lang, "مش مسموح.", "Not allowed."));
       const why = {
         lost_reason_required: L(lang, "اكتب ليه الليد ما تمّش.", "Type why it was lost."),
@@ -1072,6 +1078,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
         no_open_follow_up: L(lang, "مفيش متابعة مفتوحة.", "No open follow-up."),
         assignee: L(lang, "البروكر مش موجود.", "Unknown broker."),
         assignee_away: L(lang, "البروكر ده في إجازة ومش بياخد ليدز جديدة.", "This broker is away and takes no new leads."),
+        previous_broker_suspended: L(lang, "الوسيط السابق موقوف. الليد هيفضل مع الوسيط الحالي.", "The previous broker is suspended. The lead stays with its current broker."),
         undo_expired: L(lang, "التراجع متاح 10 دقايق بس.", "Undo is only available for 10 minutes."),
         undo_blocked: L(lang, "مش ممكن التراجع: الليد اتعدل بعدها.", "Can't undo: the lead changed since."),
         already_undone: L(lang, "اتلغى قبل كده.", "Already undone."),
@@ -1091,7 +1098,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
   write(
     "stage",
     async (req, lead, version) => {
-      return Leads.setStage(pool, actor(req), lead.id, { stage: req.body.stage, lostReason: req.body.lost_reason, version });
+      return Leads.setStage(pool, actor(req), lead.id, { stage: req.body.stage, lostReason: req.body.lost_reason, version, confirmLiveDeal: req.body.confirm_live_deal === "1" });
     },
     "stage"
   );
@@ -1163,7 +1170,11 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     // Straight to the next step, as in the app: a follow-up after a visit, a new showing time after a no-show.
     return r.ok ? { ...r, redirect: `${V.leadPath(r.lead)}?done=${came ? "showing_came#follow-up" : "showing_noshow#viewing"}` } : r;
   });
-  write("follow-up/postpone", (req, lead, version) => Leads.postponeFollowUp(pool, actor(req), lead.id, { days: 1, version, expected: expectedOf(req.body) }), "follow_up");
+  write("follow-up/postpone", async (req, lead, version) => {
+    const r = await Leads.postponeFollowUp(pool, actor(req), lead.id, { days: 1, version, expected: expectedOf(req.body) });
+    if (!r.ok || r.lead.follow_up_kind !== "viewing") return r;
+    return { ...r, draft: { ...Viewings.movedNotice(r.lead, actor(req), langOf(req)), heading: L(langOf(req), "المعاينة اتأجلت. ابعت للعميل الميعاد الجديد", "Showing moved. Send the client the new time") } };
+  }, "follow_up");
   write("note", (req, lead, version) => Leads.addNote(pool, actor(req), lead.id, req.body.text, { version }), "note");
   // Same call as the app: POST contacted with an optional outcome ("answered" or "no_answer"; anything else is refused).
   write("contacted", (req, lead, version) => {
