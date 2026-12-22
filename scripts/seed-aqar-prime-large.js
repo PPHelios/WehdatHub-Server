@@ -133,7 +133,7 @@ async function seedLarge(pool, agencyId, { now = new Date() } = {}) {
   for (const d of g.deals) {
     const u = unitOf.get(d.unit);
     const price = u.cur === "USD" ? u.sale * 50 : u.cur === "EUR" ? u.sale * 55 : u.sale || u.rent * (u.rentPeriod === "yearly" ? 1 : 12);
-    const r = await Deals.createDeal(pool, manager, {
+    const r = await Deals.createDeal(pool, manager, { confirmDuplicate: true, confirmLeadSecondUnit: true,
       leadKey: leadId[d.ref], unitCode: d.unit, price, mode: "pct", pct: d.pct, status: d.status === "cancelled" ? "pending" : d.status, closingBrokerId: brokers[d.closer].id, markSold: d.status === "signed" || d.status === "paid", notes: "Aqar Prime large test deal"
     }, { idemKey: `aqar-large-${d.ref}`, now: at(d.ago, 13) });
     if (r.error) throw new Error(`Deal for lead ${d.ref}: ${r.error}`);

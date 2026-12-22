@@ -763,12 +763,10 @@ async function setStage(pool, actor, key, { stage, lostReason = null, version = 
   const err = Stages.stageError(stage, lostReason);
   if (err) return { error: err };
   return withTransaction(pool, async (client) => {
-    const visible = await getLead(client, actor, key);
-    if (!visible) return { error: "not_found" };
-    if (!Authz.canEditLead(actor, visible)) return { error: "forbidden" };
-    const locked = await loadLead(client, actor.agency_id, visible.id, { forUpdate: true });
+    const locked = await loadLead(client, actor.agency_id, key, { forUpdate: true });
     if (!locked) return { error: "not_found" };
-    if (stage === "lost" && !confirmLiveDeal && locked.stage !== "lost") {
+    // Only someone who can see the lead is told about its deals; mutate() answers everyone else.
+    if (stage === "lost" && !confirmLiveDeal && locked.stage !== "lost" && await getLead(client, actor, locked.id)) {
       const live = await liveDealsForLead(client, actor.agency_id, locked.id);
       if (live.length) return { warning: "lead_has_live_deal", deals: live, lead: locked };
     }

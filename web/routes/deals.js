@@ -341,7 +341,13 @@ ${out.items.length
     return { leads, units };
   }
 
-  async function form(req, res, { values = {}, notice = null, status = 200 } = {}) {
+  /** The tick a "confirm if you want to continue" warning asks for; ticks already given are carried along. */
+  const CONFIRM_FIELD = { duplicate_live_unit: "confirm_duplicate", lead_other_unit_live: "confirm_lead_second_unit" };
+  const confirmBoxes = (body, warning, lang) => Object.entries(CONFIRM_FIELD).map(([code, field]) => code === warning
+    ? html`<label class="check"><input type="checkbox" name="${field}" value="1" required> ${L(lang, "أيوه، كمّل", "Yes, continue")}</label>`
+    : body?.[field] === "1" ? html`<input type="hidden" name="${field}" value="1">` : "");
+
+  async function form(req, res, { values = {}, notice = null, status = 200, warning = null } = {}) {
     const lang = langOf(req);
     const { broker } = req.session;
     const manager = isManager(broker);
@@ -386,6 +392,7 @@ ${notice ? html`<div class="card notice bad" role="alert">${notice}</div>` : ""}
   <label class="check"><input type="checkbox" name="mark_sold" value="1"${v.mark_sold === "1" ? html` checked` : ""}> ${L(lang, "علّم الوحدة اتباعت (لو بتاعتك)", "Mark the unit sold (if it's yours)")}</label>
   <label>${L(lang, "ملاحظات", "Notes")}<textarea name="notes" maxlength="1000">${v.notes || ""}</textarea></label>
   <p class="muted">${L(lang, "المسودة بتسيب العميل والوحدة زي ما هما. بعد تأكيد التوقيع الديل بيتقفل والعميل بيتسجّل إنه اشترى.", "A draft leaves the client and unit as they are. Confirming the signing marks the client Won.")}</p>
+  ${confirmBoxes(values, warning, lang)}
   <button type="submit" class="ui-btn" data-tg-main>${L(lang, "سجل الصفقة", "Save the deal")}</button>
 </form></div>`
     }, status);
@@ -404,13 +411,13 @@ ${notice ? html`<div class="card notice bad" role="alert">${notice}</div>` : ""}
     if (r.warning) {
       const refs = (r.deals || []).map((d) => d.ref).filter(Boolean).join(", ");
       const msg = `${errorText(r.warning, lang)}${refs ? ` (${refs})` : ""}`;
-      return form(req, res, { values: req.body, notice: `⚠️ ${msg}`, status: 409 });
+      return form(req, res, { values: req.body, notice: msg, status: 409, warning: r.warning });
     }
     return form(req, res, { values: req.body, notice: errorText(r.error, lang), status: r.error === "forbidden" ? 403 : r.error === "unit_conflict" ? 409 : 422 });
   });
 
   /* A deal's page */
-  async function dealPage(req, res, deal, { notice = null, status = 200 } = {}) {
+  async function dealPage(req, res, deal, { notice = null, status = 200, warning = null } = {}) {
     const lang = langOf(req);
     const { broker } = req.session;
     const manager = isManager(broker);
@@ -456,12 +463,13 @@ ${dealMoney}
 ${editable
   ? html`<section class="ui-card" id="status"><div class="ui-card-head"><h2>${L(lang, "الحالة", "Status")}</h2></div>
   <form method="post" action="/app/deals/${Deals.refLabel(deal.ref)}" class="ui-filter deal-status-form">${hidden}
-    <select name="status" aria-label="${L(lang, "حالة الصفقة", "Deal status")}">${Deals.allowedStatuses(broker, deal.status).filter((s) => !deal.finance_draft || s !== "paid").map((s) => html`<option value="${s}"${s === deal.status ? html` selected` : ""}>${plainStatus(s, lang)}</option>`)}</select>
+    <select name="status" aria-label="${L(lang, "حالة الصفقة", "Deal status")}">${Deals.allowedStatuses(broker, deal.status).filter((s) => !deal.finance_draft || s !== "paid").map((s) => html`<option value="${s}"${s === (warning ? req.body.status : deal.status) ? html` selected` : ""}>${plainStatus(s, lang)}</option>`)}</select>
     ${deal.status === "pending" ? html`
-      ${Number(deal.commission_total) === 0 ? html`<label>${L(lang, "العمولة", "Commission")}<input name="draft_commission" inputmode="decimal"></label>` : ""}
-      ${deal.listing_id ? html`<label class="check"><input type="checkbox" name="draft_mark_sold" value="1"> ${deal.deal_type === "rent" ? L(lang, "علّم الوحدة اتأجرت", "Mark the unit rented") : L(lang, "علّم الوحدة اتباعت", "Mark the unit sold")}</label>` : ""}` : ""}
+      ${Number(deal.commission_total) === 0 ? html`<label>${L(lang, "العمولة", "Commission")}<input name="draft_commission" inputmode="decimal" value="${(warning && req.body.draft_commission) || ""}"></label>` : ""}
+      ${deal.listing_id ? html`<label class="check"><input type="checkbox" name="draft_mark_sold" value="1"${warning && req.body.draft_mark_sold === "1" ? html` checked` : ""}> ${deal.deal_type === "rent" ? L(lang, "علّم الوحدة اتأجرت", "Mark the unit rented") : L(lang, "علّم الوحدة اتباعت", "Mark the unit sold")}</label>` : ""}` : ""}
     ${["signed", "paid"].includes(deal.status) && deal.listing_id ? html`<label class="check"><input type="checkbox" name="relist_unit" value="1"> ${L(lang, "رجّع الوحدة متاحة في السوق (لو بتتلغي)", "Put unit back on market (when cancelling)")}</label>` : ""}
     ${manager ? html`<label class="check"><input type="checkbox" name="confirm_reopen" value="1"> ${L(lang, "أأكد (لو الصفقة هترجع لورا)", "I confirm (if the deal goes back)")}</label>` : ""}
+    ${confirmBoxes(req.body, warning, lang)}
     <button type="submit" class="ui-btn">${L(lang, "حفظ", "Save")}</button>
   </form></section>`
   : ""}
@@ -579,7 +587,7 @@ ${manager
     const fresh = (await Deals.getDeal(pool, broker, deal.id)) || deal;
     if (r.warning) {
       const refs = (r.deals || []).map((d) => d.ref).filter(Boolean).join(", ");
-      return dealPage(req, res, fresh, { notice: `⚠️ ${errorText(r.warning, lang)}${refs ? ` (${refs})` : ""}`, status: 409 });
+      return dealPage(req, res, fresh, { notice: `${errorText(r.warning, lang)}${refs ? ` (${refs})` : ""}`, status: 409, warning: r.warning });
     }
     if (r.conflict) return dealPage(req, res, fresh, { notice: L(lang, "⚠️ الصفقة اتعدلت من مكان تاني. دي آخر نسخة؛ عيد التعديل.", "⚠️ The deal changed elsewhere. This is the latest version; make your change again."), status: 409 });
     if (r.error === "forbidden") return res.status(403).send(L(lang, "مش مسموح.", "Not allowed."));

@@ -188,9 +188,9 @@ async function seed(pool, agencyId) {
         const r = await Deals.createDeal(pool, a.manager, {
           leadKey: w.id, unitCode: primary ? null : unit.code, market: primary ? "primary" : "resale",
           price: primary ? 6_000_000 + d * 100_000 : Number(unit.price_value), mode: "pct", pct: 2,
-          dealType: "sale", status: "signed", closingBrokerId: closer.id, markSold: false, notes: "QA seed"
+          dealType: "sale", status: "signed", confirmDuplicate: true, confirmLeadSecondUnit: true, closingBrokerId: closer.id, markSold: false, notes: "QA seed"
         }, { idemKey: `qa-seed-${d}` });
-        if (r.error) throw new Error(`QA deal ${d}: ${r.error}`);
+        if (r.error || r.warning) throw new Error(`QA deal ${d}: ${r.error || r.warning}`);
         await pool.query("UPDATE deals SET closed_at = $2, created_at = $2, signed_at = CASE WHEN signed_at IS NOT NULL THEN $2::timestamptz END, collected_at = CASE WHEN collected_at IS NOT NULL THEN $2::timestamptz END WHERE agency_id = $1 AND idem_key = $3", [agencyId, when.toISOString(), `qa-seed-${d}`]);
       }
     }

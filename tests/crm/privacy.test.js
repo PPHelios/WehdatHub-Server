@@ -37,7 +37,7 @@ async function fullClient() {
   await Requests.saveRequest(h.pool, broker, l.id, HP);
   await Leads.addNote(h.pool, broker, l.id, "called twice");
   await h.insertListing({ code: "HP-1" });
-  await Deals.createDeal(h.pool, broker, { leadKey: l.id, unitCode: "HP-1", price: 8500000, mode: "pct", pct: 2 });
+  await Deals.createDeal(h.pool, broker, { leadKey: l.id, unitCode: "HP-1", price: 8500000, mode: "pct", pct: 2, status: "signed" });
   // Someone else, who must never appear in the export.
   await Leads.captureLead(h.pool, await row("colleague"), { phones: "01155550000", name: "Other Person" });
   return l;

@@ -79,7 +79,7 @@ const VIEWING_STATUS = {
   confirmed: ["✅ الليد أكّد", "✅ The client confirmed"],
   reschedule: ["🔁 الليد عايز ميعاد تاني", "🔁 The client asks for another time"],
   cancelled: ["اتلغت (اتعمل ميعاد أحدث)", "Replaced by a newer showing"],
-  attended: ["✅ العميل حضر", "✅ The client came"],
+  attended: ["العميل حضر", "The client came"],
   no_show: ["العميل ماحضرش", "The client did not come"]
 };
 
@@ -742,7 +742,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     ${conflicts.includes("follow_up") ? group("followUpChoice", L(lang, "أنهي متابعة تفضل؟", "Which follow-up stays?"), (r) => html`${r.followUpKind === "viewing" ? L(lang, "معاينة", "Showing") : L(lang, "مكالمة", "Call")} · ${V.when(r.nextFollowUpAt, lang)}`) : ""}`;
   }
 
-  async function leadPage(req, res, lead, { notice = null, status = 200, undoEvent = null, draft = null, mergeWith = null } = {}) {
+  async function leadPage(req, res, lead, { notice = null, status = 200, undoEvent = null, draft = null, mergeWith = null, liveDeal = false } = {}) {
     const lang = langOf(req);
     const { broker } = req.session;
     const manager = isManager(broker);
@@ -780,9 +780,10 @@ ${handoverEvent ? Kit.notice({ tone: "info", live: false, title: L(lang, "ملا
   <form method="post" action="${path}/stage" id="change-stage">${hidden}</form>
   <div class="stage-choices" role="group" aria-label="${L(lang, "المرحلة", "Stage")}">
     ${Stages.STAGES.map(s => s === "lost"
-      ? html`<details class="stage-loss"><summary class="ui-chip stage-choice"${lead.stage === s ? html` aria-current="step"` : ""}>${Stages.stageLabel(s, lang)}</summary>
+      ? html`<details class="stage-loss"${liveDeal ? html` open` : ""}><summary class="ui-chip stage-choice"${lead.stage === s ? html` aria-current="step"` : ""}>${Stages.stageLabel(s, lang)}</summary>
         <form method="post" action="${path}/stage">${hidden}<input type="hidden" name="stage" value="lost">
-          <label>${L(lang, "ليه الليد ما تمّش؟", "Why lost")}<input name="lost_reason" list="lost-reason-presets" required pattern=".*\\S.*" maxlength="200" value="${lead.lost_reason || ""}"></label>
+          <label>${L(lang, "ليه الليد ما تمّش؟", "Why lost")}<input name="lost_reason" list="lost-reason-presets" required pattern=".*\\S.*" maxlength="200" value="${(liveDeal && req.body.lost_reason) || lead.lost_reason || ""}"></label>
+          ${liveDeal ? html`<label class="check"><input type="checkbox" name="confirm_live_deal" value="1" required> ${L(lang, "أيوه، سجّلها ما تمّتش والصفقة تفضل زي ما هي", "Yes, mark it lost and keep the deal")}</label>` : ""}
           <datalist id="lost-reason-presets">${Stages.LOST_REASONS.map(([, ar, en]) => html`<option value="${lang === "en" ? en : ar}"></option>`)}</datalist>
           <p class="ui-form-hint">${L(lang, "لو هيأجّل الشرا بس لسه مهتم، اختار «قدام شوية» بدل «ما تمّتش».", "If they're just postponing, use 'Future opportunity' instead of 'Lost'.")}</p>
           ${Kit.button({ label: L(lang, "تأكيد إن الديل ما تمّش", "Confirm lost") })}
@@ -1060,7 +1061,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       }
       if (r.warning) {
         const refs = (r.deals || []).map((d) => `D-${String(d.ref).padStart(4, "0")}`).join(", ");
-        return leadPage(req, res, fresh, { status: 409, notice: `⚠️ ${ErrorText.ofOrGeneric(r.warning, lang)}${refs ? ` (${refs})` : ""}` });
+        return leadPage(req, res, fresh, { status: 409, notice: `${ErrorText.ofOrGeneric(r.warning, lang)}${refs ? ` (${refs})` : ""}`, liveDeal: r.warning === "lead_has_live_deal" });
       }
       if (r.error === "forbidden") return res.status(403).send(L(lang, "مش مسموح.", "Not allowed."));
       const why = {

@@ -289,9 +289,8 @@ async function createDeal(pool, actor, input, { idemKey = null, unitVersion = nu
       await Sides.ensureSideBalances(client, actor.agency_id, deal.id);
       if (d.collectAll) {
         await Sides.collectAll(client, actor, deal.id, `new-${deal.id}`, now);
-        const collected = (await client.query("SELECT status, collected_at, version FROM deals WHERE id = $1 AND agency_id = $2", [deal.id, actor.agency_id])).rows[0];
-        if (!collected || collected.status !== "paid") throw new DealConflict("collection_incomplete");
-        Object.assign(deal, collected);
+        // With a developer commission still owed the deal stays Signed; it turns Collected when that money arrives.
+        Object.assign(deal, (await client.query("SELECT status, collected_at, version FROM deals WHERE id = $1 AND agency_id = $2", [deal.id, actor.agency_id])).rows[0]);
       }
       let closedListingId = null;
       let closedListingVersion = null;
@@ -955,9 +954,7 @@ async function updateDeal(pool, actor, key, change = {}, { version = null, now =
     }
     if (collectAll) {
       await Sides.collectAll(client, actor, deal.id, change.idemKey || `status-${deal.id}-v${lockedDeal.version}`, now);
-      const collected = (await client.query("SELECT * FROM deals WHERE id = $1 AND agency_id = $2", [deal.id, actor.agency_id])).rows[0];
-      if (!collected || collected.status !== "paid") throw new DealConflict("collection_incomplete");
-      updated = collected;
+      updated = (await client.query("SELECT * FROM deals WHERE id = $1 AND agency_id = $2", [deal.id, actor.agency_id])).rows[0];
     }
     if (backwards) {
       await require("./audit").record(client, { agencyId: actor.agency_id, brokerId: actor.id, action: "deal_status_reopen", severity: "info", targetType: "deal", targetId: deal.id, payload: { ref: refLabel(deal.ref), from: lockedDeal.status, to: change.status } });

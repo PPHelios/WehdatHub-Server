@@ -238,6 +238,7 @@ test("a shared-team colleague can still postpone, complete and record a showing"
   await Leads.setFollowUp(h.pool, holder, lead.id, { at: new Date(Date.now() + 3600000) });
   expect(await Leads.postponeFollowUp(h.pool, colleague, lead.id)).toMatchObject({ ok: true });
   expect((await Leads.completeFollowUp(h.pool, colleague, lead.id)).ok).toBe(true);
+  expect((await Leads.setStage(h.pool, colleague, lead.id, { stage: "negotiation" })).ok).toBe(true);
   await pastShowing(holder, lead);
   const { rows: [v] } = await h.pool.query("SELECT id FROM viewings WHERE lead_id = $1", [lead.id]);
   expect((await Viewings.recordOutcome(h.pool, colleague, v.id, { outcome: "attended" })).ok).toBe(true);

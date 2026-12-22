@@ -33,6 +33,8 @@ const open = (id) => h.query("SELECT id, status, starts_at FROM viewings WHERE l
 test("P2-02 postpone moves the open showing; a lost lead closes it", async () => {
   const mona = await broker(IDS.ACTORS.mona);
   const l = await lead("Abd El Rahman Hassan");
+  // No open call here: an open call would stay the follow-up and the postpone would move it, not the showing.
+  await h.query("UPDATE leads SET follow_up_status = 'done' WHERE id = $1", [l.id]);
   await Viewings.schedule(h.pool, mona, l.id, { at: AT, version: l.version, now: CLOCK });
   const p = await Leads.postponeFollowUp(h.pool, mona, l.id, { days: 1, now: CLOCK });
   expect(p.ok).toBe(true);
