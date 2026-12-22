@@ -28,6 +28,10 @@ function searchHelpContent(lang, broker = null) {
     "اكتب أو قول اللي عايزه في خانة البحث زي ما بتتكلم مع زميلك — بالعربي أو الإنجليزي. بدّل الأسماء والأماكن اللي في الأمثلة ببياناتك إنت. لو السؤال هيغيّر أي بيانات، التطبيق بيسألك تأكد الأول قبل ما يحفظ (الأوامر اللي بتعدّل بيانات متاحة حالياً في تطبيق الموبايل).",
     "Type or say what you need in the search bar just like you'd tell a colleague — in Arabic or English. Swap the example names and areas for your own. Actions that change data ask you to confirm before saving (currently available in the mobile app)."
   ])}</p>
+  <p>${T(lang, [
+    "الريسيل والبرايمري منفصلين. من غير ما تحدد السوق، البحث بيطلع ريسيل. قول «برايمري» لمشاريع المطورين. لو الكلام ينفع للاتنين (زي التقسيط أو الاستلام) المساعد بيسألك. تغيير الوضع بيبدأ بحث جديد.",
+    "Resale and Primary are separate. With no market named, you get Resale. Say \"primary\" for developer projects. If the words fit both (installments, delivery) the assistant asks. Changing mode starts a new search."
+  ])}</p>
 </section>
 <div class="ui-card qhelp-toolbar stack">
   <div class="row wrap qhelp-controls">

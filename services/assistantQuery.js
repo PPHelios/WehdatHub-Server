@@ -366,7 +366,7 @@ async function runPrices(pool, actor, routeInfo, en, budget = null, rawText = ""
     `SELECT code, price_value, area_value, listing_type, property_type, confirmed_at, updated_at, created_at,
             COALESCE(NULLIF(compound, ''), NULLIF(district, '')) AS subplace
        FROM listings
-      WHERE ${Vis.units("listings")} AND agency_id = $1 AND status = 'active' AND listing_type = ANY($3::text[]) AND price_value > 0
+      WHERE ${Vis.units("listings")} AND agency_id = $1 AND market = 'resale' AND status = 'active' AND listing_type = ANY($3::text[]) AND price_value > 0
         AND coalesce(details->>'currency', 'EGP') = 'EGP'${typeCond}
         AND ${areaCond} LIMIT 2000`,
     args
@@ -2473,6 +2473,9 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   if (freeAi && francoWords.some((word) => /\d/.test(word) && Object.hasOwn(Franco.LEXICON, word))) {
     return { intent: "clarify", modeUsed: safeMode, headline: en ? "Write your question in Arabic or English." : "اكتب سؤالك بالعربي أو بالإنجليزي.", cards: [], actions: [], links: [], aiUsed: false };
   }
+  // A follow-up never crosses markets: a locked mode drops the other market's result, and Auto drops a Primary-locked one.
+  const before = ["resale", "primary"].includes(previousContext?.mode) ? previousContext.mode : previousContext?.market;
+  if ((["resale", "primary"].includes(safeMode) && before && before !== safeMode) || (safeMode === "auto" && previousContext?.mode === "primary")) previousContext = null;
   const routeInfo = Router.classifyAssistantQuery({ text: askedText, mode: safeMode, now, previousContext, allowFranco: !freeAi });
   routeInfo.selectedBroker = selectedBroker;
   routeInfo.sameAction = freeAi;
@@ -2682,6 +2685,23 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   }
 
   if (routeInfo.route === "clarify") {
+    if (routeInfo.clarifyKind === "switch_market") {
+      const primary = routeInfo.market === "primary";
+      return {
+        intent: "clarify",
+        modeUsed: safeMode,
+        headline: primary
+          ? (en ? "You're searching Resale. Switch to Primary for this." : "انت بتدور في الريسيل. حوّل لبرايمري عشان السؤال ده.")
+          : (en ? "You're searching Primary. Switch to Resale for this." : "انت بتدور في البرايمري. حوّل للريسيل عشان السؤال ده."),
+        windowLabel: en ? "Choose market" : "اختر السوق",
+        understood: { job: "clarify_market", market: null, appliedFilters: [], exclusions: [], unsupportedFilters: [] },
+        cards: [],
+        actions: [{ kind: "pivot_mode", mode: routeInfo.market, label: primary ? (en ? "Switch to Primary" : "حوّل لبرايمري") : (en ? "Switch to Resale" : "حوّل للريسيل") }],
+        links: [],
+        nextContext: null,
+        aiUsed: false
+      };
+    }
     if (routeInfo.clarifyKind === "owner_date") {
       return { intent: "clarify", headline: en ? "Which dates should I use?" : "تحب أحسب الصفقات من أنهي يوم لحد أنهي يوم؟", windowLabel: "", cards: [], actions: [], links: [], aiUsed: false };
     }
@@ -2868,7 +2888,7 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   }
   if (routeInfo.route === "crm_prices") {
     // Budget: stated in the question (local parser, no AI) or carried from the search before.
-    const budget = Q.fallbackParse(cleanText)?.filters?.price_max || Number(previousContext?.maxPrice) || null;
+    const budget = Q.fallbackParse(cleanText)?.filters?.price_max || (previousContext?.market !== "primary" && Number(previousContext?.maxPrice)) || null;
     return { modeUsed: safeMode, ...(await runPrices(pool, actor, routeInfo, en, budget, cleanText)) };
   }
   if (routeInfo.route === "compare") {
@@ -2880,8 +2900,8 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   }
 
   if (routeInfo.route === "inventory_count") {
-    // Every market unless one is named or locked: «كام شقة» counts what the company has.
-    const marketLock = routeInfo.market || (safeMode === "resale" ? "resale" : null);
+    // One market per count: Resale unless the question names the other.
+    const marketLock = routeInfo.market || "resale";
     const searchCtx = ViewGuard.active() ? { lang } : { pool, AI, broker: actor, agency, lang, voicePaid, allowFranco: !freeAi, actionId };
     const unitText = Router.normalize(cleanText)
       .replace(/^(?:how many|count|total)\s+/i, "")
@@ -2975,8 +2995,9 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   }
 
   // Default & `resale` lock: strictly unit search without mixing Primary project Q&A.
-  const explicitResale = /\bresale\b|ريسيل|اعاده البيع/.test(Router.normalize(cleanText));
-  const marketLock = safeMode === "resale" || explicitResale || routeInfo.market === "resale" ? "resale" : null;
+  // One market per search. Only a unit code looks in both, since it names one unit.
+  const byCode = /\b[a-z]{1,6}-?[a-z]?\d{2,}\b|\b[a-z]{1,6}-[a-z0-9]*\d[a-z0-9]*\b/i.test(cleanText);
+  const marketLock = routeInfo.market || (byCode ? null : safeMode === "primary" ? "primary" : "resale");
   const searchCtx = ViewGuard.active() ? { lang } : { pool, AI, broker: actor, agency, lang, voicePaid, allowFranco: !freeAi, actionId };
   let searchText = cleanText;
   let parsedOverride = null;
@@ -3062,16 +3083,13 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
     return {
       intent: "unit_search",
       modeUsed: safeMode,
-      headline: effectiveMarketLock === "resale" ? (en ? "No matching Resale units found" : "مفيش وحدات ريسيل مطابقة دلوقتي") : (en ? "No matching units found" : "مفيش وحدات مطابقة دلوقتي"),
+      headline: effectiveMarketLock === "resale" ? (en ? "No matching Resale units found" : "مفيش وحدات ريسيل مطابقة دلوقتي") : effectiveMarketLock === "primary" ? (en ? "No matching Primary units found" : "مفيش وحدات برايمري مطابقة دلوقتي") : (en ? "No matching units found" : "مفيش وحدات مطابقة دلوقتي"),
       windowLabel: reading,
       understood,
       units: { status: "none", total: 0, counts, statusCounts: counts, marketLock: effectiveMarketLock, sort, relaxed: Boolean(found.relaxed), reading, f, guesses, unapplied, ignoredTerms, items: [] },
       cards: [],
-      suggestPrimary: true,
-      actions: [
-        ...(effectiveMarketLock === "resale" ? [{ kind: "view_all_markets", label: en ? "View all markets" : "عرض كل الأسواق" }] : []),
-        { kind: "pivot_mode", mode: "primary", label: en ? "Search Primary projects" : "دور في مشاريع المطورين (برايمري)" }
-      ],
+      suggestPrimary: effectiveMarketLock !== "primary",
+      actions: effectiveMarketLock !== "primary" ? [{ kind: "pivot_mode", mode: "primary", label: en ? "Search Primary projects" : "دور في مشاريع المطورين (برايمري)" }] : [],
       links: [{ label: en ? "Unit filters" : "فلاتر الوحدات", screen: "UnitsList", params: {} }],
       nextContext: searchNextContext,
       aiUsed
@@ -3081,7 +3099,9 @@ async function queryInner(pool, { AI, actor, agency = null, text, mode = "auto",
   return {
     intent: "unit_search",
     modeUsed: safeMode,
-    headline: en ? `${found.total || items.length} unit(s) found` : `لقينا ${found.total || items.length} وحدة`,
+    headline: found.status === "ask" ? (en ? "Part of this search wasn't understood" : "فيه جزء من البحث مش مفهوم") : en
+      ? `${found.total || items.length} ${effectiveMarketLock === "resale" ? "Resale " : effectiveMarketLock === "primary" ? "Primary " : ""}unit(s) found`
+      : `لقينا ${found.total || items.length} وحدة${effectiveMarketLock === "resale" ? " ريسيل" : effectiveMarketLock === "primary" ? " برايمري" : ""}`,
     windowLabel: reading,
     understood,
     units: {
@@ -3143,6 +3163,7 @@ async function query(pool, params) {
   // The request language wins over the profile language for the answer text.
   if (params.lang === "en" || params.lang === "ar") params = { ...params, actor: { ...params.actor, preferred_lang: params.lang } };
   const r = await withAvatars(pool, params.actor, await queryInner(pool, params));
+  if (r?.nextContext) r.nextContext.mode = Router.MODES.includes(params.mode) ? params.mode : "auto";
   const actor = params.actor;
   if (!r || r.error || r.intent === "lead_command" || r.awaitingSelection) return r;
   const role = Authz.isDataEntry(actor) ? "data_entry" : isManagerOrOwner(actor) ? "manager" : isTeamLead(actor) ? "team_lead" : "broker";

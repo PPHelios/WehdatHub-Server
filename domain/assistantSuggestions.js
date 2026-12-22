@@ -9,6 +9,7 @@ const POOL = {
   villa: ["فيلا في الساحل", "فيلا في الساحل", "Villas on the coast", "villa in north coast", "d"],
   count: ["كام شقة متاحة؟", "كام شقة متاحة", "How many apartments?", "how many apartments", ""],
   projects: ["شوف المشاريع الجديدة", "مشاريع جديدة", "See new projects", "new projects", ""],
+  projectsCairo: ["مشاريع في التجمع", "مشاريع في التجمع", "Projects in New Cairo", "projects in New Cairo", ""],
   brief: ["ملخص النهارده", "ملخص النهارده", "Today's summary", "today's summary", ""],
   waiting: ["ليدز مستنيين أكتر من ساعة", "ليدز مستنيين أكتر من ساعة", "Leads waiting 1h+", "leads waiting over 1h", ""],
   overdue: ["متابعات متأخرة", "متابعات متأخرة", "Overdue follow-ups", "overdue follow-ups", ""],
@@ -33,7 +34,7 @@ const POOL = {
 const NEXT = {
   unit_search: ["cheapest", "projects", "count"],
   inventory_count: ["units", "cheapest", "projects"],
-  primary: ["units", "count", "villa"],
+  primary: ["projectsCairo", "projects"],
   crm_leads: ["overdue", "unassigned", "waiting"],
   crm_opened_no_followup: ["waiting", "overdue", "viewings"],
   crm_approaching_sla: ["waiting", "unassigned", "slowest"],
@@ -68,9 +69,11 @@ function suggestionsFor({ intent, kind, role, lang, solo, context } = {}) {
   const de = r === "data_entry";
   const base = kind === "none" ? ["projects", "count", "villa"] : NEXT[intent] || [];
   const out = [];
+  // After a Primary answer no chip searches units: that would be the other market.
+  const unitChips = intent === "primary" && !de ? ["units", "villa", "cheapest", "count"] : [];
   for (const id of [...base, ...DEFAULTS[r]]) {
     const [la, qa, le, qe, flags] = POOL[id];
-    if (out.some((s) => s.id === id) || (de && !flags.includes("d")) || (solo && flags.includes("t")) || (r !== "manager" && flags.includes("m"))) continue;
+    if (out.some((s) => s.id === id) || unitChips.includes(id) || (de && !flags.includes("d")) || (solo && flags.includes("t")) || (r !== "manager" && flags.includes("m"))) continue;
     let q = en ? qe : qa;
     const orig = String(context?.originalQuery || "").trim();
     if (id === "cheapest" && orig) q = `${orig} ${en ? "cheapest first" : "الأرخص الأول"}`;

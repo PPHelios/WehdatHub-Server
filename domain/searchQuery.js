@@ -570,9 +570,10 @@ function fallbackParse(text, { allowFranco = true } = {}) {
   c = consume(hay, / (للبيع|بيع|for sale|sale) /);
   if (c.m && !f.listing_type) f.listing_type = "sale";
   hay = c.hay;
-  if (/ (ريسيل|resale) /.test(hay)) f.market = "resale";
-  if (/ (برايمري|primary|من المطور|developer) /.test(hay)) f.market = "primary";
-  hay = hay.replace(/ (ريسيل|resale|برايمري|primary|من المطور) /g, " ");
+  // The same market words Ask uses (domain/assistantRouter.js). Resale is read last: it wins over a developer's plan.
+  if (/ (برايمري|primary|من المطور|developer|اول سكن|off plan) /.test(hay)) f.market = "primary";
+  if (/ (ريسيل|resale|secondary|second hand|اعاده بيع|من المالك) /.test(hay)) f.market = "resale";
+  hay = hay.replace(/ (ريسيل|resale|secondary|second hand|اعاده بيع|من المالك|برايمري|primary|من المطور|اول سكن|off plan) /g, " ");
 
   // Bedrooms / bathrooms (digits or Egyptian number words).
   const n = (s) => (/^\d+$/.test(s) ? Number(s) : AR_NUMBER_WORDS[s] ?? null);

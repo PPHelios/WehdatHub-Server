@@ -2614,3 +2614,9 @@
   window.addEventListener("hashchange", function () { revealAnchor(location.hash); });
   document.addEventListener("DOMContentLoaded", function () { if (location.hash) revealAnchor(location.hash); });
 })();
+
+// Ask: a new mode starts empty, so nothing from the other mode stays on screen or is sent with the next question.
+document.addEventListener("change", function (e) {
+  var pick = e.target;
+  if (pick && pick.matches && pick.matches(".assistant-mode-pick select") && document.querySelector("[data-assistant-report]")) location.assign("/app/ask?mode=" + encodeURIComponent(pick.value));
+});
