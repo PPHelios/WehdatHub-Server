@@ -129,7 +129,7 @@ ${sections.length ? html`<section class="card list"><ul class="rows">${sections.
       Today.build(pool, broker, now, { taskOffset: taskPage * 8, taskLimit: 8, agenda, scope }).catch(Swallow.logged(pool, "home.brief", null)),
       Today.performance(pool, broker, now, scope, window).catch(Swallow.logged(pool, "home.performance", null)),
       live(),
-      require("../../services/leases").unassignedCount(pool, broker).catch(Swallow.logged(pool, "home.unassigned", 0))
+      require("../../services/leases").unassignedCount(pool, broker).catch(Swallow.logged(pool, "home.unassigned", null))
     ]);
     if (welcome) welcome.progress = await require("../../api/auth").onboardingOf(pool, broker).catch(Swallow.logged(pool, "home.setup", null));
     return page(req, res, { title: en ? "Today" : "اليوم", body: require("../html").html`${require("../views/coach").coachTip("hubTabs", broker, en ? "en" : "ar")}${raw(String(todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, agenda, canAdd, scope, window, figures, liveLeads, unassignedLeases, csrf: req.session.csrf })))}` });
@@ -173,12 +173,31 @@ ${kit.formActions({ primary: kit.button({ label: en ? "Assign" : "حدد الم�
   });
 }
 
+/** One failure line per section, always with one retry button (it reloads the same address: scope, window, filter and page stay). */
+const FAILED = {
+  agenda: ["مواعيدك", "your agenda"],
+  ops: ["المتابعات", "follow-ups"],
+  approvals: ["الطلبات", "requests"],
+  money: ["الأرقام", "the figures"],
+  oldUnits: ["الوحدات", "units"],
+  coldCalls: ["المكالمات", "calls"],
+  leases: ["العقود", "leases"]
+};
+function failedLine(key, en) {
+  const [ar, eng] = FAILED[key] || FAILED.ops;
+  return html`<div class="ui-card" role="alert" data-section-error="${key}"><p>${en ? `We can't show ${eng} right now.` : `مش قادرين نعرض ${ar} دلوقتي.`}</p>${Kit.button({ type: "button", label: en ? "Try again" : "جرّب تاني", variant: "quiet", size: "sm", data: { retry: true } })}</div>`;
+}
+
 const fmtTime = (d, en) => new Date(d).toLocaleTimeString(en ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit" });
 const fmtDay = (d, en) => new Date(d).toLocaleDateString(en ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long" });
 
 /** Today: the broker's day at a glance (counts, then the people who need them now with Call and WhatsApp). */
 function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, agenda, canAdd, scope, window, figures, liveLeads = null, unassignedLeases = 0, csrf = "" }) {
-  const d = day || { counts: { followUpsToday: 0, viewings: 0, newLeads: 0 }, tasks: [], moreTasks: 0, cards: {} };
+  // Nothing is filled in silently: a whole brief that failed marks every section as failed, so none reads as "all clear".
+  const d = day || { failed: Today.SECTIONS, counts: { followUpsToday: 0, viewings: 0, newLeads: 0 }, tasks: [], moreTasks: 0, cards: {} };
+  const failed = new Set(d.failed || []);
+  if (unassignedLeases === null) failed.add("leases");
+  const sectionError = (key) => failedLine(key, en);
   const chips = {
     late: [en ? "Late" : "متأخرة", "bad", (t) => (t.at ? fmtDay(t.at, en) : "")],
     viewing: [en ? "Showing" : "معاينة", "ok", (t) => `${fmtTime(t.at, en)}${t.unitCode ? ` · ${t.unitCode}` : ""}`],
@@ -227,10 +246,12 @@ ${ownerView ? "" : html`<section class="stack" id="my-tasks" data-today>
     </div>
   </article>`
       )
-    : !day
-      ? html`<div class="card empty" role="alert" data-today-error><p>${en ? "Could not load your day. Try again." : "معرفناش نحمّل يومك. جرّب تاني."}</p><button type="button" class="secondary" data-retry>🔄 ${en ? "Try again" : "جرّب تاني"}</button></div>`
+    : failed.has("agenda")
+      ? sectionError("agenda")
       : taskPage ? html`${Kit.button({ href: `${taskLink(0)}`, label: en ? "Return to current tasks" : "ارجع للمهام الحالية", variant: "quiet" })}`
-      : agenda !== "all" ? html`<div class="ui-guidance"><p>${en ? "Nothing scheduled in this view." : "مفيش مواعيد هنا."}</p><a href="${taskLink(0,"all")}">${en ? "Show all" : "عرض الكل"}</a></div>`
+      : agenda === "calls" ? html`<div class="ui-guidance" data-empty-calls><p>${en ? "No calls due today" : "مفيش مكالمات مطلوبة النهارده"}</p><a href="${taskLink(0,"all")}">${en ? "Show all" : "عرض الكل"}</a></div>`
+      : agenda === "viewings" ? html`<div class="ui-guidance" data-empty-viewings><p>${en ? "No showings today" : "مفيش معاينات النهارده"}</p><a href="${taskLink(0,"all")}">${en ? "Show all" : "عرض الكل"}</a></div>`
+      : failed.size ? html`<div class="ui-guidance"><p>${en ? "Nothing due in your agenda." : "مفيش مواعيد مطلوبة."}</p></div>`
       : html`<div class="ui-card ui-guidance" data-empty>${icon("check", 22)}<strong>${en ? "No tasks waiting" : "مفيش مهام مستنياك"}</strong>
         <p>${en ? "Add a lead and schedule the next follow-up." : "ضيف ليد وحدد ميعاد المتابعة."}</p>
         <div class="ui-row"><a class="ui-btn" href="/app/leads/new">${en ? "Add a lead" : "إضافة ليد"}</a>${canAdd ? html`<a class="ui-btn quiet" href="/app/units/new">${en ? "Add a unit" : "إضافة وحدة"}</a>` : ""}</div></div>`}
@@ -238,10 +259,11 @@ ${ownerView ? "" : html`<section class="stack" id="my-tasks" data-today>
     ${taskPage ? html`<a href="${taskLink(taskPage - 1)}">${en ? "Previous" : "السابق"}</a>` : ""}
     ${d.moreTasks ? html`<a href="${taskLink(taskPage + 1)}">${en ? `Next · ${d.moreTasks} remaining` : `التالي · فاضل ${d.moreTasks}`}</a>` : ""}
   </nav>` : ""}
-  <div class="row between agenda-links"><a class="section-link" href="/app/leads?tab=overdue_calls&mine=1">${en ? "Overdue calls" : "المكالمات المتأخرة"}</a><a class="section-link" href="/app/calendar">${en ? "Open calendar" : "افتح المواعيد"}</a></div>
+  <div class="row between agenda-links"><a class="section-link" href="/app/leads?tab=overdue_calls${scope === "team" ? "&team=members" : scope === "me" ? "&mine=1" : ""}">${en ? "Overdue calls" : "المكالمات المتأخرة"}</a><a class="section-link" href="/app/calendar">${en ? "Open calendar" : "افتح المواعيد"}</a></div>
 </section>`}
 ${actions}
 <div class="today-overview">
+${["ops", "approvals", "money", "oldUnits", "coldCalls"].filter((k) => failed.has(k)).map(sectionError)}
 ${TodayCards.render(d.cards || {}, en)}
 ${d.coldCallDue?.due ? html`<a class="card task" href="/app/cold-calls/${d.coldCallDue.sheetId}?calling=1" data-today-cold-due><div class="row between"><b>📞 ${en ? "Calls due now" : "مكالمات جه وقتها"}</b><span class="chip new">${d.coldCallDue.due}</span></div><span class="muted">${en ? "Start calling" : "ابدأ الاتصال"}</span></a>` : ""}
 ${(d.coldCallCampaigns || []).length
@@ -252,6 +274,7 @@ ${(d.coldCallCallbacks || []).length
   ? html`<section class="stack" data-today-cold-callbacks><div class="row between"><h2>📞 ${en ? "Cold call callbacks" : "معاودة اتصال (قوائم المكالمات)"}</h2><a href="/app/cold-calls">${en ? "All" : "الكل"}</a></div>
   ${(d.coldCallCallbacks || []).slice(0, 5).map((c) => html`<article class="card task" data-cold-callback="${c.id}"><div class="row between"><a class="grow" href="/app/cold-calls/${c.sheetId}"><b>${c.name || c.sheetTitle}</b><span class="muted">${c.callbackAt ? fmtTime(c.callbackAt, en) : ""}</span></a><span class="chip ${c.overdue ? "late" : "new"}">${c.overdue ? (en ? "Late" : "متأخرة") : (en ? "Call back" : "اتصال")}</span></div><div class="row actions">${c.phone ? html`<a class="btn call" href="tel:+${c.phone}">${icon("phone", 16)} ${en ? "Call" : "اتصال"}</a>` : ""}<a class="btn secondary" href="/app/cold-calls/${c.sheetId}" aria-label="${en ? "Open" : "افتح"}">${icon("back", 20)}</a></div></article>`)}</section>`
   : ""}
+${failed.has("leases") ? sectionError("leases") : ""}
 ${(d.leases || []).length || unassignedLeases || require("../../lib/authz").isDataEntry(broker)
   ? html`<section class="stack" data-today-leases><div class="row between"><h2>🔑 ${(d.leases || []).length ? (en ? "Leases ending soon" : "عقود قربت تخلص") : (en ? "Leases" : "عقود الإيجار")}</h2><a href="/app/leases">${en ? "All" : "الكل"}</a></div>
   ${(d.leases || []).slice(0, 5).map((z) => html`<a class="card task" href="/app/units/${encodeURIComponent(z.code)}#lease" data-lease-soon="${z.code}"><div class="row between"><span><b>${z.code}</b> <span class="muted">${z.tenant || ""}</span></span><span class="chip ${z.daysLeft <= 60 ? "late" : "new"}">${en ? `${z.daysLeft} days` : `${z.daysLeft} يوم`}</span></div></a>`)}

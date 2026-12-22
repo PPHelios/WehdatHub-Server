@@ -39,10 +39,7 @@ function toQueryString(params = {}) {
 
 function plural(lang, n, arOne, arTwo, arFew, arMany, enOne, enMany) {
   if (lang === "en") return `${n} ${n === 1 ? enOne : enMany}`;
-  if (n === 1) return arOne;
-  if (n === 2) return arTwo;
-  if (n <= 10) return `${n} ${arFew}`;
-  return `${n} ${arMany}`;
+  return require("../domain/arabicCount").arCount(n, arOne, arTwo, arFew, arMany);
 }
 
 async function countStaleUnits(pool, actor, { brokerId = null, teamLeadId = null, now = new Date() } = {}) {

@@ -110,10 +110,10 @@
   "emoji": 113
  },
  "web/routes/home.js": {
-  "oldClass": 28,
+  "oldClass": 25,
   "h1": 5,
-  "rawButton": 12,
-  "emoji": 7
+  "rawButton": 11,
+  "emoji": 6
  },
  "web/routes/imports.js": {
   "oldClass": 58,

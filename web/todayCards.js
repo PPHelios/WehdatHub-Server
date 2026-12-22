@@ -21,9 +21,10 @@ async function priorities(pool, broker, now, asked, en, search = false) {
   const sourcesAllowed = Authz.isManager(broker) && (!broker.workspace || Segments.allows(broker.workspace, "sources"));
   const [counts, channels] = await Promise.all([
     Today.attentionCounts(pool, broker, now, scope).catch(Swallow.logged(pool, "home.priorities", null)),
-    sourcesAllowed ? Intake.listForAgency(pool, broker.agency_id).catch(Swallow.logged(pool, "home.intake", [])) : []
+    sourcesAllowed ? Intake.listForAgency(pool, broker.agency_id).catch(Swallow.logged(pool, "home.intake", null)) : []
   ]);
-  const intake = Today.summarizeIntake(channels);
+  // A source list that could not load says so: it never reads as "all connected".
+  const intake = Today.summarizeIntake(channels || []);
   const lang = en ? "en" : "ar";
   const intakeRows = [
     ...intake.channels.map(c => {
@@ -31,10 +32,11 @@ async function priorities(pool, broker, now, asked, en, search = false) {
       return ["intake", `${L(lang, "ربط فيسبوك وقف", "Facebook connection stopped")} · ${c.name} · ${reason}`, `/app/sources#intake-${c.id}`, "link", 1];
     })
   ];
+  const sourcesDown = channels === null ? [["intake-unknown", L(lang, "مش قادرين نعرض حالة مصادر الليدز دلوقتي.", "We can't show your lead sources right now."), "/app/sources", "link", "!"]] : [];
   const failedRow = intake.failed ? [["intake-failed", L(lang, "طلبات ليدز فشلت آخر 24 ساعة", "Failed lead submissions in the last 24 hours"), "/app/sources#intake-failures", "link", intake.failed]] : [];
   // The same ordered list the app gets in /today/home (services/today.js attentionItems); zeros are hidden on both.
   const { scopeName, scopes, items } = Today.attentionOf(broker, counts, scope, en);
-  const shown = [...intakeRows, ...(counts ? items : []).filter((a) => a.count > 0)
+  const shown = [...sourcesDown, ...intakeRows, ...(counts ? items : []).filter((a) => a.count > 0)
     .filter((a) => !search || !["uncontacted", "no_next_step"].includes(a.key))
     .map((a) => [a.key, a.label, a.list ? `/app/leads?${new URLSearchParams(a.list)}${suffix}` : a.team ? "/app/team" : `/app/calendar?homeQueue=${a.calendar}&scope=${scope}`, a.icon, a.count]), ...failedRow];
   const path = search ? "/app/search" : "/app/";
@@ -50,7 +52,7 @@ async function priorities(pool, broker, now, asked, en, search = false) {
 }
 
 const url = (code) => `/app/units/${encodeURIComponent(code)}`;
-const arCount = (n, one, two, few, many = one) => (n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${few}` : `${n} ${many}`);
+const { arCount, waited: waitedFor } = require("../domain/arabicCount");
 
 /** Old units: a row each opens the unit, with the unit's own Sold / Archive / Still available buttons there. */
 function oldUnitsCard(c, en, csrf = "", back = "/app/") {
@@ -172,12 +174,7 @@ function liveLeadsCard(live, en, csrf = "") {
   const hidden = html`<input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back_to" value="/app/">`;
   const lead = (ref) => `/app/leads/${encodeURIComponent(ref)}`;
   const mins = (n) => (en ? `${n} min` : arCount(n, "دقيقة", "دقيقتين", "دقايق"));
-  const waited = (n) => {
-    // Egyptian counting: 1 ساعة, 2 ساعتين, 3-10 ساعات, 11+ ساعة.
-    const h = Math.floor(n / 60), d = Math.floor(n / 1440);
-    const text = n < 60 ? mins(n) : n < 1440 ? (en ? `${h} h` : arCount(h, "ساعة", "ساعتين", "ساعات")) : (en ? `${d} days` : arCount(d, "يوم", "يومين", "أيام"));
-    return en ? `Waiting ${text}` : `مستني من ${text}`;
-  };
+  const waited = (n) => (en ? `Waiting ${waitedFor(n, en)}` : `مستني من ${waitedFor(n, en)}`);
   const timerOf = (it) => {
     const t = it.timer;
     if (!t) return html`<p class="live-lead-time" data-tone="warn">${waited(it.waitingMinutes)}</p>`;

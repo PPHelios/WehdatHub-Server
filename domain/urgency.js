@@ -12,7 +12,7 @@ function roleGroup(role) {
   return "broker";
 }
 
-const arForms = (n, one, two, few) => (n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${few}` : `${n} ${one}`);
+const { arCount: arForms } = require("./arabicCount");
 
 // One short reason per item, built from counts (no AI). [ar(n) | string, en template]
 const WHY = {

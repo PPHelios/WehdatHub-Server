@@ -17,6 +17,10 @@
       "estimateCostUsd": ["model", "tokensIn", "tokensOut", "prices", "now"],
       "publicUrl": ["path"]
     },
+    "domain/arabicCount.js": {
+      "arCount": ["n", "one", "two", "few", "many"],
+      "waited": ["minutes", "en"]
+    },
     "domain/avatars.js": {
       "hidesAvatar": ["role"]
     },
@@ -3048,6 +3052,7 @@
       "homeLeadScope": ["viewer", "scope"],
       "attentionCounts": ["pool", "viewer", "now", "scope"],
       "build": ["pool", "viewer", "now", "params"],
+      "SECTIONS": "Array",
       "tasksOf": ["d"],
       "oldUnitsFor": ["pool", "viewer", "now"],
       "oldUnits": ["pool", "v", "ids", "now", "limit", "offset"],
