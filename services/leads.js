@@ -951,8 +951,11 @@ async function undo(pool, actor, eventId, { now = new Date() } = {}) {
     await client.query("UPDATE lead_events SET undone_at = $3 WHERE id = $1 AND agency_id = $2", [ev.id, actor.agency_id, now.toISOString()]);
     await addEvent(client, lead, actor.id, "undo", { event_id: ev.id, kind: ev.kind }, now);
     // The showings that change cancelled come back as they were; one booked in its place since is cancelled instead.
+    // A showing booking (a viewing follow-up) undone is cancelled too, the first one on a lead included: otherwise the
+    // client's link keeps working and its reminders keep firing.
     const back = Array.isArray(ev.data.cancelled_viewings) ? ev.data.cancelled_viewings.filter((v) => v && v.id && OPEN_VIEWING.includes(v.status)) : [];
-    if (back.length) {
+    const booked = ev.kind === "follow_up_set" && ev.data.kind === "viewing";
+    if (back.length || booked) {
       await client.query(
         "UPDATE viewings SET status = 'cancelled', updated_at = $4 WHERE agency_id = $1 AND lead_id = $2 AND status IN ('proposed', 'confirmed', 'reschedule') AND created_at >= $3 AND NOT (id = ANY($5::uuid[]))",
         [actor.agency_id, lead.id, new Date(ev.created_at).toISOString(), now.toISOString(), back.map((v) => v.id)]
@@ -962,6 +965,20 @@ async function undo(pool, actor, eventId, { now = new Date() } = {}) {
       }
     }
     let after = upd.rows[0];
+    // An undone reassignment: the person it was given to loses its "New lead for you" notice, and the lead's open saved
+    // searches go back to the holder it returns to (assignLead moved them).
+    if (ev.kind === "assigned" && ev.data.to && ev.data.to !== after.assigned_broker_id) {
+      await client.query(
+        "UPDATE notifications SET dismissed_at = $5, read_at = COALESCE(read_at, $5) WHERE agency_id = $1 AND broker_id = $2 AND lead_id = $3 AND kind = 'assignment' AND created_at >= $4 AND dismissed_at IS NULL",
+        [actor.agency_id, ev.data.to, lead.id, new Date(ev.created_at).toISOString(), now.toISOString()]
+      );
+      if (after.assigned_broker_id) {
+        await client.query(
+          "UPDATE saved_searches SET broker_id = $4, updated_at = $5 WHERE agency_id = $1 AND lead_id = $2 AND broker_id = $3 AND fulfilled_at IS NULL",
+          [actor.agency_id, lead.id, ev.data.to, after.assigned_broker_id, now.toISOString()]
+        );
+      }
+    }
     const freed = await reopenedFields(client, lead, { stage: after.stage });
     if (freed && after.assigned_broker_id === lead.assigned_broker_id) {
       after = (await client.query("UPDATE leads SET assigned_broker_id = NULL, assigned_at = NULL, response_due_at = NULL WHERE id = $1 AND agency_id = $2 RETURNING *", [lead.id, actor.agency_id])).rows[0];
