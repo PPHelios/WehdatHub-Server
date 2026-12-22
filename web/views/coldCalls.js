@@ -66,7 +66,7 @@ ${sheets.length
     <div class="row between"><strong>${s.title}</strong>${Kit.tag({ text: s.source_label })}</div>
     <p class="muted ui-small">${L(lang, "صفوف متاحة", "Rows")}: ${s.visible_rows} · ${L(lang, "جديد", "Unworked")}: ${s.unworked_count} · ${L(lang, "اتحوّل", "Converted")}: ${s.converted_count}${s.need_unit_count ? ` · ${statusLabel("need_unit", lang)}: ${s.need_unit_count}` : ""}${s.unit_collected_count ? ` · ${statusLabel("unit_collected", lang)}: ${s.unit_collected_count}` : ""}</p>
   </a>`)}</div>${sheets.length >= 30 ? html`<p>${Kit.button({ href: `/app/cold-calls?status=${status}&offset=${offset + 30}`, label: L(lang, "أقدم", "Older"), variant: "quiet" })}</p>` : ""}`
-  : emptyState({ lang, text: L(lang, "مفيش قوائم مكالمات لسه.", "No cold call sheets yet."), action: canUpload ? html`${Kit.button({ href: "/app/cold-calls/import", label: L(lang, "ارفع أول شيت", "Upload first sheet") })}` : "" })}`;
+  : emptyState({ lang, text: L(lang, "مفيش قوائم مكالمات لسه.", "No cold call sheets yet."), retry: false, action: canUpload ? html`${Kit.button({ href: "/app/cold-calls/import", label: L(lang, "ارفع أول شيت", "Upload first sheet") })}` : "" })}`;
 }
 
 function importForm({ brokers, lang, csrf, error = null, assets = null }) {

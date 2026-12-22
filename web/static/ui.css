@@ -828,7 +828,7 @@ main .workspace-filters .sheet-actions { justify-content:flex-end; }
 main .workspace-filters .sheet-actions > :is(button,a) { flex:0 1 auto; min-inline-size:92px; }
 @media(min-width:920px){
   main.clients-workspace:not(:has(> .hub-tabs)) > .pagebar:not(:has(details[open])) { float:inline-end; margin-inline-start:12px; } /* beside tabs, Back would cover the last one */
-  main.clients-workspace > :is(h1,.lead-workspace,.pipeline-workspace) { clear:both; }
+  main.clients-workspace > :is(h1,.lead-workspace,.pipeline-workspace,.leadhead,.ui-notice) { clear:both; }
 }
 .clients-workspace h1 { font-size: var(--t-kpi); margin-block:12px; }
 .clients-workspace .lead-workspace { gap:14px; }
@@ -2248,3 +2248,13 @@ details.ui-card.is-collapsible[open] > summary { margin-block-end: var(--ui-3); 
 .ui-smart-more { margin-block-start: var(--ui-1); }
 .ui-smart-more > summary { cursor: pointer; color: var(--brand-ink); font-size: var(--t-sm); font-weight: 700; padding-block: var(--ui-1); }
 .dash-foot-links { margin-block: var(--ui-2) 0; }
+
+/* Owner home: the tiles keep their distance from the card under them. */
+.tiles + .ui-card { margin-block-start: 12px; }
+/* On a wide screen the lead's action bar stays in its place instead of floating over the page. */
+@media (min-width: 900px) { .bottom-bar { position: static; } }
+/* Finger-sized targets on a phone. */
+@media (max-width: 720px) {
+  main .ui-btn.sm, .ui-seg a, .ui-periods > a, nav.seg[data-period-tabs] > a, .chipbar a, .ui-chip, .ui-filter-links a { min-block-size: 44px; }
+  main details > summary { min-block-size: 44px; align-content: center; }
+}
