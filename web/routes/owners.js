@@ -223,6 +223,7 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
     const r = await Owners.edit(pool, req.session.broker, req.params.id, req.body);
     const lang = langOf(req);
     if (r.error === "forbidden") return res.status(403).send(L(lang, "مش مسموحلك تعدّل ده.", "You cannot edit this owner."));
+    if (r.error === "duplicate" && !r.existingId) return res.status(409).type("text").send(L(lang, "الموبايل ده متسجل قبل كده. كلّم مديرك.", "This phone number is already registered. Contact your manager."));
     if (r.error === "duplicate") return res.status(409).type("html").send(String(html`<p>${L(lang, "الموبايل ده موجود على مالك تاني:", "This phone already belongs to another owner:")} <a href="/app/owners/${r.existingId}">${phoneOrText(r.existingName) || L(lang, "بدون اسم", "No name")}</a></p>`));
     if (r.error === "bad_phone") return res.status(422).type("text").send(L(lang, "الموبايل مش صح.", "The phone is not valid."));
     if (r.error) return next();

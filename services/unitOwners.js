@@ -35,6 +35,12 @@ async function findByPhone(db, agencyId, phone) {
   return rows[0] || null;
 }
 
+/** findByPhone, only when this person may open that profile: a typed number must not reveal someone else's saved owner. */
+async function findVisibleByPhone(db, viewer, phone) {
+  const found = await findByPhone(db, viewer.agency_id, phone);
+  return found && (await getFor(db, viewer, found.id)) ? found : null;
+}
+
 /** The agency's next owner code (O-0042): a counter on the agency row, so two saves at once never get the same number. */
 async function nextCode(db, agencyId) {
   // The counter never hands out a number at or below the highest existing owner code, so imports or resets cannot clash.
@@ -117,7 +123,7 @@ async function requestRename(db, broker, owner, newName, { listing = null } = {}
   if (!ins.rows[0]) return null;
   await addEvent(db, broker.agency_id, owner.id, broker.id, "rename_requested", { name: next });
   // A unit saved with the typed name goes back to the saved name until the request is approved.
-  if (listing?.id) await db.query("UPDATE listings SET details = details || jsonb_build_object('owner_name', $3::text) WHERE id = $1 AND agency_id = $2 AND $3::text IS NOT NULL", [listing.id, broker.agency_id, owner.name]);
+  if (listing?.id) await db.query("UPDATE listings SET details = details || jsonb_build_object('owner_name', $3::text) WHERE id = $1 AND agency_id = $2 AND $3::text IS NOT NULL AND NOT EXISTS (SELECT 1 FROM unit_owners o WHERE o.id = $4 AND o.is_private)", [listing.id, broker.agency_id, owner.name, owner.id]);
   try {
     const Notifications = require("../lib/notifications");
     for (const a of await approversFor(db, owner)) {
@@ -439,6 +445,17 @@ async function edit(pool, actor, ownerId, { name, phone, notes, flag }) {
   if (!before) return { error: "not_found" };
   if (!(await getFor(pool, actor, ownerId))) return { error: "not_found" };
   const next = { name: clean(name, 120), notes: clean(notes, NOTE_MAX), flag: clean(flag, 200) };
+  // An empty phone keeps the current one; a new one must be valid and not belong to another profile.
+  const digits = String(phone ?? "").trim() ? Phone.normalizePhone(phone) : (before.phones || [])[0] || null;
+  if (!digits) return { error: "bad_phone" };
+  const oldPhone = (before.phones || [])[0] || null;
+  if (digits !== oldPhone) {
+    const { rows: clash } = await pool.query("SELECT id, name FROM unit_owners WHERE agency_id = $1 AND phones @> ARRAY[$2]::text[] AND id <> $3 LIMIT 1", [actor.agency_id, digits, ownerId]);
+    if (clash[0]) {
+      const seen = await getFor(pool, actor, clash[0].id);
+      return { error: "duplicate", ...(seen ? { existingId: clash[0].id, existingName: clash[0].name } : {}) };
+    }
+  }
   // A broker cannot change a name: it becomes a request for the approver, and the rest of the edit goes through.
   let requested = false;
   if (!canRenameDirectly(actor) && next.name !== before.name) {
@@ -446,18 +463,11 @@ async function edit(pool, actor, ownerId, { name, phone, notes, flag }) {
     next.name = before.name;
     requested = true;
   }
-  // An empty phone keeps the current one; a new one must be valid and not belong to another profile.
-  const digits = String(phone ?? "").trim() ? Phone.normalizePhone(phone) : (before.phones || [])[0] || null;
-  if (!digits) return { error: "bad_phone" };
-  const oldPhone = (before.phones || [])[0] || null;
-  if (digits !== oldPhone) {
-    const { rows: clash } = await pool.query("SELECT id, name FROM unit_owners WHERE agency_id = $1 AND phones @> ARRAY[$2]::text[] AND id <> $3 LIMIT 1", [actor.agency_id, digits, ownerId]);
-    if (clash[0]) return { error: "duplicate", existingId: clash[0].id, existingName: clash[0].name };
-  }
   const phones = [digits, ...(before.phones || []).slice(1).filter((p) => p !== digits)];
   await pool.query("UPDATE unit_owners SET name = $3, notes = $4, flag = $5, phones = $6::text[], updated_at = now() WHERE id = $1 AND agency_id = $2", [ownerId, actor.agency_id, next.name, next.notes, next.flag, phones]);
   // Units follow the profile: their details carry the new name and phone, or the next edit of a unit would re-link the old number.
-  if (digits !== oldPhone || next.name !== before.name) {
+  // Never for a VIP owner: their name and phone stay off the units.
+  if (!before.is_private && (digits !== oldPhone || next.name !== before.name)) {
     await pool.query(
       `UPDATE listings SET details = (details - 'owner_name' - 'owner_phone') || jsonb_strip_nulls(jsonb_build_object('owner_name', $3::text, 'owner_phone', $4::text)),
               version = version + 1, updated_at = now() WHERE owner_id = $1 AND agency_id = $2`,
@@ -504,11 +514,11 @@ async function reassign(pool, actor, listing, to) {
   if (listing.owner_id === target.id) return { error: "same" };
   if (listing.owner_id) await addEvent(pool, actor.agency_id, listing.owner_id, actor.id, "unit_moved_out", { code: listing.code, to: target.id });
   await link(pool, actor.agency_id, { ...listing, owner_id: null }, target.id, actor.id, "unit_moved_in");
-  const phone = target.phones[0] ? `+${target.phones[0]}` : null;
+  const phone = !target.is_private && target.phones[0] ? `+${target.phones[0]}` : null;
   await pool.query(
     `UPDATE listings SET details = (details - 'owner_name' - 'owner_phone' - 'owner_lead') || jsonb_strip_nulls(jsonb_build_object('owner_name', $3::text, 'owner_phone', $4::text)),
             version = version + 1, updated_at = now() WHERE id = $1 AND agency_id = $2`,
-    [listing.id, actor.agency_id, target.name, phone]
+    [listing.id, actor.agency_id, target.is_private ? null : target.name, phone]
   );
   logOperation(pool, { agency_id: actor.agency_id, broker_id: actor.id, operation_type: "unit_owner_moved", status: "success", metadata: { code: listing.code, from: listing.owner_id, to: target.id } });
   return { ok: true, owner: target };
@@ -548,4 +558,4 @@ async function suggest(pool, viewer, q, { limit = 8 } = {}) {
   return list.rows.map((o) => ({ id: o.id, code: o.code, name: o.name, ...(wide && !byCode && o.phones?.[0] ? { phone: `+${o.phones[0]}` } : {}) }));
 }
 
-module.exports = { nextCode, requestRename, approversFor, canDecide, pendingFor, decideRequest, suggest, warnVipLink, findByPhone, findOrCreate, renameFromDraft, syncFromListing, hideOwnerDetails, restoreOwnerDetails, getFor, listFor, history, edit, canEditOwner, remove, reassign, leadFor, forLead, dataEntryOwnersOn, setDataEntryOwners };
+module.exports = { nextCode, requestRename, approversFor, canDecide, pendingFor, decideRequest, suggest, warnVipLink, findByPhone, findVisibleByPhone, findOrCreate, renameFromDraft, syncFromListing, hideOwnerDetails, restoreOwnerDetails, getFor, listFor, history, edit, canEditOwner, remove, reassign, leadFor, forLead, dataEntryOwnersOn, setDataEntryOwners };
