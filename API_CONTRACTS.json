@@ -3104,6 +3104,8 @@
       "purgeJob": []
     },
     "services/unitOwners.js": {
+      "CONTACT_TYPES": "Array",
+      "logContact": ["pool", "viewer", "ownerId", "params"],
       "nextCode": ["db", "agencyId"],
       "requestRename": ["db", "broker", "owner", "newName", "opts"],
       "approversFor": ["db", "owner"],

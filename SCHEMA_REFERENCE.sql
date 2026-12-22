@@ -2965,7 +2965,7 @@ ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_owner_name_check CHECK ((
 ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_phone_e164_check CHECK ((length(phone_e164) <= 20));
 ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_tier_check CHECK ((tier = ANY (ARRAY['solo'::text, 'team'::text])));
 ALTER TABLE unit_access_requests ADD CONSTRAINT unit_access_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'declined'::text])));
-ALTER TABLE unit_owner_events ADD CONSTRAINT unit_owner_events_kind_check CHECK ((kind = ANY (ARRAY['created'::text, 'edited'::text, 'note'::text, 'flag'::text, 'unit_linked'::text, 'unit_moved_in'::text, 'unit_moved_out'::text, 'rename_requested'::text, 'rename_approved'::text, 'rename_rejected'::text, 'phone_requested'::text, 'phone_rejected'::text])));
+ALTER TABLE unit_owner_events ADD CONSTRAINT unit_owner_events_kind_check CHECK ((kind = ANY (ARRAY['created'::text, 'edited'::text, 'note'::text, 'flag'::text, 'unit_linked'::text, 'unit_moved_in'::text, 'unit_moved_out'::text, 'rename_requested'::text, 'rename_approved'::text, 'rename_rejected'::text, 'phone_requested'::text, 'phone_rejected'::text, 'contact'::text])));
 ALTER TABLE unit_photo_uploads ADD CONSTRAINT unit_photo_uploads_key_check CHECK (((length(key) >= 8) AND (length(key) <= 64)));
 ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_kind_check CHECK ((kind = ANY (ARRAY['price_change'::text, 'sold'::text, 'unavailable'::text])));
 ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_status_check CHECK ((status = ANY (ARRAY['open'::text, 'resolved'::text, 'dismissed'::text])));

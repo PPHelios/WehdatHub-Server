@@ -392,7 +392,8 @@ async function getFor(pool, viewer, ownerId) {
       (isDataEntry(viewer) && !rows[0].is_private && (await dataEntryOwnersOn(pool, viewer.agency_id))) ||
       (rows[0].created_by === viewer.id && !rows[0].is_private));
   if (!units.length && !canSeeUnitless) return null;
-  return { ...rows[0], units, canEdit: await canEditOwner(pool, viewer, ownerId) };
+  const { rows: [last] } = await pool.query("SELECT max(created_at) AS at FROM unit_owner_events WHERE owner_id = $1 AND agency_id = $2 AND kind = 'contact' AND data->>'type' = ANY($3::text[])", [ownerId, viewer.agency_id, REACHED]);
+  return { ...rows[0], units, last_contacted_at: last?.at || null, canEdit: await canEditOwner(pool, viewer, ownerId) };
 }
 
 /** Pages of profiles this person may see, newest first. */
@@ -518,6 +519,20 @@ async function edit(pool, actor, ownerId, { name, phone, notes, flag }) {
   return { ok: true, ...(asks.length ? { name_requested: true } : {}) };
 }
 
+const CONTACT_TYPES = ["answered", "no_answer", "whatsapp", "meeting", "follow_up"];
+/** These mean the owner was reached; a missed call or a plan to follow up is not a contact. */
+const REACHED = ["answered", "whatsapp", "meeting"];
+
+/** Records a conversation the person says happened. Whoever may edit the owner may log one. */
+async function logContact(pool, viewer, ownerId, { type, note } = {}) {
+  if (!CONTACT_TYPES.includes(type)) return { error: "bad_type" };
+  const owner = await getFor(pool, viewer, ownerId);
+  if (!owner) return { error: "not_found" };
+  if (!owner.canEdit) return { error: "forbidden" };
+  await addEvent(pool, viewer.agency_id, ownerId, viewer.id, "contact", { type, note: clean(note, 500) });
+  return { ok: true };
+}
+
 /** Managers delete a profile; its units stay and lose the link. */
 async function remove(pool, actor, ownerId) {
   if (!isManager(actor)) return { error: "forbidden" };
@@ -602,4 +617,4 @@ async function suggest(pool, viewer, q, { limit = 8 } = {}) {
   return list.rows.map((o) => ({ id: o.id, code: o.code, name: o.name, ...(wide && !byCode && o.phones?.[0] ? { phone: `+${o.phones[0]}` } : {}) }));
 }
 
-module.exports = { nextCode, requestRename, approversFor, canDecide, pendingFor, decideRequest, suggest, warnVipLink, findByPhone, findOrCreate, renameFromDraft, syncFromListing, hideOwnerDetails, restoreOwnerDetails, getFor, listFor, history, edit, canEditOwner, remove, reassign, leadFor, forLead, dataEntryOwnersOn, setDataEntryOwners };
+module.exports = { CONTACT_TYPES, logContact, nextCode, requestRename, approversFor, canDecide, pendingFor, decideRequest, suggest, warnVipLink, findByPhone, findOrCreate, renameFromDraft, syncFromListing, hideOwnerDetails, restoreOwnerDetails, getFor, listFor, history, edit, canEditOwner, remove, reassign, leadFor, forLead, dataEntryOwnersOn, setDataEntryOwners };

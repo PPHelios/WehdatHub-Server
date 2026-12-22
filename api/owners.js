@@ -56,6 +56,11 @@ function register(api, { pool }) {
     return r.error ? fail(res, r.error, r.existingId ? { existingId: r.existingId } : {}) : res.json({ ok: true, nameRequested: Boolean(r.name_requested) });
   });
 
+  api.post("/owners/:id/contact", gate, async (req, res) => {
+    const r = await Owners.logContact(pool, req.session.broker, req.params.id, req.body || {});
+    return r.error ? fail(res, r.error) : res.json({ ok: true });
+  });
+
   api.post("/owners/:id/delete", async (req, res) => {
     const r = await Owners.remove(pool, req.session.broker, req.params.id);
     return r.error ? fail(res, r.error) : res.json({ ok: true });

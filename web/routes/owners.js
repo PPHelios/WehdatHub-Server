@@ -26,6 +26,14 @@ const unitStatus = (status, lang) => ({
   archived: L(lang, "مؤرشفة", "Archived")
 })[status] || status;
 
+const contactLabels = (lang) => ({
+  answered: L(lang, "اتصلت ورد", "Called: answered"),
+  no_answer: L(lang, "اتصلت ومردش", "Called: no answer"),
+  whatsapp: L(lang, "واتساب", "WhatsApp"),
+  meeting: L(lang, "مقابلة", "Meeting"),
+  follow_up: L(lang, "متابعة بعدين", "Follow up later")
+});
+
 const eventLine = (e, lang) => {
   const d = e.data || {};
   switch (e.kind) {
@@ -47,6 +55,8 @@ const eventLine = (e, lang) => {
       return L(lang, `⬅️ وحدة اتنقلت له: ${d.code}`, `⬅️ Unit moved to them: ${d.code}`);
     case "unit_moved_out":
       return L(lang, `➡️ وحدة اتنقلت منه: ${d.code}`, `➡️ Unit moved away: ${d.code}`);
+    case "contact":
+      return `${contactLabels(lang)[d.type] || d.type}${d.note ? `: ${d.note}` : ""}`;
     case "phone_requested":
       return L(lang, "طلب تغيير الموبايل", "Phone change requested");
     case "phone_rejected":
@@ -197,6 +207,8 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
     </header>
     <section class="card owner-units-panel">
       <h2>${L(lang, "وحداته", "Units")} <span class="ui-pill">${owner.units.length}</span></h2>
+      <p data-owner-summary>${["active", "sold", "rented"].map((s) => `${unitStatus(s, lang)}: ${owner.units.filter((u) => u.status === s).length}`).join(" · ")}</p>
+      ${!owner.is_private || isAgencyOwner(broker) ? html`<p><a href="/app/units/new?ownerId=${owner.id}" data-owner-add-unit>${L(lang, "ضيف وحدة", "Add unit")}</a></p>` : ""}
       <ul data-owner-units>${owner.units.map((u) => html`<li><a class="owner-unit-link" href="/app/units/${encodeURIComponent(u.code)}">
         <span>${u.compound ? html`<strong>${u.compound}</strong><small><bdi dir="ltr">${u.code}</bdi></small>` : html`<strong><bdi dir="ltr">${u.code}</bdi></strong>`}</span>
         <span class="ui-pill">${unitStatus(u.status, lang)}${u.is_private ? html` <span aria-label="${L(lang, "وحدة خاصة", "Private unit")}">🔒</span>` : ""}</span>
@@ -209,6 +221,11 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
     <p class="muted small">${L(lang, "الـ VIP بيخفي المالك وبياناته من كل حد غيرك. اختار الوحدات اللي تتخفي كمان:", "VIP hides the owner and their details from everyone but you. Choose which of their units to hide too:")}</p>
     ${owner.units.map((u) => html`<label class="row"><input type="checkbox" name="units" value="${u.code}" checked> ${u.code}${u.is_private ? " 🔒" : ""}</label>`)}
     <button type="submit" class="secondary">${L(lang, "⭐ خليه VIP", "Make VIP")}</button></form>` : ""}
+  ${owner.last_contacted_at ? html`<p data-owner-last-contact>${L(lang, "آخر تواصل", "Last contacted")}: ${stamp(owner.last_contacted_at, lang)}</p>` : ""}
+  ${owner.canEdit ? html`<details class="acc"><summary>${L(lang, "سجّل تواصل", "Log contact")}</summary><div class="acc-body"><form method="post" action="/app/owners/${owner.id}/contact" class="stack" data-owner-contact><input type="hidden" name="_csrf" value="${req.session.csrf}">
+    <label>${L(lang, "النتيجة", "Result")}<select name="type">${Object.entries(contactLabels(lang)).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select></label>
+    <label>${L(lang, "ملاحظة (اختياري)", "Note (optional)")}<input name="note" dir="auto" maxlength="500"></label>
+    <button type="submit">${L(lang, "حفظ", "Save")}</button></form></div></details>` : ""}
   ${owner.canEdit
     ? html`<details class="acc"><summary>${L(lang, "تعديل", "Edit")}</summary><div class="acc-body">
   <form method="post" action="/app/owners/${owner.id}" class="stack" data-owner-edit><input type="hidden" name="_csrf" value="${req.session.csrf}">
@@ -238,6 +255,13 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
     if (r.error === "bad_phone") return res.status(422).type("text").send(L(lang, "الموبايل مش صح.", "The phone is not valid."));
     if (r.error) return next();
     return res.redirect(303, `/app/owners/${req.params.id}?${r.name_requested ? "requested=1" : "saved=1"}`);
+  });
+
+  web.post("/owners/:id/contact", async (req, res, next) => {
+    const r = await Owners.logContact(pool, req.session.broker, req.params.id, req.body);
+    if (r.error === "forbidden") return res.status(403).send(L(langOf(req), "مش مسموحلك.", "Not allowed."));
+    if (r.error) return next();
+    return res.redirect(303, `/app/owners/${req.params.id}?saved=1`);
   });
 
   // The agency owner marks a profile private or public again.

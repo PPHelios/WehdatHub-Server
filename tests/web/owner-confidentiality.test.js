@@ -79,7 +79,7 @@ test("history hides other brokers' units and old numbers", async () => {
 
 test("the viewer's own lead is found even when an older lead with the number belongs to someone else", async () => {
   for (const [ref, who, at] of [[9001, h.BROKERS.colleague.id, "2026-01-01"], [9002, broker().id, "2026-02-01"]]) {
-    await h.query("INSERT INTO leads (agency_id, ref, name, lawful_basis, phone_e164, phones, assigned_broker_id, created_at) VALUES ($1, $2, 'L', 'client_request', '+201066660001', ARRAY['+201066660001'], $3, $4)", [h.AGENCY_A, ref, who, at]);
+    await h.query("INSERT INTO leads (agency_id, ref, name, lawful_basis, phone_e164, phones, assigned_broker_id, created_at) VALUES ($1, $2, 'L', 'client_request', $5, ARRAY['+201066660001'], $3, $4)", [h.AGENCY_A, ref, who, at, `+20106666${ref}`]);
   }
   const lead = await as(broker(), () => Owners.leadFor(h.pool, broker(), { phones: ["201066660001"] }));
   expect(Number(lead?.ref)).toBe(9002);
@@ -93,4 +93,16 @@ test("Create lead from an owner fills the form without putting the number in the
   expect(page.text).toContain(`/app/leads/new?owner=${id}`);
   const form = await agent.get(`/app/leads/new?owner=${id}`);
   expect(form.text).toContain("Secret");
+});
+
+test("only a real conversation sets the last contact date, and only an editor may log one", async () => {
+  const id = await makeOwner("201066680001");
+  await h.insertListing({ code: "LC-1", broker_id: broker().id, owner_id: id });
+  const get = () => as(broker(), () => Owners.getFor(h.pool, broker(), id));
+  expect((await as(broker(), () => Owners.logContact(h.pool, broker(), id, { type: "no_answer" }))).ok).toBe(true);
+  expect((await get()).last_contacted_at).toBeNull();
+  await as(broker(), () => Owners.logContact(h.pool, broker(), id, { type: "answered", note: "wants to sell" }));
+  expect((await get()).last_contacted_at).not.toBeNull();
+  const other = h.BROKERS.colleague;
+  expect((await as(other, () => Owners.logContact(h.pool, other, id, { type: "answered" }))).error).toBe("not_found");
 });
