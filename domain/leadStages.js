@@ -87,8 +87,6 @@ const LOST_REASONS = [
 
 const pick = (labels, key, lang) => (labels[key] ? labels[key][lang === "en" ? 1 : 0] : key);
 const stageLabel = (stage, lang) => pick(STAGE_LABELS, stage, lang);
-/** The stage name without its leading emoji, for chips and badges. */
-const stageName = (stage, lang) => stageLabel(stage, lang).replace(/^[^\p{L}\p{N}]+/u, "");
 const kindLabel = (kind, lang) => pick(KIND_LABELS, kind, lang);
 const basisLabel = (basis, lang) => pick(BASIS_LABELS, basis, lang);
 const isClosed = (stage) => CLOSED.includes(stage);
@@ -193,7 +191,6 @@ function addCairoDays(at, days = 1) {
 const stageAfterContact = (stage) => (stage === "new" ? "contacted" : stage);
 
 module.exports = {
-  stageName,
   STAGES,
   CLOSED,
   CLOSED_SQL,

@@ -72,9 +72,9 @@ function avatarCard(lang, url, notice) {
   <div class="avatar-form">${url ? html`<img src="${url}" alt="" data-avatar-img>` : html`<span class="avatar-empty" data-avatar-none role="img" aria-label="${L(lang, "لسه مفيش صورة.", "No photo yet.")}">${require("../icons").icon("photos", 24)}</span>`}
   <form method="post" action="/app/settings/avatar" enctype="multipart/form-data" class="ui-row avatar-upload">
     <input type="file" name="photo" accept="image/png,image/jpeg,image/webp" required>
-    <button type="submit" class="ui-btn quiet">${L(lang, "ارفع الصورة", "Upload photo")}</button>
+    ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "ارفع الصورة", "Upload photo") })}
   </form></div>
-  ${url ? html`<form method="post" action="/app/settings/avatar/remove"><button type="submit" class="ui-btn quiet sm danger">${L(lang, "شيل الصورة", "Remove photo")}</button></form>` : ""}
+  ${url ? html`<form method="post" action="/app/settings/avatar/remove">${Kit.button({ type: "submit", variant: "quiet", danger: true, size: "sm", label: L(lang, "شيل الصورة", "Remove photo") })}</form>` : ""}
 </section>`;
 }
 
@@ -92,9 +92,9 @@ function brandSection(lang, agency, notice) {
   ${agency.logo_url ? html`<img class="logo" src="${Storage.photoUrl(agency.logo_url)}" alt="" data-agency-logo>` : html`<p class="muted" data-agency-logo="none">${L(lang, "لسه مفيش لوجو.", "No logo yet.")}</p>`}
   <form method="post" action="/app/settings/logo" enctype="multipart/form-data" class="row">
     <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" required>
-    <button type="submit" class="ui-btn quiet">${L(lang, "رفع اللوجو", "Upload logo")}</button>
+    ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "رفع اللوجو", "Upload logo") })}
   </form>
-  ${agency.logo_url ? html`<form method="post" action="/app/settings/logo/remove" data-confirm="${L(lang, `تشيل لوجو الشركة؟ مش هينفع ترجع.`, `Remove the agency logo? This can't be undone.`)}"><button type="submit" class="ui-btn quiet sm danger">${L(lang, "شيل اللوجو", "Remove the logo")}</button></form>` : ""}
+  ${agency.logo_url ? html`<form method="post" action="/app/settings/logo/remove" data-confirm="${L(lang, `تشيل لوجو الشركة؟ مش هينفع ترجع.`, `Remove the agency logo? This can't be undone.`)}">${Kit.button({ type: "submit", variant: "quiet", danger: true, size: "sm", label: L(lang, "شيل اللوجو", "Remove the logo") })}</form>` : ""}
 </section>`;
 }
 
@@ -140,13 +140,13 @@ function ownerAlertsCard(lang, settings, { signupOpen = false } = {}) {
   return html`<form method="post" action="/app/settings/owner-alerts" class="ui-card stack" id="owner-alerts" data-owner-alerts>
   <h2>${L(lang, "تنبيهات ليا", "Alerts to me")}</h2>
   <p class="muted">${L(lang, "اختار التنبيهات اللي توصلك عن التطبيق نفسه (تيليجرام والإشعارات).", "Choose which alerts about the app itself reach you (Telegram and notifications).")}</p>
-  ${allOff ? html`<p class="notice bad" role="alert" data-owner-alerts-warning>⚠️ ${L(lang, "كل التنبيهات مقفولة. مش هيوصلك أي حاجة، حتى لو التطبيق وقع.", "Every alert is off. You will hear nothing, even if the app breaks.")}</p>` : ""}
+  ${allOff ? Kit.notice({ tone: "bad", text: L(lang, "كل التنبيهات مقفولة. مش هيوصلك أي حاجة، حتى لو التطبيق وقع.", "Every alert is off. You will hear nothing, even if the app breaks."), data: { "owner-alerts-warning": "" } }) : ""}
   <label>${L(lang, "ابعتلي", "Send me")} <select name="minSeverity">${minOpts.map(([v, text]) => html`<option value="${v}"${settings.minSeverity === v ? html` selected` : ""}>${text}</option>`)}</select></label>
   ${OwnerAlerts.CATEGORIES.map((c) => switchField({ name: `on_${c.id}`, value: "1", send0: true, on: !settings.off.includes(c.id), lang, id: `oa-${c.id}`, label: html`${c[lang === "en" ? "en" : "ar"]} <span class="sev sev-${c.severity}">${OwnerAlerts.SEVERITY_LABELS[c.severity][en]}</span>` }))}
   <h3>${L(lang, "التسجيل", "Sign-ups")}</h3>
   <p class="muted">${signupOpen ? L(lang, "التجربة المجانية مفتوحة.", "Free trial sign-up is open.") : L(lang, "التجربة المجانية مقفولة.", "Free trial sign-up is closed.")} </p>
-  <div class="ui-row"><a class="ui-btn quiet sm" href="/app/owner#signups">${L(lang, "غيّر التسجيل", "Change sign-ups")}</a></div>
-  <button type="submit" class="ui-btn">${L(lang, "حفظ", "Save")}</button>
+  <div class="ui-row">${Kit.button({ href: "/app/owner#signups", variant: "quiet", size: "sm", label: L(lang, "غيّر التسجيل", "Change sign-ups") })}</div>
+  ${Kit.button({ type: "submit", label: L(lang, "حفظ", "Save") })}
 </form>`;
 }
 
@@ -158,20 +158,20 @@ function languageCard(lang, { shareLang, shareSaved }) {
   <div class="ui-fields">
     <form class="ui-form stack" method="post" action="/app/settings/site-language" data-settings-language>
       <label>${L(lang, "لغة الموقع ورسايل البوت", "Website and bot language")} <select name="lang">${opts(lang)}</select></label>
-      <button type="submit" class="ui-btn sm">${L(lang, "حفظ", "Save")}</button>
+      ${Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ", "Save") })}
     </form>
     ${shareLang === null ? "" : html`<form class="ui-form stack" id="client-language" method="post" action="/app/settings/client-language" data-settings-language>
       <label>${L(lang, "لغة الوحدات اللي بتشاركها", "Language for units you share")} <select name="lang">${opts(shareLang)}</select></label>
       <p class="ui-form-hint">${L(lang, "العميل بيشوف صفحة الوحدة باللغة دي.", "Clients see shared unit pages in this language.")}</p>
-      <button type="submit" class="ui-btn sm">${L(lang, "حفظ", "Save")}</button>${shareSaved ? html`<span role="status">${L(lang, "اتحفظت.", "Saved.")}</span>` : ""}
+      ${Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ", "Save") })}${shareSaved ? html`<span role="status">${L(lang, "اتحفظت.", "Saved.")}</span>` : ""}
     </form>`}
   </div>
   <div class="stack" role="group" aria-labelledby="theme-label">
     <p class="ui-form-hint" id="theme-label">${L(lang, "الشكل", "Theme")}</p>
     <div class="ui-row" data-theme-row>
-      <button type="button" class="ui-chip" data-theme-set="system">${L(lang, "النظام", "Same as device")}</button>
-      <button type="button" class="ui-chip" data-theme-set="light">${L(lang, "فاتح", "Light")}</button>
-      <button type="button" class="ui-chip" data-theme-set="dark">${L(lang, "داكن", "Dark")}</button>
+      ${Kit.chip({ text: L(lang, "النظام", "Same as device"), attrs: { "data-theme-set": "system" } })}
+      ${Kit.chip({ text: L(lang, "فاتح", "Light"), attrs: { "data-theme-set": "light" } })}
+      ${Kit.chip({ text: L(lang, "داكن", "Dark"), attrs: { "data-theme-set": "dark" } })}
     </div>
   </div>
 </section>`;
@@ -262,7 +262,7 @@ async function planSection({ pool, broker, lang }) {
     <p class="muted">${L(lang, "حدد المديرين يقدروا يعملوا إيه في الباقة والرصيد.", "Choose what managers can do with the plan and credits.")}</p>
     <label class="check"><input type="checkbox" name="renew_plan" value="1"${ag.manager_can_renew_plan ? html` checked` : ""}> ${L(lang, "يجددوا الباقة أو يرقّوها", "Renew or upgrade the plan")}</label>
     <label class="check"><input type="checkbox" name="buy_credits" value="1"${ag.manager_can_buy_credits ? html` checked` : ""}> ${L(lang, "يشتروا رصيد ذكاء اصطناعي", "Buy AI credit bundles")}</label>
-    <div><button type="submit" class="ui-btn">${L(lang, "حفظ", "Save")}</button></div>
+    <div>${Kit.button({ type: "submit", label: L(lang, "حفظ", "Save") })}</div>
   </form>`}
 </section>`;
 }
@@ -312,7 +312,7 @@ function register(web, { pool, page }) {
       title: L(lang, "الإعدادات", "Settings"),
       nav: "settings",
       body: html`<div class="ui-form-col wide settings-page">
-<h1>${L(lang, "الإعدادات", "Settings")}</h1>
+${Kit.pageHeading({ title: L(lang, "الإعدادات", "Settings") })}
 ${sectionNav}
 ${saved ? Kit.notice({ tone: "ok", text: L(lang, "اتحفظت.", "Saved.") }) : ""}
 ${pushed === "ok" ? Kit.notice({ tone: "ok", text: L(lang, "اتبعت إشعار تجربة.", "Test notification sent.") }) : ""}
@@ -324,7 +324,7 @@ ${passkeySection({ enabled: await Passkeys.isEnabled(pool, broker), keys: await 
 ${crm ? "" : html`<section class="ui-card stack" id="delete-account">
   <h2>${L(lang, "حذف الحساب", "Delete account")}</h2>
   <p class="muted">${owner ? L(lang, "إنت مالك الشركة: الطلب بيبقى لحذف الشركة كلها، وبنأكد معاك بالإيميل الأول.", "You own the agency: the request is for the whole agency, and we confirm with you by email first.") : L(lang, "حسابك بيتقفل فورًا وبنمسح بياناته خلال ٣٠ يوم. بيانات الشركة بتفضل معاها.", "Your account closes at once and its data is deleted within 30 days. Agency data stays with the agency.")}</p>
-  <div class="ui-row"><a class="ui-btn quiet danger" href="/app/settings/delete-account" data-delete-account-link>${L(lang, "حذف الحساب", "Delete account")}</a></div>
+  <div class="ui-row">${Kit.button({ href: "/app/settings/delete-account", variant: "quiet", danger: true, label: L(lang, "حذف الحساب", "Delete account"), data: { "delete-account-link": "" } })}</div>
 </section>`}
 </section>
 <section id="alerts" class="sect stack" data-settings-section="alerts">
@@ -357,18 +357,18 @@ ${crm ? "" : html`<section class="ui-card stack" id="delete-account">
     <label>${L(lang, "من", "From")} <select name="quiet_start">${HOURS.map((h) => html`<option value="${h}"${h === prefs.quiet.start ? html` selected` : ""}>${hh(h)}</option>`)}</select></label>
     <label>${L(lang, "لحد", "Until")} <select name="quiet_end">${HOURS.map((h) => html`<option value="${h}"${h === prefs.quiet.end ? html` selected` : ""}>${hh(h)}</option>`)}</select></label>
   </div></section>
-  <div><button type="submit" class="ui-btn">${L(lang, "حفظ", "Save")}</button></div>
+  <div>${Kit.button({ type: "submit", label: L(lang, "حفظ", "Save") })}</div>
 </form>
 ${crm ? ownerAlertsCard(lang, await OwnerAlerts.get(pool), { signupOpen: await require("../../services/signup").isOpen(pool) }) : ""}
 ${isAgencyOwner(broker) ? html`<form method="post" action="/app/settings/portal-alerts" class="ui-card stack" id="portal-alerts">
   <h2>${L(lang, "إشعارات استفسارات البوابات", "Portal enquiry alerts")}</h2>
   ${switchField({ name: "on", value: "1", send0: true, on: !require("../../services/portalEnquiries").isMuted(broker), lang, label: L(lang, "بلغني لما يوصل استفسار من Bayut أو Dubizzle أو Nawy", "Tell me when a Bayut, Dubizzle or Nawy enquiry comes in"), sentence: L(lang, "ليك إنت بس. المديرين بيوصلهم دايماً.", "For you only. Managers always get them.") })}
-  <div><button type="submit" class="ui-btn sm">${L(lang, "حفظ", "Save")}</button></div>
+  <div>${Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ", "Save") })}</div>
 </form>` : ""}
 ${dataEntry ? "" : html`<form method="post" action="/app/settings/quiet-line" class="ui-card stack" id="quiet-line">
   <h2>${L(lang, "سطر «بقالك 60 يوم مكلمتوش»", "The \"60 days since you spoke\" line")}</h2>
   <label class="check"><input type="checkbox" name="on" value="1" data-settings-quick-line${broker.quiet_line !== false ? html` checked` : ""}> ${L(lang, "في تنبيه الوحدات المناسبة، قولي لو الليد بقاله 60 يوم أو أكتر من غير مكالمة", "In match alerts, tell me when I haven't spoken to the lead for 60 days or more")}</label>
-  <div><button type="submit" class="ui-btn sm">${L(lang, "حفظ", "Save")}</button></div>
+  <div>${Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ", "Save") })}</div>
 </form>`}
 <section class="ui-card stack" id="push" data-vapid="${key}" data-push-count="${pushes}">
   <h2>${L(lang, "إشعارات الموقع على الجهاز ده", "Website notifications on this device")}</h2>
@@ -377,12 +377,12 @@ ${dataEntry ? "" : html`<form method="post" action="/app/settings/quiet-line" cl
     : L(lang, "مش مفعلة لسه.", "Not on yet.")}</p>
   ${key
     ? html`<div class="ui-row">
-    <button type="button" class="ui-btn" data-push="enable">${L(lang, "فعّل الإشعارات هنا", "Turn on here")}</button>
-    <button type="button" class="ui-btn quiet" data-push="disable">${L(lang, "إيقاف هنا", "Turn off here")}</button>
+    ${Kit.button({ type: "button", label: L(lang, "فعّل الإشعارات هنا", "Turn on here"), data: { push: "enable" } })}
+    ${Kit.button({ type: "button", variant: "quiet", label: L(lang, "إيقاف هنا", "Turn off here"), data: { push: "disable" } })}
   </div>
   <p class="muted" data-push-status></p>`
     : html`<p class="muted">${L(lang, "الإشعارات لسه مش متجهزة على الخدمة.", "Push isn't configured on the server yet.")}</p>`}
-  <form method="post" action="/app/push/test"><button type="submit" class="ui-btn quiet sm">${L(lang, "ابعت إشعار تجربة", "Send a test notification")}</button></form>
+  <form method="post" action="/app/push/test">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: L(lang, "ابعت إشعار تجربة", "Send a test notification") })}</form>
   <p class="muted">${L(
     lang,
     "آيفون: افتح الموقع من Safari ← زرار المشاركة ← «إضافة إلى الشاشة الرئيسية»، وبعدين افتحه من الأيقونة وفعّل الإشعارات.",

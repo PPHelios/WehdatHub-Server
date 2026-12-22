@@ -157,7 +157,7 @@ test("call next: one tap opens the next cold-call number", async () => {
   await mgr.agent.post(`/app/cold-calls/import/${impId}/apply`).type("form").send({ _csrf: mgr.csrf });
   const { agent } = await signIn(h, "broker");
   const list = await agent.get("/app/cold-calls");
-  expect(list.text).toMatch(/<a class="btn" href="tel:\+201050505050" data-call-next-tel>/);
+  expect(list.text).toMatch(/<a class="ui-btn" data-call-next-tel href="tel:\+201050505050">/);
   const sheetId = (await h.query("SELECT id FROM cold_call_sheets LIMIT 1"))[0].id;
   expect((await agent.get(`/app/cold-calls/${sheetId}`)).text).toContain("data-call-next-tel");
   // Someone with nothing assigned sees no button.

@@ -105,7 +105,8 @@ describe("Wrong search? and Search again with AI", () => {
     expect(first.text).toContain("data-ask-ai");
     expect(h.AI.calls.length).toBe(0);
     const [row] = await logs();
-    const href = first.text.match(/href="([^"]+)" data-ask-ai/)[1].replace(/&amp;/g, "&");
+    const m = first.text.match(/<a[^>]*data-ask-ai[^>]*href="([^"]+)"/) || first.text.match(/href="([^"]+)"[^>]*data-ask-ai/);
+    const href = m[1].replace(/&amp;/g, "&");
     const again = await agent.get(href);
     expect(again.text).toMatch(/Read by the AI|قرأها الذكاء الاصطناعي/);
     expect(h.AI.calls.length).toBe(1);

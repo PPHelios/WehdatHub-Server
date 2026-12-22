@@ -5,8 +5,6 @@
 
 const Kit = require("../views/kit");
 
-const { pageHeading } = require("../views/ui");
-
 const Catalogue = require("../../services/catalogue");
 const PlanRules = require("../../services/planRules");
 const F = require("../../lib/financials");
@@ -25,6 +23,7 @@ const PR = require("../../domain/planReading");
 const RateLimit = require("../../lib/rateLimit");
 const Clarify = require("../../domain/projectClarify");
 const { html } = require("../html");
+const { icon } = require("../icons");
 const { tabs } = require("../views/tabs");
 const { uploads } = require("../uploads");
 const Session = require("../session");
@@ -89,18 +88,18 @@ function plansReadSection(lang, project, reading, query = {}) {
       </div>
       <p class="muted">${planLine(pl, lang)}</p></fieldset>`)}
     <div class="row">${Kit.button({ label: L(lang, "احفظ المعلّم", "Save ticked plans") })}
-    <button type="submit" class="secondary" formaction="${base}/plans/draft/discard" data-confirm="${L(lang, `تتجاهل مسودة أنظمة السداد؟ مش هينفع ترجع.`, `Discard the payment plan draft? This can't be undone.`)}">${L(lang, "تجاهل", "Discard")}</button></div>
+    ${Kit.confirmButton({ label: L(lang, "تجاهل", "Discard"), formaction: `${base}/plans/draft/discard`, confirm: L(lang, `تتجاهل مسودة أنظمة السداد؟ مش هينفع ترجع.`, `Discard the payment plan draft? This can't be undone.`) })}</div>
   </form>`
     : "";
   const form = reading?.enabled
     ? html`<form method="post" action="${base}/plans/read" enctype="multipart/form-data" class="stack" data-plans-read>
-    <label>🤖 ${L(lang, "حمل ملف أنظمة السداد من المطور (PDF أو صور أو إكسيل)", "Upload the developer's payment plans file (PDF, photos or Excel)")} <input type="file" name="doc" accept="application/pdf,image/jpeg,image/png,image/webp,.xlsx,.csv" multiple required></label>
+    <label>${icon("spark", 15)} ${L(lang, "حمل ملف أنظمة السداد من المطور (PDF أو صور أو إكسيل)", "Upload the developer's payment plans file (PDF, photos or Excel)")} <input type="file" name="doc" accept="application/pdf,image/jpeg,image/png,image/webp,.xlsx,.csv" multiple required></label>
     <label>${L(lang, "الصفحات (للـ PDF)", "Pages (for a PDF)")} <input name="pages" dir="ltr" placeholder="1-3" maxlength="40"></label>
     <p class="muted">${L(lang, `${PR.MAX_PAGES} صفحات بالكتير (الشيت بصفحة)، من صفحات الشهر (فاضل ${reading.left}). مفيش حاجة بتتحفظ قبل ما تراجع. الملف بيتحفظ في الملفات (داخلي).`, `At most ${PR.MAX_PAGES} pages (a sheet counts as one), from this month's pages (${reading.left} left). Nothing is saved until you check it. The file is kept under Materials (internal).`)}</p>
     ${Kit.button({ label: L(lang, "اقرا الأنظمة", "Read the plans"), variant: "quiet" })}
   </form>`
     : "";
-  return notice || preview || form ? html`<section class="card stack" id="plans-read">${notice}${preview}${form}</section>` : "";
+  return notice || preview || form ? html`<section class="ui-card stack" id="plans-read">${notice}${preview}${form}</section>` : "";
 }
 
 
@@ -198,10 +197,10 @@ function statusSelect(name, value, lang) {
 }
 
 function developerForm(lang, d = {}, action = "/app/catalogue/developers") {
-  return html`<form method="post" action="${action}" class="card stack" data-developer-form>
+  return html`<form method="post" action="${action}" class="ui-card stack" data-developer-form>
   <label>${L(lang, "اسم المطور *", "Developer name *")} <input name="name" required maxlength="120" value="${d.name || ""}"></label>
   <label>${L(lang, "الاسم بالإنجليزي (اختياري)", "Name in English (optional)")} <input name="name_en" maxlength="120" dir="ltr" value="${d.name_en || ""}"></label>
-  <p class="muted">🔒 ${L(lang, "بيانات التواصل للمديرين بس، وعمرها ما بتظهر للعميل.", "The contact is for managers only and never shown to clients.")}</p>
+  <p class="muted">${icon("lock", 14)} ${L(lang, "بيانات التواصل للمديرين بس، وعمرها ما بتظهر للعميل.", "The contact is for managers only and never shown to clients.")}</p>
   <label>${L(lang, "مسؤول المبيعات (اختياري)", "Sales contact (optional)")} <input name="contact_name" maxlength="120" value="${d.contact_name || ""}"></label>
   ${phoneField(lang, { name: "contact_phone", label: L(lang, "تليفونه (اختياري)", "Phone (optional)"), value: d.contact_phone })}
   <fieldset><legend>${L(lang, "معلومات عامة (اختياري — اكتب براحتك)", "General information (optional, free text)")}</legend>
@@ -230,7 +229,7 @@ function planLine(pl, lang) {
 function planForm(lang, projectId, phases, pl = {}) {
   const ms = [...(pl.milestones || []), {}, {}].slice(0, 4);
   const fees = [...(pl.extra_fees || []), {}, {}].slice(0, 4);
-  return html`<form method="post" action="/app/catalogue/projects/${projectId}/plans" class="card stack" data-plan-form>
+  return html`<form method="post" action="/app/catalogue/projects/${projectId}/plans" class="ui-card stack" data-plan-form>
   ${pl.id ? html`<input type="hidden" name="id" value="${pl.id}">` : ""}
   <p class="muted">${L(lang, "المطلوب: اسم النظام والمقدم % (عليهم *). الباقي اختياري.", "Required: plan name and down payment % (marked *). The rest is optional.")}</p>
   <label>${L(lang, "اسم النظام *", "Plan name *")} <input name="name" required maxlength="80" value="${pl.name || ""}" placeholder="${L(lang, "مثلاً: 10% مقدم على 8 سنين", "e.g. 10% down over 8 years")}"></label>
@@ -261,7 +260,7 @@ function rulesForm(lang, p, base) {
   const r = p.plan_rules || {};
   const fees = [...(r.optional_fees || []), {}, {}].slice(0, 4);
   const freqs = PlanRules.FREQUENCIES;
-  return html`<details class="card" id="plan-rules" data-plan-rules><summary>📏 ${L(lang, "قواعد الأنظمة (حدود المطور)", "Plan rules (developer limits)")}</summary>
+  return html`<details class="ui-card" id="plan-rules" data-plan-rules><summary>${icon("clipboard", 16)} ${L(lang, "قواعد الأنظمة (حدود المطور)", "Plan rules (developer limits)")}</summary>
   <form method="post" action="${base}/rules" class="stack">
     <p class="muted">${L(lang, "كل الخانات اختيارية. النظام اللي بره الحدود بيتعلّم عليه ومحتاج مراجعة.", "All fields are optional. A plan outside these limits is marked for review.")}</p>
     <div class="row">
@@ -287,7 +286,7 @@ function rulesForm(lang, p, base) {
 function clarifyCard(lang, base, notes) {
   const issues = Clarify.findIssues(notes);
   if (!issues.length) return "";
-  return html`<section class="card" id="clarify" data-clarify><h3>❓ ${L(lang, "محتاجين توضيحك", "Please clarify")}</h3>
+  return html`<section class="ui-card" id="clarify" data-clarify><h3>${icon("help", 16)} ${L(lang, "محتاجين توضيحك", "Please clarify")}</h3>
   <p class="muted">${L(lang, "ردك بيتحفظ في الملاحظات بتاريخه، والمساعد هيستخدمه. تقدر تتجاهل أي سؤال.", "Your answer is saved in the notes with its date and Ask will use it. You can ignore any question.")}</p>
   ${issues.map((q) => html`<form method="post" action="${base}/clarify" class="stack" data-clarify-q="${q.kind}"><p>${L(lang, q.question.ar, q.question.en)}</p>
     <input type="hidden" name="line" value="${q.line}">
@@ -309,28 +308,28 @@ function projectPage(lang, manager, data, developers, { notice = null, prices = 
     p.delivery_raw && [L(lang, "الاستلام (زي ما اتكتب)", "Delivery (as written)"), p.delivery_raw],
     ...(data.facts || []).map((f) => [lang === "en" ? f.label_en : f.label_ar, f.value])
   ].filter(Boolean);
-  const overviewTab = html`<div class="project-overview">${photos.length ? carousel(photos, lang) : ""}<section class="card stack proj-head" id="details" data-project-status="${p.status}">
+  const overviewTab = html`<div class="project-overview">${photos.length ? carousel(photos, lang) : ""}<section class="ui-card stack proj-head" id="details" data-project-status="${p.status}">
   <p>${label2(STATUS, p.status, lang)} · ${L(lang, "الاستلام", "Delivery")}: <span dir="ltr">${deliveryText(p, lang)}</span> · ${L(lang, "الصيانة", "Maintenance")}: ${pctText(p.maintenance_pct)}${p.archived_at ? html` · <strong>${L(lang, "مؤرشف", "Archived")}</strong>` : ""}</p>
   ${facts.length ? html`<dl class="pj-dl" data-project-facts>${facts.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>` : ""}
-  ${(p.feature_keys || []).length ? html`<p class="row">${p.feature_keys.map((k) => html`<span class="chip chip-feature">${Features.featureLabel(k, lang)}</span>`)}</p>` : ""}
-  ${[p.district, p.city].filter(Boolean).length ? html`<p>📍 ${[p.district, p.city].filter(Boolean).join("، ")}</p>` : ""}
-  ${d ? html`<p>🏢 ${d.name}${manager && d?.contact_name ? ` · ${d.contact_name}` : ""}${manager && d?.contact_phone ? html` · <a href="tel:${d.contact_phone}" dir="ltr" data-developer-contact>${d.contact_phone}</a>` : ""}</p>` : ""}
-  ${manager && d?.notes ? html`<p class="muted">🔒 ${d.notes} <span>(${L(lang, "ملاحظات المطور: مش بتتقرا في السؤال", "developer notes: not used by Ask")})</span></p>` : ""}
+  ${(p.feature_keys || []).length ? html`<p class="row">${p.feature_keys.map((k) => Kit.tag({ text: Features.featureLabel(k, lang), cls: "chip-feature" }))}</p>` : ""}
+  ${[p.district, p.city].filter(Boolean).length ? html`<p>${icon("pin", 15)} ${[p.district, p.city].filter(Boolean).join("، ")}</p>` : ""}
+  ${d ? html`<p>${icon("building", 15)} ${d.name}${manager && d?.contact_name ? ` · ${d.contact_name}` : ""}${manager && d?.contact_phone ? html` · <a href="tel:${d.contact_phone}" dir="ltr" data-developer-contact>${d.contact_phone}</a>` : ""}</p>` : ""}
+  ${manager && d?.notes ? html`<p class="muted">${icon("lock", 14)} ${d.notes} <span>(${L(lang, "ملاحظات المطور: مش بتتقرا في السؤال", "developer notes: not used by Ask")})</span></p>` : ""}
 </section></div>
-${manager ? html`<div class="row proj-actions"><a class="btn" href="${base}/edit" data-edit-project>${L(lang, "تعديل المشروع", "Edit project")}</a>
+${manager ? html`<div class="row proj-actions">${Kit.button({ href: `${base}/edit`, label: L(lang, "تعديل المشروع", "Edit project"), data: { "edit-project": true } })}
   <form method="post" action="${base}/archive" class="inline"><input type="hidden" name="archived" value="${p.archived_at ? "0" : "1"}">${Kit.button({ label: p.archived_at ? L(lang, "رجّعه من الأرشيف", "Restore") : L(lang, "أرشفة المشروع", "Archive project"), variant: "quiet" })}</form></div>` : ""}
 
-<h2 id="assistant-knows">🤖 ${L(lang, "معلومات المشروع للمساعد الذكي", "What the assistant (Ask) knows")}</h2>
+<h2 id="assistant-knows">${icon("spark", 18)} ${L(lang, "معلومات المشروع للمساعد الذكي", "What the assistant (Ask) knows")}</h2>
 <p class="muted">${L(lang, "البروكرز بيشوفوا كل ده، والمساعد بيجاوب منه. مفيش هنا حاجة سرية: العمولة لوحدها تحت وللمديرين بس.", "Brokers see all of this and Ask answers from it. Nothing secret goes here: commission terms are kept apart below, managers only.")}</p>
-${askContext ? html`<section class="card stack" id="ask-context" data-ask-context><h3>${L(lang, "اللي المساعد بيقراه عن المشروع ده", "What Ask reads about this project")}</h3>
+${askContext ? html`<section class="ui-card stack" id="ask-context" data-ask-context><h3>${L(lang, "اللي المساعد بيقراه عن المشروع ده", "What Ask reads about this project")}</h3>
   <ul class="ask-lines">${askContext.summary.split("\n").filter(Boolean).map((line) => html`<li>${line}</li>`)}</ul>
-  <p class="muted small">${L(lang, "ده متكتب أوتوماتيك من تفاصيل المشروع (الأرقام والوحدات والمميزات والتفاصيل التانية) والملاحظات تحت. غيّر التفاصيل من «تعديل المشروع» والمساعد هيتحدّث لوحده.", "Written automatically from the project's details (numbers, units, features, other facts) and the notes below. Change the details with Edit project and Ask updates itself.")}${askContext.built_at ? ` ${L(lang, "آخر تحديث", "Updated")}: ${new Date(askContext.built_at).toISOString().slice(0, 10)}` : ""}</p></section>` : ""}
-${p.notes ? html`<section class="card" id="project-notes" data-project-notes><h3>📝 ${L(lang, "ملاحظات المشروع", "Project notes")}</h3><p>${p.notes}</p></section>` : ""}
+  <p class="muted ui-small">${L(lang, "ده متكتب أوتوماتيك من تفاصيل المشروع (الأرقام والوحدات والمميزات والتفاصيل التانية) والملاحظات تحت. غيّر التفاصيل من «تعديل المشروع» والمساعد هيتحدّث لوحده.", "Written automatically from the project's details (numbers, units, features, other facts) and the notes below. Change the details with Edit project and Ask updates itself.")}${askContext.built_at ? ` ${L(lang, "آخر تحديث", "Updated")}: ${new Date(askContext.built_at).toISOString().slice(0, 10)}` : ""}</p></section>` : ""}
+${p.notes ? html`<section class="ui-card" id="project-notes" data-project-notes><h3>${icon("clipboard", 16)} ${L(lang, "ملاحظات المشروع", "Project notes")}</h3><p>${p.notes}</p></section>` : ""}
 ${manager ? clarifyCard(lang, base, p.notes) : ""}
-${highlights ? html`<details class="proj-fold"><summary>✨ ${L(lang, "نقاط مميزة وقراءة البروشور", "Highlights and brochure")}</summary>${highlights}</details>` : ""}
-${prices ? html`<details class="proj-fold" id="prices-fold"><summary>🏷️ ${L(lang, "الأسعار وزيادات الأسعار", "Prices and price increases")}</summary>${prices}</details>` : ""}
+${highlights ? html`<details class="proj-fold"><summary>${icon("spark", 15)} ${L(lang, "نقاط مميزة وقراءة البروشور", "Highlights and brochure")}</summary>${highlights}</details>` : ""}
+${prices ? html`<details class="proj-fold" id="prices-fold"><summary>${icon("tag", 15)} ${L(lang, "الأسعار وزيادات الأسعار", "Prices and price increases")}</summary>${prices}</details>` : ""}
 
-<details class="proj-fold" id="phases-fold"><summary>${L(lang, "المراحل", "Phases")}${phases.length ? ` (${phases.length})` : ""}</summary><section class="card" id="phases">
+<details class="proj-fold" id="phases-fold"><summary>${L(lang, "المراحل", "Phases")}${phases.length ? ` (${phases.length})` : ""}</summary><section class="ui-card" id="phases">
   <h2>${L(lang, "المراحل", "Phases")}</h2>
   ${phases.length ? html`<ul>${phases.map((ph) => html`<li data-phase="${ph.id}">${ph.name} · ${label2(STATUS, ph.status, lang)} · <span dir="ltr">${deliveryText(ph, lang)}</span>${manager ? html` <form method="post" action="${base}/phases/${ph.id}/delete" class="inline" data-confirm="${L(lang, `تمسح المرحلة «${ph.name}»؟ مش هينفع ترجعها.`, `Delete the phase “${ph.name}”? This can't be undone.`)}">${Kit.button({ label: L(lang, "حذف", "Delete"), variant: "quiet", danger: true, size: "sm", icon: "trash" })}</form>` : ""}</li>`)}</ul>` : html`<p class="muted">${L(lang, "مفيش مراحل (المشروع كله مرحلة واحدة).", "No phases (the whole project is one).")}</p>`}
   ${manager ? html`<form method="post" action="${base}/phases" class="row" data-phase-form>
@@ -341,25 +340,25 @@ ${prices ? html`<details class="proj-fold" id="prices-fold"><summary>🏷️ ${L
     ${Kit.button({ label: L(lang, "إضافة مرحلة", "Add phase"), variant: "quiet" })}</form>` : ""}
 </section></details>
 
-<p class="row"><a class="btn" href="${base}/present" data-present-link>${L(lang, "عرض للعميل", "Client presentation")}</a> <a class="btn secondary" href="${base}/calculator" data-calc-link>${L(lang, "حاسبة الأنظمة", "Payment calculator")}</a></p>
+<p class="row">${Kit.button({ href: `${base}/present`, label: L(lang, "عرض للعميل", "Client presentation"), data: { "present-link": true } })} ${Kit.button({ href: `${base}/calculator`, label: L(lang, "حاسبة الأنظمة", "Payment calculator"), variant: "quiet", data: { "calc-link": true } })}</p>
 `;
-  const plansTab = html`<section class="card" id="plans">
-  <h2>💳 ${L(lang, "أنظمة السداد", "Payment plans")}</h2>
+  const plansTab = html`<section class="ui-card" id="plans">
+  <h2>${icon("card", 18)} ${L(lang, "أنظمة السداد", "Payment plans")}</h2>
   <p class="muted">${L(lang, "النظام بيتطبق على كل وحدات المشروع (أو المرحلة) تلقائي، إلا الوحدة اللي ليها أنظمتها الخاصة.", "A plan applies to every unit of the project (or phase) automatically, except a unit with its own plans.")}</p>
-  ${plans.length ? html`<ul>${plans.map((pl) => html`<li data-plan="${pl.id}"><strong>${pl.name}</strong>${pl.phase_id ? ` (${phaseName(pl.phase_id) || ""})` : ""}: ${planLine(pl, lang)}${pl.exception_status === "needs_approval" ? html` · <strong data-needs-approval>⚠️ ${L(lang, "برا حدود المطور: مخفي عن العملاء والوحدات لحد ما يتراجع", "Outside the developer's limits: hidden from clients and units until reviewed")}</strong>${manager ? html` <form method="post" action="${base}/plans/${pl.id}/approve" class="inline">${Kit.button({ label: L(lang, "وافق", "Approve"), variant: "quiet", data: { "approve-plan": true } })}</form>` : ""}` : ""}${manager ? html` · <a href="${base}/plans/${pl.id}">${L(lang, "تعديل", "Edit")}</a> <form method="post" action="${base}/plans/${pl.id}/delete" class="inline" data-confirm="${L(lang, `تمسح نظام السداد «${pl.name}»؟ مش هينفع ترجعه.`, `Delete the payment plan “${pl.name}”? This can't be undone.`)}">${Kit.button({ label: L(lang, "حذف", "Delete"), variant: "quiet", danger: true, size: "sm", icon: "trash" })}</form>` : ""}</li>`)}</ul>` : html`<p class="muted">${L(lang, "لسه مفيش أنظمة سداد.", "No payment plans yet.")}</p>`}
+  ${plans.length ? html`<ul>${plans.map((pl) => html`<li data-plan="${pl.id}"><strong>${pl.name}</strong>${pl.phase_id ? ` (${phaseName(pl.phase_id) || ""})` : ""}: ${planLine(pl, lang)}${pl.exception_status === "needs_approval" ? html` · <strong data-needs-approval>${icon("bell", 14)} ${L(lang, "برا حدود المطور: مخفي عن العملاء والوحدات لحد ما يتراجع", "Outside the developer's limits: hidden from clients and units until reviewed")}</strong>${manager ? html` <form method="post" action="${base}/plans/${pl.id}/approve" class="inline">${Kit.button({ label: L(lang, "وافق", "Approve"), variant: "quiet", data: { "approve-plan": true } })}</form>` : ""}` : ""}${manager ? html` · <a href="${base}/plans/${pl.id}">${L(lang, "تعديل", "Edit")}</a> <form method="post" action="${base}/plans/${pl.id}/delete" class="inline" data-confirm="${L(lang, `تمسح نظام السداد «${pl.name}»؟ مش هينفع ترجعه.`, `Delete the payment plan “${pl.name}”? This can't be undone.`)}">${Kit.button({ label: L(lang, "حذف", "Delete"), variant: "quiet", danger: true, size: "sm", icon: "trash" })}</form>` : ""}</li>`)}</ul>` : html`<p class="muted">${L(lang, "لسه مفيش أنظمة سداد.", "No payment plans yet.")}</p>`}
 </section>
 ${manager ? rulesForm(lang, p, base) : ""}
-${manager ? html`<details class="card"><summary>➕ ${L(lang, "نظام سداد جديد", "New payment plan")}</summary>${planForm(lang, p.id, phases)}</details>` : ""}
+${manager ? html`<details class="ui-card"><summary>${icon("plus", 15)} ${L(lang, "نظام سداد جديد", "New payment plan")}</summary>${planForm(lang, p.id, phases)}</details>` : ""}
 ${plansRead || ""}
 
 `;
-  const filesTab = html`<h2 id="client-files">📤 ${L(lang, "ملفات ولينكات للعملاء", "Files and links for clients")}</h2>
+  const filesTab = html`<h2 id="client-files">${icon("send", 18)} ${L(lang, "ملفات ولينكات للعملاء", "Files and links for clients")}</h2>
 <p class="muted">${L(lang, "اللي بيتبعت للعميل لينك. المساعد مش بيقرا الملفات دي: اللي بيقراه بيتحط فوق (البروشور وقايمة الأسعار وأنظمة السداد). العميل بياخد بس اللي عليه \"يظهر للعميل\".", "What is sent to clients as links. Ask does not read these files: what it reads is added above (brochure, price list, payment plans). A client gets only the ones marked \"Show to clients\".")}</p>
 ${gallery || ""}
-<section class="card" id="materials">
-  <h3>📁 ${L(lang, "الملفات واللينكات", "Materials")}</h3>
+<section class="ui-card" id="materials">
+  <h3>${icon("folder", 16)} ${L(lang, "الملفات واللينكات", "Materials")}</h3>
   ${materials.length ? html`<ul>${materials.map((m) => html`<li data-material="${m.id}" data-client-visible="${m.client_visible ? "1" : "0"}">
-    ${sendable(m) ? html`<input type="checkbox" name="m" value="${m.id}" form="send-files" aria-label="${L(lang, `ابعت «${m.label}»`, `Send “${m.label}”`)}"> ` : ""}<a href="${m.url}" target="_blank" rel="noopener noreferrer">${m.storage_path ? "📎 " : ""}${m.label}</a> · ${label2(KIND, m.kind, lang)}${m.unit_type ? ` · ${m.unit_type}` : ""} · ${m.client_visible ? L(lang, "👁️ بيظهر للعميل", "👁️ Client-visible") : L(lang, "🔒 داخلي", "🔒 Internal")}${m.check_status === "broken" ? html` · <strong data-broken>⚠️ ${L(lang, "مبقاش بيفتح", "Not opening")}</strong>` : ""}
+    ${sendable(m) ? html`<input type="checkbox" name="m" value="${m.id}" form="send-files" aria-label="${L(lang, `ابعت «${m.label}»`, `Send “${m.label}”`)}"> ` : ""}<a href="${m.url}" target="_blank" rel="noopener noreferrer">${m.storage_path ? icon("link", 14) : ""} ${m.label}</a> · ${label2(KIND, m.kind, lang)}${m.unit_type ? ` · ${m.unit_type}` : ""} · ${m.client_visible ? L(lang, "بيظهر للعميل", "Client-visible") : L(lang, "داخلي", "Internal")}${m.check_status === "broken" ? html` · <strong data-broken>${icon("bell", 14)} ${L(lang, "مبقاش بيفتح", "Not opening")}</strong>` : ""}
     ${manager ? html`${m.kind === "price_sheet" ? "" : html`<form method="post" action="${base}/materials/${m.id}/visibility" class="inline"><input type="hidden" name="visible" value="${m.client_visible ? "0" : "1"}">${Kit.button({ label: m.client_visible ? L(lang, "خليه داخلي", "Make internal") : L(lang, "اعرضه للعميل", "Show to clients"), variant: "quiet", size: "sm" })}</form>`}
     <form method="post" action="${base}/materials/${m.id}/delete" class="inline" data-confirm="${L(lang, `تمسح «${m.label}»؟ مش هينفع ترجعه.`, `Delete “${m.label}”? This can't be undone.`)}">${Kit.button({ label: L(lang, "حذف", "Delete"), variant: "quiet", danger: true, size: "sm", icon: "trash" })}</form>` : ""}</li>`)}</ul>` : html`<p class="muted">${L(lang, "لسه مفيش ملفات أو لينكات.", "No files or links yet.")}</p>`}
   ${materials.some(sendable) ? html`<form method="get" action="${base}/send" id="send-files">${Kit.button({ label: L(lang, "ابعت المختار للعميل", "Send ticked to a client") })}</form>` : ""}
@@ -375,7 +374,7 @@ ${gallery || ""}
     <p class="muted">${L(lang, "بنتأكد مرة في الأسبوع إن كل لينك لسه بيفتح ونبلغ المديرين لو واحد وقف.", "Once a week every link is checked and managers hear about broken ones.")}</p>
   </form>` : ""}
   ${manager ? html`<form method="post" action="${base}/materials/upload" enctype="multipart/form-data" class="stack" data-material-upload>
-    <h3>📎 ${L(lang, "حمل ملف", "Upload a file")}</h3>
+    <h3>${icon("import", 16)} ${L(lang, "حمل ملف", "Upload a file")}</h3>
     <input type="file" name="file" required accept="application/pdf,image/jpeg,image/png,image/webp" aria-label="${L(lang, "الملف", "File")}">
     <div class="row">
       <input name="label" maxlength="80" placeholder="${L(lang, "الاسم (اختياري، اسم الملف لو فاضي)", "Label (optional, file name when empty)")}" aria-label="${L(lang, "الاسم", "Label")}">
@@ -386,12 +385,12 @@ ${gallery || ""}
     ${Kit.button({ label: L(lang, "رفع", "Upload"), variant: "quiet" })}
   </form>` : ""}
 </section>
-${commissionTerms ? html`<h2 id="commission-area">🔐 ${L(lang, "العمولة (للمديرين بس)", "Commission (managers only)")}</h2>
+${commissionTerms ? html`<h2 id="commission-area">${icon("lock", 18)} ${L(lang, "العمولة (للمديرين بس)", "Commission (managers only)")}</h2>
 <p class="muted">${L(lang, "سري: مش بيظهر للبروكرز ولا للعملاء ولا للمساعد.", "Secret: never shown to brokers, clients or Ask.")}</p>${commissionTerms}` : ""}
 
 `;
-  const unitsTab = html`<section class="card" id="units">
-  <h2>🏠 ${L(lang, "وحدات المشروع", "Project units")} (${units.length})</h2>
+  const unitsTab = html`<section class="ui-card" id="units">
+  <h2>${icon("home", 18)} ${L(lang, "وحدات المشروع", "Project units")} (${units.length})</h2>
   ${units.length ? html`<ul>${units.map((u) => html`<li data-unit="${u.code}"><a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a>${u.developer_unit_code ? ` · ${u.developer_unit_code}` : ""}${u.phase_id ? ` · ${phaseName(u.phase_id) || ""}` : ""} · ${u.status}${manager ? html` <form method="post" action="${base}/units/${u.id}/unlink" class="inline" data-confirm="${L(lang, `تشيل الوحدة ${u.code} من المشروع؟`, `Remove unit ${u.code} from the project?`)}">${Kit.button({ label: L(lang, "شيلها من المشروع", "Remove from project"), variant: "quiet", danger: true, size: "sm" })}</form>` : ""}</li>`)}</ul>` : html`<p class="muted">${L(lang, "لسه مفيش وحدات مربوطة بالمشروع.", "No units linked yet.")}</p>`}
   ${manager ? html`<form method="post" action="${base}/units" class="stack" data-link-units>
     <label>${L(lang, "اربط وحدات بأكوادها (مسافة أو فاصلة بينهم)", "Link units by code (space or comma between)")} <input name="codes" required dir="ltr"></label>
@@ -405,7 +404,7 @@ ${commissionTerms ? html`<h2 id="commission-area">🔐 ${L(lang, "العمولة
     [L(lang, "الوحدات", "Units"), unitsTab]
   ];
 return html`<p>${Kit.button({ href: "/app/catalogue", label: L(lang, "مشاريع المطورين", "Catalogue"), icon: "back", variant: "quiet", size: "sm" })}</p>
-${pageHeading({ title: lang === "en" ? p.name_en || p.name : p.name, glyph: "building" })}
+${Kit.pageHeading({ title: lang === "en" ? p.name_en || p.name : p.name, glyph: "building" })}
 ${notice || ""}
 ${tabs("proj-tabs", phaseTabs)}`;
 }
@@ -474,7 +473,7 @@ function register(web, { pool, page, assets }) {
     const edit = Boolean(project);
     const base = edit ? `/app/catalogue/projects/${project.id}` : "/app/catalogue";
     const form = projectForm({ values: v, mode: edit ? "edit" : "new", action: edit ? base : "/app/catalogue/projects", lang, areas: l.areas, place, developer: dev, error: notice, cancelHref: base, sourceText: v.paste_text ?? (project ? project.source_text || "" : "") });
-    const body = html`<p>${Kit.button({ href: base, label: edit ? project.name : L(lang, "مشاريع المطورين", "Catalogue"), icon: "back", variant: "quiet", size: "sm" })}</p>${pageHeading({ title: edit ? L(lang, "تعديل المشروع", "Edit project") : L(lang, "مشروع جديد", "New project"), glyph: "building" })}${form}<script src="${assets.url("unitBox.js")}"></script><script src="${assets.url("projectForm.js")}"></script>`;
+    const body = html`<p>${Kit.button({ href: base, label: edit ? project.name : L(lang, "مشاريع المطورين", "Catalogue"), icon: "back", variant: "quiet", size: "sm" })}</p>${Kit.pageHeading({ title: edit ? L(lang, "تعديل المشروع", "Edit project") : L(lang, "مشروع جديد", "New project"), glyph: "building" })}${form}<script src="${assets.url("unitBox.js")}"></script><script src="${assets.url("projectForm.js")}"></script>`;
     return page(req, res, { title: edit ? project.name : L(lang, "مشروع جديد", "New project"), nav: "catalogue", body }, status);
   };
   const showNew = (req, res, notice = null, status = 200) => showForm(req, res, { notice, status });
@@ -567,9 +566,9 @@ function register(web, { pool, page, assets }) {
     const projects = await Catalogue.listProjects(pool, actor, { developerId: d.id });
     return page(req, res, {
       title: d.name,
-      body: html`<p>${Kit.button({ href: "/app/catalogue", label: L(lang, "مشاريع المطورين", "Catalogue"), icon: "back", variant: "quiet", size: "sm" })}</p>${pageHeading({ title: d.name, glyph: "building" })}${notice || savedNotice(req) || ""}
+      body: html`<p>${Kit.button({ href: "/app/catalogue", label: L(lang, "مشاريع المطورين", "Catalogue"), icon: "back", variant: "quiet", size: "sm" })}</p>${Kit.pageHeading({ title: d.name, glyph: "building" })}${notice || savedNotice(req) || ""}
 ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
-<section class="card"><h2>${L(lang, "مشاريعه", "Projects")}</h2>${projects.length ? html`<ul>${projects.map((p) => html`<li><a href="/app/catalogue/projects/${p.id}">${p.name}</a></li>`)}</ul>` : html`<p class="muted">—</p>`}</section>`
+<section class="ui-card"><h2>${L(lang, "مشاريعه", "Projects")}</h2>${projects.length ? html`<ul>${projects.map((p) => html`<li><a href="/app/catalogue/projects/${p.id}">${p.name}</a></li>`)}</ul>` : html`<p class="muted">—</p>`}</section>`
     }, status);
   };
   web.get("/catalogue/developers/:id", (req, res) => showDeveloper(req, res));
@@ -615,8 +614,8 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     const picked = new Set([].concat(req.query.m || []));
     const files = data.materials.filter((m) => picked.has(m.id) && sendable(m));
     const text = [lang === "en" ? p.name_en || p.name : p.name, ...files.map((m) => `${m.label}: ${Storage.photoUrl(m.url)}`)].join("\n");
-    const body = html`<section class="card stack" data-copy-scope>
-  ${files.length ? html`<p class="pre" dir="auto" data-send-text data-copy-src>${text}</p><p class="row"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener noreferrer" data-send-whatsapp>📤 ${L(lang, "ابعته على واتساب", "Send on WhatsApp")}</a> ${Kit.button({ label: L(lang, "انسخ الرسالة", "Copy message"), type: "button", variant: "quiet", size: "sm", data: { copy: "self", "copy-fail": L(lang, "مقدرتش أنسخ. حدد الكلام وانسخه بإيدك.", "Couldn't copy. Select the text and copy it yourself.") } })}</p>` : html`<p>${L(lang, "علّم على ملف واحد على الأقل.", "Tick at least one file.")}</p>`}
+    const body = html`<section class="ui-card stack" data-copy-scope>
+  ${files.length ? html`<p class="pre" dir="auto" data-send-text data-copy-src>${text}</p><p class="row">${Kit.button({ href: `https://wa.me/?text=${encodeURIComponent(text)}`, label: L(lang, "ابعته على واتساب", "Send on WhatsApp"), icon: "send", attrs: { target: "_blank", rel: "noopener noreferrer" }, data: { "send-whatsapp": true } })} ${Kit.button({ label: L(lang, "انسخ الرسالة", "Copy message"), type: "button", variant: "quiet", size: "sm", data: { copy: "self", "copy-fail": L(lang, "مقدرتش أنسخ. حدد الكلام وانسخه بإيدك.", "Couldn't copy. Select the text and copy it yourself.") } })}</p>` : html`<p>${L(lang, "علّم على ملف واحد على الأقل.", "Tick at least one file.")}</p>`}
   <p>${Kit.button({ href: `/app/catalogue/projects/${p.id}`, label: L(lang, "رجوع للمشروع", "Back to project"), variant: "quiet", size: "sm" })}</p>
 </section>`;
     return page(req, res, { title: L(lang, "ابعت للعميل", "Send to client"), nav: "catalogue", body });
@@ -647,16 +646,15 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     const plans = data.plans.filter((pl) => pl.exception_status !== "needs_approval");
     const files = data.materials.filter((m) => m.client_visible && m.kind !== "price_sheet" && m.check_status !== "broken");
     const delivery = p.delivery_year ? `${p.delivery_quarter ? `Q${p.delivery_quarter} ` : ""}${p.delivery_year}` : null;
-    const body = html`<section class="card stack" id="presentation" data-presentation>
-  <h1>${lang === "en" ? p.name_en || p.name : p.name}</h1>
-  <p class="muted">${data.developer?.name || ""}${delivery ? ` · ${L(lang, "التسليم", "Delivery")} ${delivery}` : ""}</p>
-  ${featureChips.length ? html`<p class="row">${featureChips.map((c) => html`<span class="chip">${c}</span>`)}</p>` : ""}
+    const body = html`<section class="ui-card stack" id="presentation" data-presentation>
+  ${Kit.pageHeading({ title: lang === "en" ? p.name_en || p.name : p.name, glyph: "building", description: `${data.developer?.name || ""}${delivery ? ` · ${L(lang, "التسليم", "Delivery")} ${delivery}` : ""}` })}
+  ${featureChips.length ? html`<p class="row wrap">${featureChips.map((c) => Kit.tag({ text: c }))}</p>` : ""}
   ${unitTypes.length ? html`<div class="stack"><h2>${L(lang, "الوحدات المتاحة", "Available units")}</h2>
-    ${unitTypes.map((t) => html`<div class="card"><strong>${require("../../domain/describe").typeLabel({ property_type: t.type }, lang)}${t.bedrooms ? ` · ${t.bedrooms} ${L(lang, "غرف", "bed")}` : ""}</strong>
+    ${unitTypes.map((t) => html`<div class="ui-card"><strong>${require("../../domain/describe").typeLabel({ property_type: t.type }, lang)}${t.bedrooms ? ` · ${t.bedrooms} ${L(lang, "غرف", "bed")}` : ""}</strong>
       <p>${L(lang, "من", "From")} ${money(t.from)} · ${t.count} ${L(lang, "وحدة", "units")}${t.areaMax ? ` · ${Math.round(t.areaMin)}–${Math.round(t.areaMax)} ${L(lang, "م²", "m²")}` : ""}</p></div>`)}
   </div>` : ""}
   ${plans.length ? html`<div class="stack"><h2>${L(lang, "أنظمة السداد", "Payment plans")}</h2>
-    ${plans.map((pl) => html`<div class="card"><strong>${pl.name}</strong><p>${L(lang, "المقدم", "Down payment")} ${Number(pl.down_payment_pct)}%${Number(pl.years) ? ` · ${Number(pl.years)} ${L(lang, "سنين", "years")}` : ""} · ${label2(FREQ, pl.frequency, lang)}</p></div>`)}
+    ${plans.map((pl) => html`<div class="ui-card"><strong>${pl.name}</strong><p>${L(lang, "المقدم", "Down payment")} ${Number(pl.down_payment_pct)}%${Number(pl.years) ? ` · ${Number(pl.years)} ${L(lang, "سنين", "years")}` : ""} · ${label2(FREQ, pl.frequency, lang)}</p></div>`)}
   </div>` : ""}
   ${files.length ? html`<div class="stack"><h2>${L(lang, "ملفات ولينكات", "Files and links")}</h2>
     <ul>${files.map((m) => html`<li><a href="${m.url}" target="_blank" rel="noopener noreferrer">${m.label}</a> · ${label2(KIND, m.kind, lang)}</li>`)}</ul></div>` : ""}
@@ -699,8 +697,8 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
       });
     }
     const money = (n) => Math.round(Number(n) || 0).toLocaleString(lang === "en" ? "en-US" : "ar-EG") + (lang === "en" ? " EGP" : " ج.م");
-    const body = html`<section class="card stack" id="calculator" data-calculator>
-  ${pageHeading({ title: L(lang, "حاسبة الأنظمة", "Payment calculator"), description: data.project.name, glyph: "calculator" })}
+    const body = html`<section class="ui-card stack" id="calculator" data-calculator>
+  ${Kit.pageHeading({ title: L(lang, "حاسبة الأنظمة", "Payment calculator"), description: data.project.name, glyph: "calculator" })}
   <form method="get" action="/app/catalogue/projects/${data.project.id}/calculator" class="stack" data-calc>
     <label>${L(lang, "الوحدة", "Unit")} <select name="unit">${units.map((u) => html`<option value="${u.code}"${u.code === (unit && unit.code) ? " selected" : ""}>${u.code} · ${money(u.price_value)}</option>`)}</select></label>
     <div class="row">
@@ -711,13 +709,13 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     ${fees.length ? html`<fieldset><legend>${L(lang, "مصاريف اختيارية", "Optional fees")}</legend>${fees.map((f) => html`<label><input type="checkbox" name="fee${f.i}" value="1"${f.on ? " checked" : ""}> ${f.label}: ${money(f.amount)}</label>`)}</fieldset>` : ""}
     <noscript>${Kit.button({ label: L(lang, "احسب", "Calculate") })}</noscript>
   </form>
-  ${summary ? html`<p><a class="btn secondary small" href="/app/catalogue/projects/${data.project.id}/calculator.xlsx?unit=${encodeURIComponent(unit.code)}&down=${down}&years=${years}&freq=${frequency}" data-excel-link>${L(lang, "حمّل الجدول (إكسيل)", "Download schedule (Excel)")}</a></p>` : ""}
+  ${summary ? html`<p>${Kit.button({ href: `/app/catalogue/projects/${data.project.id}/calculator.xlsx?unit=${encodeURIComponent(unit.code)}&down=${down}&years=${years}&freq=${frequency}`, label: L(lang, "حمّل الجدول (إكسيل)", "Download schedule (Excel)"), variant: "quiet", size: "sm", icon: "spreadsheet", data: { "excel-link": true } })}</p>` : ""}
   ${summary ? html`<div class="stack">
     <p><strong>${L(lang, "سعر الوحدة", "Unit price")}:</strong> ${money(price)}</p>
     <p><strong>${L(lang, "المقدم", "Down payment")}:</strong> <span data-out="down_payment">${money(summary.down_payment)}</span></p>
     <p><strong>${L(lang, "القسط", "Installment")}:</strong> <span data-out="installment">${money(summary.installment_amount)}</span> × <span data-out="installments">${summary.total_installments_count}</span></p>
     ${extra ? html`<p><strong>${L(lang, "مصاريف اختيارية", "Optional fees")}:</strong> <span data-out="extra">${money(extra)}</span></p>` : ""}
-    ${verdict.exception ? html`<p class="notice" role="status" data-out="warning">⚠️ ${L(lang, "النظام ده برا حدود المطور. محتاج مراجعة مدير.", "This plan is outside the developer's limits and needs a manager's review.")}</p>` : html`<p class="muted">${L(lang, "النظام داخل حدود المطور.", "Within the developer's limits.")}</p>`}
+    ${verdict.exception ? Kit.notice({ tone: "warn", data: { out: "warning" }, text: L(lang, "النظام ده برا حدود المطور. محتاج مراجعة مدير.", "This plan is outside the developer's limits and needs a manager's review.") }) : html`<p class="muted">${L(lang, "النظام داخل حدود المطور.", "Within the developer's limits.")}</p>`}
   </div>` : html`<p class="muted">${L(lang, "مفيش وحدات بسعر في المشروع.", "No priced units in this project.")}</p>`}
   <p>${Kit.button({ href: `/app/catalogue/projects/${data.project.id}`, label: L(lang, "رجوع للمشروع", "Back to project"), variant: "quiet", size: "sm" })}</p>
   <script src="/app/static/calculator.js" defer></script>
@@ -763,7 +761,7 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     if (!plan) return notFound(req, res);
     return page(req, res, {
       title: plan.name,
-      body: html`<p>${Kit.button({ href: `/app/catalogue/projects/${data.project.id}#plans`, label: data.project.name, icon: "back", variant: "quiet", size: "sm" })}</p>${pageHeading({ title: plan.name, glyph: "building" })}${planForm(lang, data.project.id, data.phases, plan)}`
+      body: html`<p>${Kit.button({ href: `/app/catalogue/projects/${data.project.id}#plans`, label: data.project.name, icon: "back", variant: "quiet", size: "sm" })}</p>${Kit.pageHeading({ title: plan.name, glyph: "building" })}${planForm(lang, data.project.id, data.phases, plan)}`
     });
   });
   web.post("/catalogue/projects/:id/materials", write((req) => Catalogue.saveMaterial(pool, actorOf(req), req.params.id, req.body), { show: showProject, done: (req) => `${projectUrl(req)}#materials` }));

@@ -18,7 +18,7 @@ function register(web, { pool, page }) {
     const lang = langOf(req);
     const data = await Analytics.forAgency(pool, req.session.broker);
     if (data.error) {
-      return page(req, res, { title: L(lang, "غير موجود", "Not found"), body: html`<div class="card"><h1>🔍 ${L(lang, "الصفحة غير موجودة", "Page not found")}</h1><p>${Kit.button({ href: "/app/", label: L(lang, "الرئيسية", "Home"), variant: "quiet", size: "sm" })}</p></div>` }, 404);
+      return page(req, res, { title: L(lang, "غير موجود", "Not found"), body: Kit.errorPage({ code: "404", title: L(lang, "الصفحة غير موجودة", "Page not found"), glyph: "search", action: Kit.button({ href: "/app/", label: L(lang, "الرئيسية", "Home"), variant: "quiet", size: "sm" }) }) }, 404);
     }
     return page(req, res, { title: L(lang, "السوق", "Market"), nav: "market", body: View.agencyPage(data, lang) });
   });

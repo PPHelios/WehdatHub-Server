@@ -12,7 +12,7 @@ function pager({ page, pages, link, lang, label = "", cls = "", data } = {}) {
   if (!(pages > 1)) return "";
   const prev = page > 1 ? button({ href: link(page - 1), label: L(lang, "السابق", "Previous"), icon: "back", variant: "quiet", size: "sm", cls: "is-prev" }) : "";
   const next = page < pages ? button({ href: link(page + 1), label: L(lang, "التالي", "Next"), icon: "back", variant: "quiet", size: "sm", cls: "is-next" }) : "";
-  return html`<nav${common({ cls, data }, "ui-pager")} aria-label="${label || L(lang, "الصفحات", "Pages")}">${prev}<span class="ui-muted">${page} / ${pages}</span>${next}</nav>`;
+  return html`<nav${common({ cls, data: { pager: "", ...data } }, "ui-pager")} aria-label="${label || L(lang, "الصفحات", "Pages")}">${prev}<span class="ui-muted">${page} / ${pages}</span>${next}</nav>`;
 }
 
 /**

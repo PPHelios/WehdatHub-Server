@@ -4,6 +4,7 @@
 "use strict";
 
 const { html, raw } = require("../html");
+const Kit = require("./kit");
 const { projectCard } = require("./projectCard");
 
 const { L } = require("../../lib/copy");
@@ -63,7 +64,7 @@ function resultsView(lang, r, state) {
     <label>${L(lang, "المقدم لحد", "Down up to")} <input name="dmax" inputmode="decimal" dir="ltr" size="9" value="${f.max_down_payment ?? ""}"></label>
     <label>${L(lang, "الغرف", "Bedrooms")} <select name="bed"><option value="">—</option>${[1, 2, 3, 4, 5, 6].map((b) => html`<option value="${b}"${f.bedrooms === b ? raw(" selected") : ""}>${b}</option>`)}</select></label>
     <label class="check"><input type="checkbox" name="units" value="1"${explicit.units === "1" ? raw(" checked") : ""}> ${L(lang, "اللي ليها وحدات بس", "Only projects with units")}</label>
-    <button type="submit" class="secondary">${L(lang, "طبّق", "Apply")}</button>
+    ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "طبّق", "Apply") })}
   </form>
   <div class="rbar"><strong data-results-count>${stat}</strong>
     <span class="rsorts" data-results-sort>${SORTS.map(([k, ar, en]) => html`<a class="rsort${r.sort === k ? " on" : ""}" data-track="sort" data-detail="${k}" href="${link({ sort: k })}">${L(lang, ar, en)}</a>`)}</span></div>
@@ -73,9 +74,9 @@ function resultsView(lang, r, state) {
     ${r.incomplete_projects.map((g) => html`<div class="stack">${(g.missing || []).length ? html`<p class="muted ui-note" data-missing>${L(lang, "ناقص", "Missing")}: ${g.missing.map((k) => ({ type: L(lang, "النوع", "type"), price: L(lang, "السعر", "price"), area: L(lang, "المساحة", "area"), bedrooms: L(lang, "الغرف", "bedrooms"), down: L(lang, "المقدم", "down payment"), years: L(lang, "سنين التقسيط", "years"), installment: L(lang, "القسط", "installment") })[k] || k).join(L(lang, "، ", ", "))}</p>` : ""}${projectCard(lang, g)}</div>`)}
     ${r.incomplete_pages > 1 ? html`<nav class="row" aria-label="${L(lang, "صفحات المشاريع غير المكتملة", "Incomplete project pages")}" data-incomplete-pages>${r.incomplete_page > 1 ? html`<a class="rsort" href="${link({ page: String(r.page), inc_page: String(r.incomplete_page - 1) })}">${L(lang, "السابق", "Previous")}</a>` : ""}<span class="muted">${r.incomplete_page} / ${r.incomplete_pages}</span>${r.incomplete_page < r.incomplete_pages ? html`<a class="rsort" href="${link({ page: String(r.page), inc_page: String(r.incomplete_page + 1) })}">${L(lang, "التالي", "Next")}</a>` : ""}</nav>` : ""}</section>` : ""}
   ${r.pages > 1 ? html`<nav class="row" aria-label="${L(lang, "الصفحات", "Pages")}" data-results-pages data-track="page">${r.page > 1 ? html`<a class="pill" href="${link({ page: String(r.page - 1) })}">${L(lang, "السابق", "Previous")}</a>` : ""}${pageWindow(r.page, r.pages).map((p) => (p === null ? html`<span class="muted">…</span>` : html`<a class="pill${p === r.page ? " on" : ""}" href="${link({ page: String(p) })}">${p}</a>`))}${r.page < r.pages ? html`<a class="pill" href="${link({ page: String(r.page + 1) })}">${L(lang, "التالي", "Next")}</a>` : ""}</nav>` : ""}
-  ${r.log_id ? html`<details class="card" data-wrong-results><summary>${L(lang, "النتايج دي غلط؟", "Wrong results?")}</summary>
+  ${r.log_id ? html`<details class="ui-card" data-wrong-results><summary>${L(lang, "النتايج دي غلط؟", "Wrong results?")}</summary>
     <form method="post" action="/app/ask/report" class="stack"><input type="hidden" name="sl" value="${r.log_id}"><label>${L(lang, "إيه الغلط؟ (اختياري)", "What is wrong? (optional)")} <input name="note" maxlength="500"></label>
-    <button type="submit" class="secondary" data-report>${L(lang, "ابعت البلاغ", "Send the report")}</button></form></details>` : ""}
+    ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "ابعت البلاغ", "Send the report"), data: { report: "" } })}</form></details>` : ""}
   ${state.trackSrc ? html`<script src="${state.trackSrc}" defer data-log="${r.log_id || ""}"></script>` : ""}
 </section>`;
 }

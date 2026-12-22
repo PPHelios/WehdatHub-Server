@@ -43,18 +43,17 @@ function register(web, { pool, page }) {
     const link = (over) => `${BASE}?${new URLSearchParams({ q, filter: r.filter, page: String(r.page), ...over })}`;
     const chip = (c) =>
       !c.in_library ? L(lang, "مفيش وصف", "Missing") : c.ad_ready ? L(lang, "جاهز", "Ready") : L(lang, "مستني وصف", "Needs text");
-    return page(req, res, { title: L(lang, "وصف الكمبوندات للإعلانات", "Compound ad texts"), nav: "ownerlibrary", body: html`<h1>📣 ${L(lang, "وصف الكمبوندات للإعلانات", "Compound ad texts")}</h1>
-<p class="muted">${L(lang, "الوصف ده بيظهر في إعلانات كل المكاتب (لو جاهز). أي مكتب يقدر يعمل نسخته، وبتوصلك هنا للمراجعة.", "This text goes into every agency's ads (when ready). An agency may keep its own version; it reaches you here for review.")}</p>
-${waiting && r.filter !== "pending" ? html`<p class="card notice" data-review-waiting>📝 ${L(lang, `${waiting} نسخة من المكاتب مستنية مراجعتك.`, `${waiting} agency versions are waiting for your review.`)} <a href="${BASE}?filter=pending">${L(lang, "راجعها", "Review them")}</a></p>` : ""}
+    return page(req, res, { title: L(lang, "وصف الكمبوندات للإعلانات", "Compound ad texts"), nav: "ownerlibrary", body: html`${Kit.pageHeading({ title: L(lang, "وصف الكمبوندات للإعلانات", "Compound ad texts"), description: L(lang, "الوصف ده بيظهر في إعلانات كل المكاتب (لو جاهز). أي مكتب يقدر يعمل نسخته، وبتوصلك هنا للمراجعة.", "This text goes into every agency's ads (when ready). An agency may keep its own version; it reaches you here for review.") })}
+${waiting && r.filter !== "pending" ? Kit.notice({ tone: "info", text: html`${L(lang, `${waiting} نسخة من المكاتب مستنية مراجعتك.`, `${waiting} agency versions are waiting for your review.`)} <a href="${BASE}?filter=pending">${L(lang, "راجعها", "Review them")}</a>`, data: { "review-waiting": "" } }) : ""}
 <form method="get" action="${BASE}" class="row" role="search">
   <input type="search" name="q" value="${q}" maxlength="80" placeholder="${L(lang, "اسم الكمبوند (عربي أو إنجليزي)", "Compound name (Arabic or English)")}" aria-label="${L(lang, "بحث", "Search")}">
   <select name="filter" aria-label="${L(lang, "عرض", "Show")}">${Ads.FILTERS.map((f) => html`<option value="${f}"${f === r.filter ? raw(" selected") : ""}>${FILTER_NAMES(lang)[f]}</option>`)}</select>
-  <button type="submit" class="secondary small">${L(lang, "اعرض", "Show")}</button>
+  ${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: L(lang, "اعرض", "Show") })}
 </form>
 <p class="muted small">${L(lang, `${r.total} كمبوند`, `${r.total} compounds`)}</p>
-${r.items.length ? html`<ul class="stack" data-compound-ads>${r.items.map((c) => html`<li class="card row"><a href="${BASE}/${c.place_id}${c.pending ? "#review" : ""}"><strong>${name(c, lang)}</strong></a>
+${r.items.length ? html`<ul class="stack" data-compound-ads>${r.items.map((c) => html`<li class="ui-card row"><a href="${BASE}/${c.place_id}${c.pending ? "#review" : ""}"><strong>${name(c, lang)}</strong></a>
   <span class="muted small">${lang === "en" ? c.district_en || "" : c.district_ar || ""}</span>
-  <span class="chip small" data-status>${chip(c)}</span>${c.pending ? html` <span class="chip small" data-pending>${L(lang, `${c.pending} نسخة للمراجعة`, `${c.pending} to review`)}</span>` : ""}</li>`)}</ul>` : html`<p class="muted">${r.filter === "pending" ? L(lang, "مفيش نسخ مستنية مراجعة.", "Nothing waiting for review.") : L(lang, "مفيش نتايج.", "Nothing found.")}</p>`}
+  ${Kit.tag({ text: chip(c), data: { status: "" } })}${c.pending ? html` ${Kit.tag({ text: L(lang, `${c.pending} نسخة للمراجعة`, `${c.pending} to review`), tone: "info", data: { pending: "" } })}` : ""}</li>`)}</ul>` : html`<p class="muted">${r.filter === "pending" ? L(lang, "مفيش نسخ مستنية مراجعة.", "Nothing waiting for review.") : L(lang, "مفيش نتايج.", "Nothing found.")}</p>`}
 ${Kit.pager({ page: r.page, pages: r.pages, lang, link: (n) => link({ page: String(n) }) })}` });
   }));
 
@@ -65,14 +64,14 @@ ${Kit.pager({ page: r.page, pages: r.pages, lang, link: (n) => link({ page: Stri
     return html`<section class="stack" id="review" data-review>
   <h2>📝 ${L(lang, "نسخ المكاتب للمراجعة", "Agency versions to review")}</h2>
   <p class="muted small">${L(lang, `${queue.agencies} مكتب عامل نسخته للكمبوند ده. اسم الشركة مش ظاهر عشان المراجعة تبقى على النص بس.`, `${queue.agencies} agencies keep their own version of this compound. Agency names are hidden so the review is about the text only.`)}</p>
-  ${queue.pending.map((v, i) => html`<article class="card stack" data-review-item>
+  ${queue.pending.map((v, i) => html`<article class="ui-card stack" data-review-item>
     <h3>${L(lang, `نسخة ${i + 1}`, `Version ${i + 1}`)} <span class="muted small">· ${new Date(v.updated_at).toISOString().slice(0, 10)}${v.based_on_version ? ` · ${L(lang, "مبنية على", "based on")} v${v.based_on_version}` : ""}</span></h3>
     ${Object.keys(v.warnings).length ? warningsBox(lang, v.warnings, v, names) : ""}
     ${fields(v)}
     <div class="row">
-      <form method="post" action="${BASE}/${c.place_id}/review"><input type="hidden" name="key" value="${v.key}"><input type="hidden" name="action" value="adopt"><button type="submit" data-adopt>✅ ${L(lang, "اعتمدها في مشاريع المطورين", "Adopt into the library")}</button></form>
-      <a class="btn secondary" href="${BASE}/${c.place_id}?from=${v.key}" data-edit-adopt>✏️ ${L(lang, "عدّل وبعدين اعتمد", "Edit, then adopt")}</a>
-      <form method="post" action="${BASE}/${c.place_id}/review"><input type="hidden" name="key" value="${v.key}"><input type="hidden" name="action" value="dismiss"><button type="submit" class="secondary" data-dismiss>${L(lang, "تجاهل", "Dismiss")}</button></form>
+      <form method="post" action="${BASE}/${c.place_id}/review"><input type="hidden" name="key" value="${v.key}"><input type="hidden" name="action" value="adopt">${Kit.button({ type: "submit", icon: "check", label: L(lang, "اعتمدها في مشاريع المطورين", "Adopt into the library"), data: { adopt: "" } })}</form>
+      ${Kit.button({ href: `${BASE}/${c.place_id}?from=${v.key}`, variant: "quiet", icon: "edit", label: L(lang, "عدّل وبعدين اعتمد", "Edit, then adopt"), data: { "edit-adopt": "" } })}
+      <form method="post" action="${BASE}/${c.place_id}/review"><input type="hidden" name="key" value="${v.key}"><input type="hidden" name="action" value="dismiss">${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "تجاهل", "Dismiss"), data: { dismiss: "" } })}</form>
     </div>
   </article>`)}
 </section>`;
@@ -91,19 +90,18 @@ ${Kit.pager({ page: r.page, pages: r.pages, lang, link: (n) => link({ page: Stri
     const shown = warnings || (saved ? Ads.warningsFor(c) : null);
     const area = (f, rows) => html`<label class="stack">${names[f]} <span class="muted small">(${Ads.MAX[f]})</span><textarea name="${f}" rows="${rows}" maxlength="${Ads.MAX[f]}" dir="${f.endsWith("_ar") ? "rtl" : "ltr"}">${v[f] || ""}</textarea></label>`;
     const notes = { adopted: L(lang, "✅ اتعتمدت في مشاريع المطورين.", "✅ Adopted into the library."), dismissed: L(lang, "اتجاهلت.", "Dismissed.") };
-    return page(req, res, { title: name(c, lang), nav: "ownerlibrary", body: html`<h1>📣 ${name(c, lang)}</h1>
-<p class="muted">${[c.name_en, c.name_ar, c.developer, lang === "en" ? c.district_en : c.district_ar].filter(Boolean).join(" · ")}${c.version ? ` · v${c.version}` : ""}</p>
+    return page(req, res, { title: name(c, lang), nav: "ownerlibrary", body: html`${Kit.pageHeading({ title: name(c, lang), description: [c.name_en, c.name_ar, c.developer, lang === "en" ? c.district_en : c.district_ar].filter(Boolean).join(" · ") + (c.version ? ` · v${c.version}` : "") })}
 ${error ? Kit.notice({ tone: "bad", text: ERRORS(lang)[error] || error }) : ""}
-${notes[req.query.reviewed] ? html`<p class="card ok" role="status" data-reviewed="${req.query.reviewed}">${notes[req.query.reviewed]}</p>` : ""}
-${saved && !(shown && Object.keys(shown).length) ? html`<p class="card ok" role="status">✅ ${L(lang, "اتحفظ.", "Saved.")}</p>` : ""}
+${notes[req.query.reviewed] ? Kit.notice({ tone: "ok", text: notes[req.query.reviewed], data: { reviewed: req.query.reviewed } }) : ""}
+${saved && !(shown && Object.keys(shown).length) ? Kit.notice({ tone: "ok", text: L(lang, "اتحفظ.", "Saved.") }) : ""}
 ${shown ? warningsBox(lang, shown, v, names) : ""}
-${adoptKey ? html`<p class="card notice" data-adopting>✏️ ${L(lang, "بتعدّل نسخة مكتب: الحفظ هيعتمدها في مشاريع المطورين.", "You are editing an agency's version: saving adopts it into the library.")}</p>` : ""}
-<form method="post" action="${BASE}/${c.place_id}" class="stack card" data-compound-ad-form>
+${adoptKey ? Kit.notice({ tone: "info", text: L(lang, "بتعدّل نسخة مكتب: الحفظ هيعتمدها في مشاريع المطورين.", "You are editing an agency's version: saving adopts it into the library."), data: { adopting: "" } }) : ""}
+<form method="post" action="${BASE}/${c.place_id}" class="stack ui-card" data-compound-ad-form>
   ${adoptKey ? html`<input type="hidden" name="adopt_from" value="${adoptKey}">` : ""}
   ${area("short_ar", 3)}${area("short_en", 3)}${area("long_ar", 6)}${area("long_en", 6)}
   <label class="stack">${L(lang, "هاشتاجات (مسافة بين كل واحد)", "Hashtags (space between each)")}<input name="hashtags" maxlength="1200" dir="auto" value="${(v.hashtags || []).join(" ")}"></label>
   <label><input type="checkbox" name="ad_ready" value="1"${v.ad_ready ? raw(" checked") : ""}> ${L(lang, "جاهز للإعلانات (المكاتب تشوفه)", "Ready for ads (agencies see it)")}</label>
-  <button type="submit">${adoptKey ? L(lang, "احفظ واعتمد", "Save and adopt") : L(lang, "احفظ", "Save")}</button>
+  ${Kit.button({ type: "submit", label: adoptKey ? L(lang, "احفظ واعتمد", "Save and adopt") : L(lang, "احفظ", "Save") })}
 </form>
 ${reviewSection(lang, c, queue, names)}
 <p>${Kit.button({ href: BASE, label: L(lang, "رجوع للقائمة", "Back to the list"), variant: "quiet", size: "sm" })}</p>` }, status);

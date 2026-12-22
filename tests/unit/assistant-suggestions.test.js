@@ -32,7 +32,7 @@ describe("suggestionsFor", () => {
   );
 
   test("unit search with no results offers wider paths; cheapest reuses the original query", () => {
-    expect(S.suggestionsFor({ intent: "unit_search", kind: "none", role: "broker", lang: "en" })[0].q).toBe("new projects");
+    expect(S.suggestionsFor({ intent: "unit_search", kind: "none", role: "broker", lang: "en" })[0].q).toBe("primary projects");
     const [c] = S.suggestionsFor({ intent: "unit_search", role: "broker", lang: "en", context: { originalQuery: "villa in Sheikh Zayed" } });
     expect(c.q).toBe("villa in Sheikh Zayed cheapest first");
     expect(route(c.q).route).toBe("unit_search");

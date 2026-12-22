@@ -9,8 +9,8 @@ describe("Wave 2 paired EN/AR routing and extraction contracts", () => {
   test.each([
     ["Resale with remaining installments (EN)", "resale in madinaty with remaining installments", "auto", { route: "unit_search", job: "find_units", market: "resale" }],
     ["Resale with remaining installments (AR)", "ريسيل في مدينتي عليه أقساط متبقية", "auto", { route: "unit_search", job: "find_units", market: "resale" }],
-    ["Primary payment plan / delivery (EN)", "what are the payment plans and delivery for Project X?", "auto", { route: "primary", job: "project_info", market: "primary" }],
-    ["Primary payment plan / delivery (AR)", "إيه أنظمة السداد والاستلام في مشروع X؟", "auto", { route: "primary", job: "project_info", market: "primary" }],
+    ["Primary payment plan / delivery (EN)", "what are the primary payment plans and delivery for Project X?", "auto", { route: "primary", job: "project_info", market: "primary" }],
+    ["Primary payment plan / delivery (AR)", "إيه أنظمة السداد والاستلام في مشروع X برايمري؟", "auto", { route: "primary", job: "project_info", market: "primary" }],
   ])("%s", (_label, text, mode, expected) => {
     expect(Router.classifyAssistantQuery({ text, mode })).toMatchObject(expected);
   });

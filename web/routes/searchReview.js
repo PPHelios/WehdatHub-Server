@@ -8,8 +8,10 @@ const Learn = require("../../services/searchLearn");
 const Review = require("../../services/searchReview");
 const Vocab = require("../../services/searchVocab");
 const Period = require("../../lib/period");
+const Kit = require("../views/kit");
 const { html, raw } = require("../html");
 const UI = require("../views/ui");
+const { icon } = require("../icons");
 const { ownerBar } = require("../views/ownerBar");
 
 const { L } = require("../../lib/copy");
@@ -45,8 +47,8 @@ function register(web, { pool, page }) {
     const sum = await Review.summary(pool, p);
     const csrf = req.session.csrf;
     const here = `${PATH}${Period.qs(params, { page: pg.page > 1 ? pg.page : "" })}`;
-    const form = (action, fields, label, cls = "") =>
-      html`<form method="post" action="${action}" class="row"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back" value="${here}">${raw(Object.entries(fields).map(([k, v]) => `<input type="hidden" name="${k}" value="${String(v).replace(/"/g, "&quot;")}">`).join(""))}<button class="${cls}">${label}</button></form>`;
+    const form = (action, fields, label, variant = "main") =>
+      html`<form method="post" action="${action}" class="row"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back" value="${here}">${raw(Object.entries(fields).map(([k, v]) => `<input type="hidden" name="${k}" value="${String(v).replace(/"/g, "&quot;")}">`).join(""))}${Kit.button({ label, variant })}</form>`;
 
     let content;
     let total = 0;
@@ -60,7 +62,7 @@ function register(web, { pool, page }) {
       case: [L(lang, "اتضافت كحالة اختبار.", "Added as a test case."), ""],
       bad_json: [L(lang, "الفلاتر المتوقعة لازم تبقى JSON صحيح.", "Expected filters must be valid JSON."), ""]
     };
-    const noteBox = NOTES[noteKey] ? html`<p class="card notice${noteKey === "blocked" || noteKey === "notyet" || noteKey === "invalid" || noteKey === "bad_json" ? " bad" : ""}" role="status" data-note="${noteKey}">${NOTES[noteKey][0]}${noteText ? html` — ${noteText}` : ""}</p>` : "";
+    const noteBox = NOTES[noteKey] ? Kit.notice({ tone: noteKey === "blocked" || noteKey === "notyet" || noteKey === "invalid" || noteKey === "bad_json" ? "bad" : "info", data: { note: noteKey }, text: `${NOTES[noteKey][0]}${noteText ? ` — ${noteText}` : ""}` }) : "";
     const kindSelect = (cur) => html`<select name="kind">${KIND_LABELS(lang).map(([k, label]) => html`<option value="${k}"${k === cur ? raw(" selected") : ""}>${label}</option>`)}</select>`;
     if (view === "vocab") {
       const r = await Review.vocabulary(pool, { q: text, offset: pg.offset, limit: pg.size });
@@ -71,38 +73,38 @@ ${r.rows.map((w) => html`<tr data-alias="${w.id}" data-status="${w.status}"><td>
 <label>${L(lang, "الكلمة (الإملا الصح)", "Word (correct spelling)")}<input name="term" value="${w.term}" required></label>
 <label>${L(lang, "النوع", "Kind")}${kindSelect(w.kind)}</label>
 <label>${L(lang, "تعني (الاسم الصح)", "Means (correct name)")}<input name="target" value="${w.target}" required></label>
-<button name="decision" value="save" class="secondary">${L(lang, "احفظ التعديل", "Save changes")}</button></form></td>
+${Kit.button({ label: L(lang, "احفظ التعديل", "Save changes"), name: "decision", value: "save", variant: "quiet" })}</form></td>
 <td>${w.status === "pending" ? L(lang, `مقترحة · الذكاء اتفق ${w.agreed} مرة`, `Proposed · AI agreed ${w.agreed}×`) : L(lang, "معتمدة", "Approved")}</td><td class="muted">${w.example || ""}</td>
-<td><form method="post" action="${PATH}/words/${w.id}" class="stack"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back" value="${here}">${w.status === "pending" ? html`<button name="decision" value="approve">${L(lang, "اعتمد", "Approve")}</button> <button name="decision" value="reject" class="secondary">${L(lang, "ارفض", "Reject")}</button>` : html`<button name="decision" value="remove" class="secondary" data-confirm="${L(lang, "تمسح الكلمة دي؟", "Remove this word?")}">${L(lang, "امسحها", "Remove")}</button>`}</form></td></tr>`)}</tbody></table>`
+<td><form method="post" action="${PATH}/words/${w.id}" class="stack"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back" value="${here}">${w.status === "pending" ? html`${Kit.button({ label: L(lang, "اعتمد", "Approve"), name: "decision", value: "approve" })} ${Kit.button({ label: L(lang, "ارفض", "Reject"), name: "decision", value: "reject", variant: "quiet" })}` : Kit.confirmButton({ label: L(lang, "امسحها", "Remove"), name: "decision", value: "remove", confirm: L(lang, "تمسح الكلمة دي؟", "Remove this word?") })}</form></td></tr>`)}</tbody></table>`
         : html`<p class="muted">${L(lang, "مفيش كلمات.", "No words.")}</p>`;
     } else if (view === "cases") {
       const r = await Review.casesWithResults(pool, { q: text, offset: pg.offset, limit: pg.size });
       total = r.total;
       content = r.rows.length
-        ? html`<p class="muted small" data-failing="${r.failing}">${L(lang, `${r.failing} حالة بتفشل دلوقتي`, `${r.failing} case(s) failing now`)}</p><table><thead><tr><th>${L(lang, "البحث", "Search")}</th><th>${L(lang, "النتيجة", "Result")}</th><th>${L(lang, "المتوقع", "Expected")}</th><th>${L(lang, "اتضاف", "Added")}</th><th></th></tr></thead><tbody>
-${r.rows.map((x) => html`<tr data-case="${x.id}" data-pass="${x.pass ? "1" : "0"}"><td>${x.query_text}${x.note ? html`<br><span class="muted small">${x.note}</span>` : ""}</td><td>${x.pass ? "✅" : "❌"}${x.pass ? "" : html` <code dir="ltr" class="small">${short(x.got)}</code>`}</td><td>${x.expected ? html`<code dir="ltr" class="small">${short(x.expected)}</code> <span class="badge">${L(lang, "مشكلة قاعدة", "rule problem")}</span>` : html`<span class="muted small">${L(lang, "تتقرا من غير أسئلة", "reads with no open question")}</span>`}</td><td class="muted">${new Date(x.created_at).toISOString().slice(0, 10)}</td><td>${form(`${PATH}/cases/${x.id}`, { decision: "remove" }, L(lang, "امسحه", "Remove"), "secondary")}</td></tr>`)}</tbody></table>`
+        ? html`<p class="muted ui-small" data-failing="${r.failing}">${L(lang, `${r.failing} حالة بتفشل دلوقتي`, `${r.failing} case(s) failing now`)}</p><table><thead><tr><th>${L(lang, "البحث", "Search")}</th><th>${L(lang, "النتيجة", "Result")}</th><th>${L(lang, "المتوقع", "Expected")}</th><th>${L(lang, "اتضاف", "Added")}</th><th></th></tr></thead><tbody>
+${r.rows.map((x) => html`<tr data-case="${x.id}" data-pass="${x.pass ? "1" : "0"}"><td>${x.query_text}${x.note ? html`<br><span class="muted ui-small">${x.note}</span>` : ""}</td><td>${x.pass ? icon("check", 16) : icon("stop", 16)}${x.pass ? "" : html` <code dir="ltr" class="ui-small">${short(x.got)}</code>`}</td><td>${x.expected ? html`<code dir="ltr" class="ui-small">${short(x.expected)}</code> ${Kit.tag({ text: L(lang, "مشكلة قاعدة", "rule problem") })}` : html`<span class="muted ui-small">${L(lang, "تتقرا من غير أسئلة", "reads with no open question")}</span>`}</td><td class="muted">${new Date(x.created_at).toISOString().slice(0, 10)}</td><td>${form(`${PATH}/cases/${x.id}`, { decision: "remove" }, L(lang, "امسحه", "Remove"), "quiet")}</td></tr>`)}</tbody></table>`
         : html`<p class="muted">${L(lang, "مفيش حالات اختبار لسه. ضيف من الطابور.", "No test cases yet. Add them from the queue.")}</p>`;
     } else {
       const r = await Review.queue(pool, { ...win, status, type, q: text, offset: pg.offset, limit: pg.size });
       total = r.total;
       content = r.rows.length
-        ? html`${r.rows.map((x) => html`<div class="card stack" data-queue-row="${x.query_text}" data-open="${x.open_n}">
-<p><strong>${x.query_text}</strong> <span class="muted small">${x.reports ? html`<span class="badge" data-src="report">${L(lang, `بلاغ ×${x.reports}`, `report ×${x.reports}`)}</span> ` : ""}${x.findings ? html`<span class="badge" data-src="audit">${L(lang, `فحص الليل ×${x.findings}`, `nightly ×${x.findings}`)}</span> ` : ""}${x.reports + x.findings > 2 ? html`<span class="badge" data-src="repeat">${L(lang, `اتكرر ${x.reports + x.findings} مرات`, `seen ${x.reports + x.findings}×`)}</span> ` : ""}· ${L(lang, "نتايج", "results")}: ${x.total}${x.open_n ? "" : ` · ${L(lang, "اتقفل", "closed")}`}</span></p>
-<details><summary class="muted small">${L(lang, "افتح وصلّح", "Open and fix")}</summary>
+        ? html`${r.rows.map((x) => html`<div class="ui-card stack" data-queue-row="${x.query_text}" data-open="${x.open_n}">
+<p><strong>${x.query_text}</strong> <span class="muted ui-small">${x.reports ? html`<span class="badge" data-src="report">${L(lang, `بلاغ ×${x.reports}`, `report ×${x.reports}`)}</span> ` : ""}${x.findings ? html`<span class="badge" data-src="audit">${L(lang, `فحص الليل ×${x.findings}`, `nightly ×${x.findings}`)}</span> ` : ""}${x.reports + x.findings > 2 ? html`<span class="badge" data-src="repeat">${L(lang, `اتكرر ${x.reports + x.findings} مرات`, `seen ${x.reports + x.findings}×`)}</span> ` : ""}· ${L(lang, "نتايج", "results")}: ${x.total}${x.open_n ? "" : ` · ${L(lang, "اتقفل", "closed")}`}</span></p>
+<details><summary class="muted ui-small">${L(lang, "افتح وصلّح", "Open and fix")}</summary>
 <form method="post" action="${PATH}/teach" class="stack" data-teach><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back" value="${here}"><input type="hidden" name="text" value="${x.query_text}">
 <label>${L(lang, "الكلمة اللي البروكر كتبها", "Word the broker used")}<input name="term" required></label>
 <label>${L(lang, "النوع", "Kind")}${kindSelect("place")}</label>
 <label>${L(lang, "تعني (الاسم الصح)", "Means (correct name)")}<input name="target" required></label>
-<div class="row"><button name="decision" value="preview" class="secondary">${L(lang, "معاينة التأثير", "Preview impact")}</button> <button name="decision" value="save">${L(lang, "علّم الكلمة", "Teach word")}</button></div></form>
+<div class="row">${Kit.button({ label: L(lang, "معاينة التأثير", "Preview impact"), name: "decision", value: "preview", variant: "quiet" })} ${Kit.button({ label: L(lang, "علّم الكلمة", "Teach word"), name: "decision", value: "save" })}</div></form>
 <form method="post" action="${PATH}/queue/case" class="stack" data-rule><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back" value="${here}"><input type="hidden" name="text" value="${x.query_text}">
 <label>${L(lang, "الفلاتر المتوقعة (JSON) — لو المشكلة في القاعدة", "Expected filters (JSON) — for a rule problem")}<input name="expected" dir="ltr" placeholder='{"price_max":2500}'></label>
-<button class="secondary">${L(lang, "ضيفه كحالة اختبار", "Add as test case")}</button></form></details>
-<div class="row">${form(`${PATH}/queue/recheck`, { text: x.query_text }, L(lang, "أعد الفحص", "Re-check"))} ${form(`${PATH}/queue/dismiss`, { text: x.query_text }, L(lang, "تجاهل", "Dismiss"), "secondary")}</div></div>`)}`
+${Kit.button({ label: L(lang, "ضيفه كحالة اختبار", "Add as test case"), variant: "quiet" })}</form></details>
+<div class="row">${form(`${PATH}/queue/recheck`, { text: x.query_text }, L(lang, "أعد الفحص", "Re-check"))} ${form(`${PATH}/queue/dismiss`, { text: x.query_text }, L(lang, "تجاهل", "Dismiss"), "quiet")}</div></div>`)}`
         : html`<p class="muted">${L(lang, "الطابور فاضي في الفترة دي.", "The queue is empty for this period.")}</p>`;
     }
 
     const tab = (v, ar, en, n) => html`<a href="${PATH}${Period.qs(params, { view: v, page: "", status: v === "vocab" ? "" : params.status })}"${v === view ? raw(' aria-current="page"') : ""} data-view="${v}">${L(lang, ar, en)}${n ? ` (${n})` : ""}</a>`;
-    const card = (ar, en, value, delta) => html`<div class="card" data-figure><span class="muted">${L(lang, ar, en)}</span><strong>${value}</strong>${delta ? html` <span class="muted small">${delta}</span>` : ""}</div>`;
+    const card = (ar, en, value, delta) => html`<div class="ui-card" data-figure><span class="muted">${L(lang, ar, en)}</span><strong>${value}</strong>${delta ? html` <span class="muted ui-small">${delta}</span>` : ""}</div>`;
     const n = sum.now;
     const b = sum.before;
     const last = sum.lastChecked ? new Date(sum.lastChecked).toISOString().replace("T", " ").slice(0, 16) + " UTC" : L(lang, "لسه ماشتغلش", "not yet");
@@ -110,11 +112,11 @@ ${r.rows.map((x) => html`<tr data-case="${x.id}" data-pass="${x.pass ? "1" : "0"
       title: L(lang, "مراجعة البحث", "Search review"),
       nav: "owner",
       body: html`${ownerBar(lang, "search")}
-<h1>${L(lang, "مراجعة البحث", "Search review")}</h1>
-<details class="card" data-howto${total === 0 && !text ? raw(" open") : ""}><summary>${L(lang, "إزاي أستخدمها؟", "How to use this page")}</summary>
+${Kit.pageHeading({ title: L(lang, "مراجعة البحث", "Search review"), glyph: "search" })}
+<details class="ui-card" data-howto${total === 0 && !text ? raw(" open") : ""}><summary>${L(lang, "إزاي أستخدمها؟", "How to use this page")}</summary>
 <p>${L(lang, "الأرقام فوق بتقول البحث ماشي كويس ولا لأ. ", "The figures show how search is doing. ")}<strong>${L(lang, "الطابور", "Queue")}</strong> ${L(lang, "فيه كل بحث فيه مشكلة (بلاغ من بروكر، فحص الليل، أو متكرر) مرة واحدة: افتحه وعلّم الكلمة (بنعرض الأثر قبل الحفظ) أو ضيفه كحالة اختبار لو القاعدة غلط، وبعدين «أعد الفحص». ", "has every problem search once (a broker report, the nightly check, or a repeat): open it and teach a word (the impact is shown before saving), or keep it as a test case when the rule is wrong, then Re-check. ")}<strong>${L(lang, "الكلمات", "Vocabulary")}</strong> ${L(lang, "كلمات الذكاء المقترحة والمعتمدة. ", "holds the words the AI proposed and the approved ones. ")}<strong>${L(lang, "حالات الاختبار", "Test cases")}</strong> ${L(lang, "بتتشغل كل مرة وبتبين نجحت ولا فشلت.", "run every time and show pass or fail.")}</p></details>
 ${Period.tabs(PATH, params, p.key, lang)}
-<p class="muted small" data-last-checked>${L(lang, "آخر فحص ليل لحد", "Nightly check data up to")}: ${last}</p>
+<p class="muted ui-small" data-last-checked>${L(lang, "آخر فحص ليل لحد", "Nightly check data up to")}: ${last}</p>
 <div class="grid" data-summary>
 ${card("بحث", "Searches", n.searches, Period.change(n.searches, b.searches, lang))}
 ${card("بدون نتايج", "Zero results", pct(n.zero, n.searches), `${n.zero} · ${Period.change(n.zero, b.zero, lang)}`)}
@@ -136,8 +138,8 @@ ${UI.field(L(lang, "دوّر في البحث", "Search text"), html`<input type=
 ${view === "cases" ? "" : UI.field(L(lang, "الحالة", "Status"), html`<select name="status"><option value="open"${status === "open" ? raw(" selected") : ""}>${L(lang, "مفتوح", "Open")}</option><option value="done"${status === "done" ? raw(" selected") : ""}>${L(lang, "اتقفل", "Done")}</option><option value="all"${status === "all" ? raw(" selected") : ""}>${L(lang, "الكل", "All")}</option></select>`)}
 ${view === "queue" ? UI.field(L(lang, "النوع", "Type"), html`<select name="type"><option value="">${L(lang, "كل الأنواع", "All types")}</option>${Object.keys(Review.TYPES).map((t) => html`<option value="${t}"${t === type ? raw(" selected") : ""}>${t}</option>`)}</select>`) : ""}
 <label class="ui-check"><input type="checkbox" name="changed" value="1"${changed ? raw(" checked") : ""}> <span>${L(lang, "اتغير آخر يوم", "Changed in the last day")}</span></label>
-<button type="submit">${L(lang, "فلتر", "Filter")}</button></form>`}
-<section class="card stack" data-view-body="${view}">${content}</section>
+${Kit.button({ label: L(lang, "فلتر", "Filter") })}</form>`}
+<section class="ui-card stack" data-view-body="${view}">${content}</section>
 ${Period.pager(PATH, params, pg, total, lang)}`
     });
   });

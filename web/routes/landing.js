@@ -18,6 +18,7 @@ const { securityHeaders, sameOrigin } = require("../security");
 
 const TRY_IP = { limit: 5, windowSec: 3600 };
 const TEMPLATE = fs.readFileSync(path.join(__dirname, "..", "landing", "index.html"), "utf8");
+const GUIDE_TEMPLATE = fs.readFileSync(path.join(__dirname, "..", "landing", "guide.html"), "utf8");
 const FIELDS = new Set(["name", "phone", "agency", "team", "rate"]);
 
 /** JSON for a <script type="application/json"> block: "<" escaped so the data can never close the tag. */
@@ -37,8 +38,73 @@ function structuredData(plans) {
   return { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "WehdatHub", alternateName: "وحدات هب", url: `${SITE}/`, applicationCategory: "BusinessApplication", operatingSystem: "Android, Web", inLanguage: ["ar", "en"], offers };
 }
 
+const guides = require("../landing/guides");
+const guidePath = (slug, en) => `/features/${slug}${en ? "?lang=en" : ""}`;
+
+function guideLinks(en, current) {
+  const heading = current ? (en ? "Explore more features" : "اكتشف مميزات تانية") : "دليل مميزات وحدات هب";
+  return `<section class="sec wrap" id="feature-guides">
+    <h2 ${current ? "" : 'data-en="WehdatHub feature guides"'}>${heading}</h2>
+    <div class="guide-links">${guides.filter(([slug]) => slug !== current).map(([slug, , ar, english]) =>
+      `<a href="${guidePath(slug, en)}" ${current ? "" : `data-lhref="${guidePath(slug)}" data-en="${english[0]}"`}>${en ? english[0] : ar[0]}</a>`
+    ).join("")}</div></section>`;
+}
+
+function guidePage([slug, screen, ar, english], en, assets) {
+  const lang = en ? "en" : "ar";
+  const brand = en ? "WehdatHub" : "وحدات هب";
+  const [heading, description, ...steps] = en ? english : ar;
+  const tip = steps.pop();
+  const title = heading + " | " + brand;
+  const url = SITE + guidePath(slug, en);
+  const preview = assets.url(`landing/${screen}-${lang}.webp`);
+  const home = "/?lang=" + lang;
+  const values = {
+    __LANG__: lang,
+    __DIR__: en ? "ltr" : "rtl",
+    __TITLE__: title,
+    __DESCRIPTION__: description,
+    __URL__: url,
+    __AR_URL__: SITE + guidePath(slug),
+    __EN_URL__: SITE + guidePath(slug, true),
+    __IMAGE__: SITE + preview,
+    __THEME_INIT__: assets.url("landing/theme-init.js"),
+    __STYLESHEET__: assets.url("landing/site.css"),
+    __HOME__: home,
+    __MARK__: String(MARK).replace('class="mark"', 'class="lmk"'),
+    __BRAND__: brand,
+    __SWITCH_URL__: guidePath(slug, !en),
+    __SWITCH_LANG__: en ? "ar" : "en",
+    __SWITCH_LABEL__: en ? "عربي" : "English",
+    __ALL_GUIDES__: en ? "All feature guides" : "كل المميزات",
+    __HEADING__: heading,
+    __STEPS__: steps.map((step) => `<li>${step}</li>`).join(""),
+    __TIP_LABEL__: en ? "Broker tip" : "نصيحة للبروكر",
+    __TIP__: tip,
+    __PLANS_LABEL__: en ? "Compare plans" : "قارن الباقات",
+    __PREVIEW__: preview,
+    __CAPTION__: en ? "Illustrative preview. Features vary by plan and role." : "صورة توضيحية. المميزات بتختلف حسب الباقة وصلاحياتك.",
+    __LINKS__: guideLinks(en, slug)
+  };
+  return GUIDE_TEMPLATE.replace(/__[A-Z_]+__/g, (k) => values[k]);
+}
+
+function mountGuides(app) {
+  app.get("/robots.txt", (_req, res) => res.type("text/plain").send(`User-agent: *\nDisallow: /app/\nAllow: /app/static/\nSitemap: ${SITE}/sitemap.xml\n`));
+  app.get("/sitemap.xml", (_req, res) => {
+    const paths = ["/", ...guides.flatMap(([slug]) => [guidePath(slug), guidePath(slug, true)])];
+    res.type("application/xml").send(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.map(path => `<url><loc>${SITE + path}</loc></url>`).join("")}</urlset>`);
+  });
+}
+
 function mountLanding(app, { pool, assets }) {
   const langOf = (req) => (req.query.lang === "en" ? "en" : "ar");
+
+  mountGuides(app);
+  for (const guide of guides) {
+    app.get(guidePath(guide[0]), securityHeaders, (req, res) =>
+      res.type("html").send(guidePage(guide, langOf(req) === "en", assets)));
+  }
 
   app.get("/", securityHeaders, async (req, res) => {
     const { enabled, tiers } = await Signup.trialSettings(pool);
@@ -64,7 +130,8 @@ function mountLanding(app, { pool, assets }) {
       sent: req.query.sent === "1",
       err: FIELDS.has(req.query.err) ? req.query.err : null
     };
-    const page = TEMPLATE.replace("__THEME__", assets.url("landing/theme-init.js"))
+    const page = TEMPLATE.replace("__GUIDES__", () => guideLinks(false))
+      .replace("__THEME__", assets.url("landing/theme-init.js"))
       .replace("__MARK__", () => String(MARK).replace('class="mark"', 'class="lmk"'))
       .replace("__RESIDENCE__", assets.url("landing/residence.webp"))
       .replaceAll("__PROJECT__", data.demos[3])

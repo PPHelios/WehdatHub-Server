@@ -77,7 +77,7 @@ describe("kit lists and pages", () => {
   test("pager: nothing for one page, both directions in the middle", () => {
     expect(K.pager({ page: 1, pages: 1, link: String, lang: "en" })).toBe("");
     const p = s(K.pager({ page: 2, pages: 3, link: (n) => `/l?page=${n}`, lang: "ar" }));
-    expect(p).toBe('<nav class="ui-pager" aria-label="الصفحات"><a class="ui-btn quiet sm is-prev" href="/l?page=1">[i]السابق</a><span class="ui-muted">2 / 3</span><a class="ui-btn quiet sm is-next" href="/l?page=3">[i]التالي</a></nav>');
+    expect(p).toBe('<nav class="ui-pager" data-pager="" aria-label="الصفحات"><a class="ui-btn quiet sm is-prev" href="/l?page=1">[i]السابق</a><span class="ui-muted">2 / 3</span><a class="ui-btn quiet sm is-next" href="/l?page=3">[i]التالي</a></nav>');
     expect(s(K.pager({ page: 3, pages: 3, link: String, lang: "en" }))).not.toContain("is-next");
   });
   test("emptyState: one look, retry optional", () => {

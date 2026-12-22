@@ -12,6 +12,7 @@ const Session = require("../session");
 const { isManager } = require("../../lib/authz");
 const { uploads } = require("../uploads");
 const { html } = require("../html");
+const { icon } = require("../icons");
 
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
@@ -51,13 +52,13 @@ function gallerySection(lang, manager, data, { reading = null, query = {} } = {}
       ? Kit.notice({ tone: "ok", text: html`${L(lang, `اتضاف ${Number(query.gallery_added) || 0}: ${Number(query.shared) || 0} لكل الوحدات، ${Number(query.matched) || 0} مخطط اتربط، ${Number(query.unsure) || 0} محتاج تراجعه.`, `${Number(query.gallery_added) || 0} added: ${Number(query.shared) || 0} for all units, ${Number(query.matched) || 0} layouts matched, ${Number(query.unsure) || 0} to check.`)}` })
       : "";
   const visible = manager ? images : images.filter((i) => i.role !== "hidden");
-  const thumb = (i) => (i.mime.startsWith("image/") ? html`<img src="${i.url}" alt="${T(KIND, i.kind, lang)}" loading="lazy" width="160">` : html`<span>📄 PDF</span>`);
-  return html`<section class="card stack" id="gallery">
-  <h2>🖼️ ${L(lang, "صور المشروع", "Project gallery")}</h2>
+  const thumb = (i) => (i.mime.startsWith("image/") ? html`<img src="${i.url}" alt="${T(KIND, i.kind, lang)}" loading="lazy" width="160">` : html`<span>${icon("book", 16)} PDF</span>`);
+  return html`<section class="ui-card stack" id="gallery">
+  <h2>${icon("photos", 18)} ${L(lang, "صور المشروع", "Project gallery")}</h2>
   ${notice}
   <p class="muted">${L(lang, "الصور اللي «لكل الوحدات» بتظهر في صفحة كل وحدة في المشروع وفي الفلاير لو صور الوحدة قليلة. المخطط بيظهر مع الوحدات المربوطة بيه.", "\"All units\" photos show on every unit's client page in the project and fill the flyer when a unit has few photos. A layout shows with the units it is attached to.")}</p>
   ${manager && unsure.length
-    ? html`<div class="notice" data-gallery-unsure>⚠️ ${L(lang, `${unsure.length} مخطط محتاج تختار وحداته:`, `${unsure.length} layout(s) need their units picked:`)}</div>`
+    ? Kit.notice({ tone: "warn", data: { "gallery-unsure": true }, text: L(lang, `${unsure.length} مخطط محتاج تختار وحداته:`, `${unsure.length} layout(s) need their units picked:`) })
     : ""}
   ${visible.length
     ? html`<ul class="gallery">${visible.map(
@@ -69,9 +70,9 @@ function gallerySection(lang, manager, data, { reading = null, query = {} } = {}
         ? html`<form method="post" action="${base}/${i.id}" class="stack">
         <select name="role" aria-label="${L(lang, "الدور", "Role")}">${Object.keys(ROLE).map((r) => html`<option value="${r}"${r === i.role ? html` selected` : ""}>${T(ROLE, r, lang)}</option>`)}</select>
         ${i.role === "layout" && units.length
-          ? html`<details${i.match_status === "unsure" ? html` open` : ""}><summary>${L(lang, "الوحدات", "Units")}</summary>${units.map((u) => html`<label><input type="checkbox" name="unit" value="${u.id}"${(i.listing_ids || []).includes(u.id) ? html` checked` : ""}> ${u.code}${u.area_value ? ` · ${Number(u.area_value)} ${L(lang, "م²", "m²")}` : ""}${u.bedrooms !== null && u.bedrooms !== undefined ? ` · ${u.bedrooms}🛏` : ""}</label>`)}<input type="hidden" name="units_sent" value="1"></details>`
+          ? html`<details${i.match_status === "unsure" ? html` open` : ""}><summary>${L(lang, "الوحدات", "Units")}</summary>${units.map((u) => html`<label><input type="checkbox" name="unit" value="${u.id}"${(i.listing_ids || []).includes(u.id) ? html` checked` : ""}> ${u.code}${u.area_value ? ` · ${Number(u.area_value)} ${L(lang, "م²", "m²")}` : ""}${u.bedrooms !== null && u.bedrooms !== undefined ? ` · ${u.bedrooms} ${L(lang, "غرف", "bed")}` : ""}</label>`)}<input type="hidden" name="units_sent" value="1"></details>`
           : ""}
-        <div class="row"><button type="submit" class="secondary">${L(lang, "حفظ", "Save")}</button>
+        <div class="row">${Kit.button({ label: L(lang, "حفظ", "Save"), variant: "quiet" })}
         ${Kit.confirmButton({ label: L(lang, "حذف", "Delete"), icon: "trash", formaction: `${base}/${i.id}/delete`, confirm: L(lang, "تمسح الصورة دي؟ مش هينفع ترجعها.", "Delete this photo? This can't be undone.") })}</div>
       </form>`
         : ""}
@@ -87,7 +88,7 @@ function gallerySection(lang, manager, data, { reading = null, query = {} } = {}
     <p class="muted">${L(lang, `بيبص على كل صورة أو صفحة ويحدد هي منظور أو خدمات أو مخطط عام أو مخطط وحدة. المخطط بيتقرا (النوع والمساحة والغرف) ويتربط بالوحدات المناسبة تلقائي، والصور المش مهمة بتتخفي. بيفيد لو رفعت بروشور PDF أو صور كتير مخلوطة. بيخصم من صفحات الشهر (فاضل ${reading.left}). من غيره كل الصور بتتضاف «لكل الوحدات» وتقدر تغيّر دور كل صورة بإيدك.`, `Looks at each photo or page and decides: render, amenity, master plan or unit layout. A layout is read (type, area, bedrooms) and attached to the matching units by itself, and unhelpful pages are hidden. Useful for a PDF brochure or many mixed images. It uses this month's pages (${reading.left} left). Without it every photo is added for all units and you can change each one's role by hand.`)}</p>`
       : html`<p class="muted">${L(lang, "قراءة الملفات مقفولة: الصور بتتضاف «لكل الوحدات» وتقدر تغيّر دور كل صورة.", "Document reading is off: photos are added for all units and you can change each one's role.")}</p>`}
     <p class="muted">${L(lang, "لمخطط الوحدة من غير ذكاء اصطناعي: سمّي الصورة بكود الوحدة أو بالمساحة (مثلاً «layout 120m 3BR») فتتربط لوحدها.", "For a unit layout without AI: name the photo with the unit code or the size (for example “layout 120m 3BR”) and it attaches by itself.")}</p>
-    <button type="submit" class="secondary">${L(lang, "رفع", "Upload")}</button>
+    ${Kit.button({ label: L(lang, "رفع", "Upload"), variant: "quiet" })}
   </form>`
     : ""}
 </section>`;

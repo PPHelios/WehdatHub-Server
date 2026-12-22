@@ -105,15 +105,15 @@ function viewingSection({ lead, viewing: v, unit, path, hidden, lang, slots, pic
   const entry = open ? Viewings.calendarEntry(v, { lang, forBroker: true, leadLabel: `${Card.refLabel(lead.ref)} · ${Card.displayName(lead, lang)}` }) : null;
   const at = pickedAt ? new Date(pickedAt) : open && v.status === "reschedule" && v.client_proposed_at ? v.client_proposed_at : open ? v.starts_at : lead.follow_up_kind === "viewing" && lead.follow_up_status === "open" ? lead.next_follow_up_at : null;
   const msgLang = clientLangOf(lead, lang);
-  return html`<section class="card" id="viewing"><div class="ui-card-head"><h2>🏠 ${L(lang, "المعاينة", "Showing")}</h2><div class="schedule-info">${icon("calendar",16)} <a href="/app/calendar" target="_blank" rel="noopener">${L(lang, "راجع المعاينات الجاية", "Review upcoming showings")} ↗</a></div></div>
+  return html`<section class="ui-card" id="viewing"><div class="ui-card-head"><h2>${icon("home", 18)} ${L(lang, "المعاينة", "Showing")}</h2><div class="schedule-info">${icon("calendar",16)} <a href="/app/calendar" target="_blank" rel="noopener">${L(lang, "راجع المعاينات الجاية", "Review upcoming showings")} ↗</a></div></div>
   <p class="ui-form-hint">${L(lang, "ابعت ميعاد مقترح للعميل على واتساب للتأكيد.", "Send a proposed time via WhatsApp for confirmation.")}</p>
   ${v
     ? html`<div data-viewing-status="${v.status}">
-    <p><strong>${Viewings.whenLabel(v.starts_at, lang)}</strong>${v.place ? ` · 📍 ${v.place}` : ""}${v.code ? ` · ${v.code}` : ""}</p>
+    <p><strong>${Viewings.whenLabel(v.starts_at, lang)}</strong>${v.place ? html` · ${icon("pin", 14)} ${v.place}` : ""}${v.code ? ` · ${v.code}` : ""}</p>
     <p>${VIEWING_STATUS[v.status][lang === "en" ? 1 : 0]}</p>
     ${v.status === "reschedule" && v.client_proposed_at ? html`<p>${L(lang, "الميعاد اللي اقترحه", "Suggested time")}: <strong>${Viewings.whenLabel(v.client_proposed_at, lang)}</strong></p>` : ""}
-    ${v.status === "reschedule" && v.client_note ? html`<p>💬 ${v.client_note}</p>` : ""}
-    ${open ? html`<div class="row">${Kit.button({ href: `${path}/viewing.ics`, label: L(lang, "ضيفها للتقويم", "Add to my calendar"), variant: "quiet" })}<a class="btn secondary" href="${Viewings.googleCalendarUrl(entry)}" target="_blank" rel="noopener">Google Calendar</a></div>
+    ${v.status === "reschedule" && v.client_note ? html`<p>${icon("chat", 14)} ${v.client_note}</p>` : ""}
+    ${open ? html`<div class="row">${Kit.button({ href: `${path}/viewing.ics`, label: L(lang, "ضيفها للتقويم", "Add to my calendar"), variant: "quiet" })}${Kit.button({ href: Viewings.googleCalendarUrl(entry), label: "Google Calendar", variant: "quiet", attrs: { target: "_blank", rel: "noopener" } })}</div>
     <div class="row" data-viewing-outcomes>
       <form method="post" action="${path}/stage" class="inline">${hidden}<input type="hidden" name="stage" value="negotiation">${Kit.button({ label: L(lang, "مهتم (تفاوض)", "Interested → Negotiation"), variant: "quiet" })}</form>
       <form method="post" action="${path}/stage" class="inline">${hidden}<input type="hidden" name="stage" value="interested">${Kit.button({ label: L(lang, "عايز بدايل", "Needs alternatives"), variant: "quiet" })}</form>
@@ -128,7 +128,7 @@ function viewingSection({ lead, viewing: v, unit, path, hidden, lang, slots, pic
     <label>${L(lang, "كود الوحدة (اختياري)", "Unit code (optional)")}<input name="unit" dir="ltr" value="${(open && v.code) || unit?.code || ""}"></label>
     <label>${L(lang, "لغة الرسالة للعميل", "Message language")}<select name="msg_lang"><option value="ar"${msgLang === "ar" ? html` selected` : ""}>العربية</option><option value="en"${msgLang === "en" ? html` selected` : ""}>English</option></select></label>
     <label>${L(lang, "المكان", "Place")}<input name="place" maxlength="200" value="${(open && v.place) || unit?.mapsUrl || ""}" placeholder="${L(lang, "مثلاً: بوابة 3، هايد بارك", "e.g. Gate 3, Hyde Park")}"></label>
-    ${unit?.mapsUrl ? "" : html`<p class="muted small">${L(lang, "اختياري: ابعت للعميل مكان المقابلة.", "Optional: send the client the meeting point.")} ${Kit.button({ label: L(lang, "استخدم مكاني دلوقتي", "Use where I am now"), type: "button", variant: "quiet", size: "sm", icon: "pin", data: { "my-location": true, fail: L(lang, "مقدرناش نجيب مكانك.", "Couldn't get your location.") }, attrs: { hidden: true } })}</p>`}
+    ${unit?.mapsUrl ? "" : html`<p class="muted ui-small">${L(lang, "اختياري: ابعت للعميل مكان المقابلة.", "Optional: send the client the meeting point.")} ${Kit.button({ label: L(lang, "استخدم مكاني دلوقتي", "Use where I am now"), type: "button", variant: "quiet", size: "sm", icon: "pin", data: { "my-location": true, fail: L(lang, "مقدرناش نجيب مكانك.", "Couldn't get your location.") }, attrs: { hidden: true } })}</p>`}
     <div class="row">${Kit.button({ label: v ? L(lang, "ابعت ميعاد جديد للعميل", "Send a new time to the client") : L(lang, "ابعت الميعاد للعميل على واتساب", "Send the time to the client on WhatsApp") })}${tip(templatesFor(clientLangOf(lead, lang)).viewing, lang)}</div>
   </form>
 </section>`;
@@ -160,7 +160,7 @@ async function duplicateNotice(pool, broker, body, lang) {
     if (!e164) return html`<span hidden data-bad-phone="${field}"></span>`;
     const found = await Leads.findByPhone(pool, broker, e164);
     if (found.lead) {
-      return html`<p class="notice">📇 ${L(lang, "الرقم ده متسجل بالفعل:", "This number is already saved:")} <a href="${V.leadPath(found.lead)}">${Card.refLabel(found.lead.ref)} · ${phoneOrText(Card.displayName(found.lead, lang))}</a>. ${L(lang, "الحفظ هيضيف لليد ده.", "Saving adds to that lead.")}</p>`;
+      return Kit.notice({ tone: "info", text: html`${L(lang, "الرقم ده متسجل بالفعل:", "This number is already saved:")} <a href="${V.leadPath(found.lead)}">${Card.refLabel(found.lead.ref)} · ${phoneOrText(Card.displayName(found.lead, lang))}</a>. ${L(lang, "الحفظ هيضيف لليد ده.", "Saving adds to that lead.")}` });
     }
     if (found.elsewhere) return Kit.notice({ tone: "bad", text: L(lang, "الرقم ده ليد مع زميل. لو حفظت، مديرك هيتبلّغ.", "This number is a colleague's client. If you save, your manager is told.") });
     if (await Leads.wasErased(pool, broker, e164)) return Kit.notice({ tone: "bad", text: L(lang, "الليد ده طلب قبل كده إن بياناته تتمسح.", "This client asked earlier for their data to be deleted.") });
@@ -212,7 +212,7 @@ function listNotice(q, lang) {
     q.distribute === "failed" && [L(lang, "مفيش بروكرز متاحين للتوزيع دلوقتي.", "No brokers are available to take leads right now."), "warn"]
   ];
   const hit = picks.find(Boolean);
-  return hit ? html`<p class="notice ${hit[1]}" role="status" data-list-notice>${hit[0]}</p>` : "";
+  return hit ? Kit.notice({ tone: hit[1] === "ok" ? "ok" : "warn", data: { "list-notice": true }, text: hit[0] }) : "";
 }
 
 function register(web, { pool, page, assets = null }) {
@@ -268,10 +268,10 @@ function register(web, { pool, page, assets = null }) {
     const statusTone = { proposed: "tone-neutral", confirmed: "tone-ok", reschedule: "tone-warn", attended: "tone-ok", no_show: "tone-bad", cancelled: "tone-neutral" };
     return page(req, res, {
       title, nav: "leads",
-      body: html`<h1>${title}</h1>
-<nav class="seg" aria-label="${title}"><a href="/app/calendar"${!tomorrow && !homeQueue ? html` aria-current="page"` : ""}>${L(lang, "المعاينات الجاية", "Upcoming")}</a><a href="/app/calendar?tomorrow=1"${tomorrow ? html` aria-current="page"` : ""}>${L(lang, "بكرة", "Tomorrow")}</a></nav>
+      body: html`${Kit.pageHeading({ title })}
+<nav class="ui-seg" aria-label="${title}"><a href="/app/calendar"${!tomorrow && !homeQueue ? html` aria-current="page"` : ""}>${L(lang, "المعاينات الجاية", "Upcoming")}</a><a href="/app/calendar?tomorrow=1"${tomorrow ? html` aria-current="page"` : ""}>${L(lang, "بكرة", "Tomorrow")}</a></nav>
 ${homeQueue ? html`<h2>${homeQueue === "today" ? L(lang, "معاينات النهارده", "Today’s showings") : L(lang, "معاينات متأخرة", "Overdue showings")}</h2>` : ""}
-${groups.size ? [...groups].map(([label, entries]) => html`<section class="ui-card cal-day"><h2>${label}</h2><ul class="cal-list">${entries.map((row) => html`<li><a class="cal-row" href="${V.leadPath(row)}"><b class="calendar-time">${time.format(new Date(row.starts_at))}</b><span class="cal-who"><span><strong>${row.name || Card.refLabel(row.ref)}</strong>${row.name ? html` <bdi dir="ltr" class="ui-muted">${Card.refLabel(row.ref)}</bdi>` : ""}</span>${row.place || row.code ? html`<span class="ui-muted cal-place">${row.place || ""}${row.place && row.code ? " · " : ""}${row.code ? html`<bdi dir="ltr">${row.code}</bdi>` : ""}</span>` : ""}</span>${homeQueue ? html`<span class="ui-muted">${row.broker_name}</span>` : html`<span class="uc-pill ${statusTone[row.status] || "tone-neutral"}">${status[row.status]}</span>`}</a>${homeQueue === "overdue" ? showingButtons(row, req.session.csrf, lang) : ""}</li>`)}</ul></section>`) : guidedEmpty({ symbol: "calendar", title: L(lang, "مفيش معاينات في الفترة دي.", "No showings in this period."), text: L(lang, "افتح ليد واحجز له معاينة، وهتظهر هنا مع الوقت والمكان.", "Open a lead to book a showing. Its time and location will appear here."), href: "/app/leads", label: L(lang, "روح للليدز", "Go to leads") })}
+${groups.size ? [...groups].map(([label, entries]) => html`<section class="ui-card cal-day"><h2>${label}</h2><ul class="cal-list">${entries.map((row) => html`<li><a class="cal-row" href="${V.leadPath(row)}"><b class="calendar-time">${time.format(new Date(row.starts_at))}</b><span class="cal-who"><span><strong>${row.name || Card.refLabel(row.ref)}</strong>${row.name ? html` <bdi dir="ltr" class="ui-muted">${Card.refLabel(row.ref)}</bdi>` : ""}</span>${row.place || row.code ? html`<span class="ui-muted cal-place">${row.place || ""}${row.place && row.code ? " · " : ""}${row.code ? html`<bdi dir="ltr">${row.code}</bdi>` : ""}</span>` : ""}</span>${homeQueue ? html`<span class="ui-muted">${row.broker_name}</span>` : Kit.tag({ text: status[row.status], tone: { "tone-ok": "ok", "tone-warn": "warn", "tone-bad": "bad" }[statusTone[row.status]] || "" })}</a>${homeQueue === "overdue" ? showingButtons(row, req.session.csrf, lang) : ""}</li>`)}</ul></section>`) : guidedEmpty({ symbol: "calendar", title: L(lang, "مفيش معاينات في الفترة دي.", "No showings in this period."), text: L(lang, "افتح ليد واحجز له معاينة، وهتظهر هنا مع الوقت والمكان.", "Open a lead to book a showing. Its time and location will appear here."), href: "/app/leads", label: L(lang, "روح للليدز", "Go to leads") })}
 ${n || hasMore ? html`<nav class="row between">${n ? html`<a href="${queuePath}${pageSep}page=${n - 1}">${L(lang, "→ السابق", "← Previous")}</a>` : ""}${hasMore ? html`<a href="${queuePath}${pageSep}page=${n + 1}">${L(lang, "التالي ←", "Next →")}</a>` : ""}</nav>` : ""}`
     });
   });
@@ -287,7 +287,7 @@ ${n || hasMore ? html`<nav class="row between">${n ? html`<a href="${queuePath}$
     const cols = await Promise.all(Stages.STAGES.map(async (s) => [s, await Leads.listLeads(pool, broker, { stage: s, brokerId, limit: Stages.isClosed(s) ? 10 : 40, offset: 0 })]));
     const brokers = manager ? await activeBrokers(pool, broker.agency_id) : [];
     const moved = /^L-\d{4,6}$/.test(String(req.query.moved || "")) ? req.query.moved : null;
-    const stageText = (stage) => Stages.stageName(stage, lang);
+    const stageText = (stage) => Stages.stageLabel(stage, lang);
     const count = (result) => `${result.rows.length}${result.more ? "+" : ""}`;
     // The card just moved keeps one view-transition name, so the browser glides it into its new column.
     const card = (l) => {
@@ -305,7 +305,7 @@ ${n || hasMore ? html`<nav class="row between">${n ? html`<a href="${queuePath}$
     return page(req, res, {
       title: L(lang, "مراحل الليدز", "Lead board"),
       nav: "leads",
-      body: html`<div class="pipeline-workspace"><header class="workspace-list-header row between"><h1>${L(lang, "مراحل الليدز", "Lead board")}</h1><div class="row">${flagButton(flags, lang)}<a class="ui-btn quiet" href="/app/leads">${icon("leads", 18)}<span class="ui-btn-text">${L(lang, "القايمة", "List")}</span></a></div></header>
+      body: html`<div class="pipeline-workspace">${Kit.pageHeading({ title: L(lang, "مراحل الليدز", "Lead board"), actions: html`${flagButton(flags, lang)}${Kit.button({ href: "/app/leads", label: L(lang, "القايمة", "List"), icon: "leads", variant: "quiet" })}` })}
 <div id="board" class="pipeline-board">${moved ? Kit.notice({ tone: "ok", text: html`${L(lang, `${moved} اتنقل.`, `${moved} moved.`)}${req.query.undo ? html` <a href="/app/leads/${moved}">${L(lang, "افتحه للتراجع", "Open it to undo")}</a>` : ""}` }) : ""}
 <div class="pipeline-toolbar row">
 ${manager
@@ -331,17 +331,17 @@ ${manager
     const owner = await UnitOwners.forLead(pool, broker, lead);
     return owner ? html`<p class="muted" data-lead-owner>🏠 ${L(lang, "هو كمان مالك وحدات", "Also a unit owner")}: <a href="/app/owners/${owner.id}">${phoneOrText(owner.name) || ""}</a> (${owner.units.length})</p>` : "";
   };
-  const flagButton = (n, lang) => (n === null ? "" : html`<a class="ui-btn quiet" href="/app/leads/needs-action" data-flag-count="${n}">${icon("bell", 18)}<span class="ui-btn-text">${L(lang, "محتاجين قراري", "Needs my action")}</span> <b>${n}</b></a>`);
+  const flagButton = (n, lang) => (n === null ? "" : Kit.button({ href: "/app/leads/needs-action", label: html`<span class="ui-btn-text">${L(lang, "محتاجين قراري", "Needs my action")}</span> <b>${n}</b>`, icon: "bell", variant: "quiet", data: { "flag-count": n } }));
   // The lead's open requests (one per broker). Anyone who can see them sees them; "Mark done" only for those addressed to them.
   const flagBox = (lead, broker, requests, lang, csrf, path) => {
     const hasMine = requests.some((r) => r.mine);
     const canHandle = requests.some((r) => !r.mine);
     const who = (r) => `${r.broker_name || ""} · ${r.to_role === "owner" ? L(lang, "للمالك", "to the owner") : L(lang, "للمدير", "to a manager")}`;
-    return html`${requests.length ? html`<section class="card notice" data-flag><p>🙋 <b>${L(lang, "محتاج مساعدة", "Needs help")}</b></p><ul class="stack">${requests.map((r) => html`<li data-request="${r.id}"><p>${r.note} <span class="muted small">· ${who(r)} · ${V.when(r.created_at, lang)}</span></p></li>`)}</ul>${canHandle
+    return html`${requests.length ? html`<section class="ui-card ui-notice info" data-flag><p><b>${L(lang, "محتاج مساعدة", "Needs help")}</b></p><ul class="stack">${requests.map((r) => html`<li data-request="${r.id}"><p>${r.note} <span class="muted ui-small">· ${who(r)} · ${V.when(r.created_at, lang)}</span></p></li>`)}</ul>${canHandle
       ? html`<form method="post" action="${path}/flag/handle" class="stack"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${lead.version}"><label>${L(lang, "رد (اختياري)", "Reply (optional)")} <input name="reply" maxlength="500"></label>${Kit.button({ label: L(lang, "تم", "Mark done") })}</form>`
       : ""}</section>` : ""}${hasMine || !canEditLead(broker, lead)
       ? ""
-      : html`<details class="card ui-options"><summary>🙋 ${L(lang, "اطلب مساعدة", "Ask for help")}</summary><form method="post" action="${path}/flag" class="stack"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${lead.version}"><label>${L(lang, "اطلب من", "Ask")} <select name="to"><option value="manager">${L(lang, "المدير", "A manager")}</option><option value="owner">${L(lang, "المالك", "The owner")}</option></select></label><label>${L(lang, "محتاج إيه؟", "What do you need?")} <textarea name="text" rows="2" maxlength="1000" required></textarea></label>${Kit.button({ label: L(lang, "ابعت", "Send"), variant: "quiet" })}</form></details>`}`;
+      : html`<details class="ui-card ui-options"><summary>${L(lang, "اطلب مساعدة", "Ask for help")}</summary><form method="post" action="${path}/flag" class="stack"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${lead.version}"><label>${L(lang, "اطلب من", "Ask")} <select name="to"><option value="manager">${L(lang, "المدير", "A manager")}</option><option value="owner">${L(lang, "المالك", "The owner")}</option></select></label><label>${L(lang, "محتاج إيه؟", "What do you need?")} <textarea name="text" rows="2" maxlength="1000" required></textarea></label>${Kit.button({ label: L(lang, "ابعت", "Send"), variant: "quiet" })}</form></details>`}`;
   };
   // Managers: the leads brokers flagged, oldest first.
   web.get("/leads/needs-action", async (req, res, next) => {
@@ -352,9 +352,9 @@ ${manager
     return page(req, res, {
       title: L(lang, "محتاجين قراري", "Needs my action"),
       nav: "leads",
-      body: html`<h1>🙋 ${L(lang, "محتاجين قراري", "Needs my action")} (${rows.length})</h1>
+      body: html`${Kit.pageHeading({ title: `${L(lang, "محتاجين قراري", "Needs my action")} (${rows.length})`, glyph: "bell" })}
 ${rows.length
-  ? html`<ul class="stack" data-flags>${rows.map((r) => html`<li class="card" data-lead="${Card.refLabel(r.ref)}"><p><b>${Card.displayName(r, lang)}</b> <span class="chip" dir="ltr">${Card.refLabel(r.ref)}</span></p><p>${r.request_note}</p><p class="muted small">${r.flagged_by_name || ""} · ${r.to_role === "owner" ? L(lang, "للمالك", "to the owner") : L(lang, "للمدير", "to a manager")} · ${V.when(r.requested_at, lang)}</p><div class="row">${Kit.button({ href: `${V.leadPath(r)}`, label: L(lang, "افتح الليد", "Open lead"), variant: "quiet" })}</div><form method="post" action="${V.leadPath(r)}/flag/handle" class="row"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="version" value="${r.version}"><input name="reply" maxlength="500" placeholder="${L(lang, "رد (اختياري)", "Reply (optional)")}">${Kit.button({ label: L(lang, "تم", "Mark handled") })}</form></li>`)}</ul>`
+  ? html`<ul class="stack" data-flags>${rows.map((r) => html`<li class="ui-card" data-lead="${Card.refLabel(r.ref)}"><p><b>${Card.displayName(r, lang)}</b> ${Kit.tag({ text: Card.refLabel(r.ref) })}</p><p>${r.request_note}</p><p class="muted ui-small">${r.flagged_by_name || ""} · ${r.to_role === "owner" ? L(lang, "للمالك", "to the owner") : L(lang, "للمدير", "to a manager")} · ${V.when(r.requested_at, lang)}</p><div class="row">${Kit.button({ href: `${V.leadPath(r)}`, label: L(lang, "افتح الليد", "Open lead"), variant: "quiet" })}</div><form method="post" action="${V.leadPath(r)}/flag/handle" class="row"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="version" value="${r.version}"><input name="reply" maxlength="500" placeholder="${L(lang, "رد (اختياري)", "Reply (optional)")}">${Kit.button({ label: L(lang, "تم", "Mark handled") })}</form></li>`)}</ul>`
   : html`<p class="muted">${L(lang, "مفيش حاجة مستنياك.", "Nothing is waiting on you.")}</p>`}`
     });
   });
@@ -488,10 +488,10 @@ ${rows.length
     return page(req, res, {
       title: L(lang, "الليدز", "Leads"),
       nav: "leads",
-      body: html`<div class="lead-workspace" data-leads-live>${pageHeading({ title: L(lang, "الليدز", "Leads"), actions: html`${flagButton(flags, lang)}<a class="ui-btn quiet" href="/app/leads/board" aria-label="${L(lang, "مراحل الليدز", "Lead board")}">${icon("board", 18)}<span class="ui-btn-text" aria-hidden="true">${L(lang, "اللوحة", "Board")}</span></a><a class="ui-btn quiet" href="/app/leads/import" aria-label="${L(lang, "استيراد من ملف", "Import a file")}">${icon("import", 18)}<span class="ui-btn-text" aria-hidden="true">${L(lang, "استيراد", "Import")}</span></a><a class="ui-btn" href="/app/leads/new">${icon("plus", 18)} ${L(lang, "ليد جديد", "New lead")}</a>` })}
-<p class="card notice" data-leads-live-note hidden role="status">🔄 ${L(lang, "فيه تحديثات جديدة على الليدز.", "Leads updated.")} <a href="${qs({})}">${L(lang, "حدّث القايمة", "Refresh")}</a></p>
-${/^L-\d{4,6}$/.test(String(req.query.erased || "")) ? html`<p class="card notice" role="status">🔒 ${L(lang, `الليد ${req.query.erased} اتمسح نهائياً.`, `Client ${req.query.erased} was erased for good.`)}</p>` : ""}
-${outcome ? html`<p class="notice ${outcome[2] === "0" ? "ok" : "warn"}" role="status">${L(lang, `اتحدّث ${outcome[1]}، ومقدرناش نحدّث ${outcome[2]}.`, `${outcome[1]} processed, ${outcome[2]} could not be updated.`)}</p>` : req.query.bulk === "invalid" ? html`<p class="notice warn" role="alert">${L(lang, "اختار ليدز وبروكر من القايمة.", "Select leads and an assignee from the list.")}</p>` : ""}
+      body: html`<div class="lead-workspace" data-leads-live>${Kit.pageHeading({ title: L(lang, "الليدز", "Leads"), actions: html`${flagButton(flags, lang)}${Kit.button({ href: "/app/leads/board", label: html`<span class="ui-btn-text" aria-hidden="true">${L(lang, "اللوحة", "Board")}</span>`, icon: "board", variant: "quiet", attrs: { "aria-label": L(lang, "مراحل الليدز", "Lead board") } })}${Kit.button({ href: "/app/leads/import", label: html`<span class="ui-btn-text" aria-hidden="true">${L(lang, "استيراد", "Import")}</span>`, icon: "import", variant: "quiet", attrs: { "aria-label": L(lang, "استيراد من ملف", "Import a file") } })}${Kit.button({ href: "/app/leads/new", label: L(lang, "ليد جديد", "New lead"), icon: "plus" })}` })}
+<p class="ui-card ui-notice info" data-leads-live-note hidden role="status">${L(lang, "فيه تحديثات جديدة على الليدز.", "Leads updated.")} <a href="${qs({})}">${L(lang, "حدّث القايمة", "Refresh")}</a></p>
+${/^L-\d{4,6}$/.test(String(req.query.erased || "")) ? Kit.notice({ tone: "info", text: L(lang, `الليد ${req.query.erased} اتمسح نهائياً.`, `Client ${req.query.erased} was erased for good.`) }) : ""}
+${outcome ? Kit.notice({ tone: outcome[2] === "0" ? "ok" : "warn", text: L(lang, `اتحدّث ${outcome[1]}، ومقدرناش نحدّث ${outcome[2]}.`, `${outcome[1]} processed, ${outcome[2]} could not be updated.`) }) : req.query.bulk === "invalid" ? Kit.notice({ tone: "warn", text: L(lang, "اختار ليدز وبروكر من القايمة.", "Select leads and an assignee from the list.") }) : ""}
 ${coachTip("leadSwipe", broker, lang)}${listNotice(req.query, lang)}
 ${created ? html`<p class="row" data-created-range>${L(lang, "ليدز جديدة", "New leads")} <bdi dir="ltr">${Stages.cairoDay(created.since)} – ${Stages.cairoDay(new Date(created.until.getTime() - 1))}</bdi> <a href="${qs({ from: "", to: "" })}">${L(lang, "إلغاء الفترة", "Clear dates")}</a></p>` : ""}
 ${f.queue ? html`<p class="row" data-active-queue>${({
@@ -778,14 +778,14 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
       {
         title: `${Card.refLabel(lead.ref)} · ${Card.displayName(lead, lang)}`,
         nav: "leads",
-        body: html`${notice ? html`<div class="card notice${status >= 400 ? " bad" : ""}" role="status">${notice}${undoEvent
-          ? html` <form method="post" action="${path}/undo" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="event" value="${undoEvent}">${Kit.button({ label: L(lang, "تراجع", "Undo"), variant: "quiet", size: "sm", icon: "undo" })}</form>`
-          : ""}</div>` : ""}
+        body: html`${notice ? Kit.notice({ tone: status >= 400 ? "bad" : "info", text: notice, action: undoEvent
+          ? html`<form method="post" action="${path}/undo" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="event" value="${undoEvent}">${Kit.button({ label: L(lang, "تراجع", "Undo"), variant: "quiet", size: "sm", icon: "undo" })}</form>`
+          : "" }) : ""}
 ${V.leadHeader(lead, lang)}
 ${V.nextActionCard(require("../../domain/leadNextAction").forLead(lead, { viewing, showingAt, lang }), lead, lang)}
 ${handoverEvent ? Kit.notice({ tone: "info", live: false, title: L(lang, "ملاحظة التسليم", "Handover note"), text: html`<span class="pre">${handoverEvent.data.handover_note}</span>`, data: { "handover-note": true } }) : ""}
 <div class="lead-edit-grid">
-<section class="card stageform" id="stage"><h2>${L(lang, "المرحلة", "Stage")}</h2>
+<section class="ui-card stageform" id="stage"><h2>${L(lang, "المرحلة", "Stage")}</h2>
   <form method="post" action="${path}/stage" id="change-stage">${hidden}</form>
   <div class="stage-choices" role="group" aria-label="${L(lang, "المرحلة", "Stage")}">
     ${Stages.STAGES.map(s => s === "lost"
@@ -800,29 +800,29 @@ ${handoverEvent ? Kit.notice({ tone: "info", live: false, title: L(lang, "ملا
       : html`<button class="ui-chip stage-choice" form="change-stage" type="submit" name="stage" value="${s}" aria-pressed="${s === lead.stage ? "true" : "false"}"${s === lead.stage ? html` disabled` : ""}>${Stages.stageLabel(s, lang)}</button>`)}
   </div>
 </section>
-<section class="card" id="note"><h2>📝 ${L(lang, "تحديث لليد", "Add update")}</h2>
+<section class="ui-card" id="note"><h2>${icon("edit", 18)} ${L(lang, "تحديث لليد", "Add update")}</h2>
   <form method="post" action="${path}/note" class="stack">${hidden}<textarea name="text" rows="2" maxlength="1000" required></textarea>${Kit.button({ label: L(lang, "سجّل التحديث", "Save update"), variant: "quiet" })}</form>
 </section>
 </div>
 <div class="lead-actions">${Stages.isClosed(lead.stage) ? "" : html`<form method="post" action="${path}/contacted">${hidden}${Kit.button({ label: L(lang, "كلمته", "I called"), variant: "quiet", icon: "check" })}${Kit.button({ label: L(lang, "ما ردش", "No answer"), name: "outcome", value: "no_answer", variant: "quiet", icon: "phone", data: { "no-answer": true } })}${Kit.button({ label: Stages.callOutcomeLabel("busy", lang), name: "outcome", value: "busy", variant: "quiet" })}${Kit.button({ label: Stages.callOutcomeLabel("call_later", lang), name: "outcome", value: "call_later", variant: "quiet" })}${Kit.button({ label: Stages.callOutcomeLabel("interested", lang), name: "outcome", value: "interested", variant: "quiet" })}${Kit.button({ label: Stages.callOutcomeLabel("not_interested", lang), name: "outcome", value: "not_interested", variant: "quiet" })}${Kit.button({ label: Stages.callOutcomeLabel("wrong_number", lang), name: "outcome", value: "wrong_number", variant: "quiet" })}</form>`}
   ${mayNudge(broker) && lead.assigned_broker_id && lead.assigned_broker_id !== broker.id && !Stages.isClosed(lead.stage) ? html`<form method="post" action="${path}/nudge"><input type="hidden" name="back_to" value="${path}">${Kit.button({ label: L(lang, "اطلب تحديث من البروكر", "Ask the broker for an update"), variant: "quiet", icon: "bell", data: { "nudge-one": true } })}</form>` : ""}
   <form method="post" action="${path}/draft" class="ui-action-hint">${hidden}${Kit.button({ label: L(lang, "اكتبلي رسالة متابعة", "Draft a follow-up message"), variant: "quiet", icon: "chat", data: { ai: "follow_up" } })}${tip(templatesFor(clientLangOf(lead, lang)).draft, lang)}</form>
-  <a class="ui-btn quiet" href="/app/deals/new?lead=${Card.refLabel(lead.ref)}">${icon("deal", 17)} ${L(lang, "سجل صفقة", "Record deal")}</a></div>
+  ${Kit.button({ href: `/app/deals/new?lead=${Card.refLabel(lead.ref)}`, label: L(lang, "سجل صفقة", "Record deal"), icon: "deal", variant: "quiet" })}</div>
 ${draft
-  ? html`<section class="card notice ok" id="draft" data-follow-up-draft data-copy-scope>
-  <h2>${draft.heading || html`✍️ ${L(lang, "رسالة المتابعة (راجعها قبل ما تبعت)", "Follow-up message (check it before sending)")}`}</h2>
+  ? html`<section class="ui-card ui-notice ok" id="draft" data-follow-up-draft data-copy-scope>
+  <h2>${draft.heading || html`${icon("edit", 16)} ${L(lang, "رسالة المتابعة (راجعها قبل ما تبعت)", "Follow-up message (check it before sending)")}`}</h2>
   <p class="pre" data-draft-text data-copy-src>${draft.text}</p>
-  <p class="row">${draft.wa ? html`<a class="btn" href="${draft.wa}" target="_blank" rel="noopener noreferrer" data-draft-send>📤 ${L(lang, "ابعتها على واتساب", "Send on WhatsApp")}</a>` : html`<span class="muted">${L(lang, "الرقم ده أرضي؛ انسخ الرسالة وابعتها بنفسك.", "This number is a landline; copy the message and send it yourself.")}</span>`} ${Kit.button({ label: L(lang, "انسخ الرسالة", "Copy message"), type: "button", variant: "quiet", size: "sm", data: { copy: "self", "copy-fail": L(lang, "مقدرتش أنسخ. حدد الكلام وانسخه بإيدك.", "Couldn't copy. Select the text and copy it yourself.") } })}</p>
+  <p class="row">${draft.wa ? Kit.button({ href: draft.wa, label: L(lang, "ابعتها على واتساب", "Send on WhatsApp"), icon: "send", attrs: { target: "_blank", rel: "noopener noreferrer" }, data: { "draft-send": true } }) : html`<span class="muted">${L(lang, "الرقم ده أرضي؛ انسخ الرسالة وابعتها بنفسك.", "This number is a landline; copy the message and send it yourself.")}</span>`} ${Kit.button({ label: L(lang, "انسخ الرسالة", "Copy message"), type: "button", variant: "quiet", size: "sm", data: { copy: "self", "copy-fail": L(lang, "مقدرتش أنسخ. حدد الكلام وانسخه بإيدك.", "Couldn't copy. Select the text and copy it yourself.") } })}</p>
   <p class="muted">${L(lang, "اتكتبت من بيانات الليد بس. عشان تبقى بأسلوبك، حط مثال من رسايلك في الإعدادات.", "Written from this client's record only. To make it sound like you, add a sample of your messages in Settings.")}</p>
 </section>`
   : ""}
 ${require("../../lib/authz").canClaimLead(broker, lead) ? html`<form method="post" action="${path}/claim">${hidden}${Kit.button({ label: L(lang, "استلم الليد", "Take lead") })}</form>` : ""}
 ${flagBox(lead, broker, await Leads.openRequestsOn(pool, broker, lead.id), lang, req.session.csrf, path)}
 ${await ownerLine(lead, broker, lang)}
-<details class="card lead-extra ui-options"><summary>⚙️ ${L(lang, "خيارات تانية", "More options")}</summary>
-<form method="post" action="${path}/lang" class="row" data-lang-switch>${hidden}<span class="muted small">🌐 ${L(lang, "لغة الرسائل للعميل", "Client message language")}</span>${["ar", "en"].map((code) => html`<button type="submit" name="lang" value="${code}" class="${lead.lang === code ? "btn small" : "secondary small"}" aria-pressed="${lead.lang === code ? "true" : "false"}">${code === "en" ? L(lang, "إنجليزي", "English") : L(lang, "عربي", "Arabic")}</button>`)}${lead.lang ? html`${Kit.button({ label: L(lang, "استخدم لغة البروكر", "Use the broker's language"), name: "lang", value: "", variant: "quiet", size: "sm" })}` : html`<span class="muted small">${L(lang, "دلوقتي: لغة البروكر", "Now: the broker's language")}</span>`}</form>
-${isAgencyOwner(broker) ? html`<form method="post" action="${path}/portfolio" class="row" data-portfolio><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="value" value="${lead.is_private ? "0" : "1"}">${Kit.button({ label: lead.is_private ? L(lang, "شيل الـ VIP", "Remove VIP") : L(lang, "خليه VIP", "Make VIP"), variant: "quiet" })}${lead.is_private ? html`<span class="badge">⭐ ${L(lang, "VIP", "VIP")}</span>` : ""}</form>` : ""}
-${manager ? html`<p class="muted" data-merge-hint>🔗 ${L(lang, "نفس الليد متسجل برقم تاني؟", "Same client saved under another number?")} <a href="#merge">${L(lang, "ادمج السجلين", "Merge the two records")}</a></p>` : ""}
+<details class="ui-card lead-extra ui-options"><summary>${icon("settings", 16)} ${L(lang, "خيارات تانية", "More options")}</summary>
+<form method="post" action="${path}/lang" class="row" data-lang-switch>${hidden}<span class="muted ui-small">${icon("globe", 14)} ${L(lang, "لغة الرسائل للعميل", "Client message language")}</span>${["ar", "en"].map((code) => Kit.button({ label: code === "en" ? L(lang, "إنجليزي", "English") : L(lang, "عربي", "Arabic"), name: "lang", value: code, variant: lead.lang === code ? "main" : "quiet", size: "sm", attrs: { "aria-pressed": lead.lang === code ? "true" : "false" } }))}${lead.lang ? html`${Kit.button({ label: L(lang, "استخدم لغة البروكر", "Use the broker's language"), name: "lang", value: "", variant: "quiet", size: "sm" })}` : html`<span class="muted ui-small">${L(lang, "دلوقتي: لغة البروكر", "Now: the broker's language")}</span>`}</form>
+${isAgencyOwner(broker) ? html`<form method="post" action="${path}/portfolio" class="row" data-portfolio><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="value" value="${lead.is_private ? "0" : "1"}">${Kit.button({ label: lead.is_private ? L(lang, "شيل الـ VIP", "Remove VIP") : L(lang, "خليه VIP", "Make VIP"), variant: "quiet" })}${lead.is_private ? Kit.tag({ text: L(lang, "VIP", "VIP"), tone: "warn", icon: "star" }) : ""}</form>` : ""}
+${manager ? html`<p class="muted" data-merge-hint>${icon("link", 14)} ${L(lang, "نفس الليد متسجل برقم تاني؟", "Same client saved under another number?")} <a href="#merge">${L(lang, "ادمج السجلين", "Merge the two records")}</a></p>` : ""}
 </details>
 <div class="tabs ltabs">
   <input type="radio" name="lead_tab" id="lt-next" class="tab-radio"${validPicked(req.query.at) ? "" : html` checked`}>
@@ -834,7 +834,7 @@ ${manager ? html`<p class="muted" data-merge-hint>🔗 ${L(lang, "نفس الل�
   <div class="tab-panel" data-tab="lt-next">
 
 
-<section class="card" id="follow-up"><h2>📅 ${L(lang, "المتابعة", "Follow-up")}</h2>
+<section class="ui-card" id="follow-up"><h2>${icon("calendar", 18)} ${L(lang, "المتابعة", "Follow-up")}</h2>
   ${Stages.isClosed(lead.stage)
     ? html`<p class="muted" data-closed-scheduling>${L(lang, "الليد ده مقفول — غيّر المرحلة فوق لو عايز تفتحه وتجدول متابعة.", "This lead is closed — change the stage above to reopen and schedule a follow-up.")}</p>`
     : html`<p class="ui-form-hint">${L(lang, "حدد تذكير للمتابعة من غير ما تبعت رسالة للعميل.", "Set a reminder without messaging the client.")}</p>
@@ -848,7 +848,7 @@ ${manager ? html`<p class="muted" data-merge-hint>🔗 ${L(lang, "نفس الل�
 </section>
 
 ${leases.length
-  ? html`<section class="card" id="leases"><h2>🔑 ${L(lang, "إيجار", "Lease")}</h2><ul>${leases.map(
+  ? html`<section class="ui-card" id="leases"><h2>${icon("key", 18)} ${L(lang, "إيجار", "Lease")}</h2><ul>${leases.map(
       (z) => html`<li data-tenant-lease="${z.code}"><a href="/app/units/${encodeURIComponent(z.code)}#lease">${z.code}</a> · ${L(lang, `من ${Stages.cairoDay(new Date(z.start_date))} لحد ${Stages.cairoDay(z.end)}`, `${Stages.cairoDay(new Date(z.start_date))} to ${Stages.cairoDay(z.end)}`)}</li>`
     )}</ul></section>`
   : ""}
@@ -858,7 +858,7 @@ ${viewingSection({ lead, viewing, unit, path, hidden, lang, slots, pickedAt: val
   </div>
   <div class="tab-panel" data-tab="lt-req">
 ${Stages.WANTS_UNIT.includes(lead.kind) || requests.length
-  ? html`<section class="card" id="requests"><h2>🔎 ${L(lang, "طلبات الليد", "Requests")} (${requests.length}/${LeadRequests.MAX_REQUESTS})</h2>
+  ? html`<section class="ui-card" id="requests"><h2>${icon("search", 18)} ${L(lang, "طلبات الليد", "Requests")} (${requests.length}/${LeadRequests.MAX_REQUESTS})</h2>
   ${requests.length
     ? html`<ul>${requests.map(
         (r) => {
@@ -893,14 +893,14 @@ ${Stages.WANTS_UNIT.includes(lead.kind) || requests.length
     : ""}
 </section>`
   : ""}
-${Stages.WANTS_UNIT.includes(lead.kind) || requests.length ? "" : html`<p class="card muted">${L(lang, "الليد ده مش بيدور على وحدة.", "This client isn't looking for a unit.")}</p>`}
+${Stages.WANTS_UNIT.includes(lead.kind) || requests.length ? "" : html`<p class="ui-card muted">${L(lang, "الليد ده مش بيدور على وحدة.", "This client isn't looking for a unit.")}</p>`}
   </div>
   <div class="tab-panel" data-tab="lt-hist">
 ${tl ? V.timelineList(tl.rows, lang, { more: tl.more, lead }) : ""}
   </div>
   <div class="tab-panel" data-tab="lt-more">
 ${manager && (!broker.workspace || require("../../domain/segments").allows(broker.workspace, "assignLeads"))
-  ? html`<section class="card" id="assign"><h2>🧑‍💼 ${L(lang, "تسليم لبروكر", "Assign")}</h2>
+  ? html`<section class="ui-card" id="assign"><h2>${icon("team", 18)} ${L(lang, "تسليم لبروكر", "Assign")}</h2>
   <form method="post" action="${path}/assign" class="row">${hidden}
     <select name="broker"><option value="">${L(lang, "مش متسلم لحد", "Unassigned")}</option>${brokers.map((b) => html`<option value="${b.id}"${b.id === lead.assigned_broker_id ? html` selected` : ""}>${V.brokerLabel(b, lang)}</option>`)}</select>
     <input name="note" maxlength="500" placeholder="${L(lang, "ملاحظة تسليم (اختياري)", "Handover note (optional)")}">
@@ -909,7 +909,7 @@ ${manager && (!broker.workspace || require("../../domain/segments").allows(broke
 </section>`
   : ""}
 ${manager
-  ? html`<section class="card" id="merge"><h2>🔗 ${L(lang, "دمج ليد مكرر", "Merge a duplicate")}</h2>
+  ? html`<section class="ui-card" id="merge"><h2>${icon("link", 18)} ${L(lang, "دمج ليد مكرر", "Merge a duplicate")}</h2>
   <p class="muted">${L(lang, "لو الليد ده متسجل مرتين برقمين مختلفين: اكتب رقم السجل التاني (L-…) مرتين، وكل حاجة فيه (أرقامه، تاريخه، طلباته، معايناته، صفقاته) هتتنقل هنا، والسجل التاني هيتمسح. مش هينفع تتراجع بعد كده.", "If this client is saved twice under two numbers: type the other record's reference (L-…) twice; everything on it (numbers, history, requests, showings, deals) moves here and the other record is deleted. This can't be undone.")}</p>
   <form method="get" action="${path}#merge" class="row">
     <label>${L(lang, "معاينة التعارضات", "Preview conflicts")}<input name="merge_other" dir="ltr" placeholder="L-0042" size="8" value="${mergeOther}"></label>
@@ -923,7 +923,7 @@ ${manager
     ${Kit.button({ label: L(lang, "ادمج هنا", "Merge into this one"), danger: true })}
   </form>
 </section>
-<section class="card" id="privacy"><h2>🔒 ${L(lang, "بيانات الليد (للمدير)", "Client data (managers)")}</h2>
+<section class="ui-card" id="privacy"><h2>${icon("lock", 18)} ${L(lang, "بيانات الليد (للمدير)", "Client data (managers)")}</h2>
   ${isAgencyOwner(broker) ? html`<p>${Kit.button({ href: `${path}/export`, label: L(lang, "تصدير بياناته (ملف مضغوط)", "Export their data (zip)"), variant: "quiet" })}</p>` : ""}
   <form method="post" action="${path}/erase" class="row">${hidden}
     <label>${L(lang, "للمسح النهائي اكتب آخر 4 أرقام من رقمه", "To erase for good, type the last 4 digits of their number")}<input name="confirm" inputmode="numeric" maxlength="4" pattern="[0-9٠-٩]{4}" required dir="ltr"></label>
@@ -979,8 +979,7 @@ ${V.bottomBar(lead, lang, broker.name)}`
     return page(req, res, {
       title,
       nav: "leads",
-      body: html`<h1>🕓 ${title}</h1>
-<p>${Kit.button({ href: `/app/leads/${Card.refLabel(h.lead.ref)}`, label: L(lang, "رجوع لليد", "Back to the lead"), variant: "quiet", size: "sm" })}</p>
+      body: html`${Kit.pageHeading({ title, glyph: "calendar", back: { href: `/app/leads/${Card.refLabel(h.lead.ref)}`, label: L(lang, "رجوع لليد", "Back to the lead") } })}
 <form method="get" action="${base}" class="row" data-history-filter>
   <label>${L(lang, "من", "From")} <input type="date" name="from" value="${fromDay || ""}"></label>
   <label>${L(lang, "لغاية", "To")} <input type="date" name="to" value="${toDay || ""}"></label>
@@ -988,7 +987,7 @@ ${V.bottomBar(lead, lang, broker.name)}`
     <select name="person"><option value="">${L(lang, "الكل", "Everyone")}</option>${people.map((p) => html`<option value="${p.id}"${p.id === person ? html` selected` : ""}>${p.name}</option>`)}</select></label>
   ${Kit.button({ label: L(lang, "فلتر", "Filter"), variant: "quiet" })}
 </form>
-<section class="card"><ul class="timeline" data-history-list>${V.timelineEvents(h.rows, lang, h.lead)}</ul>
+<section class="ui-card"><ul class="timeline" data-history-list>${V.timelineEvents(h.rows, lang, h.lead)}</ul>
 ${h.more ? html`<a href="${keep({ before: h.rows[h.rows.length - 1].id })}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}
 ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بالفلتر ده.", "Nothing matches this filter.")}</p>`}</section>`,
     });

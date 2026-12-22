@@ -1181,7 +1181,7 @@ test("Lead cards and details keep the source and creator in their own places", a
       expect(await card.locator(".lead-source").textContent()).toContain(lang === "ar" ? "إنستجرام" : "Instagram");
       await pg.evaluate(() => document.fonts.ready);
       expect(await card.locator(".tags").evaluate(el => getComputedStyle(el).alignItems)).toBe("center");
-      const calendarOffset = await card.locator(".lead-followup > .small").evaluate(el => {
+      const calendarOffset = await card.locator(".lead-followup > .ui-small").evaluate(el => {
         const icon = el.querySelector("svg").getBoundingClientRect();
         const range = document.createRange();
         range.selectNodeContents(Array.from(el.childNodes).find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim()));
@@ -1190,14 +1190,14 @@ test("Lead cards and details keep the source and creator in their own places", a
       });
       expect(calendarOffset).toBeLessThan(2);
       if (width <= 520) {
-        const stage = await card.locator(".tags > .chip").boundingBox();
+        const stage = await card.locator(".tags > .ui-pill").boundingBox();
         const source = await card.locator(".lead-source").boundingBox();
         expect(source.y).toBeGreaterThanOrEqual(stage.y + stage.height);
         expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       }
       for (const selector of width > 520
-        ? [".tags > .chip, .tags > .muted, .lead-source", ".lead-followup > span"]
-        : [".tags > .chip, .tags > .muted"]) {
+        ? [".tags > .ui-pill, .tags > .muted, .lead-source", ".lead-followup > span"]
+        : [".tags > .ui-pill, .tags > .muted"]) {
         const centers = await card.locator(selector).evaluateAll(items => items.map(item => {
           const box = item.getBoundingClientRect();
           return box.top + box.height / 2;

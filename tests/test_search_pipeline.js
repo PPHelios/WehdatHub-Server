@@ -10,7 +10,8 @@ try {
 }
 
 const { Pool } = require("pg");
-const { normalizeParsed, buildSearchQuery } = require("../lib/search");
+const { buildSearchQuery } = require("../lib/search");
+const { normalizeAiSearch: normalizeParsed } = require("../domain/searchQuery");
 
 const AGENCY_ID = "a0000000-0000-0000-0000-000000000001";
 const connectionString =

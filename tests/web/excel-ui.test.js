@@ -220,7 +220,7 @@ describe("the review page of an Excel plan", () => {
     expect(page.text).toMatch(/data-batch-part="1"/);
     expect(page.text).toMatch(/data-batch-part="2"/);
     expect(page.text).toMatch(/data-batch-part="3"/);
-    expect(page.text).toContain(`href="${p2.body.url}" data-continue-batch`);
+    expect(page.text).toContain(`data-continue-batch href="${p2.body.url}"`);
   });
 });
 
