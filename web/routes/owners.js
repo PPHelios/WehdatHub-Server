@@ -225,7 +225,7 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
   ${owner.canEdit ? html`<details class="acc"><summary>${L(lang, "سجّل تواصل", "Log contact")}</summary><div class="acc-body"><form method="post" action="/app/owners/${owner.id}/contact" class="stack" data-owner-contact><input type="hidden" name="_csrf" value="${req.session.csrf}">
     <label>${L(lang, "النتيجة", "Result")}<select name="type">${Object.entries(contactLabels(lang)).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select></label>
     <label>${L(lang, "ملاحظة (اختياري)", "Note (optional)")}<input name="note" dir="auto" maxlength="500"></label>
-    <button type="submit">${L(lang, "حفظ", "Save")}</button></form></div></details>` : ""}
+    ${Kit.button({ label: L(lang, "حفظ", "Save") })}</form></div></details>` : ""}
   ${owner.canEdit
     ? html`<details class="acc"><summary>${L(lang, "تعديل", "Edit")}</summary><div class="acc-body">
   <form method="post" action="/app/owners/${owner.id}" class="stack" data-owner-edit><input type="hidden" name="_csrf" value="${req.session.csrf}">
