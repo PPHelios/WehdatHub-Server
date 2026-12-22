@@ -44,9 +44,9 @@ const eventLine = (e, lang) => {
     case "unit_moved_out":
       return L(lang, `➡️ وحدة اتنقلت منه: ${d.code}`, `➡️ Unit moved away: ${d.code}`);
     case "phone_requested":
-      return L(lang, "📱 طلب تغيير الموبايل", "📱 Phone change requested");
+      return L(lang, "طلب تغيير الموبايل", "Phone change requested");
     case "phone_rejected":
-      return L(lang, "📱 اترفض تغيير الموبايل", "📱 Phone change rejected");
+      return L(lang, "اترفض تغيير الموبايل", "Phone change rejected");
     default:
       return e.kind;
   }

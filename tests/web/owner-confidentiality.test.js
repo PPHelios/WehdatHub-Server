@@ -26,7 +26,7 @@ const details = async (code) => (await h.query("SELECT details FROM listings WHE
 test("editing or receiving a VIP owner never writes name or phone to units", async () => {
   const id = await makeOwner("201066610001", true);
   await h.insertListing({ code: "VC-1", broker_id: broker().id, owner_id: id });
-  const admin = h.BROKERS.owner || { ...manager(), role: "owner" };
+  const admin = { ...manager(), role: "owner" };
   expect((await as(admin, () => Owners.edit(h.pool, admin, id, { name: "Secret Two", phone: "201066610002" }))).ok).toBe(true);
   expect((await details("VC-1")).owner_phone).toBeUndefined();
 
