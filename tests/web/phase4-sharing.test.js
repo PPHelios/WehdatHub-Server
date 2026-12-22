@@ -84,12 +84,12 @@ describe("S1: stop a client link", () => {
 });
 
 describe("M1 and S2: links for held-back or inactive units", () => {
-  test("a link keeps working after the unit is made private or waits for compound approval", async () => {
+  test("a link stops showing the unit once it is private or waits for compound approval", async () => {
     const { path } = await linked();
     await h.query("UPDATE listings SET is_private = true WHERE code = 'REV-1'");
-    expect((await open(path)).status).toBe(200);
+    expect((await open(path)).status).toBe(410);
     await h.query("UPDATE listings SET is_private = false, compound_state = 'needs_fix' WHERE code = 'REV-1'");
-    expect((await open(path)).status).toBe(200);
+    expect((await open(path)).status).toBe(410);
   });
 
   test("a new link is refused for a sold or held-back unit", () => {

@@ -31,7 +31,7 @@ async function addEvent(db, agencyId, ownerId, brokerId, kind, data = {}) {
 async function findByPhone(db, agencyId, phone) {
   const digits = Phone.normalizePhone(phone);
   if (!digits) return null;
-  const { rows } = await db.query("SELECT id, name, phones FROM unit_owners WHERE agency_id = $1 AND phones @> ARRAY[$2]::text[] ORDER BY created_at LIMIT 1", [agencyId, digits]);
+  const { rows } = await db.query("SELECT id, name, phones, is_private FROM unit_owners WHERE agency_id = $1 AND phones @> ARRAY[$2]::text[] ORDER BY created_at LIMIT 1", [agencyId, digits]);
   return rows[0] || null;
 }
 
@@ -78,6 +78,8 @@ async function renameFromDraft(db, broker, phone, name, { listing = null } = {})
   const { rows } = await db.query("SELECT * FROM unit_owners WHERE agency_id = $1 AND phones @> ARRAY[$2]::text[] ORDER BY created_at LIMIT 1", [broker.agency_id, digits]);
   const owner = rows[0];
   if (!owner || owner.name === next) return owner || null;
+  // A VIP owner's name is never changed or written to a unit from a draft.
+  if (owner.is_private && !isAgencyOwner(broker)) return null;
   if (!canRenameDirectly(broker)) {
     await requestRename(db, broker, owner, next, { listing });
     return { owner, requested: true };
@@ -119,7 +121,7 @@ async function requestChange(db, broker, owner, kind, value, { listing = null } 
   if (!ins.rows[0]) return null;
   await addEvent(db, broker.agency_id, owner.id, broker.id, phone ? "phone_requested" : "rename_requested", phone ? { phone_from: old, phone_to: next } : { name: next });
   // A unit saved with the typed name goes back to the saved name until the request is approved.
-  if (!phone && listing?.id) await db.query("UPDATE listings SET details = details || jsonb_build_object('owner_name', $3::text) WHERE id = $1 AND agency_id = $2 AND $3::text IS NOT NULL", [listing.id, broker.agency_id, owner.name]);
+  if (!phone && listing?.id && !owner.is_private) await db.query("UPDATE listings SET details = details || jsonb_build_object('owner_name', $3::text) WHERE id = $1 AND agency_id = $2 AND $3::text IS NOT NULL", [listing.id, broker.agency_id, owner.name]);
   try {
     const Notifications = require("../lib/notifications");
     // The alert carries no phone numbers.

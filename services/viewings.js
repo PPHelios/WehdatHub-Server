@@ -137,7 +137,7 @@ async function byToken(db, token) {
     `SELECT v.*, a.name AS agency_name,
             COALESCE(ba.name, bb.name) AS broker_name,
             COALESCE(ba.contact_phone, ba.phone_number, bb.contact_phone, bb.phone_number, a.phone) AS broker_phone,
-            l.code, l.property_type, l.compound, l.district, l.area_value
+            l.code, l.property_type, l.compound, l.district, l.area_value, l.is_private AS unit_private, l.compound_state
        FROM viewings v JOIN agencies a ON a.id = v.agency_id
        LEFT JOIN leads ld ON ld.id = v.lead_id AND ld.agency_id = v.agency_id
        LEFT JOIN brokers ba ON ba.id = ld.assigned_broker_id AND ba.agency_id = v.agency_id AND ba.is_active
@@ -146,7 +146,10 @@ async function byToken(db, token) {
       WHERE ${Vis.allUnits()} AND v.token_hash = $1`,
     [tokenHash(token)]
   );
-  return rows[0] || null;
+  if (!rows[0]) return null;
+  const { unit_private: hidden, compound_state: state, ...v } = rows[0];
+  // Checked on every open, like share links: a private or held-back unit's details are not shown.
+  return hidden || state === "needs_fix" ? { ...v, code: null, property_type: null, compound: null, district: null, area_value: null } : v;
 }
 
 /** A link is usable while the viewing is open and not more than a day past. */
@@ -177,8 +180,21 @@ async function respond(pool, token, { action, proposedAt = null, note = null, no
   }
   if (!rows.length) return { error: "gone" };
   if (action !== "confirm") await askBrokerToRebook(pool, v, now);
+  else if (v.status === "reschedule") await restoreAppointment(pool, v);
   await alertBroker(pool, { ...v, ...rows[0] }, now).catch((err) => console.error("Showing alert failed:", err.message));
   return { ok: true, viewing: { ...v, ...rows[0] } };
+}
+
+const REBOOK_NOTE = "العميل طلب ميعاد تاني للمعاينة / Client asked for another viewing time";
+
+/** The client confirmed after all: the "call to rebook" goes back to being the appointment. */
+async function restoreAppointment(pool, v) {
+  await pool.query(
+    `UPDATE leads SET follow_up_kind = 'viewing', next_follow_up_at = $3, follow_up_reminded_steps = '{}',
+            follow_up_note = NULLIF(btrim(replace(follow_up_note, $4, ''), ' ·'), '')
+      WHERE id = $1 AND agency_id = $2 AND follow_up_status = 'open' AND follow_up_kind = 'call' AND starts_with(follow_up_note, $4)`,
+    [v.lead_id, v.agency_id, v.starts_at, REBOOK_NOTE]
+  );
 }
 
 /**
@@ -188,9 +204,9 @@ async function respond(pool, token, { action, proposedAt = null, note = null, no
 async function askBrokerToRebook(pool, v, now) {
   await pool.query(
     `UPDATE leads SET follow_up_kind = 'call', next_follow_up_at = $4, follow_up_reminded_steps = $5::int[],
-            follow_up_note = concat_ws(' · ', 'العميل طلب ميعاد تاني للمعاينة / Client asked for another viewing time', follow_up_note)
+            follow_up_note = concat_ws(' · ', $6::text, follow_up_note)
       WHERE id = $1 AND agency_id = $2 AND follow_up_status = 'open' AND follow_up_kind = 'viewing' AND next_follow_up_at = $3`,
-    [v.lead_id, v.agency_id, v.starts_at, now.toISOString(), REMINDER_MINUTES]
+    [v.lead_id, v.agency_id, v.starts_at, now.toISOString(), REMINDER_MINUTES, REBOOK_NOTE]
   );
 }
 
