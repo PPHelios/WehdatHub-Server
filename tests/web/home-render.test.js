@@ -193,6 +193,51 @@ test("Today's live lead card: a new lead shows with its countdown and contact bu
   expect((await agent.get("/app/?live=1").set("HX-Request", "true").expect(200)).text).not.toContain("Live card lead");
 });
 
+test("Home phase 6: the live card posts in place, keeps the Home address, and every section reloads after a save", async () => {
+  const Leads = require("../../services/leads");
+  const [person] = await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]);
+  await h.query("UPDATE agencies SET lead_rules = $2::jsonb WHERE id = $1", [person.agency_id, JSON.stringify({ enabled: true, wait_minutes: 30, start: 0, end: 24, days: [0, 1, 2, 3, 4, 5, 6] })]);
+  await Leads.captureLead(h.pool, person, { name: "In place lead", phones: "01034121098" });
+  await h.query("UPDATE leads SET stage = 'new', last_contact_at = NULL, assigned_at = now(), response_due_at = now() + interval '25 minutes' WHERE name = 'In place lead'");
+  const { agent, csrf } = await signIn(h, "broker");
+  const address = "/app/?scope=me&amp;window=month&amp;agenda=calls&amp;tasks=0";
+  const page = await agent.get("/app/?scope=me&window=month&agenda=calls").expect(200);
+  // The forms come back to the same Home (no script), and the live card and agenda reload with it after a save.
+  expect(page.text).toContain(`name="back_to" value="${address}"`);
+  expect(page.text).toMatch(/data-live-leads hx-get="\/app\/\?live=1&amp;scope=me&amp;window=month&amp;agenda=calls&amp;tasks=0"[^>]*hx-trigger="every 30s, homeChanged from:body"/);
+  expect(page.text).toMatch(/data-today hx-get="\/app\/\?scope=me&amp;window=month&amp;agenda=calls&amp;tasks=0" hx-select="\[data-today\]" hx-trigger="homeChanged from:body"/);
+  expect(page.text).toMatch(/hx-post="\/app\/leads\/L-\d+\/contacted" hx-swap="none"/);
+  // The 30-second partial keeps the address too.
+  const partial = await agent.get("/app/?live=1&scope=me&window=month&agenda=calls&tasks=0").set("HX-Request", "true").expect(200);
+  expect(partial.headers["cache-control"]).toContain("no-store");
+  expect(partial.text).toContain(`name="back_to" value="${address}"`);
+  const ref = partial.text.match(/data-live-lead="([^"]+)"/)[1];
+  const version = partial.text.match(/name="version" value="(\d+)"/)[1];
+  // In place: 204, no page, one line in the event; private.
+  const done = await agent.post(`/app/leads/${ref}/contacted`).set("HX-Request", "true").type("form")
+    .send({ _csrf: csrf, version, outcome: "no_answer", home: "1", back_to: "/app/?scope=me&window=month&agenda=calls&tasks=0" });
+  expect(done.status).toBe(204);
+  expect(done.headers["cache-control"]).toContain("no-store");
+  const event = JSON.parse(done.headers["hx-trigger"]).homeChanged;
+  expect(event).toEqual({ notice: expect.stringContaining(ref), bad: false });
+  // The same press again with the old version: the lead changed, so it says so and the card refreshes.
+  const stale = await agent.post(`/app/leads/${ref}/contacted`).set("HX-Request", "true").type("form")
+    .send({ _csrf: csrf, version, home: "1", back_to: "/app/" });
+  expect(stale.status).toBe(204);
+  expect(JSON.parse(stale.headers["hx-trigger"]).homeChanged.bad).toBe(true);
+  // Without script the same form comes back to the same Home.
+  const plain = await agent.post(`/app/leads/${ref}/contacted`).type("form").send({ _csrf: csrf, home: "1", back_to: "/app/?scope=me&window=month&agenda=calls&tasks=0" });
+  expect(plain.status).toBe(303);
+  expect(plain.headers.location).toMatch(/^\/app\/\?scope=me&window=month&agenda=calls&tasks=0&called=/);
+});
+
+test("an agenda page that is now empty shows the page before it", async () => {
+  const { agent } = await signIn(h, "broker");
+  await h.query("UPDATE leads SET follow_up_status = NULL, next_follow_up_at = NULL WHERE assigned_broker_id = $1", [h.BROKERS.broker.id]);
+  const r = await agent.get("/app/?scope=me&window=week&agenda=all&tasks=3").expect(303);
+  expect(r.headers.location).toBe("/app/?scope=me&window=week&agenda=all&tasks=2");
+});
+
 test("came / didn't come on a late showing closes it and goes to the next step", async () => {
   const [{ ref, version }] = await h.query(`INSERT INTO leads (agency_id, ref, name, phone_e164, phones, lawful_basis, stage, source, assigned_broker_id, follow_up_kind, follow_up_status, next_follow_up_at)
     VALUES ($1, 9001, 'Late Visit', '+201099990001', ARRAY['+201099990001'], 'client_request', 'new', 'manual', $2, 'viewing', 'open', now() - interval '30 days') RETURNING ref, version`, [h.AGENCY_A, h.BROKERS.broker.id]);

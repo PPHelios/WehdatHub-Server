@@ -119,7 +119,7 @@ ${sections.length ? html`<section class="card list"><ul class="rows">${sections.
     const solo = broker.workspace?.mode === "solo";
     const live = () => require("../../services/liveLeads").forHome(pool, broker, now, { own: homeScope === "me" && !solo }).catch(Swallow.logged(pool, "home.live", null));
     if (req.query.live === "1" && req.get("HX-Request") === "true") {
-      return res.set("Cache-Control", "private, no-store").type("html").send(String(TodayCards.liveLeadsCard(await live(), en, req.session.csrf, homeScope)));
+      return res.set("Cache-Control", "private, no-store").type("html").send(String(TodayCards.liveLeadsCard(await live(), en, req.session.csrf, homeScope, homeAddress(homeScope, req.query))));
     }
     if (req.query.priorities === "1" && req.get("HX-Request") === "true") {
       return res.set("Cache-Control", "private, no-store").type("html").send(String(await work));
@@ -136,6 +136,10 @@ ${sections.length ? html`<section class="card list"><ul class="rows">${sections.
       require("../../services/leases").unassignedCount(pool, broker).catch(Swallow.logged(pool, "home.unassigned", null)),
       scope === "me" ? null : Today.reminderFor(pool, broker, now).catch(Swallow.logged(pool, "home.reminder", null))
     ]);
+    // A later agenda page that a save just emptied shows the page before it (the refresh after a save follows this too).
+    if (taskPage > 0 && day && !(day.failed || []).includes("agenda") && !day.tasks.length) {
+      return res.redirect(303, homeAddress(scope, { ...req.query, tasks: String(taskPage - 1) }));
+    }
     if (welcome) welcome.progress = await require("../../api/auth").onboardingOf(pool, broker).catch(Swallow.logged(pool, "home.setup", null));
     return page(req, res, { title: en ? "Today" : "اليوم", body: require("../html").html`${require("../views/coach").coachTip("hubTabs", broker, en ? "en" : "ar")}${raw(String(todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, agenda, canAdd, scope, window, figures, liveLeads, unassignedLeases, reminder, csrf: req.session.csrf })))}` });
   });
@@ -199,6 +203,14 @@ function failedLine(key, en) {
 const fmtTime = (d, en) => new Date(d).toLocaleTimeString(en ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit" });
 const fmtDay = (d, en) => new Date(d).toLocaleDateString(en ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long" });
 
+/** The Home address with its scope, period, agenda filter and page, as the page reads them (the page and its forms come back to it). */
+function homeAddress(scope, q = {}) {
+  const window = ["today", "week", "month"].includes(q.window) ? q.window : "week";
+  const agenda = ["calls", "viewings"].includes(q.agenda) ? q.agenda : "all";
+  const tasks = Math.min(10000, Math.max(0, parseInt(q.tasks, 10) || 0));
+  return `/app/?scope=${encodeURIComponent(scope)}&window=${window}&agenda=${agenda}&tasks=${tasks}`;
+}
+
 /** Today: the broker's day at a glance (counts, then the people who need them now with Call and WhatsApp). */
 function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, agenda, canAdd, scope, window, figures, liveLeads = null, unassignedLeases = 0, reminder = null, csrf = "" }) {
   // Nothing is filled in silently: a whole brief that failed marks every section as failed, so none reads as "all clear".
@@ -219,6 +231,8 @@ function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, a
   });
   const shown = tasks;
   const taskLink = (index, filter = agenda) => `/app/?scope=${scope}&window=${window}&agenda=${filter}&tasks=${index}#my-tasks`;
+  // Where this page's forms come back to, and what its sections reload after a save ("homeChanged").
+  const back = homeAddress(scope, { window, agenda, tasks: taskPage });
   const filters = [["all", en ? "All" : "الكل"], ["calls", en ? "Calls" : "مكالمات"], ["viewings", en ? "Viewings" : "معاينات"]];
   const taskIcons = { viewing: "calendar", call: "phone", late: "bell", hot: "star", matches: "units" };
   const greet = en ? `Hello ${broker.name}` : `أهلاً ${broker.name}`;
@@ -238,12 +252,12 @@ function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, a
   ${searchBar({ lang: en ? "en" : "ar", label: en ? "Search" : "بحث", placeholder: en ? "Search: 3-bed flat in New Cairo under 5M" : "دوّر: شقة 3 غرف في التجمع تحت 5 مليون" })}
 </section>
 ${reminderRow}
-${company ? "" : TodayCards.liveLeadsCard(liveLeads, en, csrf, scope)}
+${company ? "" : TodayCards.liveLeadsCard(liveLeads, en, csrf, scope, back)}
 ${TodayCards.performance({ broker, scope, window, agenda, figures, en, part: "scope" })}
 ${welcome && !shown.length ? welcomeCard(welcome, en, canAdd) : ""}
 <div class="today-workspace">
-${ownerView ? "" : html`<section class="stack" id="my-tasks" data-today>
-  <div class="row between"><h2>${en ? "My agenda today" : "مواعيدي النهارده"}</h2>
+${ownerView ? "" : html`<section class="stack" id="my-tasks" data-today hx-get="${back}" hx-select="[data-today]" hx-trigger="homeChanged from:body" hx-swap="outerHTML">
+  <div class="row between"><h2 tabindex="-1">${en ? "My agenda today" : "مواعيدي النهارده"}</h2>
     <nav class="ui-seg agenda-tabs" aria-label="${en ? "Filter agenda" : "فلتر المواعيد"}">${filters.map(([key,label]) => html`<a href="${taskLink(0,key)}"${agenda === key ? raw(' aria-current="page"') : ""}>${label}</a>`)}</nav>
   </div>
   ${shown.length
@@ -275,7 +289,7 @@ ${ownerView ? "" : html`<section class="stack" id="my-tasks" data-today>
   <div class="row between agenda-links"><a class="section-link" href="/app/leads?tab=overdue_calls${scope === "team" ? "&team=members" : scope === "me" ? "&mine=1" : ""}">${en ? "Overdue calls" : "المكالمات المتأخرة"}</a><a class="section-link" href="/app/calendar">${en ? "Open calendar" : "افتح المواعيد"}</a></div>
 </section>`}
 ${actions}
-${company ? TodayCards.liveLeadsCard(liveLeads, en, csrf, scope) : ""}
+${company ? TodayCards.liveLeadsCard(liveLeads, en, csrf, scope, back) : ""}
 <div class="today-overview">
 ${["ops", "approvals", "money", "oldUnits", "coldCalls"].filter((k) => failed.has(k)).map(sectionError)}
 ${TodayCards.render(d.cards || {}, en)}

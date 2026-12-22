@@ -2475,6 +2475,26 @@
   });
 })();
 
+// After a save on Home (the server's "homeChanged" event): one line says what happened; the sections reload themselves.
+// If the pressed row is gone, focus goes to its section's heading instead of the top of the page.
+(function () {
+  var pending = null;
+  document.body.addEventListener("homeChanged", function (e) {
+    var d = (e && e.detail) || {};
+    if (d.notice && window.whToast) window.whToast(d.notice, !!d.bad);
+    var from = document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-live-leads], [data-today], [data-home-priorities]");
+    pending = from ? (from.hasAttribute("data-live-leads") ? "[data-live-leads]" : from.hasAttribute("data-today") ? "[data-today]" : "[data-home-priorities]") : null;
+  });
+  document.addEventListener("htmx:afterSettle", function () {
+    if (!pending) return;
+    var a = document.activeElement;
+    if (a && a !== document.body && document.contains(a)) { pending = null; return; }
+    var head = document.querySelector(pending + " h2");
+    pending = null;
+    if (head) head.focus({ preventScroll: true });
+  });
+})();
+
 // Refresh the small Home queue without replacing search input or interrupting a keyboard action.
 (function () {
   if (!document.querySelector("[data-home-priorities]")) return;
