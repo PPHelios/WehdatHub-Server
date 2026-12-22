@@ -193,6 +193,7 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
       ${owner.flag ? html`<p class="notice warn">⚠️ ${owner.flag}</p>` : ""}
       ${owner.notes ? html`<p class="owner-notes">${owner.notes}</p>` : ""}
       ${lead && !isDataEntry(broker) ? html`<p data-owner-lead>🔗 ${L(lang, "هو كمان ليد", "Also a lead")}: <a href="/app/leads/L-${String(lead.ref).padStart(4, "0")}"><bdi dir="ltr">L-${String(lead.ref).padStart(4, "0")}</bdi></a></p>` : ""}
+      ${!lead && !isDataEntry(broker) && (owner.phones || []).length ? html`<p><a href="/app/leads/new?owner=${owner.id}" data-owner-create-lead>${L(lang, "اعمله ليد", "Create lead")}</a></p>` : ""}
     </header>
     <section class="card owner-units-panel">
       <h2>${L(lang, "وحداته", "Units")} <span class="ui-pill">${owner.units.length}</span></h2>

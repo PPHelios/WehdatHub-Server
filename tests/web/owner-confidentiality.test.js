@@ -84,3 +84,13 @@ test("the viewer's own lead is found even when an older lead with the number bel
   const lead = await as(broker(), () => Owners.leadFor(h.pool, broker(), { phones: ["201066660001"] }));
   expect(Number(lead?.ref)).toBe(9002);
 });
+
+test("Create lead from an owner fills the form without putting the number in the address", async () => {
+  const id = await makeOwner("201066670001");
+  await h.insertListing({ code: "CL-1", broker_id: broker().id, owner_id: id });
+  const { agent } = await require("../harness/web").signIn(h, "broker");
+  const page = await agent.get(`/app/owners/${id}`);
+  expect(page.text).toContain(`/app/leads/new?owner=${id}`);
+  const form = await agent.get(`/app/leads/new?owner=${id}`);
+  expect(form.text).toContain("Secret");
+});

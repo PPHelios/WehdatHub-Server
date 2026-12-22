@@ -590,7 +590,16 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     return { message: text, phone1: phones[0] ? Phone.displayPhone(phones[0]) : "", phone2: phones[1] ? Phone.displayPhone(phones[1]) : "" };
   };
 
-  web.get("/leads/new", (req, res) => {
+  web.get("/leads/new", async (req, res) => {
+    // From an owner's profile: the name and phone are filled here, so neither travels in the address.
+    const { broker } = req.session;
+    if (req.query.owner && !require("../../lib/authz").isDataEntry(broker)) {
+      const owner = await UnitOwners.getFor(pool, broker, String(req.query.owner));
+      const phone = owner?.phones?.[0];
+      if (phone && (await require("../../lib/readCaps").takeOwnerPhones(pool, broker, 1, { channel: "web", ref: owner.code || null, once: owner.id })).allowed) {
+        return formPage(req, res, { values: { name: owner.name || "", phone1: Phone.displayPhone(`+${phone}`) } });
+      }
+    }
     // Wow 2: "🔔 Save as client request" from a search with no results carries the search here.
     const filters = req.query.request ? SearchLink.decodeFilters(String(req.query.request)) : null;
     if (filters && Q.hasAnyFilter({ filters })) {
