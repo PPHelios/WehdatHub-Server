@@ -136,7 +136,7 @@ function planBody(imp, req) {
   return html`${Kit.pageHeading({ title: html`${L(lang, "مراجعة الاستيراد", "Review the import")} <span class="muted">${imp.filename || ""}</span>`, glyph: "import" })}
 <p class="muted" data-counts>${ORDER.filter((k) => counts[k]).map((k) => `${L(lang, KIND_LABEL[k][0], KIND_LABEL[k][1]).split(" (")[0]}: ${counts[k]}`).join(" · ")}</p>
 ${readingCard(imp, req, lang)}
-${section(imp, "new", lang, (i) => html`${who(i, lang)} · ${Stages.kindLabel(i.fields.kind, lang)}${i.fields.stage && i.fields.stage !== "new" ? ` · ${Stages.stageLabel(i.fields.stage, lang)}` : ""}${i.assignee_name ? ` · ${i.assignee_name}` : ""}${warn(i)}`)}
+${section(imp, "new", lang, (i) => html`${who(i, lang)} · ${Stages.kindLabel(i.fields.kind, lang)}${i.fields.stage && i.fields.stage !== "new" ? ` · ${Stages.stageLabel(i.fields.stage, lang)}` : ""}${i.assignee_name ? ` · ${L(lang, "مع", "With")}: ${i.assignee_name}` : ""}${warn(i)}`)}
 ${section(imp, "merge", lang, (i) => html`${Card.refLabel(i.ref)} · ${who(i, lang)}${i.fills.length ? ` · ${L(lang, "هيتكمّل:", "Fills:")} ${i.fills.map((f) => L(lang, FILL_LABEL[f][0], FILL_LABEL[f][1])).join("، ")}` : ` · ${L(lang, "مفيش جديد", "Nothing new")}`}${warn(i)}`)}
 ${section(imp, "colleague", lang, (i) => who(i, lang))}
 ${section(imp, "erased_before", lang, (i) => who(i, lang))}

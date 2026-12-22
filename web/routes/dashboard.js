@@ -847,7 +847,7 @@ function deliverySection(dv, lang) {
   const kindName = { daily_brief: L(lang, "ملخص الصبح", "Morning brief"), daily_digest: L(lang, "ملخص المسا", "Evening digest") };
   const bad = dv.stuck > 0 || dv.days.some((x, i) => i === 0 && x.failed > 0);
   return html`<section class="ui-card" id="delivery">
-  <h2>${L(lang, "وصول الإشعارات", "Notification delivery")}</h2>
+  <h2>${L(lang, "وصول الإشعارات", "Notification delivery")}${bad ? html` ${Kit.tag({ text: L(lang, "فيه مشكلة", "Problem"), tone: "bad", data: { "delivery-bad": true } })}` : ""}</h2>
   <p class="muted">${L(lang, "بتحاول تاني لوحدها", "Retrying now")}: <b data-delivery-retrying>${dv.retrying}</b> · ${L(lang, "عالقة", "Stuck")}: <b data-delivery-stuck>${dv.stuck}</b></p>
   ${OwnerCharts.deliveryFailures(dv.days, lang)}
   ${dv.daily.length

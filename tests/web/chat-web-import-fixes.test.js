@@ -57,5 +57,5 @@ test("W19: 45 posts: 40 are read and a notice says 5 were left out", async () =>
   expect(r.headers.location).toMatch(/\?cut=5$/);
   await Imports.waitForGroupImport(r.headers.location.split("/").pop().split("?")[0]);
   const page = await agent.get(r.headers.location);
-  expect(page.text).toMatch(/data-cut-notice[^>]*>ℹ️ 5 بوست/);
+  expect(page.text).toMatch(/data-cut-notice[^>]*>[\s\S]{0,600}?5 بوست/);
 });

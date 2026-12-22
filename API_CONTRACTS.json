@@ -17,7 +17,12 @@
       "estimateCostUsd": ["model", "tokensIn", "tokensOut", "prices", "now"],
       "publicUrl": ["path"]
     },
-    "domain/marketText.js": { "parseMarketSignals": ["raw"], "stripMarketWords": ["hay"] },
+    "domain/marketText.js": {
+      "PRIMARY_RE": "Object",
+      "RESALE_RE": "Object",
+      "parseMarketSignals": ["raw"],
+      "stripMarketWords": ["hay"]
+    },
     "domain/arabicCount.js": {
       "arCount": ["n", "one", "two", "few", "many"],
       "waited": ["minutes", "en"]

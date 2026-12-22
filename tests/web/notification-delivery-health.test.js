@@ -237,6 +237,6 @@ describe("owner dashboard", () => {
     expect(page.status).toBe(200);
     expect(page.text).toContain('id="delivery"');
     expect(page.text).toContain("tg_500");
-    expect(page.text).toContain("⚠️");
+    expect(page.text).toContain("data-delivery-bad");
   });
 });
