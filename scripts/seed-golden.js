@@ -373,7 +373,7 @@ async function seedGolden(pool, { now = new Date() } = {}) {
       ? [{ brokerId: actors[closer].id, pct: Math.round((splitAmount / comm) * 100000) / 1000, amount: splitAmount },
          { brokerId: actors.M.id, pct: Math.round(((comm - splitAmount) / comm) * 100000) / 1000, amount: comm - splitAmount }]
       : undefined;
-    const r = await Deals.createDeal(pool, actors.O, {
+    const r = await Deals.createDeal(pool, actors.O, { confirmDuplicate: true, confirmLeadSecondUnit: true,
       leadKey: leads[leadKey].id,
       unitCode,
       market,
@@ -455,7 +455,7 @@ async function seedGolden(pool, { now = new Date() } = {}) {
 
   // GS deal
   const gsLead = await mkLead("S-X1", "عميل سمير", { agency: gs, assigned: "S", stage: "won", createdAt: atCairo(now, 10), lastContactAt: atCairo(now, 11) });
-  const gsDealRes = await Deals.createDeal(pool, actors.S, { leadKey: gsLead.id, market: "resale", dealType: "sale", price: 2000000, mode: "amount", amount: 40000, status: "paid", closingBrokerId: actors.S.id, markSold: false }, { idemKey: "golden-S-D1" });
+  const gsDealRes = await Deals.createDeal(pool, actors.S, { confirmDuplicate: true, confirmLeadSecondUnit: true, leadKey: gsLead.id, market: "resale", dealType: "sale", price: 2000000, mode: "amount", amount: 40000, status: "paid", closingBrokerId: actors.S.id, markSold: false }, { idemKey: "golden-S-D1" });
   if (gsDealRes.deal) await pool.query("UPDATE deals SET closed_at = $2, created_at = $2, signed_at = CASE WHEN signed_at IS NOT NULL THEN $2::timestamptz END, collected_at = CASE WHEN collected_at IS NOT NULL THEN $2::timestamptz END WHERE id = $1", [gsDealRes.deal.id, atCairo(now, 2).toISOString()]);
 
   // GS leads

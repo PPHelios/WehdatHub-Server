@@ -26,6 +26,7 @@ const en = (b) => b?.preferred_lang === "en";
 const L = (b, ar, eng) => (en(b) ? eng : ar);
 const latin = (s) => (s && !/[؀-ۿ]/.test(s) ? s : null);
 const time = (d, b) => new Date(d).toLocaleTimeString(en(b) ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit" });
+const dateTime = (d, b) => new Intl.DateTimeFormat(en(b) ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(d));
 // A reminder's key: the lead and the moment it is for (the follow-up time and the lead times sent with it), so each lead time
 // of one follow-up is its own message, and the same one is never sent twice.
 const reminderKeyOf = (r) => (r.reminder_key ? r.reminder_key : new Date(r.next_follow_up_at).toISOString());
@@ -62,11 +63,14 @@ function reminderMessage(broker, leads) {
     return {
       title: viewing
         ? L(broker, `🏠 معاينة ${time(lead.next_follow_up_at, broker)}: ${who}`, `🏠 Showing at ${time(lead.next_follow_up_at, broker)}: ${who}`)
-        : L(broker, `📅 متابعة: ${who}`, `📅 Follow-up: ${who}`),
+        : L(broker, `📞 متابعة ${dateTime(lead.next_follow_up_at, broker)}: ${who}`, `📞 Call ${dateTime(lead.next_follow_up_at, broker)}: ${who}`),
       body: body.filter(Boolean).join("\n"),
-      url: `/app/leads/${ref}`,
+      url: viewing ? `/app/leads/${ref}#viewing` : `/app/leads/${ref}`,
       leadId: lead.id,
-      listingId: lead.listing?.id || null
+      listingId: lead.listing?.id || null,
+      targetKind: viewing ? "viewing" : "call",
+      targetAt: lead.next_follow_up_at,
+      targetViewingId: viewing ? lead.viewing_id || null : null
     };
   }
   const lines = leads.slice(0, LINES).map((l) => reminderLine(l, broker));
@@ -137,17 +141,21 @@ const leadMessages = (build, prefix, field, now) => async (client, broker, leads
   const msg = build(broker, leads);
   // A lead nobody holds reaches the managers: the message says so, so someone takes it.
   if (leads.some((l) => l.unheld)) msg.body = `${L(broker, "⚠️ محدش ماسك الليد ده؛ حد يستلمه.", "⚠️ Nobody holds this lead; someone needs to take it.")}\n${msg.body}`;
-  return [[broker, { kind: "follow_up", dedupeKey: dedupe(prefix, leads, field), ...msg, urgent: true }]];
+  // Bind a single call reminder to its exact follow_up_set event ID so same-time replacements get a distinct key and safe actions.
+  const singleCallEv = prefix === "fu" && leads.length === 1 && (leads[0].follow_up_kind || "call") === "call" && leads[0].follow_up_event_id;
+  const dedupeKey = singleCallEv ? `fu:ev:${leads[0].follow_up_event_id}:${reminderKeyOf(leads[0])}` : dedupe(prefix, leads, field);
+  return [[broker, { kind: "follow_up", dedupeKey, ...msg, urgent: true }]];
 };
 
 /** Stamps the locked rows and returns them whole, in the sweep's order. */
 const stampLeads = (sql, now, order) => async (client, leads) =>
   (await client.query(sql, [leads.map((r) => r.id), now.toISOString()])).rows.sort(order);
 
-/** The notification for one broker's independent due viewings (no leadId so call quick actions are not attached). */
+/** The notification for one broker's independent due viewings (bound to the viewing occurrence when single). */
 function viewingReminderMessage(broker, viewings) {
   const msg = reminderMessage(broker, viewings);
-  return { ...msg, leadId: null, ...(viewings.length > 1 ? { url: "/app/leads" } : {}) };
+  if (viewings.length > 1) return { ...msg, leadId: null, targetKind: null, targetAt: null, targetViewingId: null, url: "/app/calendar" };
+  return { ...msg, targetKind: "viewing", targetViewingId: viewings[0].viewing_id || null, targetAt: viewings[0].viewing_starts_at || viewings[0].next_follow_up_at };
 }
 
 /** How far ahead of a follow-up the job looks: the longest lead time anyone can pick. */
@@ -207,8 +215,23 @@ async function remindDue(pool, { now = new Date(), limit = BATCH } = {}) {
   const unheldSince = new Date(now.getTime() - UNHELD_SINCE).toISOString();
   const select = async (client) => {
     const { rows } = await client.query(
-      `SELECT leads.*, b.notify_prefs AS broker_prefs FROM leads
+      `SELECT leads.*, b.notify_prefs AS broker_prefs, mv.id AS viewing_id, ev.id AS follow_up_event_id
+         FROM leads
          LEFT JOIN brokers b ON b.id = leads.assigned_broker_id AND b.agency_id = leads.agency_id
+         LEFT JOIN LATERAL (
+           SELECT v.id FROM viewings v
+            WHERE v.agency_id = leads.agency_id AND v.lead_id = leads.id
+              AND leads.follow_up_kind = 'viewing' AND v.status IN ('proposed', 'confirmed', 'reschedule')
+              AND v.starts_at = leads.next_follow_up_at
+            ORDER BY v.created_at DESC LIMIT 1
+         ) mv ON TRUE
+         LEFT JOIN LATERAL (
+           SELECT e.id FROM lead_events e
+            WHERE e.agency_id = leads.agency_id AND e.lead_id = leads.id
+              AND e.kind = 'follow_up_set' AND e.undone_at IS NULL
+              AND COALESCE(e.data->>'independent', 'false') <> 'true'
+            ORDER BY e.id DESC LIMIT 1
+         ) ev ON TRUE
         WHERE ${Vis.allLeads()} AND leads.follow_up_status = 'open' AND leads.next_follow_up_at <= $1
           AND (leads.assigned_broker_id IS NOT NULL OR leads.next_follow_up_at >= $5::timestamptz)
           AND leads.stage NOT IN ${Stages.CLOSED_SQL}
@@ -240,7 +263,7 @@ async function remindDue(pool, { now = new Date(), limit = BATCH } = {}) {
   const stamp = async (client, leads) => {
     for (const l of leads) {
       await client.query("UPDATE leads SET follow_up_reminded_steps = $2::int[], follow_up_reminded_at = $3 WHERE id = $1 AND agency_id = $4", [l.id, l.steps, nowIso, l.agency_id]);
-      if (l.follow_up_kind === "viewing" && l.next_follow_up_at) {
+      if (l.follow_up_kind === "viewing" && l.next_follow_up_at && l.viewing_id) {
         await client.query(
           `UPDATE viewings
               SET reminded_steps = (
@@ -248,10 +271,10 @@ async function remindDue(pool, { now = new Date(), limit = BATCH } = {}) {
                       FROM unnest(reminded_steps || $3::int[]) AS s
                   ),
                   reminded_at = GREATEST(reminded_at, $4::timestamptz)
-            WHERE agency_id = $1 AND lead_id = $2
+            WHERE agency_id = $1 AND id = $2
               AND status IN ('proposed', 'confirmed')
               AND starts_at = $5`,
-          [l.agency_id, l.id, l.steps, nowIso, l.next_follow_up_at]
+          [l.agency_id, l.viewing_id, l.steps, nowIso, l.next_follow_up_at]
         );
       }
     }

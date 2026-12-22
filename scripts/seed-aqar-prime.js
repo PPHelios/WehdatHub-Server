@@ -178,7 +178,7 @@ async function seedCrm(pool, agencyId, brokers, { now = new Date() } = {}) {
 
   const deals = [];
   for (const d of CRM.DEALS) {
-    const r = await Deals.createDeal(pool, manager, {
+    const r = await Deals.createDeal(pool, manager, { confirmDuplicate: true, confirmLeadSecondUnit: true,
       leadKey: leadId[d.ref],
       unitCode: d.unit,
       price: d.price,

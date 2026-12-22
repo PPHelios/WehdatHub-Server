@@ -252,7 +252,7 @@ async function seed(pool, agencyId) {
   for (const l of LEADS.filter((x) => x.deal)) {
     const unit = byNo.get(l.deal.unit);
     const as = l.to === null ? manager : actor(l.to);
-    const r = await Deals.createDeal(pool, manager, {
+    const r = await Deals.createDeal(pool, manager, { confirmDuplicate: true, confirmLeadSecondUnit: true,
       leadKey: leadId.get(l.n),
       unitCode: unit.code,
       price: Number(unit.price_value),

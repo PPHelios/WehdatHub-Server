@@ -64,7 +64,8 @@ test("a date with no time means 10:00 Cairo; the reminder comes at 10:00, not be
   expect(await Reminders.remindDue(h.pool, { now: new Date(at.getTime() - 60 * 60000) })).toEqual({ reminded: 1, brokers: 1 });
   const [n] = await reminders();
   expect(n).toMatchObject({ status: "sent", channel: "webpush", lead_id: l.id });
-  expect(n.title).toBe("📅 متابعة: Sara (L-0001)");
+  expect(n.title).toContain("Sara (L-0001)");
+  expect(n.title).toContain("١٠:٠٠");
   expect(n.body).toContain("📝 ask about the budget");
   expect(sentTo("broker")).toHaveLength(0); // nothing on Telegram
   // Once only.
@@ -127,18 +128,20 @@ test("Done and Postpone on the website notification", async () => {
   const inbox = await b.agent.get("/app/notifications");
   expect(inbox.text).toContain('action="/app/leads/L-0001/follow-up/done"');
   expect(inbox.text).toContain('action="/app/leads/L-0001/follow-up/postpone"');
-  const res = await b.agent.post("/app/leads/L-0001/follow-up/postpone").type("form").send({ _csrf: b.csrf });
-  expect(res.status).toBe(303);
-  const fresh = await Leads.getLead(h.pool, await row("broker"), l.id);
-  expect(new Date(fresh.next_follow_up_at).getTime()).toBe(due.getTime() + 24 * 3600 * 1000);
-  // The app's inbox gets the same lead, so it can show the same two buttons.
   const request = require("supertest");
   const code = await require("../../lib/webAuth").issueLoginCode(h.pool, { id: h.BROKERS.broker.id, agency_id: h.BROKERS.broker.agency_id });
   const token = (await request(h.app.app).post("/api/v1/auth/code/verify").send({ phone: h.BROKERS.broker.phone, code })).body.token;
   const appInbox = async () => (await request(h.app.app).get("/api/v1/notifications").set("Authorization", `Bearer ${token}`)).body.items;
+  // Before postponing, the reminder is bound to the open follow-up occurrence.
   expect((await appInbox()).map((i) => i.followUpRef)).toContain("L-0001");
-  await b.agent.post("/app/leads/L-0001/follow-up/done").type("form").send({ _csrf: b.csrf });
+  const res = await b.agent.post("/app/leads/L-0001/follow-up/postpone").type("form").send({ _csrf: b.csrf });
+  expect(res.status).toBe(303);
+  const fresh = await Leads.getLead(h.pool, await row("broker"), l.id);
+  expect(new Date(fresh.next_follow_up_at).getTime()).toBe(due.getTime() + 24 * 3600 * 1000);
+  // After postponing, the old reminder no longer targets the rescheduled follow-up.
   expect((await b.agent.get("/app/notifications")).text).not.toContain("follow-up/postpone");
+  expect((await appInbox()).every((i) => i.followUpRef === null)).toBe(true);
+  await b.agent.post("/app/leads/L-0001/follow-up/done").type("form").send({ _csrf: b.csrf });
   expect((await appInbox()).every((i) => i.followUpRef === null)).toBe(true);
 });
 

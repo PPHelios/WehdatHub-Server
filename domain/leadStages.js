@@ -177,6 +177,18 @@ function toCairoLocal(at) {
   return new Date(d.getTime() + cairoOffsetMinutes(d) * 60000).toISOString().slice(0, 16);
 }
 
+/** Moves an instant by whole Cairo calendar days, keeping the same Cairo wall-clock time across DST changes. */
+function addCairoDays(at, days = 1) {
+  const src = new Date(at);
+  const local = toCairoLocal(src);
+  const m = local.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+  if (!m) return new Date(src.getTime() + days * 86400000);
+  const day = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + days)).toISOString().slice(0, 10);
+  const next = fromCairoLocal(`${day}T${m[4]}:${m[5]}`);
+  if (!next) return new Date(src.getTime() + days * 86400000);
+  return new Date(next.getTime() + (src.getTime() % 60000));
+}
+
 /** Contacting a new lead moves it to contacted; later stages stay. */
 const stageAfterContact = (stage) => (stage === "new" ? "contacted" : stage);
 
@@ -209,6 +221,7 @@ module.exports = {
   cairoDayAt,
   fromCairoLocal,
   toCairoLocal,
+  addCairoDays,
   nextHourLocal,
   cairoDay,
   cairoMidnight,
