@@ -1,11 +1,11 @@
 // The busy rule (plan 12): while any server call runs, the control that started it shows its spinner and every other
 // button, field, dropdown and button-link on the page is disabled. Restored when the last call ends, on an error, on a
-// timeout, and when the page comes back from the back/forward cache. Polling (hx-trigger "every …") and data-no-lock
-// elements never lock the page. Pages that use fetch themselves call whBusy.start(trigger) and the returned end().
+// timeout, and when the page comes back from the back/forward cache. Polling (hx-trigger "every …"), a section reloading
+// after a save on Home (hx-trigger "homeChanged …") and data-no-lock elements never lock the page. Pages that use fetch themselves call whBusy.start(trigger) and the returned end().
 (function () {
   var SEL = "button, input, select, textarea, a.btn, a.ui-btn, summary";
   var depth = 0, off = [], timer = null, spun = [];
-  function skip(el) { return !el || (el.closest && el.closest("[data-no-lock]")) || (el.getAttribute && /(^|\s)every\s/.test(el.getAttribute("hx-trigger") || "")); }
+  function skip(el) { return !el || (el.closest && el.closest("[data-no-lock]")) || (el.getAttribute && /(^|\s)every\s|homeChanged/.test(el.getAttribute("hx-trigger") || "")); }
   function lock(trigger) {
     var all = document.querySelectorAll(SEL);
     for (var i = 0; i < all.length; i++) {

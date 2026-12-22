@@ -3472,7 +3472,7 @@
       "safeNext": ["next"]
     },
     "web/todayCards.js": {
-      "liveLeadsCard": ["live", "en", "csrf", "scope"],
+      "liveLeadsCard": ["live", "en", "csrf", "scope", "back"],
       "moneyText": ["raw"],
       "priorities": ["pool", "broker", "now", "asked", "en", "search"],
       "render": ["cards", "en"],

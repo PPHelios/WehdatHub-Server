@@ -174,6 +174,26 @@ ${button({ label: L(lang, "حضر", "Came"), size: "sm", name: "came", value: "1
 ${button({ label: L(lang, "مجاش", "No show"), size: "sm", variant: "quiet", name: "came", value: "0", confirm: L(lang, `\u200f${who} مجاش المعاينة؟`, `${who} did not come?`) })}</form>`;
 }
 
+/** What a Home live-card button did, in one line: { notice, bad }. A conflict means someone changed the lead; the card refreshes. */
+function homeResult(r, path, outcome, ref, lang) {
+  if (r.ok || r.unchanged) {
+    if (path === "contacted") return { notice: outcome === "no_answer" ? L(lang, `${ref}: ما ردش.`, `${ref}: no answer.`) : L(lang, `اتسجل إنك كلمت ${ref}.`, `Marked ${ref} as called.`), bad: false };
+    return { notice: L(lang, `${ref} اتسلّم.`, `${ref} assigned.`), bad: false };
+  }
+  if (r.conflict) return { notice: L(lang, `${ref} اتعدل من مكان تاني. القائمة اتحدّثت؛ جرّب تاني.`, `${ref} was changed elsewhere. The list is updated; try again.`), bad: true };
+  if (r.error === "forbidden") return { notice: L(lang, "مش مسموح.", "Not allowed."), bad: true };
+  return { notice: ErrorText.ofOrGeneric(r.error, lang), bad: true };
+}
+
+/**
+ * The answer to an in-place post from Home: 204 with an htmx "homeChanged" event, so the live card, the tiles and the
+ * agenda reload with their own scope and filter. Header values are ASCII only, so the line's letters are JSON escapes.
+ */
+function homeChanged(res, detail) {
+  const json = JSON.stringify({ homeChanged: detail }).replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+  return res.set("HX-Trigger", json).set("Cache-Control", "private, no-store").status(204).end();
+}
+
 /** The one-line result of a one-click action on the list (query flags set by the redirect). */
 function listNotice(q, lang) {
   const n = /^(\d{1,3}),(\d{1,3}),([01])$/.exec(String(q.nudged || ""));
@@ -1014,6 +1034,10 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
         const { broker } = req.session;
         if (isManager(broker) && (UUID.test(scope) || scope === "none" || (scope === "me" && isAgencyOwner(broker)))) params.set("broker", scope);
         return res.redirect(303, `/app/leads/board?${params}#col-${(r.lead || lead).stage}`);
+      }
+      // Home's live card posting in place (htmx): no page back, the sections refresh themselves and one line says what happened.
+      if (req.body.home === "1" && req.get("HX-Request") === "true" && ["contacted", "assign", "claim"].includes(path)) {
+        return homeChanged(res, homeResult(r, path, req.body.outcome, Card.refLabel((r.lead || lead).ref), lang));
       }
       // One-click buttons on a list row: back to that list with a one-line result.
       if ((r.ok || r.unchanged) && path === "contacted" && req.body.back_to) {

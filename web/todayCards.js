@@ -50,8 +50,8 @@ async function priorities(pool, broker, now, asked, en, search = false) {
   const rest = tiles ? keep(tiles.rest) : [];
   const scopeName = Today.scopeName(scope, en), scopes = Today.homeScopes(broker);
   const path = search ? "/app/search" : "/app/";
-  return html`<section class="ui-card home-priorities" data-home-priorities hx-get="/app/?priorities=1&search=${search ? 1 : 0}&scope=${scope}" hx-select="[data-home-priorities]" hx-trigger="refreshPriorities" hx-swap="outerHTML" hx-sync="this:drop">
-    <div class="ui-card-head"><h2>${en ? "What needs attention" : "محتاج متابعة"} · ${scopeName}</h2>
+  return html`<section class="ui-card home-priorities" data-home-priorities hx-get="/app/?priorities=1&search=${search ? 1 : 0}&scope=${scope}" hx-select="[data-home-priorities]" hx-trigger="refreshPriorities, homeChanged from:body" hx-swap="outerHTML" hx-sync="this:drop">
+    <div class="ui-card-head"><h2 tabindex="-1">${en ? "What needs attention" : "محتاج متابعة"} · ${scopeName}</h2>
     ${search && scopes.length > 1 ? seg(en ? "Scope" : "النطاق", scopes.map((s) => [`${path}?scope=${s}`, Today.scopeName(s, en)]), `${path}?scope=${scope}`) : ""}</div>
     ${!tiles ? html`<p role="alert">${en ? "We can't show what needs attention right now." : "مش قادرين نعرض اللي محتاج متابعة دلوقتي."} <button type="button" class="ui-btn quiet" data-retry>${en ? "Try again" : "جرّب تاني"}</button></p>`
       : urgent.length || rest.length ? html`${urgent.length ? html`<h3 class="home-urgent-head">${en ? "Urgent" : "عاجل"}</h3><div class="home-actions" data-tiles="urgent">${urgent.map(row)}</div>` : ""}${rest.length ? html`<div class="home-actions" data-tiles="rest">${rest.map(row)}</div>` : ""}`
@@ -162,13 +162,16 @@ function performance({ broker, scope, window, agenda, figures, en, part }) {
 /**
  * The live lead card on Today (services/liveLeads.js, the same data as the app's home): brokers and team leads see new
  * leads waiting for first contact with the working time left before they move; owners and managers see leads with no
- * broker and the broker to suggest. Refreshes itself every 30 seconds.
+ * broker and the broker to suggest. Refreshes itself every 30 seconds, and after a save on Home (the "homeChanged" event).
+ * back: the Home address to come back to (scope, window, agenda filter and page); its buttons post in place where script
+ * runs (the server answers with "homeChanged") and as plain forms that come back to `back` where it does not.
  */
-function liveLeadsCard(live, en, csrf = "", scope = "") {
-  const q = scope ? `&scope=${encodeURIComponent(scope)}` : "";
-  const shell = (inner) => html`<section class="ui-card live-leads" data-live-leads hx-get="/app/?live=1${q}" hx-select="[data-live-leads]" hx-trigger="every 30s" hx-swap="outerHTML">${inner}</section>`;
+function liveLeadsCard(live, en, csrf = "", scope = "", back = "") {
+  const home = back || `/app/${scope ? `?scope=${encodeURIComponent(scope)}` : ""}`;
+  const query = home.includes("?") ? home.slice(home.indexOf("?") + 1) : "";
+  const shell = (inner) => html`<section class="ui-card live-leads" data-live-leads hx-get="/app/?live=1${query ? `&${query}` : ""}" hx-select="[data-live-leads]" hx-trigger="every 30s, homeChanged from:body" hx-swap="outerHTML">${inner}</section>`;
   if (!live?.items?.length) return shell("");
-  const hidden = html`<input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back_to" value="/app/${q ? `?${q.slice(1)}` : ""}">`;
+  const hidden = html`<input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back_to" value="${home}"><input type="hidden" name="home" value="1">`;
   const lead = (ref) => `/app/leads/${encodeURIComponent(ref)}`;
   const mins = (n) => (en ? `${n} min` : arCount(n, "دقيقة", "دقيقتين", "دقايق"));
   const waited = (n) => (en ? `Waiting ${waitedFor(n, en)}` : `مستني من ${waitedFor(n, en)}`);
@@ -191,17 +194,17 @@ function liveLeadsCard(live, en, csrf = "", scope = "") {
     <div class="row actions">
       ${it.phone ? html`<a class="ui-iconbtn" href="tel:+${it.phone}" aria-label="${en ? "Call" : "اتصال"}" title="${en ? "Call" : "اتصال"}">${icon("phone", 16)}</a><a class="ui-iconbtn" href="https://wa.me/${it.phone}" target="_blank" rel="noopener" aria-label="${en ? "WhatsApp" : "واتساب"}" title="${en ? "WhatsApp" : "واتساب"}">${icon("chat", 16)}</a>` : ""}
       ${live.kind === "assign" ? html`
-        ${live.suggested ? html`<form method="post" action="${lead(it.ref)}/assign">${hid(it)}<input type="hidden" name="broker" value="${live.suggested.id}"><button class="ui-btn sm" type="submit">${en ? `Assign to ${live.suggested.name}` : `سلّمه لـ ${live.suggested.name}`}</button></form>` : ""}
+        ${live.suggested ? html`<form method="post" action="${lead(it.ref)}/assign" hx-post="${lead(it.ref)}/assign" hx-swap="none">${hid(it)}<input type="hidden" name="broker" value="${live.suggested.id}"><button class="ui-btn sm" type="submit">${en ? `Assign to ${live.suggested.name}` : `سلّمه لـ ${live.suggested.name}`}</button></form>` : ""}
         <a class="ui-btn quiet sm" href="${lead(it.ref)}#assign">${en ? "Choose broker" : "اختار بروكر"}</a>
-        <form method="post" action="${lead(it.ref)}/claim">${hid(it)}<button class="ui-btn quiet sm" type="submit">${en ? "Take it" : "استلمه"}</button></form>`
+        <form method="post" action="${lead(it.ref)}/claim" hx-post="${lead(it.ref)}/claim" hx-swap="none">${hid(it)}<button class="ui-btn quiet sm" type="submit">${en ? "Take it" : "استلمه"}</button></form>`
       : html`
-        <form method="post" action="${lead(it.ref)}/contacted">${hid(it)}<button class="ui-btn sm" type="submit">${en ? "I reached them" : "كلمته"}</button></form>
-        <form method="post" action="${lead(it.ref)}/contacted">${hid(it)}<input type="hidden" name="outcome" value="no_answer"><button class="ui-btn quiet sm" type="submit">${en ? "No answer" : "مردش"}</button></form>
-        ${it.broker && !it.broker.me ? html`<a class="ui-btn quiet sm" href="${lead(it.ref)}#assign">${en ? "Reassign" : "حوّله"}</a><form method="post" action="${lead(it.ref)}/claim">${hid(it)}<button class="ui-btn quiet sm" type="submit">${en ? "Take it" : "استلمه"}</button></form>` : ""}`}
+        <form method="post" action="${lead(it.ref)}/contacted" hx-post="${lead(it.ref)}/contacted" hx-swap="none">${hid(it)}<button class="ui-btn sm" type="submit">${en ? "I reached them" : "كلمته"}</button></form>
+        <form method="post" action="${lead(it.ref)}/contacted" hx-post="${lead(it.ref)}/contacted" hx-swap="none">${hid(it)}<input type="hidden" name="outcome" value="no_answer"><button class="ui-btn quiet sm" type="submit">${en ? "No answer" : "مردش"}</button></form>
+        ${it.broker && !it.broker.me ? html`<a class="ui-btn quiet sm" href="${lead(it.ref)}#assign">${en ? "Reassign" : "حوّله"}</a><form method="post" action="${lead(it.ref)}/claim" hx-post="${lead(it.ref)}/claim" hx-swap="none">${hid(it)}<button class="ui-btn quiet sm" type="submit">${en ? "Take it" : "استلمه"}</button></form>` : ""}`}
     </div>
   </li>`;
   const title = live.kind === "assign" ? (en ? "Leads waiting for a broker" : "ليدز مستنية بروكر") : (en ? "New leads to contact" : "ليدز جديدة تكلمها");
-  return shell(html`<div class="ui-card-head"><h2>${title} · ${live.total}</h2>
+  return shell(html`<div class="ui-card-head"><h2 tabindex="-1">${title} · ${live.total}</h2>
     ${live.kind === "assign" && live.total >= 2 ? html`<form method="post" action="/app/leads/distribute-unassigned"><input type="hidden" name="_csrf" value="${csrf}"><button class="ui-btn quiet sm" type="submit">${en ? "Distribute equally" : "وزّع بالتساوي"}</button></form>` : ""}</div>
     <ul class="rows">${live.items.map(row)}</ul>
     ${live.more ? html`<a class="ui-btn quiet sm" href="/app/leads?queue=${live.kind === "assign" ? "unassigned" : "uncontacted"}">${en ? `${live.more} more` : `${live.more} كمان`}</a>` : ""}`);
