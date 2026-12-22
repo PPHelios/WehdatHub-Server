@@ -137,3 +137,26 @@ test("a demo request is kept and listed for the owner; honeypot, cross-site and 
   const owner = await a.agent.get("/app/owner?lang=en");
   expect(owner.text).toMatch(/id="demos"[\s\S]*Nile Homes/);
 });
+
+test("public feature guides have localized links, canonical URLs and sitemap entries", async () => {
+  const web = request(h.app.app);
+  const home = (await web.get("/").expect(200)).text;
+  const sitemap = (await web.get("/sitemap.xml").expect(200)).text;
+  expect((await web.get("/robots.txt")).text).toContain("Sitemap:");
+  const paths = new Set(Array.from(home.matchAll(/href="(\/features\/[a-z-]+)"/g), m => m[1]));
+  expect(paths.size).toBe(10);
+  const titles = new Set();
+  for (const path of paths) {
+    for (const lang of ["ar", "en"]) {
+      const suffix = lang === "en" ? "?lang=en" : "";
+      const page = (await web.get(path + suffix).expect(200)).text;
+      expect(page).toContain(`<html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"`);
+      const canonical = page.match(/rel="canonical" href="([^"]+)"/)[1];
+      expect(new URL(canonical).pathname + new URL(canonical).search).toBe(path + suffix);
+      expect(sitemap).toContain(`<loc>${canonical}</loc>`);
+      expect(page.match(/<h1>/g)).toHaveLength(1);
+      titles.add(page.match(/<title>(.*?)<\/title>/)[1]);
+    }
+  }
+  expect(titles.size).toBe(20);
+});

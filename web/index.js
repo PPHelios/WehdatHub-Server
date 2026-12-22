@@ -58,7 +58,6 @@ function mountWeb(app, { pool, config }) {
   // Behind the reverse proxy, req.ip is the client from X-Forwarded-For (rate limits); only that many hops are trusted.
   if (config.trustProxyHops > 0) app.set("trust proxy", config.trustProxyHops);
 
-  app.get("/robots.txt", (_req, res) => res.type("text/plain").send("User-agent: *\nDisallow: /app/\n"));
 
   const web = express.Router();
   web.use(securityHeaders);
