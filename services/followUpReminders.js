@@ -134,7 +134,10 @@ const leadMessages = (build, prefix, field, now) => async (client, broker, leads
       });
   }
   // Calls and viewings are not held by quiet hours: a reminder for 08:00 must not wait for the morning message.
-  return [[broker, { kind: "follow_up", dedupeKey: dedupe(prefix, leads, field), ...build(broker, leads), urgent: true }]];
+  const msg = build(broker, leads);
+  // A lead nobody holds reaches the managers: the message says so, so someone takes it.
+  if (leads.some((l) => l.unheld)) msg.body = `${L(broker, "⚠️ محدش ماسك الليد ده؛ حد يستلمه.", "⚠️ Nobody holds this lead; someone needs to take it.")}\n${msg.body}`;
+  return [[broker, { kind: "follow_up", dedupeKey: dedupe(prefix, leads, field), ...msg, urgent: true }]];
 };
 
 /** Stamps the locked rows and returns them whole, in the sweep's order. */
@@ -149,6 +152,22 @@ function viewingReminderMessage(broker, viewings) {
 
 /** How far ahead of a follow-up the job looks: the longest lead time anyone can pick. */
 const LOOK_AHEAD_MIN = 120;
+
+/**
+ * Who hears a reminder: the holder; for a private (VIP) lead the owner. A lead nobody holds (its broker left, or nobody took it
+ * yet) reminds every active manager and the owner, a private one the owner only, until someone holds it.
+ */
+async function reminderRecipients(client, owners, managers, row) {
+  if (row.assigned_broker_id || row.is_private) {
+    const one = await resolveReminderRecipient(client, owners, row);
+    return one ? [one] : [];
+  }
+  if (!managers.has(row.agency_id)) managers.set(row.agency_id, (await Notifications.managersOf(client, row.agency_id)).map((m) => m.id));
+  return managers.get(row.agency_id);
+}
+
+/** A lead nobody holds is due from at most a day ago: the first sweep after a release must not flood the managers with old items. */
+const UNHELD_SINCE = 24 * 60 * 60000;
 
 async function resolveReminderRecipient(client, owners, row) {
   // A private (VIP) lead is seen by the agency owner only (lib/visibility.js): its reminder goes to the owner, never to another broker.
@@ -185,12 +204,14 @@ async function attachListings(client, rows) {
 async function remindDue(pool, { now = new Date(), limit = BATCH } = {}) {
   const lookAhead = new Date(now.getTime() + LOOK_AHEAD_MIN * 60000).toISOString();
   const nowIso = now.toISOString();
+  const unheldSince = new Date(now.getTime() - UNHELD_SINCE).toISOString();
   const select = async (client) => {
     const { rows } = await client.query(
       `SELECT leads.*, b.notify_prefs AS broker_prefs FROM leads
-         JOIN brokers b ON b.id = leads.assigned_broker_id AND b.agency_id = leads.agency_id
+         LEFT JOIN brokers b ON b.id = leads.assigned_broker_id AND b.agency_id = leads.agency_id
         WHERE ${Vis.allLeads()} AND leads.follow_up_status = 'open' AND leads.next_follow_up_at <= $1
-          AND leads.assigned_broker_id IS NOT NULL AND leads.stage NOT IN ${Stages.CLOSED_SQL}
+          AND (leads.assigned_broker_id IS NOT NULL OR leads.next_follow_up_at >= $5::timestamptz)
+          AND leads.stage NOT IN ${Stages.CLOSED_SQL}
           AND EXISTS (
             SELECT 1 FROM unnest(coalesce(
               (SELECT array_agg(m) FROM unnest($3::int[]) AS allowed(m)
@@ -199,17 +220,19 @@ async function remindDue(pool, { now = new Date(), limit = BATCH } = {}) {
                AND leads.next_follow_up_at <= $4::timestamptz + m * interval '1 minute'
           )
         ORDER BY leads.next_follow_up_at, leads.id LIMIT $2 FOR UPDATE OF leads SKIP LOCKED`,
-      [lookAhead, limit, Notifications.REMINDER_MINUTES, nowIso]
+      [lookAhead, limit, Notifications.REMINDER_MINUTES, nowIso, unheldSince]
     );
     const out = [];
     const owners = new Map();
+    const managers = new Map();
     for (const r of rows) {
-      const recipientId = await resolveReminderRecipient(client, owners, r);
-      if (!recipientId) continue;
+      const unheld = !r.assigned_broker_id;
       const due = dueReminderSteps(r.follow_up_reminded_steps, r.broker_prefs, r.next_follow_up_at, now);
       if (!due) continue;
       delete r.broker_prefs;
-      out.push({ ...r, assigned_broker_id: recipientId, steps: due.steps, reminder_key: `${new Date(r.next_follow_up_at).toISOString()}#${due.passed.join("-")}` });
+      for (const recipientId of await reminderRecipients(client, owners, managers, r)) {
+        out.push({ ...r, unheld, assigned_broker_id: recipientId, steps: due.steps, reminder_key: `${new Date(r.next_follow_up_at).toISOString()}#${due.passed.join("-")}` });
+      }
     }
     await attachListings(client, out);
     return out;
@@ -244,12 +267,12 @@ async function remindDue(pool, { now = new Date(), limit = BATCH } = {}) {
               b.notify_prefs AS broker_prefs
          FROM viewings v
          JOIN leads ON leads.id = v.lead_id AND leads.agency_id = v.agency_id
-         JOIN brokers b ON b.id = leads.assigned_broker_id AND b.agency_id = leads.agency_id
+         LEFT JOIN brokers b ON b.id = leads.assigned_broker_id AND b.agency_id = leads.agency_id
         WHERE ${Vis.allLeads()}
           AND v.status IN ('proposed', 'confirmed')
           AND v.starts_at > $4::timestamptz
           AND v.starts_at <= $1
-          AND leads.assigned_broker_id IS NOT NULL
+          AND (leads.assigned_broker_id IS NOT NULL OR v.starts_at >= $5::timestamptz)
           AND leads.stage NOT IN ${Stages.CLOSED_SQL}
           AND (leads.follow_up_status = 'open' AND leads.follow_up_kind = 'viewing' AND leads.next_follow_up_at = v.starts_at) IS NOT TRUE
           -- A showing marked done keeps its booking row (services/leads.js HOME_SHOWING_AT).
@@ -263,18 +286,19 @@ async function remindDue(pool, { now = new Date(), limit = BATCH } = {}) {
                AND v.starts_at <= $4::timestamptz + m * interval '1 minute'
           )
         ORDER BY v.starts_at, v.id LIMIT $2 FOR UPDATE OF v SKIP LOCKED`,
-      [lookAhead, limit, Notifications.REMINDER_MINUTES, nowIso]
+      [lookAhead, limit, Notifications.REMINDER_MINUTES, nowIso, unheldSince]
     );
     const out = [];
     const owners = new Map();
+    const managers = new Map();
     for (const r of rows) {
-      const recipientId = await resolveReminderRecipient(client, owners, r);
-      if (!recipientId) continue;
+      const unheld = !r.assigned_broker_id;
       const due = dueReminderSteps(r.reminded_steps, r.broker_prefs, r.viewing_starts_at, now);
       if (!due) continue;
       delete r.broker_prefs;
-      out.push({
+      for (const recipientId of await reminderRecipients(client, owners, managers, r)) out.push({
         ...r,
+        unheld,
         assigned_broker_id: recipientId,
         follow_up_listing_id: r.viewing_listing_id,
         next_follow_up_at: r.viewing_starts_at,

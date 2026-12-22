@@ -10,7 +10,7 @@ const RateLimit = require("../lib/rateLimit");
 const Policy = require("../lib/notificationPolicy");
 const Notifications = require("../lib/notifications");
 
-const STATUS = { plan_feature: 403, forbidden: 403, not_found: 404, rank: 403, phone_taken: 409, already_member: 409, seats: 402, self: 409, active: 409, has_records: 409, same: 409, team_lead_nested: 409, team_lead_not_found: 404, linked: 409, inactive: 409 };
+const STATUS = { plan_feature: 403, forbidden: 403, not_found: 404, rank: 403, phone_taken: 409, already_member: 409, seats: 402, self: 409, active: 409, has_records: 409, same: 409, team_lead_nested: 409, team_lead_not_found: 404, linked: 409, inactive: 409, former_member: 409, number_moved: 409, owner: 403 };
 const UUID = /^[0-9a-f-]{36}$/i;
 const fail = (res, error) => res.status(STATUS[error] || 422).json({ error });
 
@@ -19,7 +19,7 @@ function register(api, { pool }) {
   api.get("/team/former", async (req, res) => {
     const team = await Team.listTeam(pool, req.session.broker);
     if (!team) return fail(res, "forbidden");
-    return res.json({ items: team.filter((b) => !b.is_active).map((b) => ({ id: b.id, name: b.name, role: b.role, deactivatedAt: b.deactivated_at })) });
+    return res.json({ items: team.filter((b) => !b.is_active).map((b) => ({ id: b.id, name: b.name, role: b.role, deactivatedAt: b.deactivated_at, canManage: b.canManage, numberMoved: !b.phone_number })) });
   });
 
   // The agency's notification policy (owner and managers), same rules as the website's Team page: a manager cannot change what the owner locked.
@@ -60,7 +60,9 @@ function register(api, { pool }) {
     if (!Authz.isManager(req.session.broker)) return fail(res, "forbidden");
     const rl = await RateLimit.hit(pool, `team_invite:agency:${req.session.broker.agency_id}`, { limit: 30, windowSec: 24 * 3600 }); // same as the website
     if (!rl.allowed) return res.set("Retry-After", String(rl.retryAfterSec)).status(429).json({ error: "too_many" });
-    const r = await Team.invite(pool, req.session.broker, { name: req.body?.name, phone: req.body?.phone, role: req.body?.role, lang: req.body?.lang });
+    const r = await Team.invite(pool, req.session.broker, { name: req.body?.name, phone: req.body?.phone, role: req.body?.role, lang: req.body?.lang, samePerson: req.body?.samePerson });
+    // A former member's number: the app asks "same person?" and sends samePerson. An older app shows the error text, which says to restore from the suspended list.
+    if (r.error === "former_member") return res.status(409).json({ error: r.error, name: r.name });
     if (r.error) return fail(res, r.error);
     return res.json({ ok: true, created: r.created, broker: { id: r.broker.id, name: r.broker.name, role: r.broker.role }, url: r.url, noBot: Boolean(r.noBot) });
   });
@@ -116,7 +118,7 @@ function register(api, { pool }) {
 
   api.post("/team/:id/deactivate", async (req, res) => {
     const r = await Team.deactivate(pool, req.session.broker, req.params.id);
-    return r.error ? fail(res, r.error) : res.json({ ok: true });
+    return r.error ? fail(res, r.error) : res.json({ ok: true, released: r.released || 0 });
   });
 
   // Undo of a deactivation: the broker is active again and gets back the leads it released (never ones reassigned since).

@@ -170,6 +170,7 @@
   | `198_lead_matches_actions.sql` | Adds `shortlisted` status, `dismiss_reason`, and `updated_at` to `lead_matches`. |
   | `199_flyer_cache_documents.sql` | Clears `flyer_cache` on units whose only images are internal (`document` / `unrelated`), so old flyers with contracts are made again. |
   | `200_wa_codes_usage.sql` | WhatsApp sign-in/sign-up with a typed code (`code_hash`, `code_expires_at`, `code_attempts`, `fail_reason`), monthly message counter `wa_usage`; clears old poll tokens. |
+  | `201_broker_former_phone.sql` | `brokers.phone_number` may be empty; `brokers.former_phone` keeps the number of a suspended member whose number was released for a new member (services/team.js `releaseNumber`), so their account can be restored without it. |
 
 * **Non-Blocking Port Binding:** The HTTP server (`app.listen`) must bind immediately to `process.env.PORT` to satisfy Render health probes within the platform's timeout window. Heavy initialization tasks (font loading, recovery routines) must run asynchronously in the background.
 * **Graceful Termination & Drain Protocol:** On `SIGTERM` or `SIGINT`, the service enters a draining state:
@@ -194,7 +195,8 @@ The database runs on PostgreSQL (Supabase) with the `pg_trgm`, `pgcrypto` and `u
   - `slug` is the first path segment of public unit pages. It is derived once from the Latin letters and digits of the name (`domain/slug.js` `baseSlug`, SQL twin `agency_slug_base`; Arabic-only or reserved names get `agency-<id prefix>`), or set in the onboarding file, and it never changes on rename, so shared links survive. Reserved first segments (`RESERVED_SLUGS`: app, api, auth, webhook, health, static, …) can never be slugs.
 * **`brokers`**: Identity and WhatsApp phone mapping.
   - *Invariant:* Always reference `brokers.phone_number` and `brokers.phone_normalized`. Lookups must match against `phone_normalized`.
-  - Columns: `id`, `agency_id`, `name`, `phone_number`, `phone_normalized`, `contact_phone`, `role`, `is_active`, `preferred_lang`, `last_active_at`.
+  - Columns: `id`, `agency_id`, `name`, `phone_number`, `phone_normalized`, `contact_phone`, `role`, `is_active`, `preferred_lang`, `last_active_at`, `former_phone`.
+  - A suspended member's number can be released (migration 201): `phone_number` becomes NULL and the old value moves to `former_phone`; such a record cannot be restored. Active members always have a `phone_number`.
 * **`projects`**: Master developer portfolios (`id`, `agency_id`, `name`, `developer_name`, `location`, `district`, `city`, `collateral`, `media`).
 
 #### B. Inventory & Media

@@ -22,22 +22,21 @@ const INVITE_ROLES = ["broker", "manager", "data_entry"];
 const ADD_ROLES = [...INVITE_ROLES, "team_lead"];
 const isManager = (b) => MANAGER_ROLES.includes(String(b?.role || "").toLowerCase());
 const TOP_ROLES = ["admin", "owner"];
-/** A manager may act on brokers and managers; only an admin or owner may act on an admin or owner. */
-const mayActOn = (actor, targetRole) =>
-  !TOP_ROLES.includes(String(targetRole || "").toLowerCase()) || TOP_ROLES.includes(String(actor?.role || "").toLowerCase());
+const mayActOn = (actor, target) => require("../lib/authz").mayActOnMember(actor, target);
 
 /** The agency's brokers with what the team page shows (no client data): active by name, then former brokers, longest gone last. Never deleted. */
 async function listTeam(pool, manager) {
   if (!isManager(manager)) return null;
   const { rows } = await pool.query(
-    `SELECT b.id, b.name, b.role, b.is_active, b.phone_number, b.preferred_lang, b.last_active_at, b.telegram_linked_at,
+    `SELECT b.id, b.name, b.role, b.is_active, b.phone_number, b.former_phone, b.preferred_lang, b.last_active_at, b.telegram_linked_at,
             b.away_until, b.deactivated_at, b.notify_prefs, b.target_deals, b.target_commission, b.commission_rate_pct, b.can_record_money, b.team_lead_id, b.avatar_path, (b.telegram_chat_id IS NOT NULL) AS telegram,
             (SELECT max(t.expires_at) FROM telegram_link_tokens t WHERE t.broker_id = b.id AND t.used_at IS NULL AND t.expires_at > NOW()) AS link_until
        FROM brokers b WHERE b.agency_id = $1
       ORDER BY b.is_active DESC, CASE WHEN b.is_active THEN b.name END, b.deactivated_at DESC NULLS LAST, b.name`,
     [manager.agency_id]
   );
-  return rows;
+  // canManage: the clients hide the actions the server would refuse (services: mayActOn).
+  return rows.map((r) => ({ ...r, canManage: r.id !== manager.id && mayActOn(manager, r) }));
 }
 
 /**
@@ -77,7 +76,7 @@ async function teamBoard(pool, broker) {
   return members.map((m) => {
     const c = counts.get(m.id) || {};
     const away = m.away_until && new Date(m.away_until) > new Date();
-    return { id: m.id, name: m.name, role: m.role, teamLeadId: m.team_lead_id || null, avatarUrl: hidesAvatar(m.role) ? null : require("../lib/supabase").photoUrl(m.avatar_path), me: m.id === broker.id, away: Boolean(away), open: c.open || 0, overdue: c.overdue || 0, soon: c.soon || 0 };
+    return { id: m.id, name: m.name, role: m.role, canManage: manager && m.id !== broker.id && mayActOn(broker, m), teamLeadId: m.team_lead_id || null, avatarUrl: hidesAvatar(m.role) ? null : require("../lib/supabase").photoUrl(m.avatar_path), me: m.id === broker.id, away: Boolean(away), open: c.open || 0, overdue: c.overdue || 0, soon: c.soon || 0 };
   });
 }
 
@@ -87,11 +86,12 @@ async function teamBoard(pool, broker) {
  */
 async function startLinkFor(pool, manager, brokerId, { username = getConfig().telegram.botUsername } = {}) {
   if (!isManager(manager)) return { error: "forbidden" };
-  if (!TgLink.startLink(username, "x")) return { error: "no_bot" };
   const { rows } = await pool.query("SELECT id, agency_id, name, role, phone_number, is_active, telegram_chat_id FROM brokers WHERE id = $1 AND agency_id = $2", [brokerId, manager.agency_id]);
   const broker = rows[0];
   if (!broker) return { error: "not_found" };
-  if (!mayActOn(manager, broker.role)) return { error: "rank" };
+  // Rank first, so a manager learns nothing more about a member they may not act on.
+  if (!mayActOn(manager, broker)) return { error: "rank" };
+  if (!TgLink.startLink(username, "x")) return { error: "no_bot" };
   if (!broker.is_active) return { error: "inactive" };
   if (broker.telegram_chat_id) return { error: "linked" };
   return { url: TgLink.startLink(username, await TgLink.issueLinkToken(pool, broker)), broker };
@@ -106,9 +106,24 @@ function withSeatLock(pool, agencyId, work) {
 }
 
 /**
- * Adds a broker to the manager's agency (or reactivates one of theirs with that mobile) and returns their start link.
- * @param {Object} input - { name, phone, role, lang }
- * @returns {Promise<{ ok: true, broker, url, created } | { error }>}
+ * Gives a suspended member's number back: it moves to former_phone, Telegram is unlinked, name and history stay. That record can
+ * never be restored or undone afterwards (number_moved).
+ */
+async function releaseNumber(client, brokerId) {
+  await client.query(
+    `UPDATE brokers SET former_phone = phone_number, phone_number = NULL, telegram_user_id = NULL, telegram_chat_id = NULL, telegram_linked_at = NULL
+      WHERE id = $1 AND NOT is_active AND phone_number IS NOT NULL`,
+    [brokerId]
+  );
+  await client.query("UPDATE telegram_link_tokens SET used_at = NOW() WHERE broker_id = $1 AND used_at IS NULL", [brokerId]);
+}
+
+/**
+ * Adds a member to the manager's agency and returns their start link. A number that belonged to one of ours who left returns
+ * { error: "former_member", name } until input.samePerson says: true brings that person back with no old access, false starts a
+ * new member and releases the number from the old record. A number freed by someone who left another agency joins as new here.
+ * @param {Object} input - { name, phone, role, lang, samePerson }
+ * @returns {Promise<{ ok: true, broker, url, created } | { error, name? }>}
  */
 async function invite(pool, manager, input = {}, opts = {}) {
   if (!isManager(manager)) return { error: "forbidden" };
@@ -123,21 +138,39 @@ async function invite(pool, manager, input = {}, opts = {}) {
   // Only the agency owner adds managers; managers add brokers.
   if (role === "manager" && !isAgencyOwner(manager)) return { error: "forbidden" };
   const lang = input.lang === "en" ? "en" : "ar";
+  const same = input.samePerson === true || input.samePerson === "1" || input.samePerson === "true" ? true
+    : input.samePerson === false || input.samePerson === "0" || input.samePerson === "false" ? false : null;
   const result = await withSeatLock(pool, manager.agency_id, async (client) => {
-    const { rows: found } = await client.query("SELECT id, agency_id, role, is_active FROM brokers WHERE phone_normalized = $1", [digits]);
-    if (found[0] && found[0].agency_id !== manager.agency_id) return { error: "phone_taken" };
-    if (found[0] && !mayActOn(manager, found[0].role)) return { error: "rank" };
-    // An invite re-sets the role of a returning member, so a manager may not use it on a peer manager.
-    if (found[0] && String(found[0].role || "").toLowerCase() === "manager" && !isAgencyOwner(manager)) return { error: "rank" };
-    // Someone already active on the team is never renamed or re-roled by an invite (it only brings back a deactivated member).
-    if (found[0] && found[0].is_active) return { error: "already_member" };
-    // A new or returning broker takes a seat; the plan's seats are the ceiling (existing ones are never removed).
+    const { rows: found } = await client.query("SELECT id, agency_id, name, role, is_active FROM brokers WHERE phone_normalized = $1 FOR UPDATE", [digits]);
+    let old = found[0] || null;
+    if (old && old.agency_id !== manager.agency_id) {
+      // Someone who left another agency: the number moves to a new member here; an active one elsewhere stays theirs.
+      if (old.is_active) return { error: "phone_taken" };
+      await releaseNumber(client, old.id);
+      old = null;
+    }
+    if (old && !mayActOn(manager, old)) return { error: "rank" };
+    // Someone already active on the team is never renamed or re-roled by an invite (it only brings back a former member).
+    if (old && old.is_active) return { error: "already_member" };
+    // A former member of ours: the manager says whether this is the same person before anything changes.
+    if (old && same === null) return { error: "former_member", name: old.name };
+    if (old && same === false) {
+      await releaseNumber(client, old.id);
+      old = null;
+    }
+    // A new or returning member takes a seat; the plan's seats are the ceiling (existing ones are never removed).
     if (!(await Billing.seatAvailable(client, manager.agency_id))) return { error: "seats" };
-    if (found[0]) {
-      // One of ours: bring them back; an admin or owner keeps their role.
-      const keep = !ADD_ROLES.includes(String(found[0].role || "").toLowerCase());
-      await client.query("UPDATE brokers SET name = $2, role = CASE WHEN $4 THEN role ELSE $3 END, is_active = true, deactivated_at = NULL WHERE id = $1", [found[0].id, name, role, keep]);
-      return { brokerId: found[0].id, created: false };
+    if (old) {
+      // The same person comes back with the invited role and none of their old access: no money permission, no Telegram, no team.
+      await client.query(
+        `UPDATE brokers SET name = $2, role = $3, is_active = true, deactivated_at = NULL, can_record_money = false,
+                telegram_user_id = NULL, telegram_chat_id = NULL, telegram_linked_at = NULL, team_lead_id = NULL WHERE id = $1`,
+        [old.id, name, role]
+      );
+      await client.query("UPDATE telegram_link_tokens SET used_at = NOW() WHERE broker_id = $1 AND used_at IS NULL", [old.id]);
+      await client.query("UPDATE broker_team_history SET to_at = now() WHERE (broker_id = $1 OR team_lead_id = $1) AND to_at IS NULL", [old.id]);
+      await client.query("UPDATE brokers SET team_lead_id = NULL WHERE team_lead_id = $1 AND agency_id = $2", [old.id, manager.agency_id]);
+      return { brokerId: old.id, created: false };
     }
     const { rows } = await client.query(
       `INSERT INTO brokers (agency_id, phone_number, name, role, preferred_lang, is_active) VALUES ($1, $2, $3, $4, $5, true) RETURNING id`,
@@ -158,9 +191,9 @@ async function deactivate(pool, manager, brokerId, { now = new Date() } = {}) {
   if (!isManager(manager)) return { error: "forbidden" };
   if (!UUID_RE.test(String(brokerId || ""))) return { error: "not_found" };
   if (brokerId === manager.id) return { error: "self" };
-  const { rows } = await pool.query("SELECT role FROM brokers WHERE id = $1 AND agency_id = $2", [brokerId, manager.agency_id]);
+  const { rows } = await pool.query("SELECT id, role FROM brokers WHERE id = $1 AND agency_id = $2", [brokerId, manager.agency_id]);
   if (!rows[0]) return { error: "not_found" };
-  if (!mayActOn(manager, rows[0].role)) return { error: "rank" };
+  if (!mayActOn(manager, rows[0])) return { error: "rank" };
   const out = await Brokers.deactivateBroker(pool, { agencyId: manager.agency_id, brokerId, actorId: manager.id, now });
   forgetWorkspace(manager.agency_id);
   return out;
@@ -171,9 +204,13 @@ async function deactivate(pool, manager, brokerId, { now = new Date() } = {}) {
  * (services/leads.js restoreBrokerLeads: not the ones a manager reassigned since). Returns { ok, broker, restored } | { error }.
  */
 async function undoDeactivate(pool, manager, brokerId, { now = new Date() } = {}) {
+  if (!UUID_RE.test(String(brokerId || ""))) return { error: "not_found" };
+  // Read before reactivating: only this suspension's releases come back, never an older one.
+  const since = (await pool.query("SELECT deactivated_at FROM brokers WHERE id = $1 AND agency_id = $2", [brokerId, manager.agency_id])).rows[0]?.deactivated_at || null;
   const result = await reactivate(pool, manager, brokerId);
   if (result.error) return result;
-  const { count } = await Leads.restoreBrokerLeads(pool, manager.agency_id, brokerId, { actorId: manager.id, now });
+  if (!since) return { ...result, restored: 0 };
+  const { count } = await Leads.restoreBrokerLeads(pool, manager.agency_id, brokerId, { actorId: manager.id, now, since });
   return { ...result, restored: count };
 }
 
@@ -182,11 +219,12 @@ async function reactivate(pool, manager, brokerId) {
   if (!isManager(manager)) return { error: "forbidden" };
   if (!UUID_RE.test(String(brokerId || ""))) return { error: "not_found" };
   const result = await withSeatLock(pool, manager.agency_id, async (client) => {
-    const { rows } = await client.query("SELECT id, name, role, is_active FROM brokers WHERE id = $1 AND agency_id = $2", [brokerId, manager.agency_id]);
+    const { rows } = await client.query("SELECT id, name, role, is_active, phone_number FROM brokers WHERE id = $1 AND agency_id = $2 FOR UPDATE", [brokerId, manager.agency_id]);
     const b = rows[0];
     if (!b) return { error: "not_found" };
-    if (!mayActOn(manager, b.role)) return { error: "rank" };
+    if (!mayActOn(manager, b)) return { error: "rank" };
     if (b.is_active) return { ok: true, broker: b };
+    if (!b.phone_number) return { error: "number_moved" };
     if (!(await Billing.seatAvailable(client, manager.agency_id))) return { error: "seats" };
     await client.query("UPDATE brokers SET is_active = true, deactivated_at = NULL WHERE id = $1", [brokerId]);
     return { ok: true, broker: b };
@@ -196,8 +234,8 @@ async function reactivate(pool, manager, brokerId) {
 }
 
 /**
- * Deletes a DEACTIVATED broker for good (never themselves, never a role above the actor's). A broker who still owns deals or
- * listings cannot be erased (the database refuses); they stay deactivated: { error: "has_records" }.
+ * Deletes a suspended member for good, only when the invitation was never used (never themselves, never a role above the
+ * actor's). Anyone who used the account, or who still owns deals or listings (the database refuses), stays suspended: { error: "has_records" }.
  */
 async function remove(pool, manager, brokerId) {
   if (!isManager(manager)) return { error: "forbidden" };
@@ -206,8 +244,20 @@ async function remove(pool, manager, brokerId) {
   const { rows } = await pool.query("SELECT id, name, role, is_active FROM brokers WHERE id = $1 AND agency_id = $2", [brokerId, manager.agency_id]);
   const b = rows[0];
   if (!b) return { error: "not_found" };
-  if (!mayActOn(manager, b.role)) return { error: "rank" };
+  if (!mayActOn(manager, b)) return { error: "rank" };
   if (b.is_active) return { error: "active" };
+  // Only an invitation nobody used is erased: once someone linked Telegram, signed in, or has any lead history, saved request or
+  // team history, the record stays (suspended), so a saved client request or past work is never lost.
+  const { rows: used } = await pool.query(
+    `SELECT (b.telegram_linked_at IS NOT NULL OR b.telegram_chat_id IS NOT NULL
+             OR EXISTS (SELECT 1 FROM web_sessions s WHERE s.broker_id = b.id)
+             OR EXISTS (SELECT 1 FROM lead_events e WHERE e.agency_id = b.agency_id AND e.broker_id = b.id)
+             OR EXISTS (SELECT 1 FROM saved_searches q WHERE q.agency_id = b.agency_id AND q.broker_id = b.id)
+             OR EXISTS (SELECT 1 FROM broker_team_history h WHERE h.broker_id = b.id OR h.team_lead_id = b.id)) AS used
+       FROM brokers b WHERE b.id = $1`,
+    [brokerId]
+  );
+  if (used[0]?.used) return { error: "has_records" };
   forgetWorkspace(manager.agency_id);
   try {
     await pool.query("DELETE FROM brokers WHERE id = $1 AND agency_id = $2 AND NOT is_active", [brokerId, manager.agency_id]);
@@ -216,6 +266,12 @@ async function remove(pool, manager, brokerId) {
     throw e;
   }
   return { ok: true, broker: b };
+}
+
+/** A member promoted to manager or team lead is no longer under a team lead: the link goes and its history row closes. */
+async function leaveTeam(db, agencyId, brokerId) {
+  await db.query("UPDATE broker_team_history SET to_at = now() WHERE broker_id = $1 AND agency_id = $2 AND to_at IS NULL", [brokerId, agencyId]);
+  await db.query("UPDATE brokers SET team_lead_id = NULL WHERE id = $1 AND agency_id = $2", [brokerId, agencyId]);
 }
 
 /** The message a manager sends a new broker from their own WhatsApp: what WehdatHub is and the start link. */
@@ -242,6 +298,7 @@ async function changeRole(pool, owner, brokerId, newRole) {
   if (TOP_ROLES.includes(from)) return { error: "rank" };
   if (from === newRole) return { error: "same" };
   await pool.query("UPDATE brokers SET role = $2 WHERE id = $1", [brokerId, newRole]);
+  if (newRole === "manager") await leaveTeam(pool, owner.agency_id, brokerId);
   return { ok: true, broker: rows[0], from, to: newRole };
 }
 
@@ -264,6 +321,7 @@ async function setTeamLeadRole(pool, manager, brokerId, on) {
   if (!on && from !== "team_lead") return { error: "same" };
   const to = on ? "team_lead" : "broker";
   await pool.query("UPDATE brokers SET role = $2 WHERE id = $1", [brokerId, to]);
+  if (on) await leaveTeam(pool, manager.agency_id, brokerId);
   if (!on) {
     await pool.query("UPDATE broker_team_history SET to_at = now() WHERE team_lead_id = $1 AND agency_id = $2 AND to_at IS NULL", [brokerId, manager.agency_id]);
     await pool.query("UPDATE brokers SET team_lead_id = NULL WHERE team_lead_id = $1 AND agency_id = $2", [brokerId, manager.agency_id]);
