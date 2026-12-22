@@ -2191,6 +2191,9 @@ label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { bo
 .ui-notice-body p { margin: 0; }
 .ui-notice-body strong + p { margin-block-start: 2px; }
 .ui-notice-action { flex: none; }
+/* On a phone the button drops under the message instead of squeezing it. */
+.ui-notice:has(> .ui-notice-action) { flex-wrap: wrap; }
+.ui-notice:has(> .ui-notice-action) > .ui-notice-body { flex-basis: 12rem; }
 .ui-card.ui-notice, .ui-notice.stack, .ui-notice:has(> :is(h2, p, ul, ol)) { display: grid; gap: var(--ui-2); align-items: stretch; }
 .ui-card.ui-notice > :is(h2, h3, p, ul), .ui-notice:has(> :is(h2, p)) > :is(h2, p) { margin: 0; }
 .acc-body > .ui-card, .proj-fold > .ui-card { border: 0; padding: 0; box-shadow: none; background: transparent; border-radius: 0; }
