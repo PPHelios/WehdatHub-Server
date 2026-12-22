@@ -2880,7 +2880,7 @@ ALTER TABLE notifications ADD CONSTRAINT notifications_reason_check CHECK ((reas
 ALTER TABLE notifications ADD CONSTRAINT notifications_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'held'::text, 'queued'::text, 'sent'::text, 'failed'::text, 'skipped'::text])));
 ALTER TABLE notifications ADD CONSTRAINT notifications_url_check CHECK (((url IS NULL) OR (url ~~ '/app/%'::text)));
 ALTER TABLE ops_daily ADD CONSTRAINT ops_daily_kind_check CHECK ((kind = ANY (ARRAY['job'::text, 'route'::text])));
-ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_kind_check CHECK ((kind = 'rename'::text));
+ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_kind_check CHECK ((kind = ANY (ARRAY['rename'::text, 'phone'::text])));
 ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])));
 ALTER TABLE passkey_challenges ADD CONSTRAINT passkey_challenges_kind_check CHECK ((kind = ANY (ARRAY['register'::text, 'login'::text])));
 ALTER TABLE payments ADD CONSTRAINT payments_amount_egp_check CHECK ((amount_egp > 0));
@@ -2965,7 +2965,7 @@ ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_owner_name_check CHECK ((
 ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_phone_e164_check CHECK ((length(phone_e164) <= 20));
 ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_tier_check CHECK ((tier = ANY (ARRAY['solo'::text, 'team'::text])));
 ALTER TABLE unit_access_requests ADD CONSTRAINT unit_access_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'declined'::text])));
-ALTER TABLE unit_owner_events ADD CONSTRAINT unit_owner_events_kind_check CHECK ((kind = ANY (ARRAY['created'::text, 'edited'::text, 'note'::text, 'flag'::text, 'unit_linked'::text, 'unit_moved_in'::text, 'unit_moved_out'::text, 'rename_requested'::text, 'rename_approved'::text, 'rename_rejected'::text])));
+ALTER TABLE unit_owner_events ADD CONSTRAINT unit_owner_events_kind_check CHECK ((kind = ANY (ARRAY['created'::text, 'edited'::text, 'note'::text, 'flag'::text, 'unit_linked'::text, 'unit_moved_in'::text, 'unit_moved_out'::text, 'rename_requested'::text, 'rename_approved'::text, 'rename_rejected'::text, 'phone_requested'::text, 'phone_rejected'::text])));
 ALTER TABLE unit_photo_uploads ADD CONSTRAINT unit_photo_uploads_key_check CHECK (((length(key) >= 8) AND (length(key) <= 64)));
 ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_kind_check CHECK ((kind = ANY (ARRAY['price_change'::text, 'sold'::text, 'unavailable'::text])));
 ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_status_check CHECK ((status = ANY (ARRAY['open'::text, 'resolved'::text, 'dismissed'::text])));

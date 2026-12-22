@@ -105,27 +105,33 @@ async function approversFor(db, owner) {
   return q(["owner"]);
 }
 
-/** Asks for a new name. One pending request per owner and name; the approvers are told. → the request id (or null when one is already waiting) */
-async function requestRename(db, broker, owner, newName, { listing = null } = {}) {
-  const next = clean(newName, 120);
+/** Asks for a new name or phone. One pending request per owner and value; the approvers are told. → the request id (or null when one is already waiting) */
+async function requestChange(db, broker, owner, kind, value, { listing = null } = {}) {
+  const phone = kind === "phone";
+  const next = phone ? value : clean(value, 120);
   if (!next) return null;
+  const old = phone ? (owner.phones || [])[0] || null : owner.name;
   const ins = await db.query(
-    `INSERT INTO owner_change_requests (agency_id, owner_id, kind, old_value, new_value, requested_by, listing_id) VALUES ($1, $2, 'rename', $3, $4, $5, $6)
+    `INSERT INTO owner_change_requests (agency_id, owner_id, kind, old_value, new_value, requested_by, listing_id) VALUES ($1, $2, $3, $4, $5, $6, $7)
      ON CONFLICT (owner_id, lower(new_value)) WHERE status = 'pending' DO NOTHING RETURNING id`,
-    [broker.agency_id, owner.id, owner.name, next, broker.id, listing?.id || null]
+    [broker.agency_id, owner.id, kind, old, next, broker.id, listing?.id || null]
   );
   if (!ins.rows[0]) return null;
-  await addEvent(db, broker.agency_id, owner.id, broker.id, "rename_requested", { name: next });
+  await addEvent(db, broker.agency_id, owner.id, broker.id, phone ? "phone_requested" : "rename_requested", phone ? { phone_from: old, phone_to: next } : { name: next });
   // A unit saved with the typed name goes back to the saved name until the request is approved.
-  if (listing?.id) await db.query("UPDATE listings SET details = details || jsonb_build_object('owner_name', $3::text) WHERE id = $1 AND agency_id = $2 AND $3::text IS NOT NULL", [listing.id, broker.agency_id, owner.name]);
+  if (!phone && listing?.id) await db.query("UPDATE listings SET details = details || jsonb_build_object('owner_name', $3::text) WHERE id = $1 AND agency_id = $2 AND $3::text IS NOT NULL", [listing.id, broker.agency_id, owner.name]);
   try {
     const Notifications = require("../lib/notifications");
+    // The alert carries no phone numbers.
+    const what = phone ? `change the phone of ${owner.code || "an owner"}` : `rename ${owner.code || "an owner"}: ${owner.name || "—"} → ${next}`;
     for (const a of await approversFor(db, owner)) {
-      await Notifications.notifyBroker(db, a, { kind: "manager_alert", dedupeKey: `owner_rename:${ins.rows[0].id}:${a.id}`, title: `✏️ ${broker.name || "A broker"} asks to rename ${owner.code || "an owner"}: ${owner.name || "—"} → ${next}`, body: "Approve or reject it under Owners → Name requests.", url: "/app/owners/requests" }).catch(() => {});
+      await Notifications.notifyBroker(db, a, { kind: "manager_alert", dedupeKey: `owner_${kind}:${ins.rows[0].id}:${a.id}`, title: `✏️ ${broker.name || "A broker"} asks to ${what}`, body: "Approve or reject it under Owners → Name requests.", url: "/app/owners/requests" }).catch(() => {});
     }
   } catch { /* the request is saved; a missed alert is not an error */ }
   return ins.rows[0].id;
 }
+
+const requestRename = (db, broker, owner, newName, opts) => requestChange(db, broker, owner, "rename", newName, opts);
 
 /** May this person decide requests for this owner? The agency owner always; data entry for non-VIP owners (switch on); a manager only when the agency has no data entry. */
 async function canDecide(pool, viewer, owner) {
@@ -144,7 +150,7 @@ async function canDecide(pool, viewer, owner) {
 /** The pending requests this person may decide. */
 async function pendingFor(pool, viewer) {
   const { rows } = await pool.query(
-    `SELECT r.id, r.owner_id, r.old_value, r.new_value, r.created_at, o.code, o.is_private, o.agency_id, b.name AS requested_by_name
+    `SELECT r.id, r.kind, r.owner_id, r.old_value, r.new_value, r.created_at, o.code, o.is_private, o.agency_id, b.name AS requested_by_name
        FROM owner_change_requests r JOIN unit_owners o ON o.id = r.owner_id LEFT JOIN brokers b ON b.id = r.requested_by
       WHERE r.agency_id = $1 AND r.status = 'pending' ORDER BY r.created_at LIMIT 200`,
     [viewer.agency_id]
@@ -162,21 +168,32 @@ async function decideRequest(pool, viewer, requestId, approve) {
   if (!r) return { error: "not_found" };
   if (r.status !== "pending") return { error: "decided" };
   if (!(await canDecide(pool, viewer, { agency_id: r.agency_id, is_private: r.is_private }))) return { error: "forbidden" };
-  // The status and the new name change together or not at all.
+  // The status and the new value change together or not at all.
+  const phone = r.kind === "phone";
+  if (approve && phone) {
+    const { rows: clash } = await pool.query("SELECT 1 FROM unit_owners WHERE agency_id = $1 AND phones @> ARRAY[$2]::text[] AND id <> $3 LIMIT 1", [r.agency_id, r.new_value, r.owner_id]);
+    if (clash.length) return { error: "duplicate" };
+  }
   const lost = await withTransaction(pool, async (db) => {
     const upd = await db.query("UPDATE owner_change_requests SET status = $2, decided_by = $3, decided_at = now() WHERE id = $1 AND status = 'pending'", [r.id, approve ? "approved" : "rejected", viewer.id]);
     if (!upd.rowCount) return true;
-    if (approve) {
+    if (approve && phone) {
+      const { rows: cur } = await db.query("SELECT phones FROM unit_owners WHERE id = $1 AND agency_id = $2", [r.owner_id, r.agency_id]);
+      const phones = [r.new_value, ...(cur[0]?.phones || []).slice(1).filter((p) => p !== r.new_value)];
+      await db.query("UPDATE unit_owners SET phones = $3::text[], updated_at = now() WHERE id = $1 AND agency_id = $2", [r.owner_id, r.agency_id, phones]);
+      await addEvent(db, r.agency_id, r.owner_id, viewer.id, "edited", { phone_from: r.old_value, phone_to: r.new_value, approved_request: r.id });
+      if (!r.is_private) await db.query("UPDATE listings SET details = details || jsonb_build_object('owner_phone', $3::text), version = version + 1, updated_at = now() WHERE owner_id = $1 AND agency_id = $2", [r.owner_id, r.agency_id, `+${r.new_value}`]);
+    } else if (approve) {
       await db.query("UPDATE unit_owners SET name = $3, updated_at = now() WHERE id = $1 AND agency_id = $2", [r.owner_id, r.agency_id, r.new_value]);
       await addEvent(db, r.agency_id, r.owner_id, viewer.id, "edited", { name: r.new_value, approved_request: r.id });
       if (!r.is_private) await db.query("UPDATE listings SET details = details || jsonb_build_object('owner_name', $3::text) WHERE owner_id = $1 AND agency_id = $2 AND details ? 'owner_name'", [r.owner_id, r.agency_id, r.new_value]);
     } else {
-      await addEvent(db, r.agency_id, r.owner_id, viewer.id, "rename_rejected", { name: r.new_value });
+      await addEvent(db, r.agency_id, r.owner_id, viewer.id, phone ? "phone_rejected" : "rename_rejected", phone ? {} : { name: r.new_value });
     }
     return false;
   });
   if (lost) return { error: "decided" };
-  logOperation(pool, { agency_id: r.agency_id, broker_id: viewer.id, operation_type: approve ? "owner_rename_approved" : "owner_rename_rejected", status: "success", metadata: { request_id: r.id, owner_id: r.owner_id } });
+  logOperation(pool, { agency_id: r.agency_id, broker_id: viewer.id, operation_type: `owner_${r.kind}_${approve ? "approved" : "rejected"}`, status: "success", metadata: { request_id: r.id, owner_id: r.owner_id } });
   return { ok: true, approved: Boolean(approve) };
 }
 
@@ -428,7 +445,22 @@ async function history(pool, viewer, ownerId, { limit = 50 } = {}) {
       WHERE e.owner_id = $1 AND e.agency_id = $2 ORDER BY e.created_at DESC, e.id DESC LIMIT $3`,
     [ownerId, viewer.agency_id, limit]
   );
-  return rows;
+  if (isAgencyOwner(viewer)) return rows;
+  // Events about a unit are shown only when the viewer may see that unit.
+  const codes = [...new Set(rows.map((e) => e.data?.code).filter(Boolean))];
+  const scopeAll = codes.length ? await scopeIsAll(pool, viewer.agency_id) : false;
+  const seen = codes.length
+    ? new Set((await pool.query(`SELECT u.code FROM listings u WHERE u.agency_id = $1 AND u.code = ANY($2::text[]) AND ${Vis.units("u")}${brokerSees(viewer, scopeAll)}`, [viewer.agency_id, codes])).rows.map((u) => u.code))
+    : new Set();
+  const wide = seesAllOwners(viewer);
+  return rows
+    .filter((e) => !String(e.kind).startsWith("unit_") || seen.has(e.data?.code))
+    .map((e) => {
+      const { to, listing_id: listingId, phone, phone_from: from, phone_to: next, ...data } = e.data || {};
+      // Old and new numbers are for those who see every owner; flag events keep their own from/to text.
+      if (e.kind === "flag") return e;
+      return { ...e, data: wide ? { ...data, ...(phone ? { phone } : {}), ...(from ? { phone_from: from } : {}), ...(next ? { phone_to: next } : {}) } : data };
+    });
 }
 
 /** Managers edit the name, phone, notes and flag. A phone already on another profile is refused (no merge yet); a change is logged with both numbers. Units follow the profile. */
@@ -439,36 +471,49 @@ async function edit(pool, actor, ownerId, { name, phone, notes, flag }) {
   if (!before) return { error: "not_found" };
   if (!(await getFor(pool, actor, ownerId))) return { error: "not_found" };
   const next = { name: clean(name, 120), notes: clean(notes, NOTE_MAX), flag: clean(flag, 200) };
-  // A broker cannot change a name: it becomes a request for the approver, and the rest of the edit goes through.
-  let requested = false;
-  if (!canRenameDirectly(actor) && next.name !== before.name) {
-    if (next.name) await requestRename(pool, actor, before, next.name);
-    next.name = before.name;
-    requested = true;
-  }
   // An empty phone keeps the current one; a new one must be valid and not belong to another profile.
   const digits = String(phone ?? "").trim() ? Phone.normalizePhone(phone) : (before.phones || [])[0] || null;
   if (!digits) return { error: "bad_phone" };
   const oldPhone = (before.phones || [])[0] || null;
+  let newPhone = digits;
   if (digits !== oldPhone) {
     const { rows: clash } = await pool.query("SELECT id, name FROM unit_owners WHERE agency_id = $1 AND phones @> ARRAY[$2]::text[] AND id <> $3 LIMIT 1", [actor.agency_id, digits, ownerId]);
-    if (clash[0]) return { error: "duplicate", existingId: clash[0].id, existingName: clash[0].name };
+    // Say whose number it is only to someone who may open that profile.
+    if (clash[0]) return (await getFor(pool, actor, clash[0].id)) ? { error: "duplicate", existingId: clash[0].id, existingName: clash[0].name } : { error: "duplicate" };
   }
-  const phones = [digits, ...(before.phones || []).slice(1).filter((p) => p !== digits)];
-  await pool.query("UPDATE unit_owners SET name = $3, notes = $4, flag = $5, phones = $6::text[], updated_at = now() WHERE id = $1 AND agency_id = $2", [ownerId, actor.agency_id, next.name, next.notes, next.flag, phones]);
-  // Units follow the profile: their details carry the new name and phone, or the next edit of a unit would re-link the old number.
-  if (digits !== oldPhone || next.name !== before.name) {
-    await pool.query(
-      `UPDATE listings SET details = (details - 'owner_name' - 'owner_phone') || jsonb_strip_nulls(jsonb_build_object('owner_name', $3::text, 'owner_phone', $4::text)),
-              version = version + 1, updated_at = now() WHERE owner_id = $1 AND agency_id = $2`,
-      [ownerId, actor.agency_id, next.name, `+${digits}`]
-    );
+  // A broker cannot change a name or a phone: each becomes a request for the approver, and the rest of the edit goes through.
+  const asks = [];
+  if (!canRenameDirectly(actor)) {
+    if (next.name !== before.name) {
+      if (next.name) asks.push(["rename", next.name]);
+      next.name = before.name;
+    }
+    if (digits !== oldPhone) {
+      asks.push(["phone", digits]);
+      newPhone = oldPhone;
+    }
   }
-  if (digits !== oldPhone) await addEvent(pool, actor.agency_id, ownerId, actor.id, "edited", { phone_from: oldPhone, phone_to: digits });
-  if (next.flag !== before.flag) await addEvent(pool, actor.agency_id, ownerId, actor.id, "flag", { from: before.flag, to: next.flag });
-  if (next.notes !== before.notes) await addEvent(pool, actor.agency_id, ownerId, actor.id, "note", { text: next.notes });
-  if (next.name !== before.name) await addEvent(pool, actor.agency_id, ownerId, actor.id, "edited", { name: next.name });
-  return { ok: true, ...(requested ? { name_requested: true } : {}) };
+  const phones = [newPhone, ...(before.phones || []).slice(1).filter((p) => p !== newPhone)].filter(Boolean);
+  const phoneChanged = newPhone !== oldPhone;
+  const nameChanged = next.name !== before.name;
+  await withTransaction(pool, async (db) => {
+    await db.query("UPDATE unit_owners SET name = $3, notes = $4, flag = $5, phones = $6::text[], updated_at = now() WHERE id = $1 AND agency_id = $2", [ownerId, actor.agency_id, next.name, next.notes, next.flag, phones]);
+    // Units follow the profile: their details carry the new name and phone, or the next edit of a unit would re-link the old number.
+    // A VIP owner's name and phone are never written to units.
+    if ((phoneChanged || nameChanged) && !before.is_private) {
+      await db.query(
+        `UPDATE listings SET details = (details - 'owner_name' - 'owner_phone') || jsonb_strip_nulls(jsonb_build_object('owner_name', $3::text, 'owner_phone', $4::text)),
+                version = version + 1, updated_at = now() WHERE owner_id = $1 AND agency_id = $2`,
+        [ownerId, actor.agency_id, next.name, newPhone ? `+${newPhone}` : null]
+      );
+    }
+    if (phoneChanged) await addEvent(db, actor.agency_id, ownerId, actor.id, "edited", { phone_from: oldPhone, phone_to: newPhone });
+    if (next.flag !== before.flag) await addEvent(db, actor.agency_id, ownerId, actor.id, "flag", { from: before.flag, to: next.flag });
+    if (next.notes !== before.notes) await addEvent(db, actor.agency_id, ownerId, actor.id, "note", { text: next.notes });
+    if (nameChanged) await addEvent(db, actor.agency_id, ownerId, actor.id, "edited", { name: next.name });
+  });
+  for (const [kind, value] of asks) await requestChange(pool, actor, before, kind, value);
+  return { ok: true, ...(asks.length ? { name_requested: true } : {}) };
 }
 
 /** Managers delete a profile; its units stay and lose the link. */
@@ -488,28 +533,35 @@ async function remove(pool, actor, ownerId) {
  */
 async function reassign(pool, actor, listing, to) {
   if (!isManager(actor) || listing.agency_id !== actor.agency_id) return { error: "forbidden" };
-  let target = null;
-  if (to.ownerId) {
-    target = (await pool.query("SELECT * FROM unit_owners WHERE id = $1 AND agency_id = $2", [to.ownerId, actor.agency_id])).rows[0] || null;
-    if (!target) return { error: "not_found" };
-  } else if (to.leadRef) {
-    const ref = Number(String(to.leadRef).replace(/\D/g, ""));
-    const lead = ref ? (await pool.query("SELECT name, phones FROM leads l WHERE " + Vis.leads("l") + " AND l.agency_id = $1 AND l.ref = $2", [actor.agency_id, ref])).rows[0] : null;
-    if (!lead || !lead.phones?.length) return { error: "lead" };
-    target = await findOrCreate(pool, actor.agency_id, { phone: lead.phones[0], name: lead.name, brokerId: actor.id });
-  } else {
-    target = await findOrCreate(pool, actor.agency_id, { phone: to.phone, name: to.name, brokerId: actor.id });
-  }
-  if (!target) return { error: "phone" };
-  if (listing.owner_id === target.id) return { error: "same" };
-  if (listing.owner_id) await addEvent(pool, actor.agency_id, listing.owner_id, actor.id, "unit_moved_out", { code: listing.code, to: target.id });
-  await link(pool, actor.agency_id, { ...listing, owner_id: null }, target.id, actor.id, "unit_moved_in");
-  const phone = target.phones[0] ? `+${target.phones[0]}` : null;
-  await pool.query(
-    `UPDATE listings SET details = (details - 'owner_name' - 'owner_phone' - 'owner_lead') || jsonb_strip_nulls(jsonb_build_object('owner_name', $3::text, 'owner_phone', $4::text)),
-            version = version + 1, updated_at = now() WHERE id = $1 AND agency_id = $2`,
-    [listing.id, actor.agency_id, target.name, phone]
-  );
+  const done = await withTransaction(pool, async (db) => {
+    let target = null;
+    if (to.ownerId) {
+      target = (await db.query("SELECT * FROM unit_owners WHERE id = $1 AND agency_id = $2", [to.ownerId, actor.agency_id])).rows[0] || null;
+      if (!target) return { error: "not_found" };
+    } else if (to.leadRef) {
+      const ref = Number(String(to.leadRef).replace(/\D/g, ""));
+      const lead = ref ? (await db.query("SELECT name, phones FROM leads l WHERE " + Vis.leads("l") + " AND l.agency_id = $1 AND l.ref = $2", [actor.agency_id, ref])).rows[0] : null;
+      if (!lead || !lead.phones?.length) return { error: "lead" };
+      target = await findOrCreate(db, actor.agency_id, { phone: lead.phones[0], name: lead.name, brokerId: actor.id });
+    } else {
+      target = await findOrCreate(db, actor.agency_id, { phone: to.phone, name: to.name, brokerId: actor.id });
+    }
+    if (!target) return { error: "phone" };
+    if (listing.owner_id === target.id) return { error: "same" };
+    if (listing.owner_id) await addEvent(db, actor.agency_id, listing.owner_id, actor.id, "unit_moved_out", { code: listing.code, to: target.id });
+    await link(db, actor.agency_id, { ...listing, owner_id: null }, target.id, actor.id, "unit_moved_in");
+    // A VIP owner's name and phone are not kept on the unit.
+    const name = target.is_private ? null : target.name;
+    const phone = !target.is_private && target.phones[0] ? `+${target.phones[0]}` : null;
+    await db.query(
+      `UPDATE listings SET details = (details - 'owner_name' - 'owner_phone' - 'owner_lead') || jsonb_strip_nulls(jsonb_build_object('owner_name', $3::text, 'owner_phone', $4::text)),
+              version = version + 1, updated_at = now() WHERE id = $1 AND agency_id = $2`,
+      [listing.id, actor.agency_id, name, phone]
+    );
+    return { target };
+  });
+  if (done.error) return done;
+  const { target } = done;
   logOperation(pool, { agency_id: actor.agency_id, broker_id: actor.id, operation_type: "unit_owner_moved", status: "success", metadata: { code: listing.code, from: listing.owner_id, to: target.id } });
   return { ok: true, owner: target };
 }

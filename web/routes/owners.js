@@ -43,6 +43,10 @@ const eventLine = (e, lang) => {
       return L(lang, `⬅️ وحدة اتنقلت له: ${d.code}`, `⬅️ Unit moved to them: ${d.code}`);
     case "unit_moved_out":
       return L(lang, `➡️ وحدة اتنقلت منه: ${d.code}`, `➡️ Unit moved away: ${d.code}`);
+    case "phone_requested":
+      return L(lang, "📱 طلب تغيير الموبايل", "📱 Phone change requested");
+    case "phone_rejected":
+      return L(lang, "📱 اترفض تغيير الموبايل", "📱 Phone change rejected");
     default:
       return e.kind;
   }
@@ -152,6 +156,7 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
   web.post("/owners/requests/:id", async (req, res, next) => {
     const r = await Owners.decideRequest(pool, req.session.broker, req.params.id, req.body.decision === "approve");
     if (r.error === "forbidden") return res.status(403).send(L(langOf(req), "مش مسموحلك.", "Not allowed."));
+    if (r.error === "duplicate") return res.status(409).type("text").send(L(langOf(req), "الرقم ده بقى متسجل على مالك تاني. ارفض الطلب.", "This number now belongs to another owner. Reject the request."));
     if (r.error) return next();
     return res.redirect(303, "/app/owners/requests");
   });
@@ -176,7 +181,7 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
       nav: "units",
       body: html`<article class="owner-card" data-owner-profile="${owner.id}">
   ${req.query.saved ? Kit.notice({ tone: "ok", text: L(lang, "اتحفظ", "Saved") }) : ""}
-  ${req.query.requested ? Kit.notice({ tone: "ok", text: L(lang, "طلب تعديل الاسم اتبعت للموافقة", "Name change sent for approval") }) : ""}
+  ${req.query.requested ? Kit.notice({ tone: "ok", text: L(lang, "طلب التعديل اتبعت للموافقة", "Change sent for approval") }) : ""}
   <div class="owner-profile-grid">
     <header class="card owner-summary">
       <div class="owner-identity"><div><h1>${phoneOrText(owner.name) || L(lang, "بدون اسم", "No name")}</h1>${owner.code ? html`<small><bdi dir="ltr">${owner.code}</bdi></small>` : ""}</div>${owner.is_private ? html`<span class="uc-pill tone-accent">⭐ ${L(lang, "VIP", "VIP")}</span>` : ""}</div>
@@ -223,6 +228,7 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
     const r = await Owners.edit(pool, req.session.broker, req.params.id, req.body);
     const lang = langOf(req);
     if (r.error === "forbidden") return res.status(403).send(L(lang, "مش مسموحلك تعدّل ده.", "You cannot edit this owner."));
+    if (r.error === "duplicate" && !r.existingId) return res.status(409).type("text").send(L(lang, "الرقم ده متسجل قبل كده. كلّم مديرك.", "This number is already registered. Contact your manager."));
     if (r.error === "duplicate") return res.status(409).type("html").send(String(html`<p>${L(lang, "الموبايل ده موجود على مالك تاني:", "This phone already belongs to another owner:")} <a href="/app/owners/${r.existingId}">${phoneOrText(r.existingName) || L(lang, "بدون اسم", "No name")}</a></p>`));
     if (r.error === "bad_phone") return res.status(422).type("text").send(L(lang, "الموبايل مش صح.", "The phone is not valid."));
     if (r.error) return next();
