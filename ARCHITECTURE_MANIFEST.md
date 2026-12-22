@@ -170,6 +170,7 @@
   | `198_lead_matches_actions.sql` | Adds `shortlisted` status, `dismiss_reason`, and `updated_at` to `lead_matches`. |
   | `199_flyer_cache_documents.sql` | Clears `flyer_cache` on units whose only images are internal (`document` / `unrelated`), so old flyers with contracts are made again. |
   | `200_wa_codes_usage.sql` | WhatsApp sign-in/sign-up with a typed code (`code_hash`, `code_expires_at`, `code_attempts`, `fail_reason`), monthly message counter `wa_usage`; clears old poll tokens. |
+  | `201_broker_former_phone.sql` | `brokers.phone_number` may be empty; `brokers.former_phone` keeps the number of a suspended member whose number was released for a new member (services/team.js `releaseNumber`), so their account can be restored without it. |
 
 * **Non-Blocking Port Binding:** The HTTP server (`app.listen`) must bind immediately to `process.env.PORT` to satisfy Render health probes within the platform's timeout window. Heavy initialization tasks (font loading, recovery routines) must run asynchronously in the background.
 * **Graceful Termination & Drain Protocol:** On `SIGTERM` or `SIGINT`, the service enters a draining state:

@@ -185,8 +185,8 @@ function memberTools(b, lang, today, viewer) {
 function formerChoice(name, body, csrf, lang) {
   const keep = ["name", "phone", "role", "lang"].map((k) => html`<input type="hidden" name="${k}" value="${String(body[k] || "").slice(0, 80)}">`);
   const choice = (value, label, variant) => html`<form method="post" action="/app/team/invite" class="inline"><input type="hidden" name="_csrf" value="${csrf}">${keep}<input type="hidden" name="same_person" value="${value}">${Kit.button({ label, variant, size: "sm" })}</form>`;
-  return html`<div class="card notice warn" role="alert" data-former-member>${L(lang, `الرقم ده كان مع ${name}. هو نفس الشخص؟`, `This number belonged to ${name}. Same person?`)}
-  <div class="ui-row">${choice("1", L(lang, "أيوه، رجّعه", "Yes, bring them back"), "main")} ${choice("0", L(lang, "لأ، شخص جديد", "No, new person"), "quiet")}</div></div>`;
+  return Kit.notice({ tone: "warn", data: { "former-member": true }, text: L(lang, `الرقم ده كان مع ${name}. هو نفس الشخص؟`, `This number belonged to ${name}. Same person?`),
+    action: html`<div class="ui-row">${choice("1", L(lang, "أيوه، رجّعه", "Yes, bring them back"), "main")} ${choice("0", L(lang, "لأ، شخص جديد", "No, new person"), "quiet")}</div>` });
 }
 
 /** "{n} leads need someone" with Arabic zero, one, two, 3-10 and 11+ forms. */
@@ -235,7 +235,7 @@ function memberCard(b, lang, speed, today, now, viewer = null, teamLeads = []) {
   ${b.canManage === false ? "" : html`${b.is_active && !b.telegram || !b.is_active ? html`<div class="ui-entity-acts m-actions">
   ${b.is_active && !b.telegram ? html`<form method="post" action="/app/team/${b.id}/link"><button type="submit" class="secondary">🔗 ${L(lang, "لينك جديد", "New link")}</button></form>` : ""}
   ${b.is_active || !b.phone_number ? "" : html`<form method="post" action="/app/team/${b.id}/undo-deactivate"><button type="submit">↩️ ${L(lang, "رجّعه ومعاه الليدز اللي لسه محدش استلمها", "Restore with leads nobody has taken")}</button></form>`}
-  ${b.is_active || b.phone_number ? "" : html`<p class="muted">${errorText("number_moved", lang)}</p>`}
+  ${b.is_active || b.phone_number ? "" : html`<p class="ui-muted">${errorText("number_moved", lang)}</p>`}
   </div>` : ""}
   <details class="member-manage"><summary>${L(lang, b.is_active ? "إدارة العضو" : "خيارات العضو", b.is_active ? "Manage member" : "Member options")}</summary>
     ${isAgencyOwner(viewer) && b.is_active && b.id !== viewer.id && ["broker", "manager", "data_entry"].includes(b.role) ? roleForm(b, lang, viewer) : ""}
@@ -554,7 +554,8 @@ function register(web, { pool, page }) {
     const r = await Team.deactivate(pool, req.session.broker, req.params.id);
     if (r.error) return render(req, res, { notice: bad(r.error, lang) }, ["forbidden", "rank"].includes(r.error) ? 403 : 400);
     return render(req, res, {
-      notice: html`<div class="card notice ok" role="status">✅ ${L(lang, "الحساب اتوقف.", "Account suspended.")} ${needSomeone(r.released, lang)}${r.released ? html` ${Kit.button({ href: "/app/leads?broker=none", label: L(lang, "وزّعهم دلوقتي", "Assign them now"), size: "sm" })}` : ""} <form method="post" action="/app/team/${r.broker.id}/undo-deactivate" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}">${Kit.button({ label: L(lang, "رجّعه ومعاه الليدز اللي لسه محدش استلمها", "Restore with leads nobody has taken"), variant: "quiet", size: "sm", icon: "undo" })}</form></div>`
+      notice: Kit.notice({ tone: "ok", text: html`${L(lang, "الحساب اتوقف.", "Account suspended.")} ${needSomeone(r.released, lang)}`,
+        action: html`<div class="ui-row">${r.released ? Kit.button({ href: "/app/leads?broker=none", label: L(lang, "وزّعهم دلوقتي", "Assign them now"), size: "sm" }) : ""}<form method="post" action="/app/team/${r.broker.id}/undo-deactivate" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}">${Kit.button({ label: L(lang, "رجّعه ومعاه الليدز اللي لسه محدش استلمها", "Restore with leads nobody has taken"), variant: "quiet", size: "sm", icon: "undo" })}</form></div>` })
     });
   });
 }

@@ -86,11 +86,12 @@ async function teamBoard(pool, broker) {
  */
 async function startLinkFor(pool, manager, brokerId, { username = getConfig().telegram.botUsername } = {}) {
   if (!isManager(manager)) return { error: "forbidden" };
-  if (!TgLink.startLink(username, "x")) return { error: "no_bot" };
   const { rows } = await pool.query("SELECT id, agency_id, name, role, phone_number, is_active, telegram_chat_id FROM brokers WHERE id = $1 AND agency_id = $2", [brokerId, manager.agency_id]);
   const broker = rows[0];
   if (!broker) return { error: "not_found" };
+  // Rank first, so a manager learns nothing more about a member they may not act on.
   if (!mayActOn(manager, broker)) return { error: "rank" };
+  if (!TgLink.startLink(username, "x")) return { error: "no_bot" };
   if (!broker.is_active) return { error: "inactive" };
   if (broker.telegram_chat_id) return { error: "linked" };
   return { url: TgLink.startLink(username, await TgLink.issueLinkToken(pool, broker)), broker };
