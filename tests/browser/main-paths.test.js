@@ -48,6 +48,22 @@ test.each([["en", 1440, true], ["ar", 375, false]])("landing tour, audience and 
     expect(await pg.locator(".trial").textContent()).not.toMatch(/team|فريق/i);
     expect(await pg.locator(".nav-in").evaluate((nav) => nav.scrollWidth <= nav.clientWidth)).toBe(true);
     expect(await pg.locator(".actions .btn:visible").getAttribute("href")).toBe(open ? "/app/signup?lang=en" : "#book");
+    if (width < 980) await pg.click("#menuB");
+    const features = pg.locator(width < 980 ? "#menu .feature-menu" : ".links .feature-menu");
+    await features.locator(":scope > summary").click();
+    if (width < 980) await features.locator("details summary").first().click();
+    expect(await features.locator("a").count()).toBe(20);
+    expect(await features.locator("a").first().isVisible()).toBe(true);
+    await pg.keyboard.press("Escape");
+    for (const option of await pg.locator(".scenario-options button").all()) {
+      await option.click();
+      const example = pg.locator(".scenario-result:visible");
+      expect(await example.getAttribute("id")).toBe(await option.getAttribute("aria-controls"));
+      await example.locator("summary").click();
+      await example.locator("img").evaluate(img => img.decode());
+      expect(await example.locator("img").getAttribute("src")).toContain(`-${lang}.webp`);
+      await example.locator("summary").click();
+    }
     await pg.goto(`${BASE}/#try`);
     expect(await pg.locator("#bkForm").isVisible()).toBe(true);
     expect(await pg.locator("#f-team").isDisabled()).toBe(true);

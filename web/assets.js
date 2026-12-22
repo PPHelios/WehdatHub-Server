@@ -30,6 +30,12 @@ const FILES = {
   ].map(name => [`landing/${name}.webp`, path.join(STATIC_DIR, "landing", `${name}.webp`)])),
   "landing/residence.webp": path.join(STATIC_DIR, "landing", "residence.webp"),
   "landing/interior.webp": path.join(STATIC_DIR, "landing", "interior.webp"),
+  ...Object.fromEntries(["menu.js", "scenarios.css", "scenarios.js", "visuals.css"].map(name =>
+    [`landing/${name}`, path.join(STATIC_DIR, "landing", name)])),
+  ...Object.fromEntries(require("./landing/guides").flatMap(([slug]) => ["ar", "en"].map(lang => {
+    const name = `landing/guides/${slug}-${lang}.webp`;
+    return [name, path.join(STATIC_DIR, name)];
+  }))),
   "landing/site.css": path.join(STATIC_DIR, "landing", "site.css"),
   "landing/site.js": path.join(STATIC_DIR, "landing", "site.js"),
   "landing/theme-init.js": path.join(STATIC_DIR, "landing", "theme-init.js"),

@@ -144,7 +144,11 @@ test("public feature guides have localized links, canonical URLs and sitemap ent
   const sitemap = (await web.get("/sitemap.xml").expect(200)).text;
   expect((await web.get("/robots.txt")).text).toContain("Sitemap:");
   const paths = new Set(Array.from(home.matchAll(/href="(\/features\/[a-z-]+)"/g), m => m[1]));
-  expect(paths.size).toBe(10);
+  expect(paths.size).toBe(20);
+  expect(home).not.toContain('id="feature-guides"');
+  expect(home.match(/class="feature-menu"/g)).toHaveLength(2);
+  expect(home.match(/class="scenario-result"/g)).toHaveLength(6);
+  const images = new Set();
   const titles = new Set();
   for (const path of paths) {
     for (const lang of ["ar", "en"]) {
@@ -155,8 +159,16 @@ test("public feature guides have localized links, canonical URLs and sitemap ent
       expect(new URL(canonical).pathname + new URL(canonical).search).toBe(path + suffix);
       expect(sitemap).toContain(`<loc>${canonical}</loc>`);
       expect(page.match(/<h1>/g)).toHaveLength(1);
+      expect(page).not.toMatch(/__[A-Z_]+__|>undefined</);
+      expect(page).toContain('class="gv"');
+      expect(page).toContain('BreadcrumbList');
+      const image = new URL(page.match(/property="og:image" content="([^"]+)"/)[1]);
+      expect(image.pathname).toBe(`/app/static/landing/guides/${path.split("/").pop()}-${lang}.webp`);
+      await web.get(image.pathname + image.search).expect(200).expect("Content-Type", /image\/webp/);
+      images.add(image.pathname);
       titles.add(page.match(/<title>(.*?)<\/title>/)[1]);
     }
   }
-  expect(titles.size).toBe(20);
+  expect(titles.size).toBe(40);
+  expect(images.size).toBe(40);
 });
