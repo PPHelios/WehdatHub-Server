@@ -443,20 +443,21 @@ function postViewingMessage(broker, leads) {
  * 2h post-viewing outcome check-in (Phase 4): replaces generic quiet-day reminders for viewings where the broker
  * has not logged any update/note/stage change after `next_follow_up_at`.
  */
+/** When the lead's showing is: the open booking, else an open showing follow-up (services/leads.js HOME_SHOWING_AT, alias l). */
 async function nudgePostViewing(pool, { now = new Date(), limit = BATCH } = {}) {
+  const SHOWING_AT = require("./leads").HOME_SHOWING_AT;
   const select = async (client) => {
     const { rows } = await client.query(
-      `SELECT id, agency_id, assigned_broker_id FROM leads
-        WHERE ${Vis.leads("leads")}
-          AND follow_up_status = 'open'
-          AND follow_up_kind = 'viewing'
-          AND assigned_broker_id IS NOT NULL
-          AND stage NOT IN ${Stages.CLOSED_SQL}
-          AND post_viewing_nudged_at IS NULL
-          AND next_follow_up_at <= $1
-          AND next_follow_up_at > $2
-          AND (last_activity_at IS NULL OR last_activity_at <= next_follow_up_at)
-        ORDER BY next_follow_up_at, id LIMIT $3 FOR UPDATE SKIP LOCKED`,
+      // The showing's time is its booking (or the showing follow-up): a call set for later keeps the booked showing, and its reminder.
+      `SELECT l.id, l.agency_id, l.assigned_broker_id FROM leads l
+        WHERE ${Vis.leads("l")}
+          AND l.assigned_broker_id IS NOT NULL
+          AND l.stage NOT IN ${Stages.CLOSED_SQL}
+          AND l.post_viewing_nudged_at IS NULL
+          AND ${SHOWING_AT} <= $1
+          AND ${SHOWING_AT} > $2
+          AND (l.last_activity_at IS NULL OR l.last_activity_at <= ${SHOWING_AT})
+        ORDER BY ${SHOWING_AT}, l.id LIMIT $3 FOR UPDATE OF l SKIP LOCKED`,
       [new Date(now.getTime() - POST_VIEWING_AFTER_MS).toISOString(), new Date(now.getTime() - POST_VIEWING_WINDOW_MS).toISOString(), limit]
     );
     return rows;

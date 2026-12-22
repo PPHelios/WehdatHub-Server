@@ -1772,5 +1772,6 @@ module.exports = {
   creatorsFor,
   timeline,
   releaseBrokerLeads,
-  alertReleased
+  alertReleased,
+  HOME_SHOWING_AT
 };
