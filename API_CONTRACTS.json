@@ -2521,6 +2521,7 @@
       "scopeWhere": ["actor", "seeAll", "f"],
       "openShowingAt": ["pool", "agencyId", "leadId"],
       "HOME_CALL_TABS": "Object",
+      "HOME_SHOWING_AT": "String",
       "DISTRIBUTE_BATCH": "Number",
       "windowFilter": ["window", "now"],
       "nudgeLead": ["pool", "actor", "refOrId", "params"],
