@@ -76,3 +76,11 @@ test("history hides other brokers' units and old numbers", async () => {
   expect(events.map((e) => e.data.code).filter(Boolean)).toEqual(["HI-1"]);
   expect(JSON.stringify(events)).not.toContain("201000000001");
 });
+
+test("the viewer's own lead is found even when an older lead with the number belongs to someone else", async () => {
+  for (const [ref, who, at] of [[9001, h.BROKERS.colleague.id, "2026-01-01"], [9002, broker().id, "2026-02-01"]]) {
+    await h.query("INSERT INTO leads (agency_id, ref, name, phones, assigned_broker_id, created_at) VALUES ($1, $2, 'L', ARRAY['+201066660001'], $3, $4)", [h.AGENCY_A, ref, who, at]);
+  }
+  const lead = await as(broker(), () => Owners.leadFor(h.pool, broker(), { phones: ["201066660001"] }));
+  expect(Number(lead?.ref)).toBe(9002);
+});

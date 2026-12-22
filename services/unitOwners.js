@@ -570,13 +570,13 @@ async function reassign(pool, actor, listing, to) {
 async function leadFor(pool, viewer, owner) {
   const phones = (owner.phones || []).map((p) => `+${p}`);
   if (!phones.length) return null;
+  // Access is part of the query, so another broker's older lead cannot hide the viewer's own.
+  const mine = isManager(viewer) ? [] : [viewer.id];
   const { rows } = await pool.query(
-    "SELECT l.ref, l.name, l.assigned_broker_id, l.agency_id FROM leads l WHERE " + Vis.leads("l") + " AND l.agency_id = $1 AND l.phones && $2::text[] ORDER BY l.created_at LIMIT 1",
-    [viewer.agency_id, phones]
+    "SELECT l.ref, l.name, l.assigned_broker_id, l.agency_id FROM leads l WHERE " + Vis.leads("l") + " AND l.agency_id = $1 AND l.phones && $2::text[]" + (mine.length ? " AND l.assigned_broker_id = $3" : "") + " ORDER BY l.created_at LIMIT 1",
+    [viewer.agency_id, phones, ...mine]
   );
-  const lead = rows[0];
-  if (!lead) return null;
-  return isManager(viewer) || lead.assigned_broker_id === viewer.id ? lead : null;
+  return rows[0] || null;
 }
 
 /** The profile for a lead's phone, when this viewer may see it (shown on the lead page). */

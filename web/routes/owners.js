@@ -32,7 +32,11 @@ const eventLine = (e, lang) => {
     case "created":
       return L(lang, "🆕 اتسجل", "🆕 Added");
     case "edited":
-      return html`${L(lang, "✏️ الاسم:", "✏️ Name:")} ${phoneOrText(d.name || "")}`;
+      if (d.name) return html`${L(lang, "✏️ الاسم:", "✏️ Name:")} ${phoneOrText(d.name)}`;
+      // Old and new numbers are only sent to those who may see them.
+      return d.phone_to
+        ? html`${L(lang, "الموبايل اتغير:", "Phone changed:")} <bdi dir="ltr">${d.phone_from ? `+${d.phone_from} → ` : ""}+${d.phone_to}</bdi>`
+        : L(lang, "الموبايل اتغير", "Phone changed");
     case "note":
       return `📝 ${d.text || L(lang, "(اتمسحت الملاحظة)", "(note cleared)")}`;
     case "flag":
