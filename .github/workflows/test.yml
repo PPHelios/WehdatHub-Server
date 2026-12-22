@@ -113,6 +113,9 @@ jobs:
         run: |
           npm run test:ci > test.log 2>&1 || {
             grep -E '^(FAIL|not ok)|  ●|Error:|✕' test.log | head -300
+            echo '--- TEMP details ---'
+            grep -E -A30 '^  ● [^C]' test.log | grep -v '^\s*$' | head -1200
+            grep -E 'SWALLOWED_ERROR' test.log | head -40
             echo '--- last 120 lines ---'
             tail -n 120 test.log
             exit 1
