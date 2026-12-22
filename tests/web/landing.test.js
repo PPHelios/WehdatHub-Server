@@ -160,7 +160,11 @@ test("public feature guides have localized links, canonical URLs and sitemap ent
       expect(sitemap).toContain(`<loc>${canonical}</loc>`);
       expect(page.match(/<h1>/g)).toHaveLength(1);
       expect(page).not.toMatch(/__[A-Z_]+__|>undefined</);
-      expect(page).toContain('class="gv"');
+      if (path === "/features/buyer-matching") {
+        expect(page.match(/data-buyer-scene=/g)).toHaveLength(4);
+        expect(page).not.toContain("guide-tip");
+        expect(page).toContain(lang === "ar" ? "في المفضلة" : "Shortlisted");
+      } else expect(page).toContain('class="gv"');
       expect(page).toContain('BreadcrumbList');
       const image = new URL(page.match(/property="og:image" content="([^"]+)"/)[1]);
       expect(image.pathname).toBe(`/app/static/landing/guides/${path.split("/").pop()}-${lang}.webp`);

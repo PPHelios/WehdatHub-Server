@@ -19,6 +19,7 @@ const { securityHeaders, sameOrigin } = require("../security");
 const TRY_IP = { limit: 5, windowSec: 3600 };
 const TEMPLATE = fs.readFileSync(path.join(__dirname, "..", "landing", "index.html"), "utf8");
 const GUIDE_TEMPLATE = fs.readFileSync(path.join(__dirname, "..", "landing", "guide.html"), "utf8");
+const GUIDE_BODY = fs.readFileSync(path.join(__dirname, "..", "landing", "guide-body.html"), "utf8");
 const FIELDS = new Set(["name", "phone", "agency", "team", "rate"]);
 
 /** JSON for a <script type="application/json"> block: "<" escaped so the data can never close the tag. */
@@ -57,7 +58,7 @@ function featureMenu(en, mobile = false) {
   const columns = groups.map(([ar, english, slugs]) => {
     const links = slugs.map(slug => {
       const [, a, e] = bySlug.get(slug);
-      return `<a href="${guidePath(slug, en)}" data-lhref="${guidePath(slug)}">${label(a[10], e[10])}</a>`;
+      return `<a href="${guidePath(slug, en)}" data-lhref="${guidePath(slug)}">${label(a.at(-1), e.at(-1))}</a>`;
     }).join("");
     const title = label(ar, english);
     return mobile ? `<details><summary>${title}</summary>${links}</details>` : `<div><strong>${title}</strong>${links}</div>`;
@@ -74,7 +75,8 @@ function guidePage([slug, ar, english], en, assets) {
   const group = groups.find(g => g[2].includes(slug));
   const related = group[2].filter(s => s !== slug).map(s =>
     `<a href="${guidePath(s, en)}">${escapeHtml(bySlug.get(s)[en ? 2 : 1][0])}</a>`).join("");
-  const faq = [6, 8].map(i => `<details><summary>${content[i]}</summary><p>${content[i+1]}</p></details>`).join("");
+  const matching = slug === "buyer-matching";
+  const faq = matching ? "" : [6, 8].map(i => `<details><summary>${content[i]}</summary><p>${content[i+1]}</p></details>`).join("");
   const title = heading + " | " + brand;
   const url = SITE + guidePath(slug, en);
   const preview = assets.url(`landing/guides/${slug}-${lang}.webp`);
@@ -82,8 +84,8 @@ function guidePage([slug, ar, english], en, assets) {
   const values = {
     __MENU__: featureMenu(en),
     __MENU_JS__: assets.url("landing/menu.js"),
-    __VISUAL_CSS__: assets.url("landing/visuals.css"),
-    __VISUAL__: visual(slug, en),
+    __VISUAL_CSS__: assets.url(matching ? "landing/buyer.css" : "landing/visuals.css"),
+    __VISUAL__: matching ? "" : visual(slug, en),
     __CATEGORY__: group[en ? 1 : 0],
     __FAQ__: faq,
     __FAQ_TITLE__: en ? "Common questions" : "أسئلة بتتكرر",
@@ -118,7 +120,11 @@ function guidePage([slug, ar, english], en, assets) {
     __CAPTION__: en ? "Illustrative preview. Features vary by plan and role." : "صورة توضيحية. المميزات بتختلف حسب الباقة وصلاحياتك.",
     __LINKS__: related
   };
-  return GUIDE_TEMPLATE.replace(/__[A-Z_]+__/g, (k) => values[k]);
+  const render = template => template.replace(/__[A-Z_]+__/g, (k) => values[k]);
+  values.__BODY__ = matching
+    ? require("../landing/buyer")(en, heading, description, assets)
+    : render(GUIDE_BODY);
+  return render(GUIDE_TEMPLATE);
 }
 
 function mountGuides(app) {

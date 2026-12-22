@@ -1,6 +1,6 @@
 "use strict";
 
-// Each translation contains a heading, description, three steps, a tip, two FAQs and a menu name.
+// Heading, description, then optional steps, tip and FAQs. The menu name always comes last.
 module.exports = [
   ["voice-search",
     ["البحث عن وحدات بالصوت", "عميل عايز شقة في التجمع في حدود ٦ مليون؟ دوّر بصوتك في وحدات المكتب وراجع الاختيارات قبل ما تبعتله.",
@@ -22,24 +22,10 @@ module.exports = [
       "What if results look wrong?",
       "Review the interpreted filters and adjust them before choosing a unit.", "Voice search"]],
   ["buyer-matching",
-    ["مطابقة طلبات العملاء بالوحدات", "احفظ طلب العميل لو مفيش وحدة مناسبة دلوقتي، وتابع تنبيهات المطابقة لما ينزل عندك ستوك جديد.",
-      "افتح ملف العميل وسجّل طلبه، مثلاً شقة ٣ غرف في الشيخ زايد بحد أقصى ٥ مليون جنيه.",
-      "فرّق بين الشروط الأساسية والتفضيلات. لو الجراج مهم بس مش شرط، اكتب ده في الملاحظات.",
-      "لما يوصلك تنبيه، راجع السعر والتفاصيل مع المالك قبل ما تكلّم العميل وتحدّد معاد معاينة.",
-      "لو العميل اشترى أو غيّر ميزانيته، راجع الطلب القديم عشان تشتغل على احتياجه الحالي.",
-      "المطابقة بتعتمد على إيه؟",
-      "على طلب العميل المسجل وبيانات الوحدات المتاحة للمطابقة.",
-      "أعمل إيه لما الميزانية تتغير؟",
-      "حدّث الطلب عشان المطابقات الجاية تعكس الميزانية الجديدة.", "مطابقة الطلبات"],
-    ["Match buyers with new listings", "Save a property request when nothing fits today and follow up when a matching unit enters your inventory.",
-      "Record the brief against the client. A family might need three bedrooms in Sheikh Zayed with a ceiling of EGP 5 million.",
-      "Separate essentials from preferences. Keep optional parking in your notes so an otherwise suitable apartment stays in consideration.",
-      "When a match alert arrives, confirm the price and availability with the owner before offering a viewing.",
-      "Revisit the saved request when the buyer changes their budget or closes a purchase.",
-      "What drives a match?",
-      "The saved buyer request and eligible listing details.",
-      "What if the budget changes?",
-      "Update the saved request so future matches use the new budget.", "Buyer matching"]],
+    ["طلب مريم لسه شغّال بعد المكالمة", "مريم عايزة شقة ٣ غرف في الشيخ زايد لحد ٥ مليون جنيه. النهارده مفيش حاجة مناسبة في المكتب. طب لو الشقة نزلت الأسبوع الجاي؟",
+      "مطابقة الطلبات"],
+    ["Mariam’s search keeps going after the call", "Mariam wants three bedrooms in Sheikh Zayed for up to EGP 5 million. Nothing in your inventory fits today. What if the right apartment comes in next week?",
+      "Buyer matching"]],
   ["property-inventory",
     ["إدارة ستوك العقارات", "رتّب بيانات وحدات البيع والإيجار من أول مكالمة مع المالك لحد ما الوحدة تبقى جاهزة للعرض.",
       "دوّر على الوحدة الأول باسم المشروع والمساحة عشان تتجنب تسجيلها مرتين.",
