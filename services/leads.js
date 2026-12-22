@@ -1107,7 +1107,11 @@ function tabWhere(f, now, where, add) {
     if (f.viewingTab === "today") {
       add(HOME_SHOWING_AT + " >= ?", now.toISOString(), where);
       add(HOME_SHOWING_AT + " < ?", Stages.cairoDayAt(now, 1, 0).toISOString(), where);
-    } else add(HOME_SHOWING_AT + " < ?", now.toISOString(), where);
+    } else if (f.viewingTab === "soon") {
+      // The next hour, both ends included (the Home reminder).
+      add(HOME_SHOWING_AT + " >= ?", now.toISOString(), where);
+      add(HOME_SHOWING_AT + " <= ?", new Date(now.getTime() + 60 * 60_000).toISOString(), where);
+    } else add(HOME_SHOWING_AT + " < ?", now.toISOString(), where); // "overdue", and any other value
   }
   // Viewing follow-ups belong to the viewing tabs, so the call and follow-up tabs keep only call follow-ups.
   if (f.callsOnly || ((f.overdue || f.dueToday) && !f.anyKind && !f.followKind)) where.push("COALESCE(l.follow_up_kind, 'call') = 'call'");
@@ -1259,7 +1263,14 @@ function sourceWhere(f, where, add) {
  * @param {Object} tabs - { [tab]: tab filter ({ stage, dueToday, overdue, noNextStep }) }
  * @returns {Promise<Object>} { [tab]: count }
  */
-async function countTabs(pool, actor, f, tabs, { now = new Date() } = {}) {
+/** Columns a tab's oldest item may be measured from (code only, never from the request). */
+const OLDEST_COLUMNS = new Set(["created_at", "next_follow_up_at", "hot_at", "last_activity_at"]);
+
+/**
+ * Counts per tab in one statement. With `oldest: { tab: column }` it also returns `${tab}Oldest`: the earliest value of that
+ * column among the tab's own rows, from the same statement.
+ */
+async function countTabs(pool, actor, f, tabs, { now = new Date(), oldest = null } = {}) {
   const { where, args, add } = scopeWhere(actor, await LeadScope.open(pool, actor), f);
   if (f.kind && Stages.KINDS.includes(f.kind)) add("l.kind = ?", f.kind);
   sourceWhere(f, where, add);
@@ -1271,10 +1282,15 @@ async function countTabs(pool, actor, f, tabs, { now = new Date() } = {}) {
     // Bind queue predicates to the individual count, not the whole dashboard.
     if (tabs[t].queue) searchWhere({ queue: tabs[t].queue }, tw, (sql, value) => add(sql, value, tw), now);
     tabWhere({ ...tabs[t], windowFrom: f.windowFrom }, now, tw, add);
-    return `count(*) FILTER (WHERE ${tw.length ? tw.join(" AND ") : "TRUE"})::int AS t${i}`;
+    const cond = tw.length ? tw.join(" AND ") : "TRUE";
+    const col = oldest?.[t];
+    if (col && !OLDEST_COLUMNS.has(col)) throw new Error(`countTabs: unknown oldest column ${col}`);
+    return `count(*) FILTER (WHERE ${cond})::int AS t${i}${col ? `, min(l.${col}) FILTER (WHERE ${cond}) AS o${i}` : ""}`;
   });
   const { rows } = await pool.query(`SELECT ${cols.join(", ")} ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")}`, args);
-  return Object.fromEntries(names.map((t, i) => [t, rows[0][`t${i}`]]));
+  const out = Object.fromEntries(names.map((t, i) => [t, rows[0][`t${i}`]]));
+  if (oldest) names.forEach((t, i) => { if (oldest[t]) out[`${t}Oldest`] = rows[0][`o${i}`] ? new Date(rows[0][`o${i}`]).toISOString() : null; });
+  return out;
 }
 
 /**
@@ -1312,7 +1328,8 @@ async function listLeads(pool, actor, f = {}, { now = new Date() } = {}) {
   const limit = Math.min(Math.max(parseInt(f.limit, 10) || PAGE, 1), 100);
   const offset = Math.max(parseInt(f.offset, 10) || 0, 0);
   const order = f.oldestFirst
-    ? (f.queue === "overdue" ? "l.next_follow_up_at, l.ref" : "l.created_at, l.ref")
+    // A late list's oldest is its oldest follow-up; the caller names that column (code only, never the request).
+    ? (f.queue === "overdue" || f.oldestFirst === "next_follow_up_at" ? "l.next_follow_up_at, l.ref" : "l.created_at, l.ref")
     : "l.last_activity_at DESC, l.ref DESC";
   const { rows } = await pool.query(
     `SELECT ${LEAD_COLS} ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")} ORDER BY ${order} LIMIT ${limit + 1} OFFSET ${offset}`,

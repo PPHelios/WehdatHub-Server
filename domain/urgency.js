@@ -1,8 +1,5 @@
-// domain/urgency.js — Role-dynamic urgency priority ranking for SearchHome. Pure: zero database or I/O.
-// Zero-count items are omitted so Today stays concise; order reflects urgency per role.
+// domain/urgency.js — Home tiles: which show, in what order, with what words, and which are urgent. Pure: zero database or I/O.
 "use strict";
-
-const URGENCY = Object.freeze({ HIGH: "high", MEDIUM: "medium", LOW: "low" });
 
 function roleGroup(role) {
   const r = String(role || "").toLowerCase();
@@ -12,182 +9,115 @@ function roleGroup(role) {
   return "broker";
 }
 
-const { arCount: arForms } = require("./arabicCount");
+module.exports = { roleGroup };
 
-// One short reason per item, built from counts (no AI). [ar(n) | string, en template]
-const WHY = {
-  unassigned: [(n) => arForms(n, "ليد جديد لسه ماتوزعش على أي بروكر", "ليدين جداد لسه ماتوزعوش على أي بروكر", "ليدز جداد لسه ماتوزعوش على أي بروكر"), "{n} new lead(s) not assigned to any broker yet"],
-  "waiting-over-1h": [(n) => arForms(n, "ليد متوزع ولسه ماتسجلش أول تواصل من أكتر من ساعة", "ليدين متوزعين ولسه ماتسجلش أول تواصل من أكتر من ساعة", "ليدز متوزعين ولسه ماتسجلش أول تواصل من أكتر من ساعة"), "{n} assigned lead(s) with no first contact logged (>1h)"],
-  "uncontacted-old": [(n) => arForms(n, "ليد متوزع ولسه ماتسجلش أول تواصل من أكتر من 24 ساعة", "ليدين متوزعين ولسه ماتسجلش أول تواصل من أكتر من 24 ساعة", "ليدز متوزعين ولسه ماتسجلش أول تواصل من أكتر من 24 ساعة"), "{n} assigned lead(s) with no first contact logged (>24h)"],
-  overdue: [(n) => arForms(n, "متابعة معادها فات ولسه ماتسجّلش تحديث", "متابعتين معادهم فات ولسه ماتسجّلش تحديث", "متابعات معادهم فات ولسه ماتسجّلش تحديث"), "{n} follow-up(s) past due with no update logged"],
-  intake: [(n) => arForms(n, "مشكلة في استقبال الليدز من القنوات", "مشكلتين في استقبال الليدز من القنوات", "مشاكل في استقبال الليدز من القنوات"), "{n} issue(s) receiving leads from channels"],
-  approvals: [(n) => arForms(n, "طلب بيانات خاصة مستني موافقتك", "طلبين بيانات خاصة مستنيين موافقتك", "طلبات بيانات خاصة مستنية موافقتك"), "{n} owner-details access request(s) awaiting approval"],
-  "owner-names": [(n) => arForms(n, "طلب تغيير اسم مالك مستني موافقة", "طلبين تغيير اسم مالك مستنيين موافقة", "طلبات تغيير اسم مالك مستنية موافقة"), "{n} owner name change(s) awaiting approval"],
-  commissions: [(n) => arForms(n, "عمولة مطور مستحقة أو محتاجة متابعة", "عمولتين مطور مستحقين أو محتاجين متابعة", "عمولات مطور مستحقة أو محتاجة متابعة"), "{n} developer commission(s) needing follow-up"],
-  "next-viewing": ["معاينة جاية قريب", "A showing is coming up"],
-  calls: [(n) => arForms(n, "مكالمة مجدولة مطلوبة النهارده", "مكالمتين مجدولين مطلوبين النهارده", "مكالمات مجدولة مطلوبة النهارده"), "{n} scheduled call(s) due today"],
-  "new-leads": [(n) => arForms(n, "ليد جديد لسه ماتسجلش أول تواصل", "ليدين جداد لسه ماتسجلش أول تواصل", "ليدز جداد لسه ماتسجلش أول تواصل"), "{n} new lead(s) with no first contact logged"],
-  "leases-soon": [(n) => arForms(n, "عقد إيجار قرب ينتهي", "عقدين إيجار قربوا ينتهوا", "عقود إيجار قربت تنتهي"), "{n} lease(s) ending soon"],
-  "tomorrow-viewings": [(n) => arForms(n, "معاينة مجدولة بكرة", "معاينتين مجدولين بكرة", "معاينات مجدولة بكرة"), "{n} showing(s) scheduled tomorrow"],
-  "overdue-units": [(n) => arForms(n, "وحدة ماتأكدتش بقالها 21 يوم", "وحدتين ماتأكدوش بقالهم 21 يوم", "وحدات ماتأكدتش بقالها 21 يوم"), "{n} unit(s) unconfirmed for 21+ days"],
-  "stuck-leads": [(n) => arForms(n, "ليد ماتحركش مرحلته من أكتر من 14 يوم", "ليدين ماتحركوش مراحلهم من أكتر من 14 يوم", "ليدز ماتحركوش مراحلهم من أكتر من 14 يوم"), "{n} lead(s) with no stage move for 14+ days"],
-  "shared-unassigned": [(n) => arForms(n, "ليد من غير بروكر تقدر تاخده", "ليدين من غير بروكر تقدر تاخدهم", "ليدز من غير بروكر تقدر تاخدهم"), "{n} unassigned lead(s) you can take"]
+/* ---------------------------------------------------------------------------------------------------------------------
+ * Home tiles (plans/HOME_WORKFLOW_PLAN.md phase 2): the one ordered list both clients draw. The server decides which tiles
+ * show, their order, their words and which are urgent; web and app only draw `urgent` then `rest`, top to bottom.
+ * ------------------------------------------------------------------------------------------------------------------- */
+
+/** Tile words (the app's current wording), [ar, en] title and hint. */
+const TILE_COPY = {
+  intake: [["مشاكل مصادر الليدز", "Lead source issues"], ["قناة وقفت عن استقبال الليدز", "A channel stopped receiving leads"]],
+  unassigned: [["ليدز مستنية توزيع", "Leads to assign"], ["لسه متوزعتش على بروكر", "No broker assigned yet"]],
+  waiting: [["أول تواصل متأخر", "First contact overdue"], ["عدّى على إضافتها أكتر من ساعة من غير تواصل متسجّل", "Assigned leads added over an hour ago with no contact logged"]],
+  overdue_calls: [["مكالمات فات ميعادها", "Overdue calls"], ["لسه محتاجة متابعة", "Still need follow-up"]],
+  overdue_viewings: [["معاينات من غير نتيجة", "Showings without a result"], ["ميعاد المعاينة عدى ولسه مفيش نتيجة متسجلة.", "The scheduled time has passed and the showing still has no recorded result."]],
+  approvals: [["طلبات بيانات المالك", "Owner details requests"], ["بروكرز طالبين يشوفوا بيانات المالك", "Brokers are requesting access"]],
+  owner_names: [["طلبات تعديل اسم المالك", "Owner name changes"], ["راجع التعديلات قبل الموافقة", "Review edits before approval"]],
+  new_leads: [["ليدز جديدة مستنية أول تواصل", "New leads to contact"], ["جت في آخر ساعة", "Arrived in the last hour"]],
+  claimable: [["ليدز من غير بروكر تقدر تاخدها", "Unassigned leads you can take"], ["محدش استلمها لسه", "Nobody has taken them yet"]],
+  calls_today: [["مكالمات النهارده", "Calls due today"], ["لسه قدامها وقت النهارده", "Still ahead today"]],
+  viewings_today: [["معاينات النهارده", "Showings today"], ["لسه قدامها وقت النهارده", "Still ahead today"]],
+  hot: [["ليدز فتحوا العروض كذا مرة", "Repeat offer views"], ["3 مرات أو أكتر في 48 ساعة، ومفيش تواصل بعدها", "At least 3 opens in 48 hours with no contact logged since"]],
+  after_viewing: [["متابعات متأخرة بعد المعاينة", "Overdue showing follow-ups"], ["ميعاد المتابعة فات", "The follow-up was due earlier"]],
+  leases: [["العقود", "Leases"], ["انتهت أو قربت تنتهي أو من غير مسؤول", "Expired, ending soon or with no one following"]],
+  stuck: [["ليدز متابعتها واقفة", "Stuck leads"], ["مرحلتها ماتحركتش من أكتر من 14 يوم", "No stage move for 14+ days"]],
+  no_next_step: [["ليدز من غير متابعة", "Leads without follow-up"], ["مفيش ميعاد متابعة متحدد", "No follow-up scheduled"]],
+  quiet_brokers: [["بروكرز من غير تحديثات", "Brokers without updates"], ["مفيش تحديثات على الليدز آخر 48 ساعة", "No lead updates in 48 hours"]],
+  tomorrow: [["معاينات بكرة", "Showings tomorrow"], ["", ""]],
+  commissions: [["عمولات مطورين للمتابعة", "Developer commissions due"], ["", ""]],
+  intake_failed: [["طلبات ليدز فشلت", "Failed lead submissions"], ["آخر 24 ساعة", "In the last 24 hours"]]
 };
 
-function why(id, count, lang) {
-  const t = WHY[id];
-  if (!t) return "";
-  if (lang === "en") return t[1].replace("{n}", count);
-  return typeof t[0] === "function" ? t[0](Number(count)) : t[0];
-}
+/** Each audience's order: the urgent group first, then the rest (the owner picked the first four company tiles). */
+const TILE_ORDER = {
+  company: { urgent: ["intake", "unassigned", "waiting", "overdue_calls", "overdue_viewings", "approvals", "owner_names"], rest: ["viewings_today", "calls_today", "hot", "after_viewing", "leases", "no_next_step", "quiet_brokers", "tomorrow", "commissions", "intake_failed"] },
+  team: { urgent: ["waiting", "overdue_calls", "overdue_viewings"], rest: ["calls_today", "viewings_today", "after_viewing", "hot", "leases", "stuck", "no_next_step", "quiet_brokers", "tomorrow"] },
+  me: { urgent: ["overdue_calls", "overdue_viewings", "waiting", "new_leads", "claimable"], rest: ["after_viewing", "hot", "leases", "stuck", "no_next_step", "tomorrow"] },
+  solo: { urgent: ["intake", "overdue_calls", "overdue_viewings", "waiting"], rest: ["after_viewing", "hot", "leases", "stuck", "no_next_step", "tomorrow", "commissions", "intake_failed"] },
+  entry: { urgent: ["owner_names"], rest: ["leases"] }
+};
 
-function item(id, urgency, count, action, extra) {
-  if (!Number(count)) return null;
-  const out = { id, urgency, count: Number(count), action };
-  if (extra && Object.keys(extra).length) out.extra = extra;
-  return out;
-}
+/** Tiles that move up to urgent once their oldest has waited this long (days), keeping their place in the order. */
+const AGES_INTO_URGENT = { hot: 1, after_viewing: 1, stuck: 21 };
+const DAY_MS = 86_400_000;
 
-function viewingItem(nextViewing) {
-  return nextViewing?.at
-    ? item("next-viewing", URGENCY.MEDIUM, 1, { kind: "lead", ref: nextViewing.ref }, {
-      ref: nextViewing.ref,
-      name: nextViewing.name || null,
-      unitCode: nextViewing.unitCode || null,
-      phone: nextViewing.phone || null,
-      at: nextViewing.at
-    })
-    : null;
+/**
+ * Which column a viewer's Home is: company (owner or manager on the agency), team (a team lead on their team), me (a
+ * broker, or anyone on "Me"), solo (the lone owner), entry (data entry).
+ */
+function homeColumn({ role, scope, solo = false }) {
+  const group = roleGroup(role);
+  if (group === "data_entry") return "entry";
+  if (solo) return "solo";
+  if (scope === "agency" && group === "manager") return "company";
+  if (scope === "team" && group === "team_lead") return "team";
+  return "me";
 }
 
 /**
- * Ranked non-zero urgency items for a viewer's home brief.
- * Deduplicates overlapping counts (e.g., waitingOver1h subsumes uncontactedOld when both exist;
- * for brokers/team leads, newLeads only shows when strictly above waitingOver1h).
- * Manager group: agency items only (newUnder1h = agency-wide new leads under 1h, assigned to a broker).
+ * The finished Home list. Pure.
+ * @param {Object} input
+ * @param {string} input.column - homeColumn(...)
+ * @param {Object<string, number>} input.counts - per tile key; zero or missing hides the tile
+ * @param {Object<string, string>} [input.oldest] - per tile key, ISO time of its oldest item
+ * @param {Object} [input.leases] - { expired, soon, unassigned, endingWithin7 }
+ * @param {boolean} [input.waitingOverDay] - a lead has waited 24 h+ for first contact
+ * @param {boolean} [input.canTake] - the agency lets this viewer take unassigned leads
+ * @param {boolean} [input.evening] - 17:00 Cairo or later (tomorrow's showings appear)
+ * @param {Object<string, Object>} [input.open] - per tile key, the exact list it opens
+ * @param {Date} [input.now]
+ * @param {"ar"|"en"} [input.lang]
+ * @returns {{ urgent: Tile[], rest: Tile[] }}
  */
-function buildPriorities({
-  role,
-  ops = null,
-  overdue = 0,
-  calls = 0,
-  newLeads = 0,
-  tomorrowViewings = 0,
-  nextViewing = null,
-  waitingOver1h = 0,
-  intake = null,
-  approvals = null,
-  commissions = null,
-  leasesSoon = 0,
-  overdueUnitsTotal = 0,
-  stuckLeads = 0,
-  newUnder1h = 0,
-  sharedUnassigned = 0,
-  solo = false,
-  lang = "ar"
-} = {}) {
-  return rank({ role, ops, overdue, calls, newLeads, tomorrowViewings, nextViewing, waitingOver1h, intake, approvals, commissions, leasesSoon, overdueUnitsTotal, stuckLeads, newUnder1h, sharedUnassigned, solo })
-    .map((p) => ({ ...p, why: why(p.id, p.count, lang) }));
+function homeTiles({ column, counts = {}, oldest = {}, leases = null, waitingOverDay = false, canTake = false, evening = false, open = {}, now = new Date(), lang = "ar" }) {
+  const order = TILE_ORDER[column] || TILE_ORDER.me;
+  const all = [...order.urgent, ...order.rest];
+  const en = lang === "en";
+  const shown = (key) => {
+    if (key === "leases") return Boolean(leases && (leases.expired || leases.soon || leases.unassigned));
+    if (key === "tomorrow" && !evening) return false;
+    if (key === "claimable" && !canTake) return false;
+    // On Me the live card right above already counts new leads, unless some are waiting too long.
+    if (key === "new_leads" && column === "me" && !Number(counts.waiting || 0)) return false;
+    return Number(counts[key] || 0) > 0;
+  };
+  const urgentFixed = new Set(["intake", "unassigned", "waiting", "overdue_calls", "overdue_viewings", "approvals", "owner_names", "new_leads", "claimable"]);
+  const isUrgent = (key) => {
+    if (urgentFixed.has(key)) return true;
+    if (key === "leases") return Boolean(leases?.expired || leases?.endingWithin7);
+    const days = AGES_INTO_URGENT[key];
+    return Boolean(days && oldest[key] && now.getTime() - new Date(oldest[key]).getTime() > days * DAY_MS);
+  };
+  const tile = (key) => {
+    const [title, hint] = TILE_COPY[key] || [["", ""], ["", ""]];
+    const urgent = isUrgent(key);
+    const out = { key, label: en ? title[1] : title[0], hint: en ? hint[1] : hint[0], count: key === "leases" ? null : Number(counts[key]), tone: urgent ? "urgent" : "normal", urgent };
+    if (oldest[key]) out.oldestAt = new Date(oldest[key]).toISOString();
+    if (open[key]) out.open = open[key];
+    // The leases tile's three numbers are never added together on screen: each has its own list.
+    if (key === "leases") out.leases = { expired: Number(leases.expired || 0), soon: Number(leases.soon || 0), unassigned: Number(leases.unassigned || 0) };
+    return out;
+  };
+  const tiles = all.filter(shown).map(tile);
+  // A lead waiting a full day jumps to the front (after a broken source) for team, Me and solo; the company keeps the owner's order.
+  const rankOf = (t) => (t.key === "intake" ? -2 : t.key === "waiting" && waitingOverDay && column !== "company" ? -1 : all.indexOf(t.key));
+  tiles.sort((a, b) => rankOf(a) - rankOf(b));
+  const strip = ({ urgent, ...t }) => t;
+  return { urgent: tiles.filter((t) => t.urgent).map(strip), rest: tiles.filter((t) => !t.urgent).map(strip) };
 }
 
-/** The manager's own items (`mine`): their overdue follow-ups, calls due today, next viewing and uncontacted new leads. */
-function mineItems({ overdue = 0, calls = 0, newLeads = 0, nextViewing = null, stuckLeads = 0, tomorrowViewings = 0, lang = "ar" } = {}) {
-  return [
-    item("overdue", URGENCY.HIGH, overdue, { kind: "leads_tab", tab: "overdue_calls" }),
-    viewingItem(nextViewing),
-    item("calls", URGENCY.MEDIUM, calls, { kind: "leads_tab", tab: "calls_today" }),
-    item("new-leads", URGENCY.MEDIUM, newLeads, { kind: "queue", queue: "uncontacted" }),
-    item("stuck-leads", URGENCY.MEDIUM, stuckLeads, { kind: "queue", queue: "stuck" }),
-    item("tomorrow-viewings", URGENCY.LOW, tomorrowViewings, { kind: "queue", queue: "viewings-tomorrow" })
-  // mine: the list a card opens is filtered to the viewer's own leads (a manager's tabs and queues are agency-wide).
-  ].filter(Boolean).map((p) => ({ ...p, action: p.action && { ...p.action, mine: true }, why: why(p.id, p.count, lang) }));
-}
-
-function rank({
-  role, ops, overdue, calls, newLeads, tomorrowViewings, nextViewing, waitingOver1h, intake, approvals, commissions, leasesSoon, overdueUnitsTotal, stuckLeads, newUnder1h, sharedUnassigned, solo
-}) {
-  const group = roleGroup(role);
-  // Data entry decides owner name changes where the agency gives them the owners (services/unitOwners.js canDecide).
-  if (group === "data_entry") return [item("overdue-units", URGENCY.HIGH, overdueUnitsTotal, { kind: "units_old" }), item("owner-names", URGENCY.MEDIUM, approvals?.names, { kind: "screen", screen: "Owners" })].filter(Boolean);
-
-  const waitingCount = Number(waitingOver1h || 0);
-  const overdueCount = Number(ops?.overdue ?? overdue ?? 0);
-  const uncontactedOldCount = Number(ops?.uncontactedOld || 0);
-  const viewingEntry = viewingItem(nextViewing);
-
-  // The lone owner (lib/workspace.js mode "solo"): one list, no agency split, no unassigned leads (they are all theirs).
-  if (solo) {
-    const intakeCount = Number(intake?.disconnected || 0);
-    const commissionsCount = Number(commissions?.overdue || 0) + Number(commissions?.registrations || 0);
-    return [
-      item("overdue", URGENCY.HIGH, overdueCount, { kind: "leads_tab", tab: "overdue_calls" }),
-      waitingCount > 0
-        ? item("waiting-over-1h", URGENCY.HIGH, waitingCount, { kind: "queue", queue: "waiting-over-1h" })
-        : item("uncontacted-old", URGENCY.HIGH, uncontactedOldCount, { kind: "queue", queue: "delayed-first-contact" }),
-      viewingEntry,
-      item("calls", URGENCY.MEDIUM, calls, { kind: "leads_tab", tab: "calls_today" }),
-      item("new-leads", URGENCY.MEDIUM, newUnder1h, { kind: "queue", queue: "new-under-1h" }),
-      item("stuck-leads", URGENCY.MEDIUM, stuckLeads, { kind: "queue", queue: "stuck", mine: true }),
-      item("intake", URGENCY.HIGH, intakeCount, { kind: "intake" }, { channels: JSON.stringify(intake?.channels || []) }),
-      item("intake-failed", URGENCY.LOW, intake?.failed, { kind: "intake" }, { failedChannels: JSON.stringify(intake?.failedChannels || []) }),
-      item("commissions", URGENCY.MEDIUM, commissionsCount, { kind: "screen", screen: "Commissions" }, { overdue: Number(commissions?.overdue || 0), registrations: Number(commissions?.registrations || 0) }),
-      item("leases-soon", URGENCY.LOW, leasesSoon, { kind: "screen", screen: "Leases", soon: true }),
-      item("tomorrow-viewings", URGENCY.LOW, tomorrowViewings, { kind: "queue", queue: "viewings-tomorrow" })
-    ].filter(Boolean);
-  }
-
-  if (group === "manager") {
-    const intakeCount = Number(intake?.disconnected || 0);
-    const commissionsCount = Number(commissions?.overdue || 0) + Number(commissions?.registrations || 0);
-    return [
-      item("unassigned", URGENCY.HIGH, ops?.unassigned, { kind: "queue", queue: "unassigned" }),
-      waitingCount > 0
-        ? item("waiting-over-1h", URGENCY.HIGH, waitingCount, { kind: "queue", queue: "waiting-over-1h" }, uncontactedOldCount > 0 ? { over24h: uncontactedOldCount } : undefined)
-        : item("uncontacted-old", URGENCY.HIGH, uncontactedOldCount, { kind: "queue", queue: "delayed-first-contact" }),
-      item("overdue", URGENCY.HIGH, overdueCount, { kind: "leads_tab", tab: "overdue_calls" }),
-      item("new-leads", URGENCY.MEDIUM, newUnder1h, { kind: "queue", queue: "new-under-1h" }),
-      item("intake", URGENCY.HIGH, intakeCount, { kind: "intake" }, { channels: JSON.stringify(intake?.channels || []) }),
-      item("intake-failed", URGENCY.LOW, intake?.failed, { kind: "intake" }, { failedChannels: JSON.stringify(intake?.failedChannels || []) }),
-      item("approvals", URGENCY.MEDIUM, approvals?.access, { kind: "screen", screen: "Requests" }),
-      item("owner-names", URGENCY.MEDIUM, approvals?.names, { kind: "screen", screen: "Owners" }),
-      item("commissions", URGENCY.MEDIUM, commissionsCount, { kind: "screen", screen: "Commissions" }, { overdue: Number(commissions?.overdue || 0), registrations: Number(commissions?.registrations || 0) }),
-      item("leases-soon", URGENCY.LOW, leasesSoon, { kind: "screen", screen: "Leases", soon: true }),
-      item("tomorrow-viewings", URGENCY.LOW, tomorrowViewings, { kind: "queue", queue: "viewings-tomorrow" })
-    ].filter(Boolean);
-  }
-
-  // team_lead and broker: personal/team operational order without duplicating waiting-over-1h and new-leads.
-  // The number counts one scope (the viewer's leads, or the team members'), so the list a card opens must too.
-  const scoped = (extra) => (p) => (p && p.action && (p.action.kind === "queue" || p.action.kind === "leads_tab") && p.action.queue !== "unassigned" ? { ...p, action: { ...extra, ...p.action } } : p);
-  const freshRemainder = Math.max(0, Number(newLeads || 0) - waitingCount);
-  const firstContactRow = waitingCount > 0
-    ? item("waiting-over-1h", URGENCY.HIGH, waitingCount, { kind: "queue", queue: "waiting-over-1h" })
-    : null;
-  const freshRow = item("new-leads", URGENCY.MEDIUM, waitingCount > 0 ? freshRemainder : newLeads, { kind: "queue", queue: "new-under-1h" });
-
-  // The team lead's team section: the members' leads only (their own are in mine).
-  if (group === "team_lead") {
-    return [
-      firstContactRow,
-      item("overdue", URGENCY.HIGH, overdueCount, { kind: "leads_tab", tab: "overdue_calls" }),
-      freshRow,
-      item("stuck-leads", URGENCY.MEDIUM, stuckLeads, { kind: "queue", queue: "stuck", team: "members" }),
-      item("tomorrow-viewings", URGENCY.LOW, tomorrowViewings, { kind: "queue", queue: "viewings-tomorrow" })
-    ].filter(Boolean).map(scoped({ team: "members" }));
-  }
-
-  // broker
-  return [
-    item("overdue", URGENCY.HIGH, overdueCount, { kind: "leads_tab", tab: "overdue_calls" }),
-    firstContactRow,
-    viewingEntry,
-    item("calls", URGENCY.MEDIUM, calls, { kind: "leads_tab", tab: "calls_today" }),
-    freshRow,
-    // Unassigned leads the agency lets brokers take (POST /leads/:ref/claim).
-    item("shared-unassigned", URGENCY.MEDIUM, sharedUnassigned, { kind: "queue", queue: "unassigned" }),
-    item("stuck-leads", URGENCY.MEDIUM, stuckLeads, { kind: "queue", queue: "stuck", mine: true }),
-    item("tomorrow-viewings", URGENCY.LOW, tomorrowViewings, { kind: "queue", queue: "viewings-tomorrow" })
-  ].filter(Boolean).map(scoped({ mine: true }));
-}
-
-module.exports = { URGENCY, roleGroup, buildPriorities, mineItems };
+module.exports.homeTiles = homeTiles;
+module.exports.homeColumn = homeColumn;
+module.exports.TILE_ORDER = TILE_ORDER;

@@ -407,6 +407,22 @@ describe("countTabs: one statement, same numbers as listLeads per tab", () => {
     }
     expect(nonZero).toBeGreaterThan(40);
   });
+
+  test("oldest: the earliest value per tab in the same statement; only known columns", async () => {
+    const now = new Date();
+    const hour = 3600e3;
+    for (let n = 1; n <= 3; n++) await capture("broker", { phones: `010123460${n}0`, name: `Late ${n}` });
+    // The last created lead has the oldest follow-up, so creation order and follow-up order disagree.
+    const due = [2, 3, 9].map((d) => new Date(now.getTime() - d * 24 * hour).toISOString());
+    for (let n = 1; n <= 3; n++) await h.query("UPDATE leads SET follow_up_status = 'open', next_follow_up_at = $2 WHERE ref = $1", [n, due[n - 1]]);
+    const got = await Leads.countTabs(h.pool, B.broker, {}, { overdue: { overdue: true }, all: {} }, { now, oldest: { overdue: "next_follow_up_at" } });
+    expect(got.overdue).toBe(3);
+    expect(new Date(got.overdueOldest).toISOString()).toBe(due[2]);
+    expect(got).not.toHaveProperty("allOldest");
+    const first = (await Leads.listLeads(h.pool, B.broker, { overdue: true, oldestFirst: "next_follow_up_at", limit: 1 }, { now })).rows[0];
+    expect(first.ref).toBe(3);
+    await expect(Leads.countTabs(h.pool, B.broker, {}, { all: {} }, { now, oldest: { all: "phone_e164" } })).rejects.toThrow(/unknown oldest column/);
+  });
 });
 
 test("closing a lead clears its open follow-up and undo restores it", async () => {

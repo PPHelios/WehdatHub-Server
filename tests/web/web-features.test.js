@@ -97,7 +97,7 @@ test("late leads that are all yours offer no nudge, on the web list or the app h
   expect(list).not.toContain("nudge-overdue");
   expect(list).not.toContain("/nudge\"");
   const home = await require("../../services/today").home(h.pool, await row("admin"));
-  const late = home.priorities.find((p) => p.id === "overdue");
+  const late = [...home.tiles.urgent, ...home.tiles.rest].find((t) => t.key === "overdue_calls");
   expect(late).toMatchObject({ canNudge: false, lead: { assigneeId: null } });
 });
 
