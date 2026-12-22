@@ -83,8 +83,13 @@ test("§4.2 Data Entry (DE) sees unitsAdded, oldUnits, missingPhotos, and zero m
   expect(h.unassigned).toBeUndefined();
 });
 
+// Queries per Home call, measured on the golden seed on Dec 22 (O 62, M 55, TL1 48, B1 41, DE 11) plus 3 (plans/HOME_WORKFLOW_PLAN.md: "the app call must
+// not go up"). A change that needs more must raise the figure here on purpose.
+const HOME_QUERY_BUDGET = { O: 65, M: 58, TL1: 51, B1: 44, DE: 14 };
+
 test("N+1 query-count guard on Today.home per role", async () => {
   const origQuery = ctx.h.pool.query.bind(ctx.h.pool);
+  const counts = {};
   for (const [key, scope] of [["O", "agency"], ["M", "agency"], ["TL1", "team"], ["B1", "me"], ["DE", "me"]]) {
     let count = 0;
     ctx.h.pool.query = (...args) => {
@@ -93,6 +98,9 @@ test("N+1 query-count guard on Today.home per role", async () => {
     };
     await Today.home(ctx.h.pool, ctx.seeded.actors[key], FIXED_NOW, { window: "week", scope });
     ctx.h.pool.query = origQuery;
-    expect(count).toBeLessThan(66);
+    counts[key] = count;
   }
+  // On failure the message names each role over its budget with its count, so the figure can be set from it.
+  const over = Object.keys(counts).filter((k) => counts[k] > HOME_QUERY_BUDGET[k]).map((k) => `${k}: ${counts[k]} > ${HOME_QUERY_BUDGET[k]}`);
+  expect(over).toEqual([]);
 });
