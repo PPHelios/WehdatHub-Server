@@ -32,7 +32,7 @@ afterAll(async () => {
   await closeHarness();
 });
 
-test.each([["ar", 360], ["en", 1280]])("buyer matching demo from save to shortlist in %s", async (lang, width) => {
+test.each([["ar", 360], ["en", 360], ["en", 1280]])("buyer matching demo from save to viewing in %s", async (lang, width) => {
   const pg = await browser.newPage({ viewport: { width, height: 820 } });
   try {
     await pg.goto(`${BASE}/features/buyer-matching?lang=${lang}`);
@@ -42,11 +42,9 @@ test.each([["ar", 360], ["en", 1280]])("buyer matching demo from save to shortli
       expect(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       if (step !== 3) await current.locator(".bm-next").click();
     }
-    await pg.click(".bm-pick");
     expect(await pg.locator(".bm-end").isVisible()).toBe(true);
     await pg.click(".bm-end button");
     expect(await pg.locator('[data-buyer-scene="0"]').isVisible()).toBe(true);
-    expect(await pg.locator(".bm-pick").getAttribute("aria-pressed")).toBe("false");
   } finally {
     await pg.close();
   }

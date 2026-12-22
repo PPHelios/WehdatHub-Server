@@ -108,7 +108,7 @@ function visual(slug, en) {
       <div class="gv-top"><strong>${t("وحدات هب|WehdatHub")}</strong><span>${t("بيانات للتوضيح|Sample data")}</span></div>
       <div class="gv-head"><span class="gv-icon">${glyph(icon)}</span><strong>${t(title)}</strong></div>
       <div class="gv-context">${t(context)}</div>
-      ${layout === "photo" ? '<img class="gv-photo" alt="" src="/app/static/landing/interior.webp" width="640" height="320">' : ""}
+      ${layout === "photo" ? '<img class="gv-cover" alt="" src="/app/static/landing/interior.webp" width="640" height="320">' : ""}
       <ul class="gv-list">${rows.map(([rowIcon, label, detail, value, tone], i) => `<li>
         <div class="gv-row"><span class="gv-row-icon">${glyph(rowIcon)}</span>
           <div class="gv-row-copy"><strong>${t(label)}</strong><span>${t(detail)}</span></div>

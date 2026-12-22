@@ -163,7 +163,8 @@ test("public feature guides have localized links, canonical URLs and sitemap ent
       if (path === "/features/buyer-matching") {
         expect(page.match(/data-buyer-scene=/g)).toHaveLength(4);
         expect(page).not.toContain("guide-tip");
-        expect(page).toContain(lang === "ar" ? "في المفضلة" : "Shortlisted");
+        expect(page).toContain(lang === "ar" ? "حفظ الطلب" : "Save the request");
+        expect(page).toContain("/features/viewing-calendar");
       } else expect(page).toContain('class="gv"');
       expect(page).toContain('BreadcrumbList');
       const image = new URL(page.match(/property="og:image" content="([^"]+)"/)[1]);

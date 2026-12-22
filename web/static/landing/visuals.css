@@ -107,7 +107,7 @@
   color: var(--warn-ink);
   background: var(--warn-soft);
 }
-.gv-photo {
+.gv-cover {
   display: block;
   inline-size: calc(100% - 2rem);
   block-size: auto;

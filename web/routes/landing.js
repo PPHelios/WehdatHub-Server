@@ -66,7 +66,7 @@ function featureMenu(en, mobile = false) {
   return `<details class="feature-menu"><summary>${label("المميزات", "Features")}</summary><div class="feature-panel">${columns}</div></details>`;
 }
 
-function guidePage([slug, ar, english], en, assets) {
+function guidePage([slug, ar, english], en, assets, signupOpen) {
   const lang = en ? "en" : "ar";
   const brand = en ? "WehdatHub" : "وحدات هب";
   const content = (en ? english : ar).map(escapeHtml);
@@ -122,7 +122,7 @@ function guidePage([slug, ar, english], en, assets) {
   };
   const render = template => template.replace(/__[A-Z_]+__/g, (k) => values[k]);
   values.__BODY__ = matching
-    ? require("../landing/buyer")(en, heading, description, assets)
+    ? require("../landing/buyer")(en, heading, description, assets, signupOpen)
     : render(GUIDE_BODY);
   return render(GUIDE_TEMPLATE);
 }
@@ -138,15 +138,17 @@ function mountGuides(app) {
 function mountLanding(app, { pool, assets }) {
   const langOf = (req) => (req.query.lang === "en" ? "en" : "ar");
 
+  const isOpen = ({ enabled, tiers }) => enabled && Object.values(tiers).some((tier) => tier.enabled);
+  const signupOpen = async () => isOpen(await Signup.trialSettings(pool));
   mountGuides(app);
   for (const guide of guides) {
-    app.get(guidePath(guide[0]), securityHeaders, (req, res) =>
-      res.type("html").send(guidePage(guide, langOf(req) === "en", assets)));
+    app.get(guidePath(guide[0]), securityHeaders, async (req, res) =>
+      res.type("html").send(guidePage(guide, langOf(req) === "en", assets, guide[0] === "buyer-matching" && await signupOpen())));
   }
 
   app.get("/", securityHeaders, async (req, res) => {
     const { enabled, tiers } = await Signup.trialSettings(pool);
-    const signupOpen = enabled && Object.values(tiers).some((tier) => tier.enabled);
+    const open = isOpen({ enabled, tiers });
     const solo = tiers.solo;
     const team = tiers.team;
     const data = {
@@ -162,7 +164,7 @@ function mountLanding(app, { pool, assets }) {
       demos: Array.from({ length: 4 }, (_, i) => assets.url(`landing/demo-${i}.webp`)),
       screens: Object.fromEntries(LANDING_SCREENS.map(name =>
         [name, Object.fromEntries(["ar", "en"].map(lang => [lang, assets.url(`landing/${name}-${lang}.webp`)]))])),
-      signupOpen,
+      signupOpen: open,
       // null when the visitor gave no ?lang: the page then keeps the language they chose last.
       lang: req.query.lang === "en" || req.query.lang === "ar" ? req.query.lang : null,
       sent: req.query.sent === "1",
