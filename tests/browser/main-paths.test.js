@@ -32,6 +32,20 @@ afterAll(async () => {
   await closeHarness();
 });
 
+test("feature menu sits above the guide text and illustration", async () => {
+  const pg = await browser.newPage({ colorScheme: "dark", viewport: { width: 1440, height: 900 } });
+  try {
+    await pg.goto(BASE + "/features/ai-assistant?lang=en");
+    await pg.click(".feature-menu summary");
+    expect(await pg.locator(".feature-panel a").evaluateAll(links => links.every(link => {
+      const r = link.getBoundingClientRect();
+      return link.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    }))).toBe(true);
+  } finally {
+    await pg.close();
+  }
+});
+
 test.each([["en", 1440, true], ["ar", 375, false]])("landing tour, audience and signup availability in %s", async (lang, width, open) => {
   const Signup = require("../../services/signup");
   const ctx = await browser.newContext({ viewport: { width, height: 860 }, reducedMotion: "reduce" });

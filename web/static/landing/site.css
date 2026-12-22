@@ -1200,7 +1200,7 @@ html[data-theme=dark] #book .bk-h :is(h2,p){color:var(--ink)}
 .guide-story figcaption{text-align:center;color:var(--muted);font-size:var(--t-body-ui);margin-block-start:12px}
 @media(max-width:760px){.guide-links,.guide-story{grid-template-columns:100%}}
 
-.guide-bar{position:relative}
+.guide-bar{z-index:2} /* Keep the dropdown above the following .wrap sections. */
 .guide-extra{padding-block:40px}
 .guide-extra h2{margin-block-end:18px}
 .feature-menu summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;cursor:pointer;list-style:none}
