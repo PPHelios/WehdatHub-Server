@@ -475,6 +475,7 @@
       "cairo": ["at"]
     },
     "domain/leadStages.js": {
+      "TAB_ICONS": "Object",
       "STAGES": "Array",
       "CLOSED": "Array",
       "CLOSED_SQL": "String",

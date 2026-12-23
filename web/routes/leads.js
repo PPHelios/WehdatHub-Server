@@ -64,8 +64,6 @@ const clientLangOf = (lead, lang) => (lead.lang === "en" || lead.lang === "ar" ?
 const PICK_HOURS = [9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21];
 const validPicked = (v) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(v || "")) ? Stages.fromCairoLocal(v) : null);
 const HOME_TABS = ["calls_today", "overdue_calls", "viewings_today", "overdue_viewings", "hot"];
-// Same icons as the app's filter chips (stage chips carry theirs in the stage label).
-const TAB_ICON = { all: "📋", overdue: "⏰", due_today: "📅", upcoming: "🗓️", no_next_step: "❓", rotation: "⚡", no_answer: "📵", after_viewing: "💬", calls_today: "📞", overdue_calls: "⏰", viewings_today: "🏠", overdue_viewings: "⏰" };
 const TABS = ["all", ...Stages.STAGES, "upcoming", "rotation", "after_viewing", "due_today", "overdue", "no_answer", "no_next_step", "private", "portal"];
 const mayNudge = (b) => isManager(b) || isTeamLead(b);
 /** A same-site list address to come back to after a one-click action (never an outside link). */
@@ -535,7 +533,7 @@ ${tab === "portal" ? "" : html`<form method="get" action="/app/leads" class="wor
   </div>
   <div class="row sheet-actions">${Kit.button({ label: L(lang, "تطبيق", "Apply") })}${Kit.button({ href: "/app/leads", label: L(lang, "مسح", "Clear"), variant: "quiet" })}</div>` })}
 </form>`}
-${tab === "portal" ? "" : html`<ul class="chipbar ui-filter-links"${pipe ? html` id="pipeline"` : ""} aria-label="${L(lang, "المراحل", "Stages")}">${(HOME_TABS.includes(tab) ? [...HOME_TABS, ...TABS] : TABS).filter((t) => t !== "private" && t !== "portal" && !(counters && ["due_today", "overdue", "no_answer"].includes(t))).map((t) => html`<li${Stages.STAGES.includes(t) ? html` data-stage="${t}"` : ""}><a href="${qs({ tab: t, page: "" })}"${t === tab ? html` aria-current="page"` : ""}>${TAB_ICON[t] ? html`<span aria-hidden="true">${TAB_ICON[t]} </span>` : ""}${tabLabel(t)}${pipe && Stages.STAGES.includes(t) ? html` <b>${pipe.stages[t]}</b>` : ""}</a></li>`)}</ul>`}
+${tab === "portal" ? "" : html`<ul class="chipbar ui-filter-links"${pipe ? html` id="pipeline"` : ""} aria-label="${L(lang, "المراحل", "Stages")}">${(HOME_TABS.includes(tab) ? [...HOME_TABS, ...TABS] : TABS).filter((t) => t !== "private" && t !== "portal" && !(counters && ["due_today", "overdue", "no_answer"].includes(t))).map((t) => html`<li${Stages.STAGES.includes(t) ? html` data-stage="${t}"` : ""}><a href="${qs({ tab: t, page: "" })}"${t === tab ? html` aria-current="page"` : ""}>${Stages.TAB_ICONS[t] ? html`<span aria-hidden="true">${Stages.TAB_ICONS[t]} </span>` : ""}${tabLabel(t)}${pipe && Stages.STAGES.includes(t) ? html` <b>${pipe.stages[t]}</b>` : ""}</a></li>`)}</ul>`}
 
 ${tab === "portal" ? portalHtml : rows.length
   ? html`<nav class="ui-seg" aria-label="${L(lang, "طريقة العرض", "View")}"><a href="${qs({ view: "", page: "" })}"${table ? "" : html` aria-current="page"`}>${L(lang, "كروت", "Cards")}</a><a href="${qs({ view: "table", page: "" })}"${table ? html` aria-current="page"` : ""}>${L(lang, "جدول", "Table")}</a></nav>
