@@ -212,9 +212,6 @@ function liveLeadsCard(live, en, csrf = "", scope = "", back = "") {
 }
 
 
-const START_ICON = { late_call: "phone", call: "phone", new: "leads", hot: "star", late_showing: "calendar", showing: "calendar", matches: "units", broker: "team", unit: "units", review: "inbox" };
-const SHOWN_FIRST = 5;
-
 /** Where a "Start here" row opens, and its button (services/dailyList.js). */
 function startLinks(it) {
   if (it.kind === "broker") return { open: `/app/leads?tab=overdue_calls&broker=${it.broker}`, go: `/app/leads?tab=overdue_calls&broker=${it.broker}` };
@@ -224,29 +221,25 @@ function startLinks(it) {
   return { open: lead, go: it.action === "call" ? `tel:+${it.phone}` : it.action === "result" ? `${lead}#viewing` : it.action === "matches" ? `${lead}#requests` : lead };
 }
 
-/** One row: who, why, one button. What finishes it (and WhatsApp) sits under "More". */
-function startRow(it, { en, csrf, back }) {
+/** One numbered row: who, why, one button. It opens to show what else is due, and the other steps. */
+function startRow(it, n, { en, csrf, back }) {
   const { open, go } = startLinks(it);
   const lead = `/app/leads/${encodeURIComponent(it.ref || "")}`;
   const post = (path, label, extra = "") => html`<form method="post" action="${lead}/${path}" hx-post="${lead}/${path}" hx-swap="none"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${it.version}"><input type="hidden" name="home" value="1"><input type="hidden" name="back_to" value="${back}">${extra}${Kit.button({ label, variant: "quiet", size: "sm" })}</form>`;
-  const more = [
+  const head = html`<span class="agenda-icon ${it.tone}" aria-hidden="true">${n}</span><span><b><bdi>${it.name}</bdi></b><span class="muted"><bdi>${it.reason}</bdi></span></span>`;
+  const steps = it.ref ? [
     it.done === "contacted" ? html`${post("contacted", en ? "I reached them" : "كلمته")}${post("contacted", en ? "No answer" : "مردش", html`<input type="hidden" name="outcome" value="no_answer">`)}` : "",
     it.done === "follow_up" ? post("follow-up/done", en ? "Done" : "خلصت") : "",
-    it.phone ? Kit.button({ href: `https://wa.me/${it.phone}`, label: en ? "WhatsApp" : "واتساب", icon: "chat", variant: "quiet", size: "sm", attrs: { target: "_blank", rel: "noopener" } }) : ""
-  ].filter((x) => String(x));
+    it.phone ? Kit.button({ href: `https://wa.me/${it.phone}`, label: en ? "WhatsApp" : "واتساب", icon: "chat", variant: "quiet", size: "sm", attrs: { target: "_blank", rel: "noopener" } }) : "",
+    Kit.button({ href: open, label: en ? "Open lead" : "افتح الليد", variant: "quiet", size: "sm" })
+  ] : null;
   return html`<article class="ui-card task start-row" data-start="${it.id}">
-    <a class="grow" href="${open}"><span class="agenda-icon ${it.tone}">${icon(START_ICON[it.kind] || "leads", 17)}</span><span><b><bdi>${it.name}</bdi></b><span class="muted"><bdi>${it.reason}</bdi></span></span></a>
+    ${steps ? html`<details class="grow"><summary>${head}</summary><div class="stack">${(it.details || []).map((line) => html`<span class="muted">${line}</span>`)}<div class="ui-row">${steps}</div></div></details>` : html`<a class="grow" href="${open}">${head}</a>`}
     ${Kit.button({ href: go, label: it.actionLabel, size: "sm", data: { "start-action": it.action } })}
-    ${more.length ? html`<details class="start-more"><summary>${en ? "More" : "المزيد"}</summary><div class="ui-row">${more}</div></details>` : ""}
   </article>`;
 }
 
-/** The first rows in view, the rest one tap away. */
-function startRows(start, o) {
-  const rows = start.items.map((it) => startRow(it, o));
-  const rest = rows.slice(SHOWN_FIRST);
-  return html`${rows.slice(0, SHOWN_FIRST)}${rest.length ? html`<details class="start-rest"><summary>${o.en ? `${rest.length} more` : `${rest.length} كمان`}</summary><div class="stack">${rest}</div></details>` : ""}`;
-}
+const startRows = (start, o) => html`${start.summary ? html`<p class="ui-muted" data-start-summary>${start.summary}</p>` : ""}${start.items.map((it, i) => startRow(it, i + 1, o))}`;
 
 /** "Start here" for those with no agenda of their own on screen: late leads by broker (managers, team leads), or data entry's work. */
 function startHere(start, o) {

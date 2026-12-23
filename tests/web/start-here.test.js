@@ -19,7 +19,7 @@ const lead = async (name, n, set = "") => {
   await h.query(`UPDATE leads SET last_contact_at = ${name === "New one" ? "NULL" : "now() - interval '9 days'"}, stage = '${name === "Late showing" ? "viewing" : name === "New one" ? "new" : "contacted"}' ${set ? `, ${set}` : ""} WHERE id = $1`, [l.id]);
   return l;
 };
-const list = async (key = "broker", scope = null) => Daily().forHome(h.pool, { ...(await person(key)), preferred_lang: "en" }, new Date(), scope);
+const list = async (key = "broker", scope = null) => Daily().shown(await Daily().forHome(h.pool, { ...(await person(key)), preferred_lang: "en" }, new Date(), scope), null);
 
 beforeAll(async () => {
   h = await createHarness();
@@ -34,17 +34,19 @@ test("late first, then new, then clients who reopened an offer; each lead once w
   await lead("Hot one", 2, "hot_at = now()");
   await lead("New one", 3, "next_follow_up_at = NULL");
   await lead("Late showing", 4, "follow_up_kind = 'viewing', follow_up_status = 'open', next_follow_up_at = now() - interval '1 day'");
-  const { items, more } = await list();
+  const { items, more, summary } = await list();
+  expect(summary).toBe("2 late · 1 new · 1 interested");
   expect(items.map((i) => i.name)).toEqual(["Late and hot", "Late showing", "New one", "Hot one"]);
   expect(items.map((i) => i.action)).toEqual(["call", "result", "call", "call"]);
   expect(items.every((i) => i.reason && i.actionLabel)).toBe(true);
   expect(more).toBe(0);
+  expect(items[0].details[0]).toBe("Opened your offer several times"); // what else is due, inside the row
 });
 
-test("a long late list still leaves room for new leads and never passes ten", () => {
+test("a long late list still leaves room for new leads and never passes five", () => {
   const rows = [...Array.from({ length: 30 }, (_, i) => ({ kind: "late_call", ref: i })), { kind: "new", ref: 100 }, { kind: "hot", ref: 101 }];
   const kept = Daily().trim(rows);
-  expect(kept).toHaveLength(10);
+  expect(kept).toHaveLength(5);
   expect(kept.slice(-2).map((r) => r.ref)).toEqual([100, 101]);
   expect(kept[0].ref).toBe(0);
 });
@@ -80,8 +82,9 @@ test("data entry gets items to review and units to confirm, never a client", asy
   expect(start.items.every((i) => ["unit", "review"].includes(i.kind) && !i.phone)).toBe(true);
 });
 
-test("a new lead on the live card is not repeated in the list", () => {
-  const start = { kind: "people", items: [{ kind: "new", ref: "L-0001" }, { kind: "late_call", ref: "L-0002" }], more: 0 };
-  expect(Daily().withoutLive(start, { kind: "countdown", items: [{ ref: "L-0001" }, { ref: "L-0002" }] }).items.map((i) => i.ref)).toEqual(["L-0002"]);
-  expect(Daily().withoutLive(start, { kind: "assign", items: [{ ref: "L-0001" }] })).toBe(start);
+test("a new lead on the live card is not repeated, and the next ones take its place", () => {
+  const start = { kind: "people", items: [..."1234567"].map((n) => ({ kind: n < 6 ? "new" : "hot", ref: `L-${n}` })), more: 0 };
+  const live = { kind: "countdown", items: [..."12345"].map((n) => ({ ref: `L-${n}` })) };
+  expect(Daily().shown(start, live).items.map((i) => i.ref)).toEqual(["L-6", "L-7"]);
+  expect(Daily().shown(start, null).items).toHaveLength(5);
 });

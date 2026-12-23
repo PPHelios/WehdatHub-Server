@@ -3069,8 +3069,8 @@
     },
     "services/dailyList.js": {
       "forHome": ["pool", "viewer", "now", "asked"],
+      "shown": ["start", "live"],
       "trim": ["rows", "max"],
-      "withoutLive": ["start", "live"],
       "MAX": "Number"
     },
     "services/today.js": {

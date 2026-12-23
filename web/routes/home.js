@@ -144,7 +144,7 @@ ${sections.length ? html`<section class="ui-card list"><ul class="rows">${sectio
       return res.redirect(303, homeAddress(scope, { ...req.query, tasks: String(taskPage - 1) }));
     }
     if (welcome) welcome.progress = await require("../../api/auth").onboardingOf(pool, broker).catch(Swallow.logged(pool, "home.setup", null));
-    return page(req, res, { title: en ? "Today" : "اليوم", body: require("../html").html`${require("../views/coach").coachTip("hubTabs", broker, en ? "en" : "ar")}${raw(String(todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, agenda, canAdd, scope, window, figures, liveLeads, unassignedLeases, reminder, start: DailyList.withoutLive(start, liveLeads), csrf: req.session.csrf })))}` });
+    return page(req, res, { title: en ? "Today" : "اليوم", body: require("../html").html`${require("../views/coach").coachTip("hubTabs", broker, en ? "en" : "ar")}${raw(String(todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, agenda, canAdd, scope, window, figures, liveLeads, unassignedLeases, reminder, start: DailyList.shown(start, liveLeads), csrf: req.session.csrf })))}` });
   });
 
   // Leases being tracked: the broker's own, a team lead's team, or all for managers (services/leases.js list).

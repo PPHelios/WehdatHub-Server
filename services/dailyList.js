@@ -17,9 +17,10 @@ const { L } = require("../lib/copy");
 const { arCount, waited } = require("../domain/arabicCount");
 const { refLabel, displayName } = require("../domain/leadCard");
 
-const MAX = 10;
+const MAX = 5; // Haytham's choice (Dec 23): a summary and five numbered rows; the tiles below hold the full lists
 // When there is more than fits, each kind keeps this many places, so a long late list never hides a lead that just came in.
-const KEEP = { late: 5, new: 3, hot: 1, today: 1 };
+const KEEP = { late: 3, new: 1, hot: 1 };
+const FETCH = 10; // read a few more than shown, so one lead in several lists still leaves five rows
 const digits = (p) => String(p || "").replace(/[^0-9]/g, "") || null;
 const iso = (d) => (d ? new Date(d).toISOString() : null);
 
@@ -63,15 +64,15 @@ async function freshMatches(pool, viewer, now) {
        FROM lead_matches m JOIN leads l ON l.id = m.lead_id AND l.agency_id = m.agency_id
       WHERE ${Vis.leads("l")} AND m.agency_id = $1 AND l.assigned_broker_id = $2 AND m.status IN ('new', 'alerted') AND m.created_at > $3 AND l.stage NOT IN ${Stages.CLOSED_SQL}
       GROUP BY l.ref, l.name, l.phone_e164, l.version ORDER BY n DESC, l.ref LIMIT $4`,
-    [viewer.agency_id, viewer.id, new Date(now.getTime() - 24 * 3600 * 1000).toISOString(), MAX]
+    [viewer.agency_id, viewer.id, new Date(now.getTime() - 24 * 3600 * 1000).toISOString(), FETCH]
   );
   return rows;
 }
 
 async function own(pool, viewer, now, lang) {
   const T = Leads.HOME_CALL_TABS;
-  const list = (f) => Leads.listLeads(pool, viewer, { brokerId: viewer.id, limit: MAX, ...f }, { now });
-  const showings = (viewingTab) => Leads.listLeads(pool, viewer, { brokerId: viewer.id, viewingTab, showingRows: "agenda", limit: MAX }, { now });
+  const list = (f) => Leads.listLeads(pool, viewer, { brokerId: viewer.id, limit: FETCH, ...f }, { now });
+  const showings = (viewingTab) => Leads.listLeads(pool, viewer, { brokerId: viewer.id, viewingTab, showingRows: "agenda", limit: FETCH }, { now });
   const byTime = { oldestFirst: "next_follow_up_at" };
   const [lateCalls, afterShowing, lateShowings, fresh, hot, showingsToday, callsToday, matches] = await Promise.all([
     list({ ...T.overdue_calls, ...byTime }), list({ afterViewing: true, ...byTime }), showings("overdue"),
@@ -93,7 +94,8 @@ async function own(pool, viewer, now, lang) {
   rows.push(...today.sort((a, b) => new Date(a.at) - new Date(b.at)));
   add(matches, "matches", () => null);
   const people = rows.filter((r) => !seen.has(r.ref) && seen.add(r.ref));
-  const items = trim(people).map((r) => {
+  const others = (r) => rows.filter((x) => x.ref === r.ref && x.kind !== r.kind).map((x) => KINDS[x.kind].reason(x, now, lang));
+  const items = people.map((r) => {
     const k = KINDS[r.kind];
     const code = r.viewing_unit_code || null;
     const phone = digits(r.phone_e164);
@@ -103,10 +105,20 @@ async function own(pool, viewer, now, lang) {
     return {
       id: `${r.kind}:${r.ref}`, kind: r.kind, ref: refLabel(r.ref), version: Number(r.version || 1), name: displayName(r, lang), phone, code, at: iso(r.at), tone: k.tone,
       reason: [k.reason(r, now, lang), code, ["late_call", "call"].includes(r.kind) && note ? note.slice(0, 80) : null].filter(Boolean).join(" · "),
+      details: [...new Set(others(r)), r.last_contact_at ? L(lang, `آخر تواصل من ${ago(r.last_contact_at, now, lang)}`, `Last contact ${ago(r.last_contact_at, now, lang)} ago`) : L(lang, "لسه محدش كلمه", "Not contacted yet")],
       action, actionLabel: L(lang, ...ACTION[action]), done: k.done
     };
   });
-  return { kind: "people", items, more: Math.max(0, people.length - items.length) + (lateCalls.more || lateShowings.more || fresh.more ? 1 : 0) };
+  const n = (group) => people.filter((r) => KINDS[r.kind].group === group).length;
+  // A list that was cut at the read limit says "10+", never a smaller number as if it were the whole.
+  const many = (group, cut) => `${n(group)}${cut ? "+" : ""}`;
+  const summary = [
+    n("late") && L(lang, `${many("late", lateCalls.more || lateShowings.more || afterShowing.more)} متأخر`, `${many("late", lateCalls.more || lateShowings.more || afterShowing.more)} late`),
+    n("new") && L(lang, `${many("new", fresh.more)} جديد`, `${many("new", fresh.more)} new`),
+    n("hot") && L(lang, `${many("hot", hot.more)} مهتم`, `${many("hot", hot.more)} interested`),
+    n("today") && L(lang, `${many("today", showingsToday.more || callsToday.more)} النهارده`, `${many("today", showingsToday.more || callsToday.more)} today`)
+  ].filter(Boolean).join(" · ") || null;
+  return { kind: "people", summary, items, more: lateCalls.more || lateShowings.more || fresh.more ? 1 : 0 };
 }
 
 /** Late calls by broker, the most first; the button opens that broker's late leads, where they are moved. */
@@ -140,7 +152,7 @@ async function entry(pool, viewer, now, lang) {
   return { kind: "entry", items: items.slice(0, MAX), more: Math.max(0, (old?.total || 0) - (old?.items.length || 0)) };
 }
 
-/** → { kind: "people" | "brokers" | "entry", items, more }, or null for the product owner. */
+/** → { kind: "people" | "brokers" | "entry", summary, items, more }, or null for the product owner. Home passes it through shown(). */
 async function forHome(pool, viewer, now = new Date(), asked = null) {
   if (Authz.isCrmOwner(viewer)) return null;
   const lang = viewer.preferred_lang === "en" ? "en" : "ar";
@@ -149,11 +161,13 @@ async function forHome(pool, viewer, now = new Date(), asked = null) {
   return scope === "me" ? own(pool, viewer, now, lang) : byBroker(pool, viewer, now, scope, lang);
 }
 
-/** The live card above the list already shows these new leads with their timer, so they are not repeated here. Pure. */
-function withoutLive(start, live) {
-  if (start?.kind !== "people" || live?.kind !== "countdown") return start;
-  const shown = new Set((live.items || []).map((i) => i.ref));
-  return { ...start, items: start.items.filter((i) => i.kind !== "new" || !shown.has(i.ref)) };
+/** What Home shows: the first five, without the new leads the live card above already shows with their timer. Pure. */
+function shown(start, live) {
+  if (start?.kind !== "people") return start;
+  const onCard = new Set(live?.kind === "countdown" ? (live.items || []).map((i) => i.ref) : []);
+  const people = start.items.filter((i) => i.kind !== "new" || !onCard.has(i.ref));
+  const items = trim(people);
+  return { ...start, items, more: Math.max(0, people.length - items.length) + start.more };
 }
 
-module.exports = { forHome, trim, withoutLive, MAX };
+module.exports = { forHome, shown, trim, MAX };

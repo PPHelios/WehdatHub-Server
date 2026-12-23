@@ -16,7 +16,7 @@ function register(api, { pool }) {
       onboardingOf(pool, req.session.broker),
       DailyList.forHome(pool, req.session.broker, now, scope).catch(Swallow.logged(pool, "today.start", null))
     ]);
-    return res.json({ ...home, onboarding, start: DailyList.withoutLive(start, home.liveLeads) });
+    return res.json({ ...home, onboarding, start: DailyList.shown(start, home.liveLeads) });
   });
   api.get("/today/overdue-units", async (req, res) => {
     const { broker } = req.session;
