@@ -21,6 +21,7 @@ const Catalogue = require("../../services/catalogue");
 const Stages = require("../../domain/leadStages");
 const SchedulePdf = require("../../lib/schedulePdf");
 const Compare = require("../../lib/compareLinks");
+const OwnerConfirm = require("../../services/ownerConfirm");
 const FirstYear = require("../../domain/firstYear");
 const { fetchBuf } = require("../../lib/flyerAssets");
 const { photoUrl } = require("../../lib/supabase");
@@ -188,6 +189,24 @@ function unitBody(u, { otherLangUrl, interest = null, plans = {} }) {
     : ""}
   ${u.contact && interest ? interestForm(u, interest) : ""}
 </article>`;
+}
+
+/** What the owner sees: the unit and agency, then one question. */
+function ownerBody({ link, listing }, lang, done) {
+  const facts = [listing.property_type, listing.compound].filter(Boolean).join(" · ");
+  const other = lang === "en" ? "ar" : "en";
+  const final = link.decided_at !== null;
+  return html`<main class="stack">
+  <p><a href="?lang=${other}">${other === "en" ? "English" : "العربية"}</a></p>
+  ${Kit.pageHeading({ title: `${link.agency_name} · ${listing.code}` })}
+  ${facts ? html`<p class="muted" dir="auto">${facts}</p>` : ""}
+  ${link.show_price && listing.price_display ? html`<p data-owner-price><strong>${listing.price_display}</strong></p>` : ""}
+  ${done || final ? Kit.notice({ tone: "ok", data: { "owner-answered": true }, text: L(lang, "شكرًا، وصلنا ردك.", "Thank you, we have your answer.") }) : ""}
+  ${final ? "" : Kit.card({ as: "form", attrs: { method: "post", action: `?lang=${lang}` }, body: html`
+    ${Kit.select({ name: "answer", label: L(lang, "الوحدة دلوقتي", "Right now the unit is"), required: true, value: link.answer || "available", options: OwnerConfirm.ANSWERS.map((a) => [a, L(lang, ...OwnerConfirm.ANSWER_WORDS[a])]) })}
+    ${Kit.textInput({ name: "price", label: L(lang, "السعر الجديد (لو اتغير)", "New price (if it changed)"), type: "number", value: link.new_price || "" })}
+    ${Kit.formActions({ primary: Kit.button({ label: L(lang, "ابعت", "Send") }) })}` })}
+</main>`;
 }
 
 /** "Cash in the first year" on a shortlist card; says so when a part is unknown. */
@@ -362,6 +381,33 @@ function mountPublic(app, { pool, assets }) {
   }
 
   const skip = (req) => !SLUG.test(req.params.slug) || RESERVED_SLUGS.includes(req.params.slug);
+
+  // "Ask the owner": the owner's page. It names the unit and the agency only, and records nothing until they answer.
+  async function ownerLink(req, res, limit) {
+    res.set({ "X-Robots-Tag": "noindex, nofollow, noarchive", "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" });
+    const gate = await RateLimit.hit(pool, `${limit}:ip:${req.ip}`, RateLimit.LIMITS.publicPageIp);
+    if (!gate.allowed) return void res.status(429).set("Retry-After", String(gate.retryAfterSec)).send("Too many requests");
+    const resolved = await OwnerConfirm.resolve(pool, req.params.slug, String(req.params.token));
+    if (!resolved) return void notFound(res);
+    return resolved;
+  }
+
+  app.get("/:slug/owner/:token", securityHeaders, async (req, res, next) => {
+    if (skip(req)) return next();
+    const resolved = await ownerLink(req, res, "public");
+    if (!resolved) return;
+    const lang = req.query.lang === "en" ? "en" : "ar";
+    res.type("html").send(String(layout({ assets: assets.url, lang, title: resolved.listing.code, scripts: false, manifest: false, body: ownerBody(resolved, lang, req.query.done === "1") })));
+  });
+
+  app.post("/:slug/owner/:token", securityHeaders, sameOrigin(), express.urlencoded({ extended: false, limit: "2kb", parameterLimit: 5 }), async (req, res, next) => {
+    if (skip(req)) return next();
+    const resolved = await ownerLink(req, res, "answer");
+    if (!resolved) return;
+    const out = await OwnerConfirm.answer(pool, resolved, String(req.body?.answer || ""), req.body?.price);
+    const lang = req.query.lang === "en" ? "en" : "ar";
+    return res.redirect(303, `/${resolved.link.agency_slug}/owner/${encodeURIComponent(req.params.token)}?lang=${lang}${out.ok ? "&done=1" : ""}`);
+  });
 
   // C7: a comparison of 2 or 3 units the broker sent.
   // The client's answer on one unit of a shortlist. Bots and the agency's own signed-in people are never recorded.

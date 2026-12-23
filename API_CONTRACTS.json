@@ -221,6 +221,21 @@
       "MISSING": "Object",
       "firstYear": ["listing", "params"]
     },
+    "services/ownerConfirm.js": {
+      "ANSWERS": "Array",
+      "ANSWER_WORDS": "Object",
+      "LINK_DAYS": "Number",
+      "mayAsk": ["pool", "broker", "listing"],
+      "create": ["pool", "broker", "listing", "params"],
+      "resolve": ["pool", "slug", "token"],
+      "answer": ["pool", "resolved", "choice", "newPrice"],
+      "pendingFor": ["pool", "listing"],
+      "decide": ["pool", "broker", "listing", "id", "approve"],
+      "listFor": ["pool", "broker"]
+    },
+    "web/routes/ownerConfirm.js": {
+      "register": ["web", "params"]
+    },
     "domain/clientPlans.js": {
       "clientPlans": ["listing", "lang"],
       "schedule": ["listing", "index", "params"],
@@ -1234,6 +1249,7 @@
       "BOOKED": "String"
     },
     "lib/links.js": {
+      "ownerConfirmUrl": ["agencySlug", "token"],
       "compareUrl": ["agencySlug", "token"],
       "viewingUrl": ["token"],
       "waRedirectUrl": ["token"],

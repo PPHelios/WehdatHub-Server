@@ -13,6 +13,7 @@ const PRIVATE = [
   require("./unitForm"),
   require("./ads"),
   require("./adsPage"),
+  require("./ownerConfirm"), // before units: /units/confirm is not a unit code
   require("./units"),
   require("./compare"),
   require("./leadImports"),

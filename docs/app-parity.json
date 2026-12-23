@@ -102,6 +102,9 @@
   "owners.js": {
     "app": "Owners"
   },
+  "ownerConfirm.js": {
+    "app": "Unit page, Ask the owner; Units to confirm"
+  },
   "passkeys.js": {
     "web": "browser sign-in method"
   },

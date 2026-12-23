@@ -24,6 +24,7 @@ CREATE SEQUENCE IF NOT EXISTS public.listing_prices_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.listing_status_events_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.notifications_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.operation_logs_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.owner_confirm_links_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.payments_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.price_read_log_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.push_subscriptions_id_seq;
@@ -2523,6 +2524,25 @@ CREATE TABLE IF NOT EXISTS public.shortlist_answers (
   updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.owner_confirm_links (
+  id bigint NOT NULL,
+  token_hash text NOT NULL,
+  agency_id uuid NOT NULL,
+  listing_id uuid NOT NULL,
+  created_by uuid,
+  show_price boolean DEFAULT false NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  expires_at timestamp with time zone NOT NULL,
+  revoked_at timestamp with time zone,
+  answer text,
+  new_price bigint,
+  answered_at timestamp with time zone,
+  unit_version integer,
+  decision text,
+  decided_by uuid,
+  decided_at timestamp with time zone
+);
+
 ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_pkey PRIMARY KEY (id);
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_pkey PRIMARY KEY (tab, period_days);
 ALTER TABLE agencies ADD CONSTRAINT agencies_pkey PRIMARY KEY (id);
@@ -2593,6 +2613,7 @@ ALTER TABLE notifications ADD CONSTRAINT notifications_pkey PRIMARY KEY (id);
 ALTER TABLE operation_logs ADD CONSTRAINT operation_logs_pkey PRIMARY KEY (id);
 ALTER TABLE ops_daily ADD CONSTRAINT ops_daily_pkey PRIMARY KEY (day, kind, name);
 ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_pkey PRIMARY KEY (id);
+ALTER TABLE owner_confirm_links ADD CONSTRAINT owner_confirm_links_pkey PRIMARY KEY (id);
 ALTER TABLE passkey_challenges ADD CONSTRAINT passkey_challenges_pkey PRIMARY KEY (challenge);
 ALTER TABLE payments ADD CONSTRAINT payments_pkey PRIMARY KEY (id);
 ALTER TABLE place_names ADD CONSTRAINT place_names_pkey PRIMARY KEY (id);
@@ -2670,6 +2691,7 @@ ALTER TABLE leases ADD CONSTRAINT leases_listing_id_key UNIQUE (listing_id);
 ALTER TABLE listings ADD CONSTRAINT uq_listings_agency_code UNIQUE (agency_id, code);
 ALTER TABLE map_places ADD CONSTRAINT map_places_name_key_key UNIQUE (name_key);
 ALTER TABLE notifications ADD CONSTRAINT notifications_broker_id_dedupe_key_key UNIQUE (broker_id, dedupe_key);
+ALTER TABLE owner_confirm_links ADD CONSTRAINT owner_confirm_links_token_hash_key UNIQUE (token_hash);
 ALTER TABLE payments ADD CONSTRAINT payments_reference_key UNIQUE (reference);
 ALTER TABLE place_names ADD CONSTRAINT place_names_name_key_key UNIQUE (name_key);
 ALTER TABLE projects ADD CONSTRAINT uq_agency_project_name UNIQUE (agency_id, name);
@@ -2896,6 +2918,8 @@ ALTER TABLE notifications ADD CONSTRAINT notifications_url_check CHECK (((url IS
 ALTER TABLE ops_daily ADD CONSTRAINT ops_daily_kind_check CHECK ((kind = ANY (ARRAY['job'::text, 'route'::text])));
 ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_kind_check CHECK ((kind = ANY (ARRAY['rename'::text, 'phone'::text])));
 ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])));
+ALTER TABLE owner_confirm_links ADD CONSTRAINT owner_confirm_links_answer_check CHECK ((answer = ANY (ARRAY['available'::text, 'price'::text, 'sold'::text, 'rented'::text, 'paused'::text])));
+ALTER TABLE owner_confirm_links ADD CONSTRAINT owner_confirm_links_decision_check CHECK ((decision = ANY (ARRAY['approved'::text, 'refused'::text])));
 ALTER TABLE passkey_challenges ADD CONSTRAINT passkey_challenges_kind_check CHECK ((kind = ANY (ARRAY['register'::text, 'login'::text])));
 ALTER TABLE payments ADD CONSTRAINT payments_amount_egp_check CHECK ((amount_egp > 0));
 ALTER TABLE payments ADD CONSTRAINT payments_kind_check CHECK ((kind = ANY (ARRAY['plan'::text, 'voice_pack'::text, 'credit_bundle'::text, 'upgrade'::text, 'extra_seats'::text])));
@@ -3158,6 +3182,10 @@ ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_decided_b
 ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE SET NULL;
 ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES unit_owners(id) ON DELETE CASCADE;
 ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_requested_by_fkey FOREIGN KEY (requested_by) REFERENCES brokers(id) ON DELETE SET NULL;
+ALTER TABLE owner_confirm_links ADD CONSTRAINT owner_confirm_links_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
+ALTER TABLE owner_confirm_links ADD CONSTRAINT owner_confirm_links_created_by_fkey FOREIGN KEY (created_by) REFERENCES brokers(id) ON DELETE SET NULL;
+ALTER TABLE owner_confirm_links ADD CONSTRAINT owner_confirm_links_decided_by_fkey FOREIGN KEY (decided_by) REFERENCES brokers(id) ON DELETE SET NULL;
+ALTER TABLE owner_confirm_links ADD CONSTRAINT owner_confirm_links_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE CASCADE;
 ALTER TABLE passkey_challenges ADD CONSTRAINT passkey_challenges_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE payments ADD CONSTRAINT payments_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE payments ADD CONSTRAINT payments_bundle_id_fkey FOREIGN KEY (bundle_id) REFERENCES credit_bundles(id);
@@ -3408,6 +3436,7 @@ CREATE INDEX idx_operation_logs_wa_outbound ON public.operation_logs USING btree
 CREATE INDEX op_logs_agency_day ON public.operation_logs USING btree (agency_id, created_at DESC);
 CREATE UNIQUE INDEX owner_change_requests_one_pending ON public.owner_change_requests USING btree (owner_id, lower(new_value)) WHERE (status = 'pending'::text);
 CREATE INDEX owner_change_requests_open ON public.owner_change_requests USING btree (agency_id, status, created_at DESC);
+CREATE INDEX owner_confirm_links_unit ON public.owner_confirm_links USING btree (agency_id, listing_id, created_at DESC);
 CREATE INDEX idx_passkey_challenges_expiry ON public.passkey_challenges USING btree (expires_at);
 CREATE INDEX payments_agency_idx ON public.payments USING btree (agency_id, created_at DESC);
 CREATE INDEX payments_pending_idx ON public.payments USING btree (created_at) WHERE (status = 'pending'::text);
