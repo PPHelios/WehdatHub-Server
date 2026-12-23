@@ -23,7 +23,7 @@ const { isAgencyOwner, isDataEntry, canEdit } = require("../../lib/authz");
 const Vis = require("../../lib/visibility");
 const { html, raw } = require("../html");
 const { icon } = require("../icons");
-const { resultItem } = require("../views/units");
+const { resultItem, shortlistBar } = require("../views/units");
 const Privacy = require("../../services/unitPrivacy");
 const { refineForm } = require("../views/searchForm");
 const { searchBar } = require("../views/searchBar");
@@ -197,8 +197,9 @@ ${filters.code || st !== "active" || isDataEntry(Vis.viewer()) ? "" : html`<p>${
     <label class="check"><input type="checkbox" name="alerts" value="1" data-alerts> ${L(lang, "نبهني لما وحدة جديدة تناسب (طلب ليد، بحد أقصى 30)", "Alert me when a new unit fits (a client request, 30 at most)")}</label>
     ${Kit.button({ label: L(lang, "حفظ", "Save"), data: { "no-tg-main": true } })}
   </form></details>`}</div>
-  <ol class="results" start="${res.offset + 1}">${res.rows.map((r) => resultItem(r, lang, { thumb: covers.get(r.id), mine: Boolean(brokerId && r.broker_id === brokerId), ask: asks.get(r.id) || null, restore: restorable.has(r.code), badge: st === "active" ? "" : L(lang, STATUS_LABEL[st][0], STATUS_LABEL[st][1]), back: `/app/search?f=${token}${st !== "active" ? `&st=${st}` : ""}${page > 1 ? `&page=${page}` : ""}${sl ? `&sl=${sl}` : ""}` }))}</ol>
+  <ol class="results" start="${res.offset + 1}">${res.rows.map((r) => resultItem(r, lang, { selectable: st === "active" && !isDataEntry(Vis.viewer()), pickForm: "shortlist", thumb: covers.get(r.id), mine: Boolean(brokerId && r.broker_id === brokerId), ask: asks.get(r.id) || null, restore: restorable.has(r.code), badge: st === "active" ? "" : L(lang, STATUS_LABEL[st][0], STATUS_LABEL[st][1]), back: `/app/search?f=${token}${st !== "active" ? `&st=${st}` : ""}${page > 1 ? `&page=${page}` : ""}${sl ? `&sl=${sl}` : ""}` }))}</ol>
   ${pager(token, page, res.total, lang, sl, st)}
+  ${st === "active" && !isDataEntry(Vis.viewer()) ? shortlistBar(lang) : ""}
 </section>`;
 }
 

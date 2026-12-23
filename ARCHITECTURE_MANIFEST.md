@@ -175,6 +175,7 @@
   | `201_broker_former_phone.sql` | `brokers.phone_number` may be empty; `brokers.former_phone` keeps the number of a suspended member whose number was released for a new member (services/team.js `releaseNumber`), so their account can be restored without it. |
   | `202_owner_phone_requests.sql` | A broker's owner phone change goes to approval: `owner_change_requests.kind` allows `phone`; history kinds `phone_requested`, `phone_rejected`. |
   | `203_phone_first_viewings_and_inbox.sql` | Adds `attended` and `no_show` to `viewings.status`, and adds nullable `target_viewing_id`, `target_at`, and `target_kind` on `notifications` to bind reminder quick actions to the exact appointment occurrence. |
+| `204_shortlist.sql` | Comparison links hold up to 5 units and may belong to a lead; `shortlist_answers` keeps the client's answer per unit (RLS on). |
 
 * **Non-Blocking Port Binding:** The HTTP server (`app.listen`) must bind immediately to `process.env.PORT` to satisfy Render health probes within the platform's timeout window. Heavy initialization tasks (font loading, recovery routines) must run asynchronously in the background.
 * **Graceful Termination & Drain Protocol:** On `SIGTERM` or `SIGINT`, the service enters a draining state:

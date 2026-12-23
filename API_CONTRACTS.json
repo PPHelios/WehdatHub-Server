@@ -956,10 +956,15 @@
     },
     "lib/compareLinks.js": {
       "MAX_UNITS": "Number",
+      "ANSWERS": "Array",
+      "REASONS": "Object",
+      "ANSWER_WORDS": "Object",
       "parseCodes": ["input"],
       "createCompareLink": ["pool", "broker", "input", "params"],
       "resolveCompareLink": ["pool", "slug", "token"],
       "recordOpen": ["pool", "resolved", "params"],
+      "answersOf": ["pool", "tokenHash"],
+      "saveAnswer": ["pool", "resolved", "code", "answer", "reason"],
       "linksOf": ["pool", "broker"]
     },
     "lib/copy.js": {
@@ -3561,6 +3566,7 @@
     "web/views/units.js": {
       "stripMarkdown": ["s"],
       "resultItem": ["l", "lang", "params"],
+      "shortlistBar": ["lang", "params"],
       "factList": ["l", "lang", "params"],
       "statusForm": ["code", "en", "csrf", "back"]
     },

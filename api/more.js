@@ -133,7 +133,7 @@ function register(api, { pool }) {
   api.get("/compare", async (req, res) => res.json({ items: await Compare.linksOf(pool, req.session.broker) }));
   api.post("/compare", async (req, res) => {
     const codes = Compare.parseCodes(req.body?.codes || []);
-    const out = await Compare.createCompareLink(pool, req.session.broker, codes, { lang: req.body?.lang === "en" ? "en" : "ar", planState: req.planState });
+    const out = await Compare.createCompareLink(pool, req.session.broker, codes, { lang: req.body?.lang === "en" ? "en" : "ar", planState: req.planState, lead: req.body?.lead || null });
     return out.error ? res.status(out.error === "count" ? 400 : 422).json({ error: out.error, missing: out.missing || [] }) : res.json(out);
   });
 

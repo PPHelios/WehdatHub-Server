@@ -1305,7 +1305,8 @@ CREATE TABLE IF NOT EXISTS public.compare_links (
   revoked_at timestamp with time zone,
   open_count integer DEFAULT 0 NOT NULL,
   last_opened_at timestamp with time zone,
-  last_alert_at timestamp with time zone
+  last_alert_at timestamp with time zone,
+  lead_id uuid
 );
 
 CREATE TABLE IF NOT EXISTS public.commission_terms (
@@ -2513,6 +2514,15 @@ CREATE TABLE IF NOT EXISTS public.wa_usage (
   updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.shortlist_answers (
+  token_hash text NOT NULL,
+  agency_id uuid NOT NULL,
+  listing_id uuid NOT NULL,
+  answer text NOT NULL,
+  reason text,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_pkey PRIMARY KEY (id);
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_pkey PRIMARY KEY (tab, period_days);
 ALTER TABLE agencies ADD CONSTRAINT agencies_pkey PRIMARY KEY (id);
@@ -2613,6 +2623,7 @@ ALTER TABLE search_test_cases ADD CONSTRAINT search_test_cases_pkey PRIMARY KEY 
 ALTER TABLE search_vocabulary ADD CONSTRAINT search_vocabulary_pkey PRIMARY KEY (kind, key);
 ALTER TABLE share_link_opens ADD CONSTRAINT share_link_opens_pkey PRIMARY KEY (id);
 ALTER TABLE share_links ADD CONSTRAINT share_links_pkey PRIMARY KEY (token_hash);
+ALTER TABLE shortlist_answers ADD CONSTRAINT shortlist_answers_pkey PRIMARY KEY (token_hash, listing_id);
 ALTER TABLE telegram_callbacks ADD CONSTRAINT telegram_callbacks_pkey PRIMARY KEY (token);
 ALTER TABLE telegram_link_tokens ADD CONSTRAINT telegram_link_tokens_pkey PRIMARY KEY (token_hash);
 ALTER TABLE trial_claims ADD CONSTRAINT trial_claims_pkey PRIMARY KEY (id);
@@ -2750,7 +2761,7 @@ ALTER TABLE commissions ADD CONSTRAINT commissions_notes_check CHECK (((notes IS
 ALTER TABLE commissions ADD CONSTRAINT commissions_paid_amount_check CHECK ((paid_amount >= 0));
 ALTER TABLE commissions ADD CONSTRAINT commissions_status_check CHECK ((status = ANY (ARRAY['expected'::text, 'claimable'::text, 'claimed'::text, 'partly_paid'::text, 'paid'::text, 'cancelled'::text])));
 ALTER TABLE compare_links ADD CONSTRAINT compare_links_lang_check CHECK ((lang = ANY (ARRAY['ar'::text, 'en'::text])));
-ALTER TABLE compare_links ADD CONSTRAINT compare_links_listing_ids_check CHECK (((cardinality(listing_ids) >= 2) AND (cardinality(listing_ids) <= 3)));
+ALTER TABLE compare_links ADD CONSTRAINT compare_links_listing_ids_check CHECK (((cardinality(listing_ids) >= 2) AND (cardinality(listing_ids) <= 5)));
 ALTER TABLE compound_synonyms ADD CONSTRAINT compound_synonyms_kind_check CHECK ((kind = ANY (ARRAY['compound'::text, 'developer'::text, 'area'::text])));
 ALTER TABLE credit_actions ADD CONSTRAINT credit_actions_credits_check CHECK ((credits >= 0));
 ALTER TABLE credit_bundles ADD CONSTRAINT credit_bundles_credits_check CHECK ((credits > 0));
@@ -2956,6 +2967,8 @@ ALTER TABLE share_links ADD CONSTRAINT share_links_channel_check CHECK ((channel
 ALTER TABLE share_links ADD CONSTRAINT share_links_lang_check CHECK ((lang = ANY (ARRAY['ar'::text, 'en'::text])));
 ALTER TABLE share_links ADD CONSTRAINT share_links_note_length CHECK (((note IS NULL) OR (char_length(note) <= 200)));
 ALTER TABLE share_links ADD CONSTRAINT share_links_source_check CHECK (((source IS NULL) OR (source = ANY (ARRAY['bot'::text, 'web'::text, 'lead'::text]))));
+ALTER TABLE shortlist_answers ADD CONSTRAINT shortlist_answers_answer_check CHECK ((answer = ANY (ARRAY['like'::text, 'no'::text, 'viewing'::text])));
+ALTER TABLE shortlist_answers ADD CONSTRAINT shortlist_answers_reason_check CHECK ((reason = ANY (ARRAY['price'::text, 'installment'::text, 'location'::text, 'size'::text, 'delivery'::text, 'other'::text])));
 ALTER TABLE trial_claims ADD CONSTRAINT trial_claims_phone_e164_check CHECK ((length(phone_e164) <= 20));
 ALTER TABLE trial_funnel ADD CONSTRAINT trial_funnel_granted_credits_check CHECK ((granted_credits >= 0));
 ALTER TABLE trial_funnel ADD CONSTRAINT trial_funnel_granted_days_check CHECK ((granted_days > 0));
@@ -3047,6 +3060,7 @@ ALTER TABLE commissions ADD CONSTRAINT commissions_developer_id_fkey FOREIGN KEY
 ALTER TABLE commissions ADD CONSTRAINT commissions_project_id_fkey FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL;
 ALTER TABLE compare_links ADD CONSTRAINT compare_links_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE compare_links ADD CONSTRAINT compare_links_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
+ALTER TABLE compare_links ADD CONSTRAINT compare_links_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE SET NULL;
 ALTER TABLE compound_ad_texts ADD CONSTRAINT compound_ad_texts_place_id_fkey FOREIGN KEY (place_id) REFERENCES map_places(id) ON DELETE CASCADE;
 ALTER TABLE compound_ad_texts ADD CONSTRAINT compound_ad_texts_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE credit_grants ADD CONSTRAINT credit_grants_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
@@ -3209,6 +3223,9 @@ ALTER TABLE share_links ADD CONSTRAINT share_links_agency_id_fkey FOREIGN KEY (a
 ALTER TABLE share_links ADD CONSTRAINT share_links_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE share_links ADD CONSTRAINT share_links_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE SET NULL;
 ALTER TABLE share_links ADD CONSTRAINT share_links_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE CASCADE;
+ALTER TABLE shortlist_answers ADD CONSTRAINT shortlist_answers_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
+ALTER TABLE shortlist_answers ADD CONSTRAINT shortlist_answers_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE CASCADE;
+ALTER TABLE shortlist_answers ADD CONSTRAINT shortlist_answers_token_hash_fkey FOREIGN KEY (token_hash) REFERENCES compare_links(token_hash) ON DELETE CASCADE;
 ALTER TABLE telegram_link_tokens ADD CONSTRAINT telegram_link_tokens_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE telegram_link_tokens ADD CONSTRAINT telegram_link_tokens_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE trial_claims ADD CONSTRAINT trial_claims_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE SET NULL;
