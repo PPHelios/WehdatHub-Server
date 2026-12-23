@@ -19,12 +19,17 @@ on:
         description: "Soak test length in minutes (0 skips it)"
         default: "240"
 
+permissions:
+  contents: read
+
 concurrency:
   group: load-test-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   K6_VERSION: v1.0.0
+  # sha256 of k6-<version>-linux-arm64.tar.gz, from the release's checksums file: change it with the version.
+  K6_SHA256: 497721e02c65cffad4bde6f7687dd776dbbbd0ea86b5956bacfccb59bd190ea3
 
 jobs:
   smoke:
@@ -34,7 +39,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install k6
-        run: curl -sSfL "https://github.com/grafana/k6/releases/download/$K6_VERSION/k6-$K6_VERSION-linux-arm64.tar.gz" | sudo tar -xz --strip-components=1 -C /usr/local/bin
+        run: |
+          curl -sSfL -o /tmp/k6.tar.gz "https://github.com/grafana/k6/releases/download/$K6_VERSION/k6-$K6_VERSION-linux-arm64.tar.gz"
+          echo "$K6_SHA256  /tmp/k6.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/k6.tar.gz --strip-components=1 -C /usr/local/bin
       - name: Smoke run
         env:
           SCALE: "0.04"
@@ -49,7 +57,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install k6
-        run: curl -sSfL "https://github.com/grafana/k6/releases/download/$K6_VERSION/k6-$K6_VERSION-linux-arm64.tar.gz" | sudo tar -xz --strip-components=1 -C /usr/local/bin
+        run: |
+          curl -sSfL -o /tmp/k6.tar.gz "https://github.com/grafana/k6/releases/download/$K6_VERSION/k6-$K6_VERSION-linux-arm64.tar.gz"
+          echo "$K6_SHA256  /tmp/k6.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/k6.tar.gz --strip-components=1 -C /usr/local/bin
       - id: run
         name: Step-up and spike
         run: |
@@ -64,6 +75,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install k6
-        run: curl -sSfL "https://github.com/grafana/k6/releases/download/$K6_VERSION/k6-$K6_VERSION-linux-arm64.tar.gz" | sudo tar -xz --strip-components=1 -C /usr/local/bin
+        run: |
+          curl -sSfL -o /tmp/k6.tar.gz "https://github.com/grafana/k6/releases/download/$K6_VERSION/k6-$K6_VERSION-linux-arm64.tar.gz"
+          echo "$K6_SHA256  /tmp/k6.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/k6.tar.gz --strip-components=1 -C /usr/local/bin
       - name: Soak at 70% of the largest passing step
         run: tests/load/run.sh soak $(( ${{ needs.steps.outputs.last_pass }} * 7 / 10 )) "${{ inputs.soak_minutes }}"
