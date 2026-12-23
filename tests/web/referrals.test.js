@@ -127,10 +127,24 @@ test("an inviter that is paying gets its month on its paid period; the owner lin
 
   const p = await pay({ ...h.BROKERS.rival, role: "admin" }, 1);
   const r = await Billing.confirmPayment(h.pool, p.id);
-  expect(r.referral).toMatchObject({ bonus: 1, referrer: { id: h.AGENCY_A, credited: false } });
-  expect(await daysLeft(h.AGENCY_A)).toBeGreaterThanOrEqual(39);
+  // The inviter is on Office: its reward is worth what the invited agency paid (199 EGP), not a whole Office month.
+  const days = Referrals.rewardDays(p.amount_egp, 1790);
+  expect(days).toBe(3);
+  expect(r.referral).toMatchObject({ bonus: 1, referrer: { id: h.AGENCY_A, credited: false, days } });
+  expect(await daysLeft(h.AGENCY_A)).toBe(10 + days);
   expect((await h.query("SELECT referral_credit_months FROM agencies WHERE id = $1", [h.AGENCY_A]))[0].referral_credit_months).toBe(0);
   // An agency that has already paid can't be linked any more.
   await h.query("UPDATE agencies SET referred_by = NULL, referral_rewarded_at = NULL WHERE id = $1", [h.AGENCY_B]);
   expect(await Referrals.link(h.pool, h.AGENCY_B, code)).toEqual({ error: "paid" });
+});
+
+test("the reward is capped by what was paid, and stops after 6 invites in a year; repeats are flagged for the owner", async () => {
+  expect([Referrals.rewardDays(199, 199), Referrals.rewardDays(1075, 199), Referrals.rewardDays(199, 599), Referrals.rewardDays(0, 199)]).toEqual([30, 30, 9, 0]);
+  await h.query("UPDATE agencies SET pilot = false, referred_by = $2 WHERE id = $1", [h.AGENCY_B, h.AGENCY_A]);
+  for (let i = 0; i < Referrals.YEAR_LIMIT; i++) await h.query("INSERT INTO referral_rewards (referrer_id, amount_egp, status) VALUES ($1, 199, 'applied')", [h.AGENCY_A]);
+  const p = await pay({ ...h.BROKERS.rival, role: "owner" }, 1);
+  const r = await Billing.confirmPayment(h.pool, p.id);
+  expect(r.referral).toMatchObject({ bonus: 1, referrer: null, flag: { count: 7, over: true } });
+  expect((await h.query("SELECT referral_credit_months FROM agencies WHERE id = $1", [h.AGENCY_A]))[0].referral_credit_months).toBe(0);
+  expect(await h.query("SELECT status FROM referral_rewards WHERE agency_id = $1", [h.AGENCY_B])).toEqual([{ status: "over_limit" }]);
 });

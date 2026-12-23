@@ -152,6 +152,36 @@ describe("5. upgrade payment (request and confirm)", () => {
     expect(await request({ kind: "upgrade", plan: "office" })).toEqual({ error: "upgrade_pending" });
   });
 
+  test("a renewal waits for a pending upgrade while the period runs, and is open again once it ended", async () => {
+    await setPaid("solo", 6, 90);
+    const up = await request({ kind: "upgrade", plan: "team" });
+    expect(await request({ kind: "plan", plan: "solo", months: 6 })).toEqual({ error: "upgrade_pending" });
+    await h.query("UPDATE agencies SET paid_until = $2 WHERE id = $1", [h.AGENCY_A, days(-1).toISOString()]);
+    expect(await request({ kind: "plan", plan: "solo", months: 6 })).toMatchObject({ ok: true });
+    expect((await h.query("SELECT status FROM payments WHERE id = $1", [up.payment.id]))[0].status).toBe("pending");
+  });
+
+  test("an upgrade is confirmed for fewer days than announced, and refused when the period grew since", async () => {
+    await setPaid("solo", 6, 90);
+    const renew = await request({ kind: "plan", plan: "solo", months: 6 });
+    const up = await request({ kind: "upgrade", plan: "team" });
+    expect((await Billing.confirmPayment(h.pool, renew.payment.id, { now: NOW })).ok).toBe(true);
+    expect(await Billing.confirmPayment(h.pool, up.payment.id, { now: NOW })).toMatchObject({ error: "upgrade_stale" });
+    expect((await agencyRow()).plan).toBe("solo");
+    await Billing.cancelPayment(h.pool, up.payment.id);
+    const again = await request({ kind: "upgrade", plan: "team" });
+    expect((await Billing.confirmPayment(h.pool, again.payment.id, { now: days(3) })).ok).toBe(true);
+  });
+
+  test("an upgrade announced over 7 days ago is refused, then cancelled, and no longer blocks a new request", async () => {
+    await setPaid("solo", 6, 90);
+    const { payment } = await request({ kind: "upgrade", plan: "team" });
+    await h.query("UPDATE payments SET created_at = $2 WHERE id = $1", [payment.id, days(-8).toISOString()]);
+    expect(await Billing.confirmPayment(h.pool, payment.id, { now: NOW })).toMatchObject({ error: "upgrade_stale" });
+    expect(await request({ kind: "plan", plan: "solo", months: 6 })).toMatchObject({ ok: true });
+    expect((await h.query("SELECT status FROM payments WHERE id = $1", [payment.id]))[0].status).toBe("cancelled");
+  });
+
   test("an upgrade confirmed after the period ended (or after another upgrade) is refused and stays pending", async () => {
     await setPaid("solo", 6, 90);
     const { payment } = await request({ kind: "upgrade", plan: "team" });

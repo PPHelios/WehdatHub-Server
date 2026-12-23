@@ -15,9 +15,9 @@ function app(hold) {
 }
 
 const BIG = Buffer.alloc(300 * 1024); // over the 256 KB that small requests may skip the slots with
-const N = 16; // the default (UPLOADS_IN_PARALLEL unset)
+const N = 5; // the default (UPLOADS_IN_PARALLEL unset)
 
-test("with 16 uploads running the next is refused with 503, and a slot frees when one finishes", async () => {
+test("with every slot (5) running the next is refused with 503, and a slot frees when one finishes", async () => {
   let release;
   const hold = new Promise((r) => (release = r));
   const srv = app(hold).listen(0);

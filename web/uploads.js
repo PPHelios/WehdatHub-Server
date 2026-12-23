@@ -1,4 +1,4 @@
-// web/uploads.js — Multipart uploads in memory only (never on disk: Render's disk is ephemeral)
+// web/uploads.js — Multipart uploads in memory only (never on disk: the container's disk is not kept)
 "use strict";
 
 const multer = require("multer");
@@ -9,10 +9,11 @@ const MB = 1024 * 1024;
 const VOICE_MAX_BYTES = 3 * MB;
 // Uploads are held in memory while they are read, so only a few run at once; the rest are told to try again in a moment.
 // Two pools, so uploads that wait on the AI (voice notes and descriptions to read) never fill the slots of saves and imports:
-// "files" 16 uploads of up to 15 photos at 10 MB is about 2.4 GB at worst; "ai" 16 reads of up to 5 voice notes at 3 MB is
-// about 0.25 GB; both inside the OCI server's 12 GB. A small request (a form with no file, or under 256 KB) needs no slot,
+// 5 at once in each. "files": the largest form (a project's 10 photos at 25 MB) is 250 MB, so 1.25 GB at worst (a unit save is at
+// most 150 MB). "ai": a unit with its photos and 5 voice notes is at most 200 MB, so 1 GB at worst. Both together, with the app
+// itself, stay inside the container's 3 GB. A small request (a form with no file, or under 256 KB) needs no slot,
 // and one that brought no file gives its slot back as soon as it is read.
-const slots = (env) => (Number(process.env[env]) > 0 ? Number(process.env[env]) : 16);
+const slots = (env) => (Number(process.env[env]) > 0 ? Number(process.env[env]) : 5);
 const SMALL = 256 * 1024;
 const POOLS = { files: { max: slots("UPLOADS_IN_PARALLEL"), active: 0 }, ai: { max: slots("AI_UPLOADS_IN_PARALLEL"), active: 0 } };
 

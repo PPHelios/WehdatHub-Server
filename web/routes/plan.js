@@ -118,6 +118,7 @@ function referralSection(r, lang) {
   return html`<section class="ui-card stack" id="referral" data-referral="${r.code}">
   <h2>🎁 ${L(lang, "ادعي شركة تانية", "Invite another agency")}</h2>
   <p>${L(lang, "لما الشركة اللي دعيتها تدفع أول باقة، إنتوا الاتنين تاخدوا شهر مجاني.", "When an agency you invite pays for its first plan, you both get a free month.")}</p>
+  <p class="muted">${L(lang, `شهرك المجاني قيمته بحد أقصى المبلغ اللي اتدفع، ولحد ${Referrals.YEAR_LIMIT} دعوات في السنة.`, `Your free month is worth up to what they paid, for up to ${Referrals.YEAR_LIMIT} invites a year.`)}</p>
   <p>${L(lang, "كود الدعوة", "Invite code")}: <strong dir="ltr">${r.code}</strong></p>
   <label>${L(lang, "لينك التسجيل", "Sign-up link")} <span class="row"><input readonly dir="ltr" value="${r.link}" id="referral-link"> ${Kit.button({ label: L(lang, "نسخ", "Copy"), icon: "clipboard", variant: "quiet", attrs: { "data-copy": "#referral-link" } })}</span></label>
   <p>${Kit.button({ href: `https://wa.me/?text=${encodeURIComponent(text)}`, variant: "quiet", label: L(lang, "ابعته على واتساب", "Send on WhatsApp"), attrs: { target: "_blank", rel: "noopener" } })}</p>

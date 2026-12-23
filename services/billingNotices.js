@@ -21,16 +21,18 @@ async function toManagers(pool, agencyId, { dedupeKey, title, body, url = "/app/
   return n;
 }
 
+/** The owner's confirm and cancel buttons under a payment message (handled in routes/telegramIngress.js). */
+const paymentKeyboard = (payment) => [
+  [
+    { text: "✅ تأكيد واستعادة", callback_data: `pay_ok:${payment.id}` },
+    { text: "❌ إلغاء", callback_data: `pay_cancel:${payment.id}` }
+  ]
+];
+
 async function paymentRequested(payment, agency, manager, pool = null) {
   const channels = pool ? await require("./billing").paymentChannels(pool).catch(() => null) : null;
   const what = payment.kind === "credit_bundle" ? `credit bundle (${Plans.bundleById(payment.bundle_id)?.credits ?? "?"} credits)` : payment.kind === "voice_pack" ? "voice pack (old)" : payment.kind === "upgrade" ? `upgrade ${payment.detail?.from || ""} to ${payment.plan} (${payment.detail?.remainingDays ?? "?"} days left)` : `${payment.plan} × ${payment.months} month(s)`;
-  const keyboard = [
-    [
-      { text: "✅ تأكيد واستعادة", callback_data: `pay_ok:${payment.id}` },
-      { text: "❌ إلغاء", callback_data: `pay_cancel:${payment.id}` }
-    ]
-  ];
-  return ErrorReports.alertOwner([`💳 Payment announced ${payment.reference}`, `${agency.name} · ${manager.name || ""}`, `${what} · ${payment.amount_egp} EGP`, "Confirm once the money arrives."].join("\n"), { category: "payments", pool, keyboard: channels?.telegram ? keyboard : null }).catch(() => {});
+  return ErrorReports.alertOwner([`💳 Payment announced ${payment.reference}`, `${agency.name} · ${manager.name || ""}`, `${what} · ${payment.amount_egp} EGP`, "Confirm once the money arrives."].join("\n"), { category: "payments", pool, keyboard: channels?.telegram ? paymentKeyboard(payment) : null }).catch(() => {});
 }
 
 function signupRequested(agency, broker, referrer = null, pool = null) {
@@ -46,12 +48,13 @@ async function paymentConfirmed(pool, { payment, agency, referral = null, restor
   // The inviting agency hears that its free month landed (on its paid period, or held for its next payment).
   if (referral && referral.referrer) {
     const r = referral.referrer;
+    const gift = r.days === undefined ? ["شهر مجاني", "a free month"] : [`${r.days} يوم مجاني`, `${r.days} free day(s)`];
     await toManagers(pool, r.id, {
       dedupeKey: `referral_ok:${payment.agency_id}`,
       title: (m) =>
         r.credited
-          ? L(m, `🎁 ${agency.name} اشتركت بدعوتك: شهر مجاني هيتضاف لأول دفعة جاية ليك`, `🎁 ${agency.name} joined on your invite: a free month will be added to your next payment`)
-          : L(m, `🎁 ${agency.name} اشتركت بدعوتك: اتضافلك شهر مجاني`, `🎁 ${agency.name} joined on your invite: a free month was added to your plan`),
+          ? L(m, `🎁 ${agency.name} اشتركت بدعوتك: لحد شهر مجاني هيتضاف لأول دفعة جاية ليك`, `🎁 ${agency.name} joined on your invite: up to a free month will be added to your next payment`)
+          : L(m, `🎁 ${agency.name} اشتركت بدعوتك: اتضافلك ${gift[0]}`, `🎁 ${agency.name} joined on your invite: ${gift[1]} was added to your plan`),
       now
     });
   }
@@ -189,7 +192,7 @@ async function warnUnits(pool, { now = new Date() } = {}) {
 const reminderJob = () => ({
   name: "plan_reminders",
   everyMs: 60 * 60 * 1000,
-  run: async ({ pool, now }) => ({ counts: { ...(await remindEnding(pool, { now })), lapsed: (await remindLapsed(pool, { now })).sent, units: (await warnUnits(pool, { now })).sent } })
+  run: async ({ pool, now }) => ({ counts: { upgrades_expired: await Billing.expireUpgrades(pool, { now }), ...(await remindEnding(pool, { now })), lapsed: (await remindLapsed(pool, { now })).sent, units: (await warnUnits(pool, { now })).sent } })
 });
 
-module.exports = { paymentRequested, signupRequested, paymentConfirmed, remindEnding, remindLapsed, restored, ladderText, warnUnits, reminderJob };
+module.exports = { paymentKeyboard, paymentRequested, signupRequested, paymentConfirmed, remindEnding, remindLapsed, restored, ladderText, warnUnits, reminderJob };

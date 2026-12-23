@@ -26,7 +26,7 @@ const FirstYear = require("../../domain/firstYear");
 const { fetchBuf } = require("../../lib/flyerAssets");
 const { photoUrl } = require("../../lib/supabase");
 const { carousel } = require("../views/carousel");
-const sharp = require("sharp");
+const { openImage } = require("../../lib/images");
 const { RESERVED_SLUGS } = require("../../domain/slug");
 const Session = require("../session");
 const { securityHeaders, sameOrigin } = require("../security");
@@ -282,7 +282,7 @@ async function logoData(url) {
   try {
     const buf = await fetchBuf(photoUrl(url));
     if (!buf) return null;
-    const png = await sharp(buf, { failOn: "none" }).resize(240, 240, { fit: "inside" }).png().toBuffer();
+    const png = await openImage(buf, { failOn: "none" }).resize(240, 240, { fit: "inside" }).png().toBuffer();
     return `data:image/png;base64,${png.toString("base64")}`;
   } catch {
     return null;

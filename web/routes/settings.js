@@ -301,6 +301,7 @@ function register(web, { pool, page }) {
     const agencyHtml = manager ? await agencySection({ pool, req, broker, lang, brandHtml }) : "";
     const planHtml = owner ? await planSection({ pool, broker, lang }) : "";
     const solo = isSoloWs(broker.workspace);
+    const deleteScope = crm ? null : await require("../../services/accountDeletion").scopeOf(pool, broker);
     const sectionNav = sectionTabBar(L(lang, "أقسام الإعدادات", "Settings sections"), [
       ["#me", L(lang, "حسابي", "My account")],
       ["#alerts", L(lang, "الإشعارات", "Notifications")],
@@ -321,12 +322,17 @@ ${pushed === "none" ? Kit.notice({ tone: "bad", text: L(lang, "الإشعارا�
 ${!crm ? avatarCard(lang, avatarUrl, req.query.avatar) : ""}
 ${languageCard(lang, { shareLang: dataEntry ? null : req.cookies.aq_client_lang === "en" ? "en" : "ar", shareSaved: req.query.clientLanguageSaved === "1" })}
 ${passkeySection({ enabled: await Passkeys.isEnabled(pool, broker), keys: await Passkeys.list(pool, broker), lang, notice: passkeyNotice ? L(lang, ...passkeyNotice) : null })}
+<section class="ui-card stack" id="sign-out-all">
+  <h2>${L(lang, "الأجهزة", "Devices")}</h2>
+  <p class="muted">${L(lang, "ضاع منك موبايل أو دخلت من جهاز مش بتاعك؟ اخرج من كل الأجهزة، والجهاز ده كمان، وإشعاراتها بتقف.", "Lost a phone or signed in on a device that isn't yours? Sign out everywhere, this device too. Their notifications stop.")}</p>
+  <form method="post" action="/app/logout-all" data-confirm="${L(lang, "تخرج من كل الأجهزة؟ هتحتاج تدخل تاني.", "Sign out of all devices? You will need to sign in again.")}">${Kit.button({ type: "submit", variant: "quiet", danger: true, label: L(lang, "اخرج من كل الأجهزة", "Sign out of all devices"), data: { "logout-all": "" } })}</form>
+</section>
 ${crm || String(broker.role).toLowerCase() === "owner" ? "" : html`<section class="ui-card stack" id="leave-team">
   <div class="ui-row">${Kit.button({ href: "/app/leave-team", variant: "quiet", danger: true, label: L(lang, "سيب الفريق", "Leave the team") })}</div>
 </section>`}
 ${crm ? "" : html`<section class="ui-card stack" id="delete-account">
   <h2>${L(lang, "حذف الحساب", "Delete account")}</h2>
-  <p class="muted">${owner ? L(lang, "إنت مالك الشركة: الطلب بيبقى لحذف الشركة كلها، وبنأكد معاك بالإيميل الأول.", "You own the agency: the request is for the whole agency, and we confirm with you by email first.") : L(lang, "حسابك بيتقفل فورًا وبنمسح بياناته خلال ٣٠ يوم. بيانات الشركة بتفضل معاها.", "Your account closes at once and its data is deleted within 30 days. Agency data stays with the agency.")}</p>
+  <p class="muted">${deleteScope === "solo" ? L(lang, "حسابك بيتقفل فورًا وبنمسح كل بياناته خلال ٣٠ يوم.", "Your account closes at once and all its data is deleted within 30 days.") : owner ? L(lang, "إنت مالك الشركة: الطلب بيبقى لحذف الشركة كلها، وبتأكده بكود بنبعتهولك.", "You own the agency: the request is for the whole agency, and you confirm it with a code we send you.") : L(lang, "حسابك بيتقفل فورًا وبنمسح بياناته خلال ٣٠ يوم. بيانات الشركة بتفضل معاها.", "Your account closes at once and its data is deleted within 30 days. Agency data stays with the agency.")}</p>
   <div class="ui-row">${Kit.button({ href: "/app/settings/delete-account", variant: "quiet", danger: true, label: L(lang, "حذف الحساب", "Delete account"), data: { "delete-account-link": "" } })}</div>
 </section>`}
 </section>
@@ -548,7 +554,8 @@ ${planHtml}
       pool,
       req.session.broker,
       { endpoint: req.body.endpoint, keys: { p256dh: req.body.p256dh, auth: req.body.auth } },
-      req.get("User-Agent") || ""
+      req.get("User-Agent") || "",
+      req.sid
     );
     return res.status(ok ? 204 : 400).end();
   });

@@ -224,7 +224,7 @@ function register(web, { pool, page, assets = null }) {
       const msg = {
         NOT_XLSX: L(lang, "الملف لازم يكون CSV أو إكسيل .xlsx.", "The file must be a CSV or an .xlsx workbook."),
         NOT_TEXT: L(lang, "الملف لازم يكون CSV أو إكسيل .xlsx.", "The file must be a CSV or an .xlsx workbook."),
-        TOO_LARGE: L(lang, "الملف أكبر من 5 ميجا.", "The file is larger than 5 MB."),
+        TOO_LARGE: L(lang, "الملف أكبر من 5 ميجا أو بياناته كتير أوي.", "The file is larger than 5 MB or holds too much data."),
         NO_HEADER: L(lang, "مش لاقيين عمود الموبايل في أول صفوف الملف.", "No phone column found in the file's first rows."),
         TOO_MANY_ROWS: L(lang, `أكتر من ${Sheets.MAX_ROWS} صف.`, `More than ${Sheets.MAX_ROWS} rows.`)
       }[err.code];

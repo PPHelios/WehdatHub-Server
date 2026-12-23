@@ -5,7 +5,7 @@
 "use strict";
 
 const Vis = require("../lib/visibility");
-const sharp = require("sharp");
+const { openImage } = require("../lib/images");
 const Supabase = require("../lib/supabase");
 const Billing = require("./billing");
 
@@ -16,7 +16,7 @@ const BACKFILL_CONCURRENCY = 4;
 /** The photo's dHash as a 64-character bit string (what a bit(64) column takes), or null when it can't be read. */
 async function hashImage(buffer) {
   try {
-    const px = await sharp(buffer).rotate().greyscale().resize(9, 8, { fit: "fill" }).raw().toBuffer();
+    const px = await openImage(buffer).rotate().greyscale().resize(9, 8, { fit: "fill" }).raw().toBuffer();
     let bits = "";
     for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits += px[y * 9 + x] > px[y * 9 + x + 1] ? "1" : "0";
     return bits;

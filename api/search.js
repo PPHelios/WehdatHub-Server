@@ -105,8 +105,9 @@ function register(api, { pool }) {
       const used = await pool.query("SELECT billing_status FROM helper_actions WHERE agency_id = $1 AND action_id = $2", [broker.agency_id, actionId]);
       if (used.rows.length) return res.status(used.rows[0].billing_status === "released" ? 408 : 422).json({ error: used.rows[0].billing_status === "released" ? "action_released" : "action_id_mismatch" });
       try {
-        // Held for 10 minutes: long enough to check the words and send them; after that the credits go back.
-        await HelperActions.begin(pool, broker, { actionId, channel: "voice", requestHash: "voice_pending", ttlMs: 10 * 60 * 1000 });
+        // Held for 10 minutes: long enough to check the words and send them. Once the note is written down its credits are spent.
+        const gate = await HelperActions.begin(pool, broker, { actionId, channel: "voice", requestHash: "voice_pending", ttlMs: 10 * 60 * 1000 });
+        if (gate.status !== "reserved") return res.status(422).json({ error: "action_id_mismatch" }); // the same note sent twice at once
       } catch (err) {
         if (err.code === "PLAN_QUOTA_EXCEEDED" || err.code === "PLAN_EXPIRED") {
           return res.status(402).json({ error: "insufficient_credits", message: AiBlock.text(AiBlock.kindOf(err), lang, { owner: isAgencyOwner(broker) }), fallback: true });
@@ -125,6 +126,7 @@ function register(api, { pool }) {
       ] }).catch(() => {});
     });
     try {
+      if (actionId && !ViewGuard.active()) await HelperActions.markAiStarted(pool, { agencyId: broker.agency_id, actionId });
       const heard = String(await AI.transcribeAudio(voice.buffer, voice.mimetype.split(";")[0], { ...tctx, maxHeard: MAX_SPOKEN_SEARCH }) || "").trim();
       // A search is a few words. A long transcript from silence is the model making up speech, so it is not used.
       const q = heard.length > MAX_SPOKEN_SEARCH ? "" : heard.slice(0, 500);

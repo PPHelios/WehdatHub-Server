@@ -26,6 +26,8 @@ module.exports = {
     objects.set(pathOf(storagePath), buffer);
     return pathOf(storagePath);
   },
+  copyForPrivacy: async (value) => value, // no private bucket in the fake
+  hasPrivateBucket: false,
   photoUrl: (value) => {
     if (!value || typeof value !== "string") return null;
     if (/^https?:\/\//i.test(value)) return value;
@@ -42,6 +44,13 @@ module.exports = {
   objectInfo: async (keyOrUrl) => {
     const buf = objects.get(pathOf(keyOrUrl));
     return buf ? { size: buf.length, contentType: "image/jpeg" } : null;
+  },
+  IMAGE_TYPE: /^image\/(jpe?g|png|webp)\b/i,
+  copyImage: async (from, to, maxBytes) => {
+    const buf = objects.get(pathOf(from));
+    if (!buf || buf.length > maxBytes) return false;
+    objects.set(pathOf(to), buf);
+    return true;
   },
   downloadListingImage: async (keyOrUrl) => {
     if (typeof keyOrUrl !== "string" || !keyOrUrl) return null;

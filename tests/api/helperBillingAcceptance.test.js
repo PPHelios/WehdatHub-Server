@@ -168,7 +168,7 @@ test("simultaneous retries of one action reserve once and capture once", async (
     HelperActions.begin(h.pool, mona, { actionId, channel: "text", requestHash: hash, now: CLOCK }),
     HelperActions.begin(h.pool, mona, { actionId, channel: "text", requestHash: hash, now: CLOCK })
   ]);
-  expect([a.status, b.status]).toEqual(["reserved", "reserved"]);
+  expect([a.status, b.status].sort()).toEqual(["in_progress", "reserved"]); // only one of them may run the AI
   await HelperActions.capture(h.pool, mona, { actionId, responseJson: { headline: "x" }, now: CLOCK });
   await HelperActions.capture(h.pool, mona, { actionId, responseJson: { headline: "x" }, now: CLOCK });
   expect(await charged() - c0).toBe(1);

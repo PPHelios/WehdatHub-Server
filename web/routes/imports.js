@@ -895,7 +895,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
       const msg = {
         NOT_XLSX: L(lang, "الملف لازم يكون إكسيل .xlsx أو CSV.", "The file must be an .xlsx workbook or a CSV."),
         NOT_TEXT: isOle(file?.buffer) ? L(lang, "ده إكسيل قديم (.xls). احفظ الملف كـ .xlsx وارفعه تاني.", "This is an old Excel file (.xls). Save the file as .xlsx and try again.") : L(lang, "الملف لازم يكون إكسيل .xlsx أو CSV.", "The file must be an .xlsx workbook or a CSV."),
-        TOO_LARGE: L(lang, "الملف أكبر من 5 ميجا.", "The file is larger than 5 MB."),
+        TOO_LARGE: L(lang, "الملف أكبر من 5 ميجا أو بياناته كتير أوي.", "The file is larger than 5 MB or holds too much data."),
         NO_HEADER: L(lang, "مش لاقيين صف العناوين (الكود، الكمبوند، السعر، المساحة…).", "No header row found (code, compound, price, area, …)."),
         NO_TABS: L(lang, "مش لاقيين صف العناوين (الكود، الكمبوند، السعر، المساحة…).", "No header row found (code, compound, price, area, …)."),
         TOO_MANY_ROWS: L(lang, `أكتر من ${SheetGrid.MAX_TOTAL_ROWS} صف.`, `More than ${SheetGrid.MAX_TOTAL_ROWS} rows.`)

@@ -105,3 +105,22 @@ test("cancel keeps original captured charge and prevents subsequent confirm exec
   expect(afterCancel.status).toBe("cancelled");
   expect(executed).toBe(0);
 });
+
+test("once the AI call started, a cancel or an expiry keeps the charge and the late answer is still saved", async () => {
+  const actor = h.BROKERS.broker;
+  const t0 = new Date();
+  const later = new Date(t0.getTime() + 5000);
+  const start = async (actionId) => {
+    await HelperActions.begin(h.pool, actor, { actionId, channel: "text", requestHash: "hs", ttlMs: 1000, now: t0 });
+    await HelperActions.markAiStarted(h.pool, { agencyId: actor.agency_id, actionId });
+  };
+  await start("act-started-1");
+  await HelperActions.cancel(h.pool, actor, { actionId: "act-started-1", now: t0 });
+  await start("act-started-2");
+  await HelperActions.expireAbandoned(h.pool, { now: later });
+  expect(await Credits.usedThisMonth(h.pool, h.AGENCY_A)).toBe(2);
+  const late = await HelperActions.capture(h.pool, actor, { actionId: "act-started-2", responseJson: { headline: "late" }, now: later });
+  expect(late.ok).toBe(true);
+  expect(late.row.response_json.headline).toBe("late");
+  expect(await Credits.usedThisMonth(h.pool, h.AGENCY_A)).toBe(2);
+});

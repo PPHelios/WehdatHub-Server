@@ -22,6 +22,9 @@ on:
       - "**.md"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: tests-${{ github.ref }}
   # Runs on main are never cancelled, so every commit that lands on main keeps its own result.

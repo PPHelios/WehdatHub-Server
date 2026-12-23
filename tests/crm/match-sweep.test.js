@@ -76,6 +76,27 @@ test("a backlog of units with the same timestamp advances beyond the batch limit
   expect(wm).toEqual({ at: now.toISOString() });
 });
 
+test("a sweep that runs out of time carries on with the next request and alerts each match once", async () => {
+  await lead("broker", "01012345678");
+  await lead("broker", "01112345678", { ...HP, price_max: 20e6 });
+  await lead("rival", "01212345678");
+  await h.insertListing({ code: "HP-1", compound: "Hyde Park" });
+  await h.insertListing({ code: "RIVAL-1", agency_id: h.AGENCY_B, broker_id: h.BROKERS.rival.id, compound: "Hyde Park" });
+  const now = new Date(Date.now() + 2000);
+  let matches = 0;
+  let runs = 0;
+  do { // no time at all: one request a run
+    matches += (await run({ now: new Date(now.getTime() + runs * 1000), budgetMs: 0 })).matches;
+    runs++;
+  } while (wm.resume && runs < 10);
+  expect(runs).toBeGreaterThan(1);
+  expect(wm).toEqual({ at: now.toISOString() });
+  expect(matches).toBe(3);
+  expect(await matched()).toHaveLength(3);
+  expect((await alerts("broker")).flatMap((a) => a.body.split("\n"))).toHaveLength(2);
+  expect(await alerts("rival")).toHaveLength(1);
+});
+
 test("one failing request or alert does not stop the sweep or the watermark", async () => {
   await lead("broker", "01012345678");
   await lead("broker", "01112345678", { ...HP, price_max: 20e6 });

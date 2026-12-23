@@ -560,7 +560,7 @@ function referralsSection(r, lang) {
   <h2>${L(lang, "الدعوات بين الشركات", "Agency referrals")}</h2>
   ${r.referrals.length
     ? html`<div class="ui-table-wrap"><table class="ui-table"><tbody>${r.referrals.map(
-        (x) => html`<tr data-referral-row="${x.id}"><td class="primary">${x.name}</td><td data-label="${L(lang, "دعتها", "Invited by")}">${L(lang, "←", "→")} ${x.referrer_name}</td><td data-label="${L(lang, "الحالة", "Status")}">${x.referral_rewarded_at ? html`${L(lang, "الشهرين اتحسبوا", "Both months given")} <span dir="ltr">${day(x.referral_rewarded_at)}</span>` : L(lang, "مستنية أول دفعة", "Waiting for its first payment")}</td></tr>`
+        (x) => html`<tr data-referral-row="${x.id}"><td class="primary">${x.name}</td><td data-label="${L(lang, "دعتها", "Invited by")}">${L(lang, "←", "→")} ${x.referrer_name}${x.referrer_year > 1 ? html` <span class="ui-chip" data-referral-repeat>${L(lang, `${x.referrer_year} في سنة`, `${x.referrer_year} in a year`)}</span>` : ""}</td><td data-label="${L(lang, "الحالة", "Status")}">${x.referral_rewarded_at ? html`${L(lang, "الشهرين اتحسبوا", "Both months given")} <span dir="ltr">${day(x.referral_rewarded_at)}</span>` : L(lang, "مستنية أول دفعة", "Waiting for its first payment")}</td></tr>`
       )}</tbody></table></div>`
     : html`<p class="muted">${L(lang, "مفيش دعوات لسه.", "No referrals yet.")}</p>`}
   ${r.linkable.length
@@ -987,7 +987,13 @@ function register(web, { pool, page }) {
     }
     const { rows: listings } = await pool.query("SELECT * FROM listings WHERE " + Vis.units("listings") + " AND agency_id = $1 AND status = 'active' ORDER BY created_at DESC", [broker.agency_id]);
     const { rows: agencies } = await pool.query("SELECT * FROM agencies WHERE id = $1", [broker.agency_id]);
-    const buf = await require("../../lib/excel").buildAgencyInventoryWorkbook({ listings, agency: agencies[0], broker, lang: langOf(req) });
+    let buf;
+    try {
+      buf = await require("../../lib/excel").buildInventoryOffThread({ listings, agency: agencies[0], broker, lang: langOf(req) });
+    } catch (err) {
+      if (err.code !== "QUEUE_FULL") throw err;
+      return res.status(503).set("Retry-After", "30").type("text/plain").send(L(langOf(req), "في ملفات تانية بتتجهز دلوقتي. جرّب تاني بعد شوية.", "Other exports are being prepared right now. Try again shortly."));
+    }
     logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, operation_type: "command_inventory_export", status: "success", total_duration_ms: Date.now() - t0, metadata: { channel: "web", rowsCount: listings.length } });
     return res
       .set({ "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="Inventory_${new Date().toISOString().slice(0, 10)}.xlsx"` })
@@ -1222,7 +1228,7 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
   web.post("/owner/payments/:id/confirm", ownerOnly(async (req, res, lang) => {
     const id = idParam(req);
     const r = id ? await Billing.confirmPayment(pool, id) : { error: "not_found" };
-    if (r.error === "upgrade_stale" || r.error === "not_allowed") return ownerView(req, res, bad(L(lang, "الدفع ده مبقاش ينفع يتأكد (الباقة اتغيرت أو الفترة خلصت). الغيه أو كلّم الشركة.", "This payment can no longer be confirmed (the plan changed or the period ended). Cancel it or contact the agency.")), 409);
+    if (r.error === "upgrade_stale" || r.error === "not_allowed") return ownerView(req, res, bad(L(lang, "الدفع ده مبقاش ينفع يتأكد (الباقة أو الفترة أو السعر اتغيروا). الغيه أو كلّم الشركة.", "This payment can no longer be confirmed (the plan, period or price changed). Cancel it or contact the agency.")), 409);
     if (r.error) return ownerView(req, res, bad(L(lang, "الدفع ده مش مستني.", "That payment isn't waiting.")), 400);
     await BillingNotices.paymentConfirmed(pool, r).catch((e) => console.warn("Payment notice failed:", e.message));
     return ownerView(req, res, ok(L(lang, `${r.payment.reference} اتأكد.`, `${r.payment.reference} confirmed.`)));

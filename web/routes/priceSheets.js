@@ -37,7 +37,7 @@ Session.allowMultipart(/^\/catalogue\/projects\/[^/]+\/sheets\/(read|estimate)$/
 const READ_ERRORS = {
   NOT_XLSX: ["الملف لازم يكون إكسيل .xlsx أو CSV.", "The file must be an .xlsx workbook or a CSV."],
   NOT_TEXT: ["الملف لازم يكون إكسيل .xlsx أو CSV.", "The file must be an .xlsx workbook or a CSV."],
-  TOO_LARGE: ["الملف أكبر من 5 ميجا.", "The file is larger than 5 MB."],
+  TOO_LARGE: ["الملف أكبر من 5 ميجا أو بياناته كتير أوي.", "The file is larger than 5 MB or holds too much data."],
   TOO_MANY_ROWS: ["الشيت فيه أكتر من 2000 صف.", "The sheet has more than 2,000 rows."],
   NO_HEADER: ["مش لاقيين صف العناوين (كود الوحدة، النوع، المساحة، السعر…).", "No header row found (unit code, type, area, price…)."],
   NO_PRICE: ["الشيت مفيهوش عمود سعر.", "The sheet has no price column."],
@@ -75,7 +75,7 @@ const SYNC_ERRORS = {
   sheet_link: ["ده مش لينك شيت جوجل صحيح.", "That isn't a valid Google Sheets link."],
   sheet_not_shared: ["الشيت مش متشارك «أي حد معاه اللينك».", "The sheet isn't shared with \"anyone with the link\"."],
   sheet_fetch: ["مقدرناش نوصل للشيت؛ جرب تاني.", "Couldn't reach the sheet; try again."],
-  TOO_LARGE: ["الشيت أكبر من 5 ميجا.", "The sheet is larger than 5 MB."],
+  TOO_LARGE: ["الشيت أكبر من 5 ميجا أو بياناته كتير أوي.", "The sheet is larger than 5 MB or holds too much data."],
   NO_HEADER: ["مش لاقيين صف العناوين في الشيت.", "No header row found in the sheet."]
 };
 

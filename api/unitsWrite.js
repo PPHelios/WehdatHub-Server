@@ -415,7 +415,7 @@ function register(api, { pool }) {
     const order = ids(req.body && req.body.order).filter((id) => !removeIds.includes(id));
     const files = filesOf(req, "photos").slice(0, MAX_PHOTOS);
     const keys = Uploads.keysOf(req.body).slice(0, Math.max(0, MAX_PHOTOS - files.length));
-    const staged = await Uploads.verify(pool, broker, keys);
+    const staged = await Uploads.take(pool, broker, keys);
     const requestKey = SaveKeys.keyOf(req.body);
     const photos = await storePhotos(broker, staged.missing.length ? [] : files);
     const out = await Edits.withCodeLock(pool, broker.agency_id, req.params.code, async (client) => {
@@ -500,7 +500,7 @@ function register(api, { pool }) {
       const duplicate = await Store.findDuplicate(pool, broker.agency_id, ev.listing);
       if (duplicate) return res.status(409).json({ error: "duplicate", duplicate });
     }
-    const staged = await Uploads.verify(pool, broker, keys);
+    const staged = await Uploads.take(pool, broker, keys);
     if (staged.missing.length) return res.status(422).json({ error: "photo_missing", keys: staged.missing });
     const photos = await storePhotos(broker, files);
     const tDb = Date.now();

@@ -117,7 +117,7 @@ async function exportSchema(client) {
 async function main() {
   const client = new Client({
     connectionString: process.env.DATABASE_URL,
-    ssl: { rejectUnauthorized: false }
+    ssl: require("../lib/dbSsl").sslOptions({ url: process.env.DATABASE_URL, ssl: true, sslCa: String(process.env.DATABASE_SSL_CA || "").trim() })
   });
   await client.connect();
   try {

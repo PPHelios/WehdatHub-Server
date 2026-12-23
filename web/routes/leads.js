@@ -611,7 +611,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
   web.get("/leads/stream", (req, res) => {
     const { broker } = req.session;
     const LiveEvents = require("../../lib/liveEvents");
-    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
+    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive" });
     res.write("event: connected\ndata: {}\n\n");
     if (typeof res.flushHeaders === "function") res.flushHeaders();
     const unsub = LiveEvents.subscribe(pool, broker.agency_id, "lead", async (evt) => {

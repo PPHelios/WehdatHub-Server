@@ -115,7 +115,6 @@ function loadConfig(env = process.env) {
     // Proxy hops in front of the app (req.ip = the client as the first trusted proxy saw it). 0 = none; prod default 1 (Traefik).
     trustProxyHops: Math.min(5, Math.max(0, int(env.TRUST_PROXY_HOPS, isProd ? 1 : 0))),
     publicBaseUrl,
-    webAnalyticsId: /^G-[A-Z0-9]{4,20}$/.test(env.WEB_ANALYTICS_ID || "") ? env.WEB_ANALYTICS_ID : null,
     bodyLimit: env.BODY_LIMIT || "512kb",
     // Quick app fixes (services/appFixes.js): the token the app repo's workflow uploads a fix with. Unset or short = no uploads.
     appFixes: { token: String(env.APP_FIXES_TOKEN || "").trim().length >= 32 ? env.APP_FIXES_TOKEN.trim() : null },
@@ -155,6 +154,7 @@ function loadConfig(env = process.env) {
       ssl:
         env.DATABASE_SSL === "true" ||
         (isProd && env.DATABASE_SSL !== "false" && !String(env.DATABASE_URL || "").includes("localhost")),
+      sslCa: String(env.DATABASE_SSL_CA || "").trim(),
       migrateOnBoot: env.MIGRATE_ON_BOOT !== "false"
     },
     flyer: {
@@ -162,6 +162,11 @@ function loadConfig(env = process.env) {
       worker: env.FLYER_WORKER ? env.FLYER_WORKER !== "false" : env.NODE_ENV !== "test",
       maxQueue: int(env.FLYER_MAX_QUEUE, 12),
       timeoutMs: int(env.FLYER_TIMEOUT_MS, 45000)
+    },
+    // The full units export is built in a worker thread too (lib/excel.js).
+    excel: {
+      worker: env.EXCEL_WORKER ? env.EXCEL_WORKER !== "false" : env.NODE_ENV !== "test",
+      timeoutMs: int(env.EXCEL_TIMEOUT_MS, 60000)
     },
     // Message credits (1 credit = 1 WhatsApp message the bot sends) and their ceilings.
     credits: {

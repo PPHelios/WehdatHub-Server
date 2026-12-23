@@ -61,9 +61,14 @@ test("a unit saved with photo keys gets those photos, in order, and the keys are
   const code = codeOf(res);
   const imgs = await h.query("SELECT li.url FROM listing_images li JOIN listings l ON l.id = li.listing_id WHERE l.code = $1 ORDER BY li.position", [code]);
   expect(imgs).toHaveLength(3);
-  const paths = await h.query("SELECT key, path FROM unit_photo_uploads");
-  const pathOf = Object.fromEntries(paths.map((r) => [r.key, r.path]));
+  const paths = await h.query("SELECT key, path, stored_path FROM unit_photo_uploads");
+  const pathOf = Object.fromEntries(paths.map((r) => [r.key, r.stored_path]));
+  // The unit keeps its own copies, never the uploaded files.
   expect(imgs.map((i) => i.url)).toEqual(keys.map((k) => pathOf[k]));
+  for (const p of paths) {
+    expect(p.stored_path).not.toBe(p.path);
+    expect(Fake.objects.has(p.stored_path)).toBe(true);
+  }
   expect((await h.query("SELECT count(*)::int AS n FROM unit_photo_uploads WHERE attached_at IS NOT NULL"))[0].n).toBe(3);
   // The same photos cannot be used for a second unit.
   const again = await post(agent, csrf, FIELDS, keys);
@@ -125,6 +130,28 @@ test("the daily cleanup removes unused photos after 24 hours and forgets used ro
   expect(out).toEqual({ uploadsPurged: 1, uploadsForgotten: 1 });
   expect(Fake.objects.has(path0)).toBe(false);
   expect((await h.query("SELECT key FROM unit_photo_uploads")).map((r) => r.key)).toEqual([uploads[2].key]);
+});
+
+test("two days after a save the uploaded files go and the unit's own copies stay", async () => {
+  const { agent, csrf } = await signIn(h, "broker");
+  const { uploads } = (await sign(agent, csrf, 1)).body;
+  await putAll(uploads);
+  expect((await post(agent, csrf, FIELDS, [uploads[0].key])).status).toBe(303);
+  const [row] = await h.query("SELECT path, stored_path FROM unit_photo_uploads");
+  expect(await Uploads.purgeOld(h.pool)).toEqual({ uploadsPurged: 0, uploadsForgotten: 0 });
+  expect(await Uploads.purgeOld(h.pool, { now: new Date(Date.now() + 49 * 3600 * 1000) })).toEqual({ uploadsPurged: 0, uploadsForgotten: 1 });
+  expect(Fake.objects.has(row.path)).toBe(false);
+  expect(Fake.objects.has(row.stored_path)).toBe(true);
+});
+
+test("taking the same photos twice before a save reuses the copy", async () => {
+  const { agent, csrf, broker } = await signIn(h, "broker");
+  const { uploads } = (await sign(agent, csrf, 1)).body;
+  await putAll(uploads);
+  const who = { id: broker.id, agency_id: h.AGENCY_A };
+  const first = await Uploads.take(h.pool, who, [uploads[0].key]);
+  expect(await Uploads.take(h.pool, who, [uploads[0].key])).toEqual(first);
+  expect(first.missing).toEqual([]);
 });
 
 test("the page may talk to the storage address (CSP) only when it is set", async () => {

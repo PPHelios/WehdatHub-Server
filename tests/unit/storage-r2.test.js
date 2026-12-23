@@ -105,3 +105,112 @@ test("downloadListingImage only fetches under the R2 public prefix", async () =>
   expect(await Storage.downloadListingImage("https://evil.example.com/x.jpg")).toBeNull();
   expect(await Storage.downloadListingImage("listings/../x.jpg")).toBeNull();
 });
+
+test("downloadListingImage stops at the size cap, whatever length the answer states", async () => {
+  const chunk = new Uint8Array(4 * 1024 * 1024);
+  let sent = 0;
+  const body = () => new ReadableStream({ pull: (c) => { sent++; c.enqueue(chunk); } }); // never ends
+  global.fetch = jest.fn(async () => new Response(body(), { status: 200 }));
+  expect(await Storage.downloadListingImage("listings/a/x.jpg")).toBeNull();
+  expect(sent).toBeLessThan(8);
+});
+
+describe("copyImage", () => {
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
+  /** Storage where the source and the copy answer these bytes and sizes. */
+  const storage = ({ from = JPEG, to = from, size = 5000 } = {}) => {
+    global.fetch = jest.fn(async (req) => {
+      const url = typeof req === "string" ? req : req.url;
+      const method = typeof req === "string" ? "GET" : req.method;
+      calls.push({ url, method, headers: req.headers, body: method === "POST" ? await req.text() : null });
+      if (method === "PUT") return new Response("<CopyObjectResult></CopyObjectResult>", { status: 200 });
+      if (method === "POST") return new Response("<DeleteResult></DeleteResult>", { status: 200 });
+      return new Response(url.endsWith("new.jpg") ? to : from, { status: 206, headers: { "content-type": "image/jpeg", "content-range": `bytes 0-11/${size}` } });
+    });
+  };
+
+  test("copies inside storage under the type the bytes have", async () => {
+    storage();
+    expect(await Storage.copyImage("listings/a/old 1.jpg", "listings/a/new.jpg", 10000)).toBe(true);
+    const put = calls.find((c) => c.method === "PUT");
+    expect(put.url).toBe("https://acc123.r2.cloudflarestorage.com/media/listings/a/new.jpg");
+    expect(put.headers.get("x-amz-copy-source")).toBe("/media/listings/a/old%201.jpg");
+    expect(put.headers.get("x-amz-metadata-directive")).toBe("REPLACE");
+    expect(put.headers.get("content-type")).toBe("image/jpeg");
+  });
+
+  test("refuses a file that is too big or not a picture, without copying it", async () => {
+    storage({ size: 10001 });
+    expect(await Storage.copyImage("a.jpg", "new.jpg", 10000)).toBe(false);
+    storage({ from: Buffer.from("<svg xmlns='x'></svg>") });
+    expect(await Storage.copyImage("a.jpg", "new.jpg", 10000)).toBe(false);
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
+  test("the copy itself is checked, and removed when it is not a picture", async () => {
+    storage({ to: Buffer.from("not a picture at all") });
+    expect(await Storage.copyImage("a.jpg", "new.jpg", 10000)).toBe(false);
+    expect(calls.find((c) => c.method === "POST").body).toContain("<Key>new.jpg</Key>");
+  });
+});
+
+describe("with a private bucket (R2_PRIVATE_BUCKET)", () => {
+  const load = () => jest.isolateModules(() => { Storage = require("../../lib/supabase"); });
+  beforeEach(() => { process.env.R2_PRIVATE_BUCKET = "hidden"; load(); });
+  afterEach(() => { delete process.env.R2_PRIVATE_BUCKET; });
+
+  test("internal project files are stored there and linked for 10 minutes only; the rest is unchanged", async () => {
+    const key = await Storage.uploadProjectFile("ag", "ag/projects/p/plan.pdf", Buffer.from("x"), "application/pdf", { internal: true });
+    expect(key).toBe("private/ag/projects/p/plan.pdf");
+    expect(calls[0].url).toBe("https://acc123.r2.cloudflarestorage.com/hidden/ag/projects/p/plan.pdf");
+    const url = new URL(Storage.photoUrl(key));
+    expect(url.origin + url.pathname).toBe("https://acc123.r2.cloudflarestorage.com/hidden/ag/projects/p/plan.pdf");
+    expect(url.searchParams.get("X-Amz-Expires")).toBe("600");
+    expect(url.searchParams.get("X-Amz-Signature")).toMatch(/^[0-9a-f]{64}$/);
+    expect(Storage.photoUrl("ag/x.jpg")).toBe("https://media.example.com/ag/x.jpg");
+    expect(await Storage.uploadProjectFile("ag", "ag/projects/p/open.pdf", Buffer.from("x"), "application/pdf")).toBe("ag/projects/p/open.pdf");
+  });
+
+  test("the link is signed the same way as the storage client signs", async () => {
+    const { AwsClient } = require("aws4fetch");
+    const PrivateStorage = require("../../lib/privateStorage");
+    const now = new Date("2026-12-23T10:00:00Z");
+    const mine = new URL(PrivateStorage.presignGet({ endpoint: "https://acc123.r2.cloudflarestorage.com", bucket: "hidden", key: "a b/x(1).pdf", accessKeyId: "AKIDTEST", secretAccessKey: "secret", now }));
+    const url = new URL("https://acc123.r2.cloudflarestorage.com/hidden/a%20b/x%281%29.pdf");
+    url.searchParams.set("X-Amz-Expires", "600");
+    const client = new AwsClient({ accessKeyId: "AKIDTEST", secretAccessKey: "secret", service: "s3", region: "auto" });
+    const theirs = new URL((await client.sign(url.toString(), { aws: { signQuery: true, datetime: "20261223T100000Z" } })).url);
+    expect(mine.searchParams.get("X-Amz-Signature")).toBe(theirs.searchParams.get("X-Amz-Signature"));
+  });
+
+  test("moving a file copies it between the buckets; deleting picks the right bucket", async () => {
+    expect(await Storage.copyForPrivacy("ag/doc.jpg", true)).toBe("private/ag/doc.jpg");
+    expect(calls[0].url).toBe("https://acc123.r2.cloudflarestorage.com/hidden/ag/doc.jpg");
+    expect(calls[0].headers.get("x-amz-copy-source")).toBe("/media/ag/doc.jpg");
+    expect(await Storage.copyForPrivacy("private/ag/doc.jpg", true)).toBe("private/ag/doc.jpg");
+    calls = [];
+    expect(await Storage.deleteStorageFiles(["private/ag/doc.jpg", "ag/open.jpg"])).toBe(true);
+    expect(calls.map((c) => c.url)).toEqual(["https://acc123.r2.cloudflarestorage.com/media?delete", "https://acc123.r2.cloudflarestorage.com/hidden?delete"]);
+    expect(calls[1].body).toContain("<Key>ag/doc.jpg</Key>");
+  });
+});
+
+test("without a private bucket internal files stay where they were", async () => {
+  expect(await Storage.uploadProjectFile("ag", "ag/projects/p/plan.pdf", Buffer.from("x"), "application/pdf", { internal: true })).toBe("ag/projects/p/plan.pdf");
+  expect(await Storage.copyForPrivacy("ag/doc.jpg", true)).toBe("ag/doc.jpg");
+  expect(Storage.photoUrl("private/ag/doc.jpg")).toBeNull();
+});
+
+test("listFiles reads one page of the bucket and refuses a failed answer", async () => {
+  global.fetch = jest.fn(async (req) => {
+    calls.push({ url: typeof req === "string" ? req : req.url });
+    return new Response(`<?xml version="1.0"?><ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>a&amp;b=</NextContinuationToken>
+      <Contents><Key>listings/a/x&#39;1.jpg</Key><LastModified>2026-12-01T10:00:00.000Z</LastModified><Size>12</Size></Contents></ListBucketResult>`, { status: 200 });
+  });
+  expect(await Storage.listFiles("listings/", "t1")).toEqual({ files: [{ key: "listings/a/x'1.jpg", size: 12, modified: new Date("2026-12-01T10:00:00.000Z") }], next: "a&b=" });
+  const url = new URL(calls[0].url);
+  expect(url.pathname).toBe("/media");
+  expect(Object.fromEntries(url.searchParams)).toMatchObject({ "list-type": "2", prefix: "listings/", "continuation-token": "t1" });
+  global.fetch = jest.fn(async () => new Response("<Error/>", { status: 403 }));
+  await expect(Storage.listFiles("listings/")).rejects.toThrow("R2 list 403");
+});
