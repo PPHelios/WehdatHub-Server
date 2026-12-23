@@ -31,6 +31,7 @@ const { html } = require("../html");
 const { unitForm, reviewPanel } = require("../views/unitForm");
 const SaveKeys = require("../../lib/saveKeys");
 const Uploads = require("../../lib/unitUploads");
+const ReviewList = require("../../services/reviewList");
 const { placeList } = require("../views/searchForm");
 const { imagesOf } = require("./units");
 
@@ -218,6 +219,13 @@ function register(web, { pool, page, assets }) {
         }
         if (prefill.notes) values.describe = prefill.notes;
       }
+    } else if (req.query.review) {
+      // From the review list: its text goes in the description box, its photos (already in storage) in the tray.
+      const item = await ReviewList.get(pool, req.session.broker, String(req.query.review));
+      if (!item) return res.redirect(303, "/app/review?error=not_found");
+      values.review_item = item.id;
+      values.describe = item.text;
+      values.photo_start = item.photos.map((p) => p.key);
     } else if (req.query.ownerId) {
       const owner = await require("../../services/unitOwners").getFor(pool, req.session.broker, String(req.query.ownerId));
       if (owner && (!owner.is_private || Authz.isAgencyOwner(req.session.broker))) {
@@ -397,11 +405,12 @@ function register(web, { pool, page, assets }) {
     const files = filesOf(req, "photos").slice(0, MAX_PHOTOS);
     const keys = Uploads.keysOf(req.body).slice(0, Math.max(0, MAX_PHOTOS - files.length));
     const checkOnly = req.body.check_only === "1";
+    const reviewItem = ReviewList.isId(req.body.review_item) ? String(req.body.review_item) : null;
     const ccRowId = /^[0-9a-f-]{36}$/i.test(String(req.body.cc_row || "")) ? String(req.body.cc_row) : null;
     const ev = evaluate({ existing: null, form, lang, photoCount: files.length + keys.length + (checkOnly ? pendingOf(req) : 0) });
     const again = (status, error, duplicate = null) => {
       traceRefusal(pool, req, { reason: `create_refused_${status}`, listingCode: form.code || null, blockers: ev.blockers.map((b) => b.field) });
-      return formPage(req, res, { mode: "new", values: { ...Form.formFromUnit({ ...ev.listing, code: form.code }), cc_row: ccRowId }, review: reviewPanel({ ...ev, listing: { ...ev.listing, code: form.code } }, lang, { duplicate }), error, duplicate }, status);
+      return formPage(req, res, { mode: "new", values: { ...Form.formFromUnit({ ...ev.listing, code: form.code }), cc_row: ccRowId, review_item: reviewItem }, review: reviewPanel({ ...ev, listing: { ...ev.listing, code: form.code } }, lang, { duplicate }), error, duplicate }, status);
     };
     const tooLong = FormChecks.lengthBlockers(req.body, lang); if (tooLong.length) { ev.blockers.push(...tooLong); ev.ok = false; }
     if (!ev.ok) return again(422, L10n(lang, "⛔ في بيانات ناقصة. كملها ودوس حفظ.", "⛔ Some required details are missing."));
@@ -450,6 +459,7 @@ function register(web, { pool, page, assets }) {
         if (!(await Uploads.attach(client, broker, keys))) photosUsed = true;
         await savePin(client, result.listing, pinFrom(req.body));
         const added = await Store.addPhotos(client, result.listing, photosUsed ? [] : [...staged.paths, ...photos.urls]);
+        if (!photosUsed) await ReviewList.markSaved(client, broker, reviewItem, "unit", result.listing.code);
         // The broker ordered the photos by hand: AI ordering is skipped for this unit (saves AI credits).
         if (req.body.photo_manual === "on" && added.length) await Store.reorderPhotos(client, result.listing, added.map((r) => r.id), { force: true });
       }

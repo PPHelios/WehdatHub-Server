@@ -125,6 +125,7 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
   return html`<form id="lead-form" method="post" action="/app/leads/new" class="stack ui-form">
   <input type="hidden" name="_csrf" value="${csrf}">
   ${v.request ? html`<input type="hidden" name="request" value="${v.request}">` : ""}
+  ${v.review_item ? html`<input type="hidden" name="review_item" value="${v.review_item}">` : ""}
   ${notice ? Kit.notice({ tone: "info", text: notice }) : ""}
   ${error ? Kit.notice({ tone: "bad", text: error }) : ""}
   <section class="ui-card stack">

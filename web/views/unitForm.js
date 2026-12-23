@@ -138,6 +138,8 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
   <input type="hidden" name="_csrf" value="${csrf}">
   <input type="hidden" name="warn_gate" value="1">
   ${v.cc_row ? html`<input type="hidden" name="cc_row" value="${v.cc_row}">` : ""}
+  ${v.review_item ? html`<input type="hidden" name="review_item" value="${v.review_item}">` : ""}
+  ${v.photo_start?.length ? html`<span hidden data-photo-start="${v.photo_start.join(" ")}"></span>` : ""}
   <input type="hidden" name="save_key" value="${require("crypto").randomBytes(12).toString("base64url")}">
   ${notice ? Kit.notice({ tone: "info", text: notice }) : ""}
   ${error ? Kit.notice({ tone: "bad", text: error }) : ""}

@@ -120,6 +120,7 @@ function mountApi(app, { pool, config }) {
   require("./leads").register(priv, { pool });
   require("./coldCalls").register(priv, { pool });
   require("./unitsWrite").register(priv, { pool });
+  require("./reviewList").register(priv, { pool });
   require("./viewings").register(priv, { pool });
   require("./team").register(priv, { pool });
   require("./avatar").register(priv, { pool });

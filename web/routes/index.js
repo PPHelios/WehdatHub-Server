@@ -10,6 +10,7 @@ const PRIVATE = [
   require("./assistant"),
   require("./imports"),
   require("./matchPhotos"),
+  require("./reviewList"),
   require("./unitForm"),
   require("./ads"),
   require("./adsPage"),

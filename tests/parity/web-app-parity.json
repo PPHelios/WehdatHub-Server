@@ -106,6 +106,7 @@
  "/portal-enquiries": "api:/portal-enquiries",
  "/report": "api:/report",
  "/requests": "api:/client-requests",
+ "/review": "api:/review-list",
  "/search": "api:/search",
  "/searches": "api:/saved-searches",
  "/searches/:id": "api:/saved-searches/:id",
