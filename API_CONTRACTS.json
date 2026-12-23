@@ -217,6 +217,10 @@
     "domain/clientMessageTemplates.js": {
       "templatesFor": ["lang"]
     },
+    "domain/firstYear.js": {
+      "MISSING": "Object",
+      "firstYear": ["listing", "params"]
+    },
     "domain/clientPlans.js": {
       "clientPlans": ["listing", "lang"],
       "schedule": ["listing", "index", "params"],

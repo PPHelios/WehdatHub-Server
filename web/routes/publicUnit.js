@@ -21,6 +21,7 @@ const Catalogue = require("../../services/catalogue");
 const Stages = require("../../domain/leadStages");
 const SchedulePdf = require("../../lib/schedulePdf");
 const Compare = require("../../lib/compareLinks");
+const FirstYear = require("../../domain/firstYear");
 const { fetchBuf } = require("../../lib/flyerAssets");
 const { photoUrl } = require("../../lib/supabase");
 const { carousel } = require("../views/carousel");
@@ -189,6 +190,15 @@ function unitBody(u, { otherLangUrl, interest = null, plans = {} }) {
 </article>`;
 }
 
+/** "Cash in the first year" on a shortlist card; says so when a part is unknown. */
+function firstYearLine(u, lang) {
+  const y = u.first_year;
+  if (!y) return "";
+  const gaps = y.missing.map((k) => FirstYear.MISSING[k][lang === "en" ? 1 : 0]).join(lang === "en" ? ", " : "، ");
+  return html`<p data-first-year="${y.total}">${gaps ? L(lang, "المطلوب أول سنة: على الأقل ", "First year: at least ") : L(lang, "المطلوب أول سنة: ", "First year: ")}<strong>${money(y.total, lang, "EGP")}</strong>${y.monthly ? html` · ${L(lang, "يعادل شهريًا ", "monthly equivalent ")}${money(y.monthly, lang, "EGP")}` : ""}${y.largest ? html` · ${L(lang, "أكبر دفعة ", "largest payment ")}${money(y.largest, lang, "EGP")}` : ""}</p>
+  ${gaps ? html`<p class="muted ui-small">${L(lang, `مش محسوب: ${gaps}`, `Not included: ${gaps}`)}</p>` : ""}`;
+}
+
 /** The client's buttons under one unit of a shortlist. */
 function answerForm(u, mine, { action, lang }) {
   const chosen = mine ? `${Compare.ANSWER_WORDS[mine.answer][lang === "en" ? 1 : 0]}${mine.reason ? ` · ${Compare.REASONS[mine.reason][lang === "en" ? 1 : 0]}` : ""}` : "";
@@ -201,6 +211,7 @@ function answerForm(u, mine, { action, lang }) {
     attrs: { method: "post", action },
     body: html`<input type="hidden" name="code" value="${u.code}">
     <p><strong>${u.price || "—"}</strong></p>
+    ${firstYearLine(u, lang)}
     ${chosen ? Kit.tag({ text: L(lang, `ردك: ${chosen}`, `Your answer: ${chosen}`), tone: "ok", icon: "check" }) : ""}
     ${Kit.formActions({ primary: Kit.button({ label: L(lang, "عايز أعاين", "Book a showing"), name: "answer", value: "viewing", icon: "check" }), secondary: [Kit.button({ label: L(lang, "عجبتني", "I like it"), name: "answer", value: "like", variant: "quiet" })] })}
     ${Kit.select({ name: "reason", label: L(lang, "لو مش مناسبة، ليه؟", "If not for you, why?"), options: Object.entries(Compare.REASONS).map(([k, w]) => [k, word(w)]) })}
@@ -386,7 +397,7 @@ function mountPublic(app, { pool, assets }) {
       const u = PublicUnit.toPublicUnit(listing, { agency: resolved.agency, broker, images: images.map((i) => ({ ...i, url: photoUrl(i.url) })), lang, ...(await projectOf(listing)) });
       const perM2 = listing.listing_type !== "rent" && Number(listing.area_value) > 0 && Number(listing.price_value) > 0 ? Math.round(Number(listing.price_value) / Number(listing.area_value)) : null;
       const currency = ["USD", "EUR"].includes(listing.details?.currency) ? listing.details.currency : "EGP";
-      units.push({ ...u, per_m2: perM2, currency });
+      units.push({ ...u, per_m2: perM2, currency, first_year: FirstYear.firstYear(listing, { now: cairoToday() }) });
     }
     const contact = PublicUnit.contactOf(broker, resolved.agency);
     const self = `/${resolved.agency.slug}/compare/${encodeURIComponent(req.params.token)}`;

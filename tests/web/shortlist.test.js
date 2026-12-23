@@ -66,5 +66,6 @@ test("the public page takes the client's answer from a browser, not from a previ
   expect(res.status).toBe(303);
   const page = await request(h.app.app).get(path).set("User-Agent", "Mozilla/5.0 (iPhone)");
   expect(page.text).toContain('data-answer="S-1"');
+  expect(page.text).toContain("data-first-year=");
   expect(page.text).toMatch(/Your answer|ردك/);
 });
