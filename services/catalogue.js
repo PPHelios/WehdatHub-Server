@@ -717,10 +717,18 @@ async function setMaterialVisibility(db, actor, projectId, materialId, visible) 
   if (!isManager(actor)) return { error: "forbidden" };
   const project = await projectRow(db, actor, projectId);
   if (!project || !isId(materialId)) return { error: "not_found" };
+  const { rows: was } = await db.query("SELECT kind, url, storage_path FROM project_materials WHERE id = $1 AND project_id = $2", [materialId, project.id]);
+  if (!was[0]) return { error: "not_found" };
+  const show = Boolean(visible) && was[0].kind !== "price_sheet";
+  // An uploaded file follows the switch: internal files sit in the private bucket when there is one.
+  const old = was[0].storage_path;
+  const moved = old ? await Storage.copyForPrivacy(old, !show) : null;
+  if (old && !moved && show) return { error: "upload_failed" };
   const { rows } = await db.query(
-    "UPDATE project_materials SET client_visible = ($3 AND kind <> 'price_sheet') WHERE id = $1 AND project_id = $2 RETURNING *",
-    [materialId, project.id, Boolean(visible)]
+    "UPDATE project_materials SET client_visible = $3, url = COALESCE($4, url), storage_path = COALESCE($4, storage_path) WHERE id = $1 AND project_id = $2 RETURNING *",
+    [materialId, project.id, show, moved && moved !== old ? moved : null]
   );
+  if (rows[0] && moved && moved !== old) await Storage.deleteStorageFiles([old]);
   return rows[0] ? { ok: true, material: rows[0] } : { error: "not_found" };
 }
 
@@ -742,13 +750,13 @@ async function uploadMaterial(db, actor, projectId, file, input = {}) {
   const safe = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "file";
   const path = `${actor.agency_id}/projects/${project.id}/${crypto.randomBytes(12).toString("hex")}-${safe}.${ext}`;
   const mime = Object.keys(FILE_TYPES).find((k) => FILE_TYPES[k] === ext);
-  const url = await Storage.uploadProjectFile(actor.agency_id, path, file.buffer, mime);
-  if (!url) return { error: "upload_failed" };
   const clientVisible = input.client_visible === true || input.client_visible === "1" || input.client_visible === "on";
+  const url = await Storage.uploadProjectFile(actor.agency_id, path, file.buffer, mime, { internal: !clientVisible });
+  if (!url) return { error: "upload_failed" };
   const { rows } = await db.query(
     `INSERT INTO project_materials (agency_id, project_id, label, kind, url, unit_type, client_visible, storage_path, file_bytes, check_status, checked_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'ok', now()) RETURNING *`,
-    [actor.agency_id, project.id, label, kind, url, text(input.unit_type, 60), clientVisible, path, file.buffer.length]
+    [actor.agency_id, project.id, label, kind, url, text(input.unit_type, 60), clientVisible, url, file.buffer.length]
   );
   return { ok: true, material: rows[0] };
 }
