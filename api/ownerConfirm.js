@@ -32,6 +32,13 @@ function register(api, { pool }) {
     return res.json({ url: out.url, whatsapp: out.whatsapp });
   });
 
+  api.post("/units/:code/owner-phone-confirm", async (req, res) => {
+    const listing = await unitOf(req, res);
+    if (!listing) return;
+    const out = await OwnerConfirm.confirmByPhone(pool, req.session.broker, listing);
+    return out.ok ? res.json({ ok: true }) : res.status(403).json({ error: out.error });
+  });
+
   api.post("/units/:code/owner-answer/:id", async (req, res) => {
     const listing = await unitOf(req, res);
     if (!listing) return;

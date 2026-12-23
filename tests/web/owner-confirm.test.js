@@ -69,3 +69,22 @@ test("developer units and another broker's unit get no link", async () => {
   expect(await OwnerConfirm.create(h.pool, broker, await unit("O-2"))).toEqual({ error: "not_allowed" });
   expect(await OwnerConfirm.mayAsk(h.pool, { ...broker, id: "00000000-0000-0000-0000-000000000001" }, await unit("O-2"))).toBe(false);
 });
+
+test("confirmed by phone refreshes the unit and closes the open link", async () => {
+  const { broker, path } = await ask();
+  expect(await OwnerConfirm.confirmByPhone(h.pool, broker, await unit("O-1"))).toEqual({ ok: true });
+  expect(new Date((await unit("O-1")).confirmed_at).getUTCFullYear()).toBeGreaterThan(2025);
+  expect((await request(h.app.app).get(path)).status).toBe(404);
+});
+
+test("the website buttons work from the list", async () => {
+  const { signIn } = require("../harness/web");
+  await h.insertListing({ code: "O-3", confirmed_at: "2026-01-01" });
+  const { agent, csrf } = await signIn(h, "broker");
+  const list = await agent.get("/app/units/confirm");
+  expect(list.text).toContain("/app/units/O-3/phone-confirm");
+  const res = await agent.post("/app/units/O-3/phone-confirm").type("form").send({ _csrf: csrf, back: "list" });
+  expect(res.headers.location).toBe("/app/units/confirm");
+  expect((await agent.get("/app/units/O-3/ask-owner")).status).toBe(200);
+  expect((await agent.get("/app/compare")).status).toBe(200);
+});

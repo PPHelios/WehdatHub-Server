@@ -118,6 +118,14 @@ async function decide(pool, broker, listing, id, approve) {
   return { ok: true };
 }
 
+/** The broker spoke to the owner and the unit is still available. Any open link closes; other changes are a normal edit. */
+async function confirmByPhone(pool, broker, listing) {
+  if (listing.status !== "active" || !(await mayAsk(pool, broker, listing))) return { error: "not_allowed" };
+  await pool.query("UPDATE listings SET confirmed_at = NOW(), updated_at = NOW() WHERE id = $1 AND agency_id = $2 AND status = 'active'", [listing.id, broker.agency_id]);
+  await pool.query("UPDATE owner_confirm_links SET revoked_at = NOW() WHERE agency_id = $1 AND listing_id = $2 AND revoked_at IS NULL AND decided_at IS NULL", [broker.agency_id, listing.id]);
+  return { ok: true };
+}
+
 /** "Units to confirm": { answered, waiting, due } — the units this person may ask about. */
 async function listFor(pool, broker) {
   if (Authz.isDataEntry(broker) && !(await Owners.dataEntryOwnersOn(pool, broker.agency_id))) return { answered: [], waiting: [], due: [] };
@@ -136,4 +144,4 @@ async function listFor(pool, broker) {
   return { answered: rows.filter((r) => r.answered_at), waiting: rows.filter((r) => r.link_id && !r.answered_at), due: rows.filter((r) => !r.link_id) };
 }
 
-module.exports = { ANSWERS, ANSWER_WORDS, LINK_DAYS, mayAsk, create, resolve, answer, pendingFor, decide, listFor };
+module.exports = { ANSWERS, ANSWER_WORDS, LINK_DAYS, mayAsk, create, confirmByPhone, resolve, answer, pendingFor, decide, listFor };

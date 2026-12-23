@@ -69,3 +69,12 @@ test("the public page takes the client's answer from a browser, not from a previ
   expect(page.text).toContain("data-first-year=");
   expect(page.text).toMatch(/Your answer|ردك/);
 });
+
+test("the broker writes down an answer heard by phone, only on their own link", async () => {
+  const { broker, lead } = await setup();
+  const out = await Compare.createCompareLink(h.pool, broker, ["S-1", "S-2"], { lead: lead.id });
+  const { link } = await resolve(out.token);
+  expect(await Compare.recordByBroker(h.pool, broker, link.token_hash, "S-1", "like")).toEqual({ ok: true });
+  expect((await Compare.linksOf(h.pool, broker))[0].answers).toEqual([{ code: "S-1", answer: "like", reason: null }]);
+  expect((await Compare.recordByBroker(h.pool, { ...broker, id: "00000000-0000-0000-0000-000000000001" }, link.token_hash, "S-2", "like")).error).toBe("not_found");
+});

@@ -37,11 +37,16 @@ ${fresh
   <label>${L(lang, "لغة الصفحة", "Page language")} <select name="lang"><option value="ar">عربي</option><option value="en">English</option></select></label>
   ${Kit.button({ label: L(lang, "اعمل لينك المقارنة", "Make the comparison link") })}
 </form>
-${recent.length ? Kit.card({ title: L(lang, "مقارناتك", "Your comparisons"), body: html`<ul class="muted">${recent.map((r) => html`<li data-compare-opens="${r.open_count}">${day(r.created_at)} · ${r.codes.join(" · ")} · ${L(lang, `اتفتح ${r.open_count} مرة`, `opened ${r.open_count} time(s)`)} ${r.answers.map((a) => Kit.tag({ text: `${a.code}: ${Compare.ANSWER_WORDS[a.answer][lang === "en" ? 1 : 0]}${a.reason ? ` (${Compare.REASONS[a.reason][lang === "en" ? 1 : 0]})` : ""}`, tone: a.answer === "no" ? "warn" : "ok" }))} <form method="post" action="/app/links/${r.token_hash}/revoke" class="inline" data-confirm="${L(lang, "توقف اللينك ده؟ العميل مش هيقدر يفتحه تاني.", "Stop this link? The client will not be able to open it again.")}">${Kit.button({ label: L(lang, "وقّف اللينك", "Stop this link"), variant: "quiet", danger: true, size: "sm", icon: "stop", data: { "revoke-link": true } })}</form></li>`)}</ul>` }) : ""}`
+${recent.length ? Kit.card({ title: L(lang, "مقارناتك", "Your comparisons"), body: html`<ul class="muted">${recent.map((r) => html`<li data-compare-opens="${r.open_count}">${day(r.created_at)} · ${r.codes.join(" · ")} · ${L(lang, `اتفتح ${r.open_count} مرة`, `opened ${r.open_count} time(s)`)} ${r.answers.map((a) => Kit.tag({ text: `${a.code}: ${Compare.ANSWER_WORDS[a.answer][lang === "en" ? 1 : 0]}${a.reason ? ` (${Compare.REASONS[a.reason][lang === "en" ? 1 : 0]})` : ""}`, tone: a.answer === "no" ? "warn" : "ok" }))} ${recordForm(r, lang)} <form method="post" action="/app/links/${r.token_hash}/revoke" class="inline" data-confirm="${L(lang, "توقف اللينك ده؟ العميل مش هيقدر يفتحه تاني.", "Stop this link? The client will not be able to open it again.")}">${Kit.button({ label: L(lang, "وقّف اللينك", "Stop this link"), variant: "quiet", danger: true, size: "sm", icon: "stop", data: { "revoke-link": true } })}</form></li>`)}</ul>` }) : ""}`
     }, status);
   };
 
   web.get("/compare", (req, res) => show(req, res, { codes: Compare.parseCodes(req.query.codes || ""), lead: String(req.query.lead || "").slice(0, 20) }));
+
+  web.post("/compare/:id/answer", async (req, res) => {
+    await Compare.recordByBroker(pool, req.session.broker, req.params.id, String(req.body.code || ""), String(req.body.answer || ""), String(req.body.reason || ""));
+    return res.redirect(303, "/app/compare");
+  });
 
   web.post("/compare", async (req, res) => {
     const lang = langOf(req);
@@ -54,6 +59,17 @@ ${recent.length ? Kit.card({ title: L(lang, "مقارناتك", "Your comparison
     if (out.error) return show(req, res, { codes, error: { code: "missing", text: L(lang, `مش لاقيين وحدة متاحة بالكود: ${(out.missing || []).join("، ")}`, `No available unit with code: ${(out.missing || []).join(", ")}`) } }, 400);
     return show(req, res, { codes: out.codes, lead, fresh: { ...out, lang: linkLang } });
   });
+}
+
+/** The client said it by phone or in a chat: the broker writes it down. */
+function recordForm(r, lang) {
+  const word = (w) => w[lang === "en" ? 1 : 0];
+  return html`<details><summary>${L(lang, "سجّل رد العميل", "Record the client's answer")}</summary>
+    <form method="post" action="/app/compare/${r.token_hash}/answer" class="row wrap">
+    ${Kit.select({ name: "code", label: L(lang, "الوحدة", "Unit"), options: r.codes.map((c) => [c, c]) })}
+    ${Kit.select({ name: "answer", label: L(lang, "الرد", "Answer"), options: Compare.ANSWERS.map((a) => [a, word(Compare.ANSWER_WORDS[a])]) })}
+    ${Kit.select({ name: "reason", label: L(lang, "السبب (لو مش مناسبة)", "Reason (if not for them)"), options: [["", "—"], ...Object.entries(Compare.REASONS).map(([k, w]) => [k, word(w)])] })}
+    ${Kit.button({ label: L(lang, "سجّل", "Record"), size: "sm" })}</form></details>`;
 }
 
 module.exports = { register };

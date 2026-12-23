@@ -227,6 +227,7 @@
       "LINK_DAYS": "Number",
       "mayAsk": ["pool", "broker", "listing"],
       "create": ["pool", "broker", "listing", "params"],
+      "confirmByPhone": ["pool", "broker", "listing"],
       "resolve": ["pool", "slug", "token"],
       "answer": ["pool", "resolved", "choice", "newPrice"],
       "pendingFor": ["pool", "listing"],
@@ -989,7 +990,8 @@
       "resolveCompareLink": ["pool", "slug", "token"],
       "recordOpen": ["pool", "resolved", "params"],
       "answersOf": ["pool", "tokenHash"],
-      "saveAnswer": ["pool", "resolved", "code", "answer", "reason"],
+      "saveAnswer": ["pool", "resolved", "code", "answer", "reason", "params"],
+      "recordByBroker": ["pool", "broker", "tokenHash", "code", "answer", "reason"],
       "linksOf": ["pool", "broker"]
     },
     "lib/copy.js": {
