@@ -40,8 +40,9 @@ test("team tier owner: Today, Leads, Search (centre), Team, More; no agency-only
   const n = nav("owner", TEAM);
   expect(bar("owner", TEAM)).toEqual(["home", "leads", "search", "team", "more"]);
   expect(n.tabs[2].fab).toBe(true);
-  for (const gone of ["sources", "winloss", "leadrules", "addteammate"]) expect(keys(n)).not.toContain(gone);
+  for (const gone of ["sources", "winloss", "addteammate"]) expect(keys(n)).not.toContain(gone);
   expect(keys(n)).toContain("team");
+  expect(keys(n)).toContain("leadrules"); // small teams share leads and set away dates (response rules stay agency-only)
 });
 
 test("a lone non-owner keeps the broker menu and never gets owner pages", () => {

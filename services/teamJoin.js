@@ -119,8 +119,8 @@ async function accept(pool, token, broker, { choice = "keep", now = new Date() }
     if (!(await Billing.seatAvailable(client, to, { now }))) return { error: "seats" };
     let credits = 0;
     if (s.paid) {
-      const plan = Billing.effectivePlan(s.agency, now).plan.id;
-      const pool_ = await Credits.poolFor(client, from, plan, { now });
+      const { plan: current } = Billing.effectivePlan(s.agency, now);
+      const pool_ = await Credits.poolFor(client, from, current.id, { now });
       credits = Math.max(0, pool_.total - (await Credits.usedThisMonth(client, from, { now })));
       if (credits) await Credits.grant(client, to, credits, { note: "Moved from a solo plan", now });
       await client.query("UPDATE agencies SET paid_until = $2 WHERE id = $1", [from, now.toISOString()]);
