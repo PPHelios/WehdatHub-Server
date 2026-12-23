@@ -1633,6 +1633,7 @@
     },
     "lib/supabase.js": {
       "supabase": "Object",
+      "r2File": ["key"],
       "photoUrl": ["value"],
       "thumbKey": ["value"],
       "isR2": "Boolean",
@@ -2916,7 +2917,7 @@
       "group": ["rows"],
       "contentOf": ["message"],
       "switchState": ["db"],
-      "setSwitch": ["db", "params", "by"],
+      "setSwitch": ["db", "choice", "by"],
       "numberFor": ["db", "broker"],
       "mayImport": ["broker"],
       "UNITS_PER_FORWARD": "Number"
@@ -4140,6 +4141,18 @@
     },
     "web/routes/join.js": {
       "register": ["web", "params"]
+    },
+    "services/appFixes.js": {
+      "switchState": ["db"],
+      "setSwitch": ["db", "choice", "by"],
+      "openFor": ["db", "broker"],
+      "mountAppFixes": ["app", "params"]
+    },
+    "services/pilotSwitch.js": {
+      "MODES": "Array",
+      "read": ["db", "key"],
+      "save": ["db", "key", "params", "by"],
+      "covers": ["state", "phone"]
     }
   },
   "invariant_variable_names": {

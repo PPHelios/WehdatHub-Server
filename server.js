@@ -222,6 +222,9 @@ function createApp({ pool, config = getConfig(), jobs, tapGuard = TapGuard.creat
     }
   });
 
+  // Quick app fixes: the phones' update server. Before the website, whose public pages answer any other two-part address.
+  require("./services/appFixes").mountAppFixes(app, { pool });
+
   // Release 2: the broker web app (/app/) and the public pages, after /webhook and /health.
   mountWeb(app, { pool, config });
   // The mobile app's JSON API (/api/v1), same sessions and rules as the website.
