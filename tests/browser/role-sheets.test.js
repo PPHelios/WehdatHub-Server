@@ -87,7 +87,7 @@ const PAGES = {
   data_entry: () => [["home", "/"], ["units", "/units"], ["review", "/review"], ["add", "/units/new"]]
 };
 
-async function signedIn(key, lang, viewport = { width: 320, height: 700 }) {
+async function signedIn(key, lang, viewport = { width: Number(process.env.SHEETS_WIDTH) || 320, height: 700 }) {
   const id = h.BROKERS[key].id;
   await h.query("UPDATE brokers SET preferred_lang = $2, welcomed_at = COALESCE(welcomed_at, now()) WHERE id = $1", [id, lang]).catch(() => h.query("UPDATE brokers SET preferred_lang = $2 WHERE id = $1", [id, lang]));
   const ctx = await browser.newContext({ serviceWorkers: "block", viewport, deviceScaleFactor: SCALE, reducedMotion: "reduce" });
