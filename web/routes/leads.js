@@ -20,6 +20,7 @@ const Leases = require("../../services/leases");
 const FollowUpDrafts = require("../../services/followUpDrafts");
 const LeadMerge = require("../../services/leadMerge");
 const ShowingReason = require("../../services/showingReason");
+const { reasonsFor } = require("../../domain/matchReasons");
 const LeadRequests = require("../../services/leadRequests");
 const Privacy = require("../../services/privacy");
 const Viewings = require("../../services/viewings");
@@ -228,6 +229,11 @@ function listNotice(q, lang) {
   const hit = picks.find(Boolean);
   return hit ? Kit.notice({ tone: hit[1] === "ok" ? "ok" : "warn", data: { "list-notice": true }, text: hit[0] }) : "";
 }
+
+const REASON_TONE = { yes: ["ok", "check"], unknown: ["", "help"], no: ["warn", "warn"] };
+/** Why a unit fits the request: what was asked and the unit has, what it does not say, and what differs. */
+const reasonTags = (reasons, lang) =>
+  reasons.length ? html`<span class="ui-row match-reasons" role="group" aria-label="${L(lang, "مناسبة ليه", "Why it fits")}">${reasons.map((r) => Kit.tag({ text: r.text, tone: REASON_TONE[r.state][0], icon: REASON_TONE[r.state][1], data: { reason: r.state } }))}</span>` : "";
 
 function register(web, { pool, page, assets = null }) {
   const writeGate = async (req, res) => {
@@ -905,7 +911,7 @@ ${Stages.WANTS_UNIT.includes(lead.kind) || requests.length
             u.compound || u.district || "",
             isPrimary ? L(lang, "سعر مطور", "Developer catalogue") : (days !== null ? (days === 0 ? L(lang, "اتحدثت النهاردة", "Updated today") : L(lang, `آخر تحديث من ${days} يوم`, `Last updated ${days}d ago`)) : "")
           ].filter(Boolean).join(" · ");
-          return html`<li data-match="${u.code}">${Kit.checkbox({ name: "code", value: u.code, label: "", attrs: { class: "pick", form: "shortlist", "aria-label": u.code } })}<a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a>${meta ? html` <span class="ui-muted">· ${meta}</span>` : ""} <form method="post" action="${path}/send" class="inline" target="_blank">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "ابعت للعميل", "Send to client"), variant: "quiet", size: "sm", icon: "chat" })}</form> <form method="post" action="${path}/send/confirm" class="inline">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "اتأكدت إنها اتبعتت", "Confirm sent"), variant: "quiet", size: "sm", icon: "check" })}</form> ${tip(templatesFor(clientLangOf(lead, lang)).unit, lang)}</li>`;
+          return html`<li data-match="${u.code}">${Kit.checkbox({ name: "code", value: u.code, label: "", attrs: { class: "pick", form: "shortlist", "aria-label": u.code } })}<a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a>${meta ? html` <span class="ui-muted">· ${meta}</span>` : ""} ${reasonTags(reasonsFor(r.filters, u, lang), lang)} <form method="post" action="${path}/send" class="inline" target="_blank">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "ابعت للعميل", "Send to client"), variant: "quiet", size: "sm", icon: "chat" })}</form> <form method="post" action="${path}/send/confirm" class="inline">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "اتأكدت إنها اتبعتت", "Confirm sent"), variant: "quiet", size: "sm", icon: "check" })}</form> ${tip(templatesFor(clientLangOf(lead, lang)).unit, lang)}</li>`;
         }
       )}</ul>`
     : ""}</li>`;

@@ -19,6 +19,7 @@ const LeadIntake = require("../lib/leadIntake");
 const { logOperation } = require("../lib/db");
 const Authz = require("../lib/authz");
 const LeadMerge = require("../services/leadMerge");
+const { reasonsFor } = require("../domain/matchReasons");
 const LeadRequests = require("../services/leadRequests");
 const LeadCommand = require("../services/leadCommand");
 const Charge = require("../services/aiCharge");
@@ -215,6 +216,7 @@ function register(api, { pool }) {
             updatedDaysAgo,
             isPrimary,
             pendingReports,
+            reasons: reasonsFor(filters, unit, lang),
             matchStatus: statusByUnit.get(unit.id) || null
           };
         }) };

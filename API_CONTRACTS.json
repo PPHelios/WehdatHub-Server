@@ -744,6 +744,9 @@
       "unavailable": ["listing", "params"],
       "contactOf": ["broker", "agency"]
     },
+    "domain/matchReasons.js": {
+      "reasonsFor": ["filters", "unit", "lang"]
+    },
     "domain/reviewKind.js": {
       "kindOf": ["text"]
     },

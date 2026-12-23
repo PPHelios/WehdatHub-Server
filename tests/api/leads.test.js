@@ -503,3 +503,15 @@ test("a lead tried with no answer stays new and still shows as stuck after two q
   const stuck = await call("broker", "get", "/leads?queue=stuck");
   expect(JSON.stringify(stuck.body)).toContain("Quiet Tried");
 });
+
+test("each match says why it fits, on the app and the website", async () => {
+  await h.insertListing({ code: "WHY-1", market: "resale", compound: "Mivida", property_type: "apartment", listing_type: "sale", price_value: 5000000 });
+  const add = await call("broker", "post", "/leads", { phone1: "01012345679", kind: "buyer", requestCriteria: { type: "apartment", budget: "900000000" } });
+  const { requests } = (await call("broker", "get", `/leads/${add.body.lead.ref}/matches`)).body;
+  const items = requests.flatMap((r) => r.items);
+  expect(items.length).toBeGreaterThan(0);
+  expect(items[0].reasons.map((r) => r.key)).toEqual(expect.arrayContaining(["price", "type"]));
+  const { agent } = await require("../harness/web").signIn(h, "broker");
+  const page = await agent.get(`/app/leads/${add.body.lead.ref.replace(/\D/g, "").replace(/^0+/, "")}`).expect(200);
+  expect(page.text).toContain('data-reason="yes"');
+});
