@@ -101,7 +101,7 @@ module.exports = [
     [["لو المعلومة مش متسجّلة هتعرف", "You’ll know when it isn’t recorded"], ["ساعتها ارجع للمطوّر قبل ما ترد على العميل.", "Then check with the developer before replying."]],
     "payment-plans", [
       step(["المشروعات", "Projects"], ["مشروعات المكتب", "Office projects"], ["كل مشروع ببياناته.", "Each with its records."], "catalogue", 'a[href*="/catalogue/projects/"]'),
-      step(["اسأل", "Ask"], ["«امتى الاستلام؟»", "“When is delivery?”"], ["اسأل باسم المشروع.", "Ask by project name."], "ask", ask("امتى استلام وادي النخيل؟", "When is Palm Valley delivery?"))
+      step(["اسأل", "Ask"], ["اسأل باسم المشروع", "Ask by project name"], ["اكتب «وادي النخيل» وشوف اللي مكتبك مسجّله.", "Type “Palm Valley” and see what your office recorded."], { ar: "ask/results?q=" + encodeURIComponent("وادي النخيل"), en: "ask/results?q=Palm%20Valley" }, "[data-ask-results]")
     ]),
   page("client-search", "broker", ["البحث في العملاء", "Client search"],
     ["مين من عملائك ممكن ياخد الشقة دي؟", "Which of your clients could take this unit?"],
