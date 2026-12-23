@@ -61,4 +61,25 @@
   window.addEventListener("hashchange", function () { arm(document, true); });
   arm(document);
   window.addEventListener("load", function () { arm(document, true); }); // app.js may open a #hash tab after this script ran
+  // File boxes: the browser writes "Choose File" in its own language, so each one gets our words and shows the chosen name.
+  function files() {
+    var en = document.documentElement.lang === "en";
+    document.querySelectorAll('.has-tabbar input[type="file"]').forEach(function (input) {
+      if (input.hidden || input.closest(".ui-file, .ui-dropzone, .ui-btn, .sr-only, [data-own-file]") || !input.offsetParent && getComputedStyle(input).display === "none") return;
+      var box = document.createElement("span"), pick = document.createElement("span"), name = document.createElement("bdi");
+      box.className = "ui-file"; pick.className = "ui-btn quiet sm"; name.className = "ui-file-name"; pick.setAttribute("aria-hidden", "true");
+      pick.textContent = input.multiple ? (en ? "Choose files" : "اختار ملفات") : en ? "Choose a file" : "اختار ملف";
+      input.before(box); box.append(pick, name, input);
+      function show() {
+        var n = input.files.length;
+        name.textContent = !n ? (en ? "Nothing chosen yet" : "لسه مفيش ملف") : n === 1 ? input.files[0].name : en ? n + " files" : n + " ملفات";
+        box.classList.toggle("is-picked", n > 0);
+      }
+      input.addEventListener("change", show);
+      if (input.form) input.form.addEventListener("reset", function () { setTimeout(show); });
+      show();
+    });
+  }
+  files();
+  document.addEventListener("htmx:afterSettle", files);
 })();

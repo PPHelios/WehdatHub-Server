@@ -240,7 +240,7 @@ describe("requests on the lead page (step 7)", () => {
     const r = await agent.post("/app/leads/L-0001/requests").type("form").send({ _csrf: csrf, type: "apartment", place: "Hyde Park، الشيخ زايد", price_max: "9000000" });
     expect(r.status).toBe(303);
     const after = await agent.get(r.headers.location);
-    expect(after.text).toMatch(/data-request="[0-9a-f-]{36}"[\s\S]*🏠 1 /);
+    expect(after.text).toMatch(/data-request="[0-9a-f-]{36}"[\s\S]*<\/svg> 1 /);
     const [req] = await h.query("SELECT id, filters FROM saved_searches WHERE lead_id IS NOT NULL");
     expect(req.filters.places).toHaveLength(2);
     const empty = await agent.post("/app/leads/L-0001/requests").type("form").send({ _csrf: csrf });

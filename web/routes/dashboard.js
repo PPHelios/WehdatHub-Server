@@ -26,6 +26,7 @@ const BillingNotices = require("../../services/billingNotices");
 const Signup = require("../../services/signup");
 const WaUsage = require("../../services/waUsage");
 const WaIntake = require("../../services/waIntake");
+const AppFixes = require("../../services/appFixes");
 const { getConfig } = require("../../config");
 const { switchField, choiceField } = require("../views/switches");
 const PlaceReview = require("../../services/placeReview");
@@ -68,7 +69,7 @@ const notFound = (req, res, page) =>
 
 /** N6: this month's progress against each broker's target. */
 function targetsSection(rows, lang) {
-  const bar = (n, of) => (of ? html`<progress max="100" value="${Math.min(100, Targets.pct(n, of))}" aria-label="${Targets.pct(n, of)}%"></progress><span class="small">${Targets.pct(n, of)}%</span>` : "—");
+  const bar = (n, of) => (of ? html`<progress max="100" value="${Math.min(100, Targets.pct(n, of))}" aria-label="${Targets.pct(n, of)}%"></progress><span class="ui-small">${Targets.pct(n, of)}%</span>` : "—");
   return UI.card({ title: `🎯 ${L(lang, "أهداف الشهر", "This month's targets")}`, id: "targets", body: rows.length
     ? UI.table({ head: [L(lang, "البروكر", "Broker"), L(lang, "صفقات", "Deals"), "", L(lang, "العمولة", "Commission"), ""], body: rows.map((r) => html`<tr data-target="${r.id}"><td class="primary">${r.name}</td><td class="num" data-label="${L(lang, "صفقات", "Deals")}">${r.deals}${r.target_deals ? ` / ${r.target_deals}` : ""}</td><td data-label="${L(lang, "تقدم الصفقات", "Deals progress")}">${bar(r.deals, r.target_deals)}</td><td class="num" data-label="${L(lang, "العمولة", "Commission")}">${money(r.commission, lang)}${r.target_commission ? html` / ${money(r.target_commission, lang)}` : ""}</td><td data-label="${L(lang, "تقدم العمولة", "Commission progress")}">${bar(r.commission, r.target_commission)}</td></tr>`) })
     : html`<p class="ui-empty">${L(lang, "مفيش أهداف. حط هدف لكل بروكر من صفحة الفريق.", "No targets yet. Set one per broker on the Team page.")} <a href="/app/team">${L(lang, "الفريق", "Team")}</a></p>` });
@@ -253,7 +254,7 @@ ${leasesCard}
 </div>`],
   [L(lang, "الفريق", "Team"), html`${UI.card({ title: from && to ? L(lang, `ترتيب البروكرز (${from} – ${to})`, `Leaderboard (${from} – ${to})`) : L(lang, `ترتيب البروكرز (آخر ${d.days} يوم)`, `Leaderboard (last ${d.days} days)`), id: "leaderboard", body: html`${d.board.length
     ? html`${UI.table({ head: [L(lang, "البروكر", "Broker"), L(lang, "صفقات", "Deals"), L(lang, "العمولة", "Commission"), L(lang, "ليدز جديدة", "New leads"), L(lang, "مكالمات", "Contacted"), L(lang, "تحريك للأمام", "Moved forward"), L(lang, "معاينات", "Showings"), L(lang, "وحدات أضافها", "Units added"), L(lang, "وقت الرد", "Response time"), L(lang, "ليدز مفتوحين", "Open leads")], body: d.board.map((b, i) => html`<tr data-broker="${b.id}"><td class="primary"><span class="ui-person"><span class="ui-avatar ui-rank">${i + 1}</span><strong>${b.name}</strong></span></td><td class="num" data-label="${L(lang, "صفقات", "Deals")}">${b.deals}</td><td class="num" data-label="${L(lang, "العمولة", "Commission")}">${UI.amountBar(money(b.commission, lang), b.commission, maxCommission)}</td><td class="num" data-label="${L(lang, "ليدز جديدة", "New leads")}">${b.leads}</td><td class="num" data-label="${L(lang, "مكالمات", "Contacted")}">${b.contacted}</td><td class="num" data-label="${L(lang, "تحريك للأمام", "Moved forward")}">${b.forward}</td><td class="num" data-label="${L(lang, "معاينات", "Showings")}">${b.viewings}</td><td class="num" data-label="${L(lang, "وحدات أضافها", "Units added")}">${b.units}</td><td class="num" data-label="${L(lang, "وقت الرد", "Response time")}">${minutes(b.responseMin, lang)}</td><td class="num" data-label="${L(lang, "ليدز مفتوحين", "Open leads")}">${b.open}</td></tr>`) })}
-  <p class="muted small">${L(lang, "الترتيب: الصفقات، بعدين العمولة، بعدين التحريك للأمام. بنحسب الوقت من وصول الليد لأول تواصل. المتوسط يعني نص الأوقات أقصر منه ونصها أطول.", "Ranked by deals, then commission, then moves forward. Response time = median from a lead arriving to its first contact.")}</p>`
+  <p class="muted ui-small">${L(lang, "الترتيب: الصفقات، بعدين العمولة، بعدين التحريك للأمام. بنحسب الوقت من وصول الليد لأول تواصل. المتوسط يعني نص الأوقات أقصر منه ونصها أطول.", "Ranked by deals, then commission, then moves forward. Response time = median from a lead arriving to its first contact.")}</p>`
     : html`<p class="muted">${L(lang, "مفيش نشاط في الفترة دي.", "No activity in this period.")}</p>`}` })}`],
   [L(lang, "العمولات", "Money"), html`<div class="agency-dashboard-overview">
 ${UI.card({ title: L(lang, "ملخص العمولات", "Commission summary"), id: "money-summary", body: html`<p class="muted">${L(lang, "صفقات محسوبة", "Counted deals")}: <b>${d.deals.n}</b> · ${L(lang, "العمولة المسجلة", "Recorded commission")}: <b>${money(d.deals.commission, lang)}</b>${d.deals.expected ? html` · ${L(lang, "متوقع يتحصّل", "Expected")}: <b>${money(d.deals.expected, lang)}</b>` : ""}</p><p>${Kit.button({ href: dealsLink, label: L(lang, "عرض الصفقات", "View deals"), variant: "quiet", size: "sm" })} ${Kit.button({ href: "/app/commissions", label: L(lang, "العمولات", "Commissions"), variant: "quiet", size: "sm" })}</p>` })}
@@ -272,9 +273,9 @@ function privacySection(scope, lang, csrf, notice, canSwitch = false, ret = null
   <form method="post" action="/app/dashboard/secret-details" class="stack"><input type="hidden" name="_csrf" value="${csrf}">${ret ? html`<input type="hidden" name="return" value="${ret}">` : ""}
     ${choiceField({ name: "scope", value: scope, disabled: !canSwitch, legend: L(lang, "مين يشوف المالك والعمولة ورقم الوحدة والعنوان واللوكيشن؟", "Who sees the owner, commission, unit number, address and pin?"), options: [{ value: "restricted", label: L(lang, "صاحب الوحدة والمديرين", "The unit's broker and managers") }, { value: "all", label: L(lang, "كل البروكرز في الشركة", "Every broker in the agency") }] })}
     <p class="muted ui-note">${L(lang, "لو فتحتها لكل البروكرز، كل الفريق هيقدر يشوف بيانات التواصل الخاصة بالمالك والعمولة والعنوان. لو مقفولة، أي بروكر تاني يقدر يطلب يشوفها، وصاحب الوحدة أو مدير يوافق. كل طلب ورد بيتسجل.", "If open to every broker, the whole team can see the owner's contact details, commission and address. When closed, another broker can ask; the unit's broker or a manager answers. Every ask and answer is logged.")}</p>
-    ${canSwitch ? Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ", "Save") }) : html`<p class="muted small">${L(lang, "مالك الشركة بس يغيّر ده.", "Only the agency owner changes this.")}</p>`}
+    ${canSwitch ? Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ", "Save") }) : html`<p class="muted ui-small">${L(lang, "مالك الشركة بس يغيّر ده.", "Only the agency owner changes this.")}</p>`}
   </form>
-  <p>${Kit.button({ href: "/app/units-export.xlsx", variant: "quiet", size: "sm", icon: "import", label: L(lang, "نزّل كل الوحدات (إكسيل)", "Download all units (Excel)"), attrs: { download: "" } })} <span class="muted small">${L(lang, "للمديرين بس، وكل تنزيل بيتسجل.", "Managers only; every download is logged.")}</span></p>
+  <p>${Kit.button({ href: "/app/units-export.xlsx", variant: "quiet", size: "sm", icon: "import", label: L(lang, "نزّل كل الوحدات (إكسيل)", "Download all units (Excel)"), attrs: { download: "" } })} <span class="muted ui-small">${L(lang, "للمديرين بس، وكل تنزيل بيتسجل.", "Managers only; every download is logged.")}</span></p>
 </section>`;
 }
 
@@ -284,7 +285,7 @@ function brokerEditSection(allowed, lang, csrf, canSwitch, ret = null) {
   <h2>${L(lang, "إضافة وتعديل الوحدات للبروكرز", "Brokers adding and editing units")}</h2>
   <form method="post" action="/app/dashboard/brokers-edit-units" class="stack" data-instant data-instant-fail="${L(lang, "ما اتحفظش؛ جرّب تاني.", "Not saved; try again.")}"><input type="hidden" name="_csrf" value="${csrf}">${ret ? html`<input type="hidden" name="return" value="${ret}">` : ""}
     ${switchField({ name: "allowed", on: allowed, disabled: !canSwitch, lang, label: L(lang, "البروكرز يقدروا يضيفوا ويعدّلوا وحدات", "Brokers may add and edit units"), sentence: L(lang, "البروكرز والتيم ليدز يقدروا يضيفوا ويعدّلوا الوحدات. اقفلها عشان تبقى للقراءة بس عندهم. المديرين ومدخل البيانات مش متأثرين.", "Brokers and team leads can add and edit units. Turn off to make units read-only for them. Managers and data entry are not affected.") })}
-    ${canSwitch ? Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ", "Save") }) : html`<p class="muted small">${L(lang, "مالك الشركة بس يغيّر ده.", "Only the agency owner changes this.")}</p>`}
+    ${canSwitch ? Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ", "Save") }) : html`<p class="muted ui-small">${L(lang, "مالك الشركة بس يغيّر ده.", "Only the agency owner changes this.")}</p>`}
   </form>
 </section>`;
 }
@@ -296,7 +297,7 @@ function dataEntryColdCallSection(grants, lang, csrf, canSwitch, ret = null) {
   <form method="post" action="/app/dashboard/data-entry-cold-call" class="stack"><input type="hidden" name="_csrf" value="${csrf}">${ret ? html`<input type="hidden" name="return" value="${ret}">` : ""}
     ${switchField({ name: "upload", on: grants.upload, disabled: !canSwitch, lang, label: L(lang, "مدخل البيانات يقدر يرفع شيتات", "Allow data entry to upload sheets"), sentence: L(lang, "يقدر يستورد شيت من غير توزيع.", "They can import a sheet unassigned.") })}
     ${switchField({ name: "assign", on: grants.assign, disabled: !canSwitch, lang, label: L(lang, "مدخل البيانات يقدر يوزع الأرقام", "Allow data entry to assign rows to others"), sentence: L(lang, "التوزيع للشيتات اللي رفعها بس.", "Assignment is limited to sheets they uploaded.") })}
-    ${canSwitch ? Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ", "Save") }) : html`<p class="muted small">${L(lang, "مالك الشركة بس يغيّر ده.", "Only the agency owner changes this.")}</p>`}
+    ${canSwitch ? Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ", "Save") }) : html`<p class="muted ui-small">${L(lang, "مالك الشركة بس يغيّر ده.", "Only the agency owner changes this.")}</p>`}
   </form>
 </section>`;
 }
@@ -307,7 +308,7 @@ function leadScopeSection(seeAll, lang, csrf, canSwitch, ret = null) {
   <h2>${L(lang, "الليدز قدّام البروكرز", "Leads brokers can see")}</h2>
   <form method="post" action="/app/dashboard/brokers-see-all-leads" class="stack" data-instant data-instant-fail="${L(lang, "ما اتحفظش؛ جرّب تاني.", "Not saved; try again.")}"><input type="hidden" name="_csrf" value="${csrf}">${ret ? html`<input type="hidden" name="return" value="${ret}">` : ""}
     ${switchField({ name: "allowed", on: seeAll, disabled: !canSwitch, lang, label: L(lang, "البروكرز يشوفوا كل ليدز الشركة", "Brokers see all of the agency's leads"), sentence: L(lang, "شغّالة: البروكر يشوف كل الليدز (قراءة بس) ويشتغل على الليدز بتوعه بس. اقفلها عشان كل بروكر يشوف الليدز بتوعه بس. المديرين دايماً بيشوفوا الكل.", "On: a broker sees every lead (read only) and works only their own. Turn off so each broker sees only their own leads. Managers always see all.") })}
-    ${canSwitch ? Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ", "Save") }) : html`<p class="muted small">${L(lang, "مالك الشركة بس يغيّر ده.", "Only the agency owner changes this.")}</p>`}
+    ${canSwitch ? Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ", "Save") }) : html`<p class="muted ui-small">${L(lang, "مالك الشركة بس يغيّر ده.", "Only the agency owner changes this.")}</p>`}
   </form>
 </section>`;
 }
@@ -337,21 +338,46 @@ function newAgencySection(lang, csrf) {
 
 const day10 = (x) => new Date(x).toISOString().slice(0, 10);
 
-// The forwarding number (services/waIntake.js): off, a pilot's phones, or every active broker. Works at once, no restart.
-function forwardingSection(f, lang) {
-  const body = html`<form method="post" action="/app/owner/whatsapp-forwarding" class="stack">
-    ${choiceField({ name: "mode", value: f.mode, legend: L(lang, "مين يقدر يبعت للرقم؟", "Who can forward to the number?"), options: [
-      { value: "off", label: L(lang, "مقفول", "Off"), hint: L(lang, "الرسايل اللي بتتبعت للرقم بتتساب.", "Messages forwarded to the number are ignored.") },
-      { value: "list", label: L(lang, "الأرقام دي بس", "Only these phones"), hint: L(lang, "تجربة مع البروكرز المكتوبة أرقامهم تحت.", "A pilot with the brokers listed below.") },
-      { value: "all", label: L(lang, "كل البروكرز النشطين", "All active brokers") }
+// A three-way switch card (services/pilotSwitch.js): off, the phones typed below, or everyone. Works at once, no restart.
+function pilotSwitchCard({ id, state, title, sub, legend, off, list, all, warnings = [] }, lang) {
+  const body = html`<form method="post" action="/app/owner/${id}" class="stack">
+    ${choiceField({ name: "mode", value: state.mode, legend, options: [
+      { value: "off", label: L(lang, "مقفول", "Off"), hint: off },
+      { value: "list", label: L(lang, "الأرقام دي بس", "Only these phones"), hint: list },
+      { value: "all", label: all }
     ] })}
-    ${Kit.textarea({ name: "phones", label: L(lang, "أرقام التجربة (رقم في كل سطر)", "Pilot phones (one per line)"), value: f.phones.map((p) => `+${p}`).join("\n"), attrs: { dir: "ltr" } })}
+    ${Kit.textarea({ name: "phones", label: L(lang, "أرقام التجربة (رقم في كل سطر)", "Pilot phones (one per line)"), value: state.phones.map((p) => `+${p}`).join("\n"), attrs: { dir: "ltr" } })}
     ${Kit.button({ label: L(lang, "احفظ", "Save") })}
   </form>
-  ${f.enabled ? "" : Kit.notice({ tone: "warn", text: L(lang, "واتساب مقفول من إعدادات السيرفر، فالرقم مش هيستقبل حاجة.", "WhatsApp is off in the server settings, so the number receives nothing.") })}
-  ${f.number ? "" : Kit.notice({ tone: "warn", text: L(lang, "رقم الشركة على واتساب مش متسجل في إعدادات السيرفر، فالبروكر مش هيشوف يبعت فين.", "The business number is missing from the server settings, so brokers won't see where to forward.") })}`;
-  return UI.card({ title: L(lang, "رقم استقبال الوحدات والعملاء", "Forwarding number"), sub: L(lang, "اللي بيتبعت بيستنى في «مستني المراجعة» عند صاحبه", "What a broker forwards waits in their To review"), id: "whatsapp-forwarding", body });
+  ${warnings.map((text) => Kit.notice({ tone: "warn", text }))}`;
+  return UI.card({ title, sub, id, body });
 }
+
+// The forwarding number (services/waIntake.js).
+const forwardingSection = (f, lang) => pilotSwitchCard({
+  id: "whatsapp-forwarding", state: f,
+  title: L(lang, "رقم استقبال الوحدات والعملاء", "Forwarding number"),
+  sub: L(lang, "اللي بيتبعت بيستنى في «مستني المراجعة» عند صاحبه", "What a broker forwards waits in their To review"),
+  legend: L(lang, "مين يقدر يبعت للرقم؟", "Who can forward to the number?"),
+  off: L(lang, "الرسايل اللي بتتبعت للرقم بتتساب.", "Messages forwarded to the number are ignored."),
+  list: L(lang, "تجربة مع البروكرز المكتوبة أرقامهم تحت.", "A pilot with the brokers listed below."),
+  all: L(lang, "كل البروكرز النشطين", "All active brokers"),
+  warnings: [
+    f.enabled ? null : L(lang, "واتساب مقفول من إعدادات السيرفر، فالرقم مش هيستقبل حاجة.", "WhatsApp is off in the server settings, so the number receives nothing."),
+    f.number ? null : L(lang, "رقم الشركة على واتساب مش متسجل في إعدادات السيرفر، فالبروكر مش هيشوف يبعت فين.", "The business number is missing from the server settings, so brokers won't see where to forward.")
+  ].filter(Boolean)
+}, lang);
+
+// Quick app fixes (services/appFixes.js).
+const appFixesSection = (state, lang) => pilotSwitchCard({
+  id: "app-fixes", state,
+  title: L(lang, "إصلاحات التطبيق السريعة", "Quick app fixes"),
+  sub: L(lang, "تصليح أخطاء التطبيق من غير تحديث من المتجر", "Bug fixes reach the app without a store update"),
+  legend: L(lang, "مين ياخد الإصلاحات؟", "Who gets the fixes?"),
+  off: L(lang, "التطبيق مش بيدوّر على إصلاحات ولا بينزّل حاجة.", "The app never looks for a fix or downloads one."),
+  list: L(lang, "تجربة على الموبايلات المكتوبة أرقامها تحت.", "A trial on the phones listed below."),
+  all: L(lang, "كل مستخدمي التطبيق", "Everyone who uses the app")
+}, lang);
 
 // The owner's WhatsApp sign-in/sign-up switch and this month's message count against Meta's free 1,000.
 function whatsappAuthSection(w, lang) {
@@ -375,7 +401,7 @@ function whatsappAuthSection(w, lang) {
 
 function signupSections(b, lang) {
   const day = day10;
-  return html`${b.csrf !== undefined ? newAgencySection(lang, b.csrf) : ""}${b.forwarding ? forwardingSection(b.forwarding, lang) : ""}${b.whatsapp ? whatsappAuthSection(b.whatsapp, lang) : ""}<section class="ui-card" id="signups">
+  return html`${b.csrf !== undefined ? newAgencySection(lang, b.csrf) : ""}${b.forwarding ? forwardingSection(b.forwarding, lang) : ""}${b.appFixes ? appFixesSection(b.appFixes, lang) : ""}${b.whatsapp ? whatsappAuthSection(b.whatsapp, lang) : ""}<section class="ui-card" id="signups">
   <h2>${L(lang, "التسجيل", "Sign-up")}</h2>
   <p><a href="/app/owner/board?tab=health&days=30#trial-funnel">${L(lang, "متابعة التجارب واستخدام المميزات", "Trial funnel and feature use")}</a></p>
   <form method="post" action="/app/owner/signup" class="stack" data-signup-form>
@@ -490,11 +516,11 @@ function intakeSection(t, lang, { baseUrl = "" } = {}) {
   <tbody>${rows.map(
     (i) => html`<tr data-intake="${i.id}"${i.status === "disconnected" ? html` class="bad"` : ""}><td class="primary">${i.agency_name}</td><td data-label="${L(lang, "الصفحة", "Page")}">${i.page_name || i.name} <span class="muted" dir="ltr">${i.page_id || ""}</span><br><span class="muted">${i.source}</span></td>
       <td data-label="${L(lang, "الحالة", "Status")}">${i.status === "disconnected"
-        ? html`<span class="bad ui-dot bad" data-status="disconnected">🔴 ${L(lang, "واقفة", "Disconnected")}</span><br><span class="small">${why(i.disconnect_reason)}</span><br><span class="muted small" dir="ltr">${time(i.disconnected_at)}</span>`
-        : html`<span class="ui-dot ok" data-status="active">🟢 ${L(lang, "شغالة", "Active")}</span>`}<br><span class="muted small">${i.subscribed_at ? `✅ ${L(lang, "مشتركة", "Subscribed")} ${day(i.subscribed_at)}` : L(lang, "مش مشتركة", "Not subscribed")}</span></td>
+        ? html`<span class="bad ui-dot bad" data-status="disconnected">🔴 ${L(lang, "واقفة", "Disconnected")}</span><br><span class="ui-small">${why(i.disconnect_reason)}</span><br><span class="muted ui-small" dir="ltr">${time(i.disconnected_at)}</span>`
+        : html`<span class="ui-dot ok" data-status="active">🟢 ${L(lang, "شغالة", "Active")}</span>`}<br><span class="muted ui-small">${i.subscribed_at ? `✅ ${L(lang, "مشتركة", "Subscribed")} ${day(i.subscribed_at)}` : L(lang, "مش مشتركة", "Not subscribed")}</span></td>
       <td dir="ltr" data-label="${L(lang, "آخر ليد", "Last lead")}">${time(i.last_lead_at)}</td><td dir="ltr" data-label="${L(lang, "24س / 7 أيام / 30 يوم", "24h / 7d / 30d")}">${i.leads_24h} / ${i.leads_7d} / ${i.leads_30d}</td>
       <td class="num" data-label="${L(lang, "فشل 30 يوم", "Failed 30d")}">${i.failed_30d ? html`<span class="bad">${i.failed_30d}</span>` : "0"}</td><td class="num" data-label="${L(lang, "مكرر", "Repeats")}">${i.repeats_30d}</td>
-      <td dir="ltr" data-label="${L(lang, "آخر خطأ", "Last error")}">${i.last_error_code ? html`${i.last_error_code}<br><span class="muted small">${time(i.last_error_at)}</span>` : "—"}</td><td dir="ltr" data-label="${L(lang, "التوكن", "Token")}">${i.token_hint ? html`…${i.token_hint}` : "—"}</td>
+      <td dir="ltr" data-label="${L(lang, "آخر خطأ", "Last error")}">${i.last_error_code ? html`${i.last_error_code}<br><span class="muted ui-small">${time(i.last_error_at)}</span>` : "—"}</td><td dir="ltr" data-label="${L(lang, "التوكن", "Token")}">${i.token_hint ? html`…${i.token_hint}` : "—"}</td>
       <td class="acts"><div class="stack">
         <form method="post" action="/app/owner/intake/${i.id}/test">${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "تجربة", "Test") })}</form>
         <form method="post" action="/app/owner/intake/${i.id}/token" class="row" autocomplete="off"><input name="page_token" type="password" required autocomplete="off" dir="ltr" placeholder="${L(lang, "توكن جديد", "New token")}" aria-label="${L(lang, "توكن جديد", "New token")}">${Kit.button({ type: "submit", variant: "quiet", icon: "key", label: L(lang, "حدّث التوكن", "Update token") })}</form>
@@ -678,9 +704,9 @@ function agenciesSection(agencies, lang, pg) {
   const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : "—");
   const founding = agencies.filter((a) => a.founding_partner).length;
   return html`<section class="ui-card list" id="agencies"><h2>${L(lang, `الشركات (${pg.total})`, `Agencies (${pg.total})`)}</h2>
-  <p class="muted small" data-founding-count="${founding}">${L(lang, `شركاء مؤسسين: ${founding} من ${OwnerAgencies.FOUNDING_MAX}. بيتحدد من صفحة الشركة. المميزات التشغيلية (صفر رسوم تأسيس ومساعدة في نقل البيانات) بتتم يدوي، والكود بيثبّت سعر أول تجديد بس.`, `Founding Partners: ${founding} of ${OwnerAgencies.FOUNDING_MAX}. Set on the agency's page. The extras (no setup fee, migration help) are handled by hand; the code only locks the first renewal's price.`)}</p>
+  <p class="muted ui-small" data-founding-count="${founding}">${L(lang, `شركاء مؤسسين: ${founding} من ${OwnerAgencies.FOUNDING_MAX}. بيتحدد من صفحة الشركة. المميزات التشغيلية (صفر رسوم تأسيس ومساعدة في نقل البيانات) بتتم يدوي، والكود بيثبّت سعر أول تجديد بس.`, `Founding Partners: ${founding} of ${OwnerAgencies.FOUNDING_MAX}. Set on the agency's page. The extras (no setup fee, migration help) are handled by hand; the code only locks the first renewal's price.`)}</p>
   <div class="ui-table-wrap"><table class="ui-table"><thead><tr><th scope="col">${L(lang, "الشركة", "Agency")}</th><th scope="col">${L(lang, "الباقة", "Plan")}</th><th scope="col">${L(lang, "الأرقام", "Numbers")}</th><th scope="col">${L(lang, "آخر نشاط", "Last active")}</th></tr></thead><tbody>${agencies.map(
-    (a) => html`<tr data-agency-row="${a.id}"><td class="primary"><a href="/app/owner/agencies/${a.id}"><strong>${a.name}</strong></a></td><td data-label="${L(lang, "الباقة", "Plan")}">${Plans.planName(a.effective.plan, lang)} · ${src[a.effective.source]}${a.effective.until ? ` ${L(lang, "لحد", "until")} ${day(a.effective.until)}` : ""}</td><td data-label="${L(lang, "الأرقام", "Numbers")}">${L(lang, `${a.brokers} بروكر · ${a.units} وحدة · ${a.leads30} ليد/30 يوم`, `${a.brokers} brokers · ${a.units} units · ${a.leads30} leads/30d`)}</td><td data-label="${L(lang, "آخر نشاط", "Last active")}">${a.suspended_at ? Kit.tag({ text: L(lang, "موقوفة", "Suspended"), tone: "bad" }) : a.approval === "pending" ? Kit.tag({ text: L(lang, "مستنية", "Pending"), tone: "info" }) : html`<b class="muted small">${day(a.last_seen)}</b>`}</td></tr>`
+    (a) => html`<tr data-agency-row="${a.id}"><td class="primary"><a href="/app/owner/agencies/${a.id}"><strong>${a.name}</strong></a></td><td data-label="${L(lang, "الباقة", "Plan")}">${Plans.planName(a.effective.plan, lang)} · ${src[a.effective.source]}${a.effective.until ? ` ${L(lang, "لحد", "until")} ${day(a.effective.until)}` : ""}</td><td data-label="${L(lang, "الأرقام", "Numbers")}">${L(lang, `${a.brokers} بروكر · ${a.units} وحدة · ${a.leads30} ليد/30 يوم`, `${a.brokers} brokers · ${a.units} units · ${a.leads30} leads/30d`)}</td><td data-label="${L(lang, "آخر نشاط", "Last active")}">${a.suspended_at ? Kit.tag({ text: L(lang, "موقوفة", "Suspended"), tone: "bad" }) : a.approval === "pending" ? Kit.tag({ text: L(lang, "مستنية", "Pending"), tone: "info" }) : html`<b class="muted ui-small">${day(a.last_seen)}</b>`}</td></tr>`
   )}</tbody></table></div>${pg.foot}</section>`;
 }
 
@@ -691,10 +717,10 @@ function agencyControlPage(a, lang, csrf, notice, founding = { used: 0, max: Own
   return html`${Kit.pageHeading({ title: a.name })}
 ${notice || ""}
 <div class="ui-kpis">
-  <div class="ui-kpi"><span class="muted small">${L(lang, "الباقة الحالية", "Plan in force")}</span><strong>${Plans.planName(a.effective.plan, lang)}</strong></div>
-  <div class="ui-kpi"><span class="muted small">${L(lang, "لحد", "Until")}</span><strong dir="ltr">${a.effective.until ? day(a.effective.until) : "—"}</strong></div>
-  <div class="ui-kpi"><span class="muted small">${L(lang, "بروكرز نشطين", "Active brokers")}</span><strong>${a.brokers}</strong></div>
-  <div class="ui-kpi"><span class="muted small">${L(lang, "وحدات متاحة", "Active units")}</span><strong>${a.units}</strong></div>
+  <div class="ui-kpi"><span class="muted ui-small">${L(lang, "الباقة الحالية", "Plan in force")}</span><strong>${Plans.planName(a.effective.plan, lang)}</strong></div>
+  <div class="ui-kpi"><span class="muted ui-small">${L(lang, "لحد", "Until")}</span><strong dir="ltr">${a.effective.until ? day(a.effective.until) : "—"}</strong></div>
+  <div class="ui-kpi"><span class="muted ui-small">${L(lang, "بروكرز نشطين", "Active brokers")}</span><strong>${a.brokers}</strong></div>
+  <div class="ui-kpi"><span class="muted ui-small">${L(lang, "وحدات متاحة", "Active units")}</span><strong>${a.units}</strong></div>
 </div>
 <section class="ui-card stack" id="plan"><h2>${L(lang, "تغيير الباقة", "Change the plan")}</h2>
   <form method="post" action="/app/owner/agencies/${a.id}/plan" class="stack">${hidden}
@@ -706,7 +732,7 @@ ${notice || ""}
     ${switchField({ name: "pilot", value: "1", on: a.pilot, lang, label: L(lang, "تجريبي مجاني (Pilot)", "Free pilot"), sentence: L(lang, "الشركة على باقة Office ببلاش لحد ما الـPOC يخلص.", "The agency is on the Office plan for free until the POC ends.") })}
     ${Kit.button({ type: "submit", label: L(lang, "حفظ الباقة", "Save the plan") })}
   </form>
-  <p class="muted small">${L(lang, "الأسعار في ملف الباقات؛ هنا بتغير باقة الشركة ومدتها بس.", "Prices live in the plans file; this only changes this agency's plan and dates.")}</p>
+  <p class="muted ui-small">${L(lang, "الأسعار في ملف الباقات؛ هنا بتغير باقة الشركة ومدتها بس.", "Prices live in the plans file; this only changes this agency's plan and dates.")}</p>
 </section>
 <section class="ui-card stack" id="founding" data-founding-partner="${a.founding_partner ? "1" : "0"}"><h2>${L(lang, "شريك مؤسس", "Founding Partner")}</h2>
   <p class="muted">${L(lang, `أول ${founding.max} شركة بس. المستخدمين: ${founding.used} من ${founding.max}. الشريك المؤسس بيتثبّت له سعر أول تجديد؛ الباقي (صفر رسوم تأسيس، مساعدة نقل البيانات) تشغيلي بإيدك.`, `First ${founding.max} agencies only. Used: ${founding.used} of ${founding.max}. A Founding Partner keeps the price for the first renewal cycle; the rest (no setup fee, migration help) is done by hand.`)}</p>
@@ -729,8 +755,8 @@ ${notice || ""}
     ${Kit.button({ type: "submit", label: L(lang, "ضيف", "Add") })}
   </form>
 </section>
-<section class="ui-card list" id="team"><h2>${L(lang, "الفريق", "Team")}</h2><ul class="rows">${a.team.map((b) => html`<li class="listrow">${b.name} <span class="muted small">${b.role}</span>${b.is_active ? html`<b class="muted small">${L(lang, "نشط", "Active")}</b>` : Kit.tag({ text: L(lang, "مقفول", "Off"), tone: "bad" })}</li>`)}</ul></section>
-${a.payments.length ? html`<section class="ui-card list"><h2>${L(lang, "المدفوعات", "Payments")}</h2><ul class="rows">${a.payments.map((p) => html`<li class="listrow"><span dir="ltr">${p.reference}</span> ${money(p.amount_egp, lang)}<b class="muted small">${p.status}</b></li>`)}</ul></section>` : ""}
+<section class="ui-card list" id="team"><h2>${L(lang, "الفريق", "Team")}</h2><ul class="rows">${a.team.map((b) => html`<li class="listrow">${b.name} <span class="muted ui-small">${b.role}</span>${b.is_active ? html`<b class="muted ui-small">${L(lang, "نشط", "Active")}</b>` : Kit.tag({ text: L(lang, "مقفول", "Off"), tone: "bad" })}</li>`)}</ul></section>
+${a.payments.length ? html`<section class="ui-card list"><h2>${L(lang, "المدفوعات", "Payments")}</h2><ul class="rows">${a.payments.map((p) => html`<li class="listrow"><span dir="ltr">${p.reference}</span> ${money(p.amount_egp, lang)}<b class="muted ui-small">${p.status}</b></li>`)}</ul></section>` : ""}
 <section class="ui-card stack" id="suspend"><h2>${a.suspended_at ? L(lang, "الشركة موقوفة", "Suspended") : L(lang, "إيقاف الشركة", "Suspend the agency")}</h2>
   <p class="muted">${a.suspended_at ? L(lang, `اتوقفت ${day(a.suspended_at)}. الرجوع بيرجّع نفس البروكرز اللي كانوا شغالين.`, `Suspended ${day(a.suspended_at)}. Resuming brings back the same brokers.`) : L(lang, "كل البروكرز بيقفوا عن الشغل (البيانات بتفضل كما هي) لحد ما ترجعها.", "Every broker stops working (all data stays) until you resume it.")}</p>
   <form method="post" action="/app/owner/agencies/${a.id}/${a.suspended_at ? "resume" : "suspend"}" data-confirm="${a.suspended_at ? L(lang, "ترجع الشركة؟", "Resume this agency?") : L(lang, `توقف ${a.name}؟`, `Suspend ${a.name}?`)}">${hidden}${Kit.button({ type: "submit", danger: !a.suspended_at, label: a.suspended_at ? L(lang, "رجّع الشركة", "Resume") : L(lang, "أوقف الشركة", "Suspend") })}</form>
@@ -748,7 +774,7 @@ function announceSection(log, lang, csrf, pg) {
     ${Kit.button({ type: "submit", label: L(lang, "ابعت", "Send") })}
   </form></section>
 <section class="ui-card list" id="owner-log"><h2>${L(lang, "سجل تصرفاتك", "Your actions log")}</h2>
-  ${log.length ? html`<ul class="rows">${log.map((r) => html`<li class="listrow"><span>${label[r.operation_type] || r.operation_type}${r.agency ? ` · ${r.agency}` : ""}${r.metadata?.plan ? ` · ${r.metadata.plan}` : ""}${r.metadata?.title ? ` · ${r.metadata.title}` : ""}</span><b class="muted small" dir="ltr">${new Date(r.created_at).toISOString().slice(0, 16).replace("T", " ")}</b></li>`)}</ul>${pg.foot}` : html`<p class="muted">${L(lang, "مفيش لسه.", "Nothing yet.")}</p>`}
+  ${log.length ? html`<ul class="rows">${log.map((r) => html`<li class="listrow"><span>${label[r.operation_type] || r.operation_type}${r.agency ? ` · ${r.agency}` : ""}${r.metadata?.plan ? ` · ${r.metadata.plan}` : ""}${r.metadata?.title ? ` · ${r.metadata.title}` : ""}</span><b class="muted ui-small" dir="ltr">${new Date(r.created_at).toISOString().slice(0, 16).replace("T", " ")}</b></li>`)}</ul>${pg.foot}` : html`<p class="muted">${L(lang, "مفيش لسه.", "Nothing yet.")}</p>`}
 </section>`;
 }
 
@@ -980,6 +1006,7 @@ function register(web, { pool, page }) {
     const cell = (ar, en, k) => UI.kpi({ label: L(langOf(req), ar, en), value: pf.now[k], delta: Period.change(pf.now[k], pf.before[k], langOf(req)), tone: tone(k) });
     const strip = html`<section data-owner-period>${Period.tabs("/app/owner", { period: per.key }, per.key, langOf(req))}<div class="ui-kpis" id="owner-kpis">${cell("شركات نشطة", "Active agencies", "agencies")}${cell("بروكرز نشطين", "Active brokers", "brokers")}${cell("وحدات جديدة", "New units", "units")}${cell("ليدز جديدة", "New leads", "leads")}${cell("صفقات", "Deals", "deals")}${cell("أخطاء", "Errors", "errors")}${cell("بلاغات", "Reports", "reports")}</div></section>`;
     const [signup, signups, payments, payTo, trials, reading, referrals, intakes, stuck, credits, lapsed] = await Promise.all([Signup.trialSettings(pool), Signup.pending(pool), Billing.pendingPayments(pool), Billing.payTo(pool), Billing.trialAgencies(pool), PriceReading.overview(pool), Referrals.overview(pool), Intake.tracking(pool), Onboarding.stuckList(pool), Credits.ownerOverview(pool), Billing.lapsedAgencies(pool)]);
+    const appFixes = await AppFixes.switchState(pool);
     const forwarding = { ...(await WaIntake.switchState(pool)), enabled: getConfig().whatsapp.enabled, number: process.env.WHATSAPP_BUSINESS_PHONE || "" };
     const whatsapp = { ...(await WaUsage.usage(pool)), enabled: await WaUsage.switchOn(pool) };
     const [agencies, log, places, channels] = await Promise.all([OwnerAgencies.list(pool), OwnerAgencies.auditLog(pool), PlaceReview.queue(pool), Billing.paymentChannels(pool)]);
@@ -995,7 +1022,7 @@ function register(web, { pool, page }) {
     const boardDays = AdminBoardView.daysOf(req.query.days);
     const board = (tab, ownerTab) => AdminBoardView.embed(pool, lg, { tab, ownerTab, days: boardDays, csrf: req.session.csrf });
     const boards = { overview: await board("overview", "overview"), operations: await board("operations", "overview"), agencies: await board("agencies", "agencies"), content: await board("content", "admin") };
-    return page(req, res, { title: L(langOf(req), "متابعة التطبيق", "App tracking"), nav: "owner", body: html`${ownerPage({ ...d, agencies: pg.ai.rows, recentErrors: pg.err.rows }, langOf(req), { overview, needs, billing: { whatsapp, forwarding, signup, signups, payments, payTo, trials, lapsed, channels, csrf: req.session.csrf }, notice, reading, credits, referrals, intakes, openTab: tab, boards, boardDays, stuck: pg.stuck.rows, agencies: pg.ag.rows, log: pg.log.rows, pg, places, analytics, ov, charts: { plan: OwnerCharts.planMix(agencies, lg), ai: OwnerCharts.aiCost(d.agencies, lg) }, csrf: req.session.csrf })}` }, status);
+    return page(req, res, { title: L(langOf(req), "متابعة التطبيق", "App tracking"), nav: "owner", body: html`${ownerPage({ ...d, agencies: pg.ai.rows, recentErrors: pg.err.rows }, langOf(req), { overview, needs, billing: { whatsapp, forwarding, appFixes, signup, signups, payments, payTo, trials, lapsed, channels, csrf: req.session.csrf }, notice, reading, credits, referrals, intakes, openTab: tab, boards, boardDays, stuck: pg.stuck.rows, agencies: pg.ag.rows, log: pg.log.rows, pg, places, analytics, ov, charts: { plan: OwnerCharts.planMix(agencies, lg), ai: OwnerCharts.aiCost(d.agencies, lg) }, csrf: req.session.csrf })}` }, status);
   };
   const ok = (text) => Kit.notice({ tone: "ok", text: text });
   const bad = (text) => Kit.notice({ tone: "bad", text: text });
@@ -1016,15 +1043,25 @@ function register(web, { pool, page }) {
     return ownerView(req, res, ok(enabled ? L(lang, "الدخول والتسجيل بواتساب اتفتحوا.", "WhatsApp sign-in and sign-up are on.") : L(lang, "الدخول والتسجيل بواتساب اتقفلوا.", "WhatsApp sign-in and sign-up are off.")));
   }));
 
-  web.post("/owner/whatsapp-forwarding", ownerOnly(async (req, res, lang) => {
+  // Saves a three-way switch and says what it means now.
+  const pilotRoute = (path, save, action, said) => web.post(path, ownerOnly(async (req, res, lang) => {
     const { id, agency_id } = req.session.broker;
-    const r = await WaIntake.setSwitch(pool, { mode: req.body.mode, phones: req.body.phones }, id);
+    const r = await save(pool, { mode: req.body.mode, phones: req.body.phones }, id);
     const tab = { tab: OWNER_TABS.agencies };
     if (r.error) return ownerView(req, res, bad(r.error === "phones_missing" ? L(lang, "اكتب رقم واحد على الأقل، أو اختار «مقفول».", "Type at least one phone, or choose Off.") : L(lang, "في رقم مش مظبوط. اكتب رقم في كل سطر.", "One of the phones is not valid. Type one per line.")), 422, tab);
-    await Audit.record(pool, { agencyId: agency_id, brokerId: id, action: "whatsapp_intake_switch", payload: { mode: r.mode, phones: r.phones.length } });
-    const said = { off: L(lang, "رقم الاستقبال اتقفل.", "The forwarding number is off."), list: L(lang, `الرقم مفتوح لـ ${r.phones.length} رقم بس.`, `The number is open for ${r.phones.length} phone(s) only.`), all: L(lang, "الرقم مفتوح لكل البروكرز النشطين.", "The number is open for all active brokers.") }[r.mode];
+    await Audit.record(pool, { agencyId: agency_id, brokerId: id, action, payload: { mode: r.mode, phones: r.phones.length } });
     const missing = r.mode === "list" && r.unknown.length ? ` ${L(lang, `مش بروكر نشط عندنا: ${r.unknown.map((p) => `+${p}`).join("، ")}`, `Not an active broker here: ${r.unknown.map((p) => `+${p}`).join(", ")}`)}` : "";
-    return ownerView(req, res, ok(`${said}${missing}`), 200, tab);
+    return ownerView(req, res, ok(`${said(r, lang)[r.mode]}${missing}`), 200, tab);
+  }));
+  pilotRoute("/owner/whatsapp-forwarding", WaIntake.setSwitch, "whatsapp_intake_switch", (r, lang) => ({
+    off: L(lang, "رقم الاستقبال اتقفل.", "The forwarding number is off."),
+    list: L(lang, `الرقم مفتوح لـ ${r.phones.length} رقم بس.`, `The number is open for ${r.phones.length} phone(s) only.`),
+    all: L(lang, "الرقم مفتوح لكل البروكرز النشطين.", "The number is open for all active brokers.")
+  }));
+  pilotRoute("/owner/app-fixes", AppFixes.setSwitch, "app_fixes_switch", (r, lang) => ({
+    off: L(lang, "الإصلاحات السريعة اتقفلت.", "Quick app fixes are off."),
+    list: L(lang, `الإصلاحات السريعة مفتوحة لـ ${r.phones.length} رقم بس.`, `Quick app fixes are open for ${r.phones.length} phone(s) only.`),
+    all: L(lang, "الإصلاحات السريعة مفتوحة لكل مستخدمي التطبيق.", "Quick app fixes are open for everyone who uses the app.")
   }));
 
   // One agency's page and its controls (plan, suspend), and an announcement to every manager.

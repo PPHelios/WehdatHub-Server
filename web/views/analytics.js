@@ -10,7 +10,7 @@ const { TYPE_LABELS } = require("../../domain/describe");
 const UI = require("./ui");
 
 const num = (n, d = 0) => (n === null || n === undefined ? null : Number(n).toLocaleString("en-US", { maximumFractionDigits: d }));
-const when = (iso, lang = "en") => (iso ? `${new Date(iso).toLocaleString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", hour12: false })} (Cairo)` : "—");
+const when = (iso, lang = "en") => (iso ? `${new Date(iso).toLocaleString(lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", hour12: false })} (Cairo)` : "—");
 
 const few = (lang) => html`<span class="muted" data-suppressed>${L(lang, "بيانات قليلة", "Not enough data")}</span>`;
 const val = (v, lang, d = 0) => (v === null || v === undefined ? few(lang) : num(v, d));
@@ -39,7 +39,7 @@ function priceSection(r, lang) {
   <p class="muted">${L(lang, "المتوسط الشهري (ج.م للمتر) والاتجاه. الأرقام من الوحدات المعروضة (سعر العرض).", "Monthly median (EGP per m²) and trend. From listed units (asking prices).")}</p>
   ${wrap(r.prices.length ? html`<div class="scroll"><table><thead><tr><th>${L(lang, "المكان", "Place")}</th><th>${L(lang, "النوع", "Type")}</th><th>${L(lang, "المتوسط", "Median")}</th><th>${L(lang, "من – لحد", "Low – High")}</th><th>${L(lang, "الاتجاه (شهري)", "Trend (monthly)")}</th></tr></thead>
   <tbody>${r.prices.map((x) => html`<tr data-price><td>${placeName(x, lang)}</td><td>${typeName(x.property_type, lang)} · ${ltName(x.listing_type, lang)}</td><td><b>${num(x.last.p50)}</b></td><td dir="ltr">${num(x.last.p25)} – ${num(x.last.p75)}</td>
-    <td>${x.trend.map((t) => html`<div class="small" dir="ltr">${t.month} ${bar(t.p50, max)} ${num(t.p50)}</div>`)}</td></tr>`)}</tbody></table></div>` : "", null, lang)}
+    <td>${x.trend.map((t) => html`<div class="ui-small" dir="ltr">${t.month} ${bar(t.p50, max)} ${num(t.p50)}</div>`)}</td></tr>`)}</tbody></table></div>` : "", null, lang)}
 </section>`;
 }
 
@@ -100,7 +100,7 @@ function ownerTab(data, st, lang, csrf) {
   return html`<section class="ui-card" id="an-status" data-analytics-status><h2>${L(lang, "تحليلات السوق", "Market analytics")}</h2>
   <p class="muted">${L(lang, "أرقام مجمّعة ومجهولة. مفيش أسماء ولا تليفونات ولا نص بحث. بتتحسب كل ليلة، والتغييرات بتتسجل أول بأول.", "Aggregate, anonymous numbers. No names, phones or search text. Totals are computed every night; changes are recorded as they happen.")}</p>
   <p>${L(lang, "آخر تشغيل", "Last run")}: <b dir="ltr" data-last-run>${when(st.lastRunAt, lang)}</b>${st.job && st.job.status === "failed" ? html` ${Kit.tag({ text: st.job.error || "", tone: "bad" })}` : ""}</p>
-  <table class="kv"><tbody>${rowsLine.map(([k, ar, en, dar, den]) => html`<tr data-count="${k}"><th>${L(lang, ar, en)}<br><span class="muted small">${L(lang, dar, den)}</span></th><td>${t[k] ? num(t[k]) : html`<span class="muted">${L(lang, "مفيش بيانات كفاية لسه", "Not enough data yet")}</span>`}</td></tr>`)}</tbody></table>
+  <table class="kv"><tbody>${rowsLine.map(([k, ar, en, dar, den]) => html`<tr data-count="${k}"><th>${L(lang, ar, en)}<br><span class="muted ui-small">${L(lang, dar, den)}</span></th><td>${t[k] ? num(t[k]) : html`<span class="muted">${L(lang, "مفيش بيانات كفاية لسه", "Not enough data yet")}</span>`}</td></tr>`)}</tbody></table>
   <p class="row">${["market_daily", "funnel_monthly", "search_daily"].map((k) => Kit.button({ href: `/app/owner/analytics/${k}.csv`, variant: "quiet", size: "sm", label: `CSV · ${k}`, data: { csv: k } }))}</p>
 </section>
 <section class="ui-card" id="an-switches"><h2>${L(lang, "مين يشوف التحليلات", "Who sees analytics")}</h2>

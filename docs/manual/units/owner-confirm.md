@@ -22,6 +22,8 @@ updated: 2026-12-23
 
 **خلي بالك:** السعر مش بيظهر للمالك غير لو اخترت ده، لأنه ممكن يكون فيه عمولتك. والعميل مش بيشوف تاريخ التأكيد.
 
+**نفس الصفحة فيها كمان:** «من غير صور» و«بيانات ناقصة» (السعر أو المساحة أو المكان). كل وحدة ليها زرار بيفتح المكان اللي محتاج يتكمّل. المدير بيشوف وحدات الكل وعددها عند كل بروكر.
+
 ---
 
 # How to confirm a unit with its owner
@@ -38,3 +40,5 @@ The owner confirms the unit is still available from a private link, with no acco
    ![The owner's answer](../_assets/owner-confirm--step-4.en.webp)
 
 **Note:** the owner sees the price only if you choose so, because it may include your margin. Clients never see the confirmation date.
+
+**On the same page:** "No photos" and "Missing details" (price, area or location). Each unit has one button that opens the part to complete. Managers see everyone's units, with a count per broker.

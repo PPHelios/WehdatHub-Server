@@ -1,5 +1,5 @@
 // services/campaigns.js — Ad campaigns: a manager adds one (platform, dates, total cost); leads link to it, and the report
-// shows spend, leads, deals, cost per lead/deal and a verdict per campaign, per platform and over time. Managers only; one
+// shows spend, leads, showings, deals, cost per lead/showing/deal and a verdict per campaign, per platform and over time. Managers only; one
 // agency only; numbers only (no client's name or phone).
 "use strict";
 
@@ -13,6 +13,8 @@ const isManager = (b) => MANAGER_ROLES.includes(String(b?.role || "").toLowerCas
 const MAX_RANGE_DAYS = 731;
 const MAX_CAMPAIGNS = 300;
 const COLS = "id, name, platform, start_date::text AS start_date, end_date::text AS end_date, cost_egp::bigint AS cost_egp, note, created_at";
+/** A showing that happened: recorded as done, not a no-show, and not undone. */
+const SHOWING_DONE = "e.kind = 'follow_up_done' AND e.data->>'kind' = 'viewing' AND e.data->>'came' IS DISTINCT FROM 'false' AND e.undone_at IS NULL";
 const today = (now = new Date()) => Stages.cairoDay(now);
 const fixed = (c) => ({ ...c, cost_egp: Number(c.cost_egp) });
 
@@ -120,7 +122,7 @@ async function detail(pool, actor, id, opts = {}) {
     `SELECT ref, stage, (created_at AT TIME ZONE 'Africa/Cairo')::date::text AS day FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND campaign_id = $2 ORDER BY created_at DESC LIMIT 50`,
     [actor.agency_id, id]
   );
-  const base = { id: own.id, name: own.name, platform: own.platform, startDate: own.start_date, endDate: own.end_date, cost: Number(own.cost_egp), note: own.note, spend: 0, leads: 0, deals: 0, commission: 0, perLead: null, perDeal: null, verdict: "new" };
+  const base = { id: own.id, name: own.name, platform: own.platform, startDate: own.start_date, endDate: own.end_date, cost: Number(own.cost_egp), note: own.note, spend: 0, leads: 0, showings: 0, deals: 0, commission: 0, perLead: null, perShowing: null, perDeal: null, verdict: "new" };
   return { campaign: { ...base, ...(r.campaigns[0] || {}) }, leads: rows };
 }
 
@@ -139,21 +141,25 @@ const bounds = (from, to) => ({
   until: Stages.fromCairoLocal(`${C.ymdOf(C.dayNum(to) + 1)}T00:00`)
 });
 
-/** Leads and deals grouped by campaign, source and Cairo day for [from, to]. */
+/** Leads, showings (the client came) and deals grouped by campaign, source and Cairo day for [from, to]. */
 async function counts(pool, agencyId, from, to) {
   const { since, until } = bounds(from, to);
   const args = [agencyId, since.toISOString(), until.toISOString()];
-  const [leads, deals] = await Promise.all([
+  const [leads, showings, deals] = await Promise.all([
     pool.query(
       `SELECT campaign_id, COALESCE(source, '') AS source, (created_at AT TIME ZONE 'Africa/Cairo')::date::text AS day, count(*)::int AS n
          FROM leads WHERE ${Vis.leads("leads")} AND agency_id = $1 AND created_at >= $2 AND created_at < $3 GROUP BY 1, 2, 3`, args),
+    pool.query(
+      `SELECT l.campaign_id, COALESCE(l.source, '') AS source, count(*)::int AS n
+         FROM lead_events e JOIN leads l ON l.id = e.lead_id AND l.agency_id = e.agency_id
+        WHERE ${Vis.leads("l")} AND e.agency_id = $1 AND ${SHOWING_DONE} AND e.created_at >= $2 AND e.created_at < $3 GROUP BY 1, 2`, args),
     pool.query(
       `SELECT l.campaign_id, COALESCE(l.source, '') AS source, (${DealCounted.countedAt("d")} AT TIME ZONE 'Africa/Cairo')::date::text AS day,
               count(*)::int AS n, COALESCE(sum(d.commission_total - d.external_share), 0)::bigint AS commission
          FROM deals d JOIN leads l ON l.id = d.lead_id
         WHERE ${Vis.leads("l")} AND d.agency_id = $1 AND ${DealCounted.countedIn("d", "$2", "$3")} GROUP BY 1, 2, 3`, args)
   ]);
-  return { leads: leads.rows, deals: deals.rows };
+  return { leads: leads.rows, showings: showings.rows, deals: deals.rows };
 }
 
 /**
@@ -166,8 +172,8 @@ function build(campaigns, data, { from, to, platforms = [], campaignIds = [], no
   const pass = (c) => (!platforms.length || platforms.includes(c.platform)) && (!campaignIds.length || campaignIds.includes(c.id));
   const chosen = campaigns.filter(pass);
   const byId = new Map(chosen.map((c) => [c.id, c]));
-  const rows = new Map(chosen.map((c) => [c.id, { id: c.id, name: c.name, platform: c.platform, startDate: c.start_date, endDate: c.end_date, cost: c.cost_egp, spend: Math.round(C.costIn(c, from, to, t)), leads: 0, deals: 0, commission: 0 }]));
-  const none = { leads: 0, deals: 0, commission: 0 };
+  const rows = new Map(chosen.map((c) => [c.id, { id: c.id, name: c.name, platform: c.platform, startDate: c.start_date, endDate: c.end_date, cost: c.cost_egp, spend: Math.round(C.costIn(c, from, to, t)), leads: 0, showings: 0, deals: 0, commission: 0 }]));
+  const none = { leads: 0, showings: 0, deals: 0, commission: 0 };
   const noneOk = !campaignIds.length;
   const sourceOk = (s) => !platforms.length || platforms.includes(s);
   const days = new Map(); // day → { leads, deals }
@@ -177,15 +183,21 @@ function build(campaigns, data, { from, to, platforms = [], campaignIds = [], no
     if (row) { row.leads += r.n; bump(r.day, "leads", r.n); }
     else if (!r.campaign_id && noneOk && sourceOk(r.source)) { none.leads += r.n; bump(r.day, "leads", r.n); }
   }
+  for (const r of data.showings || []) {
+    const row = r.campaign_id && rows.get(r.campaign_id);
+    if (row) row.showings += r.n;
+    else if (!r.campaign_id && noneOk && sourceOk(r.source)) none.showings += r.n;
+  }
   for (const r of data.deals) {
     const row = r.campaign_id && rows.get(r.campaign_id);
     if (row) { row.deals += r.n; row.commission += Number(r.commission); bump(r.day, "deals", r.n); }
     else if (!r.campaign_id && noneOk && sourceOk(r.source)) { none.deals += r.n; none.commission += Number(r.commission); bump(r.day, "deals", r.n); }
   }
-  const list = [...rows.values()].filter((r) => r.spend > 0 || r.leads > 0 || r.deals > 0);
+  const list = [...rows.values()].filter((r) => r.spend > 0 || r.leads > 0 || r.showings > 0 || r.deals > 0);
   const med = C.median(list.filter((r) => r.spend >= 1000 && r.leads > 0).map((r) => r.spend / r.leads));
   for (const r of list) {
     r.perLead = C.per(r.spend, r.leads);
+    r.perShowing = C.per(r.spend, r.showings);
     r.perDeal = C.per(r.spend, r.deals);
     const started = Math.max(C.dayNum(r.startDate), C.dayNum(from));
     r.verdict = C.verdict(r, med, Math.min(C.dayNum(to), C.dayNum(C.lastDay({ start_date: r.startDate, end_date: r.endDate }, t))) - started + 1);
@@ -194,18 +206,20 @@ function build(campaigns, data, { from, to, platforms = [], campaignIds = [], no
 
   const plat = new Map();
   for (const r of list) {
-    const p = plat.get(r.platform) || { platform: r.platform, spend: 0, leads: 0, deals: 0, commission: 0 };
-    p.spend += r.spend; p.leads += r.leads; p.deals += r.deals; p.commission += r.commission;
+    const p = plat.get(r.platform) || { platform: r.platform, spend: 0, leads: 0, showings: 0, deals: 0, commission: 0 };
+    p.spend += r.spend; p.leads += r.leads; p.showings += r.showings; p.deals += r.deals; p.commission += r.commission;
     plat.set(r.platform, p);
   }
-  const totals = { spend: 0, leads: none.leads, deals: none.deals, commission: none.commission };
-  for (const r of list) { totals.spend += r.spend; totals.leads += r.leads; totals.deals += r.deals; totals.commission += r.commission; }
+  const totals = { spend: 0, leads: none.leads, showings: none.showings, deals: none.deals, commission: none.commission };
+  for (const r of list) { totals.spend += r.spend; totals.leads += r.leads; totals.showings += r.showings; totals.deals += r.deals; totals.commission += r.commission; }
   totals.perLead = C.per(totals.spend, totals.leads);
+  totals.perShowing = C.per(totals.spend, totals.showings);
   totals.perDeal = C.per(totals.spend, totals.deals);
   const attributedLeads = totals.leads - none.leads;
   const byPlatform = [...plat.values()].map((p) => ({
     ...p,
     perLead: C.per(p.spend, p.leads),
+    perShowing: C.per(p.spend, p.showings),
     perDeal: C.per(p.spend, p.deals),
     spendShare: totals.spend ? Math.round((p.spend / totals.spend) * 100) : 0,
     leadShare: attributedLeads ? Math.round((p.leads / attributedLeads) * 100) : 0

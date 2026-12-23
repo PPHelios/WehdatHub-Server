@@ -21,7 +21,7 @@ const { L } = require("../../lib/copy");
 const sel = (on) => (on ? raw(" selected") : "");
 const chk = (on) => (on ? raw(" checked") : "");
 const when = (d, lang) =>
-  d ? new Date(d).toLocaleString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+  d ? new Date(d).toLocaleString(lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
 const leadPath = (lead, sub = "") => `/app/leads/${Card.refLabel(lead.ref)}${sub}`;
 
 // Same colours as the app's stageTone (components/LeadCard.tsx).
@@ -216,19 +216,20 @@ function nextActionCard(nextAction, lead, lang) {
   ${cta ? html`<div class="row">${cta}</div>` : ""}` });
 }
 
-/** Fixed bottom bar (mobile first): Call · WhatsApp · Follow-up · Stage. */
-function bottomBar(lead, lang, brokerName = "") {
+/** Fixed bottom bar: Call, WhatsApp and Log call, which opens the outcomes of the call. */
+function bottomBar(lead, lang, brokerName = "", hidden = "") {
   const wa = Phone.waMeUrl(lead.phone_e164, L(lead.lang || lang, `أهلاً${lead.name ? ` ${lead.name}` : ""}، معاك ${brokerName}`, `Hello${lead.name ? ` ${lead.name}` : ""}, this is ${brokerName}`));
+  const outcome = (value) => Kit.button({ label: Stages.callOutcomeLabel(value, lang), name: "outcome", value, variant: "quiet" });
+  const { menu } = require("./ui");
   return html`<nav class="bottom-bar" aria-label="${L(lang, "إجراءات", "Actions")}">
-  ${Kit.button({ href: `${Phone.telUrl(lead.phone_e164)}`, label: L(lang, "اتصال", "Call") })}
-  ${wa ? Kit.button({ href: wa, label: L(lang, "واتساب", "WhatsApp"), icon: "send", attrs: { rel: "noopener" } }) : ""}
-  ${Kit.button({ href: "#follow-up", label: L(lang, "متابعة", "Follow-up"), variant: "quiet" })}
-  ${Kit.button({ href: "#stage", label: L(lang, "المرحلة", "Stage"), variant: "quiet" })}
+  ${Kit.button({ href: `${Phone.telUrl(lead.phone_e164)}`, label: L(lang, "اتصال", "Call"), icon: "phone" })}
+  ${wa ? Kit.button({ href: wa, label: L(lang, "واتساب", "WhatsApp"), icon: "send", variant: "quiet", attrs: { rel: "noopener" } }) : ""}
+  ${Stages.isClosed(lead.stage) ? "" : menu({ label: L(lang, "سجّل مكالمة", "Log call"), ico: "check", items: html`<form method="post" action="${leadPath(lead, "/contacted")}">${hidden}${Kit.button({ label: L(lang, "كلمته", "I called"), variant: "quiet", icon: "check" })}${Kit.button({ label: L(lang, "ما ردش", "No answer"), name: "outcome", value: "no_answer", variant: "quiet", data: { "no-answer": true } })}${["busy", "call_later", "interested", "not_interested", "wrong_number"].map((v) => outcome(v))}</form>` })}
 </nav>`;
 }
 
 function timelineEvents(rows, lang, lead) {
-  const dateTime = new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" });
+  const dateTime = new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" });
   return rows.map(event => {
     const created = event.kind === "created";
     const actor = created ? lead.creator_name || event.broker_name : event.broker_name;

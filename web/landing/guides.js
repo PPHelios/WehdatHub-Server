@@ -140,7 +140,7 @@ module.exports = [
     "deals-commissions", [
       step(["المعاينة", "Viewing"], ["ملف العميل", "Client file"], ["سجّل نتيجة المعاينة وحدّد المتابعة.", "Record the outcome and set the follow-up."], "leads/{mariam}", "tap:label[for=lt-showing]")
     ]),
-  page("stale-inventory", "admin", ["وحدات محتاجة مراجعة", "Stale listings"],
+  page("stale-inventory", "admin", ["وحدات محتاجة تحديث", "Stale listings"],
     ["متعرضش وحدة اتباعت من زمان", "Don’t offer a unit that sold months ago"],
     ["الوحدات اللي بقالها فترة من غير تأكيد بتظهر لك تراجعها.", "Units not confirmed for a while are listed for you to check."],
     [["ستوك تثق فيه", "Inventory you can trust"], ["أكّد السعر والتوافر مع المالك.", "Confirm price and availability with the owner."]],

@@ -639,7 +639,7 @@
     bar.max = 1;
     bar.value = 0;
     var label = document.createElement("p");
-    label.className = "muted small";
+    label.className = "muted ui-small";
     label.textContent = UP.up;
     box.appendChild(bar);
     box.appendChild(label);
@@ -2548,7 +2548,8 @@
 (function () {
   "use strict";
   document.addEventListener("click", function (e) {
-    document.querySelectorAll("details.ui-menu[open]").forEach(function (m) { if (!m.contains(e.target)) m.open = false; });
+    // A tap on the dimmed page behind a phone sheet lands on the details element itself.
+    document.querySelectorAll("details:is(.ui-menu, .tip, .workspace-filters)[open]").forEach(function (m) { if (e.target === m || !m.contains(e.target)) m.open = false; });
   });
 })();
 // Interactive Questions guide (/app/guide?tab=questions): live search, category chips and role filter.
@@ -2630,7 +2631,9 @@
     if (!hash || hash.length < 2) return false;
     var target = document.getElementById(decodeURIComponent(hash.slice(1)));
     if (!target) return false;
-    var panel = target.closest ? target.closest(".tab-panel[data-tab]") : null;
+    // A row that opens shows its content before the page moves to it.
+    for (var row = target.closest("details"); row; row = row.parentElement.closest("details")) row.open = true;
+    var panel = target.closest(".tab-panel[data-tab]");
     // Only a target inside a closed tab needs help; any other anchor (the skip link to #main) keeps the browser's own
     // jump, which also moves keyboard focus.
     if (!panel) return false;

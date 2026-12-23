@@ -20,7 +20,7 @@ function warningsBox(lang, byField, texts, names = {}, { title = null } = {}) {
   return html`<section class="ui-notice stack" role="status" data-ad-warnings>
   <strong>⚠️ ${title || L(lang, "اتحفظ. راجع الأجزاء المعلّمة (مجرد تنبيه):", "Saved. Check the marked parts (a warning only):")}</strong>
   <ul>${kinds.map((k) => html`<li><strong>${Warnings.label(k, lang)}</strong>: ${Warnings.hint(k, lang)}</li>`)}</ul>
-  ${fields.map((f) => html`<div><span class="muted small">${names[f] || f}</span><p dir="auto">${marked(texts[f], byField[f])}</p></div>`)}
+  ${fields.map((f) => html`<div><span class="muted ui-small">${names[f] || f}</span><p dir="auto">${marked(texts[f], byField[f])}</p></div>`)}
 </section>`;
 }
 

@@ -87,27 +87,26 @@ button.iconbtn:hover:not(:disabled), .iconbtn[aria-current="page"], .iconbtn:hov
 .tabbar { position: fixed; inset-inline: 12px; inset-block-end: calc(10px + var(--bottom-safe)); z-index: 30; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: stretch; height: 68px; padding: 5px; background: var(--card); border: 1px solid var(--line); border-radius: 34px; box-shadow: var(--shadow-lg); }
 .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 44px; padding-inline: 1px; border-radius: 28px; font-size: var(--t-micro); line-height: 1.1; text-align: center; font-weight: 600; color: var(--muted); text-decoration: none; }
 .tabbar a:hover { color: var(--brand-ink); }
-.tabbar .fab { background: var(--brand-soft); color: var(--brand-ink); }
 .tabbar a[aria-current="page"] { background: var(--action-fill, var(--brand-grad)); color: var(--on-brand); font-weight: 700; }
 .tabbar .ico { width: 22px; height: 22px; }
 .tabbar a span { max-width: 100%; overflow-wrap: anywhere; }
 .tabbar a:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 1px; }
 
-/* The row above a page: Back and the "?" tip. */
+/* The row above a page: Back. */
 .pagebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 .backlink { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; font-weight: 700; text-decoration: none; }
 [dir="ltr"] .backlink .ico { transform: scaleX(-1); }
-.pagebar .tip { margin-inline-start: auto; }
 details.tip { position: relative; }
-details.tip summary { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 12px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-ink); font-size: var(--t-body-sm); font-weight: 700; cursor: pointer; list-style: none; }
+details.tip summary { list-style: none; cursor: pointer; }
 details.tip summary::-webkit-details-marker { display: none; }
-details.tip[open] summary { background: var(--brand); color: var(--on-brand); }
-details.tip ol { position: absolute; z-index: 15; inset-inline-end: 0; inset-block-start: 46px; width: min(320px, calc(100vw - 32px)); margin: 0; padding: 14px 16px 14px 14px; padding-inline-start: 32px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 8px 24px color-mix(in srgb, var(--c-shade) 16%, transparent); font-size: var(--t-body-ui); }
-details.tip ol li + li { margin-top: 6px; }
-details.tip .tip-more { list-style: none; font-weight: 600; }
-details.tip p { position: absolute; z-index: 15; inset-inline-end: 0; inset-block-start: 46px; width: min(320px, calc(100vw - 32px)); margin: 0; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 8px 24px color-mix(in srgb, var(--c-shade) 16%, transparent); font-size: var(--t-body-sm); color: var(--muted); white-space: pre-line; }
-details.tip:not([open]) > :is(p, ol) { display: none; }
-@media (max-width: 520px) { details.tip > :is(p, ol) { position: fixed; inset-inline: 16px; inset-block: auto 88px; width: auto; max-height: 50vh; overflow-y: auto; } }
+details.tip[open] summary { background: var(--brand-soft); color: var(--brand-ink); }
+.tip-body { position: absolute; z-index: 25; inset-inline-end: 0; inset-block-start: 50px; display: grid; gap: 10px; width: min(320px, calc(100vw - 32px)); padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-lg); font-size: var(--t-body-sm); }
+.tip-body ol { margin: 0; padding-inline-start: 20px; }
+.tip-body li + li { margin-top: 6px; }
+.tip-body a { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--brand-ink); font-weight: 700; }
+.tip-body ol + a { border-top: 1px solid var(--line); padding-top: 8px; }
+@media (max-width: 520px) { .tip-body { position: fixed; inset-inline: 16px; inset-block-start: 66px; width: auto; max-height: 70vh; overflow-y: auto; } }
+.tip-body p { margin: 0; color: var(--muted); white-space: pre-line; }
 
 /* Cards and text */
 .card { background: var(--card); border: 1px solid var(--card-edge, color-mix(in srgb, var(--line) 75%, transparent)); border-radius: var(--radius); padding: 16px; margin-block: var(--gap); box-shadow: var(--shadow); transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease), transform 0.18s var(--ease); }
@@ -140,9 +139,6 @@ input:hover:not(:disabled):not(:focus), select:hover:not(:disabled):not(:focus),
 textarea { min-height: 96px; resize: vertical; }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 0; border-color: var(--brand-ink); box-shadow: 0 0 0 3px var(--brand-soft); }
 input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; min-height: 0; padding: 0; accent-color: var(--brand-ink); cursor: pointer; }
-input[type="file"] { padding: 10px; border-style: dashed; background: var(--soft); cursor: pointer; }
-input[type="file"]:hover { border-color: var(--brand); background: var(--brand-soft); }
-input[type="file"]::file-selector-button { margin-inline-end: 12px; padding: 7px 14px; border: 0; border-radius: 9px; background: var(--card); color: var(--brand-ink); font: inherit; font-weight: 700; cursor: pointer; box-shadow: var(--shadow-sm); }
 input.narrow { width: 6em; }
 fieldset { border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin: 0; }
 legend { padding: 0 8px; font-weight: 700; }
@@ -2884,7 +2880,6 @@ main:has(.leadcard .pick:checked) { padding-block-end: 130px; }
   button:not(:disabled):active, .btn:active, .iconbtn:active, .tabbar a:active { transform: scale(0.97); }
   dialog[open] { animation: sheet-up 280ms var(--ease); }
   dialog[open]::backdrop { animation: fade-in 200ms ease-out; }
-  details.sheet[open] > :not(summary) { animation: rise var(--dur) var(--ease); }
   .skeleton { background: linear-gradient(90deg, var(--soft) 25%, color-mix(in srgb, var(--soft) 55%, var(--card)) 50%, var(--soft) 75%); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; border-radius: var(--radius-field); color: transparent; }
   .chart-armed .bar { transform: scaleY(0); transform-origin: 50% 100%; transform-box: fill-box; }
   .chart-armed.chart-in .bar { transform: none; transition: transform var(--ui-d-chart, 700ms) var(--ui-ease-out, ease-out); transition-delay: calc(var(--i, 0) * 30ms); }

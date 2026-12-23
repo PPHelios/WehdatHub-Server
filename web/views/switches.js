@@ -15,7 +15,7 @@ const { L } = require("../../lib/copy");
  *   send0: also post "0" when off (a hidden "0" comes first, the checkbox's value after it: read the last one).
  */
 function switchField({ name, on, label, sentence = "", lang, disabled = false, value = "on", send0 = false, id = null }) {
-  return html`<div class="sw-row">${send0 && !disabled ? html`<input type="hidden" name="${name}" value="0">` : ""}<label class="sw"><input type="checkbox" role="switch" name="${name}" value="${value}"${id ? html` id="${id}"` : ""}${on ? html` checked` : ""}${disabled ? html` disabled` : ""}><span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span><span class="sw-label">${label}</span><span class="sw-state" aria-hidden="true"><span class="sw-on">${L(lang, "شغّال", "On")}</span><span class="sw-off">${L(lang, "مقفول", "Off")}</span></span></label>${sentence ? html`<p class="muted small sw-hint">${sentence}</p>` : ""}</div>`;
+  return html`<div class="sw-row">${send0 && !disabled ? html`<input type="hidden" name="${name}" value="0">` : ""}<label class="sw"><input type="checkbox" role="switch" name="${name}" value="${value}"${id ? html` id="${id}"` : ""}${on ? html` checked` : ""}${disabled ? html` disabled` : ""}><span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span><span class="sw-label">${label}</span><span class="sw-state" aria-hidden="true"><span class="sw-on">${L(lang, "شغّال", "On")}</span><span class="sw-off">${L(lang, "مقفول", "Off")}</span></span></label>${sentence ? html`<p class="muted ui-small sw-hint">${sentence}</p>` : ""}</div>`;
 }
 
 /**
@@ -24,7 +24,7 @@ function switchField({ name, on, label, sentence = "", lang, disabled = false, v
  */
 function choiceField({ name, legend, options, value, disabled = false }) {
   return html`<fieldset class="choice"><legend>${legend}</legend>${options.map(
-    (o) => html`<label class="choice-opt"><input type="radio" name="${name}" value="${o.value}"${value === o.value ? html` checked` : ""}${disabled ? html` disabled` : ""}><span><b>${o.label}</b>${o.hint ? html`<span class="muted small choice-hint">${o.hint}</span>` : ""}</span></label>`
+    (o) => html`<label class="choice-opt"><input type="radio" name="${name}" value="${o.value}"${value === o.value ? html` checked` : ""}${disabled ? html` disabled` : ""}><span><b>${o.label}</b>${o.hint ? html`<span class="muted ui-small choice-hint">${o.hint}</span>` : ""}</span></label>`
   )}</fieldset>`;
 }
 

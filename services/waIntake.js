@@ -13,6 +13,7 @@ const Images = require("../lib/images");
 const Notifications = require("../lib/notifications");
 const ErrorReports = require("../lib/errorReports");
 const ReviewList = require("./reviewList");
+const PilotSwitch = require("./pilotSwitch");
 const Phone = require("../domain/phone");
 const Authz = require("../lib/authz");
 const { kindOf } = require("../domain/reviewKind");
@@ -31,33 +32,19 @@ const KEEP_DAYS = 8; // Meta repeats a message for up to 7 days
 const UNREADABLE = ["audio", "video", "document", "contacts", "location"]; // counted in the notification; the rest (reactions, stickers) is ignored
 
 const SWITCH = "whatsapp_intake"; // app_settings: { mode: "off"|"list"|"all", phones, by, at }
-const MODES = ["off", "list", "all"];
-const MAX_PILOT = 200;
 
-/** What the owner chose on their page, else what WHATSAPP_INTAKE says. Read every time, so a change works at once. → { mode, phones, chosen } */
+/** What the owner chose on their page, else what WHATSAPP_INTAKE says. → { mode, phones, chosen } */
 async function switchState(db) {
-  const { rows } = await db.query("SELECT value FROM app_settings WHERE key = $1", [SWITCH]);
-  const v = rows[0]?.value;
-  if (MODES.includes(v?.mode)) return { mode: v.mode, phones: Array.isArray(v.phones) ? v.phones : [], chosen: true };
+  const chosen = await PilotSwitch.read(db, SWITCH);
+  if (chosen) return { ...chosen, chosen: true };
   const { intake } = getConfig().whatsapp;
   return { mode: !intake ? "off" : intake === "all" ? "all" : "list", phones: Array.isArray(intake) ? intake : [], chosen: false };
 }
 
-/** Saves the owner's choice. The phones stay saved while it is off. → { ok, mode, phones, unknown (not an active broker's) } | { error } */
-async function setSwitch(db, { mode, phones = "" }, by) {
-  if (!MODES.includes(mode)) return { error: "invalid" };
-  const typed = String(phones).split(/[,،;\n\r]+/).map((p) => p.trim()).filter(Boolean);
-  const list = [...new Set(typed.map((p) => Phone.normalizePhone(p)))];
-  if (list.some((p) => !p) || list.length > MAX_PILOT) return { error: "phones" };
-  if (mode === "list" && !list.length) return { error: "phones_missing" };
-  await require("./billing").setSetting(db, SWITCH, { mode, phones: list, by, at: new Date().toISOString() });
-  const { rows } = await db.query("SELECT phone_normalized FROM brokers WHERE phone_normalized = ANY($1::text[]) AND is_active", [list]);
-  const known = new Set(rows.map((r) => r.phone_normalized));
-  return { ok: true, mode, phones: list, unknown: list.filter((p) => !known.has(p)) };
-}
+const setSwitch = (db, choice, by) => PilotSwitch.save(db, SWITCH, choice, by);
 
 /** Whether the number is open for this phone. WHATSAPP_ENABLED=false closes it whatever the switch says. */
-const openFor = (state, phone) => getConfig().whatsapp.enabled && (state.mode === "all" || (state.mode === "list" && state.phones.includes(phone)));
+const openFor = (state, phone) => getConfig().whatsapp.enabled && PilotSwitch.covers(state, phone);
 
 /** The number to forward to, shown to brokers it is open for; null otherwise. */
 async function numberFor(db, broker) {

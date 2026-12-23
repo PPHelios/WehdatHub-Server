@@ -25,8 +25,8 @@ const BROKER_COLS = "id, agency_id, name, role, is_active, preferred_lang, phone
 const en = (b) => b?.preferred_lang === "en";
 const L = (b, ar, eng) => (en(b) ? eng : ar);
 const latin = (s) => (s && !/[؀-ۿ]/.test(s) ? s : null);
-const time = (d, b) => new Date(d).toLocaleTimeString(en(b) ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit" });
-const dateTime = (d, b) => new Intl.DateTimeFormat(en(b) ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(d));
+const time = (d, b) => new Date(d).toLocaleTimeString(en(b) ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit" });
+const dateTime = (d, b) => new Intl.DateTimeFormat(en(b) ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(d));
 // A reminder's key: the lead and the moment it is for (the follow-up time and the lead times sent with it), so each lead time
 // of one follow-up is its own message, and the same one is never sent twice.
 const reminderKeyOf = (r) => (r.reminder_key ? r.reminder_key : new Date(r.next_follow_up_at).toISOString());

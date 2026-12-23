@@ -62,7 +62,7 @@ function searchBox(q, lang, { voice = false, market = "" } = {}) {
   <select name="market" form="inventory-search">${scopes.map(([value, ar, en]) => html`<option value="${value}"${value === (market || "resale") ? html` selected` : ""}>${L(lang, ar, en)}</option>`)}</select>
 </label>
 ${searchBar({ lang, q, id: "inventory-search", float: true, voiceStart: voice, label: L(lang, "اكتب طلبك زي ما بتكتبه للبوت", "Type your request as you would to the bot"), placeholder: L(lang, "شقة 3 غرف في التجمع تحت 9 مليون", "3-bedroom apartment in New Cairo under 9M") })}
-<p class="row between small"><span class="muted">${L(lang, "اكتب أو اتكلم زي ما بتكلم البوت.", "Type or speak as you would to the bot.")}</span><a href="/app/searches">${icon("star", 16)} ${L(lang, "البحث المحفوظ", "Saved searches")}</a></p>
+<p class="row between ui-small"><span class="muted">${L(lang, "اكتب أو اتكلم زي ما بتكلم البوت.", "Type or speak as you would to the bot.")}</span><a href="/app/searches">${icon("star", 16)} ${L(lang, "البحث المحفوظ", "Saved searches")}</a></p>
 `;
 }
 
