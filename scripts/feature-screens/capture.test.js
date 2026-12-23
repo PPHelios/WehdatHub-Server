@@ -88,7 +88,7 @@ test("capture", async () => {
       const pg = await ctx.newPage();
       for (const guide of GUIDES) {
         if (guide.as !== who) continue;
-        for (const [i, [path, target]] of guide.shots.entries()) {
+        for (const [i, { shot: [path, target] }] of guide.steps.entries()) {
           const name = `${guide.slug}-${i + 1}-${lang}`;
           await tryIt(name, async () => {
             const res = await pg.goto(`${BASE}/app/${fill(typeof path === "string" ? path : path[lang])}`, { waitUntil: "load", timeout: 15000 });
