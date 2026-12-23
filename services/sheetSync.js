@@ -10,6 +10,7 @@ const crypto = require("crypto");
 const S = require("../domain/sheetSync");
 const Sheet = require("../domain/priceSheet");
 const Sheets = require("../lib/sheets");
+const { readCapped } = require("../lib/util");
 const PriceSheets = require("./priceSheets");
 const Notifications = require("../lib/notifications");
 const { isManager } = require("../lib/authz");
@@ -54,8 +55,8 @@ async function fetchCsv(sync, { fetchImpl = fetch } = {}) {
     const res = await fetchImpl(S.exportUrl(sync), { redirect: "follow", signal: controller.signal });
     const type = String(res.headers?.get?.("content-type") || "");
     if (!res.ok || /text\/html/i.test(type)) throw Object.assign(new Error(`sheet ${res.status}`), { code: res.status === 404 ? "sheet_link" : "sheet_not_shared" });
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length > MAX_BYTES) throw Object.assign(new Error("too large"), { code: "TOO_LARGE" });
+    const buf = await readCapped(res, MAX_BYTES);
+    if (!buf) throw Object.assign(new Error("too large"), { code: "TOO_LARGE" });
     if (/^\s*<!doctype html|^\s*<html/i.test(buf.subarray(0, 200).toString("utf8"))) throw Object.assign(new Error("html"), { code: "sheet_not_shared" });
     return buf;
   } catch (err) {

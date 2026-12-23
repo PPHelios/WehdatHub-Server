@@ -3,7 +3,7 @@
 "use strict";
 
 const crypto = require("crypto");
-const sharp = require("sharp");
+const { openImage } = require("../lib/images");
 const Storage = require("../lib/supabase");
 const { isAgencyOwner } = require("../lib/authz");
 
@@ -12,7 +12,7 @@ async function setLogo(pool, broker, file) {
   if (!isAgencyOwner(broker)) return { error: "forbidden" };
   let png = null;
   try {
-    png = file ? await sharp(file.buffer, { failOn: "error" }).rotate().resize(512, 512, { fit: "inside", withoutEnlargement: true }).png().toBuffer() : null;
+    png = file ? await openImage(file.buffer, { failOn: "error" }).rotate().resize(512, 512, { fit: "inside", withoutEnlargement: true }).png().toBuffer() : null;
   } catch {
     png = null;
   }
