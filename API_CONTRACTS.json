@@ -3425,6 +3425,7 @@
     },
     "web/routes/legal.js": {
       "mountLegal": ["app", "params"],
+      "searchHead": ["path", "lang", "description"],
       "PRIVACY": "Object",
       "TERMS": "Object",
       "CONTACT": "String"

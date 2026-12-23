@@ -20,6 +20,7 @@ const T = (lang, pair) => pair[lang === "en" ? 1 : 0];
 const TERMS = {
   path: "/terms",
   title: ["شروط الخدمة", "Terms of Service"],
+  description: ["شروط استخدام وحدات هب: الاشتراك والدفع والحساب ومسؤوليات المستخدم.", "The terms for using WehdatHub: subscription, payment, your account and your responsibilities."],
   updated: ["آخر تحديث: ١٢ ديسمبر ٢٠٢٦", "Last updated: 12 December 2026"],
   sections: [
     {
@@ -93,6 +94,7 @@ const TERMS = {
 const PRIVACY = {
   path: "/privacy",
   title: ["سياسة الخصوصية", "Privacy Policy"],
+  description: ["وحدات هب بتجمع إيه من بياناتك، بتستخدمها إزاي، وإزاي تمسحها.", "What data WehdatHub collects, how it is used and how to delete it."],
   updated: ["تاريخ السريان: ١٢ ديسمبر ٢٠٢٦", "Effective date: 12 December 2026"],
   sections: [
     {
@@ -183,6 +185,15 @@ function pageBody(doc, lang, other) {
 <footer class="lp-foot"><span>${BRAND.name}</span><a href="/?lang=${lang}">${T(lang, ["الرئيسية", "Home"])}</a><a href="/privacy?lang=${lang}">${T(lang, ["الخصوصية", "Privacy"])}</a><a href="/terms?lang=${lang}">${T(lang, ["الشروط", "Terms"])}</a><a href="mailto:${CONTACT}">${CONTACT}</a></footer>`;
 }
 
+/** Description, canonical address and both languages for a public page in search results. */
+function searchHead(path, lang, description) {
+  const at = (l) => `https://wehdathub.com${path}${l === "en" ? "?lang=en" : ""}`;
+  return html`<meta name="description" content="${description}">
+<link rel="canonical" href="${at(lang)}">
+<link rel="alternate" hreflang="ar" href="${at("ar")}">
+<link rel="alternate" hreflang="en" href="${at("en")}">`;
+}
+
 function mountLegal(app, { assets }) {
   const serve = (doc) => (req, res) => {
     const lang = req.query.lang === "en" ? "en" : "ar";
@@ -200,7 +211,7 @@ function mountLegal(app, { assets }) {
             robots: "index, follow",
             scripts: false,
             manifest: false,
-            head: html`<link rel="alternate" hreflang="${other}" href="${doc.path}?lang=${other}">`,
+            head: searchHead(doc.path, lang, T(lang, doc.description)),
             body: pageBody(doc, lang, other)
           })
         )
@@ -210,4 +221,4 @@ function mountLegal(app, { assets }) {
   app.get("/terms", securityHeaders, serve(TERMS));
 }
 
-module.exports = { mountLegal, PRIVACY, TERMS, CONTACT };
+module.exports = { mountLegal, searchHead, PRIVACY, TERMS, CONTACT };
