@@ -236,6 +236,16 @@
       "decide": ["pool", "broker", "listing", "id", "approve"],
       "listFor": ["pool", "broker", "params"]
     },
+    "services/unitFixes.js": {
+      "pickBroker": ["broker", "value"],
+      "listFor": ["pool", "broker", "params"]
+    },
+    "domain/refusals.js": {
+      "refusalReasons": ["refused", "unit", "lang"]
+    },
+    "services/refusals.js": {
+      "forLead": ["pool", "agencyId", "leadId"]
+    },
     "web/routes/ownerConfirm.js": {
       "register": ["web", "params"]
     },

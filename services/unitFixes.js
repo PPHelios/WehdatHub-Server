@@ -37,13 +37,13 @@ async function listFor(pool, broker, { brokerId = null } = {}) {
   const scope = `u.agency_id = $1 AND u.status = 'active' AND ${Vis.units("u")} AND u.inventory_type IS DISTINCT FROM 'developer_model' AND u.is_primary_developer IS NOT TRUE
         AND ($2::uuid IS NULL OR u.broker_id = $2)${entry ? " AND u.is_private IS NOT TRUE" : ""}`;
   const mine = manager || entry ? null : broker.id;
+  const from = `listings u LEFT JOIN brokers b ON b.id = u.broker_id AND b.agency_id = u.agency_id WHERE ${scope}`; // scope starts with Vis.units
   const { rows: per } = await pool.query(
     `SELECT u.broker_id AS id, b.name,
             count(*) FILTER (WHERE $3 AND ${OwnerConfirm.dueSql("$5")})::int AS confirm,
             count(*) FILTER (WHERE $4 AND ${NO_PHOTOS})::int AS photos,
             count(*) FILTER (WHERE $4 AND ${NO_DETAILS})::int AS details
-       FROM listings u LEFT JOIN brokers b ON b.id = u.broker_id AND b.agency_id = u.agency_id
-      WHERE ${scope} GROUP BY 1, 2 ORDER BY b.name`,
+       FROM ${from} GROUP BY 1, 2 ORDER BY b.name`,
     [broker.agency_id, mine, ask, write, OwnerConfirm.DUE_DAYS]
   );
   const total = (k) => per.filter((r) => !brokerId || r.id === brokerId).reduce((n, r) => n + r[k], 0);
@@ -53,8 +53,7 @@ async function listFor(pool, broker, { brokerId = null } = {}) {
       ? (
           await pool.query(
             `SELECT u.code, u.property_type, u.compound, b.name AS broker, ${Object.entries(LACKS).map(([key, sql]) => `${sql} AS "${key}"`).join(", ")}
-               FROM listings u LEFT JOIN brokers b ON b.id = u.broker_id AND b.agency_id = u.agency_id
-              WHERE ${scope} AND ${where} ORDER BY u.created_at DESC LIMIT ${LIMIT}`,
+               FROM ${from} AND ${where} ORDER BY u.created_at DESC LIMIT ${LIMIT}`,
             [broker.agency_id, brokerId || mine]
           )
         ).rows.map((r) => ({ code: r.code, property_type: r.property_type, compound: r.compound, broker: manager ? r.broker : null, missing: k === "details" ? Object.keys(LACKS).filter((key) => r[key]) : [] }))

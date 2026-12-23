@@ -78,3 +78,20 @@ test("the broker writes down an answer heard by phone, only on their own link", 
   expect((await Compare.linksOf(h.pool, broker))[0].answers).toEqual([{ code: "S-1", answer: "like", reason: null }]);
   expect((await Compare.recordByBroker(h.pool, { ...broker, id: "00000000-0000-0000-0000-000000000001" }, link.token_hash, "S-2", "like")).error).toBe("not_found");
 });
+
+test("a match says what the client refused before, and the last word on a unit wins", async () => {
+  const LeadRequests = require("../../services/leadRequests");
+  const Refusals = require("../../services/refusals");
+  const { signIn } = require("../harness/web");
+  const { broker, lead } = await setup();
+  await h.query("UPDATE listings SET price_value = 7000000 WHERE code = 'S-2'");
+  await LeadRequests.saveRequest(h.pool, broker, lead.id, { listing_type: "sale", property_types: ["apartment"], price_max: 9000000 });
+  const out = await Compare.createCompareLink(h.pool, broker, ["S-1", "S-3"], { lead: lead.id });
+  const link = await resolve(out.token);
+  await Compare.saveAnswer(h.pool, link, "S-1", "no", "price");
+  expect(await Refusals.forLead(h.pool, h.AGENCY_A, lead.id)).toEqual([expect.objectContaining({ reason: "price", unit: expect.objectContaining({ code: "S-1" }) })]);
+  const { agent } = await signIn(h, "broker");
+  expect((await agent.get(`/app/leads/${lead.ref}`)).text).toContain("أرخص من اللي رفضها (S-1)");
+  await Compare.saveAnswer(h.pool, link, "S-1", "like");
+  expect(await Refusals.forLead(h.pool, h.AGENCY_A, lead.id)).toEqual([]);
+});
