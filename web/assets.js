@@ -14,6 +14,7 @@ const TYPES = {
   ".svg": "image/svg+xml",
   ".webp": "image/webp",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
   ".json": "application/json",
   ".csv": "text/csv; charset=utf-8",
   ".woff2": "font/woff2"
@@ -104,6 +105,10 @@ const FILES = {
   "icons/icon-192.png": path.join(STATIC_DIR, "icons", "icon-192.png"),
   "icons/icon-512.png": path.join(STATIC_DIR, "icons", "icon-512.png"),
   "icons/maskable-512.png": path.join(STATIC_DIR, "icons", "maskable-512.png"),
+  "icons/badge-96.png": path.join(STATIC_DIR, "icons", "badge-96.png"),
+  // The home page's link preview cards (scripts/brand-images.py).
+  "landing/og-ar.jpg": path.join(STATIC_DIR, "landing", "og-ar.jpg"),
+  "landing/og-en.jpg": path.join(STATIC_DIR, "landing", "og-en.jpg"),
   // F12: a sample developer price sheet to download from the project page.
   "samples/price-sheet-sample.csv": path.join(STATIC_DIR, "samples", "price-sheet-sample.csv"),
   // Guide screenshots for /app/guide

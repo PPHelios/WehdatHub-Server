@@ -176,3 +176,27 @@ test("public feature guides have localized links, canonical URLs and sitemap ent
   expect(titles.size).toBe(40);
   expect(images.size).toBe(40);
 });
+
+test("search and sharing: English home has its own head, icons and preview card are served, public pages are in the sitemap", async () => {
+  const web = request(h.app.app);
+  for (const [lang, url] of [["ar", "https://wehdathub.com/"], ["en", "https://wehdathub.com/?lang=en"]]) {
+    const page = (await web.get(`/?lang=${lang}`).expect(200)).text;
+    expect(page).toContain(`<html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"`);
+    expect(page).toContain(`<link rel="canonical" href="${url}">`);
+    expect(page).not.toMatch(/__[A-Z_]+__|>undefined</);
+    const icon = page.match(/rel="icon" type="image\/svg\+xml" href="([^"]+)"/)[1];
+    await web.get(icon).expect(200);
+    const card = page.match(/property="og:image" content="https:\/\/wehdathub\.com([^"]+)"/)[1];
+    expect(card).toContain(`og-${lang}.jpg`);
+    await web.get(card).expect(200).expect("Content-Type", /image\/jpeg/);
+  }
+  expect((await web.get("/?lang=en")).text).toContain("<title>WehdatHub | Real estate CRM");
+  await web.get("/favicon.ico").expect(200);
+  const sitemap = (await web.get("/sitemap.xml")).text;
+  for (const path of ["/?lang=en", "/privacy", "/terms", "/delete-account"]) expect(sitemap).toContain(`<loc>https://wehdathub.com${path}</loc>`);
+  for (const path of ["/privacy", "/terms", "/delete-account"]) {
+    const page = (await web.get(path).expect(200)).text;
+    expect(page).toContain('<meta name="description"');
+    expect(page).toContain(`<link rel="canonical" href="https://wehdathub.com${path}">`);
+  }
+});

@@ -11,6 +11,7 @@ const { BRAND } = require("../../domain/brand");
 const { securityHeaders } = require("../security");
 const { html, layout } = require("../html");
 const Session = require("../session");
+const { searchHead } = require("./legal");
 const { L } = require("../../lib/copy");
 
 const CONTACT = require("../../config").getConfig().supportEmail;
@@ -116,7 +117,7 @@ function mountPublic(app, { assets }) {
     return res
       .status(200)
       .type("html")
-      .send(String(layout({ assets: assets.url, lang, title, robots: "index, follow", scripts: false, manifest: false, head: html`<link rel="alternate" hreflang="${other}" href="/delete-account?lang=${other}">`, body })));
+      .send(String(layout({ assets: assets.url, lang, title, robots: "index, follow", scripts: false, manifest: false, head: searchHead("/delete-account", lang, L(lang, "إزاي تطلب حذف حسابك وبياناتك من وحدات هب، وإيه اللي بيتمسح.", "How to delete your WehdatHub account and data, and what is removed.")), body })));
   });
 }
 

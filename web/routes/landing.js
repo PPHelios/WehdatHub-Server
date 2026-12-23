@@ -41,6 +41,25 @@ function structuredData(plans) {
 const guides = require("../landing/guides");
 const guidePath = (slug, en) => `/features/${slug}${en ? "?lang=en" : ""}`;
 
+// The home page's <head> per language, rendered on the server so ?lang=en is indexed as English (the body is swapped by site.js).
+const HOME_HEAD = {
+  ar: {
+    __LANG__: "ar", __DIR__: "rtl", __URL__: `${SITE}/`, __OG_LOCALE__: "ar_EG", __OG_ALT__: "en_US",
+    __TITLE__: "وحدات هب | برنامج العقارات للبروكر والشركات في مصر",
+    __DESCRIPTION__: "برنامج عقارات للبروكر والشركات في مصر: دوّر وضيف وحداتك بصوتك أو من واتساب، وتابع كل ليد من موبايلك.",
+    __OG_DESCRIPTION__: "دوّر وضيف وحداتك بصوتك أو من واتساب، تابع كل ليد لحد الصفقة، واعرف كل حملة جابت كام عميل."
+  },
+  en: {
+    __LANG__: "en", __DIR__: "ltr", __URL__: `${SITE}/?lang=en`, __OG_LOCALE__: "en_US", __OG_ALT__: "ar_EG",
+    __TITLE__: "WehdatHub | Real estate CRM for brokers and agencies in Egypt",
+    __DESCRIPTION__: "Real estate CRM for brokers and agencies in Egypt: find and add units by voice or from WhatsApp, and follow every lead from your phone.",
+    __OG_DESCRIPTION__: "Find and add units by voice or from WhatsApp, follow every lead to the deal, and see how many clients each campaign brought."
+  }
+};
+/** The browser tab and home-screen icons, the same mark as the web app and the apps. */
+const iconUrls = (assets) => ({ __ICON__: assets.url("icons/icon.svg"), __TOUCH_ICON__: assets.url("icons/icon-192.png") });
+const FAVICON = path.join(__dirname, "..", "static", "icons", "favicon.ico");
+
 const { escapeHtml } = require("../html");
 const { scenarios } = require("../landing/scenarios");
 const { story } = require("../landing/story");
@@ -88,6 +107,7 @@ function guidePage(guide, en, assets, signupOpen) {
     __TITLE__: escapeHtml(guide.heading[at] + " | " + brand),
     __DESCRIPTION__: escapeHtml(guide.description[at]),
     __URL__: url,
+    ...iconUrls(assets),
     __AR_URL__: SITE + guidePath(slug),
     __EN_URL__: SITE + guidePath(slug, true),
     __IMAGE__: SITE + assets.url(`landing/guides/${slug}-${lang}.webp`),
@@ -106,9 +126,11 @@ function guidePage(guide, en, assets, signupOpen) {
 }
 
 function mountGuides(app) {
+  // Browsers and search engines ask for this path whatever the page says.
+  app.get("/favicon.ico", (_req, res) => res.sendFile(FAVICON, { maxAge: "1d" }));
   app.get("/robots.txt", (_req, res) => res.type("text/plain").send(`User-agent: *\nDisallow: /app/\nAllow: /app/static/\nSitemap: ${SITE}/sitemap.xml\n`));
   app.get("/sitemap.xml", (_req, res) => {
-    const paths = ["/", ...guides.flatMap(({ slug }) => [guidePath(slug), guidePath(slug, true)])];
+    const paths = ["/", "/?lang=en", "/privacy", "/privacy?lang=en", "/terms", "/terms?lang=en", "/delete-account", "/delete-account?lang=en", ...guides.flatMap(({ slug }) => [guidePath(slug), guidePath(slug, true)])];
     res.type("application/xml").send(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.map(path => `<url><loc>${SITE + path}</loc></url>`).join("")}</urlset>`);
   });
 }
@@ -148,7 +170,10 @@ function mountLanding(app, { pool, assets }) {
       sent: req.query.sent === "1",
       err: FIELDS.has(req.query.err) ? req.query.err : null
     };
-    const page = TEMPLATE.replace("__FEATURE_MENU__", () => featureMenu(false))
+    const lang = data.lang === "en" ? "en" : "ar";
+    const head = { ...HOME_HEAD[lang], ...iconUrls(assets), __OGIMG__: SITE + assets.url(`landing/og-${lang}.jpg`) };
+    const page = TEMPLATE.replace(/__(?:LANG|DIR|URL|TITLE|DESCRIPTION|OG_DESCRIPTION|OG_LOCALE|OG_ALT|OGIMG|ICON|TOUCH_ICON)__/g, (k) => head[k])
+      .replace("__FEATURE_MENU__", () => featureMenu(false))
       .replace("__MOBILE_FEATURE_MENU__", () => featureMenu(false, true))
       .replace("__SCENARIOS__", () => scenarios(assets))
       .replace("__MENU_JS__", assets.url("landing/menu.js"))
@@ -163,7 +188,6 @@ function mountLanding(app, { pool, assets }) {
       .replace("__CSS__", assets.url("landing/site.css"))
       .replace("__APPCSS__", assets.url("app.css"))
       .replace("__JS__", assets.url("landing/site.js"))
-      .replace("__OGIMG__", SITE + assets.url("landing/residence.webp"))
       .replace("__LD__", () => jsonForScript(structuredData(data.plans)))
       .replace("__DATA__", () => jsonForScript(data));
     // The page's scripts build small styled bits with style="" attributes; allow those (not <style> blocks, not inline script).
