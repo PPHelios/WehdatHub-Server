@@ -28,3 +28,18 @@ test("a team sees 'ملخص الشركة'; the same agency down to one user sees
   expect(solo.text).not.toContain("ملخص الشركة");
   expect(solo.text).toContain("ملخصي");
 });
+
+test("a lone account reads about itself in English too, and the guide drops what needs a team", async () => {
+  await h.query("UPDATE brokers SET preferred_lang = 'en'");
+  await h.query("UPDATE brokers SET is_active = false WHERE agency_id = $1 AND id <> $2", [h.BROKERS.manager.agency_id, h.BROKERS.manager.id]);
+  Credits.clearSoloCache();
+  const { agent } = await signIn(h, "manager");
+  const dashboard = await agent.get("/app/dashboard");
+  expect(dashboard.text).toContain("Your numbers");
+  expect(dashboard.text).not.toContain("Your agency&#39;s numbers");
+  const guide = await agent.get("/app/guide");
+  expect(guide.text).not.toContain("For managers");
+  const questions = await agent.get("/app/guide?tab=questions");
+  expect(questions.text).not.toContain("best brokers");
+  expect(questions.text).not.toContain("data-qhelp-my-role");
+});

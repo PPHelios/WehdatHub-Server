@@ -101,7 +101,8 @@ function aiLimitSections(lang, broker, lim, query = {}) {
     : html`<p>${T(`استهلكت ${m.used} الشهر ده، من رصيد الشركة المشترك.`, `You used ${m.used} this month, from the agency's shared pool.`)}</p>`}
   ${Ui.shortcutList([{ href: "/app/usage/log", glyph: "clipboard", title: T("سجلي سطر بسطر", "My log, line by line") }])}
 </section>`;
-  if (!manager) return mineCard;
+  // One person has nobody to share credits with, so there are no per-person limits to set.
+  if (!manager || broker.workspace?.solo) return mineCard;
   const can = lim.canEdit;
   const peopleRows = lim.people.map(
     (p) => html`<tr data-ai-person="${p.id}"><td class="primary">${p.name}</td><td data-label="${T("الحد (فاضي = الافتراضي)", "Limit (blank = default)")}">${can ? html`<input type="number" name="ov_${p.id}" min="0" max="1000000" inputmode="numeric" value="${p.override ?? ""}" placeholder="${lim.defaultCredits ?? ""}" aria-label="${L(lang, "حد " + p.name, "Limit for " + p.name)}">` : p.allowance ?? "—"}</td><td class="num" data-label="${T("استهلك الشهر ده", "Used this month")}">${p.used}${p.allowance != null && lim.mode === "per_user" ? html` <span class="ui-dot ${p.used >= p.allowance ? "bad" : "ok"}">${p.used >= p.allowance ? T("وصل الحد", "At limit") : T("في الحد", "Within")}</span>` : ""}</td></tr>`
@@ -152,7 +153,7 @@ async function renderUsage(pool, page, req, res, extra = {}, status = 200) {
 </section>`;
   const panels = [
     [L(lang, "نظرة عامة", "Overview"), overview],
-    [manager ? L(lang, "استهلاك الفريق", "Team usage") : L(lang, "استهلاكي", "My usage"),
+    [manager && !broker.workspace?.solo ? L(lang, "استهلاك الفريق", "Team usage") : L(lang, "استهلاكي", "My usage"),
       html`<div class="stack">${aiLimitSections(lang, broker, lim, req.query)}</div>`]
   ];
   // The plan and how to pay sit above the tabs for managers, so payment is easy to find on the website.
