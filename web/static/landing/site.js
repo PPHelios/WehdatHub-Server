@@ -26,6 +26,7 @@ function applyLang(){
  const h=document.documentElement;h.lang=lang;h.dir=lang==='ar'?'rtl':'ltr';
  $$('[data-en]').forEach(e=>{if(e.dataset.ar==null)e.dataset.ar=e.textContent;e.textContent=lang==='en'?e.dataset.en:e.dataset.ar});
  $$('[data-lhref]').forEach(a=>{a.href=a.dataset.lhref+'?lang='+lang});
+ $$('[data-screen-ar]').forEach(img=>{img.src=lang==='en'?img.dataset.screenEn:img.dataset.screenAr});
  const form=$('#bkForm');
  if(form)form.action='/try?lang='+lang;
  $('#tour').setAttribute('aria-label',L('جولة في التطبيق','Product tour'));
@@ -695,7 +696,7 @@ function showCapture(){
   targets:[L('تارجت كل بروكر','Individual targets'),L('شوف كل بروكر حقّق كام من تارجت الصفقات والعمولة الشهر ده.','See each broker’s progress against their monthly deal and commission targets.')],
   campaigns:[L('الحملات','Campaigns'),L('قارن مصاريف كل منصة بالليدز اللي جابتها، وشوف تكلفة الصفقة في كل حملة.','Compare spend and leads by platform, then check the cost per deal for each campaign.')],
   units:[L('الوحدات','Inventory'),L('راجع صور الوحدات وأسعارها وفلتر المتاح للبيع أو الإيجار.','Browse photos and prices and filter homes for sale or rent.')],
-  projects:[L('مشاريع المطورين','Projects'),L('قارن مواعيد التسليم والمساحات وأنظمة السداد.','Compare delivery dates, areas and payment plans.')]
+  projects:[L('مشاريع المطورين','Projects'),L('قارن بيانات المشاريع اللي مكتبك ضافها.','Compare project details entered by your agency.')]
  };
  const agency=document.documentElement.dataset.view==='agency';
  const keys=agency?Object.keys(choices):['units','projects'];
@@ -820,7 +821,7 @@ const GTX=()=>({
  ads:[L('إعلان جاهز بلوجو شركتك','A ready ad with your logo'),L('اختار المنصة، والنص والصورة يتجهزوا لوحدهم','Pick the platform; the text and photo get ready')],
  link:[L('العميل فتح اللينك؟ هتعرف في ساعتها','Client opened your link? You know right away.'),L('ابعت لينك الوحدة على واتساب، وحيوصلك إشعار','Send the unit link on WhatsApp, and a notification reaches you')],
  xl:[L('إكسيل؟ ارفعه من الموقع','Got Excel? Upload it on the website'),L('اسحب الملف، وصّل الأعمدة، واستورد','Drop the file, match the columns, import')],
- pask:[L('اسأل بكلامك: المقدم والسنين والمساحة','Ask in your own words: down payment, years, size'),L('«١٢٠ متر في التجمع، مقدم ١٠٪ على ٨ سنين» والمشاريع المناسبة تطلعلك','"120m in New Cairo, 10% down over 8 years" and the projects that fit come up')],
+ pask:[L('اسأل بكلامك: المقدم والسنين والمساحة','Ask in your own words: down payment, years, size'),L('«١٢٠ متر في التجمع، مقدم ١٠٪ على ٨ سنين» وشوف إيه المناسب من مشاريع مكتبك','"120m in New Cairo, 10% down over 8 years" searches your agency’s saved projects')],
  pinfo:[L('المشروع كله قدامك وإنت على التليفون','The whole project in front of you, mid-call'),L('المساحة والسعر والمقدم والتقسيط والمميزات المسجلة، وسابقة أعمال المطور في صفحته. ضيفه من المكتبة أو اكتبه بنفسك، وحدّثه في أي وقت','Size, price, down payment, term and saved features; the developer\'s past projects are on their page. Add it from the library or type it in, and update it any time')],
  pplan:[L('جدول سداد للعميل','A payment schedule for your client'),L('لوحدة متسجلة على المشروع بسعرها: اختار المقدم والسنين وحمّل الجدول بالتواريخ إكسيل','For a unit saved on the project with its price: pick down payment and years, then download the dated schedule as Excel')],
  pfiles:[L('ابعت الملفات من غير ما تدوّر في فولدرات','Send files without digging through folders'),L('علّم على البروشور والماستر بلان وابعتهم في رسالة واتساب واحدة','Tick the brochure and master plan and send them in one WhatsApp message')],

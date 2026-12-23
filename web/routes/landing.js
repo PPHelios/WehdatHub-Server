@@ -41,33 +41,56 @@ function structuredData(plans) {
 const guides = require("../landing/guides");
 const guidePath = (slug, en) => `/features/${slug}${en ? "?lang=en" : ""}`;
 
-function guideLinks(en, current) {
-  const heading = current ? (en ? "Explore more features" : "اكتشف مميزات تانية") : "دليل مميزات وحدات هب";
-  return `<section class="sec wrap" id="feature-guides">
-    <h2 ${current ? "" : 'data-en="WehdatHub feature guides"'}>${heading}</h2>
-    <div class="guide-links">${guides.filter(([slug]) => slug !== current).map(([slug, , ar, english]) =>
-      `<a href="${guidePath(slug, en)}" ${current ? "" : `data-lhref="${guidePath(slug)}" data-en="${english[0]}"`}>${en ? english[0] : ar[0]}</a>`
-    ).join("")}</div></section>`;
+const { escapeHtml } = require("../html");
+const { scenarios } = require("../landing/scenarios");
+const { story } = require("../landing/story");
+const groups = [
+  ["الذكاء الاصطناعي والأولويات", "AI and priorities", ["ai-assistant", "project-questions", "client-search", "voice-search", "daily-priorities"]],
+  ["الوحدات والمشاريع", "Inventory and projects", ["property-inventory", "primary-resale", "payment-plans", "stale-inventory", "client-sharing"]],
+  ["العملاء والمعاينات", "Clients and viewings", ["buyer-matching", "lead-follow-up", "waiting-leads", "viewing-calendar", "after-viewing"]],
+  ["الإدارة والمبيعات", "Management and sales", ["lead-distribution", "team-bottlenecks", "campaign-tracking", "deals-commissions", "target-pace"]]
+];
+const bySlug = new Map(guides.map(g => [g.slug, g]));
+
+function featureMenu(en, mobile = false) {
+  const label = (ar, english) => `<span data-en="${escapeHtml(english)}">${escapeHtml(en ? english : ar)}</span>`;
+  const columns = groups.map(([ar, english, slugs]) => {
+    const links = slugs.map(slug => {
+      return `<a href="${guidePath(slug, en)}" data-lhref="${guidePath(slug)}">${label(...bySlug.get(slug).name)}</a>`;
+    }).join("");
+    const title = label(ar, english);
+    return mobile ? `<details><summary>${title}</summary>${links}</details>` : `<div><strong>${title}</strong>${links}</div>`;
+  }).join("");
+  return `<details class="feature-menu"><summary>${label("المميزات", "Features")}</summary><div class="feature-panel">${columns}</div></details>`;
 }
 
-function guidePage([slug, screen, ar, english], en, assets) {
+function guidePage(guide, en, assets, signupOpen) {
+  const { slug } = guide;
+  const at = en ? 1 : 0;
   const lang = en ? "en" : "ar";
   const brand = en ? "WehdatHub" : "وحدات هب";
-  const [heading, description, ...steps] = en ? english : ar;
-  const tip = steps.pop();
-  const title = heading + " | " + brand;
+  const group = groups.find(g => g[2].includes(slug));
+  const related = group[2].filter(s => s !== slug).map(s =>
+    `<a href="${guidePath(s, en)}">${escapeHtml(bySlug.get(s).heading[at])}</a>`).join("");
   const url = SITE + guidePath(slug, en);
-  const preview = assets.url(`landing/${screen}-${lang}.webp`);
   const home = "/?lang=" + lang;
   const values = {
+    __MENU__: featureMenu(en),
+    __MENU_JS__: assets.url("landing/menu.js"),
+    __STORY_CSS__: assets.url("landing/story.css"),
+    __RELATED__: en ? "Related features" : "مميزات مرتبطة",
+    __BREADCRUMB__: jsonForScript({ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
+      { "@type": "ListItem", position: 1, name: brand, item: SITE + home },
+      { "@type": "ListItem", position: 2, name: guide.heading[at], item: url }
+    ] }),
     __LANG__: lang,
     __DIR__: en ? "ltr" : "rtl",
-    __TITLE__: title,
-    __DESCRIPTION__: description,
+    __TITLE__: escapeHtml(guide.heading[at] + " | " + brand),
+    __DESCRIPTION__: escapeHtml(guide.description[at]),
     __URL__: url,
     __AR_URL__: SITE + guidePath(slug),
     __EN_URL__: SITE + guidePath(slug, true),
-    __IMAGE__: SITE + preview,
+    __IMAGE__: SITE + assets.url(`landing/guides/${slug}-${lang}.webp`),
     __THEME_INIT__: assets.url("landing/theme-init.js"),
     __STYLESHEET__: assets.url("landing/site.css"),
     __HOME__: home,
@@ -76,15 +99,8 @@ function guidePage([slug, screen, ar, english], en, assets) {
     __SWITCH_URL__: guidePath(slug, !en),
     __SWITCH_LANG__: en ? "ar" : "en",
     __SWITCH_LABEL__: en ? "عربي" : "English",
-    __ALL_GUIDES__: en ? "All feature guides" : "كل المميزات",
-    __HEADING__: heading,
-    __STEPS__: steps.map((step) => `<li>${step}</li>`).join(""),
-    __TIP_LABEL__: en ? "Broker tip" : "نصيحة للبروكر",
-    __TIP__: tip,
-    __PLANS_LABEL__: en ? "Compare plans" : "قارن الباقات",
-    __PREVIEW__: preview,
-    __CAPTION__: en ? "Illustrative preview. Features vary by plan and role." : "صورة توضيحية. المميزات بتختلف حسب الباقة وصلاحياتك.",
-    __LINKS__: guideLinks(en, slug)
+    __LINKS__: related,
+    __BODY__: story(guide, en, { assets, signupOpen, category: guide.name[at], nextHref: guidePath(guide.next, en), nextName: bySlug.get(guide.next).name[at] })
   };
   return GUIDE_TEMPLATE.replace(/__[A-Z_]+__/g, (k) => values[k]);
 }
@@ -92,7 +108,7 @@ function guidePage([slug, screen, ar, english], en, assets) {
 function mountGuides(app) {
   app.get("/robots.txt", (_req, res) => res.type("text/plain").send(`User-agent: *\nDisallow: /app/\nAllow: /app/static/\nSitemap: ${SITE}/sitemap.xml\n`));
   app.get("/sitemap.xml", (_req, res) => {
-    const paths = ["/", ...guides.flatMap(([slug]) => [guidePath(slug), guidePath(slug, true)])];
+    const paths = ["/", ...guides.flatMap(({ slug }) => [guidePath(slug), guidePath(slug, true)])];
     res.type("application/xml").send(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.map(path => `<url><loc>${SITE + path}</loc></url>`).join("")}</urlset>`);
   });
 }
@@ -100,15 +116,17 @@ function mountGuides(app) {
 function mountLanding(app, { pool, assets }) {
   const langOf = (req) => (req.query.lang === "en" ? "en" : "ar");
 
+  const isOpen = ({ enabled, tiers }) => enabled && Object.values(tiers).some((tier) => tier.enabled);
+  const signupOpen = async () => isOpen(await Signup.trialSettings(pool));
   mountGuides(app);
   for (const guide of guides) {
-    app.get(guidePath(guide[0]), securityHeaders, (req, res) =>
-      res.type("html").send(guidePage(guide, langOf(req) === "en", assets)));
+    app.get(guidePath(guide.slug), securityHeaders, async (req, res) =>
+      res.type("html").send(guidePage(guide, langOf(req) === "en", assets, await signupOpen())));
   }
 
   app.get("/", securityHeaders, async (req, res) => {
     const { enabled, tiers } = await Signup.trialSettings(pool);
-    const signupOpen = enabled && Object.values(tiers).some((tier) => tier.enabled);
+    const open = isOpen({ enabled, tiers });
     const solo = tiers.solo;
     const team = tiers.team;
     const data = {
@@ -124,13 +142,18 @@ function mountLanding(app, { pool, assets }) {
       demos: Array.from({ length: 4 }, (_, i) => assets.url(`landing/demo-${i}.webp`)),
       screens: Object.fromEntries(LANDING_SCREENS.map(name =>
         [name, Object.fromEntries(["ar", "en"].map(lang => [lang, assets.url(`landing/${name}-${lang}.webp`)]))])),
-      signupOpen,
+      signupOpen: open,
       // null when the visitor gave no ?lang: the page then keeps the language they chose last.
       lang: req.query.lang === "en" || req.query.lang === "ar" ? req.query.lang : null,
       sent: req.query.sent === "1",
       err: FIELDS.has(req.query.err) ? req.query.err : null
     };
-    const page = TEMPLATE.replace("__GUIDES__", () => guideLinks(false))
+    const page = TEMPLATE.replace("__FEATURE_MENU__", () => featureMenu(false))
+      .replace("__MOBILE_FEATURE_MENU__", () => featureMenu(false, true))
+      .replace("__SCENARIOS__", () => scenarios(assets))
+      .replace("__MENU_JS__", assets.url("landing/menu.js"))
+      .replace("__SCENARIO_JS__", assets.url("landing/scenarios.js"))
+      .replace("__SCENARIO_CSS__", assets.url("landing/scenarios.css"))
       .replace("__THEME__", assets.url("landing/theme-init.js"))
       .replace("__MARK__", () => String(MARK).replace('class="mark"', 'class="lmk"'))
       .replace("__RESIDENCE__", assets.url("landing/residence.webp"))

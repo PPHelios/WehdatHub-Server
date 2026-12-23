@@ -32,6 +32,37 @@ afterAll(async () => {
   await closeHarness();
 });
 
+test.each([["ar", 360], ["en", 360], ["en", 1280]])("feature page steps through its screens in %s", async (lang, width) => {
+  const pg = await browser.newPage({ viewport: { width, height: 820 } });
+  try {
+    await pg.goto(`${BASE}/features/buyer-matching?lang=${lang}`);
+    for (const step of [0, 1, 2]) {
+      const current = pg.locator("[data-scene]:visible");
+      expect(await current.getAttribute("data-scene")).toBe(String(step));
+      expect(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if (step !== 2) await current.locator(".bm-next").click();
+    }
+    await pg.click('.bm-stages button[data-go="0"]');
+    expect(await pg.locator('[data-scene="0"]').isVisible()).toBe(true);
+  } finally {
+    await pg.close();
+  }
+});
+
+test("feature menu sits above the guide text and illustration", async () => {
+  const pg = await browser.newPage({ colorScheme: "dark", viewport: { width: 1440, height: 900 } });
+  try {
+    await pg.goto(BASE + "/features/ai-assistant?lang=en");
+    await pg.click(".feature-menu summary");
+    expect(await pg.locator(".feature-panel a").evaluateAll(links => links.every(link => {
+      const r = link.getBoundingClientRect();
+      return link.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    }))).toBe(true);
+  } finally {
+    await pg.close();
+  }
+});
+
 test.each([["en", 1440, true], ["ar", 375, false]])("landing tour, audience and signup availability in %s", async (lang, width, open) => {
   const Signup = require("../../services/signup");
   const ctx = await browser.newContext({ viewport: { width, height: 860 }, reducedMotion: "reduce" });
@@ -48,6 +79,22 @@ test.each([["en", 1440, true], ["ar", 375, false]])("landing tour, audience and 
     expect(await pg.locator(".trial").textContent()).not.toMatch(/team|فريق/i);
     expect(await pg.locator(".nav-in").evaluate((nav) => nav.scrollWidth <= nav.clientWidth)).toBe(true);
     expect(await pg.locator(".actions .btn:visible").getAttribute("href")).toBe(open ? "/app/signup?lang=en" : "#book");
+    if (width < 980) await pg.click("#menuB");
+    const features = pg.locator(width < 980 ? "#menu .feature-menu" : ".links .feature-menu");
+    await features.locator(":scope > summary").click();
+    if (width < 980) await features.locator("details summary").first().click();
+    expect(await features.locator("a").count()).toBe(20);
+    expect(await features.locator("a").first().isVisible()).toBe(true);
+    await pg.keyboard.press("Escape");
+    for (const option of await pg.locator(".scenario-options button").all()) {
+      await option.click();
+      const example = pg.locator(".scenario-result:visible");
+      expect(await example.getAttribute("id")).toBe(await option.getAttribute("aria-controls"));
+      await example.locator("summary").click();
+      await example.locator("img").evaluate(img => img.decode());
+      expect(await example.locator("img").getAttribute("src")).toContain(`-${lang}.webp`);
+      await example.locator("summary").click();
+    }
     await pg.goto(`${BASE}/#try`);
     expect(await pg.locator("#bkForm").isVisible()).toBe(true);
     expect(await pg.locator("#f-team").isDisabled()).toBe(true);

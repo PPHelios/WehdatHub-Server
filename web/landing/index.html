@@ -24,14 +24,15 @@
 <link rel="preload" href="__FONT__" as="font" type="font/woff2" crossorigin>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%2296%22%20fill%3D%22%23EBF5F3%22%2F%3E%3Cg%20transform%3D%22translate(86.6%2069)%20scale(2.2)%22%3E%3Cpolygon%20points%3D%2210%2C20%2032%2C55%2032%2C150%2010%2C150%22%20fill%3D%22%2314503f%22%2F%3E%3Cpolygon%20points%3D%2238%2C95%2060%2C70%2060%2C150%2038%2C150%22%20fill%3D%22%2314503f%22%2F%3E%3Cpolygon%20points%3D%2266%2C62%2088%2C35%2088%2C150%2066%2C150%22%20fill%3D%22%23C29741%22%2F%3E%3Cpolygon%20points%3D%2294%2C70%20116%2C95%20116%2C150%2094%2C150%22%20fill%3D%22%2314503f%22%2F%3E%3Cpolygon%20points%3D%22122%2C55%20144%2C20%20144%2C150%20122%2C150%22%20fill%3D%22%2314503f%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <link rel="stylesheet" href="__CSS__">
+<link rel="stylesheet" href="__SCENARIO_CSS__">
 </head>
 <body>
 <header class="nav"><div class="nav-in">
  <a class="logo" href="#top"><span class="lm" aria-hidden="true">__MARK__</span><span class="lword"><b data-en="Wehdat">وحدات</b><b class="hubp" data-en="Hub">هب</b></span></a>
  <nav class="links" aria-label="Sections">
   <a href="#priorities" data-en="Product tour">جولة في التطبيق</a>
-  <a href="#captures" data-en="Screenshots">شاشات التطبيق</a>
-  <a href="#features" data-en="Features">المميزات</a>
+  <a href="#smart-demos" data-en="Smart tools">أدوات ذكية</a>
+  __FEATURE_MENU__
   <a href="#plans" data-en="Pricing">الأسعار</a>
  </nav>
  <button class="lang" id="lang" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM3 12h18M12 2.5q-8 9.5 0 19 8-9.5 0-19Z"/></svg><span>EN</span></button>
@@ -43,8 +44,8 @@
 </div></header>
 <div id="menu" class="menu" hidden>
   <a href="#priorities" data-en="Product tour">جولة في التطبيق</a>
-  <a href="#captures" data-en="Screenshots">شاشات التطبيق</a>
-  <a href="#features" data-en="Features">المميزات</a>
+  <a href="#smart-demos" data-en="Smart tools">أدوات ذكية</a>
+  __MOBILE_FEATURE_MENU__
   <a href="#plans" data-en="Pricing">الأسعار</a>
   <a class="login" href="/app/login" data-lhref="/app/login" data-en="Log in">تسجيل الدخول</a>
   <a class="btn btn-p" data-only="solo" href="/app/signup" data-lhref="/app/signup"><span data-en="Start free trial">جرّب ببلاش</span><svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
@@ -61,8 +62,8 @@
    </div>
    <h1 data-only="solo"><span data-en="Every listing.">كل وحداتك.</span><span data-en="Every lead.">كل الليدز.</span><span data-en="One workspace.">في مكان واحد.</span></h1>
    <h1 data-only="agency"><span data-en="Every broker.">كل فريقك.</span><span data-en="Every deal.">كل صفقاتك.</span><span data-en="One workspace.">في مكان واحد.</span></h1>
-   <p data-only="solo" data-en="The real estate CRM built for Egypt. Find units by voice, track leads and book viewings from your phone.">برنامج عقارات معمول للبروكر المصري. دوّر على الوحدات بصوتك، تابع عملاءك واحجز المعاينات من موبايلك.</p>
-   <p data-only="agency" data-en="Route new leads to your team, track viewings and see which campaigns bring in deals.">وزّع الليدز على فريقك، تابع المعاينات، واعرف كل حملة إعلانية جابت كام صفقة.</p>
+   <p data-only="solo" data-en="Ask the AI assistant about your listings, search by voice and see which clients need a call today.">اسأل مساعد الذكاء الاصطناعي عن وحداتك، دوّر بصوتك واعرف مين محتاج تكلمه النهارده.</p>
+   <p data-only="agency" data-en="Spot leads waiting for a call, see where follow-ups are piling up and check progress against your target.">اعرف مين لسه مستني مكالمة، وشوف المتابعات متعطّلة عند مين وفاضلك قد إيه على التارجت.</p>
    <div class="actions">
     <a class="btn btn-p" data-only="solo" href="/app/signup" data-lhref="/app/signup"><span data-en="Start free trial">جرّب ببلاش</span><svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
   <a class="btn btn-p" data-only="agency" href="#book"><span data-en="Book a demo">احجز عرض توضيحي</span><svg class="forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
@@ -96,6 +97,7 @@
   <div id="smartPhone" class="dev"></div>
  </div>
 </section>
+__SCENARIOS__
 <section class="mqs" id="features-marquee" aria-label="Features">
  <button class="mq-p" id="mqP" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
  <div class="mq" data-row="0"></div><div class="mq rv" data-row="1"></div>
@@ -139,7 +141,7 @@
 </div></div></section>
 <section id="gp" data-app-css="__APPCSS__" class="sec grp alt dots"><div class="wrap"><div class="gx">
  <div class="gxh"><p class="eb"><span data-en="New projects">مشاريع المطورين</span></p><h2 class="gx-t"><span class="ln"><span class="lw"><span data-en="The client asks…">العميل بيسأل…</span></span></span><span class="ln"><span class="lw"><span data-en="and you're">وإنت</span> <em data-en="ready">جاهز بالرد</em></span></span></h2></div>
- <div class="gd"><div class="dev"></div><p class="mk-note" data-en="Illustration only. The actual screens and features may differ or change.">صورة توضيحية. الشكل والخصائص الفعلية ممكن تختلف أو تتغير.</p></div>
+ <div class="gd"><p class="mk-note" data-en="Primary search uses the projects and terms your agency adds. We provide a basic starting point, not a complete or live developer catalogue.">بحث البرايمري بيعتمد على المشاريع وأنظمة السداد اللي شركتك بتضيفها. بنوفّر بيانات بسيطة كبداية، مش كل مشاريع السوق ولا تحديث لحظي من المطورين.</p><div class="dev"></div><p class="mk-note" data-en="Illustration only. The actual screens and features may differ or change.">صورة توضيحية. الشكل والخصائص الفعلية ممكن تختلف أو تتغير.</p></div>
  <div class="gt"><ol class="gt-l"></ol><p class="gt-cur" aria-live="polite"></p></div>
 </div></div></section>
 <section id="g2" class="sec grp g-bl"><div class="wrap"><div class="gx">
@@ -186,7 +188,6 @@
   <div class="fx-t" style="--k:11"><svg class="fx-i" viewBox="0 0 48 48" aria-hidden="true"><path pathLength="1" d="M8 23l30-12-6 28-9-8-5 5v-8z"/></svg><h3 data-en="Telegram mini app">تطبيق تليجرام المصغّر</h3><p data-en="Open your units and leads inside Telegram too.">افتح وحداتك والليدز من جوه تليجرام كمان.</p></div>
  </div>
 </div></section>
-__GUIDES__
 <section id="plans" class="sec g-bl"><div class="wrap">
  <div class="head"><h2><span data-en="Find your">اختار الباقة</span> <em data-en="plan">اللي تناسبك</em></h2><p class="trial" data-only="solo"></p></div>
  <div class="seg plan-seg" id="viewSeg2" role="tablist" aria-label="View"><button type="button" role="tab" data-view="solo" aria-selected="true" data-en="Solo broker">بروكر مستقل</button><button type="button" role="tab" data-view="agency" aria-selected="false" data-en="Agency">شركة</button></div>
@@ -358,5 +359,7 @@ Brochure: https://example.com/brochure
 Master plan: https://example.com/master_plan</p><p><a class="btn" target="_blank" rel="noopener noreferrer" data-send-whatsapp>📤 Send on WhatsApp</a></p>
 </section></div></div></div></template>
 <script src="__JS__"></script>
+<script src="__MENU_JS__"></script>
+<script src="__SCENARIO_JS__"></script>
 </body>
 </html>
