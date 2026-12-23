@@ -36,6 +36,7 @@ test("wrong tries count against the request that made them: another person's gue
   h.app.app.set("trust proxy", true);
   const phone = h.BROKERS.broker.phone;
   await h.query("UPDATE brokers SET telegram_user_id = 990012, telegram_chat_id = 990012 WHERE id = $1", [h.BROKERS.broker.id]);
+  process.env.TELEGRAM_BOT_TOKEN = "test-token"; // the faked Telegram is used only when a bot is configured
   const Tg = require("../../lib/telegram");
   const post = (path, ip, body) => request(h.app.app).post(`/api/v1/auth/code/${path}`).set("X-Forwarded-For", ip).send(body);
   const mine = await post("request", "10.1.0.1", { phone });

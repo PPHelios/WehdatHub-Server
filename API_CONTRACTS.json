@@ -1231,6 +1231,8 @@
     },
     "lib/images.js": {
       "MAX_PHOTOS": "Number",
+      "MAX_PIXELS": "Number",
+      "openImage": ["input", "options"],
       "normalizeImageBuffer": ["rawBuffer"],
       "makeThumbBuffer": ["rawBuffer"],
       "makeAvatarBuffer": ["rawBuffer"]
@@ -1603,6 +1605,7 @@
       "MAX_TABS": "Number"
     },
     "lib/sheets.js": {
+      "parseHere": "Object",
       "contentAligner": ["rename", "keep"],
       "MAX_BYTES": "Number",
       "MAX_ROWS": "Number",
@@ -1631,6 +1634,8 @@
       "createSignedUpload": ["storagePath"],
       "listFiles": ["prefix", "token"],
       "objectInfo": ["keyOrUrl"],
+      "copyImage": ["from", "to", "maxBytes"],
+      "IMAGE_TYPE": "Object",
       "downloadListingImage": ["keyOrUrl"],
       "uploadListingImage": ["agencyId", "storagePath", "buffer", "timings"],
       "uploadFlyerImage": ["agencyId", "storagePath", "buffer"],
@@ -1742,6 +1747,7 @@
       "keysOf": ["body"],
       "sign": ["pool", "broker", "count", "source"],
       "verify": ["pool", "broker", "keys"],
+      "take": ["pool", "broker", "keys"],
       "attach": ["client", "broker", "keys"],
       "ready": ["pool", "broker", "keys"],
       "purgeOld": ["pool", "params"]
@@ -1762,7 +1768,8 @@
       "withTimeout": ["promise", "ms", "label"],
       "createLimiter": ["concurrency", "params"],
       "createRateGate": ["perMinute"],
-      "isValidZipBuffer": ["buf"]
+      "isValidZipBuffer": ["buf"],
+      "readCapped": ["res", "max"]
     },
     "lib/viewGuard.js": {
       "runWritable": ["fn"],
@@ -2054,6 +2061,7 @@
       "upgradeQuotes": ["agency", "now"],
       "addExtraSeats": ["pool", "owner", "agencyId", "seats", "params"],
       "requestPayment": ["db", "manager", "input", "params"],
+      "expireUpgrades": ["db", "params"],
       "updateBillingPermissions": ["db", "owner", "agencyId", "params"],
       "paymentsOf": ["db", "agencyId", "params"],
       "publicAllowance": ["a"],
@@ -2066,6 +2074,7 @@
       "REMINDER_DAYS": "Object"
     },
     "services/billingNotices.js": {
+      "paymentKeyboard": ["payment"],
       "paymentRequested": ["payment", "agency", "manager", "pool"],
       "signupRequested": ["agency", "broker", "referrer", "pool"],
       "paymentConfirmed": ["pool", "params", "params"],

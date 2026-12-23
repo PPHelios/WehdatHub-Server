@@ -111,7 +111,7 @@ function deleteSwitchOn(value = process.env.STORAGE_CLEANUP_DELETE) {
 }
 
 /** One weekly run: reports the orphans; deletes a batch of them only when the delete switch is on. */
-async function run(pool, { deleteFiles = deleteSwitchOn(Supabase.isR2 ? process.env.R2_CLEANUP_DELETE : process.env.STORAGE_CLEANUP_DELETE) } = {}) {
+async function run(pool, { deleteFiles = deleteSwitchOn((Supabase.isR2 ? process.env.R2_CLEANUP_DELETE : process.env.STORAGE_CLEANUP_DELETE) || "") } = {}) {
   const found = await findOrphans(pool);
   let deleted = 0;
   if (deleteFiles && found.names.length) {

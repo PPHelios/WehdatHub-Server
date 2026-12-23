@@ -58,6 +58,7 @@ test("a broker deletes their account on the website: confirm word first, then de
 test("the owner of an agency with a team confirms with a code: nothing closes, the request is confirmed", async () => {
   await h.seedBroker("owner");
   await h.query("UPDATE brokers SET telegram_user_id = 990011, telegram_chat_id = 990011 WHERE id = $1", [h.BROKERS.owner.id]);
+  process.env.TELEGRAM_BOT_TOKEN = "test-token"; // the faked Telegram is used only when a bot is configured
   const Tg = require("../../lib/telegram");
   const { agent, csrf } = await signIn(h, "owner");
   const url = "/app/settings/delete-account";
