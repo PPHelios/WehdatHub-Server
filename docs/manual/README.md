@@ -7,7 +7,7 @@ Last updated: `2026-12-20`
 
 ## Status overview
 
-- **17 manual pages** written across all 3 batches (Arabic Egyptian colloquial + English).
+- **18 manual pages** written across all 3 batches (Arabic Egyptian colloquial + English).
 - **140 fresh phone-size (`375×812` resized to `600px` WebP, `4.32 MB` total — 89.6% smaller) web screenshots** captured in `docs/manual/_assets/` (70 AR + 70 EN), populated with the official **Aqar Prime** test fixture (11 brokers, 25 units, 20 CRM leads, 2 deals, 5 campaigns, 42 campaign leads) on an isolated PGlite database (zero real customer data).
 - Existing screenshots reused for Batch 2 pages from `docs/images/add-edit-unit/` and `web/static/guide/`.
 
@@ -37,6 +37,7 @@ Last updated: `2026-12-20`
 |---|---|---|---|---|
 | Catalogue | [browse-catalogue.md](catalogue/browse-catalogue.md) — إزاي تتصفح المشاريع وتبعت عرض للعميل / How to browse projects and send to a client | Web & App | `/app/catalogue`, `CatalogueScreens` | `step-1` AR & EN captured |
 | Ads | [prepare-ad.md](ads/prepare-ad.md) — إزاي تجهّز إعلان وتظبط شكل إعلانات الشركة / How to prepare an ad and set agency ad style | Web & App | `/app/ads`, `PrepareAdScreen` | `step-1` AR & EN captured |
+| Leads | [appointments.md](leads/appointments.md) — إزاي تحجز معاينة وتتابعها / How to book and follow a showing | Web | `/app/calendar` | No screenshots yet |
 | Leads | [portal-enquiries.md](leads/portal-enquiries.md) — إزاي تحوّل استفسار من البوابات لليد / How to turn a portal enquiry into a lead | Web & App | `/app/leads?tab=portal`, `PortalEnquiryScreen` | `step-1` AR & EN captured |
 | Commissions | [track-commissions.md](commissions/track-commissions.md) — إزاي تتابع العمولات والمبالغ المستحقة / How to track commissions and overdue money | Web | `/app/commissions` | `step-1` AR & EN captured |
 | Team | [manage-team.md](team/manage-team.md) — إزاي تدير فريقك وقواعد توزيع الليدز / How to manage your team and lead rules | Web & App | `/app/team`, `TeamScreen`, `LeadRulesScreen` | `step-1` AR & EN captured |
