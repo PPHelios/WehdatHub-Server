@@ -196,7 +196,7 @@ function moneyOverview(lang, summary, goal, ownTarget, defaults, { drill = false
             : figure.original.length && figure.original.join(" + ") !== figure.egp.display ? `≈ ${figure.egp.display}` : ""}</p>
         ${Object.keys(figure.amounts).map((currency) => {
           const weeks = figure.weekly.filter((row) => row.currency === currency);
-          return weeks.length > 1 ? html`<div><span class="ui-muted small" dir="ltr">${currency} · ${l("أسبوع", "Week")}</span>${columns(weeks.map((row) => ({ label: String(row.week + 1), value: Number(row.amount), text: `${row.amount} ${currency}` })), { title: `${label} · ${currency}`, lang })}</div>` : "";
+          return weeks.length > 1 ? html`<div><span class="ui-muted ui-small" dir="ltr">${currency} · ${l("أسبوع", "Week")}</span>${columns(weeks.map((row) => ({ label: String(row.week + 1), value: Number(row.amount), text: `${row.amount} ${currency}` })), { title: `${label} · ${currency}`, lang })}</div>` : "";
         })}
       </div>`)}
   </section>`;
@@ -232,7 +232,7 @@ function register(web, { pool, page }) {
     const homeLabel = home && { primary: L(lang, "مبيعات برايمري", "Primary sales"), resale: L(lang, "مبيعات ريسيل", "Resale sales"), leases: L(lang, "عقود إيجار", "Leases signed") }[home];
     const dateLabel = counted ? L(lang, "تاريخ الاحتساب", "Counted on") : L(lang, "التاريخ", "Closed");
     const totals = counted ? [] : await Deals.monthlyTotals(pool, broker);
-    const month = new Intl.DateTimeFormat(lang === "en" ? "en" : "ar-EG", { month: "short", year: "numeric", timeZone: "UTC" });
+    const month = new Intl.DateTimeFormat(lang === "en" ? "en" : "ar-EG-u-nu-latn", { month: "short", year: "numeric", timeZone: "UTC" });
     const monthLabel = (key) => month.format(new Date(`${key}-01T00:00:00Z`));
     const overview = req.query.money === "1" ? await Promise.all([
       DealMoney.monthlySummary(pool, broker), require("../../services/targets").summary(pool, broker, { group: true }),
@@ -285,7 +285,7 @@ ${rows.length
     ${n || more ? html`<nav class="row finance-pagination" aria-label="${L(lang, "صفحات الصفقات", "Deal pages")}">${n > 0 ? Kit.button({ href: pageLink(n - 1), variant: "quiet", label: L(lang, "الأحدث", "Newer") }) : ""}<span>${L(lang, "صفحة", "Page")} ${n + 1}</span>${more ? Kit.button({ href: pageLink(n + 1), variant: "quiet", label: L(lang, "الأقدم", "Older") }) : ""}</nav>` : ""}
   </section>`
   : counted || status || n ? guidedEmpty({ symbol: "funnel", title: L(lang, "مفيش صفقات هنا", "No deals here"), text: L(lang, "راجع الفترة أو اعرض كل الصفقات.", "Review the date range or show all deals."), href: n ? pageLink(0) : "/app/deals", label: n ? L(lang, "أول صفحة", "First page") : L(lang, "كل الصفقات", "All deals") }) : ""}
-<p class="muted small">${L(lang, "تقدر كمان تسجل الصفقة من صفحة الليد، أو تبعت للبوت مثلاً: صفقة L-0042 VIL-08 8.5 مليون عمولة 2%", "You can also record a deal from the lead's page, or send the bot a message like: deal L-0042 VIL-08 8.5M commission 2%")}</p>`
+<p class="muted ui-small">${L(lang, "تقدر كمان تسجل الصفقة من صفحة الليد، أو تبعت للبوت مثلاً: صفقة L-0042 VIL-08 8.5 مليون عمولة 2%", "You can also record a deal from the lead's page, or send the bot a message like: deal L-0042 VIL-08 8.5M commission 2%")}</p>`
     });
   });
 

@@ -116,6 +116,8 @@ function loadConfig(env = process.env) {
     trustProxyHops: Math.min(5, Math.max(0, int(env.TRUST_PROXY_HOPS, isProd ? 1 : 0))),
     publicBaseUrl,
     bodyLimit: env.BODY_LIMIT || "512kb",
+    // Quick app fixes (services/appFixes.js): the token the app repo's workflow uploads a fix with. Unset or short = no uploads.
+    appFixes: { token: String(env.APP_FIXES_TOKEN || "").trim().length >= 32 ? env.APP_FIXES_TOKEN.trim() : null },
     whatsapp: {
       enabled: whatsappEnabled,
       appSecret: env.WHATSAPP_APP_SECRET || "",

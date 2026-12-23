@@ -61,7 +61,7 @@ function register(web, { pool, page }) {
     const code = encodeURIComponent(listing.code);
     const photoSrc = (id) => `/app/units/${code}/ad/photos/${id}?fit=${p.fit}${opts.logo && hasLogo ? "&logo=1" : ""}`;
     const radios = (name, values, names, current) =>
-      html`<fieldset class="row"><legend class="muted small">${{ lang: L(lang, "اللغة", "Language"), price: L(lang, "السعر", "Price"), contact: L(lang, "التواصل", "Contact") }[name]}</legend>${values.map((v) => html`<label class="chip"><input type="radio" name="${name}" value="${v}"${v === current ? raw(" checked") : ""}> ${pick(names[v], lang)}</label>`)}</fieldset>`;
+      html`<fieldset class="row"><legend class="muted ui-small">${{ lang: L(lang, "اللغة", "Language"), price: L(lang, "السعر", "Price"), contact: L(lang, "التواصل", "Contact") }[name]}</legend>${values.map((v) => html`<label class="chip"><input type="radio" name="${name}" value="${v}"${v === current ? raw(" checked") : ""}> ${pick(names[v], lang)}</label>`)}</fieldset>`;
 
     logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, listing_code: listing.code, operation_type: "ad_prepared", metadata: { platform, lang: opts.lang, logo: opts.logo, price: opts.price } });
     track(req, "ad_open", { ms: Date.now() - t0, meta: { platform, lang: opts.lang, logo: opts.logo, price: opts.price, warnings: warnings.length, source, photos: images.length } });
@@ -71,23 +71,23 @@ function register(web, { pool, page }) {
       nav: "units",
       body: html`${Kit.pageHeading({ title: L(lang, `إعلان ${listing.code}`, `Ad for ${listing.code}`) })}
 <form method="get" action="/app/units/${code}/ad" class="ui-card stack" data-ad-options>
-  <fieldset class="row"><legend class="muted small">${L(lang, "هتنشر فين؟", "Where will you post?")}</legend>${AdText.PLATFORM_KEYS.map((k) => html`<label class="chip"><input type="radio" name="platform" value="${k}"${k === platform ? raw(" checked") : ""}> ${pick(PLATFORM_NAMES[k], lang)}</label>`)}</fieldset>
+  <fieldset class="row"><legend class="muted ui-small">${L(lang, "هتنشر فين؟", "Where will you post?")}</legend>${AdText.PLATFORM_KEYS.map((k) => html`<label class="chip"><input type="radio" name="platform" value="${k}"${k === platform ? raw(" checked") : ""}> ${pick(PLATFORM_NAMES[k], lang)}</label>`)}</fieldset>
   ${radios("lang", AdText.LANGS, LANG_NAMES, opts.lang)}
   ${radios("price", AdText.PRICE_MODES, PRICE_NAMES, opts.price)}
   ${radios("contact", AdText.CONTACTS, CONTACT_NAMES, opts.contact)}
   <label><input type="hidden" name="logo" value="0"><input type="checkbox" name="logo" value="1"${opts.logo ? raw(" checked") : ""}> ${L(lang, "لوجو الشركة على الصور", "Agency logo on photos")}</label>
-  ${hooks.length ? html`<fieldset class="row"><legend class="muted small">${L(lang, "جملة جذب (من بيانات الوحدة)", "Hook (from the unit's data)")}</legend>${hooks.map((h) => html`<label class="chip"><input type="checkbox" name="hooks" value="${h.key}"${opts.hooks.includes(h.key) ? raw(" checked") : ""}> ${pick([h.ar, h.en], lang)}</label>`)}</fieldset>` : ""}
+  ${hooks.length ? html`<fieldset class="row"><legend class="muted ui-small">${L(lang, "جملة جذب (من بيانات الوحدة)", "Hook (from the unit's data)")}</legend>${hooks.map((h) => html`<label class="chip"><input type="checkbox" name="hooks" value="${h.key}"${opts.hooks.includes(h.key) ? raw(" checked") : ""}> ${pick([h.ar, h.en], lang)}</label>`)}</fieldset>` : ""}
   ${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: L(lang, "طبّق", "Apply"), data: { "ad-apply": "" } })}
 </form>
 <section class="ui-card stack" id="ad-box" data-ad-platform="${platform}" data-ad-lang="${opts.lang}" data-ad-logo="${opts.logo && hasLogo ? "1" : "0"}" data-ad-price="${opts.price}" data-ad-name="${listing.code}">
   ${opts.logo && !hasLogo ? html`<p class="muted" data-ad-no-logo>${L(lang, "لسه مفيش لوجو للشركة: الصور هتطلع من غيره. صاحب الشركة يقدر يضيفه من الإعدادات.", "No agency logo yet: photos go without it. The agency owner can add it in Settings.")}</p>` : ""}
   ${images.length
-    ? html`<p class="muted small">${L(lang, `اختار الصور (أول صورة هي الغلاف، الحد ${p.photos})`, `Pick the photos (the first is the cover, up to ${p.photos})`)}</p>
+    ? html`<p class="muted ui-small">${L(lang, `اختار الصور (أول صورة هي الغلاف، الحد ${p.photos})`, `Pick the photos (the first is the cover, up to ${p.photos})`)}</p>
   <div class="photos" data-ad-photos>${images.map((i, n) => html`<label><input type="checkbox" value="${i.id}" data-ad-photo${n < p.photos ? raw(" checked") : ""}><img src="${photoSrc(i.id)}" alt="" loading="lazy" data-src="${photoSrc(i.id)}"></label>`)}</div>`
     : html`<p class="muted">${L(lang, "مفيش صور للوحدة دي.", "This unit has no photos.")}</p>`}
   ${ad.format === "listing" ? ad.parts.map((part, i) => html`<div class="stack" data-ad-part="${part.lang}">
     ${ad.parts.length > 1 ? html`<h2>${pick(LANG_NAMES[part.lang], lang)}</h2>` : ""}
-    <label class="stack">${L(lang, "العنوان", "Title")} <span class="muted small">(${AdText.TITLE_MAX})</span><input id="ad-title-${part.lang}" value="${part.title}" maxlength="120" dir="${part.lang === "ar" ? "rtl" : "ltr"}" data-ad-title></label>
+    <label class="stack">${L(lang, "العنوان", "Title")} <span class="muted ui-small">(${AdText.TITLE_MAX})</span><input id="ad-title-${part.lang}" value="${part.title}" maxlength="120" dir="${part.lang === "ar" ? "rtl" : "ltr"}" data-ad-title></label>
     ${Kit.button({ type: "button", variant: "quiet", size: "sm", icon: "clipboard", label: L(lang, "انسخ العنوان", "Copy title"), data: { "ad-copy-el": `ad-title-${part.lang}` } })}
     <label class="stack">${L(lang, "الوصف (عدّل براحتك)", "Description (edit freely)")}<textarea id="ad-text-${part.lang}" name="text" rows="16" dir="${part.lang === "ar" ? "rtl" : "ltr"}"${i === 0 ? raw(" data-ad-text") : ""} hx-post="/app/units/${code}/ad/check" hx-trigger="keyup changed delay:800ms" hx-target="#ad-warnings" hx-swap="innerHTML">${part.text}</textarea></label>
     ${Kit.button({ type: "button", variant: "quiet", size: "sm", icon: "clipboard", label: L(lang, "انسخ الوصف", "Copy description"), data: { "ad-copy-el": `ad-text-${part.lang}` } })}

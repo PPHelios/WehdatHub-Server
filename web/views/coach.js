@@ -4,6 +4,8 @@
 "use strict";
 
 const { html } = require("../html");
+const { icon } = require("../icons");
+const { button } = require("./kit/button");
 const { L } = require("../../lib/copy");
 
 const TIPS = {
@@ -15,7 +17,7 @@ const TIPS = {
 
 function coachTip(id, broker, lang) {
   if (!TIPS[id] || !broker) return "";
-  return html`<div class="coach" role="note" data-coach="${id}" data-coach-broker="${broker.id}" hidden><span>💡 ${L(lang, ...TIPS[id])}</span><button type="button" class="secondary small" data-coach-dismiss>${L(lang, "تمام", "Got it")}</button></div>`;
+  return html`<div class="coach" role="note" data-coach="${id}" data-coach-broker="${broker.id}" hidden><span>${icon("spark", 18)} ${L(lang, ...TIPS[id])}</span>${button({ label: L(lang, "تمام", "Got it"), type: "button", variant: "quiet", size: "sm", data: { "coach-dismiss": true } })}</div>`;
 }
 
 module.exports = { coachTip, TIPS };

@@ -29,8 +29,8 @@ function register(web, { pool, page }) {
     const people = await ActivityLog.people(pool, broker);
     const groups = ActivityLog.groupByDay(log.rows);
     const techOk = Dash.isOwner(broker);
-    const dayLabel = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long" });
-    const timeOf = (iso) => new Date(iso).toLocaleTimeString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit" });
+    const dayLabel = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString(lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long" });
+    const timeOf = (iso) => new Date(iso).toLocaleTimeString(lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit" });
     const pageLink = (p) => {
       const q = new URLSearchParams({ ...(fromDay ? { from: fromDay } : {}), ...(toDay ? { to: toDay } : {}), ...(person ? { person } : {}), ...(action ? { action } : {}), page: String(p) });
       return `/app/activity-log?${q.toString()}`;

@@ -2,7 +2,7 @@
 "use strict";
 
 const Kit = require("../views/kit");
-const { pageHeading, monthPeriods, workspaceSearch, workspaceFilters, menu } = require("../views/ui");
+const { pageHeading, monthPeriods, workspaceSearch, workspaceFilters, menu, openRow } = require("../views/ui");
 
 const Stages = require("../../domain/leadStages");
 const Store = require("../../lib/listingStore");
@@ -66,15 +66,8 @@ async function imagesOf(pool, listing, { photosOnly = false } = {}) {
   return rows.map((r) => ({ ...r, url: Storage.photoUrl(r.url) }));
 }
 
-/** Wow 1: "🔥 N clients want this unit", the broker's own listed with Send (the count is the agency's). */
-/** A card section as a collapsed block: its heading is the row's title, the rest is the body. */
-function section(node, open = false) {
-  const s = String(node || "");
-  const m = s.match(/<h2>([\s\S]*?)<\/h2>/);
-  if (!s || !m) return node || "";
-  return raw(`<details class="acc"${open ? " open" : ""}><summary>${m[1]}</summary><div class="acc-body">${s.replace(m[0], "")}</div></details>`);
-}
 
+/** Wow 1: "🔥 N clients want this unit", the broker's own listed with Send (the count is the agency's). */
 async function wantedSection(pool, broker, listing, lang, csrf) {
   const w = await LeadRequests.whoWants(pool, broker, listing);
   if (!w.total) return "";
@@ -243,7 +236,7 @@ function register(web, { pool, page }) {
       title: L(lang, "الوحدات", "Units"),
       nav: "units",
       body: html`<div class="units-workspace">
-${Kit.pageHeading({ title: L(lang, "الوحدات", "Units"), actions: html`${Kit.button({ href: "/app/units/confirm", label: L(lang, "محتاجة تأكيد", "To confirm"), variant: "quiet", data: { "units-confirm": true } })}${canAdd ? Kit.button({ href: "/app/units/new", label: L(lang, "إضافة وحدة", "Add unit"), icon: "plus" }) : ""}` })}
+${Kit.pageHeading({ title: L(lang, "الوحدات", "Units"), actions: html`${Kit.button({ href: "/app/insights", label: html`<span class="ui-btn-text" aria-hidden="true">${L(lang, "أسعار المتر", "Prices per m²")}</span>`, icon: "chart", variant: "quiet", attrs: { "aria-label": L(lang, "أسعار المتر", "Prices per m²") } })}${Kit.button({ href: "/app/units/confirm", label: L(lang, "محتاجة تأكيد", "To confirm"), variant: "quiet", data: { "units-confirm": true } })}${canAdd ? Kit.button({ href: "/app/units/new", label: L(lang, "إضافة وحدة", "Add unit"), icon: "plus" }) : ""}` })}
 ${notice || ""}
 ${deletedNotice}
 ${entry ? html`<div class="row between home-controls"><b>${L(lang, "الوحدات المتاحة اللي ضفتها", "Active units I added")}</b>
@@ -253,9 +246,13 @@ ${oldStrip}
 ${oldOnly ? Kit.notice({ tone: "info", data: { "old-filter": true }, text: html`${L(lang, "الوحدات اللي محدش أكدها من 21 يوم، الأقدم الأول.", "Units nobody has confirmed for 21 days, oldest first.")} <a href="${link({ old: "", page: "" })}">${L(lang, "اعرض الكل", "Show all")}</a>` }) : ""}
 ${dashboard ? html`<div class="ui-card" data-dashboard-units><strong>${review ? L(lang, "وحدات محتاجة تأكيد", "Units to confirm") : L(lang, "وحدات متاحة", "Active units")} · ${scope.name || L(lang, "كل الشركة", "Whole agency")}</strong>
 ${review ? html`<p>${L(lang, "راجع الوحدات اللي عدّى عليها ٢١ يوم والوحدات المخفية تلقائيًا قبل تأكيد الإتاحة.", "Check units unconfirmed for 21 days and automatically hidden units before confirming availability.")}</p>` : ""}
-<a href="/app/units">${L(lang, "كل الوحدات", "All units")}</a></div>` : html`<nav class="units-status ui-filter-links" aria-label="${L(lang, "الحالة", "Status")}">
+<a href="/app/units">${L(lang, "كل الوحدات", "All units")}</a></div>` : html`<div class="ui-scrollrow"><nav class="units-status ui-filter-links" aria-label="${L(lang, "الحالة", "Status")}">
   ${tab("active", L(lang, "متاحة", "Active"), statusCounts.active || 0)}${tab("sold", L(lang, "مباعة", "Sold"), statusCounts.sold || 0)}${tab("archived", L(lang, "مؤرشفة", "Archived"), statusCounts.archived || 0)}${Authz.isManager(broker) ? tab("deleted", html`${icon("trash", 15)} ${L(lang, "المحذوفة", "Recently deleted")}`) : ""}
-</nav>`}
+</nav><div class="row units-shortcuts ui-small">
+    ${Kit.chip({ href: link({ mine: mine ? "" : "1", page: "" }), text: L(lang, "وحداتي بس", "Mine only"), attrs: mine ? { "aria-pressed": "true" } : undefined })}
+    ${Authz.isAgencyOwner(broker) ? Kit.chip({ href: link({ private: onlyPrivate ? "" : "1", page: "" }), text: L(lang, "VIP", "VIP"), attrs: onlyPrivate ? { "aria-pressed": "true" } : undefined }) : ""}
+    ${reports ? Kit.chip({ href: "/app/unit-reports", text: L(lang, "بلاغات الوحدات", "Unit reports"), count: reports, data: { "unit-reports": true } }) : ""}
+  </div></div>`}
 <form method="get" action="/app/units" class="workspace-filterbar" data-unit-filters>
   ${dashboard ? Object.entries({ dashboard, ...scope.params }).map(([key, value]) => html`<input type="hidden" name="${key}" value="${value}">`) : ""}
   ${added ? html`<input type="hidden" name="added" value="${added}">` : ""}
@@ -278,12 +275,6 @@ ${review ? html`<p>${L(lang, "راجع الوحدات اللي عدّى عليه
   </div>
   <div class="row sheet-actions">${Kit.button({ label: L(lang, "تطبيق", "Apply") })}${Kit.button({ href: `${link({ q: "", bedrooms: "", staleDays: "", missingPhotos: "", compound: "", type: "", furnishing: "", finishing: "", deal: "", pmin: "", pmax: "" })}`, label: L(lang, "مسح", "Clear"), variant: "quiet" })}</div>` })}
 </form>
-<div class="row units-shortcuts ui-small">
-  ${Kit.chip({ href: link({ mine: mine ? "" : "1", page: "" }), text: L(lang, "وحداتي بس", "Mine only"), attrs: mine ? { "aria-pressed": "true" } : undefined })}
-  ${Authz.isAgencyOwner(broker) ? Kit.chip({ href: link({ private: onlyPrivate ? "" : "1", page: "" }), text: L(lang, "VIP", "VIP"), attrs: onlyPrivate ? { "aria-pressed": "true" } : undefined }) : ""}
-  ${reports ? Kit.chip({ href: "/app/unit-reports", text: L(lang, "بلاغات الوحدات", "Unit reports"), count: reports, data: { "unit-reports": true } }) : ""}
-  ${Kit.button({ href: "/app/insights", label: L(lang, "أسعار المتر", "Prices per m²"), icon: "chart", variant: "quiet" })}
-</div>
 ${rows.length
   ? html`<p class="muted ui-small" data-total="${total}">${L(lang, `${total} وحدة${pages > 1 ? ` · صفحة ${pageNo + 1} من ${pages}` : ""} · علّم الوحدات عشان تغيّر حالتها مرة واحدة.`, `${total} unit(s)${pages > 1 ? ` · page ${pageNo + 1} of ${pages}` : ""} · tick units to change them together.`)}</p>
 ${status === "deleted"
@@ -731,27 +722,35 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
     const callOwner = !view.hidden && !Authz.isDataEntry(broker) ? Phone.normalizePhone(view.listing.details?.owner_phone) : null;
     const mayAskOwner = !view.hidden && (await OwnerConfirm.mayAsk(pool, broker, listing));
     const ownerAnswer = mayAskOwner ? await OwnerConfirm.pendingFor(pool, listing) : null;
+    const sendable = active && !Share.unshareable(listing);
+    const editItem = canEdit ? html`<a href="${base}/edit">${icon("edit", 17)} ${L(lang, "تعديل", "Edit")}</a>` : "";
+    // The one main step: send the unit to a client; a unit that can't be sent opens for editing instead.
+    const mainAction = sendable
+      ? Kit.button({ href: `${base}/share`, label: L(lang, "ابعت للعميل", "Send to client"), icon: "send", data: { "share-start": true } })
+      : canEdit ? Kit.button({ href: `${base}/edit`, label: L(lang, "تعديل", "Edit"), icon: "edit" }) : "";
     const moreItems = [
+      sendable ? editItem : "",
       active && mayAskOwner ? html`<a href="${base}/ask-owner" data-ask-owner>${icon("send", 17)} ${L(lang, "اسأل المالك", "Ask the owner")}</a>` : "",
-      active && !Share.unshareable(listing) ? html`<a href="${base}/share" data-share-start>${icon("link", 17)} ${L(lang, "لينك للعميل", "Link for a client")}</a>` : "",
       active && !Authz.isDataEntry(broker) ? html`<a href="/app/compare?codes=${encodeURIComponent(listing.code)}" data-compare-start>${icon("compare", 17)} ${L(lang, "قارن", "Compare")}</a>` : "",
       active && !Authz.isDataEntry(broker) ? html`<a href="${base}/flyer">${icon("photos", 17)} ${L(lang, "الفلاير", "Flyer")}</a><a href="${base}/ad" data-prepare-ad>${icon("send", 17)} ${L(lang, "جهّز إعلان", "Prepare ad")}</a>` : "",
       images.length && active ? html`<a href="${base}/share-media">${icon("photos", 17)} ${L(lang, "ابعت الصور للعميل", "Send photos to a client")}</a>` : "",
-      Authz.isAgencyOwner(broker) ? html`<form method="post" action="${base}/portfolio" data-portfolio><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="value" value="${listing.is_private ? "0" : "1"}"><button type="submit">${icon("star", 17)} ${listing.is_private ? L(lang, "شيل الـ VIP", "Remove VIP") : L(lang, "خليها VIP", "Make VIP")}</button></form>` : "",
-      Authz.canDeleteUnit(broker, listing) ? html`<form method="post" action="${base}/delete" data-confirm="${L(lang, "تحذف الوحدة؟ المدير يقدر يرجعها لمدة 10 أيام.", "Delete this unit? A manager can restore it for 10 days.")}"><button type="submit" class="unit-delete">${icon("trash", 17)} ${L(lang, "احذف", "Delete")}</button></form>` : ""
+      Authz.isAgencyOwner(broker) ? html`<form method="post" action="${base}/portfolio" data-portfolio><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="value" value="${listing.is_private ? "0" : "1"}">${Kit.button({ label: listing.is_private ? L(lang, "شيل الـ VIP", "Remove VIP") : L(lang, "خليها VIP", "Make VIP"), icon: "star", variant: "quiet" })}</form>` : "",
+      Authz.canDeleteUnit(broker, listing) ? html`<form method="post" action="${base}/delete" data-confirm="${L(lang, "تحذف الوحدة؟ المدير يقدر يرجعها لمدة 10 أيام.", "Delete this unit? A manager can restore it for 10 days.")}">${Kit.button({ label: L(lang, "احذف", "Delete"), icon: "trash", variant: "quiet", cls: "unit-delete" })}</form>` : ""
     ].filter(Boolean);
+    const unitTags = html`<div class="unit-head"><h1 dir="ltr">${listing.code}</h1>${Kit.tag({ text: status, tone: { active: "ok", sold: "info", deleted: "bad" }[listing.status] || "" })}${listing.property_type && Describe.TYPE_LABELS[String(listing.property_type).toLowerCase()] ? Kit.tag({ text: Describe.typeLabel(listing, lang), data: { "property-type": listing.property_type } }) : ""}${listing.is_private ? Kit.tag({ text: "VIP", tone: "info", icon: "star" }) : ""}${conf ? html`<span class="unit-confirmed">${icon("check", 15)} ${conf[0].slice(2)}</span>` : ""}
+    ${canEdit && listing.status !== "deleted" ? html`<form method="post" action="${base}/status" data-unit-status><input type="hidden" name="_csrf" value="${req.session.csrf}">
+      ${menu({ label: L(lang, "غيّر الحالة", "Change status"), ico: "pulse", cls: "status-menu", items: [["active", L(lang, "متاحة", "Active")], ["sold", L(lang, "مباعة", "Sold")], ["archived", L(lang, "مؤرشفة", "Archived")]].filter(([v]) => v !== listing.status).map(([v, t]) => Kit.button({ label: t, name: "status", value: v, variant: "quiet" })) })}</form>` : ""}</div>`;
     return page(req, res, {
       title: listing.code,
       nav: "units",
-      body: html`<article class="ui-card unit-card unit-detail" data-code="${listing.code}">
+      body: html`<div class="record-page"><article class="ui-card unit-card unit-detail" data-code="${listing.code}">
   ${req.query.reported ? Kit.notice({ tone: "ok", text: L(lang, "بلاغك وصل للمدير.", "Your report reached the manager.") }) : ""}
   ${req.query.saved ? Kit.notice({ tone: "ok", data: { saved: true }, text: L(lang, "اتحفظت", "Saved"), action: Kit.button({ href: "/app/units/new", label: L(lang, "ضيف وحدة تانية", "Add another unit"), icon: "plus", variant: "quiet", size: "sm" }) }) : ""}
   ${req.query.owner_answer === "stale" ? Kit.notice({ tone: "warn", text: L(lang, "الوحدة اتعدلت بعد رد المالك. راجعها وابعت لينك جديد.", "The unit was edited after the owner answered. Check it and send a new link.") }) : ""}
   ${ownerAnswer ? ownerAnswerCard(ownerAnswer, base, lang, req.session.csrf) : ""}
-  <div class="unit-head"><h1 dir="ltr">${listing.code}</h1>${Kit.tag({ text: status, tone: { active: "ok", sold: "info", deleted: "bad" }[listing.status] || "" })}${listing.property_type && Describe.TYPE_LABELS[String(listing.property_type).toLowerCase()] ? Kit.tag({ text: Describe.typeLabel(listing, lang), data: { "property-type": listing.property_type } }) : ""}${listing.is_private ? Kit.tag({ text: "VIP", tone: "info", icon: "star" }) : ""}${conf ? html`<span class="unit-confirmed">${icon("check", 15)} ${conf[0].slice(2)}</span>` : ""}</div>
   <div class="unit-overview${images.length ? " unit-overview-photos" : ""}">
     ${images.length ? carousel(images.map((i) => i.url), lang) : html`<p class="unit-no-media">${icon("photos", 17)} ${L(lang, "مفيش صور للوحدة", "No photos yet")}${canEdit ? html` ${Kit.button({ href: `${base}/edit#uf-photos`, label: L(lang, "ضيف صور", "Add photos"), icon: "plus", variant: "quiet", size: "sm" })}` : ""}</p>`}
-    <div class="unit-overview-facts">${factList(view.listing, lang, { overview: true, ownerProfile: owner.profile, ownerMove: owner.move })}</div>
+    <div class="unit-overview-facts">${factList(view.listing, lang, { overview: true, ownerProfile: owner.profile, tags: unitTags, ownerMove: callOwner || String(owner.move || "") ? html`${callOwner ? Kit.button({ href: `tel:+${callOwner}`, label: L(lang, "كلّم المالك", "Call owner"), icon: "phone", variant: "quiet", size: "sm", data: { "call-owner": true } }) : ""}${owner.move || ""}` : "" })}</div>
   </div>
   ${project ? projectLine(project, lang, { catalogue: Boolean(listing.details?.catalogue) }) : ""}
   ${listing.details?.owner_lead && Authz.canEdit(broker, listing) && !Authz.isDataEntry(broker) ? html`<p class="muted" data-owner-lead>${icon("link", 17)} ${L(lang, "المالك ليد عندك", "The owner is your client")}: <a href="/app/leads/${encodeURIComponent(listing.details.owner_lead)}">${listing.details.owner_lead}</a></p>` : ""}
@@ -779,19 +778,16 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
   })()}
   ${market ? marketLine(market, listing, lang) : ""}
   ${historyLine(prices, lang)}
-  <div class="unit-actions" id="unit-actions">
-    ${canEdit ? Kit.button({ href: `${base}/edit`, label: L(lang, "تعديل", "Edit"), icon: "edit" }) : ""}
-    ${callOwner ? Kit.button({ href: `tel:+${callOwner}`, label: L(lang, "كلّم المالك", "Call owner"), icon: "phone", variant: "quiet", data: { "call-owner": true } }) : ""}
-    ${canEdit && listing.status !== "deleted" ? html`<form method="post" action="${base}/status" data-unit-status><input type="hidden" name="_csrf" value="${req.session.csrf}">
-      ${menu({ label: L(lang, "غيّر الحالة", "Change status"), ico: "pulse", cls: "status-menu", items: [["active", L(lang, "متاحة", "Active")], ["sold", L(lang, "مباعة", "Sold")], ["archived", L(lang, "مؤرشفة", "Archived")]].filter(([v]) => v !== listing.status).map(([v, t]) => html`<button type="submit" name="status" value="${v}">${t}</button>`) })}</form>` : ""}
-    ${moreItems.length ? menu({ label: L(lang, "المزيد", "More"), items: moreItems, attrs: "data-unit-more" }) : ""}
-  </div>
 </article>
 <div class="unit-sections">
-${section(priv, Boolean(req.query.private))}
-${listing.listing_type === "rent" ? section(await leaseCard(req, broker, listing, lang), Boolean(req.query.lease || req.query.lease_tenant)) : ""}
-${listing.status === "active" && !Authz.isDataEntry(broker) ? section(await wantedSection(pool, broker, listing, lang, req.session.csrf)) : ""}
-</div>`
+${openRow(priv, Boolean(req.query.private))}
+${listing.listing_type === "rent" ? openRow(await leaseCard(req, broker, listing, lang), Boolean(req.query.lease || req.query.lease_tenant)) : ""}
+${listing.status === "active" && !Authz.isDataEntry(broker) ? openRow(await wantedSection(pool, broker, listing, lang, req.session.csrf)) : ""}
+</div>
+<nav class="unit-actions bottom-bar" id="unit-actions" aria-label="${L(lang, "إجراءات", "Actions")}">
+  ${mainAction}
+  ${moreItems.length ? menu({ label: L(lang, "المزيد", "More"), items: moreItems, attrs: "data-unit-more" }) : ""}
+</nav></div>`
     });
   });
 }

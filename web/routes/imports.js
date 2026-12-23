@@ -1087,8 +1087,8 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
     const plan = await Imports.undoPreview(pool, broker.agency_id, imp);
     const names = (list) => list.map((x) => x.code).join("، ");
     const SKIP_WHY = { changed: ["اتعدلت بإيدك أو اتغيرت من استيراد تاني", "edited by hand or changed by a later import"] };
-    return importPage(req, res, html`<section class="card stack" data-undo-confirm>
-  <h1>${L(lang, "تراجع عن الاستيراد ده؟", "Undo this import?")}</h1>
+    return importPage(req, res, html`<section class="ui-card stack" data-undo-confirm>
+  ${Kit.pageHeading({ title: L(lang, "تراجع عن الاستيراد ده؟", "Undo this import?"), glyph: "undo" })}
   <p>${L(lang, "ده واحد من آخر ١٠ عمليات استيراد اتطبقت في آخر ٣٠ يوم. بيتراجع عن اللي هو كتبه بس، والوحدات اللي اتغيرت بعده متتلمسش.", "This is one of the last 10 imports applied in the last 30 days. It undoes only what it wrote; units changed since are left alone.")}</p>
   <ul>
     ${plan.archive.length ? html`<li data-undo-archive>${L(lang, `هنمسح ${plan.archive.length} وحدة اتضافت (بتتحسب من الباقة تاني بعد المسح): `, `Delete ${plan.archive.length} units it added (they stop counting against your plan): `)}<span class="muted">${names(plan.archive)}</span></li>` : ""}

@@ -68,7 +68,7 @@ function avatarCard(lang, url, notice) {
   return html`<section class="ui-card stack" id="profile-photo" data-profile-photo>
   <h2>${L(lang, "صورتي", "My photo")}</h2>
   <p class="muted">${L(lang, "بتظهر جنب اسمك.", "Shown next to your name.")}</p>
-  ${msg ? html`<p class="notice" role="status" data-avatar-notice="${notice}">${L(lang, ...msg)}</p>` : ""}
+  ${msg ? Kit.notice({ tone: "auto", text: L(lang, ...msg), data: { "avatar-notice": notice } }) : ""}
   <div class="avatar-form">${url ? html`<img src="${url}" alt="" data-avatar-img>` : html`<span class="avatar-empty" data-avatar-none role="img" aria-label="${L(lang, "لسه مفيش صورة.", "No photo yet.")}">${require("../icons").icon("photos", 24)}</span>`}
   <form method="post" action="/app/settings/avatar" enctype="multipart/form-data" class="ui-row avatar-upload">
     <input type="file" name="photo" accept="image/png,image/jpeg,image/webp" required>
@@ -112,14 +112,14 @@ function notifyRow(k, policy, broker, lang) {
   const urgent = Policy.isUrgent(k);
   const by = eff.locked === "owner" ? L(lang, "المالك", "the owner") : L(lang, "المدير", "your manager");
   const shownChannel = eff.channel || Notifications.prefsOf(broker).channels[k];
-  const lockNote = eff.locked ? html` <span class="muted small" data-locked-by="${eff.locked}">🔒 ${L(lang, `اتقفلت من ${by}`, `set by ${by}`)}</span>` : "";
+  const lockNote = eff.locked ? html` <span class="muted ui-small" data-locked-by="${eff.locked}">🔒 ${L(lang, `اتقفلت من ${by}`, `set by ${by}`)}</span>` : "";
   const fixed = (f) => eff.lockedFields.includes(f);
   const chOpts = CHANNEL_OPTIONS(lang);
   const chFixed = fixed("channel");
   const name = Notifications.KIND_LABELS[k][lang === "en" ? 1 : 0];
   return html`<div class="notify-row" data-notify="${k}">
   ${urgent
-    ? html`<div class="notify-head"><b>${name}</b>${lockNote}<span class="muted small">${L(lang, "دايماً شغّال وفوري", "Always on and immediate")}</span></div>`
+    ? html`<div class="notify-head"><b>${name}</b>${lockNote}<span class="muted ui-small">${L(lang, "دايماً شغّال وفوري", "Always on and immediate")}</span></div>`
     : html`<div data-settings-autosave>${switchField({ name: `on_${k}`, value: "1", send0: true, on: eff.enabled, lang, disabled: fixed("on"), label: html`${name}${lockNote}` })}</div>`}
   <div class="notify-opts">
   <label>${L(lang, "القناة", "Channel")} <select name="ch_${k}" data-kind="${k}"${chFixed ? html` data-fixed` : ""}${chFixed || !eff.enabled ? html` disabled` : ""}${!chFixed ? html` data-settings-preference` : ""}>${chOpts.map(([v, text]) => html`<option value="${v}"${shownChannel === v ? html` selected` : ""}>${text}</option>`)}</select></label>
@@ -297,7 +297,7 @@ function register(web, { pool, page }) {
     const avatarUrl = crm ? null : await Avatar.currentUrl(pool, broker);
     const owner = isAgencyOwner(broker) && !crm;
     const support = supportUrl();
-    const brandHtml = manager && agency ? brandSection(lang, agency, logoNotice ? html`<p class="notice" data-logo-notice="${req.query.logo}">${L(lang, ...logoNotice)}</p>` : "") : "";
+    const brandHtml = manager && agency ? brandSection(lang, agency, logoNotice ? Kit.notice({ tone: "auto", text: L(lang, ...logoNotice), data: { "logo-notice": req.query.logo } }) : "") : "";
     const agencyHtml = manager ? await agencySection({ pool, req, broker, lang, brandHtml }) : "";
     const planHtml = owner ? await planSection({ pool, broker, lang }) : "";
     const solo = isSoloWs(broker.workspace);

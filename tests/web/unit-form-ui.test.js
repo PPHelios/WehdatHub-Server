@@ -98,8 +98,7 @@ test("the unit page status row and action buttons are aligned by the stylesheet"
   const css = require("fs").readFileSync(require("path").join(__dirname, "../../web/static/app.css"), "utf8");
   expect(css).toMatch(/\[data-unit-status\] \{ display: contents;/);
   const ui = require("fs").readFileSync(require("path").join(__dirname, "../../web/static/ui.css"), "utf8");
-  expect(ui).toMatch(/\.unit-actions \{ display: flex; flex-wrap: wrap;/);
-  expect(ui).toMatch(/\.unit-actions > form \{ display: contents; \}/);
+  expect(ui).toMatch(/\.bottom-bar > \.ui-btn \{ flex: 1 1 auto;/);
 });
 
 test("the edit page keeps its Save row in reach (sticky)", () => {

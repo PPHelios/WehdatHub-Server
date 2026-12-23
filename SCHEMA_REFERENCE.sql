@@ -2626,6 +2626,151 @@ CREATE TABLE IF NOT EXISTS public.lead_offers (
   updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.ota_bundles (
+  id character varying(36) NOT NULL,
+  platform character varying(16) NOT NULL,
+  git_commit_hash character varying(255),
+  metadata jsonb NOT NULL,
+  manifest_storage_uri text NOT NULL,
+  manifest_file_hash text NOT NULL,
+  asset_base_storage_uri text NOT NULL,
+  _refs_bundle_patches_bundle_id bigint DEFAULT 0 NOT NULL,
+  _refs_bundle_patches_base_bundle_id bigint DEFAULT 0 NOT NULL,
+  _refs_releases_bundle_id bigint DEFAULT 0 NOT NULL,
+  _v bigint DEFAULT 0 NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.ota_bundle_patches (
+  id character varying(255) NOT NULL,
+  bundle_id character varying(36) NOT NULL,
+  base_bundle_id character varying(36) NOT NULL,
+  base_file_hash text NOT NULL,
+  patch_file_hash text NOT NULL,
+  patch_storage_uri text NOT NULL,
+  byte_size bigint NOT NULL,
+  order_index bigint NOT NULL,
+  _v bigint DEFAULT 0 NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.ota_releases (
+  id character varying(36) NOT NULL,
+  revision bigint NOT NULL,
+  scope_key character varying(2048) NOT NULL,
+  channel_id character varying(1408) NOT NULL,
+  platform character varying(16) NOT NULL,
+  kind character varying(16) NOT NULL,
+  bundle_id character varying(36),
+  strategy character varying(16) NOT NULL,
+  target_app_version text,
+  fingerprint_hash character varying(255),
+  enabled boolean NOT NULL,
+  should_force_update boolean NOT NULL,
+  message text,
+  rollout_cohort_count bigint NOT NULL,
+  target_cohorts jsonb NOT NULL,
+  operation character varying(16) NOT NULL,
+  source_release_id character varying(36),
+  created_at_ms bigint NOT NULL,
+  updated_at_ms bigint NOT NULL,
+  label bigint,
+  native_compatibility_key character varying(128),
+  _v bigint DEFAULT 0 NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.ota_release_catalogs (
+  scope_key character varying(2048) NOT NULL,
+  catalog_id character varying(255) NOT NULL,
+  strategy character varying(16) NOT NULL,
+  channel_id character varying(1408) NOT NULL,
+  channel_key character varying(1400) NOT NULL,
+  platform character varying(16) NOT NULL,
+  fingerprint_hash character varying(255),
+  generation bigint NOT NULL,
+  payload text NOT NULL,
+  catalog_hash character varying(71) NOT NULL,
+  byte_size bigint NOT NULL,
+  is_tombstone boolean NOT NULL,
+  updated_at_ms bigint NOT NULL,
+  _v bigint DEFAULT 0 NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.ota_channels (
+  id character varying(1408) NOT NULL,
+  name character varying(255) NOT NULL,
+  _refs_releases_channel_id bigint DEFAULT 0 NOT NULL,
+  _v bigint DEFAULT 0 NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.ota_bundle_totals (
+  platform_key character varying(16) NOT NULL,
+  _shard bigint NOT NULL,
+  bundles bigint NOT NULL,
+  _v bigint DEFAULT 0 NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.ota_native_builds (
+  id character varying(36) NOT NULL,
+  scope_key character varying(2048) NOT NULL,
+  platform character varying(16) NOT NULL,
+  channel_id character varying(1408) NOT NULL,
+  fingerprint_hash character varying(255),
+  app_version text,
+  min_bundle_id character varying(36) NOT NULL,
+  artifact_kind character varying(16) NOT NULL,
+  artifact_storage_uri text NOT NULL,
+  byte_size bigint NOT NULL,
+  git_commit_hash character varying(255),
+  created_at_ms bigint NOT NULL,
+  build_key character varying(69),
+  build_number character varying(64),
+  submitted_to character varying(16),
+  submitted_at_ms bigint,
+  submitted_version character varying(255),
+  is_store_build boolean NOT NULL,
+  is_sandbox boolean NOT NULL,
+  sandbox_url_scheme character varying(255),
+  export_method character varying(16),
+  native_app_version text,
+  store_build_scope_key character varying(2048),
+  _v bigint DEFAULT 0 NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.ota_ios_devices (
+  id character varying(36) NOT NULL,
+  udid character varying(40) NOT NULL,
+  name character varying(100) NOT NULL,
+  status character varying(16) NOT NULL,
+  requested_by character varying(320),
+  created_at_ms bigint NOT NULL,
+  approved_by character varying(320),
+  approved_at_ms bigint,
+  registered_at_ms bigint,
+  apple_issuer_id character varying(64),
+  apple_error character varying(512),
+  build_id character varying(36),
+  _v bigint DEFAULT 0 NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.ota_ios_device_account (
+  id character varying(16) NOT NULL,
+  apple_issuer_id character varying(64) NOT NULL,
+  claimed_at_ms bigint NOT NULL,
+  _v bigint DEFAULT 0 NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.ota_label_sequences (
+  id character varying(1440) NOT NULL,
+  last_label bigint NOT NULL,
+  is_filled boolean NOT NULL,
+  _v bigint DEFAULT 0 NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.ota_private_hot_updater_settings (
+  key character varying(255) NOT NULL,
+  value character varying(255) NOT NULL,
+  _v bigint DEFAULT 0 NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.referral_rewards (
   id uuid DEFAULT gen_random_uuid() NOT NULL,
   referrer_id uuid NOT NULL,
@@ -2707,6 +2852,17 @@ ALTER TABLE map_places ADD CONSTRAINT map_places_pkey PRIMARY KEY (id);
 ALTER TABLE notifications ADD CONSTRAINT notifications_pkey PRIMARY KEY (id);
 ALTER TABLE operation_logs ADD CONSTRAINT operation_logs_pkey PRIMARY KEY (id);
 ALTER TABLE ops_daily ADD CONSTRAINT ops_daily_pkey PRIMARY KEY (day, kind, name);
+ALTER TABLE ota_bundle_patches ADD CONSTRAINT ota_bundle_patches_pkey PRIMARY KEY (id);
+ALTER TABLE ota_bundle_totals ADD CONSTRAINT ota_bundle_totals_pkey PRIMARY KEY (platform_key, _shard);
+ALTER TABLE ota_bundles ADD CONSTRAINT ota_bundles_pkey PRIMARY KEY (id);
+ALTER TABLE ota_channels ADD CONSTRAINT ota_channels_pkey PRIMARY KEY (id);
+ALTER TABLE ota_ios_device_account ADD CONSTRAINT ota_ios_device_account_pkey PRIMARY KEY (id);
+ALTER TABLE ota_ios_devices ADD CONSTRAINT ota_ios_devices_pkey PRIMARY KEY (id);
+ALTER TABLE ota_label_sequences ADD CONSTRAINT ota_label_sequences_pkey PRIMARY KEY (id);
+ALTER TABLE ota_native_builds ADD CONSTRAINT ota_native_builds_pkey PRIMARY KEY (id);
+ALTER TABLE ota_private_hot_updater_settings ADD CONSTRAINT ota_private_hot_updater_settings_pkey PRIMARY KEY (key);
+ALTER TABLE ota_release_catalogs ADD CONSTRAINT ota_release_catalogs_pkey PRIMARY KEY (scope_key);
+ALTER TABLE ota_releases ADD CONSTRAINT ota_releases_pkey PRIMARY KEY (id);
 ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_pkey PRIMARY KEY (id);
 ALTER TABLE owner_confirm_links ADD CONSTRAINT owner_confirm_links_pkey PRIMARY KEY (id);
 ALTER TABLE passkey_challenges ADD CONSTRAINT passkey_challenges_pkey PRIMARY KEY (challenge);
@@ -3570,6 +3726,27 @@ CREATE INDEX idx_operation_logs_agency_type_created ON public.operation_logs USI
 CREATE INDEX idx_operation_logs_broker_created ON public.operation_logs USING btree (broker_id, created_at DESC);
 CREATE INDEX idx_operation_logs_wa_outbound ON public.operation_logs USING btree (created_at, agency_id, broker_id) WHERE (operation_type = 'wa_outbound'::text);
 CREATE INDEX op_logs_agency_day ON public.operation_logs USING btree (agency_id, created_at DESC);
+CREATE INDEX "ota_bundle_patches_byBase" ON public.ota_bundle_patches USING btree (base_bundle_id, bundle_id, id);
+CREATE INDEX "ota_bundle_patches_byBundle" ON public.ota_bundle_patches USING btree (bundle_id, order_index, id);
+CREATE UNIQUE INDEX ota_bundle_patches_pair ON public.ota_bundle_patches USING btree (bundle_id, base_bundle_id);
+CREATE INDEX "ota_bundles_byPlatform" ON public.ota_bundles USING btree (platform, id);
+CREATE INDEX ota_channels_all ON public.ota_channels USING btree (name, id);
+CREATE UNIQUE INDEX ota_channels_name ON public.ota_channels USING btree (name);
+CREATE INDEX "ota_ios_devices_byRegistration" ON public.ota_ios_devices USING btree (registered_at_ms, id);
+CREATE INDEX "ota_ios_devices_byStatus" ON public.ota_ios_devices USING btree (status, id);
+CREATE UNIQUE INDEX ota_ios_devices_udid ON public.ota_ios_devices USING btree (udid);
+CREATE INDEX "ota_native_builds_byBuildKey" ON public.ota_native_builds USING btree (scope_key, build_key, id);
+CREATE INDEX "ota_native_builds_byChannel" ON public.ota_native_builds USING btree (channel_id, id);
+CREATE INDEX "ota_native_builds_byScope" ON public.ota_native_builds USING btree (scope_key, id);
+CREATE INDEX "ota_native_builds_byScopeKind" ON public.ota_native_builds USING btree (scope_key, artifact_kind, id);
+CREATE UNIQUE INDEX "ota_native_builds_byStoreBuild" ON public.ota_native_builds USING btree (store_build_scope_key);
+CREATE UNIQUE INDEX ota_native_builds_min_bundle_id ON public.ota_native_builds USING btree (min_bundle_id);
+CREATE INDEX "ota_releases_byBundle" ON public.ota_releases USING btree (bundle_id, id);
+CREATE INDEX "ota_releases_byChannelPlatform" ON public.ota_releases USING btree (channel_id, platform, id);
+CREATE INDEX "ota_releases_byChannelPlatformEnabled" ON public.ota_releases USING btree (channel_id, platform, enabled, id);
+CREATE UNIQUE INDEX "ota_releases_byLabel" ON public.ota_releases USING btree (channel_id, platform, label);
+CREATE INDEX "ota_releases_byScope" ON public.ota_releases USING btree (scope_key, id);
+CREATE INDEX "ota_releases_byScopeEnabled" ON public.ota_releases USING btree (scope_key, enabled, id);
 CREATE UNIQUE INDEX owner_change_requests_one_pending ON public.owner_change_requests USING btree (owner_id, lower(new_value)) WHERE (status = 'pending'::text);
 CREATE INDEX owner_change_requests_open ON public.owner_change_requests USING btree (agency_id, status, created_at DESC);
 CREATE INDEX owner_confirm_links_unit ON public.owner_confirm_links USING btree (agency_id, listing_id, created_at DESC);

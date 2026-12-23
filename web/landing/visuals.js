@@ -76,7 +76,7 @@ const screens = {
     ["check", "المعاينة تمت|Viewing completed", "عجبتها المساحة وعايزة تتفاوض على السعر|Liked the layout and wants to negotiate", "٩ مايو|9 May"],
     ["phone", "المتابعة الجاية|Next follow-up", "كلّم المالك في السعر ورد على مريم|Discuss the price with the owner and update Mariam", "١١ مايو|11 May"]
   ]],
-  "stale-inventory": ["units", "وحدات محتاجة مراجعة|Listings to review", "راجع السعر والتوافر مع المالك|Confirm price and availability with the owner", [
+  "stale-inventory": ["units", "وحدات محتاجة تحديث|Listings to review", "راجع السعر والتوافر مع المالك|Confirm price and availability with the owner", [
     ["building", "شقة في الحي السابع|Apartment in District 7", "آخر تأكيد من ٤٥ يوم|Last confirmed 45 days ago", "راجع التوافر|Confirm availability", "warn"],
     ["building", "دوبلكس في الرحاب|Duplex in Al Rehab", "آخر تأكيد من ٣٦ يوم|Last confirmed 36 days ago", "راجع السعر|Confirm price", "warn"]
   ]],

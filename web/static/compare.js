@@ -52,7 +52,7 @@
     if (r.units != null) meta.push(r.units + " " + (tr.units || "units"));
     if (r.dOsm != null) meta.push("OSM " + r.dOsm + " km");
     if (r.dGoogle != null) meta.push("Google " + r.dGoogle + " km");
-    li.appendChild(el("span", meta.join(" · "), "muted small"));
+    li.appendChild(el("span", meta.join(" · "), "muted ui-small"));
     var links = el("span", null, "small");
     if (r.saved) { links.appendChild(link((tr.saved || "Saved") + " ↗", r.saved)); links.appendChild(document.createTextNode(" ")); }
     if (r.osm) { links.appendChild(link("OpenStreetMap ↗", r.osm)); links.appendChild(document.createTextNode(" ")); }

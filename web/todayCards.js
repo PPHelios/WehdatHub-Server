@@ -44,7 +44,7 @@ async function priorities(pool, broker, now, asked, en, search = false) {
       .filter(([k]) => t.leases?.[k]);
     return html`<div class="home-tile" data-priority="leases">${icon("key", 18)}<span>${t.label}</span><span class="home-tile-links">${parts.map(([k, label, href]) => html`<a href="${href}${k === "unassigned" ? "" : `&scope=${scope}`}">${label} <b>${t.leases[k]}</b></a>`)}</span></div>`;
   };
-  const row = (t) => (t.key === "leases" ? leaseRow(t) : html`<a href="${tileHref(t.open, scope)}" data-priority="${t.key}">${icon(TILE_ICON[t.key] || "leads", 18)}<span>${t.label}${oldest(t)}</span><b>${t.count}</b></a>`);
+  const row = (t) => (t.key === "leases" ? leaseRow(t) : html`<a href="${tileHref(t.open, scope)}" data-priority="${t.key}">${icon(TILE_ICON[t.key] || "leads", 18)}<span>${t.label} ${oldest(t)}</span><b>${t.count}</b></a>`);
   // Data entry keeps its own leases section on Home; the tile would show them twice.
   const keep = (list) => list.filter((t) => !(entry && t.key === "leases")).filter((t) => !search || !["no_next_step"].includes(t.key));
   const urgent = tiles ? keep(tiles.urgent) : [];
@@ -69,7 +69,7 @@ function oldUnitsCard(c, en, csrf = "", back = "/app/") {
   const o = c.oldUnits;
   // Folds like the app's card: the arrow is the summary's own (app.css: details.card > summary).
   return html`<details class="card" data-today-card="old-units" open>
-  <summary><h2>${en ? `Units to check (${o.total})` : `وحدات محتاجة مراجعة (${o.total})`}</h2></summary>
+  <summary><h2>${en ? `Units to check (${o.total})` : `وحدات محتاجة تحديث (${o.total})`}</h2></summary>
   <div class="stack">
   <p class="muted">${en ? "Nobody has confirmed these for 21 days. Mark each one: still available, sold or archived." : "محدش أكدها بقالها 21 يوم. اختار لكل وحدة: لسه متاحة، اتباعت، أو أرشيف."}</p>
   <ul class="rows">${o.items.map((u) => html`<li><a class="listrow" href="${url(u.code)}"><span><b>${u.code}</b> · ${u.line}</span><span class="muted">${u.hidden ? (en ? "hidden" : "مخفية") : en ? `${u.days} days` : arCount(u.days, "يوم", "يومين", "أيام")}</span></a>${u.hidden ? "" : statusForm(u.code, en, csrf, back)}</li>`)}</ul>

@@ -7,6 +7,10 @@ const crypto = require("crypto");
 const { cssTokens } = require("../domain/brand");
 const { SPRITE } = require("./icons");
 
+// The thin arrows of dropdowns and opening rows (static/ui.css), drawn once; the grey reads on the light and the dark theme.
+const arrow = (d) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7b8a94" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`)}")`;
+const ARROWS = `:root { --arrow-down: ${arrow("m6 9 6 6 6-6")}; --arrow-right: ${arrow("m9 6 6 6-6 6")}; --arrow-left: ${arrow("m15 6-6 6 6 6")}; }`;
+
 const STATIC_DIR = path.join(__dirname, "static");
 const TYPES = {
   ".css": "text/css; charset=utf-8",
@@ -14,6 +18,7 @@ const TYPES = {
   ".svg": "image/svg+xml",
   ".webp": "image/webp",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
   ".json": "application/json",
   ".csv": "text/csv; charset=utf-8",
   ".woff2": "font/woff2"
@@ -104,6 +109,10 @@ const FILES = {
   "icons/icon-192.png": path.join(STATIC_DIR, "icons", "icon-192.png"),
   "icons/icon-512.png": path.join(STATIC_DIR, "icons", "icon-512.png"),
   "icons/maskable-512.png": path.join(STATIC_DIR, "icons", "maskable-512.png"),
+  "icons/badge-96.png": path.join(STATIC_DIR, "icons", "badge-96.png"),
+  // The home page's link preview cards (scripts/brand-images.py).
+  "landing/og-ar.jpg": path.join(STATIC_DIR, "landing", "og-ar.jpg"),
+  "landing/og-en.jpg": path.join(STATIC_DIR, "landing", "og-en.jpg"),
   // F12: a sample developer price sheet to download from the project page.
   "samples/price-sheet-sample.csv": path.join(STATIC_DIR, "samples", "price-sheet-sample.csv"),
   // Guide screenshots for /app/guide
@@ -173,7 +182,7 @@ function loadAssets() {
   const sprite = Buffer.from(SPRITE);
   files["icons.svg"] = { body: sprite, type: TYPES[".svg"], hash: hash(sprite) };
   // brand.css is folded into app.css: one stylesheet request, tokens and faces first.
-  const brand = Buffer.from(cssTokens() + face(400) + face(500) + face(600) + face(700));
+  const brand = Buffer.from(cssTokens() + ARROWS + face(400) + face(500) + face(600) + face(700));
   for (const name of ["app.css", "landing/site.css"]) {
     const merged = Buffer.concat([brand, files[name].body]);
     files[name] = { body: merged, type: TYPES[".css"], hash: hash(merged) };

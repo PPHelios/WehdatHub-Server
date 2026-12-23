@@ -18,7 +18,7 @@ const { icon } = require("../icons");
 const { L } = require("../../lib/copy");
 const { phoneField } = require("../views/phoneHelp");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
-const stamp = (d, lang) => new Date(d).toLocaleString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const stamp = (d, lang) => new Date(d).toLocaleString(lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const PAGE = 50;
 const unitStatus = (status, lang) => ({
   active: L(lang, "نشطة", "Active"),
@@ -73,7 +73,7 @@ async function unitOwnerBlock(pool, viewer, listing, lang, csrf) {
     ? html`<details class="unit-owner-move"><summary>${L(lang, "غيّر المالك", "Change owner")}</summary>
   <form method="post" action="/app/units/${encodeURIComponent(listing.code)}/owner" class="stack" data-owner-move><input type="hidden" name="_csrf" value="${csrf}">
     <label>${L(lang, "كود الليد اللي اشتراها (L-0042)", "Lead who bought it (L-0042)")}<input name="lead" dir="ltr" placeholder="L-0042"></label>
-    <p class="muted small">${L(lang, "أو مالك جديد:", "or a new owner:")}</p>
+    <p class="muted ui-small">${L(lang, "أو مالك جديد:", "or a new owner:")}</p>
     <label>${L(lang, "الاسم", "Name")}<input name="name" dir="auto" maxlength="120"></label>
     ${phoneField(lang, { name: "phone", label: L(lang, "الموبايل", "Mobile") })}
     ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "انقل", "Move") })}
@@ -126,7 +126,7 @@ ${list.rows.length
       const name = phoneOrText(o.name) || L(lang, "بدون اسم", "No name");
       const masked = (o.phones || []).map((p) => Phone.maskPhone(p)).join(" · ");
       return html`<li class="ui-card ui-entity" data-owner="${o.id}">
-  <a class="owner-identity" href="/app/owners/${o.id}"><span><b>${name}</b>${o.code ? html`<small><bdi dir="ltr">${o.code}</bdi></small>` : ""}</span>${o.is_private ? html`<span class="uc-pill tone-accent">⭐ ${L(lang, "VIP", "VIP")}</span>` : ""}</a>
+  <a class="owner-identity" href="/app/owners/${o.id}"><span><b>${name}</b>${o.code ? html`<small><bdi dir="ltr">${o.code}</bdi></small>` : ""}</span>${o.is_private ? Kit.tag({ text: "VIP", tone: "info", icon: "star" }) : ""}</a>
   <div class="ui-facts owner-facts"><span>${icon("units", 16)} <b>${o.unit_count}</b> ${L(lang, "وحدة", Number(o.unit_count) === 1 ? "unit" : "units")}</span>${masked ? html`<span dir="ltr">${phoneLtr(masked)}</span>` : ""}</div>
   ${o.flag ? html`<p class="ui-pill warn">⚠️ ${o.flag}</p>` : ""}
   ${canAdd && (o.pending_rows?.length || o.unit_count === 0) ? html`<div class="ui-entity-acts">${o.pending_rows?.length ? o.pending_rows.map((p) => Kit.button({ href: `/app/units/new?ccRow=${p.rowId}&ccNotes=1`, size: "sm", icon: "home", label: `${L(lang, "إضافة وحدة", "Create unit")} · ${p.sheetTitle}`, data: { "cc-pending": p.rowId } })) : Kit.button({ href: `/app/units/new?ownerId=${o.id}`, size: "sm", icon: "home", label: L(lang, "إضافة وحدة", "Create unit") })}</div>` : ""}
@@ -162,7 +162,7 @@ ${n > 0 || list.more ? html`<div class="row">${n > 0 ? html`${Kit.button({ href:
       title: L(lang, "طلبات تعديل الأسماء", "Name requests"),
       nav: "units",
       body: html`${Kit.pageHeading({ title: L(lang, "طلبات تعديل الأسماء", "Name requests") })}
-${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => html`<li class="ui-card" data-request="${r.id}"><b>${r.code}</b> · ${r.old_value || "—"} ${L(lang, "←", "→")} <b>${r.new_value}</b> <span class="muted small">${r.requested_by_name || ""} · ${stamp(r.created_at, lang)}</span>
+${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => html`<li class="ui-card" data-request="${r.id}"><b>${r.code}</b> · ${r.old_value || "—"} ${L(lang, "←", "→")} <b>${r.new_value}</b> <span class="muted ui-small">${r.requested_by_name || ""} · ${stamp(r.created_at, lang)}</span>
 <form method="post" action="/app/owners/requests/${r.id}" class="row"><input type="hidden" name="_csrf" value="${req.session.csrf}">${Kit.button({ type: "submit", name: "decision", value: "approve", label: L(lang, "موافقة", "Approve") })}${Kit.button({ type: "submit", variant: "quiet", name: "decision", value: "reject", label: L(lang, "رفض", "Reject") })}</form></li>`)}</ul>` : html`<p class="muted">${L(lang, "مفيش طلبات.", "No requests.")}</p>`}`
     });
   });
@@ -218,7 +218,7 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
   </div>
   ${isAgencyOwner(broker) && owner.is_private ? html`<form method="post" action="/app/owners/${owner.id}/portfolio" class="row" data-portfolio><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="value" value="0">${Kit.button({ type: "submit", variant: "quiet", icon: "star", label: L(lang, "شيل الـ VIP", "Remove VIP") })}</form>` : ""}
   ${isAgencyOwner(broker) && !owner.is_private ? html`<form method="post" action="/app/owners/${owner.id}/portfolio" class="stack" data-portfolio><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="value" value="1">
-    <p class="muted small">${L(lang, "الـ VIP بيخفي المالك وبياناته من كل حد غيرك. اختار الوحدات اللي تتخفي كمان:", "VIP hides the owner and their details from everyone but you. Choose which of their units to hide too:")}</p>
+    <p class="muted ui-small">${L(lang, "الـ VIP بيخفي المالك وبياناته من كل حد غيرك. اختار الوحدات اللي تتخفي كمان:", "VIP hides the owner and their details from everyone but you. Choose which of their units to hide too:")}</p>
     ${owner.units.map((u) => html`<label class="row"><input type="checkbox" name="units" value="${u.code}" checked> ${u.code}${u.is_private ? " 🔒" : ""}</label>`)}
     ${Kit.button({ type: "submit", variant: "quiet", icon: "star", label: L(lang, "خليه VIP", "Make VIP") })}</form>` : ""}
   ${owner.last_contacted_at ? html`<p data-owner-last-contact>${L(lang, "آخر تواصل", "Last contacted")}: ${stamp(owner.last_contacted_at, lang)}</p>` : ""}
@@ -231,7 +231,7 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
   <form method="post" action="/app/owners/${owner.id}" class="stack" data-owner-edit><input type="hidden" name="_csrf" value="${req.session.csrf}">
     <label>${L(lang, "الاسم", "Name")}<input name="name" dir="auto" maxlength="120" value="${owner.name || ""}"></label>
     ${phoneField(lang, { name: "phone", label: L(lang, "الموبايل", "Phone"), value: (owner.phones || [])[0] })}
-    <p class="muted small">${L(lang, "التنبيه: سطر واحد بيظهر في القايمة وفوق في صفحة المالك (مثلاً: «بيرد بعد يومين»). الملاحظات: تفاصيل أطول، بتظهر في صفحة المالك تحت التنبيه، ومش بتظهر في القايمة.", "Alert: one line that shows in the owners list and at the top of the owner's page (for example: 'answers slowly'). Notes: longer details, shown on the owner's page below the alert but not in the list.")}</p>
+    <p class="muted ui-small">${L(lang, "التنبيه: سطر واحد بيظهر في القايمة وفوق في صفحة المالك (مثلاً: «بيرد بعد يومين»). الملاحظات: تفاصيل أطول، بتظهر في صفحة المالك تحت التنبيه، ومش بتظهر في القايمة.", "Alert: one line that shows in the owners list and at the top of the owner's page (for example: 'answers slowly'). Notes: longer details, shown on the owner's page below the alert but not in the list.")}</p>
     <label>${L(lang, "تنبيه (سطر واحد)", "Alert (one line)")}<input name="flag" maxlength="200" value="${owner.flag || ""}"></label>
     <label>${L(lang, "ملاحظات (تفاصيل أطول)", "Notes (longer details)")}<textarea name="notes" rows="3" maxlength="2000">${owner.notes || ""}</textarea></label>
     ${Kit.button({ type: "submit", label: L(lang, "حفظ", "Save") })}

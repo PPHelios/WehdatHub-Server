@@ -15,7 +15,7 @@ const { html } = require("../html");
 const { L } = require("../../lib/copy");
 
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
-const when = (d, lang) => new Date(d).toLocaleString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", dateStyle: "short", timeStyle: "short" });
+const when = (d, lang) => new Date(d).toLocaleString(lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" });
 const nameOf = (item, n, lang) => (item.text ? `${n}. ${item.text.replace(/\s+/g, " ").slice(0, 40)}` : L(lang, `${n}. ${item.photos.length} صور`, `${n}. ${item.photos.length} photos`));
 
 const TABS = { all: ["الكل", "All"], unit: ["وحدات", "Units"], lead: ["عملاء", "Clients"], unsure: ["مش واضح", "Not sure"] };

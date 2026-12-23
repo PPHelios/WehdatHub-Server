@@ -51,6 +51,8 @@
   },
   "dependencies": {
     "@google/genai": "3.6.1",
+    "@hot-updater/plugin-core": "1.2.11",
+    "@hot-updater/server": "1.2.11",
     "@supabase/supabase-js": "2.119.2",
     "aws4fetch": "1.0.20",
     "compression": "1.8.2",

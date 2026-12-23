@@ -4,6 +4,7 @@
 const Store = require("../lib/listingStore");
 const Authz = require("../lib/authz");
 const OwnerConfirm = require("../services/ownerConfirm");
+const UnitFixes = require("../services/unitFixes");
 
 function register(api, { pool }) {
   const unitOf = async (req, res) => {
@@ -14,7 +15,12 @@ function register(api, { pool }) {
   };
 
   // Before /units/:code, so "confirm" is not read as a unit code.
-  api.get("/units/confirm", async (req, res) => res.json(await OwnerConfirm.listFor(pool, req.session.broker)));
+  // `fixes` (units with no photos or missing details) came later; an older app ignores it.
+  api.get("/units/confirm", async (req, res) => {
+    const brokerId = UnitFixes.pickBroker(req.session.broker, req.query.broker);
+    const lists = await OwnerConfirm.listFor(pool, req.session.broker, { brokerId });
+    return res.json({ ...lists, fixes: await UnitFixes.listFor(pool, req.session.broker, { brokerId }) });
+  });
 
   api.get("/units/:code/owner-confirm", async (req, res) => {
     const listing = await unitOf(req, res);

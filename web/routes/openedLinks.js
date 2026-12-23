@@ -24,7 +24,7 @@ const STATUS_LABEL = {
 const CHANNEL_LABEL = { all: ["الكل", "All"], whatsapp: ["واتساب", "WhatsApp"], web: ["الموقع", "Website"] };
 const SOURCE_LABEL = { bot: ["من البوت", "From the bot"], web: ["من الموقع", "From the website"], lead: ["من ليد", "From a lead"] };
 
-const when = (d, lang) => (d ? new Date(d).toLocaleString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", dateStyle: "short", timeStyle: "short" }) : "—");
+const when = (d, lang) => (d ? new Date(d).toLocaleString(lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" }) : "—");
 
 function filtersForm({ f, lang, brokers, teamLeads, manager }) {
   const sel = (name, value, options, label) =>
