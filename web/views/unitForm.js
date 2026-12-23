@@ -84,7 +84,7 @@ function unitBox(v, areas, lang, place, opts = {}) {
     <span class="ubox-label" id="ubox-label">${opts.label || L(lang, "المكان والمميزات *", "Place and features *")}</span>
     <div class="ubox-field" data-ubox-field role="group" aria-labelledby="ubox-label">
       <input type="text" class="ubox-input" data-ubox-input autocomplete="off" enterkeyhint="done" aria-autocomplete="list" aria-controls="ubox-list" aria-labelledby="ubox-label"
-        placeholder="${L(lang, "اكتب كمبوند، منطقة، أو ميزة… (مثال: ميفيدا، بحري، روف)", "Type a compound, an area or a feature… (e.g. Mivida, north facing, roof)")}">
+        placeholder="${L(lang, "اكتب كمبوند أو منطقة أو ميزة", "Type a compound, area or feature")}">
     </div>
     <div class="ubox-list" id="ubox-list" data-ubox-list role="listbox" hidden></div>
     <div class="ubox-chips" data-ubox-chips>

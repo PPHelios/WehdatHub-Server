@@ -85,6 +85,9 @@ const LOST_REASONS = [
   ["other", "سبب تاني", "Other"]
 ];
 
+// Icons of the lead list filters, the same as the app's (stage filters carry theirs in the stage label).
+const TAB_ICONS = { all: "📋", overdue: "⏰", due_today: "📅", upcoming: "🗓️", no_next_step: "❓", rotation: "⚡", no_answer: "📵", after_viewing: "💬", calls_today: "📞", overdue_calls: "⏰", viewings_today: "🏠", overdue_viewings: "⏰" };
+
 const pick = (labels, key, lang) => (labels[key] ? labels[key][lang === "en" ? 1 : 0] : key);
 const stageLabel = (stage, lang) => pick(STAGE_LABELS, stage, lang);
 const kindLabel = (kind, lang) => pick(KIND_LABELS, kind, lang);
@@ -191,6 +194,7 @@ function addCairoDays(at, days = 1) {
 const stageAfterContact = (stage) => (stage === "new" ? "contacted" : stage);
 
 module.exports = {
+  TAB_ICONS,
   STAGES,
   CLOSED,
   CLOSED_SQL,
