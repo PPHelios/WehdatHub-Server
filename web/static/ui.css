@@ -1974,7 +1974,8 @@ main .today-info a.listrow { margin: 0; padding: 8px; background: transparent; }
   .home-performance a:nth-child(3) { border: 0; }
   .home-performance .metric-spark { width: 12vw; }
   .home-performance span { font-size: var(--t-caption); }
-  .home-controls .ui-seg a,.agenda-tabs.ui-seg a { padding-inline: 9px; min-height: 38px; }
+  .home-controls .ui-seg a,.agenda-tabs.ui-seg a { padding-inline: 9px; min-height: 38px; white-space: nowrap; }
+  #my-tasks > .row.between,.row.between.home-controls { flex-wrap: wrap; }
   :is(#my-tasks, #start-here) .task:not(.start-row) .agenda-icon { display: none; }
   #my-tasks .actions { gap: 3px; }
   #my-tasks .ui-iconbtn { width: 38px; height: 40px; }

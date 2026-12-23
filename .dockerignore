@@ -18,7 +18,6 @@ docs/*
 *.md
 Dockerfile
 .dockerignore
-render.yaml
 SCHEMA_REFERENCE.sql
 API_CONTRACTS.json
 jsconfig.json

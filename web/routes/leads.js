@@ -63,7 +63,7 @@ const BULK_LEAD = /^(L-\d{4,7}):(\d+)$/;
 const mayBulkAssign = (broker) => !isCrmOwner(broker) && (isManager(broker) || isTeamLead(broker)) &&
   (!broker.workspace || require("../../domain/segments").allows(broker.workspace, "assignLeads"));
 /** The ⓘ beside a WhatsApp send: the message with {placeholders} for what it fills in (in the client's language). */
-const tip = (text, lang) => html`<details class="tip"><summary aria-label="${L(lang, "شكل الرسالة", "What the message looks like")}">ⓘ</summary><p>${text}</p></details>`;
+const tip = (text, lang) => html`<details class="tip"><summary aria-label="${L(lang, "شكل الرسالة", "What the message looks like")}">${icon("help", 18)}</summary><div class="tip-body"><p>${text}</p></div></details>`;
 const clientLangOf = (lead, lang) => (lead.lang === "en" || lead.lang === "ar" ? lead.lang : lang);
 // The time picker's hours (Cairo) and a safe datetime-local value from a query string.
 const PICK_HOURS = [9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21];
@@ -969,7 +969,7 @@ ${Stages.WANTS_UNIT.includes(lead.kind) || requests.length
             u.compound || u.district || "",
             isPrimary ? L(lang, "سعر مطور", "Developer catalogue") : (days !== null ? (days === 0 ? L(lang, "اتحدثت النهاردة", "Updated today") : L(lang, `آخر تحديث من ${days} يوم`, `Last updated ${days}d ago`)) : "")
           ].filter(Boolean).join(" · ");
-          return html`<li data-match="${u.code}">${Kit.checkbox({ name: "code", value: u.code, label: "", attrs: { class: "pick", form: "shortlist", "aria-label": u.code } })}<a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a>${meta ? html` <span class="ui-muted">· ${meta}</span>` : ""} ${reasonTags(reasonsFor(r.filters, u, lang), lang)} <form method="post" action="${path}/send" class="inline" target="_blank">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "ابعت للعميل", "Send to client"), variant: "quiet", size: "sm", icon: "chat" })}</form> <form method="post" action="${path}/send/confirm" class="inline">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "اتأكدت إنها اتبعتت", "Confirm sent"), variant: "quiet", size: "sm", icon: "check" })}</form> ${tip(templatesFor(clientLangOf(lead, lang)).unit, lang)}</li>`;
+          return html`<li data-match="${u.code}">${Kit.checkbox({ name: "code", value: u.code, label: L(lang, "اختار", "Select"), attrs: { class: "pick", form: "shortlist", "aria-label": `${L(lang, "اختار", "Select")} ${u.code}` } })}<a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a>${meta ? html` <span class="ui-muted">· ${meta}</span>` : ""} ${reasonTags(reasonsFor(r.filters, u, lang), lang)} <form method="post" action="${path}/send" class="inline" target="_blank">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "ابعت للعميل", "Send to client"), variant: "quiet", size: "sm", icon: "chat" })}</form> <form method="post" action="${path}/send/confirm" class="inline">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "اتأكدت إنها اتبعتت", "Confirm sent"), variant: "quiet", size: "sm", icon: "check" })}</form> ${tip(templatesFor(clientLangOf(lead, lang)).unit, lang)}</li>`;
         }
       )}</ul>`
     : ""}</li>`;

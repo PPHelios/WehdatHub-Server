@@ -47,9 +47,9 @@ const HTMX_CONFIG = { includeIndicatorStyles: false, allowEval: false, allowScri
 
 /**
  * Full page. lang "ar" renders RTL; assets(name) gives the versioned static path.
- * @param {Object} p - { title, lang, body, assets, csrf, broker, nav, head, robots, unread }
+ * @param {Object} p - { title, lang, body, assets, csrf, broker, nav, help, head, robots, unread }; help = the "?" tip's key when it is not nav
  */
-function layout({ title, lang = "ar", body, assets, csrf = null, broker = null, nav = null, head = null, robots = "noindex, nofollow", scripts = true, manifest = true, theme = false, unread = 0, langSwitch = false, path = "", aiOff = [], planBanner = null, analyticsId = null }) {
+function layout({ title, lang = "ar", body, assets, csrf = null, broker = null, nav = null, help = undefined, head = null, robots = "noindex, nofollow", scripts = true, manifest = true, theme = false, unread = 0, langSwitch = false, path = "", aiOff = [], planBanner = null, analyticsId = null }) {
   const en = lang === "en";
   const crm = Boolean(broker) && require("../lib/authz").isCrmOwner(broker);
   const tab = broker ? (crm ? crmTabOf(path) : tabOf(path, nav)) : null;
@@ -106,9 +106,10 @@ const BACK = { search: "/app/search", units: "/app/units", leads: "/app/leads", 
 /** Onboarding: the "?" of the top bar on a main screen (3-4 steps, domain/onboarding.js). */
 function screenTip(nav, lang) {
   const en = lang === "en";
+  const { tip, GUIDES } = require("../domain/onboarding");
   const { icon } = require("./icons");
-  const steps = (nav && require("../domain/onboarding").tip(nav, lang)) || [];
-  return html`<details class="tip"${steps.length ? html` data-tip="${nav}"` : ""}><summary class="iconbtn" title="${en ? "Help" : "مساعدة"}" aria-label="${steps.length ? (en ? "How this page works" : "إزاي الصفحة دي بتشتغل") : en ? "Help" : "مساعدة"}">${icon("help", 22)}</summary><div class="tip-body">${steps.length ? html`<b>${en ? "How it works" : "إزاي تستخدمها"}</b><ol>${steps.map((s) => html`<li>${s}</li>`)}</ol>` : ""}<a href="/app/report">${icon("bug", 18)} ${en ? "Report a problem" : "بلّغ عن مشكلة"}</a></div></details>`;
+  const steps = (nav && tip(nav, lang)) || [];
+  return html`<details class="tip"${steps.length ? html` data-tip="${nav}"` : ""}><summary class="iconbtn" title="${en ? "Help" : "مساعدة"}" aria-label="${steps.length ? (en ? "How this page works" : "إزاي الصفحة دي بتشتغل") : en ? "Help" : "مساعدة"}">${icon("help", 22)}</summary><div class="tip-body">${steps.length ? html`<b>${en ? "How it works" : "إزاي تستخدمها"}</b><ol>${steps.map((s) => html`<li>${s}</li>`)}</ol>` : ""}${GUIDES[nav] ? html`<span class="tip-more"><a href="/app/guide?page=${GUIDES[nav]}">${icon("book", 18)} ${en ? "The guide, with pictures" : "الشرح بالصور"}</a></span>` : ""}<a href="/app/report">${icon("bug", 18)} ${en ? "Report a problem" : "بلّغ عن مشكلة"}</a></div></details>`;
 }
 
 /** One slim row above the page: Back, on pages below a bottom-bar place. The screen's "?" tip is in the top bar. */
@@ -349,7 +350,7 @@ function themeToggle(lang) {
   return html`<button type="button" class="iconbtn theme-toggle" data-theme-toggle aria-label="${en ? "Switch theme" : "تبديل المظهر"}"><span class="ico-sun">${icon("sun", 20)}</span><span class="ico-moon">${icon("moon", 20)}</span></button>`;
 }
 
-function topBar({ broker, nav, lang, unread = 0, tab = null }) {
+function topBar({ broker, nav, help = nav, lang, unread = 0, tab = null }) {
   const en = lang === "en";
   const { icon } = require("./icons");
   const TestRole = require("../lib/testRole");
@@ -359,7 +360,7 @@ function topBar({ broker, nav, lang, unread = 0, tab = null }) {
   <a class="desk-profile" href="/app/settings"><span>${Array.from(broker.name || "")[0]}</span>${broker.name}</a>` : ""}
   ${broker && TestRole.canSwitch(broker) ? testRoleForm(broker, lang) : ""}
   ${broker && TestRole.canSwitch(broker) ? testActForm(broker, lang) : ""}
-  ${broker ? screenTip(nav, lang) : ""}
+  ${broker ? screenTip(help, lang) : ""}
   ${themeToggle(lang)}
   ${broker
     ? html`<a class="iconbtn bell" id="inbox-bell" href="/app/notifications" aria-label="${en ? "Notifications" : "التنبيهات"}${unread ? ` (${unread > 99 ? "99+" : unread})` : ""}"${nav === "notifications" ? raw(' aria-current="page"') : ""}>${icon("bell")}${unread ? html`<span class="badge" data-unread="${unread}">${unread > 99 ? "99+" : unread}</span>` : ""}</a>

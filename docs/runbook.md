@@ -1,16 +1,16 @@
 # WehdatHub runbook (admin and deploy)
 
-One Node service (production: Coolify on OCI, section 2a; Render only forwards the old address) runs everything: the WhatsApp webhook, the broker web app (`/app/`) and the public unit pages (`/<agency-slug>/<unit-code>?s=<token>`). It talks to Postgres (`wehdathub-db`) and Storage (R2; Supabase Storage as the rollback), the WhatsApp Cloud API (Meta) and Gemini. Architecture details: `ARCHITECTURE_MANIFEST.md`; features: `FEATURE_REGISTRY.md`.
+One Node service (production: Coolify on OCI, section 2a) runs everything: the WhatsApp webhook, the broker web app (`/app/`) and the public unit pages (`/<agency-slug>/<unit-code>?s=<token>`). It talks to Postgres (`wehdathub-db`) and Storage (R2; Supabase Storage as the rollback), the WhatsApp Cloud API (Meta) and Gemini. Architecture details: `ARCHITECTURE_MANIFEST.md`; features: `FEATURE_REGISTRY.md`.
 
 ## 1. Environment variables
 
-Secrets are set in Coolify (`wehdathub-app` → Environment Variables); `render.yaml` only lists the old Render ones. In production (`NODE_ENV=production`) the service refuses to start without the required ones; the log line is `Startup failed: Missing required environment variables: …`.
+Secrets are set in Coolify (`wehdathub-app` → Environment Variables). In production (`NODE_ENV=production`) the service refuses to start without the required ones; the log line is `Startup failed: Missing required environment variables: …`.
 
 | Variable | Required | Default | What it is |
 | :--- | :--- | :--- | :--- |
 | `NODE_ENV` | yes | — | `production` on Render (set by the blueprint). |
 | `DATABASE_URL` | yes | — | Postgres connection string of `wehdathub-db` on OCI (Coolify, section 2a; internal address, no public port). Copy it from `wehdathub-app` → environment variables in Coolify. Never paste it in chat or commit it. |
-| `PUBLIC_BASE_URL` | yes* | `RENDER_EXTERNAL_URL` | Every link the app sends (sign-in links, "refine and see all", client share links, OG tags) is built from it. Must be `https://`. *While unset, Render's own `RENDER_EXTERNAL_URL` (`https://<service>.onrender.com`) is used. Live today: `https://wehdathub.onrender.com` (Render service `wehdathub`, `srv-dbf6v7l9fdbs739215mg`, since 2026-10-25; the old `whatsapp-broker-bot` service is suspended and must stay so, or its boot pulls the Telegram webhook back). Set it to the custom domain once one points at Render: every new link moves; links already sent keep their old host. |
+| `PUBLIC_BASE_URL` | yes* | `RENDER_EXTERNAL_URL` | Every link the app sends (sign-in links, "refine and see all", client share links, OG tags) is built from it. Must be `https://`. *While unset, Render's own `RENDER_EXTERNAL_URL` (`https://<service>.onrender.com`) is used. Live today: `https://wehdathub.com`. Changing it moves every new link; links already sent keep their old host. |
 | `TELEGRAM_BOT_TOKEN` | for Telegram | — | The bot's token from @BotFather. Set it yourself in Coolify; never paste it in chat. Without it the Telegram bot is off. |
 | `TELEGRAM_WEBHOOK_SECRET` | with the token | — | A random string (`node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`) given to `setWebhook`; Telegram echoes it in `X-Telegram-Bot-Api-Secret-Token` and every other request is refused. The server registers the webhook with it on every start (`lib/tgSetup.js`), so changing it only needs a redeploy. |
 | `TELEGRAM_BOT_USERNAME` | with the token | — | The bot's @username (without @), used to build the brokers' `t.me/<bot>?start=…` start links. |
@@ -69,7 +69,6 @@ Secrets are set in Coolify (`wehdathub-app` → Environment Variables); `render.
 | `ALERT_EVERY_MIN` | no | `60` | At most one alert per distinct error (fingerprint) in this many minutes. Bug reports always alert. |
 | `STORAGE_CLEANUP_DELETE` | no | off | The weekly storage check only reports unused photo files (the owner gets a system alert). Set to `true` to let it delete them (files older than a week, 200 per run). |
 | `SCHEDULER_TICK_MS` | no | `60000` | How often each instance looks for due jobs (at least 5000). Each job still runs on one instance at a time. |
-| `FORWARD_TO` | no | `https://wehdathub.com` | Only for the temporary Render forwarder (`node scripts/render-forwarder.js`, Render start command after the move to OCI): every request to the old `wehdathub.onrender.com` is passed unchanged to this site, so released app builds and old client links keep working. Remove the Render service once `APP_MIN_VERSION` forces the app build that uses `wehdathub.com`. |
 | `DEMO_LOGIN_ENABLED` | no | off | `true` turns on the store-review demo sign-in. Off unless set to exactly `true`. Turn it off after the review. While on, the demo broker's AI calls are refused (`AI_OFF`, `lib/ai.js`), so it uses the manual forms and never spends credits. |
 | `DEMO_LOGIN_PHONE` | with demo on | — | Normalised phone of the one demo broker (e.g. `201044556666`). The fixed code works for this number only. |
 | `DEMO_LOGIN_CODE` | with demo on | — | The fixed six-digit code for the demo broker. Keep it only in Coolify, never in the repo. |
@@ -88,12 +87,11 @@ Secrets are set in Coolify (`wehdathub-app` → Environment Variables); `render.
 | `SUPPORT_TELEGRAM` | no | off | The owner's Telegram username. When set, every signed-in page footer shows "Talk to a person" linking to `t.me/<username>`. 5-32 letters, digits or `_` (a leading `@` is dropped); anything else stops the server at start with a clear message. |
 | `OWNER_BROKER_IDS` | no | empty | Broker ids (comma-separated UUIDs) of the product owner. Only they see the app tracking dashboard at `/app/owner` (weekly active agencies and brokers, units/leads/deals, AI cost per agency, errors). Everyone else gets a 404 there. |
 
-## 2. Render
+## 2. Deploys
 
-* **Blueprint:** `render.yaml` (web service `aqarchat`, Starter, Frankfurt, `npm ci --omit=dev`, `node scripts/render-forwarder.js`, health check `/health`). Since the move to OCI it only forwards `wehdathub.onrender.com` to `https://wehdathub.com`; keep its environment free of secrets (no `DATABASE_URL`, no `TELEGRAM_BOT_TOKEN`). **Resume restarts the last deploy unchanged:** after changing the start command, use Manual Deploy → Deploy latest commit.
+The old Render service and its `wehdathub.onrender.com` address are retired (2026-12-23); the only address is `https://wehdathub.com`.
+
 * **Deploys:** the `deploy` job in `.github/workflows/test.yml` asks Coolify to deploy after the tests pass on `main`. It needs the GitHub secrets `COOLIFY_DEPLOY_URL` and `COOLIFY_TOKEN`; once they are set, turn Coolify's auto deploy off. While auto deploy is still on, every push to `main` goes live at once, tested or not. A deploy is healthy when `/health` answers `{"status":"healthy"}`. During a deploy the old instance drains: webhooks get 503 (Meta retries) for up to 25 s.
-* **Sizing:** start on Starter. Move to Standard if the Metrics tab shows peak memory above about 400 MB for days.
-* **Logs:** Render → service → Logs. Lines are JSON (`level`, `msg`, `agencyId`, `brokerId`); phone numbers are masked and tokens redacted.
 * **Webhook URL in Meta:** `<PUBLIC_BASE_URL>/webhook`, verify token = `WHATSAPP_VERIFY_TOKEN`, field `messages`.
 * **Docker / Coolify (alternative to Render):** the root `Dockerfile` (`node:24-bookworm-slim`, multi-arch, so ARM64 servers work) runs `node server.js` as the `node` user on port 3000 with a `/health` check. Set the same env vars in Coolify, including `PUBLIC_BASE_URL` (there is no `RENDER_EXTERNAL_URL` fallback off Render). The disk is still treated as ephemeral: files go to Supabase or R2, never to the container.
 
