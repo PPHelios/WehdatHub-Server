@@ -2263,7 +2263,7 @@ details.ui-card.is-collapsible[open] > summary { margin-block-end: var(--ui-3); 
 /* Head and main button share the first line, opened or not; the steps open under both, full width, two to a line. */
 main :is(#my-tasks, #start-here) .start-row { --start-go: 5.75rem; position: relative; display: block; }
 .start-row > .ui-btn { position: absolute; inset-block-start: 10px; inset-inline-end: 6px; inline-size: var(--start-go); padding-inline: 4px; justify-content: center; }
-.start-row > a.grow, .start-row > .grow > summary { padding-inline-end: calc(var(--start-go) + var(--ui-2)); }
+.start-row > a.grow, .start-row > .grow > summary { margin-inline-end: calc(var(--start-go) + var(--ui-2)); }
 .start-row .ui-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); }
 .start-row .ui-row :is(form, .ui-btn) { inline-size: 100%; margin: 0; justify-content: center; }
 main .start-row > a.grow, .start-row > .grow > summary { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; min-block-size: 44px; }
