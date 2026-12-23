@@ -116,7 +116,7 @@
  "/sources": "api:/sources",
  "/campaigns": "api:/campaigns",
  "/campaigns/:id": "api:/campaigns/:id",
- "/add-teammate": "web-only: upgrade card of a lone owner (the app's invite screen is InviteScreen)",
+ "/add-teammate": "web-only: seat-aware invite or upgrade for a lone owner (the app's invite screen is InviteScreen)",
  "/team": "api:/team",
  "/tg": "web-only: Telegram mini app entry",
  "/unit-reports": "api:/unit-reports",

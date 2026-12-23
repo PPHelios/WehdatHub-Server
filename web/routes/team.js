@@ -277,10 +277,11 @@ function policyCard({ policy, viewer, lang, notice = null }) {
 function styleCard(viewer, lang) {
   const ws = viewer?.workspace;
   if (!ws || ws.mode === "agency" || !isAgencyOwner(viewer)) return "";
-  const on = (v) => (ws.teamStyle === v ? html` checked` : "");
+  const on = (v) => (ws.teamWorkflowConfigured && ws.teamStyle === v ? html` checked` : "");
   return html`<form method="post" action="/app/team/style" class="ui-card stack ui-compact-form" data-team-style>
   <div class="ui-card-head"><h2>${icon("settings", 19)} ${L(lang, "طريقة شغل الفريق", "How the team works")}</h2></div>
-  <label class="ui-setting-option"><input type="radio" name="style" value="shared"${on("shared")}><span>${L(lang, "فريق مشترك", "Shared team")}<small>${L(lang, "كل البروكرز بيشوفوا كل الوحدات والليدز.", "Brokers can see all units and leads.")}</small></span></label>
+  ${ws.teamWorkflowConfigured ? "" : html`<p data-style-setup>${L(lang, "اختار طريقة شغل الفريق واحفظها لتفعيلها.", "Choose how your team works and save to activate it.")}</p>`}
+  <label class="ui-setting-option"><input type="radio" name="style" required value="shared"${on("shared")}><span>${L(lang, "فريق مشترك", "Shared team")}<small>${L(lang, "كل البروكرز بيشوفوا كل الوحدات والليدز.", "Brokers can see all units and leads.")}</small></span></label>
   <label class="ui-setting-option"><input type="radio" name="style" value="structured"${on("structured")}><span>${L(lang, "المالك بيدير الصلاحيات", "Owner-managed access")}<small>${L(lang, "المالك بيحدد كل بروكر يشوف إيه.", "The owner chooses what each broker can see.")}</small></span></label>
   ${Kit.button({ type: "submit", label: L(lang, "احفظ", "Save") })}
 </form>`;
@@ -310,7 +311,7 @@ ${tabs("team_tab", [
   ${active === 0 ? html`<p class="ui-card guided-empty">${L(lang, "مفيش أعضاء شغالين دلوقتي. تقدر تدعو عضو جديد أو تراجع الموقوفين.", "No active members yet. Invite someone or review deactivated members.")}</p>` : ""}
 <p class="muted">${L(lang, "الإيقاف بيقفل دخوله فوراً وبيرجّع الليدز بتاعه للمديرين. الموقوفين في تاب «الموقوفين»: تقدر ترجّعهم أو تمسحهم نهائي.", "Deactivating signs them out at once and returns their leads to the managers. Deactivated members are in the Deactivated tab, where you can bring them back or delete them for good.")}</p>
 <p class="muted">${L(lang, "سرعة الرد: متوسط الدقايق من ما الليد يتسلم لحد أول مكالمة، للليدز اللي حد تاني سلّمهم.", "Speed to lead: median minutes from a lead being given to the first contact, for leads someone else gave them.")}</p>`],
-  [L(lang, "توزيع الليدز والقواعد", "Lead rules"), html`${can(viewer, "leadRules") ? html`${routingCard(routing, lang)}${rulesCard(rules, lang, viewer?.workspace)}` : ""}${policyCard({ policy, viewer, lang })}`],
+  [L(lang, "توزيع الليدز والقواعد", "Lead rules"), html`${can(viewer, "leadRouting") ? routingCard(routing, lang) : ""}${can(viewer, "leadRules") ? rulesCard(rules, lang, viewer?.workspace) : ""}${policyCard({ policy, viewer, lang })}`],
   [L(lang, `الموقوفين (${team.length - active})`, `Deactivated (${team.length - active})`), html`<section class="team-section-head"><div><h2>${L(lang, "الأعضاء الموقوفين", "Deactivated members")}</h2><p class="muted">${L(lang, "تقدر ترجّع الحساب أو تمسحه نهائيًا لو ملوش صفقات أو وحدات.", "Restore an account or permanently remove it if it has no deals or listings.")}</p></div></section><ul class="members">${team.filter((b) => !b.is_active).map((b) => memberCard(b, lang, speed, today, now, viewer, []))}</ul>${team.length === active ? html`<p class="ui-card guided-empty">${L(lang, "مفيش أعضاء موقوفين.", "No deactivated members.")}</p>` : ""}`]
 ], { open: tab, cls: "ui-panel-tabs" })}</div>`;
 }
@@ -361,12 +362,13 @@ function register(web, { pool, page }) {
     return render(req, res, { notice, link: r.url ? linkCard(r.broker, r.url, req.session.agency.name, lang) : null });
   });
 
-  // A lone owner's "Add a teammate" row: the upgrade card (no prices for anyone else).
+  // Use the same seat allowance as the transactional invite check.
   web.get("/add-teammate", async (req, res, next) => {
     if (!isAgencyOwner(req.session.broker)) return next();
     const lang = langOf(req);
-    const seats = (await require("../../services/billing").allowance(pool, req.session.broker.agency_id)).seats.limit;
-    return page(req, res, { title: L(lang, "ضيف زميل", "Add a teammate"), nav: "settings", body: html`<div class="team-page"><header class="team-heading">${Kit.pageHeading({ title: L(lang, "إضافة عضو", "Add a teammate") })}</header>${upgradeCard(lang, seats)}</div>` });
+    const { seats } = await require("../../services/billing").allowance(pool, req.session.broker.agency_id);
+    if (seats.used < seats.limit) return render(req, res, { invite: {} });
+    return page(req, res, { title: L(lang, "ضيف زميل", "Add a teammate"), nav: "settings", body: html`<div class="team-page"><header class="team-heading">${Kit.pageHeading({ title: L(lang, "إضافة عضو", "Add a teammate") })}</header>${upgradeCard(lang, seats.limit)}</div>` });
   });
 
   // Owner only: how a team below the agency tier works (services/team.js setTeamStyle).
