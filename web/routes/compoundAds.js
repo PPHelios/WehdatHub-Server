@@ -11,6 +11,7 @@ const Dash = require("../../services/dashboards");
 const Ads = require("../../services/compoundAds");
 const { warningsBox } = require("../views/adWarnings");
 const { html, raw } = require("../html");
+const { icon } = require("../icons");
 const { L } = require("../../lib/copy");
 
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
@@ -62,7 +63,7 @@ ${Kit.pager({ page: r.page, pages: r.pages, lang, link: (n) => link({ page: Stri
     if (!queue.pending.length) return "";
     const fields = (v) => html`<dl class="stack">${Ads.FIELDS.filter((f) => v[f]).map((f) => html`<dt class="muted ui-small">${names[f]}</dt><dd dir="${f.endsWith("_ar") ? "rtl" : "ltr"}">${v[f]}</dd>`)}${v.hashtags?.length ? html`<dt class="muted ui-small">${L(lang, "هاشتاجات", "Hashtags")}</dt><dd dir="auto">${v.hashtags.join(" ")}</dd>` : ""}</dl>`;
     return html`<section class="stack" id="review" data-review>
-  <h2>📝 ${L(lang, "نسخ المكاتب للمراجعة", "Agency versions to review")}</h2>
+  <h2>${icon("clipboard", 16)} ${L(lang, "نسخ المكاتب للمراجعة", "Agency versions to review")}</h2>
   <p class="muted ui-small">${L(lang, `${queue.agencies} مكتب عامل نسخته للكمبوند ده. اسم الشركة مش ظاهر عشان المراجعة تبقى على النص بس.`, `${queue.agencies} agencies keep their own version of this compound. Agency names are hidden so the review is about the text only.`)}</p>
   ${queue.pending.map((v, i) => html`<article class="ui-card stack" data-review-item>
     <h3>${L(lang, `نسخة ${i + 1}`, `Version ${i + 1}`)} <span class="muted ui-small">· ${new Date(v.updated_at).toISOString().slice(0, 10)}${v.based_on_version ? ` · ${L(lang, "مبنية على", "based on")} v${v.based_on_version}` : ""}</span></h3>
@@ -89,7 +90,7 @@ ${Kit.pager({ page: r.page, pages: r.pages, lang, link: (n) => link({ page: Stri
     const saved = req.query.saved === "1";
     const shown = warnings || (saved ? Ads.warningsFor(c) : null);
     const area = (f, rows) => html`<label class="stack">${names[f]} <span class="muted ui-small">(${Ads.MAX[f]})</span><textarea name="${f}" rows="${rows}" maxlength="${Ads.MAX[f]}" dir="${f.endsWith("_ar") ? "rtl" : "ltr"}">${v[f] || ""}</textarea></label>`;
-    const notes = { adopted: L(lang, "✅ اتعتمدت في مشاريع المطورين.", "✅ Adopted into the library."), dismissed: L(lang, "اتجاهلت.", "Dismissed.") };
+    const notes = { adopted: L(lang, "اتعتمدت في مشاريع المطورين.", "Adopted into the library."), dismissed: L(lang, "اتجاهلت.", "Dismissed.") };
     return page(req, res, { title: name(c, lang), nav: "ownerlibrary", body: html`${Kit.pageHeading({ title: name(c, lang), description: [c.name_en, c.name_ar, c.developer, lang === "en" ? c.district_en : c.district_ar].filter(Boolean).join(" · ") + (c.version ? ` · v${c.version}` : "") })}
 ${error ? Kit.notice({ tone: "bad", text: ERRORS(lang)[error] || error }) : ""}
 ${notes[req.query.reviewed] ? Kit.notice({ tone: "ok", text: notes[req.query.reviewed], data: { reviewed: req.query.reviewed } }) : ""}

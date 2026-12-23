@@ -118,7 +118,7 @@ ${error ? Kit.notice({ tone: "bad", data: { "assistant-error": error }, text: Ai
     <label class="row assistant-mode-pick">${L(lang, "الوضع", "Mode")}
       <select name="mode">${MODES.map((value) => html`<option value="${value}"${value === (mode || "auto") ? html` selected` : ""}>${L(lang, ...MODE_LABELS[value])}</option>`)}</select>
     </label>
-    <button type="submit" data-ai="ask" data-no-tg-main>${L(lang, "اسأل", "Ask")}<span class="spin" aria-hidden="true"></span></button>
+    ${Kit.button({ label: html`${L(lang, "اسأل", "Ask")}<span class="spin" aria-hidden="true"></span>`, data: { ai: "ask", "no-tg-main": true } })}
   </div>
   <p class="muted ui-note">${L(lang, `تلقائي بيبدأ ببلاش، ولو احتاج ذكاء اصطناعي بيحسب ${Credits.costOf("assistant")} رصيد.`, `Auto starts free and only uses ${Credits.costOf("assistant")} credits if AI is needed.`)}</p>
 </form>

@@ -261,7 +261,7 @@ function editDialogForm(imp, i, cells, lang, extra, { chat = false, missing = []
   return html`<form method="post" action="/app/import/${imp.id}/edit/${i.row}" id="edit-${i.row}" class="stack" data-unit-edit-form>
   <input type="hidden" name="_csrf" value="${extra.csrf || ""}">
   <h2>${icon("edit", 18)} ${L(lang, "تعديل الوحدة قبل الحفظ", "Edit the unit before saving")} <span class="muted">${chat ? L(lang, "بوست", "Post") : L(lang, "صف", "Row")} ${chat ? i.row : i.sheet_row || i.row}</span></h2>
-  ${i.kind === "invalid" && i.reasons?.length ? html`<div class="uc-alert" role="alert">⛔ ${i.reasons.join(" · ")}</div>` : ""}
+  ${i.kind === "invalid" && i.reasons?.length ? html`<div class="uc-alert" role="alert">${icon("stop", 16)} ${i.reasons.join(" · ")}</div>` : ""}
   ${chat ? original : ""}
   ${importEditor({ cells, areas: extra.areas || [], place: (extra.places || new Map()).get(i.row) || null, lang, missing })}
   <div class="row">${Kit.button({ label: L(lang, "احفظ التعديل وراجع تاني", "Save the edit and review again") })}${Kit.button({ label: L(lang, "إغلاق", "Close"), type: "button", variant: "quiet", data: { "edit-close": true } })}</div>
@@ -317,7 +317,7 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
     // photo choices are not touched by the edit (they are re-read from the page, ticked as before the reload).
     return html`${open}
   <dialog class="edit-dialog" data-edit-dialog="${i.row}"><div class="stack">
-  <h2>✏️ ${L(lang, "تعديل الوحدة قبل الحفظ", "Edit the unit before saving")}</h2>
+  <h2>${icon("edit", 16)} ${L(lang, "تعديل الوحدة قبل الحفظ", "Edit the unit before saving")}</h2>
   ${fields.map((k) => field(i, k))}
   <div class="row">${Kit.button({ label: L(lang, "احفظ التعديل وراجع تاني", "Save the edit and review again"), attrs: { form: `edit-${i.row}` } })}${Kit.button({ label: L(lang, "إغلاق", "Close"), type: "button", variant: "quiet", data: { "edit-close": true } })}</div></div></dialog>`;
   };
@@ -327,7 +327,7 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
   const originalOf = (i) => { const p = (imp.payload.posts || [])[i.row - 1] || {}; return String(p.orig || p.text || (cellsOf.get(i.row) || {}).description || "").trim(); };
   const originalBox = (i, open) => {
     const text = originalOf(i);
-    return text ? html`<details class="ie-original" data-original="${i.row}"${open ? raw(" open") : ""}><summary>💬 ${L(lang, "الرسالة الأصلية", "Original message")}</summary><p dir="auto">${text}</p></details>` : "";
+    return text ? html`<details class="ie-original" data-original="${i.row}"${open ? raw(" open") : ""}><summary>${icon("chat", 16)} ${L(lang, "الرسالة الأصلية", "Original message")}</summary><p dir="auto">${text}</p></details>` : "";
   };
   // A chat unit's window is in the page. An Excel row's window is fetched when its button is pressed (editDialogForm below): 50 rows
   // of windows made every tab and page change render and send half a megabyte nobody had asked for.
@@ -347,7 +347,7 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
   const moveToUnit = (i, k) => {
     const at = movable.indexOf(i.row);
     const btn = (dir, to, icon, label) => (to === undefined ? "" : html`${Kit.button({ label: icon, formaction: `/app/import/${imp.id}/photo-move`, name: "move", value: `${i.row}:${k}:${dir}`, variant: "quiet", size: "sm", data: { "photo-move": true }, attrs: { formmethod: "post", title: label, "aria-label": label } })}`);
-    return html`<span class="row move-unit">${btn("prev", movable[at - 1], "⤴", L(lang, `انقلها لبوست ${movable[at - 1]}`, `Move to post ${movable[at - 1]}`))}${btn("next", movable[at + 1], "⤵", L(lang, `انقلها لبوست ${movable[at + 1]}`, `Move to post ${movable[at + 1]}`))}</span>`;
+    return html`<span class="row move-unit">${btn("prev", movable[at - 1], "↑", L(lang, `انقلها لبوست ${movable[at - 1]}`, `Move to post ${movable[at - 1]}`))}${btn("next", movable[at + 1], "↓", L(lang, `انقلها لبوست ${movable[at + 1]}`, `Move to post ${movable[at + 1]}`))}</span>`;
   };
   // A chat post's photos: tick the ones to keep, and (for a unit that will be updated) the ones it has to remove, up to 15.
   const photosOf = (i) => {
@@ -363,9 +363,9 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
     const isOn = (k, pos) => (choice ? choice.keep.includes(k) : pos < slots);
     return html`<div class="stack" data-photo-pick="${i.row}" data-max="${MAXP}" data-have="${have.length}">
   <input type="hidden" name="picked_${i.row}" value="1" form="apply-form">
-  <p>📷 ${L(lang, `${mine.length} صورة جديدة${have.length ? ` · الوحدة فيها ${have.length}` : ""} (الحد 15)`, `${mine.length} new photos${have.length ? ` · the unit has ${have.length}` : ""} (max 15)`)}</p>
+  <p>${icon("photos", 16)} ${L(lang, `${mine.length} صورة جديدة${have.length ? ` · الوحدة فيها ${have.length}` : ""} (الحد 15)`, `${mine.length} new photos${have.length ? ` · the unit has ${have.length}` : ""} (max 15)`)}</p>
   <p class="muted">${L(lang, "اسحب الصورة أو استخدم الأسهم لترتيبها: الأولى هي صورة الغلاف. علّم اللي تتحفظ (لحد 15).", "Drag a photo or use the arrows to order them: the first is the cover. Tick the ones to keep (up to 15).")}</p>
-  <ol class="photo-order photo-grid" data-sortable>${order.map((k, pos) => html`<li draggable="true"><label class="thumb"><input type="checkbox" form="apply-form" name="keep_${i.row}" value="${k}"${isOn(k, pos) ? raw(" checked") : ""}><img src="${mine[k].url}" alt="" width="96" height="96" loading="lazy">${mine[k].same_as ? html`<span class="warn">⚠️ ${mine[k].same_as}</span>` : ""}</label>${moveToUnit(i, k)}<span class="row move">${Kit.button({ label: lang === "en" ? "◀" : "▶", type: "button", variant: "quiet", size: "sm", data: { move: "up" }, attrs: { "aria-label": L(lang, "قبل", "Earlier") } })}${Kit.button({ label: lang === "en" ? "▶" : "◀", type: "button", variant: "quiet", size: "sm", data: { move: "down" }, attrs: { "aria-label": L(lang, "بعد", "Later") } })}</span></li>`)}</ol>
+  <ol class="photo-order photo-grid" data-sortable>${order.map((k, pos) => html`<li draggable="true"><label class="thumb"><input type="checkbox" form="apply-form" name="keep_${i.row}" value="${k}"${isOn(k, pos) ? raw(" checked") : ""}><img src="${mine[k].url}" alt="" width="96" height="96" loading="lazy">${mine[k].same_as ? html`<span class="warn">${icon("warn", 16)} ${mine[k].same_as}</span>` : ""}</label>${moveToUnit(i, k)}<span class="row move">${Kit.button({ label: lang === "en" ? "‹" : "›", type: "button", variant: "quiet", size: "sm", data: { move: "up" }, attrs: { "aria-label": L(lang, "قبل", "Earlier") } })}${Kit.button({ label: lang === "en" ? "›" : "‹", type: "button", variant: "quiet", size: "sm", data: { move: "down" }, attrs: { "aria-label": L(lang, "بعد", "Later") } })}</span></li>`)}</ol>
   ${have.length ? html`<details><summary>${L(lang, "صور الوحدة الحالية: علّم اللي تتشال", "The unit's current photos: tick the ones to remove")}</summary><div class="row thumbs">${have.map((x) => html`<label class="thumb"><input type="checkbox" form="apply-form" name="drop_${i.row}" value="${x.id}"${choice?.drop?.includes(x.id) ? raw(" checked") : ""}><img src="${x.url}" alt="" width="64" height="64" loading="lazy"><span class="muted">${L(lang, "شيل", "Remove")}</span></label>`)}</div></details>` : ""}
 </div>`;
   };
@@ -407,12 +407,12 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
     <span class="ui-pill${bad ? " bad" : ""}">${kindChip}</span>
     <span class="uc-code${missing.has("code") ? " missing" : ""}">${i.code || L(lang, "(كود تلقائي)", "(auto code)")}</span>
   </header>
-  ${bad ? html`<div class="uc-alert" role="alert" data-missing="${[...missing].join(",")}">⛔ <strong>${L(lang, "مش هتتضاف قبل ما تكمل البيانات", "Will not be added until the details are completed")}</strong>${i.reasons?.length ? html`<ul>${i.reasons.map((r) => html`<li>${r}</li>`)}</ul>` : ""}</div>` : ""}
+  ${bad ? html`<div class="uc-alert" role="alert" data-missing="${[...missing].join(",")}">${icon("stop", 16)} <strong>${L(lang, "مش هتتضاف قبل ما تكمل البيانات", "Will not be added until the details are completed")}</strong>${i.reasons?.length ? html`<ul>${i.reasons.map((r) => html`<li>${r}</li>`)}</ul>` : ""}</div>` : ""}
   <div class="uc-body">${groups.map((g) => html`<section class="uc-group"><h3>${L(lang, g.t[0], g.t[1])}</h3><dl class="uc-grid">${g.keys.map((k) => {
     const v = String(cells[k] ?? "").trim();
     const miss = missing.has(k) && !v;
     const wrong = missing.has(k) && v;
-    return html`<div class="uc-field${miss || wrong ? " missing" : ""}" data-field="${k}"><dt>${ucLabel(k)}</dt><dd>${miss ? html`⚠️ ${L(lang, "ناقص", "Missing")}` : wrong ? html`⚠️ ${ucValue(k, v)}` : ucValue(k, v)}</dd></div>`;
+    return html`<div class="uc-field${miss || wrong ? " missing" : ""}" data-field="${k}"><dt>${ucLabel(k)}</dt><dd>${miss ? html`${L(lang, "ناقص", "Missing")}` : wrong ? html`${ucValue(k, v)}` : ucValue(k, v)}</dd></div>`;
   })}</dl></section>`)}</div>
   ${originalBox(i, false)}
   ${i.kind === "new" && i.warnings?.length ? html`<div class="warn muted">${i.warnings.join(" · ")}</div>` : ""}
@@ -443,7 +443,7 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
   ${stats.several_prices
     ? html`<form method="post" action="/app/import/${imp.id}/batch" class="stack" data-batch-form="price_pick"><input type="hidden" name="action" value="price_pick">
     <p>${L(lang, `${stats.several_prices} صف فيهم أكتر من سعر في الخانة (طويل ومدة قصيرة ويومي).`, `${stats.several_prices} rows list several prices in one cell (long term, short term, daily).`)}</p>
-    <div class="row"><button name="value" value="long" class="${stats.remembered.price_pick === "long" ? "" : "secondary"}"${stats.remembered.price_pick === "long" ? raw(' data-remembered="price_pick"') : ""}>${L(lang, `خد السعر الطويل أو الشهري (${stats.price_pick_ok.long} صف)`, `Use the long-term or monthly price (${stats.price_pick_ok.long} rows)`)}</button><button name="value" value="first" class="${stats.remembered.price_pick === "first" ? "" : "secondary"}"${stats.remembered.price_pick === "first" ? raw(' data-remembered="price_pick"') : ""}>${L(lang, `خد أول سعر (${stats.price_pick_ok.first} صف)`, `Use the first price (${stats.price_pick_ok.first} rows)`)}</button></div>
+    <div class="row">${Kit.button({ label: L(lang, `خد السعر الطويل أو الشهري (${stats.price_pick_ok.long} صف)`, `Use the long-term or monthly price (${stats.price_pick_ok.long} rows)`), name: "value", value: "long", variant: stats.remembered.price_pick === "long" ? "main" : "quiet", data: stats.remembered.price_pick === "long" ? { remembered: "price_pick" } : undefined })}${Kit.button({ label: L(lang, `خد أول سعر (${stats.price_pick_ok.first} صف)`, `Use the first price (${stats.price_pick_ok.first} rows)`), name: "value", value: "first", variant: stats.remembered.price_pick === "first" ? "main" : "quiet", data: stats.remembered.price_pick === "first" ? { remembered: "price_pick" } : undefined })}</div>
     <p class="muted">${L(lang, "السعر اليومي مبيتاخدش أبداً، والنص الأصلي بيتحفظ في الملاحظات.", "A daily price is never used; the original text is kept in the notes.")}</p></form>`
     : ""}
   ${stats.unknown_types.length
@@ -452,7 +452,7 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
       const place = (extra.typePlaces || {})[u.value] || null;
       const remembered = Imports.parseWordChoice((stats.remembered.types || {})[u.value]);
       const sug = remembered || Imports.suggestWordField(u.value, place);
-      const fieldNames = { type: ["نوع الوحدة", "Unit type"], compound: ["📍 كمبوند / مكان", "📍 Compound / place"], floor: ["الدور", "Floor"], finishing: ["التشطيب", "Finishing"], furnishing: ["الفرش", "Furnishing"], features: ["مميزات", "Features"], notes: ["ملاحظات (يتحفظ في الملاحظات)", "Notes (kept in the notes)"], ignore: ["🚫 تجاهله", "🚫 Ignore it"] };
+      const fieldNames = { type: ["نوع الوحدة", "Unit type"], compound: ["كمبوند / مكان", "Compound / place"], floor: ["الدور", "Floor"], finishing: ["التشطيب", "Finishing"], furnishing: ["الفرش", "Furnishing"], features: ["مميزات", "Features"], notes: ["ملاحظات (يتحفظ في الملاحظات)", "Notes (kept in the notes)"], ignore: ["تجاهله", "Ignore it"] };
       const chosen = sug.field;
       const mem = remembered ? " data-remembered" : ""; // an earlier choice shows as a pre-selected suggestion, never applied on its own
       const val = (f) => (chosen === f ? sug.payload : "");
@@ -568,7 +568,7 @@ ${tools}
 ${kindNav}${tabsNav}
 ${savedBar}${discardedBar}
 <form method="post" action="/app/import/${imp.id}/apply" class="stack" id="apply-form">
-<button type="submit" hidden tabindex="-1" aria-hidden="true"></button><input type="hidden" name="back" value="${href({ page })}">
+${Kit.button({ label: "", attrs: { hidden: true, tabindex: "-1", "aria-hidden": "true" } })}<input type="hidden" name="back" value="${href({ page })}">
 ${!applied ? html`<p class="row" data-pick-all>${Kit.button({ label: L(lang, "اختار كل الصالح", "Select all valid"), type: "button", variant: "quiet", size: "sm", data: { "rows-valid": true } })}${Kit.button({ label: L(lang, "الغي الكل", "Select none"), type: "button", variant: "quiet", size: "sm", data: { "rows-none": true } })}${chat && errorsN ? html`${Kit.button({ label: L(lang, `تجاهل الوحدات اللي فيها أخطاء (${errorsN})`, `Discard units with errors (${errorsN})`), formaction: `/app/import/${imp.id}/discard`, name: "scope", value: "errors", variant: "quiet", size: "sm", data: { "discard-errors": true }, attrs: { formmethod: "post" } })}` : ""}${counts.unchanged ? html`<a class="chip${hideSame ? " on" : ""}" href="${href({ hide_unchanged: hideSame ? null : "1" })}" data-hide-unchanged>${hideSame ? L(lang, `اعرض اللي مفيش تغيير (${counts.unchanged})`, `Show unchanged (${counts.unchanged})`) : L(lang, `اخفي اللي مفيش تغيير (${counts.unchanged})`, `Hide unchanged (${counts.unchanged})`)}</a>` : ""}${chat && counts.unchanged ? html`${Kit.button({ label: L(lang, `تجاهل الوحدات اللي مفيش تغيير فيها (${counts.unchanged})`, `Discard units with no changes (${counts.unchanged})`), formaction: `/app/import/${imp.id}/discard`, name: "scope", value: "unchanged", variant: "quiet", size: "sm", data: { "discard-unchanged": true }, attrs: { formmethod: "post" } })}` : ""}${chat ? html`<span class="muted">${L(lang, "الوحدات الناقصة أو اللي فيها أخطاء أو مفيش فيها تغيير مش بتتحفظ.", "Units with errors, missing details or no changes are not saved.")}</span>` : ""}</p>` : ""}
 ${section("review", (rows) => chat ? chatList(rows) : html`<table><thead><tr><th></th><th>${L(lang, "صف", "Row")}</th><th>${L(lang, "الكود", "Code")}</th><th>${L(lang, "الوحدة", "Unit")}</th></tr></thead><tbody>${rows.map(
   (i) => html`<tr data-row="${i.row}" data-card-kind="${i.kind}"><td>${box(i)}</td><td>${i.tab ? where(i) : i.row}</td><td>${i.code || L(lang, "(تلقائي)", "(auto)")}</td><td>${stripMarkdown(Describe.compactLine({ ...i.fields, code: "" }, lang).replace(/^``\s*·\s*/, ""))}
@@ -597,7 +597,7 @@ ${!extra.dataEntry && (counts.invalid || 0) + (counts.forbidden || 0) ? html`<p 
   ${!applied && !chat && unconfirmedSensitiveCols(imp.payload).length ? html`<p class="ui-notice bad" role="alert" data-needs-mapping-confirm>${Array.isArray(imp.payload.grid?.tabs)
     ? L(lang, "في أعمدة حساسة (سعر / كود / مالك / عملة) اتعرفت بالتخمين. راجعها ودوس «اقرا التاب بالاختيارات دي» عشان تأكدها قبل الحفظ.", "Some sensitive columns (price / code / owner / currency) were inferred from cell values. Review and confirm them before saving.")
     : L(lang, "في أعمدة حساسة (سعر / كود / مالك / عملة) اتعرفت بالتخمين. راجعها تحت ودوس «الأعمدة صح» قبل الحفظ.", "Some sensitive columns (price / code / owner / currency) were inferred from cell values. Check them below and press “Columns are right” before saving.")}</p>` : ""}
-  ${applied ? "" : html`<div class="row" data-save-actions>${!chat && ready ? html`${Kit.button({ label: L(lang, `احفظ كل الجاهز (${ready})`, `Save all ready (${ready})`), name: "all", value: "1", confirm: confirmText, disabled: !!unconfirmedSensitiveCols(imp.payload).length, icon: "check", data: { "apply-all": true } })}` : ""}<button type="submit" data-save-button${!chat && ready ? raw(' class="secondary"') : ""}${!chat ? html` data-confirm="${L(lang, "نحفظ الصفوف اللي علّمتها؟ تقدر تتراجع بعد كده.", "Save the ticked rows? You can undo it.")}"` : ""}${(chat && !(readyNew + readyChanged)) || (!chat && unconfirmedSensitiveCols(imp.payload).length) ? raw(" disabled") : ""}>${!chat && ready ? "" : icon("check", 17)}${L(lang, paged ? "احفظ الصفوف اللي علّمتها في الصفحة دي" : "احفظ الصفوف اللي علّمتها", paged ? "Save the ticked rows on this page" : "Save the ticked rows")}${chat ? html` (<span data-save-count>${readyNew + readyChanged}</span>)` : ""}</button></div>`}
+  ${applied ? "" : html`<div class="row" data-save-actions>${!chat && ready ? html`${Kit.button({ label: L(lang, `احفظ كل الجاهز (${ready})`, `Save all ready (${ready})`), name: "all", value: "1", confirm: confirmText, disabled: !!unconfirmedSensitiveCols(imp.payload).length, icon: "check", data: { "apply-all": true } })}` : ""}${Kit.button({ label: html`${L(lang, paged ? "احفظ الصفوف اللي علّمتها في الصفحة دي" : "احفظ الصفوف اللي علّمتها", paged ? "Save the ticked rows on this page" : "Save the ticked rows")}${chat ? html` (<span data-save-count>${readyNew + readyChanged}</span>)` : ""}`, icon: !chat && ready ? "" : "check", variant: !chat && ready ? "quiet" : "main", confirm: !chat ? L(lang, "نحفظ الصفوف اللي علّمتها؟ تقدر تتراجع بعد كده.", "Save the ticked rows? You can undo it.") : "", disabled: (chat && !(readyNew + readyChanged)) || (!chat && !!unconfirmedSensitiveCols(imp.payload).length), data: { "save-button": true } })}</div>`}
 </form>
 ${editForms}${chatDialogs}</div>`;
 }
@@ -695,10 +695,10 @@ function photosLine(post, lang) {
   const same = [...new Set(photos.map((x) => x.same_as).filter(Boolean))];
   const twins = [...new Set(photos.map((x) => x.twin).filter((x) => x !== undefined && x !== null))];
   return html`<div class="stack" data-photos="${photos.length}">
-  <p>📷 ${L(lang, `${photos.length} صورة`, `${photos.length} photos`)}${post.missing ? html` <span class="muted">· ${L(lang, `${post.missing} مش موجودة في الملف`, `${post.missing} not in the file`)}</span>` : ""}</p>
+  <p>${icon("photos", 16)} ${L(lang, `${photos.length} صورة`, `${photos.length} photos`)}${post.missing ? html` <span class="muted">· ${L(lang, `${post.missing} مش موجودة في الملف`, `${post.missing} not in the file`)}</span>` : ""}</p>
   ${photos.length ? html`<div class="row thumbs">${photos.slice(0, 6).map((x) => html`<img src="${x.url}" alt="" width="64" height="64" loading="lazy">`)}</div>` : ""}
-  ${same.map((code) => html`<p class="warn" data-same-photo="${code}">⚠️ ${L(lang, "نفس صورة الوحدة", "Same photo as unit")} <a href="/app/units/${encodeURIComponent(code)}">${code}</a></p>`)}
-  ${twins.map((n) => html`<p class="warn">⚠️ ${L(lang, `نفس صورة في بوست ${n + 1}`, `Same photo as in post ${n + 1}`)}</p>`)}
+  ${same.map((code) => html`<p class="warn" data-same-photo="${code}">${icon("warn", 16)} ${L(lang, "نفس صورة الوحدة", "Same photo as unit")} <a href="/app/units/${encodeURIComponent(code)}">${code}</a></p>`)}
+  ${twins.map((n) => html`<p class="warn">${icon("warn", 16)} ${L(lang, `نفس صورة في بوست ${n + 1}`, `Same photo as in post ${n + 1}`)}</p>`)}
 </div>`;
 }
 
@@ -738,10 +738,10 @@ ${undecided ? html`<section class="ui-card stack" data-group-listing-type><p>${L
   <p class="muted">${p.text.slice(0, 280)}</p>
   ${photosLine(p, lang)}
   ${r?.ok ? html`<p>${stripMarkdown(Describe.compactLine({ ...r.fields, code: "" }, lang).replace(/^``\s*·\s*/, ""))}</p>` : ""}
-  ${r?.duplicate ? html`<p class="warn">⚠️ ${L(lang, "شكلها نفس الوحدة", "Looks like the same unit as")} <a href="/app/units/${encodeURIComponent(r.duplicate)}">${r.duplicate}</a></p>` : ""}
-  ${twin ? html`<p class="warn">⚠️ ${L(lang, `شكلها نفس الوحدة في بوست ${r.same_as + 1}`, `Looks like the same unit as post ${r.same_as + 1}`)}</p>` : ""}
-  ${r && !r.ok && !r.error ? html`<p class="bad">⛔ ${r.blockers.join("، ")}</p>` : ""}
-  ${r?.error ? html`<p class="bad">❌ ${AiBlock.BLOCKS.includes(r.error) ? AiBlock.text(r.error, lang) : L(lang, "مقدرناش نقراه", "Could not be read")}</p>` : ""}
+  ${r?.duplicate ? html`<p class="warn">${icon("warn", 16)} ${L(lang, "شكلها نفس الوحدة", "Looks like the same unit as")} <a href="/app/units/${encodeURIComponent(r.duplicate)}">${r.duplicate}</a></p>` : ""}
+  ${twin ? html`<p class="warn">${icon("warn", 16)} ${L(lang, `شكلها نفس الوحدة في بوست ${r.same_as + 1}`, `Looks like the same unit as post ${r.same_as + 1}`)}</p>` : ""}
+  ${r && !r.ok && !r.error ? html`<p class="bad">${icon("stop", 16)} ${r.blockers.join("، ")}</p>` : ""}
+  ${r?.error ? html`<p class="bad">${icon("stop", 16)} ${AiBlock.BLOCKS.includes(r.error) ? AiBlock.text(r.error, lang) : L(lang, "مقدرناش نقراه", "Could not be read")}</p>` : ""}
 </li>`;
   })}</ol>
 ${applied ? "" : html`${Kit.button({ label: L(lang, "ضيف المختار", "Add the selected units") })}`}
@@ -882,7 +882,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
     const lang = langOf(req);
     const { broker } = req.session;
     const gate = await RateLimit.hit(pool, `upload:broker:${broker.id}`, RateLimit.LIMITS.uploadBroker);
-    if (!gate.allowed) return importPage(req, res, importHub(req, { tab: 0, notice: Kit.notice({ tone: "bad", text: html`⏳ ${L(lang, "حملت ملفات كتير. استنى شوية.", "Too many uploads. Wait a moment.")}` }) }), 429);
+    if (!gate.allowed) return importPage(req, res, importHub(req, { tab: 0, notice: Kit.notice({ tone: "bad", text: html`${L(lang, "حملت ملفات كتير. استنى شوية.", "Too many uploads. Wait a moment.")}` }) }), 429);
     const file = (req.files?.sheet || [])[0];
     let sheet;
     if (file?.buffer && file.buffer.length > BIG_SERVER_SHEET) {
@@ -967,7 +967,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
     const lang = langOf(req);
     const { broker } = req.session;
     const gate = await RateLimit.hit(pool, `upload:broker:${broker.id}`, RateLimit.LIMITS.uploadBroker);
-    if (!gate.allowed) return importPage(req, res, importHub(req, { tab: 1, notice: Kit.notice({ tone: "bad", text: html`⏳ ${L(lang, "حملت ملفات كتير. استنى شوية.", "Too many uploads. Wait a moment.")}` }) }), 429);
+    if (!gate.allowed) return importPage(req, res, importHub(req, { tab: 1, notice: Kit.notice({ tone: "bad", text: html`${L(lang, "حملت ملفات كتير. استنى شوية.", "Too many uploads. Wait a moment.")}` }) }), 429);
     const file = (req.files?.chat || [])[0];
     const text = [String(req.body.text || ""), await chatText(file)].filter((t) => t.trim()).join("\n\n\n");
     // The range: the same options as the app. "Since last import" needs the chat's remembered decisions (its fingerprint from the file name and first message).
@@ -976,7 +976,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
     const lastImportAt = range === "last" && chatFp ? (await Decisions.list(pool, broker.agency_id, chatFp)).last_import_at : null;
     const found = Chat.candidatePosts(text, ChatParse.rangeBounds(range, { lastImportAt, since: req.body.since, until: req.body.until }));
     if (file && isZip(file.buffer)) {
-      return importPage(req, res, importHub(req, { tab: 1, notice: html`<p class="card notice bad" role="alert" data-import-error="zip">⚠️ ${L(lang, "الـ zip بالصور بيتفتح من الجزء الأول في الصفحة (استيراد من واتساب).", "A zip with photos goes in the file box at the top of this tab.")}</p>` }), 422);
+      return importPage(req, res, importHub(req, { tab: 1, notice: Kit.notice({ tone: "bad", data: { "import-error": "zip" }, text: L(lang, "الـ zip بالصور بيتفتح من الجزء الأول في الصفحة (استيراد من واتساب).", "A zip with photos goes in the file box at the top of this tab.") }) }), 422);
     }
     if (!found.posts.length) {
       return importPage(req, res, importHub(req, { tab: 1, notice: Kit.notice({ tone: "bad", text: L(lang, "ملقيناش بوستات فيها وحدات (سعر ومساحة أو غرف).", "No posts describing a unit (price and area or rooms) were found.") }) }), 422);

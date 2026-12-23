@@ -135,7 +135,7 @@ describe("what Save writes", () => {
     const { agent, csrf, id } = await seed();
     const page = (await agent.get(`/app/import/${id}`)).text;
     expect(page).not.toMatch(/data-errors-left/);
-    expect(page).not.toMatch(/<button type="submit" data-save-button disabled>/);
+    expect(page).not.toMatch(/data-save-button[^>]*\sdisabled[\s>]/);
     const res = await apply(agent, csrf, id, "rows=3&rows=4");
     expect(res.status).toBeLessThan(400);
     expect((await h.query("SELECT 1 FROM listings WHERE code = 'HP-7' AND agency_id = $1", [h.AGENCY_A])).length).toBe(1);

@@ -29,7 +29,7 @@ const KINDS = {
   /** A phone box that is not phoneField. */
   tel: (src) => (src.match(/type="tel"|type: "tel"/g) || []).length,
   /** A button written by hand instead of kit.button / confirmButton / chip. */
-  rawButton: (src) => (src.match(/<button[\s>]/g) || []).length + (src.match(/class="[^"]*\bui-btn\b/g) || []).length,
+  rawButton: (src) => (src.match(/<button[\s>]/g) || []).length + (src.match(/class="[^"]*\bui-btn(?![\w-])/g) || []).length,
   /** Emoji used as icons (icons come from web/icons.js). */
   emoji: (src) => (src.match(/\p{Extended_Pictographic}/gu) || []).length
 };

@@ -1,5 +1,5 @@
 // web/routes/deals.js — Deals on the web (Release 3 step 10): the list with the month's totals (managers: the agency's;
-// a broker: their own share), recording a deal (from the lead page's "🤝 Record deal"), and a deal's page where the
+// a broker: their own share), recording a deal (from the lead page's "Record deal"), and a deal's page where the
 // closing broker moves its status and a manager corrects the money. Writes go through services/deals.js with the
 // version the page was opened at; a form saves once (its idem token).
 "use strict";
@@ -433,7 +433,7 @@ ${notice ? Kit.notice({ tone: "bad", text: notice }) : ""}
     return page(req, res, {
       title: `${Deals.refLabel(deal.ref)} · ${L(lang, "صفقة", "Deal")}`,
       nav: "deals",
-      body: html`${notice ? Kit.notice({ tone: status >= 400 ? "bad" : "info", text: notice }) : ""}
+      body: html`${notice ? Kit.notice({ tone: status >= 400 ? "bad" : req.query.saved ? "ok" : "info", text: notice }) : ""}
 ${Ui.pageHeading({ title: html`<bdi>${Deals.refLabel(deal.ref)}</bdi>`, glyph: "deal", actions: dealBadge(deal.status, lang) })}
 ${leasePrompt
   ? html`<section class="ui-card" id="lease-prompt" data-lease-prompt><h2>${icon("key", 18)} ${L(lang, "الوحدة إيجار: ضيف بيانات العقد", "A rented unit: add the lease")}</h2>
@@ -530,7 +530,7 @@ ${manager
     // The message names the status the deal has now (QA round 4 #32).
     const lang = langOf(req);
     const now = Deals.statusLabel(deal.status, lang);
-    return dealPage(req, res, deal, { notice: req.query.saved ? L(lang, `✅ الصفقة اتسجلت. حالتها دلوقتي: ${now}.`, `✅ Deal saved. Its status is now: ${now}.`) : req.query.done ? L(lang, `✅ اتحفظ. حالة الصفقة: ${now}.`, `✅ Saved. The deal status is: ${now}.`) : null });
+    return dealPage(req, res, deal, { notice: req.query.saved ? L(lang, `الصفقة اتسجلت. حالتها دلوقتي: ${now}.`, `Deal saved. Its status is now: ${now}.`) : req.query.done ? L(lang, `اتحفظ. حالة الصفقة: ${now}.`, `Saved. The deal status is: ${now}.`) : null });
   });
 
   web.post("/deals/:ref", async (req, res, next) => {
@@ -579,7 +579,7 @@ ${manager
     if (req.body.confirm_reopen === "1") change.confirmReopen = true;
     if (req.body.commission !== undefined) {
       const c = correctionFrom(req.body);
-      if (!c) return dealPage(req, res, deal, { notice: `⚠️ ${errorText("commission_missing", lang)}`, status: 422 });
+      if (!c) return dealPage(req, res, deal, { notice: `${errorText("commission_missing", lang)}`, status: 422 });
       Object.assign(change, c);
     }
     const r = await Deals.updateDeal(pool, broker, deal.id, change, { version: req.body.version });
@@ -589,9 +589,9 @@ ${manager
       const refs = (r.deals || []).map((d) => d.ref).filter(Boolean).join(", ");
       return dealPage(req, res, fresh, { notice: `${errorText(r.warning, lang)}${refs ? ` (${refs})` : ""}`, status: 409, warning: r.warning });
     }
-    if (r.conflict) return dealPage(req, res, fresh, { notice: L(lang, "⚠️ الصفقة اتعدلت من مكان تاني. دي آخر نسخة؛ عيد التعديل.", "⚠️ The deal changed elsewhere. This is the latest version; make your change again."), status: 409 });
+    if (r.conflict) return dealPage(req, res, fresh, { notice: L(lang, "الصفقة اتعدلت من مكان تاني. دي آخر نسخة؛ عيد التعديل.", "The deal changed elsewhere. This is the latest version; make your change again."), status: 409 });
     if (r.error === "forbidden") return res.status(403).send(L(lang, "مش مسموح.", "Not allowed."));
-    return dealPage(req, res, fresh, { notice: `⚠️ ${errorText(r.error, lang)}`, status: 422 });
+    return dealPage(req, res, fresh, { notice: `${errorText(r.error, lang)}`, status: 422 });
   });
 }
 

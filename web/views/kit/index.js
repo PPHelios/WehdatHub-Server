@@ -9,7 +9,7 @@ const { pageHeading, card } = require("./heading");
 const { field, textInput, select, textarea, checkbox, formActions } = require("./field");
 const { pager, emptyState, tag, chip, choice } = require("./lists");
 const { errorPage } = require("./errorPage");
-const { menu } = require("./menu");
+const { menu, toggle } = require("./menu");
 const { phoneField } = require("../phoneHelp");
 
-module.exports = { button, confirmButton, iconButton, fileButton, notice, pageHeading, card, field, textInput, select, textarea, checkbox, phoneField, formActions, pager, emptyState, tag, chip, choice, errorPage, menu };
+module.exports = { button, confirmButton, iconButton, fileButton, notice, pageHeading, card, field, textInput, select, textarea, checkbox, phoneField, formActions, pager, emptyState, tag, chip, choice, errorPage, menu, toggle };

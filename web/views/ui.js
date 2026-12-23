@@ -16,9 +16,10 @@ function kpi({ label, value, delta = "", tone = "" }) {
 
 
 
-/** A switch between sibling pages: items [[href, label], …]. */
-function seg(label, items, current) {
-  return html`<nav class="ui-seg" data-seg aria-label="${label}">${items.map(([href, text]) => html`<a href="${href}"${href === current ? html` aria-current="page"` : ""}>${text}</a>`)}</nav>`;
+const dataAttrs = (data = {}) => Object.entries(data).map(([k, v]) => html` data-${k}="${v}"`);
+/** A switch between sibling pages: items [[href, label, current?, data?], …]; `current` is an href, or each item says. data = {hook: value} on the nav. */
+function seg(label, items, current, { data = {} } = {}) {
+  return html`<nav class="ui-seg" data-seg aria-label="${label}"${dataAttrs(data)}>${items.map(([href, text, on, linkData]) => html`<a href="${href}"${(on === undefined ? href === current : on) ? html` aria-current="page"` : ""}${dataAttrs(linkData)}>${text}</a>`)}</nav>`;
 }
 
 /** Calendar windows shared by Home and the data entry workspace. */
@@ -45,7 +46,6 @@ function table({ head = [], body, foot = "" }) {
 const hbars = (rows, o) => Charts.hbars(rows, { max: 50, ...o });
 const columns = (rows, { title, name = "", heads, lang }) => Charts.columns(rows.map((r) => ({ x: r.label, v: r.value, text: r.text, href: r.href })), "v", { xKey: "x", title, name, heads, lang });
 
-const dataAttrs = (data = {}) => Object.entries(data).map(([k, v]) => html` data-${k}="${v}"`);
 const navOf = (cls, label, items, data) => html`<nav class="${cls}" aria-label="${label}"${dataAttrs(data)}>${items.map(([href, text, current, linkData]) => html`<a href="${href}"${current ? html` aria-current="page"` : ""}${dataAttrs(linkData)}>${text}</a>`)}</nav>`;
 
 /** E1 shared. The one flat tab bar; items [[href, label, current?, data?], …]. */

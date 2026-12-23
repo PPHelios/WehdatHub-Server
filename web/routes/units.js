@@ -67,7 +67,7 @@ async function imagesOf(pool, listing, { photosOnly = false } = {}) {
 }
 
 
-/** Wow 1: "🔥 N clients want this unit", the broker's own listed with Send (the count is the agency's). */
+/** Wow 1: "N clients want this unit", the broker's own listed with Send (the count is the agency's). */
 async function wantedSection(pool, broker, listing, lang, csrf) {
   const w = await LeadRequests.whoWants(pool, broker, listing);
   if (!w.total) return "";
@@ -76,7 +76,7 @@ async function wantedSection(pool, broker, listing, lang, csrf) {
     (l) => html`<li data-lead="${Card.refLabel(l.ref)}"><a href="/app/leads/${Card.refLabel(l.ref)}">${Card.refLabel(l.ref)} · ${Card.displayName(l, lang)}</a>
     <form method="post" action="/app/leads/${Card.refLabel(l.ref)}/send" class="inline" target="_blank"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="code" value="${listing.code}">${Kit.button({ label: L(lang, "ابعت للعميل", "Send to client"), variant: "quiet", size: "sm", icon: "chat" })}</form></li>`
   )}</ul>
-  ${w.others ? html`<p class="muted">👥 ${L(lang, `و${w.others} مع زملائك.`, `And ${w.others} with your colleagues.`)}</p>` : ""}
+  ${w.others ? html`<p class="muted">${icon("team", 16)} ${L(lang, `و${w.others} مع زملائك.`, `And ${w.others} with your colleagues.`)}</p>` : ""}
 </section>`;
 }
 
@@ -85,14 +85,14 @@ async function wantedSection(pool, broker, listing, lang, csrf) {
 function projectLine(p, lang, { catalogue = true } = {}) {
   const fresh = PriceSheets.freshness(p);
   const delivery = p.delivery_year ? `${p.delivery_quarter ? `Q${p.delivery_quarter} ` : ""}${p.delivery_year}` : p.delivery_raw || "";
-  return html`<p data-project="${p.id}">🏗️ <a href="/app/catalogue/projects/${p.id}">${lang === "en" ? p.name_en || p.name : p.name}</a>${p.developer_name ? ` · ${p.developer_name}` : ""}${delivery ? html` · <span data-project-delivery>🔑 ${L(lang, "تسليم المشروع", "project delivery")} <span dir="ltr">${delivery}</span></span>` : ""}${catalogue && p.prices_updated_at ? html` · <span data-prices-fresh="${fresh}">${fresh === "stale" ? "⚠️ " : "🏷️ "}${L(lang, "أسعار شيت", "prices of")} <span dir="ltr">${new Date(p.prices_updated_at).toISOString().slice(0, 10)}</span>${fresh === "stale" ? L(lang, " (السعر ممكن يكون اتغير)", " (price may have changed)") : ""}</span>` : ""}</p>
-  ${p.materials.length ? html`<p class="muted">${p.materials.map((m, i) => html`${i ? " · " : ""}<a href="${m.url}" target="_blank" rel="noopener noreferrer">${m.label}</a>${m.client_visible ? "" : " 🔒"}`)}</p>` : ""}`;
+  return html`<p data-project="${p.id}">${icon("building", 16)} <a href="/app/catalogue/projects/${p.id}">${lang === "en" ? p.name_en || p.name : p.name}</a>${p.developer_name ? ` · ${p.developer_name}` : ""}${delivery ? html` · <span data-project-delivery>${icon("key", 16)} ${L(lang, "تسليم المشروع", "project delivery")} <span dir="ltr">${delivery}</span></span>` : ""}${catalogue && p.prices_updated_at ? html` · <span data-prices-fresh="${fresh}">${fresh === "stale" ? "" : ""}${L(lang, "أسعار شيت", "prices of")} <span dir="ltr">${new Date(p.prices_updated_at).toISOString().slice(0, 10)}</span>${fresh === "stale" ? L(lang, " (السعر ممكن يكون اتغير)", " (price may have changed)") : ""}</span>` : ""}</p>
+  ${p.materials.length ? html`<p class="muted">${p.materials.map((m, i) => html`${i ? " · " : ""}<a href="${m.url}" target="_blank" rel="noopener noreferrer">${m.label}</a>${m.client_visible ? "" : html` ${icon("lock", 14)}`}`)}</p>` : ""}`;
 }
 
 /** The unit's price history (C2), when its price changed at least once. */
 function historyLine(rows, lang) {
   if (rows.length < 2) return "";
-  return html`<details data-price-history><summary>📈 ${L(lang, "تاريخ السعر", "Price history")}</summary><ul>${rows.map((r) => html`<li><span dir="ltr">${new Date(r.changed_at).toISOString().slice(0, 10)}</span>: ${Commission.money(r.price, lang)}</li>`)}</ul></details>`;
+  return html`<details data-price-history><summary>${icon("trend", 16)} ${L(lang, "تاريخ السعر", "Price history")}</summary><ul>${rows.map((r) => html`<li><span dir="ltr">${new Date(r.changed_at).toISOString().slice(0, 10)}</span>: ${Commission.money(r.price, lang)}</li>`)}</ul></details>`;
 }
 
 function marketLine(m, listing, lang) {
@@ -131,12 +131,12 @@ function leaseActions(listing, lease, lang, csrf, contacts, write) {
 /** N4: the lease card on a rent unit (who may edit it). */
 function leaseSection(listing, lease, lang, csrf, notice, tenants = [], contacts = { tenant: null, owner: null }, prefill = {}, extra = null, canRemove = true, write = true) {
   const end = lease ? LeaseRules.ymd(LeaseRules.endDate(lease)) : null;
-  const notes = { saved: L(lang, "✅ الإيجار اتحفظ.", "✅ Lease saved."), removed: L(lang, "الإيجار اتمسح.", "Lease removed."), bad_start_date: L(lang, "اختار تاريخ بداية.", "Choose a start date."), bad_months: L(lang, "المدة بالشهور من 1 لـ 120.", "Length in months, 1 to 120."), bad_rent: L(lang, "الإيجار مش مفهوم.", "The rent isn't valid."), bad_increase_pct: L(lang, "الزيادة من 0 لـ 100%.", "Increase from 0 to 100%."), bad_not_rent: L(lang, "الوحدة دي مش إيجار.", "This unit isn't for rent."), bad_bad_tenant: L(lang, "رقم الليد (L-…) مش موجود.", "That lead reference (L-…) doesn't exist."), bad_tenant_phone: L(lang, "رقم المستأجر مش صح.", "The tenant's number isn't valid."), bad_need_phone: L(lang, "محتاجين رقم المستأجر أو رقم المالك.", "Add the tenant's or the owner's number.") };
+  const notes = { saved: L(lang, "الإيجار اتحفظ.", "Lease saved."), removed: L(lang, "الإيجار اتمسح.", "Lease removed."), bad_start_date: L(lang, "اختار تاريخ بداية.", "Choose a start date."), bad_months: L(lang, "المدة بالشهور من 1 لـ 120.", "Length in months, 1 to 120."), bad_rent: L(lang, "الإيجار مش مفهوم.", "The rent isn't valid."), bad_increase_pct: L(lang, "الزيادة من 0 لـ 100%.", "Increase from 0 to 100%."), bad_not_rent: L(lang, "الوحدة دي مش إيجار.", "This unit isn't for rent."), bad_bad_tenant: L(lang, "رقم الليد (L-…) مش موجود.", "That lead reference (L-…) doesn't exist."), bad_tenant_phone: L(lang, "رقم المستأجر مش صح.", "The tenant's number isn't valid."), bad_need_phone: L(lang, "محتاجين رقم المستأجر أو رقم المالك.", "Add the tenant's or the owner's number.") };
   return html`<section class="ui-card stack" id="lease" data-lease="${lease ? "yes" : "no"}">
   <h2>${icon("key", 18)} ${L(lang, "عقد الإيجار والتذكير بالتجديد", "Lease and renewal reminders")}</h2>
-  ${notice && notes[notice] ? Kit.notice({ tone: "info", data: { "lease-notice": notice }, text: notes[notice] }) : ""}
+  ${notice && notes[notice] ? Kit.notice({ tone: notice === "saved" ? "ok" : "info", data: { "lease-notice": notice }, text: notes[notice] }) : ""}
   <p class="muted">${L(lang, "سجل بداية العقد ومدته. التذكير بيوصل تلقائي قبل النهاية بـ 3 شهور وشهرين، لك وللتيم ليد والمديرين، وقبل كل زيادة سنوية بـ 30 يوم.", "Enter the lease start and length. Reminders go out automatically 3 and 2 months before the end to you, your team lead and the managers, and 30 days before each yearly increase.")}</p>
-  ${lease ? html`<p data-lease-end>${L(lang, `العقد بيخلص ${end}`, `The lease ends ${end}`)}${lease.done_at ? ` · ✅ ${L(lang, "تم التعامل", "Handled")}` : " · 🔔"}</p>` : ""}
+  ${lease ? html`<p data-lease-end>${L(lang, `العقد بيخلص ${end}`, `The lease ends ${end}`)}${lease.done_at ? html` · ${icon("check", 14)} ${L(lang, "تم التعامل", "Handled")}` : html` · ${icon("bell", 14)}`}</p>` : ""}
   ${extra?.dealCancelled ? html`<p data-lease-cancelled><b>${L(lang, "الصفقة بتاعة العقد ده اتلغت.", "The deal behind this lease was cancelled.")}</b></p>` : ""}
   ${lease ? leaseActions(listing, lease, lang, csrf, contacts, write) : ""}
   ${extra?.notes.length ? html`<ul data-lease-notes>${extra.notes.map((n) => html`<li>${n.by ? `${n.by}: ` : ""}${n.note}</li>`)}</ul>` : ""}
@@ -444,7 +444,7 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
     <div class="ui-row share-actions">${Kit.button({ href: waBase, label: L(lang, "ابعته على واتساب", "Send on WhatsApp"), icon: "chat", cls: "btn-wa", attrs: { rel: "noopener" }, data: { "wa-base": waBase, "send-whatsapp": true } })}${Kit.button({ label: L(lang, "انسخ الرسالة", "Copy message"), type: "button", variant: "quiet", icon: "send", data: { copy: "self", "copy-fail": L(lang, "مقدرتش أنسخ. حدد الرسالة وانسخها بإيدك.", "Couldn't copy. Select the message and copy it yourself.") } })}${Kit.button({ label: L(lang, "انسخ اللينك", "Copy link"), type: "button", variant: "quiet", icon: "link", data: { copy: "[data-share-url]", "copy-fail": L(lang, "مقدرتش أنسخ اللينك. حدده وانسخه بإيدك.", "Couldn't copy the link. Select it and copy it yourself.") } })}</div>
   </div>`
     : ""}
-  ${fresh ? html`<details class="share-more"><summary class="ui-btn quiet">${icon("plus", 16)} ${L(lang, "اعمل رابط لعميل تاني", "Make a link for another client")}</summary>${shareForm}</details>` : shareForm}
+  ${fresh ? Kit.toggle({ label: L(lang, "اعمل رابط لعميل تاني", "Make a link for another client"), glyph: "plus", small: false, cls: "share-more", body: shareForm }) : shareForm}
   ${links.length
     ? html`<h3>${L(lang, "روابط قبل كده", "Earlier links")}</h3><ul class="share-links">${links.map(
         (k) => html`<li data-link-opens="${k.open_count}"><span>${k.recipient_phone ? html`<bdi dir="ltr">${k.recipient_phone}</bdi>` : L(lang, "من غير مستلم", "No recipient")}${k.note ? html` · ${k.note}` : ""}</span><span class="ui-muted">${new Date(k.created_at).toISOString().slice(0, 10)} · ${L(lang, `اتفتح ${k.open_count} مرة`, `opened ${k.open_count} time(s)`)}${k.devices > 1 ? html` · ${L(lang, `من ${k.devices} أجهزة`, `from ${k.devices} devices`)}` : ""}</span></li>`
@@ -459,7 +459,7 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
     const { broker } = req.session;
     const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
     if (!listing || !Authz.canView(broker, listing) || Share.unshareable(listing)) return next();
-    return page(req, res, { title: listing.code, nav: "units", body: html`<div class="ui-form-col"><h1><bdi dir="ltr">${listing.code}</bdi></h1>${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}</div>` });
+    return page(req, res, { title: listing.code, nav: "units", body: html`<div class="ui-form-col">${Kit.pageHeading({ title: html`<bdi dir="ltr">${listing.code}</bdi>`, back: { href: `/app/units/${encodeURIComponent(listing.code)}`, label: L(lang, "رجوع للوحدة", "Back to the unit") } })}${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}</div>` });
   });
 
   web.post("/units/:code/share", async (req, res, next) => {
@@ -471,10 +471,10 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
     const recipient = await Recipients.resolveRecipient(pool, broker, req.body.to);
     if (recipient.error) {
       const msg = recipient.error === "lead_not_found" ? L(lang, "الليد ده مش موجود عندك.", "No lead with that reference.") : L(lang, "رقم مش مظبوط (01xxxxxxxxx أو L-0042).", "That number isn't valid (01xxxxxxxxx or L-0042).");
-      return page(req, res, { title: listing.code, nav: "units", body: html`<h1>${listing.code}</h1>${Kit.notice({ tone: "bad", text: msg })}${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}` }, 400);
+      return page(req, res, { title: listing.code, nav: "units", body: html`${Kit.pageHeading({ title: html`<bdi dir="ltr">${listing.code}</bdi>`, back: { href: `/app/units/${encodeURIComponent(listing.code)}`, label: L(lang, "رجوع للوحدة", "Back to the unit") } })}${Kit.notice({ tone: "bad", text: msg })}${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}` }, 400);
     }
     const fresh = await Share.createShareLink(pool, broker, listing, { channel: "web", lang: linkLang, recipient, source: "web", note: String(req.body.note || "").trim() || null });
-    return page(req, res, { title: listing.code, nav: "units", body: html`<div class="ui-form-col"><h1>${listing.code}</h1>${await shareSection(broker, listing, lang, { ...fresh, lang: linkLang }, null, req.cookies.aq_client_lang)}<p class="ui-form-page"><a class="ui-btn quiet" href="/app/units/${encodeURIComponent(listing.code)}">${L(lang, "رجوع للوحدة", "Back to the unit")}</a></p></div>` });
+    return page(req, res, { title: listing.code, nav: "units", body: html`<div class="ui-form-col">${Kit.pageHeading({ title: html`<bdi dir="ltr">${listing.code}</bdi>`, back: { href: `/app/units/${encodeURIComponent(listing.code)}`, label: L(lang, "رجوع للوحدة", "Back to the unit") } })}${await shareSection(broker, listing, lang, { ...fresh, lang: linkLang }, null, req.cookies.aq_client_lang)}</div>` });
   });
 
   // Photos to a client in one tap: the browser's share sheet (navigator.share with files) opens WhatsApp with the
@@ -615,7 +615,7 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
   async function privateSection(broker, listing, view, lang, csrf, notice) {
     const path = `/app/units/${encodeURIComponent(listing.code)}`;
     const hidden = html`<input type="hidden" name="_csrf" value="${csrf}">`;
-    const notes = { saved: L(lang, "✅ اتحفظ.", "✅ Saved."), bad_pin: L(lang, "اللوكيشن مش مفهوم. الصق لينك جوجل ماب كامل أو الإحداثيات (30.04, 31.23).", "That location isn't clear. Paste a full Google Maps link or the coordinates (30.04, 31.23)."), asked: L(lang, "✅ طلبك اتبعت لصاحب الوحدة والمديرين.", "✅ Your ask went to the unit's broker and the managers."), answered: L(lang, "✅ اتسجل الرد.", "✅ Answer saved.") };
+    const notes = { saved: L(lang, "اتحفظ.", "Saved."), bad_pin: L(lang, "اللوكيشن مش مفهوم. الصق لينك جوجل ماب كامل أو الإحداثيات (30.04, 31.23).", "That location isn't clear. Paste a full Google Maps link or the coordinates (30.04, 31.23)."), asked: L(lang, "طلبك اتبعت لصاحب الوحدة والمديرين.", "Your ask went to the unit's broker and the managers."), answered: L(lang, "اتسجل الرد.", "Answer saved.") };
     if (!(await Privacy.canSee(pool, broker, listing))) {
       const asked = await Privacy.hasPending(pool, broker, listing);
       return html`<section class="ui-card private" id="private">

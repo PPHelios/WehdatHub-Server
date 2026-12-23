@@ -32,11 +32,11 @@ function tag({ text, tone = "", icon: glyph = "", cls = "", data } = {}) {
   return html`<span${common({ cls, data }, "ui-pill", tone)}>${glyph ? icon(glyph, 14) : ""}${text}</span>`;
 }
 
-/** chip({ text, href, current, count, pressed, name, value }): a filter chip, a link (href) or a toggle button. */
-function chip({ text, href = "", current = false, count, pressed = false, name, value, cls = "", data, attrs } = {}) {
+/** chip({ text, href, current, count, pressed, name, value, type: button|submit, disabled }): a filter chip, a link (href) or a toggle button. */
+function chip({ text, href = "", current = false, count, pressed = false, name, value, type = "button", disabled = false, cls = "", data, attrs } = {}) {
   const n = count !== undefined && count !== null ? html` <b>${count}</b>` : "";
   if (href) return html`<a${common({ cls, data, attrs }, "ui-chip")} href="${href}"${current ? html` aria-current="page"` : ""}>${text}${n}</a>`;
-  return html`<button type="button"${common({ cls, data, attrs }, "ui-chip")} aria-pressed="${pressed ? "true" : "false"}"${name ? html` name="${name}"` : ""}${value !== undefined ? html` value="${value}"` : ""}>${text}${n}</button>`;
+  return html`<button type="${type}"${common({ cls, data, attrs }, "ui-chip")} aria-pressed="${pressed ? "true" : "false"}"${name ? html` name="${name}"` : ""}${value !== undefined ? html` value="${value}"` : ""}${disabled ? html` disabled` : ""}>${text}${n}</button>`;
 }
 
 /** choice({ type: radio|checkbox, name, value, checked, text }): one pick in a row of choices, no script needed. */

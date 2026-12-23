@@ -48,7 +48,7 @@ test("a manager invites a broker: added to their agency, a one-time start link t
   const linked = await TgLink.linkByToken(h.pool, token, { userId: 991, chatId: 991 });
   expect(linked.broker.id).toBe(b.id);
   expect((await TgLink.linkByToken(h.pool, token, { userId: 992, chatId: 992 })).error).toBe("invalid");
-  expect((await a.agent.get("/app/team?lang=en")).text).toMatch(new RegExp(`data-broker="${b.id}"[\\s\\S]*?✅`));
+  expect((await a.agent.get("/app/team?lang=en")).text).toMatch(new RegExp(`data-broker="${b.id}"[\\s\\S]*?#i-check`));
 });
 
 test("bad input, another agency's mobile and non-managers are refused", async () => {

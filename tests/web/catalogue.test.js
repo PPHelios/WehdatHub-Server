@@ -202,7 +202,7 @@ describe("the pages", () => {
     const { agent } = await signIn(h, "broker");
     const unit = (await agent.get("/app/units/BD-5")).text;
     expect(unit).toMatch(new RegExp(`data-project="${project.id}"`));
-    expect(unit).toMatch(/Commission letter<\/a> 🔒/);
+    expect(unit).toMatch(/Commission letter<\/a> <svg[^>]*><use href="[^"]*#i-lock"/);
   });
 });
 
