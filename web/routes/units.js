@@ -459,7 +459,7 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
     const { broker } = req.session;
     const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
     if (!listing || !Authz.canView(broker, listing) || Share.unshareable(listing)) return next();
-    return page(req, res, { title: listing.code, nav: "units", body: html`<div class="ui-form-col">${Kit.pageHeading({ title: html`<bdi dir="ltr">${listing.code}</bdi>`, back: { href: `/app/units/${encodeURIComponent(listing.code)}`, label: L(lang, "رجوع للوحدة", "Back to the unit") } })}${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}</div>` });
+    return page(req, res, { title: listing.code, nav: "units", body: html`<div class="ui-form-col">${Kit.pageHeading({ title: html`<bdi dir="ltr">${listing.code}</bdi>` })}${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}</div>` });
   });
 
   web.post("/units/:code/share", async (req, res, next) => {
@@ -471,10 +471,10 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
     const recipient = await Recipients.resolveRecipient(pool, broker, req.body.to);
     if (recipient.error) {
       const msg = recipient.error === "lead_not_found" ? L(lang, "الليد ده مش موجود عندك.", "No lead with that reference.") : L(lang, "رقم مش مظبوط (01xxxxxxxxx أو L-0042).", "That number isn't valid (01xxxxxxxxx or L-0042).");
-      return page(req, res, { title: listing.code, nav: "units", body: html`${Kit.pageHeading({ title: html`<bdi dir="ltr">${listing.code}</bdi>`, back: { href: `/app/units/${encodeURIComponent(listing.code)}`, label: L(lang, "رجوع للوحدة", "Back to the unit") } })}${Kit.notice({ tone: "bad", text: msg })}${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}` }, 400);
+      return page(req, res, { title: listing.code, nav: "units", body: html`${Kit.pageHeading({ title: html`<bdi dir="ltr">${listing.code}</bdi>` })}${Kit.notice({ tone: "bad", text: msg })}${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}` }, 400);
     }
     const fresh = await Share.createShareLink(pool, broker, listing, { channel: "web", lang: linkLang, recipient, source: "web", note: String(req.body.note || "").trim() || null });
-    return page(req, res, { title: listing.code, nav: "units", body: html`<div class="ui-form-col">${Kit.pageHeading({ title: html`<bdi dir="ltr">${listing.code}</bdi>`, back: { href: `/app/units/${encodeURIComponent(listing.code)}`, label: L(lang, "رجوع للوحدة", "Back to the unit") } })}${await shareSection(broker, listing, lang, { ...fresh, lang: linkLang }, null, req.cookies.aq_client_lang)}</div>` });
+    return page(req, res, { title: listing.code, nav: "units", body: html`<div class="ui-form-col">${Kit.pageHeading({ title: html`<bdi dir="ltr">${listing.code}</bdi>` })}${await shareSection(broker, listing, lang, { ...fresh, lang: linkLang }, null, req.cookies.aq_client_lang)}</div>` });
   });
 
   // Photos to a client in one tap: the browser's share sheet (navigator.share with files) opens WhatsApp with the

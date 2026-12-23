@@ -2238,8 +2238,7 @@ details.ui-card.is-collapsible[open] > summary { margin-block-end: var(--ui-3); 
 .ui-smart-item + .ui-smart-item { border-block-start: var(--ui-hair); }
 .ui-smart-item p { margin: 0; }
 .ui-smart-head { display: flex; align-items: center; gap: var(--ui-2); }
-.ui-smart-link { justify-self: start; color: var(--brand-ink); font-size: var(--t-sm); font-weight: 700; text-decoration: none; }
-.ui-smart-link:hover { text-decoration: underline; }
+.ui-smart-link { justify-self: start; }
 .ui-smart-more { margin-block-start: var(--ui-1); }
 .ui-smart-more > summary { cursor: pointer; color: var(--brand-ink); font-size: var(--t-sm); font-weight: 700; padding-block: var(--ui-1); }
 .dash-foot-links { margin-block: var(--ui-2) 0; }

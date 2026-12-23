@@ -261,7 +261,7 @@ ${UI.card({ title: L(lang, "ملخص العمولات", "Commission summary"), i
 ${team}
 </div>`]
 ], { open, cls: "ui-owner-tabs ui-radio-tabs" })}
-<p class="muted ui-note dash-foot-links"><a href="/app/settings">${L(lang, "الإعدادات والصلاحيات", "Settings & permissions")}</a> · <a href="/app/usage">${L(lang, "استخدام الذكاء والباقة", "AI usage & limits")}</a></p>
+<p class="row dash-foot-links">${Kit.button({ href: "/app/settings", label: L(lang, "الإعدادات والصلاحيات", "Settings & permissions"), icon: "settings", variant: "quiet", size: "sm" })}${Kit.button({ href: "/app/usage", label: L(lang, "استخدام الذكاء والباقة", "AI usage & limits"), icon: "gauge", variant: "quiet", size: "sm" })}</p>
 </div>`;
 }
 

@@ -4,6 +4,7 @@
 
 const { html } = require("../html");
 const { L } = require("../../lib/copy");
+const { button } = require("./kit/button");
 
 const DOT_CLASS = {
   critical: "bad",
@@ -20,7 +21,7 @@ function renderItem(item, lang) {
       <strong>${item.title}</strong>
     </div>
     <p class="muted ui-note">${item.detail}</p>
-    ${item.action.href ? html`<a class="ui-smart-link" href="${item.action.href}">${item.actionLabel} ${lang === "en" ? "→" : "←"}</a>` : ""}
+    ${item.action.href ? button({ href: item.action.href, label: item.actionLabel, variant: "quiet", size: "sm", cls: "ui-smart-link" }) : ""}
   </li>`;
 }
 
