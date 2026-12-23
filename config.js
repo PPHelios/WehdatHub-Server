@@ -117,6 +117,8 @@ function loadConfig(env = process.env) {
     publicBaseUrl,
     webAnalyticsId: /^G-[A-Z0-9]{4,20}$/.test(env.WEB_ANALYTICS_ID || "") ? env.WEB_ANALYTICS_ID : null,
     bodyLimit: env.BODY_LIMIT || "512kb",
+    // Quick app fixes (services/appFixes.js): the token the app repo's workflow uploads a fix with. Unset or short = no uploads.
+    appFixes: { token: String(env.APP_FIXES_TOKEN || "").trim().length >= 32 ? env.APP_FIXES_TOKEN.trim() : null },
     whatsapp: {
       enabled: whatsappEnabled,
       appSecret: env.WHATSAPP_APP_SECRET || "",

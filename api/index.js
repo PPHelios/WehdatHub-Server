@@ -91,6 +91,14 @@ function mountApi(app, { pool, config }) {
   );
   api.use(withMessages());
   api.use(loadBearer(pool));
+  // Whether this phone may look for a quick fix (services/appFixes.js). Works signed out too: a fix may be for the sign-in screen.
+  api.get("/app-fixes", async (req, res, next) => {
+    try {
+      res.json({ open: await require("../services/appFixes").openFor(pool, req.session?.broker) });
+    } catch (err) {
+      next(err);
+    }
+  });
   require("./auth").register(api, { pool, config });
   require("./bankSmsWebhook").register(api, { pool });
 

@@ -26,6 +26,7 @@ const BillingNotices = require("../../services/billingNotices");
 const Signup = require("../../services/signup");
 const WaUsage = require("../../services/waUsage");
 const WaIntake = require("../../services/waIntake");
+const AppFixes = require("../../services/appFixes");
 const { getConfig } = require("../../config");
 const { switchField, choiceField } = require("../views/switches");
 const PlaceReview = require("../../services/placeReview");
@@ -337,21 +338,46 @@ function newAgencySection(lang, csrf) {
 
 const day10 = (x) => new Date(x).toISOString().slice(0, 10);
 
-// The forwarding number (services/waIntake.js): off, a pilot's phones, or every active broker. Works at once, no restart.
-function forwardingSection(f, lang) {
-  const body = html`<form method="post" action="/app/owner/whatsapp-forwarding" class="stack">
-    ${choiceField({ name: "mode", value: f.mode, legend: L(lang, "مين يقدر يبعت للرقم؟", "Who can forward to the number?"), options: [
-      { value: "off", label: L(lang, "مقفول", "Off"), hint: L(lang, "الرسايل اللي بتتبعت للرقم بتتساب.", "Messages forwarded to the number are ignored.") },
-      { value: "list", label: L(lang, "الأرقام دي بس", "Only these phones"), hint: L(lang, "تجربة مع البروكرز المكتوبة أرقامهم تحت.", "A pilot with the brokers listed below.") },
-      { value: "all", label: L(lang, "كل البروكرز النشطين", "All active brokers") }
+// A three-way switch card (services/pilotSwitch.js): off, the phones typed below, or everyone. Works at once, no restart.
+function pilotSwitchCard({ id, state, title, sub, legend, off, list, all, warnings = [] }, lang) {
+  const body = html`<form method="post" action="/app/owner/${id}" class="stack">
+    ${choiceField({ name: "mode", value: state.mode, legend, options: [
+      { value: "off", label: L(lang, "مقفول", "Off"), hint: off },
+      { value: "list", label: L(lang, "الأرقام دي بس", "Only these phones"), hint: list },
+      { value: "all", label: all }
     ] })}
-    ${Kit.textarea({ name: "phones", label: L(lang, "أرقام التجربة (رقم في كل سطر)", "Pilot phones (one per line)"), value: f.phones.map((p) => `+${p}`).join("\n"), attrs: { dir: "ltr" } })}
+    ${Kit.textarea({ name: "phones", label: L(lang, "أرقام التجربة (رقم في كل سطر)", "Pilot phones (one per line)"), value: state.phones.map((p) => `+${p}`).join("\n"), attrs: { dir: "ltr" } })}
     ${Kit.button({ label: L(lang, "احفظ", "Save") })}
   </form>
-  ${f.enabled ? "" : Kit.notice({ tone: "warn", text: L(lang, "واتساب مقفول من إعدادات السيرفر، فالرقم مش هيستقبل حاجة.", "WhatsApp is off in the server settings, so the number receives nothing.") })}
-  ${f.number ? "" : Kit.notice({ tone: "warn", text: L(lang, "رقم الشركة على واتساب مش متسجل في إعدادات السيرفر، فالبروكر مش هيشوف يبعت فين.", "The business number is missing from the server settings, so brokers won't see where to forward.") })}`;
-  return UI.card({ title: L(lang, "رقم استقبال الوحدات والعملاء", "Forwarding number"), sub: L(lang, "اللي بيتبعت بيستنى في «مستني المراجعة» عند صاحبه", "What a broker forwards waits in their To review"), id: "whatsapp-forwarding", body });
+  ${warnings.map((text) => Kit.notice({ tone: "warn", text }))}`;
+  return UI.card({ title, sub, id, body });
 }
+
+// The forwarding number (services/waIntake.js).
+const forwardingSection = (f, lang) => pilotSwitchCard({
+  id: "whatsapp-forwarding", state: f,
+  title: L(lang, "رقم استقبال الوحدات والعملاء", "Forwarding number"),
+  sub: L(lang, "اللي بيتبعت بيستنى في «مستني المراجعة» عند صاحبه", "What a broker forwards waits in their To review"),
+  legend: L(lang, "مين يقدر يبعت للرقم؟", "Who can forward to the number?"),
+  off: L(lang, "الرسايل اللي بتتبعت للرقم بتتساب.", "Messages forwarded to the number are ignored."),
+  list: L(lang, "تجربة مع البروكرز المكتوبة أرقامهم تحت.", "A pilot with the brokers listed below."),
+  all: L(lang, "كل البروكرز النشطين", "All active brokers"),
+  warnings: [
+    f.enabled ? null : L(lang, "واتساب مقفول من إعدادات السيرفر، فالرقم مش هيستقبل حاجة.", "WhatsApp is off in the server settings, so the number receives nothing."),
+    f.number ? null : L(lang, "رقم الشركة على واتساب مش متسجل في إعدادات السيرفر، فالبروكر مش هيشوف يبعت فين.", "The business number is missing from the server settings, so brokers won't see where to forward.")
+  ].filter(Boolean)
+}, lang);
+
+// Quick app fixes (services/appFixes.js).
+const appFixesSection = (state, lang) => pilotSwitchCard({
+  id: "app-fixes", state,
+  title: L(lang, "إصلاحات التطبيق السريعة", "Quick app fixes"),
+  sub: L(lang, "تصليح أخطاء التطبيق من غير تحديث من المتجر", "Bug fixes reach the app without a store update"),
+  legend: L(lang, "مين ياخد الإصلاحات؟", "Who gets the fixes?"),
+  off: L(lang, "التطبيق مش بيدوّر على إصلاحات ولا بينزّل حاجة.", "The app never looks for a fix or downloads one."),
+  list: L(lang, "تجربة على الموبايلات المكتوبة أرقامها تحت.", "A trial on the phones listed below."),
+  all: L(lang, "كل مستخدمي التطبيق", "Everyone who uses the app")
+}, lang);
 
 // The owner's WhatsApp sign-in/sign-up switch and this month's message count against Meta's free 1,000.
 function whatsappAuthSection(w, lang) {
@@ -375,7 +401,7 @@ function whatsappAuthSection(w, lang) {
 
 function signupSections(b, lang) {
   const day = day10;
-  return html`${b.csrf !== undefined ? newAgencySection(lang, b.csrf) : ""}${b.forwarding ? forwardingSection(b.forwarding, lang) : ""}${b.whatsapp ? whatsappAuthSection(b.whatsapp, lang) : ""}<section class="ui-card" id="signups">
+  return html`${b.csrf !== undefined ? newAgencySection(lang, b.csrf) : ""}${b.forwarding ? forwardingSection(b.forwarding, lang) : ""}${b.appFixes ? appFixesSection(b.appFixes, lang) : ""}${b.whatsapp ? whatsappAuthSection(b.whatsapp, lang) : ""}<section class="ui-card" id="signups">
   <h2>${L(lang, "التسجيل", "Sign-up")}</h2>
   <p><a href="/app/owner/board?tab=health&days=30#trial-funnel">${L(lang, "متابعة التجارب واستخدام المميزات", "Trial funnel and feature use")}</a></p>
   <form method="post" action="/app/owner/signup" class="stack" data-signup-form>
@@ -980,6 +1006,7 @@ function register(web, { pool, page }) {
     const cell = (ar, en, k) => UI.kpi({ label: L(langOf(req), ar, en), value: pf.now[k], delta: Period.change(pf.now[k], pf.before[k], langOf(req)), tone: tone(k) });
     const strip = html`<section data-owner-period>${Period.tabs("/app/owner", { period: per.key }, per.key, langOf(req))}<div class="ui-kpis" id="owner-kpis">${cell("شركات نشطة", "Active agencies", "agencies")}${cell("بروكرز نشطين", "Active brokers", "brokers")}${cell("وحدات جديدة", "New units", "units")}${cell("ليدز جديدة", "New leads", "leads")}${cell("صفقات", "Deals", "deals")}${cell("أخطاء", "Errors", "errors")}${cell("بلاغات", "Reports", "reports")}</div></section>`;
     const [signup, signups, payments, payTo, trials, reading, referrals, intakes, stuck, credits, lapsed] = await Promise.all([Signup.trialSettings(pool), Signup.pending(pool), Billing.pendingPayments(pool), Billing.payTo(pool), Billing.trialAgencies(pool), PriceReading.overview(pool), Referrals.overview(pool), Intake.tracking(pool), Onboarding.stuckList(pool), Credits.ownerOverview(pool), Billing.lapsedAgencies(pool)]);
+    const appFixes = await AppFixes.switchState(pool);
     const forwarding = { ...(await WaIntake.switchState(pool)), enabled: getConfig().whatsapp.enabled, number: process.env.WHATSAPP_BUSINESS_PHONE || "" };
     const whatsapp = { ...(await WaUsage.usage(pool)), enabled: await WaUsage.switchOn(pool) };
     const [agencies, log, places, channels] = await Promise.all([OwnerAgencies.list(pool), OwnerAgencies.auditLog(pool), PlaceReview.queue(pool), Billing.paymentChannels(pool)]);
@@ -995,7 +1022,7 @@ function register(web, { pool, page }) {
     const boardDays = AdminBoardView.daysOf(req.query.days);
     const board = (tab, ownerTab) => AdminBoardView.embed(pool, lg, { tab, ownerTab, days: boardDays, csrf: req.session.csrf });
     const boards = { overview: await board("overview", "overview"), operations: await board("operations", "overview"), agencies: await board("agencies", "agencies"), content: await board("content", "admin") };
-    return page(req, res, { title: L(langOf(req), "متابعة التطبيق", "App tracking"), nav: "owner", body: html`${ownerPage({ ...d, agencies: pg.ai.rows, recentErrors: pg.err.rows }, langOf(req), { overview, needs, billing: { whatsapp, forwarding, signup, signups, payments, payTo, trials, lapsed, channels, csrf: req.session.csrf }, notice, reading, credits, referrals, intakes, openTab: tab, boards, boardDays, stuck: pg.stuck.rows, agencies: pg.ag.rows, log: pg.log.rows, pg, places, analytics, ov, charts: { plan: OwnerCharts.planMix(agencies, lg), ai: OwnerCharts.aiCost(d.agencies, lg) }, csrf: req.session.csrf })}` }, status);
+    return page(req, res, { title: L(langOf(req), "متابعة التطبيق", "App tracking"), nav: "owner", body: html`${ownerPage({ ...d, agencies: pg.ai.rows, recentErrors: pg.err.rows }, langOf(req), { overview, needs, billing: { whatsapp, forwarding, appFixes, signup, signups, payments, payTo, trials, lapsed, channels, csrf: req.session.csrf }, notice, reading, credits, referrals, intakes, openTab: tab, boards, boardDays, stuck: pg.stuck.rows, agencies: pg.ag.rows, log: pg.log.rows, pg, places, analytics, ov, charts: { plan: OwnerCharts.planMix(agencies, lg), ai: OwnerCharts.aiCost(d.agencies, lg) }, csrf: req.session.csrf })}` }, status);
   };
   const ok = (text) => Kit.notice({ tone: "ok", text: text });
   const bad = (text) => Kit.notice({ tone: "bad", text: text });
@@ -1016,15 +1043,25 @@ function register(web, { pool, page }) {
     return ownerView(req, res, ok(enabled ? L(lang, "الدخول والتسجيل بواتساب اتفتحوا.", "WhatsApp sign-in and sign-up are on.") : L(lang, "الدخول والتسجيل بواتساب اتقفلوا.", "WhatsApp sign-in and sign-up are off.")));
   }));
 
-  web.post("/owner/whatsapp-forwarding", ownerOnly(async (req, res, lang) => {
+  // Saves a three-way switch and says what it means now.
+  const pilotRoute = (path, save, action, said) => web.post(path, ownerOnly(async (req, res, lang) => {
     const { id, agency_id } = req.session.broker;
-    const r = await WaIntake.setSwitch(pool, { mode: req.body.mode, phones: req.body.phones }, id);
+    const r = await save(pool, { mode: req.body.mode, phones: req.body.phones }, id);
     const tab = { tab: OWNER_TABS.agencies };
     if (r.error) return ownerView(req, res, bad(r.error === "phones_missing" ? L(lang, "اكتب رقم واحد على الأقل، أو اختار «مقفول».", "Type at least one phone, or choose Off.") : L(lang, "في رقم مش مظبوط. اكتب رقم في كل سطر.", "One of the phones is not valid. Type one per line.")), 422, tab);
-    await Audit.record(pool, { agencyId: agency_id, brokerId: id, action: "whatsapp_intake_switch", payload: { mode: r.mode, phones: r.phones.length } });
-    const said = { off: L(lang, "رقم الاستقبال اتقفل.", "The forwarding number is off."), list: L(lang, `الرقم مفتوح لـ ${r.phones.length} رقم بس.`, `The number is open for ${r.phones.length} phone(s) only.`), all: L(lang, "الرقم مفتوح لكل البروكرز النشطين.", "The number is open for all active brokers.") }[r.mode];
+    await Audit.record(pool, { agencyId: agency_id, brokerId: id, action, payload: { mode: r.mode, phones: r.phones.length } });
     const missing = r.mode === "list" && r.unknown.length ? ` ${L(lang, `مش بروكر نشط عندنا: ${r.unknown.map((p) => `+${p}`).join("، ")}`, `Not an active broker here: ${r.unknown.map((p) => `+${p}`).join(", ")}`)}` : "";
-    return ownerView(req, res, ok(`${said}${missing}`), 200, tab);
+    return ownerView(req, res, ok(`${said(r, lang)[r.mode]}${missing}`), 200, tab);
+  }));
+  pilotRoute("/owner/whatsapp-forwarding", WaIntake.setSwitch, "whatsapp_intake_switch", (r, lang) => ({
+    off: L(lang, "رقم الاستقبال اتقفل.", "The forwarding number is off."),
+    list: L(lang, `الرقم مفتوح لـ ${r.phones.length} رقم بس.`, `The number is open for ${r.phones.length} phone(s) only.`),
+    all: L(lang, "الرقم مفتوح لكل البروكرز النشطين.", "The number is open for all active brokers.")
+  }));
+  pilotRoute("/owner/app-fixes", AppFixes.setSwitch, "app_fixes_switch", (r, lang) => ({
+    off: L(lang, "الإصلاحات السريعة اتقفلت.", "Quick app fixes are off."),
+    list: L(lang, `الإصلاحات السريعة مفتوحة لـ ${r.phones.length} رقم بس.`, `Quick app fixes are open for ${r.phones.length} phone(s) only.`),
+    all: L(lang, "الإصلاحات السريعة مفتوحة لكل مستخدمي التطبيق.", "Quick app fixes are open for everyone who uses the app.")
   }));
 
   // One agency's page and its controls (plan, suspend), and an announcement to every manager.

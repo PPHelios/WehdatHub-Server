@@ -22,6 +22,7 @@ const LeadMerge = require("../../services/leadMerge");
 const ShowingReason = require("../../services/showingReason");
 const LeadOffers = require("../../services/leadOffers");
 const { reasonsFor } = require("../../domain/matchReasons");
+const { refusalReasons } = require("../../domain/refusals");
 const LeadRequests = require("../../services/leadRequests");
 const Privacy = require("../../services/privacy");
 const Viewings = require("../../services/viewings");
@@ -814,6 +815,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     const tl = await Leads.timeline(pool, broker, lead.id, { beforeId });
     const [requests, offers] = await Promise.all([LeadRequests.listRequests(pool, broker, lead), LeadOffers.list(pool, broker, lead)]);
     for (const r of requests) r.matches = await LeadRequests.currentMatches(pool, broker.agency_id, r.filters, { limit: 3, searchId: r.id });
+    const refused = requests.some((r) => r.matches.rows.length) ? await require("../../services/refusals").forLead(pool, broker.agency_id, lead.id) : [];
     const brokers = manager ? await activeBrokers(pool, broker.agency_id) : [];
     const viewing = await Viewings.latestFor(pool, broker.agency_id, lead.id);
     const showingAt = await Leads.openShowingAt(pool, broker.agency_id, lead.id);
@@ -969,7 +971,7 @@ ${Stages.WANTS_UNIT.includes(lead.kind) || requests.length
             u.compound || u.district || "",
             isPrimary ? L(lang, "سعر مطور", "Developer catalogue") : (days !== null ? (days === 0 ? L(lang, "اتحدثت النهاردة", "Updated today") : L(lang, `آخر تحديث من ${days} يوم`, `Last updated ${days}d ago`)) : "")
           ].filter(Boolean).join(" · ");
-          return html`<li data-match="${u.code}">${Kit.checkbox({ name: "code", value: u.code, label: L(lang, "اختار", "Select"), attrs: { class: "pick", form: "shortlist", "aria-label": `${L(lang, "اختار", "Select")} ${u.code}` } })}<a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a>${meta ? html` <span class="ui-muted">· ${meta}</span>` : ""} ${reasonTags(reasonsFor(r.filters, u, lang), lang)} <form method="post" action="${path}/send" class="inline" target="_blank">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "ابعت للعميل", "Send to client"), variant: "quiet", size: "sm", icon: "chat" })}</form> <form method="post" action="${path}/send/confirm" class="inline">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "اتأكدت إنها اتبعتت", "Confirm sent"), variant: "quiet", size: "sm", icon: "check" })}</form> ${tip(templatesFor(clientLangOf(lead, lang)).unit, lang)}</li>`;
+          return html`<li data-match="${u.code}">${Kit.checkbox({ name: "code", value: u.code, label: L(lang, "اختار", "Select"), attrs: { class: "pick", form: "shortlist", "aria-label": `${L(lang, "اختار", "Select")} ${u.code}` } })}<a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a>${meta ? html` <span class="ui-muted">· ${meta}</span>` : ""} ${reasonTags([...reasonsFor(r.filters, u, lang), ...refusalReasons(refused, u, lang)], lang)} <form method="post" action="${path}/send" class="inline" target="_blank">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "ابعت للعميل", "Send to client"), variant: "quiet", size: "sm", icon: "chat" })}</form> <form method="post" action="${path}/send/confirm" class="inline">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "اتأكدت إنها اتبعتت", "Confirm sent"), variant: "quiet", size: "sm", icon: "check" })}</form> ${tip(templatesFor(clientLangOf(lead, lang)).unit, lang)}</li>`;
         }
       )}</ul>`
     : ""}</li>`;

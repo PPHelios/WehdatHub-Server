@@ -88,3 +88,33 @@ test("the website buttons work from the list", async () => {
   expect((await agent.get("/app/units/O-3/ask-owner")).status).toBe(200);
   expect((await agent.get("/app/compare")).status).toBe(200);
 });
+
+test("no photos and missing details: own units for a broker, everyone's per broker for a manager", async () => {
+  const { signIn } = require("../harness/web");
+  const UnitFixes = require("../../services/unitFixes");
+  const full = await h.insertListing({ code: "F-1", confirmed_at: new Date() });
+  await h.query("INSERT INTO listing_images (agency_id, listing_id, url, position) VALUES ($1, $2, 'https://x.test/a.jpg', 0)", [full.agency_id, full.id]);
+  await h.insertListing({ code: "F-2", price_value: null, compound: null, city: "Cairo", confirmed_at: new Date() });
+  await h.insertListing({ code: "F-3", broker_id: h.BROKERS.colleague.id, area_value: null, confirmed_at: new Date() });
+  await h.insertListing({ code: "F-4", is_primary_developer: true, price_value: null });
+  const mine = await UnitFixes.listFor(h.pool, await brokerRow());
+  expect(mine.photos.rows.map((r) => r.code)).toEqual(["F-2"]);
+  expect(mine.details.rows).toEqual([expect.objectContaining({ code: "F-2", missing: ["price", "location"], broker: null })]);
+  expect(mine).toMatchObject({ confirm: 0, brokers: [] });
+
+  const { agent } = await signIn(h, "admin");
+  const all = (await agent.get("/app/units/confirm?tab=details")).text;
+  expect(all).toContain("/app/units/F-2/edit#uf-2");
+  expect(all).toContain("/app/units/F-3/edit#uf-2");
+  expect(all).toContain("data-fix-brokers");
+  const one = (await agent.get(`/app/units/confirm?tab=details&broker=${h.BROKERS.colleague.id}`)).text;
+  expect(one).toContain('data-fix-unit="F-3"');
+  expect(one).not.toContain('data-fix-unit="F-2"');
+  expect((await agent.get("/app/units/confirm?tab=photos")).text).toContain("/app/units/F-2/edit#uf-photos");
+
+  // A broker cannot look at a colleague's list by changing the address.
+  const own = await signIn(h, "broker");
+  expect((await own.agent.get(`/app/units/confirm?tab=details&broker=${h.BROKERS.colleague.id}`)).text).not.toContain("F-3");
+  await h.query("UPDATE agencies SET crm_settings = crm_settings || '{\"brokers_edit_units\": false}'");
+  expect((await UnitFixes.listFor(h.pool, await brokerRow())).details.total).toBe(0);
+});

@@ -117,11 +117,22 @@ test("report: spend, leads, deals, cost per lead/deal, platforms, no-campaign sh
   expect((await Deals.createDeal(h.pool, admin, { leadKey: a.ref, unitCode: "VIL-08", price: 8500000, mode: "pct", pct: 2 })).ok).toBe(true);
   await h.query("UPDATE deals SET status = 'paid', signed_at = now(), collected_at = now()");
 
+  // Two showings on the campaign, one with no campaign; a no-show and an undone one do not count.
+  const ref = await mk("01011111115", "Referral");
+  const shown = (lead, extra = {}, undone = null) => h.query("INSERT INTO lead_events (agency_id, lead_id, kind, data, undone_at) VALUES ($1, $2, 'follow_up_done', $3, $4)", [admin.agency_id, lead.id, JSON.stringify({ kind: "viewing", ...extra }), undone]);
+  await shown(a); await shown(a); await shown(ref); await shown(a, { came: false }); await shown(a, {}, new Date()); await shown(a, { kind: "call" });
+  await h.query("UPDATE leads SET created_at = now() - interval '400 days' WHERE id = $1", [ref.id]);
+
   const r = await Campaigns.report(h.pool, admin, { from: daysAgo(9), to: today() });
   const rowOf = (name) => r.campaigns.find((c) => c.name === name);
   expect(rowOf("FB")).toMatchObject({ spend: 10000, leads: 2, deals: 1, commission: 170000, perLead: 5000, perDeal: 10000 });
   expect(rowOf("G")).toMatchObject({ spend: 5000, leads: 1, deals: 0, perLead: 5000, perDeal: null });
   expect(r.totals).toMatchObject({ spend: 15000, leads: 4, deals: 1 });
+  expect(rowOf("FB")).toMatchObject({ showings: 2, perShowing: 5000 });
+  expect(rowOf("G")).toMatchObject({ showings: 0, perShowing: null });
+  expect(r.totals).toMatchObject({ showings: 3, perShowing: 5000 });
+  expect(r.byPlatform[0]).toMatchObject({ showings: 2, perShowing: 5000 });
+  expect(r.noCampaign.showings).toBe(1);
   expect(r.noCampaign.leads).toBe(1);
   expect(r.noCampaignShare).toBe(25);
   expect(r.byPlatform.map((p) => p.platform)).toEqual(["Facebook", "Google"]);

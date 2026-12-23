@@ -126,8 +126,13 @@ async function confirmByPhone(pool, broker, listing) {
   return { ok: true };
 }
 
-/** "Units to confirm": { answered, waiting, due } — the units this person may ask about. */
-async function listFor(pool, broker) {
+/** SQL: this unit `u` is on the "to confirm" list (an open owner link, or not confirmed for a while). `days` is the placeholder that holds DUE_DAYS. */
+const dueSql = (days) => `u.inventory_type IS DISTINCT FROM 'developer_model' AND u.is_primary_developer IS NOT TRUE
+        AND (COALESCE(u.confirmed_at, u.created_at) < NOW() - make_interval(days => ${days})
+          OR EXISTS (SELECT 1 FROM owner_confirm_links k WHERE k.listing_id = u.id AND k.agency_id = u.agency_id AND k.revoked_at IS NULL AND k.decided_at IS NULL AND (k.answered_at IS NOT NULL OR k.expires_at > NOW())))`;
+
+/** "Units to confirm": { answered, waiting, due } — the units this person may ask about; `brokerId` keeps one broker's (managers). */
+async function listFor(pool, broker, { brokerId = null } = {}) {
   if (Authz.isDataEntry(broker) && !(await Owners.dataEntryOwnersOn(pool, broker.agency_id))) return { answered: [], waiting: [], due: [] };
   const mine = Authz.isManager(broker) || Authz.isDataEntry(broker) ? "" : ` AND u.broker_id = '${String(broker.id).replace(/[^0-9a-f-]/gi, "")}'::uuid`;
   const shown = Authz.isDataEntry(broker) ? " AND u.is_private IS NOT TRUE" : "";
@@ -136,12 +141,11 @@ async function listFor(pool, broker) {
        FROM listings u
        LEFT JOIN LATERAL (SELECT * FROM owner_confirm_links c WHERE c.listing_id = u.id AND c.agency_id = u.agency_id AND c.revoked_at IS NULL AND c.decided_at IS NULL AND (c.answered_at IS NOT NULL OR c.expires_at > NOW()) ORDER BY c.created_at DESC LIMIT 1) c ON TRUE
       WHERE u.agency_id = $1 AND u.status = 'active' AND ${Vis.units("u")}${mine}${shown}
-        AND u.inventory_type IS DISTINCT FROM 'developer_model' AND u.is_primary_developer IS NOT TRUE
-        AND (c.id IS NOT NULL OR COALESCE(u.confirmed_at, u.created_at) < NOW() - make_interval(days => $2))
+        AND ${dueSql("$2")} AND ($3::uuid IS NULL OR u.broker_id = $3)
       ORDER BY COALESCE(u.confirmed_at, u.created_at) LIMIT 100`,
-    [broker.agency_id, DUE_DAYS]
+    [broker.agency_id, DUE_DAYS, brokerId]
   );
   return { answered: rows.filter((r) => r.answered_at), waiting: rows.filter((r) => r.link_id && !r.answered_at), due: rows.filter((r) => !r.link_id) };
 }
 
-module.exports = { ANSWERS, ANSWER_WORDS, LINK_DAYS, mayAsk, create, confirmByPhone, resolve, answer, pendingFor, decide, listFor };
+module.exports = { ANSWERS, ANSWER_WORDS, LINK_DAYS, DUE_DAYS, dueSql, mayAsk, create, confirmByPhone, resolve, answer, pendingFor, decide, listFor };
