@@ -3466,6 +3466,7 @@ CREATE INDEX import_rows_agency_idx ON public.import_rows USING btree (agency_id
 CREATE INDEX import_rows_tab_idx ON public.import_rows USING btree (import_id, kind, seq);
 CREATE INDEX inbound_messages_phone_idx ON public.inbound_messages USING btree (phone_key, received_at DESC);
 CREATE INDEX inbound_messages_status_idx ON public.inbound_messages USING btree (status, received_at);
+CREATE INDEX idx_lead_events_agency_created ON public.lead_events USING btree (agency_id, created_at);
 CREATE INDEX idx_lead_events_lead ON public.lead_events USING btree (lead_id, created_at DESC, id DESC);
 CREATE INDEX lead_intake_log_agency_idx ON public.lead_intake_log USING btree (agency_id, received_at DESC);
 CREATE UNIQUE INDEX lead_intake_log_external_idx ON public.lead_intake_log USING btree (intake_id, external_id) WHERE ((external_id IS NOT NULL) AND (outcome = ANY (ARRAY['created'::text, 'merged'::text, 'colleague'::text])));
@@ -3517,6 +3518,7 @@ CREATE INDEX idx_listings_place ON public.listings USING btree (agency_id, place
 CREATE INDEX idx_listings_project ON public.listings USING btree (project_id) WHERE (project_id IS NOT NULL);
 CREATE INDEX idx_listings_search_trgm ON public.listings USING gin (clean_arabic_text(COALESCE(search_text_normalized, search_text, ''::text)) gin_trgm_ops) WITH (fastupdate=off);
 CREATE INDEX idx_listings_unit_check ON public.listings USING btree (agency_id, confirmed_at) WHERE (status = 'active'::text);
+CREATE INDEX idx_listings_updated ON public.listings USING btree (updated_at, id);
 CREATE INDEX listings_agency_code_idx ON public.listings USING btree (agency_id, lower(code));
 CREATE INDEX listings_agency_status_confirmed_idx ON public.listings USING btree (agency_id, status, confirmed_at DESC NULLS LAST, created_at DESC, id DESC);
 CREATE INDEX listings_agency_status_created_idx ON public.listings USING btree (agency_id, status, created_at DESC);
