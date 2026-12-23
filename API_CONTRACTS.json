@@ -1763,6 +1763,7 @@
     "lib/waOwnerOnly.js": {
       "sendAuthCode": ["to", "text"],
       "inboundAllowed": ["message"],
+      "isCommand": ["message"],
       "outboundAllowed": ["to"],
       "isOwnerNumber": ["raw"],
       "extractTrialVerifyToken": ["message"],
@@ -1787,6 +1788,7 @@
       "revokeSession": ["pool", "sid"]
     },
     "lib/whatsapp.js": {
+      "downloadMedia": ["mediaId"],
       "sendWhatsAppText": ["recipient", "text", "opts"],
       "sendWhatsAppButtons": ["recipient", "body", "buttons"],
       "sendWhatsAppList": ["recipient", "body", "buttonText", "sections"],
@@ -2876,6 +2878,16 @@
       "summary": ["db", "agencyId"],
       "overview": ["db"]
     },
+    "services/waIntake.js": {
+      "receive": ["pool", "body", "params"],
+      "run": ["pool", "brokerId"],
+      "sweep": ["pool"],
+      "sweepJob": [],
+      "purgeOld": ["pool", "params"],
+      "group": ["rows"],
+      "contentOf": ["message"],
+      "numberFor": ["broker"]
+    },
     "services/reviewList.js": {
       "add": ["pool", "broker", "params"],
       "list": ["pool", "broker"],
@@ -2886,7 +2898,8 @@
       "restore": ["pool", "broker", "id"],
       "purgeOld": ["pool", "params"],
       "isId": ["v"],
-      "WAITING_DAYS": "Number"
+      "WAITING_DAYS": "Number",
+      "JOIN_MS": "Number"
     },
     "services/savedSearches.js": {
       "ALERTS_OFF": "Array",

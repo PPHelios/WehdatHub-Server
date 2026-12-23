@@ -25,6 +25,7 @@ Secrets are set in Coolify (`wehdathub-app` → Environment Variables); `render.
 | `TEST_SWITCH_VIEW_AGENCY_ID` | no | (unset) | Optional. The other agency (for example NCH) the test number may view on the website, read-only, with a switch. Nothing is written there, and Telegram and jobs stay on the test agency. |
 | `ADMIN_USD_EGP` | no | 60 | The dollar rate the owner board uses to turn logged AI cost (USD) into EGP estimates. |
 | `WHATSAPP_OWNER_ONLY` | no | on | Set `false` only in tests: turns the owner-only check off. Leave it unset in production. |
+| `WHATSAPP_INTAKE` | no | off | The forwarding number: brokers forward messages and photos to `WHATSAPP_BUSINESS_PHONE` and they land in their own review list. `on` = every active broker; a comma-separated list of phones = a pilot with those brokers only; anything else = off. Needs `WHATSAPP_ENABLED`. No WhatsApp reply is ever sent. Open it only after Haytham confirms. |
 | `WHATSAPP_APP_SECRET` | yes | — | Meta app secret; every webhook must carry a valid `X-Hub-Signature-256` (fail-closed). |
 | `WHATSAPP_VERIFY_TOKEN` | yes | — | The token you type in Meta when subscribing the webhook (`GET /webhook`). |
 | `WHATSAPP_ACCESS_TOKEN` | yes | — | System-user token for the Cloud API. |

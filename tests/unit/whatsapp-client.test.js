@@ -45,6 +45,22 @@ describe("Graph API retry policy (plan Part 2 D)", () => {
     expect(calls).toBe(2);
   });
 
+  test("a picture is fetched only from Meta's servers, and never above 10 MB", async () => {
+    const reply = (meta) => async (url) => {
+      calls++;
+      if (String(url).startsWith("https://graph.facebook.com/")) return { ok: true, status: 200, headers: { get: () => null }, json: async () => meta };
+      return { ok: true, status: 200, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer };
+    };
+    global.fetch = reply({ url: "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1", file_size: 3 });
+    expect([...(await WA.downloadMedia("m1"))]).toEqual([1, 2, 3]);
+    for (const meta of [{ url: "https://evil.example/fbsbx.com" }, { url: "http://lookaside.fbsbx.com/x" }, {}, { url: "https://lookaside.fbsbx.com/x", file_size: 11 * 1024 * 1024 }]) {
+      calls = 0;
+      global.fetch = reply(meta);
+      await expect(WA.downloadMedia("m1")).rejects.toThrow(/wa_media/);
+      expect(calls).toBe(1);
+    }
+  });
+
   test("every attempt is counted, retries included; a refused or missing count sends nothing", async () => {
     let counted = 0;
     WA.setReserve(async () => ++counted > 0);
