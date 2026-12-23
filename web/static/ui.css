@@ -127,6 +127,7 @@ img.ui-avatar { object-fit: cover; background: var(--ui-fill); }
 .ui-dot.ok::before { background: var(--ok); } .ui-dot.warn::before { background: var(--warn); } .ui-dot.bad::before { background: var(--bad); } .ui-dot.info::before { background: var(--accent); }
 .ui-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: var(--ui-r-pill); background: var(--ui-fill); font-size: var(--t-caption); font-weight: 600; white-space: nowrap; }
 .ui-pill.ok { background: var(--ok-soft); color: var(--ok-ink); } .ui-pill.warn { background: var(--warn-soft); color: var(--warn-ink); } .ui-pill.bad { background: var(--bad-soft); color: var(--bad-ink); } .ui-pill.info { background: var(--accent-soft); color: var(--accent-ink); }
+.match-reasons .ui-pill { white-space: normal; } /* a whole sentence may not fit one line on a phone */
 .ui-overdue { color: var(--bad); font-weight: 600; }
 .ui-table-foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; padding: 10px 4px 0; color: var(--muted); font-size: var(--t-sm); }
 .ui-table-foot a { color: var(--brand-ink); font-weight: 700; text-decoration: none; }

@@ -38,12 +38,12 @@ function register(web, { pool, page }) {
     const line = (r) => html`<a href="${unitUrl(r.code)}" dir="ltr">${r.code}</a> ${[r.property_type && require("../../domain/describe").typeLabel(r, lang), r.compound].filter(Boolean).join(" · ")}`;
     const section = (title, rows, note) =>
       rows.length
-        ? Kit.card({ title: `${title} (${rows.length})`, body: html`${rows.map((r) => html`<p data-confirm-unit="${r.code}">${line(r)}${note(r) ? html` ${Kit.tag({ text: note(r), tone: "info" })}` : ""} ${phoneForm(req, r.code, "list")}</p>`)}` })
+        ? Kit.card({ title: `${title} (${rows.length})`, body: html`<div class="stack">${rows.map((r) => html`<div class="row between" data-confirm-unit="${r.code}"><span>${line(r)}${note(r) ? html` ${Kit.tag({ text: note(r), tone: "info" })}` : ""}</span> ${phoneForm(req, r.code, "list")}</div>`)}</div>` })
         : "";
     const confirmTab = () => html`${section(L(lang, "المالك رد", "The owner answered"), lists.answered, (r) => L(lang, ...OwnerConfirm.ANSWER_WORDS[r.answer]))}
 ${section(L(lang, "مستنيين رد المالك", "Waiting for the owner"), lists.waiting, () => "")}
 ${section(L(lang, "محتاجة تأكيد", "Due"), lists.due, () => "")}`;
-    const fixTab = ({ total, rows }) => Kit.card({ body: html`${rows.map((r) => html`<p data-fix-unit="${r.code}">${line(r)}${(r.missing || []).map((k) => html` ${Kit.tag({ text: L(lang, `ناقص ${LACKS[k][0]}`, `No ${LACKS[k][1]}`), tone: "warn" })}`)}${r.broker ? html` <span class="muted">${r.broker}</span>` : ""} ${Kit.button({ href: fixUrl(r, tab), label: L(lang, ...FIX_LINK[tab]), variant: "quiet", size: "sm", icon: tab === "photos" ? "photos" : "edit" })}</p>`)}
+    const fixTab = ({ total, rows }) => Kit.card({ body: html`<div class="stack">${rows.map((r) => html`<div class="row between" data-fix-unit="${r.code}"><span>${line(r)}${(r.missing || []).map((k) => html` ${Kit.tag({ text: L(lang, `ناقص ${LACKS[k][0]}`, `No ${LACKS[k][1]}`), tone: "warn" })}`)}${r.broker ? html` <span class="muted">${r.broker}</span>` : ""}</span> ${Kit.button({ href: fixUrl(r, tab), label: L(lang, ...FIX_LINK[tab]), variant: "quiet", size: "sm", icon: tab === "photos" ? "photos" : "edit" })}</div>`)}</div>
 ${total > rows.length ? html`<p class="muted">${L(lang, `أول ${rows.length} من ${total}. كل ما تكمّل وحدة هتظهر اللي بعدها.`, `The first ${rows.length} of ${total}. As you fix units, the next ones appear.`)}</p>` : ""}` });
     const counts = { confirm: fixes.confirm, photos: fixes.photos.total, details: fixes.details.total };
     const NONE = { confirm: ["مفيش وحدات محتاجة تأكيد", "Nothing to confirm"], photos: ["كل الوحدات ليها صور", "Every unit has photos"], details: ["كل الوحدات بياناتها كاملة", "Every unit has its details"] };
