@@ -54,7 +54,7 @@ async function priorities(pool, broker, now, asked, en, search = false) {
   return html`<section class="ui-card home-priorities" data-home-priorities hx-get="/app/?priorities=1&search=${search ? 1 : 0}&scope=${scope}" hx-select="[data-home-priorities]" hx-trigger="refreshPriorities, homeChanged from:body" hx-swap="outerHTML" hx-sync="this:drop">
     <div class="ui-card-head"><h2 tabindex="-1">${en ? "What needs attention" : "محتاج متابعة"} · ${scopeName}</h2>
     ${search && scopes.length > 1 ? seg(en ? "Scope" : "النطاق", scopes.map((s) => [`${path}?scope=${s}`, Today.scopeName(s, en)]), `${path}?scope=${scope}`) : ""}</div>
-    ${!tiles ? html`<p role="alert">${en ? "We can't show what needs attention right now." : "مش قادرين نعرض اللي محتاج متابعة دلوقتي."} <button type="button" class="ui-btn quiet" data-retry>${en ? "Try again" : "جرّب تاني"}</button></p>`
+    ${!tiles ? html`<p role="alert">${en ? "We can't show what needs attention right now." : "مش قادرين نعرض اللي محتاج متابعة دلوقتي."} ${Kit.button({ label: en ? "Try again" : "جرّب تاني", variant: "quiet", type: "button", data: { "retry": true } })}</p>`
       : urgent.length || rest.length ? html`${urgent.length ? html`<h3 class="home-urgent-head">${en ? "Urgent" : "عاجل"}</h3><div class="home-actions" data-tiles="urgent">${urgent.map(row)}</div>` : ""}${rest.length ? html`<div class="home-actions" data-tiles="rest">${rest.map(row)}</div>` : ""}`
       : html`<p class="ui-muted" data-all-clear>${en ? "Nothing needs attention right now." : "مفيش حاجة محتاجة متابعة دلوقتي."}</p>`}
   </section>`;
@@ -68,12 +68,12 @@ function oldUnitsCard(c, en, csrf = "", back = "/app/") {
   if (!c?.oldUnits) return "";
   const o = c.oldUnits;
   // Folds like the app's card: the arrow is the summary's own (app.css: details.card > summary).
-  return html`<details class="card" data-today-card="old-units" open>
+  return html`<details class="ui-card" data-today-card="old-units" open>
   <summary><h2>${en ? `Units to check (${o.total})` : `وحدات محتاجة تحديث (${o.total})`}</h2></summary>
   <div class="stack">
   <p class="muted">${en ? "Nobody has confirmed these for 21 days. Mark each one: still available, sold or archived." : "محدش أكدها بقالها 21 يوم. اختار لكل وحدة: لسه متاحة، اتباعت، أو أرشيف."}</p>
   <ul class="rows">${o.items.map((u) => html`<li><a class="listrow" href="${url(u.code)}"><span><b>${u.code}</b> · ${u.line}</span><span class="muted">${u.hidden ? (en ? "hidden" : "مخفية") : en ? `${u.days} days` : arCount(u.days, "يوم", "يومين", "أيام")}</span></a>${u.hidden ? "" : statusForm(u.code, en, csrf, back)}</li>`)}</ul>
-  ${o.total > o.items.length ? html`<a class="btn secondary" href="/app/units?status=active&old=1">${en ? `${o.total - o.items.length} more` : `${o.total - o.items.length} كمان`}</a>` : ""}
+  ${o.total > o.items.length ? html`${Kit.button({ href: "/app/units?status=active&old=1", label: en ? `${o.total - o.items.length} more` : `${o.total - o.items.length} كمان`, variant: "quiet", size: "sm" })}` : ""}
   </div>
 </details>`;
 }
@@ -125,7 +125,7 @@ function infoCards(c, en) {
     rows.push(html`<li><a class="listrow" href="/app/deals/${encodeURIComponent(ref)}#deal-money">
       <span class="today-card-label">${icon("money", 18)} ${en ? "Payout ready" : "عمولة جاهزة للصرف"}</span><span dir="ltr">${ref}</span></a></li>`);
   }
-  return rows.length ? html`<section class="card today-info" data-today-card="info"><ul class="rows">${rows}</ul></section>` : "";
+  return rows.length ? html`<section class="ui-card today-info" data-today-card="info"><ul class="rows">${rows}</ul></section>` : "";
 }
 
 /** The info cards of a person's Today (old units are data entry's, shown on their units page). */
@@ -143,7 +143,7 @@ function performance({ broker, scope, window, agenda, figures, en, part }) {
   // The scope switch sits at the top of Today (it sets every card's scope); the period switch stays with the figures at the bottom.
   if (part === "scope") return html`<div class="row between home-controls" data-home-scope>${switcher}</div>`;
   const controls = html`<div class="row between home-controls"><h2>${en ? "Performance" : "الأداء"}</h2>${monthPeriods(en, window, w => link(scope, w))}</div>`;
-  if (!figures) return html`${controls}<p role="alert">${en ? "Could not load performance." : "معرفناش نحمّل الأرقام."} <button class="ui-btn quiet" data-retry>${en ? "Retry" : "جرّب تاني"}</button></p>`;
+  if (!figures) return html`${controls}<p role="alert">${en ? "Could not load performance." : "معرفناش نحمّل الأرقام."} ${Kit.button({ label: en ? "Retry" : "جرّب تاني", variant: "quiet", data: { "retry": true } })}</p>`;
   const { from, to } = figures.leads;
   const range = new URLSearchParams({ from, to });
   const suffix = scope === "team" ? "&team=members" : scope === "me" ? "&mine=1" : "";
@@ -190,25 +190,25 @@ function liveLeadsCard(live, en, csrf = "", scope = "", back = "") {
   const hid = (it) => html`${hidden}<input type="hidden" name="version" value="${it.version ?? ""}">`;
   const row = (it) => html`<li class="live-lead" data-live-lead="${it.ref}">
     <a class="live-lead-head" href="${lead(it.ref)}"><b>${it.name}</b>${it.broker && !it.broker.me ? html` · <span>${it.broker.name}</span>` : ""}</a>
-    <p class="muted small">${[it.source, it.want].filter(Boolean).join(" · ") || (en ? "New lead" : "ليد جديد")}</p>
+    <p class="muted ui-small">${[it.source, it.want].filter(Boolean).join(" · ") || (en ? "New lead" : "ليد جديد")}</p>
     ${live.kind === "assign" ? html`<p class="live-lead-time" data-tone="warn">${waited(it.waitingMinutes)}</p>` : timerOf(it)}
     <div class="row actions">
       ${it.phone ? html`<a class="ui-iconbtn" href="tel:+${it.phone}" aria-label="${en ? "Call" : "اتصال"}" title="${en ? "Call" : "اتصال"}">${icon("phone", 16)}</a><a class="ui-iconbtn" href="https://wa.me/${it.phone}" target="_blank" rel="noopener" aria-label="${en ? "WhatsApp" : "واتساب"}" title="${en ? "WhatsApp" : "واتساب"}">${icon("chat", 16)}</a>` : ""}
       ${live.kind === "assign" ? html`
-        ${live.suggested ? html`<form method="post" action="${lead(it.ref)}/assign" hx-post="${lead(it.ref)}/assign" hx-swap="none">${hid(it)}<input type="hidden" name="broker" value="${live.suggested.id}"><button class="ui-btn sm" type="submit">${en ? `Assign to ${live.suggested.name}` : `سلّمه لـ ${live.suggested.name}`}</button></form>` : ""}
-        <a class="ui-btn quiet sm" href="${lead(it.ref)}#assign">${en ? "Choose broker" : "اختار بروكر"}</a>
-        <form method="post" action="${lead(it.ref)}/claim" hx-post="${lead(it.ref)}/claim" hx-swap="none">${hid(it)}<button class="ui-btn quiet sm" type="submit">${en ? "Take it" : "استلمه"}</button></form>`
+        ${live.suggested ? html`<form method="post" action="${lead(it.ref)}/assign" hx-post="${lead(it.ref)}/assign" hx-swap="none">${hid(it)}<input type="hidden" name="broker" value="${live.suggested.id}">${Kit.button({ label: en ? `Assign to ${live.suggested.name}` : `سلّمه لـ ${live.suggested.name}`, size: "sm" })}</form>` : ""}
+        ${Kit.button({ href: `${lead(it.ref)}#assign`, label: en ? "Choose broker" : "اختار بروكر", variant: "quiet", size: "sm" })}
+        <form method="post" action="${lead(it.ref)}/claim" hx-post="${lead(it.ref)}/claim" hx-swap="none">${hid(it)}${Kit.button({ label: en ? "Take it" : "استلمه", variant: "quiet", size: "sm" })}</form>`
       : html`
-        <form method="post" action="${lead(it.ref)}/contacted" hx-post="${lead(it.ref)}/contacted" hx-swap="none">${hid(it)}<button class="ui-btn sm" type="submit">${en ? "I reached them" : "كلمته"}</button></form>
-        <form method="post" action="${lead(it.ref)}/contacted" hx-post="${lead(it.ref)}/contacted" hx-swap="none">${hid(it)}<input type="hidden" name="outcome" value="no_answer"><button class="ui-btn quiet sm" type="submit">${en ? "No answer" : "مردش"}</button></form>
-        ${it.broker && !it.broker.me ? html`<a class="ui-btn quiet sm" href="${lead(it.ref)}#assign">${en ? "Reassign" : "حوّله"}</a><form method="post" action="${lead(it.ref)}/claim" hx-post="${lead(it.ref)}/claim" hx-swap="none">${hid(it)}<button class="ui-btn quiet sm" type="submit">${en ? "Take it" : "استلمه"}</button></form>` : ""}`}
+        <form method="post" action="${lead(it.ref)}/contacted" hx-post="${lead(it.ref)}/contacted" hx-swap="none">${hid(it)}${Kit.button({ label: en ? "I reached them" : "كلمته", size: "sm" })}</form>
+        <form method="post" action="${lead(it.ref)}/contacted" hx-post="${lead(it.ref)}/contacted" hx-swap="none">${hid(it)}<input type="hidden" name="outcome" value="no_answer">${Kit.button({ label: en ? "No answer" : "مردش", variant: "quiet", size: "sm" })}</form>
+        ${it.broker && !it.broker.me ? html`${Kit.button({ href: `${lead(it.ref)}#assign`, label: en ? "Reassign" : "حوّله", variant: "quiet", size: "sm" })}<form method="post" action="${lead(it.ref)}/claim" hx-post="${lead(it.ref)}/claim" hx-swap="none">${hid(it)}${Kit.button({ label: en ? "Take it" : "استلمه", variant: "quiet", size: "sm" })}</form>` : ""}`}
     </div>
   </li>`;
   const title = live.kind === "assign" ? (en ? "Leads waiting for a broker" : "ليدز مستنية بروكر") : (en ? "New leads to contact" : "ليدز جديدة تكلمها");
   return shell(html`<div class="ui-card-head"><h2 tabindex="-1">${title} · ${live.total}</h2>
-    ${live.kind === "assign" && live.total >= 2 ? html`<form method="post" action="/app/leads/distribute-unassigned"><input type="hidden" name="_csrf" value="${csrf}"><button class="ui-btn quiet sm" type="submit">${en ? "Distribute equally" : "وزّع بالتساوي"}</button></form>` : ""}</div>
+    ${live.kind === "assign" && live.total >= 2 ? html`<form method="post" action="/app/leads/distribute-unassigned"><input type="hidden" name="_csrf" value="${csrf}">${Kit.button({ label: en ? "Distribute equally" : "وزّع بالتساوي", variant: "quiet", size: "sm" })}</form>` : ""}</div>
     <ul class="rows">${live.items.map(row)}</ul>
-    ${live.more ? html`<a class="ui-btn quiet sm" href="/app/leads?queue=${live.kind === "assign" ? "unassigned" : "uncontacted"}">${en ? `${live.more} more` : `${live.more} كمان`}</a>` : ""}`);
+    ${live.more ? html`${Kit.button({ href: `/app/leads?queue=${live.kind === "assign" ? "unassigned" : "uncontacted"}`, label: en ? `${live.more} more` : `${live.more} كمان`, variant: "quiet", size: "sm" })}` : ""}`);
 }
 
 

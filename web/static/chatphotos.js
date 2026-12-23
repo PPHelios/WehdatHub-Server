@@ -63,11 +63,11 @@
     return el("span", { class: "cp-metric" }, [el("strong", { text: String(n) }), " " + label]);
   }
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-  var say = function (msg, bad) { out.textContent = ""; out.appendChild(el("p", { class: "card notice" + (bad ? " bad" : ""), role: "status", text: msg })); };
+  var say = function (msg, bad) { out.textContent = ""; out.appendChild(el("p", { class: "ui-notice " + (bad ? "bad" : "info"), role: "status", text: msg })); };
   // A stage with a real percentage (a bar and the number), so a long read never looks stuck.
   var stage = function (label, pct) {
     out.textContent = "";
-    out.appendChild(el("div", { class: "card stack", role: "status", "data-cp-stage": true }, [el("strong", { text: label + " · " + pct + "%" }), el("progress", { max: "100", value: String(pct), "aria-label": label })]));
+    out.appendChild(el("div", { class: "ui-card stack", role: "status", "data-cp-stage": true }, [el("strong", { text: label + " · " + pct + "%" }), el("progress", { max: "100", value: String(pct), "aria-label": label })]));
     return sleep(15);
   };
   var base = function (p) { return String(p).split("/").pop(); };
@@ -233,8 +233,8 @@
       }
       if (moveId) {
         cell.appendChild(el("span", { class: "row move" }, [
-          el("button", { type: "button", class: "secondary small", "data-cp-move": "earlier", "aria-label": lang === "ar" ? "قدّم الصورة" : "Move photo earlier", text: lang === "ar" ? "▶" : "◀", on: { click: function (ev) { ev.preventDefault(); movePhoto(moveId, refs, k, -1); } } }),
-          el("button", { type: "button", class: "secondary small", "data-cp-move": "later", "aria-label": lang === "ar" ? "أخّر الصورة" : "Move photo later", text: lang === "ar" ? "◀" : "▶", on: { click: function (ev) { ev.preventDefault(); movePhoto(moveId, refs, k, 1); } } })
+          el("button", { type: "button", class: "ui-btn quiet sm", "data-cp-move": "earlier", "aria-label": lang === "ar" ? "قدّم الصورة" : "Move photo earlier", text: lang === "ar" ? "▶" : "◀", on: { click: function (ev) { ev.preventDefault(); movePhoto(moveId, refs, k, -1); } } }),
+          el("button", { type: "button", class: "ui-btn quiet sm", "data-cp-move": "later", "aria-label": lang === "ar" ? "أخّر الصورة" : "Move photo later", text: lang === "ar" ? "◀" : "▶", on: { click: function (ev) { ev.preventDefault(); movePhoto(moveId, refs, k, 1); } } })
         ]));
       }
       box.appendChild(cell);
@@ -308,10 +308,10 @@
     keys.forEach(function (k) {
       var miss = missing.indexOf(k) >= 0 && cells[k] === undefined;
       var v = cells[k] === undefined ? "" : (SHOWN_VALUE[cells[k]] || cells[k]);
-      grid.appendChild(el("div", { class: "uc-field" + (miss ? " missing" : ""), "data-field": k }, [el("dt", { text: LABELS[k] || k }), el("dd", { dir: !miss && (k === "owner_phone" || (k === "owner_name" && /^[+\p{Nd}\s().-]+$/u.test(v))) ? "ltr" : "auto", text: miss ? "⚠️ " + TEXT.missingField : v })]));
+      grid.appendChild(el("div", { class: "uc-field" + (miss ? " missing" : ""), "data-field": k }, [el("dt", { text: LABELS[k] || k }), el("dd", { dir: !miss && (k === "owner_phone" || (k === "owner_name" && /^[+\p{Nd}\s().-]+$/u.test(v))) ? "ltr" : "auto", text: miss ? TEXT.missingField : v })]));
     });
     var box = el("div", { class: "stack", "data-cp-summary-box": true }, [grid]);
-    if (missing.length) box.appendChild(el("p", { class: "warn", "data-cp-missing": missing.join(","), text: "⚠️ " + TEXT.missingNote }));
+    if (missing.length) box.appendChild(el("p", { class: "warn", "data-cp-missing": missing.join(","), text: TEXT.missingNote }));
     return box;
   }
 
@@ -332,7 +332,7 @@
     var first = null;
     list.forEach(function (o, k) { if (first === null && o.code === x.code) first = k; });
     var mine = list.indexOf(x);
-    if (first !== null && first !== mine) return el("span", { class: "warn", "data-cp-code-state": "dup", text: "⚠️ " + TEXT.codeDup + " " + (first + 1) + ": " + x.code });
+    if (first !== null && first !== mine) return el("span", { class: "warn", "data-cp-code-state": "dup", text: TEXT.codeDup + " " + (first + 1) + ": " + x.code });
     if (state.codeState === "checking") return el("span", { class: "muted", "data-cp-code-state": "checking", text: TEXT.codeChecking });
     if (state.codeState === "failed") return el("span", { class: "muted", "data-cp-code-state": "failed", text: TEXT.codeFail });
     var info = state.codeInfo && state.codeInfo[x.code];
@@ -341,10 +341,10 @@
       // Whether the post would change the unit, known from the server's planner: no change, will change (how many fields), or the unit is newer.
       var ch = info.change;
       var verdict = !ch ? "" : ch.kind === "unchanged" ? TEXT.codeSame : ch.kind === "older" ? TEXT.codeOlder : TEXT.codeChanges + (ch.n ? " (" + ch.n + ")" : "");
-      return el("span", { class: ch && ch.kind === "update" ? "chip on" : "chip", "data-cp-code-state": "update", "data-cp-change": ch ? ch.kind : "", text: (ch && ch.kind === "update" ? "🔄 " : "✔ ") + TEXT.codeUpdate + " " + info.code + (verdict ? " · " + verdict : "") + (info.photos ? " · " + info.photos + " " + TEXT.codeHas : "") });
+      return el("span", { class: "ui-pill" + (ch && ch.kind === "update" ? " info" : ""), "data-cp-code-state": "update", "data-cp-change": ch ? ch.kind : "", text: (ch && ch.kind === "update" ? "" : "") + TEXT.codeUpdate + " " + info.code + (verdict ? " · " + verdict : "") + (info.photos ? " · " + info.photos + " " + TEXT.codeHas : "") });
     }
-    if (info.state === "taken") return el("span", { class: "warn", "data-cp-code-state": "taken", text: "⛔ " + TEXT.codeTaken });
-    return el("span", { class: "chip", "data-cp-code-state": "new", text: "🆕 " + TEXT.codeNew + " " + x.code });
+    if (info.state === "taken") return el("span", { class: "warn", "data-cp-code-state": "taken", text: TEXT.codeTaken });
+    return el("span", { class: "ui-pill ok", "data-cp-code-state": "new", text: TEXT.codeNew + " " + x.code });
   }
 
   // A thin strip of the first photos on the unit card (the photos themselves are handled in the Edit window).
@@ -395,13 +395,13 @@
       .catch(function () {});
     var dlg = el("dialog", { class: "edit-dialog cp-modal", "data-cp-modal": c.id }, [
       el("div", { class: "stack" }, [
-        el("h2", { text: "✏️ " + TEXT.edit + " · " + TEXT.post + " " + (c.k + 1) }),
+        el("h2", { text: TEXT.edit + " · " + TEXT.post + " " + (c.k + 1) }),
         form,
-        el("details", { class: "ie-original", open: true, "data-cp-original": c.id }, [el("summary", { text: "💬 " + TEXT.original }), el("p", { dir: "auto", text: origOf(c.x) })]),
+        el("details", { class: "ie-original", open: true, "data-cp-original": c.id }, [el("summary", { text: TEXT.original }), el("p", { dir: "auto", text: origOf(c.x) })]),
         c.refs.length ? el("p", { class: "muted", "data-cp-count": c.id, text: picked + " / " + MAXP + " " + TEXT.photos }) : null,
         c.refs.length > MAXP ? el("p", { class: "warn", text: TEXT.pickNote }) : null,
         c.refs.length ? thumbs(c.refs, 0, c.slots, c.id) : el("p", { class: "muted", text: "0 " + TEXT.photos }),
-        el("div", { class: "row" }, [el("button", { type: "button", "data-cp-editdone": c.id, text: "✔ " + TEXT.editDone, on: { click: close } })])
+        el("div", { class: "row" }, [el("button", { type: "button", "data-cp-editdone": c.id, text: TEXT.editDone, on: { click: close } })])
       ])
     ]);
     dlg.addEventListener("cancel", function (ev) { ev.preventDefault(); close(); });
@@ -413,7 +413,7 @@
     syncFields();
     var r = state.res;
     out.textContent = "";
-    if (state.bigWarn) out.appendChild(el("p", { class: "card notice", text: TEXT.big }));
+    if (state.bigWarn) out.appendChild(el("p", { class: "ui-notice info", text: TEXT.big }));
     var totalPhotos = 0;
     var list = r.posts;
     list.forEach(function (x) { totalPhotos += x.files.length; });
@@ -424,7 +424,7 @@
       r.stats.duplicates ? metric(r.stats.duplicates, TEXT.duplicates) : null,
       el("span", { class: "muted", text: TEXT.pattern + ": " + TEXT["p_" + r.pattern] })
     ]));
-    if (!list.length) out.appendChild(el("p", { class: "card notice", role: "status", text: TEXT.noPosts }));
+    if (!list.length) out.appendChild(el("p", { class: "ui-notice info", role: "status", text: TEXT.noPosts }));
     if (r.stats.truncated) out.appendChild(el("p", { class: "muted", text: TEXT.cap }));
     out.appendChild(bulkBar());
 
@@ -446,16 +446,16 @@
         return strong;
       };
       var badge = codeBadge(x, list);
-      var info = refs.length + " " + TEXT.photos + (x.over ? " · " + x.over + " " + TEXT.overCap : "") + (refs.length > slots ? " · " + slots + " / " + MAXP : "") + (x.videos ? " · 🎞 " + x.videos + " " + TEXT.videos : "");
-      var editBtn = el("button", { type: "button", class: "secondary small", "data-cp-edit": id, text: "✏️ " + TEXT.edit, on: { click: function () { state.modal = id; render(); } } });
+      var info = refs.length + " " + TEXT.photos + (x.over ? " · " + x.over + " " + TEXT.overCap : "") + (refs.length > slots ? " · " + slots + " / " + MAXP : "") + (x.videos ? " · " + x.videos + " " + TEXT.videos : "");
+      var editBtn = el("button", { type: "button", class: "ui-btn quiet sm", "data-cp-edit": id, text: TEXT.edit, on: { click: function () { state.modal = id; render(); } } });
       var warnings = el("div", { class: "row uc-warns" }, [
-        x.verify ? el("span", { class: "warn", "data-cp-verify": id, text: "⚠️ " + TEXT.verify }) : null,
-        x.verify && list[k + 1] ? el("button", { type: "button", class: "secondary small", "data-cp-swap": id, text: "⇄ " + TEXT.swap, on: { click: function () { swapWithNext(list, k); } } }) : null
+        x.verify ? el("span", { class: "warn", "data-cp-verify": id, text: TEXT.verify }) : null,
+        x.verify && list[k + 1] ? el("button", { type: "button", class: "ui-btn quiet sm", "data-cp-swap": id, text: "⇄ " + TEXT.swap, on: { click: function () { swapWithNext(list, k); } } }) : null
       ]);
       if (state.modal === id) modalCtx = { id: id, x: x, refs: refs, slots: slots, k: k };
       var reason = blockOf(x);
-      var discardBtn = el("button", { type: "button", class: "secondary small", "data-cp-discard": id, text: "🗑 " + TEXT.discard, on: { click: function () { state.discarded[id] = true; render(); } } });
-      ol.appendChild(el("li", { class: "card unit-card" + (reason ? " is-bad" : ""), "data-cp-unit": id }, [
+      var discardBtn = el("button", { type: "button", class: "ui-btn quiet sm", "data-cp-discard": id, text: TEXT.discard, on: { click: function () { state.discarded[id] = true; render(); } } });
+      ol.appendChild(el("li", { class: "ui-card unit-card" + (reason ? " is-bad" : ""), "data-cp-unit": id }, [
         el("div", { class: "uc-head" }, [
           el("input", { type: "checkbox", "data-cp-pick": id, "aria-label": TEXT.post + " " + (k + 1), checked: isIncluded(x), disabled: Boolean(reason), title: reason || null, on: { change: function (ev) { state.skipped[id] = !ev.target.checked; refreshApply(); } } }),
           el("div", { class: "uc-title" }, [badge, titleNode(), el("span", { class: "muted", text: info })]),
@@ -463,9 +463,9 @@
           editBtn,
           discardBtn
         ]),
-        reason ? el("div", { class: "uc-alert", role: "alert", "data-cp-block": id, text: "⛔ " + reason }) : null,
+        reason ? el("div", { class: "uc-alert", role: "alert", "data-cp-block": id, text: reason }) : null,
         x.text ? summaryBox(x) : null,
-        x.text ? el("details", { class: "ie-original", "data-cp-original": id }, [el("summary", { text: "💬 " + TEXT.original }), el("p", { dir: "auto", text: origOf(x) })]) : null,
+        x.text ? el("details", { class: "ie-original", "data-cp-original": id }, [el("summary", { text: TEXT.original }), el("p", { dir: "auto", text: origOf(x) })]) : null,
         warnings,
         refs.length ? miniStrip(refs, slots) : null
       ]));
@@ -477,13 +477,13 @@
       out.appendChild(el("h3", { text: TEXT.tray + " (" + r.tray.length + ")" }));
       var tray = el("div", { "data-cp-tray": true });
       r.tray.forEach(function (g) {
-        var row = el("div", { class: "card stack", "data-cp-group": g.id }, [el("p", { class: "muted", text: g.files.length + " " + TEXT.photos + " · " + (g.sender || "") + " · " + (g.at || "") + " · " + TEXT["reason_" + g.reason] }), thumbs(g.files, 6)]);
+        var row = el("div", { class: "ui-card stack", "data-cp-group": g.id }, [el("p", { class: "muted", text: g.files.length + " " + TEXT.photos + " · " + (g.sender || "") + " · " + (g.at || "") + " · " + TEXT["reason_" + g.reason] }), thumbs(g.files, 6)]);
         row.appendChild(assignControl(g));
         tray.appendChild(row);
       });
       out.appendChild(tray);
     }
-    out.appendChild(el("p", { class: "card notice", role: "status", "data-cp-save-line": true, text: saveLine() }));
+    out.appendChild(el("p", { class: "ui-notice info", role: "status", "data-cp-save-line": true, text: saveLine() }));
     out.appendChild(el("div", { class: "cp-actions" }, [el("button", { type: "button", "data-cp-apply": true, disabled: !includedPosts().length, text: applyLabel(), on: { click: apply } })]));
   }
 
@@ -493,20 +493,20 @@
     var live = posts.filter(function (x) { return !state.discarded[String(x.i)]; });
     var bad = live.filter(function (x) { return blockOf(x); });
     var gone = posts.filter(function (x) { return state.discarded[String(x.i)]; });
-    var bar = el("div", { class: "card stack", "data-cp-bulk": true });
+    var bar = el("div", { class: "ui-card stack", "data-cp-bulk": true });
     var row = el("div", { class: "row" }, [
-      el("button", { type: "button", class: "secondary small", "data-cp-select-valid": true, text: "✔ " + TEXT.selectValid, on: { click: function () { live.forEach(function (x) { if (!blockOf(x)) state.skipped[String(x.i)] = false; }); render(); } } }),
-      bad.length ? el("button", { type: "button", class: "secondary small", "data-cp-discard-errors": true, text: "🗑 " + TEXT.discardErrors + " (" + bad.length + ")", on: { click: function () { bad.forEach(function (x) { state.discarded[String(x.i)] = true; }); render(); } } }) : null
+      el("button", { type: "button", class: "ui-btn quiet sm", "data-cp-select-valid": true, text: TEXT.selectValid, on: { click: function () { live.forEach(function (x) { if (!blockOf(x)) state.skipped[String(x.i)] = false; }); render(); } } }),
+      bad.length ? el("button", { type: "button", class: "ui-btn quiet sm", "data-cp-discard-errors": true, text: TEXT.discardErrors + " (" + bad.length + ")", on: { click: function () { bad.forEach(function (x) { state.discarded[String(x.i)] = true; }); render(); } } }) : null
     ]);
     bar.appendChild(row);
     if (gone.length) {
-      var d = el("details", { "data-cp-discarded": String(gone.length) }, [el("summary", { text: "🗑 " + gone.length + " " + TEXT.discardedWord + " · " + TEXT.restore })]);
+      var d = el("details", { "data-cp-discarded": String(gone.length) }, [el("summary", { text: gone.length + " " + TEXT.discardedWord + " · " + TEXT.restore })]);
       var ul = el("ul", {});
       gone.forEach(function (x) {
-        ul.appendChild(el("li", {}, [el("span", { class: "muted", text: TEXT.post + " " + (posts.indexOf(x) + 1) + " " }), el("button", { type: "button", class: "secondary small", "data-cp-restore": String(x.i), text: "↩ " + TEXT.restore, on: { click: function () { delete state.discarded[String(x.i)]; render(); } } })]));
+        ul.appendChild(el("li", {}, [el("span", { class: "muted", text: TEXT.post + " " + (posts.indexOf(x) + 1) + " " }), el("button", { type: "button", class: "ui-btn quiet sm", "data-cp-restore": String(x.i), text: TEXT.restore, on: { click: function () { delete state.discarded[String(x.i)]; render(); } } })]));
       });
       d.appendChild(ul);
-      d.appendChild(el("button", { type: "button", class: "secondary small", "data-cp-restore-all": true, text: "↩ " + TEXT.restoreAll, on: { click: function () { state.discarded = {}; render(); } } }));
+      d.appendChild(el("button", { type: "button", class: "ui-btn quiet sm", "data-cp-restore-all": true, text: TEXT.restoreAll, on: { click: function () { state.discarded = {}; render(); } } }));
       bar.appendChild(d);
     }
     return bar;
@@ -689,9 +689,9 @@
     out.textContent = "";
     var bar = el("progress", { max: String(run.total || 1), value: "0", "aria-label": TEXT.stageUpload, "data-cp-progress": true });
     var line = el("p", { "data-cp-progress-text": true });
-    var cancel = el("button", { type: "button", class: "secondary", text: TEXT.cancel, on: { click: function () { run.cancelled = true; cancel.disabled = true; cancel.textContent = lang === "ar" ? "بنلغي…" : "Cancelling…"; } } });
+    var cancel = el("button", { type: "button", class: "ui-btn quiet", text: TEXT.cancel, on: { click: function () { run.cancelled = true; cancel.disabled = true; cancel.textContent = lang === "ar" ? "بنلغي…" : "Cancelling…"; } } });
     var title = el("strong", { role: "status", text: TEXT.stageUpload + " · 0%" });
-    out.appendChild(el("div", { class: "card stack", "data-cp-upload": true }, [title, bar, line, el("p", { class: "muted", text: TEXT.keepOpen + " " + TEXT.leaveWarn }), cancel]));
+    out.appendChild(el("div", { class: "ui-card stack", "data-cp-upload": true }, [title, bar, line, el("p", { class: "muted", text: TEXT.keepOpen + " " + TEXT.leaveWarn }), cancel]));
     var leave = function (ev) { ev.preventDefault(); ev.returnValue = ""; return ""; };
     window.addEventListener("beforeunload", leave);
     run.unload = function () { window.removeEventListener("beforeunload", leave); };
@@ -752,11 +752,11 @@
       el("h3", { text: run.cancelled ? TEXT.cancelled : TEXT.done })
     ].concat(parts)));
     var errs = Object.keys(run.errors || {});
-    if (errs.length) out.appendChild(el("p", { class: "card notice bad", role: "alert", "data-cp-errors": true, text: TEXT.errors + ": " + errs.join(" · ") }));
-    if (run.aiNote) out.appendChild(el("p", { class: "card notice", role: "status", text: TEXT.aiOff + " " + run.aiNote }));
+    if (errs.length) out.appendChild(el("p", { class: "ui-notice bad", role: "alert", "data-cp-errors": true, text: TEXT.errors + ": " + errs.join(" · ") }));
+    if (run.aiNote) out.appendChild(el("p", { class: "ui-notice info", role: "status", text: TEXT.aiOff + " " + run.aiNote }));
     steps.push({ step: "upload", ms: Date.now() - run.started, ok: !(c.failed || errs.length), meta: { ok: c.ok, dup: c.dup, failed: c.failed, unreadable: c.unreadable, heic: c.heic, converted: run.converted, total: run.total } });
     flush();
-    out.appendChild(el("a", { class: "btn", href: "/app/import/" + importId, text: TEXT.seeReview }));
+    out.appendChild(el("a", { class: "ui-btn", href: "/app/import/" + importId, text: TEXT.seeReview }));
     // Anything that went wrong stays on screen; a clean run goes straight to the review.
     if (!run.cancelled && !errs.length && !c.failed && !c.heic) window.location.replace("/app/import/" + importId);
   }

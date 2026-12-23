@@ -133,7 +133,7 @@ test("a used code on the first Next shows a red message at the top of the form",
   await pg.waitForLoadState("networkidle");
   await pg.goto(`${base}/app/units/new`, { waitUntil: "networkidle" });
   await pg.fill('[name="code"]', "NH-A20");
-  await pg.click(".stepnav button:not(.secondary)");
+  await pg.click(".stepnav button:not(.quiet)");
   await pg.waitForSelector(".step-err:not([hidden])");
   expect(await pg.locator(".step-err").textContent()).toMatch(/NH-A20/);
   // It sits above the first section and ends up in view, with a red background.

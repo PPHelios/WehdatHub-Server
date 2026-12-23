@@ -44,7 +44,7 @@ function files() {
     }
   };
   for (const d of ["views", "routes"]) walk(path.join(WEB, d));
-  out.push("web/index.js");
+  out.push("web/index.js", "web/todayCards.js");
   return out.filter((f) => !SKIP.has(f) && !SKIP_DIRS.some((d) => f.startsWith(d))).sort();
 }
 
