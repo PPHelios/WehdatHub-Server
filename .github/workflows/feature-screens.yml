@@ -5,6 +5,8 @@ on:
   push:
     branches: ["release/feature-guides"]
     paths: ["scripts/feature-screens/**", ".github/workflows/feature-screens.yml"]
+permissions:
+  contents: write
 jobs:
   capture:
     runs-on: ubuntu-latest
@@ -23,10 +25,16 @@ jobs:
       - name: Page shots
         run: |
           node --experimental-vm-modules node_modules/jest/bin/jest.js --forceExit --rootDir . --testMatch "**/scripts/feature-screens/pages.test.js" > pages.log 2>&1 || { grep -E '  ●|Error|Expected|Received' pages.log | head -60; tail -n 40 pages.log; exit 1; }
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: feature-screens
-          path: |
-            web/static/landing/screens/
-            /tmp/feature-pages/
+      - name: Commit the screens here and the review shots to the review branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -f web/static/landing/screens/problems.txt
+          git add web/static/landing/screens
+          git diff --cached --quiet || { git commit -qm "Feature pages: app screens with made-up data" && git push -q origin HEAD:release/feature-guides; }
+          node -e 'const s=require("sharp"),fs=require("fs");fs.mkdirSync("review-shots",{recursive:true});Promise.all(fs.readdirSync("/tmp/feature-pages").map(f=>s("/tmp/feature-pages/"+f).webp({quality:65}).toFile("review-shots/"+f.replace(".png",".webp"))))'
+          git checkout -q --orphan shots
+          git rm -rqf --cached .
+          git add review-shots
+          git commit -qm "Phone-width shots of the feature pages, for review only"
+          git push -qf origin HEAD:claude/project-thread-4ghfho
