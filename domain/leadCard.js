@@ -123,6 +123,10 @@ function timelineLine(ev, lang) {
         return `⏰ ${d.kind === "viewing" ? L(lang, "معاينة", "Showing") : L(lang, "متابعة", "Follow-up")} ${when(d.at)}`;
       case "follow_up_done":
         if (d.came === false) return L(lang, "✖️ العميل مجاش المعاينة", "✖️ Did not come to the showing");
+        if (d.reaction) {
+          const why = require("../services/showingReason").REASONS[d.reaction];
+          if (why) return `${L(lang, "✔️ اتعاين", "✔️ Showing done")}: ${L(lang, ...why)}`;
+        }
         return L(lang, "✔️ المتابعة خلصت", "✔️ Follow-up done");
       case "request_set":
         return L(lang, "🔎 الطلب اتحدث", "🔎 Request updated");

@@ -236,6 +236,12 @@
     "web/routes/ownerConfirm.js": {
       "register": ["web", "params"]
     },
+    "services/showingReason.js": {
+      "REASONS": "Object",
+      "pending": ["pool", "actor", "lead", "params"],
+      "save": ["pool", "actor", "leadKey", "eventId", "reaction"],
+      "counts": ["db", "agencyId", "since", "until"]
+    },
     "domain/clientPlans.js": {
       "clientPlans": ["listing", "lang"],
       "schedule": ["listing", "index", "params"],

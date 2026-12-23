@@ -18,6 +18,7 @@ const IntakeUrls = require("../../services/leadIntake");
 const Leases = require("../../services/leases");
 const FollowUpDrafts = require("../../services/followUpDrafts");
 const LeadMerge = require("../../services/leadMerge");
+const ShowingReason = require("../../services/showingReason");
 const LeadRequests = require("../../services/leadRequests");
 const Privacy = require("../../services/privacy");
 const Viewings = require("../../services/viewings");
@@ -167,6 +168,14 @@ async function duplicateNotice(pool, broker, body, lang) {
     if (await Leads.wasErased(pool, broker, e164)) return Kit.notice({ tone: "bad", text: L(lang, "الليد ده طلب قبل كده إن بياناته تتمسح.", "This client asked earlier for their data to be deleted.") });
   }
   return "";
+}
+
+/** One tap after a showing; leaving it is fine. */
+function showingReasonCard(ask, path, csrf, lang) {
+  if (!ask) return "";
+  return Kit.card({ title: L(lang, "إيه رأي العميل في المعاينة؟", "What did the client think?"), data: { "showing-reason": ask.eventId }, body: html`
+    <form method="post" action="${path}/showing-reason" class="row wrap"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="event" value="${ask.eventId}">
+    ${Object.entries(ShowingReason.REASONS).map(([key, words]) => Kit.button({ label: L(lang, ...words), variant: "quiet", size: "sm", name: "reaction", value: key }))}</form>` });
 }
 
 /** "Came / didn't come" on a late showing: the same two answers as the app, each confirmed because it can't be taken back here. */
@@ -784,6 +793,8 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
           ? html`<form method="post" action="${path}/undo" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="event" value="${undoEvent}">${Kit.button({ label: L(lang, "تراجع", "Undo"), variant: "quiet", size: "sm", icon: "undo" })}</form>`
           : "" }) : ""}
 ${V.leadHeader(lead, lang)}
+${showingReasonCard(await ShowingReason.pending(pool, broker, lead), path, req.session.csrf, lang)}
+${req.query.suggest === "negotiation" ? Kit.notice({ tone: "info", data: { "suggest-stage": "negotiation" }, text: L(lang, "العميل عايز يقدّم عرض. انقل المرحلة لـ «تفاوض»؟", "The client wants to make an offer. Move the stage to Negotiation?"), action: Kit.button({ href: `${path}#stage`, label: L(lang, "المرحلة", "Stage"), size: "sm", variant: "quiet" }) }) : ""}
 ${V.nextActionCard(require("../../domain/leadNextAction").forLead(lead, { viewing, showingAt, lang }), lead, lang)}
 ${handoverEvent ? Kit.notice({ tone: "info", live: false, title: L(lang, "ملاحظة التسليم", "Handover note"), text: html`<span class="pre">${handoverEvent.data.handover_note}</span>`, data: { "handover-note": true } }) : ""}
 <div class="lead-edit-grid">
@@ -1181,6 +1192,10 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     const r = await Leads.completeFollowUp(pool, actor(req), lead.id, { version, showing: true, came, note });
     // Straight to the next step, as in the app: a follow-up after a visit, a new showing time after a no-show.
     return r.ok ? { ...r, redirect: `${V.leadPath(r.lead)}?done=${came ? "showing_came#follow-up" : "showing_noshow#viewing"}` } : r;
+  });
+  write("showing-reason", async (req, lead) => {
+    const r = await ShowingReason.save(pool, actor(req), lead.id, req.body.event, req.body.reaction);
+    return r.ok ? { ok: true, lead, redirect: `${V.leadPath(lead)}${r.suggestStage ? `?suggest=${r.suggestStage}` : ""}` } : r;
   });
   write("follow-up/postpone", async (req, lead, version) => {
     const r = await Leads.postponeFollowUp(pool, actor(req), lead.id, { days: 1, version, expected: expectedOf(req.body) });
