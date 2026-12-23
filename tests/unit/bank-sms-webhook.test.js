@@ -1,7 +1,7 @@
 "use strict";
 
 jest.mock("../../services/billing", () => ({ paymentChannels: jest.fn(), confirmPayment: jest.fn() }));
-jest.mock("../../services/billingNotices", () => ({ paymentConfirmed: jest.fn().mockResolvedValue() }));
+jest.mock("../../services/billingNotices", () => ({ paymentKeyboard: (p) => [[{ text: "ok", callback_data: `pay_ok:${p.id}` }]] }));
 jest.mock("../../lib/errorReports", () => ({ alertOwner: jest.fn().mockResolvedValue(true) }));
 
 const Billing = require("../../services/billing");
@@ -53,22 +53,29 @@ test.each(["EGP 1 credited. WH-AB12CD", "Transfer sent for EGP 599. WH-AB12CD", 
   }
 );
 
-test("forwards and confirms an exact incoming payment with manual Telegram approval switched off", async () => {
+test("an exact incoming payment goes to the owner for review and is never confirmed by itself", async () => {
   const res = await send("EGP 599 credited. WH-AB12CD");
-  expect(ErrorReports.alertOwner).toHaveBeenCalledWith(expect.stringContaining("Fixture Office"), expect.anything());
-  expect(Billing.confirmPayment).toHaveBeenCalledWith(pool, 1);
-  expect(res.json).toHaveBeenCalledWith({ ok: true, matched: true, payment: "WH-AB12CD" });
+  expect(ErrorReports.alertOwner).toHaveBeenCalledWith(expect.stringContaining("Fixture Office"), { category: "payments", keyboard: null });
+  expect(Billing.confirmPayment).not.toHaveBeenCalled();
+  expect(res.json).toHaveBeenCalledWith({ ok: true, matched: false });
 });
 
-test("an exact deposit confirms even if the owner alert fails, and retries acknowledge it once", async () => {
-  ErrorReports.alertOwner.mockRejectedValueOnce(new Error("Telegram unavailable"));
-  const text = "EGP 599 credited. WH-AB12CD";
-  const matched = { ok: true, matched: true, payment: "WH-AB12CD" };
-  expect((await send(text)).json).toHaveBeenCalledWith(matched);
+test("with Telegram approval on, only an exact match for a waiting payment carries the confirm button", async () => {
+  Billing.paymentChannels.mockResolvedValue({ sms: true, telegram: true });
+  const keyboard = () => ErrorReports.alertOwner.mock.calls.at(-1)[1].keyboard;
+  await send("EGP 599 credited. WH-AB12CD");
+  expect(keyboard()).toEqual([[{ text: "ok", callback_data: "pay_ok:1" }]]);
+  await send("EGP 1 credited. WH-AB12CD");
+  expect(keyboard()).toBeNull();
+  await send("EGP 599 credited. WH-AB12CD", undefined, "+201001234567");
+  expect(keyboard()).toBeNull();
+  expect(Billing.confirmPayment).not.toHaveBeenCalled();
+});
+
+test("a repeat for a payment already confirmed is acknowledged without another alert", async () => {
   pool.query.mockResolvedValueOnce({ rows: [{ id: 1, status: "confirmed", amount_egp: 599 }] });
-  expect((await send(text)).json).toHaveBeenCalledWith(matched);
-  expect(Billing.confirmPayment).toHaveBeenCalledTimes(1);
-  expect(ErrorReports.alertOwner).toHaveBeenCalledTimes(1);
+  expect((await send("EGP 599 credited. WH-AB12CD")).json).toHaveBeenCalledWith({ ok: true, matched: true, payment: "WH-AB12CD" });
+  expect(ErrorReports.alertOwner).not.toHaveBeenCalled();
 });
 
 test("an unmatched deposit with an undelivered review alert asks the relay to retry", async () => {
@@ -96,8 +103,8 @@ test("with no sender list configured every bank SMS is review only", async () =>
 });
 
 test("the sender is matched ignoring case, spaces and punctuation", async () => {
-  await send("EGP 599 credited. WH-AB12CD", undefined, "cib");
-  expect(Billing.confirmPayment).toHaveBeenCalledTimes(1);
-  await send("EGP 599 credited. WH-AB12CD", undefined, "Fixture-Bank");
-  expect(Billing.confirmPayment).toHaveBeenCalledTimes(2);
+  for (const sender of ["cib", "Fixture-Bank"]) {
+    await send("EGP 599 credited. WH-AB12CD", undefined, sender);
+    expect(ErrorReports.alertOwner.mock.calls.at(-1)[0]).toContain("Matches this payment");
+  }
 });

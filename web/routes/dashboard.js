@@ -1185,7 +1185,7 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
   web.post("/owner/payments/:id/confirm", ownerOnly(async (req, res, lang) => {
     const id = idParam(req);
     const r = id ? await Billing.confirmPayment(pool, id) : { error: "not_found" };
-    if (r.error === "upgrade_stale" || r.error === "not_allowed") return ownerView(req, res, bad(L(lang, "الدفع ده مبقاش ينفع يتأكد (الباقة اتغيرت أو الفترة خلصت). الغيه أو كلّم الشركة.", "This payment can no longer be confirmed (the plan changed or the period ended). Cancel it or contact the agency.")), 409);
+    if (r.error === "upgrade_stale" || r.error === "not_allowed") return ownerView(req, res, bad(L(lang, "الدفع ده مبقاش ينفع يتأكد (الباقة أو الفترة أو السعر اتغيروا). الغيه أو كلّم الشركة.", "This payment can no longer be confirmed (the plan, period or price changed). Cancel it or contact the agency.")), 409);
     if (r.error) return ownerView(req, res, bad(L(lang, "الدفع ده مش مستني.", "That payment isn't waiting.")), 400);
     await BillingNotices.paymentConfirmed(pool, r).catch((e) => console.warn("Payment notice failed:", e.message));
     return ownerView(req, res, ok(L(lang, `${r.payment.reference} اتأكد.`, `${r.payment.reference} confirmed.`)));

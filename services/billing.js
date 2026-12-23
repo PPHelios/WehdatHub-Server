@@ -32,6 +32,9 @@ const DAY = 24 * 3600 * 1000;
 // The periods a plan can be sold for; which of them a given plan offers is its price table (domain/plans.js prices).
 const MONTHS = [1, 6, 12];
 const MAX_PENDING = 3;
+// An upgrade is priced for the days left, so an announced one is only good for this long; after that it is cancelled.
+const UPGRADE_VALID_MS = 7 * DAY;
+const UPGRADE_ROUNDING_EGP = 1;
 const MONTH_START = "(date_trunc('month', $2::timestamptz AT TIME ZONE 'Africa/Cairo') AT TIME ZONE 'Africa/Cairo')";
 const REF_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const isManager = (b) => MANAGER_ROLES.includes(String(b?.role || "").toLowerCase());
@@ -452,11 +455,33 @@ function upgradeQuotes(agency, now = new Date()) {
   return out;
 }
 
+const upgradeWaiting = async (db, agencyId) =>
+  (await db.query("SELECT 1 FROM payments WHERE agency_id = $1 AND kind = 'upgrade' AND status = 'pending' LIMIT 1", [agencyId])).rows.length > 0;
+
+/** Cancels upgrades announced more than 7 days ago and never confirmed (one agency's, or all of them in the hourly billing job). */
+async function expireUpgrades(db, { agencyId = null, now = new Date() } = {}) {
+  const { rows } = await db.query(
+    `UPDATE payments SET status = 'cancelled'
+      WHERE kind = 'upgrade' AND status = 'pending' AND created_at < $1 AND ($2::uuid IS NULL OR agency_id = $2::uuid) RETURNING agency_id`,
+    [new Date(now.getTime() - UPGRADE_VALID_MS).toISOString(), agencyId]
+  );
+  for (const r of rows) forgetPlanState(r.agency_id);
+  return rows.length;
+}
+
+/** Whether an announced upgrade still fits the agency as it stands now: not expired, still an upgrade, and not worth more than was paid. */
+function upgradeStillGood(agency, payment, now) {
+  if (now - new Date(payment.created_at) > UPGRADE_VALID_MS) return false;
+  const q = quoteUpgrade(agency, payment.plan, now);
+  // "amount": nothing left to charge for the days remaining, so what was paid covers it.
+  return q.ok ? q.amount <= Number(payment.amount_egp) + UPGRADE_ROUNDING_EGP : q.error === "amount";
+}
+
 /**
  * A manager announces a payment: { ok, payment } with its amount and reference, or { error }.
  * @param {Object} input - { kind: plan|upgrade|credit_bundle, plan, months, bundle }
  * Error codes beyond plan / forbidden / too_many / lapsed: downgrade, upgrade_required, period_switch, same_plan, not_paid,
- * upgrade_pending, amount (see planChangeError and quoteUpgrade).
+ * upgrade_pending (also for a renewal: one waits for the other), amount (see planChangeError and quoteUpgrade).
  */
 async function requestPayment(db, manager, input = {}, { now = new Date() } = {}) {
   const isOwner = isAgencyOwner(manager);
@@ -478,6 +503,7 @@ async function requestPayment(db, manager, input = {}, { now = new Date() } = {}
     }
   }
   const eff = effectivePlan(agency, now);
+  await expireUpgrades(db, { agencyId: manager.agency_id, now });
   // Top-ups (and extra seats) need an active plan: not in grace, read-only or blocked. A plan payment is always allowed.
   if (kind === "credit_bundle" && LAPSED.includes(eff.source)) return { error: "lapsed" };
   let amount;
@@ -486,14 +512,15 @@ async function requestPayment(db, manager, input = {}, { now = new Date() } = {}
   if (kind === "upgrade") {
     const q = quoteUpgrade(agency, plan, now);
     if (q.error) return { error: q.error };
-    const { rows: dup } = await db.query("SELECT 1 FROM payments WHERE agency_id = $1 AND kind = 'upgrade' AND status = 'pending' LIMIT 1", [manager.agency_id]);
-    if (dup.length) return { error: "upgrade_pending" };
+    if (await upgradeWaiting(db, manager.agency_id)) return { error: "upgrade_pending" };
     amount = q.amount;
     rowMonths = q.detail.fromMonths;
     detail = q.detail;
   } else if (kind === "plan") {
     const why = planChangeError(agency, eff, plan, months);
     if (why) return { error: why };
+    // Only while the paid period runs: once it ended the upgrade can't be confirmed any more, and renewing must stay open.
+    if (eff.source === "paid" && (await upgradeWaiting(db, manager.agency_id))) return { error: "upgrade_pending" };
     const p = priceAt(agency, plan, months, now);
     amount = p.amount;
     if (p.locked) detail = { locked: true, list: priceOf({ kind, plan, months }) };
@@ -600,7 +627,8 @@ async function pendingPayments(db) {
  * bundle adds its credits for the month it is confirmed in; an upgrade changes the plan only (paid_until stays).
  * Also on a plan payment: a 12-month payment writes the price lock (locked_prices / lock_until), a payment that used the lock
  * consumes it, and extra_seats goes back to 0 when the period had ended (a new paid period after expiry, not a renewal).
- * Errors: not_found, not_pending, upgrade_stale (the agency is no longer on a paid period or already on that tier),
+ * Errors: not_found, not_pending, upgrade_stale (the agency is no longer on a paid period, is already on that tier, the upgrade
+ * is over 7 days old, or its price for the period as it stands now is higher than the amount paid),
  * not_allowed (the payment would now be a downgrade or period switch; cancel it).
  * @returns {Promise<{ ok, payment, agency, referral } | { error }>}
  */
@@ -615,7 +643,7 @@ async function confirmPayment(pool, id, { now = new Date() } = {}) {
     const isPlan = p.kind === "plan";
     const before = isPlan || p.kind === "upgrade" ? await agencyRow(client, p.agency_id) : null;
     const was = before ? effectivePlan(before, now) : null;
-    if (p.kind === "upgrade" && (was.source !== "paid" || !(Plans.tierOf(p.plan) > Plans.tierOf(before.plan)))) return { error: "upgrade_stale", payment: p };
+    if (p.kind === "upgrade" && !upgradeStillGood(before, p, now)) return { error: "upgrade_stale", payment: p };
     if (isPlan && planChangeError(before, was, p.plan, p.months)) return { error: "not_allowed", payment: p };
     const { rows: done } = await client.query("UPDATE payments SET status = 'confirmed', confirmed_at = $2 WHERE id = $1 RETURNING *", [id, now.toISOString()]);
     let agency;
@@ -853,6 +881,7 @@ module.exports = {
   upgradeQuotes,
   addExtraSeats,
   requestPayment,
+  expireUpgrades,
   updateBillingPermissions,
   paymentsOf,
   publicAllowance,

@@ -160,7 +160,7 @@ ${TG_COPY.trialUsedEn}${Links.siteOrigin()}/#plans`;
             }
             return;
           } else {
-            return answer(`خطأ: ${res.error}`);
+            return answer(require("../lib/errorText").of(res.error, broker.preferred_lang) || `خطأ: ${res.error}`);
           }
         } else {
           const res = await Billing.cancelPayment(pool, paymentId);

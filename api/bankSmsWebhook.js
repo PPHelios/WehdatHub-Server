@@ -1,4 +1,4 @@
-// The configured SMS relay forwards bank alerts for review and exact deposit matching.
+// The configured SMS relay forwards bank alerts to the owner for review; none of them confirms a payment.
 "use strict";
 
 const { timingSafeEqual } = require("node:crypto");
@@ -8,7 +8,7 @@ const BillingNotices = require("../services/billingNotices");
 const ErrorReports = require("../lib/errorReports");
 
 const senderKey = (value) => String(value || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-/** Only an SMS from a bank sender id listed in BANK_SMS_SENDERS may confirm a payment by itself; none listed means review only. */
+/** Only an SMS from a bank sender id listed in BANK_SMS_SENDERS is shown as a match for a payment; none listed means no message is. */
 const trustedSender = (sender) => {
   const key = senderKey(sender);
   return Boolean(key) && String(process.env.BANK_SMS_SENDERS || "").split(",").some((entry) => senderKey(entry) === key);
@@ -17,7 +17,8 @@ const trustedSender = (sender) => {
 function register(api, { pool }) {
   api.post("/webhooks/bank-sms", async (req, res) => {
     const secret = process.env.BANK_WEBHOOK_SECRET;
-    if (!secret || !(await Billing.paymentChannels(pool)).sms) return res.status(503).json({ error: "sms_disabled" });
+    const channels = secret ? await Billing.paymentChannels(pool) : null;
+    if (!channels?.sms) return res.status(503).json({ error: "sms_disabled" });
     const provided = Buffer.from(req.get("x-bank-webhook-secret") || "");
     const expected = Buffer.from(secret);
     if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
@@ -33,25 +34,20 @@ function register(api, { pool }) {
       [reference]
     )).rows[0] : null;
     const exact = Boolean(incoming && payment && amount === Number(payment.amount_egp) && trustedSender(sender));
-    const matched = () => res.json({ ok: true, matched: true, payment: reference });
-    if (exact && payment.status === "confirmed") return matched();
-    const result = exact && payment.status === "pending" ? await Billing.confirmPayment(pool, payment.id) : null;
-    if (result?.error === "not_pending" && result.payment?.status === "confirmed") return matched();
+    if (exact && payment.status === "confirmed") return res.json({ ok: true, matched: true, payment: reference });
+    // An SMS never confirms a payment: the owner reads it and decides. The confirm button comes only with an exact match.
+    const waiting = exact && payment.status === "pending";
     const details = [
       "Bank SMS",
       `Sender: ${sender}`,
       `Reference: ${reference || "Unknown"} · Amount: ${amount == null ? "Unknown" : `${amount} EGP`}`,
       payment && `Agency: ${payment.agency_name} · ${payment.kind} ${payment.plan || payment.bundle_id || ""} · Expected: ${payment.amount_egp} EGP · ${payment.status}`,
-      result?.ok ? "Exact incoming deposit matched and confirmed." : "No automatic confirmation. Review the payment in CRM." + (incoming && payment && !trustedSender(sender) ? " (Sender is not in BANK_SMS_SENDERS.)" : ""),
+      (waiting ? "Matches this payment. Check the money arrived, then confirm it." : "Not confirmed. Review the payment in CRM.") + (incoming && payment && !trustedSender(sender) ? " (Sender is not in BANK_SMS_SENDERS.)" : ""),
       text
     ].filter(Boolean).join("\n");
-    const sent = await ErrorReports.alertOwner(details, { category: "payments" }).catch(() => false);
-    if (result?.ok) {
-      await BillingNotices.paymentConfirmed(pool, result).catch(() => {});
-      return matched();
-    }
+    const keyboard = waiting && channels.telegram ? BillingNotices.paymentKeyboard(payment) : null;
+    const sent = await ErrorReports.alertOwner(details, { category: "payments", keyboard }).catch(() => false);
     if (!sent) return res.status(503).json({ error: "telegram_delivery_failed" });
-    if (result) return res.status(409).json({ error: result.error });
     return res.json({ ok: true, matched: false });
   });
 }
