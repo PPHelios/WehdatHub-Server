@@ -105,3 +105,51 @@ test("downloadListingImage only fetches under the R2 public prefix", async () =>
   expect(await Storage.downloadListingImage("https://evil.example.com/x.jpg")).toBeNull();
   expect(await Storage.downloadListingImage("listings/../x.jpg")).toBeNull();
 });
+
+test("downloadListingImage stops at the size cap, whatever length the answer states", async () => {
+  const chunk = new Uint8Array(4 * 1024 * 1024);
+  let sent = 0;
+  const body = () => new ReadableStream({ pull: (c) => { sent++; c.enqueue(chunk); } }); // never ends
+  global.fetch = jest.fn(async () => new Response(body(), { status: 200 }));
+  expect(await Storage.downloadListingImage("listings/a/x.jpg")).toBeNull();
+  expect(sent).toBeLessThan(8);
+});
+
+describe("copyImage", () => {
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
+  /** Storage where the source and the copy answer these bytes and sizes. */
+  const storage = ({ from = JPEG, to = from, size = 5000 } = {}) => {
+    global.fetch = jest.fn(async (req) => {
+      const url = typeof req === "string" ? req : req.url;
+      const method = typeof req === "string" ? "GET" : req.method;
+      calls.push({ url, method, headers: req.headers, body: method === "POST" ? await req.text() : null });
+      if (method === "PUT") return new Response("<CopyObjectResult></CopyObjectResult>", { status: 200 });
+      if (method === "POST") return new Response("<DeleteResult></DeleteResult>", { status: 200 });
+      return new Response(url.endsWith("new.jpg") ? to : from, { status: 206, headers: { "content-type": "image/jpeg", "content-range": `bytes 0-11/${size}` } });
+    });
+  };
+
+  test("copies inside storage under the type the bytes have", async () => {
+    storage();
+    expect(await Storage.copyImage("listings/a/old 1.jpg", "listings/a/new.jpg", 10000)).toBe(true);
+    const put = calls.find((c) => c.method === "PUT");
+    expect(put.url).toBe("https://acc123.r2.cloudflarestorage.com/media/listings/a/new.jpg");
+    expect(put.headers.get("x-amz-copy-source")).toBe("/media/listings/a/old%201.jpg");
+    expect(put.headers.get("x-amz-metadata-directive")).toBe("REPLACE");
+    expect(put.headers.get("content-type")).toBe("image/jpeg");
+  });
+
+  test("refuses a file that is too big or not a picture, without copying it", async () => {
+    storage({ size: 10001 });
+    expect(await Storage.copyImage("a.jpg", "new.jpg", 10000)).toBe(false);
+    storage({ from: Buffer.from("<svg xmlns='x'></svg>") });
+    expect(await Storage.copyImage("a.jpg", "new.jpg", 10000)).toBe(false);
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
+  test("the copy itself is checked, and removed when it is not a picture", async () => {
+    storage({ to: Buffer.from("not a picture at all") });
+    expect(await Storage.copyImage("a.jpg", "new.jpg", 10000)).toBe(false);
+    expect(calls.find((c) => c.method === "POST").body).toContain("<Key>new.jpg</Key>");
+  });
+});

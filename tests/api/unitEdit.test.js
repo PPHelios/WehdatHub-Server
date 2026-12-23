@@ -102,7 +102,7 @@ test.each(["staged", "multipart"])("retrying a saved %s photo edit does not add 
   expect([first.status, retry.status]).toEqual([200, 200]);
   expect(retry.body.images).toEqual(first.body.images);
   expect((await api().get("/api/v1/units/A-1").set(auth)).body.images).toHaveLength(1);
-  expect(h.Storage.objects.size).toBe(1);
+  expect(h.Storage.objects.size).toBe(method === "staged" ? 2 : 1); // the uploaded file waits for the daily clean-up; the unit has one copy
 });
 
 test("a completed WhatsApp create is remembered before the app receives the response", async () => {

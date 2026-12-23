@@ -1870,7 +1870,8 @@ CREATE TABLE IF NOT EXISTS public.unit_photo_uploads (
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   attached_at timestamp with time zone,
   review_item_id uuid,
-  review_position integer DEFAULT 0 NOT NULL
+  review_position integer DEFAULT 0 NOT NULL,
+  stored_path text
 );
 
 CREATE TABLE IF NOT EXISTS public.usage_events (

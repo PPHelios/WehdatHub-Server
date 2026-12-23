@@ -434,7 +434,7 @@ function register(web, { pool, page, assets }) {
     if (checkOnly) return res.json({ ok: true });
 
     // Photos that went straight to storage must all be there, the broker's own and unused (checked before any work).
-    const staged = await Uploads.verify(pool, broker, keys);
+    const staged = await Uploads.take(pool, broker, keys);
     if (staged.missing.length) return again(422, L10n(lang, "⚠️ صورة أو أكتر ما خلصش رفعها. ضيفها تاني.", "⚠️ A photo did not finish uploading. Add it again."));
     // Already saved under this key (a repeat of a save whose answer was lost): no photo work, just the first result.
     const prior = await SaveKeys.lookup(pool, broker.agency_id, saveKey);
@@ -514,7 +514,7 @@ function register(web, { pool, page, assets }) {
     const prior = await SaveKeys.lookup(pool, broker.agency_id, saveKey);
     if (prior) return res.redirect(303, `/app/units/${encodeURIComponent(prior)}?saved=1`);
     const keys = Uploads.keysOf(req.body).slice(0, Math.max(0, MAX_PHOTOS - files.length));
-    const staged = await Uploads.verify(pool, broker, keys);
+    const staged = await Uploads.take(pool, broker, keys);
     const photos = await storePhotos(broker, files);
     const tDb = Date.now();
 

@@ -43,6 +43,13 @@ module.exports = {
     const buf = objects.get(pathOf(keyOrUrl));
     return buf ? { size: buf.length, contentType: "image/jpeg" } : null;
   },
+  IMAGE_TYPE: /^image\/(jpe?g|png|webp)\b/i,
+  copyImage: async (from, to, maxBytes) => {
+    const buf = objects.get(pathOf(from));
+    if (!buf || buf.length > maxBytes) return false;
+    objects.set(pathOf(to), buf);
+    return true;
+  },
   downloadListingImage: async (keyOrUrl) => {
     if (typeof keyOrUrl !== "string" || !keyOrUrl) return null;
     const buffer = objects.get(pathOf(keyOrUrl));
