@@ -140,7 +140,7 @@ test("Server Gate 4: a double send of one actionId reserves once; a prepaid voic
 
   const send = () => HelperActions.begin(h.pool, mona, { actionId: "double-1", channel: "text", requestHash: "hd", now: CLOCK });
   const both = await Promise.all([send(), send()]);
-  expect(both.map((r) => r.status)).toEqual(["reserved", "reserved"]);
+  expect(both.map((r) => r.status).sort()).toEqual(["in_progress", "reserved"]);
   expect(await Credits.usedThisMonth(h.pool, fx.ids.AGENCY_A, { now: CLOCK, includeReserved: true })).toBe(80);
 
   await h.query("UPDATE helper_actions SET billing_status = 'released' WHERE action_id = 'double-1'");

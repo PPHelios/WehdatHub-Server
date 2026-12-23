@@ -27,6 +27,17 @@ async function assertActorActive(db, actor) {
   return b;
 }
 
+/**
+ * The paid AI call of an action is starting (called right before the provider): from now on a cancel or an expiry keeps the
+ * charge, and a late answer is still delivered. Our own failure before an answer gives the credits back (release).
+ */
+async function markAiStarted(pool, { agencyId, actionId }) {
+  await pool.query(
+    "UPDATE helper_actions SET ai_started_at = COALESCE(ai_started_at, now()) WHERE agency_id = $1 AND action_id = $2 AND billing_status = 'reserved'",
+    [agencyId, actionId]
+  );
+}
+
 function assertReplayScope(actor, scope) {
   if (scope && (actor.role !== scope.role || actor.team_lead_id !== scope.teamLeadId)) {
     throw errWithCode("REPLAY_FORBIDDEN", "Actor scope has changed");
@@ -56,7 +67,8 @@ async function assertReplayLeads(db, actor, row) {
 
 /**
  * Reserves credits for a new actionId (serialized at the agency pool) or replays a captured actionId after
- * verifying request_hash and current actor authorization.
+ * verifying request_hash and current actor authorization. Only one request per actionId gets "reserved" (or
+ * "awaiting_selection") and may run the AI; the same request sent again meanwhile gets "in_progress" (see waitForAnswer).
  */
 async function begin(pool, actor, { actionId, channel = "text", requestHash, correlationId = null, selection = null, prepaid = false, ttlMs = DEFAULT_RESERVE_TTL_MS, now = new Date() }) {
   if (!actionId || typeof actionId !== "string") throw errWithCode("INVALID_ACTION_ID", "actionId is required");
@@ -66,12 +78,18 @@ async function begin(pool, actor, { actionId, channel = "text", requestHash, cor
     if (row.broker_id !== actor.id || row.channel !== channel) {
       throw errWithCode("ACTION_ID_MISMATCH", "actionId already bound to a different actor");
     }
+    let claimed = false;
     if (row.billing_status === "reserved" && row.request_hash === "voice_pending" && requestHash !== "voice_pending") {
       const bound = await pool.query(
         "UPDATE helper_actions SET request_hash = $2 WHERE id = $1 AND request_hash = 'voice_pending' RETURNING *",
         [row.id, requestHash]
       );
-      if (bound.rows.length) row = bound.rows[0];
+      if (bound.rows.length) {
+        row = bound.rows[0];
+        claimed = true; // the transcribed note's question: this request is the one that answers it
+      } else {
+        row = (await pool.query("SELECT * FROM helper_actions WHERE id = $1", [row.id])).rows[0] || row;
+      }
     }
     if (row.request_hash !== requestHash) {
       throw errWithCode("ACTION_ID_MISMATCH", "actionId already bound to a different request");
@@ -81,16 +99,22 @@ async function begin(pool, actor, { actionId, channel = "text", requestHash, cor
       if (row.replay_expires_at && new Date(row.replay_expires_at) <= now) {
         throw errWithCode("ACTION_EXPIRED", "Saved action replay has expired");
       }
+      if (!row.response_json) throw errWithCode("ACTION_EXPIRED", "The action ended without a saved answer");
       await assertReplayLeads(pool, actor, row);
       if (selection != null && row.response_json?.awaitingSelection) {
         if (row.confirm_status === "cancelled") throw errWithCode("ACTION_EXPIRED", "Selection was cancelled");
         if (!row.response_json.choices?.some((choice) => choice.id === selection)) throw errWithCode("INVALID_SELECTION", "Selection is outside the saved choices");
-        return { status: "awaiting_selection", row };
+        const picked = await pool.query(
+          "UPDATE helper_actions SET picking_until = $2 WHERE id = $1 AND (picking_until IS NULL OR picking_until <= $3) AND response_json->>'awaitingSelection' = 'true' RETURNING *",
+          [row.id, new Date(now.getTime() + ttlMs).toISOString(), now.toISOString()]
+        );
+        if (!picked.rows.length) return { status: "in_progress", row };
+        return { status: "awaiting_selection", row: picked.rows[0] };
       }
       return { status: "replay", row, response: row.response_json };
     }
-    if (row.billing_status === "reserved" && new Date(row.expires_at) > now) {
-      return { status: "reserved", row };
+    if (row.billing_status === "reserved" && (claimed || new Date(row.expires_at) > now)) {
+      return { status: claimed ? "reserved" : "in_progress", row };
     }
     if (row.billing_status === "released" && channel === "text" && selection == null) {
       throw errWithCode("ACTION_RELEASED", "Action reservation was released without a charge");
@@ -129,6 +153,19 @@ async function begin(pool, actor, { actionId, channel = "text", requestHash, cor
   return { status: "reserved", row };
 }
 
+/** For an "in_progress" action: waits for the first request's answer and returns it, or null when it is still not there. */
+async function waitForAnswer(pool, actor, { actionId, channel, requestHash, selection = null, waitMs = 15000, stepMs = 400 }) {
+  for (const end = Date.now() + waitMs; Date.now() < end; ) {
+    await new Promise((r) => setTimeout(r, stepMs));
+    const { rows } = await pool.query("SELECT billing_status, picking_until FROM helper_actions WHERE agency_id = $1 AND action_id = $2", [actor.agency_id, actionId]);
+    if (!rows[0] || rows[0].billing_status === "reserved" || (rows[0].picking_until && new Date(rows[0].picking_until) > new Date())) continue;
+    // Answered or given up: a chosen action is captured already, so ask for its answer without choosing again.
+    const again = await begin(pool, actor, { actionId, channel, requestHash, selection: null });
+    return again.status === "replay" && !(selection != null && again.response?.awaitingSelection) ? again.response : null;
+  }
+  return null;
+}
+
 /**
  * Atomically saves the first usable response (and optional write preview) and captures the reserved charge.
  * Rejects capture if the reservation has already expired (e.g., late AI provider reply).
@@ -143,8 +180,11 @@ async function capture(pool, actor, { actionId, responseJson, previewJson = null
     if (!row || row.broker_id !== actor.id) return { ok: false, notFound: true };
     const continuing = row.billing_status === "captured" && row.confirm_status !== "cancelled" && row.response_json?.awaitingSelection &&
       row.response_json.choices?.some((choice) => choice.id === selection);
-    if (row.billing_status === "captured" && !continuing) return { ok: true, alreadyCaptured: true, row };
-    if (continuing ? new Date(row.replay_expires_at) <= now : row.billing_status !== "reserved" || new Date(row.expires_at) <= now) {
+    // Charged by a cancel or an expiry while the AI was still answering: the answer it paid for is saved now.
+    const late = row.billing_status === "captured" && !row.response_json && !row.replay_expires_at && Boolean(row.ai_started_at);
+    if (row.billing_status === "captured" && !continuing && !late) return { ok: true, alreadyCaptured: true, row };
+    const closed = continuing ? new Date(row.replay_expires_at) <= now : row.billing_status !== "reserved" || (!row.ai_started_at && new Date(row.expires_at) <= now);
+    if (!late && closed) {
       if (row.billing_status === "reserved") {
         await client.query("UPDATE helper_actions SET billing_status = 'released' WHERE id = $1", [row.id]);
       }
@@ -164,6 +204,7 @@ async function capture(pool, actor, { actionId, responseJson, previewJson = null
               confirm_payload = $5::jsonb,
               confirm_status = $6,
               replay_expires_at = $7,
+              picking_until = NULL,
               -- Free: no answer and no AI. A chooser that was free costs its 1 credit once the pick gives a real answer.
               credits_amount = CASE WHEN $8 THEN 0 WHEN $9 AND channel = 'text' THEN 1 ELSE credits_amount END
         WHERE id = $1
@@ -219,7 +260,9 @@ async function releaseHold(pool, holdId) {
   await pool.query("UPDATE helper_actions SET billing_status = 'released' WHERE id = $1 AND billing_status = 'reserved'", [holdId]);
 }
 
+/** The request failed on our side before an answer: a reservation goes back, a choice can be sent again. */
 async function release(pool, { agencyId, actionId }) {
+  await pool.query("UPDATE helper_actions SET picking_until = NULL WHERE agency_id = $1 AND action_id = $2 AND picking_until IS NOT NULL", [agencyId, actionId]);
   await pool.query(
     "UPDATE helper_actions SET billing_status = 'released' WHERE agency_id = $1 AND action_id = $2 AND billing_status = 'reserved'",
     [agencyId, actionId]
@@ -228,7 +271,9 @@ async function release(pool, { agencyId, actionId }) {
 
 async function expireAbandoned(pool, { now = new Date() } = {}) {
   await pool.query(
-    "UPDATE helper_actions SET billing_status = 'released' WHERE billing_status = 'reserved' AND expires_at <= $1",
+    `UPDATE helper_actions SET billing_status = CASE WHEN ai_started_at IS NULL THEN 'released' ELSE 'captured' END,
+            captured_at = CASE WHEN ai_started_at IS NULL THEN captured_at ELSE $1::timestamptz END
+      WHERE billing_status = 'reserved' AND expires_at <= $1::timestamptz`,
     [now.toISOString()]
   );
   await pool.query(
@@ -297,7 +342,8 @@ async function cancel(pool, actor, { actionId, now = new Date() }) {
   await assertActorActive(pool, actor);
   const { rows } = await pool.query(
     `UPDATE helper_actions
-        SET billing_status = CASE WHEN billing_status = 'reserved' THEN 'released' ELSE billing_status END,
+        SET billing_status = CASE WHEN billing_status <> 'reserved' THEN billing_status WHEN ai_started_at IS NULL THEN 'released' ELSE 'captured' END,
+            captured_at = CASE WHEN billing_status = 'reserved' AND ai_started_at IS NOT NULL THEN now() ELSE captured_at END,
             confirm_status = CASE WHEN confirm_status = 'awaiting_confirm' OR response_json->>'awaitingSelection' = 'true' THEN 'cancelled' ELSE confirm_status END
       WHERE agency_id = $1 AND action_id = $2 AND broker_id = $3
       RETURNING *`,
@@ -310,6 +356,8 @@ async function cancel(pool, actor, { actionId, now = new Date() }) {
 module.exports = {
   hashRequest,
   begin,
+  markAiStarted,
+  waitForAnswer,
   capture,
   release,
   hold,

@@ -65,6 +65,11 @@ function register(api, { pool }) {
           selection: body.selection ?? null,
           prepaid: voicePaid
         });
+        if (gate.status === "in_progress") {
+          // The same request is already being answered (a double tap, a retry after a lost connection): share its answer, never run the AI twice.
+          const response = await HelperActions.waitForAnswer(pool, broker, { actionId, channel, requestHash, selection: body.selection ?? null });
+          gate = response ? { status: "replay", response } : gate;
+        }
       } catch (err) {
         if (err.code === "PLAN_QUOTA_EXCEEDED" || err.code === "PLAN_EXPIRED") {
           // No credits (or read-only): the fixed answers (units, CRM numbers) still work. Nothing is reserved, charged or saved, and no AI runs.
@@ -78,6 +83,7 @@ function register(api, { pool }) {
         else if (err.code === "INVALID_SELECTION") return res.status(422).json({ error: "invalid_selection", actionId, correlationId });
         else throw err;
       }
+      if (gate.status === "in_progress") return res.status(409).set("Retry-After", "3").json({ error: "action_in_progress", actionId, correlationId });
       if (gate.status === "replay") {
         return res.json({ ...gate.response, actionId, correlationId, replay: true });
       }
@@ -90,6 +96,7 @@ function register(api, { pool }) {
     const ai = {
       ...AI,
       generateWithCascade: async (params) => {
+        if (billingActive) await HelperActions.markAiStarted(pool, { agencyId: broker.agency_id, actionId });
         try {
           const result = await AI.generateWithCascade(params);
           usedAi = true;
