@@ -137,10 +137,12 @@ const DESKTOP_ONLY = new Set(["import", "leadimport"]);
 const forBroker = (broker) => NavSpec.forBroker(broker, { rights: broker?.rights || null, workspace: broker?.workspace || null });
 const webTab = (t) => ({ key: t.key, href: t.web, ar: t.label.ar, en: t.label.en, icon: t.icon, fab: Boolean(t.fab) });
 
-const TAB_ITEM_KEY = { leads: "leads", units: "units", team: "team", search: "search", owners: "owners", settings: "settings", dashboard: "dashboard", owner: "owner", alerts: "notifications" };
+const TAB_ITEM_KEY = { leads: "leads", units: "units", team: "team", search: "search", owners: "owners", settings: "settings", dashboard: "dashboard", calendar: "calendar", owner: "owner", alerts: "notifications" };
 
 /** The side menu's sections: navSpec's groups as they are, without the Add row (the side menu draws Add as its own button). */
-const webItem = (i) => ({ key: i.key, href: i.web, en: i.label.en, ar: i.label.ar, icon: i.icon, desktop: DESKTOP_ONLY.has(i.key), onBar: i.onBar });
+const webItem = (i) => ({ key: i.key, href: i.web, en: i.label.en, ar: i.label.ar, icon: i.icon, desktop: DESKTOP_ONLY.has(i.key), onBar: i.onBar, inside: i.inside, family: i.family, row: i.row });
+/** An item as its menu row shows it (the reports row carries the section's name). */
+const menuRow = (i) => (i.row ? { ...i, en: i.row.en, ar: i.row.ar } : i);
 function webSections(nav) {
   return nav.groups.map((g) => ({ key: g.key, label: g.label, items: g.items.filter((i) => i.web && i.key !== "add").map(webItem) })).filter((section) => section.items.length);
 }
@@ -161,14 +163,14 @@ function moreGroups(broker) {
     .groups.map((g) => ({
       key: g.key,
       label: g.label,
-      items: g.items.filter((i) => i.web && !i.onBar).map((i) => ({ key: i.key, href: i.web, ar: i.label.ar, en: i.label.en, icon: i.icon, desktop: DESKTOP_ONLY.has(i.key) }))
+      items: g.items.filter((i) => i.web && !i.onBar && !i.inside).map((i) => menuRow(webItem(i)))
     }))
     .filter((g) => g.items.length);
 }
 
 const navFor = (broker) => moreGroups(broker).flatMap((g) => g.items.map((i) => ({ ...i, group: g.key })));
 
-/** The tabs of the page's hub section (Units: Units, Owners, Ads, Import, Compare), or none. */
+/** The tabs of the page's family (Deals: Deals, Commissions, Leases), or none. */
 function hubTabItems(broker, path) {
   const nav = forBroker(broker);
   const sections = webSections(nav);
@@ -177,9 +179,10 @@ function hubTabItems(broker, path) {
   // Settings and its subpages provide their own navigation.
   if (group?.key === "settings") return null;
   // Lead rules lives in a panel on Team. The menu can still link directly to that panel.
-  const tabs = (group?.items || []).filter((item) => item.key !== "leadrules");
+  const family = current && sections.flatMap((section) => section.items).filter((item) => item.family === current.family);
+  const tabs = (family || []).filter((item) => item.key !== "leadrules");
   // The section's extra tabs from navSpec (the Projects hub: prices and the assistant on projects).
-  for (const x of (group && nav.hubExtras?.[group.key]) || []) if (x.web) tabs.push(webItem(x));
+  for (const x of (group && current.family === "projects" && nav.hubExtras?.[group.key]) || []) if (x.web) tabs.push(webItem(x));
   return tabs.length < 2 ? null : { tabs, group, current };
 }
 
@@ -207,6 +210,7 @@ const TAB_ROOTS = new Set(["/app", "/app/search", "/app/add", "/app/leads", "/ap
 function tabOf(path, nav) {
   const p = String(path || "").split("?")[0].replace(/\/+$/, "") || "/app";
   if (p === "/app") return "home";
+  if (/^\/app\/calendar(\/|$)/.test(p)) return "calendar";
   if (/^\/app\/(units\/new|leads\/new|deals\/new|add|import|leads\/import)(\/|$)/.test(p)) return "add";
   if (/^\/app\/(search|searches|ask|compare|map)(\/|$)/.test(p)) return "search";
   if (/^\/app\/leads(\/|$)/.test(p)) return "leads";
@@ -218,15 +222,17 @@ function tabOf(path, nav) {
   return nav === "search" ? "search" : nav === "leads" ? "leads" : nav === "units" ? "units" : "more";
 }
 
-function tabBar(broker, tab, lang) {
+function tabBar(broker, at, lang) {
   const en = lang === "en";
-  const manager = require("../services/dashboards").isManager(broker);
   const { icon } = require("./icons");
   const dataEntry = require("../lib/authz").isDataEntry(broker);
   const tabs = tabsFor(broker);
+  // Today is the Search place; a page with no place of its own is under More.
+  const place = at === "home" ? "search" : at;
+  const tab = tabs.some((t) => t.key === place) ? place : "more";
   return html`<nav class="tabbar${dataEntry ? " de" : ""}" aria-label="${en ? "Main" : "القائمة الرئيسية"}">${tabs.map((t) =>
     t.fab
-      ? html`<a class="fab" href="${t.href}" aria-label="${en ? t.en : t.ar}"${t.key === tab ? raw(' aria-current="page"') : ""}>${icon(t.icon, 28)}<span class="fab-label">${t.key === "dashboard" ? (en ? "Summary" : "الملخص") : en ? t.en : t.ar}</span></a>`
+      ? html`<a class="fab" href="${t.href}" aria-label="${en ? t.en : t.ar}"${t.key === tab ? raw(' aria-current="page"') : ""}>${icon(t.icon, 28)}<span class="fab-label">${en ? t.en : t.ar}</span></a>`
       : html`<a href="${t.href}" data-tab="${t.key}"${t.key === tab ? raw(' aria-current="page"') : ""}>${icon(t.icon)}<span>${en ? t.en : t.ar}</span></a>`
   )}</nav>`;
 }
@@ -259,19 +265,20 @@ function sideMenu(broker, tab, lang, { crm = false, path = "" } = {}) {
   const shortcutKeys = new Set(shortcuts.map((s) => s.itemKey).filter(Boolean));
   const sections = webSections(nav);
   const sectionItem = currentWebItem(sections, path);
-  const activeSection = sections.find((section) => section.items.includes(sectionItem));
+  // A folded page marks the row it is folded under.
+  const rowKey = sectionItem && (sectionItem.inside || sectionItem.key);
   const menus = sections
-    .map((s) => ({ ...s, items: s.items.filter((i) => !shortcutKeys.has(i.key)) }))
+    .map((s) => ({ ...s, items: s.items.filter((i) => !shortcutKeys.has(i.key) && !i.inside).map(menuRow) }))
     .filter((s) => s.items.length);
 
   const activeShortcut = onAddUnit && addUnitShortcut
     ? addUnitShortcut
     : sectionItem
-      ? shortcuts.find((s) => s.itemKey === sectionItem.key)
-      : shortcuts.find((s) => (s.key === "home" ? cleanPath === "/app" : cleanPath === s.href || cleanPath.startsWith(s.href + "/")) || (s.key === tab && !onAddUnit));
+      ? shortcuts.find((s) => s.itemKey === rowKey)
+      : shortcuts.find((s) => (s.key === "search" && cleanPath === "/app") || cleanPath === s.href || cleanPath.startsWith(s.href + "/") || (s.key === tab && !onAddUnit));
   const currentMenu = activeShortcut || onAddUnit
     ? null
-    : currentWebItem(menus, path) || menus.flatMap((s) => s.items).find((i) => i.key === tab);
+    : menus.flatMap((s) => s.items).find((i) => i.key === (rowKey || tab));
 
   return html`<nav class="sidemenu" aria-label="${en ? "Menu" : "القائمة"}">
   ${crm ? "" : html`<a class="side-add" href="${dataEntry ? "/app/units/new" : "/app/add"}"${dataEntry && onAddUnit ? raw(' aria-current="page"') : ""}>${icon("plus", 20)}<span>${dataEntry ? (en ? "Add a unit" : "إضافة وحدة") : (en ? "Add" : "إضافة")}</span></a>`}
@@ -280,10 +287,9 @@ function sideMenu(broker, tab, lang, { crm = false, path = "" } = {}) {
   ${menus.map((m) => {
     if (m.items.length === 1) {
       const only = m.items[0];
-      return link({ ...only, ...m.label }, only === currentMenu);
+      return link(only, only === currentMenu);
     }
-    const holds = m.items.includes(currentMenu);
-    const open = holds || activeSection?.key === m.key;
+    const open = m.items.includes(currentMenu);
     return html`<details class="side-group" data-group="${m.key}"${open ? raw(" open") : ""}><summary aria-expanded="${open ? "true" : "false"}">${icon(m.items[0].icon, 18)}<span>${m.label[en ? "en" : "ar"]}</span></summary>${m.items.map((n) => link(n, n === currentMenu))}</details>`;
   })}
 </nav>`;

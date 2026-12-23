@@ -13,10 +13,10 @@ test("manager sidebar puts role main shortcuts outside menus with no duplicates 
   const outside = html.split('<hr class="side-sep">')[0];
   const inside = html.split('<hr class="side-sep">')[1] || "";
   expect(links(outside)).toEqual([
-    "/app/add", "/app/", "/app/team", "/app/leads", "/app/search", "/app/units/new"
+    "/app/add", "/app/team", "/app/leads", "/app/", "/app/dashboard", "/app/units/new"
   ]);
   expect(outside).toContain("Add a unit");
-  for (const href of ["/app/team", "/app/leads", "/app/search"]) {
+  for (const href of ["/app/team", "/app/leads", "/app/search", "/app/ask", "/app/commissions", "/app/notifications"]) {
     expect(inside).not.toContain(`href="${href}"`);
   }
   expect(html).toContain("Agency reports");
@@ -27,23 +27,23 @@ test("manager sidebar puts role main shortcuts outside menus with no duplicates 
 
 test("secondary pages stay in their section and highlight the current destination", () => {
   expect(links(tabs("manager", "/app/leads"))).toEqual([
-    "/app/leads", "/app/calendar", "/app/leads/board", "/app/cold-calls", "/app/requests", "/app/review", "/app/leads?tab=portal", "/app/leads/import"
+    "/app/leads", "/app/leads/board", "/app/leads?tab=portal"
   ]);
   expect(links(tabs("manager", "/app/units"))).toContain("/app/compare");
   expect(tabs("manager", "/app/leads?tab=portal")).toContain('href="/app/leads?tab=portal" aria-current="page"');
-  expect(links(tabs("manager", "/app/links"))).toEqual(["/app/links", "/app/leases", "/app/searches"]);
-  expect(page("manager", "/app/links")).toContain('<details class="side-group" data-group="tracking" open>');
+  expect(links(tabs("manager", "/app/links"))).toEqual([]);
+  expect(links(tabs("manager", "/app/searches"))).toEqual(["/app/requests", "/app/searches"]);
+  expect(page("manager", "/app/searches")).toContain('<details class="side-group" data-group="clients" open>');
   expect(page("manager", "/app/links")).toContain('href="/app/links" aria-current="page"');
   const pipelineMenu = String(Html.sideMenu(who("manager"), "leads", "en", { path: "/app/leads/board" }));
-  expect(pipelineMenu).toContain('<details class="side-group" data-group="clients" open>');
-  expect(pipelineMenu).toContain('href="/app/leads/board" aria-current="page"');
-  expect(pipelineMenu).not.toContain('href="/app/leads" aria-current="page"');
-  expect(links(tabs("manager", "/app/deals"))).toEqual(["/app/deals", "/app/commissions"]);
+  expect(pipelineMenu).toContain('href="/app/leads" aria-current="page"');
+  expect(pipelineMenu).not.toContain('href="/app/leads/board"');
+  expect(links(tabs("manager", "/app/deals"))).toEqual(["/app/deals", "/app/commissions", "/app/leases"]);
   expect(links(tabs("manager", "/app/dashboard"))).toContain("/app/activity-log");
   expect(links(tabs("manager", "/app/dashboard"))).toContain("/app/campaigns");
   expect(links(tabs("manager", "/app/campaigns"))).toContain("/app/winloss");
   expect(links(menu("broker"))).not.toContain("/app/campaigns");
-  expect(links(tabs("manager", "/app/search"))).toContain("/app/insights");
+  expect(links(tabs("manager", "/app/search"))).toEqual(["/app/search", "/app/ask"]);
 });
 
 test("section links and prominent Add unit respect role visibility without duplication", () => {
@@ -51,13 +51,13 @@ test("section links and prominent Add unit respect role visibility without dupli
   const deOutside = deHtml.split('<hr class="side-sep">')[0];
   const deInside = deHtml.split('<hr class="side-sep">')[1] || "";
   expect(deOutside).toContain("Add a unit");
-  expect(links(deOutside)).toEqual(["/app/units/new", "/app/search", "/app/units", "/app/owners", "/app/settings"]);
-  for (const href of ["/app/search", "/app/units", "/app/owners", "/app/settings"]) {
+  expect(links(deOutside)).toEqual(["/app/units/new", "/app/units", "/app/search", "/app/owners"]);
+  for (const href of ["/app/search", "/app/units", "/app/owners"]) {
     expect(deInside).not.toContain(`href="${href}"`);
   }
   expect(deInside).toContain("/app/import");
   expect(deInside).toContain("/app/insights");
-  expect(links(tabs("data_entry", "/app/units"))).toEqual(["/app/units", "/app/owners", "/app/import"]);
+  expect(links(tabs("data_entry", "/app/units"))).toEqual([]);
   expect(links(tabs("broker", "/app/leads"))).not.toContain("/app/leads?tab=portal");
   expect(links(menu("broker"))).not.toContain("/app/dashboard");
   const addUnitSide = String(Html.sideMenu(who("manager"), "add", "en", { path: "/app/units/new" }));
@@ -69,16 +69,18 @@ test("section links and prominent Add unit respect role visibility without dupli
 test("More lists items outside the bottom bar", () => {
   const mgr = Html.navFor(who("manager")).map((i) => i.href);
   expect(mgr).toContain("/app/deals");
-  expect(mgr).toContain("/app/dashboard");
+  expect(mgr).toContain("/app/winloss");
   expect(mgr).toContain("/app/import");
   expect(mgr).not.toContain("/app/leads");
+  expect(mgr).not.toContain("/app/dashboard");
+  expect(Html.navFor(who("manager")).find((i) => i.key === "winloss").en).toBe("Agency reports");
   expect(Html.navFor(who("broker")).map((i) => i.href)).not.toContain("/app/units");
 });
 
 test("the bottom bar comes from the shared spec", () => {
-  expect(Html.tabsFor(who("broker")).map((t) => t.key)).toEqual(["home", "leads", "search", "units", "more"]);
-  expect(Html.tabsFor(who("team_lead")).map((t) => t.key)).toEqual(["home", "team", "search", "leads", "more"]);
-  expect(Html.tabsFor(who("data_entry")).map((t) => t.key)).toEqual(["search", "units", "add", "owners", "settings"]);
+  expect(Html.tabsFor(who("broker")).map((t) => t.key)).toEqual(["leads", "units", "search", "calendar", "more"]);
+  expect(Html.tabsFor(who("team_lead")).map((t) => t.key)).toEqual(["team", "leads", "search", "units", "more"]);
+  expect(Html.tabsFor(who("data_entry")).map((t) => t.key)).toEqual(["units", "search", "add", "owners", "more"]);
 });
 
 test("web unit card follows the app card hierarchy and badge placement", () => {

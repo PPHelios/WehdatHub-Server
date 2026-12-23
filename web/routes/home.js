@@ -54,6 +54,7 @@ function register(web, { pool, page }) {
     return page(req, res, {
       title: en ? "More" : "المزيد",
       body: html`${Kit.pageHeading({ title: en ? "More" : "المزيد" })}
+${["isDataEntry", "isCrmOwner"].some((is) => require("../../lib/authz")[is](broker)) ? "" : require("../views/coach").coachTip("shortMenu", broker, en ? "en" : "ar")}
 <a class="ui-card more-profile" href="/app/settings"><span class="more-avatar" aria-hidden="true">${[...(broker.name || "?")][0]}</span><span><strong>${broker.name}</strong><span class="muted">${req.session.agency?.name}</span></span></a>
 ${sections.length ? html`<section class="ui-card list"><ul class="rows">${sections.map((n) => row(n.href, n.icon, en ? n.en : n.ar, "", n.desktop ? "desktop-only" : ""))}</ul></section>` : ""}
 <section class="ui-card list"><ul class="rows">
@@ -250,6 +251,7 @@ function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, a
   <span class="today-meta">${fmtDay(now, en)} · ${agency.name}</span>
   </div>${Kit.button({ href: "/app/leads/new", icon: "plus", label: en ? "Add lead" : "ضيف ليد" })}</div>
   ${searchBar({ lang: en ? "en" : "ar", label: en ? "Search" : "بحث", placeholder: en ? "Search: 3-bed flat in New Cairo under 5M" : "دوّر: شقة 3 غرف في التجمع تحت 5 مليون" })}
+  <div class="ui-row home-search-links">${Kit.button({ href: "/app/search", variant: "quiet", size: "sm", icon: "search", label: en ? "Search with filters" : "بحث بالفلاتر" })}${require("../../lib/authz").isDataEntry(broker) ? "" : Kit.button({ href: "/app/ask", variant: "quiet", size: "sm", icon: "chat", label: en ? "Ask the assistant" : "اسأل المساعد" })}</div>
 </section>
 ${reminderRow}
 ${company ? "" : TodayCards.liveLeadsCard(liveLeads, en, csrf, scope, back)}

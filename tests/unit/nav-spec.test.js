@@ -11,16 +11,16 @@ const itemsOf = (role, rights) => Nav.forBroker(who(role), { rights }).groups.fl
 const groupsOf = (role) => Nav.forBroker(who(role)).groups.map((g) => g.key);
 
 test("the bar per role matches the parity table", () => {
-  expect(barOf("broker")).toEqual(["home", "leads", "search", "units", "more"]);
-  expect(barOf("team_lead")).toEqual(["home", "team", "search", "leads", "more"]);
-  expect(barOf("manager")).toEqual(["home", "team", "leads", "search", "more"]);
-  expect(barOf("admin")).toEqual(["home", "team", "leads", "search", "more"]);
-  expect(barOf("owner")).toEqual(["home", "team", "dashboard", "leads", "more"]);
-  expect(barOf("data_entry")).toEqual(["search", "units", "add", "owners", "settings"]);
+  expect(barOf("broker")).toEqual(["leads", "units", "search", "calendar", "more"]);
+  expect(barOf("team_lead")).toEqual(["team", "leads", "search", "units", "more"]);
+  expect(barOf("manager")).toEqual(["team", "leads", "search", "dashboard", "more"]);
+  expect(barOf("admin")).toEqual(["team", "leads", "search", "dashboard", "more"]);
+  expect(barOf("owner")).toEqual(["team", "dashboard", "search", "leads", "more"]);
+  expect(barOf("data_entry")).toEqual(["units", "search", "add", "owners", "more"]);
 });
 
 test("the centre button is the role's main shortcut, and only data entry has Add on the bar", () => {
-  const centre = { broker: "search", team_lead: "search", manager: "leads", admin: "leads", owner: "dashboard", data_entry: "add" };
+  const centre = { broker: "search", team_lead: "search", manager: "search", admin: "search", owner: "search", data_entry: "add" };
   for (const [role, key] of Object.entries(centre)) {
     const tabs = Nav.forBroker(who(role)).tabs;
     expect(tabs).toHaveLength(5);
@@ -52,8 +52,9 @@ test("data entry: no Leases, Projects, Inbox, Leads or agency pages; menu is not
 });
 
 test("data entry sees Owners only while the agency allows it", () => {
-  expect(barOf("data_entry", { owners: false })).toEqual(["search", "units", "add", "settings"]);
+  expect(barOf("data_entry", { owners: false })).toEqual(["units", "search", "add", "settings", "more"]);
   expect(itemsOf("data_entry", { owners: false })).not.toContain("owners");
+  expect(itemsOf("data_entry", { owners: false })).not.toContain("confirm");
   expect(barOf("data_entry", { owners: true })).toContain("owners");
 });
 
@@ -142,4 +143,30 @@ test("Compare sits under Units (Inventory), and the Projects hub also opens pric
   const all = Nav.SECTIONS.flatMap((s) => s[3]);
   expect(new Set(all).size).toBe(all.length);
   expect(Nav.ITEMS.every((i) => all.includes(i.key))).toBe(true);
+});
+
+const rowsOf = (role, surface) => Nav.forBroker(who(role)).groups.flatMap((g) => g.items).filter((i) => i[surface] && !i.onBar && !i.inside).map((i) => i.key);
+
+test("the rows under More per role (approved 2026-12-23)", () => {
+  const broker = ["add", "review", "coldcalls", "requests", "owners", "confirm", "projects", "map", "insights", "links", "deals", "settings"];
+  const manager = ["add", "review", "calendar", "coldcalls", "requests", "units", "owners", "confirm", "ads", "import", "projects", "map", "insights", "links", "deals", "winloss", "settings", "plan"];
+  expect(rowsOf("broker", "web")).toEqual(broker);
+  expect(rowsOf("broker", "app")).toEqual(broker);
+  expect(rowsOf("team_lead", "web")).toEqual(["add", "review", "calendar", ...broker.slice(2)]);
+  expect(rowsOf("manager", "web")).toEqual(manager);
+  expect(rowsOf("owner", "web")).toEqual(manager);
+  expect(rowsOf("manager", "app")).toEqual(manager.filter((k) => k !== "plan").map((k) => (k === "import" ? "waimport" : k)));
+  expect(rowsOf("data_entry", "web")).toEqual(["review", "coldcalls", "confirm", "import", "insights", "settings"]);
+});
+
+test("a folded page is always under a page the person has, on the same surface, that is not folded itself", () => {
+  for (const role of ["broker", "team_lead", "manager", "owner", "data_entry"]) {
+    const items = Nav.forBroker(who(role)).groups.flatMap((g) => g.items);
+    for (const i of items.filter((x) => x.inside && x.inside !== "bell")) {
+      const parent = items.find((x) => x.key === i.inside);
+      expect(parent).toBeTruthy();
+      expect(parent.inside).toBeNull();
+      for (const surface of ["web", "app"]) if (i[surface]) expect(parent[surface]).toBeTruthy();
+    }
+  }
 });
