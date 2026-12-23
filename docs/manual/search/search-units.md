@@ -11,6 +11,8 @@ updated: 2026-12-20
 
 في الآخر هتلاقي الوحدات المناسبة لطلب عميلك، وتقدر تحفظ البحث عشان يوصلك تنبيه لأي وحدة جديدة.
 
+**ريسيل ولا برايمري:** الاتنين منفصلين. البحث بيطلع ريسيل إلا لو قلت «برايمري» لمشاريع المطورين. تغيير الوضع بيبدأ بحث جديد.
+
 1. افتح «بحث» من القايمة.
    ![نتائج البحث](../../images/add-edit-unit/search-01-results.png)
 2. اكتب طلب العميل بكلامك (زي «شقة 3 غرف في التجمع تحت 9 مليون») أو دوس الميكروفون.
@@ -27,6 +29,8 @@ updated: 2026-12-20
 # How to search for a unit and filter results
 
 At the end you'll see units matching your client's request, and you can save the search for alerts.
+
+**Resale or Primary:** they are kept separate. You get Resale unless you say "primary" for developer projects. Changing mode starts a new search.
 
 1. Open "Search" from the menu.
    ![Search results](../../images/add-edit-unit/search-01-results.png)
