@@ -193,7 +193,7 @@ function unitBody(u, { otherLangUrl, interest = null, plans = {} }) {
 
 /** What the owner sees: the unit and agency, then one question. */
 function ownerBody({ link, listing }, lang, done) {
-  const facts = [listing.property_type, listing.compound].filter(Boolean).join(" · ");
+  const facts = [listing.property_type && require("../../domain/describe").typeLabel(listing, lang), listing.compound].filter(Boolean).join(" · ");
   const other = lang === "en" ? "ar" : "en";
   const final = link.decided_at !== null;
   return html`<main class="stack">

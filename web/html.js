@@ -47,9 +47,9 @@ const HTMX_CONFIG = { includeIndicatorStyles: false, allowEval: false, allowScri
 
 /**
  * Full page. lang "ar" renders RTL; assets(name) gives the versioned static path.
- * @param {Object} p - { title, lang, body, assets, csrf, broker, nav, head, robots, unread }
+ * @param {Object} p - { title, lang, body, assets, csrf, broker, nav, help, head, robots, unread }; help = the "?" tip's key when it is not nav
  */
-function layout({ title, lang = "ar", body, assets, csrf = null, broker = null, nav = null, head = null, robots = "noindex, nofollow", scripts = true, manifest = true, theme = false, unread = 0, langSwitch = false, path = "", aiOff = [], planBanner = null, analyticsId = null }) {
+function layout({ title, lang = "ar", body, assets, csrf = null, broker = null, nav = null, help = undefined, head = null, robots = "noindex, nofollow", scripts = true, manifest = true, theme = false, unread = 0, langSwitch = false, path = "", aiOff = [], planBanner = null, analyticsId = null }) {
   const en = lang === "en";
   const crm = Boolean(broker) && require("../lib/authz").isCrmOwner(broker);
   const tab = broker ? (crm ? crmTabOf(path) : tabOf(path, nav)) : null;
@@ -88,7 +88,7 @@ ${scripts ? html`<script src="${assets("htmx.min.js")}" defer></script>
 ${broker ? html`<a class="skip-main" href="#main">${en ? "Skip to content" : "روح للمحتوى"}</a>` : ""}
 ${broker || nav || langSwitch ? topBar({ broker, nav, lang, unread, tab }) : ""}
 ${broker && planBanner ? html`<div class="plan-banner plan-${planBanner.phase}" role="alert" data-plan-banner="${planBanner.phase}">${planBanner.text}${planBanner.url ? html` <a href="${planBanner.url}">${planBanner.cta}</a>` : ""}</div>` : ""}
-<main id="main"${["leads", "requests"].includes(nav) || path.split("?")[0] === "/app/compare" ? raw(' class="clients-workspace"') : ""}${broker ? raw(' tabindex="-1"') : ""}>${broker ? html`${pageBar({ nav, lang, tab, path, crm, hubTab: !crm && onHubTab(broker, path) })}${crm ? "" : hubTabs(broker, lang, path)}` : ""}${body}</main>
+<main id="main"${["leads", "requests"].includes(nav) || path.split("?")[0] === "/app/compare" ? raw(' class="clients-workspace"') : ""}${broker ? raw(' tabindex="-1"') : ""}>${broker ? html`${pageBar({ nav, help, lang, tab, path, crm, hubTab: !crm && onHubTab(broker, path) })}${crm ? "" : hubTabs(broker, lang, path)}` : ""}${body}</main>
 ${broker ? footer(broker, lang) : ""}
 ${broker ? (crm ? crmTabBar(tab, lang) : tabBar(broker, tab, lang)) : ""}
 ${broker ? sideMenu(broker, tab, lang, { crm, path }) : ""}
@@ -105,13 +105,15 @@ const BACK = { search: "/app/search", units: "/app/units", leads: "/app/leads", 
 
 /** Onboarding: the "?" tip of a main screen (3-4 steps, domain/onboarding.js). */
 function screenTip(nav, lang) {
-  const steps = require("../domain/onboarding").tip(nav, lang);
+  const { tip, GUIDES } = require("../domain/onboarding");
+  const steps = tip(nav, lang);
   if (!steps) return "";
-  return html`<details class="tip" data-tip="${nav}"><summary aria-label="${lang === "en" ? "How this page works" : "إزاي الصفحة دي بتشتغل"}">${require("./icons").icon("help", 18)} ${lang === "en" ? "How it works" : "إزاي تستخدمها"}</summary><ol>${steps.map((s) => html`<li>${s}</li>`)}</ol></details>`;
+  const guide = GUIDES[nav] ? html`<li class="tip-more"><a href="/app/guide?page=${GUIDES[nav]}">${lang === "en" ? "The guide, with pictures" : "الشرح بالصور"}</a></li>` : "";
+  return html`<details class="tip" data-tip="${nav}"><summary aria-label="${lang === "en" ? "How this page works" : "إزاي الصفحة دي بتشتغل"}">${require("./icons").icon("help", 18)} ${lang === "en" ? "How it works" : "إزاي تستخدمها"}</summary><ol>${steps.map((s) => html`<li>${s}</li>`)}${guide}</ol></details>`;
 }
 
 /** One slim row above the page: Back on pages below a bottom-bar place, and the screen's "?" tip. */
-function pageBar({ nav, lang, tab, path, crm = false, hubTab = false }) {
+function pageBar({ nav, help = nav, lang, tab, path, crm = false, hubTab = false }) {
   const en = lang === "en";
   // A bottom-bar place has no Back, except search results (Back returns to the search form).
   const [bare, query = ""] = String(path || "").split("?");
@@ -119,7 +121,7 @@ function pageBar({ nav, lang, tab, path, crm = false, hubTab = false }) {
   const results = nav === "search" && /(^|&)(q|f)=/.test(query);
   // A page that is one of its section's tabs needs no Back (the tabs lead back), except search results.
   const back = nav && !root && (!hubTab || results) ? html`<a class="backlink" data-back href="${BACK[nav] || "/app/"}">${require("./icons").icon("back", 18)} ${en ? "Back" : "رجوع"}</a>` : "";
-  const tip = nav ? screenTip(nav, lang) : "";
+  const tip = nav ? screenTip(help, lang) : "";
   return back || tip ? html`<div class="pagebar">${back}${tip}</div>` : "";
 }
 

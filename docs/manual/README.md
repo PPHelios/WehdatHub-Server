@@ -3,11 +3,11 @@
 Task-by-task user guides in Egyptian Arabic and plain English for **Web** (`/app`) and **Mobile App**.
 Every page follows the `documento` writing rules and is verified against the real app code.
 
-Last updated: `2026-12-20`
+Last updated: `2026-12-23`
 
 ## Status overview
 
-- **18 manual pages** written across all 3 batches (Arabic Egyptian colloquial + English).
+- **21 manual pages** written across all 3 batches (Arabic Egyptian colloquial + English).
 - **140 fresh phone-size (`375×812` resized to `600px` WebP, `4.32 MB` total — 89.6% smaller) web screenshots** captured in `docs/manual/_assets/` (70 AR + 70 EN), populated with the official **Aqar Prime** test fixture (11 brokers, 25 units, 20 CRM leads, 2 deals, 5 campaigns, 42 campaign leads) on an isolated PGlite database (zero real customer data).
 - Existing screenshots reused for Batch 2 pages from `docs/images/add-edit-unit/` and `web/static/guide/`.
 
@@ -27,6 +27,9 @@ Last updated: `2026-12-20`
 | Section | Page | Surface | Route / Screen | Media |
 |---|---|---|---|---|
 | Units | [add-edit-unit.md](units/add-edit-unit.md) — إزاي تضيف أو تعدّل وحدة / How to add or edit a unit | Web & App | `/app/units/new` | Uses `docs/images/add-edit-unit/` |
+| Units | [to-review.md](units/to-review.md) — إزاي تراجع اللي بعته من واتساب / How to review what you sent from WhatsApp | Web & App | `/app/review`, `ReviewListScreen` | Taken by `tests/browser/role-sheets.test.js` |
+| Units | [owner-confirm.md](units/owner-confirm.md) — إزاي تأكد الوحدة مع المالك / How to confirm a unit with its owner | Web & App | `/app/units/confirm`, `UnitsConfirmScreen` | Taken by `tests/browser/role-sheets.test.js` |
+| Leads | [client-shortlist.md](leads/client-shortlist.md) — إزاي ترشّح وحدات للعميل / How to send a client a shortlist | Web & App | `/app/compare`, `CompareScreen` | Taken by `tests/browser/role-sheets.test.js` |
 | Search | [search-units.md](search/search-units.md) — إزاي تدوّر على وحدة وتصفّي النتايج / How to search for a unit and filter results | Web & App | `/app/search` | Uses `docs/images/add-edit-unit/` |
 | Imports | [import-excel-and-chat.md](imports/import-excel-and-chat.md) — إزاي تحمّل وحدات من شيت إكسيل أو شات واتساب / How to import units from Excel or WhatsApp chat | Web (desktop) | `/app/import` | Uses `web/static/guide/` |
 | Leads | [manage-leads.md](leads/manage-leads.md) — إزاي تضيف ليد وتتابع مراحله / How to add a lead and track its stage | Web & App | `/app/leads` | Uses `web/static/guide/` |

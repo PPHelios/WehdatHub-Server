@@ -19,19 +19,20 @@ function register(web, { pool, page }) {
   };
   const phoneForm = (req, code, back) => html`<form method="post" action="${unitUrl(code)}/phone-confirm" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="back" value="${back}">${Kit.button({ label: L(langOf(req), "اتأكدت بالتليفون", "Confirmed by phone"), variant: "quiet", size: "sm", icon: "phone" })}</form>`;
   const askPage = (req, res, listing, body) =>
-    page(req, res, { title: listing.code, nav: "units", body: html`${Kit.pageHeading({ title: L(langOf(req), `اسأل مالك ${listing.code}`, `Ask the owner of ${listing.code}`), back: { href: unitUrl(listing.code), label: listing.code } })}${body}` });
+    page(req, res, { title: listing.code, nav: "units", help: "owner-confirm", body: html`${Kit.pageHeading({ title: L(langOf(req), `اسأل مالك ${listing.code}`, `Ask the owner of ${listing.code}`), back: { href: unitUrl(listing.code), label: listing.code } })}${body}` });
 
   web.get("/units/confirm", async (req, res) => {
     const lang = langOf(req);
     const lists = await OwnerConfirm.listFor(pool, req.session.broker);
     const section = (title, rows, note) =>
       rows.length
-        ? Kit.card({ title: `${title} (${rows.length})`, body: html`${rows.map((r) => html`<p data-confirm-unit="${r.code}"><a href="${unitUrl(r.code)}" dir="ltr">${r.code}</a> ${[r.property_type, r.compound].filter(Boolean).join(" · ")}${note(r) ? html` ${Kit.tag({ text: note(r), tone: "info" })}` : ""} ${phoneForm(req, r.code, "list")}</p>`)}` })
+        ? Kit.card({ title: `${title} (${rows.length})`, body: html`${rows.map((r) => html`<p data-confirm-unit="${r.code}"><a href="${unitUrl(r.code)}" dir="ltr">${r.code}</a> ${[r.property_type && require("../../domain/describe").typeLabel(r, lang), r.compound].filter(Boolean).join(" · ")}${note(r) ? html` ${Kit.tag({ text: note(r), tone: "info" })}` : ""} ${phoneForm(req, r.code, "list")}</p>`)}` })
         : "";
     const empty = !lists.answered.length && !lists.waiting.length && !lists.due.length;
     return page(req, res, {
       title: L(lang, "وحدات محتاجة تأكيد", "Units to confirm"),
       nav: "units",
+      help: "owner-confirm",
       body: html`${Kit.pageHeading({ title: L(lang, "وحدات محتاجة تأكيد", "Units to confirm"), back: { href: "/app/units", label: L(lang, "الوحدات", "Units") } })}
 ${section(L(lang, "المالك رد", "The owner answered"), lists.answered, (r) => L(lang, ...OwnerConfirm.ANSWER_WORDS[r.answer]))}
 ${section(L(lang, "مستنيين رد المالك", "Waiting for the owner"), lists.waiting, () => "")}

@@ -38,7 +38,7 @@ async function priorities(pool, broker, now, asked, en, search = false) {
   const tiles = await Today.homeTiles(pool, broker, now, scope).catch(Swallow.logged(pool, "home.priorities", null));
   const lang = en ? "en" : "ar";
   const entry = Authz.isDataEntry(broker);
-  const oldest = (t) => (t.oldestAt ? html`<span class="ui-muted small-line">${en ? "Oldest: " : "الأقدم من "}${waitedFor((now.getTime() - new Date(t.oldestAt).getTime()) / 60000, en)}</span>` : "");
+  const oldest = (t) => (t.oldestAt ? html` <span class="ui-muted small-line">· ${en ? "Oldest: " : "الأقدم من "}${waitedFor((now.getTime() - new Date(t.oldestAt).getTime()) / 60000, en)}</span>` : "");
   const leaseRow = (t) => {
     const parts = [["expired", L(lang, "انتهت", "Expired"), "/app/leases?status=expired"], ["soon", L(lang, "قربت تنتهي", "Ending soon"), "/app/leases?status=soon"], ["unassigned", L(lang, "من غير مسؤول", "No one following"), "/app/leases?unassigned=1"]]
       .filter(([k]) => t.leases?.[k]);
