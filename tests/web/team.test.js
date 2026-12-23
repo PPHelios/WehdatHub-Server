@@ -298,7 +298,7 @@ test.each([0, 1])("a lone owner's shortcut respects %i extra seats", async (extr
     return;
   }
   expect(page.text).not.toContain("data-upgrade-card");
-  expect(page.text).toContain("<details open>");
+  expect(page.text).toMatch(/<details class="ui-toggle" open>/);
   expect(page.text).toContain('action="/app/team/invite"');
   const result = await a.agent.post("/app/team/invite").type("form").send({ _csrf: a.csrf, name: "Nour", phone: "01099887766", role: "broker", lang: "ar" }).expect(200);
   expect(startToken(result.text)).toBeDefined();

@@ -19,7 +19,7 @@ function kpi({ label, value, delta = "", tone = "" }) {
 const dataAttrs = (data = {}) => Object.entries(data).map(([k, v]) => html` data-${k}="${v}"`);
 /** A switch between sibling pages: items [[href, label, current?, data?], …]; `current` is an href, or each item says. data = {hook: value} on the nav. */
 function seg(label, items, current, { data = {} } = {}) {
-  return html`<nav class="ui-seg" data-seg aria-label="${label}"${dataAttrs(data)}>${items.map(([href, text, on, linkData]) => html`<a href="${href}"${(on === undefined ? href === current : on) ? html` aria-current="page"` : ""}${dataAttrs(linkData)}>${text}</a>`)}</nav>`;
+  return html`<nav class="ui-seg" data-seg aria-label="${label}"${dataAttrs(data)}>${items.map(([href, text, on, linkData]) => html`<a href="${href}"${dataAttrs(linkData)}${(on === undefined ? href === current : on) ? html` aria-current="page"` : ""}>${text}</a>`)}</nav>`;
 }
 
 /** Calendar windows shared by Home and the data entry workspace. */

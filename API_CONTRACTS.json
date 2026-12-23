@@ -3946,7 +3946,7 @@
       "amountBar": ["label", "value", "peak"],
       "kpi": ["params"],
       "card": ["params"],
-      "seg": ["label", "items", "current"],
+      "seg": ["label", "items", "current", "params"],
       "table": ["params"],
       "hbars": ["rows", "o"],
       "columns": ["rows", "params"],
@@ -4007,7 +4007,8 @@
       "chip": ["params"],
       "choice": ["params"],
       "errorPage": ["params"],
-      "menu": ["params"]
+      "menu": ["params"],
+      "toggle": ["params"]
     },
     "web/views/kit/lists.js": {
       "pager": ["params"],
@@ -4017,7 +4018,8 @@
       "choice": ["params"]
     },
     "web/views/kit/menu.js": {
-      "menu": ["params"]
+      "menu": ["params"],
+      "toggle": ["params"]
     },
     "web/views/kit/notice.js": {
       "notice": ["params"]
