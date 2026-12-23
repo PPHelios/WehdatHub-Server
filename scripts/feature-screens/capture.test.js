@@ -110,10 +110,12 @@ test("capture", async () => {
               await pg.waitForTimeout(1500);
               await pg.locator('textarea[name="q"]').evaluate((n) => (n.closest("form").nextElementSibling || n.closest(".ui-card") || n).scrollIntoView({ behavior: "instant" }));
             } else if (goal) {
-              const tap = goal.startsWith("tap:");
-              const el = pg.locator(tap ? goal.slice(4) : goal).locator("visible=true").first();
-              if (tap) { await el.click({ timeout: 5000 }); await pg.waitForTimeout(400); }
-              await el.evaluate((n) => n.scrollIntoView({ behavior: "instant" }), null, { timeout: 5000 });
+              for (const one of goal.split("|")) {
+                const tap = one.startsWith("tap:");
+                const el = pg.locator(tap ? one.slice(4) : one).locator("visible=true").first();
+                if (tap) { await el.click({ timeout: 5000 }); await pg.waitForTimeout(400); }
+                await el.evaluate((n) => n.scrollIntoView({ behavior: "instant" }), null, { timeout: 5000 });
+              }
             }
             await pg.waitForTimeout(600);
             await sharp(await pg.screenshot()).resize(585).webp({ quality: 72 }).toFile(`${OUT}/${name}.webp`);

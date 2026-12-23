@@ -140,7 +140,7 @@ module.exports = [
     "deals-commissions", [
       step(["المعاينة", "Viewing"], ["ملف العميل", "Client file"], ["سجّل نتيجة المعاينة وحدّد المتابعة.", "Record the outcome and set the follow-up."], "leads/{mariam}", "tap:label[for=lt-showing]")
     ]),
-  page("stale-inventory", "broker", ["وحدات محتاجة مراجعة", "Stale listings"],
+  page("stale-inventory", "admin", ["وحدات محتاجة مراجعة", "Stale listings"],
     ["متعرضش وحدة اتباعت من زمان", "Don’t offer a unit that sold months ago"],
     ["الوحدات اللي بقالها فترة من غير تأكيد بتظهر لك تراجعها.", "Units not confirmed for a while are listed for you to check."],
     [["ستوك تثق فيه", "Inventory you can trust"], ["أكّد السعر والتوافر مع المالك.", "Confirm price and availability with the owner."]],
@@ -159,6 +159,6 @@ module.exports = [
     ["حدّد تارجت لكل بروكر وتابع اللي اتحقق خلال الشهر.", "Set a target per broker and follow progress through the month."],
     [["متستناش آخر الشهر", "Don’t wait for month end"], ["الحق الفرص المفتوحة بدري.", "Act on open opportunities early."]],
     "campaign-tracking", [
-      step(["التارجت", "Target"], ["تقدّم كل بروكر", "Each broker’s progress"], ["الصفقات والعمولة مقارنة بالتارجت.", "Deals and commission against target."], "dashboard", "#targets")
+      step(["التارجت", "Target"], ["تقدّم كل بروكر", "Each broker’s progress"], ["الصفقات والعمولة مقارنة بالتارجت.", "Deals and commission against target."], "dashboard", "tap:label[for=dash_tab-3]|#targets")
     ])
 ];
