@@ -21,6 +21,8 @@ const Catalogue = require("../../services/catalogue");
 const Stages = require("../../domain/leadStages");
 const SchedulePdf = require("../../lib/schedulePdf");
 const Compare = require("../../lib/compareLinks");
+const OwnerConfirm = require("../../services/ownerConfirm");
+const FirstYear = require("../../domain/firstYear");
 const { fetchBuf } = require("../../lib/flyerAssets");
 const { photoUrl } = require("../../lib/supabase");
 const { carousel } = require("../views/carousel");
@@ -189,8 +191,55 @@ function unitBody(u, { otherLangUrl, interest = null, plans = {} }) {
 </article>`;
 }
 
-/** C7: 2 or 3 units side by side, client-safe only (the serializer's fields plus price per m²). */
-function compareBody(units, { agency, contact, lang, otherLangUrl }) {
+/** What the owner sees: the unit and agency, then one question. */
+function ownerBody({ link, listing }, lang, done) {
+  const facts = [listing.property_type, listing.compound].filter(Boolean).join(" · ");
+  const other = lang === "en" ? "ar" : "en";
+  const final = link.decided_at !== null;
+  return html`<main class="stack">
+  <p><a href="?lang=${other}">${other === "en" ? "English" : "العربية"}</a></p>
+  ${Kit.pageHeading({ title: `${link.agency_name} · ${listing.code}` })}
+  ${facts ? html`<p class="muted" dir="auto">${facts}</p>` : ""}
+  ${link.show_price && listing.price_display ? html`<p data-owner-price><strong>${listing.price_display}</strong></p>` : ""}
+  ${done || final ? Kit.notice({ tone: "ok", data: { "owner-answered": true }, text: L(lang, "شكرًا، وصلنا ردك.", "Thank you, we have your answer.") }) : ""}
+  ${final ? "" : Kit.card({ as: "form", attrs: { method: "post", action: `?lang=${lang}` }, body: html`
+    ${Kit.select({ name: "answer", label: L(lang, "الوحدة دلوقتي", "Right now the unit is"), required: true, value: link.answer || "available", options: OwnerConfirm.ANSWERS.map((a) => [a, L(lang, ...OwnerConfirm.ANSWER_WORDS[a])]) })}
+    ${Kit.textInput({ name: "price", label: L(lang, "السعر الجديد (لو اتغير)", "New price (if it changed)"), type: "number", value: link.new_price || "" })}
+    ${Kit.formActions({ primary: Kit.button({ label: L(lang, "ابعت", "Send") }) })}` })}
+</main>`;
+}
+
+/** "Cash in the first year" on a shortlist card; says so when a part is unknown. */
+function firstYearLine(u, lang) {
+  const y = u.first_year;
+  if (!y) return "";
+  const gaps = y.missing.map((k) => FirstYear.MISSING[k][lang === "en" ? 1 : 0]).join(lang === "en" ? ", " : "، ");
+  return html`<p data-first-year="${y.total}">${gaps ? L(lang, "المطلوب أول سنة: على الأقل ", "First year: at least ") : L(lang, "المطلوب أول سنة: ", "First year: ")}<strong>${money(y.total, lang, "EGP")}</strong>${y.monthly ? html` · ${L(lang, "يعادل شهريًا ", "monthly equivalent ")}${money(y.monthly, lang, "EGP")}` : ""}${y.largest ? html` · ${L(lang, "أكبر دفعة ", "largest payment ")}${money(y.largest, lang, "EGP")}` : ""}</p>
+  ${gaps ? html`<p class="muted ui-small">${L(lang, `مش محسوب: ${gaps}`, `Not included: ${gaps}`)}</p>` : ""}`;
+}
+
+/** The client's buttons under one unit of a shortlist. */
+function answerForm(u, mine, { action, lang }) {
+  const chosen = mine ? `${Compare.ANSWER_WORDS[mine.answer][lang === "en" ? 1 : 0]}${mine.reason ? ` · ${Compare.REASONS[mine.reason][lang === "en" ? 1 : 0]}` : ""}` : "";
+  const word = (w) => w[lang === "en" ? 1 : 0];
+  return Kit.card({
+    as: "form",
+    cls: "stack",
+    title: html`<span dir="ltr">${u.code}</span> · ${u.headline}`,
+    data: { answer: u.code },
+    attrs: { method: "post", action },
+    body: html`<input type="hidden" name="code" value="${u.code}">
+    <p><strong>${u.price || "—"}</strong></p>
+    ${firstYearLine(u, lang)}
+    ${chosen ? Kit.tag({ text: L(lang, `ردك: ${chosen}`, `Your answer: ${chosen}`), tone: "ok", icon: "check" }) : ""}
+    ${Kit.formActions({ primary: Kit.button({ label: L(lang, "عايز أعاين", "Book a showing"), name: "answer", value: "viewing", icon: "check" }), secondary: [Kit.button({ label: L(lang, "عجبتني", "I like it"), name: "answer", value: "like", variant: "quiet" })] })}
+    ${Kit.select({ name: "reason", label: L(lang, "لو مش مناسبة، ليه؟", "If not for you, why?"), options: Object.entries(Compare.REASONS).map(([k, w]) => [k, word(w)]) })}
+    ${Kit.button({ label: L(lang, "مش مناسبة", "Not for me"), name: "answer", value: "no", variant: "quiet" })}`
+  });
+}
+
+/** C7: 2 to 5 units side by side, client-safe only (the serializer's fields plus price per m²). */
+function compareBody(units, { agency, contact, lang, otherLangUrl, answers = {}, action = "", ids = [] }) {
   const wa = contact?.phone ? `https://wa.me/${contact.phone.replace(/\D/g, "")}?text=${encodeURIComponent(`${L(lang, "استفسار عن الوحدات", "About units")} ${units.map((u) => u.code).join(", ")}`)}` : null;
   const row = (label, cell) => html`<tr><th scope="row">${label}</th>${units.map((u) => html`<td>${u.status === "active" ? cell(u) : html`<span class="muted">${L(lang, "مبقتش متاحة", "No longer available")}</span>`}</td>`)}</tr>`;
   const plan = (u) => u.plans[0];
@@ -201,6 +250,7 @@ function compareBody(units, { agency, contact, lang, otherLangUrl }) {
     <a class="muted" href="${otherLangUrl}" hreflang="${lang === "en" ? "ar" : "en"}">${lang === "en" ? "عربي" : "English"}</a>
   </header>
   ${Kit.pageHeading({ title: L(lang, "مقارنة الوحدات", "Unit comparison"), glyph: "compare" })}
+  ${units.map((u, i) => (u.status === "active" ? answerForm(u, answers[ids[i]], { action, lang }) : ""))}
   <div class="scroll"><table class="compare">
     <thead><tr><th></th>${units.map((u) => html`<th scope="col" data-compare-unit="${u.code}">${u.images[0] ? html`<img src="${u.images[0]}" alt="" loading="lazy" class="thumb"><br>` : ""}${u.headline}<br><span class="muted" dir="ltr">${u.code}</span></th>`)}</tr></thead>
     <tbody>
@@ -332,7 +382,47 @@ function mountPublic(app, { pool, assets }) {
 
   const skip = (req) => !SLUG.test(req.params.slug) || RESERVED_SLUGS.includes(req.params.slug);
 
+  // "Ask the owner": the owner's page. It names the unit and the agency only, and records nothing until they answer.
+  async function ownerLink(req, res, limit) {
+    res.set({ "X-Robots-Tag": "noindex, nofollow, noarchive", "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" });
+    const gate = await RateLimit.hit(pool, `${limit}:ip:${req.ip}`, RateLimit.LIMITS.publicPageIp);
+    if (!gate.allowed) return void res.status(429).set("Retry-After", String(gate.retryAfterSec)).send("Too many requests");
+    const resolved = await OwnerConfirm.resolve(pool, req.params.slug, String(req.params.token));
+    if (!resolved) return void notFound(res);
+    return resolved;
+  }
+
+  app.get("/:slug/owner/:token", securityHeaders, async (req, res, next) => {
+    if (skip(req)) return next();
+    const resolved = await ownerLink(req, res, "public");
+    if (!resolved) return;
+    const lang = req.query.lang === "en" ? "en" : "ar";
+    res.type("html").send(String(layout({ assets: assets.url, lang, title: resolved.listing.code, scripts: false, manifest: false, body: ownerBody(resolved, lang, req.query.done === "1") })));
+  });
+
+  app.post("/:slug/owner/:token", securityHeaders, sameOrigin(), express.urlencoded({ extended: false, limit: "2kb", parameterLimit: 5 }), async (req, res, next) => {
+    if (skip(req)) return next();
+    const resolved = await ownerLink(req, res, "answer");
+    if (!resolved) return;
+    const out = await OwnerConfirm.answer(pool, resolved, String(req.body?.answer || ""), req.body?.price);
+    const lang = req.query.lang === "en" ? "en" : "ar";
+    return res.redirect(303, `/${resolved.link.agency_slug}/owner/${encodeURIComponent(req.params.token)}?lang=${lang}${out.ok ? "&done=1" : ""}`);
+  });
+
   // C7: a comparison of 2 or 3 units the broker sent.
+  // The client's answer on one unit of a shortlist. Bots and the agency's own signed-in people are never recorded.
+  app.post("/:slug/compare/:token", securityHeaders, sameOrigin(), express.urlencoded({ extended: false, limit: "2kb", parameterLimit: 5 }), Session.loadSession(pool), async (req, res, next) => {
+    if (skip(req)) return next();
+    const byIp = await RateLimit.hit(pool, `answer:ip:${req.ip}`, RateLimit.LIMITS.publicPageIp);
+    if (!byIp.allowed) return res.status(429).set("Retry-After", String(byIp.retryAfterSec)).send("Too many requests");
+    const resolved = await Compare.resolveCompareLink(pool, req.params.slug, String(req.params.token));
+    if (!resolved) return notFound(res);
+    const own = req.session?.agency?.id === resolved.link.agency_id;
+    if (!own && !Share.isBot(req.get("user-agent"))) await Compare.saveAnswer(pool, resolved, String(req.body?.code || ""), String(req.body?.answer || ""), String(req.body?.reason || ""));
+    const lang = req.query.lang === "en" ? "en" : req.query.lang === "ar" ? "ar" : resolved.link.lang;
+    return res.redirect(303, `/${resolved.agency.slug}/compare/${encodeURIComponent(req.params.token)}?lang=${lang}`);
+  });
+
   app.get("/:slug/compare/:token", securityHeaders, Session.loadSession(pool), async (req, res, next) => {
     if (skip(req)) return next();
     res.set({ "X-Robots-Tag": "noindex, nofollow, noarchive", "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" });
@@ -353,7 +443,7 @@ function mountPublic(app, { pool, assets }) {
       const u = PublicUnit.toPublicUnit(listing, { agency: resolved.agency, broker, images: images.map((i) => ({ ...i, url: photoUrl(i.url) })), lang, ...(await projectOf(listing)) });
       const perM2 = listing.listing_type !== "rent" && Number(listing.area_value) > 0 && Number(listing.price_value) > 0 ? Math.round(Number(listing.price_value) / Number(listing.area_value)) : null;
       const currency = ["USD", "EUR"].includes(listing.details?.currency) ? listing.details.currency : "EGP";
-      units.push({ ...u, per_m2: perM2, currency });
+      units.push({ ...u, per_m2: perM2, currency, first_year: FirstYear.firstYear(listing, { now: cairoToday() }) });
     }
     const contact = PublicUnit.contactOf(broker, resolved.agency);
     const self = `/${resolved.agency.slug}/compare/${encodeURIComponent(req.params.token)}`;
@@ -366,7 +456,7 @@ function mountPublic(app, { pool, assets }) {
           robots: "noindex, nofollow",
           scripts: false,
           manifest: false,
-          body: compareBody(units, { agency: resolved.agency, contact, lang, otherLangUrl: `${self}?lang=${lang === "en" ? "ar" : "en"}` })
+          body: compareBody(units, { agency: resolved.agency, contact, lang, otherLangUrl: `${self}?lang=${lang === "en" ? "ar" : "en"}`, answers: await Compare.answersOf(pool, resolved.link.token_hash), action: `${self}?lang=${lang}`, ids: resolved.listings.map((l) => l.id) })
         })
       )
     );

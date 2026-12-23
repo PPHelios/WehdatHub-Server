@@ -464,7 +464,10 @@ function applyAliases(hay) {
 
 function fallbackParse(text, { allowFranco = true } = {}) {
   const input = String(text || "").trim();
-  const raw = foldLetters(prepareSearchText(allowFranco ? Franco.toArabic(input) : input));
+  const typed = allowFranco ? Franco.toArabic(input) : input;
+  // The period words go before numbers are read: "120 الف ربع سنوي" must not become "a thousand and a quarter".
+  const period = installmentPeriod(` ${normalizeSearch(typed)} `);
+  const raw = foldLetters(prepareSearchText(period.months > 1 ? typed.replace(PERIOD_TEXT, " ") : typed));
   let hay = ` ${normalizeSearch(raw)} `.replace(Fx.CURRENCY_WORDS, " ");
   const egpWord = / (جنيه|جنيها|egp|pound|pounds|le) /.test(` ${normalizeSearch(raw)} `);
   const f = emptyFilters();
@@ -604,7 +607,6 @@ function fallbackParse(text, { allowFranco = true } = {}) {
   }
 
   // Money: ranges, "above", down payment and monthly installment come before the plain budget ceiling.
-  const MONEY = "(\\d+(?:\\.\\d+)?|\\d+ \\d{1,2}) (مليون|million|m|الف|k|thousand)";
   const money = (num, unit) => parseMoneyWords(String(num).replace(" ", "."), unit);
   c = consume(hay, new RegExp(` (?:من |from )?(\\d+(?:\\.\\d+)?)(?: (مليون|million|m|الف|k|thousand))? (?:ل|الي|to|-) ${MONEY} `));
   if (c.m) {
@@ -616,7 +618,6 @@ function fallbackParse(text, { allowFranco = true } = {}) {
       hay = c.hay;
     }
   }
-  const CAP = "(?:حدود |تحت |اقل من |under |max |less than |at most |below |up to |مش (?:عايز )?(?:اكتر|اكثر) من |بحد اقصي |حد اقصي |اقصي |لحد )?";
   c = consume(hay, new RegExp(` و?ب?(?:مقدم|دفعه اولي|دفعه مقدمه|down payment|downpayment) ${CAP}${MONEY} `));
   if (!c.m) c = consume(hay, / (\d+(?:\.\d+)?) (مليون|million|الف|k|thousand) (?:مقدم|دفعه اولي|down payment|downpayment) /); // "نص مليون مقدم": the amount comes first
   if (c.m) {
@@ -636,6 +637,8 @@ function fallbackParse(text, { allowFranco = true } = {}) {
     f.payment_installments = true;
     hay = c.hay;
   }
+  // The search compares monthly amounts: a quarterly, half-yearly or yearly figure is divided down.
+  if (f.max_installment && period.months > 1) f.max_installment = Math.round(f.max_installment / period.months);
   // "مش عايز أكتر من 9 مليون" is a ceiling, not a floor.
   c = consume(hay, new RegExp(` مش (?:عايز )?(?:اكتر|اكثر) من ${MONEY} `));
   if (c.m) {
@@ -1018,6 +1021,44 @@ function ensureFilters(parsed) {
   return normalizeAiSearch({ filters: f, locations: parsed?.locations || [] }).filters;
 }
 
+const MONEY = "(\\d+(?:\\.\\d+)?|\\d+ \\d{1,2}) (مليون|million|m|الف|k|thousand)";
+const CAP = "(?:حدود |تحت |اقل من |under |max |less than |at most |below |up to |مش (?:عايز )?(?:اكتر|اكثر) من |بحد اقصي |حد اقصي |اقصي |لحد )?";
+const WORD = "(?:قسط|installment)";
+const AMOUNT = `${CAP}(?:${MONEY}|\\d{4,9}|(?:(?:نص|ربع) )?مليون(?: و ?(?:نص|ربع))?)`;
+const PERIOD_WORDS = [
+  [3, "(?:ربع سنوي[اه]?|كل 3 (?:شهور|اشهر)|quarterly|per quarter|every (?:3|three) months)"],
+  [6, "(?:(?:نص|نصف) سنوي[اه]?|كل 6 (?:شهور|اشهر)|semi[- ]?annual(?:ly)?|half[- ]?yearly|every (?:6|six) months)"],
+  [12, "(?:سنوي[اه]?|annual(?:ly)?|yearly)"]
+];
+
+// The same words as typed (before normalizing), to take them out of the request.
+const PERIOD_TEXT = /(?<![\u0621-\u064a])(?:ربع\s+سنو[يى][اةه]?|كل\s+(?:3|٣|6|٦)\s+(?:شهور|[أا]شهر)|(?:نص|نصف)\s+سنو[يى][اةه]?|سنو[يى][اةه]?|quarterly|every\s+(?:3|three|6|six)\s+months|per\s+quarter|half[- ]?yearly|semi[- ]?annual(?:ly)?|annual(?:ly)?|yearly)/gi;
+
+/** How often the installment in a normalized request is paid (months), with the period words taken out. */
+function installmentPeriod(text) {
+  const hay = text.replace(/(\d)(k|m)(?= )/g, "$1 $2"); // "120k" reads as "120 k"
+  for (const [months, words] of PERIOD_WORDS) {
+    const around = [
+      new RegExp(`( و?${WORD}) ${words}(?= )`), // "قسط ربع سنوي 120 الف"
+      new RegExp(`() ${words}(?= ${WORD} )`), // "quarterly installment 120k"
+      new RegExp(`( و?${WORD} ${AMOUNT}) ${words}(?= )`) // "قسط 120 الف ربع سنوي"
+    ];
+    const re = around.find((r) => r.test(hay));
+    if (re) return { months, hay: hay.replace(re, "$1") };
+  }
+  return { months: 1, hay };
+}
+
+/** The AI may keep a quarterly figure as said: the local reading of the same words has the monthly amount. */
+function enforceInstallmentPeriod(parsed, text) {
+  const f = parsed?.filters;
+  const hay = ` ${normalizeSearch(String(text || ""))} `;
+  if (!f || !f.max_installment || installmentPeriod(hay).months === 1) return parsed;
+  const local = fallbackParse(text).filters.max_installment;
+  if (local) f.max_installment = local;
+  return parsed;
+}
+
 // Haytham (2026-11-01): a budget is a price ceiling. A monthly installment cap is kept only when the
 // message itself says installment (EN) or قسط / أقساط / تقسيط (AR). The AI reading can drop that word;
 // without it the number moves to the price ceiling (when no price was given).
@@ -1063,6 +1104,7 @@ module.exports = {
   SORTS,
   enforceSaleForPayment,
   enforceInstallmentWords,
+  enforceInstallmentPeriod,
   enforceMillionUnits,
   emptyFilters,
   normalizeCode,

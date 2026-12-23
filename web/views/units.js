@@ -5,6 +5,7 @@ const Describe = require("../../domain/describe");
 const Kit = require("./kit");
 const { html, phoneLtr, phoneOrText } = require("../html");
 const { icon } = require("../icons");
+const { L } = require("../../lib/copy");
 const Delivery = require("../../domain/delivery");
 
 /** The unit status buttons: [value, Arabic, English]. Same labels as the app. */
@@ -25,7 +26,16 @@ function priceLine(price) {
   return html`<b class="uc-price"><bdi class="uc-amt" dir="ltr">${m[1]}</bdi>${m[2] ? html` <span class="uc-unit">${m[2]}</span>` : ""}</b>`;
 }
 
-function resultItem(l, lang = "ar", { selectable = false, ask = null, back = "", badge = "", restore = false, thumb = null, mine = false, actions = null } = {}) {
+/** The bar under a list of tickable units (checkboxes with form="shortlist"): one link for a client. */
+function shortlistBar(lang, { lead = "" } = {}) {
+  return html`<form id="shortlist" method="post" action="/app/compare" class="bulkbar">
+  ${lead ? html`<input type="hidden" name="lead" value="${lead}">` : ""}
+  <input type="hidden" name="lang" value="${lang === "en" ? "en" : "ar"}">
+  ${Kit.button({ label: L(lang, "رشّحهم لعميل", "Send as shortlist"), icon: "send", data: { "no-tg-main": true } })}
+</form>`;
+}
+
+function resultItem(l, lang = "ar", { selectable = false, pickForm = "bulk", ask = null, back = "", badge = "", restore = false, thumb = null, mine = false, actions = null } = {}) {
   const en = lang === "en";
   // The place and its phase on the card: "Madinaty · B10".
   const place = en ? l.compound_en || l.details?.compound_en || l.compound : l.compound || l.compound_en;
@@ -52,7 +62,7 @@ function resultItem(l, lang = "ar", { selectable = false, ask = null, back = "",
   const body = html`${pay || delivery ? html`<ul class="tags">${pay ? html`<li>${stripMarkdown(pay)}</li>` : ""}${delivery ? html`<li>${Kit.tag({ tone: "ok", text: stripMarkdown(delivery) })}</li>` : ""}</ul>` : ""}
     ${tags.length ? html`<ul class="uc-feat">${tags.map((t) => html`<li>${t}</li>`)}</ul>` : ""}`;
   return html`<li class="ui-card result unitcard${selectable ? " inventory-unitcard" : ""}" data-code="${l.code}">
-  ${selectable ? html`<input class="pick" type="checkbox" name="code" value="${l.code}" form="bulk" aria-label="${l.code}">` : ""}
+  ${selectable ? html`<input class="pick" type="checkbox" name="code" value="${l.code}" form="${pickForm}" aria-label="${l.code}">` : ""}
   <a class="uc-main" href="${href}">
     <span class="uc-photo${thumb ? "" : " uc-no-photo"}">
       ${thumb ? html`<img class="uc-thumb" src="${thumb.thumb}" alt="" width="240" height="240" loading="lazy" decoding="async" data-full="${thumb.url}">` : icon("units", 28)}
@@ -118,4 +128,4 @@ function factList(l, lang = "ar", { internal = true, overview = false, ownerProf
       ${!ownerProfile && ownerMove ? html`<li class="unit-owner">${ownerMove}</li>` : ""}</ul>` : ""}`;
 }
 
-module.exports = { stripMarkdown, resultItem, factList, statusForm };
+module.exports = { stripMarkdown, resultItem, shortlistBar, factList, statusForm };

@@ -1,4 +1,6 @@
 {
+  "/units/confirm": "api:/units/confirm",
+  "/units/:code/ask-owner": "api:/units/:code/owner-confirm",
  "/": "api:/today",
  "/access-requests": "api:/access-requests",
  "/activity-log": "api:/activity-log",

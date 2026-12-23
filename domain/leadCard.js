@@ -46,7 +46,7 @@ function requestSummary(f, lang = "ar") {
   if (f.price_min && f.price_max) parts.push(L(lang, `من ${Describe.money(f.price_min, lang, cur)} لـ ${Describe.money(f.price_max, lang, cur)}`, `${Describe.money(f.price_min, lang, cur)} to ${Describe.money(f.price_max, lang, cur)}`));
   else if (f.price_max) parts.push(L(lang, `لحد ${Describe.money(f.price_max, lang, cur)}`, `up to ${Describe.money(f.price_max, lang, cur)}`));
   else if (f.price_min) parts.push(L(lang, `من ${Describe.money(f.price_min, lang, cur)}`, `from ${Describe.money(f.price_min, lang, cur)}`));
-  if (f.max_installment) parts.push(L(lang, `قسط لحد ${Describe.money(f.max_installment, lang, cur)}`, `installment up to ${Describe.money(f.max_installment, lang, cur)}`));
+  if (f.max_installment) parts.push(L(lang, `قسط شهري لحد ${Describe.money(f.max_installment, lang, cur)}`, `monthly installment up to ${Describe.money(f.max_installment, lang, cur)}`));
   if (f.max_down_payment) parts.push(L(lang, `مقدم لحد ${Describe.money(f.max_down_payment, lang, cur)}`, `down payment up to ${Describe.money(f.max_down_payment, lang, cur)}`));
   if (f.bedrooms_min || f.bedrooms_max) {
     const a = f.bedrooms_min;
@@ -123,6 +123,10 @@ function timelineLine(ev, lang) {
         return `⏰ ${d.kind === "viewing" ? L(lang, "معاينة", "Showing") : L(lang, "متابعة", "Follow-up")} ${when(d.at)}`;
       case "follow_up_done":
         if (d.came === false) return L(lang, "✖️ العميل مجاش المعاينة", "✖️ Did not come to the showing");
+        if (d.reaction) {
+          const why = require("../services/showingReason").REASONS[d.reaction];
+          if (why) return `${L(lang, "✔️ اتعاين", "✔️ Showing done")}: ${L(lang, ...why)}`;
+        }
         return L(lang, "✔️ المتابعة خلصت", "✔️ Follow-up done");
       case "request_set":
         return L(lang, "🔎 الطلب اتحدث", "🔎 Request updated");

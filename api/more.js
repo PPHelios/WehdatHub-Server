@@ -131,9 +131,13 @@ function register(api, { pool }) {
 
   // Compare units for a client (a link to share)
   api.get("/compare", async (req, res) => res.json({ items: await Compare.linksOf(pool, req.session.broker) }));
+  api.post("/compare/:id/answer", async (req, res) => {
+    const out = await Compare.recordByBroker(pool, req.session.broker, req.params.id, String(req.body?.code || ""), String(req.body?.answer || ""), String(req.body?.reason || ""));
+    return out.ok ? res.json({ ok: true }) : res.status(out.error === "not_found" ? 404 : 422).json({ error: out.error });
+  });
   api.post("/compare", async (req, res) => {
     const codes = Compare.parseCodes(req.body?.codes || []);
-    const out = await Compare.createCompareLink(pool, req.session.broker, codes, { lang: req.body?.lang === "en" ? "en" : "ar", planState: req.planState });
+    const out = await Compare.createCompareLink(pool, req.session.broker, codes, { lang: req.body?.lang === "en" ? "en" : "ar", planState: req.planState, lead: req.body?.lead || null });
     return out.error ? res.status(out.error === "count" ? 400 : 422).json({ error: out.error, missing: out.missing || [] }) : res.json(out);
   });
 

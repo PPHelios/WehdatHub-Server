@@ -6,6 +6,7 @@
 "use strict";
 
 const Kit = require("../views/kit");
+const { shortlistBar } = require("../views/units");
 const { pageHeading, workspaceSearch, workspaceFilters, dateTimeField } = require("../views/ui");
 
 const ReviewList = require("../../services/reviewList");
@@ -18,6 +19,7 @@ const IntakeUrls = require("../../services/leadIntake");
 const Leases = require("../../services/leases");
 const FollowUpDrafts = require("../../services/followUpDrafts");
 const LeadMerge = require("../../services/leadMerge");
+const ShowingReason = require("../../services/showingReason");
 const LeadRequests = require("../../services/leadRequests");
 const Privacy = require("../../services/privacy");
 const Viewings = require("../../services/viewings");
@@ -32,7 +34,7 @@ const Phone = require("../../domain/phone");
 const SearchLink = require("../../domain/searchLink");
 const Q = require("../../domain/searchQuery");
 const ReadCaps = require("../../lib/readCaps");
-const { isManager, isAgencyOwner, isTeamLead, isCrmOwner, canEditLead, canReassignLead } = require("../../lib/authz");
+const { isManager, isAgencyOwner, isTeamLead, isCrmOwner, canEditLead, canReassignLead, canView } = require("../../lib/authz");
 const { logOperation } = require("../../lib/db");
 const Session = require("../session");
 const { uploads, VOICE } = require("../uploads");
@@ -101,7 +103,7 @@ async function pickerData(pool, broker, lead, lang) {
 }
 
 /** The lead's viewing: its status and the client's answer, calendar links, and the form that sends a (new) one. */
-function viewingSection({ lead, viewing: v, unit, path, hidden, lang, slots, pickedAt = null }) {
+function viewingSection({ lead, viewing: v, unit, path, hidden, lang, slots, pickedAt = null, askedCode = "" }) {
   const open = v && Viewings.OPEN.includes(v.status);
   const entry = open ? Viewings.calendarEntry(v, { lang, forBroker: true, leadLabel: `${Card.refLabel(lead.ref)} · ${Card.displayName(lead, lang)}` }) : null;
   const at = pickedAt ? new Date(pickedAt) : open && v.status === "reschedule" && v.client_proposed_at ? v.client_proposed_at : open ? v.starts_at : lead.follow_up_kind === "viewing" && lead.follow_up_status === "open" ? lead.next_follow_up_at : null;
@@ -126,7 +128,7 @@ function viewingSection({ lead, viewing: v, unit, path, hidden, lang, slots, pic
   <form method="post" action="${path}/viewing" class="grid ui-compact-form">${hidden}
     ${dateTimeField({ label: L(lang, "التاريخ والوقت بتوقيت القاهرة", "Date and time (Cairo)"), value: at ? Stages.toCairoLocal(at) : Stages.nextHourLocal(), slots })}
 
-    <label>${L(lang, "كود الوحدة (اختياري)", "Unit code (optional)")}<input name="unit" dir="ltr" value="${(open && v.code) || unit?.code || ""}"></label>
+    <label>${L(lang, "كود الوحدة (اختياري)", "Unit code (optional)")}<input name="unit" dir="ltr" value="${askedCode || (open && v.code) || unit?.code || ""}"></label>
     <label>${L(lang, "لغة الرسالة للعميل", "Message language")}<select name="msg_lang"><option value="ar"${msgLang === "ar" ? html` selected` : ""}>العربية</option><option value="en"${msgLang === "en" ? html` selected` : ""}>English</option></select></label>
     <label>${L(lang, "المكان", "Place")}<input name="place" maxlength="200" value="${(open && v.place) || unit?.mapsUrl || ""}" placeholder="${L(lang, "مثلاً: بوابة 3، هايد بارك", "e.g. Gate 3, Hyde Park")}"></label>
     ${unit?.mapsUrl ? "" : html`<p class="muted ui-small">${L(lang, "اختياري: ابعت للعميل مكان المقابلة.", "Optional: send the client the meeting point.")} ${Kit.button({ label: L(lang, "استخدم مكاني دلوقتي", "Use where I am now"), type: "button", variant: "quiet", size: "sm", icon: "pin", data: { "my-location": true, fail: L(lang, "مقدرناش نجيب مكانك.", "Couldn't get your location.") }, attrs: { hidden: true } })}</p>`}
@@ -167,6 +169,14 @@ async function duplicateNotice(pool, broker, body, lang) {
     if (await Leads.wasErased(pool, broker, e164)) return Kit.notice({ tone: "bad", text: L(lang, "الليد ده طلب قبل كده إن بياناته تتمسح.", "This client asked earlier for their data to be deleted.") });
   }
   return "";
+}
+
+/** One tap after a showing; leaving it is fine. */
+function showingReasonCard(ask, path, csrf, lang) {
+  if (!ask) return "";
+  return Kit.card({ title: L(lang, "إيه رأي العميل في المعاينة؟", "What did the client think?"), data: { "showing-reason": ask.eventId }, body: html`
+    <form method="post" action="${path}/showing-reason" class="row wrap"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="event" value="${ask.eventId}">
+    ${Object.entries(ShowingReason.REASONS).map(([key, words]) => Kit.button({ label: L(lang, ...words), variant: "quiet", size: "sm", name: "reaction", value: key }))}</form>` });
 }
 
 /** "Came / didn't come" on a late showing: the same two answers as the app, each confirmed because it can't be taken back here. */
@@ -772,7 +782,8 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     const showingAt = await Leads.openShowingAt(pool, broker.agency_id, lead.id);
     const handoverEvent = tl ? tl.rows.find((e) => !e.undone_at && e.kind === "assigned" && e.data?.handover_note) : null;
     const leases = await Leases.forTenant(pool, broker.agency_id, lead.id);
-    const unit = lead.follow_up_listing_id ? (await pool.query("SELECT * FROM listings WHERE " + Vis.units("listings") + " AND id = $1 AND agency_id = $2", [lead.follow_up_listing_id, broker.agency_id])).rows[0] : null;
+    const asked = req.query.unit ? await Store.findByCode(pool, broker.agency_id, String(req.query.unit).slice(0, 20)) : null;
+    const unit = asked && canView(broker, asked) ? asked : lead.follow_up_listing_id ? (await pool.query("SELECT * FROM listings WHERE " + Vis.units("listings") + " AND id = $1 AND agency_id = $2", [lead.follow_up_listing_id, broker.agency_id])).rows[0] : null;
     // The viewing place starts from the unit's agency-only pin when this broker may see it.
     if (unit && (await UnitPrivacy.canSee(pool, broker, unit))) unit.mapsUrl = UnitPrivacy.mapsUrl(await UnitPrivacy.pinOf(pool, unit));
     const mergeOther = manager ? String(mergeWith || req.query.merge_other || "").trim() : "";
@@ -790,6 +801,8 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
           ? html`<form method="post" action="${path}/undo" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="event" value="${undoEvent}">${Kit.button({ label: L(lang, "تراجع", "Undo"), variant: "quiet", size: "sm", icon: "undo" })}</form>`
           : "" }) : ""}
 ${V.leadHeader(lead, lang)}
+${showingReasonCard(await ShowingReason.pending(pool, broker, lead), path, req.session.csrf, lang)}
+${req.query.suggest === "negotiation" ? Kit.notice({ tone: "info", data: { "suggest-stage": "negotiation" }, text: L(lang, "العميل عايز يقدّم عرض. انقل المرحلة لـ «تفاوض»؟", "The client wants to make an offer. Move the stage to Negotiation?"), action: Kit.button({ href: `${path}#stage`, label: L(lang, "المرحلة", "Stage"), size: "sm", variant: "quiet" }) }) : ""}
 ${V.nextActionCard(require("../../domain/leadNextAction").forLead(lead, { viewing, showingAt, lang }), lead, lang)}
 ${handoverEvent ? Kit.notice({ tone: "info", live: false, title: L(lang, "ملاحظة التسليم", "Handover note"), text: html`<span class="pre">${handoverEvent.data.handover_note}</span>`, data: { "handover-note": true } }) : ""}
 <div class="lead-edit-grid">
@@ -862,7 +875,7 @@ ${leases.length
   : ""}
   </div>
   <div class="tab-panel" data-tab="lt-showing">
-${viewingSection({ lead, viewing, unit, path, hidden, lang, slots, pickedAt: validPicked(req.query.at) })}
+${viewingSection({ askedCode: asked && unit === asked ? unit.code : "",  lead, viewing, unit, path, hidden, lang, slots, pickedAt: validPicked(req.query.at) })}
   </div>
   <div class="tab-panel" data-tab="lt-req">
 ${Stages.WANTS_UNIT.includes(lead.kind) || requests.length
@@ -889,13 +902,14 @@ ${Stages.WANTS_UNIT.includes(lead.kind) || requests.length
             u.compound || u.district || "",
             isPrimary ? L(lang, "سعر مطور", "Developer catalogue") : (days !== null ? (days === 0 ? L(lang, "اتحدثت النهاردة", "Updated today") : L(lang, `آخر تحديث من ${days} يوم`, `Last updated ${days}d ago`)) : "")
           ].filter(Boolean).join(" · ");
-          return html`<li data-match="${u.code}"><a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a>${meta ? html` <span class="ui-muted">· ${meta}</span>` : ""} <form method="post" action="${path}/send" class="inline" target="_blank">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "ابعت للعميل", "Send to client"), variant: "quiet", size: "sm", icon: "chat" })}</form> <form method="post" action="${path}/send/confirm" class="inline">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "اتأكدت إنها اتبعتت", "Confirm sent"), variant: "quiet", size: "sm", icon: "check" })}</form> ${tip(templatesFor(clientLangOf(lead, lang)).unit, lang)}</li>`;
+          return html`<li data-match="${u.code}">${Kit.checkbox({ name: "code", value: u.code, label: "", attrs: { class: "pick", form: "shortlist", "aria-label": u.code } })}<a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a>${meta ? html` <span class="ui-muted">· ${meta}</span>` : ""} <form method="post" action="${path}/send" class="inline" target="_blank">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "ابعت للعميل", "Send to client"), variant: "quiet", size: "sm", icon: "chat" })}</form> <form method="post" action="${path}/send/confirm" class="inline">${hidden}<input type="hidden" name="code" value="${u.code}">${Kit.button({ label: L(lang, "اتأكدت إنها اتبعتت", "Confirm sent"), variant: "quiet", size: "sm", icon: "check" })}</form> ${tip(templatesFor(clientLangOf(lead, lang)).unit, lang)}</li>`;
         }
       )}</ul>`
     : ""}</li>`;
         }
       )}</ul>`
     : html`<p class="muted">${L(lang, "مفيش طلب لسه. ضيف طلب وهبلغك أول ما تنزل وحدة تناسبه.", "No request yet. Add one and you'll hear when a unit that fits comes in.")}</p>`}
+  ${requests.some((r) => r.matches.rows.length) ? shortlistBar(lang, { lead: Card.refLabel(lead.ref) }) : ""}
   ${requests.length < LeadRequests.MAX_REQUESTS
     ? refineForm(null, lang, { action: `${path}/requests`, method: "post", hidden, summary: `➕ ${L(lang, "طلب جديد", "Add a request")}`, submit: L(lang, "حفظ الطلب", "Save the request"), clear: null })
     : ""}
@@ -1186,6 +1200,10 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     const r = await Leads.completeFollowUp(pool, actor(req), lead.id, { version, showing: true, came, note });
     // Straight to the next step, as in the app: a follow-up after a visit, a new showing time after a no-show.
     return r.ok ? { ...r, redirect: `${V.leadPath(r.lead)}?done=${came ? "showing_came#follow-up" : "showing_noshow#viewing"}` } : r;
+  });
+  write("showing-reason", async (req, lead) => {
+    const r = await ShowingReason.save(pool, actor(req), lead.id, req.body.event, req.body.reaction);
+    return r.ok ? { ok: true, lead, redirect: `${V.leadPath(lead)}${r.suggestStage ? `?suggest=${r.suggestStage}` : ""}` } : r;
   });
   write("follow-up/postpone", async (req, lead, version) => {
     const r = await Leads.postponeFollowUp(pool, actor(req), lead.id, { days: 1, version, expected: expectedOf(req.body) });
