@@ -639,7 +639,7 @@ async function confirmPayment(pool, id, { now = new Date() } = {}) {
       }
       const { rows: a } = await client.query(
         `UPDATE agencies SET plan = $2, pilot = false, grace_extra_until = NULL,
-                paid_until = $3::timestamptz + make_interval(months => $4),
+                paid_until = $3::timestamptz + make_interval(months => $4, days => ${Math.max(0, Math.trunc(referral.days || 0))}),
                 extra_seats = CASE WHEN $5::boolean THEN 0 ELSE extra_seats END${lock.sql},
                 updated_at = NOW()
           WHERE id = $1 RETURNING id, name, plan, paid_until, trial_ends_at, pilot, approval, extra_seats`,
@@ -661,6 +661,7 @@ async function confirmPayment(pool, id, { now = new Date() } = {}) {
   if (out.ok) {
     forgetPlanState(out.payment.agency_id);
     if (out.referral?.referrer) forgetPlanState(out.referral.referrer.id);
+    Referrals.flagRepeat(pool, out.referral?.flag);
   }
   return out;
 }

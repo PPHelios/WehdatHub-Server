@@ -2,7 +2,8 @@
 // and a sign-up link carrying it. An agency that signs up with a code, or that the owner links to one before it pays,
 // records who invited it. On the invited agency's first confirmed plan payment (services/billing.js confirmPayment,
 // same transaction) both get one free month: the invited agency on that payment, the inviter on its paid period when
-// it is paying now, otherwise as a credit month added to its next confirmed plan payment. Once per invited agency.
+// it is paying now, otherwise as a credit month added to its next confirmed plan payment. Once per invited agency. The inviter's month is worth at most what the invited agency
+// paid (fewer days on a dearer plan), and an agency is rewarded for at most 6 invites in 12 months.
 "use strict";
 
 const crypto = require("crypto");
@@ -11,6 +12,8 @@ const Links = require("../lib/links");
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const CODE_LEN = 6;
 const BONUS_MONTHS = 1;
+const MONTH_DAYS = 30;
+const YEAR_LIMIT = 6; // rewarded invites of one agency in 12 months
 
 const normalize = (code) => String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
 
@@ -66,10 +69,50 @@ async function link(db, agencyId, code) {
   return rows[0] ? { ok: true, referrer } : { error: "already" };
 }
 
+/** What a free month is worth on a plan, never more than the invited agency paid: whole days out of 30. */
+const rewardDays = (paidEgp, monthEgp) => (monthEgp > 0 ? Math.min(MONTH_DAYS, Math.floor((MONTH_DAYS * Math.max(0, Number(paidEgp) || 0)) / monthEgp)) : MONTH_DAYS);
+
+const monthPrice = async (db, planId) => Number((await require("./credits").planById(db, planId))?.price_egp) || 0;
+
+/** The inviter's side of an invited agency's first payment: its month (or the days the payment covers), at most 6 in 12 months. */
+async function rewardReferrer(client, referrerId, invitedId, amount, now) {
+  const { rows } = await client.query("SELECT id, name, plan, pilot, paid_until FROM agencies WHERE id = $1 FOR UPDATE", [referrerId]);
+  const r = rows[0];
+  if (!r) return { referrer: null, flag: null };
+  const { rows: past } = await client.query(
+    "SELECT count(*)::int AS n FROM referral_rewards WHERE referrer_id = $1 AND status <> 'over_limit' AND created_at > $2::timestamptz - interval '1 year'",
+    [r.id, now.toISOString()]
+  );
+  const over = past[0].n >= YEAR_LIMIT;
+  // Paying now (and not a free pilot): the days go on its paid period; otherwise they wait as a credit, worked out on the plan it buys.
+  const paying = !r.pilot && r.paid_until && new Date(r.paid_until) > now;
+  const days = !over && paying ? rewardDays(amount, await monthPrice(client, r.plan)) : 0;
+  const full = days === MONTH_DAYS;
+  if (!over) {
+    await client.query(
+      paying
+        ? "UPDATE agencies SET paid_until = paid_until + make_interval(months => $2, days => $3), updated_at = NOW() WHERE id = $1"
+        : "UPDATE agencies SET referral_credit_months = referral_credit_months + $2, updated_at = NOW() WHERE id = $1",
+      paying ? [r.id, full ? BONUS_MONTHS : 0, full ? 0 : days] : [r.id, BONUS_MONTHS]
+    );
+  }
+  await client.query(
+    "INSERT INTO referral_rewards (referrer_id, agency_id, amount_egp, status, days, created_at) VALUES ($1, $2, $3, $4, $5, $6)",
+    [r.id, invitedId, Math.round(amount), over ? "over_limit" : paying ? "applied" : "credit", days, now.toISOString()]
+  );
+  const count = past[0].n + 1;
+  return {
+    referrer: over ? null : { id: r.id, name: r.name, credited: !paying, ...(paying && !full ? { days } : {}) },
+    // Several rewards in a year may be fine; the owner takes a look.
+    flag: count > 1 ? { name: r.name, count, over } : null
+  };
+}
+
 /**
- * Inside confirmPayment's transaction, before the paid period is extended: the extra months this plan payment earns
- * (the invited agency's first payment, plus credit months it was holding) and what happened to the inviter.
- * @returns {Promise<{ bonus: number, referrer: { id, name, credited: boolean } | null }>}
+ * Inside confirmPayment's transaction, after the payment is marked confirmed and before the paid period is extended: the
+ * extra months and days this plan payment earns (the invited agency's first payment, plus credits it was holding, each
+ * worth at most what that invited agency paid) and what happened to the inviter.
+ * @returns {Promise<{ bonus: number, days: number, referrer: { id, name, credited: boolean, days?: number } | null, flag: Object | null }>}
  */
 async function onPlanPayment(client, agencyId, { now = new Date() } = {}) {
   const { rows } = await client.query(
@@ -77,23 +120,31 @@ async function onPlanPayment(client, agencyId, { now = new Date() } = {}) {
     [agencyId]
   );
   const a = rows[0];
-  if (!a) return { bonus: 0, referrer: null };
-  let bonus = a.referral_credit_months || 0;
-  let referrer = null;
+  if (!a) return { bonus: 0, days: 0, referrer: null, flag: null };
+  const { rows: paid } = await client.query(
+    "SELECT plan, amount_egp FROM payments WHERE agency_id = $1 AND kind = 'plan' AND status = 'confirmed' ORDER BY confirmed_at DESC NULLS LAST LIMIT 1",
+    [agencyId]
+  );
+  let bonus = 0;
+  let days = 0;
+  if (a.referral_credit_months > 0) {
+    const { rows: waiting } = await client.query(
+      "UPDATE referral_rewards SET redeemed_at = $2 WHERE referrer_id = $1 AND status = 'credit' AND redeemed_at IS NULL RETURNING amount_egp",
+      [agencyId, now.toISOString()]
+    );
+    // Credits given before amounts were kept count as whole months.
+    bonus = Math.max(0, a.referral_credit_months - waiting.length);
+    const month = waiting.length ? await monthPrice(client, paid[0]?.plan) : 0;
+    for (const w of waiting) {
+      const d = rewardDays(w.amount_egp, month);
+      if (d === MONTH_DAYS) bonus += BONUS_MONTHS;
+      else days += d;
+    }
+  }
+  let reward = { referrer: null, flag: null };
   if (a.referred_by && !a.referral_rewarded_at) {
     bonus += BONUS_MONTHS;
-    const { rows: r } = await client.query("SELECT id, name, pilot, paid_until FROM agencies WHERE id = $1 FOR UPDATE", [a.referred_by]);
-    if (r[0]) {
-      // Paying now (and not a free pilot): the month goes on its paid period; otherwise it waits as a credit.
-      const paying = !r[0].pilot && r[0].paid_until && new Date(r[0].paid_until) > now;
-      await client.query(
-        paying
-          ? "UPDATE agencies SET paid_until = paid_until + make_interval(months => $2), updated_at = NOW() WHERE id = $1"
-          : "UPDATE agencies SET referral_credit_months = referral_credit_months + $2, updated_at = NOW() WHERE id = $1",
-        [r[0].id, BONUS_MONTHS]
-      );
-      referrer = { id: r[0].id, name: r[0].name, credited: !paying };
-    }
+    reward = await rewardReferrer(client, a.referred_by, agencyId, Number(paid[0]?.amount_egp) || 0, now);
   }
   await client.query(
     `UPDATE agencies SET referral_credit_months = 0,
@@ -101,7 +152,16 @@ async function onPlanPayment(client, agencyId, { now = new Date() } = {}) {
       WHERE id = $1`,
     [agencyId, now.toISOString()]
   );
-  return { bonus, referrer };
+  return { bonus, days, ...reward };
+}
+
+/** After the payment is saved: the owner hears about an agency with more than one referral reward in a year. */
+function flagRepeat(pool, flag) {
+  if (!flag) return;
+  require("../lib/errorReports").alertOwner(
+    [`🎁 Repeated referral rewards: ${flag.name}`, `${flag.count} in the last 12 months (limit ${YEAR_LIMIT}).${flag.over ? " This one was not rewarded." : ""}`].join("\n"),
+    { category: "payments", pool }
+  ).catch(() => {});
 }
 
 /** For /app/plan: the code and link, credit months waiting, who invited this agency, and the agencies it invited. */
@@ -123,7 +183,8 @@ async function summary(db, agencyId) {
 /** For /app/owner: every referral, newest first, and agencies that could still be linked to an inviter. */
 async function overview(db) {
   const { rows: referrals } = await db.query(
-    `SELECT a.id, a.name, a.approval, a.referral_rewarded_at, r.name AS referrer_name, r.referral_credit_months AS referrer_credit
+    `SELECT a.id, a.name, a.approval, a.referral_rewarded_at, r.name AS referrer_name, r.referral_credit_months AS referrer_credit,
+            (SELECT count(*)::int FROM referral_rewards w WHERE w.referrer_id = r.id AND w.created_at > NOW() - interval '1 year') AS referrer_year
        FROM agencies a JOIN agencies r ON r.id = a.referred_by
       ORDER BY COALESCE(a.signed_up_at, a.created_at) DESC LIMIT 100`
   );
@@ -136,4 +197,4 @@ async function overview(db) {
   return { referrals, linkable };
 }
 
-module.exports = { BONUS_MONTHS, normalize, newCode, linkOf, codeOf, agencyByCode, link, onPlanPayment, summary, overview };
+module.exports = { BONUS_MONTHS, YEAR_LIMIT, normalize, newCode, linkOf, codeOf, agencyByCode, link, rewardDays, onPlanPayment, flagRepeat, summary, overview };
