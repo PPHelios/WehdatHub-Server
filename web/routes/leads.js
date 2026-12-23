@@ -8,6 +8,7 @@
 const Kit = require("../views/kit");
 const { pageHeading, workspaceSearch, workspaceFilters, dateTimeField } = require("../views/ui");
 
+const ReviewList = require("../../services/reviewList");
 const Leads = require("../../services/leads");
 const Today = require("../../services/today");
 const Campaigns = require("../../services/campaigns");
@@ -598,6 +599,12 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
   };
 
   web.get("/leads/new", async (req, res) => {
+    // From the review list: its text is the message; saving the lead takes the item off the list.
+    if (req.query.review) {
+      const item = await ReviewList.get(pool, req.session.broker, String(req.query.review));
+      if (!item) return res.redirect(303, "/app/review?error=not_found");
+      return formPage(req, res, { values: { ...prefill(item.text), review_item: item.id } });
+    }
     // From an owner's profile: the name and phone are filled here, so neither travels in the address.
     const { broker } = req.session;
     if (req.query.owner && !require("../../lib/authz").isDataEntry(broker)) {
@@ -715,6 +722,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
       requestToken: values.request,
       requestCriteria: requestCriteriaOf(values)
     }, { keepLeadOnRequestError: true });
+    if (["created", "merged", "colleague"].includes(r.outcome)) await ReviewList.markSaved(pool, broker, req.body.review_item, "lead", r.outcome === "colleague" ? null : r.lead.ref);
     const warning = r.requestError ? "&requestWarning=1" : "";
     if (r.outcome === "created") return res.redirect(303, `${V.leadPath(r.lead)}?saved=1${warning}`);
     if (r.outcome === "merged") return res.redirect(303, `${V.leadPath(r.lead)}?known=1${r.wasClosed ? "&closed=1" : ""}${warning}`);

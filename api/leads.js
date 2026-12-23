@@ -319,6 +319,7 @@ function register(api, { pool }) {
       assignTo,
       campaignId: /^[0-9a-f-]{36}$/i.test(String(b.campaignId || "")) ? b.campaignId : undefined
     }, { keepLeadOnRequestError: true });
+    if (["created", "merged", "colleague"].includes(r.outcome)) await require("../services/reviewList").markSaved(pool, req.session.broker, b.reviewItem, "lead", r.outcome === "colleague" ? null : r.lead.ref);
     if (r.outcome === "created") return res.status(201).json({ outcome: "created", lead: leadView(r.lead), requestError: r.requestError });
     if (r.outcome === "merged") return res.json({ outcome: "merged", lead: leadView(r.lead), wasClosed: Boolean(r.wasClosed), previousStage: r.previousStage || r.lead.stage, requestError: r.requestError });
     if (r.outcome === "colleague") return res.status(409).json({ error: "colleague" });

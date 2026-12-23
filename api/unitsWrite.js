@@ -31,6 +31,7 @@ const Privacy = require("../services/unitPrivacy");
 const Catalogue = require("../services/catalogue");
 const ChatFp = require("../domain/chatFingerprint");
 const ChatDecisions = require("../services/chatDecisions");
+const ReviewList = require("../services/reviewList");
 
 const MAX_DESCRIBE = 4000;
 const { L: L10n } = require("../lib/copy");
@@ -520,6 +521,7 @@ function register(api, { pool }) {
         const added = await Store.addPhotos(client, result.listing, photosUsed ? [] : [...staged.paths, ...photos.urls]);
         // The broker ordered the photos by hand (drag and drop in the app): AI ordering is skipped for this unit (saves AI credits).
         if (!(fields.photo_ai === true || fields.photo_ai === "1") && added.length) await Store.reorderPhotos(client, result.listing, added.map((r) => r.id), { force: true });
+        if (!photosUsed) await ReviewList.markSaved(client, broker, req.body?.review_item, "unit", result.listing.code);
         if (!photosUsed && chatFp) await ChatDecisions.record(client, broker.agency_id, broker.id, chatFp, [{ post_fp: postFp, outcome: "saved" }]);
       }
       if (!repeat) await client.query(result.listing && !photosUsed ? "COMMIT" : "ROLLBACK");
