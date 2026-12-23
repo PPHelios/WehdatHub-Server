@@ -177,6 +177,7 @@
   | `203_phone_first_viewings_and_inbox.sql` | Adds `attended` and `no_show` to `viewings.status`, and adds nullable `target_viewing_id`, `target_at`, and `target_kind` on `notifications` to bind reminder quick actions to the exact appointment occurrence. |
   | `206_team_invites.sql` | `team_invites`: an invite to a number with its own live account waits for consent. `brokers.prior_broker_id`: the account reopened when the person leaves the team. |
   | `207_review_items.sql` | `review_items` and `review_shares`: what a broker shared into the app and has not saved yet (private to them, kept 30 days). `unit_photo_uploads.review_item_id`: photos the item holds past the 24-hour clean-up. |
+  | `208_wa_intake.sql` | `wa_intake`: messages forwarded to the WhatsApp number, saved before Meta is answered until they are in the broker's review list (rows kept 8 days). `review_items.photos_done`: photos after it start a new item. |
 
 * **Non-Blocking Port Binding:** The HTTP server (`app.listen`) must bind immediately to `process.env.PORT` to satisfy Render health probes within the platform's timeout window. Heavy initialization tasks (font loading, recovery routines) must run asynchronously in the background.
 * **Graceful Termination & Drain Protocol:** On `SIGTERM` or `SIGINT`, the service enters a draining state:

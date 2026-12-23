@@ -34,6 +34,7 @@ CREATE SEQUENCE IF NOT EXISTS public.unit_access_requests_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.unit_owner_events_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.unit_reference_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.usage_events_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.wa_intake_seq_seq;
 CREATE SEQUENCE IF NOT EXISTS public.wa_login_requests_id_seq;
 
 CREATE OR REPLACE FUNCTION public.agencies_set_slug()
@@ -2540,7 +2541,8 @@ CREATE TABLE IF NOT EXISTS public.review_items (
   saved_as text,
   saved_ref text,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
-  updated_at timestamp with time zone DEFAULT now() NOT NULL
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  photos_done boolean DEFAULT false NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.review_shares (
@@ -2548,6 +2550,23 @@ CREATE TABLE IF NOT EXISTS public.review_shares (
   share_key text NOT NULL,
   item_id uuid,
   created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.wa_intake (
+  msg_id text NOT NULL,
+  seq bigint DEFAULT nextval('wa_intake_seq_seq'::regclass) NOT NULL,
+  agency_id uuid NOT NULL,
+  broker_id uuid NOT NULL,
+  kind text NOT NULL,
+  body text DEFAULT ''::text NOT NULL,
+  media_id text,
+  photo_key text,
+  sent_at timestamp with time zone NOT NULL,
+  received_at timestamp with time zone DEFAULT now() NOT NULL,
+  attempts integer DEFAULT 0 NOT NULL,
+  next_try_at timestamp with time zone DEFAULT now() NOT NULL,
+  claimed_at timestamp with time zone,
+  done_at timestamp with time zone
 );
 
 ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_pkey PRIMARY KEY (id);
@@ -2666,6 +2685,7 @@ ALTER TABLE unit_reference ADD CONSTRAINT unit_reference_pkey PRIMARY KEY (id);
 ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_pkey PRIMARY KEY (id);
 ALTER TABLE usage_events ADD CONSTRAINT usage_events_pkey PRIMARY KEY (id);
 ALTER TABLE viewings ADD CONSTRAINT viewings_pkey PRIMARY KEY (id);
+ALTER TABLE wa_intake ADD CONSTRAINT wa_intake_pkey PRIMARY KEY (msg_id);
 ALTER TABLE wa_login_requests ADD CONSTRAINT wa_login_requests_pkey PRIMARY KEY (id);
 ALTER TABLE wa_usage ADD CONSTRAINT wa_usage_pkey PRIMARY KEY (month);
 ALTER TABLE web_imports ADD CONSTRAINT web_imports_pkey PRIMARY KEY (id);
@@ -3024,6 +3044,7 @@ ALTER TABLE viewings ADD CONSTRAINT viewings_client_note_check CHECK (((client_n
 ALTER TABLE viewings ADD CONSTRAINT viewings_lang_check CHECK ((lang = ANY (ARRAY['ar'::text, 'en'::text])));
 ALTER TABLE viewings ADD CONSTRAINT viewings_place_check CHECK (((place IS NULL) OR (length(place) <= 200)));
 ALTER TABLE viewings ADD CONSTRAINT viewings_status_check CHECK ((status = ANY (ARRAY['proposed'::text, 'confirmed'::text, 'reschedule'::text, 'cancelled'::text, 'attended'::text, 'no_show'::text])));
+ALTER TABLE wa_intake ADD CONSTRAINT wa_intake_kind_check CHECK ((kind = ANY (ARRAY['text'::text, 'photo'::text, 'other'::text])));
 ALTER TABLE wa_login_requests ADD CONSTRAINT wa_login_requests_phone_normalized_check CHECK ((length(phone_normalized) <= 20));
 ALTER TABLE web_imports ADD CONSTRAINT web_imports_kind_check CHECK ((kind = ANY (ARRAY['excel'::text, 'group'::text, 'leads'::text, 'cold_calls'::text])));
 ALTER TABLE web_imports ADD CONSTRAINT web_imports_status_check CHECK ((status = ANY (ARRAY['processing'::text, 'ready'::text, 'applying'::text, 'applied'::text, 'failed'::text])));
@@ -3294,6 +3315,8 @@ ALTER TABLE viewings ADD CONSTRAINT viewings_agency_id_fkey FOREIGN KEY (agency_
 ALTER TABLE viewings ADD CONSTRAINT viewings_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE viewings ADD CONSTRAINT viewings_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE;
 ALTER TABLE viewings ADD CONSTRAINT viewings_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE SET NULL;
+ALTER TABLE wa_intake ADD CONSTRAINT wa_intake_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
+ALTER TABLE wa_intake ADD CONSTRAINT wa_intake_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE wa_login_requests ADD CONSTRAINT wa_login_requests_verified_broker_id_fkey FOREIGN KEY (verified_broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE web_imports ADD CONSTRAINT web_imports_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE web_imports ADD CONSTRAINT web_imports_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
@@ -3515,6 +3538,9 @@ CREATE INDEX usage_events_agency_event ON public.usage_events USING btree (agenc
 CREATE INDEX usage_events_time ON public.usage_events USING btree (created_at);
 CREATE INDEX idx_viewings_lead ON public.viewings USING btree (agency_id, lead_id, created_at DESC);
 CREATE INDEX viewings_reminder_due_idx ON public.viewings USING btree (agency_id, starts_at, id) WHERE (status = ANY (ARRAY['proposed'::text, 'confirmed'::text]));
+CREATE INDEX wa_intake_agency_idx ON public.wa_intake USING btree (agency_id);
+CREATE INDEX wa_intake_broker_day_idx ON public.wa_intake USING btree (broker_id, received_at);
+CREATE INDEX wa_intake_waiting_idx ON public.wa_intake USING btree (broker_id, next_try_at) WHERE (done_at IS NULL);
 CREATE INDEX wa_login_requests_phone_idx ON public.wa_login_requests USING btree (phone_normalized) WHERE (used_at IS NULL);
 CREATE INDEX idx_web_imports_broker ON public.web_imports USING btree (agency_id, broker_id, created_at DESC);
 CREATE INDEX web_imports_batch_id_idx ON public.web_imports USING btree (agency_id, broker_id, (((payload -> 'batch'::text) ->> 'id'::text))) WHERE ((kind = 'excel'::text) AND (((payload -> 'batch'::text) ->> 'id'::text) IS NOT NULL));

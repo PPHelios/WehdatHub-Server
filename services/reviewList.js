@@ -65,15 +65,16 @@ async function joinable(db, broker, { source, text, keys }, now) {
     [broker.id, broker.agency_id, source]
   );
   const last = rows[0];
-  if (!last || now.getTime() - new Date(last.updated_at).getTime() > JOIN_MS || (text && last.body)) return null;
+  if (!last || Math.abs(now.getTime() - new Date(last.updated_at).getTime()) > JOIN_MS || (text && last.body) || (keys.length && last.photos_done)) return null;
   return (await photoCount(db, last.id)) + keys.length <= MAX_PHOTOS ? last : null;
 }
 
 /**
  * Keeps one share. Photos are keys of uploads already in storage (lib/unitUploads.js). The same shareKey twice is kept once.
+ * `photosDone`: photos sent after it start a new item. `onKept(db)` runs in the same transaction.
  * @returns {Promise<{ id?: string, joined?: boolean, repeat?: boolean, error?: string, keys?: string[] }>}
  */
-async function add(pool, broker, { text = "", keys = [], source = "app", shareKey = null, now = new Date() } = {}) {
+async function add(pool, broker, { text = "", keys = [], source = "app", shareKey = null, photosDone = false, onKept = null, now = new Date() } = {}) {
   const body = String(text || "").trim().slice(0, MAX_TEXT);
   if (!body && !keys.length) return { error: "nothing_to_keep" };
   const share = SHARE_KEY.test(String(shareKey || "")) ? String(shareKey) : null;
@@ -90,6 +91,8 @@ async function add(pool, broker, { text = "", keys = [], source = "app", shareKe
     }
     let item = await joinable(db, broker, { source, text: body, keys }, now);
     const joined = Boolean(item);
+    // WhatsApp only: the message that follows its photos completes the unit.
+    const closes = source === "whatsapp" && (photosDone || Boolean(joined && body && !keys.length && (await photoCount(db, item.id))));
     if (item) await db.query("UPDATE review_items SET body = $2, updated_at = $3 WHERE id = $1", [item.id, joinText(item.body, body), now.toISOString()]);
     else {
       const waiting = (await db.query("SELECT count(*)::int AS n FROM review_items WHERE broker_id = $1 AND status = 'waiting'", [broker.id])).rows[0].n;
@@ -97,6 +100,8 @@ async function add(pool, broker, { text = "", keys = [], source = "app", shareKe
       item = await create(db, broker, source, body, now);
     }
     await hold(db, broker, item.id, keys);
+    if (closes) await db.query("UPDATE review_items SET photos_done = true WHERE id = $1", [item.id]);
+    if (onKept) await onKept(db);
     if (share) await db.query("INSERT INTO review_shares (broker_id, share_key, item_id) VALUES ($1, $2, $3)", [broker.id, share, item.id]);
     return { id: item.id, joined };
   });
@@ -179,4 +184,4 @@ async function purgeOld(pool, { now = new Date() } = {}) {
   return { reviewItemsPurged: r.rowCount };
 }
 
-module.exports = { add, list, get, move, markSaved, remove, restore, purgeOld, isId, WAITING_DAYS };
+module.exports = { add, list, get, move, markSaved, remove, restore, purgeOld, isId, WAITING_DAYS, JOIN_MS };

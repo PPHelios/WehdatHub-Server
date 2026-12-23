@@ -1,6 +1,8 @@
 // config.js — Single source of runtime configuration (env, URLs, AI prices and quotas)
 "use strict";
 
+const Phone = require("./domain/phone");
+
 /**
  * Gemini list prices in USD per 1M tokens. Thinking tokens bill as output.
  * Verify against the Gemini pricing page before the pilot; override with AI_PRICES_JSON,
@@ -123,6 +125,13 @@ function loadConfig(env = process.env) {
       allowUnsigned: !isProd && env.WEBHOOK_ALLOW_UNSIGNED === "true",
       // The only number WhatsApp talks to (lib/waOwnerOnly.js): the CRM owner's. Egyptian national form is converted.
       // On by default: WhatsApp serves the owner's number only (login and help). WHATSAPP_OWNER_ONLY=false turns it off (tests only).
+      // The forwarding number (services/waIntake.js): off (null) unless "on" (every broker) or a list of phones (a pilot).
+      intake: (() => {
+        const v = String(env.WHATSAPP_INTAKE || "").trim();
+        if (/^on$/i.test(v)) return "all";
+        const phones = v.split(",").map((p) => Phone.normalizePhone(p)).filter(Boolean);
+        return phones.length ? phones : null;
+      })(),
       ownerOnly: env.WHATSAPP_OWNER_ONLY !== "false",
       ownerNumber: (() => {
         const d = String(env.WHATSAPP_ALLOWED_NUMBER || "01055881114").replace(/\D/g, "");

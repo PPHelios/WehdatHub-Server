@@ -4,6 +4,7 @@
 
 const Kit = require("../views/kit");
 const ReviewList = require("../../services/reviewList");
+const WaIntake = require("../../services/waIntake");
 const Uploads = require("../../lib/unitUploads");
 const ErrorText = require("../../lib/errorText");
 const RateLimit = require("../../lib/rateLimit");
@@ -62,11 +63,13 @@ function register(web, { pool, page }) {
     const [items, canUnit] = await Promise.all([ReviewList.list(pool, broker), Rights.mayWrite(pool, broker)]);
     const removed = ReviewList.isId(req.query.removed) ? String(req.query.removed) : null;
     const title = L(lang, "مستني المراجعة", "To review");
+    const forwardTo = WaIntake.numberFor(broker);
     const undo = removed ? html`<form method="post" action="/app/review/${removed}/restore" class="inline"><input type="hidden" name="_csrf" value="${csrf}">${Kit.button({ label: L(lang, "رجّعها", "Undo"), variant: "quiet", size: "sm" })}</form>` : "";
     return page(req, res, {
       title,
       nav: "review",
       body: html`<div class="ui-form-col">${Kit.pageHeading({ title, description: L(lang, "اللي شاركته من واتساب ولسه ما اتحفظش. محدش شايفه غيرك، وبيتمسح لوحده بعد 30 يوم.", "What you shared from WhatsApp and have not saved yet. Only you see it, and it is deleted after 30 days.") })}
+${forwardTo ? Kit.notice({ tone: "info", text: L(lang, `ابعت (Forward) رسايل وصور من واتساب للرقم \u2066${forwardTo}\u2069 وهتظهر هنا بعد ثواني.`, `Forward messages and photos on WhatsApp to ${forwardTo} and they appear here in a few seconds.`) }) : ""}
 ${req.query.error ? Kit.notice({ tone: "bad", text: ErrorText.ofOrGeneric(String(req.query.error), lang) }) : ""}
 ${removed ? Kit.notice({ tone: "ok", text: L(lang, "اتشالت.", "Removed."), action: undo }) : ""}
 ${items.length

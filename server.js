@@ -22,6 +22,7 @@ const { dispatchMessage } = require("./routes/dispatch");
 const { createTurnPipeline } = require("./routes/turns");
 const { createTelegramIngress } = require("./routes/telegramIngress");
 const { createTelegramUpdates } = require("./routes/telegramUpdates");
+const WaIntake = require("./services/waIntake");
 const { mountWeb } = require("./web");
 const { mountApi } = require("./api");
 const { createScheduler } = require("./lib/scheduler");
@@ -132,6 +133,14 @@ function createApp({ pool, config = getConfig(), jobs, tapGuard = TapGuard.creat
     // 1. Authenticate Meta Signature (SEC-01)
     if (!verifyWebhookSignature(req)) {
       return res.status(401).send("Invalid signature");
+    }
+
+    // What brokers forward is saved before the answer: if it could not be, Meta sends it again (services/waIntake.js, off by default).
+    try {
+      await WaIntake.receive(pool, req.body);
+    } catch (err) {
+      await ErrorReports.capture(err, { pool, source: "webhook", metadata: { type: "wa_intake" } });
+      return res.status(500).send("NOT_SAVED");
     }
 
     // Fast acknowledgment to prevent Meta HTTP timeout retries

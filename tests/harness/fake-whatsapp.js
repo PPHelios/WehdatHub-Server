@@ -56,6 +56,11 @@ module.exports = {
     return true;
   },
 
+  downloadMedia: async (id) => {
+    if (!media.has(id)) throw new Error("wa_media_unavailable");
+    return media.get(id).buffer;
+  },
+
   // --- test controls ---
   outbox,
   receipts,
