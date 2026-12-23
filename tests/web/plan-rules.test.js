@@ -156,7 +156,7 @@ describe("5. upgrade payment (request and confirm)", () => {
     await setPaid("solo", 6, 90);
     const up = await request({ kind: "upgrade", plan: "team" });
     expect(await request({ kind: "plan", plan: "solo", months: 6 })).toEqual({ error: "upgrade_pending" });
-    await setPaid("solo", 6, -1);
+    await h.query("UPDATE agencies SET paid_until = $2 WHERE id = $1", [h.AGENCY_A, days(-1).toISOString()]);
     expect(await request({ kind: "plan", plan: "solo", months: 6 })).toMatchObject({ ok: true });
     expect((await h.query("SELECT status FROM payments WHERE id = $1", [up.payment.id]))[0].status).toBe("pending");
   });
