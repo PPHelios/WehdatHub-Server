@@ -49,10 +49,10 @@ ${total > rows.length ? html`<p class="muted">${L(lang, `أول ${rows.length} �
     const NONE = { confirm: ["مفيش وحدات محتاجة تأكيد", "Nothing to confirm"], photos: ["كل الوحدات ليها صور", "Every unit has photos"], details: ["كل الوحدات بياناتها كاملة", "Every unit has its details"] };
     const people = fixes.brokers.filter((b) => b[tab] > 0 || b.id === brokerId);
     return page(req, res, {
-      title: L(lang, "وحدات محتاجة شغل", "Fix these units"),
+      title: L(lang, "وحدات محتاجة مراجعة", "Fix these units"),
       nav: "units",
       help: "owner-confirm",
-      body: html`${Kit.pageHeading({ title: L(lang, "وحدات محتاجة شغل", "Fix these units"), back: { href: "/app/units", label: L(lang, "الوحدات", "Units") } })}
+      body: html`${Kit.pageHeading({ title: L(lang, "وحدات محتاجة مراجعة", "Fix these units"), back: { href: "/app/units", label: L(lang, "الوحدات", "Units") } })}
 ${seg(L(lang, "اللي محتاج يتظبط", "What to fix"), Object.keys(TABS).map((k) => [listUrl(k, brokerId), `${L(lang, ...TABS[k])} (${counts[k]})`]), listUrl(tab, brokerId))}
 ${people.length ? html`<p class="row wrap" data-fix-brokers>${Kit.chip({ text: L(lang, "الكل", "All"), href: listUrl(tab), current: !brokerId, cls: brokerId ? "" : "on" })}${people.map((b) => Kit.chip({ text: b.name, count: b[tab], href: listUrl(tab, b.id), current: b.id === brokerId, cls: b.id === brokerId ? "on" : "" }))}</p>` : ""}
 ${counts[tab] ? (tab === "confirm" ? confirmTab() : fixTab(fixes[tab])) : Kit.emptyState({ title: L(lang, ...NONE[tab]) })}`
