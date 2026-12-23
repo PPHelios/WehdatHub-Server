@@ -43,8 +43,8 @@ const MANIFEST = {
 function mountWeb(app, { pool, config }) {
   const assets = loadAssets();
   /** Renders a full page; the signed-in broker (top bar, language) and CSRF token come from req. */
-  // A one-person account (set per request below) reads "your account" instead of "the company" in the fixed Arabic phrases.
-  const solo = (s, lang, htmlText) => (s?.solo && lang === "ar" ? require("../lib/copy").soloPage(htmlText) : htmlText);
+  // A one-person account (set per request below) reads about itself, not about an agency or a team (lib/soloWording.js).
+  const solo = (s, lang, htmlText) => (s?.solo ? require("../lib/soloWording").soloPage(htmlText) : htmlText);
   const page = (req, res, opts, status = 200) => {
     const s = req.session;
     const analyticsId = s?.broker && !s.broker.view_of && opts.scripts !== false ? config.webAnalyticsId : null;

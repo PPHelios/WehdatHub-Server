@@ -3,8 +3,9 @@
 // reader's role (the default), the manual pages (web/manualPages.js), search questions and Telegram.
 "use strict";
 
-const { html } = require("../html");
+const { html, raw } = require("../html");
 const Authz = require("../../lib/authz");
+const { TEAM_WORDS } = require("../../lib/copy");
 const { panelTabs } = require("../views/tabs");
 const { searchHelpContent } = require("../views/searchHelp");
 const { pageHeading } = require("../views/kit");
@@ -127,7 +128,10 @@ const LEADS_FAQ = [
 
 function visibleSections(broker) {
   if (Authz.isCrmOwner(broker)) return SECTIONS.filter((s) => s.id === "start" || s.who === "crm");
-  return SECTIONS.filter((s) => (s.who === "crm" ? false : !s.who || (s.who === "manager" ? !broker || Authz.isManager(broker) : !Authz.isDataEntry(broker))));
+  const mine = SECTIONS.filter((s) => (s.who === "crm" ? false : !s.who || (s.who === "manager" ? !broker || Authz.isManager(broker) : !Authz.isDataEntry(broker))));
+  if (!broker?.workspace?.solo) return mine;
+  // A one-person account has nobody to manage or share with.
+  return mine.filter((s) => s.who !== "manager").map((s) => ({ ...s, items: s.items.filter((i) => !TEAM_WORDS.test(i.join(" "))) }));
 }
 
 /** Limits and the sections for the reader's role. */
@@ -734,8 +738,22 @@ function guidePage(lang, broker, assets, activeTab = 6, activeSlug = null) {
   return html`<div class="manual-layout">${sidebarNav}<div class="manual-main">${content}</div></div>`;
 }
 
-function register(web, { page, assets }) {
-  web.get("/guide", (req, res) => {
+/** The written guides for one person: own wording, and no lines that are only about colleagues, teams or managers. */
+const soloGuide = (text) => require("../../lib/soloWording").soloPage(text)
+  .replace(/your agency(&#39;|')s /gi, "your ").replace(/your agency (account|plan)/gi, "your $1").replace(/Agency Plan/g, "Plan")
+  .replace(/سرية الشركة/g, "سرية بياناتك").replace(/باقة الشركة/g, "باقتك")
+  .replace(/<(li|p|figcaption|h2|h3|h4|summary)\b[^>]*>(?:(?!<\/?\1\b)[\s\S])*?<\/\1>/g, (el) => (TEAM_WORDS.test(el.replace(/<[^>]+>/g, " ")) ? "" : el));
+
+/** The signed-in reader, carrying whether theirs is a one-person account (this page is public, so no workspace is set up for it). */
+async function reader(pool, req) {
+  const b = req.session?.broker;
+  if (!b?.agency_id) return b || null;
+  const workspace = await require("../../lib/workspace").stateOf(pool, b.agency_id, { role: b.role }).catch(() => null);
+  return workspace ? { ...b, workspace } : b;
+}
+
+function register(web, { page, assets, pool }) {
+  web.get("/guide", async (req, res) => {
     const Manual = require("../manualPages");
     const slug = typeof req.query.page === "string" && Manual.BY_SLUG.has(req.query.page) ? req.query.page : null;
     let activeTab = 6;
@@ -749,10 +767,14 @@ function register(web, { page, assets }) {
 
     const p = slug ? Manual.BY_SLUG.get(slug) : null;
     const title = p ? (req.lang === "en" ? p.title_en : p.title_ar) : T(req.lang, ["دليل سريع", "Quick guide"]);
+    const who = await reader(pool, req);
+    const body = html`<div class="guide-shell">${guidePage(req.lang, who, assets, activeTab, slug)}</div>`;
+    // This page is public, so the request has not been marked yet: the menu around the guide needs it too.
+    if (who?.workspace?.solo) req.session.solo = true;
     return page(req, res, {
       title,
       langSwitch: true,
-      body: html`<div class="guide-shell">${guidePage(req.lang, req.session?.broker || null, assets, activeTab, slug)}</div>`
+      body: who?.workspace?.solo ? raw(soloGuide(String(body))) : body
     });
   });
 }

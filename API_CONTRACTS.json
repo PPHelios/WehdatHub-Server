@@ -995,12 +995,15 @@
       "recordByBroker": ["pool", "broker", "tokenHash", "code", "answer", "reason"],
       "linksOf": ["pool", "broker"]
     },
+    "lib/soloWording.js": {
+      "soloPage": ["htmlText"]
+    },
     "lib/copy.js": {
       "COPY": "Object",
       "t": ["key", "lang", "vars"],
       "L": ["lang", "ar", "en"],
       "soloWords": ["text", "lang"],
-      "soloPage": ["htmlText"]
+      "TEAM_WORDS": "Object"
     },
     "lib/credits.js": {
       "isSolo": ["pool", "agencyId"],
