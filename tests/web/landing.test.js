@@ -65,7 +65,7 @@ test("GET / serves the static landing: #wh-data JSON with the live plans, no inl
   // JSON data blocks (page data, schema.org for search engines) never run, so CSP allows them.
   expect([...res.text.matchAll(/<script([^>]*)>/g)].filter((m) => !/\bsrc=|type="application\/(ld\+)?json"/.test(m[1]))).toEqual([]);
   // Search engines: canonical address, both languages, and the plans as schema.org offers.
-  expect(res.text).toContain('<link rel="canonical" href="https://wehdathub.com/">');
+  expect(res.text).toContain('<link rel="canonical" href="https://wehdathub.com/?lang=en">');
   expect(res.text).toContain('hreflang="en" href="https://wehdathub.com/?lang=en"');
   const ld = JSON.parse(res.text.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
   expect(ld["@type"]).toBe("SoftwareApplication");
