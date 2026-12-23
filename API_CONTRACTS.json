@@ -3967,7 +3967,9 @@
     },
     "web/views/kit/button.js": {
       "button": ["params"],
-      "confirmButton": ["o"]
+      "confirmButton": ["o"],
+      "iconButton": ["params"],
+      "fileButton": ["params"]
     },
     "web/views/kit/errorPage.js": {
       "errorPage": ["params"]
@@ -3987,6 +3989,8 @@
     "web/views/kit/index.js": {
       "button": ["params"],
       "confirmButton": ["o"],
+      "iconButton": ["params"],
+      "fileButton": ["params"],
       "notice": ["params"],
       "pageHeading": ["params"],
       "card": ["params"],
@@ -4001,13 +4005,19 @@
       "emptyState": ["params"],
       "tag": ["params"],
       "chip": ["params"],
-      "errorPage": ["params"]
+      "choice": ["params"],
+      "errorPage": ["params"],
+      "menu": ["params"]
     },
     "web/views/kit/lists.js": {
       "pager": ["params"],
       "emptyState": ["params"],
       "tag": ["params"],
-      "chip": ["params"]
+      "chip": ["params"],
+      "choice": ["params"]
+    },
+    "web/views/kit/menu.js": {
+      "menu": ["params"]
     },
     "web/views/kit/notice.js": {
       "notice": ["params"]

@@ -40,7 +40,7 @@
 
     function chip(kind, label, extra) {
       var c = document.createElement("span");
-      c.className = "chip chip-" + kind;
+      c.className = "ui-token ui-token-" + kind;
       c.setAttribute("data-ubox-chip", kind);
       var t = document.createElement("span");
       t.setAttribute("data-chip-text", "");
@@ -49,13 +49,13 @@
       c.appendChild(t);
       if (extra) {
         var tag = document.createElement("em");
-        tag.className = "chip-tag";
+        tag.className = "ui-token-tag";
         tag.textContent = extra;
         c.appendChild(document.createTextNode(" "));
         c.appendChild(tag);
       }
       var x = document.createElement("button");
-      x.type = "button"; x.className = "chip-x"; x.setAttribute("data-ubox-remove", "");
+      x.type = "button"; x.className = "ui-token-x"; x.setAttribute("data-ubox-remove", "");
       x.setAttribute("aria-label", msg("remove", label));
       x.innerHTML = X;
       c.appendChild(x);
@@ -97,7 +97,7 @@
       phasesEl.appendChild(lab);
       phases.forEach(function (p) {
         var b = document.createElement("button");
-        b.type = "button"; b.className = "chip chip-phase"; b.setAttribute("data-phase", p.id);
+        b.type = "button"; b.className = "ui-chip ui-token-phase"; b.setAttribute("data-phase", p.id);
         b.setAttribute("aria-pressed", p.selected ? "true" : "false");
         b.textContent = p.label;
         phasesEl.appendChild(b);

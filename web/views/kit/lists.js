@@ -4,7 +4,7 @@
 const { html } = require("../../html");
 const { icon } = require("../../icons");
 const { L } = require("../../../lib/copy");
-const { common } = require("./attrs");
+const { common, extraAttrs: extra } = require("./attrs");
 const { button } = require("./button");
 
 /** pager({ page (1-based), pages, link: (n) => href, lang, label }): Previous, "2 / 5", Next. Nothing for one page. */
@@ -39,4 +39,10 @@ function chip({ text, href = "", current = false, count, pressed = false, name, 
   return html`<button type="button"${common({ cls, data, attrs }, "ui-chip")} aria-pressed="${pressed ? "true" : "false"}"${name ? html` name="${name}"` : ""}${value !== undefined ? html` value="${value}"` : ""}>${text}${n}</button>`;
 }
 
-module.exports = { pager, emptyState, tag, chip };
+/** choice({ type: radio|checkbox, name, value, checked, text }): one pick in a row of choices, no script needed. */
+function choice({ type = "radio", name, value, checked = false, text, cls = "", data, attrs } = {}) {
+  if (type !== "radio" && type !== "checkbox") throw new Error(`kit.choice: unknown type "${type}"`);
+  return html`<label${common({ cls, data }, "ui-choice")}><input type="${type}" name="${name}" value="${value}"${checked ? html` checked` : ""}${extra(attrs)}><span>${text}</span></label>`;
+}
+
+module.exports = { pager, emptyState, tag, chip, choice };

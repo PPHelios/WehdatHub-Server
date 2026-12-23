@@ -21,7 +21,6 @@
   "emoji": 3
  },
  "web/routes/dashboard.js": {
-  "oldClass": 1,
   "emoji": 17
  },
  "web/routes/deals.js": {
@@ -42,7 +41,6 @@
   "emoji": 3
  },
  "web/routes/leads.js": {
-  "oldClass": 1,
   "rawButton": 7,
   "emoji": 80
  },
@@ -92,50 +90,11 @@
  "web/routes/usage.js": {
   "emoji": 1
  },
- "web/views/adWarnings.js": {
-  "emoji": 1
- },
- "web/views/analytics.js": {
-  "emoji": 1
- },
- "web/views/catalogueList.js": {
-  "oldClass": 1
- },
- "web/views/coach.js": {
-  "emoji": 2
- },
  "web/views/importEditor.js": {
   "emoji": 10
  },
  "web/views/leads.js": {
-  "oldClass": 1,
   "h1": 1
- },
- "web/views/placeReview.js": {
-  "emoji": 1
- },
- "web/views/projectForm.js": {
-  "oldClass": 1,
-  "emoji": 1
- },
- "web/views/projectResults.js": {
-  "oldClass": 2
- },
- "web/views/searchBar.js": {
-  "rawButton": 1
- },
- "web/views/searchForm.js": {
-  "oldClass": 1
- },
- "web/views/tabs.js": {
-  "oldClass": 2
- },
- "web/views/ui.js": {
-  "rawButton": 6
- },
- "web/views/unitForm.js": {
-  "oldClass": 5,
-  "rawButton": 3
  },
  "web/views/units.js": {
   "oldClass": 6,

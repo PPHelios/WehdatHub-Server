@@ -876,7 +876,7 @@ ${helpAsked.length ? helpBox : ""}
   <input type="radio" name="lead_tab" id="lt-next" class="tab-radio" checked>
   <input type="radio" name="lead_tab" id="lt-req" class="tab-radio">
   <input type="radio" name="lead_tab" id="lt-hist" class="tab-radio">
-  <div class="tab-bar" role="tablist"><label for="lt-next" role="tab">${L(lang, "الملخص", "Summary")}</label><label for="lt-req" role="tab">${L(lang, "الطلبات", "Requests")}${requests.length ? ` (${requests.length})` : ""}</label><label for="lt-hist" role="tab">${L(lang, "السجل", "History")}</label></div>
+  <div class="ui-tab-bar" role="tablist"><label for="lt-next" role="tab">${L(lang, "الملخص", "Summary")}</label><label for="lt-req" role="tab">${L(lang, "الطلبات", "Requests")}${requests.length ? ` (${requests.length})` : ""}</label><label for="lt-hist" role="tab">${L(lang, "السجل", "History")}</label></div>
   <div class="tab-panel" data-tab="lt-next">
 <section class="ui-card" id="note"><h2>${icon("edit", 18)} ${L(lang, "تحديث لليد", "Add update")}</h2>
   <form method="post" action="${path}/note" class="stack">${hidden}<textarea name="text" rows="2" maxlength="1000" required></textarea>${Kit.button({ label: L(lang, "سجّل التحديث", "Save update"), variant: "quiet" })}</form>

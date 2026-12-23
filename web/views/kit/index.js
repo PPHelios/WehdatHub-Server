@@ -3,12 +3,13 @@
 // icons come from web/icons.js (never emoji), and only ui-* classes from static/ui.css.
 "use strict";
 
-const { button, confirmButton } = require("./button");
+const { button, confirmButton, iconButton, fileButton } = require("./button");
 const { notice } = require("./notice");
 const { pageHeading, card } = require("./heading");
 const { field, textInput, select, textarea, checkbox, formActions } = require("./field");
-const { pager, emptyState, tag, chip } = require("./lists");
+const { pager, emptyState, tag, chip, choice } = require("./lists");
 const { errorPage } = require("./errorPage");
+const { menu } = require("./menu");
 const { phoneField } = require("../phoneHelp");
 
-module.exports = { button, confirmButton, notice, pageHeading, card, field, textInput, select, textarea, checkbox, phoneField, formActions, pager, emptyState, tag, chip, errorPage };
+module.exports = { button, confirmButton, iconButton, fileButton, notice, pageHeading, card, field, textInput, select, textarea, checkbox, phoneField, formActions, pager, emptyState, tag, chip, choice, errorPage, menu };

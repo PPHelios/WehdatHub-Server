@@ -35,8 +35,8 @@ function qs(state, drop = {}) {
 }
 
 function chips(lang, state, labels) {
-  const link = (cls, text, href, icon = "") => html`<a class="chip ${cls}" href="/app/catalogue${href}">${icon}<span>${text}</span><span class="chip-x" aria-label="${L(lang, "شيل", "Remove")}">${ICON.x}</span></a>`;
-  return html`${state.pl ? link("chip-place", labels.place || "—", qs(state, { pl: "" }), ICON.pin) : ""}${(state.f || []).map((k) => link("chip-feature", Features.featureLabel(k, lang) || k, qs(state, { f: state.f.filter((x) => x !== k) })))}${state.dev ? link("chip-other", labels.developer || "—", qs(state, { dev: "" })) : ""}`;
+  const link = (cls, text, href, icon = "") => html`<a class="ui-token ${cls}" href="/app/catalogue${href}">${icon}<span>${text}</span><span class="ui-token-x" aria-label="${L(lang, "شيل", "Remove")}">${ICON.x}</span></a>`;
+  return html`${state.pl ? link("ui-token-place", labels.place || "—", qs(state, { pl: "" }), ICON.pin) : ""}${(state.f || []).map((k) => link("ui-token-feature", Features.featureLabel(k, lang) || k, qs(state, { f: state.f.filter((x) => x !== k) })))}${state.dev ? link("ui-token-other", labels.developer || "—", qs(state, { dev: "" })) : ""}`;
 }
 
 /**

@@ -72,7 +72,7 @@ function unitBox(v, areas, lang, place, opts = {}) {
   const hid = (on) => (on ? raw(" hidden") : "");
   const tops = areas.filter((a) => !a.parent_id);
   const rowOf = (a) => ({ id: a.id, text: a.name_en || a.name_ar, search: searchText(a) });
-  const chipX = (label) => html`<button type="button" class="chip-x" data-ubox-remove aria-label="${L(lang, `شيل ${label}`, `Remove ${label}`)}">${ICON.x}</button>`;
+  const chipX = (label) => Kit.iconButton({ label: L(lang, `شيل ${label}`, `Remove ${label}`), body: ICON.x, cls: "ui-token-x", data: { "ubox-remove": true } });
   const placeState = !place ? "" : isNew ? "new" : place.known ? "known" : "check";
   const others = String(v.features_other || "").split(/[,،\n]/).map((s) => s.trim()).filter(Boolean);
   const context = place && place.known ? [place.path, ...(place.zones || [])].filter(Boolean) : [];
@@ -88,11 +88,11 @@ function unitBox(v, areas, lang, place, opts = {}) {
     </div>
     <div class="ubox-list" id="ubox-list" data-ubox-list role="listbox" hidden></div>
     <div class="ubox-chips" data-ubox-chips>
-      ${place ? html`<span class="chip chip-place" data-ubox-chip="place" data-state="${placeState}">${ICON.pin}<span data-chip-text data-place-name="${place.label}">${place.label}${(place.phases || []).filter((p) => p.selected).map((p) => " · " + p.label).join("")}</span>${isNew ? html`<em class="chip-tag">${L(lang, "جديد", "new")}</em>` : ""}${chipX(place.label)}</span>` : ""}
-      ${(v.feature || []).filter((k) => Features.featureLabel(k)).map((k) => html`<span class="chip chip-feature" data-ubox-chip="feature" data-key="${k}"><span data-chip-text>${Features.featureLabel(k, lang)}</span>${chipX(Features.featureLabel(k, lang))}<input type="hidden" name="feature" value="${k}"></span>`)}
-      ${others.map((o) => html`<span class="chip chip-other" data-ubox-chip="other"><span data-chip-text>${o}</span> <em class="chip-tag">${L(lang, "مش في القائمة", "not in the list")}</em>${chipX(o)}</span>`)}
+      ${place ? html`<span class="ui-token ui-token-place" data-ubox-chip="place" data-state="${placeState}">${ICON.pin}<span data-chip-text data-place-name="${place.label}">${place.label}${(place.phases || []).filter((p) => p.selected).map((p) => " · " + p.label).join("")}</span>${isNew ? html`<em class="ui-token-tag">${L(lang, "جديد", "new")}</em>` : ""}${chipX(place.label)}</span>` : ""}
+      ${(v.feature || []).filter((k) => Features.featureLabel(k)).map((k) => html`<span class="ui-token ui-token-feature" data-ubox-chip="feature" data-key="${k}"><span data-chip-text>${Features.featureLabel(k, lang)}</span>${chipX(Features.featureLabel(k, lang))}<input type="hidden" name="feature" value="${k}"></span>`)}
+      ${others.map((o) => html`<span class="ui-token ui-token-other" data-ubox-chip="other"><span data-chip-text>${o}</span> <em class="ui-token-tag">${L(lang, "مش في القائمة", "not in the list")}</em>${chipX(o)}</span>`)}
     </div>
-    <div class="ubox-phases" data-ubox-phases data-base="${place?.phasesBase || ""}"${hid(opts.areasOnly || !(place && place.phases && place.phases.length))}>${opts.areasOnly || !place || !place.phases ? "" : html`<span class="ubox-phases-label">${L(lang, "المرحلة", "Phase")}</span>${place.phases.map((p) => html`<button type="button" class="chip chip-phase" data-phase="${p.id}" aria-pressed="${p.selected ? "true" : "false"}">${p.label}</button>`)}`}</div>
+    <div class="ubox-phases" data-ubox-phases data-base="${place?.phasesBase || ""}"${hid(opts.areasOnly || !(place && place.phases && place.phases.length))}>${opts.areasOnly || !place || !place.phases ? "" : html`<span class="ubox-phases-label">${L(lang, "المرحلة", "Phase")}</span>${place.phases.map((p) => Kit.chip({ text: p.label, pressed: p.selected, cls: "ui-token-phase", data: { phase: p.id } }))}`}</div>
     <p class="ubox-context" data-ubox-context${hid(!context.length)}>${ICON.pin}<span data-ubox-context-text>${context.join(" · ")}</span></p>
     <p class="ubox-warn" data-ubox-warn role="status"${hid(placeState !== "check")}>${L(lang, "مش في القائمة: اختار من الاقتراحات أو اطلبه كجديد.", "Not on the list: pick a suggestion or request it as new.")}</p>
     <input type="hidden" name="compound" value="${v.compound}" data-ubox-compound>
@@ -153,7 +153,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
     <div class="row uf-fill">
       ${Kit.button({ label: L(lang, "املأ من النص", "Fill from text"), type: "button", icon: "spark", data: { ai: "unit_fill" }, attrs: { "hx-post": "/app/units/extract", "hx-encoding": "multipart/form-data", "hx-include": "#unit-form", "hx-target": "#unit-form", "hx-swap": "outerHTML" } })}
       ${Kit.button({ label: html`${L(lang, "سجّل فويس", "Record voice")} <span class="muted">(${voiceCost})</span>`, type: "button", variant: "quiet", icon: "mic", data: { ai: "voice_unit_add", "voice-target": "#unit-form", "voice-url": "/app/units/extract", stop: `■ ${L(lang, "إيقاف وإرسال", "Stop and send")}`, unsupported: L(lang, "المتصفح ده مش بيدعم التسجيل", "Recording is not supported here") } })}
-      <label class="ui-btn quiet">${ICON.up} ${L(lang, "ارفع فويس", "Upload voice")} <span class="muted">(${voiceCost})</span><input type="file" name="voice" accept="audio/*" multiple class="uf-voice-file" data-voice-file data-cost="${Credits.costOf("voice")}"></label>
+      ${Kit.fileButton({ label: html`${ICON.up} ${L(lang, "ارفع فويس", "Upload voice")}`, note: `(${voiceCost})`, input: html`<input type="file" name="voice" accept="audio/*" multiple class="uf-voice-file" data-voice-file data-cost="${Credits.costOf("voice")}">` })}
       <span class="spinner" aria-hidden="true"></span>
     </div>
     </div>
@@ -190,7 +190,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
   <section class="ui-card uf-card${isPrimary ? " tabs" : ""}"${isPrimary ? raw(' data-tabs="pay"') : ""} data-step="3" data-hide-if="listing_type=rent"><h3 class="uf-sub">${icon("money", 18)} ${L(lang, "الدفع", "Payment")}</h3>
     ${isPrimary ? html`<input type="radio" name="pay_tab" id="pay-tab-resale" class="tab-radio" value="resale">
     <input type="radio" name="pay_tab" id="pay-tab-primary" class="tab-radio" value="primary" checked>
-    <div class="tab-bar" role="tablist"><label for="pay-tab-resale" role="tab">${L(lang, "ريسيل بالتقسيط", "Resale with installments")}</label><label for="pay-tab-primary" role="tab">${L(lang, "من المطوّر", "Primary")}</label></div>` : ""}
+    <div class="ui-tab-bar" role="tablist"><label for="pay-tab-resale" role="tab">${L(lang, "ريسيل بالتقسيط", "Resale with installments")}</label><label for="pay-tab-primary" role="tab">${L(lang, "من المطوّر", "Primary")}</label></div>` : ""}
     <div class="${isPrimary ? "tab-panel panel-resale" : ""}" role="tabpanel">
       <div class="grid">
       ${input("down_payment_value", L(lang, "المدفوع (المطلوب كاش)", "Paid (cash required)"), v.down_payment_value, { extra: ' inputmode="decimal" data-money' })}

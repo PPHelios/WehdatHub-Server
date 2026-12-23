@@ -56,7 +56,7 @@ const subTabs = (label, items) => navOf("ui-tabbar is-sub", label, items);
 const periods = (label, items) => navOf("ui-periods", label, items);
 /** One aligned filter bar: fields (from field()), one submit button, hidden = {name: value}; data = {hook: value}. */
 function filterBar({ action, method = "get", fields = [], submit, hidden = {}, data = {}, cls = "" }) {
-  return html`<form method="${method}" action="${action}" class="ui-filter${cls ? ` ${cls}` : ""}"${dataAttrs(data)}>${Object.entries(hidden).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}${fields}<button type="submit">${submit}</button></form>`;
+  return html`<form method="${method}" action="${action}" class="ui-filter${cls ? ` ${cls}` : ""}"${dataAttrs(data)}>${Object.entries(hidden).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}${fields}${button({ label: submit })}</form>`;
 }
 /**
  * The dashboard's date filter, shared by every report: period buttons, then a "Custom dates" panel
@@ -70,17 +70,17 @@ function dateFilter({ action, en, periods, from = "", to = "", hidden = {}, more
   <nav class="ui-seg" data-seg aria-label="${t("الفترة", "Period")}">${periods.map(([href, text, current]) => html`<a href="${href}"${current ? html` aria-current="page"` : ""}>${text}</a>`)}</nav>
   ${Object.entries(hidden).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}
   <details class="ui-range"${custom ? html` open` : ""}><summary>${icon("calendar", 16)} ${t("فترة مخصصة", "Custom dates")}</summary>
-  <div class="ui-filter">${field(t("من تاريخ", "From date"), html`<input type="date" name="from" value="${from}">`)}${field(t("لحد تاريخ", "To date"), html`<input type="date" name="to" value="${to}">`)}<button type="submit" class="ui-btn">${t("اعرض الفترة", "Apply date range")}</button></div>
+  <div class="ui-filter">${field(t("من تاريخ", "From date"), html`<input type="date" name="from" value="${from}">`)}${field(t("لحد تاريخ", "To date"), html`<input type="date" name="to" value="${to}">`)}${button({ label: t("اعرض الفترة", "Apply date range") })}</div>
   </details>${more}
 </form>`;
 }
 /** Small quiet text button (e.g. refresh). */
-const ghostButton = (text, attrs = {}) => html`<button type="submit" class="ui-ghost"${dataAttrs(attrs)}>${text}</button>`;
+const ghostButton = (text, attrs = {}) => button({ label: text, variant: "quiet", size: "sm", data: attrs });
 /** Key-value table: pairs [[label, value], …] with an aligned label column. */
 const kv = (pairs) => html`<div class="ui-table-wrap"><table class="ui-table is-kv"><tbody>${pairs.map(([k, v]) => html`<tr><th scope="row">${k}</th><td>${v}</td></tr>`)}</tbody></table></div>`;
 
 function workspaceSearch({ id, action, value, label, placeholder, lang, ltr = false }) {
-  return html`<div class="searchbox">${require("../icons").icon("search", 18)}<input id="${id}" hx-preserve="true" hx-get="${action}" hx-include="closest form" hx-select="main" hx-target="main" hx-swap="outerHTML" hx-trigger="input changed delay:300ms" hx-push-url="true" name="q" value="${value}"${ltr ? html` dir="ltr"` : ""} aria-label="${label}" placeholder="${placeholder}"><button type="submit" class="sr-only">${lang === "en" ? "Search" : "بحث"}</button></div>`;
+  return html`<div class="searchbox">${require("../icons").icon("search", 18)}<input id="${id}" hx-preserve="true" hx-get="${action}" hx-include="closest form" hx-select="main" hx-target="main" hx-swap="outerHTML" hx-trigger="input changed delay:300ms" hx-push-url="true" name="q" value="${value}"${ltr ? html` dir="ltr"` : ""} aria-label="${label}" placeholder="${placeholder}">${button({ label: lang === "en" ? "Search" : "بحث", cls: "sr-only" })}</div>`;
 }
 
 function workspaceFilters({ active, lang, body }) {
@@ -136,8 +136,7 @@ function friendlyTime(value, lang, now = new Date()) {
   return `${day} ${time}`;
 }
 
-const menu = ({ label, ico = "more", items, cls = "", attrs = "" }) =>
-  html`<details class="ui-menu${cls ? ` ${cls}` : ""}"${raw(attrs ? ` ${attrs}` : "")}><summary class="ui-btn quiet">${icon(ico, 17)} ${label}</summary><div class="ui-menu-list">${items}</div></details>`;
+const { menu } = require("./kit/menu");
 
 /** A card section as one row that opens: its heading is the row's title, the rest is the body. */
 function openRow(node, open = false) {

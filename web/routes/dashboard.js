@@ -724,7 +724,7 @@ ${notice || ""}
 </div>
 <section class="ui-card stack" id="plan"><h2>${L(lang, "تغيير الباقة", "Change the plan")}</h2>
   <form method="post" action="/app/owner/agencies/${a.id}/plan" class="stack">${hidden}
-    <div class="pills">${Plans.PLANS.map((p) => html`<label class="pill"><input type="radio" name="plan" value="${p.id}"${p.id === a.plan ? html` checked` : ""}><span>${Plans.planName(p, lang)}</span></label>`)}</div>
+    <div class="pills">${Plans.PLANS.map((p) => Kit.choice({ name: "plan", value: p.id, checked: p.id === a.plan, text: Plans.planName(p, lang) }))}</div>
     <div class="grid two">
       <label>${L(lang, "مدفوعة لحد", "Paid until")}<input type="date" name="until" value="${day(a.paid_until)}"></label>
       <label>${L(lang, "أو عدد شهور من النهارده", "Or months from today")}<input type="number" name="months" min="0" max="36" inputmode="numeric"></label>
