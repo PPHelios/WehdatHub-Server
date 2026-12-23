@@ -603,7 +603,8 @@ CREATE TABLE IF NOT EXISTS public.brokers (
   avatar_updated_at timestamp with time zone,
   commission_rate_pct numeric(5,2),
   can_record_money boolean DEFAULT false NOT NULL,
-  former_phone text
+  former_phone text,
+  prior_broker_id uuid
 );
 
 CREATE TABLE IF NOT EXISTS public.listings (
@@ -2513,6 +2514,20 @@ CREATE TABLE IF NOT EXISTS public.wa_usage (
   updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.team_invites (
+  id uuid DEFAULT gen_random_uuid() NOT NULL,
+  agency_id uuid NOT NULL,
+  invited_by uuid,
+  broker_id uuid NOT NULL,
+  name text NOT NULL,
+  role text NOT NULL,
+  token_hash text NOT NULL,
+  expires_at timestamp with time zone NOT NULL,
+  decided_at timestamp with time zone,
+  outcome text,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_pkey PRIMARY KEY (id);
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_pkey PRIMARY KEY (tab, period_days);
 ALTER TABLE agencies ADD CONSTRAINT agencies_pkey PRIMARY KEY (id);
@@ -2613,6 +2628,7 @@ ALTER TABLE search_test_cases ADD CONSTRAINT search_test_cases_pkey PRIMARY KEY 
 ALTER TABLE search_vocabulary ADD CONSTRAINT search_vocabulary_pkey PRIMARY KEY (kind, key);
 ALTER TABLE share_link_opens ADD CONSTRAINT share_link_opens_pkey PRIMARY KEY (id);
 ALTER TABLE share_links ADD CONSTRAINT share_links_pkey PRIMARY KEY (token_hash);
+ALTER TABLE team_invites ADD CONSTRAINT team_invites_pkey PRIMARY KEY (id);
 ALTER TABLE telegram_callbacks ADD CONSTRAINT telegram_callbacks_pkey PRIMARY KEY (token);
 ALTER TABLE telegram_link_tokens ADD CONSTRAINT telegram_link_tokens_pkey PRIMARY KEY (token_hash);
 ALTER TABLE trial_claims ADD CONSTRAINT trial_claims_pkey PRIMARY KEY (id);
@@ -2665,6 +2681,7 @@ ALTER TABLE projects ADD CONSTRAINT uq_agency_project_name UNIQUE (agency_id, na
 ALTER TABLE push_subscriptions ADD CONSTRAINT push_subscriptions_endpoint_key UNIQUE (endpoint);
 ALTER TABLE search_aliases ADD CONSTRAINT search_aliases_term_target_key UNIQUE (term, target);
 ALTER TABLE search_reports ADD CONSTRAINT search_reports_search_log_id_broker_id_key UNIQUE (search_log_id, broker_id);
+ALTER TABLE team_invites ADD CONSTRAINT team_invites_token_hash_key UNIQUE (token_hash);
 ALTER TABLE trial_claims ADD CONSTRAINT trial_claims_phone_key UNIQUE (phone_e164);
 ALTER TABLE trial_claims ADD CONSTRAINT trial_claims_telegram_key UNIQUE (telegram_id);
 ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_poll_token_hash_key UNIQUE (poll_token_hash);
@@ -2956,6 +2973,7 @@ ALTER TABLE share_links ADD CONSTRAINT share_links_channel_check CHECK ((channel
 ALTER TABLE share_links ADD CONSTRAINT share_links_lang_check CHECK ((lang = ANY (ARRAY['ar'::text, 'en'::text])));
 ALTER TABLE share_links ADD CONSTRAINT share_links_note_length CHECK (((note IS NULL) OR (char_length(note) <= 200)));
 ALTER TABLE share_links ADD CONSTRAINT share_links_source_check CHECK (((source IS NULL) OR (source = ANY (ARRAY['bot'::text, 'web'::text, 'lead'::text]))));
+ALTER TABLE team_invites ADD CONSTRAINT team_invites_outcome_check CHECK ((outcome = ANY (ARRAY['accepted'::text, 'declined'::text, 'replaced'::text])));
 ALTER TABLE trial_claims ADD CONSTRAINT trial_claims_phone_e164_check CHECK ((length(phone_e164) <= 20));
 ALTER TABLE trial_funnel ADD CONSTRAINT trial_funnel_granted_credits_check CHECK ((granted_credits >= 0));
 ALTER TABLE trial_funnel ADD CONSTRAINT trial_funnel_granted_days_check CHECK ((granted_days > 0));
@@ -3002,6 +3020,7 @@ ALTER TABLE broker_team_history ADD CONSTRAINT broker_team_history_agency_id_fke
 ALTER TABLE broker_team_history ADD CONSTRAINT broker_team_history_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE broker_team_history ADD CONSTRAINT broker_team_history_team_lead_id_fkey FOREIGN KEY (team_lead_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE brokers ADD CONSTRAINT brokers_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
+ALTER TABLE brokers ADD CONSTRAINT brokers_prior_broker_id_fkey FOREIGN KEY (prior_broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE brokers ADD CONSTRAINT brokers_team_lead_id_fkey FOREIGN KEY (team_lead_id) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE campaigns ADD CONSTRAINT campaigns_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE campaigns ADD CONSTRAINT campaigns_created_by_fkey FOREIGN KEY (created_by) REFERENCES brokers(id) ON DELETE SET NULL;
@@ -3209,6 +3228,9 @@ ALTER TABLE share_links ADD CONSTRAINT share_links_agency_id_fkey FOREIGN KEY (a
 ALTER TABLE share_links ADD CONSTRAINT share_links_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE share_links ADD CONSTRAINT share_links_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE SET NULL;
 ALTER TABLE share_links ADD CONSTRAINT share_links_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE CASCADE;
+ALTER TABLE team_invites ADD CONSTRAINT team_invites_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
+ALTER TABLE team_invites ADD CONSTRAINT team_invites_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
+ALTER TABLE team_invites ADD CONSTRAINT team_invites_invited_by_fkey FOREIGN KEY (invited_by) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE telegram_link_tokens ADD CONSTRAINT telegram_link_tokens_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE telegram_link_tokens ADD CONSTRAINT telegram_link_tokens_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE trial_claims ADD CONSTRAINT trial_claims_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE SET NULL;
@@ -3434,6 +3456,7 @@ CREATE UNIQUE INDEX search_test_cases_text ON public.search_test_cases USING btr
 CREATE INDEX share_link_opens_token_idx ON public.share_link_opens USING btree (token_hash, opened_at DESC);
 CREATE INDEX idx_share_links_lead ON public.share_links USING btree (lead_id) WHERE (lead_id IS NOT NULL);
 CREATE INDEX idx_share_links_listing ON public.share_links USING btree (agency_id, listing_id, created_at DESC);
+CREATE INDEX team_invites_open_idx ON public.team_invites USING btree (agency_id, broker_id) WHERE (decided_at IS NULL);
 CREATE INDEX telegram_callbacks_created_idx ON public.telegram_callbacks USING btree (created_at);
 CREATE INDEX telegram_link_tokens_broker_idx ON public.telegram_link_tokens USING btree (broker_id);
 CREATE INDEX trial_funnel_agency ON public.trial_funnel USING btree (agency_id);
