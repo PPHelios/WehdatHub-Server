@@ -602,4 +602,4 @@ const reminderJob = () => ({
   }
 });
 
-module.exports = { remindDue, nudgeUntouched, nudgeInterested, nudgePostViewing, nudgeLinkSilence, coldCallCallbackSweep, reminderMessage, nudgeMessage, interestMessage, postViewingMessage, linkSilenceMessage, reminderJob };
+module.exports = { reminderRecipients, remindDue, nudgeUntouched, nudgeInterested, nudgePostViewing, nudgeLinkSilence, coldCallCallbackSweep, reminderMessage, nudgeMessage, interestMessage, postViewingMessage, linkSilenceMessage, reminderJob };

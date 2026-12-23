@@ -310,6 +310,7 @@
       "toLatinDigits": ["s"]
     },
     "domain/describe.js": {
+      "currencyOf": ["l"],
       "arUnitsMatch": ["n"],
       "internalLines": ["l", "lang"],
       "clientCopy": ["l", "broker", "params"],
@@ -446,6 +447,7 @@
       "requestSummary": ["f", "lang"],
       "card": ["lead", "params"],
       "timelineLine": ["ev", "lang"],
+      "offerLine": ["d", "lang"],
       "routingExplanation": ["d", "lang"],
       "whoHint": ["lead", "lang", "now"]
     },
@@ -2331,6 +2333,7 @@
       "draft": ["pool", "broker", "leadKey", "params"]
     },
     "services/followUpReminders.js": {
+      "reminderRecipients": ["client", "owners", "managers", "row"],
       "remindDue": ["pool", "params"],
       "nudgeUntouched": ["pool", "params"],
       "nudgeInterested": ["pool", "params"],
@@ -2562,6 +2565,7 @@
       "restoreDealStage": ["client", "actor", "leadId", "params"],
       "undo": ["pool", "actor", "eventId", "params"],
       "noteRequest": ["pool", "actor", "key", "filters", "params"],
+      "noteOffer": ["pool", "actor", "key", "data", "params"],
       "logMatchSent": ["pool", "actor", "key", "listing", "params"],
       "getLead": ["pool", "actor", "key"],
       "refExists": ["pool", "actor", "ref"],
@@ -2898,6 +2902,15 @@
       "numberFor": ["broker"],
       "mayImport": ["broker"],
       "UNITS_PER_FORWARD": "Number"
+    },
+    "services/leadOffers.js": {
+      "list": ["db", "broker", "lead", "params"],
+      "add": ["pool", "broker", "key", "input", "params"],
+      "answer": ["pool", "broker", "key", "id", "status", "params"],
+      "suggestStage": ["stage", "offers"],
+      "remindEnding": ["pool", "params"],
+      "reminderJob": [],
+      "BY": "Array"
     },
     "services/reviewList.js": {
       "closeLast": ["db", "broker", "source"],

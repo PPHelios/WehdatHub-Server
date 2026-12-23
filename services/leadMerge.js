@@ -13,7 +13,7 @@ const { isManager } = require("../lib/authz");
 const Vis = require("../lib/visibility");
 
 const MAX_PHONES = 3;
-const MOVE = ["lead_events", "saved_searches", "lead_matches", "share_links", "compare_links", "viewings", "deals", "notifications"];
+const MOVE = ["lead_events", "saved_searches", "lead_matches", "share_links", "compare_links", "viewings", "deals", "lead_offers", "notifications"];
 // Optional links that would only SET NULL when the dropped lead goes: point them at the kept lead instead.
 const RELINK = [["portal_enquiries", "lead_id"], ["leases", "tenant_lead_id"], ["lead_intake_log", "lead_id"], ["cold_call_rows", "converted_lead_id"]];
 

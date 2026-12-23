@@ -19,6 +19,7 @@ const LeadIntake = require("../lib/leadIntake");
 const { logOperation } = require("../lib/db");
 const Authz = require("../lib/authz");
 const LeadMerge = require("../services/leadMerge");
+const LeadOffers = require("../services/leadOffers");
 const { reasonsFor } = require("../domain/matchReasons");
 const LeadRequests = require("../services/leadRequests");
 const LeadCommand = require("../services/leadCommand");
@@ -82,7 +83,7 @@ const ERRORS = {
   phone_required: 422, phone_invalid: 422, name_too_long: 422, notes_too_long: 422, too_many_phones: 422, lawful_basis: 422, kind: 422, assignee: 422, assignee_away: 422, previous_broker_suspended: 409,
   stale_occurrence: 409,
   lost_reason_required: 422, follow_up_time: 422, past: 422, note_empty: 422, note_too_long: 422, unknown_stage: 422, follow_up_past: 422, time_missing: 422, unit_not_found: 422,
-  invalid_update: 422, forbidden: 403, not_found: 404, too_many: 429
+  invalid_update: 422, offer_amount: 422, offer_deposit: 422, offer_date: 422, offer_date_past: 422, offer_closed: 409, forbidden: 403, not_found: 404, too_many: 429
 };
 
 function register(api, { pool }) {
@@ -265,6 +266,7 @@ function register(api, { pool }) {
         id: String(e.id), kind: e.kind, at: new Date(e.created_at).toISOString(), by: e.broker_name || null,
         text: e.data?.text || e.data?.note || e.data?.handover_note || null, stage: e.data?.stage || null,
         ...(e.kind === "assigned" && e.data?.routing_reason ? { explanation: Card.routingExplanation(e.data, broker.preferred_lang) } : {}),
+        ...(e.kind === "offer" ? { explanation: Card.offerLine(e.data || {}, broker.preferred_lang === "en" ? "en" : "ar") } : {}),
         ...(e.kind === "follow_up_done" && e.data?.came === false ? { explanation: broker.preferred_lang === "en" ? "Did not come to the showing" : "العميل مجاش المعاينة" } : {})
       }))
     });
@@ -668,6 +670,28 @@ function register(api, { pool }) {
     if (!lead) return;
     const b = req.body || {};
     return answer(req, res, lead, await Leads.addNote(pool, req.session.broker, lead.id, b.text, { version: versionOf(b) }));
+  });
+
+  api.get("/leads/:ref/offers", async (req, res) => {
+    const lead = await load(req, res);
+    if (lead) return res.json(await LeadOffers.list(pool, req.session.broker, lead));
+  });
+
+  // Only the amount is needed. The stage is never moved here: suggestStage says what a person may press next.
+  api.post("/leads/:ref/offers", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    const lead = await load(req, res);
+    if (!lead) return;
+    const b = req.body || {};
+    const requestId = /^[\w-]{8,64}$/.test(String(b.requestId || "")) ? String(b.requestId) : null;
+    return answer(req, res, lead, await LeadOffers.add(pool, req.session.broker, lead.id, { amount: b.amount, by: b.by, unit: b.unit, validUntil: b.validUntil, deposit: b.deposit }, { requestId }));
+  });
+
+  api.post("/leads/:ref/offers/:id", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    const lead = await load(req, res);
+    if (!lead) return;
+    return answer(req, res, lead, await LeadOffers.answer(pool, req.session.broker, lead.id, req.params.id, req.body?.status));
   });
 
   api.post("/leads/:ref/nudge", async (req, res) => {
