@@ -57,7 +57,7 @@ function cairoMidnight(day) {
 /** A manager marks one of their brokers away until a day (back that day), or clears it with an empty day. */
 async function setAway(pool, manager, brokerId, day, { now = new Date() } = {}) {
   if (!isManager(manager)) return { error: "forbidden" };
-  const denied = await require("../lib/entitlements").assertAllowed(pool, manager, "leadRules");
+  const denied = await require("../lib/entitlements").assertAllowed(pool, manager, "leadRouting");
   if (denied) return denied;
   let until = null;
   if (day) {
@@ -102,7 +102,7 @@ async function routingOf(db, agencyId) {
 /** The managers' switch and order (broker ids, first gets the next lead). */
 async function saveRouting(pool, manager, { roundRobin, order }) {
   if (!isManager(manager)) return { error: "forbidden" };
-  const denied = await require("../lib/entitlements").assertAllowed(pool, manager, "leadRules");
+  const denied = await require("../lib/entitlements").assertAllowed(pool, manager, "leadRouting");
   if (denied) return denied;
   const { rows } = await pool.query("SELECT id, role FROM brokers WHERE agency_id = $1 AND is_active", [manager.agency_id]);
   // Only brokers and team leads can be in the rotation; managers and the owner never are.

@@ -39,6 +39,7 @@ const FEATURES = Object.freeze({
   accessRequests: { minTier: "team", needsPeers: true, ...ALL_SURFACES },
   brokersEdit: { minTier: "team", needsPeers: true, ...ALL_SURFACES },
   seeAll: { minTier: "team", needsPeers: true, ...ALL_SURFACES },
+  leadRouting: { minTier: "team", needsPeers: false, ...ALL_SURFACES },
   leadRules: { minTier: "agency", needsPeers: false, ...ALL_SURFACES },
   teamLead: { minTier: "agency", needsPeers: false, ...ALL_SURFACES },
   financeDelegation: { minTier: "agency", needsPeers: false, ...ALL_SURFACES },

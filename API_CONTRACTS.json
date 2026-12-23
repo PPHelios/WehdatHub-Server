@@ -2021,7 +2021,8 @@
       "saveHighlights": ["pool", "actor", "projectId", "input", "params"]
     },
     "services/brokers.js": {
-      "deactivateBroker": ["pool", "params"]
+      "deactivateBroker": ["pool", "params"],
+      "signOut": ["client", "brokerId", "now"]
     },
     "services/bulk.js": {
       "ACTIONS": "Array",
@@ -2987,6 +2988,7 @@
       "reactivate": ["pool", "manager", "brokerId"],
       "remove": ["pool", "manager", "brokerId"],
       "inviteText": ["broker", "url", "agencyName"],
+      "joinText": ["broker", "url", "agencyName"],
       "changeRole": ["pool", "owner", "brokerId", "newRole"],
       "setTeamLeadRole": ["pool", "manager", "brokerId", "on"],
       "setTeam": ["pool", "manager", "brokerId", "teamLeadId"]
@@ -4008,6 +4010,17 @@
     },
     "services/searchShortcuts.js": {
       "forActor": ["pool", "actor", "params"]
+    },
+    "services/teamJoin.js": {
+      "createInvite": ["client", "manager", "invitee", "params", "now"],
+      "situation": ["db", "token", "broker", "params"],
+      "accept": ["pool", "token", "broker", "params"],
+      "decline": ["pool", "token", "broker", "params"],
+      "leave": ["pool", "broker", "params"],
+      "moveData": ["client", "fromId", "toId", "brokerId"]
+    },
+    "web/routes/join.js": {
+      "register": ["web", "params"]
     }
   },
   "invariant_variable_names": {

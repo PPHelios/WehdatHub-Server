@@ -23,12 +23,12 @@ function whatHappens(lang, scope) {
   return scope === "agency"
     ? html`<ul>
   <li>${L(lang, "إنت مالك الشركة، فالطلب ده لحذف الشركة كلها: حسابك وحسابات فريقك والوحدات والعملاء والصفقات.", "You are the agency owner, so this asks us to delete the whole agency: your account, your team's accounts, and the units, clients and deals.")}</li>
-  <li>${L(lang, "مفيش حاجة بتتمسح دلوقتي. هنكلمك على الإيميل نأكد الطلب، وبعد التأكيد بنمسح كل حاجة خلال ٣٠ يوم.", "Nothing is deleted right away. We email you to confirm, and once you confirm we delete everything within 30 days.")}</li>
+  <li>${L(lang, "مفيش حاجة بتتمسح دلوقتي. هنكلمك على رقم موبايلك نأكد الطلب، وبعد التأكيد بنمسح كل حاجة خلال ٣٠ يوم.", "Nothing is deleted right away. We contact you on your mobile number to confirm, and once you confirm we delete everything within 30 days.")}</li>
   <li>${L(lang, "لو عايز تحتفظ بنسخة، صدّر الوحدات والعملاء قبل التأكيد.", "If you want a copy, export your units and clients before you confirm.")}</li>
 </ul>`
     : html`<ul>
   <li>${L(lang, "حسابك بيتقفل فورًا: بتخرج من كل الأجهزة والتنبيهات بتقف.", "Your account is closed at once: you are signed out on every device and alerts stop.")}</li>
-  <li>${L(lang, "بنمسح بيانات حسابك (الاسم والموبايل والجلسات والأجهزة) خلال ٣٠ يوم ونأكد بالإيميل.", "We delete your account data (name, mobile, sessions and devices) within 30 days and confirm by email.")}</li>
+  <li>${L(lang, "بنمسح بيانات حسابك (الاسم والموبايل والجلسات والأجهزة) خلال ٣٠ يوم .", "We delete your account data (name, mobile, sessions and devices) within 30 days.")}</li>
   <li>${L(lang, "الوحدات والعملاء والصفقات ملك الشركة وبتفضل معاها. الليدز بتاعتك بتروح للمديرين.", "Units, clients and deals belong to your agency and stay with it. Your leads go to your managers.")}</li>
 </ul>`;
 }
@@ -77,7 +77,7 @@ function register(web, { pool, page }) {
       body: Kit.notice({
         tone: "ok",
         title: L(lang, "وصلنا طلب حذف الشركة", "We received your agency deletion request"),
-        text: L(lang, "هنكلمك على الإيميل نأكد قبل ما نمسح أي حاجة.", "We will email you to confirm before anything is deleted."),
+        text: L(lang, "هنكلمك على رقم موبايلك نأكد قبل ما نمسح أي حاجة.", "We will contact you on your mobile number to confirm before anything is deleted."),
         action: Kit.button({ href: "/app/settings#delete-account", label: L(lang, "ارجع للحساب والأمان", "Back to Account security"), variant: "quiet", size: "sm" })
       })
     });
@@ -95,7 +95,7 @@ function mountPublic(app, { assets }) {
     const body = html`<nav class="top lp-top"><span class="brand">${lang === "en" ? BRAND.name : "وحدات هب"}</span><a class="logout" href="/delete-account?lang=${other}" hreflang="${other}">${other === "en" ? "English" : "العربية"}</a></nav>
 <article class="ui-card stack privacy reading-page" data-delete-account-page>
   ${Kit.pageHeading({ title: `${title} · ${BRAND.name}` })}
-  ${done ? Kit.notice({ tone: "ok", text: L(lang, "حسابك اتقفل ووصلنا طلب الحذف. هنمسح بياناتك خلال ٣٠ يوم ونأكد بالإيميل.", "Your account is closed and we received your deletion request. We will delete your data within 30 days and confirm by email.") }) : ""}
+  ${done ? Kit.notice({ tone: "ok", text: L(lang, "حسابك اتقفل ووصلنا طلب الحذف. هنمسح بياناتك خلال ٣٠ يوم .", "Your account is closed and we received your deletion request. We will delete your data within 30 days.") }) : ""}
   <h2>${L(lang, "إزاي تطلب الحذف", "How to ask")}</h2>
   <ol>
     <li>${L(lang, "من التطبيق (أندرويد أو آيفون): الإعدادات ← إعدادات التطبيق ← «حذف الحساب».", "In the app (Android or iPhone): Settings → App settings → \"Delete account\".")}</li>
