@@ -4,6 +4,8 @@
 
 const Kit = require("../views/kit");
 const OwnerConfirm = require("../../services/ownerConfirm");
+const UnitFixes = require("../../services/unitFixes");
+const { seg } = require("../views/tabs");
 const Store = require("../../lib/listingStore");
 const Authz = require("../../lib/authz");
 const { html } = require("../html");
@@ -11,6 +13,13 @@ const { L } = require("../../lib/copy");
 
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const unitUrl = (code) => `/app/units/${encodeURIComponent(code)}`;
+
+const TABS = { confirm: ["محتاجة تأكيد", "To confirm"], photos: ["من غير صور", "No photos"], details: ["بيانات ناقصة", "Missing details"] };
+const LACKS = { price: ["السعر", "price"], area: ["المساحة", "area"], location: ["المكان", "location"] };
+const FIX_LINK = { photos: ["ضيف صور", "Add photos"], details: ["كمّل البيانات", "Add details"] };
+const listUrl = (tab, brokerId) => `/app/units/confirm?tab=${tab}${brokerId ? `&broker=${encodeURIComponent(brokerId)}` : ""}`;
+/** The part of the edit form that fixes a unit: its photos, its size and price, or its place. */
+const fixUrl = (row, tab) => `${unitUrl(row.code)}/edit#${tab === "photos" ? "uf-photos" : row.missing[0] === "location" ? "uf-1" : "uf-2"}`;
 
 function register(web, { pool, page }) {
   const unitOf = async (req) => {
@@ -23,21 +32,30 @@ function register(web, { pool, page }) {
 
   web.get("/units/confirm", async (req, res) => {
     const lang = langOf(req);
-    const lists = await OwnerConfirm.listFor(pool, req.session.broker);
+    const tab = TABS[req.query.tab] ? req.query.tab : "confirm";
+    const brokerId = UnitFixes.pickBroker(req.session.broker, req.query.broker);
+    const [lists, fixes] = await Promise.all([OwnerConfirm.listFor(pool, req.session.broker, { brokerId }), UnitFixes.listFor(pool, req.session.broker, { brokerId })]);
+    const line = (r) => html`<a href="${unitUrl(r.code)}" dir="ltr">${r.code}</a> ${[r.property_type && require("../../domain/describe").typeLabel(r, lang), r.compound].filter(Boolean).join(" · ")}`;
     const section = (title, rows, note) =>
       rows.length
-        ? Kit.card({ title: `${title} (${rows.length})`, body: html`${rows.map((r) => html`<p data-confirm-unit="${r.code}"><a href="${unitUrl(r.code)}" dir="ltr">${r.code}</a> ${[r.property_type && require("../../domain/describe").typeLabel(r, lang), r.compound].filter(Boolean).join(" · ")}${note(r) ? html` ${Kit.tag({ text: note(r), tone: "info" })}` : ""} ${phoneForm(req, r.code, "list")}</p>`)}` })
+        ? Kit.card({ title: `${title} (${rows.length})`, body: html`${rows.map((r) => html`<p data-confirm-unit="${r.code}">${line(r)}${note(r) ? html` ${Kit.tag({ text: note(r), tone: "info" })}` : ""} ${phoneForm(req, r.code, "list")}</p>`)}` })
         : "";
-    const empty = !lists.answered.length && !lists.waiting.length && !lists.due.length;
+    const confirmTab = () => html`${section(L(lang, "المالك رد", "The owner answered"), lists.answered, (r) => L(lang, ...OwnerConfirm.ANSWER_WORDS[r.answer]))}
+${section(L(lang, "مستنيين رد المالك", "Waiting for the owner"), lists.waiting, () => "")}
+${section(L(lang, "محتاجة تأكيد", "Due"), lists.due, () => "")}`;
+    const fixTab = ({ total, rows }) => Kit.card({ body: html`${rows.map((r) => html`<p data-fix-unit="${r.code}">${line(r)}${(r.missing || []).map((k) => html` ${Kit.tag({ text: L(lang, `ناقص ${LACKS[k][0]}`, `No ${LACKS[k][1]}`), tone: "warn" })}`)}${r.broker ? html` <span class="muted">${r.broker}</span>` : ""} ${Kit.button({ href: fixUrl(r, tab), label: L(lang, ...FIX_LINK[tab]), variant: "quiet", size: "sm", icon: tab === "photos" ? "photos" : "edit" })}</p>`)}
+${total > rows.length ? html`<p class="muted">${L(lang, `أول ${rows.length} من ${total}. كل ما تكمّل وحدة هتظهر اللي بعدها.`, `The first ${rows.length} of ${total}. As you fix units, the next ones appear.`)}</p>` : ""}` });
+    const counts = { confirm: fixes.confirm, photos: fixes.photos.total, details: fixes.details.total };
+    const NONE = { confirm: ["مفيش وحدات محتاجة تأكيد", "Nothing to confirm"], photos: ["كل الوحدات ليها صور", "Every unit has photos"], details: ["كل الوحدات بياناتها كاملة", "Every unit has its details"] };
+    const people = fixes.brokers.filter((b) => b[tab] > 0 || b.id === brokerId);
     return page(req, res, {
-      title: L(lang, "وحدات محتاجة تأكيد", "Units to confirm"),
+      title: L(lang, "وحدات محتاجة شغل", "Fix these units"),
       nav: "units",
       help: "owner-confirm",
-      body: html`${Kit.pageHeading({ title: L(lang, "وحدات محتاجة تأكيد", "Units to confirm"), back: { href: "/app/units", label: L(lang, "الوحدات", "Units") } })}
-${section(L(lang, "المالك رد", "The owner answered"), lists.answered, (r) => L(lang, ...OwnerConfirm.ANSWER_WORDS[r.answer]))}
-${section(L(lang, "مستنيين رد المالك", "Waiting for the owner"), lists.waiting, () => "")}
-${section(L(lang, "محتاجة تأكيد", "Due"), lists.due, () => "")}
-${empty ? Kit.emptyState({ title: L(lang, "مفيش وحدات محتاجة تأكيد", "Nothing to confirm") }) : ""}`
+      body: html`${Kit.pageHeading({ title: L(lang, "وحدات محتاجة شغل", "Fix these units"), back: { href: "/app/units", label: L(lang, "الوحدات", "Units") } })}
+${seg(L(lang, "اللي محتاج يتظبط", "What to fix"), Object.keys(TABS).map((k) => [listUrl(k, brokerId), `${L(lang, ...TABS[k])} (${counts[k]})`]), listUrl(tab, brokerId))}
+${people.length ? html`<p class="row wrap" data-fix-brokers>${Kit.chip({ text: L(lang, "الكل", "All"), href: listUrl(tab), current: !brokerId, cls: brokerId ? "" : "on" })}${people.map((b) => Kit.chip({ text: b.name, count: b[tab], href: listUrl(tab, b.id), current: b.id === brokerId, cls: b.id === brokerId ? "on" : "" }))}</p>` : ""}
+${counts[tab] ? (tab === "confirm" ? confirmTab() : fixTab(fixes[tab])) : Kit.emptyState({ title: L(lang, ...NONE[tab]) })}`
     });
   });
 
