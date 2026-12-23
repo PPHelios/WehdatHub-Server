@@ -1428,7 +1428,7 @@
       "people": ["pool", "manager"],
       "savePrefs": ["pool", "broker", "params"],
       "recentOfKind": ["pool", "broker", "kind", "limit"],
-      "savePushSubscription": ["pool", "broker", "sub", "userAgent"],
+      "savePushSubscription": ["pool", "broker", "sub", "userAgent", "sid"],
       "removePushSubscription": ["pool", "broker", "endpoint"],
       "pushCount": ["pool", "broker"]
     },
@@ -1632,7 +1632,9 @@
       "uploadListingImage": ["agencyId", "storagePath", "buffer", "timings"],
       "uploadFlyerImage": ["agencyId", "storagePath", "buffer"],
       "uploadAgencyLogo": ["agencyId", "storagePath", "buffer"],
-      "uploadProjectFile": ["agencyId", "storagePath", "buffer", "contentType"],
+      "uploadProjectFile": ["agencyId", "storagePath", "buffer", "contentType", "params"],
+      "copyForPrivacy": ["value", "internal"],
+      "hasPrivateBucket": "Boolean",
       "deleteStorageFiles": ["paths"]
     },
     "lib/swallow.js": {
@@ -1787,8 +1789,8 @@
     },
     "lib/webAuth.js": {
       "LOGIN_CODE_TTL_MINUTES": "Number",
-      "issueLoginCode": ["pool", "broker"],
-      "consumeLoginCode": ["pool", "broker", "code"],
+      "issueLoginCode": ["pool", "broker", "params"],
+      "consumeLoginCode": ["pool", "broker", "code", "params"],
       "demoLoginAccepted": ["env", "broker", "code"],
       "LOGIN_TOKEN_TTL_MINUTES": "Number",
       "SESSION_DAYS": "Number",
@@ -1800,7 +1802,9 @@
       "consumeLoginToken": ["pool", "token"],
       "createSession": ["pool", "broker", "params"],
       "getSession": ["pool", "sid"],
-      "revokeSession": ["pool", "sid"]
+      "revokeSession": ["pool", "sid"],
+      "revokeAllSessions": ["pool", "brokerId"],
+      "sessionHash": ["sid"]
     },
     "lib/whatsapp.js": {
       "downloadMedia": ["mediaId"],
@@ -1832,7 +1836,8 @@
     },
     "services/accountDeletion.js": {
       "requestDeletion": ["pool", "broker", "params"],
-      "scopeOf": ["broker"],
+      "sendCode": ["pool", "broker", "params"],
+      "scopeOf": ["pool", "broker"],
       "CONFIRM_WORDS": "Array"
     },
     "services/activityLog.js": {
@@ -2885,13 +2890,16 @@
     },
     "services/referrals.js": {
       "BONUS_MONTHS": "Number",
+      "YEAR_LIMIT": "Number",
       "normalize": ["code"],
       "newCode": [],
       "linkOf": ["code"],
       "codeOf": ["db", "agencyId"],
       "agencyByCode": ["db", "code"],
       "link": ["db", "agencyId", "code"],
+      "rewardDays": ["paidEgp", "monthEgp"],
       "onPlanPayment": ["client", "agencyId", "params"],
+      "flagRepeat": ["pool", "flag"],
       "summary": ["db", "agencyId"],
       "overview": ["db"]
     },
@@ -3519,8 +3527,7 @@
     "web/security.js": {
       "CSP": "String",
       "securityHeaders": ["_req", "res", "next"],
-      "sameOrigin": [],
-      "allowWebAnalytics": ["res"]
+      "sameOrigin": []
     },
     "web/session.js": {
       "SESSION_COOKIE": [],
@@ -3863,6 +3870,8 @@
     "services/helperActions.js": {
       "hashRequest": ["params"],
       "begin": ["pool", "actor", "params"],
+      "markAiStarted": ["pool", "params"],
+      "waitForAnswer": ["pool", "actor", "params"],
       "capture": ["pool", "actor", "params"],
       "release": ["pool", "params"],
       "hold": ["pool", "actor", "params"],
@@ -4127,6 +4136,28 @@
     },
     "web/routes/join.js": {
       "register": ["web", "params"]
+    },
+    "lib/loginCodes.js": {
+      "TRIES": "Number",
+      "newRequestId": [],
+      "requestGate": ["pool", "phone"],
+      "verify": ["pool", "params"],
+      "verifyRequested": ["pool", "params"]
+    },
+    "lib/liveSession.js": {
+      "liveSession": ["alias"]
+    },
+    "lib/privateStorage.js": {
+      "PREFIX": "String",
+      "LINK_SECONDS": "Number",
+      "isPrivate": ["value"],
+      "bare": ["value"],
+      "presignGet": ["params"],
+      "create": ["R2", "bucket"]
+    },
+    "lib/dbSsl.js": {
+      "isInternalHost": ["databaseUrl"],
+      "sslOptions": ["params"]
     }
   },
   "invariant_variable_names": {

@@ -41,7 +41,8 @@ test("asking for a code answers the same for a known and an unknown number", asy
   const unknown = await api().post("/api/v1/auth/code/request").send({ phone: "201999999999" });
   expect(known.status).toBe(200);
   expect(unknown.status).toBe(200);
-  expect(unknown.body).toEqual(known.body);
+  expect({ ...unknown.body, requestId: null }).toEqual({ ...known.body, requestId: null }); // each request has its own random id
+  expect(unknown.body.requestId).toHaveLength(known.body.requestId.length);
 });
 
 test("a code signs in once; a wrong code and a used code read the same", async () => {

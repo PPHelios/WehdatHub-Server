@@ -5,6 +5,7 @@
 const WebAuth = require("../lib/webAuth");
 const { hidesAvatar } = require("../domain/avatars");
 const RateLimit = require("../lib/rateLimit");
+const LoginCodes = require("../lib/loginCodes");
 const Phone = require("../domain/phone");
 const Onboarding = require("../lib/onboarding");
 const { isDemoBroker } = require("../lib/testRole");
@@ -137,33 +138,32 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     const ipGate = await RateLimit.hit(pool, `login_request:ip:${req.ip}`, RateLimit.LIMITS.loginRequestIp);
     if (!ipGate.allowed) return res.set("Retry-After", String(ipGate.retryAfterSec)).status(429).json({ error: "too_many" });
     const phone = phoneOf(req.body?.phone);
+    // The app sends it back with the typed code (code/verify): wrong tries count against this request only.
+    const requestId = LoginCodes.newRequestId();
     if (phone.length >= 8) {
       const phoneGate = await RateLimit.hit(pool, `login_request:phone:${phone}:ip:${req.ip}`, RateLimit.LIMITS.loginRequestPhone);
       if (!phoneGate.allowed) return res.set("Retry-After", String(phoneGate.retryAfterSec)).status(429).json({ error: "too_many" });
+      const sentGate = await LoginCodes.requestGate(pool, phone);
+      if (!sentGate.allowed) return res.set("Retry-After", String(sentGate.retryAfterSec)).status(429).json({ error: "too_many" });
       const broker = (await pool.query(BROKER_BY_PHONE, [phone])).rows[0];
       // The demo number never gets a real code: it signs in only with the saved demo code.
       if (broker && !isDemoBroker(process.env, broker)) {
-        const code = await WebAuth.issueLoginCode(pool, broker);
+        const code = await WebAuth.issueLoginCode(pool, broker, { requestId, ip: req.ip });
         const lang = broker.preferred_lang || "ar";
         const sent = await notifyTelegram(broker, t("web_login_code", lang, { code, minutes: WebAuth.LOGIN_CODE_TTL_MINUTES }), { pool, kind: "web_login_link", action: "sign_in" });
         logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, operation_type: "api_login_code_request", status: sent ? "success" : "dropped" });
       }
     }
-    return res.json({ ok: true, codeMinutes: WebAuth.LOGIN_CODE_TTL_MINUTES });
+    return res.json({ ok: true, codeMinutes: WebAuth.LOGIN_CODE_TTL_MINUTES, requestId });
   });
 
   api.post("/auth/code/verify", async (req, res) => {
     const phone = phoneOf(req.body?.phone);
     const ipGate = await RateLimit.hit(pool, `login_confirm:ip:${req.ip}`, RateLimit.LIMITS.loginConfirmIp);
     if (!ipGate.allowed) return res.set("Retry-After", String(ipGate.retryAfterSec)).status(429).json({ error: "too_many" });
-    const phoneGate = await RateLimit.hit(pool, `login_code_try:phone:${phone}:ip:${req.ip}`, { limit: 5, windowSec: 900 });
-    if (!phoneGate.allowed) return res.set("Retry-After", String(phoneGate.retryAfterSec)).status(429).json({ error: "too_many" });
-    // Whatever the IP, one phone gets only a few guesses: many IPs must not add up to a guessed 6-digit code.
-    const phoneOnly = await RateLimit.hit(pool, `login_code_try:phone:${phone}`, { limit: 10, windowSec: 900 });
-    if (!phoneOnly.allowed) return res.set("Retry-After", String(phoneOnly.retryAfterSec)).status(429).json({ error: "too_many" });
     const found = (await pool.query(BROKER_BY_PHONE, [phone])).rows[0];
-    const demo = WebAuth.demoLoginAccepted(process.env, found, req.body?.code);
-    const broker = demo ? found : await WebAuth.consumeLoginCode(pool, found, req.body?.code);
+    const { broker, demo, limited } = await LoginCodes.verify(pool, { found, phone, code: req.body?.code, requestId: req.body?.requestId, ip: req.ip });
+    if (limited) return res.set("Retry-After", String(limited.retryAfterSec)).status(429).json({ error: "too_many" });
     if (!broker) {
       logOperation(pool, { operation_type: "api_login_code", status: "failed", metadata: { ip: req.ip } });
       return res.status(401).json({ error: "invalid_code" }); // wrong, expired and used read the same
@@ -178,6 +178,15 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     if (req.token) await WebAuth.revokeSession(pool, req.token);
     if (req.session) logOperation(pool, { agency_id: req.session.broker.agency_id, broker_id: req.session.broker.id, operation_type: "api_logout" });
     return res.json({ ok: true });
+  });
+
+  // "Sign out of all devices": every session, phone and browser of this person, this one included.
+  api.post("/auth/logout-all", async (req, res) => {
+    if (!req.session) return res.status(401).json({ error: "unauthorized" });
+    const who = req.session.broker.test_real || req.session.broker;
+    const ended = await WebAuth.revokeAllSessions(pool, who.id);
+    logOperation(pool, { agency_id: who.agency_id, broker_id: who.id, operation_type: "api_logout_all" });
+    return res.json({ ok: true, sessions: ended });
   });
 
   // The language button in the app: the same preferred_lang the website switch and the bot command change.

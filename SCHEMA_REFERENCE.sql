@@ -833,7 +833,9 @@ CREATE TABLE IF NOT EXISTS public.web_login_tokens (
   channel text NOT NULL,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   expires_at timestamp with time zone NOT NULL,
-  used_at timestamp with time zone
+  used_at timestamp with time zone,
+  request_hash text,
+  request_ip_hash text
 );
 
 CREATE TABLE IF NOT EXISTS public.web_sessions (
@@ -955,7 +957,8 @@ CREATE TABLE IF NOT EXISTS public.push_subscriptions (
   user_agent text,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   last_ok_at timestamp with time zone,
-  failed_count integer DEFAULT 0 NOT NULL
+  failed_count integer DEFAULT 0 NOT NULL,
+  session_hash text
 );
 
 CREATE TABLE IF NOT EXISTS public.leads (
@@ -1821,7 +1824,8 @@ CREATE TABLE IF NOT EXISTS public.device_tokens (
   platform text NOT NULL,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   last_ok_at timestamp with time zone,
-  failed_count integer DEFAULT 0 NOT NULL
+  failed_count integer DEFAULT 0 NOT NULL,
+  session_hash text
 );
 
 CREATE TABLE IF NOT EXISTS public.areas (
@@ -2417,7 +2421,9 @@ CREATE TABLE IF NOT EXISTS public.helper_actions (
   expires_at timestamp with time zone NOT NULL,
   replay_expires_at timestamp with time zone,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
-  captured_at timestamp with time zone
+  captured_at timestamp with time zone,
+  ai_started_at timestamp with time zone,
+  picking_until timestamp with time zone
 );
 
 CREATE TABLE IF NOT EXISTS public.ops_daily (
@@ -2459,7 +2465,8 @@ CREATE TABLE IF NOT EXISTS public.account_deletion_requests (
   scope text NOT NULL,
   source text NOT NULL,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
-  handled_at timestamp with time zone
+  handled_at timestamp with time zone,
+  confirmed_at timestamp with time zone
 );
 
 CREATE TABLE IF NOT EXISTS public.lease_history (
@@ -2618,6 +2625,17 @@ CREATE TABLE IF NOT EXISTS public.lead_offers (
   updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.referral_rewards (
+  id uuid DEFAULT gen_random_uuid() NOT NULL,
+  referrer_id uuid NOT NULL,
+  agency_id uuid,
+  amount_egp integer DEFAULT 0 NOT NULL,
+  status text NOT NULL,
+  days integer DEFAULT 0 NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  redeemed_at timestamp with time zone
+);
+
 ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_pkey PRIMARY KEY (id);
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_pkey PRIMARY KEY (tab, period_days);
 ALTER TABLE agencies ADD CONSTRAINT agencies_pkey PRIMARY KEY (id);
@@ -2709,6 +2727,7 @@ ALTER TABLE project_phases ADD CONSTRAINT project_phases_pkey PRIMARY KEY (id);
 ALTER TABLE project_plans ADD CONSTRAINT project_plans_pkey PRIMARY KEY (id);
 ALTER TABLE projects ADD CONSTRAINT projects_pkey PRIMARY KEY (id);
 ALTER TABLE push_subscriptions ADD CONSTRAINT push_subscriptions_pkey PRIMARY KEY (id);
+ALTER TABLE referral_rewards ADD CONSTRAINT referral_rewards_pkey PRIMARY KEY (id);
 ALTER TABLE review_items ADD CONSTRAINT review_items_pkey PRIMARY KEY (id);
 ALTER TABLE review_shares ADD CONSTRAINT review_shares_pkey PRIMARY KEY (broker_id, share_key);
 ALTER TABLE save_keys ADD CONSTRAINT save_keys_pkey PRIMARY KEY (agency_id, key);
@@ -3061,6 +3080,9 @@ ALTER TABLE projects ADD CONSTRAINT projects_source_text_check CHECK (((source_t
 ALTER TABLE projects ADD CONSTRAINT projects_status_check CHECK ((status = ANY (ARRAY['launching'::text, 'selling'::text, 'sold_out'::text])));
 ALTER TABLE projects ADD CONSTRAINT projects_years_max_check CHECK (((years_max IS NULL) OR ((years_max >= (0)::numeric) AND (years_max <= (20)::numeric))));
 ALTER TABLE push_subscriptions ADD CONSTRAINT push_subscriptions_endpoint_check CHECK ((endpoint ~~ 'https://%'::text));
+ALTER TABLE referral_rewards ADD CONSTRAINT referral_rewards_amount_egp_check CHECK ((amount_egp >= 0));
+ALTER TABLE referral_rewards ADD CONSTRAINT referral_rewards_days_check CHECK ((days >= 0));
+ALTER TABLE referral_rewards ADD CONSTRAINT referral_rewards_status_check CHECK ((status = ANY (ARRAY['applied'::text, 'credit'::text, 'over_limit'::text])));
 ALTER TABLE review_items ADD CONSTRAINT review_items_body_check CHECK ((length(body) <= 8000));
 ALTER TABLE review_items ADD CONSTRAINT review_items_saved_as_check CHECK ((saved_as = ANY (ARRAY['unit'::text, 'lead'::text])));
 ALTER TABLE review_items ADD CONSTRAINT review_items_source_check CHECK ((source = ANY (ARRAY['app'::text, 'whatsapp'::text])));
@@ -3328,6 +3350,8 @@ ALTER TABLE projects ADD CONSTRAINT projects_place_id_fkey FOREIGN KEY (place_id
 ALTER TABLE projects ADD CONSTRAINT projects_subzone_id_fkey FOREIGN KEY (subzone_id) REFERENCES areas(id) ON DELETE SET NULL;
 ALTER TABLE push_subscriptions ADD CONSTRAINT push_subscriptions_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE push_subscriptions ADD CONSTRAINT push_subscriptions_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
+ALTER TABLE referral_rewards ADD CONSTRAINT referral_rewards_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE SET NULL;
+ALTER TABLE referral_rewards ADD CONSTRAINT referral_rewards_referrer_id_fkey FOREIGN KEY (referrer_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE review_items ADD CONSTRAINT review_items_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE review_items ADD CONSTRAINT review_items_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE review_shares ADD CONSTRAINT review_shares_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
@@ -3574,6 +3598,7 @@ CREATE INDEX idx_projects_price_from ON public.projects USING btree (agency_id, 
 CREATE INDEX idx_projects_property_types ON public.projects USING gin (property_types);
 CREATE UNIQUE INDEX uq_projects_agency_lower_name ON public.projects USING btree (agency_id, lower(btrim(name)));
 CREATE INDEX idx_push_subscriptions_broker ON public.push_subscriptions USING btree (broker_id);
+CREATE INDEX referral_rewards_referrer_idx ON public.referral_rewards USING btree (referrer_id, created_at DESC);
 CREATE INDEX review_items_agency_idx ON public.review_items USING btree (agency_id);
 CREATE INDEX review_items_waiting_idx ON public.review_items USING btree (broker_id, updated_at DESC) WHERE (status = 'waiting'::text);
 CREATE INDEX review_shares_item_idx ON public.review_shares USING btree (item_id);

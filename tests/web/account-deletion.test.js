@@ -1,5 +1,5 @@
 // tests/web/account-deletion.test.js — Deleting your own account from the website and the app (services/accountDeletion.js):
-// a member is deactivated at once and the request is kept; the agency owner's request changes nothing yet; a wrong confirm
+// a member or a one-person account closes at once; the owner of an agency with a team confirms with a code; a wrong confirm
 // word does nothing; the public /delete-account page is open to everyone.
 "use strict";
 
@@ -22,7 +22,7 @@ beforeEach(async () => {
 afterAll(closeHarness);
 
 const active = async (who) => (await h.query("SELECT is_active FROM brokers WHERE id = $1", [h.BROKERS[who].id]))[0].is_active;
-const requests = async (who) => h.query("SELECT scope, source, handled_at FROM account_deletion_requests WHERE broker_id = $1", [h.BROKERS[who].id]);
+const requests = async (who) => h.query("SELECT scope, source, handled_at, confirmed_at IS NOT NULL AS confirmed FROM account_deletion_requests WHERE broker_id = $1", [h.BROKERS[who].id]);
 
 test("the public page explains how to delete an account, in both languages, without signing in", async () => {
   const ar = await request(h.app.app).get("/delete-account");
@@ -55,18 +55,53 @@ test("a broker deletes their account on the website: confirm word first, then de
   expect((await agent.get("/app/settings").redirects(0)).status).not.toBe(200);
 });
 
-test("the agency owner's request is for the agency and changes nothing until it is confirmed by email", async () => {
+test("the owner of an agency with a team confirms with a code: nothing closes, the request is confirmed", async () => {
   await h.seedBroker("owner");
+  await h.query("UPDATE brokers SET telegram_user_id = 990011, telegram_chat_id = 990011 WHERE id = $1", [h.BROKERS.owner.id]);
+  const Tg = require("../../lib/telegram");
   const { agent, csrf } = await signIn(h, "owner");
-  const form = await agent.get("/app/settings/delete-account");
+  const url = "/app/settings/delete-account";
+  const form = await agent.get(url);
   expect(form.text).toContain('data-delete-account="agency"');
-  const ok = await agent.post("/app/settings/delete-account").type("form").send({ _csrf: csrf, confirm: "DELETE" });
+  expect(form.text).not.toContain('name="code"');
+  const step = await agent.post(url).type("form").send({ _csrf: csrf, step: "code" });
+  const requestId = step.text.match(/name="requestId" value="([^"]+)"/)[1];
+  const code = Tg.outbox.map((m) => String(m.text || "").match(/\b(\d{6})\b/)).filter(Boolean).pop()[1];
+  const wrong = await agent.post(url).type("form").send({ _csrf: csrf, confirm: "DELETE", requestId, code: code === "000000" ? "111111" : "000000" });
+  expect(wrong.status).toBe(422);
+  expect(await requests("owner")).toHaveLength(0);
+  const ok = await agent.post(url).type("form").send({ _csrf: csrf, confirm: "DELETE", requestId, code });
   expect(ok.status).toBe(200);
   expect(await active("owner")).toBe(true);
-  expect(await requests("owner")).toEqual([expect.objectContaining({ scope: "agency", source: "web" })]);
-  // A second request does not add another row.
-  await agent.post("/app/settings/delete-account").type("form").send({ _csrf: csrf, confirm: "delete" });
-  expect(await requests("owner")).toHaveLength(1);
+  expect(await requests("owner")).toEqual([expect.objectContaining({ scope: "agency", source: "web", confirmed: true })]);
+});
+
+test("a one-person account closes at once, in the app and with no code", async () => {
+  await h.seedBroker("owner");
+  const o = h.BROKERS.owner;
+  await h.query("UPDATE brokers SET is_active = false WHERE agency_id = $1 AND id <> $2", [o.agency_id, o.id]);
+  const code = await WebAuth.issueLoginCode(h.pool, { id: o.id, agency_id: o.agency_id });
+  const login = await request(h.app.app).post("/api/v1/auth/code/verify").send({ phone: o.phone, code });
+  const auth = `Bearer ${login.body.token}`;
+  const info = await request(h.app.app).get("/api/v1/me/delete").set("Authorization", auth);
+  expect(info.body).toEqual({ scope: "solo", codeRequired: false });
+  const ok = await request(h.app.app).post("/api/v1/me/delete").set("Authorization", auth).send({ confirm: "DELETE" });
+  expect(ok.body).toEqual({ ok: true, scope: "account" });
+  expect(await active("owner")).toBe(false);
+  expect(await requests("owner")).toEqual([expect.objectContaining({ scope: "agency", source: "app", confirmed: true })]);
+  expect((await request(h.app.app).get("/api/v1/me").set("Authorization", auth)).status).toBe(401);
+});
+
+test("an older app sends no code for an agency: the request waits, nothing is confirmed", async () => {
+  await h.seedBroker("owner");
+  const o = h.BROKERS.owner;
+  const code = await WebAuth.issueLoginCode(h.pool, { id: o.id, agency_id: o.agency_id });
+  const login = await request(h.app.app).post("/api/v1/auth/code/verify").send({ phone: o.phone, code });
+  const send = () => request(h.app.app).post("/api/v1/me/delete").set("Authorization", `Bearer ${login.body.token}`).send({ confirm: "DELETE" });
+  expect((await send()).body).toEqual({ ok: true, scope: "agency", confirmed: false, codeRequired: true });
+  await send();
+  expect(await requests("owner")).toEqual([expect.objectContaining({ scope: "agency", confirmed: false })]);
+  expect(await active("owner")).toBe(true);
 });
 
 test("the app's Delete account: POST /api/v1/me/delete needs the confirm word, then the token stops working", async () => {
