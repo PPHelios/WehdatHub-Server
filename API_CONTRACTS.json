@@ -3607,7 +3607,7 @@
       "leadForm": ["params"],
       "leadHeader": ["lead", "lang"],
       "nextActionCard": ["nextAction", "lead", "lang"],
-      "bottomBar": ["lead", "lang", "brokerName"],
+      "bottomBar": ["lead", "lang", "brokerName", "hidden"],
       "timelineEvents": ["rows", "lang", "lead"],
       "timelineList": ["rows", "lang", "params"],
       "leadPath": ["lead", "sub"],
@@ -3884,6 +3884,7 @@
       "smartAttentionCard": ["attention", "lang"]
     },
     "web/views/ui.js": {
+      "openRow": ["node", "open"],
       "fileDropzone": ["params"],
       "friendlyTime": ["value", "lang", "now"],
       "menu": ["params"],
