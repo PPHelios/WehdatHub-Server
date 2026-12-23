@@ -501,6 +501,7 @@
       "cairo": ["at"]
     },
     "domain/leadStages.js": {
+      "TAB_ICONS": "Object",
       "STAGES": "Array",
       "CLOSED": "Array",
       "CLOSED_SQL": "String",
@@ -2875,6 +2876,18 @@
       "summary": ["db", "agencyId"],
       "overview": ["db"]
     },
+    "services/reviewList.js": {
+      "add": ["pool", "broker", "params"],
+      "list": ["pool", "broker"],
+      "get": ["pool", "broker", "id"],
+      "move": ["pool", "broker", "id", "params"],
+      "markSaved": ["db", "broker", "id", "as", "ref"],
+      "remove": ["pool", "broker", "id"],
+      "restore": ["pool", "broker", "id"],
+      "purgeOld": ["pool", "params"],
+      "isId": ["v"],
+      "WAITING_DAYS": "Number"
+    },
     "services/savedSearches.js": {
       "ALERTS_OFF": "Array",
       "run": ["pool", "agencyId", "filters", "params"],
@@ -3404,6 +3417,9 @@
       "register": ["web", "params"]
     },
     "web/routes/requests.js": {
+      "register": ["web", "params"]
+    },
+    "web/routes/reviewList.js": {
       "register": ["web", "params"]
     },
     "web/routes/search.js": {

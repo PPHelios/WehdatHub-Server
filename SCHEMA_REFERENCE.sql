@@ -1867,7 +1867,9 @@ CREATE TABLE IF NOT EXISTS public.unit_photo_uploads (
   path text NOT NULL,
   thumb_path text NOT NULL,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
-  attached_at timestamp with time zone
+  attached_at timestamp with time zone,
+  review_item_id uuid,
+  review_position integer DEFAULT 0 NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.usage_events (
@@ -2558,6 +2560,26 @@ CREATE TABLE IF NOT EXISTS public.team_invites (
   created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.review_items (
+  id uuid DEFAULT gen_random_uuid() NOT NULL,
+  agency_id uuid NOT NULL,
+  broker_id uuid NOT NULL,
+  source text DEFAULT 'app'::text NOT NULL,
+  body text DEFAULT ''::text NOT NULL,
+  status text DEFAULT 'waiting'::text NOT NULL,
+  saved_as text,
+  saved_ref text,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.review_shares (
+  broker_id uuid NOT NULL,
+  share_key text NOT NULL,
+  item_id uuid,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_pkey PRIMARY KEY (id);
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_pkey PRIMARY KEY (tab, period_days);
 ALTER TABLE agencies ADD CONSTRAINT agencies_pkey PRIMARY KEY (id);
@@ -2648,6 +2670,8 @@ ALTER TABLE project_phases ADD CONSTRAINT project_phases_pkey PRIMARY KEY (id);
 ALTER TABLE project_plans ADD CONSTRAINT project_plans_pkey PRIMARY KEY (id);
 ALTER TABLE projects ADD CONSTRAINT projects_pkey PRIMARY KEY (id);
 ALTER TABLE push_subscriptions ADD CONSTRAINT push_subscriptions_pkey PRIMARY KEY (id);
+ALTER TABLE review_items ADD CONSTRAINT review_items_pkey PRIMARY KEY (id);
+ALTER TABLE review_shares ADD CONSTRAINT review_shares_pkey PRIMARY KEY (broker_id, share_key);
 ALTER TABLE save_keys ADD CONSTRAINT save_keys_pkey PRIMARY KEY (agency_id, key);
 ALTER TABLE saved_searches ADD CONSTRAINT saved_searches_pkey PRIMARY KEY (id);
 ALTER TABLE schema_migrations ADD CONSTRAINT schema_migrations_pkey PRIMARY KEY (version);
@@ -2993,6 +3017,11 @@ ALTER TABLE projects ADD CONSTRAINT projects_source_text_check CHECK (((source_t
 ALTER TABLE projects ADD CONSTRAINT projects_status_check CHECK ((status = ANY (ARRAY['launching'::text, 'selling'::text, 'sold_out'::text])));
 ALTER TABLE projects ADD CONSTRAINT projects_years_max_check CHECK (((years_max IS NULL) OR ((years_max >= (0)::numeric) AND (years_max <= (20)::numeric))));
 ALTER TABLE push_subscriptions ADD CONSTRAINT push_subscriptions_endpoint_check CHECK ((endpoint ~~ 'https://%'::text));
+ALTER TABLE review_items ADD CONSTRAINT review_items_body_check CHECK ((length(body) <= 8000));
+ALTER TABLE review_items ADD CONSTRAINT review_items_saved_as_check CHECK ((saved_as = ANY (ARRAY['unit'::text, 'lead'::text])));
+ALTER TABLE review_items ADD CONSTRAINT review_items_source_check CHECK ((source = ANY (ARRAY['app'::text, 'whatsapp'::text])));
+ALTER TABLE review_items ADD CONSTRAINT review_items_status_check CHECK ((status = ANY (ARRAY['waiting'::text, 'saved'::text, 'removed'::text])));
+ALTER TABLE review_shares ADD CONSTRAINT review_shares_share_key_check CHECK (((length(share_key) >= 8) AND (length(share_key) <= 200)));
 ALTER TABLE save_keys ADD CONSTRAINT save_keys_key_check CHECK (((length(key) >= 8) AND (length(key) <= 64)));
 ALTER TABLE save_keys ADD CONSTRAINT save_keys_kind_check CHECK ((kind = ANY (ARRAY['create'::text, 'edit'::text])));
 ALTER TABLE saved_searches ADD CONSTRAINT saved_searches_name_check CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 80)));
@@ -3250,6 +3279,10 @@ ALTER TABLE projects ADD CONSTRAINT projects_place_id_fkey FOREIGN KEY (place_id
 ALTER TABLE projects ADD CONSTRAINT projects_subzone_id_fkey FOREIGN KEY (subzone_id) REFERENCES areas(id) ON DELETE SET NULL;
 ALTER TABLE push_subscriptions ADD CONSTRAINT push_subscriptions_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE push_subscriptions ADD CONSTRAINT push_subscriptions_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
+ALTER TABLE review_items ADD CONSTRAINT review_items_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
+ALTER TABLE review_items ADD CONSTRAINT review_items_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
+ALTER TABLE review_shares ADD CONSTRAINT review_shares_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
+ALTER TABLE review_shares ADD CONSTRAINT review_shares_item_id_fkey FOREIGN KEY (item_id) REFERENCES review_items(id) ON DELETE CASCADE;
 ALTER TABLE save_keys ADD CONSTRAINT save_keys_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE saved_searches ADD CONSTRAINT saved_searches_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE saved_searches ADD CONSTRAINT saved_searches_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
@@ -3294,6 +3327,7 @@ ALTER TABLE unit_owners ADD CONSTRAINT unit_owners_cold_call_row_id_fkey FOREIGN
 ALTER TABLE unit_owners ADD CONSTRAINT unit_owners_created_by_fkey FOREIGN KEY (created_by) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE unit_photo_uploads ADD CONSTRAINT unit_photo_uploads_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE unit_photo_uploads ADD CONSTRAINT unit_photo_uploads_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
+ALTER TABLE unit_photo_uploads ADD CONSTRAINT unit_photo_uploads_review_item_id_fkey FOREIGN KEY (review_item_id) REFERENCES review_items(id) ON DELETE SET NULL;
 ALTER TABLE unit_reference ADD CONSTRAINT unit_reference_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE unit_reports ADD CONSTRAINT unit_reports_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE CASCADE;
@@ -3487,6 +3521,9 @@ CREATE INDEX idx_projects_price_from ON public.projects USING btree (agency_id, 
 CREATE INDEX idx_projects_property_types ON public.projects USING gin (property_types);
 CREATE UNIQUE INDEX uq_projects_agency_lower_name ON public.projects USING btree (agency_id, lower(btrim(name)));
 CREATE INDEX idx_push_subscriptions_broker ON public.push_subscriptions USING btree (broker_id);
+CREATE INDEX review_items_agency_idx ON public.review_items USING btree (agency_id);
+CREATE INDEX review_items_waiting_idx ON public.review_items USING btree (broker_id, updated_at DESC) WHERE (status = 'waiting'::text);
+CREATE INDEX review_shares_item_idx ON public.review_shares USING btree (item_id);
 CREATE INDEX idx_save_keys_created ON public.save_keys USING btree (created_at);
 CREATE INDEX idx_saved_searches_alerts ON public.saved_searches USING btree (agency_id) WHERE alerts_enabled;
 CREATE INDEX idx_saved_searches_broker ON public.saved_searches USING btree (agency_id, broker_id, created_at DESC);
@@ -3516,6 +3553,7 @@ CREATE INDEX unit_owners_cold_call_row_idx ON public.unit_owners USING btree (ag
 CREATE INDEX unit_owners_phones ON public.unit_owners USING gin (phones);
 CREATE INDEX idx_unit_photo_uploads_broker ON public.unit_photo_uploads USING btree (broker_id, created_at DESC);
 CREATE INDEX idx_unit_photo_uploads_state ON public.unit_photo_uploads USING btree (attached_at, created_at);
+CREATE INDEX unit_photo_uploads_review_idx ON public.unit_photo_uploads USING btree (review_item_id) WHERE (review_item_id IS NOT NULL);
 CREATE INDEX unit_reference_agency_idx ON public.unit_reference USING btree (agency_id, purged_at DESC);
 CREATE INDEX unit_reports_agency_status_idx ON public.unit_reports USING btree (agency_id, status, updated_at DESC);
 CREATE UNIQUE INDEX unit_reports_open_uniq ON public.unit_reports USING btree (agency_id, listing_id, kind) WHERE (status = 'open'::text);

@@ -176,7 +176,7 @@ function mountWeb(app, { pool, config }) {
   });
   // Data entry: only units (add, edit, look up), search, settings and notifications. Everything else is closed to them.
   // places: the add-unit box's place list (read-only suggestions), without which no compound can be picked.
-  const DATA_ENTRY_PATHS = /^\/(units|unit-reports|places|search|settings|passkeys?|notifications|guide|more|owners|insights|import|cold-calls|logout|csrf|push|test-role|test-view|test-act)(\/|$)/;
+  const DATA_ENTRY_PATHS = /^\/(units|unit-reports|review|places|search|settings|passkeys?|notifications|guide|more|owners|insights|import|cold-calls|logout|csrf|push|test-role|test-view|test-act)(\/|$)/;
   priv.use((req, res, next) => {
     if (!Authz.isDataEntry(req.session.broker)) return next();
     if (req.path === "/" && req.method === "GET") return res.redirect(303, "/app/units");

@@ -316,7 +316,12 @@
   }
 
   // Photos uploaded before a reload or a closed tab: kept by key on this phone and checked with the server when the form reopens.
-  var persistKey = function () { return tray && tray.form ? "wh-unit-photos:" + (tray.form.getAttribute("action") || "") : null; };
+  var persistKey = function () { 
+    if (!tray || !tray.form) return null;
+    // A form opened from the review list remembers its photos apart, so they never appear in the next new unit.
+    var item = tray.form.querySelector("input[name=review_item]");
+    return "wh-unit-photos:" + (tray.form.getAttribute("action") || "") + (item ? ":" + item.value : "");
+  };
   function persist() {
     try {
       var k = persistKey();
@@ -329,6 +334,9 @@
   function restore() {
     var raw = null;
     try { raw = JSON.parse(localStorage.getItem(persistKey()) || "null"); } catch (e) { raw = null; }
+    // Opened from the review list: that item's photos, not the ones an earlier form left behind.
+    var start = tray.form.querySelector("[data-photo-start]");
+    if (start) raw = { at: Date.now(), list: start.getAttribute("data-photo-start").split(" ").map(function (k) { return { key: k, name: "photo.jpg" }; }) };
     if (!raw || !raw.list || !raw.list.length || Date.now() - raw.at > 20 * 3600 * 1000 || tray.items.length) return;
     tray.restoring = true;
     fetch("/app/units/photo-upload/check", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken() }, body: JSON.stringify({ keys: raw.list.map(function (x) { return x.key; }) }) })

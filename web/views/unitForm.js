@@ -84,7 +84,7 @@ function unitBox(v, areas, lang, place, opts = {}) {
     <span class="ubox-label" id="ubox-label">${opts.label || L(lang, "المكان والمميزات *", "Place and features *")}</span>
     <div class="ubox-field" data-ubox-field role="group" aria-labelledby="ubox-label">
       <input type="text" class="ubox-input" data-ubox-input autocomplete="off" enterkeyhint="done" aria-autocomplete="list" aria-controls="ubox-list" aria-labelledby="ubox-label"
-        placeholder="${L(lang, "اكتب كمبوند، منطقة، أو ميزة… (مثال: ميفيدا، بحري، روف)", "Type a compound, an area or a feature… (e.g. Mivida, north facing, roof)")}">
+        placeholder="${L(lang, "اكتب كمبوند أو منطقة أو ميزة", "Type a compound, area or feature")}">
     </div>
     <div class="ubox-list" id="ubox-list" data-ubox-list role="listbox" hidden></div>
     <div class="ubox-chips" data-ubox-chips>
@@ -138,6 +138,8 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
   <input type="hidden" name="_csrf" value="${csrf}">
   <input type="hidden" name="warn_gate" value="1">
   ${v.cc_row ? html`<input type="hidden" name="cc_row" value="${v.cc_row}">` : ""}
+  ${v.review_item ? html`<input type="hidden" name="review_item" value="${v.review_item}">` : ""}
+  ${v.photo_start?.length ? html`<span hidden data-photo-start="${v.photo_start.join(" ")}"></span>` : ""}
   <input type="hidden" name="save_key" value="${require("crypto").randomBytes(12).toString("base64url")}">
   ${notice ? Kit.notice({ tone: "info", text: notice }) : ""}
   ${error ? Kit.notice({ tone: "bad", text: error }) : ""}

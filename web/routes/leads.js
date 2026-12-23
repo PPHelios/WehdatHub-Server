@@ -9,6 +9,7 @@ const Kit = require("../views/kit");
 const { shortlistBar } = require("../views/units");
 const { pageHeading, workspaceSearch, workspaceFilters, dateTimeField } = require("../views/ui");
 
+const ReviewList = require("../../services/reviewList");
 const Leads = require("../../services/leads");
 const Today = require("../../services/today");
 const Campaigns = require("../../services/campaigns");
@@ -543,7 +544,7 @@ ${tab === "portal" ? "" : html`<form method="get" action="/app/leads" class="wor
   </div>
   <div class="row sheet-actions">${Kit.button({ label: L(lang, "تطبيق", "Apply") })}${Kit.button({ href: "/app/leads", label: L(lang, "مسح", "Clear"), variant: "quiet" })}</div>` })}
 </form>`}
-${tab === "portal" ? "" : html`<ul class="chipbar ui-filter-links"${pipe ? html` id="pipeline"` : ""} aria-label="${L(lang, "المراحل", "Stages")}">${(HOME_TABS.includes(tab) ? [...HOME_TABS, ...TABS] : TABS).filter((t) => t !== "private" && t !== "portal" && !(counters && ["due_today", "overdue", "no_answer"].includes(t))).map((t) => html`<li${Stages.STAGES.includes(t) ? html` data-stage="${t}"` : ""}><a href="${qs({ tab: t, page: "" })}"${t === tab ? html` aria-current="page"` : ""}>${tabLabel(t)}${pipe && Stages.STAGES.includes(t) ? html` <b>${pipe.stages[t]}</b>` : ""}</a></li>`)}</ul>`}
+${tab === "portal" ? "" : html`<ul class="chipbar ui-filter-links"${pipe ? html` id="pipeline"` : ""} aria-label="${L(lang, "المراحل", "Stages")}">${(HOME_TABS.includes(tab) ? [...HOME_TABS, ...TABS] : TABS).filter((t) => t !== "private" && t !== "portal" && !(counters && ["due_today", "overdue", "no_answer"].includes(t))).map((t) => html`<li${Stages.STAGES.includes(t) ? html` data-stage="${t}"` : ""}><a href="${qs({ tab: t, page: "" })}"${t === tab ? html` aria-current="page"` : ""}>${Stages.TAB_ICONS[t] ? `${Stages.TAB_ICONS[t]} ` : ""}${tabLabel(t)}${pipe && Stages.STAGES.includes(t) ? html` <b>${pipe.stages[t]}</b>` : ""}</a></li>`)}</ul>`}
 
 ${tab === "portal" ? portalHtml : rows.length
   ? html`<nav class="ui-seg" aria-label="${L(lang, "طريقة العرض", "View")}"><a href="${qs({ view: "", page: "" })}"${table ? "" : html` aria-current="page"`}>${L(lang, "كروت", "Cards")}</a><a href="${qs({ view: "table", page: "" })}"${table ? html` aria-current="page"` : ""}>${L(lang, "جدول", "Table")}</a></nav>
@@ -608,6 +609,12 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
   };
 
   web.get("/leads/new", async (req, res) => {
+    // From the review list: its text is the message; saving the lead takes the item off the list.
+    if (req.query.review) {
+      const item = await ReviewList.get(pool, req.session.broker, String(req.query.review));
+      if (!item) return res.redirect(303, "/app/review?error=not_found");
+      return formPage(req, res, { values: { ...prefill(item.text), review_item: item.id } });
+    }
     // From an owner's profile: the name and phone are filled here, so neither travels in the address.
     const { broker } = req.session;
     if (req.query.owner && !require("../../lib/authz").isDataEntry(broker)) {
@@ -725,6 +732,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
       requestToken: values.request,
       requestCriteria: requestCriteriaOf(values)
     }, { keepLeadOnRequestError: true });
+    if (["created", "merged", "colleague"].includes(r.outcome)) await ReviewList.markSaved(pool, broker, req.body.review_item, "lead", r.outcome === "colleague" ? null : r.lead.ref);
     const warning = r.requestError ? "&requestWarning=1" : "";
     if (r.outcome === "created") return res.redirect(303, `${V.leadPath(r.lead)}?saved=1${warning}`);
     if (r.outcome === "merged") return res.redirect(303, `${V.leadPath(r.lead)}?known=1${r.wasClosed ? "&closed=1" : ""}${warning}`);

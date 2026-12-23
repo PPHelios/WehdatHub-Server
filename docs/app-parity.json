@@ -132,6 +132,9 @@
   "requests.js": {
     "app": "Client requests (/client-requests)"
   },
+  "reviewList.js": {
+    "app": "ReviewList"
+  },
   "search.js": {
     "app": "Search"
   },
