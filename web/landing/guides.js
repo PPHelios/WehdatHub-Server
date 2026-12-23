@@ -5,7 +5,7 @@
 // shot: [app path (or { ar, en }), element to open or scroll to]. Texts are [Arabic, English].
 const step = (label, title, text, path, target) => ({ label, title, text, shot: [path, target] });
 const page = (slug, as, name, heading, description, benefit, next, steps) => ({ slug, as, name, heading, description, benefit, next, steps });
-const ask = (ar, en) => ({ ar: "ask/results?q=" + encodeURIComponent(ar), en: "ask/results?q=" + encodeURIComponent(en) });
+const ask = (ar, en) => ({ ar: "ask:" + ar, en: "ask:" + en });
 
 module.exports = [
   page("voice-search", "broker", ["بحث بالصوت", "Voice search"],
@@ -14,7 +14,7 @@ module.exports = [
     [["ردّك يبقى جاهز وإنت لسه بتتكلم", "Answer while you are still on the call"], ["من غير ما تقلّب في شيتات ولا جروبات.", "No spreadsheets and no group chats to scroll."]],
     "client-sharing", [
       step(["اسأل", "Ask"], ["قول العميل عايز إيه", "Say what the buyer wants"], ["اكتب أو سجّل صوتك: «شقة للبيع ٣ غرف لحد ٦ مليون».", "Type or record: “3-bedroom apartment for sale up to 6 million”."], "search"),
-      step(["النتايج", "Results"], ["الوحدات المناسبة قدامك", "Matching listings"], ["راجع السعر والمساحة واختار اللي هتبعته.", "Check price and size, then pick what to send."], { ar: "search?q=" + encodeURIComponent("شقة للبيع ٣ غرف لحد ٦ مليون"), en: "search?q=" + encodeURIComponent("3 bedroom apartment for sale up to 6 million") }, "ol.results, main")
+      step(["النتايج", "Results"], ["الوحدات المناسبة قدامك", "Matching listings"], ["راجع السعر والمساحة واختار اللي هتبعته.", "Check price and size, then pick what to send."], { ar: "search?q=" + encodeURIComponent("شقة للبيع ٣ غرف لحد ٦ مليون"), en: "search?q=" + encodeURIComponent("3 bedroom apartment for sale up to 6 million") }, "ol.results")
     ]),
   page("buyer-matching", "broker", ["مطابقة الطلبات", "Buyer matching"],
     ["طلب العميل يفضل شغال حتى بعد المكالمة", "The request stays open after the call"],
@@ -23,7 +23,7 @@ module.exports = [
     "viewing-calendar", [
       step(["الطلب", "Request"], ["سجّل طلب العميل", "Save the request"], ["اكتب اللي العميل عايزه زي ما قاله، واربطه بملفه.", "Write what the client wants in their words and link it to their file."], "requests"),
       step(["التنبيه", "Alert"], ["وحدة مناسبة نزلت", "A matching unit is added"], ["زميلك ضاف شقة، وجالك إشعار باسم العميل.", "A teammate adds a unit and you are notified with the client’s name."], "notifications"),
-      step(["كلّمها", "Call"], ["افتح ملف مريم وكلّمها", "Open Mariam’s file and call"], ["طلبها والوحدة المناسبة في مكان واحد.", "Her request and the matching unit are in one place."], "leads/{mariam}", "label[for=lt-req]")
+      step(["كلّمها", "Call"], ["افتح ملف مريم وكلّمها", "Open Mariam’s file and call"], ["طلبها والوحدة المناسبة في مكان واحد.", "Her request and the matching unit are in one place."], "leads/{mariam}", "tap:label[for=lt-req]")
     ]),
   page("property-inventory", "broker", ["إدارة الوحدات", "Inventory"],
     ["ستوك المكتب كله في مكان واحد", "All your office inventory in one place"],
@@ -46,7 +46,7 @@ module.exports = [
     ["أنظمة سداد كل مشروع متسجّلة: المقدم والمدة والسعر.", "Each project’s plans are recorded: down payment, years and price."],
     [["متعتمدش على الذاكرة", "Don’t rely on memory"], ["كل الفريق بيقول للعميل نفس الأرقام.", "The whole team quotes the same numbers."]],
     "project-questions", [
-      step(["المشروع", "Project"], ["افتح المشروع", "Open the project"], ["المقدم وسنين التقسيط لكل مساحة.", "Down payment and years for each size."], "catalogue/projects/{project}")
+      step(["المشروع", "Project"], ["افتح المشروع", "Open the project"], ["المقدم وسنين التقسيط لكل مساحة.", "Down payment and years for each size."], "catalogue/projects/{project}", { ar: "tap:text=أنظمة السداد", en: "tap:text=Payment plans" })
     ]),
   page("lead-follow-up", "broker", ["متابعة العملاء", "Follow-up"],
     ["ولا عميل يتنسي", "No client gets forgotten"],
@@ -62,7 +62,7 @@ module.exports = [
     [["مواعيد من غير تضارب", "No clashing appointments"], ["النهارده والأيام الجاية قدامك.", "Today and the days ahead at a glance."]],
     "after-viewing", [
       step(["الجدول", "Calendar"], ["مواعيدك", "Your schedule"], ["المعاينات والمكالمات بالترتيب.", "Viewings and calls in order."], "calendar"),
-      step(["المعاينة", "Viewing"], ["من ملف العميل", "From the client’s file"], ["الوحدة والميعاد وحالة التأكيد.", "The unit, the time and whether it is confirmed."], "leads/{mariam}", "label[for=lt-showing]")
+      step(["المعاينة", "Viewing"], ["من ملف العميل", "From the client’s file"], ["الوحدة والميعاد وحالة التأكيد.", "The unit, the time and whether it is confirmed."], "leads/{mariam}", "tap:label[for=lt-showing]")
     ]),
   page("lead-distribution", "admin", ["توزيع الليدز", "Lead distribution"],
     ["كل ليد له صاحب", "Every lead has an owner"],
@@ -93,22 +93,22 @@ module.exports = [
     [["من غير ما تدوّر في القوائم", "No digging through menus"], ["اسأل وخد الإجابة.", "Ask and get the answer."]],
     "daily-priorities", [
       step(["اسأل", "Ask"], ["اكتب أو سجّل سؤالك", "Type or record your question"], ["بالعربي أو الإنجليزي.", "In Arabic or English."], "ask"),
-      step(["الإجابة", "Answer"], ["«وراي إيه النهارده؟»", "“What’s due today?”"], ["متابعاتك ومعايناتك المسجّلة.", "Your recorded follow-ups and viewings."], ask("وراي إيه النهارده؟", "What is due today?"), "main")
+      step(["الإجابة", "Answer"], ["«وراي إيه النهارده؟»", "“What’s due today?”"], ["متابعاتك ومعايناتك المسجّلة.", "Your recorded follow-ups and viewings."], "ask", ask("وراي إيه النهارده؟", "What is due today?"))
     ]),
   page("project-questions", "broker", ["اسأل عن المشروعات", "Project questions"],
     ["سؤال عن مشروع؟ اسأل وحدات هب", "A question about a project? Just ask"],
     ["الإجابة من بيانات المشروع اللي مكتبك سجّلها.", "Answers come from the project records your office added."],
     [["لو المعلومة مش متسجّلة هتعرف", "You’ll know when it isn’t recorded"], ["ساعتها ارجع للمطوّر قبل ما ترد على العميل.", "Then check with the developer before replying."]],
     "payment-plans", [
-      step(["المشروعات", "Projects"], ["مشروعات المكتب", "Office projects"], ["كل مشروع ببياناته.", "Each with its records."], "catalogue"),
-      step(["اسأل", "Ask"], ["«نظام السداد إيه؟»", "“What’s the payment plan?”"], ["اسأل باسم المشروع.", "Ask by project name."], ask("نظام السداد في وادي النخيل إيه؟", "What is the payment plan for Palm Valley?"), "main")
+      step(["المشروعات", "Projects"], ["مشروعات المكتب", "Office projects"], ["كل مشروع ببياناته.", "Each with its records."], "catalogue", 'a[href*="/catalogue/projects/"]'),
+      step(["اسأل", "Ask"], ["«نظام السداد إيه؟»", "“What’s the payment plan?”"], ["اسأل باسم المشروع.", "Ask by project name."], "ask", ask("نظام السداد في وادي النخيل إيه؟", "What is the payment plan for Palm Valley?"))
     ]),
   page("client-search", "broker", ["البحث في العملاء", "Client search"],
     ["مين من عملائك ممكن ياخد الشقة دي؟", "Which of your clients could take this unit?"],
     ["اسأل عن المنطقة وعدد الأوض وشوف العملاء اللي طلبهم مناسب.", "Ask by area and bedrooms and see the clients whose requests fit."],
     [["وحدة جديدة؟ عندك مين تكلّمه", "New unit? You know who to call"], ["ابدأ بالعملاء اللي طلبوا حاجة زيها.", "Start with clients who asked for something like it."]],
     "buyer-matching", [
-      step(["اسأل", "Ask"], ["اسأل عن العملاء", "Ask about clients"], ["«مين بيدوّر على شقة ٣ غرف في الشيخ زايد؟»", "“Who wants a 3-bedroom apartment in Sheikh Zayed?”"], ask("مين بيدوّر على شقة ٣ غرف في الشيخ زايد؟", "Who is looking for a 3 bedroom apartment in Sheikh Zayed?"), "main")
+      step(["اسأل", "Ask"], ["اسأل عن العملاء", "Ask about clients"], ["«مين بيدوّر على شقة ٣ غرف في الشيخ زايد؟»", "“Who wants a 3-bedroom apartment in Sheikh Zayed?”"], "ask", ask("مين بيدوّر على شقة ٣ غرف في الشيخ زايد؟", "Who is looking for a 3 bedroom apartment in Sheikh Zayed?"))
     ]),
   page("primary-resale", "broker", ["مشروعات وريسيل", "Primary and resale"],
     ["برايمري وريسيل من نفس المكان", "Primary and resale in one place"],
@@ -116,7 +116,7 @@ module.exports = [
     [["اختيارات أكتر للعميل", "More options for your buyer"], ["لو مفيش ريسيل مناسب، اعرض مشروع.", "No resale that fits? Offer a project."]],
     "payment-plans", [
       step(["ريسيل", "Resale"], ["دوّر في الوحدات", "Search units"], ["بكلامك العادي أو بالفلاتر.", "In plain words or with filters."], "search"),
-      step(["برايمري", "Primary"], ["شوف المشروعات", "Browse projects"], ["بأنظمة السداد المسجّلة.", "With their recorded payment plans."], "catalogue")
+      step(["برايمري", "Primary"], ["شوف المشروعات", "Browse projects"], ["بأنظمة السداد المسجّلة.", "With their recorded payment plans."], "catalogue", 'a[href*="/catalogue/projects/"]')
     ]),
   page("daily-priorities", "broker", ["أولويات النهارده", "Today"],
     ["افتح التطبيق واعرف تبدأ بإيه", "Open the app and know where to start"],
@@ -138,21 +138,21 @@ module.exports = [
     ["النتيجة والخطوة الجاية في ملف العميل قبل ما تنسى.", "The outcome and next step go in the client’s file before you forget."],
     [["كمّل من حيث وقفت", "Pick up where you left off"], ["ولو زميلك استلم العميل هيعرف الحكاية.", "A teammate taking over knows the story."]],
     "deals-commissions", [
-      step(["المعاينة", "Viewing"], ["ملف العميل", "Client file"], ["سجّل نتيجة المعاينة وحدّد المتابعة.", "Record the outcome and set the follow-up."], "leads/{mariam}", "label[for=lt-showing]")
+      step(["المعاينة", "Viewing"], ["ملف العميل", "Client file"], ["سجّل نتيجة المعاينة وحدّد المتابعة.", "Record the outcome and set the follow-up."], "leads/{mariam}", "tap:label[for=lt-showing]")
     ]),
   page("stale-inventory", "broker", ["وحدات محتاجة مراجعة", "Stale listings"],
     ["متعرضش وحدة اتباعت من زمان", "Don’t offer a unit that sold months ago"],
     ["الوحدات اللي بقالها فترة من غير تأكيد بتظهر لك تراجعها.", "Units not confirmed for a while are listed for you to check."],
     [["ستوك تثق فيه", "Inventory you can trust"], ["أكّد السعر والتوافر مع المالك.", "Confirm price and availability with the owner."]],
     "property-inventory", [
-      step(["راجع", "Review"], ["الوحدات القديمة", "Old listings"], ["افتح الوحدة وأكّدها أو عدّلها.", "Open each one to confirm or update it."], "units?filter=stale")
+      step(["راجع", "Review"], ["الوحدات القديمة", "Old listings"], ["افتح الوحدة وأكّدها أو عدّلها.", "Open each one to confirm or update it."], "units?dashboard=review")
     ]),
   page("team-bottlenecks", "admin", ["متابعة الفريق", "Team follow-up"],
     ["اعرف الشغل واقف فين", "See where work is stuck"],
     ["لوحة المدير بتوضّح مين متأخر ومين محتاج مساعدة.", "The manager’s dashboard shows who is behind and who needs help."],
     [["ساعد قبل ما العميل يمشي", "Help before the client leaves"], ["راجع المتأخر مع كل بروكر.", "Go through late work with each broker."]],
     "target-pace", [
-      step(["اللوحة", "Dashboard"], ["أداء الفريق", "Team performance"], ["العملاء والمتابعات لكل بروكر.", "Clients and follow-ups per broker."], "dashboard", "text=محمد عادل")
+      step(["اللوحة", "Dashboard"], ["أداء الفريق", "Team performance"], ["العملاء والمتابعات لكل بروكر.", "Clients and follow-ups per broker."], "dashboard", "#needs-action")
     ]),
   page("target-pace", "admin", ["التارجت", "Targets"],
     ["ماشيين على التارجت ولا لأ؟", "Are you on pace for the target?"],
