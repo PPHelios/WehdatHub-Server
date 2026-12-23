@@ -28,6 +28,7 @@ const PRIVATE = [
   require("./openedLinks"),
   require("./settings"),
   require("./accountDeletion"),
+  require("./join"),
   require("./passkeys"),
   require("./usage"),
   require("./dashboard"),

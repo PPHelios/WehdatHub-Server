@@ -78,6 +78,9 @@
   "landing.js": {
     "web": "public landing page"
   },
+  "join.js": {
+    "app": "Settings, Leave the team (accepting an invite opens the website link)"
+  },
   "leadImports.js": {
     "web": "imports stay on the website"
   },

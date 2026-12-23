@@ -64,7 +64,10 @@ function register(api, { pool }) {
     // A former member's number: the app asks "same person?" and sends samePerson. An older app shows the error text, which says to restore from the suspended list.
     if (r.error === "former_member") return res.status(409).json({ error: r.error, name: r.name });
     if (r.error) return fail(res, r.error);
-    return res.json({ ok: true, created: r.created, broker: { id: r.broker.id, name: r.broker.name, role: r.broker.role }, url: r.url, noBot: Boolean(r.noBot) });
+    const agency = req.session.agency?.name || "";
+    const shareText = !r.url ? null : (r.pending ? Team.joinText : Team.inviteText)(r.broker, r.url, agency);
+    if (r.pending) return res.json({ ok: true, pending: true, created: false, broker: { id: null, name: r.broker.name, role: r.broker.role }, url: r.url, shareText, noBot: false });
+    return res.json({ ok: true, shareText, created: r.created, broker: { id: r.broker.id, name: r.broker.name, role: r.broker.role }, url: r.url, noBot: Boolean(r.noBot) });
   });
 
   // A new one-time Telegram start link for a member who is not linked yet (the website's "new link").

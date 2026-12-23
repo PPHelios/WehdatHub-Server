@@ -1026,16 +1026,17 @@ const CAP = "(?:حدود |تحت |اقل من |under |max |less than |at most |b
 const WORD = "(?:قسط|installment)";
 const AMOUNT = `${CAP}(?:${MONEY}|\\d{4,9}|(?:(?:نص|ربع) )?مليون(?: و ?(?:نص|ربع))?)`;
 const PERIOD_WORDS = [
-  [3, "(?:ربع سنوي[اه]?|كل 3 (?:شهور|اشهر)|quarterly)"],
-  [6, "(?:(?:نص|نصف) سنوي[اه]?|كل 6 (?:شهور|اشهر)|semi[- ]?annual(?:ly)?)"],
+  [3, "(?:ربع سنوي[اه]?|كل 3 (?:شهور|اشهر)|quarterly|per quarter|every (?:3|three) months)"],
+  [6, "(?:(?:نص|نصف) سنوي[اه]?|كل 6 (?:شهور|اشهر)|semi[- ]?annual(?:ly)?|half[- ]?yearly|every (?:6|six) months)"],
   [12, "(?:سنوي[اه]?|annual(?:ly)?|yearly)"]
 ];
 
 // The same words as typed (before normalizing), to take them out of the request.
-const PERIOD_TEXT = /(?<![\u0621-\u064a])(?:ربع\s+سنو[يى][اةه]?|كل\s+(?:3|٣|6|٦)\s+(?:شهور|[أا]شهر)|(?:نص|نصف)\s+سنو[يى][اةه]?|سنو[يى][اةه]?|quarterly|semi[- ]?annual(?:ly)?|annual(?:ly)?|yearly)/gi;
+const PERIOD_TEXT = /(?<![\u0621-\u064a])(?:ربع\s+سنو[يى][اةه]?|كل\s+(?:3|٣|6|٦)\s+(?:شهور|[أا]شهر)|(?:نص|نصف)\s+سنو[يى][اةه]?|سنو[يى][اةه]?|quarterly|every\s+(?:3|three|6|six)\s+months|per\s+quarter|half[- ]?yearly|semi[- ]?annual(?:ly)?|annual(?:ly)?|yearly)/gi;
 
 /** How often the installment in a normalized request is paid (months), with the period words taken out. */
-function installmentPeriod(hay) {
+function installmentPeriod(text) {
+  const hay = text.replace(/(\d)(k|m)(?= )/g, "$1 $2"); // "120k" reads as "120 k"
   for (const [months, words] of PERIOD_WORDS) {
     const around = [
       new RegExp(`( و?${WORD}) ${words}(?= )`), // "قسط ربع سنوي 120 الف"

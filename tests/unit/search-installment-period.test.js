@@ -11,7 +11,10 @@ test.each([
   ["قسط نص سنوي 240 ألف", 40000],
   ["قسط سنوي 480 ألف", 40000],
   ["قسط 40 ألف", 40000],
-  ["قسط شهري 40000", 40000]
+  ["قسط شهري 40000", 40000],
+  ["installment 120k every 3 months", 40000],
+  ["installment 120k per quarter", 40000],
+  ["installment 240k half yearly", 40000]
 ])("%s", (text, monthly) => {
   expect(Q.fallbackParse(text).filters.max_installment).toBe(monthly);
 });
