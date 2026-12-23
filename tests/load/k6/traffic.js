@@ -1,5 +1,5 @@
 // tests/load/k6/traffic.js — Load test only: brokers using WehdatHub in a busy hour. Each virtual user is one online broker.
-// Per hour an online broker opens Today or the units list 3 times, searches 6, opens a unit 10, updates a lead 4, adds a unit with
+// Per hour an online broker opens Today or the units list 3 times, the phone app's Home (with its Today list) 4 times, searches 6, opens a unit 10, updates a lead 4, adds a unit with
 // AI 1 (and saves it), sends a voice note 0.5, uploads a photo 2 and makes a flyer 0.3; owners and managers also open the dashboard twice,
 // import an Excel sheet of 20 units 0.2 and a WhatsApp group chat of 8 posts 0.5 (read by rules, no AI).
 // Env: BASE (server address), VUS (online brokers), DURATION (e.g. 10m), LABEL (names the summary file), USERS (users.json path),
@@ -16,7 +16,7 @@ const limited = new Counter("rate_limited");
 const flyerBusy = new Rate("flyer_busy");
 const flowFailed = new Rate("flow_failed"); // a save or an import that did not finish as a person would expect
 
-const ROUTES = ["today", "units list", "search", "unit", "lead", "lead note", "lead contacted", "unit form", "add unit with AI", "save unit", "excel upload", "excel apply", "group upload", "group apply", "import status", "telegram voice", "telegram photo", "flyer", "dashboard"];
+const ROUTES = ["app home", "app today", "today", "units list", "search", "unit", "lead", "lead note", "lead contacted", "unit form", "add unit with AI", "save unit", "excel upload", "excel apply", "group upload", "group apply", "import status", "telegram voice", "telegram photo", "flyer", "dashboard"];
 
 export const options = {
   scenarios: { brokers: { executor: "constant-vus", vus: Number(__ENV.VUS || 10), duration: __ENV.DURATION || "2m", gracefulStop: "30s" } },
@@ -42,7 +42,7 @@ export const options = {
 const SMOKE = __ENV.SMOKE === "1";
 const SEARCHES = ["شقة 3 غرف", "فيلا للبيع", "شقة للايجار", "Compound 12", "دوبلكس", "شقة 150 متر", "ستوديو", "مكتب للايجار"];
 const ACTIONS = [
-  ["today", 3], ["search", 6], ["unit", 10], ["lead", 4], ["ai_add", 1], ["voice", 0.5], ["photo", 2], ["flyer", 0.3], ["dashboard", 2],
+  ["today", 3], ["app_home", 4], ["search", 6], ["unit", 10], ["lead", 4], ["ai_add", 1], ["voice", 0.5], ["photo", 2], ["flyer", 0.3], ["dashboard", 2],
   ["excel_import", 0.2], ["group_import", 0.5]
 ];
 const MANAGERS_ONLY = new Set(["dashboard", "excel_import", "group_import"]);
@@ -62,6 +62,9 @@ function record(res, kind) {
 const get = (path, kind, name) => record(http.get(`${BASE}${path}`, { tags: { kind, name }, redirects: 3 }), kind);
 const post = (path, body, kind, name, u) =>
   record(http.post(`${BASE}${path}`, body, { tags: { kind, name }, redirects: 0, headers: typeof body === "string" ? { "X-CSRF-Token": u.csrf, "Content-Type": "application/x-www-form-urlencoded" } : { "X-CSRF-Token": u.csrf } }), kind);
+
+// The phone app: the same session as a Bearer token, no cookie.
+const api = (u, path, name) => record(http.get(`${BASE}/api/v1${path}`, { tags: { kind: "page", name }, headers: { Authorization: `Bearer ${u.sid}` } }), "page");
 
 let flowsLogged = 0;
 function flow(name, ok, res) { // name the first few flows that went wrong, so a red smoke run says which step
@@ -99,6 +102,11 @@ function tgUpdate(u, fields) {
 
 const DO = {
   today: (u) => (Math.random() < 0.5 ? get("/app/", "page", "today") : get(`/app/units?page=${1 + Math.floor(Math.random() * 3)}`, "page", "units list")),
+  app_home: (u) => {
+    const home = api(u, "/today/home", "app home");
+    flow("app home", home.status === 200, home);
+    api(u, "/today", "app today");
+  },
   search: () => get(`/app/search?q=${encodeURIComponent(any(SEARCHES))}`, "search", "search"),
   unit: (u) => get(`/app/units/${any(u.units)}`, "page", "unit"),
   lead: (u) => {

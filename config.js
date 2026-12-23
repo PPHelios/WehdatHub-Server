@@ -161,6 +161,11 @@ function loadConfig(env = process.env) {
       maxQueue: int(env.FLYER_MAX_QUEUE, 12),
       timeoutMs: int(env.FLYER_TIMEOUT_MS, 45000)
     },
+    // The full units export is built in a worker thread too (lib/excel.js).
+    excel: {
+      worker: env.EXCEL_WORKER ? env.EXCEL_WORKER !== "false" : env.NODE_ENV !== "test",
+      timeoutMs: int(env.EXCEL_TIMEOUT_MS, 60000)
+    },
     // Message credits (1 credit = 1 WhatsApp message the bot sends) and their ceilings.
     credits: {
       monthly: int(env.WA_CREDITS_MONTHLY, 4000),

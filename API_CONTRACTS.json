@@ -1132,6 +1132,7 @@
     },
     "lib/excel.js": {
       "buildAgencyInventoryWorkbook": ["params"],
+      "buildInventoryOffThread": ["params"],
       "sanitizeCellValue": ["val"]
     },
     "lib/failureInfo.js": {
@@ -1220,6 +1221,7 @@
       "formatPhone": ["raw"]
     },
     "lib/flyerWorker.js": {},
+    "lib/excelWorker.js": {},
     "lib/formChecks.js": {
       "ownerBlockers": ["listing", "body", "lang", "params"],
       "changesOf": ["existing", "next", "lang"],
@@ -1627,6 +1629,7 @@
       "thumbUrl": ["value"],
       "uploadThumb": ["storagePath", "buffer", "timings"],
       "createSignedUpload": ["storagePath"],
+      "listFiles": ["prefix", "token"],
       "objectInfo": ["keyOrUrl"],
       "downloadListingImage": ["keyOrUrl"],
       "uploadListingImage": ["agencyId", "storagePath", "buffer", "timings"],
@@ -3034,6 +3037,13 @@
       "refresh": ["pool"],
       "ensureLoaded": ["pool"],
       "reset": []
+    },
+    "services/sessionCleanup.js": {
+      "PLAN_KEEP_DAYS": "Number",
+      "APPLIED_KEEP_DAYS": "Number",
+      "SESSION_KEEP_DAYS": "Number",
+      "cleanup": ["pool", "params"],
+      "cleanupJob": []
     },
     "services/sheetSync.js": {
       "setLink": ["pool", "actor", "projectId", "params"],

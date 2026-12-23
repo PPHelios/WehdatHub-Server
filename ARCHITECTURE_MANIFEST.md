@@ -181,6 +181,7 @@
 | `221_referral_rewards.sql` | `referral_rewards`: one row per rewarded (or over the yearly limit) invite, with what the invited agency paid (`services/referrals.js`). |
 | `222_helper_action_ai_started.sql` | `helper_actions.ai_started_at` (the charge stays from here on) and `picking_until` (a choice is being answered) (`services/helperActions.js`). |
 | `223_account_deletion_confirmed.sql` | `account_deletion_requests.confirmed_at`: closed at once, or confirmed by the agency owner with a code; the 30 days run from it (`services/accountDeletion.js`). |
+| `225_speed_indexes.sql` | Indexes `lead_events (agency_id, created_at)` and `listings (updated_at, id)` for the recent-activity reads and the match sweep. |
 | `205_owner_confirm.sql` | "Ask the owner" links: the owner's answer and the agency's decision (`services/ownerConfirm.js`, `web/routes/ownerConfirm.js`, `api/ownerConfirm.js`). |
   | `206_team_invites.sql` | `team_invites`: an invite to a number with its own live account waits for consent. `brokers.prior_broker_id`: the account reopened when the person leaves the team. |
   | `207_review_items.sql` | `review_items` and `review_shares`: what a broker shared into the app and has not saved yet (private to them, kept 30 days). `unit_photo_uploads.review_item_id`: photos the item holds past the 24-hour clean-up. |

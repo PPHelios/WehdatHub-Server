@@ -200,3 +200,17 @@ test("without a private bucket internal files stay where they were", async () =>
   expect(await Storage.copyForPrivacy("ag/doc.jpg", true)).toBe("ag/doc.jpg");
   expect(Storage.photoUrl("private/ag/doc.jpg")).toBeNull();
 });
+
+test("listFiles reads one page of the bucket and refuses a failed answer", async () => {
+  global.fetch = jest.fn(async (req) => {
+    calls.push({ url: typeof req === "string" ? req : req.url });
+    return new Response(`<?xml version="1.0"?><ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>a&amp;b=</NextContinuationToken>
+      <Contents><Key>listings/a/x&#39;1.jpg</Key><LastModified>2026-12-01T10:00:00.000Z</LastModified><Size>12</Size></Contents></ListBucketResult>`, { status: 200 });
+  });
+  expect(await Storage.listFiles("listings/", "t1")).toEqual({ files: [{ key: "listings/a/x'1.jpg", size: 12, modified: new Date("2026-12-01T10:00:00.000Z") }], next: "a&b=" });
+  const url = new URL(calls[0].url);
+  expect(url.pathname).toBe("/media");
+  expect(Object.fromEntries(url.searchParams)).toMatchObject({ "list-type": "2", prefix: "listings/", "continuation-token": "t1" });
+  global.fetch = jest.fn(async () => new Response("<Error/>", { status: 403 }));
+  await expect(Storage.listFiles("listings/")).rejects.toThrow("R2 list 403");
+});

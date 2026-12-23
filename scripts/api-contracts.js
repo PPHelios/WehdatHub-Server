@@ -61,7 +61,7 @@ function typeName(v) {
 
 // Worker-thread entry points run their own code when loaded (they listen on parentPort) and export nothing,
 // so they are listed with an empty contract and never required here.
-const WORKER_ENTRIES = new Set(["lib/flyerWorker.js"]);
+const WORKER_ENTRIES = new Set(["lib/flyerWorker.js", "lib/excelWorker.js"]);
 
 /** The contract entry of one module: export name → parameter names (functions) or a type name. */
 function describeModule(relPath) {

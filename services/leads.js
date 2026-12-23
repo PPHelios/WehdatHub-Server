@@ -1256,6 +1256,11 @@ const HOME_SHOWING_AT = `COALESCE(
       CASE WHEN l.follow_up_status = 'open' AND l.follow_up_kind = 'viewing' AND l.stage NOT IN ${Stages.CLOSED_SQL}
         THEN l.next_follow_up_at END)`;
 
+// The same moment worked out once per lead (OFFSET 0 keeps Postgres from copying it into every place that reads sh.at).
+const SHOWING_ONCE = ` LEFT JOIN LATERAL (SELECT ${HOME_SHOWING_AT} AS at OFFSET 0) sh ON TRUE`;
+/** FROM_LEADS, with sh.at when one of the filters is a showing tab (tabWhere reads it). */
+const fromLeads = (...filters) => FROM_LEADS + (filters.some((f) => f?.viewingTab) ? SHOWING_ONCE : "");
+
 async function openShowingAt(pool, agencyId, leadId) {
   const { rows: [row] } = await pool.query(
     `SELECT ${HOME_SHOWING_AT} AS at FROM leads l WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.id = $2`,
@@ -1279,17 +1284,17 @@ async function findByName(pool, actor, name) {
   return require("../domain/assistantRouter").findMatchingBrokers(await visibleNames(pool, actor), name);
 }
 
-/** The tab part of a lead filter (stage, no next step, overdue, due today), added to `where`. */
+/** The tab part of a lead filter (stage, no next step, overdue, due today), added to `where`. A viewingTab needs fromLeads(f). */
 function tabWhere(f, now, where, add) {
   if (f.viewingTab) {
     if (f.viewingTab === "today") {
-      add(HOME_SHOWING_AT + " >= ?", now.toISOString(), where);
-      add(HOME_SHOWING_AT + " < ?", Stages.cairoDayAt(now, 1, 0).toISOString(), where);
+      add("sh.at >= ?", now.toISOString(), where);
+      add("sh.at < ?", Stages.cairoDayAt(now, 1, 0).toISOString(), where);
     } else if (f.viewingTab === "soon") {
       // The next hour, both ends included (the Home reminder).
-      add(HOME_SHOWING_AT + " >= ?", now.toISOString(), where);
-      add(HOME_SHOWING_AT + " <= ?", new Date(now.getTime() + 60 * 60_000).toISOString(), where);
-    } else add(HOME_SHOWING_AT + " < ?", now.toISOString(), where); // "overdue", and any other value
+      add("sh.at >= ?", now.toISOString(), where);
+      add("sh.at <= ?", new Date(now.getTime() + 60 * 60_000).toISOString(), where);
+    } else add("sh.at < ?", now.toISOString(), where); // "overdue", and any other value
   }
   // Viewing follow-ups belong to the viewing tabs, so the call and follow-up tabs keep only call follow-ups.
   if (f.callsOnly || ((f.overdue || f.dueToday) && !f.anyKind && !f.followKind)) where.push("COALESCE(l.follow_up_kind, 'call') = 'call'");
@@ -1420,7 +1425,7 @@ async function queueByBroker(pool, actor, f, { now = new Date() } = {}) {
   tabWhere(f, now, where, add);
   searchWhere(f, where, add, now, false);
   const { rows } = await pool.query(
-    `SELECT l.assigned_broker_id AS id, a.name, count(*)::int AS count ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")}
+    `SELECT l.assigned_broker_id AS id, a.name, count(*)::int AS count ${fromLeads(f)} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")}
       GROUP BY l.assigned_broker_id, a.name`,
     args
   );
@@ -1458,14 +1463,14 @@ async function countTabs(pool, actor, f, tabs, { now = new Date(), oldest = null
   const cols = names.map((t, i) => {
     const tw = [];
     // Bind queue predicates to the individual count, not the whole dashboard.
-    if (tabs[t].queue) searchWhere({ queue: tabs[t].queue }, tw, (sql, value) => add(sql, value, tw), now);
+    if (tabs[t].queue) searchWhere({ queue: tabs[t].queue, windowFrom: tabs[t].windowFrom }, tw, (sql, value) => add(sql, value, tw), now);
     tabWhere({ ...tabs[t], windowFrom: f.windowFrom }, now, tw, add);
     const cond = tw.length ? tw.join(" AND ") : "TRUE";
     const col = oldest?.[t];
     if (col && !OLDEST_COLUMNS.has(col)) throw new Error(`countTabs: unknown oldest column ${col}`);
     return `count(*) FILTER (WHERE ${cond})::int AS t${i}${col ? `, min(l.${col}) FILTER (WHERE ${cond}) AS o${i}` : ""}`;
   });
-  const { rows } = await pool.query(`SELECT ${cols.join(", ")} ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")}`, args);
+  const { rows } = await pool.query(`SELECT ${cols.join(", ")} ${fromLeads(...Object.values(tabs))} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")}`, args);
   const out = Object.fromEntries(names.map((t, i) => [t, rows[0][`t${i}`]]));
   if (oldest) names.forEach((t, i) => { if (oldest[t]) out[`${t}Oldest`] = rows[0][`o${i}`] ? new Date(rows[0][`o${i}`]).toISOString() : null; });
   return out;
@@ -1473,7 +1478,7 @@ async function countTabs(pool, actor, f, tabs, { now = new Date(), oldest = null
 
 /**
  * Pages of 20, newest activity first. Brokers see only their own leads; managers all, with a broker filter.
- * @param {Object} f - { q (name, phone digits or L- ref), stage, kind, source, brokerId ("none" = unassigned), noNextStep, overdue, dueToday, offset, limit }
+ * @param {Object} f - { noTotal: skip the count when only the rows are read; q (name, phone digits or L- ref), stage, kind, source, brokerId ("none" = unassigned), noNextStep, overdue, dueToday, offset, limit }
  */
 async function listLeads(pool, actor, f = {}, { now = new Date() } = {}) {
   const { where, args, add } = scopeWhere(actor, await LeadScope.open(pool, actor), f);
@@ -1490,9 +1495,9 @@ async function listLeads(pool, actor, f = {}, { now = new Date() } = {}) {
     const { rows } = await pool.query(
       `SELECT l.ref, l.name, l.stage, l.version, l.assigned_broker_id, a.name AS broker_name,
               ${f.showingRows === "agenda" && f.brokerId === actor.id ? "l.phone_e164," : ""}
-              ${HOME_SHOWING_AT} AS at,
+              sh.at AS at,
               sv.id AS viewing_id, sv.status AS viewing_status, sv.place AS viewing_place, su.code AS viewing_unit_code
-       ${FROM_LEADS}
+       ${fromLeads(f)}
        LEFT JOIN LATERAL (
          SELECT v.id, v.status, v.place, v.listing_id FROM viewings v
           WHERE v.agency_id = l.agency_id AND v.lead_id = l.id AND v.status = ANY(${openParam}::text[])
@@ -1507,12 +1512,12 @@ async function listLeads(pool, actor, f = {}, { now = new Date() } = {}) {
   }
   // Counts only (the app's tab numbers): the same filters, no rows.
   if (f.countOnly) {
-    const { rows } = await pool.query(`SELECT count(*)::int AS n ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")}`, args);
+    const { rows } = await pool.query(`SELECT count(*)::int AS n ${fromLeads(f)} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")}`, args);
     return { total: rows[0].n };
   }
   // Every matching lead id, no page cap: for counts that join other tables (helperAnswers).
   if (f.idsOnly) {
-    const { rows } = await pool.query(`SELECT l.id ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")}`, args);
+    const { rows } = await pool.query(`SELECT l.id ${fromLeads(f)} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")}`, args);
     return { ids: rows.map((r) => r.id) };
   }
   const limit = Math.min(Math.max(parseInt(f.limit, 10) || PAGE, 1), 100);
@@ -1522,10 +1527,11 @@ async function listLeads(pool, actor, f = {}, { now = new Date() } = {}) {
     ? (f.queue === "overdue" || f.oldestFirst === "next_follow_up_at" ? "l.next_follow_up_at, l.ref" : "l.created_at, l.ref")
     : "l.last_activity_at DESC, l.ref DESC";
   const { rows } = await pool.query(
-    `SELECT ${LEAD_COLS} ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")} ORDER BY ${order} LIMIT ${limit + 1} OFFSET ${offset}`,
+    `SELECT ${LEAD_COLS} ${fromLeads(f)} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")} ORDER BY ${order} LIMIT ${limit + 1} OFFSET ${offset}`,
     args
   );
-  const total = (await pool.query(`SELECT count(*)::int AS n ${FROM_LEADS} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")}`, args)).rows[0].n;
+  if (f.noTotal) return { rows: rows.slice(0, limit), more: rows.length > limit };
+  const total = (await pool.query(`SELECT count(*)::int AS n ${fromLeads(f)} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")}`, args)).rows[0].n;
   return { rows: rows.slice(0, limit), more: rows.length > limit, total };
 }
 

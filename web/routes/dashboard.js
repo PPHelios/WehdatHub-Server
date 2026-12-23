@@ -961,7 +961,13 @@ function register(web, { pool, page }) {
     }
     const { rows: listings } = await pool.query("SELECT * FROM listings WHERE " + Vis.units("listings") + " AND agency_id = $1 AND status = 'active' ORDER BY created_at DESC", [broker.agency_id]);
     const { rows: agencies } = await pool.query("SELECT * FROM agencies WHERE id = $1", [broker.agency_id]);
-    const buf = await require("../../lib/excel").buildAgencyInventoryWorkbook({ listings, agency: agencies[0], broker, lang: langOf(req) });
+    let buf;
+    try {
+      buf = await require("../../lib/excel").buildInventoryOffThread({ listings, agency: agencies[0], broker, lang: langOf(req) });
+    } catch (err) {
+      if (err.code !== "QUEUE_FULL") throw err;
+      return res.status(503).set("Retry-After", "30").type("text/plain").send(L(langOf(req), "في ملفات تانية بتتجهز دلوقتي. جرّب تاني بعد شوية.", "Other exports are being prepared right now. Try again shortly."));
+    }
     logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, operation_type: "command_inventory_export", status: "success", total_duration_ms: Date.now() - t0, metadata: { channel: "web", rowsCount: listings.length } });
     return res
       .set({ "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="Inventory_${new Date().toISOString().slice(0, 10)}.xlsx"` })
