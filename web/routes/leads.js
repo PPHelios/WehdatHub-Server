@@ -190,7 +190,10 @@ ${button({ label: L(lang, "مجاش", "No show"), size: "sm", variant: "quiet", 
 /** What a Home live-card button did, in one line: { notice, bad }. A conflict means someone changed the lead; the card refreshes. */
 function homeResult(r, path, outcome, ref, lang) {
   if (r.ok || r.unchanged) {
-    if (path === "contacted") return { notice: outcome === "no_answer" ? L(lang, `${ref}: ما ردش.`, `${ref}: no answer.`) : L(lang, `اتسجل إنك كلمت ${ref}.`, `Marked ${ref} as called.`), bad: false };
+    if (path === "undo") return { notice: L(lang, "اتلغى.", "Undone."), bad: false };
+    const undo = r.eventId ? { undo: { url: `/app/leads/${ref}/undo`, event: String(r.eventId), label: L(lang, "رجّعها", "Undo") } } : {};
+    if (path === "follow-up/done") return { notice: L(lang, `${ref}: المتابعة خلصت.`, `${ref}: follow-up done.`), bad: false, ...undo };
+    if (path === "contacted") return { notice: outcome === "no_answer" ? L(lang, `${ref}: ما ردش.`, `${ref}: no answer.`) : L(lang, `اتسجل إنك كلمت ${ref}.`, `Marked ${ref} as called.`), bad: false, ...undo };
     return { notice: L(lang, `${ref} اتسلّم.`, `${ref} assigned.`), bad: false };
   }
   if (r.conflict) return { notice: L(lang, `${ref} اتعدل من مكان تاني. القائمة اتحدّثت؛ جرّب تاني.`, `${ref} was changed elsewhere. The list is updated; try again.`), bad: true };
@@ -1074,7 +1077,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
         return res.redirect(303, `/app/leads/board?${params}#col-${(r.lead || lead).stage}`);
       }
       // Home's live card posting in place (htmx): no page back, the sections refresh themselves and one line says what happened.
-      if (req.body.home === "1" && req.get("HX-Request") === "true" && ["contacted", "assign", "claim"].includes(path)) {
+      if (req.body.home === "1" && req.get("HX-Request") === "true" && ["contacted", "assign", "claim", "follow-up/done", "undo"].includes(path)) {
         return homeChanged(res, homeResult(r, path, req.body.outcome, Card.refLabel((r.lead || lead).ref), lang));
       }
       // One-click buttons on a list row: back to that list with a one-line result.

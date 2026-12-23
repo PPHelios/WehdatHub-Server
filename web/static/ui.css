@@ -1942,9 +1942,9 @@ main #my-tasks .task[data-next-viewing] { background: var(--mint-fill); border: 
 #my-tasks .muted { display: block; font-size: var(--t-caption); }
 #my-tasks .ui-dot { font-size: inherit; font-weight: 500; white-space: normal; }
 #my-tasks .ui-dot::before { display: none; }
-#my-tasks .agenda-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 10px; background: var(--mint-fill); color: var(--mint); }
-#my-tasks .agenda-icon.ok { background: var(--c-agenda-ok-soft); color: var(--c-agenda-ok-ink); }
-#my-tasks .agenda-icon.bad { background: var(--bad-soft); color: var(--bad-ink); }
+:is(#my-tasks, #start-here) .agenda-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 10px; background: var(--mint-fill); color: var(--mint); }
+:is(#my-tasks, #start-here) .agenda-icon.ok { background: var(--c-agenda-ok-soft); color: var(--c-agenda-ok-ink); }
+:is(#my-tasks, #start-here) .agenda-icon.bad { background: var(--bad-soft); color: var(--bad-ink); }
 #my-tasks [data-next-viewing] .agenda-icon { background: var(--action-fill,var(--brand-grad)); color: var(--on-brand); }
 #my-tasks [data-next-viewing] .muted { color: var(--mint); }
 #my-tasks .actions { gap: 6px; }
@@ -1976,7 +1976,7 @@ main .today-info a.listrow { margin: 0; padding: 8px; background: transparent; }
   .home-performance .metric-spark { width: 12vw; }
   .home-performance span { font-size: var(--t-caption); }
   .home-controls .ui-seg a,.agenda-tabs.ui-seg a { padding-inline: 9px; min-height: 38px; }
-  #my-tasks .agenda-icon { display: none; }
+  :is(#my-tasks, #start-here) .agenda-icon { display: none; }
   #my-tasks .actions { gap: 3px; }
   #my-tasks .ui-iconbtn { width: 38px; height: 40px; }
   main #my-tasks .task { padding-inline: 4px; }
@@ -2258,3 +2258,11 @@ details.ui-card.is-collapsible[open] > summary { margin-block-end: var(--ui-3); 
   main .ui-btn.sm, .ui-seg a, .ui-periods > a, nav.seg[data-period-tabs] > a, .chipbar a, .ui-chip, .ui-filter-links a { min-block-size: 44px; }
   main details > summary { min-block-size: 44px; align-content: center; }
 }
+
+/* Home "Start here" (web/todayCards.js startRow): who and why, one button at the end of the line, the rest under "More". */
+.start-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--ui-2); }
+.start-row > a.grow { flex-direction: row; align-items: center; gap: 10px; }
+.start-row > a.grow > span:last-child { display: grid; gap: 2px; min-inline-size: 0; overflow-wrap: anywhere; }
+.start-row > .start-more { grid-column: 1 / -1; }
+.start-more > summary, .start-rest > summary { cursor: pointer; font-size: var(--t-caption); font-weight: 700; color: var(--brand-ink); min-block-size: 28px; align-content: center; }
+.start-rest > .stack { margin-block-start: var(--ui-2); }

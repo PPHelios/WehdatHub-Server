@@ -568,6 +568,17 @@ function register(api, { pool }) {
     return answer(req, res, lead, await Leads.markContacted(pool, req.session.broker, lead.id, { outcome: b.outcome || null, version: versionOf(b) }));
   });
 
+  // Undo of one saved step (the event id an action answered with): the same service as the website's Undo.
+  api.post("/leads/:ref/undo", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    const lead = await load(req, res);
+    if (!lead) return;
+    const eventId = String(req.body?.eventId ?? "");
+    const own = /^\d+$/.test(eventId) && (await pool.query("SELECT 1 FROM lead_events WHERE id = $1 AND agency_id = $2 AND lead_id = $3", [eventId, req.session.broker.agency_id, lead.id])).rows.length;
+    if (!own) return res.status(404).json({ error: "not_found" });
+    return answer(req, res, lead, await Leads.undo(pool, req.session.broker, eventId));
+  });
+
   api.post("/leads/:ref/stage", async (req, res) => {
     if (!(await writeGate(req, res))) return;
     const lead = await load(req, res);

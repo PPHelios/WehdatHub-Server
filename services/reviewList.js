@@ -122,6 +122,9 @@ async function list(pool, broker) {
   return withPhotos(pool, rows);
 }
 
+/** How many items wait for the broker. */
+const count = async (pool, broker) => (await pool.query("SELECT count(*)::int AS n FROM review_items WHERE broker_id = $1 AND agency_id = $2 AND status = 'waiting'", [broker.id, broker.agency_id])).rows[0].n;
+
 /** One waiting item of this broker, or null. */
 async function get(pool, broker, id) {
   const item = await findWaiting(pool, broker, id);
@@ -184,4 +187,4 @@ async function purgeOld(pool, { now = new Date() } = {}) {
   return { reviewItemsPurged: r.rowCount };
 }
 
-module.exports = { add, list, get, move, markSaved, remove, restore, purgeOld, isId, WAITING_DAYS, JOIN_MS };
+module.exports = { add, list, count, get, move, markSaved, remove, restore, purgeOld, isId, WAITING_DAYS, JOIN_MS };

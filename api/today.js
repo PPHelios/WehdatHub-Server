@@ -2,16 +2,21 @@
 "use strict";
 
 const Today = require("../services/today");
+const DailyList = require("../services/dailyList");
+const Swallow = require("../lib/swallow");
 const ReadCaps = require("../lib/readCaps");
 const { onboardingOf } = require("./auth");
 
 function register(api, { pool }) {
   api.get("/today/home", async (req, res) => {
-    const [home, onboarding] = await Promise.all([
-      Today.home(pool, req.session.broker, new Date(), { window: ["today", "week", "month"].includes(req.query.window) ? req.query.window : "week", scope: String(req.query.scope || "") || null }),
-      onboardingOf(pool, req.session.broker)
+    const scope = String(req.query.scope || "") || null;
+    const now = new Date();
+    const [home, onboarding, start] = await Promise.all([
+      Today.home(pool, req.session.broker, now, { window: ["today", "week", "month"].includes(req.query.window) ? req.query.window : "week", scope }),
+      onboardingOf(pool, req.session.broker),
+      DailyList.forHome(pool, req.session.broker, now, scope).catch(Swallow.logged(pool, "today.start", null))
     ]);
-    return res.json({ ...home, onboarding });
+    return res.json({ ...home, onboarding, start: DailyList.withoutLive(start, home.liveLeads) });
   });
   api.get("/today/overdue-units", async (req, res) => {
     const { broker } = req.session;

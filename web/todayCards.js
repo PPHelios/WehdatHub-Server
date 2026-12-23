@@ -3,6 +3,7 @@
 "use strict";
 
 const { html } = require("./html");
+const Kit = require("./views/kit");
 const { icon } = require("./icons");
 const { monthPeriods, seg } = require("./views/ui");
 const { statusForm } = require("./views/units");
@@ -210,4 +211,48 @@ function liveLeadsCard(live, en, csrf = "", scope = "", back = "") {
     ${live.more ? html`<a class="ui-btn quiet sm" href="/app/leads?queue=${live.kind === "assign" ? "unassigned" : "uncontacted"}">${en ? `${live.more} more` : `${live.more} كمان`}</a>` : ""}`);
 }
 
-module.exports = { liveLeadsCard, moneyText, priorities, render, oldUnitsCard, performance };
+
+const START_ICON = { late_call: "phone", call: "phone", new: "leads", hot: "star", late_showing: "calendar", showing: "calendar", matches: "units", broker: "team", unit: "units", review: "inbox" };
+const SHOWN_FIRST = 5;
+
+/** Where a "Start here" row opens, and its button (services/dailyList.js). */
+function startLinks(it) {
+  if (it.kind === "broker") return { open: `/app/leads?tab=overdue_calls&broker=${it.broker}`, go: `/app/leads?tab=overdue_calls&broker=${it.broker}` };
+  if (it.kind === "review") return { open: "/app/review", go: "/app/review" };
+  if (it.kind === "unit") return { open: url(it.code), go: url(it.code) };
+  const lead = `/app/leads/${encodeURIComponent(it.ref)}`;
+  return { open: lead, go: it.action === "call" ? `tel:+${it.phone}` : it.action === "result" ? `${lead}#viewing` : it.action === "matches" ? `${lead}#requests` : lead };
+}
+
+/** One row: who, why, one button. What finishes it (and WhatsApp) sits under "More". */
+function startRow(it, { en, csrf, back }) {
+  const { open, go } = startLinks(it);
+  const lead = `/app/leads/${encodeURIComponent(it.ref || "")}`;
+  const post = (path, label, extra = "") => html`<form method="post" action="${lead}/${path}" hx-post="${lead}/${path}" hx-swap="none"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${it.version}"><input type="hidden" name="home" value="1"><input type="hidden" name="back_to" value="${back}">${extra}${Kit.button({ label, variant: "quiet", size: "sm" })}</form>`;
+  const more = [
+    it.done === "contacted" ? html`${post("contacted", en ? "I reached them" : "كلمته")}${post("contacted", en ? "No answer" : "مردش", html`<input type="hidden" name="outcome" value="no_answer">`)}` : "",
+    it.done === "follow_up" ? post("follow-up/done", en ? "Done" : "خلصت") : "",
+    it.phone ? Kit.button({ href: `https://wa.me/${it.phone}`, label: en ? "WhatsApp" : "واتساب", icon: "chat", variant: "quiet", size: "sm", attrs: { target: "_blank", rel: "noopener" } }) : ""
+  ].filter((x) => String(x));
+  return html`<article class="ui-card task start-row" data-start="${it.id}">
+    <a class="grow" href="${open}"><span class="agenda-icon ${it.tone}">${icon(START_ICON[it.kind] || "leads", 17)}</span><span><b><bdi>${it.name}</bdi></b><span class="muted"><bdi>${it.reason}</bdi></span></span></a>
+    ${Kit.button({ href: go, label: it.actionLabel, size: "sm", data: { "start-action": it.action } })}
+    ${more.length ? html`<details class="start-more"><summary>${en ? "More" : "المزيد"}</summary><div class="ui-row">${more}</div></details>` : ""}
+  </article>`;
+}
+
+/** The first rows in view, the rest one tap away. */
+function startRows(start, o) {
+  const rows = start.items.map((it) => startRow(it, o));
+  const rest = rows.slice(SHOWN_FIRST);
+  return html`${rows.slice(0, SHOWN_FIRST)}${rest.length ? html`<details class="start-rest"><summary>${o.en ? `${rest.length} more` : `${rest.length} كمان`}</summary><div class="stack">${rest}</div></details>` : ""}`;
+}
+
+/** "Start here" for those with no agenda of their own on screen: late leads by broker (managers, team leads), or data entry's work. */
+function startHere(start, o) {
+  if (!start || start.failed || !start.items.length) return "";
+  const title = start.kind === "brokers" ? (o.en ? "Late calls by broker" : "المكالمات المتأخرة لكل بروكر") : o.en ? "Start here" : "ابدأ من هنا";
+  return html`<section class="stack" id="start-here" data-start-here data-today hx-get="${o.back}" hx-select="[data-today]" hx-trigger="homeChanged from:body" hx-swap="outerHTML"><h2 tabindex="-1">${title}</h2>${startRows(start, o)}</section>`;
+}
+
+module.exports = { startHere, startRows, liveLeadsCard, moneyText, priorities, render, oldUnitsCard, performance };

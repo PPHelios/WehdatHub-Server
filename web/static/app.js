@@ -969,7 +969,7 @@
   var EN = document.documentElement.lang === "en";
   // One message style (a toast above the bottom bar) for short results and for errors.
   var toastTimer = null;
-  function toast(text, bad) {
+  function toast(text, bad, action) {
     var box = document.querySelector("[data-toast-box]");
     if (!box || !text) return;
     // Unhide first, then set the text: a live region announces text changed after it is shown.
@@ -977,8 +977,16 @@
     box.setAttribute("role", bad ? "alert" : "status");
     box.hidden = false;
     box.textContent = text;
+    if (action) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "ui-btn quiet sm";
+      b.textContent = action.label;
+      b.addEventListener("click", action.run);
+      box.appendChild(b);
+    }
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { box.hidden = true; }, bad ? 6000 : 4000);
+    toastTimer = setTimeout(function () { box.hidden = true; }, action ? 8000 : bad ? 6000 : 4000);
   }
   window.whToast = toast;
   document.addEventListener("click", function (e) {
@@ -2480,7 +2488,11 @@
   var pending = null;
   document.body.addEventListener("homeChanged", function (e) {
     var d = (e && e.detail) || {};
-    if (d.notice && window.whToast) window.whToast(d.notice, !!d.bad);
+    var undo = d.undo && window.htmx ? { label: d.undo.label, run: function () {
+      var t = document.querySelector("[data-today] input[name=_csrf], input[name=_csrf]");
+      window.htmx.ajax("POST", d.undo.url, { swap: "none", source: document.body, values: { _csrf: t ? t.value : "", event: d.undo.event, home: "1" } });
+    } } : null;
+    if (d.notice && window.whToast) window.whToast(d.notice, !!d.bad, undo);
     var from = document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-live-leads], [data-today], [data-home-priorities]");
     pending = from ? (from.hasAttribute("data-live-leads") ? "[data-live-leads]" : from.hasAttribute("data-today") ? "[data-today]" : "[data-home-priorities]") : null;
   });

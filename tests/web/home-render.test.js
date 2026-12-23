@@ -98,7 +98,7 @@ test("Today pages through personal tasks without routing the next page to overdu
   await h.query(`INSERT INTO leads (agency_id, ref, name, phone_e164, phones, lawful_basis, stage, source, assigned_broker_id, follow_up_kind, follow_up_status, next_follow_up_at)
     SELECT $1, 5000 + n, 'Task ' || n, '+2011' || lpad(n::text, 8, '0'), ARRAY['+2011' || lpad(n::text, 8, '0')], 'client_request', 'new', 'manual', $2, 'call', 'open', now() - interval '4 days'
     FROM generate_series(1, 12) n`, [h.AGENCY_A, h.BROKERS.broker.id]);
-  const first = await agent.get("/app/").expect(200);
+  const first = await agent.get("/app/?agenda=calls").expect(200);
   const next = first.text.match(/href="([^"]+tasks=1#my-tasks)"/);
   expect(next).toBeTruthy();
   const second = await agent.get(next[1].replaceAll("&amp;", "&").split("#")[0]).expect(200);
@@ -219,7 +219,7 @@ test("Home phase 6: the live card posts in place, keeps the Home address, and ev
   expect(done.status).toBe(204);
   expect(done.headers["cache-control"]).toContain("no-store");
   const event = JSON.parse(done.headers["hx-trigger"]).homeChanged;
-  expect(event).toEqual({ notice: expect.stringContaining(ref), bad: false });
+  expect(event).toMatchObject({ notice: expect.stringContaining(ref), bad: false, undo: { url: expect.stringContaining("/undo") } });
   // The same press again with the old version: the lead changed, so it says so and the card refreshes.
   const stale = await agent.post(`/app/leads/${ref}/contacted`).set("HX-Request", "true").type("form")
     .send({ _csrf: csrf, version, home: "1", back_to: "/app/" });
