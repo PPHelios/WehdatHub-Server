@@ -26,6 +26,8 @@ module.exports = {
     objects.set(pathOf(storagePath), buffer);
     return pathOf(storagePath);
   },
+  copyForPrivacy: async (value) => value, // no private bucket in the fake
+  hasPrivateBucket: false,
   photoUrl: (value) => {
     if (!value || typeof value !== "string") return null;
     if (/^https?:\/\//i.test(value)) return value;

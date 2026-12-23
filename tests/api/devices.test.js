@@ -110,3 +110,25 @@ test("/config tells the app its Firebase identifiers only when they are set and 
     delete process.env.FIREBASE_CLIENT_CONFIG;
   }
 });
+
+test("alerts go only to phones whose sign-in still stands; signing out of all devices ends every session and phone", async () => {
+  const broker = h.BROKERS.broker;
+  const { privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify({ project_id: "p", client_email: "x@p.iam.gserviceaccount.com", private_key: privateKey.export({ type: "pkcs8", format: "pem" }) });
+  resetConfig();
+  const seen = [];
+  AppPush.setSenderForTests(async (_sa, token) => { seen.push(token); return { ok: true }; });
+  const message = { title: "New lead", url: "/app/leads/L-0001" };
+  const [a, b] = [await login("broker"), await login("broker")];
+  const second = "fcm-second-".padEnd(40, "z");
+  await api().post("/api/v1/devices").set(auth(a)).send({ token: TOKEN, platform: "android" });
+  await api().post("/api/v1/devices").set(auth(b)).send({ token: second, platform: "android" });
+  await api().post("/api/v1/auth/logout").set(auth(a));
+  expect(await AppPush.send(broker, message, { pool: h.pool })).toMatchObject({ ok: true, sent: 1 });
+  expect(seen).toEqual([second]);
+  expect((await api().post("/api/v1/auth/logout-all")).status).toBe(401);
+  const c = await login("broker");
+  expect((await api().post("/api/v1/auth/logout-all").set(auth(c))).body).toEqual({ ok: true, sessions: 2 });
+  for (const t of [b, c]) expect((await api().get("/api/v1/me").set(auth(t))).status).toBe(401);
+  expect((await h.pool.query("SELECT 1 FROM device_tokens")).rows).toHaveLength(0);
+});

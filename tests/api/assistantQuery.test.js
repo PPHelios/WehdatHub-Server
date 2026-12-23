@@ -906,6 +906,23 @@ test("helper billing: an unpaid failed text action can be retried with a new ID"
   expect(rows.map((row) => row.billing_status)).toEqual(["released", "captured"]);
 });
 
+test("helper billing: the same request sent twice at once is answered once and charged once", async () => {
+  const hdr = await auth("broker");
+  const Credits = require("../../services/credits");
+  const assistant = require("../../services/assistantQuery");
+  const spy = jest.spyOn(assistant, "query");
+  try {
+    const send = () => api().post("/api/v1/assistant/query").set(hdr).send({ q: "الفانل عامل إيه؟", mode: "auto", actionId: "act-twice-1" });
+    const both = await Promise.all([send(), send()]);
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    expect(both[0].body.headline).toBe(both[1].body.headline);
+    expect(spy).toHaveBeenCalledTimes(1);
+  } finally {
+    spy.mockRestore();
+  }
+  expect(await Credits.usedThisMonth(h.pool, h.AGENCY_A)).toBe(1);
+});
+
 test("helper billing: /search/voice with actionId reserves 3 credits once and marks transcription free", async () => {
   const hdr = await auth("broker");
   const Credits = require("../../services/credits");
@@ -920,7 +937,7 @@ test("helper billing: /search/voice with actionId reserves 3 credits once and ma
   expect(await Credits.usedThisMonth(h.pool, h.AGENCY_A)).toBe(3);
 });
 
-test("cancelling a transcribed recording releases the unspent voice reservation", async () => {
+test("cancelling a recording after it was written down keeps its credits; a reservation whose AI never started goes back", async () => {
   const hdr = await auth("broker");
   const credits = require("../../services/credits");
   AI.respond(() => "الفانل عامل إيه؟");
@@ -931,7 +948,12 @@ test("cancelling a transcribed recording releases the unspent voice reservation"
   expect(await credits.usedThisMonth(h.pool, h.AGENCY_A, { includeReserved: true })).toBe(3);
   const cancelled = await api().post("/api/v1/assistant/cancel").set(hdr).send({ actionId });
   expect(cancelled.body.ok).toBe(true);
-  expect(await credits.usedThisMonth(h.pool, h.AGENCY_A, { includeReserved: true })).toBe(0);
+  expect(await credits.usedThisMonth(h.pool, h.AGENCY_A, { includeReserved: true })).toBe(3);
+  const actor = h.BROKERS.broker;
+  const HelperActions = require("../../services/helperActions");
+  await HelperActions.begin(h.pool, actor, { actionId: "act-never-ran", channel: "text", requestHash: "hx" });
+  await HelperActions.cancel(h.pool, actor, { actionId: "act-never-ran" });
+  expect(await credits.usedThisMonth(h.pool, h.AGENCY_A, { includeReserved: true })).toBe(3);
 });
 
 test("a named command selects and confirms once on its original charge", async () => {

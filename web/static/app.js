@@ -1,42 +1,6 @@
 // WehdatHub web app client: CSRF header for htmx, offline banner, service worker (scope /app/).
 (function () {
   "use strict";
-  var analytics = document.querySelector('meta[name="web-analytics"]');
-  if (analytics) {
-    var measurementId = analytics.content;
-    var screen = analytics.dataset.screen;
-    var appLocation = location.origin + "/app/";
-    var dataLayer = window.dataLayer = window.dataLayer || [];
-    function tag() { dataLayer.push(arguments); }
-    tag("js", new Date());
-    tag("config", measurementId, {
-      send_page_view: false,
-      allow_google_signals: false,
-      allow_ad_personalization_signals: false,
-      page_location: appLocation,
-      page_referrer: appLocation,
-      page_title: "WehdatHub"
-    });
-    function analyticsEvent(name, fields) {
-      tag("event", name, Object.assign({ send_to: measurementId, surface: "web", screen_name: screen }, fields));
-    }
-    analyticsEvent("page_view");
-    document.addEventListener("submit", function (e) {
-      if (e.target.matches("[data-search-form]")) analyticsEvent("search_started");
-      else if (e.target.matches("#unit-form")) analyticsEvent("unit_save_started");
-      else if (e.target.matches("#lead-form")) analyticsEvent("lead_save_started");
-      else if (e.target.matches('form[action^="/app/import/"][action$="/apply"]')) analyticsEvent("feature_used", { feature: "import_apply_requested" });
-      else if (e.target.matches("[data-share-form]")) analyticsEvent("feature_used", { feature: "client_link_requested" });
-    });
-    document.addEventListener("click", function (e) {
-      if (e.target.closest("[data-share-image], [data-share-media]")) analyticsEvent("feature_used", { feature: "share_tap" });
-    });
-    var googleTag = document.createElement("script");
-    googleTag.async = true;
-    googleTag.referrerPolicy = "no-referrer";
-    googleTag.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(measurementId);
-    document.head.appendChild(googleTag);
-  }
   // Features the agency owner switched off (body[data-ai-off]): their buttons are grayed out with a hint below.
   function grayOutAi(root) {
     var off = (document.body.getAttribute("data-ai-off") || "").split(",");
@@ -195,6 +159,7 @@
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
       navigator.serviceWorker.register("/app/sw.js", { scope: "/app/" }).catch(function () {});
+      syncPush();
     });
   }
 
@@ -218,6 +183,18 @@
     var body = new URLSearchParams(fields);
     return fetch(path, { method: "POST", credentials: "same-origin", headers: { "X-CSRF-Token": meta ? meta.content : "" }, body: body });
   }
+  function sendSub(sub) {
+    return post("/app/push/subscribe", { endpoint: sub.endpoint, p256dh: bytesToB64(sub.getKey("p256dh")), auth: bytesToB64(sub.getKey("auth")) });
+  }
+  // Alerts belong to a sign-in: after a new one, a browser that already allowed them registers again, once.
+  function syncPush() {
+    if (!meta || !("PushManager" in window) || !window.Notification || Notification.permission !== "granted") return;
+    var mark = meta.content.slice(0, 8);
+    try { if (localStorage.getItem("aq-push-for") === mark) return; } catch (e) { return; }
+    navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+      return sub ? sendSub(sub) : null;
+    }).then(function (r) { if (!r || r.ok) localStorage.setItem("aq-push-for", mark); }).catch(function () {});
+  }
   document.addEventListener("click", function (e) {
     var btn = e.target.closest ? e.target.closest("[data-push]") : null;
     if (!btn) return;
@@ -237,7 +214,7 @@
         return reg.pushManager
           .subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(box.getAttribute("data-vapid")) })
           .then(function (sub) {
-            return post("/app/push/subscribe", { endpoint: sub.endpoint, p256dh: bytesToB64(sub.getKey("p256dh")), auth: bytesToB64(sub.getKey("auth")) });
+            return sendSub(sub);
           })
           .then(function (r) { say(r && r.ok ? tr("✅ On.", "✅ اتفتح.") : tr("Could not turn on.", "معرفناش نفتحه.")); });
       });

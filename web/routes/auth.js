@@ -6,6 +6,7 @@ const Kit = require("../views/kit");
 
 const WebAuth = require("../../lib/webAuth");
 const RateLimit = require("../../lib/rateLimit");
+const LoginCodes = require("../../lib/loginCodes");
 const Links = require("../../lib/links");
 const Onboarding = require("../../lib/onboarding");
 const Phone = require("../../domain/phone");
@@ -116,7 +117,7 @@ function waLoginPage({ pre, next, url = null, pollToken, expiresMinutes, lang = 
 }
 
 // Second step for a typed code: the same number and token, then the six digits the bot sent.
-function codeForm({ pre, next, phone, message = null, lang = "ar" }) {
+function codeForm({ pre, next, phone, requestId = "", message = null, lang = "ar" }) {
   return html`<div class="ui-card auth">
   <div class="auth-head">
     <span class="auth-mark" aria-hidden="true">${MARK}</span>
@@ -127,6 +128,7 @@ function codeForm({ pre, next, phone, message = null, lang = "ar" }) {
     <input type="hidden" name="_csrf" value="${pre}">
     <input type="hidden" name="next" value="${next}">
     <input type="hidden" name="phone" value="${phone}">
+    <input type="hidden" name="requestId" value="${requestId}">
     ${codeInput(lang)}
     ${Kit.button({ type: "submit", label: L(lang, "دخول", "Sign in") })}
   </form>
@@ -151,6 +153,7 @@ function register(web, { pool, page }) {
     const ipGate = await RateLimit.hit(pool, `login_request:ip:${req.ip}`, RateLimit.LIMITS.loginRequestIp);
     if (!ipGate.allowed) return tooMany(page, req, res, ipGate);
     const phone = Onboarding.normalizeEgyptMobile(req.body.phone) || String(req.body.phone || "").replace(/\D/g, "");
+    const requestId = LoginCodes.newRequestId();
     if (phone.length >= 8) {
       // Per phone + IP, so a stranger cannot use up someone else's number.
       const phoneGate = await RateLimit.hit(pool, `login_request:phone:${phone}:ip:${req.ip}`, RateLimit.LIMITS.loginRequestPhone);
@@ -171,6 +174,10 @@ function register(web, { pool, page }) {
           body: waLoginPage({ pre, next: S.safeNext(req.body.next), url: r.url, pollToken: r.pollToken, expiresMinutes: Math.round(TrialSignup.TTL_MS / 60000), lang: req.lang })
         });
       }
+      if (req.body.mode === "code") {
+        const sentGate = await LoginCodes.requestGate(pool, phone);
+        if (!sentGate.allowed) return tooMany(page, req, res, sentGate);
+      }
       const { rows } = await pool.query(
         `SELECT id, agency_id, name, phone_number, phone_normalized, role, preferred_lang
          FROM brokers WHERE phone_normalized = $1 AND is_active = true LIMIT 1`,
@@ -179,7 +186,7 @@ function register(web, { pool, page }) {
       // The demo number never gets a code or a link sent: it signs in only with the saved demo code.
       const broker = isDemoBroker(process.env, rows[0]) ? null : rows[0];
       if (broker && req.body.mode === "code") {
-        const code = await WebAuth.issueLoginCode(pool, broker);
+        const code = await WebAuth.issueLoginCode(pool, broker, { requestId, ip: req.ip });
         const lang = broker.preferred_lang || "ar";
         const sent = await notifyPreferred(broker, t("web_login_code", lang, { code, minutes: WebAuth.LOGIN_CODE_TTL_MINUTES }), { pool, kind: "web_login_link", action: "sign_in" });
         logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, operation_type: "web_login_code", status: sent ? "success" : "dropped" });
@@ -200,7 +207,7 @@ function register(web, { pool, page }) {
       return page(req, res, {
         title: L(req.lang, "الكود", "Code"),
         langSwitch: true,
-        body: codeForm({ pre, next: S.safeNext(req.body.next), phone, lang: req.lang, message: L(req.lang, "📲 لو الرقم ده مسجل، الكود هيوصلك على تيليجرام خلال دقيقة.", "📲 If this number is registered, the code reaches you on Telegram within a minute.") })
+        body: codeForm({ pre, next: S.safeNext(req.body.next), phone, requestId, lang: req.lang, message: L(req.lang, "📲 لو الرقم ده مسجل، الكود هيوصلك على تيليجرام خلال دقيقة.", "📲 If this number is registered, the code reaches you on Telegram within a minute.") })
       });
     }
     const pre = S.issuePreToken(req, res);
@@ -312,21 +319,16 @@ function register(web, { pool, page }) {
     const phone = Onboarding.normalizeEgyptMobile(req.body.phone) || String(req.body.phone || "").replace(/\D/g, "");
     const pre = S.issuePreToken(req, res);
     const next = S.safeNext(req.body.next);
-    const bad = (msg) => page(req, res, { title: L(req.lang, "الكود", "Code"), langSwitch: true, body: codeForm({ pre, next, phone, lang: req.lang, message: msg }) }, 422);
+    const bad = (msg) => page(req, res, { title: L(req.lang, "الكود", "Code"), langSwitch: true, body: codeForm({ pre, next, phone, requestId: String(req.body.requestId || "").slice(0, 100), lang: req.lang, message: msg }) }, 422);
     const ipGate = await RateLimit.hit(pool, `login_confirm:ip:${req.ip}`, RateLimit.LIMITS.loginConfirmIp);
     if (!ipGate.allowed) return tooMany(page, req, res, ipGate);
-    const phoneGate = await RateLimit.hit(pool, `login_code_try:phone:${phone}:ip:${req.ip}`, { limit: 5, windowSec: 900 });
-    if (!phoneGate.allowed) return tooMany(page, req, res, phoneGate);
-    // Whatever the IP, one phone gets only a few guesses (same ceiling as api/auth.js).
-    const phoneOnly = await RateLimit.hit(pool, `login_code_try:phone:${phone}`, { limit: 10, windowSec: 900 });
-    if (!phoneOnly.allowed) return tooMany(page, req, res, phoneOnly);
     const { rows } = await pool.query(
       `SELECT id, agency_id, name, phone_number, phone_normalized, role, preferred_lang
        FROM brokers WHERE phone_normalized = $1 AND is_active = true LIMIT 1`,
       [phone]
     );
-    const demo = WebAuth.demoLoginAccepted(process.env, rows[0], req.body.code);
-    const broker = demo ? rows[0] : await WebAuth.consumeLoginCode(pool, rows[0], req.body.code);
+    const { broker, demo, limited } = await LoginCodes.verify(pool, { found: rows[0], phone, code: req.body.code, requestId: req.body.requestId, ip: req.ip });
+    if (limited) return tooMany(page, req, res, limited);
     if (!broker) {
       logOperation(pool, { operation_type: "web_login_code", status: "failed", metadata: { ip: req.ip } });
       return bad(L(req.lang, "الكود مش صح، أو انتهى، أو اتستخدم قبل كده.", "That code is wrong, expired, or already used."));
@@ -379,6 +381,15 @@ function register(web, { pool, page }) {
     const who = req.session.broker;
     logOperation(pool, { agency_id: who.agency_id, broker_id: who.id, operation_type: "web_logout", metadata: { ip: req.ip } });
     await WebAuth.revokeSession(pool, req.sid);
+    S.clearSessionCookie(res);
+    return res.redirect(303, "/app/login");
+  });
+
+  // "Sign out of all devices" (Settings): every session, phone and browser of this person, this one included.
+  web.post("/logout-all", S.noStore, S.requireBroker, S.verifyCsrf, async (req, res) => {
+    const who = req.session.broker.test_real || req.session.broker;
+    await WebAuth.revokeAllSessions(pool, who.id);
+    logOperation(pool, { agency_id: who.agency_id, broker_id: who.id, operation_type: "web_logout_all", metadata: { ip: req.ip } });
     S.clearSessionCookie(res);
     return res.redirect(303, "/app/login");
   });

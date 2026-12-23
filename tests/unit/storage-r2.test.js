@@ -153,3 +153,50 @@ describe("copyImage", () => {
     expect(calls.find((c) => c.method === "POST").body).toContain("<Key>new.jpg</Key>");
   });
 });
+
+describe("with a private bucket (R2_PRIVATE_BUCKET)", () => {
+  const load = () => jest.isolateModules(() => { Storage = require("../../lib/supabase"); });
+  beforeEach(() => { process.env.R2_PRIVATE_BUCKET = "hidden"; load(); });
+  afterEach(() => { delete process.env.R2_PRIVATE_BUCKET; });
+
+  test("internal project files are stored there and linked for 10 minutes only; the rest is unchanged", async () => {
+    const key = await Storage.uploadProjectFile("ag", "ag/projects/p/plan.pdf", Buffer.from("x"), "application/pdf", { internal: true });
+    expect(key).toBe("private/ag/projects/p/plan.pdf");
+    expect(calls[0].url).toBe("https://acc123.r2.cloudflarestorage.com/hidden/ag/projects/p/plan.pdf");
+    const url = new URL(Storage.photoUrl(key));
+    expect(url.origin + url.pathname).toBe("https://acc123.r2.cloudflarestorage.com/hidden/ag/projects/p/plan.pdf");
+    expect(url.searchParams.get("X-Amz-Expires")).toBe("600");
+    expect(url.searchParams.get("X-Amz-Signature")).toMatch(/^[0-9a-f]{64}$/);
+    expect(Storage.photoUrl("ag/x.jpg")).toBe("https://media.example.com/ag/x.jpg");
+    expect(await Storage.uploadProjectFile("ag", "ag/projects/p/open.pdf", Buffer.from("x"), "application/pdf")).toBe("ag/projects/p/open.pdf");
+  });
+
+  test("the link is signed the same way as the storage client signs", async () => {
+    const { AwsClient } = require("aws4fetch");
+    const PrivateStorage = require("../../lib/privateStorage");
+    const now = new Date("2026-12-23T10:00:00Z");
+    const mine = new URL(PrivateStorage.presignGet({ endpoint: "https://acc123.r2.cloudflarestorage.com", bucket: "hidden", key: "a b/x(1).pdf", accessKeyId: "AKIDTEST", secretAccessKey: "secret", now }));
+    const url = new URL("https://acc123.r2.cloudflarestorage.com/hidden/a%20b/x%281%29.pdf");
+    url.searchParams.set("X-Amz-Expires", "600");
+    const client = new AwsClient({ accessKeyId: "AKIDTEST", secretAccessKey: "secret", service: "s3", region: "auto" });
+    const theirs = new URL((await client.sign(url.toString(), { aws: { signQuery: true, datetime: "20261223T100000Z" } })).url);
+    expect(mine.searchParams.get("X-Amz-Signature")).toBe(theirs.searchParams.get("X-Amz-Signature"));
+  });
+
+  test("moving a file copies it between the buckets; deleting picks the right bucket", async () => {
+    expect(await Storage.copyForPrivacy("ag/doc.jpg", true)).toBe("private/ag/doc.jpg");
+    expect(calls[0].url).toBe("https://acc123.r2.cloudflarestorage.com/hidden/ag/doc.jpg");
+    expect(calls[0].headers.get("x-amz-copy-source")).toBe("/media/ag/doc.jpg");
+    expect(await Storage.copyForPrivacy("private/ag/doc.jpg", true)).toBe("private/ag/doc.jpg");
+    calls = [];
+    expect(await Storage.deleteStorageFiles(["private/ag/doc.jpg", "ag/open.jpg"])).toBe(true);
+    expect(calls.map((c) => c.url)).toEqual(["https://acc123.r2.cloudflarestorage.com/media?delete", "https://acc123.r2.cloudflarestorage.com/hidden?delete"]);
+    expect(calls[1].body).toContain("<Key>ag/doc.jpg</Key>");
+  });
+});
+
+test("without a private bucket internal files stay where they were", async () => {
+  expect(await Storage.uploadProjectFile("ag", "ag/projects/p/plan.pdf", Buffer.from("x"), "application/pdf", { internal: true })).toBe("ag/projects/p/plan.pdf");
+  expect(await Storage.copyForPrivacy("ag/doc.jpg", true)).toBe("ag/doc.jpg");
+  expect(Storage.photoUrl("private/ag/doc.jpg")).toBeNull();
+});
