@@ -90,7 +90,7 @@ ${sections.length ? html`<section class="ui-card list"><ul class="rows">${sectio
     const { broker } = req.session;
     const en = broker.preferred_lang === "en";
     const alerts = await require("../../lib/notifications").recentOfKind(pool, broker, "system_alert", 8);
-    const when = (d) => new Date(d).toLocaleString(en ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", dateStyle: "short", timeStyle: "short" });
+    const when = (d) => new Date(d).toLocaleString(en ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" });
     return page(req, res, {
       title: en ? "App" : "التطبيق",
       body: html`${Kit.pageHeading({ title: en ? "WehdatHub app" : "تطبيق WehdatHub" })}
@@ -203,8 +203,8 @@ function failedLine(key, en) {
   return html`<div class="ui-card" role="alert" data-section-error="${key}"><p>${en ? `We can't show ${eng} right now.` : `مش قادرين نعرض ${ar} دلوقتي.`}</p>${Kit.button({ type: "button", label: en ? "Try again" : "جرّب تاني", variant: "quiet", size: "sm", data: { retry: true } })}</div>`;
 }
 
-const fmtTime = (d, en) => new Date(d).toLocaleTimeString(en ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit" });
-const fmtDay = (d, en) => new Date(d).toLocaleDateString(en ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long" });
+const fmtTime = (d, en) => new Date(d).toLocaleTimeString(en ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit" });
+const fmtDay = (d, en) => new Date(d).toLocaleDateString(en ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long" });
 
 /** The Home address with its scope, period, agenda filter and page, as the page reads them (the page and its forms come back to it). */
 function homeAddress(scope, q = {}) {

@@ -817,7 +817,6 @@ main .workspace-filterbar .searchbox input { min-width:0; min-height:40px; font-
 main .workspace-filters summary { min-block-size:42px; padding-inline:16px; font-size: var(--t-body-sm); gap:10px; }
 main .workspace-filters summary .ico { color:var(--brand-ink); }
 main .workspace-filters .sheet-actions { border-end-start-radius:inherit; border-end-end-radius:inherit; }
-main .workspace-filters[open] summary { border-bottom:var(--ui-hair); margin-bottom:14px; }
 main .workspace-filters > :is(.grid,.sheet-actions) { gap:12px; padding:0 16px 16px; }
 main .workspace-filters .grid.two { grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); }
 main .workspace-filters label { min-width:0; color:var(--muted); font-size: var(--t-sm); }
@@ -2047,10 +2046,6 @@ label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { bo
   .ui-menu[open] > .ui-menu-list { position: fixed; inset-inline: 12px; top: auto; bottom: calc(var(--tabbar-h) + var(--bottom-safe) + 16px); max-block-size: 60vh; overflow-y: auto; min-inline-size: 0; z-index: 40; }
 }
 
-/* Unit page actions: a short row of shared buttons; the rest live in More. */
-.unit-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-block-start: 14px; border-block-start: var(--ui-hair); }
-.unit-actions > form { display: contents; }
-@media (max-width: 559.98px) { .unit-actions > a, .unit-actions > details, .unit-actions > form > details { flex: 1 1 calc(50% - 4px); } .unit-actions details > summary { inline-size: 100%; } }
 .unit-detail .unit-no-media { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border-radius: var(--radius-field); background: var(--card-sub); color: var(--muted); font-size: var(--t-sm); }
 .unit-detail .unit-no-media .ui-btn { margin-inline-start: auto; }
 .unit-detail .unit-owner { flex-wrap: wrap; }
@@ -2251,8 +2246,12 @@ details.ui-card.is-collapsible[open] > summary { margin-block-end: var(--ui-3); 
 
 /* Owner home: the tiles keep their distance from the card under them. */
 .tiles + .ui-card { margin-block-start: 12px; }
-/* On a wide screen the lead's action bar stays in its place instead of floating over the page. */
-@media (min-width: 900px) { .bottom-bar { position: static; } }
+/* On a wide screen the action bar of a lead or a unit sits under the main card instead of floating over the page. */
+@media (min-width: 900px) {
+  .bottom-bar { position: static; justify-content: flex-start; }
+  .record-page > .bottom-bar { order: -1; inline-size: fit-content; margin-inline: 0; }
+  .record-page > :is(.unit-detail, .leadhead) { order: -2; }
+}
 /* Finger-sized targets on a phone. */
 @media (max-width: 720px) {
   main .ui-btn.sm, .ui-seg a, .ui-periods > a, nav.seg[data-period-tabs] > a, .chipbar a, .ui-chip, .ui-filter-links a { min-block-size: 44px; }
@@ -2273,3 +2272,140 @@ main .start-row { display: flex; align-items: flex-start; gap: var(--ui-2); }
 .start-row .agenda-icon { font-weight: 700; }
 .start-row .agenda-icon + span { display: grid; gap: 2px; min-inline-size: 0; overflow-wrap: anywhere; }
 .start-row > .grow > .stack { gap: var(--ui-2); padding-block: var(--ui-2); padding-inline-start: 44px; }
+
+/* ---------- Shared form controls and opening rows: one look for every page, instead of the browser's own ---------- */
+/* The thin arrows (--arrow-down/left/right) are drawn once, in web/assets.js.
+   Soft boxes follow the mint workspace, not the lavender grey of the plain token. */
+.has-tabbar { --soft: color-mix(in srgb, var(--mint) 7%, var(--card)); --ui-fill: var(--soft); --arrow-end: var(--arrow-right); }
+:root[data-theme="dark"] .has-tabbar { --field: color-mix(in srgb, var(--mint) 5%, var(--card)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .has-tabbar { --field: color-mix(in srgb, var(--mint) 5%, var(--card)); } }
+.has-tabbar:dir(rtl) { --arrow-end: var(--arrow-left); }
+
+/* Dropdown. The arrow keeps its place whatever a page sets as the box's colour, so it is marked important. */
+.has-tabbar select:not([multiple], [size]) {
+  appearance: none; padding-inline-end: 38px; text-overflow: ellipsis; cursor: pointer;
+  background-image: var(--arrow-down) !important; background-repeat: no-repeat !important; background-size: 16px !important; background-position: right 13px center !important;
+}
+.has-tabbar select:not([multiple], [size]):dir(rtl) { background-position: left 13px center !important; }
+
+/* File picker (static/ui.js wraps each file box): our words in the page's language, and the chosen file's name. The real box lies on top, unseen. */
+.ui-file { position: relative; display: flex; align-items: center; gap: 10px; min-inline-size: 0; min-block-size: 48px; padding: 5px 6px; border: 1px dashed var(--line-strong); border-radius: var(--radius-field); background: var(--soft); font-weight: 400; }
+.ui-file > input[type="file"] { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; min-block-size: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.ui-file:hover { border-color: var(--brand-ink); }
+.ui-file:focus-within { border-color: var(--brand-ink); box-shadow: 0 0 0 3px var(--brand-soft); }
+.ui-file-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--t-body-sm); }
+.ui-file.is-picked .ui-file-name { color: var(--ink); font-weight: 600; }
+
+/* Opening rows: the same thin arrow where the browser would draw its black triangle. Rows with their own arrow keep it. */
+:where(.has-tabbar details) > :where(summary) { list-style-position: inside; list-style-image: var(--arrow-end); cursor: pointer; }
+:where(.has-tabbar details[open]) > :where(summary) { list-style-image: var(--arrow-down); }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* They open and close softly, with the app's timing. Pop-up menus and rows moved by app.js (data-ease) are left alone. */
+  @supports selector(::details-content) {
+    :root { interpolate-size: allow-keywords; }
+    details:not(.ui-menu, .tip, .savebox, .more-menu, .workspace-filters, [data-ease])::details-content { block-size: 0; opacity: 0; overflow: clip; transition: block-size 150ms var(--ui-ease-out), opacity 150ms ease-out, overflow 150ms step-end allow-discrete, content-visibility 150ms allow-discrete; }
+    details:not(.ui-menu, .tip, .savebox, .more-menu, .workspace-filters, [data-ease])[open]::details-content { block-size: auto; opacity: 1; overflow: visible; transition-duration: 220ms; }
+  }
+  details:is(.ui-menu, .tip, .savebox, .workspace-filters)[open] > :not(summary) { animation: ui-pop 160ms var(--ui-ease-out); transform-origin: top; }
+  @keyframes ui-pop { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+  /* One press feel for everything that can be tapped. */
+  :is(.ui-chip, .chipbar a, .ui-filter-links a, .ui-seg a, .ui-tabbar > a, .home-actions a, .ui-shortcut, .iconbtn, .start-row > a, summary, .ui-file) { transition: scale var(--ui-d-1) ease-out; }
+  :is(.ui-chip, .chipbar a, .ui-filter-links a, .ui-seg a, .ui-tabbar > a, .home-actions a, .ui-shortcut, .iconbtn, .start-row > a, summary, .ui-file):active { scale: .98; }
+}
+
+/* ---------- Calmer lists: what comes before the first card stays in as few rows as it can ---------- */
+.ui-scrollrow { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
+.ui-scrollrow > * { flex: none; flex-wrap: nowrap; margin: 0; }
+@media (max-width: 720px) {
+  .ui-scrollrow, .clients-workspace .lead-queues .lead-queue-filters { display: flex; flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
+  .ui-scrollrow::-webkit-scrollbar, .lead-queue-filters::-webkit-scrollbar { display: none; }
+  .clients-workspace .lead-queues .lead-queue-filters { inline-size: calc(100% + 32px); }
+  .clients-workspace .lead-queues .scard { flex: 1 0 auto; flex-wrap: nowrap; padding: 6px 12px; }
+  .clients-workspace .lead-queues .scard span { white-space: nowrap; }
+  .clients-workspace .lead-queues .scard .ico { display: none; }
+  /* A table has no use on a phone; the switch stays only to leave it. */
+  .lead-workspace > .ui-seg:has(a:first-child[aria-current]) { display: none; }
+}
+
+/* ---- One record on a page (lead, unit): the main card, rows that open, one action bar ---- */
+.record-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.record-page > * { margin-block: 0; }
+.record-page > .unit-sections:empty { display: none; }
+.bottom-bar { gap: 8px; padding: 8px; background: var(--card); border: var(--ui-hair); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.bottom-bar > .ui-btn { flex: 1 1 auto; min-inline-size: 0; }
+.bottom-bar > .ui-menu > summary { inline-size: 100%; min-block-size: 44px; }
+.bottom-bar .ui-menu[open] > .ui-menu-list { inset-block: auto calc(100% + 8px); }
+@media (min-width: 1024px) { .bottom-bar .ui-menu[open] > .ui-menu-list { inset-block: calc(100% + 6px) auto; } }
+@media (max-width: 1023.98px) {
+  .bottom-bar .ui-menu { position: static; }
+  .bottom-bar .ui-menu[open] > .ui-menu-list { position: absolute; inset-inline: 0; max-block-size: 60vh; overflow-y: auto; }
+}
+.status-menu > summary { min-block-size: 30px; padding: 2px 10px; font-size: var(--t-sm); }
+
+/* Unit page: the photo fills the width and the facts sit on a panel over its lower edge. */
+.unit-detail .unit-head { padding: 0; border: 0; gap: 6px 8px; }
+.unit-detail .unit-head h1 { font-size: var(--t-body); color: var(--muted); font-weight: 600; }
+.unit-detail .unit-owner-card { padding-inline: 12px; border-radius: var(--radius-field); background: var(--card-sub); }
+.unit-detail .unit-owner-card > li:first-child { border: 0; }
+.unit-owner > .unit-owner-move:first-child { margin-inline-start: 0; }
+.unit-detail .unit-owner { display: flex; align-items: center; gap: 8px; }
+.unit-more > summary { display: flex; align-items: center; gap: 8px; min-block-size: 44px; font-weight: 600; cursor: pointer; }
+@media (max-width: 849.98px) {
+  article.unit-detail:has(.unit-overview-photos) { padding-block-start: 0; }
+  .unit-detail .unit-overview-photos { gap: 0; }
+  .unit-overview-photos .car { margin-inline: calc(-1 * clamp(12px, 2vw, 20px)); }
+  .unit-overview-photos .car-track { border-radius: var(--radius) var(--radius) 0 0; }
+  .unit-overview-photos .car-slide img { aspect-ratio: 4 / 3; max-block-size: 60vh; object-fit: cover; }
+  .unit-overview-photos .car-thumbs { display: none; }
+  .unit-overview-photos .car-count { inset-block-end: 34px; }
+  .unit-detail .unit-overview-photos .unit-overview-facts {
+    position: relative; margin-block-start: -22px; margin-inline: calc(-1 * clamp(12px, 2vw, 20px)); padding: 16px clamp(12px, 2vw, 20px) 0;
+    border-radius: 22px 22px 0 0; background: var(--card);
+  }
+}
+
+/* Lead page: the stage as one line that opens, then three tabs. */
+.stage-line > summary { min-block-size: 28px; }
+.stage-line[open] > .stage-choices { margin-block-start: 12px; }
+.clients-workspace .ltabs .tab-bar label[role=tab] { flex: 1 1 0; }
+.ltabs .unit-sections { margin-block-start: 0; }
+
+/* Photos on the whole screen. */
+.car-full { inset-block-start: 10px; inset-inline-end: 10px; translate: none; }
+.car-slide img { cursor: zoom-in; }
+.viewer-open { overflow: hidden; }
+.viewer { position: fixed; inset: 0; inline-size: 100%; block-size: 100%; max-inline-size: none; max-block-size: none; margin: 0; padding: 0; border: 0; background: var(--c-black); color: var(--c-white); overflow: hidden; }
+.viewer[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; animation: viewer-in 180ms var(--ui-ease-out); }
+.viewer::backdrop { background: color-mix(in srgb, var(--c-black) 80%, transparent); }
+@keyframes viewer-in { from { opacity: 0; scale: 0.97; } }
+.viewer-stage { display: flex; min-block-size: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x; }
+.viewer-stage::-webkit-scrollbar { display: none; }
+.viewer-stage.is-zoomed { overflow: hidden; touch-action: none; cursor: grab; }
+.viewer-slide { flex: 0 0 100%; display: grid; place-items: center; min-inline-size: 0; min-block-size: 0; overflow: hidden; scroll-snap-align: center; scroll-snap-stop: always; }
+.viewer-slide img { max-inline-size: 100%; max-block-size: 100%; min-block-size: 0; object-fit: contain; user-select: none; -webkit-user-select: none; transition: transform 200ms var(--ui-ease-out); }
+.viewer-slide img.is-live { transition: none; }
+.viewer-btn { position: absolute; z-index: 1; display: grid; place-items: center; inline-size: 44px; block-size: 44px; min-block-size: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--c-black) 55%, transparent); color: var(--c-white); box-shadow: none; cursor: pointer; }
+.viewer-btn svg { inline-size: 22px; block-size: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.viewer-close { inset-block-start: calc(12px + env(safe-area-inset-top, 0px)); inset-inline-end: 12px; }
+.viewer-count { position: absolute; z-index: 1; inset-block-start: calc(22px + env(safe-area-inset-top, 0px)); inset-inline-start: 16px; font-size: var(--t-sm); font-weight: 600; }
+.viewer-prev, .viewer-next { inset-block-start: calc(50% - 60px); }
+.viewer-prev { inset-inline-start: 12px; }
+.viewer-next { inset-inline-end: 12px; }
+[dir="rtl"] :is(.viewer-prev, .viewer-next) svg { scale: -1 1; }
+@media (hover: none) and (max-width: 700px) { .viewer-prev, .viewer-next { display: none; } }
+.viewer-thumbs { display: flex; gap: 8px; padding: 10px 12px calc(12px + var(--bottom-safe)); overflow-x: auto; scrollbar-width: none; }
+.viewer-thumbs button { flex: none; min-block-size: 0; margin: 0; padding: 0; border: 2px solid transparent; border-radius: 10px; background: none; box-shadow: none; overflow: hidden; opacity: 0.6; cursor: pointer; }
+.viewer-thumbs button[aria-current] { border-color: var(--c-white); opacity: 1; }
+.viewer-thumbs button:first-child { margin-inline-start: auto; }
+.viewer-thumbs button:last-child { margin-inline-end: auto; }
+.viewer-thumbs img { display: block; inline-size: 60px; block-size: 46px; object-fit: cover; }
+@media (prefers-reduced-motion: reduce) { .viewer[open] { animation: none; } .viewer-slide img { transition: none; } }
+
+/* Filters on a phone: a sheet above the bottom bar, with the page dimmed behind it. */
+@media (max-width: 720px) {
+  .workspace-filters[open] { z-index: 31; }
+  .workspace-filters[open]::before { content: ""; position: fixed; z-index: 34; inset: 0; background: color-mix(in srgb, var(--c-black) 45%, transparent); }
+  .workspace-filters[open] > .workspace-filters-panel { position: fixed; z-index: 35; inset-inline: 0; inset-block: auto 0; inline-size: auto; max-block-size: 82vh; padding: 16px 16px calc(12px + var(--bottom-safe)); border-radius: 22px 22px 0 0; transform-origin: bottom; }
+  .workspace-filters-panel .sheet-actions { inset-block-end: calc(-12px - var(--bottom-safe)); }
+}

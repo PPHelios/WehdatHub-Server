@@ -44,7 +44,7 @@ async function priorities(pool, broker, now, asked, en, search = false) {
       .filter(([k]) => t.leases?.[k]);
     return html`<div class="home-tile" data-priority="leases">${icon("key", 18)}<span>${t.label}</span><span class="home-tile-links">${parts.map(([k, label, href]) => html`<a href="${href}${k === "unassigned" ? "" : `&scope=${scope}`}">${label} <b>${t.leases[k]}</b></a>`)}</span></div>`;
   };
-  const row = (t) => (t.key === "leases" ? leaseRow(t) : html`<a href="${tileHref(t.open, scope)}" data-priority="${t.key}">${icon(TILE_ICON[t.key] || "leads", 18)}<span>${t.label}${oldest(t)}</span><b>${t.count}</b></a>`);
+  const row = (t) => (t.key === "leases" ? leaseRow(t) : html`<a href="${tileHref(t.open, scope)}" data-priority="${t.key}">${icon(TILE_ICON[t.key] || "leads", 18)}<span>${t.label} ${oldest(t)}</span><b>${t.count}</b></a>`);
   // Data entry keeps its own leases section on Home; the tile would show them twice.
   const keep = (list) => list.filter((t) => !(entry && t.key === "leases")).filter((t) => !search || !["no_next_step"].includes(t.key));
   const urgent = tiles ? keep(tiles.urgent) : [];

@@ -1208,6 +1208,7 @@ test("Clients pages fit phones and desktops and the lead filters keep their sele
       await pg.waitForURL(url => url.searchParams.get("kind") === value);
       expect(await kind.inputValue()).toBe(value);
       expect(await pg.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await filters.locator("summary").click();
       await filters.locator(".sheet-actions a").click();
       await pg.waitForURL(url => !url.searchParams.has("kind"));
     }
@@ -1258,6 +1259,8 @@ test("Lead cards and details keep the source and creator in their own places", a
       expect(await pg.locator(".leadhead .lead-initial,.leadcard .lead-avatar").count()).toBe(0);
       expect(await pg.locator("#viewing input[name=at]").count()).toBe(1);
       expect(await pg.locator("#viewing").isVisible()).toBe(false);
+      const row = (id) => pg.locator(`.acc:has(#${id}) > summary`);
+      await row("follow-up").click();
       // The date picker and hour buttons set the field that is sent.
       await pg.locator("#follow-up .slot-grid").waitFor();
       await pg.locator('#follow-up button[value="17"]').click();
@@ -1265,13 +1268,13 @@ test("Lead cards and details keep the source and creator in their own places", a
       await pg.locator("#follow-up input[type=date]").fill("2030-05-03");
       expect(await pg.locator("#follow-up input[name=at]").inputValue()).toBe("2030-05-03T17:00");
       await pg.locator("#follow-up input[name=note]").fill("Call after lunch");
-      await pg.locator('label[for="lt-showing"]').click();
-      expect(await pg.locator("#follow-up").isVisible()).toBe(false);
+      await row("viewing").click();
       await pg.locator("#viewing input[name=place]").fill("Gate 2");
       expect(await pg.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await pg.locator('label[for="lt-req"]').click();
+      expect(await pg.locator("#follow-up").isVisible()).toBe(false);
       await pg.locator('label[for="lt-next"]').click();
       expect(await pg.locator("#follow-up input[name=note]").inputValue()).toBe("Call after lunch");
-      await pg.locator('label[for="lt-showing"]').click();
       expect(await pg.locator("#viewing input[name=place]").inputValue()).toBe("Gate 2");
       const hint = pg.locator(".ui-action-hint");
       const buttonBox = await hint.locator("button").boundingBox();
@@ -1301,9 +1304,11 @@ test("a single stage click saves, while Lost requires a reason", async () => {
   try {
     await pg.goto(BASE + "/app/leads?q=Stage%20click&lang=en");
     await pg.locator(".leadcard .lc-main").filter({ hasText: "Stage click" }).click();
+    await pg.locator("#stage > summary").click();
     await pg.locator('.stage-choice[value="interested"]').click();
     await pg.locator('.stage-choice[value="interested"][aria-pressed=true]').waitFor({ timeout: 5000 });
     expect((await saved()).stage).toBe("interested");
+    await pg.locator("#stage > summary").click();
     await pg.locator(".stage-loss summary").click();
     expect((await saved()).stage).toBe("interested");
     await pg.locator(".stage-loss input[name=lost_reason]").fill("Outside budget");

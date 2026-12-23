@@ -31,7 +31,7 @@ function cairoDay(now) {
 }
 
 const inHours = (hour, [from, to]) => hour >= from && hour < to;
-const time = (d, b) => new Date(d).toLocaleTimeString(en(b) ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit" });
+const time = (d, b) => new Date(d).toLocaleTimeString(en(b) ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit" });
 const more = (b, n) => (n > 0 ? L(b, `  …و${n} كمان`, `  …and ${n} more`) : null);
 
 /* ---------------------------------------------------------------------- */

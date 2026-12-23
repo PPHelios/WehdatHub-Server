@@ -84,7 +84,7 @@ function workspaceSearch({ id, action, value, label, placeholder, lang, ltr = fa
 }
 
 function workspaceFilters({ active, lang, body }) {
-  return html`<details class="workspace-filters"${active ? html` open` : ""}><summary>${require("../icons").icon("funnel",16)} ${lang === "en" ? "Filters" : "الفلاتر"}${active ? html` <span class="ui-pill info">${active}</span>` : ""}</summary><div class="workspace-filters-panel">${body}</div></details>`;
+  return html`<details class="workspace-filters"><summary>${require("../icons").icon("funnel",16)} ${lang === "en" ? "Filters" : "الفلاتر"}${active ? html` <span class="ui-pill info">${active}</span>` : ""}</summary><div class="workspace-filters-panel">${body}</div></details>`;
 }
 
 function recordFacts(items) {
@@ -139,6 +139,14 @@ function friendlyTime(value, lang, now = new Date()) {
 const menu = ({ label, ico = "more", items, cls = "", attrs = "" }) =>
   html`<details class="ui-menu${cls ? ` ${cls}` : ""}"${raw(attrs ? ` ${attrs}` : "")}><summary class="ui-btn quiet">${icon(ico, 17)} ${label}</summary><div class="ui-menu-list">${items}</div></details>`;
 
+/** A card section as one row that opens: its heading is the row's title, the rest is the body. */
+function openRow(node, open = false) {
+  const s = String(node || "");
+  const m = s.match(/<h2>([\s\S]*?)<\/h2>/);
+  if (!s || !m) return node || "";
+  return raw(`<details class="acc"${open ? " open" : ""}><summary>${m[1]}</summary><div class="acc-body">${s.replace(m[0], "")}</div></details>`);
+}
+
 /** Accessible drag-and-drop file picker shared by unit and lead imports. */
 function fileDropzone({ name, accept, label, hint = "", lang, required = true }) {
   const en = lang === "en";
@@ -158,4 +166,4 @@ function fileDropzone({ name, accept, label, hint = "", lang, required = true })
 </div>`;
 }
 
-module.exports = { fileDropzone, friendlyTime, menu, pageHeading, sectionTabBar, shortcutLink, shortcutList, recordFacts, dateTimeField, workspaceSearch, workspaceFilters, monthPeriods, amountBar, kpi, card, seg, table, hbars, columns, tabBar, subTabs, periods, field, filterBar, dateFilter, ghostButton, kv };
+module.exports = { openRow, fileDropzone, friendlyTime, menu, pageHeading, sectionTabBar, shortcutLink, shortcutList, recordFacts, dateTimeField, workspaceSearch, workspaceFilters, monthPeriods, amountBar, kpi, card, seg, table, hbars, columns, tabBar, subTabs, periods, field, filterBar, dateFilter, ghostButton, kv };

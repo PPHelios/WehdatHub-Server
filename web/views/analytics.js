@@ -10,7 +10,7 @@ const { TYPE_LABELS } = require("../../domain/describe");
 const UI = require("./ui");
 
 const num = (n, d = 0) => (n === null || n === undefined ? null : Number(n).toLocaleString("en-US", { maximumFractionDigits: d }));
-const when = (iso, lang = "en") => (iso ? `${new Date(iso).toLocaleString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", hour12: false })} (Cairo)` : "—");
+const when = (iso, lang = "en") => (iso ? `${new Date(iso).toLocaleString(lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", hour12: false })} (Cairo)` : "—");
 
 const few = (lang) => html`<span class="muted" data-suppressed>${L(lang, "بيانات قليلة", "Not enough data")}</span>`;
 const val = (v, lang, d = 0) => (v === null || v === undefined ? few(lang) : num(v, d));

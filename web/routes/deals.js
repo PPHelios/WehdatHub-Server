@@ -232,7 +232,7 @@ function register(web, { pool, page }) {
     const homeLabel = home && { primary: L(lang, "مبيعات برايمري", "Primary sales"), resale: L(lang, "مبيعات ريسيل", "Resale sales"), leases: L(lang, "عقود إيجار", "Leases signed") }[home];
     const dateLabel = counted ? L(lang, "تاريخ الاحتساب", "Counted on") : L(lang, "التاريخ", "Closed");
     const totals = counted ? [] : await Deals.monthlyTotals(pool, broker);
-    const month = new Intl.DateTimeFormat(lang === "en" ? "en" : "ar-EG", { month: "short", year: "numeric", timeZone: "UTC" });
+    const month = new Intl.DateTimeFormat(lang === "en" ? "en" : "ar-EG-u-nu-latn", { month: "short", year: "numeric", timeZone: "UTC" });
     const monthLabel = (key) => month.format(new Date(`${key}-01T00:00:00Z`));
     const overview = req.query.money === "1" ? await Promise.all([
       DealMoney.monthlySummary(pool, broker), require("../../services/targets").summary(pool, broker, { group: true }),

@@ -94,7 +94,7 @@ function resultItem(l, lang = "ar", { selectable = false, pickForm = "bulk", ask
 }
 
 /** Every fact (and, for brokers, the internal lines) as a list. */
-function factList(l, lang = "ar", { internal = true, overview = false, ownerProfile = null, ownerMove = "" } = {}) {
+function factList(l, lang = "ar", { internal = true, overview = false, ownerProfile = null, ownerMove = "", tags = "" } = {}) {
   // A linked owner already has a permission-checked profile. Keep the text fallback for unlinked units.
   const source = ownerProfile ? { ...l, details: { ...l.details, owner_name: null } } : l;
   const lines = [...Describe.factLines(l, lang, { markMissing: internal && !overview }), ...(internal ? Describe.internalLines(source, lang) : [])].map(stripMarkdown);
@@ -115,17 +115,22 @@ function factList(l, lang = "ar", { internal = true, overview = false, ownerProf
   ].filter(([, value]) => value);
   const rest = lines.filter((line) => !/^(💰|📐|🔑|🗓) /u.test(line));
   const icons = { "👤": "leads", "📞": "phone", "🤝": "team", "🔗": "link", "🏠": "pin", "📍": "pin", "🔢": "tag", "📝": "clipboard", "🏗️": "building", "🏢": "units", "✨": "spark", "🌳": "area", "💼": "deal", "💵": "money", "🏦": "card", "📆": "calendar" };
-  return html`<h2>${headline}</h2>
-    ${price ? html`<strong class="unit-price">${stripMarkdown(price)}</strong>` : ""}
+  const row = (line) => {
+    const name = icons[line.split(" ", 1)[0]];
+    const content = detail(name === "units" ? line.replaceAll(" ❔ ", ": ") : line);
+    return html`<li>${name ? icon(name, 16) : ""}<span>${name && typeof content === "string" ? content.slice(content.indexOf(" ") + 1) : content}</span></li>`;
+  };
+  const people = rest.filter((line) => /^(👤|📞|🤝) /u.test(line));
+  const more = rest.filter((line) => !people.includes(line));
+  return html`${price ? html`<strong class="unit-price">${stripMarkdown(price)}</strong>` : ""}
+    <h2>${headline}</h2>
     ${specs.length ? html`<ul class="unit-specs">${specs.map(([name, value]) => html`<li>${icon(name, 17)} ${value}</li>`)}</ul>` : ""}
-    ${rest.length || ownerProfile || ownerMove ? html`<ul class="unit-extra">
-      ${ownerProfile ? html`<li class="unit-owner">${icon("leads", 16)} <span>${lang === "en" ? "Owner" : "المالك"}: ${ownerProfile}</span>${ownerMove}</li>` : ""}
-      ${rest.map((line) => {
-      const name = icons[line.split(" ", 1)[0]];
-      const content = detail(name === "units" ? line.replaceAll(" ❔ ", ": ") : line);
-      return html`<li>${name ? icon(name, 16) : ""}<span>${name && typeof content === "string" ? content.slice(content.indexOf(" ") + 1) : content}</span></li>`;
-    })}
-      ${!ownerProfile && ownerMove ? html`<li class="unit-owner">${ownerMove}</li>` : ""}</ul>` : ""}`;
+    ${tags}
+    ${people.length || ownerProfile || ownerMove ? html`<ul class="unit-extra unit-owner-card">
+      ${ownerProfile ? html`<li>${icon("leads", 16)} <span>${lang === "en" ? "Owner" : "المالك"}: ${ownerProfile}</span></li>` : ""}
+      ${people.map(row)}
+      ${ownerMove ? html`<li class="unit-owner">${ownerMove}</li>` : ""}</ul>` : ""}
+    ${more.length ? html`<details class="unit-more"><summary>${icon("clipboard", 17)} ${lang === "en" ? "All details" : "كل التفاصيل"}</summary><ul class="unit-extra">${more.map(row)}</ul></details>` : ""}`;
 }
 
 module.exports = { stripMarkdown, resultItem, shortlistBar, factList, statusForm };

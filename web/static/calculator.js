@@ -8,7 +8,7 @@
     if (el) el.textContent = value;
   }
   function money(n) {
-    return Math.round(Number(n) || 0).toLocaleString(document.documentElement.lang === "en" ? "en-US" : "ar-EG");
+    return Math.round(Number(n) || 0).toLocaleString(document.documentElement.lang === "en" ? "en-US" : "ar-EG-u-nu-latn");
   }
   form.addEventListener("change", function () {
     var params = new URLSearchParams(new FormData(form));

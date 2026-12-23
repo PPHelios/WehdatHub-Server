@@ -304,7 +304,7 @@ async function askCampaign(pool, actor, text, { en = false, now = new Date() } =
       WHERE r.agency_id = $1 ORDER BY r.started_at DESC LIMIT 200`,
     [actor.agency_id]
   );
-  const day = (d) => new Intl.DateTimeFormat(en ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", dateStyle: "medium" }).format(new Date(d));
+  const day = (d) => new Intl.DateTimeFormat(en ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", dateStyle: "medium" }).format(new Date(d));
   const link = (r) => ({ label: `${r.campaign_name} · ${r.sheet_title} · ${day(r.started_at)}`, screen: "ColdCallSheet", params: { id: r.sheet_id, title: r.sheet_title }, url: `/app/cold-calls/${r.sheet_id}/results?run=${r.id}` });
   if (!runs.length) return { ...base, intent: "crm_cold_calls", headline: en ? "No campaigns yet. Start one from a cold-call sheet." : "لسه مفيش حملات. ابدأ واحدة من شيت مكالمات.", cards: [], links: [{ label: en ? "Cold calls" : "المكالمات الباردة", screen: "ColdCalls", params: {}, url: "/app/cold-calls" }] };
   // The campaign or sheet the question names (longest name first, so "Mivida Oct" beats "Mivida").

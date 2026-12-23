@@ -33,7 +33,7 @@ const ERRORS = {
   assignee_away: ["البروكر ده في إجازة.", "That broker is away."]
 };
 
-const when = (d, lang) => (d ? new Date(d).toLocaleString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", dateStyle: "short", timeStyle: "short" }) : "");
+const when = (d, lang) => (d ? new Date(d).toLocaleString(lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" }) : "");
 
 /** The paste box: the portal's message from WhatsApp and the lead's phone (a lead comes with a phone); the broker can be chosen later. */
 function pasteBox(brokers, lang) {

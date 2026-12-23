@@ -14,7 +14,7 @@
   var NOTE = "الملف اتقسم لـ {n} أجزاء. راجع كل جزء واحفظه بالترتيب. الأكواد اللي بتتكرر بين الأجزاء بتتراجع بعد ما الأجزاء اللي قبلها تتحفظ.\nThe file was split into {n} parts. Review and save each part in order. Codes repeated across parts are checked after the earlier parts are saved.";
   var status = form.querySelector("[data-xi-status]");
   var button = form.querySelector("button[type=submit]");
-  var nf = new Intl.NumberFormat(ar ? "ar-EG" : "en");
+  var nf = new Intl.NumberFormat(ar ? "ar-EG-u-nu-latn" : "en");
 
   // The progress block: stage title with the percentage, one bar, the numbers underneath.
   var box = document.createElement("div");

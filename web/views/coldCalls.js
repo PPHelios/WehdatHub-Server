@@ -184,7 +184,7 @@ function sheetPage({ sheet, solo = false, rows, counts, runs = null, queue = nul
     </form>` : ""}
     ${openRun ? runOutcomes(openRun, lang) : ""}
     ${runs.some((run) => run.closed_at) ? html`<details><summary>${L(lang, "الحملات السابقة", "Past runs")}</summary>
-      <ul>${runs.filter((run) => run.closed_at).map((run) => html`<li>${run.campaign_name} · ${new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium" }).format(new Date(run.started_at))}${runOutcomes(run, lang)}</li>`)}</ul>
+      <ul>${runs.filter((run) => run.closed_at).map((run) => html`<li>${run.campaign_name} · ${new Intl.DateTimeFormat(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium" }).format(new Date(run.started_at))}${runOutcomes(run, lang)}</li>`)}</ul>
     </details>` : ""}
   </section>` : ""}
   ${undo ? html`<form class="ui-card row between" method="post" action="/app/cold-calls/rows/${undo.rowId}/undo" data-cc-undo>
@@ -332,7 +332,7 @@ function resultsPage({ out, compare, drill, runId, from, to, lang }) {
     const s = p.toString();
     return `${base}${s ? `?${s}` : ""}`;
   };
-  const when = (d) => (d ? new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium" }).format(new Date(d)) : "—");
+  const when = (d) => (d ? new Intl.DateTimeFormat(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium" }).format(new Date(d)) : "—");
   const rate = (v) => (v == null ? "—" : `${v}%`);
   const metric = (label, value, note = "") => isBlankFigure(value) && !note ? "" : html`<div class="ui-card stack"><span class="muted ui-small">${label}</span><strong>${value}</strong>${note ? html`<span class="muted ui-small">${note}</span>` : ""}</div>`;
   const kinds = Object.keys(OUTCOME_LABELS).filter((k) => out.outcomes[k]);
@@ -385,7 +385,7 @@ ${compare && compare.runs.length > 1 ? html`<section class="ui-card stack"><h2>$
 
 /** Owner/manager list of blocked numbers, each with Lift block. */
 function doNotContactPage({ numbers, more, q, offset, lang, csrf }) {
-  const when = (d) => new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium" }).format(new Date(d));
+  const when = (d) => new Intl.DateTimeFormat(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium" }).format(new Date(d));
   return html`${Kit.pageHeading({ title: L(lang, "ممنوع الاتصال", "Do not contact"), glyph: "stop", back: { href: "/app/cold-calls", label: L(lang, "قوائم المكالمات", "Cold calls") } })}
 <form method="get" class="row"><input name="q" value="${q}" inputmode="tel" dir="ltr" placeholder="${L(lang, "دور برقم", "Search a number")}" aria-label="${L(lang, "دور برقم", "Search a number")}">${Kit.button({ label: L(lang, "دور", "Search"), variant: "quiet", size: "sm" })}</form>
 ${numbers.length ? html`<ul class="stack">${numbers.map((n) => html`<li class="ui-card row between" data-cc-dnc>
@@ -398,7 +398,7 @@ ${more ? html`<p>${Kit.button({ href: `/app/cold-calls/do-not-contact?offset=${o
 
 /** Owner/manager Review: pending removal requests first, then history. */
 function reviewPage({ sheet, requests, runs, runId, lang, csrf }) {
-  const when = (d) => new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" }).format(new Date(d));
+  const when = (d) => new Intl.DateTimeFormat(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" }).format(new Date(d));
   const STATE = { pending: ["مستني", "Pending"], approved: ["اتشال", "Removed"], rejected: ["اترفض", "Rejected"] };
   return html`${Kit.pageHeading({ title: L(lang, "مراجعة الأرقام", "Review numbers"), back: { href: `/app/cold-calls/${sheet.id}`, label: sheet.title } })}
 ${runs.length ? html`<form method="get" class="row"><label>${L(lang, "الحملة", "Campaign")} <select name="run" data-autosubmit><option value="">${L(lang, "كل الحملات", "All campaigns")}</option>${runs.map((run) => html`<option value="${run.id}"${run.id === runId ? raw(" selected") : ""}>${run.campaign_name}</option>`)}</select></label><noscript>${Kit.button({ label: L(lang, "عرض", "Show"), variant: "quiet", size: "sm" })}</noscript></form>` : ""}

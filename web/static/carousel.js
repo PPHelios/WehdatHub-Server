@@ -1,4 +1,4 @@
-// Loop the photo track and open details targeted by a unit-page link.
+// Loop the photo track, open photos full screen with zoom, and open details targeted by a unit-page link.
 (function () {
   "use strict";
   function hashTarget() {
@@ -116,5 +116,193 @@
       timer = setTimeout(settle, 160);
     }, { passive: true });
   }
+  // ---- Full screen: tap a photo to open it, swipe or use the arrows, pinch, double tap or scroll to zoom, pull down to close.
+  function icon(d) {
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    path.setAttribute("d", d);
+    svg.append(path);
+    return svg;
+  }
+  function make(tag, cls, label, d) {
+    var el = document.createElement(tag);
+    el.className = cls;
+    if (tag === "button") el.type = "button";
+    if (label) el.setAttribute("aria-label", label);
+    if (d) el.append(icon(d));
+    return el;
+  }
+
+  function viewer(car) {
+    var photos = Array.prototype.map.call(car.querySelectorAll(".car-slide[id] img"), function (i) { return i.src; });
+    if (!photos.length || !window.HTMLDialogElement) return;
+    var track = car.querySelector(".car-track");
+    var label = function (sel) { var el = car.querySelector(sel); return el ? el.getAttribute("aria-label") : ""; };
+    var box, stage, count, strip, slides, at = 0, zoom = 1, x = 0, y = 0, fingers = new Map(), start = null, lastTap = 0;
+
+    function build() {
+      box = make("dialog", "viewer", car.getAttribute("aria-label"));
+      stage = make("div", "viewer-stage");
+      photos.forEach(function (src) {
+        var slide = make("div", "viewer-slide"), img = make("img", "");
+        img.alt = "";
+        img.draggable = false;
+        img.dataset.src = src;
+        slide.append(img);
+        stage.append(slide);
+      });
+      slides = stage.children;
+      count = make("span", "viewer-count");
+      var close = make("button", "viewer-btn viewer-close", car.dataset.close, "M6 6l12 12M18 6L6 18");
+      close.addEventListener("click", function () { box.close(); });
+      box.append(stage, close);
+      if (photos.length > 1) {
+        var prev = make("button", "viewer-btn viewer-prev", label(".car-prev"), "M15 6l-6 6 6 6");
+        var next = make("button", "viewer-btn viewer-next", label(".car-next"), "M9 6l6 6-6 6");
+        prev.addEventListener("click", function () { go(at - 1); });
+        next.addEventListener("click", function () { go(at + 1); });
+        strip = make("div", "viewer-thumbs");
+        photos.forEach(function (src, i) {
+          var thumb = make("button", "", label('.car-thumbs a:nth-child(' + (i + 1) + ')')), img = make("img", "");
+          img.src = src;
+          img.alt = "";
+          thumb.append(img);
+          thumb.addEventListener("click", function () { go(i); });
+          strip.append(thumb);
+        });
+        box.append(count, prev, next, strip);
+      }
+      document.body.append(box);
+      box.addEventListener("close", function () {
+        reset();
+        document.documentElement.classList.remove("viewer-open");
+        track.focus({ preventScroll: true });
+        // The page's own photo follows the last one seen.
+        var dir = getComputedStyle(track).direction === "rtl" ? -1 : 1;
+        track.scrollTo({ left: dir * (photos.length > 1 ? at + 1 : 0) * track.clientWidth, behavior: "instant" });
+      });
+      box.addEventListener("keydown", function (e) {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        e.preventDefault();
+        go(at + ((e.key === "ArrowRight") !== (getComputedStyle(box).direction === "rtl") ? 1 : -1));
+      });
+      stage.addEventListener("scroll", function () {
+        if (!stage.clientWidth) return;
+        var i = Math.round(Math.abs(stage.scrollLeft) / stage.clientWidth);
+        if (i !== at) { reset(); show(i); }
+      }, { passive: true });
+      stage.addEventListener("wheel", function (e) {
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && !e.ctrlKey) return;
+        e.preventDefault();
+        scale(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY);
+      }, { passive: false });
+      stage.addEventListener("pointerdown", down);
+      stage.addEventListener("pointermove", move);
+      stage.addEventListener("pointerup", up);
+      stage.addEventListener("pointercancel", up);
+      window.addEventListener("resize", function () { if (box.open) { reset(); go(at, "instant"); } });
+    }
+
+    function image() { return slides[at].firstElementChild; }
+    function draw(live) {
+      var img = image();
+      img.classList.toggle("is-live", Boolean(live));
+      img.style.transform = zoom === 1 && !x && !y ? "" : "translate(" + x + "px," + y + "px) scale(" + zoom + ")";
+      stage.classList.toggle("is-zoomed", zoom > 1);
+    }
+    function reset() { zoom = 1; x = y = 0; box.style.opacity = ""; draw(); }
+    function clamp() {
+      var img = image(), w = Math.max(0, (img.offsetWidth * zoom - stage.clientWidth) / 2), h = Math.max(0, (img.offsetHeight * zoom - stage.clientHeight) / 2);
+      x = Math.min(w, Math.max(-w, x));
+      y = Math.min(h, Math.max(-h, y));
+    }
+    // Zoom around a point of the screen, so what is under the fingers stays there.
+    function scale(to, cx, cy, live) {
+      var r = stage.getBoundingClientRect(), next = Math.min(5, Math.max(1, to));
+      var px = cx - r.left - r.width / 2, py = cy - r.top - r.height / 2;
+      x = px - (px - x) * next / zoom;
+      y = py - (py - y) * next / zoom;
+      zoom = next;
+      if (zoom === 1) x = y = 0;
+      clamp();
+      draw(live);
+    }
+    function show(i) {
+      at = i;
+      for (var n = i - 1; n <= i + 1; n++) {
+        var img = slides[n] && slides[n].firstElementChild;
+        if (img && !img.src) img.src = img.dataset.src;
+      }
+      if (!strip) return;
+      count.textContent = "\u2066" + (i + 1) + " / " + photos.length + "\u2069";
+      Array.prototype.forEach.call(strip.children, function (t, n) { if (n === i) t.setAttribute("aria-current", "true"); else t.removeAttribute("aria-current"); });
+      var item = strip.children[i].getBoundingClientRect(), r = strip.getBoundingClientRect();
+      strip.scrollBy({ left: item.left + item.width / 2 - r.left - r.width / 2, behavior: "instant" });
+    }
+    function go(i, behavior) {
+      i = (i + photos.length) % photos.length;
+      reset();
+      var far = Math.abs(i - at) > 1;
+      show(i);
+      stage.scrollTo({ left: (getComputedStyle(stage).direction === "rtl" ? -1 : 1) * i * stage.clientWidth, behavior: behavior || (far || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth") });
+    }
+    function spread() {
+      var p = Array.from(fingers.values());
+      return { d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2 };
+    }
+    function down(e) {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.size === 2) start = { pinch: spread(), zoom: zoom };
+      else if (fingers.size === 1) start = { x: e.clientX, y: e.clientY, ox: x, oy: y };
+      if (zoom > 1 || fingers.size === 2) stage.setPointerCapture(e.pointerId);
+    }
+    function move(e) {
+      if (!fingers.has(e.pointerId) || !start) return;
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (start.pinch) {
+        if (fingers.size < 2) return;
+        var now = spread();
+        scale(start.zoom * now.d / Math.max(1, start.pinch.d), now.x, now.y, true);
+        return;
+      }
+      var dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (Math.hypot(dx, dy) > 8) start.moved = true;
+      if (zoom > 1) { x = start.ox + dx; y = start.oy + dy; clamp(); draw(true); return; }
+      if (e.pointerType === "mouse" || dy < 8 || dy < Math.abs(dx)) return;
+      start.pull = dy;
+      y = dy;
+      box.style.opacity = String(Math.max(0.35, 1 - dy / 500));
+      draw(true);
+    }
+    function up(e) {
+      if (!fingers.delete(e.pointerId) || !start) return;
+      if (start.pinch) { if (!fingers.size) { start = null; draw(); } return; }
+      var s = start;
+      start = null;
+      if (s.pull > 110 && e.type === "pointerup") { box.close(); return; }
+      if (zoom === 1) { reset(); }
+      if (s.moved || e.type !== "pointerup") return;
+      if (Date.now() - lastTap < 320) { lastTap = 0; if (zoom > 1) reset(); else scale(2.5, e.clientX, e.clientY); }
+      else lastTap = Date.now();
+    }
+
+    function open(i) {
+      if (!box) build();
+      at = i;
+      box.showModal();
+      document.documentElement.classList.add("viewer-open");
+      go(i, "instant");
+    }
+    function current() { return photos.length < 2 ? 0 : (Math.round(Math.abs(track.scrollLeft) / track.clientWidth) - 1 + photos.length) % photos.length; }
+    var full = make("button", "car-btn car-full", car.dataset.full, "M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5");
+    full.addEventListener("click", function () { open(current()); });
+    car.append(full);
+    track.addEventListener("click", function (e) { if (e.target.matches(".car-slide img")) open(current()); });
+    track.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target === track) { e.preventDefault(); open(current()); } });
+  }
+
   Array.prototype.forEach.call(document.querySelectorAll(".car-track"), loop);
+  Array.prototype.forEach.call(document.querySelectorAll(".car"), viewer);
 })();
