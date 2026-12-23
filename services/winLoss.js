@@ -7,6 +7,7 @@ const { resolveInterval, MAX_FILTER_DAYS } = require("../domain/assistantRouter"
 const W = require("../domain/winLoss");
 const { isManager } = require("../lib/authz");
 const Vis = require("../lib/visibility");
+const ShowingReason = require("./showingReason");
 
 const PERIODS = [30, 90, 365];
 const NONE = "__none__";
@@ -67,7 +68,8 @@ async function report(db, manager, { days, from = null, to = null, strictDates =
     rate: W.winRate(won, lost),
     reasons: Object.entries(reasons).sort((a, b) => b[1] - a[1]).map(([key, n]) => ({ key, n, pct: Math.round((n / lost) * 100), examples: examples[key] || [] })),
     brokers: finish(byBroker),
-    sources: finish(bySource)
+    sources: finish(bySource),
+    showings: await ShowingReason.counts(db, manager.agency_id, since.toISOString(), until.toISOString())
   };
 }
 

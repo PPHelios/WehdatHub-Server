@@ -16,6 +16,8 @@ const AI = require("../../lib/ai");
 const { resultsView } = require("../views/projectResults");
 const { MODES } = require("../../domain/assistantRouter");
 const SearchShortcuts = require("../../services/searchShortcuts");
+const Today = require("../../services/today");
+const { seg } = require("../views/ui");
 const A = require("../../domain/assistant");
 const { isManager, isAgencyOwner } = require("../../lib/authz");
 const AiBlock = require("../../lib/aiBlock");
@@ -95,7 +97,10 @@ function register(web, { pool, page, assets }) {
     const followUps = (report?.suggestions || []).filter((item) => item.q);
     const missed = isManager(broker) ? await Assistant.unanswered(pool, broker) : null;
     const projects = missed?.length ? (await pool.query("SELECT id, name FROM projects WHERE agency_id = $1 AND archived_at IS NULL ORDER BY name LIMIT 200", [broker.agency_id])).rows : [];
-    const shortcuts = await SearchShortcuts.forActor(pool, broker, { lang });
+    // Me or the whole agency/team, as on Home and in the app.
+    const scopes = Today.homeScopes(broker);
+    const scope = Today.homeScope(broker, req.query.scope);
+    const shortcuts = await SearchShortcuts.forActor(pool, broker, { lang, scope: scope === "me" ? "me" : undefined });
     return page(req, res, {
       title: L(lang, "اسأل", "Ask"),
       nav: "ask",
@@ -117,6 +122,7 @@ ${error ? Kit.notice({ tone: "bad", data: { "assistant-error": error }, text: Ai
   </div>
   <p class="muted ui-note">${L(lang, `تلقائي بيبدأ ببلاش، ولو احتاج ذكاء اصطناعي بيحسب ${Credits.costOf("assistant")} رصيد.`, `Auto starts free and only uses ${Credits.costOf("assistant")} credits if AI is needed.`)}</p>
 </form>
+${scopes.length > 1 ? seg(L(lang, "النطاق", "Scope"), scopes.map((s) => [`/app/ask?scope=${s}`, Today.scopeName(s, lang === "en")]), `/app/ask?scope=${scope}`) : ""}
 ${quickSearch(shortcuts, lang)}
 ${report ? html`<section class="ui-card stack" data-assistant-report aria-live="polite"><p class="muted">${question}</p><h2>${report.headline}</h2>
   ${feedbackForm({ question, intent: report.intent, route: report.modeUsed, lang })}

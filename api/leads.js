@@ -4,6 +4,7 @@
 "use strict";
 
 const Leads = require("../services/leads");
+const ShowingReason = require("../services/showingReason");
 const Card = require("../domain/leadCard");
 const NextAction = require("../domain/leadNextAction");
 const { hidesAvatar } = require("../domain/avatars");
@@ -225,6 +226,19 @@ function register(api, { pool }) {
     const out = await Leads.distributeUnassigned(pool, req.session.broker, { preview: true });
     if (out.error) return res.status(ERRORS[out.error] || 422).json({ error: out.error });
     return res.set("Cache-Control", "private, no-store").json(out);
+  });
+
+  // One tap after a showing: what the client made of it (services/showingReason.js).
+  api.get("/leads/:ref/showing-reason", async (req, res) => {
+    const lead = await Leads.getLead(pool, req.session.broker, req.params.ref);
+    if (!lead) return res.status(404).json({ error: "not_found" });
+    return res.json({ ask: await ShowingReason.pending(pool, req.session.broker, lead) });
+  });
+
+  api.post("/leads/:ref/showing-reason", async (req, res) => {
+    const r = await ShowingReason.save(pool, req.session.broker, req.params.ref, req.body?.eventId, req.body?.reaction);
+    if (r.ok) return res.json({ ok: true, suggestStage: r.suggestStage });
+    return res.status(r.error === "not_found" ? 404 : r.error === "forbidden" ? 403 : 422).json({ error: r.error });
   });
 
   api.get("/leads/:ref", async (req, res) => {

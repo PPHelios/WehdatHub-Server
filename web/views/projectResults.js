@@ -25,7 +25,7 @@ const CHIP_TEXT = {
   price: (v, lang) => `${L(lang, "السعر", "Price")}: ${v.price_min != null ? money(v.price_min) : ""}${v.price_min != null && v.price_max != null ? " - " : v.price_max != null ? "≤ " : "+"}${v.price_max != null ? money(v.price_max) : ""}`,
   down: (v, lang) => `${L(lang, "المقدم لحد", "Down up to")} ${[v.max_down_payment != null && money(v.max_down_payment), v.payment_down_pct != null && `${v.payment_down_pct}%`].filter(Boolean).join(" · ")}`,
   years: (v, lang) => `${L(lang, "تقسيط", "Installments")} ${v.payment_years}+ ${L(lang, "سنين", "years")}`,
-  inst: (v, lang) => `${L(lang, "القسط لحد", "Installment up to")} ${money(v.max_installment)}`,
+  inst: (v, lang) => `${L(lang, "القسط الشهري لحد", "Monthly installment up to")} ${money(v.max_installment)}`,
   beds: (v, lang) => `${L(lang, "الغرف", "Bedrooms")}: ${v.bedrooms_min}${v.bedrooms_max != null && v.bedrooms_max !== v.bedrooms_min ? `-${v.bedrooms_max}` : ""}`,
   features: (v, lang) => `${L(lang, "المميزات", "Features")}: ${(v.features || []).join("، ")}`
 };

@@ -217,6 +217,32 @@
     "domain/clientMessageTemplates.js": {
       "templatesFor": ["lang"]
     },
+    "domain/firstYear.js": {
+      "MISSING": "Object",
+      "firstYear": ["listing", "params"]
+    },
+    "services/ownerConfirm.js": {
+      "ANSWERS": "Array",
+      "ANSWER_WORDS": "Object",
+      "LINK_DAYS": "Number",
+      "mayAsk": ["pool", "broker", "listing"],
+      "create": ["pool", "broker", "listing", "params"],
+      "confirmByPhone": ["pool", "broker", "listing"],
+      "resolve": ["pool", "slug", "token"],
+      "answer": ["pool", "resolved", "choice", "newPrice"],
+      "pendingFor": ["pool", "listing"],
+      "decide": ["pool", "broker", "listing", "id", "approve"],
+      "listFor": ["pool", "broker"]
+    },
+    "web/routes/ownerConfirm.js": {
+      "register": ["web", "params"]
+    },
+    "services/showingReason.js": {
+      "REASONS": "Object",
+      "pending": ["pool", "actor", "lead", "params"],
+      "save": ["pool", "actor", "leadKey", "eventId", "reaction"],
+      "counts": ["db", "agencyId", "since", "until"]
+    },
     "domain/clientPlans.js": {
       "clientPlans": ["listing", "lang"],
       "schedule": ["listing", "index", "params"],
@@ -730,6 +756,7 @@
       "SORTS": "Array",
       "enforceSaleForPayment": ["parsed", "text"],
       "enforceInstallmentWords": ["parsed", "text"],
+      "enforceInstallmentPeriod": ["parsed", "text"],
       "enforceMillionUnits": ["parsed", "text"],
       "emptyFilters": [],
       "normalizeCode": ["code"],
@@ -956,10 +983,16 @@
     },
     "lib/compareLinks.js": {
       "MAX_UNITS": "Number",
+      "ANSWERS": "Array",
+      "REASONS": "Object",
+      "ANSWER_WORDS": "Object",
       "parseCodes": ["input"],
       "createCompareLink": ["pool", "broker", "input", "params"],
       "resolveCompareLink": ["pool", "slug", "token"],
       "recordOpen": ["pool", "resolved", "params"],
+      "answersOf": ["pool", "tokenHash"],
+      "saveAnswer": ["pool", "resolved", "code", "answer", "reason", "params"],
+      "recordByBroker": ["pool", "broker", "tokenHash", "code", "answer", "reason"],
       "linksOf": ["pool", "broker"]
     },
     "lib/copy.js": {
@@ -1225,6 +1258,7 @@
       "BOOKED": "String"
     },
     "lib/links.js": {
+      "ownerConfirmUrl": ["agencySlug", "token"],
       "compareUrl": ["agencySlug", "token"],
       "viewingUrl": ["token"],
       "waRedirectUrl": ["token"],
@@ -3578,6 +3612,7 @@
     "web/views/units.js": {
       "stripMarkdown": ["s"],
       "resultItem": ["l", "lang", "params"],
+      "shortlistBar": ["lang", "params"],
       "factList": ["l", "lang", "params"],
       "statusForm": ["code", "en", "csrf", "back"]
     },

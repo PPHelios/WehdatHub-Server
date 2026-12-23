@@ -108,3 +108,12 @@ describe("Search document (one trigger, one normalizer)", () => {
     expect(n).toBe(new Set(Places.synonymRows().map((r) => `${r.kind}|${r.key}|${r.synonym}`)).size);
   });
 });
+
+test("an installment cap is compared with what the unit costs a month, whatever its period", async () => {
+  await h.insertListing({ code: "Q-120", price_value: 5e6, remaining_amount: 2e6, installment_value: 120000, payment_frequency: "quarterly" });
+  await h.insertListing({ code: "Q-150", price_value: 5e6, remaining_amount: 2e6, installment_value: 150000, payment_frequency: "quarterly" });
+  await h.insertListing({ code: "A-400", price_value: 5e6, remaining_amount: 2e6, installment_value: 400000, payment_frequency: "annual" });
+  const r = await Search.search({ pool: h.pool, AI: { generateWithCascade: async () => { throw new Error("down"); } }, agencyId: h.AGENCY_A, text: "قسط 40 ألف" });
+  const codes = (await h.pool.query("SELECT code FROM listings WHERE id = ANY($1::uuid[])", [r.ids])).rows.map((x) => x.code).sort();
+  expect(codes).toEqual(["A-400", "Q-120"]);
+});

@@ -98,7 +98,7 @@ function refineForm(filters, lang = "ar", { open = false, action = "/app/search"
   <div class="grid two">
     ${numberField("by_year", L(lang, "الاستلام لحد سنة", "Delivery by year"), v.by_year)}
     ${numberField("max_down_payment", L(lang, "أقصى مقدم", "Max down payment"), v.max_down_payment)}
-    ${numberField("max_installment", L(lang, "أقصى قسط", "Max installment"), v.max_installment)}
+    ${numberField("max_installment", L(lang, "أقصى قسط شهري", "Max monthly installment"), v.max_installment)}
   </div>`)}
   ${group(L(lang, "المميزات", "Features"), any(v.feature, v.other), html`${groups.map(
     (g) => html`<div class="pills">${Features.FEATURES.filter((f) => f.group === g).map((f) => pill("checkbox", "feature", f.key, v.feature.includes(f.key), lang === "en" ? f.en : f.ar))}</div>`
