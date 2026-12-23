@@ -583,7 +583,8 @@
       "HINTS": "Object",
       "hint": ["kind", "lang"],
       "nudge": ["day", "progress", "lang"],
-      "NUDGE_DAYS": "Array"
+      "NUDGE_DAYS": "Array",
+      "GUIDES": "Object"
     },
     "domain/ownerLine.js": {
       "parseOwnerLine": ["texts"]

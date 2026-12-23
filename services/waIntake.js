@@ -11,6 +11,7 @@ const WaOwnerOnly = require("../lib/waOwnerOnly");
 const Supabase = require("../lib/supabase");
 const Images = require("../lib/images");
 const Notifications = require("../lib/notifications");
+const ErrorReports = require("../lib/errorReports");
 const ReviewList = require("./reviewList");
 const Phone = require("../domain/phone");
 const Authz = require("../lib/authz");
@@ -91,7 +92,7 @@ function schedule(pool, brokerId, { quietMs = QUIET_MS } = {}) {
   const wait = Math.max(0, Math.min(quietMs, since + MAX_WAIT_MS - now));
   const timer = setTimeout(() => {
     timers.delete(brokerId);
-    run(pool, brokerId).catch((err) => require("../lib/errorReports").capture(err, { pool, source: "webhook", metadata: { type: "wa_intake" } }));
+    run(pool, brokerId).catch((err) => ErrorReports.capture(err, { pool, source: "webhook", metadata: { type: "wa_intake" } }));
   }, wait);
   timer.unref?.();
   timers.set(brokerId, { timer, since });
@@ -310,7 +311,7 @@ async function runOnce(pool, brokerId) {
     } catch (err) {
       // This item waits for the next try; the others go on.
       await pool.query("UPDATE wa_intake SET attempts = attempts + 1, claimed_at = NULL, next_try_at = now() + (attempts + 1) * interval '1 minute' WHERE msg_id = ANY($1::text[]) AND done_at IS NULL", [item.rows.map((r) => r.msg_id)]);
-      await require("../lib/errorReports").capture(err, { pool, source: "webhook", broker, metadata: { type: "wa_intake" } });
+      await ErrorReports.capture(err, { pool, source: "webhook", broker, metadata: { type: "wa_intake" } });
     }
   }
   await tell(pool, broker, sum);
