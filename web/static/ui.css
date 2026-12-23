@@ -2334,6 +2334,10 @@ main .start-row { display: flex; align-items: flex-start; gap: var(--ui-2); }
 .record-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .record-page > * { margin-block: 0; }
 .record-page > .unit-sections:empty { display: none; }
+/* On a phone the unit's photo runs from edge to edge, like the app. The page itself has 16px at each side. */
+@media (max-width: 720px) {
+  .record-page > .unit-detail:has(.unit-overview-photos) { margin-inline: -16px; border-inline: 0; border-radius: 0; }
+}
 .bottom-bar { gap: 8px; padding: 8px; background: var(--card); border: var(--ui-hair); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .bottom-bar > .ui-btn { flex: 1 1 auto; min-inline-size: 0; }
 .bottom-bar > .ui-menu > summary { inline-size: 100%; min-block-size: 44px; }
