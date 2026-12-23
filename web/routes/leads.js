@@ -1077,7 +1077,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       undone: L(lang, "↩️ اتلغى.", "↩️ Undone."),
       merged: L(lang, "🔗 السجلين اتدمجوا في سجل واحد.", "🔗 The two records are now one."),
       request: L(lang, "🔎 الطلب اتحفظ؛ هتتبلغ بالوحدات الجديدة اللي تناسبه.", "🔎 Request saved; you'll hear about new units that fit."),
-      offer: L(lang, "✅ العرض اتسجل.", "✅ Offer saved."),
+      offer: L(lang, "العرض اتسجل.", "Offer saved."),
       request_removed: L(lang, "🗑️ الطلب اتمسح.", "🗑️ Request removed."),
       flag: L(lang, "🙋 المدير اتبلّغ.", "🙋 The manager has been told."),
       lang: L(lang, "🌐 لغة الرسائل للعميل اتحفظت.", "🌐 Client message language saved."),

@@ -24,6 +24,20 @@ function adoptionCard(lang, f) {
   return UI.card({ title: L(lang, "التفعيل", "Activation"), sub: L(lang, "من التوثيق لأول وحدة وليد وصفقة", "From verification to first unit, lead and deal"), id: "owner-adoption", body });
 }
 
+const ACTIONS = {
+  add_unit: ["إضافة وحدة", "Add a unit"], search: ["بحث", "Search"], open_unit: ["فتح وحدة", "Open a unit"], share_unit: ["مشاركة وحدة", "Share a unit"],
+  add_lead: ["إضافة ليد", "Add a lead"], log_call: ["تسجيل مكالمة", "Log a call"], book_showing: ["حجز معاينة", "Book a showing"], showing_result: ["نتيجة معاينة", "Showing result"],
+  send_shortlist: ["إرسال قايمة وحدات", "Send a shortlist"], record_deal: ["تسجيل صفقة", "Record a deal"], save_review: ["حفظ من قائمة المراجعة", "Save from To review"]
+};
+
+function actionsCard(lang, list = []) {
+  const heads = [L(lang, "الخطوة", "Action"), L(lang, "الموقع", "Website"), L(lang, "التطبيق", "App"), L(lang, "أشخاص", "People"), L(lang, "أول مرة", "First time")];
+  const cell = (n, i) => html`<td class="num" data-label="${heads[i]}">${n}</td>`;
+  const body = html`${UI.table({ head: heads, body: list.map((a) => html`<tr data-action-count="${a.key}"><td class="primary">${L(lang, ...ACTIONS[a.key])}</td>${[a.web, a.app, a.people, a.first].map((n, i) => cell(n, i + 1))}</tr>`) })}
+    <p class="ui-form-hint">${L(lang, "أعداد بس: من غير أسماء عملاء ولا رسايل. «أول مرة» = ناس عملوا الخطوة دي لأول مرة في المدة.", "Counts only: no client names or messages. “First time” = people who did it for the first time in this period.")}</p>`;
+  return UI.card({ title: L(lang, "الناس بتستخدم إيه", "What people use"), sub: L(lang, "آخر 30 يوم، الموقع والتطبيق", "Last 30 days, website and app"), id: "owner-actions", body });
+}
+
 function dormantCard(lang, d) {
   const rows = d.agencies.slice(0, 10).map((a) => html`<tr><td class="primary">${a.name}</td></tr>`);
   const body = html`<div class="ui-kpis ui-kpis-wrap">${UI.kpi({ label: L(lang, "شركات خاملة", "Dormant agencies"), value: d.count, delta: d.fresh ? `${d.fresh} ${L(lang, "جديدة", "New")}` : "" })}</div>
@@ -67,7 +81,7 @@ function searchCard(lang, s) {
 function rows(lang, ov, where = "overview") {
   const cards = where === "market"
     ? [adoptionCard(lang, ov.funnel), searchCard(lang, ov.search)]
-    : [adoptionCard(lang, ov.funnel), dormantCard(lang, ov.dormant), valueCard(lang, ov.value), errorsCard(lang, ov.errors), jobsCard(lang, ov.jobs), searchCard(lang, ov.search)];
+    : [adoptionCard(lang, ov.funnel), actionsCard(lang, ov.actions), dormantCard(lang, ov.dormant), valueCard(lang, ov.value), errorsCard(lang, ov.errors), jobsCard(lang, ov.jobs), searchCard(lang, ov.search)];
   return html`<div class="ui-owner-overview" data-owner-overview="${where}">${cards}</div>`;
 }
 

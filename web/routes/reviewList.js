@@ -89,7 +89,7 @@ function register(web, { pool, page }) {
     const [items, canUnit] = await Promise.all([ReviewList.list(pool, broker), Rights.mayWrite(pool, broker)]);
     const removed = ReviewList.isId(req.query.removed) ? String(req.query.removed) : null;
     const title = L(lang, "مستني المراجعة", "To review");
-    const forwardTo = WaIntake.numberFor(broker);
+    const forwardTo = await WaIntake.numberFor(pool, broker);
     const canLead = !isDataEntry(broker);
     const tab = req.query.tab === "lead" && !canLead ? "all" : tabOf(req.query.tab);
     const shown = tab === "all" ? items : items.filter((i) => kindFor(i, canLead) === tab);

@@ -16,7 +16,7 @@ process.env.WHATSAPP_VERIFY_TOKEN = "verify-me";
 
 const { resetConfig } = require("../../config");
 const { createHarness, closeHarness } = require("../harness/app");
-const { signIn } = require("../harness/web");
+const { signIn, csrfOf } = require("../harness/web");
 const WaIntake = require("../../services/waIntake");
 const ReviewList = require("../../services/reviewList");
 
@@ -245,4 +245,48 @@ test("tabs count each type; data entry has no Clients tab", async () => {
   const page = (await agent.get("/app/review?tab=lead").expect(200)).text;
   for (const label of ["الكل (3)", "وحدات (1)", "عملاء (1)", "مش واضح (1)"]) expect(page).toContain(label);
   expect(page.match(/data-review-item/g)).toHaveLength(1);
+});
+
+test("the owner's switch: chosen phones, off, everyone, at once; it wins over the server setting; only the owner", async () => {
+  setIntake("off");
+  process.env.OWNER_BROKER_IDS = h.BROKERS.admin.id;
+  resetConfig();
+  const { agent } = await signIn(h, "admin");
+  const page = (await agent.get("/app/owner?lang=en&tab=agencies")).text;
+  expect(page).toContain('id="whatsapp-forwarding"');
+  expect(page).toMatch(/name="mode" value="off" checked/);
+  const _csrf = csrfOf(page);
+  const set = (mode, phones) => agent.post("/app/owner/whatsapp-forwarding").type("form").send({ _csrf, mode, phones });
+  const saved = async () => (await h.query("SELECT count(*)::int AS n FROM wa_intake"))[0].n;
+  await forward("broker", text(0, "شقة للبيع"));
+  expect(await saved()).toBe(0);
+  expect((await set("list", "")).status).toBe(422);
+  expect((await set("list", "12")).status).toBe(422);
+  const pilot = await set("list", `+${h.BROKERS.broker.phone}\n01099999998`);
+  expect(pilot.status).toBe(200);
+  expect(pilot.text).toContain("+201099999998"); // told: not an active broker
+  await forward("broker", text(1, "شقة للبيع"));
+  await forward("colleague", text(2, "فيلا للبيع"));
+  expect(await saved()).toBe(1);
+  await set("off", h.BROKERS.broker.phone);
+  process.env.WHATSAPP_INTAKE = "on";
+  resetConfig();
+  await forward("broker", text(3, "دوبلكس للبيع"));
+  expect(await saved()).toBe(1);
+  await set("all", "");
+  await forward("colleague", text(4, "فيلا للبيع"));
+  expect(await saved()).toBe(2);
+  delete process.env.OWNER_BROKER_IDS;
+  resetConfig();
+  expect((await set("off", "")).status).toBe(404);
+});
+
+test("any message of symbols alone separates units; words and numbers never do", () => {
+  const rows = (...bodies) => bodies.map((body, i) => ({ kind: body === null ? "photo" : "text", body: body || "", sent_at: new Date(T0 * 1000 + i * 1000) }));
+  for (const mark of ["*", "-", "🔴", "🔻🔻🔻", "= = ="]) {
+    const parts = WaIntake.group(rows("شقة", null, mark, null, "فيلا"));
+    expect(parts.filter((p) => !p.divider).map((p) => [p.text, p.photos])).toEqual([["شقة", 1], ["فيلا", 1]]);
+    expect(parts.filter((p) => p.divider)).toHaveLength(1);
+  }
+  expect(WaIntake.group(rows("شقة 3 غرف", "01000000009")).some((p) => p.divider)).toBe(false);
 });

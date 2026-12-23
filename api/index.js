@@ -108,6 +108,7 @@ function mountApi(app, { pool, config }) {
   priv.use(require("../lib/entitlements").api(pool));
   priv.use(require("../lib/readCaps").apiReadLimiter(pool));
   priv.use(require("../lib/usageLog").track(pool));
+  priv.use(require("../lib/usageLog").countActions(pool, "app"));
   priv.use((req, _res, next) => Vis.run(req.session.broker, next));
   // Data entry works on units, owners and the leases assigned to them: leads, deals, viewings, Ask and the rest are refused to that role.
   const NOT_FOR_DATA_ENTRY = /^\/(leads|client-requests|deals|commissions|links|opened-links|viewings|ask|compare)(\/|$)/i;

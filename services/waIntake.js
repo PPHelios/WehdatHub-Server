@@ -1,5 +1,5 @@
 // services/waIntake.js — The WhatsApp forwarding number: what a registered broker forwards to it lands in their review list.
-// Off unless WHATSAPP_INTAKE says so (config.js). Each message is saved (wa_intake) before Meta gets its answer; a few seconds after
+// Off unless the platform owner opens it on their page (setSwitch); until they choose there, WHATSAPP_INTAKE decides (config.js). Each message is saved (wa_intake) before Meta gets its answer; a few seconds after
 // the broker's last one the batch is put in order, grouped and added to the review list, with one notification and no WhatsApp reply.
 // A number that is not an active broker's leaves no trace. Nothing is read by AI and nothing becomes a unit or lead here.
 "use strict";
@@ -14,7 +14,6 @@ const Notifications = require("../lib/notifications");
 const ReviewList = require("./reviewList");
 const Phone = require("../domain/phone");
 const Authz = require("../lib/authz");
-const { DIVIDER } = require("../domain/chatParse");
 const { kindOf } = require("../domain/reviewKind");
 
 const MINUTE = 60 * 1000;
@@ -30,18 +29,43 @@ const PHOTO_LANES = 4; // photos at the same time, for all brokers together (loa
 const KEEP_DAYS = 8; // Meta repeats a message for up to 7 days
 const UNREADABLE = ["audio", "video", "document", "contacts", "location"]; // counted in the notification; the rest (reactions, stickers) is ignored
 
-/** Whether the number is open for this phone: "on" for every broker, or a list of phones for a pilot. */
-function openFor(phone) {
-  const { enabled, intake } = getConfig().whatsapp;
-  if (!enabled || !intake) return false;
-  return intake === "all" || intake.includes(phone);
+const SWITCH = "whatsapp_intake"; // app_settings: { mode: "off"|"list"|"all", phones, by, at }
+const MODES = ["off", "list", "all"];
+const MAX_PILOT = 200;
+
+/** What the owner chose on their page, else what WHATSAPP_INTAKE says. Read every time, so a change works at once. → { mode, phones, chosen } */
+async function switchState(db) {
+  const { rows } = await db.query("SELECT value FROM app_settings WHERE key = $1", [SWITCH]);
+  const v = rows[0]?.value;
+  if (MODES.includes(v?.mode)) return { mode: v.mode, phones: Array.isArray(v.phones) ? v.phones : [], chosen: true };
+  const { intake } = getConfig().whatsapp;
+  return { mode: !intake ? "off" : intake === "all" ? "all" : "list", phones: Array.isArray(intake) ? intake : [], chosen: false };
 }
 
-/** The number to forward to, shown to brokers it is open for; null otherwise. */
-function numberFor(broker) {
-  const number = Phone.normalizePhone(process.env.WHATSAPP_BUSINESS_PHONE || "");
-  return number && openFor(broker.phone_normalized || Phone.normalizePhone(broker.phone_number)) ? `+${number}` : null;
+/** Saves the owner's choice. The phones stay saved while it is off. → { ok, mode, phones, unknown (not an active broker's) } | { error } */
+async function setSwitch(db, { mode, phones = "" }, by) {
+  if (!MODES.includes(mode)) return { error: "invalid" };
+  const typed = String(phones).split(/[,،;\n\r]+/).map((p) => p.trim()).filter(Boolean);
+  const list = [...new Set(typed.map((p) => Phone.normalizePhone(p)))];
+  if (list.some((p) => !p) || list.length > MAX_PILOT) return { error: "phones" };
+  if (mode === "list" && !list.length) return { error: "phones_missing" };
+  await require("./billing").setSetting(db, SWITCH, { mode, phones: list, by, at: new Date().toISOString() });
+  const { rows } = await db.query("SELECT phone_normalized FROM brokers WHERE phone_normalized = ANY($1::text[]) AND is_active", [list]);
+  const known = new Set(rows.map((r) => r.phone_normalized));
+  return { ok: true, mode, phones: list, unknown: list.filter((p) => !known.has(p)) };
 }
+
+/** Whether the number is open for this phone. WHATSAPP_ENABLED=false closes it whatever the switch says. */
+const openFor = (state, phone) => getConfig().whatsapp.enabled && (state.mode === "all" || (state.mode === "list" && state.phones.includes(phone)));
+
+/** The number to forward to, shown to brokers it is open for; null otherwise. */
+async function numberFor(db, broker) {
+  const number = Phone.normalizePhone(process.env.WHATSAPP_BUSINESS_PHONE || "");
+  return number && openFor(await switchState(db), broker.phone_normalized || Phone.normalizePhone(broker.phone_number)) ? `+${number}` : null;
+}
+
+/** A message with no letter or number in it (*, ---, 🔻🔻🔻, any emoji) only separates two units. */
+const isDivider = (body) => Boolean(body.trim()) && !/[\p{L}\p{N}]/u.test(body);
 
 /** What to keep of a message: { kind, body, mediaId }, or null when it is a command or nothing a broker forwards. */
 function contentOf(message) {
@@ -75,13 +99,16 @@ function schedule(pool, brokerId, { quietMs = QUIET_MS } = {}) {
 
 /** Saves the forwarded messages of a verified webhook body. Throws when they could not be saved, so Meta sends them again. */
 async function receive(pool, body, { start = true } = {}) {
-  if (!getConfig().whatsapp.enabled || !getConfig().whatsapp.intake) return 0;
+  if (!getConfig().whatsapp.enabled) return 0;
   const messages = (body?.entry || []).flatMap((e) => e?.changes || []).flatMap((c) => c?.value?.messages || []);
+  if (!messages.some(contentOf)) return 0;
+  const state = await switchState(pool);
+  if (state.mode === "off") return 0;
   let kept = 0;
   for (const m of messages) {
     const content = contentOf(m);
     const phone = content && Phone.normalizePhone(m.from);
-    if (!phone || !openFor(phone)) continue;
+    if (!phone || !openFor(state, phone)) continue;
     const sentAt = Number(m.timestamp) > 0 ? new Date(Number(m.timestamp) * 1000) : new Date();
     const { rows } = await pool.query(
       `INSERT INTO wa_intake (msg_id, agency_id, broker_id, kind, body, media_id, sent_at)
@@ -101,7 +128,7 @@ async function receive(pool, body, { start = true } = {}) {
 
 /**
  * Messages in the order they were sent, as the items they most likely make: a second message, a 2-minute gap or a 16th photo starts a
- * new item, a separator line (🔻🔻🔻, ---) ends one and is not kept, and so do photos after "photos, then their message". The broker can split and merge afterwards.
+ * new item, a separator message (isDivider) ends one and is not kept, and so do photos after "photos, then their message". The broker can split and merge afterwards.
  */
 function group(rows) {
   const out = [];
@@ -110,7 +137,7 @@ function group(rows) {
   for (const m of rows) {
     const at = new Date(m.sent_at).getTime();
     const photo = m.kind === "photo";
-    if (m.kind === "text" && DIVIDER.test(m.body.trim())) {
+    if (m.kind === "text" && isDivider(m.body)) {
       out.push({ divider: true, text: "", photos: 0, photosDone: false, rows: [m], at: new Date(at) });
       cur = null;
       continue;
@@ -319,4 +346,4 @@ async function purgeOld(pool, { now = new Date() } = {}) {
   return { waIntakePurged: r.rowCount };
 }
 
-module.exports = { receive, run, sweep, sweepJob, purgeOld, group, contentOf, numberFor, mayImport, UNITS_PER_FORWARD };
+module.exports = { receive, run, sweep, sweepJob, purgeOld, group, contentOf, switchState, setSwitch, numberFor, mayImport, UNITS_PER_FORWARD };

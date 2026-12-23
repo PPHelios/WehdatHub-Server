@@ -1742,9 +1742,12 @@
     },
     "lib/usageLog.js": {
       "APP_EVENTS": "Set",
+      "KEY_ACTIONS": "Array",
       "cleanBatch": ["body"],
       "record": ["pool", "params"],
-      "track": ["pool"]
+      "track": ["pool"],
+      "countActions": ["pool", "channel"],
+      "actionCounts": ["pool", "params"]
     },
     "lib/util.js": {
       "sleep": ["ms"],
@@ -2899,7 +2902,9 @@
       "purgeOld": ["pool", "params"],
       "group": ["rows"],
       "contentOf": ["message"],
-      "numberFor": ["broker"],
+      "switchState": ["db"],
+      "setSwitch": ["db", "params", "by"],
+      "numberFor": ["db", "broker"],
       "mayImport": ["broker"],
       "UNITS_PER_FORWARD": "Number"
     },
