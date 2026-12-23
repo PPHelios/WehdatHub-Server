@@ -310,6 +310,7 @@
       "toLatinDigits": ["s"]
     },
     "domain/describe.js": {
+      "currencyOf": ["l"],
       "arUnitsMatch": ["n"],
       "internalLines": ["l", "lang"],
       "clientCopy": ["l", "broker", "params"],
@@ -446,6 +447,7 @@
       "requestSummary": ["f", "lang"],
       "card": ["lead", "params"],
       "timelineLine": ["ev", "lang"],
+      "offerLine": ["d", "lang"],
       "routingExplanation": ["d", "lang"],
       "whoHint": ["lead", "lang", "now"]
     },
@@ -581,7 +583,8 @@
       "HINTS": "Object",
       "hint": ["kind", "lang"],
       "nudge": ["day", "progress", "lang"],
-      "NUDGE_DAYS": "Array"
+      "NUDGE_DAYS": "Array",
+      "GUIDES": "Object"
     },
     "domain/ownerLine.js": {
       "parseOwnerLine": ["texts"]
@@ -743,6 +746,12 @@
       "toPublicUnit": ["listing", "params"],
       "unavailable": ["listing", "params"],
       "contactOf": ["broker", "agency"]
+    },
+    "domain/matchReasons.js": {
+      "reasonsFor": ["filters", "unit", "lang"]
+    },
+    "domain/reviewKind.js": {
+      "kindOf": ["text"]
     },
     "domain/searchLink.js": {
       "MAX_TOKEN": "Number",
@@ -1734,9 +1743,12 @@
     },
     "lib/usageLog.js": {
       "APP_EVENTS": "Set",
+      "KEY_ACTIONS": "Array",
       "cleanBatch": ["body"],
       "record": ["pool", "params"],
-      "track": ["pool"]
+      "track": ["pool"],
+      "countActions": ["pool", "channel"],
+      "actionCounts": ["pool", "params"]
     },
     "lib/util.js": {
       "sleep": ["ms"],
@@ -2325,6 +2337,7 @@
       "draft": ["pool", "broker", "leadKey", "params"]
     },
     "services/followUpReminders.js": {
+      "reminderRecipients": ["client", "owners", "managers", "row"],
       "remindDue": ["pool", "params"],
       "nudgeUntouched": ["pool", "params"],
       "nudgeInterested": ["pool", "params"],
@@ -2556,6 +2569,7 @@
       "restoreDealStage": ["client", "actor", "leadId", "params"],
       "undo": ["pool", "actor", "eventId", "params"],
       "noteRequest": ["pool", "actor", "key", "filters", "params"],
+      "noteOffer": ["pool", "actor", "key", "data", "params"],
       "logMatchSent": ["pool", "actor", "key", "listing", "params"],
       "getLead": ["pool", "actor", "key"],
       "refExists": ["pool", "actor", "ref"],
@@ -2889,11 +2903,28 @@
       "purgeOld": ["pool", "params"],
       "group": ["rows"],
       "contentOf": ["message"],
-      "numberFor": ["broker"]
+      "switchState": ["db"],
+      "setSwitch": ["db", "params", "by"],
+      "numberFor": ["db", "broker"],
+      "mayImport": ["broker"],
+      "UNITS_PER_FORWARD": "Number"
+    },
+    "services/leadOffers.js": {
+      "list": ["db", "broker", "lead", "params"],
+      "add": ["pool", "broker", "key", "input", "params"],
+      "answer": ["pool", "broker", "key", "id", "status", "params"],
+      "suggestStage": ["stage", "offers"],
+      "remindEnding": ["pool", "params"],
+      "reminderJob": [],
+      "BY": "Array"
     },
     "services/reviewList.js": {
+      "closeLast": ["db", "broker", "source"],
+      "joins": ["db", "broker", "share", "now"],
+      "madeSince": ["db", "broker", "source", "since"],
       "add": ["pool", "broker", "params"],
       "list": ["pool", "broker"],
+      "count": ["pool", "broker"],
       "get": ["pool", "broker", "id"],
       "move": ["pool", "broker", "id", "params"],
       "markSaved": ["db", "broker", "id", "as", "ref"],
@@ -3065,6 +3096,12 @@
       "BOTTLENECK_MIN_TOTAL": "Number",
       "BOTTLENECK_MIN_SHARE": "Number",
       "RESPONSE_MIN_OBS": "Number"
+    },
+    "services/dailyList.js": {
+      "forHome": ["pool", "viewer", "now", "asked"],
+      "shown": ["start", "live"],
+      "trim": ["rows", "max"],
+      "MAX": "Number"
     },
     "services/today.js": {
       "homeTiles": ["pool", "viewer", "now", "asked", "pre"],
@@ -3503,6 +3540,8 @@
       "safeNext": ["next"]
     },
     "web/todayCards.js": {
+      "startHere": ["start", "o"],
+      "startRows": ["start", "o"],
       "liveLeadsCard": ["live", "en", "csrf", "scope", "back"],
       "moneyText": ["raw"],
       "priorities": ["pool", "broker", "now", "asked", "en", "search"],

@@ -3,6 +3,7 @@
 "use strict";
 
 const { html } = require("./html");
+const Kit = require("./views/kit");
 const { icon } = require("./icons");
 const { monthPeriods, seg } = require("./views/ui");
 const { statusForm } = require("./views/units");
@@ -37,7 +38,7 @@ async function priorities(pool, broker, now, asked, en, search = false) {
   const tiles = await Today.homeTiles(pool, broker, now, scope).catch(Swallow.logged(pool, "home.priorities", null));
   const lang = en ? "en" : "ar";
   const entry = Authz.isDataEntry(broker);
-  const oldest = (t) => (t.oldestAt ? html`<span class="ui-muted small-line">${en ? "Oldest: " : "الأقدم من "}${waitedFor((now.getTime() - new Date(t.oldestAt).getTime()) / 60000, en)}</span>` : "");
+  const oldest = (t) => (t.oldestAt ? html` <span class="ui-muted small-line">· ${en ? "Oldest: " : "الأقدم من "}${waitedFor((now.getTime() - new Date(t.oldestAt).getTime()) / 60000, en)}</span>` : "");
   const leaseRow = (t) => {
     const parts = [["expired", L(lang, "انتهت", "Expired"), "/app/leases?status=expired"], ["soon", L(lang, "قربت تنتهي", "Ending soon"), "/app/leases?status=soon"], ["unassigned", L(lang, "من غير مسؤول", "No one following"), "/app/leases?unassigned=1"]]
       .filter(([k]) => t.leases?.[k]);
@@ -210,4 +211,42 @@ function liveLeadsCard(live, en, csrf = "", scope = "", back = "") {
     ${live.more ? html`<a class="ui-btn quiet sm" href="/app/leads?queue=${live.kind === "assign" ? "unassigned" : "uncontacted"}">${en ? `${live.more} more` : `${live.more} كمان`}</a>` : ""}`);
 }
 
-module.exports = { liveLeadsCard, moneyText, priorities, render, oldUnitsCard, performance };
+
+/** Where a "Start here" row opens, and its button (services/dailyList.js). */
+function startLinks(it) {
+  if (it.kind === "broker") return { open: `/app/leads?tab=overdue_calls&broker=${it.broker}`, go: `/app/leads?tab=overdue_calls&broker=${it.broker}` };
+  if (it.kind === "review") return { open: "/app/review", go: "/app/review" };
+  if (it.kind === "unit") return { open: url(it.code), go: url(it.code) };
+  const lead = `/app/leads/${encodeURIComponent(it.ref)}`;
+  return { open: lead, go: it.action === "call" ? `tel:+${it.phone}` : it.action === "result" ? `${lead}#viewing` : it.action === "matches" ? `${lead}#requests` : lead };
+}
+
+/** One numbered row: who, why, one button. It opens to show what else is due, and the other steps. */
+function startRow(it, n, { en, csrf, back }) {
+  const { open, go } = startLinks(it);
+  const lead = `/app/leads/${encodeURIComponent(it.ref || "")}`;
+  const post = (path, label, extra = "") => html`<form method="post" action="${lead}/${path}" hx-post="${lead}/${path}" hx-swap="none"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${it.version}"><input type="hidden" name="home" value="1"><input type="hidden" name="back_to" value="${back}">${extra}${Kit.button({ label, variant: "quiet", size: "sm" })}</form>`;
+  const head = html`<span class="agenda-icon ${it.tone}" aria-hidden="true">${n}</span><span><b><bdi>${it.name}</bdi></b><span class="muted"><bdi>${it.reason}</bdi></span></span>`;
+  const steps = it.ref ? [
+    it.done === "contacted" ? html`${post("contacted", en ? "I reached them" : "كلمته")}${post("contacted", en ? "No answer" : "مردش", html`<input type="hidden" name="outcome" value="no_answer">`)}` : "",
+    it.done === "follow_up" ? post("follow-up/done", en ? "Done" : "خلصت") : "",
+    it.phone ? Kit.button({ href: `https://wa.me/${it.phone}`, label: en ? "WhatsApp" : "واتساب", icon: "chat", variant: "quiet", size: "sm", attrs: { target: "_blank", rel: "noopener" } }) : "",
+    it.done ? Kit.button({ href: `${lead}#follow-up`, label: en ? "Set follow-up" : "حدد متابعة", variant: "quiet", size: "sm" }) : "",
+    Kit.button({ href: open, label: en ? "Open lead" : "افتح الليد", variant: "quiet", size: "sm" })
+  ] : null;
+  return html`<article class="ui-card task start-row" data-start="${it.id}">
+    ${steps ? html`<details class="grow" data-ease="start"><summary>${head}</summary><div class="stack">${(it.details || []).map((line) => html`<span class="muted">${line}</span>`)}<div class="ui-row">${steps}</div></div></details>` : html`<a class="grow" href="${open}">${head}</a>`}
+    ${Kit.button({ href: go, label: it.actionLabel, size: "sm", data: { "start-action": it.action } })}
+  </article>`;
+}
+
+const startRows = (start, o) => html`${start.summary ? html`<p class="ui-muted" data-start-summary>${start.summary}</p>` : ""}${start.items.map((it, i) => startRow(it, i + 1, o))}`;
+
+/** "Start here" for those with no agenda of their own on screen: late leads by broker (managers, team leads), or data entry's work. */
+function startHere(start, o) {
+  if (!start || start.failed || !start.items.length) return "";
+  const title = start.kind === "brokers" ? (o.en ? "Late calls by broker" : "المكالمات المتأخرة لكل بروكر") : o.en ? "Start here" : "ابدأ من هنا";
+  return html`<section class="stack" id="start-here" data-start-here data-today hx-get="${o.back}" hx-select="[data-today]" hx-trigger="homeChanged from:body" hx-swap="outerHTML"><h2 tabindex="-1">${title}</h2>${startRows(start, o)}</section>`;
+}
+
+module.exports = { startHere, startRows, liveLeadsCard, moneyText, priorities, render, oldUnitsCard, performance };

@@ -11,6 +11,7 @@ const DealCounted = require("../lib/dealCounted");
 const Review = require("./searchReview");
 const AdminBoard = require("./adminBoard");
 const Period = require("../lib/period");
+const UsageLog = require("../lib/usageLog");
 
 const DAY = 24 * 3600 * 1000;
 // Minimum sample before a % is shown: cohorts of agencies, and events for a rate.
@@ -136,7 +137,7 @@ const everyMsByName = () => Object.fromEntries(require("../lib/jobs").buildJobs(
  * fingerprint. `agencies` (services/ownerAgencies.js list) and `jobs` (the owner dashboard's crm_jobs) are passed in.
  */
 async function load(pool, { now = new Date(), agencies = [], jobs = [], lastActive = new Map() } = {}) {
-  const [{ rows: funnelRows }, { rows: errorRows }, summary, board] = await Promise.all([
+  const [{ rows: funnelRows }, { rows: errorRows }, summary, board, actions] = await Promise.all([
     pool.query(`SELECT a.id, tf.verified_at,
         (SELECT min(l.created_at) FROM listings l WHERE ${Vis.allUnits()} AND l.agency_id = a.id) AS first_unit,
         (SELECT min(l.created_at) FROM leads l WHERE ${Vis.allLeads()} AND l.agency_id = a.id) AS first_lead,
@@ -150,9 +151,11 @@ async function load(pool, { now = new Date(), agencies = [], jobs = [], lastActi
       [new Date(now.getTime() - 7 * DAY).toISOString()]
     ),
     Review.summary(pool, Period.parse(undefined, now)),
-    AdminBoard.readTab(pool, "search", 7)
+    AdminBoard.readTab(pool, "search", 7),
+    UsageLog.actionCounts(pool, { now })
   ]);
   return {
+    actions,
     funnel: funnel(funnelRows),
     dormant: dormant(agencies, now, lastActive),
     value: monthlyValue(agencies),

@@ -421,7 +421,7 @@ async function tellTeamLead(pool, actor, lead, kind, eventId, now) {
   );
   const tl = rows[0];
   if (!tl || tl.id === actor.id) return;
-  const what = { note: L(tl, "تحديث", "update"), stage: L(tl, "تغيير مرحلة", "stage change"), contacted: L(tl, "اتكلّم", "contacted"), follow_up_set: L(tl, "متابعة", "follow-up"), follow_up_done: L(tl, "متابعة خلصت", "follow-up done"), flag: L(tl, "طلب مساعدة", "request"), flag_handled: L(tl, "طلب اتعالج", "request done") }[kind] || kind;
+  const what = { note: L(tl, "تحديث", "update"), stage: L(tl, "تغيير مرحلة", "stage change"), contacted: L(tl, "اتكلّم", "contacted"), follow_up_set: L(tl, "متابعة", "follow-up"), follow_up_done: L(tl, "متابعة خلصت", "follow-up done"), offer: L(tl, "عرض سعر", "offer"), flag: L(tl, "طلب مساعدة", "request"), flag_handled: L(tl, "طلب اتعالج", "request done") }[kind] || kind;
   await Notifications.notifyBroker(pool, tl, {
     kind: "team_activity",
     dedupeKey: `team:${eventId}:${tl.id}`,
@@ -1147,6 +1147,11 @@ async function undo(pool, actor, eventId, { now = new Date() } = {}) {
 async function noteRequest(pool, actor, key, filters, { now = new Date(), requestId = null } = {}) {
   if (!filters || typeof filters !== "object") return { error: "request_empty" };
   return mutate(pool, actor, key, { kind: "request_set", now }, () => ({ fields: {}, data: { filters, ...(requestId ? { request_id: requestId } : {}) } }));
+}
+
+/** An offer added or answered (services/leadOffers.js holds the offer itself): on the timeline, not undoable. */
+async function noteOffer(pool, actor, key, data, { now = new Date(), requestId = null, version = null, client = null } = {}) {
+  return mutate(pool, actor, key, { kind: "offer", now, requestId, version, client }, () => ({ fields: {}, data }));
 }
 
 /** A unit sent to the client (services/leadRequests.js sendToClient): on the timeline, not undoable. */
@@ -1962,6 +1967,7 @@ module.exports = {
   restoreDealStage,
   undo,
   noteRequest,
+  noteOffer,
   logMatchSent,
   getLead,
   refExists,

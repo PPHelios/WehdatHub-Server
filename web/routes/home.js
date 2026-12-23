@@ -13,6 +13,7 @@ const Dash = require("../../services/dashboards");
 const Onboarding = require("../../services/onboarding");
 const Today = require("../../services/today");
 const TodayCards = require("../todayCards");
+const DailyList = require("../../services/dailyList");
 /** Onboarding: the welcome card after the first sign-in, until the broker closes it. */
 function welcomeCard(w, en, canAdd) {
   const s = w.progress;
@@ -54,6 +55,7 @@ function register(web, { pool, page }) {
     return page(req, res, {
       title: en ? "More" : "المزيد",
       body: html`${Kit.pageHeading({ title: en ? "More" : "المزيد" })}
+${["isDataEntry", "isCrmOwner"].some((is) => require("../../lib/authz")[is](broker)) ? "" : require("../views/coach").coachTip("shortMenu", broker, en ? "en" : "ar")}
 <a class="ui-card more-profile" href="/app/settings"><span class="more-avatar" aria-hidden="true">${[...(broker.name || "?")][0]}</span><span><strong>${broker.name}</strong><span class="muted">${req.session.agency?.name}</span></span></a>
 ${sections.length ? html`<section class="ui-card list"><ul class="rows">${sections.map((n) => row(n.href, n.icon, en ? n.en : n.ar, "", n.desktop ? "desktop-only" : ""))}</ul></section>` : ""}
 <section class="ui-card list"><ul class="rows">
@@ -128,20 +130,21 @@ ${sections.length ? html`<section class="ui-card list"><ul class="rows">${sectio
     const window = ["today", "week", "month"].includes(req.query.window) ? req.query.window : "week";
     const scope = Today.homeScope(broker, req.query.scope);
     const taskPage = Math.min(10000, Math.max(0, parseInt(req.query.tasks, 10) || 0));
-    const [canAdd, actions, welcome, day, figures, liveLeads, unassignedLeases, reminder] = await Promise.all([
+    const [canAdd, actions, welcome, day, figures, liveLeads, unassignedLeases, reminder, start] = await Promise.all([
       require("../../services/unitRights").mayWrite(pool, broker), work, Onboarding.welcomeFor(pool, broker),
       Today.build(pool, broker, now, { taskOffset: taskPage * 8, taskLimit: 8, agenda, scope }).catch(Swallow.logged(pool, "home.brief", null)),
       Today.performance(pool, broker, now, scope, window).catch(Swallow.logged(pool, "home.performance", null)),
       live(),
       require("../../services/leases").unassignedCount(pool, broker).catch(Swallow.logged(pool, "home.unassigned", null)),
-      scope === "me" ? null : Today.reminderFor(pool, broker, now).catch(Swallow.logged(pool, "home.reminder", null))
+      scope === "me" ? null : Today.reminderFor(pool, broker, now).catch(Swallow.logged(pool, "home.reminder", null)),
+      agenda === "all" ? DailyList.forHome(pool, broker, now, scope).catch(Swallow.logged(pool, "home.start", { failed: true })) : null
     ]);
     // A later agenda page that a save just emptied shows the page before it (the refresh after a save follows this too).
     if (taskPage > 0 && day && !(day.failed || []).includes("agenda") && !day.tasks.length) {
       return res.redirect(303, homeAddress(scope, { ...req.query, tasks: String(taskPage - 1) }));
     }
     if (welcome) welcome.progress = await require("../../api/auth").onboardingOf(pool, broker).catch(Swallow.logged(pool, "home.setup", null));
-    return page(req, res, { title: en ? "Today" : "اليوم", body: require("../html").html`${require("../views/coach").coachTip("hubTabs", broker, en ? "en" : "ar")}${raw(String(todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, agenda, canAdd, scope, window, figures, liveLeads, unassignedLeases, reminder, csrf: req.session.csrf })))}` });
+    return page(req, res, { title: en ? "Today" : "اليوم", body: require("../html").html`${require("../views/coach").coachTip("hubTabs", broker, en ? "en" : "ar")}${raw(String(todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, agenda, canAdd, scope, window, figures, liveLeads, unassignedLeases, reminder, start: DailyList.shown(start, liveLeads), csrf: req.session.csrf })))}` });
   });
 
   // Leases being tracked: the broker's own, a team lead's team, or all for managers (services/leases.js list).
@@ -212,7 +215,7 @@ function homeAddress(scope, q = {}) {
 }
 
 /** Today: the broker's day at a glance (counts, then the people who need them now with Call and WhatsApp). */
-function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, agenda, canAdd, scope, window, figures, liveLeads = null, unassignedLeases = 0, reminder = null, csrf = "" }) {
+function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, agenda, canAdd, scope, window, figures, liveLeads = null, unassignedLeases = 0, reminder = null, start = null, csrf = "" }) {
   // Nothing is filled in silently: a whole brief that failed marks every section as failed, so none reads as "all clear".
   const d = day || { failed: Today.SECTIONS, counts: { followUpsToday: 0, viewings: 0, newLeads: 0 }, tasks: [], moreTasks: 0, cards: {} };
   const failed = new Set(d.failed || []);
@@ -233,7 +236,7 @@ function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, a
   const taskLink = (index, filter = agenda) => `/app/?scope=${scope}&window=${window}&agenda=${filter}&tasks=${index}#my-tasks`;
   // Where this page's forms come back to, and what its sections reload after a save ("homeChanged").
   const back = homeAddress(scope, { window, agenda, tasks: taskPage });
-  const filters = [["all", en ? "All" : "الكل"], ["calls", en ? "Calls" : "مكالمات"], ["viewings", en ? "Viewings" : "معاينات"]];
+  const filters = [["all", en ? "Start here" : "ابدأ من هنا"], ["calls", en ? "Calls" : "مكالمات"], ["viewings", en ? "Viewings" : "معاينات"]];
   const taskIcons = { viewing: "calendar", call: "phone", late: "bell", hot: "star", matches: "units" };
   const greet = en ? `Hello ${broker.name}` : `أهلاً ${broker.name}`;
   // Team and Company have no agenda: only the viewer's own showing within the hour, labelled Me. "Me" keeps the agenda
@@ -250,17 +253,21 @@ function todayPage({ broker, agency, actions, welcome, day, now, en, taskPage, a
   <span class="today-meta">${fmtDay(now, en)} · ${agency.name}</span>
   </div>${Kit.button({ href: "/app/leads/new", icon: "plus", label: en ? "Add lead" : "ضيف ليد" })}</div>
   ${searchBar({ lang: en ? "en" : "ar", label: en ? "Search" : "بحث", placeholder: en ? "Search: 3-bed flat in New Cairo under 5M" : "دوّر: شقة 3 غرف في التجمع تحت 5 مليون" })}
+  <div class="ui-row home-search-links">${Kit.button({ href: "/app/search", variant: "quiet", size: "sm", icon: "search", label: en ? "Search with filters" : "بحث بالفلاتر" })}${require("../../lib/authz").isDataEntry(broker) ? "" : Kit.button({ href: "/app/ask", variant: "quiet", size: "sm", icon: "chat", label: en ? "Ask the assistant" : "اسأل المساعد" })}</div>
 </section>
 ${reminderRow}
 ${company ? "" : TodayCards.liveLeadsCard(liveLeads, en, csrf, scope, back)}
 ${TodayCards.performance({ broker, scope, window, agenda, figures, en, part: "scope" })}
-${welcome && !shown.length ? welcomeCard(welcome, en, canAdd) : ""}
+${welcome && !shown.length && !start?.items?.length ? welcomeCard(welcome, en, canAdd) : ""}
 <div class="today-workspace">
-${ownerView ? "" : html`<section class="stack" id="my-tasks" data-today hx-get="${back}" hx-select="[data-today]" hx-trigger="homeChanged from:body" hx-swap="outerHTML">
+${ownerView || entry ? TodayCards.startHere(start, { en, csrf, back, scope }) : html`<section class="stack" id="my-tasks" data-today hx-get="${back}" hx-select="[data-today]" hx-trigger="homeChanged from:body" hx-swap="outerHTML">
   <div class="row between"><h2 tabindex="-1">${en ? "My agenda today" : "مواعيدي النهارده"}</h2>
     <nav class="ui-seg agenda-tabs" aria-label="${en ? "Filter agenda" : "فلتر المواعيد"}">${filters.map(([key,label]) => html`<a href="${taskLink(0,key)}"${agenda === key ? raw(' aria-current="page"') : ""}>${label}</a>`)}</nav>
   </div>
-  ${shown.length
+  ${agenda === "all" && start && !start.failed && start.items.length
+    ? html`${failed.has("agenda") ? sectionError("agenda") : ""}${TodayCards.startRows(start, { en, csrf, back })}`
+    : agenda === "all" && start?.failed ? sectionError("agenda")
+    : agenda !== "all" && shown.length
     ? shown.map(
         (t) => html`<article class="ui-card task" data-task="${t.ref}"${t.nextViewing ? raw(" data-next-viewing") : ""}>
     <a class="grow" href="/app/leads/${t.ref}">
@@ -282,7 +289,7 @@ ${ownerView ? "" : html`<section class="stack" id="my-tasks" data-today hx-get="
       : html`<div class="ui-card ui-guidance" data-empty>${icon("check", 22)}<strong>${en ? "No tasks waiting" : "مفيش مهام مستنياك"}</strong>
         <p>${en ? "Add a lead and schedule the next follow-up." : "ضيف ليد وحدد ميعاد المتابعة."}</p>
         <div class="ui-row">${Kit.button({ href: "/app/leads/new", label: en ? "Add a lead" : "إضافة ليد" })}${canAdd ? Kit.button({ href: "/app/units/new", variant: "quiet", label: en ? "Add a unit" : "إضافة وحدة" }) : ""}</div></div>`}
-  ${shown.length && (taskPage || d.moreTasks) ? html`<nav class="row between" data-task-pages>
+  ${agenda !== "all" && shown.length && (taskPage || d.moreTasks) ? html`<nav class="row between" data-task-pages>
     ${taskPage ? html`<a href="${taskLink(taskPage - 1)}">${en ? "Previous" : "السابق"}</a>` : ""}
     ${d.moreTasks ? html`<a href="${taskLink(taskPage + 1)}">${en ? `Next · ${d.moreTasks} remaining` : `التالي · فاضل ${d.moreTasks}`}</a>` : ""}
   </nav>` : ""}

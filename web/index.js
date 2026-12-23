@@ -141,6 +141,7 @@ function mountWeb(app, { pool, config }) {
   });
   // A repeated one-time request ID (double tap, retry, re-sent form) is answered without running the action again.
   priv.use(RequestIds.middleware);
+  priv.use(require("../lib/usageLog").countActions(pool, "web"));
   // The test number acting as another person of the test agency (the user picker in the top bar).
   priv.use(async (req, _res, next) => {
     try { await TestRole.applyActing(pool, req.session, req.sid); next(); } catch (e) { next(e); }

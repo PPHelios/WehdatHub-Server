@@ -1,11 +1,12 @@
 // services/reviewList.js — The review list: text and photos a broker shares into WehdatHub wait here until they save them as a
-// unit or a lead, or remove them. Private to that broker (not even managers see it). Nothing is guessed: the broker picks unit
-// or lead. Shares sent close together are kept as one item, and the broker can move photos or text apart, or merge items.
+// unit or a lead, or remove them. Private to that broker (not even managers see it). The type is only suggested
+// (domain/reviewKind.js): the broker picks unit or lead. Shares sent close together are kept as one item, and the broker can move photos or text apart, or merge items.
 "use strict";
 
 const Supabase = require("../lib/supabase");
 const Uploads = require("../lib/unitUploads");
 const { MAX_PHOTOS } = require("../lib/images");
+const { kindOf } = require("../domain/reviewKind");
 
 const MAX_TEXT = 4000;
 const MAX_BODY = 8000;
@@ -65,7 +66,7 @@ async function joinable(db, broker, { source, text, keys }, now) {
     [broker.id, broker.agency_id, source]
   );
   const last = rows[0];
-  if (!last || Math.abs(now.getTime() - new Date(last.updated_at).getTime()) > JOIN_MS || (text && last.body) || (keys.length && last.photos_done)) return null;
+  if (!last || Math.abs(now.getTime() - new Date(last.updated_at).getTime()) > JOIN_MS || (text && last.body) || (last.photos_done && (keys.length || !last.body))) return null;
   return (await photoCount(db, last.id)) + keys.length <= MAX_PHOTOS ? last : null;
 }
 
@@ -107,13 +108,26 @@ async function add(pool, broker, { text = "", keys = [], source = "app", shareKe
   });
 }
 
+/** A separator line was forwarded: what comes next is a new item. */
+const closeLast = (db, broker, source) =>
+  db.query("UPDATE review_items SET photos_done = true WHERE id = (SELECT id FROM review_items WHERE broker_id = $1 AND agency_id = $2 AND source = $3 AND status = 'waiting' ORDER BY updated_at DESC LIMIT 1)", [broker.id, broker.agency_id, source]);
+
+/** Whether this share would complete the item before it instead of starting a new one. */
+const joins = async (db, broker, share, now) => Boolean(await joinable(db, broker, share, now));
+
+/** The items one source made since then, saved and removed ones too: [{ kind, photos }]. */
+async function madeSince(db, broker, source, since) {
+  const { rows } = await db.query("SELECT body FROM review_items WHERE broker_id = $1 AND agency_id = $2 AND source = $3 AND created_at > $4", [broker.id, broker.agency_id, source, since.toISOString()]);
+  return rows.map((r) => ({ text: r.body, kind: kindOf(r.body) }));
+}
+
 /** Items with their photos (key, url, thumb), in the given order. */
 async function withPhotos(db, items) {
   if (!items.length) return [];
   const { rows } = await db.query("SELECT key, path, review_item_id FROM unit_photo_uploads WHERE review_item_id = ANY($1::uuid[]) AND attached_at IS NULL ORDER BY review_position, created_at", [items.map((i) => i.id)]);
   const of = new Map(items.map((i) => [i.id, []]));
   for (const r of rows) of.get(r.review_item_id).push({ key: r.key, url: Supabase.photoUrl(r.path), thumb: Supabase.thumbUrl(r.path) });
-  return items.map((i) => ({ id: i.id, source: i.source, text: i.body, createdAt: i.created_at, photos: of.get(i.id) }));
+  return items.map((i) => ({ id: i.id, source: i.source, text: i.body, kind: kindOf(i.body), createdAt: i.created_at, photos: of.get(i.id) }));
 }
 
 /** The broker's waiting items, newest first. */
@@ -121,6 +135,9 @@ async function list(pool, broker) {
   const { rows } = await pool.query("SELECT * FROM review_items WHERE broker_id = $1 AND agency_id = $2 AND status = 'waiting' ORDER BY updated_at DESC, id LIMIT $3", [broker.id, broker.agency_id, MAX_WAITING]);
   return withPhotos(pool, rows);
 }
+
+/** How many items wait for the broker. */
+const count = async (pool, broker) => (await pool.query("SELECT count(*)::int AS n FROM review_items WHERE broker_id = $1 AND agency_id = $2 AND status = 'waiting'", [broker.id, broker.agency_id])).rows[0].n;
 
 /** One waiting item of this broker, or null. */
 async function get(pool, broker, id) {
@@ -184,4 +201,4 @@ async function purgeOld(pool, { now = new Date() } = {}) {
   return { reviewItemsPurged: r.rowCount };
 }
 
-module.exports = { add, list, get, move, markSaved, remove, restore, purgeOld, isId, WAITING_DAYS, JOIN_MS };
+module.exports = { closeLast, joins, madeSince, add, list, count, get, move, markSaved, remove, restore, purgeOld, isId, WAITING_DAYS, JOIN_MS };

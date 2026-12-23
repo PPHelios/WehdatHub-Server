@@ -18,16 +18,16 @@ test("agency tier (and pilots) menus are exactly the menus with no workspace, fo
     expect(nav(role, AGENCY)).toEqual(Nav.forBroker(who(role)));
     expect(keys(nav(role, AGENCY))).not.toContain("addteammate");
   }
-  expect(bar("owner", AGENCY)).toEqual(["home", "team", "dashboard", "leads", "more"]);
-  expect(bar("manager", AGENCY)).toEqual(["home", "team", "leads", "search", "more"]);
-  expect(bar("team_lead", AGENCY)).toEqual(["home", "team", "search", "leads", "more"]);
-  expect(bar("broker", AGENCY)).toEqual(["home", "leads", "search", "units", "more"]);
-  expect(bar("data_entry", AGENCY)).toEqual(["search", "units", "add", "owners", "settings"]);
+  expect(bar("owner", AGENCY)).toEqual(["team", "dashboard", "search", "leads", "more"]);
+  expect(bar("manager", AGENCY)).toEqual(["team", "leads", "search", "dashboard", "more"]);
+  expect(bar("team_lead", AGENCY)).toEqual(["team", "leads", "search", "units", "more"]);
+  expect(bar("broker", AGENCY)).toEqual(["leads", "units", "search", "calendar", "more"]);
+  expect(bar("data_entry", AGENCY)).toEqual(["units", "search", "add", "owners", "more"]);
 });
 
 test("solo: broker-style bar, Plan and Settings, one add-a-teammate row, no Team, Dashboard, lead rules, activity log or access requests", () => {
   const n = nav("owner", SOLO);
-  expect(bar("owner", SOLO)).toEqual(["home", "leads", "search", "units", "more"]);
+  expect(bar("owner", SOLO)).toEqual(["leads", "units", "search", "calendar", "more"]);
   expect(n.tabs[2]).toMatchObject({ key: "search", fab: true });
   const k = keys(n);
   for (const gone of ["team", "dashboard", "sources", "winloss", "access", "leadrules", "activity"]) expect(k).not.toContain(gone);
@@ -36,9 +36,9 @@ test("solo: broker-style bar, Plan and Settings, one add-a-teammate row, no Team
   expect(n.groups.flatMap((g) => g.items).find((i) => i.key === "usage").label).toEqual({ ar: "باقتي", en: "My plan" });
 });
 
-test("team tier owner: Today, Leads, Search (centre), Team, More; no agency-only pages", () => {
+test("team tier owner: Leads, Team, Search (centre), Units, More; no agency-only pages", () => {
   const n = nav("owner", TEAM);
-  expect(bar("owner", TEAM)).toEqual(["home", "leads", "search", "team", "more"]);
+  expect(bar("owner", TEAM)).toEqual(["leads", "team", "search", "units", "more"]);
   expect(n.tabs[2].fab).toBe(true);
   for (const gone of ["sources", "winloss", "addteammate"]) expect(keys(n)).not.toContain(gone);
   expect(keys(n)).toContain("team");
@@ -48,7 +48,7 @@ test("team tier owner: Today, Leads, Search (centre), Team, More; no agency-only
 test("a lone non-owner keeps the broker menu and never gets owner pages", () => {
   const lone = ws("solo", "team", 1);
   for (const role of ["broker", "manager", "team_lead"]) {
-    expect(bar(role, lone)).toEqual(["home", "leads", "search", "units", "more"]);
+    expect(bar(role, lone)).toEqual(["leads", "units", "search", "calendar", "more"]);
     expect(keys(nav(role, lone))).not.toContain("addteammate");
   }
   expect(keys(nav("broker", lone))).not.toContain("team");

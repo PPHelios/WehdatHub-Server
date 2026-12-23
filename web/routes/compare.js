@@ -19,6 +19,7 @@ function register(web, { pool, page }) {
     return page(req, res, {
       title: L(lang, "مقارنة وحدات", "Compare units"),
       nav: "units",
+      help: "compare",
       body: html`${Kit.pageHeading({ title: L(lang, "مقارنة وحدات للعميل", "Compare units for a client"), glyph: "compare" })}
 ${error ? Kit.notice({ tone: "bad", text: error.text, data: { "compare-error": error.code } }) : ""}
 ${fresh

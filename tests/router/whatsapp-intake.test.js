@@ -16,7 +16,7 @@ process.env.WHATSAPP_VERIFY_TOKEN = "verify-me";
 
 const { resetConfig } = require("../../config");
 const { createHarness, closeHarness } = require("../harness/app");
-const { signIn } = require("../harness/web");
+const { signIn, csrfOf } = require("../harness/web");
 const WaIntake = require("../../services/waIntake");
 const ReviewList = require("../../services/reviewList");
 
@@ -195,4 +195,98 @@ test("finished rows are forgotten after 8 days", async () => {
   await process_("broker");
   expect(await WaIntake.purgeOld(h.pool)).toEqual({ waIntakePurged: 0 });
   expect(await WaIntake.purgeOld(h.pool, { now: new Date(Date.now() + 9 * 24 * 3600 * 1000) })).toEqual({ waIntakePurged: 1 });
+});
+
+const unit = (at, n) => text(at, `شقة ${n} للبيع في التجمع 150 متر 3 غرف السعر 5 مليون جنيه`);
+test("20 units per forward, over several batches: the rest is left out with its photos, clients are always kept", async () => {
+  await forward("broker", ...Array.from({ length: 15 }, (_, i) => unit(i, i + 1)));
+  await process_("broker");
+  await forward("broker", ...Array.from({ length: 5 }, (_, i) => unit(20 + i, i + 16)), unit(30, 21), photo(31, { ok: false }), text(32, "عميل عايز شقة 01012345678"), unit(33, 22));
+  const r = await process_("broker");
+  expect(r).toMatchObject({ added: 6, lost: 0 });
+  expect(await listOf("broker")).toHaveLength(21);
+  // Photos that come later belong to a unit that was left out, not to the one before it.
+  await forward("broker", photo(34));
+  await process_("broker");
+  expect((await listOf("broker")).every(([, photos]) => photos === 0)).toBe(true);
+  const [, n] = await notices("broker");
+  expect(n.body).toMatch(/2 ما اتضافوش، من أول «شقة 21/);
+  expect(n.body).toContain("بعد 10 دقايق");
+  expect(n.body).toContain("الوحدات لوحدها");
+  // The next forward starts again.
+  await forward("broker", unit(1500, 23));
+  await process_("broker");
+  expect(await listOf("broker")).toHaveLength(22);
+});
+
+test("photos of the 20th unit that arrive in the next batch still join it; a manager is sent to WhatsApp import", async () => {
+  await forward("admin", ...Array.from({ length: 20 }, (_, i) => unit(i, i + 1)));
+  await process_("admin");
+  await forward("admin", photo(21));
+  await process_("admin");
+  await forward("admin", unit(22, 21));
+  await process_("admin");
+  expect((await listOf("admin")).at(-1)[1]).toBe(1);
+  expect((await notices("admin")).at(-1).body).toMatch(/استيراد من واتساب|WhatsApp import/);
+});
+
+test("a separator line ends a unit and is not kept, in one batch or across two", async () => {
+  await forward("broker", photo(0), text(1, "الأولى"), text(2, "🔻🔻🔻"), photo(3), text(4, "التانية"), text(5, "---"));
+  await process_("broker");
+  await forward("broker", photo(6), text(7, "التالتة"));
+  await process_("broker");
+  expect(await listOf("broker")).toEqual([["الأولى", 1], ["التانية", 1], ["التالتة", 1]]);
+});
+
+test("tabs count each type; data entry has no Clients tab", async () => {
+  await forward("broker", unit(0, 1), text(1, "عميل عايز شقة 01012345678"), text(200, "تمام"));
+  await process_("broker");
+  const { agent } = await signIn(h, "broker");
+  const page = (await agent.get("/app/review?tab=lead").expect(200)).text;
+  for (const label of ["الكل (3)", "وحدات (1)", "عملاء (1)", "مش واضح (1)"]) expect(page).toContain(label);
+  expect(page.match(/data-review-item/g)).toHaveLength(1);
+});
+
+test("the owner's switch: chosen phones, off, everyone, at once; it wins over the server setting; only the owner", async () => {
+  setIntake("off");
+  process.env.OWNER_BROKER_IDS = h.BROKERS.admin.id;
+  resetConfig();
+  const { agent } = await signIn(h, "admin");
+  const page = (await agent.get("/app/owner?lang=en&tab=agencies")).text;
+  expect(page).toContain('id="whatsapp-forwarding"');
+  expect(page).toMatch(/name="mode" value="off" checked/);
+  const _csrf = csrfOf(page);
+  const set = (mode, phones) => agent.post("/app/owner/whatsapp-forwarding").type("form").send({ _csrf, mode, phones });
+  const saved = async () => (await h.query("SELECT count(*)::int AS n FROM wa_intake"))[0].n;
+  await forward("broker", text(0, "شقة للبيع"));
+  expect(await saved()).toBe(0);
+  expect((await set("list", "")).status).toBe(422);
+  expect((await set("list", "12")).status).toBe(422);
+  const pilot = await set("list", `+${h.BROKERS.broker.phone}\n01099999998`);
+  expect(pilot.status).toBe(200);
+  expect(pilot.text).toContain("+201099999998"); // told: not an active broker
+  await forward("broker", text(1, "شقة للبيع"));
+  await forward("colleague", text(2, "فيلا للبيع"));
+  expect(await saved()).toBe(1);
+  await set("off", h.BROKERS.broker.phone);
+  process.env.WHATSAPP_INTAKE = "on";
+  resetConfig();
+  await forward("broker", text(3, "دوبلكس للبيع"));
+  expect(await saved()).toBe(1);
+  await set("all", "");
+  await forward("colleague", text(4, "فيلا للبيع"));
+  expect(await saved()).toBe(2);
+  delete process.env.OWNER_BROKER_IDS;
+  resetConfig();
+  expect((await set("off", "")).status).toBe(404);
+});
+
+test("any message of symbols alone separates units; words and numbers never do", () => {
+  const rows = (...bodies) => bodies.map((body, i) => ({ kind: body === null ? "photo" : "text", body: body || "", sent_at: new Date(T0 * 1000 + i * 1000) }));
+  for (const mark of ["*", "-", "🔴", "🔻🔻🔻", "= = ="]) {
+    const parts = WaIntake.group(rows("شقة", null, mark, null, "فيلا"));
+    expect(parts.filter((p) => !p.divider).map((p) => [p.text, p.photos])).toEqual([["شقة", 1], ["فيلا", 1]]);
+    expect(parts.filter((p) => p.divider)).toHaveLength(1);
+  }
+  expect(WaIntake.group(rows("شقة 3 غرف", "01000000009")).some((p) => p.divider)).toBe(false);
 });

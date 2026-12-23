@@ -2596,7 +2596,26 @@ CREATE TABLE IF NOT EXISTS public.wa_intake (
   attempts integer DEFAULT 0 NOT NULL,
   next_try_at timestamp with time zone DEFAULT now() NOT NULL,
   claimed_at timestamp with time zone,
-  done_at timestamp with time zone
+  done_at timestamp with time zone,
+  left_out boolean DEFAULT false NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.lead_offers (
+  id uuid DEFAULT gen_random_uuid() NOT NULL,
+  agency_id uuid NOT NULL,
+  lead_id uuid NOT NULL,
+  listing_id uuid,
+  unit_code text,
+  broker_id uuid,
+  offered_by text DEFAULT 'client'::text NOT NULL,
+  amount numeric NOT NULL,
+  deposit numeric,
+  currency text DEFAULT 'EGP'::text NOT NULL,
+  valid_until date,
+  status text DEFAULT 'open'::text NOT NULL,
+  reminded_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_pkey PRIMARY KEY (id);
@@ -2654,6 +2673,7 @@ ALTER TABLE lead_events ADD CONSTRAINT lead_events_pkey PRIMARY KEY (id);
 ALTER TABLE lead_intake_log ADD CONSTRAINT lead_intake_log_pkey PRIMARY KEY (id);
 ALTER TABLE lead_intakes ADD CONSTRAINT lead_intakes_pkey PRIMARY KEY (id);
 ALTER TABLE lead_matches ADD CONSTRAINT lead_matches_pkey PRIMARY KEY (id);
+ALTER TABLE lead_offers ADD CONSTRAINT lead_offers_pkey PRIMARY KEY (id);
 ALTER TABLE lead_requests ADD CONSTRAINT lead_requests_pkey PRIMARY KEY (id);
 ALTER TABLE leads ADD CONSTRAINT leads_pkey PRIMARY KEY (id);
 ALTER TABLE lease_history ADD CONSTRAINT lease_history_pkey PRIMARY KEY (id);
@@ -2927,13 +2947,17 @@ ALTER TABLE helper_actions ADD CONSTRAINT helper_actions_kind_check CHECK ((kind
 ALTER TABLE import_rows ADD CONSTRAINT import_rows_kind_check CHECK ((kind = ANY (ARRAY['new'::text, 'changed'::text, 'unchanged'::text, 'invalid'::text, 'forbidden'::text, 'duplicate_code'::text, 'duplicate_unit'::text, 'photos_only'::text])));
 ALTER TABLE import_rows ADD CONSTRAINT import_rows_source_check CHECK ((source = ANY (ARRAY['excel'::text, 'post'::text, 'chat'::text])));
 ALTER TABLE import_rows ADD CONSTRAINT import_rows_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'done'::text, 'failed'::text, 'conflict'::text])));
-ALTER TABLE lead_events ADD CONSTRAINT lead_events_kind_check CHECK ((kind = ANY (ARRAY['created'::text, 'inquiry'::text, 'assigned'::text, 'stage'::text, 'note'::text, 'contacted'::text, 'follow_up_set'::text, 'follow_up_done'::text, 'request_set'::text, 'match_sent'::text, 'share_opened'::text, 'deal'::text, 'exported'::text, 'merged'::text, 'undo'::text, 'flag'::text, 'flag_handled'::text])));
+ALTER TABLE lead_events ADD CONSTRAINT lead_events_kind_check CHECK ((kind = ANY (ARRAY['created'::text, 'inquiry'::text, 'assigned'::text, 'stage'::text, 'note'::text, 'contacted'::text, 'follow_up_set'::text, 'follow_up_done'::text, 'request_set'::text, 'match_sent'::text, 'share_opened'::text, 'deal'::text, 'exported'::text, 'merged'::text, 'undo'::text, 'flag'::text, 'flag_handled'::text, 'offer'::text])));
 ALTER TABLE lead_intake_log ADD CONSTRAINT lead_intake_log_outcome_check CHECK ((outcome = ANY (ARRAY['created'::text, 'merged'::text, 'colleague'::text, 'repeat'::text, 'erased_before'::text, 'invalid'::text, 'test'::text, 'error'::text])));
 ALTER TABLE lead_intakes ADD CONSTRAINT lead_intakes_name_check CHECK (((length(name) >= 1) AND (length(name) <= 60)));
 ALTER TABLE lead_intakes ADD CONSTRAINT lead_intakes_quiet_days_check CHECK (((quiet_days >= 1) AND (quiet_days <= 60)));
 ALTER TABLE lead_intakes ADD CONSTRAINT lead_intakes_source_check CHECK (((length(source) >= 1) AND (length(source) <= 60)));
 ALTER TABLE lead_intakes ADD CONSTRAINT lead_intakes_status_check CHECK ((status = ANY (ARRAY['active'::text, 'disconnected'::text])));
 ALTER TABLE lead_matches ADD CONSTRAINT lead_matches_status_check CHECK ((status = ANY (ARRAY['new'::text, 'alerted'::text, 'shortlisted'::text, 'sent_to_client'::text, 'dismissed'::text])));
+ALTER TABLE lead_offers ADD CONSTRAINT lead_offers_amount_check CHECK ((amount > (0)::numeric));
+ALTER TABLE lead_offers ADD CONSTRAINT lead_offers_deposit_check CHECK ((deposit > (0)::numeric));
+ALTER TABLE lead_offers ADD CONSTRAINT lead_offers_offered_by_check CHECK ((offered_by = ANY (ARRAY['client'::text, 'owner'::text])));
+ALTER TABLE lead_offers ADD CONSTRAINT lead_offers_status_check CHECK ((status = ANY (ARRAY['open'::text, 'countered'::text, 'accepted'::text, 'declined'::text])));
 ALTER TABLE lead_requests ADD CONSTRAINT lead_requests_to_role_check CHECK ((to_role = ANY (ARRAY['manager'::text, 'owner'::text])));
 ALTER TABLE leads ADD CONSTRAINT leads_check CHECK (((stage <> 'lost'::text) OR (lost_reason IS NOT NULL)));
 ALTER TABLE leads ADD CONSTRAINT leads_check1 CHECK ((phone_e164 = phones[1]));
@@ -3203,6 +3227,10 @@ ALTER TABLE lead_matches ADD CONSTRAINT lead_matches_agency_id_fkey FOREIGN KEY 
 ALTER TABLE lead_matches ADD CONSTRAINT lead_matches_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE;
 ALTER TABLE lead_matches ADD CONSTRAINT lead_matches_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE CASCADE;
 ALTER TABLE lead_matches ADD CONSTRAINT lead_matches_search_id_fkey FOREIGN KEY (search_id) REFERENCES saved_searches(id) ON DELETE CASCADE;
+ALTER TABLE lead_offers ADD CONSTRAINT lead_offers_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
+ALTER TABLE lead_offers ADD CONSTRAINT lead_offers_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
+ALTER TABLE lead_offers ADD CONSTRAINT lead_offers_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE;
+ALTER TABLE lead_offers ADD CONSTRAINT lead_offers_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE SET NULL;
 ALTER TABLE lead_requests ADD CONSTRAINT lead_requests_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE lead_requests ADD CONSTRAINT lead_requests_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE lead_requests ADD CONSTRAINT lead_requests_handled_by_fkey FOREIGN KEY (handled_by) REFERENCES brokers(id) ON DELETE SET NULL;
@@ -3445,6 +3473,8 @@ CREATE INDEX lead_intakes_agency_idx ON public.lead_intakes USING btree (agency_
 CREATE UNIQUE INDEX lead_intakes_page_idx ON public.lead_intakes USING btree (page_id) WHERE ((page_id IS NOT NULL) AND (revoked_at IS NULL));
 CREATE INDEX idx_lead_matches_lead ON public.lead_matches USING btree (lead_id, created_at DESC);
 CREATE INDEX idx_lead_matches_listing ON public.lead_matches USING btree (agency_id, listing_id);
+CREATE INDEX lead_offers_due_idx ON public.lead_offers USING btree (valid_until) WHERE ((status = 'open'::text) AND (reminded_at IS NULL));
+CREATE INDEX lead_offers_lead_idx ON public.lead_offers USING btree (agency_id, lead_id, created_at DESC);
 CREATE UNIQUE INDEX lead_requests_one_open ON public.lead_requests USING btree (lead_id, broker_id) WHERE (handled_at IS NULL);
 CREATE INDEX lead_requests_open ON public.lead_requests USING btree (agency_id, to_role, created_at) WHERE (handled_at IS NULL);
 CREATE INDEX idx_leads_agency_created ON public.leads USING btree (agency_id, created_at);

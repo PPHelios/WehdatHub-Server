@@ -587,6 +587,7 @@ function flyerModel(l, { agency = {}, broker = null, lang = "en" } = {}) {
 }
 
 module.exports = {
+  currencyOf,
   arUnitsMatch,
   internalLines,
   clientCopy,

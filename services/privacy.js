@@ -56,6 +56,7 @@ async function exportLead(pool, actor, key, { now = new Date() } = {}) {
     [lead.id, actor.agency_id]
   );
   const deals = await pool.query("SELECT ref, unit_code, deal_type, price, status, closed_at FROM deals WHERE lead_id = $1 AND agency_id = $2 ORDER BY ref", [lead.id, actor.agency_id]);
+  const offers = await pool.query("SELECT unit_code, offered_by, amount, currency, status, created_at FROM lead_offers WHERE lead_id = $1 AND agency_id = $2 ORDER BY created_at", [lead.id, actor.agency_id]);
   const agency = (await pool.query("SELECT name FROM agencies WHERE id = $1", [actor.agency_id])).rows[0];
   const data = {
     exported_at: iso(now),
@@ -79,6 +80,7 @@ async function exportLead(pool, actor, key, { now = new Date() } = {}) {
     requests: requests.rows.map((r) => ({ what: Card.requestSummary(SearchLink.sanitizeFilters(r.filters) || {}, "en"), created_at: iso(r.created_at) })),
     units_sent: sent.rows.map((r) => ({ unit: r.code, sent_at: iso(r.created_at), opens: Number(r.open_count || 0) })),
     deals: deals.rows.map((d) => ({ reference: `D-${String(d.ref).padStart(4, "0")}`, unit: d.unit_code, type: d.deal_type, price: Number(d.price), status: d.status, closed_at: iso(d.closed_at) })),
+    offers: offers.rows.map((o) => ({ unit: o.unit_code, by: o.offered_by, amount: Number(o.amount), currency: o.currency, status: o.status, at: iso(o.created_at) })),
     history: events.rows.filter((e) => !e.undone_at && e.kind !== "undo").map((e) => ({ at: iso(e.created_at), what: e.kind, ...eventData(e) }))
   };
   const txt = [
@@ -95,6 +97,9 @@ async function exportLead(pool, actor, key, { now = new Date() } = {}) {
     "",
     "Units sent:",
     ...(data.units_sent.length ? data.units_sent.map((u) => `- ${u.unit} on ${u.sent_at}, opened ${u.opens} time(s)`) : ["- none"]),
+    "",
+    "Offers:",
+    ...(data.offers.length ? data.offers.map((o) => `- ${o.unit || ""} ${o.amount} ${o.currency} by the ${o.by}, ${o.status}, ${o.at}`) : ["- none"]),
     "",
     "Deals:",
     ...(data.deals.length ? data.deals.map((d) => `- ${d.reference} ${d.unit || ""} ${d.type} ${d.price} EGP, ${d.status}, ${d.closed_at}`) : ["- none"]),

@@ -141,9 +141,11 @@ describe("sessions and CSRF", () => {
     }
     // Without the CRM owner setting, the same account is an ordinary manager.
     {
-      const admin = nav((await (await signIn(h, "admin")).agent.get("/app/more")).text);
-      expect(admin).toContain("/app/dashboard");
-      expect(admin).not.toContain(`href="/app/owner"`);
+      // The Dashboard is on a manager's bottom bar, so the More list does not repeat it.
+      const page = (await (await signIn(h, "admin")).agent.get("/app/more")).text;
+      expect(page).toContain(`href="/app/dashboard"`);
+      expect(nav(page)).toContain("/app/deals");
+      expect(page).not.toContain(`href="/app/owner"`);
     }
   });
 

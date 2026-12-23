@@ -969,7 +969,7 @@
   var EN = document.documentElement.lang === "en";
   // One message style (a toast above the bottom bar) for short results and for errors.
   var toastTimer = null;
-  function toast(text, bad) {
+  function toast(text, bad, action) {
     var box = document.querySelector("[data-toast-box]");
     if (!box || !text) return;
     // Unhide first, then set the text: a live region announces text changed after it is shown.
@@ -977,8 +977,16 @@
     box.setAttribute("role", bad ? "alert" : "status");
     box.hidden = false;
     box.textContent = text;
+    if (action) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "ui-btn quiet sm";
+      b.textContent = action.label;
+      b.addEventListener("click", action.run);
+      box.appendChild(b);
+    }
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { box.hidden = true; }, bad ? 6000 : 4000);
+    toastTimer = setTimeout(function () { box.hidden = true; }, action ? 8000 : bad ? 6000 : 4000);
   }
   window.whToast = toast;
   document.addEventListener("click", function (e) {
@@ -2480,7 +2488,11 @@
   var pending = null;
   document.body.addEventListener("homeChanged", function (e) {
     var d = (e && e.detail) || {};
-    if (d.notice && window.whToast) window.whToast(d.notice, !!d.bad);
+    var undo = d.undo && window.htmx ? { label: d.undo.label, run: function () {
+      var t = document.querySelector("[data-today] input[name=_csrf], input[name=_csrf]");
+      window.htmx.ajax("POST", d.undo.url, { swap: "none", source: document.body, values: { _csrf: t ? t.value : "", event: d.undo.event, home: "1" } });
+    } } : null;
+    if (d.notice && window.whToast) window.whToast(d.notice, !!d.bad, undo);
     var from = document.activeElement && document.activeElement.closest && document.activeElement.closest("[data-live-leads], [data-today], [data-home-priorities]");
     pending = from ? (from.hasAttribute("data-live-leads") ? "[data-live-leads]" : from.hasAttribute("data-today") ? "[data-today]" : "[data-home-priorities]") : null;
   });
@@ -2506,6 +2518,31 @@
   setInterval(refresh, 60000);
   document.addEventListener("visibilitychange", refresh);
   window.addEventListener("pageshow", function (event) { if (event.persisted) refresh(); });
+})();
+// Rows that open smoothly (details[data-ease]): height and content ease in together and close a little faster; one row of a data-ease
+// group is open at a time. The same timing as the app (src/motion.ts). Without this script, or with reduced motion, they simply open.
+(function () {
+  "use strict";
+  var OPEN = { duration: 220, easing: "cubic-bezier(0.33, 1, 0.68, 1)" }, CLOSE = { duration: 150, easing: OPEN.easing };
+  var still = window.matchMedia("(prefers-reduced-motion: reduce)");
+  function set(d, open) {
+    var body = d.querySelector("summary + *");
+    if (d.easing) d.easing.cancel();
+    if (still.matches || !body || !body.animate) { d.open = open; d.removeAttribute("data-closing"); return; }
+    d.toggleAttribute("data-closing", !open);
+    if (open) d.open = true;
+    var full = { height: body.offsetHeight + "px", opacity: 1, overflow: "hidden", paddingBlock: getComputedStyle(body).paddingBlock }, none = { height: "0px", opacity: 0, overflow: "hidden", paddingBlock: "0px" };
+    var run = d.easing = body.animate(open ? [none, full] : [full, none], open ? OPEN : CLOSE);
+    run.onfinish = function () { d.easing = null; if (!open) { d.open = false; d.removeAttribute("data-closing"); } };
+  }
+  document.addEventListener("click", function (e) {
+    var s = e.target.closest && e.target.closest("details[data-ease] > summary");
+    if (!s) return;
+    e.preventDefault();
+    var d = s.parentNode, open = !d.open || d.hasAttribute("data-closing");
+    if (open) document.querySelectorAll('details[data-ease="' + d.getAttribute("data-ease") + '"][open]').forEach(function (other) { if (other !== d) set(other, false); });
+    set(d, open);
+  });
 })();
 // Shared menus close when you tap outside them.
 (function () {

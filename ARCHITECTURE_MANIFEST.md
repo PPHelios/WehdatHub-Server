@@ -176,10 +176,12 @@
   | `202_owner_phone_requests.sql` | A broker's owner phone change goes to approval: `owner_change_requests.kind` allows `phone`; history kinds `phone_requested`, `phone_rejected`. |
   | `203_phone_first_viewings_and_inbox.sql` | Adds `attended` and `no_show` to `viewings.status`, and adds nullable `target_viewing_id`, `target_at`, and `target_kind` on `notifications` to bind reminder quick actions to the exact appointment occurrence. |
 | `204_shortlist.sql` | Comparison links hold up to 5 units and may belong to a lead; `shortlist_answers` keeps the client's answer per unit (RLS on). |
+| `210_lead_offers.sql` | Offers on a lead (`services/leadOffers.js`): amount, who offered, deposit, last day, status; gone with the lead or the agency (RLS on). |
 | `205_owner_confirm.sql` | "Ask the owner" links: the owner's answer and the agency's decision (`services/ownerConfirm.js`, `web/routes/ownerConfirm.js`, `api/ownerConfirm.js`). |
   | `206_team_invites.sql` | `team_invites`: an invite to a number with its own live account waits for consent. `brokers.prior_broker_id`: the account reopened when the person leaves the team. |
   | `207_review_items.sql` | `review_items` and `review_shares`: what a broker shared into the app and has not saved yet (private to them, kept 30 days). `unit_photo_uploads.review_item_id`: photos the item holds past the 24-hour clean-up. |
   | `208_wa_intake.sql` | `wa_intake`: messages forwarded to the WhatsApp number, saved before Meta is answered until they are in the broker's review list (rows kept 8 days). `review_items.photos_done`: photos after it start a new item. |
+  | `209_wa_intake_left_out.sql` | `wa_intake.left_out`: messages past the 20-unit limit of one forward, counted for the note in To review (`services/waIntake.js`). |
 
 * **Non-Blocking Port Binding:** The HTTP server (`app.listen`) must bind immediately to `process.env.PORT` to satisfy Render health probes within the platform's timeout window. Heavy initialization tasks (font loading, recovery routines) must run asynchronously in the background.
 * **Graceful Termination & Drain Protocol:** On `SIGTERM` or `SIGINT`, the service enters a draining state:

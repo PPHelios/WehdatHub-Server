@@ -97,6 +97,14 @@ function routingExplanation(d, lang) {
     : null;
 }
 
+/** An offer event in words (services/leadOffers.js). */
+function offerLine(d, lang) {
+  const what = [Describe.money(d.amount, lang, d.currency), d.code].filter(Boolean).join(" · ");
+  if (d.action === "accepted") return L(lang, `🤝 العرض اتقبل: ${what}`, `🤝 Offer accepted: ${what}`);
+  if (d.action === "declined") return L(lang, `✖️ العرض اترفض: ${what}`, `✖️ Offer declined: ${what}`);
+  return d.by === "owner" ? L(lang, `💬 المالك عرض ${what}`, `💬 The owner offered ${what}`) : L(lang, `💬 العميل عرض ${what}`, `💬 The client offered ${what}`);
+}
+
 /** One timeline line for an event row ({ kind, data, broker_name, created_at, undone_at }). */
 function timelineLine(ev, lang) {
   const d = ev.data || {};
@@ -134,6 +142,8 @@ function timelineLine(ev, lang) {
         return L(lang, `📤 اتبعتله ${d.code || "وحدة"}`, `📤 Sent ${d.code || "a unit"}`);
       case "share_opened":
         return L(lang, `👀 فتح ${d.code || "الرابط"}`, `👀 Opened ${d.code || "the link"}`);
+      case "offer":
+        return offerLine(d, lang);
       case "deal":
         return d.ref ? L(lang, `🤝 صفقة D-${String(d.ref).padStart(4, "0")}${d.unit_code ? ` · ${d.unit_code}` : ""}`, `🤝 Deal D-${String(d.ref).padStart(4, "0")}${d.unit_code ? ` · ${d.unit_code}` : ""}`) : L(lang, "💰 صفقة", "💰 Deal");
       case "exported":
@@ -172,4 +182,4 @@ function whoHint(lead, lang = "ar", now = new Date()) {
   return parts.join(" · ");
 }
 
-module.exports = { refLabel, parseRef, displayName, listLine, requestSummary, card, timelineLine, routingExplanation, whoHint };
+module.exports = { refLabel, parseRef, displayName, listLine, requestSummary, card, timelineLine, offerLine, routingExplanation, whoHint };

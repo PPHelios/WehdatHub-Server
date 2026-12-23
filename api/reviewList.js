@@ -12,7 +12,7 @@ function register(api, { pool }) {
   const gate = (req, res) => RateLimit.apiGate(pool, res, `crm_write:broker:${req.session.broker.id}`, RateLimit.LIMITS.crmWriteBroker);
   const answer = (res, out, ok = 200) => (out.error ? res.status(STATUS[out.error] || 422).json(out) : res.status(ok).json(out));
 
-  api.get("/review-list", async (req, res) => res.json({ items: await ReviewList.list(pool, req.session.broker), forwardTo: WaIntake.numberFor(req.session.broker) }));
+  api.get("/review-list", async (req, res) => res.json({ items: await ReviewList.list(pool, req.session.broker), forwardTo: await WaIntake.numberFor(pool, req.session.broker), forwardMax: WaIntake.UNITS_PER_FORWARD }));
 
   api.post("/review-list", async (req, res) => {
     if (!(await gate(req, res))) return undefined;

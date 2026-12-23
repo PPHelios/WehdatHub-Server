@@ -48,6 +48,16 @@ test("add a lead, list it, open it; a colleague never sees it", async () => {
   expect((await call("colleague", "post", `/leads/${ref}/note`, { text: "x" })).status).toBe(404);
 });
 
+test("an action is undone by its own lead's owner only, once", async () => {
+  const { lead } = (await call("broker", "post", "/leads", { phone1: "01012345678", name: "Undo Me", kind: "buyer", lawfulBasis: "client_request" })).body;
+  const done = await call("broker", "post", `/leads/${lead.ref}/contacted`, { version: lead.version });
+  const path = `/leads/${lead.ref}/undo`;
+  expect((await call("colleague", "post", path, { eventId: done.body.undoEventId })).status).toBe(404);
+  expect((await call("broker", "post", path, { eventId: "x" })).status).toBe(404);
+  expect((await call("broker", "post", path, { eventId: done.body.undoEventId })).status).toBe(200);
+  expect((await call("broker", "post", path, { eventId: done.body.undoEventId })).status).toBeGreaterThanOrEqual(400);
+});
+
 test("the mobile lead form and lead detail add requests to the same lead", async () => {
   const add = await call("broker", "post", "/leads", {
     phone1: "01012345678", kind: "tenant", requestCriteria: { place: "Mivida", budget: "25000" }
@@ -492,4 +502,16 @@ test("a lead tried with no answer stays new and still shows as stuck after two q
   await h.pool.query("UPDATE leads SET last_activity_at = now() - interval '20 days' WHERE name = 'Quiet Tried'");
   const stuck = await call("broker", "get", "/leads?queue=stuck");
   expect(JSON.stringify(stuck.body)).toContain("Quiet Tried");
+});
+
+test("each match says why it fits, on the app and the website", async () => {
+  await h.insertListing({ code: "WHY-1", market: "resale", compound: "Mivida", property_type: "apartment", listing_type: "sale", price_value: 5000000 });
+  const add = await call("broker", "post", "/leads", { phone1: "01012345679", kind: "buyer", requestCriteria: { type: "apartment", budget: "900000000" } });
+  const { requests } = (await call("broker", "get", `/leads/${add.body.lead.ref}/matches`)).body;
+  const items = requests.flatMap((r) => r.items);
+  expect(items.length).toBeGreaterThan(0);
+  expect(items[0].reasons.map((r) => r.key)).toEqual(expect.arrayContaining(["price", "type"]));
+  const { agent } = await require("../harness/web").signIn(h, "broker");
+  const page = await agent.get(`/app/leads/${add.body.lead.ref.replace(/\D/g, "").replace(/^0+/, "")}`).expect(200);
+  expect(page.text).toContain('data-reason="yes"');
 });

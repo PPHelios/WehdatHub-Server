@@ -749,7 +749,7 @@ test("catalogue media and facts adapt to the viewport and keep project tools rea
   }
 });
 
-test.each([["admin", "admin"], ["team lead", "colleague"]])("Clients navigation connects Calendar, Pipeline and Requests; Compare sits under Units for %s", async (role, who) => {
+test.each([["admin", "admin"], ["team lead", "colleague"]])("Leads opens the Pipeline and Client requests the saved searches; Compare sits under Units for %s", async (role, who) => {
   const changed = role === "team lead";
   if (changed) {
     await h.query("UPDATE brokers SET role = 'team_lead' WHERE id = $1", [h.BROKERS[who].id]);
@@ -760,13 +760,14 @@ test.each([["admin", "admin"], ["team lead", "colleague"]])("Clients navigation 
     const session = await openAs(who);
     ctx = session.ctx;
     const { pg } = session;
-    await pg.goto(BASE + "/app/calendar?lang=en");
+    await pg.goto(BASE + "/app/leads?lang=en");
     const tabs = pg.locator(".hub-tabs");
-    expect(await tabs.locator('[aria-current="page"]').getAttribute("href")).toBe("/app/calendar");
+    expect(await tabs.locator('[aria-current="page"]').getAttribute("href")).toBe("/app/leads");
     await tabs.locator('a[href="/app/leads/board"]').click();
     expect(await tabs.locator('[aria-current="page"]').getAttribute("href")).toBe("/app/leads/board");
-    await tabs.locator('a[href="/app/requests"]').click();
-    expect(await tabs.locator('[aria-current="page"]').getAttribute("href")).toBe("/app/requests");
+    await pg.goto(BASE + "/app/requests");
+    await tabs.locator('a[href="/app/searches"]').click();
+    expect(await tabs.locator('[aria-current="page"]').getAttribute("href")).toBe("/app/searches");
     expect(await tabs.locator('a[href="/app/compare"]').count()).toBe(0);
     await pg.goto(BASE + "/app/units?lang=en");
     await pg.locator('.hub-tabs a[href="/app/compare"]').click();
@@ -803,13 +804,13 @@ test("mobile pipeline can move a lead using the stage control", async () => {
   }
 });
 
-test("Tracking keeps shared links, leases, and saved searches together", async () => {
+test("Deals keeps deals, commissions and leases together", async () => {
   const { ctx, pg } = await openAs("broker");
   try {
-    await pg.goto(BASE + "/app/links?lang=en");
+    await pg.goto(BASE + "/app/deals?lang=en");
     const tabs = pg.locator(".hub-tabs");
-    expect(await tabs.locator('[aria-current="page"]').getAttribute("href")).toBe("/app/links");
-    for (const target of ["/app/leases", "/app/searches", "/app/links"]) {
+    expect(await tabs.locator('[aria-current="page"]').getAttribute("href")).toBe("/app/deals");
+    for (const target of ["/app/leases", "/app/commissions", "/app/deals"]) {
       await tabs.locator('a[href="' + target + '"]').click();
       expect(new URL(pg.url()).pathname).toBe(target);
       expect(await tabs.locator('[aria-current="page"]').getAttribute("href")).toBe(target);
@@ -970,7 +971,7 @@ test("solo owner sees personal navigation at tablet width", async () => {
     await pg.setViewportSize({ width: 768, height: 900 });
     await pg.goto(BASE + "/app/?lang=en");
     const tabs = pg.locator(".tabbar");
-    expect(await tabs.locator('a[href="/app/search"]').isVisible()).toBe(true);
+    expect(await tabs.locator('a[href="/app/"]').isVisible()).toBe(true);
     expect(await tabs.locator('a[href="/app/team"], a[href="/app/dashboard"]').count()).toBe(0);
     await pg.goto(BASE + "/app/settings?lang=en");
     expect(await pg.locator('a[href="#plan"]').first().isVisible()).toBe(true);

@@ -50,6 +50,21 @@ const TIPS = {
     ["لما تنزل وحدة تناسب طلبه بيوصلك تنبيه.", "When a unit fits their request, you get an alert."],
     ["حدّث المرحلة بعد كل مكالمة أو معاينة.", "Update the stage after every call or showing."]
   ],
+  review: [
+    ["افتح كل عنصر واختار «ضيفها وحدة» أو «ضيفها ليد».", "Open each item and choose “Add as unit” or “Add as lead”."],
+    ["ابعت وحدات لوحدها وعملاء لوحدهم، ولحد 20 وحدة في المرة.", "Send units and clients separately, up to 20 units at a time."],
+    ["صورة راحت مع وحدة غلط؟ استخدم «افصل أو ادمج».", "A photo landed with the wrong unit? Use “Split or merge”."]
+  ],
+  compare: [
+    ["اختار من 2 لـ 5 وحدات واعمل لينك واحد.", "Pick 2 to 5 units and make one link."],
+    ["العميل بيختار من موبايله: عجبته، مش مناسبة، أو عايز يعاين.", "The client answers on their phone: likes it, not for them, or wants a showing."],
+    ["رده بيظهر هنا وعلى صفحة الليد.", "The answer shows here and on the lead."]
+  ],
+  "owner-confirm": [
+    ["ابعت للمالك لينك خاص يأكد منه الوحدة بضغطة.", "Send the owner a private link to confirm the unit with one tap."],
+    ["كلمته بالتليفون؟ دوس «اتأكدت بالتليفون».", "Spoke by phone? Tap “Confirmed by phone”."],
+    ["السعر الجديد مش بيتغير غير لما توافق عليه.", "A new price changes only after you approve it."]
+  ],
   deals: [
     ["سجّل الصفقة لما الليد يوافق.", "Record a deal once the client agrees."],
     ["تابع العمولة لحد ما تتحصّل.", "Track the commission until it's collected."],
@@ -77,6 +92,9 @@ const TIPS = {
     ["دوس على أي رقم تشوف تفاصيله.", "Tap any number for its details."]
   ]
 };
+
+/** The short guide (docs/manual) behind a screen's "?", by the same key; the app opens the same pages. */
+const GUIDES = { review: "to-review", compare: "client-shortlist", "owner-confirm": "owner-confirm", add: "add-edit-unit" };
 
 /** The tip steps of a screen, or null. */
 function tip(nav, lang = "ar") {
@@ -138,4 +156,4 @@ function nudge(day, progress, lang = "ar") {
 
 const NUDGE_DAYS = [1, 3, 7];
 
-module.exports = { welcome, TIPS, tip, HINTS, hint, nudge, NUDGE_DAYS };
+module.exports = { welcome, TIPS, tip, HINTS, hint, nudge, NUDGE_DAYS, GUIDES };
