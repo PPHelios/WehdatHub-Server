@@ -19,6 +19,10 @@ let h;
 beforeEach(async () => {
   h = await createHarness();
 });
+afterEach(() => {
+  delete process.env.TELEGRAM_BOT_TOKEN;
+  require("../../config").resetConfig();
+});
 afterAll(closeHarness);
 
 const active = async (who) => (await h.query("SELECT is_active FROM brokers WHERE id = $1", [h.BROKERS[who].id]))[0].is_active;
@@ -59,6 +63,7 @@ test("the owner of an agency with a team confirms with a code: nothing closes, t
   await h.seedBroker("owner");
   await h.query("UPDATE brokers SET telegram_user_id = 990011, telegram_chat_id = 990011 WHERE id = $1", [h.BROKERS.owner.id]);
   process.env.TELEGRAM_BOT_TOKEN = "test-token"; // the faked Telegram is used only when a bot is configured
+  require("../../config").resetConfig();
   const Tg = require("../../lib/telegram");
   const { agent, csrf } = await signIn(h, "owner");
   const url = "/app/settings/delete-account";

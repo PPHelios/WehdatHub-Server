@@ -1222,6 +1222,10 @@
     },
     "lib/flyerWorker.js": {},
     "lib/excelWorker.js": {},
+    "lib/sheetWorker.js": {},
+    "lib/zipLimit.js": {
+      "unpackedSize": ["buf", "max"]
+    },
     "lib/formChecks.js": {
       "ownerBlockers": ["listing", "body", "lang", "params"],
       "changesOf": ["existing", "next", "lang"],
