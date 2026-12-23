@@ -180,7 +180,7 @@ function register(web, { pool, page, assets = null }) {
     const sheetId = req.query.sheetId ? String(req.query.sheetId) : null;
     res.writeHead(200, {
       "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache",
+      "Cache-Control": "no-cache, no-transform",
       Connection: "keep-alive"
     });
     res.write("event: connected\ndata: {}\n\n");
