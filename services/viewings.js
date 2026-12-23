@@ -26,7 +26,7 @@ const clean = (s, n) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n) 
 
 /** "الأحد 2 نوفمبر، 3:00 م" / "Sun, 2 Nov, 3:00 PM" in Cairo time. */
 function whenLabel(at, lang = "ar") {
-  return new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(at));
+  return new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(at));
 }
 
 /** The unit as a client may see it: type · compound · area (and its display code). */

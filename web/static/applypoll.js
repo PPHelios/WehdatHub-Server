@@ -8,7 +8,7 @@
   var bar = box.querySelector("progress");
   var count = box.querySelector("[data-apply-count]");
   var ar = document.documentElement.lang === "ar";
-  var nf = new Intl.NumberFormat(ar ? "ar-EG" : "en");
+  var nf = new Intl.NumberFormat(ar ? "ar-EG-u-nu-latn" : "en");
   var TEXT = ar
     ? { auth: "الجلسة انتهت. سجّل دخولك تاني وشوف حالة الاستيراد.", gone: "الاستيراد ده مش موجود أو انتهت صلاحيته.", lost: "الاتصال اتقطع. الحفظ ممكن يكون لسه شغال — حدّث الصفحة.", retry: "حدّث الحالة" }
     : { auth: "Your session expired. Sign in again to check the import status.", gone: "This import was not found or has expired.", lost: "Connection lost. Saving may still be running — refresh to check.", retry: "Check status" };

@@ -5,6 +5,7 @@
 "use strict";
 
 const { html, raw } = require("../html");
+const { button } = require("./kit/button");
 
 const { L } = require("../../lib/copy");
 const money = (n) => (n == null ? "—" : Number(n).toLocaleString("en-US"));
@@ -39,7 +40,7 @@ function projectCard(lang, g, { browse = false, send = !browse } = {}) {
   const counts = browse
     ? [g.offers_count ? `${g.offers_count} ${L(lang, "عرض متاح", "unit offers")}` : null, g.units ? `${g.units} ${L(lang, "وحدة", "units")}` : null, g.plans ? `${g.plans} ${L(lang, "نظام سداد", "plans")}` : null].filter(Boolean).join(" · ") || L(lang, "مفيش تفاصيل وحدات لسه", "No unit details yet")
     : "";
-  return html`<article class="card pj-card${browse ? " pj-browse" : ""}" data-ask-project="${g.id}" data-project="${g.id}">
+  return html`<article class="ui-card pj-card${browse ? " pj-browse" : ""}" data-ask-project="${g.id}" data-project="${g.id}">
   <a class="pj-cover${g.cover_url ? "" : " pj-empty"}" href="${open}" data-track="open" data-detail="${g.id}" aria-label="${name}">
     ${g.cover_url ? html`<img src="${g.cover_url}" alt="" loading="lazy">` : html`<span class="pj-none">${BUILDING}</span>`}
     ${STATUS[g.status] ? html`<span class="pj-badge pj-${g.status}">${STATUS[g.status][lang === "en" ? 1 : 0]}</span>` : ""}
@@ -60,7 +61,7 @@ function projectCard(lang, g, { browse = false, send = !browse } = {}) {
         : g.free_text
           ? html`<p class="pre pj-free" data-project-free-text>${g.free_text}</p>`
           : html`<p class="pj-counts" data-project-no-details>${L(lang, "مفيش تفاصيل وحدات مسجلة للمشروع ده لسه.", "No unit details are recorded for this project yet.")}</p>`}
-    ${send ? html`<div class="pj-actions"><a class="btn" data-track="send" data-detail="${g.id}" href="https://wa.me/?text=${encodeURIComponent(g.client_text)}" target="_blank" rel="noopener noreferrer">${L(lang, "ابعت لعميل", "Send to a client")}</a><a class="btn secondary" data-track="open" data-detail="${g.id}" href="${open}">${L(lang, "افتح المشروع", "Open")}</a></div>` : ""}
+    ${send ? html`<div class="pj-actions">${button({ href: `https://wa.me/?text=${encodeURIComponent(g.client_text)}`, label: L(lang, "ابعت لعميل", "Send to a client"), icon: "send", data: { track: "send", detail: g.id }, attrs: { target: "_blank", rel: "noopener noreferrer" } })}${button({ href: open, label: L(lang, "افتح المشروع", "Open"), variant: "quiet", data: { track: "open", detail: g.id } })}</div>` : ""}
   </div></article>`;
 }
 

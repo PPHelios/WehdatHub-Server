@@ -155,7 +155,7 @@ function checkUpdate(u, { now = new Date(), unit = null } = {}) {
 }
 
 const when = (d, lang) =>
-  new Date(d).toLocaleString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  new Date(d).toLocaleString(lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** "This will change" lines. */
 function summaryLines(u, lead, lang = "ar", { unitCode = null } = {}) {

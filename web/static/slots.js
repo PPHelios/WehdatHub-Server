@@ -27,7 +27,7 @@
     date.type = "date";
     date.min = data.today;
     date.value = input.value.slice(0, 10);
-    make("p", "muted small", box, data.text.hour);
+    make("p", "muted ui-small", box, data.text.hour);
     var hours = make("div", "slot-grid", box);
     var details = make("div", "slot-details", box);
     details.setAttribute("aria-live", "polite");

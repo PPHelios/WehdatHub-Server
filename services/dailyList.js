@@ -24,8 +24,8 @@ const FETCH = 10; // read a few more than shown, so one lead in several lists st
 const digits = (p) => String(p || "").replace(/[^0-9]/g, "") || null;
 const iso = (d) => (d ? new Date(d).toISOString() : null);
 
-const clock = (d, lang) => new Date(d).toLocaleTimeString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit" });
-const day = (d, lang) => new Date(d).toLocaleDateString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", weekday: "short", day: "numeric", month: "short" });
+const clock = (d, lang) => new Date(d).toLocaleTimeString(lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit" });
+const day = (d, lang) => new Date(d).toLocaleDateString(lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", weekday: "short", day: "numeric", month: "short" });
 const ago = (d, now, lang) => waited((now.getTime() - new Date(d).getTime()) / 60000, lang === "en");
 
 /** The words and the one button of each kind. action: call | result | matches. done: what "finished" records (null: it leaves by itself). */

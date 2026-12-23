@@ -629,7 +629,7 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     const data = await Catalogue.getProject(pool, actor, req.params.id);
     if (!data) return notFound(req, res);
     const p = data.project;
-    const money = (n) => Math.round(Number(n) || 0).toLocaleString(lang === "en" ? "en-US" : "ar-EG") + (lang === "en" ? " EGP" : " ج.م");
+    const money = (n) => Math.round(Number(n) || 0).toLocaleString(lang === "en" ? "en-US" : "ar-EG-u-nu-latn") + (lang === "en" ? " EGP" : " ج.م");
     const types = new Map();
     const available = await Catalogue.availableUnits(pool, actor, req.params.id);
     for (const u of available.filter((x) => Number(x.price_value) > 0)) {
@@ -696,7 +696,7 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
         reasons: verdict.reasons
       });
     }
-    const money = (n) => Math.round(Number(n) || 0).toLocaleString(lang === "en" ? "en-US" : "ar-EG") + (lang === "en" ? " EGP" : " ج.م");
+    const money = (n) => Math.round(Number(n) || 0).toLocaleString(lang === "en" ? "en-US" : "ar-EG-u-nu-latn") + (lang === "en" ? " EGP" : " ج.م");
     const body = html`<section class="ui-card stack" id="calculator" data-calculator>
   ${Kit.pageHeading({ title: L(lang, "حاسبة الأنظمة", "Payment calculator"), description: data.project.name, glyph: "calculator" })}
   <form method="get" action="/app/catalogue/projects/${data.project.id}/calculator" class="stack" data-calc>

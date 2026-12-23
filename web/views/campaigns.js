@@ -79,6 +79,8 @@ function kpis(r, lang) {
   ${one(L(lang, "المصروف", "Spend"), money(t.spend, lang), d(t.spend, p.spend))}
   ${one(L(lang, "ليدز", "Leads"), num(t.leads), d(t.leads, p.leads, "up"))}
   ${one(L(lang, "تكلفة الليد", "Cost per lead"), money(t.perLead, lang), d(t.perLead, p.perLead, "down"))}
+  ${one(L(lang, "معاينات", "Showings"), num(t.showings), d(t.showings, p.showings, "up"))}
+  ${one(L(lang, "تكلفة المعاينة", "Cost per showing"), money(t.perShowing, lang), d(t.perShowing, p.perShowing, "down"))}
   ${one(L(lang, "صفقات", "Deals"), num(t.deals), d(t.deals, p.deals, "up"))}
   ${one(L(lang, "تكلفة الصفقة", "Cost per deal"), money(t.perDeal, lang), d(t.perDeal, p.perDeal, "down"))}
 </div>`;
@@ -116,9 +118,9 @@ function campaignTable(r, lang) {
   const maxSpend = rows.reduce((max, c) => Math.max(max, c.spend), 0);
   if (!rows.length) return html`<div class="ui-empty"><p>${T("لسه مفيش حملات في الفترة دي. ضيف حملة من فوق.", "No campaigns in this period yet. Add one above.")}</p></div>`;
   return Ui.table({
-    head: [T("الحملة", "Campaign"), T("المنصة", "Platform"), T("المصروف", "Spend"), T("ليدز", "Leads"), T("تكلفة الليد", "Cost per lead"), T("صفقات", "Deals"), T("تكلفة الصفقة", "Cost per deal"), T("عمولة الشركة", "Agency commission"), T("الحكم", "Verdict")],
-    body: html`${rows.map((c) => html`<tr data-campaign="${c.id}"><td class="primary"><a href="/app/campaigns/${c.id}">${c.name}</a></td><td data-label="${T("المنصة", "Platform")}"><span class="ui-platform">${plat(c.platform, lang)}</span></td><td class="num" data-label="${T("المصروف", "Spend")}">${Ui.amountBar(money(c.spend, lang), c.spend, maxSpend)}</td><td class="num" data-label="${T("ليدز", "Leads")}">${c.leads}</td><td class="num" data-label="${T("تكلفة الليد", "Cost per lead")}">${money(c.perLead, lang)}</td><td class="num" data-label="${T("صفقات", "Deals")}">${c.deals}</td><td class="num" data-label="${T("تكلفة الصفقة", "Cost per deal")}">${money(c.perDeal, lang)}</td><td class="num" data-label="${T("عمولة الشركة", "Agency commission")}">${money(c.commission, lang)}</td><td data-label="${T("الحكم", "Verdict")}">${verdictChip(c.verdict, lang)}</td></tr>`)}`,
-    foot: html`<tr data-total><th class="primary" scope="row">${T("الإجمالي", "Total")}</th><td></td><td class="num" data-label="${T("المصروف", "Spend")}">${money(r.totals.spend, lang)}</td><td class="num" data-label="${T("ليدز", "Leads")}">${r.totals.leads}</td><td class="num" data-label="${T("تكلفة الليد", "Cost per lead")}">${money(r.totals.perLead, lang)}</td><td class="num" data-label="${T("صفقات", "Deals")}">${r.totals.deals}</td><td class="num" data-label="${T("تكلفة الصفقة", "Cost per deal")}">${money(r.totals.perDeal, lang)}</td><td class="num" data-label="${T("عمولة الشركة", "Agency commission")}">${money(r.totals.commission, lang)}</td><td></td></tr>`
+    head: [T("الحملة", "Campaign"), T("المنصة", "Platform"), T("المصروف", "Spend"), T("ليدز", "Leads"), T("تكلفة الليد", "Cost per lead"), T("معاينات", "Showings"), T("تكلفة المعاينة", "Cost per showing"), T("صفقات", "Deals"), T("تكلفة الصفقة", "Cost per deal"), T("عمولة الشركة", "Agency commission"), T("الحكم", "Verdict")],
+    body: html`${rows.map((c) => html`<tr data-campaign="${c.id}"><td class="primary"><a href="/app/campaigns/${c.id}">${c.name}</a></td><td data-label="${T("المنصة", "Platform")}"><span class="ui-platform">${plat(c.platform, lang)}</span></td><td class="num" data-label="${T("المصروف", "Spend")}">${Ui.amountBar(money(c.spend, lang), c.spend, maxSpend)}</td><td class="num" data-label="${T("ليدز", "Leads")}">${c.leads}</td><td class="num" data-label="${T("تكلفة الليد", "Cost per lead")}">${money(c.perLead, lang)}</td><td class="num" data-label="${T("معاينات", "Showings")}">${c.showings}</td><td class="num" data-label="${T("تكلفة المعاينة", "Cost per showing")}">${money(c.perShowing, lang)}</td><td class="num" data-label="${T("صفقات", "Deals")}">${c.deals}</td><td class="num" data-label="${T("تكلفة الصفقة", "Cost per deal")}">${money(c.perDeal, lang)}</td><td class="num" data-label="${T("عمولة الشركة", "Agency commission")}">${money(c.commission, lang)}</td><td data-label="${T("الحكم", "Verdict")}">${verdictChip(c.verdict, lang)}</td></tr>`)}`,
+    foot: html`<tr data-total><th class="primary" scope="row">${T("الإجمالي", "Total")}</th><td></td><td class="num" data-label="${T("المصروف", "Spend")}">${money(r.totals.spend, lang)}</td><td class="num" data-label="${T("ليدز", "Leads")}">${r.totals.leads}</td><td class="num" data-label="${T("تكلفة الليد", "Cost per lead")}">${money(r.totals.perLead, lang)}</td><td class="num" data-label="${T("معاينات", "Showings")}">${r.totals.showings}</td><td class="num" data-label="${T("تكلفة المعاينة", "Cost per showing")}">${money(r.totals.perShowing, lang)}</td><td class="num" data-label="${T("صفقات", "Deals")}">${r.totals.deals}</td><td class="num" data-label="${T("تكلفة الصفقة", "Cost per deal")}">${money(r.totals.perDeal, lang)}</td><td class="num" data-label="${T("عمولة الشركة", "Agency commission")}">${money(r.totals.commission, lang)}</td><td></td></tr>`
   });
 }
 
@@ -150,7 +152,7 @@ const errorText = (code, lang) => (ERRORS[code] ? L(lang, ...ERRORS[code]) : L(l
 
 function analyticsPage({ r, all, lang, notice = null, form = "" }) {
   const T = (ar, en) => L(lang, ar, en);
-  const empty = !r.campaigns.length && !r.totals.leads;
+  const empty = !r.campaigns.length && !r.totals.leads && !r.totals.showings;
   return html`${Kit.pageHeading({ title: T("الحملات", "Campaigns") })}
 ${notice || ""}
 <section class="ui-card" id="new-campaign"><details${form.error ? raw(" open") : ""}><summary><strong>＋ ${T("حملة جديدة", "New campaign")}</strong></summary>${form.html}</details></section>
@@ -158,8 +160,8 @@ ${r.insights.length ? html`<section class="ui-card" id="insights"><div class="ui
 ${filterBar(r, lang, all)}
 ${kpis(r, lang)}
 ${empty ? html`<div class="ui-empty"><p>${T("ضيف أول حملة وهتظهر هنا الأرقام والرسوم.", "Add your first campaign and the numbers and charts appear here.")}</p></div>` : charts(r, lang)}
-${Ui.card({ title: T("الحملات", "Campaigns"), id: "campaigns", sub: r.noCampaign.leads ? T(`${r.noCampaign.leads} ليد من غير حملة (${r.noCampaignShare}%)`, `${r.noCampaign.leads} leads with no campaign (${r.noCampaignShare}%)`) : "", body: campaignTable(r, lang) })}
-<p class="ui-muted">${T("المصروف بيتقسم بالتساوي على أيام الحملة، وبيتحسب من الأيام اللي في الفترة بس. الليدز بتتحسب بتاريخ وصولها، والصفقات لما تتحسب (المشروعات لما العقد يتمضي، والريسيل والإيجار لما تتحصّل كلها).", "Spend is spread evenly over the campaign's days and only the days inside the period count. Leads count by arrival date; deals when counted (new-project deals when signed, resale and rent when fully collected).")} <a href="/app/sources">${T("تفاصيل المصادر", "Source details")}</a></p>`;
+${Ui.card({ title: T("الحملات", "Campaigns"), id: "campaigns", sub: [r.noCampaign.leads ? T(`${r.noCampaign.leads} ليد من غير حملة (${r.noCampaignShare}%)`, `${r.noCampaign.leads} leads with no campaign (${r.noCampaignShare}%)`) : "", r.noCampaign.showings ? T(`${r.noCampaign.showings} معاينة من غير حملة`, `${r.noCampaign.showings} showings with no campaign`) : ""].filter(Boolean).join(" · "), body: campaignTable(r, lang) })}
+<p class="ui-muted">${T("المصروف بيتقسم بالتساوي على أيام الحملة، وبيتحسب من الأيام اللي في الفترة بس. الليدز بتتحسب بتاريخ وصولها، والمعاينات لما العميل ييجي ويتسجل إنها تمت، والصفقات لما تتحسب (المشروعات لما العقد يتمضي، والريسيل والإيجار لما تتحصّل كلها).", "Spend is spread evenly over the campaign's days and only the days inside the period count. Leads count by arrival date; showings when the client came and it was recorded; deals when counted (new-project deals when signed, resale and rent when fully collected).")} <a href="/app/sources">${T("تفاصيل المصادر", "Source details")}</a></p>`;
 }
 
 function detailPage({ d, lang, notice = null, form = null }) {
@@ -170,7 +172,7 @@ function detailPage({ d, lang, notice = null, form = null }) {
   return html`${Kit.pageHeading({ title: c.name })}
 <p>${Kit.button({ href: "/app/campaigns", variant: "quiet", label: `‹ ${T("كل الحملات", "All campaigns")}` })}</p>
 ${notice || ""}
-<div class="ui-kpis" data-kpis>${Ui.kpi({ label: T("المصروف", "Spend"), value: money(c.spend, lang) })}${Ui.kpi({ label: T("ليدز", "Leads"), value: num(c.leads) })}${Ui.kpi({ label: T("تكلفة الليد", "Cost per lead"), value: money(c.perLead, lang) })}${Ui.kpi({ label: T("صفقات", "Deals"), value: num(c.deals) })}${Ui.kpi({ label: T("تكلفة الصفقة", "Cost per deal"), value: money(c.perDeal, lang) })}</div><p>${verdictChip(c.verdict, lang)}</p>
+<div class="ui-kpis" data-kpis>${Ui.kpi({ label: T("المصروف", "Spend"), value: money(c.spend, lang) })}${Ui.kpi({ label: T("ليدز", "Leads"), value: num(c.leads) })}${Ui.kpi({ label: T("تكلفة الليد", "Cost per lead"), value: money(c.perLead, lang) })}${Ui.kpi({ label: T("معاينات", "Showings"), value: num(c.showings) })}${Ui.kpi({ label: T("تكلفة المعاينة", "Cost per showing"), value: money(c.perShowing, lang) })}${Ui.kpi({ label: T("صفقات", "Deals"), value: num(c.deals) })}${Ui.kpi({ label: T("تكلفة الصفقة", "Cost per deal"), value: money(c.perDeal, lang) })}</div><p>${verdictChip(c.verdict, lang)}</p>
 ${Ui.card({ title: T("تعديل الحملة", "Edit the campaign"), body: form })}
 ${Ui.card({
     title: T("آخر الليدز", "Latest leads"), id: "campaign-leads",

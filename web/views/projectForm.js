@@ -56,7 +56,7 @@ function projectForm({ values: v = {}, mode = "new", action, lang = "ar", areas 
     <label>${L(lang, "رسالة المطور", "The developer's message")}${opt(lang)}<textarea name="paste_text" rows="4" data-ubox-source data-project-source maxlength="8000">${sourceText}</textarea></label>
     <div class="row uf-fill">
       ${Kit.button({ type: "button", icon: "spark", label: L(lang, "اقرا الرسالة", "Read the message"), data: { "project-read": "" } })}
-      <span class="muted small" data-project-found role="status"></span>
+      <span class="muted ui-small" data-project-found role="status"></span>
     </div>
     <p class="ui-notice" data-project-known hidden></p>
     <div class="grid">
@@ -64,7 +64,7 @@ function projectForm({ values: v = {}, mode = "new", action, lang = "ar", areas 
       ${input("name_en", L(lang, `الاسم بالإنجليزي${opt(lang)}`, `Name in English${opt(lang)}`), v.name_en || "", { dir: "ltr", extra: ' maxlength="120"' })}
     </div>
     ${unitBox(boxValues, areas, lang, place, { areasOnly: true, label: L(lang, "المنطقة والمميزات *", "Area and features *") })}
-    <p class="muted small">${L(lang, "المنطقة مطلوبة: اختار المنطقة أو المنطقة الفرعية (والمحافظة بتظهر منها). منطقة فرعية مش في القائمة تقدر تطلبها: بتفضل ليك لحد ما مالك النظام يوافق عليها. المميزات اختيارية: اللي بيتوفر في وحدات المشروع (روف، جنينة...).", "The area is required: pick the area or sub-area (the governorate follows from it). A sub-area that is not on the list can be requested: it is yours only until the CRM owner approves it. Features are optional: what the project's units offer (roof, garden…).")}</p>
+    <p class="muted ui-small">${L(lang, "المنطقة مطلوبة: اختار المنطقة أو المنطقة الفرعية (والمحافظة بتظهر منها). منطقة فرعية مش في القائمة تقدر تطلبها: بتفضل ليك لحد ما مالك النظام يوافق عليها. المميزات اختيارية: اللي بيتوفر في وحدات المشروع (روف، جنينة...).", "The area is required: pick the area or sub-area (the governorate follows from it). A sub-area that is not on the list can be requested: it is yours only until the CRM owner approves it. Features are optional: what the project's units offer (roof, garden…).")}</p>
   </section>
 
   <section class="ui-card uf-card stack" data-step="2" id="pf-2">
@@ -100,14 +100,14 @@ function projectForm({ values: v = {}, mode = "new", action, lang = "ar", areas 
       <input type="hidden" name="developer_name" value="${developer && !developer.id && !developer.global_id ? developer.name : ""}" data-dev-new>
       <p class="ubox-context" data-dev-state${developer ? "" : raw(" hidden")}>${ICON.pin}<span data-dev-state-text>${developer ? (developer.id ? developer.name : L(lang, `${developer.name} (مطور جديد)`, `${developer.name} (new developer)`)) : ""}</span></p>
     </div>
-    <label>${L(lang, `ملاحظات المشروع${opt(lang)}`, `Project notes${opt(lang)}`)} <span class="muted small">${L(lang, "(البروكرز بيشوفوها والمساعد بيجاوب منها، متكتبش العمولة هنا)", "(brokers see them and Ask answers from them; never put commission here)")}</span><textarea name="notes" maxlength="1000" rows="2">${v.notes || ""}</textarea></label>
+    <label>${L(lang, `ملاحظات المشروع${opt(lang)}`, `Project notes${opt(lang)}`)} <span class="muted ui-small">${L(lang, "(البروكرز بيشوفوها والمساعد بيجاوب منها، متكتبش العمولة هنا)", "(brokers see them and Ask answers from them; never put commission here)")}</span><textarea name="notes" maxlength="1000" rows="2">${v.notes || ""}</textarea></label>
     <label>🔒 ${L(lang, `لوكيشن المشروع (للشركة بس): لينك جوجل ماب${opt(lang)}`, `Project location (agency only): Google Maps link${opt(lang)}`)} <input name="pin" dir="ltr" autocomplete="off" value="${v.lat != null ? `${v.lat}, ${v.lng}` : ""}"></label>
     ${mode === "new" ? html`<fieldset data-new-materials class="uf-set"><legend>${L(lang, `صور وملفات${opt(lang)}`, `Photos and files${opt(lang)}`)}</legend>
       <label>${L(lang, "صور المشروع (حتى 10، بتظهر في كاروسيل زي صفحة الوحدة)", "Project photos (up to 10; shown as a carousel like the unit page)")} <input type="file" name="doc" accept="image/jpeg,image/png,image/webp" multiple></label>
       <label>${L(lang, "بروشور أو ملف (PDF أو صورة، لحد 25 ميجا)", "Brochure or file (PDF or photo, up to 25 MB)")} <input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label>
       <label>${L(lang, "أو لينك (Drive، موقع المطور...)", "Or a link (Drive, developer site…)")} <input name="material_url" type="url" dir="ltr" placeholder="https://"></label>
       <label class="check"><input type="checkbox" name="material_client_visible" value="1"> ${L(lang, "يظهر للعميل", "Show to clients")}</label>
-      <p class="muted small">${L(lang, "ملف أنظمة السداد (PDF أو إكسيل) بترفعه من صفحة المشروع بعد الحفظ، ويتقرا منه الأنظمة.", "A payment plans file (PDF or Excel) is uploaded on the project page after saving; the plans are read from it.")}</p>
+      <p class="muted ui-small">${L(lang, "ملف أنظمة السداد (PDF أو إكسيل) بترفعه من صفحة المشروع بعد الحفظ، ويتقرا منه الأنظمة.", "A payment plans file (PDF or Excel) is uploaded on the project page after saving; the plans are read from it.")}</p>
     </fieldset>` : ""}
   </section>
 

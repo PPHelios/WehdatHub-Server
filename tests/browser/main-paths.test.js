@@ -165,7 +165,7 @@ const countLike = async (prefix) => (await h.query("SELECT count(*)::int AS n FR
 
 /** A signed-in broker on a phone-sized page; script errors are collected so a test can fail on them. */
 async function openAs(who = "broker") {
-  const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
+  const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
   const pg = await ctx.newPage();
   const errors = [];
   pg.on("pageerror", (e) => { if (/^Transition was (aborted|skipped)/.test(e.message)) return; errors.push(String(e.message || e)); CONSOLE.push(`pageerror ${e.message || e}`); });
@@ -526,7 +526,7 @@ test("Units stays card-only with working filters on phones and desktops", async 
         workspace.locator(".workspace-filters").boundingBox()
       ]);
       expect(search.y).toBeCloseTo(filters.y, 0);
-      expect(await workspace.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      expect(await pg.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width); // the chip row slides on its own
     }
     await pg.locator(".workspace-filters summary").click();
     const search = pg.locator("#unit-q");
@@ -662,7 +662,7 @@ test("the capsule clears floating Search in Arabic and English, and the desktop 
   }
 });
 
-test("mobile lead queue filters form two columns in English and Arabic", async () => {
+test("mobile lead queue filters stay on one row that slides, in English and Arabic", async () => {
   const { ctx, pg } = await openAs("admin");
   try {
     for (const [width, lang] of [[320, "en"], [390, "ar"]]) {
@@ -673,12 +673,8 @@ test("mobile lead queue filters form two columns in English and Arabic", async (
       await pg.locator(".lead-queue-filters > a").evaluateAll((els) => Promise.all(els.flatMap((e) => e.getAnimations()).map((an) => an.finished)));
       expect(items).toHaveLength(4);
       const [first, second, third, fourth] = await Promise.all(items.map((item) => item.boundingBox()));
-      expect(first.y).toBe(second.y);
-      expect(third.y).toBe(fourth.y);
-      expect(third.y).toBeGreaterThan(first.y);
-      expect(first.x).toBe(third.x);
-      expect(second.x).toBe(fourth.x);
-      expect(first.width).toBeCloseTo(second.width, 0);
+      expect(new Set([first, second, third, fourth].map((box) => box.y)).size).toBe(1);
+      expect(await pg.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     }
   } finally {
     await ctx.close();
@@ -946,6 +942,43 @@ test.each([["en", "ltr", 1], ["ar", "rtl", -1]])("carousel touch wraps both dire
   }
 });
 
+test.each(["rtl", "ltr"])("photos open full screen, zoom with two fingers and close with a pull (%s)", async (dir) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const pg = await ctx.newPage();
+  try {
+    const fs = require("node:fs");
+    const { carousel } = require("../../web/views/carousel");
+    const image = "data:image/png;base64," + fs.readFileSync("web/static/icons/icon-192.png").toString("base64");
+    const css = ["app", "ui"].map((name) => fs.readFileSync(`web/static/${name}.css`, "utf8")).join("\n");
+    await pg.setContent(`<html dir="${dir}"><meta name="viewport" content="width=device-width"><style>${css}</style><main>${carousel([0, 1, 2, 3].map((i) => image + "#" + i), "en")}</main></html>`);
+    await pg.addScriptTag({ path: "web/static/carousel.js" });
+    const cdp = await ctx.newCDPSession(pg);
+    const drag = async (from, to) => {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: from });
+      for (let i = 1; i <= 8; i++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: from.map((p, n) => ({ ...p, x: p.x + (to[n].x - p.x) * i / 8, y: p.y + (to[n].y - p.y) * i / 8 })) });
+        await pg.waitForTimeout(16);
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    const viewer = pg.locator("dialog.viewer");
+    await pg.locator("#car-1 img").tap();
+    await viewer.waitFor();
+    expect(await viewer.locator(".viewer-count").textContent()).toContain("1 / 4");
+    await drag([{ x: 150, y: 400, id: 1 }, { x: 240, y: 400, id: 2 }], [{ x: 90, y: 400, id: 1 }, { x: 300, y: 400, id: 2 }]);
+    await viewer.locator(".viewer-stage.is-zoomed").waitFor({ timeout: 3000 });
+    await viewer.locator(".viewer-thumbs button").nth(2).tap();
+    await pg.waitForFunction(() => document.querySelector(".viewer-count").textContent.includes("3 / 4"));
+    expect(await viewer.locator(".is-zoomed").count()).toBe(0);
+    await drag([{ x: 195, y: 250 }], [{ x: 195, y: 450 }]);
+    await viewer.waitFor({ state: "hidden", timeout: 3000 });
+    // The page shows the photo that was last on screen.
+    await pg.waitForFunction(() => { const el = document.querySelector(".car-track"); return Math.round(Math.abs(el.scrollLeft) / el.clientWidth) === 3; }, null, { timeout: 3000 });
+  } finally {
+    await ctx.close();
+  }
+});
+
 test("the inbox opens the alert channel controls directly", async () => {
   const { ctx, pg } = await openAs("broker");
   try {
@@ -1208,6 +1241,7 @@ test("Clients pages fit phones and desktops and the lead filters keep their sele
       await pg.waitForURL(url => url.searchParams.get("kind") === value);
       expect(await kind.inputValue()).toBe(value);
       expect(await pg.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await filters.locator("summary").click();
       await filters.locator(".sheet-actions a").click();
       await pg.waitForURL(url => !url.searchParams.has("kind"));
     }
@@ -1258,6 +1292,8 @@ test("Lead cards and details keep the source and creator in their own places", a
       expect(await pg.locator(".leadhead .lead-initial,.leadcard .lead-avatar").count()).toBe(0);
       expect(await pg.locator("#viewing input[name=at]").count()).toBe(1);
       expect(await pg.locator("#viewing").isVisible()).toBe(false);
+      const row = (id) => pg.locator(`.acc:has(#${id}) > summary`);
+      await row("follow-up").click();
       // The date picker and hour buttons set the field that is sent.
       await pg.locator("#follow-up .slot-grid").waitFor();
       await pg.locator('#follow-up button[value="17"]').click();
@@ -1265,13 +1301,13 @@ test("Lead cards and details keep the source and creator in their own places", a
       await pg.locator("#follow-up input[type=date]").fill("2030-05-03");
       expect(await pg.locator("#follow-up input[name=at]").inputValue()).toBe("2030-05-03T17:00");
       await pg.locator("#follow-up input[name=note]").fill("Call after lunch");
-      await pg.locator('label[for="lt-showing"]').click();
-      expect(await pg.locator("#follow-up").isVisible()).toBe(false);
+      await row("viewing").click();
       await pg.locator("#viewing input[name=place]").fill("Gate 2");
       expect(await pg.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await pg.locator('label[for="lt-req"]').click();
+      expect(await pg.locator("#follow-up").isVisible()).toBe(false);
       await pg.locator('label[for="lt-next"]').click();
       expect(await pg.locator("#follow-up input[name=note]").inputValue()).toBe("Call after lunch");
-      await pg.locator('label[for="lt-showing"]').click();
       expect(await pg.locator("#viewing input[name=place]").inputValue()).toBe("Gate 2");
       const hint = pg.locator(".ui-action-hint");
       const buttonBox = await hint.locator("button").boundingBox();
@@ -1301,14 +1337,16 @@ test("a single stage click saves, while Lost requires a reason", async () => {
   try {
     await pg.goto(BASE + "/app/leads?q=Stage%20click&lang=en");
     await pg.locator(".leadcard .lc-main").filter({ hasText: "Stage click" }).click();
+    await pg.locator("#stage > summary").click();
     await pg.locator('.stage-choice[value="interested"]').click();
-    await pg.locator('.stage-choice[value="interested"][aria-pressed=true]').waitFor({ timeout: 5000 });
+    await pg.locator('.stage-choice[value="interested"][aria-pressed=true]').waitFor({ state: "attached", timeout: 5000 });
     expect((await saved()).stage).toBe("interested");
+    await pg.locator("#stage > summary").click();
     await pg.locator(".stage-loss summary").click();
     expect((await saved()).stage).toBe("interested");
     await pg.locator(".stage-loss input[name=lost_reason]").fill("Outside budget");
     await pg.locator(".stage-loss button").click();
-    await pg.locator(".stage-loss summary[aria-current]").waitFor({ timeout: 5000 });
+    await pg.locator(".stage-loss summary[aria-current]").waitFor({ state: "attached", timeout: 5000 });
     expect(await saved()).toMatchObject({ stage: "lost", lost_reason: "Outside budget" });
   } finally {
     await ctx.close();

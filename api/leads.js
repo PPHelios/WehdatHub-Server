@@ -21,6 +21,8 @@ const Authz = require("../lib/authz");
 const LeadMerge = require("../services/leadMerge");
 const LeadOffers = require("../services/leadOffers");
 const { reasonsFor } = require("../domain/matchReasons");
+const { refusalReasons } = require("../domain/refusals");
+const Refusals = require("../services/refusals");
 const LeadRequests = require("../services/leadRequests");
 const LeadCommand = require("../services/leadCommand");
 const Charge = require("../services/aiCharge");
@@ -185,6 +187,7 @@ function register(api, { pool }) {
       const filters = filtersFor(request);
       return filters[min] != null && filters[max] != null && filters[min] > filters[max];
     }))) return res.status(422).json({ error: "invalid_filters" });
+    const refused = requests.length ? await Refusals.forLead(pool, broker.agency_id, lead.id) : [];
     return res.json({ requests: await Promise.all(requests.map(async (request) => {
       const filters = filtersFor(request);
       const includeDismissed = req.query.includeDismissed === "1" || req.query.includeDismissed === "true";
@@ -217,7 +220,7 @@ function register(api, { pool }) {
             updatedDaysAgo,
             isPrimary,
             pendingReports,
-            reasons: reasonsFor(filters, unit, lang),
+            reasons: [...reasonsFor(filters, unit, lang), ...refusalReasons(refused, unit, lang)],
             matchStatus: statusByUnit.get(unit.id) || null
           };
         }) };

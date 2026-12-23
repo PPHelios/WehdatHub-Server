@@ -86,9 +86,9 @@ ${scripts ? html`<script src="${assets("htmx.min.js")}" defer></script>
 </head>
 <body${broker ? raw(' class="has-tabbar"') : ""}${aiOff.length ? raw(` data-ai-off="${aiOff.join(",")}" data-ai-off-hint="${lang === "en" ? "Switched off by your agency owner" : "مقفول من مالك الشركة"}"`) : ""}>
 ${broker ? html`<a class="skip-main" href="#main">${en ? "Skip to content" : "روح للمحتوى"}</a>` : ""}
-${broker || nav || langSwitch ? topBar({ broker, nav, lang, unread, tab }) : ""}
+${broker || nav || langSwitch ? topBar({ broker, nav, help, lang, unread, tab }) : ""}
 ${broker && planBanner ? html`<div class="plan-banner plan-${planBanner.phase}" role="alert" data-plan-banner="${planBanner.phase}">${planBanner.text}${planBanner.url ? html` <a href="${planBanner.url}">${planBanner.cta}</a>` : ""}</div>` : ""}
-<main id="main"${["leads", "requests"].includes(nav) || path.split("?")[0] === "/app/compare" ? raw(' class="clients-workspace"') : ""}${broker ? raw(' tabindex="-1"') : ""}>${broker ? html`${pageBar({ nav, help, lang, tab, path, crm, hubTab: !crm && onHubTab(broker, path) })}${crm ? "" : hubTabs(broker, lang, path)}` : ""}${body}</main>
+<main id="main"${["leads", "requests"].includes(nav) || path.split("?")[0] === "/app/compare" ? raw(' class="clients-workspace"') : ""}${broker ? raw(' tabindex="-1"') : ""}>${broker ? html`${pageBar({ nav, lang, tab, path, crm, hubTab: !crm && onHubTab(broker, path) })}${crm ? "" : hubTabs(broker, lang, path)}` : ""}${body}</main>
 ${broker ? footer(broker, lang) : ""}
 ${broker ? (crm ? crmTabBar(tab, lang) : tabBar(broker, tab, lang)) : ""}
 ${broker ? sideMenu(broker, tab, lang, { crm, path }) : ""}
@@ -103,17 +103,17 @@ const isBlankFigure = (v) => !/[1-9١-٩%]/.test(String(v ?? ""));
 
 const BACK = { search: "/app/search", units: "/app/units", leads: "/app/leads", deals: "/app/deals", catalogue: "/app/catalogue" };
 
-/** Onboarding: the "?" tip of a main screen (3-4 steps, domain/onboarding.js). */
+/** Onboarding: the "?" of the top bar on a main screen (3-4 steps, domain/onboarding.js). */
 function screenTip(nav, lang) {
+  const en = lang === "en";
   const { tip, GUIDES } = require("../domain/onboarding");
-  const steps = tip(nav, lang);
-  if (!steps) return "";
-  const guide = GUIDES[nav] ? html`<li class="tip-more"><a href="/app/guide?page=${GUIDES[nav]}">${lang === "en" ? "The guide, with pictures" : "الشرح بالصور"}</a></li>` : "";
-  return html`<details class="tip" data-tip="${nav}"><summary aria-label="${lang === "en" ? "How this page works" : "إزاي الصفحة دي بتشتغل"}">${require("./icons").icon("help", 18)} ${lang === "en" ? "How it works" : "إزاي تستخدمها"}</summary><ol>${steps.map((s) => html`<li>${s}</li>`)}${guide}</ol></details>`;
+  const { icon } = require("./icons");
+  const steps = (nav && tip(nav, lang)) || [];
+  return html`<details class="tip"${steps.length ? html` data-tip="${nav}"` : ""}><summary class="iconbtn" title="${en ? "Help" : "مساعدة"}" aria-label="${steps.length ? (en ? "How this page works" : "إزاي الصفحة دي بتشتغل") : en ? "Help" : "مساعدة"}">${icon("help", 22)}</summary><div class="tip-body">${steps.length ? html`<b>${en ? "How it works" : "إزاي تستخدمها"}</b><ol>${steps.map((s) => html`<li>${s}</li>`)}</ol>` : ""}${GUIDES[nav] ? html`<span class="tip-more"><a href="/app/guide?page=${GUIDES[nav]}">${icon("book", 18)} ${en ? "The guide, with pictures" : "الشرح بالصور"}</a></span>` : ""}<a href="/app/report">${icon("bug", 18)} ${en ? "Report a problem" : "بلّغ عن مشكلة"}</a></div></details>`;
 }
 
-/** One slim row above the page: Back on pages below a bottom-bar place, and the screen's "?" tip. */
-function pageBar({ nav, help = nav, lang, tab, path, crm = false, hubTab = false }) {
+/** One slim row above the page: Back, on pages below a bottom-bar place. The screen's "?" tip is in the top bar. */
+function pageBar({ nav, lang, tab, path, crm = false, hubTab = false }) {
   const en = lang === "en";
   // A bottom-bar place has no Back, except search results (Back returns to the search form).
   const [bare, query = ""] = String(path || "").split("?");
@@ -121,14 +121,14 @@ function pageBar({ nav, help = nav, lang, tab, path, crm = false, hubTab = false
   const results = nav === "search" && /(^|&)(q|f)=/.test(query);
   // A page that is one of its section's tabs needs no Back (the tabs lead back), except search results.
   const back = nav && !root && (!hubTab || results) ? html`<a class="backlink" data-back href="${BACK[nav] || "/app/"}">${require("./icons").icon("back", 18)} ${en ? "Back" : "رجوع"}</a>` : "";
-  const tip = nav ? screenTip(help, lang) : "";
-  return back || tip ? html`<div class="pagebar">${back}${tip}</div>` : "";
+  return back ? html`<div class="pagebar">${back}</div>` : "";
 }
 
 function footer(broker, lang) {
   const en = lang === "en";
   const support = require("../services/onboarding").supportUrl();
-  return html`<footer class="foot muted"><a href="/app/report">${require("./icons").icon("bug", 16)} ${en ? "Report a problem" : "بلّغ عن مشكلة"}</a>${support ? html` · <a href="${support}" target="_blank" rel="noopener" data-support>${en ? "Talk to a person" : "كلّم حد من فريقنا"}</a>` : ""}</footer>`;
+  // "Report a problem" is under the "?" of the top bar, so pages end with their own content.
+  return support ? html`<footer class="foot muted"><a href="${support}" target="_blank" rel="noopener" data-support>${en ? "Talk to a person" : "كلّم حد من فريقنا"}</a></footer>` : "";
 }
 
 // The menu of every role comes from lib/navSpec.js (the app reads the same data on /me): this file only draws it.
@@ -350,7 +350,7 @@ function themeToggle(lang) {
   return html`<button type="button" class="iconbtn theme-toggle" data-theme-toggle aria-label="${en ? "Switch theme" : "تبديل المظهر"}"><span class="ico-sun">${icon("sun", 20)}</span><span class="ico-moon">${icon("moon", 20)}</span></button>`;
 }
 
-function topBar({ broker, nav, lang, unread = 0, tab = null }) {
+function topBar({ broker, nav, help = nav, lang, unread = 0, tab = null }) {
   const en = lang === "en";
   const { icon } = require("./icons");
   const TestRole = require("../lib/testRole");
@@ -360,6 +360,7 @@ function topBar({ broker, nav, lang, unread = 0, tab = null }) {
   <a class="desk-profile" href="/app/settings"><span>${Array.from(broker.name || "")[0]}</span>${broker.name}</a>` : ""}
   ${broker && TestRole.canSwitch(broker) ? testRoleForm(broker, lang) : ""}
   ${broker && TestRole.canSwitch(broker) ? testActForm(broker, lang) : ""}
+  ${broker ? screenTip(help, lang) : ""}
   ${themeToggle(lang)}
   ${broker
     ? html`<a class="iconbtn bell" id="inbox-bell" href="/app/notifications" aria-label="${en ? "Notifications" : "التنبيهات"}${unread ? ` (${unread > 99 ? "99+" : unread})` : ""}"${nav === "notifications" ? raw(' aria-current="page"') : ""}>${icon("bell")}${unread ? html`<span class="badge" data-unread="${unread}">${unread > 99 ? "99+" : unread}</span>` : ""}</a>
