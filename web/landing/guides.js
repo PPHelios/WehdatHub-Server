@@ -101,7 +101,7 @@ module.exports = [
     [["لو المعلومة مش متسجّلة هتعرف", "You’ll know when it isn’t recorded"], ["ساعتها ارجع للمطوّر قبل ما ترد على العميل.", "Then check with the developer before replying."]],
     "payment-plans", [
       step(["المشروعات", "Projects"], ["مشروعات المكتب", "Office projects"], ["كل مشروع ببياناته.", "Each with its records."], "catalogue", 'a[href*="/catalogue/projects/"]'),
-      step(["اسأل", "Ask"], ["«نظام السداد إيه؟»", "“What’s the payment plan?”"], ["اسأل باسم المشروع.", "Ask by project name."], "ask", ask("أنظمة سداد وادي النخيل إيه؟", "What payment plans does Palm Valley have?"))
+      step(["اسأل", "Ask"], ["«امتى الاستلام؟»", "“When is delivery?”"], ["اسأل باسم المشروع.", "Ask by project name."], "ask", ask("امتى استلام وادي النخيل؟", "When is Palm Valley delivery?"))
     ]),
   page("client-search", "broker", ["البحث في العملاء", "Client search"],
     ["مين من عملائك ممكن ياخد الشقة دي؟", "Which of your clients could take this unit?"],

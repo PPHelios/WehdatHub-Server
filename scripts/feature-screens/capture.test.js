@@ -82,6 +82,7 @@ test("capture", async () => {
   let pid;
   await tryIt("project", async () => {
     pid = (await h.query("INSERT INTO projects (agency_id, name, name_en, district, city, status, notes) VALUES ($1,'وادي النخيل','Palm Valley','New Cairo','Cairo','selling','مقدم 10% وتقسيط على 6 سنين') RETURNING id", [h.AGENCY_A]))[0].id;
+    await h.query("UPDATE projects SET delivery_year = 2028 WHERE id = $1", [pid]);
     await h.query("INSERT INTO project_offers (agency_id, project_id, area, bedrooms, price, down, years) VALUES ($1,$2,145,3,8000000,800000,6)", [h.AGENCY_A, pid]);
     await h.query("INSERT INTO project_plans (agency_id, project_id, name, down_payment_pct, years, frequency, position) VALUES ($1,$2,'مقدم ١٠٪ على ٦ سنين',10,6,'quarterly',0)", [h.AGENCY_A, pid]);
   });
