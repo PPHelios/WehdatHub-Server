@@ -106,7 +106,12 @@ function marketLine(m, listing, lang) {
   const diff = m.diffPct === null || Math.abs(m.diffPct) < 3
     ? L(lang, "قريب من", "close to")
     : m.diffPct > 0 ? L(lang, `أعلى ${m.diffPct}% من`, `${m.diffPct}% above`) : L(lang, `أقل ${-m.diffPct}% من`, `${-m.diffPct}% below`);
-  return html`<p class="muted" data-market="${m.diffPct}">${icon("chart", 15)} ${n(m.perM2)} ${L(lang, "ج.م للمتر", "EGP per m²")}${listing.listing_type === "rent" ? L(lang, " في الشهر", " a month") : ""} · ${diff} ${L(lang, `متوسط ${m.units} وحدة${Insights.likeLabel(m, lang) ? ` (${Insights.likeLabel(m, lang)})` : ""} في ${m.place}`, `the median of ${m.units} ${Insights.likeLabel(m, lang) ? `${Insights.likeLabel(m, lang)} ` : ""}units in ${m.place}`)} (${n(m.median)}) · ${Kit.button({ href: "/app/insights", label: L(lang, "أسعار المتر", "Prices per m²"), icon: "chart", variant: "quiet", size: "sm" })}</p>`;
+  // Same thresholds as the app's unit screen: far enough from the median that the price is likely a typo.
+  const odd = m.diffPct !== null && (m.diffPct <= -40 || m.diffPct >= 60);
+  const warning = odd
+    ? Kit.notice({ tone: "warn", data: { "price-warning": true }, text: L(lang, `سعر المتر ${m.diffPct < 0 ? "أقل" : "أعلى"} بـ ${Math.abs(m.diffPct)}% من متوسط ${m.place} — راجع السعر`, `Price/m² is ${Math.abs(m.diffPct)}% ${m.diffPct < 0 ? "below" : "above"} ${m.place} median — check price`) })
+    : "";
+  return html`${warning}<p class="muted" data-market="${m.diffPct}">${icon("chart", 15)} ${n(m.perM2)} ${L(lang, "ج.م للمتر", "EGP per m²")}${listing.listing_type === "rent" ? L(lang, " في الشهر", " a month") : ""} · ${diff} ${L(lang, `متوسط ${m.units} وحدة${Insights.likeLabel(m, lang) ? ` (${Insights.likeLabel(m, lang)})` : ""} في ${m.place}`, `the median of ${m.units} ${Insights.likeLabel(m, lang) ? `${Insights.likeLabel(m, lang)} ` : ""}units in ${m.place}`)} (${n(m.median)}) · ${Kit.button({ href: "/app/insights", label: L(lang, "أسعار المتر", "Prices per m²"), icon: "chart", variant: "quiet", size: "sm" })}</p>`;
 }
 
 /** The lease's buttons: message the tenant or the owner on WhatsApp, and mark the lease handled so the reminders stop. */

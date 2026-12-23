@@ -32,7 +32,8 @@ const FURNISHING_TIERS = {
 const FINISHING_ALSO = { fully_finished: ["super_lux", "ultra_super_lux"] };
 const SOFT_FEATURE_KEYS = new Set(require("../domain/features").FEATURES.filter((f) => f.group === "equipment" || f.group === "outdoor").map((f) => f.key));
 const SNAPSHOT_MAX = 100; // ids remembered for "more" (B1)
-const STEP_MONTHS_SQL = `CASE p->>'frequency' WHEN 'monthly' THEN 1 WHEN 'semi_annual' THEN 6 WHEN 'annual' THEN 12 ELSE 3 END`;
+// Months between two installments; an unknown period counts as quarterly (the usual Egyptian resale plan).
+const stepMonthsSql = (col) => `CASE ${col} WHEN 'monthly' THEN 1 WHEN 'semi_annual' THEN 6 WHEN 'annual' THEN 12 ELSE 3 END`;
 
 const SEARCH_PROMPT = (featureList) => `You are the search-understanding layer of a WhatsApp real-estate inventory bot used by Egyptian brokers.
 Read the broker's request (Arabic, English or mixed; typed or transcribed) and return ONE JSON object.
@@ -66,7 +67,7 @@ Never invent a filter that was not asked for.
 }
 
 RULES:
-- Numbers are EGP unless the request names dollars or euros: "8 مليون ونص" = 8500000, "مقدم 500 ألف" → payment.max_down_payment 500000, "قسط مش أكتر من 150 ألف" → payment.max_installment 150000, "في حدود 6 مليون" → price_max 6000000.
+- Numbers are EGP unless the request names dollars or euros: "8 مليون ونص" = 8500000, "مقدم 500 ألف" → payment.max_down_payment 500000, "قسط مش أكتر من 150 ألف" → payment.max_installment 150000 (always a monthly amount: "قسط ربع سنوي 120 ألف" → 40000, semi-annual ÷ 6, annual ÷ 12), "في حدود 6 مليون" → price_max 6000000.
 - "3 غرف" or "3 bedrooms" → bedrooms_min 3 and bedrooms_max null (3 or more).
 - "متكرر" / "typical" floor → floor_min 1 and floor_max null (any floor except ground). Same for bathrooms ("3 حمامات" → bathrooms_min 3) and area ("150 متر" → area_min 150, area_max null). A range ("من 120 لـ 150 متر") sets both ends. "استوديو" → property_types ["studio"].
 - "budget" / "حدود" / "تحت" / "لحد" with a price → price_max only.
@@ -216,7 +217,7 @@ async function readRequest(AI, { text = "", ctx = {}, forceAi = false, aiAllowed
       ctx: neverCharge ? { pool: ctx.pool, helper: ctx.broker?.id ? { brokerId: ctx.broker.id, agencyId: ctx.broker.agency_id, actionId: ctx.actionId || null } : null } : ctx.pool && ctx.broker?.id ? { ...ctx, free: true } : free ? { pool: ctx.pool } : ctx
     });
     const raw = JSON.parse(String(res.text || "").replace(/^```(?:json)?/i, "").replace(/```$/, "").trim());
-    const parsed = Q.enforceSaleForPayment(Q.enforceMillionUnits(Q.enforceInstallmentWords(Q.normalizeAiSearch(raw), text), text), text);
+    const parsed = Q.enforceSaleForPayment(Q.enforceMillionUnits(Q.enforceInstallmentPeriod(Q.enforceInstallmentWords(Q.normalizeAiSearch(raw), text), text), text), text);
     if (!parsed.transcript) parsed.transcript = String(text).slice(0, 500);
     // Phrases the filters cannot say are the parser's to report; the AI reading carries them over.
     parsed.meta = { ...(local.meta || {}), unsure: false };
@@ -380,11 +381,11 @@ function buildSearchQuery(agencyId, parsedOrFilters, { limit = SNAPSHOT_MAX, off
     if (f.max_installment !== null) {
       const p = add(f.max_installment);
       where.push(`(
-        (l.installment_value IS NOT NULL AND l.installment_value * ${egpMul()} <= ${p}) OR
+        (l.installment_value IS NOT NULL AND l.installment_value * ${egpMul()} / (${stepMonthsSql("l.payment_frequency")}) <= ${p}) OR
         EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(l.payment_terms->'plans', '[]'::jsonb)) p
                 WHERE (p->>'years')::numeric > 0
                   AND l.price_value * ${egpMul()} * (100 - coalesce((p->>'down_payment_pct')::numeric, 0)) / 100
-                      / ((p->>'years')::numeric * 12 / ${STEP_MONTHS_SQL}) <= ${p})
+                      / ((p->>'years')::numeric * 12) <= ${p})
       )`);
     }
 
