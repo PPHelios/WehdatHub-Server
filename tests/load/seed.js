@@ -101,6 +101,24 @@ async function main() {
          FROM leads l CROSS JOIN generate_series(1, 3) e
         WHERE l.agency_id IN (SELECT id FROM lt_agencies)`)
   );
+  // Every 8th lead has a showing (past and coming), every 12th one it already attended.
+  await step("viewings", () =>
+    q(`INSERT INTO viewings (agency_id, lead_id, broker_id, listing_id, starts_at, token_hash, status, created_at)
+       SELECT l.agency_id, l.id, l.assigned_broker_id, u.id, date_trunc('hour', NOW()) + ((l.ref % 41 - 20) * 5 || ' hours')::interval, md5(l.id::text || k),
+              CASE WHEN k = 2 THEN 'attended' ELSE (ARRAY['proposed','confirmed','reschedule'])[1 + l.ref % 3] END, NOW() - ((l.ref % 20 + 5) || ' days')::interval
+         FROM leads l CROSS JOIN generate_series(1, 2) k
+         LEFT JOIN listings u ON u.agency_id = l.agency_id AND u.code = 'L' || (SELECT n FROM lt_agencies a WHERE a.id = l.agency_id) || '-1'
+        WHERE l.agency_id IN (SELECT id FROM lt_agencies) AND l.ref % CASE WHEN k = 1 THEN 8 ELSE 12 END = 0`)
+  );
+  // One saved request for every 5th lead, so the match sweep has work whenever a unit is added.
+  await step("client requests", () =>
+    q(`INSERT INTO saved_searches (agency_id, broker_id, lead_id, name, filters, alerts_enabled, is_client_request, created_at)
+       SELECT l.agency_id, COALESCE(l.assigned_broker_id, l.created_by_broker_id), l.id, 'Request ' || l.ref,
+              jsonb_build_object('listing_type', 'sale', 'property_types', jsonb_build_array('apartment'), 'price_max', 2000000 + l.ref % 9 * 1000000,
+                                 'places', jsonb_build_array(jsonb_build_object('kind', 'compound', 'key', CASE WHEN l.ref % 2 = 0 THEN 'hyde_park' ELSE 'compound_' || (l.ref % 50) END))),
+              true, true, l.created_at
+         FROM leads l WHERE l.agency_id IN (SELECT id FROM lt_agencies) AND l.ref % 5 = 0`)
+  );
   await step("AI history (6 months)", () =>
     q(`INSERT INTO operation_logs (agency_id, broker_id, operation_type, status, model_used, gemini_ms, metadata, created_at)
        SELECT b.agency_id, b.id, (ARRAY['listing_extraction','search_parse','audio_transcription'])[1 + d % 3], 'success', 'gemini-3.6-flash', 1800, '{}'::jsonb,
