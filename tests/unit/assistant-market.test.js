@@ -15,8 +15,12 @@ describe("market picked in Auto", () => {
     ["شقة في مشروع بادية", "unit_search", "resale"],
     ["دور أولي في زايد", "unit_search", "resale"],
     ["مش ريسيل", "primary", "primary"],
-    ["شقق على الخريطة", "primary", "primary"],
-  ])("%s → %s %s", (text, route, market) => expect(ask(text)).toMatchObject({ route, market }));
+    ["شقق off plan", "primary", "primary"],
+    ["شقق من المطور", "primary", "primary"],
+    ["شقق برايمري", "primary", "primary"],
+    ["شقق على الخريطة", "unit_search", "resale"],
+    ["مشروع بادية", "unit_search", "resale"],
+  ])("%s → %s %s", (text, route, market) => expect(ask(text)).toMatchObject(route === "clarify" ? { route } : { route, market }));
 
   test.each(["apartments with installments", "شقق تحت الإنشاء", "شقق استلام 2028", "resale and primary apartments"])("%s asks which market", (text) =>
     expect(ask(text)).toMatchObject({ route: "clarify", clarifyKind: "market_choice" }));

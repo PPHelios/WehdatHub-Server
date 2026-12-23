@@ -6,6 +6,7 @@ const ActivityLog = require("../../services/activityLog");
 const LeadRules = require("../../services/leadRules");
 const Dash = require("../../services/dashboards");
 const { html } = require("../html");
+const Kit = require("../views/kit");
 const UI = require("../views/ui");
 
 const { L } = require("../../lib/copy");
@@ -37,16 +38,15 @@ function register(web, { pool, page }) {
     return page(req, res, {
       title: L(lang, "سجل النشاط", "Activity log"),
       nav: "activity",
-      body: html`<div class="report-workspace"><h1>${L(lang, "سجل النشاط", "Activity log")}</h1>
-<p class="muted">${L(lang, `كل العمليات المهمة: مين عملها وإمتى ومن أي جهاز. بيتحفظ ${ActivityLog.KEEP_DAYS} يوم.`, `Every important action: who, when and from which device. Kept ${ActivityLog.KEEP_DAYS} days.`)}</p>
+      body: html`<div class="report-workspace">${Kit.pageHeading({ title: L(lang, "سجل النشاط", "Activity log"), glyph: "book", description: L(lang, `كل العمليات المهمة: مين عملها وإمتى ومن أي جهاز. بيتحفظ ${ActivityLog.KEEP_DAYS} يوم.`, `Every important action: who, when and from which device. Kept ${ActivityLog.KEEP_DAYS} days.`) })}
 ${UI.filterBar({ action: "/app/activity-log", data: { "activity-filter": "" }, submit: L(lang, "فلتر", "Filter"), fields: [
   UI.field(L(lang, "من تاريخ", "From"), html`<input type="date" name="from" value="${fromDay}">`),
   UI.field(L(lang, "لحد تاريخ", "To"), html`<input type="date" name="to" value="${toDay}">`),
   UI.field(L(lang, "مين", "Who"), html`<select name="person"><option value="">${L(lang, "الكل", "Everyone")}</option>${people.map((p) => html`<option value="${p.id}"${p.id === person ? html` selected` : ""}>${p.name}</option>`)}</select>`),
   UI.field(L(lang, "العملية", "Action"), html`<input type="search" name="action" value="${action}" maxlength="40">`)
 ] })}
-<div class="stack" data-activity-log>${groups.length ? groups.map((g) => html`<section class="card log-day" data-day="${g.day}"><h2>${dayLabel(g.day)}</h2><ul class="log-list">${g.rows.map((r) => html`<li data-log="${r.id}"><span class="log-ic" aria-hidden="true">${ActivityLog.iconOf(r.operation_type)}</span><span class="log-main"><span><b>${r.broker_name || ""}</b> ${ActivityLog.describe(r, lang)}</span><span class="muted small">${timeOf(r.created_at)}</span>${techOk ? html`<details class="small"><summary>${L(lang, "تفاصيل", "Details")}</summary><span dir="ltr" class="muted">${r.operation_type} · ${r.ip || ""} ${String(r.user_agent || "").slice(0, 60)}</span></details>` : ""}</span></li>`)}</ul></section>`) : html`<section class="ui-card ui-empty" role="status"><h2>${L(lang, "مفيش نشاط في الفترة دي", "No activity in this period")}</h2><p>${L(lang, "جرّب توسّع الفترة أو امسح الفلاتر، أو راجع الليدز والفريق.", "Try a wider date range or clear the filters, or review your leads and team.")}</p><p>${fromDay || toDay || person || action ? html`<a href="/app/activity-log">${L(lang, "امسح الفلاتر", "Clear filters")}</a> · ` : ""}<a class="ui-btn quiet" href="/app/leads">${L(lang, "افتح الليدز", "Open leads")}</a> <a class="ui-btn quiet" href="/app/team">${L(lang, "افتح الفريق", "Open team")}</a></p></section>`}</div>
-<p class="row">${n > 0 ? html`<a class="ui-btn quiet" href="${pageLink(n - 1)}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} ${log.more ? html`<a class="ui-btn quiet" href="${pageLink(n + 1)}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p></div>`,
+<div class="stack" data-activity-log>${groups.length ? groups.map((g) => html`<section class="ui-card log-day" data-day="${g.day}"><h2>${dayLabel(g.day)}</h2><ul class="log-list">${g.rows.map((r) => html`<li data-log="${r.id}"><span class="log-ic" aria-hidden="true">${ActivityLog.iconOf(r.operation_type)}</span><span class="log-main"><span><b>${r.broker_name || ""}</b> ${ActivityLog.describe(r, lang)}</span><span class="muted ui-small">${timeOf(r.created_at)}</span>${techOk ? html`<details class="ui-small"><summary>${L(lang, "تفاصيل", "Details")}</summary><span dir="ltr" class="muted">${r.operation_type} · ${r.ip || ""} ${String(r.user_agent || "").slice(0, 60)}</span></details>` : ""}</span></li>`)}</ul></section>`) : html`<section class="ui-card ui-empty" role="status"><h2>${L(lang, "مفيش نشاط في الفترة دي", "No activity in this period")}</h2><p>${L(lang, "جرّب توسّع الفترة أو امسح الفلاتر، أو راجع الليدز والفريق.", "Try a wider date range or clear the filters, or review your leads and team.")}</p><p>${fromDay || toDay || person || action ? html`<a href="/app/activity-log">${L(lang, "امسح الفلاتر", "Clear filters")}</a> · ` : ""}${Kit.button({ href: "/app/leads", label: L(lang, "افتح الليدز", "Open leads"), variant: "quiet", size: "sm" })} ${Kit.button({ href: "/app/team", label: L(lang, "افتح الفريق", "Open team"), variant: "quiet", size: "sm" })}</p></section>`}</div>
+<p class="row">${n > 0 ? Kit.button({ href: pageLink(n - 1), label: L(lang, "→ الأحدث", "← Newer"), variant: "quiet" }) : ""} ${log.more ? Kit.button({ href: pageLink(n + 1), label: L(lang, "الأقدم ←", "Older →"), variant: "quiet" }) : ""}</p></div>`,
     });
   });
 }

@@ -99,9 +99,8 @@ describe("resale link to a project", () => {
     const page = await agent.get("/app/units/BD-7");
     expect(page.text).not.toMatch(/id="resale-project"/); // no link form on the web; the web route is gone too
     expect((await form(agent, "/app/units/BD-7/project", csrf, { project_id: project.id })).status).toBe(404);
-    const asRow = async (who) => (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS[who].id]))[0];
-    expect(await Catalogue.linkResale(h.pool, await asRow("broker"), await unit("BD-7"), project.id)).toMatchObject({ ok: true });
-    expect((await unit("BD-7")).project_id).toBe(project.id);
+    // Nothing links a resale unit from the screens any more; units linked earlier keep their own terms.
+    await h.query("UPDATE listings SET project_id = $2, payment_terms = payment_terms || '{\"plans_own\":true}'::jsonb WHERE agency_id = $1 AND code = 'BD-7'", [h.AGENCY_A, project.id]);
 
     await Catalogue.savePlan(h.pool, admin, project.id, { name: "10% / 8y", down_payment_pct: "10", years: "8" });
     const terms = (await unit("BD-7")).payment_terms;
@@ -118,12 +117,5 @@ describe("resale link to a project", () => {
     expect(shown.text).not.toMatch(/data-prices-fresh/);
     expect(shown.text).toMatch(/data-project-delivery/);
     expect(shown.text).toMatch(/Q2 2028/);
-
-    // Clearing the link; nobody else may link it; catalogue units are linked on the project page only.
-    await Catalogue.linkResale(h.pool, await asRow("broker"), await unit("BD-7"), null);
-    expect((await unit("BD-7")).project_id).toBeNull();
-    const other = await signIn(h, "colleague");
-    expect(await Catalogue.linkResale(h.pool, await asRow("colleague"), await unit("BD-7"), project.id)).toEqual({ error: "forbidden" });
-    expect(await Catalogue.linkResale(h.pool, admin, await unit("CAT-U1"), project.id)).toEqual({ error: "catalogue_unit" });
   });
 });

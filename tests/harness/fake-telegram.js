@@ -30,13 +30,11 @@ module.exports = {
     maybeFail();
     return record("sendMessage", chatId, { text: html, keyboard });
   },
-  editMessage: async (chatId, messageId, html, { keyboard = null } = {}) => record("editMessageText", chatId, { messageId, text: html, keyboard }),
   sendPhoto: async (chatId, photo, caption = "") => record("sendPhoto", chatId, { photo: Buffer.isBuffer(photo) ? "buffer" : photo, caption }),
   sendMediaGroup: async (chatId, urls, caption = "") => record("sendMediaGroup", chatId, { urls, caption }),
   sendDocument: async (chatId, buffer, filename, caption = "") => record("sendDocument", chatId, { filename, caption, buffer }),
   answerCallback: async (id, text = "") => record("answerCallbackQuery", null, { id, text }),
   sendTyping: async (chatId) => record("sendChatAction", chatId, {}),
-  downloadFile: async (fileId) => files.get(fileId) || null,
   setWebhook: async (url, secret) => record("setWebhook", null, { url, secret }),
   setCommands: async (commands) => record("setMyCommands", null, { commands }),
 

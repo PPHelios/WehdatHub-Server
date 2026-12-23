@@ -79,6 +79,7 @@ test("erase: name and phone are in no table afterwards; the other agency's rows 
 test("retention sweep: same guarantee, and the other agency's rows are untouched", async () => {
   const lead = await seed();
   await h.query("UPDATE leads SET last_activity_at = '2025-01-01T00:00:00Z' WHERE id = $1", [lead.id]);
+  await h.query("UPDATE leases SET start_date = '2024-01-01'"); // ended: a running lease keeps its tenant
   const r = await Privacy.retentionSweep(h.pool, { now: new Date("2026-10-25T08:00:00Z") });
   expect(r.erased).toBe(1);
   expect(await leaks()).toEqual([]);

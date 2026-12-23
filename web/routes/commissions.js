@@ -113,7 +113,7 @@ function termsSection(lang, projectId, terms, notice = "") {
     </div>
     <label>${L(lang, "ملاحظات", "Notes")} <textarea name="notes" rows="2" maxlength="1000">${t.notes || ""}</textarea></label>
     <p class="muted">${L(lang, "من غير ضريبة: المبالغ زي ما المطور بيدفعها. لو مفيش شروط، العمولة المتوقعة هي اللي في الصفقة.", "No VAT: amounts as the developer pays them. Without terms, the expected commission is the deal's.")}</p>
-  <button type="submit" class="ui-btn quiet">${icon("check", 16)} ${L(lang, "حفظ الشروط", "Save the terms")}</button>
+  ${Kit.button({ type: "submit", variant: "quiet", icon: "check", label: L(lang, "حفظ الشروط", "Save the terms") })}
   </form>
 </section>`;
 }
@@ -156,7 +156,7 @@ function register(web, { pool, page }) {
           : L(lang, "نصيبك", "Your share");
     const periodName = { month: L(lang, "شهر", "Month"), week: L(lang, "أسبوع", "Week"), all: L(lang, "الكل", "All time") };
     const pager = total > PAGE
-      ? html`<p class="row finance-pagination" data-pager>${pageNo > 0 ? html`<a class="ui-btn quiet sm" href="${link({ page: pageNo - 1 })}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""} <span class="muted">${pageNo + 1} / ${Math.ceil(total / PAGE)}</span> ${pageNo < Math.ceil(total / PAGE) - 1 ? html`<a class="ui-btn quiet sm" href="${link({ page: pageNo + 1 })}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</p>`
+      ? html`<p class="row finance-pagination" data-pager>${pageNo > 0 ? Kit.button({ href: link({ page: pageNo - 1 }), variant: "quiet", size: "sm", label: L(lang, "→ الأحدث", "← Newer") }) : ""} <span class="muted">${pageNo + 1} / ${Math.ceil(total / PAGE)}</span> ${pageNo < Math.ceil(total / PAGE) - 1 ? Kit.button({ href: link({ page: pageNo + 1 }), variant: "quiet", size: "sm", label: L(lang, "الأقدم ←", "Older →") }) : ""}</p>`
       : "";
 
     const filterArgs = { action: "/app/commissions", cls: "commission-filter", data: { "commission-filter": "" },
@@ -175,7 +175,7 @@ function register(web, { pool, page }) {
     ]);
     const periodNav = html`<div class="ui-toolbar commission-period"><nav class="ui-seg" data-seg data-commission-period aria-label="${L(lang, "الفترة", "Period")}">
   ${["month", "week", "all"].map((v) => html`<a href="${link({ period: v, page: 0 })}"${v === range.period ? html` aria-current="page"` : ""}>${periodName[v]}</a>`)}
-  </nav>${range.period !== "all" ? html`<div class="row commission-range"><a class="ui-btn quiet sm" href="${link({ at: range.prevAt, page: 0 })}" aria-label="${L(lang, "السابق", "Previous")}">${L(lang, "→", "←")}</a><bdi dir="ltr">${range.fromDay} – ${range.toDay}</bdi><a class="ui-btn quiet sm" href="${link({ at: range.nextAt, page: 0 })}" aria-label="${L(lang, "التالي", "Next")}">${L(lang, "←", "→")}</a></div>` : ""}</div>`;
+  </nav>${range.period !== "all" ? html`<div class="row commission-range">${Kit.button({ href: link({ at: range.prevAt, page: 0 }), variant: "quiet", size: "sm", label: L(lang, "→", "←"), attrs: { "aria-label": L(lang, "السابق", "Previous") } })}<bdi dir="ltr">${range.fromDay} – ${range.toDay}</bdi>${Kit.button({ href: link({ at: range.nextAt, page: 0 }), variant: "quiet", size: "sm", label: L(lang, "←", "→"), attrs: { "aria-label": L(lang, "التالي", "Next") } })}</div>` : ""}</div>`;
 
     const figure = (label, value) => isBlankFigure(value) ? "" : Ui.kpi({ label, value });
     const fxRates = Object.entries(totals?.appliedRates || {});
@@ -213,7 +213,7 @@ ${view.brokers.length ? html`<section class="ui-card" data-money-brokers><div cl
     <header class="row between finance-record-head"><div><span class="ui-card-sub" dir="ltr">${Deals.refLabel(r.ref)}</span><h3 dir="auto">${r.client || dash}</h3></div><span class="ui-dot warn">${payers[r.payer] || r.payer}</span></header>
     ${Ui.kpi({ label: L(lang, "المتبقي", "Outstanding"), value: minor({ [r.currency]: r.outstanding_minor }) })}
     ${Ui.recordFacts([[L(lang, "متفق عليه", "Agreed"), minor({ [r.currency]: r.agreed_minor })], [L(lang, "اتحصل", "Collected"), minor({ [r.currency]: r.collected_minor })], [L(lang, "ميعاد التحصيل", "Due"), html`<bdi dir="ltr">${r.due_on || dash}</bdi>`]])}
-    <a class="ui-btn quiet finance-record-action" href="/app/deals/${Deals.refLabel(r.ref)}#deal-money">${icon("money", 16)} ${L(lang, "سجل التحصيل", "Record collection")}</a>
+    ${Kit.button({ href: `/app/deals/${Deals.refLabel(r.ref)}#deal-money`, variant: "quiet", cls: "finance-record-action", icon: "money", label: L(lang, "سجل التحصيل", "Record collection") })}
   </article>`)}</div>`
   : guidedEmpty({ symbol: "money", title: L(lang, "مفيش فلوس متأخرة عند حد.", "Nothing is owed to the office."), text: L(lang, "الصفقات الموقعة بتظهر هنا لحد ما عمولتها تتحصل.", "Signed deals show here until their commission is collected."), href: "/app/deals", label: L(lang, "روح للصفقات", "Go to deals") })}</section>` : "";
 
@@ -226,14 +226,14 @@ ${view.brokers.length ? html`<section class="ui-card" data-money-brokers><div cl
   ${totals.overdue ? html`<a class="ui-kpi ui-kpi-pair bad" href="${link({ overdue: "1", page: 0 })}">${icon("calendar", 15)} ${L(lang, `${totals.overdue} متأخرة`, `${totals.overdue} overdue`)}</a>` : ""}
 </section>` : ""}
 <nav class="ui-periods commission-status" aria-label="${L(lang, "حالة العمولة", "Commission status")}">${[null, ...C.STATUSES].map((s) => html`<a href="${link({ status: s, page: 0 })}"${s === status ? html` aria-current="page"` : ""}>${s ? Commissions.statusWord(s, lang) : L(lang, "الكل", "All")}</a>`)}</nav>
-${manager && shown.length ? html`<nav class="finance-statements" aria-label="${L(lang, "كشوف المطورين", "Developer statements")}">${[...new Map(shown.filter((r) => r.developer_id).map((r) => [r.developer_id, r.developer_name])).entries()].map(([id, name]) => html`<a class="ui-btn quiet" href="/app/commissions/developers/${id}">${icon("spreadsheet", 15)} ${L(lang, "كشف عمولات", "Statement")}: ${name}</a>`)}</nav>` : ""}
+${manager && shown.length ? html`<nav class="finance-statements" aria-label="${L(lang, "كشوف المطورين", "Developer statements")}">${[...new Map(shown.filter((r) => r.developer_id).map((r) => [r.developer_id, r.developer_name])).entries()].map(([id, name]) => Kit.button({ href: `/app/commissions/developers/${id}`, variant: "quiet", icon: "spreadsheet", label: `${L(lang, "كشف عمولات", "Statement")}: ${name}` }))}</nav>` : ""}
 <section class="commission-list">${shown.length
   ? html`<div class="finance-grid">${shown.map((c) => html`<article class="finance-record ui-card" data-commission="${c.id}">
     <header class="row between finance-record-head"><h3>${icon("deal", 17)} ${manager ? html`<a class="finance-record-link" href="/app/commissions/${c.id}">${dealLabel(c.deal_ref)}</a>` : dealLabel(c.deal_ref)}</h3>${badge(c, lang)}</header>
     <div class="ui-kpis ui-kpis-wrap finance-record-money">${Ui.kpi({ label: manager ? L(lang, "العمولة المتوقعة", "Expected commission") : L(lang, "نصيبك", "Your share"), value: manager ? tdMoney(c.expected_amount, lang) : html`<span data-my-share>${tdMoney(c.my_share, lang)}</span>` })}</div>
     ${manager && Number(c.paid_amount) ? html`<p class="finance-record-paid">${L(lang, "اتدفع", "Paid")}: <strong>${money(c.paid_amount, lang)}</strong><progress aria-label="${L(lang, "اتدفع", "Paid")}" max="${Number(c.expected_amount) || 1}" value="${Math.min(Number(c.paid_amount), Number(c.expected_amount) || 1)}"></progress></p>` : ""}
     ${Ui.recordFacts([[L(lang, "الوحدة", "Unit"), html`<bdi dir="ltr">${c.unit_code || dash}</bdi>`], [L(lang, "المطور", "Developer"), c.developer_name || dash], ...(manager ? [[L(lang, "ميعاد الدفع", "Due"), html`<bdi dir="ltr">${day(c.due_on) === "—" ? dash : day(c.due_on)}</bdi>`]] : [])])}
-    ${manager ? html`<a class="ui-btn quiet finance-record-action" href="/app/commissions/${c.id}">${icon("money", 16)} ${L(lang, "إدارة العمولة", "Manage commission")}</a>` : ""}
+    ${manager ? Kit.button({ href: `/app/commissions/${c.id}`, variant: "quiet", cls: "finance-record-action", icon: "money", label: L(lang, "إدارة العمولة", "Manage commission") }) : ""}
   </article>`)}</div>${pager}`
     : guidedEmpty({ symbol: "money", title: L(lang, "مفيش عمولات مطورين هنا", "No developer commissions here"), text: L(lang, "اعرض كل الفترات أو راجع حالة العمولة والفلاتر.", "Show all time or review the status and filters."), href: link({ period: "all", status: null, overdue: null, page: 0 }), label: L(lang, "كل الفترات", "Show all time") })}</section>`;
 
@@ -267,7 +267,7 @@ ${kind === "money" ? moneyBody : kind === "resale" ? resaleBody : developersBody
     return page(req, res, {
       title: st.developer.name,
       nav: "deals",
-      body: html`<header class="row between finance-page-head"><h1>${icon("spreadsheet", 25)} ${L(lang, "كشف عمولات", "Commission statement")}: ${st.developer.name}</h1><a class="ui-btn quiet" href="/app/commissions/developers/${st.developer.id}?format=xlsx" data-statement-xlsx>${icon("spreadsheet", 16)} ${L(lang, "نزّل كشف Excel", "Download Excel statement")}</a></header>
+      body: html`<header class="row between finance-page-head">${Kit.pageHeading({ title: `${L(lang, "كشف عمولات", "Commission statement")}: ${st.developer.name}`, glyph: "spreadsheet" })}${Kit.button({ href: `/app/commissions/developers/${st.developer.id}?format=xlsx`, variant: "quiet", icon: "spreadsheet", label: L(lang, "نزّل كشف Excel", "Download Excel statement"), data: { "statement-xlsx": "" } })}</header>
 <section class="ui-kpis ui-kpis-wrap" data-statement-totals="${st.totals.outstanding}">
   ${isBlankFigure(money(st.totals.expected, lang)) ? "" : Ui.kpi({ label: L(lang, "متوقع", "Expected"), value: money(st.totals.expected, lang) })}
   ${isBlankFigure(money(st.totals.paid, lang)) ? "" : Ui.kpi({ label: L(lang, "اتدفع", "Paid"), value: money(st.totals.paid, lang) })}
@@ -277,7 +277,7 @@ ${statementRows.length ? html`<section class="finance-grid commission-list">${st
   <header class="row between finance-record-head"><h3>${icon("deal", 17)} <a class="finance-record-link" href="/app/commissions/${c.id}">${dealLabel(c.deal_ref)}</a></h3>${badge(c, lang)}</header>
   <div class="ui-kpis ui-kpis-wrap finance-record-money">${Ui.kpi({ label: L(lang, "العمولة المتوقعة", "Expected commission"), value: tdMoney(c.expected_amount, lang) })}</div>
   ${Ui.recordFacts([[L(lang, "الوحدة", "Unit"), html`<bdi dir="ltr">${c.unit_code || dash}</bdi>`], [L(lang, "المشروع", "Project"), c.project_name || dash], [L(lang, "ميعاد الدفع", "Due"), html`<bdi dir="ltr">${day(c.due_on) === "—" ? dash : day(c.due_on)}</bdi>`], [L(lang, "المدفوع", "Paid"), tdMoney(c.paid_amount, lang)], [L(lang, "الفاتورة", "Invoice"), c.invoice_url ? html`<a href="${c.invoice_url}" target="_blank" rel="noopener noreferrer">${c.invoice_no || L(lang, "افتح الفاتورة", "Open invoice")}</a>` : c.invoice_no || dash]])}
-</article>`)}</section>${statementPages > 1 ? html`<nav class="row finance-pager" data-pager aria-label="${L(lang, "صفحات الكشف", "Statement pages")}">${statementPage > 0 ? html`<a class="ui-btn quiet" href="/app/commissions/developers/${st.developer.id}?page=${statementPage - 1}">${L(lang, "→ الأحدث", "← Newer")}</a>` : ""}<span class="ui-muted">${statementPage + 1} / ${statementPages}</span>${statementPage < statementPages - 1 ? html`<a class="ui-btn quiet" href="/app/commissions/developers/${st.developer.id}?page=${statementPage + 1}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</nav>` : ""}`
+</article>`)}</section>${statementPages > 1 ? html`<nav class="row finance-pager" data-pager aria-label="${L(lang, "صفحات الكشف", "Statement pages")}">${statementPage > 0 ? Kit.button({ href: `/app/commissions/developers/${st.developer.id}?page=${statementPage - 1}`, variant: "quiet", label: L(lang, "→ الأحدث", "← Newer") }) : ""}<span class="ui-muted">${statementPage + 1} / ${statementPages}</span>${statementPage < statementPages - 1 ? Kit.button({ href: `/app/commissions/developers/${st.developer.id}?page=${statementPage + 1}`, variant: "quiet", label: L(lang, "الأقدم ←", "Older →") }) : ""}</nav>` : ""}`
   : guidedEmpty({ symbol: "spreadsheet", title: L(lang, "مفيش عمولات للمطور ده", "No commissions for this developer"), text: L(lang, "الصفقات المسجلة على وحدات المشروع هتظهر هنا.", "Recorded deals on this project's units will appear here."), href: "/app/commissions?kind=developers&period=all", label: L(lang, "كل عمولات المطورين", "All developer commissions") })}`
     });
   });
@@ -291,18 +291,18 @@ ${statementRows.length ? html`<section class="finance-grid commission-list">${st
     const base = `/app/commissions/${c.id}`;
     const field = (label, control) => Ui.field(label, control);
     const form = (action, inner, label, cls = "secondary") =>
-      html`<form method="post" action="${base}" class="row"><input type="hidden" name="action" value="${action}"><input type="hidden" name="version" value="${c.version}">${inner}<button type="submit" class="${cls}" data-commission-action="${action}">${label}</button></form>`;
+      html`<form method="post" action="${base}" class="row"><input type="hidden" name="action" value="${action}"><input type="hidden" name="version" value="${c.version}">${inner}${Kit.button({ type: "submit", variant: cls === "secondary" ? "quiet" : "main", label, data: { "commission-action": action } })}</form>`;
     const open = C.OPEN.includes(c.status);
     return page(req, res, {
       title: dealLabel(c.deal_ref),
       nav: "deals",
-      body: html`<header class="row between finance-page-head"><h1>${icon("money", 25)} ${dealLabel(c.deal_ref)} · ${c.unit_code || ""}</h1>${badge(c, lang)}</header>
+      body: html`<header class="row between finance-page-head">${Kit.pageHeading({ title: `${dealLabel(c.deal_ref)} · ${c.unit_code || ""}`, glyph: "money" })}${badge(c, lang)}</header>
 ${notice}
 <section class="ui-card commission-summary">
   <header class="row between finance-record-head"><h3>${icon("building", 17)} ${c.developer_name || L(lang, "عمولة مطور", "Developer commission")}</h3></header>
   <div class="ui-kpis ui-kpis-wrap finance-record-money">${Ui.kpi({ label: L(lang, "العمولة المتوقعة", "Expected commission"), value: money(c.expected_amount, lang), delta: c.rate_pct ? `${Number(c.rate_pct)}%` : "" })}</div>
   ${Ui.recordFacts([[L(lang, "المشروع", "Project"), c.project_name || dash], [L(lang, "السعر", "Price"), money(c.price, lang)], ...(c.invoice_no ? [[L(lang, "الفاتورة", "Invoice"), html`<span dir="ltr">${c.invoice_no}</span>`], [L(lang, "ميعاد الدفع", "Due"), html`<bdi dir="ltr">${day(c.due_on)}</bdi>`]] : []), ...(c.client_registered_on ? [[L(lang, "تسجيل العميل", "Client registered"), html`<bdi dir="ltr">${day(c.client_registered_on)}</bdi>`], ...(c.registration_expires_on ? [[L(lang, "صالح لحد", "Valid until"), html`<bdi dir="ltr">${day(c.registration_expires_on)}</bdi>`]] : [])] : [])])}
-  ${c.invoice_url ? html`<a class="ui-btn quiet finance-record-action" href="${c.invoice_url}" target="_blank" rel="noopener noreferrer">${icon("link", 16)} ${L(lang, "افتح الفاتورة", "Open invoice")}</a>` : ""}
+  ${c.invoice_url ? Kit.button({ href: c.invoice_url, variant: "quiet", cls: "finance-record-action", icon: "link", label: L(lang, "افتح الفاتورة", "Open invoice"), attrs: { target: "_blank", rel: "noopener noreferrer" } }) : ""}
   ${(c.payments || []).length ? html`<ul class="commission-payment-list" aria-label="${L(lang, "الدفعات المسجلة", "Recorded payments")}">${c.payments.map((p) => html`<li><bdi dir="ltr">${p.on}</bdi><strong>${money(p.amount, lang)}</strong></li>`)}</ul>` : ""}
 </section>
 <section class="ui-card stack commission-actions">
@@ -316,7 +316,7 @@ ${notice}
   ${form("expected", field(L(lang, "العمولة المتوقعة", "Expected commission"), html`<input name="amount" required inputmode="numeric" dir="ltr" size="10" value="${c.expected_amount}">`), html`${icon("edit", 16)} ${L(lang, "عدّل المتوقع", "Correct expected amount")}`)}
   ${c.status === "cancelled" ? form("reopen", "", html`${icon("undo", 16)} ${L(lang, "رجّعها", "Reopen")}`) : c.status !== "paid" ? form("cancel", "", html`${icon("stop", 16)} ${L(lang, "إلغاء", "Cancel")}`) : ""}
 </section>
-<p>${c.developer_id ? html` <a class="ui-btn quiet" href="/app/commissions/developers/${c.developer_id}">${icon("spreadsheet", 16)} ${L(lang, "كشف عمولات المطور", "Developer commission statement")}</a>` : ""}</p>`
+<p>${c.developer_id ? Kit.button({ href: `/app/commissions/developers/${c.developer_id}`, variant: "quiet", icon: "spreadsheet", label: L(lang, "كشف عمولات المطور", "Developer commission statement") }) : ""}</p>`
     }, status);
   };
 
@@ -329,7 +329,7 @@ ${notice}
     const out = await Commissions.move(pool, actor, req.params.id, String(req.body.action || ""), req.body);
     if (out.error === "forbidden") return forbidden(req, res);
     if (out.error === "not_found") return res.status(404).type("text/plain").send(L(lang, "مش موجود", "Not found"));
-    if (out.error) return showOne(req, res, html`<p class="notice bad card" data-commission-error="${out.field || out.error}">${errText(out, lang)}</p>`, out.error === "conflict" ? 409 : 400);
+    if (out.error) return showOne(req, res, Kit.notice({ tone: "bad", text: errText(out, lang), data: { "commission-error": out.field || out.error } }), out.error === "conflict" ? 409 : 400);
     return res.redirect(303, `/app/commissions/${req.params.id}`);
   });
 
@@ -340,7 +340,7 @@ ${notice}
     if (out.error === "forbidden") return forbidden(req, res);
     if (out.error === "not_found") return res.status(404).type("text/plain").send(L(lang, "مش موجود", "Not found"));
     if (out.error) {
-      return page(req, res, { title: L(lang, "شروط العمولة", "Commission terms"), body: termsSection(lang, req.params.id, req.body, html`<p class="notice bad" data-terms-error="${out.field}">${errText(out, lang)}</p>`) }, 400);
+      return page(req, res, { title: L(lang, "شروط العمولة", "Commission terms"), body: termsSection(lang, req.params.id, req.body, Kit.notice({ tone: "bad", text: errText(out, lang), data: { "terms-error": out.field } })) }, 400);
     }
     return res.redirect(303, `/app/catalogue/projects/${req.params.id}?saved=1#commission-terms`);
   });

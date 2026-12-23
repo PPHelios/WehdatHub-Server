@@ -55,7 +55,6 @@ module.exports = {
     receipts.push({ msgId, typing: Boolean(opts.typing) });
     return true;
   },
-  downloadWhatsAppMedia: async (mediaId) => media.get(mediaId) || null,
 
   // --- test controls ---
   outbox,

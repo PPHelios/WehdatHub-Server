@@ -160,12 +160,11 @@ test("public feature guides have localized links, canonical URLs and sitemap ent
       expect(sitemap).toContain(`<loc>${canonical}</loc>`);
       expect(page.match(/<h1>/g)).toHaveLength(1);
       expect(page).not.toMatch(/__[A-Z_]+__|>undefined</);
-      if (path === "/features/buyer-matching") {
-        expect(page.match(/data-buyer-scene=/g)).toHaveLength(4);
-        expect(page).not.toContain("guide-tip");
-        expect(page).toContain(lang === "ar" ? "حفظ الطلب" : "Save the request");
-        expect(page).toContain("/features/viewing-calendar");
-      } else expect(page).toContain('class="gv"');
+      // Every step is a real app screen that the site serves, and every page offers a next one.
+      const screens = Array.from(page.matchAll(/<img class="bm-shot" src="([^"]+)"/g), m => m[1]);
+      expect(screens.length).toBeGreaterThan(0);
+      for (const src of screens) await web.get(src).expect(200).expect("Content-Type", /image\/webp/);
+      expect(page).toMatch(/class="bm-after" href="\/features\/[a-z-]+/);
       expect(page).toContain('BreadcrumbList');
       const image = new URL(page.match(/property="og:image" content="([^"]+)"/)[1]);
       expect(image.pathname).toBe(`/app/static/landing/guides/${path.split("/").pop()}-${lang}.webp`);

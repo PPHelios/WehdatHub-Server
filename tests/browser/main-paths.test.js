@@ -32,19 +32,18 @@ afterAll(async () => {
   await closeHarness();
 });
 
-test.each([["ar", 360], ["en", 360], ["en", 1280]])("buyer matching demo from save to viewing in %s", async (lang, width) => {
+test.each([["ar", 360], ["en", 360], ["en", 1280]])("feature page steps through its screens in %s", async (lang, width) => {
   const pg = await browser.newPage({ viewport: { width, height: 820 } });
   try {
     await pg.goto(`${BASE}/features/buyer-matching?lang=${lang}`);
-    for (const step of [0, 1, 2, 3]) {
-      const current = pg.locator("[data-buyer-scene]:visible");
-      expect(await current.getAttribute("data-buyer-scene")).toBe(String(step));
+    for (const step of [0, 1, 2]) {
+      const current = pg.locator("[data-scene]:visible");
+      expect(await current.getAttribute("data-scene")).toBe(String(step));
       expect(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      if (step !== 3) await current.locator(".bm-next").click();
+      if (step !== 2) await current.locator(".bm-next").click();
     }
-    expect(await pg.locator(".bm-end").isVisible()).toBe(true);
-    await pg.click(".bm-end button");
-    expect(await pg.locator('[data-buyer-scene="0"]').isVisible()).toBe(true);
+    await pg.click('.bm-stages button[data-go="0"]');
+    expect(await pg.locator('[data-scene="0"]').isVisible()).toBe(true);
   } finally {
     await pg.close();
   }
@@ -1229,7 +1228,7 @@ test("Lead cards and details keep the source and creator in their own places", a
       expect(await card.locator(".lead-source").textContent()).toContain(lang === "ar" ? "إنستجرام" : "Instagram");
       await pg.evaluate(() => document.fonts.ready);
       expect(await card.locator(".tags").evaluate(el => getComputedStyle(el).alignItems)).toBe("center");
-      const calendarOffset = await card.locator(".lead-followup > .small").evaluate(el => {
+      const calendarOffset = await card.locator(".lead-followup > .ui-small").evaluate(el => {
         const icon = el.querySelector("svg").getBoundingClientRect();
         const range = document.createRange();
         range.selectNodeContents(Array.from(el.childNodes).find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim()));
@@ -1238,14 +1237,14 @@ test("Lead cards and details keep the source and creator in their own places", a
       });
       expect(calendarOffset).toBeLessThan(2);
       if (width <= 520) {
-        const stage = await card.locator(".tags > .chip").boundingBox();
+        const stage = await card.locator(".tags > .ui-pill").boundingBox();
         const source = await card.locator(".lead-source").boundingBox();
         expect(source.y).toBeGreaterThanOrEqual(stage.y + stage.height);
         expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       }
       for (const selector of width > 520
-        ? [".tags > .chip, .tags > .muted, .lead-source", ".lead-followup > span"]
-        : [".tags > .chip, .tags > .muted"]) {
+        ? [".tags > .ui-pill, .tags > .muted, .lead-source", ".lead-followup > span"]
+        : [".tags > .ui-pill, .tags > .muted"]) {
         const centers = await card.locator(selector).evaluateAll(items => items.map(item => {
           const box = item.getBoundingClientRect();
           return box.top + box.height / 2;

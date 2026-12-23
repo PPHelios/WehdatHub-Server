@@ -170,13 +170,13 @@ function pageBody(doc, lang, other) {
   const sections = doc.sections.map(
     (s) => html`<section><h2>${T(lang, s.h)}</h2>${(lang === "en" ? s.en : s.ar).map((p) => html`<p>${p}</p>`)}${
       doc === PRIVACY && s === PRIVACY.sections[8]
-        ? html`<p><a class="btn" href="/delete-account?lang=${lang}" data-delete-account-link>🗑️ ${T(lang, ["حذف الحساب", "Delete account"])}</a> <a href="mailto:${CONTACT}?subject=${encodeURIComponent(DELETE_SUBJECT[lang])}">✉️ ${T(lang, ["أو اطلب بالبريد", "Or ask by email"])}</a></p>`
+        ? html`<p>${Kit.button({ href: `/delete-account?lang=${lang}`, icon: "trash", label: T(lang, ["حذف الحساب", "Delete account"]), attrs: { "data-delete-account-link": "" } })} <a href="mailto:${CONTACT}?subject=${encodeURIComponent(DELETE_SUBJECT[lang])}">${T(lang, ["أو اطلب بالبريد", "Or ask by email"])}</a></p>`
         : ""
     }</section>`
   );
   return html`<nav class="top lp-top"><span class="brand">${lang === "en" ? BRAND.name : "وحدات هب"}</span><a class="logout" href="${base}?lang=${other}" data-lang-switch hreflang="${other}">${other === "en" ? "English" : "العربية"}</a>${Kit.button({ href: "/app/", label: T(lang, ["دخول", "Sign in"]), size: "sm" })}</nav>
-<article class="card stack privacy reading-page">
-  <h1>${T(lang, doc.title)}</h1>
+<article class="ui-card stack privacy reading-page">
+  ${Kit.pageHeading({ title: T(lang, doc.title) })}
   <p class="muted">${T(lang, doc.updated)}</p>
   ${sections}
 </article>

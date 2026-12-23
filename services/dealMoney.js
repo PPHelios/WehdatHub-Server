@@ -515,7 +515,8 @@ const MOVES_MONEY = new Set(["add_balance", "link_developer", "collect", "confir
 
 async function command(pool, actor, dealId, input) {
   const result = await runCommand(pool, actor, dealId, input);
-  if (result.ok && !result.duplicate && MOVES_MONEY.has(input.action)) {
+  // A repeat syncs too: the first try may have saved the money and failed here.
+  if (result.ok && MOVES_MONEY.has(input.action)) {
     await withTransaction(pool, (db) => require("./dealSides").syncStatus(db, actor.agency_id, dealId));
   }
   return result;

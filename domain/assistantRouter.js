@@ -6,6 +6,7 @@ const Stages = require("./leadStages");
 const { cairoMidnight } = Stages;
 const Phone = require("./phone");
 const Franco = require("./franco");
+const MarketText = require("./marketText");
 
 const MODES = Object.freeze(["auto", "resale", "primary", "reports"]);
 const DAY_MS = 24 * 3600 * 1000;
@@ -348,21 +349,13 @@ const SELF_SUBJECT_RE = new RegExp(String.raw`^(?:i|me|myself|انا|${AR_VERB_S
 const BROKER_WORK_AR_RE = new RegExp(String.raw`^(.+?)\s+(?:${AR_VERB}|حدث|حدثت|عنده|عندها|اخباره|اخبارها)(?=\s|$)\s*(?:ايه|كام)?`);
 const AGENCY_DO_RE = /\b(?:what did (?:the )?(?:agency|we|everyone|team) do|how many (?:viewings?|calls?|updates?|leads?|deals?) (?:did )?(?:the )?(?:agency|we)|(?:agency|team) activity)\b|الشركه عملت ايه|عملنا ايه|كام (?:مكالمه|معاينه|تحديث|صفقه)/;
 
-// Clear words name the market. Soft words ("مشروع", a developer) mean Primary only when no property type is asked for.
-const PRIMARY_CLEAR_RE = /\b(primary|off[- ]plan|first[- ]hand|from (?:the )?developer|projects|launch(?:es)?)\b|برايمر[ي]|من المطور|من الشركه|علي الخريطه|اول سكن|فرست هاند|مشاريع/;
-const PRIMARY_SOFT_RE = /\b(developers?|project)\b|مطور(?:ين)?|مشروع/;
-const PRIMARY_EXPLICIT_RE = new RegExp(`${PRIMARY_CLEAR_RE.source}|${PRIMARY_SOFT_RE.source}`);
+// Strict shared market reader: Primary requires primary / برايمري / من المطور / off plan.
 const UNIT_TYPE_RE = /\b(?:apartments?|villas?|town ?houses?|twin ?houses?|duplex(?:es)?|penthouses?|studios?|chalets?|flats?|units?)\b|شقه|شقق|فيلا|فلل|دوبلكس|ستوديو|بنتهاوس|شاليه|تاون|توين|وحده|وحدات/;
-const PRIMARY_WEAK_RE = /\b(payment plan|delivery|deliver|handover)\b|انظمه (?:ال)?سداد|تسهيلات|استلام|توصيل|قسط|مقدم/;
-const PRIMARY_RE = new RegExp(`${PRIMARY_EXPLICIT_RE.source}|${PRIMARY_WEAK_RE.source}`);
 const AMBIGUOUS_FINANCE_RE = /\b(down ?payment|monthly)\b|مقدم|قسط/;
-const RESALE_EXPLICIT_RE = /\b(?:resale|re[- ]sale|secondary|second[- ]hand)\b|ريسيل|ري سيل|اعاده (?:ال)?بيع|سكند هاند|من (?:ال)?مالك|تكمل[هة]\s+(?:ال)?اقساط/;
 // Conditions both markets have, asked about a property: ask which market.
 const AMBIGUOUS_TERMS_RE = /\b(?:installments?|payment plan|under construction)\b|\b(?:delivery|handover)\b.{0,12}20\d\d|تقسيط|انظمه (?:ال)?سداد|تحت (?:ال)?انشاء|استلام.{0,8}(?:20|٢٠)/;
 const UNIT_CODE_LOCKLESS_RE = /\b[a-z]{1,6}-?[a-z]?\d{2,}\b|\b[a-z]{1,6}-[a-z0-9]*\d[a-z0-9]*\b/i;
 const BARE_BUDGET_RE = /^(?:under|below|max|up to|اقل من|تحت|لحد|بحد اقصي)\s+[\d.,٠-٩]+\s*(?:k|m|million|الف|مليون)?$/;
-const EXCLUDE_PRIMARY_RE = /(?:^|\s)(?:no|not|exclude|without)\s+(?:primary|developers?|projects?)\b|مفيش\s+برايمر[ي]|بدون\s+برايمر[ي]|مش\s+برايمر[ي]|غير\s+برايمر[ي]/;
-const EXCLUDE_RESALE_RE = /(?:^|\s)(?:no|not|exclude|without)\s+resale\b|مفيش\s+ريسيل|بدون\s+ريسيل|مش\s+ريسيل|غير\s+ريسيل/;
 const UNIT_RE = /\b(apartment|villa|townhouse|twin|duplex|penthouse|studio|chalet|resale|rent|sale|sqm|m2|bedroom|beds?|bath)\b|شقه|شقق|فيلا|فلل|دوبلكس|ستوديو|ريسيل|غرف|متر|مليون|تجمع|زايد|اكتوبر|مدينتي|رحاب|مراسي/;
 const UNIT_CODE_RE = /\b[a-z]{1,4}-?\d{2,}\b/i;
 const INVENTORY_COUNT_RE = /^(?:how many|count|total)\s+(?:available\s+)?(?:apartments?|villas?|units?|listings?|properties|studios?|duplex(?:es)?|townhouses?|penthouses?|chalets?)\b|^(?:كام|كم|عدد)\s+(?:ال)?(?:شقه|شقق|فيلا|فلل|وحده|وحدات|دوبلكس|ستوديو|تاون|توين|بنتهاوس|شاليه)/;
@@ -377,22 +370,7 @@ const DEAL_RANK_RE = /\b(?:closed|closes|close|sold) (?:the )?(?:most|more|top|b
 // Profit / income = developer commissions plus resale and rental commission (crm_commissions, job profit).
 const PROFIT_RE = /\b(?:profits?|profitable|revenues?|income|earnings?|earned|earn|make money)\b|how much (?:did )?(?:we|i) (?:make|made)\b|ربح|ارباح|كسبنا|كسبت|(?:^|\s)(?:دخل|دخلنا|ايراد|ايرادات)(?=\s|$|[؟?!.,])|عملنا كام(?!\s+(?:معاين|مكالم|ليد|عميل|عملاء))/;
 
-function parseMarketSignals(q) {
-  const exclusions = [];
-  if (EXCLUDE_PRIMARY_RE.test(q)) exclusions.push("primary");
-  if (EXCLUDE_RESALE_RE.test(q)) exclusions.push("resale");
-  const strippedExcl = q
-    .replace(/(?:^|\s)(?:no|not|exclude|without)\s+(?:primary|developers?|projects?|resale)\b/g, " ")
-    .replace(/(?:مفيش|بدون|مش|غير)\s+(?:برايمر[ي]|ريسيل)/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  const hasResale = RESALE_EXPLICIT_RE.test(strippedExcl);
-  const hasPrimary = PRIMARY_CLEAR_RE.test(strippedExcl) || (!hasResale && PRIMARY_SOFT_RE.test(strippedExcl) && !UNIT_TYPE_RE.test(strippedExcl) && !COMMISSIONS_RE.test(strippedExcl));
-  let market = null;
-  if (exclusions.includes("primary") || (hasResale && !hasPrimary)) market = "resale";
-  else if (exclusions.includes("resale") || (hasPrimary && !hasResale)) market = "primary";
-  return { market, exclusions, hasResale, hasPrimary, hasBothExplicit: hasResale && hasPrimary };
-}
+const parseMarketSignals = MarketText.parseMarketSignals;
 
 function parseDealQuery(q, raw, now) {
   const windowInfo = extractTimeWindow(q, now);
@@ -795,7 +773,7 @@ function classifyAssistantQuery({ text = "", mode = "auto", now = new Date(), pr
   }
 
   const plain = q.replace(/[؟?!.,،]+/g, " ").replace(/\s+/g, " ").trim();
-  if (GREETING_RE.test(plain) || (OFF_TOPIC_RE.test(q) && !UNIT_RE.test(q) && !UNIT_CODE_RE.test(q) && !PRIMARY_EXPLICIT_RE.test(q))) {
+  if (GREETING_RE.test(plain) || (OFF_TOPIC_RE.test(q) && !UNIT_RE.test(q) && !UNIT_CODE_RE.test(q) && !MarketText.PRIMARY_RE.test(q))) {
     return { route: "clarify", clarifyKind: "off_topic", market: null, exclusions: [], preservedText: text };
   }
 
@@ -869,7 +847,7 @@ function classifyAssistantQuery({ text = "", mode = "auto", now = new Date(), pr
   if (signals.market === "resale") {
     return { route: "unit_search", job: "find_units", market: "resale", exclusions: signals.exclusions };
   }
-  if (signals.market === "primary" || (PRIMARY_RE.test(q) && !UNIT_TYPE_RE.test(q))) {
+  if (signals.market === "primary") {
     return { route: "primary", job: "project_info", market: "primary", exclusions: signals.exclusions };
   }
   // A CRM/report question that matched no report route must not turn into a property list (looks like an answer, is wrong).
@@ -888,7 +866,7 @@ function classifyAssistantQuery({ text = "", mode = "auto", now = new Date(), pr
       preservedText: text
     };
   }
-  return { route: "unit_search", job: "find_units", market: null, exclusions: signals.exclusions };
+  return { route: "unit_search", job: "find_units", market: UNIT_CODE_LOCKLESS_RE.test(pf.text) ? null : "resale", exclusions: signals.exclusions };
 }
 
 const AR_SKELETON = {

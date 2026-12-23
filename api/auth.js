@@ -7,6 +7,7 @@ const { hidesAvatar } = require("../domain/avatars");
 const RateLimit = require("../lib/rateLimit");
 const Phone = require("../domain/phone");
 const Onboarding = require("../lib/onboarding");
+const { isDemoBroker } = require("../lib/testRole");
 const { notifyTelegram } = require("../lib/dispatcher");
 const { logOperation: logOp } = require("../lib/db");
 const Audit = require("../services/audit");
@@ -24,15 +25,6 @@ const BROKER_BY_PHONE = `SELECT id, agency_id, name, phone_number, phone_normali
 const brokerView = (b) => ({ id: b.id, name: b.name, role: b.role, lang: b.preferred_lang === "en" ? "en" : "ar", avatarUrl: hidesAvatar(b.role) ? null : require("../lib/supabase").photoUrl(b.avatar_path) });
 
 const agencyView = (a) => ({ id: a.id, name: a.name, slug: a.slug, logoUrl: a.logo_url || null });
-
-/** True only for the demo broker (demo number inside the demo agency, while DEMO_LOGIN_ENABLED is "true"). */
-function isDemoBroker(env, broker) {
-  if (String(env.DEMO_LOGIN_ENABLED || "").toLowerCase() !== "true") return false;
-  if (!env.DEMO_LOGIN_PHONE || !broker) return false;
-  const phone = Phone.normalizePhone(env.DEMO_LOGIN_PHONE);
-  if (!phone || String(broker.phone_normalized || "") !== phone) return false;
-  return String(broker.agency_id) === String(env.DEMO_LOGIN_AGENCY_ID || "").trim();
-}
 
 async function onboardingOf(pool, b) {
   if (!b?.agency_id) return { hasUnit: false, hasSharedLink: false, telegramConnected: false, hasAsked: false, hasPhotos: false };
@@ -146,7 +138,7 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     if (!ipGate.allowed) return res.set("Retry-After", String(ipGate.retryAfterSec)).status(429).json({ error: "too_many" });
     const phone = phoneOf(req.body?.phone);
     if (phone.length >= 8) {
-      const phoneGate = await RateLimit.hit(pool, `login_request:phone:${phone}`, RateLimit.LIMITS.loginRequestPhone);
+      const phoneGate = await RateLimit.hit(pool, `login_request:phone:${phone}:ip:${req.ip}`, RateLimit.LIMITS.loginRequestPhone);
       if (!phoneGate.allowed) return res.set("Retry-After", String(phoneGate.retryAfterSec)).status(429).json({ error: "too_many" });
       const broker = (await pool.query(BROKER_BY_PHONE, [phone])).rows[0];
       // The demo number never gets a real code: it signs in only with the saved demo code.

@@ -1,4 +1,6 @@
 # ARCHITECTURE_MANIFEST.md
+
+> 2026-12-22: unused functions from older bot flows were deleted. Names below that no longer exist in the code are history.
 ## Canonical System Architecture & Operational Invariants
 
 ### 1. Platform Infrastructure & Render Hosting Constraints

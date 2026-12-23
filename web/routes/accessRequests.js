@@ -5,6 +5,7 @@ const Authz = require("../../lib/authz");
 const Queue = require("../../services/accessQueue");
 const Period = require("../../lib/period");
 const { html, raw } = require("../html");
+const Kit = require("../views/kit");
 const UI = require("../views/ui");
 const { emptyState } = require("../views/empty");
 
@@ -31,7 +32,7 @@ function register(web, { pool, page }) {
     const [sum, out] = await Promise.all([Queue.summary(pool, broker, p), Queue.list(pool, broker, { ...win, status, q: text, offset: pg.offset, limit: pg.size })]);
     const here = `${PATH}${Period.qs(params, { page: pg.page > 1 ? pg.page : "" })}`;
     const act = (id, decision, label, cls = "") =>
-      html`<form method="post" action="${PATH}/${id}" class="row"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="back" value="${here}"><button name="decision" value="${decision}" class="${cls}">${label}</button></form>`;
+      html`<form method="post" action="${PATH}/${id}" class="row"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="back" value="${here}">${Kit.button({ type: "submit", variant: cls === "secondary" ? "quiet" : "main", name: "decision", value: decision, label })}</form>`;
     const n = sum.cur;
     const b = sum.prev;
     const statusTabs = UI.tabBar(L(lang, "حالة الطلب", "Request status"), [
@@ -57,15 +58,15 @@ function register(web, { pool, page }) {
         total0: true,
         text: html`<strong>${L(lang, text || changed ? "مفيش طلبات مطابقة" : status === "pending" ? "مفيش طلبات مستنية" : "مفيش طلبات هنا", text || changed ? "No matching requests" : status === "pending" ? "No requests waiting" : "No requests here")}</strong><br>${L(lang, text || changed ? "جرّب تغيّر البحث أو الفلتر علشان تلاقي الطلب اللي بتدور عليه." : status === "pending" ? "لما بروكر يطلب بيانات وحدة خاصة، هتلاقي طلبه هنا وتقدر ترد عليه." : "الطلبات اللي حالتها كده هتظهر هنا.", text || changed ? "Try changing the search or filter to find the request." : status === "pending" ? "When a broker asks for a unit's private details, their request will appear here for you to answer." : "Requests with this status will appear here.")}`,
         action: text || changed || status !== "pending"
-          ? html`<a class="ui-btn quiet" href="${PATH}${Period.qs({ period: p.key })}">${L(lang, "امسح الفلاتر", "Clear filters")}</a>`
-          : html`<a class="ui-btn quiet" href="/app/units">${L(lang, "افتح الوحدات", "Browse units")}</a>`
+          ? Kit.button({ href: `${PATH}${Period.qs({ period: p.key })}`, variant: "quiet", label: L(lang, "امسح الفلاتر", "Clear filters") })
+          : Kit.button({ href: "/app/units", variant: "quiet", label: L(lang, "افتح الوحدات", "Browse units") })
       }) : out.rows.map(requestCard);
 
     return page(req, res, {
       title: L(lang, "طلبات كشف تفاصيل الوحدات", "Private data requests"),
       nav: "links",
       body: html`<section class="access-requests">
-<header class="access-head"><div><h1>${L(lang, "طلبات كشف تفاصيل الوحدات", "Private data requests")}</h1><p class="ui-card-sub">${L(lang, "راجع طلبات رؤية بيانات المالك والعنوان، وردّ عليها من مكان واحد.", "Review and answer requests to see owner and address details in one place.")}</p></div></header>
+<header class="access-head">${Kit.pageHeading({ title: L(lang, "طلبات كشف تفاصيل الوحدات", "Private data requests"), description: L(lang, "راجع طلبات رؤية بيانات المالك والعنوان، وردّ عليها من مكان واحد.", "Review and answer requests to see owner and address details in one place.") })}</header>
 <details class="ui-card access-help" data-howto><summary>${L(lang, "إزاي أستخدم الصفحة دي؟", "How this page works")}</summary><p>${L(lang, "دي طلبات البروكرز لرؤية بيانات الوحدة الخاصة زي المالك والعنوان واللوكيشن. وافق أو ارفض، والبروكر بيتبلّغ. الموافقة بتفضل ٣٠ يوم.", "Brokers ask here to see private unit details such as the owner, address, and location. Approve or decline each request; the broker is notified. Approval lasts 30 days.")}</p>
 ${sum.canAnswer ? "" : html`<p class="ui-card-sub">${L(lang, "المديرين بيردوا على الطلبات؛ صاحب الشركة بيرد لو مفيش مدير.", "Managers answer requests; the agency owner answers when there is no manager.")}</p>`}</details>
 ${Period.tabs(PATH, params, p.key, lang)}

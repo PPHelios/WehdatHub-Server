@@ -116,14 +116,6 @@ describe("P0: centralized unshareable eligibility for new links", () => {
     expect(await h.query("SELECT 1 FROM share_links")).toHaveLength(0);
   });
 
-  test("clientCopyWithLink omits link for private and needs_fix units", async () => {
-    const admin = await row("admin");
-    const priv = await h.insertListing({ code: "CPY-P", is_private: true });
-    const out = await Share.clientCopyWithLink(h.pool, admin, priv, "en", "Unit details");
-    expect(out).toBe("Unit details");
-    expect(await h.query("SELECT 1 FROM share_links")).toHaveLength(0);
-  });
-
   test("sendToClient refuses private and needs_fix units", async () => {
     const admin = await row("admin");
     const { lead } = await Leads.captureLead(h.pool, admin, { phones: "01012345678", name: "Ali" }, { quiet: true });

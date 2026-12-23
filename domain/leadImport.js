@@ -197,7 +197,7 @@ function rowToLead(cells = {}) {
 
   return {
     phones: phones.slice(0, 3),
-    name: text(cells.name, 120),
+    name: text(cells.name, 60), // captureLead refuses longer names; a long one must not lose the lead
     kind,
     source: (isEmpty(cells.source) ? null : canonicalSource(cells.source)) || platformSource(cells.platform),
     notes: text([cells.notes, isEmpty(cells.campaign) ? null : `Campaign: ${text(cells.campaign, 200)}`].filter((v) => !isEmpty(v)).join(" · "), 4000),

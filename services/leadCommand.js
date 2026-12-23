@@ -178,7 +178,7 @@ async function fixedPreview(pool, actor, text, { en, selection }) {
       kind: "lead_update", name: lead.name || lead.ref, ...(lead.name && { ref: lead.ref }),
       title: en ? "Update the client" : "تعديل العميل", confirm: en ? "Save the change" : "احفظ التعديل", done: en ? "Change saved" : "اتحفظ التعديل",
       rows: [
-        changes.stage && { label: en ? "Stage" : "المرحلة", value: `${Stages.stageName(lead.stage, en ? "en" : "ar")} ${en ? "→" : "←"} ${Stages.stageName(changes.stage, en ? "en" : "ar")}` },
+        changes.stage && { label: en ? "Stage" : "المرحلة", value: `${Stages.stageLabel(lead.stage, en ? "en" : "ar")} ${en ? "→" : "←"} ${Stages.stageLabel(changes.stage, en ? "en" : "ar")}` },
         changes.lostReason && { label: en ? "Reason" : "السبب", value: changes.lostReason },
         changes.note && { label: en ? "Note" : "ملاحظة", value: changes.note }
       ].filter(Boolean)

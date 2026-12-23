@@ -73,7 +73,7 @@ Fine on WhatsApp: one quick search, a quick update, one client copy, forwarding 
 • Commission never appears in anything sent to a client.
 
 *🗑️ A client asks to be deleted*
-Tell your manager. On the client's page they can *📦 Export* the client's data (for a "what do you hold on me" request) or *🗑️ Erase* the client permanently. Clients with no activity for 18 months are erased automatically.
+Tell your manager. On the client's page they can *📦 Export* the client's data (for a "what do you hold on me" request) or *🗑️ Erase* the client permanently. Clients with no activity for 18 months are erased automatically, except a tenant whose lease has not ended.
 
 *✅ Do's and ❌ don'ts with client data*
 ✅ Save clients in WehdatHub, not in screenshots or personal notes.

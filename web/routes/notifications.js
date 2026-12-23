@@ -78,16 +78,16 @@ function register(web, { pool, page }) {
     ? html`${r.target_phone ? Kit.button({ href: `tel:+${r.target_phone}`, label: L(lang, "اتصل بالعميل", "Call client"), size: "sm", icon: "phone" }) : ""}
     ${Kit.button({ href: `/app/leads/${refLabel(r.follow_up_ref)}#viewing`, label: L(lang, "غيّر الميعاد", "Reschedule"), variant: "quiet", size: "sm", icon: "calendar" })}`
     : r.follow_up_ref
-      ? html`<form method="post" action="/app/leads/${refLabel(r.follow_up_ref)}/follow-up/done"><input type="hidden" name="expected_at" value="${r.target_at ? new Date(r.target_at).toISOString() : ""}"><input type="hidden" name="expected_kind" value="${r.target_kind || "call"}"><input type="hidden" name="expected_event_id" value="${r.target_event_id || ""}"><button type="submit" class="ui-btn sm">${icon("check", 16)} ${L(lang, "خلصت", "Done")}</button></form>
-      <form method="post" action="/app/leads/${refLabel(r.follow_up_ref)}/follow-up/postpone"><input type="hidden" name="expected_at" value="${r.target_at ? new Date(r.target_at).toISOString() : ""}"><input type="hidden" name="expected_kind" value="${r.target_kind || "call"}"><input type="hidden" name="expected_event_id" value="${r.target_event_id || ""}"><button type="submit" class="ui-btn quiet sm">${icon("calendar", 16)} ${L(lang, "أجّل يوم", "Postpone a day")}</button></form>`
+      ? html`<form method="post" action="/app/leads/${refLabel(r.follow_up_ref)}/follow-up/done"><input type="hidden" name="expected_at" value="${r.target_at ? new Date(r.target_at).toISOString() : ""}"><input type="hidden" name="expected_kind" value="${r.target_kind || "call"}"><input type="hidden" name="expected_event_id" value="${r.target_event_id || ""}">${Kit.button({ type: "submit", size: "sm", icon: "check", label: L(lang, "خلصت", "Done") })}</form>
+      <form method="post" action="/app/leads/${refLabel(r.follow_up_ref)}/follow-up/postpone"><input type="hidden" name="expected_at" value="${r.target_at ? new Date(r.target_at).toISOString() : ""}"><input type="hidden" name="expected_kind" value="${r.target_kind || "call"}"><input type="hidden" name="expected_event_id" value="${r.target_event_id || ""}">${Kit.button({ type: "submit", variant: "quiet", size: "sm", icon: "calendar", label: L(lang, "أجّل يوم", "Postpone a day") })}</form>`
       : ""}
   ${r.url
-    ? html`<form method="post" action="/app/notifications/${r.id}/open"><button type="submit" class="ui-btn sm${r.follow_up_ref ? " quiet" : ""}">${L(lang, "افتح", "Open")}</button></form>`
+    ? html`<form method="post" action="/app/notifications/${r.id}/open">${Kit.button({ type: "submit", variant: r.follow_up_ref ? "quiet" : "main", size: "sm", label: L(lang, "افتح", "Open") })}</form>`
     : ""}
   ${!r.read_at
-    ? html`<form method="post" action="${read}" ${swap(read)}><button type="submit" class="ui-btn quiet sm">${icon("check", 16)} ${L(lang, "علّم مقروء", "Mark read")}</button></form>`
+    ? html`<form method="post" action="${read}" ${swap(read)}>${Kit.button({ type: "submit", variant: "quiet", size: "sm", icon: "check", label: L(lang, "علّم مقروء", "Mark read") })}</form>`
     : ""}
-  <form method="post" action="${del}" hx-confirm="${L(lang, "تمسح التنبيه؟", "Delete this notification?")}" ${swap(del)}><button type="submit" class="ui-btn quiet sm danger" data-delete-notification data-confirm="${L(lang, `تمسح التنبيه «${name}»؟`, `Delete the notification “${name}”?`)}" aria-label="${L(lang, `امسح «${name}»`, `Delete “${name}”`)}">${icon("trash", 16)} ${L(lang, "امسح", "Delete")}</button></form>
+  <form method="post" action="${del}" hx-confirm="${L(lang, "تمسح التنبيه؟", "Delete this notification?")}" ${swap(del)}>${Kit.button({ type: "submit", variant: "quiet", danger: true, size: "sm", icon: "trash", label: L(lang, "امسح", "Delete"), attrs: { "data-delete-notification": "", "data-confirm": L(lang, `تمسح التنبيه «${name}»؟`, `Delete the notification “${name}”?`), "aria-label": L(lang, `امسح «${name}»`, `Delete “${name}”`) } })}</form>
   </div>
 </li>`;
     };
@@ -106,15 +106,15 @@ function register(web, { pool, page }) {
 ${Ui.pageHeading({
   title: html`${L(lang, "التنبيهات", "Notifications")}${unread ? html` <span class="ui-pill warn">${L(lang, `${unread} جديد`, `${unread} new`)}</span>` : ""}`,
   glyph: "bell",
-  actions: html`<a class="ui-btn quiet sm" href="/app/settings#alert-preferences">${icon("settings", 16)} ${L(lang, "إعدادات التنبيهات", "Alert settings")}</a>`
+  actions: Kit.button({ href: "/app/settings#alert-preferences", variant: "quiet", size: "sm", icon: "settings", label: L(lang, "إعدادات التنبيهات", "Alert settings") })
 })}
 ${rows.length
   ? html`<nav class="notifications-bulk" aria-label="${L(lang, "إجراءات التنبيهات", "Notification actions")}">
-  ${unread ? html`<form method="post" action="/app/notifications/read-all"><button type="submit" class="ui-btn quiet sm">${icon("check", 16)} ${L(lang, "علّم الكل مقروء", "Mark all read")}</button></form>` : ""}
-  <form method="post" action="/app/notifications/delete-all"><button type="submit" class="ui-btn quiet sm danger" data-delete-all data-confirm="${L(lang, "تمسح كل التنبيهات؟", "Delete all notifications?")}">${icon("trash", 16)} ${L(lang, "امسح الكل", "Delete all")}</button></form>
+  ${unread ? html`<form method="post" action="/app/notifications/read-all">${Kit.button({ type: "submit", variant: "quiet", size: "sm", icon: "check", label: L(lang, "علّم الكل مقروء", "Mark all read") })}</form>` : ""}
+  <form method="post" action="/app/notifications/delete-all">${Kit.button({ type: "submit", variant: "quiet", danger: true, size: "sm", icon: "trash", label: L(lang, "امسح الكل", "Delete all"), attrs: { "data-delete-all": "", "data-confirm": L(lang, "تمسح كل التنبيهات؟", "Delete all notifications?") } })}</form>
 </nav>
 ${sections}
-${n > 0 || more ? html`<nav class="notifications-pager" aria-label="${L(lang, "صفحات التنبيهات", "Notification pages")}">${n > 0 ? html`<a class="ui-btn quiet sm" href="${inboxPage(n - 1)}">${L(lang, "→ الأحدث", "← Newer")}</a>` : html`<span></span>`}${more ? html`<a class="ui-btn quiet sm" href="${inboxPage(n + 1)}">${L(lang, "الأقدم ←", "Older →")}</a>` : ""}</nav>` : ""}`
+${n > 0 || more ? html`<nav class="notifications-pager" aria-label="${L(lang, "صفحات التنبيهات", "Notification pages")}">${n > 0 ? Kit.button({ href: inboxPage(n - 1), variant: "quiet", size: "sm", label: L(lang, "→ الأحدث", "← Newer") }) : html`<span></span>`}${more ? Kit.button({ href: inboxPage(n + 1), variant: "quiet", size: "sm", label: L(lang, "الأقدم ←", "Older →") }) : ""}</nav>` : ""}`
   : html`<div class="ui-card ui-empty">${icon("bell", 24)}<strong>${L(lang, "مفيش تنبيهات هنا", "No notifications here")}</strong><span>${L(lang, "التنبيهات الجديدة هتظهر هنا. تقدر تختار طريقة وصولها من إعدادات التنبيهات.", "New alerts will appear here. Choose how they reach you in Alert settings.")}</span></div>`}
 ${manager ? html`<section class="ui-card">
   ${Ui.shortcutList([
@@ -176,14 +176,14 @@ ${manager ? html`<section class="ui-card">
       title: L(lang, "سجل التنبيهات", "Notification log"),
       nav: "notifications",
       body: html`<section class="notifications-page notification-log">
-<header class="ui-card-head"><h1>${icon("clipboard", 22)} ${L(lang, "سجل التنبيهات", "Notification log")}</h1><a class="ui-btn quiet" href="/app/notifications">${icon("bell", 16)} ${L(lang, "صندوق التنبيهات", "Notification inbox")}</a></header>
+<header class="ui-card-head">${Kit.pageHeading({ title: L(lang, "سجل التنبيهات", "Notification log"), glyph: "clipboard" })}${Kit.button({ href: "/app/notifications", variant: "quiet", icon: "bell", label: L(lang, "صندوق التنبيهات", "Notification inbox") })}</header>
 <form method="get" action="/app/notifications/log" class="ui-filter" data-notification-filter>
   <label class="ui-field">${L(lang, "من", "From")} <input type="date" name="from" value="${fromDay}"></label>
   <label class="ui-field">${L(lang, "لغاية", "To")} <input type="date" name="to" value="${toDay}"></label>
   <label class="ui-field">${L(lang, "مين", "Who")}
     <select name="person"><option value="">${L(lang, "الكل", "Everyone")}</option>${people.map((p) => html`<option value="${p.id}"${p.id === person ? html` selected` : ""}>${p.name}</option>`)}</select></label>
-  <button type="submit" class="secondary">${L(lang, "فلتر", "Filter")}</button>
-  ${fromDay || toDay || person ? html`${Kit.button({ href: "/app/notifications/log", label: L(lang, "امسح الفلاتر", "Clear filters"), variant: "quiet" })}` : ""}
+  ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "فلتر", "Filter") })}
+  ${fromDay || toDay || person ? Kit.button({ href: "/app/notifications/log", label: L(lang, "امسح الفلاتر", "Clear filters"), variant: "quiet" }) : ""}
 </form>
 <div class="scroll"><table>
 <thead><tr><th>${L(lang, "الوقت", "Time")}</th><th>${L(lang, "البروكر", "Broker")}</th><th>${L(lang, "التنبيه", "Alert")}</th><th>${L(lang, "القناة", "Channel")}</th><th>${L(lang, "السبب", "Why")}</th><th>${L(lang, "الحالة", "Status")}</th></tr></thead>

@@ -31,7 +31,8 @@ const contactOf = (broker, agency = null) => (broker ? { name: broker.name || nu
  */
 function toPublicUnit(listing, { agency = {}, broker = null, images = [], lang = "ar", project = null, materials = [] } = {}) {
   const en = lang === "en";
-  const [headline, ...facts] = Describe.factLines(listing, lang).map(strip);
+  const [headline, ...lines] = Describe.factLines(listing, lang).map(strip);
+  const facts = lines.filter((x) => !x.startsWith("💰")); // the price has its own field
   const summaryRaw = Describe.cleanSummary(en ? listing.details?.summary_en : listing.details?.clean_summary);
   const summary = summaryRaw && (!en || !/[؀-ۿ]/.test(summaryRaw)) ? summaryRaw.slice(0, 600) : null;
   const price = Describe.priceLabel(listing, lang);

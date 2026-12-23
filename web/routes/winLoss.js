@@ -8,6 +8,7 @@ const W = require("../../domain/winLoss");
 const Stages = require("../../domain/leadStages");
 const { thisYear } = require("../../domain/assistantRouter");
 const { html, isBlankFigure } = require("../html");
+const Kit = require("../views/kit");
 const UI = require("../views/ui");
 
 const { L } = require("../../lib/copy");
@@ -20,11 +21,11 @@ function table(rows, head, name, lang) {
 }
 
 function winLossPage(r, lang, { from, to }) {
-  return html`<div class="report-workspace"><h1>${L(lang, "المكسب والخسارة", "Win and loss")}</h1>
+  return html`<div class="report-workspace">${Kit.pageHeading({ title: L(lang, "المكسب والخسارة", "Win and loss"), glyph: "trend" })}
 ${UI.dateFilter({ action: "/app/winloss", en: lang === "en", from, to, periods: [...WinLoss.PERIODS.map((p) => [`/app/winloss?days=${p}`, L(lang, `${p} يوم`, `${p} days`), p === r.days && !from && !to]), [`/app/winloss?from=${thisYear().from}&to=${thisYear().to}`, L(lang, "السنة دي", "This year"), from === thisYear().from && to === thisYear().to]] })}
-${r.error ? html`<p class="card notice bad" role="alert">${r.error === "range_too_large"
+${r.error ? Kit.notice({ tone: "bad", text: r.error === "range_too_large"
     ? L(lang, "اختار فترة ٥ سنين أو أقل.", "Choose a date range of 5 years or less.")
-    : L(lang, "اختار تاريخ بداية ونهاية بالترتيب.", "Choose a valid start and end date in order.")}</p>` : html`<div class="ui-kpis" aria-label="${L(lang, "ملخص النتائج", "Results summary")}">
+    : L(lang, "اختار تاريخ بداية ونهاية بالترتيب.", "Choose a valid start and end date in order.") }) : html`<div class="ui-kpis" aria-label="${L(lang, "ملخص النتائج", "Results summary")}">
   ${isBlankFigure(r.won) ? "" : html`<div data-kpi="won">${UI.kpi({ label: L(lang, "اتقفلت", "Won"), value: r.won })}</div>`}
   ${isBlankFigure(r.lost) ? "" : html`<div data-kpi="lost">${UI.kpi({ label: L(lang, "ما تمّتش", "Lost"), value: r.lost })}</div>`}
   ${isBlankFigure(rate(r.rate)) ? "" : html`<div data-kpi="rate">${UI.kpi({ label: L(lang, "نسبة النجاح", "Win rate"), value: rate(r.rate) })}</div>`}

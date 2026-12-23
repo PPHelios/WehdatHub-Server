@@ -259,7 +259,7 @@ async function previewOf(pool, actor, cmd, { en, selection, now }) {
     preview: { kind: payload.kind, name: lead.name || lead.ref, ...(lead.name && { ref: lead.ref }), ...card }, confirmPayload: payload });
   const base = { leadId: lead.id, expectedVersion: lead.version };
   const when = (date) => Viewings.whenLabel(date, lang).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
-  const stageName = (stage) => Stages.stageName(stage, lang);
+  const stageName = (stage) => Stages.stageLabel(stage, lang);
   const row = (label, value) => ({ label, value });
   const move = (from, to) => `${from} ${en ? "→" : "←"} ${to}`;
   const card = (title, confirm, done, rows = []) => ({ title, confirm, done, rows });

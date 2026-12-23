@@ -31,7 +31,7 @@ function filtersForm({ f, lang, brokers, teamLeads, manager }) {
     html`<label>${label}<select name="${name}">${options.map(([v, text]) => html`<option value="${v}"${v === value ? html` selected` : ""}>${text}</option>`)}</select></label>`;
   return html`<form method="get" action="/app/links" class="stack" data-links-filters>
   <div class="searchbox">${icon("search", 20)}<input name="q" value="${f.q}" dir="auto" aria-label="${L(lang, "بحث برقم أو اسم الليد أو كود الوحدة", "Search by number, lead name or unit code")}" placeholder="${L(lang, "رقم الليد، اسمه، أو كود الوحدة", "Client number, name or unit code")}">${Kit.button({ label: L(lang, "بحث", "Search"), cls: "sr-only" })}</div>
-  <details class="card sheet"${f.status !== "all" || f.channel !== "all" || f.broker || f.team ? html` open` : ""}><summary>${L(lang, "الفلاتر", "Filters")}</summary>
+  <details class="ui-card sheet"${f.status !== "all" || f.channel !== "all" || f.broker || f.team ? html` open` : ""}><summary>${L(lang, "الفلاتر", "Filters")}</summary>
     <div class="grid two">
       ${sel("status", f.status, Object.keys(STATUS_LABEL).map((k) => [k, L(lang, ...STATUS_LABEL[k])]), L(lang, "الحالة", "Status"))}
       ${sel("channel", f.channel, Object.keys(CHANNEL_LABEL).map((k) => [k, L(lang, ...CHANNEL_LABEL[k])]), L(lang, "القناة", "Channel"))}
@@ -54,11 +54,11 @@ function linkRow(r, lang) {
   return html`<li class="ui-card result tracking-record" data-opened-link data-opens="${r.open_count}">
   <div class="row between"><a class="tracking-title" href="/app/units/${encodeURIComponent(r.unit_code)}">${icon("link", 17)}<b dir="ltr">${r.unit_code}</b> <span class="muted">${r.property_type || ""}${r.compound ? ` · ${r.compound}` : ""}</span></a>
   ${recent ? html`<span class="ui-pill ok" data-recent> ${L(lang, "جديد", "New")}</span>` : ""}</div>
-  <p class="small">${lead}${r.recipient_phone ? html` · <bdi dir="ltr">${r.recipient_phone}</bdi>` : html` · <span class="muted">${L(lang, "من غير مستلم", "no recipient")}</span>`}</p>
-  <p class="muted small">${L(lang, "اتبعت بواسطة", "Sent by")} ${r.sent_by || "—"} · ${CHANNEL_LABEL[r.channel] ? L(lang, ...CHANNEL_LABEL[r.channel]) : r.channel}${r.source ? ` · ${SOURCE_LABEL[r.source] ? L(lang, ...SOURCE_LABEL[r.source]) : r.source}` : ""} · ${when(r.created_at, lang)}</p>
-  ${r.devices > 1 ? html`<p class="small" data-devices="${r.devices}">📱 ${L(lang, `اتفتح من ${r.devices} أجهزة: ممكن اتبعت تاني`, `opened from ${r.devices} devices: it may have been forwarded`)}</p>` : ""}
-  ${r.note ? html`<p class="muted small">📝 ${r.note}</p>` : ""}
-  <p class="small"><b>${L(lang, `اتفتح ${r.open_count} مرة`, `Opened ${r.open_count} time(s)`)}</b>${r.last_opened_at ? html` · ${L(lang, "آخر مرة اتفتح", "last")} <span dir="ltr">${when(r.last_opened_at, lang)}</span>` : ""}</p>
+  <p class="ui-small">${lead}${r.recipient_phone ? html` · <bdi dir="ltr">${r.recipient_phone}</bdi>` : html` · <span class="muted">${L(lang, "من غير مستلم", "no recipient")}</span>`}</p>
+  <p class="muted ui-small">${L(lang, "اتبعت بواسطة", "Sent by")} ${r.sent_by || "—"} · ${CHANNEL_LABEL[r.channel] ? L(lang, ...CHANNEL_LABEL[r.channel]) : r.channel}${r.source ? ` · ${SOURCE_LABEL[r.source] ? L(lang, ...SOURCE_LABEL[r.source]) : r.source}` : ""} · ${when(r.created_at, lang)}</p>
+  ${r.devices > 1 ? html`<p class="ui-small" data-devices="${r.devices}">${icon("bell", 15)} ${L(lang, `اتفتح من ${r.devices} أجهزة: ممكن اتبعت تاني`, `opened from ${r.devices} devices: it may have been forwarded`)}</p>` : ""}
+  ${r.note ? html`<p class="muted ui-small">${icon("clipboard", 15)} ${r.note}</p>` : ""}
+  <p class="ui-small"><b>${L(lang, `اتفتح ${r.open_count} مرة`, `Opened ${r.open_count} time(s)`)}</b>${r.last_opened_at ? html` · ${L(lang, "آخر مرة اتفتح", "last")} <span dir="ltr">${when(r.last_opened_at, lang)}</span>` : ""}</p>
   <div class="tracking-actions"><form method="post" action="/app/links/${r.token_hash}/revoke" class="inline" data-confirm="${L(lang, "توقف الرابط ده؟ العميل مش هيقدر يفتحه تاني.", "Stop this link? The client will not be able to open it again.")}">${Kit.button({ label: L(lang, "وقّف الرابط", "Stop this link"), variant: "quiet", cls: "tracking-danger", data: { "revoke-link": true } })}</form></div>
   ${r.open_count > 0 ? html`<details class="tracking-history" data-opens-detail hx-get="/app/links/${r.token_hash}/opens" hx-trigger="toggle once" hx-target="this" hx-swap="beforeend"><summary>${L(lang, "سجل فتح الرابط", "Open history")}</summary></details>` : ""}
 </li>`;
@@ -117,10 +117,9 @@ function register(web, { pool, page }) {
       for (const [k, v] of [...qs.entries()]) if (v === "" || v === "all" || v === "0") qs.delete(k);
       return `/app/links?${qs.toString()}`;
     };
-    const body = html`<h1>${icon("link", 22)} ${L(lang, "اللينكات المرسلة", "Sent links")}</h1>
-<p class="muted">${L(lang, "كل رابط وحدة اتبعت للعميل، مين بعته، لمين، وإمتى اتفتح. ", "Every unit link sent to a client: who sent it, to whom, and when it was opened. ")}</p>
+    const body = html`${Kit.pageHeading({ title: L(lang, "اللينكات المرسلة", "Sent links"), glyph: "link", description: L(lang, "كل رابط وحدة اتبعت للعميل، مين بعته، لمين، وإمتى اتفتح. ", "Every unit link sent to a client: who sent it, to whom, and when it was opened. ") })}
 ${filtersForm({ f, lang, brokers, teamLeads, manager })}
-<p class="muted small" data-total="${out.total}">${L(lang, `${out.total} رابط`, `${out.total} link(s)`)}${out.pages > 1 ? L(lang, ` · صفحة ${out.page + 1} من ${out.pages}`, ` · page ${out.page + 1} of ${out.pages}`) : ""}</p>
+<p class="muted ui-small" data-total="${out.total}">${L(lang, `${out.total} رابط`, `${out.total} link(s)`)}${out.pages > 1 ? L(lang, ` · صفحة ${out.page + 1} من ${out.pages}`, ` · page ${out.page + 1} of ${out.pages}`) : ""}</p>
 ${out.rows.length
   ? html`<ol class="results">${out.rows.map((r) => linkRow(r, lang))}</ol>
 ${Kit.pager({ page: out.page + 1, pages: out.pages, lang, link: (n) => pageLink(n - 1) })}`

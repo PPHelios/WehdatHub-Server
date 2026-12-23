@@ -59,13 +59,6 @@ test("invalid text is refused; an empty recipient is allowed (no recipient)", as
   expect(await h.query("SELECT recipient_phone FROM share_links")).toEqual([{ recipient_phone: null }]);
 });
 
-test("a bot client copy is labelled as from the bot, with no recipient", async () => {
-  const l = await h.insertListing({ broker_id: h.BROKERS.broker.id, code: "RC-4" });
-  const broker = await brokerRow("broker");
-  await Share.clientCopyWithLink(h.pool, broker, { ...l, agency_id: h.AGENCY_A }, "ar", "نص");
-  expect(await h.query("SELECT source, recipient_phone FROM share_links")).toEqual([{ source: "bot", recipient_phone: null }]);
-});
-
 test("each counted open is kept with its device class and a visitor hash, and no address", async () => {
   await h.insertListing({ broker_id: h.BROKERS.broker.id, code: "RC-5" });
   const b = await signIn(h, "broker");

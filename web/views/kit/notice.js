@@ -5,7 +5,7 @@ const { html } = require("../../html");
 const { icon } = require("../../icons");
 const { common } = require("./attrs");
 
-const TONES = { ok: "check", bad: "stop", warn: "bell", info: "help" };
+const TONES = { ok: "check", bad: "warn", warn: "bell", info: "help" };
 
 /**
  * notice({ tone: ok|bad|warn|info, text, title, action, live, cls, data, attrs })

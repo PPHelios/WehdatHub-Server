@@ -1,0 +1,32 @@
+# Takes the app screens for the public feature pages (made-up data) and phone-width shots of those pages.
+# Temporary: removed again once the screens are committed.
+name: feature screens
+on:
+  push:
+    branches: ["release/feature-guides"]
+    paths: ["scripts/feature-screens/**", ".github/workflows/feature-screens.yml"]
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: App screens
+        run: npm run feature-screens > capture.log 2>&1 || { grep -E '  ●|Error' capture.log | head -60; tail -n 40 capture.log; exit 1; }
+      - run: cat web/static/landing/screens/problems.txt || true
+      - name: Page shots
+        run: |
+          node --experimental-vm-modules node_modules/jest/bin/jest.js --forceExit --rootDir . --testMatch "**/scripts/feature-screens/pages.test.js" > pages.log 2>&1 || { grep -E '  ●|Error|Expected|Received' pages.log | head -60; tail -n 40 pages.log; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: feature-screens
+          path: |
+            web/static/landing/screens/
+            /tmp/feature-pages/

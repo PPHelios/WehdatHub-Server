@@ -362,13 +362,13 @@
    },
    "questions": [
     "off plan projects",
-    "developer payment plans",
+    "primary payment plans",
     "primary projects launch",
-    "مشاريع المطورين",
+    "مشاريع من المطور",
     "مشروع برايمري",
-    "انظمة السداد",
-    "project delivery date",
-    "اقساط المشروع"
+    "انظمة السداد برايمري",
+    "primary project delivery date",
+    "اقساط المشروع برايمري"
    ]
   },
   {

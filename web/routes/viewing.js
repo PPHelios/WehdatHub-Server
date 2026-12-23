@@ -10,13 +10,14 @@ const Stages = require("../../domain/leadStages");
 const Phone = require("../../domain/phone");
 const RateLimit = require("../../lib/rateLimit");
 const { html } = require("../html");
+const { icon } = require("../icons");
 
 const { L } = require("../../lib/copy");
 const RESPOND = { limit: 10, windowSec: 3600 };
 const STATUS = {
-  proposed: ["⏳ مستني تأكيدك", "⏳ Waiting for your confirmation"],
-  confirmed: ["✅ اتأكدت", "✅ Confirmed"],
-  reschedule: ["🔁 طلبت ميعاد تاني؛ البروكر هيكلمك", "🔁 You asked for another time; the broker will contact you"]
+  proposed: { tone: "warn", label: ["مستني تأكيدك", "Waiting for your confirmation"] },
+  confirmed: { tone: "ok", label: ["اتأكدت", "Confirmed"] },
+  reschedule: { tone: "info", label: ["طلبت ميعاد تاني؛ البروكر هيكلمك", "You asked for another time; the broker will contact you"] }
 };
 
 function langFor(req, v) {
@@ -27,38 +28,37 @@ function langFor(req, v) {
 function viewingPage(v, token, lang, { notice = null } = {}) {
   const entry = Viewings.calendarEntry(v, { lang });
   const call = v.broker_phone ? Phone.normalizePhone(v.broker_phone) : null;
-  return html`<section class="card stack" id="viewing" data-status="${v.status}">
+  return html`<section class="ui-card stack" id="viewing" data-status="${v.status}">
   <p><a class="lang" data-lang-switch href="?lang=${lang === "en" ? "ar" : "en"}">${lang === "en" ? "عربي" : "English"}</a></p>
-  <h1>🏠 ${L(lang, "ميعاد المعاينة", "Your showing")}</h1>
-  <p class="muted">${v.agency_name}${v.broker_name ? ` · ${v.broker_name}` : ""}</p>
+  ${Kit.pageHeading({ title: L(lang, "ميعاد المعاينة", "Your showing"), glyph: "calendar", description: `${v.agency_name}${v.broker_name ? ` · ${v.broker_name}` : ""}` })}
   ${notice || ""}
-  <p><strong>📅 ${Viewings.whenLabel(v.starts_at, lang)}</strong></p>
-  ${v.code ? html`<p>🏠 ${Viewings.unitLabel(v, lang)}</p>` : ""}
-  ${v.place ? html`<p>📍 ${v.place}</p>` : ""}
-  <p data-status-line>${STATUS[v.status][lang === "en" ? 1 : 0]}</p>
-  <div class="row">
+  <p><strong>${icon("calendar", 16)} ${Viewings.whenLabel(v.starts_at, lang)}</strong></p>
+  ${v.code ? html`<p>${icon("home", 16)} ${Viewings.unitLabel(v, lang)}</p>` : ""}
+  ${v.place ? html`<p>${icon("pin", 16)} ${v.place}</p>` : ""}
+  <p data-status-line>${Kit.tag({ tone: STATUS[v.status].tone, text: L(lang, ...STATUS[v.status].label) })}</p>
+  <div class="row wrap">
     ${Kit.button({ href: `/app/v/${token}/calendar.ics`, label: L(lang, "ضيف للتقويم", "Add to calendar"), variant: "quiet" })}
-    <a class="btn secondary" href="${Viewings.googleCalendarUrl(entry)}" target="_blank" rel="noopener">Google Calendar</a>
+    ${Kit.button({ href: Viewings.googleCalendarUrl(entry), label: "Google Calendar", variant: "quiet", attrs: { target: "_blank", rel: "noopener" } })}
     ${call ? html`${Kit.button({ href: `tel:+${call}`, label: L(lang, "كلّم البروكر", "Call the broker"), variant: "quiet" })}` : ""}
   </div>
 </section>
 ${v.status === "confirmed"
   ? ""
-  : html`<form method="post" action="/app/v/${token}" class="card">
+  : html`<form method="post" action="/app/v/${token}" class="ui-card">
   <input type="hidden" name="action" value="confirm">
-  <button type="submit">✅ ${L(lang, "أكّد الميعاد", "Confirm the time")}</button>
+  ${Kit.button({ label: L(lang, "أكّد الميعاد", "Confirm the time"), icon: "check" })}
 </form>`}
-<form method="post" action="/app/v/${token}" class="card stack">
-  <h2>🔁 ${L(lang, "الميعاد مش مناسب؟", "That time doesn't suit you?")}</h2>
+<form method="post" action="/app/v/${token}" class="ui-card stack">
+  <h2>${icon("calendar", 18)} ${L(lang, "الميعاد مش مناسب؟", "That time doesn't suit you?")}</h2>
   <input type="hidden" name="action" value="reschedule">
   <label>${L(lang, "اقترح ميعاد (بتوقيت القاهرة)", "Suggest a time (Cairo time)")} <input type="datetime-local" name="at" value="${Stages.toCairoLocal(new Date())}"></label>
   <label>${L(lang, "أو اكتب للبروكر", "Or write to the broker")} <input name="note" maxlength="300"></label>
-  <button type="submit" class="secondary">${L(lang, "ابعت للبروكر", "Send to the broker")}</button>
+  ${Kit.button({ label: L(lang, "ابعت للبروكر", "Send to the broker"), variant: "quiet" })}
 </form>`;
 }
 
 function gonePage(lang) {
-  return html`<div class="card"><h1>⌛ ${L(lang, "اللينك ده مبقاش شغال", "This link no longer works")}</h1><p>${L(lang, "الميعاد اتغير أو عدّى. كلّم البروكر بتاعك.", "The showing was changed or has passed. Please contact your broker.")}</p></div>`;
+  return Kit.errorPage({ code: "410", title: L(lang, "اللينك ده مبقاش شغال", "This link no longer works"), text: L(lang, "الميعاد اتغير أو عدّى. كلّم البروكر بتاعك.", "The showing was changed or has passed. Please contact your broker."), glyph: "calendar" });
 }
 
 function register(web, { pool, page }) {

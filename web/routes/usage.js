@@ -55,13 +55,13 @@ function aiLogPage(lang, log, filters, base, title, balance = null) {
     .map(([f, v]) => ({ label: AiLog.featureLabel(f, lang), value: v, text: String(v) }))
     .sort((x, y) => y.value - x.value)
     .slice(0, 8);
-  return html`<h1>🤖 ${title}</h1>
+  return html`${Kit.pageHeading({ title })}
 <form method="get" action="${base}" class="ui-card ui-filter" data-ai-log-filter>
   <label class="ui-field"><span>${T("الشهر", "Month")}</span><input type="month" name="month" value="${log.month}" dir="ltr"></label>
   <label class="ui-field"><span>${T("المستخدم", "User")}</span><select name="broker"><option value="">${T("الكل", "Everyone")}</option>${log.brokers.map((b) => html`<option value="${b.id}"${filters.brokerId === b.id ? html` selected` : ""}>${b.name}</option>`)}</select></label>
   <label class="ui-field"><span>${T("الخاصية", "Feature")}</span><select name="feature"><option value="">${T("الكل", "All")}</option>${log.features.map((f) => html`<option value="${f}"${filters.feature === f ? html` selected` : ""}>${AiLog.featureLabel(f, lang)}</option>`)}</select></label>
-  <button type="submit" class="secondary">${T("عرض", "Show")}</button>
-  <a class="btn secondary ui-filter-link" href="${base}.xlsx?${q()}" data-ai-log-export>⬇️ ${T("إكسيل", "Excel")}</a>
+  ${Kit.button({ type: "submit", variant: "quiet", label: T("عرض", "Show") })}
+  ${Kit.button({ href: `${base}.xlsx?${q()}`, variant: "quiet", cls: "ui-filter-link", icon: "spreadsheet", label: T("إكسيل", "Excel"), attrs: { "data-ai-log-export": "" } })}
 </form>
 <section class="ui-card ui-usage" data-ai-log-totals-card>
   <div class="ui-kpis ui-kpis-wrap">${Ui.kpi({ label: T("نص", "Text"), value: log.totals.text })}${Ui.kpi({ label: T("فويس", "Voice"), value: log.totals.voice })}${Ui.kpi({ label: T("صفحات", "Pages"), value: log.totals.page })}</div>
@@ -123,10 +123,10 @@ function aiLimitSections(lang, broker, lim, query = {}) {
   ${query.ai === "saved" ? Kit.notice({ tone: "ok", text: L(lang, "اتحفظ.", "Saved.") }) : ""}
   ${query.ai === "bad" ? Kit.notice({ tone: "bad", text: L(lang, "الرقم لازم يكون عدد صحيح من 0 لـ 1,000,000، أو فاضي.", "A limit must be a whole number from 0 to 1,000,000, or blank.") }) : ""}
   ${can
-    ? html`<form method="post" action="/app/usage/ai-limits" class="stack" data-ai-limits-form>${body}<button type="submit">${L(lang, "حفظ", "Save")}</button></form>`
+    ? html`<form method="post" action="/app/usage/ai-limits" class="stack" data-ai-limits-form>${body}${Kit.button({ type: "submit", label: L(lang, "حفظ", "Save") })}</form>`
     : html`<div class="stack" data-ai-limits-readonly>${body}<p class="ui-muted" data-ai-limits-locked>${L(lang, "مالك الشركة لم يسمح للمديرين بتغيير ده.", "The agency owner has not allowed managers to change this")}</p></div>`}
   ${owner
-    ? html`<form method="post" action="/app/usage/ai-limits/managers" class="stack" data-ai-managers-form data-instant data-instant-fail="${L(lang, "ما اتحفظش؛ جرّب تاني.", "Not saved; try again.")}">${switchField({ name: "allowed", on: lim.managerCanEdit, lang, label: L(lang, "المديرين يقدروا يغيّروا إعدادات الذكاء الاصطناعي", "Managers can change AI usage settings"), sentence: L(lang, "لما يكون شغّال، المدير يشوف الإعدادات دي ويقدر يغيّرها. لما يتقفل، يشوفها للقراءة بس.", "When on, managers see these settings and can change them. When off, they see them read only.") })}<button type="submit" class="secondary">${L(lang, "حفظ", "Save")}</button></form>`
+    ? html`<form method="post" action="/app/usage/ai-limits/managers" class="stack" data-ai-managers-form data-instant data-instant-fail="${L(lang, "ما اتحفظش؛ جرّب تاني.", "Not saved; try again.")}">${switchField({ name: "allowed", on: lim.managerCanEdit, lang, label: L(lang, "المديرين يقدروا يغيّروا إعدادات الذكاء الاصطناعي", "Managers can change AI usage settings"), sentence: L(lang, "لما يكون شغّال، المدير يشوف الإعدادات دي ويقدر يغيّرها. لما يتقفل، يشوفها للقراءة بس.", "When on, managers see these settings and can change them. When off, they see them read only.") })}${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "حفظ", "Save") })}</form>`
     : ""}
 </section>`;
 }
@@ -141,7 +141,7 @@ async function renderUsage(pool, page, req, res, extra = {}, status = 200) {
   const left = Math.max(0, ai.credits.limit - ai.credits.used);
   const planHtml = await require("./plan").sectionsFor(pool, req, extra);
   const overview = html`<section class="ui-card ui-usage" data-ai-credits="${ai.credits.used}" data-ai-credits-limit="${ai.credits.limit}">
-  <div class="ui-card-head"><h2>🤖 ${L(lang, "رصيد الذكاء الاصطناعي (الشهر الحالي)", "AI credits (this month)")}</h2><span class="ui-dot ${left <= 0 ? "bad" : left * 5 <= ai.credits.limit ? "warn" : "ok"}">${left <= 0 ? L(lang, "خلص", "Used up") : left * 5 <= ai.credits.limit ? L(lang, "قرّب يخلص", "Running low") : L(lang, "تمام", "Fine")}</span></div>
+  <div class="ui-card-head"><h2>${L(lang, "رصيد الذكاء الاصطناعي (الشهر الحالي)", "AI credits (this month)")}</h2><span class="ui-dot ${left <= 0 ? "bad" : left * 5 <= ai.credits.limit ? "warn" : "ok"}">${left <= 0 ? L(lang, "خلص", "Used up") : left * 5 <= ai.credits.limit ? L(lang, "قرّب يخلص", "Running low") : L(lang, "تمام", "Fine")}</span></div>
   <div class="ui-kpis ui-kpis-wrap">${Ui.kpi({ label: L(lang, "استهلكت", "Used"), value: ai.credits.used })}${Ui.kpi({ label: L(lang, "الحد", "Limit"), value: ai.credits.limit })}${Ui.kpi({ label: L(lang, "باقي", "Left"), value: left })}</div>
   <div class="ui-prog"><span>${L(lang, `باقي ${left}`, `${left} left`)}</span><b dir="ltr">${ai.credits.used} / ${ai.credits.limit}</b><progress aria-label="${L(lang, "رصيد الذكاء الاصطناعي", "AI credits")}" max="${ai.credits.limit}" value="${Math.min(ai.credits.used, ai.credits.limit)}"></progress></div>
   ${Ui.shortcutList([
@@ -160,7 +160,7 @@ async function renderUsage(pool, page, req, res, extra = {}, status = 200) {
   return page(req, res, {
     title: L(lang, "الاستهلاك", "Usage"),
     nav: "settings",
-    body: html`<h1>${L(lang, "الاستهلاك", "Usage")}</h1>
+    body: html`${Kit.pageHeading({ title: L(lang, "الاستهلاك", "Usage") })}
 ${req.query.saved === "1" ? Kit.notice({ tone: "ok", text: L(lang, "اتحفظت.", "Saved.") }) : ""}
 ${manager ? planHtml : ""}
 ${panelTabs("usage_sections", panels, { open })}
@@ -210,13 +210,13 @@ function register(web, { pool, page }) {
     if (!isAgencyOwner(broker)) return res.status(403).send(L(langOf(req), "لمالك الشركة بس", "Agency owner only"));
     const lang = langOf(req);
     const sw = await Switches.forAgency(pool, broker.agency_id);
-    return page(req, res, { title: L(lang, "ميزات الذكاء الاصطناعي", "AI features"), nav: "settings", body: html`<h1>${L(lang, "ميزات الذكاء الاصطناعي", "AI features")}</h1>
+    return page(req, res, { title: L(lang, "ميزات الذكاء الاصطناعي", "AI features"), nav: "settings", body: html`${Kit.pageHeading({ title: L(lang, "ميزات الذكاء الاصطناعي", "AI features") })}
 <p class="muted">${L(lang, "أي ميزة مقفولة بيختفي زرها ومبتصرفش رصيد. مفتاح التبويب بيقفل كل اللي تحته.", "A feature that is off hides its button and spends no credits. A tab's master switch turns off everything under it.")}</p>
 ${req.query.saved === "1" ? html`<p class="ok">${L(lang, "اتحفظ.", "Saved.")}</p>` : ""}
 <form method="post" action="/app/usage/ai" class="stack" data-ai-switches><input type="hidden" name="_csrf" value="${req.session.csrf}">
-${sw.tabs.map((t) => html`<fieldset class="card stack" data-tab="${t.id}"><legend>${L(lang, t.ar, t.en)}</legend>${switchField({ name: `tab_${t.id}`, on: t.on, lang, label: L(lang, "الكل في التبويب ده", "This whole tab") })}
+${sw.tabs.map((t) => html`<fieldset class="ui-card stack" data-tab="${t.id}"><legend>${L(lang, t.ar, t.en)}</legend>${switchField({ name: `tab_${t.id}`, on: t.on, lang, label: L(lang, "الكل في التبويب ده", "This whole tab") })}
 ${t.features.map((f) => switchField({ name: `f_${f.key}`, on: f.on, lang, label: L(lang, f.ar, f.en) }))}</fieldset>`)}
-<button type="submit">${L(lang, "حفظ", "Save")}</button></form>
+${Kit.button({ type: "submit", label: L(lang, "حفظ", "Save") })}</form>
 ` });
   });
 

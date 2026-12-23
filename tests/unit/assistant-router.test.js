@@ -19,7 +19,8 @@ describe("domain/assistantRouter.classifyAssistantQuery", () => {
     expect(Router.classifyAssistantQuery({ text: "leases ending soon", mode: "auto" }).route).toBe("crm_leases");
     expect(Router.classifyAssistantQuery({ text: "facebook lead sources", mode: "auto" }).route).toBe("crm_sources");
     expect(Router.classifyAssistantQuery({ text: "3 bedroom apartment in Hyde Park under 9M", mode: "auto" }).route).toBe("unit_search");
-    expect(Router.classifyAssistantQuery({ text: "when does Badya deliver?", mode: "auto" }).route).toBe("primary");
+    expect(Router.classifyAssistantQuery({ text: "when does Badya deliver?", mode: "auto" }).route).toBe("clarify");
+    expect(Router.classifyAssistantQuery({ text: "when does primary Badya deliver?", mode: "auto" }).route).toBe("primary");
   });
 
   test("extracts Cairo time windows, broker/team activity, scheduled viewings, response time, win/loss, and facebook leads", () => {
@@ -126,7 +127,11 @@ describe("domain/assistantRouter.classifyAssistantQuery", () => {
       job: "find_units",
       market: "resale"
     });
+    // Without an explicit Primary word, delivery/payment-plan words ask instead of guessing Primary.
     expect(Router.classifyAssistantQuery({ text: "إيه أنظمة السداد والاستلام في مشروع X؟", mode: "auto" })).toMatchObject({
+      route: "clarify"
+    });
+    expect(Router.classifyAssistantQuery({ text: "إيه أنظمة السداد والاستلام في مشروع X برايمري؟", mode: "auto" })).toMatchObject({
       route: "primary",
       job: "project_info",
       market: "primary"
