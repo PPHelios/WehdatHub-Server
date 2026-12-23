@@ -21,6 +21,12 @@ updated: 2026-12-20
 5. لليدز إعلانات فيسبوك، المدير يقدر يحمّل ملف CSV من «تحميل ليدز» على الكمبيوتر.
 6. لو محتاج مساعدة مدير، غيّر المرحلة لـ «محتاج مدير» واكتبله ملاحظة.
 
+**بعد المكالمة**
+- سجّل «ردوا» أو «ما ردش» وحدد «الخطوة الجاية».
+- لو العميل أجّل بس لسه مهتم، اختار «قدام شوية» بدل «ما تمّتش».
+- «ما تمّتش» بتطلب السبب.
+- غلطت؟ دوس «تراجع» خلال 10 دقايق.
+
 **اللي بيحصل بعد كده:** كل متابعة ومكالمة بتتسجل في تاريخ الليد وبتظهر في التقارير.
 
 ---
@@ -38,5 +44,11 @@ At the end the client is saved under "Leads" and you can track calls, follow-ups
    ![Pipeline board](../../../web/static/guide/lead-manager-01-pipeline-board.png)
 5. For Facebook ad leads, managers can upload the CSV from "Import leads" on desktop.
 6. If you need a manager's help, set the stage to "Needs manager" with a short note.
+
+**After a call**
+- Record "Reached" or "No answer" and set the "Next step".
+- If the client is only postponing, choose "Future opportunity" instead of "Lost".
+- "Lost" asks for a reason.
+- Made a mistake? Tap "Undo" within 10 minutes.
 
 **What happens after:** Every call and follow-up is saved in the lead's history and counts in reports.

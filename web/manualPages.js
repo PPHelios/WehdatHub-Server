@@ -14,6 +14,7 @@ const LABELS = {
   "add-edit-unit": ["إضافة وتعديل وحدة", "Add or edit a unit"],
   "search-units": ["البحث والفلاتر", "Search & filters"],
   "manage-leads": ["الليدز والمتابعة", "Leads & pipeline"],
+  "appointments": ["المعاينات والمواعيد", "Showings & calendar"],
   "portal-enquiries": ["استفسارات البوابات", "Portal enquiries"],
   "client-requests": ["طلبات الليدز", "Client requests"],
   "manage-leases": ["عقود الإيجار", "Rental leases"],
