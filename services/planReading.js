@@ -23,15 +23,14 @@ async function projectOf(db, actor, projectId) {
 
 /** An Excel or CSV sheet as one text page (tab-separated rows). */
 async function sheetPage(file) {
-  let rows;
+  let tabs;
   try {
-    if (/\.csv$/i.test(file.originalname || "") || /csv|text\/plain/.test(file.mimetype || "")) rows = Sheets.parseCsv(Sheets.decodeText(file.buffer)).map((r) => ({ values: r.values }));
-    else rows = null;
+    if (/\.csv$/i.test(file.originalname || "") || /csv|text\/plain/.test(file.mimetype || "")) tabs = [{ name: "", rows: Sheets.parseCsv(Sheets.decodeText(file.buffer)).map((r) => ({ values: r.values })) }];
+    // Step 4: every tab of a workbook, each under its tab name (developers often split plans across tabs).
+    else tabs = await Sheets.xlsxSheets(file.buffer);
   } catch (e) {
     return { error: e.code || "NOT_XLSX" };
   }
-  // Step 4: every tab of a workbook, each under its tab name (developers often split plans across tabs).
-  const tabs = rows ? [{ name: "", rows }] : await Sheets.xlsxSheets(file.buffer);
   const lines = [];
   for (const tab of tabs) {
     const body = tab.rows

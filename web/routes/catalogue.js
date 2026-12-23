@@ -54,7 +54,7 @@ const PLAN_READ_ERRORS = {
   ONE_PDF: ["ملف واحد بس في المرة (أو صور).", "One file at a time (or photos)."],
   NOT_PDF: ["الملف ده مش PDF مقروء.", "That file isn't a readable PDF."],
   NOT_XLSX: ["الشيت لازم يكون .xlsx أو CSV.", "The sheet must be .xlsx or CSV."],
-  TOO_LARGE: ["الشيت أكبر من 5 ميجا.", "The sheet is larger than 5 MB."],
+  TOO_LARGE: ["الشيت أكبر من 5 ميجا أو بياناته كتير أوي.", "The sheet is larger than 5 MB or holds too much data."],
   NOT_SUPPORTED: ["PDF أو صور أو إكسيل بس.", "A PDF, photos or an Excel sheet only."],
   pages_required: ["اكتب أرقام الصفحات (مثلاً 1-3).", "Enter the page numbers (e.g. 1-3)."],
   pages_invalid: ["أرقام الصفحات مش مظبوطة.", "The page numbers aren't valid."],
