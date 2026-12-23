@@ -58,8 +58,9 @@ test("bad input, another agency's mobile and non-managers are refused", async ()
   expect((await post({ name: "X", phone: "12345" })).status).toBe(400);
   expect((await post({ name: "X", phone: "01099887766", role: "owner" })).status).toBe(400);
   const taken = await post({ name: "Stolen", phone: `0${h.BROKERS.rival.phone.slice(2)}`, role: "broker" });
-  expect(taken.status).toBe(400);
-  expect(taken.text).toMatch(/شركة تانية|another agency/);
+  // A live account elsewhere is never taken: it gets an invite to accept (tests/web/team-join.test.js).
+  expect(taken.status).toBe(200);
+  expect(taken.text).toContain("data-join-link");
   const [rival] = await h.query("SELECT agency_id, name FROM brokers WHERE id = $1", [h.BROKERS.rival.id]);
   expect(rival).toEqual({ agency_id: h.AGENCY_B, name: "Rival Broker" });
 
@@ -281,4 +282,46 @@ describe("QA round 4: undo a deactivation, role refusal", () => {
     expect(same.status).toBe(400);
     expect(same.text).not.toMatch(/للمديرين بس|Managers only/);
   });
+});
+
+test.each([0, 1])("a lone owner's shortcut respects %i extra seats", async (extra) => {
+  await h.seedBroker("owner");
+  await h.query("UPDATE brokers SET is_active = false WHERE agency_id = $1 AND role <> 'owner'", [h.AGENCY_A]);
+  await h.query("UPDATE agencies SET pilot = false, plan = 'solo', paid_until = NOW() + interval '30 days', extra_seats = $2 WHERE id = $1", [h.AGENCY_A, extra]);
+  require("../../lib/planGuard").forget(h.AGENCY_A);
+  require("../../lib/workspace").forget(h.AGENCY_A);
+  const a = await signIn(h, "owner");
+  const page = await a.agent.get("/app/add-teammate").expect(200);
+  if (!extra) {
+    expect(page.text).toContain("data-upgrade-card");
+    expect(page.text).not.toContain('action="/app/team/invite"');
+    return;
+  }
+  expect(page.text).not.toContain("data-upgrade-card");
+  expect(page.text).toContain("<details open>");
+  expect(page.text).toContain('action="/app/team/invite"');
+  const result = await a.agent.post("/app/team/invite").type("form").send({ _csrf: a.csrf, name: "Nour", phone: "01099887766", role: "broker", lang: "ar" }).expect(200);
+  expect(startToken(result.text)).toBeDefined();
+});
+
+test("small teams choose a style and manage routing and availability without advanced rules", async () => {
+  await h.seedBroker("owner");
+  await h.query("UPDATE agencies SET pilot = false, plan = 'team', paid_until = NOW() + interval '30 days', crm_settings = '{}' WHERE id = $1", [h.AGENCY_A]);
+  require("../../lib/planGuard").forget(h.AGENCY_A);
+  require("../../lib/workspace").forget(h.AGENCY_A);
+  const a = await signIn(h, "owner");
+  expect((await require("../../lib/workspace").stateOf(h.pool, h.AGENCY_A)).tier).toBe("team");
+  const page = await a.agent.get("/app/team").expect(200);
+  expect(page.text).toContain("data-style-setup");
+  expect(page.text).not.toContain('value="shared" checked');
+  expect(page.text).toContain("data-lead-routing");
+  expect(page.text).not.toContain("data-lead-rules");
+  const post = (path, fields = {}) => a.agent.post("/app/team/" + path).type("form").send({ _csrf: a.csrf, ...fields });
+  const saved = await post("style", { style: "shared" }).expect(200);
+  expect(saved.text).toContain('value="shared" checked');
+  expect(saved.text).not.toContain("data-style-setup");
+  await post("routing").expect(200);
+  expect((await require("../../services/leadRules").routingOf(h.pool, h.AGENCY_A)).round_robin).toBe(false);
+  await post(h.BROKERS.broker.id + "/away", { until: new Date(Date.now() + 86400000 * 3).toISOString().slice(0, 10) }).expect(200);
+  await post("rules").expect(403);
 });

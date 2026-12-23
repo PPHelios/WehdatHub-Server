@@ -321,6 +321,9 @@ ${pushed === "none" ? Kit.notice({ tone: "bad", text: L(lang, "الإشعارا�
 ${!crm ? avatarCard(lang, avatarUrl, req.query.avatar) : ""}
 ${languageCard(lang, { shareLang: dataEntry ? null : req.cookies.aq_client_lang === "en" ? "en" : "ar", shareSaved: req.query.clientLanguageSaved === "1" })}
 ${passkeySection({ enabled: await Passkeys.isEnabled(pool, broker), keys: await Passkeys.list(pool, broker), lang, notice: passkeyNotice ? L(lang, ...passkeyNotice) : null })}
+${crm || String(broker.role).toLowerCase() === "owner" ? "" : html`<section class="ui-card stack" id="leave-team">
+  <div class="ui-row">${Kit.button({ href: "/app/leave-team", variant: "quiet", danger: true, label: L(lang, "سيب الفريق", "Leave the team") })}</div>
+</section>`}
 ${crm ? "" : html`<section class="ui-card stack" id="delete-account">
   <h2>${L(lang, "حذف الحساب", "Delete account")}</h2>
   <p class="muted">${owner ? L(lang, "إنت مالك الشركة: الطلب بيبقى لحذف الشركة كلها، وبنأكد معاك بالإيميل الأول.", "You own the agency: the request is for the whole agency, and we confirm with you by email first.") : L(lang, "حسابك بيتقفل فورًا وبنمسح بياناته خلال ٣٠ يوم. بيانات الشركة بتفضل معاها.", "Your account closes at once and its data is deleted within 30 days. Agency data stays with the agency.")}</p>

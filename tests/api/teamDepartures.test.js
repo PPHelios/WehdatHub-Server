@@ -138,11 +138,12 @@ test("a returning number asks whether it is the same person; yes brings them bac
   expect(restore.body.error).toBe("number_moved");
 });
 
-test("another agency can invite someone who left; an active member's number is still taken", async () => {
+test("another agency can invite someone who left; an active member's number needs their consent", async () => {
   const Team = require("../../services/team");
   const rivalOwner = { id: B().rival.id, agency_id: B().rival.agency_id, role: "owner", name: "Rival" };
   await h.pool.query("UPDATE brokers SET role = 'owner' WHERE id = $1", [B().rival.id]);
-  expect((await Team.invite(h.pool, rivalOwner, { name: "Two", phone: B().colleague.phone, role: "broker" })).error).toBe("phone_taken");
+  expect((await Team.invite(h.pool, rivalOwner, { name: "Two", phone: B().colleague.phone, role: "broker" })).pending).toBe(true);
+  expect((await row(B().colleague.id)).phone_number).toBe(B().colleague.phone);
   await api().post(`/api/v1/team/${B().colleague.id}/deactivate`).set(await as("manager")).send({});
   const r = await Team.invite(h.pool, rivalOwner, { name: "Two", phone: B().colleague.phone, role: "broker" });
   expect(r.ok).toBe(true);

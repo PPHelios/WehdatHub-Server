@@ -14,6 +14,7 @@ const SAMPLE = {
   accessRequests: { web: "/access-requests", api: "/access-requests" },
   brokersEdit: { web: "/dashboard/brokers-edit-units", api: null },
   seeAll: { web: "/dashboard/brokers-see-all-leads", api: null },
+  leadRouting: { web: "/team/routing", api: "/team/routing" },
   leadRules: { web: "/team/rules", api: "/team/rules" },
   teamLead: { web: `/team/${ID}/team-role`, api: `/team/${ID}/team-role` },
   financeDelegation: { web: `/team/${ID}/money-permission`, api: `/team/${ID}/money-permission` },
@@ -128,4 +129,13 @@ test("services refuse by plan: team lead role, lead rules, invite of data entry 
   expect(await Team.setTeamLeadRole(pool, owner, "22222222-2222-2222-2222-222222222222", true)).toMatchObject({ error: "plan_feature" });
   expect(await LeadRules.saveRules(pool, owner, {})).toMatchObject({ error: "plan_feature" });
   expect(await Team.invite(pool, owner, { name: "Ali", phone: "01012345678", role: "data_entry" })).toEqual({ error: "plan_feature" });
+});
+
+test("small teams can read routing, change rotation and mark away, but cannot edit advanced rules", async () => {
+  const broker = { role: "owner", agency_id: "a", workspace: { tier: "team", mode: "team", members: 3, keep: [] } };
+  const check = (method, path) => run(Ent.api(null), { session: { broker }, method, path });
+  expect((await check("GET", "/team/rules")).code).toBe(200);
+  expect((await check("POST", "/team/rules")).code).toBe(403);
+  expect((await check("POST", "/team/routing")).code).toBe(200);
+  expect((await check("POST", `/team/${ID}/away`)).code).toBe(200);
 });

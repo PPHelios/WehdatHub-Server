@@ -19,6 +19,8 @@ const TYPES = {
   ".woff2": "font/woff2"
 };
 
+const { screenName } = require("./landing/story");
+
 // Files served under /app/static/ (sw.js is served at /app/sw.js, filled in per version).
 const LANDING_SCREENS = ["units", "projects", "dashboard", "web", "team", "targets", "stock", "campaigns", "platform", "campaign-table", "week", "broker"];
 const FILES = {
@@ -30,6 +32,13 @@ const FILES = {
   ].map(name => [`landing/${name}.webp`, path.join(STATIC_DIR, "landing", `${name}.webp`)])),
   "landing/residence.webp": path.join(STATIC_DIR, "landing", "residence.webp"),
   "landing/interior.webp": path.join(STATIC_DIR, "landing", "interior.webp"),
+  ...Object.fromEntries(["menu.js", "story.css", "story.js", "scenarios.css", "scenarios.js", "visuals.css"].map(name =>
+    [`landing/${name}`, path.join(STATIC_DIR, "landing", name)])),
+  // Each feature page: its link preview image and the app screens of its steps.
+  ...Object.fromEntries(require("./landing/guides").flatMap(({ slug, steps }) => ["ar", "en"].flatMap(lang => [
+    `landing/guides/${slug}-${lang}.webp`,
+    ...steps.map((_, i) => screenName(slug, i, lang))
+  ]).filter(name => fs.existsSync(path.join(STATIC_DIR, name))).map(name => [name, path.join(STATIC_DIR, name)]))),
   "landing/site.css": path.join(STATIC_DIR, "landing", "site.css"),
   "landing/site.js": path.join(STATIC_DIR, "landing", "site.js"),
   "landing/theme-init.js": path.join(STATIC_DIR, "landing", "theme-init.js"),

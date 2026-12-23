@@ -1,116 +1,164 @@
 "use strict";
 
-// Each translation contains a heading, a search description, three steps and a field tip.
-module.exports = [
-  ["voice-search", "units",
-    ["البحث عن وحدات بالصوت", "عميل عايز شقة في التجمع في حدود ٦ مليون؟ دوّر بصوتك في وحدات المكتب وراجع الاختيارات قبل ما تبعتله.",
-      "قول نوع الوحدة والمنطقة والميزانية في جملة واحدة، زي «شقة للبيع في التجمع، ٣ غرف لحد ٦ مليون جنيه».",
-      "راجع شروط البحث. لو العميل قال ٦ مليون شامل التشطيب، اتأكد من حالة كل شقة قبل ما تعتبرها مناسبة.",
-      "لو الاختيارات قليلة، اسأله يفضّل يوسّع نطاق المنطقة ولا يقلّل المساحة. غيّر شرط واحد ودوّر تاني.",
-      "في الإيجار، قول «إيجار شهري» وحدّد المبلغ عشان تفرّق بين ميزانية الشهر وسعر البيع."],
-    ["Voice search for property listings", "Find apartments in your own inventory by location, budget and bedroom count while a buyer is on the phone.",
-      "Say the brief in one sentence. Try “Three-bedroom apartment for sale in New Cairo up to six million Egyptian pounds.”",
-      "Check the search criteria and open the closest results. If the budget includes finishing, check the condition of each apartment.",
-      "If the shortlist is thin, ask whether the buyer would consider a smaller apartment or another district. Change one constraint and search again.",
-      "For rentals, say the monthly rent and specify the rental period so the amount has a clear meaning."]],
-  ["buyer-matching", "stock",
-    ["مطابقة طلبات العملاء بالوحدات", "احفظ طلب العميل لو مفيش وحدة مناسبة دلوقتي، وتابع تنبيهات المطابقة لما ينزل عندك ستوك جديد.",
-      "افتح ملف العميل وسجّل طلبه، مثلاً شقة ٣ غرف في الشيخ زايد بحد أقصى ٥ مليون جنيه.",
-      "فرّق بين الشروط الأساسية والتفضيلات. لو الجراج مهم بس مش شرط، اكتب ده في الملاحظات.",
-      "لما يوصلك تنبيه، راجع السعر والتفاصيل مع المالك قبل ما تكلّم العميل وتحدّد معاد معاينة.",
-      "لو العميل اشترى أو غيّر ميزانيته، راجع الطلب القديم عشان تشتغل على احتياجه الحالي."],
-    ["Match buyers with new listings", "Save a property request when nothing fits today and follow up when a matching unit enters your inventory.",
-      "Record the brief against the client. A family might need three bedrooms in Sheikh Zayed with a ceiling of EGP 5 million.",
-      "Separate essentials from preferences. Keep optional parking in your notes so an otherwise suitable apartment stays in consideration.",
-      "When a match alert arrives, confirm the price and availability with the owner before offering a viewing.",
-      "Revisit the saved request when the buyer changes their budget or closes a purchase."]],
-  ["property-inventory", "units",
-    ["إدارة ستوك العقارات", "رتّب بيانات وحدات البيع والإيجار من أول مكالمة مع المالك لحد ما الوحدة تبقى جاهزة للعرض.",
-      "دوّر على الوحدة الأول باسم المشروع والمساحة عشان تتجنب تسجيلها مرتين.",
-      "سجّل السعر والعملة والمساحة وحالة التشطيب اللي المالك أكّدها. سيب أي تفصيلة مش متأكد منها فاضية.",
-      "ضيف الصور وراجع حالة الوحدة. لو السعر اتغيّر، عدّله في نفس الوحدة قبل ما تبعت عرض جديد.",
-      "لو عندك شقتين بنفس المساحة في نفس العمارة، سجّل الدور وإطلالة كل واحدة عشان تفرّق بينهم وقت المكالمة."],
-    ["Manage real estate inventory", "Keep sale and rental listings current from the first owner call to the moment you share a property.",
-      "Search the project and floor area before adding a unit. A teammate may already have recorded the same apartment.",
-      "Enter the confirmed price, currency, size and finishing condition. Leave unknown details blank until the owner confirms them.",
-      "Add photos and check availability. Update the original listing when the asking price changes before sending a fresh offer.",
-      "For two apartments of the same size in one building, record the floor and view so you can tell them apart during a call."]],
-  ["client-sharing", "broker",
-    ["مشاركة عروض العقارات مع العملاء", "جهّز عرض لوحدة على واتساب وراجع الصور والسعر والبيانات اللي العميل هيشوفها قبل الإرسال.",
-      "اختار الوحدة اللي تناسب الطلب، واتأكد من المالك إنها لسه متاحة بالسعر المكتوب.",
-      "افتح رابط العرض وشوفه بعين العميل. راجع ترتيب الصور واتأكد إن مفيش أرقام خاصة ظاهرة على الصور.",
-      "ابعت الرابط مع سبب ترشيحك للوحدة، زي «دي قريبة من المدرسة اللي اتكلمنا عنها، يناسبك نشوفها السبت؟».",
-      "لو السعر اتغيّر، ابعت التحديث بوضوح. صورة الإعلان اللي العميل حفظها على موبايله هتفضل بالسعر القديم."],
-    ["Share property offers on WhatsApp", "Prepare a client-facing property link, check the photos and asking price, and give the buyer a clear next step.",
-      "Pick a unit that fits the brief and confirm the advertised price and availability with the owner.",
-      "Open the public link yourself. Review the first photo and check every image for private phone numbers or paperwork.",
-      "Send the link with a specific reason for the choice. Try “This one is near the school you mentioned. Would Saturday work for a viewing?”",
-      "Send a clear update when the price changes. A screenshot saved on a client’s phone will still show the original figure."]],
-  ["payment-plans", "projects",
-    ["حساب أقساط مشروعات المطورين", "قارن أنظمة السداد لنفس الوحدة وشوف تأثير المقدم ومدة التقسيط على دفعات العميل.",
-      "افتح المشروع وراجع أنظمة السداد المتاحة. اختار النظام اللي يناسب المبلغ الجاهز مع العميل.",
-      "استخدم الحاسبة بسعر الوحدة الفعلي. مثلاً لو السعر ٨ مليون جنيه والمقدم ١٠٪، العميل محتاج ٨٠٠ ألف جنيه للمقدم.",
-      "راجع مواعيد الدفعات مع العميل، ونزّل الجدول على إكسيل عشان يقارنه بنظام تاني.",
-      "اسأل المطور عن الصيانة ودفعة الاستلام وأي مصاريف إضافية قبل ما تعتمد إجمالي التكلفة."],
-    ["Developer payment plan calculator", "Compare down payments and installment schedules for a project in Egypt, then download the payment table to Excel.",
-      "Open the project’s payment plans and choose a schedule that fits the cash the buyer has available today.",
-      "Use the unit’s actual price in the calculator. On an EGP 8 million apartment, a 10% down payment requires EGP 800,000 upfront.",
-      "Review the due dates together. Download the Excel schedule and compare it with a second plan for the same property.",
-      "Confirm maintenance charges, handover payments and any extra fees with the developer before quoting the total."]],
+// The public feature pages. Each step shows a real app screen with made-up data
+// (scripts/feature-screens/capture.test.js writes them to web/static/landing/screens).
+// shot: [app path (or { ar, en }), element to open or scroll to]. Texts are [Arabic, English].
+const step = (label, title, text, path, target) => ({ label, title, text, shot: [path, target] });
+const page = (slug, as, name, heading, description, benefit, next, steps) => ({ slug, as, name, heading, description, benefit, next, steps });
+const ask = (ar, en) => ({ ar: "ask:" + ar, en: "ask:" + en });
 
-  ["lead-follow-up", "dashboard",
-    ["متابعة عملاء العقارات", "نظّم مكالمات الليدز وسجّل نتيجة كل تواصل عشان تعرف مين مستني رد منك النهارده.",
-      "ابدأ بالمتابعات المتأخرة من الرئيسية. افتح ملف العميل واقرأ آخر ملاحظة قبل ما تتصل.",
-      "سجّل نتيجة المكالمة بالتفصيل اللي هيفيدك بعدين، زي «عايز يشوف شقة تانية بنفس السعر بس دور أعلى».",
-      "حدّد معاد المتابعة الجاية حسب اتفاقكم، وراجع المطلوب قبل المعاد.",
-      "لو العميل مردّش، سجّل محاولة الاتصال عشان زميلك يعرف آخر مرة حاولت توصله إمتى."],
-    ["Real estate lead follow-up", "Plan callbacks from the home screen and keep the outcome of each conversation with the client record.",
-      "Start with overdue follow-ups. Open the client record and read the previous note before calling.",
-      "Record what changed. “Wants a higher floor at the same price” gives the next broker a useful search criterion.",
-      "Set the next follow-up for the agreed time and check what you promised to send before calling again.",
-      "Record unanswered calls too. A teammate taking over can see when you last tried to reach the buyer."]],
-  ["viewing-calendar", "week",
-    ["تنظيم مواعيد المعاينات", "رتّب معاينات الأسبوع في تقويم وحدات هب وتابع رأي العميل بعد كل زيارة.",
-      "راجع جدول اليوم قبل ما تعرض معاد على العميل. سيب وقت للمشوار بين المعاينات.",
-      "سجّل المعاينة مع العميل باليوم والساعة، وأكّد مع المالك مين هيفتح الوحدة.",
-      "بعد الزيارة، سجّل رأي العميل وحدّد الخطوة الجاية، سواء تفاوض على السعر أو معاينة بديل.",
-      "لو المعاد اتغيّر، عدّل المعاينة القديمة وبلّغ الطرفين عشان ميحصلش لخبطة."],
-    ["Property viewing calendar", "Schedule apartment viewings in WehdatHub and keep buyer feedback connected to the next follow-up.",
-      "Check the day’s calendar before offering a slot. Leave travel time between appointments in different compounds.",
-      "Book the viewing with the client and confirm who will provide access to the property.",
-      "After the visit, record the buyer’s reaction and agree on a next step such as a price discussion or a second viewing.",
-      "If plans change, update the existing appointment and confirm the new time with both parties."]],
-  ["lead-distribution", "team",
-    ["توزيع الليدز على فريق المبيعات", "تابع مين مسؤول عن كل ليد جديد في شركة العقارات وإمتى حصل أول تواصل مع العميل.",
-      "راجع الليدز الجديدة حسب مصدرها، خصوصًا بعد ما تشغّل حملة على فيسبوك.",
-      "اتأكد إن لكل عميل بروكر مسؤول عنه. لو البروكر في معاينة، راجع مين متاح يستلم الليد.",
-      "راجع سجل التواصل قبل ما تنقل العميل لزميل تاني عشان العميل ميضطرش يشرح طلبه من الأول.",
-      "اتفق مع الفريق على وقت لأول مكالمة وراجع الليدز اللي لسه محدش اتواصل معاها قبل نهاية اليوم."],
-    ["Real estate lead distribution", "Assign incoming leads to brokers and check who has followed up after a new property campaign goes live.",
-      "Review new inquiries by source, especially after launching a Facebook campaign.",
-      "Check that each buyer has a responsible broker. If that person is out on a viewing, identify who can take the inquiry.",
-      "Review contact history before handing the lead over so the buyer can continue the conversation without repeating the brief.",
-      "Agree on a first-call window with your team and review outstanding inquiries before the end of the day."]],
-  ["campaign-tracking", "campaigns",
-    ["قياس نتائج حملات العقارات", "تابع الليدز والمعاينات والصفقات اللي جت من كل حملة عشان تعرف إعلاناتك بتجيب عملاء مناسبين ولا لأ.",
-      "ميّز كل حملة باسم المشروع ونوع الإعلان عشان تقدر تفرّق بين حملتين لنفس المشروع.",
-      "راجع مصدر كل ليد ونتيجة المتابعة. قارن حملات أخدت نفس الوقت في المتابعة.",
-      "لو حملة جابت ٤ معاينات من ٢٠ ليد والتانية جابت ٥ من ٥٠، نسبة المعاينات في الأولى ٢٠٪ وفي التانية ١٠٪.",
-      "راجع الصفقات كمان قبل ما تغيّر الميزانية. الحملة الأحدث ممكن تكون لسه في مرحلة المعاينات."],
-    ["Real estate campaign tracking", "Compare property campaigns by the leads, viewings and deals they generate for your agency.",
-      "Give each campaign a distinct name that includes the project and offer so you can distinguish ads for the same development.",
-      "Check lead sources and follow-up outcomes. Compare campaigns that have had the same amount of time to mature.",
-      "Four viewings from 20 leads gives a 20% viewing rate. Five from 50 gives 10%. Use both counts and rates when comparing results.",
-      "Review closed deals before moving budget. Recent campaigns may still have buyers at the viewing stage."]],
-  ["deals-commissions", "targets",
-    ["متابعة الصفقات وعمولات التسويق العقاري", "راجع قيمة كل صفقة ونصيبك من العمولة وتابع حصيلة الشهر في وحدات هب.",
-      "افتح بيانات الصفقة وراجع قيمة البيع وتاريخ الإغلاق عشان تراجع أرقام الشهر الصح.",
-      "فرّق بين سعر الوحدة وعمولة المكتب. لو البيع بـ٤ مليون جنيه والعمولة المتفق عليها ٢٪، عمولة المكتب ٨٠ ألف جنيه.",
-      "راجع نصيب كل بروكر حسب اتفاقكم. في المثال ده لو نصيبك ربع العمولة، يبقى ليك ٢٠ ألف جنيه.",
-      "قبل ما تحسب دخلك المتاح، راجع مع المكتب إيه اللي اتحصّل فعلاً من العمولات."],
-    ["Property deals and broker commissions", "Review closed property sales, agency commissions and your personal share for the month.",
-      "Check the sale value and closing date on the deal before reviewing monthly figures.",
-      "Separate property value from agency commission. For an EGP 4 million sale with an agreed 2% fee, the agency commission is EGP 80,000.",
-      "Review each broker’s agreed share. In this example, a quarter share of the commission comes to EGP 20,000.",
-      "Confirm what the office has actually collected before treating commission figures as cash received."]]
+module.exports = [
+  page("voice-search", "broker", ["بحث بالصوت", "Voice search"],
+    ["العميل على التليفون؟ دوّر بصوتك", "Buyer on the phone? Search by voice"],
+    ["قول المنطقة وعدد الأوض والميزانية في جملة واحدة، وشوف الوحدات المناسبة عندك.", "Say the area, bedrooms and budget in one sentence and see the listings that fit."],
+    [["ردّك يبقى جاهز وإنت لسه بتتكلم", "Answer while you are still on the call"], ["من غير ما تقلّب في شيتات ولا جروبات.", "No spreadsheets and no group chats to scroll."]],
+    "client-sharing", [
+      step(["اسأل", "Ask"], ["قول العميل عايز إيه", "Say what the buyer wants"], ["اكتب أو سجّل صوتك: «شقة للبيع ٣ غرف لحد ٦ مليون».", "Type or record: “3-bedroom apartment for sale up to 6 million”."], "search"),
+      step(["النتايج", "Results"], ["الوحدات المناسبة قدامك", "Matching listings"], ["راجع السعر والمساحة واختار اللي هتبعته.", "Check price and size, then pick what to send."], { ar: "search?q=" + encodeURIComponent("شقة للبيع ٣ غرف لحد ٦ مليون"), en: "search?q=" + encodeURIComponent("3 bedroom apartment for sale up to 6 million") }, "ol.results")
+    ]),
+  page("buyer-matching", "broker", ["مطابقة الطلبات", "Buyer matching"],
+    ["طلب العميل يفضل شغال حتى بعد المكالمة", "The request stays open after the call"],
+    ["مريم بتدوّر على شقة في أليجريا بالشيخ زايد، ولسه مفيش عندك وحدة تناسبها. سجّل طلبها وإحنا هننبهك.", "Mariam wants an apartment in Allegria, Sheikh Zayed and you have nothing for her yet. Save the request and get an alert."],
+    [["كل وحدة جديدة ممكن ترجّعلك عميل", "A new listing can bring a client back"], ["التنبيه بيوصلك باسم العميل وتفاصيل الوحدة، لحد ٣٠ طلب لكل بروكر.", "The alert names the client and the unit, for up to 30 requests per broker."]],
+    "viewing-calendar", [
+      step(["الطلب", "Request"], ["سجّل طلب العميل", "Save the request"], ["اكتب اللي العميل عايزه زي ما قاله، واربطه بملفه.", "Write what the client wants in their words and link it to their file."], "requests"),
+      step(["التنبيه", "Alert"], ["وحدة مناسبة نزلت", "A matching unit is added"], ["زميلك ضاف شقة، وجالك إشعار باسم العميل.", "A teammate adds a unit and you are notified with the client’s name."], "notifications"),
+      step(["كلّمها", "Call"], ["افتح ملف مريم وكلّمها", "Open Mariam’s file and call"], ["طلبها والوحدة المناسبة في مكان واحد.", "Her request and the matching unit are in one place."], "leads/{mariam}", "tap:label[for=lt-req]")
+    ]),
+  page("property-inventory", "broker", ["إدارة الوحدات", "Inventory"],
+    ["ستوك المكتب كله في مكان واحد", "All your office inventory in one place"],
+    ["كل وحدة بسعرها ومساحتها وحالتها، والفريق كله شايف نفس البيانات.", "Every unit with its price, size and status, the same for the whole team."],
+    [["ودّع الشيتات المتكررة", "No more duplicate spreadsheets"], ["أي تعديل في السعر أو الحالة بيظهر للفريق على طول.", "A price or status change shows for the team right away."]],
+    "stale-inventory", [
+      step(["الوحدات", "Units"], ["دوّر وفلتر بسرعة", "Search and filter"], ["بيع وإيجار، بالمنطقة والسعر والمساحة.", "Sale and rent, by area, price and size."], "units"),
+      step(["التفاصيل", "Details"], ["كل تفاصيل الوحدة", "Everything about a unit"], ["السعر والمواصفات والصور وبيانات المالك حسب صلاحيتك.", "Price, specs, photos and owner details as your role allows."], "units/A1061")
+    ]),
+  page("client-sharing", "broker", ["مشاركة الوحدات", "Client sharing"],
+    ["ابعت العرض من غير ما تكتبه من الأول", "Send an offer without retyping it"],
+    ["شارك الوحدة برابط أو رسالة جاهزة، من غير بيانات المالك.", "Share a unit as a link or a ready message, without owner details."],
+    [["العميل يشوف عرض مرتب", "Your client sees a tidy offer"], ["الصور والمواصفات والسعر في صفحة واحدة.", "Photos, specs and price on one page."]],
+    "lead-follow-up", [
+      step(["الوحدة", "Unit"], ["افتح الوحدة", "Open the unit"], ["ودوس على المشاركة.", "Then choose share."], "units/A1061"),
+      step(["المشاركة", "Share"], ["اختار طريقة الإرسال", "Pick how to send it"], ["رابط، رسالة واتساب أو صورة جاهزة.", "A link, a WhatsApp message or an image."], "units/A1061/share")
+    ]),
+  page("payment-plans", "broker", ["أنظمة السداد", "Payment plans"],
+    ["العميل بيسأل عن القسط؟ الإجابة عندك", "Buyer asking about installments? You have it"],
+    ["أنظمة سداد كل مشروع متسجّلة: المقدم والمدة والسعر.", "Each project’s plans are recorded: down payment, years and price."],
+    [["متعتمدش على الذاكرة", "Don’t rely on memory"], ["كل الفريق بيقول للعميل نفس الأرقام.", "The whole team quotes the same numbers."]],
+    "project-questions", [
+      step(["المشروع", "Project"], ["افتح المشروع", "Open the project"], ["المقدم وسنين التقسيط لكل مساحة.", "Down payment and years for each size."], "catalogue/projects/{project}", { ar: "tap:text=أنظمة السداد", en: "tap:text=Payment plans" })
+    ]),
+  page("lead-follow-up", "broker", ["متابعة العملاء", "Follow-up"],
+    ["ولا عميل يتنسي", "No client gets forgotten"],
+    ["لكل عميل خطوة جاية بميعاد، واللي اتأخر يبان الأول.", "Every client has a next step with a time, and late ones come first."],
+    [["اعرف تكلّم مين دلوقتي", "Know who to call now"], ["المتابعات المتأخرة ومتابعات النهارده قدامك.", "Overdue and today’s follow-ups are in front of you."]],
+    "daily-priorities", [
+      step(["العملاء", "Clients"], ["كل عملائك", "All your clients"], ["بالمرحلة والخطوة الجاية.", "With stage and next step."], "leads"),
+      step(["الملف", "File"], ["حدّد المتابعة الجاية", "Set the next follow-up"], ["مكالمة أو معاينة، ويوصلك تذكير.", "A call or a viewing, with a reminder."], "leads/{nada}")
+    ]),
+  page("viewing-calendar", "broker", ["مواعيد المعاينات", "Viewings"],
+    ["معايناتك كلها في جدول واحد", "All your viewings in one calendar"],
+    ["شوف مين هيعاين إيه وإمتى، وسجّل الميعاد من ملف العميل.", "See who is viewing what and when, and book from the client’s file."],
+    [["مواعيد من غير تضارب", "No clashing appointments"], ["النهارده والأيام الجاية قدامك.", "Today and the days ahead at a glance."]],
+    "after-viewing", [
+      step(["الجدول", "Calendar"], ["مواعيدك", "Your schedule"], ["المعاينات والمكالمات بالترتيب.", "Viewings and calls in order."], "calendar"),
+      step(["المعاينة", "Viewing"], ["من ملف العميل", "From the client’s file"], ["الوحدة والميعاد وحالة التأكيد.", "The unit, the time and whether it is confirmed."], "leads/{mariam}", "tap:label[for=lt-showing]")
+    ]),
+  page("lead-distribution", "admin", ["توزيع الليدز", "Lead distribution"],
+    ["كل ليد له صاحب", "Every lead has an owner"],
+    ["وزّع العملاء على الفريق واعرف مين ماسك إيه.", "Assign clients to the team and see who has what."],
+    [["مفيش ليد يقع بين اتنين", "Nothing falls between two brokers"], ["المسؤول عن كل عميل واضح.", "Who owns each client is clear."]],
+    "team-bottlenecks", [
+      step(["الليدز", "Leads"], ["ليدز المكتب", "Office leads"], ["شوف الجديد ووزّعه.", "See the new ones and assign them."], "leads"),
+      step(["الفريق", "Team"], ["فريقك", "Your team"], ["الأعضاء وصلاحية كل واحد.", "Members and what each can do."], "team")
+    ]),
+  page("campaign-tracking", "admin", ["متابعة الحملات", "Campaigns"],
+    ["اعرف أنهي حملة بتجيب عملاء", "Know which campaign brings clients"],
+    ["قارن الحملات بعدد الليدز واللي وصل منها لمعاينة أو صفقة.", "Compare campaigns by leads, viewings and deals."],
+    [["صرف أذكى", "Spend smarter"], ["ركّز ميزانيتك على اللي بيجيب نتيجة.", "Put the budget where results come from."]],
+    "deals-commissions", [
+      step(["الحملات", "Campaigns"], ["نتيجة كل حملة", "Results per campaign"], ["الليدز والمعاينات والصفقات.", "Leads, viewings and deals."], "campaigns")
+    ]),
+  page("deals-commissions", "admin", ["الصفقات والعمولات", "Deals and commissions"],
+    ["صفقاتك وعمولاتك بالأرقام", "Your deals and commissions in numbers"],
+    ["قيمة كل صفقة، عمولة المكتب ونصيب البروكر.", "Each deal’s value, the office commission and the broker’s share."],
+    [["حساب واضح للكل", "Clear for everyone"], ["مين قفل إيه وله كام.", "Who closed what and what they earn."]],
+    "target-pace", [
+      step(["الصفقة", "Deal"], ["تفاصيل الصفقة", "Deal details"], ["العميل والوحدة والسعر والعمولة.", "Client, unit, price and commission."], "deals", "text=D-0001"),
+      step(["العمولات", "Commissions"], ["العمولات", "Commissions"], ["المستحق والمدفوع لكل بروكر.", "Due and paid for each broker."], "commissions")
+    ]),
+  page("ai-assistant", "broker", ["المساعد الذكي", "AI assistant"],
+    ["اسأل عن شغلك بكلامك العادي", "Ask about your work in plain words"],
+    ["المساعد بيجاوب من بيانات مكتبك: عملاء ووحدات ومواعيد.", "The assistant answers from your office’s data: clients, units and appointments."],
+    [["من غير ما تدوّر في القوائم", "No digging through menus"], ["اسأل وخد الإجابة.", "Ask and get the answer."]],
+    "daily-priorities", [
+      step(["اسأل", "Ask"], ["اكتب أو سجّل سؤالك", "Type or record your question"], ["بالعربي أو الإنجليزي.", "In Arabic or English."], "ask"),
+      step(["الإجابة", "Answer"], ["«ورايا إيه النهارده؟»", "“What’s due today?”"], ["متابعاتك ومعايناتك المسجّلة.", "Your recorded follow-ups and viewings."], "ask", ask("ورايا إيه النهارده؟", "What's due today?"))
+    ]),
+  page("project-questions", "broker", ["اسأل عن المشروعات", "Project questions"],
+    ["سؤال عن مشروع؟ اسأل وحدات هب", "A question about a project? Just ask"],
+    ["الإجابة من بيانات المشروع اللي مكتبك سجّلها.", "Answers come from the project records your office added."],
+    [["لو المعلومة مش متسجّلة هتعرف", "You’ll know when it isn’t recorded"], ["ساعتها ارجع للمطوّر قبل ما ترد على العميل.", "Then check with the developer before replying."]],
+    "payment-plans", [
+      step(["المشروعات", "Projects"], ["مشروعات المكتب", "Office projects"], ["كل مشروع ببياناته.", "Each with its records."], "catalogue", 'a[href*="/catalogue/projects/"]'),
+      step(["اسأل", "Ask"], ["اسأل باسم المشروع", "Ask by project name"], ["اكتب «وادي النخيل» وشوف اللي مكتبك مسجّله.", "Type “Palm Valley” and see what your office recorded."], { ar: "ask/results?q=" + encodeURIComponent("وادي النخيل"), en: "ask/results?q=Palm%20Valley" }, '[data-ask-results] a[href*="/catalogue/projects/"]')
+    ]),
+  page("client-search", "broker", ["البحث في العملاء", "Client search"],
+    ["مين من عملائك ممكن ياخد الشقة دي؟", "Which of your clients could take this unit?"],
+    ["اسأل عن المنطقة وعدد الأوض وشوف العملاء اللي طلبهم مناسب.", "Ask by area and bedrooms and see the clients whose requests fit."],
+    [["وحدة جديدة؟ عندك مين تكلّمه", "New unit? You know who to call"], ["ابدأ بالعملاء اللي طلبوا حاجة زيها.", "Start with clients who asked for something like it."]],
+    "buyer-matching", [
+      step(["اسأل", "Ask"], ["اسأل عن العملاء", "Ask about clients"], ["«مين من الليدز عايز ٣ أوض في أليجريا؟»", "“Which clients want 3 bedrooms in Allegria?”"], "ask", ask("مين من الليدز عايز ٣ أوض في أليجريا؟", "Which of my clients want 3 bedrooms in Allegria?"))
+    ]),
+  page("primary-resale", "broker", ["مشروعات وريسيل", "Primary and resale"],
+    ["برايمري وريسيل من نفس المكان", "Primary and resale in one place"],
+    ["دوّر في وحدات الريسيل وفي مشروعات المطوّرين من غير ما تغيّر التطبيق.", "Search resale units and developer projects without switching apps."],
+    [["اختيارات أكتر للعميل", "More options for your buyer"], ["لو مفيش ريسيل مناسب، اعرض مشروع.", "No resale that fits? Offer a project."]],
+    "payment-plans", [
+      step(["ريسيل", "Resale"], ["دوّر في الوحدات", "Search units"], ["بكلامك العادي أو بالفلاتر.", "In plain words or with filters."], "search"),
+      step(["برايمري", "Primary"], ["شوف المشروعات", "Browse projects"], ["بأنظمة السداد المسجّلة.", "With their recorded payment plans."], "catalogue", 'a[href*="/catalogue/projects/"]')
+    ]),
+  page("daily-priorities", "broker", ["أولويات النهارده", "Today"],
+    ["افتح التطبيق واعرف تبدأ بإيه", "Open the app and know where to start"],
+    ["المتأخر، ومواعيد النهارده، والعملاء الجداد في أول شاشة.", "Overdue work, today’s appointments and new clients on the first screen."],
+    [["يومك متظبط من أوله", "Your day, sorted"], ["خلّص الأهم الأول.", "Do what matters first."]],
+    "lead-follow-up", [
+      step(["النهارده", "Today"], ["الصفحة الرئيسية", "Home"], ["كل اللي مستني منك حاجة.", "Everything waiting on you."], "")
+    ]),
+  page("waiting-leads", "broker", ["ليدز مستنية", "Waiting leads"],
+    ["العميل الجديد مش بيستنى", "A new client won’t wait"],
+    ["شوف مين لسه محدش كلّمه وابدأ بيه.", "See who hasn’t been contacted and start there."],
+    [["ردّ أسرع", "Reply faster"], ["أول مكالمة هي اللي بتفرق.", "The first call makes the difference."]],
+    "lead-distribution", [
+      step(["الرئيسية", "Home"], ["تنبيه من أول شاشة", "Flagged on the first screen"], ["العملاء اللي مستنيين.", "The clients who are waiting."], ""),
+      step(["المراحل", "Stages"], ["كل عميل في أنهي مرحلة", "Each client’s stage"], ["من جديد لحد الصفقة.", "From new to closed."], "leads/board")
+    ]),
+  page("after-viewing", "broker", ["بعد المعاينة", "After a viewing"],
+    ["المعاينة خلصت؟ سجّل اللي حصل", "Viewing done? Record what happened"],
+    ["النتيجة والخطوة الجاية في ملف العميل قبل ما تنسى.", "The outcome and next step go in the client’s file before you forget."],
+    [["كمّل من حيث وقفت", "Pick up where you left off"], ["ولو زميلك استلم العميل هيعرف الحكاية.", "A teammate taking over knows the story."]],
+    "deals-commissions", [
+      step(["المعاينة", "Viewing"], ["ملف العميل", "Client file"], ["سجّل نتيجة المعاينة وحدّد المتابعة.", "Record the outcome and set the follow-up."], "leads/{mariam}", "tap:label[for=lt-showing]")
+    ]),
+  page("stale-inventory", "admin", ["وحدات محتاجة مراجعة", "Stale listings"],
+    ["متعرضش وحدة اتباعت من زمان", "Don’t offer a unit that sold months ago"],
+    ["الوحدات اللي بقالها فترة من غير تأكيد بتظهر لك تراجعها.", "Units not confirmed for a while are listed for you to check."],
+    [["ستوك تثق فيه", "Inventory you can trust"], ["أكّد السعر والتوافر مع المالك.", "Confirm price and availability with the owner."]],
+    "property-inventory", [
+      step(["راجع", "Review"], ["الوحدات القديمة", "Old listings"], ["افتح الوحدة وأكّدها أو عدّلها.", "Open each one to confirm or update it."], "units?dashboard=review")
+    ]),
+  page("team-bottlenecks", "admin", ["متابعة الفريق", "Team follow-up"],
+    ["اعرف الشغل واقف فين", "See where work is stuck"],
+    ["لوحة المدير بتوضّح مين متأخر ومين محتاج مساعدة.", "The manager’s dashboard shows who is behind and who needs help."],
+    [["ساعد قبل ما العميل يمشي", "Help before the client leaves"], ["راجع المتأخر مع كل بروكر.", "Go through late work with each broker."]],
+    "target-pace", [
+      step(["اللوحة", "Dashboard"], ["أداء الفريق", "Team performance"], ["العملاء والمتابعات لكل بروكر.", "Clients and follow-ups per broker."], "dashboard", "#needs-action")
+    ]),
+  page("target-pace", "admin", ["التارجت", "Targets"],
+    ["ماشيين على التارجت ولا لأ؟", "Are you on pace for the target?"],
+    ["حدّد تارجت لكل بروكر وتابع اللي اتحقق خلال الشهر.", "Set a target per broker and follow progress through the month."],
+    [["متستناش آخر الشهر", "Don’t wait for month end"], ["الحق الفرص المفتوحة بدري.", "Act on open opportunities early."]],
+    "campaign-tracking", [
+      step(["التارجت", "Target"], ["تقدّم كل بروكر", "Each broker’s progress"], ["الصفقات والعمولة مقارنة بالتارجت.", "Deals and commission against target."], "dashboard", "tap:label[for=dash_tab-4]|#targets")
+    ])
 ];

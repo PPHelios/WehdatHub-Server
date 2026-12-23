@@ -43,7 +43,8 @@ function register(api, { pool }) {
     const { broker } = req.session;
     if (!Authz.isManager(broker)) return res.status(403).json({ error: "forbidden" });
     const [rules, list] = await Promise.all([LeadRules.getRules(pool, broker.agency_id), LeadRules.routingList(pool, broker.agency_id)]);
-    res.json({ rules, roundRobin: list.routing.round_robin, order: list.routing.order, brokers: list.brokers.map((b) => ({ id: b.id, name: b.name, role: b.role, away: Boolean(b.away_until && new Date(b.away_until) > new Date()), open: b.open_leads })) });
+    const canRules = !(await require("../lib/entitlements").assertAllowed(pool, broker, "leadRules"));
+    res.json({ rules, canRules, roundRobin: list.routing.round_robin, order: list.routing.order, brokers: list.brokers.map((b) => ({ id: b.id, name: b.name, role: b.role, away: Boolean(b.away_until && new Date(b.away_until) > new Date()), open: b.open_leads })) });
   });
   api.post("/team/rules", async (req, res) => {
     const r = await LeadRules.saveRules(pool, req.session.broker, req.body || {});
