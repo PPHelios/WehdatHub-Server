@@ -103,7 +103,7 @@ ${Kit.pager({ page: r.page, pages: r.pages, lang, link: (n) => link({ page: Stri
     const textNames = names(STYLE_TEXTS, lang);
     const saved = req.query.saved === "1";
     const warnings = saved ? AdPrepare.styleWarnings(s, agency) : {};
-    const field = (f) => html`<label class="stack"><span>${textNames[f]} <span class="muted small">(${AdSettings.TEXTS[f]})</span></span>${AdSettings.TEXTS[f] > 150
+    const field = (f) => html`<label class="stack"><span>${textNames[f]} <span class="muted ui-small">(${AdSettings.TEXTS[f]})</span></span>${AdSettings.TEXTS[f] > 150
       ? html`<textarea name="${f}" rows="${AdSettings.TEXTS[f] > 300 ? 5 : 2}" maxlength="${AdSettings.TEXTS[f]}" dir="${f.endsWith("_ar") ? "rtl" : "ltr"}"${edit ? "" : raw(" readonly")}>${s[f] || ""}</textarea>`
       : html`<input name="${f}" maxlength="${AdSettings.TEXTS[f]}" dir="${f.endsWith("_ar") ? "rtl" : "ltr"}" value="${s[f] || ""}"${edit ? "" : raw(" readonly")}>`}</label>`;
     return shell(req, res, lang, "style", html`
@@ -208,8 +208,8 @@ ${savedNote(req, lang)}
     const saved = req.query.saved === "1";
     const warnings = saved && r.own ? CompoundAds.warningsFor(r.own) : {};
     const sample = await AdPrepare.sampleUnit(pool, broker.agency_id, lib.place_id);
-    const area = (f, rows) => html`<label class="stack">${fieldNames[f]} <span class="muted small">(${CompoundAds.MAX[f]})</span><textarea name="${f}" rows="${rows}" maxlength="${CompoundAds.MAX[f]}" dir="${f.endsWith("_ar") ? "rtl" : "ltr"}"${edit ? "" : raw(" readonly")}>${v[f] || ""}</textarea></label>`;
-    const readOnly = (t) => html`<dl class="stack">${CompoundAds.FIELDS.filter((f) => t[f]).map((f) => html`<dt class="muted small">${fieldNames[f]}</dt><dd dir="${f.endsWith("_ar") ? "rtl" : "ltr"}">${t[f]}</dd>`)}${t.hashtags?.length ? html`<dt class="muted small">${L(lang, "هاشتاجات", "Hashtags")}</dt><dd dir="auto">${t.hashtags.join(" ")}</dd>` : ""}</dl>`;
+    const area = (f, rows) => html`<label class="stack">${fieldNames[f]} <span class="muted ui-small">(${CompoundAds.MAX[f]})</span><textarea name="${f}" rows="${rows}" maxlength="${CompoundAds.MAX[f]}" dir="${f.endsWith("_ar") ? "rtl" : "ltr"}"${edit ? "" : raw(" readonly")}>${v[f] || ""}</textarea></label>`;
+    const readOnly = (t) => html`<dl class="stack">${CompoundAds.FIELDS.filter((f) => t[f]).map((f) => html`<dt class="muted ui-small">${fieldNames[f]}</dt><dd dir="${f.endsWith("_ar") ? "rtl" : "ltr"}">${t[f]}</dd>`)}${t.hashtags?.length ? html`<dt class="muted ui-small">${L(lang, "هاشتاجات", "Hashtags")}</dt><dd dir="auto">${t.hashtags.join(" ")}</dd>` : ""}</dl>`;
     return page(req, res, { title: placeName(lib, lang), nav: "ads", body: html`<div class="ads-workspace"><header class="workspace-list-header">${Kit.pageHeading({ title: placeName(lib, lang), description: [lib.name_en, lib.name_ar, lib.developer, lang === "en" ? lib.district_en : lib.district_ar].filter(Boolean).join(" · ") })}</header>
 ${errorNote(lang, error)}${saved && !Object.keys(warnings).length ? savedNote(req, lang) : ""}
 ${Object.keys(warnings).length ? warningsBox(lang, warnings, r.own, fieldNames) : ""}
@@ -221,11 +221,11 @@ ${r.libraryUpdated ? Kit.notice({ tone: "info", text: L(lang, "WehdatHub حدّ�
 </section>
 <section class="ui-card stack" data-own-text>
   <h2>${L(lang, "نسختنا", "Our version")}</h2>
-  <p class="muted small">${r.own ? L(lang, "إعلاناتنا بتستخدم النسخة دي.", "Our ads use this version.") : libReady ? L(lang, "إعلاناتنا بتستخدم وصف WehdatHub لحد ما نعمل نسختنا.", "Our ads use the WehdatHub text until we write our own.") : L(lang, "مفيش وصف: الإعلان هيكتب اسم الكمبوند والمطور والمنطقة بس.", "No text: the ad shows only the compound, developer and area.")}</p>
+  <p class="muted ui-small">${r.own ? L(lang, "إعلاناتنا بتستخدم النسخة دي.", "Our ads use this version.") : libReady ? L(lang, "إعلاناتنا بتستخدم وصف WehdatHub لحد ما نعمل نسختنا.", "Our ads use the WehdatHub text until we write our own.") : L(lang, "مفيش وصف: الإعلان هيكتب اسم الكمبوند والمطور والمنطقة بس.", "No text: the ad shows only the compound, developer and area.")}</p>
   ${edit ? html`<form method="post" action="${BASE}/compounds/${lib.place_id}" class="stack" data-own-form>
     ${area("short_ar", 3)}${area("short_en", 3)}${area("long_ar", 6)}${area("long_en", 6)}
     <label class="stack">${L(lang, "هاشتاجات (مسافة بين كل واحد)", "Hashtags (space between each)")}<input name="hashtags" maxlength="1200" dir="auto" value="${(v.hashtags || []).join(" ")}"></label>
-    <p class="muted small">${L(lang, "نسختكم بتوصل لـ WehdatHub للمراجعة، وممكن تتضاف للمكتبة من غير اسم الشركة.", "Your version reaches WehdatHub for review and may be added to the library without your agency's name.")}</p>
+    <p class="muted ui-small">${L(lang, "نسختكم بتوصل لـ WehdatHub للمراجعة، وممكن تتضاف للمكتبة من غير اسم الشركة.", "Your version reaches WehdatHub for review and may be added to the library without your agency's name.")}</p>
     ${Kit.button({ type: "submit", label: L(lang, "احفظ نسختنا", "Save our version") })}
   </form>
   ${r.own ? html`<form method="post" action="${BASE}/compounds/${lib.place_id}/reset" data-confirm="${L(lang, "نرجع لوصف WehdatHub ونمسح نسختنا؟", "Go back to the WehdatHub text and delete our version?")}">${Kit.button({ label: L(lang, "ارجع لوصف WehdatHub", "Back to the WehdatHub version"), variant: "quiet", size: "sm", data: { "reset-own": true } })}</form>` : ""}`

@@ -196,7 +196,7 @@ function moneyOverview(lang, summary, goal, ownTarget, defaults, { drill = false
             : figure.original.length && figure.original.join(" + ") !== figure.egp.display ? `≈ ${figure.egp.display}` : ""}</p>
         ${Object.keys(figure.amounts).map((currency) => {
           const weeks = figure.weekly.filter((row) => row.currency === currency);
-          return weeks.length > 1 ? html`<div><span class="ui-muted small" dir="ltr">${currency} · ${l("أسبوع", "Week")}</span>${columns(weeks.map((row) => ({ label: String(row.week + 1), value: Number(row.amount), text: `${row.amount} ${currency}` })), { title: `${label} · ${currency}`, lang })}</div>` : "";
+          return weeks.length > 1 ? html`<div><span class="ui-muted ui-small" dir="ltr">${currency} · ${l("أسبوع", "Week")}</span>${columns(weeks.map((row) => ({ label: String(row.week + 1), value: Number(row.amount), text: `${row.amount} ${currency}` })), { title: `${label} · ${currency}`, lang })}</div>` : "";
         })}
       </div>`)}
   </section>`;
@@ -285,7 +285,7 @@ ${rows.length
     ${n || more ? html`<nav class="row finance-pagination" aria-label="${L(lang, "صفحات الصفقات", "Deal pages")}">${n > 0 ? Kit.button({ href: pageLink(n - 1), variant: "quiet", label: L(lang, "الأحدث", "Newer") }) : ""}<span>${L(lang, "صفحة", "Page")} ${n + 1}</span>${more ? Kit.button({ href: pageLink(n + 1), variant: "quiet", label: L(lang, "الأقدم", "Older") }) : ""}</nav>` : ""}
   </section>`
   : counted || status || n ? guidedEmpty({ symbol: "funnel", title: L(lang, "مفيش صفقات هنا", "No deals here"), text: L(lang, "راجع الفترة أو اعرض كل الصفقات.", "Review the date range or show all deals."), href: n ? pageLink(0) : "/app/deals", label: n ? L(lang, "أول صفحة", "First page") : L(lang, "كل الصفقات", "All deals") }) : ""}
-<p class="muted small">${L(lang, "تقدر كمان تسجل الصفقة من صفحة الليد، أو تبعت للبوت مثلاً: صفقة L-0042 VIL-08 8.5 مليون عمولة 2%", "You can also record a deal from the lead's page, or send the bot a message like: deal L-0042 VIL-08 8.5M commission 2%")}</p>`
+<p class="muted ui-small">${L(lang, "تقدر كمان تسجل الصفقة من صفحة الليد، أو تبعت للبوت مثلاً: صفقة L-0042 VIL-08 8.5 مليون عمولة 2%", "You can also record a deal from the lead's page, or send the bot a message like: deal L-0042 VIL-08 8.5M commission 2%")}</p>`
     });
   });
 

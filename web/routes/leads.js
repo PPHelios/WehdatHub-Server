@@ -837,7 +837,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
       {
         title: `${Card.refLabel(lead.ref)} · ${Card.displayName(lead, lang)}`,
         nav: "leads",
-        body: html`<div class="record-page">${notice ? Kit.notice({ tone: status >= 400 ? "bad" : "info", text: notice, action: undoEvent
+        body: html`<div class="record-page">${notice ? Kit.notice({ tone: status >= 400 ? "bad" : "auto", text: notice, action: undoEvent
           ? html`<form method="post" action="${path}/undo" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="event" value="${undoEvent}">${Kit.button({ label: L(lang, "تراجع", "Undo"), variant: "quiet", size: "sm", icon: "undo" })}</form>`
           : "" }) : ""}
 ${V.leadHeader(lead, lang)}
@@ -954,7 +954,7 @@ ${Stages.WANTS_UNIT.includes(lead.kind) || requests.length
           const alertLabel = r.alerts_enabled
             ? html` · ${Kit.tag({ text: L(lang, "التنبيهات شغالة", "Alerts on"), tone: "ok", icon: "bell" })}`
             : html` · <span class="ui-muted">${elig.ok ? L(lang, "التنبيهات متوقفة", "Alerts paused") : missingAlertMsg(elig.missing, lang)}</span>`;
-          return html`<li data-request="${r.id}">${Card.requestSummary(r.filters, lang)} · <a href="/app/search?f=${SearchLink.encodeFilters(r.filters)}">🏠 ${r.matches.total} ${L(lang, "وحدة مناسبة", "fit now")}</a>${alertLabel}
+          return html`<li data-request="${r.id}">${Card.requestSummary(r.filters, lang)} · <a href="/app/search?f=${SearchLink.encodeFilters(r.filters)}">${icon("units", 15)} ${r.matches.total} ${L(lang, "وحدة مناسبة", "fit now")}</a>${alertLabel}
   ${r.alerts_enabled ? html`<form method="post" action="${path}/requests/alerts" class="inline">${hidden}<input type="hidden" name="request" value="${r.id}"><input type="hidden" name="enabled" value="0">${Kit.button({ label: L(lang, "وقّف التنبيهات", "Pause alerts"), variant: "quiet", size: "sm" })}</form>` : elig.ok ? html`<form method="post" action="${path}/requests/alerts" class="inline">${hidden}<input type="hidden" name="request" value="${r.id}"><input type="hidden" name="enabled" value="1">${Kit.button({ label: L(lang, "شغّل التنبيهات", "Resume alerts"), variant: "quiet", size: "sm" })}</form>` : ""}
   <form method="post" action="${path}/requests/fulfil" class="inline">${hidden}<input type="hidden" name="request" value="${r.id}">${Kit.button({ label: L(lang, "اتنفذ", "Fulfilled"), variant: "quiet", size: "sm", icon: "check" })}</form>
   <form method="post" action="${path}/requests/delete" class="inline" data-confirm="${L(lang, `تمسح الطلب «${Card.requestSummary(r.filters, lang)}»؟ مش هينفع ترجع.`, `Remove the request “${Card.requestSummary(r.filters, lang)}”? This can't be undone.`)}">${hidden}<input type="hidden" name="request" value="${r.id}">${Kit.button({ label: L(lang, "امسح", "Remove"), variant: "quiet", danger: true, size: "sm", icon: "trash" })}</form>
@@ -978,7 +978,7 @@ ${Stages.WANTS_UNIT.includes(lead.kind) || requests.length
     : html`<p class="muted">${L(lang, "مفيش طلب لسه. ضيف طلب وهبلغك أول ما تنزل وحدة تناسبه.", "No request yet. Add one and you'll hear when a unit that fits comes in.")}</p>`}
   ${requests.some((r) => r.matches.rows.length) ? shortlistBar(lang, { lead: Card.refLabel(lead.ref) }) : ""}
   ${requests.length < LeadRequests.MAX_REQUESTS
-    ? refineForm(null, lang, { action: `${path}/requests`, method: "post", hidden, summary: `➕ ${L(lang, "طلب جديد", "Add a request")}`, submit: L(lang, "حفظ الطلب", "Save the request"), clear: null })
+    ? refineForm(null, lang, { action: `${path}/requests`, method: "post", hidden, summary: html`${icon("plus", 16)} ${L(lang, "طلب جديد", "Add a request")}`, submit: L(lang, "حفظ الطلب", "Save the request"), clear: null })
     : ""}
 </section>`
   : ""}
@@ -1216,12 +1216,12 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     for (let d = 0; d < 7; d++) {
       const day = new Date(start.getTime() + d * 86400000 + 12 * 3600000);
       const key = Stages.toCairoLocal(day).slice(0, 10);
-      days.push(html`<section class="card" data-day="${key}"><h2>${new Date(day).toLocaleDateString(lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "short" })}</h2><div class="row">${PICK_HOURS.map((h) => html`${Kit.button({ href: `${path}?at=${key}T${String(h).padStart(2, "0")}:00#viewing`, label: html`${String(h).padStart(2, "0")}:00`, variant: "quiet", size: "sm" })}`)}</div></section>`);
+      days.push(html`<section class="ui-card" data-day="${key}"><h2>${new Date(day).toLocaleDateString(lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "short" })}</h2><div class="row">${PICK_HOURS.map((h) => html`${Kit.button({ href: `${path}?at=${key}T${String(h).padStart(2, "0")}:00#viewing`, label: html`${String(h).padStart(2, "0")}:00`, variant: "quiet", size: "sm" })}`)}</div></section>`);
     }
     return page(req, res, {
       title: L(lang, "اختار ميعاد المعاينة", "Pick the showing time"),
       nav: "leads",
-      body: html`<div class="row between"><h1>🗓️ ${L(lang, "اختار الميعاد", "Pick the time")}</h1>${Kit.button({ href: `${path}#viewing`, label: L(lang, "رجوع", "Back"), variant: "quiet", size: "sm" })}</div><p class="muted small">${L(lang, "بتوقيت القاهرة. الضغطة بترجعك للمعاينة بالميعاد ده، وتقدر تعدّله.", "Cairo time. A tap takes you back to the showing with that time; you can still change it.")}</p>${days}`
+      body: html`${pageHeading({ title: L(lang, "اختار الميعاد", "Pick the time"), glyph: "calendar", back: { href: `${path}#viewing`, label: L(lang, "رجوع", "Back") } })}<p class="muted ui-small">${L(lang, "بتوقيت القاهرة. الضغطة بترجعك للمعاينة بالميعاد ده، وتقدر تعدّله.", "Cairo time. A tap takes you back to the showing with that time; you can still change it.")}</p>${days}`
     });
   });
 

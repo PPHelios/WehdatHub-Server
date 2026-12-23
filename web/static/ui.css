@@ -1055,7 +1055,7 @@ main .ui-options [data-lang-switch] button { min-height:36px; padding:6px 12px; 
 .leadcard .lead-card-actions .lc-acts { gap:8px; }
 .clients-workspace .leadcard .lead-card-actions .lc-acts :is(.small, .sm) { min-height:40px; padding:8px 12px; }
 .leadcard .lc-main > .tags { align-items:center; margin:0; gap:8px 10px; }
-.leadcard .lc-main > .tags > .muted.small,
+.leadcard .lc-main > .tags > .muted.ui-small,
 .leadcard .lc-main .lead-source,
 .leadcard .lc-main .lead-followup > :is(.small, .sm) {
   display:inline-flex; align-items:center; gap:6px; font-size: var(--t-sm); line-height:1.5; min-width:0;
@@ -2410,3 +2410,4 @@ main .start-row { display: flex; align-items: flex-start; gap: var(--ui-2); }
   .workspace-filters[open] > .workspace-filters-panel { position: fixed; z-index: 35; inset-inline: 0; inset-block: auto 0; inline-size: auto; max-block-size: 82vh; padding: 16px 16px calc(12px + var(--bottom-safe)); border-radius: 22px 22px 0 0; transform-origin: bottom; }
   .workspace-filters-panel .sheet-actions { inset-block-end: calc(-12px - var(--bottom-safe)); }
 }
+.unit-sections > .acc.ui-options { padding: 0; }

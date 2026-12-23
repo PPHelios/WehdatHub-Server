@@ -239,7 +239,7 @@
           var shown = drawerBody.querySelectorAll("[data-unit]").length;
           if (shown && p.n > shown) {
             var note = document.createElement("p");
-            note.className = "muted small";
+            note.className = "muted ui-small";
             note.setAttribute("data-drawer-limit", "");
             note.textContent = lang === "en" ? "Showing " + shown + " of " + p.n + " matching units" : "معروض " + shown + " من " + p.n + " وحدة مطابقة";
             drawerBody.insertBefore(note, drawerBody.firstChild);
@@ -346,7 +346,7 @@
         var name = document.createElement("strong");
         name.textContent = lang === "en" ? p.name_en || p.name_ar : p.name_ar || p.name_en;
         var meta = document.createElement("span");
-        meta.className = "muted small";
+        meta.className = "muted ui-small";
         meta.textContent = [p.developer, p.district].filter(Boolean).join(" · ") + " · " + p.n;
         li.appendChild(name); li.appendChild(meta);
         var go = function () {

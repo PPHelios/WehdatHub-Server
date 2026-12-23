@@ -13,7 +13,7 @@ function approveCompoundForm(g, q, lang, csrf) {
   return html`<form method="post" action="/app/owner/places/${lead.id}/approve" class="stack" data-approve-place>
   <input type="hidden" name="_csrf" value="${csrf}">${also}
   <div class="row"><input name="name_en" value="${lead.name_en || ""}" dir="ltr" aria-label="${L(lang, "الاسم بالإنجليزي", "English name")}"><input name="name_ar" value="${lead.name_ar || ""}" placeholder="${L(lang, "الاسم بالعربي (اختياري)", "Arabic name (optional)")}" aria-label="${L(lang, "الاسم بالعربي", "Arabic name")}"></div>
-  ${lead.pin_link ? html`<p class="muted small" dir="ltr">📍 ${lead.pin_link}</p>` : ""}
+  ${lead.pin_link ? html`<p class="muted ui-small" dir="ltr">📍 ${lead.pin_link}</p>` : ""}
   <div class="row"><select name="area_id" required aria-label="${L(lang, "المنطقة", "Area")}"><option value="">${L(lang, "المنطقة (مطلوبة)", "Area (required)")}</option>${q.topAreas.map((a) => html`<option value="${a.id}">${a.name}</option>`)}</select>
   <select name="subzone_id" aria-label="${L(lang, "المنطقة الفرعية", "Sub-zone")}"><option value="">${L(lang, "منطقة فرعية (اختياري)", "Sub-zone (optional)")}</option>${q.subzones.map((a) => html`<option value="${a.id}">${a.name}</option>`)}</select></div>
   <input name="aliases" placeholder="${L(lang, "أسماء تانية (اختياري)", "Other names (optional)")}" aria-label="${L(lang, "أسماء تانية", "Other names")}">
@@ -42,17 +42,17 @@ function mergeForms(g, lang, csrf) {
   const also = g.items.filter((i) => i.id !== g.lead.id).map((i) => html`<input type="hidden" name="also" value="${i.id}">`);
   return g.matches.map((m) => html`<form method="post" action="/app/owner/${route}/${g.lead.id}/merge" class="row" data-merge-place>
   <input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="into" value="${m.id}">${also}
-  <span>${L(lang, "شبه", "Looks like")} <b dir="ltr">${m.name}</b>${m.path ? html` <span class="muted small" dir="ltr">(${m.path})</span>` : ""} ${Kit.tag({ text: `${Math.round(m.score * 100)}%` })}</span>
+  <span>${L(lang, "شبه", "Looks like")} <b dir="ltr">${m.name}</b>${m.path ? html` <span class="muted ui-small" dir="ltr">(${m.path})</span>` : ""} ${Kit.tag({ text: `${Math.round(m.score * 100)}%` })}</span>
   ${Kit.button({ type: "submit", variant: "quiet", icon: "link", label: L(lang, "هو نفسه", "Same place") })}</form>`);
 }
 
 function placesSection(q, lang, csrf) {
   return html`<div id="places"><h2>${L(lang, "أماكن مستنية", "Places waiting")}</h2>
-<p class="muted small">${L(lang, "كمبوندات ومناطق جديدة اقترحها البروكرز. الأسماء الشبه بعض متجمعة؛ اعتمد، أو اربط بمكان موجود، أو ارفض بسبب.", "New compounds and areas brokers suggested. Alike names are grouped; approve, link to an existing place, or reject with a reason.")}</p>
+<p class="muted ui-small">${L(lang, "كمبوندات ومناطق جديدة اقترحها البروكرز. الأسماء الشبه بعض متجمعة؛ اعتمد، أو اربط بمكان موجود، أو ارفض بسبب.", "New compounds and areas brokers suggested. Alike names are grouped; approve, link to an existing place, or reject with a reason.")}</p>
 ${q.groups.length
   ? html`<ul class="stack" data-places-waiting>${q.groups.map((g) => html`<li class="ui-card" data-place-group="${g.lead.id}">
   <b dir="ltr">${g.lead.name_en || g.lead.name_ar}</b> ${Kit.tag({ text: g.kind === "compound" ? L(lang, "كمبوند", "Compound") : L(lang, "منطقة", "Area") })} ${Kit.tag({ text: `${g.times_seen} ${L(lang, "مرة", "×")}` })}
-  ${g.items.length > 1 ? html`<p class="muted small" dir="ltr">${g.items.map((i) => i.name_en || i.name_ar).join(" · ")}</p>` : ""}
+  ${g.items.length > 1 ? html`<p class="muted ui-small" dir="ltr">${g.items.map((i) => i.name_en || i.name_ar).join(" · ")}</p>` : ""}
   ${mergeForms(g, lang, csrf)}
   ${g.kind === "compound" ? approveCompoundForm(g, q, lang, csrf) : approveAreaForm(g, q, lang, csrf)}
   ${rejectForm(g, lang, csrf)}</li>`)}</ul>`

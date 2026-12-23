@@ -83,7 +83,7 @@ ${error ? Kit.notice({ tone: "bad", text: error }) : ""}
   <label>${L(lang, "المصدر على الليدز المحوّلة", "Source label on converted leads")}<input name="source_label" maxlength="60" value="Cold Call"></label>
   <label>${L(lang, "توزيع افتراضي على", "Default assignee")}<select name="default_assignee_id"><option value="">${L(lang, "بدون توزيع (أو حسب عمود الملف)", "Unassigned (or from file column)")}</option>${brokers.map((b) => html`<option value="${b.id}">${b.name}</option>`)}</select></label>
   <input type="file" name="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
-  <p class="muted small" data-cc-limits>${L(lang, `الحد: ${LIMITS.rows.toLocaleString("en")} صف و ${LIMITS.mb} ميجا للملف. الملف الأكبر قسّمه لأكتر من شيت.`, `Limit: ${LIMITS.rows.toLocaleString("en")} rows and ${LIMITS.mb} MB per file. Split a bigger file into several sheets.`)}</p>
+  <p class="muted ui-small" data-cc-limits>${L(lang, `الحد: ${LIMITS.rows.toLocaleString("en")} صف و ${LIMITS.mb} ميجا للملف. الملف الأكبر قسّمه لأكتر من شيت.`, `Limit: ${LIMITS.rows.toLocaleString("en")} rows and ${LIMITS.mb} MB per file. Split a bigger file into several sheets.`)}</p>
   <label class="check"><input type="checkbox" name="skip_existing_leads" value="1" checked> ${L(lang, "عدّي الأرقام المتسجلة كليدز قبل كده", "Skip numbers already in CRM Leads")}</label>
   <label class="check"><input type="checkbox" name="skip_cross_sheet_dupes" value="1"> ${L(lang, "تخطي الأرقام الموجودة في قوائم مكالمات تانية", "Skip numbers already in other active sheets")}</label>
   <div data-pg-status hidden></div>

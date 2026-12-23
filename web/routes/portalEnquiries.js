@@ -64,7 +64,7 @@ function enquiryRow(e, brokers, lang) {
           ${Kit.button({ type: "submit", size: "sm", label: L(lang, "حوّل لليد", "Make a lead") })}
         </form>`;
   return html`<li class="ui-card portal-card" data-enquiry="${e.id}">
-    <p class="portal-head"><strong>${e.client_name || "—"}</strong> <span class="uc-pill tone-neutral">${e.portal}</span> <span class="ui-muted" dir="ltr">${when(e.created_at, lang)}</span></p>
+    <p class="portal-head"><strong>${e.client_name || "—"}</strong> ${Kit.tag({ text: e.portal })} <span class="ui-muted" dir="ltr">${when(e.created_at, lang)}</span></p>
     ${action}</li>`;
 }
 

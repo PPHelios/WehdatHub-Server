@@ -120,7 +120,7 @@ function factList(l, lang = "ar", { internal = true, overview = false, ownerProf
     const content = detail(name === "units" ? line.replaceAll(" ❔ ", ": ") : line);
     return html`<li>${name ? icon(name, 16) : ""}<span>${name && typeof content === "string" ? content.slice(content.indexOf(" ") + 1) : content}</span></li>`;
   };
-  const people = rest.filter((line) => /^(👤|📞|🤝) /u.test(line));
+  const people = rest.filter((line) => ["leads", "phone", "team"].includes(icons[line.split(" ", 1)[0]]));
   const more = rest.filter((line) => !people.includes(line));
   return html`${price ? html`<strong class="unit-price">${stripMarkdown(price)}</strong>` : ""}
     <h2>${headline}</h2>

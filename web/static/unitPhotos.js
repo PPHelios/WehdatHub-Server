@@ -156,7 +156,7 @@
       name.className = "grow";
       name.textContent = (i + 1) + ". " + nameOf(it);
       var st = document.createElement("span");
-      st.className = "muted small"; st.setAttribute("data-photo-state", "");
+      st.className = "muted ui-small"; st.setAttribute("data-photo-state", "");
       st.textContent = stateText(it);
       var up = document.createElement("button");
       up.type = "button"; up.className = "secondary"; up.setAttribute("data-move", "up"); up.textContent = "↑";

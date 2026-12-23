@@ -639,7 +639,7 @@
     bar.max = 1;
     bar.value = 0;
     var label = document.createElement("p");
-    label.className = "muted small";
+    label.className = "muted ui-small";
     label.textContent = UP.up;
     box.appendChild(bar);
     box.appendChild(label);

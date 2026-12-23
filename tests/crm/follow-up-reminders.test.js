@@ -65,7 +65,7 @@ test("a date with no time means 10:00 Cairo; the reminder comes at 10:00, not be
   const [n] = await reminders();
   expect(n).toMatchObject({ status: "sent", channel: "webpush", lead_id: l.id });
   expect(n.title).toContain("Sara (L-0001)");
-  expect(n.title).toContain("١٠:٠٠");
+  expect(n.title).toContain("10:00");
   expect(n.body).toContain("📝 ask about the budget");
   expect(sentTo("broker")).toHaveLength(0); // nothing on Telegram
   // Once only.

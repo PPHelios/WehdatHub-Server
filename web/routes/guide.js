@@ -369,8 +369,8 @@ function excelGuideContent(lang, assets) {
       <strong>⚠️ ${T(lang, ["للمراجعة:", "Review:"])}</strong>
       <p class="tight caption">${T(lang, ["وحدة شبه وحدة تانية موجودة جداً. تقدر تختار تحدث الوحدة القديمة ولا تضيفها كوحدة جديدة.", "Unit very similar to an existing one. You can choose whether to update the existing unit or add as new."])}</p>
     </div>
-    <div class="notice">
-      <strong>✔️ ${T(lang, ["متطابقة:", "Unchanged:"])}</strong>
+    <div class="ui-notice">
+      <strong>${T(lang, ["متطابقة:", "Unchanged:"])}</strong>
       <p class="tight caption">${T(lang, ["بياناتها زي اللي عندك بالظبط، الموقع بيفوّتها لوحده عشان يوفر وقتك.", "Identical to current inventory records. Safely skipped by default."])}</p>
     </div>
   </div>
