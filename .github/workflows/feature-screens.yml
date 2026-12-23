@@ -4,7 +4,7 @@ name: feature screens
 on:
   push:
     branches: ["release/feature-guides"]
-    paths: ["scripts/feature-screens/**", ".github/workflows/feature-screens.yml"]
+    paths: ["scripts/feature-screens/**", "web/landing/guides.js", ".github/workflows/feature-screens.yml"]
 permissions:
   contents: write
 jobs:
