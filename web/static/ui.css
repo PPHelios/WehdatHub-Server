@@ -2261,19 +2261,23 @@ details.ui-card.is-collapsible[open] > summary { margin-block-end: var(--ui-3); 
 }
 
 /* Home "Start here" (web/todayCards.js startRow): number, who and why, one button at the end of the line; the row opens for the rest. */
-main .start-row { display: flex; align-items: flex-start; gap: var(--ui-2); }
-.start-row > .grow { flex: 1; min-inline-size: 0; }
-.start-row > a.grow, .start-row > .grow > summary { display: flex; flex-direction: row; align-items: center; gap: 10px; min-block-size: 44px; }
+/* Head and main button share the first line, opened or not; the steps open under both, full width, two to a line. */
+main :is(#my-tasks, #start-here) .start-row { --start-go: 5.75rem; position: relative; display: block; }
+.start-row > .ui-btn { position: absolute; inset-block-start: 10px; inset-inline-end: 6px; inline-size: var(--start-go); padding-inline: 4px; justify-content: center; }
+.start-row > a.grow, .start-row > .grow > summary { padding-inline-end: calc(var(--start-go) + var(--ui-2)); }
+.start-row .ui-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); }
+.start-row .ui-row :is(form, .ui-btn) { inline-size: 100%; margin: 0; justify-content: center; }
+main .start-row > a.grow, .start-row > .grow > summary { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; min-block-size: 44px; }
 .start-row > .grow > summary { cursor: pointer; list-style: none; }
 .start-row > .grow > summary::-webkit-details-marker { display: none; }
-.start-row > .grow > summary::after { content: ""; width: 8px; height: 8px; flex: none; margin-inline: auto 4px; border-inline-end: 2px solid var(--muted); border-block-end: 2px solid var(--muted); rotate: 45deg; transition: rotate 0.22s var(--ease); }
+.start-row > .grow > summary::after { content: ""; width: 8px; height: 8px; flex: none; margin-block-start: 14px; margin-inline: auto 4px; border-inline-end: 2px solid var(--muted); border-block-end: 2px solid var(--muted); rotate: 45deg; transition: rotate 0.22s var(--ease); }
 [dir="rtl"] .start-row > .grow > summary::after { rotate: -45deg; }
 .start-row > .grow[open]:not([data-closing]) > summary::after { rotate: 225deg; }
 [dir="rtl"] .start-row > .grow[open]:not([data-closing]) > summary::after { rotate: 135deg; }
 @media (prefers-reduced-motion: reduce) { .start-row > .grow > summary::after { transition: none; } }
 .start-row .agenda-icon { font-weight: 700; }
 .start-row .agenda-icon + span { display: grid; gap: 2px; min-inline-size: 0; overflow-wrap: anywhere; }
-.start-row > .grow > .stack { gap: var(--ui-2); padding-block: var(--ui-2); padding-inline-start: 44px; }
+.start-row > .grow > .stack { gap: var(--ui-2); padding-block: var(--ui-2); }
 
 /* ---------- Shared form controls and opening rows: one look for every page, instead of the browser's own ---------- */
 /* The thin arrows (--arrow-down/left/right) are drawn once, in web/assets.js.
@@ -2335,6 +2339,10 @@ main .start-row { display: flex; align-items: flex-start; gap: var(--ui-2); }
 .record-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .record-page > * { margin-block: 0; }
 .record-page > .unit-sections:empty { display: none; }
+/* On a phone the unit's photo runs from edge to edge, like the app. The page itself has 16px at each side. */
+@media (max-width: 720px) {
+  .record-page > .unit-detail:has(.unit-overview-photos) { margin-inline: -16px; border-inline: 0; border-radius: 0; }
+}
 .bottom-bar { gap: 8px; padding: 8px; background: var(--card); border: var(--ui-hair); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .bottom-bar > .ui-btn { flex: 1 1 auto; min-inline-size: 0; }
 .bottom-bar > .ui-menu > summary { inline-size: 100%; min-block-size: 44px; }
