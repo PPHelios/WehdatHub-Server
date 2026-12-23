@@ -11,7 +11,7 @@ const TestRole = require("../lib/testRole");
 const ViewGuard = require("../lib/viewGuard");
 const express = require("express");
 const { loadAssets } = require("./assets");
-const { securityHeaders, sameOrigin, allowWebAnalytics } = require("./security");
+const { securityHeaders, sameOrigin } = require("./security");
 const Session = require("./session");
 const Audit = require("../services/audit");
 const RequestIds = require("../lib/requestIds");
@@ -47,13 +47,11 @@ function mountWeb(app, { pool, config }) {
   const solo = (s, lang, htmlText) => (s?.solo ? require("../lib/soloWording").soloPage(htmlText) : htmlText);
   const page = (req, res, opts, status = 200) => {
     const s = req.session;
-    const analyticsId = s?.broker && !s.broker.view_of && opts.scripts !== false ? config.webAnalyticsId : null;
-    if (analyticsId) allowWebAnalytics(res);
     const lang = opts.lang || (s ? (s.broker.preferred_lang === "en" ? "en" : "ar") : req.lang === "en" ? "en" : "ar");
     return res
       .status(status)
       .type("html")
-      .send(solo(s, lang, withCsrf(layout({ assets: assets.url, broker: s?.broker || null, csrf: s?.csrf || null, unread: s?.unread || 0, aiOff: s?.aiOff || [], planBanner: s?.planBanner || null, path: String(req.originalUrl || ""), ...opts, lang, analyticsId }), s?.csrf)));
+      .send(solo(s, lang, withCsrf(layout({ assets: assets.url, broker: s?.broker || null, csrf: s?.csrf || null, unread: s?.unread || 0, aiOff: s?.aiOff || [], planBanner: s?.planBanner || null, path: String(req.originalUrl || ""), ...opts, lang }), s?.csrf)));
   };
   // Behind the reverse proxy, req.ip is the client from X-Forwarded-For (rate limits); only that many hops are trusted.
   if (config.trustProxyHops > 0) app.set("trust proxy", config.trustProxyHops);

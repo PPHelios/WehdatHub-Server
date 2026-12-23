@@ -115,7 +115,6 @@ function loadConfig(env = process.env) {
     // Proxy hops in front of the app (req.ip = the client as the first trusted proxy saw it). 0 = none; prod default 1 (Traefik).
     trustProxyHops: Math.min(5, Math.max(0, int(env.TRUST_PROXY_HOPS, isProd ? 1 : 0))),
     publicBaseUrl,
-    webAnalyticsId: /^G-[A-Z0-9]{4,20}$/.test(env.WEB_ANALYTICS_ID || "") ? env.WEB_ANALYTICS_ID : null,
     bodyLimit: env.BODY_LIMIT || "512kb",
     whatsapp: {
       enabled: whatsappEnabled,
@@ -153,6 +152,7 @@ function loadConfig(env = process.env) {
       ssl:
         env.DATABASE_SSL === "true" ||
         (isProd && env.DATABASE_SSL !== "false" && !String(env.DATABASE_URL || "").includes("localhost")),
+      sslCa: String(env.DATABASE_SSL_CA || "").trim(),
       migrateOnBoot: env.MIGRATE_ON_BOOT !== "false"
     },
     flyer: {
