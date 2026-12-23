@@ -78,8 +78,8 @@ describe("the switch", () => {
     const m = await signIn(h, "manager");
     const res = await m.agent.get("/app/market");
     expect(res.status).toBe(200);
-    const home = await m.agent.get("/app/more");
-    expect(home.text).toContain('href="/app/market"');
+    const reports = await m.agent.get("/app/winloss"); // a tab of the reports pages, not a row of its own in the menu
+    expect(reports.text).toContain('href="/app/market"');
     // and off again: 404 at once
     await enable(h.AGENCY_A, false);
     expect((await m.agent.get("/app/market")).status).toBe(404);

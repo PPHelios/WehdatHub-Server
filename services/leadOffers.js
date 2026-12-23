@@ -7,6 +7,7 @@
 const Leads = require("./leads");
 const Notifications = require("../lib/notifications");
 const Store = require("../lib/listingStore");
+const Vis = require("../lib/visibility");
 const Card = require("../domain/leadCard");
 const Describe = require("../domain/describe");
 const Stages = require("../domain/leadStages");
@@ -124,7 +125,7 @@ async function remindEnding(pool, { now = new Date() } = {}) {
     const { rows } = await client.query(
       `SELECT o.id, o.amount, o.currency, o.unit_code, to_char(o.valid_until, 'YYYY-MM-DD') AS valid_until, l.id AS lead_id, l.ref, l.name, l.phones, l.stage, l.agency_id, l.assigned_broker_id, l.is_private
          FROM lead_offers o JOIN leads l ON l.id = o.lead_id AND l.agency_id = o.agency_id
-        WHERE o.status = 'open' AND o.reminded_at IS NULL AND o.valid_until BETWEEN $1::date AND $1::date + 1
+        WHERE ${Vis.allLeads()} AND o.status = 'open' AND o.reminded_at IS NULL AND o.valid_until BETWEEN $1::date AND $1::date + 1
         ORDER BY o.valid_until, o.id LIMIT ${BATCH} FOR UPDATE OF o SKIP LOCKED`,
       [today]
     );
