@@ -52,7 +52,7 @@ async function requestDeletion(pool, broker, { source, confirm, now = new Date()
         scope === "agency" ? "🗑️ Agency deletion request (owner)" : "🗑️ Account deletion request (account deactivated)",
         [broker.name, broker.role, rows[0]?.name].filter(Boolean).join(" · "),
         broker.phone_number ? `📞 ${broker.phone_number}` : null,
-        `From: ${src}. Erase within 30 days and confirm by email.`
+        `From: ${src}. Erase within 30 days; contact them on their mobile to confirm.`
       ].filter(Boolean).join("\n"),
       { category: "security", pool }
     ).catch(() => {});

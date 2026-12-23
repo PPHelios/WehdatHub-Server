@@ -83,6 +83,16 @@ const ERRORS = {
 const errorText = (code, lang) => (ERRORS[code] || ERRORS.forbidden)[lang === "en" ? 1 : 0];
 const when = (d) => (d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) : "—");
 
+function joinCard(broker, url, agencyName, lang) {
+  const wa = Phone.waMeUrl(broker.phone_number, Team.joinText(broker, url, agencyName));
+  return html`<section class="ui-card stack" data-join-link>
+  <div class="ui-card-head"><h2>${icon("link", 20)} ${L(lang, `دعوة لـ ${broker.name}`, `Invite for ${broker.name}`)}</h2></div>
+  <p>${L(lang, "الرقم ده عنده حساب خاص بيه. ابعتله اللينك؛ هينضم لفريقك بعد ما يوافق.", "This number has its own account. Send them the link; they join your team once they accept.")}</p>
+  <div class="row team-form-row">${Ui.field(L(lang, "لينك الدعوة", "Invite link"), html`<input readonly value="${url}" id="join-link" dir="ltr">`)} ${Kit.button({ type: "button", variant: "quiet", label: L(lang, "نسخ اللينك", "Copy link"), data: { copy: "#join-link" } })}</div>
+  ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته على واتساب", "Send on WhatsApp"), attrs: { target: "_blank", rel: "noopener noreferrer" } })}</p>` : ""}
+</section>`;
+}
+
 function linkCard(broker, url, agencyName, lang) {
   const wa = Phone.waMeUrl(broker.phone_number, Team.inviteText(broker, url, agencyName));
   return html`<section class="ui-card stack" data-start-link>
@@ -358,6 +368,7 @@ function register(web, { pool, page }) {
       return render(req, res, { notice: upgradeCard(lang, seats), invite: { name: String(req.body.name || "").slice(0, 80), phone: String(req.body.phone || "").slice(0, 20), role: req.body.role, lang: req.body.lang } }, 402);
     }
     if (r.error) return render(req, res, { notice: bad(r.error, lang), invite: { name: String(req.body.name || "").slice(0, 80), phone: String(req.body.phone || "").slice(0, 20), role: req.body.role, lang: req.body.lang } }, ["forbidden", "rank"].includes(r.error) ? 403 : 400);
+    if (r.pending) return render(req, res, { link: joinCard(r.broker, r.url, req.session.agency.name, lang) });
     const notice = Kit.notice({ tone: "ok", text: html`${r.created ? L(lang, `اتضاف ${r.broker.name}.`, `${r.broker.name} added.`) : L(lang, `${r.broker.name} رجع للفريق.`, `${r.broker.name} is back on the team.`)}${r.noBot ? html` ${errorText("no_bot", lang)}` : ""}` });
     return render(req, res, { notice, link: r.url ? linkCard(r.broker, r.url, req.session.agency.name, lang) : null });
   });

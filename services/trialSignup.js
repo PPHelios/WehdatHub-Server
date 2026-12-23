@@ -55,7 +55,16 @@ const isSignupToken = (t) => typeof t === "string" && /^su_[A-Za-z0-9_-]{20,60}$
 async function claimed(db, { phone, telegramId }) {
   const e164 = phone ? `+${phone}` : null;
   const { rows } = await db.query("SELECT phone_e164, telegram_id FROM trial_claims WHERE phone_e164 = $1 OR telegram_id = $2 LIMIT 1", [e164, telegramId ?? null]);
-  return rows[0] || null;
+  if (rows[0] || !phone) return rows[0] || null;
+  // One trial per number counts everyone who was ever on a trial team, not only whoever started it.
+  const { rows: seen } = await db.query(
+    `SELECT 1 FROM brokers b JOIN agencies a ON a.id = b.agency_id
+      WHERE a.trial_ends_at IS NOT NULL AND b.created_at <= a.trial_ends_at
+        AND (regexp_replace(COALESCE(b.former_phone, ''), '[^0-9]', '', 'g') = $1 OR (NOT b.is_active AND b.phone_normalized = $1))
+      LIMIT 1`,
+    [phone]
+  );
+  return seen.length ? { phone_e164: e164 } : null;
 }
 
 /**

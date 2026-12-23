@@ -145,7 +145,11 @@ async function invite(pool, manager, input = {}, opts = {}) {
     let old = found[0] || null;
     if (old && old.agency_id !== manager.agency_id) {
       // Someone who left another agency: the number moves to a new member here; an active one elsewhere stays theirs.
-      if (old.is_active) return { error: "phone_taken" };
+      if (old.is_active) {
+        // Their own account is live: nothing moves until they accept (services/teamJoin.js).
+        if (!(await Billing.seatAvailable(client, manager.agency_id))) return { error: "seats" };
+        return { pending: await require("./teamJoin").createInvite(client, manager, old, { name, role }) };
+      }
       await releaseNumber(client, old.id);
       old = null;
     }
@@ -179,6 +183,7 @@ async function invite(pool, manager, input = {}, opts = {}) {
     return { brokerId: rows[0].id, created: true };
   });
   if (result.error) return result;
+  if (result.pending) return { ok: true, pending: true, broker: { id: null, name, role, phone_number: digits, preferred_lang: lang }, url: result.pending, created: false, noBot: false };
   const { brokerId, created } = result;
   forgetWorkspace(manager.agency_id);
   const link = await startLinkFor(pool, manager, brokerId, opts);
@@ -277,9 +282,26 @@ async function leaveTeam(db, agencyId, brokerId) {
 /** The message a manager sends a new broker from their own WhatsApp: what WehdatHub is and the start link. */
 function inviteText(broker, url, agencyName) {
   const en = broker.preferred_lang === "en";
+  const also = appLinks(en);
   return en
-    ? `Hi ${broker.name}! ${agencyName} added you to WehdatHub, our units and clients assistant on Telegram.\n1. Install Telegram if you don't have it.\n2. Tap this link (works once, for 7 days): ${url}`
-    : `أهلاً ${broker.name}! ${agencyName} ضافك على WehdatHub، مساعد الوحدات والليدز بتاعنا على تيليجرام.\n1. نزّل تيليجرام لو مش عندك.\n2. دوس على اللينك ده (يشتغل مرة واحدة، لمدة 7 أيام): ${url}`;
+    ? `Hi ${broker.name}! ${agencyName} added you to WehdatHub, our units and clients assistant on Telegram.\n1. Install Telegram if you don't have it.\n2. Tap this link (works once, for 7 days): ${url}${also}`
+    : `أهلاً ${broker.name}! ${agencyName} ضافك على WehdatHub، مساعد الوحدات والليدز بتاعنا على تيليجرام.\n1. نزّل تيليجرام لو مش عندك.\n2. دوس على اللينك ده (يشتغل مرة واحدة، لمدة 7 أيام): ${url}${also}`;
+}
+
+/** The website and, once they are published, the phone apps: the last joining step on every invite. */
+function appLinks(en) {
+  const { APP_ANDROID_URL: android, APP_IOS_URL: ios } = process.env;
+  const lines = [`${en ? "Website" : "الموقع"}: ${require("../lib/links").appUrl("login")}`];
+  if (android) lines.push(`Android: ${android}`);
+  if (ios) lines.push(`iPhone: ${ios}`);
+  return `\n3. ${en ? "You can also sign in with your phone number here" : "وتقدر تدخل برقم موبايلك من هنا"}:\n${lines.join("\n")}`;
+}
+
+/** The message for someone who already has their own account: they sign in and accept. */
+function joinText(broker, url, agencyName) {
+  return broker.preferred_lang === "en"
+    ? `Hi ${broker.name}! ${agencyName} invited you to their team on WehdatHub.\n1. Open this link and sign in with your own number (the link lasts 7 days): ${url}\n2. Read what changes, then accept or decline.`
+    : `أهلاً ${broker.name}! ${agencyName} دعاك لفريقهم على WehdatHub.\n1. افتح اللينك ده وادخل برقمك (شغال 7 أيام): ${url}\n2. اقرأ إيه اللي هيتغير، وبعدين اقبل أو ارفض.`;
 }
 
 /**
@@ -382,4 +404,4 @@ async function setCollaboration(pool, owner, changes) {
   return { ok: true };
 }
 
-module.exports = { setTeamStyle, setCollaboration, INVITE_ROLES, ADD_ROLES, listTeam, teamBoard, startLinkFor, invite, deactivate, undoDeactivate, reactivate, remove, inviteText, changeRole, setTeamLeadRole, setTeam };
+module.exports = { setTeamStyle, setCollaboration, INVITE_ROLES, ADD_ROLES, listTeam, teamBoard, startLinkFor, invite, deactivate, undoDeactivate, reactivate, remove, inviteText, joinText, changeRole, setTeamLeadRole, setTeam };
