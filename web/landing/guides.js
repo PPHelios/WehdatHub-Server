@@ -93,7 +93,7 @@ module.exports = [
     [["من غير ما تدوّر في القوائم", "No digging through menus"], ["اسأل وخد الإجابة.", "Ask and get the answer."]],
     "daily-priorities", [
       step(["اسأل", "Ask"], ["اكتب أو سجّل سؤالك", "Type or record your question"], ["بالعربي أو الإنجليزي.", "In Arabic or English."], "ask"),
-      step(["الإجابة", "Answer"], ["«وراي إيه النهارده؟»", "“What’s due today?”"], ["متابعاتك ومعايناتك المسجّلة.", "Your recorded follow-ups and viewings."], "ask", ask("وراي إيه النهارده؟", "What is due today?"))
+      step(["الإجابة", "Answer"], ["«ورايا إيه النهارده؟»", "“What’s due today?”"], ["متابعاتك ومعايناتك المسجّلة.", "Your recorded follow-ups and viewings."], "ask", ask("ورايا إيه النهارده؟", "What's due today?"))
     ]),
   page("project-questions", "broker", ["اسأل عن المشروعات", "Project questions"],
     ["سؤال عن مشروع؟ اسأل وحدات هب", "A question about a project? Just ask"],
@@ -101,14 +101,14 @@ module.exports = [
     [["لو المعلومة مش متسجّلة هتعرف", "You’ll know when it isn’t recorded"], ["ساعتها ارجع للمطوّر قبل ما ترد على العميل.", "Then check with the developer before replying."]],
     "payment-plans", [
       step(["المشروعات", "Projects"], ["مشروعات المكتب", "Office projects"], ["كل مشروع ببياناته.", "Each with its records."], "catalogue", 'a[href*="/catalogue/projects/"]'),
-      step(["اسأل", "Ask"], ["«نظام السداد إيه؟»", "“What’s the payment plan?”"], ["اسأل باسم المشروع.", "Ask by project name."], "ask", ask("نظام السداد في وادي النخيل إيه؟", "What is the payment plan for Palm Valley?"))
+      step(["اسأل", "Ask"], ["«نظام السداد إيه؟»", "“What’s the payment plan?”"], ["اسأل باسم المشروع.", "Ask by project name."], "ask", ask("أنظمة سداد وادي النخيل إيه؟", "What payment plans does Palm Valley have?"))
     ]),
   page("client-search", "broker", ["البحث في العملاء", "Client search"],
     ["مين من عملائك ممكن ياخد الشقة دي؟", "Which of your clients could take this unit?"],
     ["اسأل عن المنطقة وعدد الأوض وشوف العملاء اللي طلبهم مناسب.", "Ask by area and bedrooms and see the clients whose requests fit."],
     [["وحدة جديدة؟ عندك مين تكلّمه", "New unit? You know who to call"], ["ابدأ بالعملاء اللي طلبوا حاجة زيها.", "Start with clients who asked for something like it."]],
     "buyer-matching", [
-      step(["اسأل", "Ask"], ["اسأل عن العملاء", "Ask about clients"], ["«مين بيدوّر على شقة ٣ غرف في الشيخ زايد؟»", "“Who wants a 3-bedroom apartment in Sheikh Zayed?”"], "ask", ask("مين بيدوّر على شقة ٣ غرف في الشيخ زايد؟", "Who is looking for a 3 bedroom apartment in Sheikh Zayed?"))
+      step(["اسأل", "Ask"], ["اسأل عن العملاء", "Ask about clients"], ["«مين من الليدز عايز ٣ أوض في أليجريا؟»", "“Which clients want 3 bedrooms in Allegria?”"], "ask", ask("مين من الليدز عايز ٣ أوض في أليجريا؟", "Which of my clients want 3 bedrooms in Allegria?"))
     ]),
   page("primary-resale", "broker", ["مشروعات وريسيل", "Primary and resale"],
     ["برايمري وريسيل من نفس المكان", "Primary and resale in one place"],
@@ -159,6 +159,6 @@ module.exports = [
     ["حدّد تارجت لكل بروكر وتابع اللي اتحقق خلال الشهر.", "Set a target per broker and follow progress through the month."],
     [["متستناش آخر الشهر", "Don’t wait for month end"], ["الحق الفرص المفتوحة بدري.", "Act on open opportunities early."]],
     "campaign-tracking", [
-      step(["التارجت", "Target"], ["تقدّم كل بروكر", "Each broker’s progress"], ["الصفقات والعمولة مقارنة بالتارجت.", "Deals and commission against target."], "dashboard", "tap:label[for=dash_tab-3]|#targets")
+      step(["التارجت", "Target"], ["تقدّم كل بروكر", "Each broker’s progress"], ["الصفقات والعمولة مقارنة بالتارجت.", "Deals and commission against target."], "dashboard", "tap:label[for=dash_tab-4]|#targets")
     ])
 ];

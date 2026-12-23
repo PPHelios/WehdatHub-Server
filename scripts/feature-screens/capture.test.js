@@ -59,6 +59,7 @@ test("capture", async () => {
     const made = await tryIt(`campaign ${name}`, async () => Campaigns.create(h.pool, await row("admin"), { name, platform, cost, startDate: day(-20), endDate: day(10) }));
     campaigns.push(made && made.campaign && made.campaign.id);
   }
+  await h.query("UPDATE listings SET confirmed_at = $1 WHERE code = 'A1040'", [old]);
   const leads = {};
   const people = [["mariam", "مريم أحمد", "01012345678"], ["nada", "ندى سامي", "01123456789"], ["ziad", "زياد هشام", "01234567890"], ["marwan", "مروان فؤاد", "01512345678"]];
   for (const [k, name, phone] of people) {
@@ -82,6 +83,7 @@ test("capture", async () => {
   await tryIt("project", async () => {
     pid = (await h.query("INSERT INTO projects (agency_id, name, name_en, district, city, status, notes) VALUES ($1,'وادي النخيل','Palm Valley','New Cairo','Cairo','selling','مقدم 10% وتقسيط على 6 سنين') RETURNING id", [h.AGENCY_A]))[0].id;
     await h.query("INSERT INTO project_offers (agency_id, project_id, area, bedrooms, price, down, years) VALUES ($1,$2,145,3,8000000,800000,6)", [h.AGENCY_A, pid]);
+    await h.query("INSERT INTO project_plans (agency_id, project_id, name, down_payment_pct, years, frequency, position) VALUES ($1,$2,'مقدم ١٠٪ على ٦ سنين',10,6,'quarterly',0)", [h.AGENCY_A, pid]);
   });
 
   const ref = leads.mariam && leads.mariam.ref;
