@@ -18,7 +18,7 @@ module.exports = [
     ]),
   page("buyer-matching", "broker", ["مطابقة الطلبات", "Buyer matching"],
     ["طلب العميل يفضل شغال حتى بعد المكالمة", "The request stays open after the call"],
-    ["مريم بتدوّر على شقة في الشيخ زايد، ولسه مفيش عندك وحدة تناسبها. سجّل طلبها وإحنا هننبهك.", "Mariam wants an apartment in Sheikh Zayed and you have nothing for her yet. Save the request and get an alert."],
+    ["مريم بتدوّر على شقة في أليجريا بالشيخ زايد، ولسه مفيش عندك وحدة تناسبها. سجّل طلبها وإحنا هننبهك.", "Mariam wants an apartment in Allegria, Sheikh Zayed and you have nothing for her yet. Save the request and get an alert."],
     [["كل وحدة جديدة ممكن ترجّعلك عميل", "A new listing can bring a client back"], ["التنبيه بيوصلك باسم العميل وتفاصيل الوحدة، لحد ٣٠ طلب لكل بروكر.", "The alert names the client and the unit, for up to 30 requests per broker."]],
     "viewing-calendar", [
       step(["الطلب", "Request"], ["سجّل طلب العميل", "Save the request"], ["اكتب اللي العميل عايزه زي ما قاله، واربطه بملفه.", "Write what the client wants in their words and link it to their file."], "requests"),
