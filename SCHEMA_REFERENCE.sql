@@ -2596,7 +2596,8 @@ CREATE TABLE IF NOT EXISTS public.wa_intake (
   attempts integer DEFAULT 0 NOT NULL,
   next_try_at timestamp with time zone DEFAULT now() NOT NULL,
   claimed_at timestamp with time zone,
-  done_at timestamp with time zone
+  done_at timestamp with time zone,
+  left_out boolean DEFAULT false NOT NULL
 );
 
 ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_pkey PRIMARY KEY (id);

@@ -2265,6 +2265,11 @@ main .start-row { display: flex; align-items: flex-start; gap: var(--ui-2); }
 .start-row > a.grow, .start-row > .grow > summary { display: flex; flex-direction: row; align-items: center; gap: 10px; min-block-size: 44px; }
 .start-row > .grow > summary { cursor: pointer; list-style: none; }
 .start-row > .grow > summary::-webkit-details-marker { display: none; }
+.start-row > .grow > summary::after { content: ""; width: 8px; height: 8px; flex: none; margin-inline: auto 4px; border-inline-end: 2px solid var(--muted); border-block-end: 2px solid var(--muted); rotate: 45deg; transition: rotate 0.22s var(--ease); }
+[dir="rtl"] .start-row > .grow > summary::after { rotate: -45deg; }
+.start-row > .grow[open]:not([data-closing]) > summary::after { rotate: 225deg; }
+[dir="rtl"] .start-row > .grow[open]:not([data-closing]) > summary::after { rotate: 135deg; }
+@media (prefers-reduced-motion: reduce) { .start-row > .grow > summary::after { transition: none; } }
 .start-row .agenda-icon { font-weight: 700; }
 .start-row .agenda-icon + span { display: grid; gap: 2px; min-inline-size: 0; overflow-wrap: anywhere; }
 .start-row > .grow > .stack { gap: var(--ui-2); padding-block: var(--ui-2); padding-inline-start: 44px; }

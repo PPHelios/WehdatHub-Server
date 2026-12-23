@@ -231,10 +231,11 @@ function startRow(it, n, { en, csrf, back }) {
     it.done === "contacted" ? html`${post("contacted", en ? "I reached them" : "كلمته")}${post("contacted", en ? "No answer" : "مردش", html`<input type="hidden" name="outcome" value="no_answer">`)}` : "",
     it.done === "follow_up" ? post("follow-up/done", en ? "Done" : "خلصت") : "",
     it.phone ? Kit.button({ href: `https://wa.me/${it.phone}`, label: en ? "WhatsApp" : "واتساب", icon: "chat", variant: "quiet", size: "sm", attrs: { target: "_blank", rel: "noopener" } }) : "",
+    it.done ? Kit.button({ href: `${lead}#follow-up`, label: en ? "Set follow-up" : "حدد متابعة", variant: "quiet", size: "sm" }) : "",
     Kit.button({ href: open, label: en ? "Open lead" : "افتح الليد", variant: "quiet", size: "sm" })
   ] : null;
   return html`<article class="ui-card task start-row" data-start="${it.id}">
-    ${steps ? html`<details class="grow"><summary>${head}</summary><div class="stack">${(it.details || []).map((line) => html`<span class="muted">${line}</span>`)}<div class="ui-row">${steps}</div></div></details>` : html`<a class="grow" href="${open}">${head}</a>`}
+    ${steps ? html`<details class="grow" data-ease="start"><summary>${head}</summary><div class="stack">${(it.details || []).map((line) => html`<span class="muted">${line}</span>`)}<div class="ui-row">${steps}</div></div></details>` : html`<a class="grow" href="${open}">${head}</a>`}
     ${Kit.button({ href: go, label: it.actionLabel, size: "sm", data: { "start-action": it.action } })}
   </article>`;
 }

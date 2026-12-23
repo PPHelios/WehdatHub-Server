@@ -35,7 +35,7 @@ test("late first, then new, then clients who reopened an offer; each lead once w
   await lead("New one", 3, "next_follow_up_at = NULL");
   await lead("Late showing", 4, "follow_up_kind = 'viewing', follow_up_status = 'open', next_follow_up_at = now() - interval '1 day'");
   const { items, more, summary } = await list();
-  expect(summary).toBe("2 late · 1 new · 1 interested");
+  expect(summary).toBe("4 clients are waiting for you");
   expect(items.map((i) => i.name)).toEqual(["Late and hot", "Late showing", "New one", "Hot one"]);
   expect(items.map((i) => i.action)).toEqual(["call", "result", "call", "call"]);
   expect(items.every((i) => i.reason && i.actionLabel)).toBe(true);
@@ -86,5 +86,5 @@ test("a new lead on the live card is not repeated, and the next ones take its pl
   const start = { kind: "people", items: [..."1234567"].map((n) => ({ kind: n < 6 ? "new" : "hot", ref: `L-${n}` })), more: 0 };
   const live = { kind: "countdown", items: [..."12345"].map((n) => ({ ref: `L-${n}` })) };
   expect(Daily().shown(start, live).items.map((i) => i.ref)).toEqual(["L-6", "L-7"]);
-  expect(Daily().shown(start, null).items).toHaveLength(5);
+  expect(Daily().shown({ ...start, lang: "en" }, null)).toMatchObject({ summary: "5 to start with, 7 due in total", items: { length: 5 } });
 });

@@ -744,6 +744,9 @@
       "unavailable": ["listing", "params"],
       "contactOf": ["broker", "agency"]
     },
+    "domain/reviewKind.js": {
+      "kindOf": ["text"]
+    },
     "domain/searchLink.js": {
       "MAX_TOKEN": "Number",
       "sanitizeFilters": ["input"],
@@ -2889,9 +2892,14 @@
       "purgeOld": ["pool", "params"],
       "group": ["rows"],
       "contentOf": ["message"],
-      "numberFor": ["broker"]
+      "numberFor": ["broker"],
+      "mayImport": ["broker"],
+      "UNITS_PER_FORWARD": "Number"
     },
     "services/reviewList.js": {
+      "closeLast": ["db", "broker", "source"],
+      "joins": ["db", "broker", "share", "now"],
+      "madeSince": ["db", "broker", "source", "since"],
       "add": ["pool", "broker", "params"],
       "list": ["pool", "broker"],
       "count": ["pool", "broker"],

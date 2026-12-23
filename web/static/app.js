@@ -2519,6 +2519,31 @@
   document.addEventListener("visibilitychange", refresh);
   window.addEventListener("pageshow", function (event) { if (event.persisted) refresh(); });
 })();
+// Rows that open smoothly (details[data-ease]): height and content ease in together and close a little faster; one row of a data-ease
+// group is open at a time. The same timing as the app (src/motion.ts). Without this script, or with reduced motion, they simply open.
+(function () {
+  "use strict";
+  var OPEN = { duration: 220, easing: "cubic-bezier(0.33, 1, 0.68, 1)" }, CLOSE = { duration: 150, easing: OPEN.easing };
+  var still = window.matchMedia("(prefers-reduced-motion: reduce)");
+  function set(d, open) {
+    var body = d.querySelector("summary + *");
+    if (d.easing) d.easing.cancel();
+    if (still.matches || !body || !body.animate) { d.open = open; d.removeAttribute("data-closing"); return; }
+    d.toggleAttribute("data-closing", !open);
+    if (open) d.open = true;
+    var full = { height: body.offsetHeight + "px", opacity: 1, overflow: "hidden", paddingBlock: getComputedStyle(body).paddingBlock }, none = { height: "0px", opacity: 0, overflow: "hidden", paddingBlock: "0px" };
+    var run = d.easing = body.animate(open ? [none, full] : [full, none], open ? OPEN : CLOSE);
+    run.onfinish = function () { d.easing = null; if (!open) { d.open = false; d.removeAttribute("data-closing"); } };
+  }
+  document.addEventListener("click", function (e) {
+    var s = e.target.closest && e.target.closest("details[data-ease] > summary");
+    if (!s) return;
+    e.preventDefault();
+    var d = s.parentNode, open = !d.open || d.hasAttribute("data-closing");
+    if (open) document.querySelectorAll('details[data-ease="' + d.getAttribute("data-ease") + '"][open]').forEach(function (other) { if (other !== d) set(other, false); });
+    set(d, open);
+  });
+})();
 // Shared menus close when you tap outside them.
 (function () {
   "use strict";

@@ -839,7 +839,7 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
 ], { open: Math.max(0, tab - (dataEntry ? 1 : 0)), cls: "import-sources" })}${cpScripts}</div>`;
   };
 
-  web.get("/import", (req, res) => importPage(req, res, importHub(req)));
+  web.get("/import", (req, res) => importPage(req, res, importHub(req, { tab: req.query.tab === "whatsapp" ? 1 : 0 })));
 
 
 

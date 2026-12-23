@@ -109,16 +109,7 @@ async function own(pool, viewer, now, lang) {
       action, actionLabel: L(lang, ...ACTION[action]), done: k.done
     };
   });
-  const n = (group) => people.filter((r) => KINDS[r.kind].group === group).length;
-  // A list that was cut at the read limit says "10+", never a smaller number as if it were the whole.
-  const many = (group, cut) => `${n(group)}${cut ? "+" : ""}`;
-  const summary = [
-    n("late") && L(lang, `${many("late", lateCalls.more || lateShowings.more || afterShowing.more)} متأخر`, `${many("late", lateCalls.more || lateShowings.more || afterShowing.more)} late`),
-    n("new") && L(lang, `${many("new", fresh.more)} جديد`, `${many("new", fresh.more)} new`),
-    n("hot") && L(lang, `${many("hot", hot.more)} مهتم`, `${many("hot", hot.more)} interested`),
-    n("today") && L(lang, `${many("today", showingsToday.more || callsToday.more)} النهارده`, `${many("today", showingsToday.more || callsToday.more)} today`)
-  ].filter(Boolean).join(" · ") || null;
-  return { kind: "people", summary, items, more: lateCalls.more || lateShowings.more || fresh.more ? 1 : 0 };
+  return { kind: "people", lang, items, more: [lateCalls, afterShowing, lateShowings, fresh, hot, showingsToday, callsToday].some((r) => r.more) ? 1 : 0 };
 }
 
 /** Late calls by broker, the most first; the button opens that broker's late leads, where they are moved. */
@@ -167,7 +158,11 @@ function shown(start, live) {
   const onCard = new Set(live?.kind === "countdown" ? (live.items || []).map((i) => i.ref) : []);
   const people = start.items.filter((i) => i.kind !== "new" || !onCard.has(i.ref));
   const items = trim(people);
-  return { ...start, items, more: Math.max(0, people.length - items.length) + start.more };
+  const total = `${people.length}${start.more ? "+" : ""}`; // a list cut at the read limit never says a smaller number as if it were all
+  const summary = !items.length ? null
+    : people.length > items.length ? L(start.lang, `ابدأ بـ ${items.length}، والمستني كله ${total}`, `${items.length} to start with, ${total} due in total`)
+      : L(start.lang, arCount(items.length, "عميل مستنيك", "عميلين مستنيينك", "عملاء مستنيينك"), items.length === 1 ? "1 client is waiting for you" : `${items.length} clients are waiting for you`);
+  return { ...start, summary, items, more: Math.max(0, people.length - items.length) + start.more };
 }
 
 module.exports = { forHome, shown, trim, MAX };

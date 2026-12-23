@@ -13,12 +13,17 @@ const Images = require("../lib/images");
 const Notifications = require("../lib/notifications");
 const ReviewList = require("./reviewList");
 const Phone = require("../domain/phone");
+const Authz = require("../lib/authz");
+const { DIVIDER } = require("../domain/chatParse");
+const { kindOf } = require("../domain/reviewKind");
 
 const MINUTE = 60 * 1000;
 const QUIET_MS = 8 * 1000; // no new message for this long: the batch is complete
 const MAX_WAIT_MS = 60 * 1000; // a broker who keeps forwarding still sees the first ones
 const STUCK_MS = 5 * MINUTE; // taken by a run that died (a restart)
 const MAX_TRIES = 4;
+const UNITS_PER_FORWARD = 20; // Haytham, Dec 23: more than this belongs in WhatsApp import
+const FORWARD_MS = 10 * MINUTE; // everything a broker sends within this time is one forward
 const PER_DAY = 2000; // messages a day per broker, far above real use
 const BATCH = 300;
 const PHOTO_LANES = 4; // photos at the same time, for all brokers together (load test of 2026-12-23)
@@ -96,7 +101,7 @@ async function receive(pool, body, { start = true } = {}) {
 
 /**
  * Messages in the order they were sent, as the items they most likely make: a second message, a 2-minute gap or a 16th photo starts a
- * new item, and so do photos after "photos, then their message". The broker can split and merge afterwards.
+ * new item, a separator line (🔻🔻🔻, ---) ends one and is not kept, and so do photos after "photos, then their message". The broker can split and merge afterwards.
  */
 function group(rows) {
   const out = [];
@@ -105,6 +110,11 @@ function group(rows) {
   for (const m of rows) {
     const at = new Date(m.sent_at).getTime();
     const photo = m.kind === "photo";
+    if (m.kind === "text" && DIVIDER.test(m.body.trim())) {
+      out.push({ divider: true, text: "", photos: 0, photosDone: false, rows: [m], at: new Date(at) });
+      cur = null;
+      continue;
+    }
     if (!cur || at - last > ReviewList.JOIN_MS || (m.body && cur.text) || (photo && (cur.photosDone || cur.photos === Images.MAX_PHOTOS))) {
       cur = { text: "", photos: 0, photosDone: false, rows: [], at: null };
       out.push(cur);
@@ -180,12 +190,42 @@ async function addItem(pool, broker, item) {
   return { lost, added: !out.joined }; // joined: the broker was already told about that item
 }
 
+/** Counts toward the limit: a unit, or photos with no message. A client's message, or one nobody can tell, never does. */
+const isUnit = (item) => !item.divider && (item.text ? kindOf(item.text) === "unit" : true);
+
+/**
+ * Which items of this batch pass the limit. Counted over the whole forward, not the batch: a long one arrives as several. What only
+ * completes the unit before it is kept, unless something was already left out in between.
+ */
+async function overLimit(pool, broker, items) {
+  const out = new Set();
+  if (!items.some(isUnit)) return out;
+  const since = new Date(Math.min(...items.map((i) => i.at.getTime())) - FORWARD_MS);
+  let used = (await ReviewList.madeSince(pool, broker, "whatsapp", since)).filter(isUnit).length;
+  let gap = (await pool.query("SELECT 1 FROM wa_intake WHERE broker_id = $1 AND left_out AND sent_at > $2 LIMIT 1", [broker.id, since.toISOString()])).rows.length > 0;
+  for (const [i, item] of items.entries()) {
+    if (!isUnit(item)) continue;
+    if (used < UNITS_PER_FORWARD) used++;
+    else if (i > 0 || gap || !(await ReviewList.joins(pool, broker, { source: "whatsapp", text: item.text, keys: item.rows.filter((r) => r.kind === "photo") }, item.at))) {
+      out.add(item);
+      gap = true;
+    }
+  }
+  return out;
+}
+
+/** Who has WhatsApp import: managers and data entry. Brokers forward the rest later. */
+const mayImport = (broker) => Authz.isManager(broker) || Authz.isDataEntry(broker);
+
 const L = (en, ar, english) => (en ? english : ar);
 /** One notification for the batch: how many wait, and plainly what did not make it. */
-async function tell(pool, broker, { added, lost, unread, full, id }) {
-  if (!added && !lost && !unread && !full) return;
+async function tell(pool, broker, { added, lost, unread, full, left, mixed, id }) {
+  if (!added && !lost && !unread && !full && !left.length) return;
   const en = broker.preferred_lang === "en";
+  const from = (left[0]?.text || "").replace(/\s+/g, " ").slice(0, 40);
   const notes = [
+    left.length && L(en, `خدنا أول ${UNITS_PER_FORWARD} وحدة. ${left.length} ما اتضافوش${from ? `، من أول «${from}»` : ""}. ${mayImport(broker) ? "الباقي حمّله من «استيراد من واتساب»." : "ابعت الباقي بعد 10 دقايق، 20 في المرة."}`, `We took the first ${UNITS_PER_FORWARD} units. ${left.length} were left out${from ? `, starting from “${from}”` : ""}. ${mayImport(broker) ? "Add the rest with WhatsApp import." : "Forward the rest in 10 minutes, 20 at a time."}`),
+    mixed && L(en, "المرة الجاية ابعت الوحدات لوحدها والعملاء لوحدهم.", "Next time, forward units and clients separately."),
     full && L(en, "القائمة وصلت 200 عنصر. احفظ أو شيل منها وابعت الباقي تاني.", "Your list reached 200 items. Save or remove some, then forward the rest again."),
     lost && L(en, `${lost} صور ما وصلتش. ابعتها تاني.`, `${lost} photos did not arrive. Forward them again.`),
     unread && L(en, `${unread} رسايل مش نص ولا صور، ومش بناخدها.`, `${unread} messages were not text or photos, so they were left out.`)
@@ -217,9 +257,25 @@ async function runOnce(pool, brokerId) {
   mine.sort((a, b) => new Date(a.sent_at) - new Date(b.sent_at) || Number(a.seq) - Number(b.seq));
   const other = mine.filter((r) => r.kind === "other");
   if (other.length) await finish(pool, other);
-  const sum = { added: 0, lost: 0, unread: other.length, full: false, id: `${mine[0].msg_id}:${mine[0].attempts}` };
-  for (const item of group(mine.filter((r) => r.kind !== "other"))) {
+  const sum = { added: 0, lost: 0, unread: other.length, full: false, left: [], mixed: false, id: `${mine[0].msg_id}:${mine[0].attempts}` };
+  const items = group(mine.filter((r) => r.kind !== "other"));
+  const over = await overLimit(pool, broker, items);
+  const kinds = new Set(items.map((i) => kindOf(i.text)));
+  sum.mixed = kinds.has("unit") && kinds.has("lead");
+  for (const item of items) {
     try {
+      if (item.divider) {
+        await ReviewList.closeLast(pool, broker, "whatsapp");
+        await finish(pool, item.rows);
+        continue;
+      }
+      if (over.has(item)) {
+        // Not saved, and its photos are never fetched: the originals are still in the broker's WhatsApp.
+        await pool.query("UPDATE wa_intake SET left_out = true WHERE msg_id = ANY($1::text[])", [item.rows.map((r) => r.msg_id)]);
+        await finish(pool, item.rows);
+        sum.left.push(item);
+        continue;
+      }
       const r = await addItem(pool, broker, item);
       sum.added += r.added ? 1 : 0;
       sum.lost += r.lost || 0;
@@ -263,4 +319,4 @@ async function purgeOld(pool, { now = new Date() } = {}) {
   return { waIntakePurged: r.rowCount };
 }
 
-module.exports = { receive, run, sweep, sweepJob, purgeOld, group, contentOf, numberFor };
+module.exports = { receive, run, sweep, sweepJob, purgeOld, group, contentOf, numberFor, mayImport, UNITS_PER_FORWARD };
