@@ -169,7 +169,7 @@ function homeShowings(pool, viewer, asked, viewingTab, now, brokerId = null, lim
  * newLeads = uncontacted leads created in the window (not a tile; the brief and the mobile client still read it).
  */
 /**
- * The "what needs attention" counts for a scope: one definition for the app's home (homeKpis) and the website's Today
+ * The "what needs attention" counts for a scope: one definition for the app's home (homeCounts) and the website's Today
  * list (web/todayCards.js), so both always show the same numbers.
  */
 async function attentionCounts(pool, viewer, now, scope) {
@@ -212,18 +212,35 @@ async function quietBrokers(pool, viewer, now, scope) {
   return rows[0].n;
 }
 
-async function homeKpis(pool, viewer, now, window, scope) {
-  const Leads = require("./leads");
-  const range = Leads.windowFilter(window, now);
-  const [t, newLeads] = await Promise.all([
-    attentionCounts(pool, viewer, now, scope),
-    Leads.listLeads(pool, viewer, { countOnly: true, ...homeLeadScope(viewer, scope), queue: "uncontacted", ...range }, { now }).then((r) => r.total)
-  ]);
+/** The lead counts behind the Home tiles, with the oldest item of the ones that show an age. */
+function tileTabs() {
+  const T = require("./leads").HOME_CALL_TABS;
   return {
-    calls: t.calls_today, overdue: t.overdue_calls, unassigned: t.unassigned, waiting: t.waiting, waitingOver24h: t.waitingOver24h, viewingsToday: t.viewings_today,
-    overdueViewings: t.overdue_viewings, uncontacted: t.uncontacted, noNextStep: t.no_next_step, newLeads,
-    hot: t.hot, afterViewing: t.after_viewing, quietBrokers: t.quiet_brokers
+    tabs: {
+      overdue_calls: T.overdue_calls, calls_today: T.calls_today, viewings_today: T.viewings_today, overdue_viewings: T.overdue_viewings,
+      hot: T.hot, after_viewing: { afterViewing: true }, no_next_step: { noNextStep: true },
+      unassigned: { queue: "unassigned" }, waiting: { queue: "waiting-over-1h" }, waitingOverDay: { queue: "delayed-first-contact" },
+      new_leads: { queue: "new-under-1h" }, stuck: { queue: "stuck" }, tomorrow: { queue: "viewings-tomorrow" }
+    },
+    oldest: { overdue_calls: "next_follow_up_at", after_viewing: "next_follow_up_at", hot: "hot_at", stuck: "last_activity_at", unassigned: "created_at", waiting: "created_at", new_leads: "created_at" }
   };
+}
+
+/** The app Home's lead counts, read once for both the tiles and the numbers: { tabs (as homeTiles reads them), quiet, kpi }. */
+async function homeCounts(pool, viewer, now, window, scope) {
+  const Leads = require("./leads");
+  const { tabs, oldest } = tileTabs();
+  const [t, quiet] = await Promise.all([
+    Leads.countTabs(pool, viewer, homeLeadScope(viewer, scope), {
+      ...tabs, uncontacted: { queue: "uncontacted" }, windowUncontacted: { queue: "uncontacted", ...Leads.windowFilter(window, now) }
+    }, { now, oldest }),
+    quietBrokers(pool, viewer, now, scope)
+  ]);
+  return { tabs: t, quiet, kpi: {
+    calls: t.calls_today, overdue: t.overdue_calls, unassigned: t.unassigned, waiting: t.waiting, waitingOver24h: t.waitingOverDay, viewingsToday: t.viewings_today,
+    overdueViewings: t.overdue_viewings, uncontacted: t.uncontacted, noNextStep: t.no_next_step, newLeads: t.windowUncontacted,
+    hot: t.hot, afterViewing: t.after_viewing, quietBrokers: quiet
+  } };
 }
 
 // Use the calendar's one-row-per-lead rule before paging the web agenda.
@@ -362,7 +379,7 @@ async function withLeadActions(pool, viewer, items, now, lens = {}) {
   return Promise.all(items.map(async (p) => {
     const q = p.id === "overdue" ? { ...Leads.HOME_CALL_TABS.overdue_calls, oldestFirst: "next_follow_up_at" } : QUEUE_OF[p.id];
     if (!q) return p;
-    const { rows } = await Leads.listLeads(pool, viewer, { oldestFirst: true, ...lens, ...q, limit: 1 }, { now });
+    const { rows } = await Leads.listLeads(pool, viewer, { oldestFirst: true, ...lens, ...q, limit: 1, noTotal: true }, { now });
     const l = rows?.[0];
     const times = l ? stamps.map((k) => l[k]).filter(Boolean).map((d) => new Date(d).getTime()) : [];
     const rec = p.id === "unassigned" && l ? await recommend(l.assigned_broker_id) : null;
@@ -404,7 +421,7 @@ const TILE_OPEN = {
 /**
  * The Home tiles for one scope: the only source for web and app (domain/urgency.js homeTiles decides the order and words).
  * Every count is the total of the list its tile opens, in the same scope. → { urgent, rest }
- * pre: what home() already read for this viewer (approvals, channels, leases, commissions), so it is not read twice.
+ * pre: what home() already read for this viewer (tabs, quiet, approvals, channels, leases, commissions), so it is not read twice.
  */
 async function homeTiles(pool, viewer, now = new Date(), asked = null, pre = {}) {
   const Leads = require("./leads");
@@ -419,20 +436,14 @@ async function homeTiles(pool, viewer, now = new Date(), asked = null, pre = {})
   }
   const manager = Authz.isManager(viewer);
   const lens = homeLeadScope(viewer, scope);
-  const T = Leads.HOME_CALL_TABS;
   const company = column === "company";
   const canTake = column === "me" && !manager && viewer.workspace?.brokersWorkSharedLeads === true
     && Authz.canClaimLead(viewer, { agency_id: viewer.agency_id, assigned_broker_id: null, stage: "new", is_private: false });
   const sourcesAllowed = (company || solo) && manager && (!viewer.workspace || Segments.allows(viewer.workspace, "sources"));
   const [tabs, claimable, quiet, approvals, channels, leaseSummary, commissions] = await Promise.all([
-    Leads.countTabs(pool, viewer, lens, {
-      overdue_calls: T.overdue_calls, calls_today: T.calls_today, viewings_today: T.viewings_today, overdue_viewings: T.overdue_viewings,
-      hot: T.hot, after_viewing: { afterViewing: true }, no_next_step: { noNextStep: true },
-      unassigned: { queue: "unassigned" }, waiting: { queue: "waiting-over-1h" }, waitingOverDay: { queue: "delayed-first-contact" },
-      new_leads: { queue: "new-under-1h" }, stuck: { queue: "stuck" }, tomorrow: { queue: "viewings-tomorrow" }
-    }, { now, oldest: { overdue_calls: "next_follow_up_at", after_viewing: "next_follow_up_at", hot: "hot_at", stuck: "last_activity_at", unassigned: "created_at", waiting: "created_at", new_leads: "created_at" } }),
+    pre.tabs !== undefined ? pre.tabs : Leads.countTabs(pool, viewer, lens, tileTabs().tabs, { now, oldest: tileTabs().oldest }),
     canTake ? Leads.countTabs(pool, viewer, {}, { claimable: { queue: "unassigned" } }, { now, oldest: { claimable: "created_at" } }) : null,
-    quietBrokers(pool, viewer, now, scope),
+    pre.quiet !== undefined ? pre.quiet : quietBrokers(pool, viewer, now, scope),
     company ? (pre.approvals !== undefined ? pre.approvals : approvalsCard(pool, viewer)) : null,
     sourcesAllowed ? (pre.channels !== undefined ? pre.channels : Intake.listForAgency(pool, viewer.agency_id)) : [],
     pre.leases !== undefined ? pre.leases : Leases.summary(pool, viewer, now, scope === "agency" || solo ? "agency" : scope),
@@ -553,11 +564,12 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
   const nextViewing = tasksOf({ ...personal, overdue: [] }).find((task) => task.kind === "viewing" && task.at && new Date(task.at) >= now) || null;
   // The home tiles are the list counts behind each tap (services/leads.js listLeads), so they match the list.
   // "Me" is the broker's view: its live card is the viewer's own new leads, not the ones waiting for a broker.
-  const [kpi, liveLeads, reminder] = await Promise.all([
-    homeKpis(pool, viewer, now, window, scope),
+  const [counts, liveLeads, reminder] = await Promise.all([
+    homeCounts(pool, viewer, now, window, scope),
     require("./liveLeads").forHome(pool, viewer, now, { own: scope === "me" && !solo }),
     scope === "me" ? null : reminderFor(pool, viewer, now).catch(Swallow.logged(pool, "today.reminder", null))
   ]);
+  const { kpi } = counts;
   const tomorrowViewings = nextDay?.rows[0].n;
   const intake = summarizeIntake(intakeChannels);
   const com = personal.commissions;
@@ -574,7 +586,7 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
   } : {};
   // The tiles: one list decided here for web and app (homeTiles). A failure is named in `failed`, never an empty "all clear".
   // The same leases scope homeTiles would ask for (the solo owner's tiles read the agency's).
-  const pre = { approvals, channels: intakeChannels, commissions: manager ? personal.commissions : null, ...(solo && scope !== "agency" ? {} : { leases: leaseSummary }) };
+  const pre = { tabs: counts.tabs, quiet: counts.quiet, approvals, channels: intakeChannels, commissions: manager ? personal.commissions : null, ...(solo && scope !== "agency" ? {} : { leases: leaseSummary }) };
   const tiles = await homeTiles(pool, viewer, now, scope, pre).catch(Swallow.logged(pool, "today.tiles", null));
   const ACTION_ID = { unassigned: "unassigned", waiting: "waiting-over-1h", new_leads: "new-leads", overdue_calls: "overdue" };
   const actionItems = tiles ? [...tiles.urgent, ...tiles.rest].filter((t) => ACTION_ID[t.key])
