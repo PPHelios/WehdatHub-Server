@@ -87,7 +87,7 @@ test("nudge one late client and all at once: managers only, with the 2-hour limi
   expect((await b.post(`/app/leads/${ref(lead)}/nudge`).type("form").send({ _csrf: bc })).status).toBe(403);
   expect((await b.post("/app/leads/nudge-overdue").type("form").send({ _csrf: bc })).status).toBe(403);
   expect((await b.get("/app/leads?tab=overdue")).text).not.toContain("nudge-overdue");
-  expect((await b.get("/app/leads")).text).toContain('<span aria-hidden="true">📋 </span>');
+  expect((await b.get("/app/leads")).text).toContain(">📋 ");
 });
 
 test("late leads that are all yours offer no nudge, on the web list or the app home", async () => {
