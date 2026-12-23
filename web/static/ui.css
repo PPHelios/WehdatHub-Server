@@ -2320,6 +2320,7 @@ main .start-row { display: flex; align-items: flex-start; gap: var(--ui-2); }
 .ui-scrollrow > * { flex: none; flex-wrap: nowrap; margin: 0; }
 @media (max-width: 720px) {
   .ui-scrollrow, .clients-workspace .lead-queues .lead-queue-filters { display: flex; flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
+  .ui-scrollrow > *, .ui-scrollrow > * > * { flex: none; max-inline-size: none; }
   .ui-scrollrow::-webkit-scrollbar, .lead-queue-filters::-webkit-scrollbar { display: none; }
   .clients-workspace .lead-queues .lead-queue-filters { inline-size: calc(100% + 32px); }
   .clients-workspace .lead-queues .scard { flex: 1 0 auto; flex-wrap: nowrap; padding: 6px 12px; }

@@ -973,7 +973,7 @@ test.each(["rtl", "ltr"])("photos open full screen, zoom with two fingers and cl
     await drag([{ x: 195, y: 250 }], [{ x: 195, y: 450 }]);
     await viewer.waitFor({ state: "hidden", timeout: 3000 });
     // The page shows the photo that was last on screen.
-    expect(await pg.locator(".car-track").evaluate((el) => Math.round(Math.abs(el.scrollLeft) / el.clientWidth))).toBe(3);
+    await pg.waitForFunction(() => { const el = document.querySelector(".car-track"); return Math.round(Math.abs(el.scrollLeft) / el.clientWidth) === 3; }, null, { timeout: 3000 });
   } finally {
     await ctx.close();
   }
