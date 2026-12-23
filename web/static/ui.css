@@ -861,7 +861,7 @@ main .workspace-filters .sheet-actions > :is(button,a) { flex:0 1 auto; min-inli
 :is(.ui-chip, .chipbar a, .ui-filter-links a, .ui-choice > span):is([aria-current="page"], [aria-pressed="true"]) :is(b, .unit-count) { background: var(--card); color: inherit; }
 @media (pointer: coarse) { :is(.ui-chip, .chipbar a, .ui-filter-links a, .ui-choice > span) { min-block-size: 44px; } }
 
-.clients-workspace :is(.leadcard,.bcard,.leadhead,[data-request],section.card,form.card,.empty) { border-radius:16px; border:var(--ui-hair); box-shadow:0 2px 5px color-mix(in srgb, var(--c-shade-green) 4%, transparent); }
+.clients-workspace :is(.leadcard,.bcard,.leadhead,[data-request],section.card,form.card) { border-radius:16px; border:var(--ui-hair); box-shadow:0 2px 5px color-mix(in srgb, var(--c-shade-green) 4%, transparent); }
 .clients-workspace .leadcard { align-items:flex-start; gap:10px; padding:16px; }
 .clients-workspace .leadcard .lc-main { flex:1 1 calc(100% - 40px); gap:7px; overflow-wrap:anywhere; }
 .clients-workspace .leadcard .lc-top { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; }
@@ -1871,11 +1871,11 @@ tr:first-child .ui-rank { background: var(--c-logo-gold-1); color: var(--logo-in
 @media (hover: hover) {
   .has-tabbar .scroll > table:not(.ui-table) tbody tr:hover { background: var(--table-hover); }
 }
-.has-tabbar :is(.ui-empty, .ui-guidance, .card.empty[data-empty]) {
+.has-tabbar :is(.ui-empty, .ui-guidance) {
   display: grid; justify-items: center; gap: 10px; padding: clamp(18px, 3vw, 30px) 16px;
   text-align: center; min-inline-size: 0; overflow-wrap: anywhere;
 }
-.has-tabbar :is(.ui-empty, .ui-guidance, .card.empty[data-empty]) > :is(p,span) {
+.has-tabbar :is(.ui-empty, .ui-guidance) > :is(p,span) {
   max-inline-size: 48ch; margin: 0; color: var(--muted); font-size: var(--t-sm);
 }
 .has-tabbar :is(.ui-empty, .ui-guidance) > .ico:first-child {
@@ -1883,7 +1883,6 @@ tr:first-child .ui-rank { background: var(--c-logo-gold-1); color: var(--logo-in
   background: var(--mint-fill); color: var(--mint);
 }
 .has-tabbar :is(.ui-empty,.ui-guidance) > strong { color: var(--ink); font-size: var(--t-body-ui); }
-.has-tabbar .card.empty[data-empty] > [data-retry] { margin: 0; }
 
 /* Create/edit forms and filter panels use one field treatment. */
 :is(.ui-form, main .workspace-filters) :where(input:not([type=checkbox],[type=radio],[type=hidden],[type=file],[type=range],[type=color]), select, textarea) {
@@ -1994,7 +1993,6 @@ main .today-info a.listrow { margin: 0; padding: 8px; background: transparent; }
 .bad-ink { color: var(--bad-ink); }
 .faq-item { margin-block-end: var(--ui-3); }
 .guide-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--ui-3); margin-block-end: var(--ui-3); }
-.notice.info { background: var(--accent-soft); color: var(--ink); border-color: color-mix(in srgb, var(--accent) 25%, transparent); }
 .cc-split { display: block; inline-size: 100%; block-size: 14px; border-radius: var(--ui-r-pill); overflow: hidden; }
 .cc-split-part { fill: var(--c-chart-1); }
 .cc-split-part[data-i="1"] { fill: var(--c-chart-2); }
