@@ -10,7 +10,7 @@ module.exports = {
   "كام شقة متاحة": [["عندنا كام شقة", "عدد الشقق المتاحة"], ["how many apartments are available", "number of available apartments"]],
   "كام فيلا في {area}": [["عندنا كام فيلا في {area}", "عدد الفلل في {area}"], ["villas count in {area}", "number of villas in {area}"]],
   "مشاريع في {area}": [["كمبوندات في {area}"], ["compounds in {area}"]],
-  "الوحدات اللي متحدثتش": [["وحدات محتاجة تأكيد"], ["units needing confirmation"]],
+  "الوحدات اللي متحدثتش": [["وحدات قديمة"], ["old units"]],
   "مكالمات النهارده": [["مين اكلم النهارده", "هتصل بمين النهارده"], ["today's calls"]],
   "مكالمات متأخرة": [[], ["calls overdue"]],
   "ملخص النهارده": [["ايه اللي حصل النهارده"], ["today's report"]],

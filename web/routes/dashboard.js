@@ -117,7 +117,7 @@ function recoveryCard(r, lang) {
     sub: L(lang, "أسباب الخسارة والليدز المهملة (14+ يوم بدون متابعة)", "Loss reasons & quiet leads (14+ days without follow-up)"),
     body: html`${UI.recordFacts([
       [L(lang, "مهملة (14+ يوم)", "Neglected (14+ days)"), String(r.neglected)],
-      [L(lang, "قدام شوية", "Future opportunity"), String(r.futureOpportunity)],
+      [L(lang, "فرصة مستقبلية", "Future opportunity"), String(r.futureOpportunity)],
       [L(lang, "اتفتحت تاني", "Reopened"), String(r.reopened)],
       [L(lang, "ما تمّتش", "Lost"), String(r.lostTotal)]
     ])}${reasons}`
@@ -162,7 +162,7 @@ function agencyPage(d, lang, { team = "", leasesCard = "", open = 0, unitWarning
     ["no-next-step", d.disciplineSummary?.totalNoNextStep, L(lang, "ليدز من غير خطوة جاية", "Leads without a next step"), `/app/leads?tab=no_next_step${q}`],
     ["overdue", d.overdue, L(lang, "مكالمات متأخرة", "Overdue calls"), `/app/leads?tab=overdue_calls${q}`],
     ["unassigned", d.unassigned, q ? L(lang, "ليدز من غير بروكر · كل الشركة", "Unassigned · whole agency") : L(lang, "ليدز من غير بروكر", "Leads with no broker"), "/app/leads?queue=unassigned"],
-    ["stale", d.units.stale, L(lang, "وحدات محتاجة تأكيد (21 يوم)", "Units to confirm (21 days)"), `/app/units?dashboard=review${q}`]
+    ["stale", d.units.stale, L(lang, "وحدات قديمة (21 يوم)", "Old units (21 days)"), `/app/units?dashboard=review${q}`]
   ].filter(([key]) => key !== "unassigned" || d.mode !== "solo" || d.unassigned > 0);
   const actionIcons = { waiting: "bell", "overdue-viewings": "calendar", uncontacted: "phone", "no-answer": "phone", "no-next-step": "clipboard", overdue: "phone", unassigned: "leads", stale: "units" };
   const maxStage = Math.max(0, ...Object.values(d.pipeline));
@@ -201,11 +201,11 @@ ${d.weekly && d.weekly.some(Boolean)
   })), lang) })
   : ""}
 </div>`],
-  [L(lang, "عملائي", "My clients"), html`<div class="agency-dashboard-overview">
+  [L(lang, "ليدزي", "My clients"), html`<div class="agency-dashboard-overview">
 ${d.conversion && d.conversion.total > 0 ? UI.card({ title: L(lang, "نسبة التحويل", "Conversion rate"), id: "conversion", sub: L(lang, "من الليدز اللي اتضافت في الفترة المختارة", "Of leads created in the selected period"), body: html`<p><strong dir="ltr">${d.conversion.rate}%</strong> <span class="muted">(${d.conversion.won} / ${d.conversion.total})</span></p>` }) : ""}
 ${UI.card({ title: L(lang, "المراحل دلوقتي", "Pipeline now"), id: "funnel", body: !maxStage ? guidedEmpty({
   symbol: "leads", title: L(lang, "ابدأ بأول ليد", "Start with your first lead"),
-  text: L(lang, "سجّل بيانات العميل وحدد ميعاد المتابعة عشان يظهر هنا.", "Add a contact to see their stage here, then schedule a follow-up."),
+  text: L(lang, "سجّل بيانات الليد وحدد ميعاد المتابعة عشان يظهر هنا.", "Add a contact to see their stage here, then schedule a follow-up."),
   href: "/app/leads/new", label: L(lang, "إضافة ليد", "Add a lead")
 }) : html`<ul class="ui-progs ui-stage-bars">${Stages.STAGES.map((s) => html`<li class="ui-prog" data-stage="${s}"><a href="/app/leads?tab=${s}${q}">${Stages.stageLabel(s, lang)}</a><b>${d.pipeline[s]}</b><progress aria-label="${Stages.stageLabel(s, lang)}" max="${maxStage}" value="${d.pipeline[s]}"></progress></li>`)}</ul>` })}
 ${leasesCard}
@@ -240,7 +240,7 @@ ${UI.card({ title: L(lang, "المراحل دلوقتي", "Pipeline now"), id: "
   href: from && to ? `/app/dashboard?from=${from}&to=${to}` : `/app/dashboard?days=${d.days}`, label: L(lang, "عرض الكل", "Show all")
 } : {
   symbol: "leads", title: L(lang, "ابدأ بأول ليد", "Start with your first lead"),
-  text: L(lang, "سجّل بيانات العميل وحدد ميعاد المتابعة عشان يظهر هنا.", "Add a contact to see their stage here, then schedule a follow-up."),
+  text: L(lang, "سجّل بيانات الليد وحدد ميعاد المتابعة عشان يظهر هنا.", "Add a contact to see their stage here, then schedule a follow-up."),
   href: "/app/leads/new", label: L(lang, "إضافة ليد", "Add a lead")
 }) : html`<ul class="ui-progs ui-stage-bars">${Stages.STAGES.map((s) => html`<li class="ui-prog" data-stage="${s}"><a href="/app/leads?tab=${s}${q}">${Stages.stageLabel(s, lang)}</a><b>${d.pipeline[s]}</b><progress aria-label="${Stages.stageLabel(s, lang)}" max="${maxStage}" value="${d.pipeline[s]}"></progress></li>`)}</ul>` })}
 ${d.coldCalls && (d.coldCalls.worked || d.coldCalls.converted || d.coldCalls.callbacks)
@@ -356,8 +356,8 @@ function pilotSwitchCard({ id, state, title, sub, legend, off, list, all, warnin
 // The forwarding number (services/waIntake.js).
 const forwardingSection = (f, lang) => pilotSwitchCard({
   id: "whatsapp-forwarding", state: f,
-  title: L(lang, "رقم استقبال الوحدات والعملاء", "Forwarding number"),
-  sub: L(lang, "اللي بيتبعت بيستنى في «مستني المراجعة» عند صاحبه", "What a broker forwards waits in their To review"),
+  title: L(lang, "رقم استقبال الوحدات والليدز", "Forwarding number"),
+  sub: L(lang, "اللي بيتبعت بيستنى في «رسايل واتساب» عند صاحبه", "What a broker forwards waits in their WhatsApp messages"),
   legend: L(lang, "مين يقدر يبعت للرقم؟", "Who can forward to the number?"),
   off: L(lang, "الرسايل اللي بتتبعت للرقم بتتساب.", "Messages forwarded to the number are ignored."),
   list: L(lang, "تجربة مع البروكرز المكتوبة أرقامهم تحت.", "A pilot with the brokers listed below."),

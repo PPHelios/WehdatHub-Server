@@ -69,7 +69,7 @@ function oldUnitsCard(c, en, csrf = "", back = "/app/") {
   const o = c.oldUnits;
   // Folds like the app's card: the arrow is the summary's own (app.css: details.card > summary).
   return html`<details class="ui-card" data-today-card="old-units" open>
-  <summary><h2>${en ? `Units to check (${o.total})` : `وحدات محتاجة تحديث (${o.total})`}</h2></summary>
+  <summary><h2>${en ? `Old units (${o.total})` : `وحدات قديمة (${o.total})`}</h2></summary>
   <div class="stack">
   <p class="muted">${en ? "Nobody has confirmed these for 21 days. Mark each one: still available, sold or archived." : "محدش أكدها بقالها 21 يوم. اختار لكل وحدة: لسه متاحة، اتباعت، أو أرشيف."}</p>
   <ul class="rows">${o.items.map((u) => html`<li><a class="listrow" href="${url(u.code)}"><span><b>${u.code}</b> · ${u.line}</span><span class="muted">${u.hidden ? (en ? "hidden" : "مخفية") : en ? `${u.days} days` : arCount(u.days, "يوم", "يومين", "أيام")}</span></a>${u.hidden ? "" : statusForm(u.code, en, csrf, back)}</li>`)}</ul>

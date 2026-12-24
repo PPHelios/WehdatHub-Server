@@ -107,6 +107,11 @@ ${table([L(lang, "الحدث", "Event"), L(lang, "مرات", "Times"), L(lang, "
       lead_created: L(lang, "تسجيل ليد", "Lead created")
     };
     return html`${kv([[L(lang, "المدفوع (ج.م)", "Paid in (EGP)"), data.paidInEgp], [L(lang, "تكلفة الذكاء (ج.م تقريبًا)", "AI cost (EGP, est.)"), data.aiEgp], [L(lang, "مكالمات الذكاء", "AI calls"), data.aiCalls], [L(lang, "شركات نشطة", "Active agencies"), data.agencies], [L(lang, "بروكرز نشطين", "Active brokers"), data.brokers], [L(lang, "وحدات جديدة", "New units"), data.units], [L(lang, "ليدز جديدة", "New leads"), data.leads], [L(lang, "أخطاء", "Errors"), data.errors]], lang)}
+${data.active ? html`<h3>${L(lang, "النشطين (أي استخدام، حتى التصفح)", "Active (any use, browsing too)")}</h3>
+${data.active.since ? html`<p class="muted ui-small">${L(lang, `التصفح بيتحسب من ${data.active.since}، فمتقارنش بأرقام قبل كده.`, `Browsing is counted from ${data.active.since}; don't compare with earlier numbers.`)}</p>` : ""}
+${table([L(lang, "الفترة", "Window"), L(lang, "أشخاص", "People"), L(lang, "شركات", "Agencies")], [["day", L(lang, "النهارده", "Today")], ["week", L(lang, "آخر 7 أيام", "Last 7 days")], ["month", L(lang, "آخر 30 يوم", "Last 30 days")]].map(([k, label]) => [label, num(data.active[k].people), num(data.active[k].agencies)]), lang)}` : ""}
+${data.history?.length ? html`<h3>${L(lang, "الإجراءات الأساسية بالشهر", "Main actions by month")}</h3>
+${table([L(lang, "الشهر", "Month"), L(lang, "مرات", "Uses")], data.history.map((r) => [r.month, num(r.uses)]), lang)}` : ""}
 ${adoption ? html`<h3>${L(lang, "استخدام المميزات", "Feature adoption")}</h3>
 <p class="muted ui-small">${L(lang, "الحسابات المفعّلة", "Enabled broker accounts")} ${num(adoption.enabled)}. ${L(lang, "الاستخدام المتكرر يغطي الفترة دي واللي قبلها.", "Repeat use means use in this period and the preceding period of the same length.")}</p>
 ${table([L(lang, "المميزة", "Feature"), L(lang, "بروكرز", "Brokers"), L(lang, "شركات", "Agencies"), L(lang, "استخدام متكرر", "Repeat brokers")],
@@ -136,6 +141,8 @@ ${kv(Object.entries(data.avgMs || {}).map(([k, v]) => [k, v]), lang)}
 ${kv(Object.entries(data.mediaP95Ms || {}).map(([k, v]) => [k, v]), lang)}
 <h3>${L(lang, "مراحل البحث بالصوت", "Voice search stages")}</h3>
 ${table([L(lang, "المرحلة", "Stage"), L(lang, "النتيجة", "Outcome"), L(lang, "العدد", "Count"), "p95 ms"], (data.voiceStages || []).map((x) => [x.stage, x.outcome, num(x.calls), x.p95_ms == null ? "—" : num(x.p95_ms)]), lang)}
+<h3>${L(lang, "سرعة الشاشات (الوقت لحد ما البيانات تظهر)", "Screen speed (time until data shows)")}</h3>
+${table([L(lang, "من", "From"), L(lang, "الشاشة", "Screen"), L(lang, "قياسات", "Samples"), "p50 ms", "p95 ms"], (data.screens || []).map((x) => [x.channel, x.screen || "—", num(x.sent), num(x.p50_ms), num(x.p95_ms)]), lang)}
 <h3>${L(lang, "الإجراءات", "Actions")}</h3>
 ${table([L(lang, "الإجراء", "Action"), L(lang, "مكالمات", "Calls"), L(lang, "فشل %", "Error %"), L(lang, "أخطاء", "Errors"), L(lang, "مرفوض", "Refusals"), "p50 ms", "p95 ms"], data.byAction.map((x) => [x.action, num(x.calls), x.errorPct == null ? "—" : `${x.errorPct}%`, num(x.failed), num(x.refused ?? 0), num(x.p50Ms), num(x.p95Ms)]), lang)}`;
   }

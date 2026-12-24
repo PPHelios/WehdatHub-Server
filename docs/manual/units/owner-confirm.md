@@ -11,8 +11,8 @@ updated: 2026-12-23
 
 المالك بيأكد إن الوحدة لسه متاحة من لينك خاص، من غير ما يعمل حساب.
 
-1. من «الوحدات» دوس «محتاجة تأكيد». هتلاقي اللي المالك رد عليها واللي محتاجة تأكيد.
-   ![محتاجة تأكيد](../_assets/owner-confirm--step-1.ar.webp)
+1. من «الوحدات» دوس «تأكيد المالك». هتلاقي اللي المالك رد عليها واللي محتاجة تأكيد.
+   ![تأكيد المالك](../_assets/owner-confirm--step-1.ar.webp)
 2. افتح الوحدة ودوس «اسأل المالك»، اعمل اللينك وابعته على واتساب. كلمته بالتليفون؟ دوس «اتأكدت بالتليفون» وخلاص.
    ![اسأل المالك](../_assets/owner-confirm--step-2.ar.webp)
 3. المالك بيختار: لسه متاحة، السعر اتغير، اتباعت، اتأجرت، أو وقفت العرض.
@@ -30,8 +30,8 @@ updated: 2026-12-23
 
 The owner confirms the unit is still available from a private link, with no account.
 
-1. In "Units", tap "To confirm". You see the units the owner answered and those that are due.
-   ![Units to confirm](../_assets/owner-confirm--step-1.en.webp)
+1. In "Units", tap "Owner confirmation". You see the units the owner answered and those that are due.
+   ![Owner confirmation](../_assets/owner-confirm--step-1.en.webp)
 2. Open the unit, tap "Ask the owner", make the link and send it on WhatsApp. Spoke by phone? Just tap "Confirmed by phone".
    ![Ask the owner](../_assets/owner-confirm--step-2.en.webp)
 3. The owner chooses: still available, the price changed, sold, rented, or paused.

@@ -71,7 +71,7 @@ function enquiryRow(e, brokers, lang) {
 /** The tab's content (inside the Leads page): the intro, the paste box and the enquiries. The owner's mute is in Settings. */
 function enquiriesPanel({ rows, brokers, lang, notice }) {
   return html`<div class="ui-form-col">${notice || ""}
-<p class="ui-muted portal-intro">${L(lang, "استفسارات Bayut وDubizzle وNawy. ضيف رقم العميل يتحول لليد، ولينك الإعلان بيتسجل في سجل الليد.", "Enquiries from Bayut, Dubizzle and Nawy. Add the lead's phone and it becomes a lead; the ad link is saved in the lead's log.")}</p>
+<p class="ui-muted portal-intro">${L(lang, "استفسارات Bayut وDubizzle وNawy. ضيف رقم الليد يتحول لليد، ولينك الإعلان بيتسجل في سجل الليد.", "Enquiries from Bayut, Dubizzle and Nawy. Add the lead's phone and it becomes a lead; the ad link is saved in the lead's log.")}</p>
 ${pasteBox(brokers, lang)}
 ${rows.length
   ? html`<ul class="portal-list">${rows.map((e) => enquiryRow(e, brokers, lang))}</ul>`

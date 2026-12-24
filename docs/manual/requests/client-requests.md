@@ -15,7 +15,7 @@ updated: 2026-12-20
    ![صفحة طلبات الليدز](../_assets/client-requests--step-1.ar.webp)
 2. دوس «طلب جديد».
    ![طلب جديد](../_assets/client-requests--step-2.ar.webp)
-3. اكتب المواصفات اللي العميل عايزها في «العميل عايز إيه؟».
+3. اكتب المواصفات اللي العميل عايزها في «الليد عايز إيه؟».
    ![مواصفات الطلب](../_assets/client-requests--step-3.ar.webp)
 4. لو الطلب لليد مسجّل، اكتب الكود أو الرقم في «الليد (اختياري): الكود أو الموبايل».
    ![ربط الليد](../_assets/client-requests--step-3.ar.webp)
@@ -26,7 +26,7 @@ updated: 2026-12-20
 
 ▶️ فيديو قصير: ![فيديو طلبات الليدز](../_assets/client-requests.ar.gif)
 
-**اللي بيحصل بعد كده:** أول ما تنزل وحدة مناسبة أو سعرها ينزل، هيوصلك تنبيه.
+**اللي بيحصل بعد كده:** لو الطلب فيه مكان ونوع وحدة وميزانية، أول ما تنزل وحدة مناسبة أو سعرها ينزل، هيوصلك تنبيه.
 
 **لو حصلت مشكلة**
 - لو شفت «مفيش طلبات مفتوحة.»: دوس «طلب جديد» وضيف أول طلب لعميلك.
@@ -52,7 +52,7 @@ At the end the request is saved under "Client requests" and you get an alert whe
 
 ▶️ Short video: ![Client requests video](../_assets/client-requests.en.gif)
 
-**What happens after:** You get an alert as soon as a matching unit is added or drops its price.
+**What happens after:** If the request has a place, a unit type and a budget, you get an alert as soon as a matching unit is added or drops its price.
 
 **If something goes wrong**
 - If you see no open requests: tap "New request" to add your first one.

@@ -72,7 +72,7 @@ function avatarCard(lang, url, notice) {
   ${msg ? Kit.notice({ tone: "auto", text: L(lang, ...msg), data: { "avatar-notice": notice } }) : ""}
   <div class="avatar-form">${url ? html`<img src="${url}" alt="" data-avatar-img>` : html`<span class="avatar-empty" data-avatar-none role="img" aria-label="${L(lang, "لسه مفيش صورة.", "No photo yet.")}">${require("../icons").icon("photos", 24)}</span>`}
   <form method="post" action="/app/settings/avatar" enctype="multipart/form-data" class="ui-row avatar-upload">
-    <input type="file" name="photo" accept="image/png,image/jpeg,image/webp" required>
+    <input type="file" name="photo" accept="image/png,image/jpeg,image/webp" aria-label="${L(lang, "صورتي", "My photo")}" required>
     ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "ارفع الصورة", "Upload photo") })}
   </form></div>
   ${url ? html`<form method="post" action="/app/settings/avatar/remove">${Kit.button({ type: "submit", variant: "quiet", danger: true, size: "sm", label: L(lang, "شيل الصورة", "Remove photo") })}</form>` : ""}
@@ -89,10 +89,10 @@ function brandSection(lang, agency, notice) {
   return html`<section class="ui-card stack" id="brand">
   <h2>${L(lang, "لوجو الشركة", "Agency logo")}</h2>
   ${notice || ""}
-  <p class="muted">${L(lang, "بيظهر للعملاء على صفحات الوحدات وجداول الدفع PDF مع اسم الشركة ورقم البروكر.", "Clients see it on unit pages and payment-schedule PDFs, with the agency's name and the broker's number.")}</p>
+  <p class="muted">${L(lang, "بيظهر لليدز على صفحات الوحدات وجداول الدفع PDF مع اسم الشركة ورقم البروكر.", "Clients see it on unit pages and payment-schedule PDFs, with the agency's name and the broker's number.")}</p>
   ${agency.logo_url ? html`<img class="logo" src="${Storage.photoUrl(agency.logo_url)}" alt="" data-agency-logo>` : html`<p class="muted" data-agency-logo="none">${L(lang, "لسه مفيش لوجو.", "No logo yet.")}</p>`}
   <form method="post" action="/app/settings/logo" enctype="multipart/form-data" class="row">
-    <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" required>
+    <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" aria-label="${L(lang, "لوجو الشركة", "Agency logo")}" required>
     ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "رفع اللوجو", "Upload logo") })}
   </form>
   ${agency.logo_url ? html`<form method="post" action="/app/settings/logo/remove" data-confirm="${L(lang, `تشيل لوجو الشركة؟ مش هينفع ترجع.`, `Remove the agency logo? This can't be undone.`)}">${Kit.button({ type: "submit", variant: "quiet", danger: true, size: "sm", label: L(lang, "شيل اللوجو", "Remove the logo") })}</form>` : ""}
@@ -140,7 +140,7 @@ function ownerAlertsCard(lang, settings, { signupOpen = false } = {}) {
   ];
   return html`<form method="post" action="/app/settings/owner-alerts" class="ui-card stack" id="owner-alerts" data-owner-alerts>
   <h2>${L(lang, "تنبيهات ليا", "Alerts to me")}</h2>
-  <p class="muted">${L(lang, "اختار التنبيهات اللي توصلك عن التطبيق نفسه (تيليجرام والإشعارات).", "Choose which alerts about the app itself reach you (Telegram and notifications).")}</p>
+  <p class="muted">${L(lang, "اختار التنبيهات اللي توصلك عن التطبيق نفسه (إشعارات الموقع والتطبيق).", "Choose which alerts about the app itself reach you (website and app notifications).")}</p>
   ${allOff ? Kit.notice({ tone: "bad", text: L(lang, "كل التنبيهات مقفولة. مش هيوصلك أي حاجة، حتى لو التطبيق وقع.", "Every alert is off. You will hear nothing, even if the app breaks."), data: { "owner-alerts-warning": "" } }) : ""}
   <label>${L(lang, "ابعتلي", "Send me")} <select name="minSeverity">${minOpts.map(([v, text]) => html`<option value="${v}"${settings.minSeverity === v ? html` selected` : ""}>${text}</option>`)}</select></label>
   ${OwnerAlerts.CATEGORIES.map((c) => switchField({ name: `on_${c.id}`, value: "1", send0: true, on: !settings.off.includes(c.id), lang, id: `oa-${c.id}`, label: html`${c[lang === "en" ? "en" : "ar"]} <span class="sev sev-${c.severity}">${OwnerAlerts.SEVERITY_LABELS[c.severity][en]}</span>` }))}
@@ -158,12 +158,12 @@ function languageCard(lang, { shareLang, shareSaved }) {
   <h2>${L(lang, "اللغة والشكل", "Language and theme")}</h2>
   <div class="ui-fields">
     <form class="ui-form stack" method="post" action="/app/settings/site-language" data-settings-language>
-      <label>${L(lang, "لغة الموقع ورسايل البوت", "Website and bot language")} <select name="lang">${opts(lang)}</select></label>
+      <label>${L(lang, "لغة الموقع والتنبيهات", "Website and alerts language")} <select name="lang">${opts(lang)}</select></label>
       ${Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ", "Save") })}
     </form>
     ${shareLang === null ? "" : html`<form class="ui-form stack" id="client-language" method="post" action="/app/settings/client-language" data-settings-language>
       <label>${L(lang, "لغة الوحدات اللي بتشاركها", "Language for units you share")} <select name="lang">${opts(shareLang)}</select></label>
-      <p class="ui-form-hint">${L(lang, "العميل بيشوف صفحة الوحدة باللغة دي.", "Clients see shared unit pages in this language.")}</p>
+      <p class="ui-form-hint">${L(lang, "الليد بيشوف صفحة الوحدة باللغة دي.", "Clients see shared unit pages in this language.")}</p>
       ${Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ", "Save") })}${shareSaved ? html`<span role="status">${L(lang, "اتحفظت.", "Saved.")}</span>` : ""}
     </form>`}
   </div>
@@ -352,8 +352,8 @@ ${crm ? "" : html`<section class="ui-card stack" id="delete-account">
   <div class="fbody">
   <p class="muted">${L(
     lang,
-    "الإشعار بيوصل على القناة اللي اخترتها. لو تيليجرام مش متوصل أو فشل، بيوصل على الموقع أو التطبيق. وكله بيتسجل في التنبيهات.",
-    "Each alert comes on the channel you choose. When Telegram is not linked or fails, it comes on the website or the app. All of them are kept in Alerts."
+    "الإشعار بيوصل على الموقع أو التطبيق زي ما تختار. وكله بيتسجل في التنبيهات.",
+    "Each alert comes on the website or the app, as you choose. All of them are kept in Alerts."
   )}</p>
   ${kinds.map((k) => notifyRow(k, policy, broker, lang))}
   </div></details>

@@ -256,9 +256,9 @@ async function build(pool, actor, { scope = null, brokerId = null, teamLeadId = 
       severity: "critical",
       priority: 90 + Math.min(15, counts.after_viewing),
       count: counts.after_viewing,
-      title: plural(userLang, counts.after_viewing, "عميل بعد المعاينة من غير متابعة", "عميلين بعد المعاينة من غير متابعة", "عملاء بعد المعاينة من غير متابعة", "عميل بعد المعاينة من غير متابعة", "client has no follow-up after viewing", "clients have no follow-up after viewing"),
-      detail: pick(userLang, "العميل شاف الوحدة ولسه متحددتش ليه خطوة جاية.", "These clients completed a viewing with no next step scheduled."),
-      actionLabel: pick(userLang, "تابع العملاء", "Follow up"),
+      title: plural(userLang, counts.after_viewing, "ليد بعد المعاينة من غير متابعة", "ليدين بعد المعاينة من غير متابعة", "ليدز بعد المعاينة من غير متابعة", "ليد بعد المعاينة من غير متابعة", "client has no follow-up after viewing", "clients have no follow-up after viewing"),
+      detail: pick(userLang, "الليد شاف الوحدة ولسه متحددتش ليه خطوة جاية.", "These clients completed a viewing with no next step scheduled."),
+      actionLabel: pick(userLang, "تابع الليدز", "Follow up"),
       href: `/app/leads${toQueryString({ tab: "after_viewing", ...sq })}`,
       screen: "LeadsList",
       params: { tab: "after_viewing", ...sq }
@@ -272,8 +272,8 @@ async function build(pool, actor, { scope = null, brokerId = null, teamLeadId = 
       severity: "critical",
       priority: 85 + Math.min(15, counts.overdue_calls),
       count: counts.overdue_calls,
-      title: plural(userLang, counts.overdue_calls, "مكالمة متأخرة مع عميل نشط", "مكالمتين متأخرين مع عملاء نشطين", "مكالمات متأخرة مع عملاء نشطين", "مكالمة متأخرة مع عميل نشط", "overdue call with an active client", "overdue calls with active clients"),
-      detail: pick(userLang, "عدى ميعاد المتابعة المحدد وممكن العميل يبرد أو يشتري من غيرك.", "Scheduled call time passed, risking lost momentum with active buyers."),
+      title: plural(userLang, counts.overdue_calls, "مكالمة متأخرة مع ليد نشط", "مكالمتين متأخرين مع ليدز نشطين", "مكالمات متأخرة مع ليدز نشطين", "مكالمة متأخرة مع ليد نشط", "overdue call with an active client", "overdue calls with active clients"),
+      detail: pick(userLang, "عدى ميعاد المتابعة المحدد وممكن الليد يبرد أو يشتري من غيرك.", "Scheduled call time passed, risking lost momentum with active buyers."),
       actionLabel: pick(userLang, "راجع المكالمات", "Review calls"),
       href: `/app/leads${toQueryString({ tab: "overdue_calls", ...sq })}`,
       screen: "LeadsList",
@@ -321,8 +321,8 @@ async function build(pool, actor, { scope = null, brokerId = null, teamLeadId = 
       severity: "warning",
       priority: 70 + Math.min(10, counts.no_next_step),
       count: counts.no_next_step,
-      title: plural(userLang, counts.no_next_step, "عميل من غير خطوة جاية", "عميلين من غير خطوة جاية", "عملاء من غير خطوة جاية", "عميل من غير خطوة جاية", "client with no next step", "clients with no next step"),
-      detail: pick(userLang, "عملاء مفتوحين ومفيش ليهم ميعاد متابعة جاي — ممكن يتنسوا.", "Open clients without a scheduled follow-up are easy to forget."),
+      title: plural(userLang, counts.no_next_step, "ليد من غير خطوة جاية", "ليدين من غير خطوة جاية", "ليدز من غير خطوة جاية", "ليد من غير خطوة جاية", "client with no next step", "clients with no next step"),
+      detail: pick(userLang, "ليدز مفتوحين ومفيش ليهم ميعاد متابعة جاي — ممكن يتنسوا.", "Open clients without a scheduled follow-up are easy to forget."),
       actionLabel: pick(userLang, "حدد الخطوة الجاية", "Set next steps"),
       href: `/app/leads${toQueryString({ tab: "no_next_step", ...sq })}`,
       screen: "LeadsList",
@@ -332,7 +332,7 @@ async function build(pool, actor, { scope = null, brokerId = null, teamLeadId = 
 
   if (staleUnits > 0) {
     const matchNote = staleMatched > 0
-      ? pick(userLang, ` (${staleMatched} منها بتطابق طلبات عملاء شغالين).`, ` (${staleMatched} match active client requests).`)
+      ? pick(userLang, ` (${staleMatched} منها بتطابق طلبات ليدز شغالين).`, ` (${staleMatched} match active client requests).`)
       : "";
     push({
       id: "stale_units",
@@ -359,15 +359,15 @@ async function build(pool, actor, { scope = null, brokerId = null, teamLeadId = 
       count: bottleneck.count,
       title: pick(
         userLang,
-        `${bottleneck.name} عنده ${bottleneck.count} من أصل ${bottleneck.total} عميل من غير خطوة جاية`,
+        `${bottleneck.name} عنده ${bottleneck.count} من أصل ${bottleneck.total} ليد من غير خطوة جاية`,
         `${bottleneck.name} holds ${bottleneck.count} of ${bottleneck.total} leads with no next step`
       ),
       detail: pick(
         userLang,
-        `${bottleneck.sharePct}% من العملاء اللي من غير متابعة متركزين عند شخص واحد.`,
+        `${bottleneck.sharePct}% من الليدز اللي من غير متابعة متركزين عند شخص واحد.`,
         `${bottleneck.sharePct}% of leads missing a next step are concentrated with one broker.`
       ),
-      actionLabel: pick(userLang, "راجع عملاء البروكر", "Review broker's leads"),
+      actionLabel: pick(userLang, "راجع ليدز البروكر", "Review broker's leads"),
       href: `/app/leads${toQueryString({ tab: "no_next_step", broker: bottleneck.brokerId })}`,
       screen: "LeadsList",
       params: { tab: "no_next_step", broker: bottleneck.brokerId }
@@ -453,9 +453,9 @@ async function build(pool, actor, { scope = null, brokerId = null, teamLeadId = 
       severity: "opportunity",
       priority: 55 + Math.min(5, counts.hot),
       count: counts.hot,
-      title: plural(userLang, counts.hot, "عميل مهتم جداً وقريب يقفل", "عميلين مهتمين جداً وقريبين يقفلوا", "عملاء مهتمين جداً وقريبين يقفلوا", "عميل مهتم جداً وقريب يقفل", "hot client ready to advance", "hot clients ready to advance"),
-      detail: pick(userLang, "عملاء في مراحل اهتمام عالية يستاهلوا أولوية النهارده.", "High-intent clients worth prioritizing today."),
-      actionLabel: pick(userLang, "افتح العملاء", "Open clients"),
+      title: plural(userLang, counts.hot, "ليد مهتم جداً وقريب يقفل", "ليدين مهتمين جداً وقريبين يقفلوا", "ليدز مهتمين جداً وقريبين يقفلوا", "ليد مهتم جداً وقريب يقفل", "hot client ready to advance", "hot clients ready to advance"),
+      detail: pick(userLang, "ليدز في مراحل اهتمام عالية يستاهلوا أولوية النهارده.", "High-intent clients worth prioritizing today."),
+      actionLabel: pick(userLang, "افتح الليدز", "Open clients"),
       href: `/app/leads${toQueryString({ tab: "hot", ...sq })}`,
       screen: "LeadsList",
       params: { tab: "hot", ...sq }

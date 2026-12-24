@@ -2,6 +2,7 @@
 // Telegram summary. Sources: operation_logs rows of the failure types below.
 "use strict";
 
+const { dueDay } = require("../lib/dailyAt");
 const { alertOwner } = require("../lib/errorReports");
 const { SEVERITIES, SEVERITY_SQL } = require("../lib/failureInfo");
 
@@ -64,12 +65,15 @@ async function summaryText(pool, now = new Date()) {
 function summaryJob() {
   return {
     name: "failures_daily",
-    everyMs: DAY,
-    run: async ({ pool, now }) => {
+    everyMs: 5 * 60 * 1000,
+    run: async ({ pool, now, watermark }) => {
       const at = now ? new Date(now) : new Date();
+      // 09:00 Cairo, catching up once if the server was down then.
+      const day = dueDay(at, watermark, 9);
+      if (watermark && !day) return { counts: { sent: 0 } };
       const text = await summaryText(pool, at);
       const sent = text ? await alertOwner(text, { category: "failures_digest", pool }) : false;
-      return { counts: { sent: sent ? 1 : 0 } };
+      return { counts: { sent: sent ? 1 : 0 }, watermark: { ...watermark, day } };
     }
   };
 }
