@@ -17,7 +17,8 @@ const Digest = require("../../services/dailyDigest");
 jest.setTimeout(90000);
 
 const NOW = new Date("2026-12-24T10:00:00Z");
-const PERIOD = { from: "2026-11-30T22:00:00Z", to: NOW.toISOString(), now: NOW };
+// Payments saved without a date get the real day, so the period has to reach the present.
+const PERIOD = { from: "2026-11-30T22:00:00Z", to: new Date(Date.now() + 60000).toISOString(), now: NOW };
 let h;
 let n = 0;
 let owner;
@@ -48,7 +49,7 @@ test("an older deal, a part payment and a late side add up in every number and i
   await Money.command(h.pool, owner, deal.id, { action: "set_due_date", dueOn: "2026-12-10" }, NOW);
   const dates = await h.query("SELECT due_on::text FROM deal_money_balances WHERE deal_id = $1", [deal.id]);
   expect(dates.map((d) => d.due_on)).toEqual(["2026-12-10", "2026-12-10"]); // one date covers both sides
-  const paid = await Money.command(h.pool, owner, deal.id, { action: "collect", balanceId: await sideOf(deal.id, "buyer"), amount: "60000", receivedOn: "2026-12-12", idem: "view-buyer-1" }, NOW);
+  const paid = await Money.command(h.pool, owner, deal.id, { action: "collect", balanceId: await sideOf(deal.id, "buyer"), amount: "60000", onDate: "2026-12-12", idem: "view-buyer-1" }, NOW);
   expect(paid.ok).toBe(true);
 
   const late = await View.view(h.pool, owner, { ...PERIOD, view: "late" });
@@ -175,7 +176,8 @@ test("two teams are compared side by side, with late collections and the lead's 
   await Money.command(h.pool, owner, deal.id, { action: "receive_all", idem: "teams-all-1" }, NOW);
   const late = await resale();
   await Money.command(h.pool, owner, late.id, { action: "set_due_date", dueOn: "2026-12-10" }, NOW);
-  const { commission } = await Dash.agencyDashboard(h.pool, owner, { webTrends: true, days: 30, now: NOW });
+  // Deals are stamped with the database's real time, so read the dashboard just after the present.
+  const { commission } = await Dash.agencyDashboard(h.pool, owner, { webTrends: true, days: 30, now: new Date(Date.now() + 60000) });
   expect(commission.teams).toMatchObject([
     { id: h.BROKERS.colleague.id, members: 2, deals: 1, commission: 100000, late: 100000 },
     { id: h.BROKERS.admin.id, members: 1, deals: 0, commission: 0, late: 0 }
