@@ -179,14 +179,18 @@ Web sign-in has no shared secret to rotate: tokens and sessions are random and s
 
 ## 6. Reading `operation_logs`
 
-`operation_logs` is append-only. The privacy job rolls up usage and search details after 90 days. The failure digest reads the previous 24 hours without changing audit records.
+`operation_logs` is append-only, with one exception below. The privacy job rolls up usage and search details after 90 days, and also turns `tg_outbound`, `web_failed`, `app_failed` and `unit_write_refused` rows older than 90 days into daily counts (`log_daily_summary`) and removes them. It also removes read notifications after 90 days, any notification after 180 days (never one still waiting to be sent) and emptied inbound rows after 180 days.
+
+The site is checked from outside every 15 minutes by `.github/workflows/health.yml` (GitHub emails on failure; add the `ALERT_BOT_TOKEN` and `ALERT_CHAT_ID` repository secrets for a Telegram message too). GitHub can start scheduled runs late and pauses them after 60 days without repository activity.
+
+The privacy job rolls up usage and search details after 90 days. The failure digest reads the previous 24 hours without changing audit records.
 
 The owner board Overview shows unique enabled brokers and agencies using Search, web/mobile unit saves, web import apply, mobile WhatsApp import saves, and lead creation. Repeat brokers used the same feature in the selected period and the preceding period of the same length. These counts use first-party records.
 
 Mobile product analytics uses the existing Firebase SDK when enabled for the app's Firebase project. Selected share/contact events go directly to Google Analytics with a server fallback when the SDK is unavailable. The in-product import report still uses server events. Verify Android and iOS in Firebase DebugView, and verify crash delivery from signed release builds separately. The website loads no third-party analytics script; its use is counted on our own server (`usage_events`). Product events use fixed event names, codes and counts. Keep client details and free text out of Analytics.
 
 
-Every operation writes one row (success or failure): `agency_id`, `broker_id`, `listing_code`, `operation_type`, `status`, `error_code`, timings (`total_duration_ms`, `gemini_ms`, `db_ms`, …), tokens, `model_used`, `estimated_cost_usd`, `metadata` (JSON), `created_at`. **Never delete or truncate it**; it is the audit trail and the AI quota reads it.
+Every operation writes one row (success or failure): `agency_id`, `broker_id`, `listing_code`, `operation_type`, `status`, `error_code`, timings (`total_duration_ms`, `gemini_ms`, `db_ms`, …), tokens, `model_used`, `estimated_cost_usd`, `metadata` (JSON), `created_at`. Apart from the four row types above, **never delete or truncate it**; it is the audit trail and the AI quota reads it.
 
 Useful `operation_type` values: `search_query` (`metadata.channel` text|voice|web), `search_parse`, `listing_extraction`, `audio_transcription`, `lead_update` (AI calls with tokens and cost; `metadata.free` = not charged on its own), `search_action`, `client_command` (one per charged user action, `services/aiCharge.js`), `draft_review`, `draft_commit`, `listing_edit`, `listing_price_update`, `listing_status_*`, `wa_outbound` (every WhatsApp send), `tg_outbound` (every Telegram send: free, never in the credits), `web_login_link`, `web_login`, `web_login_telegram` (the website opened from the bot), `web_unit_create`, `web_unit_edit`, `web_unit_extract`, `web_import_plan`, `web_import_apply`, `web_bulk_edit`, `share_opened`. Release 3: `lead_capture` and `lead_import` (outcome and `L-` reference only, never a name or phone), `web_lead_extract`, `crm_job_<name>` (one row per scheduler run), `bulk_excel_import` (WhatsApp Excel upload), `command_inventory_stats`.
 

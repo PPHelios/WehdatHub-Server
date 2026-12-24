@@ -125,6 +125,49 @@
     var msg = by || (e.target && e.target.getAttribute && e.target.getAttribute("data-confirm"));
     if (msg && !window.confirm(msg)) e.preventDefault();
   });
+  // Taps (call, WhatsApp, share) and how long the main pages take to show, counted on our server (web/routes/beacon.js).
+  function beacon(events) {
+    if (!meta) return;
+    try {
+      fetch("/app/beacon", {
+        method: "POST",
+        credentials: "same-origin",
+        keepalive: true,
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": meta.content },
+        body: JSON.stringify({ events: events })
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  var TAPS = [
+    ['a[href^="tel:"]', "call_tap"],
+    ['a[href*="wa.me/"], [data-wa-base]', "whatsapp_tap"],
+    ["[data-share-media]", "unit_share"],
+    ["[data-share-image]", "flyer_share"]
+  ];
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest) return;
+    for (var i = 0; i < TAPS.length; i++) if (e.target.closest(TAPS[i][0])) return beacon([{ event: TAPS[i][1] }]);
+  }, true);
+  document.addEventListener("submit", function (e) {
+    if (e.target.matches && e.target.matches("[data-share-form]")) beacon([{ event: "unit_share" }]);
+  }, true);
+  // Every page slower than 3 seconds, and 1 in 10 of the others.
+  var SCREENS = [[/^\/app\/?$/, "home"], [/^\/app\/units\/?$/, "units"], [/^\/app\/units\/[^/]*\d[^/]*$/, "unit"], [/^\/app\/leads\/?$/, "leads"], [/^\/app\/leads\/[^/]*\d[^/]*$/, "lead"], [/^\/app\/search\/?$/, "search"]];
+  var screen = SCREENS.filter(function (s) { return s[0].test(location.pathname); })[0];
+  if (screen && window.performance && performance.getEntriesByType) {
+    var paint = 0;
+    try {
+      new PerformanceObserver(function (l) { var all = l.getEntries(); paint = all[all.length - 1].startTime; }).observe({ type: "largest-contentful-paint", buffered: true });
+    } catch (e) {}
+    window.addEventListener("load", function () {
+      setTimeout(function () {
+        var nav = performance.getEntriesByType("navigation")[0];
+        if (!nav) return;
+        var ms = Math.round(Math.max(paint, nav.loadEventEnd));
+        if (ms > 3000 || Math.random() < 0.1) beacon([{ event: "screen_load", ms: ms, meta: { screen: screen[1] } }]);
+      }, 1000);
+    });
+  }
   // Script errors from our own files go to the server (lib/errorReports.js), at most 5 per page.
   var sentErrors = 0;
   function reportError(message, file, line, stack) {

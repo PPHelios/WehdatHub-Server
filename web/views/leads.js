@@ -20,8 +20,10 @@ const { assignee } = require("./assignee");
 const { L } = require("../../lib/copy");
 const sel = (on) => (on ? raw(" selected") : "");
 const chk = (on) => (on ? raw(" checked") : "");
-const when = (d, lang) =>
-  d ? new Date(d).toLocaleString(lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+const WHEN_OPTS = { timeZone: "Africa/Cairo", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" };
+const WHEN_EN = new Intl.DateTimeFormat("en-GB", WHEN_OPTS);
+const WHEN_AR = new Intl.DateTimeFormat("ar-EG-u-nu-latn", WHEN_OPTS);
+const when = (d, lang) => (d ? (lang === "en" ? WHEN_EN : WHEN_AR).format(new Date(d)) : "");
 const leadPath = (lead, sub = "") => `/app/leads/${Card.refLabel(lead.ref)}${sub}`;
 
 // Same colours as the app's stageTone (components/LeadCard.tsx).

@@ -32,6 +32,7 @@ const PRIVATE = [
   require("./join"),
   require("./passkeys"),
   require("./usage"),
+  require("./beacon"),
   require("./dashboard"),
   require("./searchReview"),
   require("./map"),

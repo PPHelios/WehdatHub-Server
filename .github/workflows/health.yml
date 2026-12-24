@@ -1,0 +1,29 @@
+# Outside check: is the live site up? Fails (GitHub emails the owner) after 3 tries a minute apart; also messages
+# Telegram when the ALERT_BOT_TOKEN and ALERT_CHAT_ID secrets exist. The log says up or down only (public repo).
+name: health
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Ask the site for its health
+        id: check
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS -o /dev/null --max-time 20 https://wehdathub.com/health; then echo "up"; exit 0; fi
+            [ "$i" -lt 3 ] && sleep 60
+          done
+          echo "down"; exit 1
+      - name: Tell Telegram
+        if: failure()
+        env:
+          TOKEN: ${{ secrets.ALERT_BOT_TOKEN }}
+          CHAT: ${{ secrets.ALERT_CHAT_ID }}
+        run: |
+          [ -n "$TOKEN" ] && [ -n "$CHAT" ] || exit 0
+          curl -fsS -o /dev/null --max-time 20 "https://api.telegram.org/bot${TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT}" --data-urlencode "text=WehdatHub is not answering (health check failed 3 times)." || echo "message not sent"
