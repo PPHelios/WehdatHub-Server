@@ -9,6 +9,7 @@ const Swallow = require("../lib/swallow");
 const Authz = require("../lib/authz");
 const TestRole = require("../lib/testRole");
 const ViewGuard = require("../lib/viewGuard");
+const Sample = require("../services/sampleOffice");
 const express = require("express");
 const { loadAssets } = require("./assets");
 const { securityHeaders, sameOrigin } = require("./security");
@@ -152,6 +153,27 @@ function mountWeb(app, { pool, config }) {
     if (req.method !== "GET" && !TestRole.viewPostAllowed(req.method, req.path)) return res.status(403).type("text/plain").send("Read only while viewing another agency");
     return ViewGuard.runReadOnly(() => next());
   });
+  const sampleRefusal = (req) => ({
+    title: req.lang === "en" ? "Sample office" : "مكتب تجريبي",
+    body: Kit.errorPage({ glyph: "lock", title: Sample.viewOnly(req.lang), data: { "sample-view": true }, action: Kit.button({ href: "/app/sample/exit", label: req.lang === "en" ? "Back to my account" : "ارجع لحسابي" }) })
+  });
+  // The sample office (services/sampleOffice.js): the same pages over its own tables, view only. The way in and out stays open.
+  priv.use(async (req, res, next) => {
+    try {
+      const real = req.session.broker;
+      real.sample_ready = !real.view_of && !real.test_real && (await Sample.isReady(pool));
+      if (!real.sample_ready || req.cookies[Sample.COOKIE] !== real.id || /^\/sample(\/|$)/.test(req.path)) return next();
+      const session = await Sample.enter(pool, req.session);
+      if (!session) return next();
+      req.session = session;
+      const en = req.lang === "en";
+      session.planBanner = { phase: "sample", text: en ? "You are looking around a sample office." : "انت بتتفرج على مكتب تجريبي.", url: "/app/sample/exit", cta: en ? "Back to my account" : "ارجع لحسابي" };
+      if (Sample.allowed(req.method, req.path)) return ViewGuard.runSample(() => next());
+      const text = Sample.viewOnly(req.lang);
+      if (req.get("HX-Request") || !/text\/html/.test(String(req.get("Accept") || ""))) return res.status(403).type("text/plain").send(text);
+      return page(req, res, sampleRefusal(req), 403);
+    } catch (e) { return next(e); }
+  });
   // After the plan period ended (grace, read-only, blocked): the banner on every page and the write guard (lib/planGuard.js).
   priv.use(require("../lib/planGuard").web(pool, { page }));
   // Features the workspace does not get (lib/entitlements.js) are refused here too, not only hidden from the menu.
@@ -175,7 +197,7 @@ function mountWeb(app, { pool, config }) {
   });
   // Data entry: only units (add, edit, look up), search, settings and notifications. Everything else is closed to them.
   // places: the add-unit box's place list (read-only suggestions), without which no compound can be picked.
-  const DATA_ENTRY_PATHS = /^\/(units|unit-reports|review|places|search|settings|passkeys?|notifications|guide|more|owners|insights|import|cold-calls|logout|csrf|push|test-role|test-view|test-act|test-refresh)(\/|$)/;
+  const DATA_ENTRY_PATHS = /^\/(units|unit-reports|review|places|search|settings|passkeys?|notifications|guide|more|owners|insights|import|cold-calls|logout|csrf|push|test-role|test-view|test-act|test-refresh|sample)(\/|$)/;
   priv.use((req, res, next) => {
     if (!Authz.isDataEntry(req.session.broker)) return next();
     if (req.path === "/" && req.method === "GET") return res.redirect(303, "/app/units");
@@ -208,6 +230,8 @@ function mountWeb(app, { pool, config }) {
       const message = req.lang === "en" ? "File too large: remove tabs or columns you don't need." : "الملف كبير أوي: شيل التابات أو الأعمدة اللي مش محتاجها.";
       return req.is("json") ? res.status(413).json({ message }) : page(req, res, { title: message, body: Kit.errorPage({ code: 413, glyph: "import", title: message }) }, 413);
     }
+    // A page that writes something as it opens, in the sample office: said as such, not reported as an error.
+    if (err.code === "VIEW_READ_ONLY" && req.session?.broker?.sample_of) return page(req, res, sampleRefusal(req), 403);
     const ours = !(err.status >= 400 && err.status < 500);
     const id = ours ? await ErrorReports.capture(err, { pool, source: "web", broker: req.session?.broker || null, path: `${req.method} ${req.baseUrl}${req.path}` }) : null;
     const ref = id ? ` #E${id}` : "";

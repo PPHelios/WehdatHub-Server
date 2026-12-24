@@ -114,14 +114,14 @@ describe("owner-only outbound guard (lib/waOwnerOnly.js)", () => {
     process.env.WHATSAPP_ACCESS_TOKEN = "token";
     process.env.WHATSAPP_PHONE_NUMBER_ID = "123";
     process.env.WHATSAPP_OWNER_ONLY = "true";
-    process.env.WHATSAPP_ALLOWED_NUMBER = "201055881114";
+    process.env.WHATSAPP_ALLOWED_NUMBER = "201011111111";
     jest.resetModules();
     const WA = require("../../lib/whatsapp");
     WA.setReserve(async () => true);
     global.fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({ messages: [{ id: "w" }] }) }));
     expect(await WA.sendWhatsAppText("201000000001", "hi")).toBeNull();
     expect(global.fetch).not.toHaveBeenCalled();
-    expect((await WA.sendWhatsAppText("+20 105 588 1114", "hi"))).not.toBeNull();
+    expect((await WA.sendWhatsAppText("+20 101 111 1111", "hi"))).not.toBeNull();
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 });

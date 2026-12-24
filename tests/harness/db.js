@@ -94,12 +94,11 @@ async function createTestDb({ migrate = true, snapshot = true } = {}) {
         const sql = typeof text === "string" ? text : text.text;
         const values = typeof text === "string" ? params : text.values;
         const verb = sql.trim().split(/\s+/)[0].toUpperCase();
+        // Two callers can wake for the same COMMIT: the second waits again.
+        do await waitForTx(client); while (txOwner && txOwner !== client);
         if (verb === "BEGIN" || verb === "START") {
-          await waitForTx(client);
           txOwner = client;
           txDone = new Promise((r) => (releaseTx = r));
-        } else {
-          await waitForTx(client);
         }
         try {
           return await run(sql, values);

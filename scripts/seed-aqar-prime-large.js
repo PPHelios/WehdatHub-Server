@@ -84,15 +84,17 @@ function distinctTitles(units) {
 /** 34 distinct random photo links; each unit takes 15 of them at random. */
 const IMAGE_URLS = Array.from({ length: 34 }, (_, i) => `https://picsum.photos/seed/aqp-${i + 1}/800/600`);
 
-async function seedLarge(pool, agencyId, { now = new Date(), selfPhones = [] } = {}) {
+/** `data`: a smaller set of the same shape instead of the whole one (scripts/build-sample-offices.js); its `alias` points a role it leaves out to a person it has. */
+async function seedLarge(pool, agencyId, { now = new Date(), selfPhones = [], data = null } = {}) {
   Seed.NOTIFY_OFF();
   const have = await pool.query("SELECT (SELECT count(*) FROM leads WHERE agency_id = $1)::int AS leads, (SELECT count(*) FROM listings WHERE agency_id = $1 AND code_norm LIKE 'AQP-%')::int AS units", [agencyId]);
   if (have.rows[0].leads || have.rows[0].units) throw new Error("The agency already has leads or AQP units: run scripts/reset-aqar-prime.js first.");
-  const g = generate({ today: cairoDay(now) });
+  const g = data || generate({ today: cairoDay(now) });
   const at = (ago, hour, min = 0) => Seed.cairoAt(now, ago, hour, min);
   // Something that already happened is never in the future: a time later than now moves back to just before now (same day).
   const past = (ago, hour, min = 0) => { const w = at(ago, hour, min); return w > now ? new Date(now.getTime() - 60000) : w; };
   const brokers = await seedPeople(pool, agencyId, g.people, selfPhones);
+  for (const [key, to] of Object.entries(g.alias || {})) brokers[key] = brokers[to];
   const images = IMAGE_URLS;
 
   // Places first, so a compound is found by the area search.
@@ -103,7 +105,7 @@ async function seedLarge(pool, agencyId, { now = new Date(), selfPhones = [] } =
   await require("../services/areas").linkPlacesFromDistrict(pool);
 
   // Units, through the listing path. Data entry and brokers create them, as in real use.
-  const creators = [...g.people.filter((p) => p.role === "broker"), ...g.people.filter((p) => p.role === "data_entry"), ...g.people.filter((p) => p.role === "team_lead")];
+  const creators = g.creators || [...g.people.filter((p) => p.role === "broker"), ...g.people.filter((p) => p.role === "data_entry"), ...g.people.filter((p) => p.role === "team_lead")];
   let n = 0;
   // Staging shows the titles to a person: no two units read the same. (The tests count the plain set.)
   if (selfPhones.length) distinctTitles(g.units);
@@ -229,7 +231,7 @@ async function seedColdCalls(pool, agencyId, brokers, g, { now, at, past }) {
   await pool.query("INSERT INTO cold_call_do_not_contact (agency_id, phone_e164) VALUES ($1, $2) ON CONFLICT DO NOTHING", [agencyId, Fx.DNC_PHONE]);
   const sheets = [
     ...g.cold.map((sh) => ({ title: sh.title, ago: sh.ago, rows: sh.rows.map((r, i) => ({ rowNumber: i + 2, cells: { name: r.name, phone: "+" + r.phone, area_or_compound: r.area, assigned: nameOf(r.assigned) }, calls: r.calls, key: r.assigned })) })),
-    { title: "Messy upload sample", ago: 3, rows: Fx.ROWS.map((r, i) => ({ rowNumber: i + 2, cells: { name: r.name, phone: r.phone, area_or_compound: r.area, assigned: nameOf("b1") }, calls: [], key: "b1" })) }
+    ...(g.creators ? [] : [{ title: "Messy upload sample", ago: 3, rows: Fx.ROWS.map((r, i) => ({ rowNumber: i + 2, cells: { name: r.name, phone: r.phone, area_or_compound: r.area, assigned: nameOf("b1") }, calls: [], key: "b1" })) }])
   ];
   for (const sh of sheets) {
     const when = at(sh.ago, 9);

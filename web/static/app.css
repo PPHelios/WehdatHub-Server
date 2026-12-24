@@ -303,7 +303,6 @@ ol.photo-order li.failed img { outline: 2px dashed var(--bad); }
 ol.photo-order img.img-wait { background: var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='none' stroke='%23888' stroke-width='3' stroke-dasharray='28 28'%3E%3CanimateTransform attributeName='transform' type='rotate' from='0 12 12' to='360 12 12' dur='0.9s' repeatCount='indefinite'/%3E%3C/circle%3E%3C/svg%3E") center / 24px no-repeat; }
 ol.photo-order img.img-bad { outline: 2px dashed var(--bad); cursor: pointer; }
 
-.welcome ol li { margin-bottom: 6px; }
 
 /* Radio tabs (payment: resale / primary) */
 .tabs .tab-radio { position: absolute; opacity: 0; pointer-events: none; }
@@ -395,8 +394,6 @@ button.recording:not(.sb-act) { background: var(--bad); color: var(--c-white); }
 .chip { white-space: nowrap; }
 .shortcuts { margin-top: 12px; }
 .shortcuts .btn { flex: 1; }
-.welcome { margin-top: 16px; }
-.welcome ol { padding-inline-start: 20px; margin: 8px 0 12px; }
 
 /* Unit cards: High-contrast luxury tiles with Cool Depth Dark Green start accent border */
 ol.results, ul.results { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
@@ -2544,6 +2541,7 @@ body:not(.has-tabbar) .savebar { inset-block-end: 0; padding-block-end: calc(10p
 /* Plan ended (grace, read-only, blocked): one banner on every private page (lib/planGuard.js). */
 .plan-banner { padding: 10px 16px; font-weight: 600; text-align: center; background: var(--warn-soft); color: var(--ink); border-bottom: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); }
 .plan-banner.plan-readonly, .plan-banner.plan-blocked { background: var(--bad-soft); color: var(--bad-ink); border-bottom-color: color-mix(in srgb, var(--bad) 30%, transparent); }
+.plan-banner.plan-sample { background: var(--ok-soft); color: var(--ok-ink); border-bottom-color: color-mix(in srgb, var(--ok) 30%, transparent); position: sticky; inset-block-start: 58px; z-index: 19; }
 .plan-banner a { margin-inline-start: 8px; text-decoration: underline; }
 /* The staging site (lib/staging.js): its bar, and the switch or refresh button beside the test role. */
 .staging-bar { display: flex; gap: 12px; justify-content: center; align-items: center; padding: 6px 16px; font-weight: 600; background: var(--warn-soft); color: var(--warn-ink); border-bottom: 2px solid var(--warn); }

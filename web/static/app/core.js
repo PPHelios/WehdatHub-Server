@@ -125,7 +125,7 @@
   });
   // Taps (call, WhatsApp, share) and how long the main pages take to show, counted on our server (web/routes/beacon.js).
   function beacon(events) {
-    if (!meta) return;
+    if (!meta || document.body.hasAttribute("data-sample")) return;
     try {
       fetch("/app/beacon", {
         method: "POST",

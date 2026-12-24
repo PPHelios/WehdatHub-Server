@@ -302,4 +302,4 @@ function generate({ today = "2026-12-12", seed = 20261212 } = {}) {
   return { today, people, owners, units, leads, events, viewings, deals, cold, projects, dow, holders: holders.filter(([, w]) => w > 0).map(([k]) => k) };
 }
 
-module.exports = { generate };
+module.exports = { generate, WORDS: { MALE, FEMALE, FAMILY, TYPE_AR, TYPE_EN, FIN_AR, FIN_EN } };

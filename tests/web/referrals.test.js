@@ -66,7 +66,7 @@ test("sign-up with an invite code; the first payment gives both agencies a free 
   await a.agent.post("/app/owner/signup").type("form").send({ _csrf: a.csrf, open: "1" });
   const anon = request.agent(h.app.app);
   const install = await anon.get(`/app/signup?lang=en&ref=${code.toLowerCase()}`);
-  expect(install.text).toContain(`<b dir="ltr">${code}</b>`);
+  expect(install.text).toContain(`data-copy-src>${code}</b>`);
   expect((await anon.post("/api/v1/auth/signup").send({ agency: "Nile Homes", name: "Mona", phone: "01055556666", referral: "NOPE99" })).status).toBe(422);
   const started = await anon.post("/api/v1/auth/signup").send({ agency: "Nile Homes", name: "Mona", phone: "01055556666", lang: "en", referral: code });
   expect(started.status).toBe(200);

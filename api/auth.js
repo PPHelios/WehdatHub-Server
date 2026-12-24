@@ -8,6 +8,7 @@ const RateLimit = require("../lib/rateLimit");
 const LoginCodes = require("../lib/loginCodes");
 const Phone = require("../domain/phone");
 const Onboarding = require("../lib/onboarding");
+const FirstSteps = require("../services/onboarding");
 const { isDemoBroker } = require("../lib/testRole");
 const { notifyTelegram } = require("../lib/dispatcher");
 const { logOperation: logOp } = require("../lib/db");
@@ -69,9 +70,10 @@ function register(api, { pool, config = require("../config").getConfig() }) {
   api.get("/auth/trial-options", async (req, res) => {
     const Signup = require("../services/signup");
     const settings = await Signup.trialSettings(pool);
+    const { whatsapp, telegram } = await require("../services/signinChannels").channels(pool);
     // Only apps that can take a typed code ask with waCode=1; older ones (waPoll=1) get false and hide the button.
-    const waAvailable = Boolean(waNumber) && req.query.waCode === "1" && (await require("../services/waUsage").authAvailable(pool));
-    return res.json({ ...settings, waAvailable });
+    const waAvailable = whatsapp && config.whatsapp.enabled && req.query.waCode === "1";
+    return res.json({ ...settings, waAvailable, tgAvailable: telegram });
   });
 
   api.post("/auth/signup", async (req, res) => {
@@ -197,6 +199,17 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     return res.json({ ok: true, lang });
   });
 
+  // The first steps list: close it, bring it back (Settings), or tick a step that opening its page completes.
+  api.post("/me/checklist", async (req, res) => {
+    if (!req.session) return res.status(401).json({ error: "unauthorized" });
+    const { broker } = req.session;
+    const { action, step } = req.body || {};
+    if (action === "close") await FirstSteps.closeWelcome(pool, broker);
+    else if (action === "open") await FirstSteps.reopen(pool, broker);
+    else if (action !== "seen" || !(await FirstSteps.markSeen(pool, broker, String(step || "")))) return res.status(422).json({ error: "invalid" });
+    return res.json({ ok: true });
+  });
+
   // One-time t.me start link; the bot's /start <token> handler (lib/tgLink.linkByToken) does the linking.
   api.post("/me/telegram-link", async (req, res) => {
     if (!req.session) return res.status(401).json({ error: "unauthorized" });
@@ -218,8 +231,11 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     const rights = await require("../services/unitRights").rights(pool, b);
     const workspace = b.workspace || (b.agency_id ? await require("../lib/workspace").stateOf(pool, b.agency_id, { role: b.role }).catch(() => null) : null);
     const inviteRoles = workspace ? require("../domain/segments").inviteRolesFor(workspace, require("../services/team").ADD_ROLES) : [];
-    const onboarding = await onboardingOf(pool, b);
-    return res.json({ broker: brokerView(b), workspace, inviteRoles, onboarding, agency: agencyView(req.session.agency), rights, nav: require("../lib/navSpec").forBroker(b, { rights, workspace }), expiresAt: req.session.expiresAt, testSwitch, platformOwner: require("../lib/authz").isCrmOwner(b) });
+    const [onboarding, checklist] = await Promise.all([
+      onboardingOf(pool, b),
+      FirstSteps.checklistFor(pool, { ...b, workspace }).catch(require("../lib/swallow").logged(pool, "me.checklist", { open: false }))
+    ]);
+    return res.json({ broker: brokerView(b), workspace, inviteRoles, onboarding, checklist, agency: agencyView(req.session.agency), rights, nav: require("../lib/navSpec").forBroker(b, { rights, workspace }), expiresAt: req.session.expiresAt, testSwitch, sample: { on: Boolean(b.sample_of), available: Boolean(b.sample_of) || await require("../services/sampleOffice").isReady(pool) }, platformOwner: require("../lib/authz").isCrmOwner(b), ...(b.sample_of && { tour: require("../domain/tour").build({ ...b, workspace }, b.preferred_lang) }) });
   });
 
   // The test switch from the app: the same actions as the website's test switch (web/routes/testRole.js).

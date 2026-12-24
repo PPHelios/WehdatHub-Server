@@ -53,17 +53,17 @@ test("the switch off (WHATSAPP_OWNER_ONLY=false) lets every sender through", () 
 });
 
 test("the allowlist: national and international forms match; other numbers and non-text messages do not", () => {
-  process.env.WHATSAPP_ALLOWED_NUMBER = "01055881114";
+  process.env.WHATSAPP_ALLOWED_NUMBER = "01011111111";
   resetConfig();
   const { isOwnerNumber, inboundAllowed, outboundAllowed } = WaOwnerOnly;
-  expect(isOwnerNumber("201055881114")).toBe(true);
-  expect(isOwnerNumber("+20 105 588 1114")).toBe(true);
-  expect(outboundAllowed("201055881114")).toBe(true);
+  expect(isOwnerNumber("201011111111")).toBe(true);
+  expect(isOwnerNumber("+20 101 111 1111")).toBe(true);
+  expect(outboundAllowed("201011111111")).toBe(true);
   expect(outboundAllowed("201000000001")).toBe(false);
   const msg = (from, body, type = "text") => ({ from, type, text: { body } });
-  expect(inboundAllowed(msg("201055881114", "login"))).toBe(true);
-  expect(inboundAllowed(msg("201055881114", "help"))).toBe(true);
-  expect(inboundAllowed(msg("201055881114", "add"))).toBe(false);
+  expect(inboundAllowed(msg("201011111111", "login"))).toBe(true);
+  expect(inboundAllowed(msg("201011111111", "help"))).toBe(true);
+  expect(inboundAllowed(msg("201011111111", "add"))).toBe(false);
   expect(inboundAllowed(msg("201000000001", "login"))).toBe(false);
-  expect(inboundAllowed({ from: "201055881114", type: "image", image: {} })).toBe(false);
+  expect(inboundAllowed({ from: "201011111111", type: "image", image: {} })).toBe(false);
 });
