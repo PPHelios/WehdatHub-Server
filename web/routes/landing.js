@@ -18,7 +18,6 @@ const { securityHeaders, sameOrigin } = require("../security");
 
 const TRY_IP = { limit: 5, windowSec: 3600 };
 const TEMPLATE = fs.readFileSync(path.join(__dirname, "..", "landing", "index.html"), "utf8");
-const NEW_TEMPLATE = fs.readFileSync(path.join(__dirname, "..", "landing", "new.html"), "utf8");
 const GUIDE_TEMPLATE = fs.readFileSync(path.join(__dirname, "..", "landing", "guide.html"), "utf8");
 const FIELDS = new Set(["name", "phone", "agency", "team", "rate"]);
 
@@ -83,12 +82,6 @@ function featureMenu(en, mobile = false) {
   }).join("");
   return `<details class="feature-menu"><summary>${label("المميزات", "Features")}</summary><div class="feature-panel">${columns}</div></details>`;
 }
-
-/** The 20 feature pages as plain lists of links, for the new page. */
-const featureLists = (en) => groups.map(([ar, english, slugs]) => `<div><strong data-en="${escapeHtml(english)}">${escapeHtml(ar)}</strong>${slugs.map(slug => {
-  const [name, enName] = bySlug.get(slug).name;
-  return `<a href="${guidePath(slug, en)}" data-en="${escapeHtml(enName)}">${escapeHtml(name)}</a>`;
-}).join("")}</div>`).join("");
 
 /** What the shared mocks (web/static/landing/kit.js) need: their stylesheet, the web app's own, photos and saved website pages. */
 const mockData = (assets) => ({
@@ -213,32 +206,6 @@ function mountLanding(app, { pool, assets }) {
       .replace("__DATA__", () => jsonForScript(data));
     allowStyleAttributes(res);
     return res.type("html").send(page);
-  });
-
-  // The new design, on its own address until it replaces the page at / (not in the sitemap, not indexed).
-  app.get("/new", securityHeaders, async (req, res) => {
-    const { enabled, tiers } = await Signup.trialSettings(pool);
-    const lang = langOf(req);
-    const data = {
-      lang,
-      ...mockData(assets),
-      signupOpen: isOpen({ enabled, tiers }),
-      trialDays: (Object.values(tiers).find((tier) => tier.enabled) || tiers.solo).days, // solo comes first
-      titles: { ar: HOME_HEAD.ar.__TITLE__, en: HOME_HEAD.en.__TITLE__ },
-      plans: Plans.PLANS.filter((p) => ["solo", "team", "office", "agency"].includes(p.id))
-        .map((p) => ({ name: p.name, seats: p.seats, units: p.units >= Plans.UNLIMITED ? "unlimited" : p.units, credits: p.credits, prices: p.prices }))
-    };
-    const values = {
-      ...HOME_HEAD[lang],
-      ...iconUrls(assets),
-      __CSS__: assets.url("landing/new.css"),
-      __KIT__: assets.url("landing/kit.js"),
-      __JS__: assets.url("landing/new.js"),
-      __FEATURES__: featureLists(lang === "en"),
-      __DATA__: jsonForScript(data)
-    };
-    allowStyleAttributes(res);
-    return res.type("html").send(NEW_TEMPLATE.replace(/__[A-Z_]+__/g, (k) => values[k]));
   });
 
   app.post("/try", securityHeaders, sameOrigin(), express.urlencoded({ extended: false, limit: "8kb", parameterLimit: 20 }), async (req, res) => {
