@@ -240,8 +240,10 @@ function searchWhere(f, where, add, now, slaOn = false) {
 
 /** "L-42", "#0042" or bare digits (≤7) → { ref: the number, refText: the digits as typed }. */
 function refSearch(q) {
-  const m = Phone.toAsciiDigits(q).trim().match(/^(?:#?\s*(?:L|ل)\s*-?\s*)?(\d{1,7})$/i);
-  return { ref: m ? Number(m[1]) : null, refText: m ? m[1] : "" };
+  const m = Phone.toAsciiDigits(q).trim().match(/^(?:#?\s*(?:L|ل)\s*-?\s*)?(\d+)$/i);
+  // Extra leading zeros are dropped, as Card.parseRef does; more than 7 other digits is a phone, not a client number.
+  const text = m ? m[1].replace(/^0+(?=\d{7})/, "") : "";
+  return text && text.length <= 7 ? { ref: Number(text), refText: text } : { ref: null, refText: "" };
 }
 
 /** Whether the agency's response SLA is on (only the "approaching-sla" queue needs it). */

@@ -41,20 +41,21 @@ test("leads: names skip the middle name in any order; part of a number or phone"
   const ref = String(lead.ref).padStart(4, "0");
   for (const q of ["احمد الشافعي", "الشافعى أحمد", ref, `L-${ref}`, "2345"]) expect(await leadNames(q)).toContain(lead.name);
   expect(await leadNames("احمد سعيد")).toEqual([]);
+  expect(await leadNames("L-99999999")).toEqual([]);
 });
 
 test("owners: names, part of the code, last 4 digits only", async () => {
   for (const q of ["منى عبدالرحمن", "عبد الرحمن مني", "O-42", "42", "6666", "01055556666"]) expect(await ownerCodes(q)).toContain("O-0042");
   expect(await ownerCodes("5555")).toEqual([]); // middle digits
   expect(await ownerCodes("556666")).toEqual([]); // longer partial
-  expect((await Owners.suggest(h.pool, manager, "6666"))[0]).not.toHaveProperty("phone");
+  for (const q of ["6666", "O 42", "O-٠٠٤٢"]) expect((await Owners.suggest(h.pool, manager, q))[0]).not.toHaveProperty("phone");
 });
 
 test("units: spaces, dashes and Arabic spellings", async () => {
   for (const q of ["HP301", "hp 301", "هايد بارك", "هايدبارك", "HP-٣٠١"]) expect(await unitCodes({ q })).toContain("HP-301");
   expect(await unitCodes({}, "هايدبارك")).toContain("HP-301");
   expect(await unitCodes({}, "هايد", true)).toContain("HP-301");
-  expect(await unitCodes({ q: "HP302" })).toEqual([]);
+  for (const q of ["HP302", "qqq"]) expect(await unitCodes({ q })).toEqual([]);
 });
 
 test("developers: Arabic spelling and English words in any order", async () => {

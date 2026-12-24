@@ -85,7 +85,8 @@
     var words = normalizeArea(box.value).split(" ").filter(Boolean);
     pop.innerHTML = "";
     Array.prototype.filter.call(list.options, function (o) {
-      var text = normalizeArea(o.value + " " + o.label);
+      // A label that is only a unit count is not something to match.
+      var text = normalizeArea(o.value + " " + (/^\d*$/.test(o.label) ? "" : o.label));
       return words.every(function (w) { return text.indexOf(w) >= 0; });
     }).slice(0, 8).forEach(function (o) {
       var b = document.createElement("button");

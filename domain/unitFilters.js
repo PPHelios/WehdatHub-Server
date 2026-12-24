@@ -54,7 +54,7 @@ function conditions(f, { brokerId, alias = "", compound = "", compoundPart = fal
     const key = codeKey(compound);
     if (!key) add(`${c("compound")} = ?`, compound);
     // A name not in the list matches part of the Arabic or English compound name.
-    else if (compoundPart) add(`(${codeKeySql(c("compound"))} || 'qqq' || ${codeKeySql(c("compound_en"))}) LIKE '%' || ? || '%'`, key);
+    else if (compoundPart) add(`(${codeKeySql(c("compound"))} || '|' || ${codeKeySql(c("compound_en"))}) LIKE '%' || ? || '%'`, key);
     else add(`${codeKeySql(c("compound"))} = ?`, key);
   }
   if (f.type) add(`${c("property_type")} = ?`, f.type);
@@ -76,7 +76,7 @@ function conditions(f, { brokerId, alias = "", compound = "", compoundPart = fal
       // Code, developer code and compound names with spaces and dashes removed. "qqq" keeps the fields apart; one pass of
       // normalize_search over all of them keeps it quick.
       const all = `concat_ws(' qqq ', ${c("code")}, ${c("developer_unit_code")}, ${c("compound")}, ${c("compound_en")})`;
-      add(`${codeKeySql(all)} LIKE ALL(?::text[])`, words);
+      add(`replace(${codeKeySql(all)}, 'qqq', '|') LIKE ALL(?::text[])`, words);
     } else {
       const like = f.q.replace(/[%_\\]/g, (ch) => `\\${ch}`);
       add(`(${c("code")} ILIKE '%' || ? || '%' OR ${c("developer_unit_code")} ILIKE '%' || ? || '%' OR ${c("compound")} ILIKE '%' || ? || '%')`, like, like, like);

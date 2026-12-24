@@ -629,7 +629,7 @@ async function suggest(pool, viewer, q, { limit = 8 } = {}) {
   const list = await listFor(pool, viewer, { q: term, limit, offset: 0 });
   const wide = seesAllOwners(viewer);
   // No phone for a code search or a short number (last 4 digits), so a partial never reveals a number.
-  const byCode = /^o-?\d+$/i.test(term) || /^\d{1,9}$/.test(Phone.toAsciiDigits(term));
+  const byCode = /^(?:o\s*-?\s*)?\d{1,9}$/i.test(Phone.toAsciiDigits(term));
   return list.rows.map((o) => ({ id: o.id, code: o.code, name: o.name, ...(wide && !byCode && o.phones?.[0] ? { phone: `+${o.phones[0]}` } : {}) }));
 }
 

@@ -138,7 +138,7 @@ function register(api, { pool }) {
     let like = "";
     if (text) {
       args.push(wordPatterns(text));
-      like = `AND (${codeKeySql("concat_ws(' qqq ', listings.compound, listings.compound_en)")}) LIKE ALL($2::text[])`;
+      like = `AND replace(${codeKeySql("concat_ws(' qqq ', listings.compound, listings.compound_en)")}, 'qqq', '|') LIKE ALL($2::text[])`;
     }
     const { rows } = await pool.query(
       `SELECT listings.compound AS name, count(*)::int AS n FROM listings
