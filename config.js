@@ -100,6 +100,8 @@ function loadConfig(env = process.env) {
   }
 
   const publicBaseUrl = String(baseUrl || `http://localhost:${env.PORT || 3000}`).replace(/\/+$/, "");
+  // Staging links and the way back to live are built from this address.
+  if (staging && !/^https:\/\/staging\./i.test(publicBaseUrl)) throw new Error("STAGING=true needs PUBLIC_BASE_URL=https://staging.<the site's host>");
   if (isProd && !/^https:\/\//.test(publicBaseUrl)) {
     throw new Error("PUBLIC_BASE_URL must be an https:// URL in production");
   }

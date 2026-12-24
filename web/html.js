@@ -342,7 +342,7 @@ function testActForm(broker, lang) {
 function stagingControls(lang) {
   const en = lang === "en";
   const Staging = require("../lib/staging");
-  const url = Staging.otherSiteUrl();
+  const url = require("../lib/links").otherSiteUrl();
   if (!Staging.isStaging()) return url ? html`<a class="staging-switch" href="${url}/app/" data-staging-switch>${en ? "Staging" : "التجربة"}</a>` : "";
   return html`<form method="post" action="/app/test-refresh" class="test-role" data-confirm="${en ? "Delete the sample data and load it again around today? What you added here is lost." : "تمسح البيانات التجريبية وتحمّلها من جديد على تاريخ النهارده؟ أي حاجة ضفتها هنا هتتمسح."}"><button type="submit" class="staging-switch">${en ? "Refresh sample data" : "جدّد البيانات"}</button></form>`;
 }
@@ -352,7 +352,7 @@ function stagingBar(lang) {
   const Staging = require("../lib/staging");
   if (!Staging.isStaging()) return "";
   const en = lang === "en";
-  const url = Staging.otherSiteUrl();
+  const url = require("../lib/links").otherSiteUrl();
   return html`<div class="staging-bar" data-staging-bar><span>${en ? "Staging: sample data" : "نسخة التجربة: بيانات للعرض"}</span>${url ? html`<a href="${url}/app/">${en ? "Back to main" : "ارجع للأساسي"}</a>` : ""}</div>`;
 }
 

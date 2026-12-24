@@ -6,6 +6,7 @@ jest.mock("../../lib/ai", () => require("../harness/fake-ai"));
 jest.mock("../../lib/supabase", () => require("../harness/fake-supabase"));
 const { createHarness, closeHarness } = require("../harness/app");
 const Staging = require("../../lib/staging");
+const Links = require("../../lib/links");
 
 jest.setTimeout(600000);
 const env = { STAGING: "true", TEST_SWITCH_PHONE: "01099900011", STAGING_LOGIN_CODE: "246810" };
@@ -54,8 +55,8 @@ test("a second refresh works for every role of the test account", async () => {
 });
 
 test("staging refuses a database with other agencies", async () => {
-  await expect(Staging.assertOwnDatabase(h.pool, { ...env, PUBLIC_BASE_URL: "https://staging.example.com" })).rejects.toThrow("other agencies");
-  await expect(Staging.assertOwnDatabase(h.pool, { ...env, PUBLIC_BASE_URL: "https://example.com" })).rejects.toThrow("staging.");
+  await expect(Staging.assertOwnDatabase(h.pool, env)).rejects.toThrow("other agencies");
+  expect(() => require("../../config").loadConfig({ ...env, PUBLIC_BASE_URL: "https://example.com" })).toThrow("PUBLIC_BASE_URL=https://staging.");
 });
 
 test("live never refreshes", async () => {
@@ -63,6 +64,6 @@ test("live never refreshes", async () => {
 });
 
 test("each site links to the other", () => {
-  expect(Staging.otherSiteUrl({ STAGING: "true", PUBLIC_BASE_URL: "https://staging.example.com" })).toBe("https://example.com");
-  expect(Staging.otherSiteUrl({})).toBeNull();
+  expect(Links.otherSiteUrl({ STAGING: "true", PUBLIC_BASE_URL: "https://staging.example.com" })).toBe("https://example.com");
+  expect(Links.otherSiteUrl({})).toBeNull();
 });

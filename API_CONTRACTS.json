@@ -1016,6 +1016,16 @@
       "recordByBroker": ["pool", "broker", "tokenHash", "code", "answer", "reason"],
       "linksOf": ["pool", "broker"]
     },
+    "lib/staging.js": {
+      "AGENCY_ID": "String",
+      "assertOwnDatabase": ["pool", "env"],
+      "isStaging": ["env"],
+      "testPhones": ["env"],
+      "codeAccepted": ["broker", "code", "env"],
+      "ensureSample": ["pool", "env"],
+      "refresh": ["pool", "env", "params"],
+      "refreshedAt": ["pool"]
+    },
     "lib/soloWording.js": {
       "soloPage": ["htmlText"]
     },
@@ -1290,6 +1300,7 @@
       "BOOKED": "String"
     },
     "lib/links.js": {
+      "otherSiteUrl": ["env"],
       "ownerConfirmUrl": ["agencySlug", "token"],
       "compareUrl": ["agencySlug", "token"],
       "viewingUrl": ["token"],
