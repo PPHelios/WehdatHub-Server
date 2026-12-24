@@ -518,6 +518,7 @@ form[action$="/token"].row > button { flex: 0 1 auto; max-inline-size: 100%; whi
 }
 .ui-metric-link { display: grid; min-inline-size: 0; text-decoration: none; border-radius: var(--ui-r-lg); }
 .ui-metric-link:only-child { max-inline-size: 22rem; }
+.ui-metric-link[aria-current] .ui-kpi { border-color: var(--brand-ink); background: var(--brand-soft); }
 .ui-metric-link:is(:hover, :focus-visible) .ui-kpi { border-color: var(--brand-ink); box-shadow: var(--ui-sh-2); }
 .home-priorities { margin-block: var(--ui-4); }
 .home-priorities .ui-card-head a { font-size: var(--t-sm); }
@@ -1417,7 +1418,7 @@ article.unit-detail > :is(p, details, details[data-price-history]) { margin-bloc
 .ui-deals.ui-card { padding: clamp(12px, 1.5vw, 20px); }
 .ui-deals .ui-card-head { margin-block-end: var(--ui-2); }
 .ui-deals .ui-table-wrap { max-inline-size: 100%; }
-.ui-deals .ui-table td.primary { min-inline-size: 110px; }
+.ui-deals .ui-table td.primary, #commission-months .ui-table td.primary { min-inline-size: 110px; }
 .ui-deals .ui-table td.primary a { display: inline-flex; align-items: center; min-block-size: 36px; }
 .ui-deals .ui-table td.num { font-weight: 700; font-variant-numeric: tabular-nums; }
 .commission-list .ui-table td[data-deal-amount], .commission-list [data-my-share] { color: var(--brand-ink); font-size: var(--t-body); font-weight: 750; font-variant-numeric: tabular-nums; }

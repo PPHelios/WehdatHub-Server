@@ -55,7 +55,7 @@ describe("agency dashboard (7.2)", () => {
     const { agent } = await signIn(h, "admin");
     const dash = await agent.get("/app/dashboard?lang=en&days=7&broker=" + b.id).expect(200);
     for (const [key, names] of [["leads", ["Recent", "Late showing"]], ["waiting", ["Late call", "Late showing"]], ["overdue", ["Late call"]], ["overdue-viewings", ["Late showing"]]]) {
-      const link = key === "leads" ? dash.text.match(/class="ui-metric-link" href="([^"]+)"/) : dash.text.match(new RegExp('data-kpi="' + key + '"><a[^>]*href="([^"]+)"'));
+      const link = key === "leads" ? dash.text.match(/class="ui-metric-link" href="([^"]+)"/) : dash.text.match(new RegExp(`data-smart-insight="${{ waiting: "waiting_over_1h", overdue: "overdue_calls", "overdue-viewings": "overdue_viewings" }[key]}"[\\s\\S]*?href="([^"]+)"`));
       expect(link).toBeTruthy();
       const path = link[1].replaceAll("&amp;", "&");
       expect(path).toContain("broker=" + b.id);
@@ -64,6 +64,8 @@ describe("agency dashboard (7.2)", () => {
       for (const name of names) expect(page.text).toContain(name);
       if (key === "leads") expect(page.text).toContain("data-created-range");
     }
+    // An alert shown under "Needs your attention" is not repeated in the workload list.
+    for (const key of ["waiting", "overdue", "overdue-viewings"]) expect(dash.text).not.toContain(`<li data-kpi="${key}">`);
     await agent.get("/app/leads?from=2026-12-10&to=2026-12-01").expect(422);
   });
   test("pipeline guides first use and distinguishes an empty broker filter", async () => {

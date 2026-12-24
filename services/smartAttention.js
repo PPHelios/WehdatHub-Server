@@ -1,5 +1,6 @@
 // services/smartAttention.js — Deterministic, ranked Smart Attention insights built on top of services/today.js,
-// services/targets.js, services/leases.js and services/dashboards.js. No AI calls, no DB writes, no client PII.
+// services/targets.js, services/leases.js and services/dashboards.js. No AI calls, no DB writes. The only client detail is the
+// name on a late commission, for those who record money.
 // Every actionable insight maps 1:1 to a drill-down list with the same count, permissions and scope.
 "use strict";
 
@@ -9,6 +10,8 @@ const Targets = require("./targets");
 const Leases = require("./leases");
 const Authz = require("../lib/authz");
 const Vis = require("../lib/visibility");
+const { owedBy } = require("./commissionView");
+const { amountsText } = require("../domain/dealMoney");
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -61,6 +64,12 @@ async function countStaleUnits(pool, actor, { brokerId = null, teamLeadId = null
     args
   );
   return rows[0]?.n || 0;
+}
+
+/** Late commission for a caller without a loaded dashboard; null for someone who does not record money. */
+async function lateCommission(pool, actor, ids, now) {
+  const out = await require("./commissionView").view(pool, actor, { view: "late", ids, now });
+  return out.error ? null : { count: out.counts.late, total: out.summary.late, deals: out.deals };
 }
 
 async function resolveScopeIds(pool, actor, { brokerId = null, teamLeadId = null } = {}) {
@@ -197,7 +206,9 @@ async function build(pool, actor, { scope = null, brokerId = null, teamLeadId = 
   const sq = scopeQuery({ brokerId: effectiveBrokerId, teamLeadId: effectiveTeamLeadId });
   const isAgencyScope = !solo && !effectiveBrokerId && !effectiveTeamLeadId && Authz.isManager(actor);
 
-  const [counts, staleUnits, staleMatched, bottleneck, respTrend, targetSummary, upcomingLeases] = await Promise.all([
+  const lateIds = effectiveBrokerId ? [effectiveBrokerId] : checked.teamMemberIds;
+  const [late, counts, staleUnits, staleMatched, bottleneck, respTrend, targetSummary, upcomingLeases] = await Promise.all([
+    dashboard?.commission ? { count: dashboard.commission.counts.late, total: dashboard.commission.summary.late, deals: dashboard.commission.late } : lateCommission(pool, actor, lateIds, now),
     effectiveBrokerId || effectiveTeamLeadId
       ? scopedAttentionCounts(pool, actor, now, checked)
       : Today.attentionCounts(pool, actor, now, resolvedScope),
@@ -215,6 +226,25 @@ async function build(pool, actor, { scope = null, brokerId = null, teamLeadId = 
   const push = ({ id, category, severity, priority, count = null, title, detail, actionLabel, href = null, screen = null, params = {} }) => {
     items.push({ id, category, severity, priority, count, title, detail, actionLabel, action: { href, screen, params } });
   };
+
+  // --- Money: commission past its due date, longest first ---
+  if (late?.count > 0) {
+    const named = late.deals.slice(0, 2).map((d) => pick(userLang, `${owedBy(d, false)} ${amountsText(d.total)}، متأخرة ${d.daysLate} يوم`, `${owedBy(d, true)} ${amountsText(d.total)}, ${d.daysLate} ${d.daysLate === 1 ? "day" : "days"} late`));
+    const lateParams = { kind: "money", view: "late", period: "all", ...sq };
+    push({
+      id: "late_commission",
+      category: "money",
+      severity: "critical",
+      priority: 98 + Math.min(20, late.count),
+      count: late.count,
+      title: `${plural(userLang, late.count, "صفقة عمولتها متأخرة", "صفقتين عمولتهم متأخرة", "صفقات عمولتها متأخرة", "صفقة عمولتها متأخرة", "deal with late commission", "deals with late commission")} · ${amountsText(late.total)}`,
+      detail: `${named.join(" · ")}${late.count > named.length ? pick(userLang, ` · و${late.count - named.length} كمان`, ` · and ${late.count - named.length} more`) : ""}.`,
+      actionLabel: pick(userLang, "حصّل العمولة", "Collect commission"),
+      href: `/app/commissions${toQueryString(lateParams)}`,
+      screen: "Commissions",
+      params: lateParams
+    });
+  }
 
   // --- Critical: immediate customer risk ---
   if (counts.overdue_viewings > 0) {
