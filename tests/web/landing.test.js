@@ -207,3 +207,25 @@ test("search and sharing: English home has its own head, icons and preview card 
     expect(page).toContain(`<link rel="canonical" href="https://wehdathub.com${path}">`);
   }
 });
+
+test("GET /new: the new design has the live plans, its own files and the feature pages, and stays out of search results", async () => {
+  const web = request(h.app.app);
+  for (const lang of ["ar", "en"]) {
+    const res = await web.get(`/new?lang=${lang}`).expect(200);
+    expect(res.headers["content-security-policy"]).toContain("style-src-attr 'unsafe-inline'");
+    expect(res.text).toContain(`<html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"`);
+    expect(res.text).toContain('<meta name="robots" content="noindex">');
+    expect(res.text).not.toMatch(/__[A-Z_]+__|undefined|<style|(src|href)="https?:/);
+    const data = JSON.parse(res.text.match(/id="wh-data">(.*?)<\/script>/s)[1]);
+    expect(data.plans.map((p) => p.id || p.name[1])).toHaveLength(4);
+    const files = [...res.text.matchAll(/(?:src|href)="(\/app\/static\/[^"]+)"/g)].map((m) => m[1]);
+    for (const url of [...files, data.kitCss, ...data.appCss, ...data.demos]) await web.get(url).expect(200);
+    // The saved website screens are text for the mocks: they carry no script and cannot open as pages.
+    for (const page of Object.values(data.pages)) {
+      const saved = await web.get(page[lang]).expect(200).expect("Content-Type", /text\/plain/);
+      expect(saved.text).not.toMatch(/<script|csrf|\son[a-z]+=/i);
+    }
+    for (const path of res.text.match(/\/features\/[a-z-]+/g)) await web.get(path).expect(200);
+  }
+  expect((await web.get("/sitemap.xml")).text).not.toContain("/new");
+});

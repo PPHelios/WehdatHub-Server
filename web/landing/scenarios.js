@@ -5,8 +5,8 @@ const { html, raw } = require("../html");
 // Each row pairs the example with the app screen that supports the workflow.
 const examples = [
   ["clients", ["عملاء بيدوّروا في زايد", "Clients looking in Zayed"], ["اسأل", "Ask"],
-    ["مين من عملائي بيدوّر على شقة ٣ غرف في زايد؟", "Which of my clients want a three-bedroom flat in Zayed?"],
-    ["ندى سامي · ٣ غرف في زايد، لحد ٦ مليون جنيه", "Nada Samy · Three bedrooms in Zayed, up to EGP 6M"],
+    ["مين من عملائي بيدوّر على شقة ٣ نوم في زايد؟", "Which of my clients want a three-bedroom flat in Zayed?"],
+    ["ندى سامي · ٣ نوم في زايد، لحد ٦ مليون جنيه", "Nada Samy · Three bedrooms in Zayed, up to EGP 6M"],
     ["راجع طلب العميل قبل ما تبعتله أي وحدة.", "Check the saved request before sending a listing."]],
   ["project", ["نظام سداد مشروع", "Project payment plan"], ["اسأل", "Ask"],
     ["نظام السداد المسجّل لمشروع وادي النخيل إيه؟", "What payment plan is on file for Palm Valley?"],

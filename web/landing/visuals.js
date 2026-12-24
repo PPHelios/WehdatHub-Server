@@ -4,12 +4,12 @@ const { PATHS } = require("../icons");
 
 // Fictional values for the guide illustrations. Each label is Arabic followed by English.
 const screens = {
-  "voice-search": ["mic", "البحث في الوحدات|Search listings", "شقة ٣ غرف في التجمع لحد ٦ مليون|3-bedroom apartment in New Cairo up to EGP 6m", [
-    ["units", "شقة في النرجس|Apartment in Narges", "٣ غرف · ١٤٥ م²|3 beds · 145 m²", "٥٫٦ مليون ج.م.|EGP 5.6m"],
-    ["units", "شقة في البنفسج|Apartment in Banafseg", "٣ غرف · ١٥٥ م²|3 beds · 155 m²", "٥٫٩ مليون ج.م.|EGP 5.9m"]
+  "voice-search": ["mic", "البحث في الوحدات|Search listings", "شقة ٣ نوم في التجمع لحد ٦ مليون|3-bedroom apartment in New Cairo up to EGP 6m", [
+    ["units", "شقة في النرجس|Apartment in Narges", "٣ نوم · ١٤٥ م²|3 beds · 145 m²", "٥٫٦ مليون ج.م.|EGP 5.6m"],
+    ["units", "شقة في البنفسج|Apartment in Banafseg", "٣ نوم · ١٥٥ م²|3 beds · 155 m²", "٥٫٩ مليون ج.م.|EGP 5.9m"]
   ]],
-  "buyer-matching": ["search-check", "مطابقات طلبات العملاء|Client request matches", "طلب مريم · الشيخ زايد · ٣ غرف · لحد ٥ مليون|Mariam’s request · Sheikh Zayed · 3 beds · up to EGP 5m", [
-    ["bell", "شقة جديدة مطابقة|New matching apartment", "الشيخ زايد · ٣ غرف · ١٤٠ م²|Sheikh Zayed · 3 beds · 140 m²", "٤٫٨ مليون ج.م.|EGP 4.8m"],
+  "buyer-matching": ["search-check", "مطابقات طلبات العملاء|Client request matches", "طلب مريم · الشيخ زايد · ٣ نوم · لحد ٥ مليون|Mariam’s request · Sheikh Zayed · 3 beds · up to EGP 5m", [
+    ["bell", "شقة جديدة مطابقة|New matching apartment", "الشيخ زايد · ٣ نوم · ١٤٠ م²|Sheikh Zayed · 3 beds · 140 m²", "٤٫٨ مليون ج.م.|EGP 4.8m"],
     ["clipboard", "طلب مريم عادل|Mariam Adel’s request", "الجراج يفضّل لو متاح|Parking preferred if available", "التنبيهات شغالة|Alerts on"]
   ]],
   "property-inventory": ["units", "ستوك المكتب|Office inventory", "وحدات البيع والإيجار|Sale and rental listings", [
@@ -18,7 +18,7 @@ const screens = {
     ["check", "شقة في النرجس|Apartment in Narges", "١٤٥ م² · متشطبة|145 m² · finished", "تم التأكيد|Confirmed"]
   ]],
   "client-sharing": ["link", "معاينة رابط العرض|Public listing preview", "شقة للبيع في التجمع|Apartment for sale in New Cairo", [
-    ["bed", "٣ غرف · ١٤٥ م²|3 beds · 145 m²", "النرجس · متشطبة|Narges · finished", "٥٫٦ مليون ج.م.|EGP 5.6m"]
+    ["bed", "٣ نوم · ١٤٥ م²|3 beds · 145 m²", "النرجس · متشطبة|Narges · finished", "٥٫٦ مليون ج.م.|EGP 5.6m"]
   ], "photo"],
   "payment-plans": ["money", "حاسبة التقسيط|Installment calculator", "سعر الوحدة ٨٬٠٠٠٬٠٠٠ ج.م.|Unit price EGP 8,000,000", [
     ["money", "المقدم ١٠٪|Down payment 10%", "مبلغ الحجز والمقدم في المثال|Upfront in this example", "٨٠٠٬٠٠٠ ج.م.|EGP 800,000"],
@@ -48,16 +48,16 @@ const screens = {
     ["team", "نصيب البروكر|Broker share", "٢٥٪ من عمولة المكتب|25% of agency commission", "٢٠٬٠٠٠ ج.م.|EGP 20,000"]
   ]],
   "ai-assistant": ["spark", "اسأل وحدات هب|Ask WehdatHub", "ورّيني شقق الإيجار في المعادي لحد ٢٥ ألف في الشهر|Show me rentals in Maadi up to EGP 25,000 per month", [
-    ["units", "شقة في دجلة|Apartment in Degla", "١٢٥ م² · غرفتين|125 m² · 2 beds", "٢٣ ألف ج.م. شهريًا|EGP 23k / month"],
-    ["units", "شقة في سرايات المعادي|Apartment in Maadi Sarayat", "١٣٠ م² · غرفتين|130 m² · 2 beds", "٢٥ ألف ج.م. شهريًا|EGP 25k / month"]
+    ["units", "شقة في دجلة|Apartment in Degla", "١٢٥ م² · ٢ نوم|125 m² · 2 beds", "٢٣ ألف ج.م. شهريًا|EGP 23k / month"],
+    ["units", "شقة في سرايات المعادي|Apartment in Maadi Sarayat", "١٣٠ م² · ٢ نوم|130 m² · 2 beds", "٢٥ ألف ج.م. شهريًا|EGP 25k / month"]
   ]],
   "project-questions": ["catalogue", "بحث المشروعات|Project search", "إيه أنظمة السداد المتسجلة لمشروع وادي النخيل؟|Which plans are recorded for Palm Valley?", [
     ["calendar", "أنظمة السداد|Payment plans", "المقدم ١٠٪ · التقسيط على ٦ سنين|10% down · 6 years", "من بيانات المشروع|Project record"],
     ["help", "وديعة الصيانة|Maintenance deposit", "مفيش مبلغ مسجّل|Amount not recorded", "راجع المطوّر|Check with developer", "warn"]
   ]],
-  "client-search": ["spark", "اسأل وحدات هب|Ask WehdatHub", "مين من عملائي بيدوّر على شقة ٣ غرف في زايد؟|Which of my clients want a three-bedroom apartment in Zayed?", [
-    ["leads", "ندى سامي|Nada Samy", "٣ غرف في الشيخ زايد · لحد ٦ مليون|3 bedrooms in Sheikh Zayed · up to EGP 6m", "طلب محفوظ|Saved brief"],
-    ["leads", "نور أحمد|Nour Ahmed", "٣ غرف في الشيخ زايد · لحد ٥ مليون|3 bedrooms in Sheikh Zayed · up to EGP 5m", "طلب محفوظ|Saved brief"]
+  "client-search": ["spark", "اسأل وحدات هب|Ask WehdatHub", "مين من عملائي بيدوّر على شقة ٣ نوم في زايد؟|Which of my clients want a three-bedroom apartment in Zayed?", [
+    ["leads", "ندى سامي|Nada Samy", "٣ نوم في الشيخ زايد · لحد ٦ مليون|3 bedrooms in Sheikh Zayed · up to EGP 6m", "طلب محفوظ|Saved brief"],
+    ["leads", "نور أحمد|Nour Ahmed", "٣ نوم في الشيخ زايد · لحد ٥ مليون|3 bedrooms in Sheikh Zayed · up to EGP 5m", "طلب محفوظ|Saved brief"]
   ]],
   "primary-resale": ["search", "المشروعات والوحدات|Projects and listings", "مصادر البحث في الشيخ زايد|Where to search in Sheikh Zayed", [
     ["catalogue", "المشروعات · وادي النخيل|Projects · Palm Valley", "نظام سداد سجّله المكتب|Payment plan added by the office", "بيانات المشروع|Project record"],
