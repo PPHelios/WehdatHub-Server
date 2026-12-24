@@ -151,4 +151,16 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;font-size:15px;align-items
  .faq{grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:40px}summary{font-size:19px}
  main .last{justify-items:start}
 }
+/* without the city (no WebGL, or the context was lost) */
+body.nogl{background:linear-gradient(#08251f,#1a5647)}
+.nogl .ch{min-height:100vh}.nogl .ch.end{background:#f3e6c4}
+.nogl .nav{background:var(--night)}.nogl .nav.dawn{background:#f3e6c4}.nogl .nav.day{background:var(--paper)}
+.nogl .fields li,.nogl .steps li{opacity:1}.nogl .msg mark{background:#ffe08a}
+/* short screens (sideways phones): the words scroll as a whole instead of sticking with their top cut off */
+@media(max-height:520px){
+ .in{position:relative;height:auto;min-height:100svh;padding-top:76px}
+ .nav{background:var(--night)}.nav.dawn{background:#f3e6c4}.nav.day{background:var(--paper)}
+ .fields li,.steps li{opacity:1}.msg mark{background:#ffe08a}
+}
+@media(min-width:861px) and (max-height:520px){.in{padding-top:92px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,::before,::after{transition:none!important;animation:none!important}}

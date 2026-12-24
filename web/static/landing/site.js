@@ -95,7 +95,6 @@ function refreshTour(){
 const LM=`<span class="lm" aria-hidden="true"><svg class="lmk" viewBox="0 0 154 160"><polygon points="10,20 32,55 32,150 10,150"/><polygon points="38,95 60,70 60,150 38,150"/><polygon class="gd" points="66,62 88,35 88,150 66,150"/><polygon points="94,70 116,95 116,150 94,150"/><polygon points="122,55 144,20 144,150 122,150"/></svg></span>`;
 const mockLogo=()=>`<span class="mock-logo">${LM}<span>${L('وحدات ','Wehdat')}<b class="hubp">${L('هب','Hub')}</b></span></span>`;
 const hd=(s,t)=>`${s?`<small>${s}</small>`:''}<b>${t}</b>`;
-const kpi=(tone,l,v,h,tag='div',attr='')=>`<${tag} ${tag==='button'?'type="button"':''} class="kpi ${tone}" ${attr}><span class="l">${l}</span><span class="v" data-cu="${v}">${N(0)}</span><span class="h">${h}</span></${tag}>`;
 const scr=(head,body,extra='')=>`<div class="screen"><div class="sh">${head}<span class="sh-lg">${LM}</span></div><div class="sb">${body}</div>${extra}</div>`;
 const web=body=>`<div class="webp">${body}</div>`;
 
@@ -103,7 +102,9 @@ const DEFS={};
 /* ---------- the app's own screens (web/static/landing/kit.js) ---------- */
 const WHKit=window.WHKit;
 Object.assign(WHKit,{css:DATA.kitCss,appCss:DATA.appCss,photos:DATA.demos});
-const kit=name=>({once:true,build(d){d.st.innerHTML='<div class="kv"></div>';WHKit.lang=lang;WHKit.mount(d.st.firstElementChild,name,false)},async run(d){if(!RM)WHKit.mount(d.st.firstElementChild,name)}});
+// The mock is role="img": it is named by the title of the step its device is showing.
+const stepName=d=>{const g=GRP.find(g=>g.dev?.contains(d.el)),t=g&&g.all[$$('.dev-sc',g.dev).indexOf(d.el)];return t?GTX()[t[4]||t[0]][0]:''};
+const kit=name=>({once:true,build(d){d.st.innerHTML='<div class="kv"></div>';WHKit.lang=lang;WHKit.mount(d.st.firstElementChild,name,false);d.st.firstElementChild.setAttribute('aria-label',stepName(d))},async run(d){if(!RM)WHKit.mount(d.st.firstElementChild,name)}});
 Object.entries({voice:'search',add:'add',wa:'review',home:'home',showing:'teamcal',team:'team',leads:'leads',rr:'rr',priv:'pool',pask:'pask',pinfo:'project',pplan:'plan',pfiles:'files',ads:'ad',link:'opened',req:'req',calls:'calls',nlead:'nlead',warning:'warning',handoff:'handoff',supervisor:'supervisor',match:'match',mprice:'price'}).forEach(([k,name])=>DEFS[k]=kit(name));
 const page=(name,title,only)=>({once:true,build(d){d.st.innerHTML='<div class="kv"></div>';WHKit.lang=lang;WHKit.web(d.st.firstElementChild,DATA.pages[name][lang],0,title(),only)},async run(){}});
 DEFS.board=page('board',()=>L('الليدز حسب المرحلة','Leads by stage'));
@@ -324,7 +325,6 @@ function initForm(){
 }
 
 /* ---------- stories: new screens ---------- */
-const press=async(c,b)=>{b.classList.add('press');await c.wait(260);b.classList.remove('press')};
 let role='broker',arrived=false,done=false,detail='',gallery='web',report='web';
 function renderHero(){
  $('#matches').innerHTML=`<b class="found">${L('٣ وحدات مطابقة','3 matching units')}</b>`+UL().map((u,i)=>`<span class="match-row"><img width="58" height="48" src="${demoPhoto(i)}" alt=""><strong>${u.place}</strong><span>${N(u.price)} ${EGP()}</span></span>`).join('');
@@ -611,6 +611,13 @@ function boot(){
  const rv=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');if(en.target.dataset.n)cu(en.target,+en.target.dataset.n,900)}}),{threshold:.15});
  $$('.head,.ft,.card:not(.hov)').forEach(e=>{e.classList.add('reveal');rv.observe(e)});
  
+ // #try and #book (the demo links): the page above the form grows after load, so go there again unless the visitor has moved.
+ if(/^#(try|book)$/.test(location.hash)){
+  let moved=false;
+  for(const ev of ['wheel','touchstart','pointerdown','keydown'])addEventListener(ev,()=>{moved=true},{once:true,passive:true});
+  const loaded=new Promise(res=>document.readyState==='complete'?res():addEventListener('load',res,{once:true}));
+  loaded.then(()=>document.fonts.ready).then(()=>requestAnimationFrame(()=>{if(!moved)$(location.hash)?.scrollIntoView({behavior:'instant'})}));
+ }
 }
 boot();initScene();
 })();

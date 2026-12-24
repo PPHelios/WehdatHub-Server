@@ -223,7 +223,8 @@ function mountLanding(app, { pool, assets }) {
       lang,
       ...mockData(assets),
       signupOpen: isOpen({ enabled, tiers }),
-      trialDays: tiers.solo.days,
+      trialDays: (Object.values(tiers).find((tier) => tier.enabled) || tiers.solo).days, // solo comes first
+      titles: { ar: HOME_HEAD.ar.__TITLE__, en: HOME_HEAD.en.__TITLE__ },
       plans: Plans.PLANS.filter((p) => ["solo", "team", "office", "agency"].includes(p.id))
         .map((p) => ({ name: p.name, seats: p.seats, units: p.units >= Plans.UNLIMITED ? "unlimited" : p.units, credits: p.credits, prices: p.prices }))
     };

@@ -12,6 +12,7 @@ const { createHarness, closeHarness } = require("../harness/app");
 const { signIn } = require("../harness/web");
 const { resetConfig } = require("../../config");
 const Plans = require("../../domain/plans");
+const Signup = require("../../services/signup");
 const { BRAND } = require("../../domain/brand");
 
 jest.setTimeout(90000);
@@ -218,6 +219,8 @@ test("GET /new: the new design has the live plans, its own files and the feature
     expect(res.text).not.toMatch(/__[A-Z_]+__|undefined|<style|(src|href)="https?:/);
     const data = JSON.parse(res.text.match(/id="wh-data">(.*?)<\/script>/s)[1]);
     expect(data.plans.map((p) => p.id || p.name[1])).toHaveLength(4);
+    expect(res.text).toContain(`<title>${data.titles[lang]}</title>`);
+    expect(data.titles.ar).not.toBe(data.titles.en);
     const files = [...res.text.matchAll(/(?:src|href)="(\/app\/static\/[^"]+)"/g)].map((m) => m[1]);
     for (const url of [...files, data.kitCss, ...data.appCss, ...data.demos]) await web.get(url).expect(200);
     // The saved website screens are text for the mocks: they carry no script and cannot open as pages.
@@ -228,4 +231,7 @@ test("GET /new: the new design has the live plans, its own files and the feature
     for (const path of res.text.match(/\/features\/[a-z-]+/g)) await web.get(path).expect(200);
   }
   expect((await web.get("/sitemap.xml")).text).not.toContain("/new");
+  // With solo switched off, the trial days are the team tier's.
+  await Signup.saveTrialSettings(h.pool, { solo_days: "7", solo_credits: "10", team_days: "30", team_credits: "10", team_enabled: "1" });
+  expect(dataOf((await web.get("/new")).text).trialDays).toBe(30);
 });

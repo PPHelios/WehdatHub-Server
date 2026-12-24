@@ -41,7 +41,7 @@ async function play(i){
 }
 $('#tries').onclick=e=>{const b=e.target.closest('button');if(b)play(+b.dataset.i)};
 $('#mic').onclick=()=>play((S.query+1)%QUERIES.length);
-$('#lang').onclick=()=>{S.en=!S.en;history.replaceState(null,'',(S.en?'?lang=en':'?lang=ar')+location.hash);words();play(S.query);S.relabel?.()};
+$('#lang').onclick=()=>{S.en=!S.en;try{localStorage.setItem('wh_lang',S.en?'en':'ar')}catch{/* private mode */}history.replaceState(null,'',(S.en?'?lang=en':'?lang=ar')+location.hash);words();play(S.query);S.relabel?.()};
 // Tabs of features. who: b = both, c = company only, s = solo only. A screen is an APP name, or web:<page> for a real website page.
 const FEATS=[
  {n:['الوحدات','Units'],f:[
@@ -102,6 +102,10 @@ $('#flist').onclick=e=>{const b=e.target.closest('button');if(!b)return;F.i=+b.d
 function words(){
  storyWords();features();
  const q=S.en?'?lang=en':'?lang=ar';
+ document.title=DATA.titles[S.en?'en':'ar'];
+ // A feature page is Arabic at its bare address; the home and legal pages take ?lang either way.
+ $$('.more a').forEach(a=>{a.href=new URL(a.href).pathname+(S.en?'?lang=en':'')});
+ $$('footer a').forEach(a=>{a.href=new URL(a.href).pathname+q});
  $$('[data-try]').forEach(a=>{a.href=DATA.signupOpen?'/app/signup'+q:'/'+q+'#try';if(!DATA.signupOpen)a.textContent=L('احجز عرض','Book a demo')});
  $$('[data-book]').forEach(a=>{a.href='/'+q+'#book';a.hidden=!DATA.signupOpen});
  $$('[data-trial]').forEach(e=>{if(!DATA.signupOpen)e.textContent=L('هات وحداتك من واتساب أو إكسيل، وإحنا نساعدك تبدأ.','Bring your units from WhatsApp or Excel and we help you start.');else e.textContent=e.textContent.replace(S.en?/\d+ days/:/[٠-٩]+ يوم/,S.en?DATA.trialDays+' days':num(DATA.trialDays)+' يوم')});
@@ -111,6 +115,14 @@ new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){F.seen=true;show(cat())
 // The city: one instanced box drawn ~1,400 times. Every box has three homes (city, chart, logo) and moves between them on scroll.
 {
 const cv=$('#gl'),gl=cv.getContext('webgl2',{antialias:true,powerPreference:'high-performance'});
+/* ---- scroll: the nav's colour follows the page, with or without the city ---- */
+const chs=$$('.ch'),main=$('main'),nav=$('.nav'),short=matchMedia('(max-height:520px)');let nogl=false;
+function stage(){let v=0;for(const c of chs){const r=c.getBoundingClientRect(),i=+c.dataset.s;if(i&&r.top<innerHeight)v=i-1+clamp((innerHeight-r.top)/innerHeight);}return v}
+// Where the nav has its own background it turns cream only once the last chapter is under it, not when the sky does.
+function tint(){nav.classList.toggle('day',main.getBoundingClientRect().top<90);nav.classList.toggle('dawn',nogl||short.matches?chs[5].getBoundingClientRect().top<40:stage()>4.55)}
+addEventListener('scroll',tint,{passive:true});addEventListener('resize',tint);
+// No WebGL, or the graphics context was lost: a still gradient with every step readable.
+function fallback(){nogl=true;document.body.classList.add('nogl');cv.hidden=$('#fx').hidden=true;tint()}
 const small=innerWidth<861,N=1400,clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),mix=(a,b,t)=>a+(b-a)*t,ss=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const river=x=>-3+Math.sin(x*.09)*4+x*.12;           // the Nile's line across the plan
@@ -267,8 +279,6 @@ let wave=[0,0,0,0],waveAt=-1e9;
 S.at=1e9;S.onQuery=()=>{S.at=time;waveAt=time;const q=QUERIES[S.query];wave[0]=q.at[0];wave[1]=q.at[1];T.fill(0);spots[S.query].forEach(i=>T[i]=1);for(let i=0;i<N;i++)D[i]=time+Math.hypot(city[i][0]-q.at[0],city[i][2]-q.at[1])*22};
 
 /* ---- scroll ---- */
-const chs=$$('.ch');
-function stage(){let v=0;for(const c of chs){const r=c.getBoundingClientRect(),i=+c.dataset.s;if(i&&r.top<innerHeight)v=i-1+clamp((innerHeight-r.top)/innerHeight);}return v}
 const prog01=i=>{const r=chs[i].getBoundingClientRect();return clamp(-r.top/(r.height-innerHeight))};
 const marks=()=>{const p=prog01(1);$$('#msg mark').forEach((m,i)=>m.classList.toggle('on',S.still||p>.06+i*.11));$$('#fields li').forEach((m,i)=>m.classList.toggle('on',S.still||p>.1+i*.11));
  $$('#clients li').forEach((l,i)=>{const on=S.still||s>1.8+i*.14||s>=2;l.classList.toggle('on',on);l.classList.toggle('hit',on)});
@@ -277,18 +287,17 @@ function size(){const d=Math.min(devicePixelRatio||1,small?1.75:1.8);W=cv.client
 addEventListener('resize',size);size();
 let mx=0,my=0,px=0,py=0;addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5}});
 const NIGHT=[[.10,.30,.255],[.022,.105,.088]],DAY=[[.955,.90,.77],[.62,.83,.80]],mix3=(a,b,t)=>a.map((x,i)=>mix(x,b[i],t));
-const main=$('main'),nav=$('.nav');let t0=0,shown=false;
+let t0=0,shown=false,raf=0;
 function frame(now){
- requestAnimationFrame(frame);
- if(document.hidden)return;
- const mr=main.getBoundingClientRect().top;nav.classList.toggle('day',mr<90);if(mr<-40)return;
+ raf=requestAnimationFrame(frame);
+ if(document.hidden||main.getBoundingClientRect().top<-40)return;
  t0||=now;time=now-t0;const goal=stage();s=S.still?Math.round(goal):s+(goal-s)*.14;if(Math.abs(goal-s)<.001)s=goal;
  marks();
  const i=Math.min(4,Math.floor(s)),k=ss(0,1,s-i),wide=W>860,dir=S.en?1:-1;
  let e=CAM[i][0].map((x,j)=>mix(x,CAM[i+1][0][j],k)),t=CAM[i][1].map((x,j)=>mix(x,CAM[i+1][1][j],k));
- px+=(mx-px)*.05;py+=(my-py)*.05;
+ if(!S.still){px+=(mx-px)*.05;py+=(my-py)*.05}
  const far=wide?1+.1*ss(3.2,4,s)*(1-ss(4.1,5,s)):mix(mix(1.3,2.15,ss(3.2,4,s)),1.55,ss(4.1,5,s)),dr=S.still?0:Math.sin(time*.00012)*2.2;e=e.map((x,j)=>t[j]+(x-t[j])*far);if(S.en&&wide){const q=5*(1-ss(.4,1,s));e[0]-=q;t[0]-=q}e[0]+=px*5+dr;e[1]+=-py*3;
- fx.style.setProperty('--n',1-ss(3.6,4.4,s));nav.classList.toggle('dawn',s>4.55);const sx=wide?dir*.4:0,sy=wide?0:mix(.34,.40,ss(3.2,4,s));
+ fx.style.setProperty('--n',1-ss(3.6,4.4,s));const sx=wide?dir*.4:0,sy=wide?0:mix(.34,.40,ss(3.2,4,s));
  VP=camera(e,t,.72,sx,sy);
  const day=ss(4.15,4.9,s),fog=mix3(NIGHT[0],DAY[0],day),top=mix3(NIGHT[1],DAY[1],day);
  const fwd=norm(sub(t,e)),hz=proj([e[0]+fwd[0]*200,0,e[2]+fwd[2]*200]);
@@ -298,7 +307,7 @@ function frame(now){
  const age=(time-waveAt)/1000;wave[2]=age*34;wave[3]=still?0:clamp(1-age/2)*(1-ss(.3,.8,s));
  const dim=S.ready||s>.5?1:.0;S.dim=mix(S.dim??0,dim,.06);
  gl.viewport(0,0,cv.width,cv.height);gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT);
- const set=(o)=>{gl.useProgram(o.p);const u=o.u;gl.uniform3fv(u.uFog,fog);gl.uniform1f(u.uDay,day);gl.uniform1f(u.uTime,time/1000);if(u.uVP)gl.uniformMatrix4fv(u.uVP,false,VP);if(u.uEye)gl.uniform3fv(u.uEye,e);return u};
+ const set=(o)=>{gl.useProgram(o.p);const u=o.u;gl.uniform3fv(u.uFog,fog);gl.uniform1f(u.uDay,day);gl.uniform1f(u.uTime,S.still?0:time/1000);if(u.uVP)gl.uniformMatrix4fv(u.uVP,false,VP);if(u.uEye)gl.uniform3fv(u.uEye,e);return u};
  gl.bindVertexArray(vq);
  gl.disable(gl.DEPTH_TEST);let u=set(sky);gl.uniform3fv(u.uTop,top);gl.uniform1f(u.uHor,1-hz[1]/H*2);gl.uniform1f(u.uAsp,W/H);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
  gl.enable(gl.DEPTH_TEST);
@@ -308,9 +317,9 @@ function frame(now){
  for(const p of PINS){const on=p.show();p.e.classList.toggle('on',!!on);if(on||p.was){const q=proj(p.p),hw=p.e.firstElementChild.offsetWidth/2+6;p.e.style.transform=`translate(${p.e.classList.contains('bar')?q[0]:clamp(q[0],hw,W-hw)}px,${q[1]}px)`}p.was=on}
  ARCS.forEach(([a,b,s0,s1],j)=>{const el=paths[j],v=still?(s>s0&&s<s1+.2?1:0):ss(s0,s0+.22,s);el.style.opacity=s<s1?(v>0?1:0):1-ss(s1,s1+.15,s);if(!v)return;const A=proj(a),B=proj(b),m=proj([(a[0]+b[0])/2,Math.max(a[1],b[1])+7,(a[2]+b[2])/2]);el.setAttribute('d',`M${A[0]} ${A[1]}Q${m[0]} ${m[1]} ${B[0]} ${B[1]}`);el.style.strokeDasharray=`${v} 1`});
 }
-requestAnimationFrame(frame);
-}else{ // no WebGL: a still gradient, all steps shown
- document.body.style.background='linear-gradient(#08251f,#1a5647)';$$('#fields li,.steps li,#msg mark').forEach(e=>e.classList.add('on'));$$('.ch').forEach(c=>c.style.minHeight='100vh');$('.end').style.background='#f3e6c4';
-}
+raf=requestAnimationFrame(frame);
+cv.addEventListener('webglcontextlost',e=>{e.preventDefault();cancelAnimationFrame(raf);fallback()});
+tint();
+}else fallback();
 play(0);
 }
