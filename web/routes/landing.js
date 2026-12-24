@@ -14,7 +14,7 @@ const { MARK } = require("../icons");
 const { LANDING_PAGES, LANDING_SCREENS } = require("../assets");
 const Plans = require("../../domain/plans");
 const Signup = require("../../services/signup");
-const { securityHeaders, sameOrigin } = require("../security");
+const { securityHeaders, publicSecurityHeaders, sameOrigin } = require("../security");
 
 const TRY_IP = { limit: 5, windowSec: 3600 };
 const TEMPLATE = fs.readFileSync(path.join(__dirname, "..", "landing", "index.html"), "utf8");
@@ -87,6 +87,7 @@ function featureMenu(en, mobile = false) {
 const mockData = (assets) => ({
   kitCss: assets.url("landing/kit.css"),
   appCss: [assets.url("app.css"), assets.url("ui.css")],
+  thumbs: Array.from({ length: 4 }, (_, i) => assets.url(`landing/demo-${i}-s.webp`)),
   demos: Array.from({ length: 4 }, (_, i) => assets.url(`landing/demo-${i}.webp`)),
   pages: Object.fromEntries(LANDING_PAGES.map(name => [name, Object.fromEntries(["ar", "en"].map(lang => [lang, assets.url(`landing/web-${name}-${lang}.html`)]))]))
 });
@@ -127,6 +128,7 @@ function guidePage(guide, en, assets, signupOpen) {
     __EN_URL__: SITE + guidePath(slug, true),
     __IMAGE__: SITE + assets.url(`landing/guides/${slug}-${lang}.webp`),
     __THEME_INIT__: assets.url("landing/theme-init.js"),
+    __TAGS__: assets.url("landing/tags.js"),
     __STYLESHEET__: assets.url("landing/site.css"),
     __HOME__: home,
     __MARK__: String(MARK).replace('class="mark"', 'class="lmk"'),
@@ -157,11 +159,11 @@ function mountLanding(app, { pool, assets }) {
   const signupOpen = async () => isOpen(await Signup.trialSettings(pool));
   mountGuides(app);
   for (const guide of guides) {
-    app.get(guidePath(guide.slug), securityHeaders, async (req, res) =>
+    app.get(guidePath(guide.slug), publicSecurityHeaders, async (req, res) =>
       res.type("html").send(guidePage(guide, langOf(req) === "en", assets, await signupOpen())));
   }
 
-  app.get("/", securityHeaders, async (req, res) => {
+  app.get("/", publicSecurityHeaders, async (req, res) => {
     const { enabled, tiers } = await Signup.trialSettings(pool);
     const open = isOpen({ enabled, tiers });
     const solo = tiers.solo;
@@ -195,6 +197,7 @@ function mountLanding(app, { pool, assets }) {
       .replace("__SCENARIO_JS__", assets.url("landing/scenarios.js"))
       .replace("__SCENARIO_CSS__", assets.url("landing/scenarios.css"))
       .replace("__THEME__", assets.url("landing/theme-init.js"))
+      .replace("__TAGS__", assets.url("landing/tags.js"))
       .replace("__MARK__", () => String(MARK).replace('class="mark"', 'class="lmk"'))
       .replace("__RESIDENCE__", assets.url("landing/residence.webp"))
       .replaceAll("__INTERIOR__", assets.url("landing/interior.webp"))

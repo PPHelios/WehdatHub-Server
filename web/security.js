@@ -54,6 +54,16 @@ function securityHeaders(_req, res, next) {
   next();
 }
 
+/** The public website pages: the same headers, plus what Google Analytics and Meta Pixel need (web/static/landing/tags.js). */
+function publicSecurityHeaders(req, res, next) {
+  securityHeaders(req, res, () => {
+    res.set("Content-Security-Policy", res.get("Content-Security-Policy")
+      .replace("script-src 'self'", "script-src 'self' https://www.googletagmanager.com https://connect.facebook.net")
+      .replace("connect-src 'self'", "connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://connect.facebook.net https://www.facebook.com"));
+    next();
+  });
+}
+
 /**
  * Rejects state-changing requests that a browser marks as coming from another site
  * (Sec-Fetch-Site, else Origin compared with the site origin). Defence in depth next to CSRF tokens.
@@ -70,4 +80,4 @@ function sameOrigin() {
   };
 }
 
-module.exports = { CSP, securityHeaders, sameOrigin };
+module.exports = { CSP, securityHeaders, publicSecurityHeaders, sameOrigin };
