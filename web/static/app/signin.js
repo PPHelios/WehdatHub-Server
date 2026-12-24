@@ -31,6 +31,18 @@
       return sub ? sendSub(sub) : null;
     }).then(function (r) { if (!r || r.ok) localStorage.setItem("aq-push-for", mark); }).catch(function () {});
   }
+  // Say up front why alerts can't reach this browser, and what to do about it.
+  (function () {
+    var status = document.querySelector("#push [data-push-status]");
+    if (!status) return;
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !window.Notification) {
+      status.textContent = tr("This browser can't receive notifications (on iPhone: add the site to the home screen first).", "المتصفح ده مش بيستقبل إشعارات (على الآيفون: ضيف الموقع للشاشة الرئيسية الأول).");
+    } else if (Notification.permission === "denied") {
+      status.textContent = tr("Notifications are blocked. Allow them in this site's settings (the icon beside the address), then reload.", "الإشعارات مقفولة. اسمح بيها من إعدادات الموقع (العلامة جنب العنوان) وبعدين حدّث الصفحة.");
+    } else if (Notification.permission === "default") {
+      status.textContent = tr("Not on in this browser yet. Press “Turn on here”.", "لسه مش مفعلة على المتصفح ده. دوس «فعّل الإشعارات هنا».");
+    }
+  })();
   document.addEventListener("click", function (e) {
     var btn = e.target.closest ? e.target.closest("[data-push]") : null;
     if (!btn) return;
