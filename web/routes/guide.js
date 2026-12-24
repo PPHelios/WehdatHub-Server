@@ -69,7 +69,10 @@ const SECTIONS = [
     who: "crm",
     title: ["لمالك التطبيق", "For the app owner"],
     items: [
-      ["«متابعة التطبيق» و«اللوحة»: أرقام التطبيق كله، من غير أسماء ليدز أو تليفونات.", "\"Tracking\" and \"Board\": numbers for the whole app, with no lead names or phones."],
+      ["«النهارده»: اللي محتاجينك فيه وأهم 8 أرقام ولونهم من أهدافك. دوس على أي رقم تشوف الأسماء.", "Today: what needs you and the eight main numbers, coloured by your targets. Tap a number to see the names."],
+      ["«الشركات» و«الفلوس» و«المشاكل» و«النمو» و«الجودة»: أرقام التطبيق كله، من غير أسماء ليدز أو تليفونات.", "Agencies, Money, Problems, Growth and Quality: numbers for the whole app, with no lead names or phones."],
+      ["في «المشاكل» علّم العطل «اتصلحت» (هنبهك لو رجع) أو «تجاهل». في «المزيد» التسجيلات والإعدادات والأهداف واللوحة اليومية.", "In Problems, mark an error Fixed (you are told if it returns) or Ignore. More holds sign-ups, settings, targets and the nightly board."],
+      ["الشركة التجريبية مش بتتحسب في أي رقم: فعّلها من صفحة الشركة.", "A test agency is not counted in any number: switch it on from the agency's page."],
       ["تنبيهات التطبيق بتوصلك لو الأخطاء زادت، أو الذكاء الاصطناعي فشل، أو في دفعة مستنية.", "You are alerted when errors jump, AI calls fail or a payment is waiting."]
     ]
   },

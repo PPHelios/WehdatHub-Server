@@ -94,7 +94,7 @@ test("nudges: day 1, 3, 7 once each, about the first missing step; stuck list fo
   require("../../config").resetConfig();
   try {
     const { agent } = await signIn(h, "admin");
-    const owner = await agent.get("/app/owner");
+    const owner = await agent.get("/app/owner?tab=more&section=stuck");
     expect(owner.status).toBe(200);
     expect(owner.text).toContain('id="stuck"');
   } finally {

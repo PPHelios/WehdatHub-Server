@@ -70,7 +70,7 @@ test("owner edits the caps on /app/owner; the plan page shows the meter", async 
   require("../../config").resetConfig();
   try {
     const { agent, csrf } = await signIn(h, "admin");
-    expect((await agent.get("/app/owner")).text).toContain("data-credit-plans");
+    expect((await agent.get("/app/owner?tab=more&section=plans")).text).toContain("data-credit-plans");
     const form = { _csrf: csrf };
     for (const p of await Credits.plans(h.pool)) Object.assign(form, { [`p_${p.id}_name_ar`]: p.name_ar, [`p_${p.id}_name_en`]: p.name_en, [`p_${p.id}_price`]: p.price_egp, [`p_${p.id}_seats`]: p.seats, [`p_${p.id}_units`]: p.id === "solo" ? 200 : p.units, [`p_${p.id}_credits`]: p.credits, [`p_${p.id}_active`]: "on" });
     const r = await agent.post("/app/owner/credit-plans").type("form").send(form);

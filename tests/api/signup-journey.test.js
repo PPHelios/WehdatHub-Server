@@ -167,7 +167,7 @@ test("markup in agency names is stored as typed and escaped where it is rendered
   resetConfig();
   try {
     const a = await signIn(h, "admin");
-    const board = (await a.agent.get("/app/owner?lang=en")).text;
+    const board = (await a.agent.get("/app/owner?lang=en&tab=more&section=signups")).text;
     expect(board).toContain("&lt;b&gt;X&lt;/b&gt;");
     expect(board).not.toContain("<b>X</b>");
   } finally {

@@ -233,7 +233,7 @@ describe("owner dashboard", () => {
     const b = h.BROKERS.broker;
     await h.query(`INSERT INTO notifications (agency_id, broker_id, kind, dedupe_key, title, status, last_error) VALUES ($1, $2, 'match', 'f', 'x', 'failed', 'tg_500')`, [b.agency_id, b.id]);
     const crm = await signIn(h, "admin");
-    const page = await crm.agent.get("/app/owner");
+    const page = await crm.agent.get("/app/owner?tab=quality");
     expect(page.status).toBe(200);
     expect(page.text).toContain('id="delivery"');
     expect(page.text).toContain("tg_500");

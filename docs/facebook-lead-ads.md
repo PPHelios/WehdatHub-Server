@@ -19,7 +19,7 @@ Meta sends each new lead to WehdatHub. No middleman. The owner pastes one Page a
    If Leads Access Manager is restricted (Business settings → Integrations → Leads access), allow the app as a CRM.
 2. **Owner:** create a long-lived **Page access token** for that Page with the four permissions above
    (Graph API Explorer: get a user token, exchange it for a long-lived one, then `GET /me/accounts` returns the Page token and Page ID).
-3. **Owner, on /app/owner, tab "Facebook leads":** pick the agency, name it, source **Facebook**,
+3. **Owner, on /app/owner, More → "Facebook leads":** pick the agency, name it, source **Facebook**,
    Page ID, paste the Page access token, quiet days 3, press **Connect Page**.
    WehdatHub checks the token with Graph and subscribes the Page to `leadgen`. The token is stored encrypted and never shown again (only its last 4 characters).
 4. **Check:** press **Test** (it asks Graph if the token works and the Page is subscribed; it saves nothing). Then send a lead from Meta's
@@ -52,10 +52,10 @@ Leads that arrive while it is down are not saved (the log shows "disconnected");
 | 190 / 459 | Facebook needs the person to confirm identity | Disconnects, alerts once | The person logs in to Facebook and confirms; new token, **Update token**. |
 | 190 / 463, 467, or none | Token expired or invalid | Disconnects, alerts once | New token, **Update token**. |
 | 10, 200, 283 | Permission missing | Disconnects, alerts once | Give the Leads permission on the Page and in the app, new token, **Update token**. |
-| 4, 17, 32, 613 (rate limit), 5xx, no network | Temporary | Retries once, then logs an error row. Never disconnects, no alert | Nothing. If it repeats, check the Facebook leads tab. |
+| 4, 17, 32, 613 (rate limit), 5xx, no network | Temporary | Retries once, then logs an error row. Never disconnects, no alert | Nothing. If it repeats, check More → Facebook leads. |
 | Other (for example lead not found) | Error row in the log | Logs it, no retry | Nothing, unless it repeats. |
 
-**Update token** (the reconnect path, on the Facebook leads tab): paste the new Page token, WehdatHub checks it, subscribes the Page again and sets the intake active.
+**Update token** (the reconnect path, under More → Facebook leads): paste the new Page token, WehdatHub checks it, subscribes the Page again and sets the intake active.
 **Test** on a disconnected intake also sets it active when it passes. A Page stopped on purpose uses **Revoke**, which deletes the token and unsubscribes the Page.
 
 ## Token expiry

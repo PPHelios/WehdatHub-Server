@@ -42,13 +42,13 @@ const NEED_TARGETS = {
   endingSoon: { screen: "agencies", filter: "trial" },
   lapsed: { screen: "agencies", filter: "lost" },
   aiHigh: { screen: "money" },
-  signups: web("/app/owner?tab=agencies"),
+  signups: web("/app/owner?tab=more&section=signups"),
   dormant: { screen: "agencies", filter: "quiet" },
   newErrors: { screen: "problems", filter: "error" },
-  failedJobs: web("/app/owner?tab=health"),
+  failedJobs: web("/app/owner?tab=quality"),
   stuck: { screen: "quality" },
-  fbDown: web("/app/owner?tab=market"),
-  places: web("/app/owner?tab=admin#places"),
+  fbDown: web("/app/owner?tab=more&section=leads"),
+  places: web("/app/owner?tab=more&section=places"),
   searches: web("/app/owner/searches"),
   reports: { screen: "problems", filter: "report" }
 };
@@ -191,14 +191,14 @@ async function load(pool, { now = new Date() } = {}) {
 }
 
 const LABELS = {
-  monthly_revenue: ["القيمة الشهرية", "Monthly value"],
+  monthly_revenue: ["الدخل الشهري (تقديري)", "Monthly revenue (estimate)"],
   paying: ["شركات بتدفع", "Paying agencies"],
-  trial_paid: ["دفعوا بعد التجربة (30 يوم)", "Paid after a trial (30 days)"],
+  trial_paid: ["تجارب دفعت", "Trials that paid"],
   active_agencies: ["شركات نشطة الأسبوع ده", "Active agencies this week"],
   active_people: ["ناس نشطة الأسبوع ده", "Active people this week"],
-  at_risk: ["شركات محتاجة متابعة", "Agencies at risk"],
-  people_errors: ["ناس قابلها عطل (7 أيام)", "People who met an error (7 days)"],
-  uptime: ["التطبيق شغال (30 يوم)", "App up (30 days)"]
+  at_risk: ["شركات في خطر", "Agencies at risk"],
+  people_errors: ["ناس قابلها عطل (7 أيام)", "People who hit an error (7 days)"],
+  uptime: ["الخدمة شغالة (30 يوم)", "Service working (30 days)"]
 };
 const num = (n) => Number(n).toLocaleString("en-US");
 
@@ -215,7 +215,7 @@ function summaryText({ kpis, risk, movement, problems }, lang) {
     return `${LABELS[k.id][en ? 1 : 0]}: ${show(k, k.value)}${of}${change}`;
   });
   const names = (list) => list.slice(0, 5).map((a) => a.name).join(L("، ", ", ")) + (list.length > 5 ? L(` و${list.length - 5} كمان`, ` and ${list.length - 5} more`) : "");
-  if (risk.length) lines.push(`${L("محتاجين متابعة", "At risk")}: ${names(risk)}`);
+  if (risk.length) lines.push(`${L("في خطر", "At risk")}: ${names(risk)}`);
   if (movement.new.items.length) lines.push(`${L("بدأوا يدفعوا الشهر ده", "New paying this month")}: ${names(movement.new.items)}`);
   if (movement.lost.items.length) lines.push(`${L("وقفوا دفع الشهر ده", "Stopped paying this month")}: ${names(movement.lost.items)}`);
   lines.push(L(`مشاكل مفتوحة: ${num(problems.errors)} أعطال، ${num(problems.reports)} بلاغات`, `Open problems: ${num(problems.errors)} errors, ${num(problems.reports)} reports`));

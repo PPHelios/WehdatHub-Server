@@ -22,7 +22,7 @@ Use A for the pilots you pick. Use B only when you open sign-up to the public.
 
 ## A0. The owner page (recommended for new agencies)
 
-From `/app/owner`, in the **New agency** card. Only the CRM owner (`OWNER_BROKER_IDS`) sees it; anyone else gets the 404 page.
+From `/app/owner`, **More** → **New agency**. Only the CRM owner (`OWNER_BROKER_IDS`) sees it; anyone else gets the 404 page.
 
 1. Enter the agency name, an optional logo link (`https://` only), the owner's name and mobile, and pick a plan: **pilot** (free Office until the POC ends) or **trial** (14 days Office).
 2. Tap *Create agency and get the link*. The agency is created approved, and its owner is an active `owner` broker.
@@ -88,7 +88,7 @@ On `/app/owner` (you must be a product owner, `OWNER_BROKER_IDS`):
 ### B1. Open sign-up — manual
 
 1. Sign in as a product owner and go to `/app/owner`. (A single agency by hand is in A0.)
-2. Turn on the **sign-up** switch (it is off by default). While it is on, the app accepts sign-ups (`/app/signup` is only the install page) and the landing page shows "Get the app".
+2. In **More** → **Owner settings**, turn on the **sign-up** switch (it is off by default). While it is on, the app accepts sign-ups (`/app/signup` is only the install page) and the landing page shows "Get the app".
 3. When you are done with a wave of sign-ups, turn it off again. Closed sign-up shows a "talk to us" page instead.
 
 ### B2. The agency fills the form — automatic
@@ -99,11 +99,11 @@ On `/app/owner` (you must be a product owner, `OWNER_BROKER_IDS`):
 
 ### B3. Approve — manual, one click
 
-1. On `/app/owner`, the **waiting sign-ups** list shows the request. Tap ✅ Approve (or ✖ Reject).
+1. On `/app/owner`, **More** → **Sign-ups** shows the request. Tap ✅ Approve (or ✖ Reject).
 2. Approving does the following automatically: starts the **14-day Office trial**, activates the agency's brokers, and creates the admin's one-time Telegram start link (7 days).
 3. The page shows a message with the link already written. **Copy it and send it to the admin privately.** The app does not send it for you.
    - If the page shows no link, the bot username is not set (`TELEGRAM_BOT_USERNAME`). Set it in Render, then take the admin's link from the Team page (it shows for people not yet linked).
-4. The trial shows on `/app/owner` under *Agencies on a trial*. Its buttons extend it by a few days at a time.
+4. The trial shows on the same page under *Agencies on a trial*. Its buttons extend it by a few days at a time.
 5. Three days before the trial ends the agency gets a reminder (automatic). After it ends, the agency goes back to Free unless it pays.
 
 ### B4. Reject — manual
@@ -144,7 +144,7 @@ Only the agency owner can change a manager's role (`/team/:id/role`) and set a b
 
 - **Pilot agencies**: nothing to do; Office is free until the POC ends. The *pilot* checkbox on the agency's page keeps them on Office.
 - **Paid or trial agencies**: on `/app/owner`, open the agency and set the plan, plus either an end date or months. Saving with the pilot box ticked keeps it free regardless of the plan.
-- **Payments**: the agency pays through InstaPay (the owner's account, editable on `/app/owner`). A payment appears under *pending payments*; tap ✅ Received when the money arrives. Referral months are applied automatically on first payment.
+- **Payments**: the agency pays through InstaPay (the owner's account, editable under **More** → **Owner settings**). A payment appears on the **Money** tab; tap ✅ Received when the money arrives. Referral months are applied automatically on first payment.
 - **Suspend or resume** an agency from its page; a suspended agency is locked out.
 
 ---
@@ -159,9 +159,9 @@ Do these within the first day:
 | Owner can sign in on the website | Ask them to open the website from the bot | The website opens signed in |
 | First unit added | Owner's units | At least one unit from a broker within a day |
 | First lead or search | Leads / search | Someone searches or adds a lead |
-| Stuck list | `/app/owner` | Shrinks as people tap their links |
+| Stuck list | `/app/owner`, **More** → **Stuck** | Shrinks as people tap their links |
 | Trial or pilot status | `/app/owner` | Pilot or the trial end date is right |
-| Errors | `/app/owner` and `error_events` (runbook §6b) | No new errors for this agency |
+| Errors | `/app/owner` **Problems** tab and `error_events` (runbook §6b) | No new errors for this agency |
 
 Day 1, 3 and 7 nudges go to each new broker automatically (Telegram or the website only). Follow up by hand with anyone still on the stuck list after 3 days.
 

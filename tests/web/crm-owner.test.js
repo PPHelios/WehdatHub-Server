@@ -39,12 +39,10 @@ test("the CRM owner starts on their own home and has their own bar and menu", as
   expect(home.text).toMatch(/Latest app alerts/);
   expect(home.text).not.toMatch(/Needs you now|Follow-ups today/);
   const bar = barOf((await crm.agent.get("/app/owner?lang=en")).text);
-  expect(bar).toMatch(/Home/);
-  expect(bar).toMatch(/Tracking/);
-  expect(bar).toMatch(/Board/);
-  expect(bar).toMatch(/Alerts/);
-  expect(bar).toMatch(/Settings/);
-  expect(bar).not.toMatch(/Leads|Units|Team|Today/);
+  expect([...bar.matchAll(/data-tab="([a-z]+)"/g)].map((m) => m[1])).toEqual(["owner", "agencies", "money", "problems", "more"]);
+  expect(bar).toMatch(/data-tab="owner"[^>]*aria-current="page"/);
+  expect(barOf((await crm.agent.get("/app/owner?tab=money&lang=en")).text)).toMatch(/data-tab="money"[^>]*aria-current="page"/);
+  expect(bar).not.toMatch(/Leads|Units|Team|>Search</);
   const more = (await crm.agent.get("/app/more?lang=en")).text;
   expect(more).toMatch(/App tracking/);
   expect(more).toMatch(/Notifications/);

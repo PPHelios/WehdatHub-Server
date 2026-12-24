@@ -126,7 +126,7 @@ async function disconnect(pool, intake, reason, r, now = new Date()) {
     [
       `🔌 Facebook intake disconnected: ${agency?.name || intake.agency_id} · ${intake.name}`,
       `Page: ${intake.page_name || intake.page_id || "?"}. Reason: ${reason} (Graph ${r.err?.code ?? r.status}${r.err?.subcode ? `/${r.err.subcode}` : ""}) — ${reasonOf(reason, 1)}`,
-      "Leads from this Page are NOT coming in. Get a new Page token from the agency, then press Update token on /app/owner (Facebook leads tab)."
+      "Leads from this Page are NOT coming in. Get a new Page token from the agency, then press Update token on /app/owner (More, Facebook leads)."
     ].join("\n"),
     { category: "lead_intake", pool }
   ).catch(() => {});

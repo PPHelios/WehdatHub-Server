@@ -79,7 +79,7 @@ const PROBLEM_BACK = /^\/app\/owner(\?tab=problems(&kind=(error|report))?(&state
 /** The page around a tab: the bar, a heading, what just happened, the tab's parts. */
 const frame = (lang, { tab, title, back = null, notice = null, body }) => html`<div data-hash-places="${jsonAttr(MOVED)}">${OwnerBar.ownerBar(lang, tab)}${Kit.pageHeading({ title, back })}
 ${notice || ""}
-${body}</div>`;
+<div class="stack">${body}</div></div>`;
 
 const SAVED = { 1: "saved", fixed: "fixedDone", ignored: "ignoredDone", open: "reopenedDone" };
 const savedNotice = (req, lang) => (req.method === "GET" && Object.hasOwn(SAVED, String(req.query.saved)) ? Kit.notice({ tone: "ok", text: T(lang, SAVED[req.query.saved]) }) : null);
@@ -154,7 +154,7 @@ function register(web, { pool, page }) {
       const data = await OwnerInsight.rows(pool);
       const { items, counts } = await OwnerInsight.list(pool, { filter, q, data });
       const cut = slice(req, "ag", items, "agencies", lang);
-      return Pages.agencies({ items: cut.rows, counts, total: items.length, pager: cut.foot, mix: OwnerCharts.planMix(data.filter((r) => r.approval === "approved").map((r) => r.record), lang) }, { filter, q }, lang);
+      return Pages.agencies({ items: cut.rows, counts, total: items.length, pager: cut.foot, founding: await OwnerAgencies.foundingCount(pool), mix: OwnerCharts.planMix(data.filter((r) => r.approval === "approved").map((r) => r.record), lang) }, { filter, q }, lang);
     })],
     money: ({ part, lang }) => {
       const data = shared(OwnerMoney.load(pool));

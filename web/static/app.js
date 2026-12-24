@@ -1274,6 +1274,17 @@
   }
   openTabFor(location.hash);
   window.addEventListener("hashchange", function () { openTabFor(location.hash); });
+  // The owner's pages: an old link to a part that now lives on another tab ("#places") goes there.
+  var moved = document.querySelector("[data-hash-places]");
+  if (moved) {
+    var places = JSON.parse(moved.getAttribute("data-hash-places"));
+    var follow = function () {
+      var id = location.hash.slice(1);
+      if (!document.getElementById(id) && Object.prototype.hasOwnProperty.call(places, id)) location.replace(places[id] + "#" + id);
+    };
+    follow();
+    window.addEventListener("hashchange", follow);
+  }
   // "Use where I am now" on the agency-only location box: fills the pin field with this phone's position.
   var here = document.querySelectorAll("[data-my-location]");
   for (var g = 0; g < here.length; g++) {

@@ -125,13 +125,11 @@ test("a Wrong-search report is closed as fixed or ignored from the queue", async
   expect((await h.query("SELECT status FROM search_reports"))[0].status).toBe("fixed");
 });
 
-test("the owner page carries the period tabs and a link to the search review", async () => {
+test("the owner's numbers carry period tabs on the board, and More links to the search review", async () => {
   asCrmOwner();
   const owner = await signIn(h, "admin");
-  const text = (await owner.agent.get("/app/owner?period=yesterday&lang=en")).text;
-  expect(text).toContain("data-owner-period");
-  expect(text).toContain('data-period="yesterday"');
-  expect(text).toContain("/app/owner/searches");
+  expect((await owner.agent.get("/app/owner/board?tab=search&days=30&lang=en")).text).toContain('data-period="30"');
+  expect((await owner.agent.get("/app/owner?tab=more&lang=en")).text).toContain('href="/app/owner/searches"');
 });
 
 test("managers read every private-details request in one list and answer from it; brokers cannot open it", async () => {

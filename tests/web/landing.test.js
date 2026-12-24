@@ -134,7 +134,7 @@ test("a demo request is kept and listed for the owner; honeypot, cross-site and 
   process.env.OWNER_BROKER_IDS = h.BROKERS.admin.id;
   resetConfig();
   const a = await signIn(h, "admin");
-  const owner = await a.agent.get("/app/owner?lang=en");
+  const owner = await a.agent.get("/app/owner?tab=more&section=signups&lang=en");
   expect(owner.text).toMatch(/id="demos"[\s\S]*Nile Homes/);
 });
 

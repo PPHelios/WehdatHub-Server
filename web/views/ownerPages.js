@@ -58,10 +58,10 @@ const trendCard = (trend, lang) => UI.card({ title: T(lang, "trend"), id: "owner
 
 const FILTERS = ["all", "risk", "paying", "trial", "quiet", "new", "lost", "active", "people_errors", "suspended", "test"];
 
-function agencies({ items, counts, mix, pager, total }, { filter, q }, lang) {
+function agencies({ items, counts, mix, pager, total, founding }, { filter, q }, lang) {
   const link = (f) => `/app/owner?${new URLSearchParams({ tab: "agencies", ...(f === "all" ? {} : { filter: f }), ...(q ? { q } : {}) })}`;
   const heads = [T(lang, "agency"), T(lang, "plan"), T(lang, "usage"), T(lang, "lastSeenHead")];
-  const row = (a) => html`<tr data-agency-row="${a.id}"><td class="primary">${agencyLink(a)} ${agencyTags(a, lang)}${a.reasons.map((r) => html`<div class="ui-small" data-reason="${r.id}">${reasonText(lang, r)}</div>`)}</td>
+  const row = (a) => html`<tr data-agency-row="${a.id}"><td class="primary">${agencyLink(a)}<div class="row">${agencyTags(a, lang)}</div>${a.reasons.map((r) => html`<div class="ui-small" data-reason="${r.id}">${reasonText(lang, r)}</div>`)}</td>
     <td data-label="${heads[1]}">${dots([planName(lang, a.plan), word(lang, "src", a.source), a.until ? T(lang, "until", { d: dayText(lang, a.until) }) : null, a.monthlyEgp > 0 ? T(lang, "perMonth", { n: egp(lang, a.monthlyEgp) }) : null])}</td>
     <td data-label="${heads[2]}">${dots([T(lang, "people", { a: num(a.activeWeek), b: num(a.brokers) }), counted(lang, a.units, "unit"), T(lang, "leads30", { n: counted(lang, a.leads30, "lead") })])}</td>
     <td data-label="${heads[3]}">${a.lastSeen ? dayText(lang, a.lastSeen) : T(lang, "neverSeen")}</td></tr>`;
@@ -69,6 +69,7 @@ function agencies({ items, counts, mix, pager, total }, { filter, q }, lang) {
   ${UI.field(T(lang, "searchAgency"), html`<input type="search" name="q" value="${q}" maxlength="80">`)}${Kit.button({ label: L(lang, "ابحث", "Search"), variant: "quiet", icon: "search" })}</form>
 <nav class="chipbar" aria-label="${L(lang, "الفلاتر", "Filters")}">${FILTERS.map((f) => Kit.chip({ text: word(lang, "f", f), href: link(f), current: f === filter, count: num(counts[f]), data: { filter: f } }))}</nav>
 <section class="ui-card" id="agencies"><h2>${word(lang, "f", filter)} (${num(total)})</h2>
+<p class="muted ui-small" data-founding-count="${founding.used}">${L(lang, `شركاء مؤسسين: ${founding.used} من ${founding.max}. بيتحدد من صفحة الشركة. المميزات التشغيلية (صفر رسوم تأسيس ومساعدة في نقل البيانات) بتتم يدوي، والكود بيثبّت سعر أول تجديد بس.`, `Founding Partners: ${founding.used} of ${founding.max}. Set on the agency's page. The extras (no setup fee, migration help) are handled by hand; the code only locks the first renewal's price.`)}</p>
 ${items.length ? html`${UI.table({ head: heads, body: items.map(row) })}${pager}` : Kit.emptyState({ lang, icon: "building", text: T(lang, "noAgencies"), retry: false, action: filter === "all" && !q ? "" : Kit.button({ href: "/app/owner?tab=agencies", label: T(lang, "clearFilters"), variant: "quiet" }) })}
 </section>
 ${mix ? UI.card({ title: T(lang, "byPlan"), id: "plan-mix", sub: L(lang, "كل الشركات غير التجريبية", "Every agency that is not a test"), body: mix }) : ""}`;
