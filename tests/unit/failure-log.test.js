@@ -28,7 +28,7 @@ test("2xx, already-traced and signed-out requests are not logged", () => {
 // A submit button named "action" shadows form.action (it becomes the button element → ".../[object HTMLButtonElement]").
 test("scripts read the form address with getAttribute, not form.action", () => {
   const fs = require("fs");
-  for (const f of ["app.js", "unitPhotos.js"]) {
-    expect(fs.readFileSync(`${__dirname}/../../web/static/${f}`, "utf8")).not.toMatch(/form\.action\b/);
+  for (const js of [require("../../web/appScript").appScript(), fs.readFileSync(`${__dirname}/../../web/static/unitPhotos.js`, "utf8")]) {
+    expect(js).not.toMatch(/form\.action\b/);
   }
 });

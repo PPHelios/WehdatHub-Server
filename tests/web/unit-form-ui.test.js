@@ -87,7 +87,7 @@ test("the map's review rule does not clip the unit review panel", () => {
 
 test("Next shows the server's location blocker on the compound field, and photos have delete buttons", () => {
   const fs = require("fs"), path = require("path");
-  const js = fs.readFileSync(path.join(__dirname, "../../web/static/app.js"), "utf8");
+  const js = require("../../web/appScript").appScript();
   expect(js).toContain('blockers[b].field === "location" ? "compound"');
   const view = fs.readFileSync(path.join(__dirname, "../../web/views/unitForm.js"), "utf8");
   expect(view).toMatch(/data-remove-photo|"remove-photo": true/);

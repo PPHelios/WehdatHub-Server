@@ -3348,6 +3348,11 @@
       "NONE": "String",
       "report": ["db", "manager", "params"]
     },
+    "web/appScript.js": {
+      "appScript": [],
+      "SHARED": "Array",
+      "DIR": "String"
+    },
     "web/assets.js": {
       "LANDING_SCREENS": "Array",
       "STATIC_DIR": "String",

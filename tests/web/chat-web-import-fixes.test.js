@@ -23,7 +23,7 @@ beforeEach(async () => {
 afterAll(closeHarness);
 
 test("W02: a refused upload (422) is shown inside the form, not followed as a page", async () => {
-  const js = read("app.js");
+  const js = require("../../web/appScript").appScript();
   expect(js).toMatch(/xhr\.status < 400 && xhr\.responseURL/);
   expect(js).toMatch(/xhr\.status >= 400 && form\.id !== "unit-form"[\s\S]*ui-notice\)\.bad\[role=alert\]/);
   const { agent, csrf } = await signIn(h, "manager");

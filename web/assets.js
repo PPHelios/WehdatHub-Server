@@ -6,6 +6,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { cssTokens } = require("../domain/brand");
 const { SPRITE } = require("./icons");
+const { appScript } = require("./appScript");
 
 // The thin arrows of dropdowns and opening rows (static/ui.css), drawn once; the grey reads on the light and the dark theme.
 const arrow = (d) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7b8a94" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`)}")`;
@@ -49,7 +50,8 @@ const FILES = {
   "landing/theme-init.js": path.join(STATIC_DIR, "landing", "theme-init.js"),
   "app.css": path.join(STATIC_DIR, "app.css"),
   "theme.js": path.join(STATIC_DIR, "theme.js"),
-  "app.js": path.join(STATIC_DIR, "app.js"),
+  // Written as parts in static/app/ and joined here (web/appScript.js).
+  "app.js": path.join(__dirname, "appScript.js"),
   // The lead page's day-and-hour buttons with the booked times.
   "slots.js": path.join(STATIC_DIR, "slots.js"),
   // The busy rule: one server call at a time locks the page's other controls and spins the one that started it.
@@ -186,7 +188,7 @@ function loadAssets() {
   const files = {};
   for (const [name, file] of Object.entries(FILES)) {
     if (!fs.existsSync(file)) continue;
-    let body = fs.readFileSync(file);
+    let body = name === "app.js" ? Buffer.from(appScript()) : fs.readFileSync(file);
     if (name.endsWith(".css") && !name.startsWith("leaflet")) body = Buffer.from(slimCss(body.toString("utf8")));
     files[name] = { body, type: TYPES[path.extname(name)] || "application/octet-stream", hash: hash(body) };
   }
