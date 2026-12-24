@@ -938,5 +938,5 @@ html[data-theme=dark] #book .bk-h :is(h2,p){color:var(--ink)}
 @media(max-width:420px){.guide-bar .feature-panel{grid-template-columns:100%}}
 html[data-theme=dark] :is(.feature-menu,.guide-extra,#smart-demos){--mint:var(--ink)}
 /* green words need the lighter green on dark cards; --mint itself stays, since buttons use it behind white */
-html[data-theme=dark] :is(.eb,.mt,.use b,.cmpx thead small,.cl-hd span,.trial .tc b,.rq,.hubp,.compare-plans summary,.replay:hover,.mq-p:hover,.guide-links a:hover){color:var(--ok)}
+html[data-theme=dark] :is(.intro h1,.eb,.mt,.use b,.cmpx thead small,.cl-hd span,.trial .tc b,.rq,.hubp,.compare-plans summary,.replay:hover,.mq-p:hover,.guide-links a:hover){color:var(--ok)}
 @media(max-width:760px){.hero-note{inset-block-end:0}}
