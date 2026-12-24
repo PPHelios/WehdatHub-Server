@@ -5,7 +5,7 @@
 const Kit = require("../views/kit");
 
 const { BRAND } = require("../../domain/brand");
-const { securityHeaders } = require("../security");
+const { publicSecurityHeaders } = require("../security");
 const { html, layout } = require("../html");
 
 // DRAFT (24 Dec 2026): Terms 6, 8 and 13 to 20 and the Privacy wording of that day need counsel's review (owner's picks: change without notice, capped liability, no refunds).
@@ -165,8 +165,8 @@ const PRIVACY = {
     },
     {
       h: ["٦. مزودو الخدمة", "6. Service Providers"],
-      ar: ["نشارك البيانات فقط مع مزودين يشغّلون الخدمة:", "الاستضافة وقاعدة البيانات: خادم نديره بأنفسنا على Oracle Cloud Infrastructure (OCI)، وعليه قاعدة بيانات PostgreSQL الخاصة بنا.", "تخزين الصور والملفات وملفات الخريطة والنسخ الاحتياطية اليومية لقاعدة البيانات: Cloudflare R2.", "الخرائط: OpenStreetMap وGoogle Maps، لعرض الخريطة وتحديد مواقع المشروعات.", "الرسائل: Telegram Bot API وMeta WhatsApp Cloud API، ونماذج إعلانات Meta (فيسبوك وإنستجرام) إذا ربطتها الشركة.", "الإشعارات وتقارير الأعطال واستخدام المميزات: Google Firebase (Cloud Messaging وCrashlytics وAnalytics)، وعلى iOS خدمة إشعارات Apple، وخدمات إشعارات المتصفح للويب.", "متاجر التطبيقات: Google Play وApple App Store لتنزيل التطبيق وتحديثه، وفق سياسات الخصوصية الخاصة بهما.", "الأتمتة (اختياري): Make.com، فقط إذا فعّلته الشركة.", "الذكاء الاصطناعي: Google Gemini (انظر القسم ٥).", "المدفوعات: تتم بإنستاباي أو تحويل بنكي خارج المنصة، ونحفظ المبلغ ورقم المرجع وتأكيد السداد."],
-      en: ["We share data only with providers that run the service:", "Hosting and database: a server we manage on Oracle Cloud Infrastructure (OCI), running our own PostgreSQL database.", "Photos, files, map files and daily database backups: Cloudflare R2.", "Maps: OpenStreetMap and Google Maps, to show the map and place projects on it.", "Messaging: Telegram Bot API and Meta WhatsApp Cloud API, plus Meta (Facebook and Instagram) lead forms if the Agency connects them.", "Notifications, crash reports and feature usage: Google Firebase (Cloud Messaging, Crashlytics and Analytics), Apple Push Notification service on iOS, and browser push services on the web.", "App stores: Google Play and the Apple App Store, to download and update the app, under their own privacy policies.", "Automation (optional): Make.com, only if the Agency turns it on.", "AI: Google Gemini (see section 5).", "Payments: made by InstaPay or bank transfer outside the Platform; we keep the amount, reference code and confirmation."]
+      ar: ["نشارك البيانات فقط مع مزودين يشغّلون الخدمة:", "الاستضافة وقاعدة البيانات: خادم نديره بأنفسنا على Oracle Cloud Infrastructure (OCI)، وعليه قاعدة بيانات PostgreSQL الخاصة بنا.", "تخزين الصور والملفات وملفات الخريطة والنسخ الاحتياطية اليومية لقاعدة البيانات: Cloudflare R2.", "الخرائط: OpenStreetMap وGoogle Maps، لعرض الخريطة وتحديد مواقع المشروعات.", "الرسائل: Telegram Bot API وMeta WhatsApp Cloud API، ونماذج إعلانات Meta (فيسبوك وإنستجرام) إذا ربطتها الشركة.", "الإشعارات وتقارير الأعطال واستخدام المميزات: Google Firebase (Cloud Messaging وCrashlytics وAnalytics)، وعلى iOS خدمة إشعارات Apple، وخدمات إشعارات المتصفح للويب.", "إحصاءات الموقع وقياس الإعلانات: Google Analytics وMeta Pixel على صفحات الموقع العامة فقط (وليس داخل حسابك)، وتستخدم ملفات تعريف الارتباط (كوكيز) لمعرفة الزيارات ومصدرها.", "متاجر التطبيقات: Google Play وApple App Store لتنزيل التطبيق وتحديثه، وفق سياسات الخصوصية الخاصة بهما.", "الأتمتة (اختياري): Make.com، فقط إذا فعّلته الشركة.", "الذكاء الاصطناعي: Google Gemini (انظر القسم ٥).", "المدفوعات: تتم بإنستاباي أو تحويل بنكي خارج المنصة، ونحفظ المبلغ ورقم المرجع وتأكيد السداد."],
+      en: ["We share data only with providers that run the service:", "Hosting and database: a server we manage on Oracle Cloud Infrastructure (OCI), running our own PostgreSQL database.", "Photos, files, map files and daily database backups: Cloudflare R2.", "Maps: OpenStreetMap and Google Maps, to show the map and place projects on it.", "Messaging: Telegram Bot API and Meta WhatsApp Cloud API, plus Meta (Facebook and Instagram) lead forms if the Agency connects them.", "Notifications, crash reports and feature usage: Google Firebase (Cloud Messaging, Crashlytics and Analytics), Apple Push Notification service on iOS, and browser push services on the web.", "Website statistics and ad measurement: Google Analytics and Meta Pixel on the public website pages only (not inside your account), which use cookies to count visits and where they came from.", "App stores: Google Play and the Apple App Store, to download and update the app, under their own privacy policies.", "Automation (optional): Make.com, only if the Agency turns it on.", "AI: Google Gemini (see section 5).", "Payments: made by InstaPay or bank transfer outside the Platform; we keep the amount, reference code and confirmation."]
     },
     {
       h: ["٧. الأمان ونقل البيانات", "7. Security and Data Location"],
@@ -252,14 +252,14 @@ function mountLegal(app, { assets }) {
             robots: "index, follow",
             scripts: false,
             manifest: false,
-            head: searchHead(doc.path, lang, T(lang, doc.description)),
+            head: html`${searchHead(doc.path, lang, T(lang, doc.description))}<script defer src="${assets.url("landing/tags.js")}"></script>`,
             body: pageBody(doc, lang, other)
           })
         )
       );
   };
-  app.get("/privacy", securityHeaders, serve(PRIVACY));
-  app.get("/terms", securityHeaders, serve(TERMS));
+  app.get("/privacy", publicSecurityHeaders, serve(PRIVACY));
+  app.get("/terms", publicSecurityHeaders, serve(TERMS));
 }
 
 module.exports = { mountLegal, searchHead, PRIVACY, TERMS, CONTACT };

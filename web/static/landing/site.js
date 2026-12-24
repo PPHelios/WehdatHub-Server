@@ -35,7 +35,6 @@ function applyLang(){
  numberStories();
  $('#lang span').textContent=lang==='en'?'عربي':'EN';
  document.title=L('وحدات هب | برنامج العقارات للبروكر والشركات في مصر','WehdatHub | Real estate CRM for brokers and agencies in Egypt');
- $('.voice-query').setAttribute('aria-label',L('شوف مثال للبحث بالصوت','See voice search in action'));
  $('#menuB').setAttribute('aria-label',L('القائمة','Menu'));
  $$('[data-n]').forEach(e=>e.textContent=N(+e.dataset.n));
  renderHero();widgets();showCapture();buildTabs();renderPlans();applyTheme(document.documentElement.dataset.theme==='light'?'light':'dark');
@@ -112,7 +111,8 @@ DEFS.targets=page('dashboard',()=>L('أهداف الشهر','Monthly targets'),[
 DEFS.campaigns=page('campaigns',()=>L('أداء الحملات','Campaign overview'),['chart-platform','campaigns']);
 
 /* ---------- units: voice commands / whatsapp / excel ---------- */
-const demoPhoto=i=>DATA.demos[[0,1,3,1,0,3,2][i%7]];
+const demoIndex=i=>[0,1,3,1,0,3,2][i%7];
+const demoPhoto=i=>DATA.demos[demoIndex(i)];
 const photo=(i,cls='')=>`<img class="${cls}" src="${demoPhoto(i)}" alt="">`;
 const UL=()=>[
  {price:3800000,c:'A1031',a:155,place:L('اللوتس','El Lotus')},
@@ -327,7 +327,7 @@ function initForm(){
 /* ---------- stories: new screens ---------- */
 let role='broker',arrived=false,done=false,detail='',gallery='web',report='web';
 function renderHero(){
- $('#matches').innerHTML=`<b class="found">${L('٣ وحدات مطابقة','3 matching units')}</b>`+UL().map((u,i)=>`<span class="match-row"><img width="58" height="48" src="${demoPhoto(i)}" alt=""><strong>${u.place}</strong><span>${N(u.price)} ${EGP()}</span></span>`).join('');
+ $('#matches').innerHTML=`<b class="found">${L('٣ وحدات مطابقة','3 matching units')}</b>`+UL().map((u,i)=>`<span class="match-row"><img width="58" height="48" src="${DATA.thumbs[demoIndex(i)]}" alt=""><strong>${u.place}</strong><span>${N(u.price)} ${EGP()}</span></span>`).join('');
 }
 // The app's bottom menu for each role (roleNav.ts in the app).
 function appMenu(r){

@@ -1707,9 +1707,7 @@
     },
     "lib/testRole.js": {
       "ROLES": "Array",
-      "adminPhone": [
-        "env"
-      ],
+      "adminPhone": ["env"],
       "VIEW_OPEN": "Object",
       "VIEW_API_OPEN": "Object",
       "viewPostAllowed": ["method", "path"],
@@ -3621,6 +3619,7 @@
     "web/security.js": {
       "CSP": "String",
       "securityHeaders": ["_req", "res", "next"],
+      "publicSecurityHeaders": ["req", "res", "next"],
       "sameOrigin": []
     },
     "web/session.js": {
