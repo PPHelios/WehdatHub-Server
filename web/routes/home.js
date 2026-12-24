@@ -18,6 +18,7 @@ const DailyList = require("../../services/dailyList");
 const Checklist = require("../../domain/checklist");
 const { firstStepsCard } = require("../views/firstSteps");
 const Sample = require("../../services/sampleOffice");
+const Tour = require("../../domain/tour");
 const SAMPLE_COOKIE = { path: "/app", httpOnly: true, sameSite: "lax", secure: require("../../lib/links").siteOrigin().startsWith("https:") };
 
 function register(web, { pool, page }) {
@@ -27,10 +28,12 @@ function register(web, { pool, page }) {
   });
   // Settings → First steps: the list is back on Home.
   // Into the sample office and back (services/sampleOffice.js): only a cookie for this browser changes.
+  // ?tour=1 goes in at the guided tour's first stop (domain/tour.js).
   web.get("/sample", (req, res) => {
-    const { id, sample_ready: ready } = req.session.broker;
-    if (ready) res.cookie(Sample.COOKIE, id, SAMPLE_COOKIE);
-    return res.redirect(303, "/app/");
+    const { broker } = req.session;
+    if (broker.sample_ready) res.cookie(Sample.COOKIE, broker.id, SAMPLE_COOKIE);
+    const first = broker.sample_ready && req.query.tour === "1" ? Tour.build(broker)[0] : null;
+    return res.redirect(303, first ? Tour.withStop(first.href, 1) : "/app/");
   });
   web.get("/sample/exit", (_req, res) => {
     res.clearCookie(Sample.COOKIE, SAMPLE_COOKIE);

@@ -588,6 +588,16 @@
       "dice": ["a", "b"],
       "BOUNDS": "Object"
     },
+    "domain/tour.js": {
+      "build": ["who", "lang"],
+      "kindOf": ["broker"],
+      "withStop": ["href", "n"],
+      "HREFS": "Object",
+      "STOPS": "Object"
+    },
+    "web/views/tourCard.js": {
+      "tourCard": ["broker", "lang", "path"]
+    },
     "domain/checklist.js": {
       "build": ["params", "lang"],
       "kindOf": ["broker"],

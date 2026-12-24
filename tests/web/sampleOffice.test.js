@@ -77,3 +77,46 @@ test("app: each role sees the office of its kind as itself; saving is refused; t
   }
   expect(await realCounts()).toEqual(counts);
 });
+
+test("tour: every kind's stops open in the sample with the card, linked to each other, and the app gets them there only", async () => {
+  const Tour = require("../../domain/tour");
+  const seen = new Set();
+  const walk = async (who) => {
+    const sid = await signIn(who);
+    const cookie = `aq_sid=${sid}`;
+    const enter = await request(h.app.app).get("/app/sample?tour=1").set("Cookie", cookie);
+    expect(enter.status).toBe(303);
+    const inSample = `${cookie}; wh_sample=${who.id}`;
+    const me = await request(h.app.app).get("/api/v1/me").set(as(sid, SAMPLE));
+    const stops = me.body.tour;
+    expect((await request(h.app.app).get("/api/v1/me").set(as(sid))).body.tour).toBeUndefined();
+    expect(enter.headers.location).toBe(Tour.withStop(stops[0].href, 1));
+    seen.add(Tour.kindOf({ ...me.body.broker, workspace: me.body.workspace }));
+    for (const [i, s] of stops.entries()) {
+      const n = i + 1;
+      const res = await request(h.app.app).get(Tour.withStop(s.href, n)).set("Cookie", inSample);
+      expect({ role: who.role, href: s.href, status: res.status }).toEqual({ role: who.role, href: s.href, status: 200 });
+      expect(res.text).toContain(`data-tour="${n}"`);
+      expect(res.text).toContain('role="dialog"');
+      expect(res.text.includes("data-tour-back")).toBe(n > 1);
+      const last = n === stops.length;
+      expect(res.text.includes("data-tour-next")).toBe(!last);
+      expect(res.text.includes("data-tour-skip")).toBe(!last);
+      expect(res.text.includes("data-tour-stay")).toBe(last);
+      if (!last) expect(res.text).toContain(`href="${Tour.withStop(stops[n].href, n + 1).replace("&", "&amp;")}"`);
+    }
+    for (const q of ["0", String(stops.length + 1), "x"]) expect((await request(h.app.app).get(`/app/units?tour=${q}`).set("Cookie", inSample)).text).not.toContain("data-tour=");
+    expect((await request(h.app.app).get("/app/units?tour=1").set("Cookie", cookie)).text).not.toContain("data-tour=");
+  };
+  // Every role of the team, one of them taking the team lead's and data entry's turn, then a lone owner.
+  for (const who of ["owner", "manager", "broker"]) await walk(BROKERS[who]);
+  for (const role of ["team_lead", "data_entry"]) {
+    await h.pool.query("UPDATE brokers SET role = $2 WHERE id = $1", [BROKERS.colleague.id, role]);
+    await walk({ ...BROKERS.colleague, role });
+  }
+  await h.pool.query("UPDATE brokers SET role = 'owner' WHERE id = $1", [BROKERS.rival.id]);
+  await h.pool.query("UPDATE agencies SET pilot = false, plan = 'solo', paid_until = NOW() + INTERVAL '10 days' WHERE id = $1", [BROKERS.rival.agency_id]);
+  require("../../lib/workspace").forgetAll();
+  await walk({ ...BROKERS.rival, role: "owner" });
+  expect([...seen].sort()).toEqual(["broker", "data_entry", "manager", "owner", "solo", "team_lead"]);
+}, 60000);

@@ -2330,3 +2330,13 @@ main .start-row > a.grow, .start-row > .grow > summary { display: flex; flex-dir
   .workspace-filters-panel .sheet-actions { inset-block-end: calc(-12px - var(--bottom-safe)); }
 }
 .unit-sections > .acc.ui-options { padding: 0; }
+
+/* The sample office's guided tour (web/views/tourCard.js): above the bottom bar on a phone, the bottom end corner on wider screens. */
+.tour-card { position: fixed; z-index: 29; inset-inline: 12px; inset-block-end: calc(var(--tabbar-h) + var(--bottom-safe) + 12px); max-block-size: 45vh; overflow-y: auto; box-shadow: var(--shadow-lg); }
+.tour-card h2 { margin: 0 0 var(--ui-2); font-size: var(--t-h); }
+.tour-card p { margin: 0 0 var(--ui-2); }
+.tour-card .ui-form-actions { margin: 0; }
+body:has(> .tour-card) main { padding-block-end: 280px; }
+body:has(.searchbox.float) > .tour-card { inset-block-end: calc(var(--tabbar-h) + var(--bottom-safe) + 80px); }
+@media (min-width: 720px) { .tour-card { inset-inline: auto 16px; inline-size: 360px; } }
+@media (prefers-reduced-motion: no-preference) { .tour-card { animation: home-reveal .28s ease-out backwards; } }
