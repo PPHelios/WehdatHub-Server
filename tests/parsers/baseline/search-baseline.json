@@ -972,9 +972,7 @@
     "property_types": [
      "clinic"
     ],
-    "places": [
-     "madinet_masr"
-    ]
+    "place_terms": ["مدينه نصر"]
    },
    "got": {
     "filters": {

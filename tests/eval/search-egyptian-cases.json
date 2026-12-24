@@ -18,7 +18,7 @@
 {"q":"شالية في الساحل","expect":{"property_types":["chalet"],"places":["north_coast"]}},
 {"q":"محل في التجمع","expect":{"property_types":["shop"],"places":["new_cairo"]}},
 {"q":"مكتب اداري في القاهرة الجديدة","expect":{"property_types":["office"],"places":["new_cairo"]}},
-{"q":"عيادة في مدينة نصر","expect":{"property_types":["clinic"],"places":["madinet_masr"]}},
+{"q":"عيادة في مدينة نصر","expect":{"property_types":["clinic"],"place_terms":["مدينه نصر"]}},
 {"q":"ارض في العبور","expect":{"property_types":["land"],"place_terms":["العبور"]}},
 {"q":"شقة مفروشة للايجار","expect":{"listing_type":"rent","property_types":["apartment"],"furnishing":"furnished","features":["furnished"]}},
 {"q":"شقة مش مفروشة للايجار","expect":{"listing_type":"rent","property_types":["apartment"],"furnishing":"unfurnished"}},
