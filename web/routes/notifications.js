@@ -13,7 +13,11 @@ const { refLabel } = require("../../domain/leadCard");
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const isManager = (b) => MANAGER_ROLES.includes(String(b.role || "").toLowerCase());
-const inboxPage = (n) => n > 0 ? `/app/notifications?page=${n}` : "/app/notifications";
+const inboxPage = (n, unread = false) => {
+  const q = [unread ? "show=unread" : "", n > 0 ? `page=${n}` : ""].filter(Boolean).join("&");
+  return q ? `/app/notifications?${q}` : "/app/notifications";
+};
+const cairoDay = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date(d));
 const pageNumber = (value) => Math.max(0, Math.min(10000, parseInt(value, 10) || 0));
 const PAGE = 20;
 // Shown in Cairo time (the server clock is UTC).
@@ -35,6 +39,7 @@ const REASON = {
   merged: ["متجمعة مع غيرها", "merged"],
   no_push: ["الإشعارات مش مفعلة", "push not enabled"],
   not_linked: ["تيليجرام مش متوصل", "Telegram not linked"],
+  already_read: ["اتقرا قبل ما يتبعت", "read before it was sent"],
   switched_off: ["مقفولة من المدير", "switched off by a manager"],
   retry: ["هنحاول تاني", "will retry"],
   send_failed: ["فشل الإرسال", "send failed"],
@@ -59,9 +64,10 @@ function register(web, { pool, page }) {
     const lang = langOf(req);
     const { broker } = req.session;
     const n = pageNumber(req.query.page);
-    const pageQuery = n ? `?page=${n}` : "";
-    const { rows, more } = await Notifications.listInbox(pool, broker, { limit: PAGE, offset: n * PAGE });
-    if (n && !rows.length) return res.redirect(303, inboxPage(0));
+    const onlyUnread = req.query.show === "unread";
+    const pageQuery = inboxPage(n, onlyUnread).slice("/app/notifications".length);
+    const { rows, more } = await Notifications.listInbox(pool, broker, { limit: PAGE, offset: n * PAGE, unread: onlyUnread });
+    if (n && !rows.length) return res.redirect(303, inboxPage(0, onlyUnread));
     const unread = await Notifications.unreadCount(pool, broker);
     const manager = isManager(broker);
     const swap = (action) => html`hx-post="${action}" hx-target="#inbox-panel" hx-select="#inbox-panel" hx-select-oob="#inbox-bell" hx-swap="outerHTML" hx-sync="#inbox-panel:drop" data-no-lock`;
@@ -91,7 +97,15 @@ function register(web, { pool, page }) {
   </div>
 </li>`;
     };
-    const list = (items) => html`<ul class="ui-cards notifications-list">${items.map(entry)}</ul>`;
+    // Today, Yesterday, Earlier by Cairo calendar days; the rows are already newest first.
+    const today = cairoDay(new Date());
+    const yesterday = cairoDay(new Date(Date.now() - 864e5));
+    const dayOf = (r) => { const d = cairoDay(r.created_at); return d === today ? 0 : d === yesterday ? 1 : 2; };
+    const DAYS = [L(lang, "النهارده", "Today"), L(lang, "امبارح", "Yesterday"), L(lang, "قبل كده", "Earlier")];
+    const list = (items) => DAYS.map((label, i) => {
+      const day = items.filter((r) => dayOf(r) === i);
+      return day.length ? html`<h3 class="ui-card-sub">${label}</h3><ul class="ui-cards notifications-list">${day.map(entry)}</ul>` : "";
+    });
     // Managers see their own alerts first, then the team's, like the app's inbox.
     const mine = manager ? rows.filter((r) => Notifications.scopeOf(r, broker) === "mine") : rows;
     const team = manager ? rows.filter((r) => Notifications.scopeOf(r, broker) === "agency") : [];
@@ -108,13 +122,17 @@ ${Ui.pageHeading({
   glyph: "bell",
   actions: Kit.button({ href: "/app/settings#alert-preferences", variant: "quiet", size: "sm", icon: "settings", label: L(lang, "إعدادات التنبيهات", "Alert settings") })
 })}
+${Ui.seg(L(lang, "عرض التنبيهات", "Show alerts"), [
+  [inboxPage(0), L(lang, "الكل", "All")],
+  [inboxPage(0, true), L(lang, "غير المقروء", "Unread")]
+], inboxPage(0, onlyUnread))}
 ${rows.length
   ? html`<nav class="notifications-bulk" aria-label="${L(lang, "إجراءات التنبيهات", "Notification actions")}">
   ${unread ? html`<form method="post" action="/app/notifications/read-all">${Kit.button({ type: "submit", variant: "quiet", size: "sm", icon: "check", label: L(lang, "علّم الكل مقروء", "Mark all read") })}</form>` : ""}
   <form method="post" action="/app/notifications/delete-all">${Kit.button({ type: "submit", variant: "quiet", danger: true, size: "sm", icon: "trash", label: L(lang, "امسح الكل", "Delete all"), attrs: { "data-delete-all": "", "data-confirm": L(lang, "تمسح كل التنبيهات؟", "Delete all notifications?") } })}</form>
 </nav>
 ${sections}
-${n > 0 || more ? html`<nav class="notifications-pager" aria-label="${L(lang, "صفحات التنبيهات", "Notification pages")}">${n > 0 ? Kit.button({ href: inboxPage(n - 1), variant: "quiet", size: "sm", label: L(lang, "→ الأحدث", "← Newer") }) : html`<span></span>`}${more ? Kit.button({ href: inboxPage(n + 1), variant: "quiet", size: "sm", label: L(lang, "الأقدم ←", "Older →") }) : ""}</nav>` : ""}`
+${n > 0 || more ? html`<nav class="notifications-pager" aria-label="${L(lang, "صفحات التنبيهات", "Notification pages")}">${n > 0 ? Kit.button({ href: inboxPage(n - 1, onlyUnread), variant: "quiet", size: "sm", label: L(lang, "→ الأحدث", "← Newer") }) : html`<span></span>`}${more ? Kit.button({ href: inboxPage(n + 1, onlyUnread), variant: "quiet", size: "sm", label: L(lang, "الأقدم ←", "Older →") }) : ""}</nav>` : ""}`
   : html`<div class="ui-card ui-empty">${icon("bell", 24)}<strong>${L(lang, "مفيش تنبيهات هنا", "No notifications here")}</strong><span>${L(lang, "التنبيهات الجديدة هتظهر هنا. تقدر تختار طريقة وصولها من إعدادات التنبيهات.", "New alerts will appear here. Choose how they reach you in Alert settings.")}</span></div>`}
 ${manager ? html`<section class="ui-card">
   ${Ui.shortcutList([
@@ -126,15 +144,18 @@ ${manager ? html`<section class="ui-card">
   });
 
   // Opening marks read and goes to the notification's page (always an /app/ path).
-  web.post("/notifications/:id/open", async (req, res) => {
+  // GET is for a tap on a browser push (the service worker has no CSRF token): it only marks the person's own row read.
+  const openOne = async (req, res) => {
     const r = await Notifications.markRead(pool, req.session.broker, req.params.id);
     if (!r) return res.redirect(303, "/app/notifications");
     return res.redirect(303, r.url && r.url.startsWith("/app/") ? r.url : "/app/notifications");
-  });
+  };
+  web.post("/notifications/:id/open", openOne);
+  web.get("/notifications/:id/open", openOne);
 
   web.post("/notifications/:id/read", async (req, res) => {
     await Notifications.markRead(pool, req.session.broker, req.params.id);
-    return res.redirect(303, inboxPage(pageNumber(req.query.page)));
+    return res.redirect(303, inboxPage(pageNumber(req.query.page), req.query.show === "unread"));
   });
 
   web.post("/notifications/delete-all", async (req, res) => {
@@ -144,7 +165,7 @@ ${manager ? html`<section class="ui-card">
 
   web.post("/notifications/:id/delete", async (req, res) => {
     await Notifications.dismiss(pool, req.session.broker, req.params.id);
-    return res.redirect(303, inboxPage(pageNumber(req.query.page)));
+    return res.redirect(303, inboxPage(pageNumber(req.query.page), req.query.show === "unread"));
   });
 
   web.post("/notifications/read-all", async (req, res) => {

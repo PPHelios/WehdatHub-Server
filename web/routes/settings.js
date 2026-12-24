@@ -319,6 +319,8 @@ ${sectionNav}
 ${saved ? Kit.notice({ tone: "ok", text: L(lang, "اتحفظت.", "Saved.") }) : ""}
 ${pushed === "ok" ? Kit.notice({ tone: "ok", text: L(lang, "اتبعت إشعار تجربة.", "Test notification sent.") }) : ""}
 ${pushed === "none" ? Kit.notice({ tone: "bad", text: L(lang, "الإشعارات مش مفعلة على أي جهاز لسه.", "Notifications aren't on in any browser yet.") }) : ""}
+${pushed === "unavailable" ? Kit.notice({ tone: "bad", text: L(lang, "إشعارات المتصفح مش متاحة دلوقتي.", "Browser notifications aren't available right now.") }) : ""}
+${pushed === "failed" ? Kit.notice({ tone: "bad", text: L(lang, "الإرسال فشل. جرّب تاني بعد شوية.", "Sending failed. Try again in a little while.") }) : ""}
 <section id="me" class="sect stack" data-settings-section="me">
 ${!crm ? avatarCard(lang, avatarUrl, req.query.avatar) : ""}
 ${languageCard(lang, { shareLang: dataEntry ? null : req.cookies.aq_client_lang === "en" ? "en" : "ar", shareSaved: req.query.clientLanguageSaved === "1" })}
@@ -573,7 +575,8 @@ ${planHtml}
     const { broker } = req.session;
     const en = broker.preferred_lang === "en";
     const r = await WebPush.send(broker, { title: en ? "🔔 WehdatHub test" : "🔔 تجربة WehdatHub", url: "/app/notifications", push: { body: en ? "Notifications work on this device." : "الإشعارات شغالة على الجهاز ده." } }, { pool });
-    return res.redirect(303, `/app/settings?test=${r.ok ? "ok" : "none"}`);
+    const why = r.ok ? "ok" : r.error === "no_subscription" ? "none" : r.error === "not_configured" ? "unavailable" : "failed";
+    return res.redirect(303, `/app/settings?test=${why}`);
   });
 }
 

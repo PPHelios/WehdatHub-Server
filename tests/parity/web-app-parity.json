@@ -80,6 +80,7 @@
  "/map/place/:id": "api:/map/places/:id/units",
  "/more": "app-only: the More screen",
  "/notifications": "api:/notification-settings",
+ "/notifications/:id/open": "api:/notifications/:id/read",
  "/notifications/log": "api:/notifications/log",
  "/onboarding/step/:id": "api:/me/checklist",
  "/onboarding/steps": "api:/me",

@@ -78,3 +78,29 @@ test("Ask results for the app: grouped by project, area is a minimum, filters ca
   expect(d.body.total_projects).toBe(2);
   expect((await get("/ask/results")).status).toBe(400);
 });
+
+test("inbox: the unread filter, replaced reminders leave the list and badge, held rows already read are not sent, test push", async () => {
+  const b = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]))[0];
+  const Notifications = require("../../lib/notifications");
+  await h.query("DELETE FROM notifications WHERE broker_id = $1", [b.id]);
+  const ins = async (key, extra = {}) => (await h.query(
+    "INSERT INTO notifications (agency_id, broker_id, kind, title, body, channel, status, dedupe_key, read_at, deliver_after, target_kind, target_at) VALUES ($1, $2, 'match', $3, '', 'inbox', $4, $3, $5, $6, $7, $8) RETURNING id",
+    [b.agency_id, b.id, key, extra.status || "sent", extra.read || null, extra.after || null, extra.kind || null, extra.at || null]))[0].id;
+  await ins("plain");
+  await ins("old-read", { read: new Date() });
+  await ins("gone-call", { kind: "call", at: new Date() }); // bound to an appointment that no longer exists
+  expect((await get("/notifications")).body.items.map((i) => i.title).sort()).toEqual(["old-read", "plain"]);
+  expect((await get("/notifications?unread=1")).body.items.map((i) => i.title)).toEqual(["plain"]);
+  expect((await get("/notifications/unread-count")).body.unread).toBe(1);
+  const held = await ins("held", { status: "held", read: new Date(), after: new Date(Date.now() - 1000) });
+  await Notifications.deliverDue(h.pool, { now: new Date() });
+  expect((await h.query("SELECT status, reason FROM notifications WHERE id = $1", [held]))[0]).toEqual({ status: "skipped", reason: "already_read" });
+  expect((await post("/notifications/test")).body.ok).toBe(false);
+});
+
+test("a cold-call callback push names no client; a single alert carries its row id", () => {
+  const { messageFor } = require("../../lib/notifications");
+  const m = messageFor([{ id: 7, kind: "cold_call_callback", title: "Callback: Ahmed", body: "0100", url: "/app/cold-calls/x" }], "en");
+  expect(m.id).toBe("7");
+  expect(m.push.title).not.toContain("Ahmed");
+});
