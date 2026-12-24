@@ -8,12 +8,12 @@ const pick = (pair, lang) => pair[lang === "en" ? 1 : 0];
 /** The welcome card after the first sign-in: { title, steps: [{ text, href }] } (managers also invite their team). */
 function welcome({ manager = false, telegram = false } = {}, lang = "ar") {
   const steps = [
-    !telegram && { text: pick(["اربط تيليجرام عشان تضيف وتدور من موبايلك وتوصلك التنبيهات.", "Link Telegram to add and search from your phone and get alerts."], lang), href: "/app/onboarding/telegram" },
+    !telegram && { text: pick(["اربط تيليجرام عشان دخولك يبقى أسهل وتوصلك أكواد الدخول.", "Link Telegram to sign in more easily and get sign-in codes."], lang), href: "/app/onboarding/telegram" },
     { text: pick(["ضيف أول وحدة: اكتب التفاصيل أو ابعت فويس، والصور.", "Add your first unit: type the details or send a voice note, plus photos."], lang), href: "/app/units/new" },
     { text: pick(["دوّر زي ما بتتكلم: «شقة 3 غرف في زايد تحت 5 مليون».", "Search the way you talk: \"3-bed apartment in Zayed under 5M\"."], lang), href: "/app/search" },
     { text: pick(["سجّل ليد برقمه، والبرنامج يفكرك تتابعه ويقولك لما تنزل وحدة تناسبه.", "Save a client by phone; you get follow-up reminders and units that fit them."], lang), href: "/app/leads" },
     { text: pick(["اعرف حدود باقتك: رسايل الذكاء الاصطناعي والفويس وقراية قوايم الأسعار والوحدات.", "Know your plan's limits: AI messages, voice notes, price-list reading and units."], lang), href: manager ? "/app/dashboard#limits" : "/app/plan" },
-    manager && { text: pick(["حدد سعر الدولار واليورو من «الاستخدام» عشان أسعار الوحدات بالعملة دي تتطابق في البحث.", "Set the dollar and euro rates under Usage so dollar and euro unit prices match in search."], lang), href: "/app/usage" },
+    manager && { text: pick(["حدد سعر الدولار واليورو من «الاستخدام» (سعر الدولار أو اليورو بالجنيه) عشان أسعار الوحدات بالعملة دي تتطابق في البحث.", "Set the dollar and euro rates under Usage so dollar and euro unit prices match in search."], lang), href: "/app/usage" },
     manager && { text: pick(["ضيف فريقك من «الفريق».", "Invite your team from \"Team and rules\"."], lang), href: "/app/team" }
   ].filter(Boolean);
   return { title: pick(["👋 أهلاً بيك في WehdatHub", "👋 Welcome to WehdatHub"], lang), steps };
@@ -126,17 +126,17 @@ function nudge(day, progress, lang = "ar") {
   const steps = [
     !progress.telegram && {
       title: ["📲 اربط تيليجرام", "📲 Link Telegram"],
-      body: ["من غير تيليجرام مش هتوصلك التنبيهات على موبايلك. افتح الإعدادات ودوس ربط تيليجرام.", "Without Telegram, alerts don't reach your phone. Open Settings and tap Link Telegram."],
+      body: ["تيليجرام بيسهّل دخولك. افتح الإعدادات ودوس ربط تيليجرام. التنبيهات بتوصلك على الموقع والتطبيق.", "Telegram makes sign-in easier. Open Settings and tap Link Telegram. Alerts come on the website and the app."],
       url: "/app/onboarding/telegram"
     },
     !progress.units && {
       title: ["🏠 ضيف أول وحدة", "🏠 Add your first unit"],
-      body: ["ابعت تفاصيل الوحدة أو فويس للبوت، أو ضيفها من الموقع. دقيقة واحدة.", "Send the unit's details or a voice note to the bot, or add it on the website. One minute."],
+      body: ["ضيفها من الموقع أو التطبيق: اكتب التفاصيل أو ابعت فويس. دقيقة واحدة.", "Add it on the website or the app: type the details or record a voice note. One minute."],
       url: "/app/units/new"
     },
     !progress.leads && {
       title: ["👤 سجّل أول ليد", "👤 Save your first client"],
-      body: ["اكتب «ليد» واسم الليد ورقمه، والبرنامج يفكرك بالمتابعة.", "Type \"lead\" with the client's name and phone; you get follow-up reminders."],
+      body: ["ضيف اسم الليد ورقمه من «الليدز»، والبرنامج يفكرك بالمتابعة.", "Add the client's name and phone in Clients; you get follow-up reminders."],
       url: "/app/leads"
     },
     !progress.searches && {
@@ -147,7 +147,7 @@ function nudge(day, progress, lang = "ar") {
   ].filter(Boolean);
   const next = steps[0] || (day === 7 && {
     title: ["⭐ نصيحة الأسبوع", "⭐ Tip of the week"],
-    body: ["اكتب «اسأل» وسؤالك عن أي مشروع أو ليد، والإجابة من بيانات شركتك.", "Type \"ask\" and your question about any project or client; the answer comes from your agency's data."],
+    body: ["افتح «اسأل» واكتب سؤالك عن أي مشروع أو ليد، والإجابة من بيانات شركتك.", "Open Ask and type your question about any project or client; the answer comes from your agency's data."],
     url: "/app/ask"
   });
   if (!next) return null;

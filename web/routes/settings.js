@@ -140,7 +140,7 @@ function ownerAlertsCard(lang, settings, { signupOpen = false } = {}) {
   ];
   return html`<form method="post" action="/app/settings/owner-alerts" class="ui-card stack" id="owner-alerts" data-owner-alerts>
   <h2>${L(lang, "تنبيهات ليا", "Alerts to me")}</h2>
-  <p class="muted">${L(lang, "اختار التنبيهات اللي توصلك عن التطبيق نفسه (تيليجرام والإشعارات).", "Choose which alerts about the app itself reach you (Telegram and notifications).")}</p>
+  <p class="muted">${L(lang, "اختار التنبيهات اللي توصلك عن التطبيق نفسه (إشعارات الموقع والتطبيق).", "Choose which alerts about the app itself reach you (website and app notifications).")}</p>
   ${allOff ? Kit.notice({ tone: "bad", text: L(lang, "كل التنبيهات مقفولة. مش هيوصلك أي حاجة، حتى لو التطبيق وقع.", "Every alert is off. You will hear nothing, even if the app breaks."), data: { "owner-alerts-warning": "" } }) : ""}
   <label>${L(lang, "ابعتلي", "Send me")} <select name="minSeverity">${minOpts.map(([v, text]) => html`<option value="${v}"${settings.minSeverity === v ? html` selected` : ""}>${text}</option>`)}</select></label>
   ${OwnerAlerts.CATEGORIES.map((c) => switchField({ name: `on_${c.id}`, value: "1", send0: true, on: !settings.off.includes(c.id), lang, id: `oa-${c.id}`, label: html`${c[lang === "en" ? "en" : "ar"]} <span class="sev sev-${c.severity}">${OwnerAlerts.SEVERITY_LABELS[c.severity][en]}</span>` }))}
@@ -158,7 +158,7 @@ function languageCard(lang, { shareLang, shareSaved }) {
   <h2>${L(lang, "اللغة والشكل", "Language and theme")}</h2>
   <div class="ui-fields">
     <form class="ui-form stack" method="post" action="/app/settings/site-language" data-settings-language>
-      <label>${L(lang, "لغة الموقع ورسايل البوت", "Website and bot language")} <select name="lang">${opts(lang)}</select></label>
+      <label>${L(lang, "لغة الموقع والتنبيهات", "Website and alerts language")} <select name="lang">${opts(lang)}</select></label>
       ${Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ", "Save") })}
     </form>
     ${shareLang === null ? "" : html`<form class="ui-form stack" id="client-language" method="post" action="/app/settings/client-language" data-settings-language>
@@ -352,8 +352,8 @@ ${crm ? "" : html`<section class="ui-card stack" id="delete-account">
   <div class="fbody">
   <p class="muted">${L(
     lang,
-    "الإشعار بيوصل على القناة اللي اخترتها. لو تيليجرام مش متوصل أو فشل، بيوصل على الموقع أو التطبيق. وكله بيتسجل في التنبيهات.",
-    "Each alert comes on the channel you choose. When Telegram is not linked or fails, it comes on the website or the app. All of them are kept in Alerts."
+    "الإشعار بيوصل على الموقع أو التطبيق زي ما تختار. وكله بيتسجل في التنبيهات.",
+    "Each alert comes on the website or the app, as you choose. All of them are kept in Alerts."
   )}</p>
   ${kinds.map((k) => notifyRow(k, policy, broker, lang))}
   </div></details>

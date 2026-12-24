@@ -19,8 +19,8 @@ const SECTIONS = [
     title: ["ابدأ من هنا", "Start here"],
     items: [
       ["شغلك اليومي كله على الموقع وتطبيق الموبايل.", "All your daily work is on the website and the mobile app."],
-      ["ابدأ يومك من «اليوم»: الليدز الجديدة، ومتابعاتك، ومعايناتك.", "Start your day on \"Today\": new leads, your follow-ups and your showings."],
-      ["تيليجرام للدخول والتنبيهات بس.", "Telegram is only for sign-in and alerts."],
+      ["ابدأ يومك من صفحة «اليوم» (زرار «بحث» تحت): الليدز الجديدة، ومتابعاتك، ومعايناتك.", "Start your day on \"Today\" (the Search button at the bottom): new leads, your follow-ups and your showings."],
+      ["تيليجرام للدخول بس. التنبيهات بتوصلك على الموقع والتطبيق.", "Telegram is only for sign-in. Alerts come on the website and the app."],
       ["عايز خطوات بالتفصيل؟ اختار الموضوع من قايمة الدليل.", "Need step-by-step help? Pick a topic from the guide menu."]
     ]
   },
@@ -49,7 +49,7 @@ const SECTIONS = [
       ["ضيف ليد من زرار الإضافة، بالاسم والرقم.", "Add a lead from the Add button with a name and phone."],
       ["بعد المكالمة سجّل «ردوا» أو «ما ردش» وحدد الخطوة الجاية.", "After a call, record \"Reached\" or \"No answer\" and set the next step."],
       ["احجز المعاينة من صفحة الليد، وتابعها من «التقويم والمعاينات».", "Book a showing from the lead page and follow it in \"Calendar & showings\"."],
-      ["محتاج مديرك؟ غيّر المرحلة لـ «محتاج مدير».", "Need your manager? Change the stage to \"Needs manager\"."]
+      ["محتاج مديرك؟ افتح الليد من الموقع ودوس «اطلب مساعدة».", "Need your manager? Open the client on the website and tap \"Ask for help\"."]
     ]
   },
   {
@@ -621,7 +621,7 @@ function leadsGuideContent(lang, assets) {
     <ul>
       <li>${T(lang, ["الحساب بتوقيت القاهرة: ساعات الشغل ومهل الرد بتتحسب بتوقيت القاهرة.", "Cairo Timezone Calculations: response deadlines accrue strictly during agency active hours in Cairo time."])}</li>
       <li>${T(lang, ["العداد بيقف بره مواعيد الشغل: لو جالك ليد بالليل متأخر ومواعيد الشغل بتبدأ 9:00 الصبح، العداد بيستنى ومش بيبدأ يحسب غير الساعة 9 الصبح.", "After-Hours Pause: a lead arriving late at night pauses until 9:00 AM opening before the response countdown begins."])}</li>
-      <li>${T(lang, ["التحويل لوحده لو محدش كلمه: لو البروكر مكلمش الليد في الوقت المحدد، الموقع بيحوّل الليد لوحده لزميل تاني فاضي أو للتيم ليد عشان الفرصة متضيعش.", "Auto-Reassignment if Uncontacted: if an agent does not contact a lead within the deadline, the system automatically routes the lead to an available teammate or team lead."])}</li>
+      <li>${T(lang, ["التحويل لوحده (لو المدير شغّله): لو البروكر مكلمش الليد في الوقت المحدد، الموقع بيحوّل الليد لوحده لزميل تاني فاضي أو للتيم ليد عشان الفرصة متضيعش.", "Auto-Reassignment if Uncontacted (off until a manager turns it on): if an agent does not contact a lead within the deadline, the system automatically routes the lead to an available teammate or team lead."])}</li>
     </ul>
   </div>
   ${shot("guide/lead-manager-02-rules-schedule.png", T(lang, ["قواعد توزيع الليدز ومواعيد الشغل ومهل الرد بتوقيت القاهرة", "Advanced lead routing, Cairo working hours, and response deadlines"]))}
@@ -677,10 +677,10 @@ function leadsGuideContent(lang, assets) {
 
 function telegramMinimalContent(lang) {
   return html`<article class="manual-article">
-  ${pageHeading({ title: T(lang, ["تيليجرام (الدخول والتنبيهات)", "Telegram (sign-in & alerts)"]) })}
+  ${pageHeading({ title: T(lang, ["تيليجرام (الدخول)", "Telegram (sign-in)"]) })}
   <p class="muted">${T(lang, [
-    "الشغل اليومي كله بقى على الموقع وتطبيق الموبايل. تيليجرام حالياً مخصص لربط الحساب والدخول والتنبيهات بس.",
-    "All daily work happens on the website and mobile app. Telegram is now focused on account linking, sign-in, and alerts."
+    "الشغل اليومي كله بقى على الموقع وتطبيق الموبايل. تيليجرام حالياً مخصص لربط الحساب والدخول بس. التنبيهات على الموقع والتطبيق.",
+    "All daily work happens on the website and mobile app. Telegram is now only for account linking and sign-in; alerts come on the website and app."
   ])}</p>
   <ul class="manual-list">
     <li>${T(lang, [
@@ -692,8 +692,8 @@ function telegramMinimalContent(lang) {
       "\"help\" or /help — shows quick help."
     ])}</li>
     <li>${T(lang, [
-      "ربط الحساب: افتح اللينك اللي بيبعته مديرك من «فريقي» مرة واحدة عشان توصلك تنبيهاتك.",
-      "Link your account once using the link from your manager in \"Team\" to receive alerts."
+      "ربط الحساب: افتح اللينك اللي بيبعته مديرك من «فريقي» مرة واحدة عشان الدخول يبقى أسهل.",
+      "Link your account once using the link from your manager in \"Team\" to make sign-in easier."
     ])}</li>
     <li>${T(lang, [
       "زرار القائمة في البوت @Wehdat_Hub_bot بيفتح الموقع داخل تيليجرام.",
@@ -718,7 +718,7 @@ function guidePage(lang, broker, assets, activeTab = 6, activeSlug = null) {
   </div>
   <div class="manual-nav-group">
     <p class="manual-nav-title">${T(lang, ["مرجع إضافي", "Extra reference"])}</p>
-    <a class="manual-nav-link${!activeSlug && activeTab === 0 ? " on" : ""}" href="/app/guide?tab=bot${langParam}">${T(lang, ["تيليجرام (الدخول والتنبيهات)", "Telegram (sign-in & alerts)"])}</a>
+    <a class="manual-nav-link${!activeSlug && activeTab === 0 ? " on" : ""}" href="/app/guide?tab=bot${langParam}">${T(lang, ["تيليجرام (الدخول)", "Telegram (sign-in)"])}</a>
   </div>
 </aside>`;
 

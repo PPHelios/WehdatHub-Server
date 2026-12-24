@@ -19,11 +19,11 @@ updated: 2026-12-20
 4. من كارت الليد، سجّل المكالمة، حدد ميعاد المتابعة، أو غيّر المرحلة.
    ![مراحل الليدز](../../../web/static/guide/lead-manager-01-pipeline-board.png)
 5. لليدز إعلانات فيسبوك، المدير يقدر يحمّل ملف CSV من «تحميل ليدز» على الكمبيوتر.
-6. لو محتاج مساعدة مدير، غيّر المرحلة لـ «محتاج مدير» واكتبله ملاحظة.
+6. لو محتاج مساعدة مدير، افتح الليد من الموقع ودوس «اطلب مساعدة» واكتبله ملاحظة.
 
 **بعد المكالمة**
 - سجّل «ردوا» أو «ما ردش» وحدد «الخطوة الجاية».
-- لو العميل أجّل بس لسه مهتم، اختار «قدام شوية» بدل «ما تمّتش».
+- لو العميل أجّل بس لسه مهتم، اختار «فرصة مستقبلية» بدل «ما تمّتش».
 - «ما تمّتش» بتطلب السبب.
 - غلطت؟ دوس «تراجع» خلال 10 دقايق.
 
@@ -43,7 +43,7 @@ At the end the client is saved under "Leads" and you can track calls, follow-ups
 4. From the lead card, log a call, set a follow-up date, or change the stage.
    ![Pipeline board](../../../web/static/guide/lead-manager-01-pipeline-board.png)
 5. For Facebook ad leads, managers can upload the CSV from "Import leads" on desktop.
-6. If you need a manager's help, set the stage to "Needs manager" with a short note.
+6. If you need a manager's help, open the client on the website and tap "Ask for help" with a short note.
 
 **After a call**
 - Record "Reached" or "No answer" and set the "Next step".

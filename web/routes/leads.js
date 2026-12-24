@@ -601,7 +601,7 @@ ${bulk ? html`<form method="post" action="/app/leads/bulk-assign" id="lead-bulk"
       href: table ? "/app/leads?view=table" : "/app/leads", label: L(lang, "مسح الفلاتر", "Clear filters"), refresh: L(lang, "تحديث النتائج", "Refresh results")
     } : {
       symbol: "leads", title: L(lang, "ابدأ بأول ليد", "Start with your first lead"),
-      text: L(lang, "حوّل رسالة ليد للبوت أو ضيف بيانات العميل هنا، وبعدها حدّد ميعاد المتابعة.", "Forward a client message to the bot or add their details here, then schedule a follow-up."),
+      text: L(lang, "ضيف بيانات الليد هنا، وبعدها حدّد ميعاد المتابعة.", "Add the client's details here, then set a follow-up time."),
       href: "/app/leads/new", label: L(lang, "ليد جديد", "New lead")
     })}</div>
 ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : ""}`

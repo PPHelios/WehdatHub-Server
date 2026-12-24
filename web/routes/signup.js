@@ -85,8 +85,8 @@ function installPage(lang, { android, ios, ref, platform, tiers, waAvailable }) 
       <li><strong>${L(lang, "نزّل التطبيق", "Download the app")}</strong></li>
       <li><strong>${L(lang, "اختار تجربة مجانية", "Tap \"Start free trial\"")}</strong> — ${L(lang, "سجّل اسمك ورقم موبايلك واختار لو شغال لوحدك أو معاك فريق.", "Enter your name and mobile number and pick solo or team.")}</li>
       <li><strong>${L(lang, "أكّد رقمك وابدأ", "Confirm your number and start")}</strong> — ${waAvailable
-        ? L(lang, "بننصحك بتيليجرام عشان الدخول والتنبيهات أسهل. ولو مش عندك تيليجرام، تقدر تأكّد رقمك عن طريق واتساب.", "We recommend Telegram for easier sign-in and alerts. If you don't use Telegram, you can confirm your number via WhatsApp.")
-        : L(lang, "بننصحك بتيليجرام عشان الدخول والتنبيهات يبقوا أسهل.", "We recommend Telegram for easier sign-in and alerts.")}</li>
+        ? L(lang, "بننصحك بتيليجرام عشان الدخول أسهل. ولو مش عندك تيليجرام، تقدر تأكّد رقمك عن طريق واتساب.", "We recommend Telegram for easier sign-in. If you don't use Telegram, you can confirm your number via WhatsApp.")
+        : L(lang, "بننصحك بتيليجرام عشان الدخول يبقى أسهل.", "We recommend Telegram for easier sign-in.")}</li>
     </ol>
   </div>
   ${cards.length
