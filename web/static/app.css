@@ -1900,12 +1900,12 @@ article[data-compare] > section.ui-card.ui-notice .row .ui-btn {
   border-radius: 12px;
   font-weight: 700;
   font-size: var(--t-body-ui);
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--c-black) 25%, transparent);
+  box-shadow: var(--btn-glow, 0 4px 14px color-mix(in srgb, var(--c-black) 25%, transparent));
   transition: transform 0.16s var(--ease), box-shadow 0.16s var(--ease);
 }
 article[data-public-unit] > section.ui-card.ui-notice:not(#interest) .row .ui-btn:hover,
 article[data-compare] > section.ui-card.ui-notice .row .ui-btn:hover {
-  box-shadow: 0 6px 20px color-mix(in srgb, var(--c-black) 35%, transparent);
+  box-shadow: var(--btn-glow, 0 6px 20px color-mix(in srgb, var(--c-black) 35%, transparent));
 }
 @media (hover: hover) { article[data-public-unit] > section.ui-card.ui-notice:not(#interest) .row .ui-btn:hover, article[data-compare] > section.ui-card.ui-notice .row .ui-btn:hover { transform: translateY(-2px); } }
 article[data-public-unit] > section.ui-card.ui-notice:not(#interest) .ui-btn.quiet,
@@ -2599,7 +2599,7 @@ form[data-word-form] > .row:first-of-type strong { display: inline-block; paddin
 form[data-word-form] > .row:first-of-type .muted { padding: 2px 8px; border-radius: 999px; background: var(--soft); font-weight: 600; }
 form[data-word-form] label { font-weight: 600; color: var(--ink); }
 form[data-word-form] select, form[data-word-form] input:not([type="hidden"]) { border-color: var(--accent); background: var(--card); }
-form[data-word-form] .row > button:not(.secondary, .quiet), form[data-batch-form] .row > button:not(.secondary, .quiet) { background: var(--brand); color: var(--on-brand); border-color: var(--brand); font-weight: 700; box-shadow: 0 2px 6px color-mix(in srgb, var(--c-black) 18%, transparent); }
+form[data-word-form] .row > button:not(.secondary, .quiet), form[data-batch-form] .row > button:not(.secondary, .quiet) { background: var(--brand); color: var(--on-brand); border-color: var(--brand); font-weight: 700; box-shadow: var(--btn-glow, 0 2px 6px color-mix(in srgb, var(--c-black) 18%, transparent)); }
 form[data-batch-form] .row > button:is(.secondary, .quiet) { border-color: var(--accent); color: var(--ink); }
 
 /* The bar and the dimmed page while an import tab or page loads. */
