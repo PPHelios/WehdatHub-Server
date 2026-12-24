@@ -103,20 +103,20 @@ const nudgeJob = () => ({ name: "onboarding_nudges", everyMs: 60 * 60 * 1000, ru
  */
 async function stuckList(db, { now = new Date(), limit = 100 } = {}) {
   const { rows } = await db.query(
-    `SELECT b.id, b.name, b.phone_number, b.role, b.created_at, b.last_active_at, b.telegram_chat_id IS NOT NULL AS telegram, a.name AS agency_name,
+    `SELECT b.id, b.name, b.phone_number, b.role, b.created_at, ${require("./adminBoard").lastUseSql("b.id", "$2", "broker_id")} AS last_active_at, b.telegram_chat_id IS NOT NULL AS telegram, a.name AS agency_name,
             (SELECT count(*)::int FROM listings l WHERE ${Vis.allUnits()} AND l.broker_id = b.id) AS units,
             (SELECT count(*)::int FROM leads d WHERE ${Vis.allLeads()} AND d.created_by_broker_id = b.id OR d.assigned_broker_id = b.id) AS leads
        FROM brokers b JOIN agencies a ON a.id = b.agency_id
-      WHERE b.is_active AND b.created_at <= $1
+      WHERE b.is_active AND NOT a.is_test AND b.created_at <= $1
       ORDER BY b.created_at DESC LIMIT 500`,
-    [new Date(now.getTime() - 2 * DAY).toISOString()]
+    [new Date(now.getTime() - 2 * DAY).toISOString(), require("./dashboards").ownerIds()]
   );
   const out = [];
   for (const r of rows) {
     const reasons = [];
     if (!r.units && !r.leads) reasons.push("nothing_added");
     if (!r.telegram) reasons.push("no_telegram");
-    if (r.last_active_at && now.getTime() - new Date(r.last_active_at).getTime() > 7 * DAY) reasons.push("quiet");
+    if (now.getTime() - new Date(r.last_active_at || r.created_at).getTime() > 7 * DAY) reasons.push("quiet");
     if (reasons.length) out.push({ ...r, reasons });
   }
   return out.slice(0, limit);

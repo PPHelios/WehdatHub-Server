@@ -115,7 +115,7 @@ describe("owner page: plans and credits", () => {
 
   test("edits plans, adds a plan and a bundle, prices actions; the plan page follows", async () => {
     const { agent, csrf } = await owner();
-    const page = await agent.get("/app/owner");
+    const page = await agent.get("/app/owner?tab=more&section=plans");
     expect(page.text).toContain("data-credit-plans");
     expect(page.text).toContain("data-credit-bundles");
     expect(page.text).toContain("data-credit-actions");
@@ -153,7 +153,7 @@ describe("owner page: plans and credits", () => {
     const { agent, csrf } = await owner();
     const admin = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.admin.id]))[0];
     expect((await Credits.requestMore(h.pool, { ...admin, role: "owner" }, { credits: 300, note: "busy month" })).ok).toBe(true);
-    const page = await agent.get("/app/owner");
+    const page = await agent.get("/app/owner?tab=money");
     expect(page.text).toContain("data-credit-request=");
     const [req] = await Credits.pendingRequests(h.pool);
     const before = (await Credits.poolFor(h.pool, admin.agency_id, "free")).total;

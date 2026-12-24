@@ -244,9 +244,6 @@ a[data-trial-tile] { text-decoration: none; color: inherit; }
 .task .ui-dot { font-size: var(--t-sm); }
 
 /* P13 owner */
-[data-owner-period] { display: grid; gap: var(--ui-3); margin-block: var(--ui-3); }
-#owner-kpis { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); overflow: visible; scroll-snap-type: none; align-content: start; }
-#owner-kpis .ui-kpi { align-content: start; }
 .ui-owner-tabs .ui-table-wrap { margin-block: var(--ui-2); }
 .ui-table td.wide { overflow-wrap: anywhere; min-inline-size: 220px; }
 .ui-table td .stack { display: grid; gap: 6px; }
@@ -425,13 +422,7 @@ nav.seg > a[aria-current="page"], nav.seg > button[aria-pressed="true"] { backgr
 .ui-filter > a.btn { flex: 0 0 auto; align-self: flex-end; display: inline-flex; align-items: center; min-block-size: 44px; box-sizing: border-box; margin: 0; }
 @media (max-width: 520px) { .ui-filter > a.btn { flex: 1 1 100%; justify-content: center; } }
 @media (max-width: 520px) { .ui-filter .ui-field:has(> input[type=month]) { flex: 1 1 100%; } }
-/* P20 overview: the owner's Overview and Leads & market rows, one card column on a phone and two on a wide screen. */
-.ui-owner-overview { display: grid; gap: var(--ui-3); margin-block: var(--ui-3); }
-.ui-owner-overview > .ui-card { margin: 0; }
-.ui-owner-overview .ui-kpis-wrap { margin-block-end: var(--ui-2); }
-.ui-owner-overview .ui-card > p { margin-block: var(--ui-2); }
-@media (min-width: 900px) { .ui-owner-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
-/* P15 charts: owner Overview column grid, the chart's values table, legend under a segbar. Motion is the shared .ui-chart rules above. */
+/* P15 charts: owner column grid, the chart's values table, legend under a segbar. Motion is the shared .ui-chart rules above. */
 .ui-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--ui-3); margin-block: var(--ui-3); }
 .ui-chart-cell { min-inline-size: 0; }
 .ui-chart-title { margin: 0 0 var(--ui-1); color: var(--muted); font-size: var(--t-sm); }
@@ -442,9 +433,6 @@ nav.seg > a[aria-current="page"], nav.seg > button[aria-pressed="true"] { backgr
 form[action$="/token"].row { display: flex; flex-wrap: wrap; min-inline-size: 0; max-inline-size: 100%; }
 form[action$="/token"].row > input { flex: 1 1 140px; min-inline-size: 0; max-inline-size: 100%; }
 form[action$="/token"].row > button { flex: 0 1 auto; max-inline-size: 100%; white-space: normal; }
-.ui-owner-overview .ui-kpi { min-inline-size: 0; }
-.ui-owner-overview .ui-kpi-val { flex-wrap: wrap; white-space: normal; }
-.ui-owner-overview .ui-delta { white-space: normal; }
 .ui-card code { overflow-wrap: anywhere; }
 .ui-chart svg { direction: ltr; }
 
@@ -483,6 +471,8 @@ form[action$="/token"].row > button { flex: 0 1 auto; max-inline-size: 100%; whi
 .ui-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
 .ui-metrics .ui-kpi { min-inline-size: 0; gap: 8px; padding: var(--ui-4); box-shadow: var(--ui-sh-1); }
 .ui-metrics .ui-kpi-val { font-size: var(--t-kpi); white-space: normal; }
+.ui-metrics .ui-delta { white-space: normal; justify-self: start; }
+.ui-kpi-note { color: var(--muted); font-size: var(--t-caption); }
 .ui-metrics :is(.ui-kpi-label, .ui-kpi-val, strong), .ui-inbox a span { overflow-wrap: anywhere; min-inline-size: 0; }
 .ui-guidance { display: grid; justify-items: center; text-align: center; gap: var(--ui-2); padding: var(--ui-4); }
 .ui-guidance .ico { color: var(--brand-ink); }
@@ -518,6 +508,7 @@ form[action$="/token"].row > button { flex: 0 1 auto; max-inline-size: 100%; whi
 }
 .ui-metric-link { display: grid; min-inline-size: 0; text-decoration: none; border-radius: var(--ui-r-lg); }
 .ui-metric-link:only-child { max-inline-size: 22rem; }
+.ui-metric-link[aria-current] .ui-kpi { border-color: var(--brand-ink); background: var(--brand-soft); }
 .ui-metric-link:is(:hover, :focus-visible) .ui-kpi { border-color: var(--brand-ink); box-shadow: var(--ui-sh-2); }
 .home-priorities { margin-block: var(--ui-4); }
 .home-priorities .ui-card-head a { font-size: var(--t-sm); }
@@ -1417,7 +1408,7 @@ article.unit-detail > :is(p, details, details[data-price-history]) { margin-bloc
 .ui-deals.ui-card { padding: clamp(12px, 1.5vw, 20px); }
 .ui-deals .ui-card-head { margin-block-end: var(--ui-2); }
 .ui-deals .ui-table-wrap { max-inline-size: 100%; }
-.ui-deals .ui-table td.primary { min-inline-size: 110px; }
+.ui-deals .ui-table td.primary, #commission-months .ui-table td.primary { min-inline-size: 110px; }
 .ui-deals .ui-table td.primary a { display: inline-flex; align-items: center; min-block-size: 36px; }
 .ui-deals .ui-table td.num { font-weight: 700; font-variant-numeric: tabular-nums; }
 .commission-list .ui-table td[data-deal-amount], .commission-list [data-my-share] { color: var(--brand-ink); font-size: var(--t-body); font-weight: 750; font-variant-numeric: tabular-nums; }

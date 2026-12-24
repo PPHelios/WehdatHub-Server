@@ -6,6 +6,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { cssTokens } = require("../domain/brand");
 const { SPRITE } = require("./icons");
+const { appScript } = require("./appScript");
 
 // The thin arrows of dropdowns and opening rows (static/ui.css), drawn once; the grey reads on the light and the dark theme.
 const arrow = (d) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7b8a94" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`)}")`;
@@ -16,6 +17,8 @@ const TYPES = {
   ".css": "text/css; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",
   ".svg": "image/svg+xml",
+  // Saved website pages the landing mocks fetch as text; never opened as pages of their own.
+  ".html": "text/plain; charset=utf-8",
   ".webp": "image/webp",
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -28,7 +31,11 @@ const { screenName } = require("./landing/story");
 
 // Files served under /app/static/ (sw.js is served at /app/sw.js, filled in per version).
 const LANDING_SCREENS = ["units", "projects", "dashboard", "web", "team", "targets", "stock", "campaigns", "platform", "campaign-table", "week", "broker"];
+const LANDING_PAGES = ["dashboard", "board", "campaigns", "commissions"];
 const FILES = {
+  // The app and website mocks both landing pages share, and the new page at /new.
+  ...Object.fromEntries(["kit.js", "kit.css", "new.js", "new.css", ...LANDING_PAGES.flatMap(name => ["ar", "en"].map(lang => `web-${name}-${lang}.html`))].map(name =>
+    [`landing/${name}`, path.join(STATIC_DIR, "landing", name)])),
   // The public landing page at / (web/routes/landing.js): its own stylesheet, script and theme bootstrap; fonts are the shared ones above.
   ...Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`landing/unit-${i}.webp`, path.join(STATIC_DIR, "landing", `unit-${i}.webp`)])),
   ...Object.fromEntries([
@@ -49,7 +56,8 @@ const FILES = {
   "landing/theme-init.js": path.join(STATIC_DIR, "landing", "theme-init.js"),
   "app.css": path.join(STATIC_DIR, "app.css"),
   "theme.js": path.join(STATIC_DIR, "theme.js"),
-  "app.js": path.join(STATIC_DIR, "app.js"),
+  // Written as parts in static/app/ and joined here (web/appScript.js).
+  "app.js": path.join(__dirname, "appScript.js"),
   // The lead page's day-and-hour buttons with the booked times.
   "slots.js": path.join(STATIC_DIR, "slots.js"),
   // The busy rule: one server call at a time locks the page's other controls and spins the one that started it.
@@ -181,7 +189,7 @@ function loadAssets() {
   const files = {};
   for (const [name, file] of Object.entries(FILES)) {
     if (!fs.existsSync(file)) continue;
-    let body = fs.readFileSync(file);
+    let body = name === "app.js" ? Buffer.from(appScript()) : fs.readFileSync(file);
     if (name.endsWith(".css") && !name.startsWith("leaflet")) body = Buffer.from(slimCss(body.toString("utf8")));
     files[name] = { body, type: TYPES[path.extname(name)] || "application/octet-stream", hash: hash(body) };
   }
@@ -197,7 +205,7 @@ function loadAssets() {
   files["icons.svg"] = { body: sprite, type: TYPES[".svg"], hash: hash(sprite) };
   // brand.css is folded into app.css: one stylesheet request, tokens and faces first.
   const brand = Buffer.from(cssTokens() + ARROWS + Object.entries(FONT_RANGES).map(face).join(""));
-  for (const name of ["app.css", "landing/site.css"]) {
+  for (const name of ["app.css", "landing/site.css", "landing/new.css"]) {
     const merged = Buffer.concat([brand, files[name].body]);
     files[name] = { body: merged, type: TYPES[".css"], hash: hash(merged) };
   }
@@ -214,4 +222,4 @@ function loadAssets() {
   return { files, version, url, swSource };
 }
 
-module.exports = { LANDING_SCREENS, STATIC_DIR, FILES, loadAssets };
+module.exports = { LANDING_PAGES, LANDING_SCREENS, STATIC_DIR, FILES, loadAssets };

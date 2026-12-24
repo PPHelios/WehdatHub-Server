@@ -1,42 +1,11 @@
-// tests/unit/owner-overview.test.js — The owner Overview's pure rules: activation funnel, dormant agencies, estimated monthly
-// value by plan, new vs recurring errors, overdue jobs and the search summary. Small samples show counts, never a %.
+// tests/unit/owner-overview.test.js — The owner's shared pure rules: dormant agencies, estimated monthly value by plan and overdue jobs.
 "use strict";
 
 const O = require("../../services/ownerOverview");
-const { rate } = O;
 
 const NOW = new Date("2026-12-11T12:00:00Z");
 const DAY = 86400000;
 const ago = (d) => new Date(NOW.getTime() - d * DAY).toISOString();
-
-describe("rate", () => {
-  test("shows a % only from the minimum sample", () => {
-    expect(rate(1, 3)).toEqual({ part: 1, whole: 3, enough: false, pct: null });
-    expect(rate(5, 20)).toEqual({ part: 5, whole: 20, enough: true, pct: 25 });
-    expect(rate(0, 0)).toEqual({ part: 0, whole: 0, enough: false, pct: null });
-  });
-});
-
-describe("funnel", () => {
-  test("counts each step after verification, small cohort gets no %", () => {
-    const rows = [
-      { verified_at: ago(10), first_unit: ago(9), first_lead: null, first_deal: null },
-      { verified_at: ago(10), first_unit: ago(12), first_lead: ago(8), first_deal: null }, // unit before verify: not counted
-      { verified_at: null, first_unit: ago(1), first_lead: null, first_deal: null } // never verified: not in the cohort
-    ];
-    const f = O.funnel(rows);
-    expect(f.verified).toBe(2);
-    expect(f.enough).toBe(false);
-    expect(f.steps.map((s) => [s.key, s.part, s.pct])).toEqual([["unit", 1, null], ["lead", 1, null], ["deal", 0, null]]);
-  });
-
-  test("a % from 10 verified agencies", () => {
-    const rows = Array.from({ length: 10 }, (_, i) => ({ verified_at: ago(20), first_unit: i < 4 ? ago(15) : null, first_lead: null, first_deal: null }));
-    const f = O.funnel(rows);
-    expect(f.enough).toBe(true);
-    expect(f.steps[0]).toMatchObject({ part: 4, whole: 10, pct: 40 });
-  });
-});
 
 describe("dormant", () => {
   const agency = (over) => ({ id: over.id || "x", name: "A", approval: "approved", created_at: ago(60), effective: { source: "paid", until: null }, ...over });
@@ -88,20 +57,6 @@ describe("monthlyValue", () => {
   });
 });
 
-describe("newVsRecurring", () => {
-  test("a fingerprint first seen in the last 24 hours is new; the rest recur", () => {
-    const r = O.newVsRecurring([
-      { fingerprint: "a", first_at: ago(0.5), n: 3 },
-      { fingerprint: "b", first_at: ago(3), n: 10 }
-    ], NOW);
-    expect(r).toEqual({ fingerprints: 2, newFingerprints: 1, recurringFingerprints: 1, newEvents: 3, events: 13 });
-  });
-
-  test("no errors: all zero", () => {
-    expect(O.newVsRecurring([], NOW)).toEqual({ fingerprints: 0, newFingerprints: 0, recurringFingerprints: 0, newEvents: 0, events: 0 });
-  });
-});
-
 describe("overdueJobs", () => {
   const every = { fast: 60000, daily: DAY };
   test("a failed job, or one not finished for twice its interval, needs a look", () => {
@@ -124,24 +79,5 @@ describe("overdueJobs", () => {
   test("a job without a known interval is judged only by its failure", () => {
     const o = O.overdueJobs([{ name: "unknown", last_status: "ok", last_finished_at: null }], NOW, {});
     expect(o.count).toBe(0);
-  });
-});
-
-describe("searchInsights", () => {
-  test("counts the open queues, the nightly check time and the top words", () => {
-    const s = O.searchInsights({
-      summary: { now: { searches: 4, zero: 1 }, open: { words: 2, reports: 1, audit: 0 }, lastChecked: "2026-12-10T23:00:00Z" },
-      words: [{ w: "كمباوند", n: 7 }, { w: "x", n: 1 }]
-    });
-    expect(s.open).toEqual({ words: 2, reports: 1, audit: 0 });
-    expect(s.zero).toMatchObject({ part: 1, whole: 4, enough: false, pct: null });
-    expect(s.lastChecked).toBe("2026-12-10T23:00:00.000Z");
-    expect(s.topWords).toEqual([{ word: "كمباوند", n: 7 }, { word: "x", n: 1 }]);
-  });
-
-  test("no searches and no check yet", () => {
-    const s = O.searchInsights({ summary: { now: {}, open: {}, lastChecked: null } });
-    expect(s).toMatchObject({ searches: 0, lastChecked: null, topWords: [] });
-    expect(s.zero.pct).toBeNull();
   });
 });

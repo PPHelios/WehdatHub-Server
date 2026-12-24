@@ -45,7 +45,7 @@ test("uploads need the token; without one set, the door is not there", async () 
 test("only the platform owner turns it on: chosen phones, then everyone, then off again", async () => {
   env({ OWNER_BROKER_IDS: h.BROKERS.admin.id });
   const { agent } = await signIn(h, "admin");
-  const page = (await agent.get("/app/owner?lang=en&tab=agencies")).text;
+  const page = (await agent.get("/app/owner?lang=en&tab=more&section=settings")).text;
   const card = page.slice(page.indexOf('id="app-fixes"'));
   expect(card).toMatch(/name="mode" value="off" checked/);
   const _csrf = csrfOf(page);

@@ -94,6 +94,7 @@ Secrets are set in Coolify (`wehdathub-app` → Environment Variables). In produ
 | `SEARCH_SHADOW_DAILY_MAX` | no | `300` | Most quiet AI reads per day (the POC budget). |
 | `SUPPORT_TELEGRAM` | no | off | The owner's Telegram username. When set, every signed-in page footer shows "Talk to a person" linking to `t.me/<username>`. 5-32 letters, digits or `_` (a leading `@` is dropped); anything else stops the server at start with a clear message. |
 | `OWNER_BROKER_IDS` | no | empty | Broker ids (comma-separated UUIDs) of the product owner. Only they see the app tracking dashboard at `/app/owner` (weekly active agencies and brokers, units/leads/deals, AI cost per agency, errors). Everyone else gets a 404 there. |
+| `OWNER_CRASH_URL` | no | empty | The https address of the phone apps' crash reports (Firebase console), opened from the owner's Quality screen. Empty hides the link. |
 
 ## 2. Deploys
 
@@ -144,7 +145,7 @@ The old Render service and its `wehdathub.onrender.com` address are retired (202
 
 ## 4. Onboarding an agency
 
-**Easiest:** the CRM owner adds an agency on `/app/owner` (New agency card): name, logo link, owner's name and mobile, pilot or trial. The owner's one-time Telegram link (7 days) is shown once; send it by hand. Only the CRM owner (`OWNER_BROKER_IDS`) sees the card. Full steps: `docs/agency-onboarding.md`.
+**Easiest:** the CRM owner adds an agency on `/app/owner` (**More** → **New agency**): name, logo link, owner's name and mobile, pilot or trial. The owner's one-time Telegram link (7 days) is shown once; send it by hand. Only the CRM owner (`OWNER_BROKER_IDS`) sees the card. Full steps: `docs/agency-onboarding.md`.
 
 The terminal route below is for bulk setups.
 
@@ -337,11 +338,11 @@ If Meta blocks or restricts the bot's number:
 
 ## 7f. Lead intake from Facebook lead ads (direct webhook)
 
-* The owner connects an agency's Page on `/app/owner` (name, source, Page ID, Page access token, quiet days). The app checks the token with Graph and subscribes the Page to `leadgen`. Table: `lead_intakes` (the token is stored in `page_token`, never shown or logged; `token_hint` is its last 4); every lead is in `lead_intake_log` (last 4 digits of the phone only).
+* The owner connects an agency's Page on `/app/owner` under **More** → **Facebook leads** (name, source, Page ID, Page access token, quiet days). The app checks the token with Graph and subscribes the Page to `leadgen`. Table: `lead_intakes` (the token is stored in `page_token`, never shown or logged; `token_hint` is its last 4); every lead is in `lead_intake_log` (last 4 digits of the phone only).
 * Meta calls `POST /webhook/leadgen` (verify: `GET /webhook/leadgen`, same `WHATSAPP_VERIFY_TOKEN` and `WHATSAPP_APP_SECRET` as `/webhook`). Setup steps, permissions and App Review notes are in `docs/facebook-lead-ads.md`. Test with 🧪 Test on `/app/owner`, which saves nothing.
 * The Page token is stored encrypted (AES-256-GCM, `lib/secretBox.js`, key `TOKEN_ENCRYPTION_KEY`) and decrypted only to call Graph; every Graph call carries `appsecret_proof`. Without the key, production refuses to connect a Page. Changing the key makes stored tokens unreadable: press 🔑 Update token on each Page.
 * A dead token (Graph code 190, or permission codes 10/200/283) marks the intake `disconnected` once: no Graph call is made for it, you get a Telegram alert, the agency's managers get an in-app alert and a red banner on `/app/sources` and `/app/owner`. Get a new Page token from the agency and press 🔑 Update token on the **Facebook leads** tab (or 🧪 Test if the token was only fixed on Facebook's side). A temporary error (5xx, network, rate limit) is retried once and logged; it never disconnects.
-* The **Facebook leads** tab on `/app/owner` shows each Page's health, last lead, leads for 24 hours, 7 and 30 days, failures, repeats, last error and the newest 20 log rows. One grouped query, no extra indexes.
+* **Facebook leads** (under **More** on `/app/owner`) shows each Page's health, last lead, leads for 24 hours, 7 and 30 days, failures, repeats, last error and the newest 20 log rows. One grouped query, no extra indexes.
 * Revoke stops an intake: the token is deleted and the Page unsubscribed (best effort).
 
 ## 7g. Market analytics (aggregates, per-agency switch)
@@ -351,8 +352,8 @@ If Meta blocks or restricts the bot's number:
 * Run it again now: `UPDATE crm_jobs SET last_started_at = NULL, last_status = NULL, watermark = '{}' WHERE name = 'analytics_nightly';` (runs on the next tick). It is safe to repeat: day and month rows are replaced and search counts move forward with a marker (`analytics_meta.search_rolled_through`).
 * A failed run (time budget 60 s, 150,000 rows per step) shows as a failed job and is reported through the usual job error path; the next tick retries.
 * Search counting also runs just before the 90-day prune of `search_log`; if it fails, old searches are kept.
-* Switch it on for an agency: **/app/owner** → **Market analytics** tab → "Turn on" beside the agency, or the agency's own page (**/app/owner/agencies/:id**) → Market analytics. Off by default. Once on, that agency's managers and owner (not brokers) get the **Market** page (`/app/market`) and a menu item; off removes both at once. The mobile app has no insights endpoint yet.
-* Export the aggregate tables as CSV from the same tab (`/app/owner/analytics/market_daily.csv`, `funnel_monthly.csv`, `search_daily.csv`).
+* Switch it on for an agency: **/app/owner** → **More** → **Market analytics** → "Turn on" beside the agency, or the agency's own page (**/app/owner/agencies/:id**) → Market analytics. Off by default. Once on, that agency's managers and owner (not brokers) get the **Market** page (`/app/market`) and a menu item; off removes both at once. The mobile app has no insights endpoint yet.
+* Export the aggregate tables as CSV from the same place (`/app/owner/analytics/market_daily.csv`, `funnel_monthly.csv`, `search_daily.csv`).
 * Thresholds live in `domain/analyticsPrivacy.js` (5 agencies, 10 rows). Changing them only affects rows written from then on.
 
 ## 7h. Ask assistant QA loop (local only)
@@ -391,6 +392,6 @@ If Meta blocks or restricts the bot's number:
 
 **Monthly cap.** Every WhatsApp message (each attempt, retries included) is reserved in `wa_usage` before it is sent and never given back. Sign-in/sign-up stops at 900, everything at 950 (`services/waUsage.js`). If the database cannot count, nothing is sent. The month is `Africa/Cairo`; Meta resets in the messaging account's time zone, so check that setting and change `TIME_ZONE` if it differs.
 
-**Switch.** Owner page, Agencies tab: "WhatsApp sign-in and sign-up". Off by default, works at once without a deploy, and is checked again when a code is confirmed.
+**Switch.** Owner page, **More** → **Owner settings**: "WhatsApp sign-in and sign-up". Off by default, works at once without a deploy, and is checked again when a code is confirmed.
 
 **Compare with Meta** (before switching on, then monthly): read the delivered service messages for the business number in WhatsApp Manager. If Meta's figure is higher, raise ours: `UPDATE wa_usage SET total = <Meta> WHERE month = date_trunc('month', NOW() AT TIME ZONE 'Africa/Cairo')::date AND total < <Meta>;`

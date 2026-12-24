@@ -299,8 +299,9 @@ function register(api, { pool }) {
   });
 
   api.get("/platform/agencies/:id", platform, async (req, res) => {
-    const a = UUID.test(req.params.id) ? await OwnerAgencies.get(pool, req.params.id) : null;
-    return a ? res.json({ agency: a }) : res.status(404).json({ error: "not_found" });
+    if (!UUID.test(req.params.id)) return fail(res, { error: "not_found" });
+    const [a, insight] = await Promise.all([OwnerAgencies.get(pool, req.params.id), require("../services/ownerInsight").insight(pool, req.params.id)]);
+    return a ? res.json({ agency: a, insight }) : fail(res, { error: "not_found" });
   });
 
   api.post("/platform/agencies/:id/plan", platform, async (req, res) => {

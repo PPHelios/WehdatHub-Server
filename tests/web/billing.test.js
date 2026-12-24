@@ -149,7 +149,7 @@ test("a manager announces a payment, the owner confirms it and the paid period s
   expect((await b.agent.get("/app/usage")).status).toBe(200);
   expect((await b.agent.post("/app/plan/pay").type("form").send({ _csrf: b.csrf, kind: "plan", plan: "solo", months: "1" })).status).toBe(403);
 
-  const owner = await a.agent.get("/app/owner?lang=en");
+  const owner = await a.agent.get("/app/owner?tab=money&lang=en");
   expect(owner.text).toContain(`data-payment="${ref}"`);
   const [p] = await h.query("SELECT id FROM payments WHERE reference = $1", [ref]);
   expect((await a.agent.post(`/app/owner/payments/${p.id}/confirm`).type("form").send({ _csrf: a.csrf })).status).toBe(200);
@@ -327,7 +327,7 @@ test("the owner extends a trial by 7 or 14 days, also after it ended; pilots and
   const ended = new Date(Date.now() - 2 * DAY);
   await h.query("UPDATE agencies SET pilot = false, trial_ends_at = $2 WHERE id = $1", [h.AGENCY_B, ended.toISOString()]);
   const a = await signIn(h, "admin");
-  const page = await a.agent.get("/app/owner");
+  const page = await a.agent.get("/app/owner?tab=more&section=signups");
   expect(page.text).toMatch(new RegExp(`data-trial-agency="${h.AGENCY_B}"`));
   expect(page.text).not.toMatch(new RegExp(`data-trial-agency="${h.AGENCY_A}"`));
   const r = await a.agent.post(`/app/owner/trials/${h.AGENCY_B}/extend`).type("form").send({ _csrf: a.csrf, days: "7" });

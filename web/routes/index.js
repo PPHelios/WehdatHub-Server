@@ -34,6 +34,7 @@ const PRIVATE = [
   require("./usage"),
   require("./beacon"),
   require("./dashboard"),
+  require("./ownerDashboard"),
   require("./searchReview"),
   require("./map"),
   require("./placeSuggest"),

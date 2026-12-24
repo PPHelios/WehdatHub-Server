@@ -55,7 +55,7 @@ describe("agency dashboard (7.2)", () => {
     const { agent } = await signIn(h, "admin");
     const dash = await agent.get("/app/dashboard?lang=en&days=7&broker=" + b.id).expect(200);
     for (const [key, names] of [["leads", ["Recent", "Late showing"]], ["waiting", ["Late call", "Late showing"]], ["overdue", ["Late call"]], ["overdue-viewings", ["Late showing"]]]) {
-      const link = key === "leads" ? dash.text.match(/class="ui-metric-link" href="([^"]+)"/) : dash.text.match(new RegExp('data-kpi="' + key + '"><a[^>]*href="([^"]+)"'));
+      const link = key === "leads" ? dash.text.match(/class="ui-metric-link" href="([^"]+)"/) : dash.text.match(new RegExp(`data-smart-insight="${{ waiting: "waiting_over_1h", overdue: "overdue_calls", "overdue-viewings": "overdue_viewings" }[key]}"[\\s\\S]*?href="([^"]+)"`));
       expect(link).toBeTruthy();
       const path = link[1].replaceAll("&amp;", "&");
       expect(path).toContain("broker=" + b.id);
@@ -64,6 +64,8 @@ describe("agency dashboard (7.2)", () => {
       for (const name of names) expect(page.text).toContain(name);
       if (key === "leads") expect(page.text).toContain("data-created-range");
     }
+    // An alert shown under "Needs your attention" is not repeated in the workload list.
+    for (const key of ["waiting", "overdue", "overdue-viewings"]) expect(dash.text).not.toContain(`<li data-kpi="${key}">`);
     await agent.get("/app/leads?from=2026-12-10&to=2026-12-01").expect(422);
   });
   test("pipeline guides first use and distinguishes an empty broker filter", async () => {
@@ -297,14 +299,15 @@ describe("owner dashboard (5.4)", () => {
     expect(log.find((e) => e.message === "boom")).toMatchObject({ stack: expect.stringContaining("lib/search.js:12"), path: "POST /app/units/import" });
 
     const a = await signIn(h, "admin");
-    const page = await a.agent.get("/app/owner?lang=en");
-    expect(page.status).toBe(200);
-    expect(page.text).toContain("Error log (last 7 days)");
-    expect(page.text).toContain("lib/search.js:12");
-    expect(page.text).toContain("POST /app/units/import");
-    expect(page.text).toContain("AI per agency (last 30 days)");
-    expect(page.text).toContain("Agency Beta");
-    expect(page.text).not.toMatch(/Secret|Rival Client/);
+    // Errors with their message, stack and address are on Problems; AI cost per agency is on Money; late jobs and delivery on Quality.
+    const problems = await a.agent.get("/app/owner?tab=problems&lang=en");
+    expect(problems.status).toBe(200);
+    for (const text of ["boom", "button does nothing", "lib/search.js:12", "POST /app/units/import"]) expect(problems.text).toContain(text);
+    const money = await a.agent.get("/app/owner?tab=money&lang=en");
+    expect(money.text).toMatch(/data-cost="[\s\S]*Agency Beta/);
+    const quality = await a.agent.get("/app/owner?tab=quality&lang=en");
+    expect(quality.text).toContain('id="delivery"');
+    for (const page of [problems, money, quality]) expect(page.text).not.toMatch(/Secret|Rival Client/);
     expect((await a.agent.get("/app/")).text).toContain("/app/owner");
     // Not the owner: still a 404.
     const b = await signIn(h, "broker");
@@ -331,9 +334,10 @@ describe("owner dashboard (5.4)", () => {
     expect(d.weeks[1]).toMatchObject({ agencies: 1, brokers: 1 });
     expect(d.agencies.find((x) => x.system)).toMatchObject({ id: null, calls: 1 });
     expect(d.totalUsd).toBeCloseTo(0.01, 6);
-    const page = await (await signIn(h, "admin")).agent.get("/app/owner?lang=en");
-    expect(page.text).toContain('data-agency="none"');
-    expect(page.text).toContain("No agency (system / owner)");
+    // The month's AI cost on Money includes the cost that belongs to no agency (0.01 USD, shown in EGP).
+    const money = await (await signIn(h, "admin")).agent.get("/app/owner?tab=money&lang=en");
+    expect((await require("../../services/ownerMoney").load(h.pool)).aiEgp).toBeGreaterThan(0);
+    expect(money.text).toContain("AI cost");
   });
 });
 

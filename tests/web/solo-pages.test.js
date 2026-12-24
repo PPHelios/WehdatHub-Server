@@ -18,7 +18,7 @@ beforeEach(async () => {
 });
 afterAll(closeHarness);
 
-test("a team sees 'ملخص الشركة'; the same agency down to one user sees 'ملخصي'", async () => {
+test("a team sees 'ملخص الشركة'; the same agency down to one user sees 'ملخص شغلي'", async () => {
   const { agent } = await signIn(h, "manager");
   const team = await agent.get("/app/dashboard");
   expect(team.text).toContain("ملخص الشركة");
@@ -26,7 +26,7 @@ test("a team sees 'ملخص الشركة'; the same agency down to one user sees
   Credits.clearSoloCache();
   const solo = await agent.get("/app/dashboard");
   expect(solo.text).not.toContain("ملخص الشركة");
-  expect(solo.text).toContain("ملخصي");
+  expect(solo.text).toContain("ملخص شغلي");
 });
 
 test("a lone account reads about itself in English too, and the guide drops what needs a team", async () => {
