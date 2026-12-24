@@ -128,6 +128,7 @@
  "/units": "api:/units",
  "/units-export.xlsx": "web-only: spreadsheet download",
  "/units/:code": "api:/units/:code",
+ "/units/:code/wanted": "api:/units/:code/matching-leads",
  "/units/:code/edit": "api:/units/:code/edit",
  "/ads": "api:/ads/compounds",
  "/ads/logo-preview": "api:/ads/logo-preview",
