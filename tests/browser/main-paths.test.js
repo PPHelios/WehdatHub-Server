@@ -101,7 +101,7 @@ test.each([["en", 1440, true], ["ar", 375, false]])("landing tour, audience and 
     await pg.goto(`${BASE}/?lang=${lang}`);
     await pg.click(".watch");
     await pg.click('#tour a[href="#gp"]');
-    await pg.waitForSelector("#gp .dev-sc.on iframe");
+    await pg.waitForFunction(() => document.querySelector("#gp .dev-sc.on .kv")?.shadowRoot?.querySelector(".ph"));
     expect(await pg.locator(".grp:visible").count()).toBe(1);
     await pg.click('#viewSeg [data-view="agency"]');
     expect(await pg.locator(".ai .lead:visible").textContent()).toMatch(/company owner|صاحب الشركة/);

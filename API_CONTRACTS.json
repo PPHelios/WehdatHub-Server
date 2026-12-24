@@ -3334,6 +3334,7 @@
       "DIR": "String"
     },
     "web/assets.js": {
+      "LANDING_PAGES": "Array",
       "LANDING_SCREENS": "Array",
       "STATIC_DIR": "String",
       "FILES": "Object",
