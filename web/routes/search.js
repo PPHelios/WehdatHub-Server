@@ -3,6 +3,7 @@
 "use strict";
 
 const Kit = require("../views/kit");
+const UI = require("../views/ui");
 
 const Switches = require("../../services/aiSwitches");
 const Shadow = require("../../services/searchShadow");
@@ -51,9 +52,7 @@ const STATUS_LABEL = { active: ["متاحة", "Available"], sold: ["مباعة",
 /** Available · Sold · Archived for the same search, each with how many units fit. The current one is not a link. */
 function statusSwitch({ token, st, counts, lang, sl = null }) {
   const href = (s) => `/app/search?f=${token}${s === "active" ? "" : `&st=${s}`}${sl ? `&sl=${sl}` : ""}`;
-  return html`<nav class="seg" aria-label="${L(lang, "الحالة", "Status")}" data-status-switch>${["active", "sold", "archived"].map(
-    (s) => html`<a href="${href(s)}" data-status="${s}"${s === st ? html` aria-current="page"` : ""}>${L(lang, STATUS_LABEL[s][0], STATUS_LABEL[s][1])} (${counts[s]})</a>`
-  )}</nav>`;
+  return UI.seg(L(lang, "الحالة", "Status"), ["active", "sold", "archived"].map((s) => [href(s), `${L(lang, STATUS_LABEL[s][0], STATUS_LABEL[s][1])} (${counts[s]})`, s === st, { status: s }]), "", { data: { "status-switch": "" } });
 }
 
 function searchBox(q, lang, { voice = false, market = "" } = {}) {
@@ -190,13 +189,13 @@ ${filters.code || st !== "active" || isDataEntry(Vis.viewer()) ? "" : html`<p>${
   <div class="row between"><p class="muted">${L(lang, arUnitsMatch(res.total), `${res.total} matching unit(s)`)}${res.total > total ? L(lang, ` (أول ${total})`, ` (first ${total})`) : ""}</p>
   ${savedId || isDataEntry(Vis.viewer())
     ? ""
-    : html`<details class="savebox"><summary class="ui-btn quiet sm">${icon("star", 16)} ${L(lang, "احفظ البحث", "Save search")}</summary>
+    : Kit.toggle({ label: L(lang, "احفظ البحث", "Save search"), glyph: "star", cls: "savebox", body: html`
     <form method="post" action="/app/searches" class="row">
     <input type="hidden" name="f" value="${token}">
     <label>${L(lang, "اسم البحث", "Name")}<input name="name" required maxlength="80" value="${interp.slice(0, 80)}"></label>
     <label class="check"><input type="checkbox" name="alerts" value="1" data-alerts> ${L(lang, "نبهني لما وحدة جديدة تناسب (طلب ليد، بحد أقصى 30)", "Alert me when a new unit fits (a client request, 30 at most)")}</label>
     ${Kit.button({ label: L(lang, "حفظ", "Save"), data: { "no-tg-main": true } })}
-  </form></details>`}</div>
+  </form>` })}</div>
   <ol class="results" start="${res.offset + 1}">${res.rows.map((r) => resultItem(r, lang, { selectable: st === "active" && !isDataEntry(Vis.viewer()), pickForm: "shortlist", thumb: covers.get(r.id), mine: Boolean(brokerId && r.broker_id === brokerId), ask: asks.get(r.id) || null, restore: restorable.has(r.code), badge: st === "active" ? "" : L(lang, STATUS_LABEL[st][0], STATUS_LABEL[st][1]), back: `/app/search?f=${token}${st !== "active" ? `&st=${st}` : ""}${page > 1 ? `&page=${page}` : ""}${sl ? `&sl=${sl}` : ""}` }))}</ol>
   ${pager(token, page, res.total, lang, sl, st)}
   ${st === "active" && !isDataEntry(Vis.viewer()) ? shortlistBar(lang) : ""}
@@ -216,6 +215,7 @@ function register(web, { pool, page }) {
     const pageNo = Math.max(1, Math.min(50, parseInt(req.query.page, 10) || 1));
     let filters = null;
     let message = null;
+    let addUnit = false;
     let source = "form";
     let parse = null; // the reading of a typed or spoken request
     let logRow = null; // the earlier search a link or a retry belongs to
@@ -225,7 +225,7 @@ function register(web, { pool, page }) {
     // A search link (?f=) is the result of an earlier search: Back and reloads use it without asking the AI again.
     if (q && !req.query.f) {
       const gate = await RateLimit.hit(pool, `search:broker:${broker.id}`, RateLimit.LIMITS.searchBroker);
-      if (!gate.allowed) return page(req, res, { title: L(lang, "بحث", "Search"), nav: "search", body: html`${searchBox(q, lang, { market })}${Kit.notice({ tone: "bad", text: html`⏳ ${L(lang, "بحث كتير في دقيقة. استنى شوية.", "Too many searches in a minute. Wait a moment.")}` })}` }, 429);
+      if (!gate.allowed) return page(req, res, { title: L(lang, "بحث", "Search"), nav: "search", body: html`${searchBox(q, lang, { market })}${Kit.notice({ tone: "bad", text: html`${L(lang, "بحث كتير في دقيقة. استنى شوية.", "Too many searches in a minute. Wait a moment.")}` })}` }, 429);
       const parsed = await Search.parseRequest(AI, { text: q, ctx: { ...searchCtx(req), voicePaid: Charge.voicePaid(req.query.vt, broker.id, q) }, forceAi, aiAllowed: await aiAllowed(req) });
       parse = parsed;
       source = parsed.source;
@@ -235,15 +235,17 @@ function register(web, { pool, page }) {
         const read = parsed.parsed.filters;
         filters = read.code ? read : { ...read, market: read.market || market || "resale" };
       }
-      else
+      else {
+        addUnit = intent === "listing";
         message =
           intent === "listing"
-            ? L(lang, "📝 شكلها وحدة عايز تضيفها.", "📝 Looks like a unit to add.") + " "
-            : L(lang, "👋 اكتب مواصفات اللي بتدور عليه (مثال: شقة 3 غرف في التجمع تحت 8 مليون).", "👋 Type what you are looking for (e.g. 3-bedroom apartment in New Cairo under 8M).");
+            ? L(lang, "شكلها وحدة عايز تضيفها.", "Looks like a unit to add.") + " "
+            : L(lang, "اكتب مواصفات اللي بتدور عليه (مثال: شقة 3 غرف في التجمع تحت 8 مليون).", "Type what you are looking for (e.g. 3-bedroom apartment in New Cairo under 8M).");
+      }
     } else if (req.query.f) {
       filters = SearchLink.decodeFilters(String(req.query.f));
       if (req.query.sl) logRow = await SearchLog.mine(pool, broker, String(req.query.sl));
-      if (!filters) message = L(lang, "⚠️ لينك البحث ده مش صحيح. ابحث من جديد.", "⚠️ This search link is not valid. Search again.");
+      if (!filters) message = L(lang, "لينك البحث ده مش صحيح. ابحث من جديد.", "This search link is not valid. Search again.");
     } else if (FORM_KEYS.some((k) => req.query[k] !== undefined && req.query[k] !== "")) {
       filters = SearchLink.filtersFromForm(req.query);
       if (filters?.code) delete filters.market;
@@ -326,7 +328,7 @@ function register(web, { pool, page }) {
       body: html`${searchUrl ? html`<span data-search-url="${searchUrl}" hidden></span>` : ""}${searchBox(q, lang, { voice: req.query.voice === "1", market: filters?.market || market })}
 ${!q && !req.query.f && !filters && !message && !market && !req.query.voice ? await require("../todayCards").priorities(pool, broker, new Date(), req.query.scope, lang === "en", true) : ""}
 ${refineForm(filters || {}, lang)}
-${message ? Kit.notice({ tone: "info", text: html`${message}${message.startsWith("📝") ? html` <a href="/app/units/new">${L(lang, "إضافة وحدة", "Add a unit")}</a>` : ""}` }) : ""}
+${message ? Kit.notice({ tone: "info", text: message, action: addUnit ? Kit.button({ href: "/app/units/new", label: L(lang, "إضافة وحدة", "Add a unit"), size: "sm" }) : "" }) : ""}
 ${results}`
     });
   });

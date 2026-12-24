@@ -4,6 +4,7 @@
 "use strict";
 
 const { html, raw } = require("../html");
+const { icon } = require("../icons");
 const Authz = require("../../lib/authz");
 const { TEAM_WORDS } = require("../../lib/copy");
 const { panelTabs } = require("../views/tabs");
@@ -15,7 +16,7 @@ const T = (lang, pair) => pair[lang === "en" ? 1 : 0];
 const SECTIONS = [
   {
     id: "start",
-    title: ["🚀 ابدأ من هنا", "🚀 Start here"],
+    title: ["ابدأ من هنا", "Start here"],
     items: [
       ["شغلك اليومي كله على الموقع وتطبيق الموبايل.", "All your daily work is on the website and the mobile app."],
       ["ابدأ يومك من «اليوم»: الليدز الجديدة، ومتابعاتك، ومعايناتك.", "Start your day on \"Today\": new leads, your follow-ups and your showings."],
@@ -25,7 +26,7 @@ const SECTIONS = [
   },
   {
     id: "units",
-    title: ["🏠 الوحدات", "🏠 Units"],
+    title: ["الوحدات", "Units"],
     items: [
       ["ضيف وحدة من زرار الإضافة. بتاخد كود قصير زي NH-V12.", "Add a unit from the Add button. It gets a short code like NH-V12."],
       ["من صفحة الوحدة: تعديل، تم البيع، أرشفة، لينك للعميل، فلاير.", "From the unit page: edit, mark sold, archive, client link, flyer."],
@@ -34,7 +35,7 @@ const SECTIONS = [
   },
   {
     id: "search",
-    title: ["🔍 البحث", "🔍 Search"],
+    title: ["البحث", "Search"],
     items: [
       ["اكتب اللي العميل عايزه بكلامك: «شقة في التجمع ٣ غرف تحت ١٠ مليون».", "Type what the client wants in your own words: \"apartment in New Cairo, 3 beds, under 10M\"."],
       ["البحث بيطلع ريسيل. لمشاريع المطورين قول «برايمري».", "Search shows resale. Say \"primary\" for developer projects."]
@@ -43,7 +44,7 @@ const SECTIONS = [
   {
     id: "clients",
     who: "leads",
-    title: ["👤 الليدز", "👤 Leads"],
+    title: ["الليدز", "Leads"],
     items: [
       ["ضيف ليد من زرار الإضافة، بالاسم والرقم.", "Add a lead from the Add button with a name and phone."],
       ["بعد المكالمة سجّل «ردوا» أو «ما ردش» وحدد الخطوة الجاية.", "After a call, record \"Reached\" or \"No answer\" and set the next step."],
@@ -54,7 +55,7 @@ const SECTIONS = [
   {
     id: "daily",
     who: "leads",
-    title: ["⏰ التنبيهات", "⏰ Alerts"],
+    title: ["التنبيهات", "Alerts"],
     items: [
       ["الصبح بيوصلك ملخص متابعاتك والليدز الجديدة.", "Each morning you get your follow-ups and new leads."],
       ["من «الإعدادات» تختار التنبيهات وساعات الهدوء.", "In Settings, choose your alerts and quiet hours."]
@@ -63,7 +64,7 @@ const SECTIONS = [
   {
     id: "crm",
     who: "crm",
-    title: ["🛠️ لمالك التطبيق", "🛠️ For the app owner"],
+    title: ["لمالك التطبيق", "For the app owner"],
     items: [
       ["«متابعة التطبيق» و«اللوحة»: أرقام التطبيق كله، من غير أسماء ليدز أو تليفونات.", "\"Tracking\" and \"Board\": numbers for the whole app, with no lead names or phones."],
       ["تنبيهات التطبيق بتوصلك لو الأخطاء زادت، أو الذكاء الاصطناعي فشل، أو في دفعة مستنية.", "You are alerted when errors jump, AI calls fail or a payment is waiting."]
@@ -72,7 +73,7 @@ const SECTIONS = [
   {
     id: "managers",
     who: "manager",
-    title: ["👥 للمديرين", "👥 For managers"],
+    title: ["للمديرين", "For managers"],
     items: [
       ["من «الفريق»: ضيف بروكر أو أوقفه. ليدزه المفتوحة بتستنى لحد ما توزّعها.", "In \"Team\", add or deactivate a broker. Their open leads wait until you assign them."],
       ["وزّع الليدز اللي مستنية من «اليوم».", "Assign waiting leads from \"Today\"."],
@@ -81,7 +82,7 @@ const SECTIONS = [
   },
   {
     id: "limits",
-    title: ["🚦 حدود الباقة", "🚦 Plan limits"],
+    title: ["حدود الباقة", "Plan limits"],
     items: [
       ["باقتك ليها رصيد ذكاء اصطناعي شهري للشركة، وعدد وحدات ومستخدمين.", "Your plan has a monthly AI credit pool, a unit limit and a user limit."],
       ["لو الرصيد خلص، الإضافة والبحث بيفضلوا شغالين من غير الذكاء، وبياناتك مش بتتمسح.", "When credits run out, adding and searching still work without AI, and your data is never deleted."],
@@ -90,7 +91,7 @@ const SECTIONS = [
   },
   {
     id: "voice",
-    title: ["🎙️ البحث بالصوت", "🎙️ Voice search"],
+    title: ["البحث بالصوت", "Voice search"],
     items: [
       ["دوس المايك، اتكلم، ودوس تاني عشان يدور.", "Tap the mic, speak, then tap again to search."],
       ["راجع الكلام المكتوب قبل ما تعتمد على النتايج.", "Check the written words before you rely on the results."]
@@ -102,7 +103,7 @@ const WEB_FAQ = [
   [["العميل يقدر يشوف رقم تليفون المالك؟", "Will clients ever see the owner's phone number?"], ["لأ خالص. لينكات الوحدات اللي بتبعتها بتعرض صور الوحدة والمواصفات والسعر بس، من غير أي أرقام تليفونات أو بيانات داخلية.", "Never. Client links that you share only display property photos, specifications and pricing. Internal notes and owner contacts remain strictly private to your agency."]],
   [["أعمل إيه لو ملقيتش اسم الكمبوند في القايمة؟", "What if I don't find the compound in the dropdown?"], ["اكتب اسم الكمبوند ودوس Enter، وهيتسجل ككمبوند جديد لوحده في حساب شركتك.", "Simply type the compound name and press Enter. The system will register it as a new compound in your agency account automatically."]],
   [["إيه معنى التنبيه الأصفر اللي بيظهر وقت الحفظ؟", "What does the yellow warning box mean?"], ["ده تنبيه ذكي بيفكرك لو في وحدة تانية متسجلة بنفس السعر والمساحة، عشان متكررش نفس الوحدة بالغلط.", "It is a smart check alerting you if another colleague already added the same property in your inventory, preventing duplicate listings."]],
-  [["ينفع أعدّل الوحدة بعد ما أحفظها؟", "Can I edit unit details later after saving?"], ["أيوه، في أي وقت افتح صفحة الوحدة ودوس على «✏️ تعديل» وعدّل أي بيانات أو صور.", "Yes, anytime! Simply open the unit card and click \"✏️ Edit\" to update prices, photos, or status."]]
+  [["ينفع أعدّل الوحدة بعد ما أحفظها؟", "Can I edit unit details later after saving?"], ["أيوه، في أي وقت افتح صفحة الوحدة ودوس على «تعديل» وعدّل أي بيانات أو صور.", "Yes, anytime! Simply open the unit card and click \"Edit\" to update prices, photos, or status."]]
 ];
 
 const EXCEL_FAQ = [
@@ -121,7 +122,7 @@ const CHAT_FAQ = [
 
 const LEADS_FAQ = [
   [["إيه اللي بيحصل لو سجلت رقم ليد متسجل قبل كده مع زميلي في الشركة؟", "What happens if I enter a client already with a colleague?"], ["هيظهرلك تنبيه أصفر على طول إن الرقم متسجل مع زميل. وعشان سرية الشغل وخصوصية الزملاء، مش هيظهرلك بيانات الليد ولا اسم زميلك، والمدير بيتبلغ عشان ينسق بينكم.", "You get an immediate yellow alert that the client is already with a colleague. To protect teamwork and privacy, you won't see your colleague's name or client details, and the manager is notified to coordinate."]],
-  [["عندي وقت قد إيه أرجع في تعديل ليد لو غيرت مرحلته أو بياناته بالغلط؟", "How long do I have to undo a change on a client?"], ["تقدر تتراجع على طول عن أي حاجة عملتها (تغيير المرحلة، تسجيل مكالمة، ميعاد متابعة) خلال 10 دقايق من زرار «↩️ تراجع» الأخضر اللي فوق في الصفحة.", "You can immediately undo any action (stage change, call log, follow-up date) within 10 full minutes using the green '↩️ Undo' button at the top of the page."]],
+  [["عندي وقت قد إيه أرجع في تعديل ليد لو غيرت مرحلته أو بياناته بالغلط؟", "How long do I have to undo a change on a client?"], ["تقدر تتراجع على طول عن أي حاجة عملتها (تغيير المرحلة، تسجيل مكالمة، ميعاد متابعة) خلال 10 دقايق من زرار «تراجع» الأخضر اللي فوق في الصفحة.", "You can immediately undo any action (stage change, call log, follow-up date) within 10 full minutes using the green 'Undo' button at the top of the page."]],
   [["وقت الرد على الليد بيتحسب إزاي بره مواعيد الشغل؟", "How is response time calculated outside working hours?"], ["عداد مهلة الرد بيشتغل في ساعات الشغل الرسمية بتوقيت القاهرة بس (مثلاً من 9 الصبح لـ 9 بالليل). لو ليد جه بالليل، العداد بيبدأ الساعة 9 الصبح.", "The response timer runs strictly during official working hours in Cairo time (e.g. 9:00 AM to 9:00 PM). If a lead arrives overnight, the timer begins at 9:00 AM."]],
   [["لو الليد طلب يمسح بياناته نهائياً، نعمل إيه؟", "What if a client asks us to delete their data?"] , ["المدير يفتح صفحة الليد ويختار «مسح نهائي» ويأكد. البيانات بتتمسح خالص، ولو أي زميل حاول يسجل نفس الرقم بعد كده الموقع بينبهه لوحده.", "A manager opens the client page, chooses 'Erase for good', and confirms. The record is permanently deleted, and the system alerts your team if anyone tries to re-enter the same number later."]]
 ];
@@ -149,21 +150,21 @@ function webGuideContent(lang, assets) {
   const shot = (file, caption) => html`
 <figure class="guide-shot">
   <img src="${assets.url(file)}" alt="${caption}" loading="lazy">
-  <figcaption>📸 ${caption}</figcaption>
+  <figcaption>${icon("photos", 16)} ${caption}</figcaption>
 </figure>`;
 
   return html`
 <nav class="ui-card row" aria-label="${T(lang, ["محتويات دليل الموقع", "Web Guide Contents"])}">
-  <a href="#web-intro">💡 ${T(lang, ["مثال عملي", "Practical Example"])}</a>
-  <a href="#web-add">➕ ${T(lang, ["إضافة وحدة", "Adding a Unit"])}</a>
-  <a href="#web-compound">📍 ${T(lang, ["طلب كمبوند جديد", "New Compound"])}</a>
-  <a href="#web-edit">✏️ ${T(lang, ["تعديل وحدة", "Editing a Unit"])}</a>
-  <a href="#web-search">🔍 ${T(lang, ["البحث والفلاتر", "Search & Filters"])}</a>
-  <a href="#web-faq">❓ ${T(lang, ["أسئلة شائعة", "Web FAQ"])}</a>
+  <a href="#web-intro">${icon("help", 16)} ${T(lang, ["مثال عملي", "Practical Example"])}</a>
+  <a href="#web-add">${icon("plus", 16)} ${T(lang, ["إضافة وحدة", "Adding a Unit"])}</a>
+  <a href="#web-compound">${icon("pin", 16)} ${T(lang, ["طلب كمبوند جديد", "New Compound"])}</a>
+  <a href="#web-edit">${icon("edit", 16)} ${T(lang, ["تعديل وحدة", "Editing a Unit"])}</a>
+  <a href="#web-search">${icon("search", 16)} ${T(lang, ["البحث والفلاتر", "Search & Filters"])}</a>
+  <a href="#web-faq">${icon("help", 16)} ${T(lang, ["أسئلة شائعة", "Web FAQ"])}</a>
 </nav>
 
 <section class="ui-card" id="web-intro">
-  <h2>💡 ${T(lang, ["مثال عملي هتمشي معاه خطوة بخطوة", "Beginner's Walkthrough: A Real Example Step-by-Step"])}</h2>
+  <h2>${icon("help", 16)} ${T(lang, ["مثال عملي هتمشي معاه خطوة بخطوة", "Beginner's Walkthrough: A Real Example Step-by-Step"])}</h2>
   <p>${T(lang, [
     "الدليل ده هيمشي معاك خطوة بخطوة عشان تضيف وتعدّل الوحدات على الموقع من غير أي لخبطة.",
     "This guide walks you through adding and editing properties on the website with clear steps, screenshots, and no technical jargon."
@@ -181,7 +182,7 @@ function webGuideContent(lang, assets) {
 </section>
 
 <section class="ui-card" id="web-add">
-  <h2>➕ ${T(lang, ["إزاي تضيف وحدة جديدة (4 خطوات)", "How to Add a New Unit (4 Simple Steps)"])}</h2>
+  <h2>${icon("plus", 16)} ${T(lang, ["إزاي تضيف وحدة جديدة (4 خطوات)", "How to Add a New Unit (4 Simple Steps)"])}</h2>
   <p class="muted">${T(lang, [
     "عشان تضيف وحدة: دوس على «إضافة» من القايمة أو افتح /app/units/new. الشاشة متقسمة 4 خطوات ورا بعض:",
     "To add a unit: click \"Add\" from the navigation or visit /app/units/new. The form guides you through 4 sequential steps:"
@@ -229,7 +230,7 @@ function webGuideContent(lang, assets) {
 </section>
 
 <section class="ui-card" id="web-compound">
-  <h2>📍 ${T(lang, ["طلب كمبوند جديد (لو ملقيتوش في القايمة)", "How to Request a New Compound"])}</h2>
+  <h2>${icon("pin", 16)} ${T(lang, ["طلب كمبوند جديد (لو ملقيتوش في القايمة)", "How to Request a New Compound"])}</h2>
   <p>${T(lang, [
     "لو كتبت اسم الكمبوند في خانة المكان وملقيتوش متسجل قبل كده، تقدر تطلبه وتضيفه على طول وانت بتدخل الوحدة:",
     "If you type a compound name that is not yet registered in the system, you can request and add it on the spot:"
@@ -243,7 +244,7 @@ function webGuideContent(lang, assets) {
 </section>
 
 <section class="ui-card" id="web-edit">
-  <h2>✏️ ${T(lang, ["إزاي تعدّل وحدة موجودة", "How to Edit an Existing Unit"])}</h2>
+  <h2>${icon("edit", 16)} ${T(lang, ["إزاي تعدّل وحدة موجودة", "How to Edit an Existing Unit"])}</h2>
   <p class="muted">${T(lang, [
     "عشان تحدث السعر أو تغيّر الصور أو تعدّل أي معلومة: افتح صفحة الوحدة ودوس على زرار «تعديل».",
     "To adjust price, reorder photos, or edit details: open the unit card and click \"Edit\"."
@@ -270,7 +271,7 @@ function webGuideContent(lang, assets) {
 </section>
 
 <section class="ui-card" id="web-search">
-  <h2>🔍 ${T(lang, ["البحث وتصفح الوحدات", "The Search Process & Browsing Inventory"])}</h2>
+  <h2>${icon("search", 16)} ${T(lang, ["البحث وتصفح الوحدات", "The Search Process & Browsing Inventory"])}</h2>
   <p class="muted">${T(lang, [
     "في WehdatHub تقدر تدور على أي وحدة بكلامك العادي بالذكاء الاصطناعي أو بالصوت أو بالفلاتر:",
     "WehdatHub provides an intelligent search engine to find properties using natural language AI, voice notes, or detailed filters:"
@@ -279,7 +280,7 @@ function webGuideContent(lang, assets) {
   <h3>${T(lang, ["1. البحث بكلامك العادي بالذكاء الاصطناعي", "1. Natural Language & AI Search"])}</h3>
   <ul>
     <li>${T(lang, ["اكتب اللي العميل عايزه بكلامك العادي (مثلاً: «شقة في التجمع تحت 9 مليون»).", "Type naturally like \"apartment in New Cairo under 9M\"."])}</li>
-    <li>${T(lang, ["الذكاء الاصطناعي بيفهم كلامك ويطلعلك علامة: «🤖 قرأها الذكاء الاصطناعي».", "AI parses query filters and displays the verified AI badge."])}</li>
+    <li>${T(lang, ["الذكاء الاصطناعي بيفهم كلامك ويطلعلك علامة: «قرأها الذكاء الاصطناعي».", "AI parses query filters and displays the verified AI badge."])}</li>
   </ul>
   ${shot("guide/search-01-results.png", T(lang, ["شاشة نتائج البحث بالذكاء الاصطناعي وكروت الوحدات", "Search results screen with AI query parsing and unit cards"]))}
 
@@ -291,8 +292,8 @@ function webGuideContent(lang, assets) {
 </section>
 
 <section class="ui-card" id="web-faq">
-  <h2>❓ ${T(lang, ["أسئلة متكررة عن الموقع", "Website Beginner FAQ"])}</h2>
-  ${WEB_FAQ.map(([q, a]) => html`<div class="faq-item"><strong>❓ ${T(lang, q)}</strong><p class="tight">${T(lang, a)}</p></div>`)}
+  <h2>${icon("help", 16)} ${T(lang, ["أسئلة متكررة عن الموقع", "Website Beginner FAQ"])}</h2>
+  ${WEB_FAQ.map(([q, a]) => html`<div class="faq-item"><strong>${icon("help", 16)} ${T(lang, q)}</strong><p class="tight">${T(lang, a)}</p></div>`)}
 </section>`;
 }
 
@@ -301,20 +302,20 @@ function excelGuideContent(lang, assets) {
   const shot = (file, caption) => html`
 <figure class="guide-shot">
   <img src="${assets.url(file)}" alt="${caption}" loading="lazy">
-  <figcaption>📸 ${caption}</figcaption>
+  <figcaption>${icon("photos", 16)} ${caption}</figcaption>
 </figure>`;
 
   return html`
 <nav class="ui-card row" aria-label="${T(lang, ["محتويات دليل إكسيل", "Excel Guide Contents"])}">
-  <a href="#excel-upload">📑 ${T(lang, ["رفع الملف والشيتات", "Upload & Sheets"])}</a>
-  <a href="#excel-mapping">🔤 ${T(lang, ["تظبيط الأعمدة", "Column Matching"])}</a>
-  <a href="#excel-diff">🔍 ${T(lang, ["مراجعة التغييرات", "Review Changes"])}</a>
-  <a href="#excel-rules">🛡️ ${T(lang, ["منع التكرار والتراجع", "Duplicates & Undo"])}</a>
-  <a href="#excel-faq">❓ ${T(lang, ["أسئلة شائعة", "Excel FAQ"])}</a>
+  <a href="#excel-upload">${icon("spreadsheet", 16)} ${T(lang, ["رفع الملف والشيتات", "Upload & Sheets"])}</a>
+  <a href="#excel-mapping">${icon("tag", 16)} ${T(lang, ["تظبيط الأعمدة", "Column Matching"])}</a>
+  <a href="#excel-diff">${icon("search", 16)} ${T(lang, ["مراجعة التغييرات", "Review Changes"])}</a>
+  <a href="#excel-rules">${icon("shield", 16)} ${T(lang, ["منع التكرار والتراجع", "Duplicates & Undo"])}</a>
+  <a href="#excel-faq">${icon("help", 16)} ${T(lang, ["أسئلة شائعة", "Excel FAQ"])}</a>
 </nav>
 
 <section class="ui-card" id="excel-upload">
-  <h2>📑 ${T(lang, ["الخطوة 1: رفع ملف الإكسيل والشيتات الكتيرة", "Step 1: Uploading Excel Workbooks & Multiple Sheets"])}</h2>
+  <h2>${icon("spreadsheet", 16)} ${T(lang, ["الخطوة 1: رفع ملف الإكسيل والشيتات الكتيرة", "Step 1: Uploading Excel Workbooks & Multiple Sheets"])}</h2>
   <p>${T(lang, [
     "استيراد الإكسيل بيخليك ترفع كل وحداتك في ثواني. الملف بيتقري جوه متصفحك على طول بأمان ومن غير ما يخصم أي رصيد من الذكاء الاصطناعي بتاع شركتك.",
     "Excel import lets you upload your entire property inventory in seconds. Files are read directly in your browser quickly and safely, without using any AI credits."
@@ -334,7 +335,7 @@ function excelGuideContent(lang, assets) {
 </section>
 
 <section class="ui-card" id="excel-mapping">
-  <h2>🔤 ${T(lang, ["الخطوة 2: قراية الأعمدة وتظبيط العناوين لوحدها", "Step 2: Checking Columns & Smart Header Matching"])}</h2>
+  <h2>${icon("tag", 16)} ${T(lang, ["الخطوة 2: قراية الأعمدة وتظبيط العناوين لوحدها", "Step 2: Checking Columns & Smart Header Matching"])}</h2>
   <p>${T(lang, [
     "الموقع بيعرف عناوين الأعمدة في ملفك لوحده ويربطها بالخانات الصح، حتى لو فيها اختصارات أو غلطات كتابة مشهورة.",
     "The system automatically detects column headers in your file and pairs them with the right fields, even with common typos or abbreviations."
@@ -350,7 +351,7 @@ function excelGuideContent(lang, assets) {
 </section>
 
 <section class="ui-card" id="excel-diff">
-  <h2>🔍 ${T(lang, ["الخطوة 3: مراجعة التغييرات والتعديلات قبل الحفظ", "Step 3: Reviewing Changes & Classifications Before Saving"])}</h2>
+  <h2>${icon("search", 16)} ${T(lang, ["الخطوة 3: مراجعة التغييرات والتعديلات قبل الحفظ", "Step 3: Reviewing Changes & Classifications Before Saving"])}</h2>
   <p>${T(lang, [
     "قبل ما تحفظ أي حاجة، الموقع بيوريك شاشة معاينة واضحة بيلوّن فيها كل وحدة في ملفك عشان تراجع بسرعة:",
     "Before saving any changes, the preview screen classifies every property with intuitive color coding:"
@@ -358,15 +359,15 @@ function excelGuideContent(lang, assets) {
 
   <div class="guide-legend">
     <div class="ui-notice ok">
-      <strong>🆕 ${T(lang, ["جديدة:", "New:"])}</strong>
+      <strong>${icon("plus", 16)} ${T(lang, ["جديدة:", "New:"])}</strong>
       <p class="tight caption">${T(lang, ["وحدة جديدة مش متسجلة قبل كده. هتتضاف ويتعملها كود خاص بيها.", "Brand new listing. Will be added to your inventory with a unique code."])}</p>
     </div>
     <div class="ui-notice info">
-      <strong>✏️ ${T(lang, ["تعديل:", "Updated:"])}</strong>
-      <p class="tight caption">${T(lang, ["وحدة متسجلة قبل كده بس سعرها أو تفاصيلها اتغيرت. الموقع هيوريك التغيير واضح: السعر القديم ➡ السعر الجديد.", "Existing listing with detected updates, showing old vs new values clearly."])}</p>
+      <strong>${icon("edit", 16)} ${T(lang, ["تعديل:", "Updated:"])}</strong>
+      <p class="tight caption">${T(lang, ["وحدة متسجلة قبل كده بس سعرها أو تفاصيلها اتغيرت. الموقع هيوريك التغيير واضح: السعر القديم → السعر الجديد.", "Existing listing with detected updates, showing old vs new values clearly."])}</p>
     </div>
     <div class="ui-notice warn">
-      <strong>⚠️ ${T(lang, ["للمراجعة:", "Review:"])}</strong>
+      <strong>${icon("warn", 16)} ${T(lang, ["للمراجعة:", "Review:"])}</strong>
       <p class="tight caption">${T(lang, ["وحدة شبه وحدة تانية موجودة جداً. تقدر تختار تحدث الوحدة القديمة ولا تضيفها كوحدة جديدة.", "Unit very similar to an existing one. You can choose whether to update the existing unit or add as new."])}</p>
     </div>
     <div class="ui-notice">
@@ -378,7 +379,7 @@ function excelGuideContent(lang, assets) {
 </section>
 
 <section class="ui-card" id="excel-rules">
-  <h2>🛡️ ${T(lang, ["الخطوة 4: منع التكرار وسعة الباقة والتراجع", "Step 4: Duplicate Protection, Plan Capacity & 30-Day Undo"])}</h2>
+  <h2>${icon("shield", 16)} ${T(lang, ["الخطوة 4: منع التكرار وسعة الباقة والتراجع", "Step 4: Duplicate Protection, Plan Capacity & 30-Day Undo"])}</h2>
   <p>${T(lang, [
     "عشان بيانات شركتك تفضل نضيفة ومنظمة، WehdatHub بيحميها لوحده:",
     "To protect your agency's inventory integrity, WehdatHub enforces automatic safeguards:"
@@ -405,8 +406,8 @@ function excelGuideContent(lang, assets) {
 </section>
 
 <section class="ui-card" id="excel-faq">
-  <h2>❓ ${T(lang, ["أسئلة متكررة عن استيراد الإكسيل", "Excel Import FAQ"])}</h2>
-  ${EXCEL_FAQ.map(([q, a]) => html`<div class="faq-item"><strong>❓ ${T(lang, q)}</strong><p class="tight">${T(lang, a)}</p></div>`)}
+  <h2>${icon("help", 16)} ${T(lang, ["أسئلة متكررة عن استيراد الإكسيل", "Excel Import FAQ"])}</h2>
+  ${EXCEL_FAQ.map(([q, a]) => html`<div class="faq-item"><strong>${icon("help", 16)} ${T(lang, q)}</strong><p class="tight">${T(lang, a)}</p></div>`)}
 </section>`;
 }
 
@@ -415,20 +416,20 @@ function chatGuideContent(lang, assets) {
   const shot = (file, caption) => html`
 <figure class="guide-shot">
   <img src="${assets.url(file)}" alt="${caption}" loading="lazy">
-  <figcaption>📸 ${caption}</figcaption>
+  <figcaption>${icon("photos", 16)} ${caption}</figcaption>
 </figure>`;
 
   return html`
 <nav class="ui-card row" aria-label="${T(lang, ["محتويات دليل شات واتساب", "WhatsApp Chat Intake Contents"])}">
-  <a href="#chat-upload">📦 ${T(lang, ["رفع الشات والفترة", "Upload & Filters"])}</a>
-  <a href="#chat-extract">📝 ${T(lang, ["استخراج الإعلانات", "Extraction"])}</a>
-  <a href="#chat-photos">📸 ${T(lang, ["ربط وترتيب الصور", "Photos & Order"])}</a>
-  <a href="#chat-assign">👤 ${T(lang, ["التوزيع والسرية", "Assignment & Privacy"])}</a>
-  <a href="#chat-faq">❓ ${T(lang, ["أسئلة شائعة", "Chat FAQ"])}</a>
+  <a href="#chat-upload">${icon("folder", 16)} ${T(lang, ["رفع الشات والفترة", "Upload & Filters"])}</a>
+  <a href="#chat-extract">${icon("clipboard", 16)} ${T(lang, ["استخراج الإعلانات", "Extraction"])}</a>
+  <a href="#chat-photos">${icon("photos", 16)} ${T(lang, ["ربط وترتيب الصور", "Photos & Order"])}</a>
+  <a href="#chat-assign">${icon("leads", 16)} ${T(lang, ["التوزيع والسرية", "Assignment & Privacy"])}</a>
+  <a href="#chat-faq">${icon("help", 16)} ${T(lang, ["أسئلة شائعة", "Chat FAQ"])}</a>
 </nav>
 
 <section class="ui-card" id="chat-upload">
-  <h2>📦 ${T(lang, ["الخطوة 1: رفع ملف الشات واختيار الفترة", "Step 1: Uploading WhatsApp Export Archives & Date Range Filtering"])}</h2>
+  <h2>${icon("folder", 16)} ${T(lang, ["الخطوة 1: رفع ملف الشات واختيار الفترة", "Step 1: Uploading WhatsApp Export Archives & Date Range Filtering"])}</h2>
   <p>${T(lang, [
     "الميزة دي بتسحبلك إعلانات الوحدات من جروبات وشاتات واتساب وتحولها لوحدات منظمة بصورها بدوسة واحدة، بدل ما تنقلها بإيدك إعلان ورا إعلان.",
     "WhatsApp chat intake converts forwarded listings and group messages into structured property cards complete with photos in one click, without manual typing."
@@ -447,7 +448,7 @@ function chatGuideContent(lang, assets) {
 </section>
 
 <section class="ui-card" id="chat-extract">
-  <h2>📝 ${T(lang, ["الخطوة 2: سحب الإعلانات واستبعاد طلبات الشراء", "Step 2: Listing Extraction & Filtering Out Buyer Requests"])}</h2>
+  <h2>${icon("clipboard", 16)} ${T(lang, ["الخطوة 2: سحب الإعلانات واستبعاد طلبات الشراء", "Step 2: Listing Extraction & Filtering Out Buyer Requests"])}</h2>
   <p>${T(lang, [
     "الموقع بيقرا كلام الشات عشان يطلع الوحدات المعروضة بجد للبيع أو الإيجار ويفصلها عن الكلام العادي وطلبات العملاء:",
     "The system analyzes chat messages to extract genuine listings while discarding casual chat and buyer requests:"
@@ -462,7 +463,7 @@ function chatGuideContent(lang, assets) {
 </section>
 
 <section class="ui-card" id="chat-photos">
-  <h2>📸 ${T(lang, ["الخطوة 3: ربط الصور بالوحدات واختيار صورة الغلاف", "Step 3: Photo Attachment, Duplicate Filtering & Cover Selection"])}</h2>
+  <h2>${icon("photos", 16)} ${T(lang, ["الخطوة 3: ربط الصور بالوحدات واختيار صورة الغلاف", "Step 3: Photo Attachment, Duplicate Filtering & Cover Selection"])}</h2>
   <p>${T(lang, [
     "في جروبات واتساب، الصور غالباً بتتبعت في رسايل لوحدها بعيد عن الكلام. الموقع بيظبط ده لوحده ويربط كل صورة بإعلانها:",
     "In WhatsApp groups, photos often arrive in separate messages from descriptions. The system pairs them automatically:"
@@ -479,14 +480,14 @@ function chatGuideContent(lang, assets) {
 </section>
 
 <section class="ui-card" id="chat-assign">
-  <h2>👤 ${T(lang, ["الخطوة 4: حماية رقم المالك وتحديد البروكر المسئول", "Step 4: Owner Contact Privacy & Broker Assignment"])}</h2>
+  <h2>${icon("leads", 16)} ${T(lang, ["الخطوة 4: حماية رقم المالك وتحديد البروكر المسئول", "Step 4: Owner Contact Privacy & Broker Assignment"])}</h2>
   <p>${T(lang, [
     "قبل ما تحفظ الوحدات، الموقع بيطمنك على سرية بياناتك وتنظيم المتابعة بين الفريق:",
     "Before finalizing intake, the system enforces broker accountability and strict contact privacy:"
   ])}</p>
 
   <div class="callout-box alert">
-    <strong class="bad-ink">🔒 ${T(lang, ["قاعدة أمان مهمة: رقم اللي باعت على واتساب مش هو رقم المالك!", "Key privacy rule: the WhatsApp sender's number is not the owner's number!"])}</strong>
+    <strong class="bad-ink">${icon("lock", 16)} ${T(lang, ["قاعدة أمان مهمة: رقم اللي باعت على واتساب مش هو رقم المالك!", "Key privacy rule: the WhatsApp sender's number is not the owner's number!"])}</strong>
     <p class="tight caption muted">
       ${T(lang, [
         "رقم تليفون اللي باعت في الجروب بيتحفظ في الملاحظات كمرجع للمصدر بس، وعمره ما بيتحط كرقم مالك الوحدة. لازم تاخد رقم المالك الحقيقي من الإعلان أو تكتبه بإيدك عشان نحافظ على سرية الشركة.",
@@ -504,8 +505,8 @@ function chatGuideContent(lang, assets) {
 </section>
 
 <section class="ui-card" id="chat-faq">
-  <h2>❓ ${T(lang, ["أسئلة متكررة عن استيراد شات واتساب", "WhatsApp Chat Intake FAQ"])}</h2>
-  ${CHAT_FAQ.map(([q, a]) => html`<div class="faq-item"><strong>❓ ${T(lang, q)}</strong><p class="tight">${T(lang, a)}</p></div>`)}
+  <h2>${icon("help", 16)} ${T(lang, ["أسئلة متكررة عن استيراد شات واتساب", "WhatsApp Chat Intake FAQ"])}</h2>
+  ${CHAT_FAQ.map(([q, a]) => html`<div class="faq-item"><strong>${icon("help", 16)} ${T(lang, q)}</strong><p class="tight">${T(lang, a)}</p></div>`)}
 </section>`;
 }
 
@@ -514,25 +515,25 @@ function leadsGuideContent(lang, assets) {
   const shot = (file, caption) => html`
 <figure class="guide-shot">
   <img src="${assets.url(file)}" alt="${caption}" loading="lazy">
-  <figcaption>📸 ${caption}</figcaption>
+  <figcaption>${icon("photos", 16)} ${caption}</figcaption>
 </figure>`;
 
   return html`
 <nav class="ui-card row" aria-label="${T(lang, ["محتويات دليل الليدز", "Lead Management Contents"])}">
-  <a href="#lead-create">➕ ${T(lang, ["تسجيل الليد", "Add Lead"])}</a>
-  <a href="#lead-guard">🛡️ ${T(lang, ["تنبيه تعارض الزملاء", "Colleague Alert"])}</a>
-  <a href="#lead-undo">↩️ ${T(lang, ["تراجع 10 دقايق", "10-Min Undo"])}</a>
-  <a href="#lead-pod">👥 ${T(lang, ["متابعة الفريق", "Team Follow-Up"])}</a>
-  <a href="#lead-pipeline">📊 ${T(lang, ["مسار الصفقات", "Pipeline Board"])}</a>
-  <a href="#lead-rules">⏰ ${T(lang, ["مواعيد الشغل والرد", "Working Hours"])}</a>
-  <a href="#lead-away">🌴 ${T(lang, ["إجازات البروكرز", "Broker Leave"])}</a>
-  <a href="#lead-privacy">🔒 ${T(lang, ["خصوصية ومسح البيانات", "Privacy & Erasure"])}</a>
-  <a href="#lead-faq">❓ ${T(lang, ["أسئلة شائعة", "Leads FAQ"])}</a>
+  <a href="#lead-create">${icon("plus", 16)} ${T(lang, ["تسجيل الليد", "Add Lead"])}</a>
+  <a href="#lead-guard">${icon("shield", 16)} ${T(lang, ["تنبيه تعارض الزملاء", "Colleague Alert"])}</a>
+  <a href="#lead-undo">${icon("undo", 16)} ${T(lang, ["تراجع 10 دقايق", "10-Min Undo"])}</a>
+  <a href="#lead-pod">${icon("team", 16)} ${T(lang, ["متابعة الفريق", "Team Follow-Up"])}</a>
+  <a href="#lead-pipeline">${icon("chart", 16)} ${T(lang, ["مسار الصفقات", "Pipeline Board"])}</a>
+  <a href="#lead-rules">${icon("bell", 16)} ${T(lang, ["مواعيد الشغل والرد", "Working Hours"])}</a>
+  <a href="#lead-away">${icon("sun", 16)} ${T(lang, ["إجازات البروكرز", "Broker Leave"])}</a>
+  <a href="#lead-privacy">${icon("lock", 16)} ${T(lang, ["خصوصية ومسح البيانات", "Privacy & Erasure"])}</a>
+  <a href="#lead-faq">${icon("help", 16)} ${T(lang, ["أسئلة شائعة", "Leads FAQ"])}</a>
 </nav>
 
 <!-- القسم الأول: منظور البروكر ورئيس الفريق -->
 <section class="ui-card" id="lead-create">
-  <h2>➕ ${T(lang, ["الجزء 1: تسجيل ليد جديد وتظبيط رقم التليفون لوحده", "Part 1: New Lead Registration & Automatic Phone Formatting"])}</h2>
+  <h2>${icon("plus", 16)} ${T(lang, ["الجزء 1: تسجيل ليد جديد وتظبيط رقم التليفون لوحده", "Part 1: New Lead Registration & Automatic Phone Formatting"])}</h2>
   <p>${T(lang, [
     "في WehdatHub تقدر تسجل الليدز الجديدة بكذا طريقة سريعة: من الموقع، أو تبعت جهة الاتصال من تليفونك، أو تبعت رسالة أو فويس لبوت تيليجرام وهو هيفهم طلب الليد وتفاصيله على طول.",
     "WehdatHub supports flexible ways to register new clients: via the web form, sharing a contact from your phone, or sending a voice note or message to the Telegram bot."
@@ -549,14 +550,14 @@ function leadsGuideContent(lang, assets) {
 </section>
 
 <section class="ui-card" id="lead-guard">
-  <h2>🛡️ ${T(lang, ["تنبيه الزملاء لما تسجل ليد متسجل قبل كده", "Smart Colleague Duplicate Alert When Entering Existing Leads"])}</h2>
+  <h2>${icon("shield", 16)} ${T(lang, ["تنبيه الزملاء لما تسجل ليد متسجل قبل كده", "Smart Colleague Duplicate Alert When Entering Existing Leads"])}</h2>
   <p>${T(lang, [
     "لما تيجي تدخل رقم تليفون متسجل قبل كده مع زميل تاني في نفس الشركة، الموقع بينبهك على طول عشان الشغل ميتلخبطش والكل يحفظ خصوصيته:",
     "When you enter a phone number already assigned to a colleague in your agency, the system alerts you immediately to keep work organized:"
   ])}</p>
 
   <ul>
-    <li>${T(lang, ["تنبيه على طول وانت بتكتب: أول ما تكتب الرقم هيظهرلك تنبيه أصفر واضح: «👥 الرقم ده ليد مع زميل. لو حفظت، مديرك هيتبلّغ».", "Instant Alert While Typing: as soon as you type the number, a clear yellow notice warns: '👥 This client is with a colleague. If you save, your manager is alerted.'"])}</li>
+    <li>${T(lang, ["تنبيه على طول وانت بتكتب: أول ما تكتب الرقم هيظهرلك تنبيه أصفر واضح: «الرقم ده ليد مع زميل. لو حفظت، مديرك هيتبلّغ».", "Instant Alert While Typing: as soon as you type the number, a clear yellow notice warns: 'This client is with a colleague. If you save, your manager is alerted.'"])}</li>
     <li>${T(lang, ["سرية كاملة لبيانات الزميل والليد: عشان الخصوصية، مش هيظهرلك اسم زميلك ولا تفاصيل الليد عشان ميبقاش في أي مشاكل بين الفريق.", "Full Privacy Protection: conceals colleague identity and client history to prevent conflict."])}</li>
     <li>${T(lang, ["تبليغ المدير عشان ينسق: مدير الشركة بيوصله تنبيه على طول بكل التفاصيل عشان ياخد القرار الصح وينسق بينكم.", "Instant Manager Notification: agency managers receive an alert with full context to coordinate between colleagues."])}</li>
   </ul>
@@ -564,21 +565,21 @@ function leadsGuideContent(lang, assets) {
 </section>
 
 <section class="ui-card" id="lead-undo">
-  <h2>↩️ ${T(lang, ["الرجوع عن تعديلات الليد خلال 10 دقايق", "10-Minute Instant Undo for Any Lead Changes"])}</h2>
+  <h2>${icon("undo", 16)} ${T(lang, ["الرجوع عن تعديلات الليد خلال 10 دقايق", "10-Minute Instant Undo for Any Lead Changes"])}</h2>
   <p>${T(lang, [
     "أي حاجة البروكر بيعملها على الليد (تغيير المرحلة، تسجيل مكالمة، ميعاد متابعة، أو ملاحظة) تقدر ترجع فيها على طول خلال 10 دقايق كاملة:",
     "Every lead action (stage transition, call logging, follow-up scheduling, notes) is protected by a 10-minute undo option:"
   ])}</p>
 
   <ul>
-    <li>${T(lang, ["زرار تراجع على طول: هيظهرلك شريط أخضر فوق في صفحة الليد فيه زرار «↩️ تراجع» مع عداد للـ 10 دقايق.", "One-Click Rollback: a prominent green banner at the top of the client page offers an '↩️ Undo' button with a 10-minute timer."])}</li>
+    <li>${T(lang, ["زرار تراجع على طول: هيظهرلك شريط أخضر فوق في صفحة الليد فيه زرار «تراجع» مع عداد للـ 10 دقايق.", "One-Click Rollback: a prominent green banner at the top of the client page offers an 'Undo' button with a 10-minute timer."])}</li>
     <li>${T(lang, ["التراجع بيشمل إيه: تغيير مرحلة الليد، ميعاد المتابعة، تسجيل المكالمة، وآخر الملاحظات.", "Covered Actions: stage shifts, follow-ups, call logs, and notes."])}</li>
   </ul>
   ${shot("guide/lead-intake-03-undo-stack.png", T(lang, ["شريط التراجع عن تعديلات الليد خلال 10 دقايق", "10-minute reversible mutation undo banner"]))}
 </section>
 
 <section class="ui-card" id="lead-pod">
-  <h2>👥 ${T(lang, ["متابعة الفريق وصلاحيات التيم ليد", "Team Follow-Up & Team Lead Tools"])}</h2>
+  <h2>${icon("team", 16)} ${T(lang, ["متابعة الفريق وصلاحيات التيم ليد", "Team Follow-Up & Team Lead Tools"])}</h2>
   <p>${T(lang, [
     "في الشركات اللي فيها أكتر من فريق، تقدر تعيّن تيم ليد لكل فريق عشان يتابع الشغل يوم بيوم ويساعد البروكرز:",
     "In agencies with multiple sales teams, WehdatHub supports Team Leads to manage daily follow-up and assist brokers:"
@@ -593,14 +594,14 @@ function leadsGuideContent(lang, assets) {
 
 <!-- القسم الثاني: منظور مدير ومالك الشركة -->
 <section class="ui-card" id="lead-pipeline">
-  <h2>📊 ${T(lang, ["الجزء 2: مسار البيع الشامل ومتابعة الصفقات والكانبان", "Part 2: Sales Pipeline Overview, Deal Stages & Kanban Board"])}</h2>
+  <h2>${icon("chart", 16)} ${T(lang, ["الجزء 2: مسار البيع الشامل ومتابعة الصفقات والكانبان", "Part 2: Sales Pipeline Overview, Deal Stages & Kanban Board"])}</h2>
   <p>${T(lang, [
     "مديرين الشركة شايفين كل ليدز وصفقات الشركة في مكان واحد منظم:",
     "Agency managers maintain complete oversight through the pipeline dashboard and interactive Kanban board:"
   ])}</p>
 
   <ul>
-    <li>${T(lang, ["مراحل البيع: (جديد ➡ اتكلمنا ➡ مهتم ➡ معاينة ➡ تفاوض ➡ اتقفلت / ما تمّتش).", "Standard Pipeline Stages: (New ➡ Contacted ➡ Interested ➡ Showing ➡ Negotiation ➡ Won / Lost)."])}</li>
+    <li>${T(lang, ["مراحل البيع: (جديد → اتكلمنا → مهتم → معاينة → تفاوض → اتقفلت / ما تمّتش).", "Standard Pipeline Stages: (New → Contacted → Interested → Showing → Negotiation → Won / Lost)."])}</li>
     <li>${T(lang, ["تحديد سبب خسارة الصفقة: لو حولت الليد لـ «ما تمّتش»، الموقع بيسألك عن السبب (زي: السعر، المكان، المنافسين) عشان تعرفوا الشغل بيقف فين وتحسّنوا الأداء.", "Specifying Lost Reason: marking a deal as Lost prompts for the reason (price, location, competitor) to help the agency improve performance."])}</li>
     <li>${T(lang, ["دمج الليدز المتكررين: لو نفس الليد اتسجل مرتين، تقدر تدمجهم في ليد واحد وتنقل كل المكالمات والمتابعات والوحدات اللي اتبعتت وتمسح التكرار.", "Merging Duplicate Leads: consolidates duplicate records into one profile, migrating all notes, calls, and sent listings."])}</li>
     <li>${T(lang, ["ليدز مالك الشركة الخاصين: مالك الشركة بس هو اللي يقدر يعلّم أي ليد أو وحدة إنها «خاصة»، فتختفي عن باقي الفريق وتفضل ظاهرة للمالك لوحده.", "Private VIP Clients: agency owners can mark specific leads or units as private, keeping them visible strictly to the owner."])}</li>
@@ -609,7 +610,7 @@ function leadsGuideContent(lang, assets) {
 </section>
 
 <section class="ui-card" id="lead-rules">
-  <h2>⏰ ${T(lang, ["مواعيد الشغل ومهلة الرد بتوقيت القاهرة والتحويل لوحده", "Working Hours, Cairo Response Timers & Auto-Reassignment"])}</h2>
+  <h2>${icon("bell", 16)} ${T(lang, ["مواعيد الشغل ومهلة الرد بتوقيت القاهرة والتحويل لوحده", "Working Hours, Cairo Response Timers & Auto-Reassignment"])}</h2>
   <p>${T(lang, [
     "عشان تردوا على الليدز الجديدة بسرعة ومفيش ليد يتنسي، تقدر تظبط مواعيد الشغل وقواعد التحويل التلقائي:",
     "To maximize speed-to-lead and prevent forgotten inquiries, the system provides working hours and smart reassignment rules:"
@@ -627,7 +628,7 @@ function leadsGuideContent(lang, assets) {
 </section>
 
 <section class="ui-card" id="lead-away">
-  <h2>🌴 ${T(lang, ["إجازات البروكرز وتفويتهم في التوزيع", "Broker Availability & Vacation Mode Management"])}</h2>
+  <h2>${icon("sun", 16)} ${T(lang, ["إجازات البروكرز وتفويتهم في التوزيع", "Broker Availability & Vacation Mode Management"])}</h2>
   <p>${T(lang, [
     "لما بروكر ياخد إجازة، المدير يقدر يعلّمه «في إجازة» عشان الليدز الجديدة متروحش لحد مش موجود:",
     "When an agent takes leave, managers set their status to 'On leave' to keep customer service uninterrupted:"
@@ -642,7 +643,7 @@ function leadsGuideContent(lang, assets) {
 </section>
 
 <section class="ui-card" id="lead-privacy">
-  <h2>🔒 ${T(lang, ["خصوصية الليدز وتصدير أو مسح بياناتهم لو طلبوا", "Client Privacy, Data Export & Erasing Upon Request"])}</h2>
+  <h2>${icon("lock", 16)} ${T(lang, ["خصوصية الليدز وتصدير أو مسح بياناتهم لو طلبوا", "Client Privacy, Data Export & Erasing Upon Request"])}</h2>
   <p>${T(lang, [
     "WehdatHub بيحافظ على خصوصية البيانات الشخصية، وبيدي لمديرين الشركة أدوات واضحة عشان يحموا بيانات العملاء:",
     "WehdatHub adheres to personal data protection standards, providing managers with clear tools to govern customer privacy:"
@@ -669,8 +670,8 @@ function leadsGuideContent(lang, assets) {
 </section>
 
 <section class="ui-card" id="lead-faq">
-  <h2>❓ ${T(lang, ["أسئلة متكررة عن إدارة الليدز", "Lead Management FAQ"])}</h2>
-  ${LEADS_FAQ.map(([q, a]) => html`<div class="faq-item"><strong>❓ ${T(lang, q)}</strong><p class="tight">${T(lang, a)}</p></div>`)}
+  <h2>${icon("help", 16)} ${T(lang, ["أسئلة متكررة عن إدارة الليدز", "Lead Management FAQ"])}</h2>
+  ${LEADS_FAQ.map(([q, a]) => html`<div class="faq-item"><strong>${icon("help", 16)} ${T(lang, q)}</strong><p class="tight">${T(lang, a)}</p></div>`)}
 </section>`;
 }
 

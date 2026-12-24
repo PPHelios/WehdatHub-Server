@@ -205,7 +205,7 @@ function register(web, { pool, page }) {
     const refresh = refreshForm(lang, csrf, tab, days, stored);
     return page(req, res, {
       title: L(lang, "لوحة المالك", "Owner board"), nav: "owner",
-      body: html`${bar}<h1 class="sr-only">${L(lang, "لوحة المالك", "Owner board")}</h1>${subnav}
+      body: html`${bar}${Kit.pageHeading({ title: L(lang, "لوحة المالك", "Owner board"), hidden: true })}${subnav}
 ${notice || ""}
 ${periods}
 <section class="ui-card" data-board="${tab}">

@@ -170,7 +170,7 @@ function memberTools(b, lang, today, viewer) {
   const awayDay = b.away_until ? cairoDay(b.away_until) : "";
   return html`<details data-member-tools="${b.id}"><summary>${L(lang, "إجازة وإشعارات وهدف", "Away, notifications, target")}</summary>
   <form method="post" action="/app/team/${b.id}/target" class="row" data-target-form>
-    <label>🎯 ${L(lang, "صفقات في الشهر", "Deals a month")} <input name="deals" type="number" min="1" max="1000" value="${b.target_deals || ""}" size="4"></label>
+    <label>${icon("gauge", 16)} ${L(lang, "صفقات في الشهر", "Deals a month")} <input name="deals" type="number" min="1" max="1000" value="${b.target_deals || ""}" size="4"></label>
     <label>${L(lang, "عمولته في الشهر (جنيه)", "Their commission a month (EGP)")} <input name="commission" inputmode="numeric" value="${b.target_commission ? Number(b.target_commission) : ""}" size="9"></label>
     ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "احفظ الهدف", "Save target") })}
   </form>
@@ -236,9 +236,9 @@ function memberCard(b, lang, speed, today, now, viewer = null, teamLeads = []) {
   const lead = b.role === "broker" ? teamLeads.find((t) => t.id === b.team_lead_id) : null;
   const status = !b.is_active ? ["bad", L(lang, "موقوف", "Suspended")] : !b.telegram && b.link_until ? ["warn", L(lang, "مدعو", "Invited")] : ["ok", L(lang, "شغال", "Active")];  // Invited = link sent, not yet used; members on web/app only have no link and are Active.
   return html`<li class="ui-card ui-entity ui-member" data-broker="${b.id}" data-active="${b.is_active ? "1" : "0"}">
-  <div class="ui-entity-top">${avatar}<div><h3><b>${b.name}</b></h3><div class="ui-row"><span class="ui-pill">${ROLE_LABEL[b.role] ? L(lang, ROLE_LABEL[b.role][0], ROLE_LABEL[b.role][1]) : b.role}</span>${lead ? html`<span class="ui-team-chip">${L(lang, "فريق ", "Team ")}${lead.name}</span>` : ""}${Rules.awayNow(b, now) ? html`<span class="ui-pill warn" data-away>🌴 ${L(lang, `إجازة لحد ${cairoDay(b.away_until)}`, `away until ${cairoDay(b.away_until)}`)}</span>` : ""}</div></div><span class="ui-dot ${status[0]}">${status[1]}${!b.is_active && b.deactivated_at ? ` ${when(b.deactivated_at)}` : ""}</span></div>
+  <div class="ui-entity-top">${avatar}<div><h3><b>${b.name}</b></h3><div class="ui-row"><span class="ui-pill">${ROLE_LABEL[b.role] ? L(lang, ROLE_LABEL[b.role][0], ROLE_LABEL[b.role][1]) : b.role}</span>${lead ? html`<span class="ui-team-chip">${L(lang, "فريق ", "Team ")}${lead.name}</span>` : ""}${Rules.awayNow(b, now) ? html`<span class="ui-pill warn" data-away>${icon("sun", 14)} ${L(lang, `إجازة لحد ${cairoDay(b.away_until)}`, `away until ${cairoDay(b.away_until)}`)}</span>` : ""}</div></div><span class="ui-dot ${status[0]}">${status[1]}${!b.is_active && b.deactivated_at ? ` ${when(b.deactivated_at)}` : ""}</span></div>
   <dl class="ui-facts ui-member-facts">
-    <div><dt>Telegram</dt><dd>${b.telegram ? "✅" : b.link_until ? html`⏳ <span class="muted">${L(lang, `لينك لحد ${when(b.link_until)}`, `link until ${when(b.link_until)}`)}</span>` : "—"}</dd></div>
+    <div><dt>Telegram</dt><dd>${b.telegram ? html`${icon("check", 16)}<span class="sr-only">${L(lang, "متوصل", "Connected")}</span>` : b.link_until ? html`<span class="muted">${L(lang, `لينك لحد ${when(b.link_until)}`, `link until ${when(b.link_until)}`)}</span>` : "—"}</dd></div>
     <div><dt>${L(lang, "آخر نشاط", "Last active")}</dt><dd dir="ltr">${when(b.last_active_at)}</dd></div>
     <div><dt>${L(lang, "سرعة الرد", "Speed to lead")}</dt><dd data-speed>${speedCell(speed.get(b.id), lang)}</dd></div>
   </dl>
@@ -272,7 +272,7 @@ function policyCard({ policy, viewer, lang, notice = null }) {
     const urgent = Policy.isUrgent(k);
     const lockedByOwner = e.lock === "owner" && !owner;
     const dis = lockedByOwner ? html` disabled` : "";
-    return html`<tr data-policy-row="${k}"><td>${Notifications.KIND_LABELS[k][lang === "en" ? 1 : 0]}${urgent ? html` <span class="muted ui-small">(${L(lang, "دايماً فوري", "always immediate")})</span>` : ""}${lockedByOwner ? html` <span class="muted ui-small">🔒 ${L(lang, "المالك قفله", "locked by the owner")}</span>` : ""}</td>
+    return html`<tr data-policy-row="${k}"><td>${Notifications.KIND_LABELS[k][lang === "en" ? 1 : 0]}${urgent ? html` <span class="muted ui-small">(${L(lang, "دايماً فوري", "always immediate")})</span>` : ""}${lockedByOwner ? html` <span class="muted ui-small">${icon("lock", 16)} ${L(lang, "المالك قفله", "locked by the owner")}</span>` : ""}</td>
     <td>${urgent ? html`<span class="muted ui-small">${L(lang, "دايماً", "Always")}</span>` : html`<select name="on_${k}"${dis}><option value="">${L(lang, "هو يختار", "They choose")}</option><option value="1"${e.on === true ? html` selected` : ""}>${L(lang, "شغّال", "On")}</option><option value="0"${e.on === false ? html` selected` : ""}>${L(lang, "مقفول", "Off")}</option></select>`}</td>
     <td><select name="ch_${k}"${dis}${e.on === false ? html` disabled` : ""}>${chOpts.map(([v, t]) => html`<option value="${v}"${(e.channel === "app" ? "web" : e.channel || "") === v ? html` selected` : ""}>${t}</option>`)}</select></td>
     <td>${urgent ? html`<span class="muted ui-small">${L(lang, "فوري", "Immediately")}</span>` : html`<select name="fq_${k}"${dis}${e.on === false ? html` disabled` : ""}>${freqOpts.map(([v, t]) => html`<option value="${v}"${(e.frequency || "") === v ? html` selected` : ""}>${t}</option>`)}</select>`}</td>
@@ -307,8 +307,7 @@ ${link || ""}
 ${styleCard(viewer, lang)}
 ${tabs("team_tab", [
   [L(lang, `الفريق (${active})`, `Team (${active})`), html`<section class="ui-card invite" id="invite-member">
-  <div class="team-section-head"><div><h2>${L(lang, "أعضاء الفريق", "Team members")}</h2><p class="muted">${L(lang, "حالة الحساب والدور والفريق وآخر نشاط لكل عضو.", "Account status, role, team and recent activity for each member.")}</p></div><details${team.length <= 1 || invite ? html` open` : ""}>
-  <summary class="ui-btn">${icon("user-plus", 17)} ${L(lang, "إضافة عضو", "Add member")}</summary>
+  <div class="team-section-head"><div><h2>${L(lang, "أعضاء الفريق", "Team members")}</h2><p class="muted">${L(lang, "حالة الحساب والدور والفريق وآخر نشاط لكل عضو.", "Account status, role, team and recent activity for each member.")}</p></div>${Kit.toggle({ label: L(lang, "إضافة عضو", "Add member"), glyph: "user-plus", main: true, small: false, open: team.length <= 1 || Boolean(invite), body: html`
   <form method="post" action="/app/team/invite" class="stack ui-compact-form">
   <label>${L(lang, "الاسم", "Name")} <input name="name" required maxlength="80" value="${invite?.name || ""}"></label>
   ${phoneField(lang, { name: "phone", label: L(lang, "الموبايل", "Mobile"), value: invite?.phone, required: true })}
@@ -316,7 +315,7 @@ ${tabs("team_tab", [
   <label>${L(lang, "لغة البوت", "Bot language")} <select name="lang"><option value="ar">العربية</option><option value="en"${invite?.lang === "en" ? raw(" selected") : ""}>English</option></select></label>
   ${Kit.button({ type: "submit", label: L(lang, "ضيف واعمل لينك تيليجرام", "Add and make a Telegram link") })}
   </form>
-  </details></div>
+  ` })}</div>
   <ul class="members">${team.filter((b) => b.is_active).map((b) => memberCard(b, lang, speed, today, now, viewer, team.filter((t) => t.role === "team_lead" && t.is_active)))}</ul>
   ${active === 0 ? html`<p class="ui-card guided-empty">${L(lang, "مفيش أعضاء شغالين دلوقتي. تقدر تدعو عضو جديد أو تراجع الموقوفين.", "No active members yet. Invite someone or review deactivated members.")}</p>` : ""}
 <p class="muted">${L(lang, "الإيقاف بيقفل دخوله فوراً وبيرجّع الليدز بتاعه للمديرين. الموقوفين في تاب «الموقوفين»: تقدر ترجّعهم أو تمسحهم نهائي.", "Deactivating signs them out at once and returns their leads to the managers. Deactivated members are in the Deactivated tab, where you can bring them back or delete them for good.")}</p>
@@ -452,8 +451,8 @@ function register(web, { pool, page }) {
     const r = await LeadRules.saveRules(pool, req.session.broker, req.body);
     if (r.error) return render(req, res, { tab: 1, notice: bad(r.field || r.error, lang) }, r.error === "forbidden" ? 403 : 400);
     const msg = r.rules.enabled
-      ? L(lang, `✅ القاعدة شغالة: ${r.rules.wait_minutes} دقيقة في ساعات الشغل.`, `✅ The rule is on: ${r.rules.wait_minutes} minutes in working hours.`)
-      : L(lang, "✅ اتحفظت؛ القاعدة مقفولة.", "✅ Saved; the rule is off.");
+      ? L(lang, `القاعدة شغالة: ${r.rules.wait_minutes} دقيقة في ساعات الشغل.`, `The rule is on: ${r.rules.wait_minutes} minutes in working hours.`)
+      : L(lang, "اتحفظت؛ القاعدة مقفولة.", "Saved; the rule is off.");
     return render(req, res, { tab: 1, notice: Kit.notice({ tone: "ok", text: msg }) });
   });
 
@@ -462,8 +461,8 @@ function register(web, { pool, page }) {
     const r = await LeadRules.saveRouting(pool, req.session.broker, { roundRobin: req.body.round_robin === "on", order: req.body.order });
     if (r.error) return render(req, res, { tab: 1, notice: bad(r.error, lang) }, r.error === "forbidden" ? 403 : 400);
     const msg = r.routing.round_robin
-      ? L(lang, "✅ اتحفظ: الليدز الجديدة بيتوزعوا بالترتيب ده.", "✅ Saved: new leads go round in this order.")
-      : L(lang, "✅ اتحفظ: التوزيع بالدور مقفول؛ الليدز الجديدة بيفضلوا مع المديرين.", "✅ Saved: round robin is off; new leads stay with the managers.");
+      ? L(lang, "اتحفظ: الليدز الجديدة بيتوزعوا بالترتيب ده.", "Saved: new leads go round in this order.")
+      : L(lang, "اتحفظ: التوزيع بالدور مقفول؛ الليدز الجديدة بيفضلوا مع المديرين.", "Saved: round robin is off; new leads stay with the managers.");
     return render(req, res, { tab: 1, notice: Kit.notice({ tone: "ok", text: msg }) });
   });
 
@@ -473,8 +472,8 @@ function register(web, { pool, page }) {
     const r = await LeadRules.setAway(pool, req.session.broker, req.params.id, String(req.body.until || "").trim() || null);
     if (r.error) return render(req, res, { notice: bad(r.error, lang) }, r.error === "forbidden" ? 403 : 400);
     const msg = r.broker.away_until
-      ? L(lang, `✅ ${r.broker.name} في إجازة لحد ${cairoDay(r.broker.away_until)}: مفيش ليدز جديدة، وتذكيراته بتروح للمديرين.`, `✅ ${r.broker.name} is away until ${cairoDay(r.broker.away_until)}: no new leads, and their reminders go to the managers.`)
-      : L(lang, `✅ ${r.broker.name} رجع.`, `✅ ${r.broker.name} is back.`);
+      ? L(lang, `${r.broker.name} في إجازة لحد ${cairoDay(r.broker.away_until)}: مفيش ليدز جديدة، وتذكيراته بتروح للمديرين.`, `${r.broker.name} is away until ${cairoDay(r.broker.away_until)}: no new leads, and their reminders go to the managers.`)
+      : L(lang, `${r.broker.name} رجع.`, `${r.broker.name} is back.`);
     return render(req, res, { notice: Kit.notice({ tone: "ok", text: msg }) });
   });
 
@@ -557,7 +556,7 @@ function register(web, { pool, page }) {
     const r = await Team.undoDeactivate(pool, req.session.broker, req.params.id);
     if (r.error) return render(req, res, { notice: bad(r.error, lang) }, ["forbidden", "rank"].includes(r.error) ? 403 : 400);
     return render(req, res, {
-      notice: Kit.notice({ tone: "ok", text: html`↩️ ${L(lang, `${r.broker.name} رجع للفريق؛ ${r.restored} ليد اتسلموله تاني.`, `${r.broker.name} is back on the team; ${r.restored} lead(s) were given back.`)}` })
+      notice: Kit.notice({ tone: "ok", text: html`${L(lang, `${r.broker.name} رجع للفريق؛ ${r.restored} ليد اتسلموله تاني.`, `${r.broker.name} is back on the team; ${r.restored} lead(s) were given back.`)}` })
     });
   });
 

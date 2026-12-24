@@ -23,6 +23,7 @@ const Privacy = require("../../services/unitPrivacy");
 const Leases = require("../../services/leases");
 const Rights = require("../../services/unitRights");
 const Plans = require("../../domain/plans");
+const Kit = require("../views/kit");
 const FormChecks = require("../../lib/formChecks");
 const Form = require("../forms/unitForm");
 const Session = require("../session");
@@ -48,7 +49,7 @@ const filesOf = (req, name) => (req.files && req.files[name]) || [];
 const pendingOf = (req) => Math.min(Math.max(parseInt((req.body || {}).photo_pending, 10) || 0, 0), MAX_PHOTOS);
 // The page's form (warn_gate) must carry the tick when the review has warnings: the browser lock is not the only guard.
 const warnTickMissing = (ev, body) => body.warn_gate === "1" && (ev.warnings || []).length > 0 && body.warn_ack !== "1";
-const WARN_TICK_TEXT = (lang) => L10n(lang, "⚠️ علّم إنك راجعت التنبيهات قبل الحفظ.", "⚠️ Tick that you checked the warnings before saving.");
+const WARN_TICK_TEXT = (lang) => L10n(lang, "علّم إنك راجعت التنبيهات قبل الحفظ.", "Tick that you checked the warnings before saving.");
 const ctxOf = (pool, req) => ({ pool, broker: req.session.broker, agency: req.session.agency, lang: langOf(req) });
 
 /**
@@ -108,9 +109,9 @@ const ownerNameError = (listing, body, lang) => {
     d.owner_name = require("../../domain/phone").displayPhone(d.owner_phone);
     return null;
   }
-  return L10n(lang, "⚠️ اكتب اسم المالك، أو علّم \"استخدم التليفون كاسم\".", "⚠️ Enter the owner's name, or tick \"Use the phone as the name\".");
+  return L10n(lang, "اكتب اسم المالك، أو علّم \"استخدم التليفون كاسم\".", "Enter the owner's name, or tick \"Use the phone as the name\".");
 };
-const pinError = (body, lang) => (String(body.pin || "").trim() && !pinFrom(body) ? L10n(lang, "⛔ اللوكيشن مش واضح. حط لينك جوجل ماب أو اللوكيشن.", "⛔ The location isn't clear. Paste a Google Maps link or the coordinates.") : null);
+const pinError = (body, lang) => (String(body.pin || "").trim() && !pinFrom(body) ? L10n(lang, "اللوكيشن مش واضح. حط لينك جوجل ماب أو اللوكيشن.", "The location isn't clear. Paste a Google Maps link or the coordinates.") : null);
 const savePin = (client, listing, pin) => client.query("UPDATE listings SET lat = $3, lng = $4, updated_at = now() WHERE id = $1 AND agency_id = $2", [listing.id, listing.agency_id, pin?.lat ?? null, pin?.lng ?? null]);
 
 // An edit's review lists what is about to change (the main fields only), as "from → to".
@@ -128,7 +129,7 @@ function register(web, { pool, page, assets }) {
     if (!raw) return null;
     const ref = Card.parseRef(raw);
     const lead = ref ? await Leads.getLead(pool, broker, ref) : null;
-    if (!lead) return L10n(lang, `⛔ كود الليد ${raw} مش موجود عندك. اكتبه زي L-0042 أو سيبه فاضي.`, `⛔ Lead code ${raw} wasn't found in your clients. Write it like L-0042 or leave it empty.`);
+    if (!lead) return L10n(lang, `كود الليد ${raw} مش موجود عندك. اكتبه زي L-0042 أو سيبه فاضي.`, `Lead code ${raw} wasn't found in your clients. Write it like L-0042 or leave it empty.`);
     listing.details.owner_lead = Card.refLabel(ref);
     return null;
   };
@@ -144,7 +145,7 @@ function register(web, { pool, page, assets }) {
     if (r.compound_state !== "needs_fix") return null;
     // The names it looks like are offered ("did you mean"), so a spelling slip does not become a new compound.
     const like = (await require("../../services/compoundResolve").suggest(client, listing.compound, 3)).map((x) => x.name).filter(Boolean);
-    const base = L10n(lang, "⛔ الكمبوند مش في القائمة. اختاره من القائمة أو علّم \"مش في القائمة\" عشان يتراجع.", "⛔ This compound is not on the list. Pick it from the list, or tick \"not in the list\" so it is reviewed.");
+    const base = L10n(lang, "الكمبوند مش في القائمة. اختاره من القائمة أو علّم \"مش في القائمة\" عشان يتراجع.", "This compound is not on the list. Pick it from the list, or tick \"not in the list\" so it is reviewed.");
     return like.length ? `${base} ${L10n(lang, "قصدك:", "Did you mean:")} ${like.join(" / ")}` : base;
   };
   // What the final save also refuses (owner phone and name, location, compound), as blockers, so Next and the review
@@ -184,7 +185,7 @@ function register(web, { pool, page, assets }) {
       {
         title: edit ? `${L10n(lang, "تعديل", "Edit")} ${opts.code}` : L10n(lang, "إضافة وحدة", "Add a unit"),
         nav: edit ? "units" : "add",
-        body: html`<div class="uf-top"><h1>${edit ? html`${L10n(lang, "تعديل", "Edit")} <span dir="ltr">${opts.code}</span>` : L10n(lang, "إضافة وحدة", "Add a unit")}</h1>${edit ? html`<a href="/app/units/${encodeURIComponent(opts.code)}">${L10n(lang, "افتح الوحدة", "Open the unit")}</a>` : ""}</div>${unitForm({ lang, csrf: req.session.csrf, areas, place, extraValues: newPlace(req.body), ...opts })}${placeList()}<datalist id="lead-codes">${leadChoices.map((c) => html`<option value="${c.label.split(" ")[0]}">${c.label}</option>`)}</datalist><script src="${assets.url("zipread.js")}"></script><script src="${assets.url("unitPhotos.js")}"></script><script src="${assets.url("unitBox.js")}"></script><script src="${assets.url("unitFields.js")}"></script>`
+        body: html`<div class="uf-top">${Kit.pageHeading({ title: edit ? html`${L10n(lang, "تعديل", "Edit")} <span dir="ltr">${opts.code}</span>` : L10n(lang, "إضافة وحدة", "Add a unit"), actions: edit ? Kit.button({ href: `/app/units/${encodeURIComponent(opts.code)}`, label: L10n(lang, "افتح الوحدة", "Open the unit"), variant: "quiet", size: "sm" }) : "" })}</div>${unitForm({ lang, csrf: req.session.csrf, areas, place, extraValues: newPlace(req.body), ...opts })}${placeList()}<datalist id="lead-codes">${leadChoices.map((c) => html`<option value="${c.label.split(" ")[0]}">${c.label}</option>`)}</datalist><script src="${assets.url("zipread.js")}"></script><script src="${assets.url("unitPhotos.js")}"></script><script src="${assets.url("unitBox.js")}"></script><script src="${assets.url("unitFields.js")}"></script>`
       },
       status
     );
@@ -252,7 +253,7 @@ function register(web, { pool, page, assets }) {
     return formPage(req, res, { mode: "edit", code: found.code, version: found.version, values: Form.formFromUnit(found), images: await imagesOf(pool, found) });
   });
 
-  // ✨ Fill the form from a description or a voice note (AI extraction; what the form already says is kept).
+  // Fill the form from a description or a voice note (AI extraction; what the form already says is kept).
   web.post("/units/extract", uploadAi, async (req, res) => {
     const lang = langOf(req);
     const { broker } = req.session;
@@ -271,7 +272,7 @@ function register(web, { pool, page, assets }) {
     }
     const gate = await RateLimit.hit(pool, `extract:broker:${broker.id}`, RateLimit.LIMITS.extractBroker);
     if (!gate.allowed) {
-      return send(429, Form.formFromUnit({ ...base, code: form.code }), { error: L10n(lang, "⏳ طلبات كتير. استنى شوية.", "⏳ Too many requests. Wait a moment.") });
+      return send(429, Form.formFromUnit({ ...base, code: form.code }), { error: L10n(lang, "طلبات كتير. استنى شوية.", "Too many requests. Wait a moment.") });
     }
     try {
       const extracted = await L.extractPropertyDetails(AI, { texts: text ? [text] : [], voice, lang, ctx: ctxOf(pool, req) });
@@ -280,7 +281,7 @@ function register(web, { pool, page, assets }) {
       logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, operation_type: "web_unit_extract", metadata: { voice: voice.length, text: Boolean(text) } });
       // The rules-only reader reads the same text; per-field agreement goes to the log (field names only).
       if (text) ParserLog.logParserRead(pool, { agency_id: broker.agency_id, broker_id: broker.id, parser: "add_unit_text", kind: "web", text, result: ParserLog.readAlongside(text, extracted.fields) });
-      return send(200, { ...Form.formFromUnit(merged), code }, { notice: L10n(lang, "✨ اتملت البيانات من الوصف. راجعها قبل الحفظ.", "✨ Filled from your description. Check before saving.") });
+      return send(200, { ...Form.formFromUnit(merged), code }, { notice: L10n(lang, "اتملت البيانات من الوصف. راجعها قبل الحفظ.", "Filled from your description. Check before saving.") });
     } catch (err) {
       console.warn("Web extraction failed:", err.message);
       const why = AiBlock.kindOf(err);
@@ -290,17 +291,17 @@ function register(web, { pool, page, assets }) {
         logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, operation_type: "web_unit_quick_fill", metadata: { why } });
         const merged = L.composeFields({ existing: base, draft: quick.draft, lang });
         const lead = why !== "ai" ? AiBlock.text(why, lang, { owner: Authz.isAgencyOwner(broker) }) : L10n(lang, "الذكاء الاصطناعي مش بيرد.", "The AI is not answering.");
-        return send(200, { ...Form.formFromUnit(merged), code: mode === "edit" ? existing.code : form.code || quick.code || "" }, { showAll: true, notice: `${lead} ${L10n(lang, "⚡ القراءة السريعة ملت اللي قدرت عليه: راجع كل الخانات قبل الحفظ.", "⚡ The quick reader filled what it could: check every field before saving.")}` });
+        return send(200, { ...Form.formFromUnit(merged), code: mode === "edit" ? existing.code : form.code || quick.code || "" }, { showAll: true, notice: `${lead} ${L10n(lang, "القراءة السريعة ملت اللي قدرت عليه: راجع كل الخانات قبل الحفظ.", "The quick reader filled what it could: check every field before saving.")}` });
       }
       return send(200, Form.formFromUnit({ ...base, code: form.code }), {
         error: why !== "ai"
           ? `${AiBlock.text(why, lang, { owner: Authz.isAgencyOwner(broker) })} ${L10n(lang, "اكتب البيانات بنفسك هنا، من غير رصيد.", "Fill the fields by hand here, no credits needed.")}`
-          : L10n(lang, "❌ مقدرناش نقرا الوصف دلوقتي. اكتب البيانات بنفسك أو حاول تاني.", "❌ Could not read the description right now. Fill the fields by hand or try again.")
+          : L10n(lang, "مقدرناش نقرا الوصف دلوقتي. اكتب البيانات بنفسك أو حاول تاني.", "Could not read the description right now. Fill the fields by hand or try again.")
       });
     }
   });
 
-  // 📋 Review (htmx): blockers, warnings and the preview, without saving.
+  // Review (htmx): blockers, warnings and the preview, without saving.
   web.post("/units/review", upload, async (req, res) => {
     const lang = langOf(req);
     const existing = req.body.version ? await editable(pool, req.session.broker, req.body.code) : null;
@@ -317,7 +318,7 @@ function register(web, { pool, page, assets }) {
     return res.type("html").send(String(reviewPanel({ ...ev, listing: { ...ev.listing, code: existing?.code || form.code } }, lang, { duplicate, catalogue, changes: changesOf(existing, ev.listing) })));
   });
 
-  // ➡️ Next on a stepped new-unit form: the field rules for the form as it stands, as JSON. Nothing is saved; the page
+  // Next on a stepped new-unit form: the field rules for the form as it stands, as JSON. Nothing is saved; the page
   // shows the blockers that belong to the step on screen. The owner, location and compound checks run here too; the duplicate and lead checks stay on the final save.
   web.post("/units/step-check", upload, async (req, res) => {
     const lang = langOf(req);
@@ -341,7 +342,7 @@ function register(web, { pool, page, assets }) {
     return res.json({ blockers: ev.blockers.map((b) => ({ field: b.field, label: b.label })), duplicate: duplicate || null });
   });
 
-  // ✅ Create: the field table must pass; insert-only (a used code is refused, never overwritten).
+  // Create: the field table must pass; insert-only (a used code is refused, never overwritten).
   // "Is it saved?": the page asks this when a save has had no answer for a minute. Nothing is saved or changed here.
   web.get("/units/save-status", async (req, res) => {
     const key = SaveKeys.keyOf({ save_key: String(req.query.key || "") });
@@ -413,7 +414,7 @@ function register(web, { pool, page, assets }) {
       return formPage(req, res, { mode: "new", values: { ...Form.formFromUnit({ ...ev.listing, code: form.code }), cc_row: ccRowId, review_item: reviewItem }, review: reviewPanel({ ...ev, listing: { ...ev.listing, code: form.code } }, lang, { duplicate }), error, duplicate }, status);
     };
     const tooLong = FormChecks.lengthBlockers(req.body, lang); if (tooLong.length) { ev.blockers.push(...tooLong); ev.ok = false; }
-    if (!ev.ok) return again(422, L10n(lang, "⛔ في بيانات ناقصة. كملها ودوس حفظ.", "⛔ Some required details are missing."));
+    if (!ev.ok) return again(422, L10n(lang, "في بيانات ناقصة. كملها ودوس حفظ.", "Some required details are missing."));
     if (warnTickMissing(ev, req.body)) return again(422, WARN_TICK_TEXT(lang));
     const nameError = ownerNameError(ev.listing, req.body, lang);
     if (nameError) return again(422, nameError);
@@ -426,7 +427,7 @@ function register(web, { pool, page, assets }) {
       const duplicate = await Store.findDuplicate(pool, broker.agency_id, ev.listing);
       if (duplicate) {
         const photosNote = files.length ? L10n(lang, " (اختار الصور تاني قبل الحفظ.)", " (Choose the photos again before saving.)") : "";
-        return again(409, L10n(lang, `⚠️ شكلها نفس الوحدة ${duplicate}.${photosNote}`, `⚠️ This looks like ${duplicate}.${photosNote}`), duplicate);
+        return again(409, L10n(lang, `شكلها نفس الوحدة ${duplicate}.${photosNote}`, `This looks like ${duplicate}.${photosNote}`), duplicate);
       }
     }
 
@@ -435,7 +436,7 @@ function register(web, { pool, page, assets }) {
 
     // Photos that went straight to storage must all be there, the broker's own and unused (checked before any work).
     const staged = await Uploads.take(pool, broker, keys);
-    if (staged.missing.length) return again(422, L10n(lang, "⚠️ صورة أو أكتر ما خلصش رفعها. ضيفها تاني.", "⚠️ A photo did not finish uploading. Add it again."));
+    if (staged.missing.length) return again(422, L10n(lang, "صورة أو أكتر ما خلصش رفعها. ضيفها تاني.", "A photo did not finish uploading. Add it again."));
     // Already saved under this key (a repeat of a save whose answer was lost): no photo work, just the first result.
     const prior = await SaveKeys.lookup(pool, broker.agency_id, saveKey);
     if (prior) return res.redirect(303, `/app/units/${encodeURIComponent(prior)}?saved=1`);
@@ -472,7 +473,7 @@ function register(web, { pool, page, assets }) {
     }
     if (photosUsed) {
       Supabase.deleteStorageFiles(photos.urls).catch(Swallow.logged(pool, "unitForm.cleanupPhotos"));
-      return again(409, L10n(lang, "⚠️ الصور دي اتستخدمت في حفظ تاني. ضيفها تاني.", "⚠️ These photos were used by another save. Add them again."));
+      return again(409, L10n(lang, "الصور دي اتستخدمت في حفظ تاني. ضيفها تاني.", "These photos were used by another save. Add them again."));
     }
     if (repeat) {
       Supabase.deleteStorageFiles(photos.urls).catch(Swallow.logged(pool, "unitForm.cleanupPhotos"));
@@ -488,18 +489,18 @@ function register(web, { pool, page, assets }) {
     }
     if (result.owner_required) {
       Supabase.deleteStorageFiles(photos.urls).catch(Swallow.logged(pool, "unitForm.cleanupPhotos"));
-      return again(400, L10n(lang, "⚠️ لازم تكتب تليفون المالك قبل ما تحفظ الوحدة.", "⚠️ Enter the owner's phone number before saving the unit."));
+      return again(400, L10n(lang, "لازم تكتب تليفون المالك قبل ما تحفظ الوحدة.", "Enter the owner's phone number before saving the unit."));
     }
     if (result.conflict) {
       Supabase.deleteStorageFiles(photos.urls).catch(Swallow.logged(pool, "unitForm.cleanupPhotos"));
-      return again(409, L10n(lang, `⚠️ الكود #${result.code} مستخدم لوحدة تانية في الشركة. اكتب كود مختلف.`, `⚠️ Code #${result.code} is already used by another unit. Choose another code.`));
+      return again(409, L10n(lang, `الكود #${result.code} مستخدم لوحدة تانية في الشركة. اكتب كود مختلف.`, `Code #${result.code} is already used by another unit. Choose another code.`));
     }
     logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, listing_code: result.listing.code, operation_type: "web_unit_create", total_duration_ms: Date.now() - t0, image_process_ms: photos.imageMs, storage_upload_ms: photos.uploadMs, db_ms: Date.now() - tDb, metadata: { photos: photos.urls.length + staged.paths.length, direct: staged.paths.length, photo_failures: photos.failed, save_key: Boolean(saveKey) } });
     await keepNewPlace(req.body);
     return res.redirect(303, `/app/units/${encodeURIComponent(result.listing.code)}?saved=1`);
   });
 
-  // ✅ Edit: under the (agency, code) advisory lock, with the version the form was opened at.
+  // Edit: under the (agency, code) advisory lock, with the version the form was opened at.
   web.post("/units/:code/edit", upload, async (req, res, next) => {
     const t0 = Date.now();
     if (await writesOff(req, res)) return undefined;
@@ -577,14 +578,14 @@ function register(web, { pool, page, assets }) {
       const error = out.leadError
         ? out.leadError
         : out.conflict
-        ? L10n(lang, `⚠️ الوحدة #${out.listing.code} اتعدلت من شخص تاني أثناء التعديل. افتح التعديل من جديد.`, `⚠️ #${out.listing.code} was changed by someone else meanwhile. Open the edit again.`)
+        ? L10n(lang, `الوحدة #${out.listing.code} اتعدلت من شخص تاني أثناء التعديل. افتح التعديل من جديد.`, `#${out.listing.code} was changed by someone else meanwhile. Open the edit again.`)
         : out.tooMany
-        ? L10n(lang, `⚠️ الحد الأقصى ${MAX_PHOTOS} صورة للوحدة.`, `⚠️ At most ${MAX_PHOTOS} photos per unit.`)
+        ? L10n(lang, `الحد الأقصى ${MAX_PHOTOS} صورة للوحدة.`, `At most ${MAX_PHOTOS} photos per unit.`)
         : out.photoMissing
-        ? L10n(lang, "⚠️ صورة أو أكتر ما خلصش رفعها. ضيفها تاني.", "⚠️ A photo did not finish uploading. Add it again.")
+        ? L10n(lang, "صورة أو أكتر ما خلصش رفعها. ضيفها تاني.", "A photo did not finish uploading. Add it again.")
         : out.photosUsed
-        ? L10n(lang, "⚠️ الصور دي اتستخدمت في حفظ تاني. ضيفها تاني.", "⚠️ These photos were used by another save. Add them again.")
-        : L10n(lang, "⛔ في بيانات ناقصة. كملها ودوس حفظ.", "⛔ Some required details are missing.");
+        ? L10n(lang, "الصور دي اتستخدمت في حفظ تاني. ضيفها تاني.", "These photos were used by another save. Add them again.")
+        : L10n(lang, "في بيانات ناقصة. كملها ودوس حفظ.", "Some required details are missing.");
       return formPage(
         req,
         res,

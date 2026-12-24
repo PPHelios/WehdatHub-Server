@@ -32,4 +32,18 @@ function confirmButton(o = {}) {
   return button({ variant: "quiet", danger: true, size: "sm", type: "submit", ...o });
 }
 
-module.exports = { button, confirmButton };
+/**
+ * iconButton({ label, glyph | body, type: button|submit, pressed, cls, data, attrs }): a round button with only an icon;
+ * label is what screen readers hear. body is ready markup when one button swaps icons (the mic that turns into send).
+ */
+function iconButton({ label, glyph = "", body = "", type = "button", pressed, size = 20, cls = "", data, attrs } = {}) {
+  if (!label) throw new Error("kit.iconButton: label is required");
+  return html`<button type="${type}"${common({ cls, data, attrs }, "ui-icon-btn")}${pressed !== undefined ? html` aria-pressed="${pressed ? "true" : "false"}"` : ""} aria-label="${label}">${body || icon(glyph, size)}</button>`;
+}
+
+/** fileButton({ label, glyph, note, input }): a quiet button that opens the file picker; input is the ready <input type="file">. */
+function fileButton({ label, glyph = "", note = "", input, cls = "", data } = {}) {
+  return html`<label${common({ cls, data }, "ui-btn", "quiet")}>${glyph ? icon(glyph, 18) : ""}${label}${note ? html` <span class="muted">${note}</span>` : ""}${input}</label>`;
+}
+
+module.exports = { button, confirmButton, iconButton, fileButton };

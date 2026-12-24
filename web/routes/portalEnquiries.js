@@ -16,12 +16,12 @@ const { phoneField } = require("../views/phoneHelp");
 const { icon } = require("../icons");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const NOTICES = {
-  saved: ["✅ اتحفظ.", "✅ Saved."],
-  assigned: ["✅ اتحول لليد.", "✅ Now a lead."],
-  colleague: ["✅ الرقم ده لليد عند زميل: اتسجل الاستفسار عنده ومفيش تفاصيل ظاهرة.", "✅ The phone belongs to a colleague's lead: the enquiry was noted there, no details shown."],
-  merged: ["✅ الرقم كان لليد موجود: اتضاف لليد، والبروكر بتاعه لسه معاه.", "✅ The phone was already a lead: merged into it, and its broker stays."],
-  repeat: ["ℹ️ الاستفسار ده اتسجل قبل كده (آخر يوم). مش هيتسجل تاني.", "ℹ️ This enquiry was already kept in the last day. It was not kept twice."],
-  error: ["❌ حصلت مشكلة. اتأكد من البيانات وحاول تاني.", "❌ Something went wrong. Check the details and try again."]
+  saved: ["اتحفظ.", "Saved."],
+  assigned: ["اتحول لليد.", "Now a lead."],
+  colleague: ["الرقم ده لليد عند زميل: اتسجل الاستفسار عنده ومفيش تفاصيل ظاهرة.", "The phone belongs to a colleague's lead: the enquiry was noted there, no details shown."],
+  merged: ["الرقم كان لليد موجود: اتضاف لليد، والبروكر بتاعه لسه معاه.", "The phone was already a lead: merged into it, and its broker stays."],
+  repeat: ["الاستفسار ده اتسجل قبل كده (آخر يوم). مش هيتسجل تاني.", "This enquiry was already kept in the last day. It was not kept twice."],
+  error: ["حصلت مشكلة. اتأكد من البيانات وحاول تاني.", "Something went wrong. Check the details and try again."]
 };
 const ERRORS = {
   no_rotation_broker: ["مفيش بروكر متاح للتوزيع بالدور دلوقتي.", "No broker is available for round-robin assignment."],

@@ -3,6 +3,8 @@
 // The data is services/projectSearch.js fromQuery(); the app shows the same list from GET /api/ask/results. Links and a GET form only: no script.
 "use strict";
 
+const { chip } = require("./kit/lists");
+
 const { html, raw } = require("../html");
 const Kit = require("./kit");
 const { projectCard } = require("./projectCard");
@@ -73,7 +75,7 @@ function resultsView(lang, r, state) {
     <p class="muted ui-note">${L(lang, "المشاريع دي مش ضد طلبك بس في تفاصيل مش متسجلة لسه — افتح المشروع أو راجع الملاحظات.", "These projects don't conflict with your request, but some asked details aren't recorded yet — open them or check the notes.")}</p>
     ${r.incomplete_projects.map((g) => html`<div class="stack">${(g.missing || []).length ? html`<p class="muted ui-note" data-missing>${L(lang, "ناقص", "Missing")}: ${g.missing.map((k) => ({ type: L(lang, "النوع", "type"), price: L(lang, "السعر", "price"), area: L(lang, "المساحة", "area"), bedrooms: L(lang, "الغرف", "bedrooms"), down: L(lang, "المقدم", "down payment"), years: L(lang, "سنين التقسيط", "years"), installment: L(lang, "القسط", "installment") })[k] || k).join(L(lang, "، ", ", "))}</p>` : ""}${projectCard(lang, g)}</div>`)}
     ${r.incomplete_pages > 1 ? html`<nav class="row" aria-label="${L(lang, "صفحات المشاريع غير المكتملة", "Incomplete project pages")}" data-incomplete-pages>${r.incomplete_page > 1 ? html`<a class="rsort" href="${link({ page: String(r.page), inc_page: String(r.incomplete_page - 1) })}">${L(lang, "السابق", "Previous")}</a>` : ""}<span class="muted">${r.incomplete_page} / ${r.incomplete_pages}</span>${r.incomplete_page < r.incomplete_pages ? html`<a class="rsort" href="${link({ page: String(r.page), inc_page: String(r.incomplete_page + 1) })}">${L(lang, "التالي", "Next")}</a>` : ""}</nav>` : ""}</section>` : ""}
-  ${r.pages > 1 ? html`<nav class="row" aria-label="${L(lang, "الصفحات", "Pages")}" data-results-pages data-track="page">${r.page > 1 ? html`<a class="pill" href="${link({ page: String(r.page - 1) })}">${L(lang, "السابق", "Previous")}</a>` : ""}${pageWindow(r.page, r.pages).map((p) => (p === null ? html`<span class="muted">…</span>` : html`<a class="pill${p === r.page ? " on" : ""}" href="${link({ page: String(p) })}">${p}</a>`))}${r.page < r.pages ? html`<a class="pill" href="${link({ page: String(r.page + 1) })}">${L(lang, "التالي", "Next")}</a>` : ""}</nav>` : ""}
+  ${r.pages > 1 ? html`<nav class="row" aria-label="${L(lang, "الصفحات", "Pages")}" data-results-pages data-track="page">${r.page > 1 ? chip({ text: L(lang, "السابق", "Previous"), href: link({ page: String(r.page - 1) }) }) : ""}${pageWindow(r.page, r.pages).map((p) => (p === null ? html`<span class="muted">…</span>` : chip({ text: String(p), href: link({ page: String(p) }), current: p === r.page })))}${r.page < r.pages ? chip({ text: L(lang, "التالي", "Next"), href: link({ page: String(r.page + 1) }) }) : ""}</nav>` : ""}
   ${r.log_id ? html`<details class="ui-card" data-wrong-results><summary>${L(lang, "النتايج دي غلط؟", "Wrong results?")}</summary>
     <form method="post" action="/app/ask/report" class="stack"><input type="hidden" name="sl" value="${r.log_id}"><label>${L(lang, "إيه الغلط؟ (اختياري)", "What is wrong? (optional)")} <input name="note" maxlength="500"></label>
     ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "ابعت البلاغ", "Send the report"), data: { report: "" } })}</form></details>` : ""}

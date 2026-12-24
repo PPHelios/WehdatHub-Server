@@ -61,7 +61,7 @@ function register(web, { pool, page }) {
     const code = encodeURIComponent(listing.code);
     const photoSrc = (id) => `/app/units/${code}/ad/photos/${id}?fit=${p.fit}${opts.logo && hasLogo ? "&logo=1" : ""}`;
     const radios = (name, values, names, current) =>
-      html`<fieldset class="row"><legend class="muted ui-small">${{ lang: L(lang, "اللغة", "Language"), price: L(lang, "السعر", "Price"), contact: L(lang, "التواصل", "Contact") }[name]}</legend>${values.map((v) => html`<label class="chip"><input type="radio" name="${name}" value="${v}"${v === current ? raw(" checked") : ""}> ${pick(names[v], lang)}</label>`)}</fieldset>`;
+      html`<fieldset class="row"><legend class="muted ui-small">${{ lang: L(lang, "اللغة", "Language"), price: L(lang, "السعر", "Price"), contact: L(lang, "التواصل", "Contact") }[name]}</legend>${values.map((v) => Kit.choice({ name, value: v, checked: v === current, text: pick(names[v], lang) }))}</fieldset>`;
 
     logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, listing_code: listing.code, operation_type: "ad_prepared", metadata: { platform, lang: opts.lang, logo: opts.logo, price: opts.price } });
     track(req, "ad_open", { ms: Date.now() - t0, meta: { platform, lang: opts.lang, logo: opts.logo, price: opts.price, warnings: warnings.length, source, photos: images.length } });
@@ -71,12 +71,12 @@ function register(web, { pool, page }) {
       nav: "units",
       body: html`${Kit.pageHeading({ title: L(lang, `إعلان ${listing.code}`, `Ad for ${listing.code}`) })}
 <form method="get" action="/app/units/${code}/ad" class="ui-card stack" data-ad-options>
-  <fieldset class="row"><legend class="muted ui-small">${L(lang, "هتنشر فين؟", "Where will you post?")}</legend>${AdText.PLATFORM_KEYS.map((k) => html`<label class="chip"><input type="radio" name="platform" value="${k}"${k === platform ? raw(" checked") : ""}> ${pick(PLATFORM_NAMES[k], lang)}</label>`)}</fieldset>
+  <fieldset class="row"><legend class="muted ui-small">${L(lang, "هتنشر فين؟", "Where will you post?")}</legend>${AdText.PLATFORM_KEYS.map((k) => Kit.choice({ name: "platform", value: k, checked: k === platform, text: pick(PLATFORM_NAMES[k], lang) }))}</fieldset>
   ${radios("lang", AdText.LANGS, LANG_NAMES, opts.lang)}
   ${radios("price", AdText.PRICE_MODES, PRICE_NAMES, opts.price)}
   ${radios("contact", AdText.CONTACTS, CONTACT_NAMES, opts.contact)}
   <label><input type="hidden" name="logo" value="0"><input type="checkbox" name="logo" value="1"${opts.logo ? raw(" checked") : ""}> ${L(lang, "لوجو الشركة على الصور", "Agency logo on photos")}</label>
-  ${hooks.length ? html`<fieldset class="row"><legend class="muted ui-small">${L(lang, "جملة جذب (من بيانات الوحدة)", "Hook (from the unit's data)")}</legend>${hooks.map((h) => html`<label class="chip"><input type="checkbox" name="hooks" value="${h.key}"${opts.hooks.includes(h.key) ? raw(" checked") : ""}> ${pick([h.ar, h.en], lang)}</label>`)}</fieldset>` : ""}
+  ${hooks.length ? html`<fieldset class="row"><legend class="muted ui-small">${L(lang, "جملة جذب (من بيانات الوحدة)", "Hook (from the unit's data)")}</legend>${hooks.map((h) => Kit.choice({ type: "checkbox", name: "hooks", value: h.key, checked: opts.hooks.includes(h.key), text: pick([h.ar, h.en], lang) }))}</fieldset>` : ""}
   ${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: L(lang, "طبّق", "Apply"), data: { "ad-apply": "" } })}
 </form>
 <section class="ui-card stack" id="ad-box" data-ad-platform="${platform}" data-ad-lang="${opts.lang}" data-ad-logo="${opts.logo && hasLogo ? "1" : "0"}" data-ad-price="${opts.price}" data-ad-name="${listing.code}">

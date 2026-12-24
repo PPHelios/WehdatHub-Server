@@ -48,7 +48,8 @@ const PAGES = () => [
   ["leads", "/app/leads"], ["lead", `/app/leads/${leadRef}`], ["requests", "/app/requests"], ["calendar", "/app/calendar"],
   ["team", "/app/team"], ["settings", "/app/settings"], ["deals", "/app/deals"], ["commissions", "/app/commissions"],
   ["ads", "/app/ads"], ["owners", "/app/owners"], ["usage", "/app/usage"], ["dashboard", "/app/dashboard"],
-  ["not-found", "/app/no-such-page"], ["offline", "/app/offline"]
+  ["guide", "/app/guide"], ["plan", "/app/plan"], ["billing", "/app/billing"], ["leads-new", "/app/leads/new"], ["board", "/app/leads/board"],
+  ["enquiries", "/app/portal-enquiries"], ["share", `/app/units/${unitCode}/share`], ["not-found", "/app/no-such-page"], ["offline", "/app/offline"]
 ];
 
 async function signedIn(who, lang, viewport) {

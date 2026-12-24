@@ -3,6 +3,10 @@
 // searchable developer list with "add a new one", and clear required (*) and optional fields.
 "use strict";
 
+const { icon } = require("../icons");
+
+const { choice } = require("./kit/lists");
+
 const Kit = require("./kit");
 
 const Rules = require("../../domain/fieldRules");
@@ -16,7 +20,7 @@ const chk = (on) => (on ? raw(" checked") : "");
 const val = (v) => (v === null || v === undefined ? "" : String(v));
 const TYPES = ["apartment", "duplex", "penthouse", "studio", "villa", "townhouse", "twin_villa", "chalet", "office", "clinic", "shop", "commercial"].filter((t) => Rules.PROPERTY_TYPES.includes(t));
 const STATUS = { launching: ["لونش جديد", "New launch"], selling: ["متاح للبيع", "Selling"], sold_out: ["اتباع بالكامل", "Sold out"] };
-const pill = (name, value, on, label) => html`<label class="pill"><input type="checkbox" name="${name}" value="${value}"${chk(on)}><span>${label}</span></label>`;
+const pill = (name, value, on, label) => choice({ type: "checkbox", name, value, checked: on, text: label });
 const opt = (lang) => L(lang, " (اختياري)", " (optional)");
 
 /**
@@ -101,7 +105,7 @@ function projectForm({ values: v = {}, mode = "new", action, lang = "ar", areas 
       <p class="ubox-context" data-dev-state${developer ? "" : raw(" hidden")}>${ICON.pin}<span data-dev-state-text>${developer ? (developer.id ? developer.name : L(lang, `${developer.name} (مطور جديد)`, `${developer.name} (new developer)`)) : ""}</span></p>
     </div>
     <label>${L(lang, `ملاحظات المشروع${opt(lang)}`, `Project notes${opt(lang)}`)} <span class="muted ui-small">${L(lang, "(البروكرز بيشوفوها والمساعد بيجاوب منها، متكتبش العمولة هنا)", "(brokers see them and Ask answers from them; never put commission here)")}</span><textarea name="notes" maxlength="1000" rows="2">${v.notes || ""}</textarea></label>
-    <label>🔒 ${L(lang, `لوكيشن المشروع (للشركة بس): لينك جوجل ماب${opt(lang)}`, `Project location (agency only): Google Maps link${opt(lang)}`)} <input name="pin" dir="ltr" autocomplete="off" value="${v.lat != null ? `${v.lat}, ${v.lng}` : ""}"></label>
+    <label>${icon("lock", 14)} ${L(lang, `لوكيشن المشروع (للشركة بس): لينك جوجل ماب${opt(lang)}`, `Project location (agency only): Google Maps link${opt(lang)}`)} <input name="pin" dir="ltr" autocomplete="off" value="${v.lat != null ? `${v.lat}, ${v.lng}` : ""}"></label>
     ${mode === "new" ? html`<fieldset data-new-materials class="uf-set"><legend>${L(lang, `صور وملفات${opt(lang)}`, `Photos and files${opt(lang)}`)}</legend>
       <label>${L(lang, "صور المشروع (حتى 10، بتظهر في كاروسيل زي صفحة الوحدة)", "Project photos (up to 10; shown as a carousel like the unit page)")} <input type="file" name="doc" accept="image/jpeg,image/png,image/webp" multiple></label>
       <label>${L(lang, "بروشور أو ملف (PDF أو صورة، لحد 25 ميجا)", "Brochure or file (PDF or photo, up to 25 MB)")} <input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label>

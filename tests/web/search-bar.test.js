@@ -21,7 +21,7 @@ test.each([["/app/", "home"], ["/app/search", "search page"], ["/app/search?lang
   const { agent } = await signIn(h, "broker");
   const page = await agent.get(path);
   expect(page.status).toBe(200);
-  expect(page.text).toMatch(/<button type="button" class="mic sb-act"[^>]*data-mic[^>]*data-voice-url="\/app\/search\/voice"/);
+  expect(page.text).toMatch(/<button type="button" class="[^"]*\bmic sb-act\b[^"]*"[^>]*data-mic[^>]*data-voice-url="\/app\/search\/voice"/);
   expect(page.text).toContain('class="searchbox sb');
   expect(page.text).not.toContain("search-go\">");
   expect(page.text).not.toContain("?voice=1");

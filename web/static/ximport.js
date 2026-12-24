@@ -18,7 +18,7 @@
 
   // The progress block: stage title with the percentage, one bar, the numbers underneath.
   var box = document.createElement("div");
-  box.className = "xi-progress card stack";
+  box.className = "xi-progress ui-card stack";
   box.hidden = true;
   box.setAttribute("role", "status");
   var title = document.createElement("strong");
@@ -40,7 +40,7 @@
   if (status) status.parentNode.insertBefore(box, status);
   // The note after a split file: a card with the two-language text and a link to each part's page.
   var note = document.createElement("div");
-  note.className = "card notice xi-parts";
+  note.className = "ui-notice info xi-parts";
   note.setAttribute("role", "status");
   note.hidden = true;
   if (status) status.parentNode.insertBefore(note, status);
@@ -71,7 +71,7 @@
     if (onRetry) {
       var retry = document.createElement("button");
       retry.type = "button";
-      retry.className = "secondary";
+      retry.className = "ui-btn quiet";
       retry.setAttribute("data-xi-retry", "");
       retry.textContent = TEXT.retry;
       retry.onclick = onRetry;
@@ -90,7 +90,7 @@
   var say = function (msg, bad) {
     if (!status) return;
     status.textContent = msg;
-    status.className = "card notice" + (bad ? " bad" : "");
+    status.className = "ui-notice info" + (bad ? " bad" : "");
     status.hidden = false;
   };
   // One request with real upload progress (fetch cannot report it).

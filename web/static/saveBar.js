@@ -34,7 +34,7 @@
     var actions = document.createElement("span");
     actions.className = "savebar-actions";
     var discard = document.createElement("button");
-    discard.type = "button"; discard.className = "secondary"; discard.setAttribute("data-savebar-act", "discard");
+    discard.type = "button"; discard.className = "ui-btn quiet"; discard.setAttribute("data-savebar-act", "discard");
     var save = document.createElement("button");
     save.type = "button"; save.setAttribute("data-savebar-act", "save");
     actions.appendChild(discard); actions.appendChild(save);

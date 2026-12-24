@@ -70,15 +70,15 @@ const notFound = (req, res, page) =>
 /** N6: this month's progress against each broker's target. */
 function targetsSection(rows, lang) {
   const bar = (n, of) => (of ? html`<progress max="100" value="${Math.min(100, Targets.pct(n, of))}" aria-label="${Targets.pct(n, of)}%"></progress><span class="ui-small">${Targets.pct(n, of)}%</span>` : "—");
-  return UI.card({ title: `🎯 ${L(lang, "أهداف الشهر", "This month's targets")}`, id: "targets", body: rows.length
+  return UI.card({ title: `${L(lang, "أهداف الشهر", "This month's targets")}`, id: "targets", body: rows.length
     ? UI.table({ head: [L(lang, "البروكر", "Broker"), L(lang, "صفقات", "Deals"), "", L(lang, "العمولة", "Commission"), ""], body: rows.map((r) => html`<tr data-target="${r.id}"><td class="primary">${r.name}</td><td class="num" data-label="${L(lang, "صفقات", "Deals")}">${r.deals}${r.target_deals ? ` / ${r.target_deals}` : ""}</td><td data-label="${L(lang, "تقدم الصفقات", "Deals progress")}">${bar(r.deals, r.target_deals)}</td><td class="num" data-label="${L(lang, "العمولة", "Commission")}">${money(r.commission, lang)}${r.target_commission ? html` / ${money(r.target_commission, lang)}` : ""}</td><td data-label="${L(lang, "تقدم العمولة", "Commission progress")}">${bar(r.commission, r.target_commission)}</td></tr>`) })
     : html`<p class="ui-empty">${L(lang, "مفيش أهداف. حط هدف لكل بروكر من صفحة الفريق.", "No targets yet. Set one per broker on the Team page.")} <a href="/app/team">${L(lang, "الفريق", "Team")}</a></p>` });
 }
 
 /** N4: rented units whose lease ends in the next 90 days. */
 function leaseEnds(rows, lang) {
-  return UI.card({ title: `🔑 ${L(lang, "عقود إيجار بتخلص خلال 90 يوم", "Leases ending in the next 90 days")}`, id: "lease-ends", body: rows.length
-    ? UI.table({ head: [L(lang, "الوحدة", "Unit"), L(lang, "بتخلص", "Ends"), L(lang, "المستأجر", "Tenant"), L(lang, "البروكر", "Broker"), L(lang, "الإيجار", "Rent")], body: rows.map((r) => html`<tr data-lease-end="${r.code}"><td class="primary"><a href="/app/units/${encodeURIComponent(r.code)}#lease">${r.code}</a></td><td dir="ltr" data-label="${L(lang, "بتخلص", "Ends")}">${r.end.toISOString().slice(0, 10)}</td><td data-label="${L(lang, "المستأجر", "Tenant")}">${r.tenant_name || "—"}</td><td data-label="${L(lang, "البروكر", "Broker")}">${r.broker_name || "—"}${r.remind ? " 🔔" : ""}</td><td class="num" data-label="${L(lang, "الإيجار", "Rent")}">${r.rent ? money(r.rent, lang) : "—"}</td></tr>`) })
+  return UI.card({ title: `${L(lang, "عقود إيجار بتخلص خلال 90 يوم", "Leases ending in the next 90 days")}`, id: "lease-ends", body: rows.length
+    ? UI.table({ head: [L(lang, "الوحدة", "Unit"), L(lang, "بتخلص", "Ends"), L(lang, "المستأجر", "Tenant"), L(lang, "البروكر", "Broker"), L(lang, "الإيجار", "Rent")], body: rows.map((r) => html`<tr data-lease-end="${r.code}"><td class="primary"><a href="/app/units/${encodeURIComponent(r.code)}#lease">${r.code}</a></td><td dir="ltr" data-label="${L(lang, "بتخلص", "Ends")}">${r.end.toISOString().slice(0, 10)}</td><td data-label="${L(lang, "المستأجر", "Tenant")}">${r.tenant_name || "—"}</td><td data-label="${L(lang, "البروكر", "Broker")}">${r.broker_name || "—"}${r.remind ? "" : ""}</td><td class="num" data-label="${L(lang, "الإيجار", "Rent")}">${r.rent ? money(r.rent, lang) : "—"}</td></tr>`) })
     : html`<p class="ui-empty">${L(lang, "مفيش. سجّل عقد الإيجار من صفحة الوحدة المؤجرة.", "None. Enter a lease on the rented unit's page.")}</p>` });
 }
 
@@ -101,8 +101,8 @@ function preEndBanner(allowance, lang) {
   const dStr = end.toISOString().slice(0, 10);
   const daysText = daysLeft === 1 ? L(lang, "فاضل يوم", "1 day left") : daysLeft === 2 ? L(lang, "فاضل يومين", "2 days left") : daysLeft <= 10 ? L(lang, `فاضل ${daysLeft} أيام`, `${daysLeft} days left`) : L(lang, `فاضل ${daysLeft} يوم`, `${daysLeft} days left`);
   const title = isTrial
-    ? L(lang, `⏳ التجربة المجانية بتخلص ${dStr} (${daysText}). اختار باقة عشان تكمّل.`, `⏳ Your free trial ends on ${dStr} (${daysText}). Pick a plan to carry on.`)
-    : L(lang, `⏳ باقتك بتخلص ${dStr} (${daysText}). جدّدها من صفحة الباقة.`, `⏳ Your plan ends on ${dStr} (${daysText}). Renew it on the Plan page.`);
+    ? L(lang, `التجربة المجانية بتخلص ${dStr} (${daysText}). اختار باقة عشان تكمّل.`, `Your free trial ends on ${dStr} (${daysText}). Pick a plan to carry on.`)
+    : L(lang, `باقتك بتخلص ${dStr} (${daysText}). جدّدها من صفحة الباقة.`, `Your plan ends on ${dStr} (${daysText}). Renew it on the Plan page.`);
   return html`<div class="ui-notice warn" role="status" data-plan-pre-end><strong>${title}</strong> ${Kit.button({ href: "/app/billing", label: isTrial ? L(lang, "اختار باقة وادفع", "Choose a plan and pay") : L(lang, "جدّد وادفع", "Renew and pay"), attrs: { "data-plan-pay-link": "" } })}</div>`;
 }
 
@@ -261,7 +261,7 @@ ${UI.card({ title: L(lang, "ملخص العمولات", "Commission summary"), i
 ${team}
 </div>`]
 ], { open, cls: "ui-owner-tabs ui-radio-tabs" })}
-<p class="muted ui-note dash-foot-links"><a href="/app/settings">${L(lang, "الإعدادات والصلاحيات", "Settings & permissions")}</a> · <a href="/app/usage">${L(lang, "استخدام الذكاء والباقة", "AI usage & limits")}</a></p>
+<p class="row dash-foot-links">${Kit.button({ href: "/app/settings", label: L(lang, "الإعدادات والصلاحيات", "Settings & permissions"), icon: "settings", variant: "quiet", size: "sm" })}${Kit.button({ href: "/app/usage", label: L(lang, "استخدام الذكاء والباقة", "AI usage & limits"), icon: "gauge", variant: "quiet", size: "sm" })}</p>
 </div>`;
 }
 
@@ -516,8 +516,8 @@ function intakeSection(t, lang, { baseUrl = "" } = {}) {
   <tbody>${rows.map(
     (i) => html`<tr data-intake="${i.id}"${i.status === "disconnected" ? html` class="bad"` : ""}><td class="primary">${i.agency_name}</td><td data-label="${L(lang, "الصفحة", "Page")}">${i.page_name || i.name} <span class="muted" dir="ltr">${i.page_id || ""}</span><br><span class="muted">${i.source}</span></td>
       <td data-label="${L(lang, "الحالة", "Status")}">${i.status === "disconnected"
-        ? html`<span class="bad ui-dot bad" data-status="disconnected">🔴 ${L(lang, "واقفة", "Disconnected")}</span><br><span class="ui-small">${why(i.disconnect_reason)}</span><br><span class="muted ui-small" dir="ltr">${time(i.disconnected_at)}</span>`
-        : html`<span class="ui-dot ok" data-status="active">🟢 ${L(lang, "شغالة", "Active")}</span>`}<br><span class="muted ui-small">${i.subscribed_at ? `✅ ${L(lang, "مشتركة", "Subscribed")} ${day(i.subscribed_at)}` : L(lang, "مش مشتركة", "Not subscribed")}</span></td>
+        ? html`<span class="bad ui-dot bad" data-status="disconnected">${icon("stop", 16)} ${L(lang, "واقفة", "Disconnected")}</span><br><span class="ui-small">${why(i.disconnect_reason)}</span><br><span class="muted ui-small" dir="ltr">${time(i.disconnected_at)}</span>`
+        : html`<span class="ui-dot ok" data-status="active">${icon("check", 16)} ${L(lang, "شغالة", "Active")}</span>`}<br><span class="muted ui-small">${i.subscribed_at ? `${L(lang, "مشتركة", "Subscribed")} ${day(i.subscribed_at)}` : L(lang, "مش مشتركة", "Not subscribed")}</span></td>
       <td dir="ltr" data-label="${L(lang, "آخر ليد", "Last lead")}">${time(i.last_lead_at)}</td><td dir="ltr" data-label="${L(lang, "24س / 7 أيام / 30 يوم", "24h / 7d / 30d")}">${i.leads_24h} / ${i.leads_7d} / ${i.leads_30d}</td>
       <td class="num" data-label="${L(lang, "فشل 30 يوم", "Failed 30d")}">${i.failed_30d ? html`<span class="bad">${i.failed_30d}</span>` : "0"}</td><td class="num" data-label="${L(lang, "مكرر", "Repeats")}">${i.repeats_30d}</td>
       <td dir="ltr" data-label="${L(lang, "آخر خطأ", "Last error")}">${i.last_error_code ? html`${i.last_error_code}<br><span class="muted ui-small">${time(i.last_error_at)}</span>` : "—"}</td><td dir="ltr" data-label="${L(lang, "التوكن", "Token")}">${i.token_hint ? html`…${i.token_hint}` : "—"}</td>
@@ -538,8 +538,8 @@ function intakeSection(t, lang, { baseUrl = "" } = {}) {
     <li>${L(lang, "اعمل توكن صفحة طويل المدة بالصلاحيات: pages_show_list, pages_manage_metadata, leads_retrieval, pages_read_engagement.", "Create a long-lived Page access token with: pages_show_list, pages_manage_metadata, leads_retrieval, pages_read_engagement.")}</li>
     <li>${L(lang, "مرة واحدة بس في تطبيق Meta: Webhooks ← Page ← Callback URL:", "Once in the Meta app: Webhooks → Page → Callback URL:")} <code dir="ltr">${baseUrl}/webhook/leadgen</code>, ${L(lang, "و Verify token = قيمة WHATSAPP_VERIFY_TOKEN، واشترك في الحقل", "Verify token = the WHATSAPP_VERIFY_TOKEN value, and subscribe to the field")} <code dir="ltr">leadgen</code>.</li>
     <li>${L(lang, "املا الفورم تحت (Page ID + التوكن) ودوس ربط. التطبيق بيتأكد من التوكن ويشترك في الصفحة لوحده.", "Fill the form below (Page ID + token) and press Connect. The app checks the token and subscribes the Page by itself.")}</li>
-    <li>${L(lang, "دوس 🧪 تجربة، وبعدها ابعت ليد تجربة من Meta Lead Ads Testing Tool واتأكد إنه وصل لبروكر. (صفحات برّه شركتك محتاجة Advanced access / App Review.)", "Press 🧪 Test, then send a test lead from Meta's Lead Ads Testing Tool and check it reaches a broker. (Pages outside your own business need Advanced access / App Review.)")}</li>
-    <li>${L(lang, "لو الربط وقف (باسورد اتغير، حد اتشال من الصفحة): هات توكن جديد من الشركة ودوس 🔑 حدّث التوكن.", "If a connection stops (password changed, someone removed from the Page): get a new token from the agency and press 🔑 Update token.")}</li>
+    <li>${L(lang, "دوس «تجربة»، وبعدها ابعت ليد تجربة من Meta Lead Ads Testing Tool واتأكد إنه وصل لبروكر. (صفحات برّه شركتك محتاجة Advanced access / App Review.)", "Press Test, then send a test lead from Meta's Lead Ads Testing Tool and check it reaches a broker. (Pages outside your own business need Advanced access / App Review.)")}</li>
+    <li>${L(lang, "لو الربط وقف (باسورد اتغير، حد اتشال من الصفحة): هات توكن جديد من الشركة ودوس «حدّث التوكن».", "If a connection stops (password changed, someone removed from the Page): get a new token from the agency and press Update token.")}</li>
   </ol></details>
   <form method="post" action="/app/owner/intake" class="row" autocomplete="off">
     <label>${L(lang, "الشركة", "Agency")} <select name="agency" required>${agencies.map((a) => html`<option value="${a.id}">${a.name}</option>`)}</select></label>
@@ -631,9 +631,9 @@ function creditsSection(o, lang) {
     <td data-label="${L(lang, "السعر (ج.م/شهر)", "Price (EGP/month)")}">${num(`p_${p.id}_price`, p.price_egp)}</td><td data-label="${L(lang, "مقاعد", "Seats")}">${num(`p_${p.id}_seats`, p.seats)}</td><td data-label="${L(lang, "وحدات", "Units")}">${num(`p_${p.id}_units`, p.units)}</td><td data-label="${L(lang, "رصيد/شهر", "Credits/month")}">${num(`p_${p.id}_credits`, p.credits)}</td>
     <td class="wide" data-label="${L(lang, "الأسعار حسب المدة (شهور:سعر)", "Prices by period (months:EGP)")}">${p.id === "free" || Plans.isTrialPlan(p.id) ? "—" : html`<input name="p_${p.id}_prices" value="${Credits.pricesText(p.prices)}" size="22" dir="ltr" placeholder="1:199, 6:1075, 12:1990" data-plan-prices="${p.id}">`}</td>
     <td data-label="${L(lang, "التكلفة", "Cost")}">${p.cost_egp}</td><td data-label="${L(lang, "الهامش", "Margin")}">${p.price_egp ? pct(p.margin) : "—"}</td>
-    <td data-label="${L(lang, "مفعّلة", "On")}">${p.id === "free" ? "✔" : Plans.isTrialPlan(p.id) ? "—" : html`<input type="checkbox" name="p_${p.id}_active" value="on"${p.active ? html` checked` : ""}>`}</td></tr>`
+    <td data-label="${L(lang, "مفعّلة", "On")}">${p.id === "free" ? icon("check", 14) : Plans.isTrialPlan(p.id) ? "—" : html`<input type="checkbox" name="p_${p.id}_active" value="on"${p.active ? html` checked` : ""}>`}</td></tr>`
   )}</tbody></table></div>
-  <details><summary>➕ ${L(lang, "باقة جديدة", "Add a plan")}</summary><div class="row">
+  <details><summary>${icon("plus", 16)} ${L(lang, "باقة جديدة", "Add a plan")}</summary><div class="row">
     <label>ID <input name="new_id" maxlength="20" pattern="[a-z0-9_]+" placeholder="team"></label>
     <label>${L(lang, "الاسم (ع)", "Name (ar)")} <input name="new_name_ar" maxlength="40"></label>
     <label>${L(lang, "الاسم (إنجليزي)", "Name (en)")} <input name="new_name_en" maxlength="40"></label>
@@ -663,7 +663,7 @@ function creditsSection(o, lang) {
     <td data-label="${L(lang, "السعر", "Price")}">${num(`b_${b.id}_price`, b.price_egp)}</td><td data-label="${L(lang, "رصيد", "Credits")}">${num(`b_${b.id}_credits`, b.credits)}</td><td data-label="${L(lang, "التكلفة", "Cost")}">${b.cost_egp}</td><td data-label="${L(lang, "الهامش", "Margin")}">${pct(b.margin)}</td>
     <td data-label="${L(lang, "مفعّلة", "On")}"><input type="checkbox" name="b_${b.id}_active" value="on"${b.active ? html` checked` : ""}></td></tr>`
   )}</tbody></table></div>
-  <details><summary>➕ ${L(lang, "حزمة جديدة", "Add a bundle")}</summary><div class="row">
+  <details><summary>${icon("plus", 16)} ${L(lang, "حزمة جديدة", "Add a bundle")}</summary><div class="row">
     <label>ID <input name="new_bundle_id" maxlength="20" pattern="[a-z0-9_]+" placeholder="b2000"></label>
     <label>${L(lang, "الاسم (ع)", "Name (ar)")} <input name="new_bundle_name_ar" maxlength="40"></label>
     <label>${L(lang, "الاسم (إنجليزي)", "Name (en)")} <input name="new_bundle_name_en" maxlength="40"></label>
@@ -724,7 +724,7 @@ ${notice || ""}
 </div>
 <section class="ui-card stack" id="plan"><h2>${L(lang, "تغيير الباقة", "Change the plan")}</h2>
   <form method="post" action="/app/owner/agencies/${a.id}/plan" class="stack">${hidden}
-    <div class="pills">${Plans.PLANS.map((p) => html`<label class="pill"><input type="radio" name="plan" value="${p.id}"${p.id === a.plan ? html` checked` : ""}><span>${Plans.planName(p, lang)}</span></label>`)}</div>
+    <div class="pills">${Plans.PLANS.map((p) => Kit.choice({ name: "plan", value: p.id, checked: p.id === a.plan, text: Plans.planName(p, lang) }))}</div>
     <div class="grid two">
       <label>${L(lang, "مدفوعة لحد", "Paid until")}<input type="date" name="until" value="${day(a.paid_until)}"></label>
       <label>${L(lang, "أو عدد شهور من النهارده", "Or months from today")}<input type="number" name="months" min="0" max="36" inputmode="numeric"></label>

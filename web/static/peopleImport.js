@@ -12,7 +12,7 @@
   var status = form.querySelector("[data-pg-status]");
   var button = form.querySelector("button[type=submit]");
   var box = document.createElement("div");
-  box.className = "xi-progress card stack";
+  box.className = "xi-progress ui-card stack";
   box.hidden = true;
   box.setAttribute("role", "status");
   var title = document.createElement("strong");
@@ -36,7 +36,7 @@
   function say(msg, bad) {
     if (!status) return;
     status.textContent = msg;
-    status.className = "card notice" + (bad ? " bad" : "");
+    status.className = "ui-notice info" + (bad ? " bad" : "");
     status.hidden = false;
   }
 

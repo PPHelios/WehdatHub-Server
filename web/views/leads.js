@@ -139,7 +139,7 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
     <p class="muted">${L(lang, "اللي الذكاء الاصطناعي يفهمه بيتملى في الخانات تحت؛ راجعه قبل الحفظ.", "What the AI understands fills the fields below; check it before saving.")}</p>
   </section>
   <section class="ui-card stack"><h2>${icon("leads", 18)} ${L(lang, "الليد", "Lead")}</h2>
-  <div class="pills" role="group" aria-label="${L(lang, "النوع", "Type")}">${Stages.KINDS.map((k) => html`<label class="pill"><input type="radio" name="kind" value="${k}"${chk((v.kind || "buyer") === k)}><span>${Stages.kindLabel(k, lang)}</span></label>`)}</div>
+  <div class="pills" role="group" aria-label="${L(lang, "النوع", "Type")}">${Stages.KINDS.map((k) => Kit.choice({ name: "kind", value: k, checked: (v.kind || "buyer") === k, text: Stages.kindLabel(k, lang) }))}</div>
   <div class="grid">
     ${phoneField(lang, { name: "phone1", label: L(lang, "الموبايل *", "Phone *"), value: v.phone1, required: true, bad: bad("phone1"), attrs: CHECK })}
     <label>${L(lang, "الاسم", "Name")}<input name="name" value="${v.name || ""}" maxlength="60"></label>

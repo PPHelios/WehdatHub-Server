@@ -72,11 +72,11 @@ function plansReadSection(lang, project, reading, query = {}) {
   const notice = err
     ? Kit.notice({ tone: "bad", text: html`${err[lang === "en" ? 1 : 0]}${query.plans_error === "ALLOWANCE" ? L(lang, ` محتاج ${Number(query.needed) || 0} وفاضل ${Number(query.left) || 0}.`, ` Needs ${Number(query.needed) || 0}, ${Number(query.left) || 0} left.`) : ""}` })
     : query.plans_saved
-      ? Kit.notice({ tone: "ok", text: html`${L(lang, `اتحفظ ${Number(query.plans_saved) || 0} نظام.`, `${Number(query.plans_saved) || 0} plan(s) saved.`)}${query.plans_failed ? html` ❌ ${L(lang, "مااتحفظش", "Not saved")}: ${String(query.plans_failed).slice(0, 200)}` : ""}` })
+      ? Kit.notice({ tone: "ok", text: html`${L(lang, `اتحفظ ${Number(query.plans_saved) || 0} نظام.`, `${Number(query.plans_saved) || 0} plan(s) saved.`)}${query.plans_failed ? html` ${icon("stop", 14)} ${L(lang, "مااتحفظش", "Not saved")}: ${String(query.plans_failed).slice(0, 200)}` : ""}` })
       : "";
   const preview = draft?.plans?.length
     ? html`<form method="post" action="${base}/plans/draft/apply" class="stack" data-plans-draft>
-    <p>🤖 ${L(lang, `أنظمة اتقرت من ${draft.file_name}. علّم اللي عايزه، عدّل لو محتاج، واحفظ.`, `Plans read from ${draft.file_name}. Tick the ones you want, edit if needed, and save.`)}</p>
+    <p>${icon("spark", 16)} ${L(lang, `أنظمة اتقرت من ${draft.file_name}. علّم اللي عايزه، عدّل لو محتاج، واحفظ.`, `Plans read from ${draft.file_name}. Tick the ones you want, edit if needed, and save.`)}</p>
     ${draft.plans.map((pl, i) => html`<fieldset data-draft-plan="${i}"><legend><label><input type="checkbox" name="pick" value="${i}" checked> ${pl.name}</label></legend>
       <div class="row">
         <label>${L(lang, "الاسم", "Name")} <input name="name_${i}" maxlength="80" value="${pl.name}"></label>
@@ -113,9 +113,9 @@ const val = (v) => (v === null || v === undefined ? "" : String(Number.isFinite(
 const pctText = (v) => (v === null || v === undefined ? "—" : `${Number(v)}%`);
 
 const STATUS = {
-  launching: ["🚀 إطلاق", "🚀 Launching"],
-  selling: ["🟢 متاح للبيع", "🟢 Selling"],
-  sold_out: ["⚪ اتباع بالكامل", "⚪ Sold out"]
+  launching: ["إطلاق", "Launching"],
+  selling: ["متاح للبيع", "Selling"],
+  sold_out: ["اتباع بالكامل", "Sold out"]
 };
 const KIND = {
   master_plan: ["المخطط العام", "Master plan"],

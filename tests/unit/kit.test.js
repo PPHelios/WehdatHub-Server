@@ -89,6 +89,14 @@ describe("kit lists and pages", () => {
     expect(s(K.chip({ text: "All", href: "/x", current: true, count: 0 }))).toBe('<a class="ui-chip" href="/x" aria-current="page">All <b>0</b></a>');
     expect(s(K.chip({ text: "Rent", pressed: true, name: "f", value: "rent" }))).toBe('<button type="button" class="ui-chip" aria-pressed="true" name="f" value="rent">Rent</button>');
   });
+  test("choice, icon button, file button and menu", () => {
+    expect(s(K.choice({ name: "kind", value: "buyer", checked: true, text: "Buyer" }))).toBe('<label class="ui-choice"><input type="radio" name="kind" value="buyer" checked><span>Buyer</span></label>');
+    expect(() => K.choice({ type: "select", name: "x", value: "y", text: "z" })).toThrow();
+    expect(s(K.iconButton({ label: "Remove", glyph: "trash", data: { remove: true } }))).toBe('<button type="button" class="ui-icon-btn" data-remove aria-label="Remove">[i]</button>');
+    expect(() => K.iconButton({ glyph: "trash" })).toThrow();
+    expect(s(K.fileButton({ label: "Upload", note: "(2)", input: "" }))).toBe('<label class="ui-btn quiet">Upload <span class="muted">(2)</span></label>');
+    expect(s(K.menu({ label: "More", items: "" }))).toBe('<details class="ui-menu"><summary class="ui-btn quiet">[i] More</summary><div class="ui-menu-list"></div></details>');
+  });
   test("errorPage", () => {
     expect(s(K.errorPage({ code: 404, title: "Not found", text: "Gone", action: "A", reportLink: { href: "/help", label: "Help" } }))).toBe('<section class="ui-error-page" data-error-page="404">[i]<p class="ui-error-code">404</p><h1>Not found</h1><p>Gone</p><div class="ui-form-actions is-center">A<a class="ui-btn quiet" href="/help">Help</a></div></section>');
   });
