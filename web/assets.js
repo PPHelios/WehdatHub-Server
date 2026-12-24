@@ -40,6 +40,7 @@ const FILES = {
   ...Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`landing/unit-${i}.webp`, path.join(STATIC_DIR, "landing", `unit-${i}.webp`)])),
   ...Object.fromEntries([
     ...Array.from({ length: 4 }, (_, i) => `demo-${i}`),
+    ...Array.from({ length: 4 }, (_, i) => `demo-${i}-s`),
     ...LANDING_SCREENS.flatMap(name => ["ar", "en"].map(lang => `${name}-${lang}`))
   ].map(name => [`landing/${name}.webp`, path.join(STATIC_DIR, "landing", `${name}.webp`)])),
   "landing/residence.webp": path.join(STATIC_DIR, "landing", "residence.webp"),
@@ -54,6 +55,7 @@ const FILES = {
   "landing/site.css": path.join(STATIC_DIR, "landing", "site.css"),
   "landing/site.js": path.join(STATIC_DIR, "landing", "site.js"),
   "landing/theme-init.js": path.join(STATIC_DIR, "landing", "theme-init.js"),
+  "landing/tags.js": path.join(STATIC_DIR, "landing", "tags.js"),
   "app.css": path.join(STATIC_DIR, "app.css"),
   "theme.js": path.join(STATIC_DIR, "theme.js"),
   // Written as parts in static/app/ and joined here (web/appScript.js).
