@@ -308,6 +308,12 @@ ${Kit.pager({ page: pageNo + 1, pages, lang, link: (n) => link({ page: n - 1 }) 
     if (out.error) return res.status(out.error === "not_found" ? 404 : 422).send(L(langOf(req), "راجع بيانات البلاغ.", "Check the report details."));
     return res.redirect(303, `/app/units/${encodeURIComponent(listing.code)}?reported=1`);
   });
+  web.get("/units/:code/wanted", async (req, res) => {
+    const { broker } = req.session;
+    const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
+    if (!listing || listing.status !== "active" || Authz.isDataEntry(broker)) return res.status(listing ? 200 : 404).type("html").send("");
+    return res.type("html").send(String(openRow(await wantedSection(pool, broker, listing, langOf(req), req.session.csrf))));
+  });
   web.get("/unit-reports", async (req, res) => {
     const lang = langOf(req);
     const { broker } = req.session;
@@ -782,7 +788,7 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
 <div class="unit-sections">
 ${openRow(priv, Boolean(req.query.private))}
 ${listing.listing_type === "rent" ? openRow(await leaseCard(req, broker, listing, lang), Boolean(req.query.lease || req.query.lease_tenant)) : ""}
-${listing.status === "active" && !Authz.isDataEntry(broker) ? openRow(await wantedSection(pool, broker, listing, lang, req.session.csrf)) : ""}
+${listing.status === "active" && !Authz.isDataEntry(broker) ? html`<div hx-get="/app/units/${encodeURIComponent(listing.code)}/wanted" hx-trigger="load" hx-swap="outerHTML" data-no-lock data-wanted></div>` : ""}
 </div>
 <nav class="unit-actions bottom-bar" id="unit-actions" aria-label="${L(lang, "إجراءات", "Actions")}">
   ${mainAction}

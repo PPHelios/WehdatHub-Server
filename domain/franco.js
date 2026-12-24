@@ -6,7 +6,7 @@ const LEXICON = {
   sha2a: "شقه", sha2et: "شقه", shaqa: "شقه", shaqqa: "شقه", shoa2: "شقه",
   owad: "غرف", odad: "غرف", ewad: "غرف", awad: "غرف", oda: "غرفه", oda2: "غرفه", ghorf: "غرف",
   fel: "في", fil: "في", fi: "في", fee: "في", fe: "في",
-  tagamo3: "التجمع", tagamoa: "التجمع", tagamo3: "التجمع",
+  tagamo3: "التجمع", tagamoa: "التجمع",
   ta7t: "تحت", fo2: "فوق", a2al: "اقل", akter: "اكتر", aktar: "اكتر",
   mo3ayna: "معاينه", mo3aynat: "معاينات", mo3ayanat: "معاينات", m3aynat: "معاينات", mo3aynet: "معاينات",
   naharda: "النهارده", nharda: "النهارده", elnaharda: "النهارده", bokra: "بكره", embare7: "امبارح", embarah: "امبارح",

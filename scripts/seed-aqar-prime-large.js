@@ -46,9 +46,16 @@ function draftOf(u, owner) {
   return d;
 }
 
-async function seedPeople(pool, agencyId, people) {
+/** `self` = the staging test phones: the first takes a broker's seat (its leads, showings and deals), the others get rows of their own. */
+async function seedPeople(pool, agencyId, people, self = []) {
   const byKey = {};
-  for (const p of people) {
+  for (const [i, phone] of self.entries()) {
+    const seat = i === 0 ? people.find((p) => p.key === "b1") : null;
+    const found = await pool.query("SELECT * FROM brokers WHERE agency_id = $1 AND phone_normalized = $2", [agencyId, phone]);
+    const row = found.rows[0] || (await pool.query("INSERT INTO brokers (agency_id, phone_number, name, role, preferred_lang, is_active) VALUES ($1, $2, $3, $4, 'en', true) RETURNING *", [agencyId, phone, i ? `Haytham ${i + 1}` : "Haytham", seat ? seat.role : "owner"])).rows[0];
+    if (seat) byKey[seat.key] = row;
+  }
+  for (const p of people.filter((x) => !byKey[x.key])) {
     const phone = `2${p.phone}`;
     const found = await pool.query("SELECT * FROM brokers WHERE agency_id = $1 AND phone_normalized = $2", [agencyId, phone]);
     if (found.rows.length) { byKey[p.key] = found.rows[0]; continue; }
@@ -62,10 +69,22 @@ async function seedPeople(pool, agencyId, people) {
   return byKey;
 }
 
+function distinctTitles(units) {
+  const seen = new Set();
+  for (const u of units.filter((x) => x.text.title)) {
+    const ar = /[؀-ۿ]/.test(u.text.title);
+    let title = u.text.title;
+    if (seen.has(title)) title = `${title} - ${u.area} ${ar ? "متر" : "sqm"}`;
+    for (let i = 2; seen.has(title); i++) title = `${u.text.title} - ${u.area} ${ar ? "متر" : "sqm"} (${i})`;
+    seen.add(title);
+    u.text.title = title;
+  }
+}
+
 /** 34 distinct random photo links; each unit takes 15 of them at random. */
 const IMAGE_URLS = Array.from({ length: 34 }, (_, i) => `https://picsum.photos/seed/aqp-${i + 1}/800/600`);
 
-async function seedLarge(pool, agencyId, { now = new Date() } = {}) {
+async function seedLarge(pool, agencyId, { now = new Date(), selfPhones = [] } = {}) {
   Seed.NOTIFY_OFF();
   const have = await pool.query("SELECT (SELECT count(*) FROM leads WHERE agency_id = $1)::int AS leads, (SELECT count(*) FROM listings WHERE agency_id = $1 AND code_norm LIKE 'AQP-%')::int AS units", [agencyId]);
   if (have.rows[0].leads || have.rows[0].units) throw new Error("The agency already has leads or AQP units: run scripts/reset-aqar-prime.js first.");
@@ -73,7 +92,7 @@ async function seedLarge(pool, agencyId, { now = new Date() } = {}) {
   const at = (ago, hour, min = 0) => Seed.cairoAt(now, ago, hour, min);
   // Something that already happened is never in the future: a time later than now moves back to just before now (same day).
   const past = (ago, hour, min = 0) => { const w = at(ago, hour, min); return w > now ? new Date(now.getTime() - 60000) : w; };
-  const brokers = await seedPeople(pool, agencyId, g.people);
+  const brokers = await seedPeople(pool, agencyId, g.people, selfPhones);
   const images = IMAGE_URLS;
 
   // Places first, so a compound is found by the area search.
@@ -86,6 +105,8 @@ async function seedLarge(pool, agencyId, { now = new Date() } = {}) {
   // Units, through the listing path. Data entry and brokers create them, as in real use.
   const creators = [...g.people.filter((p) => p.role === "broker"), ...g.people.filter((p) => p.role === "data_entry"), ...g.people.filter((p) => p.role === "team_lead")];
   let n = 0;
+  // Staging shows the titles to a person: no two units read the same. (The tests count the plain set.)
+  if (selfPhones.length) distinctTitles(g.units);
   for (const u of g.units) {
     const creator = brokers[creators[(n++ * 7) % creators.length].key];
     const ev = Rules.evaluate(L.composeFields({ draft: draftOf(u, g.owners[u.owner]), lang: u.text.title && /[؀-ۿ]/.test(u.text.title) ? "ar" : "en" }), { lang: "en" });
@@ -134,7 +155,7 @@ async function seedLarge(pool, agencyId, { now = new Date() } = {}) {
     const u = unitOf.get(d.unit);
     const price = u.cur === "USD" ? u.sale * 50 : u.cur === "EUR" ? u.sale * 55 : u.sale || u.rent * (u.rentPeriod === "yearly" ? 1 : 12);
     const r = await Deals.createDeal(pool, manager, { confirmDuplicate: true, confirmLeadSecondUnit: true,
-      leadKey: leadId[d.ref], unitCode: d.unit, price, mode: "pct", pct: d.pct, status: d.status === "cancelled" ? "pending" : d.status, closingBrokerId: brokers[d.closer].id, markSold: d.status === "signed" || d.status === "paid", notes: "Aqar Prime large test deal"
+      leadKey: leadId[d.ref], unitCode: d.unit, price, mode: "pct", pct: d.pct, status: d.status === "cancelled" ? "pending" : d.status, closingBrokerId: brokers[d.closer].id, markSold: d.status === "signed" || d.status === "paid", notes: selfPhones.length ? "Agreed after the second showing" : "Aqar Prime large test deal"
     }, { idemKey: `aqar-large-${d.ref}`, now: at(d.ago, 13) });
     if (r.error) throw new Error(`Deal for lead ${d.ref}: ${r.error}`);
     // A cancelled deal starts pending and is cancelled after, as in the app.
@@ -144,11 +165,11 @@ async function seedLarge(pool, agencyId, { now = new Date() } = {}) {
 
   // Campaigns: the five campaigns of the small set, each linked to the leads that came from its platform while it ran.
   let linked = 0;
-  for (const c of Seed.CAMPAIGNS) {
+  for (const c of Seed.CAMPAIGNS.map((x) => (selfPhones.length ? { ...x, name: x.name.replace("TikTok test", "TikTok short videos") } : x))) {
     const day = (ago) => cairoDay(at(ago, 12));
     const { rows } = await pool.query(
-      "INSERT INTO campaigns (agency_id, name, platform, start_date, end_date, cost_egp, note, created_by) VALUES ($1,$2,$3,$4,$5,$6,'Aqar Prime test campaign',$7) RETURNING id",
-      [agencyId, c.name, c.platform, day(c.from), day(c.to), c.cost, manager.id]
+      "INSERT INTO campaigns (agency_id, name, platform, start_date, end_date, cost_egp, note, created_by) VALUES ($1,$2,$3,$4,$5,$6,$8,$7) RETURNING id",
+      [agencyId, c.name, c.platform, day(c.from), day(c.to), c.cost, manager.id, selfPhones.length ? `${c.platform} campaign` : "Aqar Prime test campaign"]
     );
     for (const l of g.leads.filter((x) => x.source === c.platform && x.ago <= c.from && x.ago >= c.to)) {
       linked += (await pool.query("UPDATE leads SET campaign_id = $2 WHERE id = $1", [leadId[l.ref], rows[0].id])).rowCount;

@@ -214,7 +214,7 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     const TestRole = require("../lib/testRole");
     const b = req.session.broker;
     const real = b.test_real || b;
-    const testSwitch = TestRole.canSwitch(b) ? { roles: TestRole.ROLES, role: real.home_role || real.role, people: (real.test_people || []).filter((p) => p.id !== real.id), actingAs: b.test_real ? b.id : null, canView: TestRole.canView(b), viewing: TestRole.isViewing(req.token) } : null;
+    const testSwitch = TestRole.canSwitch(b) ? { roles: TestRole.ROLES, role: real.home_role || real.role, people: (real.test_people || []).filter((p) => p.id !== real.id), actingAs: b.test_real ? b.id : null, canView: TestRole.canView(b), viewing: TestRole.isViewing(req.token), staging: require("../lib/staging").isStaging(), refreshedAt: require("../lib/staging").isStaging() ? await require("../lib/staging").refreshedAt(pool) : null } : null;
     const rights = await require("../services/unitRights").rights(pool, b);
     const workspace = b.workspace || (b.agency_id ? await require("../lib/workspace").stateOf(pool, b.agency_id, { role: b.role }).catch(() => null) : null);
     const inviteRoles = workspace ? require("../domain/segments").inviteRolesFor(workspace, require("../services/team").ADD_ROLES) : [];
@@ -246,6 +246,17 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     const user = String(req.body?.user || "");
     TestRole.setActing(req.token, user === "me" ? null : user);
     return res.json({ ok: true });
+  });
+
+  api.post("/test-refresh", async (req, res) => {
+    if (!req.session) return res.status(401).json({ error: "unauthorized" });
+    const TestRole = require("../lib/testRole");
+    const Staging = require("../lib/staging");
+    const broker = req.session.broker.test_real || req.session.broker;
+    if (!Staging.isStaging() || !TestRole.canSwitch(broker)) return res.status(403).json({ error: "forbidden" });
+    TestRole.setActing(req.token, null);
+    await Staging.refresh(pool);
+    return res.json({ ok: true, refreshedAt: await Staging.refreshedAt(pool) });
   });
 
   api.post("/test-view", async (req, res) => {

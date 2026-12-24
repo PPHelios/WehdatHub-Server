@@ -8,7 +8,11 @@ node_modules
 .github
 .claude
 .claudeignore
-tests
+tests/*
+# The staging copy loads its sample data from these (lib/staging.js).
+!tests/fixtures
+tests/fixtures/*
+!tests/fixtures/aqar-prime
 test-results
 coverage
 qa

@@ -57,6 +57,7 @@ const FILES = {
   // Unsaved-changes bar for forms marked data-savebar (Settings).
   "saveBar.js": path.join(STATIC_DIR, "saveBar.js"),
   "voice.js": path.join(STATIC_DIR, "voice.js"),
+  "staging.js": path.join(STATIC_DIR, "staging.js"),
   // WhatsApp post import: the chat parser and matcher are the server's own pure files, run in the browser too.
   "zipread.js": path.join(STATIC_DIR, "zipread.js"),
   "chatparse.js": path.join(__dirname, "..", "domain", "chatParse.js"),
@@ -96,11 +97,10 @@ const FILES = {
   "pinreview.js": path.join(STATIC_DIR, "pinreview.js"),
   // Check all pins: the comparison runs in the page, 10 places at a time.
   "compare.js": path.join(STATIC_DIR, "compare.js"),
-  // Readex Pro (as in the app), self-hosted (CSP font-src 'self'): 400, 500, 600, 700.
-  "fonts/readex-400.woff2": path.join(STATIC_DIR, "fonts", "readex-400.woff2"),
-  "fonts/readex-500.woff2": path.join(STATIC_DIR, "fonts", "readex-500.woff2"),
-  "fonts/readex-600.woff2": path.join(STATIC_DIR, "fonts", "readex-600.woff2"),
-  "fonts/readex-700.woff2": path.join(STATIC_DIR, "fonts", "readex-700.woff2"),
+  // Readex Pro (as in the app), self-hosted (CSP font-src 'self'): one file per script, each holding every weight.
+  "fonts/readex-arabic.woff2": path.join(STATIC_DIR, "fonts", "readex-arabic.woff2"),
+  "fonts/readex-latin.woff2": path.join(STATIC_DIR, "fonts", "readex-latin.woff2"),
+  "fonts/readex-latin-ext.woff2": path.join(STATIC_DIR, "fonts", "readex-latin-ext.woff2"),
   "charts.js": path.join(STATIC_DIR, "charts.js"),
   "ui.css": path.join(STATIC_DIR, "ui.css"),
   "ui.js": path.join(STATIC_DIR, "ui.js"),
@@ -167,22 +167,36 @@ const LAZY = new Set(["heic2any.js", "leaflet.js", "leaflet.css", "protomaps-lea
 const hash = (buf) => crypto.createHash("sha256").update(buf).digest("hex").slice(0, 10);
 
 /** Loads every static file once: { files: name → { body, type, hash }, version, url(name), swSource }. */
+// Which characters each font file holds, so a page downloads only the ones it shows.
+const FONT_RANGES = {
+  arabic: "U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC,U+102E0-102FB,U+10E60-10E7E,U+10EC2-10EC4,U+10EFC-10EFF,U+1EE00-1EE03,U+1EE05-1EE1F,U+1EE21-1EE22,U+1EE24,U+1EE27,U+1EE29-1EE32,U+1EE34-1EE37,U+1EE39,U+1EE3B,U+1EE42,U+1EE47,U+1EE49,U+1EE4B,U+1EE4D-1EE4F,U+1EE51-1EE52,U+1EE54,U+1EE57,U+1EE59,U+1EE5B,U+1EE5D,U+1EE5F,U+1EE61-1EE62,U+1EE64,U+1EE67-1EE6A,U+1EE6C-1EE72,U+1EE74-1EE77,U+1EE79-1EE7C,U+1EE7E,U+1EE80-1EE89,U+1EE8B-1EE9B,U+1EEA1-1EEA3,U+1EEA5-1EEA9,U+1EEAB-1EEBB,U+1EEF0-1EEF1",
+  latin: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+  "latin-ext": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF",
+};
+
+// Style files are sent without their notes and indentation; the files in the repo keep both.
+const slimCss = (css) => css.replace(/("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|\/\*[\s\S]*?\*\//g, (all, quoted) => quoted || "").replace(/\n\s*/g, "\n");
+
 function loadAssets() {
   const files = {};
   for (const [name, file] of Object.entries(FILES)) {
     if (!fs.existsSync(file)) continue;
-    const body = fs.readFileSync(file);
+    let body = fs.readFileSync(file);
+    if (name.endsWith(".css") && !name.startsWith("leaflet")) body = Buffer.from(slimCss(body.toString("utf8")));
     files[name] = { body, type: TYPES[path.extname(name)] || "application/octet-stream", hash: hash(body) };
   }
   // The brand's colour tokens (domain/brand.js) and the Readex Pro faces (same as the app) at their versioned URLs, loaded before app.css.
-  const face = (w) => files[`fonts/readex-${w}.woff2`]
-    ? `@font-face { font-family: "Readex Pro"; font-style: normal; font-weight: ${w}; font-display: swap; src: url("/app/static/fonts/readex-${w}.woff2?v=${files[`fonts/readex-${w}.woff2`].hash}") format("woff2"); }\n`
-    : "";
+  const face = ([script, range]) => {
+    const font = files[`fonts/readex-${script}.woff2`];
+    return font
+      ? `@font-face { font-family: "Readex Pro"; font-style: normal; font-weight: 200 700; font-display: swap; src: url("/app/static/fonts/readex-${script}.woff2?v=${font.hash}") format("woff2"); unicode-range: ${range}; }\n`
+      : "";
+  };
   // The icon sprite (web/icons.js) has no file on disk; its hash is the same sha256 slice web/icons.js puts in the icon URLs.
   const sprite = Buffer.from(SPRITE);
   files["icons.svg"] = { body: sprite, type: TYPES[".svg"], hash: hash(sprite) };
   // brand.css is folded into app.css: one stylesheet request, tokens and faces first.
-  const brand = Buffer.from(cssTokens() + ARROWS + face(400) + face(500) + face(600) + face(700));
+  const brand = Buffer.from(cssTokens() + ARROWS + Object.entries(FONT_RANGES).map(face).join(""));
   for (const name of ["app.css", "landing/site.css"]) {
     const merged = Buffer.concat([brand, files[name].body]);
     files[name] = { body: merged, type: TYPES[".css"], hash: hash(merged) };

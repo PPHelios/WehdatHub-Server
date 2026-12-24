@@ -4,6 +4,7 @@
 "use strict";
 
 const TestRole = require("../../lib/testRole");
+const Staging = require("../../lib/staging");
 const { logOperation } = require("../../lib/db");
 
 function register(web, { pool }) {
@@ -28,6 +29,15 @@ function register(web, { pool }) {
     const user = String(req.body.user || "");
     TestRole.setActing(req.sid, user === "me" ? null : user);
     logOperation(pool, { agency_id: TestRole.homeAgencyOf(broker), broker_id: broker.id, operation_type: "test_act_as", metadata: { to: user === "me" ? null : user } });
+    return res.redirect(303, "/app/");
+  });
+
+  // Staging only: clear the sample data and load it again around today. Sign-ins stay.
+  web.post("/test-refresh", async (req, res) => {
+    const broker = req.session.broker.test_real || req.session.broker;
+    if (!Staging.isStaging() || !TestRole.canSwitch(broker)) return res.status(403).type("text/plain").send("Not available");
+    TestRole.setActing(req.sid, null); // the people are made again
+    await Staging.refresh(pool);
     return res.redirect(303, "/app/");
   });
 

@@ -67,8 +67,8 @@ ${manifest ? html`<link rel="manifest" href="/app/manifest.webmanifest">` : ""}
 <link rel="icon" href="${assets(BRAND.logo)}" type="image/svg+xml">
 <link rel="apple-touch-icon" href="${assets("icons/icon-192.png")}">
 ${scripts || theme ? html`<script src="${assets("theme.js")}"></script>
-` : ""}<link rel="preload" href="${assets("fonts/readex-400.woff2")}" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="${assets("fonts/readex-700.woff2")}" as="font" type="font/woff2" crossorigin>
+` : ""}<link rel="preload" href="${assets("fonts/readex-arabic.woff2")}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="${assets("fonts/readex-latin.woff2")}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${assets("app.css")}">
 <link rel="stylesheet" href="${assets("ui.css")}">
 ${head || ""}
@@ -81,10 +81,12 @@ ${scripts ? html`<script src="${assets("htmx.min.js")}" defer></script>
 <script src="${assets("ui.js")}" defer></script>
 <script src="${assets("board.js")}" defer></script>
 <script src="${assets("saveBar.js")}" defer></script>
-<script src="${assets("voice.js")}" defer></script>` : ""}
+<script src="${assets("voice.js")}" defer></script>
+${require("../lib/staging").isStaging() ? html`<script src="${assets("staging.js")}" defer></script>` : ""}` : ""}
 </head>
 <body${broker ? raw(' class="has-tabbar"') : ""}${aiOff.length ? raw(` data-ai-off="${aiOff.join(",")}" data-ai-off-hint="${lang === "en" ? "Switched off by your agency owner" : "مقفول من مالك الشركة"}"`) : ""}>
 ${broker ? html`<a class="skip-main" href="#main">${en ? "Skip to content" : "روح للمحتوى"}</a>` : ""}
+${stagingBar(lang)}
 ${broker || nav || langSwitch ? topBar({ broker, nav, help, lang, unread, tab }) : ""}
 ${broker && planBanner ? html`<div class="plan-banner plan-${planBanner.phase}" role="alert" data-plan-banner="${planBanner.phase}">${planBanner.text}${planBanner.url ? html` <a href="${planBanner.url}">${planBanner.cta}</a>` : ""}</div>` : ""}
 <main id="main"${["leads", "requests"].includes(nav) || path.split("?")[0] === "/app/compare" ? raw(' class="clients-workspace"') : ""}${broker ? raw(' tabindex="-1"') : ""}>${broker ? html`${pageBar({ nav, lang, tab, path, crm, hubTab: !crm && onHubTab(broker, path) })}${crm ? "" : hubTabs(broker, lang, path)}` : ""}${body}</main>
@@ -336,6 +338,24 @@ function testActForm(broker, lang) {
 }
 
 /** The brand name and mark that link home (translate="no": the product name is never machine-translated). */
+/** Test accounts: the way to the staging site (live), or the fresh-data button (staging; the way back is in the bar). */
+function stagingControls(lang) {
+  const en = lang === "en";
+  const Staging = require("../lib/staging");
+  const url = require("../lib/links").otherSiteUrl();
+  if (!Staging.isStaging()) return url ? html`<a class="staging-switch" href="${url}/app/" data-staging-switch>${en ? "Staging" : "التجربة"}</a>` : "";
+  return html`<form method="post" action="/app/test-refresh" class="test-role" data-confirm="${en ? "Delete the sample data and load it again around today? What you added here is lost." : "تمسح البيانات التجريبية وتحمّلها من جديد على تاريخ النهارده؟ أي حاجة ضفتها هنا هتتمسح."}"><button type="submit" class="staging-switch">${en ? "Refresh sample data" : "جدّد البيانات"}</button></form>`;
+}
+
+/** The coloured bar of the staging site, signed in or not. */
+function stagingBar(lang) {
+  const Staging = require("../lib/staging");
+  if (!Staging.isStaging()) return "";
+  const en = lang === "en";
+  const url = require("../lib/links").otherSiteUrl();
+  return html`<div class="staging-bar" data-staging-bar><span>${en ? "Staging: sample data" : "نسخة التجربة: بيانات للعرض"}</span>${url ? html`<a href="${url}/app/">${en ? "Back to main" : "ارجع للأساسي"}</a>` : ""}</div>`;
+}
+
 function brandLink(href, lang, { label = false } = {}) {
   const en = lang === "en";
   const { MARK } = require("./icons");
@@ -359,6 +379,7 @@ function topBar({ broker, nav, help = nav, lang, unread = 0, tab = null }) {
   <a class="desk-profile" href="/app/settings"><span>${Array.from(broker.name || "")[0]}</span>${broker.name}</a>` : ""}
   ${broker && TestRole.canSwitch(broker) ? testRoleForm(broker, lang) : ""}
   ${broker && TestRole.canSwitch(broker) ? testActForm(broker, lang) : ""}
+  ${broker && TestRole.canSwitch(broker) ? stagingControls(lang) : ""}
   ${broker ? screenTip(help, lang) : ""}
   ${themeToggle(lang)}
   ${broker

@@ -8,6 +8,7 @@ const HelperAnswers = require("./helperAnswers");
 const Viewings = require("./viewings");
 const { cairoDay, cairoMidnight, stageLabel, toCairoLocal } = require("../domain/leadStages");
 const Stages = require("../domain/leadStages");
+const Card = require("../domain/leadCard");
 const Authz = require("../lib/authz");
 const Segments = require("../domain/segments");
 const Vis = require("../lib/visibility");
