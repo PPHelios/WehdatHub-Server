@@ -116,13 +116,13 @@ new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){F.seen=true;show(cat())
 {
 const cv=$('#gl'),gl=cv.getContext('webgl2',{antialias:true,powerPreference:'high-performance'});
 /* ---- scroll: the nav's colour follows the page, with or without the city ---- */
-const chs=$$('.ch'),main=$('main'),nav=$('.nav'),short=matchMedia('(max-height:520px)');let nogl=false;
+const chs=$$('.ch'),main=$('main'),nav=$('.nav');
 function stage(){let v=0;for(const c of chs){const r=c.getBoundingClientRect(),i=+c.dataset.s;if(i&&r.top<innerHeight)v=i-1+clamp((innerHeight-r.top)/innerHeight);}return v}
-// Where the nav has its own background it turns cream only once the last chapter is under it, not when the sky does.
-function tint(){nav.classList.toggle('day',main.getBoundingClientRect().top<90);nav.classList.toggle('dawn',nogl||short.matches?chs[5].getBoundingClientRect().top<40:stage()>4.55)}
+// It turns cream once the last chapter is under it.
+function tint(){nav.classList.toggle('day',main.getBoundingClientRect().top<90);nav.classList.toggle('dawn',chs[5].getBoundingClientRect().top<40)}
 addEventListener('scroll',tint,{passive:true});addEventListener('resize',tint);
 // No WebGL, or the graphics context was lost: a still gradient with every step readable.
-function fallback(){nogl=true;document.body.classList.add('nogl');cv.hidden=$('#fx').hidden=true;tint()}
+function fallback(){document.body.classList.add('nogl');cv.hidden=$('#fx').hidden=true;tint()}
 const small=innerWidth<861,N=1400,clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),mix=(a,b,t)=>a+(b-a)*t,ss=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const river=x=>-3+Math.sin(x*.09)*4+x*.12;           // the Nile's line across the plan
