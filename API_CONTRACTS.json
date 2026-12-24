@@ -1707,7 +1707,9 @@
     },
     "lib/testRole.js": {
       "ROLES": "Array",
-      "CRM_ADMIN_PHONE": "String",
+      "adminPhone": [
+        "env"
+      ],
       "VIEW_OPEN": "Object",
       "VIEW_API_OPEN": "Object",
       "viewPostAllowed": ["method", "path"],

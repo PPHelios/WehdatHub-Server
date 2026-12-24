@@ -23,7 +23,7 @@ describe("demoLoginAccepted", () => {
   });
 
   test("refuses any other broker, even with the right code", () => {
-    expect(WebAuth.demoLoginAccepted(ENV, { ...DEMO, phone_normalized: "201055881114" }, "775544")).toBe(false);
+    expect(WebAuth.demoLoginAccepted(ENV, { ...DEMO, phone_normalized: "201011111111" }, "775544")).toBe(false);
   });
 
   test("refuses the demo phone in any other agency", () => {

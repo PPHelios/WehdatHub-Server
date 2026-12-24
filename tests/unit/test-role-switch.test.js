@@ -13,7 +13,7 @@ test("the test number in the test agency can switch", () => {
 test("nobody else can switch: another number, another agency, or the CRM admin number", () => {
   expect(TestRole.canSwitch({ ...me, phone_normalized: "201000000001" }, env)).toBe(false);
   expect(TestRole.canSwitch({ ...me, agency_id: "agency-real" }, env)).toBe(false);
-  expect(TestRole.canSwitch({ ...me, phone_normalized: "201055881114" }, { ...env, TEST_SWITCH_PHONE: "01055881114" })).toBe(false);
+  expect(TestRole.canSwitch({ ...me, phone_normalized: "201011111111" }, { ...env, TEST_SWITCH_PHONE: "01011111111", WHATSAPP_ALLOWED_NUMBER: "01011111111" })).toBe(false);
 });
 
 test("several test numbers can switch when TEST_SWITCH_PHONE is a comma list", () => {
