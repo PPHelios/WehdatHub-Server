@@ -155,7 +155,7 @@ async function requestsOf(db, agencyId, { limit = 10 } = {}) {
 /** Open requests with agency names (the owner page). */
 async function pendingRequests(db) {
   const { rows } = await db.query(
-    `SELECT r.id, r.credits, r.note, r.created_at, a.id AS agency_id, a.name AS agency_name, b.name AS broker_name
+    `SELECT r.id, r.credits, r.note, r.created_at, a.id AS agency_id, a.name AS agency_name, a.is_test, b.name AS broker_name
        FROM credit_requests r JOIN agencies a ON a.id = r.agency_id LEFT JOIN brokers b ON b.id = r.broker_id
       WHERE r.status = 'pending' ORDER BY r.created_at`
   );

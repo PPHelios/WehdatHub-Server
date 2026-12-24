@@ -148,10 +148,10 @@ describe("who may read", () => {
 describe("the owner's tab and CSV", () => {
   test("the tab shows the last run, row counts, the switches, the reports and 'not enough data' for small cells", async () => {
     const owner = await signIn(h, "admin");
-    const picked = await owner.agent.get(`/app/owner?an_agency=${h.AGENCY_A}`);
+    const picked = await owner.agent.get(`/app/owner?tab=more&section=market&an_agency=${h.AGENCY_A}`);
     expect(picked.text).toContain(">77<");
     await Collect.runOnce(h.pool, { now: new Date(), force: true });
-    const res = await owner.agent.get("/app/owner");
+    const res = await owner.agent.get("/app/owner?tab=more&section=market");
     expect(res.status).toBe(200);
     expect(res.text).toContain("data-analytics-status");
     expect(res.text).toContain("data-last-run");
@@ -207,7 +207,7 @@ describe("the owner's tab and CSV", () => {
     await enable(h.AGENCY_A);
     const owner = await signIn(h, "admin");
     const m = await signIn(h, "manager");
-    const pages = [(await owner.agent.get("/app/owner")).text, (await owner.agent.get(`/app/owner?an_agency=${h.AGENCY_A}`)).text, (await m.agent.get("/app/market")).text];
+    const pages = [(await owner.agent.get("/app/owner?tab=more&section=market")).text, (await owner.agent.get(`/app/owner?tab=more&section=market&an_agency=${h.AGENCY_A}`)).text, (await m.agent.get("/app/market")).text];
     for (const text of pages) {
       expect(text).not.toContain(SECRET_NAME);
       expect(text).not.toContain(SECRET_PHONE);

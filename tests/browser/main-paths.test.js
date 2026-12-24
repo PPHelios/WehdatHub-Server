@@ -101,7 +101,7 @@ test.each([["en", 1440, true], ["ar", 375, false]])("landing tour, audience and 
     await pg.goto(`${BASE}/?lang=${lang}`);
     await pg.click(".watch");
     await pg.click('#tour a[href="#gp"]');
-    await pg.waitForSelector("#gp .dev-sc.on iframe");
+    await pg.waitForFunction(() => document.querySelector("#gp .dev-sc.on .kv")?.shadowRoot?.querySelector(".ph"));
     expect(await pg.locator(".grp:visible").count()).toBe(1);
     await pg.click('#viewSeg [data-view="agency"]');
     expect(await pg.locator(".ai .lead:visible").textContent()).toMatch(/company owner|صاحب الشركة/);
@@ -1156,7 +1156,7 @@ test("platform owner can open daily report values and ordinary agency owner cann
     platform = await openAs("admin");
     const { pg } = platform;
     await pg.goto(BASE + "/app/owner?lang=en");
-    await pg.locator(".ui-owner-tabs .ui-tab-bar label", { hasText: "Health" }).click();
+    await pg.locator('[data-owner-tab="quality"]').click();
     await pg.locator('a[data-sub="daily"]').click();
     const chart = pg.locator('[data-chart="active_brokers"]');
     await chart.getByText("Daily values", { exact: true }).click();

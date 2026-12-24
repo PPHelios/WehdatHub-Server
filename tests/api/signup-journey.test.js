@@ -59,15 +59,15 @@ test("trial-options, Telegram solo signup, start link + contact, agency/owner/pl
   expect((await api("get", "/auth/trial-options")).body.waAvailable).toBe(false);
   const opts = await api("get", "/auth/trial-options?waCode=1");
   expect(opts.body).toMatchObject({ enabled: true, waAvailable: true });
-  const r = await signup({ name: "Nora", phone: "01022223333", tier: "solo", channel: "telegram" });
+  const r = await signup({ name: "Nora", phone: "01022223333", tier: "solo", channel: "telegram", source: "friend" });
   expect(r.status).toBe(200);
   const token = tokenOf(r.body.verifyUrl);
   await h.tgText(9001, `/start ${token}`);
   const out = await h.tg(9001, contact("+201022223333", 9001));
   expect(out.map((e) => e.text).join("\n")).toMatch(/\/app\/login\/confirm\?t=/);
 
-  const [a] = await h.query("SELECT id, name, plan, approval, pilot, trial_ends_at FROM agencies WHERE name = 'Nora'");
-  expect(a).toMatchObject({ plan: "trial", approval: "approved", pilot: false });
+  const [a] = await h.query("SELECT id, name, plan, approval, pilot, trial_ends_at, signup_source FROM agencies WHERE name = 'Nora'");
+  expect(a).toMatchObject({ signup_source: "friend", plan: "trial", approval: "approved", pilot: false });
   expect(Math.round((new Date(a.trial_ends_at) - Date.now()) / 86400000)).toBe(14);
   const brokers = await h.query("SELECT role, is_active, phone_normalized FROM brokers WHERE agency_id = $1", [a.id]);
   expect(brokers).toEqual([{ role: "owner", is_active: true, phone_normalized: "201022223333" }]);
@@ -167,7 +167,7 @@ test("markup in agency names is stored as typed and escaped where it is rendered
   resetConfig();
   try {
     const a = await signIn(h, "admin");
-    const board = (await a.agent.get("/app/owner?lang=en")).text;
+    const board = (await a.agent.get("/app/owner?lang=en&tab=more&section=signups")).text;
     expect(board).toContain("&lt;b&gt;X&lt;/b&gt;");
     expect(board).not.toContain("<b>X</b>");
   } finally {

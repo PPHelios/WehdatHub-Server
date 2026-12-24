@@ -6,6 +6,7 @@
 const Review = require("./searchReview");
 const Overview = require("./ownerOverview");
 const PlaceReview = require("./placeReview");
+const { notTest } = require("../lib/testAgencies");
 
 const DAY = 24 * 3600 * 1000;
 const ENDING_DAYS = 3;
@@ -49,13 +50,13 @@ async function collect(pool, { now = new Date(), period, agencies, ai, trials, l
   const since30 = new Date(now.getTime() - 30 * DAY).toISOString();
   const [errs, paid, renewed, search, places] = await Promise.all([
     one(
-      `SELECT (SELECT count(*)::int FROM (SELECT e.fingerprint FROM error_events e WHERE e.kind = 'error' AND e.created_at >= $1
+      `SELECT (SELECT count(*)::int FROM (SELECT e.fingerprint FROM error_events e WHERE e.kind = 'error' AND e.created_at >= $1 AND e.resolved_at IS NULL AND ${notTest("e.agency_id")}
                 GROUP BY e.fingerprint HAVING NOT EXISTS (SELECT 1 FROM error_events x WHERE x.kind = 'error' AND x.fingerprint = e.fingerprint AND x.created_at < $1)) f) AS new_errors,
-              (SELECT count(*)::int FROM error_events WHERE kind = 'report' AND resolved_at IS NULL) AS reports`,
+              (SELECT count(*)::int FROM error_events WHERE kind = 'report' AND resolved_at IS NULL AND ${notTest("error_events.agency_id")}) AS reports`,
       [since1]
     ),
-    pool.query("SELECT agency_id, sum(amount_egp)::float AS egp FROM payments WHERE status = 'confirmed' AND confirmed_at >= $1 GROUP BY agency_id", [since30]).then((r) => r.rows),
-    one("SELECT count(DISTINCT agency_id)::int AS n FROM payments WHERE kind = 'plan' AND status = 'confirmed' AND confirmed_at >= $1 AND confirmed_at < $2", [period.from, period.to]),
+    pool.query(`SELECT agency_id, sum(amount_egp)::float AS egp FROM payments WHERE status = 'confirmed' AND confirmed_at >= $1 AND ${notTest("payments.agency_id")} GROUP BY agency_id`, [since30]).then((r) => r.rows),
+    one(`SELECT count(DISTINCT agency_id)::int AS n FROM payments WHERE kind = 'plan' AND status = 'confirmed' AND confirmed_at >= $1 AND confirmed_at < $2 AND ${notTest("payments.agency_id")}`, [period.from, period.to]),
     Review.openCounts(pool),
     PlaceReview.counts(pool, since1)
   ]);
@@ -63,8 +64,8 @@ async function collect(pool, { now = new Date(), period, agencies, ai, trials, l
   const lastActive = new Map(ai.filter((a) => a.id).map((a) => [a.id, a.lastActive]));
   const paidEgp = new Map(paid.map((p) => [p.agency_id, p.egp]));
   const counts = {
-    payments: payments.length,
-    creditRequests: credits.requests.length,
+    payments: payments.filter((p) => !p.is_test).length,
+    creditRequests: credits.requests.filter((r) => !r.is_test).length,
     endingSoon: t.endingSoon,
     lapsed: lapsed.length,
     aiHigh: aiHighCount(ai, paidEgp, credits.fx),

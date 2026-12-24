@@ -35,10 +35,10 @@ const form = (over = {}) => ({ agency: "Nile Homes", logo: "https://example.com/
 
 test("only the CRM owner sees the new-agency form; others get the 404 page", async () => {
   const crm = await signIn(h, "admin");
-  expect((await crm.agent.get("/app/owner")).text).toContain('data-new-agency');
+  expect((await crm.agent.get("/app/owner?tab=more&section=new")).text).toContain('data-new-agency');
   await h.seedBroker("manager");
   const mgr = await signIn(h, "manager");
-  expect((await mgr.agent.get("/app/owner")).status).toBe(404);
+  expect((await mgr.agent.get("/app/owner?tab=more&section=new")).status).toBe(404);
   expect((await mgr.agent.post("/app/owner/agencies").type("form").send({ ...form(), _csrf: mgr.csrf })).status).toBe(404);
 });
 

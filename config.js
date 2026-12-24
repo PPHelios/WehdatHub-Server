@@ -213,7 +213,9 @@ function loadConfig(env = process.env) {
     },
     // The product owner's broker ids (OWNER_BROKER_IDS, comma-separated): only they see /app/owner (services/dashboards.js).
     owner: {
-      brokerIds: String(env.OWNER_BROKER_IDS || "").split(",").map((s) => s.trim().toLowerCase()).filter((s) => /^[0-9a-f-]{36}$/.test(s))
+      brokerIds: String(env.OWNER_BROKER_IDS || "").split(",").map((s) => s.trim().toLowerCase()).filter((s) => /^[0-9a-f-]{36}$/.test(s)),
+      // The phone apps' crash report page (Firebase console), linked from the owner's Quality screen. Empty = no link.
+      crashUrl: /^https:\/\/\S+$/.test(env.OWNER_CRASH_URL || "") ? env.OWNER_CRASH_URL : null
     },
     // The map (web/routes/map.js): the public address of the .pmtiles map file (Cloudflare R2). Empty = the Map page says it is not set up.
     map: {

@@ -11,14 +11,16 @@ const { withTransaction, logOperation } = require("../lib/db");
 const Vis = require("../lib/visibility");
 
 const DAY = 86400000;
-const ACTIONS = ["owner_plan", "owner_suspend", "owner_resume", "owner_announcement", "owner_founding", "owner_extra_seats", "owner_analytics"];
+const ACTIONS = ["owner_plan", "owner_suspend", "owner_resume", "owner_announcement", "owner_founding", "owner_extra_seats", "owner_analytics", "owner_test_mark", "owner_signup_source", "owner_problem", "owner_targets"];
 // The first agencies on the Founding Partner list (flag set here; the extras are operational: no setup fee, migration help).
 const FOUNDING_MAX = 20;
 
-/** Every approved or pending agency with its plan in force and its size. */
+/** Every approved or pending agency with its plan in force and its size. guided_pilot: a 14-day pilot the owner made (services/agencyCreate.js pilot14), nothing paid. */
 async function list(db, { now = new Date() } = {}) {
   const { rows } = await db.query(
-    `SELECT a.id, a.name, a.plan, a.paid_until, a.trial_ends_at, a.pilot, a.approval, a.created_at, a.signed_up_at, a.grace_extra_until, a.extra_seats, a.founding_partner, a.analytics_enabled, a.lock_until, a.locked_prices IS NOT NULL AS price_locked,
+    `SELECT a.id, a.name, a.plan, a.paid_until, a.trial_ends_at, a.pilot, a.approval, a.created_at, a.signed_up_at, a.grace_extra_until, a.extra_seats, a.founding_partner, a.analytics_enabled, a.is_test, a.lock_until,
+            COALESCE(a.signup_source, CASE WHEN a.referred_by IS NOT NULL THEN 'referral' END) AS signup_source,
+            (a.paid_until = a.signed_up_at + interval '336 hours' AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed')) IS TRUE AS guided_pilot, a.locked_prices IS NOT NULL AS price_locked,
             (SELECT p.months FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed' ORDER BY p.confirmed_at DESC NULLS LAST LIMIT 1) AS last_months,
             (SELECT min(p.created_at) FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'pending') AS pending_plan_at,
             a.crm_settings->>'suspended_at' AS suspended_at,
@@ -67,6 +69,24 @@ async function setPlan(db, owner, agencyId, { plan, months = null, until = null,
   require("../lib/planGuard").forget(agencyId);
   logOperation(db, { agency_id: agencyId, broker_id: owner.id, operation_type: "owner_plan", status: "success", metadata: { plan: p.id, paid_until: rows[0].paid_until, pilot: rows[0].pilot } });
   return { ok: true, agency: rows[0] };
+}
+
+/** Marks an agency as a test: it leaves every owner number (lib/testAgencies.js) and stays in the list. */
+async function setTest(pool, owner, agencyId, on) {
+  const { rowCount } = await pool.query("UPDATE agencies SET is_test = $2, updated_at = now() WHERE id = $1", [agencyId, Boolean(on)]);
+  if (!rowCount) return { error: "not_found" };
+  logOperation(pool, { agency_id: agencyId, broker_id: owner.id, operation_type: "owner_test_mark", status: "success", metadata: { on: Boolean(on) } });
+  return { ok: true };
+}
+
+/** Where the agency heard about us (services/trialSignup.js SOURCES); null clears it. */
+async function setSource(pool, owner, agencyId, source) {
+  const { SOURCES } = require("./trialSignup");
+  if (source !== null && !SOURCES.includes(source)) return { error: "invalid", field: "source" };
+  const { rowCount } = await pool.query("UPDATE agencies SET signup_source = $2, updated_at = now() WHERE id = $1", [agencyId, source]);
+  if (!rowCount) return { error: "not_found" };
+  logOperation(pool, { agency_id: agencyId, broker_id: owner.id, operation_type: "owner_signup_source", status: "success", metadata: { source } });
+  return { ok: true };
 }
 
 /** How many agencies are Founding Partners now: { used, max }. */
@@ -164,4 +184,4 @@ async function auditLog(db, { limit = 50 } = {}) {
   return rows;
 }
 
-module.exports = { ACTIONS, FOUNDING_MAX, foundingCount, setFounding, addExtraSeats, list, get, setPlan, suspend, resume, announce, auditLog };
+module.exports = { ACTIONS, setTest, setSource, FOUNDING_MAX, foundingCount, setFounding, addExtraSeats, list, get, setPlan, suspend, resume, announce, auditLog };

@@ -158,7 +158,7 @@ describe("reading a PDF", () => {
 
     let pageHtml = (await agent.get(`/app/catalogue/projects/${project.id}`)).text;
     expect(pageHtml).not.toContain("data-ai-read");
-    const owner = await agent.get("/app/owner");
+    const owner = await agent.get("/app/owner?tab=more&section=plans");
     expect(owner.text).toContain("price-reading");
     const sw = await agent.post(`/app/owner/price-reading/${admin.agency_id}`).type("form").send({ _csrf: csrf, enabled: "on", pages_month: "10" });
     expect(sw.status).toBe(200);

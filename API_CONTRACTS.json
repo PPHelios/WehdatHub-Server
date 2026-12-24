@@ -1481,6 +1481,7 @@
       "startLines": ["plan", "botPhone"]
     },
     "lib/opsDaily.js": {
+      "cairoDay": ["now"],
       "bucketOf": ["ms"],
       "percentileMs": ["counts", "p"],
       "record": ["pool", "opts"],
@@ -1792,6 +1793,8 @@
       "APP_EVENTS": "Set",
       "KEY_ACTIONS": "Array",
       "ACTIVE": "String",
+      "DID": "String",
+      "USED_EVENTS": "Array",
       "cleanBatch": ["body"],
       "record": ["pool", "params"],
       "track": ["pool"],
@@ -1900,6 +1903,10 @@
       "groupByDay": ["rows"]
     },
     "services/adminBoard.js": {
+      "activitySql": ["params"],
+      "lastUseSql": ["id", "owners", "who"],
+      "screenSpeed": ["pool", "since"],
+      "trialCohorts": ["pool", "since", "now"],
       "dailySeries": ["pool", "since", "now"],
       "TABS": "Array",
       "VIEWS": "Object",
@@ -2323,6 +2330,7 @@
       "isManager": ["b"],
       "brokerActivity": ["pool", "agencyId", "params"],
       "agencyDashboard": ["pool", "manager", "params"],
+      "demoRequests": ["pool"],
       "ownerDashboard": ["pool", "broker", "params"],
       "recoverySummary": ["pool", "manager", "params"],
       "weekStart": ["at"],
@@ -2737,6 +2745,8 @@
     },
     "services/ownerAgencies.js": {
       "ACTIONS": "Array",
+      "setTest": ["pool", "owner", "agencyId", "on"],
+      "setSource": ["pool", "owner", "agencyId", "source"],
       "FOUNDING_MAX": "Number",
       "foundingCount": ["db"],
       "setFounding": ["pool", "owner", "agencyId", "on"],
@@ -3209,6 +3219,7 @@
       "OLD_AFTER_DAYS": "Number"
     },
     "services/trialSignup.js": {
+      "SOURCES": "Array",
       "TOKEN_PREFIX": "String",
       "LOGIN_TOKEN_PREFIX": "String",
       "TTL_MS": "Number",
@@ -3357,6 +3368,7 @@
       "DIR": "String"
     },
     "web/assets.js": {
+      "LANDING_PAGES": "Array",
       "LANDING_SCREENS": "Array",
       "STATIC_DIR": "String",
       "FILES": "Object",
@@ -3415,9 +3427,7 @@
       "register": ["web", "params"]
     },
     "web/routes/adminBoard.js": {
-      "register": ["web", "params"],
-      "embed": ["pool", "lang", "params"],
-      "daysOf": ["v"]
+      "register": ["web", "params"]
     },
     "web/routes/assistant.js": {
       "register": ["web", "params"]
@@ -3663,10 +3673,73 @@
       "STATUS": "Object",
       "money": ["n", "lang"]
     },
+    "web/routes/ownerDashboard.js": {
+      "register": ["web", "params"]
+    },
+    "web/views/ownerPages.js": {
+      "hrefOf": ["target"],
+      "agencyTags": ["a", "lang"],
+      "kpiTiles": ["kpis", "lang"],
+      "needsCard": ["needs", "lang"],
+      "trendCard": ["trend", "lang"],
+      "FILTERS": "Array",
+      "agencies": ["params", "params", "lang"],
+      "pendingCard": ["items", "lang", "params"],
+      "paymentWhat": ["p", "lang"],
+      "money": ["d", "lang"],
+      "problemCard": ["p", "lang", "back"],
+      "problemsHref": ["kind", "state"],
+      "problems": ["params", "params", "lang"],
+      "growth": ["d", "lang"],
+      "quality": ["d", "lang"],
+      "moreList": ["lang"],
+      "moreTitle": ["key", "lang"],
+      "targetsCard": ["targets", "lang", "params"]
+    },
+    "web/views/ownerAgency.js": {
+      "insightSections": ["a", "lang"],
+      "teamCard": ["team", "people", "lang"],
+      "controls": ["a", "lang", "founding"]
+    },
+    "web/views/ownerSections.js": {
+      "newAgencySection": ["lang"],
+      "forwardingSection": ["f", "lang"],
+      "appFixesSection": ["state", "lang"],
+      "whatsappAuthSection": ["w", "lang"],
+      "signupSettingsSection": ["signup", "lang"],
+      "signupSections": ["b", "lang"],
+      "paymentSettingsSection": ["params", "lang"],
+      "readingSection": ["rows", "lang"],
+      "intakeBanner": ["rows", "lang"],
+      "intakeSection": ["t", "lang", "params"],
+      "referralsSection": ["r", "lang"],
+      "stuckSection": ["pg", "lang"],
+      "creditRequestsSection": ["requests", "lang"],
+      "creditsSection": ["o", "lang"],
+      "announceSection": ["pg", "lang"],
+      "demosSection": ["demos", "lang"],
+      "legacyTrialsSection": ["trials", "lang"],
+      "jobsSection": ["jobs", "late", "lang"],
+      "deliverySection": ["dv", "lang"]
+    },
+    "web/views/ownerText.js": {
+      "T": ["lang", "key", "slots"],
+      "word": ["lang", "group", "id"],
+      "num": ["v"],
+      "egp": ["lang", "v"],
+      "counted": ["lang", "n", "noun"],
+      "dayText": ["lang", "at"],
+      "shortDay": ["lang", "day"],
+      "monthText": ["lang", "month", "size"],
+      "planName": ["lang", "id"],
+      "reasonText": ["lang", "r"],
+      "kpiText": ["k", "lang"],
+      "TONES": "Object",
+      "PCT_TARGETS": "Set"
+    },
     "web/views/ownerCharts.js": {
-      "weekly": ["weeks", "lang"],
+      "pair": ["rows", "series", "params"],
       "planMix": ["agencies", "lang"],
-      "aiCost": ["agencies", "lang"],
       "deliveryFailures": ["days", "lang"]
     },
     "web/views/charts.js": {
@@ -3994,6 +4067,7 @@
       "monthPeriods": ["en", "window", "link"],
       "amountBar": ["label", "value", "peak"],
       "kpi": ["params"],
+      "metricTile": ["params"],
       "card": ["params"],
       "seg": ["label", "items", "current", "params"],
       "table": ["params"],
@@ -4076,24 +4150,19 @@
     "web/views/ownerBar.js": {
       "TABS": "Array",
       "SUBS": "Object",
+      "tabTitle": ["lang", "tab"],
       "ownerBar": ["lang", "active"],
+      "homeOf": ["board"],
       "subRow": ["lang", "tab", "sub", "days", "agency"],
       "boardLink": ["tab", "days", "agency"]
     },
     "services/ownerOverview.js": {
+      "agencyValue": ["a"],
       "everyMsByName": [],
       "MIN": "Object",
-      "rate": ["part", "whole", "min"],
-      "funnel": ["rows", "params"],
       "dormant": ["agencies", "now", "lastActive"],
       "monthlyValue": ["agencies"],
-      "newVsRecurring": ["rows", "now"],
-      "overdueJobs": ["jobs", "now", "everyMs"],
-      "searchInsights": ["params"],
-      "load": ["pool", "params"]
-    },
-    "web/views/ownerOverview.js": {
-      "rows": ["lang", "ov", "where"]
+      "overdueJobs": ["jobs", "now", "everyMs"]
     },
     "services/ownerNeeds.js": {
       "trialStats": ["trials", "now"],
@@ -4101,11 +4170,6 @@
       "inboxRows": ["counts"],
       "collect": ["pool", "params"],
       "ORDER": "Array"
-    },
-    "web/views/ownerNeeds.js": {
-      "trialTiles": ["t", "lang"],
-      "needsCard": ["rows", "lang"],
-      "ROWS": "Object"
     },
     "domain/campaigns.js": {
       "PLATFORMS": "Array",
@@ -4275,6 +4339,74 @@
     },
     "web/routes/beacon.js": {
       "register": ["router", "params"]
+    },
+    "lib/testAgencies.js": {
+      "notTest": ["col"]
+    },
+    "lib/uptime.js": {
+      "uptimeJob": [],
+      "uptime": ["pool", "params"]
+    },
+    "api/platformOwner.js": {
+      "register": ["api", "params"]
+    },
+    "services/ownerToday.js": {
+      "KPIS": "Object",
+      "LABELS": "Object",
+      "NEED_TARGETS": "Object",
+      "toneOf": ["params"],
+      "trialResult": ["list", "from", "to"],
+      "targets": ["pool"],
+      "saveTargets": ["pool", "owner", "input"],
+      "settings": ["pool"],
+      "snapshot": ["pool", "params"],
+      "needs": ["pool", "rows", "params"],
+      "load": ["pool", "params"],
+      "summaryText": ["params", "lang"],
+      "summarySlot": ["now"],
+      "sendSummary": ["pool", "params"],
+      "summaryJob": []
+    },
+    "services/ownerInsight.js": {
+      "LIMITS": "Object",
+      "NOT_IGNORED": "String",
+      "FILTERS": "Object",
+      "sourceOf": ["a"],
+      "judge": ["a", "use", "now"],
+      "rows": ["pool", "params"],
+      "list": ["pool", "params"],
+      "insight": ["pool", "agencyId", "params"]
+    },
+    "services/ownerMoney.js": {
+      "shiftMonth": ["month", "n"],
+      "monthOf": ["now"],
+      "payingNow": ["rows"],
+      "movement": ["before", "after"],
+      "months": ["pool", "rows", "params"],
+      "firstMonth": ["pool"],
+      "trend": ["pool", "kept", "params"],
+      "load": ["pool", "params"],
+      "saveMonth": ["pool", "params"],
+      "monthsJob": []
+    },
+    "services/ownerGrowth.js": {
+      "funnel": ["pool", "now"],
+      "staying": ["pool", "now"],
+      "sources": ["pool", "now"],
+      "lost": ["kept", "rows", "now"],
+      "load": ["pool", "params"]
+    },
+    "services/ownerQuality.js": {
+      "peopleTrend": ["pool", "now"],
+      "load": ["pool", "params"]
+    },
+    "services/ownerProblems.js": {
+      "ERROR_DAYS": "Number",
+      "MAX": "Number",
+      "STATES": "Array",
+      "list": ["pool", "params"],
+      "counts": ["pool", "params"],
+      "setState": ["pool", "owner", "params"]
     },
     "services/commissionView.js": {
       "VIEWS": "Array",

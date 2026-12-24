@@ -25,34 +25,34 @@ afterAll(async () => {
   await closeHarness();
 });
 
-const foot = (t, k) => (t.match(new RegExp(`data-pager="${k}">.*?</div>`, "s")) || [""])[0];
+const foot = (t, k) => (t.match(new RegExp(`data-pager="${k}".*?</nav>`, "s")) || [""])[0];
 const rows = (t) => (t.match(/data-agency-row="/g) || []).length;
 
 test("agencies: 25 a page, range text, next link keeps tab and other params", async () => {
-  const p1 = (await agent.get("/app/owner?lang=en&period=7d")).text;
+  const p1 = (await agent.get("/app/owner?tab=agencies&lang=en&period=7d")).text;
   expect(rows(p1)).toBe(25);
-  expect(p1).toContain("Showing 1–25 of 30");
-  expect(foot(p1, "ag")).toMatch(/data-pager-next href="[^"]*tab=agencies[^"]*ag_page=2[^"]*#agencies"/);
+  expect(p1).toContain("1 / 2");
+  expect(foot(p1, "ag")).toMatch(/href="[^"]*tab=agencies[^"]*ag_page=2[^"]*#agencies"/);
   expect(p1).toContain("period=7d");
-  expect(foot(p1, "ag")).not.toContain("data-pager-prev");
+  expect(foot(p1, "ag")).not.toContain("is-prev");
   const p2 = (await agent.get("/app/owner?lang=en&ag_page=2&tab=agencies")).text;
   expect(rows(p2)).toBe(5);
-  expect(p2).toContain("Showing 26–30 of 30");
-  expect(foot(p2, "ag")).toContain("data-pager-prev");
-  expect(foot(p2, "ag")).not.toContain("data-pager-next");
-  expect(p2).toContain("Agencies (30)");
+  expect(p2).toContain("2 / 2");
+  expect(foot(p2, "ag")).toContain("is-prev");
+  expect(foot(p2, "ag")).not.toContain("is-next");
+  expect(p2).toContain("All (30)");
 });
 
-test("bad or huge page numbers clamp; Arabic shows the Arabic range", async () => {
-  expect(rows((await agent.get("/app/owner?ag_page=abc")).text)).toBe(25);
-  expect(rows((await agent.get("/app/owner?ag_page=-4")).text)).toBe(25);
-  const last = (await agent.get("/app/owner?ag_page=9999")).text;
+test("bad or huge page numbers clamp, in Arabic too", async () => {
+  expect(rows((await agent.get("/app/owner?tab=agencies&ag_page=abc")).text)).toBe(25);
+  expect(rows((await agent.get("/app/owner?tab=agencies&ag_page=-4")).text)).toBe(25);
+  const last = (await agent.get("/app/owner?tab=agencies&ag_page=9999")).text;
   expect(rows(last)).toBe(5);
-  expect((await agent.get("/app/owner?ag_page=2&lang=ar")).text).toContain("عرض 26–30 من 30");
+  expect((await agent.get("/app/owner?tab=agencies&ag_page=2&lang=ar")).text).toContain("2 / 2");
 });
 
 test("a short list shows no pager", async () => {
-  const t = (await agent.get("/app/owner")).text;
+  const t = (await agent.get("/app/owner?tab=more&section=stuck")).text;
   expect(t).not.toContain('data-pager="err"');
   expect(t).not.toContain('data-pager="stuck"');
 });

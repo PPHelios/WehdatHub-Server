@@ -29,9 +29,8 @@ test("only the owner sees and uses the agency controls", async () => {
   expect((await b.agent.get(`/app/owner/agencies/${h.AGENCY_B}`)).status).toBe(404);
   expect((await b.agent.post(`/app/owner/agencies/${h.AGENCY_B}/suspend`).type("form").send({ _csrf: b.csrf })).status).toBe(404);
   const { agent, csrf } = await signIn(h, "admin");
-  const home = await agent.get("/app/owner");
-  expect(home.text).toContain(`/app/owner/agencies/${h.AGENCY_B}`);
-  expect(home.text).toContain('id="announce"');
+  expect((await agent.get("/app/owner?tab=agencies")).text).toContain(`/app/owner/agencies/${h.AGENCY_B}`);
+  expect((await agent.get("/app/owner?tab=more&section=announce")).text).toContain('id="announce"');
 
   // Plan: Agency plan for 3 months, logged.
   const plan = await agent.post(`/app/owner/agencies/${h.AGENCY_B}/plan`).type("form").send({ _csrf: csrf, plan: "agency", months: "3" });

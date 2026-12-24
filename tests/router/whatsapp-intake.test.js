@@ -252,7 +252,7 @@ test("the owner's switch: chosen phones, off, everyone, at once; it wins over th
   process.env.OWNER_BROKER_IDS = h.BROKERS.admin.id;
   resetConfig();
   const { agent } = await signIn(h, "admin");
-  const page = (await agent.get("/app/owner?lang=en&tab=agencies")).text;
+  const page = (await agent.get("/app/owner?lang=en&tab=more&section=settings")).text;
   expect(page).toContain('id="whatsapp-forwarding"');
   expect(page).toMatch(/name="mode" value="off" checked/);
   const _csrf = csrfOf(page);

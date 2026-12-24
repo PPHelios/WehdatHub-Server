@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="__LANG__" dir="__DIR__" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<meta name="description" content="__DESCRIPTION__">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#08251f">
+<link rel="icon" href="__ICON__">
+<link rel="apple-touch-icon" href="__TOUCH_ICON__">
+<link rel="stylesheet" href="__CSS__">
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div id="fx" aria-hidden="true"><svg></svg></div>
+
+<header class="nav">
+  <a class="logo" href="#top"><svg viewBox="10 18 134 134" aria-hidden="true"><g fill="currentColor"><path d="M10 20 32 55v95H10zM38 95l22-25v80H38zM94 70l22 25v55H94zM122 55l22-35v130h-22z"/></g><path fill="#c29741" d="M66 62l22-27v115H66z"/></svg><span data-en="WehdatHub">وحدات هب</span></a>
+  <a class="l" href="#journey" data-en="How it works">بيشتغل إزاي</a>
+  <a class="l" href="#app" data-en="Features">المميزات</a>
+  <a class="l" href="#plans" data-en="Pricing">الأسعار</a>
+  <button class="lang" id="lang" lang="en">EN</button>
+  <a class="btn" data-try href="#start" data-en="Try it free">جرّب ببلاش</a>
+</header>
+
+<section class="ch hero" id="top" data-s="0"><div class="in"><div class="sheet">
+  <h1 data-en="Say it once.
+All your units answer.">قولها بصوتك.
+كل وحداتك ترد عليك.</h1>
+  <p data-en="WehdatHub keeps an Egyptian broker's units, leads and viewings in one place, and finds the right one from a sentence.">وحدات هب بيجمع وحداتك والليدز والمعاينات في مكان واحد، ويطلّعلك المناسب من جملة واحدة بالمصري.</p>
+  <div class="ask" id="ask">
+    <div class="say"><button class="mic" id="mic" aria-label="شغّل المثال"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><div><div id="q"></div><div id="res" role="status"></div></div></div>
+    <div class="tries" id="tries"></div>
+  </div>
+  <div class="row"><a class="btn" data-try href="#start" data-en="Try it free">جرّب ببلاش</a><a class="btn q" href="#journey" data-en="Follow one flat's journey">تابع رحلة شقة واحدة</a></div>
+  <p class="note" data-en="Sample data. In the app you speak; here, pick a sentence.">بيانات للتجربة. في التطبيق بتتكلم، وهنا اختار جملة.</p>
+</div></div></section>
+
+<section class="ch" id="journey" data-s="1"><div class="in"><div class="sheet">
+  <h2 data-en="A WhatsApp message becomes a unit">رسالة واتساب بقت وحدة</h2>
+  <p data-en="Share it to the app. Price, size and place are picked out for you, and nothing is saved until you check it.">شيّرها مع التطبيق. السعر والمساحة والمكان بيطلعوا لوحدهم، ومفيش حاجة تتحفظ قبل ما تراجعها.</p>
+  <div class="card"><div class="msg" id="msg"></div><ul class="fields" id="fields"></ul></div>
+</div></div></section>
+
+<section class="ch" data-s="2"><div class="in"><div class="sheet">
+  <h2 data-en="Three clients were already waiting for it">وفيه ٣ عملاء مستنيينها أصلًا</h2>
+  <p data-en="Save what a client wants once. When a matching unit comes in, you get the alert and send the link.">سجّل طلب العميل مرة واحدة. أول ما تنزل وحدة مناسبة يجيلك تنبيه، وتبعتله اللينك.</p>
+  <div class="card"><ul class="steps" id="clients"></ul></div>
+</div></div></section>
+
+<section class="ch" data-s="3"><div class="in"><div class="sheet">
+  <h2 data-en="No lead is left without an owner">مفيش ليد من غير صاحب</h2>
+  <p data-en="A Facebook lead reaches a broker with a countdown. If your company turns on reassignment, a late one moves to a colleague.">ليد فيسبوك يوصل لبروكر ومعاه وقت محدد. ولو شركتك مفعّلة التحويل، المتأخر يروح لزميله.</p>
+  <div class="card"><ul class="steps" id="lead"></ul></div>
+</div></div></section>
+
+<section class="ch" data-s="4"><div class="in"><div class="sheet">
+  <h2 data-en="Now see the whole company">ودلوقتي شوف الشركة كلها</h2>
+  <p data-en="The same units and deals, stacked by broker. Gold means the monthly target is reached, so you know who to thank and who needs help.">نفس الوحدات والصفقات، متجمّعة لكل بروكر. الدهبي وصل لتارجت الشهر، فتعرف تشكر مين وتساعد مين.</p>
+</div></div></section>
+
+<section class="ch end" data-s="5"><div class="in"><div class="sheet">
+  <h2 data-en="Tomorrow morning, start from here">بكرة الصبح ابدأ من هنا</h2>
+  <p data-trial data-en="14 days free, no bank card. Bring your units from WhatsApp or Excel.">١٤ يوم ببلاش من غير كارت بنكي. هات وحداتك من واتساب أو إكسيل.</p>
+  <div class="row"><a class="btn" data-try href="#start" data-en="Try it free">جرّب ببلاش</a><a class="btn q" href="#plans" data-en="See prices">شوف الأسعار</a></div>
+</div></div></section>
+
+<main>
+<section class="all" id="app"><div class="wrap">
+  <div class="top2"><h2 data-en="Everything it does">كل اللي بيعمله</h2><div class="seg" id="who"></div></div>
+  <div class="seg" id="cats"></div>
+  <div class="fg"><div><div class="pick" id="flist"></div><p class="also" id="also"></p></div><div class="stage" id="stage"></div></div>
+  <details class="more"><summary data-en="All 20 feature pages">صفحات المميزات كلها (٢٠)</summary><div class="cols">__FEATURES__</div></details>
+</div></section>
+<section class="plans" id="plans"><div class="wrap">
+  <h2 data-en="Clear prices, whatever your size">أسعار واضحة على قد حجمك</h2>
+  <div class="tbl" id="tbl"></div>
+</div></section>
+<section><div class="wrap faq"><h2 data-en="Before you start">قبل ما تبدأ</h2><div id="faq"></div></div></section>
+<section class="last" id="start"><h2 data-en="Your first unit takes one sentence">أول وحدة محتاجة جملة واحدة</h2><div class="row"><a class="btn" data-try href="/app/signup" data-en="Try it free">جرّب ببلاش</a><a class="btn q" data-book href="/#book" data-en="Book a demo for your company">احجز عرض لشركتك</a></div></section>
+</main>
+<footer><div class="wrap"><span>WehdatHub © 2026</span><a href="/" data-en="Main page">الصفحة الرئيسية</a><a href="/privacy" data-en="Privacy">الخصوصية</a><a href="/terms" data-en="Terms">الشروط</a><span data-en="Screens show sample data">الشاشات ببيانات للتجربة</span></div></footer>
+<script type="application/json" id="wh-data">__DATA__</script>
+<script src="__KIT__" defer></script>
+<script src="__JS__" defer></script>
+</body></html>

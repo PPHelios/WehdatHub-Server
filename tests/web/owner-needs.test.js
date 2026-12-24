@@ -28,17 +28,16 @@ const asPlatformOwner = async () => {
   resetConfig();
   return signIn(h, "admin");
 };
-const tile = (html, key) => (html.match(new RegExp(`data-trial-tile="${key}"[\\s\\S]*?ui-kpi-val">(\\d+)<`)) || [])[1];
+const count = (html, filter) => (html.match(new RegExp(`data-filter="${filter}"[^>]*>[\\s\\S]*?(\\d+)\\s*<`)) || [])[1];
 
-test("quiet day: the tiles show zero on Overview and Agencies, and the inbox says nothing needs the owner", async () => {
+test("quiet day: the inbox says nothing needs the owner and no agency is on a trial", async () => {
   const s = await asPlatformOwner();
   const page = await s.agent.get("/app/owner?lang=en");
   expect(page.status).toBe(200);
-  expect(page.text.match(/id="trial-tiles"/g)).toHaveLength(2);
-  expect(tile(page.text, "on-trial")).toBe("0");
   expect(page.text).toContain('id="owner-inbox"');
-  expect(page.text).toContain("Nothing needs you");
+  expect(page.text).toContain("Nothing is waiting for you.");
   expect(page.text).not.toMatch(/data-need="/);
+  expect(count((await s.agent.get("/app/owner?tab=agencies&lang=en")).text, "trial")).toBe("0");
 });
 
 test("a trial agency counts as on trial and ending soon, and a waiting payment gets one row with a link", async () => {
@@ -46,19 +45,18 @@ test("a trial agency counts as on trial and ending soon, and a waiting payment g
   await h.query("INSERT INTO payments (agency_id, kind, plan, months, amount_egp, reference, status) VALUES ($1, 'plan', 'office', 1, 199, 'NEEDS-1', 'pending')", [h.AGENCY_A]);
   const s = await asPlatformOwner();
   const page = (await s.agent.get("/app/owner?lang=en")).text;
-  expect(tile(page, "on-trial")).toBe("1");
-  expect(tile(page, "ending")).toBe("1");
-  expect(tile(page, "ended")).toBe("0");
-  expect(page).toMatch(/data-need="payments"[\s\S]*?href="\/app\/owner\?tab=money#payments"[\s\S]*?<b dir="ltr">1<\/b>/);
+  expect(count((await s.agent.get("/app/owner?tab=agencies&lang=en")).text, "trial")).toBe("1");
+  expect(page).toMatch(/data-need="endingSoon"/);
+  expect(page).toMatch(/data-need="payments"[\s\S]*?href="\/app\/owner\?tab=money"[\s\S]*?<b dir="ltr">1<\/b>/);
   expect(page).not.toMatch(/data-need="stuck"/);
-  expect(page).not.toContain("Nothing needs you");
+  expect(page).not.toContain("Nothing is waiting for you.");
 });
 
-test("Arabic page: the same tiles and inbox in Egyptian Arabic", async () => {
+test("Arabic page: the inbox in Egyptian Arabic", async () => {
   const s = await asPlatformOwner();
   const page = (await s.agent.get("/app/owner?lang=ar")).text;
-  expect(page).toContain("محتاج منك");
-  expect(page).toContain("مفيش حاجة محتاجاك دلوقتي");
+  expect(page).toContain("محتاجينك");
+  expect(page).toContain("مفيش حاجة مستنياك دلوقتي.");
 });
 
 test("waiting search words add an inbox row but no second Search review link", async () => {

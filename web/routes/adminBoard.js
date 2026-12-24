@@ -23,9 +23,8 @@ const TAB_LABELS = {
   health: ["الصحة والاستيراد", "Health and import"],
   content: ["المحتوى", "Content"]
 };
-// The five views across the top; each opens on its first tab and lists the others as a second row.
-// Where each stored tab now lives in the owner's flat bar: [owner tab, sub-tab in Money/Health or ""].
-const HOME = { overview: ["overview", ""], operations: ["overview", ""], agencies: ["agencies", ""], money: ["money", "costs"], ai: ["money", "ai"], health: ["health", "daily"], performance: ["health", "performance"], search: ["health", "search"], content: ["admin", ""] };
+// Where each stored tab sits in the owner page: [its tab, sub-tab] (web/views/ownerBar.js SUBS).
+const HOME = Object.fromEntries(AdminBoard.TABS.map((tab) => [tab, Bar.homeOf(tab)]));
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const num = (n) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -169,14 +168,6 @@ const PERIOD_LABEL = (lang) => ({ 1: L(lang, "آخر ٢٤ ساعة", "Last 24 ho
 /** Last-updated line plus the small refresh button (posts to /owner/board/refresh). */
 const refreshForm = (lang, csrf, tab, days, stored) => html`<form method="post" action="/app/owner/board/refresh" class="ui-refresh"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="tab" value="${tab}"><input type="hidden" name="days" value="${days}">${UI.ghostButton(L(lang, "حدّث", "Refresh"))}<span class="ui-muted">${L(lang, "آخر تحديث", "Last updated")}: <time>${stored ? when(stored.computedAt) : L(lang, "أبدًا", "never")}</time></span></form>`;
 
-/** A stored board tab as a card inside the owner page (Overview, Agencies, Admin); numbers come from the same stored results. */
-async function embed(pool, lang, { tab, ownerTab, days = 7, csrf }) {
-  days = AdminBoard.PERIODS.includes(Number(days)) ? Number(days) : 7;
-  const stored = await AdminBoard.readTab(pool, tab, days);
-  const chips = UI.periods(L(lang, "الفترة", "Period"), AdminBoard.PERIODS.map((d) => [`/app/owner?tab=${ownerTab}&days=${d}`, PERIOD_LABEL(lang)[d], d === days, { period: d }]));
-  return html`<section class="ui-card" data-board="${tab}"><h2>${L(lang, TAB_LABELS[tab][0], TAB_LABELS[tab][1])}</h2>${chips}${refreshForm(lang, csrf, tab, days, stored)}${stored ? tabBody(tab, stored.data, lang, { days }) : html`<p class="muted">${L(lang, "الرقم لسه متحسبش. دوس تحديث.", "Not computed yet. Press refresh.")}</p>`}</section>`;
-}
-
 function register(web, { pool, page }) {
   const ownerOnly = (handler) => async (req, res) => {
     if (!Dash.isOwner(req.session.broker)) return notFound(req, res, page);
@@ -252,4 +243,4 @@ ${periods}
   }));
 }
 
-module.exports = { register, embed, daysOf: (v) => (AdminBoard.PERIODS.includes(Number(v)) ? Number(v) : 7) };
+module.exports = { register };

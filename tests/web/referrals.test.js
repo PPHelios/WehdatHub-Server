@@ -89,7 +89,7 @@ test("sign-up with an invite code; the first payment gives both agencies a free 
   expect(plan.text).toContain("1 free month(s) that will be added");
   expect(plan.text).toContain("Nile Homes");
   expect(plan.text).toContain("free month earned");
-  const owner = await a.agent.get("/app/owner?lang=en");
+  const owner = await a.agent.get("/app/owner?tab=more&section=referrals&lang=en");
   expect(owner.text).toContain(`data-referral-row="${nile.id}"`);
   expect(owner.text).toContain("Both months given");
 

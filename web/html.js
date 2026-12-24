@@ -273,7 +273,10 @@ function sideMenu(broker, tab, lang, { crm = false, path = "" } = {}) {
     .map((s) => ({ ...s, items: s.items.filter((i) => !shortcutKeys.has(i.key) && !i.inside).map(menuRow) }))
     .filter((s) => s.items.length);
 
-  const activeShortcut = onAddUnit && addUnitShortcut
+  // The CRM owner's shortcuts are tabs of one page, so their bar says which is open, not the path.
+  const activeShortcut = crm
+    ? shortcuts.find((s) => s.key === tab)
+    : onAddUnit && addUnitShortcut
     ? addUnitShortcut
     : sectionItem
       ? shortcuts.find((s) => s.itemKey === rowKey)
@@ -297,18 +300,18 @@ function sideMenu(broker, tab, lang, { crm = false, path = "" } = {}) {
 </nav>`;
 }
 
-// The CRM owner's own bottom bar: Home · Tracking · Board · Alerts · Settings.
+// The CRM owner's own bottom bar: Today · Agencies · Money · Problems · More.
 const CRM_BAR = NavSpec.TABS.crm.map(webTab);
 const CRM_ROOTS = new Set(["/app", "/app/owner", "/app/owner/board", "/app/owner/searches", "/app/failures", "/app/notifications", "/app/settings", "/app/more"]);
+const CRM_OWNER_TABS = { today: "owner", agencies: "agencies", money: "money", problems: "problems" };
 
-/** Which place of the CRM owner's bar a page belongs to. */
+/** Which place of the CRM owner's bar a page belongs to ("" on their home, which the logo opens). */
 function crmTabOf(path) {
-  const p = String(path || "").split("?")[0].replace(/\/+$/, "") || "/app";
-  if (p === "/app") return "home";
-  if (/^\/app\/owner\/board(\/|$)/.test(p)) return "board";
-  if (/^\/app\/owner(\/|$)/.test(p)) return "owner";
-  if (/^\/app\/notifications(\/|$)/.test(p)) return "alerts";
-  if (/^\/app\/settings(\/|$)/.test(p)) return "settings";
+  const [bare, query = ""] = String(path || "").split("?");
+  const p = bare.replace(/\/+$/, "") || "/app";
+  if (p === "/app") return "";
+  if (p === "/app/owner") { const at = new URLSearchParams(query).get("tab") || "today"; return Object.hasOwn(CRM_OWNER_TABS, at) ? CRM_OWNER_TABS[at] : "more"; }
+  if (/^\/app\/owner\/agencies\//.test(p)) return "agencies";
   return "more";
 }
 

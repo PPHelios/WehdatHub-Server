@@ -179,7 +179,7 @@ test("owner dashboard: the switch is off by default and works at once; an agency
   expect(await button()).toBe(false);
 
   const { agent } = await signIn(h, "admin");
-  const page = (await agent.get("/app/owner?lang=en&tab=agencies")).text;
+  const page = (await agent.get("/app/owner?lang=en&tab=more&section=settings")).text;
   expect(page).toContain('id="whatsapp-auth"');
   const csrf = csrfOf(page) || preOf(page);
   const set = (enabled) => agent.post("/app/owner/signup/whatsapp").type("form").send({ _csrf: csrf, ...(enabled ? { enabled: "1" } : {}) });

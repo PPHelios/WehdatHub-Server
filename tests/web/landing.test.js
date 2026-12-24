@@ -12,6 +12,7 @@ const { createHarness, closeHarness } = require("../harness/app");
 const { signIn } = require("../harness/web");
 const { resetConfig } = require("../../config");
 const Plans = require("../../domain/plans");
+const Signup = require("../../services/signup");
 const { BRAND } = require("../../domain/brand");
 
 jest.setTimeout(90000);
@@ -141,7 +142,7 @@ test("a demo request is kept and listed for the owner; honeypot, cross-site and 
   process.env.OWNER_BROKER_IDS = h.BROKERS.admin.id;
   resetConfig();
   const a = await signIn(h, "admin");
-  const owner = await a.agent.get("/app/owner?lang=en");
+  const owner = await a.agent.get("/app/owner?tab=more&section=signups&lang=en");
   expect(owner.text).toMatch(/id="demos"[\s\S]*Nile Homes/);
 });
 
@@ -206,4 +207,33 @@ test("search and sharing: English home has its own head, icons and preview card 
     expect(page).toContain('<meta name="description"');
     expect(page).toContain(`<link rel="canonical" href="https://wehdathub.com${path}">`);
   }
+});
+
+test("GET /new: the new design has the live plans, its own files and the feature pages, and stays out of search results", async () => {
+  const web = request(h.app.app);
+  for (const lang of ["ar", "en"]) {
+    const res = await web.get(`/new?lang=${lang}`).expect(200);
+    expect(res.headers["content-security-policy"]).toContain("style-src-attr 'unsafe-inline'");
+    expect(res.text).toContain(`<html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"`);
+    expect(res.text).toContain('<meta name="robots" content="noindex">');
+    expect(res.text).not.toMatch(/__[A-Z_]+__|undefined|<style|(src|href)="https?:/);
+    const data = JSON.parse(res.text.match(/id="wh-data">(.*?)<\/script>/s)[1]);
+    expect(data.plans.map((p) => p.id || p.name[1])).toHaveLength(4);
+    expect(res.text).toContain(`<title>${data.titles[lang]}</title>`);
+    expect(data.titles.ar).not.toBe(data.titles.en);
+    // One look, day and night: without this a dark-mode device gets white text on the white cards.
+    expect(res.text).toMatch(/<html[^>]* data-theme="light"/);
+    const files = [...res.text.matchAll(/(?:src|href)="(\/app\/static\/[^"]+)"/g)].map((m) => m[1]);
+    for (const url of [...files, data.kitCss, ...data.appCss, ...data.demos]) await web.get(url).expect(200);
+    // The saved website screens are text for the mocks: they carry no script and cannot open as pages.
+    for (const page of Object.values(data.pages)) {
+      const saved = await web.get(page[lang]).expect(200).expect("Content-Type", /text\/plain/);
+      expect(saved.text).not.toMatch(/<script|csrf|\son[a-z]+=/i);
+    }
+    for (const path of res.text.match(/\/features\/[a-z-]+/g)) await web.get(path).expect(200);
+  }
+  expect((await web.get("/sitemap.xml")).text).not.toContain("/new");
+  // With solo switched off, the trial days are the team tier's.
+  await Signup.saveTrialSettings(h.pool, { solo_days: "7", solo_credits: "10", team_days: "30", team_credits: "10", team_enabled: "1" });
+  expect(dataOf((await web.get("/new")).text).trialDays).toBe(30);
 });

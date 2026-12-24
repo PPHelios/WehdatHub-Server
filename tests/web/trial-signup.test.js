@@ -373,7 +373,7 @@ describe("Track B: demo / Contact Sales", () => {
     process.env.OWNER_BROKER_IDS = h.BROKERS.admin.id;
     resetConfig();
     const a = await signIn(h, "admin");
-    const page = (await a.agent.get("/app/owner?lang=en")).text;
+    const page = (await a.agent.get("/app/owner?tab=more&section=signups&lang=en")).text;
     const demos = page.match(/id="demos"[\s\S]*?<\/section>/)[0];
     expect(demos).toContain("Skyline Realty");
     expect(demos).not.toContain("Legacy Co");

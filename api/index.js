@@ -161,6 +161,7 @@ function mountApi(app, { pool, config }) {
   require("./deals").register(priv, { pool });
   require("./campaigns").register(priv, { pool });
   require("./more").register(priv, { pool });
+  require("./platformOwner").register(priv, { pool });
   require("./catalogueUpdates").register(priv, { pool });
   require("./market").register(priv, { pool });
   require("./ask").register(priv, { pool });

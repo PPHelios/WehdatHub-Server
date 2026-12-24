@@ -54,7 +54,7 @@ test("POST /usage-events stores events and always answers 204", async () => {
   const auth = await login("owner");
   const res = await request(h.app.app).post("/api/v1/usage-events").set(auth).send({ events: [{ event: "ask", ms: 900 }, { event: "bogus" }] });
   expect(res.status).toBe(204);
-  const rows = await h.query("SELECT event, channel, ms FROM usage_events");
+  const rows = await h.query("SELECT event, channel, ms FROM usage_events WHERE event <> 'active'");
   expect(rows).toEqual([{ event: "ask", channel: "app", ms: 900 }]);
   const bad = await request(h.app.app).post("/api/v1/usage-events").set(auth).send("x");
   expect(bad.status).toBe(204);

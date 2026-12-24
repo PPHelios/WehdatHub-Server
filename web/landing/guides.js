@@ -13,8 +13,8 @@ module.exports = [
     ["قول المنطقة وعدد الأوض والميزانية في جملة واحدة، وشوف الوحدات المناسبة عندك.", "Say the area, bedrooms and budget in one sentence and see the listings that fit."],
     [["ردّك يبقى جاهز وإنت لسه بتتكلم", "Answer while you are still on the call"], ["من غير ما تقلّب في شيتات ولا جروبات.", "No spreadsheets and no group chats to scroll."]],
     "client-sharing", [
-      step(["اسأل", "Ask"], ["قول العميل عايز إيه", "Say what the buyer wants"], ["اكتب أو سجّل صوتك: «شقة للبيع ٣ غرف لحد ٦ مليون».", "Type or record: “3-bedroom apartment for sale up to 6 million”."], "search"),
-      step(["النتايج", "Results"], ["الوحدات المناسبة قدامك", "Matching listings"], ["راجع السعر والمساحة واختار اللي هتبعته.", "Check price and size, then pick what to send."], { ar: "search?q=" + encodeURIComponent("شقة للبيع ٣ غرف لحد ٦ مليون"), en: "search?q=" + encodeURIComponent("3 bedroom apartment for sale up to 6 million") }, "ol.results")
+      step(["اسأل", "Ask"], ["قول العميل عايز إيه", "Say what the buyer wants"], ["اكتب أو سجّل صوتك: «شقة للبيع ٣ نوم لحد ٦ مليون».", "Type or record: “3-bedroom apartment for sale up to 6 million”."], "search"),
+      step(["النتايج", "Results"], ["الوحدات المناسبة قدامك", "Matching listings"], ["راجع السعر والمساحة واختار اللي هتبعته.", "Check price and size, then pick what to send."], { ar: "search?q=" + encodeURIComponent("شقة للبيع ٣ نوم لحد ٦ مليون"), en: "search?q=" + encodeURIComponent("3 bedroom apartment for sale up to 6 million") }, "ol.results")
     ]),
   page("buyer-matching", "broker", ["مطابقة الطلبات", "Buyer matching"],
     ["طلب العميل يفضل شغال حتى بعد المكالمة", "The request stays open after the call"],
@@ -108,7 +108,7 @@ module.exports = [
     ["اسأل عن المنطقة وعدد الأوض وشوف العملاء اللي طلبهم مناسب.", "Ask by area and bedrooms and see the clients whose requests fit."],
     [["وحدة جديدة؟ عندك مين تكلّمه", "New unit? You know who to call"], ["ابدأ بالعملاء اللي طلبوا حاجة زيها.", "Start with clients who asked for something like it."]],
     "buyer-matching", [
-      step(["اسأل", "Ask"], ["اسأل عن العملاء", "Ask about clients"], ["«مين من الليدز عايز ٣ أوض في أليجريا؟»", "“Which clients want 3 bedrooms in Allegria?”"], "ask", ask("مين من الليدز عايز ٣ أوض في أليجريا؟", "Which of my clients want 3 bedrooms in Allegria?"))
+      step(["اسأل", "Ask"], ["اسأل عن العملاء", "Ask about clients"], ["«مين من الليدز عايز ٣ نوم في أليجريا؟»", "“Which clients want 3 bedrooms in Allegria?”"], "ask", ask("مين من الليدز عايز ٣ نوم في أليجريا؟", "Which of my clients want 3 bedrooms in Allegria?"))
     ]),
   page("primary-resale", "broker", ["مشروعات وريسيل", "Primary and resale"],
     ["برايمري وريسيل من نفس المكان", "Primary and resale in one place"],
