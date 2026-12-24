@@ -33,12 +33,12 @@ test("sub-zone options carry their parent id, so the client shows only the chose
   expect(under("1")).toEqual(["2"]);
   expect(under("3")).toEqual(["4"]);
   expect(under("")).toEqual([]);
-  const js = require("fs").readFileSync("web/static/app.js", "utf8");
+  const js = require("../../web/appScript").appScript();
   expect(js).toContain('o.getAttribute("data-parent") === under');
 });
 
 test("known-place fill fires the area change handler; the area list shows one row per place with parent on same names", () => {
-  const js = require("fs").readFileSync("web/static/app.js", "utf8");
+  const js = require("../../web/appScript").appScript();
   expect(js).toMatch(/b\.areaSel\.value = hit\.area_id;[\s\S]*?b\.areaSel\.dispatchEvent\(new Event\("change"/);
   expect(js).toContain("count[normalizeArea(o.textContent)] > 1 && parent");
 });
