@@ -42,7 +42,7 @@ test("demo broker is refused with AI_OFF before any credit check", async () => {
 
 test("other brokers pass the demo rule (the fake pool then stops the run at the next gate)", async () => {
   Object.assign(process.env, DEMO_ENV);
-  const pool = poolWith({ ...DEMO_ROW, phone_normalized: "201055881114" });
+  const pool = poolWith({ ...DEMO_ROW, phone_normalized: "201011111111" });
   const err = await ask(pool).catch((e) => e);
   expect(err.code).not.toBe("AI_OFF");
 });

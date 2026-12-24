@@ -135,7 +135,7 @@ function loadConfig(env = process.env) {
       })(),
       ownerOnly: env.WHATSAPP_OWNER_ONLY !== "false",
       ownerNumber: (() => {
-        const d = String(env.WHATSAPP_ALLOWED_NUMBER || "01055881114").replace(/\D/g, "");
+        const d = String(env.WHATSAPP_ALLOWED_NUMBER || "").replace(/\D/g, "");
         return d.startsWith("0") ? `20${d.slice(1)}` : d;
       })()
     },

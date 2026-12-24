@@ -16,7 +16,7 @@ test("the test number can view the other agency only when it is configured", () 
 test("nobody else can view: another number, another agency, or the CRM admin number", () => {
   expect(TestRole.canView({ ...me, phone_normalized: "201000000001" }, env)).toBe(false);
   expect(TestRole.canView({ ...me, agency_id: "agency-real" }, env)).toBe(false);
-  expect(TestRole.canView({ ...me, phone_normalized: "201055881114" }, { ...env, TEST_SWITCH_PHONE: "01055881114" })).toBe(false);
+  expect(TestRole.canView({ ...me, phone_normalized: "201011111111" }, { ...env, TEST_SWITCH_PHONE: "01011111111", WHATSAPP_ALLOWED_NUMBER: "01011111111" })).toBe(false);
 });
 
 test("the viewer is the other agency, the owner shows as manager, and the home agency is kept", () => {

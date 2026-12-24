@@ -17,7 +17,7 @@ if (!SECRET) {
 /**
  * Sends a simulated WhatsApp webhook payload signed with HMAC-SHA256
  */
-async function sendEvent({ from = "201055881114", text, buttonId, mediaId }) {
+async function sendEvent({ from = "201011111111", text, buttonId, mediaId }) {
   const msgObj = {
     from,
     id: `wamid.test_${Date.now()}`,
