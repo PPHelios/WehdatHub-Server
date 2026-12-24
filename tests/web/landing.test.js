@@ -83,6 +83,13 @@ test("GET / serves the static landing: #wh-data JSON with the live plans, no inl
   expect((await request(h.app.app).get("/app/static/fonts/readex-500.woff2")).status).toBe(200);
 });
 
+test("a hand-made copy of the 2,500-credit pack is switched off once, the agency pack stays and is listed once", async () => {
+  const sql = require("fs").readFileSync(require("path").join(__dirname, "../../db/migrations/227_one_agency_bundle.sql"), "utf8");
+  await h.query("INSERT INTO credit_bundles (id, name_ar, name_en, price_egp, credits, sort) VALUES ('copy', 'نسخة', 'Copy', 899, 2500, 9), ('other', 'تانية', 'Other', 950, 2500, 10)");
+  await h.query(sql);
+  expect(await h.query("SELECT id FROM credit_bundles WHERE active AND credits = 2500 ORDER BY id")).toEqual([{ id: "agency" }, { id: "other" }]);
+});
+
 test("the data block cannot be broken out of, and ?sent and ?err are echoed (known fields only)", async () => {
   expect(dataOf((await request(h.app.app).get("/?sent=1&err=phone")).text)).toMatchObject({ sent: true, err: "phone" });
   const bad = await request(h.app.app).get("/?err=%3C%2Fscript%3E");
