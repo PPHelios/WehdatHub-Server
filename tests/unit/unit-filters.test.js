@@ -15,10 +15,10 @@ test("conditions number their values after the caller's own", () => {
   const where = ["agency_id = $1"];
   const args = ["agency"];
   F.appendTo(where, args, F.conditions(f, { brokerId: "b1", alias: "listings", compound: "Mivida" }));
-  expect(where).toContain("listings.compound = $2");
+  expect(where).toContain("replace(replace(normalize_search(listings.compound), ' ', ''), '-', '') = $2");
   expect(where).toContain("listings.property_type = $3");
   expect(where).toContain("listings.finishing IS NULL");
   expect(where.join(" ")).toMatch(/listings\.price_value >= \$4/);
-  const esc = "A\\_1"; // the _ is escaped for ILIKE
-  expect(args).toEqual(["agency", "Mivida", "villa", 5000000, esc, esc, esc]);
+  // The compound compares without spaces or dashes; the typed words are patterns ("_" splits words, so it is no wildcard).
+  expect(args).toEqual(["agency", "mivida", "villa", 5000000, ["%a%", "%1%"]]); // "_" splits words, so it is no wildcard
 });

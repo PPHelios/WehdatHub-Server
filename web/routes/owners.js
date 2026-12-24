@@ -114,7 +114,7 @@ function register(web, { pool, page }) {
   <form method="get" action="/app/owners" class="workspace-filterbar">
     ${onlyPrivate ? html`<input type="hidden" name="private" value="1">` : ""}
     ${coldCallUnitless ? html`<input type="hidden" name="cold_call_unitless" value="1">` : ""}
-    ${workspaceSearch({ id: "owner-q", action: "/app/owners", lang, value: q, label: L(lang, "بحث عن مالك", "Search owners"), placeholder: L(lang, "اسم أو موبايل", "Name or mobile") })}
+    ${workspaceSearch({ id: "owner-q", action: "/app/owners", lang, value: q, label: L(lang, "بحث عن مالك", "Search owners"), placeholder: L(lang, "اسم، كود أو آخر ٤ أرقام", "Name, code or last 4 digits") })}
   </form>
   <nav class="row owner-filters" aria-label="${L(lang, "فلاتر المُلّاك", "Owner filters")}">
     <a class="ui-chip" href="${link({ cold_call_unitless: coldCallUnitless ? "" : "1" })}"${coldCallUnitless ? raw(' aria-pressed="true"') : ""}>${L(lang, "من قوائم المكالمات · بدون وحدة", "From Cold Calls · No unit yet")}</a>

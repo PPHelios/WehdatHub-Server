@@ -1096,7 +1096,7 @@ input, select, textarea { min-height: var(--btn-md); border-color: var(--line-st
 .ubox-new p { margin: 0; }
 .ubox-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .ubox-chips:empty { display: none; }
-label:has(> [data-area-list]) { position: relative; }
+label:has(> [data-area-list]), label:has(> [data-suggest-list]) { position: relative; }
 .area-list { position: absolute; inset-inline: 0; top: 100%; z-index: 20; margin-top: 4px; }
 
 /* ---- Unit page and client link: photo carousel, action bar, collapsible sections ---- */
