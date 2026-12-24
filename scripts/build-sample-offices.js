@@ -236,20 +236,24 @@ function spread(tables, o) {
   tables.leads.rows.filter((l) => today(l.next_follow_up_at)).forEach((l, i) => { if (i % 3) l.next_follow_up_at = at(1 + ((i * 4) % 11), 10 + (i % 8)); });
 }
 
-/** Unit photos by type (five each) and one picture per person: our own files under web/static/sample. */
+/** Our own files under web/static/sample/units: how many there are of each. */
+const PHOTOS = { building: 2, villa: 2, chalet: 1, office: 1, living: 3, kitchen: 2, bedroom: 2, bath: 2 };
+const ROOMS = ["living", "kitchen", "bedroom", "bath"];
+const OUTSIDE = { villa: "villa", townhouse: "villa", twin_villa: "villa", chalet: "chalet", office: "office" };
+/** A unit's picture: the outside first, then its rooms, varied by its code. */
+const PICTURE = (u, position) => {
+  const kind = position === 0 ? OUTSIDE[u.property_type] || "building" : ROOMS[position - 1];
+  const look = Number(String(u.code).replace(/\D/g, "")) + position;
+  return `sample/units/${kind}-${(look % PHOTOS[kind]) + 1}.webp`;
+};
+/** Unit photos by type (five each), and one person with a photo; the others show their initials. */
 function pictures(tables) {
   const unit = new Map(tables.listings.rows.map((l) => [l.id, l]));
   tables.listing_images.rows = tables.listing_images.rows.filter((i) => i.position < 5);
   for (const i of tables.listing_images.rows) i.url = PICTURE(unit.get(i.listing_id), i.position);
-  const face = Object.fromEntries(TEAM.flatMap(([key, , ar, en]) => [[ar, key], [en, key]]));
-  for (const b of tables.brokers.rows) b.avatar_path = `sample/people/${face[b.name] === "de1" ? "de1" : face[b.name] || "owner"}.webp`;
+  const lead = TEAM.find(([key]) => key === "tl1").slice(2);
+  for (const b of tables.brokers.rows) b.avatar_path = lead.includes(b.name) ? "sample/people/person-1.webp" : null;
 }
-const ROOMS = ["living", "kitchen", "bedroom", "bath"];
-const PICTURE = (u, position) => {
-  const look = Number(String(u.code).replace(/\D/g, ""));
-  if (position === 0) return `sample/units/${["villa", "townhouse", "twin_villa"].includes(u.property_type) ? "villa" : u.property_type === "chalet" ? "chalet" : u.property_type === "office" ? "office" : "building"}-${(look % 3) + 1}.webp`;
-  return `sample/units/${ROOMS[position - 1]}-${((look + position) % 3) + 1}.webp`;
-};
 
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
 

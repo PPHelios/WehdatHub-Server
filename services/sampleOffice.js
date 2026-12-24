@@ -130,7 +130,7 @@ async function enter(pool, session) {
     const { agency_name: name, slug, agency_phone: phone, ...person } = rows[0];
     return {
       ...session,
-      broker: { ...person, name: real.name, preferred_lang: lang, view_of: real.agency_id, sample_of: real },
+      broker: { ...person, name: real.name, avatar_path: real.avatar_path, preferred_lang: lang, view_of: real.agency_id, sample_of: real },
       agency: { id: person.agency_id, name, slug, logo_url: null, phone }
     };
   });
