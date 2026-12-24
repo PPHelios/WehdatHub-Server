@@ -34,9 +34,9 @@ html, body { margin: 0; background: var(--bg); color: var(--ink); -webkit-font-s
   --mint-ink: var(--c-mint-ink);
 }
 :root[dir="rtl"] { --wash-start: 100%; }
-:root[data-theme="dark"] { --workspace-wash: none; --header-fill: var(--glass); --action-fill: var(--brand-grad); --mint-ink: var(--brand-ink); }
+:root[data-theme="dark"] { --workspace-wash: none; --header-fill: var(--glass); --action-fill: var(--brand-grad); --mint-ink: var(--brand-ink); --ui-btn-raise: none; --btn-glow: none; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --workspace-wash: none; --header-fill: var(--glass); --action-fill: var(--brand-grad); --mint-ink: var(--brand-ink); }
+  :root:not([data-theme="light"]) { --workspace-wash: none; --header-fill: var(--glass); --action-fill: var(--brand-grad); --mint-ink: var(--brand-ink); --ui-btn-raise: none; --btn-glow: none; }
 }
 body { background-image: var(--workspace-wash); background-size: 100% 100vh; background-repeat: no-repeat; min-height: 100vh; }
 body.has-tabbar > .top { background: var(--header-fill); }
@@ -145,7 +145,7 @@ legend { padding: 0 8px; font-weight: 700; }
 /* Buttons: one set everywhere. Four kinds: main (no class), .secondary (outlined), .quiet (text only) and .danger (red);
    three sizes: .small 40px, the default 48px and .large 56px; the same corners on all of them. */
 button, .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: var(--btn-md); padding: 10px 18px; border: 0; border-radius: var(--radius-btn); background: var(--action-fill, var(--brand-grad)); color: var(--on-brand); font-weight: 700; cursor: pointer; text-decoration: none; text-align: center; box-shadow: 0 1px 2px color-mix(in srgb, var(--c-shade) 12%, transparent), inset 0 1px 0 color-mix(in srgb, var(--c-white) 16%, transparent); transition: transform 0.15s var(--ease), box-shadow 0.16s var(--ease), filter 0.16s var(--ease), background 0.16s var(--ease), border-color 0.16s var(--ease); }
-button:hover:not(:disabled), .btn:hover:not([aria-disabled="true"]) { filter: brightness(1.05); box-shadow: 0 4px 12px color-mix(in srgb, var(--brand) 28%, transparent); color: var(--on-brand); }
+button:hover:not(:disabled), .btn:hover:not([aria-disabled="true"]) { filter: brightness(1.05); box-shadow: var(--btn-glow, 0 4px 12px color-mix(in srgb, var(--brand) 28%, transparent)); color: var(--on-brand); }
 button:active:not(:disabled), .btn:active:not([aria-disabled="true"]) { transform: translateY(1px); filter: brightness(0.98); }
 button:focus-visible, .btn:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
 button.secondary, .btn.secondary { background: var(--card); color: var(--ink); border: 1px solid var(--line-strong); font-weight: 600; box-shadow: var(--shadow-sm); }
