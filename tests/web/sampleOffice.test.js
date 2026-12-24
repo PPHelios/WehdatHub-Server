@@ -69,6 +69,9 @@ test("app: each role sees the office of its kind as itself; saving is refused; t
     const units = await request(h.app.app).get("/api/v1/units?scope=all").set(as(sid, SAMPLE));
     expect(units.status).toBe(200);
     expect(JSON.stringify(units.body)).toContain("AQP-");
+    // Pages that write a missing row when they open must find nothing missing here.
+    const pages = who === "broker" ? ["/today/home", "/deals"] : ["/today/home", "/dashboard", "/deals", "/commissions", "/commissions/money", "/sources", "/team"];
+    for (const page of pages) expect([who, page, (await request(h.app.app).get(`/api/v1${page}`).set(as(sid, SAMPLE))).status]).toEqual([who, page, 200]);
     const save = await request(h.app.app).post("/api/v1/leads").set(as(sid, SAMPLE)).send({ name: "x", phone: "01012345678" });
     expect(save.status).toBe(403);
     expect(save.body).toMatchObject({ error: "sample_view", message: expect.any(String) });

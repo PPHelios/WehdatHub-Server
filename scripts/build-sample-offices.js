@@ -163,6 +163,7 @@ async function buildOffice(o) {
   const data = cut(o);
   await require("./seed-aqar-prime-large").seedLarge(pool, agencyId, { now: NOW, data });
   await require("./seed-staging-extras").seedExtras(pool, agencyId, { now: NOW, selfPhones: [`2${data.people.find((p) => p.key === "b1").phone}`] });
+  await require("../services/commissions").syncAgency(pool, agencyId); // the pages add a missing row when they open, which the sample can't
   const tables = await dump(pool, agencyId);
   // Areas and compounds are the same everywhere, but not their ids: kept by name, looked up again when the offices are loaded.
   const areas = new Map((await pool.query("SELECT id, 'area:' || name_key AS ref FROM areas UNION ALL SELECT id, 'place:' || name_key FROM map_places")).rows.map((a) => [a.id, a.ref]));

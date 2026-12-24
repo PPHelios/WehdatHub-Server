@@ -140,6 +140,7 @@ async function onDealChanged(db, deal, opts = {}) {
 
 /** Deals recorded before the tracker (or before their project was set up) get their row. */
 async function syncAgency(db, agencyId) {
+  if (require("../lib/viewGuard").active()) return; // view only
   const { rows } = await db.query(
     `SELECT d.* FROM deals d JOIN listings l ON l.id = d.listing_id
       WHERE ${Vis.units("l")} AND d.agency_id = $1 AND l.project_id IS NOT NULL AND (l.details->>'catalogue' = 'true' OR l.market = 'primary') AND d.status <> 'cancelled' AND NOT d.finance_draft
