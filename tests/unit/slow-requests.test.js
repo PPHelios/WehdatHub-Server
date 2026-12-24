@@ -36,12 +36,20 @@ test("a slow page is stored once a minute and a fast one is not", () => {
 });
 
 // The mocked tests above can't see the table's own rules, so this one saves a slow page into a real database.
-test("the database accepts a slow page", async () => {
+test("a slow page is saved, listed under Problems and can be closed", async () => {
   const h = await require("../harness/app").createHarness();
   try {
-    await h.pool.query("INSERT INTO error_events (kind, source, fingerprint, message) VALUES ('slow', 'web', 'slow:GET /x', 'Slow page: 3000 ms')");
-    const { rows } = await h.pool.query("SELECT count(*)::int AS n FROM error_events WHERE kind = 'slow'");
-    expect(rows[0].n).toBe(1);
+    for (const ms of [3000, 9000]) {
+      await h.pool.query("INSERT INTO error_events (kind, source, fingerprint, message, path, metadata) VALUES ('slow', 'web', 'slow:GET /x', 'Slow page', 'GET /x', $1::jsonb)", [JSON.stringify({ ms })]);
+    }
+    const Problems = require("../../services/ownerProblems");
+    const open = await Problems.list(h.pool, {});
+    expect(open.counts).toEqual({ errors: 0, reports: 0, slow: 1 });
+    expect(open.items).toMatchObject([{ kind: "slow", title: "GET /x · 9000 ms", n: 2 }]);
+    expect((await Problems.list(h.pool, { kind: "error" })).items).toEqual([]);
+    const owner = { id: null };
+    expect(await Problems.setState(h.pool, owner, { key: open.items[0].key, state: "fixed" })).toEqual({ ok: true });
+    expect((await Problems.list(h.pool, { kind: "slow" })).items).toEqual([]);
   } finally {
     await require("../harness/app").closeHarness();
   }

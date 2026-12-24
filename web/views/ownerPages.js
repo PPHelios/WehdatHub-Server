@@ -122,7 +122,7 @@ function problemCard(p, lang, back) {
   const act = (state, label, variant = "quiet") => Kit.button({ name: "state", value: state, label, variant, size: "sm" });
   const buttons = p.state !== "open" ? act("open", T(lang, "reopen"))
     : report ? act("fixed", T(lang, "close"), "main") : html`${act("fixed", T(lang, "fixed"), "main")}${act("ignored", T(lang, "ignore"))}`;
-  return UI.card({ as: "article", data: { problem: p.key }, body: html`<div class="row">${p.cameBack ? Kit.tag({ text: T(lang, "cameBack"), tone: "bad", icon: "undo" }) : ""}${p.state === "open" ? "" : Kit.tag({ text: word(lang, "state", p.state) })}${p.isTest ? Kit.tag({ text: T(lang, "test"), icon: "tag" }) : ""}${Kit.tag({ text: report ? T(lang, "report") : p.source })}<span class="muted ui-small" dir="ltr">${report ? "#R" : "#E"}${p.lastId}</span></div>
+  return UI.card({ as: "article", data: { problem: p.key }, body: html`<div class="row">${p.cameBack ? Kit.tag({ text: T(lang, "cameBack"), tone: "bad", icon: "undo" }) : ""}${p.state === "open" ? "" : Kit.tag({ text: word(lang, "state", p.state) })}${p.isTest ? Kit.tag({ text: T(lang, "test"), icon: "tag" }) : ""}${Kit.tag({ text: report ? T(lang, "report") : p.kind === "slow" ? T(lang, "slowPages") : p.source })}<span class="muted ui-small" dir="ltr">${report ? "#R" : "#E"}${p.lastId}</span></div>
   <p dir="auto"><b>${p.title}</b></p>
   <p class="muted ui-small">${report ? dots([who, when(p.lastAt)]) : dots([counted(lang, p.people, "person"), counted(lang, p.n, "time"), T(lang, "since", { d: dayText(lang, p.firstAt) }), T(lang, "last", { d: when(p.lastAt) })])}</p>
   ${p.agencies.length ? html`<p class="row">${p.agencies.map((a) => Kit.chip({ text: a.name, href: agencyHref(a.id) }))}</p>` : ""}
@@ -133,7 +133,7 @@ function problemCard(p, lang, back) {
 const problemsHref = (kind, state) => `/app/owner?tab=problems${kind ? `&kind=${kind}` : ""}${state === "closed" ? "&state=closed" : ""}`;
 
 function problems({ items, counts }, { kind, state }, lang) {
-  const kinds = [["", T(lang, "all"), counts.errors + counts.reports], ["error", T(lang, "errors"), counts.errors], ["report", T(lang, "reports"), counts.reports]];
+  const kinds = [["", T(lang, "all"), counts.errors + counts.reports + counts.slow], ["error", T(lang, "errors"), counts.errors], ["report", T(lang, "reports"), counts.reports], ["slow", T(lang, "slowPages"), counts.slow]];
   return html`<nav class="chipbar" aria-label="${T(lang, "problems")}">${kinds.map(([k, text, n]) => Kit.chip({ text, href: problemsHref(k, state), current: k === kind, count: num(n), data: { kind: k || "all" } }))}</nav>
 ${UI.seg(L(lang, "الحالة", "Status"), [[problemsHref(kind, "open"), T(lang, "openTab"), state === "open"], [problemsHref(kind, "closed"), T(lang, "closedTab"), state === "closed"]])}
 <div class="stack" id="error-log">${items.length ? items.map((p) => problemCard(p, lang, problemsHref(kind, state))) : Kit.emptyState({ lang, icon: "check", text: T(lang, state === "open" ? "noProblems" : "noClosed"), retry: T(lang, "refresh") })}</div>`;

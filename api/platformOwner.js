@@ -27,7 +27,7 @@ function register(api, { pool }) {
   api.post("/platform/targets", platform, async (req, res) => answer(res, await Today.saveTargets(pool, req.session.broker, req.body)));
 
   api.get("/platform/problems", platform, async (req, res) => {
-    const kind = ["error", "report"].includes(req.query.kind) ? req.query.kind : null;
+    const kind = ["error", "report", "slow"].includes(req.query.kind) ? req.query.kind : null;
     res.json(await Problems.list(pool, { state: req.query.state === "closed" ? "closed" : "open", kind }));
   });
   api.post("/platform/problems/state", platform, async (req, res) => answer(res, await Problems.setState(pool, req.session.broker, { key: req.body?.key, state: req.body?.state })));
