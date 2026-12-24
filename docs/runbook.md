@@ -183,7 +183,7 @@ Web sign-in has no shared secret to rotate: tokens and sessions are random and s
 
 The site is checked from outside every 15 minutes by `.github/workflows/health.yml` (GitHub emails on failure; add the `ALERT_BOT_TOKEN` and `ALERT_CHAT_ID` repository secrets for a Telegram message too). GitHub can start scheduled runs late and pauses them after 60 days without repository activity.
 
-The privacy job rolls up usage and search details after 90 days. The failure digest reads the previous 24 hours without changing audit records.
+The failure digest reads the previous 24 hours without changing audit records.
 
 The owner board Overview shows unique enabled brokers and agencies using Search, web/mobile unit saves, web import apply, mobile WhatsApp import saves, and lead creation. Repeat brokers used the same feature in the selected period and the preceding period of the same length. These counts use first-party records.
 
