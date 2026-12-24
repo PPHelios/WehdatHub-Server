@@ -20,5 +20,5 @@ test("conditions number their values after the caller's own", () => {
   expect(where).toContain("listings.finishing IS NULL");
   expect(where.join(" ")).toMatch(/listings\.price_value >= \$4/);
   // The compound compares without spaces or dashes; the typed words are patterns ("_" splits words, so it is no wildcard).
-  expect(args).toEqual(["agency", "mivida", "villa", 5000000, ["%a%", "%1%"]]);
+  expect(args).toEqual(["agency", "mivida", "villa", 5000000, ["%a%", "%1%"]]); // "_" splits words, so it is no wildcard
 });

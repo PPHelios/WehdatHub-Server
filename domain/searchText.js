@@ -36,6 +36,11 @@ function wordPatterns(text) {
   return normalizeSearch(text).split(/[\s-]+/).filter(Boolean).slice(0, 8).map((w) => `%${w}%`);
 }
 
+/** Patterns for codes and compounds: only spaces split, so "MP-CARDS-A" stays one code and never becomes the loose letter "a". */
+function codeWordPatterns(text) {
+  return normalizeSearch(text).split(" ").map((w) => w.replace(/-/g, "")).filter(Boolean).slice(0, 8).map((w) => `%${w}%`);
+}
+
 /** A code or compound name with spaces and dashes removed: "HP 301", "hp-301" and "HP301" are one. */
 const codeKey = (text) => normalizeSearch(text).replace(/[\s-]+/g, "");
 const codeKeySql = (expr) => `replace(replace(normalize_search(${expr}), ' ', ''), '-', '')`;
@@ -60,4 +65,4 @@ AS $function$
     '[^0-9a-z\\u0621-\\u064A\\u0660-\\u0669\\u0671-\\u06D3-]+', ' ', 'g'))
 $function$;`;
 
-module.exports = { wordPatterns, codeKey, codeKeySql, foldName, foldNameSql, normalizeSearch, foldLetters, NORMALIZE_SEARCH_SQL };
+module.exports = { wordPatterns, codeWordPatterns, codeKey, codeKeySql, foldName, foldNameSql, normalizeSearch, foldLetters, NORMALIZE_SEARCH_SQL };

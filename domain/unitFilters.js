@@ -4,7 +4,7 @@
 "use strict";
 
 const Deal = require("./dealType");
-const { wordPatterns, codeKey, codeKeySql } = require("./searchText");
+const { codeWordPatterns, codeKey, codeKeySql } = require("./searchText");
 const { PROPERTY_TYPES } = require("./fieldRules");
 const { FURNISHING_STATUSES, FINISHING_STATUSES } = require("./furnishingStatus");
 
@@ -71,7 +71,7 @@ function conditions(f, { brokerId, alias = "", compound = "", compoundPart = fal
   if (pmax) add(`${c("price_value")} <= ?`, pmax);
   if (f.bedrooms !== null && f.bedrooms !== undefined) add(`${c("bedrooms")} = ?`, f.bedrooms);
   if (f.q) {
-    const words = wordPatterns(f.q);
+    const words = codeWordPatterns(f.q);
     if (words.length) {
       // Code, developer code and compound names with spaces and dashes removed. "qqq" keeps the fields apart; one pass of
       // normalize_search over all of them keeps it quick.

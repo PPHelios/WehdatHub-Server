@@ -55,7 +55,7 @@ test("units: spaces, dashes and Arabic spellings", async () => {
   for (const q of ["HP301", "hp 301", "هايد بارك", "هايدبارك", "HP-٣٠١"]) expect(await unitCodes({ q })).toContain("HP-301");
   expect(await unitCodes({}, "هايدبارك")).toContain("HP-301");
   expect(await unitCodes({}, "هايد", true)).toContain("HP-301");
-  for (const q of ["HP302", "qqq"]) expect(await unitCodes({ q })).toEqual([]);
+  for (const q of ["HP302", "qqq", "HP-301-Z"]) expect(await unitCodes({ q })).toEqual([]);
 });
 
 test("developers: Arabic spelling and English words in any order", async () => {

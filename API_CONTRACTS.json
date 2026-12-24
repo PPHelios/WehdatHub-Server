@@ -811,6 +811,7 @@
     },
     "domain/searchText.js": {
       "wordPatterns": ["text"],
+      "codeWordPatterns": ["text"],
       "codeKey": ["text"],
       "codeKeySql": ["expr"],
       "foldName": ["text"],
