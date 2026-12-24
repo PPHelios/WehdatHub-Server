@@ -17,6 +17,10 @@ function kpi({ label, value, delta = "", tone = "" }) {
 
 
 const dataAttrs = (data = {}) => Object.entries(data).map(([k, v]) => html` data-${k}="${v}"`);
+/** One figure that opens the list behind it. `change` (with `tone` good|bad|warn and a `glyph` that says the same without colour) and `note` are optional lines under it. */
+function metricTile({ href, label, value, change = "", tone = "", glyph = "", note = "", data = {} }) {
+  return html`<a class="ui-metric-link" href="${href}"${dataAttrs(data)}><div class="ui-kpi" data-figure><span class="ui-kpi-label">${label}</span><strong class="ui-kpi-val">${value}</strong>${change ? html`<span class="ui-delta${tone ? ` ${tone}` : ""}">${glyph ? icon(glyph, 14) : ""}${change}</span>` : ""}${note ? html`<span class="ui-kpi-note">${note}</span>` : ""}</div></a>`;
+}
 /** A switch between sibling pages: items [[href, label, current?, data?], …]; `current` is an href, or each item says. data = {hook: value} on the nav. */
 function seg(label, items, current, { data = {} } = {}) {
   return html`<nav class="ui-seg" data-seg aria-label="${label}"${dataAttrs(data)}>${items.map(([href, text, on, linkData]) => html`<a href="${href}"${dataAttrs(linkData)}${(on === undefined ? href === current : on) ? html` aria-current="page"` : ""}>${text}</a>`)}</nav>`;
@@ -50,7 +54,7 @@ const navOf = (cls, label, items, data) => html`<nav class="${cls}" aria-label="
 
 /** E1 shared. The one flat tab bar; items [[href, label, current?, data?], …]. */
 const tabBar = (label, items, { cls = "", data } = {}) => navOf(cls ? `ui-tabbar ${cls}` : "ui-tabbar", label, items, data);
-/** Small second row, only where a tab has real sub-views (Money, Health). */
+/** Small second row, only where a tab has real sub-views (Money, Quality). */
 const subTabs = (label, items) => navOf("ui-tabbar is-sub", label, items);
 /** Period chips (same border as the tabs, smaller). */
 const periods = (label, items) => navOf("ui-periods", label, items);
@@ -165,4 +169,4 @@ function fileDropzone({ name, accept, label, hint = "", lang, required = true })
 </div>`;
 }
 
-module.exports = { openRow, fileDropzone, friendlyTime, menu, pageHeading, sectionTabBar, shortcutLink, shortcutList, recordFacts, dateTimeField, workspaceSearch, workspaceFilters, monthPeriods, amountBar, kpi, card, seg, table, hbars, columns, tabBar, subTabs, periods, field, filterBar, dateFilter, ghostButton, kv };
+module.exports = { openRow, fileDropzone, friendlyTime, menu, pageHeading, sectionTabBar, shortcutLink, shortcutList, recordFacts, dateTimeField, workspaceSearch, workspaceFilters, monthPeriods, amountBar, kpi, metricTile, card, seg, table, hbars, columns, tabBar, subTabs, periods, field, filterBar, dateFilter, ghostButton, kv };

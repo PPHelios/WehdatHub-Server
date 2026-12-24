@@ -497,6 +497,15 @@ function weekStart(at) {
 /** SQL: the Saturday (YYYY-MM-DD) of a timestamp's Cairo week; date_trunc's own week starts Monday. */
 const weekBucket = (col) => `to_char(date_trunc('week', (${col}) AT TIME ZONE 'Africa/Cairo' + INTERVAL '2 days') - INTERVAL '2 days', 'YYYY-MM-DD')`;
 
+/** The newest demo requests, and the trial requests from before sign-up opened an agency by itself (owner only). */
+async function demoRequests(pool) {
+  const { rows: trials } = await pool.query("SELECT id, name, agency_name, phone_e164, team_size, created_at FROM demo_requests WHERE kind = 'trial' ORDER BY created_at DESC LIMIT 20");
+  const { rows: demos } = await pool.query(
+    "SELECT id, name, agency_name, phone_e164, team_size, created_at, pilot_agency_id FROM demo_requests WHERE kind = 'demo' ORDER BY created_at DESC LIMIT 30"
+  );
+  return { demos, trials };
+}
+
 /**
  * The owner's dashboard: weekly active agencies and brokers (anyone who used the bot or the website), units, leads and
  * deals created per week; AI calls and cost per agency for the last 30 days; errors and bug reports. Owner only.
@@ -577,10 +586,7 @@ async function ownerDashboard(pool, broker, { weeks = 8, now = new Date(), confi
   );
   const { rows: jobs } = await pool.query("SELECT name, last_status, last_finished_at, last_error FROM crm_jobs ORDER BY name");
   const delivery = await deliveryHealth(pool, now);
-  const { rows: trials } = await pool.query("SELECT id, name, agency_name, phone_e164, team_size, created_at FROM demo_requests WHERE kind = 'trial' ORDER BY created_at DESC LIMIT 20");
-  const { rows: demos } = await pool.query(
-    "SELECT id, name, agency_name, phone_e164, team_size, created_at, pilot_agency_id FROM demo_requests WHERE kind = 'demo' ORDER BY created_at DESC LIMIT 30"
-  );
+  const { trials, demos } = await demoRequests(pool);
   return { weeks: rows, agencies, topErrors, recentErrors, jobs, delivery, trials, demos, totalUsd: agencies.reduce((s, a) => s + a.usd, 0) };
 }
 
@@ -699,4 +705,4 @@ async function recoverySummary(pool, manager, { since = null, until = null, now 
   };
 }
 
-module.exports = { drillScope, staleUnitsSql, activeLog, ownerIds, deliveryHealth, ownerPeriod, PERIODS, periodInterval, previousInterval, isOwner, isManager, brokerActivity, agencyDashboard, ownerDashboard, recoverySummary, weekStart, weekBucket };
+module.exports = { drillScope, staleUnitsSql, activeLog, ownerIds, deliveryHealth, ownerPeriod, PERIODS, periodInterval, previousInterval, isOwner, isManager, brokerActivity, agencyDashboard, demoRequests, ownerDashboard, recoverySummary, weekStart, weekBucket };
