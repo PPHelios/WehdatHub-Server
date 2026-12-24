@@ -1,23 +1,9 @@
-// domain/onboarding.js — What a new broker is shown (no I/O): the welcome card's steps, the "?" tip of each main
-// screen (3-4 steps), the bot's one-time hints after the first unit, search and lead, and the day 1/3/7 nudges that
-// point to the first step still missing. Arabic first; the English pages show English only.
+// domain/onboarding.js — What a new broker is shown (no I/O): the "?" tip of each main screen (3-4 steps), the bot's
+// one-time hints after the first unit, search and lead, and the day 1/3/7 nudges that point to the first step still
+// missing (the steps themselves are domain/checklist.js). Arabic first; the English pages show English only.
 "use strict";
 
 const pick = (pair, lang) => pair[lang === "en" ? 1 : 0];
-
-/** The welcome card after the first sign-in: { title, steps: [{ text, href }] } (managers also invite their team). */
-function welcome({ manager = false, telegram = false } = {}, lang = "ar") {
-  const steps = [
-    !telegram && { text: pick(["اربط تيليجرام عشان دخولك يبقى أسهل وتوصلك أكواد الدخول.", "Link Telegram to sign in more easily and get sign-in codes."], lang), href: "/app/onboarding/telegram" },
-    { text: pick(["ضيف أول وحدة: اكتب التفاصيل أو ابعت فويس، والصور.", "Add your first unit: type the details or send a voice note, plus photos."], lang), href: "/app/units/new" },
-    { text: pick(["دوّر زي ما بتتكلم: «شقة 3 غرف في زايد تحت 5 مليون».", "Search the way you talk: \"3-bed apartment in Zayed under 5M\"."], lang), href: "/app/search" },
-    { text: pick(["سجّل ليد برقمه، والبرنامج يفكرك تتابعه ويقولك لما تنزل وحدة تناسبه.", "Save a client by phone; you get follow-up reminders and units that fit them."], lang), href: "/app/leads" },
-    { text: pick(["اعرف حدود باقتك: رسايل الذكاء الاصطناعي والفويس وقراية قوايم الأسعار والوحدات.", "Know your plan's limits: AI messages, voice notes, price-list reading and units."], lang), href: manager ? "/app/dashboard#limits" : "/app/plan" },
-    manager && { text: pick(["حدد سعر الدولار واليورو من «الاستخدام» (سعر الدولار أو اليورو بالجنيه) عشان أسعار الوحدات بالعملة دي تتطابق في البحث.", "Set the dollar and euro rates under Usage so dollar and euro unit prices match in search."], lang), href: "/app/usage" },
-    manager && { text: pick(["ضيف فريقك من «الفريق».", "Invite your team from \"Team and rules\"."], lang), href: "/app/team" }
-  ].filter(Boolean);
-  return { title: pick(["👋 أهلاً بيك في WehdatHub", "👋 Welcome to WehdatHub"], lang), steps };
-}
 
 /** The "?" tip of each main screen (by its nav key). */
 const TIPS = {
@@ -119,41 +105,20 @@ const HINTS = {
 const hint = (kind, lang = "ar") => (HINTS[kind] ? pick(HINTS[kind], lang) : null);
 
 /**
- * The day 1/3/7 nudge: the first step still missing ({ telegram, units, leads, searches } counts), or null when there
- * is nothing to nudge about. Day 7 with everything done sends one last tip.
+ * The day 1/3/7 nudge: the first step of their list still missing (domain/checklist.js build()), or null when there is
+ * nothing to nudge about. Day 7 with everything done sends one last tip, except to data entry, who has no Ask.
  */
-function nudge(day, progress, lang = "ar") {
-  const steps = [
-    !progress.telegram && {
-      title: ["📲 اربط تيليجرام", "📲 Link Telegram"],
-      body: ["تيليجرام بيسهّل دخولك. افتح الإعدادات ودوس ربط تيليجرام. التنبيهات بتوصلك على الموقع والتطبيق.", "Telegram makes sign-in easier. Open Settings and tap Link Telegram. Alerts come on the website and the app."],
-      url: "/app/onboarding/telegram"
-    },
-    !progress.units && {
-      title: ["🏠 ضيف أول وحدة", "🏠 Add your first unit"],
-      body: ["ضيفها من الموقع أو التطبيق: اكتب التفاصيل أو ابعت فويس. دقيقة واحدة.", "Add it on the website or the app: type the details or record a voice note. One minute."],
-      url: "/app/units/new"
-    },
-    !progress.leads && {
-      title: ["👤 سجّل أول ليد", "👤 Save your first client"],
-      body: ["ضيف اسم الليد ورقمه من «الليدز»، والبرنامج يفكرك بالمتابعة.", "Add the client's name and phone in Clients; you get follow-up reminders."],
-      url: "/app/leads"
-    },
-    !progress.searches && {
-      title: ["🔍 جرّب البحث", "🔍 Try a search"],
-      body: ["اكتب طلب ليد زي ما بتقوله، والنتايج تطلع من وحدات شركتك.", "Type a client's request the way you'd say it; results come from your agency's units."],
-      url: "/app/search"
-    }
-  ].filter(Boolean);
-  const next = steps[0] || (day === 7 && {
-    title: ["⭐ نصيحة الأسبوع", "⭐ Tip of the week"],
-    body: ["افتح «اسأل» واكتب سؤالك عن أي مشروع أو ليد، والإجابة من بيانات شركتك.", "Open Ask and type your question about any project or client; the answer comes from your agency's data."],
+function nudge(day, list, lang = "ar", { canAsk = true } = {}) {
+  const next = list.steps.find((s) => s.id === list.next);
+  if (next) return { title: `${pick(["👣 خطوتك الجاية", "👣 Your next step"], lang)}: ${next.label}`, body: next.why, url: next.href };
+  if (day !== 7 || !canAsk) return null;
+  return {
+    title: pick(["⭐ نصيحة الأسبوع", "⭐ Tip of the week"], lang),
+    body: pick(["افتح «اسأل» واكتب سؤالك عن أي مشروع أو ليد، والإجابة من بيانات شركتك.", "Open Ask and type your question about any project or client; the answer comes from your agency's data."], lang),
     url: "/app/ask"
-  });
-  if (!next) return null;
-  return { title: pick(next.title, lang), body: pick(next.body, lang), url: next.url };
+  };
 }
 
 const NUDGE_DAYS = [1, 3, 7];
 
-module.exports = { welcome, TIPS, tip, HINTS, hint, nudge, NUDGE_DAYS, GUIDES };
+module.exports = { TIPS, tip, HINTS, hint, nudge, NUDGE_DAYS, GUIDES };

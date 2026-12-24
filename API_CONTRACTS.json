@@ -588,13 +588,20 @@
       "dice": ["a", "b"],
       "BOUNDS": "Object"
     },
+    "domain/checklist.js": {
+      "build": ["params", "lang"],
+      "kindOf": ["broker"],
+      "isSeenStep": ["id"],
+      "HREFS": "Object",
+      "STEPS": "Object",
+      "LISTS": "Object"
+    },
     "domain/onboarding.js": {
-      "welcome": ["params", "lang"],
       "TIPS": "Object",
       "tip": ["nav", "lang"],
       "HINTS": "Object",
       "hint": ["kind", "lang"],
-      "nudge": ["day", "progress", "lang"],
+      "nudge": ["day", "list", "lang", "params"],
       "NUDGE_DAYS": "Array",
       "GUIDES": "Object"
     },
@@ -2690,12 +2697,13 @@
       "sweepJob": []
     },
     "services/onboarding.js": {
-      "welcomeFor": ["db", "broker"],
+      "checklistFor": ["pool", "broker", "now"],
       "closeWelcome": ["pool", "broker", "now"],
+      "reopen": ["pool", "broker", "now"],
+      "markSeen": ["pool", "broker", "step", "now"],
       "firstHint": ["db", "broker", "kind", "now"],
       "telegramLink": ["pool", "broker"],
       "supportUrl": [],
-      "progressOf": ["db", "broker"],
       "nudgeDue": ["pool", "params"],
       "nudgeJob": [],
       "stuckList": ["db", "params"]
@@ -3902,6 +3910,9 @@
       "setAvatar": ["pool", "broker", "file", "via"],
       "clearAvatar": ["pool", "broker", "via"],
       "currentUrl": ["pool", "broker"]
+    },
+    "web/views/firstSteps.js": {
+      "firstStepsCard": ["list", "lang"]
     },
     "web/views/coach.js": {
       "coachTip": ["id", "broker", "lang"],

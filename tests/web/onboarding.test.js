@@ -1,4 +1,5 @@
-// tests/web/onboarding.test.js — A new broker's first week: the welcome card (closed once), the "?" tip of each main
+// tests/web/onboarding.test.js — A new broker's first week: the first steps list (per role, ticked from
+// their data, closed or finished once, back from Settings), the "?" tip of each main
 // screen, the bot's one-time hints, the day 1/3/7 nudges (first missing step), "talk to a person" and the owner's stuck list.
 "use strict";
 
@@ -10,7 +11,9 @@ jest.mock("../../lib/supabase", () => require("../harness/fake-supabase"));
 const { createHarness, closeHarness } = require("../harness/app");
 const { signIn } = require("../harness/web");
 const Onboarding = require("../../services/onboarding");
+const Leads = require("../../services/leads");
 const O = require("../../domain/onboarding");
+const Checklist = require("../../domain/checklist");
 
 jest.setTimeout(60000);
 
@@ -23,25 +26,65 @@ afterAll(closeHarness);
 const row = async (who) => (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS[who].id]))[0];
 const DAY = 86400000;
 
+test("rules: each kind of account has its own list; a step whose first step is missing opens that one", () => {
+  const kind = (role, mode) => Checklist.kindOf({ role, workspace: { mode } });
+  expect([kind("owner", "solo"), kind("owner", "team"), kind("manager", "agency"), kind("team_lead", "agency"), kind("broker", "team"), kind("data_entry", "team")])
+    .toEqual(["solo", "owner", "manager", "manager", "broker", "data_entry"]);
+  const solo = Checklist.build({ kind: "solo", done: {}, telegram: true }, "en");
+  expect(solo.steps.map((s) => [s.id, s.target])).toEqual([["unit", "unit_new"], ["lead", "lead_new"], ["share", "unit_new"], ["showing", "lead_new"], ["telegram", "telegram"]]);
+  expect(solo).toMatchObject({ done: 0, total: 4, next: "unit", finished: false });
+  const finished = Checklist.build({ kind: "solo", done: { unit: true, lead: true, share: true, showing: true }, telegram: true });
+  expect(finished).toMatchObject({ done: 4, finished: true, next: "telegram" });
+  for (const s of Object.values(Checklist.STEPS)) expect(Checklist.HREFS[s.target]).toBeTruthy();
+});
+
 test("rules: the first missing step is nudged; day 7 with everything done sends a tip", () => {
-  expect(O.nudge(1, { telegram: false, units: 0, leads: 0, searches: 0 }, "en").url).toBe("/app/onboarding/telegram");
-  expect(O.nudge(3, { telegram: true, units: 0, leads: 0, searches: 0 }, "en").url).toBe("/app/units/new");
-  expect(O.nudge(3, { telegram: true, units: 2, leads: 0, searches: 0 }, "ar").url).toBe("/app/leads");
-  expect(O.nudge(3, { telegram: true, units: 2, leads: 1, searches: 1 }, "ar")).toBeNull();
-  expect(O.nudge(7, { telegram: true, units: 2, leads: 1, searches: 1 }, "ar").url).toBe("/app/ask");
+  const list = (done) => Checklist.build({ kind: "solo", done }, "en");
+  expect(O.nudge(1, list({}), "en")).toMatchObject({ title: "👣 Your next step: Add your first unit", url: "/app/units/new" });
+  expect(O.nudge(3, list({ unit: true }), "en").url).toBe("/app/leads/new");
+  const all = list({ unit: true, lead: true, share: true, showing: true });
+  expect(O.nudge(3, all)).toBeNull();
+  expect(O.nudge(7, all).url).toBe("/app/ask");
+  expect(O.nudge(7, all, "ar", { canAsk: false })).toBeNull();
   expect(O.tip("add", "ar")).toHaveLength(4);
   expect(O.tip("nope")).toBeNull();
 });
 
-test("welcome card shows once after sign-in and stays closed; managers also see the team step", async () => {
+test("first steps on Home: the role's own steps, hidden for good, and back from Settings", async () => {
   const { agent, csrf } = await signIn(h, "admin");
-  const home = await agent.get("/app/?lang=en");
-  expect(home.text).toContain("data-welcome");
-  expect(home.text).toContain("Invite your team");
-  expect((await signIn(h, "broker")).agent.get("/app/?lang=en").then((r) => r.text)).resolves.not.toContain("Invite your team");
-  const closed = await agent.post("/app/onboarding/welcome").type("form").send({ _csrf: csrf });
-  expect(closed.status).toBe(303);
-  expect((await agent.get("/app/")).text).not.toContain("data-welcome");
+  expect((await agent.get("/app/?lang=en")).text).toContain('data-step="team"');
+  const broker = await (await signIn(h, "broker")).agent.get("/app/?lang=en");
+  expect(broker.text).toContain('data-step="lead_open"');
+  expect(broker.text).not.toContain('data-step="team"');
+  await h.query("UPDATE brokers SET role = 'data_entry' WHERE id = $1", [h.BROKERS.broker.id]);
+  expect((await (await signIn(h, "broker")).agent.get("/app/units?lang=en")).text).toContain('data-step="details"');
+  expect((await agent.post("/app/onboarding/welcome").type("form").send({ _csrf: csrf })).status).toBe(303);
+  expect((await agent.get("/app/")).text).not.toContain("data-first-steps");
+  expect((await agent.get("/app/settings")).text).toContain('href="/app/onboarding/steps"');
+  expect((await agent.get("/app/onboarding/steps")).status).toBe(303);
+  expect((await agent.get("/app/")).text).toContain("data-first-steps");
+});
+
+test("steps tick from the person's work or by opening the page; finishing says so once, then closes", async () => {
+  const who = { ...(await row("broker")), workspace: { mode: "agency" } };
+  const steps = async () => Object.fromEntries((await Onboarding.checklistFor(h.pool, who)).steps.map((s) => [s.id, s.done]));
+  await h.query("DELETE FROM lead_events WHERE broker_id = $1", [who.id]);
+  await h.query("DELETE FROM share_links WHERE broker_id = $1", [who.id]);
+  expect(await steps()).toMatchObject({ lead_open: false, call: false, search: false, share: false });
+  const { agent } = await signIn(h, "broker");
+  expect((await agent.get("/app/onboarding/step/lead_open")).headers.location).toBe("/app/leads");
+  expect((await agent.get("/app/onboarding/step/call")).status).toBe(404);
+  expect(await steps()).toMatchObject({ lead_open: true, call: false });
+
+  const { lead } = await Leads.captureLead(h.pool, who, { name: "منى السيد", phones: "01000000901", kind: "buyer", lawfulBasis: "consent" });
+  await h.query("INSERT INTO lead_events (agency_id, lead_id, broker_id, kind) VALUES ($1, $2, $3, 'contacted')", [who.agency_id, lead.id, who.id]);
+  expect((await agent.get("/app/search").query({ q: "شقة 3 غرف في التجمع" })).status).toBe(200);
+  expect(await steps()).toMatchObject({ call: true, search: true, share: false });
+  const [unit] = await h.query("SELECT id FROM listings WHERE agency_id = $1 LIMIT 1", [who.agency_id]);
+  const listing = unit || (await h.query("INSERT INTO listings (agency_id, broker_id, code) VALUES ($1, $2, 'ZZ901') RETURNING id", [who.agency_id, who.id]))[0];
+  await h.query("INSERT INTO share_links (token_hash, agency_id, listing_id, broker_id, channel) VALUES ('t901', $1, $2, $3, 'web')", [who.agency_id, listing.id, who.id]);
+  expect(await Onboarding.checklistFor(h.pool, who)).toMatchObject({ open: false, finished: true, done: 4 });
+  expect(await Onboarding.checklistFor(h.pool, who)).toEqual({ open: false });
 });
 
 test("each main screen has its '?' tip, and the footer offers a person when support is set", async () => {

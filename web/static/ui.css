@@ -669,27 +669,32 @@ main:has(.home-header) { padding-inline: clamp(14px,2.6vw,44px); }
 main:has(.home-header) :is(.ui-card,.today-info,.task),.agency-dashboard-overview > .ui-card {
   border-radius: 20px; box-shadow: 0 6px 18px color-mix(in srgb, var(--c-shade-green) 5%, transparent); border: var(--ui-hair);
 }
-main:has(.home-header) :is(.home-priorities,.welcome,#my-tasks,.today-info) {
+main:has(.home-header) :is(.home-priorities,.first-steps,#my-tasks,.today-info) {
   padding: 18px; background: color-mix(in srgb,var(--card) 82%,transparent); margin-block: 0;
 }
-main .home-header ~ :is(.home-priorities,.welcome,.today-workspace) { margin-block: 16px; }
+main .home-header ~ :is(.home-priorities,.first-steps,.today-workspace) { margin-block: 16px; }
 main .today-workspace:has(.today-overview > *) { gap: 16px; }
 main #my-tasks { border-radius: 20px; border: var(--ui-hair); min-width: 0; }
 #my-tasks .ui-guidance { box-shadow: none; background: transparent; border: none; padding: 10px; }
 main .today-workspace h2,main .home-priorities h2 { font-size: var(--t-h); margin: 0; }
 main .today-info a.listrow { text-decoration:none; background:var(--card-sub); border-radius:12px; padding:12px; margin-block:6px; }
-@media(min-width:800px){
-  main .welcome[data-welcome] { display:flex; align-items:center; flex-wrap:wrap; gap:16px; }
-  .welcome[data-welcome] .ui-card-head { flex:1; margin:0; gap:12px; }
-  .welcome[data-welcome] details { margin:0; font-size: var(--t-body-sm); }
-  .welcome[data-welcome] details[open] { flex-basis:100%; }
-}
+.first-steps .ui-prog { margin-block: 4px 10px; }
+.first-steps .rows { list-style: none; margin: 0; padding: 0; }
+.first-steps a.listrow { text-decoration: none; color: var(--ink); padding: 10px 12px; margin: 0; border-radius: 12px; }
+.first-steps a.listrow strong { font-weight: 600; }
+.first-steps a.is-next { background: var(--soft); }
+.first-steps a.is-done strong { color: var(--muted); font-weight: 400; }
+.first-steps-mark { display: grid; place-items: center; flex: none; inline-size: 28px; block-size: 28px; border-radius: 50%; border: 1.5px solid var(--line); color: var(--muted); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+.is-next .first-steps-mark { border-color: var(--brand); color: var(--brand-ink); }
+.is-done .first-steps-mark { border-color: transparent; background: var(--ok-soft); color: var(--ok-ink); }
+.is-done .first-steps-mark .ico { color: inherit; }
+.first-steps-why { display: block; font-weight: 400; font-size: var(--t-sm); margin-block-start: 2px; }
 @media(max-width:959px){ .agency-dashboard-overview #weekly { order:-1; } }
 @media(prefers-reduced-motion:no-preference){
   .home-actions a { transition:transform .2s,box-shadow .2s; }
   :is(.home-actions,.ops-grid,.home-summary) a:hover { transform:translateY(-3px); box-shadow:0 8px 16px color-mix(in srgb, var(--c-shade-green) 14%, transparent); }
 }
-main:has(.home-header) .home-header ~ .welcome { margin-block-start:16px; }
+main:has(.home-header) .home-header ~ .first-steps { margin-block-start:16px; }
 @media(max-width:919px){ main .today-workspace .today-overview { margin-block-start:16px; } }
 
 

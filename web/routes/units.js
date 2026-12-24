@@ -25,6 +25,9 @@ const Leases = require("../../services/leases");
 const LeaseRules = require("../../domain/leases");
 const Commission = require("../../domain/commission");
 const { icon } = require("../icons");
+const Swallow = require("../../lib/swallow");
+const Onboarding = require("../../services/onboarding");
+const { firstStepsCard } = require("../views/firstSteps");
 const OwnerConfirm = require("../../services/ownerConfirm");
 const Privacy = require("../../services/unitPrivacy");
 const Portfolio = require("../../services/privatePortfolio");
@@ -232,6 +235,9 @@ function register(web, { pool, page }) {
     const reports = seesReports(broker) ? (await UnitReports.listOpen(pool, broker)).total : 0;
     // A data entry person has no Today: the units nobody has confirmed (agency-wide) sit above their list instead.
     const oldStrip = Authz.isDataEntry(broker) && status === "active" && !(Number(req.query.page) > 0) ? TodayCards.oldUnitsCard({ oldUnits: await Today.oldUnitsFor(pool, broker) }, lang === "en", req.session.csrf, req.originalUrl) : "";
+    const unfiltered = !(active || q || dashboard || mine || onlyPrivate || oldOnly);
+    // They have no Home either, so their first steps are here (services/onboarding.js).
+    const firstSteps = entry && unfiltered && !pageNo ? firstStepsCard(await Onboarding.checklistFor(pool, broker).catch(Swallow.logged(pool, "units.steps", null)), lang) : "";
     return page(req, res, {
       title: L(lang, "الوحدات", "Units"),
       nav: "units",
@@ -239,6 +245,7 @@ function register(web, { pool, page }) {
 ${Kit.pageHeading({ title: L(lang, "الوحدات", "Units"), actions: html`${Kit.button({ href: "/app/insights", label: html`<span class="ui-btn-text" aria-hidden="true">${L(lang, "أسعار المتر", "Prices per m²")}</span>`, icon: "chart", variant: "quiet", attrs: { "aria-label": L(lang, "أسعار المتر", "Prices per m²") } })}${Kit.button({ href: "/app/units/confirm", label: L(lang, "محتاجة تأكيد", "To confirm"), variant: "quiet", data: { "units-confirm": true } })}${canAdd ? Kit.button({ href: "/app/units/new", label: L(lang, "إضافة وحدة", "Add unit"), icon: "plus" }) : ""}` })}
 ${notice || ""}
 ${deletedNotice}
+${firstSteps}
 ${entry ? html`<div class="row between home-controls"><b>${L(lang, "الوحدات المتاحة اللي ضفتها", "Active units I added")}</b>
   ${monthPeriods(lang === "en", added, w => link({ added: w, page: "" }))}
   ${added ? html`<a href="${link({ added: "" })}">${L(lang, "كل الوحدات", "All units")}</a>` : ""}</div>` : ""}
@@ -290,7 +297,7 @@ ${Kit.pager({ page: pageNo + 1, pages, lang, link: (n) => link({ page: n - 1 }) 
   ${Kit.button({ label: L(lang, "تطبيق على المختار", "Apply to selected"), data: { "no-tg-main": true } })}
   ${Kit.button({ label: L(lang, "رشّحهم لليد", "Send as shortlist"), variant: "quiet", icon: "send", attrs: { formaction: "/app/compare" }, data: { "no-tg-main": true } })}
 </form>`
-  : emptyState({ lang, total0: true, text: active || q || dashboard || mine || onlyPrivate || oldOnly ? L(lang, "مفيش وحدات بالشروط دي.", "No units match.") : !canAdd ? L(lang, "مفيش وحدات هنا. اطلب من المسؤول يضيف وحدة.", "No units here. Ask a manager to add a unit.") : L(lang, "مفيش وحدات هنا.", "No units here."), action: pageNo ? html`${Kit.button({ href: `${link({ page: "" })}`, label: L(lang, "أول صفحة", "First page") })}` : active || q || dashboard || mine || onlyPrivate || oldOnly ? html`${Kit.button({ href: "/app/units", label: L(lang, "مسح الفلاتر", "Clear filters") })}` : !canAdd ? html`${Kit.button({ href: "/app/search", label: L(lang, "البحث", "Search") })}` : html`${Kit.button({ href: "/app/units/new", label: L(lang, "ضيف وحدة", "Add a unit") })}` })}</div>`
+  : emptyState({ lang, total0: true, retry: !unfiltered, text: !unfiltered ? L(lang, "مفيش وحدات بالشروط دي.", "No units match.") : !canAdd ? L(lang, "مفيش وحدات هنا. اطلب من المسؤول يضيف وحدة.", "No units here. Ask a manager to add a unit.") : status === "active" && !pageNo ? L(lang, "وحداتك المتاحة هتظهر هنا، تدوّر فيها وتبعتها لليدز. ابدأ بأول وحدة.", "Your available units show here, ready to search and send to leads. Start with the first one.") : L(lang, "مفيش وحدات هنا.", "No units here."), action: pageNo ? html`${Kit.button({ href: `${link({ page: "" })}`, label: L(lang, "أول صفحة", "First page") })}` : !unfiltered ? html`${Kit.button({ href: "/app/units", label: L(lang, "مسح الفلاتر", "Clear filters") })}` : !canAdd ? html`${Kit.button({ href: "/app/search", label: L(lang, "البحث", "Search") })}` : html`${Kit.button({ href: "/app/units/new", label: L(lang, "ضيف وحدة", "Add a unit") })}` })}</div>`
     }, code);
   }
   web.get("/units", (req, res) => unitsList(req, res));

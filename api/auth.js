@@ -8,6 +8,7 @@ const RateLimit = require("../lib/rateLimit");
 const LoginCodes = require("../lib/loginCodes");
 const Phone = require("../domain/phone");
 const Onboarding = require("../lib/onboarding");
+const FirstSteps = require("../services/onboarding");
 const { isDemoBroker } = require("../lib/testRole");
 const { notifyTelegram } = require("../lib/dispatcher");
 const { logOperation: logOp } = require("../lib/db");
@@ -198,6 +199,17 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     return res.json({ ok: true, lang });
   });
 
+  // The first steps list: close it, bring it back (Settings), or tick a step that opening its page completes.
+  api.post("/me/checklist", async (req, res) => {
+    if (!req.session) return res.status(401).json({ error: "unauthorized" });
+    const { broker } = req.session;
+    const { action, step } = req.body || {};
+    if (action === "close") await FirstSteps.closeWelcome(pool, broker);
+    else if (action === "open") await FirstSteps.reopen(pool, broker);
+    else if (action !== "seen" || !(await FirstSteps.markSeen(pool, broker, String(step || "")))) return res.status(422).json({ error: "action" });
+    return res.json({ ok: true });
+  });
+
   // One-time t.me start link; the bot's /start <token> handler (lib/tgLink.linkByToken) does the linking.
   api.post("/me/telegram-link", async (req, res) => {
     if (!req.session) return res.status(401).json({ error: "unauthorized" });
@@ -219,8 +231,11 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     const rights = await require("../services/unitRights").rights(pool, b);
     const workspace = b.workspace || (b.agency_id ? await require("../lib/workspace").stateOf(pool, b.agency_id, { role: b.role }).catch(() => null) : null);
     const inviteRoles = workspace ? require("../domain/segments").inviteRolesFor(workspace, require("../services/team").ADD_ROLES) : [];
-    const onboarding = await onboardingOf(pool, b);
-    return res.json({ broker: brokerView(b), workspace, inviteRoles, onboarding, agency: agencyView(req.session.agency), rights, nav: require("../lib/navSpec").forBroker(b, { rights, workspace }), expiresAt: req.session.expiresAt, testSwitch, platformOwner: require("../lib/authz").isCrmOwner(b) });
+    const [onboarding, checklist] = await Promise.all([
+      onboardingOf(pool, b),
+      FirstSteps.checklistFor(pool, { ...b, workspace }).catch(require("../lib/swallow").logged(pool, "me.checklist", { open: false }))
+    ]);
+    return res.json({ broker: brokerView(b), workspace, inviteRoles, onboarding, checklist, agency: agencyView(req.session.agency), rights, nav: require("../lib/navSpec").forBroker(b, { rights, workspace }), expiresAt: req.session.expiresAt, testSwitch, platformOwner: require("../lib/authz").isCrmOwner(b) });
   });
 
   // The test switch from the app: the same actions as the website's test switch (web/routes/testRole.js).
