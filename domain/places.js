@@ -409,17 +409,25 @@ function namesStartingWith(typed) {
   return out;
 }
 
+// Real places one letter away from a known name: never "corrected" into it (Nasr City is not the developer Madinet Masr).
+const NOT_A_TYPO = new Set([fuzzKey("مدينه نصر")]);
+
 function closePlaces(words = []) {
   const matched = [];
   const ambiguous = [];
   const used = new Set();
   const ws = words.map((w) => String(w || ""));
+  const kept = new Set(); // words of a NOT_A_TYPO name: no shorter guess from them either
   for (let size = 3; size >= 1; size--) {
     for (let i = 0; i + size <= ws.length; i++) {
       const slice = ws.slice(i, i + size);
-      if (slice.some((w, k) => !w || used.has(i + k) || /\d/.test(w) || w.length < 3)) continue;
+      if (slice.some((w, k) => !w || used.has(i + k) || kept.has(i + k) || /\d/.test(w) || w.length < 3)) continue;
       const typed = slice.join(" ");
       const key = fuzzKey(typed);
+      if (NOT_A_TYPO.has(key)) {
+        for (let k = 0; k < size; k++) kept.add(i + k);
+        continue;
+      }
       if (key.length < 5) {
         const only = namesStartingWith(typed); // a short word ("هايد") can still be the start of one name
         if (only.length === 1) {
