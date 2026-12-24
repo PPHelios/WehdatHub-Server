@@ -51,13 +51,28 @@ function trialTierCard(lang, key, tier) {
 </section>`;
 }
 
-function installPage(lang, { android, ios, ref, platform, tiers, waAvailable }) {
+const confirmStep = (lang, ch) =>
+  ch.whatsapp && ch.telegram
+    ? L(lang, "بواتساب أو تيليجرام، اللي يريحك.", "On WhatsApp or Telegram, whichever you prefer.")
+    : ch.whatsapp
+      ? L(lang, "برسالة واتساب واحدة.", "With one WhatsApp message.")
+      : L(lang, "على تيليجرام. لو مش عندك، نزّله الأول.", "On Telegram. If you don't have it, install it first.");
+
+function pausedPage(lang) {
+  return html`<div class="ui-card auth">${Kit.pageHeading({ title: L(lang, "التسجيل واقف مؤقتًا", "Sign-up is paused"), description: L(lang, "جرّب تاني كمان شوية.", "Please try again soon.") })}</div>`;
+}
+
+// The link in the WhatsApp and Telegram sign-up messages: opens the app, or the store when it isn't on this phone.
+function openPage(lang) {
+  return html`<div class="ui-card auth stack">${Kit.pageHeading({ title: L(lang, "ارجع للتطبيق", "Back to the app"), description: L(lang, "افتح WehdatHub واكتب الكود اللي وصلك.", "Open WehdatHub and type the code you received.") })}
+${Kit.button({ href: "wehdathub://open", label: L(lang, "افتح التطبيق", "Open the app") })}
+${Kit.button({ href: "/app/signup", variant: "quiet", label: L(lang, "التطبيق مش عندي", "I don't have the app") })}</div>`;
+}
+
+function installPage(lang, { android, ios, ref, platform, tiers, ch }) {
   const cards = [["android", android], ["ios", ios]].filter(([, url]) => url).sort(([a], [b]) => (b === platform) - (a === platform));
-  const matchedCard = platform === "desktop" ? cards[0] || null : cards.find(([os]) => os === platform) || null;
+  const matchedCard = cards[0] || null; // both stores or none (config.appInstall); the visitor's own comes first
   const openTiers = [["solo", tiers.solo], ["team", tiers.team]].filter(([, t]) => t && t.enabled);
-  const comingSoon = platform === "ios"
-    ? L(lang, "نسخة الآيفون هتكون متاحة قريب.", "The iPhone app is coming soon.")
-    : L(lang, "نسخة الأندرويد هتكون متاحة قريب.", "The Android app is coming soon.");
   return html`<div class="ui-install stack">
   <div class="ui-card auth stack">
     ${Kit.pageHeading({ title: L(lang, "جرّب وحدات هَب مجانًا", "Try WehdatHub free") })}
@@ -67,16 +82,8 @@ function installPage(lang, { android, ios, ref, platform, tiers, waAvailable }) 
       ${Kit.button({ href: platform === "desktop" ? "#install" : matchedCard[1], label: platform === "desktop" ? L(lang, "نزّل التطبيق وابدأ تجربتك", "Download the app to start") : L(lang, `نزّل من ${buttonLabel(lang, matchedCard[0], matchedCard[1])}`, `Get it on ${buttonLabel(lang, matchedCard[0], matchedCard[1])}`), attrs: platform === "desktop" ? {} : { rel: "noopener" } })}
       ${Kit.button({ href: "/app/login?next=%2Fapp%2Fbilling", variant: "quiet", label: L(lang, "تسجيل الدخول", "Sign in") })}
     </div>`
-      : cards.length
-        ? html`<div class="stack" data-hero-download-soon>
-      <p class="muted">${comingSoon}</p>
-      <div class="row">
-        ${Kit.button({ href: `/?lang=${lang}#try`, label: L(lang, "احجز عرض مباشر", "Book a live demo") })}
-        ${Kit.button({ href: "/app/login?next=%2Fapp%2Fbilling", variant: "quiet", label: L(lang, "تسجيل الدخول", "Sign in") })}
-      </div>
-    </div>`
-        : ""}
-    ${ref ? html`<p>${icon("gift", 16)} ${L(lang, "كود الدعوة بتاعك:", "Your invite code:")} <b dir="ltr">${ref}</b>. ${L(lang, "اكتبه وإنت بتسجل في التطبيق.", "Type it when you sign up in the app.")}</p>` : ""}
+      : ""}
+    ${ref ? html`<p data-copy-scope>${icon("gift", 16)} ${L(lang, "كود الدعوة بتاعك:", "Your invite code:")} <b dir="ltr" data-copy-src>${ref}</b> ${Kit.button({ type: "button", variant: "quiet", size: "sm", label: L(lang, "انسخ", "Copy"), data: { copy: "self" } })} ${L(lang, "الصقه وإنت بتسجل في التطبيق.", "Paste it when you sign up in the app.")}</p>` : ""}
   </div>
   ${openTiers.length ? html`<div class="ui-grid" data-trial-tiers>${openTiers.map(([key, tier]) => trialTierCard(lang, key, tier))}</div>` : ""}
   <div class="ui-card stack">
@@ -84,9 +91,7 @@ function installPage(lang, { android, ios, ref, platform, tiers, waAvailable }) 
     <ol class="stack">
       <li><strong>${L(lang, "نزّل التطبيق", "Download the app")}</strong></li>
       <li><strong>${L(lang, "اختار تجربة مجانية", "Tap \"Start free trial\"")}</strong> — ${L(lang, "سجّل اسمك ورقم موبايلك واختار لو شغال لوحدك أو معاك فريق.", "Enter your name and mobile number and pick solo or team.")}</li>
-      <li><strong>${L(lang, "أكّد رقمك وابدأ", "Confirm your number and start")}</strong> — ${waAvailable
-        ? L(lang, "بننصحك بتيليجرام عشان الدخول أسهل. ولو مش عندك تيليجرام، تقدر تأكّد رقمك عن طريق واتساب.", "We recommend Telegram for easier sign-in. If you don't use Telegram, you can confirm your number via WhatsApp.")
-        : L(lang, "بننصحك بتيليجرام عشان الدخول يبقى أسهل.", "We recommend Telegram for easier sign-in.")}</li>
+      <li><strong>${L(lang, "أكّد رقمك وابدأ", "Confirm your number and start")}</strong> — ${confirmStep(lang, ch)}</li>
     </ol>
   </div>
   ${cards.length
@@ -115,16 +120,19 @@ function register(web, { pool, page }) {
   // The old web form is gone: a stale POST gets a clean 404, not the login 401.
   web.post("/signup", (_req, res) => res.sendStatus(404));
 
+  web.get("/open", (req, res) => page(req, res, { title: L(req.lang, "افتح التطبيق", "Open the app"), langSwitch: true, body: openPage(req.lang) }));
+
   web.get("/signup", async (req, res) => {
     const lang = req.lang;
     const { enabled, tiers } = await Signup.trialSettings(pool);
     if (!enabled || !Object.values(tiers).some((tier) => tier.enabled)) return page(req, res, { title: title(lang), langSwitch: true, body: closedPage(lang) });
     const cfg = getConfig();
-    const waAvailable = Boolean(cfg.whatsapp.enabled && process.env.WHATSAPP_BUSINESS_PHONE) && (await require("../../services/waUsage").authAvailable(pool));
+    const ch = await require("../../services/signinChannels").channels(pool);
+    if (!ch.any) return page(req, res, { title: title(lang), langSwitch: true, body: pausedPage(lang) });
     const ua = req.get("user-agent") || "";
     const platform = /Android/i.test(ua) ? "android" : /iPhone|iPad|iPod/i.test(ua) ? "ios" : "desktop";
     res.set("Vary", "User-Agent");
-    return page(req, res, { title: title(lang), langSwitch: true, body: installPage(lang, { ...cfg.appInstall, ref: Referrals.normalize(req.query.ref), platform, tiers, waAvailable }) });
+    return page(req, res, { title: title(lang), langSwitch: true, body: installPage(lang, { ...cfg.appInstall, ref: Referrals.normalize(req.query.ref), platform, tiers, ch }) });
   });
 }
 

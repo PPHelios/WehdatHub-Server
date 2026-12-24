@@ -171,6 +171,10 @@ test("first-time tips mirror the app's ids, per broker", async () => {
   const leads = (await agent.get("/app/leads")).text;
   expect(leads).toContain(`data-coach="leadSwipe" data-coach-broker="${h.BROKERS.broker.id}" hidden`);
   expect((await agent.get("/app/ask")).text).toContain('data-coach="mic"');
+  // Home shows one thing at a time: the tip waits until the first steps list is closed.
+  const home = (await agent.get("/app/")).text;
+  expect(home).not.toContain('data-coach="hubTabs"');
+  await require("../../services/onboarding").closeWelcome(h.pool, h.BROKERS.broker);
   expect((await agent.get("/app/")).text).toContain('data-coach="hubTabs"');
   const js = require("../../web/appScript").appScript();
   expect(js).toContain('"wehdathub.coach:"'); // the app's storage key
@@ -221,6 +225,7 @@ test("single switches save at once (data-instant) and the empty state has Try ag
 
 test("the Today page keeps its markup (not escaped) next to the tip", async () => {
   const { agent } = await signIn(h, "broker");
+  await require("../../services/onboarding").closeWelcome(h.pool, h.BROKERS.broker);
   const text = (await agent.get("/app/")).text;
   expect(text).toContain('data-coach="hubTabs"');
   expect(text).not.toContain("&lt;section");

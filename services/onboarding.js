@@ -1,33 +1,88 @@
-// services/onboarding.js — A new broker's first week: the welcome card (closed once), the bot's one-time hints after
+// services/onboarding.js — A new broker's first week: the first steps list (open until done or closed, and again from Settings), the bot's one-time hints after
 // the first unit, search and lead, the day 1/3/7 nudges (the first step still missing, Telegram or the website only,
 // never WhatsApp), a "talk to a person" link to the owner, and the owner's list of brokers who are stuck.
 "use strict";
 
 const O = require("../domain/onboarding");
+const Checklist = require("../domain/checklist");
 const TgLink = require("../lib/tgLink");
 const Notifications = require("../lib/notifications");
-const { MANAGER_ROLES } = require("../lib/authz");
+const { isDataEntry, isCrmOwner } = require("../lib/authz");
 const { getConfig } = require("../config");
 const Vis = require("../lib/visibility");
 
 const DAY = 86400000;
-const isManager = (b) => MANAGER_ROLES.includes(String(b?.role || "").toLowerCase());
 const langOf = (b) => (b?.preferred_lang === "en" ? "en" : "ar");
+
+/** What each step's tick is read from ($1 agency, $2 broker). A solo or team owner's unit, lead, link and showing count for the whole account. */
+const DONE_SQL = {
+  unit: (own) => `EXISTS (SELECT 1 FROM listings l WHERE ${Vis.allUnits()} AND l.agency_id = $1${own ? " AND l.broker_id = $2" : ""})`,
+  lead: (own) => `EXISTS (SELECT 1 FROM leads d WHERE ${Vis.allLeads()} AND d.agency_id = $1${own ? " AND (d.assigned_broker_id = $2 OR d.created_by_broker_id = $2)" : ""})`,
+  share: (own) => `EXISTS (SELECT 1 FROM share_links s WHERE s.agency_id = $1${own ? " AND s.broker_id = $2" : ""})`,
+  showing: (own) => `EXISTS (SELECT 1 FROM viewings v WHERE v.agency_id = $1${own ? " AND v.broker_id = $2" : ""})`,
+  invite: () => "(EXISTS (SELECT 1 FROM brokers x WHERE x.agency_id = $1 AND x.id <> $2) OR EXISTS (SELECT 1 FROM team_invites i WHERE i.agency_id = $1))",
+  assign: () => "EXISTS (SELECT 1 FROM lead_events e WHERE e.agency_id = $1 AND e.broker_id = $2 AND e.kind = 'assigned')",
+  call: () => "EXISTS (SELECT 1 FROM lead_events e WHERE e.agency_id = $1 AND e.broker_id = $2 AND e.kind = 'contacted' AND e.undone_at IS NULL)",
+  search: () => `(EXISTS (SELECT 1 FROM search_log q WHERE q.agency_id = $1 AND q.broker_id = $2)
+    OR EXISTS (SELECT 1 FROM usage_events u WHERE u.agency_id = $1 AND u.broker_id = $2 AND u.event IN ('ask', 'search', 'voice_search', 'assistant_query_run')))`,
+  photos: (own) => `EXISTS (SELECT 1 FROM listing_images i JOIN listings l ON l.id = i.listing_id WHERE ${Vis.allUnits()} AND i.agency_id = $1${own ? " AND l.broker_id = $2" : ""})`
+};
+
+/** The person's own list with what they have done (domain/checklist.js build()), whether it is open or not. */
+async function listOf(db, broker, { state, telegramOn }) {
+  const kind = Checklist.kindOf(broker);
+  const own = !["solo", "owner"].includes(kind);
+  // A step's first step is read too, so it can say which page opens.
+  const ids = [...new Set(Checklist.LISTS[kind].flatMap((id) => [id, Checklist.STEPS[id].needs]).filter(Boolean))];
+  const asked = ids.filter((id) => DONE_SQL[id]);
+  // For a manager, any lead of the agency is one they can assign.
+  const sql = asked.map((id) => `${DONE_SQL[id](own && !(kind === "manager" && id === "lead"))} AS "${id}"`).join(", ");
+  const done = asked.length ? (await db.query(`SELECT ${sql} WHERE $1::uuid IS NOT NULL AND $2::uuid IS NOT NULL`, [broker.agency_id, broker.id])).rows[0] || {} : {};
+  for (const id of ids) if (Checklist.isSeenStep(id)) done[id] = Boolean(state.steps?.[id]);
+  if (done.call) done.lead_open = true;
+  return Checklist.build({ kind, done, telegram: Boolean(telegramOn && !state.telegram) }, langOf(broker));
+}
 
 async function stateOf(db, brokerId) {
   const { rows } = await db.query("SELECT onboarding, telegram_chat_id FROM brokers WHERE id = $1", [brokerId]);
   return rows[0] ? { ...(rows[0].onboarding || {}), telegram: Boolean(rows[0].telegram_chat_id) } : null;
 }
 
-/** The welcome card for this broker, or null once they closed it. */
-async function welcomeFor(db, broker) {
-  const s = await stateOf(db, broker.id);
-  if (!s || s.welcome) return null;
-  return O.welcome({ manager: isManager(broker), telegram: s.telegram }, langOf(broker));
+/**
+ * The first steps for this person: { open, reopened, steps, done, total, next, finished }. Closed ({ open: false }) once
+ * they close it or finish it; opening it again from Settings shows it until they close it. The app owner has none.
+ */
+async function checklistFor(pool, broker, now = new Date()) {
+  if (!broker?.agency_id || broker.sample_of || isCrmOwner(broker)) return { open: false };
+  const state = await stateOf(pool, broker.id);
+  if (!state || (state.welcome && !state.reopened)) return { open: false };
+  const { telegram: telegramOn } = await require("./signinChannels").channels(pool);
+  const list = await listOf(pool, broker, { state, telegramOn });
+  if (list.finished && !state.reopened) {
+    // Finished: said once, then closed, so Home stops asking the database about it. Not while looking at someone else's account.
+    if (!broker.test_real && !broker.view_of) await closeWelcome(pool, broker, now);
+    return { open: false, ...list };
+  }
+  return { open: true, reopened: Boolean(state.reopened), ...list };
 }
 
 async function closeWelcome(pool, broker, now = new Date()) {
-  await pool.query("UPDATE brokers SET onboarding = onboarding || jsonb_build_object('welcome', $2::text) WHERE id = $1", [broker.id, now.toISOString()]);
+  await pool.query("UPDATE brokers SET onboarding = (onboarding || jsonb_build_object('welcome', $2::text)) - 'reopened' WHERE id = $1", [broker.id, now.toISOString()]);
+}
+
+/** "First steps" in Settings: the list is back on Home until they close it. */
+async function reopen(pool, broker, now = new Date()) {
+  await pool.query("UPDATE brokers SET onboarding = onboarding || jsonb_build_object('reopened', $2::text) WHERE id = $1", [broker.id, now.toISOString()]);
+}
+
+/** A step that opening its page ticks (Checklist.isSeenStep). Another id changes nothing. */
+async function markSeen(pool, broker, step, now = new Date()) {
+  if (!Checklist.isSeenStep(step)) return false;
+  await pool.query(
+    "UPDATE brokers SET onboarding = jsonb_set(onboarding, '{steps}', COALESCE(onboarding->'steps', '{}'::jsonb) || jsonb_build_object($2::text, $3::text)) WHERE id = $1",
+    [broker.id, step, now.toISOString()]
+  );
+  return true;
 }
 
 /** The hint after a broker's first unit, search or lead: its text the first time (and remembered), else null. */
@@ -55,22 +110,10 @@ function supportUrl() {
   return null;
 }
 
-/** What a broker has done so far: { telegram, units, leads, searches }. */
-async function progressOf(db, broker) {
-  const { rows } = await db.query(
-    `SELECT (b.telegram_chat_id IS NOT NULL) AS telegram,
-            (SELECT count(*)::int FROM listings l WHERE ${Vis.allUnits()} AND l.broker_id = b.id) AS units,
-            (SELECT count(*)::int FROM leads d WHERE ${Vis.allLeads()} AND d.created_by_broker_id = b.id OR d.assigned_broker_id = b.id) AS leads,
-            (SELECT count(*)::int FROM operation_logs o WHERE o.broker_id = b.id AND o.operation_type LIKE '%search%') AS searches
-       FROM brokers b WHERE b.id = $1`,
-    [broker.id]
-  );
-  return rows[0] || { telegram: false, units: 0, leads: 0, searches: 0 };
-}
-
 /** Scheduler step: day 1, 3 and 7 after joining, one nudge about the first step still missing. */
 async function nudgeDue(pool, { now = new Date() } = {}) {
   let sent = 0;
+  let telegramOn = null;
   for (const day of O.NUDGE_DAYS) {
     const key = `d${day}`;
     const { rows } = await pool.query(
@@ -79,13 +122,16 @@ async function nudgeDue(pool, { now = new Date() } = {}) {
       [new Date(now.getTime() - day * DAY).toISOString(), new Date(now.getTime() - (day + 2) * DAY).toISOString(), key]
     );
     for (const b of rows) {
+      if (telegramOn === null) telegramOn = (await require("./signinChannels").channels(pool)).telegram;
+      const workspace = b.agency_id ? await require("../lib/workspace").stateOf(pool, b.agency_id, { role: b.role }).catch(() => null) : null;
       // The stamp and the message are written together; sending is after the commit.
       sent += await Notifications.withOutbox(pool, now, async (client, tell) => {
         await client.query(
           "UPDATE brokers SET onboarding = jsonb_set(onboarding, '{nudges}', COALESCE(onboarding->'nudges', '{}'::jsonb) || jsonb_build_object($2::text, $3::text)) WHERE id = $1",
           [b.id, key, now.toISOString()]
         );
-        const n = O.nudge(day, await progressOf(client, b), langOf(b));
+        const state = { ...(b.onboarding || {}), telegram: Boolean(b.telegram_chat_id) };
+        const n = b.agency_id && O.nudge(day, await listOf(client, { ...b, workspace }, { state, telegramOn }), langOf(b), { canAsk: !isDataEntry(b) });
         if (!n) return 0;
         await tell(b, { kind: "onboarding", dedupeKey: `onboarding:${key}`, title: n.title, body: n.body, url: n.url });
         return 1;
@@ -122,4 +168,4 @@ async function stuckList(db, { now = new Date(), limit = 100 } = {}) {
   return out.slice(0, limit);
 }
 
-module.exports = { welcomeFor, closeWelcome, firstHint, telegramLink, supportUrl, progressOf, nudgeDue, nudgeJob, stuckList };
+module.exports = { checklistFor, closeWelcome, reopen, markSeen, firstHint, telegramLink, supportUrl, nudgeDue, nudgeJob, stuckList };

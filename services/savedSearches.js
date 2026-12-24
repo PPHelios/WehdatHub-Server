@@ -88,6 +88,7 @@ async function get(pool, broker, id) {
 
 /** Marks the ids as seen (the search was just opened). */
 async function markSeen(pool, id, ids) {
+  if (require("../lib/viewGuard").active()) return;
   await pool.query("UPDATE saved_searches SET seen_ids = $2::uuid[], last_run_at = NOW() WHERE id = $1", [id, ids]);
 }
 

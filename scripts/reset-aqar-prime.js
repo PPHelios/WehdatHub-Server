@@ -32,21 +32,21 @@ async function plan(db, agencyId) {
 }
 
 /** Deletes the agency's rows. Foreign keys are relaxed for this transaction only (superuser role), so deletion order does not matter. */
-async function wipe(db, agencyId) {
+async function wipe(db, agencyId, { keepPhones = KEEP_PHONES, keepTables = [] } = {}) {
   await db.query("SET LOCAL session_replication_role = replica");
-  for (const t of await agencyTables(db)) await db.query(`DELETE FROM "${t}" WHERE agency_id = $1`, [agencyId]);
+  for (const t of (await agencyTables(db)).filter((x) => !keepTables.includes(x))) await db.query(`DELETE FROM "${t}" WHERE agency_id = $1`, [agencyId]);
   // Kept brokers may point at a deleted team lead: clear those links, they are rebuilt by the seed.
   await db.query(
     "UPDATE brokers SET team_lead_id = NULL WHERE agency_id = $1 AND phone_normalized = ANY($2::text[])",
-    [agencyId, KEEP_PHONES]
+    [agencyId, keepPhones]
   );
   const { rowCount } = await db.query(
     "DELETE FROM brokers WHERE agency_id = $1 AND phone_normalized <> ALL($2::text[])",
-    [agencyId, KEEP_PHONES]
+    [agencyId, keepPhones]
   );
   const { rows: kept } = await db.query(
     "SELECT phone_normalized, role FROM brokers WHERE agency_id = $1 AND phone_normalized = ANY($2::text[])",
-    [agencyId, KEEP_PHONES]
+    [agencyId, keepPhones]
   );
   return { brokersDeleted: rowCount, kept };
 }

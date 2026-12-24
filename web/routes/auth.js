@@ -19,7 +19,7 @@ const TgInit = require("../../domain/tgInitData");
 const TgLink = require("../../lib/tgLink");
 const Passkeys = require("../../services/passkeys");
 const TrialSignup = require("../../services/trialSignup");
-const WaUsage = require("../../services/waUsage");
+const SigninChannels = require("../../services/signinChannels");
 const { getConfig } = require("../../config");
 const S = require("../session");
 const { html } = require("../html");
@@ -39,40 +39,57 @@ const tooMany = (page, req, res, gate) => {
   );
 };
 
-const waNumberOf = () => (getConfig().whatsapp.enabled ? Phone.normalizePhone(process.env.WHATSAPP_BUSINESS_PHONE || "") : "");
+/** "The code didn't arrive?": the likely reasons, never whether this number is registered. */
+function noCodeHelp(lang, ch) {
+  return html`<details data-no-code><summary>${L(lang, "مش واصلك حاجة؟", "Nothing arrived?")}</summary><ul class="muted">
+    <li>${L(lang, "راجع الرقم: لازم يكون نفس الرقم المسجل عندنا.", "Check the number: it must be the one registered with us.")}</li>
+    <li>${L(lang, "الكود بيوصل على تيليجرام بس لو حسابك مربوط بيه. لو مدير فريقك ضافك، افتح لينك الدعوة الأول.", "Codes reach Telegram only when your account is connected to it. If your team added you, open the invite link first.")}</li>
+    ${ch.whatsapp ? html`<li>${L(lang, "ممكن تدخل بواتساب بدل تيليجرام.", "You can sign in with WhatsApp instead.")}</li>` : ""}
+    <li>${L(lang, "لسه معندكش حساب؟", "No account yet?")} <a href="/app/signup">${L(lang, "ابدأ تجربة مجانية", "Start a free trial")}</a></li>
+  </ul></details>`;
+}
 
-function loginForm({ pre, next, message = null, lang = "ar", waAvailable = false }) {
+// One main way first (WhatsApp when it is on), the others under "More ways". Only channels that work right now are shown.
+function loginForm({ pre, next, message = null, lang = "ar", ch }) {
   const bot = getConfig().telegram.botUsername;
-  const botUrl = /^[A-Za-z0-9_]{5,32}$/.test(bot || "") ? `https://t.me/${bot}` : null;
+  const wa = Kit.button({ type: "submit", label: L(lang, "ادخل بواتساب", "Sign in with WhatsApp"), attrs: { name: "mode", value: "whatsapp", "data-wa-login-btn": "" } });
+  const tgLink = (variant) => Kit.button({ type: "submit", ...(variant ? { variant } : {}), name: "mode", value: "link", label: L(lang, "ابعتلي لينك على تيليجرام", "Send me a Telegram link") });
+  const tgCode = Kit.button({ type: "submit", variant: "quiet", name: "mode", value: "code", label: L(lang, "ابعتلي كود على تيليجرام", "Send me a Telegram code") });
+  const description = ch.whatsapp
+    ? L(lang, "اكتب رقم الموبايل المسجل وأكّده على واتساب.", "Enter your registered mobile and confirm it on WhatsApp.")
+    : ch.telegram
+      ? L(lang, "اكتب رقم الموبايل المسجل وهيوصلك لينك الدخول على تيليجرام.", "Enter your registered mobile and a sign-in link reaches you on Telegram.")
+      : L(lang, "الدخول بالرقم واقف مؤقتًا. جرّب كمان شوية.", "Signing in by number is paused. Try again soon.");
   return html`<div class="ui-card auth">
   <div class="auth-head">
     <span class="auth-mark" aria-hidden="true">${MARK}</span>
-    ${Kit.pageHeading({ title: L(lang, "الدخول", "Sign in"), description: L(lang, "اكتب رقم الموبايل المسجل وهيوصلك لينك الدخول على البوت.", "Enter your registered mobile and a sign-in link reaches you through the bot.") })}
+    ${Kit.pageHeading({ title: L(lang, "الدخول", "Sign in"), description })}
   </div>
   ${message ? Kit.notice({ tone: "info", text: message }) : ""}
   <form method="post" action="/app/login" class="stack">
     <input type="hidden" name="_csrf" value="${pre}">
     <input type="hidden" name="next" value="${next}">
-    ${phoneField(lang, { name: "phone", label: L(lang, "رقم الموبايل", "Mobile number"), required: true })}
-    ${Kit.button({ type: "submit", label: L(lang, "ابعتلي لينك الدخول", "Send me a sign-in link") })}
-    ${Kit.button({ type: "submit", variant: "quiet", name: "mode", value: "code", label: L(lang, "ابعتلي كود بدل اللينك", "Send me a code instead") })}
-    ${waAvailable ? Kit.button({ type: "submit", variant: "quiet", label: L(lang, "معندكش تيليجرام؟ ادخل عن طريق واتساب", "No Telegram? Sign in with WhatsApp"), attrs: { name: "mode", value: "whatsapp", "data-wa-login-btn": "" } }) : ""}
+    ${ch.any ? phoneField(lang, { name: "phone", label: L(lang, "رقم الموبايل", "Mobile number"), required: true }) : ""}
+    ${ch.whatsapp ? wa : ch.telegram ? tgLink() : ""}
+    ${ch.telegram ? html`<details data-more-ways><summary>${L(lang, "طرق دخول تانية", "More ways to sign in")}</summary><div class="stack">
+      ${ch.whatsapp ? tgLink("quiet") : ""}
+      ${tgCode}
+      ${Kit.button({ href: `https://t.me/${bot}`, variant: "quiet", icon: "send", label: L(lang, "افتح بوت WehdatHub", "Open the WehdatHub bot"), attrs: { rel: "noopener" } })}
+    </div></details>` : ""}
   </form>
+  ${message ? noCodeHelp(lang, ch) : ""}
   <div id="passkey-login" class="stack" data-csrf="${pre}" data-next="${next}" hidden>
     <p class="or"><span>${L(lang, "أو", "or")}</span></p>
     ${Kit.button({ type: "button", variant: "quiet", icon: "key", label: L(lang, "ادخل ببصمة الإصبع أو الوجه", "Sign in with a passkey"), attrs: { "data-passkey-login": "" } })}
     <p class="muted" data-passkey-status></p>
   </div>
-  <div class="auth-tip">
-    <p>${lang === "en" ? html`Or send <strong>"login"</strong> to the WehdatHub bot. Inside Telegram, the WehdatHub button opens the website already signed in.` : html`أو ابعت <strong>«دخول»</strong> لبوت WehdatHub. ومن جوه تيليجرام، زرار WehdatHub بيفتح الموقع وانت داخل على طول.`}</p>
-    ${botUrl ? Kit.button({ href: botUrl, variant: "quiet", size: "sm", icon: "send", label: L(lang, "افتح البوت", "Open the bot"), attrs: { rel: "noopener" } }) : ""}
-  </div>
+  <div class="auth-tip"><p>${L(lang, "أول مرة هنا؟", "New here?")} <a href="/app/signup">${L(lang, "نزّل التطبيق وابدأ تجربة مجانية", "Get the app and start a free trial")}</a></p></div>
 </div>`;
 }
 
 const codeInput = (lang) => html`<label>${L(lang, "الكود (6 أرقام)", "Code (6 digits)")} <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9٠-٩]{6}" maxlength="6" required dir="ltr"></label>`;
 
-const waOffText = (lang) => L(lang, "الدخول بواتساب مش متاح دلوقتي. ادخل بتيليجرام.", "WhatsApp sign-in isn't available right now. Use Telegram.");
+const waOffText = (lang) => L(lang, "الدخول بواتساب مش متاح دلوقتي. ارجع وادخل بطريقة تانية.", "WhatsApp sign-in isn't available right now. Go back and use another way.");
 
 // What the typed-code screen says for a progress status or a refused code.
 function waText(lang, key) {
@@ -81,8 +98,8 @@ function waText(lang, key) {
     mismatch: ["الرسالة جت من رقم تاني. ابعتها من الرقم اللي كتبته.", "The message came from another number. Send it from the number you entered."],
     wrong_code: ["الكود مش صح. راجعه وجرّب تاني.", "That code isn't right. Check it and try again."],
     locked: ["جربت 5 مرات. ابدأ من الأول عشان يوصلك كود جديد.", "That was 5 tries. Start again to get a new code."],
-    too_many: ["طلبت أكواد كتير النهارده. ادخل بتيليجرام أو جرّب بكرة.", "Too many codes today. Use Telegram or try tomorrow."],
-    send_failed: ["معرفناش نبعت الكود. ابدأ من الأول أو ادخل بتيليجرام.", "We couldn't send the code. Start again or use Telegram."],
+    too_many: ["طلبت أكواد كتير النهارده. ادخل بطريقة تانية أو جرّب بكرة.", "Too many codes today. Use another way or try tomorrow."],
+    send_failed: ["معرفناش نبعت الكود. ابدأ من الأول أو ادخل بطريقة تانية.", "We couldn't send the code. Start again or use another way."],
     expired: ["الطلب انتهى. ابدأ من الأول.", "This request expired. Start again."],
     not_found: ["ملقيناش حساب مسجل بالرقم ده.", "We couldn't find an account for this number."]
   };
@@ -117,7 +134,7 @@ function waLoginPage({ pre, next, url = null, pollToken, expiresMinutes, lang = 
 }
 
 // Second step for a typed code: the same number and token, then the six digits the bot sent.
-function codeForm({ pre, next, phone, requestId = "", message = null, lang = "ar" }) {
+function codeForm({ pre, next, phone, requestId = "", message = null, lang = "ar", ch }) {
   return html`<div class="ui-card auth">
   <div class="auth-head">
     <span class="auth-mark" aria-hidden="true">${MARK}</span>
@@ -132,19 +149,20 @@ function codeForm({ pre, next, phone, requestId = "", message = null, lang = "ar
     ${codeInput(lang)}
     ${Kit.button({ type: "submit", label: L(lang, "دخول", "Sign in") })}
   </form>
-  <p class="muted">${Kit.button({ href: "/app/login", label: L(lang, "ارجع وابعت لينك بدل كده", "Go back and send a link instead"), variant: "quiet", size: "sm" })}</p>
+  ${noCodeHelp(lang, ch)}
+  <p class="muted">${Kit.button({ href: "/app/login", label: L(lang, "رجوع لطرق الدخول", "Back to sign-in options"), variant: "quiet", size: "sm" })}</p>
 </div>`;
 }
 
 const expiredPage = (lang) => Kit.notice({ tone: "bad", title: L(lang, "اللينك ده انتهى أو اتستخدم قبل كده", "This link has expired or was already used"), text: html`${lang === "en" ? html`Send <strong>"login"</strong> to the WehdatHub bot for a new link.` : html`ابعت <strong>«دخول»</strong> لبوت WehdatHub عشان يوصلك لينك جديد.`}`, action: Kit.button({ href: "/app/login", label: L(lang, "صفحة الدخول", "Sign-in page"), variant: "quiet", size: "sm" }) });
 
 function register(web, { pool, page }) {
-  const waOn = async () => Boolean(waNumberOf()) && (await WaUsage.authAvailable(pool));
+  const channels = () => SigninChannels.channels(pool);
 
   web.get("/login", S.noStore, async (req, res) => {
     if (req.session) return res.redirect(303, S.safeNext(req.query.next));
     const pre = S.issuePreToken(req, res);
-    return page(req, res, { title: L(req.lang, "الدخول", "Sign in"), langSwitch: true, body: loginForm({ pre, next: S.safeNext(req.query.next), lang: req.lang, waAvailable: await waOn() }) });
+    return page(req, res, { title: L(req.lang, "الدخول", "Sign in"), langSwitch: true, body: loginForm({ pre, next: S.safeNext(req.query.next), lang: req.lang, ch: await channels() }) });
   });
 
   // Asking for a link on the web: the answer is the same whether or not the number is registered.
@@ -159,14 +177,14 @@ function register(web, { pool, page }) {
       const phoneGate = await RateLimit.hit(pool, `login_request:phone:${phone}:ip:${req.ip}`, RateLimit.LIMITS.loginRequestPhone);
       if (!phoneGate.allowed) return tooMany(page, req, res, phoneGate);
       if (req.body.mode === "whatsapp") {
-        const waNumber = waNumberOf();
+        const waNumber = SigninChannels.waNumber();
         const r = await TrialSignup.startWaLogin(pool, phone, { waNumber });
         const pre = S.issuePreToken(req, res);
         if (r.error) {
           const msg = r.error === "whatsapp_off"
             ? waOffText(req.lang)
             : L(req.lang, "اكتب رقم موبايل مصري صحيح.", "Enter a valid Egyptian mobile number.");
-          return page(req, res, { title: L(req.lang, "الدخول", "Sign in"), langSwitch: true, body: loginForm({ pre, next: S.safeNext(req.body.next), lang: req.lang, message: msg, waAvailable: await waOn() }) }, r.error === "whatsapp_off" ? 503 : 422);
+          return page(req, res, { title: L(req.lang, "الدخول", "Sign in"), langSwitch: true, body: loginForm({ pre, next: S.safeNext(req.body.next), lang: req.lang, message: msg, ch: await channels() }) }, r.error === "whatsapp_off" ? 503 : 422);
         }
         return page(req, res, {
           title: L(req.lang, "الدخول بواتساب", "WhatsApp sign-in"),
@@ -207,23 +225,22 @@ function register(web, { pool, page }) {
       return page(req, res, {
         title: L(req.lang, "الكود", "Code"),
         langSwitch: true,
-        body: codeForm({ pre, next: S.safeNext(req.body.next), phone, requestId, lang: req.lang, message: L(req.lang, "لو الرقم ده مسجل، الكود هيوصلك على تيليجرام خلال دقيقة.", "If this number is registered, the code reaches you on Telegram within a minute.") })
+        body: codeForm({ pre, next: S.safeNext(req.body.next), phone, requestId, lang: req.lang, ch: await channels(), message: L(req.lang, "لو الرقم ده مسجل، الكود هيوصلك على تيليجرام خلال دقيقة.", "If this number is registered, the code reaches you on Telegram within a minute.") })
       });
     }
     const pre = S.issuePreToken(req, res);
-    const waAvailable = await waOn();
     return page(req, res, {
       title: L(req.lang, "الدخول", "Sign in"),
       langSwitch: true,
       body: loginForm({
         pre,
-        waAvailable,
+        ch: await channels(),
         next: S.safeNext(req.body.next),
         lang: req.lang,
         message: L(
           req.lang,
-          "لو الرقم ده مسجل، هيوصلك لينك الدخول على بوت تيليجرام خلال دقيقة. لو موصلش، ابعت «دخول» للبوت مباشرة.",
-          "If this number is registered, a sign-in link reaches you through the Telegram bot within a minute. If not, send \"login\" to the bot directly."
+          "لو الرقم ده مسجل، هيوصلك لينك الدخول على تيليجرام خلال دقيقة.",
+          "If this number is registered, a sign-in link reaches you on Telegram within a minute."
         )
       })
     });
@@ -319,7 +336,7 @@ function register(web, { pool, page }) {
     const phone = Onboarding.normalizeEgyptMobile(req.body.phone) || String(req.body.phone || "").replace(/\D/g, "");
     const pre = S.issuePreToken(req, res);
     const next = S.safeNext(req.body.next);
-    const bad = (msg) => page(req, res, { title: L(req.lang, "الكود", "Code"), langSwitch: true, body: codeForm({ pre, next, phone, requestId: String(req.body.requestId || "").slice(0, 100), lang: req.lang, message: msg }) }, 422);
+    const bad = async (msg) => page(req, res, { title: L(req.lang, "الكود", "Code"), langSwitch: true, body: codeForm({ pre, next, phone, requestId: String(req.body.requestId || "").slice(0, 100), lang: req.lang, ch: await channels(), message: msg }) }, 422);
     const ipGate = await RateLimit.hit(pool, `login_confirm:ip:${req.ip}`, RateLimit.LIMITS.loginConfirmIp);
     if (!ipGate.allowed) return tooMany(page, req, res, ipGate);
     const { rows } = await pool.query(

@@ -22,24 +22,30 @@ const TG_COPY = {
   trialShare: (phone) =>
     `📱 عشان نتأكد إن الرقم رقمك، دوس «📱 ابعت رقمي» تحت (لازم يكون ${phone}).
 📱 To verify it is your number, tap "📱 Share my number" below (it must be ${phone}).`,
-  trialInvalid: "⚠️ رابط التسجيل ده مش صالح أو انتهى. ارجع للموقع وابدأ من جديد.\n⚠️ This sign-up link is invalid or expired. Go back to the website and start again.",
-  trialClosed: "⚠️ التجربة دي اتقفلت. شوف التجارب المتاحة على الموقع.\n⚠️ This trial is closed. Check the website for available trials.",
-  trialMismatch: "⚠️ الرقم اللي بعتّه مش نفس الرقم اللي كتبته في الموقع. جرّب تاني بالرقم الصح.\n⚠️ The number you shared is not the one you typed on the website. Try again with the right number.",
-  trialLocked: "⚠️ محاولات كتير غلط. ارجع للموقع وابدأ من جديد.\n⚠️ Too many wrong attempts. Go back to the website and start again.",
+  trialInvalid: "⚠️ رابط التسجيل ده مش صالح أو انتهى. ارجع للتطبيق وابدأ من جديد.\n⚠️ This sign-up link is invalid or expired. Go back to the app and start again.",
+  trialClosed: "⚠️ التجربة دي اتقفلت. شوف التجارب المتاحة في التطبيق.\n⚠️ This trial is closed. Check the app for available trials.",
+  trialMismatch: "⚠️ الرقم اللي بعتّه مش نفس الرقم اللي كتبته في التطبيق. جرّب تاني بالرقم الصح.\n⚠️ The number you shared is not the one you typed in the app. Try again with the right number.",
+  trialLocked: "⚠️ محاولات كتير غلط. ارجع للتطبيق وابدأ من جديد.\n⚠️ Too many wrong attempts. Go back to the app and start again.",
   trialUsed:
     "⚠️ الرقم ده أو حساب تيليجرام ده استخدم التجربة المجانية قبل كده (تجربة واحدة بس). شوف الباقات أو كلمنا من الموقع: ",
   trialUsedEn: "⚠️ This number or Telegram account has already used its free trial (one trial only). See the plans or contact us on the website: ",
   trialHasAccount: "⚠️ حساب تيليجرام ده مربوط بحساب في WehdatHub بالفعل. ابعت «دخول».\n⚠️ This Telegram account is already linked to a WehdatHub account. Send \"login\".",
-  trialDone: (b, url, minutes, days, code, codeMinutes) =>
+  trialDone: (b, url, minutes, days, code, codeMinutes, openUrl) =>
     b.preferred_lang === "en"
-      ? `✅ Your agency is ready: ${days}-day free trial. Open the website (link valid ${minutes} minutes):
-${url}
+      ? `✅ Your account is ready: ${days}-day free trial.
 
-In the app, type this code: ${code} (valid ${codeMinutes} minutes)`
-      : `✅ شركتك جاهزة: تجربة مجانية ${days} يوم. افتح الموقع (الرابط صالح ${minutes} دقيقة):
-${url}
+Type this code in the app: ${code} (valid ${codeMinutes} minutes)
+Back to the app: ${openUrl}
 
-في التطبيق اكتب الكود ده: ${code} (صالح ${codeMinutes} دقايق)`,
+Or open the website (link valid ${minutes} minutes):
+${url}`
+      : `✅ حسابك جاهز: تجربة مجانية ${days} يوم.
+
+اكتب الكود ده في التطبيق: ${code} (صالح ${codeMinutes} دقايق)
+ارجع للتطبيق: ${openUrl}
+
+أو افتح الموقع (الرابط صالح ${minutes} دقيقة):
+${url}`,
   linked: (b) => (b.preferred_lang === "en" ? `✅ Linked. Welcome, ${b.name}!` : `✅ تم ربط حسابك. أهلاً يا ${b.name}!`)
 };
 
@@ -97,7 +103,7 @@ ${TG_COPY.trialUsedEn}${Links.siteOrigin()}/#plans`;
       const token = await WebAuth.issueLoginToken(pool, r.broker, { channel: "web" });
       // The app's sign-up screen waits for a typed code; the website uses the link. Send both.
       const code = await WebAuth.issueLoginCode(pool, r.broker);
-      await say(TG_COPY.trialDone(r.broker, Links.loginLinkUrl(token), WebAuth.LOGIN_TOKEN_TTL_MINUTES, r.trialDays, code, WebAuth.LOGIN_CODE_TTL_MINUTES), { remove_keyboard: true });
+      await say(TG_COPY.trialDone(r.broker, Links.loginLinkUrl(token), WebAuth.LOGIN_TOKEN_TTL_MINUTES, r.trialDays, code, WebAuth.LOGIN_CODE_TTL_MINUTES, Links.appUrl("open")), { remove_keyboard: true });
       const planUrl = Links.appUrl("usage#plan");
       await say(r.broker.preferred_lang === "en"
         ? `When you’re ready to subscribe, sign in on the website and open the Plan section to see the options and payment instructions: ${planUrl}`

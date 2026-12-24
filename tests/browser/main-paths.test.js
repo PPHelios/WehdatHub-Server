@@ -143,6 +143,10 @@ test.each([["en", "ltr"], ["ar", "rtl"]])("sign-up page is the install page, no 
   const Signup = require("../../services/signup");
   await Signup.setOpen(h.pool, true);
   process.env.APP_ANDROID_URL = "https://play.google.com/store/apps/details?id=com.wehdathub";
+  // Both stores together, and a channel that can send the code (services/signinChannels.js).
+  process.env.APP_IOS_URL = "https://apps.apple.com/app/id1234567890";
+  const bot = process.env.TELEGRAM_BOT_USERNAME;
+  process.env.TELEGRAM_BOT_USERNAME = "Wehdat_Hub_bot";
   require("../../config").resetConfig();
   const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
   try {
@@ -155,6 +159,8 @@ test.each([["en", "ltr"], ["ar", "rtl"]])("sign-up page is the install page, no 
   } finally {
     await ctx.close();
     delete process.env.APP_ANDROID_URL;
+    delete process.env.APP_IOS_URL;
+    if (bot === undefined) delete process.env.TELEGRAM_BOT_USERNAME; else process.env.TELEGRAM_BOT_USERNAME = bot;
     require("../../config").resetConfig();
     await Signup.setOpen(h.pool, false);
   }

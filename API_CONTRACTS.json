@@ -590,13 +590,30 @@
       "dice": ["a", "b"],
       "BOUNDS": "Object"
     },
+    "domain/tour.js": {
+      "build": ["who", "lang"],
+      "kindOf": ["broker"],
+      "withStop": ["href", "n"],
+      "HREFS": "Object",
+      "STOPS": "Object"
+    },
+    "web/views/tourCard.js": {
+      "tourCard": ["broker", "lang", "path"]
+    },
+    "domain/checklist.js": {
+      "build": ["params", "lang"],
+      "kindOf": ["broker"],
+      "isSeenStep": ["id"],
+      "HREFS": "Object",
+      "STEPS": "Object",
+      "LISTS": "Object"
+    },
     "domain/onboarding.js": {
-      "welcome": ["params", "lang"],
       "TIPS": "Object",
       "tip": ["nav", "lang"],
       "HINTS": "Object",
       "hint": ["kind", "lang"],
-      "nudge": ["day", "progress", "lang"],
+      "nudge": ["day", "list", "lang", "params"],
       "NUDGE_DAYS": "Array",
       "GUIDES": "Object"
     },
@@ -1800,6 +1817,8 @@
     "lib/viewGuard.js": {
       "runWritable": ["fn"],
       "runReadOnly": ["fn"],
+      "runSample": ["fn"],
+      "inSample": [],
       "active": [],
       "isReadOnlySql": ["text"],
       "guardPool": ["pool"]
@@ -2703,12 +2722,13 @@
       "sweepJob": []
     },
     "services/onboarding.js": {
-      "welcomeFor": ["db", "broker"],
+      "checklistFor": ["pool", "broker", "now"],
       "closeWelcome": ["pool", "broker", "now"],
+      "reopen": ["pool", "broker", "now"],
+      "markSeen": ["pool", "broker", "step", "now"],
       "firstHint": ["db", "broker", "kind", "now"],
       "telegramLink": ["pool", "broker"],
       "supportUrl": [],
-      "progressOf": ["db", "broker"],
       "nudgeDue": ["pool", "params"],
       "nudgeJob": [],
       "stuckList": ["db", "params"]
@@ -2990,6 +3010,16 @@
       "WAITING_DAYS": "Number",
       "JOIN_MS": "Number"
     },
+    "services/sampleOffice.js": {
+      "prepare": ["pool", "params"],
+      "moveDates": ["db", "now"],
+      "datesJob": [],
+      "isReady": ["pool"],
+      "enter": ["pool", "session"],
+      "viewOnly": ["lang"],
+      "allowed": ["method", "url"],
+      "COOKIE": "String"
+    },
     "services/savedSearches.js": {
       "ALERTS_OFF": "Array",
       "run": ["pool", "agencyId", "filters", "params"],
@@ -3097,6 +3127,10 @@
       "syncJob": [],
       "fetchCsv": ["sync", "params"]
     },
+    "services/signinChannels.js": {
+      "channels": ["pool", "params"],
+      "waNumber": ["config"]
+    },
     "services/signup.js": {
       "trialSettings": ["db"],
       "saveTrialSettings": ["db", "body"],
@@ -3143,7 +3177,7 @@
       "undoDeactivate": ["pool", "manager", "brokerId", "params"],
       "reactivate": ["pool", "manager", "brokerId"],
       "remove": ["pool", "manager", "brokerId"],
-      "inviteText": ["broker", "url", "agencyName"],
+      "inviteText": ["broker", "url", "agencyName", "channels"],
       "joinText": ["broker", "url", "agencyName"],
       "changeRole": ["pool", "owner", "brokerId", "newRole"],
       "setTeamLeadRole": ["pool", "manager", "brokerId", "on"],
@@ -3982,11 +4016,15 @@
       "clearAvatar": ["pool", "broker", "via"],
       "currentUrl": ["pool", "broker"]
     },
+    "web/views/firstSteps.js": {
+      "firstStepsCard": ["list", "lang", "params"]
+    },
     "web/views/coach.js": {
       "coachTip": ["id", "broker", "lang"],
       "TIPS": "Object"
     },
     "web/views/empty.js": {
+      "sampleLink": ["broker", "lang"],
       "emptyState": ["params"],
       "guidedEmpty": ["params"]
     },

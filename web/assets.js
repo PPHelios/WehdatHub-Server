@@ -168,6 +168,12 @@ if (fs.existsSync(MANUAL_ASSETS_DIR)) {
   }
 }
 
+// The sample office's pictures (scripts/build-sample-offices.js): units by type and room, and the people.
+for (const dir of ["units", "people"]) {
+  const from = path.join(STATIC_DIR, "sample", dir);
+  for (const name of fs.existsSync(from) ? fs.readdirSync(from) : []) FILES[`sample/${dir}/${name}`] = path.join(from, name);
+}
+
 // Fetched when the Map page opens, not with every install of the app.
 const LAZY = new Set(["heic2any.js", "leaflet.js", "leaflet.css", "protomaps-leaflet.js", "map.js", "pinreview.js", "compare.js"]);
 
@@ -217,7 +223,7 @@ function loadAssets() {
   const swSource = fs
     .readFileSync(path.join(STATIC_DIR, "sw.js"), "utf8")
     .replace('"__VERSION__"', JSON.stringify(version))
-    .replace("= __ASSETS__;", `= ${JSON.stringify(Object.keys(files).filter((n) => !LAZY.has(n) && !n.startsWith("guide/") && !n.startsWith("landing/")).map(url))};`);
+    .replace("= __ASSETS__;", `= ${JSON.stringify(Object.keys(files).filter((n) => !LAZY.has(n) && !n.startsWith("guide/") && !n.startsWith("landing/") && !n.startsWith("sample/")).map(url))};`);
   return { files, version, url, swSource };
 }
 

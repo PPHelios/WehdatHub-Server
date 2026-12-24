@@ -19,12 +19,15 @@ const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebK
 const PIXEL = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/130 Mobile";
 let h;
 beforeAll(async () => {
+  process.env.TELEGRAM_BOT_USERNAME = "Wehdat_Hub_bot"; // a channel must work, else the page says sign-up is paused
+  resetConfig();
   h = await createHarness();
   await Signup.setOpen(h.pool, true);
 });
 afterAll(async () => {
   delete process.env.APP_ANDROID_URL;
   delete process.env.APP_IOS_URL;
+  delete process.env.TELEGRAM_BOT_USERNAME;
   resetConfig();
   await closeHarness();
 });
@@ -60,11 +63,10 @@ test("device decides which card comes first; desktop shows both with a QR each; 
   expect(desktop.text.match(/<main[\s\S]*<\/main>/)[0]).not.toMatch(/style=/);
 });
 
-test("a non-https link is ignored; the old form POST is gone; ?ref= shows the code", async () => {
+test("one good link alone stays coming soon (the apps launch together); the old form POST is gone; ?ref= shows the code", async () => {
   setLinks("http://example.com/app.apk", IOS);
-  expect(order((await get(PIXEL)).text)).toEqual(["ios"]);
-  for (const bad of ["javascript:alert(1)", "data:text/html,x"]) { setLinks(bad, IOS); expect(order((await get(PIXEL)).text)).toEqual(["ios"]); }
-  setLinks("http://example.com/app.apk", IOS);
+  expect((await get(PIXEL)).text).toContain("The app is coming soon.");
+  for (const bad of ["javascript:alert(1)", "data:text/html,x"]) { setLinks(bad, IOS); expect(order((await get(PIXEL)).text)).toEqual([]); }
   expect((await request(h.app.app).post("/app/signup").type("form").send({ agency: "X", name: "Y", phone: "01055556666" })).status).toBe(404);
-  expect((await get(PIXEL, "&ref=ab12cd")).text).toContain('<b dir="ltr">AB12CD</b>');
+  expect((await get(PIXEL, "&ref=ab12cd")).text).toContain('data-copy-src>AB12CD</b>');
 });

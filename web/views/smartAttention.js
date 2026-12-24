@@ -37,7 +37,7 @@ function smartAttentionCard(attention, lang) {
       ${items.length ? html`<span class="ui-dot ${items.some((x) => x.severity === "critical") ? "bad" : items.some((x) => x.severity === "warning") ? "warn" : "ok"}">${items.length}</span>` : ""}
     </div>
     ${!items.length
-      ? html`<p class="ui-empty">${L(lang, "كل حاجة ماشية تمام دلوقتي — مفيش تنبيهات عاجلة.", "Everything looks healthy right now — no urgent alerts.")}</p>`
+      ? html`<p class="ui-empty">${L(lang, "مفيش تنبيهات دلوقتي. لما وحدة أو ليد يحتاج متابعة هيظهر هنا.", "No alerts right now. Units and leads that need you will show here.")}</p>`
       : html`<ul class="ui-smart-list">${top.map((item) => renderItem(item, lang))}</ul>
         ${rest.length ? html`<details class="ui-smart-more">
           <summary>${L(lang, `عرض كل الـ ${items.length} تنبيهات`, `View all ${items.length} insights`)}</summary>

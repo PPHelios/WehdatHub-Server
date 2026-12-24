@@ -65,7 +65,7 @@ function register(api, { pool }) {
     if (r.error === "former_member") return res.status(409).json({ error: r.error, name: r.name });
     if (r.error) return fail(res, r.error);
     const agency = req.session.agency?.name || "";
-    const shareText = !r.url ? null : (r.pending ? Team.joinText : Team.inviteText)(r.broker, r.url, agency);
+    const shareText = !r.url ? null : r.pending ? Team.joinText(r.broker, r.url, agency) : Team.inviteText(r.broker, r.url, agency, await require("../services/signinChannels").channels(pool));
     if (r.pending) return res.json({ ok: true, pending: true, created: false, broker: { id: null, name: r.broker.name, role: r.broker.role }, url: r.url, shareText, noBot: false });
     return res.json({ ok: true, shareText, created: r.created, broker: { id: r.broker.id, name: r.broker.name, role: r.broker.role }, url: r.url, noBot: Boolean(r.noBot) });
   });

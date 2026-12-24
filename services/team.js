@@ -280,21 +280,19 @@ async function leaveTeam(db, agencyId, brokerId) {
 }
 
 /** The message a manager sends a new broker from their own WhatsApp: what WehdatHub is and the start link. */
-function inviteText(broker, url, agencyName) {
+function inviteText(broker, url, agencyName, channels = { whatsapp: false, telegram: true }) {
   const en = broker.preferred_lang === "en";
   const also = appLinks(en);
+  const noTelegram = channels.whatsapp ? (en ? "\nNo Telegram? Sign in with WhatsApp instead." : "\nمعندكش تيليجرام؟ ادخل بواتساب.") : "";
   return en
-    ? `Hi ${broker.name}! ${agencyName} added you to WehdatHub, our units and clients assistant on Telegram.\n1. Install Telegram if you don't have it.\n2. Tap this link (works once, for 7 days): ${url}${also}`
-    : `أهلاً ${broker.name}! ${agencyName} ضافك على WehdatHub، مساعد الوحدات والليدز بتاعنا على تيليجرام.\n1. نزّل تيليجرام لو مش عندك.\n2. دوس على اللينك ده (يشتغل مرة واحدة، لمدة 7 أيام): ${url}${also}`;
+    ? `Hi ${broker.name}! ${agencyName} added you to WehdatHub, the app for your units and clients.\n1. Get the app or open the website:\n${also}\n2. Tap this link to get your sign-in codes on Telegram (works once, for 7 days): ${url}${noTelegram}\n3. Sign in with your mobile number.`
+    : `أهلاً ${broker.name}! ${agencyName} ضافك على WehdatHub، تطبيق الوحدات والعملاء.\n1. نزّل التطبيق أو افتح الموقع:\n${also}\n2. دوس على اللينك ده عشان كود الدخول يوصلك على تيليجرام (يشتغل مرة واحدة، لمدة 7 أيام): ${url}${noTelegram}\n3. ادخل برقم موبايلك.`;
 }
 
-/** The website and, once they are published, the phone apps: the last joining step on every invite. */
+/** The store links (once both apps are published) and the website, one per line. */
 function appLinks(en) {
-  const { APP_ANDROID_URL: android, APP_IOS_URL: ios } = process.env;
-  const lines = [`${en ? "Website" : "الموقع"}: ${require("../lib/links").appUrl("login")}`];
-  if (android) lines.push(`Android: ${android}`);
-  if (ios) lines.push(`iPhone: ${ios}`);
-  return `\n3. ${en ? "You can also sign in with your phone number here" : "وتقدر تدخل برقم موبايلك من هنا"}:\n${lines.join("\n")}`;
+  const { android, ios } = require("../config").getConfig().appInstall;
+  return [...(android ? [`Android: ${android}`, `iPhone: ${ios}`] : []), `${en ? "Website" : "الموقع"}: ${require("../lib/links").appUrl("login")}`].join("\n");
 }
 
 /** The message for someone who already has their own account: they sign in and accept. */

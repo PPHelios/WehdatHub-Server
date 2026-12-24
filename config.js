@@ -145,8 +145,12 @@ function loadConfig(env = process.env) {
       webhookSecret: env.TELEGRAM_WEBHOOK_SECRET || "",
       botUsername: String(env.TELEGRAM_BOT_USERNAME || "").replace(/^@/, "").trim()
     },
-    // Install links for the sign-up page (/app/signup): https only, null = "coming soon".
-    appInstall: { android: httpsUrl(env.APP_ANDROID_URL), ios: httpsUrl(env.APP_IOS_URL) },
+    // Store links (sign-up page, invites): https only. Both or neither: the apps launch together, so one link alone = "coming soon".
+    appInstall: (() => {
+      const android = httpsUrl(env.APP_ANDROID_URL);
+      const ios = httpsUrl(env.APP_IOS_URL);
+      return android && ios ? { android, ios } : { android: null, ios: null };
+    })(),
     db: {
       url: env.DATABASE_URL || "",
       poolMax: int(env.DB_POOL_MAX, 20),
