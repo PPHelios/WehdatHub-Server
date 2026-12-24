@@ -72,6 +72,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run audit:schema
+      - name: Check for code mistakes
+        run: npm run lint
       - name: Run fast tests (errors only)
         env:
           NODE_OPTIONS: --max-old-space-size=3072
@@ -109,6 +111,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Check for code mistakes
+        run: npm run lint
       - name: Run offline tests (errors only)
         env:
           # Four test workers; each gets its own heap and is restarted when it grows past 1.5 GB.
