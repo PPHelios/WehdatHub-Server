@@ -172,6 +172,21 @@ describe("webhook", () => {
     expect(JSON.stringify(log)).not.toContain(TOKEN);
   });
 
+  test("in a solo office the lead goes to the owner", async () => {
+    await h.seedBroker("owner");
+    await h.query("UPDATE brokers SET is_active = false WHERE agency_id = $1 AND id <> $2", [h.AGENCY_A, h.BROKERS.owner.id]);
+    await h.query("UPDATE agencies SET pilot = false, plan = 'solo', paid_until = now() + interval '30 days' WHERE id = $1", [h.AGENCY_A]);
+    require("../../lib/planGuard").forget(h.AGENCY_A);
+    require("../../lib/workspace").forgetAll();
+    await connect();
+    leads["111"] = metaLead();
+    expect((await hook([change("111")])).status).toBe(200);
+    const [lead] = await h.query("SELECT assigned_broker_id FROM leads");
+    expect(lead.assigned_broker_id).toBe(h.BROKERS.owner.id);
+    require("../../lib/planGuard").forget(h.AGENCY_A); // the next test reuses the agency id
+    require("../../lib/workspace").forgetAll();
+  });
+
   test("two leads in one webhook go to different brokers in turn", async () => {
     await connect();
     leads["111"] = metaLead("111");

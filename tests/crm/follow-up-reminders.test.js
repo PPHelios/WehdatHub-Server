@@ -114,7 +114,7 @@ test("a viewing reminder carries the unit's compact line and its place", async (
   await Reminders.remindDue(h.pool, { now: at });
   const [n] = await reminders();
   expect(n.title).toMatch(/^🏠 معاينة .+: Sara \(L-0001\)$/);
-  expect(n.body).toContain("`VIL-08`");
+  expect(n.body).toContain("VIL-08 ·");
   expect(n.body).toContain("📍 Mivida، التجمع الخامس، القاهرة الجديدة");
   expect(n.body).toContain("📞");
 });

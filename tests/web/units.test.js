@@ -186,6 +186,15 @@ describe("fill from a description or a voice note (same extraction as WhatsApp)"
     expect(JSON.stringify(call.contents)).toContain("شقة في ميفيدا");
   });
 
+  test("filling from text keeps the list item the unit came from, so its photos stay", async () => {
+    h.AI.respond((c) => (c.operation === "listing_extraction" ? extraction : null));
+    const { agent, csrf } = await signIn(h, "broker");
+    const id = "11111111-2222-3333-4444-555555555555";
+    const r = await post(agent, "/app/units/extract", csrf, { describe: "شقة في ميفيدا", review_item: id, cc_row: id }, { header: true });
+    expect(r.text).toContain(`name="review_item" value="${id}"`);
+    expect(r.text).toContain(`name="cc_row" value="${id}"`);
+  });
+
   test("voice: the recording goes to the same extraction as inline audio", async () => {
     h.AI.respond((c) => (c.operation === "listing_extraction" ? extraction : null));
     const { agent, csrf } = await signIn(h, "broker");

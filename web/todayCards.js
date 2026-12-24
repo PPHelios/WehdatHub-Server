@@ -87,7 +87,7 @@ function moneyText(raw) {
   });
 }
 
-function infoCards(c, en) {
+function infoCards(c, en, solo = false) {
   const rows = [];
   if (c.target) {
     const t = c.target;
@@ -99,7 +99,7 @@ function infoCards(c, en) {
   // Commissions, access requests and owner-name requests are tiles in "What needs attention" above, so they are not repeated here.
   if (c.money) {
     const figure = c.money.received ?? c.money.paid;
-    const title = c.money.scope === "agency" ? (en ? "Agency collections this month" : "تحصيل الشركة الشهر ده") :
+    const title = c.money.scope === "agency" ? (solo ? (en ? "Your collections this month" : "تحصيلك الشهر ده") : en ? "Agency collections this month" : "تحصيل الشركة الشهر ده") :
       (en ? "Paid to you this month" : "اتدفع لك الشهر ده");
     // Amounts with thousands commas; the EGP estimate only when another currency is in the total (as in the app).
     const estimate = figure.egp.missing.length ? (en ? "EGP estimate incomplete" : "تقدير الجنيه ناقص") : `≈ ${moneyText(figure.egp.display)}`;
@@ -129,8 +129,8 @@ function infoCards(c, en) {
 }
 
 /** The info cards of a person's Today (old units are data entry's, shown on their units page). */
-function render(cards, en) {
-  return infoCards(cards, en);
+function render(cards, en, solo = false) {
+  return infoCards(cards, en, solo);
 }
 
 function performance({ broker, scope, window, agenda, figures, en, part }) {

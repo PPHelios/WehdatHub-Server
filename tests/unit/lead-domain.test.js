@@ -63,13 +63,13 @@ test("the card: every number, stage, next step, notes; lost shows the reason", (
   expect(lost).toContain("Lost (bought elsewhere)");
   expect(lost).not.toContain("No next step");
   const fu = Card.card(lead({ follow_up_status: "open", follow_up_kind: "viewing", next_follow_up_at: new Date("2026-11-01T15:00:00Z") }), { lang: "ar" });
-  expect(fu).toContain("معاينة: 2026-11-01 15:00");
+  expect(fu).toContain("معاينة: 2026-11-01 17:00");
   expect(Card.card(lead({ assigned_broker_id: null }), { lang: "en" })).toContain("Unassigned");
 });
 
 test("timeline lines in both languages; undone events are marked", () => {
   const at = new Date("2026-10-25T10:00:00Z");
-  expect(Card.timelineLine({ kind: "stage", data: { to: "viewing" }, created_at: at, broker_name: "Omar" }, "en")).toBe("2026-10-25 10:00 ➡️ 🏠 Showing · Omar");
+  expect(Card.timelineLine({ kind: "stage", data: { to: "viewing" }, created_at: at, broker_name: "Omar" }, "en")).toBe("2026-10-25 13:00 ➡️ 🏠 Showing · Omar");
   expect(Card.timelineLine({ kind: "contacted", data: {}, created_at: at, undone_at: at }, "en")).toContain("(undone)");
   expect(Card.timelineLine({ kind: "assigned", data: { to: null }, created_at: at }, "ar")).toContain("رجع للمجموعة");
   expect(Card.timelineLine({ kind: "inquiry", data: { colleague: true }, created_at: at }, "en")).toContain("colleague");
@@ -184,4 +184,10 @@ test("cairoMonthStart and Leads.windowFilter('month') use the 1st of the Cairo c
   expect(Leads.windowFilter("month", dec10)).toEqual({ windowFrom: "2026-11-30T22:00:00.000Z" });
   const dstEnd = new Date("2026-04-30T23:00:00+03:00");
   expect(Stages.cairoMonthStart(dstEnd).toISOString()).toBe("2026-03-31T22:00:00.000Z");
+});
+
+test("the lead card shows the follow-up time in Cairo, not UTC", () => {
+  const Card = require("../../domain/leadCard");
+  const text = Card.card({ ref: 1, name: "A", phones: ["+201012345678"], kind: "buyer", stage: "new", next_follow_up_at: "2026-12-24T11:00:00Z", follow_up_status: "open", follow_up_kind: "call" }, { lang: "en" });
+  expect(text).toContain("2026-12-24 13:00");
 });

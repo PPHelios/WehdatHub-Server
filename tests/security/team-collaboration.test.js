@@ -115,3 +115,44 @@ test("Office retains its existing distinction between editing a colleague’s un
   expect((await broker("post", "/units/TEAM-1/delete")).status).toBe(200);
   expect((await unit()).status).toBe("deleted");
 });
+
+test("a Solo owner's website form offers no assignee, and the lead saved there is theirs", async () => {
+  await h.query("UPDATE brokers SET is_active = false WHERE agency_id = $1 AND id <> $2", [h.AGENCY_A, h.BROKERS.owner.id]);
+  await plan("solo");
+  const web = await signIn(h, "owner");
+  expect((await web.agent.get("/app/leads/new")).text).not.toContain('name="assign_to"');
+  await post(web, "/leads/new", { phone1: "01012345678", lawful_basis: "consent" });
+  const [saved] = await h.query("SELECT assigned_broker_id FROM leads WHERE agency_id = $1", [h.AGENCY_A]);
+  expect(saved.assigned_broker_id).toBe(h.BROKERS.owner.id);
+  expect((await web.agent.get("/app/add-teammate")).status).toBe(200);
+  expect((await web.agent.get("/app/")).text).toContain('href="/app/add-teammate"');
+  // Sources the forms fill by themselves do not count as using lead sources.
+  Workspace.forget(h.AGENCY_A);
+  expect((await Workspace.stateOf(h.pool, h.AGENCY_A)).keep).not.toContain("sources");
+});
+
+test("a Team owner finds the collaboration switches on the website", async () => {
+  const web = await signIn(h, "owner");
+  expect((await web.agent.get("/app/team")).text).toContain('action="/app/team/collaboration"');
+});
+
+test("a broker who can only read a lead gets no write forms; data entry can't be given one", async () => {
+  await Leads.captureLead(h.pool, await actor("owner"), { phones: "01012345678", name: "Theirs", assignTo: h.BROKERS.broker.id });
+  // Brokers see every lead but do not work each other's.
+  await post(await signIn(h, "owner"), "/team/style", { style: "shared" });
+  await h.query("UPDATE agencies SET crm_settings = crm_settings || '{\"brokers_work_shared_leads\": false}' WHERE id = $1", [h.AGENCY_A]);
+  Workspace.forgetAll();
+  const [lead] = await h.query("SELECT * FROM leads WHERE agency_id = $1", [h.AGENCY_A]);
+  const page = await (await signIn(h, "colleague")).agent.get(`/app/leads/L-${String(lead.ref).padStart(4, "0")}`);
+  expect(page.status).toBe(200);
+  expect(page.text).toContain("tel:");
+  for (const gone of ["/note\"", "/stage\"", "/follow-up\"", "/contacted\"", "/deals/new"]) expect(page.text).not.toContain(gone);
+  const own = await (await signIn(h, "broker")).agent.get(`/app/leads/L-${String(lead.ref).padStart(4, "0")}`);
+  expect(own.text).toContain("/note\"");
+
+  await h.query("UPDATE brokers SET role = 'data_entry' WHERE id = $1", [h.BROKERS.colleague.id]);
+  const owner = await actor("owner");
+  expect((await Leads.captureLead(h.pool, owner, { phones: "01112345678", assignTo: h.BROKERS.colleague.id })).error).toBe("assignee");
+  expect((await Leads.assignLead(h.pool, owner, lead.ref, h.BROKERS.colleague.id)).error).toBe("assignee");
+  expect((await Leads.brokersWithLoad(h.pool, h.AGENCY_A)).map((b) => b.id)).not.toContain(h.BROKERS.colleague.id);
+});

@@ -219,14 +219,14 @@ function nextActionCard(nextAction, lead, lang) {
 }
 
 /** Fixed bottom bar: Call, WhatsApp and Log call, which opens the outcomes of the call. */
-function bottomBar(lead, lang, brokerName = "", hidden = "") {
+function bottomBar(lead, lang, brokerName = "", hidden = "", { log = true } = {}) {
   const wa = Phone.waMeUrl(lead.phone_e164, L(lead.lang || lang, `أهلاً${lead.name ? ` ${lead.name}` : ""}، معاك ${brokerName}`, `Hello${lead.name ? ` ${lead.name}` : ""}, this is ${brokerName}`));
   const outcome = (value) => Kit.button({ label: Stages.callOutcomeLabel(value, lang), name: "outcome", value, variant: "quiet" });
   const { menu } = require("./ui");
   return html`<nav class="bottom-bar" aria-label="${L(lang, "إجراءات", "Actions")}">
   ${Kit.button({ href: `${Phone.telUrl(lead.phone_e164)}`, label: L(lang, "اتصال", "Call"), icon: "phone" })}
   ${wa ? Kit.button({ href: wa, label: L(lang, "واتساب", "WhatsApp"), icon: "send", variant: "quiet", attrs: { rel: "noopener" } }) : ""}
-  ${Stages.isClosed(lead.stage) ? "" : menu({ label: L(lang, "سجّل مكالمة", "Log call"), ico: "check", items: html`<form method="post" action="${leadPath(lead, "/contacted")}">${hidden}${Kit.button({ label: L(lang, "كلمته", "I called"), variant: "quiet", icon: "check" })}${Kit.button({ label: L(lang, "ما ردش", "No answer"), name: "outcome", value: "no_answer", variant: "quiet", data: { "no-answer": true } })}${["busy", "call_later", "interested", "not_interested", "wrong_number"].map((v) => outcome(v))}</form>` })}
+  ${!log || Stages.isClosed(lead.stage) ? "" : menu({ label: L(lang, "سجّل مكالمة", "Log call"), ico: "check", items: html`<form method="post" action="${leadPath(lead, "/contacted")}">${hidden}${Kit.button({ label: L(lang, "كلمته", "I called"), variant: "quiet", icon: "check" })}${Kit.button({ label: L(lang, "ما ردش", "No answer"), name: "outcome", value: "no_answer", variant: "quiet", data: { "no-answer": true } })}${["busy", "call_later", "interested", "not_interested", "wrong_number"].map((v) => outcome(v))}</form>` })}
 </nav>`;
 }
 

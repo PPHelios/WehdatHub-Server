@@ -105,7 +105,8 @@ describe("notifications go to the website and the app only (Dec 18): Telegram an
   test("alerts of one kind within 2 minutes go out as one grouped message", async () => {
     await h.Push.subscribe(h.pool, h.BROKERS.broker);
     const b = await brokerRow("broker");
-    await N.notifyBroker(h.pool, b, event({ title: "first" }));
+    await N.notifyBroker(h.pool, b, event({ title: "first", body: "unit `AB-1` is waiting" }));
+    expect(await h.query("SELECT body FROM notifications WHERE body LIKE '%AB-1%'")).toEqual([{ body: "unit AB-1 is waiting" }]);
     const q1 = await N.notifyBroker(h.pool, b, event({ title: "second" }));
     const q2 = await N.notifyBroker(h.pool, b, event({ title: "third" }));
     expect(q1).toMatchObject({ queued: true });

@@ -73,7 +73,7 @@ async function captureLead(pool, actor, input = {}, { now = new Date(), quiet = 
     : actor.id;
   if (assignee && assignee !== actor.id) {
     const b = await brokerById(db, actor.agency_id, assignee);
-    if (!b || !b.is_active) return { outcome: "invalid", error: "assignee", notified: [] };
+    if (!b || !b.is_active || Authz.isDataEntry(b)) return { outcome: "invalid", error: "assignee", notified: [] };
     if (Rules.awayNow(b, now)) return { outcome: "invalid", error: "assignee_away", notified: [] };
   }
   // R3: a lead someone else gives a broker must be contacted in time (when the agency's rule is on).

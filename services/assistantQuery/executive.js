@@ -28,7 +28,7 @@ const sourceName = (source, en) => (!en && require("../../domain/leadStages").SO
 
 async function runExecutiveReport(pool, actor, routeInfo, now, en, cleanText = "") {
   const { route, windowInfo, sourceFilter } = routeInfo;
-  if (route === "crm_commissions" && routeInfo.own && !isManagerOrOwner(actor)) routeInfo = { ...routeInfo, job: "profit" }; // a broker's own commission = their share
+  if (route === "crm_commissions" && routeInfo.own && (!isManagerOrOwner(actor) || !hasMultiBrokerScope(actor))) routeInfo = { ...routeInfo, job: "profit" }; // a broker's (or solo owner's) own commission = their share
   if (route === "crm_deals") {
     const range = resolveRange(windowInfo, now, 30);
     const personalOnly = !isManagerOrOwner(actor) || !hasMultiBrokerScope(actor);

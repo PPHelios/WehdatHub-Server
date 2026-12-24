@@ -296,7 +296,7 @@ async function assignLead(pool, actor, key, toBrokerId, { version = null, now = 
   let target = null;
   if (toBrokerId) {
     target = await brokerById(pool, actor.agency_id, toBrokerId);
-    if (!target || !target.is_active) return { error: "assignee" };
+    if (!target || !target.is_active || Authz.isDataEntry(target)) return { error: "assignee" };
     if (Rules.awayNow(target, now)) return { error: "assignee_away" };
   }
   // Managers may reassign anything; a team lead only within their team, or back to the managers (no one).

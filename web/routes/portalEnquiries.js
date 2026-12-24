@@ -83,7 +83,7 @@ ${rows.length
 async function panel(pool, actor, lang, extra = {}) {
   const [rows, brokers] = await Promise.all([
     Enquiries.list(pool, actor),
-    pool.query("SELECT id, name FROM brokers WHERE agency_id = $1 AND is_active ORDER BY name", [actor.agency_id]).then((r) => r.rows)
+    pool.query("SELECT id, name FROM brokers WHERE agency_id = $1 AND is_active AND lower(role) <> 'data_entry' ORDER BY name", [actor.agency_id]).then((r) => r.rows)
   ]);
   return enquiriesPanel({ rows, brokers, lang, ...extra });
 }

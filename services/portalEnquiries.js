@@ -96,7 +96,8 @@ async function assign(pool, actor, id, { phone, brokerId, roundRobin = false }) 
     name: enquiry.client_name?.slice(0, 60), // older rows keep up to 120; captureLead takes 60
     source: enquiry.portal,
     notes,
-    assignTo: next?.id || brokerId || null,
+    // Nothing chosen stays unset: a solo owner then keeps the lead.
+    assignTo: next?.id || brokerId || undefined,
     lawfulBasis: "client_request"
   }, { routedBroker: next });
   if (!["created", "merged", "colleague"].includes(res.outcome)) return { error: res.outcome === "erased_before" ? "erased_before" : res.error || res.outcome };

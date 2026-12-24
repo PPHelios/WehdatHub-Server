@@ -67,7 +67,7 @@ async function oldUnits(pool, v, ids, now, limit = CARD_ITEMS, offset = 0) {
   const lang = v.preferred_lang === "en" ? "en" : "ar";
   return {
     total: rows[0].total,
-    items: rows.map((u) => ({ code: u.code, line: Describe.compactLine(u, lang), days: Math.floor((now.getTime() - new Date(u.vouched).getTime()) / DAY), hidden: u.status === "archived" }))
+    items: rows.map((u) => ({ code: u.code, line: Describe.compactLine(u, lang).replace(/\x60/g, ""), days: Math.floor((now.getTime() - new Date(u.vouched).getTime()) / DAY), hidden: u.status === "archived" }))
   };
 }
 

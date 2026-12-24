@@ -116,7 +116,7 @@ const DAYS = [
 ];
 const hourOptions = (from, to, selected) => Array.from({ length: to - from + 1 }, (_, i) => from + i).map((h) => html`<option value="${h}"${h === selected ? html` selected` : ""}>${String(h).padStart(2, "0")}:00</option>`);
 
-function rulesCard(rules, lang, ws = null) {
+function rulesCard(rules, lang) {
   return html`<form method="post" action="/app/team/rules" class="ui-card stack ui-compact-form" id="rules" data-lead-rules>
   <div class="ui-card-head"><h2>${icon("calendar", 19)} ${L(lang, "قاعدة الرد على الليدز", "Lead response rule")}</h2></div>
   <p class="muted">${L(lang, "لو البروكر مكلّمش ليد جديد اتسلمله في خلال الدقايق دي (بتتحسب في ساعات الشغل بس)، الليد بيتحول للبروكر اللي بعده والمديرين بيعرفوا.", "If a broker doesn't contact a new lead given to them within these minutes (counted in working hours only), the lead moves to the next broker and the managers are told.")}</p>
@@ -132,14 +132,17 @@ function rulesCard(rules, lang, ws = null) {
   </fieldset>
   <p class="muted">${L(lang, "الليد اللي بتسجله لنفسك مش بيتحول. البروكر اللي في إجازة مش بياخد ليدز جديدة.", "A lead you add for yourself never moves. A broker who is away gets no new leads.")}</p>
   ${Kit.button({ type: "submit", label: L(lang, "احفظ", "Save") })}
-</form>
-${ws && ws.tier === "team" && ws.members > 1 ? html`<form method="post" action="/app/team/collaboration" class="ui-card stack ui-compact-form">
+</form>`;
+}
+
+function collaborationCard(lang, ws) {
+  return ws && ws.tier === "team" && ws.members > 1 ? html`<form method="post" action="/app/team/collaboration" class="ui-card stack ui-compact-form">
   <h2>${L(lang, "صلاحيات التعاون", "Collaboration permissions")}</h2>
   <label><input type="checkbox" name="brokersWorkSharedLeads" value="1"${ws.brokersWorkSharedLeads ? html` checked` : ""}> ${L(lang, "البروكرز يقدروا يتابعوا الليدز المشتركين", "Brokers can work shared leads")}</label>
   <label><input type="checkbox" name="brokersEditColleagueUnits" value="1"${ws.brokersEditColleagueUnits ? html` checked` : ""}> ${L(lang, "البروكرز يقدروا يعدّلوا وحدات زملائهم", "Brokers can edit colleagues’ units")}</label>
   <input type="hidden" name="complete" value="1">
   ${Kit.button({ type: "submit", label: L(lang, "احفظ", "Save") })}
-</form>` : ""}`;
+</form>` : "";
 }
 
 function routingCard({ routing, brokers }, lang) {
@@ -322,7 +325,7 @@ ${tabs("team_tab", [
   ${active === 0 ? html`<p class="ui-card guided-empty">${L(lang, "مفيش أعضاء شغالين دلوقتي. تقدر تدعو عضو جديد أو تراجع الموقوفين.", "No active members yet. Invite someone or review deactivated members.")}</p>` : ""}
 <p class="muted">${L(lang, "الإيقاف بيقفل دخوله فوراً وبيرجّع الليدز بتاعه للمديرين. الموقوفين في تاب «الموقوفين»: تقدر ترجّعهم أو تمسحهم نهائي.", "Deactivating signs them out at once and returns their leads to the managers. Deactivated members are in the Deactivated tab, where you can bring them back or delete them for good.")}</p>
 <p class="muted">${L(lang, "سرعة الرد: متوسط الدقايق من ما الليد يتسلم لحد أول مكالمة، للليدز اللي حد تاني سلّمهم.", "Speed to lead: median minutes from a lead being given to the first contact, for leads someone else gave them.")}</p>`],
-  [L(lang, "توزيع الليدز والقواعد", "Lead rules"), html`${can(viewer, "leadRouting") ? routingCard(routing, lang) : ""}${can(viewer, "leadRules") ? rulesCard(rules, lang, viewer?.workspace) : ""}${policyCard({ policy, viewer, lang })}`],
+  [L(lang, "توزيع الليدز والقواعد", "Lead rules"), html`${can(viewer, "leadRouting") ? routingCard(routing, lang) : ""}${can(viewer, "leadRules") ? rulesCard(rules, lang) : ""}${isAgencyOwner(viewer) ? collaborationCard(lang, viewer?.workspace) : ""}${policyCard({ policy, viewer, lang })}`],
   [L(lang, `الموقوفين (${team.length - active})`, `Deactivated (${team.length - active})`), html`<section class="team-section-head"><div><h2>${L(lang, "الأعضاء الموقوفين", "Deactivated members")}</h2><p class="muted">${L(lang, "تقدر ترجّع الحساب أو تمسحه نهائيًا لو ملوش صفقات أو وحدات.", "Restore an account or permanently remove it if it has no deals or listings.")}</p></div></section><ul class="members">${team.filter((b) => !b.is_active).map((b) => memberCard(b, lang, speed, today, now, viewer, []))}</ul>${team.length === active ? html`<p class="ui-card guided-empty">${L(lang, "مفيش أعضاء موقوفين.", "No deactivated members.")}</p>` : ""}`]
 ], { open: tab, cls: "ui-panel-tabs" })}</div>`;
 }

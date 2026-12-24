@@ -310,7 +310,7 @@ ${actions}
 ${company ? TodayCards.liveLeadsCard(liveLeads, en, csrf, scope, back) : ""}
 <div class="today-overview">
 ${["ops", "approvals", "money", "oldUnits", "coldCalls"].filter((k) => failed.has(k)).map(sectionError)}
-${TodayCards.render(d.cards || {}, en)}
+${TodayCards.render(d.cards || {}, en, broker.workspace?.mode === "solo")}
 ${d.coldCallDue?.due ? html`<a class="ui-card task" href="/app/cold-calls/${d.coldCallDue.sheetId}?calling=1" data-today-cold-due><div class="row between"><b>${icon("phone", 16)} ${en ? "Calls due now" : "مكالمات جه وقتها"}</b><span class="ui-pill info">${d.coldCallDue.due}</span></div><span class="muted">${en ? "Start calling" : "ابدأ الاتصال"}</span></a>` : ""}
 ${(d.coldCallCampaigns || []).length
   ? html`<section class="stack" data-today-campaigns><div class="row between"><h2>${en ? "Campaigns" : "الحملات"}</h2><a href="/app/cold-calls">${en ? "All" : "الكل"}</a></div>

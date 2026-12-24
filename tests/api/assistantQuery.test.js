@@ -328,6 +328,10 @@ test("Solo owner scopes personal reports cleanly (my stats, today activity) and 
   expect(queueQ.body.intent).toBe("crm_leads");
   expect(queueQ.body.cards[0].canAssign).toBe(false);
   expect(queueQ.body.cards[0].canNudge).toBe(false);
+
+  // A solo owner's "my commission" is their share from deals, not the developer tracker.
+  const mine = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "عمولتي الشهر ده", mode: "auto" });
+  expect(mine.body.understood?.job).toBe("profit_report");
 });
 
 test("Wave 2 assistant executes crm_deals with closer/participant labels, inventory_count, overdue commissions drill-through, clarifies market/mode, and reports appliedFilters", async () => {

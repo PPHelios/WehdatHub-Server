@@ -136,6 +136,11 @@ function register(web, { pool, page, assets }) {
 
   // What the add-new compound part sent, kept when the form is shown again.
   const newPlace = (body = {}) => ({ compound_new: body.compound_new === "1" ? "1" : "", compound_ar: String(body.compound_ar || "").slice(0, 120), compound_pin: String(body.compound_pin || "").slice(0, 500) });
+  // The list item a new unit came from: its photos are found by it, and saving closes it.
+  const listRefs = (body = {}) => ({
+    review_item: ReviewList.isId(body.review_item) ? String(body.review_item) : null,
+    cc_row: /^[0-9a-f-]{36}$/i.test(String(body.cc_row || "")) ? String(body.cc_row) : null
+  });
   // After a save: the Arabic name and map link typed for a new compound wait on its pending name for the owner.
   const keepNewPlace = (body = {}) => (body.compound_new === "1" ? require("../../lib/placeNames").addDetails(pool, body.compound, { nameAr: body.compound_ar, pin: body.compound_pin }).catch(() => {}) : null);
   // The compound must be on the approved list; a name that is not asks for a pick, or for "add as new" (kept as pending).
@@ -262,7 +267,7 @@ function register(web, { pool, page, assets }) {
     if (mode === "edit" && !existing) return res.sendStatus(404);
     const form = Form.unitFromForm(req.body);
     const base = Form.composeFromForm({ existing, form, lang });
-    const view = { mode, code: existing?.code, version: req.body.version, images: existing ? await imagesOf(pool, existing) : [], lang, csrf: req.session.csrf, extraValues: newPlace(req.body) };
+    const view = { mode, code: existing?.code, version: req.body.version, images: existing ? await imagesOf(pool, existing) : [], lang, csrf: req.session.csrf, extraValues: { ...newPlace(req.body), ...listRefs(req.body) } };
     // The form comes back whole: its box shows the place the fields now hold (after an AI fill, the one it found).
     const send = async (status, values, extra) => res.status(status).type("html").send(String(unitForm({ ...view, ...(await boxOf({ ...values, ...newPlace(req.body) }, lang)), values, ...extra })));
     const text = String(req.body.describe || "").trim().slice(0, 4000);

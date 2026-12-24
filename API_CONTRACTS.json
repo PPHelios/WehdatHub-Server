@@ -1718,9 +1718,7 @@
     },
     "lib/testRole.js": {
       "ROLES": "Array",
-      "adminPhone": [
-        "env"
-      ],
+      "adminPhone": ["env"],
       "VIEW_OPEN": "Object",
       "VIEW_API_OPEN": "Object",
       "viewPostAllowed": ["method", "path"],
@@ -3520,7 +3518,7 @@
     },
     "web/routes/leads.js": {
       "register": ["web", "params"],
-      "inputOf": ["body", "manager"]
+      "inputOf": ["body", "manager", "solo"]
     },
     "web/routes/legal.js": {
       "mountLegal": ["app", "params"],
@@ -3657,7 +3655,7 @@
       "liveLeadsCard": ["live", "en", "csrf", "scope", "back"],
       "moneyText": ["raw"],
       "priorities": ["pool", "broker", "now", "asked", "en", "search"],
-      "render": ["cards", "en"],
+      "render": ["cards", "en", "solo"],
       "oldUnitsCard": ["c", "en", "csrf", "back"],
       "performance": ["params"]
     },
@@ -3782,7 +3780,7 @@
       "leadForm": ["params"],
       "leadHeader": ["lead", "lang"],
       "nextActionCard": ["nextAction", "lead", "lang"],
-      "bottomBar": ["lead", "lang", "brokerName", "hidden"],
+      "bottomBar": ["lead", "lang", "brokerName", "hidden", "params"],
       "timelineEvents": ["rows", "lang", "lead"],
       "timelineList": ["rows", "lang", "params"],
       "leadPath": ["lead", "sub"],

@@ -59,7 +59,7 @@ function requestSummary(f, lang = "ar") {
   return parts.join(" · ");
 }
 
-const when = (d) => (d ? new Date(d).toISOString().slice(0, 16).replace("T", " ") : "");
+const when = (d) => (d ? Stages.toCairoLocal(d).replace("T", " ") : "");
 
 /**
  * The broker's card for a lead (WhatsApp text and the web header).
