@@ -642,6 +642,33 @@
   watchImages(document);
   document.addEventListener("htmx:afterSwap", function (e) { watchImages(e.target); });
 
+  // Profile photo and logo may be 2 MB at most: a larger picture is made smaller before it is sent.
+  document.addEventListener("change", function (e) {
+    var input = e.target;
+    var form = input && input.type === "file" && input.form;
+    var file = input && input.files && input.files[0];
+    if (!form || !file || file.size <= 1.9 * 1048576 || !/\/settings\/(logo|avatar)$/.test(form.getAttribute("action") || "")) return;
+    if (!window.createImageBitmap || !window.DataTransfer) return;
+    var save = form.querySelectorAll("button[type=submit], input[type=submit]");
+    var lock = function (on) { for (var i = 0; i < save.length; i++) save[i].disabled = on; };
+    lock(true);
+    createImageBitmap(file).then(function (bmp) {
+      var k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+      var c = document.createElement("canvas");
+      c.width = Math.round(bmp.width * k);
+      c.height = Math.round(bmp.height * k);
+      c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+      var type = file.type === "image/jpeg" ? "image/jpeg" : "image/webp";
+      c.toBlob(function (blob) {
+        if (blob) {
+          var dt = new DataTransfer();
+          dt.items.add(new File([blob], file.name.replace(/\.[^.]*$/, type === "image/jpeg" ? ".jpg" : ".webp"), { type: blob.type }));
+          input.files = dt.files;
+        }
+        lock(false);
+      }, type, 0.85);
+    }).catch(function () { lock(false); });
+  });
   // Uploads with a progress bar (forms with data-progress): the file goes up with XMLHttpRequest so the bar shows how much has
   // gone; then the server reads it. The answer replaces the page (a redirect is followed).
   var UP = document.documentElement.lang === "ar"

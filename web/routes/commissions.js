@@ -6,6 +6,7 @@
 // project's commission terms (termsSection on the project page). Brokers: their own share and the state, read only.
 "use strict";
 
+const ErrorText = require("../../lib/errorText");
 const Stages = require("../../domain/leadStages");
 const Commissions = require("../../services/commissions");
 const Deals = require("../../services/deals");
@@ -78,7 +79,7 @@ const ERRORS = {
   state: ["الخطوة دي مش متاحة في الحالة دي.", "That step isn't available in this state."],
   conflict: ["حد عدّل العمولة دي قبلك؛ افتحها تاني.", "Someone changed this commission first; open it again."]
 };
-const errText = (out, lang) => (ERRORS[out.field] || ERRORS[out.error] || ["مش مسموح.", "Not allowed."])[lang === "en" ? 1 : 0];
+const errText = (out, lang) => (ERRORS[out.field] || ERRORS[out.error])?.[lang === "en" ? 1 : 0] || ErrorText.ofOrGeneric(out.error, lang);
 
 const TONE = { expected: "info", claimable: "warn", claimed: "info", partly_paid: "warn", paid: "ok", cancelled: "" };
 function badge(c, lang) {
