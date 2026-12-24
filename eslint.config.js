@@ -26,5 +26,7 @@ module.exports = [
   {
     files: ["web/static/**/*.js"],
     languageOptions: { globals: { ...globals.browser, ...globals.serviceworker, ...Object.fromEntries(SHARED.map((name) => [name, "readonly"])) } }
-  }
+  },
+  // Parts of one script (web/appScript.js) use each other's names; the joined script is checked by tests/web/app-script.test.js.
+  { files: ["web/static/app/*.js"], rules: { "no-undef": "off" } }
 ];

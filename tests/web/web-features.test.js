@@ -172,7 +172,7 @@ test("first-time tips mirror the app's ids, per broker", async () => {
   expect(leads).toContain(`data-coach="leadSwipe" data-coach-broker="${h.BROKERS.broker.id}" hidden`);
   expect((await agent.get("/app/ask")).text).toContain('data-coach="mic"');
   expect((await agent.get("/app/")).text).toContain('data-coach="hubTabs"');
-  const js = require("fs").readFileSync(require("path").join(__dirname, "../../web/static/app.js"), "utf8");
+  const js = require("../../web/appScript").appScript();
   expect(js).toContain('"wehdathub.coach:"'); // the app's storage key
 });
 
@@ -211,7 +211,7 @@ test("single switches save at once (data-instant) and the empty state has Try ag
   const { agent } = await signIn(h, "owner");
   const settings = (await agent.get("/app/settings")).text;
   expect(settings).toMatch(/action="\/app\/dashboard\/brokers-edit-units"[^>]*data-instant/);
-  const js = require("fs").readFileSync(require("path").join(__dirname, "../../web/static/app.js"), "utf8");
+  const js = require("../../web/appScript").appScript();
   expect(js).toContain("form[data-instant]");
   const { agent: b } = await signIn(h, "broker");
   const empty = (await b.get("/app/leads?tab=won")).text;
