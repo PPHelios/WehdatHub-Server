@@ -879,7 +879,7 @@ ${helpAsked.length ? helpBox : ""}
   <div class="ui-tab-bar" role="tablist"><label for="lt-next" role="tab">${L(lang, "الملخص", "Summary")}</label><label for="lt-req" role="tab">${L(lang, "الطلبات", "Requests")}${requests.length ? ` (${requests.length})` : ""}</label><label for="lt-hist" role="tab">${L(lang, "السجل", "History")}</label></div>
   <div class="tab-panel" data-tab="lt-next">
 <section class="ui-card" id="note"><h2>${icon("edit", 18)} ${L(lang, "تحديث لليد", "Add update")}</h2>
-  <form method="post" action="${path}/note" class="stack">${hidden}<textarea name="text" rows="2" maxlength="1000" required></textarea>${Kit.button({ label: L(lang, "سجّل التحديث", "Save update"), variant: "quiet" })}</form>
+  <form method="post" action="${path}/note" class="stack">${hidden}<textarea name="text" rows="2" maxlength="1000" aria-label="${L(lang, "تحديث لليد", "Add update")}" required></textarea>${Kit.button({ label: L(lang, "سجّل التحديث", "Save update"), variant: "quiet" })}</form>
 </section>
 <div class="lead-actions">${mayNudge(broker) && lead.assigned_broker_id && lead.assigned_broker_id !== broker.id && !Stages.isClosed(lead.stage) ? html`<form method="post" action="${path}/nudge"><input type="hidden" name="back_to" value="${path}">${Kit.button({ label: L(lang, "اطلب تحديث من البروكر", "Ask the broker for an update"), variant: "quiet", icon: "bell", data: { "nudge-one": true } })}</form>` : ""}
   <form method="post" action="${path}/draft" class="ui-action-hint">${hidden}${Kit.button({ label: L(lang, "اكتبلي رسالة متابعة", "Draft a follow-up message"), variant: "quiet", icon: "chat", data: { ai: "follow_up" } })}${tip(templatesFor(clientLangOf(lead, lang)).draft, lang)}</form>
