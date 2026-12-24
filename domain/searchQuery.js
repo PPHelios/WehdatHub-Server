@@ -612,9 +612,10 @@ function fallbackParse(text, { allowFranco = true } = {}) {
   if (c.m) {
     const hi = money(c.m[3], c.m[4]);
     const lo = money(c.m[1], c.m[2] || c.m[4]);
-    if (lo && hi && lo <= hi) {
-      f.price_min = lo;
-      f.price_max = hi;
+    // A range typed backwards ("9M to 5M") is swapped only when both ends name their unit: "800 to 1 million" is not one.
+    if (lo && hi && (lo <= hi || (c.m[2] && c.m[4]))) {
+      f.price_min = Math.min(lo, hi);
+      f.price_max = Math.max(lo, hi);
       hay = c.hay;
     }
   }
@@ -917,10 +918,17 @@ function fallbackParse(text, { allowFranco = true } = {}) {
     const askWords = new Set(ambiguous.flatMap((a) => a.typed.split(" ")));
     leftovers = leftovers.filter((w, i) => !close.used.has(i) || askWords.has(w));
   }
+  // "aqp 161": a unit code typed with a space. Only when it is the whole message and the letters mean nothing else.
+  const spaced = input.match(/^([a-z]{2,4}) (\d{2,5})$/i);
+  const isSpacedCode = Boolean(spaced) && !f.places.length && !STOP.has(spaced[1].toLowerCase()) && hay.trim() === input.toLowerCase();
+  if (isSpacedCode) {
+    f.code = normalizeCode(`${spaced[1]}-${spaced[2]}`);
+    leftovers = [];
+  }
   // Words nobody knew are kept even when a place was found, so the bot can ask about them (the query ignores them then).
   if (leftovers.length) f.place_terms = [leftovers.join(" ")];
   // Numbers nobody used ("5000", "8"): the local reading cannot say what they are.
-  const leftNumbers = hay.split(" ").filter((w) => /^\d+(?:\.\d+)?$/.test(w));
+  const leftNumbers = isSpacedCode ? [] : hay.split(" ").filter((w) => /^\d+(?:\.\d+)?$/.test(w));
 
   // Kitchen and ACs words are a furnishing status when the request names no other furnishing: both = ac_kitchen, else ac or kitchen.
   // "K/A" is how brokers write kitchen and AC.
