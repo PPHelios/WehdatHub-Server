@@ -221,6 +221,8 @@ test("GET /new: the new design has the live plans, its own files and the feature
     expect(data.plans.map((p) => p.id || p.name[1])).toHaveLength(4);
     expect(res.text).toContain(`<title>${data.titles[lang]}</title>`);
     expect(data.titles.ar).not.toBe(data.titles.en);
+    // One look, day and night: without this a dark-mode device gets white text on the white cards.
+    expect(res.text).toMatch(/<html[^>]* data-theme="light"/);
     const files = [...res.text.matchAll(/(?:src|href)="(\/app\/static\/[^"]+)"/g)].map((m) => m[1]);
     for (const url of [...files, data.kitCss, ...data.appCss, ...data.demos]) await web.get(url).expect(200);
     // The saved website screens are text for the mocks: they carry no script and cannot open as pages.

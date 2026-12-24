@@ -1,5 +1,6 @@
 /* The new landing page at /new. Written for phones first; the laptop layout is the one block at the end. */
-:root{color-scheme:light;--night:#08251f;--mint:#bfe9da;--gold:#e2b04a;--paper:#eef3f1;--ink:#0d182b;--muted:#4c596f;--brand:#087b62;--line:#cfdcd6;--e:cubic-bezier(.2,.7,.2,1)}
+/* This page has one look, day and night: these win over the dark theme's values for the same names. */
+html:root:root{color-scheme:light;--night:#08251f;--mint:#bfe9da;--gold:#e2b04a;--paper:#eef3f1;--ink:#0d182b;--muted:#4c596f;--brand:#087b62;--line:#cfdcd6;--e:cubic-bezier(.2,.7,.2,1)}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:72px;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;background:var(--night);color:#f3f8f6;font:400 16px/1.6 "Readex Pro",Tahoma,sans-serif;overflow-x:clip}
