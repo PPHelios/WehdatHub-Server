@@ -67,3 +67,15 @@ test("each site links to the other", () => {
   expect(Links.otherSiteUrl({ STAGING: "true", PUBLIC_BASE_URL: "https://staging.example.com" })).toBe("https://example.com");
   expect(Links.otherSiteUrl({})).toBeNull();
 });
+
+test("staging offers a way to sign in with no bot and no WhatsApp", async () => {
+  const before = process.env.STAGING;
+  process.env.STAGING = "true";
+  try {
+    const config = { whatsapp: { enabled: false }, telegram: { botUsername: "" } };
+    await expect(require("../../services/signinChannels").channels(h.pool, { config })).resolves.toMatchObject({ telegram: true, any: true });
+  } finally {
+    if (before === undefined) delete process.env.STAGING;
+    else process.env.STAGING = before;
+  }
+});
