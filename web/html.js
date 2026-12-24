@@ -67,8 +67,8 @@ ${manifest ? html`<link rel="manifest" href="/app/manifest.webmanifest">` : ""}
 <link rel="icon" href="${assets(BRAND.logo)}" type="image/svg+xml">
 <link rel="apple-touch-icon" href="${assets("icons/icon-192.png")}">
 ${scripts || theme ? html`<script src="${assets("theme.js")}"></script>
-` : ""}<link rel="preload" href="${assets("fonts/readex-400.woff2")}" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="${assets("fonts/readex-700.woff2")}" as="font" type="font/woff2" crossorigin>
+` : ""}<link rel="preload" href="${assets("fonts/readex-arabic.woff2")}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="${assets("fonts/readex-latin.woff2")}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${assets("app.css")}">
 <link rel="stylesheet" href="${assets("ui.css")}">
 ${head || ""}
