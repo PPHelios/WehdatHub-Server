@@ -9,6 +9,7 @@ const Dash = require("../services/dashboards");
 const { phaseOf, PHASE_NAME_COLS } = require("../lib/unitPhase");
 const Storage = require("../lib/supabase");
 const UnitFilters = require("../domain/unitFilters");
+const { wordPatterns, codeKeySql } = require("../domain/searchText");
 const Authz = require("../lib/authz");
 const Credits = require("../services/credits");
 const Describe = require("../domain/describe");
@@ -136,8 +137,8 @@ function register(api, { pool }) {
     const args = [broker.agency_id];
     let like = "";
     if (text) {
-      args.push(text.replace(/[%_\\]/g, (c) => "\\" + c));
-      like = "AND listings.compound ILIKE '%' || $2 || '%'";
+      args.push(wordPatterns(text));
+      like = `AND (${codeKeySql("concat_ws(' qqq ', listings.compound, listings.compound_en)")}) LIKE ALL($2::text[])`;
     }
     const { rows } = await pool.query(
       `SELECT listings.compound AS name, count(*)::int AS n FROM listings

@@ -5,6 +5,7 @@ const Phone = require("../../domain/phone");
 const Stages = require("../../domain/leadStages");
 const { callEventSql } = require("../../lib/callEvents");
 const Card = require("../../domain/leadCard");
+const { wordPatterns, foldName, foldNameSql } = require("../../domain/searchText");
 const Authz = require("../../lib/authz");
 const Vis = require("../../lib/visibility");
 const LeadScope = require("../leadScope");
@@ -217,16 +218,30 @@ function searchWhere(f, where, add, now, slaOn = false) {
   }
   const q = String(f.q || "").trim();
   if (!q) return;
-  const ref = Card.parseRef(q);
+  const { ref, refText } = refSearch(q);
   const digits = Phone.toAsciiDigits(q).replace(/\D/g, "").replace(/^0+/, "");
-  if (ref) add("l.ref = ?", ref, where);
-  else if (digits.length >= 4 && /^[\d\s+\-().٠-٩]+$/.test(q)) add("EXISTS (SELECT 1 FROM unnest(l.phones) p WHERE p LIKE '%' || ? || '%')", digits, where);
-  // Arabic spellings (أ/ا, ى/ي, ة/ه, marks) and case fold the same on both sides; normalize_search also drops % and _ so they cannot act as wildcards.
-  // "عبد الرحمن" = "عبدالرحمن" and "Abd El Rahman" = "Abdelrahman": the space after عبد / abd drops on both sides.
+  const phoneLike = digits.length >= 4 && /^[\d\s+\-().٠-٩]+$/.test(q);
+  // The padded number as shown (L-0042), so part of it matches; 5+ digit refs are not cut.
+  const inRef = "lpad(l.ref::text, greatest(4, length(l.ref::text)), '0') LIKE '%' || ? || '%'";
+  if (Card.parseRef(q)) add(`(l.ref = ${ref} OR ${inRef})`, refText, where);
   else {
-    const fold = (x) => `regexp_replace(regexp_replace(normalize_search(${x}), 'عبد +ال', 'عبدال', 'g'), '\\mabd[ -]+(el|al|ul)[ -]*', 'abdel', 'g')`;
-    add(`${fold("l.name")} LIKE '%' || ${fold("?")} || '%'`, q, where);
+    // Name words in any order (a middle name may be skipped). normalize_search also drops % and _ so they cannot act as wildcards.
+    const name = phoneLike
+      ? "EXISTS (SELECT 1 FROM unnest(l.phones) p WHERE p LIKE '%' || ? || '%')"
+      : `${foldNameSql("l.name")} LIKE ALL(?::text[])`;
+    const value = phoneLike ? digits : wordPatterns(foldName(q));
+    if (!refText) add(name, value, where);
+    else {
+      // Digits only: the phone (or name) or part of the client number. add() takes one value, so the number is inlined (digits only).
+      add(`(${name} OR ${inRef.replace("?", `'${refText}'`)})`, value, where);
+    }
   }
+}
+
+/** "L-42", "#0042" or bare digits (≤7) → { ref: the number, refText: the digits as typed }. */
+function refSearch(q) {
+  const m = Phone.toAsciiDigits(q).trim().match(/^(?:#?\s*(?:L|ل)\s*-?\s*)?(\d{1,7})$/i);
+  return { ref: m ? Number(m[1]) : null, refText: m ? m[1] : "" };
 }
 
 /** Whether the agency's response SLA is on (only the "approaching-sla" queue needs it). */
@@ -345,8 +360,10 @@ async function listLeads(pool, actor, f = {}, { now = new Date() } = {}) {
     // A late list's oldest is its oldest follow-up; the caller names that column (code only, never the request).
     ? (f.queue === "overdue" || f.oldestFirst === "next_follow_up_at" ? "l.next_follow_up_at, l.ref" : "l.created_at, l.ref")
     : "l.last_activity_at DESC, l.ref DESC";
+  // A search by client number lists that client first (the number is parsed digits, safe to inline).
+  const exact = !f.oldestFirst && refSearch(String(f.q || "")).ref;
   const { rows } = await pool.query(
-    `SELECT ${LEAD_COLS} ${fromLeads(f)} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")} ORDER BY ${order} LIMIT ${limit + 1} OFFSET ${offset}`,
+    `SELECT ${LEAD_COLS} ${fromLeads(f)} WHERE ${Vis.leads("l")} AND ${where.join(" AND ")} ORDER BY ${exact ? `(l.ref = ${exact}) DESC, ` : ""}${order} LIMIT ${limit + 1} OFFSET ${offset}`,
     args
   );
   if (f.noTotal) return { rows: rows.slice(0, limit), more: rows.length > limit };

@@ -102,7 +102,7 @@ function requestFields(lang, v = {}, { card = false } = {}) {
   // On the add form it shows open for a buyer or tenant, as in the app (app.css hides it for a seller or landlord).
   const selectedTypes = Array.isArray(v.request_type) ? v.request_type : (v.request_type ? [v.request_type] : []);
   const body = html`<div class="fbody grid">
-      <label>${L(lang, "المنطقة أو الكمبوند", "Area or compound")}<input name="request_place" list="request-place-list" maxlength="120" value="${v.request_place || ""}" ${raw(PREVIEW)}></label>
+      <label>${L(lang, "المنطقة أو الكمبوند", "Area or compound")}<input name="request_place" list="request-place-list" data-suggest autocomplete="off" maxlength="120" value="${v.request_place || ""}" ${raw(PREVIEW)}><span class="ubox-list area-list" data-suggest-list role="listbox" hidden></span></label>
       <datalist id="request-place-list">${placeOptions(lang).map((name) => html`<option value="${name}"></option>`)}</datalist>
       <label><span class="request-sale-budget">${L(lang, "أقصى سعر شراء", "Maximum purchase price")}</span><span class="request-rent-budget">${L(lang, "أقصى إيجار شهري", "Maximum monthly rent")}</span><input name="request_budget" dir="ltr" inputmode="numeric" maxlength="12" value="${v.request_budget || ""}" ${raw(PREVIEW)}></label>
       <label>${L(lang, "العملة", "Currency")}<select name="request_currency" ${raw(PREVIEW)}>${["EGP", "USD", "EUR"].map((currency) => html`<option${sel(v.request_currency === currency)}>${currency}</option>`)}</select></label>

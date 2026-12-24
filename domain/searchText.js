@@ -31,6 +31,19 @@ function foldLetters(text) {
   return String(text ?? "").replace(/[ڤپچگکیھہۀ]/g, (c) => ({ "ڤ": "ف", "پ": "ب", "چ": "ج", "گ": "ج", "ک": "ك", "ی": "ي", "ھ": "ه", "ہ": "ه", "ۀ": "ه" })[c]);
 }
 
+/** The words of a typed search as LIKE patterns ("%word%"); spaces and dashes split words. Use with `expr LIKE ALL($n::text[])`. */
+function wordPatterns(text) {
+  return normalizeSearch(text).split(/[\s-]+/).filter(Boolean).slice(0, 8).map((w) => `%${w}%`);
+}
+
+/** A code or compound name with spaces and dashes removed: "HP 301", "hp-301" and "HP301" are one. */
+const codeKey = (text) => normalizeSearch(text).replace(/[\s-]+/g, "");
+const codeKeySql = (expr) => `replace(replace(normalize_search(${expr}), ' ', ''), '-', '')`;
+
+/** Name folding on top of normalizeSearch: "عبد الرحمن" = "عبدالرحمن", "Abd El Rahman" = "Abdelrahman". foldNameSql is its SQL twin. */
+const foldName = (text) => normalizeSearch(text).replace(/عبد +ال/g, "عبدال").replace(/\babd[ -]+(el|al|ul)[ -]*/g, "abdel");
+const foldNameSql = (expr) => `regexp_replace(regexp_replace(normalize_search(${expr}), 'عبد +ال', 'عبدال', 'g'), '\\mabd[ -]+(el|al|ul)[ -]*', 'abdel', 'g')`;
+
 // SQL twin (kept here so the migration and the tests use the same text).
 const NORMALIZE_SEARCH_SQL = `
 CREATE OR REPLACE FUNCTION public.normalize_search(t text)
@@ -47,4 +60,4 @@ AS $function$
     '[^0-9a-z\\u0621-\\u064A\\u0660-\\u0669\\u0671-\\u06D3-]+', ' ', 'g'))
 $function$;`;
 
-module.exports = { normalizeSearch, foldLetters, NORMALIZE_SEARCH_SQL };
+module.exports = { wordPatterns, codeKey, codeKeySql, foldName, foldNameSql, normalizeSearch, foldLetters, NORMALIZE_SEARCH_SQL };

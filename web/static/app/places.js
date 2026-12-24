@@ -77,6 +77,53 @@
       });
     });
   };
+  // A box with data-suggest shows its datalist as the app's own list, matching Arabic spellings and words in any order.
+  var showSuggest = function (box) {
+    var pop = box.parentNode.querySelector("[data-suggest-list]");
+    var list = document.getElementById(box.getAttribute("data-list") || "");
+    if (!pop || !list) return;
+    var words = normalizeArea(box.value).split(" ").filter(Boolean);
+    pop.innerHTML = "";
+    Array.prototype.filter.call(list.options, function (o) {
+      var text = normalizeArea(o.value + " " + o.label);
+      return words.every(function (w) { return text.indexOf(w) >= 0; });
+    }).slice(0, 8).forEach(function (o) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "ubox-opt"; b.setAttribute("role", "option");
+      b.setAttribute("data-name", o.value); b.textContent = o.value;
+      pop.appendChild(b);
+    });
+    pop.hidden = !pop.firstChild;
+  };
+  var suggestBox = function (e) {
+    var box = e.target;
+    if (!box || !box.matches || !box.matches("[data-suggest]")) return;
+    // Take the datalist off the box so the browser's own list does not open over ours.
+    if (box.hasAttribute("list")) { box.setAttribute("data-list", box.getAttribute("list")); box.removeAttribute("list"); }
+    return box;
+  };
+  document.addEventListener("focusin", function (e) { var box = suggestBox(e); if (box) showSuggest(box); });
+  document.addEventListener("input", function (e) { var box = suggestBox(e); if (box && !box.getAttribute("data-picking")) showSuggest(box); });
+  document.addEventListener("focusout", function (e) {
+    var box = suggestBox(e);
+    if (box) setTimeout(function () { var pop = box.parentNode.querySelector("[data-suggest-list]"); if (pop) pop.hidden = true; }, 150);
+  });
+  document.addEventListener("keydown", function (e) {
+    var box = e.key === "Escape" && suggestBox(e);
+    if (box) box.parentNode.querySelector("[data-suggest-list]").hidden = true;
+  });
+  document.addEventListener("mousedown", function (e) {
+    var opt = e.target && e.target.closest && e.target.closest("[data-suggest-list] .ubox-opt");
+    if (!opt) return;
+    e.preventDefault(); // keep the focus in the box
+    var box = opt.closest("label").querySelector("[data-suggest]");
+    box.value = opt.getAttribute("data-name");
+    box.setAttribute("data-picking", "1");
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+    box.removeAttribute("data-picking");
+    opt.parentNode.hidden = true;
+  });
   // The suggestions show as the app's own list (not the browser's datalist, which cannot be styled): the names and aliases of
   // the list that match what is typed, picked by click or Enter.
   var showAreaList = function (box) {

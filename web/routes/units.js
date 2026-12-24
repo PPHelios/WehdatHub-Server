@@ -55,6 +55,7 @@ const UnitDelete = require("../../services/unitDelete");
 const Recipients = require("../../services/linkRecipients");
 const Phone = require("../../domain/phone");
 const UnitFilters = require("../../domain/unitFilters");
+const { codeKey } = require("../../domain/searchText");
 const Deal = require("../../domain/dealType");
 const DAY_MS = 24 * 3600 * 1000;
 const deletedDaysLeft = (r) => Math.max(0, Math.ceil((new Date(r.deleted_at).getTime() + UnitDelete.RETENTION_DAYS * DAY_MS - Date.now()) / DAY_MS));
@@ -193,12 +194,14 @@ function register(web, { pool, page }) {
        GROUP BY compound ORDER BY compound`,
       [broker.agency_id, status]
     );
-    const wanted = String(req.query.compound || "").trim().toLowerCase();
-    const compound = wanted ? compounds.find((c) => c.compound.toLowerCase() === wanted)?.compound || "" : "";
+    const wanted = String(req.query.compound || "").trim().slice(0, 120);
+    const listed = wanted ? compounds.find((c) => codeKey(c.compound) === codeKey(wanted))?.compound : "";
+    const compound = listed || wanted;
+    const compoundPart = Boolean(wanted) && !listed;
     const args = [broker.agency_id, review ? new Date(Date.now() - UnitFilters.OLD_AFTER_DAYS * DAY_MS).toISOString() : status];
     const where = ["agency_id = $1", review ? Dash.staleUnitsSql : "status = $2"];
     if (scope?.ids) where.push(`broker_id = ANY($${args.push(scope.ids)}::uuid[])`);
-    UnitFilters.appendTo(where, args, UnitFilters.conditions(f, { brokerId: broker.id, compound }));
+    UnitFilters.appendTo(where, args, UnitFilters.conditions(f, { brokerId: broker.id, compound, compoundPart }));
     if (missingPhotos) where.push(missingPhotosSql);
     const entry = Authz.isDataEntry(broker) && status === "active";
     const added = entry && ["today", "week", "month"].includes(req.query.added) ? req.query.added : "";
@@ -209,7 +212,7 @@ function register(web, { pool, page }) {
     // Counts for the three status tabs: same visibility and same filters as the list, the status itself aside (as in the app).
     const countArgs = [broker.agency_id];
     const countWhere = ["agency_id = $1", "status IN ('active', 'sold', 'archived')"];
-    UnitFilters.appendTo(countWhere, countArgs, UnitFilters.conditions(f, { brokerId: broker.id, compound }));
+    UnitFilters.appendTo(countWhere, countArgs, UnitFilters.conditions(f, { brokerId: broker.id, compound, compoundPart }));
     if (missingPhotos) countWhere.push(missingPhotosSql);
     const statusCounts = dashboard ? {} : Object.fromEntries(
       (await pool.query(`SELECT status, count(*)::int AS n FROM listings WHERE ${Vis.units("listings")} AND ${countWhere.join(" AND ")} GROUP BY status`, countArgs)).rows.map((r) => [r.status, r.n])
@@ -266,10 +269,10 @@ ${review ? html`<p>${L(lang, "راجع الوحدات اللي عدّى عليه
   ${oldOnly ? html`<input type="hidden" name="old" value="1">` : ""}
   <input type="hidden" name="status" value="${status}">
   ${mine ? html`<input type="hidden" name="mine" value="1">` : ""}${onlyPrivate ? html`<input type="hidden" name="private" value="1">` : ""}
-  ${workspaceSearch({ id: "unit-q", action: "/app/units", lang, value: q, label: L(lang, "بحث بكود الوحدة", "Search by unit code"), placeholder: L(lang, "كود الوحدة", "Unit code"), ltr: true })}
+  ${workspaceSearch({ id: "unit-q", action: "/app/units", lang, value: q, label: L(lang, "بحث بكود الوحدة أو الكمبوند", "Search by unit code or compound"), placeholder: L(lang, "كود الوحدة أو الكمبوند", "Unit code or compound"), ltr: true })}
   ${workspaceFilters({ active, lang, body: html`
   <div class="grid two">
-    <label>${L(lang, "الكمبوند", "Compound")}<input name="compound" list="unit-compounds" value="${compound}" autocomplete="off" placeholder="${L(lang, "اكتب للبحث", "Type to search")}"><datalist id="unit-compounds">${compounds.map((c) => html`<option value="${c.compound}">${c.n}</option>`)}</datalist></label>
+    <label>${L(lang, "الكمبوند", "Compound")}<input name="compound" list="unit-compounds" data-suggest value="${compound}" autocomplete="off" placeholder="${L(lang, "اكتب للبحث", "Type to search")}"><datalist id="unit-compounds">${compounds.map((c) => html`<option value="${c.compound}">${c.n}</option>`)}</datalist><span class="ubox-list area-list" data-suggest-list role="listbox" hidden></span></label>
     <label>${L(lang, "نوع الوحدة", "Unit type")}<select name="type"><option value="">${L(lang, "الكل", "All")}</option>${PROPERTY_TYPES.map((t) => opt(t, type, lab(Describe.TYPE_LABELS, t)))}</select></label>
     <label>${L(lang, "الفرش", "Furnishing")}<select name="furnishing"><option value="">${L(lang, "الكل", "All")}</option>${FURNISHING_STATUSES.map((t) => opt(t, furnishing, lab(Describe.FURNISHING_LABELS, t)))}${opt("none", furnishing, L(lang, "مش محدد", "Not stated"))}</select></label>
     <label>${L(lang, "التشطيب", "Finishing")}<select name="finishing"><option value="">${L(lang, "الكل", "All")}</option>${FINISHING_STATUSES.map((t) => opt(t, finishing, lab(Describe.FINISHING_LABELS, t)))}${opt("none", finishing, L(lang, "مش محدد", "Not stated"))}</select></label>

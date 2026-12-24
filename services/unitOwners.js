@@ -18,6 +18,7 @@ const { isManager, isAgencyOwner, isDataEntry, canWorkColdCallRow } = require(".
 const seesAllOwners = (viewer) => isManager(viewer) || isDataEntry(viewer);
 const { logOperation, withTransaction } = require("../lib/db");
 const Vis = require("../lib/visibility");
+const { wordPatterns, foldName, foldNameSql } = require("../domain/searchText");
 
 const NOTE_MAX = 2000;
 const clean = (v, n) => String(v ?? "").trim().slice(0, n) || null;
@@ -413,6 +414,12 @@ async function listFor(pool, viewer, { q = "", limit = 50, offset = 0, onlyPriva
   if (isDataEntry(viewer) && !(await dataEntryOwnersOn(pool, viewer.agency_id))) return { rows: [], more: false };
   const term = String(q || "").trim();
   const digits = Phone.normalizePhone(term);
+  const ascii = Phone.toAsciiDigits(term);
+  // Part of a phone: only the last 4 digits (the ones lists show). Longer partials would let a number be guessed digit by digit.
+  const last4 = /^\d{4}$/.test(ascii) ? ascii : null;
+  // Part of an owner number: "O-12" or "12" finds O-0012.
+  const codeDigits = ascii.match(/^(?:o\s*-?\s*)?(\d{1,9})$/i)?.[1] || null;
+  const words = wordPatterns(foldName(term));
   const privateOnly = onlyPrivate && isAgencyOwner(viewer) ? " AND o.is_private" : "";
   const scopeAll = await scopeIsAll(pool, viewer.agency_id);
   const me = viewerId(viewer);
@@ -439,10 +446,12 @@ async function listFor(pool, viewer, { q = "", limit = 50, offset = 0, onlyPriva
     `SELECT o.*, (SELECT count(*)::int FROM listings u WHERE u.owner_id = o.id AND u.agency_id = o.agency_id AND ${Vis.units("u")}${brokerSees(viewer, scopeAll)}) AS unit_count${pendingSel}
        FROM unit_owners o
       WHERE o.agency_id = $1 AND ${Vis.owners("o")}${privateOnly}
-        AND (CASE WHEN $2::text = '' THEN true ELSE (normalize_search(o.name) LIKE '%' || normalize_search($2) || '%' OR upper(o.code) = upper($2) OR ($3::text IS NOT NULL AND o.phones @> ARRAY[$3]::text[])) END)
+        AND (CASE WHEN $2::text = '' THEN true ELSE (${foldNameSql("o.name")} LIKE ALL($6::text[]) OR upper(o.code) = upper($2) OR ($3::text IS NOT NULL AND o.phones @> ARRAY[$3]::text[])
+              OR ($7::text IS NOT NULL AND (substring(o.code from 3) LIKE '%' || $7 || '%' OR ltrim(substring(o.code from 3), '0') = ltrim($7, '0')))
+              OR ($8::text IS NOT NULL AND EXISTS (SELECT 1 FROM unnest(o.phones) p WHERE right(p, 4) = $8))) END)
         AND (${visibilityClause})
       ORDER BY o.created_at DESC LIMIT $4 OFFSET $5`,
-    [viewer.agency_id, term.replace(/[%_\\]/g, (c) => `\\${c}`), digits, limit + 1, offset]
+    [viewer.agency_id, term, digits, limit + 1, offset, words, codeDigits, last4]
   );
   return { rows: rows.slice(0, limit), more: rows.length > limit };
 }
@@ -619,7 +628,8 @@ async function suggest(pool, viewer, q, { limit = 8 } = {}) {
   if (term.length < 2) return [];
   const list = await listFor(pool, viewer, { q: term, limit, offset: 0 });
   const wide = seesAllOwners(viewer);
-  const byCode = /^o-?\d+$/i.test(term);
+  // No phone for a code search or a short number (last 4 digits), so a partial never reveals a number.
+  const byCode = /^o-?\d+$/i.test(term) || /^\d{1,9}$/.test(Phone.toAsciiDigits(term));
   return list.rows.map((o) => ({ id: o.id, code: o.code, name: o.name, ...(wide && !byCode && o.phones?.[0] ? { phone: `+${o.phones[0]}` } : {}) }));
 }
 

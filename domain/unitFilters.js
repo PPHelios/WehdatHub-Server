@@ -4,6 +4,7 @@
 "use strict";
 
 const Deal = require("./dealType");
+const { wordPatterns, codeKey, codeKeySql } = require("./searchText");
 const { PROPERTY_TYPES } = require("./fieldRules");
 const { FURNISHING_STATUSES, FINISHING_STATUSES } = require("./furnishingStatus");
 
@@ -38,7 +39,7 @@ function read(q = {}, { isOwner = false, status = "active" } = {}) {
  * The conditions for read()'s filters → [{ sql, values }]. alias: the listings table's alias ("" for none). compound: the
  * exact compound name the caller resolved (or ""). now: for "units to check" and "not updated for N days".
  */
-function conditions(f, { brokerId, alias = "", compound = "", now = new Date() } = {}) {
+function conditions(f, { brokerId, alias = "", compound = "", compoundPart = false, now = new Date() } = {}) {
   const c = (name) => (alias ? `${alias}.${name}` : name);
   const out = [];
   const add = (sql, ...values) => out.push({ sql, values });
@@ -49,7 +50,13 @@ function conditions(f, { brokerId, alias = "", compound = "", now = new Date() }
     add(`COALESCE(${c("confirmed_at")}, ${c("updated_at")}, ${c("created_at")}) < ?`, new Date(now.getTime() - OLD_AFTER_DAYS * DAY).toISOString());
   }
   if (f.staleDays) add(`COALESCE(${c("updated_at")}, ${c("created_at")}) < ?`, new Date(now.getTime() - f.staleDays * DAY).toISOString());
-  if (compound) add(`${c("compound")} = ?`, compound);
+  if (compound) {
+    const key = codeKey(compound);
+    if (!key) add(`${c("compound")} = ?`, compound);
+    // A name not in the list matches part of the Arabic or English compound name.
+    else if (compoundPart) add(`(${codeKeySql(c("compound"))} || 'qqq' || ${codeKeySql(c("compound_en"))}) LIKE '%' || ? || '%'`, key);
+    else add(`${codeKeySql(c("compound"))} = ?`, key);
+  }
   if (f.type) add(`${c("property_type")} = ?`, f.type);
   if (f.furnishing === "none") add(`${c("furnishing")} IS NULL`);
   else if (f.furnishing) add(`${c("furnishing")} = ?`, f.furnishing);
@@ -64,8 +71,16 @@ function conditions(f, { brokerId, alias = "", compound = "", now = new Date() }
   if (pmax) add(`${c("price_value")} <= ?`, pmax);
   if (f.bedrooms !== null && f.bedrooms !== undefined) add(`${c("bedrooms")} = ?`, f.bedrooms);
   if (f.q) {
-    const like = f.q.replace(/[%_\\]/g, (ch) => `\\${ch}`);
-    add(`(${c("code")} ILIKE '%' || ? || '%' OR ${c("developer_unit_code")} ILIKE '%' || ? || '%' OR ${c("compound")} ILIKE '%' || ? || '%')`, like, like, like);
+    const words = wordPatterns(f.q);
+    if (words.length) {
+      // Code, developer code and compound names with spaces and dashes removed. "qqq" keeps the fields apart; one pass of
+      // normalize_search over all of them keeps it quick.
+      const all = `concat_ws(' qqq ', ${c("code")}, ${c("developer_unit_code")}, ${c("compound")}, ${c("compound_en")})`;
+      add(`${codeKeySql(all)} LIKE ALL(?::text[])`, words);
+    } else {
+      const like = f.q.replace(/[%_\\]/g, (ch) => `\\${ch}`);
+      add(`(${c("code")} ILIKE '%' || ? || '%' OR ${c("developer_unit_code")} ILIKE '%' || ? || '%' OR ${c("compound")} ILIKE '%' || ? || '%')`, like, like, like);
+    }
   }
   return out;
 }
