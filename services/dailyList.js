@@ -136,7 +136,7 @@ async function entry(pool, viewer, now, lang) {
     action: "confirm", actionLabel: L(lang, "راجعها", "Check it"), done: null
   }));
   if (waiting) items.unshift({
-    id: "review", kind: "review", name: L(lang, "مستني المراجعة", "To review"), count: waiting, tone: "info", at: null,
+    id: "review", kind: "review", name: L(lang, "رسايل واتساب", "WhatsApp messages"), count: waiting, tone: "info", at: null,
     reason: L(lang, arCount(waiting, "عنصر مستني تحفظه", "عنصرين مستنيين تحفظهم", "عناصر مستنية تحفظها"), waiting === 1 ? "1 item waits to be saved" : `${waiting} items wait to be saved`),
     action: "review", actionLabel: L(lang, "راجع", "Review"), done: null
   });

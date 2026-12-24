@@ -110,7 +110,7 @@ function projectForm({ values: v = {}, mode = "new", action, lang = "ar", areas 
       <label>${L(lang, "صور المشروع (حتى 10، بتظهر في كاروسيل زي صفحة الوحدة)", "Project photos (up to 10; shown as a carousel like the unit page)")} <input type="file" name="doc" accept="image/jpeg,image/png,image/webp" multiple></label>
       <label>${L(lang, "بروشور أو ملف (PDF أو صورة، لحد 25 ميجا)", "Brochure or file (PDF or photo, up to 25 MB)")} <input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label>
       <label>${L(lang, "أو لينك (Drive، موقع المطور...)", "Or a link (Drive, developer site…)")} <input name="material_url" type="url" dir="ltr" placeholder="https://"></label>
-      <label class="check"><input type="checkbox" name="material_client_visible" value="1"> ${L(lang, "يظهر للعميل", "Show to clients")}</label>
+      <label class="check"><input type="checkbox" name="material_client_visible" value="1"> ${L(lang, "يظهر لليد", "Show to clients")}</label>
       <p class="muted ui-small">${L(lang, "ملف أنظمة السداد (PDF أو إكسيل) بترفعه من صفحة المشروع بعد الحفظ، ويتقرا منه الأنظمة.", "A payment plans file (PDF or Excel) is uploaded on the project page after saving; the plans are read from it.")}</p>
     </fieldset>` : ""}
   </section>

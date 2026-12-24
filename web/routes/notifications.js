@@ -75,7 +75,7 @@ function register(web, { pool, page }) {
   <time class="ui-card-sub" datetime="${new Date(r.created_at).toISOString()}" title="${when(r.created_at)}">${Ui.friendlyTime(r.created_at, lang)}</time>
   <div class="notification-entry-actions">
   ${r.follow_up_ref && r.target_kind === "viewing"
-    ? html`${r.target_phone ? Kit.button({ href: `tel:+${r.target_phone}`, label: L(lang, "اتصل بالعميل", "Call client"), size: "sm", icon: "phone" }) : ""}
+    ? html`${r.target_phone ? Kit.button({ href: `tel:+${r.target_phone}`, label: L(lang, "اتصل بالليد", "Call client"), size: "sm", icon: "phone" }) : ""}
     ${Kit.button({ href: `/app/leads/${refLabel(r.follow_up_ref)}#viewing`, label: L(lang, "غيّر الميعاد", "Reschedule"), variant: "quiet", size: "sm", icon: "calendar" })}`
     : r.follow_up_ref
       ? html`<form method="post" action="/app/leads/${refLabel(r.follow_up_ref)}/follow-up/done"><input type="hidden" name="expected_at" value="${r.target_at ? new Date(r.target_at).toISOString() : ""}"><input type="hidden" name="expected_kind" value="${r.target_kind || "call"}"><input type="hidden" name="expected_event_id" value="${r.target_event_id || ""}">${Kit.button({ type: "submit", size: "sm", icon: "check", label: L(lang, "خلصت", "Done") })}</form>

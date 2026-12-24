@@ -24,7 +24,7 @@ const TIPS = {
   search: [
     ["اكتب طلب الليد بكلامك، أو دوس على المايك واتكلم: النوع، المكان، الغرف، السعر.", "Type the client's request in your own words, or tap the mic and speak: type, place, bedrooms, price."],
     ["النتايج من وحدات شركتك والكتالوج بس.", "Results come from your agency's units and the catalogue only."],
-    ["افتح الوحدة وابعت رابطها أو صورها للعميل.", "Open a unit to send its link or photos to the client."],
+    ["افتح الوحدة وابعت رابطها أو صورها لليد.", "Open a unit to send its link or photos to the client."],
     ["مفيش نتيجة؟ احفظه طلب ليد ويوصلك تنبيه لما تنزل وحدة مناسبة.", "Nothing found? Save it as a client request and get alerted when a unit fits."]
   ],
   ask: [
@@ -36,7 +36,7 @@ const TIPS = {
   units: [
     ["كل وحدات شركتك المتاحة، ودوّر بالكود أو المكان.", "All your agency's available units; search by code or place."],
     ["افتح الوحدة للتعديل أو الفلاير أو إرسال الصور.", "Open a unit to edit it, make a flyer or send its photos."],
-    ["اللي اتباعت أو اتأرشفت بيفضل في السجل ومش بيظهر للعملاء.", "Sold or archived units stay on record and are hidden from clients."]
+    ["اللي اتباعت أو اتأرشفت بيفضل في السجل ومش بيظهر لليدز.", "Sold or archived units stay on record and are hidden from clients."]
   ],
   add: [
     ["اكتب التفاصيل أو سجّل فويس، والبرنامج يملا الخانات.", "Type the details or record a voice note; the form fills itself."],
@@ -52,12 +52,12 @@ const TIPS = {
   ],
   review: [
     ["افتح كل عنصر واختار «ضيفها وحدة» أو «ضيفها ليد».", "Open each item and choose “Add as unit” or “Add as lead”."],
-    ["ابعت وحدات لوحدها وعملاء لوحدهم، ولحد 20 وحدة في المرة.", "Send units and clients separately, up to 20 units at a time."],
+    ["ابعت وحدات لوحدها وليدز لوحدهم، ولحد 20 وحدة في المرة.", "Send units and clients separately, up to 20 units at a time."],
     ["صورة راحت مع وحدة غلط؟ استخدم «افصل أو ادمج».", "A photo landed with the wrong unit? Use “Split or merge”."]
   ],
   compare: [
     ["اختار من 2 لـ 5 وحدات واعمل لينك واحد.", "Pick 2 to 5 units and make one link."],
-    ["العميل بيختار من موبايله: عجبته، مش مناسبة، أو عايز يعاين.", "The client answers on their phone: likes it, not for them, or wants a showing."],
+    ["الليد بيختار من موبايله: عجبته، مش مناسبة، أو عايز يعاين.", "The client answers on their phone: likes it, not for them, or wants a showing."],
     ["رده بيظهر هنا وعلى صفحة الليد.", "The answer shows here and on the lead."]
   ],
   "owner-confirm": [
@@ -79,7 +79,7 @@ const TIPS = {
     ["مشاريع المطورين بأسعارها وأنظمة السداد.", "Developers' projects with prices and payment plans."],
     ["المديرين بيرفعوا شيت الأسعار والبروشور والصور.", "Managers upload price sheets, brochures and photos."],
     ["قراية قوايم الأسعار (PDF وصور) بالذكاء الاصطناعي ليها حد صفحات شهري ومقفولة لحد ما إدارة المنصة تفتحها؛ شيت إكسيل بيتقرا ببلاش.", "AI reading of price lists (PDF and photos) has a monthly page limit and is off until the app owner switches it on; an Excel sheet is read free."],
-    ["ابعت للعميل رابط المشروع أو الوحدة.", "Send the client the project or unit link."]
+    ["ابعت لليد رابط المشروع أو الوحدة.", "Send the client the project or unit link."]
   ],
   commissions: [
     ["كل عمولة من صفقة، ومين نصيبه كام.", "Each commission comes from a deal, with everyone's share."],
@@ -112,7 +112,7 @@ const HINTS = {
     "💡 Search any way you talk: \"villa in Zayed under 20M\". No result? Save it as a client request and get an alert."
   ],
   lead: [
-    "💡 أول ليد اتسجل! «عملائي» تشوف كل الليدز بتوعك، و«متابعات» تشوف مين محتاج مكالمة النهارده.",
+    "💡 أول ليد اتسجل! «ليدزي» تشوف كل الليدز بتوعك، و«متابعات» تشوف مين محتاج مكالمة النهارده.",
     "💡 First client saved! \"leads\" lists your clients, and \"followups\" shows who needs a call today."
   ]
 };

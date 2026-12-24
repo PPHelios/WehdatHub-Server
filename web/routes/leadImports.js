@@ -46,7 +46,7 @@ const TEMPLATE_HEADERS = [
   "Notes / ملاحظات",
   "Stage / المرحلة",
   "Assigned to / المسؤول",
-  "Lawful basis / سبب حفظ الرقم (إذن العميل)"
+  "Lawful basis / سبب حفظ الرقم (إذن الليد)"
 ];
 
 const KIND_LABEL = {
@@ -104,7 +104,7 @@ const LEAD_FIELD_LABELS = {
   notes: ["ملاحظات", "Notes"],
   stage: ["المرحلة", "Stage"],
   assigned: ["المسؤول", "Assigned to"],
-  lawful_basis: ["سبب حفظ الرقم (إذن العميل)", "Lawful basis"]
+  lawful_basis: ["سبب حفظ الرقم (إذن الليد)", "Lawful basis"]
 };
 
 function readingCard(imp, req, lang) {

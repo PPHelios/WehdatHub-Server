@@ -89,7 +89,7 @@ function brandSection(lang, agency, notice) {
   return html`<section class="ui-card stack" id="brand">
   <h2>${L(lang, "لوجو الشركة", "Agency logo")}</h2>
   ${notice || ""}
-  <p class="muted">${L(lang, "بيظهر للعملاء على صفحات الوحدات وجداول الدفع PDF مع اسم الشركة ورقم البروكر.", "Clients see it on unit pages and payment-schedule PDFs, with the agency's name and the broker's number.")}</p>
+  <p class="muted">${L(lang, "بيظهر لليدز على صفحات الوحدات وجداول الدفع PDF مع اسم الشركة ورقم البروكر.", "Clients see it on unit pages and payment-schedule PDFs, with the agency's name and the broker's number.")}</p>
   ${agency.logo_url ? html`<img class="logo" src="${Storage.photoUrl(agency.logo_url)}" alt="" data-agency-logo>` : html`<p class="muted" data-agency-logo="none">${L(lang, "لسه مفيش لوجو.", "No logo yet.")}</p>`}
   <form method="post" action="/app/settings/logo" enctype="multipart/form-data" class="row">
     <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" required>
@@ -163,7 +163,7 @@ function languageCard(lang, { shareLang, shareSaved }) {
     </form>
     ${shareLang === null ? "" : html`<form class="ui-form stack" id="client-language" method="post" action="/app/settings/client-language" data-settings-language>
       <label>${L(lang, "لغة الوحدات اللي بتشاركها", "Language for units you share")} <select name="lang">${opts(shareLang)}</select></label>
-      <p class="ui-form-hint">${L(lang, "العميل بيشوف صفحة الوحدة باللغة دي.", "Clients see shared unit pages in this language.")}</p>
+      <p class="ui-form-hint">${L(lang, "الليد بيشوف صفحة الوحدة باللغة دي.", "Clients see shared unit pages in this language.")}</p>
       ${Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ", "Save") })}${shareSaved ? html`<span role="status">${L(lang, "اتحفظت.", "Saved.")}</span>` : ""}
     </form>`}
   </div>

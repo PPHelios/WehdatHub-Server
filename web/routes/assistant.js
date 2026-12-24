@@ -61,7 +61,7 @@ const day = (d) => new Date(d).toISOString().slice(0, 10);
 const ERRORS = {
   rate: ["استنى شوية وجرب تاني.", "Too many requests. Wait a moment and try again."],
   empty: ["اكتب سؤالك.", "Write your question."],
-  command: ["الأوامر اللي بتغيّر بيانات بتتنفذ من تطبيق الموبايل، أو من صفحة العميل هنا.", "Commands that change data run in the mobile app, or from the client's page here."],
+  command: ["الأوامر اللي بتغيّر بيانات بتتنفذ من تطبيق الموبايل، أو من صفحة الليد هنا.", "Commands that change data run in the mobile app, or from the client's page here."],
   info: ["مش لاقي المشروع أو الوحدة دي.", "That project or unit wasn't found."],
   notes_full: ["الملاحظات وصلت للحد (4000 حرف). اختصرها من صفحة المشروع الأول.", "These notes are full (4,000 characters). Trim them on the project page first."],
   ai: ["المساعد مش متاح دلوقتي، جرب كمان شوية.", "The assistant is not available right now; try again shortly."]
@@ -106,7 +106,7 @@ function register(web, { pool, page, assets }) {
       nav: "ask",
       body: html`${coachTip("mic", broker, lang)}<div class="assistant-workspace">${Kit.pageHeading({
   title: L(lang, "اسأل المساعد", "Ask the assistant"), glyph: "chat",
-  description: L(lang, "اسأل عن المشاريع والأسعار والوحدات وعملاءك ومتابعاتك. المساعد بيرد من بيانات الشركة وبيوضح تاريخها.", "Ask about projects, prices, units, clients, or follow-ups. Answers use your agency’s data and show its date.")
+  description: L(lang, "اسأل عن المشاريع والأسعار والوحدات وليدزك ومتابعاتك. المساعد بيرد من بيانات الشركة وبيوضح تاريخها.", "Ask about projects, prices, units, clients, or follow-ups. Answers use your agency’s data and show its date.")
 })}
 ${saved ? Kit.notice({ tone: "ok", data: { "info-saved": true }, text: L(lang, `اتضافت المعلومة على ${saved.kind === "unit" ? "الوحدة" : "المشروع"} ${saved.name}. المساعد هيستخدمها من دلوقتي.`, `Added to ${saved.kind === "unit" ? "unit" : "project"} ${saved.name}. The assistant will use it from now on.`) }) : ""}
 ${error ? Kit.notice({ tone: "bad", data: { "assistant-error": error }, text: AiBlock.BLOCKS.includes(error) ? AiBlock.text(error, lang, { owner: isAgencyOwner(req.session.broker) }) : (ERRORS[error] || ERRORS.ai)[lang === "en" ? 1 : 0] }) : ""}

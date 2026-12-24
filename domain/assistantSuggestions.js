@@ -25,7 +25,7 @@ const POOL = {
   sources: ["أحسن مصدر للليدز", "أحسن مصدر للليدز", "Best lead source", "best lead source", "m"],
   winloss: ["ليه بنخسر؟", "ليه بنخسر الصفقات", "Why do we lose?", "win rate", "m"],
   commissions: ["العمولات", "عمولات المطورين", "Commissions", "developer commissions", "m"],
-  stale: ["وحدات محتاجة تحديث", "الوحدات اللي متحدثتش", "Stale units", "stale units", ""],
+  stale: ["وحدات قديمة", "الوحدات اللي متحدثتش", "Stale units", "stale units", ""],
   whowants: ["مين عايز شقة في التجمع؟", "مين من الليدز عايز شقة في التجمع", "Who wants New Cairo apartments?", "which clients want an apartment in New Cairo", ""],
   leases: ["إيجارات هتخلص", "ايجارات هتخلص", "Leases ending", "leases ending soon", "m"]
 };

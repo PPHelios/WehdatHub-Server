@@ -98,7 +98,7 @@ function placeOptions(lang) {
 }
 
 function requestFields(lang, v = {}, { card = false } = {}) {
-  const title = L(lang, "طلب العميل (اختياري)", "Client request (optional)");
+  const title = L(lang, "طلب الليد (اختياري)", "Client request (optional)");
   // On the add form it shows open for a buyer or tenant, as in the app (app.css hides it for a seller or landlord).
   const selectedTypes = Array.isArray(v.request_type) ? v.request_type : (v.request_type ? [v.request_type] : []);
   const body = html`<div class="fbody grid">
@@ -162,8 +162,8 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
   </details>
   </section>
   ${v.request ? "" : requestFields(lang, v, { card: true })}
-  <details class="ui-card fgroup lawful"${erased || (v.lawful_basis && v.lawful_basis !== "client_request") ? raw(" open") : ""}><summary><span>${L(lang, "سبب التواصل (إذن العميل)", "Lawful basis")}: <b>${Stages.basisLabel(v.lawful_basis || "client_request", lang)}</b></span></summary>
-  <fieldset class="stack"><legend class="sr-only">${L(lang, "سبب التواصل (إذن العميل) *", "Lawful basis *")}</legend>
+  <details class="ui-card fgroup lawful"${erased || (v.lawful_basis && v.lawful_basis !== "client_request") ? raw(" open") : ""}><summary><span>${L(lang, "سبب التواصل (إذن الليد)", "Lawful basis")}: <b>${Stages.basisLabel(v.lawful_basis || "client_request", lang)}</b></span></summary>
+  <fieldset class="stack"><legend class="sr-only">${L(lang, "سبب التواصل (إذن الليد) *", "Lawful basis *")}</legend>
     ${Stages.LAWFUL_BASES.map((b) => html`<label class="check"><input type="radio" name="lawful_basis" value="${b}"${chk((v.lawful_basis || "client_request") === b)} required> ${Stages.basisLabel(b, lang)}</label>`)}
     ${erased ? html`<label class="check"><input type="checkbox" name="allow_erased" value="1"> ${L(lang, "الليد طلب يتمسح قبل كده، وهو اللي كلمنا تاني", "The lead asked to be deleted before, and contacted us again")}</label>` : ""}
   </fieldset>

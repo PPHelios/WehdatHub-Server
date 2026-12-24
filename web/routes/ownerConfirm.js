@@ -14,7 +14,7 @@ const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const unitUrl = (code) => `/app/units/${encodeURIComponent(code)}`;
 
-const TABS = { confirm: ["محتاجة تأكيد", "To confirm"], photos: ["من غير صور", "No photos"], details: ["بيانات ناقصة", "Missing details"] };
+const TABS = { confirm: ["تأكيد المالك", "Owner confirmation"], photos: ["من غير صور", "No photos"], details: ["سعر أو مساحة أو مكان", "Price, area or place"] };
 const LACKS = { price: ["السعر", "price"], area: ["المساحة", "area"], location: ["المكان", "location"] };
 const FIX_LINK = { photos: ["ضيف صور", "Add photos"], details: ["كمّل البيانات", "Add details"] };
 const listUrl = (tab, brokerId) => `/app/units/confirm?tab=${tab}${brokerId ? `&broker=${encodeURIComponent(brokerId)}` : ""}`;
@@ -49,10 +49,10 @@ ${total > rows.length ? html`<p class="muted">${L(lang, `أول ${rows.length} �
     const NONE = { confirm: ["مفيش وحدات محتاجة تأكيد", "Nothing to confirm"], photos: ["كل الوحدات ليها صور", "Every unit has photos"], details: ["كل الوحدات بياناتها كاملة", "Every unit has its details"] };
     const people = fixes.brokers.filter((b) => b[tab] > 0 || b.id === brokerId);
     return page(req, res, {
-      title: L(lang, "وحدات محتاجة مراجعة", "Fix these units"),
+      title: L(lang, "بيانات ناقصة", "Missing details"),
       nav: "units",
       help: "owner-confirm",
-      body: html`${Kit.pageHeading({ title: L(lang, "وحدات محتاجة مراجعة", "Fix these units"), back: { href: "/app/units", label: L(lang, "الوحدات", "Units") } })}
+      body: html`${Kit.pageHeading({ title: L(lang, "بيانات ناقصة", "Missing details"), back: { href: "/app/units", label: L(lang, "الوحدات", "Units") } })}
 ${seg(L(lang, "اللي محتاج يتظبط", "What to fix"), Object.keys(TABS).map((k) => [listUrl(k, brokerId), `${L(lang, ...TABS[k])} (${counts[k]})`]), listUrl(tab, brokerId))}
 ${people.length ? html`<p class="row wrap" data-fix-brokers>${Kit.chip({ text: L(lang, "الكل", "All"), href: listUrl(tab), current: !brokerId, cls: brokerId ? "" : "on" })}${people.map((b) => Kit.chip({ text: b.name, count: b[tab], href: listUrl(tab, b.id), current: b.id === brokerId, cls: b.id === brokerId ? "on" : "" }))}</p>` : ""}
 ${counts[tab] ? (tab === "confirm" ? confirmTab() : fixTab(fixes[tab])) : Kit.emptyState({ title: L(lang, ...NONE[tab]) })}`

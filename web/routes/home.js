@@ -1,6 +1,7 @@
 // web/routes/home.js — /app/ home of a signed-in broker
 "use strict";
 
+const Authz = require("../../lib/authz");
 const Kit = require("../views/kit");
 
 const { html, raw, navFor } = require("../html");
@@ -74,6 +75,7 @@ ${sections.length ? html`<section class="ui-card list"><ul class="rows">${sectio
   web.get("/add", (req, res) => {
     const en = req.session.broker.preferred_lang === "en";
     const tile = (href, ic, title, sub, cls = "") => html`<a class="tile-link${cls ? " " + cls : ""}" href="${href}">${icon(ic, 28)}<span><b>${title}</b><span class="muted">${sub}</span></span></a>`;
+    const canImportUnits = Authz.isManager(req.session.broker) || Authz.isDataEntry(req.session.broker);
     return page(req, res, {
       title: en ? "Add" : "إضافة",
       body: html`${Kit.pageHeading({ title: en ? "Add" : "إضافة" })}
@@ -81,7 +83,7 @@ ${sections.length ? html`<section class="ui-card list"><ul class="rows">${sectio
   ${tile("/app/units/new", "mic", en ? "Add a unit" : "إضافة وحدة", en ? "Speak, paste a description, or fill the form" : "سجّل فويس، حط الوصف هنا، أو اكتب البيانات")}
   ${tile("/app/leads/new", "leads", en ? "New lead" : "ليد جديد", en ? "Paste the client's message or type it" : "انسخ رسالة الليد وحطّها هنا أو اكتبها")}
   ${tile("/app/deals/new", "deal", en ? "Record a deal" : "سجّل صفقة", en ? "Unit, client and commission" : "الوحدة والليد والعمولة")}
-  ${tile("/app/import", "import", en ? "Import units" : "استيراد وحدات", en ? "Excel sheet, group posts or chat export" : "شيت إكسيل، بوستات الجروبات أو تصدير الشات", "desktop-only")}
+  ${canImportUnits ? tile("/app/import", "import", en ? "Import units" : "استيراد وحدات", en ? "Excel sheet, group posts or chat export" : "شيت إكسيل، بوستات الجروبات أو تصدير الشات", "desktop-only") : ""}
   ${tile("/app/leads/import", "import", en ? "Import leads" : "استيراد ليدز", en ? "CSV or Excel from Facebook or your sheet" : "ملف من فيسبوك أو شيتك", "desktop-only")}
 </div>`
     });

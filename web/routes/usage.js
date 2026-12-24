@@ -31,7 +31,7 @@ const ACTIONS = {
   edit: ["تعديل", "Edit"],
   quick_update: ["تحديث سريع", "Quick update"],
   flyer: ["فلاير", "Flyer"],
-  client_copy: ["نص العميل", "Client copy"],
+  client_copy: ["نص الليد", "Client copy"],
   crm: ["الليدز", "Clients (CRM)"],
   notification: ["تنبيهات", "Notifications"],
   other: ["أخرى", "Other"]
