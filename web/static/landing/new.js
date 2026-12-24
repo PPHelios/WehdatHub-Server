@@ -1,5 +1,6 @@
 // The new landing page at /new. Words and language switch, then the feature section, then the 3D city (WebGL2, no library).
 'use strict';
+const WHKit=window.WHKit;
 // Words, language switch and the small DOM parts. city.js draws the 3D scene and reads window.S.
 const DATA=JSON.parse(document.getElementById('wh-data').textContent);
 var S={en:DATA.lang==='en',query:0,typed:0,still:matchMedia('(prefers-reduced-motion:reduce)').matches,onQuery(){}};
@@ -14,7 +15,7 @@ const QUERIES=[
 const BROKERS=[['سلمى','Salma',.92],['أحمد','Ahmed',.71],['ندى','Nada',1.13],['كريم','Karim',.54],['يوسف','Youssef',.79],['مريم','Mariam',1]];
 const num=n=>S.en?String(n):String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const steps=rows=>rows.map(r=>`<li><i>${r[0]}</i><span><b>${r[1]}</b><span>${r[2]}</span></span></li>`).join('');
-function words(){
+function storyWords(){
  document.documentElement.lang=S.en?'en':'ar';document.documentElement.dir=S.en?'ltr':'rtl';
  for(const e of $$('[data-en]')){e.dataset.ar??=e.textContent;e.textContent=S.en?e.dataset.en:e.dataset.ar}
  $('#lang').textContent=S.en?'ع':'EN';$('#lang').setAttribute('aria-label',S.en?'العربية':'English');
@@ -98,13 +99,14 @@ $('#who').onclick=e=>{const b=e.target.closest('button');if(b){F.who=b.dataset.w
 $('#cats').onclick=e=>{const b=e.target.closest('button');if(b){F.cat=+b.dataset.i;F.i=0;features();$$('#cats button')[F.cat].focus({preventScroll:true})}};
 $('#flist').onclick=e=>{const b=e.target.closest('button');if(!b)return;F.i=+b.dataset.i;show(cat());if(phone.matches)scrollTo({top:scrollY+b.getBoundingClientRect().top-72,behavior:'instant'})};
 // Sign-up closed: every "try" button books a demo instead, and the trial is not promised.
-const words0=words;words=function(){
- words0();features();
+function words(){
+ storyWords();features();
  const q=S.en?'?lang=en':'?lang=ar';
  $$('[data-try]').forEach(a=>{a.href=DATA.signupOpen?'/app/signup'+q:'/'+q+'#try';if(!DATA.signupOpen)a.textContent=L('احجز عرض','Book a demo')});
  $$('[data-book]').forEach(a=>{a.href='/'+q+'#book';a.hidden=!DATA.signupOpen});
  $$('[data-trial]').forEach(e=>{if(!DATA.signupOpen)e.textContent=L('هات وحداتك من واتساب أو إكسيل، وإحنا نساعدك تبدأ.','Bring your units from WhatsApp or Excel and we help you start.');else e.textContent=e.textContent.replace(S.en?/\d+ days/:/[٠-٩]+ يوم/,S.en?DATA.trialDays+' days':num(DATA.trialDays)+' يوم')});
-};words();
+}
+words();
 new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){F.seen=true;show(cat());o.disconnect()}},{threshold:.2}).observe($('#stage'));
 // The city: one instanced box drawn ~1,400 times. Every box has three homes (city, chart, logo) and moves between them on scroll.
 {

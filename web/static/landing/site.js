@@ -101,6 +101,7 @@ const web=body=>`<div class="webp">${body}</div>`;
 
 const DEFS={};
 /* ---------- the app's own screens (web/static/landing/kit.js) ---------- */
+const WHKit=window.WHKit;
 Object.assign(WHKit,{css:DATA.kitCss,appCss:DATA.appCss,photos:DATA.demos});
 const kit=name=>({once:true,build(d){d.st.innerHTML='<div class="kv"></div>';WHKit.lang=lang;WHKit.mount(d.st.firstElementChild,name,false)},async run(d){if(!RM)WHKit.mount(d.st.firstElementChild,name)}});
 Object.entries({voice:'search',add:'add',wa:'review',home:'home',showing:'teamcal',team:'team',leads:'leads',rr:'rr',priv:'pool',pask:'pask',pinfo:'project',pplan:'plan',pfiles:'files',ads:'ad',link:'opened',req:'req',calls:'calls',nlead:'nlead',warning:'warning',handoff:'handoff',supervisor:'supervisor',match:'match',mprice:'price'}).forEach(([k,name])=>DEFS[k]=kit(name));
