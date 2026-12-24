@@ -132,3 +132,17 @@ test("alerts go only to phones whose sign-in still stands; signing out of all de
   for (const t of [b, c]) expect((await api().get("/api/v1/me").set(auth(t))).status).toBe(401);
   expect((await h.pool.query("SELECT 1 FROM device_tokens")).rows).toHaveLength(0);
 });
+
+test("an iPhone gets the lead alert as a visible notification; Android keeps the data-only one with buttons", async () => {
+  const broker = h.BROKERS.broker;
+  const iphone = "ios-token-".padEnd(40, "q");
+  await h.pool.query("INSERT INTO device_tokens (broker_id, agency_id, token, platform) VALUES ($1, $2, $3, 'android'), ($1, $2, $4, 'ios')", [broker.id, broker.agency_id, TOKEN, iphone]);
+  const { privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify({ project_id: "p", client_email: "x@p.iam.gserviceaccount.com", private_key: privateKey.export({ type: "pkcs8", format: "pem" }) });
+  resetConfig();
+  const seen = {};
+  AppPush.setSenderForTests(async (_sa, token, payload) => { seen[token] = payload; return { ok: true }; });
+  await AppPush.send(broker, { title: "New lead", url: "/app/leads/L-0001", push: { title: "New lead", body: "", buttons: { kind: "lead", ref: "L-0001", call: "Call", reached: "I reached them" } } }, { pool: h.pool });
+  expect(seen[TOKEN].dataOnly).toBe(true);
+  expect(seen[iphone]).toMatchObject({ dataOnly: false, sound: true, title: "New lead", data: { url: "/app/leads/L-0001" } });
+});
