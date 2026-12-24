@@ -6,9 +6,8 @@ const { html } = require("../html");
 const { icon } = require("../icons");
 const Kit = require("./kit");
 const { L } = require("../../lib/copy");
-const { isSeenStep } = require("../../domain/checklist");
 
-const hrefOf = (s) => (isSeenStep(s.id) ? `/app/onboarding/step/${s.id}` : s.href);
+const hrefOf = (s) => (s.seen ? `/app/onboarding/step/${s.id}` : s.href);
 
 function firstStepsCard(list, lang) {
   if (!list?.open) return "";

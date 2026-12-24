@@ -60,14 +60,14 @@ const isSeenStep = (id) => Boolean(Object.hasOwn(STEPS, id) && STEPS[id].seen);
 
 /**
  * build({ kind, done: { [step]: bool }, telegram }) → { steps, done, total, next, finished }. telegram: offer the optional
- * step (Telegram works here and this person hasn't linked it). A step whose first step is missing opens that one instead.
+ * step (Telegram works here and this person hasn't linked it). A step whose first step is missing opens that one instead. seen: opening its page is what ticks it.
  */
 function build({ kind, done = {}, telegram = false } = {}, lang = "ar") {
   const ids = [...(LISTS[kind] || LISTS.broker), ...(telegram ? ["telegram"] : [])];
   const steps = ids.map((id) => {
     const s = STEPS[id];
     const target = s.needs && !done[s.needs] ? STEPS[s.needs].target : s.target;
-    return { id, label: pick(s.label, lang), why: pick(s.why, lang), target, href: HREFS[target], done: Boolean(done[id]), optional: Boolean(s.optional) };
+    return { id, label: pick(s.label, lang), why: pick(s.why, lang), target, href: HREFS[target], done: Boolean(done[id]), optional: Boolean(s.optional), seen: Boolean(s.seen) };
   });
   const main = steps.filter((s) => !s.optional);
   const count = main.filter((s) => s.done).length;
