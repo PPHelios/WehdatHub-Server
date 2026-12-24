@@ -91,7 +91,7 @@ test("only the code with the starting device's token signs in, once; a repeated 
   expect(again.body.token).toBeUndefined();
 });
 
-test("an expired code, a switched-off feature, an unknown number, the daily limit and a failed send open nothing", async () => {
+test("an expired code, an unknown number, the daily limit and a failed send open nothing", async () => {
   const phone = h.BROKERS.broker.phone;
   const a = await start(phone);
   await waSend(phone, a.message);
@@ -100,9 +100,9 @@ test("an expired code, a switched-off feature, an unknown number, the daily limi
   expect((await api("/auth/whatsapp-login/verify", { pollToken: a.pollToken, code })).status).toBe(410);
   await h.query("UPDATE wa_login_requests SET code_expires_at = NOW() + INTERVAL '5 minutes'");
   await WaUsage.setSwitch(h.pool, false);
-  const off = await api("/auth/whatsapp-login/verify", { pollToken: a.pollToken, code });
-  expect(off.status).toBe(503);
-  expect(off.body.error).toBe("whatsapp_off");
+  // Switched off after the code was sent: no new request starts, but that code still signs in.
+  expect((await api("/auth/whatsapp-login/start", { phone, flow: "code" })).status).toBe(503);
+  expect((await api("/auth/whatsapp-login/verify", { pollToken: a.pollToken, code })).status).toBe(200);
   await WaUsage.setSwitch(h.pool, true);
 
   const unknown = await start("201055556666");

@@ -165,7 +165,7 @@ test("owner settings control new tier offers, verification and the granted allow
     expect(signupHtml).toContain("175 AI credits");
     expect(signupHtml).toContain("data-after-trial");
     expect(signupHtml).toContain("data-trial-faq");
-    // iPhone visitor when only Android URL is configured should see "coming soon" in the hero, not Google Play.
+    // iPhone visitor when only Android URL is configured still sees "coming soon": the apps launch together.
     const prevAndroid = process.env.APP_ANDROID_URL;
     const prevIos = process.env.APP_IOS_URL;
     process.env.APP_ANDROID_URL = "https://play.google.com/store/apps/details?id=com.wehdathub";
@@ -173,8 +173,7 @@ test("owner settings control new tier offers, verification and the granted allow
     resetConfig();
     try {
       const iphoneHtml = (await anon.get("/app/signup?lang=en").set("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)")).text;
-      expect(iphoneHtml).toContain("data-hero-download-soon");
-      expect(iphoneHtml).toContain("iPhone app is coming soon");
+      expect(iphoneHtml).toContain("The app is coming soon.");
       expect(iphoneHtml).not.toContain("Get it on Google Play");
     } finally {
       if (prevAndroid === undefined) delete process.env.APP_ANDROID_URL;

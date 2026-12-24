@@ -3082,6 +3082,10 @@
       "syncJob": [],
       "fetchCsv": ["sync", "params"]
     },
+    "services/signinChannels.js": {
+      "channels": ["pool", "params"],
+      "waNumber": ["config"]
+    },
     "services/signup.js": {
       "trialSettings": ["db"],
       "saveTrialSettings": ["db", "body"],
@@ -3128,7 +3132,7 @@
       "undoDeactivate": ["pool", "manager", "brokerId", "params"],
       "reactivate": ["pool", "manager", "brokerId"],
       "remove": ["pool", "manager", "brokerId"],
-      "inviteText": ["broker", "url", "agencyName"],
+      "inviteText": ["broker", "url", "agencyName", "channels"],
       "joinText": ["broker", "url", "agencyName"],
       "changeRole": ["pool", "owner", "brokerId", "newRole"],
       "setTeamLeadRole": ["pool", "manager", "brokerId", "on"],

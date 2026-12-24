@@ -10,6 +10,7 @@ const ErrorText = require("../../lib/errorText");
 const Kit = require("../views/kit");
 
 const Team = require("../../services/team");
+const SigninChannels = require("../../services/signinChannels");
 const LeadRules = require("../../services/leadRules");
 const Targets = require("../../services/targets");
 const DealMoney = require("../../services/dealMoney");
@@ -94,8 +95,8 @@ function joinCard(broker, url, agencyName, lang) {
 </section>`;
 }
 
-function linkCard(broker, url, agencyName, lang) {
-  const wa = Phone.waMeUrl(broker.phone_number, Team.inviteText(broker, url, agencyName));
+function linkCard(broker, url, agencyName, lang, channels) {
+  const wa = Phone.waMeUrl(broker.phone_number, Team.inviteText(broker, url, agencyName, channels));
   return html`<section class="ui-card stack" data-start-link>
   <div class="ui-card-head"><h2>${icon("link", 20)} ${L(lang, `لينك تيليجرام لـ ${broker.name}`, `Telegram link for ${broker.name}`)}</h2></div>
   <div class="row team-form-row">${Ui.field(L(lang, "لينك الدعوة", "Invite link"), html`<input readonly value="${url}" id="start-link" dir="ltr">`)} ${Kit.button({ type: "button", variant: "quiet", label: L(lang, "نسخ اللينك", "Copy link"), data: { copy: "#start-link" } })}</div>
@@ -370,7 +371,7 @@ function register(web, { pool, page }) {
     if (r.error) return render(req, res, { notice: bad(r.error, lang), invite: { name: String(req.body.name || "").slice(0, 80), phone: String(req.body.phone || "").slice(0, 20), role: req.body.role, lang: req.body.lang } }, ["forbidden", "rank"].includes(r.error) ? 403 : 400);
     if (r.pending) return render(req, res, { link: joinCard(r.broker, r.url, req.session.agency.name, lang) });
     const notice = Kit.notice({ tone: "ok", text: html`${r.created ? L(lang, `اتضاف ${r.broker.name}.`, `${r.broker.name} added.`) : L(lang, `${r.broker.name} رجع للفريق.`, `${r.broker.name} is back on the team.`)}${r.noBot ? html` ${errorText("no_bot", lang)}` : ""}` });
-    return render(req, res, { notice, link: r.url ? linkCard(r.broker, r.url, req.session.agency.name, lang) : null });
+    return render(req, res, { notice, link: r.url ? linkCard(r.broker, r.url, req.session.agency.name, lang, await SigninChannels.channels(pool)) : null });
   });
 
   // Use the same seat allowance as the transactional invite check.
@@ -444,7 +445,7 @@ function register(web, { pool, page }) {
     const r = await Team.startLinkFor(pool, req.session.broker, req.params.id);
     if (r.error) return render(req, res, { notice: bad(r.error, lang) }, ["forbidden", "rank"].includes(r.error) ? 403 : 400);
     const { rows } = await pool.query("SELECT id, name, phone_number, preferred_lang FROM brokers WHERE id = $1", [r.broker.id]);
-    return render(req, res, { link: linkCard(rows[0], r.url, req.session.agency.name, lang) });
+    return render(req, res, { link: linkCard(rows[0], r.url, req.session.agency.name, lang, await SigninChannels.channels(pool)) });
   });
 
   web.post("/team/rules", async (req, res) => {

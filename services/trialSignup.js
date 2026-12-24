@@ -218,7 +218,7 @@ async function checkSender(pool, table, row, expectedDigits, senderPhone, now) {
 }
 
 /** Sends this request's one code to the verified sender. { ok } or { error: already|capped|too_many|send_failed }. */
-async function sendCode(pool, table, row, phone, lang, now) {
+async function sendCode(pool, table, row, phone, lang, now, after = "") {
   const fail = async (error) => {
     await setFail(pool, table, row.id, error);
     return { error };
@@ -229,7 +229,7 @@ async function sendCode(pool, table, row, phone, lang, now) {
   const { rows } = await pool.query(`UPDATE ${table} SET code_hash = $2, fail_reason = NULL WHERE id = $1 AND code_hash IS NULL AND used_at IS NULL RETURNING id`, [row.id, codeHash(row, code)]);
   if (!rows.length) return { error: "already" };
   if (!(await RateLimit.hit(pool, `wa_code:phone:${phone}`, CODES_PER_DAY)).allowed) return fail("too_many");
-  const sent = await WaOwnerOnly.sendAuthCode(phone, CODE_TEXT[lang === "en" ? "en" : "ar"](code));
+  const sent = await WaOwnerOnly.sendAuthCode(phone, CODE_TEXT[lang === "en" ? "en" : "ar"](code) + after);
   if (sent !== "sent") return fail(sent);
   await pool.query(`UPDATE ${table} SET code_expires_at = $2 WHERE id = $1`, [row.id, new Date(now.getTime() + CODE_MINUTES * 60000).toISOString()]);
   return { ok: true };
@@ -250,9 +250,11 @@ async function statusOf(pool, table, pollToken, now) {
   return { status: r.fail_reason || "pending" };
 }
 
-/** Counts one of the 5 guesses before comparing. { row } when the code is right, else { error: whatsapp_off|wrong_code|locked|expired }. */
+/**
+ * Counts one of the 5 guesses before comparing. { row } when the code is right, else { error: wrong_code|locked|expired }.
+ * A code already sent keeps working until it expires, also when WhatsApp was switched off meanwhile.
+ */
 async function checkCode(pool, table, pollToken, code, now) {
-  if (!(await WaUsage.switchOn(pool))) return { error: "whatsapp_off" };
   if (typeof pollToken !== "string" || pollToken.length < 20) return { error: "expired" };
   const { rows } = await pool.query(
     `UPDATE ${table} SET code_attempts = code_attempts + 1
@@ -281,7 +283,8 @@ async function verifyWhatsApp(pool, token, senderPhone, { now = new Date() } = {
   const s = rows[0];
   const sender = await checkSender(pool, "trial_signups", s, s?.phone_e164.slice(1), senderPhone, now);
   if (sender.error) return sender;
-  return sendCode(pool, "trial_signups", s, sender.phone, s.lang, now);
+  // Sign-up happens in the app only, so its code message links back there.
+  return sendCode(pool, "trial_signups", s, sender.phone, s.lang, now, `\n\n${s.lang === "en" ? "Back to the app" : "ارجع للتطبيق"}: ${require("../lib/links").appUrl("open")}`);
 }
 
 const signupStatus = (pool, pollToken, { now = new Date() } = {}) => statusOf(pool, "trial_signups", pollToken, now);

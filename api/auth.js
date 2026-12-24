@@ -69,9 +69,10 @@ function register(api, { pool, config = require("../config").getConfig() }) {
   api.get("/auth/trial-options", async (req, res) => {
     const Signup = require("../services/signup");
     const settings = await Signup.trialSettings(pool);
+    const { whatsapp, telegram } = await require("../services/signinChannels").channels(pool);
     // Only apps that can take a typed code ask with waCode=1; older ones (waPoll=1) get false and hide the button.
-    const waAvailable = Boolean(waNumber) && req.query.waCode === "1" && (await require("../services/waUsage").authAvailable(pool));
-    return res.json({ ...settings, waAvailable });
+    const waAvailable = whatsapp && req.query.waCode === "1";
+    return res.json({ ...settings, waAvailable, tgAvailable: telegram });
   });
 
   api.post("/auth/signup", async (req, res) => {
