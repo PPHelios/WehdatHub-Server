@@ -192,7 +192,7 @@ async function auditCodebaseAgainstDatabase() {
 
       if (schema[table]) {
         // Extract column names on the left of assignment
-        const setColRegex = /(?:^|,)\s*([a-zA-Z0-9_]+)\s*=/g;
+        const setColRegex = /(?:^|,)\s*([a-zA-Z0-9_]+)\s*=(?!>)/g; // not "days => $3", a named argument
         let colAssignMatch;
         while ((colAssignMatch = setColRegex.exec(setClause)) !== null) {
           const col = colAssignMatch[1].trim().toLowerCase();

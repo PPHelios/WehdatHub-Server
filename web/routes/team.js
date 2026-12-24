@@ -6,6 +6,7 @@
 // clear. Logic lives in services/team.js.
 "use strict";
 
+const ErrorText = require("../../lib/errorText");
 const Kit = require("../views/kit");
 
 const Team = require("../../services/team");
@@ -80,7 +81,7 @@ const ERRORS = {
   invalid_rate: ["نسبة العمولة بين صفر و100، أو سيبها فاضية.", "Use a commission rate from 0 to 100, or leave it blank."],
   away_date: ["اختار تاريخ رجوع جاي (خلال سنة).", "Choose a future return date (within a year)."]
 };
-const errorText = (code, lang) => (ERRORS[code] || ERRORS.forbidden)[lang === "en" ? 1 : 0];
+const errorText = (code, lang) => ERRORS[code]?.[lang === "en" ? 1 : 0] || ErrorText.ofOrGeneric(code, lang);
 const when = (d) => (d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) : "—");
 
 function joinCard(broker, url, agencyName, lang) {

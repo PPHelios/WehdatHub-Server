@@ -21,7 +21,7 @@ const GROUPS = [
     q("شقق الأرخص الأول", "apartments cheapest first", ALL, "الوحدات مترتبة من الأرخص", "Units sorted from the cheapest", { also: [["ارخص شقق", "apartments lowest price first"], ["أرخص شقة عندنا", "sort apartments by price"]] }),
     q("كام شقة متاحة", "how many apartments", SALES, "عدد الشقق المتاحة", "How many apartments are available", { also: [["كام شقة عندنا متاحة", "how many apartments do we have"]] }),
     q("كام فيلا في {area}", "how many villas in {area}", SALES, "عدد الفلل هناك", "How many villas are there", { also: [["كام فيلا متاحة في {area}", "how many villas do we have in {area}"]] }),
-    q("الوحدات اللي متحدثتش", "stale units", ALL, "وحدات محتاجة تأكيد", "Units that need confirming", { also: [["وحدات قديمة", "units not updated"], ["الوحدات اللي محتاجة تحديث", "outdated units"]] })
+    q("الوحدات اللي متحدثتش", "stale units", ALL, "وحدات قديمة", "Old units", { also: [["الوحدات اللي محتاجة تحديث", "outdated units"]] })
   ] },
   { id: "primary", ar: "برايمري", en: "Primary", mode: "primary", items: [
     q("مشاريع برايمري", "primary projects", SALES, "مشاريع المطورين", "Developer projects", { ...short, also: [["المشاريع البرايمري", "off plan projects"], ["مشاريع من المطور", "latest primary projects"], ["ايه الجديد برايمري", "show new primary projects"]] }),

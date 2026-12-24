@@ -31,7 +31,7 @@ function shortlistBar(lang, { lead = "" } = {}) {
   return html`<form id="shortlist" method="post" action="/app/compare" class="bulkbar">
   ${lead ? html`<input type="hidden" name="lead" value="${lead}">` : ""}
   <input type="hidden" name="lang" value="${lang === "en" ? "en" : "ar"}">
-  ${Kit.button({ label: L(lang, "رشّحهم لعميل", "Send as shortlist"), icon: "send", data: { "no-tg-main": true } })}
+  ${Kit.button({ label: L(lang, "رشّحهم لليد", "Send as shortlist"), icon: "send", data: { "no-tg-main": true } })}
 </form>`;
 }
 

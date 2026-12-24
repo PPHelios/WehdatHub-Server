@@ -9,7 +9,7 @@ updated: 2026-12-20
 
 # إزاي تدوّر على وحدة وتصفّي النتايج
 
-في الآخر هتلاقي الوحدات المناسبة لطلب عميلك، وتقدر تحفظ البحث عشان يوصلك تنبيه لأي وحدة جديدة.
+في الآخر هتلاقي الوحدات المناسبة لطلب عميلك، وتقدر تحفظ البحث عشان يوصلك تنبيه لأي وحدة جديدة (التنبيه محتاج مكان ونوع وحدة وميزانية).
 
 **ريسيل ولا برايمري:** الاتنين منفصلين. البحث بيطلع ريسيل إلا لو قلت «برايمري» لمشاريع المطورين. تغيير الوضع بيبدأ بحث جديد.
 
@@ -18,9 +18,9 @@ updated: 2026-12-20
 2. اكتب طلب العميل بكلامك (زي «شقة 3 غرف في التجمع تحت 9 مليون») أو دوس الميكروفون.
 3. لتضييق النتايج، افتح «تعديل البحث» واختار المكان، السعر، الغرف، أو نظام الدفع.
    ![تعديل البحث والفلاتر](../../images/add-edit-unit/search-02-refine-filters.png)
-4. دوس «اعرض النتائج» عشان تشوف النتايج بعد الفلترة.
+4. دوس «اعرض النتايج» عشان تشوف النتايج بعد الفلترة.
 5. بدّل بين الوحدات المتاحة والمباعة والمؤرشفة حسب اللي محتاجه.
-6. لو مفيش وحدة مناسبة دلوقتي، دوس «احفظ البحث» عشان يوصلك تنبيه أول ما تنزل وحدة جديدة.
+6. لو مفيش وحدة مناسبة دلوقتي، دوس «احفظ البحث». التنبيه بيشتغل لما البحث يكون فيه مكان (كمبوند أو منطقة) ونوع وحدة وميزانية.
 
 **اللي بيحصل بعد كده:** لو زميل ضاف وحدة تطابق البحث المحفوظ، هيوصلك تنبيه على طول.
 
@@ -39,6 +39,6 @@ At the end you'll see units matching your client's request, and you can save the
    ![Refine filters](../../images/add-edit-unit/search-02-refine-filters.png)
 4. Tap "Show results" to refresh the list.
 5. Switch between available, sold, and archived units when needed.
-6. If nothing fits today, tap "Save search" to get an alert when a matching unit is added.
+6. If nothing fits today, tap "Save search". Alerts work when the search has a place (compound or area), a unit type and a budget.
 
 **What happens after:** When a colleague adds a unit matching your saved search, you get alerted right away.

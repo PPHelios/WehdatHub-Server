@@ -43,7 +43,7 @@ ${err ? Kit.notice({ tone: "bad", text: err[lang === "en" ? 1 : 0], data: { erro
   <summary><span class="ui-row">${icon("plus", 18)} ${L(lang, "طلب جديد", "New request")}</span></summary>
   <form method="post" action="/app/requests" class="ui-compact-form request-form" data-add-request>
     <input type="hidden" name="_csrf" value="${csrf}">
-    <label class="request-q">${L(lang, "العميل عايز إيه؟", "What does the client want?")}<input name="q" required maxlength="300" placeholder="${L(lang, "شقة ٣ غرف في التجمع لحد ٥ مليون", "3-bedroom apartment in New Cairo up to 5 million")}"></label>
+    <label class="request-q">${L(lang, "الليد عايز إيه؟", "What does the client want?")}<input name="q" required maxlength="300" placeholder="${L(lang, "شقة ٣ غرف في التجمع لحد ٥ مليون", "3-bedroom apartment in New Cairo up to 5 million")}"></label>
     <label>${L(lang, "الليد (اختياري): الكود أو الموبايل", "Client (optional): reference or phone")}<input name="lead" maxlength="40" dir="ltr" placeholder="L-0042 / 01012345678"></label>
     ${Kit.button({ type: "submit", label: L(lang, "حفظ الطلب", "Save the request") })}
   </form>

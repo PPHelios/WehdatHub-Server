@@ -10,7 +10,7 @@ const { L } = require("../../lib/copy");
 const FREE_ACTIONS = [
   ["صفحة اتقرت قبل كده من أي شركة، والفلاير", "A page any agency already read, and flyers"],
   ["باقي النتايج وتغيير الترتيب أو الحالة لنفس البحث", "More results, another order or status of the same search"],
-  ["الإضافة والتعديل من الموقع، استيراد إكسل أو CSV، لينك العميل، فلاتر البحث", "Adding and editing on the website, Excel or CSV import, client links, search filters"],
+  ["الإضافة والتعديل من الموقع، استيراد إكسل أو CSV، لينك الليد، فلاتر البحث", "Adding and editing on the website, Excel or CSV import, client links, search filters"],
   ["البحث العادي بالكتابة لما الرصيد يخلص", "Typed search when credits run out (local parser)"]
 ];
 

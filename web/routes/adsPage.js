@@ -56,7 +56,7 @@ function register(web, { pool, page }) {
   const shell = (req, res, lang, tab, body, status = 200) =>
     page(req, res, { title: L(lang, "الإعلانات", "Ads"), nav: "ads", body: html`<div class="ads-workspace"><header class="workspace-list-header">${Kit.pageHeading({ title: L(lang, "الإعلانات", "Ads"), description: L(lang, "الإعدادات دي بتظهر في «جهّز إعلان» لكل البروكرز في الشركة.", "Manage the descriptions, ad text and photo branding your team uses in Prepare ad.") })}</header>${tabsNav(lang, tab)}${body}</div>` }, status);
   const savedNote = (req, lang) => (req.query.saved === "1" ? Kit.notice({ tone: "ok", text: L(lang, "اتحفظ.", "Saved.") }) : "");
-  const errorNote = (lang, error) => (error ? Kit.notice({ tone: "bad", text: ERRORS[error] ? pick(ERRORS[error], lang) : error }) : "");
+  const errorNote = (lang, error) => (error ? Kit.notice({ tone: "bad", text: ERRORS[error] ? pick(ERRORS[error], lang) : require("../../lib/errorText").ofOrGeneric(error, lang) }) : "");
 
   // ---- Compounds tab -------------------------------------------------------------------------------------------------------
   async function compoundsTab(req, res, lang) {

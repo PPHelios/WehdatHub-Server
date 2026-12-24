@@ -19,8 +19,9 @@ const SECTIONS = [
     title: ["ابدأ من هنا", "Start here"],
     items: [
       ["شغلك اليومي كله على الموقع وتطبيق الموبايل.", "All your daily work is on the website and the mobile app."],
-      ["ابدأ يومك من «اليوم»: الليدز الجديدة، ومتابعاتك، ومعايناتك.", "Start your day on \"Today\": new leads, your follow-ups and your showings."],
-      ["تيليجرام للدخول والتنبيهات بس.", "Telegram is only for sign-in and alerts."],
+      ["ابدأ يومك من صفحة «اليوم» (زرار «بحث» تحت): الليدز الجديدة، ومتابعاتك، ومعايناتك.", "Start your day on \"Today\" (the Search button at the bottom): new leads, your follow-ups and your showings."],
+      ["«ابدأ من هنا» في أول الصفحة بيقولك تعمل إيه الأول. دوس على السطر عشان يفتح.", "\"Start here\" at the top tells you what to do first. Tap a row to open it."],
+      ["تيليجرام للدخول بس. التنبيهات بتوصلك على الموقع والتطبيق.", "Telegram is only for sign-in. Alerts come on the website and the app."],
       ["عايز خطوات بالتفصيل؟ اختار الموضوع من قايمة الدليل.", "Need step-by-step help? Pick a topic from the guide menu."]
     ]
   },
@@ -29,7 +30,7 @@ const SECTIONS = [
     title: ["الوحدات", "Units"],
     items: [
       ["ضيف وحدة من زرار الإضافة. بتاخد كود قصير زي NH-V12.", "Add a unit from the Add button. It gets a short code like NH-V12."],
-      ["من صفحة الوحدة: تعديل، تم البيع، أرشفة، لينك للعميل، فلاير.", "From the unit page: edit, mark sold, archive, client link, flyer."],
+      ["من صفحة الوحدة: تعديل، تم البيع، أرشفة، لينك لليد، فلاير.", "From the unit page: edit, mark sold, archive, client link, flyer."],
       ["بيانات المالك والعنوان والعمولة بتظهر لبروكر الوحدة والمديرين بس، إلا لو الشركة فتحتها للكل.", "Owner, address and commission show only to the unit's broker and managers, unless the agency opens them to all."]
     ]
   },
@@ -37,7 +38,7 @@ const SECTIONS = [
     id: "search",
     title: ["البحث", "Search"],
     items: [
-      ["اكتب اللي العميل عايزه بكلامك: «شقة في التجمع ٣ غرف تحت ١٠ مليون».", "Type what the client wants in your own words: \"apartment in New Cairo, 3 beds, under 10M\"."],
+      ["اكتب اللي الليد عايزه بكلامك: «شقة في التجمع ٣ غرف تحت ١٠ مليون».", "Type what the client wants in your own words: \"apartment in New Cairo, 3 beds, under 10M\"."],
       ["البحث بيطلع ريسيل. لمشاريع المطورين قول «برايمري».", "Search shows resale. Say \"primary\" for developer projects."]
     ]
   },
@@ -49,7 +50,9 @@ const SECTIONS = [
       ["ضيف ليد من زرار الإضافة، بالاسم والرقم.", "Add a lead from the Add button with a name and phone."],
       ["بعد المكالمة سجّل «ردوا» أو «ما ردش» وحدد الخطوة الجاية.", "After a call, record \"Reached\" or \"No answer\" and set the next step."],
       ["احجز المعاينة من صفحة الليد، وتابعها من «التقويم والمعاينات».", "Book a showing from the lead page and follow it in \"Calendar & showings\"."],
-      ["محتاج مديرك؟ غيّر المرحلة لـ «محتاج مدير».", "Need your manager? Change the stage to \"Needs manager\"."]
+      ["لو فيه عرض سعر، سجّله في «العروض» في صفحة الليد. هنفكرك قبل ما مدته تخلص بيوم.", "When there is a price offer, record it under \"Offers\" on the lead page. We remind you a day before it expires."],
+      ["لو الليد رفض وحدة، سجّل السبب. بيظهر لك لما الوحدة تتعرض عليه تاني.", "If a client says no to a unit, record why. You see it when the unit comes up for them again."],
+      ["محتاج مديرك؟ افتح الليد من الموقع ودوس «اطلب مساعدة».", "Need your manager? Open the client on the website and tap \"Ask for help\"."]
     ]
   },
   {
@@ -100,7 +103,7 @@ const SECTIONS = [
 ];
 
 const WEB_FAQ = [
-  [["العميل يقدر يشوف رقم تليفون المالك؟", "Will clients ever see the owner's phone number?"], ["لأ خالص. لينكات الوحدات اللي بتبعتها بتعرض صور الوحدة والمواصفات والسعر بس، من غير أي أرقام تليفونات أو بيانات داخلية.", "Never. Client links that you share only display property photos, specifications and pricing. Internal notes and owner contacts remain strictly private to your agency."]],
+  [["الليد يقدر يشوف رقم تليفون المالك؟", "Will clients ever see the owner's phone number?"], ["لأ خالص. لينكات الوحدات اللي بتبعتها بتعرض صور الوحدة والمواصفات والسعر بس، من غير أي أرقام تليفونات أو بيانات داخلية.", "Never. Client links that you share only display property photos, specifications and pricing. Internal notes and owner contacts remain strictly private to your agency."]],
   [["أعمل إيه لو ملقيتش اسم الكمبوند في القايمة؟", "What if I don't find the compound in the dropdown?"], ["اكتب اسم الكمبوند ودوس Enter، وهيتسجل ككمبوند جديد لوحده في حساب شركتك.", "Simply type the compound name and press Enter. The system will register it as a new compound in your agency account automatically."]],
   [["إيه معنى التنبيه الأصفر اللي بيظهر وقت الحفظ؟", "What does the yellow warning box mean?"], ["ده تنبيه ذكي بيفكرك لو في وحدة تانية متسجلة بنفس السعر والمساحة، عشان متكررش نفس الوحدة بالغلط.", "It is a smart check alerting you if another colleague already added the same property in your inventory, preventing duplicate listings."]],
   [["ينفع أعدّل الوحدة بعد ما أحفظها؟", "Can I edit unit details later after saving?"], ["أيوه، في أي وقت افتح صفحة الوحدة ودوس على «تعديل» وعدّل أي بيانات أو صور.", "Yes, anytime! Simply open the unit card and click \"Edit\" to update prices, photos, or status."]]
@@ -219,8 +222,8 @@ function webGuideContent(lang, assets) {
 
   <h3>${T(lang, ["الخطوة 4 من 4: المالك، الصور، والمراجعة قبل الحفظ", "Step 4 of 4: Owner Details, Photos & Pre-Save Review"])}</h3>
   <ul>
-    <li>${T(lang, ["بيانات المالك: اكتب اسم المالك (محمد أحمد) ورقم الموبايل (01012345678). خلي بالك: رقم المالك سري ومحمي ومش هيظهر للعملاء أبداً.", "Owner Information: enter owner name and mobile (01012345678). Note: owner details are strictly private and never exposed to clients."])}</li>
-    <li>${T(lang, ["الوصف للعميل: دوس على زرار «اكتب الوصف من بيانات الوحدة» والموقع هيكتبلك رسالة جاهزة تبعتها للعملاء.", "Marketing Description: click \"Write description from unit data\" to automatically generate an attractive summary for clients."])}</li>
+    <li>${T(lang, ["بيانات المالك: اكتب اسم المالك (محمد أحمد) ورقم الموبايل (01012345678). خلي بالك: رقم المالك سري ومحمي ومش هيظهر لليدز أبداً.", "Owner Information: enter owner name and mobile (01012345678). Note: owner details are strictly private and never exposed to clients."])}</li>
+    <li>${T(lang, ["الوصف لليد: دوس على زرار «اكتب الوصف من بيانات الوحدة» والموقع هيكتبلك رسالة جاهزة تبعتها لليدز.", "Marketing Description: click \"Write description from unit data\" to automatically generate an attractive summary for clients."])}</li>
     <li>${T(lang, ["الصور: دوس على مربع الصور عشان ترفع لحد 15 صورة من جهازك، أو اسحب الصور وحطها في المربع.", "Photos: click the photo box to select up to 15 property images, or drag & drop image files."])}</li>
     <li>${T(lang, ["المراجعة: دوس على «مراجعة قبل الحفظ» عشان تتأكد إن كل البيانات مظبوطة.", "Review: click \"Review before saving\" to double-check all fields."])}</li>
     <li>${T(lang, ["الحفظ: دوس على زرار «حفظ» الأخضر. خلاص كده! الوحدة اتحفظت وخدت كود خاص بيها (زي HP301).", "Save: click the green \"Save\" button. Congratulations! Your unit is saved with its unique code (e.g., HP301)."])}</li>
@@ -279,7 +282,7 @@ function webGuideContent(lang, assets) {
 
   <h3>${T(lang, ["1. البحث بكلامك العادي بالذكاء الاصطناعي", "1. Natural Language & AI Search"])}</h3>
   <ul>
-    <li>${T(lang, ["اكتب اللي العميل عايزه بكلامك العادي (مثلاً: «شقة في التجمع تحت 9 مليون»).", "Type naturally like \"apartment in New Cairo under 9M\"."])}</li>
+    <li>${T(lang, ["اكتب اللي الليد عايزه بكلامك العادي (مثلاً: «شقة في التجمع تحت 9 مليون»).", "Type naturally like \"apartment in New Cairo under 9M\"."])}</li>
     <li>${T(lang, ["الذكاء الاصطناعي بيفهم كلامك ويطلعلك علامة: «قرأها الذكاء الاصطناعي».", "AI parses query filters and displays the verified AI badge."])}</li>
   </ul>
   ${shot("guide/search-01-results.png", T(lang, ["شاشة نتائج البحث بالذكاء الاصطناعي وكروت الوحدات", "Search results screen with AI query parsing and unit cards"]))}
@@ -450,7 +453,7 @@ function chatGuideContent(lang, assets) {
 <section class="ui-card" id="chat-extract">
   <h2>${icon("clipboard", 16)} ${T(lang, ["الخطوة 2: سحب الإعلانات واستبعاد طلبات الشراء", "Step 2: Listing Extraction & Filtering Out Buyer Requests"])}</h2>
   <p>${T(lang, [
-    "الموقع بيقرا كلام الشات عشان يطلع الوحدات المعروضة بجد للبيع أو الإيجار ويفصلها عن الكلام العادي وطلبات العملاء:",
+    "الموقع بيقرا كلام الشات عشان يطلع الوحدات المعروضة بجد للبيع أو الإيجار ويفصلها عن الكلام العادي وطلبات الليدز:",
     "The system analyzes chat messages to extract genuine listings while discarding casual chat and buyer requests:"
   ])}</p>
 
@@ -474,7 +477,7 @@ function chatGuideContent(lang, assets) {
     <li>${T(lang, ["تجميع الرسايل اللي ورا بعض: الموقع بيجمع الصور والكلام اللي اتبعتوا في نفس الوقت من نفس الشخص ويربطهم بالوحدة الصح.", "Smart Photo Grouping: pairs photos and text sent around the same time by the same participant with the right listing."])}</li>
     <li>${T(lang, ["فهم كلام الاتجاهات: الموقع بيفهم كلمات زي «صور فوق» أو «صور تحت» عشان يربط الصور صح.", "Direction Cues: understands hints like 'photos above' or 'photos below' to connect images accurately."])}</li>
     <li>${T(lang, ["شيل الصور المكررة لوحده: الموقع بيفحص الصور ويشيل المتكررة في نفس الإعلان أو اللي نزلت في إعلانات قبل كده.", "Automatic Duplicate Filtering: detects and removes duplicate images within the same listing or across previous posts."])}</li>
-    <li>${T(lang, ["حد أقصى 15 صورة واختيار الغلاف: أقصى عدد لكل وحدة 15 صورة. أول صورة بتبقى الغلاف قدام العملاء لوحدها، وتقدر تقدم أو تأخر أي صورة بزراير (↑ / ↓).", "15-Photo Limit & Cover Selection: maximum 15 photos per listing. The first image serves as the cover photo, with quick reordering controls (↑ / ↓)."])}</li>
+    <li>${T(lang, ["حد أقصى 15 صورة واختيار الغلاف: أقصى عدد لكل وحدة 15 صورة. أول صورة بتبقى الغلاف قدام الليدز لوحدها، وتقدر تقدم أو تأخر أي صورة بزراير (↑ / ↓).", "15-Photo Limit & Cover Selection: maximum 15 photos per listing. The first image serves as the cover photo, with quick reordering controls (↑ / ↓)."])}</li>
   </ul>
   ${shot("guide/import-chat-03-photos-matching.png", T(lang, ["ربط صور الواتساب بالوحدات وتظبيط الغلاف ومنع الصور المكررة", "Matched photo gallery with cover selection and duplicate filtering"]))}
 </section>
@@ -621,7 +624,7 @@ function leadsGuideContent(lang, assets) {
     <ul>
       <li>${T(lang, ["الحساب بتوقيت القاهرة: ساعات الشغل ومهل الرد بتتحسب بتوقيت القاهرة.", "Cairo Timezone Calculations: response deadlines accrue strictly during agency active hours in Cairo time."])}</li>
       <li>${T(lang, ["العداد بيقف بره مواعيد الشغل: لو جالك ليد بالليل متأخر ومواعيد الشغل بتبدأ 9:00 الصبح، العداد بيستنى ومش بيبدأ يحسب غير الساعة 9 الصبح.", "After-Hours Pause: a lead arriving late at night pauses until 9:00 AM opening before the response countdown begins."])}</li>
-      <li>${T(lang, ["التحويل لوحده لو محدش كلمه: لو البروكر مكلمش الليد في الوقت المحدد، الموقع بيحوّل الليد لوحده لزميل تاني فاضي أو للتيم ليد عشان الفرصة متضيعش.", "Auto-Reassignment if Uncontacted: if an agent does not contact a lead within the deadline, the system automatically routes the lead to an available teammate or team lead."])}</li>
+      <li>${T(lang, ["التحويل لوحده (لو المدير شغّله): لو البروكر مكلمش الليد في الوقت المحدد، الموقع بيحوّل الليد لوحده لزميل تاني فاضي أو للتيم ليد عشان الفرصة متضيعش.", "Auto-Reassignment if Uncontacted (off until a manager turns it on): if an agent does not contact a lead within the deadline, the system automatically routes the lead to an available teammate or team lead."])}</li>
     </ul>
   </div>
   ${shot("guide/lead-manager-02-rules-schedule.png", T(lang, ["قواعد توزيع الليدز ومواعيد الشغل ومهل الرد بتوقيت القاهرة", "Advanced lead routing, Cairo working hours, and response deadlines"]))}
@@ -645,19 +648,19 @@ function leadsGuideContent(lang, assets) {
 <section class="ui-card" id="lead-privacy">
   <h2>${icon("lock", 16)} ${T(lang, ["خصوصية الليدز وتصدير أو مسح بياناتهم لو طلبوا", "Client Privacy, Data Export & Erasing Upon Request"])}</h2>
   <p>${T(lang, [
-    "WehdatHub بيحافظ على خصوصية البيانات الشخصية، وبيدي لمديرين الشركة أدوات واضحة عشان يحموا بيانات العملاء:",
+    "WehdatHub بيحافظ على خصوصية البيانات الشخصية، وبيدي لمديرين الشركة أدوات واضحة عشان يحموا بيانات الليدز:",
     "WehdatHub adheres to personal data protection standards, providing managers with clear tools to govern customer privacy:"
   ])}</p>
 
-  <h3>${T(lang, ["1. تصدير كل بيانات العميل", "1. Exporting Complete Client Records"])}</h3>
+  <h3>${T(lang, ["1. تصدير كل بيانات الليد", "1. Exporting Complete Client Records"])}</h3>
   <p>${T(lang, [
-    "لو العميل طلب نسخة من بياناته، مدير الشركة يقدر بدوسة واحدة يطلّع ملف منظم بكل كلامه ولينكات الوحدات اللي اتبعتتله.",
+    "لو الليد طلب نسخة من بياناته، مدير الشركة يقدر بدوسة واحدة يطلّع ملف منظم بكل كلامه ولينكات الوحدات اللي اتبعتتله.",
     "If a client requests a copy of their data, managers can export an organized archive of all their requests and shared property links."
   ])}</p>
 
-  <h3>${T(lang, ["2. مسح بيانات العميل نهائياً لو طلب", "2. Permanent Client Data Erasure Upon Request"])}</h3>
+  <h3>${T(lang, ["2. مسح بيانات الليد نهائياً لو طلب", "2. Permanent Client Data Erasure Upon Request"])}</h3>
   <p>${T(lang, [
-    "لو العميل طلب يمسح بياناته، المدير يفتح صفحة الليد ويختار «مسح نهائي» ويكتب آخر 4 أرقام من موبايل العميل عشان يأكد. البيانات بتتمسح خالص، والموقع بيفضل فاكر الرقم ده عشان ينبه أي بروكر لو حاول يسجله تاني بعد كده بالغلط.",
+    "لو الليد طلب يمسح بياناته، المدير يفتح صفحة الليد ويختار «مسح نهائي» ويكتب آخر 4 أرقام من موبايل الليد عشان يأكد. البيانات بتتمسح خالص، والموقع بيفضل فاكر الرقم ده عشان ينبه أي بروكر لو حاول يسجله تاني بعد كده بالغلط.",
     "When a client requests erasure, the manager chooses 'Erase for good' and confirms by entering the last 4 digits of the client's phone. The record is permanently deleted, and the system remembers the deletion to alert your team if anyone tries to re-enter it later."
   ])}</p>
 
@@ -666,7 +669,7 @@ function leadsGuideContent(lang, assets) {
     "الموقع بينبه مدير الشركة بالليدز اللي مفيش عليهم أي مكالمة أو شغل من 18 شهر، عشان تنضفوا القايمة القديمة وتفضل البيانات متظبطة.",
     "The system alerts managers about dormant leads with zero activity for 18 months, allowing them to clean up old records and keep the database relevant."
   ])}</p>
-  ${shot("guide/lead-manager-04-pdpl-governance.png", T(lang, ["الخصوصية وحماية بيانات العملاء والمسح النهائي", "Privacy governance, client data protection, and permanent erasure"]))}
+  ${shot("guide/lead-manager-04-pdpl-governance.png", T(lang, ["الخصوصية وحماية بيانات الليدز والمسح النهائي", "Privacy governance, client data protection, and permanent erasure"]))}
 </section>
 
 <section class="ui-card" id="lead-faq">
@@ -677,10 +680,10 @@ function leadsGuideContent(lang, assets) {
 
 function telegramMinimalContent(lang) {
   return html`<article class="manual-article">
-  ${pageHeading({ title: T(lang, ["تيليجرام (الدخول والتنبيهات)", "Telegram (sign-in & alerts)"]) })}
+  ${pageHeading({ title: T(lang, ["تيليجرام (الدخول)", "Telegram (sign-in)"]) })}
   <p class="muted">${T(lang, [
-    "الشغل اليومي كله بقى على الموقع وتطبيق الموبايل. تيليجرام حالياً مخصص لربط الحساب والدخول والتنبيهات بس.",
-    "All daily work happens on the website and mobile app. Telegram is now focused on account linking, sign-in, and alerts."
+    "الشغل اليومي كله بقى على الموقع وتطبيق الموبايل. تيليجرام حالياً مخصص لربط الحساب والدخول بس. التنبيهات على الموقع والتطبيق.",
+    "All daily work happens on the website and mobile app. Telegram is now only for account linking and sign-in; alerts come on the website and app."
   ])}</p>
   <ul class="manual-list">
     <li>${T(lang, [
@@ -692,8 +695,8 @@ function telegramMinimalContent(lang) {
       "\"help\" or /help — shows quick help."
     ])}</li>
     <li>${T(lang, [
-      "ربط الحساب: افتح اللينك اللي بيبعته مديرك من «فريقي» مرة واحدة عشان توصلك تنبيهاتك.",
-      "Link your account once using the link from your manager in \"Team\" to receive alerts."
+      "ربط الحساب: افتح اللينك اللي بيبعته مديرك من «فريقي» مرة واحدة عشان الدخول يبقى أسهل.",
+      "Link your account once using the link from your manager in \"Team\" to make sign-in easier."
     ])}</li>
     <li>${T(lang, [
       "زرار القائمة في البوت @Wehdat_Hub_bot بيفتح الموقع داخل تيليجرام.",
@@ -718,7 +721,7 @@ function guidePage(lang, broker, assets, activeTab = 6, activeSlug = null) {
   </div>
   <div class="manual-nav-group">
     <p class="manual-nav-title">${T(lang, ["مرجع إضافي", "Extra reference"])}</p>
-    <a class="manual-nav-link${!activeSlug && activeTab === 0 ? " on" : ""}" href="/app/guide?tab=bot${langParam}">${T(lang, ["تيليجرام (الدخول والتنبيهات)", "Telegram (sign-in & alerts)"])}</a>
+    <a class="manual-nav-link${!activeSlug && activeTab === 0 ? " on" : ""}" href="/app/guide?tab=bot${langParam}">${T(lang, ["تيليجرام (الدخول)", "Telegram (sign-in)"])}</a>
   </div>
 </aside>`;
 

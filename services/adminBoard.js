@@ -7,6 +7,8 @@
 const Credits = require("./credits");
 const Signup = require("./signup");
 const Vis = require("../lib/visibility");
+const Stages = require("../domain/leadStages");
+const { dueDay } = require("../lib/dailyAt");
 const ChatImportReport = require("./chatImportReport");
 const PlaceReview = require("./placeReview");
 const OpsDaily = require("../lib/opsDaily");
@@ -75,15 +77,48 @@ async function computeAdoption(pool, since, now) {
   return { enabled: seats.enabled, features };
 }
 
+// Who did anything: a successful logged action or a page opened ('active', once a day; lib/usageLog.js).
+const ACTIVITY = `SELECT agency_id, broker_id FROM operation_logs WHERE created_at >= $1 AND ${activeLog("", "$2")}
+  UNION ALL SELECT agency_id, broker_id FROM usage_events WHERE created_at >= $1 AND event = 'active' AND broker_id IS NOT NULL AND NOT (broker_id = ANY($2::uuid[]))`;
+
+/** People and agencies active today, in the last 7 and 30 days, and the day browsing started to count. */
+async function computeActive(pool, now) {
+  const out = {};
+  const today = Stages.cairoDayAt(now, 0, 0).getTime();
+  for (const [key, back] of [["day", 0], ["week", 6], ["month", 29]]) {
+    const [r] = await rows(pool, `SELECT count(DISTINCT broker_id)::int AS people, count(DISTINCT agency_id)::int AS agencies FROM (${ACTIVITY}) x`, [new Date(today - back * DAY).toISOString(), ownerIds()]);
+    out[key] = r;
+  }
+  const [first] = await rows(pool, "SELECT to_char(min(created_at) AT TIME ZONE 'Africa/Cairo', 'YYYY-MM-DD') AS day FROM usage_events WHERE event = 'active'");
+  return { ...out, since: first?.day || null };
+}
+
+/** Main actions by month: the daily totals kept after 90 days together with the rows still in detail. */
+async function usageByMonth(pool) {
+  return rows(pool, `SELECT month, sum(n)::int AS uses FROM (
+      SELECT to_char(day, 'YYYY-MM') AS month, n FROM log_daily_summary WHERE source = 'usage_events' AND name LIKE 'did\\_%'
+      UNION ALL
+      SELECT to_char(created_at AT TIME ZONE 'Africa/Cairo', 'YYYY-MM'), 1 FROM usage_events WHERE event LIKE 'did\\_%'
+    ) x GROUP BY month ORDER BY month DESC LIMIT 12`);
+}
+
+/** Typical and slowest 5% time to show each main screen. Every slow load is sent but only 1 in 10 of the others, so those count ten times. */
+async function screenSpeed(pool, since) {
+  return rows(pool, `SELECT channel, meta->>'screen' AS screen, count(*)::int AS sent,
+      round(percentile_cont(0.5) WITHIN GROUP (ORDER BY ms))::int AS p50_ms, round(percentile_cont(0.95) WITHIN GROUP (ORDER BY ms))::int AS p95_ms
+    FROM usage_events CROSS JOIN LATERAL generate_series(1, CASE WHEN ms > 3000 THEN 1 ELSE 10 END) w
+    WHERE event = 'screen_load' AND ms IS NOT NULL AND created_at >= $1 GROUP BY 1, 2 ORDER BY 1, 2`, [since]);
+}
+
 async function computeOverview(pool, since, now) {
   const [ai, paid] = [await aiTotals(pool, since), await paidIn(pool, since)];
   const [counts] = await rows(pool, `SELECT
-      (SELECT count(DISTINCT agency_id)::int FROM operation_logs WHERE created_at >= $1 AND ${activeLog("", "$2")}) AS agencies,
-      (SELECT count(DISTINCT broker_id)::int FROM operation_logs WHERE created_at >= $1 AND ${activeLog("", "$2")}) AS brokers,
+      (SELECT count(DISTINCT agency_id)::int FROM (${ACTIVITY}) x) AS agencies,
+      (SELECT count(DISTINCT broker_id)::int FROM (${ACTIVITY}) x) AS brokers,
       (SELECT count(*)::int FROM listings WHERE ${Vis.allUnits()} AND created_at >= $1) AS units,
       (SELECT count(*)::int FROM leads WHERE ${Vis.allLeads()} AND created_at >= $1) AS leads,
       (SELECT count(*)::int FROM error_events WHERE created_at >= $1 AND kind = 'error') AS errors`, [since, ownerIds()]);
-  return { paidInEgp: round(paid), aiUsd: ai.usd, aiEgp: ai.egp, aiCalls: ai.calls, ...counts, adoption: await computeAdoption(pool, since, now) };
+  return { paidInEgp: round(paid), aiUsd: ai.usd, aiEgp: ai.egp, aiCalls: ai.calls, ...counts, active: await computeActive(pool, now), history: await usageByMonth(pool), adoption: await computeAdoption(pool, since, now) };
 }
 
 async function computeMoney(pool, since, now) {
@@ -145,7 +180,7 @@ async function computePerformance(pool, since) {
     GROUP BY 1, 2 ORDER BY 1, 2`, [since]);
   const routes = await OpsDaily.table(pool, "route", since);
   const jobs = await OpsDaily.table(pool, "job", since);
-  return { byAction, avgMs: delays, mediaP95Ms, voiceStages, routes, jobs };
+  return { byAction, avgMs: delays, mediaP95Ms, voiceStages, routes, jobs, screens: await screenSpeed(pool, since) };
 }
 
 async function computeSearch(pool, since) {
@@ -254,7 +289,7 @@ async function computeTrials(pool, since, now) {
   const features = await rows(pool, `${cohortSql}
     SELECT t.tier, u.event, count(DISTINCT t.agency_id)::int AS agencies,
     count(*)::int AS uses, count(*) FILTER (WHERE NOT u.ok)::int AS failed
-    FROM trials t JOIN usage_events u ON u.agency_id = t.agency_id
+    FROM trials t JOIN usage_events u ON u.agency_id = t.agency_id AND u.event <> 'active'
       AND u.created_at >= t.verified_at AND u.created_at < t.activity_until
     GROUP BY t.tier, u.event ORDER BY 1, uses DESC, u.event`, args);
   return { cohorts, features };
@@ -363,7 +398,17 @@ async function listFixedCosts(pool) {
 
 /** Nightly job: computes every tab (once a day; a sleeping instance catches up on wake). */
 function adminBoardJob() {
-  return { name: "admin_board_nightly", everyMs: DAY, run: async ({ pool, now }) => ({ counts: { tabs: await computeAll(pool, now || new Date()) } }) };
+  // 04:00 Cairo, catching up once if the server was down then (the day is kept in the watermark, like daily_digest).
+  return {
+    name: "admin_board_nightly",
+    everyMs: 5 * 60 * 1000,
+    run: async ({ pool, now, watermark }) => {
+      const at = now || new Date();
+      const day = dueDay(at, watermark, 4);
+      if (watermark && !day) return { counts: { tabs: 0 } };
+      return { counts: { tabs: await computeAll(pool, at) }, watermark: { ...watermark, day } };
+    }
+  };
 }
 
 module.exports = { dailySeries, TABS, VIEWS, PERIODS, REFRESH_COOLDOWN_MS, computeAll, computeTab, refreshTab, readTab, addFixedCost, deleteFixedCost, listFixedCosts, adminBoardJob, usdToEgp };
