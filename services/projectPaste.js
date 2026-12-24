@@ -4,6 +4,8 @@
 // the broker to check; the save reads the message again (services/projectRows.js), so a posted answer is never trusted.
 "use strict";
 
+const { wordPatterns } = require("../domain/searchText");
+
 const Paste = require("../domain/projectPaste");
 const ParserLog = require("./parserLog");
 const Names = require("../domain/projectNames");
@@ -132,15 +134,18 @@ function formInput(text, r) {
   };
 }
 
+/** Arabic or English name holds every typed word ($2, from wordPatterns). */
+const named = (t = "") => `(normalize_search(${t}name) LIKE ALL($2::text[]) OR normalize_search(${t}name_en) LIKE ALL($2::text[]))`;
+
 /** The search box's answer: places and features (the unit box's list) then developers and projects of the agency, for what is typed. */
 async function searchBox(pool, actor, q, lang = "ar") {
   const text = String(q || "").trim().slice(0, 80);
   if (text.length < 2) return [];
-  const pattern = `%${text.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
+  const words = wordPatterns(text);
   const [base, { rows: devs }, { rows: projs }] = await Promise.all([
     Suggest.box(pool, text, lang),
-    pool.query("SELECT id, name, name_en FROM developers WHERE agency_id = $1 AND (name ILIKE $2 OR name_en ILIKE $2) ORDER BY lower(name) LIMIT 5", [actor.agency_id, pattern]),
-    pool.query("SELECT id, name, name_en FROM projects WHERE agency_id = $1 AND archived_at IS NULL AND (name ILIKE $2 OR name_en ILIKE $2) ORDER BY lower(name) LIMIT 5", [actor.agency_id, pattern])
+    pool.query(`SELECT id, name, name_en FROM developers WHERE agency_id = $1 AND ${named()} ORDER BY lower(name) LIMIT 5`, [actor.agency_id, words]),
+    pool.query(`SELECT id, name, name_en FROM projects WHERE agency_id = $1 AND archived_at IS NULL AND ${named()} ORDER BY lower(name) LIMIT 5`, [actor.agency_id, words])
   ]);
   const nm = (r) => (lang === "en" ? r.name_en || r.name : r.name || r.name_en);
   return [
@@ -153,18 +158,18 @@ async function searchBox(pool, actor, q, lang = "ar") {
 /** Developers of the agency matching what is typed (the form's picker): [{ id, name, name_en }]. */
 async function developerBox(pool, actor, q) {
   const text = String(q || "").trim().slice(0, 80);
-  const pattern = text ? `%${text.replace(/[%_\\]/g, (c) => `\\${c}`)}%` : null;
+  const words = text ? wordPatterns(text) : null;
   const { rows } = await pool.query(
-    "SELECT id, name, name_en FROM developers WHERE agency_id = $1 AND ($2::text IS NULL OR name ILIKE $2 OR name_en ILIKE $2) ORDER BY lower(name) LIMIT 8",
-    [actor.agency_id, pattern]
+    `SELECT id, name, name_en FROM developers WHERE agency_id = $1 AND ($2::text[] IS NULL OR ${named()}) ORDER BY lower(name) LIMIT 8`,
+    [actor.agency_id, words]
   );
   // Then the global directory (names only), except the ones the agency already has.
   const { rows: globals } = await pool.query(
     `SELECT g.id AS global_id, g.name, g.name_en FROM global_developers g
-     WHERE ($2::text IS NULL OR g.name ILIKE $2 OR g.name_en ILIKE $2)
+     WHERE ($2::text[] IS NULL OR ${named("g.")})
        AND NOT EXISTS (SELECT 1 FROM developers d WHERE d.agency_id = $1 AND (d.global_id = g.id OR lower(btrim(d.name)) = lower(btrim(g.name))))
      ORDER BY lower(g.name) LIMIT 8`,
-    [actor.agency_id, pattern]
+    [actor.agency_id, words]
   );
   return [...rows, ...globals];
 }

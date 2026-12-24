@@ -5,6 +5,8 @@
 // (a unit that has its own plans, payment_terms.plans_own, keeps them).
 "use strict";
 
+const { wordPatterns } = require("../domain/searchText");
+
 const { isManager } = require("../lib/authz");
 const { normalizeArabicDigits } = require("../lib/listingText");
 const crypto = require("crypto");
@@ -49,13 +51,13 @@ const bad = (field) => ({ error: "invalid", field });
 async function listDevelopersPage(db, actor, { q = "", page = 1 } = {}) {
   const PER = 20;
   const term = String(q || "").trim().slice(0, 80);
-  const pattern = term ? `%${term.replace(/[%_\\]/g, (c) => `\\${c}`)}%` : null;
+  const words = term ? wordPatterns(term) : null;
   const p = Math.max(1, Math.floor(Number(page) || 1));
   const { rows } = await db.query(
     `SELECT d.*, (SELECT count(*)::int FROM projects p WHERE p.developer_id = d.id AND p.archived_at IS NULL) AS projects, count(*) OVER()::int AS total
-     FROM developers d WHERE d.agency_id = $1 AND ($2::text IS NULL OR d.name ILIKE $2 OR d.name_en ILIKE $2)
+     FROM developers d WHERE d.agency_id = $1 AND ($2::text[] IS NULL OR normalize_search(d.name) LIKE ALL($2::text[]) OR normalize_search(d.name_en) LIKE ALL($2::text[]))
      ORDER BY lower(d.name) LIMIT $3 OFFSET $4`,
-    [actor.agency_id, pattern, PER, (p - 1) * PER]
+    [actor.agency_id, words, PER, (p - 1) * PER]
   );
   const total = rows[0]?.total ?? 0;
   const items = rows.map((d) => (isManager(actor) ? d : publicDeveloper(d)));

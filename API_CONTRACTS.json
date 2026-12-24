@@ -810,6 +810,12 @@
       "disagreements": ["a", "b"]
     },
     "domain/searchText.js": {
+      "wordPatterns": ["text"],
+      "codeWordPatterns": ["text"],
+      "codeKey": ["text"],
+      "codeKeySql": ["expr"],
+      "foldName": ["text"],
+      "foldNameSql": ["expr"],
       "normalizeSearch": ["text"],
       "foldLetters": ["text"],
       "NORMALIZE_SEARCH_SQL": "String"
