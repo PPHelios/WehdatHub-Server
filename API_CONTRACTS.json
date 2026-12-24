@@ -280,6 +280,7 @@
     "domain/commissionPeriod.js": {
       "PERIODS": "Array",
       "periodRange": ["period", "at", "now"],
+      "pickedRange": ["params", "now"],
       "isDay": ["s"]
     },
     "domain/commissionTracker.js": {
@@ -303,6 +304,7 @@
       "latinDigits": ["value"],
       "currencyDigits": ["currency"],
       "decimalAmount": ["minor", "currency"],
+      "amountsText": ["totals"],
       "parseMinor": ["amount", "currency"],
       "payoutOwed": ["earnMinor", "collectedMinor", "agreedMinor", "paidMinor"],
       "estimateEgp": ["balances", "rates"]
@@ -2304,7 +2306,8 @@
       "sendBriefs": ["pool", "params"],
       "sendDigests": ["pool", "params"],
       "digestJob": [],
-      "opsFor": ["pool", "person", "now"]
+      "opsFor": ["pool", "person", "now"],
+      "lateCommission": ["pool", "person", "now"]
     },
     "services/dashboards.js": {
       "drillScope": ["pool", "actor", "query"],
@@ -2359,7 +2362,7 @@
       "syncStatus": ["db", "agencyId", "dealId", "now"],
       "collectAll": ["db", "actor", "dealId", "idem", "now"],
       "receiveAll": ["pool", "actor", "dealId", "params", "now"],
-      "moneyView": ["db", "actor", "params"]
+      "moneyView": ["db", "actor", "options"]
     },
     "services/deals.js": {
       "STATUSES": "Array",
@@ -4272,6 +4275,33 @@
     },
     "web/routes/beacon.js": {
       "register": ["router", "params"]
+    },
+    "services/commissionView.js": {
+      "VIEWS": "Array",
+      "PAGE": "Number",
+      "owedBy": ["deal", "en"],
+      "addTo": ["totals", "currency", "minor"],
+      "lines": ["db", "actor", "params"],
+      "outstanding": ["line"],
+      "payeesOf": ["line"],
+      "view": ["db", "actor", "params"],
+      "dashboard": ["db", "actor", "params"]
+    },
+    "services/dashboardGrowth.js": {
+      "teams": ["db", "agencyId", "params"],
+      "ads": ["db", "manager", "params"]
+    },
+    "web/views/commissionGrowth.js": {
+      "monthsCard": ["months", "lang", "q"],
+      "teamsCard": ["teams", "lang", "params"],
+      "adsCard": ["ads", "lang"]
+    },
+    "web/views/commissionMoney.js": {
+      "tiles": ["params", "params"],
+      "body": ["data", "params"],
+      "noRateNotice": ["noRate", "lang", "canSet"],
+      "labelOf": ["view", "lang", "solo"],
+      "amount": ["totals"]
     }
   },
   "invariant_variable_names": {

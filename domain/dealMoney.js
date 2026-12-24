@@ -73,4 +73,13 @@ function estimateEgp(balances, rates) {
   return { totalMinor: totalMinor.toString(), missing, appliedRates };
 }
 
-module.exports = { latinDigits, currencyDigits, decimalAmount, parseMinor, payoutOwed, estimateEgp };
+/** Per-currency minor totals as people read them: "40,000 EGP + 1,250.50 USD"; "0 EGP" when there is nothing. */
+function amountsText(totals) {
+  const parts = Object.entries(totals || {}).filter(([, minor]) => BigInt(minor) !== 0n).map(([currency, minor]) => {
+    const [whole, cents] = decimalAmount(minor, currency).split(".");
+    return `${whole.replace(/\B(?=(\d{3})+$)/g, ",")}${Number(cents) ? `.${cents}` : ""} ${currency}`;
+  });
+  return parts.join(" + ") || "0 EGP";
+}
+
+module.exports = { latinDigits, currencyDigits, decimalAmount, amountsText, parseMinor, payoutOwed, estimateEgp };
