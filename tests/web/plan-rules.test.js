@@ -328,7 +328,7 @@ describe("7. price lock and Founding Partner", () => {
 
   test("owner page: toggle, count of 20 used, refused when 20 are taken", async () => {
     const a = await signIn(h, "admin");
-    const page = await a.agent.get("/app/owner?lang=en");
+    const page = await a.agent.get("/app/owner?tab=agencies&lang=en");
     expect(page.text).toContain('data-founding-count="0"');
     expect(page.text).toContain("0 of 20");
     expect(page.text).toContain("no setup fee, migration help");

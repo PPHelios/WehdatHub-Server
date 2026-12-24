@@ -84,7 +84,7 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     const agency = String(body.agency || "").trim().slice(0, 120) || (tier === "solo" ? name : "");
     const channel = body.channel === "whatsapp" ? "whatsapp" : "telegram";
     if (channel === "whatsapp" && body.flow !== "code") return res.status(503).json({ error: "whatsapp_off" });
-    const r = await TrialSignup.start(pool, { agency, name, phone: body.phone, lang: body.lang, tier, referral: body.referral, channel }, { waNumber });
+    const r = await TrialSignup.start(pool, { agency, name, phone: body.phone, lang: body.lang, tier, referral: body.referral, source: body.source, channel }, { waNumber });
     if (r.error) {
       const status = r.error === "closed" ? 403 : r.error === "phone_taken" || r.error === "trial_used" ? 409 : r.error === "telegram_off" || r.error === "whatsapp_off" ? 503 : 422;
       return res.status(status).json({ error: r.error });

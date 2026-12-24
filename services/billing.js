@@ -105,7 +105,10 @@ function effectivePlan(agency, now = new Date()) {
 /** Where an agency's trial began: its credits are one allowance for the whole trial, not a monthly one. */
 const trialStart = (agency) => new Date(agency.signed_up_at || agency.created_at || new Date(agency.trial_ends_at) - Plans.TRIAL.days * DAY);
 
-async function agencyRow(db, agencyId) {
+const agencyRow = async (db, agencyId) => (await agencyRows(db, [agencyId]))[0] || null;
+
+/** What the plan rules read of these agencies, in one query. */
+async function agencyRows(db, agencyIds) {
   const { rows } = await db.query(
     `SELECT a.id, a.name, a.plan, a.paid_until, a.trial_ends_at, a.pilot, a.approval, a.grace_extra_until, a.signed_up_at, a.created_at,
             a.extra_seats, a.locked_prices, a.lock_until, a.founding_partner,
@@ -113,10 +116,10 @@ async function agencyRow(db, agencyId) {
             (SELECT p.months FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed'
               ORDER BY p.confirmed_at DESC NULLS LAST LIMIT 1) AS last_months,
             (SELECT min(p.created_at) FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'pending') AS pending_plan_at
-       FROM agencies a WHERE a.id = $1`,
-    [agencyId]
+       FROM agencies a WHERE a.id = ANY($1::uuid[]) ORDER BY a.id`,
+    [agencyIds]
   );
-  return rows[0] || null;
+  return rows;
 }
 
 /** The share (%) of one month's pool a 6 or 12 month plan gets in grace; the owner sets it on the Plans page (app_settings grace_ai_pct). */
@@ -615,7 +618,7 @@ async function paymentsOf(db, agencyId, { limit = 20 } = {}) {
 
 async function pendingPayments(db) {
   const { rows } = await db.query(
-    `SELECT p.*, a.name AS agency_name FROM payments p JOIN agencies a ON a.id = p.agency_id
+    `SELECT p.*, a.name AS agency_name, a.is_test FROM payments p JOIN agencies a ON a.id = p.agency_id
       WHERE p.status = 'pending' ORDER BY p.created_at`
   );
   return rows;
@@ -730,11 +733,11 @@ async function endingSoon(db, { now = new Date(), days = 30 } = {}) {
   return rows;
 }
 
-/** Agencies on a trial, or whose trial ended in the last 30 days without paying (for the owner's "extend" buttons). */
+/** Agencies on a trial, or whose trial ended in the last 30 days without paying (for the owner's "extend" buttons; test agencies left out). */
 async function trialAgencies(db, { now = new Date() } = {}) {
   const { rows } = await db.query(
     `SELECT id, name, trial_ends_at FROM agencies
-      WHERE NOT pilot AND approval = 'approved' AND trial_ends_at IS NOT NULL AND trial_ends_at > $1::timestamptz - interval '30 days'
+      WHERE NOT pilot AND NOT is_test AND approval = 'approved' AND trial_ends_at IS NOT NULL AND trial_ends_at > $1::timestamptz - interval '30 days'
         AND (paid_until IS NULL OR paid_until <= $1)
       ORDER BY trial_ends_at`,
     [now.toISOString()]
@@ -778,12 +781,11 @@ async function extendGrace(db, agencyId, days, { now = new Date() } = {}) {
 /** Paid agencies whose period ended and that are still on the ladder (for the owner's "extend grace" buttons). */
 async function lapsedAgencies(db, { now = new Date() } = {}) {
   const { rows } = await db.query(
-    `SELECT id FROM agencies WHERE NOT pilot AND approval = 'approved' AND paid_until IS NOT NULL AND paid_until <= $1 AND paid_until > $1::timestamptz - interval '60 days'`,
+    `SELECT id FROM agencies WHERE NOT pilot AND NOT is_test AND approval = 'approved' AND paid_until IS NOT NULL AND paid_until <= $1 AND paid_until > $1::timestamptz - interval '60 days'`,
     [now.toISOString()]
   );
   const out = [];
-  for (const r of rows) {
-    const a = await agencyRow(db, r.id);
+  for (const a of await agencyRows(db, rows.map((r) => r.id))) {
     const l = ladderOf(a, now);
     if (l && l.kind !== "trial") out.push({ id: a.id, name: a.name, phase: l.phase, end: l.end, graceEnd: l.graceEnd, readonlyEnd: l.readonlyEnd });
   }

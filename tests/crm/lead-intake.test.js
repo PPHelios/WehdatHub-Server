@@ -414,7 +414,7 @@ describe("owner tab", () => {
     await hook([change("1")]);
     await hook([change("2")]);
     const { agent, csrf } = await signIn(h, "admin");
-    let page = (await agent.get("/app/owner")).text;
+    let page = (await agent.get("/app/owner?tab=more&section=leads")).text;
     expect(page).toContain("data-intake-summary");
     expect(page).toContain("Facebook leads");
     expect(page).toContain("Hyde Realty");
@@ -429,7 +429,7 @@ describe("owner tab", () => {
     expect(t.log).toHaveLength(3);
     leads["3"] = { __err: { code: 190, error_subcode: 460 }, status: 400 };
     await hook([change("3")]);
-    page = (await agent.get("/app/owner")).text;
+    page = (await agent.get("/app/owner?tab=more&section=leads")).text;
     expect(page).toMatch(/data-status="disconnected"/);
     expect(page).toMatch(/data-intake-banner/);
     expect(page).toContain("password");

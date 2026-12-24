@@ -42,11 +42,14 @@
   "dashboard.js": {
     "app": "Dashboard (PR 3)"
   },
+  "ownerDashboard.js": {
+    "app": "Owner mode: Today, Agencies, Money, Problems and More"
+  },
   "deals.js": {
     "app": "Deals (PR 4)"
   },
   "failures.js": {
-    "app": "Platform (the failure list is not in the app yet)"
+    "app": "Owner mode shows problems; the full failure list stays on the website"
   },
   "gallery.js": {
     "web": "client-facing page"

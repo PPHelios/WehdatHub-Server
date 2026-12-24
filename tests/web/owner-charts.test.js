@@ -77,21 +77,9 @@ describe("ownerCharts builders", () => {
     expect(out).toContain('aria-label="Plans: Solo 2, Team 1, No plan 1"');
   });
 
-  test("aiCost: agencies with no cost are left out; the system row is labelled; biggest first", () => {
-    const out = OwnerCharts.aiCost([
-      { name: "Nile", usd: 0.5, calls: 3 },
-      { name: "Zero", usd: 0 },
-      { id: null, system: true, usd: 2 }
-    ], "en").text;
-    expect(out).toContain('data-chart="ai-cost"');
-    expect(out.indexOf("No agency (system / owner)")).toBeLessThan(out.indexOf("Nile"));
-    expect(out).not.toContain("Zero");
-    expect(out).toContain("$2.00");
-  });
-
-  test("aiCost and planMix with one row draw no chart", () => {
-    expect(OwnerCharts.aiCost([{ name: "Nile", usd: 0.5 }], "en")).toBe("");
+  test("planMix with one row draws no chart, and a test agency is not in it", () => {
     expect(OwnerCharts.planMix([solo], "en")).toBe("");
+    expect(String(OwnerCharts.planMix([solo, solo, { ...solo, effective: { plan: Plans.planById("team") } }, { ...solo, is_test: true }], "en"))).toContain('aria-label="Plans: Solo 2, Team 1"');
   });
 
   test("deliveryFailures plots oldest first from the newest-first rows", () => {
@@ -99,10 +87,11 @@ describe("ownerCharts builders", () => {
     expect(out).toContain('aria-label="Failed sends per day: 12-09 1, 12-10 5"');
   });
 
-  test("weekly makes four column charts from the weekly rows and skips a single week", () => {
-    const four = OwnerCharts.weekly(weeks, "en").text;
-    for (const k of ["week-brokers", "week-leads", "week-deals", "week-errors"]) expect(four).toContain(`data-chart="${k}"`);
-    expect(OwnerCharts.weekly([weeks[0]], "en")).toBe("");
+  test("pair draws one column chart per series and none from a single row", () => {
+    const rows = [{ week: "a", people: 1, agencies: 1 }, { week: "b", people: 3, agencies: 2 }];
+    const out = String(OwnerCharts.pair(rows, [["people", "People"], ["agencies", "Agencies"]], { xKey: "week", head: "Week", lang: "en" }));
+    for (const k of ["owner-people", "owner-agencies"]) expect(out).toContain(`data-chart="${k}"`);
+    expect(OwnerCharts.pair(rows.slice(0, 1), [["people", "People"]], { xKey: "week", head: "Week", lang: "en" })).toBe("");
   });
 });
 
@@ -121,27 +110,22 @@ describe("owner page", () => {
     await closeHarness();
   });
 
-  test("Overview, Money and Health show charts; the weekly, AI and delivery tables stay in details", async () => {
-    await h.query(
-      `INSERT INTO operation_logs (agency_id, broker_id, operation_type, status, model_used, estimated_cost_usd, created_at)
-       VALUES ($1, $2, 'listing_extraction', 'success', 'gemini-3.5-flash-lite', 0.0022, NOW()), ($3, $4, 'audio_transcription', 'success', 'gemini-3.6-flash', 0.004, NOW())`,
-      [h.AGENCY_A, h.BROKERS.broker.id, h.AGENCY_B, h.BROKERS.rival.id]
-    );
+  test("Today and Quality show charts, their values and delivery tables stay in details, with no inline style", async () => {
     await h.query(
       `INSERT INTO notifications (agency_id, broker_id, kind, title, body, channel, status, dedupe_key, attempts, created_at)
        VALUES ($1, $2, 'match', 't', 'b', 'inbox', 'failed', 'p15-a', 1, now() - interval '1 day'), ($1, $2, 'match', 't', 'b', 'inbox', 'failed', 'p15-b', 1, now())`,
       [h.AGENCY_A, h.BROKERS.broker.id]
     );
+    await h.query("UPDATE agencies SET is_test = false");
+    await h.query("INSERT INTO payments (agency_id, kind, plan, months, amount_egp, reference, status, confirmed_at) VALUES ($1, 'plan', 'solo', 1, 199, 'P15', 'confirmed', now()), ($1, 'plan', 'solo', 1, 199, 'P16', 'confirmed', now() - interval '40 days')", [h.AGENCY_A]);
     const crm = await signIn(h, "admin");
-    const page = await crm.agent.get("/app/owner?lang=en");
-    expect(page.status).toBe(200);
-    const text = page.text;
-    for (const k of ["week-brokers", "week-leads", "week-deals", "week-errors"]) expect(text).toContain(`data-chart="${k}"`);
-    expect(text).toContain('data-chart="ai-cost"');
-    expect(text).toContain('data-chart="delivery-failed"');
-    expect(text).toContain('<details><summary>Table</summary>');
-    expect(text).toMatch(/<tr data-week="\d{4}-\d{2}-\d{2}">/);
-    expect(text).toMatch(/<tr data-delivery-day="\d{4}-\d{2}-\d{2}">/);
-    expect(text).not.toMatch(/\sstyle="/);
+    const today = (await crm.agent.get("/app/owner?lang=en")).text;
+    expect(today).toContain('data-chart="owner-collected"');
+    expect(today).toContain("data-chart-values");
+    const quality = (await crm.agent.get("/app/owner?tab=quality&lang=en")).text;
+    expect(quality).toContain('data-chart="delivery-failed"');
+    expect(quality).toContain("<details><summary>Table</summary>");
+    expect(quality).toMatch(/<tr data-delivery-day="\d{4}-\d{2}-\d{2}">/);
+    for (const text of [today, quality]) expect(text).not.toMatch(/\sstyle="/);
   });
 });

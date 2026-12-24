@@ -1,34 +1,39 @@
-// web/views/ownerBar.js — The CRM owner's one flat tab bar (shared by /app/owner and its sub-pages) and the small sub-tab rows
-// that only Money and Health have. The numbers behind the board sub-views live in services/adminBoard.js.
+// web/views/ownerBar.js — The app owner's tab bar (shared by /app/owner and its sub-pages) and the small sub-tab rows of Money and
+// Quality, whose board views read the nightly results (services/adminBoard.js).
 "use strict";
 
 const UI = require("./ui");
 const { L } = require("../../lib/copy");
 
 const TABS = [
-  ["overview", "نظرة عامة", "Overview", "/app/owner?tab=overview"],
+  ["today", "النهارده", "Today", "/app/owner"],
   ["agencies", "الشركات", "Agencies", "/app/owner?tab=agencies"],
   ["money", "الفلوس", "Money", "/app/owner?tab=money"],
-  ["market", "الليدز والسوق", "Leads & market", "/app/owner?tab=market"],
-  ["health", "الصحة", "Health", "/app/owner?tab=health"],
-  ["search", "مراجعة البحث", "Search review", "/app/owner/searches"],
-  ["admin", "الإدارة", "Admin", "/app/owner?tab=admin"]
+  ["problems", "المشاكل", "Problems", "/app/owner?tab=problems"],
+  ["growth", "النمو", "Growth", "/app/owner?tab=growth"],
+  ["quality", "الجودة", "Quality", "/app/owner?tab=quality"],
+  ["more", "المزيد", "More", "/app/owner?tab=more"]
 ];
+const tabTitle = (lang, tab) => { const [, ar, en] = TABS.find(([key]) => key === tab); return L(lang, ar, en); };
 const boardLink = (tab, days, agency) => `/app/owner/board?tab=${tab}&days=${days}${agency ? `&agency=${agency}` : ""}`;
 // [sub key, ar, en, board tab or null (null = the page's own panel)]
 const SUBS = {
-  money: [["payments", "المدفوعات", "Payments", null], ["costs", "التكاليف", "Costs", "money"], ["ai", "تكلفة الذكاء", "AI cost", "ai"]],
-  health: [["now", "دلوقتي", "Now", null], ["daily", "يوميًا والاستيراد", "Daily and import", "health"], ["performance", "الأداء", "Performance", "performance"], ["search", "جودة البحث", "Search quality", "search"]]
+  money: [["now", "دلوقتي", "Now", null], ["costs", "التكاليف", "Costs", "money"], ["ai", "تكلفة الذكاء", "AI cost", "ai"]],
+  quality: [
+    ["now", "دلوقتي", "Now", null], ["use", "الاستخدام", "Use", "overview"], ["agencies", "كل شركة", "By agency", "agencies"], ["daily", "يوميًا والاستيراد", "Daily and import", "health"],
+    ["performance", "الأداء", "Performance", "performance"], ["search", "جودة البحث", "Search quality", "search"], ["operations", "التشغيل", "Operations", "operations"], ["content", "المحتوى", "Content", "content"]
+  ]
 };
 
-/** The flat bar with `active` highlighted (links, for pages other than the radio-tab owner page). */
-function ownerBar(lang, active) {
-  return UI.tabBar(L(lang, "التبويبات", "Tabs"), TABS.map(([key, ar, en, href]) => [href, L(lang, ar, en), key === active]));
-}
+/** The bar with `active` highlighted. */
+const ownerBar = (lang, active) => UI.tabBar(L(lang, "التبويبات", "Tabs"), TABS.map(([key, ar, en, href]) => [href, L(lang, ar, en), key === active, { "owner-tab": key }]), { cls: "hub-tabs" });
 
-/** Sub-tab row for Money or Health; `sub` is the open one, `days` carries the board period. */
+/** Where a board tab sits: [owner tab, sub key]. */
+const homeOf = (board) => Object.entries(SUBS).flatMap(([tab, subs]) => subs.filter((s) => s[3] === board).map((s) => [tab, s[0]]))[0];
+
+/** Sub-tab row for Money or Quality; `sub` is the open one, `days` carries the board period. */
 function subRow(lang, tab, sub, days = 7, agency = "") {
   return UI.subTabs(L(lang, "الأقسام", "Sections"), SUBS[tab].map(([key, ar, en, board]) => [board ? boardLink(board, days, agency) : `/app/owner?tab=${tab}`, L(lang, ar, en), key === sub, { sub: key }]));
 }
 
-module.exports = { TABS, SUBS, ownerBar, subRow, boardLink };
+module.exports = { TABS, SUBS, tabTitle, ownerBar, homeOf, subRow, boardLink };

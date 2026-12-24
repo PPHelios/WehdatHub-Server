@@ -126,7 +126,7 @@ async function disconnect(pool, intake, reason, r, now = new Date()) {
     [
       `🔌 Facebook intake disconnected: ${agency?.name || intake.agency_id} · ${intake.name}`,
       `Page: ${intake.page_name || intake.page_id || "?"}. Reason: ${reason} (Graph ${r.err?.code ?? r.status}${r.err?.subcode ? `/${r.err.subcode}` : ""}) — ${reasonOf(reason, 1)}`,
-      "Leads from this Page are NOT coming in. Get a new Page token from the agency, then press Update token on /app/owner (Facebook leads tab)."
+      "Leads from this Page are NOT coming in. Get a new Page token from the agency, then press Update token on /app/owner (More, Facebook leads)."
     ].join("\n"),
     { category: "lead_intake", pool }
   ).catch(() => {});
@@ -404,7 +404,7 @@ async function tracking(pool, { now = new Date(), logLimit = 20 } = {}) {
   const [agencies, rows, log] = await Promise.all([
     pool.query("SELECT id, name FROM agencies ORDER BY name").then((r) => r.rows),
     pool.query(
-      `SELECT ${cols}, a.name AS agency_name,
+      `SELECT ${cols}, a.name AS agency_name, a.is_test,
               COALESCE(g.leads_24h, 0) AS leads_24h, COALESCE(g.leads_7d, 0) AS leads_7d, COALESCE(g.leads_30d, 0) AS leads_30d,
               COALESCE(g.failed_30d, 0) AS failed_30d, COALESCE(g.repeats_30d, 0) AS repeats_30d, COALESCE(g.rows_30d, 0) AS rows_30d
          FROM lead_intakes i JOIN agencies a ON a.id = i.agency_id
@@ -431,7 +431,7 @@ async function tracking(pool, { now = new Date(), logLimit = 20 } = {}) {
   const sum = (k) => rows.reduce((n, r) => n + Number(r[k]), 0);
   const summary = {
     active: rows.filter((r) => r.status === "active").length,
-    disconnected: rows.filter((r) => r.status === "disconnected").length,
+    disconnected: rows.filter((r) => r.status === "disconnected" && !r.is_test).length,
     leads30: sum("leads_30d"),
     failed30: sum("failed_30d"),
     graphCalls30: sum("rows_30d")

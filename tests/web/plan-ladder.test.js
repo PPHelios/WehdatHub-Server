@@ -288,7 +288,7 @@ describe("the owner extends grace", () => {
   test("the owner page lists lapsed agencies with +3 / +7 buttons and the route extends", async () => {
     await endedAgo(1);
     const a = await signIn(h, "admin");
-    const page = await a.agent.get("/app/owner?lang=en");
+    const page = await a.agent.get("/app/owner?tab=more&section=signups&lang=en");
     expect(page.text).toContain(`data-grace-agency="${h.AGENCY_A}"`);
     const res = await a.agent.post(`/app/owner/grace/${h.AGENCY_A}/extend`).type("form").send({ _csrf: a.csrf, days: "7" });
     expect(res.status).toBe(200);
@@ -604,7 +604,7 @@ describe("the owner's Plans form edits the per-period prices", () => {
 
   test("the form shows the table; saving changes what is purchasable; a new plan with prices is purchasable; bad input is refused", async () => {
     const a = await signIn(h, "admin");
-    const page = await a.agent.get("/app/owner?lang=en");
+    const page = await a.agent.get("/app/owner?tab=more&section=plans&lang=en");
     expect(page.text).toContain('data-plan-prices="solo"');
     expect(page.text).toContain("1:199, 6:1075, 12:1990");
     expect(page.text).toContain('name="grace_ai_pct"');

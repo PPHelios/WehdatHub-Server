@@ -31,7 +31,7 @@ function limits() {
   };
 }
 
-/** The alerts that are due now: [{ key, category, title, body, once? }] (key is stable per condition, so a cooldown can dedupe it; once = never repeat the same key). */
+/** The alerts that are due now: [{ key, category, title, body, url?, once? }] (key is stable per condition, so a cooldown can dedupe it; once = never repeat the same key). */
 async function due(pool, { now = new Date() } = {}) {
   const lim = limits();
   const out = [];
@@ -41,7 +41,8 @@ async function due(pool, { now = new Date() } = {}) {
   const [e] = (await pool.query(
     `SELECT count(*) FILTER (WHERE created_at >= $1)::int AS last_hour,
             count(*) FILTER (WHERE created_at < $1 AND created_at >= $2)::int AS before
-       FROM error_events WHERE kind = 'error' AND created_at >= $2`,
+       FROM error_events WHERE kind = 'error' AND created_at >= $2
+        AND NOT EXISTS (SELECT 1 FROM error_states s WHERE s.fingerprint = error_events.fingerprint AND s.state = 'ignored')`,
     [since(HOUR), since(7 * 24 * HOUR)]
   )).rows;
   const avg = e.before / (7 * 24 - 1);
@@ -50,7 +51,8 @@ async function due(pool, { now = new Date() } = {}) {
       key: "errors",
       category: "errors",
       title: `🚨 ${e.last_hour} errors in the last hour (usually ${Math.round(avg * 10) / 10} an hour)`,
-      body: "Open the board's Operations tab."
+      body: "Open Problems.",
+      url: "/app/owner?tab=problems"
     });
   }
 
@@ -65,22 +67,22 @@ async function due(pool, { now = new Date() } = {}) {
   }
 
   // 3. An agency near the end of its monthly credits.
-  const { rows: agencies } = await pool.query("SELECT id, name, plan FROM agencies");
+  const { rows: agencies } = await pool.query("SELECT id, name, plan FROM agencies WHERE NOT is_test");
   for (const ag of agencies) {
     const total = (await Credits.poolFor(pool, ag.id, ag.plan, { now })).total;
     if (!(total > 0)) continue;
     const used = await Credits.usedThisMonth(pool, ag.id, { now });
     const pct = Math.round((100 * used) / total);
-    if (pct >= lim.quotaPct) out.push({ key: `quota:${ag.id}`, category: "credits", title: `📈 ${ag.name} has used ${pct}% of this month's credits`, body: `${used} of ${total}.` });
+    if (pct >= lim.quotaPct) out.push({ key: `quota:${ag.id}`, category: "credits", title: `📈 ${ag.name} has used ${pct}% of this month's credits`, body: `${used} of ${total}.`, url: `/app/owner/agencies/${ag.id}` });
   }
 
   // 4. A payment waiting for too long.
   const { rows: pay } = await pool.query(
     `SELECT p.id, a.name FROM payments p JOIN agencies a ON a.id = p.agency_id
-      WHERE p.status = 'pending' AND p.created_at < $1 ORDER BY p.created_at LIMIT 10`,
+      WHERE p.status = 'pending' AND NOT a.is_test AND p.created_at < $1 ORDER BY p.created_at LIMIT 10`,
     [since(lim.paymentHours * HOUR)]
   );
-  for (const p of pay) out.push({ key: `payment:${p.id}`, category: "payments", title: `💳 A payment from ${p.name} has waited over ${lim.paymentHours} hours`, body: "Confirm or cancel it on the board." });
+  for (const p of pay) out.push({ key: `payment:${p.id}`, category: "payments", title: `💳 A payment from ${p.name} has waited over ${lim.paymentHours} hours`, body: "Confirm or cancel it on the Money page.", url: "/app/owner?tab=money" });
 
   // 5. The AI bill for the last 24 hours (estimated from the logged tokens) is over the daily limit.
   const [spend] = (await pool.query("SELECT COALESCE(sum(estimated_cost_usd), 0)::float AS usd FROM operation_logs WHERE created_at >= $1 AND model_used IS NOT NULL", [since(24 * HOUR)])).rows;
@@ -200,7 +202,7 @@ async function run(pool, { now = new Date() } = {}) {
         dedupeKey: alert.once ? `system:${alert.key}` : `system:${alert.key}:${window}`,
         title: alert.title,
         body: alert.body,
-        url: alert.url || "/app/owner/board",
+        url: alert.url || "/app/owner",
         now
       }).catch((err) => {
         console.warn("System alert failed:", err.message);

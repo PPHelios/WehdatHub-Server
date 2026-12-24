@@ -90,8 +90,8 @@ test("the product owner (crm) has the tracking pages and its own account items o
   try {
     const nav = Nav.forBroker(who("owner"));
     expect(nav.role).toBe("crm");
-    expect(nav.tabs.map((t) => t.key)).toEqual(["home", "owner", "board", "alerts", "settings"]);
-    expect(nav.tabs[2]).toMatchObject({ key: "board", fab: true });
+    expect(nav.tabs.map((t) => t.key)).toEqual(["owner", "agencies", "money", "problems", "more"]);
+    expect(nav.tabs.map((t) => t.web)).toEqual(["/app/owner", "/app/owner?tab=agencies", "/app/owner?tab=money", "/app/owner?tab=problems", "/app/more"]);
     expect(nav.groups.map((g) => g.key)).toEqual(["notifications", "settings", "platform"]);
     expect(nav.groups.find((g) => g.key === "platform").items.map((i) => i.key)).toEqual(["owner", "ownermap", "ownerqueue", "ownerlibrary", "searchreview"]);
   } finally {

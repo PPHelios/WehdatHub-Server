@@ -61,7 +61,7 @@ test("the queue shows a reported search once with Teach word, Re-check and Dismi
 
 test("the owner page has one search review link", async () => {
   const owner = await signIn(h, "admin");
-  const text = (await owner.agent.get("/app/owner?lang=en")).text;
+  const text = (await owner.agent.get("/app/owner?tab=more&lang=en")).text;
   expect(text.replace(/<nav class="sidemenu"[\s\S]*?<\/nav>/, "").match(/href="\/app\/owner\/searches"/g) || []).toHaveLength(1);
 });
 

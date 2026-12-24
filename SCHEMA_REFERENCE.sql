@@ -571,7 +571,9 @@ CREATE TABLE IF NOT EXISTS public.agencies (
   ad_settings jsonb DEFAULT '{}'::jsonb NOT NULL,
   data_entry_cold_call_manage boolean DEFAULT false NOT NULL,
   default_broker_rate_pct numeric(5,2),
-  data_entry_cold_call_upload boolean DEFAULT false NOT NULL
+  data_entry_cold_call_upload boolean DEFAULT false NOT NULL,
+  is_test boolean DEFAULT false NOT NULL,
+  signup_source text
 );
 
 CREATE TABLE IF NOT EXISTS public.brokers (
@@ -2089,7 +2091,8 @@ CREATE TABLE IF NOT EXISTS public.trial_signups (
   code_hash text,
   code_expires_at timestamp with time zone,
   code_attempts smallint DEFAULT 0 NOT NULL,
-  fail_reason text
+  fail_reason text,
+  source text
 );
 
 CREATE TABLE IF NOT EXISTS public.chat_import_decisions (
@@ -2782,10 +2785,25 @@ CREATE TABLE IF NOT EXISTS public.referral_rewards (
   redeemed_at timestamp with time zone
 );
 
+CREATE TABLE IF NOT EXISTS public.error_states (
+  fingerprint text NOT NULL,
+  state text NOT NULL,
+  changed_at timestamp with time zone DEFAULT now() NOT NULL,
+  changed_by uuid
+);
+
+CREATE TABLE IF NOT EXISTS public.agency_months (
+  month date NOT NULL,
+  agency_id uuid NOT NULL,
+  plan text NOT NULL,
+  monthly_egp integer NOT NULL
+);
+
 ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_pkey PRIMARY KEY (id);
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_pkey PRIMARY KEY (tab, period_days);
 ALTER TABLE agencies ADD CONSTRAINT agencies_pkey PRIMARY KEY (id);
 ALTER TABLE agency_compound_ad_texts ADD CONSTRAINT agency_compound_ad_texts_pkey PRIMARY KEY (agency_id, place_id);
+ALTER TABLE agency_months ADD CONSTRAINT agency_months_pkey PRIMARY KEY (month, agency_id);
 ALTER TABLE analytics_meta ADD CONSTRAINT analytics_meta_pkey PRIMARY KEY (key);
 ALTER TABLE app_settings ADD CONSTRAINT app_settings_pkey PRIMARY KEY (key);
 ALTER TABLE areas ADD CONSTRAINT areas_pkey PRIMARY KEY (id);
@@ -2826,6 +2844,7 @@ ALTER TABLE demo_requests ADD CONSTRAINT demo_requests_pkey PRIMARY KEY (id);
 ALTER TABLE developers ADD CONSTRAINT developers_pkey PRIMARY KEY (id);
 ALTER TABLE device_tokens ADD CONSTRAINT device_tokens_pkey PRIMARY KEY (id);
 ALTER TABLE error_events ADD CONSTRAINT error_events_pkey PRIMARY KEY (id);
+ALTER TABLE error_states ADD CONSTRAINT error_states_pkey PRIMARY KEY (fingerprint);
 ALTER TABLE fixed_costs ADD CONSTRAINT fixed_costs_pkey PRIMARY KEY (id);
 ALTER TABLE global_developers ADD CONSTRAINT global_developers_pkey PRIMARY KEY (id);
 ALTER TABLE global_projects ADD CONSTRAINT global_projects_pkey PRIMARY KEY (id);
@@ -2974,6 +2993,7 @@ ALTER TABLE agencies ADD CONSTRAINT agencies_default_broker_rate_pct_check CHECK
 ALTER TABLE agencies ADD CONSTRAINT agencies_extra_seats_check CHECK (((extra_seats >= 0) AND (extra_seats <= 4)));
 ALTER TABLE agencies ADD CONSTRAINT agencies_referral_credit_months_check CHECK ((referral_credit_months >= 0));
 ALTER TABLE agencies ADD CONSTRAINT agencies_segment_hint_check CHECK (((segment_hint IS NULL) OR (segment_hint = ANY (ARRAY['solo'::text, 'team'::text, 'agency'::text]))));
+ALTER TABLE agencies ADD CONSTRAINT agencies_signup_source_check CHECK ((signup_source = ANY (ARRAY['facebook'::text, 'instagram'::text, 'google'::text, 'friend'::text, 'referral'::text, 'team'::text, 'other'::text])));
 ALTER TABLE agencies ADD CONSTRAINT agencies_slug_format CHECK (((slug ~ '^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$'::text) AND (NOT (slug = ANY (ARRAY['app'::text, 'api'::text, 'auth'::text, 'login'::text, 'logout'::text, 'webhook'::text, 'health'::text, 'static'::text, 'assets'::text, 'public'::text, 'admin'::text, 's'::text, 'u'::text, 'www'::text, 'aqarchat'::text, 'about'::text, 'help'::text, 'terms'::text, 'privacy'::text, 'pricing'::text, 'blog'::text, 'docs'::text, 'robots'::text, 'favicon'::text, 'manifest'::text, 'sw'::text, 'share'::text, 'new'::text])))));
 ALTER TABLE agencies ADD CONSTRAINT agencies_team_style_check CHECK ((team_style = ANY (ARRAY['shared'::text, 'structured'::text])));
 ALTER TABLE agencies ADD CONSTRAINT agencies_trial_ai_credits_check CHECK ((trial_ai_credits >= 0));
@@ -2981,6 +3001,7 @@ ALTER TABLE agencies ADD CONSTRAINT agencies_wa_broker_daily_cap_check CHECK (((
 ALTER TABLE agencies ADD CONSTRAINT agencies_wa_broker_weekly_cap_check CHECK (((wa_broker_weekly_cap IS NULL) OR (wa_broker_weekly_cap > 0)));
 ALTER TABLE agencies ADD CONSTRAINT agencies_wa_credits_monthly_check CHECK (((wa_credits_monthly IS NULL) OR (wa_credits_monthly >= 0)));
 ALTER TABLE agency_compound_ad_texts ADD CONSTRAINT agency_compound_ad_texts_review_check CHECK ((review = ANY (ARRAY['pending'::text, 'adopted'::text, 'dismissed'::text])));
+ALTER TABLE agency_months ADD CONSTRAINT agency_months_monthly_egp_check CHECK ((monthly_egp >= 0));
 ALTER TABLE analytics_search_daily ADD CONSTRAINT analytics_search_daily_searches_check CHECK ((searches >= 0));
 ALTER TABLE analytics_search_daily ADD CONSTRAINT analytics_search_daily_zero_result_check CHECK ((zero_result >= 0));
 ALTER TABLE areas ADD CONSTRAINT areas_check CHECK (((name_en IS NOT NULL) OR (name_ar IS NOT NULL)));
@@ -3104,6 +3125,7 @@ ALTER TABLE developers ADD CONSTRAINT developers_warnings_check CHECK (((warning
 ALTER TABLE device_tokens ADD CONSTRAINT device_tokens_platform_check CHECK ((platform = ANY (ARRAY['android'::text, 'ios'::text])));
 ALTER TABLE device_tokens ADD CONSTRAINT device_tokens_token_check CHECK (((length(token) >= 20) AND (length(token) <= 4096)));
 ALTER TABLE error_events ADD CONSTRAINT error_events_kind_check CHECK ((kind = ANY (ARRAY['error'::text, 'report'::text])));
+ALTER TABLE error_states ADD CONSTRAINT error_states_state_check CHECK ((state = ANY (ARRAY['fixed'::text, 'ignored'::text])));
 ALTER TABLE fixed_costs ADD CONSTRAINT fixed_costs_amount_egp_check CHECK ((amount_egp >= (0)::numeric));
 ALTER TABLE fixed_costs ADD CONSTRAINT fixed_costs_label_check CHECK (((length(label) >= 1) AND (length(label) <= 120)));
 ALTER TABLE global_developers ADD CONSTRAINT global_developers_name_check CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 120)));
@@ -3176,7 +3198,7 @@ ALTER TABLE notifications ADD CONSTRAINT notifications_channel_check CHECK ((cha
 ALTER TABLE notifications ADD CONSTRAINT notifications_reason_check CHECK ((reason = ANY (ARRAY['chosen'::text, 'fallback'::text, 'no_credits'::text, 'window_closed'::text, 'quiet_hours'::text, 'merged'::text, 'no_push'::text, 'not_linked'::text, 'switched_off'::text, 'batched'::text, 'policy_off'::text, 'retry'::text, 'send_failed'::text, 'recovered'::text, 'obsolete'::text, 'dismissed'::text])));
 ALTER TABLE notifications ADD CONSTRAINT notifications_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'held'::text, 'queued'::text, 'sent'::text, 'failed'::text, 'skipped'::text])));
 ALTER TABLE notifications ADD CONSTRAINT notifications_url_check CHECK (((url IS NULL) OR (url ~~ '/app/%'::text)));
-ALTER TABLE ops_daily ADD CONSTRAINT ops_daily_kind_check CHECK ((kind = ANY (ARRAY['job'::text, 'route'::text])));
+ALTER TABLE ops_daily ADD CONSTRAINT ops_daily_kind_check CHECK ((kind = ANY (ARRAY['job'::text, 'route'::text, 'uptime'::text])));
 ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_kind_check CHECK ((kind = ANY (ARRAY['rename'::text, 'phone'::text])));
 ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])));
 ALTER TABLE owner_confirm_links ADD CONSTRAINT owner_confirm_links_answer_check CHECK ((answer = ANY (ARRAY['available'::text, 'price'::text, 'sold'::text, 'rented'::text, 'paused'::text])));
@@ -3273,6 +3295,7 @@ ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_agency_name_check CHECK (
 ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_lang_check CHECK ((lang = ANY (ARRAY['ar'::text, 'en'::text])));
 ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_owner_name_check CHECK (((length(owner_name) >= 1) AND (length(owner_name) <= 80)));
 ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_phone_e164_check CHECK ((length(phone_e164) <= 20));
+ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_source_check CHECK ((source = ANY (ARRAY['facebook'::text, 'instagram'::text, 'google'::text, 'friend'::text, 'referral'::text, 'team'::text, 'other'::text])));
 ALTER TABLE trial_signups ADD CONSTRAINT trial_signups_tier_check CHECK ((tier = ANY (ARRAY['solo'::text, 'team'::text])));
 ALTER TABLE unit_access_requests ADD CONSTRAINT unit_access_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'declined'::text])));
 ALTER TABLE unit_owner_events ADD CONSTRAINT unit_owner_events_kind_check CHECK ((kind = ANY (ARRAY['created'::text, 'edited'::text, 'note'::text, 'flag'::text, 'unit_linked'::text, 'unit_moved_in'::text, 'unit_moved_out'::text, 'rename_requested'::text, 'rename_approved'::text, 'rename_rejected'::text, 'phone_requested'::text, 'phone_rejected'::text, 'contact'::text])));
@@ -3295,6 +3318,7 @@ ALTER TABLE agencies ADD CONSTRAINT agencies_referred_by_fkey FOREIGN KEY (refer
 ALTER TABLE agency_compound_ad_texts ADD CONSTRAINT agency_compound_ad_texts_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE agency_compound_ad_texts ADD CONSTRAINT agency_compound_ad_texts_place_id_fkey FOREIGN KEY (place_id) REFERENCES map_places(id) ON DELETE CASCADE;
 ALTER TABLE agency_compound_ad_texts ADD CONSTRAINT agency_compound_ad_texts_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES brokers(id) ON DELETE SET NULL;
+ALTER TABLE agency_months ADD CONSTRAINT agency_months_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE analytics_funnel_monthly ADD CONSTRAINT analytics_funnel_monthly_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE areas ADD CONSTRAINT areas_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES areas(id) ON DELETE RESTRICT;
 ALTER TABLE assistant_feedback ADD CONSTRAINT assistant_feedback_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
@@ -3390,6 +3414,7 @@ ALTER TABLE device_tokens ADD CONSTRAINT device_tokens_agency_id_fkey FOREIGN KE
 ALTER TABLE device_tokens ADD CONSTRAINT device_tokens_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE error_events ADD CONSTRAINT error_events_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE SET NULL;
 ALTER TABLE error_events ADD CONSTRAINT error_events_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
+ALTER TABLE error_states ADD CONSTRAINT error_states_changed_by_fkey FOREIGN KEY (changed_by) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE helper_actions ADD CONSTRAINT helper_actions_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE helper_actions ADD CONSTRAINT helper_actions_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE import_rows ADD CONSTRAINT import_rows_import_id_fkey FOREIGN KEY (import_id) REFERENCES web_imports(id) ON DELETE CASCADE;
@@ -3752,6 +3777,7 @@ CREATE INDEX owner_change_requests_open ON public.owner_change_requests USING bt
 CREATE INDEX owner_confirm_links_unit ON public.owner_confirm_links USING btree (agency_id, listing_id, created_at DESC);
 CREATE INDEX idx_passkey_challenges_expiry ON public.passkey_challenges USING btree (expires_at);
 CREATE INDEX payments_agency_idx ON public.payments USING btree (agency_id, created_at DESC);
+CREATE INDEX payments_confirmed_idx ON public.payments USING btree (confirmed_at) WHERE (status = 'confirmed'::text);
 CREATE INDEX payments_pending_idx ON public.payments USING btree (created_at) WHERE (status = 'pending'::text);
 CREATE INDEX place_names_status ON public.place_names USING btree (status, times_seen DESC);
 CREATE INDEX place_proposals_broker ON public.place_proposals USING btree (broker_id, created_at DESC);
