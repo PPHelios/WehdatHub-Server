@@ -50,7 +50,7 @@ test("signed in, the guide shows each role only what it can use", async () => {
 
 test("R1-R4: GET /app/guide returns HTTP 200 across the reference tabs in Arabic and English", async () => {
   const tabs = [
-    { key: "bot", arTerm: "تيليجرام (الدخول والتنبيهات)", enTerm: "sign-in &amp; alerts" },
+    { key: "bot", arTerm: "تيليجرام (الدخول)", enTerm: "Telegram (sign-in)" },
     { key: "units", arTerm: "إزاي تضيف وحدة جديدة", enTerm: "How to Add a New Unit" },
     { key: "excel", arTerm: "رفع ملف الإكسيل", enTerm: "Excel Workbooks" },
     { key: "chat", arTerm: "ملف الشات", enTerm: "WhatsApp Export Archives" },

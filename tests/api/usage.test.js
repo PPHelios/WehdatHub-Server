@@ -68,7 +68,7 @@ test("rollUp turns rows older than 90 days into daily totals and deletes the det
   await h.query("INSERT INTO operation_logs (created_at, agency_id, broker_id, operation_type, status) VALUES ($1, $2, $3, 'web_failed', 'error')", [old, b.agency_id, b.id]);
   const out = await rollUp(h.pool);
   expect(out.rolled_usage_events).toBe(2);
-  expect(await h.query("SELECT id FROM operation_logs WHERE operation_type = 'web_failed'")).toHaveLength(1);
+  expect(await h.query("SELECT id FROM operation_logs WHERE operation_type = 'web_failed'")).toHaveLength(0);
   const sum = await h.query("SELECT n, ok_n, ms_avg, ms_max FROM log_daily_summary WHERE source = 'usage_events' AND name = 'ask'");
   expect(sum).toEqual([{ n: 2, ok_n: 2, ms_avg: 200, ms_max: 300 }]);
   expect((await h.query("SELECT count(*)::int AS n FROM usage_events"))[0].n).toBe(1);

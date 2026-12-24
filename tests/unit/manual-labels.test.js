@@ -1,7 +1,5 @@
 "use strict";
 // Every «name» the user guide quotes must still be a name on screen, so a renamed button cannot go stale silently.
-const test = require("node:test");
-const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
 
@@ -21,5 +19,5 @@ test("the guide only quotes names that are still on screen", () => {
   const stale = files(path.join(root, "docs/manual")).filter((f) => f.endsWith(".md") && !f.endsWith("README.md"))
     .flatMap((f) => [...fs.readFileSync(f, "utf8").matchAll(/«([^»\n]+)»/g)]
       .filter((m) => !source.includes(m[1]) && !APP_ONLY.has(m[1])).map((m) => `${path.basename(f)}: ${m[1]}`));
-  assert.deepStrictEqual(stale, []);
+  expect(stale).toEqual([]);
 });

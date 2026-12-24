@@ -243,7 +243,7 @@ test("tabs count each type; data entry has no Clients tab", async () => {
   await process_("broker");
   const { agent } = await signIn(h, "broker");
   const page = (await agent.get("/app/review?tab=lead").expect(200)).text;
-  for (const label of ["الكل (3)", "وحدات (1)", "عملاء (1)", "مش واضح (1)"]) expect(page).toContain(label);
+  for (const label of ["الكل (3)", "وحدات (1)", "ليدز (1)", "مش واضح (1)"]) expect(page).toContain(label);
   expect(page.match(/data-review-item/g)).toHaveLength(1);
 });
 

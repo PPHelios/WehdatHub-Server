@@ -1772,9 +1772,11 @@
     "lib/usageLog.js": {
       "APP_EVENTS": "Set",
       "KEY_ACTIONS": "Array",
+      "ACTIVE": "String",
       "cleanBatch": ["body"],
       "record": ["pool", "params"],
       "track": ["pool"],
+      "markActive": ["pool", "broker", "channel", "now"],
       "countActions": ["pool", "channel"],
       "actionCounts": ["pool", "params"]
     },
@@ -2854,6 +2856,7 @@
       "eraseInTx": ["client", "agencyId", "lead", "params"],
       "retentionSweep": ["pool", "params"],
       "purgeInboundPayloads": ["pool", "params"],
+      "purgeOldRows": ["pool", "params"],
       "privacyJob": []
     },
     "services/privatePortfolio.js": {
@@ -4220,6 +4223,12 @@
       "read": ["db", "key"],
       "save": ["db", "key", "params", "by"],
       "covers": ["state", "phone"]
+    },
+    "lib/dailyAt.js": {
+      "dueDay": ["now", "watermark", "hour"]
+    },
+    "web/routes/beacon.js": {
+      "register": ["router", "params"]
     }
   },
   "invariant_variable_names": {
