@@ -15,12 +15,14 @@ const Commission = require("../../domain/commission");
 const Billing = require("../../services/billing");
 const { switchField, choiceField } = require("../views/switches");
 const UI = require("../views/ui");
+const MoneyView = require("../views/commissionMoney");
+const Growth = require("../views/commissionGrowth");
 const { html } = require("../html");
 const { tabs } = require("../views/tabs");
 const { icon } = require("../icons");
 const Privacy = require("../../services/unitPrivacy");
 const Rights = require("../../services/unitRights");
-const { isManager } = require("../../lib/authz");
+const { isManager, isAgencyOwner } = require("../../lib/authz");
 const { logOperation } = require("../../lib/db");
 const Audit = require("../../services/audit");
 const Vis = require("../../lib/visibility");
@@ -94,7 +96,10 @@ function recoveryCard(r, lang) {
   });
 }
 
-function agencyPage(d, lang, { team = "", leasesCard = "", open = 0, unitWarning = "", planWarning = "", from = "", to = "", smartAttention = null, recovery = null } = {}) {
+// Attention insight → the "Needs action" row that counts the same leads or units.
+const TODO_OF = { waiting_over_1h: "waiting", overdue_viewings: "overdue-viewings", no_next_step: "no-next-step", overdue_calls: "overdue", unassigned: "unassigned", stale_units: "stale" };
+
+function agencyPage(d, lang, { team = "", leasesCard = "", open = 0, unitWarning = "", planWarning = "", from = "", to = "", smartAttention = null, recovery = null, owner = false } = {}) {
   const { smartAttentionCard } = require("../views/smartAttention");
   const maxCommission = d.board.reduce((max, broker) => Math.max(max, broker.commission), 0);
   // count: a whole number to count up (the <strong> stays the text a test or a no-script reader sees).
@@ -113,7 +118,7 @@ function agencyPage(d, lang, { team = "", leasesCard = "", open = 0, unitWarning
   };
   const kpi = (label, value, attr, count) => {
     const symbol = { leads: "leads", commission: "money", units: "units", deals: "deal" }[attr];
-    const hint = attr === "units" ? L(lang, "متاحة الآن", "Available now") : attr === "commission" ? L(lang, "جنيه مصري", "Egyptian pounds") :
+    const hint = attr === "units" ? L(lang, "متاحة الآن", "Available now") : attr === "commission" ? L(lang, "من الصفقات المحسوبة، بعد نصيب المكاتب التانية", "On counted deals, after other offices' share") :
       attr === "deals" ? L(lang, "صفقات محتسبة", "Counted deals") : L(lang, "خلال الفترة", "In selected period");
     const trendLabel = attr === "units" ? L(lang, "إضافات آخر ٨ أسابيع من الوحدات المتاحة", "Active units added over 8 weeks") : L(lang, "آخر ٨ أسابيع", "Last 8 weeks");
     return html`<div class="ui-kpi" data-kpi="${attr}" data-figure>
@@ -135,6 +140,23 @@ function agencyPage(d, lang, { team = "", leasesCard = "", open = 0, unitWarning
     ["stale", d.units.stale, L(lang, "وحدات قديمة (21 يوم)", "Old units (21 days)"), `/app/units?dashboard=review${q}`]
   ].filter(([key]) => key !== "unassigned" || d.mode !== "solo" || d.unassigned > 0);
   const actionIcons = { waiting: "bell", "overdue-viewings": "calendar", uncontacted: "phone", "no-answer": "phone", "no-next-step": "clipboard", overdue: "phone", unassigned: "leads", stale: "units" };
+  // A lead alert already in "Needs your attention" above is not listed a second time.
+  const shownAbove = new Set((smartAttention?.items || []).map((i) => TODO_OF[i.id]).filter(Boolean));
+  const todoLeft = todo.filter(([k, n]) => n && !shownAbove.has(k));
+  const todoCard = (title) => shownAbove.size && !todoLeft.length ? "" : UI.card({ title, id: "needs-action", sub: L(lang, "الحالة الحالية بغض النظر عن الفترة", "Current workload across all dates"), body: todoLeft.length
+    ? html`<ul class="ui-inbox">${todoLeft.map(
+        ([k, n, label, href]) => html`<li data-kpi="${k}"><a${["overdue", "overdue-viewings", "waiting", "uncontacted"].includes(k) ? html` class="bad"` : ""} href="${href}">${icon(actionIcons[k], 16)}<span>${label}</span><b>${n}</b></a></li>`
+      )}</ul>`
+    : html`<p class="ui-empty agency-dashboard-clear">${L(lang, "مفيش حاجة محتاجة متابعة دلوقتي.", "Nothing needs your attention right now.")}</p>` });
+  const solo = d.mode === "solo";
+  const windowDays = `&from=${Stages.cairoDay(new Date(d.window.from))}&to=${Stages.cairoDay(new Date(Date.parse(d.window.to) - 1))}`;
+  const commissionsLink = (view) => `/app/commissions?kind=money&view=${view}${["collected", "office"].includes(view) ? windowDays : "&period=all"}${q}`;
+  const moneyCards = d.commission ? html`${UI.card({ title: solo ? L(lang, "عمولاتي", "My commission") : L(lang, "العمولات", "Commission"), id: "money-summary",
+    sub: L(lang, "«اتحصّل» والصافي في الفترة المختارة، والباقي لحد النهارده", "Collected and kept are for the selected period; the rest is as of today"),
+    body: html`${MoneyView.tiles(d.commission, { lang, solo, link: commissionsLink })}${MoneyView.noRateNotice(d.commission.noRate, lang, owner)}
+    <p>${Kit.button({ href: dealsLink, label: L(lang, `الصفقات المحسوبة (${d.deals.n})`, `Counted deals (${d.deals.n})`), variant: "quiet", size: "sm" })}</p>` })}
+${Growth.monthsCard(d.commission.months, lang, q)}
+${Growth.adsCard(d.commission.ads, lang)}` : "";
   const maxStage = Math.max(0, ...Object.values(d.pipeline));
   return html`<div class="agency-dashboard report-workspace">
 <header class="agency-dashboard-head">
@@ -158,11 +180,7 @@ ${smartAttentionCard(smartAttention, lang)}
 ${recoveryCard(recovery, lang)}
 ${tabs("dash_tab", d.mode === "solo" ? [
   [L(lang, "ملخص شغلي", "My overview"), html`<div class="agency-dashboard-overview">
-${UI.card({ title: L(lang, "أولوياتي دلوقتي", "My priorities"), id: "needs-action", sub: L(lang, "الحالة الحالية بغض النظر عن الفترة", "Current workload across all dates"), body: todo.some(([, n]) => n)
-  ? html`<ul class="ui-inbox">${todo.filter(([, n]) => n).map(
-      ([k, n, label, href]) => html`<li data-kpi="${k}"><a${["overdue", "overdue-viewings", "waiting", "uncontacted"].includes(k) ? html` class="bad"` : ""} href="${href}">${icon(actionIcons[k], 16)}<span>${label}</span><b>${n}</b></a></li>`
-    )}</ul>`
-  : html`<p class="ui-empty agency-dashboard-clear">${L(lang, "مفيش حاجة محتاجة متابعة دلوقتي.", "Nothing needs your attention right now.")}</p>` })}
+${todoCard(L(lang, "أولوياتي دلوقتي", "My priorities"))}
 ${d.weekly && d.weekly.some(Boolean)
   ? UI.card({ title: L(lang, "تطوّر الليدز الجديدة", "New lead trends"), id: "weekly", sub: L(lang, "أسابيع سبت–جمعة · اختار أسبوع لعرض الليدز", "Sat–Fri weeks · select a week to see leads"), body: Charts.trendChart(d.weekly.map((value, i) => ({
     value, previous: d.trends.previous[i], label: `${d.weeklyRanges[i].label}${d.weeklyRanges[i].partial ? L(lang, " (جاري)", " (in progress)") : ""}`,
@@ -181,16 +199,12 @@ ${UI.card({ title: L(lang, "المراحل دلوقتي", "Pipeline now"), id: "
 ${leasesCard}
 </div>`],
   [L(lang, "عمولاتي", "My earnings"), html`<div class="agency-dashboard-overview">
-${UI.card({ title: L(lang, "ملخص العمولة", "Commission summary"), id: "money-summary", body: html`<p class="muted">${L(lang, "صفقات محسوبة", "Counted deals")}: <b>${d.deals.n}</b> · ${L(lang, "العمولة المسجلة", "Recorded commission")}: <b>${money(d.deals.commission, lang)}</b>${d.deals.expected ? html` · ${L(lang, "متوقع يتحصّل", "Expected")}: <b>${money(d.deals.expected, lang)}</b>` : ""}</p><p>${Kit.button({ href: dealsLink, label: L(lang, "عرض الصفقات", "View deals"), variant: "quiet", size: "sm" })}</p>` })}
+${moneyCards}
 ${team}
 </div>`]
 ] : [
   [L(lang, "نظرة عامة", "Overview"), html`<div class="agency-dashboard-overview">
-${UI.card({ title: L(lang, "محتاج تتصرف", "Needs action"), id: "needs-action", sub: L(lang, "الحالة الحالية بغض النظر عن الفترة", "Current workload across all dates"), body: todo.some(([, n]) => n)
-  ? html`<ul class="ui-inbox">${todo.filter(([, n]) => n).map(
-      ([k, n, label, href]) => html`<li data-kpi="${k}"><a${["overdue", "overdue-viewings", "waiting", "uncontacted"].includes(k) ? html` class="bad"` : ""} href="${href}">${icon(actionIcons[k], 16)}<span>${label}</span><b>${n}</b></a></li>`
-    )}</ul>`
-  : html`<p class="ui-empty agency-dashboard-clear">${L(lang, "مفيش حاجة محتاجة متابعة دلوقتي.", "Nothing needs your attention right now.")}</p>` })}
+${todoCard(L(lang, "محتاج تتصرف", "Needs action"))}
 ${d.weekly && d.weekly.some(Boolean)
   ? UI.card({ title: L(lang, "تطوّر الليدز الجديدة", "New lead trends"), id: "weekly", sub: L(lang, "أسابيع سبت–جمعة · اختار أسبوع لعرض الليدز", "Sat–Fri weeks · select a week to see leads"), body: Charts.trendChart(d.weekly.map((value, i) => ({
     value, previous: d.trends.previous[i], label: `${d.weeklyRanges[i].label}${d.weeklyRanges[i].partial ? L(lang, " (جاري)", " (in progress)") : ""}`,
@@ -222,12 +236,13 @@ ${d.sources && d.sources.length
   : ""}
 ${leasesCard}
 </div>`],
-  [L(lang, "الفريق", "Team"), html`${UI.card({ title: from && to ? L(lang, `ترتيب البروكرز (${from} – ${to})`, `Leaderboard (${from} – ${to})`) : L(lang, `ترتيب البروكرز (آخر ${d.days} يوم)`, `Leaderboard (last ${d.days} days)`), id: "leaderboard", body: html`${d.board.length
-    ? html`${UI.table({ head: [L(lang, "البروكر", "Broker"), L(lang, "صفقات", "Deals"), L(lang, "العمولة", "Commission"), L(lang, "ليدز جديدة", "New leads"), L(lang, "مكالمات", "Contacted"), L(lang, "تحريك للأمام", "Moved forward"), L(lang, "معاينات", "Showings"), L(lang, "وحدات أضافها", "Units added"), L(lang, "وقت الرد", "Response time"), L(lang, "ليدز مفتوحين", "Open leads")], body: d.board.map((b, i) => html`<tr data-broker="${b.id}"><td class="primary"><span class="ui-person"><span class="ui-avatar ui-rank">${i + 1}</span><strong>${b.name}</strong></span></td><td class="num" data-label="${L(lang, "صفقات", "Deals")}">${b.deals}</td><td class="num" data-label="${L(lang, "العمولة", "Commission")}">${UI.amountBar(money(b.commission, lang), b.commission, maxCommission)}</td><td class="num" data-label="${L(lang, "ليدز جديدة", "New leads")}">${b.leads}</td><td class="num" data-label="${L(lang, "مكالمات", "Contacted")}">${b.contacted}</td><td class="num" data-label="${L(lang, "تحريك للأمام", "Moved forward")}">${b.forward}</td><td class="num" data-label="${L(lang, "معاينات", "Showings")}">${b.viewings}</td><td class="num" data-label="${L(lang, "وحدات أضافها", "Units added")}">${b.units}</td><td class="num" data-label="${L(lang, "وقت الرد", "Response time")}">${minutes(b.responseMin, lang)}</td><td class="num" data-label="${L(lang, "ليدز مفتوحين", "Open leads")}">${b.open}</td></tr>`) })}
+  [L(lang, "الفريق", "Team"), html`${Growth.teamsCard(d.commission?.teams, lang, { minutes, period: from && to ? `&from=${from}&to=${to}` : `&days=${d.days}` })}
+${UI.card({ title: from && to ? L(lang, `ترتيب البروكرز (${from} – ${to})`, `Leaderboard (${from} – ${to})`) : L(lang, `ترتيب البروكرز (آخر ${d.days} يوم)`, `Leaderboard (last ${d.days} days)`), id: "leaderboard", body: html`${d.board.length
+    ? html`${UI.table({ head: [L(lang, "البروكر", "Broker"), L(lang, "صفقات", "Deals"), L(lang, "العمولة", "Commission"), L(lang, "تحصيل متأخر", "Late collections"), L(lang, "ليدز جديدة", "New leads"), L(lang, "مكالمات", "Contacted"), L(lang, "تحريك للأمام", "Moved forward"), L(lang, "معاينات", "Showings"), L(lang, "وحدات أضافها", "Units added"), L(lang, "وقت الرد", "Response time"), L(lang, "ليدز مفتوحين", "Open leads")], body: d.board.map((b, i) => html`<tr data-broker="${b.id}"><td class="primary"><span class="ui-person"><span class="ui-avatar ui-rank">${i + 1}</span><strong>${b.name}</strong></span></td><td class="num" data-label="${L(lang, "صفقات", "Deals")}">${b.deals}</td><td class="num" data-label="${L(lang, "العمولة", "Commission")}">${UI.amountBar(money(b.commission, lang), b.commission, maxCommission)}</td><td class="num" data-label="${L(lang, "تحصيل متأخر", "Late collections")}">${b.late ? html`<a href="/app/commissions?kind=money&view=late&period=all&broker=${b.id}">${money(b.late, lang)}</a>` : "—"}</td><td class="num" data-label="${L(lang, "ليدز جديدة", "New leads")}">${b.leads}</td><td class="num" data-label="${L(lang, "مكالمات", "Contacted")}">${b.contacted}</td><td class="num" data-label="${L(lang, "تحريك للأمام", "Moved forward")}">${b.forward}</td><td class="num" data-label="${L(lang, "معاينات", "Showings")}">${b.viewings}</td><td class="num" data-label="${L(lang, "وحدات أضافها", "Units added")}">${b.units}</td><td class="num" data-label="${L(lang, "وقت الرد", "Response time")}">${minutes(b.responseMin, lang)}</td><td class="num" data-label="${L(lang, "ليدز مفتوحين", "Open leads")}">${b.open}</td></tr>`) })}
   <p class="muted ui-small">${L(lang, "الترتيب: الصفقات، بعدين العمولة، بعدين التحريك للأمام. بنحسب الوقت من وصول الليد لأول تواصل. المتوسط يعني نص الأوقات أقصر منه ونصها أطول.", "Ranked by deals, then commission, then moves forward. Response time = median from a lead arriving to its first contact.")}</p>`
     : html`<p class="muted">${L(lang, "مفيش نشاط في الفترة دي.", "No activity in this period.")}</p>`}` })}`],
   [L(lang, "العمولات", "Money"), html`<div class="agency-dashboard-overview">
-${UI.card({ title: L(lang, "ملخص العمولات", "Commission summary"), id: "money-summary", body: html`<p class="muted">${L(lang, "صفقات محسوبة", "Counted deals")}: <b>${d.deals.n}</b> · ${L(lang, "العمولة المسجلة", "Recorded commission")}: <b>${money(d.deals.commission, lang)}</b>${d.deals.expected ? html` · ${L(lang, "متوقع يتحصّل", "Expected")}: <b>${money(d.deals.expected, lang)}</b>` : ""}</p><p>${Kit.button({ href: dealsLink, label: L(lang, "عرض الصفقات", "View deals"), variant: "quiet", size: "sm" })} ${Kit.button({ href: "/app/commissions", label: L(lang, "العمولات", "Commissions"), variant: "quiet", size: "sm" })}</p>` })}
+${moneyCards}
 ${team}
 </div>`]
 ], { open, cls: "ui-owner-tabs ui-radio-tabs" })}
@@ -305,7 +320,7 @@ function register(web, { pool, page }) {
       Dash.recoverySummary(pool, req.session.broker, { since: recoveryRange.since, until: recoveryRange.until, brokerId: d.brokerId, teamLeadId: d.teamLeadId })
     ]);
     return page(req, res, { title: dashboardTitle(d, lang), nav: "dashboard", body: html`${agencyPage(d, lang, {
-      from, to, smartAttention, recovery,
+      from, to, smartAttention, recovery, owner: isAgencyOwner(req.session.broker),
       team: html`${targetsSection([...targets.values()], lang)}`,
       leasesCard: leaseEnds(leases || [], lang),
       open: 0,

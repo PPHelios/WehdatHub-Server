@@ -492,9 +492,10 @@ async function postponeCollection(pool, actor, dealId, balanceId, input = {}, no
   });
 }
 
+/** The agreed due date of one amount, or of every side of the deal when no amount is named (they are usually collected together). */
 async function setDueDate(pool, actor, dealId, { balanceId, dueOn } = {}) {
   if (!await canRecordMoney(pool, actor)) return { error: "forbidden" };
-  if (!isId(dealId) || !isId(balanceId) || !/^\d{4}-\d{2}-\d{2}$/.test(dueOn ?? "") ||
+  if (!isId(dealId) || (balanceId && !isId(balanceId)) || !/^\d{4}-\d{2}-\d{2}$/.test(dueOn ?? "") ||
       dueOn < "1900-01-01") return { error: "invalid", field: "dueOn" };
   const date = new Date(dueOn + "T00:00:00Z");
   if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== dueOn) return { error: "invalid", field: "dueOn" };
@@ -502,9 +503,10 @@ async function setDueDate(pool, actor, dealId, { balanceId, dueOn } = {}) {
     const deal = await lockDeal(db, actor, dealId);
     if (!deal) return { error: "not_found" };
     if (!["signed", "paid"].includes(deal.status)) return { error: "state" };
+    if (!balanceId) await require("./dealSides").ensureSideBalances(db, actor.agency_id, dealId);
     const { rowCount } = await db.query(
-      "UPDATE deal_money_balances SET due_on = $4, remind_on = NULL WHERE id = $1 AND agency_id = $2 AND deal_id = $3",
-      [balanceId, actor.agency_id, dealId, dueOn]
+      "UPDATE deal_money_balances SET due_on = $4, remind_on = NULL WHERE agency_id = $2 AND deal_id = $3 AND (id = $1 OR ($1::uuid IS NULL AND commission_id IS NULL))",
+      [balanceId || null, actor.agency_id, dealId, dueOn]
     );
     return rowCount ? { ok: true } : { error: "not_found" };
   });
@@ -758,6 +760,11 @@ async function dueFollowUps(db, actor, now = new Date()) {
   return rows.map((row) => `D-${String(row.ref).padStart(4, "0")}`);
 }
 
+// An owner's share with no rate of their own stays with the office, so it is never a payout (services/commissionView.js counts it the same way).
+const paidOut = (solo) => `EXISTS (SELECT 1 FROM brokers p WHERE p.id = a.broker_id AND p.agency_id = a.agency_id
+          AND NOT (lower(p.role) = 'owner' AND (${solo} OR (p.commission_rate_pct IS NULL AND a.exception_reason IS NULL))))`;
+const loneOwner = (actor) => actor.workspace?.mode === "solo";
+
 async function upcomingPayouts(db, actor) {
   const { rows } = await db.query(
     `SELECT d.ref, b.currency, a.scheduled_on::text,
@@ -774,10 +781,10 @@ async function upcomingPayouts(db, actor) {
          SELECT COALESCE(sum(amount_minor), 0) AS total FROM deal_money_entries
           WHERE balance_id = b.id AND kind = 'broker_payout' AND broker_id = a.broker_id AND voided_at IS NULL
        ) paid
-      WHERE a.agency_id = $1 AND a.broker_id = $2 AND a.earn_minor > paid.total
+      WHERE a.agency_id = $1 AND a.broker_id = $2 AND a.earn_minor > paid.total AND ${paidOut("$3::boolean")}
         AND d.status IN ('signed', 'paid')
       ORDER BY a.scheduled_on NULLS LAST, d.ref, b.id LIMIT 5`,
-    [actor.agency_id, actor.id]
+    [actor.agency_id, actor.id, loneOwner(actor)]
   );
   return rows.map((row) => ({
     ref: `D-${String(row.ref).padStart(4, "0")}`,
@@ -795,7 +802,7 @@ async function duePayouts(db, actor, now = new Date()) {
        JOIN deal_money_balances b ON b.id = a.balance_id AND b.agency_id = a.agency_id
        JOIN deals d ON d.id = b.deal_id AND d.agency_id = b.agency_id
        LEFT JOIN commissions c ON c.id = b.commission_id AND c.agency_id = b.agency_id
-      WHERE a.agency_id = $1 AND d.status IN ('signed', 'paid')
+      WHERE a.agency_id = $1 AND d.status IN ('signed', 'paid') AND ${paidOut("$3::boolean")}
         AND (a.scheduled_on IS NULL OR a.scheduled_on <= $2::date)
         AND floor(a.earn_minor::numeric * COALESCE(${DEVELOPER_COLLECTED}, (
           SELECT ${COLLECTED} FROM deal_money_entries e
@@ -805,7 +812,7 @@ async function duePayouts(db, actor, now = new Date()) {
           WHERE balance_id = b.id AND kind = 'broker_payout' AND broker_id = a.broker_id AND voided_at IS NULL
         )
       ORDER BY d.ref LIMIT 5`,
-    [actor.agency_id, today]
+    [actor.agency_id, today, loneOwner(actor)]
   );
   return rows.map((row) => `D-${String(row.ref).padStart(4, "0")}`);
 }

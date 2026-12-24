@@ -316,15 +316,21 @@ async function agencyDashboard(pool, manager, { webTrends = false, days = 30, fr
   const ds = [agencyId, since.toISOString(), until.toISOString()];
   const { rows: dealRows } = await pool.query(
     `SELECT count(*) FILTER (WHERE ${DealCounted.countedIn("d", "$2", "$3")})::int AS n,
-            coalesce(sum(d.commission_total) FILTER (WHERE ${DealCounted.countedIn("d", "$2", "$3")}), 0)::bigint AS commission,
-            coalesce(sum(d.price) FILTER (WHERE ${DealCounted.countedIn("d", "$2", "$3")}), 0)::bigint AS value,
-            -- expected: signed resale/rent not yet collected (not counted until fully paid)
-            coalesce(sum(d.commission_total - d.external_share) FILTER (WHERE d.status = 'signed' AND NOT d.finance_draft AND d.market IS DISTINCT FROM 'primary' AND d.signed_at >= $2 AND d.signed_at < $3), 0)::bigint AS expected
+            coalesce(sum(d.commission_total - d.external_share) FILTER (WHERE ${DealCounted.countedIn("d", "$2", "$3")}), 0)::bigint AS commission,
+            coalesce(sum(d.price) FILTER (WHERE ${DealCounted.countedIn("d", "$2", "$3")}), 0)::bigint AS value
        FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
        WHERE ${Vis.leads("l")} AND d.agency_id = $1${scope("d.closing_broker_id", ds)}`,
     ds
   );
-  const brokers = (await brokerActivity(pool, agencyId, { since, until })).filter((b) => !ids || (ids.includes(b.id) && b.id !== lead?.id)); // the board ranks the members, not their lead
+  const everyone = await brokerActivity(pool, agencyId, { since, until });
+  // Commission numbers for the dashboard pages (web and app): what came in, what is still owed, the months and the comparisons.
+  const money = webTrends ? await require("./commissionView").dashboard(pool, manager, { from: since, to: until, ids, now }) : null;
+  const Growth = require("./dashboardGrowth");
+  const [teams, ads] = webTrends && !ids
+    ? await Promise.all([mode === "agency" ? Growth.teams(pool, agencyId, { since, until, brokers: everyone, lateByBroker: money?.lateByBroker }) : [], Growth.ads(pool, manager, { since, until, now })])
+    : [[], null];
+  if (money) for (const b of everyone) b.late = money.lateByBroker.get(b.id) || 0;
+  const brokers = everyone.filter((b) => !ids || (ids.includes(b.id) && b.id !== lead?.id)); // the board ranks the members, not their lead
   const board = brokers
     .filter((b) => b.active || b.deals || b.leads)
     .sort((a, b) => b.deals - a.deals || b.commission - a.commission || b.forward - a.forward || b.contacted - a.contacted || a.name.localeCompare(b.name));
@@ -349,7 +355,7 @@ async function agencyDashboard(pool, manager, { webTrends = false, days = 30, fr
   const pd = [agencyId, prevSince.toISOString(), prevUntil.toISOString()];
   const { rows: prevDealRows } = await pool.query(
     `SELECT count(*) FILTER (WHERE ${DealCounted.countedIn("d", "$2", "$3")})::int AS n,
-            coalesce(sum(d.commission_total) FILTER (WHERE ${DealCounted.countedIn("d", "$2", "$3")}), 0)::bigint AS commission
+            coalesce(sum(d.commission_total - d.external_share) FILTER (WHERE ${DealCounted.countedIn("d", "$2", "$3")}), 0)::bigint AS commission
        FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
        WHERE ${Vis.leads("l")} AND d.agency_id = $1${scope("d.closing_broker_id", pd)}`,
     pd
@@ -380,7 +386,7 @@ async function agencyDashboard(pool, manager, { webTrends = false, days = 30, fr
     const counted = DealCounted.countedAt("d");
     const { rows } = await pool.query(
       `SELECT ${weekBucket(counted)} AS wk,
-              count(*)::int AS deals, coalesce(sum(d.commission_total), 0)::bigint AS commission, 0 AS units
+              count(*)::int AS deals, coalesce(sum(d.commission_total - d.external_share), 0)::bigint AS commission, 0 AS units
          FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
         WHERE d.agency_id = $1 AND ${Vis.leads("l")} AND ${DealCounted.counted("d")} AND ${counted} >= $2 AND ${counted} < $3${scope("d.closing_broker_id", params)}
         GROUP BY 1
@@ -481,7 +487,8 @@ async function agencyDashboard(pool, manager, { webTrends = false, days = 30, fr
     overdueViewings,
     noAnswer,
     units: units[0],
-    deals: { n: dealRows[0].n, commission: Number(dealRows[0].commission), expected: Number(dealRows[0].expected), value: Number(dealRows[0].value) },
+    deals: { n: dealRows[0].n, commission: Number(dealRows[0].commission), expected: money?.estimates.owed ?? 0, value: Number(dealRows[0].value) },
+    ...(money ? { commission: { summary: money.summary, estimates: money.estimates, counts: money.counts, noRate: money.noRate, late: money.late, months: money.months, teams, ads } } : {}),
     leads,
     conversion: { total: leads, won: cohortWon, rate: cohortConversion },
     previous,

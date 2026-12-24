@@ -19,7 +19,7 @@ const C = require("../domain/commissionTracker");
 const P = require("../domain/commissionPeriod");
 const Authz = require("../lib/authz");
 const Router = require("../domain/assistantRouter");
-const { isId } = require("../lib/dealScope");
+const { isId, teamIds } = require("../lib/dealScope");
 
 const PAGE = 20;
 const CODE = { forbidden: 403, not_found: 404, conflict: 409, unit_conflict: 409, status_backwards: 403, confirm_reopen: 409 };
@@ -225,10 +225,15 @@ function register(api, { pool }) {
     res.json({ kind, period: range.period, items: out.rows.map(withCloserAvatar), total: out.total, totals: out.totals, byDeveloper: out.byDeveloper || [], statuses: C.STATUSES });
   });
 
-  // The money view (for those who record money): owed to the office, collected in the period, owed to brokers, developer claims.
+  // The money view (for those who record money): owed to the office, collected in the period, owed to brokers, developer claims;
+  // `current` is the five numbers and the deals behind the one picked with ?view= (owed, late, collected, payout, office).
   api.get("/commissions/money", async (req, res) => {
-    const range = P.periodRange(req.query.period, req.query.at);
-    const out = await Sides.moneyView(pool, req.session.broker, { from: range.from, to: range.to });
+    const range = P.pickedRange(req.query);
+    const actor = req.session.broker;
+    const brokerId = Authz.isManager(actor) && isId(req.query.broker) ? req.query.broker : null;
+    const teamLeadId = Authz.isManager(actor) && !brokerId && isId(req.query.team) ? req.query.team : null;
+    const ids = brokerId ? [brokerId] : teamLeadId ? await teamIds(pool, actor.agency_id, teamLeadId) : null;
+    const out = await Sides.moneyView(pool, actor, { from: range.from, to: range.to, view: req.query.view, ids, page: Math.max(0, parseInt(req.query.page, 10) || 0) });
     if (out.error) return fail(res, out);
     return res.json({ period: range.period, at: range.at, prevAt: range.prevAt, nextAt: range.nextAt, ...out });
   });

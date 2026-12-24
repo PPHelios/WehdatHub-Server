@@ -1,4 +1,5 @@
-// web/routes/commissions.js — The commissions tab on the web. Two lists: Resale (the commission on each deal, from the
+// web/routes/commissions.js — The commissions tab on the web. For those who record money it opens on the five commission numbers and
+// the deals behind each (web/views/commissionMoney.js). Two more lists: Resale (the commission on each deal, from the
 // deals' own money) and Developers (the developer commission tracker, Release A, C8). Both can be narrowed to a period
 // (month, week or all, Cairo calendar), and managers can narrow them to one broker or to a team. Paged 20 at a time.
 // Managers: every commission by state (overdue first), one commission's moves (claimable, claim with invoice number and
@@ -11,12 +12,12 @@ const Stages = require("../../domain/leadStages");
 const Commissions = require("../../services/commissions");
 const Deals = require("../../services/deals");
 const DealMoney = require("../../services/dealMoney");
-const Sides = require("../../services/dealSides");
-const { decimalAmount } = require("../../domain/dealMoney");
+const CommissionView = require("../../services/commissionView");
+const MoneyView = require("../views/commissionMoney");
 const C = require("../../domain/commissionTracker");
 const Commission = require("../../domain/commission");
 const P = require("../../domain/commissionPeriod");
-const { isManager, isTeamLead } = require("../../lib/authz");
+const { isManager, isTeamLead, isAgencyOwner } = require("../../lib/authz");
 const { isId, teamIds } = require("../../lib/dealScope");
 const { html, isBlankFigure } = require("../html");
 const Ui = require("../views/ui");
@@ -128,25 +129,29 @@ function register(web, { pool, page }) {
     const manager = isManager(actor);
     const lead = isTeamLead(actor);
     const operator = await DealMoney.canRecordMoney(pool, actor);
-    const kind = req.query.kind === "developers" ? "developers" : req.query.kind === "money" && operator ? "money" : "resale";
+    const kind = req.query.kind === "developers" ? "developers" : operator && req.query.kind !== "resale" ? "money" : "resale";
     // Overdue and claimable developer commissions are old by nature: that tab starts on "all", like the app.
-    const range = P.periodRange(req.query.period ?? (kind === "developers" ? "all" : undefined), req.query.at);
+    const range = P.pickedRange({ ...req.query, period: req.query.period ?? (kind === "developers" ? "all" : undefined) });
+    const custom = range.period === "custom" ? { from: range.fromDay, to: range.toDay } : null;
     const brokerId = (manager || lead) && isId(req.query.broker) ? req.query.broker : null;
     const teamLeadId = manager && !brokerId && isId(req.query.team) ? req.query.team : null;
     const status = kind === "developers" && C.STATUSES.includes(req.query.status) ? req.query.status : null;
     const overdue = kind === "developers" && req.query.overdue === "1";
+    const moneyView = kind === "money" ? String(req.query.view || "owed") : null;
     const pageNo = Math.max(0, parseInt(req.query.page, 10) || 0);
     const scope = { brokerId, teamLeadId, from: range.from, to: range.to, page: pageNo, size: PAGE };
 
-    const view = kind === "money" ? await Sides.moneyView(pool, actor, { from: range.from, to: range.to }) : null;
+    const ids = brokerId ? [brokerId] : teamLeadId ? await teamIds(pool, actor.agency_id, teamLeadId) : null;
+    const view = kind === "money" ? await CommissionView.view(pool, actor, { view: moneyView, from: range.from, to: range.to, ids, page: pageNo }) : null;
     const { rows: shown, total, totals } =
       kind === "money"
-        ? { rows: [], total: 0, totals: {} }
+        ? { rows: [], total: view.dealsTotal, totals: {} }
         : kind === "resale"
         ? await Deals.resaleCommissions(pool, actor, scope)
         : await Commissions.pageCommissions(pool, actor, { status, overdue, ...scope });
     const people = await commissionPeople(pool, actor);
-    const f = { kind, period: range.period, at: range.at, broker: brokerId, team: teamLeadId, status, overdue: overdue ? "1" : null };
+    const f = { kind, period: range.period, at: range.at, broker: brokerId, team: teamLeadId, status, overdue: overdue ? "1" : null, view: view?.view, ...custom };
+    const pageSize = view ? view.pageSize : PAGE;
     const link = (over) => `/app/commissions${qs({ ...f, page: pageNo, ...over })}`;
     const amountLabel = manager && !brokerId && !teamLeadId
       ? L(lang, "العمولة", "Commission")
@@ -156,27 +161,27 @@ function register(web, { pool, page }) {
           ? L(lang, "نصيب الفريق", "Team share")
           : L(lang, "نصيبك", "Your share");
     const periodName = { month: L(lang, "شهر", "Month"), week: L(lang, "أسبوع", "Week"), all: L(lang, "الكل", "All time") };
-    const pager = total > PAGE
-      ? html`<p class="row finance-pagination" data-pager>${pageNo > 0 ? Kit.button({ href: link({ page: pageNo - 1 }), variant: "quiet", size: "sm", label: L(lang, "→ الأحدث", "← Newer") }) : ""} <span class="muted">${pageNo + 1} / ${Math.ceil(total / PAGE)}</span> ${pageNo < Math.ceil(total / PAGE) - 1 ? Kit.button({ href: link({ page: pageNo + 1 }), variant: "quiet", size: "sm", label: L(lang, "الأقدم ←", "Older →") }) : ""}</p>`
+    const pager = total > pageSize
+      ? html`<p class="row finance-pagination" data-pager>${pageNo > 0 ? Kit.button({ href: link({ page: pageNo - 1 }), variant: "quiet", size: "sm", label: L(lang, "→ الأحدث", "← Newer") }) : ""} <span class="muted">${pageNo + 1} / ${Math.ceil(total / pageSize)}</span> ${pageNo < Math.ceil(total / pageSize) - 1 ? Kit.button({ href: link({ page: pageNo + 1 }), variant: "quiet", size: "sm", label: L(lang, "الأقدم ←", "Older →") }) : ""}</p>`
       : "";
 
     const filterArgs = { action: "/app/commissions", cls: "commission-filter", data: { "commission-filter": "" },
-      hidden: { kind, period: range.period, ...(status ? { status } : {}), ...(overdue ? { overdue: "1" } : {}) },
+      hidden: { kind, period: range.period, ...custom, ...(status ? { status } : {}), ...(overdue ? { overdue: "1" } : {}), ...(view ? { view: view.view } : {}) },
       fields: [
-        ...(range.period !== "all" ? [Ui.field(range.period === "week" ? L(lang, "يوم في الأسبوع", "A day in the week") : L(lang, "يوم في الشهر", "A day in the month"), html`<input type="date" name="at" dir="ltr" value="${range.at}">`)] : []),
+        ...(range.prevAt ? [Ui.field(range.period === "week" ? L(lang, "يوم في الأسبوع", "A day in the week") : L(lang, "يوم في الشهر", "A day in the month"), html`<input type="date" name="at" dir="ltr" value="${range.at}">`)] : []),
         ...(manager || lead ? [Ui.field(L(lang, "الزميل", "Broker"), html`<select name="broker"><option value="">${L(lang, "الكل", "All")}</option>${people.brokers.map((b) => html`<option value="${b.id}"${b.id === brokerId ? " selected" : ""}>${b.name}</option>`)}</select>`)] : []),
         ...(manager ? [Ui.field(L(lang, "الفريق", "Team"), html`<select name="team"><option value="">${L(lang, "الكل", "All")}</option>${people.teams.map((t) => html`<option value="${t.id}"${t.id === teamLeadId ? " selected" : ""}>${t.name}</option>`)}</select>`)] : [])
       ], submit: L(lang, "اعرض", "Show") };
     const filters = filterArgs.fields.length ? Ui.filterBar(filterArgs) : "";
 
     const kindNav = Ui.tabBar(L(lang, "نوع العمولة", "Commission type"), [
-      ...(operator ? [[link({ kind: "money", status: null, overdue: null, broker: null, team: null, page: 0 }), html`${icon("money", 17)} ${L(lang, "التحصيل والصرف", "Collections & payouts")}`, kind === "money", { "commission-kind": "money" }]] : []),
-      [link({ kind: "resale", status: null, overdue: null, page: 0 }), html`${icon("deal", 17)} ${L(lang, "ريسيل", "Resale")}`, kind === "resale", { "commission-kind": "resale" }],
-      [link({ kind: "developers", page: 0 }), html`${icon("building", 17)} ${L(lang, "برايمري (المطورين)", "Developers")}`, kind === "developers", { "commission-kind": "developers" }]
+      ...(operator ? [[link({ kind: "money", status: null, overdue: null, page: 0 }), html`${icon("money", 17)} ${L(lang, "التحصيل والصرف", "Collections & payouts")}`, kind === "money", { "commission-kind": "money" }]] : []),
+      [link({ kind: "resale", status: null, overdue: null, view: null, page: 0 }), html`${icon("deal", 17)} ${L(lang, "ريسيل", "Resale")}`, kind === "resale", { "commission-kind": "resale" }],
+      [link({ kind: "developers", view: null, page: 0 }), html`${icon("building", 17)} ${L(lang, "برايمري (المطورين)", "Developers")}`, kind === "developers", { "commission-kind": "developers" }]
     ]);
     const periodNav = html`<div class="ui-toolbar commission-period"><nav class="ui-seg" data-seg data-commission-period aria-label="${L(lang, "الفترة", "Period")}">
-  ${["month", "week", "all"].map((v) => html`<a href="${link({ period: v, page: 0 })}"${v === range.period ? html` aria-current="page"` : ""}>${periodName[v]}</a>`)}
-  </nav>${range.period !== "all" ? html`<div class="row commission-range">${Kit.button({ href: link({ at: range.prevAt, page: 0 }), variant: "quiet", size: "sm", label: L(lang, "→", "←"), attrs: { "aria-label": L(lang, "السابق", "Previous") } })}<bdi dir="ltr">${range.fromDay} – ${range.toDay}</bdi>${Kit.button({ href: link({ at: range.nextAt, page: 0 }), variant: "quiet", size: "sm", label: L(lang, "←", "→"), attrs: { "aria-label": L(lang, "التالي", "Next") } })}</div>` : ""}</div>`;
+  ${["month", "week", "all"].map((v) => html`<a href="${link({ period: v, from: null, to: null, page: 0 })}"${v === range.period ? html` aria-current="page"` : ""}>${periodName[v]}</a>`)}
+  </nav>${range.period !== "all" ? html`<div class="row commission-range">${range.prevAt ? Kit.button({ href: link({ at: range.prevAt, page: 0 }), variant: "quiet", size: "sm", label: L(lang, "→", "←"), attrs: { "aria-label": L(lang, "السابق", "Previous") } }) : ""}<bdi dir="ltr">${range.fromDay} – ${range.toDay}</bdi>${range.nextAt ? Kit.button({ href: link({ at: range.nextAt, page: 0 }), variant: "quiet", size: "sm", label: L(lang, "←", "→"), attrs: { "aria-label": L(lang, "التالي", "Next") } }) : ""}</div>` : ""}</div>`;
 
     const figure = (label, value) => isBlankFigure(value) ? "" : Ui.kpi({ label, value });
     const fxRates = Object.entries(totals?.appliedRates || {});
@@ -196,27 +201,10 @@ function register(web, { pool, page }) {
   </article>`)}</div>${pager}`
   : guidedEmpty({ symbol: "money", title: totals?.expected > 0 || totals?.outstandingAll > 0 ? L(lang, "لسه مفيش صفقات اتحصّلت بالكامل في الفترة دي.", "No deals have been fully collected in this period yet.") : L(lang, "مفيش صفقات في الفترة دي.", "No deals in this period."), text: L(lang, "العمولة بتظهر لما تسجّل صفقة من صفحة الليد، وتتحسب لما الصفقة تتمضي أو تتحصّل.", "Commission shows once you record a deal from a lead, and counts when the deal is signed or collected."), href: "/app/deals", label: L(lang, "روح للصفقات", "Go to deals") })}</section>`;
 
-    const payers = { client: L(lang, "الليد", "Client"), buyer: L(lang, "المشتري", "Buyer"), seller: L(lang, "البائع", "Seller"), developer: L(lang, "المطور", "Developer"), other: L(lang, "جهة أخرى", "Other") };
-    const minor = (totalsByCurrency) => {
-      const parts = Object.entries(totalsByCurrency || {}).filter(([, m]) => BigInt(m) !== 0n).map(([currency, m]) => `${decimalAmount(m, currency)} ${currency}`);
-      return parts.length ? html`<bdi dir="ltr">${parts.join(" + ")}</bdi>` : html`<bdi dir="ltr">0</bdi>`;
-    };
-    const moneyBody = view ? html`<section class="ui-kpis ui-kpis-wrap ui-metrics" data-money-totals>
-  ${Ui.kpi({ label: L(lang, "للشركة عند الليدز", "Owed to the office"), value: minor(view.totals.owed) })}
-  ${Ui.kpi({ label: range.period === "all" ? L(lang, "اتحصل", "Collected") : L(lang, "اتحصل في الفترة", "Collected in period"), value: minor(view.totals.collected) })}
-  ${Ui.kpi({ label: L(lang, "للبروكرز عند الشركة", "Owed to brokers"), value: minor(view.totals.brokers) })}
-  ${Ui.kpi({ label: L(lang, "مطالبات المطورين", "Developer claims"), value: minor(view.totals.developers) })}
-</section>
-${view.brokers.length ? html`<section class="ui-card" data-money-brokers><div class="ui-card-head"><h2>${L(lang, "المستحق لكل بروكر", "Owed to each broker")}</h2></div>
-  ${Ui.recordFacts(view.brokers.map((b) => [b.name, minor(b.owed)]))}</section>` : ""}
-<section class="commission-list">${view.rows.length
-  ? html`<div class="finance-grid">${view.rows.map((r) => html`<article class="finance-record ui-card" data-money-row="${r.dealId}">
-    <header class="row between finance-record-head"><div><span class="ui-card-sub" dir="ltr">${Deals.refLabel(r.ref)}</span><h3 dir="auto">${r.client || dash}</h3></div><span class="ui-dot warn">${payers[r.payer] || r.payer}</span></header>
-    ${Ui.kpi({ label: L(lang, "المتبقي", "Outstanding"), value: minor({ [r.currency]: r.outstanding_minor }) })}
-    ${Ui.recordFacts([[L(lang, "متفق عليه", "Agreed"), minor({ [r.currency]: r.agreed_minor })], [L(lang, "اتحصل", "Collected"), minor({ [r.currency]: r.collected_minor })], [L(lang, "ميعاد التحصيل", "Due"), html`<bdi dir="ltr">${r.due_on || dash}</bdi>`]])}
-    ${Kit.button({ href: `/app/deals/${Deals.refLabel(r.ref)}#deal-money`, variant: "quiet", cls: "finance-record-action", icon: "money", label: L(lang, "سجل التحصيل", "Record collection") })}
-  </article>`)}</div>`
-  : guidedEmpty({ symbol: "money", title: L(lang, "مفيش فلوس متأخرة عند حد.", "Nothing is owed to the office."), text: L(lang, "الصفقات الموقعة بتظهر هنا لحد ما عمولتها تتحصل.", "Signed deals show here until their commission is collected."), href: "/app/deals", label: L(lang, "روح للصفقات", "Go to deals") })}</section>` : "";
+    const back = view ? link({}) : "";
+    const done = req.query.done === "1" ? Kit.notice({ tone: "ok", text: L(lang, "اتحفظ.", "Saved.") })
+      : req.query.done === "0" ? Kit.notice({ tone: "bad", text: L(lang, "ما اتحفظش. حد ممكن يكون سجّلها قبلك؛ راجع الصفقة وجرّب تاني.", "Not saved. Someone may have recorded it first; check the deal and try again.") }) : "";
+    const moneyBody = view ? html`${done}${MoneyView.body(view, { lang, solo: actor.workspace?.mode === "solo", link: (v) => link({ view: v, page: 0 }), csrf: req.session.csrf, back, manager, owner: isAgencyOwner(actor), pager })}` : "";
 
     const developersBody = html`${manager && [totals.expected, totals.claimed, totals.paid, totals.outstanding, totals.overdue].some(Number) ? html`<section class="ui-kpis ui-kpis-wrap ui-metrics" data-commission-totals>
   ${figure(L(lang, "متوقع", "Expected"), money(totals.expected, lang))}
@@ -245,9 +233,25 @@ ${manager && shown.length ? html`<nav class="finance-statements" aria-label="${L
       body: html`${Ui.pageHeading({ title: pageTitle, glyph: "money" })}
 ${kindNav}
 ${periodNav}
-${kind === "money" ? "" : filters}
+${filters}
 ${kind === "money" ? moneyBody : kind === "resale" ? resaleBody : developersBody}`
     });
+  });
+
+  // A payment or a due date recorded from a card of the money view; back to the same list after it.
+  web.post("/commissions/money/:ref", async (req, res, next) => {
+    const lang = langOf(req);
+    const actor = req.session.broker;
+    const back = /^\/app\/commissions(\?[\w=&%.:-]*)?$/.test(req.body.back || "") ? req.body.back : "/app/commissions?kind=money";
+    const deal = await DealMoney.moneyDeal(pool, actor, req.params.ref);
+    if (!deal) return next();
+    const action = String(req.body.moneyAction || "");
+    if (!["receive_all", "collect", "set_due_date"].includes(action)) return res.status(422).type("text/plain").send(ErrorText.ofOrGeneric("invalid", lang));
+    const out = await DealMoney.command(pool, actor, deal.id, { ...req.body, action });
+    if (out.error === "forbidden") return forbidden(req, res);
+    const url = new URL(back, "http://local");
+    url.searchParams.set("done", out.ok ? "1" : "0");
+    return res.redirect(303, `${url.pathname}${url.search}`);
   });
 
   web.get("/commissions/developers/:id", async (req, res, next) => {

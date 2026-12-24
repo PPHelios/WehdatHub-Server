@@ -68,7 +68,7 @@ const PAGES = [
   ["broker", "leads", "/app/leads", 16],
   ["broker", "lead", "/app/leads/L-0001", 23],
   ["admin", "home (manager)", "/app/", 48],
-  ["admin", "dashboard", "/app/dashboard", 63],
+  ["admin", "dashboard", "/app/dashboard", 69], // +6, fixed: commission numbers, monthly trend, team comparison, ad spend
   ["broker", "app home", "/api/v1/today/home", 62],
   ["broker", "app today", "/api/v1/today", 21],
   ["broker", "app units", "/api/v1/units", 9],
