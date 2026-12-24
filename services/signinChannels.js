@@ -13,7 +13,8 @@ const waNumber = (config = getConfig()) => (config.whatsapp.enabled ? Phone.norm
 /** { whatsapp, telegram, any }. With neither, the CRM owner is alerted (at most once an hour). */
 async function channels(pool, { config = getConfig(), now = new Date() } = {}) {
   const whatsapp = Boolean(waNumber(config)) && (await WaUsage.authAvailable(pool, { now }));
-  const telegram = Boolean(TgLink.startLink(config.telegram.botUsername, "x"));
+  // Staging sends nothing, but the test account signs in by number with the fixed code (lib/staging.js).
+  const telegram = require("../lib/staging").isStaging() || Boolean(TgLink.startLink(config.telegram.botUsername, "x"));
   const any = whatsapp || telegram;
   if (!any && (await RateLimit.hit(pool, "signin_channels_down", { limit: 1, windowSec: 3600 })).allowed) {
     require("../lib/errorReports").alertOwner("⚠️ Nobody can sign up or get a sign-in code: WhatsApp and Telegram are both off.").catch(() => {});

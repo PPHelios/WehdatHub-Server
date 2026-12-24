@@ -67,3 +67,14 @@ test("each site links to the other", () => {
   expect(Links.otherSiteUrl({ STAGING: "true", PUBLIC_BASE_URL: "https://staging.example.com" })).toBe("https://example.com");
   expect(Links.otherSiteUrl({})).toBeNull();
 });
+
+test("sign-in by number stays open on staging, where nothing is sent", async () => {
+  const { channels } = require("../../services/signinChannels");
+  const before = process.env.STAGING;
+  process.env.STAGING = "true";
+  try {
+    expect(await channels(h.pool, { config: { whatsapp: { enabled: false }, telegram: { botUsername: "" } } })).toMatchObject({ telegram: true, any: true });
+  } finally {
+    if (before === undefined) delete process.env.STAGING; else process.env.STAGING = before;
+  }
+});
