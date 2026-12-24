@@ -33,8 +33,8 @@ const { screenName } = require("./landing/story");
 const LANDING_SCREENS = ["units", "projects", "dashboard", "web", "team", "targets", "stock", "campaigns", "platform", "campaign-table", "week", "broker"];
 const LANDING_PAGES = ["dashboard", "board", "campaigns", "commissions"];
 const FILES = {
-  // The app and website mocks both landing pages share, and the new page at /new.
-  ...Object.fromEntries(["kit.js", "kit.css", "new.js", "new.css", ...LANDING_PAGES.flatMap(name => ["ar", "en"].map(lang => `web-${name}-${lang}.html`))].map(name =>
+  // The app and website mocks of the landing page.
+  ...Object.fromEntries(["kit.js", "kit.css", ...LANDING_PAGES.flatMap(name => ["ar", "en"].map(lang => `web-${name}-${lang}.html`))].map(name =>
     [`landing/${name}`, path.join(STATIC_DIR, "landing", name)])),
   // The public landing page at / (web/routes/landing.js): its own stylesheet, script and theme bootstrap; fonts are the shared ones above.
   ...Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`landing/unit-${i}.webp`, path.join(STATIC_DIR, "landing", `unit-${i}.webp`)])),
@@ -210,7 +210,7 @@ function loadAssets() {
   files["icons.svg"] = { body: sprite, type: TYPES[".svg"], hash: hash(sprite) };
   // brand.css is folded into app.css: one stylesheet request, tokens and faces first.
   const brand = Buffer.from(cssTokens() + ARROWS + Object.entries(FONT_RANGES).map(face).join(""));
-  for (const name of ["app.css", "landing/site.css", "landing/new.css"]) {
+  for (const name of ["app.css", "landing/site.css"]) {
     const merged = Buffer.concat([brand, files[name].body]);
     files[name] = { body: merged, type: TYPES[".css"], hash: hash(merged) };
   }
