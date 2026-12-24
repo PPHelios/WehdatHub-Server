@@ -26,6 +26,7 @@ const { html } = require("../html");
 const { icon, MARK } = require("../icons");
 const { phoneField } = require("../views/phoneHelp");
 const { isDemoBroker } = require("../../lib/testRole");
+const Staging = require("../../lib/staging");
 
 
 const tooMany = (page, req, res, gate) => {
@@ -150,6 +151,7 @@ function register(web, { pool, page }) {
   // Asking for a link on the web: the answer is the same whether or not the number is registered.
   web.post("/login", S.noStore, async (req, res) => {
     if (!S.verifyPreToken(req)) return S.staleToken(req, res);
+    if (Staging.isStaging()) req.body.mode = "code"; // staging sends nothing: the fixed code is typed on the next step
     const ipGate = await RateLimit.hit(pool, `login_request:ip:${req.ip}`, RateLimit.LIMITS.loginRequestIp);
     if (!ipGate.allowed) return tooMany(page, req, res, ipGate);
     const phone = Onboarding.normalizeEgyptMobile(req.body.phone) || String(req.body.phone || "").replace(/\D/g, "");
@@ -207,7 +209,7 @@ function register(web, { pool, page }) {
       return page(req, res, {
         title: L(req.lang, "الكود", "Code"),
         langSwitch: true,
-        body: codeForm({ pre, next: S.safeNext(req.body.next), phone, requestId, lang: req.lang, message: L(req.lang, "لو الرقم ده مسجل، الكود هيوصلك على تيليجرام خلال دقيقة.", "If this number is registered, the code reaches you on Telegram within a minute.") })
+        body: codeForm({ pre, next: S.safeNext(req.body.next), phone, requestId, lang: req.lang, message: Staging.isStaging() ? L(req.lang, "اكتب كود الاختبار.", "Type your staging code.") : L(req.lang, "لو الرقم ده مسجل، الكود هيوصلك على تيليجرام خلال دقيقة.", "If this number is registered, the code reaches you on Telegram within a minute.") })
       });
     }
     const pre = S.issuePreToken(req, res);

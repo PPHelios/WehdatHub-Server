@@ -57,6 +57,7 @@ const FILES = {
   // Unsaved-changes bar for forms marked data-savebar (Settings).
   "saveBar.js": path.join(STATIC_DIR, "saveBar.js"),
   "voice.js": path.join(STATIC_DIR, "voice.js"),
+  "staging.js": path.join(STATIC_DIR, "staging.js"),
   // WhatsApp post import: the chat parser and matcher are the server's own pure files, run in the browser too.
   "zipread.js": path.join(STATIC_DIR, "zipread.js"),
   "chatparse.js": path.join(__dirname, "..", "domain", "chatParse.js"),

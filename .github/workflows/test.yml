@@ -11,7 +11,8 @@ name: tests
 
 on:
   push:
-    branches: ["main"]
+    # A push to staging is tested and then deployed to the staging site.
+    branches: ["main", "staging"]
     paths-ignore:
       - "docs/**"
       - "**.md"
@@ -28,7 +29,7 @@ permissions:
 concurrency:
   group: tests-${{ github.ref }}
   # Runs on main are never cancelled, so every commit that lands on main keeps its own result.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/staging' }}
 
 jobs:
   changes:
@@ -181,5 +182,23 @@ jobs:
           git fetch --quiet origin main
           if ! git diff --quiet "$GITHUB_SHA" origin/main -- . ':(exclude)docs/**' ':(exclude)**.md'; then
             echo "Newer code is on main; leaving the deploy to its run."; exit 0
+          fi
+          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $TOKEN" "$DEPLOY_URL"
+
+  # The staging site (docs/staging.md), after the tests passed on the staging branch. Needs COOLIFY_STAGING_DEPLOY_URL (the
+  # staging app's deploy webhook) and COOLIFY_TOKEN. Without them it does nothing.
+  deploy-staging:
+    needs: [test, browser]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/staging' && needs.test.result == 'success' && (needs.browser.result == 'success' || needs.browser.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask Coolify to deploy staging
+        env:
+          DEPLOY_URL: ${{ secrets.COOLIFY_STAGING_DEPLOY_URL }}
+          TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          if [ -z "$DEPLOY_URL" ] || [ -z "$TOKEN" ]; then
+            echo "::warning::Staging deploy secrets are not set; nothing was deployed from here."; exit 0
           fi
           curl --fail --silent --show-error -X POST -H "Authorization: Bearer $TOKEN" "$DEPLOY_URL"

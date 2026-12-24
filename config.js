@@ -83,14 +83,16 @@ function httpsUrl(raw) {
  */
 function loadConfig(env = process.env) {
   const isProd = env.NODE_ENV === "production";
+  // The staging copy (lib/staging.js) sends nothing: no WhatsApp, Telegram or push, whatever variables were copied over.
+  const staging = String(env.STAGING || "").trim().toLowerCase() === "true";
   // Until PUBLIC_BASE_URL is set, Render's own https://<service>.onrender.com address is used.
   const baseUrl = String(env.PUBLIC_BASE_URL || "").trim() || String(env.RENDER_EXTERNAL_URL || "").trim();
 
   // WhatsApp is on unless WHATSAPP_ENABLED says false/0/off/no; switched off, its variables aren't required.
-  const whatsappEnabled = !/^(false|0|off|no)$/i.test(String(env.WHATSAPP_ENABLED || "").trim());
+  const whatsappEnabled = !staging && !/^(false|0|off|no)$/i.test(String(env.WHATSAPP_ENABLED || "").trim());
 
   if (isProd) {
-    const required = REQUIRED_IN_PRODUCTION.filter((k) => whatsappEnabled || !k.startsWith("WHATSAPP_"));
+    const required = REQUIRED_IN_PRODUCTION.filter((k) => (whatsappEnabled || !k.startsWith("WHATSAPP_")) && !(staging && /^(WEB_PUSH_|LEAD_HASH_KEY)/.test(k)));
     const missing = required.filter((k) => !String(k === "PUBLIC_BASE_URL" ? baseUrl : env[k] || "").trim());
     if (missing.length) {
       throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
@@ -141,7 +143,7 @@ function loadConfig(env = process.env) {
     },
     // Telegram bot (Release 3T): on when the token is set; the webhook refuses everything without the secret.
     telegram: {
-      enabled: Boolean(String(env.TELEGRAM_BOT_TOKEN || "").trim()),
+      enabled: !staging && Boolean(String(env.TELEGRAM_BOT_TOKEN || "").trim()),
       webhookSecret: env.TELEGRAM_WEBHOOK_SECRET || "",
       botUsername: String(env.TELEGRAM_BOT_USERNAME || "").replace(/^@/, "").trim()
     },
@@ -181,7 +183,7 @@ function loadConfig(env = process.env) {
     // AES-256-GCM key (32 bytes, base64) for Facebook Page tokens at rest (lib/secretBox.js); outside production a test key is used.
     security: { tokenEncryptionKey: env.TOKEN_ENCRYPTION_KEY || "" },
     leads: {
-      hashKey: env.LEAD_HASH_KEY || (isProd ? "" : "dev-only-lead-hash-key")
+      hashKey: env.LEAD_HASH_KEY || (staging ? "staging-sample-data-hash-key" : isProd ? "" : "dev-only-lead-hash-key")
     },
     // The public support address (legal pages); kept here so no route hardcodes the site's host (tests/unit/slug-links.test.js).
     supportEmail: "support@wehdathub.com",
@@ -191,10 +193,10 @@ function loadConfig(env = process.env) {
       subject: env.WEB_PUSH_SUBJECT || "mailto:support@wehdathub.com"
     },
     // Alerts to the mobile app (lib/channels/apppush.js): the Firebase service account JSON (FIREBASE_SERVICE_ACCOUNT). Empty = off.
-    appPush: { serviceAccount: appPushAccount.account, unreadable: appPushAccount.unreadable },
+    appPush: { serviceAccount: staging ? null : appPushAccount.account, unreadable: appPushAccount.unreadable },
     // Error alerts to the owner (lib/errorReports.js): a Telegram message through the bot, to the owner's chat.
     alerts: {
-      telegramToken: env.TELEGRAM_BOT_TOKEN || "",
+      telegramToken: staging ? "" : env.TELEGRAM_BOT_TOKEN || "",
       telegramChatId: String(env.ALERT_TELEGRAM_CHAT_ID || "").trim(),
       everyMin: Math.max(1, int(env.ALERT_EVERY_MIN, 60))
     },

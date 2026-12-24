@@ -46,6 +46,8 @@ function createApp({ pool, config = getConfig(), jobs, tapGuard = TapGuard.creat
 
   const app = express();
   app.disable("x-powered-by");
+  // Search engines never list the staging copy.
+  if (require("./lib/staging").isStaging()) app.use((_req, res, next) => { res.set("X-Robots-Tag", "noindex, nofollow"); next(); });
   // Smaller pages and downloads over slow mobile connections (images and other already-compressed types are skipped by default).
   app.use(require("compression")());
   // Timing for every route (web, public pages, mobile API, webhook): slow pages and per-route counts.
@@ -292,6 +294,8 @@ async function start() {
 
 
   await Credits.refresh(pool).catch((err) => console.warn("Plans load failed, using the starting copy:", err.message));
+  // Staging: an empty database gets the sample office (lib/staging.js). Live: does nothing.
+  await require("./lib/staging").ensureSample(pool).catch((err) => console.warn("Staging sample data failed:", err.message));
   const { app, state, scheduler, bootRecovery, preWarmAssets } = createApp({ pool, config });
 
   // Start Server & Bind Port Immediately for Render Health Probes
