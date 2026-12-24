@@ -199,7 +199,7 @@ function register(api, { pool }) {
     if (!found) return res.status(404).json({ error: "not_found" });
     const { whoWants } = require("../services/leadRequests");
     const { refLabel } = require("../domain/leadCard");
-    const result = await whoWants(pool, broker, found, { cap: 50, lang: broker.preferred_lang === "en" ? "en" : "ar" });
+    const result = await whoWants(pool, broker, found, { cap: 1000, lang: broker.preferred_lang === "en" ? "en" : "ar" });
     return res.json({ partial: Boolean(result.partial), items: result.leads.map((lead) => ({
       ref: refLabel(lead.ref), name: lead.name, reason: lead.reason
     })) });

@@ -263,6 +263,34 @@ async function removeRequest(pool, actor, leadKey, requestId) {
   return rowCount ? { ok: true, lead } : { error: "not_found" };
 }
 
+const WANT_BATCH = 100;
+
+/**
+ * Which of these requests the unit fits, as positions in `requests` (the same SQL as search, on this unit only). Requests
+ * with the same filters are asked once, and many are asked in one query, so the time does not grow per request.
+ */
+async function unitMatches(pool, agencyId, listingId, requests, fx) {
+  const asked = new Map(); // query text and values → { sql, params, rows: positions }
+  requests.forEach((r, i) => {
+    const q = Search.buildSearchQuery(agencyId, { filters: SearchLink.sanitizeFilters(r.filters) }, { onlyIds: [listingId], limit: 1, fx });
+    const key = JSON.stringify([q.sql, q.params]);
+    if (!asked.has(key)) asked.set(key, { sql: q.sql, params: q.params, rows: [] });
+    asked.get(key).rows.push(i);
+  });
+  const queries = [...asked.values()];
+  const matching = new Set();
+  for (let start = 0; start < queries.length; start += WANT_BATCH) {
+    const args = [];
+    const parts = queries.slice(start, start + WANT_BATCH).map((q, n) => {
+      const offset = args.length;
+      args.push(...q.params);
+      return `SELECT ${start + n} AS idx WHERE EXISTS (${q.sql.replace(/\$(\d+)/g, (_, k) => "$" + (offset + Number(k)))})`;
+    });
+    for (const { idx } of (await pool.query(parts.join(" UNION ALL "), args)).rows) queries[idx].rows.forEach((i) => matching.add(i));
+  }
+  return matching;
+}
+
 /**
  * "🔥 N clients want this unit": the agency's open leads with an open request (alerting or not) this unit fits (the
  * same SQL as search, on this unit only). The count is the agency's; the leads listed are only those the broker may see.
@@ -279,12 +307,10 @@ async function whoWants(pool, actor, listing, { cap = null, lang = null } = {}) 
     [actor.agency_id, cap === null ? null : cap + 1]
   );
   const fx = await Fx.loadRates(pool, actor.agency_id);
+  const checked = cap === null ? rows : rows.slice(0, cap);
+  const matching = await unitMatches(pool, actor.agency_id, listing.id, checked, fx);
   const fits = new Map();
-  for (const r of cap === null ? rows : rows.slice(0, cap)) {
-    if (fits.has(r.id)) continue;
-    const { sql, params } = Search.buildSearchQuery(actor.agency_id, { filters: SearchLink.sanitizeFilters(r.filters) }, { onlyIds: [listing.id], limit: 1, fx });
-    if ((await pool.query(sql, params)).rows.length) fits.set(r.id, r);
-  }
+  checked.forEach((r, i) => { if (matching.has(i) && !fits.has(r.id)) fits.set(r.id, r); });
   const all = [...fits.values()];
   const open = await require("./leadScope").open(pool, actor);
   const visible = all.filter((l) => Authz.canViewLead(actor, l, open)).map(({ id, ref, name, phone_e164, filters, alerts_enabled }) => ({ id, ref, name, phone_e164, paused: !alerts_enabled, ...(lang ? { reason: Card.requestSummary(SearchLink.sanitizeFilters(filters), lang) } : {}) }));
