@@ -186,6 +186,7 @@
 | `227_one_agency_bundle.sql` | Switches off the second copy of the 2,500-credit pack at EGP 899 in `credit_bundles`; `agency` stays. |
 | `228_owner_dashboard.js` | The platform owner's dashboard: `agencies.is_test` and `signup_source`, `trial_signups.source`, `error_states` (errors marked fixed or ignored), `agency_months` (what each paying agency is worth a month; past months filled from confirmed plan payments), kind `uptime` in `ops_daily`. |
 | `229_slow_error_kind.sql` | `error_events.kind` also allows `slow`, so slow pages are saved and listed under the owner's Problems. |
+| `230_notification_already_read.sql` | `notifications.reason` also allows `already_read`: a held alert read before its send time is not pushed. |
 | `205_owner_confirm.sql` | "Ask the owner" links: the owner's answer and the agency's decision (`services/ownerConfirm.js`, `web/routes/ownerConfirm.js`, `api/ownerConfirm.js`). |
   | `206_team_invites.sql` | `team_invites`: an invite to a number with its own live account waits for consent. `brokers.prior_broker_id`: the account reopened when the person leaves the team. |
   | `207_review_items.sql` | `review_items` and `review_shares`: what a broker shared into the app and has not saved yet (private to them, kept 30 days). `unit_photo_uploads.review_item_id`: photos the item holds past the 24-hour clean-up. |
