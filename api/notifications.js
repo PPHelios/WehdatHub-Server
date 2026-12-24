@@ -4,6 +4,8 @@
 
 const Notifications = require("../lib/notifications");
 const Authz = require("../lib/authz");
+const RateLimit = require("../lib/rateLimit");
+const AppPush = require("../lib/channels/apppush");
 const { refLabel } = require("../domain/leadCard");
 const { addCairoDaysYmd, cairoMidnight } = require("../domain/assistantRouter");
 
@@ -15,7 +17,7 @@ function register(api, { pool }) {
   api.get("/notifications", async (req, res) => {
     const { broker } = req.session;
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const { rows, more } = await Notifications.listInbox(pool, broker, { limit: PAGE, offset: (page - 1) * PAGE });
+    const { rows, more } = await Notifications.listInbox(pool, broker, { limit: PAGE, offset: (page - 1) * PAGE, unread: req.query.unread === "1" });
     const unread = await Notifications.unreadCount(pool, broker);
     res.set("Cache-Control", "no-store");
     // Managers: "mine" when the related lead is theirs, the related unit is theirs, or nothing related; else "agency".
@@ -58,6 +60,16 @@ function register(api, { pool }) {
   api.get("/notifications/unread-count", async (req, res) => {
     res.set("Cache-Control", "no-store");
     return res.json({ unread: await Notifications.unreadCount(pool, req.session.broker) });
+  });
+  // A test alert to this person's phones; nothing is written to the inbox.
+  api.post("/notifications/test", async (req, res) => {
+    const { broker } = req.session;
+    const gate = await RateLimit.hit(pool, `push_test:${broker.id}`, { limit: 5, windowSec: 600 });
+    if (!gate.allowed) return res.status(429).json({ error: "rate_limited" });
+    const en = broker.preferred_lang === "en";
+    const r = await AppPush.send(broker, { title: en ? "🔔 WehdatHub test" : "🔔 تجربة WehdatHub", url: "/app/notifications", push: { body: en ? "Notifications work on this phone." : "الإشعارات شغالة على التليفون ده." } }, { pool });
+    const reason = r.ok ? null : ["no_device", "not_configured"].includes(r.error) ? r.error : "failed";
+    return res.json({ ok: Boolean(r.ok), ...(reason ? { reason } : {}) });
   });
   // The "all" routes first: ":id" would otherwise swallow them.
   api.post("/notifications/read-all", async (req, res) => {
