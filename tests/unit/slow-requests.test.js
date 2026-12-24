@@ -34,3 +34,15 @@ test("a slow page is stored once a minute and a fast one is not", () => {
   expect(run(3000, "/slow")).toHaveLength(1);
   expect(run(3000, "/slow")).toHaveLength(0);
 });
+
+// The mocked tests above can't see the table's own rules, so this one saves a slow page into a real database.
+test("the database accepts a slow page", async () => {
+  const h = await require("../harness/app").createHarness();
+  try {
+    await h.pool.query("INSERT INTO error_events (kind, source, fingerprint, message) VALUES ('slow', 'web', 'slow:GET /x', 'Slow page: 3000 ms')");
+    const { rows } = await h.pool.query("SELECT count(*)::int AS n FROM error_events WHERE kind = 'slow'");
+    expect(rows[0].n).toBe(1);
+  } finally {
+    await require("../harness/app").closeHarness();
+  }
+}, 60000);
