@@ -20,6 +20,7 @@ const SECTIONS = [
     items: [
       ["شغلك اليومي كله على الموقع وتطبيق الموبايل.", "All your daily work is on the website and the mobile app."],
       ["ابدأ يومك من صفحة «اليوم» (زرار «بحث» تحت): الليدز الجديدة، ومتابعاتك، ومعايناتك.", "Start your day on \"Today\" (the Search button at the bottom): new leads, your follow-ups and your showings."],
+      ["«ابدأ من هنا» في أول الصفحة بيقولك تعمل إيه الأول. دوس على السطر عشان يفتح.", "\"Start here\" at the top tells you what to do first. Tap a row to open it."],
       ["تيليجرام للدخول بس. التنبيهات بتوصلك على الموقع والتطبيق.", "Telegram is only for sign-in. Alerts come on the website and the app."],
       ["عايز خطوات بالتفصيل؟ اختار الموضوع من قايمة الدليل.", "Need step-by-step help? Pick a topic from the guide menu."]
     ]
@@ -49,6 +50,8 @@ const SECTIONS = [
       ["ضيف ليد من زرار الإضافة، بالاسم والرقم.", "Add a lead from the Add button with a name and phone."],
       ["بعد المكالمة سجّل «ردوا» أو «ما ردش» وحدد الخطوة الجاية.", "After a call, record \"Reached\" or \"No answer\" and set the next step."],
       ["احجز المعاينة من صفحة الليد، وتابعها من «التقويم والمعاينات».", "Book a showing from the lead page and follow it in \"Calendar & showings\"."],
+      ["لو فيه عرض سعر، سجّله في «العروض» في صفحة الليد. هنفكرك قبل ما مدته تخلص بيوم.", "When there is a price offer, record it under \"Offers\" on the lead page. We remind you a day before it expires."],
+      ["لو الليد رفض وحدة، سجّل السبب. بيظهر لك لما الوحدة تتعرض عليه تاني.", "If a client says no to a unit, record why. You see it when the unit comes up for them again."],
       ["محتاج مديرك؟ افتح الليد من الموقع ودوس «اطلب مساعدة».", "Need your manager? Open the client on the website and tap \"Ask for help\"."]
     ]
   },

@@ -29,8 +29,6 @@ updated: 2026-12-20
 **اللي بيحصل بعد كده:** لو المدير مشغّل التحويل التلقائي والبروكر مكلمش الليد قبل ما العداد يخلص، الليد بيتحول لزميل تاني.
 
 **لو حصلت مشكلة**
-- لو شفت «معرفناش نحمّل يومك. جرّب تاني.»: دوس «جرّب تاني».
-- لو شفت «معرفناش نحمّل الأولويات.»: دوس «جرّب تاني».
 - لو شفت «معرفناش نحمّل الأرقام.»: دوس «جرّب تاني».
 
 ---
@@ -57,6 +55,4 @@ At the end you'll see new leads waiting for a call, today's agenda, and key numb
 **What happens after:** If your manager turned automatic reassignment on and a new lead is not contacted before the timer ends, it moves to a colleague.
 
 **If something goes wrong**
-- If you see "Could not load your day. Try again.": tap "Try again".
-- If you see "Could not load priorities.": tap "Retry".
 - If you see "Could not load performance.": tap "Retry".
