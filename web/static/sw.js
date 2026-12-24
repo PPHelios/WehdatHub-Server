@@ -43,7 +43,7 @@ self.addEventListener("push", (event) => {
   }
   const url = typeof data.url === "string" && data.url.startsWith("/app/") ? data.url : "/app/notifications";
   event.waitUntil(
-    self.registration.showNotification(data.title || "WehdatHub", { body: data.body || "", data: { url }, icon: "/app/static/icons/icon-192.png", badge: "/app/static/icons/badge-96.png" })
+    self.registration.showNotification(data.title || "WehdatHub", { body: data.body || "", data: { url, id: /^\d+$/.test(data.id || "") ? data.id : null }, icon: "/app/static/icons/icon-192.png", badge: "/app/static/icons/badge-96.png" })
   );
 });
 
@@ -53,12 +53,15 @@ self.addEventListener("notificationclick", (event) => {
   const raw = (event.notification.data && event.notification.data.url) || "/app/notifications";
   const url = new URL(raw, self.location.origin);
   const target = url.origin === self.location.origin && url.pathname.startsWith("/app/") ? url.href : `${self.location.origin}/app/notifications`;
+  // Opening from the alert marks it read (the open address redirects to the same page).
+  const id = (event.notification.data && event.notification.data.id) || "";
+  const open = /^\d+$/.test(id) ? `${self.location.origin}/app/notifications/${id}/open` : "";
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const c of list) {
-        if (c.url === target && "focus" in c) return c.focus();
+        if (c.url === target && "focus" in c) return Promise.resolve(open && fetch(open).catch(() => null)).then(() => c.focus());
       }
-      return self.clients.openWindow(target);
+      return self.clients.openWindow(open || target);
     })
   );
 });
