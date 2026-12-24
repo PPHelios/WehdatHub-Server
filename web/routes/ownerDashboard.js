@@ -74,7 +74,7 @@ const MOVED = {
   payments: "/app/owner?tab=money", "credit-requests": "/app/owner?tab=money", "ai-agencies": "/app/owner?tab=money", agencies: "/app/owner?tab=agencies", "error-log": "/app/owner?tab=problems",
   delivery: "/app/owner?tab=quality", "owner-search": "/app/owner/searches"
 };
-const PROBLEM_BACK = /^\/app\/owner(\?tab=problems(&kind=(error|report))?(&state=closed)?|\/agencies\/[0-9a-f-]{36})$/i;
+const PROBLEM_BACK = /^\/app\/owner(\?tab=problems(&kind=(error|report|slow))?(&state=closed)?|\/agencies\/[0-9a-f-]{36})$/i;
 
 /** The page around a tab: the bar, a heading, what just happened, the tab's parts. */
 const frame = (lang, { tab, title, back = null, notice = null, body }) => html`<div data-hash-places="${jsonAttr(MOVED)}">${OwnerBar.ownerBar(lang, tab)}${Kit.pageHeading({ title, back })}
@@ -166,7 +166,7 @@ function register(web, { pool, page }) {
       ];
     },
     problems: ({ part, lang, req }) => [part("problems", async () => {
-      const kind = ["error", "report"].includes(req.query.kind) ? req.query.kind : "";
+      const kind = ["error", "report", "slow"].includes(req.query.kind) ? req.query.kind : "";
       const state = req.query.state === "closed" ? "closed" : "open";
       return Pages.problems(await OwnerProblems.list(pool, { state, kind: kind || null }), { kind, state }, lang);
     })],

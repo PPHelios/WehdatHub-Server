@@ -161,6 +161,7 @@ const WORDS = {
   costs: ["تكلفة كل شركة (30 يوم)", "Cost per agency (30 days)"],
   errors: ["أعطال", "Errors"],
   reports: ["بلاغات", "Reports"],
+  slowPages: ["صفحات بطيئة", "Slow pages"],
   openTab: ["مفتوحة", "Open"],
   closedTab: ["مقفولة", "Closed"],
   noProblems: ["مفيش مشاكل مفتوحة. كله تمام.", "No open problems. All good."],
