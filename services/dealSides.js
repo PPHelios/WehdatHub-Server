@@ -6,7 +6,7 @@
 const { isManager } = require("../lib/authz");
 const { withTransaction } = require("../lib/db");
 const { isId } = require("../lib/dealScope");
-const { estimateEgp, payoutOwed } = require("../domain/dealMoney");
+const { estimateEgp } = require("../domain/dealMoney");
 const { toCairoLocal } = require("../domain/leadStages");
 
 const SIDES = ["buyer", "seller"];
@@ -179,110 +179,48 @@ async function receiveAll(pool, actor, dealId, { idem } = {}, now = new Date()) 
   });
 }
 
-const cairoDay = (iso) => (iso ? toCairoLocal(new Date(iso)).slice(0, 10) : null);
-const addTo = (totals, currency, minor) => {
-  totals[currency] = ((totals[currency] ? BigInt(totals[currency]) : 0n) + BigInt(minor)).toString();
-};
-
 /**
- * The money view of the Commissions page (for those who record money): what the office is owed, what came in during the
- * period, what it owes each broker and what developers owe on claims; each total per currency and as an EGP estimate.
+ * The money view of the Commissions page (for those who record money): what clients owe the office, what came in during the
+ * period, what it owes each broker and what developers owe on claims, each per currency and as an EGP estimate; then the
+ * five numbers and the deals behind the picked one (services/commissionView.js).
  * @returns {Promise<{ ok, totals, estimates, brokers, rows } | { error }>}
  */
-async function moneyView(db, actor, { from = null, to = null } = {}) {
-  if (!await money().canRecordMoney(db, actor)) return { error: "forbidden" };
-  const { COLLECTED, DEVELOPER_COLLECTED } = money();
-  const agencyId = actor.agency_id;
-  const { rows: balances } = await db.query(
-    `SELECT b.id, b.deal_id, d.ref, d.client_name, d.unit_code, b.payer, b.currency, b.agreed_minor::text,
-            COALESCE(${DEVELOPER_COLLECTED}, cash.collected)::text AS collected_minor,
-            COALESCE(c.due_on, b.due_on)::text AS due_on
-       FROM deal_money_balances b
-       JOIN deals d ON d.id = b.deal_id AND d.agency_id = b.agency_id
-       LEFT JOIN commissions c ON c.id = b.commission_id AND c.agency_id = b.agency_id
-       CROSS JOIN LATERAL (
-         SELECT ${COLLECTED} AS collected FROM deal_money_entries e
-          WHERE e.balance_id = b.id AND e.agency_id = b.agency_id AND e.kind = 'collection' AND e.voided_at IS NULL
-       ) cash
-      WHERE b.agency_id = $1 AND d.status IN ('signed', 'paid') AND NOT d.finance_draft`,
-    [agencyId]
-  );
-  const owed = {};
+async function moneyView(db, actor, options = {}) {
+  const View = require("./commissionView");
+  const { all, ctx, fx, ok, error, ...current } = await View.view(db, actor, options);
+  if (error) return { error };
+  const totals = { owed: {}, collected: current.summary.collected, brokers: {}, developers: {} };
+  const people = new Map();
   const rows = [];
-  const byId = new Map();
-  for (const b of balances) {
-    const outstanding = whole(b.agreed_minor) - whole(b.collected_minor);
-    byId.set(b.id, b);
-    if (outstanding <= 0n) continue;
-    addTo(owed, b.currency, outstanding);
-    rows.push({ dealId: b.deal_id, ref: b.ref, client: b.client_name, unit: b.unit_code, payer: b.payer, currency: b.currency,
-      agreed_minor: b.agreed_minor, collected_minor: whole(b.collected_minor).toString(), outstanding_minor: outstanding.toString(), due_on: b.due_on });
+  for (const line of all) {
+    const left = View.outstanding(line);
+    if (["claimable", "claimed", "partly_paid"].includes(line.claim)) View.addTo(totals.developers, line.currency, left);
+    for (const p of View.payeesOf(line)) {
+      if (p.type !== "broker") continue;
+      View.addTo(totals.brokers, line.currency, p.minor);
+      const person = people.get(p.brokerId) || { brokerId: p.brokerId, name: p.name, owed: {} };
+      View.addTo(person.owed, line.currency, p.minor);
+      people.set(p.brokerId, person);
+    }
+    if (left <= 0n || (line.commissionId && !line.balanceId)) continue;
+    View.addTo(totals.owed, line.currency, left);
+    rows.push({ dealId: line.dealId, ref: line.ref, client: line.client, unit: line.unit, payer: line.payer, currency: line.currency,
+      agreed_minor: line.agreed.toString(), collected_minor: line.collected.toString(), outstanding_minor: left.toString(), due_on: line.dueOn });
   }
   rows.sort((a, b) => (a.due_on || "9999").localeCompare(b.due_on || "9999") || b.ref - a.ref);
-
-  const brokerOwed = {};
-  const people = new Map();
-  if (balances.length) {
-    const { rows: allocations } = await db.query(
-      `SELECT a.balance_id, a.broker_id, br.name, a.earn_minor::text, COALESCE(p.paid, 0)::text AS paid_minor
-         FROM deal_money_allocations a JOIN brokers br ON br.id = a.broker_id AND br.agency_id = a.agency_id
-         LEFT JOIN LATERAL (SELECT sum(e.amount_minor) AS paid FROM deal_money_entries e WHERE e.balance_id = a.balance_id
-           AND e.broker_id = a.broker_id AND e.kind = 'broker_payout' AND e.voided_at IS NULL) p ON true
-        WHERE a.agency_id = $1 AND a.balance_id = ANY($2::uuid[])`,
-      [agencyId, balances.map((b) => b.id)]
-    );
-    for (const a of allocations) {
-      const b = byId.get(a.balance_id);
-      const due = payoutOwed(whole(a.earn_minor), whole(b.collected_minor), whole(b.agreed_minor), whole(a.paid_minor));
-      if (due <= 0n) continue;
-      addTo(brokerOwed, b.currency, due);
-      const person = people.get(a.broker_id) || { brokerId: a.broker_id, name: a.name, owed: {} };
-      addTo(person.owed, b.currency, due);
-      people.set(a.broker_id, person);
-    }
-  }
-
-  const fromDay = cairoDay(from);
-  const toDay = cairoDay(to);
-  const { rows: inflow } = await db.query(
-    `SELECT b.currency, sum(x.amount)::text AS minor FROM (
-       SELECT e.balance_id, e.amount_minor AS amount, e.on_date AS day FROM deal_money_entries e
-        WHERE e.agency_id = $1 AND e.kind = 'collection' AND e.voided_at IS NULL AND e.confirmed_at IS NOT NULL
-       UNION ALL
-       SELECT e.balance_id, h.amount_minor, h.received_on FROM deal_money_handovers h JOIN deal_money_entries e ON e.id = h.entry_id
-        WHERE e.agency_id = $1 AND e.voided_at IS NULL
-     ) x JOIN deal_money_balances b ON b.id = x.balance_id AND b.agency_id = $1
-     WHERE ($2::date IS NULL OR x.day >= $2::date) AND ($3::date IS NULL OR x.day < $3::date)
-     GROUP BY b.currency`,
-    [agencyId, fromDay, toDay]
-  );
-  const collected = {};
-  for (const row of inflow) addTo(collected, row.currency, whole(row.minor));
-  const { rows: [developer] } = await db.query(
-    `SELECT COALESCE((SELECT sum((p->>'amount')::numeric) FROM commissions c, jsonb_array_elements(COALESCE(c.payments, '[]'::jsonb)) p
-               WHERE c.agency_id = $1 AND c.status <> 'cancelled'
-                 AND ($2::date IS NULL OR (p->>'on')::date >= $2::date) AND ($3::date IS NULL OR (p->>'on')::date < $3::date)), 0)::text AS paid,
-            COALESCE((SELECT sum(GREATEST(c.expected_amount - c.paid_amount, 0)) FROM commissions c
-               WHERE c.agency_id = $1 AND c.status IN ('claimable', 'claimed', 'partly_paid')), 0)::text AS claims`,
-    [agencyId, fromDay, toDay]
-  );
-  if (whole(developer.paid) > 0n) addTo(collected, "EGP", whole(developer.paid) * 100n);
-  const claims = whole(developer.claims) > 0n ? { EGP: (whole(developer.claims) * 100n).toString() } : {};
-
-  const { rows: [agency] } = await db.query("SELECT crm_settings->'fx' AS fx FROM agencies WHERE id = $1", [agencyId]);
-  const estimate = (totals) => {
-    const r = estimateEgp(totals, agency?.fx);
+  const estimate = (amounts) => {
+    const r = estimateEgp(amounts, fx);
     return r.missing.length ? null : r.totalMinor;
   };
-  const totals = { owed, collected, brokers: brokerOwed, developers: claims };
   return {
-    ok: true,
+    ok,
     totals,
     estimates: Object.fromEntries(Object.entries(totals).map(([key, value]) => [key, estimate(value)])),
     brokers: [...people.values()].sort((a, b) => a.name.localeCompare(b.name)),
     rows: rows.slice(0, 100),
     more: rows.length > 100,
-    canConfigure: isManager(actor)
+    canConfigure: isManager(actor),
+    current
   };
 }
 

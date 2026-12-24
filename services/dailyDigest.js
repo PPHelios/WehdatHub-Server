@@ -11,6 +11,7 @@ const Stages = require("../domain/leadStages");
 const Card = require("../domain/leadCard");
 const DealCounted = require("../lib/dealCounted");
 const { MANAGER_ROLES } = require("../lib/authz");
+const { amountsText } = require("../domain/dealMoney");
 const Vis = require("../lib/visibility");
 
 const BRIEF_HOURS = [9, 12];
@@ -134,6 +135,17 @@ function opsSection(person, ops) {
   return [L(person, ops.team ? "👥 فريقك" : "🏢 الشركة", ops.team ? "👥 Your team" : "🏢 The agency"), ...lines];
 }
 
+/** Commission past its due date, longest first, for those who record money: who owes it, how much and for how long. */
+async function lateCommission(pool, person, now) {
+  const out = await require("./commissionView").view(pool, person, { view: "late", now });
+  if (out.error) return [];
+  // A side put off to a later day stays out of the message until then.
+  return out.deals.filter((d) => d.parties.some((p) => p.daysLate && !(p.remind_on > out.ctx.today)));
+}
+
+/** What a message reads when there is nothing else in the day (the agency owner's brief is late commission only). */
+const EMPTY_DAY = { viewings: [], calls: [], overdue: [], matches: [], hot: [], uncontacted: 0 };
+
 /** The brief as a notification message, or null when there's nothing to say. */
 function briefMessage(broker, data) {
   const lg = lang(broker);
@@ -142,6 +154,7 @@ function briefMessage(broker, data) {
     if (!rows.length) return [];
     return [head, ...rows.slice(0, LINES).map(line), more(broker, rows.length - LINES)].filter(Boolean);
   };
+  const late = data.lateCommission || [];
   const parts = [
     section(L(broker, `🏠 معاينات النهارده (${data.viewings.length})`, `🏠 Showings today (${data.viewings.length})`), data.viewings, (l) => `• ${time(l.next_follow_up_at, broker)} · ${who(l)}${l.unit_code ? ` · ${l.unit_code}` : ""}`),
     section(L(broker, `📞 مكالمات النهارده (${data.calls.length})`, `📞 Calls today (${data.calls.length})`), data.calls, (l) => `• ${time(l.next_follow_up_at, broker)} · ${who(l)}`),
@@ -149,7 +162,7 @@ function briefMessage(broker, data) {
     section(L(broker, `✨ وحدات جديدة مناسبة لليدز بتوعك`, `✨ New matches for your clients`), data.matches, (m) => `• ${who(m)}: ${m.n} ${L(broker, m.n === 1 ? "وحدة" : "وحدات", m.n === 1 ? "unit" : "units")}`),
     section(L(broker, `🔥 ليدز مهتمين جداً`, `🔥 Hot clients`), data.hot, (l) => `• ${who(l)}`),
     data.uncontacted ? [L(broker, `🆕 ${data.uncontacted} ليد جديد من غير تواصل`, `🆕 ${data.uncontacted} new clients not contacted yet`)] : [],
-    section(L(broker, `💸 عمولات متأخرة عند المطورين`, `💸 Overdue developer commissions`), data.commissions?.overdue || [], (c) => `• D-${String(c.deal_ref).padStart(4, "0")} ${c.unit_code || ""} · ${c.developer_name || "—"} · ${money(c.outstanding, broker)} · ${L(broker, `متأخرة ${c.days} يوم`, `${c.days} days late`)}`),
+    section(L(broker, `💸 عمولات متأخرة (${late.length})`, `💸 Late commission (${late.length})`), late, (d) => `• D-${String(d.ref).padStart(4, "0")}${d.unit ? ` ${d.unit}` : ""} · ${require("./commissionView").owedBy(d, en(broker))} · ${amountsText(d.total)} · ${L(broker, `متأخرة ${d.daysLate} يوم`, `${d.daysLate} ${d.daysLate === 1 ? "day" : "days"} late`)}`),
     section(L(broker, `📝 تسجيل عملاء هيخلص`, `📝 Client registrations about to lapse`), data.commissions?.registrations || [], (c) => `• D-${String(c.deal_ref).padStart(4, "0")} ${c.unit_code || ""} · ${c.developer_name || "—"} · ${L(broker, `فاضل ${c.days_left} يوم`, `${c.days_left} days left`)}`)
   ].filter((p) => p.length);
   const ops = opsSection(broker, data.ops);
@@ -172,7 +185,7 @@ function briefMessage(broker, data) {
   return {
     title: L(broker, `☀️ صباح الخير${first ? ` يا ${first}` : ""}! يومك:`, `☀️ Good morning${first ? `, ${first}` : ""}! Your day:`),
     body: parts.map((p) => p.join("\n")).join("\n\n"),
-    url: firstMoneyRef
+    url: late.length && !followUps ? "/app/commissions?kind=money&view=late&period=all" : firstMoneyRef
       ? `/app/deals/${firstMoneyRef}#deal-money`
       : followUps ? "/app/leads?overdue=1" : "/app/leads"
   };
@@ -218,7 +231,7 @@ async function digestData(pool, agencyId, now, teamLeadId = null) {
   );
   const da = [agencyId, since];
   const deals = await pool.query(
-    `SELECT closing_broker_id AS broker_id, count(*)::int AS n, coalesce(sum(commission_total), 0)::bigint AS commission FROM deals d
+    `SELECT closing_broker_id AS broker_id, count(*)::int AS n, coalesce(sum(commission_total - external_share), 0)::bigint AS commission FROM deals d
       WHERE d.agency_id = $1 AND ${DealCounted.counted("d")} AND ${DealCounted.countedAt("d")} >= $2${within("closing_broker_id", da)} GROUP BY closing_broker_id`,
     da
   );
@@ -337,14 +350,13 @@ async function paced(pool, person, msg, budget) {
   return Notifications.notifyBroker(pool, person, msg);
 }
 
-/** Sends today's morning briefs. The owner has no brief (no leads of their own). → { sent, empty, skipped, pending } */
+/** Sends today's morning briefs. The owner's is late commission only (no leads of their own), and only on a day that has some. → { sent, empty, skipped, pending } */
 async function sendBriefs(pool, { now = new Date(), agencyId = null, ...opts } = {}) {
   const { date, hour } = cairoDay(now);
   if (!inHours(hour, BRIEF_HOURS)) return { sent: 0, empty: 0, skipped: true, pending: false };
   const key = `brief:${date}`;
   const { rows: brokers } = await pool.query(
     `SELECT ${BROKER_COLS} FROM brokers b WHERE is_active AND ($2::uuid IS NULL OR agency_id = $2)
-        AND lower(role) <> 'owner'
         AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.broker_id = b.id AND n.dedupe_key = $1)
       ORDER BY agency_id, name, id`,
     [key, agencyId]
@@ -356,8 +368,9 @@ async function sendBriefs(pool, { now = new Date(), agencyId = null, ...opts } =
   for (const broker of brokers) {
     // One person's failure (their data, their row) never stops the others; they are tried again on the next pass.
     try {
-      const data = await briefData(pool, broker, now);
+      const data = String(broker.role || "").toLowerCase() === "owner" ? { ...EMPTY_DAY } : await briefData(pool, broker, now);
       data.ops = await opsFor(pool, broker, now);
+      data.lateCommission = await lateCommission(pool, broker, now);
       const m = briefMessage(broker, data);
       if (!m) {
         empty++;
@@ -447,4 +460,4 @@ const digestJob = () => ({
   }
 });
 
-module.exports = { BRIEF_HOURS, DIGEST_HOURS, SEND_GAP_MS, PASS_SERVER, PASS_AGENCY, cairoDay, briefData, briefMessage, digestData, digestMessage, sendBriefs, sendDigests, digestJob, opsFor };
+module.exports = { BRIEF_HOURS, DIGEST_HOURS, SEND_GAP_MS, PASS_SERVER, PASS_AGENCY, cairoDay, briefData, briefMessage, digestData, digestMessage, sendBriefs, sendDigests, digestJob, opsFor, lateCommission };

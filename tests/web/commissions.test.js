@@ -98,9 +98,10 @@ describe("the tracker", () => {
     expect((await items("2026-11-02")).overdue).toEqual([]);
     expect((await items("2026-11-08")).overdue[0]).toMatchObject({ days: 8, outstanding: 300000 });
 
-    const brief = Digest.briefMessage(admin, await Digest.briefData(h.pool, admin, new Date("2026-11-08T08:00:00Z")));
-    expect(brief.body).toMatch(/Overdue developer commissions/);
-    expect(brief.body).toMatch(/D-0001 BD-1 · Palm Hills/);
+    const at = new Date("2026-11-08T08:00:00Z");
+    const brief = Digest.briefMessage(admin, { ...(await Digest.briefData(h.pool, admin, at)), lateCommission: await Digest.lateCommission(h.pool, admin, at) });
+    expect(brief.body).toMatch(/Late commission \(1\)/);
+    expect(brief.body).toMatch(/D-0001 BD-1 · Palm Hills · 300,000 EGP · 8 days late/);
 
     await Commissions.move(h.pool, admin, c.id, "payment", { amount: "100,000", paid_on: "2026-11-10" });
     expect(await comm("BD-1")).toMatchObject({ status: "partly_paid", paid_amount: 100000 });
