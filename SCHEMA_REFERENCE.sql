@@ -3124,7 +3124,7 @@ ALTER TABLE developers ADD CONSTRAINT developers_usual_payment_terms_check CHECK
 ALTER TABLE developers ADD CONSTRAINT developers_warnings_check CHECK (((warnings IS NULL) OR (length(warnings) <= 2000)));
 ALTER TABLE device_tokens ADD CONSTRAINT device_tokens_platform_check CHECK ((platform = ANY (ARRAY['android'::text, 'ios'::text])));
 ALTER TABLE device_tokens ADD CONSTRAINT device_tokens_token_check CHECK (((length(token) >= 20) AND (length(token) <= 4096)));
-ALTER TABLE error_events ADD CONSTRAINT error_events_kind_check CHECK ((kind = ANY (ARRAY['error'::text, 'report'::text])));
+ALTER TABLE error_events ADD CONSTRAINT error_events_kind_check CHECK ((kind = ANY (ARRAY['error'::text, 'report'::text, 'slow'::text])));
 ALTER TABLE error_states ADD CONSTRAINT error_states_state_check CHECK ((state = ANY (ARRAY['fixed'::text, 'ignored'::text])));
 ALTER TABLE fixed_costs ADD CONSTRAINT fixed_costs_amount_egp_check CHECK ((amount_egp >= (0)::numeric));
 ALTER TABLE fixed_costs ADD CONSTRAINT fixed_costs_label_check CHECK (((length(label) >= 1) AND (length(label) <= 120)));
