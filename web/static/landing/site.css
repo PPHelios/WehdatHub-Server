@@ -1065,13 +1065,14 @@ html[data-theme=dark] #book .bk-h :is(h2,p){color:var(--ink)}
 .gd .dev:not(.web):has(.dev-sc.on[data-demo=voice]){zoom:calc(var(--phone-scale,.8) * 620 / 690)}
 #smartPhone .smart{border-radius:36px;padding:22px 14px 16px;gap:10px;background:radial-gradient(circle at 80% 0%,var(--brand-soft) 0 26%,transparent 26%),var(--card-sub);overflow:auto;font-size:var(--t-body-sm)}
 [dir=ltr] #smartPhone .smart{background-position:center; background-image:radial-gradient(circle at 20% 0%,var(--brand-soft) 0 26%,transparent 26%)}
-.smart-top,.smart-grid strong,.smart-search,.smart-top strong{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.smart-top,.smart-search,.smart-top strong{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .smart-top>span{border-radius:999px;padding:6px 16px}
 .smart>strong,.smart-grid strong{font-size:var(--t-heading)}
 .smart svg:not(.lmk),.notice-list svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}
-.smart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.smart-grid{display:grid;gap:7px}
 .smart-grid button,.smart-search,.live-demo,.notice-list>div,.smart-detail p{border:1px solid var(--line);background:var(--card);padding:12px;border-radius:var(--radius);color:var(--ink);text-align:start}
-.smart-grid button{font-size:var(--t-caption);min-height:84px}
+.smart-grid button{display:flex;align-items:center;gap:10px;font-size:var(--t-caption);min-height:52px;padding-block:8px}
+.smart-grid button span{flex:1}
 .smart-grid button:hover{border-color:var(--mint)}
 .smart-grid svg,.notice-list svg{color:var(--mint)}
 .live-demo button{display:block;margin-block-start:6px;width:100%;border-radius:var(--radius-btn);min-height:44px}
@@ -1091,7 +1092,8 @@ html[data-theme=dark] #book .bk-h :is(h2,p){color:var(--ink)}
 #st .gt-l{scrollbar-width:thin}
 .smart-nav{display:flex;align-items:center;justify-content:space-around;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px}
 .smart-nav span{display:grid;gap:4px;justify-items:center;font-size:var(--t-micro);color:var(--muted)}
-.smart-nav span:nth-child(3){color:var(--mint);font-weight:700}
+.smart-nav span{flex:1;padding-block:8px;border-radius:999px}
+.smart-nav span:nth-child(3){background:var(--brand);color:#fff;font-weight:700}
 #captures .tour-shots .web-shot{min-width:0}
 #captures .tour-shots .mobile-shot{flex-shrink:0}
 @media(min-width:761px) and (max-width:1050px){.hero #matches{top:52%}.hero .voice-query{top:23%}.hero .example{inset-inline-start:56%}}

@@ -12,7 +12,7 @@ test("bedrooms is marked mandatory with a star", () => {
 });
 
 test("a blocked step outlines its fields in red and the outline clears on change", () => {
-  const js = read("web/static/app.js");
+  const js = require("../../web/appScript").appScript();
   expect(js).toMatch(/classList\.add\("field-missing"\)/);
   expect(js).toMatch(/classList\.remove\("field-missing"\)/);
   expect(read("web/static/app.css")).toMatch(/label\.field-missing[^{]*\{[^}]*var\(--bad\)/);

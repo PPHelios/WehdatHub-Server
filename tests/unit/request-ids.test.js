@@ -51,5 +51,5 @@ test("delete and discard forms ask first, and busy buttons get a spinner in htmx
   expect(read("web/routes/settings.js")).toMatch(/logo\/remove"[^>]*data-confirm/);
   expect(read("web/routes/priceSheets.js")).toMatch(/sheets\/\$\{sheet\.id\}\/discard"[^>]*data-confirm/);
   expect(read("web/static/app.css")).toMatch(/button\.htmx-request::after/);
-  expect(read("web/static/app.js")).toMatch(/X-Request-Id/);
+  expect(require("../../web/appScript").appScript()).toMatch(/X-Request-Id/);
 });
