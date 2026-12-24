@@ -42,6 +42,9 @@ const errorLang = (req) => {
 /** Every JSON error answer gets a `message` in the person's language next to its `error` code (lib/errorText.js), so the app never has to show a raw code. */
 const withMessages = () => ErrorText.middleware(errorLang);
 
+// Requests about the phone and the real account, not the office on screen.
+const SAMPLE_OPEN = /^\/(auth|config|devices|client-error|usage-events|app-fixes|webhooks)(\/|$)/;
+
 function loadBearer(pool) {
   return async (req, res, next) => {
     try {
@@ -58,6 +61,16 @@ function loadBearer(pool) {
         if (req.method !== "GET" && !TestRole.viewPostAllowed(req.method, req.path)) return res.status(403).json({ error: "read_only_view" });
         ViewGuard.guardPool(pool);
         return ViewGuard.runReadOnly(() => next());
+      }
+      // The sample office (services/sampleOffice.js): the app sends the header while someone looks around in it. Signing out stays open.
+      if (req.session && req.get("x-sample-office") === "1" && !SAMPLE_OPEN.test(req.path)) {
+        const Sample = require("../services/sampleOffice");
+        ViewGuard.guardPool(pool);
+        const session = await Sample.enter(pool, req.session);
+        if (!session) return res.status(409).json({ error: "sample_unavailable" });
+        if (!Sample.allowed(req.method, req.path)) return res.status(403).json({ error: "sample_view", message: Sample.viewOnly(session.broker.preferred_lang) });
+        req.session = session;
+        return ViewGuard.runSample(() => next());
       }
       next();
     } catch (err) {
@@ -163,6 +176,7 @@ function mountApi(app, { pool, config }) {
   api.use((_req, res) => res.status(404).json({ error: "not_found" }));
   // eslint-disable-next-line no-unused-vars
   api.use(async (err, req, res, _next) => {
+    if (err.code === "VIEW_READ_ONLY" && req.session?.broker?.sample_of && !res.headersSent) return res.status(403).json({ error: "sample_view", message: require("../services/sampleOffice").viewOnly(req.session.broker.preferred_lang) });
     const status = err.status >= 400 && err.status < 500 ? err.status : 500;
     if (status === 500) await ErrorReports.capture(err, { pool, source: "http", path: `${req.method} ${req.path}` });
     if (!res.headersSent) res.status(status).json({ error: status === 500 ? "server_error" : "bad_request" });

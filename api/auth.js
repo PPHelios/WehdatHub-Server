@@ -235,7 +235,7 @@ function register(api, { pool, config = require("../config").getConfig() }) {
       onboardingOf(pool, b),
       FirstSteps.checklistFor(pool, { ...b, workspace }).catch(require("../lib/swallow").logged(pool, "me.checklist", { open: false }))
     ]);
-    return res.json({ broker: brokerView(b), workspace, inviteRoles, onboarding, checklist, agency: agencyView(req.session.agency), rights, nav: require("../lib/navSpec").forBroker(b, { rights, workspace }), expiresAt: req.session.expiresAt, testSwitch, platformOwner: require("../lib/authz").isCrmOwner(b) });
+    return res.json({ broker: brokerView(b), workspace, inviteRoles, onboarding, checklist, agency: agencyView(req.session.agency), rights, nav: require("../lib/navSpec").forBroker(b, { rights, workspace }), expiresAt: req.session.expiresAt, testSwitch, sample: { on: Boolean(b.sample_of), available: Boolean(b.sample_of) || await require("../services/sampleOffice").isReady(pool) }, platformOwner: require("../lib/authz").isCrmOwner(b) });
   });
 
   // The test switch from the app: the same actions as the website's test switch (web/routes/testRole.js).

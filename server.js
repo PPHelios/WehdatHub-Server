@@ -302,6 +302,8 @@ async function start() {
     preWarmAssets();
     bootRecovery();
     require("./lib/tgSetup").setup().catch(() => {});
+    // The sample offices new people look around in, when this version carries newer ones.
+    require("./services/sampleOffice").prepare(pool).catch((err) => console.warn("Sample offices not loaded:", err.message));
     // After the port binds, so health probes never wait on it.
     if (scheduler.start()) console.log(`⏱️ Scheduler on (${scheduler.jobs.length} jobs)`);
   });

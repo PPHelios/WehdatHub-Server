@@ -36,7 +36,7 @@ const Owners = require("../../services/unitOwners");
 const Bulk = require("../../services/bulk");
 const { logOperation } = require("../../lib/db");
 const { html, raw } = require("../html");
-const { emptyState } = require("../views/empty");
+const { emptyState, sampleLink } = require("../views/empty");
 const Today = require("../../services/today");
 const TodayCards = require("../todayCards");
 const { resultItem, factList } = require("../views/units");
@@ -237,7 +237,7 @@ function register(web, { pool, page }) {
     const oldStrip = Authz.isDataEntry(broker) && status === "active" && !(Number(req.query.page) > 0) ? TodayCards.oldUnitsCard({ oldUnits: await Today.oldUnitsFor(pool, broker) }, lang === "en", req.session.csrf, req.originalUrl) : "";
     const unfiltered = !(active || q || dashboard || mine || onlyPrivate || oldOnly);
     // They have no Home either, so their first steps are here (services/onboarding.js).
-    const firstSteps = entry && unfiltered && !pageNo ? firstStepsCard(await Onboarding.checklistFor(pool, broker).catch(Swallow.logged(pool, "units.steps", null)), lang) : "";
+    const firstSteps = entry && unfiltered && !pageNo ? firstStepsCard(await Onboarding.checklistFor(pool, broker).catch(Swallow.logged(pool, "units.steps", null)), lang, { sample: broker.sample_ready }) : "";
     return page(req, res, {
       title: L(lang, "الوحدات", "Units"),
       nav: "units",
@@ -297,7 +297,7 @@ ${Kit.pager({ page: pageNo + 1, pages, lang, link: (n) => link({ page: n - 1 }) 
   ${Kit.button({ label: L(lang, "تطبيق على المختار", "Apply to selected"), data: { "no-tg-main": true } })}
   ${Kit.button({ label: L(lang, "رشّحهم لليد", "Send as shortlist"), variant: "quiet", icon: "send", attrs: { formaction: "/app/compare" }, data: { "no-tg-main": true } })}
 </form>`
-  : emptyState({ lang, total0: true, retry: !unfiltered, text: !unfiltered ? L(lang, "مفيش وحدات بالشروط دي.", "No units match.") : !canAdd ? L(lang, "مفيش وحدات هنا. اطلب من المسؤول يضيف وحدة.", "No units here. Ask a manager to add a unit.") : status === "active" && !pageNo ? L(lang, "وحداتك المتاحة هتظهر هنا، تدوّر فيها وتبعتها لليدز. ابدأ بأول وحدة.", "Your available units show here, ready to search and send to leads. Start with the first one.") : L(lang, "مفيش وحدات هنا.", "No units here."), action: pageNo ? html`${Kit.button({ href: `${link({ page: "" })}`, label: L(lang, "أول صفحة", "First page") })}` : !unfiltered ? html`${Kit.button({ href: "/app/units", label: L(lang, "مسح الفلاتر", "Clear filters") })}` : !canAdd ? html`${Kit.button({ href: "/app/search", label: L(lang, "البحث", "Search") })}` : html`${Kit.button({ href: "/app/units/new", label: L(lang, "ضيف وحدة", "Add a unit") })}` })}</div>`
+  : emptyState({ lang, total0: true, retry: !unfiltered, text: !unfiltered ? L(lang, "مفيش وحدات بالشروط دي.", "No units match.") : !canAdd ? L(lang, "مفيش وحدات هنا. اطلب من المسؤول يضيف وحدة.", "No units here. Ask a manager to add a unit.") : status === "active" && !pageNo ? L(lang, "وحداتك المتاحة هتظهر هنا، تدوّر فيها وتبعتها لليدز. ابدأ بأول وحدة.", "Your available units show here, ready to search and send to leads. Start with the first one.") : L(lang, "مفيش وحدات هنا.", "No units here."), action: pageNo ? html`${Kit.button({ href: `${link({ page: "" })}`, label: L(lang, "أول صفحة", "First page") })}` : !unfiltered ? html`${Kit.button({ href: "/app/units", label: L(lang, "مسح الفلاتر", "Clear filters") })}` : !canAdd ? html`${Kit.button({ href: "/app/search", label: L(lang, "البحث", "Search") })}` : html`${Kit.button({ href: "/app/units/new", label: L(lang, "ضيف وحدة", "Add a unit") })}${sampleLink(broker, lang)}` })}</div>`
     }, code);
   }
   web.get("/units", (req, res) => unitsList(req, res));

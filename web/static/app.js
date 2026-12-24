@@ -127,7 +127,7 @@
   });
   // Taps (call, WhatsApp, share) and how long the main pages take to show, counted on our server (web/routes/beacon.js).
   function beacon(events) {
-    if (!meta) return;
+    if (!meta || document.body.hasAttribute("data-sample")) return;
     try {
       fetch("/app/beacon", {
         method: "POST",
@@ -1036,6 +1036,28 @@
     toastTimer = setTimeout(function () { box.hidden = true; }, action ? 8000 : bad ? 6000 : 4000);
   }
   window.whToast = toast;
+  // The sample office is view only: a save, a call or a message says so here instead of going out (the server refuses it too).
+  var sampleText = document.body.getAttribute("data-sample");
+  if (sampleText) {
+    var SAMPLE_OPEN = /^\/app\/(ask|assistant|search|logout|lang)(\/|\?|$)/;
+    var stopSample = function (e) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      toast(sampleText, false, { label: document.body.getAttribute("data-sample-exit"), run: function () { location.href = "/app/sample/exit"; } });
+    };
+    var pathOf = function (url) { return new URL(url || location.href, location.href).pathname; };
+    document.addEventListener("submit", function (e) {
+      var by = e.submitter, f = e.target;
+      var method = String((by && by.getAttribute("formmethod")) || f.getAttribute("method") || (f.hasAttribute("hx-post") ? "post" : "get")).toLowerCase();
+      if (method === "post" && !SAMPLE_OPEN.test(pathOf((by && by.getAttribute("formaction")) || f.getAttribute("action") || f.getAttribute("hx-post")))) stopSample(e);
+    }, true);
+    document.addEventListener("click", function (e) {
+      if (e.target.closest && e.target.closest('a[href^="tel:"], a[href^="sms:"], a[href^="mailto:"], a[href*="wa.me/"], a[href*="api.whatsapp.com"], a[href^="whatsapp:"], [data-wa-base]')) stopSample(e);
+    }, true);
+    document.addEventListener("htmx:beforeRequest", function (e) {
+      if (e.detail.requestConfig.verb !== "get" && !SAMPLE_OPEN.test(pathOf(e.detail.requestConfig.path))) stopSample(e);
+    });
+  }
   document.addEventListener("click", function (e) {
     if (e.target.closest && e.target.closest("[data-toast-box]")) e.target.closest("[data-toast-box]").hidden = true;
   });

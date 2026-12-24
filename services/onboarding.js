@@ -53,7 +53,7 @@ async function stateOf(db, brokerId) {
  * they close it or finish it; opening it again from Settings shows it until they close it. The app owner has none.
  */
 async function checklistFor(pool, broker, now = new Date()) {
-  if (!broker?.agency_id || isCrmOwner(broker)) return { open: false };
+  if (!broker?.agency_id || broker.sample_of || isCrmOwner(broker)) return { open: false };
   const state = await stateOf(pool, broker.id);
   if (!state || (state.welcome && !state.reopened)) return { open: false };
   const { telegram: telegramOn } = await require("./signinChannels").channels(pool);

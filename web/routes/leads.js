@@ -49,7 +49,7 @@ const Portfolio = require("../../services/privatePortfolio");
 const { assignee } = require("../views/assignee");
 const UnitOwners = require("../../services/unitOwners");
 const V = require("../views/leads");
-const { guidedEmpty } = require("../views/empty");
+const { guidedEmpty, sampleLink } = require("../views/empty");
 const { button } = require("../views/kit");
 const { coachTip } = require("../views/coach");
 const { templatesFor } = require("../../domain/clientMessageTemplates");
@@ -602,7 +602,7 @@ ${bulk ? html`<form method="post" action="/app/leads/bulk-assign" id="lead-bulk"
     } : {
       symbol: "leads", title: L(lang, "ابدأ بأول ليد", "Start with your first lead"),
       text: L(lang, "ضيف بيانات الليد هنا، وبعدها حدّد ميعاد المتابعة.", "Add the client's details here, then set a follow-up time."),
-      href: "/app/leads/new", label: L(lang, "ليد جديد", "New lead")
+      href: "/app/leads/new", label: L(lang, "ليد جديد", "New lead"), more: sampleLink(broker, lang)
     })}</div>
 ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : ""}`
     });

@@ -23,6 +23,7 @@ const ms = (v) => (Number.isFinite(Number(v)) && v !== null && v !== undefined ?
  * parse: the reading ({ source, local, ai, parsed, reasons }); used: the filters that ran.
  */
 async function record(pool, { broker, channel, text = "", parse = {}, used = null, total = 0, ids = [], relaxed = false, rerunOf = null, startedAt = null }) {
+  if (require("../lib/viewGuard").inSample()) return null;
   try {
     const meta = parse.parsed?.meta || parse.local?.meta || {};
     const reasons = [...(parse.reasons || []), ...(broker.view_of ? ["admin_view"] : [])];

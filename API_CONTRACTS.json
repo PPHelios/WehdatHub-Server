@@ -1800,6 +1800,8 @@
     "lib/viewGuard.js": {
       "runWritable": ["fn"],
       "runReadOnly": ["fn"],
+      "runSample": ["fn"],
+      "inSample": [],
       "active": [],
       "isReadOnlySql": ["text"],
       "guardPool": ["pool"]
@@ -2983,6 +2985,16 @@
       "WAITING_DAYS": "Number",
       "JOIN_MS": "Number"
     },
+    "services/sampleOffice.js": {
+      "prepare": ["pool", "params"],
+      "moveDates": ["db", "now"],
+      "datesJob": [],
+      "isReady": ["pool"],
+      "enter": ["pool", "session"],
+      "viewOnly": ["lang"],
+      "allowed": ["method", "url"],
+      "COOKIE": "String"
+    },
     "services/savedSearches.js": {
       "ALERTS_OFF": "Array",
       "run": ["pool", "agencyId", "filters", "params"],
@@ -3912,13 +3924,14 @@
       "currentUrl": ["pool", "broker"]
     },
     "web/views/firstSteps.js": {
-      "firstStepsCard": ["list", "lang"]
+      "firstStepsCard": ["list", "lang", "params"]
     },
     "web/views/coach.js": {
       "coachTip": ["id", "broker", "lang"],
       "TIPS": "Object"
     },
     "web/views/empty.js": {
+      "sampleLink": ["broker", "lang"],
       "emptyState": ["params"],
       "guidedEmpty": ["params"]
     },

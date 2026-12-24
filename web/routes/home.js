@@ -17,6 +17,8 @@ const TodayCards = require("../todayCards");
 const DailyList = require("../../services/dailyList");
 const Checklist = require("../../domain/checklist");
 const { firstStepsCard } = require("../views/firstSteps");
+const Sample = require("../../services/sampleOffice");
+const SAMPLE_COOKIE = { path: "/app", httpOnly: true, sameSite: "lax", secure: require("../../lib/links").siteOrigin().startsWith("https:") };
 
 function register(web, { pool, page }) {
   web.post("/onboarding/welcome", async (req, res) => {
@@ -24,6 +26,17 @@ function register(web, { pool, page }) {
     return res.redirect(303, "/app/");
   });
   // Settings → First steps: the list is back on Home.
+  // Into the sample office and back (services/sampleOffice.js): only a cookie for this browser changes.
+  web.get("/sample", (req, res) => {
+    const { id, sample_ready: ready } = req.session.broker;
+    if (ready) res.cookie(Sample.COOKIE, id, SAMPLE_COOKIE);
+    return res.redirect(303, "/app/");
+  });
+  web.get("/sample/exit", (_req, res) => {
+    res.clearCookie(Sample.COOKIE, SAMPLE_COOKIE);
+    return res.redirect(303, "/app/");
+  });
+
   web.get("/onboarding/steps", async (req, res) => {
     await Onboarding.reopen(pool, req.session.broker);
     return res.redirect(303, "/app/");
@@ -253,7 +266,7 @@ function todayPage({ broker, agency, actions, steps, day, now, en, taskPage, age
 ${reminderRow}
 ${company ? "" : TodayCards.liveLeadsCard(liveLeads, en, csrf, scope, back)}
 ${TodayCards.performance({ broker, scope, window, agenda, figures, en, part: "scope" })}
-${stepsFirst ? firstStepsCard(steps, en ? "en" : "ar") : ""}
+${stepsFirst ? firstStepsCard(steps, en ? "en" : "ar", { sample: broker.sample_ready }) : ""}
 <div class="today-workspace">
 ${ownerView || entry ? TodayCards.startHere(start, { en, csrf, back, scope }) : html`<section class="stack" id="my-tasks" data-today hx-get="${back}" hx-select="[data-today]" hx-trigger="homeChanged from:body" hx-swap="outerHTML">
   <div class="row between"><h2 tabindex="-1">${en ? "My agenda today" : "مواعيدي النهارده"}</h2>
@@ -313,7 +326,7 @@ ${entry
 </div>
 </div>
 ${performanceSection}
-${stepsFirst ? "" : firstStepsCard(steps, en ? "en" : "ar")}
+${stepsFirst ? "" : firstStepsCard(steps, en ? "en" : "ar", { sample: broker.sample_ready })}
 ${Dash.isManager(broker)
   ? html`<div class="row shortcuts">${Kit.button({ href: "/app/dashboard", label: en ? "Agency dashboard" : "ملخص الشركة", variant: "quiet", icon: "chart" })}${Dash.isOwner(broker) ? html`${Kit.button({ href: "/app/owner", label: en ? "App tracking" : "متابعة التطبيق", variant: "quiet", icon: "tools" })}` : ""}</div>`
   : ""}`;

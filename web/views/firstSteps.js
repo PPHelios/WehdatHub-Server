@@ -9,7 +9,8 @@ const { L } = require("../../lib/copy");
 
 const hrefOf = (s) => (s.seen ? `/app/onboarding/step/${s.id}` : s.href);
 
-function firstStepsCard(list, lang) {
+/** `sample`: offer the sample office under the steps (when it is loaded). */
+function firstStepsCard(list, lang, { sample = false } = {}) {
   if (!list?.open) return "";
   const count = L(lang, `${list.done} من ${list.total}`, `${list.done} of ${list.total}`);
   return html`<section class="ui-card first-steps" data-first-steps aria-labelledby="first-steps-title">
@@ -19,6 +20,7 @@ function firstStepsCard(list, lang) {
   <ol class="rows">${list.steps.map((s, i) => html`<li><a class="listrow${s.done ? " is-done" : ""}${s.id === list.next ? " is-next" : ""}" href="${hrefOf(s)}" data-step="${s.id}"${s.id === list.next ? html` data-next-step` : ""}>
     <span class="first-steps-mark" aria-hidden="true">${s.done ? icon("check", 16) : i + 1}</span>
     <span class="grow"><strong>${s.label}</strong>${s.done ? html`<span class="sr-only"> ${L(lang, "تمت", "done")}</span>` : s.optional ? html` <span class="muted">${L(lang, "(اختياري)", "(optional)")}</span>` : ""}${s.id === list.next ? html`<span class="muted first-steps-why">${s.why}</span>` : ""}</span></a></li>`)}</ol>
+  ${sample ? html`<div class="ui-form-actions">${Kit.button({ href: "/app/sample", variant: "quiet", size: "sm", icon: "building", label: L(lang, "اتفرج على مكتب تجريبي", "See a sample office") })}</div>` : ""}
 </section>`;
 }
 
