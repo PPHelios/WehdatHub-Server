@@ -190,14 +190,17 @@ function register(web, { pool, page }) {
     const pageNo = Math.max(0, Math.min(parseInt(req.query.page, 10) || 0, 10000));
     if (ReadCaps.answerTooDeep(res, broker, pageNo * UNITS_PAGE, 100000, lang)) return;
     const { rows: compounds } = await pool.query(
-      `SELECT compound, count(*)::int AS n FROM listings WHERE ${Vis.units("listings")} AND agency_id = $1 AND status = $2 AND coalesce(compound, '') <> ''
+      `SELECT compound, max(compound_en) AS compound_en, count(*)::int AS n FROM listings WHERE ${Vis.units("listings")} AND agency_id = $1 AND status = $2 AND coalesce(compound, '') <> ''
        GROUP BY compound ORDER BY compound`,
       [broker.agency_id, status]
     );
     const wanted = String(req.query.compound || "").trim().slice(0, 120);
     const listed = wanted ? compounds.find((c) => codeKey(c.compound) === codeKey(wanted))?.compound : "";
-    const compound = listed || wanted;
-    const compoundPart = Boolean(wanted) && !listed;
+    // Part of a name (Arabic or English) filters by it; a name that matches no compound is ignored, never a free-text match.
+    const key = codeKey(wanted);
+    const part = !listed && key && compounds.some((c) => codeKey(c.compound).includes(key) || codeKey(c.compound_en).includes(key));
+    const compound = listed || (part ? wanted : "");
+    const compoundPart = Boolean(part);
     const args = [broker.agency_id, review ? new Date(Date.now() - UnitFilters.OLD_AFTER_DAYS * DAY_MS).toISOString() : status];
     const where = ["agency_id = $1", review ? Dash.staleUnitsSql : "status = $2"];
     if (scope?.ids) where.push(`broker_id = ANY($${args.push(scope.ids)}::uuid[])`);
