@@ -23,7 +23,7 @@ async function seedExtras(pool, agencyId, { now = new Date(), selfPhones = [] } 
   const q = async (sql, args = []) => (await pool.query(sql, args)).rows;
   const self = (await q("SELECT * FROM brokers WHERE agency_id = $1 AND phone_normalized = $2", [agencyId, selfPhones[0]]))[0];
   if (!self) return;
-  const manager = (await q("SELECT * FROM brokers WHERE agency_id = $1 AND role = 'manager' ORDER BY created_at LIMIT 1", [agencyId]))[0] || self;
+  const manager = (await q("SELECT * FROM brokers WHERE agency_id = $1 AND role = 'manager' AND id <> $2 ORDER BY created_at LIMIT 1", [agencyId, self.id]))[0] || self;
   const units = await q("SELECT id, listing_type FROM listings WHERE agency_id = $1 AND status = 'active' ORDER BY code_norm", [agencyId]);
   const mine = await q("SELECT id, assigned_broker_id FROM leads WHERE agency_id = $1 AND assigned_broker_id = $2 AND stage NOT IN ('won','lost','junk') ORDER BY ref", [agencyId, self.id]);
   const others = await q("SELECT id, assigned_broker_id FROM leads WHERE agency_id = $1 AND assigned_broker_id <> $2 AND stage NOT IN ('won','lost','junk') ORDER BY ref LIMIT 24", [agencyId, self.id]);
@@ -46,7 +46,7 @@ async function seedExtras(pool, agencyId, { now = new Date(), selfPhones = [] } 
   }
 
   // Saved searches, and the same kind of thing kept for a client.
-  for (const broker of [self, manager]) {
+  for (const broker of new Set([self, manager])) {
     for (const [name, filters] of SEARCHES) {
       await pool.query("INSERT INTO saved_searches (agency_id, broker_id, name, filters, last_run_at) VALUES ($1,$2,$3,$4::jsonb,$5)", [agencyId, broker.id, name, JSON.stringify(sanitizeFilters(filters)), now]);
     }
@@ -57,7 +57,7 @@ async function seedExtras(pool, agencyId, { now = new Date(), selfPhones = [] } 
   }
 
   // Alerts in the bell, read and unread.
-  for (const broker of [self, manager]) {
+  for (const broker of new Set([self, manager])) {
     for (const [i, [kind, title, body]] of [["new_lead", "New lead for you", "Call within the hour."], ["follow_up", "Follow-up due", "A call is due today."], ["viewing", "Showing today", "Confirm the time with the client."], ["match", "New matching unit", "A unit fits a client request."]].entries()) {
       const lead = mine[i % Math.max(1, mine.length)];
       await pool.query("INSERT INTO notifications (agency_id, broker_id, kind, dedupe_key, title, body, url, lead_id, channel, status, created_at, read_at) VALUES ($1,$2,$3,$4,$5,$6,'/app/leads',$7,'inbox','sent',$8,$9)", [agencyId, broker.id, kind, `staging-${i}`, title, body, lead?.id || null, new Date(now.getTime() - (i + 1) * 3600000), i > 1 ? now : null]);

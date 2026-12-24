@@ -48,6 +48,12 @@ function createApp({ pool, config = getConfig(), jobs, tapGuard = TapGuard.creat
   app.disable("x-powered-by");
   // Search engines never list the staging copy.
   if (require("./lib/staging").isStaging()) app.use((_req, res, next) => { res.set("X-Robots-Tag", "noindex, nofollow"); next(); });
+  // "Send to client" redirects to WhatsApp after a form post; the sample numbers may be real people, so staging stays here.
+  if (require("./lib/staging").isStaging()) app.use((req, res, next) => {
+    const redirect = res.redirect.bind(res);
+    res.redirect = (...args) => (/^(https:\/\/(wa\.me|api\.whatsapp\.com)\/|whatsapp:|tel:)/i.test(String(args[args.length - 1])) ? res.status(200).type("text/plain").send("WhatsApp is off on staging / الواتساب مقفول في نسخة التجربة") : redirect(...args));
+    next();
+  });
   // Smaller pages and downloads over slow mobile connections (images and other already-compressed types are skipped by default).
   app.use(require("compression")());
   // Timing for every route (web, public pages, mobile API, webhook): slow pages and per-route counts.
@@ -287,6 +293,7 @@ async function start() {
   // Unhandled rejections and crashes land in error_events and alert the owner (lib/errorReports.js).
   ErrorReports.installProcessHandlers(pool);
 
+  await require("./lib/staging").assertOwnDatabase(pool); // before anything is written
   if (config.db.migrateOnBoot) {
     const applied = await runMigrations(pool, { log: (m) => console.log(`[MIGRATE] ${m}`) });
     if (applied.length) console.log(`[MIGRATE] ${applied.length} migration(s) applied`);

@@ -45,6 +45,19 @@ test("the fixed code is for a test phone on staging only", () => {
   expect(Staging.codeAccepted(me, "246810", { ...env, STAGING: "" })).toBe(false);
 });
 
+test("a second refresh works for every role of the test account", async () => {
+  for (const role of ["manager", "owner"]) {
+    await h.pool.query("UPDATE brokers SET role = $1 WHERE phone_normalized = '201099900011'", [role]);
+    await Staging.refresh(h.pool, env, { now: NOW });
+    expect(await Staging.refreshedAt(h.pool)).toBe(NOW.toISOString());
+  }
+});
+
+test("staging refuses a database with other agencies", async () => {
+  await expect(Staging.assertOwnDatabase(h.pool, { ...env, PUBLIC_BASE_URL: "https://staging.example.com" })).rejects.toThrow("other agencies");
+  await expect(Staging.assertOwnDatabase(h.pool, { ...env, PUBLIC_BASE_URL: "https://example.com" })).rejects.toThrow("staging.");
+});
+
 test("live never refreshes", async () => {
   await expect(Staging.refresh(h.pool, {})).rejects.toThrow("not_staging");
 });
