@@ -28,6 +28,8 @@ const { withTransaction } = require("../lib/db");
 const { getConfig } = require("../config");
 
 const DAY = 24 * 3600 * 1000;
+/** The answers to "How did you hear about us?" (one tap, optional). */
+const SOURCES = ["facebook", "instagram", "google", "friend", "referral", "team", "other"];
 const TOKEN_PREFIX = "su_";
 const LOGIN_TOKEN_PREFIX = "li_";
 const TTL_MS = 15 * 60 * 1000;
@@ -69,7 +71,7 @@ async function claimed(db, { phone, telegramId }) {
 
 /**
  * Website step. { ok, token, url } or { error: agency|name|phone|referral|phone_taken|trial_used|telegram_off }.
- * @param {Object} input - { agency, name, phone, lang, referral }
+ * @param {Object} input - { agency, name, phone, lang, referral, source } (an unknown source is ignored; an invite code alone means "referral")
  */
 async function start(pool, input = {}, { now = new Date(), username = getConfig().telegram.botUsername, waNumber = process.env.WHATSAPP_BUSINESS_PHONE || "" } = {}) {
   const agencyName = String(input.agency || "").trim().slice(0, 120);
@@ -96,13 +98,13 @@ async function start(pool, input = {}, { now = new Date(), username = getConfig(
   await pool.query("DELETE FROM trial_signups WHERE phone_e164 = $1 AND used_at IS NULL", [`+${digits}`]);
   await pool.query(
     `WITH signup AS (
-       INSERT INTO trial_signups (token_hash, poll_token_hash, phone_e164, agency_name, owner_name, lang, referred_by, expires_at, tier)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id
+       INSERT INTO trial_signups (token_hash, poll_token_hash, phone_e164, agency_name, owner_name, lang, referred_by, expires_at, tier, source)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $13) RETURNING id
      )
      INSERT INTO trial_funnel (signup_id, tier, offered_days, offered_credits, started_at)
      SELECT id, $9, $10, $11, $12 FROM signup`,
     [sha256(token), pollToken ? sha256(pollToken) : null, `+${digits}`, agencyName, name, lang, referrer ? referrer.id : null, new Date(now.getTime() + TTL_MS).toISOString(), tier,
-      settings.tiers[tier].days, settings.tiers[tier].credits, now.toISOString()]
+      settings.tiers[tier].days, settings.tiers[tier].credits, now.toISOString(), SOURCES.includes(input.source) ? input.source : referrer ? "referral" : null]
   );
   const url = channel === "whatsapp"
     ? `https://wa.me/${waDigits}?text=${encodeURIComponent(`VERIFY ${token}`)}`
@@ -155,9 +157,9 @@ async function activateSignup(pool, s, { telegramUserId = null, telegramChatId =
       const { rows: taken } = await client.query(takenSql, takenArgs);
       if (taken.length) return { error: "phone_taken" };
       const { rows: a } = await client.query(
-        `INSERT INTO agencies (name, plan, pilot, approval, trial_ends_at, signed_up_at, referred_by, trial_ai_credits) VALUES ($1, $2, false, 'approved', $3, $4, $5, $6)
+        `INSERT INTO agencies (name, plan, pilot, approval, trial_ends_at, signed_up_at, referred_by, trial_ai_credits, signup_source) VALUES ($1, $2, false, 'approved', $3, $4, $5, $6, $7)
          RETURNING id, name, slug, trial_ends_at`,
-        [s.agency_name, s.tier === "team" ? "trial_team" : Plans.TRIAL.plan, trialEnds, now.toISOString(), s.referred_by, tier.credits]
+        [s.agency_name, s.tier === "team" ? "trial_team" : Plans.TRIAL.plan, trialEnds, now.toISOString(), s.referred_by, tier.credits, s.source]
       );
       const { rows: b } = await client.query(
         `INSERT INTO brokers (agency_id, phone_number, name, role, preferred_lang, is_active, telegram_user_id, telegram_chat_id, telegram_linked_at)
@@ -348,4 +350,4 @@ async function purge(pool) {
   return rowCount || 0;
 }
 
-module.exports = { TOKEN_PREFIX, LOGIN_TOKEN_PREFIX, TTL_MS, MAX_ATTEMPTS, LIMITS, gate, isSignupToken, isLoginToken, claimed, start, begin, pendingFor, verifyContact, verifyWhatsApp, signupStatus, confirmSignup, startWaLogin, verifyWaLogin, loginStatus, confirmWaLogin, pollGate, purge };
+module.exports = { SOURCES, TOKEN_PREFIX, LOGIN_TOKEN_PREFIX, TTL_MS, MAX_ATTEMPTS, LIMITS, gate, isSignupToken, isLoginToken, claimed, start, begin, pendingFor, verifyContact, verifyWhatsApp, signupStatus, confirmSignup, startWaLogin, verifyWaLogin, loginStatus, confirmWaLogin, pollGate, purge };

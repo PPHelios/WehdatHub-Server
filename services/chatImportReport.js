@@ -11,10 +11,11 @@ const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
  * @param {Object} o
  * @param {number} [o.days=30] how far back
  * @param {string|null} [o.agencyId] one agency, or all
+ * @param {boolean} [o.skipTest] leave test agencies out (the owner's board)
  */
-async function report(pool, { days = 30, agencyId = null } = {}) {
+async function report(pool, { days = 30, agencyId = null, skipTest = false } = {}) {
   const since = [Math.max(1, Math.min(365, Number(days) || 30)), agencyId];
-  const where = (extra = "") => `created_at > NOW() - ($1::int * INTERVAL '1 day') AND ($2::uuid IS NULL OR agency_id = $2::uuid) ${extra}`;
+  const where = (extra = "") => `created_at > NOW() - ($1::int * INTERVAL '1 day') AND ($2::uuid IS NULL OR agency_id = $2::uuid)${skipTest ? ` AND (agency_id IS NULL OR agency_id NOT IN (SELECT tst.id FROM agencies tst WHERE tst.is_test))` : ""} ${extra}`;
   const q = async (sql) => (await pool.query(sql, since)).rows;
 
   const [parse] = await q(`

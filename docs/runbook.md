@@ -90,6 +90,7 @@ Secrets are set in Coolify (`wehdathub-app` → Environment Variables). In produ
 | `SEARCH_SHADOW_DAILY_MAX` | no | `300` | Most quiet AI reads per day (the POC budget). |
 | `SUPPORT_TELEGRAM` | no | off | The owner's Telegram username. When set, every signed-in page footer shows "Talk to a person" linking to `t.me/<username>`. 5-32 letters, digits or `_` (a leading `@` is dropped); anything else stops the server at start with a clear message. |
 | `OWNER_BROKER_IDS` | no | empty | Broker ids (comma-separated UUIDs) of the product owner. Only they see the app tracking dashboard at `/app/owner` (weekly active agencies and brokers, units/leads/deals, AI cost per agency, errors). Everyone else gets a 404 there. |
+| `OWNER_CRASH_URL` | no | empty | The https address of the phone apps' crash reports (Firebase console), opened from the owner's Quality screen. Empty hides the link. |
 
 ## 2. Deploys
 

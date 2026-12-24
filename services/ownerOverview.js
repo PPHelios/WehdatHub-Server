@@ -13,6 +13,8 @@ const AdminBoard = require("./adminBoard");
 const Period = require("../lib/period");
 const UsageLog = require("../lib/usageLog");
 
+const { notTest } = require("../lib/testAgencies");
+
 const DAY = 24 * 3600 * 1000;
 // Minimum sample before a % is shown: cohorts of agencies, and events for a rate.
 const MIN = Object.freeze({ cohort: 10, rate: 20, agencyAgeDays: 14, quietDays: 7, trialEndsDays: 14 });
@@ -37,14 +39,14 @@ function funnel(rows, { min = MIN.cohort } = {}) {
  * Dormant agencies: an approved agency at least 14 days old with no activity for 7 days, that is paid now or on a trial
  * ending within 14 days. Younger agencies are counted as `fresh` ("New" pill) and never scored as dormant.
  * `agencies` rows come from services/ownerAgencies.js list(): approval, created_at, effective { source, until }. `lastActive` maps
- * agency id to the newest broker activity (brokers.last_active_at: the owner's own actions on an agency do not count).
+ * agency id to the last time anyone there used the app (services/adminBoard.js lastUseSql: the owner's own actions do not count). Test agencies are left out.
  */
 function dormant(agencies, now = new Date(), lastActive = new Map()) {
   const t = now.getTime();
   const out = [];
   let fresh = 0;
   for (const a of agencies) {
-    if (a.approval !== "approved") continue;
+    if (a.approval !== "approved" || a.is_test) continue;
     if (t - ts(a.created_at) < MIN.agencyAgeDays * DAY) {
       fresh += 1;
       continue;
@@ -58,9 +60,18 @@ function dormant(agencies, now = new Date(), lastActive = new Map()) {
   return { count: out.length, agencies: out, fresh };
 }
 
+/** One paid agency's estimated value a month in EGP; null when it does not pay (pilots, the owner's 14-day guided pilots, trials, ended). */
+function agencyValue(a) {
+  if (a.effective?.source !== "paid" || a.guided_pilot) return null;
+  const { plan } = a.effective;
+  const last = Number(a.last_months) || 0;
+  const months = Plans.priceFor(plan, last) !== null ? last : Plans.periodsOf(plan)[0];
+  return months ? Plans.perMonth(Plans.priceFor(plan, months), months) : null;
+}
+
 /**
  * Estimated monthly value of the paid agencies, by plan. A paid agency's value is its plan's price for the period it last
- * paid (or its shortest sold period when unknown), divided into months (Plans.perMonth). Pilots pay nothing and are left out.
+ * paid (or its shortest sold period when unknown), divided into months (Plans.perMonth). Pilots pay nothing and are left out, and so are test agencies.
  * This is an estimate, not revenue: the page labels it so.
  */
 function monthlyValue(agencies) {
@@ -68,15 +79,11 @@ function monthlyValue(agencies) {
   let total = 0;
   let paying = 0;
   for (const a of agencies) {
-    if (a.effective?.source !== "paid") continue;
-    const plan = a.effective.plan;
-    const last = Number(a.last_months) || 0;
-    const months = Plans.priceFor(plan, last) !== null ? last : Plans.periodsOf(plan)[0];
-    if (!months) continue;
-    const egp = Plans.perMonth(Plans.priceFor(plan, months), months);
+    const egp = a.is_test ? null : agencyValue(a);
+    if (egp === null) continue;
     paying += 1;
     total += egp;
-    const { id, name } = plan; // a price bucket, not a tier test
+    const { id, name } = a.effective.plan; // a price bucket, not a tier test
     const row = byPlan.get(id) || { id, name, count: 0, egp: 0 };
     row.count += 1;
     row.egp += egp;
@@ -143,11 +150,12 @@ async function load(pool, { now = new Date(), agencies = [], jobs = [], lastActi
         (SELECT min(l.created_at) FROM leads l WHERE ${Vis.allLeads()} AND l.agency_id = a.id) AS first_lead,
         (SELECT min(d.created_at) FROM deals d WHERE d.agency_id = a.id AND ${DealCounted.counted("d")}) AS first_deal
       FROM agencies a LEFT JOIN LATERAL (SELECT min(f.verified_at) AS verified_at FROM trial_funnel f WHERE f.agency_id = a.id) tf ON true
-      WHERE a.approval = 'approved'`),
+      WHERE a.approval = 'approved' AND NOT a.is_test`),
     pool.query(
       // first_at is all-time (a fingerprint quiet for weeks and back today is not new); n counts only the last 7 days.
       `SELECT fingerprint, min(created_at) AS first_at, count(*) FILTER (WHERE created_at >= $1)::int AS n FROM error_events
-        WHERE kind = 'error' AND fingerprint IN (SELECT fingerprint FROM error_events WHERE kind = 'error' AND created_at >= $1) GROUP BY fingerprint`,
+        WHERE kind = 'error' AND fingerprint IN (SELECT fingerprint FROM error_events WHERE kind = 'error' AND created_at >= $1)
+          AND ${notTest("error_events.agency_id")} AND NOT EXISTS (SELECT 1 FROM error_states s WHERE s.fingerprint = error_events.fingerprint AND s.state = 'ignored') GROUP BY fingerprint`,
       [new Date(now.getTime() - 7 * DAY).toISOString()]
     ),
     Review.summary(pool, Period.parse(undefined, now)),
@@ -165,4 +173,4 @@ async function load(pool, { now = new Date(), agencies = [], jobs = [], lastActi
   };
 }
 
-module.exports = { everyMsByName, MIN, rate, funnel, dormant, monthlyValue, newVsRecurring, overdueJobs, searchInsights, load };
+module.exports = { agencyValue, everyMsByName, MIN, rate, funnel, dormant, monthlyValue, newVsRecurring, overdueJobs, searchInsights, load };

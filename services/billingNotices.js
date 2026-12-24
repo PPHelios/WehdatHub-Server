@@ -32,7 +32,7 @@ const paymentKeyboard = (payment) => [
 async function paymentRequested(payment, agency, manager, pool = null) {
   const channels = pool ? await require("./billing").paymentChannels(pool).catch(() => null) : null;
   const what = payment.kind === "credit_bundle" ? `credit bundle (${Plans.bundleById(payment.bundle_id)?.credits ?? "?"} credits)` : payment.kind === "voice_pack" ? "voice pack (old)" : payment.kind === "upgrade" ? `upgrade ${payment.detail?.from || ""} to ${payment.plan} (${payment.detail?.remainingDays ?? "?"} days left)` : `${payment.plan} × ${payment.months} month(s)`;
-  return ErrorReports.alertOwner([`💳 Payment announced ${payment.reference}`, `${agency.name} · ${manager.name || ""}`, `${what} · ${payment.amount_egp} EGP`, "Confirm once the money arrives."].join("\n"), { category: "payments", pool, keyboard: channels?.telegram ? paymentKeyboard(payment) : null }).catch(() => {});
+  return ErrorReports.alertOwner([`💳 Payment announced ${payment.reference}`, `${agency.name} · ${manager.name || ""}`, `${what} · ${payment.amount_egp} EGP`, "Confirm once the money arrives."].join("\n"), { category: "payments", pool, url: "/app/owner?tab=money", keyboard: channels?.telegram ? paymentKeyboard(payment) : null }).catch(() => {});
 }
 
 function signupRequested(agency, broker, referrer = null, pool = null) {

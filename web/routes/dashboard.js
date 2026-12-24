@@ -766,7 +766,7 @@ ${a.payments.length ? html`<section class="ui-card list"><h2>${L(lang, "المد
 
 /** Owner: an announcement to every manager, and the owner's own action log. */
 function announceSection(log, lang, csrf, pg) {
-  const label = { owner_plan: L(lang, "تغيير باقة", "Plan change"), owner_suspend: L(lang, "إيقاف", "Suspend"), owner_resume: L(lang, "رجوع", "Resume"), owner_announcement: L(lang, "إعلان", "Announcement"), owner_founding: L(lang, "شريك مؤسس", "Founding Partner"), owner_extra_seats: L(lang, "مستخدمين إضافيين", "Extra seats"), owner_analytics: L(lang, "تحليلات السوق", "Market analytics") };
+  const label = { owner_plan: L(lang, "تغيير باقة", "Plan change"), owner_suspend: L(lang, "إيقاف", "Suspend"), owner_resume: L(lang, "رجوع", "Resume"), owner_announcement: L(lang, "إعلان", "Announcement"), owner_founding: L(lang, "شريك مؤسس", "Founding Partner"), owner_extra_seats: L(lang, "مستخدمين إضافيين", "Extra seats"), owner_analytics: L(lang, "تحليلات السوق", "Market analytics"), owner_test_mark: L(lang, "علامة تجربة", "Test mark"), owner_signup_source: L(lang, "عرفنا منين", "Sign-up source"), owner_problem: L(lang, "حالة مشكلة", "Problem status"), owner_targets: L(lang, "الأهداف", "Targets") };
   return html`<section class="ui-card stack" id="announce"><h2>${L(lang, "إعلان لكل المديرين", "Announcement to every manager")}</h2>
   <form method="post" action="/app/owner/announce" class="stack" data-confirm="${L(lang, "تبعت الإعلان لكل المديرين؟", "Send this to every manager?")}"><input type="hidden" name="_csrf" value="${csrf}">
     <label>${L(lang, "العنوان", "Title")}<input name="title" required maxlength="120"></label>

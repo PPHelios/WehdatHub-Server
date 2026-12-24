@@ -10,6 +10,7 @@ const { getConfig } = require("../config");
 const Vis = require("../lib/visibility");
 const Leads = require("./leads");
 const DealCounted = require("../lib/dealCounted");
+const { notTest } = require("../lib/testAgencies");
 
 const PERIODS = [1, 7, 30, 90, 365];
 const DAY = 24 * 3600 * 1000;
@@ -507,16 +508,16 @@ async function ownerDashboard(pool, broker, { weeks = 8, now = new Date(), confi
   const weekly = async (sql, extra = []) => (await pool.query(sql, [first.toISOString(), ...extra])).rows;
   const activity = await weekly(
     `SELECT ${weekBucket("created_at")} AS week, count(DISTINCT agency_id)::int AS agencies, count(DISTINCT broker_id)::int AS brokers
-       FROM operation_logs WHERE created_at >= $1 AND ${activeLog("", "$2")} GROUP BY 1`,
+       FROM operation_logs WHERE created_at >= $1 AND ${activeLog("", "$2")} AND ${notTest("operation_logs.agency_id")} GROUP BY 1`,
     [ownerIds(config)]
   );
   const created = async (table, col = "created_at", extra = "") => weekly(`SELECT ${weekBucket(col)} AS week, count(*)::int AS n FROM ${table} WHERE ${col} >= $1 ${extra} GROUP BY 1`);
-  const units = await created("listings");
-  const leads = await created("leads");
-  const deals = await created("deals d", DealCounted.countedAt("d"), `AND ${DealCounted.counted("d")}`);
+  const units = await created("listings", "created_at", `AND ${notTest("listings.agency_id")}`);
+  const leads = await created("leads", "created_at", `AND ${notTest("leads.agency_id")}`);
+  const deals = await created("deals d", DealCounted.countedAt("d"), `AND ${DealCounted.counted("d")} AND ${notTest("d.agency_id")}`);
   const errors = await weekly(
     `SELECT ${weekBucket("created_at")} AS week, count(*) FILTER (WHERE kind = 'error')::int AS errors, count(*) FILTER (WHERE kind = 'report')::int AS reports
-       FROM error_events WHERE created_at >= $1 GROUP BY 1`
+       FROM error_events WHERE created_at >= $1 AND ${notTest("error_events.agency_id")} GROUP BY 1`
   );
   const key = (d) => new Date(d).toISOString().slice(0, 10);
   const rows = [];
@@ -542,7 +543,7 @@ async function ownerDashboard(pool, broker, { weeks = 8, now = new Date(), confi
     `SELECT a.id, a.name, count(o.*)::int AS calls, count(o.*) FILTER (WHERE o.status = 'failed')::int AS failed,
             coalesce(sum(o.estimated_cost_usd), 0)::float AS usd
        FROM agencies a LEFT JOIN operation_logs o ON o.agency_id = a.id AND o.created_at >= $1 AND o.model_used IS NOT NULL
-      GROUP BY a.id, a.name ORDER BY usd DESC, a.name`,
+      WHERE NOT a.is_test GROUP BY a.id, a.name ORDER BY usd DESC, a.name`,
     [since30]
   );
   // Calls with no agency (owner tests, system jobs) still cost money: one extra row so the total matches the board.
@@ -554,8 +555,9 @@ async function ownerDashboard(pool, broker, { weeks = 8, now = new Date(), confi
   const { rows: people } = await pool.query(
     `SELECT a.id, count(b.*) FILTER (WHERE b.is_active)::int AS brokers,
             count(b.*) FILTER (WHERE b.is_active AND b.telegram_chat_id IS NOT NULL)::int AS telegram,
-            max(b.last_active_at) AS last_active
-       FROM agencies a LEFT JOIN brokers b ON b.agency_id = a.id GROUP BY a.id`
+            ${require("./adminBoard").lastUseSql("a.id", "$1")} AS last_active
+       FROM agencies a LEFT JOIN brokers b ON b.agency_id = a.id GROUP BY a.id`,
+    [ownerIds(config)]
   );
   const peopleBy = new Map(people.map((p) => [p.id, p]));
   const agencies = ai.map((a) => ({ ...a, usd: Number(a.usd), ...(peopleBy.get(a.id) ? { brokers: peopleBy.get(a.id).brokers, telegram: peopleBy.get(a.id).telegram, lastActive: peopleBy.get(a.id).last_active } : {}) }));
@@ -588,6 +590,7 @@ async function ownerDashboard(pool, broker, { weeks = 8, now = new Date(), confi
  * no titles, names or client data.
  */
 async function deliveryHealth(pool, now = new Date()) {
+  const real = notTest("notifications.agency_id");
   const day = "to_char(created_at AT TIME ZONE 'Africa/Cairo', 'YYYY-MM-DD')";
   const since7 = new Date(now.getTime() - 7 * DAY).toISOString();
   const since1 = new Date(now.getTime() - DAY).toISOString();
@@ -595,24 +598,24 @@ async function deliveryHealth(pool, now = new Date()) {
     pool.query(
       `SELECT ${day} AS day, count(*) FILTER (WHERE status = 'sent')::int AS sent, count(*) FILTER (WHERE status = 'failed')::int AS failed,
               count(*) FILTER (WHERE status = 'skipped')::int AS skipped, count(*) FILTER (WHERE attempts > 1 AND status = 'sent')::int AS retried_ok
-         FROM notifications WHERE created_at >= $1 GROUP BY 1 ORDER BY 1 DESC`,
+         FROM notifications WHERE created_at >= $1 AND ${real} GROUP BY 1 ORDER BY 1 DESC`,
       [since7]
     ),
-    pool.query(`SELECT coalesce(channel, '—') AS channel, count(*)::int AS n FROM notifications WHERE created_at >= $1 AND status = 'sent' GROUP BY 1 ORDER BY n DESC`, [since1]),
+    pool.query(`SELECT coalesce(channel, '—') AS channel, count(*)::int AS n FROM notifications WHERE created_at >= $1 AND status = 'sent' AND ${real} GROUP BY 1 ORDER BY n DESC`, [since1]),
     pool.query(
       `SELECT kind, count(*) FILTER (WHERE status = 'sent')::int AS sent, count(*) FILTER (WHERE status = 'failed')::int AS failed,
               count(*) FILTER (WHERE status = 'skipped')::int AS skipped, count(*) FILTER (WHERE status IN ('pending', 'queued', 'held'))::int AS waiting
-         FROM notifications WHERE kind IN ('daily_brief', 'daily_digest') AND ${day} = to_char($1::timestamptz AT TIME ZONE 'Africa/Cairo', 'YYYY-MM-DD') GROUP BY kind ORDER BY kind`,
+         FROM notifications WHERE kind IN ('daily_brief', 'daily_digest') AND ${day} = to_char($1::timestamptz AT TIME ZONE 'Africa/Cairo', 'YYYY-MM-DD') AND ${real} GROUP BY kind ORDER BY kind`,
       [now.toISOString()]
     ),
     pool.query(
       `SELECT count(*) FILTER (WHERE status = 'queued' AND reason = 'retry')::int AS retrying,
               count(*) FILTER (WHERE (status = 'pending' AND created_at < $1) OR (status IN ('held', 'queued') AND deliver_after < $2))::int AS stuck
-         FROM notifications WHERE created_at >= $3`,
+         FROM notifications WHERE created_at >= $3 AND ${real}`,
       [new Date(now.getTime() - 15 * 60000).toISOString(), new Date(now.getTime() - 30 * 60000).toISOString(), since7]
     ),
     pool.query(
-      `SELECT kind, coalesce(last_error, '—') AS error, attempts, created_at FROM notifications WHERE status = 'failed' AND created_at >= $1 ORDER BY created_at DESC, id DESC LIMIT 10`,
+      `SELECT kind, coalesce(last_error, '—') AS error, attempts, created_at FROM notifications WHERE status = 'failed' AND created_at >= $1 AND ${real} ORDER BY created_at DESC, id DESC LIMIT 10`,
       [since7]
     )
   ]);
@@ -626,11 +629,11 @@ async function ownerPeriod(pool, broker, p, config = getConfig()) {
     const args = [from, to];
     const n = async (sql, extra = []) => (await pool.query(sql, [...args, ...extra])).rows[0];
     const [act, units, leads, deals, errs] = await Promise.all([
-      n(`SELECT count(DISTINCT agency_id)::int AS agencies, count(DISTINCT broker_id)::int AS brokers FROM operation_logs WHERE created_at >= $1 AND created_at < $2 AND ${activeLog("", "$3")}`, [ownerIds(config)]),
-      n(`SELECT count(*)::int AS n FROM listings WHERE created_at >= $1 AND created_at < $2 AND ${Vis.units("listings")}`),
-      n(`SELECT count(*)::int AS n FROM leads WHERE created_at >= $1 AND created_at < $2 AND ${Vis.leads("leads")}`),
-      n(`SELECT count(*)::int AS n FROM deals d WHERE ${DealCounted.countedIn("d", "$1", "$2")}`),
-      n("SELECT count(*) FILTER (WHERE kind = 'error')::int AS errors, count(*) FILTER (WHERE kind = 'report')::int AS reports FROM error_events WHERE created_at >= $1 AND created_at < $2")
+      n(`SELECT count(DISTINCT agency_id)::int AS agencies, count(DISTINCT broker_id)::int AS brokers FROM operation_logs WHERE created_at >= $1 AND created_at < $2 AND ${activeLog("", "$3")} AND ${notTest("operation_logs.agency_id")}`, [ownerIds(config)]),
+      n(`SELECT count(*)::int AS n FROM listings WHERE created_at >= $1 AND created_at < $2 AND ${Vis.units("listings")} AND ${notTest("listings.agency_id")}`),
+      n(`SELECT count(*)::int AS n FROM leads WHERE created_at >= $1 AND created_at < $2 AND ${Vis.leads("leads")} AND ${notTest("leads.agency_id")}`),
+      n(`SELECT count(*)::int AS n FROM deals d WHERE ${DealCounted.countedIn("d", "$1", "$2")} AND ${notTest("d.agency_id")}`),
+      n(`SELECT count(*) FILTER (WHERE kind = 'error')::int AS errors, count(*) FILTER (WHERE kind = 'report')::int AS reports FROM error_events WHERE created_at >= $1 AND created_at < $2 AND ${notTest("error_events.agency_id")}`)
     ]);
     return { agencies: act.agencies, brokers: act.brokers, units: units.n, leads: leads.n, deals: deals.n, errors: errs.errors, reports: errs.reports };
   };
