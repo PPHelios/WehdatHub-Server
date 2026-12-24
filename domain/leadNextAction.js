@@ -8,11 +8,11 @@ const { L } = require("../lib/copy");
 const VIEWING_OPEN = ["proposed", "confirmed", "reschedule"];
 
 const STAGE_GUIDANCE = {
-  contacted: { ar: ["افهم احتياج العميل", "حدّد المنطقة والميزانية والنوع وسجّلهم كطلب"], en: ["Understand requirements", "Capture area, budget, and property type as a request"] },
-  viewing: { ar: ["أكّد المعاينة أو سجّل النتيجة", "لو المعاينة خلصت سجّل رأي العميل وحدّد الخطوة الجاية"], en: ["Confirm appointment or record outcome", "If the showing happened, log the outcome and next step"] },
+  contacted: { ar: ["افهم احتياج الليد", "حدّد المنطقة والميزانية والنوع وسجّلهم كطلب"], en: ["Understand requirements", "Capture area, budget, and property type as a request"] },
+  viewing: { ar: ["أكّد المعاينة أو سجّل النتيجة", "لو المعاينة خلصت سجّل رأي الليد وحدّد الخطوة الجاية"], en: ["Confirm appointment or record outcome", "If the showing happened, log the outcome and next step"] },
   negotiation: { ar: ["تابع على العرض", "راجع موقف السعر وشروط الدفع وحدّد ميعاد متابعة"], en: ["Follow up on offer", "Check price/payment progress and schedule the next call"] },
   reservation: { ar: ["أكّد خطوات الحجز", "راجع الأوراق أو الدفع وحدّد ميعاد الإغلاق"], en: ["Confirm reservation progress", "Verify paperwork/payment and set the closing follow-up"] },
-  future_opportunity: { ar: ["حدّد ميعاد رجوع للعميل", "سيب له تذكير لما يكون جاهز يكمّل"], en: ["Schedule reactivation", "Set a reminder for when the client is ready to resume"] }
+  future_opportunity: { ar: ["حدّد ميعاد رجوع لليد", "سيب له تذكير لما يكون جاهز يكمّل"], en: ["Schedule reactivation", "Set a reminder for when the client is ready to resume"] }
 };
 
 function iso(v) {
@@ -67,7 +67,7 @@ function forLead(lead, { viewing = null, showingAt, lang = "ar", now = new Date(
       code: "overdue_follow_up",
       tone: "bad",
       title: fuKind === "viewing" ? L(lang, "معاينة فات ميعادها", "Overdue showing") : L(lang, "متابعة متأخرة", "Overdue follow-up"),
-      reason: lead.follow_up_note || L(lang, "كلم العميل أو حدّد ميعاد جديد فوراً", "Call the client or reschedule right away"),
+      reason: lead.follow_up_note || L(lang, "كلم الليد أو حدّد ميعاد جديد فوراً", "Call the client or reschedule right away"),
       action: fuKind === "viewing" ? "record_outcome" : "call",
       at: fuAt
     };
@@ -78,7 +78,7 @@ function forLead(lead, { viewing = null, showingAt, lang = "ar", now = new Date(
     return {
       code: "viewing_reschedule",
       tone: "warn",
-      title: L(lang, "العميل طلب ميعاد معاينة تاني", "Client requested a new showing time"),
+      title: L(lang, "الليد طلب ميعاد معاينة تاني", "Client requested a new showing time"),
       reason: openViewing.client_note || L(lang, "راجع الميعاد المقترح وأكّد معاه", "Review the requested time and confirm"),
       action: "schedule_viewing",
       at: iso(openViewing.client_proposed_at) || viewAt
@@ -103,7 +103,7 @@ function forLead(lead, { viewing = null, showingAt, lang = "ar", now = new Date(
       code: "upcoming_viewing",
       tone: "accent",
       title: openViewing?.status === "confirmed" ? L(lang, "معاينة مؤكدة", "Confirmed showing") : L(lang, "معاينة محجوزة", "Upcoming showing"),
-      reason: openViewing?.place || L(lang, "أكّد مع العميل قبل الميعاد", "Confirm details with the client ahead of time"),
+      reason: openViewing?.place || L(lang, "أكّد مع الليد قبل الميعاد", "Confirm details with the client ahead of time"),
       action: "schedule_viewing",
       at: viewAt
     };
@@ -126,7 +126,7 @@ function forLead(lead, { viewing = null, showingAt, lang = "ar", now = new Date(
     return {
       code: "first_contact",
       tone: "warn",
-      title: L(lang, "اتصل بالعميل أول مكالمة", "Call client (first contact)"),
+      title: L(lang, "اتصل بالليد أول مكالمة", "Call client (first contact)"),
       reason: L(lang, "ليد جديد لسه متواصلتش معاه", "New lead awaiting first contact"),
       action: "call",
       at: null
@@ -140,8 +140,8 @@ function forLead(lead, { viewing = null, showingAt, lang = "ar", now = new Date(
     return {
       code: "retry_no_answer",
       tone: "warn",
-      title: later ? L(lang, "اتصل بالعميل تاني زي ما طلب", "Call client back as requested") : busy ? L(lang, "الخط كان مشغول — جرّب تاني", "Line was busy — retry") : L(lang, "حاول تكلمه تاني", "Retry unanswered call"),
-      reason: later ? L(lang, "العميل طلب نكلمه بعدين — حدّد ميعاد مكالمة", "Client asked for a callback — schedule a time") : L(lang, "آخر مكالمة ما تمّتش — جرّب النهاردة أو بكرة وحدّد متابعة", "Last attempt didn't reach the client — retry and schedule a follow-up"),
+      title: later ? L(lang, "اتصل بالليد تاني زي ما طلب", "Call client back as requested") : busy ? L(lang, "الخط كان مشغول — جرّب تاني", "Line was busy — retry") : L(lang, "حاول تكلمه تاني", "Retry unanswered call"),
+      reason: later ? L(lang, "الليد طلب نكلمه بعدين — حدّد ميعاد مكالمة", "Client asked for a callback — schedule a time") : L(lang, "آخر مكالمة ما تمّتش — جرّب النهاردة أو بكرة وحدّد متابعة", "Last attempt didn't reach the client — retry and schedule a follow-up"),
       action: "call",
       at: null
     };
@@ -153,7 +153,7 @@ function forLead(lead, { viewing = null, showingAt, lang = "ar", now = new Date(
       code: "interested_follow_up",
       tone: "warn",
       title: L(lang, "ابعت ترشيحات وحدّد متابعة", "Send matching properties"),
-      reason: L(lang, "العميل مهتم ومفيش خطوة جاية متسجلة", "Interested client with no follow-up scheduled"),
+      reason: L(lang, "الليد مهتم ومفيش خطوة جاية متسجلة", "Interested client with no follow-up scheduled"),
       action: "schedule_follow_up",
       at: null
     };

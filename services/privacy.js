@@ -242,6 +242,27 @@ async function purgeInboundPayloads(pool, { now = new Date(), batch = 5000 } = {
   return { purged: rowCount };
 }
 
+const NOTIFICATION_READ_DAYS = 90;
+const NOTIFICATION_DAYS = 180;
+const INBOUND_ROW_DAYS = 180;
+
+/** Old notifications (read after 90 days, any after 180) and emptied inbound rows (180 days) go, in batches. A
+ * notification still waiting to be sent is never removed. */
+async function purgeOldRows(pool, { now = new Date(), batch = 5000 } = {}) {
+  const ago = (days) => new Date(now.getTime() - days * DAY_MS).toISOString();
+  const notes = await pool.query(
+    `DELETE FROM notifications WHERE id IN (SELECT id FROM notifications
+       WHERE status NOT IN ('pending', 'held', 'queued') AND (created_at < $1 OR (read_at IS NOT NULL AND created_at < $2)) LIMIT $3)`,
+    [ago(NOTIFICATION_DAYS), ago(NOTIFICATION_READ_DAYS), batch]
+  );
+  const inbound = await pool.query(
+    `DELETE FROM inbound_messages WHERE msg_id IN (SELECT msg_id FROM inbound_messages
+       WHERE received_at < $1 AND payload = '{"purged":true}'::jsonb LIMIT $2)`,
+    [ago(INBOUND_ROW_DAYS), batch]
+  );
+  return { notifications_purged: notes.rowCount, inbound_rows_purged: inbound.rowCount };
+}
+
 /** The scheduler job entry (lib/jobs.js): every 6 hours, so a sleeping free instance still runs it daily. */
 const privacyJob = () => ({
   name: "privacy",
@@ -250,6 +271,7 @@ const privacyJob = () => ({
     counts: {
       ...(await retentionSweep(pool, { now })),
       ...(await purgeInboundPayloads(pool, { now })),
+      ...(await purgeOldRows(pool, { now })),
       ...(await ErrorReports.purgeOld(pool, { now })),
       ...(await require("../lib/saveKeys").purgeOld(pool, { now })),
       ...(await require("./reviewList").purgeOld(pool, { now })),
@@ -262,4 +284,4 @@ const privacyJob = () => ({
   })
 });
 
-module.exports = { RETENTION_MONTHS, exportLead, eraseLead, eraseInTx, retentionSweep, purgeInboundPayloads, privacyJob };
+module.exports = { RETENTION_MONTHS, exportLead, eraseLead, eraseInTx, retentionSweep, purgeInboundPayloads, purgeOldRows, privacyJob };

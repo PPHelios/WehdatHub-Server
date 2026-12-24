@@ -622,7 +622,6 @@ module.exports = {
   planHint,
   maintenanceText,
   factLines,
-  internalLines,
   brokerCard,
   reviewCard,
   savedCard

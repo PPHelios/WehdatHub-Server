@@ -19,6 +19,22 @@ test("every error code written in api/*.js has words in both languages", () => {
   expect(missing).toEqual([]);
 });
 
+// Refusals a service returns and the API passes on as they are: each service the API uses must have words too.
+test("every error code of a service the API uses has words", () => {
+  const api = path.join(__dirname, "../../api");
+  const services = new Set();
+  for (const f of fs.readdirSync(api).filter((x) => x.endsWith(".js"))) {
+    for (const m of fs.readFileSync(path.join(api, f), "utf8").matchAll(/require\("\.\.\/services\/([a-zA-Z]+)"\)/g)) services.add(m[1]);
+  }
+  const missing = [];
+  for (const s of services) {
+    const file = path.join(__dirname, "../../services", `${s}.js`);
+    if (!fs.existsSync(file)) continue;
+    for (const m of fs.readFileSync(file, "utf8").matchAll(/error:\s*"([a-z][a-z_]+)"/g)) if (!ErrorText.of(m[1], "ar")) missing.push(`${s}:${m[1]}`);
+  }
+  expect(missing.sort()).toEqual([]);
+});
+
 test("no sentence is empty or shows a code", () => {
   for (const c of ErrorText.CODES) {
     for (const lang of ["ar", "en"]) {

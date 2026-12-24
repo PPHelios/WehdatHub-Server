@@ -17,6 +17,23 @@ const slots = (env) => (Number(process.env[env]) > 0 ? Number(process.env[env]) 
 const SMALL = 256 * 1024;
 const POOLS = { files: { max: slots("UPLOADS_IN_PARALLEL"), active: 0 }, ai: { max: slots("AI_UPLOADS_IN_PARALLEL"), active: 0 } };
 
+// Refusals in the user's words. The app reads a code and a message; a browser gets a small page whose red notice the
+// upload script (web/static/app.js) shows inside the form, so nothing typed is lost.
+const REFUSALS = {
+  busy: ["في تحميلات تانية دلوقتي. جرب تاني بعد ثواني.", "Busy with other uploads. Try again in a few seconds."],
+  too_large: ["الملف أكبر من المسموح ({mb} ميجا). صغّره وجرب تاني.", "The file is larger than allowed ({mb} MB). Make it smaller and try again."],
+  too_many_files: ["عدد الملفات أكتر من المسموح.", "Too many files."],
+  wrong_type: ["نوع الملف ده مش مدعوم.", "Unsupported file type."],
+  upload_failed: ["التحميل ما نجحش. جرب تاني.", "The upload failed. Try again."]
+};
+
+function refuse(req, res, status, key, mb) {
+  const en = req.session?.broker?.preferred_lang === "en" || req.lang === "en";
+  const message = REFUSALS[key][en ? 1 : 0].replace("{mb}", mb);
+  if (String(req.originalUrl).startsWith("/api/")) return res.status(status).json({ error: key, message });
+  return res.status(status).type("html").send(`<!doctype html><html lang="${en ? "en" : "ar"}" dir="${en ? "ltr" : "rtl"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${en ? "Upload" : "التحميل"}</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem"><p class="ui-notice bad" role="alert">${message}</p><p><a href="javascript:history.back()">${en ? "Go back" : "ارجع"}</a></p></body></html>`);
+}
+
 /**
  * Express middleware for a set of file fields: [{ name, maxCount, maxMb, accept: RegExp }].
  * Files land in req.files[name] as buffers; a refused or oversized file answers 413/415.
@@ -37,7 +54,7 @@ function uploads(fields, { maxMb = 10, fieldSizeKb = 256, pool = "files" } = {})
     // A small request holds little memory: it never waits for a slot.
     const size = Number(req.headers["content-length"]);
     const needsSlot = req.is("multipart/form-data") && !(size > 0 && size < SMALL);
-    if (needsSlot && slot.active >= slot.max) return res.status(503).set("Retry-After", "5").send("Busy with other uploads — try again in a few seconds.");
+    if (needsSlot && slot.active >= slot.max) return refuse(req, res.set("Retry-After", "5"), 503, "busy");
     if (needsSlot) slot.active++;
     let freed = !needsSlot;
     const free = () => {
@@ -59,7 +76,8 @@ function uploads(fields, { maxMb = 10, fieldSizeKb = 256, pool = "files" } = {})
       if (!err) return csrfAfterParse(req) ? next() : staleToken(req, res);
       free();
       const status = err.code === "UNSUPPORTED_TYPE" ? 415 : err.code === "LIMIT_FILE_SIZE" || err.code === "LIMIT_FILE_COUNT" ? 413 : 400;
-      return res.status(status).send(err.code === "UNSUPPORTED_TYPE" ? err.message : `Upload refused (${err.code || err.message})`);
+      const key = status === 415 ? "wrong_type" : err.code === "LIMIT_FILE_SIZE" ? "too_large" : err.code === "LIMIT_FILE_COUNT" ? "too_many_files" : "upload_failed";
+      return refuse(req, res, status, key, maxMb);
     });
   };
 }

@@ -74,7 +74,7 @@ async function wantedSection(pool, broker, listing, lang, csrf) {
   return html`<section class="ui-card" id="wanted"><h2>${icon("leads", 18)} ${L(lang, `${w.total} ليد عايزين الوحدة دي`, `${w.total} clients want this unit`)}</h2>
   <ul>${w.leads.map(
     (l) => html`<li data-lead="${Card.refLabel(l.ref)}"><a href="/app/leads/${Card.refLabel(l.ref)}">${Card.refLabel(l.ref)} · ${Card.displayName(l, lang)}</a>
-    <form method="post" action="/app/leads/${Card.refLabel(l.ref)}/send" class="inline" target="_blank"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="code" value="${listing.code}">${Kit.button({ label: L(lang, "ابعت للعميل", "Send to client"), variant: "quiet", size: "sm", icon: "chat" })}</form></li>`
+    <form method="post" action="/app/leads/${Card.refLabel(l.ref)}/send" class="inline" target="_blank"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="code" value="${listing.code}">${Kit.button({ label: L(lang, "ابعت لليد", "Send to client"), variant: "quiet", size: "sm", icon: "chat" })}</form></li>`
   )}</ul>
   ${w.others ? html`<p class="muted">${icon("team", 16)} ${L(lang, `و${w.others} مع زملائك.`, `And ${w.others} with your colleagues.`)}</p>` : ""}
 </section>`;
@@ -244,7 +244,7 @@ ${entry ? html`<div class="row between home-controls"><b>${L(lang, "الوحدا
   ${added ? html`<a href="${link({ added: "" })}">${L(lang, "كل الوحدات", "All units")}</a>` : ""}</div>` : ""}
 ${oldStrip}
 ${oldOnly ? Kit.notice({ tone: "info", data: { "old-filter": true }, text: html`${L(lang, "الوحدات اللي محدش أكدها من 21 يوم، الأقدم الأول.", "Units nobody has confirmed for 21 days, oldest first.")} <a href="${link({ old: "", page: "" })}">${L(lang, "اعرض الكل", "Show all")}</a>` }) : ""}
-${dashboard ? html`<div class="ui-card" data-dashboard-units><strong>${review ? L(lang, "وحدات محتاجة تأكيد", "Units to confirm") : L(lang, "وحدات متاحة", "Active units")} · ${scope.name || L(lang, "كل الشركة", "Whole agency")}</strong>
+${dashboard ? html`<div class="ui-card" data-dashboard-units><strong>${review ? L(lang, "وحدات قديمة", "Old units") : L(lang, "وحدات متاحة", "Active units")} · ${scope.name || L(lang, "كل الشركة", "Whole agency")}</strong>
 ${review ? html`<p>${L(lang, "راجع الوحدات اللي عدّى عليها ٢١ يوم والوحدات المخفية تلقائيًا قبل تأكيد الإتاحة.", "Check units unconfirmed for 21 days and automatically hidden units before confirming availability.")}</p>` : ""}
 <a href="/app/units">${L(lang, "كل الوحدات", "All units")}</a></div>` : html`<div class="ui-scrollrow"><nav class="units-status ui-filter-links" aria-label="${L(lang, "الحالة", "Status")}">
   ${tab("active", L(lang, "متاحة", "Active"), statusCounts.active || 0)}${tab("sold", L(lang, "مباعة", "Sold"), statusCounts.sold || 0)}${tab("archived", L(lang, "مؤرشفة", "Archived"), statusCounts.archived || 0)}${Authz.isManager(broker) ? tab("deleted", html`${icon("trash", 15)} ${L(lang, "المحذوفة", "Recently deleted")}`) : ""}
@@ -288,7 +288,7 @@ ${Kit.pager({ page: pageNo + 1, pages, lang, link: (n) => link({ page: n - 1 }) 
     <option value="archive">${L(lang, "أرشفة", "Archive")}</option>
   </select>
   ${Kit.button({ label: L(lang, "تطبيق على المختار", "Apply to selected"), data: { "no-tg-main": true } })}
-  ${Kit.button({ label: L(lang, "رشّحهم لعميل", "Send as shortlist"), variant: "quiet", icon: "send", attrs: { formaction: "/app/compare" }, data: { "no-tg-main": true } })}
+  ${Kit.button({ label: L(lang, "رشّحهم لليد", "Send as shortlist"), variant: "quiet", icon: "send", attrs: { formaction: "/app/compare" }, data: { "no-tg-main": true } })}
 </form>`
   : emptyState({ lang, total0: true, text: active || q || dashboard || mine || onlyPrivate || oldOnly ? L(lang, "مفيش وحدات بالشروط دي.", "No units match.") : !canAdd ? L(lang, "مفيش وحدات هنا. اطلب من المسؤول يضيف وحدة.", "No units here. Ask a manager to add a unit.") : L(lang, "مفيش وحدات هنا.", "No units here."), action: pageNo ? html`${Kit.button({ href: `${link({ page: "" })}`, label: L(lang, "أول صفحة", "First page") })}` : active || q || dashboard || mine || onlyPrivate || oldOnly ? html`${Kit.button({ href: "/app/units", label: L(lang, "مسح الفلاتر", "Clear filters") })}` : !canAdd ? html`${Kit.button({ href: "/app/search", label: L(lang, "البحث", "Search") })}` : html`${Kit.button({ href: "/app/units/new", label: L(lang, "ضيف وحدة", "Add a unit") })}` })}</div>`
     }, code);
@@ -307,6 +307,12 @@ ${Kit.pager({ page: pageNo + 1, pages, lang, link: (n) => link({ page: n - 1 }) 
     });
     if (out.error) return res.status(out.error === "not_found" ? 404 : 422).send(L(langOf(req), "راجع بيانات البلاغ.", "Check the report details."));
     return res.redirect(303, `/app/units/${encodeURIComponent(listing.code)}?reported=1`);
+  });
+  web.get("/units/:code/wanted", async (req, res) => {
+    const { broker } = req.session;
+    const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
+    if (!listing || listing.status !== "active" || Authz.isDataEntry(broker)) return res.status(listing ? 200 : 404).type("html").send("");
+    return res.type("html").send(String(openRow(await wantedSection(pool, broker, listing, langOf(req), req.session.csrf))));
   });
   web.get("/unit-reports", async (req, res) => {
     const lang = langOf(req);
@@ -426,15 +432,15 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
 🔗 ${fresh.url}`;
     const waBase = fresh ? (fresh.recipientPhone && Phone.waMeUrl(fresh.recipientPhone, copyIn(fresh.lang))) || `https://wa.me/?text=${encodeURIComponent(copyIn(fresh.lang))}` : "";
     const shareForm = html`<form method="post" action="/app/units/${encodeURIComponent(listing.code)}/share" class="ui-compact-form share-form" data-share-form>
-    <label>${L(lang, "موبايل العميل أو كود الليد (اختياري)", "Client phone or lead reference (optional)")}
+    <label>${L(lang, "موبايل الليد أو كود الليد (اختياري)", "Client phone or lead reference (optional)")}
       <input name="to" dir="ltr" inputmode="tel" maxlength="40" placeholder="01xxxxxxxxx · L-0042" autocomplete="off"></label>
     <label>${L(lang, "لغة الرابط", "Link language")}<select name="lang"><option value="ar">العربية</option><option value="en"${clientLang === "en" ? raw(" selected") : ""}>English</option></select></label>
     <label class="share-note">${L(lang, "ملاحظة (اختياري)", "Note (optional)")}<input name="note" maxlength="200"></label>
     ${Kit.button({ label: L(lang, "اعمل رابط جديد", "Create link"), icon: "link" })}
   </form>`;
     return html`<section class="ui-card ui-form-page share-card" id="share">
-  <h2>${icon("link", 18)} ${L(lang, "رابط للعميل", "Link for a client")}</h2>
-  <p class="ui-muted">${L(lang, "الصفحة بتظهر للعميل الصور والمواصفات بس، مفيش بيانات داخلية. هيوصلك تنبيه لما العميل يفتحها.", "The client sees the photos and facts only, nothing internal. You get an alert when they open it.")}</p>
+  <h2>${icon("link", 18)} ${L(lang, "رابط لليد", "Link for a client")}</h2>
+  <p class="ui-muted">${L(lang, "الصفحة بتظهر لليد الصور والمواصفات بس، مفيش بيانات داخلية. هيوصلك تنبيه لما الليد يفتحها.", "The client sees the photos and facts only, nothing internal. You get an alert when they open it.")}</p>
   ${notice ? Kit.notice({ tone: "info", text: notice }) : ""}
   ${fresh
     ? html`<p class="share-url" dir="ltr" data-share-url>${fresh.url}</p>
@@ -444,7 +450,7 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
     <div class="ui-row share-actions">${Kit.button({ href: waBase, label: L(lang, "ابعته على واتساب", "Send on WhatsApp"), icon: "chat", cls: "btn-wa", attrs: { rel: "noopener" }, data: { "wa-base": waBase, "send-whatsapp": true } })}${Kit.button({ label: L(lang, "انسخ الرسالة", "Copy message"), type: "button", variant: "quiet", icon: "send", data: { copy: "self", "copy-fail": L(lang, "مقدرتش أنسخ. حدد الرسالة وانسخها بإيدك.", "Couldn't copy. Select the message and copy it yourself.") } })}${Kit.button({ label: L(lang, "انسخ اللينك", "Copy link"), type: "button", variant: "quiet", icon: "link", data: { copy: "[data-share-url]", "copy-fail": L(lang, "مقدرتش أنسخ اللينك. حدده وانسخه بإيدك.", "Couldn't copy the link. Select it and copy it yourself.") } })}</div>
   </div>`
     : ""}
-  ${fresh ? Kit.toggle({ label: L(lang, "اعمل رابط لعميل تاني", "Make a link for another client"), glyph: "plus", small: false, cls: "share-more", body: shareForm }) : shareForm}
+  ${fresh ? Kit.toggle({ label: L(lang, "اعمل رابط لليد تاني", "Make a link for another client"), glyph: "plus", small: false, cls: "share-more", body: shareForm }) : shareForm}
   ${links.length
     ? html`<h3>${L(lang, "روابط قبل كده", "Earlier links")}</h3><ul class="share-links">${links.map(
         (k) => html`<li data-link-opens="${k.open_count}"><span>${k.recipient_phone ? html`<bdi dir="ltr">${k.recipient_phone}</bdi>` : L(lang, "من غير مستلم", "No recipient")}${k.note ? html` · ${k.note}` : ""}</span><span class="ui-muted">${new Date(k.created_at).toISOString().slice(0, 10)} · ${L(lang, `اتفتح ${k.open_count} مرة`, `opened ${k.open_count} time(s)`)}${k.devices > 1 ? html` · ${L(lang, `من ${k.devices} أجهزة`, `from ${k.devices} devices`)}` : ""}</span></li>`
@@ -528,7 +534,7 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
     return page(req, res, {
       title: listing.code,
       nav: "units",
-      body: html`${Kit.pageHeading({ title: L(lang, `صور ${listing.code} للعميل`, `${listing.code} photos for a client`), glyph: "photos" })}
+      body: html`${Kit.pageHeading({ title: L(lang, `صور ${listing.code} لليد`, `${listing.code} photos for a client`), glyph: "photos" })}
 <section class="ui-card stack" id="share-media" data-share-text="${text}">
   ${images.length
     ? html`${hasLogo ? html`<label><input type="checkbox" data-photo-logo> ${L(lang, "لوجو الشركة على الصور", "Agency logo on photos")}</label>` : ""}
@@ -726,14 +732,14 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
     const editItem = canEdit ? html`<a href="${base}/edit">${icon("edit", 17)} ${L(lang, "تعديل", "Edit")}</a>` : "";
     // The one main step: send the unit to a client; a unit that can't be sent opens for editing instead.
     const mainAction = sendable
-      ? Kit.button({ href: `${base}/share`, label: L(lang, "ابعت للعميل", "Send to client"), icon: "send", data: { "share-start": true } })
+      ? Kit.button({ href: `${base}/share`, label: L(lang, "ابعت لليد", "Send to client"), icon: "send", data: { "share-start": true } })
       : canEdit ? Kit.button({ href: `${base}/edit`, label: L(lang, "تعديل", "Edit"), icon: "edit" }) : "";
     const moreItems = [
       sendable ? editItem : "",
       active && mayAskOwner ? html`<a href="${base}/ask-owner" data-ask-owner>${icon("send", 17)} ${L(lang, "اسأل المالك", "Ask the owner")}</a>` : "",
       active && !Authz.isDataEntry(broker) ? html`<a href="/app/compare?codes=${encodeURIComponent(listing.code)}" data-compare-start>${icon("compare", 17)} ${L(lang, "قارن", "Compare")}</a>` : "",
       active && !Authz.isDataEntry(broker) ? html`<a href="${base}/flyer">${icon("photos", 17)} ${L(lang, "الفلاير", "Flyer")}</a><a href="${base}/ad" data-prepare-ad>${icon("send", 17)} ${L(lang, "جهّز إعلان", "Prepare ad")}</a>` : "",
-      images.length && active ? html`<a href="${base}/share-media">${icon("photos", 17)} ${L(lang, "ابعت الصور للعميل", "Send photos to a client")}</a>` : "",
+      images.length && active ? html`<a href="${base}/share-media">${icon("photos", 17)} ${L(lang, "ابعت الصور لليد", "Send photos to a client")}</a>` : "",
       Authz.isAgencyOwner(broker) ? html`<form method="post" action="${base}/portfolio" data-portfolio><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="value" value="${listing.is_private ? "0" : "1"}">${Kit.button({ label: listing.is_private ? L(lang, "شيل الـ VIP", "Remove VIP") : L(lang, "خليها VIP", "Make VIP"), icon: "star", variant: "quiet" })}</form>` : "",
       Authz.canDeleteUnit(broker, listing) ? html`<form method="post" action="${base}/delete" data-confirm="${L(lang, "تحذف الوحدة؟ المدير يقدر يرجعها لمدة 10 أيام.", "Delete this unit? A manager can restore it for 10 days.")}">${Kit.button({ label: L(lang, "احذف", "Delete"), icon: "trash", variant: "quiet", cls: "unit-delete" })}</form>` : ""
     ].filter(Boolean);
@@ -782,7 +788,7 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
 <div class="unit-sections">
 ${openRow(priv, Boolean(req.query.private))}
 ${listing.listing_type === "rent" ? openRow(await leaseCard(req, broker, listing, lang), Boolean(req.query.lease || req.query.lease_tenant)) : ""}
-${listing.status === "active" && !Authz.isDataEntry(broker) ? openRow(await wantedSection(pool, broker, listing, lang, req.session.csrf)) : ""}
+${listing.status === "active" && !Authz.isDataEntry(broker) ? html`<div hx-get="/app/units/${encodeURIComponent(listing.code)}/wanted" hx-trigger="load" hx-swap="outerHTML" data-no-lock data-wanted></div>` : ""}
 </div>
 <nav class="unit-actions bottom-bar" id="unit-actions" aria-label="${L(lang, "إجراءات", "Actions")}">
   ${mainAction}

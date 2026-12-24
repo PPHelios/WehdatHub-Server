@@ -108,11 +108,13 @@ function stageError(stage, lostReason) {
   return null;
 }
 
+// One formatter for the process: building one costs far more than using it.
+const CAIRO_PARTS = new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Cairo", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+
 /** Cairo's offset from UTC in minutes at an instant (Egypt has summer time). */
 function cairoOffsetMinutes(at) {
   const p = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Cairo", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
-      .formatToParts(at)
+    CAIRO_PARTS.formatToParts(at)
       .map((x) => [x.type, x.value])
   );
   const local = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute));

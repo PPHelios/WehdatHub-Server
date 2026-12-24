@@ -49,7 +49,7 @@ const sideFields = (lang, v = {}) => html`<fieldset><legend>${L(lang, "مين ب
 
 function dealMoneySection({ lang, endpoint, hidden, data, writable, manager }) {
   const t = (ar, en) => L(lang, ar, en);
-  const labels = { client: t("عميل", "Client"), buyer: t("مشتري", "Buyer"), seller: t("بائع", "Seller"), developer: t("مطور", "Developer"), other: t("جهة أخرى", "Other") };
+  const labels = { client: t("ليد", "Client"), buyer: t("مشتري", "Buyer"), seller: t("بائع", "Seller"), developer: t("مطور", "Developer"), other: t("جهة أخرى", "Other") };
   const form = (action, fields, button) => html`<form action="${endpoint}" method="post" class="row">${hidden}
     <input type="hidden" name="moneyAction" value="${action}">
     <input type="hidden" name="idem" value="${crypto.randomUUID()}">
@@ -257,7 +257,7 @@ ${Ui.table({ head: [L(lang, "الشهر", "Month"), L(lang, "صفقات", "Deals
     body: totals.map((t) => html`<tr><td class="primary">${t.month}</td><td class="num" data-label="${L(lang, "صفقات", "Deals")}">${t.deals}</td>${manager
       ? html`<td class="num" data-label="${L(lang, "إجمالي البيع", "Volume")}">${cell(t.volume, lang)}</td><td class="num" data-label="${L(lang, "العمولة", "Commission")}">${cell(t.commission, lang)}</td><td class="num" data-label="${L(lang, "خارجي", "External")}">${cell(t.external, lang)}</td><td class="num" data-label="${L(lang, "للشركة", "Agency")}">${cell(t.agency, lang)}</td>`
       : html`<td class="num" data-label="${L(lang, "نصيبك", "Your share")}">${cell(t.mine, lang)}</td>`}</tr>`) })}</details>`
-  : guidedEmpty({ symbol: "deal", title: L(lang, "مفيش صفقات لسه.", "No deals yet."), text: L(lang, "ابدأ بتحديد العميل والوحدة.", "Start by choosing the client and unit."), href: "/app/deals/new", label: L(lang, "سجّل صفقة", "Record deal") })}
+  : guidedEmpty({ symbol: "deal", title: L(lang, "مفيش صفقات لسه.", "No deals yet."), text: L(lang, "ابدأ بتحديد الليد والوحدة.", "Start by choosing the client and unit."), href: "/app/deals/new", label: L(lang, "سجّل صفقة", "Record deal") })}
 </section>`}
 ${rows.length
   ? html`<section aria-labelledby="deals-list-title">
@@ -285,7 +285,7 @@ ${rows.length
     ${n || more ? html`<nav class="row finance-pagination" aria-label="${L(lang, "صفحات الصفقات", "Deal pages")}">${n > 0 ? Kit.button({ href: pageLink(n - 1), variant: "quiet", label: L(lang, "الأحدث", "Newer") }) : ""}<span>${L(lang, "صفحة", "Page")} ${n + 1}</span>${more ? Kit.button({ href: pageLink(n + 1), variant: "quiet", label: L(lang, "الأقدم", "Older") }) : ""}</nav>` : ""}
   </section>`
   : counted || status || n ? guidedEmpty({ symbol: "funnel", title: L(lang, "مفيش صفقات هنا", "No deals here"), text: L(lang, "راجع الفترة أو اعرض كل الصفقات.", "Review the date range or show all deals."), href: n ? pageLink(0) : "/app/deals", label: n ? L(lang, "أول صفحة", "First page") : L(lang, "كل الصفقات", "All deals") }) : ""}
-<p class="muted ui-small">${L(lang, "تقدر كمان تسجل الصفقة من صفحة الليد، أو تبعت للبوت مثلاً: صفقة L-0042 VIL-08 8.5 مليون عمولة 2%", "You can also record a deal from the lead's page, or send the bot a message like: deal L-0042 VIL-08 8.5M commission 2%")}</p>`
+<p class="muted ui-small">${L(lang, "تقدر كمان تسجل الصفقة من صفحة الليد.", "You can also record the deal from the client's page.")}</p>`
     });
   });
 
@@ -391,7 +391,7 @@ ${notice ? Kit.notice({ tone: "bad", text: notice }) : ""}
   <label>${L(lang, "الحالة", "Status")}<select name="status">${["pending", "signed"].map((s) => html`<option value="${s}"${v.status === s ? html` selected` : ""}>${s === "pending" ? L(lang, "مسودة", "Draft") : plainStatus(s, lang)}</option>`)}</select></label>
   <label class="check"><input type="checkbox" name="mark_sold" value="1"${v.mark_sold === "1" ? html` checked` : ""}> ${L(lang, "علّم الوحدة اتباعت (لو بتاعتك)", "Mark the unit sold (if it's yours)")}</label>
   <label>${L(lang, "ملاحظات", "Notes")}<textarea name="notes" maxlength="1000">${v.notes || ""}</textarea></label>
-  <p class="muted">${L(lang, "المسودة بتسيب العميل والوحدة زي ما هما. بعد تأكيد التوقيع الديل بيتقفل والعميل بيتسجّل إنه اشترى.", "A draft leaves the client and unit as they are. Confirming the signing marks the client Won.")}</p>
+  <p class="muted">${L(lang, "المسودة بتسيب الليد والوحدة زي ما هما. بعد تأكيد التوقيع الديل بيتقفل والليد بيتسجّل إنه اشترى.", "A draft leaves the client and unit as they are. Confirming the signing marks the client Won.")}</p>
   ${confirmBoxes(values, warning, lang)}
   ${Kit.button({ type: "submit", label: L(lang, "سجل الصفقة", "Save the deal"), data: { "tg-main": "" } })}
 </form></div>`
@@ -450,7 +450,7 @@ ${leasePrompt
     ${manager && Number(deal.external_share) ? Ui.kpi({ label: deal.external_name || L(lang, "بروكر خارجي", "External broker"), value: money(deal.external_share, lang) }) : ""}
   </div>
   ${Ui.recordFacts([
-    [L(lang, "العميل", "Client"), html`${deal.client_name || dash}${deal.lead_ref ? html` <a href="/app/leads/${Card.refLabel(deal.lead_ref)}">${Card.refLabel(deal.lead_ref)}</a>` : ""}`],
+    [L(lang, "الليد", "Client"), html`${deal.client_name || dash}${deal.lead_ref ? html` <a href="/app/leads/${Card.refLabel(deal.lead_ref)}">${Card.refLabel(deal.lead_ref)}</a>` : ""}`],
     [L(lang, "الوحدة", "Unit"), html`<bdi dir="ltr">${deal.unit_code || dash}</bdi>`],
     [L(lang, "نوع الصفقة", "Deal type"), deal.deal_type === "rent" ? L(lang, "إيجار", "Rent") : L(lang, "بيع", "Sale")],
     [L(lang, "التاريخ", "Closed"), html`<bdi dir="ltr">${when(deal.closed_at)}</bdi>`],

@@ -59,7 +59,7 @@ function linkRow(r, lang) {
   ${r.devices > 1 ? html`<p class="ui-small" data-devices="${r.devices}">${icon("bell", 15)} ${L(lang, `اتفتح من ${r.devices} أجهزة: ممكن اتبعت تاني`, `opened from ${r.devices} devices: it may have been forwarded`)}</p>` : ""}
   ${r.note ? html`<p class="muted ui-small">${icon("clipboard", 15)} ${r.note}</p>` : ""}
   <p class="ui-small"><b>${L(lang, `اتفتح ${r.open_count} مرة`, `Opened ${r.open_count} time(s)`)}</b>${r.last_opened_at ? html` · ${L(lang, "آخر مرة اتفتح", "last")} <span dir="ltr">${when(r.last_opened_at, lang)}</span>` : ""}</p>
-  <div class="tracking-actions"><form method="post" action="/app/links/${r.token_hash}/revoke" class="inline" data-confirm="${L(lang, "توقف الرابط ده؟ العميل مش هيقدر يفتحه تاني.", "Stop this link? The client will not be able to open it again.")}">${Kit.button({ label: L(lang, "وقّف الرابط", "Stop this link"), variant: "quiet", cls: "tracking-danger", data: { "revoke-link": true } })}</form></div>
+  <div class="tracking-actions"><form method="post" action="/app/links/${r.token_hash}/revoke" class="inline" data-confirm="${L(lang, "توقف الرابط ده؟ الليد مش هيقدر يفتحه تاني.", "Stop this link? The client will not be able to open it again.")}">${Kit.button({ label: L(lang, "وقّف الرابط", "Stop this link"), variant: "quiet", cls: "tracking-danger", data: { "revoke-link": true } })}</form></div>
   ${r.open_count > 0 ? html`<details class="tracking-history" data-opens-detail hx-get="/app/links/${r.token_hash}/opens" hx-trigger="toggle once" hx-target="this" hx-swap="beforeend"><summary>${L(lang, "سجل فتح الرابط", "Open history")}</summary></details>` : ""}
 </li>`;
 }
@@ -117,7 +117,7 @@ function register(web, { pool, page }) {
       for (const [k, v] of [...qs.entries()]) if (v === "" || v === "all" || v === "0") qs.delete(k);
       return `/app/links?${qs.toString()}`;
     };
-    const body = html`${Kit.pageHeading({ title: L(lang, "اللينكات المرسلة", "Sent links"), glyph: "link", description: L(lang, "كل رابط وحدة اتبعت للعميل، مين بعته، لمين، وإمتى اتفتح. ", "Every unit link sent to a client: who sent it, to whom, and when it was opened. ") })}
+    const body = html`${Kit.pageHeading({ title: L(lang, "اللينكات المرسلة", "Sent links"), glyph: "link", description: L(lang, "كل رابط وحدة اتبعت لليد، مين بعته، لمين، وإمتى اتفتح. ", "Every unit link sent to a client: who sent it, to whom, and when it was opened. ") })}
 ${filtersForm({ f, lang, brokers, teamLeads, manager })}
 <p class="muted ui-small" data-total="${out.total}">${L(lang, `${out.total} رابط`, `${out.total} link(s)`)}${out.pages > 1 ? L(lang, ` · صفحة ${out.page + 1} من ${out.pages}`, ` · page ${out.page + 1} of ${out.pages}`) : ""}</p>
 ${out.rows.length

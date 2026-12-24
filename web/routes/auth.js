@@ -149,7 +149,7 @@ function register(web, { pool, page }) {
 
   // Asking for a link on the web: the answer is the same whether or not the number is registered.
   web.post("/login", S.noStore, async (req, res) => {
-    if (!S.verifyPreToken(req)) return res.status(403).send("Invalid or missing CSRF token");
+    if (!S.verifyPreToken(req)) return S.staleToken(req, res);
     const ipGate = await RateLimit.hit(pool, `login_request:ip:${req.ip}`, RateLimit.LIMITS.loginRequestIp);
     if (!ipGate.allowed) return tooMany(page, req, res, ipGate);
     const phone = Onboarding.normalizeEgyptMobile(req.body.phone) || String(req.body.phone || "").replace(/\D/g, "");
@@ -239,7 +239,7 @@ function register(web, { pool, page }) {
 
   web.post("/login/whatsapp/verify", S.noStore, async (req, res) => {
     res.set("Referrer-Policy", "no-referrer");
-    if (!S.verifyPreToken(req)) return res.status(403).send("Invalid or missing CSRF token");
+    if (!S.verifyPreToken(req)) return S.staleToken(req, res);
     const ipGate = await RateLimit.hit(pool, `login_confirm:ip:${req.ip}`, RateLimit.LIMITS.loginConfirmIp);
     if (!ipGate.allowed) return tooMany(page, req, res, ipGate);
     const next = S.safeNext(req.body.next);
@@ -315,7 +315,7 @@ function register(web, { pool, page }) {
   // Typed code: the phone and the six digits. Rate-limited per number and per IP; a wrong code says the same as an expired one.
   web.post("/login/code", S.noStore, async (req, res) => {
     res.set("Referrer-Policy", "no-referrer");
-    if (!S.verifyPreToken(req)) return res.status(403).send("Invalid or missing CSRF token");
+    if (!S.verifyPreToken(req)) return S.staleToken(req, res);
     const phone = Onboarding.normalizeEgyptMobile(req.body.phone) || String(req.body.phone || "").replace(/\D/g, "");
     const pre = S.issuePreToken(req, res);
     const next = S.safeNext(req.body.next);
@@ -364,7 +364,7 @@ function register(web, { pool, page }) {
 
   web.post("/login/confirm", S.noStore, async (req, res) => {
     res.set("Referrer-Policy", "no-referrer");
-    if (!S.verifyPreToken(req)) return res.status(403).send("Invalid or missing CSRF token");
+    if (!S.verifyPreToken(req)) return S.staleToken(req, res);
     const gate = await RateLimit.hit(pool, `login_confirm:ip:${req.ip}`, RateLimit.LIMITS.loginConfirmIp);
     if (!gate.allowed) return tooMany(page, req, res, gate);
     const broker = await WebAuth.consumeLoginToken(pool, req.body.t);

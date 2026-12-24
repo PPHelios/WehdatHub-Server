@@ -3724,8 +3724,8 @@ CREATE INDEX idx_notifications_unread ON public.notifications USING btree (broke
 CREATE INDEX idx_op_logs_agency_date ON public.operation_logs USING btree (agency_id, created_at);
 CREATE INDEX idx_operation_logs_agency_type_created ON public.operation_logs USING btree (agency_id, operation_type, created_at DESC);
 CREATE INDEX idx_operation_logs_broker_created ON public.operation_logs USING btree (broker_id, created_at DESC);
+CREATE INDEX idx_operation_logs_created ON public.operation_logs USING btree (created_at);
 CREATE INDEX idx_operation_logs_wa_outbound ON public.operation_logs USING btree (created_at, agency_id, broker_id) WHERE (operation_type = 'wa_outbound'::text);
-CREATE INDEX op_logs_agency_day ON public.operation_logs USING btree (agency_id, created_at DESC);
 CREATE INDEX "ota_bundle_patches_byBase" ON public.ota_bundle_patches USING btree (base_bundle_id, bundle_id, id);
 CREATE INDEX "ota_bundle_patches_byBundle" ON public.ota_bundle_patches USING btree (bundle_id, order_index, id);
 CREATE UNIQUE INDEX ota_bundle_patches_pair ON public.ota_bundle_patches USING btree (bundle_id, base_bundle_id);
@@ -3816,6 +3816,7 @@ CREATE INDEX unit_reference_agency_idx ON public.unit_reference USING btree (age
 CREATE INDEX unit_reports_agency_status_idx ON public.unit_reports USING btree (agency_id, status, updated_at DESC);
 CREATE UNIQUE INDEX unit_reports_open_uniq ON public.unit_reports USING btree (agency_id, listing_id, kind) WHERE (status = 'open'::text);
 CREATE INDEX usage_events_agency_event ON public.usage_events USING btree (agency_id, event, created_at DESC);
+CREATE INDEX usage_events_broker_event ON public.usage_events USING btree (broker_id, event, created_at);
 CREATE INDEX usage_events_time ON public.usage_events USING btree (created_at);
 CREATE INDEX idx_viewings_lead ON public.viewings USING btree (agency_id, lead_id, created_at DESC);
 CREATE INDEX viewings_reminder_due_idx ON public.viewings USING btree (agency_id, starts_at, id) WHERE (status = ANY (ARRAY['proposed'::text, 'confirmed'::text]));

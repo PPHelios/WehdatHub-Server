@@ -18,7 +18,7 @@ const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar
 const when = (d, lang) => new Date(d).toLocaleString(lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" });
 const nameOf = (item, n, lang) => (item.text ? `${n}. ${item.text.replace(/\s+/g, " ").slice(0, 40)}` : L(lang, `${n}. ${item.photos.length} صور`, `${n}. ${item.photos.length} photos`));
 
-const TABS = { all: ["الكل", "All"], unit: ["وحدات", "Units"], lead: ["عملاء", "Clients"], unsure: ["مش واضح", "Not sure"] };
+const TABS = { all: ["الكل", "All"], unit: ["وحدات", "Units"], lead: ["ليدز", "Clients"], unsure: ["مش واضح", "Not sure"] };
 const tabOf = (v) => (Object.hasOwn(TABS, String(v)) ? String(v) : "all");
 /** Data entry has no leads, so a client's message counts as "not sure" for them. */
 const kindFor = (item, canLead) => (item.kind === "lead" && !canLead ? "unsure" : item.kind);
@@ -36,7 +36,7 @@ function forwardNotice(broker, number, lang) {
   const importer = WaIntake.mayImport(broker);
   return Kit.notice({
     tone: "info",
-    text: `${L(lang, `ابعت (Forward) رسايل وصور من واتساب للرقم \u2066${number}\u2069 وهتظهر هنا بعد ثواني. لحد ${max} وحدة في المرة، والوحدات لوحدها والعملاء لوحدهم.`, `Forward messages and photos on WhatsApp to ${number} and they appear here in a few seconds. Up to ${max} units at a time, and units and clients separately.`)} ${importer ? L(lang, "أكتر من كده؟ استخدم استيراد واتساب.", "More than that? Use WhatsApp import.") : L(lang, "أكتر من كده؟ ابعت الباقي بعد 10 دقايق.", "More than that? Forward the rest after 10 minutes.")}`,
+    text: `${L(lang, `ابعت (Forward) رسايل وصور من واتساب للرقم \u2066${number}\u2069 وهتظهر هنا بعد ثواني. لحد ${max} وحدة في المرة، والوحدات لوحدها والليدز لوحدهم.`, `Forward messages and photos on WhatsApp to ${number} and they appear here in a few seconds. Up to ${max} units at a time, and units and clients separately.`)} ${importer ? L(lang, "أكتر من كده؟ استخدم استيراد واتساب.", "More than that? Use WhatsApp import.") : L(lang, "أكتر من كده؟ ابعت الباقي بعد 10 دقايق.", "More than that? Forward the rest after 10 minutes.")}`,
     action: importer ? Kit.button({ href: "/app/import?tab=whatsapp", label: L(lang, "استيراد من واتساب", "WhatsApp import"), variant: "quiet", size: "sm", icon: "import" }) : ""
   });
 }
@@ -63,7 +63,7 @@ function itemCard(item, items, ctx) {
   const unit = canUnit ? Kit.button({ href: `/app/units/new?review=${item.id}`, label: L(lang, "ضيفها وحدة", "Add as unit"), icon: "units", variant: kind === "lead" ? "quiet" : "main" }) : "";
   const lead = canLead && item.text ? Kit.button({ href: `/app/leads/new?review=${item.id}`, label: L(lang, "ضيفها ليد", "Add as lead"), icon: "leads", variant: canUnit && kind !== "lead" ? "quiet" : "main" }) : "";
   return html`<li class="ui-card stack" data-review-item="${item.id}">
-  <p class="ui-muted">${when(item.createdAt, lang)}${tab === "all" ? ` · ${L(lang, ...{ unit: ["شكلها وحدة", "Looks like a unit"], lead: ["شكلها عميل", "Looks like a client"], unsure: TABS.unsure }[kind])}` : ""}</p>
+  <p class="ui-muted">${when(item.createdAt, lang)}${tab === "all" ? ` · ${L(lang, ...{ unit: ["شكلها وحدة", "Looks like a unit"], lead: ["شكلها ليد", "Looks like a client"], unsure: TABS.unsure }[kind])}` : ""}</p>
   ${item.text ? html`<p dir="auto" class="pre">${item.text}</p>` : ""}
   ${item.photos.length ? html`<div class="row thumbs">${item.photos.map((p, i) => html`<a href="${p.url}" target="_blank" rel="noopener"><img src="${p.thumb || p.url}" alt="${L(lang, `صورة ${i + 1}`, `Photo ${i + 1}`)}" loading="lazy"></a>`)}</div>` : ""}
   <div class="row wrap">
@@ -88,7 +88,7 @@ function register(web, { pool, page }) {
     const { broker, csrf } = req.session;
     const [items, canUnit] = await Promise.all([ReviewList.list(pool, broker), Rights.mayWrite(pool, broker)]);
     const removed = ReviewList.isId(req.query.removed) ? String(req.query.removed) : null;
-    const title = L(lang, "مستني المراجعة", "To review");
+    const title = L(lang, "رسايل واتساب", "WhatsApp messages");
     const forwardTo = await WaIntake.numberFor(pool, broker);
     const canLead = !isDataEntry(broker);
     const tab = req.query.tab === "lead" && !canLead ? "all" : tabOf(req.query.tab);

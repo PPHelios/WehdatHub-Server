@@ -219,7 +219,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
   </section>
 
   <section class="ui-card uf-card" data-step="4" id="uf-4">${head(icon(symbols[3], 17), steps[3])}
-    <p class="uf-private">${ICON.lock} ${L(lang, "بيانات المالك والعمولة والملاحظات مش بتظهر للعميل.", "Owner, commission and notes are never shown to clients.")}</p>
+    <p class="uf-private">${ICON.lock} ${L(lang, "بيانات المالك والعمولة والملاحظات مش بتظهر لليد.", "Owner, commission and notes are never shown to clients.")}</p>
     <div class="grid">
     ${input("owner_name", L(lang, "المالك *", "Owner *"), v.owner_name, { dir: "auto" })}
     ${Kit.phoneField(lang, { name: "owner_phone", label: L(lang, "تليفون المالك *", "Owner phone *"), value: v.owner_phone, cls: "req" })}
@@ -234,7 +234,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
     </div></details>
   </div>
   <label>${L(lang, "ملاحظات", "Notes")}<textarea name="notes" rows="2">${v.notes}</textarea></label>
-  <label>${L(lang, "وصف للعميل", "Description for clients")}<textarea name="clean_summary" rows="3" data-draft="${lang === "en" ? "en" : "ar"}">${v.clean_summary}</textarea></label>
+  <label>${L(lang, "وصف لليد", "Description for clients")}<textarea name="clean_summary" rows="3" data-draft="${lang === "en" ? "en" : "ar"}">${v.clean_summary}</textarea></label>
   ${Kit.button({ label: L(lang, "اكتب الوصف من بيانات الوحدة", "Write it from the unit details"), type: "button", variant: "quiet", size: "sm", data: { "draft-again": true } })}</section>
 
   <section class="ui-card uf-card" data-step="4" id="uf-photos"><h3 class="uf-sub">${icon("photos", 18)} ${L(lang, "الصور (حتى 15)", "Photos (up to 15)")}</h3>

@@ -11,7 +11,7 @@ const MANUAL_DIR = path.join(__dirname, "..", "docs", "manual");
 // Friendly sidebar labels per manual slug: [ar, en] (no file paths shown in UI).
 const LABELS = {
   "today-follow-ups": ["اليوم والمتابعات", "Today & follow-ups"],
-  "to-review": ["مستني المراجعة", "To review"],
+  "to-review": ["رسايل واتساب", "WhatsApp messages"],
   "client-shortlist": ["ترشيح وحدات للعميل", "Client shortlist"],
   "owner-confirm": ["تأكيد المالك", "Owner confirmation"],
   "add-edit-unit": ["إضافة وتعديل وحدة", "Add or edit a unit"],

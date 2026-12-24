@@ -61,7 +61,7 @@ function projectCard(lang, g, { browse = false, send = !browse } = {}) {
         : g.free_text
           ? html`<p class="pre pj-free" data-project-free-text>${g.free_text}</p>`
           : html`<p class="pj-counts" data-project-no-details>${L(lang, "مفيش تفاصيل وحدات مسجلة للمشروع ده لسه.", "No unit details are recorded for this project yet.")}</p>`}
-    ${send ? html`<div class="pj-actions">${button({ href: `https://wa.me/?text=${encodeURIComponent(g.client_text)}`, label: L(lang, "ابعت لعميل", "Send to a client"), icon: "send", data: { track: "send", detail: g.id }, attrs: { target: "_blank", rel: "noopener noreferrer" } })}${button({ href: open, label: L(lang, "افتح المشروع", "Open"), variant: "quiet", data: { track: "open", detail: g.id } })}</div>` : ""}
+    ${send ? html`<div class="pj-actions">${button({ href: `https://wa.me/?text=${encodeURIComponent(g.client_text)}`, label: L(lang, "ابعت لليد", "Send to a client"), icon: "send", data: { track: "send", detail: g.id }, attrs: { target: "_blank", rel: "noopener noreferrer" } })}${button({ href: open, label: L(lang, "افتح المشروع", "Open"), variant: "quiet", data: { track: "open", detail: g.id } })}</div>` : ""}
   </div></article>`;
 }
 

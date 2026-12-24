@@ -144,7 +144,7 @@ function previewPage(lang, project, sheet) {
   const base = `/app/catalogue/projects/${project.id}`;
   const by = (a) => sheet.entries.filter((e) => e.action === a);
   const s = sheet.summary || {};
-  const errText = (e) => (ROW_ERRORS[e] || [e, e])[lang === "en" ? 1 : 0];
+  const errText = (e) => ROW_ERRORS[e]?.[lang === "en" ? 1 : 0] || require("../../lib/errorText").ofOrGeneric(e, lang);
   const row = (e, extra = "") => html`<tr><td dir="ltr">${e.rowNumber ?? ""}</td><td dir="ltr">${e.dev_code || L(lang, "موديل", "Model")}</td><td>${typeLabel(e.property_type)}${e.bedrooms !== null && e.bedrooms !== undefined ? ` · ${e.bedrooms}` : ""}</td><td dir="ltr">${areaText(e, lang)}</td>${extra}</tr>`;
   const live = sheet.status === "preview";
   return html`<p>${Kit.button({ href: `${base}#prices`, label: project.name, icon: "back", variant: "quiet", size: "sm" })}</p>

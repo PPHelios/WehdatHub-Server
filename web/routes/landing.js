@@ -184,7 +184,7 @@ function mountLanding(app, { pool, assets }) {
       .replace("__RESIDENCE__", assets.url("landing/residence.webp"))
       .replaceAll("__PROJECT__", data.demos[3])
       .replaceAll("__INTERIOR__", assets.url("landing/interior.webp"))
-      .replace("__FONT__", assets.url("fonts/readex-400.woff2"))
+      .replace("__FONT__", assets.url("fonts/readex-arabic.woff2"))
       .replace("__CSS__", assets.url("landing/site.css"))
       .replace("__APPCSS__", assets.url("app.css"))
       .replace("__JS__", assets.url("landing/site.js"))

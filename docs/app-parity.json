@@ -9,6 +9,9 @@
   "activityLog.js": {
     "app": "Activity log"
   },
+  "beacon.js": {
+    "web": "Counts taps and page speed on the website; the app sends its own usage events"
+  },
   "adminBoard.js": {
     "app": "Platform"
   },

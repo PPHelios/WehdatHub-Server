@@ -80,7 +80,7 @@ test("GET / serves the static landing: #wh-data JSON with the live plans, no inl
   for (const a of assets) expect((await request(h.app.app).get(a)).status).toBe(200);
   const css = await request(h.app.app).get(assets.find((a) => a.includes("site.css")));
   expect(css.text).not.toMatch(/url\(\s*["']?https?:/);
-  expect((await request(h.app.app).get("/app/static/fonts/readex-500.woff2")).status).toBe(200);
+  expect((await request(h.app.app).get("/app/static/fonts/readex-arabic.woff2")).status).toBe(200);
 });
 
 test("a hand-made copy of the 2,500-credit pack is switched off once, the agency pack stays and is listed once", async () => {

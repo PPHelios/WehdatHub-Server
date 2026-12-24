@@ -34,7 +34,7 @@ function actionsCard(lang, list = []) {
   const heads = [L(lang, "الخطوة", "Action"), L(lang, "الموقع", "Website"), L(lang, "التطبيق", "App"), L(lang, "أشخاص", "People"), L(lang, "أول مرة", "First time")];
   const cell = (n, i) => html`<td class="num" data-label="${heads[i]}">${n}</td>`;
   const body = html`${UI.table({ head: heads, body: list.map((a) => html`<tr data-action-count="${a.key}"><td class="primary">${L(lang, ...ACTIONS[a.key])}</td>${[a.web, a.app, a.people, a.first].map((n, i) => cell(n, i + 1))}</tr>`) })}
-    <p class="ui-form-hint">${L(lang, "أعداد بس: من غير أسماء عملاء ولا رسايل. «أول مرة» = ناس عملوا الخطوة دي لأول مرة في المدة.", "Counts only: no client names or messages. “First time” = people who did it for the first time in this period.")}</p>`;
+    <p class="ui-form-hint">${L(lang, "أعداد بس: من غير أسماء ليدز ولا رسايل. «أول مرة» = ناس عملوا الخطوة دي لأول مرة في المدة.", "Counts only: no client names or messages. “First time” = people who did it for the first time in this period.")}</p>`;
   return UI.card({ title: L(lang, "الناس بتستخدم إيه", "What people use"), sub: L(lang, "آخر 30 يوم، الموقع والتطبيق", "Last 30 days, website and app"), id: "owner-actions", body });
 }
 
