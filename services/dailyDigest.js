@@ -135,12 +135,15 @@ function opsSection(person, ops) {
   return [L(person, ops.team ? "👥 فريقك" : "🏢 الشركة", ops.team ? "👥 Your team" : "🏢 The agency"), ...lines];
 }
 
-/** Commission past its due date, longest first, for those who record money: who owes it, how much and for how long. */
+/**
+ * Commission past its due date, longest first, for those who record money: who owes it, how much and for how long. A deal is
+ * named on its first late day, then every 7 days, and on the day it was put off to.
+ */
 async function lateCommission(pool, person, now) {
-  const out = await require("./commissionView").view(pool, person, { view: "late", now });
+  const out = await require("./commissionView").view(pool, person, { view: "late", now, size: Number.MAX_SAFE_INTEGER });
   if (out.error) return [];
   // A side put off to a later day stays out of the message until then.
-  return out.deals.filter((d) => d.parties.some((p) => p.daysLate && !(p.remind_on > out.ctx.today)));
+  return out.deals.filter((d) => d.parties.some((p) => p.daysLate && !(p.remind_on > out.ctx.today) && (p.daysLate % 7 === 1 || p.remind_on === out.ctx.today)));
 }
 
 /** What a message reads when there is nothing else in the day (the agency owner's brief is late commission only). */
@@ -167,8 +170,10 @@ function briefMessage(broker, data) {
   ].filter((p) => p.length);
   const ops = opsSection(broker, data.ops);
   if (ops.length) parts.push(ops);
-  if (data.moneyFollowUps?.length) {
-    parts.push([L(broker, "متابعة تحصيل العمولات", "Commission collection follow-up"), data.moneyFollowUps.join(" · ")]);
+  const listedLate = new Set(late.slice(0, LINES).map((d) => `D-${String(d.ref).padStart(4, "0")}`));
+  const followUpRefs = (data.moneyFollowUps || []).filter((ref) => !listedLate.has(ref));
+  if (followUpRefs.length) {
+    parts.push([L(broker, "متابعة تحصيل العمولات", "Commission collection follow-up"), followUpRefs.join(" · ")]);
   }
   if (data.moneyPayouts?.length) {
     parts.push([L(broker, "عمولات جاهزة للصرف", "Commissions ready to pay"), data.moneyPayouts.join(" · ")]);
@@ -176,7 +181,7 @@ function briefMessage(broker, data) {
   if (data.moneyHandovers?.length) {
     parts.push([L(broker, "تحصيل مستني الاستلام", "Collections awaiting handover"), data.moneyHandovers.join(" · ")]);
   }
-  const firstMoneyRef = data.moneyHandovers?.[0] ?? data.moneyFollowUps?.[0] ?? data.moneyPayouts?.[0];
+  const firstMoneyRef = data.moneyHandovers?.[0] ?? followUpRefs[0] ?? data.moneyPayouts?.[0];
   if (!parts.length) return null;
   const goal = require("./targets").briefLine(data.target, lg, (n) => money(n, broker));
   if (goal) parts.push([goal]);

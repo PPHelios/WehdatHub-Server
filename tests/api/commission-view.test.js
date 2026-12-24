@@ -56,7 +56,10 @@ test("an older deal, a part payment and a late side add up in every number and i
   expect(late.counts).toEqual({ owed: 1, late: 1, noDate: 0 });
   expect(late.noRate).toEqual([]);
   expect(late.deals).toHaveLength(1);
-  expect(late.deals[0]).toMatchObject({ ref: deal.ref, total: egp(40000), daysLate: 14, canReceive: true, parties: [{ payer: "seller" }] });
+  expect(late.deals[0]).toMatchObject({ ref: deal.ref, total: egp(40000), daysLate: 14, canReceive: true, parties: [{ payer: "buyer", outstanding_minor: "0" }, { payer: "seller", outstanding_minor: "4000000" }] });
+  // Every view shows both sides; only its own amount is the total.
+  const collected = await View.view(h.pool, owner, { ...PERIOD, view: "collected" });
+  expect(collected.deals[0]).toMatchObject({ total: egp(60000), parties: [{ payer: "buyer" }, { payer: "seller" }] });
   const payout = await View.view(h.pool, owner, { ...PERIOD, view: "payout" });
   expect(payout.deals[0].payees).toMatchObject([{ type: "broker", name: "Broker One", minor: "3000000" }]);
 
@@ -114,12 +117,54 @@ test("late commission reaches the dashboard, its attention list and the owner's 
   const attention = await require("../../services/smartAttention").build(h.pool, owner, { dashboard: dash, now: NOW, lang: "en" });
   expect(attention.items[0]).toMatchObject({ id: "late_commission", title: "1 deal with late commission · 100,000 EGP", detail: `\u2068${deal.client_name}\u2069 100,000 EGP, 14 days late.` });
 
-  const morning = new Date("2026-12-24T07:30:00Z");
+  // Day 14 is between the weekly reminders: the brief says nothing about it. Day 15 names it again.
+  expect(await Digest.lateCommission(h.pool, owner, NOW)).toEqual([]);
+  const morning = new Date("2026-12-25T07:30:00Z");
+  expect(await Digest.lateCommission(h.pool, owner, morning)).toMatchObject([{ ref: deal.ref, daysLate: 15 }]);
+  expect(Digest.briefMessage(owner, { viewings: [], calls: [], overdue: [], matches: [], hot: [], uncontacted: 0, lateCommission: await Digest.lateCommission(h.pool, owner, morning), moneyFollowUps: [Deals.refLabel(deal.ref)] }).body)
+    .not.toContain("Commission collection follow-up");
   expect((await Digest.sendBriefs(h.pool, { now: morning, agencyId: h.AGENCY_A, gapMs: 0 })).errors).toBe(0);
   const sent = await h.query("SELECT body FROM notifications WHERE broker_id = $1 AND kind = 'daily_brief'", [owner.id]);
   expect(sent[0].body).toContain("100,000 EGP");
   const other = await h.query("SELECT body FROM notifications WHERE broker_id = $1 AND kind = 'daily_brief'", [h.BROKERS.colleague.id]);
   expect(other.filter((x) => /100,000/.test(x.body))).toEqual([]);
+});
+
+test("a cancelled developer commission is not owed or late; money already in still counts", async () => {
+  const deal = await resale("broker", { sides: undefined, mode: "amount", amount: 100000 });
+  const [c] = await h.query("INSERT INTO commissions (agency_id, deal_id, expected_amount, paid_amount, payments, status, due_on) VALUES ($1, $2, 100000, 25000, $3::jsonb, 'cancelled', '2026-12-01') RETURNING id",
+    [h.AGENCY_A, deal.id, JSON.stringify([{ amount: 25000, on: "2026-12-05" }])]);
+  await h.query("DELETE FROM deal_money_allocations");
+  await h.query("DELETE FROM deal_money_balances");
+  await h.query("INSERT INTO deal_money_balances (agency_id, deal_id, commission_id, payer, currency, agreed_minor, external_minor, idem_key) VALUES ($1, $2, $3, 'developer', 'EGP', 10000000, 0, 'dev-linked')",
+    [h.AGENCY_A, deal.id, c.id]);
+  const out = await View.view(h.pool, owner, { ...PERIOD, view: "collected" });
+  expect(out.summary).toMatchObject({ owed: {}, late: {}, collected: egp(25000) });
+  expect(out.deals[0]).toMatchObject({ daysLate: 0, canReceive: false, parties: [{ outstanding_minor: "0", agreed_minor: "2500000" }] });
+});
+
+test("a developer commission kept only in the tracker never waits for a payout, and shares still come off what the office keeps", async () => {
+  await h.query("UPDATE brokers SET commission_rate_pct = 50 WHERE id = $1", [h.BROKERS.broker.id]);
+  const deal = await resale("broker", { sides: undefined, mode: "amount", amount: 100000 });
+  await h.query("DELETE FROM deal_money_allocations");
+  await h.query("DELETE FROM deal_money_balances");
+  await h.query("INSERT INTO commissions (agency_id, deal_id, expected_amount, paid_amount, payments, status) VALUES ($1, $2, 100000, 100000, $3::jsonb, 'paid')",
+    [h.AGENCY_A, deal.id, JSON.stringify([{ amount: 100000, on: "2026-12-05" }])]);
+  const out = await View.view(h.pool, owner, { ...PERIOD, view: "payout" });
+  expect(out.summary).toMatchObject({ payout: {}, office: egp(50000) });
+  expect(out.deals).toEqual([]);
+});
+
+test("money a broker holds is told apart, and receiving all of it marks it handed over", async () => {
+  const deal = await resale();
+  const buyer = await sideOf(deal.id, "buyer");
+  await h.query("INSERT INTO deal_money_entries (agency_id, balance_id, kind, amount_minor, on_date, created_by, idem_key) VALUES ($1, $2, 'collection', 6000000, '2026-12-20', $3, 'held-buyer-1')",
+    [h.AGENCY_A, buyer, h.BROKERS.broker.id]);
+  const out = await View.view(h.pool, owner, PERIOD);
+  expect(out.summary.owed).toEqual(egp(100000));
+  expect(out.deals[0].parties).toMatchObject([{ payer: "buyer", outstanding_minor: "6000000", with_brokers_minor: "6000000" }, { payer: "seller", with_brokers_minor: "0" }]);
+  expect((await Money.command(h.pool, owner, deal.id, { action: "receive_all", idem: "held-all-1" }, NOW)).ok).toBe(true);
+  expect((await View.view(h.pool, owner, { ...PERIOD, view: "collected" })).summary).toMatchObject({ owed: {}, collected: egp(100000) });
 });
 
 test("two teams are compared side by side, with late collections and the lead's own work", async () => {

@@ -91,7 +91,7 @@ async function moneyState(db, agencyId, dealId) {
            FROM deal_money_entries e
           WHERE e.balance_id = b.id AND e.agency_id = b.agency_id AND e.kind = 'collection' AND e.voided_at IS NULL
        ) cash
-      WHERE b.agency_id = $1 AND b.deal_id = $2
+      WHERE b.agency_id = $1 AND b.deal_id = $2 AND c.status IS DISTINCT FROM 'cancelled'
      UNION ALL
      SELECT (c.expected_amount * 100)::text, (c.paid_amount * 100)::text, ${lastPayment}::text
        FROM commissions c

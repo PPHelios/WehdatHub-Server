@@ -40,7 +40,7 @@ const lineOf = (row, extra) => ({
   dealId: row.deal_id, ref: row.ref, client: row.client_name, phone: row.client_phone, unit: row.unit_code,
   closerId: row.closing_broker_id, closer: row.closer_name, externalName: row.external_name,
   signedOn: cairoDay(row.signed_at), balanceId: null, commissionId: null, claim: null, payerName: null, dueOn: null, remindOn: null,
-  externalPaid: 0n, shares: [], cash: [], settled: false, ...extra
+  externalPaid: 0n, shares: [], cash: [], held: 0n, settled: false, cancelled: false, untracked: false, ...extra
 });
 
 const paymentsOf = (payments) => (Array.isArray(payments) ? payments : [])
@@ -58,13 +58,14 @@ async function lines(db, actor, { ids = null } = {}) {
   const [balances, tracked, older] = await Promise.all([
     db.query(
       `SELECT ${DEAL}, b.id AS balance_id, b.payer, b.currency, b.agreed_minor::text, b.external_minor::text, b.commission_id,
-              COALESCE(${DEVELOPER_COLLECTED}, cash.collected)::text AS collected_minor, COALESCE(c.due_on, b.due_on)::text AS due_on,
+              COALESCE(${DEVELOPER_COLLECTED}, cash.collected)::text AS collected_minor,
+              (cash.recorded - cash.collected)::text AS held_minor, COALESCE(c.due_on, b.due_on)::text AS due_on,
               COALESCE(c.remind_on, b.remind_on)::text AS remind_on,
               c.status AS claim, c.payments, v.name AS developer_name
          FROM ${deals} JOIN deal_money_balances b ON b.deal_id = d.id AND b.agency_id = d.agency_id
          LEFT JOIN commissions c ON c.id = b.commission_id AND c.agency_id = b.agency_id
          LEFT JOIN developers v ON v.id = c.developer_id
-         CROSS JOIN LATERAL (SELECT ${COLLECTED} AS collected FROM deal_money_entries e
+         CROSS JOIN LATERAL (SELECT ${COLLECTED} AS collected, COALESCE(sum(e.amount_minor), 0) AS recorded FROM deal_money_entries e
            WHERE e.balance_id = b.id AND e.agency_id = b.agency_id AND e.kind = 'collection' AND e.voided_at IS NULL) cash`, args),
     db.query(
       `SELECT ${DEAL}, c.id AS commission_id, c.expected_amount::text, c.paid_amount::text, c.due_on::text, c.remind_on::text, c.status AS claim, c.payments,
@@ -85,7 +86,9 @@ async function lines(db, actor, { ids = null } = {}) {
     const line = lineOf(row, {
       balanceId: row.balance_id, commissionId: row.commission_id, claim: row.claim, payer: row.payer, payerName: row.developer_name,
       currency: row.currency, agreed: whole(row.agreed_minor), collected: whole(row.collected_minor), external: whole(row.external_minor),
-      dueOn: row.due_on, remindOn: row.remind_on, cash: row.commission_id ? paymentsOf(row.payments) : []
+      dueOn: row.due_on, remindOn: row.remind_on, cash: row.commission_id ? paymentsOf(row.payments) : [],
+      // A cancelled developer commission is owed no more; what already came in still counts.
+      cancelled: row.claim === "cancelled", held: whole(row.held_minor)
     });
     byBalance.set(row.balance_id, line);
     out.push(line);
@@ -101,7 +104,8 @@ async function lines(db, actor, { ids = null } = {}) {
   for (const row of tracked.rows) {
     const agreed = whole(row.expected_amount) * 100n;
     const paid = whole(row.paid_amount) * 100n;
-    fromDeal(row, { commissionId: row.commission_id, claim: row.claim, payer: "developer", payerName: row.developer_name,
+    // No payouts are recorded against the tracker alone, so these never show as still to pay out.
+    fromDeal(row, { commissionId: row.commission_id, claim: row.claim, payer: "developer", payerName: row.developer_name, untracked: true,
       agreed, collected: paid > agreed ? agreed : paid, dueOn: row.due_on, remindOn: row.remind_on, cash: paymentsOf(row.payments) });
   }
   for (const row of older.rows) {
@@ -160,14 +164,14 @@ async function lines(db, actor, { ids = null } = {}) {
   return out;
 }
 
-const outstanding = (line) => positive(line.agreed - line.collected);
+const outstanding = (line) => (line.cancelled ? 0n : positive(line.agreed - line.collected));
 const lateDays = (line, today) => (line.dueOn && line.dueOn < today && outstanding(line) > 0n ? daysBetween(line.dueOn, today) : 0);
 const cashIn = (line, { fromDay = null, toDay = null } = {}) =>
   line.cash.reduce((sum, c) => ((!fromDay || c.day >= fromDay) && (!toDay || c.day < toDay) ? sum + c.minor : sum), 0n);
 
 /** Who still has to be paid out of what came in: brokers, and the other office on the deal. */
 function payeesOf(line) {
-  if (line.settled) return [];
+  if (line.settled || line.untracked) return [];
   const due = (earn, paid) => positive(payoutOwed(earn, line.collected, line.agreed, paid));
   const people = line.shares.filter((s) => !s.own).map((s) => ({ type: "broker", brokerId: s.brokerId, name: s.name, noRate: s.noRate, minor: due(s.earn, s.paid) }));
   const office = { type: "external", brokerId: null, name: line.externalName, noRate: false, minor: due(line.external, line.externalPaid) };
@@ -190,17 +194,20 @@ function countedIn(line, view, { today, ...range }) {
 
 const totalsOf = (all, view, ctx) => all.reduce((totals, line) => addTo(totals, line.currency, countedIn(line, view, ctx)), {});
 
-/** One entry per deal for a view: its sides together, the amount the view counts, and what is needed to act on it. */
+/** One entry per deal for a view: all its sides together, the amount the view counts, and what is needed to act on it. */
 function dealsOf(all, view, ctx) {
   const deals = new Map();
+  const inView = new Set(all.filter((line) => countedIn(line, view, ctx) !== 0n).map((line) => line.dealId));
   for (const line of all) {
+    // A cancelled side that never received anything is not a side any more.
+    if (!inView.has(line.dealId) || (line.cancelled && line.collected === 0n)) continue;
     const minor = countedIn(line, view, ctx);
-    if (minor === 0n) continue;
     const deal = deals.get(line.dealId) || { dealId: line.dealId, ref: line.ref, client: line.client, phone: line.phone, unit: line.unit, closer: line.closer, closerId: line.closerId,
       total: {}, dueOn: null, daysLate: 0, parties: [], payees: [], canReceive: false, signedOn: line.signedOn };
     addTo(deal.total, line.currency, minor);
     deal.parties.push({ payer: line.payer, name: line.payerName, currency: line.currency, balanceId: line.balanceId, commissionId: line.commissionId, claim: line.claim,
-      agreed_minor: line.agreed.toString(), collected_minor: line.collected.toString(), outstanding_minor: outstanding(line).toString(), due_on: line.dueOn, remind_on: line.remindOn, daysLate: lateDays(line, ctx.today) });
+      agreed_minor: (line.cancelled ? line.collected : line.agreed).toString(), collected_minor: line.collected.toString(), outstanding_minor: outstanding(line).toString(),
+      with_brokers_minor: (line.held < outstanding(line) ? line.held : outstanding(line)).toString(), due_on: line.dueOn, remind_on: line.remindOn, daysLate: lateDays(line, ctx.today) });
     if (view === "payout") deal.payees.push(...payeesOf(line).map((p) => ({ ...p, minor: p.minor.toString(), currency: line.currency })));
     if (!line.commissionId && outstanding(line) > 0n) deal.canReceive = true;
     if (outstanding(line) > 0n && line.dueOn && (!deal.dueOn || line.dueOn < deal.dueOn)) deal.dueOn = line.dueOn;
@@ -253,17 +260,17 @@ function summaryOf(all, ctx, { fx, owner }) {
 }
 
 /** The Commissions page's money view: the five numbers and the page of deals behind the picked one. For those who record money. */
-async function view(db, actor, { view: asked = "owed", from = null, to = null, ids = null, page = 0, now = new Date() } = {}) {
+async function view(db, actor, { view: asked = "owed", from = null, to = null, ids = null, page = 0, size = PAGE, now = new Date() } = {}) {
   if (!await require("./dealMoney").canRecordMoney(db, actor)) return { error: "forbidden" };
   const owner = isAgencyOwner(actor);
   const picked = VIEWS.includes(asked) && (asked !== "office" || owner) ? asked : "owed";
   const ctx = { today: cairoDay(now), ...dayRange(from, to) };
   const [all, fx] = await Promise.all([lines(db, actor, { ids }), fxOf(db, actor.agency_id)]);
   const deals = dealsOf(all, picked, ctx);
-  const shown = deals.slice(page * PAGE, (page + 1) * PAGE);
+  const shown = deals.slice(page * size, (page + 1) * size);
   // A client's phone is for managers and the broker who closed the deal; someone who only records money sees the name.
   for (const deal of shown) if (!isManager(actor) && deal.closerId !== actor.id) deal.phone = null;
-  return { ok: true, view: picked, all, ctx, fx, ...summaryOf(all, ctx, { fx, owner }), deals: shown, dealsTotal: deals.length, page, pageSize: PAGE };
+  return { ok: true, view: picked, all, ctx, fx, ...summaryOf(all, ctx, { fx, owner }), deals: shown, dealsTotal: deals.length, page, pageSize: size };
 }
 
 /** The last 12 Cairo months, oldest first: counted deals, their commission, what came in, and what is still owed on deals signed then. */

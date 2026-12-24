@@ -29,8 +29,8 @@ function labelOf(view, lang, solo) {
 
 function helpOf(view, lang, solo) {
   return {
-    collected: L(lang, "اللي وصل فعلاً في الفترة دي، حتى لو دفعة من صفقة.", "Money that came in during this period, part payments included."),
-    owed: L(lang, "كل اللي باقي على الصفقات المتفق عليها لحد النهارده، مهما كانت الصفقة قديمة.", "Everything left on signed deals up to today, however old the deal is."),
+    collected: L(lang, "اللي وصل فعلاً في الفترة دي، حتى لو دفعة من صفقة. ومعاه نصيب المكاتب التانية.", "Money that came in during this period, part payments included. It includes other offices' share."),
+    owed: L(lang, "كل اللي باقي على الصفقات المتفق عليها لحد النهارده، مهما كانت الصفقة قديمة. ومعاه نصيب المكاتب التانية.", "Everything left on signed deals up to today, however old the deal is. It includes other offices' share."),
     late: L(lang, "الجزء اللي ميعاد تحصيله عدّى. الصفقات من غير ميعاد مش محسوبة هنا.", "The part whose due date has passed. Deals with no due date are not in it."),
     payout: solo
       ? L(lang, "نصيب المكاتب التانية من اللي اتحصّل ولسه ما اتدفعش.", "Other offices' share of the money that came in, not paid to them yet.")
@@ -67,7 +67,10 @@ function dealCard(deal, { lang, view, solo, csrf, back, manager }) {
   const open = deal.parties.filter((p) => BigInt(p.outstanding_minor) > 0n);
   const sides = open.filter((p) => p.balanceId && !p.commissionId);
   const developer = open.find((p) => p.commissionId);
-  const clientOwes = open.some((p) => !["developer", "seller"].includes(p.payer));
+  // Money a broker already took is not the client's debt: only what is left beyond it is asked for.
+  const held = (p) => BigInt(p.with_brokers_minor || "0");
+  const free = (p) => BigInt(p.outstanding_minor) - held(p);
+  const clientOwes = open.some((p) => !["developer", "seller"].includes(p.payer) && free(p) > 0n);
   const tel = clientOwes ? telUrl(deal.phone) : null;
   const wa = clientOwes ? waMeUrl(deal.phone) : null;
   const act = (action, fields, button) => html`<form method="post" action="/app/commissions/money/${refLabel(deal.ref)}" class="row"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back" value="${back}"><input type="hidden" name="idem" value="${crypto.randomUUID()}"><input type="hidden" name="moneyAction" value="${action}">${fields}${button}</form>`;
@@ -75,7 +78,7 @@ function dealCard(deal, { lang, view, solo, csrf, back, manager }) {
   const facts = view === "payout"
     ? deal.payees.map((p) => [p.type === "external" ? p.name || L(lang, "مكتب تاني", "Other office") : p.name, amount({ [p.currency]: p.minor })])
     : deal.parties.map((p) => [`${payerLabel(p.payer, lang)}${p.name ? ` · ${p.name}` : ""}`, BigInt(p.outstanding_minor) > 0n
-      ? p.outstanding_minor === p.agreed_minor ? left(p) : html`${left(p)} ${L(lang, "باقي من", "left of")} ${amount({ [p.currency]: p.agreed_minor })}`
+      ? html`${p.outstanding_minor === p.agreed_minor ? left(p) : html`${left(p)} ${L(lang, "باقي من", "left of")} ${amount({ [p.currency]: p.agreed_minor })}`}${held(p) > 0n ? html` · <span data-with-broker="${p.payer}">${L(lang, "مع البروكر", "with the broker")} ${amount({ [p.currency]: p.with_brokers_minor })}</span>` : ""}`
       : html`${L(lang, "اتحصّل كله", "All in")} · ${amount({ [p.currency]: p.agreed_minor })}`]);
   return html`<article class="finance-record ui-card" data-money-row="${deal.dealId}">
     <header class="row between finance-record-head"><div><a class="ui-card-sub finance-record-link" dir="ltr" href="${href}">${refLabel(deal.ref)}${deal.unit ? ` · ${deal.unit}` : ""}</a><h3 dir="auto">${deal.client || "—"}</h3></div>
@@ -85,14 +88,15 @@ function dealCard(deal, { lang, view, solo, csrf, back, manager }) {
     <div class="row">
       ${tel ? Kit.button({ href: tel, icon: "phone", variant: "quiet", size: "sm", label: L(lang, "اتصل", "Call") }) : ""}
       ${wa ? Kit.button({ href: wa, icon: "chat", variant: "quiet", size: "sm", label: L(lang, "واتساب", "WhatsApp"), attrs: { target: "_blank", rel: "noopener" } }) : ""}
-      ${open.some((p) => p.payer === "seller") && deal.unit ? Kit.button({ href: `/app/units/${encodeURIComponent(deal.unit)}`, icon: "key-people", variant: "quiet", size: "sm", label: L(lang, "بيانات البائع", "Seller's contact") }) : ""}
+      ${open.some((p) => p.payer === "seller" && free(p) > 0n) && deal.unit ? Kit.button({ href: `/app/units/${encodeURIComponent(deal.unit)}`, icon: "key-people", variant: "quiet", size: "sm", label: L(lang, "بيانات البائع", "Seller's contact") }) : ""}
       ${developer ? Kit.button({ href: manager ? `/app/commissions/${developer.commissionId}` : `${href}#deal-money`, icon: "money", size: "sm", label: L(lang, "سجّل دفعة المطور", "Record developer payment") }) : ""}
       ${view === "payout" ? Kit.button({ href: `${href}#deal-money`, icon: "money", size: "sm", label: L(lang, "سجّل الصرف", "Record payout") }) : ""}
     </div>
     ${deal.canReceive && view !== "payout" ? html`<details data-record-payment><summary>${L(lang, "سجّل تحصيل", "Record a payment")}</summary><div class="row">
       ${act("receive_all", "", Kit.button({ icon: "check", size: "sm", label: sides.length > 1 ? L(lang, "الطرفين دفعوا", "Both sides paid") : L(lang, "اتحصّل كله", "All received"), confirm: L(lang, "تسجّل كل الباقي إنه اتحصّل النهارده؟", "Record everything left as received today?") }))}
-      ${sides.length > 1 ? sides.map((p) => act("collect", html`<input type="hidden" name="balanceId" value="${p.balanceId}"><input type="hidden" name="amount" value="${require("../../domain/dealMoney").decimalAmount(p.outstanding_minor, p.currency)}">`,
+      ${sides.length > 1 ? sides.filter((p) => free(p) > 0n).map((p) => act("collect", html`<input type="hidden" name="balanceId" value="${p.balanceId}"><input type="hidden" name="amount" value="${require("../../domain/dealMoney").decimalAmount(free(p), p.currency)}">`,
         Kit.button({ variant: "quiet", size: "sm", label: L(lang, `${payerLabel(p.payer, lang)} بس دفع`, `Only the ${payerLabel(p.payer, lang).toLowerCase()} paid`), confirm: L(lang, `تسجّل إن ${payerLabel(p.payer, lang)} دفع الباقي عليه النهارده؟`, `Record the ${payerLabel(p.payer, lang).toLowerCase()}'s part as received today?`) }))) : ""}
+      ${sides.filter((p) => free(p) <= 0n).map((p) => Kit.button({ href: `${href}#deal-money`, variant: "quiet", size: "sm", label: L(lang, `أكد الاستلام · ${payerLabel(p.payer, lang)}`, `Confirm handover · ${payerLabel(p.payer, lang)}`) }))}
       ${Kit.button({ href: `${href}#deal-money`, variant: "quiet", size: "sm", label: L(lang, "جزء من المبلغ", "A part payment") })}</div></details>
     <details data-set-due><summary>${deal.dueOn ? L(lang, "غيّر ميعاد التحصيل", "Change the due date") : L(lang, "حدد ميعاد التحصيل", "Set the due date")}</summary>
       ${act("set_due_date", html`<label>${L(lang, "ميعاد التحصيل", "Due date")} <input type="date" name="dueOn" value="${deal.dueOn || ""}" required></label>`, Kit.button({ size: "sm", label: L(lang, "احفظ", "Save") }))}

@@ -255,6 +255,25 @@ describe("the pages", () => {
     expect((await colleague.agent.post(ref).type("form").send({ _csrf: colleague.csrf, moneyAction: "receive_all", idem: "card-all-2" })).status).toBe(404);
   });
 
+  test("money a broker holds shows on its side: no 'only the buyer paid' for it, a handover to confirm, and no call for it", async () => {
+    const { broker } = await seed();
+    const owner = await h.seedBroker("owner").then(() => row("owner"));
+    await h.query("UPDATE brokers SET preferred_lang = 'en' WHERE id = $1", [owner.id]);
+    const lead = (await Leads.captureLead(h.pool, broker, { phones: "01055550001", name: "Mona Adel" })).lead;
+    const made = await Deals.createDeal(h.pool, owner, { leadKey: lead.ref, price: 4000000, closingBrokerId: broker.id, status: "signed",
+      sides: { buyer: { mode: "amount", amount: 60000 }, seller: { mode: "amount", amount: 40000 } } });
+    const [buyer] = await h.query("SELECT id FROM deal_money_balances WHERE deal_id = $1 AND payer = 'buyer'", [made.deal.id]);
+    await h.query("INSERT INTO deal_money_entries (agency_id, balance_id, kind, amount_minor, on_date, created_by, idem_key) VALUES ($1, $2, 'collection', 6000000, '2026-12-20', $3, 'held-web-1')",
+      [h.AGENCY_A, buyer.id, broker.id]);
+    const { agent } = await signIn(h, "owner");
+    const page = (await agent.get("/app/commissions")).text;
+    expect(page).toMatch(/data-with-broker="buyer">with the broker <bdi dir="ltr">60,000 EGP/);
+    expect(page).not.toMatch(/Only the buyer paid/);
+    expect(page).toMatch(/Only the seller paid/);
+    expect(page).toMatch(/#deal-money[\s\S]*?Confirm handover · Buyer/);
+    expect(page).not.toMatch(/href="tel:/);
+  });
+
   test("resale tab pages 20 at a time", async () => {
     const { admin, broker } = await seed();
     for (let i = 1; i <= 21; i++) {
