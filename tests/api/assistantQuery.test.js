@@ -1075,3 +1075,15 @@ test("«مشاريع جديدة» says how many projects there are, and a place 
   const chip = there.body.chips.find((c) => c.key === "place");
   expect(chip.value.places[0].key).not.toBe("new_cairo");
 });
+
+test("next showing names a client who has no name by the lead reference", async () => {
+  AI.ask = () => { throw new Error("AI must not run"); };
+  const hdr = await auth("admin");
+  const broker = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]))[0];
+  const lead = (await Leads.captureLead(h.pool, broker, { phones: "01066662222" })).lead;
+  await h.query("INSERT INTO viewings (agency_id, lead_id, broker_id, starts_at, token_hash, status) VALUES ($1, $2, $3, $4, 'tok-next', 'confirmed')", [h.AGENCY_A, lead.id, broker.id, new Date(Date.now() + 26 * 3600 * 1000).toISOString()]);
+  const res = await api().post("/api/v1/assistant/query").set(hdr).send({ q: "المعاينة الجاية امتى", mode: "auto", lang: "ar" });
+  expect(res.status).toBe(200);
+  expect(res.body.intent).toBe("crm_viewings");
+  expect(JSON.stringify(res.body)).toContain("L-0001");
+});

@@ -41,15 +41,29 @@ describe("wow 1: clients who want the unit", () => {
     await lead();
     await lead("rival", "01212345678", "Rival Client");
     const b = await signIn(h, "broker");
-    const page = await b.agent.get("/app/units/HP-1");
+    expect((await b.agent.get("/app/units/HP-1")).text).toContain('hx-get="/app/units/HP-1/wanted"');
+    const page = await b.agent.get("/app/units/HP-1/wanted");
     expect(page.text).toMatch(/1 ليد عايزين الوحدة دي[\s\S]*id="wanted"/);
     expect(page.text).toContain('action="/app/leads/L-0001/send"');
     const send = await b.agent.post("/app/leads/L-0001/send").type("form").send({ _csrf: b.csrf, code: "HP-1" });
     expect(send.status).toBe(303);
     expect(send.headers.location).toMatch(/^https:\/\/wa\.me\/201012345678\?text=/);
     const c = await signIn(h, "colleague");
-    expect((await c.agent.get("/app/units/HP-1")).text).toMatch(/و1 مع زملائك|And 1 with your colleagues/);
+    expect((await c.agent.get("/app/units/HP-1/wanted")).text).toMatch(/و1 مع زملائك|And 1 with your colleagues/);
     expect((await c.agent.post("/app/leads/L-0001/send").type("form").send({ _csrf: c.csrf, code: "HP-1" })).status).toBe(404);
+  });
+});
+
+describe("wow 1: many requests are checked together", () => {
+  test("the unit matches each fitting lead once, whether requests repeat filters or not", async () => {
+    await h.insertListing({ code: "HP-1", compound: "Hyde Park" });
+    const fitting = [await lead("broker", "01011111111", "One"), await lead("broker", "01022222222", "Two")];
+    await Requests.saveRequest(h.pool, await row("broker"), fitting[0].id, { ...HP, bedrooms_min: 1 });
+    await Requests.saveRequest(h.pool, await row("broker"), (await lead("broker", "01033333333", "Three")).id, { ...HP, price_max: 1 });
+    const unit = (await h.query("SELECT * FROM listings WHERE code = 'HP-1'"))[0];
+    const out = await Requests.whoWants(h.pool, await row("broker"), unit);
+    expect(out.total).toBe(3);
+    expect(out.leads.map((l) => l.name).sort()).toEqual(["One", "Three", "Two"]);
   });
 });
 
