@@ -72,7 +72,7 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     const settings = await Signup.trialSettings(pool);
     const { whatsapp, telegram } = await require("../services/signinChannels").channels(pool);
     // Only apps that can take a typed code ask with waCode=1; older ones (waPoll=1) get false and hide the button.
-    const waAvailable = whatsapp && req.query.waCode === "1";
+    const waAvailable = whatsapp && config.whatsapp.enabled && req.query.waCode === "1";
     return res.json({ ...settings, waAvailable, tgAvailable: telegram });
   });
 
@@ -206,7 +206,7 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     const { action, step } = req.body || {};
     if (action === "close") await FirstSteps.closeWelcome(pool, broker);
     else if (action === "open") await FirstSteps.reopen(pool, broker);
-    else if (action !== "seen" || !(await FirstSteps.markSeen(pool, broker, String(step || "")))) return res.status(422).json({ error: "action" });
+    else if (action !== "seen" || !(await FirstSteps.markSeen(pool, broker, String(step || "")))) return res.status(422).json({ error: "invalid" });
     return res.json({ ok: true });
   });
 
